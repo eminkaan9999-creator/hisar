@@ -139,9 +139,12 @@ const cm = d => Math.tan(d * Math.PI / 180) * 2500;          // derece → cm (2
   await H(() => { window.__fake.fw = 7; window.__fake.wantStatus = true; }); await sleep(1500);
   await H(() => { const h = window.__hisar; h.popPage(); h.openSetPage('lazer'); }); await sleep(500);
   check(/Grove girişinde/.test(await H(() => document.getElementById('lzSnN').textContent)), 'Yazılım 7: lazer hazır');
+  const bip0 = await H(() => window.__fake.writes.filter(b => b[0] === 1).length);
   await page.click('#lzDene'); await sleep(200);
-  const dene = await H(() => ({ y: window.__fake.writes.filter(b => b[0] === 0x0B).map(b => b.join(',')), acik: window.__fake.lazerAcik(performance.now()) }));
+  const dene = await H(() => ({ y: window.__fake.writes.filter(b => b[0] === 0x0B).map(b => b.join(',')), acik: window.__fake.lazerAcik(performance.now()),
+    bip: window.__fake.writes.filter(b => b[0] === 1).length, toast: document.getElementById('toast').textContent }));
   check(dene.y.some(x => /^11,3,\d+,100$/.test(x)) && dene.acik, '"Lazeri dene": sensöre 1 saniyelik deneme komutu, lazer yandı', dene);
+  check(dene.bip === bip0 + 1 && /bip/i.test(dene.toast), '"Lazeri dene": sensör kısa bir bip verir (komutun ulaştığı duyulsun)', { bip0, bip: dene.bip, toast: dene.toast });
   // sıfırlama: bu lazer nişangahın 2 cm soluna, 4 cm üstüne bakıyor
   const Z2 = [-2 * PX, -4 * PX];
   const satis = o => H(o => { const F = window.__fake, C = window.__cam, seq = F.head + 80, tb = F.t0 + seq * 5;

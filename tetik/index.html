@@ -941,7 +941,7 @@ html[data-tema="koyu"] .nav button[aria-selected="true"]{color:var(--cyan)}
    Kaynaklar: deneme (sanal atıcı), telefon hareket sensörü, BLE sensör
    (M5StickC Plus2 / HISAR-SENSOR ya da WitMotion WT901BLE).
    ===================================================================== */
-const VER=41;
+const VER=42;
 const $=id=>document.getElementById(id);
 const DEG=180/Math.PI, RAD=Math.PI/180;
 const SVC="0000ffe5-0000-1000-8000-00805f9a34fb";
@@ -1670,8 +1670,17 @@ async function bleConnect(){
   refreshChip(); updateLinkUi();
 }
 function onBleValue(ev){ parseBle(ev.target.value); }
-function bleWrite(bytes){ if(!ble.wchr) return Promise.resolve(); const c=ble.wchr; const v=new Uint8Array(bytes);
-  ble.wq=ble.wq.then(()=>c.writeValueWithoutResponse?c.writeValueWithoutResponse(v):c.writeValue(v)).catch(()=>{}); return ble.wq; }
+// Komut yazma. Söz, komut sensöre gönderildiyse true, gönderilemediyse false döner (hata fırlatmaz).
+// Sürüm 42: iPhone uygulamasında komutlar yanıtlı yazılır. iOS "yanıtsız yazma sırası hazır değil" deyip sıra boşalınca haber
+// vermeyebiliyor (uygulama arka plana geçince sık olur); yerel köprü o zaman 6 sn bekleyip komutu düşürüyordu: lazer, bip ve
+// sonuç komutları sensöre hiç ulaşmıyor, uygulama da bunu fark etmiyordu. Öbür yerlerde yanıtsız denenir, olmazsa yanıtlı yazılır.
+function bleWrite(bytes){ if(!ble.wchr) return Promise.resolve(false); const c=ble.wchr, v=new Uint8Array(bytes), pr=c.properties||{};
+  const yanitli=()=>c.writeValueWithResponse?c.writeValueWithResponse(v):c.writeValue(v);
+  const yanitsiz=()=>c.writeValueWithoutResponse?c.writeValueWithoutResponse(v):c.writeValue(v);
+  const once=IOS_APP&&pr.write!==false;                    // özellik yanıtlı yazmayı desteklemiyorsa (yalnız yanıtsız) eski yol
+  const dene=f=>withTimeout(Promise.resolve().then(f),8000,"komut gönderilemedi").then(()=>true,()=>false);
+  ble.wq=ble.wq.then(()=>dene(once?yanitli:yanitsiz)).then(ok=>ok||once||pr.write===false?ok:dene(yanitli));
+  return ble.wq; }
 function bleCmd(bytes){ if(source!=="sensor"||ble.st!=="bagli"||!ble.wchr||ble.kind!=="hisar") return false; bleWrite(bytes); return true; }
 /* sensör sesleri. Sensör yazılımı 4 zili tam güçle sürer; notalar zilin en gür çaldığı 2-4,2 kHz bandında.
    Komut başına tek nota gider (eski yazılımlar da çalar); ezgiler notalar arka arkaya gönderilerek çalınır. */
@@ -2454,7 +2463,7 @@ function renderCihaz(){
   $("cyMontaj").onclick=()=>{ showView("sensor"); openSetPage("montaj"); };
   $("cyAlg").onclick=()=>openSetPage("algilama");
   $("cySensor").onclick=()=>kGit("sensor");
-  $("cyLzDene").onclick=()=>{ if(lzSensorLazer(3)) toast("Lazer 1 saniye yanmalı. Yanmıyorsa kabloyu kontrol et.",6000); else toast(S.lazer&&S.lazer.kaynak!=="sensor"?"Lazer kaynağı silah: lazeri sensör yakmaz. Lazer ayarlarından değiştirebilirsin.":lzSensorDurum(),7000); };
+  $("cyLzDene").onclick=()=>{ if(!lzDene()) toast(S.lazer&&S.lazer.kaynak!=="sensor"?"Lazer kaynağı silah: lazeri sensör yakmaz. Lazer ayarlarından değiştirebilirsin.":lzSensorDurum(),7000); };
   $("cyLzAyar").onclick=()=>openSetPage("lazer");
   $("cySaat").onclick=()=>openSetPage("saat");
 }
@@ -2499,7 +2508,7 @@ function renderKamera(){
   $("kmBasla").onclick=()=>kGit("alistirma");
   $("kmKapa").onclick=()=>{ S.lazer.on=false; saveMeta(); if(!(cur.run&&cur.run.active)&&!LZ.sifir){ LZ.adim=null; LZ.tan={}; if(LZ.stream) lzKapat(); } renderKamera(); };
   $("kmKyn").onchange=e=>{ lzKaynakSec(e.target.value); renderKamera(); };
-  const dn=$("kmDene"); if(dn) dn.onclick=()=>{ if(lzSensorLazer(3)){ toast("Lazer 1 saniye yanmalı; kamera noktayı görünce 3. adım tamamlanır.",6000); } else toast(lzSensorDurum(),7000); };
+  const dn=$("kmDene"); if(dn) dn.onclick=()=>{ if(!lzDene("Kamera noktayı görünce 3. adım tamamlanır.")) toast(lzSensorDurum(),7000); };
   lzKameraBagla("km",renderKamera);
   const ana=LZ.onizle; if(!ana) return;
   LZ.onizle=(v,d)=>{ ana(v,d); const so=LZ.son;                                   // nokta görülünce 3. adım canlı tamamlanır
@@ -3933,6 +3942,16 @@ function lzSensorHazir(){ return source==="sensor"&&ble.st==="bagli"&&ble.kind==
 function lzSure(){ return clamp(Math.round((S.lazer.sure||250)/10),5,250); }                // yanma süresi (10 ms birimi)
 function lzSensorLazer(kip){ if(S.lazer.kaynak!=="sensor"||!lzSensorHazir()) return false; return bleCmd([0x0B,kip,lzEsikKod(),kip===3?100:lzSure()]); }
 function lzSensorKapat(){ return lzSensorHazir()&&bleCmd([0x0B,0,lzEsikKod(),lzSure()]); }     // ayar ne olursa olsun söndür
+// "Lazeri dene" (sürüm 42): lazer 1 sn yanar, sensör de kısa bir bip verir. Bip, komutun sensöre ulaştığını duyurur:
+// bip var, ışık yoksa sorun kabloda ya da lazerde; bip de yoksa komut ulaşmıyor. Komut gönderilemediyse açıkça söylenir.
+// Oturum ya da lazer sıfırlama sürerken bip verilmez (zilin titreşimi atış sanılmasın). Döner: komut sıraya girdi mi.
+function lzDene(ek){
+  if(!lzSensorLazer(3)) return false;
+  const yazma=ble.wq, bip=!(cur.run&&cur.run.active)&&!LZ.sifir&&!(ble.cfg&&ble.cfg.vol===0);
+  if(bip) sensorToneRaw(3136,90);
+  toast((bip?"Sensör bip verir, lazer 1 saniye yanar. Bip var ama ışık yoksa kabloyu ve lazeri kontrol et; bip de yoksa komut sensöre ulaşmıyor.":"Lazer 1 saniye yanmalı. Yanmıyorsa kabloyu kontrol et.")+(ek?" "+ek:""),9000);
+  yazma.then(ok=>{ if(ok===false) toast("Lazer komutu sensöre gönderilemedi (Bluetooth). Bağlantıyı kesip yeniden bağlan, sonra tekrar dene.",9000); });
+  return true; }
 function lzSensorDurum(){
   if(!(source==="sensor"&&ble.st==="bagli")) return "Sensör bağlı değil: lazeri denemek için Sensör sekmesinden bağlan.";
   if(ble.kind!=="hisar") return "Bu sensör lazer süremez; yalnız HİSAR sensörü.";
@@ -4030,7 +4049,7 @@ function bindLazer(){
   const sn=$("lzSn"); if(sn) sn.onchange=e=>{ L.sn=e.target.checked; saveMeta(); lzSensorYenile(); };
   const kp=$("lzKip"); if(kp) kp.onchange=e=>{ L.kip=e.target.value==="surekli"?"surekli":"atis"; saveMeta(); lzSensorYenile(); refreshPage(); };
   const su=$("lzSure"); if(su) su.onchange=e=>{ L.sure=clamp(+e.target.value||250,50,2500); saveMeta(); lzSensorYenile(); };
-  const dn=$("lzDene"); if(dn) dn.onclick=()=>{ if(lzSensorLazer(3)) toast("Lazer 1 saniye yanmalı. Yanmıyorsa kabloyu kontrol et; yine yanmazsa sensör USB'ye takılıyken dene (pil Grove girişini beslemiyor olabilir).",8000); else toast(lzSensorDurum(),7000); };
+  const dn=$("lzDene"); if(dn) dn.onclick=()=>{ if(!lzDene()) toast(lzSensorDurum(),7000); };
   $("lzOn").onchange=e=>{ L.on=e.target.checked; saveMeta(); if(!L.on&&!(cur.run&&cur.run.active)&&!LZ.sifir){ LZ.adim=null; LZ.tan={}; if(LZ.stream) lzKapat(); } refreshPage(); };
   lzKameraBagla("lz",refreshPage); }                                   // kamerayla puan kapalıysa kamera bölümü yok
 // Kamera önizlemesi, hedef tanıtma (üç dokunuş), sıfırlama, yakınlaştırma ve kamera seçimi. Lazer sayfasında "lz…",
@@ -5219,7 +5238,7 @@ window.__hisar={oneriAl,renderHome,renderMerkez,zamanHtml,zamanDagilim,renderGra
   ble, CAUSES, DR, diagnose, verdict, scaleFor, hourOf, openSettings, renderSettings, get setPage(){return setPage;}, updateLinkUi, bleWatch,
   sensorDisconnect, connectNow, autoConnect, lossPct, startSensor, decJerk, stopSources, flash, shareSession:(id,kind)=>shareSession(sessions.find(x=>x.id===id)||cur.sess,kind), buildReport:(s)=>buildReport(s||cur.sess),
   hideSplash, splashOpen, get pages(){return pages;}, popPage, openCause, openModeList, openDrillSettings, openGroup, openGroups, todayChallenge, CHALLENGES, streakInfo, setYon, manualShot, get curView(){return curView;},
-  sensorTune, sensorShotBeep, sensorSoundTest, LZ, lzAc, lzKapat, lzHazir, lzAtis, lzSifirBasla, lzCm, lzC, lzK, hedefMetin, lzSensorLazer, lzSensorDurum, lzSure, lzOzet, SILAHLAR, silahBul, openSilahKart, sensorSonuc, trSesler, SCUE, SHOT_GOOD, SHOT_BAD, hdShot, hdYon, hdGrup, hdRing, sessizGuncelle, greetOnConnect, speak, renderSensorView, mainSet, get AN(){return AN;},
+  sensorTune, sensorShotBeep, sensorSoundTest, LZ, lzAc, lzKapat, lzHazir, lzAtis, lzSifirBasla, lzCm, lzC, lzK, hedefMetin, lzSensorLazer, lzDene, lzSensorDurum, lzSure, lzOzet, SILAHLAR, silahBul, openSilahKart, sensorSonuc, trSesler, SCUE, SHOT_GOOD, SHOT_BAD, hdShot, hdYon, hdGrup, hdRing, sessizGuncelle, greetOnConnect, speak, renderSensorView, mainSet, get AN(){return AN;},
   openBul, sonYerAl, konumAl, uzaklik, rssiYon, haritaUrl, get BUL(){return BUL;}, saatVar, saatDene, saatAtis, saatOzet, openSetPage};
 
 /* --- başlat */

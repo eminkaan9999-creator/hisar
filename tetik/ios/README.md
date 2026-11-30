@@ -74,3 +74,14 @@ Sürüm numarası sayfanın `VER` değerinden gelir: sürüm 8 → `8.0` (kod 80
 ## Gerçek iPhone'da denenmesi gerekenler
 Simülatörde Bluetooth yoktur. Sensörle bağlanma, veri akışı, kopma ve devam, sensör yazılımını telefondan
 güncelleme ve son sensöre kendiliğinden bağlanma gerçek iPhone ve sensörle denenmelidir.
+
+## Bilinen zayıflık: yanıtsız yazma (30 Kasım 2026)
+`Ble.swift`, yanıtsız yazmadan önce `canSendWriteWithoutResponse`'a bakar; `false` ise
+`peripheralIsReady(toSendWriteWithoutResponse:)` gelene kadar en çok 6 sn bekler, gelmezse yazmayı hatayla bitirir.
+iOS bu haberi her zaman vermez (uygulama arka plana geçip dönünce görülür); o zaman komut sensöre hiç gitmez.
+Sahada lazer komutlarının sensöre ulaşmadığı görüldü (ayarlar doğru, sensör ekranında LZR çıkmadı; "Sensörü bul" ise
+çalışıyordu). Nedeninin bu olduğu gerçek cihazda henüz doğrulanmadı; sürüm 42 bunu sınamak için de çıkarıldı.
+- Sayfa, sürüm 42'den beri iPhone uygulamasında komutları **yanıtlı** yazar (`app.html` › `bleWrite`); yeni IPA gerekmez.
+- Sensör yazılımı güncellemesinin parçaları (`otaSend`) hâlâ yanıtsız yazılır.
+- Yerel kodda yapılacak: sıra hazır değilse beklemek yerine özellik izin veriyorsa yanıtlı yazmak. Gerçek iPhone'da
+  denenmeden değiştirilmedi.

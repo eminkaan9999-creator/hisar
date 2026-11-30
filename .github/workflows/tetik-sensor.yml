@@ -1,0 +1,78 @@
+# HİSAR TETİK sensör yazılımı (M5StickC Plus2): sürümleri sabit araçlarla derler ve çıkan uygulamayı denetler.
+# Kaynak yayımlanan sürümle aynı sürümdeyse (FW_VERSION = firmware/ota.json "fw") yayımlanan dosyayla karşılaştırır.
+# Derleme çıktıları ve günlük tetik-sensor-ci dalına yazılır.
+# Bir şey yayınlamaz: firmware/ klasörü tetik/sensor/paketle.py ile üretilir ve PR'la ana dala girer.
+name: Tetik sensör
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/tetik-sensor-*']
+    paths:
+      - 'tetik/sensor/**'
+      - '.github/workflows/tetik-sensor.yml'
+permissions:
+  contents: write
+concurrency:
+  group: tetik-sensor-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  derle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ARDUINO_CLI: '1.1.1'
+      ESP32_CORE: '2.0.17'
+      INDEX: https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bilgisayar testi (veri akışı, komutlar, lazer)
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          g++ -std=c++17 -O2 -Wall -Wextra -Itetik/sensor/HisarSensor tetik/sensor/test/akis_testi.cpp -o out/akis_testi
+          ./out/akis_testi out | tail -3 | tee out/akis.txt
+
+      - name: arduino-cli, çekirdek ve kitaplıklar
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/bin"
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR="$HOME/bin" sh -s "$ARDUINO_CLI"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/bin:$PATH"
+          arduino-cli version | tee out/surumler.txt
+          arduino-cli config init --overwrite > /dev/null
+          arduino-cli config set network.connection_timeout 600s
+          arduino-cli core update-index --additional-urls "$INDEX"
+          arduino-cli core install "esp32:esp32@$ESP32_CORE" --additional-urls "$INDEX"
+          arduino-cli lib update-index
+          arduino-cli lib install --no-deps "M5GFX@0.2.4" "M5Unified@0.2.2" "NimBLE-Arduino@1.4.2"
+          arduino-cli core list | tee -a out/surumler.txt
+          arduino-cli lib list | tee -a out/surumler.txt
+
+      - name: Derle
+        run: |
+          set -euo pipefail
+          arduino-cli compile --fqbn esp32:esp32:m5stick-c --output-dir out/build tetik/sensor/HisarSensor 2>&1 | tee out/derleme.log
+          ls -la out/build | tee -a out/surumler.txt
+
+      - name: Denetle ve karşılaştır
+        run: |
+          set -euo pipefail
+          python3 tetik/sensor/paketle.py --dogrula | tee out/sonuc.txt
+          python3 tetik/sensor/paketle.py --karsilastir out/build | tee -a out/sonuc.txt
+
+      - name: Çıktıları kaydet (tetik-sensor-ci dalı)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/ci
+          cp out/*.txt out/*.log /tmp/ci/ 2>/dev/null || true
+          cp out/build/*.bin /tmp/ci/ 2>/dev/null || true
+          echo "${GITHUB_SHA} ${GITHUB_REF_NAME} $(date -u +%FT%TZ)" > /tmp/ci/kaynak.txt
+          cd /tmp/ci && git init -q && git checkout -q -b tetik-sensor-ci
+          git config user.name "hisar-ci"; git config user.email "hisar-ci@users.noreply.github.com"
+          git add -A && git commit -qm "Sensör derleme çıktıları ${GITHUB_SHA::7}" || exit 0
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" tetik-sensor-ci

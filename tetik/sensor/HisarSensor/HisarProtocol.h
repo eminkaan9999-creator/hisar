@@ -28,7 +28,7 @@ static constexpr int      HDR_BYTES    = 7;       // 0x55 0x66|0x68 n seq32
 static constexpr int      MAX_K        = 13;      // MTU 185 -> 13 olcum/paket (sesli: 12)
 static constexpr uint32_t RING         = 2048;    // 200 Hz'de 10,24 sn
 static constexpr uint32_t RING_SAFE    = RING - 64;
-static constexpr int      STATUS_LEN   = 24;
+static constexpr int      STATUS_LEN   = 25;      // yazilim 8: sona lazer bayti eklendi (uygulama uzunluga bakar)
 static constexpr uint32_t START_VALID_MS = 5000;  // "devam et" isteginin gecerlilik suresi
 
 struct Sample {
@@ -176,9 +176,10 @@ struct StatusInfo {
   uint8_t  imuErr = 0;
   uint32_t head = 0;
   uint16_t bootId = 0, overflow = 0, itv = 0, mtu = 23;
+  uint8_t  lz = 0;         // lazer bayti (yazilim 8): bkz. laserStatus
 };
 
-// 0x55 0x65 24 + alanlar. Uygulama uzunluk baytina bakar; yeni alanlar sona eklenir.
+// 0x55 0x65 uzunluk + alanlar. Uygulama uzunluk baytina bakar; yeni alanlar sona eklenir (yazilim 8: 25. bayt lazer).
 inline size_t buildStatus(uint8_t* st, const StatusInfo& s) {
   st[0] = 0x55; st[1] = 0x65; st[2] = STATUS_LEN;
   uint8_t* p = st + 3;
@@ -195,6 +196,7 @@ inline size_t buildStatus(uint8_t* st, const StatusInfo& s) {
   putU16(p + 18, s.overflow);
   putU16(p + 20, s.itv);
   putU16(p + 22, s.mtu);
+  p[24] = s.lz;
   return 3 + STATUS_LEN;
 }
 
@@ -273,6 +275,37 @@ struct Laser {
   bool on(uint32_t now) const { return mode == 2 || (armed && (int32_t)(until - now) > 0); }
   void off() { mode = 0; armed = false; }
 };
+
+// Lazer uclarinin geri okunmasi (yazilim 8). Lazer isareti Grove girisinin iki ucuna da verilir: G32 (sari kablo,
+// Laser TX'in DIN ucu) ve G33 (beyaz kablo; Laser TX'te bos). Cikis acildiktan 3 ms sonra uclar art arda 4 kez okunur;
+// hepsinde HIGH okunan uc voltaj veriyordur. Acikken HIGH okunmayan uc voltaj veremiyor demektir (kisa devre ya da
+// hasarli uc): o uca bagli lazer yanmaz. G32 arizali, G33 saglamsa kablonun bir ucunda sari ve beyaz tel yer
+// degistirilir. Sonuc bir sonraki olcume kadar saklanir, durum paketinin lazer baytinda gider.
+struct LaserCheck {
+  static constexpr uint8_t SETTLE_MS = 3, SAMPLES = 4;
+  bool     valid = false;                 // en az bir olcum tamamlandi
+  bool     hi32 = false, hi33 = false;    // cikis acikken HIGH okundu
+  uint32_t at = 0;                        // son olcumun zamani (millis)
+  bool     on = false;                    // cikis su an acik
+  uint32_t since = 0;
+  uint8_t  n = 0;
+  bool     a32 = true, a33 = true;
+  bool pending() const { return on && n < SAMPLES; }
+  void change(bool nowOn, uint32_t t) { on = nowOn; since = t; n = 0; a32 = a33 = true; }
+  // her 1 ms: uclardan okunan seviyeler. true donerse yeni bir olcum tamamlandi.
+  bool sample(bool r32, bool r33, uint32_t t) {
+    if (!pending() || (int32_t)(t - since) < (int32_t)SETTLE_MS) return false;
+    a32 = a32 && r32; a33 = a33 && r33;
+    if (++n < SAMPLES) return false;
+    hi32 = a32; hi33 = a33; at = t; valid = true;
+    return true;
+  }
+};
+// Durum paketinin lazer bayti: bit 0-1 kip, bit 2 cikis su an acik, bit 3 uclar olculdu, bit 4 G32 voltaj veriyor,
+// bit 5 G33 voltaj veriyor
+inline uint8_t laserStatus(uint8_t mode, bool outOn, const LaserCheck& c) {
+  return (uint8_t)((mode & 3) | (outOn ? 4 : 0) | (c.valid ? 8 : 0) | (c.valid && c.hi32 ? 16 : 0) | (c.valid && c.hi33 ? 32 : 0));
+}
 
 // Ayar sinirlari (gecersiz deger gelirse duzeltilir)
 struct Settings {

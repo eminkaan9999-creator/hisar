@@ -47,7 +47,10 @@
 //  (iki bolumlu OTA; dogrulanmayan yazilim secilmez, eski yazilim calisir).
 //
 //  Dugmeler:
-//   * On dugme (A) ya da guc dugmesi (C) kisa: ekrani aydinlatir.
+//   * On dugme (A, buyuk M5 dugmesi): lazer anahtari (yazilim 9). Her basis Grove lazerini acar ya da
+//     kapatir; telefon gerekmez. Acikken ekranda LAZER ACIK ve uclarin olcumu yazar; 10 dakika acik
+//     kalirsa kendiliginden soner. Ekrani da aydinlatir.
+//   * Guc dugmesi (C) kisa: ekrani aydinlatir.
 //   * Yan dugme (B) ya da guc dugmesi (C) 2 saniye basili: cihazi kapatir.
 //
 //  Paket bicimleri ve komutlar: HisarProtocol.h
@@ -75,7 +78,7 @@ extern "C" bool verifyRollbackLater() { return true; }
 static bool appValid = false;
 static void markValid() { if (!appValid) { esp_ota_mark_app_valid_cancel_rollback(); appValid = true; } }
 
-#define FW_VERSION 8
+#define FW_VERSION 9
 #define SVC_UUID    "0000ffe5-0000-1000-8000-00805f9a34fb"
 #define NOTIFY_UUID "0000ffe4-0000-1000-8000-00805f9a34fb"
 #define WRITE_UUID  "0000ffe9-0000-1000-8000-00805f9a34fb"
@@ -103,6 +106,8 @@ static portMUX_TYPE       micMux = portMUX_INITIALIZER_UNLOCKED;
 // Lazer (yazilim 7): Grove girisi sari kablo G32 (M5Stack Laser TX'in DIN ucu). Ayari ana dongu, darbeyi imu gorevi verir.
 // Yazilim 8: ayni isaret beyaz kablodaki G33'e de verilir (Laser TX'te o uc bos) ve cikis acikken iki uc geri okunur:
 // HIGH okunmayan uc voltaj veremiyordur. Sonuc ekranda ve durum paketinde (bkz. hisar::LaserCheck).
+// Yazilim 9: on dugme (A) lazer anahtari. Dugmeyle acilan lazer uygulamadan bagimsizdir: baglanti kopunca sonmez;
+// dugmeye yeniden basilinca, kart kapanirken ya da 10 dakika acik kalinca soner (bkz. hisar::Laser::manual).
 static constexpr int      LASER_PIN  = 32;
 static constexpr int      LASER_PIN2 = 33;
 static hisar::Laser       laser;
@@ -123,12 +128,35 @@ static void laserSample(uint32_t now) {            // imu gorevi, her 1 ms: ciki
   if (laserChk.pending() && laserChk.sample(digitalRead(LASER_PIN) == HIGH, digitalRead(LASER_PIN2) == HIGH, now)) laserChkNew = true;
   portEXIT_CRITICAL(&laserMux);
 }
-static void laserOff() {
+static void laserOff() {                           // hepsi soner: kart kapanirken, yeniden baslarken
+  const uint32_t t = millis();
+  portENTER_CRITICAL(&laserMux);
+  laser.allOff();
+  laserPin = false; laserWrite(false); laserChk.change(false, t);
+  portEXIT_CRITICAL(&laserMux);
+}
+static void laserAppOff() {                        // baglanti koptu: uygulamanin actigi soner, dugmeyle acilan kalir
   const uint32_t t = millis();
   portENTER_CRITICAL(&laserMux);
   laser.off();
-  laserPin = false; laserWrite(false); laserChk.change(false, t);
+  bool on = laser.on(t);
+  if (on != laserPin) { laserPin = on; laserWrite(on); laserChk.change(on, t); }
   portEXIT_CRITICAL(&laserMux);
+}
+static bool laserToggle(uint32_t now) {            // on dugme: acar ya da kapatir; yeni durumu doner
+  portENTER_CRITICAL(&laserMux);
+  bool m = laser.toggleManual(now);
+  portEXIT_CRITICAL(&laserMux);
+  laserOut(millis());
+  return m;
+}
+static bool laserExpire(uint32_t now) {            // dugmeyle acilan lazer 10 dakikayi doldurduysa sondurur
+  if (!laser.manual) return false;
+  portENTER_CRITICAL(&laserMux);
+  bool e = laser.manualExpire(now);
+  portEXIT_CRITICAL(&laserMux);
+  if (e) laserOut(millis());
+  return e;
 }
 static uint32_t           micPeak = 0;
 // Sensorun kendi bibi mikrofonu bastirir: calarken (+60 ms) ses bayti 0 gider, uygulama o an
@@ -192,6 +220,8 @@ static const Note TUNE_CONN[]  = {{3136, 60, 25}, {4186, 100, 0}};
 static const Note TUNE_DISC[]  = {{3136, 60, 25}, {2093, 140, 0}};
 static const Note TUNE_OFF[]   = {{4186, 80, 20}, {3136, 80, 20}, {2637, 80, 20}, {2093, 200, 0}};
 static const Note TUNE_FIND[]  = {{3136, 90, 40}, {4186, 90, 0}};
+static const Note TUNE_LZON[]  = {{4186, 60, 40}, {4186, 60, 0}};   // lazer dugmeyle acildi: iki kisa ince bip
+static const Note TUNE_LZOFF[] = {{2093, 140, 0}};                  // kapandi: tek kalin bip
 #define PLAY(t) playTune(t, (int)(sizeof(t) / sizeof(t[0])))
 
 static NimBLEServer*         server = nullptr;
@@ -594,7 +624,7 @@ static void sendStatus() {
   s.overflow = (uint16_t)(stream.overflow > 65535 ? 65535 : stream.overflow);
   s.itv = connIntervalUnits();
   s.mtu = peerMtu;
-  s.lz = hisar::laserStatus(laser.mode, laserPin, laserChk);
+  s.lz = hisar::laserStatus(laser.mode, laserPin, laserChk, laser.manual);
   uint8_t st[3 + hisar::STATUS_LEN];
   size_t n = hisar::buildStatus(st, s);
   if (notifyRaw(st, n)) imuErrors = 0;
@@ -692,42 +722,63 @@ static void drawScreen(uint32_t now) {
   canvas.drawString(String("No ") + String((int)cfg.no) + "  v" + String(FW_VERSION) + (micOk ? "  MIK" : "") + (laser.mode || laserPin ? "  LZR" : ""), canvas.width() - 8, 11);
   canvas.setTextDatum(top_left);
 
-  canvas.setFont(&fonts::FreeSansBold12pt7b);
-  if (!imuOk) {
-    canvas.setTextColor(0xF8A6);
-    canvas.drawString("SENSOR HATASI", 8, 36);
-  } else if (bleConnected) {
-    canvas.setTextColor(0x3FE8);
-    canvas.drawString("BAGLI", 8, 36);
-    drawBars(canvas.width() - 34, 38, lastRssi);
-    // lazer uclari (yazilim 8): lazer acikken ve son olcumden 8 sn sonrasina kadar. Yesil: uc voltaj veriyor.
-    if (laserChk.valid && (laser.mode || laserPin || (int32_t)(now - laserChk.at) < 8000)) {
-      canvas.setFont(&fonts::Font2);
+  if (laser.manual) {
+    // Lazer on dugmeyle acik (yazilim 9): buyuk uyari, uclarin olcumu ve isik yoksa neye bakilacagi
+    canvas.fillRoundRect(8, 30, canvas.width() - 16, 30, 5, 0xE000);
+    canvas.setTextDatum(middle_center);
+    canvas.setFont(&fonts::FreeSansBold12pt7b);
+    canvas.setTextColor(0xFFFF);
+    canvas.drawString("LAZER ACIK", canvas.width() / 2, 45);
+    canvas.setTextDatum(top_left);
+    canvas.setFont(&fonts::Font2);
+    if (laserChk.valid && !laserChk.pending()) {     // bu acilisin olcumu bitti
       canvas.setTextColor(laserChk.hi32 ? 0x3FE8 : 0xF8A6);
-      canvas.drawString(laserChk.hi32 ? "UC32 TAMAM" : "UC32 ARIZA", 108, 34);
+      canvas.drawString(laserChk.hi32 ? "UC32 TAMAM" : "UC32 ARIZA", 8, 64);
       canvas.setTextColor(laserChk.hi33 ? 0x3FE8 : 0xF8A6);
-      canvas.drawString(laserChk.hi33 ? "UC33 TAMAM" : "UC33 ARIZA", 108, 50);
-      canvas.setFont(&fonts::FreeSansBold12pt7b);
+      canvas.drawString(laserChk.hi33 ? "UC33 TAMAM" : "UC33 ARIZA", 124, 64);
+      canvas.setTextColor(0xDEFB);
+      canvas.drawString(laserChk.hi32 ? "Isik yoksa: lazer ya da kablo" : "Voltaj yok: lazeri cikar, dene", 8, 82);
     }
+    if (bleConnected) drawBars(canvas.width() - 34, 104, lastRssi);
   } else {
-    canvas.setTextColor(0xFE60);
-    canvas.drawString("BEKLIYOR", 8, 36);
-  }
-  canvas.setFont(&fonts::FreeSans9pt7b);
-  canvas.setTextColor(0xDEFB);
-  if (bleConnected) {
-    String l = String(rateShown) + " olcum/sn";
-    if (lastRssi != -128) l += "   " + String((int)lastRssi) + " dBm";
-    canvas.drawString(l, 8, 70);
-  } else if (cfg.off && !lastCharging) {
-    uint32_t idle = (now - lastActivity) / 1000;
-    uint32_t limit = (uint32_t)cfg.off * 60;
-    uint32_t left = idle >= limit ? 0 : limit - idle;
-    canvas.drawString(String("Kapanma: ") + String((unsigned long)((left + 59) / 60)) + " dk", 8, 70);
-  } else {
-    canvas.drawString("Uygulamada Sensor'e bas", 8, 70);
+    canvas.setFont(&fonts::FreeSansBold12pt7b);
+    if (!imuOk) {
+      canvas.setTextColor(0xF8A6);
+      canvas.drawString("SENSOR HATASI", 8, 36);
+    } else if (bleConnected) {
+      canvas.setTextColor(0x3FE8);
+      canvas.drawString("BAGLI", 8, 36);
+      drawBars(canvas.width() - 34, 38, lastRssi);
+      // lazer uclari (yazilim 8): lazer acikken ve son olcumden 8 sn sonrasina kadar. Yesil: uc voltaj veriyor.
+      if (laserChk.valid && (laser.mode || laserPin || (int32_t)(now - laserChk.at) < 8000)) {
+        canvas.setFont(&fonts::Font2);
+        canvas.setTextColor(laserChk.hi32 ? 0x3FE8 : 0xF8A6);
+        canvas.drawString(laserChk.hi32 ? "UC32 TAMAM" : "UC32 ARIZA", 108, 34);
+        canvas.setTextColor(laserChk.hi33 ? 0x3FE8 : 0xF8A6);
+        canvas.drawString(laserChk.hi33 ? "UC33 TAMAM" : "UC33 ARIZA", 108, 50);
+        canvas.setFont(&fonts::FreeSansBold12pt7b);
+      }
+    } else {
+      canvas.setTextColor(0xFE60);
+      canvas.drawString("BEKLIYOR", 8, 36);
+    }
+    canvas.setFont(&fonts::FreeSans9pt7b);
+    canvas.setTextColor(0xDEFB);
+    if (bleConnected) {
+      String l = String(rateShown) + " olcum/sn";
+      if (lastRssi != -128) l += "   " + String((int)lastRssi) + " dBm";
+      canvas.drawString(l, 8, 70);
+    } else if (cfg.off && !lastCharging) {
+      uint32_t idle = (now - lastActivity) / 1000;
+      uint32_t limit = (uint32_t)cfg.off * 60;
+      uint32_t left = idle >= limit ? 0 : limit - idle;
+      canvas.drawString(String("Kapanma: ") + String((unsigned long)((left + 59) / 60)) + " dk", 8, 70);
+    } else {
+      canvas.drawString("Uygulamada Sensor'e bas", 8, 70);
+    }
   }
   // pil
+  canvas.setFont(&fonts::FreeSans9pt7b);
   int bx = 8, by = 104, bw = 60, bh = 18;
   canvas.drawRect(bx, by, bw, bh, 0xDEFB);
   canvas.fillRect(bx + bw, by + 5, 3, bh - 10, 0xDEFB);
@@ -932,7 +983,7 @@ void loop() {
     lastActivity = now;
     wakeScreen(now);
     if (bleConnected) PLAY(TUNE_CONN); else PLAY(TUNE_DISC);
-    if (!bleConnected) { stream.onDisconnect(); laserOff(); }
+    if (!bleConnected) { stream.onDisconnect(); laserAppOff(); }
     if (!bleConnected && otaActive && ota.state == hisar::OtaRx::READY) { OtaMsg a; a.n = 1; a.d[0] = 0x13; xQueueSend(otaQ, &a, 0); }
   }
   if (bleConnected) lastActivity = now;
@@ -969,8 +1020,14 @@ void loop() {
     }
   }
 
-  // On dugme ya da guc dugmesi kisa: ekrani aydinlat
-  if (M5.BtnA.wasPressed() || M5.BtnPWR.wasPressed()) { wakeScreen(now); lastActivity = now; }
+  // On dugme (A): lazer anahtari (yazilim 9). Her basis acar ya da kapatir; ekran da aydinlanir.
+  if (M5.BtnA.wasPressed()) {
+    if (laserToggle(now)) PLAY(TUNE_LZON); else PLAY(TUNE_LZOFF);
+    wakeScreen(now); lastActivity = now; wantStatus = true; lastDrawT = 0;
+  }
+  if (laserExpire(now)) { PLAY(TUNE_LZOFF); wakeScreen(now); wantStatus = true; lastDrawT = 0; }   // acik unutuldu
+  // Guc dugmesi kisa: ekrani aydinlat
+  if (M5.BtnPWR.wasPressed()) { wakeScreen(now); lastActivity = now; }
   // Yan dugme (B) 2 sn: kapat
   if (M5.BtnB.isPressed()) {
     if (!btnBDown) btnBDown = now;

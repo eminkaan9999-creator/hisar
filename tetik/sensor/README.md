@@ -33,6 +33,12 @@ Ana dalda `ota.json` değişince uygulama güncellemeyi telefondan önerir; `tet
 | sarı | G32 | DIN (işaret) |
 | beyaz | G33 | boş |
 
+Yazılım 9'dan beri kartın ön düğmesi (büyük M5 düğmesi, A) lazer anahtarıdır: her basış lazeri açar ya da kapatır,
+telefon gerekmez. Açıkken ekranda `LAZER ACIK`, uçların ölçümü ve ışık yoksa neye bakılacağı yazar; açılırken iki kısa
+ince, kapanırken tek kalın bip verir. Düğmeyle açılan lazer uygulamadan bağımsızdır (`hisar::Laser::manual`): oturum
+bitince ya da bağlantı kopunca sönmez; düğmeye yeniden basılınca, kart kapanırken ya da 10 dakika açık kalınca söner.
+Durum paketinin lazer baytında 6. bit "düğmeyle açık" demektir. Ekranı aydınlatmak için güç düğmesine (C) kısa basılır.
+
 Yazılım 8'den beri lazer işareti G32 ile birlikte G33'e de verilir ve çıkış açıkken iki uç geri okunur
 (`hisar::LaserCheck`). Ekranda `UC32 TAMAM` / `UC32 ARIZA` yazar; sonuç durum paketinin 25. baytında uygulamaya gider.
 Uçlar sağlam ama ışık yoksa arıza lazer ünitesinde ya da kablodadır (kartın 5 V çıkışı ölçülemez).

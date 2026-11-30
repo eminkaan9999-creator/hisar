@@ -201,6 +201,25 @@ static void testCommands() {
     L.configure(1, 0, 250, t); CHECK(L.thrRaw >= 205, "esik 0 gelirse en az 0,1 g (gurultuyle yanmaz)");
     L.configure(0, 25, 250, t); L.feed(9999, t + 1); CHECK(!L.on(t + 2), "kapali kipte darbe yakmaz");
   }
+  // lazer anahtari (yazilim 9): kartin on dugmesi lazeri uygulamadan bagimsiz acar ya da kapatir
+  {
+    Laser L; LaserCheck c; uint32_t t = 2000;
+    CHECK(!L.manual && !L.on(t), "dugme: acilista kapali");
+    CHECK(L.toggleManual(t) && L.manual && L.on(t) && L.on(t + 60000), "dugmeye basinca yanar ve acik kalir");
+    CHECK(L.mode == 0 && laserStatus(L.mode, true, c, L.manual) == (4 | 64) && laserStatus(2, true, c) == (2 | 4), "durum baytinda dugme biti; uygulamanin kipi degismez");
+    L.configure(1, encodeJerk(1.0f), 250, t + 10); L.configure(0, 0, 250, t + 20);
+    CHECK(L.on(t + 30), "uygulama lazeri kapatsa da (oturum bitti) dugmeyle acilan yanar");
+    L.off(); CHECK(L.manual && L.on(t + 40), "baglanti kopunca dugmeyle acilan sonmez");
+    CHECK(!L.manualExpire(t + Laser::MANUAL_MAX - 1) && L.on(t + Laser::MANUAL_MAX - 1), "10 dakika dolmadan sonmez");
+    CHECK(L.manualExpire(t + Laser::MANUAL_MAX) && !L.manual && !L.on(t + Laser::MANUAL_MAX), "10 dakika acik kalinca kendiliginden soner");
+    CHECK(!L.manualExpire(t + Laser::MANUAL_MAX + 1), "kapaliyken sure dolmaz");
+    CHECK(L.toggleManual(t + 5) && !L.toggleManual(t + 900) && !L.on(t + 901), "ikinci basis sondurur");
+    L.configure(2, 0, 250, t + 1000);
+    CHECK(L.toggleManual(t + 1100) && !L.toggleManual(t + 1200) && L.on(t + 1300) && L.mode == 2, "oturum lazeri surekliyken dugme onu sondurmez");
+    L.toggleManual(t + 1400); L.allOff(); CHECK(!L.manual && L.mode == 0 && !L.on(t + 1500), "kart kapanirken hepsi soner");
+    Laser W; W.toggleManual(0xFFFFFF00u);                             // millis sarmasi
+    CHECK(!W.manualExpire(0xFFFFFF00u + 1000) && !W.manualExpire(100) && W.manualExpire(0xFFFFFF00u + Laser::MANUAL_MAX), "sure millis sarmasinda da dogru sayilir");
+  }
   // lazer uclarinin geri okunmasi (yazilim 8): cikis acildiktan 3 ms sonra 4 okuma; hepsi HIGH ise uc voltaj veriyor
   {
     LaserCheck c; uint32_t t = 5000;

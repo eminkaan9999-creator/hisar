@@ -252,7 +252,7 @@ class ServerCB : public NimBLEServerCallbacks {
     bleConnected = true;
     // iOS kurallarina uygun: 15-30 ms aralik, gecikme 0, kopma toleransi 5 sn
     s->updateConnParams(desc->conn_handle, 12, 24, 0, 500);
-    ble_gattc_exchange_mtu(desc->conn_handle, nullptr, nullptr);   // merkez MTU istemese de 185 (durum paketi 27 bayt)
+    ble_gattc_exchange_mtu(desc->conn_handle, nullptr, nullptr);   // merkez MTU istemese de 185 (durum paketi 28 bayt)
     // Uzun baglanti katmani paketleri: 185 baytlik bildirim tek parca gider
     s->setDataLen(desc->conn_handle, 251);
   }

@@ -1,7 +1,8 @@
 // iPhone'da komut yazma testi (sürüm 42): sahte yerel köprü iPhone gibi davranır. iOS "yanıtsız yazma sırası hazır değil"
 // deyip sıra boşalınca haber vermeyince köprü komutu düşürür (uygulama arka plana geçince görülür); bu durumda da lazer,
 // bip ve "sensörü bul" komutlarının yanıtlı yazmayla sensöre ulaştığını, komut hiç gönderilemezse uygulamanın bunu
-// söylediğini, Android'de de yanıtsız yazma olmazsa yanıtlıya dönüldüğünü dener.
+// söylediğini, Android'de de yanıtsız yazma olmazsa yanıtlıya dönüldüğünü; sürüm 43: sensör yazılımı güncellemesinin
+// parçalarının da iPhone'da yanıtlı yazıldığını (takılan sırada güncelleme yarıda kalmaz) dener.
 'use strict';
 const { serve, check, section, finish, openApp, chromium, fs, path, sleep, ROOT } = require('./ortak');
 const { execFileSync } = require('child_process');
@@ -9,18 +10,27 @@ const PORT = 8833;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 const NATIVE = fs.readFileSync(path.join(__dirname, 'sahte_yerel.js'), 'utf8');
 const PAGE_URL = '/tetik/android/app/src/main/assets/www/index.html';
+const realInfo = JSON.parse(fs.readFileSync(path.join(ROOT, 'tetik', 'firmware', 'ota.json'), 'utf8'));
 // Yerel yazmayı sarar. __takili: yanıtsız yazmalar düşer (takılan sıra). __bozuk: bütün yazmalar düşer.
 // Akış başlangıcı (0x07) bağlanırken zaten yanıtlı yazılır; ona dokunulmaz.
-const SARGI = (ios, takili) => `(() => { const N = window.HisarNative, yaz = N.bleWrite; window.__takili = ${takili}; window.__bozuk = false;
+const SARGI = (ios, takili) => `(() => { const N = window.HisarNative, yaz = N.bleWrite; window.__takili = ${takili}; window.__bozuk = false; window.__otaYaz = { yanitli: 0, yanitsiz: 0 };
   ${ios ? "N.info = () => JSON.stringify({ versionName: '42.0', versionCode: 4200, platform: 'ios', model: 'iPhone' });" : ''}
   N.bleWrite = (id, svc, chr, s64, resp) => { const u = Array.from(Uint8Array.from(atob(s64), ch => ch.charCodeAt(0)));
-    if (u[0] !== 7 && (window.__bozuk || (window.__takili && !resp))) { window.__nativeLog.push(['dusen', u, !!resp]);
+    if (u[0] === 0x11) window.__otaYaz[resp ? 'yanitli' : 'yanitsiz']++;                    // sensör yazılımı parçası
+    if (u[0] !== 7 && (window.__bozuk || (window.__takili && !resp))) { if (u[0] !== 0x11) window.__nativeLog.push(['dusen', u, !!resp]);
       setTimeout(() => window.__hn.err(id, 'NetworkError', 'GATT işlemi başarısız: zaman aşımı'), 120); return; }
     yaz(id, svc, chr, s64, resp); }; })();`;
 async function waitFor(page, fn, ms, arg) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await page.evaluate(fn, arg)) return true; await sleep(100); } return false; }
 const nlog = (page, kind) => page.evaluate(k => window.__nativeLog.filter(e => e[0] === k), kind);
 async function ac(browser, ios, takili) {
   const r = await openApp(browser, { port: PORT, url: PAGE_URL, init: [FAKE, 'window.__fake.fw=7;', NATIVE, SARGI(ios, takili)] });
+  // yeni sensör yazılımı bilgisi ve dosyası barındırılan adresten istenir: testte depodaki dosyalara yönlendirilir (yazılım 9 diye)
+  await r.page.route('https://eminkaan9999-creator.github.io/hisar/tetik/**', async rt => {
+    const u = new URL(rt.request().url()); const rel = u.pathname.replace('/hisar/', '/');
+    if (/ota\.json$/.test(rel)) return rt.fulfill({ contentType: 'application/json', body: JSON.stringify(Object.assign({}, realInfo, { fw: 9 })) });
+    const f = path.join(ROOT, rel); if (fs.existsSync(f)) return rt.fulfill({ body: fs.readFileSync(f) });
+    return rt.fulfill({ status: 404, body: '' });
+  });
   await r.page.evaluate(() => { const h = window.__hisar; h.S.mic = 'kapali'; h.S.sound = 'kapali'; h.S.sensorShotBeep = false; h.S.mode = 'kuru'; h.applyCfg(); h.selectSource('sensor', true); });
   r.bagli = await waitFor(r.page, () => window.__hisar.ble.st === 'bagli' && window.__hisar.ble.fw === 7, 9000);
   await r.page.evaluate(() => window.__hisar.openSetPage('lazer')); await sleep(400);
@@ -56,6 +66,16 @@ async function ac(browser, ios, takili) {
     await H(() => { const c = document.querySelector('#sheet [data-close]'); if (c) c.click(); window.__hisar.openSettings('baglanti'); }); await sleep(400);
     await page.click('#sbFind'); await sleep(500);
     check(await H(() => (window.__fake.identified || 0) >= 1), '"Sensörü bul" komutu da sensöre ulaştı');
+
+    section('iPhone: sensör yazılımı güncellemesi takılan sırada da tamamlanır (sürüm 43)');
+    await H(() => { const h = window.__hisar; while (h.pages.length) h.popPage(); window.__fake.ota.newFw = 9; h.openSettings('baglanti'); });
+    await waitFor(page, () => !!document.getElementById('otaGo'), 6000);
+    await page.click('#otaGo'); await sleep(200); await page.click('#askOk');
+    const bitti = await waitFor(page, () => window.__fake.events.some(e => e[0] === 'ota-bitti'), 120000);
+    const o = await H(() => ({ c: window.__fake.ota.c, crc: window.__fake.ota.crc, off: window.__fake.ota.off, yaz: window.__otaYaz }));
+    check(bitti && o.c === o.crc && o.off === realInfo.size, 'Güncelleme eksiksiz aktarıldı (boyut ve CRC tuttu)', o);
+    check(o.yaz.yanitli > 1000 && o.yaz.yanitsiz === 0, 'Parçaların hepsi yanıtlı yazıldı', o.yaz);
+    check(await waitFor(page, () => window.__hisar.ble.st === 'bagli' && window.__hisar.ble.fw === 9, 15000), 'Sensör yeni yazılımla yeniden başladı, uygulama yeniden bağlandı');
 
     section('iPhone: komut hiç gönderilemezse uygulama söyler');
     await H(() => { const h = window.__hisar; while (h.pages.length) h.popPage(); window.__bozuk = true; h.openSetPage('lazer'); }); await sleep(400);

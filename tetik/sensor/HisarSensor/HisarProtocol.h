@@ -11,7 +11,7 @@
 //      Uygulama akis istegine (0x07) 7. bayt olarak 1 yazarsa sesli paket gonderilir; eski
 //      uygulamalar 6 bayt yazar ve eski bicimi alir. MTU 24'ten kucukse sesli paket sigmaz,
 //      eski bicim gonderilir (paket turu bicimi belirtir).
-//  Durum paketi:  0x55 0x65 24 + 24 bayt (buildStatus'a bakin)
+//  Durum paketi:  0x55 0x65 uzunluk + alanlar (buildStatus'a bakin; yazilim 8: 25 bayt)
 //  Komutlar:      parseCommand'a bakin
 // =====================================================================
 #pragma once

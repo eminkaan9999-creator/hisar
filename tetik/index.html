@@ -941,7 +941,7 @@ html[data-tema="koyu"] .nav button[aria-selected="true"]{color:var(--cyan)}
    Kaynaklar: deneme (sanal atıcı), telefon hareket sensörü, BLE sensör
    (M5StickC Plus2 / HISAR-SENSOR ya da WitMotion WT901BLE).
    ===================================================================== */
-const VER=42;
+const VER=43;
 const $=id=>document.getElementById(id);
 const DEG=180/Math.PI, RAD=Math.PI/180;
 const SVC="0000ffe5-0000-1000-8000-00805f9a34fb";
@@ -1644,7 +1644,7 @@ async function bleConnect(){
   const nc=chars.find(c=>c.properties.notify)||chars[0];
   const wc=chars.find(c=>c.properties.write||c.properties.writeWithoutResponse)||null;
   if(!nc) throw new Error("sensör veri özelliği yok");
-  ble.kind=/^HISAR/i.test(dev.name||"")?"hisar":"wit"; ble.wchr=wc;
+  ble.kind=/^HISAR/i.test(dev.name||"")?"hisar":"wit"; ble.wchr=wc; ble.lz=null;
   // Kesintisiz devam (sensör yazılımı 2): son alınan ölçümden sonrası, bildirimler açılmadan ÖNCE istenir.
   const gap=ble.downAt?now()-ble.downAt:Infinity;
   const resume=ble.kind==="hisar"&&ble.v2&&ble.lastSeq!=null&&gap<9500;
@@ -1781,6 +1781,9 @@ function parseStatus2(dv,o,len){
   if(len>=20) ble.ovf=dv.getUint16(o+18,true);
   if(len>=22) ble.itv=dv.getUint16(o+20,true)*1.25||null;
   if(len>=24) ble.mtu=dv.getUint16(o+22,true)||null;
+  // sensör yazılımı 8: lazer baytı (kip, çıkış açık mı, uçlar ölçüldü mü, 32 ve 33 numaralı uç voltaj veriyor mu)
+  if(len>=25){ const z=g(24), e=ble.lz, y={kip:z&3,acik:!!(z&4),olcum:!!(z&8),u32:!!(z&16),u33:!!(z&32)}; ble.lz=y;
+    if(!e||e.olcum!==y.olcum||e.u32!==y.u32||e.u33!==y.u33) lzUcYenile(); }
   if(low&&!ble.low) toast(`Sensör pili zayıf (%${ble.bat}). Şarja tak.`);
   ble.low=low;
   statusSeen();
@@ -2381,8 +2384,9 @@ function kLazerDurum(){
   if(L.kaynak==="fisek") return {tur:"kapali",metin:"Fişek",alt:"Lazer eğitim fişeği"};
   if(L.kaynak!=="sensor") return {tur:"kapali",metin:"Rayda",alt:"Raya takılı lazer"};
   if(L.sn===false) return {tur:"kapali",metin:"Kapalı",alt:"Oturumlarda yanmıyor"};
-  const kip=L.kip==="surekli"?"Oturum boyunca yanar":"Atışta yanar";
-  if(lzSensorHazir()) return {tur:"iyi",metin:"Hazır",alt:kip};
+  const kip=L.kip==="surekli"?"Oturum boyunca yanar":"Atışta yanar", uc=lzUc();
+  if(lzSensorHazir()&&uc&&!uc.u32) return {tur:"uyari",metin:"Uç arızalı",alt:uc.u33?"32 arızalı, 33 sağlam: telleri değiştir":"Kartın lazer uçları voltaj vermiyor"};
+  if(lzSensorHazir()) return {tur:"iyi",metin:"Hazır",alt:uc?"Kartın lazer ucu sağlam":kip};
   if(source==="sensor"&&ble.st==="bagli") return {tur:"uyari",metin:"Yanmaz",alt:ble.kind!=="hisar"?"Bu sensör lazer süremez":"Sensör yazılımı 7 gerekir"};
   return {tur:"kapali",metin:"Bekliyor",alt:"Sensör bağlanınca çalışır"};
 }
@@ -3942,15 +3946,28 @@ function lzSensorHazir(){ return source==="sensor"&&ble.st==="bagli"&&ble.kind==
 function lzSure(){ return clamp(Math.round((S.lazer.sure||250)/10),5,250); }                // yanma süresi (10 ms birimi)
 function lzSensorLazer(kip){ if(S.lazer.kaynak!=="sensor"||!lzSensorHazir()) return false; return bleCmd([0x0B,kip,lzEsikKod(),kip===3?100:lzSure()]); }
 function lzSensorKapat(){ return lzSensorHazir()&&bleCmd([0x0B,0,lzEsikKod(),lzSure()]); }     // ayar ne olursa olsun söndür
+// Lazer uçları (sürüm 43, sensör yazılımı 8): sensör lazer işaretini Grove girişinin iki ucuna da verir (32: sarı kablo,
+// Laser TX'in işaret ucu; 33: beyaz kablo) ve çıkış açıkken uçları geri okur. Voltaj vermeyen uç arızalıdır: lazer oradan
+// yanmaz. Böylece ışık gelmediğinde arızanın kartta mı, lazer ünitesinde (ya da kabloda) mı olduğu ayrılır.
+function lzUc(){ const z=ble.lz; return (ble.fw||0)>=8&&z&&z.olcum&&source==="sensor"&&ble.st==="bagli"?z:null; }
+function lzUcMetin(){ const z=lzUc(); if(!z) return "";
+  if(z.u32) return "Kartın lazer ucu (32, sarı kablo) sağlam: işaret veriyor. Işık yoksa lazer ünitesi ya da kablo bozuk. (Kartın 5 V çıkışı ölçülemiyor; kart şarjdayken de dene.)";
+  if(z.u33) return "Kartın 32 numaralı ucu (sarı kablo) voltaj vermiyor: uç arızalı. 33 numaralı uç (beyaz kablo) sağlam: kablonun bir ucunda sarı ve beyaz teli yer değiştirirsen lazer oradan çalışır.";
+  return "Kartın lazer uçları (32 ve 33) voltaj vermiyor: kartın Grove girişi arızalı, lazer bu karttan yanmaz."; }
+function lzUcYenile(){ const el=$("lzUcN"); if(el){ const m=lzUcMetin(), z=lzUc(); el.textContent=m; el.hidden=!m; el.className="note "+(z&&z.u32?"okt":"badt"); }
+  if(curView==="cihaz"&&!pages.length) renderCihaz(); }
 // "Lazeri dene" (sürüm 42): lazer 1 sn yanar, sensör de kısa bir bip verir. Bip, komutun sensöre ulaştığını duyurur:
 // bip var, ışık yoksa sorun kabloda ya da lazerde; bip de yoksa komut ulaşmıyor. Komut gönderilemediyse açıkça söylenir.
 // Oturum ya da lazer sıfırlama sürerken bip verilmez (zilin titreşimi atış sanılmasın). Döner: komut sıraya girdi mi.
 function lzDene(ek){
   if(!lzSensorLazer(3)) return false;
-  const yazma=ble.wq, bip=!(cur.run&&cur.run.active)&&!LZ.sifir&&!(ble.cfg&&ble.cfg.vol===0);
+  const yazma=ble.wq, bip=!(cur.run&&cur.run.active)&&!LZ.sifir&&!(ble.cfg&&ble.cfg.vol===0), olcer=(ble.fw||0)>=8;
+  if(olcer&&ble.lz) ble.lz.olcum=false;                    // bu denemenin ölçümü beklenir (eski sonuç gösterilmez)
   if(bip) sensorToneRaw(3136,90);
   toast((bip?"Sensör bip verir, lazer 1 saniye yanar. Bip var ama ışık yoksa kabloyu ve lazeri kontrol et; bip de yoksa komut sensöre ulaşmıyor.":"Lazer 1 saniye yanmalı. Yanmıyorsa kabloyu kontrol et.")+(ek?" "+ek:""),9000);
-  yazma.then(ok=>{ if(ok===false) toast("Lazer komutu sensöre gönderilemedi (Bluetooth). Bağlantıyı kesip yeniden bağlan, sonra tekrar dene.",9000); });
+  yazma.then(ok=>{ if(ok===false){ toast("Lazer komutu sensöre gönderilemedi (Bluetooth). Bağlantıyı kesip yeniden bağlan, sonra tekrar dene.",9000); return; }
+    // sensör yazılımı 8: uçların ölçümü durum paketiyle gelir (sensör ölçüm bitince kendisi gönderir); sonuç yazılır
+    if(olcer) setTimeout(()=>{ const m=lzUcMetin(); if(m) toast(m+(ek?" "+ek:""),14000); },900); });
   return true; }
 function lzSensorDurum(){
   if(!(source==="sensor"&&ble.st==="bagli")) return "Sensör bağlı değil: lazeri denemek için Sensör sekmesinden bağlan.";
@@ -4016,7 +4033,7 @@ function pgLazer(){ const L=S.lazer, hz=lzHazir(), sn=L.kaynak==="sensor";
     <div class="field"><label for="lzKip">Ne zaman yansın</label><select id="lzKip"><option value="atis" ${L.kip!=="surekli"?"selected":""}>Tetik düşünce (kuru tetik)</option><option value="surekli" ${L.kip==="surekli"?"selected":""}>Oturum boyunca (tutuş, gerçek atış)</option></select></div>
     ${L.kip!=="surekli"?`<div class="field"><label for="lzSure">Ne kadar yansın</label><select id="lzSure">${LZ_SURE.map(([v,t])=>`<option value="${v}" ${lzSure()*10===v?"selected":""}>${t}</option>`).join("")}</select></div>
     <p class="note">Uzun yanmada noktanın tetikten sonra nereye kaydığı da görünür: nokta kayıyorsa tetik düşerken silahı çekiyor ya da hemen indiriyorsun.</p>`:""}
-    <p class="note" id="lzSnN">${esc(lzSensorDurum())}</p><button class="btn" id="lzDene">Lazeri dene</button>`
+    <p class="note" id="lzSnN">${esc(lzSensorDurum())}</p><p class="note ${lzUc()&&lzUc().u32?"okt":"badt"}" id="lzUcN" ${lzUcMetin()?"":"hidden"}>${esc(lzUcMetin())}</p><button class="btn" id="lzDene">Lazeri dene</button>`
     :L.kaynak==="fisek"?`<p class="note">Fişek namluya takılır; tetik düşünce iğne fişeğe vurur, lazer bir an yanar ve namlu ekseninden çıkar: nokta silahın gerçekten nereye baktığıdır, sıfırlama gerekmez. Sensörü namlunun altına tak: tetik ve nişan hatası sensörden, isabet kameradan.</p>`
     :`<p class="note">Lazer kendi anahtarıyla yanar, uygulama karışmaz. Noktayı kameranın görüp puanlamasını istersen aşağıdan kamerayla puanı aç.</p>`}
     <p class="note">Lazeri kimsenin gözüne tutma.</p></div>
@@ -4722,6 +4739,9 @@ function onOtaFrame(kind,code,val){
   else if(kind===5) ota.iptal=true;
   otaKick(); renderFwCard();
 }
+const OTA_SURE=IOS_APP?"3–5":"1–2";   // iPhone'da parçalar yanıtlı yazıldığı için güncelleme daha uzun sürer
+// resp: yanıtlı yazma. Parçalar iPhone uygulamasında yanıtlı yazılır (sürüm 43): yanıtsız yazma sırası takılınca
+// (bkz. bleWrite) güncelleme yarıda kalıyordu. Yanıtlı yazma biraz yavaştır ama sırası sensörün onayıyla ilerler.
 function otaSend(bytes,resp){
   const c=ble.wchr; if(!c||ble.st!=="bagli") return Promise.reject(new Error("bağlantı koptu"));
   const v=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
@@ -4761,7 +4781,7 @@ async function otaAktar(img,info){
       await otaWait(()=>ota.done||ota.rewind!=null||kes(),30000,"sensör yazılımı doğrulayamadı"); continue; }
     if(off<img.length&&off-ota.acked<WIN){
       const len=Math.min(CH,img.length-off), pkt=new Uint8Array(5+len); pkt[0]=0x11; pkt.set(u32le(off),1); pkt.set(img.subarray(off,off+len),5);
-      await otaSend(pkt,false); off+=len; ota.sent=Math.max(ota.sent,off); if(++n%16===0) renderFwCard(); continue; }
+      await otaSend(pkt,IOS_APP); off+=len; ota.sent=Math.max(ota.sent,off); if(++n%16===0) renderFwCard(); continue; }
     if(await otaWait(()=>ota.acked>seen||ota.rewind!=null||ota.done||kes(),1500,null)) continue;
     // onay gelmedi: sensöre nerede kaldığını sor
     if(now()-Math.max(prog,ota.uyan||0)>20000) throw new Error("sensör yanıt vermiyor");
@@ -4838,7 +4858,7 @@ function renderFwCard(){
   let body;
   if(on&&ble.v2&&ble.fw>=2&&latest!=null&&latest>ble.fw)
     body=`<p>Sensörde <b style="color:var(--fg)">sürüm ${ble.fw}</b> var, <b style="color:var(--fg)">sürüm ${latest}</b> hazır.${info&&info.not?" "+esc(info.not):""}</p>
-      <button class="btn primary" id="otaGo">Telefondan güncelle</button><p class="note">Yaklaşık 1–2 dakika sürer. Sensörün pili %30'un üstünde olsun ya da şarja tak.</p>`;
+      <button class="btn primary" id="otaGo">Telefondan güncelle</button><p class="note">Yaklaşık ${OTA_SURE} dakika sürer. Sensörün pili %30'un üstünde olsun ya da şarja tak.</p>`;
   else if(on&&ble.v2&&ble.fw>=2)
     body=`<p>Sensörde sürüm ${ble.fw} var${latest!=null?` · <span class="okt">güncel</span>`:""}. Yeni sürüm çıkınca buradan telefonla yüklenir; bilgisayar gerekmez.</p>`;
   else if(on)
@@ -4847,7 +4867,7 @@ function renderFwCard(){
   const upToDate=on&&ble.v2&&ble.fw>=2&&!(latest!=null&&latest>ble.fw);
   el.innerHTML=`<h2>Sensör yazılımı</h2>${body}${upToDate?"":`
     <a class="btn ghost" href="${YUKLE_URL}" target="_blank" rel="noopener">Bilgisayardan yükle (USB-C)</a>`}`;
-  const g=$("otaGo"); if(g) g.onclick=()=>askSheet("Sensör yazılımını güncelle",`Sensöre sürüm ${latest} yüklenecek. Yaklaşık 1–2 dakika sürer; ekran açık kalır. Bu sırada sensörü kapatma ve uygulamadan çıkma. Bağlantı koparsa uygulama kendisi yeniden dener; olmazsa sensördeki eski yazılım çalışmaya devam eder.`,"Güncelle",otaRun);
+  const g=$("otaGo"); if(g) g.onclick=()=>askSheet("Sensör yazılımını güncelle",`Sensöre sürüm ${latest} yüklenecek. Yaklaşık ${OTA_SURE} dakika sürer; ekran açık kalır. Bu sırada sensörü kapatma ve uygulamadan çıkma. Bağlantı koparsa uygulama kendisi yeniden dener; olmazsa sensördeki eski yazılım çalışmaya devam eder.`,"Güncelle",otaRun);
 }
 function askSheet(title,html,okTxt,onOk,onCancel){
   let done=false;
@@ -5238,7 +5258,7 @@ window.__hisar={oneriAl,renderHome,renderMerkez,zamanHtml,zamanDagilim,renderGra
   ble, CAUSES, DR, diagnose, verdict, scaleFor, hourOf, openSettings, renderSettings, get setPage(){return setPage;}, updateLinkUi, bleWatch,
   sensorDisconnect, connectNow, autoConnect, lossPct, startSensor, decJerk, stopSources, flash, shareSession:(id,kind)=>shareSession(sessions.find(x=>x.id===id)||cur.sess,kind), buildReport:(s)=>buildReport(s||cur.sess),
   hideSplash, splashOpen, get pages(){return pages;}, popPage, openCause, openModeList, openDrillSettings, openGroup, openGroups, todayChallenge, CHALLENGES, streakInfo, setYon, manualShot, get curView(){return curView;},
-  sensorTune, sensorShotBeep, sensorSoundTest, LZ, lzAc, lzKapat, lzHazir, lzAtis, lzSifirBasla, lzCm, lzC, lzK, hedefMetin, lzSensorLazer, lzDene, lzSensorDurum, lzSure, lzOzet, SILAHLAR, silahBul, openSilahKart, sensorSonuc, trSesler, SCUE, SHOT_GOOD, SHOT_BAD, hdShot, hdYon, hdGrup, hdRing, sessizGuncelle, greetOnConnect, speak, renderSensorView, mainSet, get AN(){return AN;},
+  sensorTune, sensorShotBeep, sensorSoundTest, LZ, lzAc, lzKapat, lzHazir, lzAtis, lzSifirBasla, lzCm, lzC, lzK, hedefMetin, lzSensorLazer, lzDene, lzUc, lzUcMetin, lzSensorDurum, lzSure, lzOzet, SILAHLAR, silahBul, openSilahKart, sensorSonuc, trSesler, SCUE, SHOT_GOOD, SHOT_BAD, hdShot, hdYon, hdGrup, hdRing, sessizGuncelle, greetOnConnect, speak, renderSensorView, mainSet, get AN(){return AN;},
   openBul, sonYerAl, konumAl, uzaklik, rssiYon, haritaUrl, get BUL(){return BUL;}, saatVar, saatDene, saatAtis, saatOzet, openSetPage};
 
 /* --- başlat */

@@ -2380,7 +2380,7 @@ function kLazerDurum(){
   if(L.kaynak!=="sensor") return {tur:"kapali",metin:"Rayda",alt:"Raya takılı lazer"};
   if(L.sn===false) return {tur:"kapali",metin:"Kapalı",alt:"Oturumlarda yanmıyor"};
   const kip=L.kip==="surekli"?"Oturum boyunca yanar":"Atışta yanar", uc=lzUc();
-  if(lzSensorHazir()&&uc&&!uc.u32) return {tur:"uyari",metin:"Uç arızalı",alt:uc.u33?"32 arızalı, 33 sağlam: telleri değiştir":"Kartın lazer uçları voltaj vermiyor"};
+  if(lzSensorHazir()&&uc&&!uc.u32) return {tur:"uyari",metin:"Uçta voltaj yok",alt:uc.u33?"32'de yok, 33 sağlam: Lazeri dene'ye bak":"32 ve 33'te yok: Lazeri dene'ye bak"};
   if(lzSensorHazir()) return {tur:"iyi",metin:"Hazır",alt:uc?"Kartın lazer ucu sağlam":kip};
   if(source==="sensor"&&ble.st==="bagli") return {tur:"uyari",metin:"Yanmaz",alt:ble.kind!=="hisar"?"Bu sensör lazer süremez":"Sensör yazılımı 7 gerekir"};
   return {tur:"kapali",metin:"Bekliyor",alt:"Sensör bağlanınca çalışır"};
@@ -3947,8 +3947,9 @@ function lzSensorKapat(){ return lzSensorHazir()&&bleCmd([0x0B,0,lzEsikKod(),lzS
 function lzUc(){ const z=ble.lz; return (ble.fw||0)>=8&&z&&z.olcum&&source==="sensor"&&ble.st==="bagli"?z:null; }
 function lzUcMetin(){ const z=lzUc(); if(!z) return "";
   if(z.u32) return "Kartın lazer ucu (32, sarı kablo) sağlam: işaret veriyor. Işık yoksa lazer ünitesi ya da kablo bozuk. (Kartın 5 V çıkışı ölçülemiyor; kart şarjdayken de dene.)";
-  if(z.u33) return "Kartın 32 numaralı ucu (sarı kablo) voltaj vermiyor: uç arızalı. 33 numaralı uç (beyaz kablo) sağlam: kablonun bir ucunda sarı ve beyaz teli yer değiştirirsen lazer oradan çalışır.";
-  return "Kartın lazer uçları (32 ve 33) voltaj vermiyor: kartın Grove girişi arızalı, lazer bu karttan yanmaz."; }
+  // uçta voltaj yoksa arıza kartta olmayabilir: lazer ünitesi ya da kablo hattı kısa devre ediyor olabilir; lazer çıkarılıp yeniden denenir
+  if(z.u33) return "32 numaralı uçta (sarı kablo) voltaj yok; 33 numaralı uç (beyaz kablo) sağlam. Lazeri karttan çıkarıp bir daha dene: 32 yine voltaj vermiyorsa kartın o ucu arızalı (kablonun bir ucunda sarı ve beyaz teli yer değiştirirsen lazer 33'ten çalışır); çıkarınca veriyorsa lazer ünitesi ya da kablo kısa devre yapıyor.";
+  return "Lazer uçlarında (32 ve 33) voltaj yok. Lazeri karttan çıkarıp bir daha dene: yine yoksa kartın Grove girişi arızalı; çıkarınca varsa lazer ünitesi ya da kablo kısa devre yapıyor."; }
 function lzUcYenile(){ const el=$("lzUcN"); if(el){ const m=lzUcMetin(), z=lzUc(); el.textContent=m; el.hidden=!m; el.className="note "+(z&&z.u32?"okt":"badt"); }
   if(curView==="cihaz"&&!pages.length) renderCihaz(); }
 // "Lazeri dene" (sürüm 42): lazer 1 sn yanar, sensör de kısa bir bip verir. Bip, komutun sensöre ulaştığını duyurur:

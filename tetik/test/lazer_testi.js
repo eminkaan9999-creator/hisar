@@ -230,13 +230,13 @@ const cm = d => Math.tan(d * Math.PI / 180) * 2500;          // derece → cm (2
   check(/sağlam: işaret veriyor/.test(u1.toast) && /lazer ünitesi ya da kablo/.test(u1.toast) && !u1.gizli && /okt/.test(u1.sinif) && u1.lz.u32 && u1.lz.u33, 'Uçlar sağlam: "uç işaret veriyor, ışık yoksa lazer ünitesi ya da kablo bozuk"', u1);
   await H(() => { window.__fake.uc.u32 = false; });
   const u2 = await ucDene();
-  check(/32 numaralı ucu/.test(u2.toast) && /sarı ve beyaz teli/.test(u2.toast) && /badt/.test(u2.sinif) && !u2.lz.u32 && u2.lz.u33, '32 arızalı, 33 sağlam: telleri değiştirme önerisi', u2);
+  check(/32 numaralı uçta/.test(u2.toast) && /karttan çıkarıp bir daha dene/.test(u2.toast) && /sarı ve beyaz teli/.test(u2.toast) && /badt/.test(u2.sinif) && !u2.lz.u32 && u2.lz.u33, '32\'de voltaj yok, 33 sağlam: lazeri çıkarıp yeniden dene; kart arızalıysa telleri değiştir', u2);
   await H(() => { const h = window.__hisar; while (h.pages.length) h.popPage(); h.showView('cihaz'); }); await sleep(400);
   const kUc = await H(() => document.getElementById('v-cihaz').textContent);
-  check(/Uç arızalı/.test(kUc) && /32 arızalı, 33 sağlam/.test(kUc), 'Cihaz Yönetimi: Lazer kartında "Uç arızalı"', kUc.slice(0, 400));
+  check(/Uçta voltaj yok/.test(kUc) && /32'de yok, 33 sağlam/.test(kUc), 'Cihaz Yönetimi: Lazer kartında "Uçta voltaj yok"', kUc.slice(0, 400));
   await H(() => { window.__fake.uc.u33 = false; window.__hisar.openSetPage('lazer'); }); await sleep(400);
   const u3 = await ucDene();
-  check(/32 ve 33/.test(u3.toast) && /Grove girişi arızalı/.test(u3.toast), 'İki uç da voltaj vermiyor: kartın Grove girişi arızalı', u3);
+  check(/32 ve 33/.test(u3.toast) && /Grove girişi arızalı/.test(u3.toast) && /kısa devre/.test(u3.toast), 'İki uçta da voltaj yok: lazeri çıkarıp yeniden dene (kart mı, lazer mi)', u3);
   await H(() => { window.__fake.uc = { u32: true, u33: true }; });
   const u4 = await ucDene();
   await H(() => { const h = window.__hisar; while (h.pages.length) h.popPage(); h.showView('cihaz'); }); await sleep(400);

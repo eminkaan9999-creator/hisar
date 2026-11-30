@@ -35,5 +35,7 @@ Ana dalda `ota.json` değişince uygulama güncellemeyi telefondan önerir; `tet
 
 Yazılım 8'den beri lazer işareti G32 ile birlikte G33'e de verilir ve çıkış açıkken iki uç geri okunur
 (`hisar::LaserCheck`). Ekranda `UC32 TAMAM` / `UC32 ARIZA` yazar; sonuç durum paketinin 25. baytında uygulamaya gider.
-G32 arızalı, G33 sağlamsa kablonun bir ucunda sarı ve beyaz tel yer değiştirilir. Uçlar sağlam ama ışık yoksa arıza
-lazer ünitesinde ya da kablodadır.
+Uçlar sağlam ama ışık yoksa arıza lazer ünitesinde ya da kablodadır (kartın 5 V çıkışı ölçülemez).
+Bir uçta voltaj yoksa lazer karttan çıkarılıp yeniden denenir: yine yoksa kartın o ucu arızalıdır (G32 arızalı, G33
+sağlamsa kablonun bir ucunda sarı ve beyaz tel yer değiştirilir); çıkarınca varsa lazer ünitesi ya da kablo hattı kısa
+devre ediyordur.

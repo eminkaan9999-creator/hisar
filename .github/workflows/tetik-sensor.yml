@@ -42,7 +42,6 @@ jobs:
           export PATH="$HOME/bin:$PATH"
           arduino-cli version | tee out/surumler.txt
           arduino-cli config init --overwrite > /dev/null
-          arduino-cli config set network.connection_timeout 600s
           arduino-cli core update-index --additional-urls "$INDEX"
           arduino-cli core install "esp32:esp32@$ESP32_CORE" --additional-urls "$INDEX"
           arduino-cli lib update-index

@@ -719,7 +719,12 @@ static void drawScreen(uint32_t now) {
   canvas.setFont(&fonts::Font0);
   canvas.setTextColor(0x8C71);
   canvas.setTextDatum(top_right);
-  canvas.drawString(String("No ") + String((int)cfg.no) + "  v" + String(FW_VERSION) + (micOk ? "  MIK" : "") + (laser.mode || laserPin ? "  LZR" : ""), canvas.width() - 8, 11);
+  String hd = String("v") + String(FW_VERSION);
+  if (micOk) hd += "  MIK";
+  // lazer isareti (LZR) varken sensor numarasi yazilmaz: ikisi birlikte sigmiyor, yazi basligin ustune biniyordu
+  if (laser.mode || laserPin) hd += "  LZR";
+  else hd = String("No ") + String((int)cfg.no) + "  " + hd;
+  canvas.drawString(hd, canvas.width() - 8, 11);
   canvas.setTextDatum(top_left);
 
   if (laser.manual) {

@@ -1,0 +1,45 @@
+17:01:50.466 === açılış: HİSAR TETİK 43.0 (4300), iOS 26.2, iPhone18,3 (simülatör)
+17:01:50.585 sayfa dosyaları kopyalandı: bridge.js, fonts
+17:01:50.620 sayfa kuruldu: sürüm 43 (ilk kurulum)
+17:01:51.137 sayfa açılıyor: /Users/runner/Library/Developer/CoreSimulator/Devices/CC50B935-E88F-4236-845E-A9A369409D57/data/Containers/Data/Application/4102E27B-9E67-4787-8251-840D4A4CCFD4/Documents/www/index.html
+17:01:54.192 js info: yerel köprü hazır; localStorage 0 anahtar
+17:01:54.738 sayfa hazır: title="Hisar Tetik" ver=43 köprü=function __hn=evet uygulama=evet localStorage=1 yazıtipi=google
+17:02:08.569 === açılış: HİSAR TETİK 43.0 (4300), iOS 26.2, iPhone18,3 (simülatör), argümanlar: -sayfa ayarlar/uygulama
+17:02:08.701 sayfa sürümü 43 (uygulamayla gelen 43)
+17:02:08.778 sayfa açılıyor: /Users/runner/Library/Developer/CoreSimulator/Devices/CC50B935-E88F-4236-845E-A9A369409D57/data/Containers/Data/Application/4102E27B-9E67-4787-8251-840D4A4CCFD4/Documents/www/index.html#ayarlar/uygulama
+17:02:09.967 js info: yerel köprü hazır; localStorage 1 anahtar
+17:02:10.114 sayfa hazır: title="Hisar Tetik" ver=43 köprü=function __hn=evet uygulama=evet localStorage=1 yazıtipi=google
+17:02:25.303 === açılış: HİSAR TETİK 43.0 (4300), iOS 26.2, iPhone18,3 (simülatör), argümanlar: -sayfa kaynak/sensor
+17:02:25.412 sayfa sürümü 43 (uygulamayla gelen 43)
+17:02:25.472 sayfa açılıyor: /Users/runner/Library/Developer/CoreSimulator/Devices/CC50B935-E88F-4236-845E-A9A369409D57/data/Containers/Data/Application/4102E27B-9E67-4787-8251-840D4A4CCFD4/Documents/www/index.html#kaynak/sensor
+17:02:26.484 js info: yerel köprü hazır; localStorage 1 anahtar
+17:02:26.648 sayfa hazır: title="Hisar Tetik" ver=43 köprü=function __hn=evet uygulama=evet localStorage=1 yazıtipi=google
+17:02:27.002 ble: sensör seçici (istek 1) {"filters":[{"services":["0000ffe5-0000-1000-8000-00805f9a34fb"]},{"namePrefix":"HISAR"},{"namePrefix":"WT"}],"optionalServices":["0000ffe5-0000-1000-8000-00805f9a34fb"]}
+17:02:27.003 ble: Bluetooth başlatılıyor
+17:02:27.017 ble: Bluetooth durumu: desteklenmiyor
+17:02:27.017 ble: 1 → NotSupportedError: Bu cihazda Bluetooth LE yok.
+17:02:44.805 === açılış: HİSAR TETİK 43.0 (4300), iOS 26.2, iPhone18,3 (simülatör), argümanlar: -sayfa ayarlar/veri -hisarJS document.getElementById('dExp').click()
+17:02:44.924 sayfa sürümü 43 (uygulamayla gelen 43)
+17:02:45.038 sayfa açılıyor: /Users/runner/Library/Developer/CoreSimulator/Devices/CC50B935-E88F-4236-845E-A9A369409D57/data/Containers/Data/Application/4102E27B-9E67-4787-8251-840D4A4CCFD4/Documents/www/index.html#ayarlar/veri
+17:02:46.792 js info: yerel köprü hazır; localStorage 1 anahtar
+17:02:47.113 sayfa hazır: title="Hisar Tetik" ver=43 köprü=function __hn=evet uygulama=evet localStorage=1 yazıtipi=google
+17:02:49.216 saveFile: hisar-tetik-2026-11-30.json (application/json, 1436 bayt)
+17:02:51.162 test JS: çalıştı
+17:03:16.465 === açılış: HİSAR TETİK 43.0 (4300), iOS 26.2, iPhone18,3 (simülatör), argümanlar: -hisarJS fetch('https://eminkaan9999-creator.github.io/hisar/tetik/version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){console.log('ağ testi: sürüm '+j.v)}).catch(function(e){console.log('ağ testi hatası: '+e)})
+17:03:16.611 sayfa sürümü 43 (uygulamayla gelen 43)
+17:03:16.749 sayfa açılıyor: /Users/runner/Library/Developer/CoreSimulator/Devices/CC50B935-E88F-4236-845E-A9A369409D57/data/Containers/Data/Application/4102E27B-9E67-4787-8251-840D4A4CCFD4/Documents/www/index.html
+17:03:18.056 js info: yerel köprü hazır; localStorage 1 anahtar
+17:03:18.260 sayfa hazır: title="Hisar Tetik" ver=43 köprü=function __hn=evet uygulama=evet localStorage=1 yazıtipi=google
+17:03:20.399 test JS: çalıştı
+17:03:20.538 js log: ağ testi: sürüm 43
+17:03:29.049 === açılış: HİSAR TETİK 43.0 (4300), iOS 26.2, iPhone18,3 (simülatör), argümanlar: -hisarTest guncelle -sayfa ayarlar/uygulama
+17:03:29.154 sayfa sürümü 43 (uygulamayla gelen 43)
+17:03:29.306 sayfa açılıyor: /Users/runner/Library/Developer/CoreSimulator/Devices/CC50B935-E88F-4236-845E-A9A369409D57/data/Containers/Data/Application/4102E27B-9E67-4787-8251-840D4A4CCFD4/Documents/www/index.html#ayarlar/uygulama
+17:03:30.483 js info: yerel köprü hazır; localStorage 1 anahtar
+17:03:30.624 sayfa hazır: title="Hisar Tetik" ver=43 köprü=function __hn=evet uygulama=evet localStorage=1 yazıtipi=google
+17:03:32.654 test: güncelleme başlıyor
+17:03:32.678 güncelleme: indiriliyor https://eminkaan9999-creator.github.io/hisar/tetik/index.html?t=1796058212663
+17:03:32.955 güncelleme tamam: sürüm 43 (önceki 43); sayfa uygun olunca yeniden açılacak
+17:03:32.958 sayfa açılıyor: /Users/runner/Library/Developer/CoreSimulator/Devices/CC50B935-E88F-4236-845E-A9A369409D57/data/Containers/Data/Application/4102E27B-9E67-4787-8251-840D4A4CCFD4/Documents/www/index.html
+17:03:32.983 js info: yerel köprü hazır; localStorage 1 anahtar
+17:03:33.068 sayfa hazır: title="Hisar Tetik" ver=43 köprü=function __hn=evet uygulama=evet localStorage=1 yazıtipi=google

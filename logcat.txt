@@ -1,0 +1,6 @@
+11-30 16:56:50.271   518   548 I ActivityManager: Start proc 4495:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i1 for  {com.hisar.tetik/org.chromium.content.app.SandboxedProcessService0:0}
+11-30 16:56:50.649  4495  4495 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+11-30 16:56:50.748  4377  4508 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+11-30 16:56:51.412  4377  4377 I HisarTetik: sayfa sürümü 43 (indirilen), APK içindeki 43
+11-30 16:57:08.197  4345  4972 I cr_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@4e162c2
+11-30 16:58:01.003  4377  6424 I HisarTetik: sayfa güncellendi: 43 (önceki 43)

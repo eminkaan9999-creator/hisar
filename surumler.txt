@@ -1,0 +1,17 @@
+arduino-cli  Version: 1.1.1 Commit: fa6eafcb Date: 2024-11-22T09:31:40Z
+ID          Installed Latest Name
+esp32:esp32 2.0.17    3.3.12 esp32
+
+Name           Installed Available Location Description
+M5GFX          0.2.4     0.3.1     user     Library for M5Stack All Display
+M5Unified      0.2.2     0.3.1     user     Library for M5Stack/Core2/Tough/CoreS...
+NimBLE-Arduino 1.4.2     2.6.0     user     Bluetooth low energy (BLE) library fo...
+
+total 35588
+drwxr-xr-x 2 runner runner     4096 Nov 30 17:48 .
+drwxr-xr-x 3 runner runner     4096 Nov 30 17:48 ..
+-rw-r--r-- 1 runner runner   819776 Nov 30 17:48 HisarSensor.ino.bin
+-rw-r--r-- 1 runner runner    17568 Nov 30 17:48 HisarSensor.ino.bootloader.bin
+-rwxr-xr-x 1 runner runner 19913608 Nov 30 17:48 HisarSensor.ino.elf
+-rw-r--r-- 1 runner runner 15670014 Nov 30 17:48 HisarSensor.ino.map
+-rw-r--r-- 1 runner runner     3072 Nov 30 17:48 HisarSensor.ino.partitions.bin

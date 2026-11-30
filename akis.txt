@@ -1,0 +1,3 @@
+seseskiapp   uretilen   2401  alinan   2400  kayip     0  yineleme    0  hatali 0  tasma 0  paket   601  ort.olcum/paket 3.99 (en cok 4)  sesli 0
+
+TUM TESTLER GECTI (0 hata)

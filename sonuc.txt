@@ -1,0 +1,5 @@
+surum 9: paketleme ayni; ota.json tutarli
+kaynak surumu 9; uygulama HisarSensor.ino.bin: 819776 bayt, crc32 3229312581, sha256 a2cf78b29829467f
+denetim: tamam
+onyukleyici 17568 bayt: yayimlananla ayni; bolum tablosu 3072 bayt: ayni
+yayimlanan surum 9 ile BAYT BAYT AYNI

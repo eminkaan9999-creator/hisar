@@ -272,8 +272,21 @@ struct Laser {
     if (armed && (int32_t)(now - last) < (int32_t)LOCK) return;
     last = now; until = now + pulse; armed = true;
   }
-  bool on(uint32_t now) const { return mode == 2 || (armed && (int32_t)(until - now) > 0); }
-  void off() { mode = 0; armed = false; }
+  // Yazilim 9: kartin on dugmesi (A) lazer anahtaridir. Her basis lazeri uygulamadan bagimsiz acar ya da kapatir;
+  // acik unutulursa MANUAL_MAX sonra kendiliginden soner. Uygulamanin kipi (mode) bundan etkilenmez.
+  bool     manual = false;      // dugmeyle acik
+  uint32_t manualAt = 0;        // dugmeyle acildigi an (millis)
+  static constexpr uint32_t MANUAL_MAX = 10UL * 60UL * 1000UL;
+  bool toggleManual(uint32_t now) { manual = !manual; manualAt = now; return manual; }
+  // dongu cagirir: sure dolduysa kapatir ve true doner
+  bool manualExpire(uint32_t now) {
+    if (!manual || (uint32_t)(now - manualAt) < MANUAL_MAX) return false;
+    manual = false;
+    return true;
+  }
+  bool on(uint32_t now) const { return manual || mode == 2 || (armed && (int32_t)(until - now) > 0); }
+  void off() { mode = 0; armed = false; }          // uygulamanin actigi kapanir (baglanti koptu); dugmeyle acilan kalir
+  void allOff() { off(); manual = false; }         // kart kapanirken, yeniden baslarken
 };
 
 // Lazer uclarinin geri okunmasi (yazilim 8). Lazer isareti Grove girisinin iki ucuna da verilir: G32 (sari kablo,
@@ -302,9 +315,10 @@ struct LaserCheck {
   }
 };
 // Durum paketinin lazer bayti: bit 0-1 kip, bit 2 cikis su an acik, bit 3 uclar olculdu, bit 4 G32 voltaj veriyor,
-// bit 5 G33 voltaj veriyor
-inline uint8_t laserStatus(uint8_t mode, bool outOn, const LaserCheck& c) {
-  return (uint8_t)((mode & 3) | (outOn ? 4 : 0) | (c.valid ? 8 : 0) | (c.valid && c.hi32 ? 16 : 0) | (c.valid && c.hi33 ? 32 : 0));
+// bit 5 G33 voltaj veriyor, bit 6 (yazilim 9) kartin dugmesiyle acik
+inline uint8_t laserStatus(uint8_t mode, bool outOn, const LaserCheck& c, bool manual = false) {
+  return (uint8_t)((mode & 3) | (outOn ? 4 : 0) | (c.valid ? 8 : 0) | (c.valid && c.hi32 ? 16 : 0) | (c.valid && c.hi33 ? 32 : 0)
+                   | (manual ? 64 : 0));
 }
 
 // Ayar sinirlari (gecersiz deger gelirse duzeltilir)

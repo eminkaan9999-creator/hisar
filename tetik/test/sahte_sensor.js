@@ -53,10 +53,12 @@
       case 5: F.poweredOff = true; F.inRange = false; setTimeout(() => drop('kapandi'), 60); break;
       case 6: F.wantStatus = true; break;
       case 7: F.startReq = { mode: b[1] || 0, seq: ((b[2] | (b[3] << 8) | (b[4] << 16) | (b[5] << 24)) >>> 0), at: now(), flags: b.length >= 7 ? b[6] : 0 }; break;
-      case 0x0B: if (F.fw >= 7 && b.length >= 4 && b[1] <= 3) { if (b[1] === 3) F.lazerDene = now() + b[3] * 10; else F.lazer = { kip: b[1], esik: decJerk(b[2]), sure: b[3] * 10 }; } break;   // yazılım 7: lazer
+      case 0x0B: if (F.fw >= 7 && b.length >= 4 && b[1] <= 3) { if (b[1] === 3) F.lazerDene = now() + b[3] * 10; else F.lazer = { kip: b[1], esik: decJerk(b[2]), sure: b[3] * 10 };
+        // yazılım 8: çıkış açılınca uçlar ~7 ms'de geri okunur, sonuç durum paketiyle hemen gider
+        if (F.fw >= 8 && (b[1] === 3 || b[1] === 2)) setTimeout(() => { F.ucOlcum = true; F.wantStatus = true; }, 8); } break;   // yazılım 7: lazer
     }
   }
-  F.reboot = why => { F.events.push(['yenidenbaslama', now(), why]); drop('yenidenbaslama'); F.t0 = now(); F.head = 0; F.sendSeq = 0; F.bootId = (F.bootId + 0x111) & 0xFFFF;
+  F.reboot = why => { F.events.push(['yenidenbaslama', now(), why]); drop('yenidenbaslama'); F.ucOlcum = false; F.t0 = now(); F.head = 0; F.sendSeq = 0; F.bootId = (F.bootId + 0x111) & 0xFFFF;
     F.name = F.cfg.no <= 1 ? 'HISAR-SENSOR' : 'HISAR-SENSOR-' + F.cfg.no; };
   F.drop = () => drop('test');
   // Yazılım güncelleme (OTA) taklidi: HisarProtocol.h OtaRx ile aynı kurallar
@@ -95,7 +97,8 @@
   }
   function notify(arr) { ntf.value = new DataView(arr.buffer); ntf.dispatchEvent(new Event('characteristicvaluechanged')); }
   function sendStatus() {
-    const st = new Uint8Array(27); st[0] = 0x55; st[1] = 0x65; st[2] = 24;
+    const v8 = F.fw >= 8, st = new Uint8Array(v8 ? 28 : 27); st[0] = 0x55; st[1] = 0x65; st[2] = v8 ? 25 : 24;   // yazılım 8: sonda lazer baytı
+    if (v8) st[27] = (F.lazer.kip & 3) | (F.lazerAcik(now()) ? 4 : 0) | (F.ucOlcum ? 8 : 0) | (F.ucOlcum && F.uc.u32 ? 16 : 0) | (F.ucOlcum && F.uc.u33 ? 32 : 0);
     st[3] = F.bat; st[4] = 2 | (F.streaming ? 8 : 0) | (micOk() ? 16 : 0); st[5] = F.fw; st[6] = F.rssi & 255; st[7] = 31; st[8] = 200;
     st[9] = F.cfg.bri; st[10] = F.cfg.scr; st[11] = F.cfg.vol; st[12] = F.cfg.off; st[13] = F.cfg.no; st[14] = 0;
     const h = F.head; st[15] = h & 255; st[16] = (h >> 8) & 255; st[17] = (h >> 16) & 255; st[18] = (h >>> 24) & 255;
@@ -136,6 +139,8 @@
   F.shots = [];
   // Grove lazeri (yazılım 7): atış kipinde darbe eşiği geçilince 'sure' ms yanar; sürekli kipte hep; dene: bir kez
   F.lazer = { kip: 0, esik: 1, sure: 250 }; F.lazerDene = 0;
+  // yazılım 8: lazer uçlarının geri okunması. uc: uçlar voltaj veriyor mu (testler arıza taklidi için değiştirir)
+  F.uc = { u32: true, u33: true }; F.ucOlcum = false;
   F.lazerAcik = t => { if (!(F.fw >= 7) || !F.connected) return false; if (t < F.lazerDene) return true; const L = F.lazer;
     if (L.kip === 2) return true; if (L.kip !== 1) return false;
     for (const s of F.shots) { const ts = F.t0 + s.seq * 5; if (t >= ts && t < ts + L.sure && (s.live ? 60 : s.spike) >= L.esik) return true; }

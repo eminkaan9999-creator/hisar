@@ -59,6 +59,7 @@
 #include <Preferences.h>
 #include <esp_ota_ops.h>
 #include <driver/i2s.h>
+#include <driver/gpio.h>
 #include "HisarProtocol.h"
 
 // Kuyruk iletileri (islevlerden once tanimli olmali: Arduino kendi on bildirimlerini ilk islevin onune koyar)
@@ -74,7 +75,7 @@ extern "C" bool verifyRollbackLater() { return true; }
 static bool appValid = false;
 static void markValid() { if (!appValid) { esp_ota_mark_app_valid_cancel_rollback(); appValid = true; } }
 
-#define FW_VERSION 7
+#define FW_VERSION 8
 #define SVC_UUID    "0000ffe5-0000-1000-8000-00805f9a34fb"
 #define NOTIFY_UUID "0000ffe4-0000-1000-8000-00805f9a34fb"
 #define WRITE_UUID  "0000ffe9-0000-1000-8000-00805f9a34fb"
@@ -100,20 +101,33 @@ static volatile bool      micOk = false;
 static bool               micReady = false;
 static portMUX_TYPE       micMux = portMUX_INITIALIZER_UNLOCKED;
 // Lazer (yazilim 7): Grove girisi sari kablo G32 (M5Stack Laser TX'in DIN ucu). Ayari ana dongu, darbeyi imu gorevi verir.
-static constexpr int      LASER_PIN = 32;
+// Yazilim 8: ayni isaret beyaz kablodaki G33'e de verilir (Laser TX'te o uc bos) ve cikis acikken iki uc geri okunur:
+// HIGH okunmayan uc voltaj veremiyordur. Sonuc ekranda ve durum paketinde (bkz. hisar::LaserCheck).
+static constexpr int      LASER_PIN  = 32;
+static constexpr int      LASER_PIN2 = 33;
 static hisar::Laser       laser;
+static hisar::LaserCheck  laserChk;
 static portMUX_TYPE       laserMux = portMUX_INITIALIZER_UNLOCKED;
 static bool               laserPin = false;
+static volatile bool      laserChkNew = false;     // yeni olcum: ana dongu durum paketini hemen gonderir
+static void laserWrite(bool on) { digitalWrite(LASER_PIN, on ? HIGH : LOW); digitalWrite(LASER_PIN2, on ? HIGH : LOW); }
 static void laserOut(uint32_t now) {               // imu gorevi ve ana dongu cagirir: kilit icinde yazilir
+  const uint32_t t = millis();                     // olcum zamani: cagiranin 'now'u birkac ms eski olabilir
   portENTER_CRITICAL(&laserMux);
   bool on = laser.on(now);
-  if (on != laserPin) { laserPin = on; digitalWrite(LASER_PIN, on ? HIGH : LOW); }
+  if (on != laserPin) { laserPin = on; laserWrite(on); laserChk.change(on, t); }
+  portEXIT_CRITICAL(&laserMux);
+}
+static void laserSample(uint32_t now) {            // imu gorevi, her 1 ms: cikis acildiktan sonra uclari geri okur
+  portENTER_CRITICAL(&laserMux);
+  if (laserChk.pending() && laserChk.sample(digitalRead(LASER_PIN) == HIGH, digitalRead(LASER_PIN2) == HIGH, now)) laserChkNew = true;
   portEXIT_CRITICAL(&laserMux);
 }
 static void laserOff() {
+  const uint32_t t = millis();
   portENTER_CRITICAL(&laserMux);
   laser.off();
-  laserPin = false; digitalWrite(LASER_PIN, LOW);
+  laserPin = false; laserWrite(false); laserChk.change(false, t);
   portEXIT_CRITICAL(&laserMux);
 }
 static uint32_t           micPeak = 0;
@@ -238,7 +252,7 @@ class ServerCB : public NimBLEServerCallbacks {
     bleConnected = true;
     // iOS kurallarina uygun: 15-30 ms aralik, gecikme 0, kopma toleransi 5 sn
     s->updateConnParams(desc->conn_handle, 12, 24, 0, 500);
-    ble_gattc_exchange_mtu(desc->conn_handle, nullptr, nullptr);   // merkez MTU istemese de 185 (durum paketi 27 bayt)
+    ble_gattc_exchange_mtu(desc->conn_handle, nullptr, nullptr);   // merkez MTU istemese de 185 (durum paketi 28 bayt)
     // Uzun baglanti katmani paketleri: 185 baytlik bildirim tek parca gider
     s->setDataLen(desc->conn_handle, 251);
   }
@@ -318,7 +332,7 @@ static void imuTask(void*) {
   TickType_t last = xTaskGetTickCount();
   for (;;) {
     vTaskDelayUntil(&last, 1);  // 1 ms (FreeRTOS 1000 Hz)
-    laserOut(millis());
+    { uint32_t tms = millis(); laserOut(tms); laserSample(tms); }
     if (!M5.In_I2C.readRegister(IMU_ADDR, 0x3B, b, 14, I2C_FREQ)) {
       imuErrors++;
       if (++failRun >= 50) {           // 50 ms boyunca okunamadi: yeniden kur
@@ -580,6 +594,7 @@ static void sendStatus() {
   s.overflow = (uint16_t)(stream.overflow > 65535 ? 65535 : stream.overflow);
   s.itv = connIntervalUnits();
   s.mtu = peerMtu;
+  s.lz = hisar::laserStatus(laser.mode, laserPin, laserChk);
   uint8_t st[3 + hisar::STATUS_LEN];
   size_t n = hisar::buildStatus(st, s);
   if (notifyRaw(st, n)) imuErrors = 0;
@@ -674,7 +689,7 @@ static void drawScreen(uint32_t now) {
   canvas.setFont(&fonts::Font0);
   canvas.setTextColor(0x8C71);
   canvas.setTextDatum(top_right);
-  canvas.drawString(String("No ") + String((int)cfg.no) + "  v" + String(FW_VERSION) + (micOk ? "  MIK" : "") + (laser.mode ? "  LZR" : ""), canvas.width() - 8, 11);
+  canvas.drawString(String("No ") + String((int)cfg.no) + "  v" + String(FW_VERSION) + (micOk ? "  MIK" : "") + (laser.mode || laserPin ? "  LZR" : ""), canvas.width() - 8, 11);
   canvas.setTextDatum(top_left);
 
   canvas.setFont(&fonts::FreeSansBold12pt7b);
@@ -685,6 +700,15 @@ static void drawScreen(uint32_t now) {
     canvas.setTextColor(0x3FE8);
     canvas.drawString("BAGLI", 8, 36);
     drawBars(canvas.width() - 34, 38, lastRssi);
+    // lazer uclari (yazilim 8): lazer acikken ve son olcumden 8 sn sonrasina kadar. Yesil: uc voltaj veriyor.
+    if (laserChk.valid && (laser.mode || laserPin || (int32_t)(now - laserChk.at) < 8000)) {
+      canvas.setFont(&fonts::Font2);
+      canvas.setTextColor(laserChk.hi32 ? 0x3FE8 : 0xF8A6);
+      canvas.drawString(laserChk.hi32 ? "UC32 TAMAM" : "UC32 ARIZA", 108, 34);
+      canvas.setTextColor(laserChk.hi33 ? 0x3FE8 : 0xF8A6);
+      canvas.drawString(laserChk.hi33 ? "UC33 TAMAM" : "UC33 ARIZA", 108, 50);
+      canvas.setFont(&fonts::FreeSansBold12pt7b);
+    }
   } else {
     canvas.setTextColor(0xFE60);
     canvas.drawString("BEKLIYOR", 8, 36);
@@ -790,6 +814,7 @@ static void handleCommand(const CmdMsg& m, uint32_t now) {
       laser.configure(c.mode, c.val, c.ms, now);
       portEXIT_CRITICAL(&laserMux);
       laserOut(now);
+      wakeScreen(now);                 // uc olcumu ekranda okunsun (olcum bitince dongu ekrani ve durumu yeniler)
       break;
     case hisar::Command::RESULT:
       resultScore = c.val;
@@ -813,7 +838,10 @@ void setup() {
   mc.internal_mic = false;          // mikrofon dogrudan I2S0 ile okunur
   M5.begin(mc);
   pinMode(LASER_PIN, OUTPUT);       // Grove lazeri (yazilim 7): acilista sonuk
-  digitalWrite(LASER_PIN, LOW);
+  pinMode(LASER_PIN2, OUTPUT);      // yazilim 8: ayni isaret beyaz kablodaki uca da
+  gpio_set_direction((gpio_num_t)LASER_PIN, GPIO_MODE_INPUT_OUTPUT);    // cikis acikken uc geri okunabilsin
+  gpio_set_direction((gpio_num_t)LASER_PIN2, GPIO_MODE_INPUT_OUTPUT);
+  laserWrite(false);
   loadSettings();
   buzQ = xQueueCreate(1, sizeof(Tune));
   xTaskCreatePinnedToCore(buzTask, "buz", 3072, nullptr, 4, nullptr, 1);
@@ -915,6 +943,7 @@ void loop() {
     lastRateT = now;
   }
 
+  if (laserChkNew) { laserChkNew = false; wantStatus = true; lastDrawT = 0; }   // uc olcumu bitti: uygulamaya ve ekrana hemen
   if (bleConnected && subscribed && (wantStatus || now - lastStatusT >= 1000)) {
     wantStatus = false;
     lastStatusT = now;

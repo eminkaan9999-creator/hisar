@@ -201,6 +201,31 @@ static void testCommands() {
     L.configure(1, 0, 250, t); CHECK(L.thrRaw >= 205, "esik 0 gelirse en az 0,1 g (gurultuyle yanmaz)");
     L.configure(0, 25, 250, t); L.feed(9999, t + 1); CHECK(!L.on(t + 2), "kapali kipte darbe yakmaz");
   }
+  // lazer uclarinin geri okunmasi (yazilim 8): cikis acildiktan 3 ms sonra 4 okuma; hepsi HIGH ise uc voltaj veriyor
+  {
+    LaserCheck c; uint32_t t = 5000;
+    CHECK(!c.valid && !c.pending() && laserStatus(0, false, c) == 0, "uc olcumu: acilista olcum yok");
+    CHECK(!c.sample(true, true, t), "cikis kapaliyken olculmez");
+    c.change(true, t);
+    CHECK(c.pending() && !c.sample(true, true, t + 1) && !c.sample(true, true, t + 2) && c.n == 0, "ilk 3 ms beklenir (uc otursun)");
+    CHECK(!c.sample(true, true, t + 3) && !c.sample(true, true, t + 4) && !c.sample(true, true, t + 5) && !c.valid, "4 okuma dolmadan sonuc yok");
+    CHECK(c.sample(true, true, t + 6) && c.valid && c.hi32 && c.hi33 && c.at == t + 6 && !c.pending(), "iki uc da saglam: 4 okumada HIGH");
+    CHECK(laserStatus(2, true, c) == (2 | 4 | 8 | 16 | 32) && laserStatus(0, false, c) == (8 | 16 | 32), "lazer bayti: kip, acik, olculdu, 32, 33");
+    CHECK(!c.sample(false, false, t + 7) && c.hi32, "olcum bitince yeni okuma sonucu degistirmez");
+    c.change(false, t + 1000); CHECK(!c.pending() && c.valid && c.hi32, "cikis kapaninca son sonuc saklanir");
+    c.change(true, t + 2000);                                         // G32 voltaj veremiyor (0,9 V: LOW okunur), G33 saglam
+    for (int i = 0; i < 10; i++) c.sample(false, true, t + 2000 + i);
+    CHECK(c.valid && !c.hi32 && c.hi33 && laserStatus(1, true, c) == (1 | 4 | 8 | 32), "G32 arizali, G33 saglam");
+    c.change(true, t + 3000);                                         // kararsiz uc: okumalardan biri LOW
+    c.sample(true, true, t + 3003); c.sample(false, true, t + 3004); c.sample(true, true, t + 3005); c.sample(true, true, t + 3006);
+    CHECK(c.valid && !c.hi32 && c.hi33, "okumalardan biri LOW ise uc saglam sayilmaz");
+    c.change(true, t + 4000); c.sample(true, true, t + 4003); c.change(false, t + 4004);   // 30 ms'den kisa kesilen darbe
+    CHECK(!c.pending() && !c.hi32, "yarim kalan olcum eski sonucu degistirmez");
+    LaserCheck d; d.change(true, 0xFFFFFFFEu);                        // millis sarmasi
+    d.sample(true, false, 0xFFFFFFFFu); CHECK(d.n == 0, "sarma: 3 ms dolmadan okunmaz");
+    for (uint32_t k = 1; k <= 4; k++) d.sample(true, false, k);
+    CHECK(d.valid && d.hi32 && !d.hi33, "millis sarmasinda da olculur");
+  }
   Settings s;
   CHECK(!applySetting(s, 1, 2) && s.bri == 5, "parlaklik alt sinir");
   CHECK(!applySetting(s, 1, 250) && s.bri == 100, "parlaklik ust sinir");
@@ -220,10 +245,11 @@ static void testCommands() {
   StatusInfo si; si.bat = 77; si.charging = true; si.imuOk = true; si.fw = 2; si.rssi = -61; si.tempC = 31; si.mv = 4012;
   si.bri = 40; si.scr = 20; si.vol = 60; si.off = 10; si.no = 2; si.head = 0xA1B2C3D4u; si.bootId = 0xBEEF; si.overflow = 7; si.itv = 24; si.mtu = 185;
   uint8_t b[3 + STATUS_LEN]; size_t n = buildStatus(b, si);
-  CHECK(n == 27 && b[0] == 0x55 && b[1] == 0x65 && b[2] == 24, "durum basligi");
+  CHECK(n == 28 && b[0] == 0x55 && b[1] == 0x65 && b[2] == 25 && b[27] == 0, "durum basligi (yazilim 8: 25 bayt, sonda lazer bayti)");
   CHECK(b[3] == 77 && b[4] == 3 && b[5] == 2 && (int8_t)b[6] == -61 && b[7] == 31 && b[8] == 200, "durum alanlari");
   CHECK(b[13] == 2 && b[15] == 0xD4 && b[18] == 0xA1 && b[19] == 0xEF && b[20] == 0xBE && b[21] == 7 && b[23] == 24 && b[25] == 185, "durum alanlari 2");
   si.micOk = true; buildStatus(b, si); CHECK(b[4] == (3 | 16), "durum: mikrofon biti");
+  si.lz = 2 | 4 | 8 | 16; buildStatus(b, si); CHECK(b[27] == 30 && b[25] == 185, "durum: lazer bayti sonda, onceki alanlar yerinde");
 }
 
 // ---------------------------------------------------------------- yazilim guncelleme (OTA) testi

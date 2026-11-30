@@ -216,6 +216,32 @@ const cm = d => Math.tan(d * Math.PI / 180) * 2500;          // derece → cm (2
   const iki = await H(async () => { const h = window.__hisar, n0 = window.__cam.opened; const [a, b] = await Promise.all([h.lzAc(), h.lzAc()]); return { a, b, acilan: window.__cam.opened - n0 }; });
   check(iki.a && iki.b && iki.acilan === 1, 'Aynı anda iki açma isteği tek kamera açar', iki);
   await H(() => window.__hisar.lzKapat());
+  section('Lazer uçlarının ölçümü (sensör yazılımı 8)');
+  // sensör lazer işaretini iki uca da verir ve çıkış açıkken uçları geri okur; sonuç "Lazeri dene"de ve Lazer kartında yazar
+  await H(() => { const h = window.__hisar; if (h.cur.run && h.cur.run.active) h.stopRun(false); }); await sleep(900);
+  await H(() => { const h = window.__hisar, c = document.querySelector('#sheet [data-close]'); if (c) c.click(); while (h.pages.length) h.popPage();
+    h.S.lazer.kaynak = 'sensor'; h.S.lazer.sn = true; window.__fake.fw = 8; window.__fake.wantStatus = true; }); await sleep(1500);
+  await H(() => window.__hisar.openSetPage('lazer')); await sleep(500);
+  const uc0 = await H(() => ({ fw: window.__hisar.ble.fw, lz: window.__hisar.ble.lz, gizli: document.getElementById('lzUcN').hidden }));
+  check(uc0.fw === 8 && uc0.lz && !uc0.lz.olcum && uc0.gizli, 'Yazılım 8: durum paketinde lazer baytı var; ölçüm yapılmadan sonuç yazılmaz', uc0);
+  const ucDene = async () => { await page.click('#lzDene'); await sleep(1300); return H(() => ({ toast: document.getElementById('toast').textContent, not: document.getElementById('lzUcN').textContent,
+    gizli: document.getElementById('lzUcN').hidden, sinif: document.getElementById('lzUcN').className, lz: window.__hisar.ble.lz })); };
+  const u1 = await ucDene();
+  check(/sağlam: işaret veriyor/.test(u1.toast) && /lazer ünitesi ya da kablo/.test(u1.toast) && !u1.gizli && /okt/.test(u1.sinif) && u1.lz.u32 && u1.lz.u33, 'Uçlar sağlam: "uç işaret veriyor, ışık yoksa lazer ünitesi ya da kablo bozuk"', u1);
+  await H(() => { window.__fake.uc.u32 = false; });
+  const u2 = await ucDene();
+  check(/32 numaralı uçta/.test(u2.toast) && /karttan çıkarıp bir daha dene/.test(u2.toast) && /sarı ve beyaz teli/.test(u2.toast) && /badt/.test(u2.sinif) && !u2.lz.u32 && u2.lz.u33, '32\'de voltaj yok, 33 sağlam: lazeri çıkarıp yeniden dene; kart arızalıysa telleri değiştir', u2);
+  await H(() => { const h = window.__hisar; while (h.pages.length) h.popPage(); h.showView('cihaz'); }); await sleep(400);
+  const kUc = await H(() => document.getElementById('v-cihaz').textContent);
+  check(/Uçta voltaj yok/.test(kUc) && /32'de yok, 33 sağlam/.test(kUc), 'Cihaz Yönetimi: Lazer kartında "Uçta voltaj yok"', kUc.slice(0, 400));
+  await H(() => { window.__fake.uc.u33 = false; window.__hisar.openSetPage('lazer'); }); await sleep(400);
+  const u3 = await ucDene();
+  check(/32 ve 33/.test(u3.toast) && /Grove girişi arızalı/.test(u3.toast) && /kısa devre/.test(u3.toast), 'İki uçta da voltaj yok: lazeri çıkarıp yeniden dene (kart mı, lazer mi)', u3);
+  await H(() => { window.__fake.uc = { u32: true, u33: true }; });
+  const u4 = await ucDene();
+  await H(() => { const h = window.__hisar; while (h.pages.length) h.popPage(); h.showView('cihaz'); }); await sleep(400);
+  check(/sağlam: işaret veriyor/.test(u4.toast) && /Kartın lazer ucu sağlam/.test(await H(() => document.getElementById('v-cihaz').textContent)), 'Uçlar düzelince Lazer kartı "Hazır · Kartın lazer ucu sağlam"', u4.toast);
+
   check(errs.length === 0, 'Sayfa hatası yok', errs.slice(0, 5));
 
   await ctx.close(); await browser.close(); srv.close();

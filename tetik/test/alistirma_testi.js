@@ -273,8 +273,8 @@ const DRILLS = [
       title: document.getElementById('hTitle').textContent, streak: document.getElementById('hStreak').textContent, charts: Array.from(document.querySelectorAll('#anCards > .card h2')).map(e => e.textContent),
       sent: Array.from(document.querySelectorAll('#anCards .an-s')).map(e => e.textContent) }));
     check(h.n === 3 && h.sess === 2 && h.shots >= 6 && h.safeTag, 'Analiz\'de 3 oturum; Safe Space listede etiketli ama istatistiğe girmiyor (2 oturum)', h);
-    check(/Atıcı: Son 6 ay/.test(h.title) && /Akım 1/.test(h.streak) && JSON.stringify(h.charts) === JSON.stringify(['Gelişim', 'Hata haritası', 'Atış grubu']) && h.sent.every(t => t.length > 20 && !/undefined|NaN|null/.test(t)),
-      'Başlık "Atıcı: Son 6 ay", antrenman serisi 1, üç grafik (Gelişim, Hata haritası, Atış grubu), her birinin üstünde açıklama cümlesi', h);
+    check(/Atıcı: Son 6 ay/.test(h.title) && /Akım 1/.test(h.streak) && JSON.stringify(h.charts) === JSON.stringify(['Silahın duruşu', 'Gelişim', 'Hata haritası', 'Atış grubu']) && h.sent.every(t => t.length > 20 && !/undefined|NaN|null/.test(t)),
+      'Başlık "Atıcı: Son 6 ay", antrenman serisi 1, dört grafik (Silahın duruşu, Gelişim, Hata haritası, Atış grubu), her birinin üstünde açıklama cümlesi', h);
     await page.click('#hFilter'); await sleep(200); await page.selectOption('#fDrill', 'serbest'); await page.click('#fOk'); await sleep(300);
     const f = await page.evaluate(() => ({ n: document.querySelectorAll('#sessList [data-id]').length, btn: document.getElementById('hFilter').textContent }));
     check(f.n === 1 && /^1/.test(f.btn), 'Filtreler: alıştırmaya göre süzme, düğmede "1 Filtreler"', f);

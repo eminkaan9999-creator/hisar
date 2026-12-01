@@ -44,7 +44,7 @@ const READ = () => ({
       { ago: 5, n: 10, sc: 78, tr: 0.1, ho: 0.3 }, { ago: 3, n: 10, sc: 80, tr: 0.1, ho: 0.3 }, { ago: 1, n: 10, sc: 82, tr: 0.1, ho: 0.3 }]);
     const r = await show(7);
     const g = r.cards.find(c => c.id === 'anTrend');
-    check(JSON.stringify(r.cards.map(c => c.h)) === JSON.stringify(['Gelişim', 'Hata haritası', 'Atış grubu']), 'Üç kart: Gelişim, Hata haritası, Atış grubu', r.cards.map(c => c.h));
+    check(JSON.stringify(r.cards.map(c => c.h)) === JSON.stringify(['Silahın duruşu', 'Gelişim', 'Hata haritası', 'Atış grubu']), 'Dört kart: Silahın duruşu (sürüm 45), Gelişim, Hata haritası, Atış grubu', r.cards.map(c => c.h));
     check(r.pts === 3 && r.trendLast[0] === '82,0', 'Bu 7 günde 3 gün: 3 nokta; son değer 82,0', { pts: r.pts, last: r.trendLast });
     check(/Ortalama skorun 80,0\./.test(g.s) && /Önceki 7 güne göre skorun ▲ 20,0 puan arttı/.test(g.s) && /tetik hareketi %50 azaldı/.test(g.s) && /nişan gezinmesi aynı kaldı/.test(g.s),
       'Cümle: ortalama 80,0; önceki 7 güne göre ▲ 20,0 puan; tetik hareketi %50 azaldı; nişan gezinmesi aynı', g.s);

@@ -707,6 +707,17 @@ input[type=text],input[type=password],input[type=number],select,textarea{font-si
 #v-gecmis>.sec{background:none;min-height:0;padding:14px 20px 6px;font-size:14px;color:var(--muted)}
 #sessList:not(:empty){margin:0 16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
 #sessList .li:last-child{border-bottom:0}
+/* Sürüm 45: Silahın duruşu kartı */
+.durus{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.durus-p{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:10px 4px 12px;border:1px solid var(--line);border-top:3px solid var(--good);border-radius:14px;background:linear-gradient(180deg,var(--panel2),var(--panel));min-width:0}
+.durus-p.d-uyari{border-top-color:var(--warn)}.durus-p.d-kotu{border-top-color:var(--bad)}
+.durus-p .d-bas{font-size:14px;line-height:1.2;color:var(--muted);text-transform:none}
+.durus-p svg{width:100%;max-width:132px;height:auto;margin:2px 0}
+.durus-p b{font-size:15px;line-height:1.2;overflow-wrap:anywhere;color:var(--good)}
+.durus-p.d-uyari b{color:var(--warn)}.durus-p.d-kotu b{color:var(--bad)}
+.durus-p .d-d{font-size:14px;line-height:1.25;color:var(--fg);font-variant-numeric:tabular-nums}
+.durus-kart{margin:14px 0 4px;text-align:left}
+.durus-kart h2{margin:0;font-weight:600;font-size:14px;letter-spacing:.06em;text-transform:uppercase;text-align:left}
 /* Koyu menüde sabit ufuk çizgileri ve ince ışık vurguları. */
 html[data-tema="koyu"] .k-vh,html[data-tema="koyu"] #v-gecmis .h-top{
   background-color:var(--panel);
@@ -857,7 +868,7 @@ html[data-tema="koyu"] .nav button[aria-selected="true"]{color:var(--cyan)}
    Kaynaklar: deneme (sanal atıcı), telefon hareket sensörü, BLE sensör
    (M5StickC Plus2 / HISAR-SENSOR ya da WitMotion WT901BLE).
    ===================================================================== */
-const VER=44;
+const VER=45;
 const $=id=>document.getElementById(id);
 const DEG=180/Math.PI, RAD=Math.PI/180;
 const SVC="0000ffe5-0000-1000-8000-00805f9a34fb";
@@ -2829,7 +2840,7 @@ function renderSub(){ if(curView!=="oturum"||pages.length) return; const s=cur.s
   if(cur.sub==="skor"){ if($("liveBox").hidden) return;
     const v=validShots(s), run=cur.run&&cur.run.active, q=s.shots[s.shots.length-1], rev=!run&&s.shots.length>0;
     const el=$("skorCauses"), k=s.id+":"+s.shots.length+":"+(rev?1:0), yeni=el._k!==k&&!!el._k&&!rev; el._k=k;
-    el.innerHTML=hedefMetin(s,v,q,run,rev,yeni); bindCauses(el); drawHedef(); }
+    el.innerHTML=hedefMetin(s,v,q,run,rev,yeni); bindCauses(el); bindInfo(el); drawHedef(); }
   else if(cur.sub==="grafik") renderGrafik(); else if(cur.sub==="iz") renderIz(); else renderOzet();
 }
 const avgOf=v=>v.length?v.reduce((a,q)=>a+q.sc,0)/v.length:0;
@@ -2978,7 +2989,7 @@ function hedefMetin(s,v,q,run,rev,yeni){
     // T4: oturum geneli tetik hatası (atışların ortalamasında aynı yöne kayma) en üstte
     const sis=sistematik(s), sisK=sis?`<button class="hd-kart" data-cause="${sis.c}" data-list="${sis.c},${sis.c2}"><span class="hd-k">Oturum geneli · ${sis.n} atışın ortalaması</span><b>${esc(CAUSES[sis.c].ad)}</b><span>Tetik anında namlu çoğunlukla saat ${sis.saat} yönüne kayıyor${sis.sn?` (${TSINIF_AD[sis.sn]})`:""}. Tek tek atışlarda titreme bunu gizleyebilir; atışların ortalamasında belirgin.</span><i>Nasıl düzeltilir ›</i></button>`:"";
     return `<div class="hd"><div class="hd-son"><div class="hd-skor ${vc}"><b>${fx(Math.floor(avg),0)}</b><small>Ortalama</small></div><div class="hd-ne"><b>${esc(vt.replace("ATIŞ","OTURUM"))}</b><span>${v.length} atış, ${iyi} tanesi ${S.sesEsik||85} ve üzeri.${grup}${lzt}</span></div></div>
-      ${sisK}${oturumGozlem(s).map(g=>gozlemKart(g,s)).join("")}${ids.filter(id=>!sis||id!==sis.c).map((id,i)=>kart(id,ids,i>0,cc[ids.indexOf(id)][1])).join("")}${olcumKart(s)}</div>`; }
+      ${durusKart(v,s)}${sisK}${oturumGozlem(s).map(g=>gozlemKart(g,s)).join("")}${ids.filter(id=>!sis||id!==sis.c).map((id,i)=>kart(id,ids,i>0,cc[ids.indexOf(id)][1])).join("")}${olcumKart(s)}</div>`; }
   const [vt,vc]=verdict(q.sc), yon=hdYon(hdShot(q).p,rw), ids=(q.c||[]).filter(k=>CAUSES[k]), sw=silahBul(s.weaponName), lz=s.lzR&&q.lz;
   const ilk=run&&q.n===1&&sw&&sw.tetik==="da_sa"?`<p class="note" style="margin:0">${esc(sw.ad)}: ilk atış çift hareketlidir, tetik ağır ve uzundur. Tetiğe sürekli ve düz bas.</p>`:"";
   const lej=run&&hdShot(q).iz?`<p class="hd-lej"><span><i style="background:var(--hold)"></i>Atıştan önce nişanın</span><span><i style="background:var(--trig)"></i>Tetiği çekerken kayma</span></p>`:"";
@@ -3359,7 +3370,7 @@ function renderHistory(){
   const shots=ss.flatMap(s=>validShots(s));
   $("hsShots").textContent=shots.length; $("hsSess").textContent=ss.length; $("hsAvg").textContent=shots.length?fx(avgOf(shots),1):"–";
   const cmp=cmpSets(ss,sample);
-  $("anCards").innerHTML=(sample?`<p class="note" style="margin:0">Örnek veri: kendi atışların geldikçe grafikler onlarla dolar.</p>`:"")+anTrend(ss,cmp)+anFaults(ss,cmp)+anGroup(ss,cmp);
+  $("anCards").innerHTML=(sample?`<p class="note" style="margin:0">Örnek veri: kendi atışların geldikçe grafikler onlarla dolar.</p>`:"")+anDurus(ss)+anTrend(ss,cmp)+anFaults(ss,cmp)+anGroup(ss,cmp);
   bindAnalysis($("anCards")); bindInfo($("anCards"));
   const st=streakInfo(); $("hStreak").innerHTML=`Akım <b style="display:inline">${st.cur}</b> &nbsp; En iyi <b style="display:inline">${st.best}</b> &nbsp; Bugün <b style="display:inline">${todayShots()}/${(S.plan&&S.plan.goal)||50}</b> atış`;
   const gs=S.groups||[];
@@ -3398,6 +3409,82 @@ function openCompare(){
 const AN={};                                            // son çizilen grafiklerin verisi (dokunma göstergesi için)
 const AN_COL={get sc(){return TC().acc},get tr(){return TC().trig},get ho(){return TC().hold},get good(){return TC().good},get warn(){return TC().warn},get bad(){return TC().bad},get grid(){return TC().line},get txt(){return TC().muted},get fg(){return TC().fg},get bg(){return TC().panel}};
 const anCard=(id,title,info,sentence,body)=>`<div class="card" id="${id}"><div class="ch"><h2>${title}</h2>${infoBtn(info)}</div><p class="an-s">${sentence}</p>${body}</div>`;
+/* Sürüm 45: Silahın duruşu. Atış anındaki yana yatma (q.ca, ° ; + sağa), namlunun aşağı-yukarı (q.dy, ° ; + yukarı) ve
+   sağa-sola (q.dx, ° ; + sağa) hareketi silah çizimiyle: arkadan, yandan, üstten. Açılar görünsün diye büyütülerek çizilir,
+   yazılar gerçek değeri söyler. Eşikler: yana yatma 1° / 2,5° (2,5° üstü hata sayılır), tetik anı hareketi 0,05° / 0,12°
+   (25 m'de 2,2 / 5,2 cm). Ortalama düz ama atışlar tek tek büyükse "her atışta başka yöne" denir. */
+const DURUS={ca:[1,2.5],mv:[0.05,0.12]};
+function durusSinif(v,e){ const a=Math.abs(v); return a<e[0]?"iyi":a<e[1]?"uyari":"kotu"; }
+function durusVeri(qs,dist){
+  const v=(qs||[]).filter(q=>q&&Number.isFinite(q.dx)&&Number.isFinite(q.dy));
+  if(!v.length) return null;
+  const ort=k=>v.reduce((a,q)=>a+(+q[k]||0),0)/v.length, rms=k=>Math.sqrt(v.reduce((a,q)=>a+(+q[k]||0)**2,0)/v.length);
+  return {n:v.length,ca:ort("ca"),dx:ort("dx"),dy:ort("dy"),rx:rms("dx"),ry:rms("dy"),rc:rms("ca"),q:v.slice(-30),dm:dist||S.dist||25}; }
+function durusOzet(D){
+  const cm=d=>Math.tan(Math.abs(d)*RAD)*D.dm*100, cmT=d=>{ const c=cm(d); return `${D.dm} m'de ${fx(c,c<10?1:0)} cm`; };
+  const yon=(m,r,e,art,eks)=>{ const k=durusSinif(m,e);
+    if(k==="iyi"&&D.n>1&&durusSinif(r,e)==="kotu") return {k:"uyari",t:"Her atışta başka yöne",d:"",her:1,o:r/e[1]};
+    return k==="iyi"?{k,t:"Düz kaldı",d:""}:{k,t:`Namlu ${m>0?art:eks}`,d:cmT(m),o:Math.abs(m)/e[1]}; };
+  let ca={k:durusSinif(D.ca,DURUS.ca),o:Math.abs(D.ca)/DURUS.ca[1]};
+  ca=ca.k==="iyi"?(D.n>1&&durusSinif(D.rc,DURUS.ca)==="kotu"?{k:"uyari",t:"Her atışta başka açı",d:"",her:1,o:D.rc/DURUS.ca[1]}:{k:"iyi",t:"Dik tutuldu",d:""})
+    :{k:ca.k,t:`${D.ca>0?"Sağa":"Sola"} yatık`,d:`${fx(Math.abs(D.ca),1)}°`,o:ca.o};
+  const dy=yon(D.dy,D.ry,DURUS.mv,"yukarı","aşağı"), dx=yon(D.dx,D.rx,DURUS.mv,"sağa","sola");
+  const sorun=[["ca",ca],["dy",dy],["dx",dx]].filter(x=>x[1].k!=="iyi").sort((a,b)=>(b[1].k==="kotu")-(a[1].k==="kotu")||(b[1].o||0)-(a[1].o||0));
+  const uzun={ca:()=>ca.her?"Silahın yana yatıklığı her atışta değişiyor. Silahı her atışta aynı, dik tut.":`Silahı ${D.ca>0?"sağa":"sola"} yatırıyorsun (ortalama ${fx(Math.abs(D.ca),1)}°). Silahı dik tut: gez ve arpacığın üstü yere paralel olsun.`,
+    dy:()=>dy.her?"Atış anında namlu her atışta başka yöne kayıyor: tutuş ve tetik her atışta aynı değil.":D.dy<0?`Atış anında namlu aşağı düşüyor (${cmT(D.dy)}). Tepmeyi bekleyip silahı aşağı itme; tetiği yavaş ve sürekli çek.`:`Atış anında namlu yukarı kalkıyor (${cmT(D.dy)}). Atıştan önce bileği kaldırma; nişanı tetik düştükten sonra da tut.`,
+    dx:()=>dx.her?"Atış anında namlu her atışta başka yöne kayıyor: tutuş ve tetik her atışta aynı değil.":`Atış anında namlu ${D.dx>0?"sağa":"sola"} kayıyor (${cmT(D.dx)}). Tetiği düz geriye çek; parmağın ilk boğumunun ortasıyla bas.`};
+  const kisa={ca:()=>ca.her?"":`Ayrıca silahı ${D.ca>0?"sağa":"sola"} yatırıyorsun (${fx(Math.abs(D.ca),1)}°).`,
+    dy:()=>dy.her?"":`Ayrıca namlu ${D.dy<0?"aşağı düşüyor":"yukarı kalkıyor"} (${cmT(D.dy)}).`,
+    dx:()=>dx.her?"":`Ayrıca namlu ${D.dx>0?"sağa":"sola"} kayıyor (${cmT(D.dx)}).`};
+  let cumle=!sorun.length?"Atış anında silah düz kaldı: yana yatmadı, namlu aşağı-yukarı ya da sağa-sola kaymadı.":uzun[sorun[0][0]]();
+  for(const [k] of sorun.slice(1)){ const t=kisa[k](); if(t&&!(k!=="ca"&&sorun[0][0]!=="ca"&&sorun[0][1].her)) cumle+=" "+t; }
+  return {ca,dy,dx,cumle}; }
+let durusN=0;
+function durusSvg(tur,D,k){
+  const T=TC(), koyu=temaEtkin()==="koyu", renk=k==="iyi"?T.good:k==="uyari"?T.warn:T.bad, cl=(v,m)=>Math.max(-m,Math.min(m,v)), id="dz"+(++durusN);
+  const ac={arka:q=>cl((q.ca||0)*3,30),yan:q=>cl(-(q.dy||0)*80,30),ust:q=>cl((q.dx||0)*80,30)}[tur];
+  // pivot (cx,cy), kadran yarıçapı R, düz duruşun yönü (SVG açısı: 0 sağ, -90 yukarı)
+  const [cx,cy,R,yon,sc]={arka:[60,74,56,-90,.78],yan:[30,54,78,0,.86],ust:[60,100,78,-90,.74]}[tur];
+  const P=(r,a)=>[cx+r*Math.cos(a*RAD),cy+r*Math.sin(a*RAD)], f=v=>v.toFixed(1), A=ac(D);
+  const metal=koyu?["#e4eaf6","#9aa8c2","#6b7895"]:["#4a5570","#232b3d","#121826"];
+  let g=`<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="${id}m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${metal[0]}"/><stop offset=".55" stop-color="${metal[1]}"/><stop offset="1" stop-color="${metal[2]}"/></linearGradient>
+    <radialGradient id="${id}r" cx="${f(cx/120)}" cy="${f(cy/120)}" r=".75"><stop offset="0" stop-color="${renk}" stop-opacity=".16"/><stop offset="1" stop-color="${renk}" stop-opacity="0"/></radialGradient></defs>`;
+  // kadran: ±30° yay, 10° çizgiler; düz duruş çizgisi kesikli
+  const [a0x,a0y]=P(R,yon-32),[a1x,a1y]=P(R,yon+32);
+  g+=`<path d="M${f(a0x)} ${f(a0y)} A${R} ${R} 0 0 1 ${f(a1x)} ${f(a1y)}" fill="none" stroke="${T.line2}" stroke-width="1"/>`;
+  for(let d=-30;d<=30;d+=5){ const u=d%10===0?(d===0?7:5):2.5, [x1,y1]=P(R,yon+d),[x2,y2]=P(R-u,yon+d); g+=`<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${d===0?T.fg2:T.muted}" stroke-width="${d===0?1.4:.8}" stroke-opacity="${d===0?1:.7}"/>`; }
+  const [zx,zy]=P(R-8,yon); g+=`<line x1="${cx}" y1="${cy}" x2="${f(zx)}" y2="${f(zy)}" stroke="${T.muted}" stroke-width=".8" stroke-dasharray="2.5 2.5"/>`;
+  // sapma dilimi: düz duruştan silahın eksenine
+  if(Math.abs(A)>0.3){ const [sx,sy]=P(R-1,yon),[ex,ey]=P(R-1,yon+A);
+    g+=`<path d="M${cx} ${cy} L${f(sx)} ${f(sy)} A${R-1} ${R-1} 0 0 ${A>0?1:0} ${f(ex)} ${f(ey)} Z" fill="url(#${id}r)"/><path d="M${f(sx)} ${f(sy)} A${R-1} ${R-1} 0 0 ${A>0?1:0} ${f(ex)} ${f(ey)}" fill="none" stroke="${renk}" stroke-width="2.4" stroke-linecap="round"/>`; }
+  // tek tek atışlar: kadranda nokta
+  if(D.n>1) for(const q of D.q){ const [x,y]=P(R+4,yon+ac(q)); g+=`<circle cx="${f(x)}" cy="${f(y)}" r="1.5" fill="${T.muted}" fill-opacity=".65"/>`; }
+  // silah
+  const ust=`stroke="${koyu?"#0b1120":"#0b0f18"}" stroke-width=".6" stroke-linejoin="round"`, cizgi=koyu?"#0b112066":"#ffffff40";
+  const sil={
+    arka:`<path d="M47 27h26v9H47z" fill="url(#${id}m)" ${ust}/><path d="M57.5 27h5v5h-5z" fill="${koyu?"#0b1120":"#05070c"}"/><rect x="59" y="23.5" width="2" height="8" rx=".6" fill="${renk}"/>
+      <path d="M48 36h24l2 3v19H46V39z" fill="url(#${id}m)" ${ust}/><path d="M50 40h20" stroke="${cizgi}"/><path d="M47.5 58h25l1.5 5v39q0 4-4 4H50q-4 0-4-4V63z" fill="url(#${id}m)" ${ust}/>
+      <path d="M50 70h20M50 76h20M50 82h20M50 88h20M50 94h20" stroke="${cizgi}" stroke-width=".9"/>`,
+    yan:`<path d="M12 40h88l2 2v11H12l-1-2V42z" fill="url(#${id}m)" ${ust}/><path d="M15 37h6v3h-6zM93 37.5h3v2.5h-3z" fill="url(#${id}m)" ${ust}/>
+      <path d="M17 43v7M20 43v7M23 43v7M26 43v7" stroke="${cizgi}" stroke-width="1"/><path d="M58 47h34" stroke="${cizgi}" stroke-width=".8"/>
+      <path d="M14 53h86v3H56q-3 0-4 3l-1 2H38l-2 4-6 34q-1 4-5 4h-9q-4 0-3-4l6-36q1-5-3-6z" fill="url(#${id}m)" ${ust}/>
+      <path d="M40 56v6q0 9 9 9h8q4 0 4-5v-10" fill="none" stroke="url(#${id}m)" stroke-width="2.6"/><path d="M47 56q3 5 0 10" fill="none" stroke="${metal[1]}" stroke-width="2" stroke-linecap="round"/>
+      <path d="M22 66l-4 26M26 66l-4 26M30 66l-4 26" stroke="${cizgi}" stroke-width=".9"/><circle cx="102" cy="47.5" r="1.4" fill="${koyu?"#0b1120":"#05070c"}"/>`,
+    ust:`<path d="M53 12h14l1 2v74H52V14z" fill="url(#${id}m)" ${ust}/><circle cx="60" cy="15" r="1.6" fill="${renk}"/><path d="M53 84h14v5H53z" fill="${metal[2]}"/>
+      <path d="M55 70h10M55 73h10M55 76h10M55 79h10" stroke="${cizgi}" stroke-width=".9"/><path d="M60 20v46" stroke="${cizgi}" stroke-width=".8"/>
+      <path d="M54 88h12l-1 12q0 3-3 3h-4q-3 0-3-3z" fill="url(#${id}m)" ${ust}/>`}[tur];
+  g+=`<g transform="rotate(${f(A)} ${cx} ${cy}) translate(${cx} ${cy}) scale(${sc}) translate(${-cx} ${-cy})">${sil}</g>`;
+  // silahın ekseni (renkli)
+  const [gx,gy]=P(R-3,yon+A); g+=`<line x1="${cx}" y1="${cy}" x2="${f(gx)}" y2="${f(gy)}" stroke="${renk}" stroke-width="1.3" stroke-opacity=".9"/><circle cx="${cx}" cy="${cy}" r="2.2" fill="${renk}"/>`;
+  return g+`</svg>`; }
+function durusHtml(D){
+  const o=durusOzet(D), p=(tur,x,bas)=>`<div class="durus-p d-${x.k}" data-durus="${tur}"><small class="d-bas">${bas}</small>${durusSvg(tur,D,x.k)}<b>${esc(x.t)}</b>${x.d?`<span class="d-d">${esc(x.d)}</span>`:""}</div>`;
+  return {cumle:esc(o.cumle),govde:`<div class="durus">${p("arka",o.ca,"Arkadan<br>yana yatma")}${p("yan",o.dy,"Yandan<br>aşağı-yukarı")}${p("ust",o.dx,"Üstten<br>sağa-sola")}</div>
+    <p class="an-cap">${D.n>1?`${D.n} atışın ortalaması; kadrandaki noktalar tek tek atışlar. `:""}Açılar görünsün diye büyütülerek çizildi.</p>`}; }
+function durusKart(v,s){ const D=durusVeri(v,s.dist); if(!D) return ""; const h=durusHtml(D);
+  return `<div class="card durus-kart" id="ozDurus"><div class="ch"><h2>Silahın duruşu</h2>${infoBtn("an_durus")}</div><p class="an-s">${h.cumle}</p>${h.govde}</div>`; }
+function anDurus(ss){ const all=shotsOf(ss), D=durusVeri(all.map(x=>x.q),(all.length&&all[all.length-1].s.dist)||S.dist);
+  if(!D) return ""; const h=durusHtml(D); return anCard("anDurus","Silahın duruşu","an_durus",h.cumle,h.govde); }
 const dShort=d=>new Date(d*864e5).toLocaleDateString("tr-TR",{day:"numeric",month:"short",timeZone:"UTC"});
 const pctChg=(a,b)=>b>0?(a-b)/b*100:0;
 // sayının okunuşunun son kelimesine göre iyelik eki ('ü, 'u, 'si, 'ı…); loc: bulunma hâli ('ünde, 'unda, 'sinde…)
@@ -3623,7 +3710,8 @@ const INFO={
   sses:["Sensör sesleri","Atıştan sonra: iyi atışta (sınırın üstü) iki ince bip, altında kalın bip. Hızlı alıştırmalarda (zamanlayıcı, par, ritim, kıyaslama…) atış sonrası bip çalmaz. Alıştırma komutları: başla, par, ritim, ateş ve dur bipleri sensörde de çalar; kulaklıkla atışta işe yarar. Ses seviyesi Sensör cihazı bölümünde. Sesin gür çıkması için sensör yazılımı 4 gerekir."],
   selam:["Karşılama","Sensör bağlanınca telefon bu sözü sesli söyler (uygulama açıkken ilk bağlantıda bir kez). Sensörde hoparlör değil zil var: zil konuşamaz, bu yüzden söz telefondan gelir. Sensör açılırken kendi kısa ezgisini çalar."],
   an_gelisim:["Gelişim","Seçili dönemde gün gün (uzun dönemlerde hafta hafta) ortalamalar. Skor yükselmeli; tetik hareketi (tetik çekilirken namlunun kayması) ve nişan gezinmesi (atıştan önceki saniyede nişanın dolaşması) düşmeli. Grafiğe dokununca o günün değerleri görünür. Cümle, seçili dönemi bir önceki aynı uzunluktaki dönemle karşılaştırır."],
-  an_hata:["Hata haritası","Halka, 85'in altındaki atışlarda tetik anında namlunun hangi yöne kaydığını saat yönüyle gösterir (12 yukarı, 3 sağ); koyu dilim daha çok atış demektir. Tutuş titremesinden gelen kaymalar sayılmaz. Altındaki liste en sık 3 hatayı ve önceki döneme göre artıp azaldığını gösterir; dokununca nedeni ve nasıl düzeltileceği açılır."],
+  an_durus:["Silahın duruşu","Sensörün tetik düştüğü andaki ölçümü silah çizimiyle gösterilir. Arkadan: silah sağa ya da sola yatık mı (2,5 dereceden fazlası hata). Yandan: tetik düşmeden önceki 150 ms'de namlu aşağı mı yukarı mı gitti. Üstten: namlu sağa mı sola mı kaydı. Yeşil düz, sarı sınırda, kırmızı hatalı. Açılar görünsün diye çizimde büyütülür; yazılar gerçek değeri ve hedefte kaç cm kaydığını söyler."],
+an_hata:["Hata haritası","Halka, 85'in altındaki atışlarda tetik anında namlunun hangi yöne kaydığını saat yönüyle gösterir (12 yukarı, 3 sağ); koyu dilim daha çok atış demektir. Tutuş titremesinden gelen kaymalar sayılmaz. Altındaki liste en sık 3 hatayı ve önceki döneme göre artıp azaldığını gösterir; dokununca nedeni ve nasıl düzeltileceği açılır."],
   an_grup:["Atış grubu","Her nokta bir atışta tetik anındaki kaymadır: mermi o yöne gider. Turkuaz daire atışların yarısını içine alır; daire küçüldükçe atışların tutarlı demektir. Dairenin merkezi ortadan kaymışsa tetik hep aynı yöne çekiliyordur. Son 250 atış gösterilir."],
   saat:["Akıllı saat","Android uygulamasında atış sonuçları telefon bildirimi olarak saate gider: skor ve hatanın adı, iyi atışta kısa, kötü atışta iki uzun titreşim (saat destekliyorsa; bazı saatler hep aynı titreşimi kullanır). Seri bitince ortalama, iyi atış sayısı ve en sık hata gelir. Başla ve Dur düğmeleri bildirimde çıkar; Wear OS ve Galaxy Watch'ta saatte de görünür. Zamanlayıcı sinyali bildirimle 1–3 saniye geç gideceği için saate gönderilmez. Hızlı alıştırmalarda (zamanlayıcı, par, ritim…) atış başına bildirim gitmez, yalnız özet gider."],
   ses:["Sesli geri bildirim","Her atıştan sonra: Bip (sınırın üstünde iki notalı tatlı ses, altında kalın vızıltı), skorun sesli okunması ya da skor ve hatanın nedeni. Gözün nişandan ayrılmadan sonucu duyarsın."]

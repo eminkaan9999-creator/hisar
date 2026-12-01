@@ -791,8 +791,33 @@ input[type=text],input[type=password],input[type=number],select,textarea{font-si
 .go{box-shadow:var(--shadow)}
 .go:not(:disabled):active{background:var(--good-bg)}
 .cantbox{box-shadow:var(--shadow)}
+/* Sürüm 44: Eğitim ve Analiz ekranları Kontrol Merkezi ile aynı kart görünümünde. */
+#drillList{padding-bottom:18px}
+.eg-grup{margin:12px 16px 0;border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden;box-shadow:var(--shadow)}
+.eg-grup .sec{background:none;min-height:0;padding:14px 16px 4px;font-size:14px;color:var(--muted)}
+.eg-grup .li{min-height:64px;padding:11px 16px;font-size:16.5px}
+.eg-grup .li:last-child{border-bottom:0}
+.eg-grup .li:active{background:var(--acc-soft)}
+#v-gecmis .h-top{position:static;margin:14px 16px 4px;padding:12px 12px 12px 16px;min-height:78px;align-items:center;gap:12px;
+  border:1px solid var(--line);border-radius:20px;color:var(--fg);letter-spacing:normal;
+  background:radial-gradient(ellipse at 100% 0,var(--glow),transparent 70%),var(--panel)}
+#v-gecmis .h-top span#hTitle{padding:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
+#v-gecmis .h-top span#hTitle::before{content:"HİSAR TETİK · ANALİZ";display:block;font-size:12px;font-weight:700;letter-spacing:.07em;color:var(--acc);margin-bottom:3px}
+#v-gecmis .h-top button{border-radius:999px;min-height:44px;padding:0 18px;font-size:15px;font-weight:700}
+@media (max-width:380px){#v-gecmis .h-top span#hTitle{white-space:normal;font-size:17px}#v-gecmis .h-top span#hTitle::before{content:"ANALİZ"}#v-gecmis .h-top button{padding:0 14px}}
+#v-gecmis .rng{grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.5fr);margin:10px 16px 0;padding:4px;gap:2px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+#v-gecmis .rng button{font-size:14px;border-radius:10px;padding:9px 0;min-width:0}
+#v-gecmis .rng button[aria-pressed="true"]{background:var(--sel-bg);color:var(--sel-ink)}
+#v-gecmis .rng button[aria-pressed="true"]::after{display:none}
+#v-gecmis .h-stats{margin:10px 16px 12px;padding:0;gap:10px;font-size:14px;color:var(--muted)}
+#v-gecmis .h-stats>div{padding:12px 6px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+#v-gecmis .h-stats b{font-size:20px;color:var(--fg);margin-top:4px}
+#v-gecmis .an{padding-left:16px;padding-right:16px}
+#v-gecmis>.sec{background:none;min-height:0;padding:14px 20px 6px;font-size:14px;color:var(--muted)}
+#sessList:not(:empty){margin:0 16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+#sessList .li:last-child{border-bottom:0}
 /* Koyu menüde sabit ufuk çizgileri ve ince ışık vurguları. */
-html[data-tema="koyu"] .k-vh{
+html[data-tema="koyu"] .k-vh,html[data-tema="koyu"] #v-gecmis .h-top{
   background-color:var(--panel);
   background-image:linear-gradient(112deg,#0c1221 40%,transparent 78%),
     repeating-linear-gradient(135deg,transparent 0 15px,#8296e516 15px 16px),
@@ -800,8 +825,8 @@ html[data-tema="koyu"] .k-vh{
   border-color:#34445f;
   box-shadow:inset 2px 0 var(--cyan);
 }
-html[data-tema="koyu"] .k-vh h1::before{color:var(--cyan);letter-spacing:.14em}
-html[data-tema="koyu"] .k-tile{
+html[data-tema="koyu"] .k-vh h1::before,html[data-tema="koyu"] #v-gecmis .h-top span#hTitle::before{color:var(--cyan);letter-spacing:.14em}
+html[data-tema="koyu"] .k-tile,html[data-tema="koyu"] .eg-grup,html[data-tema="koyu"] #v-gecmis .h-stats>div{
   background-color:var(--panel);
   background-image:linear-gradient(145deg,#1a2540,transparent 60%);
   border-color:#2d3953;
@@ -941,7 +966,7 @@ html[data-tema="koyu"] .nav button[aria-selected="true"]{color:var(--cyan)}
    Kaynaklar: deneme (sanal atıcı), telefon hareket sensörü, BLE sensör
    (M5StickC Plus2 / HISAR-SENSOR ya da WitMotion WT901BLE).
    ===================================================================== */
-const VER=43;
+const VER=44;
 const $=id=>document.getElementById(id);
 const DEG=180/Math.PI, RAD=Math.PI/180;
 const SVC="0000ffe5-0000-1000-8000-00805f9a34fb";
@@ -2836,15 +2861,15 @@ function renderHome(){
     return `<button class="li" data-drill="${d.id}"><span class="ln">${esc(d.ad)}${d.hedef?`<small>${esc(d.hedef)}</small>`:""}</span>${ed?`<span class="sw"><input type="checkbox" class="chk" ${main.has(d.id)?"checked":""} tabindex="-1" aria-hidden="true"></span>`:w?`<span class="st"><span>Skor<b>${fx(w.avg,1)}</b></span><span>ATIŞLAR<b>${w.n}</b></span></span>`:"<span></span>"}</button>`; };
   const ch=todayChallenge(), done=chDoneToday();
   const on=oneriAl();
-  let h=on?`<div class="sec">Sana önerilen</div><button class="li" id="oneriRow" data-oneri="${on.drill}"><span class="ln">${esc(on.ad)}<small>En sık hatan: ${esc(on.causeAd)} (son 30 günde ${on.n} atış)</small></span><span class="note">›</span></button>`:"";
-  h+=`<div class="sec">Günün Görevi</div><button class="li" id="chRow"><span class="ln">${esc(DRM[ch.drill].ad)}<small>${esc(ch.goal)}</small></span><span class="badge">${done?"<b>✓ Tamam</b>":IC_24}</span></button>`;
-  h+=`<div class="sec">Antrenmanlar<button class="ed" id="drEdit" aria-label="${ed?"Düzenlemeyi bitir":"Antrenman listesini düzenle"}">${ed?'<span style="font-size:14px">BİTTİ</span>':IC_ED}</button></div>`;
+  let h=`<div class="k-vh"><h1>Eğitim Oturumları</h1></div>`+(on?`<div class="eg-grup"><div class="sec">Sana önerilen</div><button class="li" id="oneriRow" data-oneri="${on.drill}"><span class="ln">${esc(on.ad)}<small>En sık hatan: ${esc(on.causeAd)} (son 30 günde ${on.n} atış)</small></span><span class="note">›</span></button></div>`:"");
+  h+=`<div class="eg-grup"><div class="sec">Günün Görevi</div><button class="li" id="chRow"><span class="ln">${esc(DRM[ch.drill].ad)}<small>${esc(ch.goal)}</small></span><span class="badge">${done?"<b>✓ Tamam</b>":IC_24}</span></button></div>`;
+  h+=`<div class="eg-grup"><div class="sec">Antrenmanlar<button class="ed" id="drEdit" aria-label="${ed?"Düzenlemeyi bitir":"Antrenman listesini düzenle"}">${ed?'<span style="font-size:14px">BİTTİ</span>':IC_ED}</button></div>`;
   if(ed) h+=`<p class="note" style="padding:10px 18px 4px;margin:0">İşaretli alıştırmalar listede görünür; işaretsizler “Diğer antrenmanlar”da kalır.</p>`+DR.map(row).join("");
   else{ const rest=DR.filter(d=>!main.has(d.id)); h+=[...main].map(id=>DRM[id]).filter(Boolean).map(row).join("");
     if(rest.length){ const open=!!cur.moreDrills;
       h+=`<button class="li more" id="drMore" aria-expanded="${open}"><span class="ln">Diğer antrenmanlar<small>${rest.length} alıştırma</small></span><span class="note">${open?"▲":"▼"}</span></button>`;
       if(open) h+=rest.map(row).join(""); } }
-  h+=`<div class="sec">Dersler</div>`+LESSONS.map((l,i)=>`<button class="li" data-lesson="${i}"><span class="ln">${esc(l.ad)}</span>${l.th?`<span class="th">${l.th}</span>`:"<span></span>"}</button>`).join("");
+  h+=`</div><div class="eg-grup"><div class="sec">Dersler</div>`+LESSONS.map((l,i)=>`<button class="li" data-lesson="${i}"><span class="ln">${esc(l.ad)}</span>${l.th?`<span class="th">${l.th}</span>`:"<span></span>"}</button>`).join("")+`</div>`;
   $("drillList").innerHTML=h;
   $("drillList").querySelectorAll("[data-drill]").forEach(b=>b.onclick=()=>{ const id=b.dataset.drill;
     if(cur.editDrills){ const set=mainSet(); if(set.has(id)) set.delete(id); else set.add(id); S.mainDrills=[...set].filter(x=>DRM[x]); saveMeta(); renderHome(); return; }

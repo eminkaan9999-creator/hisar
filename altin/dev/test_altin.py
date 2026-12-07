@@ -1,8 +1,9 @@
-"""Mihenk Altın Takibi - tarayıcı testleri.
+"""Hisar Altın - tarayıcı testleri.
 Fiyat kaynakları gerçek yanıtlardan alınmış örneklerle (fixtures/) taklit edilir; ağa çıkılmaz.
 Gereken: Python 3, playwright ve bir Chrome/Chromium (CHROME ortam değişkeniyle yolu verilebilir).
-Kullanım: python3 test_mihenk.py <uygulama_klasoru> <ekran_goruntusu_klasoru>
-Örnek:    python3 mihenk/dev/test_mihenk.py mihenk /tmp/mihenk-cikti
+Kullanım: python3 test_altin.py <uygulama_klasoru> <ekran_goruntusu_klasoru>
+Örnek:    python3 altin/dev/test_altin.py altin /tmp/altin-cikti
+Sunucu uygulama klasörünün bir üstünü (depo kökünü) yayınlar; eski /mihenk/ yönlendirmesi de böyle denenir.
 """
 import copy
 import os
@@ -26,7 +27,8 @@ GPA = json.loads((FIX / "gp_altin.json").read_text(encoding="utf-8"))
 GPD = json.loads((FIX / "gp_doviz.json").read_text(encoding="utf-8"))
 IST = timezone(timedelta(hours=3))
 PORT = 8765
-BASE = f"http://localhost:{PORT}/"
+ROOT = f"http://localhost:{PORT}/"
+BASE = f"{ROOT}{APP.name}/"
 
 results = []
 
@@ -38,7 +40,7 @@ def check(name, cond, detail=""):
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
-        super().__init__(*a, directory=str(APP), **k)
+        super().__init__(*a, directory=str(APP.parent), **k)
 
     def log_message(self, *a):
         pass
@@ -61,7 +63,7 @@ class Scenario:
         self.v4 = "ok"          # ok | fail | html | nogram | stale
         self.v3 = "ok"          # ok | fail | stale
         self.gp = "ok"          # ok | fail
-        self.version = 1
+        self.version = 2
         self.v4_data = copy.deepcopy(V4)
         self.v3_data = copy.deepcopy(V3)
         self.log = []           # (url, headers)
@@ -104,11 +106,17 @@ class Scenario:
         return route.continue_()
 
 
-def new_page(browser, sc, width=375, height=812, storage=None, scale=2):
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
+ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+
+
+def new_page(browser, sc, width=375, height=812, storage=None, scale=2, user_agent=None, init=None):
     ctx = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=scale,
                               locale="tr-TR", timezone_id="Europe/Istanbul", storage_state=storage,
-                              has_touch=True, is_mobile=True)
+                              has_touch=True, is_mobile=True, user_agent=user_agent)
     page = ctx.new_page()
+    if init:
+        page.add_init_script(init)
     errors = []
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "ERR_FAILED" not in m.text and "net::" not in m.text else None)
     page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
@@ -168,6 +176,9 @@ def main():
         check("T1 düğmeyle diğer ziynet açılır", r.is_visible() and (a, s) == ("200.839,18", "204.807,70"), f"{a} / {s}")
         check("T1 düğme yazısı 'gizle' olur", "gizle" in txt(page, "#digerDugme"))
         check("T1 dipnot kaynağı söyler", "Trunçgil Finans" in txt(page, "#dipnot"))
+        check("T1 dipnot yatırım tavsiyesi olmadığını söyler", "Yatırım tavsiyesi değildir." in txt(page, "#dipnot"))
+        check("T1 ad Hisar Altın", page.title() == "Hisar Altın" and txt(page, ".marka").startswith("Hisar Altın"), page.title() + " | " + txt(page, ".marka"))
+        check("T1 masaüstü tarayıcıda kurulum ipucu yok", not page.locator("#ipucu").is_visible())
         v4req = [(u, h) for u, h in sc.log if "truncgil.com/v4/" in u]
         check("T1 v4 isteği bellek atlatma damgalı", len(v4req) == 1 and "_=" in v4req[0][0], str([u for u, _ in v4req]))
         modes = page.evaluate("window.__f.filter(x => x[0].indexOf('truncgil') >= 0 || x[0].indexOf('genelpara') >= 0 || x[0].indexOf('version.json') >= 0).map(x => x[1])")
@@ -401,20 +412,80 @@ def main():
 
         # --- T11: uygulamanın kendini güncellemesi -----------------------------
         sc = Scenario(now)
-        sc.version = 2
+        sc.version = 99
         ctx, page, errors = new_page(browser, sc)
         page.goto(BASE)
-        page.wait_for_url("**/?v=2", timeout=6000)
+        page.wait_for_url("**/?v=99", timeout=6000)
         wait_status(page, "Canlı")
         page.wait_for_timeout(500)
-        check("T11 yeni sürümde sayfa bir kez yenilenir", page.url.endswith("/?v=2") and sc.count("version.json") == 2, f"{page.url} {sc.count('version.json')}")
+        check("T11 yeni sürümde sayfa bir kez yenilenir", page.url.endswith("/?v=99") and sc.count("version.json") == 2, f"{page.url} {sc.count('version.json')}")
         ctx.close()
         sc = Scenario(now)
+        sc.version = 2
         ctx, page, errors = new_page(browser, sc)
         page.goto(BASE)
         wait_status(page, "Canlı")
         page.wait_for_timeout(300)
         check("T11 aynı sürümde yenileme yok", page.url == BASE, page.url)
+        ctx.close()
+
+        # --- T15: ana ekrana ekleme ipucu ---------------------------------------
+        sc = Scenario(now)
+        ctx, page, errors = new_page(browser, sc, user_agent=IPHONE)
+        page.goto(BASE)
+        wait_status(page, "Canlı")
+        check("T15 iPhone tarayıcısında ipucu görünür", page.locator("#ipucu").is_visible() and "Ana Ekrana Ekle" in txt(page, "#ipucuYazi") and not page.locator("#ipucuYukle").is_visible(), txt(page, "#ipucuYazi"))
+        sw = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        check("T15 ipucu yatay kayma yapmaz", sw <= 0, str(sw))
+        page.screenshot(path=str(OUT / "ipucu-iphone-375.png"))
+        page.click("#ipucuKapat")
+        check("T15 kapatınca gizlenir", not page.locator("#ipucu").is_visible())
+        page.reload()
+        wait_status(page, "Canlı")
+        check("T15 kapatılan ipucu yeniden çıkmaz", not page.locator("#ipucu").is_visible())
+        check("T15 konsol hatası yok", not errors, str(errors))
+        ctx.close()
+        sc = Scenario(now)
+        ctx, page, errors = new_page(browser, sc, user_agent=IPHONE, init="Object.defineProperty(Navigator.prototype, 'standalone', {get: function () { return true; }});")
+        page.goto(BASE)
+        wait_status(page, "Canlı")
+        check("T15 ana ekrandan açılınca ipucu yok", not page.locator("#ipucu").is_visible())
+        ctx.close()
+        sc = Scenario(now)
+        ctx, page, errors = new_page(browser, sc, user_agent=ANDROID)
+        page.goto(BASE)
+        wait_status(page, "Canlı")
+        check("T15 Android'de menü ipucu", page.locator("#ipucu").is_visible() and "tarayıcı menüsünden" in txt(page, "#ipucuYazi"), txt(page, "#ipucuYazi"))
+        page.evaluate("(() => { const e = new Event('beforeinstallprompt', {cancelable: true}); e.prompt = () => { window.__soruldu = true; }; window.dispatchEvent(e); })()")
+        check("T15 tarayıcı kurulum sunarsa Yükle düğmesi çıkar", page.locator("#ipucuYukle").is_visible() and "yükleyebilirsin" in txt(page, "#ipucuYazi"), txt(page, "#ipucuYazi"))
+        page.click("#ipucuYukle")
+        check("T15 Yükle tarayıcının kurulum sorusunu açar", page.evaluate("window.__soruldu === true") and not page.locator("#ipucuYukle").is_visible())
+        check("T15 Android konsol hatası yok", not errors, str(errors))
+        ctx.close()
+
+        # --- T16: eski adres yeni adrese yönlenir --------------------------------
+        sc = Scenario(now)
+        ctx, page, errors = new_page(browser, sc)
+        page.goto(ROOT + "mihenk/")
+        page.wait_for_url(BASE, timeout=6000)
+        wait_status(page, "Canlı")
+        check("T16 /mihenk/ adresi /altin/ adresine yönlenir ve uygulama açılır", page.url == BASE and txt(page, "#gramSatis .tam") == "6.168", page.url)
+        eski = json.loads((APP.parent / "mihenk" / "version.json").read_text(encoding="utf-8"))
+        yeni = json.loads((APP / "version.json").read_text(encoding="utf-8"))
+        surum = int(__import__("re").search(r"var SURUM = (\d+);", (APP / "index.html").read_text(encoding="utf-8")).group(1))
+        check("T16 sürüm numaraları tutarlı (açık eski sayfalar da yönlenir)", yeni["v"] == surum and eski["v"] > 1, f"{yeni} {surum} {eski}")
+        ctx.close()
+
+        # --- T17: paylaşım önizlemesi ---------------------------------------------
+        sc = Scenario(now)
+        ctx, page, errors = new_page(browser, sc)
+        page.goto(BASE)
+        og = page.evaluate("Object.fromEntries([...document.querySelectorAll('meta[property^=\"og:\"]')].map(m => [m.getAttribute('property'), m.content]))")
+        check("T17 önizleme başlığı ve açıklaması", og.get("og:title") == "Hisar Altın" and "altın" in og.get("og:description", ""), str(og))
+        gorsel = og.get("og:image", "")
+        check("T17 önizleme görseli tam adres ve dosya var", gorsel.startswith("https://") and gorsel.endswith("/altin/og.jpg") and (APP / "og.jpg").exists() and (APP / "og.jpg").stat().st_size < 300000, gorsel)
+        man = json.loads((APP / "manifest.webmanifest").read_text(encoding="utf-8"))
+        check("T17 uygulama bildirimi adı Hisar Altın", man["name"] == "Hisar Altın" and man["short_name"] == "Hisar Altın" and page.get_attribute('meta[name="apple-mobile-web-app-title"]', "content") == "Hisar Altın")
         ctx.close()
 
         # --- T14: kaynaktan gelen bozuk metin sayfaya işlenmez ------------------

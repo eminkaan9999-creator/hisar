@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mihenk Altın Takibi</title>
+<meta name="description" content="Canlı altın fiyatları, dolar ve euro kuru, hesaplayıcı.">
+<meta name="theme-color" content="#16191d">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mihenk">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&amp;display=swap"></noscript>
+<style>
+/* Mihenk: uygulamanın kendisi bir mihenk taşı. Koyu arduvaz zemin, üstünde altının bıraktığı iz.
+   Tek yazı ailesi (Archivo); düzeni genişlik ekseni kurar: başlıklar geniş, rakamlar dar.
+   Süs yalnızca taş ve iz; geri kalan her şey sade. */
+:root {
+  color-scheme: dark;
+  --tas: #16191d;
+  --tas-2: #1e2228;
+  --damar: #2f353d;
+  --tebesir: #ece8df;
+  --kul: #a0a6ae;
+  --altin: #f0bd2c;
+  --altin-22: #e4b243;
+  --altin-18: #d9a35c;
+  --altin-14: #cd9c7c;
+  --gumus: #cdd3d9;
+  --artis: #63c592;
+  --dusus: #ee7a6b;
+  --yazi: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --st: env(safe-area-inset-top, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { margin: 0; background-color: var(--tas); color: var(--tebesir); }
+body {
+  font-family: var(--yazi);
+  font-size: 16px;
+  line-height: 1.4;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='t'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .055 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23t)'/%3E%3C/svg%3E");
+}
+h1, h2, h3, p, table { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--altin); outline-offset: 3px; border-radius: 4px; }
+[hidden] { display: none !important; }
+.gizli { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+.kap {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 calc(16px + var(--sr)) calc(88px + var(--sb)) calc(16px + var(--sl));
+}
+
+/* Üst bölüm */
+.ust {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: calc(16px + var(--st));
+}
+.marka { font-stretch: 125%; font-weight: 800; font-size: 26px; line-height: 1; letter-spacing: -0.015em; }
+.marka small { display: block; margin-top: 5px; font-stretch: 100%; font-weight: 500; font-size: 13px; letter-spacing: 0; color: var(--kul); }
+.yuvarlak {
+  flex: none;
+  width: 44px; height: 44px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--damar);
+  color: var(--tebesir);
+}
+.yuvarlak:active { background: var(--tas-2); }
+.yuvarlak svg { width: 20px; height: 20px; }
+.yuvarlak.doner svg { animation: don .8s linear infinite; }
+@keyframes don { to { transform: rotate(360deg); } }
+
+.durum { display: flex; align-items: baseline; gap: 8px; margin-top: 12px; min-height: 22px; font-size: 14px; color: var(--kul); }
+.nokta { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--kul); transform: translateY(-1px); }
+.nokta.canli { background: var(--artis); }
+.nokta.eski { background: var(--altin); }
+.nokta.yok { background: var(--dusus); }
+.uyari { margin-top: 10px; padding: 12px 14px; border-radius: 4px; background: var(--tas-2); box-shadow: inset 3px 0 0 var(--dusus); font-size: 15px; }
+.uyari button { display: block; margin-top: 8px; min-height: 44px; padding: 0 16px; border-radius: 22px; box-shadow: inset 0 0 0 1px var(--kul); font-weight: 600; }
+.uyari button:active { background: var(--damar); }
+
+/* Mihenk taşı: gram altın */
+.mihenk {
+  margin-top: 14px;
+  padding: 18px 18px 16px;
+  border-radius: 4px;
+  background: var(--tas-2);
+  box-shadow: inset 0 0 0 1px var(--damar), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.mihenk h2 { font-size: 16px; font-weight: 600; }
+.buyuk {
+  display: flex; align-items: baseline; flex-wrap: wrap;
+  margin-top: 6px;
+  font-stretch: 76%;
+  font-weight: 700;
+  font-size: clamp(46px, 15.5vw, 76px);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.buyuk .kusur { font-size: .52em; font-weight: 600; color: var(--kul); }
+.bos .tam { color: var(--damar); }
+.buyuk .tl { margin-left: .22em; font-stretch: 100%; font-size: .36em; font-weight: 500; color: var(--kul); }
+.surtme { display: block; width: 100%; height: auto; margin: 4px 0 8px; overflow: visible; }
+.surtme path { stroke-dasharray: 340; stroke-dashoffset: 0; }
+.surtme.vur path { animation: surt .75s cubic-bezier(.3, .7, .2, 1) both; }
+@keyframes surt { from { stroke-dashoffset: 340; } to { stroke-dashoffset: 0; } }
+.alt { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 15px; color: var(--kul); }
+.alt b { font-stretch: 80%; font-weight: 600; font-size: 17px; color: var(--tebesir); font-variant-numeric: tabular-nums; }
+
+.degisim { font-stretch: 88%; font-weight: 600; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--kul); }
+.degisim.artis { color: var(--artis); }
+.degisim.dusus { color: var(--dusus); }
+
+/* Dolar ve euro */
+.doviz { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--damar); }
+.doviz > div { min-width: 0; padding: 16px 0 14px; }
+.doviz > div + div { padding-left: 16px; border-left: 1px solid var(--damar); }
+.doviz > div:first-child { padding-right: 16px; }
+.doviz h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; font-weight: 600; }
+.doviz .deger { margin-top: 4px; font-stretch: 80%; font-weight: 700; font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.doviz .deger .kusur { font-size: .62em; font-weight: 600; color: var(--kul); }
+.doviz .kucuk { margin-top: 2px; font-size: 13px; color: var(--kul); font-variant-numeric: tabular-nums; }
+
+/* Fiyat listeleri */
+.liste { width: 100%; margin-top: 26px; border-collapse: collapse; }
+.liste caption { padding-bottom: 4px; text-align: left; font-stretch: 112%; font-weight: 700; font-size: 18px; }
+.liste caption small { display: block; font-stretch: 100%; font-weight: 400; font-size: 13px; color: var(--kul); }
+.liste thead th { padding: 6px 0; border-bottom: 1px solid var(--damar); text-align: right; font-weight: 500; font-size: 13px; color: var(--kul); }
+.liste thead th:first-child { text-align: left; }
+.liste tbody th { padding: 13px 8px 13px 0; text-align: left; font-weight: 600; font-size: clamp(15px, 4.3vw, 16px); line-height: 1.25; overflow-wrap: anywhere; }
+.liste tbody th small { display: flex; align-items: center; gap: 7px; margin-top: 2px; font-weight: 400; font-size: 13px; color: var(--kul); }
+.liste tbody td { padding: 13px 0 13px clamp(8px, 3.4vw, 14px); text-align: right; vertical-align: top; white-space: nowrap; font-stretch: 80%; font-weight: 600; font-size: clamp(15px, 4.8vw, 18px); line-height: 1.25; font-variant-numeric: tabular-nums; }
+.liste tbody tr + tr > * { border-top: 1px solid var(--damar); }
+.liste .kusur { font-size: .74em; color: var(--kul); }
+.liste td .degisim { display: block; margin-top: 2px; }
+.iz { flex: none; width: 18px; height: 5px; border-radius: 3px; transform: rotate(-5deg); background: var(--altin); }
+.iz.a22 { background: var(--altin-22); }
+.iz.a18 { background: var(--altin-18); }
+.iz.a14 { background: var(--altin-14); }
+.iz.ag { background: var(--gumus); }
+.artti .tam { animation: yesil 1.6s ease-out; }
+.azaldi .tam { animation: kizil 1.6s ease-out; }
+@keyframes yesil { 0%, 35% { color: var(--artis); } }
+@keyframes kizil { 0%, 35% { color: var(--dusus); } }
+.bayat .buyuk, .bayat .doviz .deger, .bayat .liste tbody td, .bayat .alt b { opacity: .62; }
+
+.ac { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 2px; font-size: 15px; font-weight: 500; color: var(--kul); }
+.ac svg { width: 14px; height: 14px; transition: transform .2s; }
+.ac[aria-expanded="true"] svg { transform: rotate(180deg); }
+.dipnot { margin-top: 26px; max-width: 46ch; font-size: 13px; line-height: 1.5; color: var(--kul); }
+
+/* Hesaplayıcı */
+.baslik { margin-top: 22px; font-stretch: 112%; font-weight: 700; font-size: 22px; }
+.ikili { display: grid; grid-template-columns: 1fr 1fr; margin-top: 16px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--damar); }
+.ikili button { min-height: 46px; padding: 0 8px; border-radius: 4px; font-size: 15px; font-weight: 500; color: var(--kul); }
+.ikili button[aria-checked="true"] { background: var(--tas-2); box-shadow: inset 0 0 0 1px var(--kul); font-weight: 700; color: var(--tebesir); }
+.alan { display: block; margin-top: 18px; }
+.alan > span:first-child { display: block; margin-bottom: 6px; font-size: 14px; color: var(--kul); }
+.alan select, .girdi {
+  display: block; width: 100%; min-height: 56px;
+  border: 0; border-radius: 4px;
+  background-color: var(--tas-2);
+  box-shadow: inset 0 0 0 1px var(--damar);
+}
+.alan select {
+  padding: 0 44px 0 14px;
+  font-size: 18px; font-weight: 600;
+  -webkit-appearance: none; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a0a6ae' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px;
+}
+.girdi { display: flex; align-items: baseline; padding: 0 14px; }
+.girdi:focus-within { box-shadow: inset 0 0 0 2px var(--altin); }
+.girdi input {
+  flex: 1; min-width: 0; height: 56px;
+  border: 0; outline: 0; background: none;
+  font-stretch: 80%; font-weight: 700; font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.girdi input::placeholder { color: var(--damar); }
+.girdi span { flex: none; padding-left: 10px; font-size: 16px; color: var(--kul); }
+.sonuc { margin-top: 22px; border-top: 1px solid var(--damar); }
+.sonuc .satir { padding: 16px 0; border-bottom: 1px solid var(--damar); }
+.sonuc .etiket { font-size: 15px; color: var(--kul); }
+.sonuc .tutar { margin-top: 2px; font-stretch: 78%; font-weight: 700; font-size: clamp(30px, 9.6vw, 42px); line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sonuc .acik { margin-top: 2px; font-size: 13px; color: var(--kul); font-variant-numeric: tabular-nums; }
+.sonuc .bos { padding: 18px 0; font-size: 15px; color: var(--kul); }
+
+/* Alt sekmeler */
+.sekmeler {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  display: flex; justify-content: center;
+  padding: 0 calc(16px + var(--sr)) var(--sb) calc(16px + var(--sl));
+  background: rgba(22, 25, 29, .93);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border-top: 1px solid var(--damar);
+}
+.sekmeler button { position: relative; flex: 1; max-width: 264px; height: 58px; font-size: 16px; font-weight: 600; color: var(--kul); }
+.sekmeler button[aria-selected="true"] { color: var(--tebesir); }
+.sekmeler button[aria-selected="true"]::before {
+  content: ""; position: absolute; top: -1px; left: 50%;
+  width: 46px; height: 3px; margin-left: -23px;
+  border-radius: 0 0 3px 3px; background: var(--altin);
+}
+</style>
+</head>
+<body>
+<div class="kap">
+  <header class="ust">
+    <h1 class="marka">Mihenk<small>Altın takibi</small></h1>
+    <button type="button" class="yuvarlak" id="yenile" aria-label="Fiyatları yenile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
+    </button>
+  </header>
+  <p class="durum" id="durum"><span class="nokta" id="durumNokta" aria-hidden="true"></span><span id="durumYazi">Fiyatlar getiriliyor…</span></p>
+  <div class="uyari" id="uyari" role="alert" hidden><span id="uyariYazi"></span><button type="button" id="tekrar">Yeniden dene</button></div>
+
+  <main>
+    <section id="panelFiyat" role="tabpanel" aria-labelledby="sekmeFiyat">
+      <div class="mihenk">
+        <h2>Gram altın</h2>
+        <p class="buyuk bos" id="gramSatis"><span class="tam">—</span><span class="kusur"></span><span class="tl">₺</span></p>
+        <svg class="surtme" id="surtme" viewBox="0 0 320 26" aria-hidden="true">
+          <defs>
+            <linearGradient id="altinIz" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stop-color="#f7d458" stop-opacity=".9"/>
+              <stop offset=".3" stop-color="#f0bd2c"/>
+              <stop offset=".78" stop-color="#e6ab20" stop-opacity=".95"/>
+              <stop offset="1" stop-color="#d99b18" stop-opacity=".3"/>
+            </linearGradient>
+            <filter id="tasaSurt" filterUnits="userSpaceOnUse" x="-12" y="-16" width="344" height="58" color-interpolation-filters="sRGB">
+              <feTurbulence type="fractalNoise" baseFrequency="0.018 0.55" numOctaves="2" seed="11" result="lif"/>
+              <feDisplacementMap in="SourceGraphic" in2="lif" scale="9" xChannelSelector="R" yChannelSelector="G" result="yirtik"/>
+              <feTurbulence type="fractalNoise" baseFrequency="0.5 1.3" numOctaves="2" seed="4" result="kum"/>
+              <feColorMatrix in="kum" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.6 0 0 0 -0.62" result="maske"/>
+              <feComposite in="yirtik" in2="maske" operator="in"/>
+            </filter>
+          </defs>
+          <path d="M4 14 C 72 8, 150 19, 316 10" fill="none" stroke="url(#altinIz)" stroke-width="13" stroke-linecap="round" filter="url(#tasaSurt)"/>
+        </svg>
+        <p class="alt"><span>Alış <b id="gramAlis">—</b></span><span class="degisim" id="gramDegisim"></span></p>
+      </div>
+
+      <div class="doviz">
+        <div>
+          <h3>Dolar <span class="degisim" id="usdDegisim"></span></h3>
+          <p class="deger bos" id="usdSatis"><span class="tam">—</span><span class="kusur"></span></p>
+          <p class="kucuk">Alış <span id="usdAlis">—</span></p>
+        </div>
+        <div>
+          <h3>Euro <span class="degisim" id="eurDegisim"></span></h3>
+          <p class="deger bos" id="eurSatis"><span class="tam">—</span><span class="kusur"></span></p>
+          <p class="kucuk">Alış <span id="eurAlis">—</span></p>
+        </div>
+      </div>
+
+      <table class="liste" id="tabloZiynet" hidden>
+        <caption>Ziynet altınları<small>22 ayar, adet fiyatı</small></caption>
+        <thead><tr><th scope="col"><span class="gizli">Tür</span></th><th scope="col">Alış</th><th scope="col">Satış</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <button type="button" class="ac" id="digerDugme" aria-expanded="false" hidden>
+        <span>Diğer ziynet altınlarını göster</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>
+      </button>
+
+      <table class="liste" id="tabloAyar" hidden>
+        <caption>Ayar altınları<small>Gram fiyatı</small></caption>
+        <thead><tr><th scope="col"><span class="gizli">Tür</span></th><th scope="col">Alış</th><th scope="col">Satış</th></tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <table class="liste" id="tabloDiger" hidden>
+        <caption>Ons ve gümüş</caption>
+        <thead><tr><th scope="col"><span class="gizli">Tür</span></th><th scope="col">Alış</th><th scope="col">Satış</th></tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <p class="dipnot" id="dipnot">Fiyatlar dakikada bir kendiliğinden yenilenir. Kuyumcuda ve bankada fiyat farklı olabilir.</p>
+    </section>
+
+    <section id="panelHesap" role="tabpanel" aria-labelledby="sekmeHesap" hidden>
+      <h2 class="baslik">Hesaplayıcı</h2>
+      <div class="ikili" role="radiogroup" aria-label="Hesap yönü">
+        <button type="button" role="radio" aria-checked="true" data-yon="tl">Miktardan TL'ye</button>
+        <button type="button" role="radio" aria-checked="false" data-yon="miktar">TL'den miktara</button>
+      </div>
+      <label class="alan"><span>Tür</span><select id="tur"></select></label>
+      <label class="alan"><span id="miktarEtiket">Miktar</span>
+        <span class="girdi"><input id="miktar" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="15" placeholder="0"><span id="birim">gram</span></span>
+      </label>
+      <div class="sonuc" id="sonuc" aria-live="polite"></div>
+      <p class="dipnot" id="hesapNot"></p>
+    </section>
+  </main>
+  <noscript><p class="uyari">Bu uygulama fiyatları getirmek için JavaScript kullanır. Tarayıcı ayarlarından JavaScript'i aç.</p></noscript>
+</div>
+
+<div class="sekmeler" role="tablist" aria-label="Bölümler">
+  <button type="button" role="tab" id="sekmeFiyat" aria-controls="panelFiyat" aria-selected="true">Fiyatlar</button>
+  <button type="button" role="tab" id="sekmeHesap" aria-controls="panelHesap" aria-selected="false" tabindex="-1">Hesapla</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var SURUM = 1;                 // version.json içindeki "v" bundan büyükse sayfa kendini yeniler
+  var ARALIK = 60000;            // canlıyken fiyat yenileme aralığı
+  var ESKI_ESIK = 30 * 60000;    // kaynak bu kadar süredir yeni fiyat vermediyse uyar
+  var KAYNAK = {
+    v4: 'https://finans.truncgil.com/v4/today.json',
+    v3: 'https://finans.truncgil.com/v3/today.json',
+    gpAltin: 'https://api.genelpara.com/json/?list=altin',
+    gpDoviz: 'https://api.genelpara.com/json/?list=doviz&sembol=USD,EUR'
+  };
+
+  // Her kalemin üç kaynaktaki adı. "grup" hangi listede görüneceğini söyler.
+  var TANIM = [
+    {id: 'gram', ad: 'Gram altın', v4: 'GRA', v3: 'gram-altin', gp: 'GA', birim: 'gram'},
+    {id: 'usd', ad: 'Dolar', v4: 'USD', v3: 'USD', gp: 'USD', doviz: true, birim: 'dolar', ondalik: 4},
+    {id: 'eur', ad: 'Euro', v4: 'EUR', v3: 'EUR', gp: 'EUR', doviz: true, birim: 'euro', ondalik: 4},
+    {id: 'ceyrek', ad: 'Çeyrek altın', v4: 'CEYREKALTIN', v3: 'ceyrek-altin', gp: 'C', birim: 'adet', grup: 'ziynet'},
+    {id: 'yarim', ad: 'Yarım altın', v4: 'YARIMALTIN', v3: 'yarim-altin', gp: 'Y', birim: 'adet', grup: 'ziynet'},
+    {id: 'tam', ad: 'Tam altın', v4: 'TAMALTIN', v3: 'tam-altin', gp: 'T', birim: 'adet', grup: 'ziynet'},
+    {id: 'cumhuriyet', ad: 'Cumhuriyet altını', v4: 'CUMHURIYETALTINI', v3: 'cumhuriyet-altini', gp: 'CMR', birim: 'adet', grup: 'ziynet'},
+    {id: 'ata', ad: 'Ata altın', v4: 'ATAALTIN', v3: 'ata-altin', gp: 'ATA', birim: 'adet', grup: 'ziynet'},
+    {id: 'gremse', ad: 'Gremse altın', v4: 'GREMSEALTIN', v3: 'gremse-altin', gp: 'GR', birim: 'adet', grup: 'ziynet', diger: true},
+    {id: 'ikibucuk', ad: 'İkibuçuk altın', v4: 'IKIBUCUKALTIN', v3: 'ikibucuk-altin', gp: 'IKB', birim: 'adet', grup: 'ziynet', diger: true},
+    {id: 'besli', ad: 'Beşli altın', v4: 'BESLIALTIN', v3: 'besli-altin', gp: 'BSL', birim: 'adet', grup: 'ziynet', diger: true},
+    {id: 'resat', ad: 'Reşat altın', v4: 'RESATALTIN', v3: 'resat-altin', gp: 'RA', birim: 'adet', grup: 'ziynet', diger: true},
+    {id: 'hamit', ad: 'Hamit altın', v4: 'HAMITALTIN', v3: 'hamit-altin', gp: 'HA', birim: 'adet', grup: 'ziynet', diger: true},
+    {id: 'has', ad: 'Has altın', not: '995 milyem', iz: 'a24', v4: 'HAS', v3: 'gram-has-altin', gp: 'XHGLD', birim: 'gram', grup: 'ayar'},
+    {id: 'bilezik22', ad: '22 ayar bilezik', not: '916 milyem', iz: 'a22', v4: 'YIA', v3: '22-ayar-bilezik', gp: '22', birim: 'gram', grup: 'ayar'},
+    {id: 'ayar18', ad: '18 ayar altın', not: '750 milyem', iz: 'a18', v4: '18AYARALTIN', v3: '18-ayar-altin', gp: '18', birim: 'gram', grup: 'ayar'},
+    {id: 'ayar14', ad: '14 ayar altın', not: '585 milyem', iz: 'a14', v4: '14AYARALTIN', v3: '14-ayar-altin', gp: '14', birim: 'gram', grup: 'ayar'},
+    {id: 'ons', ad: 'Ons altın', not: 'Dolar fiyatı', v4: 'ONS', v3: 'ons', gp: 'XAUUSD', birim: 'ons', para: '$', grup: 'diger', degisimli: true, hesapsiz: true},
+    {id: 'gumus', ad: 'Gümüş', not: 'Gram fiyatı', iz: 'ag', v4: 'GUMUS', v3: 'gumus', gp: 'GAG', birim: 'gram', grup: 'diger', degisimli: true}
+  ];
+  var KIMLIK = {};
+  TANIM.forEach(function (t) { KIMLIK[t.id] = t; });
+
+  var S = {veri: null, canli: false, hata: 0, yukleniyor: false, sira: 0, sonDeneme: 0, sonBasari: 0, bekleme: ARALIK, gp: null, gpZaman: 0, cizilenZaman: 0, digerAcik: false};
+  var H = {yon: 'tl', tur: 'gram', girdi: ''};
+  var satirlar = {};   // id -> {tr, alis, satis, degisim}
+  var onceki = {};     // id -> son çizilen satış fiyatı
+
+  function $(id) { return document.getElementById(id); }
+  function oku(anahtar) { try { return JSON.parse(localStorage.getItem(anahtar)); } catch (e) { return null; } }
+  function yazKalici(anahtar, deger) { try { localStorage.setItem(anahtar, JSON.stringify(deger)); } catch (e) {} }
+
+  /* ---------- Biçimler ---------- */
+  var bicim2 = new Intl.NumberFormat('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  var bicim4 = new Intl.NumberFormat('tr-TR', {minimumFractionDigits: 4, maximumFractionDigits: 4});
+  var saatBicim = new Intl.DateTimeFormat('tr-TR', {hour: '2-digit', minute: '2-digit', hour12: false});
+  var gunBicim = new Intl.DateTimeFormat('tr-TR', {day: 'numeric', month: 'long'});
+  var miktarBicim = new Intl.NumberFormat('tr-TR', {maximumFractionDigits: 4});
+
+  function sayiYaz(n, ondalik) { return (ondalik === 4 ? bicim4 : bicim2).format(n); }
+  function fiyatYaz(n, t) { return (t && t.para ? t.para : '') + sayiYaz(n, t && t.ondalik) + (t && t.para ? '' : ' ₺'); }
+  function zamanYaz(d) {
+    if (!d) return '';
+    var simdi = new Date();
+    var ayniGun = d.getFullYear() === simdi.getFullYear() && d.getMonth() === simdi.getMonth() && d.getDate() === simdi.getDate();
+    return (ayniGun ? '' : gunBicim.format(d) + ' ') + saatBicim.format(d);
+  }
+  // Rakamı tam ve kuruş parçasına ayırıp yazar; kuruş daha küçük ve soluk görünür.
+  function rakamKoy(el, n, t) {
+    var tam = el.querySelector('.tam'), kusur = el.querySelector('.kusur');
+    el.classList.toggle('bos', !(n > 0));
+    if (!(n > 0)) { tam.textContent = '—'; kusur.textContent = ''; return; }
+    var s = sayiYaz(n, t && t.ondalik), i = s.lastIndexOf(',');
+    tam.textContent = (t && t.para ? t.para : '') + s.slice(0, i);
+    kusur.textContent = s.slice(i);
+  }
+  function degisimKoy(el, d) {
+    el.classList.remove('artis', 'dusus');
+    if (d === null || d === undefined || !isFinite(d)) { el.textContent = ''; el.removeAttribute('aria-label'); return; }
+    var yon = d > 0 ? '▲ ' : d < 0 ? '▼ ' : '';
+    el.textContent = yon + '%' + bicim2.format(Math.abs(d));
+    if (d > 0) el.classList.add('artis'); else if (d < 0) el.classList.add('dusus');
+    el.setAttribute('aria-label', 'Günlük değişim yüzde ' + (d < 0 ? 'eksi ' : '') + bicim2.format(Math.abs(d)));
+  }
+
+  /* ---------- Kaynakları okuma ---------- */
+  // Sayıya benzemeyen her şey NaN döner; böylece bozuk bir yanıt ekrana yanlış fiyat olarak çıkmaz.
+  function sayiTR(x) {   // "10.099,00", "$3.766,62", "%-0,49"
+    if (typeof x === 'number') return x;
+    if (typeof x !== 'string') return NaN;
+    var m = /^[$%]?\s*(-?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?$/.exec(x.trim());
+    return m ? parseFloat(m[1] + m[2].replace(/\./g, '') + (m[3] ? '.' + m[3] : '')) : NaN;
+  }
+  function sayiEN(x) {   // 6163.76, "6174.83", "+0.05"
+    if (typeof x === 'number') return x;
+    if (typeof x !== 'string' || !/^[+\-]?\d+(\.\d+)?$/.test(x.trim())) return NaN;
+    return parseFloat(x);
+  }
+  function kalem(alis, satis, degisim) {
+    if (!(satis > 0) || !(satis < 1e9)) return null;
+    return {a: alis > 0 && alis < 1e9 ? alis : null, s: satis, d: isFinite(degisim) ? degisim : null};
+  }
+  function tarihOku(s) {   // "2026-12-07 21:54:01", Türkiye saati
+    var m = typeof s === 'string' && /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)/.exec(s.trim());
+    if (!m) return null;
+    var d = new Date(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + m[6] + '+03:00');
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function truncgilOku(j, sayi, anahtar) {
+    var k = {};
+    TANIM.forEach(function (t) {
+      var o = j && j[t[anahtar]];
+      if (!o || typeof o !== 'object') return;
+      var x = kalem(sayi(o.Buying), sayi(o.Selling), sayi(o.Change));
+      if (x) k[t.id] = x;
+    });
+    if (!k.gram) throw new Error('eksik veri');
+    return {kaynak: 'Trunçgil Finans', zaman: tarihOku(j.Update_Date), k: k};
+  }
+  function genelParaOku(altin, doviz) {
+    var k = {}, A = (altin && altin.data) || {}, D = (doviz && doviz.data) || {};
+    TANIM.forEach(function (t) {
+      var o = (t.doviz ? D : A)[t.gp];
+      if (!o || typeof o !== 'object') return;
+      var x = kalem(sayiEN(o.alis), sayiEN(o.satis), sayiEN(o.degisim));
+      if (x) k[t.id] = x;
+    });
+    if (!k.gram) throw new Error('eksik veri');
+    return {kaynak: 'GenelPara', zaman: new Date(), k: k};
+  }
+
+  // Trunçgil yanıtına "10 yıl sakla" başlığı koyuyor; tarayıcı belleğini her seferinde atlamak şart.
+  function getir(url, damga) {
+    var kontrol = typeof AbortController === 'function' ? new AbortController() : null;
+    var sure = setTimeout(function () { if (kontrol) kontrol.abort(); }, 9000);
+    var adres = damga ? url + (url.indexOf('?') < 0 ? '?' : '&') + '_=' + Date.now() : url;
+    return fetch(adres, {cache: 'no-store', credentials: 'omit', signal: kontrol ? kontrol.signal : undefined})
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (j) { clearTimeout(sure); return j; }, function (e) { clearTimeout(sure); throw e; });
+  }
+  function sessiz(p) { return p.then(function (v) { return v; }, function () { return null; }); }
+
+  function genelParaCek() {
+    return Promise.all([getir(KAYNAK.gpAltin, false), sessiz(getir(KAYNAK.gpDoviz, false))])
+      .then(function (r) { return genelParaOku(r[0], r[1]); });
+  }
+  function eksikleriDoldur(ana, yedek) {
+    if (!yedek) return;
+    TANIM.forEach(function (t) { if (!ana.k[t.id] && yedek.k[t.id]) ana.k[t.id] = yedek.k[t.id]; });
+  }
+
+  // Sıra: Trunçgil v4 (3 dakikada bir güncellenir) -> v3 (15 dakikada bir) -> GenelPara.
+  function cek() {
+    return Promise.all([
+      sessiz(getir(KAYNAK.v4, true).then(function (j) { return truncgilOku(j, sayiEN, 'v4'); })),
+      sessiz(getir(KAYNAK.v3, true).then(function (j) { return truncgilOku(j, sayiTR, 'v3'); }))
+    ]).then(function (r) {
+      var v4 = r[0], v3 = r[1], ana = v4 || v3, yedek = v4 ? v3 : null;
+      if (v4 && v3 && v4.zaman && v3.zaman && v3.zaman - v4.zaman > 20 * 60000) { ana = v3; yedek = v4; }
+      if (!ana) return genelParaCek();
+      eksikleriDoldur(ana, yedek);
+      var takili = ana.zaman && Date.now() - ana.zaman.getTime() > ESKI_ESIK;
+      if (!takili) return ana;
+      // Trunçgil takılı kalmış: GenelPara'ya en çok 5 dakikada bir sor (günlük istek sınırı var).
+      if (Date.now() - S.gpZaman < 5 * 60000) return S.gp || ana;
+      S.gpZaman = Date.now();
+      return genelParaCek().then(function (gp) { S.gp = gp; return gp; }, function () { S.gp = null; return ana; });
+    });
+  }
+
+  /* ---------- Çizim ---------- */
+  function hucre(etiket, sinif) {
+    var el = document.createElement(etiket);
+    if (sinif) el.className = sinif;
+    return el;
+  }
+  function rakamHucresi(td) {
+    td.appendChild(hucre('span', 'tam')).textContent = '—';
+    td.appendChild(hucre('span', 'kusur'));
+    return td;
+  }
+  function kur() {
+    var govde = {ziynet: $('tabloZiynet').tBodies[0], ayar: $('tabloAyar').tBodies[0], diger: $('tabloDiger').tBodies[0]};
+    var secim = $('tur'), gruplar = {};
+    function grupEkle(ad) { var g = document.createElement('optgroup'); g.label = ad; secim.appendChild(g); return g; }
+    gruplar.gram = grupEkle('Gram ile'); gruplar.adet = grupEkle('Adet ile'); gruplar.doviz = grupEkle('Döviz');
+    TANIM.forEach(function (t) {
+      if (t.grup) {
+        var tr = document.createElement('tr'), th = hucre('th');
+        th.scope = 'row';
+        th.appendChild(document.createTextNode(t.ad));
+        if (t.not) {
+          var kucuk = hucre('small');
+          if (t.iz) kucuk.appendChild(hucre('span', 'iz ' + t.iz)).setAttribute('aria-hidden', 'true');
+          kucuk.appendChild(document.createTextNode(t.not));
+          th.appendChild(kucuk);
+        }
+        var alis = rakamHucresi(hucre('td')), satis = rakamHucresi(hucre('td')), degisim = null;
+        if (t.degisimli) degisim = satis.appendChild(hucre('span', 'degisim'));
+        tr.appendChild(th); tr.appendChild(alis); tr.appendChild(satis);
+        tr.hidden = true;
+        govde[t.grup].appendChild(tr);
+        satirlar[t.id] = {tr: tr, alis: alis, satis: satis, degisim: degisim};
+      }
+      if (!t.hesapsiz) {
+        var o = document.createElement('option');
+        o.value = t.id; o.textContent = t.ad;
+        (t.doviz ? gruplar.doviz : t.birim === 'adet' ? gruplar.adet : gruplar.gram).appendChild(o);
+      }
+    });
+  }
+
+  function parla(el, id, yeni) {
+    var eski = onceki[id];
+    onceki[id] = yeni;
+    if (!eski || eski === yeni) return;
+    el.classList.remove('artti', 'azaldi');
+    void el.offsetWidth;   // animasyonu yeniden başlat
+    el.classList.add(yeni > eski ? 'artti' : 'azaldi');
+  }
+
+  function ciz() {
+    var v = S.veri;
+    if (!v) return;
+    var k = v.k, g = k.gram;
+    rakamKoy($('gramSatis'), g && g.s);
+    $('gramAlis').textContent = g && g.a ? fiyatYaz(g.a) : '—';
+    degisimKoy($('gramDegisim'), g ? g.d : null);
+    if (g) parla($('gramSatis'), 'gram', g.s);
+    ['usd', 'eur'].forEach(function (id) {
+      var x = k[id], t = KIMLIK[id];
+      rakamKoy($(id + 'Satis'), x && x.s, t);
+      $(id + 'Alis').textContent = x && x.a ? sayiYaz(x.a, 4) : '—';
+      degisimKoy($(id + 'Degisim'), x ? x.d : null);
+      if (x) parla($(id + 'Satis'), id, x.s);
+    });
+    var dolu = {ziynet: 0, ayar: 0, diger: 0}, ekZiynet = 0;
+    TANIM.forEach(function (t) {
+      var s = satirlar[t.id];
+      if (!s) return;
+      var x = k[t.id];
+      if (x) { dolu[t.grup] += 1; if (t.diger) ekZiynet += 1; }
+      s.tr.hidden = !x || (!!t.diger && !S.digerAcik);
+      if (!x) return;
+      rakamKoy(s.alis, x.a, t);
+      rakamKoy(s.satis, x.s, t);
+      if (s.degisim) degisimKoy(s.degisim, x.d);
+      parla(s.satis, t.id, x.s);
+    });
+    $('digerDugme').hidden = ekZiynet === 0;
+    $('tabloZiynet').hidden = dolu.ziynet === 0;
+    $('tabloAyar').hidden = dolu.ayar === 0;
+    $('tabloDiger').hidden = dolu.diger === 0;
+    $('dipnot').textContent = 'Fiyatlar ' + v.kaynak + ' verisidir ve dakikada bir kendiliğinden yenilenir. Kuyumcuda ve bankada fiyat farklı olabilir.';
+    // Kaynak yeni fiyat verdiğinde altın izi taşa yeniden sürülür.
+    var z = v.zaman ? v.zaman.getTime() : 0;
+    if (S.canli && z !== S.cizilenZaman) {
+      S.cizilenZaman = z;
+      var iz = $('surtme');
+      iz.classList.remove('vur');
+      void iz.getBoundingClientRect();
+      iz.classList.add('vur');
+    }
+    hesapCiz();
+  }
+
+  function durumCiz() {
+    var v = S.veri, z = v ? zamanYaz(v.zaman) : '';
+    var nokta = $('durumNokta'), yazi, sinif = '', uyari = '';
+    var bayat = !!v && !S.canli && S.hata > 0;
+    var neden = navigator.onLine === false ? 'İnternet bağlantısı yok.' : 'Fiyat kaynaklarına ulaşılamıyor.';
+    if (!v && S.hata > 0) {
+      yazi = 'Bağlantı yok'; sinif = 'yok';
+      uyari = neden + (navigator.onLine === false ? ' Bağlanınca fiyatlar kendiliğinden gelir.' : ' Kendiliğinden yeniden denenecek.');
+    } else if (!v) {
+      yazi = 'Fiyatlar getiriliyor…';
+    } else if (bayat) {
+      yazi = 'Bağlantı yok'; sinif = 'yok';
+      uyari = neden + ' ' + (z ? z + ' fiyatları gösteriliyor.' : 'Son alınan fiyatlar gösteriliyor.');
+    } else if (!S.canli) {
+      yazi = (z ? z + ' fiyatları, ' : '') + 'yenileniyor…';
+    } else if (v.zaman && Date.now() - v.zaman.getTime() > ESKI_ESIK) {
+      yazi = 'Son fiyat ' + z + '. Kaynak o zamandan beri yeni fiyat göndermedi.'; sinif = 'eski';
+    } else {
+      yazi = 'Canlı' + (z ? ', ' + z + ' fiyatları' : ''); sinif = 'canli';
+    }
+    if ($('durumYazi').textContent !== yazi) $('durumYazi').textContent = yazi;
+    nokta.className = 'nokta' + (sinif ? ' ' + sinif : '');
+    document.body.classList.toggle('bayat', bayat);
+    if ($('uyariYazi').textContent !== uyari) $('uyariYazi').textContent = uyari;
+    $('uyari').hidden = !uyari;
+    $('durum').hidden = !!uyari;   // uyarı kutusu aynı şeyi daha açık söylüyor
+  }
+
+  /* ---------- Yenileme ---------- */
+  function yenile(elle) {
+    var basla = Date.now();
+    // Süren bir istek varken ikincisini başlatma; 30 saniyeyi geçtiyse takılmış say ve yenisine izin ver.
+    if (S.yukleniyor && basla - S.sonDeneme < 30000) return;
+    var sira = ++S.sira, dugme = $('yenile');
+    S.yukleniyor = true;
+    S.sonDeneme = basla;
+    if (elle) {
+      // Dokunuşun karşılığı görülsün diye ok en az 650 ms döner; istek uzarsa bitene kadar.
+      dugme.classList.add('doner');
+      setTimeout(function () { if (!S.yukleniyor) dugme.classList.remove('doner'); }, 650);
+    }
+    cek().then(function (v) {
+      if (sira !== S.sira) return false;
+      S.veri = v; S.canli = true; S.hata = 0; S.sonBasari = Date.now();
+      S.bekleme = v.kaynak === 'GenelPara' ? 2 * ARALIK : ARALIK;
+      yazKalici('mihenk.veri', {z: v.zaman ? v.zaman.getTime() : null, y: v.kaynak, k: v.k});
+      return true;
+    }, function () {
+      if (sira !== S.sira) return false;
+      S.canli = false; S.hata += 1;
+      S.bekleme = Math.min(ARALIK, 8000 * Math.pow(2, S.hata - 1));
+      return false;
+    }).then(function (geldi) {
+      if (geldi) ciz();
+    }).catch(function () {
+      // Çizimde beklenmeyen bir hata yenilemeyi kilitlemesin.
+    }).then(function () {
+      if (sira !== S.sira) return;
+      S.yukleniyor = false;
+      if (Date.now() - basla >= 650) dugme.classList.remove('doner');
+      durumCiz();
+      hesapCiz();
+    });
+  }
+
+  function tik() {
+    if (document.visibilityState === 'hidden') return;
+    if (!S.yukleniyor && Date.now() - S.sonDeneme >= S.bekleme) yenile(false);
+    else durumCiz();
+  }
+
+  /* ---------- Hesaplayıcı ---------- */
+  function miktarOku(s) {   // "2,5" | "2.5" | "50.000" | "1.250,75" -> sayı; boşsa null; anlaşılmazsa NaN
+    s = String(s).replace(/\s/g, '');
+    if (!s) return null;
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');        // 1.250,75 -> 1250.75
+    else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');       // 50.000 -> 50000 (binlik ayraç)
+    if (!/^(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
+    var n = parseFloat(s);
+    return isFinite(n) ? n : NaN;
+  }
+  function sonucSatiri(kutu, baslik, tutar, aciklama) {
+    var d = hucre('div', 'satir');
+    d.appendChild(hucre('p', 'etiket')).textContent = baslik;
+    d.appendChild(hucre('p', 'tutar')).textContent = tutar;
+    if (aciklama) d.appendChild(hucre('p', 'acik')).textContent = aciklama;
+    kutu.appendChild(d);
+  }
+  function hesapCiz() {
+    var t = KIMLIK[H.tur], kutu = $('sonuc'), not = $('hesapNot');
+    var v = S.veri, x = v && v.k[H.tur];
+    $('miktarEtiket').textContent = H.yon === 'tl' ? 'Miktar' : 'Tutar';
+    $('birim').textContent = H.yon === 'tl' ? t.birim : '₺';
+    while (kutu.firstChild) kutu.removeChild(kutu.firstChild);
+    not.textContent = '';
+    function bos(yazi) { kutu.appendChild(hucre('p', 'bos')).textContent = yazi; }
+    var n = miktarOku(H.girdi);
+    if (!v) { bos('Fiyatlar gelince hesap burada görünür.'); return; }
+    if (!x) { bos(t.ad + ' fiyatı şu an kaynaktan gelmiyor. Başka bir tür seç.'); return; }
+    if (n === null) { bos(H.yon === 'tl' ? 'Miktarı yazınca karşılığı burada görünür.' : 'Tutarı yazınca karşılığı burada görünür.'); return; }
+    if (!(n >= 0) || n > 1e12) { bos('Yalnızca rakam yaz. Örnek: 2,5'); return; }
+    var girilen = miktarBicim.format(n), satisYazi = 'satış fiyatı ' + fiyatYaz(x.s, t);
+    if (H.yon === 'tl') {
+      if (x.a) sonucSatiri(kutu, 'Bozdurursan', sayiYaz(n * x.a) + ' ₺', girilen + ' ' + t.birim + ' × alış fiyatı ' + fiyatYaz(x.a, t));
+      sonucSatiri(kutu, 'Satın alırsan', sayiYaz(n * x.s) + ' ₺', girilen + ' ' + t.birim + ' × ' + satisYazi);
+    } else if (t.birim === 'adet') {
+      var adet = Math.floor(n / x.s + 1e-9), artan = Math.max(0, n - adet * x.s);
+      sonucSatiri(kutu, 'Alabileceğin', adet.toLocaleString('tr-TR') + ' adet',
+        girilen + ' ₺ ÷ ' + satisYazi + (adet > 0 ? '. ' + sayiYaz(artan) + ' ₺ artar.' : '. Bu tutar bir adede yetmiyor.'));
+    } else {
+      sonucSatiri(kutu, 'Alabileceğin', sayiYaz(n / x.s) + ' ' + t.birim, girilen + ' ₺ ÷ ' + satisYazi);
+    }
+    var z = zamanYaz(v.zaman);
+    not.textContent = (z ? 'Hesap ' + z + ' fiyatlarıyla yapıldı.' : '') + (!S.canli && S.hata > 0 ? ' Bağlantı yok, fiyat eskimiş olabilir.' : '');
+  }
+  function hesapSakla() { yazKalici('mihenk.hesap', {yon: H.yon, tur: H.tur, girdi: H.girdi}); }
+  function yonSec(yon) {
+    H.yon = yon === 'miktar' ? 'miktar' : 'tl';
+    Array.prototype.forEach.call(document.querySelectorAll('.ikili button'), function (b) {
+      var secili = b.getAttribute('data-yon') === H.yon;
+      b.setAttribute('aria-checked', secili ? 'true' : 'false');
+      b.tabIndex = secili ? 0 : -1;
+    });
+  }
+
+  /* ---------- Sekmeler ---------- */
+  function sekmeAc(fiyat, odakla) {
+    $('panelFiyat').hidden = !fiyat;
+    $('panelHesap').hidden = fiyat;
+    var a = $('sekmeFiyat'), b = $('sekmeHesap');
+    a.setAttribute('aria-selected', fiyat ? 'true' : 'false'); a.tabIndex = fiyat ? 0 : -1;
+    b.setAttribute('aria-selected', fiyat ? 'false' : 'true'); b.tabIndex = fiyat ? -1 : 0;
+    if (odakla) (fiyat ? a : b).focus();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Uygulamanın kendini güncellemesi ---------- */
+  var sonSurumBakisi = 0;
+  function surumBak() {
+    if (Date.now() - sonSurumBakisi < 10 * 60000) return;
+    sonSurumBakisi = Date.now();
+    fetch('version.json?t=' + Date.now(), {cache: 'no-store'})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var yeni = j && Number(j.v);
+        if (!(yeni > SURUM)) return;
+        var denendi = null;
+        try { denendi = sessionStorage.getItem('mihenk.surum'); sessionStorage.setItem('mihenk.surum', String(yeni)); } catch (e) { return; }
+        if (denendi === String(yeni)) return;   // aynı sürüm için bir kez dene, döngüye girme
+        location.replace(location.pathname + '?v=' + yeni);
+      })
+      .catch(function () {});
+  }
+
+  /* ---------- Başlangıç ---------- */
+  kur();
+  S.digerAcik = oku('mihenk.diger') === true;
+  var kayitliHesap = oku('mihenk.hesap');
+  if (kayitliHesap && KIMLIK[kayitliHesap.tur] && !KIMLIK[kayitliHesap.tur].hesapsiz) {
+    H.tur = kayitliHesap.tur;
+    H.girdi = typeof kayitliHesap.girdi === 'string' ? kayitliHesap.girdi.slice(0, 15) : '';
+    H.yon = kayitliHesap.yon === 'miktar' ? 'miktar' : 'tl';
+  }
+  $('tur').value = H.tur;
+  $('miktar').value = H.girdi;
+  yonSec(H.yon);
+  function digerCiz() {
+    var d = $('digerDugme');
+    d.setAttribute('aria-expanded', S.digerAcik ? 'true' : 'false');
+    d.firstElementChild.textContent = S.digerAcik ? 'Diğer ziynet altınlarını gizle' : 'Diğer ziynet altınlarını göster';
+  }
+  digerCiz();
+
+  var kayitli = oku('mihenk.veri');
+  if (kayitli && kayitli.k && kayitli.k.gram && kayitli.k.gram.s > 0) {
+    S.veri = {kaynak: typeof kayitli.y === 'string' ? kayitli.y : 'Trunçgil Finans', zaman: kayitli.z ? new Date(kayitli.z) : null, k: kayitli.k};
+    ciz();
+  }
+  durumCiz();
+  hesapCiz();
+
+  $('yenile').addEventListener('click', function () { yenile(true); });
+  $('tekrar').addEventListener('click', function () { yenile(true); });
+  $('digerDugme').addEventListener('click', function () {
+    S.digerAcik = !S.digerAcik;
+    yazKalici('mihenk.diger', S.digerAcik);
+    digerCiz(); ciz();
+  });
+  $('sekmeFiyat').addEventListener('click', function () { sekmeAc(true, false); });
+  $('sekmeHesap').addEventListener('click', function () { sekmeAc(false, false); });
+  document.querySelector('.sekmeler').addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    sekmeAc($('sekmeFiyat').getAttribute('aria-selected') !== 'true', true);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.ikili button'), function (b) {
+    b.addEventListener('click', function () { yonSec(b.getAttribute('data-yon')); hesapSakla(); hesapCiz(); });
+  });
+  document.querySelector('.ikili').addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    yonSec(H.yon === 'tl' ? 'miktar' : 'tl'); hesapSakla(); hesapCiz();
+    document.querySelector('.ikili button[aria-checked="true"]').focus();
+  });
+  $('tur').addEventListener('change', function () { if (KIMLIK[this.value]) { H.tur = this.value; hesapSakla(); hesapCiz(); } });
+  $('miktar').addEventListener('input', function () { H.girdi = this.value; hesapSakla(); hesapCiz(); });
+  $('miktar').addEventListener('keydown', function (e) { if (e.key === 'Enter') this.blur(); });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    if (Date.now() - S.sonBasari > 20000) yenile(false);
+    surumBak();
+  });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) yenile(false); });
+  window.addEventListener('online', function () { yenile(false); });
+
+  yenile(false);
+  surumBak();
+  setInterval(tik, 5000);
+})();
+</script>
+</body>
+</html>

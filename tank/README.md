@@ -1,7 +1,12 @@
 # Hisar Tank
 
-Tank atış oyunu. M-2A, M-2B, M-3A ve M-3B atış görevleri tank komutanı, nişancı, sürücü ya da tam mürettebat
-olarak, eğitim ya da sınav modunda oynanır. Puan safha safha 400 üzerinden hesaplanır.
+Tank atış oyunu. Eğitim atışları (E-1A, E-1B, E-2, E-3A, E-3B) ve muharebe atışları (M-2A, M-2B, M-3A, M-3B)
+tank komutanı, nişancı, sürücü ya da tam mürettebat olarak, eğitim ya da sınav modunda oynanır. Puan safha safha
+400 üzerinden hesaplanır.
+
+Atışlar sırayla açılır: bir atış, önündeki görev 240 puanla geçilince oynanabilir. Tankın yerinden ateş ettiği
+atışlarda yalnız tank komutanı ve nişancı rolleri vardır. E atışlarında hedef sırası, hedef süreleri ve puanlar
+vardır; özel durumlu safhaların uygulama teknikleri oyunda yoktur.
 Yayın adresi: https://eminkaan9999-creator.github.io/hisar/tank/
 
 Telefona uygulama olarak kurmak için: iPhone'da Safari → Paylaş → Ana Ekrana Ekle; Android'de tarayıcı menüsü →
@@ -10,7 +15,8 @@ Ana ekrana ekle.
 ## Dosyalar
 
 - `index.html`: oyunun tamamı (çizim motoru, oyun ve veriler tek dosyada). Kaynaklardan derlenir, elle düzenlenmez.
-- `ses_m2a.mp3`, `ses_m2b.mp3`, `ses_m3a.mp3`, `ses_m3b.mp3`: komut sesleri. `ses_fx.mp3`: atış sesleri.
+- `ses_m2a.mp3`, `ses_m2b.mp3`, `ses_m3a.mp3`, `ses_m3b.mp3`: M atışlarının komut sesleri. `ses_e.mp3`: E atışlarının
+  ortak komut sesleri. `ses_fx.mp3`: atış sesleri.
 - `version.json`: yayındaki sürüm numarası.
 - Simgeler, `manifest.webmanifest` ve bağlantı önizleme görseli (`og.jpg`).
 
@@ -24,5 +30,6 @@ menüye her dönüşte `version.json`'a bakar; sayı büyümüşse menüde "Gün
 - Servis çalışanı (service worker) bilerek yok: eski kopya kalmasın diye.
 - Sayfa arama motorlarına kapalıdır (`noindex`).
 - Atış öncesi parola konuşması bu sürümde bilerek yoktur; yazıya ve sese geri eklenmez.
+- Açılan atışlar oyuncunun kendi cihazındaki en iyi puanlara göre belirlenir; daha önce oynanmış atış açık kalır.
 - Oyuncunun en iyi puanları ve sıralama yalnızca kendi cihazında saklanır (`tankatis.*` anahtarları). Bu anahtarların
   adı değişirse eski kayıtlar kaybolur.

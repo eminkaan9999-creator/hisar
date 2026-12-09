@@ -15,6 +15,7 @@ Tank okulu: tank kitaplarındaki genel bilgilerden (sayısal değerler, sürüc�
 Sürüşte hız kolu (P-N-L-H-R), devir saati ve hız göstergesi kitaptaki sınırlara göre gösterilir (alçak hız 16, yüksek hız 48, geri 11,3 km/saat).
 Mermi nişan alınan noktaya gider: isabet, hedefin çizilen siluetine göre sınanır; izli mermi ve vuruş o noktada çizilir. Vurulan hedef kaybolmaz, kalktığı gibi yatar. Hareketli hedefte önleme hazır değilse mermi hedefin gerisinde kalır.
 Logo taburun armasıdır; uygulama içinde altına TEAT şeridi eklenir.
+Menü kapağında oyunun 3B motoru tankı garaj zemininde döndürür; parmakla sürüklenince tank döner. 3B görüntü kapalıysa ya da cihaz desteklemiyorsa düz kapak kalır.
 Motor sesi AVDS-1790 V12 dizelin devir aralığına (725-2400 devir) göre üretilir; palet sesi bakla frekansına bağlıdır. Komut kartında tank topu mühimmatı renk kodlarıyla gösterilir.
 Yayın adresi: https://eminkaan9999-creator.github.io/hisar/tank/
 

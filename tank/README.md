@@ -33,3 +33,7 @@ menüye her dönüşte `version.json`'a bakar; sayı büyümüşse menüde "Gün
 - Açılan atışlar oyuncunun kendi cihazındaki en iyi puanlara göre belirlenir; daha önce oynanmış atış açık kalır.
 - Oyuncunun en iyi puanları ve sıralama yalnızca kendi cihazında saklanır (`tankatis.*` anahtarları). Bu anahtarların
   adı değişirse eski kayıtlar kaybolur.
+
+## Yazı tipleri
+
+Arayüzde Anton ve Roboto yazı tiplerinin Türkçe alt kümeleri sayfaya gömülüdür. İkisi de SIL Open Font License 1.1 ile dağıtılır; lisans metinleri `OFL-Anton.txt` ve `OFL-Roboto.txt` dosyalarındadır.

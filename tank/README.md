@@ -12,6 +12,7 @@ Hedef levhaları atış genelgesindeki şekil ve ölçülerdedir (tank cephe, ZM
 Ateş mevzii rampa, düz sahanlık ve ön siperden oluşur: tank sahanlıkta düz durur.
 Menüde hedef tanıma alıştırması vardır; her atışın komut kartı A6 sayfalı PDF el kartı olarak indirilebilir.
 Logo taburun armasıdır; uygulama içinde altına TEAT şeridi eklenir.
+Motor sesi AVDS-1790 V12 dizelin devir aralığına (725-2400 devir) göre üretilir; palet sesi bakla frekansına bağlıdır. Komut kartında tank topu mühimmatı renk kodlarıyla gösterilir.
 Yayın adresi: https://eminkaan9999-creator.github.io/hisar/tank/
 
 Telefona uygulama olarak kurmak için: iPhone'da Safari → Paylaş → Ana Ekrana Ekle; Android'de tarayıcı menüsü →

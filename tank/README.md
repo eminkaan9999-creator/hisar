@@ -8,6 +8,10 @@ Atışlar sırayla açılır: bir atış, önündeki görev 240 puanla geçilinc
 yerinden ateş ettiği atışlarda sürücü tankı ateş mevziine çıkarır, atış bitince bekleme mevziine indirir.
 Komutan sorularında durum satırı, ateş komutunda kalkan hedefin resmi gösterilir; eğitim modunda hedefin adı da yazılır.
 E atışlarında hedef sırası, hedef süreleri ve puanlar vardır; özel durumlu safhaların uygulama teknikleri oyunda yoktur.
+Hedef levhaları atış genelgesindeki şekil ve ölçülerdedir (tank cephe, ZMA cephe, tank geniş cephe, kamyon cephe, helikopter, avcı) ve çöl kamuflajlıdır.
+Ateş mevzii rampa, düz sahanlık ve ön siperden oluşur: tank sahanlıkta düz durur.
+Menüde hedef tanıma alıştırması vardır; her atışın komut kartı A6 sayfalı PDF el kartı olarak indirilebilir.
+Logo taburun armasıdır; uygulama içinde altına TEAT şeridi eklenir.
 Yayın adresi: https://eminkaan9999-creator.github.io/hisar/tank/
 
 Telefona uygulama olarak kurmak için: iPhone'da Safari → Paylaş → Ana Ekrana Ekle; Android'de tarayıcı menüsü →

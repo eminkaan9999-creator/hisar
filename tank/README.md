@@ -10,7 +10,10 @@ Komutan sorularında durum satırı, ateş komutunda kalkan hedefin resmi göste
 E atışlarında hedef sırası, hedef süreleri ve puanlar vardır; özel durumlu safhaların uygulama teknikleri oyunda yoktur.
 Hedef levhaları atış genelgesindeki şekil ve ölçülerdedir (tank cephe, ZMA cephe, tank geniş cephe, kamyon cephe, helikopter, avcı) ve çöl kamuflajlıdır.
 Ateş mevzii rampa, düz sahanlık ve ön siperden oluşur: tank sahanlıkta düz durur.
-Menüde hedef tanıma alıştırması vardır; her atışın komut kartı A6 sayfalı PDF el kartı olarak indirilebilir.
+Komut kartları kilide bakılmadan dokuz atışın hepsi için açılır; A6 sayfalı PDF el kartı olarak tek tek ya da dokuzu birden indirilir.
+Tank okulu: tank kitaplarındaki genel bilgilerden (sayısal değerler, sürücü mahalli, yürüyen aksam, bakım, silahların genel özellikleri) hazırlanmış bilgi sınavı ve bilgi kartları; sürücü mahalli alıştırması (motoru çalıştırma, tankı yürütme, park etme, stop etme); hedef tanıma. Kitap metni ve şekilleri aynen konmamıştır; silah kullanma ve atış tekniği usulleri yoktur.
+Sürüşte hız kolu (P-N-L-H-R), devir saati ve hız göstergesi kitaptaki sınırlara göre gösterilir (alçak hız 16, yüksek hız 48, geri 11,3 km/saat).
+Mermi nişan alınan noktaya gider: isabet, hedefin çizilen siluetine göre sınanır; izli mermi ve vuruş o noktada çizilir. Vurulan hedef kaybolmaz, kalktığı gibi yatar. Hareketli hedefte önleme hazır değilse mermi hedefin gerisinde kalır.
 Logo taburun armasıdır; uygulama içinde altına TEAT şeridi eklenir.
 Motor sesi AVDS-1790 V12 dizelin devir aralığına (725-2400 devir) göre üretilir; palet sesi bakla frekansına bağlıdır. Komut kartında tank topu mühimmatı renk kodlarıyla gösterilir.
 Yayın adresi: https://eminkaan9999-creator.github.io/hisar/tank/

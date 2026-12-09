@@ -1,7 +1,7 @@
 {
- "name": "Hisar Tank",
- "short_name": "Hisar Tank",
- "description": "Tank atış oyunu: komutan, nişancı ya da sürücü ol.",
+ "name": "Hisar TEAT",
+ "short_name": "Hisar TEAT",
+ "description": "Tank atış eğitim oyunu: komutan, nişancı ya da sürücü ol.",
  "lang": "tr",
  "start_url": "./",
  "scope": "./",

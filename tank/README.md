@@ -1,12 +1,13 @@
-# Hisar Tank
+# Hisar TEAT
 
-Tank atış oyunu. Eğitim atışları (E-1A, E-1B, E-2, E-3A, E-3B) ve muharebe atışları (M-2A, M-2B, M-3A, M-3B)
-tank komutanı, nişancı, sürücü ya da tam mürettebat olarak, eğitim ya da sınav modunda oynanır. Puan safha safha
-400 üzerinden hesaplanır.
+Tank atış eğitim oyunu (TEAT: Tank Eğitim Atış Tertibatı). Eski adı Hisar Tank'tır; yayın adresi ve kayıt anahtarları değişmedi.
+Eğitim atışları (E-1A, E-1B, E-2, E-3A, E-3B) ve muharebe atışları (M-2A, M-2B, M-3A, M-3B) tank komutanı, nişancı,
+sürücü ya da tam mürettebat olarak, eğitim ya da sınav modunda oynanır. Puan safha safha 400 üzerinden hesaplanır.
 
-Atışlar sırayla açılır: bir atış, önündeki görev 240 puanla geçilince oynanabilir. Tankın yerinden ateş ettiği
-atışlarda yalnız tank komutanı ve nişancı rolleri vardır. E atışlarında hedef sırası, hedef süreleri ve puanlar
-vardır; özel durumlu safhaların uygulama teknikleri oyunda yoktur.
+Atışlar sırayla açılır: bir atış, önündeki görev 240 puanla geçilince oynanabilir. Dört rol her atışta oynanır; tankın
+yerinden ateş ettiği atışlarda sürücü tankı ateş mevziine çıkarır, atış bitince bekleme mevziine indirir.
+Komutan sorularında durum satırı, ateş komutunda kalkan hedefin resmi gösterilir; eğitim modunda hedefin adı da yazılır.
+E atışlarında hedef sırası, hedef süreleri ve puanlar vardır; özel durumlu safhaların uygulama teknikleri oyunda yoktur.
 Yayın adresi: https://eminkaan9999-creator.github.io/hisar/tank/
 
 Telefona uygulama olarak kurmak için: iPhone'da Safari → Paylaş → Ana Ekrana Ekle; Android'de tarayıcı menüsü →

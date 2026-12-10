@@ -52,3 +52,6 @@ menüye her dönüşte `version.json`'a bakar; sayı büyümüşse menüde "Gün
 ## Yazı tipleri
 
 Arayüzde Anton ve Roboto yazı tiplerinin Türkçe alt kümeleri sayfaya gömülüdür. İkisi de SIL Open Font License 1.1 ile dağıtılır; lisans metinleri `OFL-Anton.txt` ve `OFL-Roboto.txt` dosyalarındadır.
+
+Sürüm 25: doldurma süresi ve mühimmat sayacı (63 atım), atış sonrası toz, görüş koşulları (açık, puslu, tozlu, gün batımı; gündüz termal), telsiz disiplini, emniyet (flama durumu, kulenin ateş kes komutu, atış alanı sınırı).
+Sürüm 26: telefon yatay tutulunca sahne solda, panel sağda; takat tutamağında merkeze yakın ince ayar, sapma göstergesi, avuç anahtarı (GÜÇ) lambası ve düğmelerde titreşim.

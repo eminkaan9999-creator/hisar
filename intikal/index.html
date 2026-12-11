@@ -1319,6 +1319,7 @@ async function uzakIsle(txt){
   if(o.y!==yon){yon=o.y;store.set('it_yon',yon);setupYon()}
   const once=new Set(EV.map(e=>e.k+e.t));
   let pp=o.p,uzak=false;if(o.ll){const r=project(o.ll);if(r.off<3000&&Math.abs(r.d-o.p)<20000)pp=Math.max(o.p,r.d);else uzak=true}
+  CS.yayinT=o.t;CS.yayinSp=o.sp||0;if(CS.yedekT&&Date.now()-CS.yedekT<3*60000){if(pp<prog-500){pp=prog;o.ll=lastFix;o.sp=speed}o.g=[...new Set([...(o.g||[]),...gecilen])];const ek=EV.filter(e=>!(o.e||[]).some(x=>x.k===e.k&&x.t===e.t));o.e=(o.e||[]).concat(ek)}
   prog=pp;gecilen=new Set(o.g);EV=o.e||[];if(Array.isArray(o.it)){IT=o.it;SIL=o.sil||SIL;CS.itUzak=1}CS.uzakKK=o.kk!=null?{d:o.kk,va:o.va,p:pp,t:Date.now()}:null;lastFix=o.ll;if(o.ll)izEkle(o.ll);lastFixT=o.t;let sp_=o.sp;{const b0=CS.taban;if(!(sp_>0)&&b0&&o.t>b0.t+20000&&pp>b0.p){const v=(pp-b0.p)/((o.t-b0.t)/1000);if(v>1&&v<40)sp_=v}}speed=sp_;offRoute=false;CS.taban={p:pp,t:o.t,sp:sp_};
   let yeni=null;EV.forEach(e=>{if(!once.has(e.k+e.t)&&(Array.isArray(o.it)?true:itEkle(e)))yeni=e});saveProg();
   if(yeni&&once.size)bildir(evCumle(yeni));
@@ -2010,6 +2011,13 @@ setInterval(()=>{try{if(true||watchId==null||yolMola()){CS.disT=0;return}
   if(Date.now()-CS.disT>(yolDisi?30000:90000)&&CS.otoTasi!==anah&&!CS.tasiyor){CS.otoTasi=anah;CS.tasiyor=1;yolaTasi(true).finally(()=>{CS.tasiyor=0})}}catch(_){}},15000);
 
 
+
+// ===== Yedek kaynak: ana takip telefonu durmuş/kopmuşsa, konvoydaki araç telefonlarının konumuyla ilerleme sürer =====
+setInterval(()=>{try{if(watchId!=null||!CS.izle||typeof AR==='undefined'||!AR.L||!AR.L.length||!R.length)return;
+  const durgun=!CS.yayinT||Date.now()-CS.yayinT>3*60000||!(CS.yayinSp>1.5);if(!durgun)return;
+  let en=null;AR.L.forEach(o=>{if(!o.ll||!o.t||Date.now()-o.t>2*60000||!(o.sp>3))return;const r=project(o.ll);if(r.off>3000||r.d<=prog+200)return;if(!en||r.d>en.d)en={d:r.d,o}});
+  if(!en)return;CS.yedekT=Date.now();prog=en.d;lastFix=en.o.ll;lastFixT=en.o.t;speed=en.o.sp;CS.taban={p:en.d,t:en.o.t,sp:en.o.sp};for(let k=1;k<last();k++)if(!gecilen.has(k)&&prog>WPD[k]+YAKIN){gecilen.add(k);logEv(k,'gec',Date.now())}RC.cizgi='';render(false);try{kmtYaz()}catch(_){}
+  if(!CS.yedekUy){CS.yedekUy=1;toast('Konvoy konumu araç telefonundan alınıyor ('+(en.o.plaka||en.o.ad||'araç')+')')}}catch(_){}},10000);
 // ===== Otomatik devralma: konvoyu izleyen telefon otobüsle hareket ediyorsa, yayın yapan telefon duruyorsa takibi bu telefon alır =====
 const OD={w:null,ll:null,sp:0,t:0,hizT:0};
 async function odIzinVar(){try{const r=await navigator.permissions.query({name:'geolocation'});return r.state==='granted'}catch(_){return !!store.get('it_konumIzin')}}
@@ -3232,7 +3240,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=172;
+const SURUM=173;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

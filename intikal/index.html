@@ -137,7 +137,7 @@ input,textarea,select,.notOn,#notTxt,.pdS b{-webkit-user-select:text;user-select
 .ckIcerik{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:10px}.ckG{width:100%;display:flex;align-items:center;justify-content:space-between;min-height:46px;padding:0 18px;background:none;border:0;color:var(--n-et);font-size:12px;letter-spacing:1.3px;text-transform:uppercase;font-weight:800}
 .ckG span{font-size:18px;transition:transform .2s}.ckGrup.acik .ckG span{transform:rotate(90deg)}.ckIc{display:none;padding-bottom:6px}.ckGrup.acik .ckIc{display:block}.ckGrup[hidden],.ckO[hidden]{display:none!important}
 .ckO{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 16px 0 20px;background:none;border:0;border-left:3px solid transparent;color:var(--n-yazi);font-size:15px;font-weight:600;text-align:left}
-.ckO:active{background:var(--n-on);border-left-color:var(--n-tq);color:#fff}.ckO svg{width:20px;height:20px;color:#7893ae;flex:none}.ckSurum{padding:10px 18px calc(10px + env(safe-area-inset-bottom));color:#66768a;font-size:11px;border-top:1px solid var(--n-ciz)}
+.ckO:active{background:var(--n-on);border-left-color:var(--n-tq);color:#fff}.ckO svg{width:20px;height:20px;color:#7893ae;flex:none}.ckSurum button{background:none;border:0;color:#3cc4b5;font-weight:700;font-size:12px;padding:6px 4px}.ckSurum{padding:10px 18px calc(10px + env(safe-area-inset-bottom));color:#66768a;font-size:11px;border-top:1px solid var(--n-ciz)}
 #altNav{position:fixed;left:0;right:0;bottom:0;z-index:950;height:calc(60px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--n-bg);border-top:1px solid var(--n-ciz);display:flex;box-shadow:0 -6px 20px rgba(0,0,0,.35)}
 .anB{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;color:#8d99a6;font-size:11px;font-weight:700;position:relative;min-height:44px}.anB svg{width:23px;height:23px}
 .anB.on{color:var(--n-tq)}.anB.on::before{content:'';position:absolute;top:0;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:var(--n-tq)}
@@ -1642,7 +1642,7 @@ async function msjOku(){if(MS.yuk)return;MS.yuk=true;try{const k=await pushKimli
   L_.sort((a,b)=>a.t-b.t);MS.L=L_;MS.t=Date.now();
   let gor=msjGorulen();
   if(!gor){gor=L_.filter(m=>Date.now()-m.t>30*60000).map(m=>m.id);store.set('it_msjGor',gor)}
-  const yeni=L_.filter(m=>!gor.includes(m.id)&&!msjBenim(m,benC));
+  const yeni=L_.filter(m=>!gor.includes(m.id)&&!msjBenim(m,benC));try{yeni.forEach(m=>{if(Date.now()-m.t<30*60000&&!(CS.durGor||(CS.durGor=new Set())).has(m.id)){CS.durGor.add(m.id);komutanDurUyar(m)}})}catch(_){}
   msjSerit();if($('ovMsj').classList.contains('open')){msjCiz();msjGorTum()}
   else{msjRozet(yeni.length);const son=yeni[yeni.length-1];if(son&&CS.msjGoster!==son.id&&Date.now()-son.t<6*3600e3)msjAcil(son)}
 }catch(e){}finally{MS.yuk=false}}
@@ -2445,7 +2445,7 @@ async function yonKaydet(){const gor={};$('yonListe').querySelectorAll('select')
 
 setTimeout(yetkiUygula,500);setInterval(()=>{if(!document.hidden){const h=store.get('it_hesap');if(h&&h.c)hesapDurumKontrol(true)}},90000);
 // ===== Hisar 360 tarzı gezinme: sol çekmece + alt sekme çubuğu =====
-const CEK_GRUP=[['Harita',['bFit','bFollow','bGG','bIndir','bRadarYenile','bPoi']],['Güzergah ve yol',['bDuzenle','bYt']],['İntikal',['bRapor','bAyar','bSes']],['Konvoy ve araçlar',['bAracDavet','bAracKatil','bIzci']],['Hesap',['bIzl','bYon','bGuncel']]];
+const CEK_GRUP=[['Harita',['bFit','bFollow','bGG','bPoi','bIndir']],['İntikal',['bDuzenle','bYt','bRapor','bAyar','bSes']],['Konvoy ve hesap',['bIzl','bAracDavet','bAracKatil','bIzci','bYon']]];
 const IK={bFit:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',bFollow:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v4M12 18v4M2 12h4M18 12h4',bGG:'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',bIndir:'M12 3v12M7 10l5 5 5-5M4 20h16',bRadarYenile:'M3 7h14v10H3zM17 10l4-2v8l-4-2',bPoi:'M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12zM9 10h6',
   bDuzenle:'M4 20h4L19 9l-4-4L4 16z',bYt:'M12 2l8 18-8-4-8 4z',bRapor:'M6 2h9l5 5v15H6zM9 17v-3M12 17v-6M15 17v-4',bAyar:'M6 2h9l5 5v15H6zM9 12h8M9 16h8',bSes:'M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6',bAracDavet:'M3 5h18v11H3zM19 1v5M16.5 3.5h5',bAracKatil:'M3 5h18v11H3zM7 19h.01M17 19h.01',bIzci:'M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12zM9 10l2 2 4-4',
   bIzl:'M9 8a3.5 3.5 0 1 0 0-.01M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.3 3.3 0 0 1 0 6.4',bYon:'M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM9 12l2 2 4-4',bGuncel:'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5'};
@@ -2455,7 +2455,7 @@ function cekmeceKur(){if($('cekmece'))return;
   c.innerHTML='<div class="ckBas"><div><div class="ckMarka">HİSAR</div><div class="ckAlt">Yapay Zekâ Destekli İntikal Takip Sistemi</div></div><button class="ckX" id="ckKapat" aria-label="Kapat">✕</button></div><div class="ckHes" id="ckHes"></div>'+
     '<div class="ckAra"><input id="ckAra" placeholder="Menüde ara…" autocomplete="off"></div><div class="ckIcerik" id="ckIcerik"></div><div class="ckSurum" id="ckSurum"></div>';
   const p=document.createElement('div');p.id='cekPerde';document.body.append(p,c);
-  const gr=store.get('it_ckGrup')||'Harita';
+  let gr=store.get('it_ckGrup')||'Harita';if(!CEK_GRUP.some(g=>g[0]===gr))gr='Harita';
   $('ckIcerik').innerHTML=CEK_GRUP.map(([ad,ids])=>'<div class="ckGrup'+(ad===gr?' acik':'')+'" data-g="'+esc(ad)+'"><button class="ckG">'+esc(ad)+'<span>›</span></button><div class="ckIc">'+ids.map(id=>'<button class="ckO" data-id="'+id+'">'+svgY(IK[id]||'M5 12h14')+'<span></span></button>').join('')+'</div></div>').join('');
   $('ckIcerik').querySelectorAll('.ckG').forEach(b=>b.onclick=()=>{const g=b.parentElement,acik=g.classList.contains('acik');$('ckIcerik').querySelectorAll('.ckGrup').forEach(x=>x.classList.remove('acik'));if(!acik){g.classList.add('acik');store.set('it_ckGrup',g.dataset.g)}});
   $('ckIcerik').querySelectorAll('.ckO').forEach(b=>b.onclick=()=>{const t=$(b.dataset.id);cekmeceKapat();if(t)setTimeout(()=>t.click(),180)});
@@ -2464,10 +2464,10 @@ function cekmeceKur(){if($('cekmece'))return;
   // kaydırarak kapatma
   let x0=null;c.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});c.addEventListener('touchmove',e=>{if(x0!=null&&x0-e.touches[0].clientX>70){x0=null;cekmeceKapat()}},{passive:true})}
 function cekmeceAc(){cekmeceKur();document.querySelectorAll('.ov.open').forEach(x=>x.classList.remove('open'));
-  $('ckIcerik').querySelectorAll('.ckO').forEach(o=>{const t=$(o.dataset.id);o.hidden=!t||t.hidden;const s_=t&&t.querySelector('span');o.querySelector('span').textContent=s_?s_.textContent:'';});
+  $('ckIcerik').querySelectorAll('.ckO').forEach(o=>{const t=$(o.dataset.id);o.hidden=!t||t.hidden||(o.dataset.id==='bAracKatil'&&watchId!=null);const s_=t&&t.querySelector('span');o.querySelector('span').textContent=s_?s_.textContent:'';});
   $('ckIcerik').querySelectorAll('.ckGrup').forEach(g=>g.hidden=![...g.querySelectorAll('.ckO')].some(o=>!o.hidden));$('ckAra').value='';
   const h=store.get('it_hesap');$('ckHes').innerHTML=h&&h.ad?'<b>'+esc(h.ad)+'</b>'+(h.kurucu?'<span class="ckRol k">Kurucu</span>':h.yetkili?'<span class="ckRol y">Onay yetkilisi</span>':''):'';
-  try{$('ckSurum').textContent=($('surumYazi')&&$('surumYazi').textContent)||('Sürüm '+SURUM)}catch(_){}
+  try{$('ckSurum').innerHTML=esc(($('surumYazi')&&$('surumYazi').textContent)||('Sürüm '+SURUM))+' · <button id="ckGuncel">↻ Güncelle</button>';$('ckGuncel').onclick=()=>{cekmeceKapat();$('bGuncel').click()}}catch(_){}
   $('cekmece').classList.add('acik');$('cekPerde').classList.add('acik');altNavIsaret('menu')}
 function cekmeceKapat(){const c=$('cekmece');if(!c)return;c.classList.remove('acik');$('cekPerde').classList.remove('acik');altNavIsaret('')}
 // alt sekme çubuğu
@@ -2518,7 +2518,7 @@ function durKontrol(){try{if(!HAVA||!HAVA.l||!HAVA.l[0]||!R.length)return;if(Dat
   const anah=e.D.map(x=>x.split(' ')[0]).sort().join('|');
   if(e.sev===2){const yeniNeden=anah!==DUR.anah&&anah.split('|').some(x=>!DUR.anah.split('|').includes(x));const hareket=(speed||0)>2;
     if(DUR.sev<2||yeniNeden||(DUR.ack&&hareket&&Date.now()-DUR.ack>15*60000&&Date.now()-DUR.sonUyari>15*60000))durGoster(e,ileri,false);DUR.anah=anah}
-  else{if(DUR.sev===2){toast('Hava koşulları düzeldi');soyle('Dikkat. Hava koşulları düzeldi. Komutan onayıyla intikale devam edilebilir.')}DUR.anah='';
+  else{if(DUR.sev===2){toast('Hava koşulları düzeldi');DUR.yanitBek=0;durRapor('duzeldi');soyle('Dikkat. Hava koşulları düzeldi. Komutan onayıyla intikale devam edilebilir.')}DUR.anah='';
     if(e.sev===1)soyle('Dikkat. '+e.L.join(', ')+'. Hızınızı düşürün, takip mesafesini artırın.','hvDikkat',30);
     const ia=ileri.join('|');if(ia&&ia!==DUR.ahead)soyle('Dikkat. İleride elverişsiz hava var. '+ileri[0].replace(/^[A-ZÇĞİÖŞÜ0-9-]+\s/,''),'hvIleri',30);DUR.ahead=ia}
   DUR.sev=e.sev}catch(err){}}
@@ -2528,13 +2528,31 @@ function durGoster(e,ileri,elle){const o=$('ovDur');if(!o)return;const h=HAVA.l[
   $('durEmir').innerHTML=e.sev===2?'Emniyetli bir yerde (akaryakıt istasyonu, dinlenme tesisi, geniş banket) <b>dur</b>, dörtlüleri yak, <b>komutana bildir</b>. Hava düzelene veya komutan devam emri verene kadar bekle.':e.sev===1?'Hızı düşür, takip mesafesini en az iki katına çıkar, ani fren ve sollamadan kaçın.':'';
   $('durIleri').innerHTML=ileri.length?'<b>İleride:</b><br>'+ileri.map(esc).join('<br>'):'';
   $('durKaynak').textContent='Kaynak: '+(m&&m.km<=30?m.ad+' ölçümü ('+m.km+' km, '+m.yas+' dk önce) ve ':'')+'Open-Meteo hava modeli, saat '+hm(HAVA.t)+'. Yoldaki buz ölçülmez, tahmindir; son karar komutanındır.';
-  $('durMola').hidden=!(e.sev===2&&watchId!=null&&typeof yolMola==='function'&&!yolMola());
-  o.classList.add('open');if(elle)return;DUR.sonUyari=Date.now();
+  $('durMola').hidden=!(e.sev===2&&aracAktifMi()&&!(watchId!=null&&typeof yolMola==='function'&&yolMola()));$('durMola').textContent=watchId!=null?'☕ Durduk – mola başlat':'🛑 Durduk';
+  o.classList.add('open');if(elle)return;DUR.sonUyari=Date.now();if(e.sev===2){durRapor('alindi','Neden: '+e.D.join(', '));DUR.yanitBek=Date.now();clearInterval(DUR.yt);DUR.yt=setInterval(()=>{if(!DUR.yanitBek){clearInterval(DUR.yt);return}const dk=Math.round((Date.now()-DUR.yanitBek)/60000);if(dk>=3&&!DUR.yanitsizGitti){DUR.yanitsizGitti=1;durRapor('yanitsiz',dk)}},30000);DUR.yanitsizGitti=0}
   try{navigator.vibrate&&navigator.vibrate([400,150,400,150,800])}catch(_){}sirenCal();
   if(e.sev===2)setTimeout(()=>soyle('Dikkat dikkat. İntikali durdurun. '+e.D.join('. ')+'. Emniyetli bir yerde durun ve komutana bildirin.'),2200)}
 
-setTimeout(()=>{$('durTamam').onclick=()=>{DUR.ack=Date.now();$('ovDur').classList.remove('open')};$('durMola').onclick=()=>{$('ovDur').classList.remove('open');DUR.ack=Date.now();try{yolMolaBaslat()}catch(_){}}},0);
-const SURUM=129;
+setTimeout(()=>{$('durTamam').onclick=()=>{DUR.ack=Date.now();$('ovDur').classList.remove('open');if(DUR.yanitBek){DUR.yanitBek=0;durRapor('okundu')}};$('durMola').onclick=()=>{$('ovDur').classList.remove('open');DUR.ack=Date.now();if(watchId!=null){try{yolMolaBaslat()}catch(_){}}DUR.yanitBek=0;durRapor('durdu')}},0);
+
+// ===== Durdurma uyarısını alan aracın bilgisi komutana gider =====
+const aracAktifMi=()=>watchId!=null||(typeof AR!=='undefined'&&AR.w!=null);
+function durYerYaz(){try{const n=noktaHedef();const ll=(typeof AR!=='undefined'&&AR.w!=null&&AR.ll)?AR.ll:lastFix;let y='';
+  if(n){const kalan=Math.max(0,(WPD[n.k]-prog)/1000);y=kod(n.k)+' '+ad(n.k)+' noktasına '+kalan.toFixed(0)+' km kala'}
+  if(ll)y+=(y?' · ':'')+'konum '+ll[0].toFixed(4)+', '+ll[1].toFixed(4);return y}catch(_){return ''}}
+function durRapor(tur,ek){try{if(!aracAktifMi()||!hesapVar())return;const pl=kendiPlaka(),saat=hm(Date.now());let t='';
+  if(tur==='alindi')t='⛔ DURDURMA UYARISI ALINDI – '+pl+' · saat '+saat+' · '+(ek||'')+' · '+durYerYaz();
+  else if(tur==='durdu')t='✅ '+pl+': uyarı okundu, ARAÇ DURDU'+(watchId!=null?' (mola başladı)':'')+' · saat '+saat+' · '+durYerYaz();
+  else if(tur==='okundu')t='👁 '+pl+': uyarı okundu (Anlaşıldı) · saat '+saat+((speed||0)>3?' · araç hâlâ hareket halinde ('+Math.round(speed*3.6)+' km/sa)':'');
+  else if(tur==='yanitsiz')t='⚠️ '+pl+': durdurma uyarısına '+ek+' dakikadır yanıt yok · '+((speed||0)>3?'araç hareket halinde ('+Math.round(speed*3.6)+' km/sa)':'araç duruyor')+' · '+durYerYaz();
+  else if(tur==='duzeldi')t='🌤 '+pl+': hava koşulları düzeldi uyarısı alındı · saat '+saat;
+  if(t)msjGonder(t.slice(0,300),'')}catch(_){}}
+const komutanMi=()=>{const h=store.get('it_hesap')||{};return !!(h.kurucu||h.yetkili||(CS.izle&&watchId==null))};
+function komutanDurUyar(m){try{if(!komutanMi()||msjBenim(m,kimBilgi().c))return;if(!/^(⛔ DURDURMA|⚠️ .*yanıt yok)/.test(m.txt||''))return;
+  sirenCal();try{navigator.vibrate&&navigator.vibrate([500,150,500,150,900])}catch(_){}
+  const pl=(/– ([^·]+) ·/.exec(m.txt)||/^⚠️ ([^:]+):/.exec(m.txt)||[])[1]||'Bir araç';
+  setTimeout(()=>soyle(/yanıt yok/.test(m.txt)?'Dikkat. '+pl.trim()+' durdurma uyarısına yanıt vermedi.':'Dikkat komutan. '+pl.trim()+' durdurma uyarısı aldı.'),1500)}catch(_){}}
+const SURUM=130;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

@@ -177,6 +177,7 @@ body.ytAcik #altNav{display:none}body.altNavVar .ov .sheet{padding-bottom:calc(2
 .msjYaz2{display:flex;align-items:flex-end;gap:8px;margin-top:8px}.msjYaz2 textarea{flex:1;height:44px;min-height:44px;max-height:120px;box-sizing:border-box;border-radius:22px;border:1px solid var(--ln);background:#121c30;color:#fff;font-size:16px;padding:11px 14px;resize:none;font-family:inherit}
 .msjFoto{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:20px}#msjGonder{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:#3cc4b5;color:#05211d;font-size:20px;font-weight:900}
 #msjKonusV .hizli{display:flex;gap:6px;overflow-x:auto;flex-wrap:nowrap;margin-top:6px;padding-bottom:2px}#msjKonusV .hizli button{flex:none}
+.gelistirici{text-align:center;font-size:11.5px;letter-spacing:.3px;color:rgba(200,212,228,.45);margin:18px 0 4px}
 .notBas{position:sticky;top:-14px;z-index:5;background:inherit;display:flex;align-items:center;justify-content:space-between;margin:-4px 0 4px;padding-top:4px}.notBas h2{color:#13233b!important;margin:0}.notX{width:40px;height:40px;border-radius:50%;border:0;background:#e9edf3;color:#1b2a44;font-size:18px;font-weight:800;flex:none}
 .frAl select{display:block;width:100%;box-sizing:border-box;margin-top:3px;min-height:40px;border-radius:10px;border:1px solid var(--ln);background:#121c30;color:#fff;font-size:15px;padding:0 10px}
 .gtEkle{border-style:dashed!important;border-color:#3cc4b5!important;color:#3cc4b5}.gtEkle span{font-size:30px!important}.gtSil{position:absolute;top:4px;right:4px;z-index:2;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:13px}
@@ -718,7 +719,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   <div class="row" style="margin-top:12px"><button class="mbtn pri" id="hsGiris" style="background:#2f7d52;width:100%">Giriş yap</button><button class="mbtn pri" id="hsKayit" style="background:#1d6fd8;width:100%" hidden>Başvur ve hesap oluştur</button></div>
   <p class="small" id="hsDur" style="font-weight:700;color:#c9a55a;min-height:18px"></p>
   </div>
-  <p class="small" style="opacity:.7">Şifre unutulursa geri alınamaz; aynı adla ikinci hesap açılamaz. Şifreniz sunucuya gönderilmez, yalnız ondan türetilen doğrulama bilgisi gider.</p></div></div>
+  <p class="small" style="opacity:.7">Şifre unutulursa geri alınamaz; aynı adla ikinci hesap açılamaz. Şifreniz sunucuya gönderilmez, yalnız ondan türetilen doğrulama bilgisi gider.</p><p class="gelistirici">Geliştirici · Tnk.Tğm. Emin Kaan BOYACI</p></div></div>
 <div class="ov" id="ovProfil"><div class="sheet menu"><div class="mbas"><h2 id="pfBaslik">Profilim</h2><button class="mx" id="pfX" aria-label="Kapat" onclick="document.getElementById('ovProfil').classList.remove('open')">✕</button></div>
   <p class="small" id="pfAcik" style="margin-top:0"></p><div class="pfForm" id="pfPf"></div>
   <p class="small" id="pfDur" style="font-weight:700;color:#c9a55a;min-height:18px"></p>
@@ -3127,7 +3128,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=146;
+const SURUM=147;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

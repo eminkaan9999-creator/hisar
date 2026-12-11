@@ -653,7 +653,7 @@ function bugunNotDuzelt(){try{const d=new Date();if(yon!=='G'||d.getFullYear()!=
 function tohum(){const t=(CFG.i&&CFG.i[yon])||{};IT=(t.m||[]).map((m,j)=>({id:'t'+j,ts:m.ts,txt:m.txt}));SIL=(t.sil||[]).slice()}
 function loadProg(){const s=store.get(sk());if(!s){prog=0;gecilen=new Set();EV=[];tohum();return}prog=s.p||0;gecilen=new Set(s.g||[]);EV=s.e||[];
   if(s.it){IT=s.it;SIL=s.sil||[]}else{tohum();EV.forEach(e=>itEkle(e))}bugunNotDuzelt()}
-function saveProg(){store.set(sk(),{p:prog,g:[...gecilen],e:EV,it:IT,sil:SIL})}
+function saveProg(){store.set(sk(),{p:prog,g:[...gecilen],e:EV,it:IT,sil:SIL,it:IT,sil:SIL})}
 const last=()=>WPD.length-1;
 const kod=k=>yon==='G'?PTS[ORD[k]][0]:PTS[ORD[k]][1];
 const ad=k=>PTS[ORD[k]][2];
@@ -943,7 +943,7 @@ async function coz(t){const k=await anahtar(),a=ub64(t);const pt=await crypto.su
 async function yayinla(hemen){
   if(!CFG.c||watchId==null)return;const ara=Date.now()<CS.bekle?Math.max(60000,CS.aralik||60000):8000;
   if(!hemen&&Date.now()-CS.son<ara)return;CS.son=Date.now();
-  try{const body=await sifrele({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,ll:lastFix,sp:speed,t:Date.now()});
+  try{const body=await sifrele({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,it:IT,sil:SIL,ll:lastFix,sp:speed,t:Date.now()});
     sbKonumGonder(body);
     const r=await fetch('https://ntfy.sh/'+CFG.c.t+'dn',{method:'POST',body});
     
@@ -994,8 +994,8 @@ async function uzakIsle(txt){
   if(o.y!==yon){yon=o.y;store.set('it_yon',yon);setupYon()}
   const once=new Set(EV.map(e=>e.k+e.t));
   let pp=o.p,uzak=false;if(o.ll){const r=project(o.ll);if(r.off<3000&&Math.abs(r.d-o.p)<20000)pp=Math.max(o.p,r.d);else uzak=true}
-  prog=pp;gecilen=new Set(o.g);EV=o.e||[];lastFix=o.ll;if(o.ll)izEkle(o.ll);lastFixT=o.t;speed=o.sp;offRoute=false;CS.taban={p:pp,t:o.t,sp:o.sp};
-  let yeni=null;EV.forEach(e=>{if(!once.has(e.k+e.t)&&itEkle(e))yeni=e});saveProg();
+  prog=pp;gecilen=new Set(o.g);EV=o.e||[];if(Array.isArray(o.it)){IT=o.it;SIL=o.sil||SIL;CS.itUzak=1}lastFix=o.ll;if(o.ll)izEkle(o.ll);lastFixT=o.t;speed=o.sp;offRoute=false;CS.taban={p:pp,t:o.t,sp:o.sp};
+  let yeni=null;EV.forEach(e=>{if(!once.has(e.k+e.t)&&(Array.isArray(o.it)?true:itEkle(e)))yeni=e});saveProg();
   if(yeni&&once.size)bildir(evCumle(yeni));
   $('gps').className='dot izle';render(false);kmtYaz();
   $('alt').textContent=($('alt').textContent.split(' · ')[0]||'')+' · Canlı takip: '+hm(o.t);
@@ -1547,7 +1547,7 @@ async function startStop(){
 }
 document.addEventListener('visibilitychange',()=>{if(watchId==null||!CFG.c||yolMola())return;
   if(document.visibilityState==='hidden'){
-    sifrele({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,ll:lastFix,sp:0,t:Date.now()}).then(body=>{sbKonumGonder(body,true);return body}).then(body=>fetch('https://ntfy.sh/'+CFG.c.t+'dn',{method:'POST',body,keepalive:true})).catch(()=>{});
+    sifrele({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,it:IT,sil:SIL,ll:lastFix,sp:0,t:Date.now()}).then(body=>{sbKonumGonder(body,true);return body}).then(body=>fetch('https://ntfy.sh/'+CFG.c.t+'dn',{method:'POST',body,keepalive:true})).catch(()=>{});
     const lp=[...gecilen].sort((x,y)=>y-x)[0];
     bildirimKanali().then(t=>fetch('https://ntfy.sh/'+t,{method:'POST',keepalive:true,body:'Konvoy telefonunda uygulama arka plana alındı; konum güncellemesi duraklatıldı (saat '+hm(Date.now())+(lp!=null?', son geçilen nokta '+kod(lp):'')+').',headers:{'Title':'=?UTF-8?B?'+b64(new TextEncoder().encode('HİSAR İntikal Takip'))+'?=','Tags':'warning','Priority':'3'}})).catch(()=>{});
     pushGonder('Konvoy telefonunda uygulama arka plana alındı; konum güncellemesi duraklatıldı (saat '+hm(Date.now())+(lp!=null?', son geçilen nokta '+kod(lp):'')+').',true);
@@ -1606,7 +1606,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=11;
+const SURUM=12;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

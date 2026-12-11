@@ -52,13 +52,17 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 #sim{width:100%}
 .small{font-size:12px;color:#777;margin:6px 0 0}
 .lbtn{border:1px solid #ccd;background:#fff;border-radius:9px;padding:9px 11px;font-size:14px;margin:4px 4px 0 0;color:#123}
-.wp{background:#fff;border:2px solid #999;border-radius:7px;padding:2px 7px;font-size:12px;font-weight:700;white-space:nowrap;color:#555;box-shadow:0 1px 4px rgba(0,0,0,.25);transform:translate(-50%,-115%)}
-.wp b{display:block;font-size:14px;color:#222}
-.wp.gec{border-color:var(--gr);color:var(--gr)}
-.wp.bur{border-color:var(--am);color:#8a5600;background:#fff4d6}
-.pin{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #999;transform:translate(-50%,-50%)}
-.pin.gec{background:var(--gr);border-color:#fff}
-.pin.bur{background:var(--am);border-color:#fff;box-shadow:0 0 0 5px rgba(224,154,0,.35)}
+.mk{position:relative;width:0;height:0}
+.mk i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #8a93a6;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.mk span{position:absolute;left:12px;top:-14px;display:inline-block;white-space:nowrap;background:rgba(255,255,255,.96);border-radius:8px;padding:3px 8px;font-size:12px;font-weight:600;color:#5a6275;box-shadow:0 1px 4px rgba(0,0,0,.25);line-height:1.3}
+.mk span b{font-size:14px;color:#1b2333;margin-left:4px}
+.mk.gec i{background:var(--gr);border-color:#fff}
+.mk.gec span{color:var(--gr)}
+.mk.bur i{background:var(--am);border-color:#fff;width:20px;height:20px;left:-10px;top:-10px;box-shadow:0 0 0 6px rgba(224,154,0,.3)}
+.mk.bur span{background:#fff4d6;color:#8a5600}
+.mk.sol span{left:auto;right:12px}
+.uzak .mk:not(.imp) span{display:none}
+.leaflet-container{font-family:inherit}
 #banner{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 62px);background:var(--nv);color:#fff;border-radius:14px;padding:12px 14px;z-index:2000;display:none;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 #banner p{margin:0 0 10px;font-size:14px;line-height:1.35}
 #banner div{display:flex;gap:8px}
@@ -179,10 +183,12 @@ if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)$('a2h
 
 // ---- Harita ----
 const map=L.map('map',{zoomControl:false}).setView([38.5,36],6);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+map.on('zoomend',()=>map.getContainer().classList.toggle('uzak',map.getZoom()<9));
 L.control.zoom({position:'topright'}).addTo(map);
-const lyRem=L.polyline([],{color:'#c8141c',weight:6,opacity:.9}).addTo(map);
-const lyPas=L.polyline([],{color:'#1e8a42',weight:7,opacity:.95}).addTo(map);
+const lyCase=L.polyline([],{color:'#fff',weight:11,opacity:.9,lineJoin:'round'}).addTo(map);
+const lyRem=L.polyline([],{color:'#d81b24',weight:6,opacity:.95,lineJoin:'round'}).addTo(map);
+const lyPas=L.polyline([],{color:'#1e8a42',weight:7,opacity:1,lineJoin:'round'}).addTo(map);
 const busIcon=L.divIcon({className:'',html:'<svg width="40" height="30" viewBox="0 0 40 30" style="transform:translate(-50%,-90%);filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))"><rect x="2" y="2" width="36" height="20" rx="4" fill="#12234b" stroke="#fff" stroke-width="2"/><rect x="6" y="6" width="6" height="6" fill="#fff"/><rect x="14" y="6" width="6" height="6" fill="#fff"/><rect x="22" y="6" width="6" height="6" fill="#fff"/><rect x="30" y="6" width="5" height="6" fill="#fff"/><circle cx="11" cy="23" r="4" fill="#111" stroke="#fff" stroke-width="1.5"/><circle cx="29" cy="23" r="4" fill="#111" stroke="#fff" stroke-width="1.5"/></svg>',iconSize:[0,0]});
 const bus=L.marker([0,0],{icon:busIcon,zIndexOffset:1000});
 let pins=[],labels=[];
@@ -231,9 +237,9 @@ function setupYon(){
   let lp=0;WPD=ORD.map(pi=>{const d=Math.max(project([+PTS[pi][4],+PTS[pi][5]]).d,lp);lp=d;return d});
   WPD[0]=0;WPD[last()]=CUM[CUM.length-1];
   loadProg();
-  pins.concat(labels).forEach(m=>map.removeLayer(m));
-  pins=ORD.map((pi,k)=>{const m=L.marker([+PTS[pi][4],+PTS[pi][5]],{icon:L.divIcon({className:'',html:'<div class="pin"></div>',iconSize:[0,0]}),zIndexOffset:400}).addTo(map);m.on('click',()=>manuel(k));return m});
-  labels=ORD.map((pi,k)=>{const m=L.marker([+PTS[pi][4],+PTS[pi][5]],{icon:L.divIcon({className:'',html:'',iconSize:[0,0]}),zIndexOffset:500}).addTo(map);m.on('click',()=>manuel(k));return m});
+  pins.forEach(m=>map.removeLayer(m));
+  pins=ORD.map((pi,k)=>{const m=L.marker([+PTS[pi][4],+PTS[pi][5]],{icon:L.divIcon({className:'',html:'',iconSize:[0,0]}),zIndexOffset:400}).addTo(map);m.on('click',()=>manuel(k));return m});
+  map.getContainer().classList.toggle('uzak',map.getZoom()<9);
   $('yG').classList.toggle('on',yon==='G');$('yD').classList.toggle('on',yon==='D');
   $('sim').max=Math.round(CUM[CUM.length-1]/100);
   $('rInfo').textContent='Güzergah: '+km(CUM[CUM.length-1])+(ROUTE.src==='düz'?' (yol verisi alınamadı, noktalar düz çizgiyle birleştirildi)':' (karayolu güzergahı)');
@@ -293,10 +299,14 @@ function render(fit){
   lyPas.setLatLngs(R.slice(0,i+1).concat([here]));lyRem.setLatLngs([here].concat(R.slice(i+1)));
   const pos=lastFix&&!offRoute?lastFix:here;
   if(prog>0||lastFix){bus.setLatLng(pos);if(!map.hasLayer(bus))bus.addTo(map)}
+  const nx=nextIdx();
   ORD.forEach((pi,k)=>{const s=st(k);
-    pins[k].setIcon(L.divIcon({className:'',html:'<div class="pin '+s+'"></div>',iconSize:[0,0]}));
-    labels[k].setIcon(L.divIcon({className:'',html:'<div class="wp '+s+'">'+esc(kod(k))+(s==='gec'?' ✓':'')+'<b>'+esc(ad(k))+'</b></div>',iconSize:[0,0]}))});
-  if(fit)map.fitBounds(L.latLngBounds(R),{padding:[40,40]});
+    const imp=s==='bur'||k===nx||k===0||k===last();
+    pins[k].setIcon(L.divIcon({className:'',html:'<div class="mk '+s+(imp?' imp':'')+'"><i></i><span>'+esc(kod(k))+(s==='gec'?' ✓':'')+'<b>'+esc(ad(k))+'</b></span></div>',iconSize:[0,0]}));
+    pins[k].setZIndexOffset(s==='bur'?900:imp?600:400)});
+  lyCase.setLatLngs(R);
+  if(fit==='hepsi')map.fitBounds(L.latLngBounds(R),{padding:[30,30]});
+  else if(fit){const n=nextIdx(),b=L.latLngBounds([here,here]);if(n>=0)b.extend([+PTS[ORD[n]][4],+PTS[ORD[n]][5]]);if(lastFix)b.extend(lastFix);map.fitBounds(b,{padding:[60,60],maxZoom:11})}
   else if(follow&&(prog>0||lastFix))map.panTo(pos,{animate:true});
   const c=curIdx(),n=nextIdx(),bitti=total-prog<YAKIN&&prog>0;
   let d;
@@ -351,7 +361,7 @@ $('simOn').addEventListener('change',simToggle);
 // ---- Düğmeler ----
 $('bStart').onclick=startStop;$('bNot').onclick=notAc;
 $('bMenu').onclick=()=>$('more').classList.toggle('open');
-$('bFit').onclick=()=>{follow=false;$('bFollow').textContent='Otobüsü takip: Kapalı';render(true)};
+$('bFit').onclick=()=>{follow=false;$('bFollow').textContent='Otobüsü takip: Kapalı';render('hepsi')};
 $('bFollow').onclick=()=>{follow=!follow;$('bFollow').textContent='Otobüsü takip: '+(follow?'Açık':'Kapalı');render(false)};
 $('bReset').onclick=async()=>{if(!await onay((yon==='G'?'Gidiş':'Dönüş')+' ilerlemesi sıfırlansın mı?','Geçilen noktalar ve bilgi notu maddeleri silinir.'))return;
   prog=0;gecilen=new Set();EV=[];lastFix=null;lastFixT=null;saveProg();if(map.hasLayer(bus))map.removeLayer(bus);render(true)};

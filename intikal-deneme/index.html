@@ -157,6 +157,10 @@ body.ytAcik #altNav{display:none}body.altNavVar .ov .sheet{padding-bottom:calc(2
 .pfI{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid var(--ln);background:#121c30;color:#fff;font-size:16px}
 .pfForm label{display:block;font-size:13px;color:#9fb0c3;margin:8px 0 0;font-weight:700}.pfForm label i{font-weight:400;opacity:.8}.pfForm select,.pfForm input{display:block;width:100%;box-sizing:border-box;margin-top:4px;min-height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--ln);background:#121c30;color:#fff;font-size:16px}
 .pfIzg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pfOn{font-size:13px;margin:10px 0 0;line-height:1.45;color:#c3cfdc}.pfY{color:#5fe39a}.hsP{display:block;color:#9fb0c3;font-size:12px;margin-top:2px}.hsE.yn{background:rgba(212,176,106,.18);color:#d4b06a}
+.sbUst label,.sbKap{display:block;font-size:13px;color:#9fb0c3;font-weight:700;margin:6px 0}.sbUst input,.sbKap input,.sbK textarea,.sbB{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--ln);background:#121c30;color:#fff;font-size:16px;font-family:inherit}
+.sbK{border:1px solid var(--ln);border-radius:14px;padding:10px;margin:10px 0;background:rgba(255,255,255,.03)}.sbBas{display:flex;gap:6px;align-items:center}.sbB{margin-top:0;font-weight:800;letter-spacing:.3px}.sbBas button{flex:none;width:40px;height:44px;border-radius:10px;border:1px solid var(--ln);background:rgba(255,255,255,.05);color:#cfe3ff;font-size:16px}.sbBas .sl{color:#ff8a8a}
+.sbT{display:block;color:#8d99a6;font-size:11px;margin:6px 2px 0}.sbK textarea{min-height:60px;margin-top:6px}.sbAyri input{width:22px!important;height:22px;margin:0!important;flex:none}.sbAyri{display:flex!important;justify-content:flex-start!important;gap:8px;align-items:center;font-size:13px;color:#c3cfdc;margin-top:8px}.sbEkle{display:flex;gap:8px;flex-wrap:wrap}.sbEkle button{flex:1;min-height:44px;border-radius:10px;border:1px dashed #3cc4b5;background:none;color:#3cc4b5;font-weight:800}
+.sbSab{display:grid;gap:8px;margin:14px 0 6px}.sbSab .mbtn{width:100%}
 .msjAkis{max-height:50vh;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:6px 2px}
 .bal{max-width:84%;padding:8px 11px;border-radius:14px 14px 14px 4px;background:#1b2a44;color:#e8eefb;align-self:flex-start;font-size:15px;line-height:1.35;word-wrap:break-word;white-space:pre-wrap}
 .bal.ben{align-self:flex-end;background:#1d6fd8;border-radius:14px 14px 4px 14px}
@@ -749,10 +753,10 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 </div></div>
 
 <div class="ov" id="ovAyar"><div class="sheet">
-  <h2>Bilgi notu ayarları</h2>
+  <h2>Bilgi notu</h2><p class="small" style="margin-top:0">Bölüm başlıklarını ve içeriklerini siz yazın; sırasını oklarla değiştirin. Olay özeti maddeleri ve hava durumu otomatik eklenir.</p>
   <div id="ayarF"></div>
   <div class="f"><span>Yeni kurulum kodu (varsa yapıştırın)</span><textarea id="af_kod" placeholder="Kurulum kodu"></textarea></div>
-  <p class="small">Madde 1 içinde {saat} yazarsanız hareket saati otomatik yazılır. Olay tarihi boş bırakılırsa hareket anından otomatik oluşturulur.</p>
+  <p class="small" style="display:none">Madde 1 içinde {saat} yazarsanız hareket saati otomatik yazılır. Olay tarihi boş bırakılırsa hareket anından otomatik oluşturulur.</p>
   <div class="row"><button class="mbtn pri" id="aKaydet">Kaydet</button><button class="mbtn sec" id="aKapat">Kapat</button></div>
   <div class="row"><button class="mbtn sec" id="aKodPay">Kurulum linkini paylaş</button><button class="mbtn dan" id="aSil">Kurulumu kaldır</button></div>
 </div></div>
@@ -988,7 +992,7 @@ function N(){const n=(CFG&&CFG.n)||{};return n}
 function tnAl(){const v=store.get('it_tn2_'+yon);return v==null?(yon==='G'?3:0):v}
 function tnAyar(v){store.set('it_tn2_'+yon,Math.max(0,v));notYaz()}
 function siraliIT(){return IT.slice().sort((a,b)=>a.ts-b.ts)}
-function notMetni(){
+function notMetni(){if(typeof notMetniSb==='function')return notMetniSb();
   maddeTazele();
   const n=N(),G=yon==='G';
   const st0=EV.find(e=>e.k===0&&e.t==='gec');
@@ -2070,11 +2074,12 @@ function setYon(y){if(y===yon)return;yon=y;store.set('it_yon',y);lastFix=null;la
 $('yG').onclick=()=>setYon('G');$('yD').onclick=()=>setYon('D');
 
 const AF=[['oG','Olay (gidiş)'],['oD','Olay (dönüş)'],['y','Olay yeri'],['tG','Olay tarihi (gidiş)'],['tD','Olay tarihi (dönüş)'],['m1G','Madde 1 (gidiş)',1],['m1D','Madde 1 (dönüş)',1],['by','Konvoy beyanı',1],['kk','Konvoy komutanı',1],['ak','Araç komutanı',1]];
-$('bAyar').onclick=()=>{const n=N();$('ayarF').innerHTML=AF.map(([k,l,ta])=>'<div class="f"><span>'+l+'</span>'+(ta?'<textarea id="af_'+k+'"></textarea>':'<input id="af_'+k+'">')+'</div>').join('');
+$('bAyar').onclick=()=>{try{sbAc();return}catch(_){}const n=N();$('ayarF').innerHTML=AF.map(([k,l,ta])=>'<div class="f"><span>'+l+'</span>'+(ta?'<textarea id="af_'+k+'"></textarea>':'<input id="af_'+k+'">')+'</div>').join('');
   AF.forEach(([k])=>{$('af_'+k).value=n[k]||''});if(!n.kk&&(n.k||n.tel))$('af_kk').value=(n.k||'')+(n.tel?'\nTelefon: '+n.tel:'');$('af_kod').value='';$('ovAyar').classList.add('open')};
 $('aKaydet').onclick=()=>{const kod=$('af_kod').value.trim();
   if(kod){try{const c=kurulumOku(kod);CFG=c;store.set('it_cfg',CFG);['G','D'].forEach(y=>{const st=store.get('it_s_'+y);if(st){const t=(c.i&&c.i[y])||{};st.it=(t.m||[]).map((m,j)=>({id:'t'+j,ts:m.ts,txt:m.txt}));st.sil=(t.sil||[]).slice();(st.e||[]).forEach(e=>{})
       store.set('it_s_'+y,st)}});$('ovAyar').classList.remove('open');toast('Yeni kurulum yüklendi');basla();return}catch(e){toast('Kod geçersiz');return}}
+  if(SBD&&$('ayarF').querySelector('.sbK')){sbKaydet();store.set('it_cfg',CFG);$('ovAyar').classList.remove('open');toast('Bilgi notu kaydedildi');try{notYaz()}catch(_){}return}
   CFG.n=CFG.n||{};if(!CFG.n.kk&&(CFG.n.k||CFG.n.tel))CFG.n.kk=(CFG.n.k||'')+(CFG.n.tel?'\nTelefon: '+CFG.n.tel:'');
   AF.forEach(([k])=>{CFG.n[k]=$('af_'+k).value.trim()});store.set('it_cfg',CFG);$('ovAyar').classList.remove('open');toast('Kaydedildi')};
 $('aKapat').onclick=()=>$('ovAyar').classList.remove('open');
@@ -2622,7 +2627,56 @@ async function birlikKaydet(){const L=birlikCoz($('yonBirlik').value);if(!L.leng
   const j=await hesapIstek({islem:'ayarKaydet',c:h.c,oturum:store.get('it_oturum')||'',veri:{birlik:B}});if(j&&j.tamam){store.set('it_birlik',B);toast('Birlik yapısı kaydedildi')}else toast((j&&j.hata)||'Kaydedilemedi')}
 
 setTimeout(()=>{$('hsSek').querySelectorAll('button').forEach(b=>b.onclick=()=>hsModAyarla(b.dataset.k));$('pfKaydet').onclick=profilKaydet;$('pfSonra').onclick=()=>$('ovProfil').classList.remove('open');$('bProfil').onclick=()=>profilAc(false);$('yonBirlikK').onclick=birlikKaydet;birlikYukle()},0);setInterval(profilEksikKontrol,5000);setTimeout(()=>{$('hsPf').innerHTML=profilAlanHTML('hs');$('pfPf').innerHTML=profilAlanHTML('pf')},0);
-const SURUM=131;
+// ===== Bilgi notu şablonu (bölümler ve başlıklar kullanıcıdan) =====
+const SB_TIP={metin:'Yazı',olay:'Olay (tamamlayıcı not numarası eklenir)',ozet:'Olay özeti (otomatik maddeler)',hava:'Hava ve yol durumu (otomatik)'};
+function sbVarsayilan(n){n=n||{};return {ac:'Komutanım,',kapanis:'Arz ederim.',tG:n.tG||'',tD:n.tD||'',bl:[
+  {id:'olay',tip:'olay',b:'OLAY',g:n.oG||'',d:n.oD||'',ayri:!!(n.oD&&n.oD!==n.oG)},
+  {id:'yer',tip:'metin',b:'OLAY YERİ',g:n.y||''},
+  {id:'ozet',tip:'ozet',b:'OLAY ÖZETİ',g:n.m1G||'',d:n.m1D||'',ayri:true},
+  {id:'by',tip:'metin',b:'Konvoy Beyanı',g:n.by||''},
+  {id:'hava',tip:'hava',b:'Hava Durumu',g:'Gerekli intikal emniyet tedbirleri alınmış olup intikale devam edilmektedir.'},
+  {id:'kk',tip:'metin',b:'Konvoy Komutanı',g:n.kk||((n.k||'')+(n.tel?'\nTelefon: '+n.tel:''))},
+  {id:'ak',tip:'metin',b:'Araç Komutanı',g:n.ak||''}]}}
+function sablon(){return (CFG&&CFG.sb)||sbVarsayilan(N())}
+const sbIc=(x,G)=>((!G&&x.ayri?x.d:x.g)||'').trim();
+// Eski alanlarla uyum: diğer özellikler (plaka, olay tarihi, madde 1) N() üzerinden okumaya devam eder
+function sbNYaz(sb){CFG.n=CFG.n||{};const n=CFG.n,b=id=>sb.bl.find(x=>x.id===id);n.tG=sb.tG||'';n.tD=sb.tD||'';
+  const o=b('olay');n.oG=o?o.g:'';n.oD=o?(o.ayri?o.d:o.g):'';const y=b('yer');n.y=y?y.g:'';const z=b('ozet');n.m1G=z?z.g:'';n.m1D=z?(z.ayri?z.d:z.g):'';
+  ['by','kk','ak'].forEach(k=>{const x=b(k);n[k]=x?x.g:''})}
+function notMetniSb(){maddeTazele();const sb=sablon(),G=yon==='G',st0=EV.find(e=>e.k===0&&e.t==='gec'),tn=tnAl();
+  let s=(sb.ac||'').trim();const ek=t=>{s+=(s?'\n\n':'')+t};
+  sb.bl.forEach(x=>{const ic=sbIc(x,G),bs=(x.b||'').trim();
+    if(x.tip==='ozet'){let m1=ic.replace(/\{saat\}/g,st0?saatEk(st0.ts):'....');let t=(bs?bs+';\n':'')+'1. '+m1;siraliIT().forEach((it,i)=>{t+='\n\n'+(i+2)+'. '+it.txt});ek(t);return}
+    if(x.tip==='hava'){const h=HAVA&&HAVA.l[0];let t=(bs||'Hava Durumu')+'; '+(h?(h.desc||WMO[h.c]||'–')+', '+Math.round(h.t)+'°C':'')+'\nYağış: '+(h?yagisYaz(h):'')+'\nGörüş Mesafesi: '+(h?gorusYaz(h.g):'')+'\nYol durumu: '+(h?yolDurumu(h):'');if(ic)t+='\n\n'+ic;ek(t);return}
+    if(x.tip==='olay'){ek((bs?bs+';\n':'')+ic+(tn>=1?'\n(Tamamlayıcı Not-'+tn+')':''));return}
+    if(!ic&&bs)return;ek(bs?bs+';\n'+ic:ic)});
+  if((sb.kapanis||'').trim())ek(sb.kapanis.trim());return s}
+// --- düzenleyici ---
+let SBD=null;
+function sbAc(){SBD=JSON.parse(JSON.stringify(sablon()));sbCiz();$('ovAyar').classList.add('open')}
+function sbCiz(){const el=$('ayarF');const ta=(k,v,ph)=>'<textarea data-k="'+k+'" placeholder="'+esc(ph||'')+'">'+esc(v||'')+'</textarea>';
+  el.innerHTML='<div class="sbUst"><label>Açılış<input data-k="ac" value="'+esc(SBD.ac||'')+'" placeholder="Komutanım,"></label>'+
+   '<div class="pfIzg"><label>Olay tarihi (gidiş)<input data-k="tG" value="'+esc(SBD.tG||'')+'" placeholder="boşsa otomatik"></label><label>Olay tarihi (dönüş)<input data-k="tD" value="'+esc(SBD.tD||'')+'" placeholder="boşsa otomatik"></label></div></div>'+
+   SBD.bl.map((x,i)=>'<div class="sbK" data-i="'+i+'"><div class="sbBas"><input class="sbB" data-k="b" value="'+esc(x.b||'')+'" placeholder="Bölüm başlığı (örn. OLAY YERİ)"><button data-a="yuk" aria-label="Yukarı">↑</button><button data-a="asa" aria-label="Aşağı">↓</button><button data-a="sil" class="sl" aria-label="Sil">✕</button></div>'+
+     '<small class="sbT">'+esc(SB_TIP[x.tip]||'Yazı')+'</small>'+
+     (x.tip==='hava'?'<small class="sbT">Hava, yağış, görüş ve yol durumu otomatik yazılır. Altına eklenecek cümle:</small>':'')+
+     ta('g',x.g,x.tip==='ozet'?'Madde 1 (gidiş) – {saat} hareket saatine dönüşür':x.tip==='hava'?'':'İçerik'+(x.ayri?' (gidiş)':''))+
+     (x.ayri?ta('d',x.d,x.tip==='ozet'?'Madde 1 (dönüş)':'İçerik (dönüş)'):'')+
+     (x.tip!=='hava'?'<label class="sbAyri"><input type="checkbox" data-k="ayri"'+(x.ayri?' checked':'')+'> Dönüşte farklı yazılsın</label>':'')+'</div>').join('')+
+   '<div class="sbEkle"><button data-ek="metin">+ Bölüm ekle</button>'+(SBD.bl.some(x=>x.tip==='hava')?'':'<button data-ek="hava">+ Hava durumu</button>')+(SBD.bl.some(x=>x.tip==='ozet')?'':'<button data-ek="ozet">+ Olay özeti</button>')+'</div>'+
+   '<label class="sbKap">Kapanış<input data-k="kapanis" value="'+esc(SBD.kapanis||'')+'" placeholder="Arz ederim."></label>'+
+   '<div class="sbSab"><button class="mbtn sec" id="sbSabKay">💾 Bu biçimi şablon olarak sakla</button><button class="mbtn sec" id="sbBos">📄 Yeni intikal: kayıtlı şablonla boş başlat</button></div>';
+  el.querySelectorAll('.sbUst [data-k],.sbKap [data-k]').forEach(e_=>e_.oninput=()=>{SBD[e_.dataset.k]=e_.value});
+  el.querySelectorAll('.sbK').forEach(kt=>{const x=SBD.bl[+kt.dataset.i];
+    kt.querySelectorAll('[data-k]').forEach(e_=>{if(e_.type==='checkbox')e_.onchange=()=>{x.ayri=e_.checked;if(x.ayri&&!x.d)x.d=x.g;sbCiz()};else e_.oninput=()=>{x[e_.dataset.k]=e_.value;if(e_.tagName==='TEXTAREA')boyla(e_)}});
+    kt.querySelectorAll('textarea').forEach(boyla);
+    kt.querySelectorAll('button[data-a]').forEach(b=>b.onclick=()=>{const i=+kt.dataset.i,a=b.dataset.a;if(a==='sil'){if(!confirm('"'+(x.b||'Bölüm')+'" silinsin mi?'))return;SBD.bl.splice(i,1)}else{const j=a==='yuk'?i-1:i+1;if(j<0||j>=SBD.bl.length)return;[SBD.bl[i],SBD.bl[j]]=[SBD.bl[j],SBD.bl[i]]}sbCiz()})});
+  el.querySelectorAll('[data-ek]').forEach(b=>b.onclick=()=>{const t=b.dataset.ek;SBD.bl.push({id:'b'+Date.now().toString(36),tip:t,b:t==='hava'?'Hava Durumu':t==='ozet'?'OLAY ÖZETİ':'',g:''});sbCiz();const L=el.querySelectorAll('.sbB');L[L.length-1]&&L[L.length-1].focus()});
+  $('sbSabKay').onclick=()=>{const bos=sbBosalt(SBD);store.set('it_notSablon',bos);toast('Biçim şablon olarak saklandı ('+bos.bl.length+' bölüm). Sonraki intikallerde "boş başlat" ile kullanılır.')};
+  $('sbBos').onclick=()=>{const k=store.get('it_notSablon');if(!k){toast('Önce "Bu biçimi şablon olarak sakla"ya basın');return}if(!confirm('Bölüm başlıkları korunur, tüm içerikler boşaltılır. Devam edilsin mi?'))return;SBD=JSON.parse(JSON.stringify(k));sbCiz();toast('Boş şablon açıldı. İçerikleri doldurup Kaydet’e basın.')}}
+function sbBosalt(sb){const o=JSON.parse(JSON.stringify(sb));o.tG='';o.tD='';o.bl.forEach(x=>{if(x.tip==='hava')return;x.g='';x.d=''});return o}
+function sbKaydet(){CFG.sb=JSON.parse(JSON.stringify(SBD));CFG.sb.bl=CFG.sb.bl.filter(x=>(x.b||'').trim()||(x.g||'').trim()||x.tip!=='metin');sbNYaz(CFG.sb)}
+const SURUM=132;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

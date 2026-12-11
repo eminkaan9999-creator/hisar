@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Hisar İntikal">
-<meta name="theme-color" content="#0a1428">
+<meta name="theme-color" content="#080e1a">
 <link rel="manifest" href="manifest.webmanifest">
 <script>if(/^#[ka]=/.test(location.hash)){var m=document.querySelector('link[rel=manifest]');if(m)m.remove()}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -361,6 +361,51 @@ body.gg .gl{color:#ff9a9a}
 #panel{transition:max-height .25s}
 body.kucuk .gost,body.kucuk #yolBilgi,body.kucuk #hava,body.kucuk #bMolaVer,body.kucuk #kmt{display:none!important}
 body.kucuk #mapw{min-height:0}
+
+/* ---- koyu ve göz yormayan tema ---- */
+#map,.leaflet-container{background:#0b1220!important}
+:root{--cy:#5fb8c9;--ln:rgba(120,160,190,.18);--hud:#070c16;--hud2:#0b1220}
+html,body{background:#070c16}
+header{background:#080e1a;border-bottom:1px solid rgba(120,160,190,.12);box-shadow:none}
+header h1{color:#dfe6ef}header h1::before{box-shadow:none;animation:none;opacity:.8}
+header .s.ad{color:#7fa3b3}
+.seg{background:rgba(255,255,255,.06)}.seg button{color:#9fb0c4}.seg button.on{background:#1c2a3d;color:#e3eaf3}
+#hat{background:#080e1a;border-color:rgba(120,160,190,.12)}
+#hat .ray{background:#a8323a;opacity:.85}#hat .dolu{background:#3fa868;box-shadow:none}
+#hatDur i{border-color:#55607a;background:#c9d2de}#hatDur i.gec{background:#3fa868}
+#hatDur b,#hatSaat span{color:#8a9bb0}#hatSaat span.g{color:#5fbf86}#hatSaat span.t{color:#6f8096}
+#panel{background:#0a111d;border-top:1px solid rgba(120,160,190,.12);color:#d5dde8;box-shadow:0 -4px 18px rgba(0,0,0,.5)}
+#durum{color:#e3eaf3}#alt{color:#7f90a6}
+.gbuyuk{background:#0e1726;border-color:rgba(120,160,190,.16)}
+.gbuyuk b{color:#e8eef6;text-shadow:none}
+.gbuyuk .ilerle i{box-shadow:none}
+.gyan>div{background:#0e1726;border-color:rgba(120,160,190,.14)}.gyan b{color:#dfe6ef}
+.gl{color:#6f97a6}
+.hava{color:#8a9bb0}.hava b{color:#d5dde8}
+.yb{background:#0e1726;border-color:rgba(120,160,190,.14);color:#a9b7c8}.yb.r{background:rgba(200,60,70,.08);border-color:rgba(200,60,70,.3);color:#e0a0a6}
+.nokBtn{background:#0e1726;border-color:rgba(120,160,190,.16);color:#dfe6ef}.nokBtn small{color:#6f97a6}
+.nokBtn em,.nokBtn.cik em{background:#2f7d52!important;color:#e9f5ee!important}
+.nokBtn.yakin{animation:none;border-color:#b8913a;box-shadow:0 0 0 1px rgba(184,145,58,.35)}.nokBtn.yakin small{color:#c9a55a!important}
+.nokBtn.mola{border-color:#9c7d36}.nokBtn.mola small{color:#c9a55a!important}.nokBtn.mola em{background:#9c7d36!important;color:#140f05!important}
+.molaVer{background:transparent;border-color:rgba(201,165,90,.35);color:#c9a55a}
+#bStart{background:#2f7d52!important;color:#e9f5ee}#bStart.stop{background:#8f2f36!important}
+#bNot{background:#16243a!important;border:1px solid rgba(120,160,190,.16);color:#dfe6ef}
+#bIzle{background:#1f4c80!important;color:#dfe6ef}
+#bMenu{background:#0e1726!important;color:#8fb3c2}
+.btns button{box-shadow:none}
+.altlik{background:rgba(8,14,26,.82);border-color:rgba(120,160,190,.18);box-shadow:none}.altlik button{color:#8a9bb0}
+.altlik button.on{background:#1c2a3d;color:#e3eaf3;box-shadow:none}
+#mapw::before{opacity:.35}
+#mapw::after{background:radial-gradient(ellipse at center,transparent 55%,rgba(4,8,16,.55))}
+.leaflet-tile-pane{filter:brightness(.78) saturate(.85)}
+.koyu .leaflet-tile-pane{filter:brightness(.8) saturate(.85)}
+.mk span{text-shadow:0 0 3px #000,0 1px 3px #000}.mk span b{color:#e3eaf3!important}.mk span em{color:#7fa3b3}
+.mk.gec i{background:#3fa868;box-shadow:none}.mk.nx i{animation-duration:2.4s}
+.akis{opacity:.6}
+.bmk .ok path:nth-child(2){fill:#d9573a}.bmk .ok path:nth-child(3){fill:#a63a24}
+.sheet.menu,.sheet.trf{background:#0a111d}.mt{background:#0e1726;border-color:rgba(120,160,190,.14);color:#d5dde8}.mt svg{color:#6f97a6}
+.kmt{background:#0e1726;border-color:rgba(120,160,190,.14)}
+.ortala{background:rgba(8,14,26,.9);box-shadow:none}
 </style>
 </head>
 <body>
@@ -1284,7 +1329,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=64;
+const SURUM=65;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

@@ -1045,8 +1045,15 @@ function ortHiz(){const now=Date.now();const ev0=EV.find(e=>e.k===0&&e.t==='gec'
 const TR={y:null,l:[]};
 function izYukle(){if(TR.y===yon)return;TR.y=yon;TR.l=store.get('it_iz_'+yon)||[]}
 function izEkle(ll){if(!ll||!isFinite(ll[0]))return;izYukle();const L_=TR.l,s_=L_[L_.length-1];if(s_&&hav(s_,ll)<150)return;
-  if(s_&&hav(s_,ll)>30000){/* büyük sıçrama: çizgiyi kopar */}L_.push([+ll[0].toFixed(5),+ll[1].toFixed(5)]);if(L_.length>4000)TR.l=L_.filter((x,j)=>j%2===0||j>L_.length-500);
+  if(s_&&hav(s_,ll)>30000){/* büyük sıçrama: çizgiyi kopar */}L_.push([+ll[0].toFixed(5),+ll[1].toFixed(5),lastFixT||Date.now()]);if(L_.length>4000)TR.l=L_.filter((x,j)=>j%2===0||j>L_.length-500);
   if(L_.length%5===0)store.set('it_iz_'+yon,TR.l)}
+// Şehir içinde kalan nokta: iz noktaya 12 km'den fazla yaklaşmamış olsa bile, otobüs noktayı geride bıraktıysa geçildi say
+function izdenGecis(){if(watchId==null||!lastFix||yolMola()||!R.length)return;izYukle();const son=R[R.length-1];
+  for(let k=1;k<last();k++){if(gecilen.has(k))continue;const pk=pointAt(WPD[k]),pd=[+PTS[ORD[k]][4],+PTS[ORD[k]][5]];
+    let bd=1e12,bt=null;TR.l.forEach(t=>{const d=Math.min(hav(t,pk),hav(t,pd));if(d<bd){bd=d;bt=t[2]}});
+    if(bd<12000&&hav(lastFix,son)<Math.min(hav(pk,son),hav(pd,son))-4000){for(let x=1;x<=k;x++)if(!gecilen.has(x)){gecilen.add(x);logEv(x,'gec',x===k&&bt?bt:(lastFixT||Date.now()))}
+      prog=Math.max(prog,WPD[k]+YAKIN+1);saveProg();render(false);yayinla(true)}
+    break}}
 function cizgiler(i,here){izYukle();const bp=lastFix&&!offRoute?lastFix:here;let pa,re;
   if(TR.l.length>=2){const r0=project(TR.l[0]);pa=R.slice(0,idxAt(r0.d)+1).concat(TR.l,[bp])}else pa=R.slice(0,i+1).concat([here]);
   if(KC.geo&&KC.geo.length>1&&Date.now()-KC.t<20*60000){let bj=0,bd=1e12;for(let j=0;j<KC.geo.length;j++){const d=hav(bp,KC.geo[j]);if(d<bd){bd=d;bj=j}}
@@ -1439,7 +1446,7 @@ function onFix(p){
   ILK=false;
   if(!molada&&!offRoute){const Z=CS.hizIz=CS.hizIz||[];Z.push({t:lastFixT||Date.now(),p:prog});while(Z.length>2&&Z[Z.length-1].t-Z[0].t>30*60000)Z.shift()}
   if(molada)CS.hizIz=[];
-  if(!molada)izEkle(ll);setTimeout(gpsDurum,0);if(KC.d==null)setTimeout(kalanCanliGetir,500);
+  if(!molada){izEkle(ll);izdenGecis()}setTimeout(gpsDurum,0);if(KC.d==null)setTimeout(kalanCanliGetir,500);
   updateFromProg();if(!offRoute){CS.onceki={p:prog,t:lastFixT||Date.now()};store.set('it_son_'+yon,CS.onceki)}render(false);yayinla(false);
 }
 function onErr(e){$('gps').className='dot off';if(e.code===3){gpsDurum();return}toast(e.code===1?'Konum izni yok: Ayarlar > Gizlilik > Konum Servisleri > Safari':'Konum alınamadı, tekrar deneniyor')}
@@ -1514,7 +1521,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=84;
+const SURUM=85;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

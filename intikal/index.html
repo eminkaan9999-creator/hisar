@@ -1984,11 +1984,11 @@ setInterval(()=>{try{if(true||watchId==null||yolMola()){CS.disT=0;return}
 setTimeout(async()=>{if(Date.now()>Date.UTC(2026,11,13,6,0))return;try{if(store.get('it_kuluGeri160'))throw 0;const i=PTS.findIndex(p=>/kulu/i.test(String(p[2])));if(i<0)throw 0;const K=[39.095,33.08];store.set('it_kuluGeri160',1);
   if(hav([+PTS[i][4],+PTS[i][5]],K)>3000){const P=PTS.map((p,j)=>{const q=p.slice();q._id=j;return q});P[i][4]=K[0];P[i][5]=K[1];P[i]._yeniKonum=1;await dzKaydet(P);toast('YKN-8 Kulu güzergaha geri alındı')}}catch(_){}
   // varış: Kara Kuvvetleri Tatbikat Merkezi Komutanlığı (Şereflikoçhisar) – açık adresten haritada bulunur
-  try{if(store.get('it_tmVaris160'))throw 0;const j=PTS.findIndex(p=>/şereflikoç|sereflikoc/i.test(String(p[2])));if(j<0)return;const S0=[38.9394,33.5386];
+  try{if(store.get('it_tmVaris160'))throw 0;const j=PTS.findIndex(p=>/şereflikoç|sereflikoc/i.test(String(p[2])));if(j<0)throw 0;const S0=[38.9394,33.5386];
     for(const q of ['Kara Kuvvetleri Tatbikat Merkezi Komutanlığı Şereflikoçhisar','Şehit Yüzbaşı Ramiz Turan Kışlası','Tatbikat Merkezi, Şereflikoçhisar']){
       const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=3&countrycodes=tr&accept-language=tr&q='+encodeURIComponent(q));const L_=await r.json();
       const x=(L_||[]).map(z=>[+z.lat,+z.lon]).find(ll=>hav(ll,S0)<40000);
-      if(x){store.set('it_tmVaris160',1);if(hav([+PTS[j][4],+PTS[j][5]],x)<300)return;const P=PTS.map((p,k)=>{const q2=p.slice();q2._id=k;return q2});P[j][4]=+x[0].toFixed(5);P[j][5]=+x[1].toFixed(5);P[j]._yeniKonum=1;await dzKaydet(P);toast('Varış noktası: K.K. Tatbikat Merkezi Komutanlığı');return}}
+      if(x){store.set('it_tmVaris160',1);if(hav([+PTS[j][4],+PTS[j][5]],x)<300)break;const P=PTS.map((p,k)=>{const q2=p.slice();q2._id=k;return q2});P[j][4]=+x[0].toFixed(5);P[j][5]=+x[1].toFixed(5);P[j]._yeniKonum=1;await dzKaydet(P);toast('Varış noktası: K.K. Tatbikat Merkezi Komutanlığı');break}}
   }catch(_){}
   // YKN-8 Kulu kontrol noktası: Niğde'den varışa giden yol üzerinde, varıştan ÖNCE (önce Kulu, sonra varış)
   try{if(store.get('it_kuluYol162'))return;const i=PTS.findIndex(p=>/kulu/i.test(String(p[2]))),j=PTS.findIndex(p=>/şereflikoç|sereflikoc/i.test(String(p[2]))),m=PTS.findIndex(p=>/niğde|nigde/i.test(String(p[2])));if(i<0||j<0||m<0)return;
@@ -3186,7 +3186,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=161;
+const SURUM=162;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

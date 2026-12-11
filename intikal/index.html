@@ -986,8 +986,8 @@ const nm=k=>kod(k)+' '+ad(k)+(bir(k)?' ('+bir(k)+')':'');
 
 function duzBacak(a,b){const o=[],n=Math.max(2,Math.round(hav(a,b)/2000));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);return o}
 async function getRoute(){
-  // Kulu güzergah dışı bir kontrol noktası: yol Aksaray üzerinden doğrudan Şereflikoçhisar'a çizilir
-  const P=PTS.filter((p,i)=>i===0||i===PTS.length-1||!/kulu/i.test(p[2]||'')).map(p=>[+p[4],+p[5]]);
+  // güzergah tüm kontrol noktalarından sırayla geçer (önce Kulu, sonra Şereflikoçhisar)
+  const P=PTS.map(p=>[+p[4],+p[5]]);
   const key='it_r3_'+P.map(p=>p[0].toFixed(4)+','+p[1].toFixed(4)).join(';');
   const c=store.get(key);if(c&&c.G&&c.G.length>20)return c;
   const G=[];let duz=0;
@@ -3204,7 +3204,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=164;
+const SURUM=165;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

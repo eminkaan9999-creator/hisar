@@ -620,7 +620,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   </header>
   <div id="hat"><div id="hatHava"></div><div id="hatSaat"></div><div class="ray"><div class="dolu" id="hatDolu"></div></div><div id="hatDur"></div><div class="hbus" id="hatBus"><svg viewBox="0 0 64 36" width="30" height="17" aria-hidden="true"><rect x="2" y="3" width="58" height="25" rx="6" fill="#12234b"/><rect x="2" y="3" width="58" height="7" rx="4" fill="#1d3a7a"/><rect x="7" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="18" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="29" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="40" y="11" width="6" height="14" rx="1.5" fill="#9cc3f5"/><path d="M49 11h7a3 3 0 0 1 3 3v6h-10z" fill="#cfe3ff"/><rect x="2" y="21" width="58" height="3" fill="#ffc94a"/><circle cx="58" cy="23" r="1.8" fill="#fff6c8"/><circle cx="15" cy="29" r="5" fill="#1b1f27"/><circle cx="15" cy="29" r="2" fill="#c9ced8"/><circle cx="48" cy="29" r="5" fill="#1b1f27"/><circle cx="48" cy="29" r="2" fill="#c9ced8"/></svg></div></div>
   <div id="mapw"><div id="map"></div><div class="altlik" id="altlik"><button data-a="uydu">Uydu</button><button data-a="harita">Harita</button><button data-a="gece">Gece</button></div><div class="ufuk"></div><button id="bOrtala" class="ortala" hidden><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2l7 18-7-4-7 4z" fill="currentColor"/></svg><span>Otobüse dön</span></button></div>
-  <div id="panel"><div id="durSerit" hidden></div><div id="hizTab" class="hizTab" hidden></div>
+  <div id="panel"><div id="durSerit" hidden></div><div id="hizTab" class="hizTab" hidden style="display:none!important"></div>
     <div class="tutamak" id="tutamak" aria-label="Paneli büyüt/küçült"><i></i></div>
     <div class="status"><div id="gps" class="dot"></div>
       <div style="flex:1;min-width:0"><div id="durum">Kurulum bekleniyor</div><div id="alt"></div></div><span id="gpsDur" class="gpsDur" hidden></span></div>
@@ -1731,7 +1731,7 @@ async function msjOku(){if(MS.yuk)return;MS.yuk=true;try{const k=await pushKimli
   for(const x of X||[]){try{const o=await coz(x.veri);if(!o||!o.id)continue;
     if(o.oz&&o.to){const ben=o.kim&&o.kim.c===benC,bana=o.to.c===benC;if(!ben&&!bana)continue;const karsi=ben?o.to.pub:o.kim&&o.kim.pub;if(!karsi)continue;
       try{o.txt=await ozelCoz(karsi,o.oz);o.ozel=1}catch(_){continue}}
-    if(o.txt||o.foto||o.kf)L_.push(o)}catch(_){}}
+    if(o.txt&&/^⚠️ HIZ SINIRI AŞIMI/.test(o.txt))continue;if(o.txt||o.foto||o.kf)L_.push(o)}catch(_){}}
   // eski sürümden kalan tek mesaj/cevap da akışta görünsün
   try{const m=await satirOku('m');if(m&&m.id&&!m.yeni&&m.txt)L_.push({id:'L'+m.id,txt:m.txt,t:m.t,kim:m.kim||null,rol:'k'});const a=await satirOku('a');if(a&&a.id&&a.cvp)L_.push({id:'A'+a.id+'_'+a.t,txt:a.cvp,t:a.t,kim:null,rol:'v'})}catch(_){}
   {const g=msjGizli();for(let i=L_.length-1;i>=0;i--)if(L_[i].t<=g.t||g.ids.includes(L_[i].id))L_.splice(i,1)}
@@ -2882,12 +2882,7 @@ function hizSinifSec(){const T=hizTablo(),k=kurallar();const L_=Object.keys(T);c
    '<div class="hzL">'+L_.map(x=>'<button data-s="'+esc(x)+'" class="'+(x===s?'on':'')+'"><b>'+esc(x)+'</b><span>'+T[x].join(' / ')+'</span></button>').join('')+'</div><p class="small">'+esc((k&&k.hiz&&k.hiz.sutun||YOL_AD).join(' / '))+' (km/s).'+(k&&k.hiz&&k.hiz.not?' '+esc(k.hiz.not):'')+'</p>'+(k?'':'<p class="small" style="color:#e2a63b">Askeri konvoy hız sınırları için kurucunun kural dosyasını yüklemesi gerekir (Yönetim → Kontrol formları).</p>')+'</div>';
   o.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{store.set('it_hizSinif',b.dataset.s);o.classList.remove('open');hizCiz();toast('Araç sınıfı: '+b.dataset.s)});o.classList.add('open')}
 function kuralTick(){try{const aktif=watchId!=null||(typeof AR!=='undefined'&&AR.w!=null);if(!aktif)return;const ll=watchId!=null?lastFix:AR.ll,spms=(watchId!=null?speed:AR.sp)||0,sp=spms*3.6;if(!ll)return;
-  if(sp>8)yolTipiGuncelle(ll);hizCiz();const h=hizSiniri(),pl=kendiPlaka();
-  // hız aşımı
-  if(h&&sp>h.v+3){if(!KRL.asT)KRL.asT=Date.now();const sure=(Date.now()-KRL.asT)/1000;
-    if(sure>20&&Date.now()-KRL.asSon>3*60000){KRL.asSon=Date.now();soyle('Dikkat. Hız sınırı '+h.v+'. Hızınız '+Math.round(sp)+'. Hızınızı düşürün.');toast('⚠️ Hız sınırı '+h.v+' km/s ('+h.yol+') · hızınız '+Math.round(sp))}
-    if(sure>120&&sp>h.v+5&&Date.now()-KRL.asMsj>15*60000&&hesapVar()){KRL.asMsj=Date.now();msjGonder('⚠️ HIZ SINIRI AŞIMI – '+pl+' · '+Math.round(sp)+' km/s (sınır '+h.v+', '+h.yol+', '+h.sinif+') · '+(typeof durYerYaz==='function'?durYerYaz():''),'');pushHedef('⚠️ '+pl+' hız sınırını aşıyor: '+Math.round(sp)+' km/s (sınır '+h.v+')',{yonetici:1},'HİSAR – Hız uyarısı')}}
-  else KRL.asT=0;
+  const pl=kendiPlaka();
   // sürüş süresi (devamlı ve 24 saatte toplam)
   const k=kurallar(),S=KRL.surus,now=Date.now();const dt=S.son?Math.min(60,(now-S.son)/1000):0;S.son=now;
   const molada=typeof yolMola==='function'&&yolMola();if(sp>8&&!molada){S.dev+=dt;S.dur0=0;S.top.push([now,dt]);}else{if(!S.dur0)S.dur0=now;if(now-S.dur0>15*60000||molada&&now-S.dur0>10*60000){S.dev=0;S.uy={}}}
@@ -3128,7 +3123,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=147;
+const SURUM=148;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

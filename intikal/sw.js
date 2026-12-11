@@ -39,7 +39,7 @@ self.addEventListener('fetch', e => {
   }
   if (r.mode === 'navigate' && u.startsWith(self.registration.scope)) {
     e.respondWith((async () => {
-      try { const res = await fetch(r); const c = await caches.open(APP_CACHE); c.put(self.registration.scope + 'index.html', res.clone()); return res; }
+      try { const res = await fetch(u, { cache: 'no-cache', credentials: 'same-origin' }); const c = await caches.open(APP_CACHE); c.put(self.registration.scope + 'index.html', res.clone()); return res; }
       catch (_) { const c = await caches.open(APP_CACHE); return (await c.match(self.registration.scope + 'index.html')) || new Response('Bağlantı yok', { status: 503 }); }
     })());
   }

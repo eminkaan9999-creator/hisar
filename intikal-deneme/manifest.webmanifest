@@ -1,6 +1,6 @@
 {
- "name": "HİSAR İntikal – Deneme",
- "short_name": "İntikal Deneme",
+ "name": "HİSAR – Yapay Zekâ Destekli İntikal Takip Sistemi",
+ "short_name": "Hisar İntikal",
  "description": "Konvoy güzergahını konumla takip eder, kontrol noktalarında bilgi notunu hazırlar.",
  "lang": "tr",
  "start_url": "./",
@@ -10,21 +10,8 @@
  "background_color": "#12234b",
  "theme_color": "#12234b",
  "icons": [
-  {
-   "src": "icon-192.png",
-   "sizes": "192x192",
-   "type": "image/png"
-  },
-  {
-   "src": "icon-512.png",
-   "sizes": "512x512",
-   "type": "image/png"
-  },
-  {
-   "src": "icon-maskable-512.png",
-   "sizes": "512x512",
-   "type": "image/png",
-   "purpose": "maskable"
-  }
+  {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+  {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+  {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
  ]
 }

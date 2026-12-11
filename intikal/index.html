@@ -1398,7 +1398,7 @@ function cizgiler(i,here){izYukle();const bp=lastFix&&!offRoute?lastFix:here;let
 // Canlı kalan yol: bulunulan konumdan varış noktasına gerçek karayolu mesafesi (Google ile aynı mantık)
 const KC={d:null,dur:null,p0:0,t:0,yuk:false};
 async function kalanCanliGetir(){if(KC.yuk||!lastFix||!R.length)return;if(Date.now()-KC.t<180000)return;KC.yuk=true;
-  try{const b=R[R.length-1];const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+lastFix[1]+','+lastFix[0]+';'+b[1]+','+b[0]+'?overview=simplified&geometries=geojson');const j=await r.json();
+  try{const b=R[R.length-1];let ara='';for(let k=0;k<last();k++){if(gecilen.has(k)||WPD[k]<prog-1000)continue;const q=PTS[ORD[k]];ara+=';'+(+q[5])+','+(+q[4])}const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+lastFix[1]+','+lastFix[0]+ara+';'+b[1]+','+b[0]+'?overview=simplified&geometries=geojson');const j=await r.json();
     if(j.routes&&j.routes[0]){KC.d=j.routes[0].distance;KC.dur=j.routes[0].duration;try{KC.geo=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]])}catch(_){KC.geo=null}KC.p0=prog;KC.t=Date.now();render(false);if(watchId!=null)yayinla(true)}}catch(e){}KC.yuk=false}
 setInterval(()=>{if((watchId!=null||CS.izle)&&!document.hidden)kalanCanliGetir()},20000);
 function kalanYol(total){if(watchId==null&&CS.izle&&CS.uzakKK&&Date.now()-CS.uzakKK.t<30*60000)return Math.max(0,CS.uzakKK.d-(prog-CS.uzakKK.p));if(KC.d!=null&&Date.now()-KC.t<20*60000)return Math.max(0,KC.d-(prog-KC.p0));return Math.max(0,total-prog)}
@@ -1973,12 +1973,15 @@ async function yolaTasi(oto){const h=noktaHedef();if(!h||!lastFix)return;const p
   const P=PTS.map((p,i)=>{const q=p.slice();q._id=i;return q});P[pi][4]=+ll[0].toFixed(5);P[pi][5]=+ll[1].toFixed(5);P[pi]._yeniKonum=1;await dzKaydet(P);offRoute=false;noktaDugme()}
 
 // güzergah dışındayken sıradaki noktayı otomatik olarak gidilen yola taşı
-setInterval(()=>{try{if(watchId==null||yolMola()){CS.disT=0;return}
+setInterval(()=>{try{if(true||watchId==null||yolMola()){CS.disT=0;return}
   const h=noktaHedef();if(!h||h.k===last()||!lastFix)return;const anah=yon+':'+ORD[h.k];
   // nokta, varış noktasına kalan karayolundan daha uzaktaysa gidilen yolun üzerinde değildir
   const pt=[+PTS[ORD[h.k]][4],+PTS[ORD[h.k]][5]],yolDisi=KC.d!=null&&Date.now()-KC.t<20*60000&&hav(lastFix,pt)>kalanYol(CUM[CUM.length-1])+5000;
   if(!(speed>5)||!(offRoute||yolDisi)){CS.disT=0;return}if(!CS.disT)CS.disT=Date.now();
   if(Date.now()-CS.disT>(yolDisi?30000:90000)&&CS.otoTasi!==anah&&!CS.tasiyor){CS.otoTasi=anah;CS.tasiyor=1;yolaTasi(true).finally(()=>{CS.tasiyor=0})}}catch(_){}},15000);
+
+setTimeout(()=>{try{const i=PTS.findIndex(p=>/kulu/i.test(String(p[2])));if(i<0)return;const K=[39.095,33.08];
+  if(hav([+PTS[i][4],+PTS[i][5]],K)>3000){const P=PTS.map((p,j)=>{const q=p.slice();q._id=j;return q});P[i][4]=K[0];P[i][5]=K[1];P[i]._yeniKonum=1;dzKaydet(P).then(()=>toast('YKN Kulu emirdeki yerine geri alındı'))}}catch(_){}},8000);
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#bYolaTasi')){e.preventDefault();yolaTasi()}});
 function noktaDugme(){try{const yb=$('bYolaTasi'),h_=noktaHedef();if(yb)yb.hidden=!(watchId!=null&&offRoute&&h_&&h_.k!==last()&&!yolMola());if(yb&&h_)yb.textContent='📍 '+kod(h_.k)+' '+ad(h_.k)+' noktasını bulunduğumuz yola taşı'}catch(_){}const b=$('bNokta'),mv=$('bMolaVer');if(watchId==null){b.hidden=true;mv.hidden=true;return}
   const ym=yolMola();if(ym){mv.hidden=true;b.hidden=false;b.classList.add('cik','mola');b.innerHTML='<span class="nb"><small>Moladasınız</small><strong>'+esc(yolMolaYer(ym))+'</strong></span><em>Mola bitti</em>';return}
@@ -3168,7 +3171,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=156;
+const SURUM=157;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

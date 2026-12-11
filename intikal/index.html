@@ -73,7 +73,8 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 .sheet h2{margin:0 0 10px;font-size:18px;color:var(--nv)}
 .sheet textarea,.sheet input{width:100%;font:16px/1.4 -apple-system,Roboto,sans-serif;border:1px solid #ccd;border-radius:10px;padding:10px}
 .sheet textarea{min-height:120px}
-#notTxt{min-height:46vh;font-size:15px}
+#notTxt{min-height:40vh;font-size:14px}
+.mi{display:flex;gap:6px;align-items:flex-start;margin-bottom:8px}.mi b{min-width:22px;padding-top:10px;color:#12234b}.mi textarea{min-height:64px;flex:1}.mi button{border:0;background:#fde8e8;color:#c8141c;border-radius:9px;width:40px;height:40px;font-size:20px;flex:none}
 .sheet .f{margin-bottom:10px}
 .sheet .f span{display:block;font-size:13px;color:#555;margin-bottom:4px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -125,16 +126,20 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 <div class="ov" id="ovNot"><div class="sheet">
   <h2>Bilgi Notu</h2>
   <img id="notImg" alt="Anlık intikal durumu" style="width:100%;border-radius:10px;border:1px solid #dde;margin-bottom:10px;display:block">
-  <textarea id="notTxt"></textarea>
-  <p class="small">Göndermeden önce metni düzenleyebilirsiniz. Her kontrol noktasında yeni madde otomatik eklenir.</p>
+  <div class="small" style="font-weight:700;color:#12234b;margin:4px 0 6px">OLAY ÖZETİ maddeleri</div>
+  <div id="mList"></div>
+  <div class="row"><button class="mbtn sec" id="mEkle">+ Madde ekle</button></div>
+  <p class="small">Kontrol noktaları geçildikçe yeni madde kendiliğinden eklenir. Maddelerin metnini düzeltebilir ya da silebilirsiniz.</p>
+  <details style="margin-top:8px"><summary class="small" style="font-weight:700;color:#12234b">Tam metni göster</summary><textarea id="notTxt" readonly style="margin-top:6px"></textarea></details>
   <div class="row"><button class="mbtn pri" id="nPaylas">Not + Görsel Paylaş</button></div>
   <div class="row"><button class="mbtn sec" id="nGorsel">Sadece görsel</button><button class="mbtn sec" id="nKopya">Metni kopyala</button></div>
-  <div class="row"><button class="mbtn dan" id="nSonSil">Son maddeyi sil</button><button class="mbtn sec" id="nKapat">Kapat</button></div>
+  <div class="row"><button class="mbtn sec" id="nKapat">Kapat</button></div>
 </div></div>
 
 <div class="ov" id="ovAyar"><div class="sheet">
   <h2>Bilgi notu ayarları</h2>
   <div id="ayarF"></div>
+  <div class="f"><span>Yeni kurulum kodu (varsa yapıştırın)</span><textarea id="af_kod" placeholder="Kurulum kodu"></textarea></div>
   <p class="small">Madde 1 içinde {saat} yazarsanız hareket saati otomatik yazılır. Olay tarihi boş bırakılırsa hareket anından otomatik oluşturulur.</p>
   <div class="row"><button class="mbtn pri" id="aKaydet">Kaydet</button><button class="mbtn sec" id="aKapat">Kapat</button></div>
   <div class="row"><button class="mbtn sec" id="aKodPay">Kurulum kodunu paylaş</button><button class="mbtn dan" id="aSil">Kurulumu kaldır</button></div>
@@ -206,10 +211,13 @@ let pins=[],labels=[];
 
 // ---- Durum ----
 let PTS=[],yon=store.get('it_yon')||'G',ROUTE=null,R=[],CUM=[],WPD=[],ORD=[];
+let IT=[],SIL=[];
 let prog=0,gecilen=new Set(),EV=[],lastFix=null,lastFixT=null,watchId=null,follow=true,offRoute=false,speed=null,wake=null,actx=null;
 const sk=()=>'it_s_'+yon;
-function loadProg(){const s=store.get(sk())||{};prog=s.p||0;gecilen=new Set(s.g||[]);EV=s.e||[]}
-function saveProg(){store.set(sk(),{p:prog,g:[...gecilen],e:EV})}
+function tohum(){const t=(CFG.i&&CFG.i[yon])||{};IT=(t.m||[]).map((m,j)=>({id:'t'+j,ts:m.ts,txt:m.txt}));SIL=(t.sil||[]).slice()}
+function loadProg(){const s=store.get(sk());if(!s){prog=0;gecilen=new Set();EV=[];tohum();return}prog=s.p||0;gecilen=new Set(s.g||[]);EV=s.e||[];
+  if(s.it){IT=s.it;SIL=s.sil||[]}else{tohum();EV.forEach(e=>itEkle(e))}}
+function saveProg(){store.set(sk(),{p:prog,g:[...gecilen],e:EV,it:IT,sil:SIL})}
 const last=()=>WPD.length-1;
 const kod=k=>yon==='G'?PTS[ORD[k]][0]:PTS[ORD[k]][1];
 const ad=k=>PTS[ORD[k]][2];
@@ -262,28 +270,45 @@ function nextIdx(){for(let k=0;k<WPD.length;k++)if(!gecilen.has(k)&&st(k)!=='bur
 function curIdx(){for(let k=0;k<WPD.length;k++)if(st(k)==='bur')return k;return -1}
 
 // ---- Bilgi notu ----
+const ONLAR=['','da','de','da','ta','de'],BIRLER=['','de','de','te','te','te','da','de','de','da'],SAATEK=['da','de','de','te','te','te','da','de','de','da','da','de','de','te','te','te','da','de','de','da','de','de','de','te'];
+function saatEk(ts){const d=new Date(ts),h=d.getHours(),m=d.getMinutes();let e;
+  if(m===0)e=SAATEK[h];else if(m%10)e=BIRLER[m%10];else e=ONLAR[m/10];return hm(ts)+'’'+e}
+function nm2(k){return kod(k)+' ('+ad(k)+(mola(k)&&bir(k)?' – '+bir(k):'')+')'}
 function evCumle(e){
-  const t='Saat '+hm(e.ts)+' itibarıyla '+nm(e.k);
-  if(e.t==='var')return e.k===last()?t+' yürüyüş bitiş noktasına ulaşılmış, intikal tamamlanmıştır.':t+' mola ve ikmal noktasına ulaşılmıştır.';
-  return mola(e.k)?t+' noktasından hareket edilmiştir.':t+' geçilmiştir.';
+  const z='saat '+saatEk(e.ts);
+  if(e.t==='var')return e.k===last()?nm2(e.k)+' '+z+' varılmış olup intikal tamamlanmıştır.':nm2(e.k)+' mola ve ikmal maksadıyla '+z+' giriş yapılmıştır.';
+  if(e.k===0)return nm2(0)+' '+z+' hareket edilmiştir.';
+  return mola(e.k)?nm2(e.k)+' '+z+' hareket edilmiştir.':nm2(e.k)+' '+z+' geçilmiştir.';
 }
+function itEkle(e){const key=e.k+e.t;if(e.k===0&&e.t==='gec')return false;if(SIL.includes(key)||IT.some(i=>i.key===key))return false;
+  IT.push({id:'a'+key+e.ts,ts:e.ts,txt:evCumle(e),key});return true}
 function logEv(k,t,ts){
   if(EV.some(e=>e.k===k&&e.t===t))return;
-  const e={k,t,ts:ts||Date.now()};EV.push(e);saveProg();
-  if(k===0&&t==='gec'){bildir(kod(0)+' '+ad(0)+' – intikal başladı. Bilgi notu hazır.');return}
-  bildir(evCumle(e));
+  const e={k,t,ts:ts||Date.now()};EV.push(e);const yeni=itEkle(e);saveProg();
+  if(k===0&&t==='gec'){bildir(kod(0)+' '+ad(0)+' – intikal başladı.');return}
+  if(yeni)bildir(evCumle(e));
 }
 function N(){const n=(CFG&&CFG.n)||{};return n}
+function siraliIT(){return IT.slice().sort((a,b)=>a.ts-b.ts)}
 function notMetni(){
   const n=N(),G=yon==='G';
   const st0=EV.find(e=>e.k===0&&e.t==='gec');
   const tarih=(G?n.tG:n.tD)||dtg(st0?st0.ts:Date.now());
-  let m1=(G?n.m1G:n.m1D)||'';m1=m1.replace(/\{saat\}/g,st0?hm(st0.ts):'....');
-  const evs=EV.filter(e=>!(e.k===0&&e.t==='gec')).slice().sort((a,b)=>a.ts-b.ts||WPD[a.k]-WPD[b.k]);
+  let m1=(G?n.m1G:n.m1D)||'';m1=m1.replace(/\{saat\}/g,st0?saatEk(st0.ts):'....');
   let s='Komutanım,\n\nOLAY;\n'+((G?n.oG:n.oD)||'')+'\n\nOLAY YERİ;\n'+(n.y||'')+'\n\nOLAY TARİHİ;\n'+tarih+'\n\nOLAY ÖZETİ;\n1. '+m1;
-  evs.forEach((e,i)=>{s+='\n'+(i+2)+'. '+evCumle(e)});
-  if(n.k||n.tel)s+='\n\nKonvoy Komutanı;\n'+(n.k||'')+(n.tel?'\nTelefon: '+n.tel:'');
+  siraliIT().forEach((it,i)=>{s+='\n\n'+(i+2)+'. '+it.txt});
+  const blok=(b,v)=>{if(v&&v.trim())s+='\n\n'+b+';\n'+v.trim()};
+  blok('Konvoy Beyanı',n.by);
+  blok('Konvoy Komutanı',n.kk||((n.k||'')+(n.tel?'\nTelefon: '+n.tel:'')));
+  blok('Araç Komutanı',n.ak);
   return s+'\n\nArz ederim.';
+}
+function mCiz(){
+  $('mList').innerHTML=siraliIT().map((it,i)=>'<div class="mi"><b>'+(i+2)+'.</b><textarea data-id="'+esc(it.id)+'"></textarea><button data-sil="'+esc(it.id)+'" aria-label="Sil">×</button></div>').join('')||'<p class="small">Henüz madde yok.</p>';
+  $('mList').querySelectorAll('textarea').forEach(t=>{const it=IT.find(x=>x.id===t.dataset.id);t.value=it.txt;
+    t.oninput=()=>{it.txt=t.value;saveProg();$('notTxt').value=notMetni()}});
+  $('mList').querySelectorAll('[data-sil]').forEach(bt=>bt.onclick=async()=>{const it=IT.find(x=>x.id===bt.dataset.sil);
+    if(!await onay('Madde silinsin mi?',it.txt))return;IT=IT.filter(x=>x!==it);if(it.key&&!SIL.includes(it.key))SIL.push(it.key);saveProg();mCiz();$('notTxt').value=notMetni()});
 }
 function bildir(t){
   $('bnTxt').textContent=t;$('banner').style.display='block';$('bNot').classList.add('yeni');
@@ -395,7 +420,7 @@ async function sadeceGorsel(){
   if(f&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
   toast('Görsele basılı tutup "Fotoğraflara Kaydet"i seçin');
 }
-function notAc(){$('banner').style.display='none';$('bNot').classList.remove('yeni');$('notTxt').value=notMetni();gorselHazirla();$('ovNot').classList.add('open')}
+function notAc(){$('banner').style.display='none';$('bNot').classList.remove('yeni');mCiz();$('notTxt').value=notMetni();gorselHazirla();$('ovNot').classList.add('open')}
 async function paylas(t){if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else kopyala(t)}
 async function kopyala(t){try{await navigator.clipboard.writeText(t);toast('Kopyalandı')}catch(e){$('notTxt').select();toast('Metni seçip kopyalayın')}}
 
@@ -461,7 +486,7 @@ async function startStop(){
 document.addEventListener('visibilitychange',async()=>{if(watchId!=null&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}});
 async function manuel(k){
   if(gecilen.has(k)){if(!await onay(nm(k),'"Geçildi" işareti kaldırılsın mı?'))return;
-    [...gecilen].forEach(x=>{if(x>=k)gecilen.delete(x)});EV=EV.filter(e=>e.k<k);prog=Math.min(prog,WPD[k]);}
+    [...gecilen].forEach(x=>{if(x>=k)gecilen.delete(x)});EV=EV.filter(e=>e.k<k);IT=IT.filter(i=>!i.key||parseInt(i.key)<k);prog=Math.min(prog,WPD[k]);}
   else{if(k===last()){if(!await onay(nm(k),'Bitiş noktasına ulaşıldı olarak işaretlensin mi?'))return;
       for(let x=0;x<k;x++)if(!gecilen.has(x)){gecilen.add(x);logEv(x,'gec')}prog=WPD[k];logEv(k,'var')}
     else{if(!await onay(nm(k),'Geçildi olarak işaretlensin mi? Saat şimdi olarak yazılır.'))return;
@@ -471,7 +496,7 @@ async function manuel(k){
 function simToggle(){const on=$('simOn').checked;$('sim').disabled=!on;
   if(on){if(watchId!=null)startStop();lastFix=null;lastFixT=null;offRoute=false;$('sim').value=Math.round(prog/100);toast('Deneme modu açık')}}
 $('sim').addEventListener('input',e=>{const v=+e.target.value*100;
-  if(v<prog){gecilen=new Set([...gecilen].filter(k=>WPD[k]+YAKIN<v));EV=EV.filter(x=>x.t==='gec'?gecilen.has(x.k):WPD[x.k]-YAKIN<=v)}
+  if(v<prog){gecilen=new Set([...gecilen].filter(k=>WPD[k]+YAKIN<v));EV=EV.filter(x=>x.t==='gec'?gecilen.has(x.k):WPD[x.k]-YAKIN<=v);IT=IT.filter(i=>!i.key||EV.some(e=>e.k+e.t===i.key))}
   prog=v;speed=null;updateFromProg();render(false)});
 $('simOn').addEventListener('change',simToggle);
 
@@ -481,25 +506,28 @@ $('bMenu').onclick=()=>$('more').classList.toggle('open');
 $('bFit').onclick=()=>{follow=false;$('bFollow').textContent='Otobüsü takip: Kapalı';render('hepsi')};
 $('bFollow').onclick=()=>{follow=!follow;$('bFollow').textContent='Otobüsü takip: '+(follow?'Açık':'Kapalı');render(false)};
 $('bReset').onclick=async()=>{if(!await onay((yon==='G'?'Gidiş':'Dönüş')+' ilerlemesi sıfırlansın mı?','Geçilen noktalar ve bilgi notu maddeleri silinir.'))return;
-  prog=0;gecilen=new Set();EV=[];lastFix=null;lastFixT=null;saveProg();if(map.hasLayer(bus))map.removeLayer(bus);render(true)};
+  prog=0;gecilen=new Set();EV=[];tohum();lastFix=null;lastFixT=null;saveProg();if(map.hasLayer(bus))map.removeLayer(bus);render(true)};
 $('bnGonder').onclick=notAc;$('bnKapat').onclick=()=>{$('banner').style.display='none'};
-$('nPaylas').onclick=()=>notGorselPaylas($('notTxt').value);$('nGorsel').onclick=sadeceGorsel;$('nKopya').onclick=()=>kopyala($('notTxt').value);
+$('nPaylas').onclick=()=>notGorselPaylas(notMetni());$('nGorsel').onclick=sadeceGorsel;$('nKopya').onclick=()=>kopyala(notMetni());
 $('nKapat').onclick=()=>$('ovNot').classList.remove('open');
-$('nSonSil').onclick=async()=>{const e=EV.filter(x=>!(x.k===0&&x.t==='gec')).sort((a,b)=>a.ts-b.ts).pop();if(!e)return;
-  if(!await onay('Son madde silinsin mi?',evCumle(e)))return;EV=EV.filter(x=>x!==e);saveProg();$('notTxt').value=notMetni()};
+$('mEkle').onclick=()=>{IT.push({id:'m'+Date.now(),ts:Date.now(),txt:'Saat '+saatEk(Date.now())+' '});saveProg();mCiz();const ts=$('mList').querySelectorAll('textarea');const t=ts[ts.length-1];if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}};
 function setYon(y){if(y===yon)return;yon=y;store.set('it_yon',y);lastFix=null;lastFixT=null;offRoute=false;setupYon()}
 $('yG').onclick=()=>setYon('G');$('yD').onclick=()=>setYon('D');
 
-const AF=[['oG','Olay (gidiş)'],['oD','Olay (dönüş)'],['y','Olay yeri'],['tG','Olay tarihi (gidiş)'],['tD','Olay tarihi (dönüş)'],['m1G','Madde 1 (gidiş)',1],['m1D','Madde 1 (dönüş)',1],['k','Konvoy komutanı'],['tel','Telefon']];
+const AF=[['oG','Olay (gidiş)'],['oD','Olay (dönüş)'],['y','Olay yeri'],['tG','Olay tarihi (gidiş)'],['tD','Olay tarihi (dönüş)'],['m1G','Madde 1 (gidiş)',1],['m1D','Madde 1 (dönüş)',1],['by','Konvoy beyanı',1],['kk','Konvoy komutanı',1],['ak','Araç komutanı',1]];
 $('bAyar').onclick=()=>{const n=N();$('ayarF').innerHTML=AF.map(([k,l,ta])=>'<div class="f"><span>'+l+'</span>'+(ta?'<textarea id="af_'+k+'"></textarea>':'<input id="af_'+k+'">')+'</div>').join('');
-  AF.forEach(([k])=>{$('af_'+k).value=n[k]||''});$('ovAyar').classList.add('open')};
-$('aKaydet').onclick=()=>{CFG.n=CFG.n||{};AF.forEach(([k])=>{CFG.n[k]=$('af_'+k).value.trim()});store.set('it_cfg',CFG);$('ovAyar').classList.remove('open');toast('Kaydedildi')};
+  AF.forEach(([k])=>{$('af_'+k).value=n[k]||''});if(!n.kk&&(n.k||n.tel))$('af_kk').value=(n.k||'')+(n.tel?'\nTelefon: '+n.tel:'');$('af_kod').value='';$('ovAyar').classList.add('open')};
+$('aKaydet').onclick=()=>{const kod=$('af_kod').value.trim();
+  if(kod){try{const c=kurulumOku(kod);CFG=c;store.set('it_cfg',CFG);['G','D'].forEach(y=>{const st=store.get('it_s_'+y);if(st){const t=(c.i&&c.i[y])||{};st.it=(t.m||[]).map((m,j)=>({id:'t'+j,ts:m.ts,txt:m.txt}));st.sil=(t.sil||[]).slice();(st.e||[]).forEach(e=>{})
+      store.set('it_s_'+y,st)}});$('ovAyar').classList.remove('open');toast('Yeni kurulum yüklendi');basla();return}catch(e){toast('Kod geçersiz');return}}
+  CFG.n=CFG.n||{};if(!CFG.n.kk&&(CFG.n.k||CFG.n.tel))CFG.n.kk=(CFG.n.k||'')+(CFG.n.tel?'\nTelefon: '+CFG.n.tel:'');
+  AF.forEach(([k])=>{CFG.n[k]=$('af_'+k).value.trim()});store.set('it_cfg',CFG);$('ovAyar').classList.remove('open');toast('Kaydedildi')};
 $('aKapat').onclick=()=>$('ovAyar').classList.remove('open');
 $('aKodPay').onclick=()=>paylas(enc(CFG));
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=8;
+const SURUM=9;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now()))}
 let sonBakis=0;

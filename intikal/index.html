@@ -539,8 +539,8 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   <div class="row" style="margin-top:12px"><button class="mbtn pri" id="hsGiris" style="background:#2f7d52">Giriş yap</button><button class="mbtn sec" id="hsKayit">Hesap oluştur</button></div>
   <p class="small" id="hsDur" style="font-weight:700;color:#c9a55a;min-height:18px"></p>
   <p class="small" style="opacity:.7">Şifre unutulursa geri alınamaz; aynı adla ikinci hesap açılamaz. Şifreniz sunucuya gönderilmez, yalnız ondan türetilen doğrulama bilgisi gider.</p></div></div>
-<div class="ov" id="ovMsj"><div class="sheet menu"><div class="mbas"><h2>Mesajlar</h2><button class="mx" id="msjKapat" aria-label="Kapat">✕</button></div>
-  <p class="small" style="margin:0 0 4px">Sizin mesajlarınız sağda (mavi), gelenler solda. 🔒 işaretli mesajları yalnız gönderen ve alıcı görür; "Herkes" seçilirse linke sahip tüm hesaplar görür. Gelen bir mesaja dokunursanız cevap o kişiye özel gider.</p>
+<div class="ov" id="ovMsj"><div class="sheet menu"><div class="mbas"><h2>Mesajlar</h2><span style="display:flex;gap:8px;align-items:center"><button id="msjTemiz" style="border:1px solid #e0453a66;background:rgba(224,69,58,.12);color:#ff8f86;border-radius:10px;padding:7px 10px;font-weight:700;font-size:13px">🗑 Tümünü temizle</button><button class="mx" id="msjKapat" aria-label="Kapat">✕</button></span></div>
+  <p class="small" style="margin:0 0 4px">Sizin mesajlarınız sağda (mavi), gelenler solda. 🔒 işaretli mesajları yalnız gönderen ve alıcı görür; "Herkes" seçilirse linke sahip tüm hesaplar görür. Gelen bir mesaja dokunursanız cevap o kişiye özel gider. Kendi mesajınıza dokunursanız silebilirsiniz; gelen bir mesaja basılı tutarsanız ekranınızdan kaldırılır.</p>
   <div id="msjAkis" class="msjAkis"></div>
   <div class="hizli"><button data-h="Anlaşıldı">Anlaşıldı</button><button data-h="Tamam, devam ediyoruz">Devam ediyoruz</button><button data-h="Mola veriyoruz">Mola veriyoruz</button><button data-h="Bilgi notu gönderildi">Not gönderildi</button></div>
   <div style="margin-top:8px"><label class="small" for="msjKime" style="display:block;margin-bottom:4px">Kime:</label><select id="msjKime" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--ln);background:#121c30;color:#fff;font-size:15px"><option value="">👥 Herkes (link sahibi tüm hesaplar)</option></select></div>
@@ -712,7 +712,17 @@ let prog=0,gecilen=new Set(),EV=[],lastFix=null,lastFixT=null,watchId=null,follo
 const sk=()=>'it_s_'+yon;
 function kodDuzelt(P){if(!P||P.length<3)return P;P[0][0]='YÇN';P[0][1]='YBN';P[P.length-1][0]='YBN';P[P.length-1][1]='YÇN';P.forEach((p,i)=>{if(i>0&&i<P.length-1){p[0]=String(p[0]).replace(/^Y(BN|ÇN)/,'YKN');p[1]=String(p[1]).replace(/^Y(BN|ÇN)/,'YKN')}});return P}
 // 11.12.2026 intikali: gönderilen Tamamlayıcı Not-3'teki maddeleri bir kez yerleştir
-function bugunNotDuzelt(){try{const d=new Date();if(yon!=='G'||d.getFullYear()!==2026||d.getMonth()!==11||d.getDate()!==11||store.get('it_vs2'))return;
+function bugunNotDuzelt2(){try{const d=new Date();if(yon!=='G'||d.getFullYear()!==2026||d.getMonth()!==11||d.getDate()!==11||store.get('it_vs3'))return;
+  const ts=(h,m)=>{const x=new Date();x.setHours(h,m,0,0);return x.getTime()};let k5=-1;ORD.forEach((pi,k)=>{if(kod(k)==='YKN-5')k5=k});if(k5<0)return;
+  const t9='YKN-5 (Gaziantep) saat 15.54’te varış, YKN-5 Dinlenme tesisinde İhtiyaç molası verilmiştir. İntikal devam ettiğinde bilgi verilecektir.';
+  const t10='İhtiyaç molası sona ermiştir. YKN-5’ten Saat 16.30’da intikale tekrar başlanmıştır.';
+  let it=IT.find(x=>x.key===k5+'gec');if(it){it.txt=t9;it.ts=ts(15,54);it.el=1}else IT.push({id:'vs9',ts:ts(15,54),txt:t9,key:'',el:1});
+  if(!IT.some(x=>x.txt===t10))IT.push({id:'vs10',ts:ts(16,30),txt:t10,key:'',el:1});
+  IT=IT.filter(x=>!(x.key===''&&!x.el&&/mola/i.test(x.txt)&&x.ts>=ts(15,40)&&x.ts<=ts(16,40)));
+  const g5=EV.find(e=>e.k===k5&&e.t==='gec');if(g5)g5.ts=ts(15,54);
+  if(!EV.some(e=>e.t==='mx'&&Math.abs(e.ts-ts(15,54))<20*60000))EV.push({k:Math.min(k5+1,ORD.length-1),t:'mx',ts:ts(15,54),bit:ts(16,30),ilce:'YKN-5 Dinlenme tesisi',yer:'YKN-5 (Gaziantep)',notta:1});
+  store.set('it_vs3',1);saveProg();setTimeout(()=>yayinla(true),500)}catch(e){}}
+function bugunNotDuzelt(){setTimeout(bugunNotDuzelt2,0);try{const d=new Date();if(yon!=='G'||d.getFullYear()!==2026||d.getMonth()!==11||d.getDate()!==11||store.get('it_vs2'))return;
   const ts=(h,m)=>{const x=new Date();x.setHours(h,m,0,0);return x.getTime()};
   const ek=[[12,45,'Saat 12.45’te Viranşehir çıkışında yemek ve ihtiyaç molası verilmiştir. İntikal devam ettiğinde bilgi verilecektir.'],[13,45,'Viranşehir mola sona ermiştir. Saat 13.45’te İntikale tekrar başlanmıştır.']];
   IT=IT.filter(it=>!(/mola/i.test(it.txt)&&it.ts>=ts(12,0)&&it.ts<=ts(14,0)));
@@ -1376,8 +1386,8 @@ function sesDugme(){$('bSes').lastChild.textContent='Sesli uyarı: '+(SES.acik?'
 $('bSes').onclick=()=>{SES.acik=!SES.acik;store.set('it_ses',SES.acik?1:0);sesDugme();if(SES.acik){sesAc();soyle('Sesli uyarılar açık')}};sesDugme();
 // ===== Komutan mesajı =====
 const MSJ_EK=(typeof DENEME!=='undefined'&&DENEME)?'dn':'';
-async function satirYaz(ek,obj){try{const k=await pushKimlik();if(!k)return false;const veri=await sifrele(obj);
-  const r=await fetch(SB+'/functions/v1/konum',{method:'POST',headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({kanal:k.kanal,jeton:k.jeton,veri,ek:MSJ_EK+ek})});return r.ok}catch(e){return false}}
+async function satirYaz(ek,obj,ekstra){try{const k=await pushKimlik();if(!k)return false;const veri=await sifrele(obj);
+  const r=await fetch(SB+'/functions/v1/konum',{method:'POST',headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify(Object.assign({kanal:k.kanal,jeton:k.jeton,veri,ek:MSJ_EK+ek},ekstra||{}))});return r.ok}catch(e){return false}}
 async function satirOku(ek){try{const k=await pushKimlik();if(!k)return null;const r=await fetch(SB+'/rest/v1/konum?select=veri&kanal=eq.'+k.kanal+MSJ_EK+ek,{headers:{apikey:SBK,Authorization:'Bearer '+SBK},cache:'no-store'});
   const L_=await r.json();return L_&&L_[0]?await coz(L_[0].veri):null}catch(e){return null}}
 function kimBilgi(){const h=store.get('it_hesap');if(h&&h.c){const u_=navigator.userAgent;return {ad:h.ad,c:h.c,hesap:1,cz:/iPhone/.test(u_)?'iPhone':/iPad/.test(u_)?'iPad':/Android/.test(u_)?'Android':/Macintosh/.test(u_)?'Mac':/Windows/.test(u_)?'Windows':'Cihaz'}}
@@ -1431,6 +1441,18 @@ async function izlAc(){$('ovMenu').classList.remove('open');$('ovIzl').classList
 const MS={L:[],yuk:false,t:0};
 const benimRol=()=>CS.izle?'k':'v';
 function msjGorulen(){let g=store.get('it_msjGor');return Array.isArray(g)?g:null}
+async function silAnahtar(id){const j=store.get('it_ecdh');if(!j||!j.priv||!j.priv.d)return null;return hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('hisar-sil|'+j.priv.d+'|'+id)))}
+const msjGizli=()=>{const g=store.get('it_msjGiz');return {ids:Array.isArray(g&&g.ids)?g.ids:[],t:(g&&g.t)||0}};
+async function msjSil(m){const benC=kimBilgi().c;
+  if(msjBenim(m,benC)&&/^[0-9a-z]{10}$/.test(m.id)){if(!confirm('Bu mesaj herkesten silinsin mi?'))return;const a=await silAnahtar(m.id);const k=await pushKimlik();
+    let ok=false;if(a&&k){try{const r=await fetch(SB+'/functions/v1/konum',{method:'POST',headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({kanal:k.kanal,jeton:k.jeton,sil:1,ek:MSJ_EK+'c'+m.id,anahtar:a})});const j=await r.json();ok=!!j.silindi;if(!ok&&j.hata)toast(j.hata)}catch(_){}}
+    if(!ok){if(!confirm('Sunucudan silinemedi (eski mesaj ya da bağlantı yok). Yalnız bu telefondan kaldırılsın mı?'))return}else toast('Mesaj herkesten silindi')}
+  else if(!confirm('Bu mesaj sizin ekranınızdan kaldırılsın mı? (Başkasının mesajı yalnız sizden gizlenir.)'))return;
+  const g=msjGizli();g.ids.push(m.id);store.set('it_msjGiz',{ids:g.ids.slice(-500),t:g.t});MS.L=MS.L.filter(x=>x.id!==m.id);msjCiz();msjSerit()}
+async function msjTemizle(){const benC=kimBilgi().c,benim=MS.L.filter(m=>msjBenim(m,benC)&&/^[0-9a-z]{10}$/.test(m.id));
+  if(!confirm('Tüm mesajlar temizlensin mi?\n\nSizin gönderdiğiniz '+benim.length+' mesaj herkesten silinir; size gelenler yalnız bu ekrandan kaldırılır.'))return;
+  const k=await pushKimlik();let n=0;for(const m of benim){try{const a=await silAnahtar(m.id);if(!a||!k)continue;const r=await fetch(SB+'/functions/v1/konum',{method:'POST',headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({kanal:k.kanal,jeton:k.jeton,sil:1,ek:MSJ_EK+'c'+m.id,anahtar:a})});const j=await r.json();if(j.silindi)n++}catch(_){}}
+  store.set('it_msjGiz',{ids:[],t:Date.now()});store.set('it_msjLog',[]);MS.L=[];msjCiz();msjSerit();msjRozet(0);toast('Temizlendi'+(n?' · '+n+' mesajınız herkesten silindi':''))}
 async function msjOku(){if(MS.yuk)return;MS.yuk=true;try{const k=await pushKimlik();if(!k)return;
   const r=await fetch(SB+'/rest/v1/konum?select=veri,t&kanal=like.'+k.kanal+MSJ_EK+'c*&order=t.desc&limit=80',{headers:{apikey:SBK,Authorization:'Bearer '+SBK},cache:'no-store'});
   const X=await r.json();const L_=[];const benC=kimBilgi().c;
@@ -1440,6 +1462,7 @@ async function msjOku(){if(MS.yuk)return;MS.yuk=true;try{const k=await pushKimli
     if(o.txt)L_.push(o)}catch(_){}}
   // eski sürümden kalan tek mesaj/cevap da akışta görünsün
   try{const m=await satirOku('m');if(m&&m.id&&!m.yeni&&m.txt)L_.push({id:'L'+m.id,txt:m.txt,t:m.t,kim:m.kim||null,rol:'k'});const a=await satirOku('a');if(a&&a.id&&a.cvp)L_.push({id:'A'+a.id+'_'+a.t,txt:a.cvp,t:a.t,kim:null,rol:'v'})}catch(_){}
+  {const g=msjGizli();for(let i=L_.length-1;i>=0;i--)if(L_[i].t<=g.t||g.ids.includes(L_[i].id))L_.splice(i,1)}
   L_.sort((a,b)=>a.t-b.t);MS.L=L_;MS.t=Date.now();
   let gor=msjGorulen();
   if(!gor){gor=L_.filter(m=>Date.now()-m.t>30*60000).map(m=>m.id);store.set('it_msjGor',gor)}
@@ -1477,8 +1500,11 @@ function msjAcil(m){fabOnizle(m);CS.msjGoster=m.id;CS.msjKaynak='yeni';$('msjTxt
 function msjCiz(){const el=$('msjAkis'),benC=kimBilgi().c,alt=el.scrollHeight-el.scrollTop-el.clientHeight<60;
   if(!MS.L.length){el.innerHTML='<div class="msjBos">Henüz mesaj yok. Aşağıdan ilk mesajı yazabilirsiniz.</div>';return}
   let gun='';el.innerHTML=MS.L.map(m=>{const ben=msjBenim(m,benC);const kim=ben?'Siz':(m.rol==='k'?'Komutan':'Konvoy')+(m.kim&&m.kim.ad?' · '+m.kim.ad:'');
-    const oz=m.ozel?(ben?'🔒 Özel → '+((m.to&&m.to.ad)||'alıcı')+' · ':'🔒 Size özel · '):'';return '<div class="bal'+(ben?' ben':'')+'"'+(!ben&&m.kim&&m.kim.c?' data-c="'+esc(m.kim.c)+'"':'')+(m.ozel?' style="border:1px dashed #c9a55a"':'')+'><small>'+esc(oz+kim)+' · '+hm(m.t)+(ben?' · ✓ iletildi':'')+'</small>'+esc(m.txt)+'</div>'}).join('');
-  el.querySelectorAll('.bal[data-c]').forEach(b=>b.onclick=()=>{kimeSec(b.dataset.c);toast('Alıcı seçildi: '+(MS.kisi[b.dataset.c]?MS.kisi[b.dataset.c].ad||'hesap':'bu hesap listede yok'))});
+    const oz=m.ozel?(ben?'🔒 Özel → '+((m.to&&m.to.ad)||'alıcı')+' · ':'🔒 Size özel · '):'';return '<div class="bal'+(ben?' ben':'')+'"'+' data-id="'+esc(m.id)+'"'+(!ben&&m.kim&&m.kim.c?' data-c="'+esc(m.kim.c)+'"':'')+(m.ozel?' style="border:1px dashed #c9a55a"':'')+'><small>'+esc(oz+kim)+' · '+hm(m.t)+(ben?' · ✓ iletildi':'')+'</small>'+esc(m.txt)+'</div>'}).join('');
+  el.querySelectorAll('.bal').forEach(b=>{const m=MS.L.find(x=>x.id===b.dataset.id);if(!m)return;let t_=null,uzun=false;
+    const bas=()=>{uzun=false;t_=setTimeout(()=>{uzun=true;try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}msjSil(m)},600)},birak=()=>clearTimeout(t_);
+    b.addEventListener('pointerdown',bas);b.addEventListener('pointerup',birak);b.addEventListener('pointerleave',birak);b.addEventListener('pointercancel',birak);b.oncontextmenu=e=>e.preventDefault();
+    b.onclick=()=>{if(uzun)return;if(b.classList.contains('ben'))return msjSil(m);if(b.dataset.c){kimeSec(b.dataset.c);toast('Alıcı seçildi: '+(MS.kisi[b.dataset.c]?MS.kisi[b.dataset.c].ad||'hesap':'bu hesap listede yok'))}}});
   if(alt||!el.dataset.ilk){el.scrollTop=el.scrollHeight;el.dataset.ilk=1}}
 async function msjAc(kime){kisiYenile().then(()=>{if(kime)kimeSec(kime)});$('ovMenu').classList.remove('open');$('msjKutu').classList.remove('open');$('ovMsj').classList.add('open');$('msjAkis').dataset.ilk='';msjCiz();msjGorTum();await msjOku();msjCiz();msjGorTum()}
 async function msjGonder(txt,kime){txt=(txt||'').trim().slice(0,300);if(!txt)return false;const kim=kimSor(false);if(!kim){toast('Mesaj göndermek için hesabınızla giriş yapın');return false}
@@ -1489,7 +1515,8 @@ async function msjGonder(txt,kime){txt=(txt||'').trim().slice(0,300);if(!txt)ret
   const benPub=(await anahtarCifti()).pub;
   const o={id,t:Date.now(),kim:{ad:kim.ad,c:kim.c,cz:kim.cz,pub:benPub},rol:benimRol()};
   if(hedef){o.to={c:hedef.c,ad:hedef.ad||'',rol:hedef.rol||'',pub:hedef.pub};o.oz=await ozelSifrele(hedef.pub,txt)}else o.txt=txt;
-  const ok=await satirYaz('c'+id,o);if(!ok){toast('Mesaj gönderilemedi, bağlantıyı kontrol edin');return false}
+  const sa=await silAnahtar(id),silh=sa?hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sa))):null;
+  const ok=await satirYaz('c'+id,o,silh?{silh}:null);if(!ok){toast('Mesaj gönderilemedi, bağlantıyı kontrol edin');return false}
   if(!hedef&&o.rol==='k')satirYaz('m',{id:o.t,txt,t:o.t,kim:o.kim,yeni:1});
   o.txt=txt;if(hedef)o.ozel=1;
   MS.L.push(o);const g=new Set(msjGorulen()||[]);g.add(id);store.set('it_msjGor',[...g]);msjCiz();msjSerit();toast(hedef?'🔒 Özel mesaj gönderildi: '+(hedef.ad||'alıcı'):'Mesaj gönderildi');
@@ -1509,29 +1536,38 @@ async function mesajDurum(){const id=store.get('it_msjSon');if(!id)return;const 
   el.textContent=a&&a.id===id?'Konvoy cevabı: '+a.cvp+' (saat '+hm(a.t)+')':'Mesaj gönderildi, cevap bekleniyor…'}
 async function mesajCevap(cvp){const id=CS.msjGoster;{const M=store.get('it_msjLog')||[],x=M.find(z=>z.id===id);if(x){x.cvp=cvp;store.set('it_msjLog',M)}}$('msjKutu').classList.remove('open');store.set('it_msjOk',id);await satirYaz('a',{id,cvp,t:Date.now()});toast('Cevap gönderildi: '+cvp)}
 $('msjTamam').onclick=async()=>{$('msjKutu').classList.remove('open');if(CS.msjKaynak==='eski'){await mesajCevap('Anlaşıldı');msjGonder('Anlaşıldı')}else{if(CS.msjGon)await kisiYenile();await msjGonder('Anlaşıldı',CS.msjGon&&MS.kisi&&MS.kisi[CS.msjGon]?CS.msjGon:'');msjGorTum()}};$('msjSonra').onclick=()=>{if(CS.msjKaynak==='eski')store.set('it_msjOk',CS.msjGoster);msjAc(CS.msjGon||'');setTimeout(()=>$('msjGir').focus(),300)};
-$('msjSerit').onclick=msjAc;$('msjYazHizli').onclick=e=>{e.stopPropagation();msjAc();setTimeout(()=>$('msjGir').focus(),300)};$('msjKime').onchange=kimeYaz;$('msjKapat').onclick=()=>$('ovMsj').classList.remove('open');$('msjGonder').onclick=async()=>{const t=$('msjGir').value;if(await msjGonder(t))$('msjGir').value=''};document.querySelectorAll('#ovMsj .hizli button').forEach(b=>b.onclick=()=>msjGonder(b.dataset.h));
+$('msjSerit').onclick=msjAc;$('msjYazHizli').onclick=e=>{e.stopPropagation();msjAc();setTimeout(()=>$('msjGir').focus(),300)};$('msjKime').onchange=kimeYaz;$('msjTemiz').onclick=msjTemizle;$('msjKapat').onclick=()=>$('ovMsj').classList.remove('open');$('msjGonder').onclick=async()=>{const t=$('msjGir').value;if(await msjGonder(t))$('msjGir').value=''};document.querySelectorAll('#ovMsj .hizli button').forEach(b=>b.onclick=()=>msjGonder(b.dataset.h));
 $('bMesaj').onclick=komutanMesaj;
 setInterval(()=>{if(!document.hidden)mesajKontrol()},15000);setTimeout(mesajKontrol,5000);
 // ===== İntikal raporu =====
 function raporVeri(){const n=N(),G=yon==='G',st=EV.find(e=>e.k===0&&e.t==='gec');const t0=dtgZaman(G?n.tG:n.tD)||(st&&st.ts);const vr=EV.find(e=>e.k===last()&&e.t==='var');
-  const ml=EV.filter(e=>e.t==='mx').map(e=>({yer:molaYerKisa(e),bas:e.ts,bit:e.bit}));IT.filter(it=>!it.key&&/molası verilmiştir/.test(it.txt)&&!ml.some(m=>Math.abs(m.bas-it.ts)<120000)).forEach(it=>{const s_=IT.find(x=>!x.key&&/mola sona ermiştir/.test(x.txt)&&x.ts>it.ts);ml.push({yer:(/Saat \S+ (.+?) (yemek|mola)/.exec(it.txt)||[])[1]||'Mola',bas:it.ts,bit:s_?s_.ts:null})});
+  const ml=EV.filter(e=>e.t==='mx').map(e=>({yer:molaYerKisa(e),bas:e.ts,bit:e.bit}));IT.filter(it=>!it.key&&/molası verilmiştir/.test(it.txt)&&!ml.some(m=>Math.abs(m.bas-it.ts)<120000)).forEach(it=>{const s_=IT.find(x=>!x.key&&/molas?ı? sona ermiştir/i.test(x.txt)&&x.ts>it.ts);ml.push({yer:(/Saat \S+ (.+?) (yemek|ihtiyaç|İhtiyaç|mola)/.exec(it.txt)||/^(\S+ \([^)]+\))/.exec(it.txt)||[])[1]||'Mola',bas:it.ts,bit:s_?s_.ts:null})});
+  ml.sort((a,b)=>a.bas-b.bas);
   izYukle();let izKm=0;for(let i=1;i<TR.l.length;i++){const d=hav(TR.l[i-1],TR.l[i]);if(d<30000)izKm+=d}
+  // GPS izinden duruşlar: 300 m içinde 8 dakikadan uzun kalınan yerler (mola tuşuna basılmasa da)
+  const dur=[];{const L_=TR.l.filter(p=>p[2]);let i=0;while(i<L_.length){let j=i;while(j+1<L_.length&&hav(L_[i],L_[j+1])<300)j++;
+    if(L_[j][2]-L_[i][2]>=8*60000)dur.push({bas:L_[i][2],bit:L_[j][2],ll:[L_[i][0],L_[i][1]]});i=j+1}}
+  const kayitsiz=dur.filter(x=>!ml.some(m=>m.bas<x.bit+5*60000&&(m.bit||Date.now())>x.bas-5*60000));
+  // hareket süresi: başlangıçtan bu yana geçen süre − (kayıtlı molalar ∪ GPS duruşları)
+  const ara=ml.map(m=>[m.bas,m.bit||Date.now()]).concat(dur.map(x=>[x.bas,x.bit])).sort((a,b)=>a[0]-b[0]);let durT=0,son=0;
+  for(const [a,b] of ara){const a2=Math.max(a,son);if(b>a2)durT+=b-a2;son=Math.max(son,b)}
   const noktalar=ORD.map((pi,k)=>({kod:kod(k),ad:ad(k),saat:noktaSaati(k),gec:gecilen.has(k)}));
-  return {G,t0,vr:vr&&vr.ts,ml,izKm,top:CUM[CUM.length-1],noktalar,kal:kalanYol(CUM[CUM.length-1])}}
+  return {G,t0,vr:vr&&vr.ts,ml,izKm,top:CUM[CUM.length-1],noktalar,kal:kalanYol(CUM[CUM.length-1]),kayitsiz,durT}}
 function sureYaz(ms){const dk=Math.round(ms/60000);return dk>=60?Math.floor(dk/60)+' sa '+(dk%60)+' dk':dk+' dk'}
 function raporCiz(){const v=raporVeri(),W=1240,H=1754,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');const F='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
   g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#0a111d';g.fillRect(0,0,W,170);
   g.fillStyle='#fff';g.font='800 46px '+F;g.fillText('İNTİKAL RAPORU',60,80);g.fillStyle='#9fc3d1';g.font='600 26px '+F;g.fillText((CFG.u||'')+' · '+(v.G?'Gidiş':'Dönüş')+' · '+new Date().toLocaleDateString('tr-TR'),60,128);
   g.fillStyle='#12234b';g.font='700 30px '+F;let Y=230;const sat=(a,b)=>{g.fillStyle='#4a5366';g.font='600 26px '+F;g.fillText(a,60,Y);g.fillStyle='#12234b';g.font='700 28px '+F;g.fillText(b,420,Y);Y+=46};
   const bit=v.vr||Date.now();sat('Kalkış',v.t0?hm(v.t0):'–');sat('Varış',v.vr?hm(v.vr):'Devam ediyor (rapor saati '+hm(Date.now())+')');sat('Geçen süre',v.t0?sureYaz(bit-v.t0):'–');
-  const mt=v.ml.reduce((a,m)=>a+((m.bit||Date.now())-m.bas),0);sat('Mola',v.ml.length+' mola · toplam '+sureYaz(mt));
+  const mt=v.ml.reduce((a,m)=>a+((m.bit||Date.now())-m.bas),0);sat('Mola',v.ml.length+' mola · toplam '+sureYaz(mt));if(v.kayitsiz.length)sat('Kayıtsız duruş',v.kayitsiz.length+' duruş · toplam '+sureYaz(v.kayitsiz.reduce((a,x)=>a+x.bit-x.bas,0)));
   const gid=Math.max(prog,v.izKm);sat('Gidilen yol',gid>1000?Math.round(gid/1000)+' km':'–');sat('Kalan yol',v.vr?'–':Math.round(v.kal/1000)+' km');
-  if(v.t0&&gid>5000)sat('Ortalama hız (molasız)',Math.round(gid/1000/Math.max(.1,(bit-v.t0-mt)/3600e3))+' km/sa');
+  if(v.t0&&gid>5000)sat('Ortalama hız (yolda)',Math.round(gid/1000/Math.max(.1,(bit-v.t0-Math.max(mt,v.durT))/3600e3))+' km/sa');
   Y+=10;g.fillStyle='#12234b';g.font='800 30px '+F;g.fillText('Kontrol noktaları',60,Y);Y+=20;
   v.noktalar.forEach((p,i)=>{const y=Y+28+i*44;g.fillStyle=i%2?'#f3f5f9':'#fff';g.fillRect(60,y-30,W-120,44);g.fillStyle=p.gec?'#1e8a42':'#8a93a6';g.beginPath();g.arc(84,y-8,9,0,7);g.fill();
     g.fillStyle='#12234b';g.font='700 26px '+F;g.fillText(p.kod,108,y);g.font='600 26px '+F;g.fillText(p.ad,260,y);g.textAlign='right';g.fillStyle=p.gec?'#1e8a42':'#8a93a6';g.fillText(p.gec?(p.saat||'✓'):'—',W-80,y);g.textAlign='left'});
   Y+=28+v.noktalar.length*44+20;
-  if(v.ml.length){g.fillStyle='#12234b';g.font='800 30px '+F;g.fillText('Molalar',60,Y);Y+=44;v.ml.forEach(m=>{g.font='600 26px '+F;g.fillStyle='#4a5366';g.fillText(m.yer+': '+hm(m.bas)+' – '+(m.bit?hm(m.bit):'devam ediyor')+(m.bit?'  ('+sureYaz(m.bit-m.bas)+')':''),60,Y);Y+=40});Y+=10}
+  if(v.ml.length){g.fillStyle='#12234b';g.font='800 30px '+F;g.fillText('Molalar',60,Y);Y+=44;v.ml.forEach((m,i)=>{g.font='600 26px '+F;g.fillStyle='#4a5366';g.fillText((i+1)+'. '+m.yer+': '+hm(m.bas)+' – '+(m.bit?hm(m.bit):'devam ediyor')+(m.bit?'  ('+sureYaz(m.bit-m.bas)+')':''),60,Y);Y+=40});Y+=10}
+  if(v.kayitsiz.length){g.fillStyle='#8a5a00';g.font='800 28px '+F;g.fillText('Mola kaydı olmayan duruşlar (GPS)',60,Y);Y+=40;v.kayitsiz.forEach(x=>{g.font='600 25px '+F;g.fillStyle='#4a5366';g.fillText(hm(x.bas)+' – '+hm(x.bit)+'  ('+sureYaz(x.bit-x.bas)+')',60,Y);Y+=38});Y+=10}
   // güzergah çizimi
   const mx=60,my=Y,mw=W-120,mh=H-Y-90;if(mh>200){g.fillStyle='#eef1f6';g.fillRect(mx,my,mw,mh);const all=R.concat(TR.l);let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;all.forEach(p=>{a0=Math.min(a0,p[1]);a1=Math.max(a1,p[1]);b0=Math.min(b0,p[0]);b1=Math.max(b1,p[0])});
     const cs=Math.cos((b0+b1)/2*Math.PI/180),S=Math.min((mw-80)/((a1-a0)*cs||1),(mh-80)/((b1-b0)||1)),pr=p=>[mx+mw/2+((p[1]-(a0+a1)/2)*cs)*S,my+mh/2-(p[0]-(b0+b1)/2)*S];
@@ -1840,7 +1876,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=102;
+const SURUM=104;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

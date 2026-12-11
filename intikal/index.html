@@ -111,8 +111,10 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
         <button class="lbtn" id="bFollow">Otobüsü takip: Açık</button>
         <button class="lbtn" id="bAyar">Bilgi notu ayarları</button>
         <button class="lbtn" id="bReset">İlerlemeyi sıfırla</button>
+        <button class="lbtn" id="bGuncel">Güncelle</button>
       </div>
       <p class="small" id="rInfo"></p>
+      <p class="small" id="surumYazi"></p>
       <p class="small">Bir noktaya dokunarak elle "geçildi" işaretleyebilirsiniz. Konum bilgisi bu telefondan dışarı gönderilmez.</p>
     </div>
   </div>
@@ -382,6 +384,21 @@ $('aKodPay').onclick=()=>paylas(enc(CFG));
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
+const SURUM=3;
+$('surumYazi').textContent='Sürüm '+SURUM;
+function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now()))}
+let sonBakis=0;
+function surumBak(){
+  if(Date.now()-sonBakis<60000)return;sonBakis=Date.now();
+  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+    const y=j&&Number(j.v);if(!(y>SURUM))return;
+    let d=null;try{d=sessionStorage.getItem('it_surum');sessionStorage.setItem('it_surum',String(y))}catch(e){return}
+    if(d===String(y))return;yenile(y);
+  }).catch(()=>{});
+}
+surumBak();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&watchId==null)surumBak()});
+$('bGuncel').onclick=()=>yenile();
 async function basla(){
   PTS=CFG.p;$('hBirlik').textContent=CFG.u||'';$('durum').textContent='Güzergah hazırlanıyor…';
   ROUTE=await getRoute();setupYon();

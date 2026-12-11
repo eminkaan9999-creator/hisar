@@ -315,6 +315,16 @@ body.gg .bmk .ok path{fill:#ff5a5a}
 .bmk .dn .bv{position:absolute;left:-10px;top:-23px;width:20px;height:46px;filter:none}
 .bmk .dn .ok{position:absolute;left:-12px;top:-47px;width:24px;height:26px;animation:none;filter:none}
 body.gg .bmk .ok path:nth-child(2){fill:#ff4040}
+
+.rdr{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #c8141c;box-shadow:0 1px 4px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}
+.rdr svg{width:15px;height:15px}
+.rdrKucuk .rdr{transform:scale(.7)}
+.tis{position:absolute;left:-4px;top:-10px;width:8px;height:20px;background:#1b2333;border-radius:3px;border:1px solid #fff;display:flex;flex-direction:column;justify-content:space-around;align-items:center;padding:1px 0;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.tis i{width:4px;height:4px;border-radius:50%;background:#ff3b30}.tis i:nth-child(2){background:#ffc94a}.tis i:nth-child(3){background:#39e07a}
+.yolBilgi{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;margin:0 0 6px;scrollbar-width:none}.yolBilgi::-webkit-scrollbar{display:none}
+.yolBilgi:empty{display:none}
+.yb{flex:none;font-size:12px;font-weight:700;color:#cfe3ff;background:rgba(255,255,255,.05);border:1px solid var(--ln);border-radius:20px;padding:3px 9px;white-space:nowrap}
+.yb.r{color:#ffb3b3;border-color:rgba(255,59,71,.45);background:rgba(255,59,71,.08)}
 </style>
 </head>
 <body>
@@ -337,6 +347,7 @@ body.gg .bmk .ok path:nth-child(2){fill:#ff4040}
       <div class="box gk"><svg class="gs" viewBox="0 0 100 56"><defs><linearGradient id="hizG"><stop offset="0" stop-color="#22d3ee"/><stop offset=".7" stop-color="#39e07a"/><stop offset="1" stop-color="#ff3b47"/></linearGradient></defs><path d="M8 52a42 42 0 0 1 84 0" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="5" stroke-linecap="round"/><path d="M8 52a42 42 0 0 1 84 0" fill="none" stroke="url(#hizG)" stroke-width="5" stroke-linecap="round" pathLength="100" id="kHizYay" stroke-dasharray="0 100" style="transition:stroke-dasharray .8s"/><line id="kIbre" x1="50" y1="52" x2="50" y2="20" stroke="#fff" stroke-width="2.5" stroke-linecap="round" style="transform-origin:50px 52px;transform:rotate(-90deg);transition:transform .8s"/><circle cx="50" cy="52" r="3.5" fill="#fff"/></svg><b id="kHiz">–</b><span>Hız</span></div>
     </div>
     <div id="kmt" class="kmt" hidden><div class="kb"><span class="kc"></span>KOMUTAN EKRANI · CANLI İZLEME</div><div id="kmtSon"></div><div id="kmtMadde"></div></div>
+    <div id="yolBilgi" class="yolBilgi"></div>
     <div id="hava" class="hava">Hava durumu alınıyor…</div>
     <button id="bNokta" class="nokBtn" hidden></button>
     <button id="bBildirim" class="bildBtn" hidden><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Bildirimleri Aç</span></button>
@@ -358,6 +369,8 @@ body.gg .bmk .ok path:nth-child(2){fill:#ff4040}
     <button class="mt" id="bGG"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Gece görüşü: Otomatik</span></button>
     <button class="mt" id="bIndir"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Haritayı çevrimdışı indir</span></button>
     <button class="mt" id="bAyar" data-k="1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 13h8M9 17h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Bilgi notu ayarları</span></button>
+    <button class="mt" id="bTrafik"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="7" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="17" r="1.5" fill="currentColor"/></svg><span>Canlı trafik: Kapalı</span></button>
+    <button class="mt" id="bRadarYenile"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="7" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 10l4-2v8l-4-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Radar ve ışıkları yenile</span></button>
     <button class="mt" id="bGuncel"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Güncelle</span></button>
   </div>
   <details class="gel"><summary>Gelişmiş</summary>
@@ -943,6 +956,54 @@ setInterval(ggUygula,5*60000);setTimeout(ggUygula,1200);
   adim.forEach(([t,y],i)=>setTimeout(()=>{$('acSat').textContent=t;$('acCub').style.width=y+'%';if(y===100)$('acSat').classList.add('ok')},i*380));
   setTimeout(()=>{a.classList.add('git');setTimeout(()=>a.remove(),700)},adim.length*380+450)})();
 
+// ---- Güzergahtaki trafik ışıkları ve radarlar (OpenStreetMap) + canlı trafik (TomTom anahtarıyla) ----
+const OSM={isik:[],radar:[],y:null,lyI:L.layerGroup(),lyR:L.layerGroup(),uyari:{}};
+OSM.lyR.addTo(map);
+const RADAR_IK=L.divIcon({className:'',iconSize:[0,0],html:'<div class="rdr"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="15" height="10" rx="2" fill="#fff" stroke="#c8141c" stroke-width="2"/><circle cx="10.5" cy="12" r="3" fill="#1b2333"/><path d="M18 10l4-2v8l-4-2z" fill="#c8141c"/></svg></div>'});
+const ISIK_IK=L.divIcon({className:'',iconSize:[0,0],html:'<div class="tis"><i></i><i></i><i></i></div>'});
+function osmSorgu(){const pts=[];let son=null;for(const ll of ROUTE.G){if(!son||hav(son,ll)>3000){pts.push(ll);son=ll}}pts.push(ROUTE.G[ROUTE.G.length-1]);
+  const pl=pts.map(p=>p[0].toFixed(4)+','+p[1].toFixed(4)).join(',');
+  return '[out:json][timeout:60];(node(around:60,'+pl+')["highway"="speed_camera"];node(around:60,'+pl+')["enforcement"="maxspeed"];node(around:35,'+pl+')["highway"="traffic_signals"];);out body;'}
+async function osmGetir(zorla){if(!ROUTE||!ROUTE.G||ROUTE.G.length<2)return;if(ROUTE.src==='düz'){if(zorla)toast('Önce yol verisi gerekli; bağlantı varken uygulamayı yeniden açın');return}
+  const key='it_osm_'+Math.round(ROUTE.G.length)+'_'+ROUTE.G[0][0].toFixed(2);const c=store.get(key);
+  if(c&&!zorla&&Date.now()-c.t<7*864e5){osmIsle(c.e);return}
+  const q=osmSorgu();
+  for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+    try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(!r.ok)continue;
+      const j=await r.json();const e=(j.elements||[]).map(n=>({a:n.lat,o:n.lon,t:n.tags&&n.tags.highway==='traffic_signals'?'i':'r',m:n.tags&&n.tags.maxspeed||''}));
+      try{store.set(key,{t:Date.now(),e})}catch(_){}osmIsle(e);return}catch(_){}}
+}
+function osmIsle(e){OSM.ham=e;OSM.y=null;osmKonumla()}
+function osmKonumla(){if(!OSM.ham||OSM.y===yon)return;OSM.y=yon;OSM.isik=[];OSM.radar=[];OSM.lyI.clearLayers();OSM.lyR.clearLayers();
+  for(const n of OSM.ham){const ll=[n.a,n.o],r=project(ll);if(r.off>120)continue;const x={ll,d:r.d,m:n.m};
+    if(n.t==='i'){if(OSM.isik.some(z=>Math.abs(z.d-x.d)<60))continue;OSM.isik.push(x);OSM.lyI.addLayer(L.marker(ll,{icon:ISIK_IK,interactive:false,zIndexOffset:100}))}
+    else{OSM.radar.push(x);OSM.lyR.addLayer(L.marker(ll,{icon:RADAR_IK,interactive:false,zIndexOffset:200}))}}
+  OSM.isik.sort((a,b)=>a.d-b.d);OSM.radar.sort((a,b)=>a.d-b.d);osmZoom();render(false)}
+function osmZoom(){try{const z=map.getZoom();if(z>=12){if(!map.hasLayer(OSM.lyI))OSM.lyI.addTo(map)}else if(map.hasLayer(OSM.lyI))map.removeLayer(OSM.lyI);
+  map.getContainer().classList.toggle('rdrKucuk',z<10)}catch(e){}}
+map.on('zoomend',osmZoom);
+function yolBilgiYaz(){const el=$('yolBilgi');if(!el)return;if(!OSM.ham){el.textContent='';return}
+  const r=OSM.radar.find(x=>x.d>prog-30),ik=OSM.isik.filter(x=>x.d>prog-20&&x.d<prog+5000).length;
+  let t='';if(r){const m=r.d-prog;t+='<span class="yb r">📷 Radar '+(m<1000?Math.max(0,Math.round(m/10)*10)+' m':(m/1000).toFixed(m<10000?1:0)+' km')+(r.m?' · sınır '+esc(r.m):'')+'</span>'}
+  else t+='<span class="yb">📷 İleride kayıtlı radar yok</span>';
+  t+='<span class="yb">🚦 '+(ik?ik+' ışık (5 km içinde)':'5 km içinde ışık yok')+'</span>';
+  if(TRF.acik)t+='<span class="yb">🚗 Trafik açık</span>';
+  if(t!==el.dataset.h){el.dataset.h=t;el.innerHTML=t}
+  if(r&&watchId!=null){const m=r.d-prog,k=Math.round(r.d);if(m<700&&m>0&&!OSM.uyari[k]){OSM.uyari[k]=1;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+    toast('📷 Radar '+Math.round(m/10)*10+' m ileride'+(r.m?' · Hız sınırı '+r.m:''));
+    try{if(actx){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=1200;g.gain.value=.12;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.2)}}catch(e){}}}
+}
+// canlı trafik (TomTom ücretsiz anahtarıyla)
+const TRF={acik:false,l:null};
+function trafikAyarla(ac){if(TRF.l){map.removeLayer(TRF.l);TRF.l=null}TRF.acik=false;const k=store.get('it_tomtom');
+  if(ac&&k){TRF.l=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key='+encodeURIComponent(k)+'&tileSize=256',{maxZoom:19,opacity:.85,zIndex:5}).addTo(map);TRF.acik=true}
+  $('bTrafik').lastChild.textContent='Canlı trafik: '+(TRF.acik?'Açık':'Kapalı');store.set('it_trafik',TRF.acik?1:0);yolBilgiYaz()}
+$('bTrafik').onclick=async()=>{if(TRF.acik){trafikAyarla(false);return}
+  if(!store.get('it_tomtom')){const k=prompt('Canlı trafik için TomTom anahtarı gerekli (ücretsiz: developer.tomtom.com → hesap aç → API Keys). Anahtarı yapıştırın:');if(!k||k.trim().length<10)return;store.set('it_tomtom',k.trim())}
+  trafikAyarla(true);toast('Canlı trafik açık: yeşil akıcı, turuncu yoğun, kırmızı sıkışık')};
+$('bRadarYenile').onclick=()=>{toast('Radar ve ışıklar yenileniyor…');osmGetir(true)};
+setTimeout(()=>{if(store.get('it_trafik')===1)trafikAyarla(true)},3000);
+
 function izlemeDurdur(){document.body.classList.remove('komutan');$('kmt').hidden=true;$('bMenu').before($('bIzle'));if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').querySelector('span').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
 // ---- Hava ve yol durumu (Open-Meteo, anahtarsız) ----
 const WMO={0:'Açık',1:'Az bulutlu',2:'Parçalı bulutlu',3:'Kapalı',45:'Sisli',48:'Kırağılı sis',51:'Hafif çisenti',53:'Çisenti',55:'Yoğun çisenti',56:'Donan çisenti',57:'Donan çisenti',61:'Hafif yağmurlu',63:'Yağmurlu',65:'Kuvvetli yağmurlu',66:'Donan yağmur',67:'Donan yağmur',71:'Hafif karlı',73:'Karlı',75:'Yoğun karlı',77:'Kar taneli',80:'Hafif sağanak',81:'Sağanak',82:'Kuvvetli sağanak',85:'Kar sağanağı',86:'Yoğun kar sağanağı',95:'Gök gürültülü fırtına',96:'Dolulu fırtına',99:'Dolulu fırtına'};
@@ -1027,6 +1088,7 @@ function render(fit){
   $('durum').textContent=d;$('alt').textContent=a;
   noktaDugme();bildirimDugme();
   gostergeYaz(n,bitti,total);
+  if(typeof OSM!=='undefined'){if(OSM.ham&&OSM.y!==yon)osmKonumla();yolBilgiYaz()}
 }
 function dtgZaman(t){const m=/^(\d\d)(\d\d)(\d\d)\s*C\s*(\S+)\s*(\d\d)/.exec((t||'').trim());if(!m)return null;const ay=AY.indexOf(m[4].toLocaleUpperCase('tr-TR'));if(ay<0)return null;
   return new Date(2000+ +m[5],ay,+m[1],+m[2],+m[3]).getTime()}
@@ -1125,7 +1187,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=51;
+const SURUM=52;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;
@@ -1143,7 +1205,7 @@ setInterval(surumBak,3*60000);
 $('bGuncel').onclick=()=>yenile();
 async function basla(){
   PTS=CFG.p;$('hBirlik').textContent=CFG.u||'';$('durum').textContent='Güzergah hazırlanıyor…';
-  ROUTE=await getRoute();setupYon();havaGetir(true);bildirimDugme();
+  ROUTE=await getRoute();setupYon();havaGetir(true);if(ROUTE.src!=='düz')setTimeout(()=>osmGetir(false),1500);bildirimDugme();
   if(store.get('it_takip')===1&&watchId==null){startStop();toast('İntikal takibi devam ediyor')}
   else if(store.get('it_izle')===1||(LINKLE&&store.get('it_izle')==null))izlemeBaslat();
 }

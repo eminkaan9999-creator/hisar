@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="İntikal Takip">
+<meta name="theme-color" content="#12234b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon-32.png">
+<title>İntikal Takip</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--nv:#12234b;--gr:#1e8a42;--rd:#c8141c;--am:#e09a00;--bg:#f3f4f7}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:#111;overscroll-behavior:none}
+#app{display:flex;flex-direction:column;height:100%}
+header{background:var(--nv);color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 14px 10px;display:flex;align-items:center;gap:10px}
+header .t{flex:1;min-width:0}
+header h1{margin:0;font-size:17px}
+header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg{display:flex;background:rgba(255,255,255,.15);border-radius:9px;padding:3px}
+.seg button{border:0;background:transparent;color:#fff;font-weight:600;font-size:14px;padding:7px 12px;border-radius:7px}
+.seg button.on{background:#fff;color:var(--nv)}
+#map{flex:1;min-height:0;background:#dfe3ea}
+#panel{background:#fff;border-top:1px solid #dde;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+.status{display:flex;align-items:center;gap:10px}
+.dot{width:12px;height:12px;border-radius:50%;background:#999;flex:none}
+.dot.live{background:var(--gr);box-shadow:0 0 0 4px rgba(30,138,66,.2)}
+.dot.off{background:var(--rd)}
+#durum{font-weight:700;font-size:16px;line-height:1.25}
+#alt{font-size:13px;color:#555;margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.box{background:var(--bg);border-radius:10px;padding:8px 4px;text-align:center}
+.box b{display:block;font-size:18px;white-space:nowrap}
+.box span{font-size:11px;color:#666}
+.btns{display:flex;gap:8px}
+.btns button,.mbtn{border:0;border-radius:11px;padding:12px 6px;font-size:15px;font-weight:700;min-height:46px}
+.btns button{flex:1}
+#bStart{background:var(--gr);color:#fff}
+#bStart.stop{background:var(--rd)}
+#bNot{background:var(--nv);color:#fff;position:relative}
+#bNot i{position:absolute;top:6px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--am);display:none}
+#bNot.yeni i{display:block}
+#bMenu{flex:0 0 50px!important;background:var(--bg);color:var(--nv)}
+#more{display:none;margin-top:10px;border-top:1px solid #eee;padding-top:10px}
+#more.open{display:block}
+#more label{font-size:14px;color:#333;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#sim{width:100%}
+.small{font-size:12px;color:#777;margin:6px 0 0}
+.lbtn{border:1px solid #ccd;background:#fff;border-radius:9px;padding:9px 11px;font-size:14px;margin:4px 4px 0 0;color:#123}
+.wp{background:#fff;border:2px solid #999;border-radius:7px;padding:2px 7px;font-size:12px;font-weight:700;white-space:nowrap;color:#555;box-shadow:0 1px 4px rgba(0,0,0,.25);transform:translate(-50%,-115%)}
+.wp b{display:block;font-size:14px;color:#222}
+.wp.gec{border-color:var(--gr);color:var(--gr)}
+.wp.bur{border-color:var(--am);color:#8a5600;background:#fff4d6}
+.pin{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #999;transform:translate(-50%,-50%)}
+.pin.gec{background:var(--gr);border-color:#fff}
+.pin.bur{background:var(--am);border-color:#fff;box-shadow:0 0 0 5px rgba(224,154,0,.35)}
+#banner{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 62px);background:var(--nv);color:#fff;border-radius:14px;padding:12px 14px;z-index:2000;display:none;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#banner p{margin:0 0 10px;font-size:14px;line-height:1.35}
+#banner div{display:flex;gap:8px}
+#banner button{flex:1;border:0;border-radius:9px;padding:10px;font-weight:700;font-size:15px}
+.ov{position:fixed;inset:0;background:rgba(10,15,30,.55);z-index:3000;display:none;align-items:flex-end;justify-content:center}
+.ov.open{display:flex}
+.sheet{background:#fff;width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
+.sheet h2{margin:0 0 10px;font-size:18px;color:var(--nv)}
+.sheet textarea,.sheet input{width:100%;font:16px/1.4 -apple-system,Roboto,sans-serif;border:1px solid #ccd;border-radius:10px;padding:10px}
+.sheet textarea{min-height:120px}
+#notTxt{min-height:46vh;font-size:15px}
+.sheet .f{margin-bottom:10px}
+.sheet .f span{display:block;font-size:13px;color:#555;margin-bottom:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.row .mbtn{flex:1 1 30%}
+.pri{background:var(--nv);color:#fff}.sec{background:var(--bg);color:var(--nv)}.dan{background:#fde8e8;color:var(--rd)}
+#toast{position:fixed;left:50%;bottom:220px;transform:translateX(-50%);background:rgba(0,0,0,.85);color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;display:none;z-index:4000;max-width:90%;text-align:center}
+#kur .hint{font-size:14px;color:#444;line-height:1.45}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="t"><h1>İntikal Takip</h1><div class="s" id="hBirlik"></div></div>
+    <div class="seg"><button id="yG" class="on">Gidiş</button><button id="yD">Dönüş</button></div>
+  </header>
+  <div id="map"></div>
+  <div id="panel">
+    <div class="status"><div id="gps" class="dot"></div>
+      <div style="flex:1;min-width:0"><div id="durum">Kurulum bekleniyor</div><div id="alt"></div></div></div>
+    <div class="grid">
+      <div class="box"><b id="kSonraki">–</b><span>Sıradaki noktaya</span></div>
+      <div class="box"><b id="kKalan">–</b><span>Kalan yol</span></div>
+      <div class="box"><b id="kHiz">–</b><span>Hız</span></div>
+    </div>
+    <div class="btns">
+      <button id="bStart">Takibi Başlat</button>
+      <button id="bNot">Bilgi Notu<i></i></button>
+      <button id="bMenu">•••</button>
+    </div>
+    <div id="more">
+      <label><input type="checkbox" id="simOn"> Deneme modu (konum yerine kaydırıcı)</label>
+      <input type="range" id="sim" min="0" max="1000" value="0" disabled>
+      <div>
+        <button class="lbtn" id="bFit">Tüm güzergah</button>
+        <button class="lbtn" id="bFollow">Otobüsü takip: Açık</button>
+        <button class="lbtn" id="bAyar">Bilgi notu ayarları</button>
+        <button class="lbtn" id="bReset">İlerlemeyi sıfırla</button>
+      </div>
+      <p class="small" id="rInfo"></p>
+      <p class="small">Bir noktaya dokunarak elle "geçildi" işaretleyebilirsiniz. Konum bilgisi bu telefondan dışarı gönderilmez.</p>
+    </div>
+  </div>
+</div>
+
+<div id="banner"><p id="bnTxt"></p><div><button id="bnGonder" style="background:#fff;color:#12234b">Gönder</button><button id="bnKapat" style="background:rgba(255,255,255,.18);color:#fff">Sonra</button></div></div>
+
+<div class="ov" id="ovNot"><div class="sheet">
+  <h2>Bilgi Notu</h2>
+  <textarea id="notTxt"></textarea>
+  <p class="small">Göndermeden önce metni düzenleyebilirsiniz. Her kontrol noktasında yeni madde otomatik eklenir.</p>
+  <div class="row"><button class="mbtn pri" id="nPaylas">Paylaş</button><button class="mbtn sec" id="nKopya">Kopyala</button></div>
+  <div class="row"><button class="mbtn dan" id="nSonSil">Son maddeyi sil</button><button class="mbtn sec" id="nKapat">Kapat</button></div>
+</div></div>
+
+<div class="ov" id="ovAyar"><div class="sheet">
+  <h2>Bilgi notu ayarları</h2>
+  <div id="ayarF"></div>
+  <p class="small">Madde 1 içinde {saat} yazarsanız hareket saati otomatik yazılır. Olay tarihi boş bırakılırsa hareket anından otomatik oluşturulur.</p>
+  <div class="row"><button class="mbtn pri" id="aKaydet">Kaydet</button><button class="mbtn sec" id="aKapat">Kapat</button></div>
+  <div class="row"><button class="mbtn sec" id="aKodPay">Kurulum kodunu paylaş</button><button class="mbtn dan" id="aSil">Kurulumu kaldır</button></div>
+</div></div>
+
+<div class="ov" id="kur"><div class="sheet">
+  <h2>Kurulum</h2>
+  <p class="hint">Size gönderilen kurulum kodunu aşağıya yapıştırın. Güzergah ve bilgi notu bilgileri yalnızca bu telefonda saklanır, siteye kaydedilmez.</p>
+  <textarea id="kurKod" placeholder="Kurulum kodunu buraya yapıştırın"></textarea>
+  <div class="row"><button class="mbtn pri" id="kurBtn">Kur</button></div>
+  <p class="hint" id="a2hs" style="margin-top:14px;background:#fff4d6;border-radius:10px;padding:10px"><b>Önce ana ekrana ekleyin:</b> Safari'de alttaki Paylaş düğmesine, ardından "Ana Ekrana Ekle"ye dokunun. Sonra ana ekrandaki İntikal Takip simgesinden açıp kodu orada yapıştırın. Safari'de yapıştırılan kod ana ekrandaki uygulamaya geçmez.</p>
+</div></div>
+
+<div class="ov" id="ovOnay"><div class="sheet"><h2 id="onT"></h2><p class="hint" id="onP"></p>
+  <div class="row"><button class="mbtn pri" id="onE">Evet</button><button class="mbtn sec" id="onH">Vazgeç</button></div></div></div>
+
+<div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const YAKIN=1500;
+const hav=(a,b)=>{const R=6371000,r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r,s=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(s))};
+const km=m=>m>=10000?Math.round(m/1000)+' km':(m/1000).toFixed(1)+' km';
+const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+'.'+String(d.getMinutes()).padStart(2,'0')};
+const AY=['OCA','ŞUB','MAR','NİS','MAY','HAZ','TEM','AĞU','EYL','EKİ','KAS','ARA'];
+const dtg=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return p(d.getDate())+p(d.getHours())+p(d.getMinutes())+' C '+AY[d.getMonth()]+' '+String(d.getFullYear()).slice(2)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
+function onay(t,p){return new Promise(res=>{$('onT').textContent=t;$('onP').textContent=p||'';$('ovOnay').classList.add('open');
+  $('onE').onclick=()=>{$('ovOnay').classList.remove('open');res(true)};$('onH').onclick=()=>{$('ovOnay').classList.remove('open');res(false)}})}
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const dec=s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/\s+/g,'').replace(/^.*#k=/,'')))));
+
+// ---- Kurulum ----
+let CFG=store.get('it_cfg');
+function kurulumOku(kod){
+  const c=dec(kod);
+  if(!c||!Array.isArray(c.p)||c.p.length<2)throw 0;
+  c.p.forEach(p=>{if(p.length<6||isNaN(+p[4])||isNaN(+p[5]))throw 0});
+  return c;
+}
+if(location.hash.startsWith('#k=')){
+  try{CFG=kurulumOku(location.hash);store.set('it_cfg',CFG);toast('Kurulum yüklendi')}catch(e){toast('Kurulum kodu okunamadı')}
+  history.replaceState(null,'',location.pathname);
+}
+$('kurBtn').onclick=()=>{try{CFG=kurulumOku($('kurKod').value);store.set('it_cfg',CFG);$('kur').classList.remove('open');basla()}catch(e){toast('Kod geçersiz, tamamını kopyaladığınızdan emin olun')}};
+if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)$('a2hs').style.display='none';
+
+// ---- Harita ----
+const map=L.map('map',{zoomControl:false}).setView([38.5,36],6);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);
+L.control.zoom({position:'topright'}).addTo(map);
+const lyRem=L.polyline([],{color:'#c8141c',weight:6,opacity:.9}).addTo(map);
+const lyPas=L.polyline([],{color:'#1e8a42',weight:7,opacity:.95}).addTo(map);
+const busIcon=L.divIcon({className:'',html:'<svg width="40" height="30" viewBox="0 0 40 30" style="transform:translate(-50%,-90%);filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))"><rect x="2" y="2" width="36" height="20" rx="4" fill="#12234b" stroke="#fff" stroke-width="2"/><rect x="6" y="6" width="6" height="6" fill="#fff"/><rect x="14" y="6" width="6" height="6" fill="#fff"/><rect x="22" y="6" width="6" height="6" fill="#fff"/><rect x="30" y="6" width="5" height="6" fill="#fff"/><circle cx="11" cy="23" r="4" fill="#111" stroke="#fff" stroke-width="1.5"/><circle cx="29" cy="23" r="4" fill="#111" stroke="#fff" stroke-width="1.5"/></svg>',iconSize:[0,0]});
+const bus=L.marker([0,0],{icon:busIcon,zIndexOffset:1000});
+let pins=[],labels=[];
+
+// ---- Durum ----
+let PTS=[],yon=store.get('it_yon')||'G',ROUTE=null,R=[],CUM=[],WPD=[],ORD=[];
+let prog=0,gecilen=new Set(),EV=[],lastFix=null,lastFixT=null,watchId=null,follow=true,offRoute=false,speed=null,wake=null,actx=null;
+const sk=()=>'it_s_'+yon;
+function loadProg(){const s=store.get(sk())||{};prog=s.p||0;gecilen=new Set(s.g||[]);EV=s.e||[]}
+function saveProg(){store.set(sk(),{p:prog,g:[...gecilen],e:EV})}
+const last=()=>WPD.length-1;
+const kod=k=>yon==='G'?PTS[ORD[k]][0]:PTS[ORD[k]][1];
+const ad=k=>PTS[ORD[k]][2];
+const bir=k=>PTS[ORD[k]][3]||'';
+const mola=k=>!!PTS[ORD[k]][6];
+const nm=k=>kod(k)+' '+ad(k)+(bir(k)?' ('+bir(k)+')':'');
+
+async function getRoute(){
+  const key='it_r_'+PTS.map(p=>(+p[4]).toFixed(4)+','+(+p[5]).toFixed(4)).join(';');
+  const c=store.get(key);if(c&&c.length>20)return {G:c,src:'yol'};
+  try{
+    const q=PTS.map(p=>p[5]+','+p[4]).join(';');
+    const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+q+'?overview=full&geometries=geojson');
+    const j=await r.json();const G=j.routes[0].geometry.coordinates.map(c=>[+c[1].toFixed(5),+c[0].toFixed(5)]);
+    store.set(key,G);return {G,src:'yol'};
+  }catch(e){
+    const o=[];for(let i=0;i<PTS.length-1;i++){const a=[+PTS[i][4],+PTS[i][5]],b=[+PTS[i+1][4],+PTS[i+1][5]],n=Math.max(2,Math.round(hav(a,b)/2000));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
+    o.push([+PTS[PTS.length-1][4],+PTS[PTS.length-1][5]]);return {G:o,src:'düz'};
+  }
+}
+function project(ll,from,to){
+  const cos=Math.cos(ll[0]*Math.PI/180),K=111320;let best={off:1e12,d:0};
+  const i0=Math.max(0,from|0),i1=Math.min(R.length-1,to==null?R.length-1:to);
+  for(let i=i0;i<i1;i++){const a=R[i],b=R[i+1];
+    const ax=a[1]*cos*K,ay=a[0]*K,bx=b[1]*cos*K,by=b[0]*K,px=ll[1]*cos*K,py=ll[0]*K;
+    const dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;let t=L2?((px-ax)*dx+(py-ay)*dy)/L2:0;t=Math.max(0,Math.min(1,t));
+    const off=Math.hypot(px-(ax+t*dx),py-(ay+t*dy));if(off<best.off)best={off,d:CUM[i]+t*(CUM[i+1]-CUM[i])}}
+  return best}
+function idxAt(d){let lo=0,hi=CUM.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(CUM[m]<=d)lo=m;else hi=m-1}return lo}
+function pointAt(d){const i=idxAt(d);if(i>=R.length-1)return R[R.length-1];const t=(d-CUM[i])/((CUM[i+1]-CUM[i])||1);return [R[i][0]+(R[i+1][0]-R[i][0])*t,R[i][1]+(R[i+1][1]-R[i][1])*t]}
+
+function setupYon(){
+  R=yon==='G'?ROUTE.G:ROUTE.G.slice().reverse();
+  CUM=[0];for(let i=1;i<R.length;i++)CUM.push(CUM[i-1]+hav(R[i-1],R[i]));
+  ORD=yon==='G'?[...PTS.keys()]:[...PTS.keys()].reverse();
+  let lp=0;WPD=ORD.map(pi=>{const d=Math.max(project([+PTS[pi][4],+PTS[pi][5]]).d,lp);lp=d;return d});
+  WPD[0]=0;WPD[last()]=CUM[CUM.length-1];
+  loadProg();
+  pins.concat(labels).forEach(m=>map.removeLayer(m));
+  pins=ORD.map((pi,k)=>{const m=L.marker([+PTS[pi][4],+PTS[pi][5]],{icon:L.divIcon({className:'',html:'<div class="pin"></div>',iconSize:[0,0]}),zIndexOffset:400}).addTo(map);m.on('click',()=>manuel(k));return m});
+  labels=ORD.map((pi,k)=>{const m=L.marker([+PTS[pi][4],+PTS[pi][5]],{icon:L.divIcon({className:'',html:'',iconSize:[0,0]}),zIndexOffset:500}).addTo(map);m.on('click',()=>manuel(k));return m});
+  $('yG').classList.toggle('on',yon==='G');$('yD').classList.toggle('on',yon==='D');
+  $('sim').max=Math.round(CUM[CUM.length-1]/100);
+  $('rInfo').textContent='Güzergah: '+km(CUM[CUM.length-1])+(ROUTE.src==='düz'?' (yol verisi alınamadı, noktalar düz çizgiyle birleştirildi)':' (karayolu güzergahı)');
+  if(map.hasLayer(bus))map.removeLayer(bus);
+  render(true);
+}
+function st(k){if(gecilen.has(k))return 'gec';if(Math.abs(prog-WPD[k])<YAKIN)return 'bur';return 'sir'}
+function nextIdx(){for(let k=0;k<WPD.length;k++)if(!gecilen.has(k)&&st(k)!=='bur')return k;return -1}
+function curIdx(){for(let k=0;k<WPD.length;k++)if(st(k)==='bur')return k;return -1}
+
+// ---- Bilgi notu ----
+function evCumle(e){
+  const t='Saat '+hm(e.ts)+' itibarıyla '+nm(e.k);
+  if(e.t==='var')return e.k===last()?t+' yürüyüş bitiş noktasına ulaşılmış, intikal tamamlanmıştır.':t+' mola ve ikmal noktasına ulaşılmıştır.';
+  return mola(e.k)?t+' noktasından hareket edilmiştir.':t+' geçilmiştir.';
+}
+function logEv(k,t,ts){
+  if(EV.some(e=>e.k===k&&e.t===t))return;
+  const e={k,t,ts:ts||Date.now()};EV.push(e);saveProg();
+  if(k===0&&t==='gec'){bildir(kod(0)+' '+ad(0)+' – intikal başladı. Bilgi notu hazır.');return}
+  bildir(evCumle(e));
+}
+function N(){const n=(CFG&&CFG.n)||{};return n}
+function notMetni(){
+  const n=N(),G=yon==='G';
+  const st0=EV.find(e=>e.k===0&&e.t==='gec');
+  const tarih=(G?n.tG:n.tD)||dtg(st0?st0.ts:Date.now());
+  let m1=(G?n.m1G:n.m1D)||'';m1=m1.replace(/\{saat\}/g,st0?hm(st0.ts):'....');
+  const evs=EV.filter(e=>!(e.k===0&&e.t==='gec')).slice().sort((a,b)=>a.ts-b.ts||WPD[a.k]-WPD[b.k]);
+  let s='Komutanım,\n\nOLAY;\n'+((G?n.oG:n.oD)||'')+'\n\nOLAY YERİ;\n'+(n.y||'')+'\n\nOLAY TARİHİ;\n'+tarih+'\n\nOLAY ÖZETİ;\n1. '+m1;
+  evs.forEach((e,i)=>{s+='\n'+(i+2)+'. '+evCumle(e)});
+  if(n.k||n.tel)s+='\n\nKonvoy Komutanı;\n'+(n.k||'')+(n.tel?'\nTelefon: '+n.tel:'');
+  return s+'\n\nArz ederim.';
+}
+function bildir(t){
+  $('bnTxt').textContent=t;$('banner').style.display='block';$('bNot').classList.add('yeni');
+  if(navigator.vibrate)navigator.vibrate([200,100,200]);
+  try{if(actx){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.35)}}catch(e){}
+}
+function notAc(){$('banner').style.display='none';$('bNot').classList.remove('yeni');$('notTxt').value=notMetni();$('ovNot').classList.add('open')}
+async function paylas(t){if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else kopyala(t)}
+async function kopyala(t){try{await navigator.clipboard.writeText(t);toast('Kopyalandı')}catch(e){$('notTxt').select();toast('Metni seçip kopyalayın')}}
+
+// ---- İlerleme ----
+function updateFromProg(){
+  for(let k=0;k<last();k++){
+    if(gecilen.has(k))continue;
+    if(prog>WPD[k]+YAKIN){gecilen.add(k);logEv(k,'gec')}
+  }
+  for(let k=1;k<=last();k++){if((mola(k)||k===last())&&Math.abs(prog-WPD[k])<YAKIN&&!gecilen.has(k))logEv(k,'var')}
+  saveProg();
+}
+function render(fit){
+  if(!R.length)return;
+  const total=CUM[CUM.length-1];prog=Math.max(0,Math.min(prog,total));
+  const i=idxAt(prog),here=pointAt(prog);
+  lyPas.setLatLngs(R.slice(0,i+1).concat([here]));lyRem.setLatLngs([here].concat(R.slice(i+1)));
+  const pos=lastFix&&!offRoute?lastFix:here;
+  if(prog>0||lastFix){bus.setLatLng(pos);if(!map.hasLayer(bus))bus.addTo(map)}
+  ORD.forEach((pi,k)=>{const s=st(k);
+    pins[k].setIcon(L.divIcon({className:'',html:'<div class="pin '+s+'"></div>',iconSize:[0,0]}));
+    labels[k].setIcon(L.divIcon({className:'',html:'<div class="wp '+s+'">'+esc(kod(k))+(s==='gec'?' ✓':'')+'<b>'+esc(ad(k))+'</b></div>',iconSize:[0,0]}))});
+  if(fit)map.fitBounds(L.latLngBounds(R),{padding:[40,40]});
+  else if(follow&&(prog>0||lastFix))map.panTo(pos,{animate:true});
+  const c=curIdx(),n=nextIdx(),bitti=total-prog<YAKIN&&prog>0;
+  let d;
+  if(bitti)d='Bitiş noktasına ulaşıldı: '+kod(last())+' '+ad(last());
+  else if(c>=0)d=kod(c)+' '+ad(c)+' – noktadayız';
+  else{const lp=[...gecilen].sort((a,b)=>b-a)[0];d=lp!=null?kod(lp)+' '+ad(lp)+' geçildi':'Harekete hazır'}
+  let a='';if(n>=0&&!bitti)a='Sıradaki: '+kod(n)+' '+ad(n)+(mola(n)?' (mola/ikmal)':'');
+  if(offRoute)a='Güzergah dışındasınız';
+  else if(lastFixT)a+=(a?' · ':'')+'Konum '+hm(lastFixT);
+  $('durum').textContent=d;$('alt').textContent=a;
+  $('kSonraki').textContent=n>=0&&!bitti?km(Math.max(0,WPD[n]-prog)):'–';
+  $('kKalan').textContent=km(total-prog);
+  $('kHiz').textContent=speed!=null?Math.round(speed*3.6)+' km/s':'–';
+}
+function onFix(p){
+  const ll=[p.coords.latitude,p.coords.longitude];lastFix=ll;lastFixT=p.timestamp||Date.now();
+  if(p.coords.speed!=null&&p.coords.speed>=0)speed=p.coords.speed;
+  $('gps').className='dot live';
+  const from=prog>0?idxAt(Math.max(0,prog-20000)):0,to=prog>0?idxAt(prog+300000)+1:null;
+  let r=project(ll,from,to);if(r.off>5000&&prog>0)r=project(ll);
+  offRoute=r.off>3000;
+  if(!offRoute&&r.d>prog-2000)prog=Math.max(prog,r.d);
+  updateFromProg();render(false);
+}
+function onErr(e){$('gps').className='dot off';toast(e.code===1?'Konum izni yok: Ayarlar > Gizlilik > Konum Servisleri > Safari':'Konum alınamadı, tekrar deneniyor')}
+async function startStop(){
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+  if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;$('bStart').textContent='Takibi Başlat';$('bStart').classList.remove('stop');$('gps').className='dot';try{wake&&wake.release()}catch(e){}return}
+  if(!navigator.geolocation){toast('Bu cihazda konum yok');return}
+  if($('simOn').checked){$('simOn').checked=false;simToggle()}
+  watchId=navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+  $('bStart').textContent='Takibi Durdur';$('bStart').classList.add('stop');
+  try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+}
+document.addEventListener('visibilitychange',async()=>{if(watchId!=null&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}});
+async function manuel(k){
+  if(gecilen.has(k)){if(!await onay(nm(k),'"Geçildi" işareti kaldırılsın mı?'))return;
+    [...gecilen].forEach(x=>{if(x>=k)gecilen.delete(x)});EV=EV.filter(e=>e.k<k);prog=Math.min(prog,WPD[k]);}
+  else{if(k===last()){if(!await onay(nm(k),'Bitiş noktasına ulaşıldı olarak işaretlensin mi?'))return;
+      for(let x=0;x<k;x++)if(!gecilen.has(x)){gecilen.add(x);logEv(x,'gec')}prog=WPD[k];logEv(k,'var')}
+    else{if(!await onay(nm(k),'Geçildi olarak işaretlensin mi? Saat şimdi olarak yazılır.'))return;
+      for(let x=0;x<=k;x++)if(!gecilen.has(x)){gecilen.add(x);logEv(x,'gec')}prog=Math.max(prog,WPD[k]+YAKIN+1)}}
+  saveProg();render(false);
+}
+function simToggle(){const on=$('simOn').checked;$('sim').disabled=!on;
+  if(on){if(watchId!=null)startStop();lastFix=null;lastFixT=null;offRoute=false;$('sim').value=Math.round(prog/100);toast('Deneme modu açık')}}
+$('sim').addEventListener('input',e=>{const v=+e.target.value*100;
+  if(v<prog){gecilen=new Set([...gecilen].filter(k=>WPD[k]+YAKIN<v));EV=EV.filter(x=>x.t==='gec'?gecilen.has(x.k):WPD[x.k]-YAKIN<=v)}
+  prog=v;speed=null;updateFromProg();render(false)});
+$('simOn').addEventListener('change',simToggle);
+
+// ---- Düğmeler ----
+$('bStart').onclick=startStop;$('bNot').onclick=notAc;
+$('bMenu').onclick=()=>$('more').classList.toggle('open');
+$('bFit').onclick=()=>{follow=false;$('bFollow').textContent='Otobüsü takip: Kapalı';render(true)};
+$('bFollow').onclick=()=>{follow=!follow;$('bFollow').textContent='Otobüsü takip: '+(follow?'Açık':'Kapalı');render(false)};
+$('bReset').onclick=async()=>{if(!await onay((yon==='G'?'Gidiş':'Dönüş')+' ilerlemesi sıfırlansın mı?','Geçilen noktalar ve bilgi notu maddeleri silinir.'))return;
+  prog=0;gecilen=new Set();EV=[];lastFix=null;lastFixT=null;saveProg();if(map.hasLayer(bus))map.removeLayer(bus);render(true)};
+$('bnGonder').onclick=notAc;$('bnKapat').onclick=()=>{$('banner').style.display='none'};
+$('nPaylas').onclick=()=>paylas($('notTxt').value);$('nKopya').onclick=()=>kopyala($('notTxt').value);
+$('nKapat').onclick=()=>$('ovNot').classList.remove('open');
+$('nSonSil').onclick=async()=>{const e=EV.filter(x=>!(x.k===0&&x.t==='gec')).sort((a,b)=>a.ts-b.ts).pop();if(!e)return;
+  if(!await onay('Son madde silinsin mi?',evCumle(e)))return;EV=EV.filter(x=>x!==e);saveProg();$('notTxt').value=notMetni()};
+function setYon(y){if(y===yon)return;yon=y;store.set('it_yon',y);lastFix=null;lastFixT=null;offRoute=false;setupYon()}
+$('yG').onclick=()=>setYon('G');$('yD').onclick=()=>setYon('D');
+
+const AF=[['oG','Olay (gidiş)'],['oD','Olay (dönüş)'],['y','Olay yeri'],['tG','Olay tarihi (gidiş)'],['tD','Olay tarihi (dönüş)'],['m1G','Madde 1 (gidiş)',1],['m1D','Madde 1 (dönüş)',1],['k','Konvoy komutanı'],['tel','Telefon']];
+$('bAyar').onclick=()=>{const n=N();$('ayarF').innerHTML=AF.map(([k,l,ta])=>'<div class="f"><span>'+l+'</span>'+(ta?'<textarea id="af_'+k+'"></textarea>':'<input id="af_'+k+'">')+'</div>').join('');
+  AF.forEach(([k])=>{$('af_'+k).value=n[k]||''});$('ovAyar').classList.add('open')};
+$('aKaydet').onclick=()=>{CFG.n=CFG.n||{};AF.forEach(([k])=>{CFG.n[k]=$('af_'+k).value.trim()});store.set('it_cfg',CFG);$('ovAyar').classList.remove('open');toast('Kaydedildi')};
+$('aKapat').onclick=()=>$('ovAyar').classList.remove('open');
+$('aKodPay').onclick=()=>paylas(enc(CFG));
+$('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
+  try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
+
+async function basla(){
+  PTS=CFG.p;$('hBirlik').textContent=CFG.u||'';$('durum').textContent='Güzergah hazırlanıyor…';
+  ROUTE=await getRoute();setupYon();
+}
+if(CFG)basla();else $('kur').classList.add('open');
+}
+</script>
+</body>
+</html>

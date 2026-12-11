@@ -1,6 +1,6 @@
 {
- "name": "İntikal Takip",
- "short_name": "İntikal Takip",
+ "name": "HİSAR – Yapay Zekâ Destekli İntikal Takip Sistemi",
+ "short_name": "Hisar İntikal",
  "description": "Konvoy güzergahını konumla takip eder, kontrol noktalarında bilgi notunu hazırlar.",
  "lang": "tr",
  "start_url": "./",

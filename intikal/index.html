@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="İntikal Takip">
 <meta name="theme-color" content="#12234b">
 <link rel="manifest" href="manifest.webmanifest">
+<script>if(location.hash.indexOf('#k=')===0){var m=document.querySelector('link[rel=manifest]');if(m)m.remove()}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="favicon-32.png">
 <title>İntikal Takip</title>
@@ -143,7 +144,7 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
   <div class="f"><span>Yeni kurulum kodu (varsa yapıştırın)</span><textarea id="af_kod" placeholder="Kurulum kodu"></textarea></div>
   <p class="small">Madde 1 içinde {saat} yazarsanız hareket saati otomatik yazılır. Olay tarihi boş bırakılırsa hareket anından otomatik oluşturulur.</p>
   <div class="row"><button class="mbtn pri" id="aKaydet">Kaydet</button><button class="mbtn sec" id="aKapat">Kapat</button></div>
-  <div class="row"><button class="mbtn sec" id="aKodPay">Kurulum kodunu paylaş</button><button class="mbtn dan" id="aSil">Kurulumu kaldır</button></div>
+  <div class="row"><button class="mbtn sec" id="aKodPay">Kurulum linkini paylaş</button><button class="mbtn dan" id="aSil">Kurulumu kaldır</button></div>
 </div></div>
 
 <div class="ov" id="kur"><div class="sheet">
@@ -184,12 +185,21 @@ function kurulumOku(kod){
   c.p.forEach(p=>{if(p.length<6||isNaN(+p[4])||isNaN(+p[5]))throw 0});
   return c;
 }
+let LINKLE=false;
 if(location.hash.startsWith('#k=')){
-  try{CFG=kurulumOku(location.hash);store.set('it_cfg',CFG);toast('Kurulum yüklendi')}catch(e){toast('Kurulum kodu okunamadı')}
-  history.replaceState(null,'',location.pathname);
+  const ham=location.hash.slice(3);
+  try{const c=kurulumOku(ham);LINKLE=true;
+    if(store.get('it_kodham')!==ham.slice(-80)){CFG=c;store.set('it_cfg',CFG);store.set('it_kodham',ham.slice(-80));setTimeout(()=>toast('Kurulum yüklendi'),300)}
+  }catch(e){toast('Kurulum linki okunamadı')}
 }
 $('kurBtn').onclick=()=>{try{CFG=kurulumOku($('kurKod').value);store.set('it_cfg',CFG);$('kur').classList.remove('open');basla()}catch(e){toast('Kod geçersiz, tamamını kopyaladığınızdan emin olun')}};
-if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)$('a2hs').style.display='none';
+const BAGIMSIZ=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+if(BAGIMSIZ)$('a2hs').style.display='none';
+if(LINKLE&&!BAGIMSIZ&&/iPhone|iPad/.test(navigator.userAgent)){
+  $('kurKod').style.display='none';$('kurBtn').textContent='Tamam';$('kurBtn').onclick=()=>$('kur').classList.remove('open');
+  $('kur').querySelector('.hint').innerHTML='<b>Kurulum hazır.</b> Şimdi alttaki Paylaş düğmesine, ardından <b>"Ana Ekrana Ekle"</b>ye dokunun. Uygulamayı bundan sonra ana ekrandaki simgeden açın.';
+  $('a2hs').style.display='none';setTimeout(()=>$('kur').classList.add('open'),400);
+}
 
 // ---- Harita ----
 const map=L.map('map',{zoomControl:false}).setView([38.5,36],6);
@@ -557,13 +567,13 @@ $('aKaydet').onclick=()=>{const kod=$('af_kod').value.trim();
   CFG.n=CFG.n||{};if(!CFG.n.kk&&(CFG.n.k||CFG.n.tel))CFG.n.kk=(CFG.n.k||'')+(CFG.n.tel?'\nTelefon: '+CFG.n.tel:'');
   AF.forEach(([k])=>{CFG.n[k]=$('af_'+k).value.trim()});store.set('it_cfg',CFG);$('ovAyar').classList.remove('open');toast('Kaydedildi')};
 $('aKapat').onclick=()=>$('ovAyar').classList.remove('open');
-$('aKodPay').onclick=()=>paylas(enc(CFG));
+$('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG));
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=10;
+const SURUM=11;
 $('surumYazi').textContent='Sürüm '+SURUM;
-function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now()))}
+function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(location.hash.startsWith('#k=')?location.hash:''))}
 let sonBakis=0;
 function surumBak(){
   if(Date.now()-sonBakis<30000)return;sonBakis=Date.now();

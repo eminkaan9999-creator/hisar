@@ -63,6 +63,16 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 .msjSerit.yeni{border-color:#c9a55a;box-shadow:0 0 0 2px rgba(201,165,90,.25)}
 .msjSon .ms{font-size:14px;line-height:1.3;padding:3px 0;color:#e8eefb;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .msjSon .ms b{color:#8fb8ff;font-weight:800}.msjSon .ms.ben b{color:#5fbf86}.msjSon .ms i{font-style:normal;opacity:.6;font-size:12px}
+.msjFab{position:fixed;z-index:900;left:var(--fx,auto);top:var(--fy,auto);right:var(--fr,14px);bottom:var(--fb,52%);width:56px;height:56px;border-radius:50%;border:1px solid rgba(143,184,255,.35);background:radial-gradient(circle at 35% 30%,#2a4f86,#13233f);color:#e8eefb;box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 0 3px rgba(29,111,216,.18);display:grid;place-items:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s}
+.msjFab>*{pointer-events:none}.msjFab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.msjFab.surukle{transform:scale(1.1);transition:none}
+.msjFab b{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;border-radius:10px;background:#e0453a;color:#fff;font-size:11px;line-height:20px;text-align:center;padding:0 5px;border:2px solid #0b1220;display:none}
+.msjFab.yeni b{display:block}.msjFab.yeni{animation:fabNabiz 1.6s ease-out infinite}
+@keyframes fabNabiz{0%{box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 0 0 rgba(224,69,58,.55)}100%{box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 0 16px rgba(224,69,58,0)}}
+.msjFab[hidden],.msjOnizle[hidden]{display:none!important}
+.msjOnizle{position:fixed;z-index:901;max-width:min(70vw,280px);background:#13233f;color:#e8eefb;border:1px solid rgba(201,165,90,.6);border-radius:14px;padding:8px 11px;font-size:13px;line-height:1.3;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.msjOnizle b{display:block;color:#c9a55a;font-size:11px;margin-bottom:2px}
+body:has(.ov.open) .msjFab,body:has(.ov.open) .msjOnizle{display:none!important}
 .msjAkis{max-height:50vh;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:6px 2px}
 .bal{max-width:84%;padding:8px 11px;border-radius:14px 14px 14px 4px;background:#1b2a44;color:#e8eefb;align-self:flex-start;font-size:15px;line-height:1.35;word-wrap:break-word;white-space:pre-wrap}
 .bal.ben{align-self:flex-end;background:#1d6fd8;border-radius:14px 14px 4px 14px}
@@ -518,6 +528,8 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   <p id="msjKim" style="margin:0 0 4px;color:#c9a55a;font-weight:700"></p>
   <p id="msjTxt" style="font-size:20px;font-weight:700;color:#fff;line-height:1.4;margin:6px 0 16px"></p>
   <div class="row"><button class="mbtn pri" id="msjTamam" style="background:#2f7d52">Anlaşıldı</button><button class="mbtn sec" id="msjSonra">Cevap yaz</button></div></div></div>
+<button id="msjFab" class="msjFab" type="button" aria-label="Mesajlar" title="Mesajlar · sürükleyerek taşıyın" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 3v-3a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><path d="M8 9h8M8 13h5"/></svg><b></b></button>
+<div id="msjOnizle" class="msjOnizle" hidden></div>
 <div class="ov" id="ovHesap"><div class="sheet menu"><div class="mbas"><h2>Hesap Girişi</h2><button class="mx" id="hsKapat" aria-label="Kapat">✕</button></div>
   <p class="small">Mesajlaşma ve özel mesajlar hesapla çalışır. İlk kez kullanıyorsanız adınızı ve istediğiniz şifreyi yazıp <b>Hesap oluştur</b>'a basın; sonra her telefonda aynı ad ve şifreyle girebilirsiniz.</p>
   <label class="small" for="hsAd" style="display:block;margin:8px 0 4px">Ad ve rütbe</label>
@@ -1444,9 +1456,23 @@ function kimeSec(c){const sel=$('msjKime');if(!sel)return;if(MS.kisi&&MS.kisi[c]
 const msjBenim=(m,benC)=>m.kim&&m.kim.c?m.kim.c===benC:m.rol===benimRol();
 function msjSerit(){const el=$('msjSon');if(!el)return;const benC=kimBilgi().c,L_=MS.L.slice(-3);
   el.innerHTML=L_.length?L_.map(m=>{const ben=msjBenim(m,benC);const kim=ben?'Siz':(m.rol==='k'?'Komutan':'Konvoy')+(m.kim&&m.kim.ad?' ('+m.kim.ad+')':'');return '<div class="ms'+(ben?' ben':'')+'"><i>'+hm(m.t)+'</i> <b>'+(m.ozel?'🔒 ':'')+esc(kim)+':</b> '+esc(m.txt)+'</div>'}).join(''):'<div class="msjBos" style="padding:6px">Henüz mesaj yok</div>'}
-function msjRozet(n){msjSerit();{const e=$('msjYeni');if(e){e.hidden=!(n>0);e.textContent=n>9?'9+ yeni':n+' yeni'}}$('msjSerit')&&$('msjSerit').classList.toggle('yeni',n>0);const b=$('bMsj');if(!b)return;b.classList.toggle('yeni',n>0);b.querySelector('b').textContent=n>9?'9+':n||''}
+function msjRozet(n){msjSerit();{const f=$('msjFab');if(f){f.classList.toggle('yeni',n>0);f.querySelector('b').textContent=n>9?'9+':n||''}}{const e=$('msjYeni');if(e){e.hidden=!(n>0);e.textContent=n>9?'9+ yeni':n+' yeni'}}$('msjSerit')&&$('msjSerit').classList.toggle('yeni',n>0);const b=$('bMsj');if(!b)return;b.classList.toggle('yeni',n>0);b.querySelector('b').textContent=n>9?'9+':n||''}
 function msjGorTum(){const g=new Set(msjGorulen()||[]);MS.L.forEach(m=>g.add(m.id));store.set('it_msjGor',[...g].slice(-300));msjRozet(0)}
-function msjAcil(m){CS.msjGoster=m.id;CS.msjKaynak='yeni';$('msjTxt').textContent=m.txt;CS.msjGon=m.ozel&&m.kim?m.kim.c:null;$('msjSaat').textContent=(m.ozel?'🔒 Özel – ':'')+(m.rol==='k'?'Komutan mesajı':'Konvoydan mesaj')+' · saat '+hm(m.t);$('msjKim').textContent='Gönderen: '+kimYaz(m.kim);$('msjKutu').classList.add('open');
+// Yüzen mesaj düğmesi (Hisar 360'taki gibi): sürüklenir, yeri hatırlanır, dokununca Mesajlar açılır
+function fabKur(){const f=$('msjFab');if(!f||f.dataset.kuruldu)return;f.dataset.kuruldu=1;f.hidden=!(CFG&&CFG.c);
+  const yer=()=>{const p=store.get('it_fab');if(p&&isFinite(p.x)&&isFinite(p.y)){const w=innerWidth-62,h=innerHeight-62;f.style.setProperty('--fx',Math.max(6,Math.min(p.x,w))+'px');f.style.setProperty('--fy',Math.max(6,Math.min(p.y,h))+'px');f.style.setProperty('--fr','auto');f.style.setProperty('--fb','auto')}};yer();addEventListener('resize',yer);
+  let d=null;f.addEventListener('pointerdown',e=>{const r=f.getBoundingClientRect();d={x0:e.clientX,y0:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,oyn:false};try{f.setPointerCapture(e.pointerId)}catch(_){}});
+  f.addEventListener('pointermove',e=>{if(!d)return;if(!d.oyn&&Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<8)return;d.oyn=true;f.classList.add('surukle');$('msjOnizle').hidden=true;
+    const x=Math.max(6,Math.min(e.clientX-d.dx,innerWidth-62)),y=Math.max(6,Math.min(e.clientY-d.dy,innerHeight-62));f.style.setProperty('--fx',x+'px');f.style.setProperty('--fy',y+'px');f.style.setProperty('--fr','auto');f.style.setProperty('--fb','auto')});
+  const bit=e=>{if(!d)return;const oyn=d.oyn;d=null;f.classList.remove('surukle');
+    if(oyn){const r=f.getBoundingClientRect();const x=r.left+28<innerWidth/2?8:innerWidth-64;f.style.setProperty('--fx',x+'px');store.set('it_fab',{x,y:r.top});try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}else{$('msjOnizle').hidden=true;msjAc()}};
+  f.addEventListener('pointerup',bit);f.addEventListener('pointercancel',()=>{d=null;f.classList.remove('surukle')});f.oncontextmenu=e=>e.preventDefault()}
+function fabOnizle(m){const f=$('msjFab'),o=$('msjOnizle');if(!f||f.hidden||!o)return;const r=f.getBoundingClientRect();
+  o.innerHTML='<b>'+(m.ozel?'🔒 ':'')+esc((m.rol==='k'?'Komutan':'Konvoy')+(m.kim&&m.kim.ad?' · '+m.kim.ad:''))+'</b>'+esc(m.txt.length>90?m.txt.slice(0,90)+'…':m.txt);o.hidden=false;
+  const sol=r.left>innerWidth/2;o.style.top=Math.max(8,r.top+4)+'px';if(sol){o.style.right=(innerWidth-r.left+8)+'px';o.style.left='auto'}else{o.style.left=(r.right+8)+'px';o.style.right='auto'}
+  o.onclick=()=>{o.hidden=true;msjAc()};clearTimeout(fabOnizle.t);fabOnizle.t=setTimeout(()=>o.hidden=true,8000)}
+setTimeout(fabKur,1500);setInterval(()=>{const f=$('msjFab');if(f&&f.dataset.kuruldu)f.hidden=!(CFG&&CFG.c)},5000);
+function msjAcil(m){fabOnizle(m);CS.msjGoster=m.id;CS.msjKaynak='yeni';$('msjTxt').textContent=m.txt;CS.msjGon=m.ozel&&m.kim?m.kim.c:null;$('msjSaat').textContent=(m.ozel?'🔒 Özel – ':'')+(m.rol==='k'?'Komutan mesajı':'Konvoydan mesaj')+' · saat '+hm(m.t);$('msjKim').textContent='Gönderen: '+kimYaz(m.kim);$('msjKutu').classList.add('open');
   try{navigator.vibrate&&navigator.vibrate([300,100,300,100,300])}catch(e){}soyle((m.rol==='k'?'Komutan mesajı':'Konvoydan mesaj')+(m.kim&&m.kim.ad?', '+m.kim.ad:'')+'. '+m.txt)}
 function msjCiz(){const el=$('msjAkis'),benC=kimBilgi().c,alt=el.scrollHeight-el.scrollTop-el.clientHeight<60;
   if(!MS.L.length){el.innerHTML='<div class="msjBos">Henüz mesaj yok. Aşağıdan ilk mesajı yazabilirsiniz.</div>';return}
@@ -1814,7 +1840,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=101;
+const SURUM=102;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

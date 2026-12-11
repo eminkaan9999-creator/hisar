@@ -1746,7 +1746,7 @@ async function kisiYenile(){const L_=await izleyenler(),benC=kimBilgi().c,sel=$(
   const sec=sel.value;const ops=['<option value="">👥 Herkes (link sahibi tüm hesaplar)</option>'];
   L_.filter(o=>o.c!==benC&&Date.now()-o.st<24*3600e3).forEach(o=>{MS.kisi[o.c]=o;ops.push('<option value="'+esc(o.c)+'">🔒 '+(o.rol==='v'?'Konvoy':'Komutan')+' · '+esc(o.ad||'Adsız')+' ('+esc(o.cz||'cihaz')+' · '+esc(String(o.c).toUpperCase())+')'+(o.pub?'':' – eski sürüm')+'</option>')});
   sel.innerHTML=ops.join('');sel.value=MS.kisi[sec]||sec===''?sec:'';kimeYaz()}
-function kimeYaz(){const v=$('msjKime').value,o=MS.kisi&&MS.kisi[v];$('msjGir').placeholder=o?'🔒 Özel mesaj: yalnız '+(o.ad||'bu hesap')+' görür…':'Herkese mesaj (link sahibi tüm hesaplar görür)…';$('msjGonder').textContent=o?'🔒 Gönder':'Gönder'}
+function kimeYaz(){const v=$('msjKime').value,o=MS.kisi&&MS.kisi[v];$('msjGir').placeholder=o?'🔒 Özel mesaj: yalnız '+(o.ad||'bu hesap')+' görür…':'Herkese mesaj (link sahibi tüm hesaplar görür)…';$('msjGonder').textContent='➤'}
 function kimeSec(c){const sel=$('msjKime');if(!sel)return;if(MS.kisi&&MS.kisi[c]){sel.value=c;kimeYaz()}}
 const msjBenim=(m,benC)=>m.kim&&m.kim.c?m.kim.c===benC:m.rol===benimRol();
 function msjSerit(){const el=$('msjSon');if(!el)return;const benC=kimBilgi().c,L_=MS.L.slice(-3);
@@ -3128,7 +3128,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=144;
+const SURUM=145;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

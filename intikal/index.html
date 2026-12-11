@@ -293,6 +293,7 @@ function durumYazi(){
   if(lp==null)return ['Harekete hazır',''];
   return [kod(lp)+' '+ad(lp),lp===0?'Hareket edildi':(mola(lp)?'Hareket edildi':'Geçildi')];
 }
+let TILES=null,KARO=null;const tileCache={};
 function gorselCiz(){
   const W=1080,H=1460,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
   const F='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
@@ -307,11 +308,19 @@ function gorselCiz(){
   const ts='Saat '+hm(now)+' · '+now.toLocaleDateString('tr-TR');g.fillText(ts,48,276);
   // harita alanı
   const mx=60,my=330,mw=W-120,mh=640;
-  const merc=ll=>[ll[1],Math.log(Math.tan(Math.PI/4+ll[0]*Math.PI/360))*180/Math.PI];
-  const P2=R.map(merc);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;P2.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
-  const sc=Math.min((mw-160)/(x1-x0||1),(mh-160)/(y1-y0||1)),ox=mx+(mw-(x1-x0)*sc)/2,oy=my+(mh-(y1-y0)*sc)/2;
-  const pr=ll=>{const [x,y]=merc(ll);return [ox+(x-x0)*sc,oy+(y1-y)*sc]};
-  g.fillStyle='#fff';g.strokeStyle='#d5dbe6';g.lineWidth=2;g.beginPath();g.roundRect(mx,my,mw,mh,24);g.fill();g.stroke();
+  const wp=(ll,Z)=>{const n=256*2**Z,la=ll[0]*Math.PI/180;return [(ll[1]+180)/360*n,(1-Math.log(Math.tan(la)+1/Math.cos(la))/Math.PI)/2*n]};
+  let Z=4;for(let z=10;z>=4;z--){let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;R.forEach(ll=>{const [x,y]=wp(ll,z);a0=Math.min(a0,x);a1=Math.max(a1,x);b0=Math.min(b0,y);b1=Math.max(b1,y)});if(a1-a0<=mw-150&&b1-b0<=mh-150){Z=z;break}}
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;R.forEach(ll=>{const [x,y]=wp(ll,Z);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+  const S=Math.min(2,(mw-120)/((x1-x0)||1),(mh-140)/((y1-y0)||1));
+  const ox=mx+mw/2-(x0+x1)/2*S,oy=my+mh/2+10-(y0+y1)/2*S;
+  const pr=ll=>{const [x,y]=wp(ll,Z);return [ox+x*S,oy+y*S]};
+  g.save();g.beginPath();g.roundRect(mx,my,mw,mh,24);g.clip();
+  g.fillStyle='#f2efe9';g.fillRect(mx,my,mw,mh);
+  if(TILES)for(const t of TILES)if(t.img)g.drawImage(t.img,ox+t.x*256*S,oy+t.y*256*S,256*S+1,256*S+1);
+  g.fillStyle='rgba(255,255,255,.18)';g.fillRect(mx,my,mw,mh);
+  g.restore();
+  g.strokeStyle='#c5cbd6';g.lineWidth=3;g.beginPath();g.roundRect(mx,my,mw,mh,24);g.stroke();
+  KARO={Z,ox,oy,mx,my,mw,mh,T:256*S};
   const i=idxAt(prog),here=pointAt(prog);
   const yol=(pts,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.lineJoin='round';g.lineCap='round';g.beginPath();pts.forEach((p,j)=>{const [x,y]=pr(p);j?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()};
   yol(R,'#ffffff',22);yol([here].concat(R.slice(i+1)),'#d81b24',12);yol(R.slice(0,i+1).concat([here]),'#1e8a42',13);
@@ -332,6 +341,7 @@ function gorselCiz(){
   g.fillStyle='#fff';for(let k=0;k<4;k++)g.fillRect(ux-27+k*14,uy-55,10,12);
   g.fillStyle='#111';[ux-18,ux+18].forEach(cx=>{g.beginPath();g.arc(cx,uy-22,8,0,7);g.fill();g.stroke()});
   // harita lejantı
+  g.fillStyle='rgba(255,255,255,.92)';g.beginPath();g.roundRect(mx+12,my+14,210,84,12);g.fill();
   g.font='600 24px '+F;[['#1e8a42','Geçilen yol'],['#d81b24','Kalan yol']].forEach(([c,t],j)=>{g.fillStyle=c;g.fillRect(mx+24,my+28+j*36,40,12);g.fillStyle='#4a5366';g.fillText(t,mx+76,my+42+j*36)});
   // özet
   const total=CUM[CUM.length-1],n=nextIdx(),Y=my+mh+64;
@@ -349,7 +359,23 @@ function gorselCiz(){
   });
   return cv;
 }
-function gorselHazirla(){gorselBlob=null;const cv=gorselCiz();$('notImg').src=cv.toDataURL('image/png');cv.toBlob(b=>{gorselBlob=b},'image/png')}
+function karoYukle(src){
+  if(tileCache[src])return tileCache[src];
+  return tileCache[src]=new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=()=>{delete tileCache[src];res(null)};im.src=src;setTimeout(()=>res(null),7000)});
+}
+async function gorselHazirla(){
+  gorselBlob=null;TILES=null;
+  let cv=gorselCiz();$('notImg').src=cv.toDataURL('image/png');
+  const k=KARO,list=[];
+  for(let tx=Math.floor((k.mx-k.ox)/k.T);tx<=Math.floor((k.mx+k.mw-k.ox)/k.T);tx++)
+    for(let ty=Math.floor((k.my-k.oy)/k.T);ty<=Math.floor((k.my+k.mh-k.oy)/k.T);ty++)
+      list.push({x:tx,y:ty,src:'https://'+'abcd'[(tx+ty)&3]+'.basemaps.cartocdn.com/rastertiles/voyager/'+k.Z+'/'+tx+'/'+ty+'@2x.png'});
+  const imgs=await Promise.all(list.map(t=>karoYukle(t.src)));
+  TILES=list.map((t,j)=>({x:t.x,y:t.y,img:imgs[j]}));
+  cv=gorselCiz();
+  try{$('notImg').src=cv.toDataURL('image/png');cv.toBlob(b=>{gorselBlob=b},'image/png')}
+  catch(e){TILES=null;cv=gorselCiz();$('notImg').src=cv.toDataURL('image/png');cv.toBlob(b=>{gorselBlob=b},'image/png')}
+}
 function gorselDosya(){if(!gorselBlob)return null;return new File([gorselBlob],'intikal-durum-'+hm(Date.now()).replace('.','')+'.png',{type:'image/png'})}
 async function notGorselPaylas(t){
   const f=gorselDosya();
@@ -465,7 +491,7 @@ $('aKodPay').onclick=()=>paylas(enc(CFG));
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=5;
+const SURUM=6;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now()))}
 let sonBakis=0;

@@ -95,7 +95,7 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 .mk.bur i{background:var(--am);border-color:#fff;width:20px;height:20px;left:-10px;top:-10px;box-shadow:0 0 0 6px rgba(224,154,0,.3)}
 .mk.bur span{background:#fff4d6;color:#8a5600}
 .mk.sol span{left:auto;right:12px}
-.uzak .mk:not(.imp) span{display:none}
+.uzak .mk:not(.imp) span{font-size:10px;padding:1px 6px;top:-9px;left:8px;opacity:.92}.uzak .mk:not(.imp) span em{display:none}.uzak .mk:not(.imp) span b{font-size:10.5px;margin-left:0}
 .koyu .mk span{box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .leaflet-container{font-family:inherit}
 #banner{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 62px);background:var(--nv);color:#fff;border-radius:14px;padding:12px 14px;z-index:2000;display:none;box-shadow:0 8px 24px rgba(0,0,0,.3)}
@@ -284,6 +284,7 @@ body.komutan #bIzle{flex:0 0 auto!important;padding:0 14px!important}body.komuta
 .mk span{font-size:11px;padding:2px 7px;top:-11px;left:10px}.mk span b{font-size:12px}
 #hatHava{display:none}
 #hat{height:66px}#hat .ray{top:24px}#hatDur i{top:21px}#hatDur i.bur{top:19px}#hatDur b{top:36px}.hbus{top:1px}#hatSaat{top:49px}
+.mk span em{font-style:normal}
 </style>
 </head>
 <body>
@@ -977,7 +978,7 @@ function render(fit){
   ORD.forEach((pi,k)=>{const s=st(k);
     const imp=s==='bur'||k===nx||k===0||k===last();
     const ik=s+imp+yon;if(RC.ikon[k]===ik)return;RC.ikon[k]=ik;
-    pins[k].setIcon(L.divIcon({className:'',html:'<div class="mk '+s+(imp?' imp':'')+'"><i></i><span>'+esc(kod(k))+(s==='gec'?' ✓':'')+'<b>'+esc(ad(k))+'</b></span></div>',iconSize:[0,0]}));
+    pins[k].setIcon(L.divIcon({className:'',html:'<div class="mk '+s+(imp?' imp':'')+'"><i></i><span><em>'+esc(kod(k))+(s==='gec'?' ✓':'')+'</em><b>'+esc(ad(k))+'</b></span></div>',iconSize:[0,0]}));
     pins[k].setZIndexOffset(s==='bur'?900:imp?600:400)});
   if(fit==='hepsi')map.fitBounds(L.latLngBounds(R),{padding:[30,30]});
   else if(fit){const n=nextIdx(),b=L.latLngBounds([here,here]);if(n>=0)b.extend([+PTS[ORD[n]][4],+PTS[ORD[n]][5]]);if(lastFix)b.extend(lastFix);map.fitBounds(b,{padding:[60,60],maxZoom:11})}
@@ -1091,7 +1092,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=46;
+const SURUM=47;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

@@ -410,7 +410,7 @@ function curIdx(){for(let k=0;k<WPD.length;k++)if(st(k)==='bur')return k;return 
 const ONLAR=['','da','de','da','ta','de'],BIRLER=['','de','de','te','te','te','da','de','de','da'],SAATEK=['da','de','de','te','te','te','da','de','de','da','da','de','de','te','te','te','da','de','de','da','de','de','de','te'];
 function saatEk(ts){const d=new Date(ts),h=d.getHours(),m=d.getMinutes();let e;
   if(m===0)e=SAATEK[h];else if(m%10)e=BIRLER[m%10];else e=ONLAR[m/10];return hm(ts)+'’'+e}
-function nm2(k){return kod(k)+' ('+ad(k)+(mola(k)&&bir(k)?' – '+bir(k):'')+')'}
+function nm2(k){return kod(k)+' ('+ad(k)+')'}
 function evCumle(e){
   const z='saat '+(e.yk?'yaklaşık ':'')+saatEk(e.ts);
   if(e.t==='var'){
@@ -418,9 +418,9 @@ function evCumle(e){
     const c=EV.find(x=>x.k===e.k&&x.t==='gec');const on=mola(e.k)?' mola ve ikmal maksadıyla ':' ';
     return c?nm2(e.k)+on+z+' giriş, saat '+(c.yk?'yaklaşık ':'')+saatEk(c.ts)+' çıkış yapılmıştır.':nm2(e.k)+on+z+' giriş yapılmıştır.';}
   if(e.k===0)return nm2(0)+' '+z+' hareket edilmiştir.';
-  return mola(e.k)?nm2(e.k)+' '+z+' hareket edilmiştir.':nm2(e.k)+' '+z+' geçilmiştir.';
+  return nm2(e.k)+' '+z+' geçilmiştir.';
 }
-function itEkle(e){const key=e.k+e.t;if(e.k===0&&e.t==='gec')return false;if(e.t==='gec'&&IT.some(i=>i.key===e.k+'var'))return false;if(SIL.includes(key)||IT.some(i=>i.key===key))return false;
+function itEkle(e){const key=e.k+e.t;if(e.k===0&&e.t==='gec')return false;if(e.t==='var'&&e.k!==last())return false;if(SIL.includes(key)||IT.some(i=>i.key===key))return false;
   IT.push({id:'a'+key+e.ts,ts:e.ts,txt:evCumle(e),key});return true}
 function logEv(k,t,ts,yk){
   if(EV.some(e=>e.k===k&&e.t===t))return;
@@ -428,7 +428,8 @@ function logEv(k,t,ts,yk){
   const z=saatEk(e.ts);
   if(k===0&&t==='gec'){bildir(kod(0)+' '+ad(0)+' – intikal başladı.');bildirimGonder('İntikal başladı. '+kod(0)+' saat '+z+' hareket edildi.');return}
   if(yeni)bildir(evCumle(e));
-  const girdi=EV.some(x=>x.k===k&&x.t==='var');bildirimGonder(t==='var'?(k===last()?kod(k)+' saat '+z+' giriş yapıldı. İntikal tamamlandı.':kod(k)+' saat '+z+' giriş yapıldı.'):(girdi||mola(k)?kod(k)+' saat '+z+' çıkış yapıldı.':kod(k)+' saat '+z+' geçildi.'),t==='var'&&k===last()?5:4);
+  if(t==='var'&&k!==last())return;
+  bildirimGonder(t==='var'?kod(k)+' saat '+z+' giriş yapıldı. İntikal tamamlandı.':kod(k)+' saat '+z+' geçildi.',t==='var'?5:4);
 }
 function N(){const n=(CFG&&CFG.n)||{};return n}
 function siraliIT(){return IT.slice().sort((a,b)=>a.ts-b.ts)}
@@ -452,7 +453,7 @@ function notMetni(){
   return s+'\n\nArz ederim.';
 }
 // Otomatik maddeleri güncel tut (elle düzeltilmemişse saat ve metin olaydan yeniden yazılır)
-function maddeTazele(){let d=0;IT.forEach(it=>{if(!it.key||it.el)return;const e=EV.find(x=>x.k+x.t===it.key);if(!e)return;const t=evCumle(e);if(t!==it.txt||it.ts!==e.ts){it.txt=t;it.ts=e.ts;d=1}});if(d)saveProg()}
+function maddeTazele(){let d=0;{const n0=IT.length;IT=IT.filter(it=>!(it.key&&/var$/.test(it.key)&&parseInt(it.key)!==last()));if(IT.length!==n0)d=1;EV.forEach(e=>{if(e.t==='gec'&&itEkle(e))d=1})}IT.forEach(it=>{if(!it.key||it.el)return;const e=EV.find(x=>x.k+x.t===it.key);if(!e)return;const t=evCumle(e);if(t!==it.txt||it.ts!==e.ts){it.txt=t;it.ts=e.ts;d=1}});if(d)saveProg()}
 // Bir noktanın bilinen saati: önce elle yazılmış maddelerde "KOD ... saat SS.DD", sonra olay kaydı, YÇN için olay tarihi
 function noktaSaati(k){const kd=kod(k);
   for(const it of IT){if(it.key)continue;const re=new RegExp(kd.replace(/[-]/g,'\\-')+'(?![0-9])[^.]*?saat (\\d\\d)\\.(\\d\\d)');const m=re.exec(it.txt);if(m)return m[1]+'.'+m[2]}
@@ -702,28 +703,24 @@ function havaCiz(){if(!HAVA)return;const h=HAVA.l[0],yd=yolDurumu(h);
   $('hava').innerHTML='<b>'+esc(WMO[h.c]||'–')+' '+Math.round(h.t)+'°C</b> · Yağış: '+(h.y>0?h.y.toFixed(1)+' mm':'yok')+' · Görüş: '+esc(gorusYaz(h.g))+'<br>Yol: '+(yd==='Normal'?'Normal':'<span class="uy">'+esc(yd)+'</span>')+(HAVA.l[1]?' · '+esc(HAVA.l[1].ad)+': '+esc(WMO[HAVA.l[1].c]||'–')+' '+Math.round(HAVA.l[1].t)+'°C':'')}
 setInterval(()=>havaGetir(false),60000);
 // ---- Elle: noktaya geldik / çıktık ----
-function noktaHedef(){for(let k=1;k<WPD.length;k++){if(gecilen.has(k))continue;const v=EV.some(e=>e.k===k&&e.t==='var');return {k,v}}return null}
+function noktaHedef(){for(let k=1;k<WPD.length;k++){if(gecilen.has(k))continue;return {k}}return null}
 function noktaDugme(){const b=$('bNokta');if(watchId==null){b.hidden=true;return}const h=noktaHedef();if(!h){b.hidden=true;return}
-  const son=h.k===last();if(h.v&&son){b.hidden=true;return}b.hidden=false;b.classList.toggle('cik',h.v);
-  b.innerHTML='<span class="nb"><small>'+(h.v?'Bulunulan nokta':'Sıradaki kontrol noktası')+'</small><strong>'+esc(kod(h.k)+' '+ad(h.k))+'</strong></span><em>'+(h.v?'Çıkışı kaydet':'Girişi kaydet')+'</em>';}
-async function noktaBas(){const h=noktaHedef();if(!h)return;const now=Date.now();
-  if(!h.v){if(!await onay(kod(h.k)+' '+ad(h.k),'Giriş saati '+hm(now)+' olarak yazılsın mı? Noktanın yeri bulunduğunuz konuma göre düzeltilir.'))return;
-    for(let x=1;x<h.k;x++)if(!gecilen.has(x)){gecilen.add(x);const g=gecisZamani(x,prog,now);logEv(x,'gec',g.ts,g.yk)}
-    if(lastFix&&!offRoute){CFG.po=CFG.po||{};CFG.po[ORD[h.k]]=lastFix.slice();store.set('it_cfg',CFG);WPD[h.k]=Math.max(prog,WPD[h.k-1]||0);
-      pins[h.k].setLatLng(pointAt(WPD[h.k]));RC.hat=''}
-    logEv(h.k,'var',now);if(h.k===last()){gecilen.add(h.k)}}
-  else{if(!await onay(kod(h.k)+' '+ad(h.k),'Çıkış saati '+hm(now)+' olarak yazılsın mı?'))return;
-    gecilen.add(h.k);logEv(h.k,'gec',now);prog=Math.max(prog,WPD[h.k]+1)}
+  const son=h.k===last();b.hidden=false;b.classList.add('cik');
+  b.innerHTML='<span class="nb"><small>Sıradaki kontrol noktası</small><strong>'+esc(kod(h.k)+' '+ad(h.k))+'</strong></span><em>'+(son?'Varıldı':'Geçildi')+'</em>';}
+async function noktaBas(){const h=noktaHedef();if(!h)return;const now=Date.now(),son=h.k===last();
+  if(!await onay(kod(h.k)+' '+ad(h.k),(son?'Varış':'Geçiş')+' saati '+hm(now)+' olarak yazılsın mı?'))return;
+  for(let x=1;x<h.k;x++)if(!gecilen.has(x)){gecilen.add(x);const g=gecisZamani(x,prog,now);logEv(x,'gec',g.ts,g.yk)}
+  if(lastFix&&!offRoute){CFG.po=CFG.po||{};CFG.po[ORD[h.k]]=lastFix.slice();store.set('it_cfg',CFG);WPD[h.k]=Math.max(prog,WPD[h.k-1]||0);
+    pins[h.k].setLatLng(pointAt(WPD[h.k]));RC.hat=''}
+  gecilen.add(h.k);if(son)logEv(h.k,'var',now);else{logEv(h.k,'gec',now);prog=Math.max(prog,WPD[h.k]+YAKIN+1)}
   maddeTazele();saveProg();render(false);noktaDugme();yayinla(true)}
 // ---- İlerleme ----
 function updateFromProg(){
   for(let k=0;k<last();k++){
     if(gecilen.has(k))continue;
-    const girdi=EV.some(e=>e.k===k&&e.t==='var');
-    if(girdi&&prog>WPD[k]+500){gecilen.add(k);logEv(k,'gec',lastFixT||Date.now());continue}
     if(prog>WPD[k]+YAKIN){gecilen.add(k);const g=watchId!=null?gecisZamani(k,prog,lastFixT||Date.now()):{ts:Date.now(),yk:0};logEv(k,'gec',g.ts,g.yk)}
   }
-  for(let k=1;k<=last();k++){if((mola(k)||k===last())&&Math.abs(prog-WPD[k])<YAKIN&&!gecilen.has(k))logEv(k,'var')}
+  {const k=last();if(Math.abs(prog-WPD[k])<YAKIN&&!gecilen.has(k))logEv(k,'var')}
   saveProg();
 }
 const RC={cizgi:'',ikon:[]};
@@ -857,7 +854,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=39;
+const SURUM=40;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

@@ -584,7 +584,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   <div class="pdBtn"><a class="mbtn pri" id="pdYol" target="_blank" rel="noopener" style="background:#1d6fd8">🧭 Yol tarifi</a><a class="mbtn sec" id="pdTel">📞 Ara</a><button class="mbtn sec" id="pdMola">☕ Burada mola ver</button><button class="mbtn sec" id="pdDurak">📍 Durak olarak ekle</button></div></div></div>
 <div class="ov" id="ovPoiF"><div class="sheet menu"><div class="mbas"><h2>Güzergah Üstü Yerler</h2><button class="mx" id="pfKapat" aria-label="Kapat">✕</button></div>
   <p class="small" id="pfOzet" style="margin-top:0"></p><div id="pfIc" class="pfIc"></div>
-  <p class="small" style="opacity:.75">Akaryakıt, dinlenme tesisi ve hastane uzaktan; lokanta, AVM, otel daha yakınlaştırınca; market, eczane, cami, WC en yakında görünür. Simgeye dokununca detayları açılır.</p>
+  <p class="small" style="opacity:.75">Tüm Türkiye: haritayı hangi ile, ilçeye yakınlaştırırsanız oranın yerleri yüklenir (ilk açılışta birkaç saniye sürebilir, sonra telefonda saklanır). Akaryakıt, dinlenme tesisi ve hastane uzaktan; lokanta, AVM, otel daha yakınlaştırınca; market, eczane, cami, WC en yakında görünür. Simgeye dokununca detayları açılır.</p>
   <button class="mbtn pri" id="pfKaydet" style="width:100%;background:#2f7d52">Uygula</button></div></div>
 <div class="ov" id="ovMsj"><div class="sheet menu"><div class="mbas"><h2>Mesajlar</h2><span style="display:flex;gap:8px;align-items:center"><button id="msjTemiz" style="border:1px solid #e0453a66;background:rgba(224,69,58,.12);color:#ff8f86;border-radius:10px;padding:7px 10px;font-weight:700;font-size:13px">🗑 Tümünü temizle</button><button class="mx" id="msjKapat" aria-label="Kapat">✕</button></span></div>
   <p class="small" style="margin:0 0 4px">Sizin mesajlarınız sağda (mavi), gelenler solda. 🔒 işaretli mesajları yalnız gönderen ve alıcı görür; "Herkes" seçilirse linke sahip tüm hesaplar görür. Gelen bir mesaja dokunursanız cevap o kişiye özel gider. Kendi mesajınıza dokunursanız silebilirsiniz; gelen bir mesaja basılı tutarsanız ekranınızdan kaldırılır.</p>
@@ -2093,21 +2093,28 @@ async function poiGetir(){await POI.ilk;if(!ROUTE||!ROUTE.G||ROUTE.G.length<2||R
 function poiIsle(ham){const L_=[];for(const n of ham){const t=POI_TUR[n[2]];if(!t)continue;const r=project([n[0],n[1]]);const sinir=t[3]===1?2500:900;if(r.off>sinir)continue;
     L_.push({ll:[n[0],n[1]],tur:n[2],ad:n[3],marka:n[4],mutfak:n[5],saat:n[6],tel:n[7],cami:n[8],d:r.d,off:r.off})}
   L_.sort((a,b)=>a.d-b.d);POI.L=L_;poiCiz();yolBilgiYaz()}
+function gorunurKarolar(){let b;try{b=map.getBounds()}catch(_){return[]}const K=[];const s=Math.floor(b.getSouth()*10),n=Math.floor(b.getNorth()*10),w=Math.floor(b.getWest()*10),e=Math.floor(b.getEast()*10);
+  if((n-s+1)*(e-w+1)>48)return[];for(let a=s;a<=n;a++)for(let o=w;o<=e;o++)K.push(a+'_'+o);return K}
+async function poiGorunum(){await POI.ilk;let z=0;try{z=map.getZoom()}catch(_){return}if(z<11||POI.gyuk)return;const K=gorunurKarolar(),eksik=K.filter(k=>!POI.v[k]);if(!eksik.length)return;
+  POI.gyuk=true;try{const c=map.getCenter();const r=await fetch(SB+'/functions/v1/osm',{method:'POST',headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({k:eksik,ll:[c.lat,c.lng],tur:'poi'})});
+    const j=await r.json();if(j&&j.v&&Object.keys(j.v).length){Object.assign(POI.v,j.v);poiSakla();poiCiz()}POI.gbek=j&&j.bekleyen||0;
+    if(POI.gbek){clearTimeout(POI.gt);POI.gt=setTimeout(poiGorunum,20000);if(!POI.gUyari){POI.gUyari=1;toast('Bu bölgenin yerleri yükleniyor…')}}}catch(_){}finally{POI.gyuk=false}}
 function poiCiz(){POI.ly.clearLayers();if(!POI.goster||!map.hasLayer(POI.ly)&&!POI.ly.addTo(map))return;let z=0,b=null;try{z=map.getZoom();b=map.getBounds().pad(.3)}catch(_){return}
   const sev=z>=14?3:z>=12?2:z>=9?1:0;if(!sev)return;let n=0;
-  for(const p of POI.L){const t=POI_TUR[p.tur];if(t[3]>sev)continue;if(POI.filtre&&!POI.filtre.includes(p.tur))continue;if(b&&!b.contains(p.ll))continue;if(++n>400)break;
+  const liste=[];const gor=new Set();gorunurKarolar().forEach(k=>(POI.v[k]||[]).forEach(x=>{const kk=x[0]+','+x[1];if(gor.has(kk))return;gor.add(kk);liste.push({ll:[x[0],x[1]],tur:x[2],ad:x[3],marka:x[4],mutfak:x[5],saat:x[6],tel:x[7],cami:x[8]})}));
+  if(!liste.length)POI.L.forEach(p=>liste.push(p));
+  for(const p of liste){const t=POI_TUR[p.tur];if(!t||t[3]>sev)continue;if(POI.filtre&&!POI.filtre.includes(p.tur))continue;if(b&&!b.contains(p.ll))continue;if(++n>500)break;
     const m=L.marker(p.ll,{icon:L.divIcon({className:'',html:'<div class="poiI" style="--c:'+t[2]+'">'+t[0]+'</div>',iconSize:[26,26],iconAnchor:[13,13]}),zIndexOffset:150});
     m.on('click',()=>poiDetay(p));POI.ly.addLayer(m)}}
-function poiDetay(p){const t=POI_TUR[p.tur],ileri=p.d-prog;const sat=(a,b)=>b?'<div class="pdS"><span>'+a+'</span><b>'+esc(b)+'</b></div>':'';
+function poiDetay(p){if(p.d==null){try{const r_=project(p.ll);p.d=r_.d;p.off=r_.off}catch(_){p.d=prog;p.off=1e9}}const t=POI_TUR[p.tur],yolda=p.off<3000,ileri=yolda?p.d-prog:0;const sat=(a,b)=>b?'<div class="pdS"><span>'+a+'</span><b>'+esc(b)+'</b></div>':'';
   const mt={turkish:'Türk mutfağı',kebab:'Kebap',pizza:'Pizza',burger:'Burger',chicken:'Tavuk',coffee_shop:'Kahve',regional:'Yöresel',fish:'Balık',pide:'Pide',lahmacun:'Lahmacun',doner:'Döner',soup:'Çorba',breakfast:'Kahvaltı'};
   const mut=(p.mutfak||'').split(';').map(x=>mt[x.trim()]||x.trim()).filter(Boolean).join(', ');
   $('pdBas').innerHTML=t[0]+' '+esc(p.ad||t[1]);
   $('pdIc').innerHTML=sat('Tür',t[1]+(p.cami?' (cami)':''))+sat('Marka / işletme',p.marka)+sat('Mutfak',mut)+sat('Çalışma saatleri',p.saat?p.saat.replace(/Mo/g,'Pzt').replace(/Tu/g,'Sal').replace(/We/g,'Çar').replace(/Th/g,'Per').replace(/Fr/g,'Cum').replace(/Sa/g,'Cmt').replace(/Su/g,'Paz').replace(/off/g,'kapalı'):'')+
-    sat('Telefon',p.tel)+sat('Güzergaha göre',ileri>50?Math.round(ileri/100)/10+' km ileride':ileri<-50?Math.round(-ileri/100)/10+' km geride':'şu an buradasınız')+sat('Yola uzaklık',p.off<60?'yol kenarında':Math.round(p.off/10)*10+' m')+
-    sat('Tahmini varış',ileri>500?'~'+hm(Date.now()+ileri/ortHiz()*1000):'');
+    sat('Telefon',p.tel)+(yolda?sat('Güzergaha göre',ileri>50?Math.round(ileri/100)/10+' km ileride':ileri<-50?Math.round(-ileri/100)/10+' km geride':'şu an buradasınız')+sat('Yola uzaklık',p.off<60?'yol kenarında':Math.round(p.off/10)*10+' m')+sat('Tahmini varış',ileri>500?'~'+hm(Date.now()+ileri/ortHiz()*1000):''):sat('Güzergah dışında',lastFix?'konvoya kuş uçuşu '+(hav(lastFix,p.ll)/1000).toFixed(1)+' km':'')+sat('İl / ilçe',''));
   $('pdTel').hidden=!p.tel;$('pdTel').href='tel:'+(p.tel||'').replace(/[^\d+]/g,'');
   $('pdYol').href='https://www.google.com/maps/dir/?api=1&destination='+p.ll[0]+','+p.ll[1];
-  $('pdMola').hidden=!(watchId!=null&&ileri<1500&&ileri>-1500);$('pdMola').onclick=()=>{$('ovPoi').classList.remove('open');yolMolaBaslat()};
+  $('pdMola').hidden=!(watchId!=null&&lastFix&&hav(lastFix,p.ll)<1500);$('pdMola').onclick=()=>{$('ovPoi').classList.remove('open');yolMolaBaslat()};
   $('pdDurak').onclick=()=>{$('ovPoi').classList.remove('open');dzAc();dzEkleTaslak(p.ll,p.ad||t[1])};
   $('ovPoi').classList.add('open')}
 // sıradaki önemli yerler (yol şeridi için)
@@ -2118,10 +2125,10 @@ function poiFiltreAc(){const tumu=Object.keys(POI_TUR),f=POI.filtre||tumu;$('pfI
   $('ovMenu').classList.remove('open');$('ovPoiF').classList.add('open')}
 function poiFiltreKaydet(){POI.goster=$('pfGoster').checked;store.set('it_poiGoster',POI.goster?1:0);const s_=[...$('pfIc').querySelectorAll('input[data-k]')].filter(x=>x.checked).map(x=>x.dataset.k);
   POI.filtre=s_.length===Object.keys(POI_TUR).length?null:s_;store.set('it_poiFiltre',POI.filtre);poiCiz();yolBilgiYaz();$('ovPoiF').classList.remove('open')}
-try{POI.ly.addTo(map);map.on('zoomend moveend',()=>{clearTimeout(POI.zt);POI.zt=setTimeout(poiCiz,150)})}catch(_){}
+try{POI.ly.addTo(map);map.on('zoomend moveend',()=>{clearTimeout(POI.zt);POI.zt=setTimeout(()=>{poiCiz();poiGorunum()},250)})}catch(_){}
 setTimeout(poiGetir,6000);setInterval(()=>{if(!document.hidden&&ROUTE&&ROUTE.G&&(POI.n<0||POI.hazir<POI.top))poiGetir()},60000);
 
-const SURUM=111;
+const SURUM=112;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

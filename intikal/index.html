@@ -70,10 +70,12 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 .bmk{position:relative;transform:translate(-50%,-85%)}
 .bmk .halka{position:absolute;left:50%;bottom:-6px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:rgba(29,111,216,.35);animation:nab 1.6s ease-out infinite}
 @keyframes nab{0%{transform:scale(.6);opacity:1}100%{transform:scale(2.4);opacity:0}}
-.nokBtn{width:100%;border:0;border-radius:12px;padding:12px;font-size:16px;font-weight:800;margin-bottom:8px;background:linear-gradient(#ffd45a,#f2b616);color:#3d2a00;box-shadow:0 2px 6px rgba(0,0,0,.15)}
-.nokBtn.cik{background:linear-gradient(#2fb35c,#1a7f3d);color:#fff}
-.bildBtn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;border:2px dashed #e09a00;background:#fff8e6;color:#8a5600;border-radius:11px;padding:10px;font-size:15px;font-weight:700;margin-bottom:8px}
-.bildBtn.acik{border-style:solid;border-color:#1e8a42;background:#e9f7ee;color:#1e8a42}
+.nokBtn{width:100%;display:flex;align-items:center;gap:10px;border:1px solid #d5dbe6;border-radius:12px;padding:9px 10px 9px 14px;margin-bottom:8px;background:#fff;text-align:left;color:#12234b}
+.nokBtn .nb{flex:1;min-width:0}.nokBtn small{display:block;font-size:12px;color:#6b7385}.nokBtn strong{font-size:16px}
+.nokBtn em{font-style:normal;flex:none;background:#12234b;color:#fff;border-radius:9px;padding:9px 12px;font-size:14px;font-weight:700}
+.nokBtn.cik em{background:#1e8a42}
+.bildBtn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #d5dbe6;background:#fff;color:#1d6fd8;border-radius:11px;padding:9px;font-size:15px;font-weight:700;margin-bottom:8px}
+.bildBtn.acik{color:#1e8a42}
 #more{display:none;margin-top:10px;border-top:1px solid #eee;padding-top:10px}
 #more.open{display:block}
 #more label{font-size:14px;color:#333;display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -556,7 +558,7 @@ function pushVar(){return 'serviceWorker' in navigator&&'PushManager' in window&
 async function pushGonder(metin,keep){const k=await pushKimlik();if(!k)return;
   try{await fetch(SB+'/functions/v1/bildir',{method:'POST',keepalive:!!keep,headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({kanal:k.kanal,jeton:k.jeton,baslik:'İntikal Takip',metin})})}catch(e){}}
 function bildirimDugme(){const b=$('bBildirim');
-  if(!CFG||!CFG.c){b.hidden=true;return}
+  if(!CFG||!CFG.c||watchId!=null){b.hidden=true;return}
   if(!pushVar()){b.hidden=!/iPhone|iPad/.test(navigator.userAgent);b.querySelector('span').textContent='Bildirim için önce ana ekrana ekleyin';b.classList.remove('acik');return}
   b.hidden=false;const ok=Notification.permission==='granted'&&store.get('it_push')===CFG.c.t;
   b.classList.toggle('acik',ok);b.querySelector('span').textContent=ok?'Bildirimler açık':'Bildirimleri Aç';}
@@ -632,7 +634,7 @@ setInterval(()=>havaGetir(false),60000);
 function noktaHedef(){for(let k=1;k<WPD.length;k++){if(gecilen.has(k))continue;const v=EV.some(e=>e.k===k&&e.t==='var');return {k,v}}return null}
 function noktaDugme(){const b=$('bNokta');if(watchId==null){b.hidden=true;return}const h=noktaHedef();if(!h){b.hidden=true;return}
   const son=h.k===last();if(h.v&&son){b.hidden=true;return}b.hidden=false;b.classList.toggle('cik',h.v);
-  b.textContent=h.v?kod(h.k)+' '+ad(h.k)+' – Noktadan Çıktık':kod(h.k)+' '+ad(h.k)+(son?' – Giriş Yaptık':' – Noktaya Geldik');}
+  b.innerHTML='<span class="nb"><small>'+(h.v?'Bulunulan nokta':'Sıradaki kontrol noktası')+'</small><strong>'+esc(kod(h.k)+' '+ad(h.k))+'</strong></span><em>'+(h.v?'Çıkışı kaydet':'Girişi kaydet')+'</em>';}
 async function noktaBas(){const h=noktaHedef();if(!h)return;const now=Date.now();
   if(!h.v){if(!await onay(kod(h.k)+' '+ad(h.k),'Giriş saati '+hm(now)+' olarak yazılsın mı? Noktanın yeri bulunduğunuz konuma göre düzeltilir.'))return;
     for(let x=1;x<h.k;x++)if(!gecilen.has(x)){gecilen.add(x);const g=gecisZamani(x,prog,now);logEv(x,'gec',g.ts,g.yk)}
@@ -684,7 +686,7 @@ function render(fit){
   else if(lastFixT)a+=(a?' · ':'')+'Konum '+hm(lastFixT);
   $('durum').textContent=d;$('alt').textContent=a;
   $('kSonraki').textContent=n>=0&&!bitti?km(Math.max(0,WPD[n]-prog)):'–';
-  $('kKalan').textContent=km(total-prog);noktaDugme();
+  $('kKalan').textContent=km(total-prog);noktaDugme();bildirimDugme();
   $('kHiz').textContent=speed!=null?Math.round(speed*3.6)+' km/sa':'–';
 }
 function dtgZaman(t){const m=/^(\d\d)(\d\d)(\d\d)\s*C\s*(\S+)\s*(\d\d)/.exec((t||'').trim());if(!m)return null;const ay=AY.indexOf(m[4].toLocaleUpperCase('tr-TR'));if(ay<0)return null;
@@ -775,7 +777,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=30;
+const SURUM=32;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

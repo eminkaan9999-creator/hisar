@@ -20,3 +20,27 @@ self.addEventListener('notificationclick', e => {
     return self.clients.openWindow(e.notification.data.url);
   })());
 });
+
+// ---- Çevrimdışı harita: karo ve kütüphane önbelleği ----
+const KARO_CACHE = 'hisar-karo-v1', APP_CACHE = 'hisar-app-v1';
+const karoMu = u => /server\.arcgisonline\.com|tile\.openstreetmap\.org/.test(u);
+const kutuphaneMu = u => /cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet/.test(u);
+self.addEventListener('fetch', e => {
+  const r = e.request; if (r.method !== 'GET') return;
+  const u = r.url;
+  if (karoMu(u) || kutuphaneMu(u)) {
+    e.respondWith((async () => {
+      const c = await caches.open(KARO_CACHE);
+      const hit = await c.match(u); if (hit) return hit;
+      try { const res = await fetch(new Request(u, { mode: 'cors', credentials: 'omit' })); if (res.ok) c.put(u, res.clone()); return res; }
+      catch (_) { try { return await fetch(r); } catch (__) { return new Response('', { status: 504 }); } }
+    })());
+    return;
+  }
+  if (r.mode === 'navigate' && u.startsWith(self.registration.scope)) {
+    e.respondWith((async () => {
+      try { const res = await fetch(r); const c = await caches.open(APP_CACHE); c.put(self.registration.scope + 'index.html', res.clone()); return res; }
+      catch (_) { const c = await caches.open(APP_CACHE); return (await c.match(self.registration.scope + 'index.html')) || new Response('Bağlantı yok', { status: 503 }); }
+    })());
+  }
+});

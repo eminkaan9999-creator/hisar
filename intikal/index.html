@@ -624,8 +624,9 @@ const nm=k=>kod(k)+' '+ad(k)+(bir(k)?' ('+bir(k)+')':'');
 
 function duzBacak(a,b){const o=[],n=Math.max(2,Math.round(hav(a,b)/2000));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);return o}
 async function getRoute(){
-  const P=PTS.map(p=>[+p[4],+p[5]]);
-  const key='it_r2_'+P.map(p=>p[0].toFixed(4)+','+p[1].toFixed(4)).join(';');
+  // Kulu güzergah dışı bir kontrol noktası: yol Aksaray üzerinden doğrudan Şereflikoçhisar'a çizilir
+  const P=PTS.filter((p,i)=>i===0||i===PTS.length-1||!/kulu/i.test(p[2]||'')).map(p=>[+p[4],+p[5]]);
+  const key='it_r3_'+P.map(p=>p[0].toFixed(4)+','+p[1].toFixed(4)).join(';');
   const c=store.get(key);if(c&&c.G&&c.G.length>20)return c;
   const G=[];let duz=0;
   const sonuc=await Promise.all(P.slice(0,-1).map(async(a,i)=>{const b=P[i+1];
@@ -999,7 +1000,7 @@ function molaSuresi(t0,now){let m=0;EV.forEach(e=>{if(e.t==='mx'&&e.ts>=t0){m+=M
 function ortHiz(){const now=Date.now();const ev0=EV.find(e=>e.k===0&&e.t==='gec');const t0=dtgZaman(yon==='G'?N().tG:N().tD)||(ev0&&ev0.ts);
   let genel=null;if(t0&&now>t0+20*60000&&prog>5000){const sur=(now-t0-molaSuresi(t0,now))/1000;if(sur>600){const v=prog/sur;if(v>3&&v<33)genel=Math.min(25,Math.max(15,v))}}
   let son=null;const Z=CS.hizIz||[];if(Z.length>1){const a=Z[0],b=Z[Z.length-1];if(b.t-a.t>8*60000){const v=(b.p-a.p)/((b.t-a.t)/1000);if(v>6&&v<33)son=Math.min(27,Math.max(12,v))}}
-  if(genel&&son)return son*.6+genel*.4;return son||genel||(speed!=null&&speed>8?speed:19.4)}
+  let v=genel&&son?son*.6+genel*.4:(son||genel||(speed!=null&&speed>12?speed:22.2));return Math.min(25,Math.max(18,v))}
 function eta(k){const v=ortHiz();return Date.now()+Math.max(0,WPD[k]-prog)/v*1000}
 function gostergeYaz(n,bitti,total){
   if(n>=0&&!bitti){const [v,o]=kmSay(Math.max(0,WPD[n]-prog));sayac($('kSonraki'),v,' km',o);const p0=WPD[n-1]||0,bl=WPD[n]-p0;$('kBacak').style.width=(bl>0?Math.min(100,Math.max(0,(prog-p0)/bl*100)):0).toFixed(1)+'%'}
@@ -1281,7 +1282,7 @@ function onFix(p){
   const ileriMax=ILK?1e9:Math.max(5000,dt*45);
   const molada=!!yolMola();
   offRoute=!molada&&r.off>tol;
-  if(!molada&&!offRoute&&r.d>prog-2000&&r.d-prog<=ileriMax){
+  if(!molada&&r.off<40000&&r.d>prog-2000&&r.d-prog<=ileriMax){
     if(ILK){ILK=false;const yeniP=Math.max(prog,r.d);let n=0;
       for(let k=0;k<last();k++){if(!gecilen.has(k)&&yeniP>WPD[k]+YAKIN){gecilen.add(k);const g=gecisZamani(k,yeniP,lastFixT||Date.now());const e={k,t:'gec',ts:g.ts};if(g.yk)e.yk=1;EV.push(e);
         if(k>0&&itEkle(e))n++}}
@@ -1365,7 +1366,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=69;
+const SURUM=70;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

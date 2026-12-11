@@ -52,6 +52,24 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 #bMenu{flex:0 0 50px!important;background:var(--bg);color:var(--nv)}
 .hava{background:#eef4fb;border-radius:10px;padding:8px 10px;font-size:13px;color:#1b2a44;margin:-2px 0 10px;line-height:1.4}
 .hava b{font-size:15px}.hava .uy{color:#c8141c;font-weight:700}
+
+.logo{width:40px;height:23px;flex:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+#hat{position:relative;height:40px;background:linear-gradient(#1a2f60,#12234b);padding:0 22px}
+#hat .ray{position:absolute;left:22px;right:22px;top:22px;height:6px;border-radius:3px;background:#d81b24;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+#hat .dolu{height:100%;width:0;border-radius:3px;background:#2fb35c;transition:width .8s}
+#hatDur i{position:absolute;top:19px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff;border:2px solid #8a93a6;box-sizing:border-box}
+#hatDur i.gec{background:#2fb35c;border-color:#fff}#hatDur i.bur{background:#ffc94a;border-color:#fff;width:16px;height:16px;margin-left:-8px;top:17px}
+#hatDur b{position:absolute;top:2px;font-size:9px;color:#c9d3ea;transform:translateX(-50%);white-space:nowrap;font-weight:600}
+.hbus{position:absolute;top:3px;margin-left:-15px;transition:left .8s;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+.hbus.sol svg,.bmk.sol svg{transform:scaleX(-1)}
+.btns button{display:flex;align-items:center;justify-content:center;gap:7px;box-shadow:0 2px 6px rgba(18,35,75,.18);transition:transform .1s}
+.btns button:active{transform:scale(.97)}
+.btns button svg{flex:none}
+#bStart{background:linear-gradient(#24a04f,#1a7f3d)}
+#bStart.stop{background:linear-gradient(#e0343b,#b5121a)}
+.bmk{position:relative;transform:translate(-50%,-85%)}
+.bmk .halka{position:absolute;left:50%;bottom:-6px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:rgba(29,111,216,.35);animation:nab 1.6s ease-out infinite}
+@keyframes nab{0%{transform:scale(.6);opacity:1}100%{transform:scale(2.4);opacity:0}}
 #more{display:none;margin-top:10px;border-top:1px solid #eee;padding-top:10px}
 #more.open{display:block}
 #more label{font-size:14px;color:#333;display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -93,9 +111,11 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 <body>
 <div id="app">
   <header>
+    <div class="logo"><svg viewBox="0 0 64 36" width="40" height="23" aria-hidden="true"><rect x="2" y="3" width="58" height="25" rx="6" fill="#ffc94a"/><rect x="2" y="3" width="58" height="7" rx="4" fill="#ffdd80"/><rect x="7" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="18" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="29" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="40" y="11" width="6" height="14" rx="1.5" fill="#9cc3f5"/><path d="M49 11h7a3 3 0 0 1 3 3v6h-10z" fill="#cfe3ff"/><rect x="2" y="21" width="58" height="3" fill="#ffc94a"/><circle cx="58" cy="23" r="1.8" fill="#fff6c8"/><circle cx="15" cy="29" r="5" fill="#1b1f27"/><circle cx="15" cy="29" r="2" fill="#c9ced8"/><circle cx="48" cy="29" r="5" fill="#1b1f27"/><circle cx="48" cy="29" r="2" fill="#c9ced8"/></svg></div>
     <div class="t"><h1>İntikal Takip</h1><div class="s" id="hBirlik"></div></div>
     <div class="seg"><button id="yG" class="on">Gidiş</button><button id="yD">Dönüş</button></div>
   </header>
+  <div id="hat"><div class="ray"><div class="dolu" id="hatDolu"></div></div><div id="hatDur"></div><div class="hbus" id="hatBus"><svg viewBox="0 0 64 36" width="30" height="17" aria-hidden="true"><rect x="2" y="3" width="58" height="25" rx="6" fill="#12234b"/><rect x="2" y="3" width="58" height="7" rx="4" fill="#1d3a7a"/><rect x="7" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="18" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="29" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="40" y="11" width="6" height="14" rx="1.5" fill="#9cc3f5"/><path d="M49 11h7a3 3 0 0 1 3 3v6h-10z" fill="#cfe3ff"/><rect x="2" y="21" width="58" height="3" fill="#ffc94a"/><circle cx="58" cy="23" r="1.8" fill="#fff6c8"/><circle cx="15" cy="29" r="5" fill="#1b1f27"/><circle cx="15" cy="29" r="2" fill="#c9ced8"/><circle cx="48" cy="29" r="5" fill="#1b1f27"/><circle cx="48" cy="29" r="2" fill="#c9ced8"/></svg></div></div>
   <div id="map"></div>
   <div id="panel">
     <div class="status"><div id="gps" class="dot"></div>
@@ -107,11 +127,11 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
     </div>
     <div id="hava" class="hava">Hava durumu alınıyor…</div>
     <div class="btns">
-      <button id="bStart">İntikali Başlat</button>
-      <button id="bIzle">Uzaktan İzle</button>
+      <button id="bStart"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg><span>İntikali Başlat</span></button>
+      <button id="bIzle"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg><span>Uzaktan İzle</span></button>
     </div>
     <div class="btns" style="margin-top:8px">
-      <button id="bNot">Bilgi Notu<i></i></button>
+      <button id="bNot"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12h8M9 16h8M9 8h4" stroke="currentColor" stroke-width="2"/></svg><span>Bilgi Notu</span><i></i></button>
       <button id="bMenu">•••</button>
     </div>
     <div id="more">
@@ -241,7 +261,8 @@ L.control.zoom({position:'topright'}).addTo(map);
 const lyCase=L.polyline([],{color:'#fff',weight:11,opacity:.9,lineJoin:'round'}).addTo(map);
 const lyRem=L.polyline([],{color:'#d81b24',weight:6,opacity:.95,lineJoin:'round'}).addTo(map);
 const lyPas=L.polyline([],{color:'#1e8a42',weight:7,opacity:1,lineJoin:'round'}).addTo(map);
-const busIcon=L.divIcon({className:'',html:'<svg width="40" height="30" viewBox="0 0 40 30" style="transform:translate(-50%,-90%);filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))"><rect x="2" y="2" width="36" height="20" rx="4" fill="#12234b" stroke="#fff" stroke-width="2"/><rect x="6" y="6" width="6" height="6" fill="#fff"/><rect x="14" y="6" width="6" height="6" fill="#fff"/><rect x="22" y="6" width="6" height="6" fill="#fff"/><rect x="30" y="6" width="5" height="6" fill="#fff"/><circle cx="11" cy="23" r="4" fill="#111" stroke="#fff" stroke-width="1.5"/><circle cx="29" cy="23" r="4" fill="#111" stroke="#fff" stroke-width="1.5"/></svg>',iconSize:[0,0]});
+const busHtml=(sol,izle)=>'<div class="bmk'+(sol?' sol':'')+'">'+(izle?'<div class="halka"></div>':'')+'<svg viewBox="0 0 64 36" width="46" height="26" aria-hidden="true"><rect x="2" y="3" width="58" height="25" rx="6" fill="#12234b"/><rect x="2" y="3" width="58" height="7" rx="4" fill="#1d3a7a"/><rect x="7" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="18" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="29" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="40" y="11" width="6" height="14" rx="1.5" fill="#9cc3f5"/><path d="M49 11h7a3 3 0 0 1 3 3v6h-10z" fill="#cfe3ff"/><rect x="2" y="21" width="58" height="3" fill="#ffc94a"/><circle cx="58" cy="23" r="1.8" fill="#fff6c8"/><circle cx="15" cy="29" r="5" fill="#1b1f27"/><circle cx="15" cy="29" r="2" fill="#c9ced8"/><circle cx="48" cy="29" r="5" fill="#1b1f27"/><circle cx="48" cy="29" r="2" fill="#c9ced8"/></svg></div>';
+let busIcon=L.divIcon({className:'',html:busHtml(true,false),iconSize:[0,0]});let busYon='';
 const bus=L.marker([0,0],{icon:busIcon,zIndexOffset:1000});
 let pins=[],labels=[];
 
@@ -299,7 +320,7 @@ function setupYon(){
   $('sim').max=Math.round(CUM[CUM.length-1]/100);
   $('rInfo').textContent='Güzergah: '+km(CUM[CUM.length-1])+(ROUTE.src==='düz'?' (yol verisi alınamadı, noktalar düz çizgiyle birleştirildi)':' (karayolu güzergahı)');
   if(map.hasLayer(bus))map.removeLayer(bus);
-  RC.cizgi='';RC.ikon=[];lyCase.setLatLngs(R);
+  RC.cizgi='';RC.ikon=[];RC.hat='';lyCase.setLatLngs(R);
   render(true);
 }
 function st(k){if(gecilen.has(k))return 'gec';if(Math.abs(prog-WPD[k])<YAKIN)return 'bur';return 'sir'}
@@ -508,7 +529,7 @@ async function uzakIsle(txt){
 function izlemeBaslat(){
   if(!CFG.c){toast('Bu kurulumda uzaktan izleme yok; yeni kurulum linkini kullanın');return}
   if(watchId!=null)startStop();
-  store.set('it_izle',1);$('bIzle').textContent='İzlemeyi Durdur';$('bIzle').classList.add('on');
+  store.set('it_izle',1);$('bIzle').querySelector('span').textContent='İzlemeyi Durdur';$('bIzle').classList.add('on');
   if(CS.es)return;CS.izle=true;toast('Uzaktan izleme açık');
   fetch('https://ntfy.sh/'+CFG.c.t+'/json?poll=1&since=12h').then(r=>r.text()).then(async t=>{
     const satir=t.trim().split('\n').filter(Boolean).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(m=>m&&m.event==='message');
@@ -519,7 +540,7 @@ function izlemeBaslat(){
 setInterval(()=>{const b=CS.taban;if(!CS.izle||watchId!=null||!b||!(b.sp>1.5))return;const dt=(Date.now()-b.t)/1000;if(dt<1||dt>300)return;
   const n=nextIdx(),tavan=n>=0?WPD[n]-YAKIN-50:CUM[CUM.length-1];const yp=Math.min(b.p+b.sp*dt,Math.max(b.p,tavan));
   if(yp>prog){prog=yp;lastFix=null;render(false)}},2000);
-function izlemeDurdur(){if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
+function izlemeDurdur(){if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').querySelector('span').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
 // ---- Hava ve yol durumu (Open-Meteo, anahtarsız) ----
 const WMO={0:'Açık',1:'Az bulutlu',2:'Parçalı bulutlu',3:'Kapalı',45:'Sisli',48:'Kırağılı sis',51:'Hafif çisenti',53:'Çisenti',55:'Yoğun çisenti',56:'Donan çisenti',57:'Donan çisenti',61:'Hafif yağmurlu',63:'Yağmurlu',65:'Kuvvetli yağmurlu',66:'Donan yağmur',67:'Donan yağmur',71:'Hafif karlı',73:'Karlı',75:'Yoğun karlı',77:'Kar taneli',80:'Hafif sağanak',81:'Sağanak',82:'Kuvvetli sağanak',85:'Kar sağanağı',86:'Yoğun kar sağanağı',95:'Gök gürültülü fırtına',96:'Dolulu fırtına',99:'Dolulu fırtına'};
 let HAVA=null,havaT=0;
@@ -565,6 +586,10 @@ function render(fit){
   const ck=i+'|'+Math.round(prog/200);if(ck!==RC.cizgi||fit){RC.cizgi=ck;lyPas.setLatLngs(R.slice(0,i+1).concat([here]));lyRem.setLatLngs([here].concat(R.slice(i+1)))}
   const pos=lastFix&&!offRoute?lastFix:here;
   if(prog>0||lastFix){bus.setLatLng(pos);if(!map.hasLayer(bus))bus.addTo(map)}
+  {const j=Math.min(R.length-2,i+3),sol=R[j+1][1]<R[Math.max(0,i-3)][1],by=(sol?'s':'d')+(CS.izle?'i':'');
+   if(by!==busYon){busYon=by;bus.setIcon(L.divIcon({className:'',html:busHtml(sol,CS.izle),iconSize:[0,0]}))}
+   const yz=x=>(x/total*100).toFixed(2)+'%';$('hatDolu').style.width=yz(prog);$('hatBus').style.left='calc(22px + (100% - 44px) * '+(prog/total).toFixed(4)+')';$('hatBus').classList.toggle('sol',false);
+   const hk=ORD.map((pi,k)=>st(k)).join();if(hk!==RC.hat){RC.hat=hk;$('hatDur').innerHTML=ORD.map((pi,k)=>{const x='calc(22px + (100% - 44px) * '+(WPD[k]/total).toFixed(4)+')';return '<i class="'+st(k)+'" style="left:'+x+'"></i>'+((k===0||k===last()||st(k)==='bur'||k===nextIdx())?'<b style="left:'+x+(k===0?';transform:none;margin-left:-6px':k===last()?';transform:translateX(-100%);margin-left:6px':'')+'">'+esc(ad(k))+'</b>':'')}).join('')}}
   const nx=nextIdx();
   ORD.forEach((pi,k)=>{const s=st(k);
     const imp=s==='bur'||k===nx||k===0||k===last();
@@ -607,12 +632,12 @@ function onFix(p){
 function onErr(e){$('gps').className='dot off';toast(e.code===1?'Konum izni yok: Ayarlar > Gizlilik > Konum Servisleri > Safari':'Konum alınamadı, tekrar deneniyor')}
 async function startStop(){
   try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
-  if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;store.set('it_takip',0);$('bStart').textContent='İntikali Başlat';$('bStart').classList.remove('stop');$('gps').className='dot';try{wake&&wake.release()}catch(e){}return}
+  if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;store.set('it_takip',0);$('bStart').querySelector('span').textContent='İntikali Başlat';$('bStart').classList.remove('stop');$('gps').className='dot';try{wake&&wake.release()}catch(e){}return}
   if(!navigator.geolocation){toast('Bu cihazda konum yok');return}
   if($('simOn').checked){$('simOn').checked=false;simToggle()}
   watchId=navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
   if(CS.es||CS.izle)izlemeDurdur();store.set('it_takip',1);ILK=true;
-  $('bStart').textContent='İntikali Durdur';$('bStart').classList.add('stop');
+  $('bStart').querySelector('span').textContent='İntikali Durdur';$('bStart').classList.add('stop');
   try{wake=await navigator.wakeLock.request('screen')}catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(watchId==null||!CFG.c)return;
@@ -667,7 +692,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=20;
+const SURUM=21;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

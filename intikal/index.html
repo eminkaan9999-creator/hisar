@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="İntikal Takip">
 <meta name="theme-color" content="#12234b">
 <link rel="manifest" href="manifest.webmanifest">
-<script>if(location.hash.indexOf('#k=')===0){var m=document.querySelector('link[rel=manifest]');if(m)m.remove()}</script>
+<script>if(/^#[ka]=/.test(location.hash)){var m=document.querySelector('link[rel=manifest]');if(m)m.remove()}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="favicon-32.png">
 <title>İntikal Takip</title>
@@ -191,6 +191,18 @@ if(location.hash.startsWith('#k=')){
   try{const c=kurulumOku(ham);LINKLE=true;
     if(store.get('it_kodham')!==ham.slice(-80)){CFG=c;store.set('it_cfg',CFG);store.set('it_kodham',ham.slice(-80));setTimeout(()=>toast('Kurulum yüklendi'),300)}
   }catch(e){toast('Kurulum linki okunamadı')}
+}
+const KISA=location.hash.startsWith('#a=')?location.hash.slice(3):null;
+if(KISA)LINKLE=true;
+async function kisaLinkYukle(){
+  if(!KISA||store.get('it_kodham')===KISA)return;
+  try{const [id,kb]=KISA.split('.');const ub=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((t.length+3)%4)),c=>c.charCodeAt(0));
+    const r=await fetch('k/'+id+'.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;
+    const a=ub((await r.text()).trim());const key=await crypto.subtle.importKey('raw',ub(kb),'AES-GCM',false,['decrypt']);
+    const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},key,a.slice(12));
+    const c=JSON.parse(new TextDecoder().decode(pt));if(!c||!Array.isArray(c.p))throw 0;
+    CFG=c;store.set('it_cfg',CFG);store.set('it_kodham',KISA);toast('Kurulum yüklendi');
+  }catch(e){toast('Kurulum linki açılamadı; internet bağlantısını kontrol edin')}
 }
 $('kurBtn').onclick=()=>{try{CFG=kurulumOku($('kurKod').value);store.set('it_cfg',CFG);$('kur').classList.remove('open');basla()}catch(e){toast('Kod geçersiz, tamamını kopyaladığınızdan emin olun')}};
 const BAGIMSIZ=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
@@ -571,9 +583,9 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=11;
+const SURUM=12;
 $('surumYazi').textContent='Sürüm '+SURUM;
-function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(location.hash.startsWith('#k=')?location.hash:''))}
+function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;
 function surumBak(){
   if(Date.now()-sonBakis<30000)return;sonBakis=Date.now();
@@ -593,7 +605,7 @@ async function basla(){
   if(store.get('it_takip')===1&&watchId==null){startStop();toast('Takip devam ediyor')}
   else izlemeBaslat();
 }
-if(CFG)basla();else $('kur').classList.add('open');
+(async()=>{await kisaLinkYukle();if(CFG)basla();else $('kur').classList.add('open')})();
 }
 </script>
 </body>

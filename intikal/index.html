@@ -338,7 +338,7 @@ body.gg .bmk .ok path:nth-child(2){fill:#ff4040}
     <div class="seg"><button id="yG" class="on">Gidiş</button><button id="yD">Dönüş</button></div>
   </header>
   <div id="hat"><div id="hatHava"></div><div id="hatSaat"></div><div class="ray"><div class="dolu" id="hatDolu"></div></div><div id="hatDur"></div><div class="hbus" id="hatBus"><svg viewBox="0 0 64 36" width="30" height="17" aria-hidden="true"><rect x="2" y="3" width="58" height="25" rx="6" fill="#12234b"/><rect x="2" y="3" width="58" height="7" rx="4" fill="#1d3a7a"/><rect x="7" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="18" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="29" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="40" y="11" width="6" height="14" rx="1.5" fill="#9cc3f5"/><path d="M49 11h7a3 3 0 0 1 3 3v6h-10z" fill="#cfe3ff"/><rect x="2" y="21" width="58" height="3" fill="#ffc94a"/><circle cx="58" cy="23" r="1.8" fill="#fff6c8"/><circle cx="15" cy="29" r="5" fill="#1b1f27"/><circle cx="15" cy="29" r="2" fill="#c9ced8"/><circle cx="48" cy="29" r="5" fill="#1b1f27"/><circle cx="48" cy="29" r="2" fill="#c9ced8"/></svg></div></div>
-  <div id="mapw"><div id="map"></div><div class="altlik" id="altlik"><button data-a="uydu">Uydu</button><button data-a="harita">Harita</button><button data-a="gece">Gece</button><button id="b3b">3B</button></div><div class="ufuk"></div><button id="bOrtala" class="ortala" hidden><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2l7 18-7-4-7 4z" fill="currentColor"/></svg><span>Otobüse dön</span></button></div>
+  <div id="mapw"><div id="map"></div><div class="altlik" id="altlik"><button data-a="uydu">Uydu</button><button data-a="harita">Harita</button><button data-a="gece">Gece</button></div><div class="ufuk"></div><button id="bOrtala" class="ortala" hidden><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2l7 18-7-4-7 4z" fill="currentColor"/></svg><span>Otobüse dön</span></button></div>
   <div id="panel">
     <div class="status"><div id="gps" class="dot"></div>
       <div style="flex:1;min-width:0"><div id="durum">Kurulum bekleniyor</div><div id="alt"></div></div></div>
@@ -478,7 +478,7 @@ if(LINKLE&&!BAGIMSIZ&&/iPhone|iPad/.test(navigator.userAgent)){
 // ---- Harita ----
 const map=L.map('map',{zoomControl:false,preferCanvas:true,zoomSnap:0.5,inertia:true,tap:false}).setView([38.5,36],6);
 let elle=0;map.on('dragstart zoomstart',e=>{if(e.originalEvent||e.type==='dragstart')elle=Date.now()});
-map.on('dragstart',()=>{if($('mapw').classList.contains('uc'))return;follow=false;try{$('bFollow').lastChild.textContent='Otobüsü takip: Kapalı'}catch(e){}$('bOrtala').hidden=false});
+map.on('dragstart',()=>{follow=false;try{$('bFollow').lastChild.textContent='Otobüsü takip: Kapalı'}catch(e){}$('bOrtala').hidden=false});
 try{map.dragging.enable();map.touchZoom.enable()}catch(e){}
 const KAYNAK=[
   {u:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',a:'© Esri',k:(z,x,y)=>'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/'+z+'/'+y+'/'+x},
@@ -937,10 +937,7 @@ function gecisEfekt(k){const a=$('gecAnim');$('gecYazi').textContent=kod(k)+' '+
   try{if(actx){[660,880,1320].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.value=.12;o.connect(g).connect(actx.destination);o.start(actx.currentTime+i*.12);o.stop(actx.currentTime+i*.12+.14)})}}catch(e){}
   clearTimeout(CS.gecT);CS.gecT=setTimeout(()=>a.classList.remove('on'),2500)}
 // 3B
-$('b3b').onclick=()=>{const w=$('mapw'),on=!w.classList.contains('uc');w.classList.toggle('uc',on);$('b3b').classList.toggle('on',on);store.set('it_3b',on?1:0);
-  try{if(on){map.dragging.disable();map.touchZoom.disable();follow=true;render(false)}else{map.dragging.enable();map.touchZoom.enable()}}catch(e){}
-  setTimeout(()=>{try{map.invalidateSize()}catch(e){}},50);if(on)toast('3B görünüm: harita otobüsü takip eder')};
-if(store.get('it_3b')===1)setTimeout(()=>$('b3b').onclick(),600);
+try{store.set('it_3b',0);$('mapw').classList.remove('uc');map.dragging.enable();map.touchZoom.enable()}catch(e){}
 // 8 gece görüşü
 function gunesAcisi(lat,lng,t){const d=new Date(t),gun=(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-Date.UTC(d.getUTCFullYear(),0,0))/864e5,saat=d.getUTCHours()+d.getUTCMinutes()/60;
   const g=2*Math.PI/365*(gun-1+(saat-12)/24),dek=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g),
@@ -1191,7 +1188,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=53;
+const SURUM=54;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

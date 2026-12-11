@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="İntikal Takip">
-<meta name="theme-color" content="#12234b">
+<meta name="theme-color" content="#0a1428">
 <link rel="manifest" href="manifest.webmanifest">
 <script>if(/^#[ka]=/.test(location.hash)){var m=document.querySelector('link[rel=manifest]');if(m)m.remove()}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -119,6 +119,47 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 .pri{background:var(--nv);color:#fff}.sec{background:var(--bg);color:var(--nv)}.dan{background:#fde8e8;color:var(--rd)}
 #toast{position:fixed;left:50%;bottom:220px;transform:translateX(-50%);background:rgba(0,0,0,.85);color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;display:none;z-index:4000;max-width:90%;text-align:center}
 #kur .hint{font-size:14px;color:#444;line-height:1.45}
+
+/* ---- Teknolojik (HUD) tema ---- */
+:root{--cy:#22d3ee;--hud:#0a1428;--hud2:#0f1d38;--ln:rgba(34,211,238,.28)}
+body{background:var(--hud)}
+header{background:linear-gradient(180deg,#0a1630,#0d1c3b);border-bottom:1px solid var(--ln);box-shadow:0 0 18px rgba(34,211,238,.12)}
+header h1{letter-spacing:.12em;text-transform:uppercase;font-size:15px}
+header h1::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--cy);margin-right:8px;box-shadow:0 0 8px var(--cy);animation:yan 2s infinite}
+@keyframes yan{50%{opacity:.25}}
+.num,#durum,.box b,#hatDur b{font-variant-numeric:tabular-nums}
+.box b{font-family:"SF Mono",ui-monospace,Menlo,monospace}
+#mapw::before{content:'';position:absolute;inset:0;z-index:450;pointer-events:none;background:linear-gradient(var(--cy),var(--cy)) 8px 8px/22px 2px,linear-gradient(var(--cy),var(--cy)) 8px 8px/2px 22px,linear-gradient(var(--cy),var(--cy)) calc(100% - 8px) 8px/22px 2px,linear-gradient(var(--cy),var(--cy)) calc(100% - 8px) 8px/2px 22px,linear-gradient(var(--cy),var(--cy)) 8px calc(100% - 8px)/22px 2px,linear-gradient(var(--cy),var(--cy)) 8px calc(100% - 8px)/2px 22px,linear-gradient(var(--cy),var(--cy)) calc(100% - 8px) calc(100% - 8px)/22px 2px,linear-gradient(var(--cy),var(--cy)) calc(100% - 8px) calc(100% - 8px)/2px 22px;background-repeat:no-repeat;opacity:.85}
+#mapw::after{content:'';position:absolute;inset:0;z-index:449;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(34,211,238,.05) 0 1px,transparent 1px 48px),repeating-linear-gradient(90deg,rgba(34,211,238,.05) 0 1px,transparent 1px 48px),radial-gradient(ellipse at center,transparent 60%,rgba(5,12,28,.45))}
+.altlik{left:16px;top:16px;background:rgba(10,20,40,.78);border:1px solid var(--ln);box-shadow:0 0 14px rgba(34,211,238,.18)}
+.altlik button{letter-spacing:.06em;text-transform:uppercase;font-size:11px}
+.altlik button.on{background:var(--cy);color:#04131f;box-shadow:0 0 10px rgba(34,211,238,.6)}
+#hat{background:linear-gradient(#0c1a36,#0a1428);border-top:1px solid var(--ln);border-bottom:1px solid var(--ln)}
+#hat .dolu{box-shadow:0 0 8px #2fb35c}
+#panel{background:linear-gradient(180deg,#0f1d38,#0a1428);border-top:1px solid var(--ln);color:#e6f1ff;box-shadow:0 -6px 24px rgba(0,0,0,.4)}
+#alt{color:#8fa3c4}
+.box{background:rgba(34,211,238,.06);border:1px solid var(--ln);position:relative}
+.box b{color:#fff;text-shadow:0 0 8px rgba(34,211,238,.45)}
+.box span{color:#7fd8ea;text-transform:uppercase;letter-spacing:.05em;font-size:10px}
+.hava{background:rgba(34,211,238,.06);border:1px solid var(--ln);color:#cfe3ff}
+.hava .uy{color:#ff6b6b}
+.nokBtn{background:rgba(255,255,255,.04);border:1px solid var(--ln);color:#e6f1ff}
+.nokBtn small{color:#7fd8ea}.nokBtn em{background:var(--cy);color:#04131f}
+.nokBtn.cik em{background:#2fb35c;color:#fff}
+.bildBtn{background:rgba(255,255,255,.04);border:1px solid var(--ln);color:var(--cy)}
+#bMenu{background:rgba(255,255,255,.06)!important;color:var(--cy);border:1px solid var(--ln)!important}
+#bNot{background:linear-gradient(#1b3a7a,#12234b);border:1px solid var(--ln)}
+#bIzle{background:linear-gradient(#1d6fd8,#1557ad)}
+#bIzle.on{background:rgba(29,111,216,.15);color:#7fb4ff}
+.btns button{box-shadow:0 0 0 1px rgba(255,255,255,.06),0 4px 14px rgba(0,0,0,.35)}
+#more{border-top-color:var(--ln)}#more label{color:#cfe3ff}.small{color:#8fa3c4}
+.lbtn{background:rgba(255,255,255,.05);border-color:var(--ln);color:#cfe3ff}
+.dot.live{box-shadow:0 0 0 4px rgba(30,138,66,.25),0 0 10px #2fb35c}
+.mk span{background:rgba(10,20,40,.88);color:#cfe3ff;border:1px solid var(--ln)}
+.mk span b{color:#fff}
+.mk.gec span{color:#5fe08a}.mk.bur span{background:rgba(224,154,0,.9);color:#1a1000}
+.mk i{box-shadow:0 0 0 3px rgba(10,20,40,.5),0 0 8px rgba(34,211,238,.5)}
+.mk.gec i{box-shadow:0 0 10px #2fb35c}
 </style>
 </head>
 <body>
@@ -171,7 +212,8 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 <div class="ov" id="ovNot"><div class="sheet">
   <h2>Bilgi Notu</h2>
   <img id="notImg" alt="Anlık intikal durumu" style="width:100%;border-radius:10px;border:1px solid #dde;margin-bottom:10px;display:block">
-  <div class="row" style="margin-top:0"><button class="mbtn pri" id="nPaylas" style="font-size:17px;min-height:54px">Bilgi Notu ve Görseli Gönder</button></div>
+  <div class="row" style="margin-top:0"><button class="mbtn pri" id="nPaylas" style="font-size:17px;min-height:54px">1 · Bilgi Notunu Gönder</button></div>
+  <p class="small" id="nAdim" style="text-align:center;margin:6px 0 0">Önce yazı gider, sonra aynı kişiye görseli gönderirsiniz. Böylece satırlar bozulmaz.</p>
   <div id="notOn" class="notOn"></div>
   <textarea id="notTxt" readonly hidden></textarea>
   <div class="row"><button class="mbtn sec" id="nKapat">Kapat</button></div>
@@ -287,9 +329,12 @@ altlikSec(store.get('it_altlik')||'uydu');
 map.on('zoomend',()=>map.getContainer().classList.toggle('uzak',map.getZoom()<9));
 L.control.zoom({position:'topright'}).addTo(map);
 const lyGolge=L.polyline([],{color:'#000',weight:16,opacity:.28,lineJoin:'round',interactive:false}).addTo(map);
-const lyCase=L.polyline([],{color:'#fff',weight:11,opacity:.95,lineJoin:'round',interactive:false}).addTo(map);
-const lyRem=L.polyline([],{color:'#d81b24',weight:6,opacity:.95,lineJoin:'round'}).addTo(map);
-const lyPas=L.polyline([],{color:'#1e8a42',weight:7,opacity:1,lineJoin:'round'}).addTo(map);
+const lyCase=L.polyline([],{color:'#0a1428',weight:11,opacity:.9,lineJoin:'round',interactive:false}).addTo(map);
+const lyRemG=L.polyline([],{color:'#ff3b47',weight:14,opacity:.22,lineJoin:'round',interactive:false}).addTo(map);
+const lyRem=L.polyline([],{color:'#ff3b47',weight:5,opacity:1,lineJoin:'round',dashArray:'1 9',lineCap:'round'}).addTo(map);
+const lyRemC=L.polyline([],{color:'#ff3b47',weight:3,opacity:.85,lineJoin:'round',interactive:false}).addTo(map);
+const lyPasG=L.polyline([],{color:'#39e07a',weight:16,opacity:.3,lineJoin:'round',interactive:false}).addTo(map);
+const lyPas=L.polyline([],{color:'#39e07a',weight:6,opacity:1,lineJoin:'round'}).addTo(map);
 const busHtml=(sol,izle)=>'<div class="bmk'+(sol?' sol':'')+'">'+(izle?'<div class="halka"></div>':'')+'<svg viewBox="0 0 64 36" width="46" height="26" aria-hidden="true"><rect x="2" y="3" width="58" height="25" rx="6" fill="#12234b"/><rect x="2" y="3" width="58" height="7" rx="4" fill="#1d3a7a"/><rect x="7" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="18" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="29" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="40" y="11" width="6" height="14" rx="1.5" fill="#9cc3f5"/><path d="M49 11h7a3 3 0 0 1 3 3v6h-10z" fill="#cfe3ff"/><rect x="2" y="21" width="58" height="3" fill="#ffc94a"/><circle cx="58" cy="23" r="1.8" fill="#fff6c8"/><circle cx="15" cy="29" r="5" fill="#1b1f27"/><circle cx="15" cy="29" r="2" fill="#c9ced8"/><circle cx="48" cy="29" r="5" fill="#1b1f27"/><circle cx="48" cy="29" r="2" fill="#c9ced8"/></svg></div>';
 let busIcon=L.divIcon({className:'',html:busHtml(true,false),iconSize:[0,0]});let busYon='';
 const bus=L.marker([0,0],{icon:busIcon,zIndexOffset:1000});
@@ -545,7 +590,7 @@ async function sadeceGorsel(){
 }
 async function notAcHava(){await havaGetir(Date.now()-havaT>3*60000);notYaz()}
 function notYaz(){const t=notMetni();$('notTxt').value=t;$('notOn').textContent=t}
-function notAc(){notAcHava();$('banner').style.display='none';$('bNot').classList.remove('yeni');mCiz();notYaz();gorselHazirla();$('ovNot').classList.add('open');requestAnimationFrame(()=>requestAnimationFrame(boylaHepsi))}
+function notAc(){nAdimAyar&&nAdimAyar(1);notAcHava();$('banner').style.display='none';$('bNot').classList.remove('yeni');mCiz();notYaz();gorselHazirla();$('ovNot').classList.add('open');requestAnimationFrame(()=>requestAnimationFrame(boylaHepsi))}
 async function paylas(t){if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else kopyala(t)}
 async function kopyala(t){try{await navigator.clipboard.writeText(t);toast('Kopyalandı')}catch(e){$('notTxt').select();toast('Metni seçip kopyalayın')}}
 
@@ -686,7 +731,7 @@ function render(fit){
   if(!R.length)return;
   const total=CUM[CUM.length-1];prog=Math.max(0,Math.min(prog,total));
   const i=idxAt(prog),here=pointAt(prog);
-  const ck=i+'|'+Math.round(prog/200);if(ck!==RC.cizgi||fit){RC.cizgi=ck;lyPas.setLatLngs(R.slice(0,i+1).concat([here]));lyRem.setLatLngs([here].concat(R.slice(i+1)))}
+  const ck=i+'|'+Math.round(prog/200);if(ck!==RC.cizgi||fit){RC.cizgi=ck;const pa=R.slice(0,i+1).concat([here]),re=[here].concat(R.slice(i+1));lyPas.setLatLngs(pa);lyPasG.setLatLngs(pa);lyRem.setLatLngs(re);lyRemC.setLatLngs(re);lyRemG.setLatLngs(re)}
   const pos=lastFix&&!offRoute?lastFix:here;
   if(prog>0||lastFix){bus.setLatLng(pos);if(!map.hasLayer(bus))bus.addTo(map)}
   {const j=Math.min(R.length-2,i+3),sol=R[j+1][1]<R[Math.max(0,i-3)][1],by=(sol?'s':'d')+(CS.izle?'i':'');
@@ -784,7 +829,13 @@ $('bFollow').onclick=()=>{follow=!follow;$('bFollow').textContent='Otobüsü tak
 $('bReset').onclick=async()=>{if(!await onay((yon==='G'?'Gidiş':'Dönüş')+' ilerlemesi sıfırlansın mı?','Geçilen noktalar ve bilgi notu maddeleri silinir.'))return;
   prog=0;gecilen=new Set();EV=[];tohum();lastFix=null;lastFixT=null;saveProg();if(map.hasLayer(bus))map.removeLayer(bus);render(true)};
 $('bnGonder').onclick=notAc;$('bnKapat').onclick=()=>{$('banner').style.display='none'};
-$('nPaylas').onclick=async()=>{const t=notMetni();try{await navigator.clipboard.writeText(t)}catch(e){}notGorselPaylas(t)};
+let nAdim=1;function nAdimAyar(a){nAdim=a;const b=$('nPaylas');b.textContent=a===1?'1 · Bilgi Notunu Gönder':'2 · Görseli Gönder';b.style.background=a===1?'':'linear-gradient(#24a04f,#1a7f3d)'}
+$('nPaylas').onclick=async()=>{
+  if(nAdim===1){const t=notMetni();try{await navigator.clipboard.writeText(t)}catch(e){}
+    if(navigator.share){try{await navigator.share({text:t})}catch(e){if(e.name==='AbortError')return}}else{toast('Kopyalandı')}
+    nAdimAyar(2);toast('Şimdi görseli gönderin');}
+  else{await sadeceGorsel();nAdimAyar(1)}
+};
 $('nKapat').onclick=()=>$('ovNot').classList.remove('open');
 $('mEkle').onclick=()=>{IT.push({id:'m'+Date.now(),ts:Date.now(),txt:'Saat '+saatEk(Date.now())+' '});saveProg();mCiz();const ts=$('mList').querySelectorAll('textarea');const t=ts[ts.length-1];if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}};
 function setYon(y){if(y===yon)return;yon=y;store.set('it_yon',y);lastFix=null;lastFixT=null;offRoute=false;setupYon()}
@@ -803,7 +854,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=37;
+const SURUM=38;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

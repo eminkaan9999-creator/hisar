@@ -920,8 +920,9 @@ async function yayinla(hemen){
   if(!CFG.c||watchId==null)return;const ara=Date.now()<CS.bekle?Math.max(60000,CS.aralik||60000):8000;
   if(!hemen&&Date.now()-CS.son<ara)return;CS.son=Date.now();
   try{const body=await sifrele(Object.assign({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,ll:lastFix,sp:speed,t:Date.now()},CFG.pv&&Date.now()-CFG.pv<30*60000?{pv:CFG.pv,pts:PTS}:{}));
+    sbKonumGonder(body);
     const r=await fetch('https://ntfy.sh/'+CFG.c.t+'dn',{method:'POST',body});
-    if(r.status===429){const ra=+r.headers.get('Retry-After')||120;CS.bekle=Date.now()+ra*1000;CS.aralik=Math.min(ra*1000,300000);toast('Sunucu yoğun: konum bir süre daha seyrek gönderilecek')}
+    
   }catch(e){}
 }
 // Bildirim kanalı (ntfy uygulaması ile abone olunur; kurulum anahtarından türetilir)
@@ -935,6 +936,10 @@ async function bildirimGonder(metin,oncelik){if(DENEME)return;
 // ---- Telefona bildirim (Web Push, Supabase) ----
 const SB='https://tigavkeugtybmdtgzfhi.supabase.co',SBK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRpZ2F2a2V1Z3R5Ym1kdGd6ZmhpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NjMyNDQsImV4cCI6MjExMjUzOTI0NH0.bDE9VPEc4rpB6wilunyTVLOVFpN2Jf-luCTssKTOZKk',VAPID='BAYxhdMQEqDvD3VHqWLTi9L5SfR93Dv_QKIGGV-vw2-S7yyNPqJ6Zo3vBZu44a_aeNDXyXhiWwBpWXqlK-hYibA';
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function sbKonumGonder(veri,keep){try{const k=await pushKimlik();if(!k)return;
+  await fetch(SB+'/functions/v1/konum',{method:'POST',keepalive:!!keep,headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({kanal:k.kanal,jeton:k.jeton,veri,ek:'dn'})});CS.sbSon=Date.now()}catch(e){}}
+async function sbKonumOku(){try{const k=await pushKimlik();if(!k)return;const r=await fetch(SB+'/rest/v1/konum?select=veri,t&kanal=eq.'+k.kanal+'dn',{headers:{apikey:SBK,Authorization:'Bearer '+SBK},cache:'no-store'});
+  const L_=await r.json();if(L_&&L_[0]&&L_[0].veri)await uzakIsle(L_[0].veri)}catch(e){}}
 async function pushKimlik(){if(!CFG.c)return null;if(CS.pk)return CS.pk;
   const jeton=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(CFG.c.k+'|gonder')));
   const kanal=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(jeton))).slice(0,24);return CS.pk={jeton,kanal}}
@@ -977,6 +982,7 @@ function izlemeBaslat(){
   if(watchId!=null)startStop();
   document.body.classList.add('komutan');$('kmt').hidden=false;$('bMenu').before($('bIzle'));
   store.set('it_izle',1);$('bIzle').querySelector('span').textContent='Çık';$('bIzle').classList.add('on');
+  clearInterval(CS.sbPoll);CS.sbPoll=setInterval(()=>{if(!document.hidden)sbKonumOku()},6000);sbKonumOku();
   if(CS.es)return;CS.izle=true;kmtYaz();$('panel').scrollTop=0;toast('Komutan ekranı açık');
   fetch('https://ntfy.sh/'+CFG.c.t+'dn'+'/json?poll=1&since=12h').then(r=>r.text()).then(async t=>{
     const satir=t.trim().split('\n').filter(Boolean).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(m=>m&&m.event==='message');
@@ -1206,7 +1212,7 @@ let dzSurukle=false;$('bSurukle').onclick=()=>{dzSurukle=!dzSurukle;$('bSurukle'
 function dzPinBagla(){pins.forEach((m,k)=>{try{if(dzSurukle)m.dragging.enable();m.off('dragend');m.on('dragend',async()=>{const ll=m.getLatLng(),pi=ORD[k];
   const P=PTS.map((p,i)=>{const q=p.slice();q._id=i;return q});P[pi][4]=+ll.lat.toFixed(5);P[pi][5]=+ll.lng.toFixed(5);P[pi]._yeniKonum=1;await dzKaydet(P)})}catch(e){}})}
 
-function izlemeDurdur(){document.body.classList.remove('komutan');$('kmt').hidden=true;$('bMenu').before($('bIzle'));if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').querySelector('span').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
+function izlemeDurdur(){clearInterval(CS.sbPoll);document.body.classList.remove('komutan');$('kmt').hidden=true;$('bMenu').before($('bIzle'));if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').querySelector('span').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
 // ---- Hava ve yol durumu (Open-Meteo, anahtarsız) ----
 const WMO={0:'Açık',1:'Az bulutlu',2:'Parçalı bulutlu',3:'Kapalı',45:'Sisli',48:'Kırağılı sis',51:'Hafif çisenti',53:'Çisenti',55:'Yoğun çisenti',56:'Donan çisenti',57:'Donan çisenti',61:'Hafif yağmurlu',63:'Yağmurlu',65:'Kuvvetli yağmurlu',66:'Donan yağmur',67:'Donan yağmur',71:'Hafif karlı',73:'Karlı',75:'Yoğun karlı',77:'Kar taneli',80:'Hafif sağanak',81:'Sağanak',82:'Kuvvetli sağanak',85:'Kar sağanağı',86:'Yoğun kar sağanağı',95:'Gök gürültülü fırtına',96:'Dolulu fırtına',99:'Dolulu fırtına'};
 let HAVA=null,havaT=0;
@@ -1401,7 +1407,7 @@ async function startStop(){
 }
 document.addEventListener('visibilitychange',()=>{if(watchId==null||!CFG.c||yolMola())return;
   if(document.visibilityState==='hidden'){
-    sifrele({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,ll:lastFix,sp:0,t:Date.now()}).then(body=>fetch('https://ntfy.sh/'+CFG.c.t+'dn',{method:'POST',body,keepalive:true})).catch(()=>{});
+    sifrele({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,ll:lastFix,sp:0,t:Date.now()}).then(body=>{sbKonumGonder(body,true);return body}).then(body=>fetch('https://ntfy.sh/'+CFG.c.t+'dn',{method:'POST',body,keepalive:true})).catch(()=>{});
     const lp=[...gecilen].sort((x,y)=>y-x)[0];
     bildirimKanali().then(t=>fetch('https://ntfy.sh/'+t,{method:'POST',keepalive:true,body:'Konvoy telefonunda uygulama arka plana alındı; konum güncellemesi duraklatıldı (saat '+hm(Date.now())+(lp!=null?', son geçilen nokta '+kod(lp):'')+').',headers:{'Title':'=?UTF-8?B?'+b64(new TextEncoder().encode('HİSAR İntikal Takip'))+'?=','Tags':'warning','Priority':'3'}})).catch(()=>{});
     pushGonder('Konvoy telefonunda uygulama arka plana alındı; konum güncellemesi duraklatıldı (saat '+hm(Date.now())+(lp!=null?', son geçilen nokta '+kod(lp):'')+').',true);
@@ -1459,7 +1465,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=1;
+const SURUM=2;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

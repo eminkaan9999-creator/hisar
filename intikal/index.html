@@ -669,7 +669,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   </div>
   <h3 class="mgb">Hesap ve bağlantı</h3>
   <div class="mgrid">
-    <button class="mt" id="bGorev"><svg viewBox="0 0 24 24" width="22" height="22"></svg><span>İntikal / görev oluştur</span></button><button class="mt" id="bForm"><svg viewBox="0 0 24 24" width="22" height="22"></svg><span>Kontrol formları</span></button><button class="mt" id="bKural"><svg viewBox="0 0 24 24" width="22" height="22"></svg><span>Emniyet kuralları</span></button><button class="mt" id="bYonT"><svg viewBox="0 0 24 24" width="22" height="22"></svg><span>Sesli yön tarifi</span></button><button class="mt" id="bProfil"><svg viewBox="0 0 24 24" width="22" height="22"></svg><span>Profilim (rütbe, birlik, görev)</span></button><button class="mt" id="bIzl"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.8.7 3 2.4 3.5 5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Hesap ve izleyenler</span></button>
+    <button class="mt" id="bGorev"><svg viewBox="0 0 24 24" width="22" height="22"></svg><span>İntikal / görev oluştur</span></button><button class="mt" id="bYonT"><svg viewBox="0 0 24 24" width="22" height="22"></svg><span>Sesli yön tarifi</span></button><button class="mt" id="bProfil"><svg viewBox="0 0 24 24" width="22" height="22"></svg><span>Profilim (rütbe, birlik, görev)</span></button><button class="mt" id="bIzl"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.8.7 3 2.4 3.5 5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Hesap ve izleyenler</span></button>
     <button class="mt" id="bAracDavet"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="5" width="18" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7.5" cy="18.5" r="1.5" fill="currentColor"/><circle cx="16.5" cy="18.5" r="1.5" fill="currentColor"/><path d="M19 2v5M16.5 4.5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Araç ekle (davet linki)</span></button>
     <button class="mt" id="bAracKatil"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="5" width="18" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7.5" cy="18.5" r="1.5" fill="currentColor"/><circle cx="16.5" cy="18.5" r="1.5" fill="currentColor"/></svg><span>Bu telefon bir araçta</span></button>
     <button class="mt" id="bYon" hidden><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Yönetim (sadece siz)</span></button>
@@ -763,8 +763,6 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   <h3 style="font-size:14px;margin:10px 0 4px">Kim neyi görsün</h3><p class="small" style="margin:0 0 6px">Menüdeki her bölüm için seçin. "Sadece ben" seçilen bölüm diğer hesaplarda görünmez.</p>
   <div id="yonListe"></div>
   <button class="mbtn pri" id="yonKaydet" style="width:100%;margin-top:12px;background:#2f7d52">Kaydet</button>
-  <h3 style="font-size:14px;margin:16px 0 4px">Kontrol formları ve emniyet kuralları</h3><p class="small" style="margin:0 0 6px">Form 110, Ek-4 kontrol formları ve emniyet kuralları dosyasını buradan yükleyin. İçerik telefonda şifrelenip saklanır; yalnız kurulum linkine sahip hesaplar açabilir.</p>
-  <div id="yonForm"></div><div class="fkSat"><input id="yonFormKod" class="plIn" placeholder="Form kodunu yapıştırın (HF1.…)" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="mbtn pri" id="yonFormKodB" style="background:#2f7d52">Yükle</button></div><label class="mbtn sec" style="display:block;text-align:center;width:100%;margin-top:6px;box-sizing:border-box">📂 Form dosyası yükle (.json)<input type="file" id="yonFormDosya" accept=".json,application/json" hidden></label>
   <h3 style="font-size:14px;margin:16px 0 4px">Birlik yapısı</h3><p class="small" style="margin:0 0 6px">Kayıtta seçilecek bölükler ve takımlar. Her satıra bir bölük: <b>Bölük adı: takım, takım, …</b></p>
   <input id="yonTabur" class="pfI" placeholder="Tabur adı (görünen)"><textarea id="yonBirlik" class="pfI" rows="7" style="margin-top:6px;font-size:14px"></textarea>
   <button class="mbtn sec" id="yonBirlikK" style="width:100%;margin-top:8px">Birlik yapısını kaydet</button>
@@ -776,7 +774,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   <div id="araIc"></div>
   <button class="mbtn sec" id="araYt" style="width:100%;margin-top:10px">🧭 Yol tarifi al</button></div></div>
 <div class="ov" id="ovMsj"><div class="sheet menu msjSh hmKok" id="msjKok" data-gorunum="liste">
-  <section id="msjListeV" class="hmListe"><header class="hmUst"><button class="hmIk" id="msjKapat" aria-label="Kapat">‹</button><h1>Mesajlar</h1><button class="hmIk" id="msjFormB" aria-label="Kontrol formları">📋</button><button class="hmIk" id="msjTemiz" aria-label="Temizle">🗑</button></header>
+  <section id="msjListeV" class="hmListe"><header class="hmUst"><button class="hmIk" id="msjKapat" aria-label="Kapat">‹</button><h1>Mesajlar</h1><button class="hmIk" id="msjTemiz" aria-label="Temizle">🗑</button></header>
     <div class="hmAra"><span>⌕</span><input id="msjAra" type="search" placeholder="Ara" autocomplete="off" enterkeyhint="search"></div>
     <div class="hmSuz" id="msjSuz"><button data-s="tum" aria-pressed="true">Tümü</button><button data-s="konvoy" aria-pressed="false">Konvoy</button><button data-s="bireysel" aria-pressed="false">Bireysel</button><button data-s="okunmamis" aria-pressed="false">Okunmamış</button></div>
     <div id="msjSohbetler" class="hmSatirlar"></div><button class="hmYeni" id="msjYeniB" aria-label="Yeni sohbet">＋</button></section>
@@ -2537,7 +2535,7 @@ function yetkiUygula(){try{const gor=((store.get('it_ayar')||{}).gor)||{},sv=ben
   YON_OGE.forEach(([id])=>{const el=$(id);if(el)el.hidden=sv<(need[gor[id]]||1)});const y=$('bYon');if(y)y.hidden=sv<3}catch(_){}}
 function yonAc(){if(benimSeviye()<3)return;const gor=((store.get('it_ayar')||{}).gor)||{};$('ovMenu').classList.remove('open');
   $('yonListe').innerHTML=YON_OGE.map(([id,ad])=>'<label class="yonS"><span>'+esc(ad)+'</span><select data-id="'+id+'"><option value="herkes">Herkes</option><option value="yetkili">Onay yetkilileri ve ben</option><option value="kurucu">Sadece ben</option></select></label>').join('');
-  $('yonListe').querySelectorAll('select').forEach(s_=>s_.value=gor[s_.dataset.id]||'herkes');{const B=birlikAl();$('yonTabur').value=B.tabur||'';$('yonBirlik').value=birlikMetin(B)}$('ovYon').classList.add('open');yonFormCiz();birlikYukle().then(B=>{$('yonTabur').value=B.tabur||'';$('yonBirlik').value=birlikMetin(B)})}
+  $('yonListe').querySelectorAll('select').forEach(s_=>s_.value=gor[s_.dataset.id]||'herkes');{const B=birlikAl();$('yonTabur').value=B.tabur||'';$('yonBirlik').value=birlikMetin(B)}$('ovYon').classList.add('open');birlikYukle().then(B=>{$('yonTabur').value=B.tabur||'';$('yonBirlik').value=birlikMetin(B)})}
 async function yonKaydet(){const gor={};$('yonListe').querySelectorAll('select').forEach(s_=>{if(s_.value!=='herkes')gor[s_.dataset.id]=s_.value});const h=store.get('it_hesap');
   const ay=Object.assign({},store.get('it_ayar')||{},{gor});const j=await hesapIstek({islem:'ayarKaydet',c:h.c,oturum:store.get('it_oturum')||'',veri:ay});
   if(j&&j.tamam){store.set('it_ayar',ay);yetkiUygula();$('ovYon').classList.remove('open');toast('Kaydedildi · tüm telefonlarda birkaç saniye içinde uygulanır')}else toast((j&&j.hata)||'Kaydedilemedi')}
@@ -2857,9 +2855,9 @@ function aracDetay(o){let s=$('ovAracD');if(!s){s=document.createElement('div');
   $('adIc').innerHTML='<div class="adUst"><span class="adI">'+aracSVG(sn,92)+'</span><div><b>'+esc(o.tip||'Araç')+'</b><small>'+esc(ARAC_SINIF[sn]||'')+'</small>'+(o._dis?'<span class="adUy">⚠️ Rota dışında</span>':'')+(o._kopuk?'<span class="adUy">⚠️ '+Math.round(yas)+' dk konum yok</span>':'')+'</div></div>'+
    '<div class="adTab"><div><span>Gönderen</span><b>'+esc(o.ad||'–')+(o.gorev?' · '+esc(o.gorev):'')+'</b></div><div><span>Araç komutanı</span><b>'+esc(o.kom||'–')+'</b></div>'+(o.tel?'<div><span>Telefon</span><b><a href="tel:'+esc(o.tel.replace(/[^0-9+]/g,''))+'">'+esc(o.tel)+'</a></b></div>':'')+
    '<div><span>Görev</span><b>'+esc(o.tur==='bagimsiz'?'Bağımsız görev'+(o.varis?' → '+o.varis:''):'Konvoy intikali')+'</b></div><div><span>Hız</span><b>'+(o.sp>0.5?Math.round(o.sp*3.6)+' km/sa':'duruyor')+'</b></div><div><span>Son konum</span><b>'+(yas<1?'şimdi':Math.round(yas)+' dk önce')+(o._rel?' · '+esc(o._rel):'')+'</b></div></div>'+
-   '<div class="adDug">'+(o.c?'<button class="mbtn pri" id="adMsj" style="background:#2f7d52">💬 Mesaj gönder</button>':'')+'<button class="mbtn sec" id="adHarita">📍 Haritada göster</button>'+(o.c?'<button class="mbtn sec" id="adForm">📋 Kontrol formları</button>':'')+'</div>';
+   '<div class="adDug">'+(o.c?'<button class="mbtn pri" id="adMsj" style="background:#2f7d52">💬 Mesaj gönder</button>':'')+'<button class="mbtn sec" id="adHarita">📍 Haritada göster</button>'+'</div>';
   if($('adMsj'))$('adMsj').onclick=()=>{s.classList.remove('open');msjAc(o.c)};$('adHarita').onclick=()=>{s.classList.remove('open');try{follow=false;map.setView(o.ll,Math.max(map.getZoom(),14))}catch(_){}};
-  if($('adForm'))$('adForm').onclick=()=>{s.classList.remove('open');formListeAc(o.plaka)};document.querySelectorAll('.ov.open').forEach(x=>x.classList.remove('open'));s.classList.add('open')}
+  document.querySelectorAll('.ov.open').forEach(x=>x.classList.remove('open'));s.classList.add('open')}
 // --- yol tipi ve hız sınırı ---
 const SIVIL_HIZ={'Otomobil':[50,90,110,120],'Minibüs/Otobüs':[50,80,90,100],'Kamyonet':[50,80,85,95],'Panelvan':[50,85,100,110],'Kamyon':[50,80,85,90]};
 const YOL_AD=['Yerleşim yeri içi','Bölünmemiş yol','Bölünmüş yol','Otoyol'];
@@ -2997,11 +2995,11 @@ async function formListeAc(plaka){await msjOku();const ids=MS.L.filter(m=>m.kf).
 function erkekSes(){const V=speechSynthesis.getVoices().filter(x=>/^tr/i.test(x.lang));return V.find(x=>/cem|erkek|male|kerem|ahmet|mehmet/i.test(x.name))||null}
 
 setTimeout(()=>{try{$('msjGeri').onclick=konusmaKapat;$('msjAra').oninput=sohbetCiz;$('msjGonder').onclick=thGonder;$('msjGir').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();thGonder()}};
-  $('msjFotoIn').onchange=e=>{thFoto(e.target.files[0]);e.target.value=''};$('msjKonumB').onclick=()=>{const k=kisiBilgi(MS.th);if(k.arac){$('ovMsj').classList.remove('open');aracDetay(k.arac)}};$('msjFormB').onclick=()=>formListeAc();
+  $('msjFotoIn').onchange=e=>{thFoto(e.target.files[0]);e.target.value=''};$('msjKonumB').onclick=()=>{const k=kisiBilgi(MS.th);if(k.arac){$('ovMsj').classList.remove('open');aracDetay(k.arac)}};
   document.querySelectorAll('#ovMsj .hizli button').forEach(b=>b.onclick=()=>{$('msjGir').value=b.dataset.h;thGonder()});
-  $('bForm').onclick=()=>formListeAc();$('bKural').onclick=kurallarAc;$('bYonT').onclick=intikalYon;$('yonFormDosya').onchange=e=>{if(e.target.files[0])formDosyaYukle(e.target.files[0]);e.target.value=''};
+  $('bYonT').onclick=intikalYon;
   tipSecici($('arcTipAra'),$('arcTipKutu'),'');}catch(e){}},0);
-setInterval(kuralTick,10000);setTimeout(()=>{if(CFG&&CFG.c){formlarOku();aboneBagla()}},7000);setInterval(()=>{if(!document.hidden&&CFG&&CFG.c)aboneBagla()},10*60000);
+setInterval(kuralTick,10000);setTimeout(()=>{if(CFG&&CFG.c){aboneBagla()}},7000);setInterval(()=>{if(!document.hidden&&CFG&&CFG.c)aboneBagla()},10*60000);
 // ===== v134: göreve çıkış başvurusu (intikal oluştur) + talimat fotoğrafı tarama + hareket izni =====
 async function fotoTara(dosya){const d=await fotoKucult(dosya,1400,0.9);const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=d});
   const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);const D=x.getImageData(0,0,c.width,c.height),p=D.data;
@@ -3090,7 +3088,7 @@ function yeniSohbet(){const benC=kimBilgi().c;const L_=Object.values(MS.kisi||{}
   const ciz=()=>{const q=$('ysAra').value.trim().toLocaleLowerCase('tr');$('ysL').innerHTML='<button class="hmS" data-c=""><span class="shAv g">👥</span><span class="hmG"><b>Konvoy – herkes</b><span class="hmO">Kuruluma bağlı tüm hesaplar</span></span></button>'+L_.filter(k=>!q||k.ad.toLocaleLowerCase('tr').includes(q)).sort((a,b)=>a.ad.localeCompare(b.ad,'tr')).map(k=>'<button class="hmS" data-c="'+esc(k.c)+'"><span class="shAv'+(k.arac?' a':'')+'">'+(k.arac?'🚌':esc(basHarf(k.ad)))+(k.cev?'<i></i>':'')+'</span><span class="hmG"><b>'+esc(k.ad)+'</b><span class="hmO">'+(k.arac?'🚌 '+esc(k.arac.plaka||'')+' · ':'')+(k.cev?'çevrimiçi':k.st?'son görülme '+listeZamani(k.st):'')+'</span></span></button>').join('')+(L_.length?'':'<p class="hmBos">Son 24 saatte uygulamayı açan başka hesap yok.</p>');
     $('ysL').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{o.classList.remove('open');msjAc(b.dataset.c)})};$('ysAra').oninput=ciz;ciz();o.classList.add('open')}
 
-setTimeout(()=>{try{$('yonFormKodB').onclick=()=>formKodYukle($('yonFormKod').value);document.querySelectorAll('#msjSuz [data-s]').forEach(b=>b.onclick=()=>{MS.suz=b.dataset.s;sohbetCiz()});$('msjYeniB').onclick=yeniSohbet}catch(_){}},0);
+setTimeout(()=>{try{document.querySelectorAll('#msjSuz [data-s]').forEach(b=>b.onclick=()=>{MS.suz=b.dataset.s;sohbetCiz()});$('msjYeniB').onclick=yeniSohbet}catch(_){}},0);
 
 // ===== v137: yalnız subay/astsubay "komutan"; gerçek adı olmayan izleyenler gizlenir ve kurucuca silinir =====
 const SUBAY_RE=/(^|[.\s])(Tğm|Ütğm|Yzb|Bnb|Yb|Alb|Tuğg|Tümg|Korg|Org|Astsb[^ ]*)\./i;
@@ -3122,7 +3120,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=142;
+const SURUM=143;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

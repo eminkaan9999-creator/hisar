@@ -411,7 +411,6 @@ body.komutan #yolBilgi,body.komutan #bMolaVer,body.komutan #bNokta{display:none!
 body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 .tnSat{display:flex;align-items:center;gap:8px;margin:-2px 0 10px;font-size:13px;color:#4a5366}.tnSat b{flex:1;color:#12234b}.tnSat button{width:34px;height:30px;border:1px solid #cdd5e2;background:#f3f5f9;border-radius:8px;font-size:18px;font-weight:700;color:#12234b}
 .hava .olc{color:#5fbf86;font-weight:700}
-.dnEt{background:#b8913a;color:#140f05;font-size:10px;padding:2px 6px;border-radius:6px;letter-spacing:.08em;vertical-align:3px}
 .dzAraS{display:flex;gap:8px;margin-bottom:8px}.sheet .dzAraS input{flex:1;background:#0e1726;border:1px solid rgba(120,160,190,.25);color:#e3eaf3;border-radius:10px;padding:10px;font-size:16px;width:auto}
 .dzAraS button,.dzR{border:1px solid rgba(120,160,190,.25);background:#16243a;color:#dfe6ef;border-radius:10px;padding:9px 14px;font-weight:700}
 .dzR{display:block;width:100%;text-align:left;margin-bottom:6px;font-weight:600;font-size:14px}
@@ -420,6 +419,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 .dzS button{flex:none;border:1px solid rgba(120,160,190,.2);background:#0e1726;color:#cfd8e4;border-radius:8px;width:32px;height:32px;font-size:12px;padding:0}
 .dzS .dzT{width:42px;font-weight:800;font-size:11px;color:#c9a55a}.dzS .dzSil{color:#e0a0a6}.dzS button:disabled{opacity:.3}
 #ovDz .row{position:sticky;bottom:0;background:#0a111d;padding-top:8px}
+.dnEt{background:#b8913a;color:#140f05;font-size:10px;padding:2px 6px;border-radius:6px;letter-spacing:.08em;vertical-align:3px}
 </style>
 </head>
 <body>
@@ -499,6 +499,9 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   <details class="duz"><summary>Düzeltme gerekirse</summary>
     <div id="mList"></div>
     <div class="row"><button class="mbtn sec" id="mEkle">+ Madde ekle</button></div>
+    <p class="small" style="margin-top:12px">En son gönderdiğiniz bilgi notunu buraya yapıştırın; maddeler aynen alınır ve sonraki maddeler onun devamı olarak eklenir.</p>
+    <textarea id="esTxt" placeholder="Komutanım, ... Arz ederim." style="min-height:90px"></textarea>
+    <div class="row"><button class="mbtn pri" id="esBtn">Bu notla eşitle</button></div>
   </details>
 </div></div>
 
@@ -629,6 +632,7 @@ let PTS=[],yon=store.get('it_yon')||'G',ROUTE=null,R=[],CUM=[],WPD=[],ORD=[];
 let IT=[],SIL=[];
 let prog=0,gecilen=new Set(),EV=[],lastFix=null,lastFixT=null,watchId=null,follow=true,offRoute=false,speed=null,wake=null,actx=null;
 const sk=()=>'it_s_'+yon;
+function kodDuzelt(P){if(!P||P.length<3)return P;P.forEach((p,i)=>{if(i>0&&i<P.length-1){p[0]=String(p[0]).replace(/^Y(BN|ÇN)/,'YKN');p[1]=String(p[1]).replace(/^Y(BN|ÇN)/,'YKN')}});return P}
 function tohum(){const t=(CFG.i&&CFG.i[yon])||{};IT=(t.m||[]).map((m,j)=>({id:'t'+j,ts:m.ts,txt:m.txt}));SIL=(t.sil||[]).slice()}
 function loadProg(){const s=store.get(sk());if(!s){prog=0;gecilen=new Set();EV=[];tohum();return}prog=s.p||0;gecilen=new Set(s.g||[]);EV=s.e||[];
   if(s.it){IT=s.it;SIL=s.sil||[]}else{tohum();EV.forEach(e=>itEkle(e))}}
@@ -741,7 +745,10 @@ function notMetni(){
   return s+'\n\nArz ederim.';
 }
 // Otomatik maddeleri güncel tut (elle düzeltilmemişse saat ve metin olaydan yeniden yazılır)
-function maddeTazele(){let d=0;{const n0=IT.length;IT=IT.filter(it=>!(it.key&&/var$/.test(it.key)&&parseInt(it.key)!==last()));if(IT.length!==n0)d=1;EV.forEach(e=>{if(e.t==='gec'&&itEkle(e))d=1})}IT.forEach(it=>{if(!it.key||it.el)return;const e=EV.find(x=>x.k+x.t===it.key);if(!e)return;const t=evCumle(e);if(t!==it.txt||it.ts!==e.ts){it.txt=t;it.ts=e.ts;d=1}});if(d)saveProg()}
+function molaMaddeleri(){let d=0;EV.forEach(e=>{if(e.t!=='mx'||e.notta)return;const ayni=(t,ts)=>IT.some(it=>it.id===t+e.ts||(!it.key&&/mola/i.test(it.txt)&&it.txt.includes(hm(ts))));
+  if(!ayni('mb',e.ts)){IT.push({id:'mb'+e.ts,ts:e.ts,key:'',txt:molaBasCumle(e)});d=1}
+  if(e.bit&&!ayni('me',e.bit)){IT.push({id:'me'+e.ts,ts:e.bit,key:'',txt:molaBitCumle(e)});d=1}});return d}
+function maddeTazele(){let d=molaMaddeleri();{const n0=IT.length;IT=IT.filter(it=>!(it.key&&/var$/.test(it.key)&&parseInt(it.key)!==last()));if(IT.length!==n0)d=1;EV.forEach(e=>{if(e.t==='gec'&&itEkle(e))d=1})}IT.forEach(it=>{if(!it.key||it.el)return;const e=EV.find(x=>x.k+x.t===it.key);if(!e)return;const t=evCumle(e);if(t!==it.txt||it.ts!==e.ts){it.txt=t;it.ts=e.ts;d=1}});if(d)saveProg()}
 // Bir noktanın bilinen saati: önce elle yazılmış maddelerde "KOD ... saat SS.DD", sonra olay kaydı, YÇN için olay tarihi
 function noktaSaati(k){const kd=kod(k);
   for(const it of IT){if(it.key)continue;const re=new RegExp(kd.replace(/[-]/g,'\\-')+'(?![0-9])[^.]*?saat (\\d\\d)\\.(\\d\\d)');const m=re.exec(it.txt);if(m)return m[1]+'.'+m[2]}
@@ -1176,12 +1183,12 @@ function gpsDurum(){const el=$('gpsDur');if(!el)return;if(watchId==null){el.hidd
 
 // ---- Güzergah düzenleyici ----
 const DZ={taslak:null};
-function dzKodla(P){const N=P.length;P.forEach((p,i)=>{const t=/^YBN/.test(p[0])?'YBN':'YKN';
+function dzKodla(P){const N=P.length;P.forEach((p,i)=>{const t='YKN';
   if(i===0){p[0]='YÇN';p[1]='YBN-'+(2*N-1)}else if(i===N-1){p[0]='YBN-'+i;p[1]='YÇN-'+N}
   else{p[0]=t+'-'+i;p[1]=(t==='YBN'?'YÇN':'YKN')+'-'+(2*N-1-i)}});return P}
 function dzListe(){const P=DZ.taslak,N=P.length;$('dzListe').innerHTML=P.map((p,i)=>{const uc=i===0||i===N-1;
   return '<div class="dzS" data-i="'+i+'"><b class="dzK">'+esc(yon==='G'?p[0]:p[1])+'</b><input class="dzAd" value="'+esc(p[2]||'')+'" aria-label="Ad">'+
-   (uc?'':'<button class="dzT" title="Tür">'+(/^YBN/.test(p[0])?'YBN':'YKN')+'</button>')+
+   
    '<button class="dzY" '+(i<=1?'disabled':'')+' aria-label="Yukarı">▲</button><button class="dzA" '+(i===0||i>=N-2?'disabled':'')+' aria-label="Aşağı">▼</button>'+
    (uc?'':'<button class="dzSil" aria-label="Sil">✕</button>')+'</div>'}).join('');
   $('dzListe').querySelectorAll('.dzS').forEach(el=>{const i=+el.dataset.i;
@@ -1226,11 +1233,23 @@ const GZ_EK=(typeof DENEME!=='undefined'&&DENEME)?'dng':'g';
 async function gzGonder(){try{const k=await pushKimlik();if(!k)return;const veri=await sifrele({pv:CFG.pv,pts:PTS});
   await fetch(SB+'/functions/v1/konum',{method:'POST',headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({kanal:k.kanal,jeton:k.jeton,veri,ek:GZ_EK})})}catch(e){}}
 async function gzOku(){try{const k=await pushKimlik();if(!k)return;const r=await fetch(SB+'/rest/v1/konum?select=veri&kanal=eq.'+k.kanal+GZ_EK,{headers:{apikey:SBK,Authorization:'Bearer '+SBK},cache:'no-store'});
-  const L_=await r.json();if(!L_||!L_[0])return;const o=await coz(L_[0].veri);if(!o||!o.pts||!o.pv||(CFG.pv&&o.pv<=CFG.pv))return;
+  const L_=await r.json();if(!L_||!L_[0])return;const o=await coz(L_[0].veri);if(o&&o.pts)kodDuzelt(o.pts);if(!o||!o.pts||!o.pv||(CFG.pv&&o.pv<=CFG.pv))return;
   const P=o.pts.map(p=>{const q=p.slice();let bj=-1,bd=1e12;PTS.forEach((x,j)=>{const d=hav([+x[4],+x[5]],[+p[4],+p[5]]);if(d<bd){bd=d;bj=j}});if(bd<300)q._id=bj;return q});
   await dzKaydet(P,{uzak:o.pv});toast('Güzergah güncellendi (başka telefondan değiştirildi)')}catch(e){}}
 setInterval(()=>{if(!document.hidden&&(watchId!=null||CS.izle))gzOku()},30000);setTimeout(gzOku,4000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')gzOku()});
+
+// Gönderilen notu yapıştır → maddeler aynen alınır
+function notEsitle(metin){const oz=(metin.split(/OLAY ÖZETİ;?/i)[1]||'').split(/\n\s*Konvoy Beyanı/i)[0];if(!oz.trim())return 0;
+  const M=[];oz.replace(/(?:^|\n)\s*(\d+)\.\s*([\s\S]*?)(?=\n\s*\d+\.\s|$)/g,(a,n,t)=>{M.push({n:+n,t:t.replace(/\s+/g,' ').trim()})});if(!M.length)return 0;
+  const bugun=new Date(),saat=t=>{const m=/saat\s+(\d\d)[.:](\d\d)/i.exec(t)||/(\d\d)\.(\d\d)/.exec(t);if(!m)return null;const d=new Date(bugun);d.setHours(+m[1],+m[2],0,0);return d.getTime()};
+  const yeniIT=[],sil=new Set(SIL);let son=dtgZaman(yon==='G'?N().tG:N().tD)||Date.now()-12*3600e3;
+  M.filter(m=>m.n>=2).forEach((m,j)=>{let ts=saat(m.t);if(ts==null||ts<son)ts=son+60000;son=ts;
+    let key='';ORD.forEach((pi,k)=>{if(k===0)return;const kd=kod(k);if(new RegExp(kd.replace('-','\\-')+'(?![0-9])').test(m.t)&&/geçilmiştir|giriş yapılmış/.test(m.t)){
+      for(let x=0;x<=k;x++)gecilen.add(x);EV=EV.filter(e=>!(e.k===k&&e.t==='gec'));EV.push({k,t:'gec',ts});sil.add(k+'gec');key=''}});
+    yeniIT.push({id:'y'+j+'_'+ts,ts,txt:m.t,key:'',el:1})});
+  EV.forEach(e=>{if(e.t==='mx'){e.notta=1}});
+  IT=yeniIT;SIL=[...sil];prog=Math.max(prog,WPD[Math.max(...[...gecilen])]||0);saveProg();render(false);notYaz();mCiz&&mCiz();return yeniIT.length}
 
 function izlemeDurdur(){clearInterval(CS.sbPoll);document.body.classList.remove('komutan');$('kmt').hidden=true;$('bMenu').before($('bIzle'));if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').querySelector('span').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
 // ---- Hava ve yol durumu (Open-Meteo, anahtarsız) ----
@@ -1468,6 +1487,7 @@ $('nPaylas').onclick=async()=>{
   else{await sadeceGorsel();nAdimAyar(1);CS.tnGonderildi=false;}
 };
 $('nKapat').onclick=()=>$('ovNot').classList.remove('open');
+$('esBtn').onclick=()=>{const n=notEsitle($('esTxt').value);toast(n?n+' madde alındı, sonraki maddeler '+(n+2)+'. maddeden devam eder':'Not okunamadı: OLAY ÖZETİ bölümü bulunamadı');if(n)$('esTxt').value=''};
 $('mEkle').onclick=()=>{IT.push({id:'m'+Date.now(),ts:Date.now(),txt:'Saat '+saatEk(Date.now())+' '});saveProg();mCiz();const ts=$('mList').querySelectorAll('textarea');const t=ts[ts.length-1];if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}};
 function setYon(y){if(y===yon)return;yon=y;store.set('it_yon',y);lastFix=null;lastFixT=null;offRoute=false;setupYon()}
 $('yG').onclick=()=>setYon('G');$('yD').onclick=()=>setYon('D');
@@ -1485,7 +1505,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=3;
+const SURUM=5;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;
@@ -1502,7 +1522,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 setInterval(surumBak,60000);
 $('bGuncel').onclick=()=>yenile();
 async function basla(){
-  PTS=CFG.p;$('hBirlik').textContent=CFG.u||'';$('durum').textContent='Güzergah hazırlanıyor…';
+  PTS=kodDuzelt(CFG.p);$('hBirlik').textContent=CFG.u||'';$('durum').textContent='Güzergah hazırlanıyor…';
   ROUTE=await getRoute();setupYon();havaGetir(true);if(ROUTE.src!=='düz')setTimeout(()=>osmGetir(false),1500);bildirimDugme();
   if(store.get('it_takip')===1&&watchId==null){startStop();toast('İntikal takibi devam ediyor')}
   else if(store.get('it_izle')===1||(LINKLE&&store.get('it_izle')==null))izlemeBaslat();

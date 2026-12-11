@@ -54,12 +54,12 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 .hava b{font-size:15px}.hava .uy{color:#c8141c;font-weight:700}
 
 .logo{width:40px;height:23px;flex:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
-#hat{position:relative;height:40px;background:linear-gradient(#1a2f60,#12234b);padding:0 22px}
+#hat{position:relative;height:50px;background:linear-gradient(#1a2f60,#12234b);padding:0 22px}
 #hat .ray{position:absolute;left:22px;right:22px;top:22px;height:6px;border-radius:3px;background:#d81b24;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
 #hat .dolu{height:100%;width:0;border-radius:3px;background:#2fb35c;transition:width .8s}
 #hatDur i{position:absolute;top:19px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff;border:2px solid #8a93a6;box-sizing:border-box}
 #hatDur i.gec{background:#2fb35c;border-color:#fff}#hatDur i.bur{background:#ffc94a;border-color:#fff;width:16px;height:16px;margin-left:-8px;top:17px}
-#hatDur b{position:absolute;top:2px;font-size:9px;color:#c9d3ea;transform:translateX(-50%);white-space:nowrap;font-weight:600}
+#hatDur b{position:absolute;top:33px;font-size:9px;color:#c9d3ea;transform:translateX(-50%);white-space:nowrap;font-weight:600}
 .hbus{position:absolute;top:3px;margin-left:-15px;transition:left .8s;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
 .hbus.sol svg,.bmk.sol svg{transform:scaleX(-1)}
 .btns button{display:flex;align-items:center;justify-content:center;gap:7px;box-shadow:0 2px 6px rgba(18,35,75,.18);transition:transform .1s}
@@ -777,7 +777,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=32;
+const SURUM=33;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

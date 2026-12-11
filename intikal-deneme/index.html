@@ -632,7 +632,7 @@ let PTS=[],yon=store.get('it_yon')||'G',ROUTE=null,R=[],CUM=[],WPD=[],ORD=[];
 let IT=[],SIL=[];
 let prog=0,gecilen=new Set(),EV=[],lastFix=null,lastFixT=null,watchId=null,follow=true,offRoute=false,speed=null,wake=null,actx=null;
 const sk=()=>'it_s_'+yon;
-function kodDuzelt(P){if(!P||P.length<3)return P;P.forEach((p,i)=>{if(i>0&&i<P.length-1){p[0]=String(p[0]).replace(/^Y(BN|ÇN)/,'YKN');p[1]=String(p[1]).replace(/^Y(BN|ÇN)/,'YKN')}});return P}
+function kodDuzelt(P){if(!P||P.length<3)return P;P[0][0]='YÇN';P[0][1]='YBN';P[P.length-1][0]='YBN';P[P.length-1][1]='YÇN';P.forEach((p,i)=>{if(i>0&&i<P.length-1){p[0]=String(p[0]).replace(/^Y(BN|ÇN)/,'YKN');p[1]=String(p[1]).replace(/^Y(BN|ÇN)/,'YKN')}});return P}
 function tohum(){const t=(CFG.i&&CFG.i[yon])||{};IT=(t.m||[]).map((m,j)=>({id:'t'+j,ts:m.ts,txt:m.txt}));SIL=(t.sil||[]).slice()}
 function loadProg(){const s=store.get(sk());if(!s){prog=0;gecilen=new Set();EV=[];tohum();return}prog=s.p||0;gecilen=new Set(s.g||[]);EV=s.e||[];
   if(s.it){IT=s.it;SIL=s.sil||[]}else{tohum();EV.forEach(e=>itEkle(e))}}
@@ -1184,7 +1184,7 @@ function gpsDurum(){const el=$('gpsDur');if(!el)return;if(watchId==null){el.hidd
 // ---- Güzergah düzenleyici ----
 const DZ={taslak:null};
 function dzKodla(P){const N=P.length;P.forEach((p,i)=>{const t='YKN';
-  if(i===0){p[0]='YÇN';p[1]='YBN-'+(2*N-1)}else if(i===N-1){p[0]='YBN-'+i;p[1]='YÇN-'+N}
+  if(i===0){p[0]='YÇN';p[1]='YBN'}else if(i===N-1){p[0]='YBN';p[1]='YÇN'}
   else{p[0]=t+'-'+i;p[1]=(t==='YBN'?'YÇN':'YKN')+'-'+(2*N-1-i)}});return P}
 function dzListe(){const P=DZ.taslak,N=P.length;$('dzListe').innerHTML=P.map((p,i)=>{const uc=i===0||i===N-1;
   return '<div class="dzS" data-i="'+i+'"><b class="dzK">'+esc(yon==='G'?p[0]:p[1])+'</b><input class="dzAd" value="'+esc(p[2]||'')+'" aria-label="Ad">'+
@@ -1505,7 +1505,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=5;
+const SURUM=6;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

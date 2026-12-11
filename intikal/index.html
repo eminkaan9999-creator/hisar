@@ -26,7 +26,11 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 .seg{display:flex;background:rgba(255,255,255,.15);border-radius:9px;padding:3px}
 .seg button{border:0;background:transparent;color:#fff;font-weight:600;font-size:14px;padding:7px 12px;border-radius:7px}
 .seg button.on{background:#fff;color:var(--nv)}
-#map{flex:1;min-height:0;background:#dfe3ea}
+#mapw{flex:1;min-height:0;position:relative}#map{position:absolute;inset:0;background:#dfe3ea}
+.altlik{position:absolute;left:10px;top:10px;z-index:500;display:flex;background:rgba(18,35,75,.85);border-radius:10px;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,.3);backdrop-filter:blur(6px)}
+.altlik button{border:0;background:transparent;color:#cfd8ec;font-weight:700;font-size:13px;padding:7px 11px;border-radius:8px}
+.altlik button.on{background:#fff;color:#12234b}
+.leaflet-control-attribution{font-size:9px!important;opacity:.75}
 #panel{background:#fff;border-top:1px solid #dde;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);box-shadow:0 -4px 16px rgba(0,0,0,.08)}
 .status{display:flex;align-items:center;gap:10px}
 .dot{width:12px;height:12px;border-radius:50%;background:#999;flex:none}
@@ -92,6 +96,7 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 .mk.bur span{background:#fff4d6;color:#8a5600}
 .mk.sol span{left:auto;right:12px}
 .uzak .mk:not(.imp) span{display:none}
+.koyu .mk span{box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .leaflet-container{font-family:inherit}
 #banner{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 62px);background:var(--nv);color:#fff;border-radius:14px;padding:12px 14px;z-index:2000;display:none;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 #banner p{margin:0 0 10px;font-size:14px;line-height:1.35}
@@ -124,7 +129,7 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
     <div class="seg"><button id="yG" class="on">Gidiş</button><button id="yD">Dönüş</button></div>
   </header>
   <div id="hat"><div class="ray"><div class="dolu" id="hatDolu"></div></div><div id="hatDur"></div><div class="hbus" id="hatBus"><svg viewBox="0 0 64 36" width="30" height="17" aria-hidden="true"><rect x="2" y="3" width="58" height="25" rx="6" fill="#12234b"/><rect x="2" y="3" width="58" height="7" rx="4" fill="#1d3a7a"/><rect x="7" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="18" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="29" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="40" y="11" width="6" height="14" rx="1.5" fill="#9cc3f5"/><path d="M49 11h7a3 3 0 0 1 3 3v6h-10z" fill="#cfe3ff"/><rect x="2" y="21" width="58" height="3" fill="#ffc94a"/><circle cx="58" cy="23" r="1.8" fill="#fff6c8"/><circle cx="15" cy="29" r="5" fill="#1b1f27"/><circle cx="15" cy="29" r="2" fill="#c9ced8"/><circle cx="48" cy="29" r="5" fill="#1b1f27"/><circle cx="48" cy="29" r="2" fill="#c9ced8"/></svg></div></div>
-  <div id="map"></div>
+  <div id="mapw"><div id="map"></div><div class="altlik" id="altlik"><button data-a="uydu">Uydu</button><button data-a="harita">Harita</button><button data-a="gece">Gece</button></div></div>
   <div id="panel">
     <div class="status"><div id="gps" class="dot"></div>
       <div style="flex:1;min-width:0"><div id="durum">Kurulum bekleniyor</div><div id="alt"></div></div></div>
@@ -265,10 +270,24 @@ let kaynak=0,karoHata=0,karoTamam=0;
 function katman(i){const l=L.tileLayer(KAYNAK[i].u,{maxZoom:19,attribution:KAYNAK[i].a});
   l.on('tileerror',()=>{karoHata++;if(karoHata>=4&&karoTamam<2&&kaynak<KAYNAK.length-1){map.removeLayer(l);kaynak++;karoHata=0;katman(kaynak).addTo(map)}});
   l.on('tileload',()=>karoTamam++);return l}
-katman(0).addTo(map);
+const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
+const ALTLIK={
+  uydu:[ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',ESRI+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],
+  gece:[ESRI+'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',ESRI+'Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}']};
+let altKat=[],ilkKat=null;
+function altlikSec(a){altKat.forEach(l=>map.removeLayer(l));altKat=[];
+  if(ilkKat&&map.hasLayer(ilkKat))map.removeLayer(ilkKat);
+  if(a==='harita'){ilkKat=ilkKat||katman(kaynak);ilkKat.addTo(map)}
+  else altKat=ALTLIK[a].map((u,i)=>L.tileLayer(u,{maxZoom:19,attribution:i?'':'© Esri'}).addTo(map));
+  altKat.forEach(l=>l.bringToBack&&l.bringToBack());
+  document.querySelectorAll('#altlik button').forEach(b=>b.classList.toggle('on',b.dataset.a===a));
+  map.getContainer().classList.toggle('koyu',a!=='harita');store.set('it_altlik',a)}
+document.querySelectorAll('#altlik button').forEach(b=>b.onclick=()=>altlikSec(b.dataset.a));
+altlikSec(store.get('it_altlik')||'uydu');
 map.on('zoomend',()=>map.getContainer().classList.toggle('uzak',map.getZoom()<9));
 L.control.zoom({position:'topright'}).addTo(map);
-const lyCase=L.polyline([],{color:'#fff',weight:11,opacity:.9,lineJoin:'round'}).addTo(map);
+const lyGolge=L.polyline([],{color:'#000',weight:16,opacity:.28,lineJoin:'round',interactive:false}).addTo(map);
+const lyCase=L.polyline([],{color:'#fff',weight:11,opacity:.95,lineJoin:'round',interactive:false}).addTo(map);
 const lyRem=L.polyline([],{color:'#d81b24',weight:6,opacity:.95,lineJoin:'round'}).addTo(map);
 const lyPas=L.polyline([],{color:'#1e8a42',weight:7,opacity:1,lineJoin:'round'}).addTo(map);
 const busHtml=(sol,izle)=>'<div class="bmk'+(sol?' sol':'')+'">'+(izle?'<div class="halka"></div>':'')+'<svg viewBox="0 0 64 36" width="46" height="26" aria-hidden="true"><rect x="2" y="3" width="58" height="25" rx="6" fill="#12234b"/><rect x="2" y="3" width="58" height="7" rx="4" fill="#1d3a7a"/><rect x="7" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="18" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="29" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="40" y="11" width="6" height="14" rx="1.5" fill="#9cc3f5"/><path d="M49 11h7a3 3 0 0 1 3 3v6h-10z" fill="#cfe3ff"/><rect x="2" y="21" width="58" height="3" fill="#ffc94a"/><circle cx="58" cy="23" r="1.8" fill="#fff6c8"/><circle cx="15" cy="29" r="5" fill="#1b1f27"/><circle cx="15" cy="29" r="2" fill="#c9ced8"/><circle cx="48" cy="29" r="5" fill="#1b1f27"/><circle cx="48" cy="29" r="2" fill="#c9ced8"/></svg></div>';
@@ -335,7 +354,7 @@ function setupYon(){
   const bacak=WPD.slice(1).map((d,i)=>kod(i)+'→'+kod(i+1)+' '+km(d-WPD[i])).join(' · ');
   $('rInfo').textContent='Güzergah: '+km(CUM[CUM.length-1])+' — '+bacak+(ROUTE.src==='düz'?' (yol verisi alınamadı, noktalar düz çizgiyle birleştirildi)':ROUTE.src==='kısmi'?' (bazı bölümler düz çizgiyle)':' (karayolu güzergahı)');
   if(map.hasLayer(bus))map.removeLayer(bus);
-  RC.cizgi='';RC.ikon=[];RC.hat='';lyCase.setLatLngs(R);
+  RC.cizgi='';RC.ikon=[];RC.hat='';lyCase.setLatLngs(R);lyGolge.setLatLngs(R);
   render('hepsi');
 }
 function st(k){if(gecilen.has(k))return 'gec';if(Math.abs(prog-WPD[k])<YAKIN)return 'bur';return 'sir'}
@@ -784,7 +803,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=36;
+const SURUM=37;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

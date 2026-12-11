@@ -104,7 +104,9 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 .sheet textarea,.sheet input{width:100%;font:16px/1.4 -apple-system,Roboto,sans-serif;border:1px solid #ccd;border-radius:10px;padding:10px}
 .sheet textarea{min-height:120px}
 #notTxt{min-height:40vh;font-size:14px}
-.mi{display:flex;gap:6px;align-items:flex-start;margin-bottom:10px}.mc{flex:1;min-width:0}.mu{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}.mu label{font-size:13px;color:#555;display:flex;align-items:center;gap:6px}.mu input{width:auto!important;padding:4px 8px!important;font-size:16px}.et{font-size:11px;color:#8a93a6}.mi textarea{width:100%;min-height:0!important;overflow:hidden;resize:none}.mi b{min-width:22px;padding-top:10px;color:#12234b}.mi textarea{min-height:64px;flex:1}.mi button{border:0;background:#fde8e8;color:#c8141c;border-radius:9px;width:40px;height:40px;font-size:20px;flex:none}
+.notOn{white-space:pre-wrap;font-size:14px;line-height:1.45;background:#fbfcfe;border:1px solid #dde2ec;border-radius:12px;padding:12px 14px;margin-top:10px;color:#1b2333}
+.duz{margin-top:12px}.duz summary{font-size:13px;color:#6b7385;padding:6px 0}
+.mi{border:1px solid #dde2ec;border-radius:12px;padding:8px 10px 10px;margin-bottom:10px;background:#fbfcfe}.mu{display:flex;align-items:center;gap:8px;margin-bottom:6px}.mu b{color:#12234b;font-size:16px}.mu input{width:auto!important;padding:3px 8px!important;font-size:16px!important;border-radius:8px!important;background:#fff}.et{font-size:11px;color:#8a93a6;flex:1;text-align:right}.mu button{border:0;background:transparent;color:#c8141c;font-size:22px;width:34px;height:34px;flex:none}.mi textarea{width:100%;min-height:44px!important;overflow:hidden;resize:none;font-size:15px!important;line-height:1.4!important;padding:8px!important}.mi b{min-width:22px;padding-top:10px;color:#12234b}.mi textarea{min-height:64px;flex:1}.mi button{border:0;background:#fde8e8;color:#c8141c;border-radius:9px;width:40px;height:40px;font-size:20px;flex:none}
 .sheet .f{margin-bottom:10px}
 .sheet .f span{display:block;font-size:13px;color:#555;margin-bottom:4px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -164,13 +166,14 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 <div class="ov" id="ovNot"><div class="sheet">
   <h2>Bilgi Notu</h2>
   <img id="notImg" alt="Anlık intikal durumu" style="width:100%;border-radius:10px;border:1px solid #dde;margin-bottom:10px;display:block">
-  <div class="small" style="font-weight:700;color:#12234b;margin:4px 0 6px">OLAY ÖZETİ maddeleri</div>
-  <div id="mList"></div>
-  <div class="row"><button class="mbtn sec" id="mEkle">+ Madde ekle</button></div>
-  <p class="small">Kontrol noktaları geçildikçe yeni madde kendiliğinden eklenir. Maddelerin metnini düzeltebilir ya da silebilirsiniz.</p>
-  <details style="margin-top:8px"><summary class="small" style="font-weight:700;color:#12234b">Tam metni göster</summary><textarea id="notTxt" readonly style="margin-top:6px"></textarea></details>
-  <div class="row"><button class="mbtn pri" id="nPaylas" style="font-size:17px;min-height:54px">Bilgi Notu ve Görseli Gönder</button></div>
+  <div class="row" style="margin-top:0"><button class="mbtn pri" id="nPaylas" style="font-size:17px;min-height:54px">Bilgi Notu ve Görseli Gönder</button></div>
+  <div id="notOn" class="notOn"></div>
+  <textarea id="notTxt" readonly hidden></textarea>
   <div class="row"><button class="mbtn sec" id="nKapat">Kapat</button></div>
+  <details class="duz"><summary>Düzeltme gerekirse</summary>
+    <div id="mList"></div>
+    <div class="row"><button class="mbtn sec" id="mEkle">+ Madde ekle</button></div>
+  </details>
 </div></div>
 
 <div class="ov" id="ovAyar"><div class="sheet">
@@ -393,20 +396,23 @@ function noktaSaati(k){const kd=kod(k);
   if(k===0){const t0=dtgZaman(yon==='G'?N().tG:N().tD);if(t0)return hm(t0);if(e.length)return hm(e[0].ts)}
   return ''}
 const saatInput=ts=>{const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-function boyla(t){t.style.height='auto';t.style.height=(t.scrollHeight+4)+'px'}
+function boyla(t){if(!t.offsetParent){t.rows=Math.max(2,Math.ceil(t.value.length/34));return}t.style.height='auto';t.style.height=(t.scrollHeight+4)+'px'}
+function boylaHepsi(){document.querySelectorAll('#mList textarea').forEach(boyla)}
+window.addEventListener('resize',boylaHepsi);
+document.querySelector('.duz').addEventListener('toggle',()=>requestAnimationFrame(boylaHepsi));
 function mCiz(){
   maddeTazele();
-  $('mList').innerHTML=siraliIT().map((it,i)=>'<div class="mi"><b>'+(i+2)+'.</b><div class="mc"><div class="mu"><label>Saat <input type="time" data-z="'+esc(it.id)+'"></label>'+(it.key?'<span class="et">'+(it.el?'elle düzeltildi':'otomatik')+'</span>':'<span class="et">elle eklendi</span>')+'</div><textarea data-id="'+esc(it.id)+'" rows="2"></textarea></div><button data-sil="'+esc(it.id)+'" aria-label="Sil">×</button></div>').join('')||'<p class="small">Henüz madde yok.</p>';
+  $('mList').innerHTML=siraliIT().map((it,i)=>'<div class="mi"><div class="mu"><b>'+(i+2)+'.</b><input type="time" data-z="'+esc(it.id)+'" aria-label="Saat">'+'<span class="et">'+(it.key?(it.el?'elle düzeltildi':'otomatik'):'elle eklendi')+'</span><button data-sil="'+esc(it.id)+'" aria-label="Sil">×</button></div><textarea data-id="'+esc(it.id)+'" rows="3"></textarea></div>').join('')||'<p class="small">Henüz madde yok.</p>';
   $('mList').querySelectorAll('textarea').forEach(t=>{const it=IT.find(x=>x.id===t.dataset.id);t.value=it.txt;boyla(t);
-    t.oninput=()=>{it.txt=t.value;it.el=1;boyla(t);saveProg();$('notTxt').value=notMetni()}});
+    t.oninput=()=>{it.txt=t.value;it.el=1;boyla(t);saveProg();notYaz()}});
   $('mList').querySelectorAll('input[type=time]').forEach(z=>{const it=IT.find(x=>x.id===z.dataset.z);z.value=saatInput(it.ts);
     z.onchange=()=>{if(!z.value)return;const [h,m]=z.value.split(':').map(Number);const d=new Date(it.ts);d.setHours(h,m,0,0);const ts=d.getTime();
       it.ts=ts;const e=it.key&&EV.find(x=>x.k+x.t===it.key);
       if(e){e.ts=ts;delete e.yk;if(!it.el)it.txt=evCumle(e)}
       else if(!it.key){it.txt=it.txt.replace(/saat (yaklaşık )?(\d\d\.\d\d|\.\.\.\.)’?[a-z]*/,'saat '+saatEk(ts))}
-      saveProg();mCiz();$('notTxt').value=notMetni();gorselHazirla()}});
+      saveProg();mCiz();notYaz();gorselHazirla()}});
   $('mList').querySelectorAll('[data-sil]').forEach(bt=>bt.onclick=async()=>{const it=IT.find(x=>x.id===bt.dataset.sil);
-    if(!await onay('Madde silinsin mi?',it.txt))return;IT=IT.filter(x=>x!==it);if(it.key&&!SIL.includes(it.key))SIL.push(it.key);saveProg();mCiz();$('notTxt').value=notMetni()});
+    if(!await onay('Madde silinsin mi?',it.txt))return;IT=IT.filter(x=>x!==it);if(it.key&&!SIL.includes(it.key))SIL.push(it.key);saveProg();mCiz();notYaz()});
 }
 function bildir(t){
   $('bnTxt').textContent=t;$('banner').style.display='block';$('bNot').classList.add('yeni');
@@ -518,8 +524,9 @@ async function sadeceGorsel(){
   if(f&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
   toast('Görsele basılı tutup "Fotoğraflara Kaydet"i seçin');
 }
-async function notAcHava(){await havaGetir(Date.now()-havaT>3*60000);$('notTxt').value=notMetni()}
-function notAc(){notAcHava();$('banner').style.display='none';$('bNot').classList.remove('yeni');mCiz();$('notTxt').value=notMetni();gorselHazirla();$('ovNot').classList.add('open')}
+async function notAcHava(){await havaGetir(Date.now()-havaT>3*60000);notYaz()}
+function notYaz(){const t=notMetni();$('notTxt').value=t;$('notOn').textContent=t}
+function notAc(){notAcHava();$('banner').style.display='none';$('bNot').classList.remove('yeni');mCiz();notYaz();gorselHazirla();$('ovNot').classList.add('open');requestAnimationFrame(()=>requestAnimationFrame(boylaHepsi))}
 async function paylas(t){if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else kopyala(t)}
 async function kopyala(t){try{await navigator.clipboard.writeText(t);toast('Kopyalandı')}catch(e){$('notTxt').select();toast('Metni seçip kopyalayın')}}
 
@@ -777,7 +784,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=34;
+const SURUM=36;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

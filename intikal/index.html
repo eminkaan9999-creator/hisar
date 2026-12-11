@@ -124,9 +124,11 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 
 <div class="ov" id="ovNot"><div class="sheet">
   <h2>Bilgi Notu</h2>
+  <img id="notImg" alt="Anlık intikal durumu" style="width:100%;border-radius:10px;border:1px solid #dde;margin-bottom:10px;display:block">
   <textarea id="notTxt"></textarea>
   <p class="small">Göndermeden önce metni düzenleyebilirsiniz. Her kontrol noktasında yeni madde otomatik eklenir.</p>
-  <div class="row"><button class="mbtn pri" id="nPaylas">Paylaş</button><button class="mbtn sec" id="nKopya">Kopyala</button></div>
+  <div class="row"><button class="mbtn pri" id="nPaylas">Not + Görsel Paylaş</button></div>
+  <div class="row"><button class="mbtn sec" id="nGorsel">Sadece görsel</button><button class="mbtn sec" id="nKopya">Metni kopyala</button></div>
   <div class="row"><button class="mbtn dan" id="nSonSil">Son maddeyi sil</button><button class="mbtn sec" id="nKapat">Kapat</button></div>
 </div></div>
 
@@ -281,7 +283,85 @@ function bildir(t){
   if(navigator.vibrate)navigator.vibrate([200,100,200]);
   try{if(actx){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.35)}}catch(e){}
 }
-function notAc(){$('banner').style.display='none';$('bNot').classList.remove('yeni');$('notTxt').value=notMetni();$('ovNot').classList.add('open')}
+// ---- Anlık durum görseli ----
+let gorselBlob=null;
+function durumYazi(){
+  const total=CUM[CUM.length-1],c=curIdx();
+  if(total-prog<YAKIN&&prog>0)return [kod(last())+' '+ad(last()),'Yürüyüş bitiş noktasına ulaşıldı'];
+  if(c>=0)return [kod(c)+' '+ad(c),c===0?'Yürüyüş çıkış noktasında':'Noktaya ulaşıldı'];
+  const lp=[...gecilen].sort((a,b)=>b-a)[0];
+  if(lp==null)return ['Harekete hazır',''];
+  return [kod(lp)+' '+ad(lp),lp===0?'Hareket edildi':(mola(lp)?'Hareket edildi':'Geçildi')];
+}
+function gorselCiz(){
+  const W=1080,H=1460,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+  const F='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
+  g.fillStyle='#eef1f6';g.fillRect(0,0,W,H);
+  // başlık
+  g.fillStyle='#12234b';g.fillRect(0,0,W,300);
+  g.fillStyle='#c9d3ea';g.font='600 32px '+F;g.fillText((CFG.u||'')+' – İntikal Durumu ('+(yon==='G'?'Gidiş':'Dönüş')+')',48,70);
+  const [d1,d2]=durumYazi();
+  g.fillStyle='#fff';g.font='800 64px '+F;g.fillText(d1,48,160);
+  g.fillStyle=d2==='Noktaya ulaşıldı'||d2.startsWith('Yürüyüş')?'#ffc94a':'#7fe0a0';g.font='700 46px '+F;g.fillText(d2,48,225);
+  g.fillStyle='#c9d3ea';g.font='600 32px '+F;const now=new Date();
+  const ts='Saat '+hm(now)+' · '+now.toLocaleDateString('tr-TR');g.fillText(ts,48,276);
+  // harita alanı
+  const mx=60,my=330,mw=W-120,mh=640;
+  const merc=ll=>[ll[1],Math.log(Math.tan(Math.PI/4+ll[0]*Math.PI/360))*180/Math.PI];
+  const P2=R.map(merc);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;P2.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+  const sc=Math.min((mw-160)/(x1-x0||1),(mh-160)/(y1-y0||1)),ox=mx+(mw-(x1-x0)*sc)/2,oy=my+(mh-(y1-y0)*sc)/2;
+  const pr=ll=>{const [x,y]=merc(ll);return [ox+(x-x0)*sc,oy+(y1-y)*sc]};
+  g.fillStyle='#fff';g.strokeStyle='#d5dbe6';g.lineWidth=2;g.beginPath();g.roundRect(mx,my,mw,mh,24);g.fill();g.stroke();
+  const i=idxAt(prog),here=pointAt(prog);
+  const yol=(pts,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.lineJoin='round';g.lineCap='round';g.beginPath();pts.forEach((p,j)=>{const [x,y]=pr(p);j?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()};
+  yol(R,'#ffffff',22);yol([here].concat(R.slice(i+1)),'#d81b24',12);yol(R.slice(0,i+1).concat([here]),'#1e8a42',13);
+  // noktalar (haritada yalnız kod)
+  const yer=[],evZ=k=>{const e=EV.filter(x=>x.k===k).sort((p,q)=>p.ts-q.ts);return e.length?hm(e[e.length-1].ts):''};
+  ORD.forEach((pi,k)=>{const s=st(k),[x,y]=pr([+PTS[pi][4],+PTS[pi][5]]);
+    g.beginPath();g.arc(x,y,s==='bur'?16:12,0,7);g.fillStyle=s==='gec'?'#1e8a42':s==='bur'?'#e09a00':'#fff';g.fill();g.lineWidth=5;g.strokeStyle=s==='sir'?'#8a93a6':'#fff';g.stroke();
+    g.font='700 24px '+F;const t=kod(k),bw=g.measureText(t).width+20,bh=36;
+    let bx=x-bw/2,by=k%2?y+22:y-22-bh;bx=Math.max(mx+8,Math.min(bx,mx+mw-bw-8));by=Math.max(my+8,Math.min(by,my+mh-bh-8));
+    for(let r=0;r<3;r++)for(const q of yer){if(bx<q[0]+q[2]+4&&bx+bw+4>q[0]&&by<q[1]+q[3]+4&&by+bh+4>q[1])by=by<y?q[1]-bh-6:q[1]+q[3]+6}
+    yer.push([bx,by,bw,bh]);
+    g.fillStyle=s==='bur'?'#e09a00':s==='gec'?'#1e8a42':'#fff';g.strokeStyle=s==='sir'?'#c5cbd6':'#fff';g.lineWidth=2;g.beginPath();g.roundRect(bx,by,bw,bh,10);g.fill();g.stroke();
+    g.fillStyle=s==='sir'?'#4a5366':'#fff';g.fillText(t,bx+10,by+26);
+  });
+  // otobüs
+  const [ux,uy]=pr(lastFix&&!offRoute?lastFix:here);
+  g.fillStyle='#12234b';g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();g.roundRect(ux-34,uy-62,68,40,8);g.fill();g.stroke();
+  g.fillStyle='#fff';for(let k=0;k<4;k++)g.fillRect(ux-27+k*14,uy-55,10,12);
+  g.fillStyle='#111';[ux-18,ux+18].forEach(cx=>{g.beginPath();g.arc(cx,uy-22,8,0,7);g.fill();g.stroke()});
+  // harita lejantı
+  g.font='600 24px '+F;[['#1e8a42','Geçilen yol'],['#d81b24','Kalan yol']].forEach(([c,t],j)=>{g.fillStyle=c;g.fillRect(mx+24,my+28+j*36,40,12);g.fillStyle='#4a5366';g.fillText(t,mx+76,my+42+j*36)});
+  // özet
+  const total=CUM[CUM.length-1],n=nextIdx(),Y=my+mh+64;
+  g.fillStyle='#12234b';g.font='800 40px '+F;
+  g.fillText(n>=0&&total-prog>=YAKIN?'Sıradaki: '+kod(n)+' '+ad(n)+' – '+km(Math.max(0,WPD[n]-prog)):'İntikal tamamlandı',60,Y);
+  g.fillStyle='#4a5366';g.font='600 32px '+F;g.fillText('Kalan yol: '+km(total-prog)+'   ·   Geçilen: '+gecilen.size+' / '+(WPD.length-1)+' nokta',60,Y+50);
+  // nokta listesi
+  const L0=Y+90,rh=54,cw=(W-120)/2,rows=Math.ceil(ORD.length/2);
+  g.fillStyle='#fff';g.strokeStyle='#d5dbe6';g.lineWidth=2;g.beginPath();g.roundRect(mx,L0,mw,rows*rh+28,20);g.fill();g.stroke();
+  ORD.forEach((pi,k)=>{const s=st(k),col=k<rows?0:1,row=k%rows,x=mx+24+col*cw,y=L0+14+row*rh+rh/2;
+    g.beginPath();g.arc(x+12,y,11,0,7);g.fillStyle=s==='gec'?'#1e8a42':s==='bur'?'#e09a00':'#fff';g.fill();g.lineWidth=4;g.strokeStyle=s==='sir'?'#8a93a6':(s==='gec'?'#1e8a42':'#e09a00');g.stroke();
+    g.fillStyle=s==='sir'?'#6b7385':'#1b2333';g.font='700 26px '+F;g.fillText(kod(k),x+36,y+9);
+    const kw=g.measureText(kod(k)).width;g.font='600 26px '+F;g.fillText(ad(k),x+44+kw,y+9);
+    const z=s==='bur'?'şu an':evZ(k);if(z){g.font='700 24px '+F;g.fillStyle=s==='bur'?'#b07400':'#1e8a42';const zw=g.measureText(z).width;g.fillText(z,x+cw-40-zw,y+9)}
+  });
+  return cv;
+}
+function gorselHazirla(){gorselBlob=null;const cv=gorselCiz();$('notImg').src=cv.toDataURL('image/png');cv.toBlob(b=>{gorselBlob=b},'image/png')}
+function gorselDosya(){if(!gorselBlob)return null;return new File([gorselBlob],'intikal-durum-'+hm(Date.now()).replace('.','')+'.png',{type:'image/png'})}
+async function notGorselPaylas(t){
+  const f=gorselDosya();
+  if(f&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:t});return}catch(e){if(e.name==='AbortError')return}}
+  paylas(t);
+}
+async function sadeceGorsel(){
+  const f=gorselDosya();
+  if(f&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
+  toast('Görsele basılı tutup "Fotoğraflara Kaydet"i seçin');
+}
+function notAc(){$('banner').style.display='none';$('bNot').classList.remove('yeni');$('notTxt').value=notMetni();gorselHazirla();$('ovNot').classList.add('open')}
 async function paylas(t){if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else kopyala(t)}
 async function kopyala(t){try{await navigator.clipboard.writeText(t);toast('Kopyalandı')}catch(e){$('notTxt').select();toast('Metni seçip kopyalayın')}}
 
@@ -369,7 +449,7 @@ $('bFollow').onclick=()=>{follow=!follow;$('bFollow').textContent='Otobüsü tak
 $('bReset').onclick=async()=>{if(!await onay((yon==='G'?'Gidiş':'Dönüş')+' ilerlemesi sıfırlansın mı?','Geçilen noktalar ve bilgi notu maddeleri silinir.'))return;
   prog=0;gecilen=new Set();EV=[];lastFix=null;lastFixT=null;saveProg();if(map.hasLayer(bus))map.removeLayer(bus);render(true)};
 $('bnGonder').onclick=notAc;$('bnKapat').onclick=()=>{$('banner').style.display='none'};
-$('nPaylas').onclick=()=>paylas($('notTxt').value);$('nKopya').onclick=()=>kopyala($('notTxt').value);
+$('nPaylas').onclick=()=>notGorselPaylas($('notTxt').value);$('nGorsel').onclick=sadeceGorsel;$('nKopya').onclick=()=>kopyala($('notTxt').value);
 $('nKapat').onclick=()=>$('ovNot').classList.remove('open');
 $('nSonSil').onclick=async()=>{const e=EV.filter(x=>!(x.k===0&&x.t==='gec')).sort((a,b)=>a.ts-b.ts).pop();if(!e)return;
   if(!await onay('Son madde silinsin mi?',evCumle(e)))return;EV=EV.filter(x=>x!==e);saveProg();$('notTxt').value=notMetni()};
@@ -385,7 +465,7 @@ $('aKodPay').onclick=()=>paylas(enc(CFG));
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=4;
+const SURUM=5;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now()))}
 let sonBakis=0;

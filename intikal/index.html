@@ -187,7 +187,7 @@ if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)$('a2h
 
 // ---- Harita ----
 const map=L.map('map',{zoomControl:false}).setView([38.5,36],6);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
 map.on('zoomend',()=>map.getContainer().classList.toggle('uzak',map.getZoom()<9));
 L.control.zoom({position:'topright'}).addTo(map);
 const lyCase=L.polyline([],{color:'#fff',weight:11,opacity:.9,lineJoin:'round'}).addTo(map);
@@ -311,7 +311,8 @@ function gorselCiz(){
   const wp=(ll,Z)=>{const n=256*2**Z,la=ll[0]*Math.PI/180;return [(ll[1]+180)/360*n,(1-Math.log(Math.tan(la)+1/Math.cos(la))/Math.PI)/2*n]};
   let Z=4;for(let z=10;z>=4;z--){let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;R.forEach(ll=>{const [x,y]=wp(ll,z);a0=Math.min(a0,x);a1=Math.max(a1,x);b0=Math.min(b0,y);b1=Math.max(b1,y)});if(a1-a0<=mw-150&&b1-b0<=mh-150){Z=z;break}}
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;R.forEach(ll=>{const [x,y]=wp(ll,Z);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
-  const S=Math.min(2,(mw-120)/((x1-x0)||1),(mh-140)/((y1-y0)||1));
+  let S=Math.min(2,(mw-120)/((x1-x0)||1),(mh-140)/((y1-y0)||1));
+  if(S>1.4&&Z<12){Z++;S/=2;x0=1e9;x1=-1e9;y0=1e9;y1=-1e9;R.forEach(ll=>{const [x,y]=wp(ll,Z);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)})}
   const ox=mx+mw/2-(x0+x1)/2*S,oy=my+mh/2+10-(y0+y1)/2*S;
   const pr=ll=>{const [x,y]=wp(ll,Z);return [ox+x*S,oy+y*S]};
   g.save();g.beginPath();g.roundRect(mx,my,mw,mh,24);g.clip();
@@ -369,7 +370,7 @@ async function gorselHazirla(){
   const k=KARO,list=[];
   for(let tx=Math.floor((k.mx-k.ox)/k.T);tx<=Math.floor((k.mx+k.mw-k.ox)/k.T);tx++)
     for(let ty=Math.floor((k.my-k.oy)/k.T);ty<=Math.floor((k.my+k.mh-k.oy)/k.T);ty++)
-      list.push({x:tx,y:ty,src:'https://'+'abcd'[(tx+ty)&3]+'.basemaps.cartocdn.com/rastertiles/voyager/'+k.Z+'/'+tx+'/'+ty+'@2x.png'});
+      list.push({x:tx,y:ty,src:'https://tile.openstreetmap.org/'+k.Z+'/'+tx+'/'+ty+'.png'});
   const imgs=await Promise.all(list.map(t=>karoYukle(t.src)));
   TILES=list.map((t,j)=>({x:t.x,y:t.y,img:imgs[j]}));
   cv=gorselCiz();
@@ -491,7 +492,7 @@ $('aKodPay').onclick=()=>paylas(enc(CFG));
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=6;
+const SURUM=7;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now()))}
 let sonBakis=0;

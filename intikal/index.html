@@ -286,6 +286,18 @@ body.komutan #bIzle{flex:0 0 auto!important;padding:0 14px!important}body.komuta
 #hat{height:66px}#hat .ray{top:24px}#hatDur i{top:21px}#hatDur i.bur{top:19px}#hatDur b{top:36px}.hbus{top:1px}#hatSaat{top:49px}
 .mk span em{font-style:normal}
 .hava .hik{font-size:15px;margin-right:5px;vertical-align:-1px}
+
+.sheet.menu{background:linear-gradient(180deg,#0f1d38,#0a1428);color:#e6f1ff;border-top:1px solid var(--ln)}
+.mbas{display:flex;align-items:center;margin-bottom:12px}.mbas h2{flex:1;margin:0;color:#fff;font-size:17px;letter-spacing:.06em}
+.mx{border:0;background:rgba(255,255,255,.08);color:#cfe3ff;width:34px;height:34px;border-radius:50%;font-size:15px}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mt{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;border:1px solid var(--ln);background:rgba(34,211,238,.06);color:#e6f1ff;border-radius:14px;padding:12px;font-size:14px;font-weight:700;min-height:78px}
+.mt svg{color:var(--cy)}.mt:active{transform:scale(.97)}.mt:disabled{opacity:.6}
+.gel{margin-top:14px;border-top:1px solid var(--ln);padding-top:6px}.gel summary{color:#8fa3c4;font-size:13px;padding:6px 0}
+.gel .sm{display:flex;gap:8px;align-items:center;font-size:14px;color:#cfe3ff;margin:8px 0}
+.gel #sim{width:100%;margin-bottom:10px;padding:0;border:0}.gel .sm input{width:20px;height:20px;flex:none;margin:0}
+.mt.tehlike{min-height:0;flex-direction:row;align-items:center;width:100%;border-color:rgba(255,59,71,.4);background:rgba(255,59,71,.08);color:#ff9a9a}.mt.tehlike svg{color:#ff6b6b}
+.menu .small{color:#8fa3c4}
 </style>
 </head>
 <body>
@@ -316,27 +328,29 @@ body.komutan #bIzle{flex:0 0 auto!important;padding:0 14px!important}body.komuta
       <button id="bNot"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12h8M9 16h8M9 8h4" stroke="currentColor" stroke-width="2"/></svg><span>Bilgi Notu</span><i></i></button>
       <button id="bIzle"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg><span>Uzaktan İzle</span></button><button id="bMenu">•••</button>
     </div>
-    <div id="more">
-      <label><input type="checkbox" id="simOn"> Deneme modu (konum yerine kaydırıcı)</label>
-      <input type="range" id="sim" min="0" max="1000" value="0" disabled>
-      <div>
-        <button class="lbtn" id="bFit">Tüm güzergah</button>
-        <button class="lbtn" id="bFollow">Otobüsü takip: Açık</button>
-        <button class="lbtn" id="bAyar">Bilgi notu ayarları</button>
-        <button class="lbtn" id="bReset">İlerlemeyi sıfırla</button>
-        <button class="lbtn" id="bGuncel">Güncelle</button>
-        <button class="lbtn" id="bIndir">Haritayı çevrimdışı indir</button>
-        <button class="lbtn" id="bGG">Gece görüşü: Otomatik</button>
-      </div>
-      <p class="small" id="rInfo"></p>
-      <p class="small" id="surumYazi"></p>
-      <p class="small">Bir noktaya dokunarak elle "geçildi" işaretleyebilirsiniz. Konum bilgisi bu telefondan dışarı gönderilmez.</p>
-    </div>
   </div>
 </div>
 
 <div id="banner"><p id="bnTxt"></p><div><button id="bnGonder" style="background:#fff;color:#12234b">Gönder</button><button id="bnKapat" style="background:rgba(255,255,255,.18);color:#fff">Sonra</button></div></div>
 
+<div class="ov" id="ovMenu"><div class="sheet menu">
+  <div class="mbas"><h2>Menü</h2><button class="mx" id="mKapat" aria-label="Kapat">✕</button></div>
+  <div class="mgrid">
+    <button class="mt" id="bFit" data-k="1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Tüm güzergah</span></button>
+    <button class="mt" id="bFollow"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Otobüsü takip: Açık</span></button>
+    <button class="mt" id="bGG"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Gece görüşü: Otomatik</span></button>
+    <button class="mt" id="bIndir"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Haritayı çevrimdışı indir</span></button>
+    <button class="mt" id="bAyar" data-k="1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 13h8M9 17h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Bilgi notu ayarları</span></button>
+    <button class="mt" id="bGuncel"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Güncelle</span></button>
+  </div>
+  <details class="gel"><summary>Gelişmiş</summary>
+    <label class="sm"><input type="checkbox" id="simOn"> Deneme modu (konum yerine kaydırıcı)</label>
+    <input type="range" id="sim" min="0" max="1000" value="0" disabled>
+    <button class="mt tehlike" id="bReset"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>İlerlemeyi sıfırla</span></button>
+    <p class="small" id="rInfo"></p>
+  </details>
+  <p class="small" id="surumYazi" style="text-align:center"></p>
+</div></div>
 <div class="ov" id="ovNot"><div class="sheet">
   <h2>Bilgi Notu</h2>
   <img id="notImg" alt="Anlık intikal durumu" style="width:100%;border-radius:10px;border:1px solid #dde;margin-bottom:10px;display:block">
@@ -844,9 +858,9 @@ async function haritaIndir(){
   if(!await onay('Haritayı çevrimdışı indir','Güzergah boyunca '+urls.length+' harita parçası (yaklaşık '+Math.round(urls.length*0.025)+' MB) indirilecek. Mümkünse Wi-Fi kullanın. Başlansın mı?'))return;
   const b=$('bIndir');let i=0,tamam=0,hata=0;b.disabled=true;
   const isci=async()=>{while(i<urls.length){const u=urls[i++];try{const r=await fetch(u,{mode:'cors'});r.ok?tamam++:hata++}catch(e){hata++}
-    if((tamam+hata)%20===0)b.textContent='İndiriliyor… %'+Math.round((tamam+hata)/urls.length*100)}};
+    if((tamam+hata)%20===0)b.lastChild.textContent='İndiriliyor… %'+Math.round((tamam+hata)/urls.length*100)}};
   await Promise.all([1,2,3,4,5,6].map(isci));
-  b.disabled=false;b.textContent='Haritayı çevrimdışı indir';store.set('it_indir',Date.now());
+  b.disabled=false;b.lastChild.textContent='Haritayı çevrimdışı indir';store.set('it_indir',Date.now());
   toast(hata>urls.length*0.2?'İndirme yarım kaldı ('+tamam+'/'+urls.length+'). Bağlantı varken tekrar deneyin.':'Harita indirildi. Çekmeyen yerlerde de görünür.')}
 // ---- Görsel katman: göstergeler, şerit saatleri, hava ikonları, geçiş efekti, 3B, gece görüşü ----
 function sayac(el,hedef,birim,ond){if(!el)return;const eski=parseFloat(el.dataset.v);el.dataset.v=hedef;
@@ -898,7 +912,7 @@ function gunesAcisi(lat,lng,t){const d=new Date(t),gun=(Date.UTC(d.getUTCFullYea
   const g=2*Math.PI/365*(gun-1+(saat-12)/24),dek=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g),
   ed=229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g)),ts=saat*60+ed+4*lng,ha=(ts/4-180)*Math.PI/180,la=lat*Math.PI/180;
   return Math.asin(Math.sin(la)*Math.sin(dek)+Math.cos(la)*Math.cos(dek)*Math.cos(ha))*180/Math.PI}
-function ggUygula(){const m=store.get('it_gg')||'oto';$('bGG').textContent='Gece görüşü: '+(m==='oto'?'Otomatik':m==='acik'?'Açık':'Kapalı');
+function ggUygula(){const m=store.get('it_gg')||'oto';$('bGG').lastChild.textContent='Gece görüşü: '+(m==='oto'?'Otomatik':m==='acik'?'Açık':'Kapalı');
   let gece=false;if(m==='acik')gece=true;else if(m==='oto'&&R.length){const ll=lastFix||pointAt(prog);gece=gunesAcisi(ll[0],ll[1],Date.now())<-3}
   if(gece!==document.body.classList.contains('gg')){document.body.classList.toggle('gg',gece);
     if(m==='oto'&&!(Date.now()-(store.get('it_altlikElle')||0)<3*3600e3))altlikSec(gece?'gece':'uydu',true);
@@ -1062,9 +1076,9 @@ $('simOn').addEventListener('change',simToggle);
 
 // ---- Düğmeler ----
 $('bIndir').onclick=haritaIndir;$('bStart').onclick=startStop;$('bNokta').onclick=noktaBas;$('bBildirim').onclick=bildirimAc;$('bIzle').onclick=()=>{CS.izle||CS.es?izlemeDurdur():izlemeBaslat()};$('bNot').onclick=notAc;
-$('bMenu').onclick=()=>$('more').classList.toggle('open');
-$('bFit').onclick=()=>{follow=false;$('bFollow').textContent='Otobüsü takip: Kapalı';render('hepsi')};
-$('bFollow').onclick=()=>{follow=!follow;$('bFollow').textContent='Otobüsü takip: '+(follow?'Açık':'Kapalı');render(false)};
+$('bMenu').onclick=()=>$('ovMenu').classList.add('open');$('mKapat').onclick=()=>$('ovMenu').classList.remove('open');$('ovMenu').addEventListener('click',e=>{if(e.target.id==='ovMenu'||e.target.closest('[data-k]'))$('ovMenu').classList.remove('open')});
+$('bFit').onclick=()=>{follow=false;$('bFollow').lastChild.textContent='Otobüsü takip: Kapalı';render('hepsi')};
+$('bFollow').onclick=()=>{follow=!follow;$('bFollow').lastChild.textContent='Otobüsü takip: '+(follow?'Açık':'Kapalı');render(false)};
 $('bReset').onclick=async()=>{if(!await onay((yon==='G'?'Gidiş':'Dönüş')+' ilerlemesi sıfırlansın mı?','Geçilen noktalar ve bilgi notu maddeleri silinir.'))return;
   prog=0;gecilen=new Set();EV=[];tohum();lastFix=null;lastFixT=null;saveProg();if(map.hasLayer(bus))map.removeLayer(bus);render(true)};
 $('bnGonder').onclick=notAc;$('bnKapat').onclick=()=>{$('banner').style.display='none'};
@@ -1093,7 +1107,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=48;
+const SURUM=49;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

@@ -226,7 +226,8 @@ if(LINKLE&&!BAGIMSIZ&&/iPhone|iPad/.test(navigator.userAgent)){
 }
 
 // ---- Harita ----
-const map=L.map('map',{zoomControl:false}).setView([38.5,36],6);
+const map=L.map('map',{zoomControl:false,preferCanvas:true,zoomSnap:0.5,inertia:true,tap:false}).setView([38.5,36],6);
+let elle=0;map.on('dragstart zoomstart',e=>{if(e.originalEvent||e.type==='dragstart')elle=Date.now()});
 const KAYNAK=[
   {u:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',a:'© OpenStreetMap',k:(z,x,y)=>'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png'},
   {u:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',a:'© Esri',k:(z,x,y)=>'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/'+z+'/'+y+'/'+x}];
@@ -298,6 +299,7 @@ function setupYon(){
   $('sim').max=Math.round(CUM[CUM.length-1]/100);
   $('rInfo').textContent='Güzergah: '+km(CUM[CUM.length-1])+(ROUTE.src==='düz'?' (yol verisi alınamadı, noktalar düz çizgiyle birleştirildi)':' (karayolu güzergahı)');
   if(map.hasLayer(bus))map.removeLayer(bus);
+  RC.cizgi='';RC.ikon=[];lyCase.setLatLngs(R);
   render(true);
 }
 function st(k){if(gecilen.has(k))return 'gec';if(Math.abs(prog-WPD[k])<YAKIN)return 'bur';return 'sir'}
@@ -320,8 +322,10 @@ function itEkle(e){const key=e.k+e.t;if(e.k===0&&e.t==='gec')return false;if(SIL
 function logEv(k,t,ts){
   if(EV.some(e=>e.k===k&&e.t===t))return;
   const e={k,t,ts:ts||Date.now()};EV.push(e);const yeni=itEkle(e);saveProg();setTimeout(()=>yayinla(true),300);
-  if(k===0&&t==='gec'){bildir(kod(0)+' '+ad(0)+' – intikal başladı.');return}
+  const z=saatEk(e.ts);
+  if(k===0&&t==='gec'){bildir(kod(0)+' '+ad(0)+' – intikal başladı.');bildirimGonder('İntikal başladı. '+kod(0)+' saat '+z+' hareket edildi.');return}
   if(yeni)bildir(evCumle(e));
+  bildirimGonder(t==='var'?(k===last()?kod(k)+' saat '+z+' varıldı. İntikal tamamlandı.':kod(k)+' saat '+z+' mola ve ikmal için giriş yapıldı.'):(mola(k)?kod(k)+' saat '+z+' hareket edildi.':kod(k)+' saat '+z+' geçildi.'),t==='var'&&k===last()?5:4);
 }
 function N(){const n=(CFG&&CFG.n)||{};return n}
 function siraliIT(){return IT.slice().sort((a,b)=>a.ts-b.ts)}
@@ -482,6 +486,14 @@ async function yayinla(hemen){
     if(r.status===429){const ra=+r.headers.get('Retry-After')||120;CS.bekle=Date.now()+ra*1000;CS.aralik=Math.min(ra*1000,300000);toast('Sunucu yoğun: konum bir süre daha seyrek gönderilecek')}
   }catch(e){}
 }
+// Bildirim kanalı (ntfy uygulaması ile abone olunur; kurulum anahtarından türetilir)
+async function bildirimKanali(){if(!CFG.c)return null;if(CS.bk)return CS.bk;
+  const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(CFG.c.k+'|bildirim')));
+  CS.bk='itb'+b64(h).replace(/\+/g,'x').replace(/\//g,'y').replace(/=/g,'').slice(0,20);return CS.bk}
+async function bildirimGonder(metin,oncelik){
+  if(watchId==null)return;const t=await bildirimKanali();if(!t)return;
+  try{await fetch('https://ntfy.sh/'+t,{method:'POST',body:metin,headers:{'Title':'=?UTF-8?B?'+b64(new TextEncoder().encode('İntikal Takip'))+'?=','Tags':'bus','Priority':String(oncelik||4),'Click':location.origin+location.pathname}})}catch(e){}
+}
 async function uzakIsle(txt){
   if(watchId!=null)return;let o;try{o=await coz(txt)}catch(e){return}
   if(!o||o.t<CS.uzakT)return;CS.uzakT=o.t;
@@ -545,22 +557,23 @@ function updateFromProg(){
   for(let k=1;k<=last();k++){if((mola(k)||k===last())&&Math.abs(prog-WPD[k])<YAKIN&&!gecilen.has(k))logEv(k,'var')}
   saveProg();
 }
+const RC={cizgi:'',ikon:[]};
 function render(fit){
   if(!R.length)return;
   const total=CUM[CUM.length-1];prog=Math.max(0,Math.min(prog,total));
   const i=idxAt(prog),here=pointAt(prog);
-  lyPas.setLatLngs(R.slice(0,i+1).concat([here]));lyRem.setLatLngs([here].concat(R.slice(i+1)));
+  const ck=i+'|'+Math.round(prog/200);if(ck!==RC.cizgi||fit){RC.cizgi=ck;lyPas.setLatLngs(R.slice(0,i+1).concat([here]));lyRem.setLatLngs([here].concat(R.slice(i+1)))}
   const pos=lastFix&&!offRoute?lastFix:here;
   if(prog>0||lastFix){bus.setLatLng(pos);if(!map.hasLayer(bus))bus.addTo(map)}
   const nx=nextIdx();
   ORD.forEach((pi,k)=>{const s=st(k);
     const imp=s==='bur'||k===nx||k===0||k===last();
+    const ik=s+imp+yon;if(RC.ikon[k]===ik)return;RC.ikon[k]=ik;
     pins[k].setIcon(L.divIcon({className:'',html:'<div class="mk '+s+(imp?' imp':'')+'"><i></i><span>'+esc(kod(k))+(s==='gec'?' ✓':'')+'<b>'+esc(ad(k))+'</b></span></div>',iconSize:[0,0]}));
     pins[k].setZIndexOffset(s==='bur'?900:imp?600:400)});
-  lyCase.setLatLngs(R);
   if(fit==='hepsi')map.fitBounds(L.latLngBounds(R),{padding:[30,30]});
   else if(fit){const n=nextIdx(),b=L.latLngBounds([here,here]);if(n>=0)b.extend([+PTS[ORD[n]][4],+PTS[ORD[n]][5]]);if(lastFix)b.extend(lastFix);map.fitBounds(b,{padding:[60,60],maxZoom:11})}
-  else if(follow&&(prog>0||lastFix))map.panTo(pos,{animate:true});
+  else if(follow&&(prog>0||lastFix)&&Date.now()-elle>20000&&!map.getBounds().pad(-0.25).contains(pos))map.panTo(pos,{animate:true,duration:0.8});
   const c=curIdx(),n=nextIdx(),bitti=total-prog<YAKIN&&prog>0;
   let d;
   if(bitti)d='Bitiş noktasına ulaşıldı: '+kod(last())+' '+ad(last());
@@ -585,7 +598,7 @@ function onFix(p){
     if(ILK){ILK=false;const yeniP=Math.max(prog,r.d);let n=0;
       for(let k=0;k<last();k++){if(!gecilen.has(k)&&yeniP>WPD[k]+YAKIN){gecilen.add(k);const e={k,t:'gec',ts:Date.now()};EV.push(e);
         const key=k+'gec';if(k>0&&!SIL.includes(key)&&!IT.some(i=>i.key===key)){IT.push({id:'a'+key+e.ts,ts:e.ts-(last()-k),txt:nm2(k)+' saat .... geçilmiştir.',key});n++}}}
-      prog=yeniP;saveProg();setTimeout(()=>yayinla(true),300);if(n)toast('Konumuna göre '+n+' nokta geçilmiş sayıldı; saatlerini bilgi notunda doldurun');
+      prog=yeniP;saveProg();setTimeout(()=>yayinla(true),300);{const lp=[...gecilen].sort((x,y)=>y-x)[0];bildirimGonder('İntikal takibi başladı.'+(lp!=null?' Son geçilen nokta: '+kod(lp)+'.':''),3)}if(n)toast('Konumuna göre '+n+' nokta geçilmiş sayıldı; saatlerini bilgi notunda doldurun');
     }else prog=Math.max(prog,r.d);
   }
   ILK=false;
@@ -602,6 +615,14 @@ async function startStop(){
   $('bStart').textContent='İntikali Durdur';$('bStart').classList.add('stop');
   try{wake=await navigator.wakeLock.request('screen')}catch(e){}
 }
+document.addEventListener('visibilitychange',()=>{if(watchId==null||!CFG.c)return;
+  if(document.visibilityState==='hidden'){
+    sifrele({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,ll:lastFix,sp:0,t:Date.now()}).then(body=>fetch('https://ntfy.sh/'+CFG.c.t,{method:'POST',body,keepalive:true})).catch(()=>{});
+    const lp=[...gecilen].sort((x,y)=>y-x)[0];
+    bildirimKanali().then(t=>fetch('https://ntfy.sh/'+t,{method:'POST',keepalive:true,body:'Konvoy telefonunda uygulama arka plana alındı; konum güncellemesi duraklatıldı (saat '+hm(Date.now())+(lp!=null?', son geçilen nokta '+kod(lp):'')+').',headers:{'Title':'=?UTF-8?B?'+b64(new TextEncoder().encode('İntikal Takip'))+'?=','Tags':'warning','Priority':'3'}})).catch(()=>{});
+    CS.gizli=Date.now();
+  }else if(CS.gizli&&Date.now()-CS.gizli>60000){CS.gizli=0;bildirimGonder('Konum güncellemesi yeniden başladı (saat '+hm(Date.now())+').',3)}
+});
 document.addEventListener('visibilitychange',async()=>{if(watchId!=null&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}});
 async function manuel(k){
   if(gecilen.has(k)){if(!await onay(nm(k),'"Geçildi" işareti kaldırılsın mı?'))return;
@@ -646,7 +667,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=18;
+const SURUM=20;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

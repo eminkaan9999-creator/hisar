@@ -773,8 +773,11 @@ function onFix(p){
   $('gps').className='dot live';
   const from=prog>0?idxAt(Math.max(0,prog-20000)):0,to=prog>0?idxAt(prog+300000)+1:null;
   let r=project(ll,from,to);if(r.off>5000&&prog>0)r=project(ll);
-  offRoute=r.off>3000;
-  if(!offRoute&&r.d>prog-2000){
+  const tol=ROUTE.src==='düz'?40000:ROUTE.src==='kısmi'?20000:12000;
+  const dt=CS.sonFixT?Math.max(1,(lastFixT-CS.sonFixT)/1000):3600;CS.sonFixT=lastFixT;
+  const ileriMax=ILK?1e9:Math.max(5000,dt*45);
+  offRoute=r.off>tol;
+  if(!offRoute&&r.d>prog-2000&&r.d-prog<=ileriMax){
     if(ILK){ILK=false;const yeniP=Math.max(prog,r.d);let n=0;
       for(let k=0;k<last();k++){if(!gecilen.has(k)&&yeniP>WPD[k]+YAKIN){gecilen.add(k);const g=gecisZamani(k,yeniP,lastFixT||Date.now());const e={k,t:'gec',ts:g.ts};if(g.yk)e.yk=1;EV.push(e);
         if(k>0&&itEkle(e))n++}}
@@ -854,7 +857,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=38;
+const SURUM=39;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

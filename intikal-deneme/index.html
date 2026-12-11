@@ -84,6 +84,7 @@ body:has(.ov.open) .msjFab,body:has(.ov.open) .msjOnizle{display:none!important}
 .plBant{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 70px);z-index:950;background:#13233f;border:1px solid #a46bff;border-radius:12px;padding:10px 12px;color:#e8eefb;font-size:14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 .plBant[hidden]{display:none}.plBant span{flex:1}.plBant button{border:0;border-radius:9px;background:#2f7d52;color:#fff;font-weight:800;padding:9px 14px}
 .plEt{background:#13233f!important;color:#fff!important;border:1px solid #a46bff!important;font-weight:700;font-size:11px}
+.indS{display:flex!important;flex-direction:column;align-items:flex-start!important;text-align:left;width:100%;margin:0 0 8px;padding:12px!important}.indS b{font-size:15px}.indS span{font-size:12px;opacity:.75;font-weight:500;margin-top:2px}
 .msjAkis{max-height:50vh;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:6px 2px}
 .bal{max-width:84%;padding:8px 11px;border-radius:14px 14px 14px 4px;background:#1b2a44;color:#e8eefb;align-self:flex-start;font-size:15px;line-height:1.35;word-wrap:break-word;white-space:pre-wrap}
 .bal.ben{align-self:flex-end;background:#1d6fd8;border-radius:14px 14px 4px 14px}
@@ -555,6 +556,14 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 <div class="ov" id="ovPlan"><div class="sheet menu"><div class="mbas"><h2>Rota ve Araç Planlayıcı</h2><button class="mx" id="plKapat" aria-label="Kapat">✕</button></div>
   <p class="small" style="margin-top:0">Dönüş ve sonraki intikaller için güzergah ve araç planı. Kaydedilen planı kurulum linkine sahip tüm hesaplar görür; bugünkü intikal siz "Uygula" demedikçe değişmez.</p><div id="plIc"></div></div></div>
 <div id="plBant" class="plBant" hidden><span id="plBantT"></span><button id="plBitir">Bitir</button></div>
+<div class="ov" id="ovIndir"><div class="sheet menu"><div class="mbas"><h2>Çevrimdışı Harita</h2><button class="mx" id="indKapat" aria-label="Kapat">✕</button></div>
+  <p class="small" style="margin-top:0">İndirilen harita telefonda saklanır; çekmeyen yerlerde de uydu, yol ve gece haritası görünür.</p>
+  <button class="mbtn sec indS" id="indRota"><b>Güzergah boyunca</b><span>Mevcut rota çevresi, yakın yakınlaştırmaya kadar</span></button>
+  <button class="mbtn sec indS" id="indTr"><b>Tüm Türkiye – yollar</b><span id="indTrY"></span></button>
+  <button class="mbtn sec indS" id="indTrDet"><b>Tüm Türkiye – detaylı</b><span id="indTrD"></span></button>
+  <div id="indDur" hidden style="margin-top:12px"><div style="height:10px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden"><div id="indBar" style="height:100%;width:0;background:#2f7d52;transition:width .3s"></div></div>
+  <p class="small" id="indDurum" style="margin:6px 0"></p><button class="mbtn sec" id="indDurdur" style="width:100%">Durdur</button></div>
+  <p class="small" style="opacity:.75">Wi-Fi ve şarj önerilir. Yarıda kalırsa tekrar basın: inenler atlanır, kaldığı yerden devam eder. Uygulama açık ve ekran açıkken indirir.</p></div></div>
 <div class="ov" id="ovMsj"><div class="sheet menu"><div class="mbas"><h2>Mesajlar</h2><span style="display:flex;gap:8px;align-items:center"><button id="msjTemiz" style="border:1px solid #e0453a66;background:rgba(224,69,58,.12);color:#ff8f86;border-radius:10px;padding:7px 10px;font-weight:700;font-size:13px">🗑 Tümünü temizle</button><button class="mx" id="msjKapat" aria-label="Kapat">✕</button></span></div>
   <p class="small" style="margin:0 0 4px">Sizin mesajlarınız sağda (mavi), gelenler solda. 🔒 işaretli mesajları yalnız gönderen ve alıcı görür; "Herkes" seçilirse linke sahip tüm hesaplar görür. Gelen bir mesaja dokunursanız cevap o kişiye özel gider. Kendi mesajınıza dokunursanız silebilirsiniz; gelen bir mesaja basılı tutarsanız ekranınızdan kaldırılır.</p>
   <div id="msjAkis" class="msjAkis"></div>
@@ -1869,7 +1878,7 @@ $('sim').addEventListener('input',e=>{const v=+e.target.value*100;
 $('simOn').addEventListener('change',simToggle);
 
 // ---- Düğmeler ----
-$('bIndir').onclick=haritaIndir;$('bStart').onclick=startStop;$('bNokta').onclick=noktaBas;$('hava').onclick=()=>{const L=[null,'Yağmurlu','Karlı','Yok'],e=yagisElle(),n=L[(L.indexOf(e)+1)%L.length];store.set('it_yagis',n?{v:n,t:Date.now()}:null);toast(n?'Yağış elle: '+n+' (3 saat geçerli)':'Yağış: otomatik');havaCiz();notYaz&&$('ovNot').classList.contains('open')&&notYaz()};$('tnEksi').onclick=()=>tnAyar(tnAl()-1);$('tnArti').onclick=()=>tnAyar(tnAl()+1);$('bMolaVer').onclick=yolMolaBaslat;$('bBildirim').onclick=bildirimAc;$('bIzle').onclick=()=>{CS.izle||CS.es?izlemeDurdur():izlemeBaslat()};$('bNot').onclick=notAc;
+$('bIndir').onclick=indirAc;$('indKapat').onclick=()=>$('ovIndir').classList.remove('open');$('indRota').onclick=()=>{$('ovIndir').classList.remove('open');haritaIndir()};$('indTr').onclick=()=>trIndir(false);$('indTrDet').onclick=()=>trIndir(true);$('indDurdur').onclick=()=>{IND.dur=true};$('bStart').onclick=startStop;$('bNokta').onclick=noktaBas;$('hava').onclick=()=>{const L=[null,'Yağmurlu','Karlı','Yok'],e=yagisElle(),n=L[(L.indexOf(e)+1)%L.length];store.set('it_yagis',n?{v:n,t:Date.now()}:null);toast(n?'Yağış elle: '+n+' (3 saat geçerli)':'Yağış: otomatik');havaCiz();notYaz&&$('ovNot').classList.contains('open')&&notYaz()};$('tnEksi').onclick=()=>tnAyar(tnAl()-1);$('tnArti').onclick=()=>tnAyar(tnAl()+1);$('bMolaVer').onclick=yolMolaBaslat;$('bBildirim').onclick=bildirimAc;$('bIzle').onclick=()=>{CS.izle||CS.es?izlemeDurdur():izlemeBaslat()};$('bNot').onclick=notAc;
 $('bMenu').onclick=()=>$('ovMenu').classList.add('open');$('mKapat').onclick=()=>$('ovMenu').classList.remove('open');$('ovMenu').addEventListener('click',e=>{if(e.target.id==='ovMenu'||e.target.closest('[data-k]'))$('ovMenu').classList.remove('open')});
 $('bOrtala').onclick=()=>{follow=true;$('bOrtala').hidden=true;$('bFollow').lastChild.textContent='Otobüsü takip: Açık';elle=0;try{const q=lastFix&&!offRoute?lastFix:pointAt(prog);map.setView(q,Math.max(map.getZoom(),11),{animate:true})}catch(e){}render(false)};
 $('bFit').onclick=()=>{follow=false;$('bOrtala').hidden=false;$('bFollow').lastChild.textContent='Otobüsü takip: Kapalı';render('hepsi')};
@@ -2000,7 +2009,33 @@ async function plUygula(p){if(watchId!=null){toast('Önce süren intikali durdur
   try{const k=await pushKimlik();const veri=await sifrele({pv:CFG.pv,pts:P,n});await fetch(SB+'/functions/v1/konum',{method:'POST',headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({kanal:k.kanal,jeton:k.jeton,veri,ek:GZ_EK})})}catch(_){}
   toast('Plan uygulandı, uygulama yenileniyor…');setTimeout(()=>location.reload(),900)}
 
-const SURUM=107;
+// ===== Tüm Türkiye haritası (çevrimdışı) =====
+const TR_SINIR=[[26.0,40.6],[26.6,41.8],[28.0,42.1],[29.2,41.3],[31.2,41.2],[33.5,42.1],[35.2,42.1],[38.3,41.1],[40.2,41.1],[41.6,41.6],[43.4,41.3],[43.8,40.1],[44.8,39.7],[44.5,38.4],[44.9,37.2],[42.3,37.0],[40.5,37.0],[38.0,36.7],[36.6,36.7],[36.1,35.8],[35.8,36.6],[34.5,36.1],[32.6,36.0],[30.5,36.2],[29.2,36.6],[27.3,36.9],[26.2,38.2],[26.0,39.5]];
+function trIcinde(lon,lat){let ic=false;for(let i=0,j=TR_SINIR.length-1;i<TR_SINIR.length;j=i++){const [xi,yi]=TR_SINIR[i],[xj,yj]=TR_SINIR[j];if(((yi>lat)!==(yj>lat))&&(lon<(xj-xi)*(lat-yi)/(yj-yi)+xi))ic=!ic}return ic}
+function trKarolar(z0,z1){const L_=[];const n2l=(x,z)=>x/2**z*360-180,n2a=(y,z)=>{const n=Math.PI-2*Math.PI*y/2**z;return 180/Math.PI*Math.atan(.5*(Math.exp(n)-Math.exp(-n)))};
+  const tx=(lng,z)=>Math.floor((lng+180)/360*2**z),ty=(lat,z)=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)};
+  for(let z=z0;z<=z1;z++){const x0=tx(25.5,z),x1=tx(45.0,z),y0=ty(42.3,z),y1=ty(35.7,z),pay=.25;
+    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const w=n2l(x,z),e=n2l(x+1,z),nn=n2a(y,z),s=n2a(y+1,z),cx=(w+e)/2,cy=(nn+s)/2;
+      if(z<=7||[[cx,cy],[w,nn],[e,nn],[w,s],[e,s],[cx-pay,cy],[cx+pay,cy],[cx,cy-pay],[cx,cy+pay]].some(p=>trIcinde(p[0],p[1])))L_.push([z,x,y])}}return L_}
+const IND={dur:false,calisiyor:false};
+function trKatlar(detay){const K=ALTLIK.uydu.concat([KAYNAK[0].u],ALTLIK.gece);return detay?K:K}
+function indirAc(){$('ovMenu').classList.remove('open');const a=trKarolar(5,10).length,b=trKarolar(11,11).length,k=trKatlar().length;
+  $('indTrY').textContent='Yaklaşık '+Math.round(a*k*0.012)+' MB · '+(a*k).toLocaleString('tr-TR')+' parça';$('indTrD').textContent='Ek olarak yaklaşık '+Math.round(b*k*0.014)+' MB · '+(b*k).toLocaleString('tr-TR')+' parça';
+  $('indDur').hidden=!IND.calisiyor;$('ovIndir').classList.add('open')}
+async function trIndir(detay){if(IND.calisiyor){toast('İndirme zaten sürüyor');return}
+  if(!('serviceWorker' in navigator)||!navigator.serviceWorker.controller){toast('Önce uygulamayı bir kez kapatıp açın, sonra tekrar deneyin');return}
+  try{await navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
+  const kar=detay?trKarolar(5,11):trKarolar(5,10),katlar=trKatlar(detay),urls=[];kar.forEach(([z,x,y])=>katlar.forEach(u=>urls.push(u.replace('{z}',z).replace('{x}',x).replace('{y}',y))));
+  if(!confirm('Tüm Türkiye haritası '+(detay?'(detaylı, yakınlaştırma 11)':'(yollar, yakınlaştırma 10)')+' indirilecek: '+urls.length.toLocaleString('tr-TR')+' parça.\n\nWi-Fi ve şarj önerilir. Yarıda kalırsa tekrar bastığınızda kaldığı yerden devam eder. Başlansın mı?'))return;
+  IND.calisiyor=true;IND.dur=false;$('indDur').hidden=false;const c=await caches.open('hisar-karo-v1');let i=0,tamam=0,var_=0,hata=0;const t0=Date.now();
+  const yaz=()=>{const n=tamam+var_+hata,y=Math.round(n/urls.length*100);$('indDurum').textContent='%'+y+' · '+n.toLocaleString('tr-TR')+' / '+urls.length.toLocaleString('tr-TR')+(var_?' · '+var_.toLocaleString('tr-TR')+' zaten vardı':'')+(hata?' · '+hata+' hata':'');$('indBar').style.width=y+'%';
+    const b=$('bIndir');if(b)b.lastChild.textContent='Harita indiriliyor %'+y};
+  const isci=async()=>{while(i<urls.length&&!IND.dur){const u=urls[i++];try{if(await c.match(u)){var_++}else{const r=await fetch(u,{mode:'cors'});r.ok?tamam++:hata++}}catch(e){hata++}if((tamam+var_+hata)%25===0)yaz()}};
+  await Promise.all([1,2,3,4,5,6,7,8].map(isci));yaz();IND.calisiyor=false;$('indDur').hidden=true;const b=$('bIndir');if(b)b.lastChild.textContent='Haritayı çevrimdışı indir';
+  if(IND.dur){toast('İndirme durduruldu; tekrar basınca kaldığı yerden devam eder');return}
+  store.set('it_trIndir',{t:Date.now(),detay:!!detay});toast(hata>urls.length*0.1?'Bazı parçalar inmedi ('+hata+'). Bağlantı varken tekrar basın, eksikler tamamlanır.':'Tüm Türkiye haritası indirildi ('+Math.round((Date.now()-t0)/60000)+' dk)')}
+
+const SURUM=108;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

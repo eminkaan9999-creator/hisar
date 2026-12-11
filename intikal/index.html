@@ -632,9 +632,19 @@ let IT=[],SIL=[];
 let prog=0,gecilen=new Set(),EV=[],lastFix=null,lastFixT=null,watchId=null,follow=true,offRoute=false,speed=null,wake=null,actx=null;
 const sk=()=>'it_s_'+yon;
 function kodDuzelt(P){if(!P||P.length<3)return P;P[0][0]='YÇN';P[0][1]='YBN';P[P.length-1][0]='YBN';P[P.length-1][1]='YÇN';P.forEach((p,i)=>{if(i>0&&i<P.length-1){p[0]=String(p[0]).replace(/^Y(BN|ÇN)/,'YKN');p[1]=String(p[1]).replace(/^Y(BN|ÇN)/,'YKN')}});return P}
+// 11.12.2026 intikali: gönderilen Tamamlayıcı Not-3'teki maddeleri bir kez yerleştir
+function bugunNotDuzelt(){try{const d=new Date();if(yon!=='G'||d.getFullYear()!==2026||d.getMonth()!==11||d.getDate()!==11||store.get('it_vs2'))return;
+  const ts=(h,m)=>{const x=new Date();x.setHours(h,m,0,0);return x.getTime()};
+  const ek=[[12,45,'Saat 12.45’te Viranşehir çıkışında yemek ve ihtiyaç molası verilmiştir. İntikal devam ettiğinde bilgi verilecektir.'],[13,45,'Viranşehir mola sona ermiştir. Saat 13.45’te İntikale tekrar başlanmıştır.']];
+  IT=IT.filter(it=>!(/mola/i.test(it.txt)&&it.ts>=ts(12,0)&&it.ts<=ts(14,0)));
+  ek.forEach(([h,m,t],j)=>IT.push({id:'vs'+j,ts:ts(h,m),txt:t,key:'',el:1}));
+  EV.forEach(e=>{if(e.t==='mx'&&e.ts<ts(14,30))e.notta=1});
+  const k3=EV.find(e=>e.k===3&&e.t==='gec');if(k3){k3.ts=ts(11,32);delete k3.yk}const k2=EV.find(e=>e.k===2&&e.t==='gec');if(k2){k2.ts=ts(10,58);delete k2.yk}
+  const it3=IT.find(it=>it.key==='3gec');if(it3){it3.ts=ts(11,32);it3.el=0}const it2=IT.find(it=>it.key==='2gec');if(it2){it2.ts=ts(10,58);it2.el=0}
+  store.set('it_vs2',1);saveProg()}catch(e){}}
 function tohum(){const t=(CFG.i&&CFG.i[yon])||{};IT=(t.m||[]).map((m,j)=>({id:'t'+j,ts:m.ts,txt:m.txt}));SIL=(t.sil||[]).slice()}
 function loadProg(){const s=store.get(sk());if(!s){prog=0;gecilen=new Set();EV=[];tohum();return}prog=s.p||0;gecilen=new Set(s.g||[]);EV=s.e||[];
-  if(s.it){IT=s.it;SIL=s.sil||[]}else{tohum();EV.forEach(e=>itEkle(e))}}
+  if(s.it){IT=s.it;SIL=s.sil||[]}else{tohum();EV.forEach(e=>itEkle(e))}bugunNotDuzelt()}
 function saveProg(){store.set(sk(),{p:prog,g:[...gecilen],e:EV,it:IT,sil:SIL})}
 const last=()=>WPD.length-1;
 const kod=k=>yon==='G'?PTS[ORD[k]][0]:PTS[ORD[k]][1];
@@ -1504,7 +1514,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=83;
+const SURUM=84;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

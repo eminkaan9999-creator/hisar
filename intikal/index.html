@@ -187,6 +187,8 @@ const dec=s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/\s+/g,'').repl
 
 // ---- Kurulum ----
 let CFG=store.get('it_cfg');
+function telDuzelt(c){if(c&&c.n)['kk','ak','tel'].forEach(k=>{if(typeof c.n[k]==='string')c.n[k]=c.n[k].replace(/\+90\s*\(?(\d{3})\)?\s*/g,'0$1 ')});return c}
+if(CFG){telDuzelt(CFG);store.set('it_cfg',CFG)}
 function kurulumOku(kod){
   const c=dec(kod);
   if(!c||!Array.isArray(c.p)||c.p.length<2)throw 0;
@@ -209,7 +211,7 @@ async function kisaLinkYukle(zorla){
     const a=ub((await r.text()).trim());const key=await crypto.subtle.importKey('raw',ub(kb),'AES-GCM',false,['decrypt']);
     const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},key,a.slice(12));
     const c=JSON.parse(new TextDecoder().decode(pt));if(!c||!Array.isArray(c.p))throw 0;
-    CFG=c;store.set('it_cfg',CFG);store.set('it_kodham',KISA_);if(store.get('it_izle')==null)store.set('it_izle',1);toast('Kurulum yüklendi');return true;
+    CFG=telDuzelt(c);store.set('it_cfg',CFG);store.set('it_kodham',KISA_);if(store.get('it_izle')==null)store.set('it_izle',1);toast('Kurulum yüklendi');return true;
   }catch(e){toast('Kurulum linki açılamadı; internet bağlantısını kontrol edin');return false}
 }
 $('kurBtn').onclick=async()=>{const v=$('kurKod').value.trim();const m=v.match(/#a=([0-9a-f]{8}\.[A-Za-z0-9_-]{16,})/)||v.match(/^([0-9a-f]{8}\.[A-Za-z0-9_-]{16,})$/);
@@ -465,7 +467,7 @@ async function kopyala(t){try{await navigator.clipboard.writeText(t);toast('Kopy
 
 // ---- Canlı paylaşım (şifreli) ----
 let ILK=false;
-const CS={key:null,son:0,es:null,izle:false,uzakT:0};
+const CS={bekle:0,aralik:0,taban:null,key:null,son:0,es:null,izle:false,uzakT:0};
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function anahtar(){if(CS.key)return CS.key;if(!CFG.c)return null;
   CS.key=await crypto.subtle.importKey('raw',ub64(CFG.c.k),'AES-GCM',false,['encrypt','decrypt']);return CS.key}
@@ -473,16 +475,19 @@ async function sifrele(o){const k=await anahtar(),iv=crypto.getRandomValues(new 
   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(o)));const a=new Uint8Array(12+ct.byteLength);a.set(iv);a.set(new Uint8Array(ct),12);return b64(a)}
 async function coz(t){const k=await anahtar(),a=ub64(t);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},k,a.slice(12));return JSON.parse(new TextDecoder().decode(pt))}
 async function yayinla(hemen){
-  if(!CFG.c||watchId==null)return;if(!hemen&&Date.now()-CS.son<20000)return;CS.son=Date.now();
+  if(!CFG.c||watchId==null)return;const ara=Date.now()<CS.bekle?Math.max(60000,CS.aralik||60000):8000;
+  if(!hemen&&Date.now()-CS.son<ara)return;CS.son=Date.now();
   try{const body=await sifrele({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,ll:lastFix,sp:speed,t:Date.now()});
-    fetch('https://ntfy.sh/'+CFG.c.t,{method:'POST',body}).catch(()=>{})}catch(e){}
+    const r=await fetch('https://ntfy.sh/'+CFG.c.t,{method:'POST',body});
+    if(r.status===429){const ra=+r.headers.get('Retry-After')||120;CS.bekle=Date.now()+ra*1000;CS.aralik=Math.min(ra*1000,300000);toast('Sunucu yoğun: konum bir süre daha seyrek gönderilecek')}
+  }catch(e){}
 }
 async function uzakIsle(txt){
   if(watchId!=null)return;let o;try{o=await coz(txt)}catch(e){return}
   if(!o||o.t<CS.uzakT)return;CS.uzakT=o.t;
   if(o.y!==yon){yon=o.y;store.set('it_yon',yon);setupYon()}
   const once=new Set(EV.map(e=>e.k+e.t));
-  prog=o.p;gecilen=new Set(o.g);EV=o.e||[];lastFix=o.ll;lastFixT=o.t;speed=o.sp;offRoute=false;
+  prog=o.p;gecilen=new Set(o.g);EV=o.e||[];lastFix=o.ll;lastFixT=o.t;speed=o.sp;offRoute=false;CS.taban={p:o.p,t:o.t,sp:o.sp};
   let yeni=null;EV.forEach(e=>{if(!once.has(e.k+e.t)&&itEkle(e))yeni=e});saveProg();
   if(yeni&&once.size)bildir(evCumle(yeni));
   $('gps').className='dot izle';render(false);
@@ -499,6 +504,9 @@ function izlemeBaslat(){
   }).catch(()=>{});
   try{CS.es=new EventSource('https://ntfy.sh/'+CFG.c.t+'/sse');CS.es.onmessage=ev=>{try{const m=JSON.parse(ev.data);if(m.event==='message')uzakIsle(m.message)}catch(e){}}}catch(e){}
 }
+setInterval(()=>{const b=CS.taban;if(!CS.izle||watchId!=null||!b||!(b.sp>1.5))return;const dt=(Date.now()-b.t)/1000;if(dt<1||dt>300)return;
+  const n=nextIdx(),tavan=n>=0?WPD[n]-YAKIN-50:CUM[CUM.length-1];const yp=Math.min(b.p+b.sp*dt,Math.max(b.p,tavan));
+  if(yp>prog){prog=yp;lastFix=null;render(false)}},2000);
 function izlemeDurdur(){if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
 // ---- Hava ve yol durumu (Open-Meteo, anahtarsız) ----
 const WMO={0:'Açık',1:'Az bulutlu',2:'Parçalı bulutlu',3:'Kapalı',45:'Sisli',48:'Kırağılı sis',51:'Hafif çisenti',53:'Çisenti',55:'Yoğun çisenti',56:'Donan çisenti',57:'Donan çisenti',61:'Hafif yağmurlu',63:'Yağmurlu',65:'Kuvvetli yağmurlu',66:'Donan yağmur',67:'Donan yağmur',71:'Hafif karlı',73:'Karlı',75:'Yoğun karlı',77:'Kar taneli',80:'Hafif sağanak',81:'Sağanak',82:'Kuvvetli sağanak',85:'Kar sağanağı',86:'Yoğun kar sağanağı',95:'Gök gürültülü fırtına',96:'Dolulu fırtına',99:'Dolulu fırtına'};
@@ -638,7 +646,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=17;
+const SURUM=18;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

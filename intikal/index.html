@@ -972,7 +972,7 @@ function izlemeBaslat(){
   }).catch(()=>{});
   try{CS.es=new EventSource('https://ntfy.sh/'+CFG.c.t+'/sse');CS.es.onmessage=ev=>{try{const m=JSON.parse(ev.data);if(m.event==='message')uzakIsle(m.message)}catch(e){}}}catch(e){}
 }
-setInterval(()=>{const b=CS.taban;if(!CS.izle||watchId!=null||!b||!(b.sp>1.5))return;const dt=(Date.now()-b.t)/1000;if(dt<1||dt>300)return;
+setInterval(()=>{const b=CS.taban;if(!CS.izle||watchId!=null||!b||!(b.sp>1.5)||lastFix)return;const dt=(Date.now()-b.t)/1000;if(dt<1||dt>300)return;
   const n=nextIdx(),tavan=n>=0?WPD[n]-YAKIN-50:CUM[CUM.length-1];const yp=Math.min(b.p+b.sp*dt,Math.max(b.p,tavan));
   if(yp>prog){prog=yp;lastFix=null;render(false)}},2000);
 
@@ -1399,7 +1399,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=77;
+const SURUM=78;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

@@ -1161,7 +1161,7 @@ const OSM_SUN=['https://overpass-api.de/api/interpreter','https://overpass.kumi.
 async function osmIstek(q){for(const u of OSM_SUN){try{const ac=new AbortController();const t=setTimeout(()=>ac.abort(),30000);
   const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal});clearTimeout(t);
   if(!r.ok)continue;const j=await r.json();return j.elements||[]}catch(_){}}return null}
-async function osmGetir(zorla){if(!ROUTE||!ROUTE.G||ROUTE.G.length<2||OSM.yukleniyor)return;
+async function osmEski(zorla){if(!ROUTE||!ROUTE.G||ROUTE.G.length<2||OSM.yukleniyor)return;
   if(ROUTE.src==='düz'){OSM.durum='Radar için yol verisi bekleniyor';yolBilgiYaz();if(zorla)toast('Önce yol verisi gerekli; bağlantı varken uygulamayı yeniden açın');return}
   const key='it_osm2_'+Math.round(ROUTE.G.length)+'_'+ROUTE.G[0][0].toFixed(2);const c=store.get(key);
   if(c&&!zorla&&Date.now()-c.t<7*864e5){osmIsle(c.e);return}
@@ -1172,6 +1172,23 @@ async function osmGetir(zorla){if(!ROUTE||!ROUTE.G||ROUTE.G.length<2||OSM.yuklen
   OSM.yukleniyor=false;
   if(!ok){OSM.durum='📷 Radar verisi alınamadı (menüden yenileyin)';yolBilgiYaz();return}
   OSM.durum='';try{store.set(key,{t:Date.now(),e:hep})}catch(_){}osmIsle(hep);if(zorla)toast(OSM.radar.length+' radar, '+OSM.isik.length+' trafik ışığı yüklendi')}
+// Işık ve radar: sunucudaki karo önbelleğinden (Overpass meşgulse sunucu kendisi tekrar dener)
+const KR={v:store.get('it_karo1')||{},n:-1,bek:0,yuk:false};
+const karoK=(a,o)=>Math.floor(a*10)+'_'+Math.floor(o*10);
+function karoListe(){const G=ROUTE.G,K=[],gor=new Set();const ek=(a,o)=>{const k=karoK(a,o);if(!gor.has(k)){gor.add(k);K.push(k)}};
+  for(let i=0;i<G.length;i++){ek(G[i][0],G[i][1]);if(i+1<G.length){const da=G[i+1][0]-G[i][0],dob=G[i+1][1]-G[i][1],n=Math.ceil(Math.max(Math.abs(da),Math.abs(dob))/0.003);for(let j=1;j<n;j++)ek(G[i][0]+da*j/n,G[i][1]+dob*j/n)}}return K}
+async function karoGetir(zorla){if(!ROUTE||!ROUTE.G||ROUTE.G.length<2||ROUTE.src==='düz'||KR.yuk)return;KR.yuk=true;
+  try{const K=karoListe(),eksik=K.filter(k=>!KR.v[k]);
+    if(eksik.length){const ll=lastFix||pointAt(prog);
+      const r=await fetch(SB+'/functions/v1/osm',{method:'POST',headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({k:eksik.slice(0,400),ll:[+ll[0],+ll[1]]})});
+      const j=await r.json();if(j&&j.v){Object.assign(KR.v,j.v);try{store.set('it_karo1',KR.v)}catch(_){}}KR.bek=j&&j.bekleyen||0}
+    const haz=K.filter(k=>KR.v[k]).length;OSM.durum=haz<K.length?'🚦 Işık/radar verisi: '+haz+'/'+K.length+' bölge hazır, kalanı sunucuda alınıyor':'';
+    const ham=[];K.forEach(k=>(KR.v[k]||[]).forEach(n=>ham.push({a:n[0],o:n[1],t:n[2],m:n[3]||''})));
+    if(haz&&ham.length!==KR.n){KR.n=ham.length;osmIsle(ham);if(zorla)toast(OSM.radar.length+' radar, '+OSM.isik.length+' trafik ışığı')}
+    else{if(!haz&&!OSM.ham)osmEski(false);yolBilgiYaz();if(zorla&&!haz)toast('Harita sunucuları meşgul; veri gelince kendiliğinden yüklenecek')}
+  }catch(e){if(!OSM.ham)osmEski(false)}finally{KR.yuk=false}}
+async function osmGetir(zorla){karoGetir(zorla)}
+setInterval(()=>{if(!document.hidden&&ROUTE&&ROUTE.G&&ROUTE.G.length>1&&(OSM.durum||KR.n<0))karoGetir(false)},60000);
 function osmIsle(e){OSM.ham=e;OSM.y=null;osmKonumla()}
 function osmKonumla(){if(!OSM.ham||OSM.y===yon)return;OSM.y=yon;OSM.isik=[];OSM.radar=[];OSM.lyI.clearLayers();OSM.lyR.clearLayers();
   for(const n of OSM.ham){const ll=[n.a,n.o],r=project(ll);if(r.off>120)continue;const x={ll,d:r.d,m:n.m};
@@ -1648,7 +1665,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=96;
+const SURUM=97;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

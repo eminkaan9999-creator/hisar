@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Hisar İntikal">
+<meta name="apple-mobile-web-app-title" content="İntikal Deneme">
 <meta name="theme-color" content="#080e1a">
 <link rel="manifest" href="manifest.webmanifest">
 <script>if(/^#[ka]=/.test(location.hash)){var m=document.querySelector('link[rel=manifest]');if(m)m.remove()}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="favicon-32.png">
-<title>HİSAR – Yapay Zekâ Destekli İntikal Takip Sistemi</title>
+<title>HİSAR İntikal – DENEME</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 :root{--nv:#12234b;--gr:#1e8a42;--rd:#c8141c;--am:#e09a00;--bg:#f3f4f7}
@@ -443,6 +443,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 .izK{display:flex;gap:6px;align-items:center;margin-top:5px}.izK code{flex:1;min-width:0;background:#0e1726;border:1px solid rgba(120,160,190,.25);border-radius:8px;padding:8px;font-size:12px;color:#e3eaf3;word-break:break-all}
 .izK button{flex:none;border:1px solid rgba(120,160,190,.25);background:#16243a;color:#dfe6ef;border-radius:8px;padding:8px 10px;font-weight:700;font-size:12px}
 .izOto{display:block;text-align:center;text-decoration:none;font-size:17px;padding:14px;border-radius:12px;background:#2f7d52!important;color:#fff!important}
+.dnEt{background:#b8913a;color:#140f05;font-size:10px;padding:2px 6px;border-radius:6px;letter-spacing:.08em;vertical-align:3px}
 </style>
 </head>
 <body>
@@ -451,7 +452,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 <div id="app">
   <header>
     <div class="logo"><svg viewBox="0 0 64 36" width="40" height="23" aria-hidden="true"><rect x="2" y="3" width="58" height="25" rx="6" fill="#ffc94a"/><rect x="2" y="3" width="58" height="7" rx="4" fill="#ffdd80"/><rect x="7" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="18" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="29" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="40" y="11" width="6" height="14" rx="1.5" fill="#9cc3f5"/><path d="M49 11h7a3 3 0 0 1 3 3v6h-10z" fill="#cfe3ff"/><rect x="2" y="21" width="58" height="3" fill="#ffc94a"/><circle cx="58" cy="23" r="1.8" fill="#fff6c8"/><circle cx="15" cy="29" r="5" fill="#1b1f27"/><circle cx="15" cy="29" r="2" fill="#c9ced8"/><circle cx="48" cy="29" r="5" fill="#1b1f27"/><circle cx="48" cy="29" r="2" fill="#c9ced8"/></svg></div>
-    <div class="t"><h1>HİSAR</h1><div class="s ad">Yapay Zekâ Destekli İntikal Takip Sistemi</div><div class="s" id="hBirlik"></div></div>
+    <div class="t"><h1>HİSAR <span class="dnEt">DENEME</span></h1><div class="s ad">Yapay Zekâ Destekli İntikal Takip Sistemi</div><div class="s" id="hBirlik"></div></div>
     <div class="seg"><button id="yG" class="on">Gidiş</button><button id="yD">Dönüş</button></div>
   </header>
   <div id="hat"><div id="hatHava"></div><div id="hatSaat"></div><div class="ray"><div class="dolu" id="hatDolu"></div></div><div id="hatDur"></div><div class="hbus" id="hatBus"><svg viewBox="0 0 64 36" width="30" height="17" aria-hidden="true"><rect x="2" y="3" width="58" height="25" rx="6" fill="#12234b"/><rect x="2" y="3" width="58" height="7" rx="4" fill="#1d3a7a"/><rect x="7" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="18" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="29" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="40" y="11" width="6" height="14" rx="1.5" fill="#9cc3f5"/><path d="M49 11h7a3 3 0 0 1 3 3v6h-10z" fill="#cfe3ff"/><rect x="2" y="21" width="58" height="3" fill="#ffc94a"/><circle cx="58" cy="23" r="1.8" fill="#fff6c8"/><circle cx="15" cy="29" r="5" fill="#1b1f27"/><circle cx="15" cy="29" r="2" fill="#c9ced8"/><circle cx="48" cy="29" r="5" fill="#1b1f27"/><circle cx="48" cy="29" r="2" fill="#c9ced8"/></svg></div></div>
@@ -596,7 +597,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 <script>
 {
 const $=id=>document.getElementById(id);
-const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const DENEME=true,DP='dn_';const store={get(k){try{return JSON.parse(localStorage.getItem(DP+k))}catch(e){return null}},set(k,v){try{localStorage.setItem(DP+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(DP+k)}catch(e){}}};
 const YAKIN=1500;
 const hav=(a,b)=>{const R=6371000,r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r,s=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(s))};
 const km=m=>m>=10000?Math.round(m/1000)+' km':(m/1000).toFixed(1)+' km';
@@ -1004,15 +1005,15 @@ async function yayinla(hemen){
   if(!hemen&&Date.now()-CS.son<ara)return;CS.son=Date.now();
   try{const body=await sifrele({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,it:IT,sil:SIL,kk:(()=>{try{return Math.round(kalanYol(CUM[CUM.length-1]))}catch(_){return null}})(),va:(()=>{try{return Math.round(eta(last()))}catch(_){return null}})(),ll:lastFix,sp:speed,t:Date.now()});
     sbKonumGonder(body);
-    const r=await fetch('https://ntfy.sh/'+(CFG&&CFG.c).t,{method:'POST',body});
+    const r=await fetch('https://ntfy.sh/'+(CFG&&CFG.c).t+'dn',{method:'POST',body});
     
   }catch(e){}
 }
 // Bildirim kanalı (ntfy uygulaması ile abone olunur; kurulum anahtarından türetilir)
-async function bildirimKanali(){if(!(CFG&&CFG.c))return null;if(CS.bk)return CS.bk;
+async function bildirimKanali(){if(!(CFG&&CFG.c))return null;if(DENEME)return 'hisar-deneme-kapali';if(CS.bk)return CS.bk;
   const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode((CFG&&CFG.c).k+'|bildirim')));
   CS.bk='itb'+b64(h).replace(/\+/g,'x').replace(/\//g,'y').replace(/=/g,'').slice(0,20);return CS.bk}
-async function bildirimGonder(metin,oncelik){
+async function bildirimGonder(metin,oncelik){if(DENEME)return;
   if(watchId==null)return;pushGonder(metin);const t=await bildirimKanali();if(!t)return;
   try{await fetch('https://ntfy.sh/'+t,{method:'POST',body:metin,headers:{'Title':'=?UTF-8?B?'+b64(new TextEncoder().encode('HİSAR İntikal Takip'))+'?=','Tags':'bus','Priority':String(oncelik||4),'Click':location.origin+location.pathname}})}catch(e){}
 }
@@ -1020,14 +1021,14 @@ async function bildirimGonder(metin,oncelik){
 const SB='https://tigavkeugtybmdtgzfhi.supabase.co',SBK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRpZ2F2a2V1Z3R5Ym1kdGd6ZmhpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NjMyNDQsImV4cCI6MjExMjUzOTI0NH0.bDE9VPEc4rpB6wilunyTVLOVFpN2Jf-luCTssKTOZKk',VAPID='BAYxhdMQEqDvD3VHqWLTi9L5SfR93Dv_QKIGGV-vw2-S7yyNPqJ6Zo3vBZu44a_aeNDXyXhiWwBpWXqlK-hYibA';
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 async function sbKonumGonder(veri,keep){try{const k=await pushKimlik();if(!k)return;
-  await fetch(SB+'/functions/v1/konum',{method:'POST',keepalive:!!keep,headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({kanal:k.kanal,jeton:k.jeton,veri,ek:''})});CS.sbSon=Date.now()}catch(e){}}
-async function sbKonumOku(){try{const k=await pushKimlik();if(!k)return;const r=await fetch(SB+'/rest/v1/konum?select=veri,t&kanal=eq.'+k.kanal+'',{headers:{apikey:SBK,Authorization:'Bearer '+SBK},cache:'no-store'});
+  await fetch(SB+'/functions/v1/konum',{method:'POST',keepalive:!!keep,headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({kanal:k.kanal,jeton:k.jeton,veri,ek:'dn'})});CS.sbSon=Date.now()}catch(e){}}
+async function sbKonumOku(){try{const k=await pushKimlik();if(!k)return;const r=await fetch(SB+'/rest/v1/konum?select=veri,t&kanal=eq.'+k.kanal+'dn',{headers:{apikey:SBK,Authorization:'Bearer '+SBK},cache:'no-store'});
   const L_=await r.json();if(L_&&L_[0]&&L_[0].veri)await uzakIsle(L_[0].veri)}catch(e){}}
 async function pushKimlik(){if(!(CFG&&CFG.c))return null;if(CS.pk)return CS.pk;
   const jeton=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode((CFG&&CFG.c).k+'|gonder')));
   const kanal=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(jeton))).slice(0,24);return CS.pk={jeton,kanal}}
 function pushVar(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window}
-async function pushGonder(metin,keep){const k=await pushKimlik();if(!k)return;
+async function pushGonder(metin,keep){if(DENEME)return;const k=await pushKimlik();if(!k)return;
   try{await fetch(SB+'/functions/v1/bildir',{method:'POST',keepalive:!!keep,headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({kanal:k.kanal,jeton:k.jeton,baslik:'HİSAR İntikal Takip',metin})})}catch(e){}}
 function bildirimDugme(){const b=$('bBildirim');
   if(!CFG||!(CFG&&CFG.c)||watchId!=null||$('bStart').classList.contains('stop')){b.hidden=true;return}
@@ -1067,11 +1068,11 @@ function izlemeBaslat(){
   clearInterval(CS.sbPoll);CS.sbPoll=setInterval(()=>{if(!document.hidden)sbKonumOku()},6000);sbKonumOku();
   setTimeout(()=>{if(!store.get('it_hesap'))hesapAc();izleyenBildir()},1200);
   if(CS.es)return;CS.izle=true;kmtYaz();$('panel').scrollTop=0;toast('Komutan ekranı açık');
-  fetch('https://ntfy.sh/'+(CFG&&CFG.c).t+'/json?poll=1&since=12h').then(r=>r.text()).then(async t=>{
+  fetch('https://ntfy.sh/'+(CFG&&CFG.c).t+'dn'+'/json?poll=1&since=12h').then(r=>r.text()).then(async t=>{
     const satir=t.trim().split('\n').filter(Boolean).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(m=>m&&m.event==='message');
     if(satir.length)await uzakIsle(satir[satir.length-1].message);
   }).catch(()=>{});
-  try{CS.es=new EventSource('https://ntfy.sh/'+(CFG&&CFG.c).t+'/sse');CS.es.onmessage=ev=>{try{const m=JSON.parse(ev.data);if(m.event==='message')uzakIsle(m.message)}catch(e){}}}catch(e){}
+  try{CS.es=new EventSource('https://ntfy.sh/'+(CFG&&CFG.c).t+'dn'+'/sse');CS.es.onmessage=ev=>{try{const m=JSON.parse(ev.data);if(m.event==='message')uzakIsle(m.message)}catch(e){}}}catch(e){}
 }
 setInterval(()=>{const b=CS.taban;if(!CS.izle||watchId!=null||!b||!(b.sp>1.5)||lastFix)return;const dt=(Date.now()-b.t)/1000;if(dt<1||dt>300)return;
   const n=nextIdx(),tavan=n>=0?WPD[n]-YAKIN-50:CUM[CUM.length-1];const yp=Math.min(b.p+b.sp*dt,Math.max(b.p,tavan));
@@ -1755,7 +1756,7 @@ async function startStop(){
 }
 document.addEventListener('visibilitychange',()=>{if(watchId==null||!(CFG&&CFG.c)||yolMola())return;
   if(document.visibilityState==='hidden'){
-    sifrele({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,it:IT,sil:SIL,kk:(()=>{try{return Math.round(kalanYol(CUM[CUM.length-1]))}catch(_){return null}})(),va:(()=>{try{return Math.round(eta(last()))}catch(_){return null}})(),ll:lastFix,sp:0,t:Date.now()}).then(body=>{sbKonumGonder(body,true);return body}).then(body=>fetch('https://ntfy.sh/'+(CFG&&CFG.c).t,{method:'POST',body,keepalive:true})).catch(()=>{});
+    sifrele({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,it:IT,sil:SIL,kk:(()=>{try{return Math.round(kalanYol(CUM[CUM.length-1]))}catch(_){return null}})(),va:(()=>{try{return Math.round(eta(last()))}catch(_){return null}})(),ll:lastFix,sp:0,t:Date.now()}).then(body=>{sbKonumGonder(body,true);return body}).then(body=>fetch('https://ntfy.sh/'+(CFG&&CFG.c).t+'dn',{method:'POST',body,keepalive:true})).catch(()=>{});
     const lp=[...gecilen].sort((x,y)=>y-x)[0];
     bildirimKanali().then(t=>fetch('https://ntfy.sh/'+t,{method:'POST',keepalive:true,body:'Konvoy telefonunda uygulama arka plana alındı; konum güncellemesi duraklatıldı (saat '+hm(Date.now())+(lp!=null?', son geçilen nokta '+kod(lp):'')+').',headers:{'Title':'=?UTF-8?B?'+b64(new TextEncoder().encode('HİSAR İntikal Takip'))+'?=','Tags':'warning','Priority':'3'}})).catch(()=>{});
     pushGonder('Konvoy telefonunda uygulama arka plana alındı; konum güncellemesi duraklatıldı (saat '+hm(Date.now())+(lp!=null?', son geçilen nokta '+kod(lp):'')+').',true);

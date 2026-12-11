@@ -50,6 +50,8 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 #bNot i{position:absolute;top:6px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--am);display:none}
 #bNot.yeni i{display:block}
 #bMenu{flex:0 0 50px!important;background:var(--bg);color:var(--nv)}
+.hava{background:#eef4fb;border-radius:10px;padding:8px 10px;font-size:13px;color:#1b2a44;margin:-2px 0 10px;line-height:1.4}
+.hava b{font-size:15px}.hava .uy{color:#c8141c;font-weight:700}
 #more{display:none;margin-top:10px;border-top:1px solid #eee;padding-top:10px}
 #more.open{display:block}
 #more label{font-size:14px;color:#333;display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -103,6 +105,7 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
       <div class="box"><b id="kKalan">–</b><span>Kalan yol</span></div>
       <div class="box"><b id="kHiz">–</b><span>Hız</span></div>
     </div>
+    <div id="hava" class="hava">Hava durumu alınıyor…</div>
     <div class="btns">
       <button id="bStart">İntikali Başlat</button>
       <button id="bIzle">Uzaktan İzle</button>
@@ -328,6 +331,7 @@ function notMetni(){
   let s='Komutanım,\n\nOLAY;\n'+((G?n.oG:n.oD)||'')+'\n\nOLAY YERİ;\n'+(n.y||'')+'\n\nOLAY TARİHİ;\n'+tarih+'\n\nOLAY ÖZETİ;\n1. '+m1;
   siraliIT().forEach((it,i)=>{s+='\n\n'+(i+2)+'. '+it.txt});
   const blok=(b,v)=>{if(v&&v.trim())s+='\n\n'+b+';\n'+v.trim()};
+  if(HAVA)blok('Hava ve Yol Durumu (saat '+hm(HAVA.t)+')',HAVA.l.map(h=>h.ad+': '+havaCumle(h)+'.').join('\n'));
   blok('Konvoy Beyanı',n.by);
   blok('Konvoy Komutanı',n.kk||((n.k||'')+(n.tel?'\nTelefon: '+n.tel:'')));
   blok('Araç Komutanı',n.ak);
@@ -450,7 +454,8 @@ async function sadeceGorsel(){
   if(f&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
   toast('Görsele basılı tutup "Fotoğraflara Kaydet"i seçin');
 }
-function notAc(){$('banner').style.display='none';$('bNot').classList.remove('yeni');mCiz();$('notTxt').value=notMetni();gorselHazirla();$('ovNot').classList.add('open')}
+async function notAcHava(){await havaGetir(Date.now()-havaT>3*60000);$('notTxt').value=notMetni()}
+function notAc(){notAcHava();$('banner').style.display='none';$('bNot').classList.remove('yeni');mCiz();$('notTxt').value=notMetni();gorselHazirla();$('ovNot').classList.add('open')}
 async function paylas(t){if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else kopyala(t)}
 async function kopyala(t){try{await navigator.clipboard.writeText(t);toast('Kopyalandı')}catch(e){$('notTxt').select();toast('Metni seçip kopyalayın')}}
 
@@ -491,6 +496,34 @@ function izlemeBaslat(){
   try{CS.es=new EventSource('https://ntfy.sh/'+CFG.c.t+'/sse');CS.es.onmessage=ev=>{try{const m=JSON.parse(ev.data);if(m.event==='message')uzakIsle(m.message)}catch(e){}}}catch(e){}
 }
 function izlemeDurdur(){if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
+// ---- Hava ve yol durumu (Open-Meteo, anahtarsız) ----
+const WMO={0:'Açık',1:'Az bulutlu',2:'Parçalı bulutlu',3:'Kapalı',45:'Sisli',48:'Kırağılı sis',51:'Hafif çisenti',53:'Çisenti',55:'Yoğun çisenti',56:'Donan çisenti',57:'Donan çisenti',61:'Hafif yağmurlu',63:'Yağmurlu',65:'Kuvvetli yağmurlu',66:'Donan yağmur',67:'Donan yağmur',71:'Hafif karlı',73:'Karlı',75:'Yoğun karlı',77:'Kar taneli',80:'Hafif sağanak',81:'Sağanak',82:'Kuvvetli sağanak',85:'Kar sağanağı',86:'Yoğun kar sağanağı',95:'Gök gürültülü fırtına',96:'Dolulu fırtına',99:'Dolulu fırtına'};
+let HAVA=null,havaT=0;
+function yolDurumu(h){const r=[],c=h.c;
+  if([71,73,75,77,85,86].includes(c)||h.kar>0)r.push('Kar – kaygan zemin');
+  if([56,57,66,67].includes(c)||(h.t<=1&&h.y>0))r.push('Buzlanma riski');
+  else if(h.t<=2)r.push('Gizli buzlanma ihtimali');
+  if(h.g!=null&&h.g<1000)r.push('Sis – görüş çok kısıtlı');else if(h.g!=null&&h.g<3000)r.push('Görüş azalmış');
+  if(h.y>0&&!r.some(x=>x.startsWith('Kar')||x.startsWith('Buzlanma')))r.unshift('Islak zemin');
+  if(h.r>=50)r.push('Kuvvetli rüzgâr');
+  return r.length?r.join(', '):'Normal';}
+const gorusYaz=g=>g==null?'–':g>=10000?'10 km üzeri':g>=1000?(g/1000).toFixed(g<3000?1:0)+' km':Math.round(g)+' m';
+function havaCumle(h){return (WMO[h.c]||'–')+', '+Math.round(h.t)+'°C, '+(h.y>0?'yağış '+h.y.toFixed(1)+' mm':'yağış yok')+', görüş '+gorusYaz(h.g)+', yol durumu: '+yolDurumu(h).toLowerCase()}
+function havaYerleri(){const here=lastFix&&!offRoute?lastFix:pointAt(prog);const cy=(()=>{let b=0,bd=1e12;ORD.forEach((pi,k)=>{const d=Math.abs(WPD[k]-prog);if(d<bd){bd=d;b=k}});return b})();
+  const L=[{ad:'Bulunulan yer ('+ad(cy)+' civarı)',ll:here}];
+  let n=0;for(let k=0;k<WPD.length&&n<3;k++){if(!gecilen.has(k)&&WPD[k]>prog+YAKIN){L.push({ad:kod(k)+' '+ad(k),ll:[+PTS[ORD[k]][4],+PTS[ORD[k]][5]]});n++}}return L}
+async function havaGetir(zorla){
+  if(!R.length)return;if(!zorla&&Date.now()-havaT<10*60000)return;havaT=Date.now();
+  const yer=havaYerleri();
+  try{const u='https://api.open-meteo.com/v1/forecast?latitude='+yer.map(y=>y.ll[0].toFixed(3)).join(',')+'&longitude='+yer.map(y=>y.ll[1].toFixed(3)).join(',')+'&current=temperature_2m,precipitation,snowfall,weather_code,visibility,wind_speed_10m&timezone=auto';
+    const j=await (await fetch(u)).json();const arr=Array.isArray(j)?j:[j];
+    HAVA={t:Date.now(),l:arr.map((d,i)=>{const c=d.current||{};return {ad:yer[i].ad,c:c.weather_code,t:c.temperature_2m,y:c.precipitation||0,kar:c.snowfall||0,g:c.visibility,r:c.wind_speed_10m||0}})};
+    havaCiz();
+  }catch(e){if(!HAVA)$('hava').textContent='Hava durumu alınamadı';havaT=Date.now()-8*60000}
+}
+function havaCiz(){if(!HAVA)return;const h=HAVA.l[0],yd=yolDurumu(h);
+  $('hava').innerHTML='<b>'+esc(WMO[h.c]||'–')+' '+Math.round(h.t)+'°C</b> · Yağış: '+(h.y>0?h.y.toFixed(1)+' mm':'yok')+' · Görüş: '+esc(gorusYaz(h.g))+'<br>Yol: '+(yd==='Normal'?'Normal':'<span class="uy">'+esc(yd)+'</span>')+(HAVA.l[1]?' · '+esc(HAVA.l[1].ad)+': '+esc(WMO[HAVA.l[1].c]||'–')+' '+Math.round(HAVA.l[1].t)+'°C':'')}
+setInterval(()=>havaGetir(false),60000);
 // ---- İlerleme ----
 function updateFromProg(){
   for(let k=0;k<last();k++){
@@ -601,7 +634,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=15;
+const SURUM=16;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;
@@ -619,7 +652,7 @@ setInterval(surumBak,3*60000);
 $('bGuncel').onclick=()=>yenile();
 async function basla(){
   PTS=CFG.p;$('hBirlik').textContent=CFG.u||'';$('durum').textContent='Güzergah hazırlanıyor…';
-  ROUTE=await getRoute();setupYon();
+  ROUTE=await getRoute();setupYon();havaGetir(true);
   if(store.get('it_takip')===1&&watchId==null){startStop();toast('İntikal takibi devam ediyor')}
   else if(store.get('it_izle')===1||(LINKLE&&store.get('it_izle')==null))izlemeBaslat();
 }

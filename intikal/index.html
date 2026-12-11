@@ -986,13 +986,13 @@ const nm=k=>kod(k)+' '+ad(k)+(bir(k)?' ('+bir(k)+')':'');
 
 function duzBacak(a,b){const o=[],n=Math.max(2,Math.round(hav(a,b)/2000));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);return o}
 async function getRoute(){
-  // güzergah tüm kontrol noktalarından sırayla geçer (önce Kulu, sonra Şereflikoçhisar)
-  const P=PTS.map(p=>[+p[4],+p[5]]);
+  // Sabah çizilen (emirdeki) güzergah: yol Aksaray üzerinden Şereflikoçhisar'a çizilir, YKN-8 Kulu bu yol üzerinde (Koçhisar'dan önce) gösterilir
+  const P=PTS.filter((p,i)=>i===0||i===PTS.length-1||!/kulu/i.test(p[2]||'')).map(p=>[+p[4],+p[5]]);const ARA=[];
   const key='it_r3_'+P.map(p=>p[0].toFixed(4)+','+p[1].toFixed(4)).join(';');
   const c=store.get(key);if(c&&c.G&&c.G.length>20)return c;
   const G=[];let duz=0;
   const sonuc=await Promise.all(P.slice(0,-1).map(async(a,i)=>{const b=P[i+1];
-    try{const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a[1]+','+a[0]+';'+b[1]+','+b[0]+'?overview=full&geometries=geojson');
+    try{const v=ARA[i+1];const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a[1]+','+a[0]+(v?';'+v[1]+','+v[0]:'')+';'+b[1]+','+b[0]+'?overview=full&geometries=geojson');
       const j=await r.json();const g=j.routes[0].geometry.coordinates.map(c=>[+c[1].toFixed(5),+c[0].toFixed(5)]);
       const uz=j.routes[0].distance,kus=hav(a,b);
       // kontrol: uçlar noktalara yakın, yol kuş uçuşunun 2.2 katını geçmiyor
@@ -1398,7 +1398,7 @@ function cizgiler(i,here){izYukle();const bp=lastFix&&!offRoute?lastFix:here;let
 // Canlı kalan yol: bulunulan konumdan varış noktasına gerçek karayolu mesafesi (Google ile aynı mantık)
 const KC={d:null,dur:null,p0:0,t:0,yuk:false};
 async function kalanCanliGetir(){if(KC.yuk||!lastFix||!R.length)return;if(Date.now()-KC.t<180000)return;KC.yuk=true;
-  try{const b=R[R.length-1];let ara='';for(let k=0;k<last();k++){if(gecilen.has(k)||WPD[k]<prog-1000)continue;const q=PTS[ORD[k]];ara+=';'+(+q[5])+','+(+q[4])}const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+lastFix[1]+','+lastFix[0]+ara+';'+b[1]+','+b[0]+'?overview=simplified&geometries=geojson');const j=await r.json();
+  try{const b=R[R.length-1];let ara='';for(let k=0;k<last();k++){if(gecilen.has(k)||WPD[k]<prog-1000)continue;const q=PTS[ORD[k]];if(/kulu/i.test(String(q[2]||'')))continue;ara+=';'+(+q[5])+','+(+q[4])}const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+lastFix[1]+','+lastFix[0]+ara+';'+b[1]+','+b[0]+'?overview=simplified&geometries=geojson');const j=await r.json();
     if(j.routes&&j.routes[0]){KC.d=j.routes[0].distance;KC.dur=j.routes[0].duration;try{KC.geo=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]])}catch(_){KC.geo=null}KC.p0=prog;KC.t=Date.now();render(false);if(watchId!=null)yayinla(true)}}catch(e){}KC.yuk=false}
 setInterval(()=>{if((watchId!=null||CS.izle)&&!document.hidden)kalanCanliGetir()},20000);
 function kalanYol(total){if(watchId==null&&CS.izle&&CS.uzakKK&&Date.now()-CS.uzakKK.t<30*60000)return Math.max(0,CS.uzakKK.d-(prog-CS.uzakKK.p));if(KC.d!=null&&Date.now()-KC.t<20*60000)return Math.max(0,KC.d-(prog-KC.p0));return Math.max(0,total-prog)}
@@ -2001,20 +2001,10 @@ setInterval(()=>{try{if(true||watchId==null||yolMola()){CS.disT=0;return}
   if(!(speed>5)||!(offRoute||yolDisi)){CS.disT=0;return}if(!CS.disT)CS.disT=Date.now();
   if(Date.now()-CS.disT>(yolDisi?30000:90000)&&CS.otoTasi!==anah&&!CS.tasiyor){CS.otoTasi=anah;CS.tasiyor=1;yolaTasi(true).finally(()=>{CS.tasiyor=0})}}catch(_){}},15000);
 
-// YKN-8 Kulu: emirdeki güzergahta (Kulu üzerinden dolanılarak atış alanına gidilir) – bu gece bir kez asıl yerine geri alınır
-setTimeout(async()=>{if(Date.now()>Date.UTC(2026,11,13,6,0))return;try{if(store.get('it_kuluGeri160'))throw 0;const i=PTS.findIndex(p=>/kulu/i.test(String(p[2])));if(i<0)throw 0;const K=[39.095,33.08];store.set('it_kuluGeri160',1);
-  if(hav([+PTS[i][4],+PTS[i][5]],K)>3000){const P=PTS.map((p,j)=>{const q=p.slice();q._id=j;return q});P[i][4]=K[0];P[i][5]=K[1];P[i]._yeniKonum=1;await dzKaydet(P);toast('YKN-8 Kulu güzergaha geri alındı')}}catch(_){}
-  // varış: Kara Kuvvetleri Tatbikat Merkezi Komutanlığı (Şereflikoçhisar) – açık adresten haritada bulunur
-  try{if(store.get('it_tmVaris160'))throw 0;const j=PTS.findIndex(p=>/şereflikoç|sereflikoc/i.test(String(p[2])));if(j<0)throw 0;const S0=[38.9394,33.5386];
-    for(const q of ['Kara Kuvvetleri Tatbikat Merkezi Komutanlığı Şereflikoçhisar','Şehit Yüzbaşı Ramiz Turan Kışlası','Tatbikat Merkezi, Şereflikoçhisar']){
-      const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=3&countrycodes=tr&accept-language=tr&q='+encodeURIComponent(q));const L_=await r.json();
-      const x=(L_||[]).map(z=>[+z.lat,+z.lon]).find(ll=>hav(ll,S0)<40000);
-      if(x){store.set('it_tmVaris160',1);if(hav([+PTS[j][4],+PTS[j][5]],x)<300)break;const P=PTS.map((p,k)=>{const q2=p.slice();q2._id=k;return q2});P[j][4]=+x[0].toFixed(5);P[j][5]=+x[1].toFixed(5);P[j]._yeniKonum=1;await dzKaydet(P);toast('Varış noktası: K.K. Tatbikat Merkezi Komutanlığı');break}}
-  }catch(_){}
-  // YKN-8 Kulu: Kulu'nun kendisinde (Kulu ile varış arasında gerçek mesafe var)
-  try{if(store.get('it_kuluMerkez164'))throw 0;const i=PTS.findIndex(p=>/kulu/i.test(String(p[2])));if(i<0)throw 0;const K=[39.095,33.08];store.set('it_kuluMerkez164',1);
-    if(hav([+PTS[i][4],+PTS[i][5]],K)>3000){const P=PTS.map((p,k)=>{const q=p.slice();q._id=k;return q});P[i][4]=K[0];P[i][5]=K[1];P[i]._yeniKonum=1;await dzKaydet(P);toast('YKN-8 Kulu, Kulu\'ya yerleştirildi')}}catch(_){}
-},8000);
+// Güzergah sabahki (emirdeki) haline döner: YKN-8 Kulu ve YBN-9 Şereflikoçhisar ilk kurulumdaki yerlerinde (bir kez)
+setTimeout(async()=>{try{if(store.get('it_sabah167'))return;const ku=PTS.findIndex(p=>/kulu/i.test(String(p[2]))),se=PTS.findIndex(p=>/şereflikoç|sereflikoc/i.test(String(p[2])));if(ku<0||se<0)return;store.set('it_sabah167',1);
+  const K=[39.095,33.08],S=[38.9394,33.5386];if(hav([+PTS[ku][4],+PTS[ku][5]],K)<300&&hav([+PTS[se][4],+PTS[se][5]],S)<300)return;
+  const P=PTS.map((p,k)=>{const q=p.slice();q._id=k;return q});P[ku][4]=K[0];P[ku][5]=K[1];P[ku]._yeniKonum=1;P[se][4]=S[0];P[se][5]=S[1];P[se]._yeniKonum=1;await dzKaydet(P);toast('Güzergah sabahki haline döndü')}catch(_){}},8000);
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#bYolaTasi')){e.preventDefault();yolaTasi()}});
 function noktaDugme(){try{const yb=$('bYolaTasi'),h_=noktaHedef();if(yb)yb.hidden=!(watchId!=null&&offRoute&&h_&&h_.k!==last()&&!yolMola());if(yb&&h_)yb.textContent='📍 '+kod(h_.k)+' '+ad(h_.k)+' noktasını bulunduğumuz yola taşı'}catch(_){}const b=$('bNokta'),mv=$('bMolaVer');if(watchId==null){b.hidden=true;mv.hidden=true;return}
   const ym=yolMola();if(ym){mv.hidden=true;b.hidden=false;b.classList.add('cik','mola');b.innerHTML='<span class="nb"><small>Moladasınız</small><strong>'+esc(yolMolaYer(ym))+'</strong></span><em>Mola bitti</em>';return}
@@ -3204,7 +3194,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=165;
+const SURUM=167;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

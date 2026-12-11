@@ -187,7 +187,14 @@ if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)$('a2h
 
 // ---- Harita ----
 const map=L.map('map',{zoomControl:false}).setView([38.5,36],6);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const KAYNAK=[
+  {u:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',a:'© OpenStreetMap',k:(z,x,y)=>'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png'},
+  {u:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',a:'© Esri',k:(z,x,y)=>'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/'+z+'/'+y+'/'+x}];
+let kaynak=0,karoHata=0,karoTamam=0;
+function katman(i){const l=L.tileLayer(KAYNAK[i].u,{maxZoom:19,attribution:KAYNAK[i].a});
+  l.on('tileerror',()=>{karoHata++;if(karoHata>=4&&karoTamam<2&&kaynak<KAYNAK.length-1){map.removeLayer(l);kaynak++;karoHata=0;katman(kaynak).addTo(map)}});
+  l.on('tileload',()=>karoTamam++);return l}
+katman(0).addTo(map);
 map.on('zoomend',()=>map.getContainer().classList.toggle('uzak',map.getZoom()<9));
 L.control.zoom({position:'topright'}).addTo(map);
 const lyCase=L.polyline([],{color:'#fff',weight:11,opacity:.9,lineJoin:'round'}).addTo(map);
@@ -370,7 +377,7 @@ async function gorselHazirla(){
   const k=KARO,list=[];
   for(let tx=Math.floor((k.mx-k.ox)/k.T);tx<=Math.floor((k.mx+k.mw-k.ox)/k.T);tx++)
     for(let ty=Math.floor((k.my-k.oy)/k.T);ty<=Math.floor((k.my+k.mh-k.oy)/k.T);ty++)
-      list.push({x:tx,y:ty,src:'https://tile.openstreetmap.org/'+k.Z+'/'+tx+'/'+ty+'.png'});
+      list.push({x:tx,y:ty,src:KAYNAK[kaynak].k(k.Z,tx,ty)});
   const imgs=await Promise.all(list.map(t=>karoYukle(t.src)));
   TILES=list.map((t,j)=>({x:t.x,y:t.y,img:imgs[j]}));
   cv=gorselCiz();
@@ -492,7 +499,7 @@ $('aKodPay').onclick=()=>paylas(enc(CFG));
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=7;
+const SURUM=8;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now()))}
 let sonBakis=0;

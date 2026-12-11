@@ -87,6 +87,10 @@ body:has(.ov.open) .msjFab,body:has(.ov.open) .msjOnizle{display:none!important}
 .indS{display:flex!important;flex-direction:column;align-items:flex-start!important;text-align:left;width:100%;margin:0 0 8px;padding:12px!important}.indS b{font-size:15px}.indS span{font-size:12px;opacity:.75;font-weight:500;margin-top:2px}
 .dzSek{display:flex;gap:6px;margin:0 0 10px;background:rgba(255,255,255,.04);padding:4px;border-radius:12px}.dzSek button{flex:1;border:0;border-radius:9px;padding:9px 6px;background:transparent;color:#9fb4d0;font-weight:700;font-size:13px}.dzSek button.on{background:#1d6fd8;color:#fff}
 .yrS{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid rgba(255,255,255,.07);background:transparent;color:#e8eefb;padding:9px 6px;font-size:15px}.yrS span{font-size:12px;color:#8fa6c2;margin-top:2px}.yrS:active{background:rgba(29,111,216,.25)}.yrKutu{background:#0f1a2e;border:1px solid var(--ln);border-radius:12px;margin:4px 0 8px;max-height:46vh;overflow-y:auto}
+.poiI{width:24px;height:24px;border-radius:50%;background:#0d1628;border:2px solid var(--c);display:grid;place-items:center;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.pdS{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:14px}.pdS span{color:#8fa6c2}.pdS b{text-align:right}
+.pdBtn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.pdBtn .mbtn{text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
+.pfIc{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin:8px 0}.pfIc .pfS{font-size:14px;display:flex!important;flex-direction:row!important;justify-content:flex-start!important;text-align:left!important;gap:8px;align-items:center;padding:7px 0;margin:0;line-height:1.2}.pfIc .pfS input{width:20px!important;height:20px;flex:0 0 20px;margin:0!important;padding:0}.pfIc .pfS:first-child{grid-column:1/-1;border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:10px;margin-bottom:4px}
 .msjAkis{max-height:50vh;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:6px 2px}
 .bal{max-width:84%;padding:8px 11px;border-radius:14px 14px 14px 4px;background:#1b2a44;color:#e8eefb;align-self:flex-start;font-size:15px;line-height:1.35;word-wrap:break-word;white-space:pre-wrap}
 .bal.ben{align-self:flex-end;background:#1d6fd8;border-radius:14px 14px 4px 14px}
@@ -514,6 +518,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
     <button class="mt" id="bFollow"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Otobüsü takip: Açık</span></button>
     <button class="mt" id="bGG"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Gece görüşü: Otomatik</span></button>
     <button class="mt" id="bIndir"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Haritayı çevrimdışı indir</span></button>
+    <button class="mt" id="bPoi"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 9h6M9 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Akaryakıt, lokanta, otel…</span></button>
     <button class="mt" id="bRadarYenile"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="7" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 10l4-2v8l-4-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Radar ve ışıkları yenile</span></button>
   </div>
   <h3 class="mgb">Güzergah ve intikal</h3>
@@ -574,6 +579,13 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   <div id="indDur" hidden style="margin-top:12px"><div style="height:10px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden"><div id="indBar" style="height:100%;width:0;background:#2f7d52;transition:width .3s"></div></div>
   <p class="small" id="indDurum" style="margin:6px 0"></p><button class="mbtn sec" id="indDurdur" style="width:100%">Durdur</button></div>
   <p class="small" style="opacity:.75">Wi-Fi ve şarj önerilir. Yarıda kalırsa tekrar basın: inenler atlanır, kaldığı yerden devam eder. Uygulama açık ve ekran açıkken indirir.</p></div></div>
+<div class="ov" id="ovPoi"><div class="sheet menu"><div class="mbas"><h2 id="pdBas"></h2><button class="mx" id="pdKapat" aria-label="Kapat">✕</button></div>
+  <div id="pdIc"></div>
+  <div class="pdBtn"><a class="mbtn pri" id="pdYol" target="_blank" rel="noopener" style="background:#1d6fd8">🧭 Yol tarifi</a><a class="mbtn sec" id="pdTel">📞 Ara</a><button class="mbtn sec" id="pdMola">☕ Burada mola ver</button><button class="mbtn sec" id="pdDurak">📍 Durak olarak ekle</button></div></div></div>
+<div class="ov" id="ovPoiF"><div class="sheet menu"><div class="mbas"><h2>Güzergah Üstü Yerler</h2><button class="mx" id="pfKapat" aria-label="Kapat">✕</button></div>
+  <p class="small" id="pfOzet" style="margin-top:0"></p><div id="pfIc" class="pfIc"></div>
+  <p class="small" style="opacity:.75">Akaryakıt, dinlenme tesisi ve hastane uzaktan; lokanta, AVM, otel daha yakınlaştırınca; market, eczane, cami, WC en yakında görünür. Simgeye dokununca detayları açılır.</p>
+  <button class="mbtn pri" id="pfKaydet" style="width:100%;background:#2f7d52">Uygula</button></div></div>
 <div class="ov" id="ovMsj"><div class="sheet menu"><div class="mbas"><h2>Mesajlar</h2><span style="display:flex;gap:8px;align-items:center"><button id="msjTemiz" style="border:1px solid #e0453a66;background:rgba(224,69,58,.12);color:#ff8f86;border-radius:10px;padding:7px 10px;font-weight:700;font-size:13px">🗑 Tümünü temizle</button><button class="mx" id="msjKapat" aria-label="Kapat">✕</button></span></div>
   <p class="small" style="margin:0 0 4px">Sizin mesajlarınız sağda (mavi), gelenler solda. 🔒 işaretli mesajları yalnız gönderen ve alıcı görür; "Herkes" seçilirse linke sahip tüm hesaplar görür. Gelen bir mesaja dokunursanız cevap o kişiye özel gider. Kendi mesajınıza dokunursanız silebilirsiniz; gelen bir mesaja basılı tutarsanız ekranınızdan kaldırılır.</p>
   <div id="msjAkis" class="msjAkis"></div>
@@ -1304,9 +1316,9 @@ function yolBilgiYaz(){const el=$('yolBilgi');if(!el)return;if(!OSM.ham){const t
   const r=OSM.radar.find(x=>x.d>prog-30),ik=OSM.isik.filter(x=>x.d>prog-20&&x.d<prog+5000).length;
   let t='';if(r){const m=r.d-prog;t+='<span class="yb r">📷 Radar '+(m<1000?Math.max(0,Math.round(m/10)*10)+' m':(m/1000).toFixed(m<10000?1:0)+' km')+(r.m?' · sınır '+esc(r.m):'')+'</span>'}
   else t+='<span class="yb">📷 İleride kayıtlı radar yok</span>';
-  t+='<span class="yb">🚦 '+(ik?ik+' ışık (5 km içinde)':'5 km içinde ışık yok')+'</span>';if(OSM.durum)t+='<span class="yb">'+esc(OSM.durum)+'</span>';
+  t+='<span class="yb">🚦 '+(ik?ik+' ışık (5 km içinde)':'5 km içinde ışık yok')+'</span>';try{[[['fuel'],'⛽'],[['services','rest_area'],'🛣️'],[['restaurant','fast_food','food_court'],'🍽️'],[['hospital'],'🏥']].forEach(([tr,ik_])=>{const p=poiSiradaki(tr);if(p){const m=p.d-prog;t+='<span class="yb poiYb" data-poi="'+POI.L.indexOf(p)+'">'+ik_+' '+(m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(m<10000?1:0)+' km')+(p.ad?' · '+esc(p.ad.slice(0,18)):'')+'</span>'}})}catch(_){}if(OSM.durum)t+='<span class="yb">'+esc(OSM.durum)+'</span>';
   
-  if(t!==el.dataset.h){el.dataset.h=t;el.innerHTML=t}
+  if(t!==el.dataset.h){el.dataset.h=t;el.innerHTML=t;el.querySelectorAll('.poiYb').forEach(b=>b.onclick=()=>{const p=POI.L[+b.dataset.poi];if(p)poiDetay(p)})}
   if(r&&watchId!=null&&!yolMola()){const m=r.d-prog,k=Math.round(r.d);if(m<700&&m>0&&!OSM.uyari[k]){OSM.uyari[k]=1;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
     toast('📷 Radar '+Math.round(m/10)*10+' m ileride'+(r.m?' · Hız sınırı '+r.m:''));soyle('Dikkat, radar ileride'+(r.m?', hız sınırı '+r.m:''));
     try{if(actx){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=1200;g.gain.value=.12;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.2)}}catch(e){}}}
@@ -1597,7 +1609,7 @@ async function mesajDurum(){const id=store.get('it_msjSon');if(!id)return;const 
   el.textContent=a&&a.id===id?'Konvoy cevabı: '+a.cvp+' (saat '+hm(a.t)+')':'Mesaj gönderildi, cevap bekleniyor…'}
 async function mesajCevap(cvp){const id=CS.msjGoster;{const M=store.get('it_msjLog')||[],x=M.find(z=>z.id===id);if(x){x.cvp=cvp;store.set('it_msjLog',M)}}$('msjKutu').classList.remove('open');store.set('it_msjOk',id);await satirYaz('a',{id,cvp,t:Date.now()});toast('Cevap gönderildi: '+cvp)}
 $('msjTamam').onclick=async()=>{$('msjKutu').classList.remove('open');if(CS.msjKaynak==='eski'){await mesajCevap('Anlaşıldı');msjGonder('Anlaşıldı')}else{if(CS.msjGon)await kisiYenile();await msjGonder('Anlaşıldı',CS.msjGon&&MS.kisi&&MS.kisi[CS.msjGon]?CS.msjGon:'');msjGorTum()}};$('msjSonra').onclick=()=>{if(CS.msjKaynak==='eski')store.set('it_msjOk',CS.msjGoster);msjAc(CS.msjGon||'');setTimeout(()=>$('msjGir').focus(),300)};
-$('msjSerit').onclick=msjAc;$('msjYazHizli').onclick=e=>{e.stopPropagation();msjAc();setTimeout(()=>$('msjGir').focus(),300)};$('msjKime').onchange=kimeYaz;$('bPlan').onclick=plAc;$('plGeriDz').onclick=()=>{$('ovPlan').classList.remove('open');PL.ak=null;plTemizle();dzAc()};$('plKapat').onclick=()=>{$('ovPlan').classList.remove('open');if(!PL.ekle){PL.ak=null;plTemizle()}};$('plBitir').onclick=plHaritaBitir;$('msjTemiz').onclick=msjTemizle;$('msjKapat').onclick=()=>$('ovMsj').classList.remove('open');$('msjGonder').onclick=async()=>{const t=$('msjGir').value;if(await msjGonder(t))$('msjGir').value=''};document.querySelectorAll('#ovMsj .hizli button').forEach(b=>b.onclick=()=>msjGonder(b.dataset.h));
+$('msjSerit').onclick=msjAc;$('msjYazHizli').onclick=e=>{e.stopPropagation();msjAc();setTimeout(()=>$('msjGir').focus(),300)};$('msjKime').onchange=kimeYaz;$('bPoi').onclick=poiFiltreAc;$('pfKapat').onclick=()=>$('ovPoiF').classList.remove('open');$('pfKaydet').onclick=poiFiltreKaydet;$('pdKapat').onclick=()=>$('ovPoi').classList.remove('open');$('bPlan').onclick=plAc;$('plGeriDz').onclick=()=>{$('ovPlan').classList.remove('open');PL.ak=null;plTemizle();dzAc()};$('plKapat').onclick=()=>{$('ovPlan').classList.remove('open');if(!PL.ekle){PL.ak=null;plTemizle()}};$('plBitir').onclick=plHaritaBitir;$('msjTemiz').onclick=msjTemizle;$('msjKapat').onclick=()=>$('ovMsj').classList.remove('open');$('msjGonder').onclick=async()=>{const t=$('msjGir').value;if(await msjGonder(t))$('msjGir').value=''};document.querySelectorAll('#ovMsj .hizli button').forEach(b=>b.onclick=()=>msjGonder(b.dataset.h));
 $('bMesaj').onclick=komutanMesaj;
 setInterval(()=>{if(!document.hidden)mesajKontrol()},15000);setTimeout(mesajKontrol,5000);
 // ===== İntikal raporu =====
@@ -2060,7 +2072,56 @@ async function trIndir(detay){if(IND.calisiyor){toast('İndirme zaten sürüyor'
   if(IND.dur){toast('İndirme durduruldu; tekrar basınca kaldığı yerden devam eder');return}
   store.set('it_trIndir',{t:Date.now(),detay:!!detay});toast(hata>urls.length*0.1?'Bazı parçalar inmedi ('+hata+'). Bağlantı varken tekrar basın, eksikler tamamlanır.':'Tüm Türkiye haritası indirildi ('+Math.round((Date.now()-t0)/60000)+' dk)')}
 
-const SURUM=110;
+// ===== Güzergah üstü yerler: akaryakıt, dinlenme, lokanta, AVM, otel, hastane… =====
+const POI_TUR={fuel:['⛽','Akaryakıt','#e2a63b',1],services:['🛣️','Dinlenme tesisi','#2f9e6a',1],rest_area:['🅿️','Dinlenme alanı','#2f9e6a',1],
+  restaurant:['🍽️','Lokanta / Restoran','#d9653b',2],fast_food:['🍔','Fast food','#d9653b',2],cafe:['☕','Kafe','#b07a4a',2],food_court:['🍽️','Yemek alanı','#d9653b',2],bakery:['🥖','Fırın','#b07a4a',3],
+  mall:['🛍️','AVM','#a46bff',2],supermarket:['🛒','Market','#7a8cff',3],hotel:['🏨','Otel','#4aa3df',2],motel:['🏨','Motel','#4aa3df',2],guest_house:['🏠','Pansiyon','#4aa3df',3],
+  hospital:['🏥','Hastane','#e0453a',1],clinic:['⚕️','Sağlık ocağı','#e0453a',3],pharmacy:['💊','Eczane','#2fae5a',3],police:['🚓','Karakol / Polis','#3b6fe0',2],
+  toilets:['🚻','WC','#8a9bb0',3],charging_station:['🔌','Şarj istasyonu','#2fae5a',3],place_of_worship:['🕌','Cami','#3aa6a0',3],atm:['🏧','ATM','#8a9bb0',3],bank:['🏦','Banka','#8a9bb0',3],
+  car_repair:['🔧','Oto tamir','#8a9bb0',3],tyres:['🛞','Lastikçi','#8a9bb0',3]};
+const POI={v:{},L:[],ly:L.layerGroup(),n:-1,yuk:false,goster:store.get('it_poiGoster')!==0,filtre:store.get('it_poiFiltre')||null};
+// büyük veri: localStorage yerine önbellek (Cache API)
+async function poiSakla(){try{const c=await caches.open('hisar-veri-v1');await c.put('/hisar-poi.json',new Response(JSON.stringify(POI.v),{headers:{'Content-Type':'application/json'}}))}catch(_){}}
+async function poiYukleYerel(){try{const c=await caches.open('hisar-veri-v1'),r=await c.match('/hisar-poi.json');if(r){const v=await r.json();POI.v=Object.assign(v,POI.v)}}catch(_){}try{localStorage.removeItem('it_poi1')}catch(_){}}
+POI.ilk=poiYukleYerel();
+async function poiGetir(){await POI.ilk;if(!ROUTE||!ROUTE.G||ROUTE.G.length<2||ROUTE.src==='düz'||POI.yuk)return;POI.yuk=true;
+  try{const K=karoListe(),eksik=K.filter(k=>!POI.v[k]);
+    if(eksik.length){const ll=lastFix||pointAt(prog);const r=await fetch(SB+'/functions/v1/osm',{method:'POST',headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({k:eksik.slice(0,400),ll:[+ll[0],+ll[1]],tur:'poi'})});
+      const j=await r.json();if(j&&j.v){Object.assign(POI.v,j.v);poiSakla()}POI.bek=j&&j.bekleyen||0}
+    POI.hazir=K.filter(k=>POI.v[k]).length;POI.top=K.length;const ham=[];K.forEach(k=>(POI.v[k]||[]).forEach(n=>ham.push(n)));
+    if(ham.length!==POI.n){POI.n=ham.length;poiIsle(ham)}}catch(e){}finally{POI.yuk=false}}
+function poiIsle(ham){const L_=[];for(const n of ham){const t=POI_TUR[n[2]];if(!t)continue;const r=project([n[0],n[1]]);const sinir=t[3]===1?2500:900;if(r.off>sinir)continue;
+    L_.push({ll:[n[0],n[1]],tur:n[2],ad:n[3],marka:n[4],mutfak:n[5],saat:n[6],tel:n[7],cami:n[8],d:r.d,off:r.off})}
+  L_.sort((a,b)=>a.d-b.d);POI.L=L_;poiCiz();yolBilgiYaz()}
+function poiCiz(){POI.ly.clearLayers();if(!POI.goster||!map.hasLayer(POI.ly)&&!POI.ly.addTo(map))return;let z=0,b=null;try{z=map.getZoom();b=map.getBounds().pad(.3)}catch(_){return}
+  const sev=z>=14?3:z>=12?2:z>=9?1:0;if(!sev)return;let n=0;
+  for(const p of POI.L){const t=POI_TUR[p.tur];if(t[3]>sev)continue;if(POI.filtre&&!POI.filtre.includes(p.tur))continue;if(b&&!b.contains(p.ll))continue;if(++n>400)break;
+    const m=L.marker(p.ll,{icon:L.divIcon({className:'',html:'<div class="poiI" style="--c:'+t[2]+'">'+t[0]+'</div>',iconSize:[26,26],iconAnchor:[13,13]}),zIndexOffset:150});
+    m.on('click',()=>poiDetay(p));POI.ly.addLayer(m)}}
+function poiDetay(p){const t=POI_TUR[p.tur],ileri=p.d-prog;const sat=(a,b)=>b?'<div class="pdS"><span>'+a+'</span><b>'+esc(b)+'</b></div>':'';
+  const mt={turkish:'Türk mutfağı',kebab:'Kebap',pizza:'Pizza',burger:'Burger',chicken:'Tavuk',coffee_shop:'Kahve',regional:'Yöresel',fish:'Balık',pide:'Pide',lahmacun:'Lahmacun',doner:'Döner',soup:'Çorba',breakfast:'Kahvaltı'};
+  const mut=(p.mutfak||'').split(';').map(x=>mt[x.trim()]||x.trim()).filter(Boolean).join(', ');
+  $('pdBas').innerHTML=t[0]+' '+esc(p.ad||t[1]);
+  $('pdIc').innerHTML=sat('Tür',t[1]+(p.cami?' (cami)':''))+sat('Marka / işletme',p.marka)+sat('Mutfak',mut)+sat('Çalışma saatleri',p.saat?p.saat.replace(/Mo/g,'Pzt').replace(/Tu/g,'Sal').replace(/We/g,'Çar').replace(/Th/g,'Per').replace(/Fr/g,'Cum').replace(/Sa/g,'Cmt').replace(/Su/g,'Paz').replace(/off/g,'kapalı'):'')+
+    sat('Telefon',p.tel)+sat('Güzergaha göre',ileri>50?Math.round(ileri/100)/10+' km ileride':ileri<-50?Math.round(-ileri/100)/10+' km geride':'şu an buradasınız')+sat('Yola uzaklık',p.off<60?'yol kenarında':Math.round(p.off/10)*10+' m')+
+    sat('Tahmini varış',ileri>500?'~'+hm(Date.now()+ileri/ortHiz()*1000):'');
+  $('pdTel').hidden=!p.tel;$('pdTel').href='tel:'+(p.tel||'').replace(/[^\d+]/g,'');
+  $('pdYol').href='https://www.google.com/maps/dir/?api=1&destination='+p.ll[0]+','+p.ll[1];
+  $('pdMola').hidden=!(watchId!=null&&ileri<1500&&ileri>-1500);$('pdMola').onclick=()=>{$('ovPoi').classList.remove('open');yolMolaBaslat()};
+  $('pdDurak').onclick=()=>{$('ovPoi').classList.remove('open');dzAc();dzEkleTaslak(p.ll,p.ad||t[1])};
+  $('ovPoi').classList.add('open')}
+// sıradaki önemli yerler (yol şeridi için)
+function poiSiradaki(tur){return POI.L.find(p=>tur.includes(p.tur)&&p.d>prog+200)}
+function poiFiltreAc(){const tumu=Object.keys(POI_TUR),f=POI.filtre||tumu;$('pfIc').innerHTML='<label class="pfS"><input type="checkbox" id="pfGoster" '+(POI.goster?'checked':'')+'> <b>Haritada göster</b></label>'+
+  tumu.map(k=>'<label class="pfS"><input type="checkbox" data-k="'+k+'" '+(f.includes(k)?'checked':'')+'> '+POI_TUR[k][0]+' '+POI_TUR[k][1]+'</label>').join('');
+  $('pfOzet').textContent=POI.top?('Güzergah boyunca '+POI.L.length+' yer · veri '+POI.hazir+'/'+POI.top+' bölge hazır'+(POI.hazir<POI.top?' (kalanı sunucuda alınıyor)':'')):'Veri yükleniyor…';
+  $('ovMenu').classList.remove('open');$('ovPoiF').classList.add('open')}
+function poiFiltreKaydet(){POI.goster=$('pfGoster').checked;store.set('it_poiGoster',POI.goster?1:0);const s_=[...$('pfIc').querySelectorAll('input[data-k]')].filter(x=>x.checked).map(x=>x.dataset.k);
+  POI.filtre=s_.length===Object.keys(POI_TUR).length?null:s_;store.set('it_poiFiltre',POI.filtre);poiCiz();yolBilgiYaz();$('ovPoiF').classList.remove('open')}
+try{POI.ly.addTo(map);map.on('zoomend moveend',()=>{clearTimeout(POI.zt);POI.zt=setTimeout(poiCiz,150)})}catch(_){}
+setTimeout(poiGetir,6000);setInterval(()=>{if(!document.hidden&&ROUTE&&ROUTE.G&&(POI.n<0||POI.hazir<POI.top))poiGetir()},60000);
+
+const SURUM=111;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

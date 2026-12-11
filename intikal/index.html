@@ -154,8 +154,8 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 
 <div class="ov" id="kur"><div class="sheet">
   <h2>Kurulum</h2>
-  <p class="hint">Size gönderilen kurulum kodunu aşağıya yapıştırın. Güzergah ve bilgi notu bilgileri yalnızca bu telefonda saklanır, siteye kaydedilmez.</p>
-  <textarea id="kurKod" placeholder="Kurulum kodunu buraya yapıştırın"></textarea>
+  <p class="hint">Size gönderilen <b>kurulum linkini</b> (ya da kurulum kodunu) kopyalayıp aşağıya yapıştırın ve "Kur"a basın.</p>
+  <textarea id="kurKod" placeholder="Kurulum linkini buraya yapıştırın"></textarea>
   <div class="row"><button class="mbtn pri" id="kurBtn">Kur</button></div>
   <p class="hint" id="a2hs" style="margin-top:14px;background:#fff4d6;border-radius:10px;padding:10px"><b>Önce ana ekrana ekleyin:</b> Safari'de alttaki Paylaş düğmesine, ardından "Ana Ekrana Ekle"ye dokunun. Sonra ana ekrandaki İntikal Takip simgesinden açıp kodu orada yapıştırın. Safari'de yapıştırılan kod ana ekrandaki uygulamaya geçmez.</p>
 </div></div>
@@ -199,17 +199,19 @@ if(location.hash.startsWith('#k=')){
 }
 const KISA=location.hash.startsWith('#a=')?location.hash.slice(3):null;
 if(KISA)LINKLE=true;
-async function kisaLinkYukle(){
-  if(!KISA||store.get('it_kodham')===KISA)return;
-  try{const [id,kb]=KISA.split('.');const ub=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((t.length+3)%4)),c=>c.charCodeAt(0));
+async function kisaLinkYukle(zorla){
+  const KISA_=zorla||KISA;if(!KISA_||(!zorla&&store.get('it_kodham')===KISA_))return false;
+  try{const [id,kb]=KISA_.split('.');const ub=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((t.length+3)%4)),c=>c.charCodeAt(0));
     const r=await fetch('k/'+id+'.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;
     const a=ub((await r.text()).trim());const key=await crypto.subtle.importKey('raw',ub(kb),'AES-GCM',false,['decrypt']);
     const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12)},key,a.slice(12));
     const c=JSON.parse(new TextDecoder().decode(pt));if(!c||!Array.isArray(c.p))throw 0;
-    CFG=c;store.set('it_cfg',CFG);store.set('it_kodham',KISA);toast('Kurulum yüklendi');
-  }catch(e){toast('Kurulum linki açılamadı; internet bağlantısını kontrol edin')}
+    CFG=c;store.set('it_cfg',CFG);store.set('it_kodham',KISA_);if(store.get('it_izle')==null)store.set('it_izle',1);toast('Kurulum yüklendi');return true;
+  }catch(e){toast('Kurulum linki açılamadı; internet bağlantısını kontrol edin');return false}
 }
-$('kurBtn').onclick=()=>{try{CFG=kurulumOku($('kurKod').value);store.set('it_cfg',CFG);$('kur').classList.remove('open');basla()}catch(e){toast('Kod geçersiz, tamamını kopyaladığınızdan emin olun')}};
+$('kurBtn').onclick=async()=>{const v=$('kurKod').value.trim();const m=v.match(/#a=([0-9a-f]{8}\.[A-Za-z0-9_-]{16,})/)||v.match(/^([0-9a-f]{8}\.[A-Za-z0-9_-]{16,})$/);
+  if(m){$('kurBtn').textContent='Yükleniyor…';const ok=await kisaLinkYukle(m[1]);$('kurBtn').textContent='Kur';if(ok){$('kur').classList.remove('open');basla()}return}
+  const k=v.match(/#k=(.+)$/);try{CFG=kurulumOku(k?k[1]:v);store.set('it_cfg',CFG);$('kur').classList.remove('open');basla()}catch(e){toast('Kod geçersiz, tamamını kopyaladığınızdan emin olun')}};
 const BAGIMSIZ=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
 if(BAGIMSIZ)$('a2hs').style.display='none';
 if(LINKLE&&!BAGIMSIZ&&/iPhone|iPad/.test(navigator.userAgent)){
@@ -599,7 +601,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=14;
+const SURUM=15;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

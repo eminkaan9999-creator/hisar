@@ -2009,6 +2009,27 @@ setInterval(()=>{try{if(true||watchId==null||yolMola()){CS.disT=0;return}
   if(!(speed>5)||!(offRoute||yolDisi)){CS.disT=0;return}if(!CS.disT)CS.disT=Date.now();
   if(Date.now()-CS.disT>(yolDisi?30000:90000)&&CS.otoTasi!==anah&&!CS.tasiyor){CS.otoTasi=anah;CS.tasiyor=1;yolaTasi(true).finally(()=>{CS.tasiyor=0})}}catch(_){}},15000);
 
+
+// ===== Otomatik devralma: konvoyu izleyen telefon otobüsle hareket ediyorsa, yayın yapan telefon duruyorsa takibi bu telefon alır =====
+const OD={w:null,ll:null,sp:0,t:0,hizT:0};
+async function odIzinVar(){try{const r=await navigator.permissions.query({name:'geolocation'});return r.state==='granted'}catch(_){return !!store.get('it_konumIzin')}}
+async function odKontrol(){try{
+  if(watchId!=null||!CS.izle||!(CFG&&CFG.c)||!hesapVar()){if(OD.w!=null){navigator.geolocation.clearWatch(OD.w);OD.w=null}return}
+  if(OD.w==null){if(!await odIzinVar())return;OD.w=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude],t=p.timestamp||Date.now();
+      let sp=p.coords.speed;if(!(sp>=0)&&OD.ll&&t-OD.t>2000)sp=hav(OD.ll,ll)/((t-OD.t)/1000);OD.ll=ll;OD.t=t;OD.sp=sp||0;
+      if(OD.sp>8){if(!OD.hizT)OD.hizT=t}else if(OD.sp<3)OD.hizT=0},()=>{},{enableHighAccuracy:true,maximumAge:10000,timeout:30000});return}
+  if(!OD.ll||Date.now()-OD.t>60000||!OD.hizT||Date.now()-OD.hizT<90000)return;
+  const r=project(OD.ll);if(r.off>3000)return;
+  const b=CS.taban||{},uzakHiz=b.sp||0,uzakEski=!b.t||Date.now()-b.t>3*60000;
+  if(!(uzakEski||uzakHiz<2))return;if(r.d<prog+1500)return;
+  navigator.geolocation.clearWatch(OD.w);OD.w=null;OD.hizT=0;
+  if(store.get('it_izle')){try{store.set('it_izle',0)}catch(_){}}
+  await startStop();toast('🚌 Konvoy takibi bu telefona geçti (otobüsle hareket ediyorsunuz)');soyle('Konvoy takibi bu telefona geçti.')}catch(_){}}
+// setInterval(odKontrol,15000); – denemesi tamamlanmadı, kapalı
+// YBN: Kara Kuvvetleri Tatbikat Merkezi Komutanlığı (kullanıcının verdiği konum; bir kez, tüm telefonlara gider)
+setTimeout(async()=>{try{if(store.get('it_ybnTM170'))return;const n=PTS.length-1;if(n<1)return;store.set('it_ybnTM170',1);const L=[38.929817,33.560856];
+  if(hav([+PTS[n][4],+PTS[n][5]],L)<50&&/Tatbikat/.test(String(PTS[n][2])))return;
+  const P=PTS.map((p,k)=>{const q=p.slice();q._id=k;return q});P[n][4]=L[0];P[n][5]=L[1];P[n][2]='K.K. Tatbikat Merkezi Komutanlığı';P[n]._yeniKonum=1;await dzKaydet(P);toast('YBN: K.K. Tatbikat Merkezi Komutanlığı işaretlendi')}catch(_){}},6000);
 // YKN-8 Kulu güzergahtan çıkarıldı (bir kez; tüm telefonlara gider)
 setTimeout(async()=>{try{if(store.get('it_kuluSil168'))return;const ku=PTS.findIndex(p=>/kulu/i.test(String(p[2])));store.set('it_kuluSil168',1);if(ku<0)return;
   const P=PTS.map((p,k)=>{const q=p.slice();q._id=k;return q}).filter((p,k)=>k!==ku);await dzKaydet(P);toast('YKN-8 Kulu güzergahtan çıkarıldı')}catch(_){}},8000);
@@ -2121,7 +2142,7 @@ function oncekiKonum(){const o=store.get('it_son_'+yon);if(o&&o.t&&o.p!=null&&o.
 function gecisZamani(k,simdiP,simdiT){const o=CS.onceki||oncekiKonum();const hedef=WPD[k];
   if(!o||simdiP<=o.p||hedef<o.p)return {ts:simdiT,yk:0};
   const ts=Math.round(o.t+(simdiT-o.t)*Math.min(1,Math.max(0,(hedef-o.p)/(simdiP-o.p))));return {ts,yk:simdiT-o.t>180000?1:0}}
-function onFix(p){
+function onFix(p){try{if(!store.get('it_konumIzin'))store.set('it_konumIzin',1)}catch(_){}
   const ll=[p.coords.latitude,p.coords.longitude];CS.acc=p.coords.accuracy;if(p.coords.accuracy>1500&&lastFixT)return;lastFix=ll;lastFixT=p.timestamp||Date.now();
   if(p.coords.speed!=null&&p.coords.speed>=0)speed=p.coords.speed;else if(CS.oncekiFix&&lastFixT-CS.oncekiFix.t>2000&&lastFixT-CS.oncekiFix.t<60000){const v=hav(CS.oncekiFix.ll,ll)/((lastFixT-CS.oncekiFix.t)/1000);if(v<55)speed=v}
   CS.oncekiFix={ll:ll.slice(),t:lastFixT};if(!CS.sonFixKayit||Date.now()-CS.sonFixKayit>4000){CS.sonFixKayit=Date.now();try{store.set('it_sonFix',{ll,t:lastFixT,sp:speed})}catch(_){}}
@@ -3201,7 +3222,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=169;
+const SURUM=170;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

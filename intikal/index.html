@@ -84,6 +84,7 @@ body:has(.ov.open) .msjFab,body:has(.ov.open) .msjOnizle{display:none!important}
 .plBant{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 70px);z-index:950;background:#13233f;border:1px solid #a46bff;border-radius:12px;padding:10px 12px;color:#e8eefb;font-size:14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 .plBant[hidden]{display:none}.plBant span{flex:1}.plBant button{border:0;border-radius:9px;background:#2f7d52;color:#fff;font-weight:800;padding:9px 14px}
 .plEt{background:#13233f!important;color:#fff!important;border:1px solid #a46bff!important;font-weight:700;font-size:11px}
+.dzSek#indKat button{border:1px solid transparent}
 .indS{display:flex!important;flex-direction:column;align-items:flex-start!important;text-align:left;width:100%;margin:0 0 8px;padding:12px!important}.indS b{font-size:15px}.indS span{font-size:12px;opacity:.75;font-weight:500;margin-top:2px}
 .dzSek{display:flex;gap:6px;margin:0 0 10px;background:rgba(255,255,255,.04);padding:4px;border-radius:12px}.dzSek button{flex:1;border:0;border-radius:9px;padding:9px 6px;background:transparent;color:#9fb4d0;font-weight:700;font-size:13px}.dzSek button.on{background:#1d6fd8;color:#fff}
 .yrS{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid rgba(255,255,255,.07);background:transparent;color:#e8eefb;padding:9px 6px;font-size:15px}.yrS span{font-size:12px;color:#8fa6c2;margin-top:2px}.yrS:active{background:rgba(29,111,216,.25)}.yrKutu{background:#0f1a2e;border:1px solid var(--ln);border-radius:12px;margin:4px 0 8px;max-height:46vh;overflow-y:auto}
@@ -612,6 +613,8 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 <div id="plBant" class="plBant" hidden><span id="plBantT"></span><button id="plBitir">Bitir</button></div>
 <div class="ov" id="ovIndir"><div class="sheet menu"><div class="mbas"><h2>Çevrimdışı Harita</h2><button class="mx" id="indKapat" aria-label="Kapat">✕</button></div>
   <p class="small" style="margin-top:0">İndirilen harita telefonda saklanır; çekmeyen yerlerde de uydu, yol ve gece haritası görünür.</p>
+  <div class="dzSek" id="indKat"><button data-k="uydu">🛰️ Uydu</button><button data-k="harita">🗺️ Harita</button><button data-k="gece">🌙 Gece</button></div>
+  <p class="small" style="margin:-4px 0 10px;opacity:.8">Sadece seçtiğiniz harita türleri iner; ne kadar az seçerseniz o kadar hızlı biter.</p>
   <button class="mbtn sec indS" id="indRota"><b>Güzergah boyunca</b><span>Mevcut rota çevresi, yakın yakınlaştırmaya kadar</span></button>
   <button class="mbtn sec indS" id="indTr"><b>Tüm Türkiye – yollar</b><span id="indTrY"></span></button>
   <button class="mbtn sec indS" id="indTrDet"><b>Tüm Türkiye – detaylı</b><span id="indTrD"></span></button>
@@ -1205,7 +1208,7 @@ function kmtYaz(){if(!CS.izle)return;const b=CS.taban,el=$('kmtSon');
 setInterval(kmtYaz,30000);
 async function haritaIndir(){
   if(!('serviceWorker' in navigator)||!navigator.serviceWorker.controller){toast('Önce uygulamayı bir kez kapatıp açın, sonra tekrar deneyin');return}
-  const katlar=(ALTLIK.uydu||[]).concat([KAYNAK[0].u],ALTLIK.gece||[]);
+  const katlar=trKatlar();
   const tx=(lng,z)=>Math.floor((lng+180)/360*2**z),ty=(lat,z)=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z)};
   const set=new Set();
   for(let z=5;z<=12;z++){const pay=1;let son=null;
@@ -1217,7 +1220,7 @@ async function haritaIndir(){
   const b=$('bIndir');let i=0,tamam=0,hata=0;b.disabled=true;
   const isci=async()=>{while(i<urls.length){const u=urls[i++];try{const r=await fetch(u,{mode:'cors'});r.ok?tamam++:hata++}catch(e){hata++}
     if((tamam+hata)%20===0)b.lastChild.textContent='İndiriliyor… %'+Math.round((tamam+hata)/urls.length*100)}};
-  await Promise.all([1,2,3,4,5,6].map(isci));
+  await Promise.all(Array.from({length:16},isci));
   b.disabled=false;b.lastChild.textContent='Haritayı çevrimdışı indir';store.set('it_indir',Date.now());
   toast(hata>urls.length*0.2?'İndirme yarım kaldı ('+tamam+'/'+urls.length+'). Bağlantı varken tekrar deneyin.':'Harita indirildi. Çekmeyen yerlerde de görünür.')}
 // ---- Görsel katman: göstergeler, şerit saatleri, hava ikonları, geçiş efekti, 3B, gece görüşü ----
@@ -2120,8 +2123,9 @@ function trKarolar(z0,z1){const L_=[];const n2l=(x,z)=>x/2**z*360-180,n2a=(y,z)=
     for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const w=n2l(x,z),e=n2l(x+1,z),nn=n2a(y,z),s=n2a(y+1,z),cx=(w+e)/2,cy=(nn+s)/2;
       if(z<=7||[[cx,cy],[w,nn],[e,nn],[w,s],[e,s],[cx-pay,cy],[cx+pay,cy],[cx,cy-pay],[cx,cy+pay]].some(p=>trIcinde(p[0],p[1])))L_.push([z,x,y])}}return L_}
 const IND={dur:false,calisiyor:false};
-function trKatlar(detay){const K=ALTLIK.uydu.concat([KAYNAK[0].u],ALTLIK.gece);return detay?K:K}
-function indirAc(){$('ovMenu').classList.remove('open');const a=trKarolar(5,10).length,b=trKarolar(11,11).length,k=trKatlar().length;
+function indSecim(){const v=store.get('it_indKat');return Array.isArray(v)&&v.length?v:[store.get('it_altlik')||'uydu']}
+function trKatlar(){const sec=indSecim(),K=[];if(sec.includes('uydu'))K.push(...ALTLIK.uydu);if(sec.includes('harita'))K.push(KAYNAK[0].u);if(sec.includes('gece'))K.push(...ALTLIK.gece);return K.length?K:ALTLIK.uydu.slice()}
+function indirAc(){$('ovMenu').classList.remove('open');{const sec=indSecim();$('indKat').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',sec.includes(b.dataset.k));b.onclick=()=>{let v=indSecim().slice();v=v.includes(b.dataset.k)?v.filter(x=>x!==b.dataset.k):v.concat(b.dataset.k);if(!v.length)return;store.set('it_indKat',v);indirAc()}})}const a=trKarolar(5,10).length,b=trKarolar(11,11).length,k=trKatlar().length;
   $('indTrY').textContent='Yaklaşık '+Math.round(a*k*0.012)+' MB · '+(a*k).toLocaleString('tr-TR')+' parça';$('indTrD').textContent='Ek olarak yaklaşık '+Math.round(b*k*0.014)+' MB · '+(b*k).toLocaleString('tr-TR')+' parça';
   $('indDur').hidden=!IND.calisiyor;$('ovIndir').classList.add('open')}
 async function trIndir(detay){if(IND.calisiyor){toast('İndirme zaten sürüyor');return}
@@ -2129,11 +2133,11 @@ async function trIndir(detay){if(IND.calisiyor){toast('İndirme zaten sürüyor'
   try{await navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
   const kar=detay?trKarolar(5,11):trKarolar(5,10),katlar=trKatlar(detay),urls=[];kar.forEach(([z,x,y])=>katlar.forEach(u=>urls.push(u.replace('{z}',z).replace('{x}',x).replace('{y}',y))));
   if(!confirm('Tüm Türkiye haritası '+(detay?'(detaylı, yakınlaştırma 11)':'(yollar, yakınlaştırma 10)')+' indirilecek: '+urls.length.toLocaleString('tr-TR')+' parça.\n\nWi-Fi ve şarj önerilir. Yarıda kalırsa tekrar bastığınızda kaldığı yerden devam eder. Başlansın mı?'))return;
-  IND.calisiyor=true;IND.dur=false;$('indDur').hidden=false;const c=await caches.open('hisar-karo-v1');let i=0,tamam=0,var_=0,hata=0;const t0=Date.now();
+  IND.calisiyor=true;IND.dur=false;$('indDur').hidden=false;$('indDurum').textContent='Hazırlanıyor…';const c=await caches.open('hisar-karo-v1');let inmis=new Set();try{inmis=new Set((await c.keys()).map(r=>r.url))}catch(_){}let i=0,tamam=0,var_=0,hata=0;const t0=Date.now();
   const yaz=()=>{const n=tamam+var_+hata,y=Math.round(n/urls.length*100);$('indDurum').textContent='%'+y+' · '+n.toLocaleString('tr-TR')+' / '+urls.length.toLocaleString('tr-TR')+(var_?' · '+var_.toLocaleString('tr-TR')+' zaten vardı':'')+(hata?' · '+hata+' hata':'');$('indBar').style.width=y+'%';
     const b=$('bIndir');if(b)b.lastChild.textContent='Harita indiriliyor %'+y};
-  const isci=async()=>{while(i<urls.length&&!IND.dur){const u=urls[i++];try{if(await c.match(u)){var_++}else{const r=await fetch(u,{mode:'cors'});r.ok?tamam++:hata++}}catch(e){hata++}if((tamam+var_+hata)%25===0)yaz()}};
-  await Promise.all([1,2,3,4,5,6,7,8].map(isci));yaz();IND.calisiyor=false;$('indDur').hidden=true;const b=$('bIndir');if(b)b.lastChild.textContent='Haritayı çevrimdışı indir';
+  const isci=async()=>{while(i<urls.length&&!IND.dur){const u=urls[i++];if(inmis.has(u)){var_++;continue}try{const r=await fetch(u,{mode:'cors'});r.ok?tamam++:hata++}catch(e){hata++}if((tamam+var_+hata)%40===0)yaz()}};
+  await Promise.all(Array.from({length:16},isci));yaz();IND.calisiyor=false;$('indDur').hidden=true;const b=$('bIndir');if(b)b.lastChild.textContent='Haritayı çevrimdışı indir';
   if(IND.dur){toast('İndirme durduruldu; tekrar basınca kaldığı yerden devam eder');return}
   store.set('it_trIndir',{t:Date.now(),detay:!!detay});toast(hata>urls.length*0.1?'Bazı parçalar inmedi ('+hata+'). Bağlantı varken tekrar basın, eksikler tamamlanır.':'Tüm Türkiye haritası indirildi ('+Math.round((Date.now()-t0)/60000)+' dk)')}
 
@@ -2336,7 +2340,7 @@ async function sapmaKontrol(ll,sp){const esik=sapEsik();if(!esik||!ll||!ROUTE||!
       soyle('Dikkat, rota dışına çıkıldı');toast('Rota dışı uyarısı gönderildi');msjGonder(txt,'')}}
   else if(r.off<esik*0.6){if(s_.dis){s_.dis=false;msjGonder('✅ '+plaka+' saat '+hm(now)+' itibarıyla güzergaha geri döndü.','');soyle('Güzergaha geri dönüldü')}s_.t0=0}}
 
-const SURUM=123;
+const SURUM=124;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

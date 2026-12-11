@@ -85,6 +85,8 @@ body:has(.ov.open) .msjFab,body:has(.ov.open) .msjOnizle{display:none!important}
 .plBant[hidden]{display:none}.plBant span{flex:1}.plBant button{border:0;border-radius:9px;background:#2f7d52;color:#fff;font-weight:800;padding:9px 14px}
 .plEt{background:#13233f!important;color:#fff!important;border:1px solid #a46bff!important;font-weight:700;font-size:11px}
 .indS{display:flex!important;flex-direction:column;align-items:flex-start!important;text-align:left;width:100%;margin:0 0 8px;padding:12px!important}.indS b{font-size:15px}.indS span{font-size:12px;opacity:.75;font-weight:500;margin-top:2px}
+.dzSek{display:flex;gap:6px;margin:0 0 10px;background:rgba(255,255,255,.04);padding:4px;border-radius:12px}.dzSek button{flex:1;border:0;border-radius:9px;padding:9px 6px;background:transparent;color:#9fb4d0;font-weight:700;font-size:13px}.dzSek button.on{background:#1d6fd8;color:#fff}
+.yrS{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid rgba(255,255,255,.07);background:transparent;color:#e8eefb;padding:9px 6px;font-size:15px}.yrS span{font-size:12px;color:#8fa6c2;margin-top:2px}.yrS:active{background:rgba(29,111,216,.25)}.yrKutu{background:#0f1a2e;border:1px solid var(--ln);border-radius:12px;margin:4px 0 8px;max-height:46vh;overflow-y:auto}
 .msjAkis{max-height:50vh;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:6px 2px}
 .bal{max-width:84%;padding:8px 11px;border-radius:14px 14px 14px 4px;background:#1b2a44;color:#e8eefb;align-self:flex-start;font-size:15px;line-height:1.35;word-wrap:break-word;white-space:pre-wrap}
 .bal.ben{align-self:flex-end;background:#1d6fd8;border-radius:14px 14px 4px 14px}
@@ -330,7 +332,7 @@ body.komutan #bIzle{flex:0 0 auto!important;padding:0 14px!important}body.komuta
 .sheet.menu{background:linear-gradient(180deg,#0f1d38,#0a1428);color:#e6f1ff;border-top:1px solid var(--ln)}
 .mbas{display:flex;align-items:center;margin-bottom:12px}.mbas h2{flex:1;margin:0;color:#fff;font-size:17px;letter-spacing:.06em}
 .mx{border:0;background:rgba(255,255,255,.08);color:#cfe3ff;width:34px;height:34px;border-radius:50%;font-size:15px}
-.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mgb{margin:14px 2px 8px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#7f95ad;font-weight:800}.mgb:first-of-type{margin-top:4px}
 .mt{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;border:1px solid var(--ln);background:rgba(34,211,238,.06);color:#e6f1ff;border-radius:14px;padding:12px;font-size:14px;font-weight:700;min-height:78px}
 .mt svg{color:var(--cy)}.mt:active{transform:scale(.97)}.mt:disabled{opacity:.6}
 .gel{margin-top:14px;border-top:1px solid var(--ln);padding-top:6px}.gel summary{color:#8fa3c4;font-size:13px;padding:6px 0}
@@ -487,13 +489,13 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
       <div class="gyan"><div><span class="gl">KALAN YOL</span><b id="kKalan">–</b></div><div><span class="gl">HIZ</span><b id="kHiz">–</b></div></div>
       <svg width="0" height="0" style="position:absolute" aria-hidden="true"><path id="kHalka"/><path id="kHizYay"/><line id="kIbre"/></svg>
     </div>
-    <div id="kmt" class="kmt" hidden><div class="kb"><span class="kc"></span>KOMUTAN EKRANI · CANLI İZLEME</div><div id="kmtSon"></div><div id="kmtMadde"></div><div class="kmtMsj"><button id="bMesaj">✉ Konvoya mesaj gönder</button><span id="kmtCevap"></span></div></div>
+    <div id="kmt" class="kmt" hidden><div class="kb"><span class="kc"></span>KOMUTAN EKRANI · CANLI İZLEME</div><div id="kmtSon"></div><div id="kmtMadde"></div><div class="kmtMsj" hidden><button id="bMesaj">✉ Konvoya mesaj gönder</button><span id="kmtCevap"></span></div></div>
     <div id="yolBilgi" class="yolBilgi"></div>
     <div id="hava" class="hava">Hava durumu alınıyor…</div>
     <button id="bNokta" class="nokBtn" hidden></button>
     <button id="bMolaVer" class="molaVer" hidden>☕ Mola ver</button>
     <button id="bBildirim" class="bildBtn" hidden><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Bildirimleri Aç</span></button>
-    <div id="msjSerit" class="msjSerit"><div class="msb"><span>✉ MESAJLAR <em id="msjYeni" style="font-style:normal;background:#e0453a;color:#fff;border-radius:8px;padding:1px 6px;margin-left:4px;letter-spacing:0" hidden></em></span><button id="msjYazHizli">Mesaj yaz</button></div><div id="msjSon" class="msjSon"><div class="msjBos" style="padding:6px">Henüz mesaj yok</div></div></div>
+    <div id="msjSerit" class="msjSerit" hidden><div class="msb"><span>✉ MESAJLAR <em id="msjYeni" style="font-style:normal;background:#e0453a;color:#fff;border-radius:8px;padding:1px 6px;margin-left:4px;letter-spacing:0" hidden></em></span><button id="msjYazHizli">Mesaj yaz</button></div><div id="msjSon" class="msjSon"><div class="msjBos" style="padding:6px">Henüz mesaj yok</div></div></div>
     <div class="btns">
       <button id="bStart"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg><span>İntikali Başlat</span></button>
       <button id="bNot"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12h8M9 16h8M9 8h4" stroke="currentColor" stroke-width="2"/></svg><span>Bilgi Notu</span><i></i></button>
@@ -506,23 +508,30 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 
 <div class="ov" id="ovMenu"><div class="sheet menu">
   <div class="mbas"><h2>Menü</h2><button class="mx" id="mKapat" aria-label="Kapat">✕</button></div>
+  <h3 class="mgb">Harita</h3>
   <div class="mgrid">
     <button class="mt" id="bFit" data-k="1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Tüm güzergah</span></button>
     <button class="mt" id="bFollow"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Otobüsü takip: Açık</span></button>
     <button class="mt" id="bGG"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Gece görüşü: Otomatik</span></button>
     <button class="mt" id="bIndir"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Haritayı çevrimdışı indir</span></button>
-    <button class="mt" id="bAyar" data-k="1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 13h8M9 17h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Bilgi notu ayarları</span></button>
-    
     <button class="mt" id="bRadarYenile"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="7" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 10l4-2v8l-4-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Radar ve ışıkları yenile</span></button>
-    <button class="mt" id="bPlan"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 3v15M15 6v15" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Rota ve araç planla</span></button>
-    <button class="mt" id="bDuzenle"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Güzergahı düzenle</span></button>
-    <button class="mt" id="bSurukle"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Durak sürükle: Kapalı</span></button>
+  </div>
+  <h3 class="mgb">Güzergah ve intikal</h3>
+  <div class="mgrid">
+    <button class="mt" id="bDuzenle"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Güzergah ve araçlar</span></button>
     <button class="mt" id="bRapor"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 17v-4M12 17v-7M15 17v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>İntikal raporu (PDF)</span></button>
+    <button class="mt" id="bAyar" data-k="1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 13h8M9 17h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Bilgi notu ayarları</span></button>
     <button class="mt" id="bSes"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 9h4l5-4v14l-5-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Sesli uyarı: Açık</span></button>
-    <button class="mt" id="bIzci"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 10l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Arka plan takibi (kurulum)</span></button>
-    <button class="mt" id="bIzl"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.8.7 3 2.4 3.5 5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>İzleyenler ve mesajlar</span></button>
+  </div>
+  <h3 class="mgb">Hesap ve bağlantı</h3>
+  <div class="mgrid">
+    <button class="mt" id="bIzl"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.8.7 3 2.4 3.5 5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Hesap ve izleyenler</span></button>
+    <button class="mt" id="bIzci"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 10l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Arka plan takibi</span></button>
     <button class="mt" id="bGuncel"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Güncelle</span></button>
   </div>
+  <div hidden>    <button class="mt" id="bPlan" hidden><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 3v15M15 6v15" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Rota ve araç planla</span></button>
+    <button class="mt" id="bSurukle" hidden><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Durak sürükle: Kapalı</span></button>
+</div>
   <details class="gel"><summary>Gelişmiş</summary>
     <label class="sm"><input type="checkbox" id="simOn"> Deneme modu (konum yerine kaydırıcı)</label>
     <input type="range" id="sim" min="0" max="1000" value="0" disabled>
@@ -532,7 +541,9 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   <p class="small" id="surumYazi" style="text-align:center"></p>
 </div></div>
 <div class="ov" id="ovDz"><div class="sheet menu"><div class="mbas"><h2>Güzergahı Düzenle</h2><button class="mx" id="mKapatDz" aria-label="Kapat">✕</button></div>
-  <div class="dzAraS"><input id="dzAra" placeholder="Yer ara: örn. Aksaray, Pozantı" autocomplete="off"><button id="dzAraB">Ara</button></div>
+  <div class="dzSek"><button class="on">Bugünkü güzergah</button><button id="dzPlanB">Planlar ve araçlar (dönüş/sonraki)</button></div>
+  <div class="dzAraS"><input id="dzAra" placeholder="🔍 Durak ekle: il, ilçe, köy, mahalle, tesis…" autocomplete="off" enterkeyhint="search"><button id="dzAraB">Ara</button></div>
+  <button class="mbtn sec" id="dzSurB" style="width:100%;margin:6px 0">✋ Durakları haritada sürükle: Kapalı</button>
   <div id="dzSonuc"></div>
   <p class="small">Haritada bir yere basılı tutarak da durak ekleyebilirsiniz. Yeni durak güzergahta en uygun sıraya yerleşir; ▲▼ ile sırasını değiştirin. Kaydedince konvoy ve tüm komutanların ekranı güncellenir.</p>
   <div id="dzListe"></div>
@@ -552,8 +563,8 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   <div class="row" style="margin-top:12px"><button class="mbtn pri" id="hsGiris" style="background:#2f7d52">Giriş yap</button><button class="mbtn sec" id="hsKayit">Hesap oluştur</button></div>
   <p class="small" id="hsDur" style="font-weight:700;color:#c9a55a;min-height:18px"></p>
   <p class="small" style="opacity:.7">Şifre unutulursa geri alınamaz; aynı adla ikinci hesap açılamaz. Şifreniz sunucuya gönderilmez, yalnız ondan türetilen doğrulama bilgisi gider.</p></div></div>
-<div class="ov" id="ovPlan"><div class="sheet menu"><div class="mbas"><h2>Rota ve Araç Planlayıcı</h2><button class="mx" id="plKapat" aria-label="Kapat">✕</button></div>
-  <p class="small" style="margin-top:0">Dönüş ve sonraki intikaller için güzergah ve araç planı. Kaydedilen planı kurulum linkine sahip tüm hesaplar görür; bugünkü intikal siz "Uygula" demedikçe değişmez.</p><div id="plIc"></div></div></div>
+<div class="ov" id="ovPlan"><div class="sheet menu"><div class="mbas"><h2>Planlar ve Araçlar</h2><button class="mx" id="plKapat" aria-label="Kapat">✕</button></div>
+  <div class="dzSek"><button id="plGeriDz">Bugünkü güzergah</button><button class="on">Planlar ve araçlar (dönüş/sonraki)</button></div><p class="small" style="margin-top:0">Dönüş ve sonraki intikaller için güzergah ve araç planı. Kaydedilen planı kurulum linkine sahip tüm hesaplar görür; bugünkü intikal siz "Uygula" demedikçe değişmez.</p><div id="plIc"></div></div></div>
 <div id="plBant" class="plBant" hidden><span id="plBantT"></span><button id="plBitir">Bitir</button></div>
 <div class="ov" id="ovIndir"><div class="sheet menu"><div class="mbas"><h2>Çevrimdışı Harita</h2><button class="mx" id="indKapat" aria-label="Kapat">✕</button></div>
   <p class="small" style="margin-top:0">İndirilen harita telefonda saklanır; çekmeyen yerlerde de uydu, yol ve gece haritası görünür.</p>
@@ -569,10 +580,10 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   <div class="hizli"><button data-h="Anlaşıldı">Anlaşıldı</button><button data-h="Tamam, devam ediyoruz">Devam ediyoruz</button><button data-h="Mola veriyoruz">Mola veriyoruz</button><button data-h="Bilgi notu gönderildi">Not gönderildi</button></div>
   <div style="margin-top:8px"><label class="small" for="msjKime" style="display:block;margin-bottom:4px">Kime:</label><select id="msjKime" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--ln);background:#121c30;color:#fff;font-size:15px"><option value="">👥 Herkes (link sahibi tüm hesaplar)</option></select></div>
   <div class="msjYaz"><textarea id="msjGir" rows="2" maxlength="300" placeholder="Mesaj yazın…"></textarea><button id="msjGonder">Gönder</button></div></div></div>
-<div class="ov" id="ovIzl"><div class="sheet menu"><div class="mbas"><h2>İzleyenler ve Mesajlar</h2><button class="mx" id="izlKapat" aria-label="Kapat">✕</button></div>
-  <p class="small">Konvoyu komutan ekranından izleyen ve mesaj gönderen hesaplar. Her hesap ilk açılışta adını yazar; ad ve cihaz kodu burada görünür.</p>
+<div class="ov" id="ovIzl"><div class="sheet menu"><div class="mbas"><h2>Hesap ve İzleyenler</h2><button class="mx" id="izlKapat" aria-label="Kapat">✕</button></div>
+  <p class="small">Bu kuruluma bağlı hesaplar ve son görülme zamanları. Mesajlar için haritadaki ✉ balonunu kullanın.</p>
   <h3 style="margin:10px 0 6px;font-size:14px">👁 İzleyen hesaplar</h3><div id="izlListe" class="small">Yükleniyor…</div>
-  <h3 style="margin:14px 0 6px;font-size:14px">✉️ Gelen mesajlar</h3><div id="msjListe" class="small"></div>
+  <div id="msjListe" hidden></div>
   <div class="row" style="margin-top:12px"><button class="mbtn sec" id="kimDegis">Hesap</button></div></div></div>
 <div class="ov" id="ovIzci"><div class="sheet menu"><div class="mbas"><h2>Arka Plan Takibi</h2><button class="mx" id="izKapat" aria-label="Kapat">✕</button></div>
   <p class="small" style="color:#cfd8e4;font-size:14px;line-height:1.5">Telefon kilitliyken de konumun gitmesi için ücretsiz <b>Traccar Client</b> uygulaması kullanılır. Bir kez kurulur, arka planda konumu bizim sunucuya gönderir; bu uygulama ve komutanlar oradan okur.</p>
@@ -1351,7 +1362,21 @@ function dzListe(){const P=DZ.taslak,N=P.length;$('dzListe').innerHTML=P.map((p,
 function dzAc(){DZ.taslak=PTS.map(p=>p.slice());DZ.taslak.forEach((p,i)=>p._id=i);dzListe();$('dzSonuc').innerHTML='';$('dzAra').value='';$('ovDz').classList.add('open');$('ovMenu').classList.remove('open')}
 function dzYer(P,ll){let bi=1,bm=1e15;for(let i=1;i<P.length;i++){const a=[+P[i-1][4],+P[i-1][5]],b=[+P[i][4],+P[i][5]];const m=hav(a,ll)+hav(ll,b)-hav(a,b);if(m<bm){bm=m;bi=i}}return bi}
 function dzEkleTaslak(ll,ad){const P=DZ.taslak,i=dzYer(P,ll);const yeni=['YKN','',ad||'Yeni nokta','',+ll[0].toFixed(5),+ll[1].toFixed(5),0];P.splice(i,0,yeni);dzKodla(P);dzListe();toast(ad+' eklendi ('+P[i][0]+')')}
-async function dzAraYap(){const q=$('dzAra').value.trim();if(q.length<2)return;$('dzSonuc').innerHTML='<p class="small">Aranıyor…</p>';
+const YER_TUR={city:'Şehir',town:'İlçe',village:'Köy',hamlet:'Mezra',suburb:'Mahalle',neighbourhood:'Mahalle',quarter:'Mahalle',isolated_dwelling:'Yerleşim',locality:'Mevki',county:'İlçe',state:'İl',province:'İl',district:'İlçe',municipality:'Belde',fuel:'Akaryakıt',services:'Dinlenme tesisi',rest_area:'Dinlenme alanı',military:'Askeri bölge',barracks:'Kışla',aerodrome:'Havalimanı',station:'İstasyon',bus_station:'Otogar',hospital:'Hastane',restaurant:'Lokanta',hotel:'Otel'};
+function yerEtiket(pr){const tur=YER_TUR[pr.osm_value]||YER_TUR[pr.type]||'';const ust=[pr.district&&pr.district!==pr.name?pr.district:'',pr.county&&pr.county!==pr.name?pr.county:'',pr.city&&pr.city!==pr.name&&pr.city!==pr.county?pr.city:'',pr.state&&pr.state!==pr.name?pr.state:''].filter(Boolean);
+  return (tur?tur+' · ':'')+[...new Set(ust)].join(', ')}
+function yerAra(inp,kutu,sec){let zm=null,son='';const ara=async(hemen)=>{const q=inp.value.trim();if(q.length<2){kutu.innerHTML='';return}if(q===son&&!hemen)return;son=q;
+    kutu.innerHTML='<div class="yrKutu"><p class="small" style="padding:8px">Aranıyor…</p></div>';let L_=[];
+    try{let c=null;try{c=map.getCenter()}catch(_){}const r=await fetch('https://photon.komoot.io/api/?limit=8&bbox=25.5,35.7,45.0,42.3&q='+encodeURIComponent(q)+(c?'&lat='+c.lat.toFixed(3)+'&lon='+c.lng.toFixed(3):''));const j=await r.json();
+      L_=(j.features||[]).map(f=>({ll:[f.geometry.coordinates[1],f.geometry.coordinates[0]],ad:f.properties.name||q,alt:yerEtiket(f.properties)}))}catch(_){}
+    if(!L_.length){try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=8&countrycodes=tr&accept-language=tr&q='+encodeURIComponent(q));const j=await r.json();
+      L_=j.map(x=>{const a=x.address||{};return {ll:[+x.lat,+x.lon],ad:x.name||x.display_name.split(',')[0],alt:(YER_TUR[x.addresstype]||YER_TUR[x.type]||'')+' · '+[a.town||a.county||a.city_district,a.province||a.state].filter(Boolean).join(', ')}})}catch(_){}}
+    if(inp.value.trim()!==q)return;
+    if(!L_.length){kutu.innerHTML='<div class="yrKutu"><p class="small" style="padding:8px">Sonuç yok. Farklı yazmayı deneyin.</p></div>';return}
+    kutu.innerHTML='<div class="yrKutu">'+L_.map((x,i)=>'<button class="yrS" data-i="'+i+'"><b>📍 '+esc(x.ad)+'</b><span>'+esc(x.alt.replace(/^ · /,''))+'</span></button>').join('')+'</div>';
+    kutu.querySelectorAll('.yrS').forEach(b=>b.onclick=()=>{const x=L_[+b.dataset.i];kutu.innerHTML='';inp.value='';son='';sec(x.ll,x.ad)})};
+  inp.oninput=()=>{clearTimeout(zm);zm=setTimeout(()=>ara(false),300)};inp.onkeydown=e=>{if(e.key==='Enter'){clearTimeout(zm);ara(true)}};return ()=>ara(true)}
+async function dzAraYap(){return DZ.ara&&DZ.ara();const q=$('dzAra').value.trim();if(q.length<2)return;$('dzSonuc').innerHTML='<p class="small">Aranıyor…</p>';
   try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=tr&accept-language=tr&q='+encodeURIComponent(q));const L_=await r.json();
     if(!L_.length){$('dzSonuc').innerHTML='<p class="small">Sonuç yok</p>';return}
     $('dzSonuc').innerHTML=L_.map((x,j)=>'<button class="dzR" data-j="'+j+'">'+esc(x.display_name.split(',').slice(0,3).join(','))+'</button>').join('');
@@ -1368,7 +1393,8 @@ async function dzKaydet(P,sec){sec=sec||{};P=P||DZ.taslak;const N0=PTS.length;co
   $('ovDz').classList.remove('open');$('durum').textContent='Güzergah yeniden çiziliyor…';
   ROUTE=await getRoute();RC.hat='';RC.ikon=[];RC.cizgi='';setupYon();render(true);havaGetir(true);KC.t=0;KC.d=null;OSM.ham=null;OSM.y=null;osmGetir(false);
   yayinla(true);if(!sec.uzak){gzGonder();toast('Güzergah güncellendi: '+PTS.length+' nokta · tüm telefonlara gönderildi')}}
-$('mKapatDz').onclick=()=>$('ovDz').classList.remove('open');$('dzAraB').onclick=dzAraYap;$('dzAra').addEventListener('keydown',e=>{if(e.key==='Enter')dzAraYap()});
+$('mKapatDz').onclick=()=>$('ovDz').classList.remove('open');DZ.ara=yerAra($('dzAra'),$('dzSonuc'),(ll,ad)=>{dzEkleTaslak(ll,ad);try{map.setView(ll,Math.max(map.getZoom(),9))}catch(_){}});$('dzAraB').onclick=()=>DZ.ara();
+$('dzPlanB').onclick=()=>{$('ovDz').classList.remove('open');plAc()};$('dzSurB').onclick=()=>{$('bSurukle').click();$('dzSurB').textContent='✋ Durakları haritada sürükle: '+(dzSurukle?'Açık':'Kapalı');$('ovDz').classList.remove('open')};
 $('dzKaydet').onclick=()=>dzKaydet();$('bDuzenle').onclick=dzAc;
 // haritada basılı tut → durak ekle
 map.on('contextmenu',async e=>{const ll=[e.latlng.lat,e.latlng.lng];if(!await onay('Buraya durak ekle','Bu konum güzergaha yeni kontrol noktası olarak eklensin mi?'))return;
@@ -1530,7 +1556,7 @@ function fabOnizle(m){const f=$('msjFab'),o=$('msjOnizle');if(!f||f.hidden||!o)r
   const sol=r.left>innerWidth/2;o.style.top=Math.max(8,r.top+4)+'px';if(sol){o.style.right=(innerWidth-r.left+8)+'px';o.style.left='auto'}else{o.style.left=(r.right+8)+'px';o.style.right='auto'}
   o.onclick=()=>{o.hidden=true;msjAc()};clearTimeout(fabOnizle.t);fabOnizle.t=setTimeout(()=>o.hidden=true,8000)}
 setTimeout(fabKur,1500);setInterval(()=>{const f=$('msjFab');if(f&&f.dataset.kuruldu)f.hidden=!(CFG&&CFG.c)},5000);
-function msjAcil(m){fabOnizle(m);CS.msjGoster=m.id;CS.msjKaynak='yeni';$('msjTxt').textContent=m.txt;CS.msjGon=m.ozel&&m.kim?m.kim.c:null;$('msjSaat').textContent=(m.ozel?'🔒 Özel – ':'')+(m.rol==='k'?'Komutan mesajı':'Konvoydan mesaj')+' · saat '+hm(m.t);$('msjKim').textContent='Gönderen: '+kimYaz(m.kim);$('msjKutu').classList.add('open');
+function msjAcil(m){fabOnizle(m);CS.msjGoster=m.id;CS.msjKaynak='yeni';if(true){try{navigator.vibrate&&navigator.vibrate([300,100,300])}catch(e){}soyle((m.rol==='k'?'Komutan mesajı':'Konvoydan mesaj')+(m.kim&&m.kim.ad?', '+m.kim.ad:'')+'. '+m.txt);return}$('msjTxt').textContent=m.txt;CS.msjGon=m.ozel&&m.kim?m.kim.c:null;$('msjSaat').textContent=(m.ozel?'🔒 Özel – ':'')+(m.rol==='k'?'Komutan mesajı':'Konvoydan mesaj')+' · saat '+hm(m.t);$('msjKim').textContent='Gönderen: '+kimYaz(m.kim);$('msjKutu').classList.add('open');
   try{navigator.vibrate&&navigator.vibrate([300,100,300,100,300])}catch(e){}soyle((m.rol==='k'?'Komutan mesajı':'Konvoydan mesaj')+(m.kim&&m.kim.ad?', '+m.kim.ad:'')+'. '+m.txt)}
 function msjCiz(){const el=$('msjAkis'),benC=kimBilgi().c,alt=el.scrollHeight-el.scrollTop-el.clientHeight<60;
   if(!MS.L.length){el.innerHTML='<div class="msjBos">Henüz mesaj yok. Aşağıdan ilk mesajı yazabilirsiniz.</div>';return}
@@ -1571,7 +1597,7 @@ async function mesajDurum(){const id=store.get('it_msjSon');if(!id)return;const 
   el.textContent=a&&a.id===id?'Konvoy cevabı: '+a.cvp+' (saat '+hm(a.t)+')':'Mesaj gönderildi, cevap bekleniyor…'}
 async function mesajCevap(cvp){const id=CS.msjGoster;{const M=store.get('it_msjLog')||[],x=M.find(z=>z.id===id);if(x){x.cvp=cvp;store.set('it_msjLog',M)}}$('msjKutu').classList.remove('open');store.set('it_msjOk',id);await satirYaz('a',{id,cvp,t:Date.now()});toast('Cevap gönderildi: '+cvp)}
 $('msjTamam').onclick=async()=>{$('msjKutu').classList.remove('open');if(CS.msjKaynak==='eski'){await mesajCevap('Anlaşıldı');msjGonder('Anlaşıldı')}else{if(CS.msjGon)await kisiYenile();await msjGonder('Anlaşıldı',CS.msjGon&&MS.kisi&&MS.kisi[CS.msjGon]?CS.msjGon:'');msjGorTum()}};$('msjSonra').onclick=()=>{if(CS.msjKaynak==='eski')store.set('it_msjOk',CS.msjGoster);msjAc(CS.msjGon||'');setTimeout(()=>$('msjGir').focus(),300)};
-$('msjSerit').onclick=msjAc;$('msjYazHizli').onclick=e=>{e.stopPropagation();msjAc();setTimeout(()=>$('msjGir').focus(),300)};$('msjKime').onchange=kimeYaz;$('bPlan').onclick=plAc;$('plKapat').onclick=()=>{$('ovPlan').classList.remove('open');if(!PL.ekle){PL.ak=null;plTemizle()}};$('plBitir').onclick=plHaritaBitir;$('msjTemiz').onclick=msjTemizle;$('msjKapat').onclick=()=>$('ovMsj').classList.remove('open');$('msjGonder').onclick=async()=>{const t=$('msjGir').value;if(await msjGonder(t))$('msjGir').value=''};document.querySelectorAll('#ovMsj .hizli button').forEach(b=>b.onclick=()=>msjGonder(b.dataset.h));
+$('msjSerit').onclick=msjAc;$('msjYazHizli').onclick=e=>{e.stopPropagation();msjAc();setTimeout(()=>$('msjGir').focus(),300)};$('msjKime').onchange=kimeYaz;$('bPlan').onclick=plAc;$('plGeriDz').onclick=()=>{$('ovPlan').classList.remove('open');PL.ak=null;plTemizle();dzAc()};$('plKapat').onclick=()=>{$('ovPlan').classList.remove('open');if(!PL.ekle){PL.ak=null;plTemizle()}};$('plBitir').onclick=plHaritaBitir;$('msjTemiz').onclick=msjTemizle;$('msjKapat').onclick=()=>$('ovMsj').classList.remove('open');$('msjGonder').onclick=async()=>{const t=$('msjGir').value;if(await msjGonder(t))$('msjGir').value=''};document.querySelectorAll('#ovMsj .hizli button').forEach(b=>b.onclick=()=>msjGonder(b.dataset.h));
 $('bMesaj').onclick=komutanMesaj;
 setInterval(()=>{if(!document.hidden)mesajKontrol()},15000);setTimeout(mesajKontrol,5000);
 // ===== İntikal raporu =====
@@ -1946,7 +1972,7 @@ function plDuzen(p){PL.ak=p;plCiz();plOnizle()}
 function plCiz(){const p=PL.ak,el=$('plIc'),t=plToplam(p);
   el.innerHTML='<label class="small">Plan adı</label><input id="plAd" class="plIn" value="'+esc(p.ad)+'">'+
    '<h3 class="plB">📍 Güzergah <span class="small" id="plKm"></span></h3>'+
-   '<div class="row" style="gap:6px"><input id="plAra" class="plIn" placeholder="Yer adı ara (örn. Pozantı)" style="flex:1"><button class="mbtn sec" id="plAraB" style="flex:0 0 auto;padding:0 14px">Ara</button></div><div id="plSonuc"></div>'+
+   '<div class="row" style="gap:6px"><input id="plAra" class="plIn" placeholder="🔍 Durak ekle: il, ilçe, köy, mahalle, tesis…" autocomplete="off" enterkeyhint="search" style="flex:1"><button class="mbtn sec" id="plAraB" style="flex:0 0 auto;padding:0 14px">Ara</button></div><div id="plSonuc"></div>'+
    '<button class="mbtn sec" id="plHarita" style="width:100%;margin:8px 0">🗺 Haritaya dokunarak nokta ekle</button>'+
    '<div id="plNok">'+(p.n.length?p.n.map((x,i)=>'<div class="dzS" data-i="'+i+'"><b class="dzK">'+(i===0?'YÇN':i===p.n.length-1?'YBN':'YKN-'+i)+'</b><input class="dzAd" value="'+esc(x.ad)+'"><button class="dzY" '+(i===0?'disabled':'')+'>▲</button><button class="dzA" '+(i===p.n.length-1?'disabled':'')+'>▼</button><button class="dzSil">✕</button></div>').join(''):'<p class="small">Henüz nokta yok. Başlangıçtan bitişe sırayla ekleyin.</p>')+'</div>'+
    '<h3 class="plB">🚌 Araçlar</h3><div id="plAr">'+p.a.map((a,i)=>'<div class="plA" data-i="'+i+'"><div class="plAb"><b>'+(i===0?'Konvoy Komutanı aracı':'Araç '+(i+1))+'</b><button class="dzSil" data-sil="1">✕</button></div>'+
@@ -1958,7 +1984,7 @@ function plCiz(){const p=PL.ak,el=$('plIc'),t=plToplam(p);
    '<div class="plTop"><b>Konvoy Beyanı</b><br>Sb. '+t.sb+' · Asb. '+t.asb+' · Uzm. Çvş. '+t.uzm+' · Söz. Er '+t.er+' · <b>Toplam: '+t.top+'</b></div>'+
    '<div class="row" style="gap:8px;margin-top:12px"><button class="mbtn pri" id="plKaydetB" style="background:#2f7d52">Kaydet</button><button class="mbtn sec" id="plGeriB">Listeye dön</button></div>';
   $('plAd').oninput=e=>p.ad=e.target.value;
-  $('plAraB').onclick=plAra;$('plAra').onkeydown=e=>{if(e.key==='Enter')plAra()};$('plHarita').onclick=plHaritaMod;
+  PL.araF=yerAra($('plAra'),$('plSonuc'),(ll,ad)=>plNoktaEkle(ll,ad));$('plAraB').onclick=()=>PL.araF();$('plHarita').onclick=plHaritaMod;
   $('plNok').querySelectorAll('.dzS').forEach(d=>{const i=+d.dataset.i;d.querySelector('.dzAd').oninput=e=>p.n[i].ad=e.target.value;
     d.querySelector('.dzY').onclick=()=>{if(i>0){[p.n[i-1],p.n[i]]=[p.n[i],p.n[i-1]];plCiz();plOnizle()}};
     d.querySelector('.dzA').onclick=()=>{if(i<p.n.length-1){[p.n[i+1],p.n[i]]=[p.n[i],p.n[i+1]];plCiz();plOnizle()}};
@@ -1971,7 +1997,7 @@ function plCiz(){const p=PL.ak,el=$('plIc'),t=plToplam(p);
   $('plKaydetB').onclick=async()=>{if(!kimSor(false)){toast('Kaydetmek için hesabınızla giriş yapın');return}if(p.n.length<2){toast('En az başlangıç ve bitiş noktası gerekli');return}
     $('plKaydetB').disabled=true;const ok=await plKaydet(p);$('plKaydetB').disabled=false;toast(ok?'Plan kaydedildi · tüm hesaplar görebilir':'Kaydedilemedi, bağlantıyı kontrol edin')};
   $('plGeriB').onclick=()=>{PL.ak=null;plTemizle();plListe()}}
-async function plAra(){const q=$('plAra').value.trim();if(q.length<2)return;$('plSonuc').innerHTML='<p class="small">Aranıyor…</p>';
+async function plAra(){if(PL.araF)return PL.araF();const q=$('plAra').value.trim();if(q.length<2)return;$('plSonuc').innerHTML='<p class="small">Aranıyor…</p>';
   try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=tr&accept-language=tr&q='+encodeURIComponent(q));const L_=await r.json();
     if(!L_.length){$('plSonuc').innerHTML='<p class="small">Sonuç yok</p>';return}
     $('plSonuc').innerHTML=L_.map((x,j)=>'<button class="dzR" data-j="'+j+'">'+esc(x.display_name.split(',').slice(0,3).join(','))+'</button>').join('');
@@ -2034,7 +2060,7 @@ async function trIndir(detay){if(IND.calisiyor){toast('İndirme zaten sürüyor'
   if(IND.dur){toast('İndirme durduruldu; tekrar basınca kaldığı yerden devam eder');return}
   store.set('it_trIndir',{t:Date.now(),detay:!!detay});toast(hata>urls.length*0.1?'Bazı parçalar inmedi ('+hata+'). Bağlantı varken tekrar basın, eksikler tamamlanır.':'Tüm Türkiye haritası indirildi ('+Math.round((Date.now()-t0)/60000)+' dk)')}
 
-const SURUM=108;
+const SURUM=109;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

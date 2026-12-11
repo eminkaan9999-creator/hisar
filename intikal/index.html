@@ -2030,6 +2030,13 @@ setInterval(odKontrol,15000);
 setTimeout(async()=>{try{if(store.get('it_ybnTM170'))return;const n=PTS.length-1;if(n<1)return;store.set('it_ybnTM170',1);const L=[38.929817,33.560856];
   if(hav([+PTS[n][4],+PTS[n][5]],L)<50&&/Tatbikat/.test(String(PTS[n][2])))return;
   const P=PTS.map((p,k)=>{const q=p.slice();q._id=k;return q});P[n][4]=L[0];P[n][5]=L[1];P[n][2]='K.K. Tatbikat Merkezi Komutanlığı';P[n]._yeniKonum=1;await dzKaydet(P);toast('YBN: K.K. Tatbikat Merkezi Komutanlığı işaretlendi')}catch(_){}},6000);
+// Son kısım kesin: ... YKN-7 Niğde → YKN-8 Poligon → YBN K.K. Tatbikat Merkezi Komutanlığı (aradaki fazla noktalar silinir) – bir kez
+setTimeout(async()=>{try{if(store.get('it_son172'))return;const m=PTS.findIndex(p=>/niğde|nigde/i.test(String(p[2])));if(m<0)return;store.set('it_son172',1);
+  const A=PTS.map((p,k)=>{const q=p.slice();q._id=k;return q});const po=A.slice(m+1).find(p=>/poligon/i.test(String(p[2])));
+  const son=A[A.length-1];const L=[38.929817,33.560856];son[4]=L[0];son[5]=L[1];son[2]='K.K. Tatbikat Merkezi Komutanlığı';son._yeniKonum=1;
+  const P=A.slice(0,m+1);if(po){po[2]='Poligon';P.push(po)}P.push(son);
+  const ayni=P.length===PTS.length&&P.every((p,k)=>p._id===k&&p[2]===PTS[k][2])&&hav([+PTS[PTS.length-1][4],+PTS[PTS.length-1][5]],L)<50;if(ayni)return;
+  dzKodla(P);await dzKaydet(P);toast('Güzergah: YKN-8 Poligon → YBN Tatbikat Merkezi')}catch(_){}},15000);
 // YKN-8 adı "Poligon" (adın içine kod yazılmışsa temizlenir) – bir kez
 setTimeout(async()=>{try{if(store.get('it_poligonAd171'))return;const i=PTS.findIndex(p=>/poligon/i.test(String(p[2])));store.set('it_poligonAd171',1);if(i<0)return;
   if(String(PTS[i][2])==='Poligon')return;const P=PTS.map((p,k)=>{const q=p.slice();q._id=k;return q});P[i][2]='Poligon';await dzKaydet(P)}catch(_){}},12000);
@@ -3225,7 +3232,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=171;
+const SURUM=172;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

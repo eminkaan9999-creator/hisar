@@ -1963,6 +1963,8 @@ function yolMola(){return EV.find(e=>e.t==='mx'&&!e.bit)}
 async function yolaTasi(oto){const h=noktaHedef();if(!h||!lastFix)return;const pi=ORD[h.k],o=[+PTS[pi][4],+PTS[pi][5]];let ll=null;
   try{const b=R[R.length-1];const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+lastFix[1]+','+lastFix[0]+';'+b[1]+','+b[0]+'?overview=full&geometries=geojson');const j=await r.json();
     const g=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);let bd=1e12;g.forEach(q=>{const d=hav(q,o);if(d<bd){bd=d;ll=q}})}catch(_){}
+  if(oto&&ll&&hav(ll,lastFix)<4000&&hav(ll,o)>=1500){const now=Date.now();for(let x=1;x<h.k;x++)if(!gecilen.has(x)){gecilen.add(x);logEv(x,'gec',now)}gecilen.add(h.k);logEv(h.k,'gec',now);prog=Math.max(prog,WPD[h.k]+YAKIN+1);saveProg();setTimeout(()=>yayinla(true),300);render(false);noktaDugme();
+    toast('✅ '+kod(h.k)+' '+ad(h.k)+' hizası geçildi, saat '+hm(now)+' olarak yazıldı');soyle(ad(h.k)+' hizası geçildi.');return}
   if(!ll&&KC.geo&&KC.geo.length){let bd=1e12;KC.geo.forEach(q=>{const d=hav(q,o);if(d<bd){bd=d;ll=q}})}
   if(!ll){if(!oto)toast('Yol bilgisi alınamadı, biraz sonra tekrar deneyin');return}
   const km=Math.round(hav(ll,o)/1000);
@@ -3163,7 +3165,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=153;
+const SURUM=154;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

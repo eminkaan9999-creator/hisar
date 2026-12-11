@@ -324,7 +324,8 @@ function setupYon(){
   map.getContainer().classList.toggle('uzak',map.getZoom()<9);
   $('yG').classList.toggle('on',yon==='G');$('yD').classList.toggle('on',yon==='D');
   $('sim').max=Math.round(CUM[CUM.length-1]/100);
-  $('rInfo').textContent='Güzergah: '+km(CUM[CUM.length-1])+(ROUTE.src==='düz'?' (yol verisi alınamadı, noktalar düz çizgiyle birleştirildi)':ROUTE.src==='kısmi'?' (bazı bölümler düz çizgiyle)':' (karayolu güzergahı)');
+  const bacak=WPD.slice(1).map((d,i)=>kod(i)+'→'+kod(i+1)+' '+km(d-WPD[i])).join(' · ');
+  $('rInfo').textContent='Güzergah: '+km(CUM[CUM.length-1])+' — '+bacak+(ROUTE.src==='düz'?' (yol verisi alınamadı, noktalar düz çizgiyle birleştirildi)':ROUTE.src==='kısmi'?' (bazı bölümler düz çizgiyle)':' (karayolu güzergahı)');
   if(map.hasLayer(bus))map.removeLayer(bus);
   RC.cizgi='';RC.ikon=[];RC.hat='';lyCase.setLatLngs(R);
   render('hepsi');
@@ -662,7 +663,7 @@ function render(fit){
   $('durum').textContent=d;$('alt').textContent=a;
   $('kSonraki').textContent=n>=0&&!bitti?km(Math.max(0,WPD[n]-prog)):'–';
   $('kKalan').textContent=km(total-prog);
-  $('kHiz').textContent=speed!=null?Math.round(speed*3.6)+' km/s':'–';
+  $('kHiz').textContent=speed!=null?Math.round(speed*3.6)+' km/sa':'–';
 }
 function dtgZaman(t){const m=/^(\d\d)(\d\d)(\d\d)\s*C\s*(\S+)\s*(\d\d)/.exec((t||'').trim());if(!m)return null;const ay=AY.indexOf(m[4].toLocaleUpperCase('tr-TR'));if(ay<0)return null;
   return new Date(2000+ +m[5],ay,+m[1],+m[2],+m[3]).getTime()}
@@ -752,7 +753,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=28;
+const SURUM=29;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

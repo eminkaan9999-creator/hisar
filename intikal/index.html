@@ -471,7 +471,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 <div class="ov" id="ovNot"><div class="sheet">
   <h2>Bilgi Notu</h2>
   <div class="notSek" id="notSek" hidden></div>
-  <div class="tnSat"><span>Sıradaki not:</span><b id="tnYaz"></b><button id="tnEksi" aria-label="Azalt">−</button><button id="tnArti" aria-label="Artır">+</button></div>
+  <div class="tnSat"><span>Not:</span><b id="tnYaz"></b><button id="tnEksi" aria-label="Azalt">−</button><button id="tnArti" aria-label="Artır">+</button></div>
   <img id="notImg" alt="Anlık intikal durumu" style="width:100%;border-radius:10px;border:1px solid #dde;margin-bottom:10px;display:block">
   <div class="row" style="margin-top:0"><button class="mbtn pri" id="nPaylas" style="font-size:17px;min-height:54px">1 · Bilgi Notunu Gönder</button></div>
   <p class="small" id="nAdim" style="text-align:center;margin:6px 0 0">Önce yazı gider, sonra aynı kişiye görseli gönderirsiniz. Böylece satırlar bozulmaz.</p>
@@ -700,8 +700,8 @@ function logEv(k,t,ts,yk){
   bildirimGonder(t==='var'?kod(k)+' saat '+z+' giriş yapıldı. İntikal tamamlandı.':kod(k)+' saat '+z+' geçildi.',t==='var'?5:4);
 }
 function N(){const n=(CFG&&CFG.n)||{};return n}
-function tnAl(){const v=store.get('it_tn_'+yon);return v==null?(yon==='G'?4:0):v}
-function tnAyar(v){store.set('it_tn_'+yon,Math.max(0,v));notYaz()}
+function tnAl(){const v=store.get('it_tn2_'+yon);return v==null?(yon==='G'?3:0):v}
+function tnAyar(v){store.set('it_tn2_'+yon,Math.max(0,v));notYaz()}
 function siraliIT(){return IT.slice().sort((a,b)=>a.ts-b.ts)}
 function notMetni(){
   maddeTazele();
@@ -1360,7 +1360,7 @@ $('nPaylas').onclick=async()=>{
   if(nAdim===1){const t=aktifMetin();try{await navigator.clipboard.writeText(t)}catch(e){}
     if(navigator.share){try{await navigator.share({text:t})}catch(e){if(e.name==='AbortError')return}}else{toast('Kopyalandı')}
     if(CS.notTur!=='mola'){CS.tnGonderildi=true}nAdimAyar(2);toast('Şimdi görseli gönderin');}
-  else{await sadeceGorsel();nAdimAyar(1);if(CS.tnGonderildi){CS.tnGonderildi=false;tnAyar(tnAl()+1)}}
+  else{await sadeceGorsel();nAdimAyar(1);CS.tnGonderildi=false;}
 };
 $('nKapat').onclick=()=>$('ovNot').classList.remove('open');
 $('mEkle').onclick=()=>{IT.push({id:'m'+Date.now(),ts:Date.now(),txt:'Saat '+saatEk(Date.now())+' '});saveProg();mCiz();const ts=$('mList').querySelectorAll('textarea');const t=ts[ts.length-1];if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}};
@@ -1380,7 +1380,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=73;
+const SURUM=74;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

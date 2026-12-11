@@ -915,9 +915,11 @@ function sayac(el,hedef,birim,ond){if(!el)return;const eski=parseFloat(el.datase
   if(!isFinite(eski)||Math.abs(eski-hedef)<.05||document.hidden){el.textContent=hedef.toFixed(ond||0)+birim;return}
   const t0=performance.now(),sure=700;const ad=()=>{const r=Math.min(1,(performance.now()-t0)/sure),e=1-Math.pow(1-r,3);el.textContent=(eski+(hedef-eski)*e).toFixed(ond||0)+birim;if(r<1&&el.dataset.v==hedef)requestAnimationFrame(ad)};requestAnimationFrame(ad)}
 function kmSay(m){return m<10000?[Math.round(m/100)/10,1]:[Math.round(m/1000),0]}
-function ortHiz(){const t0=dtgZaman(yon==='G'?N().tG:N().tD),now=Date.now();
-  if(t0&&now>t0+20*60000&&prog>5000){const v=prog/((now-t0)/1000);if(v>8&&v<30)return v}
-  return speed!=null&&speed>8?speed:19.4}
+function molaSuresi(t0,now){let m=0;EV.forEach(e=>{if(e.t==='mx'&&e.ts>=t0){m+=Math.max(0,(e.bit||now)-e.ts)}});return m}
+function ortHiz(){const now=Date.now();const ev0=EV.find(e=>e.k===0&&e.t==='gec');const t0=dtgZaman(yon==='G'?N().tG:N().tD)||(ev0&&ev0.ts);
+  let genel=null;if(t0&&now>t0+20*60000&&prog>5000){const sur=(now-t0-molaSuresi(t0,now))/1000;if(sur>600){const v=prog/sur;if(v>6&&v<33)genel=v}}
+  let son=null;const Z=CS.hizIz||[];if(Z.length>1){const a=Z[0],b=Z[Z.length-1];if(b.t-a.t>8*60000){const v=(b.p-a.p)/((b.t-a.t)/1000);if(v>6&&v<33)son=v}}
+  if(genel&&son)return son*.6+genel*.4;return son||genel||(speed!=null&&speed>8?speed:19.4)}
 function eta(k){const v=ortHiz();return Date.now()+Math.max(0,WPD[k]-prog)/v*1000}
 function gostergeYaz(n,bitti,total){
   if(n>=0&&!bitti){const [v,o]=kmSay(Math.max(0,WPD[n]-prog));sayac($('kSonraki'),v,' km',o);const p0=WPD[n-1]||0,bl=WPD[n]-p0;$('kBacak').style.width=(bl>0?Math.min(100,Math.max(0,(prog-p0)/bl*100)):0).toFixed(1)+'%'}
@@ -1172,6 +1174,8 @@ function onFix(p){
     }else prog=Math.max(prog,r.d);
   }
   ILK=false;
+  if(!molada&&!offRoute){const Z=CS.hizIz=CS.hizIz||[];Z.push({t:lastFixT||Date.now(),p:prog});while(Z.length>2&&Z[Z.length-1].t-Z[0].t>30*60000)Z.shift()}
+  if(molada)CS.hizIz=[];
   updateFromProg();if(!offRoute){CS.onceki={p:prog,t:lastFixT||Date.now()};store.set('it_son_'+yon,CS.onceki)}render(false);yayinla(false);
 }
 function onErr(e){$('gps').className='dot off';toast(e.code===1?'Konum izni yok: Ayarlar > Gizlilik > Konum Servisleri > Safari':'Konum alınamadı, tekrar deneniyor')}
@@ -1245,7 +1249,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=62;
+const SURUM=63;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

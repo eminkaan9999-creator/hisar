@@ -360,7 +360,7 @@ body.gg .bmk .ok path:nth-child(2){fill:#ff4040}
     <div id="yolBilgi" class="yolBilgi"></div>
     <div id="hava" class="hava">Hava durumu alınıyor…</div>
     <button id="bNokta" class="nokBtn" hidden></button>
-    <button id="bMolaVer" class="molaVer" hidden>☕ Yol üstü mola ver</button>
+    <button id="bMolaVer" class="molaVer" hidden>☕ Mola ver</button>
     <button id="bBildirim" class="bildBtn" hidden><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Bildirimleri Aç</span></button>
     <div class="btns">
       <button id="bStart"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg><span>İntikali Başlat</span></button>
@@ -681,7 +681,7 @@ function durumYazi(){
   if(c>=0)return [kod(c)+' '+ad(c),c===0?'Yürüyüş çıkış noktasında':'Noktaya ulaşıldı'];
   const lp=[...gecilen].sort((a,b)=>b-a)[0];
   if(lp==null)return ['Harekete hazır',''];
-  return [kod(lp)+' '+ad(lp),lp===0?'Hareket edildi':(mola(lp)?'Hareket edildi':'Geçildi')];
+  return [kod(lp)+' '+ad(lp),lp===0?'Hareket edildi':'Geçildi'];
 }
 let TILES=null,KARO=null;const tileCache={};
 function gorselCiz(){
@@ -750,7 +750,7 @@ function gorselCiz(){
   let Y=my+mh+80;const [d1,d2]=durumYazi();
   g.fillStyle=GR;g.shadowColor=GR;g.shadowBlur=16;g.beginPath();g.arc(66,Y-14,15,0,7);g.fill();g.shadowBlur=0;
   g.fillStyle='#fff';g.font='800 48px '+F;g.fillText(d1+(d2?' '+d2.toLocaleLowerCase('tr-TR'):''),104,Y);
-  g.fillStyle='#8fa3c4';g.font='600 32px '+F;g.fillText(n>=0&&total-prog>=YAKIN?'Sıradaki: '+kod(n)+' '+ad(n)+(mola(n)?' (mola/ikmal)':'')+' · Saat '+hm(now):'İntikal tamamlandı · Saat '+hm(now),104,Y+50);
+  g.fillStyle='#8fa3c4';g.font='600 32px '+F;g.fillText(n>=0&&total-prog>=YAKIN?'Sıradaki: '+kod(n)+' '+ad(n)+' · Saat '+hm(now):'İntikal tamamlandı · Saat '+hm(now),104,Y+50);
   // göstergeler
   Y+=96;const bw=(W-96-40)/3,bh=150;
   const hiz=speed!=null?Math.round(speed*3.6)+' km/sa':'–';
@@ -1053,18 +1053,18 @@ function noktaHedef(){for(let k=1;k<WPD.length;k++){if(gecilen.has(k))continue;r
 function molaBas(k){return EV.find(e=>e.k===k&&e.t==='mb')}
 function yolMola(){return EV.find(e=>e.t==='mx'&&!e.bit)}
 function noktaDugme(){const b=$('bNokta'),mv=$('bMolaVer');if(watchId==null){b.hidden=true;mv.hidden=true;return}
-  const ym=yolMola();if(ym){mv.hidden=true;b.hidden=false;b.classList.add('cik','mola');b.innerHTML='<span class="nb"><small>Yol üstü mola</small><strong>'+esc(yolMolaYer(ym))+'</strong></span><em>Mola bitti</em>';return}
+  const ym=yolMola();if(ym){mv.hidden=true;b.hidden=false;b.classList.add('cik','mola');b.innerHTML='<span class="nb"><small>Moladasınız</small><strong>'+esc(yolMolaYer(ym))+'</strong></span><em>Mola bitti</em>';return}
   const h=noktaHedef();if(!h){b.hidden=true;mv.hidden=true;return}
-  mv.hidden=!!(mola(h.k)&&molaBas(h.k));
-  const son=h.k===last(),ml=mola(h.k)&&!son,mb=ml&&molaBas(h.k);b.hidden=false;b.classList.add('cik');b.classList.toggle('mola',!!mb);
+  mv.hidden=false;
+  const son=h.k===last(),ml=false,mb=false;b.hidden=false;b.classList.remove('mola');b.classList.add('cik');b.classList.toggle('mola',!!mb);
   const ust=mb?'Moladasınız':ml?'Sıradaki mola noktası':'Sıradaki kontrol noktası';
   const dg=son?'Varıldı':mb?'Mola bitti':ml?'Mola başladı':'Geçildi';
   b.innerHTML='<span class="nb"><small>'+ust+'</small><strong>'+esc(kod(h.k)+' '+ad(h.k))+'</strong></span><em>'+dg+'</em>';}
 async function noktaBas(){const ym=yolMola();
   if(ym){const now=Date.now();if(!await onay('Mola bitişi','Mola bitişi ve hareket saati '+hm(now)+' olarak yazılsın mı?'))return;
-    ym.bit=now;saveProg();setTimeout(()=>yayinla(true),300);bildirimGonder('Yol üstü mola saat '+saatEk(now)+' tamamlandı, konvoy hareket etti.',4);
+    ym.bit=now;saveProg();setTimeout(()=>yayinla(true),300);bildirimGonder('Mola saat '+saatEk(now)+' tamamlandı, konvoy hareket etti.',4);
     CS.notTur='mola';CS.molaK='x'+ym.ts;$('bNot').classList.add('yeni');toast('Mola bilgi notu güncellendi');render(false);noktaDugme();return}
-  const h=noktaHedef();if(!h)return;const now=Date.now(),son=h.k===last(),ml=mola(h.k)&&!son,mb=ml&&molaBas(h.k);
+  const h=noktaHedef();if(!h)return;const now=Date.now(),son=h.k===last(),ml=false,mb=false;
   if(ml&&!mb){if(!await onay(kod(h.k)+' '+ad(h.k),'Mola başlangıcı saat '+hm(now)+' olarak yazılsın mı? Mola için ayrı bilgi notu hazırlanır.'))return}
   else if(!await onay(kod(h.k)+' '+ad(h.k),(son?'Varış':mb?'Mola bitişi ve hareket':'Geçiş')+' saati '+hm(now)+' olarak yazılsın mı?'))return;
   for(let x=1;x<h.k;x++)if(!gecilen.has(x)){gecilen.add(x);const g=gecisZamani(x,prog,now);logEv(x,'gec',g.ts,g.yk)}
@@ -1076,27 +1076,29 @@ async function noktaBas(){const ym=yolMola();
   else{gecilen.add(h.k);if(son)logEv(h.k,'var',now);else{logEv(h.k,'gec',now);prog=Math.max(prog,WPD[h.k]+YAKIN+1)}
     if(mb){CS.notTur='mola';CS.molaK=h.k;$('bNot').classList.add('yeni');toast('Mola bilgi notu güncellendi')}}
   maddeTazele();saveProg();render(false);noktaDugme();yayinla(true)}
-function yolMolaYer(e){const k=e.k;return (k>0?ad(k-1)+' – ':'')+ad(k)+' arası'}
+function yolMolaCumle(e){const y=yolMolaYer(e);return e.yer?y+' mevkiinde':y.replace(/arası$/,'arasında')}
+function yolMolaYer(e){if(e.yer)return e.yer;const k=e.k;return (k>0?ad(k-1)+' – ':'')+ad(k)+' arası'}
 async function yolMolaBaslat(){if(yolMola())return;const now=Date.now();let n=-1;for(let k=1;k<ORD.length;k++)if(!gecilen.has(k)){n=k;break}if(n<0)return;
-  if(!await onay('Yol üstü mola','Mola başlangıcı saat '+hm(now)+' olarak yazılsın mı? ('+ad(n-1)+' – '+ad(n)+' arası) Mola için ayrı bilgi notu hazırlanır.'))return;
-  const e={k:n,t:'mx',ts:now};if(lastFix)e.ll=lastFix.slice();EV.push(e);saveProg();setTimeout(()=>yayinla(true),300);
-  bildirimGonder('Konvoy saat '+saatEk(now)+' '+ad(n-1)+' – '+ad(n)+' arasında mola vermiştir.',4);
+  if(!await onay('Mola','Mola başlangıcı saat '+hm(now)+' olarak yazılsın mı? Mola için ayrı bilgi notu hazırlanır.'))return;
+  const e={k:n,t:'mx',ts:now};if(lastFix)e.ll=lastFix.slice();
+  {let yk=-1,yd=1e12;ORD.forEach((pi,k)=>{const d=Math.abs(WPD[k]-prog);if(d<yd){yd=d;yk=k}});if(yd<3000&&yk>=0){e.yer=kod(yk)+' ('+ad(yk)+(bir(yk)?' – '+bir(yk):'')+')'}}EV.push(e);saveProg();setTimeout(()=>yayinla(true),300);
+  bildirimGonder('Konvoy saat '+saatEk(now)+' '+yolMolaCumle(e)+' mola vermiştir.',4);
   CS.notTur='mola';CS.molaK='x'+now;$('bNot').classList.add('yeni');toast('Mola başladı. Bilgi notu hazır: Bilgi Notu → Mola');render(false);noktaDugme()}
 function molaListesi(){return EV.filter(e=>e.t==='mb'||e.t==='mx').sort((a,b)=>a.ts-b.ts)}
 function molaId(e){return e.t==='mx'?'x'+e.ts:e.k}
 function molaMetni(id){const n=N(),G=yon==='G';let mb,c,yer,k;
-  if(typeof id==='string'&&id[0]==='x'){mb=EV.find(e=>e.t==='mx'&&'x'+e.ts===id);if(!mb)return '';k=mb.k;c=mb.bit?{ts:mb.bit}:null;yer=ad(k-1)+' – '+ad(k)+' arası (yol üstü)'}
+  if(typeof id==='string'&&id[0]==='x'){mb=EV.find(e=>e.t==='mx'&&'x'+e.ts===id);if(!mb)return '';k=mb.k;c=mb.bit?{ts:mb.bit}:null;yer=yolMolaYer(mb)}
   else{k=id;mb=molaBas(k);if(!mb)return '';c=EV.find(e=>e.k===k&&e.t==='gec');yer=kod(k)+' ('+ad(k)+(bir(k)?' – '+bir(k):'')+')'}
-  let s='Komutanım,\n\nOLAY;\n'+((G?n.oG:n.oD)||'İntikal')+' – Mola ve İkmal\n\nOLAY YERİ;\n'+yer+'\n\nOLAY TARİHİ;\n'+dtg(mb.ts)+'\n\nOLAY ÖZETİ;\n1. Konvoy, '+(mb.t==='mx'?'ihtiyaç molası maksadıyla saat '+saatEk(mb.ts)+' '+yer+' mola vermiştir.':'mola ve ikmal maksadıyla saat '+saatEk(mb.ts)+' '+yer+' mola noktasına giriş yapmıştır.');
+  let s='Komutanım,\n\nOLAY;\n'+((G?n.oG:n.oD)||'İntikal')+' – Mola ve İkmal\n\nOLAY YERİ;\n'+yer+'\n\nOLAY TARİHİ;\n'+dtg(mb.ts)+'\n\nOLAY ÖZETİ;\n1. Konvoy, '+(mb.t==='mx'?'mola ve ikmal maksadıyla saat '+saatEk(mb.ts)+' '+yolMolaCumle(mb)+' mola vermiştir.':'mola ve ikmal maksadıyla saat '+saatEk(mb.ts)+' '+yer+' mola noktasına giriş yapmıştır.');
   if(c){const dk=Math.max(0,Math.round((c.ts-mb.ts)/60000)),sx=mb.t==='mx'?k:ORD.findIndex((pi,i)=>i>k&&!gecilen.has(i));
-    s+='\n\n'+(mb.t==='mx'?'2. Mola tamamlanmış olup':'2. Mola ve ikmal faaliyetleri tamamlanmış olup')+' konvoy saat '+saatEk(c.ts)+' '+(sx>0?kod(sx)+' ('+ad(sx)+') istikametine ':'')+'hareket etmiştir.'}
+    s+='\n\n'+(mb.t==='mx'?'2. Mola ve ikmal faaliyetleri tamamlanmış olup':'2. Mola ve ikmal faaliyetleri tamamlanmış olup')+' konvoy saat '+saatEk(c.ts)+' '+(sx>0?kod(sx)+' ('+ad(sx)+') istikametine ':'')+'hareket etmiştir.'}
   else s+='\n\n2. Personel ihtiyaç molası ve araç ikmal faaliyetleri devam etmektedir.';
   const blok=(b,v)=>{if(v&&v.trim())s+='\n\n'+b+';\n'+v.trim()};blok('Konvoy Beyanı',n.by);
   {const h=HAVA&&HAVA.l[0];s+='\n\nHava Durumu; '+(h?(WMO[h.c]||'–')+', '+Math.round(h.t)+'°C':'')+'\nYağış: '+(h?(h.kar>0?'Kar ('+h.kar.toFixed(1)+' cm)':h.y>0?h.y.toFixed(1)+' mm':'Yok'):'')+'\nGörüş Mesafesi: '+(h?gorusYaz(h.g):'')+'\nYol durumu: '+(h?yolDurumu(h):'')}
   blok('Konvoy Komutanı',n.kk||((n.k||'')+(n.tel?'\nTelefon: '+n.tel:'')));blok('Araç Komutanı',n.ak);return s+'\n\nArz ederim.'}
 function aktifMetin(){if(CS.notTur==='mola'){const L=molaListesi();if(L.length){const id=L.some(e=>molaId(e)===CS.molaK)?CS.molaK:molaId(L[L.length-1]);CS.molaK=id;return molaMetni(id)}CS.notTur='intikal'}return notMetni()}
 function notSekme(){const L=molaListesi(),el=$('notSek');if(!L.length){el.hidden=true;CS.notTur='intikal';return}el.hidden=false;
-  el.innerHTML='<button data-t="intikal" class="'+(CS.notTur!=='mola'?'on':'')+'">İntikal Notu</button>'+L.map(e=>'<button data-t="mola" data-k="'+molaId(e)+'" class="'+(CS.notTur==='mola'&&CS.molaK===molaId(e)?'on':'')+'">Mola · '+esc(e.t==='mx'?hm(e.ts)+' yol üstü':ad(e.k))+'</button>').join('');
+  el.innerHTML='<button data-t="intikal" class="'+(CS.notTur!=='mola'?'on':'')+'">İntikal Notu</button>'+L.map(e=>'<button data-t="mola" data-k="'+molaId(e)+'" class="'+(CS.notTur==='mola'&&CS.molaK===molaId(e)?'on':'')+'">Mola · '+esc(e.t==='mx'?hm(e.ts):ad(e.k))+'</button>').join('');
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>{CS.notTur=b.dataset.t;if(b.dataset.k)CS.molaK=/^\d+$/.test(b.dataset.k)?+b.dataset.k:b.dataset.k;nAdimAyar(1);notSekme();notYaz()})}
 // ---- İlerleme ----
 function updateFromProg(){
@@ -1135,7 +1137,7 @@ function render(fit){
   if(bitti)d='Bitiş noktasına ulaşıldı: '+kod(last())+' '+ad(last());
   else if(c>=0)d=kod(c)+' '+ad(c)+' – noktadayız';
   else{const lp=[...gecilen].sort((a,b)=>b-a)[0];d=lp!=null?kod(lp)+' '+ad(lp)+' geçildi':'Harekete hazır'}
-  let a='';if(n>=0&&!bitti)a='Sıradaki: '+kod(n)+' '+ad(n)+(mola(n)?' (mola/ikmal)':'');
+  let a='';if(n>=0&&!bitti)a='Sıradaki: '+kod(n)+' '+ad(n);
   if(offRoute)a='Güzergah dışındasınız';
 
   $('durum').textContent=d;$('alt').textContent=a;
@@ -1241,7 +1243,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=60;
+const SURUM=61;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

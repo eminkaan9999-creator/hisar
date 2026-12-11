@@ -1981,8 +1981,15 @@ setInterval(()=>{try{if(true||watchId==null||yolMola()){CS.disT=0;return}
   if(Date.now()-CS.disT>(yolDisi?30000:90000)&&CS.otoTasi!==anah&&!CS.tasiyor){CS.otoTasi=anah;CS.tasiyor=1;yolaTasi(true).finally(()=>{CS.tasiyor=0})}}catch(_){}},15000);
 
 // YKN-8 Kulu: emirdeki güzergahta (Kulu üzerinden dolanılarak atış alanına gidilir) – bu gece bir kez asıl yerine geri alınır
-setTimeout(()=>{try{if(Date.now()>Date.UTC(2026,11,12,6,0)||store.get('it_kuluGeri160'))return;const i=PTS.findIndex(p=>/kulu/i.test(String(p[2])));if(i<0)return;const K=[39.095,33.08];store.set('it_kuluGeri160',1);
-  if(hav([+PTS[i][4],+PTS[i][5]],K)>3000){const P=PTS.map((p,j)=>{const q=p.slice();q._id=j;return q});P[i][4]=K[0];P[i][5]=K[1];P[i]._yeniKonum=1;dzKaydet(P).then(()=>toast('YKN-8 Kulu güzergaha geri alındı'))}}catch(_){}},8000);
+setTimeout(async()=>{if(Date.now()>Date.UTC(2026,11,12,6,0))return;try{if(store.get('it_kuluGeri160'))throw 0;const i=PTS.findIndex(p=>/kulu/i.test(String(p[2])));if(i<0)throw 0;const K=[39.095,33.08];store.set('it_kuluGeri160',1);
+  if(hav([+PTS[i][4],+PTS[i][5]],K)>3000){const P=PTS.map((p,j)=>{const q=p.slice();q._id=j;return q});P[i][4]=K[0];P[i][5]=K[1];P[i]._yeniKonum=1;await dzKaydet(P);toast('YKN-8 Kulu güzergaha geri alındı')}}catch(_){}
+  // varış: Kara Kuvvetleri Tatbikat Merkezi Komutanlığı (Şereflikoçhisar) – açık adresten haritada bulunur
+  try{if(store.get('it_tmVaris160'))return;const j=PTS.findIndex(p=>/şereflikoç|sereflikoc/i.test(String(p[2])));if(j<0)return;const S0=[38.9394,33.5386];
+    for(const q of ['Kara Kuvvetleri Tatbikat Merkezi Komutanlığı Şereflikoçhisar','Şehit Yüzbaşı Ramiz Turan Kışlası','Tatbikat Merkezi, Şereflikoçhisar']){
+      const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=3&countrycodes=tr&accept-language=tr&q='+encodeURIComponent(q));const L_=await r.json();
+      const x=(L_||[]).map(z=>[+z.lat,+z.lon]).find(ll=>hav(ll,S0)<40000);
+      if(x){store.set('it_tmVaris160',1);if(hav([+PTS[j][4],+PTS[j][5]],x)<300)return;const P=PTS.map((p,k)=>{const q2=p.slice();q2._id=k;return q2});P[j][4]=+x[0].toFixed(5);P[j][5]=+x[1].toFixed(5);P[j]._yeniKonum=1;await dzKaydet(P);toast('Varış noktası: K.K. Tatbikat Merkezi Komutanlığı');return}}
+  }catch(_){}},8000);
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#bYolaTasi')){e.preventDefault();yolaTasi()}});
 function noktaDugme(){try{const yb=$('bYolaTasi'),h_=noktaHedef();if(yb)yb.hidden=!(watchId!=null&&offRoute&&h_&&h_.k!==last()&&!yolMola());if(yb&&h_)yb.textContent='📍 '+kod(h_.k)+' '+ad(h_.k)+' noktasını bulunduğumuz yola taşı'}catch(_){}const b=$('bNokta'),mv=$('bMolaVer');if(watchId==null){b.hidden=true;mv.hidden=true;return}
   const ym=yolMola();if(ym){mv.hidden=true;b.hidden=false;b.classList.add('cik','mola');b.innerHTML='<span class="nb"><small>Moladasınız</small><strong>'+esc(yolMolaYer(ym))+'</strong></span><em>Mola bitti</em>';return}
@@ -3172,7 +3179,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=160;
+const SURUM=161;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

@@ -633,9 +633,19 @@ let IT=[],SIL=[];
 let prog=0,gecilen=new Set(),EV=[],lastFix=null,lastFixT=null,watchId=null,follow=true,offRoute=false,speed=null,wake=null,actx=null;
 const sk=()=>'it_s_'+yon;
 function kodDuzelt(P){if(!P||P.length<3)return P;P[0][0]='YÇN';P[0][1]='YBN';P[P.length-1][0]='YBN';P[P.length-1][1]='YÇN';P.forEach((p,i)=>{if(i>0&&i<P.length-1){p[0]=String(p[0]).replace(/^Y(BN|ÇN)/,'YKN');p[1]=String(p[1]).replace(/^Y(BN|ÇN)/,'YKN')}});return P}
+// 11.12.2026 intikali: gönderilen Tamamlayıcı Not-3'teki maddeleri bir kez yerleştir
+function bugunNotDuzelt(){try{const d=new Date();if(yon!=='G'||d.getFullYear()!==2026||d.getMonth()!==11||d.getDate()!==11||store.get('it_vs2'))return;
+  const ts=(h,m)=>{const x=new Date();x.setHours(h,m,0,0);return x.getTime()};
+  const ek=[[12,45,'Saat 12.45’te Viranşehir çıkışında yemek ve ihtiyaç molası verilmiştir. İntikal devam ettiğinde bilgi verilecektir.'],[13,45,'Viranşehir mola sona ermiştir. Saat 13.45’te İntikale tekrar başlanmıştır.']];
+  IT=IT.filter(it=>!(/mola/i.test(it.txt)&&it.ts>=ts(12,0)&&it.ts<=ts(14,0)));
+  ek.forEach(([h,m,t],j)=>IT.push({id:'vs'+j,ts:ts(h,m),txt:t,key:'',el:1}));
+  EV.forEach(e=>{if(e.t==='mx'&&e.ts<ts(14,30))e.notta=1});
+  const k3=EV.find(e=>e.k===3&&e.t==='gec');if(k3){k3.ts=ts(11,32);delete k3.yk}const k2=EV.find(e=>e.k===2&&e.t==='gec');if(k2){k2.ts=ts(10,58);delete k2.yk}
+  const it3=IT.find(it=>it.key==='3gec');if(it3){it3.ts=ts(11,32);it3.el=0}const it2=IT.find(it=>it.key==='2gec');if(it2){it2.ts=ts(10,58);it2.el=0}
+  store.set('it_vs2',1);saveProg()}catch(e){}}
 function tohum(){const t=(CFG.i&&CFG.i[yon])||{};IT=(t.m||[]).map((m,j)=>({id:'t'+j,ts:m.ts,txt:m.txt}));SIL=(t.sil||[]).slice()}
 function loadProg(){const s=store.get(sk());if(!s){prog=0;gecilen=new Set();EV=[];tohum();return}prog=s.p||0;gecilen=new Set(s.g||[]);EV=s.e||[];
-  if(s.it){IT=s.it;SIL=s.sil||[]}else{tohum();EV.forEach(e=>itEkle(e))}}
+  if(s.it){IT=s.it;SIL=s.sil||[]}else{tohum();EV.forEach(e=>itEkle(e))}bugunNotDuzelt()}
 function saveProg(){store.set(sk(),{p:prog,g:[...gecilen],e:EV,it:IT,sil:SIL})}
 const last=()=>WPD.length-1;
 const kod=k=>yon==='G'?PTS[ORD[k]][0]:PTS[ORD[k]][1];
@@ -736,10 +746,10 @@ function notMetni(){
   const blok=(b,v)=>{if(v&&v.trim())s+='\n\n'+b+';\n'+v.trim()};
   blok('Konvoy Beyanı',n.by);
   {const h=HAVA&&HAVA.l[0];
-   s+='\n\nHava Durumu; '+(h?(WMO[h.c]||'–')+', '+Math.round(h.t)+'°C':'')+
+   s+='\n\nHava Durumu; '+(h?(h.desc||WMO[h.c]||'–')+', '+Math.round(h.t)+'°C':'')+
      '\nYağış: '+(h?yagisYaz(h):'')+
      '\nGörüş Mesafesi: '+(h?gorusYaz(h.g):'')+
-     '\nYol durumu: '+(h?yolDurumu(h):'');}
+     '\nYol durumu: '+(h?yolDurumu(h):'')+'\n\nGerekli intikal emniyet tedbirleri alınmış olup intikale devam edilmektedir.';}
   blok('Konvoy Komutanı',n.kk||((n.k||'')+(n.tel?'\nTelefon: '+n.tel:'')));
   blok('Araç Komutanı',n.ak);
   return s+'\n\nArz ederim.';
@@ -1036,8 +1046,15 @@ function ortHiz(){const now=Date.now();const ev0=EV.find(e=>e.k===0&&e.t==='gec'
 const TR={y:null,l:[]};
 function izYukle(){if(TR.y===yon)return;TR.y=yon;TR.l=store.get('it_iz_'+yon)||[]}
 function izEkle(ll){if(!ll||!isFinite(ll[0]))return;izYukle();const L_=TR.l,s_=L_[L_.length-1];if(s_&&hav(s_,ll)<150)return;
-  if(s_&&hav(s_,ll)>30000){/* büyük sıçrama: çizgiyi kopar */}L_.push([+ll[0].toFixed(5),+ll[1].toFixed(5)]);if(L_.length>4000)TR.l=L_.filter((x,j)=>j%2===0||j>L_.length-500);
+  if(s_&&hav(s_,ll)>30000){/* büyük sıçrama: çizgiyi kopar */}L_.push([+ll[0].toFixed(5),+ll[1].toFixed(5),lastFixT||Date.now()]);if(L_.length>4000)TR.l=L_.filter((x,j)=>j%2===0||j>L_.length-500);
   if(L_.length%5===0)store.set('it_iz_'+yon,TR.l)}
+// Şehir içinde kalan nokta: iz noktaya 12 km'den fazla yaklaşmamış olsa bile, otobüs noktayı geride bıraktıysa geçildi say
+function izdenGecis(){if(watchId==null||!lastFix||yolMola()||!R.length)return;izYukle();const son=R[R.length-1];
+  for(let k=1;k<last();k++){if(gecilen.has(k))continue;const pk=pointAt(WPD[k]),pd=[+PTS[ORD[k]][4],+PTS[ORD[k]][5]];
+    let bd=1e12,bt=null;TR.l.forEach(t=>{const d=Math.min(hav(t,pk),hav(t,pd));if(d<bd){bd=d;bt=t[2]}});
+    if(bd<12000&&hav(lastFix,son)<Math.min(hav(pk,son),hav(pd,son))-4000){for(let x=1;x<=k;x++)if(!gecilen.has(x)){gecilen.add(x);logEv(x,'gec',x===k&&bt?bt:(lastFixT||Date.now()))}
+      prog=Math.max(prog,WPD[k]+YAKIN+1);saveProg();render(false);yayinla(true)}
+    break}}
 function cizgiler(i,here){izYukle();const bp=lastFix&&!offRoute?lastFix:here;let pa,re;
   if(TR.l.length>=2){const r0=project(TR.l[0]);pa=R.slice(0,idxAt(r0.d)+1).concat(TR.l,[bp])}else pa=R.slice(0,i+1).concat([here]);
   if(KC.geo&&KC.geo.length>1&&Date.now()-KC.t<20*60000){let bj=0,bd=1e12;for(let j=0;j<KC.geo.length;j++){const d=hav(bp,KC.geo[j]);if(d<bd){bd=d;bj=j}}
@@ -1257,12 +1274,12 @@ const WMO={0:'Açık',1:'Az bulutlu',2:'Parçalı bulutlu',3:'Kapalı',45:'Sisli
 let HAVA=null,havaT=0;
 function yagisElle(){const o=store.get('it_yagis');return o&&Date.now()-o.t<3*3600e3?o.v:null}
 function yagisVar(h){const e=yagisElle();if(e)return e!=='Yok';return h.kar>0||h.y>0||[51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99,71,73,75,77,85,86].includes(h.c)}
-function yagisYaz(h,kucuk){const e=yagisElle();if(e)return kucuk?e.toLocaleLowerCase('tr-TR'):e;
-  if(h.kar>0||[71,73,75,77,85,86].includes(h.c))return (kucuk?'kar':'Kar')+(h.kar>0?' ('+h.kar.toFixed(1)+' cm)':'');
-  if(yagisVar(h))return (kucuk?'yağmurlu':'Yağmurlu')+(h.y>=0.1?' ('+h.y.toFixed(1)+' mm)':'');return kucuk?'yok':'Yok'}
+function yagisYaz(h,kucuk){const e=yagisElle();if(e)return kucuk?e.toLocaleLowerCase('tr-TR'):e;if(h.desc&&/Savrulan kar/.test(h.desc)&&!(h.kar>0))return kucuk?'savrulan kar':'Savrulan kar';
+  if(h.kar>0||[71,73,75,77,85,86].includes(h.c))return (kucuk?'kar':'Kar')+(h.kar>0&&!h.olcum?' ('+h.kar.toFixed(1)+' cm)':'');
+  if(yagisVar(h))return (kucuk?'yağmurlu':'Yağmurlu')+(h.y>=0.1&&!h.olcum?' ('+h.y.toFixed(1)+' mm)':'');return kucuk?'yok':'Yok'}
 function yolDurumu(h){h=Object.assign({},h);if(yagisVar(h)&&!(h.y>0))h.y=0.5;if(yagisElle()==='Karlı')h.kar=Math.max(h.kar||0,0.5);const r=[],c=h.c;
   if([71,73,75,77,85,86].includes(c)||h.kar>0)r.push('Kar – kaygan zemin');
-  if([56,57,66,67].includes(c)||(h.t<=1&&h.y>0))r.push('Buzlanma riski');
+  if([56,57,66,67,48].includes(c)||(h.t<=1&&(h.y>0||(h.g!=null&&h.g<1000))))r.push('Buzlanma riski');
   else if(h.t<=2)r.push('Gizli buzlanma ihtimali');
   if(h.g!=null&&h.g<1000)r.push('Sis – görüş çok kısıtlı');else if(h.g!=null&&h.g<3000)r.push('Görüş azalmış');
   if(h.y>0&&!r.some(x=>x.startsWith('Kar')||x.startsWith('Buzlanma')))r.unshift('Islak zemin');
@@ -1284,18 +1301,25 @@ async function havaGetir(zorla){
   try{await metarEkle(yer[0].ll)}catch(e){}
 }
 // Anlık gözlem: en yakın meydan meteoroloji istasyonunun ölçümü (METAR)
-async function metarEkle(ll){if(!ll||!HAVA||!HAVA.l[0])return;const a=ll[0],o=ll[1];
-  const r=await fetch('https://aviationweather.gov/api/data/metar?format=json&bbox='+(a-0.7).toFixed(2)+','+(o-0.9).toFixed(2)+','+(a+0.7).toFixed(2)+','+(o+0.9).toFixed(2));
-  if(!r.ok)return;const L=await r.json();if(!Array.isArray(L)||!L.length)return;
-  let m=null,md=1e12;L.forEach(x=>{const d=hav(ll,[x.lat,x.lon]);const yas=Date.now()-(x.obsTime*1000);if(yas<120*60000&&d<md){md=d;m=x}});if(!m||md>90000)return;
-  const h=HAVA.l[0],wx=(m.wxString||'')+' '+(m.rawOb||'').split(' ').slice(3).join(' ');
-  if(m.temp!=null)h.t=m.temp;
-  let vis=m.visib;if(typeof vis==='string')vis=parseFloat(vis);if(isFinite(vis))h.g=String(m.visib).includes('+')?12000:Math.round(vis*1609);
-  if(/(^|[\s+-])(TS)/.test(wx))h.c=95;else if(/SN|SG/.test(wx)){h.c=73;h.kar=Math.max(h.kar||0,0.2)}else if(/FZRA|FZDZ/.test(wx))h.c=66;else if(/RA|SH|DZ/.test(wx)){h.c=/\+RA/.test(wx)?65:/-RA|DZ/.test(wx)?61:63;h.y=Math.max(h.y||0,0.2)}
-  else if(/FG/.test(wx))h.c=45;else{const cl=(m.clouds||[]).map(c=>c.cover).join(' ');if(!/RA|SN|DZ/.test(wx)){if(/OVC/.test(cl))h.c=3;else if(/BKN/.test(cl))h.c=2;else if(/SCT|FEW/.test(cl))h.c=1;else if(/CAVOK|SKC|CLR|NSC/.test(m.rawOb||''))h.c=0;if(!/RA|DZ|SH/.test(wx)&&h.c<51)h.y=0}}
-  h.olcum={ad:((m.name||m.icaoId||'').split(',')[0].replace(/\s*(Intl|Arpt|Airport|AB|Afb)\b.*$/i,'').replace('/',' ').trim()||m.icaoId)+' meydanı',yas:Math.round((Date.now()-m.obsTime*1000)/60000),km:Math.round(md/1000)};havaCiz()}
+const HADISE=null;
+async function metarEkle(ll){if(!ll||!HAVA||!HAVA.l[0])return;
+  const r=await fetch(SB+'/functions/v1/hava?lat='+ll[0].toFixed(3)+'&lon='+ll[1].toFixed(3),{headers:{apikey:SBK,Authorization:'Bearer '+SBK}});if(!r.ok)return;
+  const m=await r.json();if(!m||!m.ist||m.mesafe_km>90||m.yas_dk>150)return;
+  const h=HAVA.l[0],ad=[];let kod=null,yag=0,kar=0;const ekle=(t,c)=>{if(!ad.includes(t))ad.push(t);if(kod==null||c>kod)kod=c};
+  (m.hadise||'').split(/\s+/).filter(Boolean).forEach(tk=>{const sid=tk[0]==='+'?'k':tk[0]==='-'?'h':'';const x=tk.replace(/^[+-]/,'').replace(/^VC/,'');
+    if(/TS/.test(x))ekle('Gök gürültülü sağanak',95);
+    if(/^FZ(RA|DZ)/.test(x)){ekle('Donan yağmur',66);yag=1}
+    else if(/^(BL|DR)SN/.test(x))ekle('Savrulan kar',71);
+    else if(/^(SH)?SN/.test(x)||/RASN|SNRA/.test(x)){ekle(sid==='k'?'Yoğun kar yağışlı':sid==='h'?'Hafif kar yağışlı':'Kar yağışlı',sid==='k'?75:73);kar=1}
+    else if(/^(SH)?(RA|DZ)/.test(x)){ekle(sid==='k'?'Kuvvetli yağmurlu':sid==='h'?'Hafif yağmurlu':/^SH/.test(x)?'Sağanak yağmurlu':'Yağmurlu',sid==='k'?65:sid==='h'?61:63);yag=1}
+    else if(/^(GR|GS|PL|SG)/.test(x))ekle('Dolu/buz taneli',77);
+    if(x==='FZFG')ekle('Donan sis',48);else if(x==='FG'||/^(BC|MI|PR)FG/.test(x))ekle('Sisli',45);else if(x==='BR')ekle('Puslu',45);else if(/^(HZ|FU|DU|SA)$/.test(x))ekle('Puslu/tozlu',45)});
+  if(m.sicaklik!=null)h.t=m.sicaklik;if(m.gorus_m!=null)h.g=m.gorus_m;
+  if(kod!=null)h.c=kod;else{const cl=m.bulut||'';h.c=/OVC/.test(cl)?3:/BKN/.test(cl)?2:/SCT|FEW/.test(cl)?1:/CAVOK|NSC|SKC|CLR/.test(m.ham||'')?0:h.c}
+  h.y=yag?Math.max(h.y||0,0.3):0;h.kar=kar?Math.max(h.kar||0,0.3):0;h.desc=ad.length?ad.join(', '):null;
+  h.olcum={ad:(m.ad||m.ist).replace(/\s*(Arpt|Intl|Airport).*$/i,'')+' meydanı',yas:m.yas_dk,km:m.mesafe_km};havaCiz();try{if($('ovNot').classList.contains('open'))notYaz()}catch(_){}}
 function havaCiz(){if(!HAVA)return;const h=HAVA.l[0],yd=yolDurumu(h);
-  $('hava').title='Dokun: yağışı elle seç';$('hava').dataset.k=h.olcum?'1':'';$('hava').innerHTML='<span class="hik">'+(yagisElle()==='Karlı'?'❄️':yagisVar(h)&&!(h.c>=51)?'🌧️':havaIkon(h.c))+'</span><b>'+esc(WMO[h.c]||'–')+' '+Math.round(h.t)+'°C</b> · Yağış: '+yagisYaz(h,true)+' · Görüş: '+esc(gorusYaz(h.g))+' · Yol: '+(yd==='Normal'?'Normal':'<span class="uy">'+esc(yd)+'</span>')+(h.olcum?' · <small class="olc">Ölçüm: '+esc(h.olcum.ad)+', '+h.olcum.yas+' dk önce</small>':'')+(HAVA.l[1]?' · '+esc(HAVA.l[1].ad)+': '+esc(WMO[HAVA.l[1].c]||'–')+' '+Math.round(HAVA.l[1].t)+'°C':'')}
+  $('hava').title='Dokun: yağışı elle seç';$('hava').dataset.k=h.olcum?'1':'';$('hava').innerHTML='<span class="hik">'+(yagisElle()==='Karlı'?'❄️':yagisVar(h)&&!(h.c>=51)?'🌧️':havaIkon(h.c))+'</span><b>'+esc(h.desc||WMO[h.c]||'–')+' '+Math.round(h.t)+'°C</b> · Yağış: '+yagisYaz(h,true)+' · Görüş: '+esc(gorusYaz(h.g))+' · Yol: '+(yd==='Normal'?'Normal':'<span class="uy">'+esc(yd)+'</span>')+(h.olcum?' · <small class="olc">Ölçüm: '+esc(h.olcum.ad)+', '+h.olcum.yas+' dk önce</small>':'')+(HAVA.l[1]?' · '+esc(HAVA.l[1].ad)+': '+esc(WMO[HAVA.l[1].c]||'–')+' '+Math.round(HAVA.l[1].t)+'°C':'')}
 setInterval(()=>havaGetir(false),60000);
 // ---- Elle: noktaya geldik / çıktık ----
 function noktaHedef(){for(let k=1;k<WPD.length;k++){if(gecilen.has(k))continue;return {k}}return null}
@@ -1350,7 +1374,7 @@ function molaMetni(id){const n=N(),G=yon==='G';let mb,c,yer,k;
     s+='\n\n'+(mb.t==='mx'?'2. Mola ve ikmal faaliyetleri tamamlanmış olup':'2. Mola ve ikmal faaliyetleri tamamlanmış olup')+' konvoy saat '+saatEk(c.ts)+' '+(sx>0?kod(sx)+' ('+ad(sx)+') istikametine ':'')+'hareket etmiştir.'}
   else s+='\n\n2. Personel ihtiyaç molası ve araç ikmal faaliyetleri devam etmektedir.';
   const blok=(b,v)=>{if(v&&v.trim())s+='\n\n'+b+';\n'+v.trim()};blok('Konvoy Beyanı',n.by);
-  {const h=HAVA&&HAVA.l[0];s+='\n\nHava Durumu; '+(h?(WMO[h.c]||'–')+', '+Math.round(h.t)+'°C':'')+'\nYağış: '+(h?yagisYaz(h):'')+'\nGörüş Mesafesi: '+(h?gorusYaz(h.g):'')+'\nYol durumu: '+(h?yolDurumu(h):'')}
+  {const h=HAVA&&HAVA.l[0];s+='\n\nHava Durumu; '+(h?(h.desc||WMO[h.c]||'–')+', '+Math.round(h.t)+'°C':'')+'\nYağış: '+(h?yagisYaz(h):'')+'\nGörüş Mesafesi: '+(h?gorusYaz(h.g):'')+'\nYol durumu: '+(h?yolDurumu(h):'')+'\n\nGerekli intikal emniyet tedbirleri alınmış olup intikale devam edilmektedir.'}
   blok('Konvoy Komutanı',n.kk||((n.k||'')+(n.tel?'\nTelefon: '+n.tel:'')));blok('Araç Komutanı',n.ak);return s+'\n\nArz ederim.'}
 function aktifMetin(){if(CS.notTur==='mola'){const L=molaListesi();if(L.length){const id=L.some(e=>molaId(e)===CS.molaK)?CS.molaK:molaId(L[L.length-1]);CS.molaK=id;return molaMetni(id)}CS.notTur='intikal'}return notMetni()}
 function notSekme(){const L=[],el=$('notSek');if(!L.length){el.hidden=true;CS.notTur='intikal';return}el.hidden=false;
@@ -1430,7 +1454,7 @@ function onFix(p){
   ILK=false;
   if(!molada&&!offRoute){const Z=CS.hizIz=CS.hizIz||[];Z.push({t:lastFixT||Date.now(),p:prog});while(Z.length>2&&Z[Z.length-1].t-Z[0].t>30*60000)Z.shift()}
   if(molada)CS.hizIz=[];
-  if(!molada)izEkle(ll);setTimeout(gpsDurum,0);if(KC.d==null)setTimeout(kalanCanliGetir,500);
+  if(!molada){izEkle(ll);izdenGecis()}setTimeout(gpsDurum,0);if(KC.d==null)setTimeout(kalanCanliGetir,500);
   updateFromProg();if(!offRoute){CS.onceki={p:prog,t:lastFixT||Date.now()};store.set('it_son_'+yon,CS.onceki)}render(false);yayinla(false);
 }
 function onErr(e){$('gps').className='dot off';if(e.code===3){gpsDurum();return}toast(e.code===1?'Konum izni yok: Ayarlar > Gizlilik > Konum Servisleri > Safari':'Konum alınamadı, tekrar deneniyor')}
@@ -1505,7 +1529,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=6;
+const SURUM=7;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

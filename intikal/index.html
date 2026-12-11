@@ -45,6 +45,8 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 #bStart{background:var(--gr);color:#fff}
 #bStart.stop{background:var(--rd)}
 #bNot{background:var(--nv);color:#fff;position:relative}
+#bIzle{background:#1d6fd8;color:#fff}
+#bIzle.on{background:#e8eefb;color:#1d6fd8;border:2px solid #1d6fd8}
 #bNot i{position:absolute;top:6px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--am);display:none}
 #bNot.yeni i{display:block}
 #bMenu{flex:0 0 50px!important;background:var(--bg);color:var(--nv)}
@@ -102,7 +104,10 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
       <div class="box"><b id="kHiz">–</b><span>Hız</span></div>
     </div>
     <div class="btns">
-      <button id="bStart">Takibi Başlat</button>
+      <button id="bStart">İntikali Başlat</button>
+      <button id="bIzle">Uzaktan İzle</button>
+    </div>
+    <div class="btns" style="margin-top:8px">
       <button id="bNot">Bilgi Notu<i></i></button>
       <button id="bMenu">•••</button>
     </div>
@@ -209,7 +214,7 @@ const BAGIMSIZ=navigator.standalone||matchMedia('(display-mode: standalone)').ma
 if(BAGIMSIZ)$('a2hs').style.display='none';
 if(LINKLE&&!BAGIMSIZ&&/iPhone|iPad/.test(navigator.userAgent)){
   $('kurKod').style.display='none';$('kurBtn').textContent='Tamam';$('kurBtn').onclick=()=>$('kur').classList.remove('open');
-  $('kur').querySelector('.hint').innerHTML='<b>Kurulum hazır.</b> Şimdi alttaki Paylaş düğmesine, ardından <b>"Ana Ekrana Ekle"</b>ye dokunun. Uygulamayı bundan sonra ana ekrandaki simgeden açın.';
+  $('kur').querySelector('.hint').innerHTML='<b>Kurulum hazır.</b> Şimdi alttaki Paylaş düğmesine, ardından <b>"Ana Ekrana Ekle"</b>ye dokunun. Uygulamayı bundan sonra ana ekrandaki simgeden açın. Konvoyu izlemek için “Uzaktan İzle”ye basın.';
   $('a2hs').style.display='none';setTimeout(()=>$('kur').classList.add('open'),400);
 }
 
@@ -472,14 +477,17 @@ async function uzakIsle(txt){
   $('alt').textContent=($('alt').textContent.split(' · ')[0]||'')+' · Canlı takip: '+hm(o.t);
 }
 function izlemeBaslat(){
-  if(!CFG.c||CS.es||watchId!=null)return;CS.izle=true;
+  if(!CFG.c){toast('Bu kurulumda uzaktan izleme yok; yeni kurulum linkini kullanın');return}
+  if(watchId!=null)startStop();
+  store.set('it_izle',1);$('bIzle').textContent='İzlemeyi Durdur';$('bIzle').classList.add('on');
+  if(CS.es)return;CS.izle=true;toast('Uzaktan izleme açık');
   fetch('https://ntfy.sh/'+CFG.c.t+'/json?poll=1&since=12h').then(r=>r.text()).then(async t=>{
     const satir=t.trim().split('\n').filter(Boolean).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(m=>m&&m.event==='message');
     if(satir.length)await uzakIsle(satir[satir.length-1].message);
   }).catch(()=>{});
   try{CS.es=new EventSource('https://ntfy.sh/'+CFG.c.t+'/sse');CS.es.onmessage=ev=>{try{const m=JSON.parse(ev.data);if(m.event==='message')uzakIsle(m.message)}catch(e){}}}catch(e){}
 }
-function izlemeDurdur(){if(CS.es){CS.es.close();CS.es=null}}
+function izlemeDurdur(){if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
 // ---- İlerleme ----
 function updateFromProg(){
   for(let k=0;k<last();k++){
@@ -531,12 +539,12 @@ function onFix(p){
 function onErr(e){$('gps').className='dot off';toast(e.code===1?'Konum izni yok: Ayarlar > Gizlilik > Konum Servisleri > Safari':'Konum alınamadı, tekrar deneniyor')}
 async function startStop(){
   try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
-  if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;store.set('it_takip',0);setTimeout(izlemeBaslat,500);$('bStart').textContent='Takibi Başlat';$('bStart').classList.remove('stop');$('gps').className='dot';try{wake&&wake.release()}catch(e){}return}
+  if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;store.set('it_takip',0);$('bStart').textContent='İntikali Başlat';$('bStart').classList.remove('stop');$('gps').className='dot';try{wake&&wake.release()}catch(e){}return}
   if(!navigator.geolocation){toast('Bu cihazda konum yok');return}
   if($('simOn').checked){$('simOn').checked=false;simToggle()}
   watchId=navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
-  store.set('it_takip',1);izlemeDurdur();
-  $('bStart').textContent='Takibi Durdur';$('bStart').classList.add('stop');
+  if(CS.es||CS.izle)izlemeDurdur();store.set('it_takip',1);
+  $('bStart').textContent='İntikali Durdur';$('bStart').classList.add('stop');
   try{wake=await navigator.wakeLock.request('screen')}catch(e){}
 }
 document.addEventListener('visibilitychange',async()=>{if(watchId!=null&&document.visibilityState==='visible'){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}});
@@ -557,7 +565,7 @@ $('sim').addEventListener('input',e=>{const v=+e.target.value*100;
 $('simOn').addEventListener('change',simToggle);
 
 // ---- Düğmeler ----
-$('bStart').onclick=startStop;$('bNot').onclick=notAc;
+$('bStart').onclick=startStop;$('bIzle').onclick=()=>{CS.izle||CS.es?izlemeDurdur():izlemeBaslat()};$('bNot').onclick=notAc;
 $('bMenu').onclick=()=>$('more').classList.toggle('open');
 $('bFit').onclick=()=>{follow=false;$('bFollow').textContent='Otobüsü takip: Kapalı';render('hepsi')};
 $('bFollow').onclick=()=>{follow=!follow;$('bFollow').textContent='Otobüsü takip: '+(follow?'Açık':'Kapalı');render(false)};
@@ -583,7 +591,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=12;
+const SURUM=13;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;
@@ -602,8 +610,8 @@ $('bGuncel').onclick=()=>yenile();
 async function basla(){
   PTS=CFG.p;$('hBirlik').textContent=CFG.u||'';$('durum').textContent='Güzergah hazırlanıyor…';
   ROUTE=await getRoute();setupYon();
-  if(store.get('it_takip')===1&&watchId==null){startStop();toast('Takip devam ediyor')}
-  else izlemeBaslat();
+  if(store.get('it_takip')===1&&watchId==null){startStop();toast('İntikal takibi devam ediyor')}
+  else if(store.get('it_izle')===1||(LINKLE&&store.get('it_izle')==null))izlemeBaslat();
 }
 (async()=>{await kisaLinkYukle();if(CFG)basla();else $('kur').classList.add('open')})();
 }

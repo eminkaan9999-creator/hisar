@@ -285,6 +285,7 @@ body.komutan #bIzle{flex:0 0 auto!important;padding:0 14px!important}body.komuta
 #hatHava{display:none}
 #hat{height:66px}#hat .ray{top:24px}#hatDur i{top:21px}#hatDur i.bur{top:19px}#hatDur b{top:36px}.hbus{top:1px}#hatSaat{top:49px}
 .mk span em{font-style:normal}
+.hava .hik{font-size:15px;margin-right:5px;vertical-align:-1px}
 </style>
 </head>
 <body>
@@ -937,7 +938,7 @@ async function havaGetir(zorla){
   }catch(e){if(!HAVA)$('hava').textContent='Hava durumu alınamadı';havaT=Date.now()-8*60000}
 }
 function havaCiz(){if(!HAVA)return;const h=HAVA.l[0],yd=yolDurumu(h);
-  $('hava').innerHTML='<b>'+esc(WMO[h.c]||'–')+' '+Math.round(h.t)+'°C</b> · Yağış: '+(h.y>0?h.y.toFixed(1)+' mm':'yok')+' · Görüş: '+esc(gorusYaz(h.g))+' · Yol: '+(yd==='Normal'?'Normal':'<span class="uy">'+esc(yd)+'</span>')+(HAVA.l[1]?' · '+esc(HAVA.l[1].ad)+': '+esc(WMO[HAVA.l[1].c]||'–')+' '+Math.round(HAVA.l[1].t)+'°C':'')}
+  $('hava').innerHTML='<span class="hik">'+havaIkon(h.c)+'</span><b>'+esc(WMO[h.c]||'–')+' '+Math.round(h.t)+'°C</b> · Yağış: '+(h.y>0?h.y.toFixed(1)+' mm':'yok')+' · Görüş: '+esc(gorusYaz(h.g))+' · Yol: '+(yd==='Normal'?'Normal':'<span class="uy">'+esc(yd)+'</span>')+(HAVA.l[1]?' · '+esc(HAVA.l[1].ad)+': '+esc(WMO[HAVA.l[1].c]||'–')+' '+Math.round(HAVA.l[1].t)+'°C':'')}
 setInterval(()=>havaGetir(false),60000);
 // ---- Elle: noktaya geldik / çıktık ----
 function noktaHedef(){for(let k=1;k<WPD.length;k++){if(gecilen.has(k))continue;return {k}}return null}
@@ -1092,7 +1093,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=47;
+const SURUM=48;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

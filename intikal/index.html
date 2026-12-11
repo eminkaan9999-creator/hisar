@@ -690,7 +690,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   <p class="small" id="surumYazi" style="text-align:center"></p>
 </div></div>
 <div class="ov" id="ovDz"><div class="sheet menu"><div class="mbas"><h2>Güzergahı Düzenle</h2><button class="mx" id="mKapatDz" aria-label="Kapat">✕</button></div>
-  <div class="dzSek"><button class="on">Bugünkü güzergah</button><button id="dzPlanB">Planlar ve araçlar (dönüş/sonraki)</button></div>
+  <div class="dzSek"><button class="on">Bugünkü güzergah</button><button id="dzPlanB">Planlar ve araçlar (dönüş/sonraki)</button><button id="dzBuradaB" style="width:100%;margin:6px 0">📍 Bulunduğum yeri durak olarak ekle</button></div>
   <div class="dzAraS"><input id="dzAra" placeholder="🔍 Durak ekle: il, ilçe, köy, mahalle, tesis…" autocomplete="off" enterkeyhint="search"><button id="dzAraB">Ara</button></div>
   <button class="mbtn sec" id="dzSurB" style="width:100%;margin:6px 0">✋ Durakları haritada sürükle: Kapalı</button>
   <label class="sapA">🛰️ Rota dışı uyarısı <select id="sapSec"><option value="0">Kapalı</option><option value="500">500 m sapınca</option><option value="1000">1 km sapınca</option><option value="2000">2 km sapınca</option><option value="5000">5 km sapınca</option></select></label>
@@ -1266,7 +1266,7 @@ async function coz(t){const k=await anahtar(),a=ub64(t);const pt=await crypto.su
 async function yayinla(hemen){
   if(!(CFG&&CFG.c)||watchId==null)return;const ara=Date.now()<CS.bekle?Math.max(60000,CS.aralik||60000):8000;
   if(!hemen&&Date.now()-CS.son<ara)return;CS.son=Date.now();
-  try{const body=await sifrele({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,it:IT,sil:SIL,kk:(()=>{try{return Math.round(kalanYol(CUM[CUM.length-1]))}catch(_){return null}})(),va:(()=>{try{return Math.round(eta(last()))}catch(_){return null}})(),ll:lastFix,sp:speed,t:Date.now()});
+  try{const body=await sifrele({y:yon,p:Math.round(prog),g:[...gecilen],e:EV,it:IT,sil:SIL,kk:(()=>{try{return Math.round(kalanYol(CUM[CUM.length-1]))}catch(_){return null}})(),va:(()=>{try{return Math.round(eta(last()))}catch(_){return null}})(),ll:lastFix,sp:speed,t:Date.now(),sc:(kimBilgi()||{}).c||'',sad:(kimBilgi()||{}).ad||'',sb:CS.basT||store.get('it_basT')||0});
     sbKonumGonder(body);
     const r=await fetch('https://ntfy.sh/'+(CFG&&CFG.c).t,{method:'POST',body});
     
@@ -1312,7 +1312,9 @@ async function bildirimAc(){
 }
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 async function uzakIsle(txt){
-  if(watchId!=null)return;let o;try{o=await coz(txt)}catch(e){return}
+  let o;try{o=await coz(txt)}catch(e){return}
+  if(watchId!=null){try{const ben=(kimBilgi()||{}).c,b0=CS.basT||store.get('it_basT')||0;
+    if(o&&o.sc&&ben&&o.sc!==ben&&o.sb>b0&&Date.now()-o.t<10*60000){await startStop();toast('Konvoy takibi '+(o.sad||'başka bir telefon')+' tarafından devralındı');soyle('Konvoy takibi devredildi.');try{if(!CS.izle&&typeof izlemeBaslat==='function')izlemeBaslat()}catch(_){}}}catch(_){}return}
   if(!o||o.t<CS.uzakT)return;CS.uzakT=o.t;
   if(o.y!==yon){yon=o.y;store.set('it_yon',yon);setupYon()}
   const once=new Set(EV.map(e=>e.k+e.t));
@@ -1606,6 +1608,12 @@ async function dzKaydet(P,sec){sec=sec||{};P=P||DZ.taslak;const N0=PTS.length;co
   yayinla(true);if(!sec.uzak){gzGonder();toast('Güzergah güncellendi: '+PTS.length+' nokta · tüm telefonlara gönderildi')}}
 $('mKapatDz').onclick=()=>$('ovDz').classList.remove('open');DZ.ara=yerAra($('dzAra'),$('dzSonuc'),(ll,ad)=>{dzEkleTaslak(ll,ad);try{map.setView(ll,Math.max(map.getZoom(),9))}catch(_){}});$('dzAraB').onclick=()=>DZ.ara();
 $('dzPlanB').onclick=()=>{$('ovDz').classList.remove('open');plAc()};$('dzSurB').onclick=()=>{$('bSurukle').click();$('dzSurB').textContent='✋ Durakları haritada sürükle: '+(dzSurukle?'Açık':'Kapalı');$('ovDz').classList.remove('open')};
+
+$('dzBuradaB').onclick=()=>{if(!navigator.geolocation){toast('Konum yok');return}toast('Konum alınıyor…');
+  navigator.geolocation.getCurrentPosition(async p=>{const ll=[p.coords.latitude,p.coords.longitude];let ad='Yeni nokta';
+    try{const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=14&accept-language=tr&lat='+ll[0]+'&lon='+ll[1]);const j=await r.json(),a=j.address||{};ad=a.village||a.town||a.city||a.county||ad}catch(_){}
+    const n=prompt('Noktanın adı:',ad);if(n===null)return;DZ.taslak=DZ.taslak&&DZ.taslak.length?DZ.taslak:PTS.map((x,i)=>{const q=x.slice();q._id=i;return q});dzEkleTaslak(ll,n||ad);await dzKaydet()},
+    ()=>toast('Konum alınamadı'),{enableHighAccuracy:true,timeout:15000,maximumAge:30000})};
 $('dzKaydet').onclick=()=>dzKaydet();$('bDuzenle').onclick=dzAc;
 // haritada basılı tut → durak ekle
 map.on('contextmenu',async e=>{const ll=[e.latlng.lat,e.latlng.lng];if(!await onay('Buraya durak ekle','Bu konum güzergaha yeni kontrol noktası olarak eklensin mi?'))return;
@@ -1908,7 +1916,7 @@ async function izciOku(){try{const z=await izciKimlik();if(!z)return;const r=awa
   if(watchId!=null){onFix({coords:{latitude:j.lat,longitude:j.lon,speed:j.hiz,accuracy:j.dogruluk||30},timestamp:t});izdenGecis()}
   else if(CS.izle&&(!CS.uzakT||t-CS.uzakT>30000)){lastFix=[j.lat,j.lon];lastFixT=t;speed=j.hiz;const r_=project(lastFix);if(r_.off<40000&&r_.d>prog)prog=r_.d;CS.taban={p:prog,t,sp:j.hiz||0};RC.cizgi='';render(false);kmtYaz();
     const el=$('kmtSon');if(el){el.textContent='Son konum (arka plan): saat '+hm(t)+' ('+Math.max(0,Math.round((Date.now()-t)/60000))+' dk önce)'}}}catch(e){}}
-setInterval(()=>{if(!document.hidden&&(watchId!=null||CS.izle))izciOku()},15000);setTimeout(izciOku,6000);
+setInterval(()=>{if(!document.hidden&&(watchId!=null||CS.izle))izciOku()},15000);setInterval(()=>{if(!document.hidden&&watchId!=null)sbKonumOku()},20000);setTimeout(izciOku,6000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(izciOku,800)});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(watchId!=null||CS.izle))setTimeout(()=>havaGetir(Date.now()-havaT>2*60000),3000)});
 async function izciAc(){const z=await izciKimlik();if(!z){toast('Kurulum bilgisi yok');return}$('izId').textContent=z.id;$('izUrl').textContent=IZCI_URL;$('izOto').href='org.traccar.client://config?url='+encodeURIComponent(IZCI_URL)+'&id='+encodeURIComponent(z.id)+'&interval=10&distance=50&accuracy=high&buffer=true';$('ovIzci').classList.add('open');$('ovMenu').classList.remove('open');izciOku()}
@@ -2144,7 +2152,7 @@ async function startStop(){if((CFG&&CFG.c)&&!hesapVar()&&watchId==null){hesapAc(
   if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;store.set('it_takip',0);$('bStart').querySelector('span').textContent='İntikali Başlat';$('bStart').classList.remove('stop');$('gps').className='dot';try{wake&&wake.release()}catch(e){}return}
   if(!navigator.geolocation){toast('Bu cihazda konum yok');return}
   if($('simOn').checked){$('simOn').checked=false;simToggle()}
-  watchId=navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000});setTimeout(gpsDurum,100);
+  watchId=navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000});CS.basT=Date.now();store.set('it_basT',CS.basT);setTimeout(gpsDurum,100);
   if(CS.es||CS.izle)izlemeDurdur();store.set('it_takip',1);ILK=true;CS.onceki=null;
   $('bStart').querySelector('span').textContent='İntikali Durdur';$('bStart').classList.add('stop');
   try{wake=await navigator.wakeLock.request('screen')}catch(e){}
@@ -3193,7 +3201,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=168;
+const SURUM=169;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

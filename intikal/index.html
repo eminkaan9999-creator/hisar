@@ -70,6 +70,8 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 .bmk{position:relative;transform:translate(-50%,-85%)}
 .bmk .halka{position:absolute;left:50%;bottom:-6px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:rgba(29,111,216,.35);animation:nab 1.6s ease-out infinite}
 @keyframes nab{0%{transform:scale(.6);opacity:1}100%{transform:scale(2.4);opacity:0}}
+.nokBtn{width:100%;border:0;border-radius:12px;padding:12px;font-size:16px;font-weight:800;margin-bottom:8px;background:linear-gradient(#ffd45a,#f2b616);color:#3d2a00;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.nokBtn.cik{background:linear-gradient(#2fb35c,#1a7f3d);color:#fff}
 .bildBtn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;border:2px dashed #e09a00;background:#fff8e6;color:#8a5600;border-radius:11px;padding:10px;font-size:15px;font-weight:700;margin-bottom:8px}
 .bildBtn.acik{border-style:solid;border-color:#1e8a42;background:#e9f7ee;color:#1e8a42}
 #more{display:none;margin-top:10px;border-top:1px solid #eee;padding-top:10px}
@@ -128,6 +130,7 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
       <div class="box"><b id="kHiz">–</b><span>Hız</span></div>
     </div>
     <div id="hava" class="hava">Hava durumu alınıyor…</div>
+    <button id="bNokta" class="nokBtn" hidden></button>
     <button id="bBildirim" class="bildBtn" hidden><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Bildirimleri Aç</span></button>
     <div class="btns">
       <button id="bStart"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg><span>İntikali Başlat</span></button>
@@ -316,7 +319,7 @@ function setupYon(){
   R=yon==='G'?ROUTE.G:ROUTE.G.slice().reverse();
   CUM=[0];for(let i=1;i<R.length;i++)CUM.push(CUM[i-1]+hav(R[i-1],R[i]));
   ORD=yon==='G'?[...PTS.keys()]:[...PTS.keys()].reverse();
-  let lp=0;WPD=ORD.map(pi=>{const d=Math.max(project([+PTS[pi][4],+PTS[pi][5]]).d,lp);lp=d;return d});
+  const po=CFG.po||{};let lp=0;WPD=ORD.map(pi=>{const ll=po[pi]||[+PTS[pi][4],+PTS[pi][5]];const d=Math.max(project(ll).d,lp);lp=d;return d});
   WPD[0]=0;WPD[last()]=CUM[CUM.length-1];
   loadProg();
   pins.forEach(m=>map.removeLayer(m));
@@ -341,11 +344,14 @@ function saatEk(ts){const d=new Date(ts),h=d.getHours(),m=d.getMinutes();let e;
 function nm2(k){return kod(k)+' ('+ad(k)+(mola(k)&&bir(k)?' – '+bir(k):'')+')'}
 function evCumle(e){
   const z='saat '+(e.yk?'yaklaşık ':'')+saatEk(e.ts);
-  if(e.t==='var')return e.k===last()?nm2(e.k)+' '+z+' varılmış olup intikal tamamlanmıştır.':nm2(e.k)+' mola ve ikmal maksadıyla '+z+' giriş yapılmıştır.';
+  if(e.t==='var'){
+    if(e.k===last())return nm2(e.k)+' '+z+' giriş yapılmış olup intikal tamamlanmıştır.';
+    const c=EV.find(x=>x.k===e.k&&x.t==='gec');const on=mola(e.k)?' mola ve ikmal maksadıyla ':' ';
+    return c?nm2(e.k)+on+z+' giriş, saat '+(c.yk?'yaklaşık ':'')+saatEk(c.ts)+' çıkış yapılmıştır.':nm2(e.k)+on+z+' giriş yapılmıştır.';}
   if(e.k===0)return nm2(0)+' '+z+' hareket edilmiştir.';
   return mola(e.k)?nm2(e.k)+' '+z+' hareket edilmiştir.':nm2(e.k)+' '+z+' geçilmiştir.';
 }
-function itEkle(e){const key=e.k+e.t;if(e.k===0&&e.t==='gec')return false;if(SIL.includes(key)||IT.some(i=>i.key===key))return false;
+function itEkle(e){const key=e.k+e.t;if(e.k===0&&e.t==='gec')return false;if(e.t==='gec'&&IT.some(i=>i.key===e.k+'var'))return false;if(SIL.includes(key)||IT.some(i=>i.key===key))return false;
   IT.push({id:'a'+key+e.ts,ts:e.ts,txt:evCumle(e),key});return true}
 function logEv(k,t,ts,yk){
   if(EV.some(e=>e.k===k&&e.t===t))return;
@@ -353,7 +359,7 @@ function logEv(k,t,ts,yk){
   const z=saatEk(e.ts);
   if(k===0&&t==='gec'){bildir(kod(0)+' '+ad(0)+' – intikal başladı.');bildirimGonder('İntikal başladı. '+kod(0)+' saat '+z+' hareket edildi.');return}
   if(yeni)bildir(evCumle(e));
-  bildirimGonder(t==='var'?(k===last()?kod(k)+' saat '+z+' varıldı. İntikal tamamlandı.':kod(k)+' saat '+z+' mola ve ikmal için giriş yapıldı.'):(mola(k)?kod(k)+' saat '+z+' hareket edildi.':kod(k)+' saat '+z+' geçildi.'),t==='var'&&k===last()?5:4);
+  const girdi=EV.some(x=>x.k===k&&x.t==='var');bildirimGonder(t==='var'?(k===last()?kod(k)+' saat '+z+' giriş yapıldı. İntikal tamamlandı.':kod(k)+' saat '+z+' giriş yapıldı.'):(girdi||mola(k)?kod(k)+' saat '+z+' çıkış yapıldı.':kod(k)+' saat '+z+' geçildi.'),t==='var'&&k===last()?5:4);
 }
 function N(){const n=(CFG&&CFG.n)||{};return n}
 function siraliIT(){return IT.slice().sort((a,b)=>a.ts-b.ts)}
@@ -622,10 +628,26 @@ async function havaGetir(zorla){
 function havaCiz(){if(!HAVA)return;const h=HAVA.l[0],yd=yolDurumu(h);
   $('hava').innerHTML='<b>'+esc(WMO[h.c]||'–')+' '+Math.round(h.t)+'°C</b> · Yağış: '+(h.y>0?h.y.toFixed(1)+' mm':'yok')+' · Görüş: '+esc(gorusYaz(h.g))+'<br>Yol: '+(yd==='Normal'?'Normal':'<span class="uy">'+esc(yd)+'</span>')+(HAVA.l[1]?' · '+esc(HAVA.l[1].ad)+': '+esc(WMO[HAVA.l[1].c]||'–')+' '+Math.round(HAVA.l[1].t)+'°C':'')}
 setInterval(()=>havaGetir(false),60000);
+// ---- Elle: noktaya geldik / çıktık ----
+function noktaHedef(){for(let k=1;k<WPD.length;k++){if(gecilen.has(k))continue;const v=EV.some(e=>e.k===k&&e.t==='var');return {k,v}}return null}
+function noktaDugme(){const b=$('bNokta');if(watchId==null){b.hidden=true;return}const h=noktaHedef();if(!h){b.hidden=true;return}
+  const son=h.k===last();if(h.v&&son){b.hidden=true;return}b.hidden=false;b.classList.toggle('cik',h.v);
+  b.textContent=h.v?kod(h.k)+' '+ad(h.k)+' – Noktadan Çıktık':kod(h.k)+' '+ad(h.k)+(son?' – Giriş Yaptık':' – Noktaya Geldik');}
+async function noktaBas(){const h=noktaHedef();if(!h)return;const now=Date.now();
+  if(!h.v){if(!await onay(kod(h.k)+' '+ad(h.k),'Giriş saati '+hm(now)+' olarak yazılsın mı? Noktanın yeri bulunduğunuz konuma göre düzeltilir.'))return;
+    for(let x=1;x<h.k;x++)if(!gecilen.has(x)){gecilen.add(x);const g=gecisZamani(x,prog,now);logEv(x,'gec',g.ts,g.yk)}
+    if(lastFix&&!offRoute){CFG.po=CFG.po||{};CFG.po[ORD[h.k]]=lastFix.slice();store.set('it_cfg',CFG);WPD[h.k]=Math.max(prog,WPD[h.k-1]||0);
+      pins[h.k].setLatLng(pointAt(WPD[h.k]));RC.hat=''}
+    logEv(h.k,'var',now);if(h.k===last()){gecilen.add(h.k)}}
+  else{if(!await onay(kod(h.k)+' '+ad(h.k),'Çıkış saati '+hm(now)+' olarak yazılsın mı?'))return;
+    gecilen.add(h.k);logEv(h.k,'gec',now);prog=Math.max(prog,WPD[h.k]+1)}
+  maddeTazele();saveProg();render(false);noktaDugme();yayinla(true)}
 // ---- İlerleme ----
 function updateFromProg(){
   for(let k=0;k<last();k++){
     if(gecilen.has(k))continue;
+    const girdi=EV.some(e=>e.k===k&&e.t==='var');
+    if(girdi&&prog>WPD[k]+500){gecilen.add(k);logEv(k,'gec',lastFixT||Date.now());continue}
     if(prog>WPD[k]+YAKIN){gecilen.add(k);const g=watchId!=null?gecisZamani(k,prog,lastFixT||Date.now()):{ts:Date.now(),yk:0};logEv(k,'gec',g.ts,g.yk)}
   }
   for(let k=1;k<=last();k++){if((mola(k)||k===last())&&Math.abs(prog-WPD[k])<YAKIN&&!gecilen.has(k))logEv(k,'var')}
@@ -662,7 +684,7 @@ function render(fit){
   else if(lastFixT)a+=(a?' · ':'')+'Konum '+hm(lastFixT);
   $('durum').textContent=d;$('alt').textContent=a;
   $('kSonraki').textContent=n>=0&&!bitti?km(Math.max(0,WPD[n]-prog)):'–';
-  $('kKalan').textContent=km(total-prog);
+  $('kKalan').textContent=km(total-prog);noktaDugme();
   $('kHiz').textContent=speed!=null?Math.round(speed*3.6)+' km/sa':'–';
 }
 function dtgZaman(t){const m=/^(\d\d)(\d\d)(\d\d)\s*C\s*(\S+)\s*(\d\d)/.exec((t||'').trim());if(!m)return null;const ay=AY.indexOf(m[4].toLocaleUpperCase('tr-TR'));if(ay<0)return null;
@@ -727,7 +749,7 @@ $('sim').addEventListener('input',e=>{const v=+e.target.value*100;
 $('simOn').addEventListener('change',simToggle);
 
 // ---- Düğmeler ----
-$('bStart').onclick=startStop;$('bBildirim').onclick=bildirimAc;$('bIzle').onclick=()=>{CS.izle||CS.es?izlemeDurdur():izlemeBaslat()};$('bNot').onclick=notAc;
+$('bStart').onclick=startStop;$('bNokta').onclick=noktaBas;$('bBildirim').onclick=bildirimAc;$('bIzle').onclick=()=>{CS.izle||CS.es?izlemeDurdur():izlemeBaslat()};$('bNot').onclick=notAc;
 $('bMenu').onclick=()=>$('more').classList.toggle('open');
 $('bFit').onclick=()=>{follow=false;$('bFollow').textContent='Otobüsü takip: Kapalı';render('hepsi')};
 $('bFollow').onclick=()=>{follow=!follow;$('bFollow').textContent='Otobüsü takip: '+(follow?'Açık':'Kapalı');render(false)};
@@ -753,7 +775,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=29;
+const SURUM=30;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

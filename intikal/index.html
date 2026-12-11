@@ -740,7 +740,10 @@ function notMetni(){
   return s+'\n\nArz ederim.';
 }
 // Otomatik maddeleri güncel tut (elle düzeltilmemişse saat ve metin olaydan yeniden yazılır)
-function maddeTazele(){let d=0;{const n0=IT.length;IT=IT.filter(it=>!(it.key&&/var$/.test(it.key)&&parseInt(it.key)!==last()));if(IT.length!==n0)d=1;EV.forEach(e=>{if(e.t==='gec'&&itEkle(e))d=1})}IT.forEach(it=>{if(!it.key||it.el)return;const e=EV.find(x=>x.k+x.t===it.key);if(!e)return;const t=evCumle(e);if(t!==it.txt||it.ts!==e.ts){it.txt=t;it.ts=e.ts;d=1}});if(d)saveProg()}
+function molaMaddeleri(){let d=0;EV.forEach(e=>{if(e.t!=='mx')return;const ayni=(t,ts)=>IT.some(it=>it.id===t+e.ts||(!it.key&&/mola/i.test(it.txt)&&it.txt.includes(hm(ts))));
+  if(!ayni('mb',e.ts)){IT.push({id:'mb'+e.ts,ts:e.ts,key:'',txt:molaBasCumle(e)});d=1}
+  if(e.bit&&!ayni('me',e.bit)){IT.push({id:'me'+e.ts,ts:e.bit,key:'',txt:molaBitCumle(e)});d=1}});return d}
+function maddeTazele(){let d=molaMaddeleri();{const n0=IT.length;IT=IT.filter(it=>!(it.key&&/var$/.test(it.key)&&parseInt(it.key)!==last()));if(IT.length!==n0)d=1;EV.forEach(e=>{if(e.t==='gec'&&itEkle(e))d=1})}IT.forEach(it=>{if(!it.key||it.el)return;const e=EV.find(x=>x.k+x.t===it.key);if(!e)return;const t=evCumle(e);if(t!==it.txt||it.ts!==e.ts){it.txt=t;it.ts=e.ts;d=1}});if(d)saveProg()}
 // Bir noktanın bilinen saati: önce elle yazılmış maddelerde "KOD ... saat SS.DD", sonra olay kaydı, YÇN için olay tarihi
 function noktaSaati(k){const kd=kod(k);
   for(const it of IT){if(it.key)continue;const re=new RegExp(kd.replace(/[-]/g,'\\-')+'(?![0-9])[^.]*?saat (\\d\\d)\\.(\\d\\d)');const m=re.exec(it.txt);if(m)return m[1]+'.'+m[2]}
@@ -1484,7 +1487,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=80;
+const SURUM=81;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

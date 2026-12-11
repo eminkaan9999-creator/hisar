@@ -453,6 +453,7 @@ async function paylas(t){if(navigator.share){try{await navigator.share({text:t})
 async function kopyala(t){try{await navigator.clipboard.writeText(t);toast('Kopyalandı')}catch(e){$('notTxt').select();toast('Metni seçip kopyalayın')}}
 
 // ---- Canlı paylaşım (şifreli) ----
+let ILK=false;
 const CS={key:null,son:0,es:null,izle:false,uzakT:0};
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function anahtar(){if(CS.key)return CS.key;if(!CFG.c)return null;
@@ -533,7 +534,14 @@ function onFix(p){
   const from=prog>0?idxAt(Math.max(0,prog-20000)):0,to=prog>0?idxAt(prog+300000)+1:null;
   let r=project(ll,from,to);if(r.off>5000&&prog>0)r=project(ll);
   offRoute=r.off>3000;
-  if(!offRoute&&r.d>prog-2000)prog=Math.max(prog,r.d);
+  if(!offRoute&&r.d>prog-2000){
+    if(ILK){ILK=false;const yeniP=Math.max(prog,r.d);let n=0;
+      for(let k=0;k<last();k++){if(!gecilen.has(k)&&yeniP>WPD[k]+YAKIN){gecilen.add(k);const e={k,t:'gec',ts:Date.now()};EV.push(e);
+        const key=k+'gec';if(k>0&&!SIL.includes(key)&&!IT.some(i=>i.key===key)){IT.push({id:'a'+key+e.ts,ts:e.ts-(last()-k),txt:nm2(k)+' saat .... geçilmiştir.',key});n++}}}
+      prog=yeniP;saveProg();setTimeout(()=>yayinla(true),300);if(n)toast('Konumuna göre '+n+' nokta geçilmiş sayıldı; saatlerini bilgi notunda doldurun');
+    }else prog=Math.max(prog,r.d);
+  }
+  ILK=false;
   updateFromProg();render(false);yayinla(false);
 }
 function onErr(e){$('gps').className='dot off';toast(e.code===1?'Konum izni yok: Ayarlar > Gizlilik > Konum Servisleri > Safari':'Konum alınamadı, tekrar deneniyor')}
@@ -543,7 +551,7 @@ async function startStop(){
   if(!navigator.geolocation){toast('Bu cihazda konum yok');return}
   if($('simOn').checked){$('simOn').checked=false;simToggle()}
   watchId=navigator.geolocation.watchPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
-  if(CS.es||CS.izle)izlemeDurdur();store.set('it_takip',1);
+  if(CS.es||CS.izle)izlemeDurdur();store.set('it_takip',1);ILK=true;
   $('bStart').textContent='İntikali Durdur';$('bStart').classList.add('stop');
   try{wake=await navigator.wakeLock.request('screen')}catch(e){}
 }
@@ -591,7 +599,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=13;
+const SURUM=14;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

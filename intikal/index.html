@@ -100,7 +100,7 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
 .sheet textarea,.sheet input{width:100%;font:16px/1.4 -apple-system,Roboto,sans-serif;border:1px solid #ccd;border-radius:10px;padding:10px}
 .sheet textarea{min-height:120px}
 #notTxt{min-height:40vh;font-size:14px}
-.mi{display:flex;gap:6px;align-items:flex-start;margin-bottom:8px}.mi b{min-width:22px;padding-top:10px;color:#12234b}.mi textarea{min-height:64px;flex:1}.mi button{border:0;background:#fde8e8;color:#c8141c;border-radius:9px;width:40px;height:40px;font-size:20px;flex:none}
+.mi{display:flex;gap:6px;align-items:flex-start;margin-bottom:10px}.mc{flex:1;min-width:0}.mu{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}.mu label{font-size:13px;color:#555;display:flex;align-items:center;gap:6px}.mu input{width:auto!important;padding:4px 8px!important;font-size:16px}.et{font-size:11px;color:#8a93a6}.mi textarea{width:100%;min-height:0!important;overflow:hidden;resize:none}.mi b{min-width:22px;padding-top:10px;color:#12234b}.mi textarea{min-height:64px;flex:1}.mi button{border:0;background:#fde8e8;color:#c8141c;border-radius:9px;width:40px;height:40px;font-size:20px;flex:none}
 .sheet .f{margin-bottom:10px}
 .sheet .f span{display:block;font-size:13px;color:#555;margin-bottom:4px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -164,8 +164,7 @@ header .s{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-over
   <div class="row"><button class="mbtn sec" id="mEkle">+ Madde ekle</button></div>
   <p class="small">Kontrol noktaları geçildikçe yeni madde kendiliğinden eklenir. Maddelerin metnini düzeltebilir ya da silebilirsiniz.</p>
   <details style="margin-top:8px"><summary class="small" style="font-weight:700;color:#12234b">Tam metni göster</summary><textarea id="notTxt" readonly style="margin-top:6px"></textarea></details>
-  <div class="row"><button class="mbtn pri" id="nPaylas">Not + Görsel Paylaş</button></div>
-  <div class="row"><button class="mbtn sec" id="nGorsel">Sadece görsel</button><button class="mbtn sec" id="nKopya">Metni kopyala</button></div>
+  <div class="row"><button class="mbtn pri" id="nPaylas" style="font-size:17px;min-height:54px">Bilgi Notu ve Görseli Gönder</button></div>
   <div class="row"><button class="mbtn sec" id="nKapat">Kapat</button></div>
 </div></div>
 
@@ -358,6 +357,7 @@ function logEv(k,t,ts,yk){
 function N(){const n=(CFG&&CFG.n)||{};return n}
 function siraliIT(){return IT.slice().sort((a,b)=>a.ts-b.ts)}
 function notMetni(){
+  maddeTazele();
   const n=N(),G=yon==='G';
   const st0=EV.find(e=>e.k===0&&e.t==='gec');
   const tarih=(G?n.tG:n.tD)||dtg(st0?st0.ts:Date.now());
@@ -375,10 +375,27 @@ function notMetni(){
   blok('Araç Komutanı',n.ak);
   return s+'\n\nArz ederim.';
 }
+// Otomatik maddeleri güncel tut (elle düzeltilmemişse saat ve metin olaydan yeniden yazılır)
+function maddeTazele(){let d=0;IT.forEach(it=>{if(!it.key||it.el)return;const e=EV.find(x=>x.k+x.t===it.key);if(!e)return;const t=evCumle(e);if(t!==it.txt||it.ts!==e.ts){it.txt=t;it.ts=e.ts;d=1}});if(d)saveProg()}
+// Bir noktanın bilinen saati: önce elle yazılmış maddelerde "KOD ... saat SS.DD", sonra olay kaydı, YÇN için olay tarihi
+function noktaSaati(k){const kd=kod(k);
+  for(const it of IT){if(it.key)continue;const re=new RegExp(kd.replace(/[-]/g,'\\-')+'(?![0-9])[^.]*?saat (\\d\\d)\\.(\\d\\d)');const m=re.exec(it.txt);if(m)return m[1]+'.'+m[2]}
+  const e=EV.filter(x=>x.k===k).sort((p,q)=>p.ts-q.ts);if(e.length&&!(k===0&&e[0].t==='gec'))return (e[e.length-1].yk?'~':'')+hm(e[e.length-1].ts);
+  if(k===0){const t0=dtgZaman(yon==='G'?N().tG:N().tD);if(t0)return hm(t0);if(e.length)return hm(e[0].ts)}
+  return ''}
+const saatInput=ts=>{const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function boyla(t){t.style.height='auto';t.style.height=(t.scrollHeight+4)+'px'}
 function mCiz(){
-  $('mList').innerHTML=siraliIT().map((it,i)=>'<div class="mi"><b>'+(i+2)+'.</b><textarea data-id="'+esc(it.id)+'"></textarea><button data-sil="'+esc(it.id)+'" aria-label="Sil">×</button></div>').join('')||'<p class="small">Henüz madde yok.</p>';
-  $('mList').querySelectorAll('textarea').forEach(t=>{const it=IT.find(x=>x.id===t.dataset.id);t.value=it.txt;
-    t.oninput=()=>{it.txt=t.value;saveProg();$('notTxt').value=notMetni()}});
+  maddeTazele();
+  $('mList').innerHTML=siraliIT().map((it,i)=>'<div class="mi"><b>'+(i+2)+'.</b><div class="mc"><div class="mu"><label>Saat <input type="time" data-z="'+esc(it.id)+'"></label>'+(it.key?'<span class="et">'+(it.el?'elle düzeltildi':'otomatik')+'</span>':'<span class="et">elle eklendi</span>')+'</div><textarea data-id="'+esc(it.id)+'" rows="2"></textarea></div><button data-sil="'+esc(it.id)+'" aria-label="Sil">×</button></div>').join('')||'<p class="small">Henüz madde yok.</p>';
+  $('mList').querySelectorAll('textarea').forEach(t=>{const it=IT.find(x=>x.id===t.dataset.id);t.value=it.txt;boyla(t);
+    t.oninput=()=>{it.txt=t.value;it.el=1;boyla(t);saveProg();$('notTxt').value=notMetni()}});
+  $('mList').querySelectorAll('input[type=time]').forEach(z=>{const it=IT.find(x=>x.id===z.dataset.z);z.value=saatInput(it.ts);
+    z.onchange=()=>{if(!z.value)return;const [h,m]=z.value.split(':').map(Number);const d=new Date(it.ts);d.setHours(h,m,0,0);const ts=d.getTime();
+      it.ts=ts;const e=it.key&&EV.find(x=>x.k+x.t===it.key);
+      if(e){e.ts=ts;delete e.yk;if(!it.el)it.txt=evCumle(e)}
+      else if(!it.key){it.txt=it.txt.replace(/saat (yaklaşık )?(\d\d\.\d\d|\.\.\.\.)’?[a-z]*/,'saat '+saatEk(ts))}
+      saveProg();mCiz();$('notTxt').value=notMetni();gorselHazirla()}});
   $('mList').querySelectorAll('[data-sil]').forEach(bt=>bt.onclick=async()=>{const it=IT.find(x=>x.id===bt.dataset.sil);
     if(!await onay('Madde silinsin mi?',it.txt))return;IT=IT.filter(x=>x!==it);if(it.key&&!SIL.includes(it.key))SIL.push(it.key);saveProg();mCiz();$('notTxt').value=notMetni()});
 }
@@ -430,7 +447,7 @@ function gorselCiz(){
   const yol=(pts,c,w)=>{g.strokeStyle=c;g.lineWidth=w;g.lineJoin='round';g.lineCap='round';g.beginPath();pts.forEach((p,j)=>{const [x,y]=pr(p);j?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()};
   yol(R,'#ffffff',22);yol([here].concat(R.slice(i+1)),'#d81b24',12);yol(R.slice(0,i+1).concat([here]),'#1e8a42',13);
   // noktalar (haritada yalnız kod)
-  const yer=[],evZ=k=>{const e=EV.filter(x=>x.k===k).sort((p,q)=>p.ts-q.ts);return e.length?hm(e[e.length-1].ts):''};
+  const yer=[],evZ=k=>noktaSaati(k);
   ORD.forEach((pi,k)=>{const s=st(k),[x,y]=pr(pointAt(WPD[k]));
     g.beginPath();g.arc(x,y,s==='bur'?16:12,0,7);g.fillStyle=s==='gec'?'#1e8a42':s==='bur'?'#e09a00':'#fff';g.fill();g.lineWidth=5;g.strokeStyle=s==='sir'?'#8a93a6':'#fff';g.stroke();
     g.font='700 24px '+F;const t=kod(k),bw=g.measureText(t).width+20,bh=36;
@@ -716,7 +733,7 @@ $('bFollow').onclick=()=>{follow=!follow;$('bFollow').textContent='Otobüsü tak
 $('bReset').onclick=async()=>{if(!await onay((yon==='G'?'Gidiş':'Dönüş')+' ilerlemesi sıfırlansın mı?','Geçilen noktalar ve bilgi notu maddeleri silinir.'))return;
   prog=0;gecilen=new Set();EV=[];tohum();lastFix=null;lastFixT=null;saveProg();if(map.hasLayer(bus))map.removeLayer(bus);render(true)};
 $('bnGonder').onclick=notAc;$('bnKapat').onclick=()=>{$('banner').style.display='none'};
-$('nPaylas').onclick=()=>notGorselPaylas(notMetni());$('nGorsel').onclick=sadeceGorsel;$('nKopya').onclick=()=>kopyala(notMetni());
+$('nPaylas').onclick=async()=>{const t=notMetni();try{await navigator.clipboard.writeText(t)}catch(e){}notGorselPaylas(t)};
 $('nKapat').onclick=()=>$('ovNot').classList.remove('open');
 $('mEkle').onclick=()=>{IT.push({id:'m'+Date.now(),ts:Date.now(),txt:'Saat '+saatEk(Date.now())+' '});saveProg();mCiz();const ts=$('mList').querySelectorAll('textarea');const t=ts[ts.length-1];if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}};
 function setYon(y){if(y===yon)return;yon=y;store.set('it_yon',y);lastFix=null;lastFixT=null;offRoute=false;setupYon()}
@@ -735,7 +752,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=26;
+const SURUM=28;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

@@ -409,6 +409,7 @@ header .s.ad{color:#7fa3b3}
 .status{align-items:flex-start}.gpsDur{flex:none;font-size:11px;font-weight:700;padding:3px 8px;border-radius:12px;margin-top:2px;white-space:nowrap}.gpsDur.y{color:#5fbf86;background:rgba(63,168,104,.12)}.gpsDur.s{color:#c9a55a;background:rgba(201,165,90,.12)}.gpsDur.k{color:#e0a0a6;background:rgba(200,60,70,.15)}
 body.komutan #yolBilgi,body.komutan #bMolaVer,body.komutan #bNokta{display:none!important}
 body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
+.tnSat{display:flex;align-items:center;gap:8px;margin:-2px 0 10px;font-size:13px;color:#4a5366}.tnSat b{flex:1;color:#12234b}.tnSat button{width:34px;height:30px;border:1px solid #cdd5e2;background:#f3f5f9;border-radius:8px;font-size:18px;font-weight:700;color:#12234b}
 </style>
 </head>
 <body>
@@ -470,6 +471,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 <div class="ov" id="ovNot"><div class="sheet">
   <h2>Bilgi Notu</h2>
   <div class="notSek" id="notSek" hidden></div>
+  <div class="tnSat"><span>Sıradaki not:</span><b id="tnYaz"></b><button id="tnEksi" aria-label="Azalt">−</button><button id="tnArti" aria-label="Artır">+</button></div>
   <img id="notImg" alt="Anlık intikal durumu" style="width:100%;border-radius:10px;border:1px solid #dde;margin-bottom:10px;display:block">
   <div class="row" style="margin-top:0"><button class="mbtn pri" id="nPaylas" style="font-size:17px;min-height:54px">1 · Bilgi Notunu Gönder</button></div>
   <p class="small" id="nAdim" style="text-align:center;margin:6px 0 0">Önce yazı gider, sonra aynı kişiye görseli gönderirsiniz. Böylece satırlar bozulmaz.</p>
@@ -697,6 +699,8 @@ function logEv(k,t,ts,yk){
   bildirimGonder(t==='var'?kod(k)+' saat '+z+' giriş yapıldı. İntikal tamamlandı.':kod(k)+' saat '+z+' geçildi.',t==='var'?5:4);
 }
 function N(){const n=(CFG&&CFG.n)||{};return n}
+function tnAl(){const v=store.get('it_tn_'+yon);return v==null?(yon==='G'?4:0):v}
+function tnAyar(v){store.set('it_tn_'+yon,Math.max(0,v));notYaz()}
 function siraliIT(){return IT.slice().sort((a,b)=>a.ts-b.ts)}
 function notMetni(){
   maddeTazele();
@@ -704,7 +708,7 @@ function notMetni(){
   const st0=EV.find(e=>e.k===0&&e.t==='gec');
   const tarih=(G?n.tG:n.tD)||dtg(st0?st0.ts:Date.now());
   let m1=(G?n.m1G:n.m1D)||'';m1=m1.replace(/\{saat\}/g,st0?saatEk(st0.ts):'....');
-  let s='Komutanım,\n\nOLAY;\n'+((G?n.oG:n.oD)||'')+'\n\nOLAY YERİ;\n'+(n.y||'')+'\n\nOLAY TARİHİ;\n'+tarih+'\n\nOLAY ÖZETİ;\n1. '+m1;
+  const tn=tnAl();let s='Komutanım,\n\nOLAY;\n'+((G?n.oG:n.oD)||'')+(tn>=1?'\n(Tamamlayıcı Not-'+tn+')':'')+'\n\nOLAY YERİ;\n'+(n.y||'')+'\n\nOLAY ÖZETİ;\n1. '+m1;
   siraliIT().forEach((it,i)=>{s+='\n\n'+(i+2)+'. '+it.txt});
   const blok=(b,v)=>{if(v&&v.trim())s+='\n\n'+b+';\n'+v.trim()};
   blok('Konvoy Beyanı',n.by);
@@ -879,7 +883,7 @@ async function sadeceGorsel(){
   toast('Görsele basılı tutup "Fotoğraflara Kaydet"i seçin');
 }
 async function notAcHava(){await havaGetir(Date.now()-havaT>3*60000);notYaz();gorselHazirla()}
-function notYaz(){notSekme();const t=aktifMetin();$('notTxt').value=t;$('notOn').textContent=t}
+function notYaz(){notSekme();{const t=tnAl();$('tnYaz').textContent=t>=1?'Tamamlayıcı Not-'+t:'İlk not'}const t=aktifMetin();$('notTxt').value=t;$('notOn').textContent=t}
 function notAc(){nAdimAyar&&nAdimAyar(1);notAcHava();$('banner').style.display='none';$('bNot').classList.remove('yeni');mCiz();notYaz();$('ovNot').classList.add('open');requestAnimationFrame(()=>requestAnimationFrame(boylaHepsi))}
 async function paylas(t){if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else kopyala(t)}
 async function kopyala(t){try{await navigator.clipboard.writeText(t);toast('Kopyalandı')}catch(e){$('notTxt').select();toast('Metni seçip kopyalayın')}}
@@ -1168,8 +1172,8 @@ function noktaDugme(){const b=$('bNokta'),mv=$('bMolaVer');if(watchId==null){b.h
   b.innerHTML='<span class="nb"><small>'+ust+'</small><strong>'+esc(kod(h.k)+' '+ad(h.k))+'</strong></span><em>'+dg+'</em>';}
 async function noktaBas(){const ym=yolMola();
   if(ym){const now=Date.now();if(!await onay('Mola bitişi','Mola bitişi ve hareket saati '+hm(now)+' olarak yazılsın mı?'))return;
-    ym.bit=now;saveProg();setTimeout(()=>yayinla(true),300);bildirimGonder('Mola saat '+saatEk(now)+' tamamlandı, konvoy hareket etti.',4);
-    CS.notTur='mola';CS.molaK='x'+ym.ts;$('bNot').classList.add('yeni');toast('Mola bilgi notu güncellendi');render(false);noktaDugme();return}
+    ym.bit=now;IT.push({id:'me'+ym.ts,ts:now,key:'',txt:molaBitCumle(ym)});saveProg();setTimeout(()=>yayinla(true),300);bildirimGonder('Mola saat '+saatEk(now)+' tamamlandı, konvoy hareket etti.',4);
+    $('bNot').classList.add('yeni');toast('Mola sonu bilgi notuna eklendi');render(false);noktaDugme();return}
   const h=noktaHedef();if(!h)return;const now=Date.now(),son=h.k===last(),ml=false,mb=false;
   if(ml&&!mb){if(!await onay(kod(h.k)+' '+ad(h.k),'Mola başlangıcı saat '+hm(now)+' olarak yazılsın mı? Mola için ayrı bilgi notu hazırlanır.'))return}
   else if(!await onay(kod(h.k)+' '+ad(h.k),(son?'Varış':mb?'Mola bitişi ve hareket':'Geçiş')+' saati '+hm(now)+' olarak yazılsın mı?'))return;
@@ -1186,10 +1190,17 @@ function yolMolaCumle(e){const y=yolMolaYer(e);return e.yer?y+' mevkiinde':y.rep
 function yolMolaYer(e){if(e.yer)return e.yer;const k=e.k;return (k>0?ad(k-1)+' – ':'')+ad(k)+' arası'}
 async function yolMolaBaslat(){if(yolMola())return;const now=Date.now();let n=-1;for(let k=1;k<ORD.length;k++)if(!gecilen.has(k)){n=k;break}if(n<0)return;
   if(!await onay('Mola','Mola başlangıcı saat '+hm(now)+' olarak yazılsın mı? Mola için ayrı bilgi notu hazırlanır.'))return;
-  const e={k:n,t:'mx',ts:now};if(lastFix)e.ll=lastFix.slice();
+  const e={k:n,t:'mx',ts:now};if(lastFix)e.ll=lastFix.slice();CS.sonMola=e;
   {let yk=-1,yd=1e12;ORD.forEach((pi,k)=>{const d=Math.abs(WPD[k]-prog);if(d<yd){yd=d;yk=k}});if(yd<3000&&yk>=0){e.yer=kod(yk)+' ('+ad(yk)+(bir(yk)?' – '+bir(yk):'')+')'}}EV.push(e);saveProg();setTimeout(()=>yayinla(true),300);
   bildirimGonder('Konvoy saat '+saatEk(now)+' '+yolMolaCumle(e)+' mola vermiştir.',4);
-  CS.notTur='mola';CS.molaK='x'+now;$('bNot').classList.add('yeni');toast('Mola başladı. Bilgi notu hazır: Bilgi Notu → Mola');render(false);noktaDugme()}
+  IT.push({id:'mb'+now,ts:now,key:'',txt:molaBasCumle(e)});saveProg();ilceBul(e);
+  $('bNot').classList.add('yeni');toast('Mola bilgi notuna eklendi');render(false);noktaDugme()}
+function molaYerKisa(e){return e.ilce||ad(e.k-1)+' – '+ad(e.k)+' arası'}
+function molaBasCumle(e){return 'Saat '+saatEk(e.ts)+' '+(e.ilce?e.ilce+' mevkiinde':yolMolaCumle(e))+' yemek ve ihtiyaç molası verilmiştir. İntikal devam ettiğinde bilgi verilecektir.'}
+function molaBitCumle(e){return molaYerKisa(e)+' mola sona ermiştir. Saat '+saatEk(e.bit)+' intikale tekrar başlanmıştır.'}
+async function ilceBul(e){if(!e.ll)return;try{const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&accept-language=tr&lat='+e.ll[0]+'&lon='+e.ll[1]);const j=await r.json(),a=j.address||{};
+  const ad_=a.town||a.city||a.county||a.municipality||a.village;if(!ad_)return;e.ilce=ad_.replace(/ (İlçesi|Merkez)$/,'');
+  const it=IT.find(x=>x.id==='mb'+e.ts);if(it&&!it.el)it.txt=molaBasCumle(e);const it2=IT.find(x=>x.id==='me'+e.ts);if(it2&&!it2.el)it2.txt=molaBitCumle(e);saveProg();notYaz()}catch(_){}}
 function molaListesi(){return EV.filter(e=>e.t==='mb'||e.t==='mx').sort((a,b)=>a.ts-b.ts)}
 function molaId(e){return e.t==='mx'?'x'+e.ts:e.k}
 function molaMetni(id){const n=N(),G=yon==='G';let mb,c,yer,k;
@@ -1203,7 +1214,7 @@ function molaMetni(id){const n=N(),G=yon==='G';let mb,c,yer,k;
   {const h=HAVA&&HAVA.l[0];s+='\n\nHava Durumu; '+(h?(WMO[h.c]||'–')+', '+Math.round(h.t)+'°C':'')+'\nYağış: '+(h?(h.kar>0?'Kar ('+h.kar.toFixed(1)+' cm)':h.y>0?h.y.toFixed(1)+' mm':'Yok'):'')+'\nGörüş Mesafesi: '+(h?gorusYaz(h.g):'')+'\nYol durumu: '+(h?yolDurumu(h):'')}
   blok('Konvoy Komutanı',n.kk||((n.k||'')+(n.tel?'\nTelefon: '+n.tel:'')));blok('Araç Komutanı',n.ak);return s+'\n\nArz ederim.'}
 function aktifMetin(){if(CS.notTur==='mola'){const L=molaListesi();if(L.length){const id=L.some(e=>molaId(e)===CS.molaK)?CS.molaK:molaId(L[L.length-1]);CS.molaK=id;return molaMetni(id)}CS.notTur='intikal'}return notMetni()}
-function notSekme(){const L=molaListesi(),el=$('notSek');if(!L.length){el.hidden=true;CS.notTur='intikal';return}el.hidden=false;
+function notSekme(){const L=[],el=$('notSek');if(!L.length){el.hidden=true;CS.notTur='intikal';return}el.hidden=false;
   el.innerHTML='<button data-t="intikal" class="'+(CS.notTur!=='mola'?'on':'')+'">İntikal Notu</button>'+L.map(e=>'<button data-t="mola" data-k="'+molaId(e)+'" class="'+(CS.notTur==='mola'&&CS.molaK===molaId(e)?'on':'')+'">Mola · '+esc(e.t==='mx'?hm(e.ts):ad(e.k))+'</button>').join('');
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>{CS.notTur=b.dataset.t;if(b.dataset.k)CS.molaK=/^\d+$/.test(b.dataset.k)?+b.dataset.k:b.dataset.k;nAdimAyar(1);notSekme();notYaz()})}
 // ---- İlerleme ----
@@ -1321,7 +1332,7 @@ $('sim').addEventListener('input',e=>{const v=+e.target.value*100;
 $('simOn').addEventListener('change',simToggle);
 
 // ---- Düğmeler ----
-$('bIndir').onclick=haritaIndir;$('bStart').onclick=startStop;$('bNokta').onclick=noktaBas;$('bMolaVer').onclick=yolMolaBaslat;$('bBildirim').onclick=bildirimAc;$('bIzle').onclick=()=>{CS.izle||CS.es?izlemeDurdur():izlemeBaslat()};$('bNot').onclick=notAc;
+$('bIndir').onclick=haritaIndir;$('bStart').onclick=startStop;$('bNokta').onclick=noktaBas;$('tnEksi').onclick=()=>tnAyar(tnAl()-1);$('tnArti').onclick=()=>tnAyar(tnAl()+1);$('bMolaVer').onclick=yolMolaBaslat;$('bBildirim').onclick=bildirimAc;$('bIzle').onclick=()=>{CS.izle||CS.es?izlemeDurdur():izlemeBaslat()};$('bNot').onclick=notAc;
 $('bMenu').onclick=()=>$('ovMenu').classList.add('open');$('mKapat').onclick=()=>$('ovMenu').classList.remove('open');$('ovMenu').addEventListener('click',e=>{if(e.target.id==='ovMenu'||e.target.closest('[data-k]'))$('ovMenu').classList.remove('open')});
 $('bOrtala').onclick=()=>{follow=true;$('bOrtala').hidden=true;$('bFollow').lastChild.textContent='Otobüsü takip: Açık';elle=0;try{const q=lastFix&&!offRoute?lastFix:pointAt(prog);map.setView(q,Math.max(map.getZoom(),11),{animate:true})}catch(e){}render(false)};
 $('bFit').onclick=()=>{follow=false;$('bOrtala').hidden=false;$('bFollow').lastChild.textContent='Otobüsü takip: Kapalı';render('hepsi')};
@@ -1333,8 +1344,8 @@ let nAdim=1;function nAdimAyar(a){nAdim=a;const b=$('nPaylas');b.textContent=a==
 $('nPaylas').onclick=async()=>{
   if(nAdim===1){const t=aktifMetin();try{await navigator.clipboard.writeText(t)}catch(e){}
     if(navigator.share){try{await navigator.share({text:t})}catch(e){if(e.name==='AbortError')return}}else{toast('Kopyalandı')}
-    nAdimAyar(2);toast('Şimdi görseli gönderin');}
-  else{await sadeceGorsel();nAdimAyar(1)}
+    if(CS.notTur!=='mola'){CS.tnGonderildi=true}nAdimAyar(2);toast('Şimdi görseli gönderin');}
+  else{await sadeceGorsel();nAdimAyar(1);if(CS.tnGonderildi){CS.tnGonderildi=false;tnAyar(tnAl()+1)}}
 };
 $('nKapat').onclick=()=>$('ovNot').classList.remove('open');
 $('mEkle').onclick=()=>{IT.push({id:'m'+Date.now(),ts:Date.now(),txt:'Saat '+saatEk(Date.now())+' '});saveProg();mCiz();const ts=$('mList').querySelectorAll('textarea');const t=ts[ts.length-1];if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}};
@@ -1354,7 +1365,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=68;
+const SURUM=69;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

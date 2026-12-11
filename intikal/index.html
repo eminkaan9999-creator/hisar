@@ -249,8 +249,8 @@ if(LINKLE&&!BAGIMSIZ&&/iPhone|iPad/.test(navigator.userAgent)){
 const map=L.map('map',{zoomControl:false,preferCanvas:true,zoomSnap:0.5,inertia:true,tap:false}).setView([38.5,36],6);
 let elle=0;map.on('dragstart zoomstart',e=>{if(e.originalEvent||e.type==='dragstart')elle=Date.now()});
 const KAYNAK=[
-  {u:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',a:'© OpenStreetMap',k:(z,x,y)=>'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png'},
-  {u:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',a:'© Esri',k:(z,x,y)=>'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/'+z+'/'+y+'/'+x}];
+  {u:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',a:'© Esri',k:(z,x,y)=>'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/'+z+'/'+y+'/'+x},
+  {u:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',a:'© OpenStreetMap',k:(z,x,y)=>'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png'}];
 let kaynak=0,karoHata=0,karoTamam=0;
 function katman(i){const l=L.tileLayer(KAYNAK[i].u,{maxZoom:19,attribution:KAYNAK[i].a});
   l.on('tileerror',()=>{karoHata++;if(karoHata>=4&&karoTamam<2&&kaynak<KAYNAK.length-1){map.removeLayer(l);kaynak++;karoHata=0;katman(kaynak).addTo(map)}});
@@ -282,18 +282,22 @@ const bir=k=>PTS[ORD[k]][3]||'';
 const mola=k=>!!PTS[ORD[k]][6];
 const nm=k=>kod(k)+' '+ad(k)+(bir(k)?' ('+bir(k)+')':'');
 
+function duzBacak(a,b){const o=[],n=Math.max(2,Math.round(hav(a,b)/2000));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);return o}
 async function getRoute(){
-  const key='it_r_'+PTS.map(p=>(+p[4]).toFixed(4)+','+(+p[5]).toFixed(4)).join(';');
-  const c=store.get(key);if(c&&c.length>20)return {G:c,src:'yol'};
-  try{
-    const q=PTS.map(p=>p[5]+','+p[4]).join(';');
-    const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+q+'?overview=full&geometries=geojson');
-    const j=await r.json();const G=j.routes[0].geometry.coordinates.map(c=>[+c[1].toFixed(5),+c[0].toFixed(5)]);
-    store.set(key,G);return {G,src:'yol'};
-  }catch(e){
-    const o=[];for(let i=0;i<PTS.length-1;i++){const a=[+PTS[i][4],+PTS[i][5]],b=[+PTS[i+1][4],+PTS[i+1][5]],n=Math.max(2,Math.round(hav(a,b)/2000));for(let k=0;k<n;k++)o.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
-    o.push([+PTS[PTS.length-1][4],+PTS[PTS.length-1][5]]);return {G:o,src:'düz'};
-  }
+  const P=PTS.map(p=>[+p[4],+p[5]]);
+  const key='it_r2_'+P.map(p=>p[0].toFixed(4)+','+p[1].toFixed(4)).join(';');
+  const c=store.get(key);if(c&&c.G&&c.G.length>20)return c;
+  const G=[];let duz=0;
+  const sonuc=await Promise.all(P.slice(0,-1).map(async(a,i)=>{const b=P[i+1];
+    try{const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a[1]+','+a[0]+';'+b[1]+','+b[0]+'?overview=full&geometries=geojson');
+      const j=await r.json();const g=j.routes[0].geometry.coordinates.map(c=>[+c[1].toFixed(5),+c[0].toFixed(5)]);
+      const uz=j.routes[0].distance,kus=hav(a,b);
+      // kontrol: uçlar noktalara yakın, yol kuş uçuşunun 2.2 katını geçmiyor
+      if(g.length<2||hav(g[0],a)>5000||hav(g[g.length-1],b)>5000||uz>kus*2.2+20000)throw 0;
+      return {g,ok:1}}catch(e){return {g:duzBacak(a,b).concat([b]),ok:0}}}));
+  sonuc.forEach((s,i)=>{if(!s.ok)duz++;G.push(...(i?s.g.slice(1):s.g))});
+  const out={G,src:duz?(duz===sonuc.length?'düz':'kısmi'):'yol'};
+  if(!duz)store.set(key,out);return out;
 }
 function project(ll,from,to){
   const cos=Math.cos(ll[0]*Math.PI/180),K=111320;let best={off:1e12,d:0};
@@ -318,7 +322,7 @@ function setupYon(){
   map.getContainer().classList.toggle('uzak',map.getZoom()<9);
   $('yG').classList.toggle('on',yon==='G');$('yD').classList.toggle('on',yon==='D');
   $('sim').max=Math.round(CUM[CUM.length-1]/100);
-  $('rInfo').textContent='Güzergah: '+km(CUM[CUM.length-1])+(ROUTE.src==='düz'?' (yol verisi alınamadı, noktalar düz çizgiyle birleştirildi)':' (karayolu güzergahı)');
+  $('rInfo').textContent='Güzergah: '+km(CUM[CUM.length-1])+(ROUTE.src==='düz'?' (yol verisi alınamadı, noktalar düz çizgiyle birleştirildi)':ROUTE.src==='kısmi'?' (bazı bölümler düz çizgiyle)':' (karayolu güzergahı)');
   if(map.hasLayer(bus))map.removeLayer(bus);
   RC.cizgi='';RC.ikon=[];RC.hat='';lyCase.setLatLngs(R);
   render(true);
@@ -520,7 +524,8 @@ async function uzakIsle(txt){
   if(!o||o.t<CS.uzakT)return;CS.uzakT=o.t;
   if(o.y!==yon){yon=o.y;store.set('it_yon',yon);setupYon()}
   const once=new Set(EV.map(e=>e.k+e.t));
-  prog=o.p;gecilen=new Set(o.g);EV=o.e||[];lastFix=o.ll;lastFixT=o.t;speed=o.sp;offRoute=false;CS.taban={p:o.p,t:o.t,sp:o.sp};
+  let pp=o.p;if(o.ll){const r=project(o.ll);if(r.off<5000)pp=r.d}
+  prog=pp;gecilen=new Set(o.g);EV=o.e||[];lastFix=o.ll;lastFixT=o.t;speed=o.sp;offRoute=false;CS.taban={p:pp,t:o.t,sp:o.sp};
   let yeni=null;EV.forEach(e=>{if(!once.has(e.k+e.t)&&itEkle(e))yeni=e});saveProg();
   if(yeni&&once.size)bildir(evCumle(yeni));
   $('gps').className='dot izle';render(false);
@@ -692,7 +697,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=21;
+const SURUM=22;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

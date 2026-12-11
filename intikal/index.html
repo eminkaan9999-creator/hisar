@@ -1053,11 +1053,11 @@ function noktaHedef(){for(let k=1;k<WPD.length;k++){if(gecilen.has(k))continue;r
 function molaBas(k){return EV.find(e=>e.k===k&&e.t==='mb')}
 function yolMola(){return EV.find(e=>e.t==='mx'&&!e.bit)}
 function noktaDugme(){const b=$('bNokta'),mv=$('bMolaVer');if(watchId==null){b.hidden=true;mv.hidden=true;return}
-  const ym=yolMola();if(ym){mv.hidden=true;b.hidden=false;b.classList.add('cik','mola');b.innerHTML='<span class="nb"><small>Yol üstü mola · '+Math.max(0,Math.round((Date.now()-ym.ts)/60000))+' dk</small><strong>'+esc(yolMolaYer(ym))+'</strong></span><em>Mola bitti</em>';return}
+  const ym=yolMola();if(ym){mv.hidden=true;b.hidden=false;b.classList.add('cik','mola');b.innerHTML='<span class="nb"><small>Yol üstü mola</small><strong>'+esc(yolMolaYer(ym))+'</strong></span><em>Mola bitti</em>';return}
   const h=noktaHedef();if(!h){b.hidden=true;mv.hidden=true;return}
   mv.hidden=!!(mola(h.k)&&molaBas(h.k));
   const son=h.k===last(),ml=mola(h.k)&&!son,mb=ml&&molaBas(h.k);b.hidden=false;b.classList.add('cik');b.classList.toggle('mola',!!mb);
-  const ust=mb?'Moladasınız · '+Math.max(0,Math.round((Date.now()-mb.ts)/60000))+' dk':ml?'Sıradaki mola noktası':'Sıradaki kontrol noktası';
+  const ust=mb?'Moladasınız':ml?'Sıradaki mola noktası':'Sıradaki kontrol noktası';
   const dg=son?'Varıldı':mb?'Mola bitti':ml?'Mola başladı':'Geçildi';
   b.innerHTML='<span class="nb"><small>'+ust+'</small><strong>'+esc(kod(h.k)+' '+ad(h.k))+'</strong></span><em>'+dg+'</em>';}
 async function noktaBas(){const ym=yolMola();
@@ -1089,7 +1089,7 @@ function molaMetni(id){const n=N(),G=yon==='G';let mb,c,yer,k;
   else{k=id;mb=molaBas(k);if(!mb)return '';c=EV.find(e=>e.k===k&&e.t==='gec');yer=kod(k)+' ('+ad(k)+(bir(k)?' – '+bir(k):'')+')'}
   let s='Komutanım,\n\nOLAY;\n'+((G?n.oG:n.oD)||'İntikal')+' – Mola ve İkmal\n\nOLAY YERİ;\n'+yer+'\n\nOLAY TARİHİ;\n'+dtg(mb.ts)+'\n\nOLAY ÖZETİ;\n1. Konvoy, '+(mb.t==='mx'?'ihtiyaç molası maksadıyla saat '+saatEk(mb.ts)+' '+yer+' mola vermiştir.':'mola ve ikmal maksadıyla saat '+saatEk(mb.ts)+' '+yer+' mola noktasına giriş yapmıştır.');
   if(c){const dk=Math.max(0,Math.round((c.ts-mb.ts)/60000)),sx=mb.t==='mx'?k:ORD.findIndex((pi,i)=>i>k&&!gecilen.has(i));
-    s+='\n\n'+(mb.t==='mx'?'2. Mola tamamlanmış olup':'2. Mola ve ikmal faaliyetleri tamamlanmış olup')+' konvoy saat '+saatEk(c.ts)+' '+(sx>0?kod(sx)+' ('+ad(sx)+') istikametine ':'')+'hareket etmiştir. (Mola süresi: '+(dk>=60?Math.floor(dk/60)+' sa '+(dk%60)+' dk':dk+' dk')+')'}
+    s+='\n\n'+(mb.t==='mx'?'2. Mola tamamlanmış olup':'2. Mola ve ikmal faaliyetleri tamamlanmış olup')+' konvoy saat '+saatEk(c.ts)+' '+(sx>0?kod(sx)+' ('+ad(sx)+') istikametine ':'')+'hareket etmiştir.'}
   else s+='\n\n2. Personel ihtiyaç molası ve araç ikmal faaliyetleri devam etmektedir.';
   const blok=(b,v)=>{if(v&&v.trim())s+='\n\n'+b+';\n'+v.trim()};blok('Konvoy Beyanı',n.by);
   {const h=HAVA&&HAVA.l[0];s+='\n\nHava Durumu; '+(h?(WMO[h.c]||'–')+', '+Math.round(h.t)+'°C':'')+'\nYağış: '+(h?(h.kar>0?'Kar ('+h.kar.toFixed(1)+' cm)':h.y>0?h.y.toFixed(1)+' mm':'Yok'):'')+'\nGörüş Mesafesi: '+(h?gorusYaz(h.g):'')+'\nYol durumu: '+(h?yolDurumu(h):'')}
@@ -1241,7 +1241,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=59;
+const SURUM=60;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

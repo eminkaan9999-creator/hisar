@@ -326,6 +326,9 @@ body.gg .bmk .ok path:nth-child(2){fill:#ff4040}
 .yb{flex:none;font-size:12px;font-weight:700;color:#cfe3ff;background:rgba(255,255,255,.05);border:1px solid var(--ln);border-radius:20px;padding:3px 9px;white-space:nowrap}
 .yb.r{color:#ffb3b3;border-color:rgba(255,59,71,.45);background:rgba(255,59,71,.08)}
 .ortala{position:absolute;right:12px;bottom:28px;z-index:600;display:flex;align-items:center;gap:6px;border:1px solid var(--ln);background:rgba(10,20,40,.9);color:#fff;font-weight:800;font-size:13px;padding:9px 13px;border-radius:22px;box-shadow:0 4px 14px rgba(0,0,0,.45)}.ortala svg{color:var(--cy)}
+.sheet.trf{background:linear-gradient(180deg,#0f1d38,#0a1428);color:#e6f1ff;height:88%;display:flex;flex-direction:column}
+.sheet.trf iframe{flex:1;width:100%;border:1px solid var(--ln);border-radius:12px;background:#fff}
+.mtk{border:1px solid var(--ln);background:rgba(34,211,238,.1);color:var(--cy);border-radius:18px;padding:7px 12px;font-weight:700;font-size:13px;margin-right:8px}
 </style>
 </head>
 <body>
@@ -370,7 +373,7 @@ body.gg .bmk .ok path:nth-child(2){fill:#ff4040}
     <button class="mt" id="bGG"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Gece görüşü: Otomatik</span></button>
     <button class="mt" id="bIndir"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Haritayı çevrimdışı indir</span></button>
     <button class="mt" id="bAyar" data-k="1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 13h8M9 17h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Bilgi notu ayarları</span></button>
-    <button class="mt" id="bTrafik"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="7" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="17" r="1.5" fill="currentColor"/></svg><span>Canlı trafik: Kapalı</span></button>
+    <button class="mt" id="bTrafik"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="7" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="17" r="1.5" fill="currentColor"/></svg><span>Canlı trafik (Waze)</span></button>
     <button class="mt" id="bRadarYenile"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="7" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 10l4-2v8l-4-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Radar ve ışıkları yenile</span></button>
     <button class="mt" id="bGuncel"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Güncelle</span></button>
   </div>
@@ -382,6 +385,9 @@ body.gg .bmk .ok path:nth-child(2){fill:#ff4040}
   </details>
   <p class="small" id="surumYazi" style="text-align:center"></p>
 </div></div>
+<div class="ov" id="ovTrafik"><div class="sheet trf"><div class="mbas"><h2>Canlı Trafik</h2><button class="mtk" id="trfOtobus">Otobüsün yeri</button><button class="mx" id="trfKapat" aria-label="Kapat">✕</button></div>
+  <iframe id="trfCer" title="Waze canlı trafik" src="about:blank" allow="geolocation"></iframe>
+  <p class="small">Kırmızı-turuncu yollar trafik yoğunluğunu, simgeler kaza, yol çalışması ve polis bildirimlerini gösterir. Veri: Waze.</p></div></div>
 <div class="ov" id="ovNot"><div class="sheet">
   <h2>Bilgi Notu</h2>
   <img id="notImg" alt="Anlık intikal durumu" style="width:100%;border-radius:10px;border:1px solid #dde;margin-bottom:10px;display:block">
@@ -956,7 +962,7 @@ setInterval(ggUygula,5*60000);setTimeout(ggUygula,1200);
   adim.forEach(([t,y],i)=>setTimeout(()=>{$('acSat').textContent=t;$('acCub').style.width=y+'%';if(y===100)$('acSat').classList.add('ok')},i*380));
   setTimeout(()=>{a.classList.add('git');setTimeout(()=>a.remove(),700)},adim.length*380+450)})();
 
-// ---- Güzergahtaki trafik ışıkları ve radarlar (OpenStreetMap) + canlı trafik (TomTom anahtarıyla) ----
+// ---- Güzergahtaki trafik ışıkları ve radarlar (OpenStreetMap) + canlı trafik (Waze) ----
 const OSM={isik:[],radar:[],y:null,lyI:L.layerGroup(),lyR:L.layerGroup(),uyari:{}};
 OSM.lyR.addTo(map);
 const RADAR_IK=L.divIcon({className:'',iconSize:[0,0],html:'<div class="rdr"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="15" height="10" rx="2" fill="#fff" stroke="#c8141c" stroke-width="2"/><circle cx="10.5" cy="12" r="3" fill="#1b2333"/><path d="M18 10l4-2v8l-4-2z" fill="#c8141c"/></svg></div>'});
@@ -987,22 +993,21 @@ function yolBilgiYaz(){const el=$('yolBilgi');if(!el)return;if(!OSM.ham){el.text
   let t='';if(r){const m=r.d-prog;t+='<span class="yb r">📷 Radar '+(m<1000?Math.max(0,Math.round(m/10)*10)+' m':(m/1000).toFixed(m<10000?1:0)+' km')+(r.m?' · sınır '+esc(r.m):'')+'</span>'}
   else t+='<span class="yb">📷 İleride kayıtlı radar yok</span>';
   t+='<span class="yb">🚦 '+(ik?ik+' ışık (5 km içinde)':'5 km içinde ışık yok')+'</span>';
-  if(TRF.acik)t+='<span class="yb">🚗 Trafik açık</span>';
+  
   if(t!==el.dataset.h){el.dataset.h=t;el.innerHTML=t}
   if(r&&watchId!=null){const m=r.d-prog,k=Math.round(r.d);if(m<700&&m>0&&!OSM.uyari[k]){OSM.uyari[k]=1;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
     toast('📷 Radar '+Math.round(m/10)*10+' m ileride'+(r.m?' · Hız sınırı '+r.m:''));
     try{if(actx){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=1200;g.gain.value=.12;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.2)}}catch(e){}}}
 }
-// canlı trafik (TomTom ücretsiz anahtarıyla)
-const TRF={acik:false,l:null};
-function trafikAyarla(ac){if(TRF.l){map.removeLayer(TRF.l);TRF.l=null}TRF.acik=false;const k=store.get('it_tomtom');
-  if(ac&&k){TRF.l=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key='+encodeURIComponent(k)+'&tileSize=256',{maxZoom:19,opacity:.85,zIndex:5}).addTo(map);TRF.acik=true}
-  $('bTrafik').lastChild.textContent='Canlı trafik: '+(TRF.acik?'Açık':'Kapalı');store.set('it_trafik',TRF.acik?1:0);yolBilgiYaz()}
-$('bTrafik').onclick=async()=>{if(TRF.acik){trafikAyarla(false);return}
-  if(!store.get('it_tomtom')){const k=prompt('Canlı trafik için TomTom anahtarı gerekli (ücretsiz: developer.tomtom.com → hesap aç → API Keys). Anahtarı yapıştırın:');if(!k||k.trim().length<10)return;store.set('it_tomtom',k.trim())}
-  trafikAyarla(true);toast('Canlı trafik açık: yeşil akıcı, turuncu yoğun, kırmızı sıkışık')};
+// canlı trafik: Waze canlı haritası (ücretsiz, anahtarsız)
+const TRF={acik:false};
+function trafikAc(){const q=lastFix&&!offRoute?lastFix:pointAt(prog);const ll=q&&isFinite(q[0])?q:[37.5,38.5];
+  $('trfCer').src='https://embed.waze.com/tr/iframe?zoom='+(prog>0||lastFix?12:9)+'&lat='+ll[0].toFixed(5)+'&lon='+ll[1].toFixed(5)+'&pin=1';
+  $('ovTrafik').classList.add('open');$('ovMenu').classList.remove('open')}
+$('bTrafik').onclick=trafikAc;$('trfKapat').onclick=()=>{$('ovTrafik').classList.remove('open');$('trfCer').src='about:blank'};
+$('trfOtobus').onclick=trafikAc;
 $('bRadarYenile').onclick=()=>{toast('Radar ve ışıklar yenileniyor…');osmGetir(true)};
-setTimeout(()=>{if(store.get('it_trafik')===1)trafikAyarla(true)},3000);
+
 
 function izlemeDurdur(){document.body.classList.remove('komutan');$('kmt').hidden=true;$('bMenu').before($('bIzle'));if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').querySelector('span').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
 // ---- Hava ve yol durumu (Open-Meteo, anahtarsız) ----
@@ -1188,7 +1193,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=54;
+const SURUM=55;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

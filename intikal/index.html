@@ -325,6 +325,7 @@ body.gg .bmk .ok path:nth-child(2){fill:#ff4040}
 .yolBilgi:empty{display:none}
 .yb{flex:none;font-size:12px;font-weight:700;color:#cfe3ff;background:rgba(255,255,255,.05);border:1px solid var(--ln);border-radius:20px;padding:3px 9px;white-space:nowrap}
 .yb.r{color:#ffb3b3;border-color:rgba(255,59,71,.45);background:rgba(255,59,71,.08)}
+.ortala{position:absolute;right:12px;bottom:28px;z-index:600;display:flex;align-items:center;gap:6px;border:1px solid var(--ln);background:rgba(10,20,40,.9);color:#fff;font-weight:800;font-size:13px;padding:9px 13px;border-radius:22px;box-shadow:0 4px 14px rgba(0,0,0,.45)}.ortala svg{color:var(--cy)}
 </style>
 </head>
 <body>
@@ -337,7 +338,7 @@ body.gg .bmk .ok path:nth-child(2){fill:#ff4040}
     <div class="seg"><button id="yG" class="on">Gidiş</button><button id="yD">Dönüş</button></div>
   </header>
   <div id="hat"><div id="hatHava"></div><div id="hatSaat"></div><div class="ray"><div class="dolu" id="hatDolu"></div></div><div id="hatDur"></div><div class="hbus" id="hatBus"><svg viewBox="0 0 64 36" width="30" height="17" aria-hidden="true"><rect x="2" y="3" width="58" height="25" rx="6" fill="#12234b"/><rect x="2" y="3" width="58" height="7" rx="4" fill="#1d3a7a"/><rect x="7" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="18" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="29" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="40" y="11" width="6" height="14" rx="1.5" fill="#9cc3f5"/><path d="M49 11h7a3 3 0 0 1 3 3v6h-10z" fill="#cfe3ff"/><rect x="2" y="21" width="58" height="3" fill="#ffc94a"/><circle cx="58" cy="23" r="1.8" fill="#fff6c8"/><circle cx="15" cy="29" r="5" fill="#1b1f27"/><circle cx="15" cy="29" r="2" fill="#c9ced8"/><circle cx="48" cy="29" r="5" fill="#1b1f27"/><circle cx="48" cy="29" r="2" fill="#c9ced8"/></svg></div></div>
-  <div id="mapw"><div id="map"></div><div class="altlik" id="altlik"><button data-a="uydu">Uydu</button><button data-a="harita">Harita</button><button data-a="gece">Gece</button><button id="b3b">3B</button></div><div class="ufuk"></div></div>
+  <div id="mapw"><div id="map"></div><div class="altlik" id="altlik"><button data-a="uydu">Uydu</button><button data-a="harita">Harita</button><button data-a="gece">Gece</button><button id="b3b">3B</button></div><div class="ufuk"></div><button id="bOrtala" class="ortala" hidden><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2l7 18-7-4-7 4z" fill="currentColor"/></svg><span>Otobüse dön</span></button></div>
   <div id="panel">
     <div class="status"><div id="gps" class="dot"></div>
       <div style="flex:1;min-width:0"><div id="durum">Kurulum bekleniyor</div><div id="alt"></div></div></div>
@@ -477,6 +478,8 @@ if(LINKLE&&!BAGIMSIZ&&/iPhone|iPad/.test(navigator.userAgent)){
 // ---- Harita ----
 const map=L.map('map',{zoomControl:false,preferCanvas:true,zoomSnap:0.5,inertia:true,tap:false}).setView([38.5,36],6);
 let elle=0;map.on('dragstart zoomstart',e=>{if(e.originalEvent||e.type==='dragstart')elle=Date.now()});
+map.on('dragstart',()=>{if($('mapw').classList.contains('uc'))return;follow=false;try{$('bFollow').lastChild.textContent='Otobüsü takip: Kapalı'}catch(e){}$('bOrtala').hidden=false});
+try{map.dragging.enable();map.touchZoom.enable()}catch(e){}
 const KAYNAK=[
   {u:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',a:'© Esri',k:(z,x,y)=>'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/'+z+'/'+y+'/'+x},
   {u:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',a:'© OpenStreetMap',k:(z,x,y)=>'https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png'}];
@@ -1076,7 +1079,7 @@ function render(fit){
     pins[k].setZIndexOffset(s==='bur'?900:imp?600:400)});
   if(fit==='hepsi')map.fitBounds(L.latLngBounds(R),{padding:[30,30]});
   else if(fit){const n=nextIdx(),b=L.latLngBounds([here,here]);if(n>=0)b.extend([+PTS[ORD[n]][4],+PTS[ORD[n]][5]]);if(lastFix)b.extend(lastFix);map.fitBounds(b,{padding:[60,60],maxZoom:11})}
-  else if(follow&&(prog>0||lastFix)&&Date.now()-elle>20000&&!map.getBounds().pad(-0.25).contains(pos))map.panTo(pos,{animate:true,duration:0.8});
+  else if(follow&&(prog>0||lastFix)&&Date.now()-elle>8000&&!map.getBounds().pad(-0.25).contains(pos))map.panTo(pos,{animate:true,duration:0.8});
   const c=curIdx(),n=nextIdx(),bitti=total-prog<YAKIN&&prog>0;
   let d;
   if(bitti)d='Bitiş noktasına ulaşıldı: '+kod(last())+' '+ad(last());
@@ -1157,8 +1160,9 @@ $('simOn').addEventListener('change',simToggle);
 // ---- Düğmeler ----
 $('bIndir').onclick=haritaIndir;$('bStart').onclick=startStop;$('bNokta').onclick=noktaBas;$('bBildirim').onclick=bildirimAc;$('bIzle').onclick=()=>{CS.izle||CS.es?izlemeDurdur():izlemeBaslat()};$('bNot').onclick=notAc;
 $('bMenu').onclick=()=>$('ovMenu').classList.add('open');$('mKapat').onclick=()=>$('ovMenu').classList.remove('open');$('ovMenu').addEventListener('click',e=>{if(e.target.id==='ovMenu'||e.target.closest('[data-k]'))$('ovMenu').classList.remove('open')});
-$('bFit').onclick=()=>{follow=false;$('bFollow').lastChild.textContent='Otobüsü takip: Kapalı';render('hepsi')};
-$('bFollow').onclick=()=>{follow=!follow;$('bFollow').lastChild.textContent='Otobüsü takip: '+(follow?'Açık':'Kapalı');render(false)};
+$('bOrtala').onclick=()=>{follow=true;$('bOrtala').hidden=true;$('bFollow').lastChild.textContent='Otobüsü takip: Açık';elle=0;try{const q=lastFix&&!offRoute?lastFix:pointAt(prog);map.setView(q,Math.max(map.getZoom(),11),{animate:true})}catch(e){}render(false)};
+$('bFit').onclick=()=>{follow=false;$('bOrtala').hidden=false;$('bFollow').lastChild.textContent='Otobüsü takip: Kapalı';render('hepsi')};
+$('bFollow').onclick=()=>{follow=!follow;$('bOrtala').hidden=follow;$('bFollow').lastChild.textContent='Otobüsü takip: '+(follow?'Açık':'Kapalı');render(false)};
 $('bReset').onclick=async()=>{if(!await onay((yon==='G'?'Gidiş':'Dönüş')+' ilerlemesi sıfırlansın mı?','Geçilen noktalar ve bilgi notu maddeleri silinir.'))return;
   prog=0;gecilen=new Set();EV=[];tohum();lastFix=null;lastFixT=null;saveProg();if(map.hasLayer(bus))map.removeLayer(bus);render(true)};
 $('bnGonder').onclick=notAc;$('bnKapat').onclick=()=>{$('banner').style.display='none'};
@@ -1187,7 +1191,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=52;
+const SURUM=53;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

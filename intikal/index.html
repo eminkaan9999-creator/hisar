@@ -1663,8 +1663,18 @@ function raporCiz(){const v=raporVeri(),W=1240,H=1754,cv=document.createElement(
     const etk=[];ORD.forEach((pi,k)=>{const [x,y]=pr(pointAt(WPD[k]));g.fillStyle=gecilen.has(k)?'#1e8a42':'#fff';g.strokeStyle='#12234b';g.lineWidth=3;g.beginPath();g.arc(x,y,9,0,7);g.fill();g.stroke();if(etk.some(([a,b])=>Math.abs(a-x)<110&&Math.abs(b-y)<26))return;etk.push([x,y]);g.fillStyle='#12234b';g.font='700 20px '+F;g.fillText(ad(k),x+12,y-10)})}
   g.fillStyle='#8a93a6';g.font='500 20px '+F;g.fillText('HİSAR – Yapay Zekâ Destekli İntikal Takip Sistemi · Rapor saati '+hm(Date.now()),60,H-40);return cv}
 function jsPdfYukle(){return new Promise((res,rej)=>{if(window.jspdf)return res();const s_=document.createElement('script');s_.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s_.onload=res;s_.onerror=rej;document.head.appendChild(s_)})}
-async function raporPaylas(){toast('Rapor hazırlanıyor…');const cv=raporCiz();let f=null;
-  try{await jsPdfYukle();const pdf=new window.jspdf.jsPDF({unit:'px',format:[cv.width,cv.height],orientation:'portrait'});pdf.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,0,cv.width,cv.height);
+// Raporun ek sayfaları: bilgi notunun son hâli (gönderilen biçimle aynı)
+function raporNotSayfalari(){const W=1240,H=1754,F='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';let metin='';try{metin=notMetni()}catch(_){return[]}
+  const olc=document.createElement('canvas').getContext('2d');olc.font='500 25px '+F;const sat=[];
+  metin.split('\n').forEach(p=>{if(!p.trim()){sat.push('');return}let s_='';p.split(' ').forEach(w=>{const d=s_?s_+' '+w:w;if(olc.measureText(d).width>W-140&&s_){sat.push(s_);s_='    '.slice(0,/^\d+\.\s/.test(p)?4:0)+w}else s_=d});sat.push(s_)});
+  const sayfalar=[],satH=36,ust=210,alt=H-110,kap=Math.floor((alt-ust)/satH);
+  for(let i=0;i<sat.length;i+=kap){const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);
+    g.fillStyle='#0a111d';g.fillRect(0,0,W,150);g.fillStyle='#fff';g.font='800 40px '+F;g.fillText('BİLGİ NOTU (SON HÂLİ)',60,75);g.fillStyle='#9fc3d1';g.font='600 24px '+F;g.fillText('Rapor saati '+hm(Date.now())+' · '+new Date().toLocaleDateString('tr-TR')+(sat.length>kap?' · sayfa '+(i/kap+1)+'/'+Math.ceil(sat.length/kap):''),60,118);
+    g.fillStyle='#12234b';sat.slice(i,i+kap).forEach((l,j)=>{const kalin=/^(Komutanım,|OLAY;|OLAY YERİ;|OLAY ÖZETİ;|Konvoy Beyanı;|Hava Durumu;|Konvoy Komutanı;|Araç Komutanı;|Arz ederim\.)/.test(l);g.font=(kalin?'800 ':'500 ')+'25px '+F;g.fillText(l,70,ust+j*satH)});
+    g.fillStyle='#8a93a6';g.font='500 20px '+F;g.fillText('HİSAR – Yapay Zekâ Destekli İntikal Takip Sistemi',60,H-50);sayfalar.push(cv)}
+  return sayfalar}
+async function raporPaylas(){toast('Rapor hazırlanıyor…');const cv=raporCiz();let f=null;const ekler=raporNotSayfalari();
+  try{await jsPdfYukle();const pdf=new window.jspdf.jsPDF({unit:'px',format:[cv.width,cv.height],orientation:'portrait'});pdf.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,0,cv.width,cv.height);ekler.forEach(c=>{pdf.addPage([c.width,c.height],'portrait');pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,c.width,c.height)});
     f=new File([pdf.output('blob')],'Intikal Raporu '+new Date().toLocaleDateString('tr-TR').replace(/\./g,'-')+'.pdf',{type:'application/pdf'})}catch(e){}
   if(!f){const b=await new Promise(r=>cv.toBlob(r,'image/png'));f=new File([b],'Intikal Raporu.png',{type:'image/png'})}
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'İntikal Raporu'})}catch(e){}}
@@ -2180,7 +2190,7 @@ function aracCiz(){AR.ly.clearLayers();try{if(!map.hasLayer(AR.ly))AR.ly.addTo(m
 setInterval(()=>{if(!document.hidden)araclarOku()},10000);setTimeout(araclarOku,5000);setInterval(()=>{if(AR.w!=null&&Date.now()-AR.son>10000)aracGonder();aracKart()},10000);
 setTimeout(()=>{aracKart();if(aracRol()&&store.get('it_aracAktif'))aracBasla();else if(aracRol()&&store.get('it_hesap')&&!store.get('it_arac'))aracSecAc()},4000);
 
-const SURUM=113;
+const SURUM=114;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

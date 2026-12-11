@@ -410,6 +410,7 @@ header .s.ad{color:#7fa3b3}
 body.komutan #yolBilgi,body.komutan #bMolaVer,body.komutan #bNokta{display:none!important}
 body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 .tnSat{display:flex;align-items:center;gap:8px;margin:-2px 0 10px;font-size:13px;color:#4a5366}.tnSat b{flex:1;color:#12234b}.tnSat button{width:34px;height:30px;border:1px solid #cdd5e2;background:#f3f5f9;border-radius:8px;font-size:18px;font-weight:700;color:#12234b}
+.hava .olc{color:#5fbf86;font-weight:700}
 </style>
 </head>
 <body>
@@ -1162,16 +1163,28 @@ function havaYerleri(){const here=lastFix&&!offRoute?lastFix:pointAt(prog);const
   const L=[{ad:'Bulunulan yer ('+ad(cy)+' civarı)',ll:here}];
   let n=0;for(let k=0;k<WPD.length&&n<3;k++){if(!gecilen.has(k)&&WPD[k]>prog+YAKIN){L.push({ad:kod(k)+' '+ad(k),ll:[+PTS[ORD[k]][4],+PTS[ORD[k]][5]]});n++}}return L}
 async function havaGetir(zorla){
-  if(!R.length)return;if(!zorla&&Date.now()-havaT<10*60000)return;havaT=Date.now();
+  if(!R.length)return;if(!zorla&&Date.now()-havaT<5*60000)return;havaT=Date.now();
   const yer=havaYerleri();
   try{const u='https://api.open-meteo.com/v1/forecast?latitude='+yer.map(y=>y.ll[0].toFixed(3)).join(',')+'&longitude='+yer.map(y=>y.ll[1].toFixed(3)).join(',')+'&current=temperature_2m,precipitation,rain,showers,snowfall,weather_code,visibility,wind_speed_10m&minutely_15=precipitation&past_minutely_15=4&forecast_minutely_15=2&timezone=auto';
     const j=await (await fetch(u)).json();const arr=Array.isArray(j)?j:[j];
     HAVA={t:Date.now(),l:arr.map((d,i)=>{const c=d.current||{},m=((d.minutely_15||{}).precipitation||[]).filter(x=>x!=null),ym=Math.max(c.precipitation||0,(c.rain||0)+(c.showers||0),m.length?Math.max(...m):0);return {ad:yer[i].ad,c:c.weather_code,t:c.temperature_2m,y:ym,kar:c.snowfall||0,g:c.visibility,r:c.wind_speed_10m||0}})};
     havaCiz();
-  }catch(e){if(!HAVA)$('hava').textContent='Hava durumu alınamadı';havaT=Date.now()-8*60000}
+  }catch(e){if(!HAVA)$('hava').textContent='Hava durumu alınamadı';havaT=Date.now()-3*60000}
+  try{await metarEkle(yer[0].ll)}catch(e){}
 }
+// Anlık gözlem: en yakın meydan meteoroloji istasyonunun ölçümü (METAR)
+async function metarEkle(ll){if(!ll||!HAVA||!HAVA.l[0])return;const a=ll[0],o=ll[1];
+  const r=await fetch('https://aviationweather.gov/api/data/metar?format=json&bbox='+(a-0.7).toFixed(2)+','+(o-0.9).toFixed(2)+','+(a+0.7).toFixed(2)+','+(o+0.9).toFixed(2));
+  if(!r.ok)return;const L=await r.json();if(!Array.isArray(L)||!L.length)return;
+  let m=null,md=1e12;L.forEach(x=>{const d=hav(ll,[x.lat,x.lon]);const yas=Date.now()-(x.obsTime*1000);if(yas<120*60000&&d<md){md=d;m=x}});if(!m||md>90000)return;
+  const h=HAVA.l[0],wx=(m.wxString||'')+' '+(m.rawOb||'').split(' ').slice(3).join(' ');
+  if(m.temp!=null)h.t=m.temp;
+  let vis=m.visib;if(typeof vis==='string')vis=parseFloat(vis);if(isFinite(vis))h.g=String(m.visib).includes('+')?12000:Math.round(vis*1609);
+  if(/(^|[\s+-])(TS)/.test(wx))h.c=95;else if(/SN|SG/.test(wx)){h.c=73;h.kar=Math.max(h.kar||0,0.2)}else if(/FZRA|FZDZ/.test(wx))h.c=66;else if(/RA|SH|DZ/.test(wx)){h.c=/\+RA/.test(wx)?65:/-RA|DZ/.test(wx)?61:63;h.y=Math.max(h.y||0,0.2)}
+  else if(/FG/.test(wx))h.c=45;else{const cl=(m.clouds||[]).map(c=>c.cover).join(' ');if(!/RA|SN|DZ/.test(wx)){if(/OVC/.test(cl))h.c=3;else if(/BKN/.test(cl))h.c=2;else if(/SCT|FEW/.test(cl))h.c=1;else if(/CAVOK|SKC|CLR|NSC/.test(m.rawOb||''))h.c=0;if(!/RA|DZ|SH/.test(wx)&&h.c<51)h.y=0}}
+  h.olcum={ad:((m.name||m.icaoId||'').split(',')[0].replace(/\s*(Intl|Arpt|Airport|AB|Afb)\b.*$/i,'').replace('/',' ').trim()||m.icaoId)+' meydanı',yas:Math.round((Date.now()-m.obsTime*1000)/60000),km:Math.round(md/1000)};havaCiz()}
 function havaCiz(){if(!HAVA)return;const h=HAVA.l[0],yd=yolDurumu(h);
-  $('hava').title='Dokun: yağışı elle seç';$('hava').innerHTML='<span class="hik">'+(yagisElle()==='Karlı'?'❄️':yagisVar(h)&&!(h.c>=51)?'🌧️':havaIkon(h.c))+'</span><b>'+esc(WMO[h.c]||'–')+' '+Math.round(h.t)+'°C</b> · Yağış: '+yagisYaz(h,true)+' · Görüş: '+esc(gorusYaz(h.g))+' · Yol: '+(yd==='Normal'?'Normal':'<span class="uy">'+esc(yd)+'</span>')+(HAVA.l[1]?' · '+esc(HAVA.l[1].ad)+': '+esc(WMO[HAVA.l[1].c]||'–')+' '+Math.round(HAVA.l[1].t)+'°C':'')}
+  $('hava').title='Dokun: yağışı elle seç';$('hava').dataset.k=h.olcum?'1':'';$('hava').innerHTML='<span class="hik">'+(yagisElle()==='Karlı'?'❄️':yagisVar(h)&&!(h.c>=51)?'🌧️':havaIkon(h.c))+'</span><b>'+esc(WMO[h.c]||'–')+' '+Math.round(h.t)+'°C</b> · Yağış: '+yagisYaz(h,true)+' · Görüş: '+esc(gorusYaz(h.g))+' · Yol: '+(yd==='Normal'?'Normal':'<span class="uy">'+esc(yd)+'</span>')+(h.olcum?' · <small class="olc">Ölçüm: '+esc(h.olcum.ad)+', '+h.olcum.yas+' dk önce</small>':'')+(HAVA.l[1]?' · '+esc(HAVA.l[1].ad)+': '+esc(WMO[HAVA.l[1].c]||'–')+' '+Math.round(HAVA.l[1].t)+'°C':'')}
 setInterval(()=>havaGetir(false),60000);
 // ---- Elle: noktaya geldik / çıktık ----
 function noktaHedef(){for(let k=1;k<WPD.length;k++){if(gecilen.has(k))continue;return {k}}return null}
@@ -1380,7 +1393,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=74;
+const SURUM=75;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

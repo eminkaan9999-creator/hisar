@@ -421,6 +421,9 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 #ovDz .row{position:sticky;bottom:0;background:#0a111d;padding-top:8px}
 .kmtMsj{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}.kmtMsj button{border:1px solid rgba(201,165,90,.45);background:rgba(201,165,90,.1);color:#e0c27a;border-radius:9px;padding:6px 10px;font-weight:700;font-size:13px}
 #kmtCevap{font-size:12px;color:#9fb3d4}
+.izAd{color:#d5dde8;font-size:14px;line-height:1.55;padding-left:20px}.izAd li{margin-bottom:10px}.izAd a{color:#7fc4d6}
+.izK{display:flex;gap:6px;align-items:center;margin-top:5px}.izK code{flex:1;min-width:0;background:#0e1726;border:1px solid rgba(120,160,190,.25);border-radius:8px;padding:8px;font-size:12px;color:#e3eaf3;word-break:break-all}
+.izK button{flex:none;border:1px solid rgba(120,160,190,.25);background:#16243a;color:#dfe6ef;border-radius:8px;padding:8px 10px;font-weight:700;font-size:12px}
 .dnEt{background:#b8913a;color:#140f05;font-size:10px;padding:2px 6px;border-radius:6px;letter-spacing:.08em;vertical-align:3px}
 </style>
 </head>
@@ -474,6 +477,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
     <button class="mt" id="bSurukle"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Durak sürükle: Kapalı</span></button>
     <button class="mt" id="bRapor"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 17v-4M12 17v-7M15 17v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>İntikal raporu (PDF)</span></button>
     <button class="mt" id="bSes"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 9h4l5-4v14l-5-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Sesli uyarı: Açık</span></button>
+    <button class="mt" id="bIzci"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 10l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Arka plan takibi (kurulum)</span></button>
     <button class="mt" id="bGuncel"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Güncelle</span></button>
   </div>
   <details class="gel"><summary>Gelişmiş</summary>
@@ -493,6 +497,17 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 <div class="ov" id="msjKutu"><div class="sheet menu" style="border-top:3px solid #c9a55a"><div class="mbas"><h2 id="msjSaat">Komutan mesajı</h2></div>
   <p id="msjTxt" style="font-size:20px;font-weight:700;color:#fff;line-height:1.4;margin:6px 0 16px"></p>
   <div class="row"><button class="mbtn pri" id="msjTamam" style="background:#2f7d52">Anlaşıldı</button><button class="mbtn sec" id="msjSonra">Cevap yaz</button></div></div></div>
+<div class="ov" id="ovIzci"><div class="sheet menu"><div class="mbas"><h2>Arka Plan Takibi</h2><button class="mx" id="izKapat" aria-label="Kapat">✕</button></div>
+  <p class="small" style="color:#cfd8e4;font-size:14px;line-height:1.5">Telefon kilitliyken de konumun gitmesi için ücretsiz <b>Traccar Client</b> uygulaması kullanılır. Bir kez kurulur, arka planda konumu bizim sunucuya gönderir; bu uygulama ve komutanlar oradan okur.</p>
+  <ol class="izAd">
+    <li>App Store'dan <b>Traccar Client</b> uygulamasını indirin. <a href="https://apps.apple.com/app/traccar-client/id843156974" target="_blank" rel="noopener">App Store'da aç</a></li>
+    <li>Uygulamayı açın, <b>Device identifier</b> (Cihaz kimliği) alanına şunu yapıştırın:<div class="izK"><code id="izId"></code><button id="izIdK">Kopyala</button></div></li>
+    <li><b>Server URL</b> alanına şunu yapıştırın:<div class="izK"><code id="izUrl"></code><button id="izUrlK">Kopyala</button></div></li>
+    <li><b>Location accuracy: High</b>, <b>Distance: 50</b>, <b>Interval: 10</b> yapın.</li>
+    <li>Üstteki <b>Service / Continuous tracking</b> anahtarını açın. Konum izni sorulunca <b>"Her Zaman"</b> deyin.</li>
+  </ol>
+  <p class="small" id="izciDur" style="color:#5fbf86;font-weight:700">Arka plan konumu henüz gelmedi.</p>
+  <p class="small">Bu uygulama açıkken kendi GPS'ini kullanır; kapanınca ya da telefon kilitlenince konum Traccar'dan gelmeye devam eder. Komutan ekranı da otomatik olarak oradan güncellenir.</p></div></div>
 <div class="ov" id="ovNot"><div class="sheet">
   <h2>Bilgi Notu</h2>
   <div class="notSek" id="notSek" hidden></div>
@@ -1339,6 +1354,23 @@ async function raporPaylas(){toast('Rapor hazırlanıyor…');const cv=raporCiz(
   else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}}
 $('bRapor').onclick=()=>{$('ovMenu').classList.remove('open');raporPaylas()};
 
+// ===== Arka plan takibi (Traccar Client uygulaması ile) =====
+const IZCI_URL=SB+'/functions/v1/izci';
+async function izciKimlik(){const k=await pushKimlik();if(!k)return null;const id='hisar-'+k.jeton.slice(0,24)+((typeof DENEME!=='undefined'&&DENEME)?'-dn':'');return {id,anahtar:hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id)))}}
+const IZ={son:0,t:0};
+async function izciOku(){try{const z=await izciKimlik();if(!z)return;const r=await fetch(IZCI_URL+'?oku='+z.anahtar+'&son='+(IZ.son||Date.now()-6*3600e3),{cache:'no-store'});const j=await r.json();
+  if(Array.isArray(j.iz)&&j.iz.length){j.iz.forEach(p=>{if(p[2]>IZ.son){izEkle([p[0],p[1]]);const L_=TR.l;if(L_.length)L_[L_.length-1][2]=p[2];IZ.son=p[2]}});store.set('it_iz_'+yon,TR.l)}
+  if(j.lat==null)return;const t=new Date(j.t).getTime();IZ.t=t;$('izciDur')&&($('izciDur').textContent='Arka plan konumu: saat '+hm(t)+' ('+Math.max(0,Math.round((Date.now()-t)/60000))+' dk önce)');
+  const kendiGeride=!lastFixT||t-lastFixT>30000;if(!kendiGeride)return;
+  if(watchId!=null){onFix({coords:{latitude:j.lat,longitude:j.lon,speed:j.hiz,accuracy:j.dogruluk||30},timestamp:t});izdenGecis()}
+  else if(CS.izle&&(!CS.uzakT||t-CS.uzakT>30000)){lastFix=[j.lat,j.lon];lastFixT=t;speed=j.hiz;const r_=project(lastFix);if(r_.off<40000&&r_.d>prog)prog=r_.d;CS.taban={p:prog,t,sp:j.hiz||0};RC.cizgi='';render(false);kmtYaz();
+    const el=$('kmtSon');if(el){el.textContent='Son konum (arka plan): saat '+hm(t)+' ('+Math.max(0,Math.round((Date.now()-t)/60000))+' dk önce)'}}}catch(e){}}
+setInterval(()=>{if(!document.hidden&&(watchId!=null||CS.izle))izciOku()},15000);setTimeout(izciOku,6000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(izciOku,800)});
+async function izciAc(){const z=await izciKimlik();if(!z){toast('Kurulum bilgisi yok');return}$('izId').textContent=z.id;$('izUrl').textContent=IZCI_URL;$('ovIzci').classList.add('open');$('ovMenu').classList.remove('open');izciOku()}
+async function kopya(t){try{await navigator.clipboard.writeText(t);toast('Kopyalandı')}catch(e){toast('Basılı tutup kopyalayın')}}
+$('bIzci').onclick=izciAc;$('izKapat').onclick=()=>$('ovIzci').classList.remove('open');$('izIdK').onclick=()=>kopya($('izId').textContent);$('izUrlK').onclick=()=>kopya($('izUrl').textContent);
+
 function izlemeDurdur(){clearInterval(CS.sbPoll);document.body.classList.remove('komutan');$('kmt').hidden=true;$('bMenu').before($('bIzle'));if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').querySelector('span').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
 // ---- Hava ve yol durumu (Open-Meteo, anahtarsız) ----
 const WMO={0:'Açık',1:'Az bulutlu',2:'Parçalı bulutlu',3:'Kapalı',45:'Sisli',48:'Kırağılı sis',51:'Hafif çisenti',53:'Çisenti',55:'Yoğun çisenti',56:'Donan çisenti',57:'Donan çisenti',61:'Hafif yağmurlu',63:'Yağmurlu',65:'Kuvvetli yağmurlu',66:'Donan yağmur',67:'Donan yağmur',71:'Hafif karlı',73:'Karlı',75:'Yoğun karlı',77:'Kar taneli',80:'Hafif sağanak',81:'Sağanak',82:'Kuvvetli sağanak',85:'Kar sağanağı',86:'Yoğun kar sağanağı',95:'Gök gürültülü fırtına',96:'Dolulu fırtına',99:'Dolulu fırtına'};
@@ -1606,7 +1638,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=13;
+const SURUM=14;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

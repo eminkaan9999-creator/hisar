@@ -407,6 +407,8 @@ header .s.ad{color:#7fa3b3}
 .kmt{background:#0e1726;border-color:rgba(120,160,190,.14)}
 .ortala{background:rgba(8,14,26,.9);box-shadow:none}
 .status{align-items:flex-start}.gpsDur{flex:none;font-size:11px;font-weight:700;padding:3px 8px;border-radius:12px;margin-top:2px;white-space:nowrap}.gpsDur.y{color:#5fbf86;background:rgba(63,168,104,.12)}.gpsDur.s{color:#c9a55a;background:rgba(201,165,90,.12)}.gpsDur.k{color:#e0a0a6;background:rgba(200,60,70,.15)}
+body.komutan #yolBilgi,body.komutan #bMolaVer,body.komutan #bNokta{display:none!important}
+body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -939,8 +941,8 @@ async function uzakIsle(txt){
   if(!o||o.t<CS.uzakT)return;CS.uzakT=o.t;
   if(o.y!==yon){yon=o.y;store.set('it_yon',yon);setupYon()}
   const once=new Set(EV.map(e=>e.k+e.t));
-  let pp=o.p;if(o.ll){const r=project(o.ll);if(r.off<5000)pp=r.d}
-  prog=pp;gecilen=new Set(o.g);EV=o.e||[];lastFix=o.ll;lastFixT=o.t;speed=o.sp;offRoute=false;CS.taban={p:pp,t:o.t,sp:o.sp};
+  let pp=o.p,uzak=false;if(o.ll){const r=project(o.ll);if(r.off<3000&&Math.abs(r.d-o.p)<20000)pp=Math.max(o.p,r.d);else uzak=true}
+  prog=pp;gecilen=new Set(o.g);EV=o.e||[];lastFix=uzak?null:o.ll;lastFixT=o.t;speed=o.sp;offRoute=false;CS.taban={p:pp,t:o.t,sp:o.sp};
   let yeni=null;EV.forEach(e=>{if(!once.has(e.k+e.t)&&itEkle(e))yeni=e});saveProg();
   if(yeni&&once.size)bildir(evCumle(yeni));
   $('gps').className='dot izle';render(false);kmtYaz();
@@ -951,7 +953,7 @@ function izlemeBaslat(){
   if(watchId!=null)startStop();
   document.body.classList.add('komutan');$('kmt').hidden=false;$('bMenu').before($('bIzle'));
   store.set('it_izle',1);$('bIzle').querySelector('span').textContent='Çık';$('bIzle').classList.add('on');
-  if(CS.es)return;CS.izle=true;kmtYaz();toast('Komutan ekranı açık');
+  if(CS.es)return;CS.izle=true;kmtYaz();$('panel').scrollTop=0;toast('Komutan ekranı açık');
   fetch('https://ntfy.sh/'+CFG.c.t+'/json?poll=1&since=12h').then(r=>r.text()).then(async t=>{
     const satir=t.trim().split('\n').filter(Boolean).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(m=>m&&m.event==='message');
     if(satir.length)await uzakIsle(satir[satir.length-1].message);
@@ -991,8 +993,8 @@ function sayac(el,hedef,birim,ond){if(!el)return;const eski=parseFloat(el.datase
 function kmSay(m){return m<10000?[Math.round(m/100)/10,1]:[Math.round(m/1000),0]}
 function molaSuresi(t0,now){let m=0;EV.forEach(e=>{if(e.t==='mx'&&e.ts>=t0){m+=Math.max(0,(e.bit||now)-e.ts)}});return m}
 function ortHiz(){const now=Date.now();const ev0=EV.find(e=>e.k===0&&e.t==='gec');const t0=dtgZaman(yon==='G'?N().tG:N().tD)||(ev0&&ev0.ts);
-  let genel=null;if(t0&&now>t0+20*60000&&prog>5000){const sur=(now-t0-molaSuresi(t0,now))/1000;if(sur>600){const v=prog/sur;if(v>6&&v<33)genel=v}}
-  let son=null;const Z=CS.hizIz||[];if(Z.length>1){const a=Z[0],b=Z[Z.length-1];if(b.t-a.t>8*60000){const v=(b.p-a.p)/((b.t-a.t)/1000);if(v>6&&v<33)son=v}}
+  let genel=null;if(t0&&now>t0+20*60000&&prog>5000){const sur=(now-t0-molaSuresi(t0,now))/1000;if(sur>600){const v=prog/sur;if(v>3&&v<33)genel=Math.min(25,Math.max(15,v))}}
+  let son=null;const Z=CS.hizIz||[];if(Z.length>1){const a=Z[0],b=Z[Z.length-1];if(b.t-a.t>8*60000){const v=(b.p-a.p)/((b.t-a.t)/1000);if(v>6&&v<33)son=Math.min(27,Math.max(12,v))}}
   if(genel&&son)return son*.6+genel*.4;return son||genel||(speed!=null&&speed>8?speed:19.4)}
 function eta(k){const v=ortHiz();return Date.now()+Math.max(0,WPD[k]-prog)/v*1000}
 function gostergeYaz(n,bitti,total){
@@ -1352,7 +1354,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=66;
+const SURUM=67;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

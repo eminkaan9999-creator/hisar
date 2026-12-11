@@ -411,6 +411,14 @@ body.komutan #yolBilgi,body.komutan #bMolaVer,body.komutan #bNokta{display:none!
 body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 .tnSat{display:flex;align-items:center;gap:8px;margin:-2px 0 10px;font-size:13px;color:#4a5366}.tnSat b{flex:1;color:#12234b}.tnSat button{width:34px;height:30px;border:1px solid #cdd5e2;background:#f3f5f9;border-radius:8px;font-size:18px;font-weight:700;color:#12234b}
 .hava .olc{color:#5fbf86;font-weight:700}
+.dzAraS{display:flex;gap:8px;margin-bottom:8px}.sheet .dzAraS input{flex:1;background:#0e1726;border:1px solid rgba(120,160,190,.25);color:#e3eaf3;border-radius:10px;padding:10px;font-size:16px;width:auto}
+.dzAraS button,.dzR{border:1px solid rgba(120,160,190,.25);background:#16243a;color:#dfe6ef;border-radius:10px;padding:9px 14px;font-weight:700}
+.dzR{display:block;width:100%;text-align:left;margin-bottom:6px;font-weight:600;font-size:14px}
+.dzS{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid rgba(120,160,190,.12)}
+.dzK{flex:none;width:58px;font-size:12px;color:#7fa3b3}.sheet .dzAd{flex:1;min-width:0;background:transparent;border:0;border-bottom:1px dashed rgba(120,160,190,.3);border-radius:0;color:#e3eaf3;font-size:15px;padding:4px 2px;width:auto}
+.dzS button{flex:none;border:1px solid rgba(120,160,190,.2);background:#0e1726;color:#cfd8e4;border-radius:8px;width:32px;height:32px;font-size:12px;padding:0}
+.dzS .dzT{width:42px;font-weight:800;font-size:11px;color:#c9a55a}.dzS .dzSil{color:#e0a0a6}.dzS button:disabled{opacity:.3}
+#ovDz .row{position:sticky;bottom:0;background:#0a111d;padding-top:8px}
 </style>
 </head>
 <body>
@@ -459,6 +467,8 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
     <button class="mt" id="bAyar" data-k="1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 13h8M9 17h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Bilgi notu ayarları</span></button>
     
     <button class="mt" id="bRadarYenile"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="7" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 10l4-2v8l-4-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Radar ve ışıkları yenile</span></button>
+    <button class="mt" id="bDuzenle"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Güzergahı düzenle</span></button>
+    <button class="mt" id="bSurukle"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Durak sürükle: Kapalı</span></button>
     <button class="mt" id="bGuncel"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Güncelle</span></button>
   </div>
   <details class="gel"><summary>Gelişmiş</summary>
@@ -469,6 +479,12 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   </details>
   <p class="small" id="surumYazi" style="text-align:center"></p>
 </div></div>
+<div class="ov" id="ovDz"><div class="sheet menu"><div class="mbas"><h2>Güzergahı Düzenle</h2><button class="mx" id="mKapatDz" aria-label="Kapat">✕</button></div>
+  <div class="dzAraS"><input id="dzAra" placeholder="Yer ara: örn. Aksaray, Pozantı" autocomplete="off"><button id="dzAraB">Ara</button></div>
+  <div id="dzSonuc"></div>
+  <p class="small">Haritada bir yere basılı tutarak da durak ekleyebilirsiniz. Yeni durak güzergahta en uygun sıraya yerleşir; ▲▼ ile sırasını değiştirin. Kaydedince konvoy ve tüm komutanların ekranı güncellenir.</p>
+  <div id="dzListe"></div>
+  <div class="row"><button class="mbtn pri" id="dzKaydet">Kaydet ve güzergahı yeniden çiz</button></div></div></div>
 <div class="ov" id="ovNot"><div class="sheet">
   <h2>Bilgi Notu</h2>
   <div class="notSek" id="notSek" hidden></div>
@@ -661,7 +677,7 @@ function setupYon(){
   loadProg();
   pins.forEach(m=>map.removeLayer(m));
   pins=ORD.map((pi,k)=>{const m=L.marker(pointAt(WPD[k]),{icon:L.divIcon({className:'',html:'',iconSize:[0,0]}),zIndexOffset:400}).addTo(map);m.on('click',()=>manuel(k));return m});
-  map.getContainer().classList.toggle('uzak',map.getZoom()<9);
+  map.getContainer().classList.toggle('uzak',map.getZoom()<9);try{dzPinBagla()}catch(e){}
   $('yG').classList.toggle('on',yon==='G');$('yD').classList.toggle('on',yon==='D');
   $('sim').max=Math.round(CUM[CUM.length-1]/100);
   const bacak=WPD.slice(1).map((d,i)=>kod(i)+'→'+kod(i+1)+' '+km(d-WPD[i])).join(' · ');
@@ -1157,6 +1173,64 @@ function gpsDurum(){const el=$('gpsDur');if(!el)return;if(watchId==null){el.hidd
   let t,c;if(yas==null){t='GPS aranıyor…';c='s'}else if(yas>60){t='GPS sinyali yok · '+Math.round(yas/60)+' dk';c='k'}else{t='GPS '+(acc!=null?'±'+Math.round(acc)+' m':'iyi');c=acc!=null&&acc>60?'s':'y'}
   el.textContent=t;el.className='gpsDur '+c}
 
+// ---- Güzergah düzenleyici ----
+const DZ={taslak:null};
+function dzKodla(P){const N=P.length;P.forEach((p,i)=>{const t=/^YBN/.test(p[0])?'YBN':'YKN';
+  if(i===0){p[0]='YÇN';p[1]='YBN-'+(2*N-1)}else if(i===N-1){p[0]='YBN-'+i;p[1]='YÇN-'+N}
+  else{p[0]=t+'-'+i;p[1]=(t==='YBN'?'YÇN':'YKN')+'-'+(2*N-1-i)}});return P}
+function dzListe(){const P=DZ.taslak,N=P.length;$('dzListe').innerHTML=P.map((p,i)=>{const uc=i===0||i===N-1;
+  return '<div class="dzS" data-i="'+i+'"><b class="dzK">'+esc(yon==='G'?p[0]:p[1])+'</b><input class="dzAd" value="'+esc(p[2]||'')+'" aria-label="Ad">'+
+   (uc?'':'<button class="dzT" title="Tür">'+(/^YBN/.test(p[0])?'YBN':'YKN')+'</button>')+
+   '<button class="dzY" '+(i<=1?'disabled':'')+' aria-label="Yukarı">▲</button><button class="dzA" '+(i===0||i>=N-2?'disabled':'')+' aria-label="Aşağı">▼</button>'+
+   (uc?'':'<button class="dzSil" aria-label="Sil">✕</button>')+'</div>'}).join('');
+  $('dzListe').querySelectorAll('.dzS').forEach(el=>{const i=+el.dataset.i;
+    el.querySelector('.dzAd').oninput=e=>{DZ.taslak[i][2]=e.target.value};
+    const t=el.querySelector('.dzT');if(t)t.onclick=()=>{DZ.taslak[i][0]=/^YBN/.test(DZ.taslak[i][0])?'YKN':'YBN';dzKodla(DZ.taslak);dzListe()};
+    el.querySelector('.dzY').onclick=()=>{if(i<=1)return;const P=DZ.taslak;[P[i-1],P[i]]=[P[i],P[i-1]];dzKodla(P);dzListe()};
+    el.querySelector('.dzA').onclick=()=>{const P=DZ.taslak;if(i>=P.length-2)return;[P[i+1],P[i]]=[P[i],P[i+1]];dzKodla(P);dzListe()};
+    const sl=el.querySelector('.dzSil');if(sl)sl.onclick=()=>{DZ.taslak.splice(i,1);dzKodla(DZ.taslak);dzListe()}})}
+function dzAc(){DZ.taslak=PTS.map(p=>p.slice());DZ.taslak.forEach((p,i)=>p._id=i);dzListe();$('dzSonuc').innerHTML='';$('dzAra').value='';$('ovDz').classList.add('open');$('ovMenu').classList.remove('open')}
+function dzYer(P,ll){let bi=1,bm=1e15;for(let i=1;i<P.length;i++){const a=[+P[i-1][4],+P[i-1][5]],b=[+P[i][4],+P[i][5]];const m=hav(a,ll)+hav(ll,b)-hav(a,b);if(m<bm){bm=m;bi=i}}return bi}
+function dzEkleTaslak(ll,ad){const P=DZ.taslak,i=dzYer(P,ll);const yeni=['YKN','',ad||'Yeni nokta','',+ll[0].toFixed(5),+ll[1].toFixed(5),0];P.splice(i,0,yeni);dzKodla(P);dzListe();toast(ad+' eklendi ('+P[i][0]+')')}
+async function dzAraYap(){const q=$('dzAra').value.trim();if(q.length<2)return;$('dzSonuc').innerHTML='<p class="small">Aranıyor…</p>';
+  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=tr&accept-language=tr&q='+encodeURIComponent(q));const L_=await r.json();
+    if(!L_.length){$('dzSonuc').innerHTML='<p class="small">Sonuç yok</p>';return}
+    $('dzSonuc').innerHTML=L_.map((x,j)=>'<button class="dzR" data-j="'+j+'">'+esc(x.display_name.split(',').slice(0,3).join(','))+'</button>').join('');
+    $('dzSonuc').querySelectorAll('.dzR').forEach(b=>b.onclick=()=>{const x=L_[+b.dataset.j];dzEkleTaslak([+x.lat,+x.lon],x.display_name.split(',')[0]);$('dzSonuc').innerHTML=''})}
+  catch(e){$('dzSonuc').innerHTML='<p class="small">Arama yapılamadı (bağlantı?)</p>'}}
+// taslağı uygula: ilerleme kayıtlarını yeni sıraya taşı
+async function dzKaydet(P,sec){sec=sec||{};P=P||DZ.taslak;const N0=PTS.length;const eskiYeni=new Array(N0).fill(-1);P.forEach((p,i)=>{if(p._id!=null)eskiYeni[p._id]=i});
+  const kPi=k=>yon==='G'?k:N0-1-k,N1=P.length,piK=pi=>yon==='G'?pi:N1-1-pi,map_=k=>{const ni=eskiYeni[kPi(k)];return ni<0?-1:piK(ni)};
+  gecilen=new Set([...gecilen].map(map_).filter(k=>k>=0));EV=EV.map(e=>{const k=map_(e.k);return k<0?null:Object.assign({},e,{k})}).filter(Boolean);
+  IT=IT.filter(it=>{if(!it.key)return true;const m=/^(\d+)(.*)$/.exec(it.key);if(!m)return true;const k=map_(+m[1]);if(k<0)return false;it.key=k+m[2];return true});
+  const po={};Object.keys(CFG.po||{}).forEach(pi=>{const ni=eskiYeni[+pi];if(ni>=0&&P[ni]._yeniKonum==null)po[ni]=CFG.po[pi]});
+  P.forEach((p,i)=>{if(p._yeniKonum){delete po[i]}});
+  PTS=P.map(p=>p.slice(0,7));CFG.p=PTS;CFG.po=po;CFG.pv=sec.uzak||Date.now();store.set('it_cfg',CFG);saveProg();
+  $('ovDz').classList.remove('open');$('durum').textContent='Güzergah yeniden çiziliyor…';
+  ROUTE=await getRoute();RC.hat='';RC.ikon=[];RC.cizgi='';setupYon();render(true);havaGetir(true);KC.t=0;KC.d=null;OSM.ham=null;OSM.y=null;osmGetir(false);
+  yayinla(true);if(!sec.uzak){gzGonder();toast('Güzergah güncellendi: '+PTS.length+' nokta · tüm telefonlara gönderildi')}}
+$('mKapatDz').onclick=()=>$('ovDz').classList.remove('open');$('dzAraB').onclick=dzAraYap;$('dzAra').addEventListener('keydown',e=>{if(e.key==='Enter')dzAraYap()});
+$('dzKaydet').onclick=()=>dzKaydet();$('bDuzenle').onclick=dzAc;
+// haritada basılı tut → durak ekle
+map.on('contextmenu',async e=>{const ll=[e.latlng.lat,e.latlng.lng];if(!await onay('Buraya durak ekle','Bu konum güzergaha yeni kontrol noktası olarak eklensin mi?'))return;
+  let ad='Yeni nokta';try{const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=12&accept-language=tr&lat='+ll[0]+'&lon='+ll[1]);const j=await r.json(),a=j.address||{};ad=a.town||a.city||a.county||a.village||ad}catch(_){}
+  const n=prompt('Noktanın adı:',ad);if(n===null)return;DZ.taslak=PTS.map((p,i)=>{const q=p.slice();q._id=i;return q});dzEkleTaslak(ll,n||ad);await dzKaydet()});
+// durak sürükleme
+let dzSurukle=false;$('bSurukle').onclick=()=>{dzSurukle=!dzSurukle;$('bSurukle').lastChild.textContent='Durak sürükle: '+(dzSurukle?'Açık':'Kapalı');
+  pins.forEach((m,k)=>{try{dzSurukle?m.dragging.enable():m.dragging.disable()}catch(e){}});$('ovMenu').classList.remove('open');if(dzSurukle)toast('Noktayı parmağınla sürükle, bırakınca kaydedilir')};
+function dzPinBagla(){pins.forEach((m,k)=>{try{if(dzSurukle)m.dragging.enable();m.off('dragend');m.on('dragend',async()=>{const ll=m.getLatLng(),pi=ORD[k];
+  const P=PTS.map((p,i)=>{const q=p.slice();q._id=i;return q});P[pi][4]=+ll.lat.toFixed(5);P[pi][5]=+ll.lng.toFixed(5);P[pi]._yeniKonum=1;await dzKaydet(P)})}catch(e){}})}
+// ---- güzergah eşitleme: konvoy ve komutanlar aynı güzergahı kullanır ----
+const GZ_EK=(typeof DENEME!=='undefined'&&DENEME)?'dng':'g';
+async function gzGonder(){try{const k=await pushKimlik();if(!k)return;const veri=await sifrele({pv:CFG.pv,pts:PTS});
+  await fetch(SB+'/functions/v1/konum',{method:'POST',headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({kanal:k.kanal,jeton:k.jeton,veri,ek:GZ_EK})})}catch(e){}}
+async function gzOku(){try{const k=await pushKimlik();if(!k)return;const r=await fetch(SB+'/rest/v1/konum?select=veri&kanal=eq.'+k.kanal+GZ_EK,{headers:{apikey:SBK,Authorization:'Bearer '+SBK},cache:'no-store'});
+  const L_=await r.json();if(!L_||!L_[0])return;const o=await coz(L_[0].veri);if(!o||!o.pts||!o.pv||(CFG.pv&&o.pv<=CFG.pv))return;
+  const P=o.pts.map(p=>{const q=p.slice();let bj=-1,bd=1e12;PTS.forEach((x,j)=>{const d=hav([+x[4],+x[5]],[+p[4],+p[5]]);if(d<bd){bd=d;bj=j}});if(bd<300)q._id=bj;return q});
+  await dzKaydet(P,{uzak:o.pv});toast('Güzergah güncellendi (başka telefondan değiştirildi)')}catch(e){}}
+setInterval(()=>{if(!document.hidden&&(watchId!=null||CS.izle))gzOku()},30000);setTimeout(gzOku,4000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')gzOku()});
+
 function izlemeDurdur(){clearInterval(CS.sbPoll);document.body.classList.remove('komutan');$('kmt').hidden=true;$('bMenu').before($('bIzle'));if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').querySelector('span').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
 // ---- Hava ve yol durumu (Open-Meteo, anahtarsız) ----
 const WMO={0:'Açık',1:'Az bulutlu',2:'Parçalı bulutlu',3:'Kapalı',45:'Sisli',48:'Kırağılı sis',51:'Hafif çisenti',53:'Çisenti',55:'Yoğun çisenti',56:'Donan çisenti',57:'Donan çisenti',61:'Hafif yağmurlu',63:'Yağmurlu',65:'Kuvvetli yağmurlu',66:'Donan yağmur',67:'Donan yağmur',71:'Hafif karlı',73:'Karlı',75:'Yoğun karlı',77:'Kar taneli',80:'Hafif sağanak',81:'Sağanak',82:'Kuvvetli sağanak',85:'Kar sağanağı',86:'Yoğun kar sağanağı',95:'Gök gürültülü fırtına',96:'Dolulu fırtına',99:'Dolulu fırtına'};
@@ -1410,7 +1484,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=79;
+const SURUM=80;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

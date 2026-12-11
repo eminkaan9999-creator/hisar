@@ -424,6 +424,7 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
 .izAd{color:#d5dde8;font-size:14px;line-height:1.55;padding-left:20px}.izAd li{margin-bottom:10px}.izAd a{color:#7fc4d6}
 .izK{display:flex;gap:6px;align-items:center;margin-top:5px}.izK code{flex:1;min-width:0;background:#0e1726;border:1px solid rgba(120,160,190,.25);border-radius:8px;padding:8px;font-size:12px;color:#e3eaf3;word-break:break-all}
 .izK button{flex:none;border:1px solid rgba(120,160,190,.25);background:#16243a;color:#dfe6ef;border-radius:8px;padding:8px 10px;font-weight:700;font-size:12px}
+.izOto{display:block;text-align:center;text-decoration:none;font-size:17px;padding:14px;border-radius:12px;background:#2f7d52!important;color:#fff!important}
 </style>
 </head>
 <body>
@@ -498,6 +499,8 @@ body.komutan .bildBtn{padding:6px;font-size:13px;margin-bottom:6px}
   <div class="row"><button class="mbtn pri" id="msjTamam" style="background:#2f7d52">Anlaşıldı</button><button class="mbtn sec" id="msjSonra">Cevap yaz</button></div></div></div>
 <div class="ov" id="ovIzci"><div class="sheet menu"><div class="mbas"><h2>Arka Plan Takibi</h2><button class="mx" id="izKapat" aria-label="Kapat">✕</button></div>
   <p class="small" style="color:#cfd8e4;font-size:14px;line-height:1.5">Telefon kilitliyken de konumun gitmesi için ücretsiz <b>Traccar Client</b> uygulaması kullanılır. Bir kez kurulur, arka planda konumu bizim sunucuya gönderir; bu uygulama ve komutanlar oradan okur.</p>
+  <a class="mbtn pri izOto" id="izOto" href="#">⚙ Traccar'ı otomatik ayarla</a>
+  <p class="small" style="margin:6px 0 12px">Bu düğmeye basınca Traccar açılır ve kimlik ile sunucu adresi kendiliğinden yazılır. Ardından Traccar'da <b>Sürekli izleme</b>yi açmanız yeterli. Olmazsa aşağıdaki adımları elle yapın.</p>
   <ol class="izAd">
     <li>App Store'dan <b>Traccar Client</b> uygulamasını indirin. <a href="https://apps.apple.com/app/traccar-client/id843156974" target="_blank" rel="noopener">App Store'da aç</a></li>
     <li>Uygulamayı açın, <b>Device identifier</b> (Cihaz kimliği) alanına şunu yapıştırın:<div class="izK"><code id="izId"></code><button id="izIdK">Kopyala</button></div></li>
@@ -1366,7 +1369,7 @@ async function izciOku(){try{const z=await izciKimlik();if(!z)return;const r=awa
     const el=$('kmtSon');if(el){el.textContent='Son konum (arka plan): saat '+hm(t)+' ('+Math.max(0,Math.round((Date.now()-t)/60000))+' dk önce)'}}}catch(e){}}
 setInterval(()=>{if(!document.hidden&&(watchId!=null||CS.izle))izciOku()},15000);setTimeout(izciOku,6000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(izciOku,800)});
-async function izciAc(){const z=await izciKimlik();if(!z){toast('Kurulum bilgisi yok');return}$('izId').textContent=z.id;$('izUrl').textContent=IZCI_URL;$('ovIzci').classList.add('open');$('ovMenu').classList.remove('open');izciOku()}
+async function izciAc(){const z=await izciKimlik();if(!z){toast('Kurulum bilgisi yok');return}$('izId').textContent=z.id;$('izUrl').textContent=IZCI_URL;$('izOto').href='org.traccar.client://config?url='+encodeURIComponent(IZCI_URL)+'&id='+encodeURIComponent(z.id)+'&interval=10&distance=50&accuracy=high&buffer=true';$('ovIzci').classList.add('open');$('ovMenu').classList.remove('open');izciOku()}
 async function kopya(t){try{await navigator.clipboard.writeText(t);toast('Kopyalandı')}catch(e){toast('Basılı tutup kopyalayın')}}
 $('bIzci').onclick=izciAc;$('izKapat').onclick=()=>$('ovIzci').classList.remove('open');$('izIdK').onclick=()=>kopya($('izId').textContent);$('izUrlK').onclick=()=>kopya($('izUrl').textContent);
 
@@ -1637,7 +1640,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=93;
+const SURUM=94;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

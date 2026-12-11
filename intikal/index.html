@@ -1642,7 +1642,7 @@ function notEsitle(metin){const oz=(metin.split(/OLAY ÖZETİ;?/i)[1]||'').split
 // ===== Sesli uyarılar =====
 const SES={acik:store.get('it_ses')!==0,son:{}};
 function soyle(t,anahtar,tekrarDk){if(!SES.acik||!('speechSynthesis' in window))return;if(anahtar){const s=SES.son[anahtar];if(s&&Date.now()-s<(tekrarDk||30)*60000)return;SES.son[anahtar]=Date.now()}
-  try{const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.rate=1;const ek=typeof erkekSes==='function'?erkekSes():null;const v=ek||speechSynthesis.getVoices().find(x=>/^tr/i.test(x.lang));if(v)u.voice=v;{const pt=store.get('it_sesTon');u.pitch=pt!=null?pt:(ek?1:0.75)}speechSynthesis.speak(u)}catch(e){}}
+  try{const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';u.rate=1;const ek=typeof erkekSes==='function'?erkekSes():null;const v=ek||speechSynthesis.getVoices().find(x=>/^tr/i.test(x.lang));if(v)u.voice=v;{const pt=store.get('it_sesTon');u.pitch=pt!=null?pt:(ek?0.95:0.55);if(!ek)u.rate=0.95}speechSynthesis.speak(u)}catch(e){}}
 function sesAc(){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
 function sesKontrol(){if(watchId==null||yolMola())return;const n=(()=>{for(let k=1;k<ORD.length;k++)if(!gecilen.has(k))return k;return -1})();if(n<0)return;
   const m=WPD[n]-prog;if(m<5200&&m>4000)soyle(ad(n)+' kontrol noktasına 5 kilometre kaldı','y5'+n,120);else if(m<1200&&m>300)soyle(ad(n)+' kontrol noktasına 1 kilometre kaldı','y1'+n,120)}
@@ -3015,6 +3015,7 @@ async function formListeAc(plaka){await msjOku();const ids=MS.L.filter(m=>m.kf).
   o.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>kfDetay(b.dataset.k));$('kflYeni').onclick=()=>formAc();document.querySelectorAll('.ov.open').forEach(x=>x.classList.remove('open'));o.classList.add('open')}
 // --- erkek ses (iPhone'da "Cem" sesi indirildiyse) ---
 
+try{if(!localStorage.getItem('it_sesOto156')){localStorage.removeItem('it_sesAdi');localStorage.removeItem('it_sesTon');localStorage.setItem('it_sesOto156','1')}}catch(_){}
 function sesSecAc(){const ov=document.createElement('div');ov.id='ovSesSec';ov.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:flex-end';
   const V=()=>speechSynthesis.getVoices().filter(x=>/^tr/i.test(x.lang));
   const ciz=()=>{const L=V(),sec=store.get('it_sesAdi')||'',ton=store.get('it_sesTon');
@@ -3032,7 +3033,7 @@ function sesSecAc(){const ov=document.createElement('div');ov.id='ovSesSec';ov.s
   ov.onclick=e=>{if(e.target===ov)ov.remove()};document.body.appendChild(ov);ciz();
   try{speechSynthesis.onvoiceschanged=()=>{if(document.getElementById('ovSesSec'))ciz()}}catch(_){}}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#bSesSec');if(b){e.preventDefault();try{cekmeceKapat()}catch(_){}sesSecAc()}});
-function erkekSes(){const V=speechSynthesis.getVoices().filter(x=>/^tr/i.test(x.lang));const sec=store.get('it_sesAdi');if(sec){const v=V.find(x=>x.name===sec);if(v)return v}return V.find(x=>/cem|erkek|male|kerem|ahmet|mehmet/i.test(x.name))||null}
+function erkekSes(){const V=speechSynthesis.getVoices().filter(x=>/^tr/i.test(x.lang));const sec=store.get('it_sesAdi');if(sec){const v=V.find(x=>x.name===sec);if(v)return v}return V.find(x=>/cem|erkek|male|kerem|ahmet|mehmet|tolga|emre/i.test(x.name)&&!/female|kadın/i.test(x.name))||null}
 
 setTimeout(()=>{try{$('msjGeri').onclick=konusmaKapat;$('msjAra').oninput=sohbetCiz;$('msjGonder').onclick=thGonder;$('msjGir').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();thGonder()}};
   $('msjFotoIn').onchange=e=>{thFoto(e.target.files[0]);e.target.value=''};$('msjKonumB').onclick=()=>{const k=kisiBilgi(MS.th);if(k.arac){$('ovMsj').classList.remove('open');aracDetay(k.arac)}};
@@ -3167,7 +3168,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=155;
+const SURUM=156;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

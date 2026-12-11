@@ -331,8 +331,12 @@ function notMetni(){
   let s='Komutanım,\n\nOLAY;\n'+((G?n.oG:n.oD)||'')+'\n\nOLAY YERİ;\n'+(n.y||'')+'\n\nOLAY TARİHİ;\n'+tarih+'\n\nOLAY ÖZETİ;\n1. '+m1;
   siraliIT().forEach((it,i)=>{s+='\n\n'+(i+2)+'. '+it.txt});
   const blok=(b,v)=>{if(v&&v.trim())s+='\n\n'+b+';\n'+v.trim()};
-  if(HAVA)blok('Hava ve Yol Durumu (saat '+hm(HAVA.t)+')',HAVA.l.map(h=>h.ad+': '+havaCumle(h)+'.').join('\n'));
   blok('Konvoy Beyanı',n.by);
+  {const h=HAVA&&HAVA.l[0];
+   s+='\n\nHava Durumu; '+(h?(WMO[h.c]||'–')+', '+Math.round(h.t)+'°C':'')+
+     '\nYağış: '+(h?(h.kar>0?'Kar ('+h.kar.toFixed(1)+' cm)':h.y>0?h.y.toFixed(1)+' mm':'Yok'):'')+
+     '\nGörüş Mesafesi: '+(h?gorusYaz(h.g):'')+
+     '\nYol durumu: '+(h?yolDurumu(h):'');}
   blok('Konvoy Komutanı',n.kk||((n.k||'')+(n.tel?'\nTelefon: '+n.tel:'')));
   blok('Araç Komutanı',n.ak);
   return s+'\n\nArz ederim.';
@@ -634,7 +638,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=16;
+const SURUM=17;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

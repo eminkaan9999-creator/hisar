@@ -941,7 +941,7 @@ html[data-tema="koyu"] .nav button[aria-selected="true"]{color:var(--cyan)}
    Kaynaklar: deneme (sanal atıcı), telefon hareket sensörü, BLE sensör
    (M5StickC Plus2 / HISAR-SENSOR ya da WitMotion WT901BLE).
    ===================================================================== */
-const VER=44;
+const VER=45;
 const $=id=>document.getElementById(id);
 const DEG=180/Math.PI, RAD=Math.PI/180;
 const SVC="0000ffe5-0000-1000-8000-00805f9a34fb";
@@ -1483,7 +1483,7 @@ function shotSound(q){
   // bip: geçme sınırının üstünde iki notalı tatlı ses, altında kalın vızıltı (MantisX gibi)
   if(S.sound==="bip"){ if(q.sc>=(S.sesEsik||85)){tone(1320,90,0.06,"sine");tone(1760,120,0.06,"sine",0.1);} else tone(330,220,0.05,"square"); return;}
   let t=String(Math.round(q.sc));
-  if(q.lz){ t=q.lz.gor?(q.lz.isabet!==undefined?(q.lz.ic?"İç bölge":q.lz.isabet?"İsabet":"Karavana"):q.lz.halka?String(q.lz.halka):"Hedef dışı"):"Lazer görülmedi"; if(S.sound==="tam"&&q.c&&q.c[0]&&CAUSES[q.c[0]]) t+=". "+CAUSES[q.c[0]].ad; speak(t+"."); return; }
+  if(q.lz){ t=q.lz.gor?(q.lz.sekil!==undefined?(q.lz.sekil?`${q.lz.sekil}${q.lz.tam?", tam merkez":""}`:"Karavana"):q.lz.isabet!==undefined?(q.lz.ic?"İç bölge":q.lz.isabet?"İsabet":"Karavana"):q.lz.halka?String(q.lz.halka):"Hedef dışı"):"Lazer görülmedi"; if(S.sound==="tam"&&q.c&&q.c[0]&&CAUSES[q.c[0]]) t+=". "+CAUSES[q.c[0]].ad; speak(t+"."); return; }
   if(S.sound==="tam") t+=". "+(q.c&&q.c[0]&&CAUSES[q.c[0]]?CAUSES[q.c[0]].ad:q.sc>=(S.sesEsik||85)?"İyi atış":"");
   speak(t+".");
 }
@@ -2394,7 +2394,7 @@ function kKameraDurum(){
   const L=S.lazer||{};
   if(L.on&&lzHazir()&&(L.z||L.kaynak==="fisek")) return {tur:"iyi",metin:"Hazır",alt:L.kaynak==="fisek"?"Hedef ayarlı, lazer fişeği":"Hedef ayarlı, lazer sıfırlı"};
   if(L.on&&lzHazir()) return {tur:"uyari",metin:"Sıfırlanmadı",alt:"Lazeri sıfırla"};
-  if(L.on) return {tur:"uyari",metin:"Ayar gerekli",alt:"Hedefi tanıt"};
+  if(L.on) return {tur:"uyari",metin:"Ayar gerekli",alt:L.tip==="akilli"?"Hedefi bul":"Hedefi tanıt"};
   return {tur:"kapali",metin:"Kapalı",alt:"Kamerayla puanlama"};
 }
 function kSonOturum(){ let son=null; for(const s of sessions) if(!s.sample&&s.shots&&s.shots.length&&(!son||s.date>son.date)) son=s; return son; }
@@ -2472,7 +2472,7 @@ function renderCihaz(){
   $("cySaat").onclick=()=>openSetPage("saat");
 }
 function renderKamera(){
-  const el=$("v-kamera"); if(!el) return; const kd=kKameraDurum(), L=S.lazer||{}, hz=lzHazir(), sn=L.kaynak==="sensor", fs=L.kaynak==="fisek", sk=L.tip==="sekil";
+  const el=$("v-kamera"); if(!el) return; const kd=kKameraDurum(), L=S.lazer||{}, hz=lzHazir(), sn=L.kaynak==="sensor", fs=L.kaynak==="fisek", sk=L.tip==="sekil", ak=L.tip==="akilli";
   const adim=(no,ad,tamam,not,ic)=>`<li class="km-adim${tamam?" tamam":""}"><span class="km-no" aria-hidden="true">${tamam?K_IC.ok:no}</span><div class="km-ic"><b>${ad}${tamam?'<span class="gizli"> (tamam)</span>':""}</b><small${no===3?' id="kmLzN"':no===2?' id="kmTanN"':""}>${not}</small>${ic||""}</div></li>`;
   const kapali=`<p class="k-not">Telefonun ya da bilgisayarın kamerası hedefteki lazer noktasını görür; sensör tetiğin düştüğü anı verir. Atışın kağıtta nereye gittiği ve halka puanı oturumda görünür.</p>
     <button class="k-btn ana" id="kmAc">Kamerayla puanlamayı aç</button>
@@ -2485,9 +2485,10 @@ function renderKamera(){
     <ol class="km-adimlar">
       ${adim(1,"Kamera",!!LZ.stream,"Telefon tripodda, hedefe dönük. Hedef küçük görünüyorsa telefoto kamerayı seç.",
         `<div class="k-iz2"><button class="k-btn" id="kmKam">${LZ.stream?"Kamerayı kapat":"Kamerayı aç"}</button><select id="kmCam" aria-label="Kamera"><option value="">Arka kamera</option></select></div>`)}
-      ${adim(2,"Hedef",hz&&!LZ.adim,LZ.adim?lzAdimNot():hz?(sk?`Hedef çerçevelendi (${L.poly.length} nokta${L.ic?", iç bölge":""}, boy ${fx(L.D,0)} cm).`:`Hedef tanıtıldı (çap ${fx(L.D,0)} cm).`)+" Telefon biraz kıpırdarsa uygulama hedefi izler.":sk?"Görüntüde hedefe dokun, sonra hedefin kenarı boyunca sırayla noktalar koy: noktaların arası hedef alanı olur.":"Görüntüye üç kez dokun: hedefe, hedefin merkezine, dış kenarına.",
-        `<select id="kmTip" aria-label="Hedef türü"><option value="halka" ${sk?"":"selected"}>Halkalı yuvarlak hedef</option><option value="sekil" ${sk?"selected":""}>Silüet ya da başka şekil</option></select>
-        <div class="k-iz2"><label class="km-cap">${sk?"Boyu (cm)":"Çap (cm)"}<input id="kmD" type="number" inputmode="decimal" min="5" max="300" step="1" value="${fx(L.D,0)}"></label><button class="k-btn${LZ.adim||hz?"":" ana"}" id="kmTan">${LZ.adim?"Tanıtmayı bırak":hz?"Yeniden tanıt":"Hedefi tanıt"}</button></div>`)}
+      ${adim(2,"Hedef",hz&&!LZ.adim,LZ.adim?lzAdimNot():ak?(hz?"Hisar Akıllı Hedef bulundu. Telefon kıpırdarsa köşe işaretleriyle yeniden bulunur.":"Hedefi indirip A4'e bas, duvara düz as. Sonra “Hedefi bul”a bas: kamera köşe işaretlerinden kendisi bulur, dokunmak gerekmez."):hz?(sk?`Hedef çerçevelendi (${L.poly.length} nokta${L.ic?", iç bölge":""}, boy ${fx(L.D,0)} cm).`:`Hedef tanıtıldı (çap ${fx(L.D,0)} cm).`)+" Telefon biraz kıpırdarsa uygulama hedefi izler.":sk?"Görüntüde hedefe dokun, sonra hedefin kenarı boyunca sırayla noktalar koy: noktaların arası hedef alanı olur.":"Görüntüye üç kez dokun: hedefe, hedefin merkezine, dış kenarına.",
+        `<select id="kmTip" aria-label="Hedef türü"><option value="akilli" ${ak?"selected":""}>Hisar Akıllı Hedef (kendisi bulunur)</option><option value="halka" ${sk||ak?"":"selected"}>Halkalı yuvarlak hedef</option><option value="sekil" ${sk?"selected":""}>Silüet ya da başka şekil</option></select>
+        ${ak?`<div class="k-iz2"><button class="k-btn" id="kmPdf">Hedefi indir (A4 PDF)</button><button class="k-btn${LZ.adim||hz?"":" ana"}" id="kmTan">${LZ.adim?"Aramayı bırak":hz?"Yeniden bul":"Hedefi bul"}</button></div>`
+          :`<div class="k-iz2"><label class="km-cap">${sk?"Boyu (cm)":"Çap (cm)"}<input id="kmD" type="number" inputmode="decimal" min="5" max="300" step="1" value="${fx(L.D,0)}"></label><button class="k-btn${LZ.adim||hz?"":" ana"}" id="kmTan">${LZ.adim?"Tanıtmayı bırak":hz?"Yeniden tanıt":"Hedefi tanıt"}</button></div>`}`)}
       ${adim(3,"Lazer",!!(LZ.goruldu&&LZ.stream),kmLazerNot(),
         `<select id="kmKyn" aria-label="Lazer türü"><option value="sensor" ${sn?"selected":""}>Sensöre takılı lazer</option><option value="silah" ${L.kaynak==="silah"||!L.kaynak?"selected":""}>Raya takılı lazer (kendi anahtarıyla)</option><option value="fisek" ${fs?"selected":""}>Lazer eğitim fişeği (namluda)</option></select>
         <div class="k-iz2"><select id="kmRenk" aria-label="Noktanın rengi"><option value="yesil" ${L.renk!=="kirmizi"?"selected":""}>Yeşil nokta</option><option value="kirmizi" ${L.renk==="kirmizi"?"selected":""}>Kırmızı nokta</option></select>${sn?`<button class="k-btn" id="kmDene">Lazeri dene</button>`:`<button class="k-btn" id="kmAyar2">Lazer ayarları</button>`}</div>`)}
@@ -2972,6 +2973,15 @@ function hdKagitSekil(w,h,d,s){
   if(s.lzPoly&&s.lzPoly.length>=3){ yol(s.lzPoly); x.fillStyle="#3a3a3a"; x.fill(); x.strokeStyle="#1d1d1d"; x.lineWidth=1.5; x.stroke(); }
   if(s.lzIc&&s.lzIc.length>=3){ yol(s.lzIc); x.setLineDash([5,4]); x.strokeStyle="rgba(238,233,222,.85)"; x.lineWidth=1.5; x.stroke(); x.setLineDash([]); }
   HD.cache=c; HD.cacheKey=key; return c; }
+// akıllı hedef: basılan A4 kağıdın aynısı (12 şekil), atışlar gibi derece ölçeğinde; vurulan şekiller hafif sarı
+function hdKagitAkilli(w,h,d,s){
+  const vs=(s.shots||[]).filter(q=>q.lz&&q.lz.sekil).map(q=>q.lz.sekil), key=["akilli",w,h,d,s.id,vs.join(".")].join("|"); if(HD.cache&&HD.cacheKey===key) return HD.cache;
+  const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*d)); c.height=Math.max(1,Math.round(h*d));
+  const x=c.getContext("2d"); x.setTransform(d,0,0,d,0,0); const {cx,cy,rw}=hdGeo(w,h,false), k=rw/hdRing(s), dm=(s.dist||25)*100;
+  const P=q=>[cx+Math.atan((q[0]-AKH.O[0])/10/dm)*DEG*k,cy+Math.atan((q[1]-AKH.O[1])/10/dm)*DEG*k], sc=Math.atan(0.1/dm)*DEG*k;
+  x.fillStyle="#2b2b2b"; x.fillRect(0,0,w,h);
+  x.save(); x.shadowColor="rgba(0,0,0,.5)"; x.shadowBlur=12; x.shadowOffsetY=3; akhCiz(x,P,sc,{kagit:"#f4f1ea",isaret:Object.fromEntries(vs.map(n=>[n,"#fbe7a1"]))}); x.restore();
+  HD.cache=c; HD.cacheKey=key; return c; }
 function hdDelik(x,X,Y,rh,siyah,al){ x.save(); x.globalAlpha=al;
   x.fillStyle="rgba(0,0,0,.3)"; x.beginPath(); x.arc(X+0.8,Y+1,rh+1.4,0,Math.PI*2); x.fill();
   x.fillStyle=siyah?"#8d887d":"#c3bba9"; x.beginPath(); x.arc(X,Y,rh+1.4,0,Math.PI*2); x.fill();
@@ -2985,11 +2995,11 @@ function hdGrup(v){ const ps=v.map(q=>hdShot(q).p); let d=0,a=null,b=null;
 function drawHedef(){
   const c=$("ring"); if(!c||!c.offsetParent) return; const s=cur.sess; if(!s) return;
   const [x,w,h]=fitCanvas(c), dpr=window.devicePixelRatio||1, rifle=s.weapon==="rifle";
-  x.clearRect(0,0,w,h); x.drawImage(s.lzTip==="sekil"?hdKagitSekil(w,h,dpr,s):hdKagit(w,h,dpr,rifle),0,0,w,h);
+  x.clearRect(0,0,w,h); x.drawImage(s.lzTip==="akilli"?hdKagitAkilli(w,h,dpr,s):s.lzTip==="sekil"?hdKagitSekil(w,h,dpr,s):hdKagit(w,h,dpr,rifle),0,0,w,h);
   const sw=silahBul(s.weaponName), kmm=sw&&sw.mm?sw.mm:(rifle?5.7:9);
   const {cx,cy,rw,black}=hdGeo(w,h,rifle), k=rw/hdRing(s), rh=Math.max(3.5,rw*0.3*clamp(Math.sqrt(kmm/9),0.8,1.1)), lim=Math.min(w,h)/2-10;
   const P=p=>{ let X=p[0]*k, Y=-p[1]*k; const L=Math.max(Math.abs(X),Math.abs(Y)); if(L>lim){X*=lim/L;Y*=lim/L;} return [cx+X,cy+Y]; };
-  const koyu=(q,X,Y)=>s.lzTip==="sekil"?!!(q&&q.lz&&q.lz.isabet):Math.hypot(X-cx,Y-cy)<black;        // delik koyu zeminde mi
+  const koyu=(q,X,Y)=>s.lzTip==="akilli"?false:s.lzTip==="sekil"?!!(q&&q.lz&&q.lz.isabet):Math.hypot(X-cx,Y-cy)<black;        // delik koyu zeminde mi
   const v=validShots(s), run=!!cur.run;
   if(HD.sid!==s.id){ HD.sid=s.id; HD.n=v.length; HD.t0=-1e9; }
   else if(v.length!==HD.n){ HD.t0=run&&v.length===HD.n+1?now():-1e9; HD.n=v.length; }
@@ -3061,7 +3071,9 @@ function hedefMetin(s,v,q,run,rev,yeni){
     let grup=""; if(v.length>=2){ const dm=s.dist||S.dist||25, g=hdGrup(v), cm=g.d*RAD*dm*100, k=x=>x<10?fx(x,1):Math.round(x); grup=` Grup çapı ≈ ${k(cm)} cm (${fx(dm,dm%1?1:0)} m'de).`;
       if(v.length>=3){ const r=Math.hypot(g.m[0],g.m[1]); grup+=r/rw<0.35?" Grup merkezi tam ortada.":` Grup merkezi merkezin ${HD_YER[Math.round(((Math.atan2(g.m[0],g.m[1])*DEG+360)%360)/45)%8]}, ≈ ${k(r*RAD*dm*100)} cm.`; } }
     const lv=s.lzR?v.filter(x=>x.lz&&x.lz.gor):[], lzp=lv.reduce((a,x)=>a+(x.lz.halka||0),0), isb=lv.filter(x=>x.lz.isabet).length, icb=lv.filter(x=>x.lz.ic).length;
-    const lzt=!s.lzR?"":s.lzTip==="sekil"?` Lazer ${lv.length}/${v.length} atışta görüldü${lv.length?`: ${isb} isabet${icb?` (${icb}'${icb===1?"i":"si"} iç bölgede)`:""}, ${lv.length-isb} karavana`:""}.`
+    const sek=s.lzTip==="akilli"?[...new Set(lv.filter(x=>x.lz.sekil).map(x=>x.lz.sekil))].sort((a,b)=>a-b):[], tmb=lv.filter(x=>x.lz.tam).length;
+    const lzt=!s.lzR?"":s.lzTip==="akilli"?` Lazer ${lv.length}/${v.length} atışta görüldü${lv.length?`: ${isb} şekle isabet${tmb?` (${tmb}'${tmb===1?"i":"si"} tam merkez)`:""}, ${lv.length-isb} karavana${sek.length?`; vurulan şekiller ${sek.join(", ")}`:""}`:""}.`
+      :s.lzTip==="sekil"?` Lazer ${lv.length}/${v.length} atışta görüldü${lv.length?`: ${isb} isabet${icb?` (${icb}'${icb===1?"i":"si"} iç bölgede)`:""}, ${lv.length-isb} karavana`:""}.`
       :` Lazer ${lv.length}/${v.length} atışta görüldü${lv.length?`: toplam ${lzp} puan, atış başına ${fx(lzp/lv.length,1)}`:""}.`;
     // T4: oturum geneli tetik hatası (atışların ortalamasında aynı yöne kayma) en üstte
     const sis=sistematik(s), sisK=sis?`<button class="hd-kart" data-cause="${sis.c}" data-list="${sis.c},${sis.c2}"><span class="hd-k">Oturum geneli · ${sis.n} atışın ortalaması</span><b>${esc(CAUSES[sis.c].ad)}</b><span>Tetik anında namlu çoğunlukla saat ${sis.saat} yönüne kayıyor${sis.sn?` (${TSINIF_AD[sis.sn]})`:""}. Tek tek atışlarda titreme bunu gizleyebilir; atışların ortalamasında belirgin.</span><i>Nasıl düzeltilir ›</i></button>`:"";
@@ -3071,6 +3083,7 @@ function hedefMetin(s,v,q,run,rev,yeni){
   const ilk=run&&q.n===1&&sw&&sw.tetik==="da_sa"?`<p class="note" style="margin:0">${esc(sw.ad)}: ilk atış çift hareketlidir, tetik ağır ve uzundur. Tetiğe sürekli ve düz bas.</p>`:"";
   const lej=run&&hdShot(q).iz?`<p class="hd-lej"><span><i style="background:var(--hold)"></i>Atıştan önce nişanın</span><span><i style="background:var(--trig)"></i>Tetiği çekerken kayma</span></p>`:"";
   const ust=!lz?`<div class="hd-skor ${vc}"><b>${fx(Math.floor(q.sc),0)}</b><small>Skor</small></div><div class="hd-ne"><b>${esc(vt)}</b><span>${esc(yon.t)}</span></div>`
+    :q.lz.gor&&s.lzTip==="akilli"?`<div class="hd-skor ${q.lz.sekil?"good":"bad"}"><b>${q.lz.sekil||"✗"}</b><small>${q.lz.sekil?"Şekil":"Karavana"}</small></div><div class="hd-ne"><b>${q.lz.sekil?`ŞEKİL ${q.lz.sekil} · ${esc(AKH.SEKIL[q.lz.sekil-1][0].toLocaleUpperCase("tr"))}${q.lz.tam?" · TAM MERKEZ":""}`:"KARAVANA"}</b><span>${q.lz.sekil?"":"Hiçbir şekle değmedi. "}Tetik puanı ${fx(Math.floor(q.sc),0)} (${esc(vt.toLowerCase())}).</span></div>`
     :q.lz.gor&&s.lzTip==="sekil"?`<div class="hd-skor ${q.lz.isabet?"good":"bad"}"><b>${q.lz.ic?"İÇ":q.lz.isabet?"✓":"✗"}</b><small>${q.lz.isabet?"İsabet":"Karavana"}</small></div><div class="hd-ne"><b>${q.lz.ic?"İSABET · İÇ BÖLGE":q.lz.isabet?"İSABET":"KARAVANA"}</b><span>${esc(hdSekilYon(hdShot(q).p,q.lz.isabet,rw))} Tetik puanı ${fx(Math.floor(q.sc),0)} (${esc(vt.toLowerCase())}).</span></div>`
     :q.lz.gor?`<div class="hd-skor ${verdict(q.lz.halka*10)[1]}"><b>${q.lz.halka}</b><small>Halka</small></div><div class="hd-ne"><b>${q.lz.halka?"İSABET: "+q.lz.halka:"HEDEF DIŞI"}</b><span>${esc(yon.t)} Tetik puanı ${fx(Math.floor(q.sc),0)} (${esc(vt.toLowerCase())}).</span></div>`
     :`<div class="hd-skor kotu"><b>–</b><small>Lazer</small></div><div class="hd-ne"><b>LAZER GÖRÜLMEDİ</b><span>${q.lz.kam===false?"Kamera kapalıydı.":"Nokta kamerada yoktu: hedefe nişan almamış olabilirsin."} Tetik puanı ${fx(Math.floor(q.sc),0)}; gösterilen yer yalnız sensör ölçümü.</span></div>`;
@@ -3798,8 +3811,8 @@ const PAGES={gelismis:[pgGelismis,bindGelismis],baglanti:[pgBaglanti,bindBaglant
 const LZ={onizleCv:null,goruldu:0,stream:null,vid:null,cv:null,cx:null,cv2:null,cx2:null,W:0,H:0,kare:[],bg:{},buf:null,n:0,fps:0,fpsT:0,fpsN:0,hata:"",sifir:null,onizle:null,gen:0,
   adim:null,tan:{},son:null,roi:null,ref:null,kay:[0,0],refAl:false,izT:0,iz:"",rho:0,kayipT:0,gor:null,zm:1,acil:null};
 const LZ_GECIKME=70, LZ_N=64, LZ_M=8;   // kare zamanı bilinmiyorsa görüntülenme zamanından düşülen pay (ms); izleme görüntüsü N×N, arama ±M
-const LZ_ADIM={sekil:"Hedefin kenarı boyunca sırayla dokun (en az 3 nokta); bitince “Çerçeveyi bitir”.",ic:"İsteğe bağlı: iç bölgenin (ör. göğüs) kenarına sırayla dokun; bitince “İç bölgeyi bitir”, istemezsen “Atla”.",kaba:"Görüntüde hedefe dokun: görüntü hedefin çevresine yakınlaşır.",merkez:"Şimdi hedefin tam MERKEZİNE dokun (gerekirse + / − ile yakınlaştır).",kenar:"Şimdi hedefin DIŞ KENARINA dokun (en dış halkanın kenarı)."};
-function lzHazir(){ const L=S.lazer; return !!(L&&L.c&&L.e&&L.D>0&&Math.hypot(L.e[0]-L.c[0],L.e[1]-L.c[1])>0.001&&(L.tip!=="sekil"||(L.pcm&&L.pcm.length>=3))); }
+const LZ_ADIM={akilli:"Hisar Akıllı Hedef aranıyor: kağıdın tamamı ve 4 köşe işareti görüntüde olsun, kağıt düz dursun.",sekil:"Hedefin kenarı boyunca sırayla dokun (en az 3 nokta); bitince “Çerçeveyi bitir”.",ic:"İsteğe bağlı: iç bölgenin (ör. göğüs) kenarına sırayla dokun; bitince “İç bölgeyi bitir”, istemezsen “Atla”.",kaba:"Görüntüde hedefe dokun: görüntü hedefin çevresine yakınlaşır.",merkez:"Şimdi hedefin tam MERKEZİNE dokun (gerekirse + / − ile yakınlaştır).",kenar:"Şimdi hedefin DIŞ KENARINA dokun (en dış halkanın kenarı)."};
+function lzHazir(){ const L=S.lazer; return !!(L&&L.c&&L.e&&L.D>0&&Math.hypot(L.e[0]-L.c[0],L.e[1]-L.c[1])>0.001&&(L.tip!=="sekil"||(L.pcm&&L.pcm.length>=3))&&(L.tip!=="akilli"||(L.akh&&L.akh.p&&L.akh.p.length===4))); }
 // Şekilli hedef (insan silüeti ya da başka): kenarına dokunulan noktaların çevirdiği çokgen. İçine düşen lazer isabet, dışı karavana;
 // isteğe bağlı iç bölge (ör. göğüs). Noktalar görüntüde (kare genişliği biriminde) ve hedef düzleminde cm olarak (merkez: çokgenin ağırlık
 // merkezi, ölçek: hedefin gerçek boyu) tutulur. İsabet sınaması atışın düzeltilmiş yerinde yapılır; kamera hedefe eğik baksa da
@@ -3821,25 +3834,166 @@ function lzSekilBitir(pts,ic){ const L=S.lazer, ys=pts.map(q=>q[1]), bh=Math.max
   L.pcm=pts.map(cm); L.icm=L.ic?L.ic.map(cm):null;
   LZ.adim=null; LZ.tan={}; LZ.kay=[0,0]; LZ.roi=null; LZ.bg={}; LZ.refAl=true; LZ.zm=clamp(1/(lzK()*L.D*1.6),1,64); saveMeta();
   toast(`Hedef çerçevelendi: ${pts.length} nokta${L.ic?`, iç bölge ${L.ic.length} nokta`:""}.${L.kaynak==="fisek"||L.z?"":" Şimdi lazeri sıfırla."}`,5000); return true; }
+/* --- Hisar Akıllı Hedef (sürüm 45): A4'e basılan, 12 numaralı şekilli hedef. Köşelerdeki 4 işaret (içi beyaz kare halkalı siyah
+   kare) kamerada kendiliğinden bulunur; elle tanıtma yok. Kağıt (mm, sol üst köşe, y aşağı) ile görüntü (kare genişliği birimi)
+   arasında izdüşüm dönüşümü (homografi) kurulur: kamera hedefe eğik baksa da isabetin kağıttaki yeri doğru çıkar. Telefon
+   kıpırdarsa işaretler yeniden bulunur. Kağıt %100 değil de sığdırarak basılsa da şekil isabeti değişmez (işaretler de küçülür);
+   yalnız cm ölçüsü o oranda kayar. */
+const AKH={W:210,H:297,M:[[20,20],[190,20],[20,277],[190,277]],MK:24,MD:10,O:[105,148.5],TAM:6,
+  X:[50,105,160],Y:[80,132,184,236],K:0.82};
+// şekiller (mm, şeklin merkezine göre): kapalı çokgen; daire ve elips çok kenarlı
+const akhCok=(n,r,a0,ry)=>Array.from({length:n},(_,i)=>{ const a=(a0||0)+i*2*Math.PI/n; return [r*Math.sin(a),-(ry||r)*Math.cos(a)]; });
+AKH.SEKIL=[
+  ["Kare",[[-18,-18],[18,-18],[18,18],[-18,18]]],
+  ["Üçgen",akhCok(3,24).map(([x,y])=>[x,y+3])],
+  ["Daire",akhCok(32,20)],
+  ["Baklava",akhCok(4,23)],
+  ["Beşgen",akhCok(5,21)],
+  ["Altıgen",akhCok(6,21,Math.PI/6)],
+  ["Yıldız",Array.from({length:10},(_,i)=>{ const a=i*Math.PI/5, r=i%2?10:24; return [r*Math.sin(a),-r*Math.cos(a)+1.5]; })],
+  ["Sekizgen",akhCok(8,21,Math.PI/8)],
+  ["Artı",[[-7,-21],[7,-21],[7,-7],[21,-7],[21,7],[7,7],[7,21],[-7,21],[-7,7],[-21,7],[-21,-7],[-7,-7]]],
+  ["Ters üçgen",akhCok(3,24).map(([x,y])=>[x,-y-3])],
+  ["Elips",akhCok(32,24,0,15)],
+  ["Kalkan",[[-19,-19],[19,-19],[19,2],[12,13],[0,21],[-12,13],[-19,2]]]];
+// şekil n'nin merkezi (mm) ve kağıttaki köşeleri
+function akhMerkez(n){ const i=n-1; return [AKH.X[i%3],AKH.Y[(i/3)|0]]; }
+function akhPoli(n){ const [cx,cy]=akhMerkez(n), k=AKH.K; return AKH.SEKIL[n-1][1].map(([x,y])=>[cx+x*k,cy+y*k]); }
+// kağıttaki noktaya göre isabet: {n: şekil (0 = hiçbiri), tam: merkeze 6 mm'den yakın}
+function akhVurus(mm){ for(let n=1;n<=12;n++) if(poliIc(mm,akhPoli(n))){ const c=akhMerkez(n); return {n,tam:Math.hypot(mm[0]-c[0],mm[1]-c[1])<=AKH.TAM}; } return {n:0,tam:false}; }
+// hedefin çizimi: f(mm) → tuval noktası, s ≈ mm başına tuval birimi (çizgi kalınlığı ve yazı için). Yazdırma, oturum görünümü ve testteki sahte kamera aynı çizimi kullanır.
+function akhCiz(x,f,s,o){ o=o||{};
+  const yol=a=>{ x.beginPath(); a.forEach((q,i)=>{ const [X,Y]=f(q); i?x.lineTo(X,Y):x.moveTo(X,Y); }); x.closePath(); };
+  const yaz=(t,mm,boy,kal,renk,hiza)=>{ const [X,Y]=f(mm); x.fillStyle=renk||"#111"; x.font=`${kal||700} ${Math.max(1,boy*s)}px ${o.font||"Arial, sans-serif"}`; x.textAlign=hiza||"center"; x.textBaseline="middle"; x.fillText(t,X,Y); };
+  if(!o.kagitsiz){ yol([[0,0],[AKH.W,0],[AKH.W,AKH.H],[0,AKH.H]]); x.fillStyle=o.kagit||"#fff"; x.fill(); }
+  for(const [mx,my] of AKH.M){ const a=AKH.MK/2, b=AKH.MD/2;
+    yol([[mx-a,my-a],[mx+a,my-a],[mx+a,my+a],[mx-a,my+a]]); x.fillStyle="#000"; x.fill();
+    yol([[mx-b,my-b],[mx+b,my-b],[mx+b,my+b],[mx-b,my+b]]); x.fillStyle=o.kagit||"#fff"; x.fill(); }
+  yaz("HİSAR AKILLI HEDEF",[105,22],8.5,800,"#111"); yaz("12 şekil · lazer eğitim hedefi",[105,33],4.2,500,"#444");
+  x.lineJoin="round";
+  for(let n=1;n<=12;n++){ const p=akhPoli(n), c=akhMerkez(n), hl=o.isaret&&o.isaret[n];
+    yol(p); x.fillStyle=hl||"#fff"; x.fill(); x.lineWidth=Math.max(1,2.2*s); x.strokeStyle="#111"; x.stroke();
+    yol(p.map(([px,py])=>[c[0]+(px-c[0])*0.78,c[1]+(py-c[1])*0.78])); x.lineWidth=Math.max(0.6,0.5*s); x.strokeStyle="#555"; x.stroke();
+    yol(akhCok(24,AKH.TAM).map(([px,py])=>[c[0]+px,c[1]+py])); x.lineWidth=Math.max(0.6,0.6*s); x.strokeStyle="#111"; x.stroke();
+    yaz(String(n),[c[0],c[1]+0.3],n>9?5.2:6.2,800,"#111"); }
+  yaz("A4 · yazdırırken “Gerçek boyut / %100” seç",[105,264],3.3,500,"#555"); yaz("köşelerdeki 4 işaret kamerada görünsün",[105,269.5],3.3,500,"#555");
+  yaz("HİSAR TETİK",[105,284],4,800,"#111"); }
+// izdüşüm dönüşümü: 4 nokta çiftinden 3×3 matris (h33 = 1), doğrusal denklem Gauss yok etmesiyle
+function akhHom(a,b){ const A=[], B=[];
+  for(let i=0;i<4;i++){ const [x,y]=a[i],[u,v]=b[i]; A.push([x,y,1,0,0,0,-u*x,-u*y]); B.push(u); A.push([0,0,0,x,y,1,-v*x,-v*y]); B.push(v); }
+  for(let c=0;c<8;c++){ let p=c; for(let r=c+1;r<8;r++) if(Math.abs(A[r][c])>Math.abs(A[p][c])) p=r;
+    if(Math.abs(A[p][c])<1e-12) return null; [A[c],A[p]]=[A[p],A[c]]; [B[c],B[p]]=[B[p],B[c]];
+    for(let r=0;r<8;r++){ if(r===c) continue; const k=A[r][c]/A[c][c]; if(!k) continue; for(let j=c;j<8;j++) A[r][j]-=k*A[c][j]; B[r]-=k*B[c]; } }
+  return [...B.map((v,i)=>v/A[i][i]),1]; }
+function akhUyg(h,p){ const w=h[6]*p[0]+h[7]*p[1]+h[8]; return [(h[0]*p[0]+h[1]*p[1]+h[2])/w,(h[3]*p[0]+h[4]*p[1]+h[5])/w]; }
+// tanıtılmış hedefin dönüşümleri (görüntü → kağıt mm ve tersi); işaret yerleri değişince yeniden hesaplanır
+function akhD(){ const L=S.lazer, p=L&&L.akh&&L.akh.p; if(!p) return null; const key=p.join(",");
+  if(!LZ.akhD||LZ.akhD.key!==key){ const g=akhHom(p,AKH.M), k=akhHom(AKH.M,p); LZ.akhD=g&&k?{key,g,k}:null; } return LZ.akhD; }
+// İşaret arama. Görüntünün (ya da bir bölgesinin) en çok 720 piksel genişliğinde gri kopyası; her piksel çevresinin ortalamasından
+// belirgin koyuysa "koyu". Koyu bölgeler (bağlı bileşenler) arasında işaret: kareye yakın, dolu oranı orta, ortası (deliği) açık
+// ve dört yönde aynı bölgeyle çevrili. Uyan bölgelerden kağıdın dört köşesi seçilir: işaretler benzer büyüklükte, dörtgen dışbükey;
+// bulunan dönüşümle kağıtta beyaz olması gereken yerler açık, işaretin siyahı koyu çıkmalı. Döner: 4 işaretin görüntüdeki
+// yerleri (kare genişliği birimi; sol üst, sağ üst, sol alt, sağ alt) ve bir işaretin görüntüdeki boyu (piksel).
+function akhBul(v,bolge,hizli){
+  const W=LZ.W||v.videoWidth||v.width, H=LZ.H||v.videoHeight||v.height; if(!W||!H) return null;
+  let x0=0,y0=0,w=W,h=H; if(bolge){ x0=clamp(Math.round(bolge.x0),0,W-2); y0=clamp(Math.round(bolge.y0),0,H-2); w=clamp(Math.round(bolge.w),2,W-x0); h=clamp(Math.round(bolge.h),2,H-y0); }
+  // önce 720 piksel genişlikte; bulunamazsa uzak (küçük) hedef için iki kat ince
+  for(const gw of hizli?[400]:w>1000?[720,1440]:[720]){ const r=akhTara(v,x0,y0,w,h,Math.max(1,w/gw),bolge); if(r) return r; }
+  return null; }
+function akhTara(v,x0,y0,w,h,f,bolge){
+  const W=LZ.W||v.videoWidth||v.width, cw=Math.max(8,Math.round(w/f)), ch=Math.max(8,Math.round(h/f));
+  const cv=LZ.akhCv||(LZ.akhCv=document.createElement("canvas")), cx=LZ.akhCx||(LZ.akhCx=cv.getContext("2d",{willReadFrequently:true}));
+  if(cv.width!==cw||cv.height!==ch){ cv.width=cw; cv.height=ch; }
+  cx.drawImage(v,x0,y0,w,h,0,0,cw,ch);
+  const im=cx.getImageData(0,0,cw,ch).data, n=cw*ch, g=new Float32Array(n);
+  for(let i=0,p=0;i<n;i++,p+=4) g[i]=0.299*im[p]+0.587*im[p+1]+0.114*im[p+2];
+  const I=new Float64Array((cw+1)*(ch+1)); for(let y=0;y<ch;y++){ let s=0; for(let x=0;x<cw;x++){ s+=g[y*cw+x]; I[(y+1)*(cw+1)+x+1]=I[y*(cw+1)+x+1]+s; } }
+  const r=Math.max(6,Math.round(Math.min(cw,ch)/(bolge?10:18))), koyu=new Uint8Array(n);
+  for(let y=0;y<ch;y++){ const ya=Math.max(0,y-r), yb=Math.min(ch,y+r+1); for(let x=0;x<cw;x++){ const xa=Math.max(0,x-r), xb=Math.min(cw,x+r+1);
+    const m=(I[yb*(cw+1)+xb]-I[ya*(cw+1)+xb]-I[yb*(cw+1)+xa]+I[ya*(cw+1)+xa])/((yb-ya)*(xb-xa)), gi=g[y*cw+x]; koyu[y*cw+x]=gi<m*0.75&&gi<m-14?1:0; } }
+  const lab=new Int32Array(n), yig=new Int32Array(n), aday=[]; let no=0;
+  for(let s0=0;s0<n;s0++){ if(!koyu[s0]||lab[s0]) continue; no++; let top=0, A=0, sx=0, sy=0, xa=cw, xb=0, ya=ch, yb=0; yig[top++]=s0; lab[s0]=no;
+    while(top){ const i=yig[--top], x=i%cw, y=(i/cw)|0; A++; sx+=x; sy+=y; if(x<xa) xa=x; if(x>xb) xb=x; if(y<ya) ya=y; if(y>yb) yb=y;
+      if(x>0&&koyu[i-1]&&!lab[i-1]){ lab[i-1]=no; yig[top++]=i-1; } if(x<cw-1&&koyu[i+1]&&!lab[i+1]){ lab[i+1]=no; yig[top++]=i+1; }
+      if(y>0&&koyu[i-cw]&&!lab[i-cw]){ lab[i-cw]=no; yig[top++]=i-cw; } if(y<ch-1&&koyu[i+cw]&&!lab[i+cw]){ lab[i+cw]=no; yig[top++]=i+cw; } }
+    const bw=xb-xa+1, bh=yb-ya+1, dol=A/(bw*bh);
+    if(A<16||bw<5||bh<5||bw>cw/3||bh>ch/3||bw/bh>2.4||bh/bw>2.4||dol<0.42||dol>0.97) continue;
+    const mx=Math.round(sx/A), my=Math.round(sy/A); if(koyu[my*cw+mx]&&lab[my*cw+mx]===no) continue;   // ortası (delik) bu bölgeden değil
+    let sarili=true; for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ let x=mx, y=my, bul=false;
+      for(let k=0;k<Math.max(bw,bh);k++){ x+=dx; y+=dy; if(x<0||y<0||x>=cw||y>=ch) break; if(lab[y*cw+x]===no){ bul=true; break; } }
+      if(!bul){ sarili=false; break; } }
+    if(sarili) aday.push({x:sx/A,y:sy/A,A,b:(bw+bh)/2}); }
+  if(aday.length<4) return null;
+  aday.sort((a,b)=>b.A-a.A); const ad=aday.slice(0,12), N=ad.length;
+  const ac=(px,py)=>{ const x=clamp(Math.round(px),0,cw-1), y=clamp(Math.round(py),0,ch-1); return g[y*cw+x]; };
+  // kağıtta beyaz olması gereken yerler: şekillerin arası, kenarlar (dönüşümle görüntüye taşınır)
+  const BEYAZ=[[105,8],[60,14],[150,14],[22,56],[188,56],[77.5,106],[132.5,106],[77.5,158],[132.5,158],[77.5,210],[132.5,210],[22,150],[188,150],[50,262],[160,262],[105,293]];
+  let en=null;
+  for(let a=0;a<N;a++) for(let b=a+1;b<N;b++) for(let c=b+1;c<N;c++) for(let d=c+1;d<N;d++){
+    const q=[ad[a],ad[b],ad[c],ad[d]], Amin=Math.min(...q.map(t=>t.A)), Amax=Math.max(...q.map(t=>t.A)); if(Amax>Amin*4) continue;
+    const ys=q.slice().sort((u,w)=>u.y-w.y), ust=ys.slice(0,2).sort((u,w)=>u.x-w.x), alt=ys.slice(2).sort((u,w)=>u.x-w.x), k=[ust[0],ust[1],alt[0],alt[1]];
+    const P=k.map(t=>[t.x,t.y]), cr=(o,p,r)=>(p[0]-o[0])*(r[1]-o[1])-(p[1]-o[1])*(r[0]-o[0]);
+    const z=[cr(P[0],P[1],P[3]),cr(P[1],P[3],P[2]),cr(P[3],P[2],P[0]),cr(P[2],P[0],P[1])]; if(!(z.every(t=>t>0)||z.every(t=>t<0))) continue;   // dışbükey
+    const yat=(Math.hypot(P[1][0]-P[0][0],P[1][1]-P[0][1])+Math.hypot(P[3][0]-P[2][0],P[3][1]-P[2][1]))/2, dik=(Math.hypot(P[2][0]-P[0][0],P[2][1]-P[0][1])+Math.hypot(P[3][0]-P[1][0],P[3][1]-P[1][1]))/2;
+    const oran=dik/yat; if(oran<0.75||oran>3.2) continue;                                 // kağıtta 257/170 = 1,51
+    const kh=akhHom(AKH.M,P); if(!kh) continue;
+    // her işaretin boyu, kağıttaki yerine göre beklenen boya uymalı (işaret 24 mm, aralık 170 × 257 mm)
+    let boyOk=true; for(let i=0;i<4;i++){ const [mx,my]=AKH.M[i], A1=akhUyg(kh,[mx-12,my-12]), A2=akhUyg(kh,[mx+12,my+12]), bek=Math.hypot(A2[0]-A1[0],A2[1]-A1[1])/Math.SQRT2;
+      if(!(k[i].b>bek*0.6&&k[i].b<bek*1.6)){ boyOk=false; break; } }
+    if(!boyOk) continue;
+    // doğrulama: beyaz yerler açık, işaretlerin siyah halkası koyu; ikisinin arası belirgin
+    const B=BEYAZ.map(m=>ac(...akhUyg(kh,m))).sort((u,w)=>u-w), K=AKH.M.flatMap(([mx,my])=>[ac(...akhUyg(kh,[mx-8.5,my])),ac(...akhUyg(kh,[mx,my+8.5]))]);
+    const bmin=B[1], kmax=Math.max(...K); if(bmin-kmax<22) continue;                       // en koyu beyaz yer bir kez yanılabilir
+    // şekillerin kalın dış çizgisi: her şeklin ilk kenarının ortası (yakın çevresindeki en koyu nokta) koyu olmalı; 12'nin en az 10'u
+    const bw2=B[B.length>>1], esik=kmax+(bw2-kmax)*0.78, ry=Math.max(1,Math.round(Math.hypot(...[0,1].map(j=>akhUyg(kh,[105,148])[j]-akhUyg(kh,[106.5,148])[j]))));
+    let cizgi=0; for(let n2=1;n2<=12;n2++){ const pl=akhPoli(n2), [ux,uy]=akhUyg(kh,[(pl[0][0]+pl[1][0])/2,(pl[0][1]+pl[1][1])/2]); let mn=255;
+      for(let dy=-ry;dy<=ry;dy++) for(let dx=-ry;dx<=ry;dx++){ const t=ac(ux+dx,uy+dy); if(t<mn) mn=t; } if(mn<esik) cizgi++; }
+    if(cizgi<10) continue;
+    const puan=Amin+(bmin-kmax)*4; if(!en||puan>en.puan) en={puan,P,b:Math.sqrt((Amin+Amax)/2)}; }
+  if(!en) return null;
+  return {p:en.P.map(([px,py])=>[+((x0+(px+0.5)*f)/W).toFixed(6),+((y0+(py+0.5)*f)/W).toFixed(6)]),b:en.b*f}; }
+// bulunan işaretlerle hedefi kur: merkez kağıdın ortası, ölçek kağıdın boyu (29,7 cm); izleme işaretlerle yapılır (görüntü ilintisi yok)
+function akhKur(sonuc){ const L=S.lazer; L.tip="akilli"; L.akh={p:sonuc.p,t:Date.now()}; L.D=AKH.H/10; L.poly=null; L.ic=null; L.pcm=null; L.icm=null; L.ref=null; LZ.ref=null;
+  const d=akhD(); if(!d) return false; const r5=q=>[+q[0].toFixed(6),+q[1].toFixed(6)];
+  L.c=r5(akhUyg(d.k,AKH.O)); L.e=r5(akhUyg(d.k,[AKH.O[0],0]));
+  LZ.kay=[0,0]; LZ.roi=null; LZ.bg={}; LZ.iz="iz"; LZ.akhT=now(); LZ.zm=clamp(1/(lzK()*L.D*1.35),1,64); saveMeta(); return true; }
+// izleme sırasında işaretler biraz kaydıysa güncelle (kayıt yalnız belirgin kaymada; her karede yazılmaz)
+function akhGuncelle(sonuc){ const L=S.lazer, eski=L.akh&&L.akh.p; const fark=eski?Math.max(...sonuc.p.map((q,i)=>Math.hypot(q[0]-eski[i][0],q[1]-eski[i][1]))):1;
+  if(fark<0.0006){ LZ.iz="iz"; LZ.akhT=now(); return; }
+  const d0=L.akh; L.akh={p:sonuc.p,t:Date.now()}; const d=akhD(); if(!d){ L.akh=d0; return; }
+  const r5=q=>[+q[0].toFixed(6),+q[1].toFixed(6)]; L.c=r5(akhUyg(d.k,AKH.O)); L.e=r5(akhUyg(d.k,[AKH.O[0],0])); LZ.iz="iz"; LZ.akhT=now();
+  if(fark>0.004) LZ.roi=null; saveMeta(); }
+// arama bölgesi: son bulunan kağıdın çevresi (kağıdın 1,6 katı); yoksa bütün kare
+function akhBolge(){ const L=S.lazer, p=L.akh&&L.akh.p; if(!p||!LZ.W) return null; const W=LZ.W, xs=p.map(q=>q[0]*W), ys=p.map(q=>q[1]*W);
+  const xa=Math.min(...xs), xb=Math.max(...xs), ya=Math.min(...ys), yb=Math.max(...ys), mx=(xb-xa)*0.35+20, my=(yb-ya)*0.25+20;
+  return {x0:xa-mx,y0:ya-my,w:xb-xa+2*mx,h:yb-ya+2*my}; }
+// isabet adı (oturum, ses, kart)
+function akhAd(lz){ return lz.sekil?`${lz.sekil} · ${AKH.SEKIL[lz.sekil-1][0]}${lz.tam?" · tam merkez":""}`:"Karavana"; }
+// yazdırılacak hedef: A4, 150 dpi; PDF (rapordaki gibi tek sayfa)
+function akhPdfTuval(){ const c=document.createElement("canvas"), k=1240/AKH.W; c.width=1240; c.height=Math.round(AKH.H*k); const x=c.getContext("2d");
+  akhCiz(x,q=>[q[0]*k,q[1]*k],k); return c; }
+async function akhIndir(){ const c=akhPdfTuval(); return shareBlob(canvasToPdf(c),"Hisar Akilli Hedef A4.pdf","application/pdf"); }
 // hedef türü değişince eski tanıtma geçersiz (yuvarlak hedefte çap, şekilde boy ayrı tutulur)
-function lzTipSec(v){ const L=S.lazer, t=v==="sekil"?"sekil":"halka"; if((L.tip||"halka")===t) return;
-  if((L.tip||"halka")==="halka") L.Dh=L.D; else L.Hs=L.D;
-  L.tip=t; L.D=t==="sekil"?(L.Hs||75):(L.Dh||50); L.c=null; L.e=null; L.ref=null; LZ.ref=null; L.poly=null; L.ic=null; L.pcm=null; L.icm=null;
+function lzTipSec(v){ const L=S.lazer, t=v==="sekil"||v==="akilli"?v:"halka", t0=L.tip||"halka"; if(t0===t) return;
+  if(t0==="halka") L.Dh=L.D; else if(t0==="sekil") L.Hs=L.D;
+  L.tip=t; L.D=t==="sekil"?(L.Hs||75):t==="akilli"?AKH.H/10:(L.Dh||50); L.c=null; L.e=null; L.ref=null; LZ.ref=null; L.poly=null; L.ic=null; L.pcm=null; L.icm=null; L.akh=null;
   LZ.adim=null; LZ.tan={}; LZ.roi=null; saveMeta(); }
 // lazer kaynağı: sensöre takılı, silahta (kendi anahtarı), lazer eğitim fişeği (namluda; iğne vurunca bir an yanar, namlu ekseninden çıkar)
 function lzKaynakSec(v){ const L=S.lazer; L.kaynak=v==="sensor"||v==="fisek"?v:"silah"; L.renk=L.kaynak==="silah"?"yesil":"kirmizi"; LZ.bg={}; saveMeta(); lzSensorYenile(); }
 function lzSifirGerekmez(){ return S.lazer.kaynak==="fisek"; }
 // sıfırlarken nişan alınacak nokta (hedef düzleminde cm, merkeze göre): yuvarlakta merkez; şekilde iç bölgenin ortası, yoksa şeklin ortası
-function lzNisan(){ const L=S.lazer; return L.tip==="sekil"&&L.icm&&L.icm.length>=3?poliMerkez(L.icm):[0,0]; }
-function lzNisanYeri(){ const L=S.lazer; return L.tip!=="sekil"?"hedefin tam merkezine":L.icm&&L.icm.length>=3?"iç bölgenin ortasına (önizlemede sarı artı)":"hedefin ortasına (önizlemede sarı artı)"; }
+function lzNisan(){ const L=S.lazer; if(L.tip==="akilli"){ const c=akhMerkez(5); return [(c[0]-AKH.O[0])/10,-(c[1]-AKH.O[1])/10]; } return L.tip==="sekil"&&L.icm&&L.icm.length>=3?poliMerkez(L.icm):[0,0]; }
+function lzNisanYeri(){ const L=S.lazer; return L.tip==="akilli"?"5 numaralı şeklin ortasına":L.tip!=="sekil"?"hedefin tam merkezine":L.icm&&L.icm.length>=3?"iç bölgenin ortasına (önizlemede sarı artı)":"hedefin ortasına (önizlemede sarı artı)"; }
 // tanıtma sırasındaki not ve şekil düğmeleri (Lazer sayfası "lz…", Kamera ekranı "km…")
-function lzAdimNot(){ const n=LZ.adim==="sekil"?(LZ.tan.pts||[]).length:LZ.adim==="ic"?(LZ.tan.ic||[]).length:-1;
+function lzAdimNot(){ if(LZ.adim==="akilli") return LZ_ADIM.akilli+(LZ.akhAra&&now()-LZ.akhAra>8000?" Bulunamıyorsa telefonu yaklaştır ya da telefoto kamerayı seç; ışık kağıda düzgün vursun.":""); const n=LZ.adim==="sekil"?(LZ.tan.pts||[]).length:LZ.adim==="ic"?(LZ.tan.ic||[]).length:-1;
   return LZ_ADIM[LZ.adim]+(n>=0?` (${n} nokta)`:""); }
 function lzSekilDugmeler(p){ if(LZ.adim!=="sekil"&&LZ.adim!=="ic") return "";
   return `<div class="btn-row km-sekil"><button class="btn" id="${p}Geri">Son noktayı sil</button><button class="btn primary" id="${p}Bitir">${LZ.adim==="ic"?"İç bölgeyi bitir":"Çerçeveyi bitir"}</button>${LZ.adim==="ic"?`<button class="btn" id="${p}Atla">Atla</button>`:""}</div>`; }
 function lzK(){ const L=S.lazer; return Math.hypot(L.e[0]-L.c[0],L.e[1]-L.c[1])/(L.D/2); }        // kare genişliği birimi / cm
 function lzC(){ const c=S.lazer.c; return [c[0]+LZ.kay[0],c[1]+LZ.kay[1]]; }                         // hedef merkezi (izlenen kayma dahil)
-function lzCm(d,sifirli){ const L=S.lazer,k=lzK(),c=lzC(),z=sifirli&&L.z&&L.kaynak!=="fisek"?L.z:[0,0]; return [(d.x-c[0])/k-z[0],-(d.y-c[1])/k-z[1]]; }
+function lzCm(d,sifirli){ const L=S.lazer,z=sifirli&&L.z&&L.kaynak!=="fisek"?L.z:[0,0];
+  if(L.tip==="akilli"){ const D=akhD(); if(D){ const m=akhUyg(D.g,[d.x,d.y]); return [(m[0]-AKH.O[0])/10-z[0],-(m[1]-AKH.O[1])/10-z[1]]; } }
+  const k=lzK(),c=lzC(); return [(d.x-c[0])/k-z[0],-(d.y-c[1])/k-z[1]]; }
 function lzAc(){
   if(LZ.stream&&LZ.stream.active) return Promise.resolve(true);
   if(!LZ.acil) LZ.acil=lzAc2().finally(()=>{ LZ.acil=null; });          // aynı anda gelen açma istekleri tek açılış bekler
@@ -3890,9 +4044,15 @@ function lzKare(ts){
   if(W!==LZ.W||H!==LZ.H){ LZ.W=W; LZ.H=H; LZ.bg={}; LZ.roi=null; }
   if(!LZ.fpsT) LZ.fpsT=ts; LZ.fpsN++; if(ts-LZ.fpsT>=1000){ LZ.fps=LZ.fpsN*1000/(ts-LZ.fpsT); LZ.fpsN=0; LZ.fpsT=ts; }
   if(!LZ.cv){ LZ.cv=document.createElement("canvas"); LZ.cx=LZ.cv.getContext("2d",{willReadFrequently:true}); }
-  const hz=lzHazir(); let d=null;
+  const hz=lzHazir(), akl=S.lazer.tip==="akilli"; let d=null;
+  if(LZ.adim==="akilli"&&ts-LZ.izT>300){ LZ.izT=ts; const r=akhBul(v,null); if(r&&akhKur(r)){ LZ.adim=null; LZ.tan={}; if(LZ.akhBulundu) LZ.akhBulundu(); } }   // akıllı hedef aranıyor
   if(hz){
-    if(LZ.refAl){ LZ.refAl=false; lzRefAl(v); }
+    // işaretlerle izleme: kağıdın çevresinde tek ölçekte (birkaç ms; lazer parlaması kaçmasın); 3 sn bulunamazsa 2 sn'de bir bütün kare
+    // (oturumda 2,5 sn'de bir: atışın kareleri kaçmasın)
+    if(akl){ if(LZ.adim!=="akilli"&&ts-LZ.izT>(cur.run&&cur.run.active?2500:700)&&!(LZ.son&&ts-LZ.son.t<400)){ LZ.izT=ts; const kayip=now()-(LZ.akhT||0)>3000;
+        const r=kayip&&ts-(LZ.akhTam||0)>2000?(LZ.akhTam=ts,akhBul(v,null)):akhBul(v,akhBolge(),true);
+        if(r) akhGuncelle(r); else if(kayip) LZ.iz="kayip"; } }
+    else if(LZ.refAl){ LZ.refAl=false; lzRefAl(v); }
     else if(LZ.ref&&!LZ.ref.duz&&ts-LZ.izT>500&&!(LZ.son&&ts-LZ.son.t<400)){ LZ.izT=ts; lzIzle(v); }
     const L=S.lazer, c=lzC(), r=Math.max(60,Math.min(600,Math.round(lzK()*W*L.D*0.75))), px=c[0]*W, py=c[1]*W; let R=LZ.roi;
     if(!R||R.r!==r||Math.abs(R.px-px)>r/4||Math.abs(R.py-py)>r/4){ const x0=clamp(Math.round(px-r),0,W-2), y0=clamp(Math.round(py-r),0,H-2);
@@ -3902,7 +4062,7 @@ function lzKare(ts){
   LZ.n++;
   LZ.kare.push({t:ts,d}); while(LZ.kare.length&&ts-LZ.kare[0].t>6000) LZ.kare.shift();
   if(d) LZ.son={t:ts,d};
-  if(LZ.iz==="kayip"&&cur.run&&cur.run.active&&S.lazer.on&&now()-LZ.kayipT>30000){ LZ.kayipT=now(); toast("Kamerayla puan: hedef kamerada bulunamıyor (telefon kıpırdadı mı?). Sensör › Lazer'den hedefi yeniden tanıt.",7000); }
+  if(LZ.iz==="kayip"&&cur.run&&cur.run.active&&S.lazer.on&&now()-LZ.kayipT>30000){ LZ.kayipT=now(); toast(S.lazer.tip==="akilli"?"Kamerayla puan: akıllı hedefin köşe işaretleri görülmüyor. Kağıt görüntüde mi, önü kapalı mı?":"Kamerayla puan: hedef kamerada bulunamıyor (telefon kıpırdadı mı?). Sensör › Lazer'den hedefi yeniden tanıt.",7000); }
   if(LZ.onizle){ if(lzOnizleGorunur()) LZ.onizle(v,d);                                          // sayfa ya da ekran kapanınca gövdesi DOM'da kalabilir
     else { LZ.onizle=null; LZ.adim=null; LZ.tan={}; if(LZ.sifir) lzSifirBitir(); if(!(cur.run&&cur.run.active)) lzKapat(); } } }   // sayfadan çıkınca sıfırlama da biter
 // yeşil ve yeni yanmış nokta: pikselin yeşilliği (G − en büyük(R,B)) arka plandakinden artmalı ve kendisi yeşil olmalı.
@@ -3977,6 +4137,8 @@ function lzAtis(s,m,q){
     if(Math.hypot(pf[0]-p[0],pf[1]-p[1])<2*(s.lzR||0.1)){ p=pf; o=of; } }                 // iz ile lazer çelişirse yalnız lazer
   const r={gor:true,p:[+p[0].toFixed(5),+p[1].toFixed(5)],o:o&&[+o[0].toFixed(5),+o[1].toFixed(5)],n:ks.length,halka:hdYon(p,s.lzR||hdRing(s)).ring,dt:Math.round(en.t-tb)};
   if(s.lzTip==="sekil"){ const cm=[Math.tan(p[0]*RAD)*dm,Math.tan(p[1]*RAD)*dm]; r.halka=null; r.isabet=poliIc(cm,s.lzPoly); r.ic=!!(r.isabet&&s.lzIc&&poliIc(cm,s.lzIc)); }
+  if(s.lzTip==="akilli"){ const cm=[Math.tan(p[0]*RAD)*dm,Math.tan(p[1]*RAD)*dm], h=akhVurus([AKH.O[0]+cm[0]*10,AKH.O[1]-cm[1]*10]);    // kağıtta hangi şekil
+    r.halka=null; r.sekil=h.n; r.tam=h.tam; r.isabet=!!h.n; r.ic=h.tam; }
   return r; }
 // Sensöre takılı lazer (Grove girişi, ör. M5Stack Laser TX): sensör yazılımı 7 lazeri 1 kHz darbe eşiği geçilince ~1 ms içinde yakar.
 // kip 0 kapalı, 1 tetik düşünce (kuru tetik), 2 oturum boyunca (gerçek atışta tepme noktayı kaydırmadan önceki kareler için), 3 dene.
@@ -4034,6 +4196,7 @@ function lzOturum(s){
   if(!(L.on&&lzHazir())) return;
   s.lzR=Math.atan((L.D/20)/((s.dist||25)*100))*DEG; s.lzD=L.D; LZ.kayipT=0; if(!s.lzKyn) s.lzKyn=L.kaynak==="fisek"?"fisek":"silah";      // bir halka genişliği (derece): hedefin yarıçapının (şekilde boyunun yarısının) onda biri
   if(L.tip==="sekil"){ s.lzTip="sekil"; s.lzPoly=L.pcm; s.lzIc=L.icm||null; }
+  if(L.tip==="akilli") s.lzTip="akilli";
   if(L.kaynak==="fisek") {}                                                      // fişek namlu ekseninden çıkar: sıfırlama gerekmez
   else if(!L.z) toast("Kamerayla puan: lazer henüz sıfırlanmadı (Kamera › 4 · Sıfırlama).",6000);
   else if(L.zD&&L.zD!==s.dist) toast(`Lazer ${L.zD} m'de sıfırlandı, şimdi ${s.dist} m: yeniden sıfırla.`,6000);
@@ -4088,11 +4251,11 @@ function pgLazer(){ const L=S.lazer, hz=lzHazir(), sn=L.kaynak==="sensor";
     <div class="field"><label for="lzCam">Kamera</label><select id="lzCam"><option value="">Arka kamera</option></select></div>
     <button class="btn" id="lzKam">${LZ.stream?"Kamerayı kapat":"Kamerayı aç"}</button>`:`<p class="note">İsteğe bağlı. Kapalıyken lazer yine yanar; noktayı sen görürsün.</p>`}</div>
   ${L.on?`<div class="card"><h2>1 · Hedefi tanıt</h2>
-    <div class="field"><label for="lzTip">Hedef türü</label><select id="lzTip"><option value="halka" ${L.tip!=="sekil"?"selected":""}>Halkalı yuvarlak hedef</option><option value="sekil" ${L.tip==="sekil"?"selected":""}>Silüet ya da başka şekil (noktalarla çerçevele)</option></select></div>
-    <p class="note">Telefonu tripoda koy, kamerayı hedefe çevir; hedef küçük görünüyorsa kamera listesinden telefoto (2×, 3×, 5×) kamerayı seç. ${L.tip==="sekil"?"Sonra görüntüde hedefe dokun ve hedefin kenarı boyunca sırayla noktalar koy; noktaların arası hedef alanı olur. İstersen içine bir iç bölge (ör. göğüs) de çiz.":"Sonra görüntüye üç kez dokun: hedefe, hedefin merkezine, hedefin dış kenarına."}</p>
-    <div class="field"><label for="lzD">${L.tip==="sekil"?"Hedefin boyu (cm, en üstten en alta)":"Hedefin çapı (cm, en dış halka)"}</label><input id="lzD" type="number" inputmode="decimal" min="5" max="300" step="1" value="${fx(L.D,0)}"></div>
-    <button class="btn${LZ.adim?"":" primary"}" id="lzTan">${LZ.adim?"Tanıtmayı bırak":hz?"Hedefi yeniden tanıt":"Hedefi tanıtmaya başla"}</button>
-    <p class="note" id="lzTanN">${LZ.adim?lzAdimNot():hz?(L.tip==="sekil"?`Hedef çerçevelendi (${L.poly.length} nokta${L.ic?", iç bölge":""}, boy ${fx(L.D,0)} cm).`:`Hedef tanıtıldı (çap ${fx(L.D,0)} cm).`)+" Telefon biraz kıpırdarsa uygulama hedefi izler; çok oynarsa yeniden tanıt.":"Hedef tanıtılmadı."}</p></div>
+    <div class="field"><label for="lzTip">Hedef türü</label><select id="lzTip"><option value="akilli" ${L.tip==="akilli"?"selected":""}>Hisar Akıllı Hedef (yazdırılır, kendisi bulunur)</option><option value="halka" ${L.tip!=="sekil"&&L.tip!=="akilli"?"selected":""}>Halkalı yuvarlak hedef</option><option value="sekil" ${L.tip==="sekil"?"selected":""}>Silüet ya da başka şekil (noktalarla çerçevele)</option></select></div>
+    <p class="note">Telefonu tripoda koy, kamerayı hedefe çevir; hedef küçük görünüyorsa kamera listesinden telefoto (2×, 3×, 5×) kamerayı seç. ${L.tip==="akilli"?"Hisar Akıllı Hedef'i indirip A4'e bas (Gerçek boyut / %100), duvara düz as; “Hedefi bul”a basınca kamera köşelerdeki 4 işaretten kendisi bulur.":L.tip==="sekil"?"Sonra görüntüde hedefe dokun ve hedefin kenarı boyunca sırayla noktalar koy; noktaların arası hedef alanı olur. İstersen içine bir iç bölge (ör. göğüs) de çiz.":"Sonra görüntüye üç kez dokun: hedefe, hedefin merkezine, hedefin dış kenarına."}</p>
+    ${L.tip==="akilli"?`<button class="btn" id="lzPdf">Hedefi indir (A4 PDF)</button>`:`<div class="field"><label for="lzD">${L.tip==="sekil"?"Hedefin boyu (cm, en üstten en alta)":"Hedefin çapı (cm, en dış halka)"}</label><input id="lzD" type="number" inputmode="decimal" min="5" max="300" step="1" value="${fx(L.D,0)}"></div>`}
+    <button class="btn${LZ.adim?"":" primary"}" id="lzTan">${L.tip==="akilli"?(LZ.adim?"Aramayı bırak":hz?"Hedefi yeniden bul":"Hedefi bul"):LZ.adim?"Tanıtmayı bırak":hz?"Hedefi yeniden tanıt":"Hedefi tanıtmaya başla"}</button>
+    <p class="note" id="lzTanN">${LZ.adim?lzAdimNot():hz?(L.tip==="akilli"?"Hisar Akıllı Hedef bulundu":L.tip==="sekil"?`Hedef çerçevelendi (${L.poly.length} nokta${L.ic?", iç bölge":""}, boy ${fx(L.D,0)} cm).`:`Hedef tanıtıldı (çap ${fx(L.D,0)} cm).`)+" Telefon biraz kıpırdarsa uygulama hedefi izler; çok oynarsa yeniden tanıt.":"Hedef tanıtılmadı."}</p></div>
   <div class="card"><h2>2 · Lazeri sıfırla</h2>
     ${lzSifirGerekmez()?`<p class="note">Lazer eğitim fişeği namlu ekseninden çıkar: sıfırlama gerekmez.</p>`:""}
     <p class="note">Lazer nişangahla aynı yere bakmaz; aradaki farkı uygulama düzeltir. Sensör bağlıyken nişangahla ${lzNisanYeri()} nişan al ve tetiği 3 kez düşür.</p>
@@ -4128,18 +4291,21 @@ function lzKameraBagla(p,yenile){
   bag("Kam","onclick",async()=>{ if(LZ.stream){ lzKapat(); LZ.adim=null; LZ.tan={}; yenile(); return; } const ok=await lzAc(); if(!ok) toast(LZ.hata,7000); yenile(); });
   bag("Tan","onclick",async()=>{ if(LZ.adim){ LZ.adim=null; LZ.tan={}; yenile(); return; }
     if(!LZ.stream&&!await lzAc()){ toast(LZ.hata,7000); return; }
+    if(L.tip==="akilli"){ LZ.adim="akilli"; LZ.akhAra=now(); LZ.tan={}; LZ.zm=1; LZ.izT=0; yenile(); return; }
     LZ.adim="kaba"; LZ.tan={}; LZ.zm=1; yenile(); });
+  bag("Pdf","onclick",async()=>{ try{ await akhIndir(); }catch(e){ toast("Hedef indirilemedi: "+(e&&e.message||e)); } });
+  LZ.akhBulundu=()=>{ toast(L.z||L.kaynak==="fisek"?"Hisar Akıllı Hedef bulundu.":"Hisar Akıllı Hedef bulundu. Şimdi lazeri sıfırla (5 numaralı şeklin ortasına nişan al).",6000); if(document.body.contains(cv)) yenile(); };
   bag("Sif","onclick",()=>{ if(LZ.sifir){ lzSifirBitir(); toast("Sıfırlama bırakıldı."); return; } lzSifirBasla(); });
   bag("ZmA","onclick",()=>{ LZ.zm=Math.min(64,LZ.zm*2); });
   bag("ZmE","onclick",()=>{ LZ.zm=Math.max(1,LZ.zm/2); });
   const sel=$p("Cam");
   if(sel&&navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices) navigator.mediaDevices.enumerateDevices().then(ds=>{ const vs=ds.filter(d=>d.kind==="videoinput"&&d.deviceId);
     if(vs.length&&document.body.contains(sel)) sel.innerHTML=`<option value="">Arka kamera</option>`+vs.map((d,i)=>`<option value="${esc(d.deviceId)}" ${d.deviceId===L.cam?"selected":""}>${esc(d.label||("Kamera "+(i+1)))}</option>`).join(""); }).catch(()=>{});
-  if(sel) sel.onchange=async e=>{ L.cam=e.target.value; if(lzHazir()){ L.c=null; L.e=null; L.ref=null; LZ.ref=null; toast("Kamera değişti: hedefi yeniden tanıt.",5000); } saveMeta(); lzKapat(); const ok=await lzAc(); if(!ok) toast(LZ.hata,7000); yenile(); };
+  if(sel) sel.onchange=async e=>{ L.cam=e.target.value; if(lzHazir()){ L.c=null; L.e=null; L.ref=null; LZ.ref=null; L.akh=null; toast("Kamera değişti: hedefi yeniden tanıt.",5000); } saveMeta(); lzKapat(); const ok=await lzAc(); if(!ok) toast(LZ.hata,7000); yenile(); };
   // gösterilen bölge (kare genişliği biriminde): tanıtırken dokunulan yer, sonra hedef
-  const gorHesap=()=>{ const ar=LZ.H/LZ.W, c=LZ.adim==="kaba"?null:LZ.adim?(LZ.tan.c||LZ.tan.k):lzHazir()?lzC():null, w=1/LZ.zm, h=w*ar, m=c||[0.5,ar/2];
+  const gorHesap=()=>{ const ar=LZ.H/LZ.W, c=LZ.adim==="kaba"||LZ.adim==="akilli"?null:LZ.adim?(LZ.tan.c||LZ.tan.k):lzHazir()?lzC():null, w=1/LZ.zm, h=w*ar, m=c||[0.5,ar/2];
     return {x:clamp(m[0]-w/2,0,1-w),y:clamp(m[1]-h/2,0,Math.max(0,ar-h)),w,h}; };
-  cv.onclick=e=>{ if(!LZ.adim||!LZ.W||!LZ.gor) return; const b=cv.getBoundingClientRect(), g=LZ.gor, p=[g.x+(e.clientX-b.left)/b.width*g.w, g.y+(e.clientY-b.top)/b.height*g.h];
+  cv.onclick=e=>{ if(!LZ.adim||LZ.adim==="akilli"||!LZ.W||!LZ.gor) return; const b=cv.getBoundingClientRect(), g=LZ.gor, p=[g.x+(e.clientX-b.left)/b.width*g.w, g.y+(e.clientY-b.top)/b.height*g.h];
     if(LZ.adim==="kaba"&&L.tip==="sekil"){ LZ.tan.k=p; LZ.tan.pts=[]; LZ.zm=Math.max(LZ.zm,2); LZ.adim="sekil"; }
     else if(LZ.adim==="sekil"){ LZ.tan.pts.push(p); }
     else if(LZ.adim==="ic"){ if(!poliIc(p,LZ.tan.pts)){ toast("İç bölge hedefin içinde olmalı."); return; } LZ.tan.ic.push(p); }
@@ -4162,13 +4328,17 @@ function lzKameraBagla(p,yenile){
       a.forEach((q,i)=>{ const [x,y]=P(q); i?cx.lineTo(x,y):cx.moveTo(x,y); }); if(kapa) cx.closePath(); cx.stroke(); a.forEach(q=>{ const [x,y]=P(q); cx.fillRect(x-3,y-3,6,6); }); };
     if(LZ.adim==="sekil"||LZ.adim==="ic"){ poli(LZ.tan.pts,LZ.adim==="ic","#ffcc00"); if(LZ.adim==="ic") poli(LZ.tan.ic,false,"#ff7a00"); }
     else if(LZ.adim){ if(LZ.tan.c) arti(LZ.tan.c); }
+    else if(hz&&L.tip==="akilli"){ const D=akhD(); if(D){ const m=q=>akhUyg(D.k,q);
+        for(let n=1;n<=12;n++) poli(akhPoli(n).map(m),true,n===5?"#ffcc00":"rgba(255,204,0,.55)");
+        cx.strokeStyle="#00e0ff"; cx.lineWidth=2; for(const q of L.akh.p){ const [x,y]=P(q); cx.strokeRect(x-7,y-7,14,14); }
+        const a=lzNisan(), c=m(AKH.O), k=lzK(); cx.strokeStyle="#ffcc00"; cx.lineWidth=LZ.sifir?3:2; arti([c[0]+a[0]*k,c[1]-a[1]*k]); } }
     else if(hz&&L.tip==="sekil"){ const ky=q=>[q[0]+LZ.kay[0],q[1]+LZ.kay[1]], c=lzC(), k=lzK(), a=lzNisan(); poli(L.poly.map(ky),true,"#ffcc00"); if(L.ic) poli(L.ic.map(ky),true,"#ff7a00");
       cx.strokeStyle="#ffcc00"; cx.lineWidth=LZ.sifir?3:2; arti([c[0]+a[0]*k,c[1]-a[1]*k]); }
     else if(hz){ const c=lzC(), [x,y]=P(c); arti(c); cx.beginPath(); cx.arc(x,y,lzK()*L.D/2/g.w*cv.width,0,Math.PI*2); cx.stroke(); }
     const so=LZ.son, gorunur=so&&now()-so.t<1500;
     if(gorunur){ const [x,y]=P([so.d.x,so.d.y]); cx.strokeStyle="#00ff66"; cx.lineWidth=3; cx.beginPath(); cx.arc(x,y,10,0,Math.PI*2); cx.stroke(); }
     const n=$p("Durum");
-    if(n) n.textContent=LZ.hata||[`Kamera ${W}×${H}`,`${Math.round(LZ.fps)} kare/sn`,hz&&LZ.ref&&!LZ.adim?(LZ.iz==="kayip"?"hedef görüntüde bulunamıyor: yeniden tanıt":LZ.ref.duz?"hedef izlenemiyor (görüntü desensiz)":"hedef izleniyor"):"",
+    if(n) n.textContent=LZ.hata||[`Kamera ${W}×${H}`,`${Math.round(LZ.fps)} kare/sn`,hz&&L.tip==="akilli"&&!LZ.adim?(LZ.iz==="kayip"?"köşe işaretleri görülmüyor: kağıt görüntüde mi?":"hedef işaretlerle izleniyor"):hz&&LZ.ref&&!LZ.adim?(LZ.iz==="kayip"?"hedef görüntüde bulunamıyor: yeniden tanıt":LZ.ref.duz?"hedef izlenemiyor (görüntü desensiz)":"hedef izleniyor"):"",
       gorunur?`lazer noktası görülüyor (güç ${so.d.s})`:"",LZ.adim?lzAdimNot():""].filter(Boolean).join(" · "); };
   if(hz0&&!LZ.adim) LZ.zm=clamp(1/(lzK()*L.D*2.4),1,64);
   if(hz0||LZ.stream||LZ.adim) lzAc().then(ok=>{ const kb=$p("Kam"); if(kb) kb.textContent=LZ.stream?"Kamerayı kapat":"Kamerayı aç";
@@ -5293,7 +5463,7 @@ function openFromHash(){
 window.addEventListener("hashchange",openFromHash);
 
 /* --- test kancası */
-window.__hisar={raporDegerlendirme,zamanSay,gozlemMetin,oneriAl,renderHome,renderMerkez,zamanHtml,zamanDagilim,renderGrafik,olcumUyari,olcumNotlari,toastSon:()=>(toast.son||[]).slice(),toastSil:()=>{toast.son=[];},get ble(){return ble;},trigClear,sistematik,hedefMetin,TESHIS_V,dinamik,tetikSinif,oturumGozlem,teshisKanit,nisanNoktasi,encTrace,decTrace,TMAP_P,TMAP_R,SAAT_C,SENS_TABAN,get h360(){return h360;},h360Giris,h360Cikis,h360Gonder,h360Ozet,h360Kuyruk,h360Alias,h360Adlar,wizardAxis,applyCfg,wizardSensor,startGuard,mountPrompt,get S(){return S;},proc,get sim(){return sim;},get cur(){return cur;},get sessions(){return sessions;},parseBle,selectSource,openDrill,openReview,startRun,stopRun,showView,setSub,returnToSensor,sensorPaired,isDemoSess,sensorTone,get source(){return source;},raw,rawCsv,openRawExport,micState,micStatusText,decSnd,
+window.__hisar={canvasToPdf,openSetPage,closePages,AKH,akhCiz,akhHom,akhUyg,akhBul,akhVurus,akhMerkez,akhPoli,akhPdfTuval,akhD,raporDegerlendirme,zamanSay,gozlemMetin,oneriAl,renderHome,renderMerkez,zamanHtml,zamanDagilim,renderGrafik,olcumUyari,olcumNotlari,toastSon:()=>(toast.son||[]).slice(),toastSil:()=>{toast.son=[];},get ble(){return ble;},trigClear,sistematik,hedefMetin,TESHIS_V,dinamik,tetikSinif,oturumGozlem,teshisKanit,nisanNoktasi,encTrace,decTrace,TMAP_P,TMAP_R,SAAT_C,SENS_TABAN,get h360(){return h360;},h360Giris,h360Cikis,h360Gonder,h360Ozet,h360Kuyruk,h360Alias,h360Adlar,wizardAxis,applyCfg,wizardSensor,startGuard,mountPrompt,get S(){return S;},proc,get sim(){return sim;},get cur(){return cur;},get sessions(){return sessions;},parseBle,selectSource,openDrill,openReview,startRun,stopRun,showView,setSub,returnToSensor,sensorPaired,isDemoSess,sensorTone,get source(){return source;},raw,rawCsv,openRawExport,micState,micStatusText,decSnd,
   feedPhone:(acc,rot)=>{if(phoneH)phoneH({accelerationIncludingGravity:{x:acc[0],y:acc[1],z:acc[2]},rotationRate:{alpha:rot[2],beta:rot[0],gamma:rot[1]}});},
   ble, CAUSES, DR, diagnose, verdict, scaleFor, hourOf, openSettings, renderSettings, get setPage(){return setPage;}, updateLinkUi, bleWatch,
   sensorDisconnect, connectNow, autoConnect, lossPct, startSensor, decJerk, stopSources, flash, shareSession:(id,kind)=>shareSession(sessions.find(x=>x.id===id)||cur.sess,kind), buildReport:(s)=>buildReport(s||cur.sess),

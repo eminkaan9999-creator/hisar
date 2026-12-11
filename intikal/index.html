@@ -234,6 +234,46 @@ body.gg .box b{text-shadow:0 0 8px rgba(255,90,90,.5)}
 body.gg .altlik button.on{background:#ff5a5a;color:#1a0505;box-shadow:0 0 10px rgba(255,90,90,.6)}
 body.gg header h1::before{background:#ff5a5a;box-shadow:0 0 8px #ff5a5a}
 body.gg .box .ilerle i{background:#ff5a5a;box-shadow:0 0 6px #ff5a5a}
+
+/* harita her zaman geniş kalsın, panel sığmazsa kaysın */
+header,#hat{flex:none}
+#mapw{flex:1 1 auto;min-height:38vh}
+body.komutan #mapw{min-height:52vh}
+#panel{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-top:8px}
+#hBirlik{display:none}
+header{padding-bottom:6px}
+.grid{margin:8px 0}
+.box{min-height:0;padding:6px 4px}
+.box svg.gs{width:44%;max-width:64px;top:4px}
+.box.gk,.grid .box:first-child{padding-top:30px}
+.grid .box:first-child::before{font-size:17px;top:6px}
+.box.gk,.grid .box:first-child{padding-top:26px}.box span{font-size:9px}
+.box b{font-size:17px}
+.hava{padding:6px 10px;font-size:12px;margin-bottom:8px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}.hava::-webkit-scrollbar{display:none}.hava b{font-size:13px}
+.nokBtn{padding:6px 8px 6px 12px;margin-bottom:6px}.nokBtn strong{font-size:15px}.nokBtn em{padding:8px 12px}
+.btns button,.mbtn{min-height:44px;padding:10px 6px}
+#durum{font-size:15px}#alt{font-size:12px}
+
+/* ---- sade düzen ---- */
+[hidden]{display:none!important}
+html,body,#app{height:100dvh}
+header .logo{display:none}
+header{padding-top:calc(env(safe-area-inset-top) + 4px);padding-bottom:6px}
+header h1{font-size:14px}header .s.ad{white-space:nowrap;font-size:9.5px}
+.seg button{padding:6px 10px;font-size:13px}
+#hatDur b{display:none}#hatDur b:first-of-type,#hatDur b:last-of-type{display:block}
+.grid .box:first-child::before{display:none}
+.grid .box:first-child{padding-top:10px}.grid .box:first-child b{margin-top:16px}
+.box.gk{padding-top:24px}.box svg.gs{width:40%;max-width:54px}
+.hava{background:none;border:0;padding:0 2px;margin:0 0 8px;color:#9fb3d4;font-size:12px}
+.hava b{color:#fff}
+.status .dot{display:none}
+#panel{padding:8px 12px calc(env(safe-area-inset-bottom) + 8px)}
+.btns{gap:6px}
+#bIzle,#bMenu{flex:0 0 48px!important;padding:0!important}
+.btns button span{white-space:nowrap}#bStart,#bNot{font-size:14px}
+#bIzle span{display:none}
+body.komutan #bIzle{flex:0 0 auto!important;padding:0 14px!important}body.komutan #bIzle span{display:inline}
 </style>
 </head>
 <body>
@@ -261,11 +301,8 @@ body.gg .box .ilerle i{background:#ff5a5a;box-shadow:0 0 6px #ff5a5a}
     <button id="bBildirim" class="bildBtn" hidden><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Bildirimleri Aç</span></button>
     <div class="btns">
       <button id="bStart"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg><span>İntikali Başlat</span></button>
-      <button id="bIzle"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg><span>Uzaktan İzle</span></button>
-    </div>
-    <div class="btns" style="margin-top:8px">
       <button id="bNot"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12h8M9 16h8M9 8h4" stroke="currentColor" stroke-width="2"/></svg><span>Bilgi Notu</span><i></i></button>
-      <button id="bMenu">•••</button>
+      <button id="bIzle"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg><span>Uzaktan İzle</span></button><button id="bMenu">•••</button>
     </div>
     <div id="more">
       <label><input type="checkbox" id="simOn"> Deneme modu (konum yerine kaydırıcı)</label>
@@ -732,7 +769,7 @@ function pushVar(){return 'serviceWorker' in navigator&&'PushManager' in window&
 async function pushGonder(metin,keep){const k=await pushKimlik();if(!k)return;
   try{await fetch(SB+'/functions/v1/bildir',{method:'POST',keepalive:!!keep,headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({kanal:k.kanal,jeton:k.jeton,baslik:'HİSAR İntikal Takip',metin})})}catch(e){}}
 function bildirimDugme(){const b=$('bBildirim');
-  if(!CFG||!CFG.c||watchId!=null){b.hidden=true;return}
+  if(!CFG||!CFG.c||watchId!=null||$('bStart').classList.contains('stop')){b.hidden=true;return}
   if(!pushVar()){b.hidden=!/iPhone|iPad/.test(navigator.userAgent);b.querySelector('span').textContent='Bildirim için önce ana ekrana ekleyin';b.classList.remove('acik');return}
   b.hidden=false;const ok=Notification.permission==='granted'&&store.get('it_push')===CFG.c.t;
   b.classList.toggle('acik',ok);b.querySelector('span').textContent=ok?'Bildirimler açık':'Bildirimleri Aç';}
@@ -862,7 +899,7 @@ setInterval(ggUygula,5*60000);setTimeout(ggUygula,1200);
   adim.forEach(([t,y],i)=>setTimeout(()=>{$('acSat').textContent=t;$('acCub').style.width=y+'%';if(y===100)$('acSat').classList.add('ok')},i*380));
   setTimeout(()=>{a.classList.add('git');setTimeout(()=>a.remove(),700)},adim.length*380+450)})();
 
-function izlemeDurdur(){document.body.classList.remove('komutan');$('kmt').hidden=true;$('bStart').after($('bIzle'));if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').querySelector('span').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
+function izlemeDurdur(){document.body.classList.remove('komutan');$('kmt').hidden=true;$('bMenu').before($('bIzle'));if(CS.es){CS.es.close();CS.es=null}CS.izle=false;store.set('it_izle',0);$('bIzle').querySelector('span').textContent='Uzaktan İzle';$('bIzle').classList.remove('on');if(watchId==null)$('gps').className='dot'}
 // ---- Hava ve yol durumu (Open-Meteo, anahtarsız) ----
 const WMO={0:'Açık',1:'Az bulutlu',2:'Parçalı bulutlu',3:'Kapalı',45:'Sisli',48:'Kırağılı sis',51:'Hafif çisenti',53:'Çisenti',55:'Yoğun çisenti',56:'Donan çisenti',57:'Donan çisenti',61:'Hafif yağmurlu',63:'Yağmurlu',65:'Kuvvetli yağmurlu',66:'Donan yağmur',67:'Donan yağmur',71:'Hafif karlı',73:'Karlı',75:'Yoğun karlı',77:'Kar taneli',80:'Hafif sağanak',81:'Sağanak',82:'Kuvvetli sağanak',85:'Kar sağanağı',86:'Yoğun kar sağanağı',95:'Gök gürültülü fırtına',96:'Dolulu fırtına',99:'Dolulu fırtına'};
 let HAVA=null,havaT=0;
@@ -889,7 +926,7 @@ async function havaGetir(zorla){
   }catch(e){if(!HAVA)$('hava').textContent='Hava durumu alınamadı';havaT=Date.now()-8*60000}
 }
 function havaCiz(){if(!HAVA)return;const h=HAVA.l[0],yd=yolDurumu(h);
-  $('hava').innerHTML='<b>'+esc(WMO[h.c]||'–')+' '+Math.round(h.t)+'°C</b> · Yağış: '+(h.y>0?h.y.toFixed(1)+' mm':'yok')+' · Görüş: '+esc(gorusYaz(h.g))+'<br>Yol: '+(yd==='Normal'?'Normal':'<span class="uy">'+esc(yd)+'</span>')+(HAVA.l[1]?' · '+esc(HAVA.l[1].ad)+': '+esc(WMO[HAVA.l[1].c]||'–')+' '+Math.round(HAVA.l[1].t)+'°C':'')}
+  $('hava').innerHTML='<b>'+esc(WMO[h.c]||'–')+' '+Math.round(h.t)+'°C</b> · Yağış: '+(h.y>0?h.y.toFixed(1)+' mm':'yok')+' · Görüş: '+esc(gorusYaz(h.g))+' · Yol: '+(yd==='Normal'?'Normal':'<span class="uy">'+esc(yd)+'</span>')+(HAVA.l[1]?' · '+esc(HAVA.l[1].ad)+': '+esc(WMO[HAVA.l[1].c]||'–')+' '+Math.round(HAVA.l[1].t)+'°C':'')}
 setInterval(()=>havaGetir(false),60000);
 // ---- Elle: noktaya geldik / çıktık ----
 function noktaHedef(){for(let k=1;k<WPD.length;k++){if(gecilen.has(k))continue;return {k}}return null}
@@ -942,7 +979,7 @@ function render(fit){
   else{const lp=[...gecilen].sort((a,b)=>b-a)[0];d=lp!=null?kod(lp)+' '+ad(lp)+' geçildi':'Harekete hazır'}
   let a='';if(n>=0&&!bitti)a='Sıradaki: '+kod(n)+' '+ad(n)+(mola(n)?' (mola/ikmal)':'');
   if(offRoute)a='Güzergah dışındasınız';
-  else if(lastFixT)a+=(a?' · ':'')+'Konum '+hm(lastFixT);
+
   $('durum').textContent=d;$('alt').textContent=a;
   noktaDugme();bildirimDugme();
   gostergeYaz(n,bitti,total);
@@ -1044,7 +1081,7 @@ $('aKodPay').onclick=()=>paylas(location.origin+location.pathname+'#k='+enc(CFG)
 $('aSil').onclick=async()=>{if(!await onay('Kurulum kaldırılsın mı?','Güzergah, bilgi notu ve ilerleme bu telefondan silinir.'))return;
   try{Object.keys(localStorage).filter(k=>k.startsWith('it_')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()};
 
-const SURUM=44;
+const SURUM=45;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

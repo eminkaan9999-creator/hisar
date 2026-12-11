@@ -213,7 +213,7 @@ body.ytAcik #altNav{display:none}body.altNavVar .ov .sheet{padding-bottom:calc(2
 #ovMsj.open{align-items:stretch}#ovMsj .hmKok{--z:#0b0d10;--y:#12161c;--y2:#19202a;--y3:#222b36;--c:#2a323d;--m:#eef1f4;--s:#b4bfca;--v:#3cc4b5;--vy:#6fdccf;--be:#0d4440;--ge:#19202a;position:fixed!important;inset:0!important;max-width:none!important;width:100%!important;max-height:none!important;height:100dvh!important;min-height:0!important;margin:0!important;border-radius:0!important;padding:0!important;background:var(--z)!important;color:var(--m);overflow:hidden;display:block;border:0!important}
 .hmListe,.hmSohbet{position:absolute;inset:0;display:flex!important;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);transition:transform .22s cubic-bezier(.2,.8,.2,1)}.hmListe{background:var(--y)}.hmSohbet{background:var(--z);transform:translate3d(100%,0,0)}.hmSohbet[hidden]{display:none!important}
 .hmKok[data-gorunum=sohbet] .hmSohbet{transform:none}.hmKok[data-gorunum=sohbet] .hmListe{transform:translate3d(-28%,0,0)}
-.hmUst{display:flex;align-items:center;gap:6px;padding:8px 8px 6px;min-height:56px;background:var(--y)}.hmUst h1{flex:1;margin:0 0 0 2px;font-size:26px;font-weight:700;letter-spacing:-.02em}.hmUst2{border-bottom:1px solid var(--c)}
+.hmUst{display:flex;align-items:center;gap:6px;padding:8px 8px 6px;min-height:56px;background:var(--y)}.hmUst h1::before,.hmUst h1::after{display:none!important;content:none!important}.hmUst h1{text-transform:none!important;letter-spacing:-.02em!important;background:none!important;-webkit-text-fill-color:currentColor!important;color:#eef1f4!important;flex:1;margin:0 0 0 2px;font-size:26px;font-weight:700;letter-spacing:-.02em}.hmUst2{border-bottom:1px solid var(--c)}
 .hmIk{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:none;color:var(--s);font-size:22px;display:grid;place-items:center}#msjKapat,#msjGeri{font-size:36px;line-height:1;color:var(--vy)}
 .hmAra{position:relative;margin:0 12px 8px}.hmAra span{position:absolute;left:12px;top:50%;transform:translateY(-55%);color:var(--s);font-size:18px}.hmAra input{width:100%;box-sizing:border-box;min-height:40px;border-radius:12px;border:1px solid transparent;background:var(--y2);color:var(--m);font-size:16px;padding:8px 12px 8px 36px;-webkit-appearance:none}
 .hmSuz{display:flex;gap:8px;padding:0 12px 8px;overflow-x:auto}.hmSuz button{flex:none;min-height:32px;padding:4px 14px;border-radius:999px;border:0;background:var(--y2);color:var(--s);font-size:14px;font-weight:600}.hmSuz button[aria-pressed=true]{background:#123b38;color:var(--vy)}
@@ -3128,7 +3128,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=145;
+const SURUM=146;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

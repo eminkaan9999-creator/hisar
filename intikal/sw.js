@@ -38,9 +38,15 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (r.mode === 'navigate' && u.startsWith(self.registration.scope)) {
+    // Hızlı açılış: önbellekteki sürüm hemen açılır, yenisi arka planda indirilir (sürüm kontrolü sayfayı yeniler)
     e.respondWith((async () => {
-      try { const res = await fetch(u, { cache: 'no-cache', credentials: 'same-origin' }); const c = await caches.open(APP_CACHE); c.put(self.registration.scope + 'index.html', res.clone()); return res; }
-      catch (_) { const c = await caches.open(APP_CACHE); return (await c.match(self.registration.scope + 'index.html')) || new Response('Bağlantı yok', { status: 503 }); }
+      const c = await caches.open(APP_CACHE), anah = self.registration.scope + 'index.html';
+      const ag = fetch(u, { cache: 'no-cache', credentials: 'same-origin' }).then(res => { if (res && res.ok) c.put(anah, res.clone()); return res; });
+      const hit = await c.match(anah);
+      if (hit && !/[?&]v=/.test(u)) { e.waitUntil(ag.catch(() => {})); return hit; }
+      try { return await Promise.race([ag, new Promise((_, rej) => setTimeout(() => rej(0), hit ? 4000 : 15000))]); }
+      catch (_) { return hit || new Response('<meta charset=utf-8><p style="font:16px system-ui;padding:24px">Bağlantı yok. Biraz sonra tekrar deneyin.</p>', { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }); }
     })());
   }
 });
+// sürüm: 174

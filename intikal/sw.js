@@ -26,7 +26,7 @@ self.addEventListener('notificationclick', e => {
 // ---- Çevrimdışı harita: karo ve kütüphane önbelleği ----
 const KARO_CACHE = 'hisar-karo-v1', APP_CACHE = 'hisar-app-v1';
 const karoMu = u => /server\.arcgisonline\.com|tile\.openstreetmap\.org/.test(u);
-const kutuphaneMu = u => /cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet/.test(u);
+const kutuphaneMu = u => /cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet|cdn\.jsdelivr\.net\/npm\/leaflet/.test(u);
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
   const u = r.url;

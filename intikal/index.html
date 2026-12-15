@@ -937,6 +937,13 @@ body.hedefVar #kabaBant{top:calc(env(safe-area-inset-top) + 128px)}
 .acTugD img,.acPd img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;filter:drop-shadow(0 8px 20px rgba(0,0,0,.55))}
 .acTugD img.arka,.acPd img.arka{transform:rotateY(180deg)}
 .acPd{position:absolute;inset:0;transform-style:preserve-3d;animation:acParaDon 1.75s 2.15s cubic-bezier(.12,.62,.22,1) both}
+
+/* aynı gün tekrar açılışta kısa açılış (1,3 sn): logolar hızlı döner */
+#acilis.hizliAc .acTugD,#acilis.hizliAc .acCoin{animation-duration:.6s!important;animation-delay:.05s!important}
+#acilis.hizliAc .acPd{animation:acParaDon .75s .45s cubic-bezier(.12,.62,.22,1) both!important}
+#acilis.hizliAc .acTugK,#acilis.hizliAc .acMer{animation-duration:.4s!important;animation-delay:0s!important}
+#acilis.hizliAc .acYaz span,#acilis.hizliAc .acAlt,#acilis.hizliAc .acBir,#acilis.hizliAc .acGel{animation-delay:.15s!important;animation-duration:.35s!important}
+#acilis.hizliAc .acCub i{animation-duration:1.2s!important}
 </style>
 <link rel="preload" as="image" href="a-hisar.webp"><link rel="preload" as="image" href="a-tugay.webp">
 </head>
@@ -948,7 +955,10 @@ body.hedefVar #kabaBant{top:calc(env(safe-area-inset-top) + 128px)}
   <p class="acBir">172'NCİ ZIRHLI TUGAY<br>2'NCİ TANK TABUR GÖREV KUVVETİ</p>
   <div class="acCub"><i></i></div></div><p class="acGel">Geliştirici · Tnk.Tğm. Emin Kaan BOYACI</p></div>
 <script>(function(){var a=document.getElementById('acilis'),t0=Date.now(),k=0;try{k=+localStorage.getItem('it_acSay')||0;localStorage.setItem('it_acSay',k+1)}catch(e){}
-var sure=4050;function git(){if(!a||a._g)return;a._g=1;a.classList.add('git');setTimeout(function(){a.remove()},520)}
+var gun=new Date().toDateString(),son='';try{son=localStorage.getItem('it_acGun')||'';localStorage.setItem('it_acGun',gun)}catch(e){}
+var tekrar=false;try{tekrar=!!sessionStorage.getItem('it_acOturum');sessionStorage.setItem('it_acOturum','1')}catch(e){}
+if(tekrar||/[?&]v=/.test(location.search)){a.remove();return}
+var sure=son===gun?1300:4050;if(son===gun)a.classList.add('hizliAc');function git(){if(!a||a._g)return;a._g=1;a.classList.add('git');setTimeout(function(){a.remove()},520)}
 a.addEventListener('click',git);setTimeout(git,sure)})();</script>
 <div id="gecAnim"><div><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="rgba(57,224,122,.15)" stroke="#39e07a" stroke-width="6"/><path d="M36 62l16 16 32-34" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="gecYazi"></span></div></div>
 <div id="app">
@@ -3818,7 +3828,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=189;
+const SURUM=190;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

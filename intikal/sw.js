@@ -43,10 +43,10 @@ self.addEventListener('fetch', e => {
       const c = await caches.open(APP_CACHE), anah = self.registration.scope + 'index.html';
       const ag = fetch(u, { cache: 'no-cache', credentials: 'same-origin' }).then(res => { if (res && res.ok) c.put(anah, res.clone()); return res; });
       const hit = await c.match(anah);
-      if (hit && !/[?&]v=/.test(u)) { e.waitUntil(ag.catch(() => {})); return hit; }
-      try { return await Promise.race([ag, new Promise((_, rej) => setTimeout(() => rej(0), hit ? 4000 : 15000))]); }
+      if (hit) { e.waitUntil(ag.catch(() => {})); return hit; }   // her zaman önce önbellek: siyah ekranda bekletmez
+      try { return await Promise.race([ag, new Promise((_, rej) => setTimeout(() => rej(0), 12000))]); }
       catch (_) { return hit || new Response('<meta charset=utf-8><p style="font:16px system-ui;padding:24px">Bağlantı yok. Biraz sonra tekrar deneyin.</p>', { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }); }
     })());
   }
 });
-// sürüm: 174
+// sürüm: 194

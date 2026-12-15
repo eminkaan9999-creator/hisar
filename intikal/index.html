@@ -991,6 +991,14 @@ body.hedefVar #kabaBant{top:calc(env(safe-area-inset-top) + 128px)}
 #canliSerit span{flex:1;min-width:0;display:flex;flex-direction:column}#canliSerit b{font-size:14px}#canliSerit small{font-size:11.5px;color:#a9c8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #canliSerit button{flex:none;height:38px;border-radius:12px;border:0;padding:0 12px;font:800 13px system-ui;background:rgba(255,255,255,.12);color:#fff}
 #canliSerit #csDur{background:#e5484d}
+
+#acilis.cokHizli .acTugD,#acilis.cokHizli .acCoin{animation-duration:.45s!important}
+#acilis.cokHizli .acPd{animation:acParaDon .5s .25s cubic-bezier(.12,.62,.22,1) both!important}
+#acilis.cokHizli .acCub i{animation-duration:.85s!important}
+#acilis:not(.cokHizli).hizliAc .acPd{animation:acParaDon 1s .5s cubic-bezier(.12,.62,.22,1) both!important}
+#acilis:not(.cokHizli).hizliAc .acCub i{animation-duration:1.6s!important}
+#acilis.git{transition-duration:.3s!important}
+#ysHazir{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);z-index:9400;border:0;border-radius:20px;padding:10px 16px;background:#14b8a6;color:#04201c;font:800 13.5px system-ui;box-shadow:0 8px 24px rgba(0,0,0,.4);white-space:nowrap}
 </style>
 <link rel="preload" as="image" href="a-hisar.webp"><link rel="preload" as="image" href="a-tugay.webp">
 </head>
@@ -1005,7 +1013,7 @@ body.hedefVar #kabaBant{top:calc(env(safe-area-inset-top) + 128px)}
 var gun=new Date().toDateString(),son='';try{son=localStorage.getItem('it_acGun')||'';localStorage.setItem('it_acGun',gun)}catch(e){}
 var tekrar=false;try{tekrar=!!sessionStorage.getItem('it_acOturum');sessionStorage.setItem('it_acOturum','1')}catch(e){}
 if(tekrar||/[?&]v=/.test(location.search)){a.remove();return}
-var sure=son===gun?1300:4050;if(son===gun)a.classList.add('hizliAc');function git(){if(!a||a._g)return;a._g=1;a.classList.add('git');setTimeout(function(){a.remove()},520)}
+var sure=son===gun?900:1700;a.classList.add('hizliAc');if(son===gun)a.classList.add('cokHizli');function git(){if(!a||a._g)return;a._g=1;a.classList.add('git');setTimeout(function(){a.remove()},320)}
 a.addEventListener('click',git);setTimeout(git,sure)})();</script>
 <script>/* açılış bekçisi: uygulama 9 sn içinde hazır olmazsa onarma düğmesi */
 setTimeout(function(){if(window.__hazir)return;var d=document.createElement('div');d.id='bekci';d.innerHTML='<b>Uygulama açılamadı</b><span>Bağlantı zayıf olabilir ya da eski sürüm takılı kalmış olabilir.</span><button id="bkYenile">↻ Yeniden yükle</button><button id="bkTemiz">🧹 Onar ve yeniden aç</button>';
@@ -3962,8 +3970,11 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=192;
+const SURUM=193;
 $('surumYazi').textContent='Sürüm '+SURUM;
+// yeni sürüm: açılışı bekletmez; arka planda indirilir, uygulama arka plana geçince ya da dokununca yenilenir
+let YS=0;function yeniSurumHazir(y){YS=y;if(document.hidden){location.reload();return}let e=$('ysHazir');if(!e){e=document.createElement('button');e.id='ysHazir';e.onclick=()=>location.reload();document.body.append(e)}e.textContent='✨ Yeni sürüm hazır · yenilemek için dokunun';setTimeout(()=>{try{e.remove()}catch(_){}},12000)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&YS>SURUM&&watchId==null&&!(typeof KY!=='undefined'&&KY.r))setTimeout(()=>{if(document.hidden)location.reload()},800)});
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;
 function surumBak(){
@@ -3971,7 +3982,7 @@ function surumBak(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
     const y=j&&Number(j.v);if(!(y>SURUM))return;
     let d=null;try{d=JSON.parse(sessionStorage.getItem('it_surum')||'null')}catch(e){}
-    if(d&&d.v===y&&Date.now()-d.t<90000)return;try{sessionStorage.setItem('it_surum',JSON.stringify({v:y,t:Date.now()}))}catch(e){}yenile(y);
+    if(d&&d.v===y&&Date.now()-d.t<90000)return;try{sessionStorage.setItem('it_surum',JSON.stringify({v:y,t:Date.now()}))}catch(e){}yeniSurumHazir(y);
   }).catch(()=>{});
 }
 surumBak();

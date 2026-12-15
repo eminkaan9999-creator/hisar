@@ -3971,11 +3971,10 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=194;
+const SURUM=195;
 $('surumYazi').textContent='Sürüm '+SURUM;
 // yeni sürüm: açılışı bekletmez; arka planda indirilir, uygulama arka plana geçince ya da dokununca yenilenir
-let YS=0;function yeniSurumHazir(y){YS=y;if(document.hidden){location.reload();return}let e=$('ysHazir');if(!e){e=document.createElement('button');e.id='ysHazir';e.onclick=()=>location.reload();document.body.append(e)}e.textContent='✨ Yeni sürüm hazır · yenilemek için dokunun';setTimeout(()=>{try{e.remove()}catch(_){}},12000)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&YS>SURUM&&watchId==null&&!(typeof KY!=='undefined'&&KY.r))setTimeout(()=>{if(document.hidden)location.reload()},800)});
+let YS=0;function yeniSurumHazir(y){YS=y;if(document.hidden)return;let e=$('ysHazir');if(!e){e=document.createElement('button');e.id='ysHazir';e.onclick=()=>location.reload();document.body.append(e)}e.textContent='✨ Yeni sürüm hazır · yenilemek için dokunun';setTimeout(()=>{try{e.remove()}catch(_){}},12000)}
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;
 function surumBak(){

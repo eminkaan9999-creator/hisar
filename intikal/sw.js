@@ -1,5 +1,7 @@
 // İntikal Takip bildirim servis çalışanı
-self.addEventListener('install', e => self.skipWaiting());
+self.addEventListener('install', e => { self.skipWaiting();
+  // uygulamayı kurulurken önbelleğe al: ilk açılış bile ağı beklemez
+  e.waitUntil(caches.open('hisar-app-v1').then(c => fetch(self.registration.scope, { cache: 'no-cache', credentials: 'same-origin' }).then(r => { if (r.ok) return c.put(self.registration.scope + 'index.html', r); })).catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {};
@@ -49,4 +51,4 @@ self.addEventListener('fetch', e => {
     })());
   }
 });
-// sürüm: 194
+// sürüm: 195

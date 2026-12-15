@@ -2528,7 +2528,18 @@ try{map.on('dragstart',()=>{GM.elle=Date.now()})}catch(_){}
 function konvoyCanli(){try{if(!CS.izle)return false;const tot=CUM[CUM.length-1];if(prog>0&&tot-prog<YAKIN)return false;const t=Math.max(CS.yayinT||0,(CS.taban&&CS.taban.t)||0);return !!t&&Date.now()-t<30*60000}catch(_){return false}}
 function gpsAktifOlmali(){return document.visibilityState==='visible'&&watchId==null&&!konvoyCanli()&&!!(CFG&&CFG.c)}
 function gpsDurdur(){if(GM.w!=null){try{navigator.geolocation.clearWatch(GM.w)}catch(_){}GM.w=null}if(GM.m){try{map.removeLayer(GM.m)}catch(_){}GM.m=null}document.body.classList.remove('gpsMod')}
-function gpsFix(p){const ll=[p.coords.latitude,p.coords.longitude],t=p.timestamp||Date.now();try{if(!store.get('it_konumIzin'))store.set('it_konumIzin',1)}catch(_){}
+// ===== Konum süzgeci: iPhone arada baz istasyonundan kaba konum verince işaret zıplamasın =====
+function fixIyiMi(st,p){const ll=[p.coords.latitude,p.coords.longitude],t=p.timestamp||Date.now(),acc=p.coords.accuracy||9999;
+  if(!st.ll||t-st.t>90000){st.ll=ll;st.t=t;st.dog=acc;st.red=0;return true}
+  const d=hav(st.ll,ll),dt=Math.max(.5,(t-st.t)/1000),onceki=st.dog||50;
+  let kotu=false;
+  if(acc>250&&acc>3*onceki)kotu=true;                       // birden çok daha kaba konum
+  if(d/dt>70&&d>acc+onceki)kotu=true;                        // imkânsız sıçrama (>250 km/sa)
+  if(acc>2000)kotu=true;                                     // km'lik sapma
+  if(kotu&&st.red<6){st.red++;return false}                  // en fazla 6 kez üst üste yok say
+  st.ll=ll;st.t=t;st.dog=acc;st.red=0;return true}
+const FS_GM={},FS_CK={},FS_AR={},FS_ANA={};
+function gpsFix(p){if(!fixIyiMi(FS_GM,p))return;const ll=[p.coords.latitude,p.coords.longitude],t=p.timestamp||Date.now();try{if(!store.get('it_konumIzin'))store.set('it_konumIzin',1)}catch(_){}
   let sp=p.coords.speed>0?p.coords.speed:0;if(GM.ll&&t-GM.t>1500){const d=hav(GM.ll,ll),v=d/((t-GM.t)/1000);if(v<60&&v>sp)sp=v;if(d>8)GM.yon=Math.atan2((ll[1]-GM.ll[1])*Math.cos(ll[0]*Math.PI/180),ll[0]-GM.ll[0])*180/Math.PI}
   if(p.coords.heading>=0&&sp>1.5)GM.yon=p.coords.heading;GM.ll=ll;GM.t=t;GM.sp=sp;GM.dog=Math.round(p.coords.accuracy||0);try{dogrulukGoster(ll,GM.dog)}catch(_){}
   const html='<div class="gpsNok'+(GM.yon!=null&&sp>1.5?' yon':'')+'"><b style="transform:rotate('+(GM.yon||0)+'deg)"></b><i></i></div>';
@@ -2692,7 +2703,7 @@ async function canliGonder(ayril){if(!CK.ll&&!ayril)return;CK.son=Date.now();con
   await satirYaz('v'+k.c,{c:k.c,ad:k.ad||'',plaka:adKisa(k.ad),tip:'Personel',gorev:'Canlı konum',tur:'kisi',varis:'',pub:(AK.k&&AK.k.pub)||((store.get('it_ecdh')||{}).pub)||'',kom:k.ad||'',tel:'',ll:CK.ll||null,sp:CK.sp,acc:CK.acc,t:Date.now(),ayril:!!ayril})}
 async function canliBasla(sessiz){if(!kimSor(false)){toast('Önce hesabınızla giriş yapın');return}
   if(AR.w!=null){toast('Zaten araç olarak konumunuz paylaşılıyor');return}if(CK.w!=null){canliSerit();return}
-  try{CK.w=navigator.geolocation.watchPosition(p=>{CK.ll=[p.coords.latitude,p.coords.longitude];CK.sp=p.coords.speed;CK.acc=p.coords.accuracy;CK.t=Date.now();if(Date.now()-CK.son>10000)canliGonder();canliSerit()},e=>{if(e&&e.code===1)toast('Konum izni verilmedi')},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}catch(_){toast('Konum alınamadı');return}
+  try{CK.w=navigator.geolocation.watchPosition(p=>{if(!fixIyiMi(FS_CK,p))return;CK.ll=[p.coords.latitude,p.coords.longitude];CK.sp=p.coords.speed;CK.acc=p.coords.accuracy;CK.t=Date.now();if(Date.now()-CK.son>10000)canliGonder();canliSerit()},e=>{if(e&&e.code===1)toast('Konum izni verilmedi')},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}catch(_){toast('Konum alınamadı');return}
   try{wake=await navigator.wakeLock.request('screen')}catch(_){}store.set('it_canli',1);canliSerit();if(!sessiz)toast('📍 Canlı konumunuz paylaşılıyor')}
 function canliDurdur(){try{navigator.geolocation.clearWatch(CK.w)}catch(_){}CK.w=null;store.del('it_canli');canliGonder(true);canliSerit();toast('Canlı konum paylaşımı durdu')}
 function canliSerit(){let el=$('canliSerit');const on=CK.w!=null;const b=$('bCanli');if(b){const sp=b.querySelector('span');if(sp)sp.textContent=on?'Canlı konum paylaşılıyor – durdur':'Canlı konumumu paylaş'}
@@ -2899,7 +2910,7 @@ function oncekiKonum(){const o=store.get('it_son_'+yon);if(o&&o.t&&o.p!=null&&o.
 function gecisZamani(k,simdiP,simdiT){const o=CS.onceki||oncekiKonum();const hedef=WPD[k];
   if(!o||simdiP<=o.p||hedef<o.p)return {ts:simdiT,yk:0};
   const ts=Math.round(o.t+(simdiT-o.t)*Math.min(1,Math.max(0,(hedef-o.p)/(simdiP-o.p))));return {ts,yk:simdiT-o.t>180000?1:0}}
-function onFix(p){try{if(!store.get('it_konumIzin'))store.set('it_konumIzin',1)}catch(_){}
+function onFix(p){if(!fixIyiMi(FS_ANA,p))return;try{if(!store.get('it_konumIzin'))store.set('it_konumIzin',1)}catch(_){}
   const ll=[p.coords.latitude,p.coords.longitude];CS.acc=p.coords.accuracy;if(p.coords.accuracy>1500&&lastFixT)return;lastFix=ll;lastFixT=p.timestamp||Date.now();
   if(p.coords.speed!=null&&p.coords.speed>=0)speed=p.coords.speed;else if(CS.oncekiFix&&lastFixT-CS.oncekiFix.t>2000&&lastFixT-CS.oncekiFix.t<60000){const v=hav(CS.oncekiFix.ll,ll)/((lastFixT-CS.oncekiFix.t)/1000);if(v<55)speed=v}
   CS.oncekiFix={ll:ll.slice(),t:lastFixT};if(!CS.sonFixKayit||Date.now()-CS.sonFixKayit>4000){CS.sonFixKayit=Date.now();try{store.set('it_sonFix',{ll,t:lastFixT,sp:speed})}catch(_){}}
@@ -3198,7 +3209,7 @@ function aracSecAc(){const ar=store.get('it_arac')||{},L_=konvoyAraclari();
 function aracKaydet(){const plaka=$('arcPl').value.trim().toUpperCase().replace(/\s+/g,' ');if(!plaka){toast('Plaka yazın ya da listeden seçin');return}
   store.set('it_arac',{plaka,tip:$('arcTipAra').value.trim()||'Otobüs',kom:$('arcKom').value.trim(),tel:$('arcTel').value.trim(),gorev:$('arcGorev').value,tur:$('arcTur').value,varis:$('arcVaris').value.trim()});$('ovArac').classList.remove('open');aracBasla();setTimeout(()=>{if(!gorevIzin()&&!(store.get('it_gorev')||{}).durum)gorevAc()},900)}
 async function aracBasla(){if(!kimSor(false)){toast('Önce hesabınızla giriş yapın');return}if(!store.get('it_arac')){aracSecAc();return}
-  if(AR.w!=null)return;try{AR.w=navigator.geolocation.watchPosition(p=>{AR.ll=[p.coords.latitude,p.coords.longitude];AR.sp=p.coords.speed;AR.acc=p.coords.accuracy;AR.ft=Date.now();try{if((store.get('it_arac')||{}).tur!=='bagimsiz')sapmaKontrol(AR.ll,AR.sp)}catch(_){}if(Date.now()-AR.son>10000)aracGonder()},()=>{},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}catch(_){}
+  if(AR.w!=null)return;try{AR.w=navigator.geolocation.watchPosition(p=>{if(!fixIyiMi(FS_AR,p))return;AR.ll=[p.coords.latitude,p.coords.longitude];AR.sp=p.coords.speed;AR.acc=p.coords.accuracy;AR.ft=Date.now();try{if((store.get('it_arac')||{}).tur!=='bagimsiz')sapmaKontrol(AR.ll,AR.sp)}catch(_){}if(Date.now()-AR.son>10000)aracGonder()},()=>{},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}catch(_){}
   try{wake=await navigator.wakeLock.request('screen')}catch(_){}store.set('it_aracAktif',1);if(!CS.izle)izlemeBaslat();aracKart();toast('Konvoya araç olarak katıldınız')}
 function aracBirak(){if(!confirm('Konvoydan ayrılınsın mı? (Konum gönderimi durur)'))return;try{navigator.geolocation.clearWatch(AR.w)}catch(_){}AR.w=null;store.set('it_aracAktif',0);aracGonder(true);aracKart()}
 async function aracGonder(ayril){if(!AR.ll&&!ayril)return;AR.son=Date.now();const a=store.get('it_arac')||{},k=kimBilgi();
@@ -3991,7 +4002,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=196;
+const SURUM=197;
 $('surumYazi').textContent='Sürüm '+SURUM;
 // yeni sürüm: açılışı bekletmez; arka planda indirilir, uygulama arka plana geçince ya da dokununca yenilenir
 let YS=0;function yeniSurumHazir(y){YS=y;if(document.hidden)return;let e=$('ysHazir');if(!e){e=document.createElement('button');e.id='ysHazir';e.onclick=()=>location.reload();document.body.append(e)}e.textContent='✨ Yeni sürüm hazır · yenilemek için dokunun';setTimeout(()=>{try{e.remove()}catch(_){}},12000)}

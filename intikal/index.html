@@ -821,6 +821,12 @@ body.hedefVar #gpsSerit{top:calc(env(safe-area-inset-top) + 128px)!important}
 #hzNereden .hzYm b{font-size:16px;white-space:normal}
 #hzNereden .hzYm small{white-space:pre-line;line-height:1.35;margin-top:2px}
 #hzNereden button{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:18px}
+
+#kabaBant{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 64px);z-index:645;border:0;border-radius:14px;padding:10px 12px;background:rgba(160,90,10,.94);color:#fff;font:700 13.5px system-ui;text-align:left;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+#kabaBant[hidden]{display:none}
+body.hedefVar #kabaBant{top:calc(env(safe-area-inset-top) + 128px)}
+#hzNereden.kaba{border-color:rgba(242,184,75,.7);background:rgba(242,184,75,.1)}
+.kbAd{margin:6px 0 10px 18px;padding:0;color:#dfe8f5;font-size:15px;line-height:1.55}.kbAd li{margin:6px 0}
 </style>
 </head>
 <body>
@@ -2317,7 +2323,7 @@ function gpsAktifOlmali(){return document.visibilityState==='visible'&&watchId==
 function gpsDurdur(){if(GM.w!=null){try{navigator.geolocation.clearWatch(GM.w)}catch(_){}GM.w=null}if(GM.m){try{map.removeLayer(GM.m)}catch(_){}GM.m=null}document.body.classList.remove('gpsMod')}
 function gpsFix(p){const ll=[p.coords.latitude,p.coords.longitude],t=p.timestamp||Date.now();try{if(!store.get('it_konumIzin'))store.set('it_konumIzin',1)}catch(_){}
   let sp=p.coords.speed>0?p.coords.speed:0;if(GM.ll&&t-GM.t>1500){const d=hav(GM.ll,ll),v=d/((t-GM.t)/1000);if(v<60&&v>sp)sp=v;if(d>8)GM.yon=Math.atan2((ll[1]-GM.ll[1])*Math.cos(ll[0]*Math.PI/180),ll[0]-GM.ll[0])*180/Math.PI}
-  if(p.coords.heading>=0&&sp>1.5)GM.yon=p.coords.heading;GM.ll=ll;GM.t=t;GM.sp=sp;
+  if(p.coords.heading>=0&&sp>1.5)GM.yon=p.coords.heading;GM.ll=ll;GM.t=t;GM.sp=sp;GM.dog=Math.round(p.coords.accuracy||0);try{dogrulukGoster(ll,GM.dog)}catch(_){}
   const html='<div class="gpsNok'+(GM.yon!=null&&sp>1.5?' yon':'')+'"><b style="transform:rotate('+(GM.yon||0)+'deg)"></b><i></i></div>';
   if(!GM.m){let pn='markerPane';try{if(map.getPane&&map.createPane){if(!map.getPane('gpsPane')){map.createPane('gpsPane');map.getPane('gpsPane').style.zIndex=660}pn='gpsPane'}}catch(_){}GM.m=L.marker(ll,{icon:L.divIcon({className:'',html,iconSize:[0,0]}),zIndexOffset:1200,interactive:false,pane:pn}).addTo(map);try{navOrtala(ll,Math.max(map.getZoom(),14))}catch(_){}}
   else{GM.m.setLatLng(ll);GM.m.setIcon(L.divIcon({className:'',html,iconSize:[0,0]}))}
@@ -2354,6 +2360,20 @@ function hedefKartCiz(){let h=store.get('it_hedef');if(h&&Date.now()-h.t>3*24*36
   el.querySelector('.hkMt').onclick=()=>{if(o)aracDetay(o)}}
 setInterval(()=>{if(!document.hidden)hedefKartCiz()},5000);setTimeout(hedefKartCiz,2500);
 
+
+// ===== Konum doğruluğu: kendi GPS'inden en iyi fix, kaba konum uyarısı =====
+function benimKonum(sure){sure=sure||10000;return new Promise(res=>{let en=null,w=null,bitti=false;const son=()=>{if(bitti)return;bitti=true;try{navigator.geolocation.clearWatch(w)}catch(_){}
+    if(!en&&GM.ll&&Date.now()-GM.t<60000)en={ll:GM.ll,dog:GM.dog||0};res(en)};
+  try{w=navigator.geolocation.watchPosition(p=>{const d=Math.round(p.coords.accuracy||99999);if(!en||d<en.dog)en={ll:[p.coords.latitude,p.coords.longitude],dog:d};if(d<=25)son()},()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:sure})}catch(_){son()}
+  setTimeout(son,sure)})}
+function kabaKonumYardim(){let o=$('ovKaba');if(!o){o=document.createElement('div');o.className='ov';o.id='ovKaba';document.body.append(o)}
+  o.innerHTML='<div class="sheet menu"><div class="mbas"><h2>📍 Konum yaklaşık geliyor</h2><button class="mx" aria-label="Kapat" onclick="this.closest(\'.ov\').classList.remove(\'open\')">✕</button></div>'+
+  '<p class="hzAc">Telefon şu an konumu <b>±'+((GM.dog||0)>=1000?((GM.dog/1000).toFixed(1)+' km'):(GM.dog||0)+' m')+'</b> hatayla veriyor. iPhone\'da <b>Kesin Konum</b> kapalıysa konum birkaç km sapar. Açmak için:</p>'+
+  '<ol class="kbAd"><li><b>Ayarlar</b> uygulamasını açın</li><li><b>Gizlilik ve Güvenlik</b> → <b>Konum Servisleri</b></li><li>Listede <b>Safari Web Siteleri</b>\'ne girin (ana ekrandaki HİSAR buradan konum alır)</li><li><b>Uygulamayı Kullanırken</b> seçili olsun ve <b>Kesin Konum</b>\'u açın</li><li>HİSAR\'ı kapatıp yeniden açın</li></ol>'+
+  '<p class="hzAc">Kapalı alanda ya da bina içindeyseniz açık alana çıkınca konum birkaç saniyede düzelir.</p></div>';
+  document.querySelectorAll('.ov.open').forEach(x=>x.classList.remove('open'));o.classList.add('open')}
+function dogrulukGoster(ll,d){try{if(d>40){if(!GM.c){GM.c=L.circle(ll,{radius:d,color:'#3c9cf0',weight:1,opacity:.5,fillColor:'#3c9cf0',fillOpacity:.08,interactive:false}).addTo(map)}else{GM.c.setLatLng(ll);GM.c.setRadius(d)}}else if(GM.c){map.removeLayer(GM.c);GM.c=null}}catch(_){}
+  let b=$('kabaBant');if(d>=800){if(!b){b=document.createElement('button');b.id='kabaBant';b.onclick=kabaKonumYardim;document.body.append(b)}b.textContent='⚠️ Konum yaklaşık (±'+(d>=1000?(d/1000).toFixed(1)+' km':d+' m')+') – düzeltmek için dokunun';b.hidden=false}else if(b)b.hidden=true}
 // ===== Hızlı konvoy: izin beklemeden kur, başlat, paylaş =====
 const HZ={var:null,ara:[],cikis:null,cikisAd:''};
 function hzCiz(){const v=$('hzVarSec');v.hidden=!HZ.var;if(HZ.var){v.innerHTML='<span>🏁</span><b>'+esc(HZ.var.ad)+'</b><button aria-label="Kaldır">✕</button>';v.querySelector('button').onclick=()=>{HZ.var=null;hzCiz()}}
@@ -2372,10 +2392,11 @@ async function yerAdiBul(ll){const ko=ll[0].toFixed(5)+', '+ll[1].toFixed(5);
     const P=tek([f.name,f.district||f.locality,f.city||f.county,f.state]);if(P.length)return {kisa:P[0],uzun:P.slice(1).join(', ')+(f.street?' · '+f.street:''),ko}}catch(_){}
   return {kisa:'Konum '+ko,uzun:'yer adı bulunamadı',ko}}
 async function hzYerAd(ll){const y=await yerAdiBul(ll);HZ.cikisY=y;return y.kisa}
-function hzNrCiz(dur){const y=HZ.cikisY;$('hzNrAd').textContent=y?y.kisa:'Bulunduğum yer';$('hzNrAlt').textContent=dur||(y?[y.uzun,y.ko+(HZ.dog?' · ±'+HZ.dog+' m':'')].filter(Boolean).join('\n'):'')}
-async function hzKonumAl(){HZ.cikis=null;HZ.cikisAd='';HZ.cikisY=null;hzNrCiz('Konum alınıyor…');
-  const ll=await new Promise(res=>{try{navigator.geolocation.getCurrentPosition(p=>{HZ.dog=Math.round(p.coords.accuracy||0);res([p.coords.latitude,p.coords.longitude])},()=>res((typeof GM!=='undefined'&&GM.ll)||lastFix||null),{enableHighAccuracy:true,timeout:12000,maximumAge:15000})}catch(_){res(null)}});
-  HZ.cikis=ll;if(!ll){hzNrCiz('Konum alınamadı – telefonun konum iznini açın');return}hzNrCiz('Yer adı bulunuyor… ('+ll[0].toFixed(5)+', '+ll[1].toFixed(5)+')');HZ.cikisAd=await hzYerAd(ll);hzNrCiz()}
+function hzNrCiz(dur){const y=HZ.cikisY;try{$('hzNereden').classList.toggle('kaba',HZ.dog>=800)}catch(_){}$('hzNrAd').textContent=y?y.kisa:'Bulunduğum yer';$('hzNrAlt').textContent=dur||(y?[y.uzun,y.ko+(HZ.dog?' · ±'+HZ.dog+' m':'')].filter(Boolean).join('\n'):'')}
+async function hzKonumAl(){HZ.cikis=null;HZ.cikisAd='';HZ.cikisY=null;HZ.dog=0;hzNrCiz('GPS konumu alınıyor… (açık alanda daha hızlı)');
+  const k=await benimKonum(12000);if(!k){hzNrCiz('Konum alınamadı – telefonun konum iznini açın');return}HZ.cikis=k.ll;HZ.dog=k.dog;
+  hzNrCiz('Yer adı bulunuyor… ('+k.ll[0].toFixed(5)+', '+k.ll[1].toFixed(5)+')');HZ.cikisAd=await hzYerAd(k.ll);hzNrCiz();
+  if(k.dog>=800){$('hzUy').innerHTML='⚠️ Konum ±'+(k.dog/1000).toFixed(1)+' km sapmalı. <a href="#" id="hzKabaL" style="color:#8fd6cc">Kesin Konum\'u açın</a>';$('hzKabaL').onclick=e=>{e.preventDefault();GM.dog=k.dog;kabaKonumYardim()}}else $('hzUy').textContent=''}
 function hizliAc(){if(watchId!=null){toast('Önce süren intikali durdurun');return}if(!kimSor(false))return;
   HZ.var=null;HZ.ara=[];hzCiz();$('hzUy').textContent='';
   document.querySelectorAll('.ov.open').forEach(x=>x.classList.remove('open'));$('ovHizli').classList.add('open');hzKonumAl()}
@@ -2409,7 +2430,7 @@ const AY_TSK=['OCA','ŞUB','MAR','NİS','MAY','HAZ','TEM','AĞU','EYL','EKİ','K
 function dtgNot(t){const d=new Date(t||Date.now()),p=n=>String(n).padStart(2,'0');return p(d.getDate())+p(d.getHours())+p(d.getMinutes())+' '+AY_TSK[d.getMonth()]+' C '+String(d.getFullYear()).slice(-2)}
 (()=>{const yer0=store.get('it_nyYer')||"172'nci Zh.Tug. 2'nci Tnk.TGK.K.lığı (HİSAR AÜB)";$('nyYer').value=yer0;$('nyTarih').value=dtgNot();
   $('nySimdi').onclick=()=>{$('nyTarih').value=dtgNot()};
-  $('nyBurada').onclick=async()=>{const ll=(typeof GM!=='undefined'&&GM.ll)||lastFix;if(!ll){toast('Konum yok');return}toast('Yer adı bulunuyor…');const y=await yerAdiBul(ll);$('nyYer').value=(y.kisa+(y.uzun&&y.uzun!=='yer adı bulunamadı'?', '+y.uzun.split(' · ')[0]:'')).toLocaleUpperCase('tr')};
+  $('nyBurada').onclick=async()=>{toast('GPS konumu alınıyor…');const k=await benimKonum(10000);if(!k){toast('Konum alınamadı');return}const ll=k.ll;if(k.dog>=800)toast('⚠️ Konum ±'+(k.dog/1000).toFixed(1)+' km sapmalı – Kesin Konum kapalı olabilir');const y=await yerAdiBul(ll);$('nyYer').value=(y.kisa+(y.uzun&&y.uzun!=='yer adı bulunamadı'?', '+y.uzun.split(' · ')[0]:'')).toLocaleUpperCase('tr')};
   const metin=()=>{const ol=$('nyOlay').value.trim(),yr=$('nyYer').value.trim(),tr_=$('nyTarih').value.trim()||dtgNot();
     const mad=$('nyOzet').value.split('\n').map(x=>x.trim().replace(/^\d+[\.\)]\s*/,'')).filter(Boolean);
     return 'Komutanım Müsaadenizle;\n\nOLAY:\n'+ol+'\n\nOLAY YERİ:\n'+yr+'\n\nOLAY TARİHİ:\n'+tr_+'\n\nOLAY ÖZETİ:\n\n'+mad.map((m,i)=>(i+1)+'. '+m).join('\n\n')+'\n\nArz ederim.'};
@@ -3671,7 +3692,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=184;
+const SURUM=185;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

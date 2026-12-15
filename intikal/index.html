@@ -999,6 +999,10 @@ body.hedefVar #kabaBant{top:calc(env(safe-area-inset-top) + 128px)}
 #acilis:not(.cokHizli).hizliAc .acCub i{animation-duration:1.6s!important}
 #acilis.git{transition-duration:.3s!important}
 #ysHazir{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);z-index:9400;border:0;border-radius:20px;padding:10px 16px;background:#14b8a6;color:#04201c;font:800 13.5px system-ui;box-shadow:0 8px 24px rgba(0,0,0,.4);white-space:nowrap}
+
+#notYeni .nyOto textarea{width:100%;box-sizing:border-box;border:1px solid #cfd8e6;border-radius:12px;padding:12px;font:15px/1.5 -apple-system,system-ui,sans-serif;background:#fff;color:#111;min-height:300px}
+#notYeni details.nyBos{margin-top:18px;border-top:1px solid #dfe5ef;padding-top:10px}
+#notYeni details.nyBos summary{font:800 14px system-ui;color:#1d3a6b;padding:8px 0;cursor:pointer}
 </style>
 <link rel="preload" as="image" href="a-hisar.webp"><link rel="preload" as="image" href="a-tugay.webp">
 </head>
@@ -1235,14 +1239,19 @@ Promise.all(p).then(function(){location.replace(location.pathname+'?v='+Date.now
 <div class="ov" id="ovNot"><div class="sheet">
   <div class="mbas notBas"><h2>📋 Bilgi Notu</h2><button class="mx notX" aria-label="Kapat" onclick="document.getElementById('ovNot').classList.remove('open');try{altNavIsaret('harita')}catch(_){}">✕</button></div>
   <div id="notYeni">
-    <p class="nyAc">İntikal tamamlandı. Yeni bir bilgi notu için olayı yazın, <b>Oluştur</b>'a basın; yer ve tarih-saat grubu kendiliğinden eklenir.</p>
+    <div class="nyOto"><p class="nyAc">Rotaya göre otomatik hazırlanır: çıkış, geçilen kontrol noktaları ve saatleri, varış. Gerekirse aşağıdaki kutuda düzeltin.</p>
+    <button class="mbtn pri" id="nyRota" style="width:100%;min-height:50px;font-size:16px">🔄 Rotaya göre yeniden oluştur</button>
+    <label>BİLGİ NOTU <small>(düzeltme yeri – dokunup değiştirebilirsiniz)</small></label><textarea id="nyOtoMetin" rows="14"></textarea>
+    <div class="row"><button class="mbtn pri" id="nyOtoKopya">📋 Kopyala</button><button class="mbtn sec" id="nyOtoPaylas">📤 Paylaş</button></div>
+    <div class="row"><button class="mbtn sec" id="nyOtoKonvoy" style="width:100%">💬 Konvoya mesaj olarak gönder</button></div></div>
+    <details class="nyBos"><summary>✍️ Başka bir olay için boş not yaz</summary>
     <label>OLAY</label><input id="nyOlay" placeholder="ör. 1'inci Tnk.Bl.K.lığınca Nizamiye Bölgesi Boyama Faaliyeti İcra Edilmesi">
     <label>OLAY YERİ <button type="button" id="nyBurada">📍 Bulunduğum yer</button></label><input id="nyYer">
     <label>OLAY TARİHİ</label><div class="nySat"><input id="nyTarih"><button type="button" id="nySimdi">Şimdi</button></div>
     <label>OLAY ÖZETİ <small>(her satır bir madde)</small></label><textarea id="nyOzet" rows="5" placeholder="Faaliyet icra edilmiştir.&#10;Herhangi bir vukuat meydana gelmemiştir.&#10;Faaliyete ilişkin fotoğraflar Ek'te sunulmuştur."></textarea>
     <button class="mbtn pri" id="nyOlustur" style="width:100%;min-height:52px;font-size:17px;margin-top:10px">📝 Oluştur</button>
     <div id="nyCikti" hidden><pre id="nyMetin"></pre><div class="row"><button class="mbtn pri" id="nyKopya">📋 Kopyala</button><button class="mbtn sec" id="nyPaylas">📤 Paylaş</button></div><div class="row"><button class="mbtn sec" id="nyKonvoy" style="width:100%">💬 Konvoya mesaj olarak gönder</button></div></div>
-  </div><div class="notSek" id="notSek" hidden></div>
+  </details></div><div class="notSek" id="notSek" hidden></div>
   <div class="tnSat"><span>Not:</span><b id="tnYaz"></b><button id="tnEksi" aria-label="Azalt">−</button><button id="tnArti" aria-label="Artır">+</button></div>
   <img id="notImg" alt="Anlık intikal durumu" style="width:100%;border-radius:10px;border:1px solid #dde;margin-bottom:10px;display:block">
   <div class="row" style="margin-top:0"><button class="mbtn pri" id="nPaylas" style="font-size:17px;min-height:54px">1 · Bilgi Notunu Gönder</button></div>
@@ -2694,6 +2703,17 @@ $('bCanli').onclick=()=>{try{cekmeceKapat()}catch(_){}if(CK.w!=null)canliDurdur(
 setInterval(()=>{if(CK.w!=null){if(Date.now()-CK.son>10000)canliGonder();canliSerit()}},10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CK.w!=null)canliGonder()});
 setTimeout(()=>{if(store.get('it_canli')&&AR.w==null)canliBasla(true)},3000);
+
+// ===== Bilgi notu: rotaya göre otomatik (geçilen noktalar, saatler); düzeltme kutusu ayrı =====
+function notOtoDoldur(zorla){const t=$('nyOtoMetin');if(!t)return;if(!zorla&&t.dataset.elle==='1')return;let m='';try{m=notMetni()}catch(e){m=''}
+  if(!m){t.value='';return}m=m.replace(/^Komutanım,\s*/,'Komutanım Müsaadenizle;\n\n').replace(/\n(OLAY(?: YERİ| ÖZETİ| TARİHİ)?);/g,'\n$1:').replace(/\n\n\n+/g,'\n\n');if(!/OLAY TARİHİ/.test(m)){let ts=Date.now();try{const st0=EV.find(e=>e.k===0&&e.t==='gec');if(st0)ts=st0.ts}catch(_){}m=m.replace(/\n\nOLAY ÖZETİ:/,'\n\nOLAY TARİHİ:\n'+dtgNot(ts)+'\n\nOLAY ÖZETİ:')}
+  m=m.replace(/\n\nHava Durumu; *\nYağış: *\nGörüş Mesafesi: *\nYol durumu: *(?=\n|$)/,'');t.value=m;t.dataset.elle=''}
+$('nyOtoMetin').addEventListener('input',()=>{$('nyOtoMetin').dataset.elle='1'});
+$('nyRota').onclick=()=>{notOtoDoldur(true);toast('Rotaya göre hazırlandı')};
+$('nyOtoKopya').onclick=async()=>{try{await navigator.clipboard.writeText($('nyOtoMetin').value);toast('✅ Kopyalandı')}catch(_){$('nyOtoMetin').select();toast('Seçildi, kopyalayın')}};
+$('nyOtoPaylas').onclick=async()=>{const t=$('nyOtoMetin').value;try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);toast('Kopyalandı')}}catch(_){}};
+$('nyOtoKonvoy').onclick=async()=>{if(await msjGonder($('nyOtoMetin').value.slice(0,300),''))toast('Konvoya gönderildi')};
+new MutationObserver(()=>{if($('ovNot').classList.contains('open')&&document.body.classList.contains('arsiv'))notOtoDoldur(false)}).observe($('ovNot'),{attributes:true,attributeFilter:['class']});
 window.__hazir=1;try{document.getElementById('bekci')&&document.getElementById('bekci').remove()}catch(_){}
 // ===== Anlık bilgi notu (birlik formatı) =====
 const AY_TSK=['OCA','ŞUB','MAR','NİS','MAY','HAZ','TEM','AĞU','EYL','EKİ','KAS','ARA'];
@@ -3971,7 +3991,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=195;
+const SURUM=196;
 $('surumYazi').textContent='Sürüm '+SURUM;
 // yeni sürüm: açılışı bekletmez; arka planda indirilir, uygulama arka plana geçince ya da dokununca yenilenir
 let YS=0;function yeniSurumHazir(y){YS=y;if(document.hidden)return;let e=$('ysHazir');if(!e){e=document.createElement('button');e.id='ysHazir';e.onclick=()=>location.reload();document.body.append(e)}e.textContent='✨ Yeni sürüm hazır · yenilemek için dokunun';setTimeout(()=>{try{e.remove()}catch(_){}},12000)}

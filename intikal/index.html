@@ -816,6 +816,11 @@ body.hedefVar #gpsSerit{top:calc(env(safe-area-inset-top) + 128px)!important}
 #ovHizliOk .mbtn{width:100%;margin-top:10px;min-height:50px}
 #hzPaylasIzle{background:#14b8a6!important;color:#04201c!important;border:0!important;font-weight:800}
 #ovHizli .yrKutu{position:static!important;max-height:40vh}
+
+#hzNereden .hzYm{flex:1;min-width:0;display:flex;flex-direction:column}
+#hzNereden .hzYm b{font-size:16px;white-space:normal}
+#hzNereden .hzYm small{white-space:pre-line;line-height:1.35;margin-top:2px}
+#hzNereden button{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:18px}
 </style>
 </head>
 <body>
@@ -984,7 +989,7 @@ body.hedefVar #gpsSerit{top:calc(env(safe-area-inset-top) + 128px)!important}
 <div class="ov" id="ovHizli"><div class="sheet menu"><div class="mbas"><h2>⚡ Hızlı konvoy</h2><button class="mx" aria-label="Kapat" onclick="this.closest('.ov').classList.remove('open')">✕</button></div>
   <p class="hzAc">İzin beklemeden konvoy kurun: varış yerini seçin, <b>Oluştur ve başlat</b>'a basın, çıkan linki paylaşın. Linki açan herkes canlı izler, mesaj atar; araçlar katılabilir.</p>
   <label class="hzL">Konvoy adı <small>(isteğe bağlı)</small></label><input id="hzAd" class="plIn" placeholder="ör. Şırnak ikmal konvoyu">
-  <label class="hzL">Nereden</label><div class="hzYer" id="hzNereden"><span>📍</span><b>Bulunduğum yer</b><small id="hzNrAlt">konum alınıyor…</small></div>
+  <label class="hzL">Nereden</label><div class="hzYer" id="hzNereden"><span>📍</span><span class="hzYm"><b id="hzNrAd">Bulunduğum yer</b><small id="hzNrAlt">konum alınıyor…</small></span><button type="button" id="hzNrYenile" aria-label="Konumu yenile">↻</button></div>
   <label class="hzL">Nereye</label><div class="hzAraK"><input id="hzNereye" class="plIn" placeholder="Varış yeri ara (birlik, ilçe, adres)…" autocomplete="off"><div id="hzNereyeK"></div></div>
   <div id="hzAraList"></div>
   <div class="hzSec" id="hzVarSec" hidden></div>
@@ -2356,15 +2361,29 @@ function hzCiz(){const v=$('hzVarSec');v.hidden=!HZ.var;if(HZ.var){v.innerHTML='
   $('hzAraList').querySelectorAll('button').forEach(b=>b.onclick=()=>{HZ.ara.splice(+b.dataset.i,1);hzCiz()})}
 function hzKonum(){return new Promise(res=>{const ll=(typeof GM!=='undefined'&&GM.ll)||lastFix;if(ll){res(ll);return}
   try{navigator.geolocation.getCurrentPosition(p=>res([p.coords.latitude,p.coords.longitude]),()=>res(null),{enableHighAccuracy:true,timeout:12000,maximumAge:60000})}catch(_){res(null)}})}
-async function hzYerAd(ll){try{const c=new AbortController();setTimeout(()=>c.abort(),4000);const j=await (await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=14&accept-language=tr&lat='+ll[0]+'&lon='+ll[1],{signal:c.signal})).json(),a=j.address||{};return a.village||a.town||a.city_district||a.city||a.county||'Çıkış noktası'}catch(_){return 'Çıkış noktası'}}
+// konumun yer adını düzgün bul: yakın kontrol noktası → mahalle/köy, ilçe, il → koordinat
+async function yerAdiBul(ll){const ko=ll[0].toFixed(5)+', '+ll[1].toFixed(5);
+  try{let en=null,ed=1e9;PTS.forEach(p=>{const d=hav(ll,[+p[4],+p[5]]);if(d<ed){ed=d;en=p}});if(en&&ed<1500)return {kisa:String(en[2]),uzun:'Kontrol noktası · '+Math.round(ed)+' m',ko}}catch(_){}
+  const tek=a=>[...new Set(a.filter(Boolean))];
+  try{const c=new AbortController();setTimeout(()=>c.abort(),5000);const j=await (await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=17&addressdetails=1&accept-language=tr&lat='+ll[0]+'&lon='+ll[1],{signal:c.signal})).json(),a=j.address||{};
+    const yer=a.military||a.amenity||a.building&&j.name||'',mah=a.neighbourhood||a.quarter||a.suburb||a.village||a.hamlet||a.isolated_dwelling||'',ilce=a.town||a.city_district||a.county||a.municipality||'',il=a.province||a.state||a.city||'';
+    const P=tek([yer||j.name&&j.name!==ilce&&j.name!==il?(yer||j.name):'',mah,ilce,il]);if(P.length)return {kisa:P[0],uzun:P.slice(1).join(', ')+(a.road?' · '+a.road:''),ko}}catch(_){}
+  try{const c=new AbortController();setTimeout(()=>c.abort(),5000);const j=await (await fetch('https://photon.komoot.io/reverse?lang=tr&lat='+ll[0]+'&lon='+ll[1],{signal:c.signal})).json(),f=((j.features||[])[0]||{}).properties||{};
+    const P=tek([f.name,f.district||f.locality,f.city||f.county,f.state]);if(P.length)return {kisa:P[0],uzun:P.slice(1).join(', ')+(f.street?' · '+f.street:''),ko}}catch(_){}
+  return {kisa:'Konum '+ko,uzun:'yer adı bulunamadı',ko}}
+async function hzYerAd(ll){const y=await yerAdiBul(ll);HZ.cikisY=y;return y.kisa}
+function hzNrCiz(dur){const y=HZ.cikisY;$('hzNrAd').textContent=y?y.kisa:'Bulunduğum yer';$('hzNrAlt').textContent=dur||(y?[y.uzun,y.ko+(HZ.dog?' · ±'+HZ.dog+' m':'')].filter(Boolean).join('\n'):'')}
+async function hzKonumAl(){HZ.cikis=null;HZ.cikisAd='';HZ.cikisY=null;hzNrCiz('Konum alınıyor…');
+  const ll=await new Promise(res=>{try{navigator.geolocation.getCurrentPosition(p=>{HZ.dog=Math.round(p.coords.accuracy||0);res([p.coords.latitude,p.coords.longitude])},()=>res((typeof GM!=='undefined'&&GM.ll)||lastFix||null),{enableHighAccuracy:true,timeout:12000,maximumAge:15000})}catch(_){res(null)}});
+  HZ.cikis=ll;if(!ll){hzNrCiz('Konum alınamadı – telefonun konum iznini açın');return}hzNrCiz('Yer adı bulunuyor… ('+ll[0].toFixed(5)+', '+ll[1].toFixed(5)+')');HZ.cikisAd=await hzYerAd(ll);hzNrCiz()}
 function hizliAc(){if(watchId!=null){toast('Önce süren intikali durdurun');return}if(!kimSor(false))return;
-  HZ.var=null;HZ.ara=[];hzCiz();$('hzUy').textContent='';$('hzNrAlt').textContent='konum alınıyor…';
-  document.querySelectorAll('.ov.open').forEach(x=>x.classList.remove('open'));$('ovHizli').classList.add('open');
-  hzKonum().then(async ll=>{HZ.cikis=ll;if(!ll){$('hzNrAlt').textContent='konum alınamadı – konum iznini açın';return}$('hzNrAlt').textContent='konum alındı';HZ.cikisAd=await hzYerAd(ll);$('hzNrAlt').textContent=HZ.cikisAd})}
+  HZ.var=null;HZ.ara=[];hzCiz();$('hzUy').textContent='';
+  document.querySelectorAll('.ov.open').forEach(x=>x.classList.remove('open'));$('ovHizli').classList.add('open');hzKonumAl()}
+
 (()=>{let araMod=false;
   yerAra($('hzNereye'),$('hzNereyeK'),(ll,ad)=>{const x={ll,ad:String(ad||'Nokta').slice(0,40)};if(araMod){HZ.ara.push(x);araMod=false;$('hzNereye').placeholder='Varış yeri ara (birlik, ilçe, adres)…'}else HZ.var=x;$('hzNereye').value='';hzCiz()});
   $('hzAraEkle').onclick=()=>{araMod=true;$('hzNereye').placeholder='Ara durak ara…';$('hzNereye').focus()};
-  $('bHizli').onclick=hizliAc;$('akHizli').onclick=hizliAc;
+  $('bHizli').onclick=hizliAc;$('hzNrYenile').onclick=hzKonumAl;$('akHizli').onclick=hizliAc;
   $('hzBasla').onclick=async()=>{const u=$('hzUy');if(watchId!=null){u.textContent='Önce süren intikali durdurun';return}
     if(!HZ.var){u.textContent='Varış yerini seçin';$('hzNereye').focus();return}
     if(!HZ.cikis){u.textContent='Konum alınıyor…';HZ.cikis=await hzKonum();if(!HZ.cikis){u.textContent='Konum alınamadı. Telefonun konum iznini açın.';return}}
@@ -2390,9 +2409,7 @@ const AY_TSK=['OCA','ŞUB','MAR','NİS','MAY','HAZ','TEM','AĞU','EYL','EKİ','K
 function dtgNot(t){const d=new Date(t||Date.now()),p=n=>String(n).padStart(2,'0');return p(d.getDate())+p(d.getHours())+p(d.getMinutes())+' '+AY_TSK[d.getMonth()]+' C '+String(d.getFullYear()).slice(-2)}
 (()=>{const yer0=store.get('it_nyYer')||"172'nci Zh.Tug. 2'nci Tnk.TGK.K.lığı (HİSAR AÜB)";$('nyYer').value=yer0;$('nyTarih').value=dtgNot();
   $('nySimdi').onclick=()=>{$('nyTarih').value=dtgNot()};
-  $('nyBurada').onclick=async()=>{const ll=(typeof GM!=='undefined'&&GM.ll)||lastFix;if(!ll){toast('Konum yok');return}toast('Yer adı alınıyor…');
-    try{const j=await (await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=14&accept-language=tr&lat='+ll[0]+'&lon='+ll[1])).json(),a=j.address||{};
-      $('nyYer').value=[a.village||a.town||a.city||a.county,a.province||a.state].filter(Boolean).join(' / ').toLocaleUpperCase('tr')}catch(_){toast('Yer adı alınamadı')}};
+  $('nyBurada').onclick=async()=>{const ll=(typeof GM!=='undefined'&&GM.ll)||lastFix;if(!ll){toast('Konum yok');return}toast('Yer adı bulunuyor…');const y=await yerAdiBul(ll);$('nyYer').value=(y.kisa+(y.uzun&&y.uzun!=='yer adı bulunamadı'?', '+y.uzun.split(' · ')[0]:'')).toLocaleUpperCase('tr')};
   const metin=()=>{const ol=$('nyOlay').value.trim(),yr=$('nyYer').value.trim(),tr_=$('nyTarih').value.trim()||dtgNot();
     const mad=$('nyOzet').value.split('\n').map(x=>x.trim().replace(/^\d+[\.\)]\s*/,'')).filter(Boolean);
     return 'Komutanım Müsaadenizle;\n\nOLAY:\n'+ol+'\n\nOLAY YERİ:\n'+yr+'\n\nOLAY TARİHİ:\n'+tr_+'\n\nOLAY ÖZETİ:\n\n'+mad.map((m,i)=>(i+1)+'. '+m).join('\n\n')+'\n\nArz ederim.'};
@@ -3654,7 +3671,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=183;
+const SURUM=184;
 $('surumYazi').textContent='Sürüm '+SURUM;
 function yenile(v){location.replace(location.pathname+'?v='+(v||Date.now())+(/^#[ka]=/.test(location.hash)?location.hash:''))}
 let sonBakis=0;

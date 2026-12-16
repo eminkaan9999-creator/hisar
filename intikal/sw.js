@@ -1,7 +1,7 @@
 // İntikal Takip bildirim servis çalışanı
 self.addEventListener('install', e => { self.skipWaiting();
   // uygulamayı kurulurken önbelleğe al: ilk açılış bile ağı beklemez
-  e.waitUntil(caches.open('hisar-app-v1').then(c => fetch(self.registration.scope, { cache: 'no-cache', credentials: 'same-origin' }).then(r => { if (r.ok) return c.put(self.registration.scope + 'index.html', r); })).catch(() => {})); });
+  e.waitUntil(caches.open('hisar-app-v1').then(c => fetch(self.registration.scope, { cache: 'no-cache', credentials: 'same-origin' }).then(r => { if (r.ok) return c.put(self.registration.scope + 'index.html', r); })).then(() => caches.open('hisar-karo-v1')).then(k => Promise.all(['lib/leaflet.js?v=1.9.4', 'lib/leaflet.css?v=1.9.4'].map(x => { const u = self.registration.scope + x; return fetch(u).then(r => { if (r.ok) return k.put(u, r); }).catch(() => {}); }))).catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {};
@@ -26,7 +26,8 @@ self.addEventListener('notificationclick', e => {
 // ---- Çevrimdışı harita: karo ve kütüphane önbelleği ----
 const KARO_CACHE = 'hisar-karo-v1', APP_CACHE = 'hisar-app-v1';
 const karoMu = u => /server\.arcgisonline\.com|tile\.openstreetmap\.org/.test(u);
-const kutuphaneMu = u => /cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet|cdn\.jsdelivr\.net\/npm\/leaflet/.test(u);
+const yerelLib = u => u.startsWith(self.registration.scope + 'lib/');
+const kutuphaneMu = u => yerelLib(u) || /cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet|cdn\.jsdelivr\.net\/npm\/leaflet/.test(u);
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
   const u = r.url;
@@ -34,7 +35,7 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       const c = await caches.open(KARO_CACHE);
       const hit = await c.match(u); if (hit) return hit;
-      try { const res = await fetch(new Request(u, { mode: 'cors', credentials: 'omit' })); if (res.ok) c.put(u, res.clone()); return res; }
+      try { const res = await fetch(yerelLib(u) ? r : new Request(u, { mode: 'cors', credentials: 'omit' })); if (res.ok) c.put(u, res.clone()); return res; }
       catch (_) { try { return await fetch(r); } catch (__) { return new Response('', { status: 504 }); } }
     })());
     return;
@@ -51,4 +52,4 @@ self.addEventListener('fetch', e => {
     })());
   }
 });
-// sürüm: 201
+// sürüm: 202

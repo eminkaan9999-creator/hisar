@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <link rel="icon" href="favicon-32.png?v=2">
 <title>HİSAR – Yapay Zekâ Destekli İntikal Takip Sistemi</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" media="print" onload="this.media='all'" onerror="var l=document.createElement('link');l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l)">
+<link rel="stylesheet" href="lib/leaflet.css?v=1.9.4" onerror="var l=document.createElement('link');l.rel='stylesheet';l.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(l)">
 <style>
 :root{--nv:#12234b;--gr:#1e8a42;--rd:#c8141c;--am:#e09a00;--bg:#f3f4f7}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1369,7 +1369,8 @@ Promise.all(p).then(function(){location.replace(location.pathname+'?v='+Date.now
   <div class="row"><button class="mbtn pri" id="onE">Evet</button><button class="mbtn sec" id="onH">Vazgeç</button></div></div></div>
 
 <div class="ov" id="ovBildir"><div class="sheet menu"><div class="mbas"><h2>📡 Yolda bildir</h2><button class="mx" id="bdKapat" aria-label="Kapat">✕</button></div><p class="small" style="margin:0 0 4px;color:#9fb0c6">Seçtiğiniz bildirim konumunuzla birlikte konvoya ve komutanlara anında gider.</p><div class="bdIzgara" id="bdIzgara"></div></div></div><div id="toast"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="lib/leaflet.js?v=1.9.4"></script>
+<script>window.L||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>')</script>
 <script>window.L||document.write('<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"><\/script>')</script>
 <script>
 {
@@ -1903,7 +1904,7 @@ async function haritaIndir(){
     const ekle=(lat,lng)=>{const x=tx(lng,z),y=ty(lat,z);for(let dx=-pay;dx<=pay;dx++)for(let dy=-pay;dy<=pay;dy++)set.add(z+'/'+(x+dx)+'/'+(y+dy))};
     ROUTE.G.forEach(ll=>{if(son){const d=hav(son,ll),n=Math.ceil(d/2000);for(let j=1;j<=n;j++)ekle(son[0]+(ll[0]-son[0])*j/n,son[1]+(ll[1]-son[1])*j/n)}else ekle(ll[0],ll[1]);son=ll})}
   const urls=[];set.forEach(k=>{const [z,x,y]=k.split('/');katlar.forEach(u=>{if(/openstreetmap|World_Street_Map/.test(u)&&+z>11)return;urls.push(u.replace('{z}',z).replace('{x}',x).replace('{y}',y))})});
-  urls.push('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js','https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css');
+  ['lib/leaflet.js?v=1.9.4','lib/leaflet.css?v=1.9.4','lib/images/marker-icon.png','lib/images/marker-icon-2x.png','lib/images/marker-shadow.png','lib/images/layers.png','lib/images/layers-2x.png'].forEach(x=>urls.push(new URL(x,location.href).href));
   if(!await onay('Haritayı çevrimdışı indir','Güzergah boyunca '+urls.length+' harita parçası (yaklaşık '+Math.round(urls.length*0.025)+' MB) indirilecek. Mümkünse Wi-Fi kullanın. Başlansın mı?'))return;
   const b=$('bIndir');let i=0,tamam=0,hata=0;b.disabled=true;
   const isci=async()=>{while(i<urls.length){const u=urls[i++];try{const r=await fetch(u,{mode:'cors'});r.ok?tamam++:hata++}catch(e){hata++}
@@ -4189,7 +4190,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=201;
+const SURUM=202;
 $('surumYazi').textContent='Sürüm '+SURUM;
 // yeni sürüm: açılışı bekletmez; arka planda indirilir, uygulama arka plana geçince ya da dokununca yenilenir
 let YS=0;function yeniSurumHazir(y){YS=y;if(document.hidden)return;let e=$('ysHazir');if(!e){e=document.createElement('button');e.id='ysHazir';e.onclick=()=>location.reload();document.body.append(e)}e.textContent='✨ Yeni sürüm hazır · yenilemek için dokunun';setTimeout(()=>{try{e.remove()}catch(_){}},12000)}

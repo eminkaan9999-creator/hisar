@@ -2539,6 +2539,12 @@ function komutanlar(){const n=N();if(!n.oto||!Array.isArray(n.arac))return null;
       const v=L_.find(a=>(p_&&pk(a.plaka)===p_)||(!p_&&a.kom&&a.kom===kom));
       if(v){if(!v.kom)v.kom=kom;if(!v.tel&&o.tel)v.tel=o.tel}else L_.push({plaka:o.plaka||'',kom,tel:o.tel||''})})}catch(_){}
   return L_}
+/* 214 öncesinde kurulmuş plan / hızlı konvoyda eski sabit komutan isimleri kalmasın: konvoyu bu telefon kurduysa kuran kişi Konvoy Komutanı yazılır */
+function komGoc(){try{const n=CFG&&CFG.n;if(!n||n.oto||PTS.length<2)return;const hz=store.get('it_hizli');if(!hz||!hz.var)return;
+    const s_=x=>String(x||'').trim();if(s_(PTS[0][2])!==s_(hz.cikis)||s_(PTS[PTS.length-1][2])!==s_(hz.var))return;
+    const a={plaka:s_(hz.pl),tip:'',kom:s_(kimBilgi().ad),tel:''};if(!a.kom&&!a.plaka)return;
+    n.arac=[a];n.oto=1;n.k='';n.tel='';n.kk=komBlok(a);n.ak='';try{sbNdenAl()}catch(_){}store.set('it_cfg',CFG)}catch(_){}}
+setTimeout(komGoc,3500);
 /* [[başlık, içerik], …]: ilki Konvoy Komutanı, sonrakiler araç sayısı kadar Araç Komutanı */
 function komutanBolumleri(kkBas,akBas){const L_=komutanlar();if(!L_||!L_.length)return null;const o=[[String(kkBas||'').trim()||'Konvoy Komutanı',komBlok(L_[0])]];
   const A=L_.slice(1);A.forEach((a,i)=>o.push([(A.length>1?sirali(i+1)+' ':'')+(String(akBas||'').trim()||'Araç Komutanı'),komBlok(a)]));return o}
@@ -2546,7 +2552,7 @@ function tnAl(){const v=store.get('it_tn2_'+yon);return v==null?(yon==='G'?3:0):
 function tnAyar(v){store.set('it_tn2_'+yon,Math.max(0,v));notYaz()}
 function siraliIT(){return IT.slice().sort((a,b)=>a.ts-b.ts)}
 function ozetIlk(st0){try{return st0?ad(0)+' çıkış noktasından saat '+hm(st0.ts)+' itibarıyla intikale başlanmıştır.':'İntikal hazırlıkları devam etmektedir; henüz intikale başlanmamıştır.'}catch(_){return 'İntikal hazırlıkları devam etmektedir.'}}
-function notMetni(){if(typeof notMetniSb==='function')return notMetniSb();
+function notMetni(){komGoc();if(typeof notMetniSb==='function')return notMetniSb();
   maddeTazele();
   const n=N(),G=yon==='G';
   const st0=EV.find(e=>e.k===0&&e.t==='gec');
@@ -4050,7 +4056,7 @@ async function ilceBul(e){if(!e.ll)return;try{const r=await fetch('https://nomin
   const it=IT.find(x=>x.id==='mb'+e.ts);if(it&&!it.el)it.txt=molaBasCumle(e);const it2=IT.find(x=>x.id==='me'+e.ts);if(it2&&!it2.el)it2.txt=molaBitCumle(e);saveProg();notYaz()}catch(_){}}
 function molaListesi(){return EV.filter(e=>e.t==='mb'||e.t==='mx').sort((a,b)=>a.ts-b.ts)}
 function molaId(e){return e.t==='mx'?'x'+e.ts:e.k}
-function molaMetni(id){const n=N(),G=yon==='G';let mb,c,yer,k;
+function molaMetni(id){komGoc();const n=N(),G=yon==='G';let mb,c,yer,k;
   if(typeof id==='string'&&id[0]==='x'){mb=EV.find(e=>e.t==='mx'&&'x'+e.ts===id);if(!mb)return '';k=mb.k;c=mb.bit?{ts:mb.bit}:null;yer=yolMolaYer(mb)}
   else{k=id;mb=molaBas(k);if(!mb)return '';c=EV.find(e=>e.k===k&&e.t==='gec');yer=kod(k)+' ('+ad(k)+(bir(k)?' – '+bir(k):'')+')'}
   let s='Komutanım,\n\nOLAY;\n'+((G?n.oG:n.oD)||'İntikal')+' – Mola ve İkmal\n\nOLAY YERİ;\n'+yer+'\n\nOLAY TARİHİ;\n'+dtg(mb.ts)+'\n\nOLAY ÖZETİ;\n1. Konvoy, '+(mb.t==='mx'?'mola ve ikmal maksadıyla saat '+saatEk(mb.ts)+' '+yolMolaCumle(mb)+' mola vermiştir.':'mola ve ikmal maksadıyla saat '+saatEk(mb.ts)+' '+yer+' mola noktasına giriş yapmıştır.');
@@ -4986,7 +4992,7 @@ function sbNYaz(sb){CFG.n=CFG.n||{};const n=CFG.n,b=id=>sb.bl.find(x=>x.id===id)
 function sbNdenAl(){const sb=CFG&&CFG.sb,n=CFG&&CFG.n;if(!sb||!n||!Array.isArray(sb.bl))return;const b=id=>sb.bl.find(x=>x.id===id);sb.tG=n.tG||'';sb.tD=n.tD||'';
   const o=b('olay');if(o){o.g=n.oG||'';o.d=n.oD||'';o.ayri=!!(n.oD&&n.oD!==n.oG)}const y=b('yer');if(y)y.g=n.y||'';const z=b('ozet');if(z){z.g=n.m1G||'';z.d=n.m1D||''}
   ['by','kk','ak'].forEach(k=>{const x=b(k);if(x)x.g=n[k]||''})}
-function notMetniSb(){maddeTazele();const sb=sablon(),G=yon==='G',st0=EV.find(e=>e.k===0&&e.t==='gec'),tn=tnAl();
+function notMetniSb(){komGoc();maddeTazele();const sb=sablon(),G=yon==='G',st0=EV.find(e=>e.k===0&&e.t==='gec'),tn=tnAl();
   let s=(sb.ac||'').trim();const ek=t=>{s+=(s?'\n\n':'')+t};
   sb.bl.forEach(x=>{const ic=sbIc(x,G),bs=(x.b||'').trim();
     if(x.tip==='ozet'){let m1=ic.replace(/\{saat\}/g,st0?saatEk(st0.ts):'....');if(!m1.trim())m1=ozetIlk(st0);let t=(bs?bs+';\n':'')+'1. '+m1;siraliIT().forEach((it,i)=>{t+='\n\n'+(i+2)+'. '+it.txt});ek(t);return}
@@ -5536,7 +5542,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=214;
+const SURUM=215;
 $('surumYazi').textContent='Sürüm '+SURUM;
 // yeni sürüm: açılışı bekletmez; arka planda indirilir, uygulama arka plana geçince ya da dokununca yenilenir
 /* yeni sürüm telefona tamamen inmişse, uygulama arka plandan dönünce sessizce uygulanır (önbellekten, anında) */

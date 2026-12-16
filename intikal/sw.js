@@ -94,4 +94,4 @@ self.addEventListener('fetch', e => {
   if (r.mode === 'navigate' && u.startsWith(KAPSAM)) { e.respondWith(sayfaGetir(e, u)); return; }
   if (u.startsWith(KAPSAM) && statikMi(u)) { e.respondWith(statikGetir(r, u)); return; }
 });
-// sürüm: 213
+// sürüm: 214

@@ -1,4 +1,5 @@
 // ===== Yönetim (yalnız kurucu): kim neyi görür, birlik yapısı, onay yetkisi =====
+// Listede menüdeki adlar görünür (MENU_AD, 560); buradaki ad yalnız yedektir
 const YON_OGE = [
   ['bFit', 'Tüm güzergah'],
   ['bFollow', 'Otobüsü takip'],
@@ -88,7 +89,7 @@ function yonGorCiz() {
         '"><span class="yon-ad" id="yonO' +
         id +
         '">' +
-        esc(ad) +
+        esc(MENU_AD[id] || ad) +
         '</span><div class="bolumlu" role="group" aria-labelledby="yonO' +
         id +
         '">' +

@@ -269,8 +269,16 @@ async function intikalKartiCiz() {
     g.fillStyle = i === 0 ? '#e3b341' : '#2dd4bf';
     g.fillRect(x + cw / 2 - 22, y + 18, 44, 4);
     let f2 = 60;
-    g.font = '800 ' + f2 + 'px ' + F;
-    const vw = () => g.measureText(k[0]).width + (k[1] ? 12 + ((g.font = f2 * 0.45 + 'px ' + F), g.measureText(k[1]).width) : 0);
+    // değer + birim genişliği, çizimdeki yazı tipleriyle ölçülür (önceden küçülen boy ölçüme yansımıyordu: "SÜRE" sola kayıyordu)
+    const vw = () => {
+      g.font = '800 ' + f2 + 'px ' + F;
+      let w = g.measureText(k[0]).width;
+      if (k[1]) {
+        g.font = '700 ' + Math.round(f2 * 0.45) + 'px ' + F;
+        w += 12 + g.measureText(k[1]).width;
+      }
+      return w;
+    };
     let tw = vw();
     while (tw > cw - 30 && f2 > 34) {
       f2 -= 4;

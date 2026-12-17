@@ -15,7 +15,9 @@
 // metinler, biten intikal metni, anlık not, kurulum bağlantısı, son intikal özeti ve çizimler (durum görseli, rapor sayfaları,
 // intikal kartı) karşılaştırılır. Bilerek değiştirilen yerler (beklenen fark olarak tam tanımlıdır, başka fark kabul edilmez):
 //   · R2-17: varış yazıldıktan sonra hava bölümündeki "intikale devam edilmektedir." cümlesi "intikal tamamlanmıştır." olur;
-//   · boş not (bölümsüz biçim) paylaşılmaz: v220 boş metin paylaşırdı, düğme artık kapalıdır.
+//   · boş not (bölümsüz biçim) paylaşılmaz: v220 boş metin paylaşırdı, düğme artık kapalıdır;
+//   · intikal kartının gösterge kutuları (KART_GOSTERGE bandı): değer ve birim çizildikleri yazı tipiyle ölçülüp ortalanır
+//     (v220'de küçülen boy ölçüme yansımıyordu, "SÜRE" sola kayıyordu). Kartın geri kalanı piksel piksel aynı kalmalı.
 // Sınama verisi uydurmadır: kişi, birlik, plaka ve yer adları gerçek değildir.
 
 import fs from 'node:fs';
@@ -298,10 +300,13 @@ async function kartOzeti(t) {
   });
 }
 /** İki sayfadaki aynı adlı çizimi piksel piksel karşılaştırır (yalnız kenar yumuşatma farkı kabul edilir). */
-async function tuvalFarki(A, B, ad) {
+// İntikal kartında gösterge kutularının bandı (kart tuvali 1080 px geniş; kutular y=1410'dan iki sıra, 176 px + 24 px ara)
+const KART_GOSTERGE = [{ y0: 1400, y1: 1800 }];
+// haric: karşılaştırmaya katılmayan yatay bantlar [{ y0, y1 }] (bilerek değişen bölge)
+async function tuvalFarki(A, B, ad, haric = null) {
   const url = await A.page.evaluate(k => window.__tuval[k].toDataURL('image/png'), ad);
   const sonuc = await B.page.evaluate(
-    async ([k, u]) => {
+    async ([k, u, haric]) => {
       const im = new Image();
       im.src = u;
       await im.decode();
@@ -318,6 +323,10 @@ async function tuvalFarki(A, B, ad) {
       let n = 0,
         enb = 0;
       for (let i = 0; i < x.length; i += 4) {
+        if (haric) {
+          const satir = Math.floor(i / 4 / c.width);
+          if (haric.some(h => satir >= h.y0 && satir < h.y1)) continue;
+        }
         const d = Math.max(
           Math.abs(x[i] - y[i]),
           Math.abs(x[i + 1] - y[i + 1]),
@@ -329,7 +338,7 @@ async function tuvalFarki(A, B, ad) {
       }
       return { piksel: x.length / 4, farkli: n, enBuyuk: enb, yeni: b.toDataURL('image/png') };
     },
-    [ad, url]
+    [ad, url, haric]
   );
   sonuc.eski = url;
   return sonuc;
@@ -425,7 +434,7 @@ async function bicim(o) {
         tuvalSonuc.push(k + ' aynı');
         continue;
       }
-      const f = await tuvalFarki(A, B, k);
+      const f = await tuvalFarki(A, B, k, k === 'kart' ? KART_GOSTERGE : null);
       const dosya = path.join(CIKTI, 'bicim', sn.ad + '-' + k);
       pngYaz(dosya + '-v220.png', f.eski);
       if (f.yeni) pngYaz(dosya + '-yeni.png', f.yeni);

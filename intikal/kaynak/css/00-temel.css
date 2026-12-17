@@ -61,7 +61,8 @@ h1,h2,h3,h4,p,ul,ol,dl,dd,figure{margin:0}
 h1,h2,h3,h4{font-size:inherit;font-weight:700;line-height:1.25}
 ul,ol{padding:0;list-style:none}
 a{color:inherit;text-decoration:none}
-img,svg,video,canvas{display:block;max-width:100%}
+img,svg,video,canvas{display:block}
+img,video{max-width:100%}
 table{border-collapse:collapse}
 button,input,select,textarea{margin:0;font:inherit;color:inherit;letter-spacing:inherit}
 button{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -115,7 +116,7 @@ button{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulati
 
 /* ── Ortak hareket ── */
 @keyframes don{to{transform:rotate(360deg)}}
-@keyframes nabiz{from{transform:scale(1);opacity:.75}to{transform:scale(2.6);opacity:0}}
+@keyframes nabiz{from{transform:scale(1);opacity:.75}to{transform:scale(var(--nabiz,2.6));opacity:0}}
 @keyframes soluk{to{opacity:.4}}
 @keyframes belir{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){
@@ -123,7 +124,7 @@ button{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulati
 }
 
 /* ── Kâğıt (.kagit: açık zeminli belge) ve yazdırma (.yazdirma: kâğıda çıkmaz) ── */
-.kagit{--zemin:#fff;--yuzey-2:#fff;--yuzey-3:#eef1f5;--cizgi:#d5dbe3;--yazi:#141a23;--yazi-2:#3c4756;--yazi-3:#5b6777;
+.kagit{--zemin:#fff;--yuzey-1:#fff;--yuzey-2:#fff;--yuzey-3:#eef1f5;--yuzey-4:#e3e8ef;--cizgi:#d5dbe3;--cizgi-2:#c3ccd7;--cizgi-3:#7e8b9c;--yazi:#141a23;--yazi-2:#3c4756;--yazi-3:#5b6777;
   --kirmizi:#b4232c;--yesil:#18794e;--kehribar:#9a4500;--mavi:#1f5fa3;--altin:#7f6029;--vurgu-acik:#0a6c65;
   padding:var(--b6);background:#fff;color:var(--yazi);font-size:14px;line-height:1.5}
 @media print{

@@ -414,7 +414,7 @@ function ytNavBasla() {
   } catch (_) {}
   if (watchId == null && YT.w == null) {
     try {
-      YT.w = navigator.geolocation.watchPosition(
+      YT.w = konumIzle(
         p => ytNavGun([p.coords.latitude, p.coords.longitude], p.coords.speed),
         () => {},
         { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }

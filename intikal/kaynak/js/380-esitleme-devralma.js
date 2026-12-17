@@ -56,15 +56,11 @@ async function odKontrol() {
     }
     if (OD.w == null) {
       if (!(await odIzinVar())) return;
-      OD.w = navigator.geolocation.watchPosition(
+      OD.w = konumIzle(
         p => {
           const ll = [p.coords.latitude, p.coords.longitude],
             t = p.timestamp || Date.now();
           let sp = p.coords.speed > 0 ? p.coords.speed : 0;
-          if (OD.ll && t - OD.t > 1500) {
-            const v = hav(OD.ll, ll) / ((t - OD.t) / 1000);
-            if (v < 60 && v > sp) sp = v;
-          }
           OD.ll = ll;
           OD.t = t;
           OD.sp = sp;

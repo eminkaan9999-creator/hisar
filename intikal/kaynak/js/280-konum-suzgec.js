@@ -90,7 +90,7 @@ function gpsFix(p) {
       dt = (t - GM.t) / 1000;
     if (d > Math.max(15, acc + (GM.dog || acc))) sp = Math.min(d / dt, 60);
   }
-  GM.spS = GM.spS == null ? sp : GM.spS * 0.55 + sp * 0.45;
+  GM.spS = GM.spS == null || sp === 0 ? sp : GM.spS * 0.55 + sp * 0.45;
   sp = GM.spS < 0.7 ? 0 : GM.spS;
   if (GM.ll && t - GM.t > 1500) {
     const d = hav(GM.ll, ll);
@@ -242,7 +242,8 @@ async function gpsKontrol() {
       if (GM.eski) gpsDurdur();
       return;
     }
-    GM.w = navigator.geolocation.watchPosition(gpsFix, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+    GM.H = GM.H || hizDurum(1);
+    GM.w = konumIzle(gpsFix, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 }, 1, null, GM.H);
   } catch (_) {}
 }
 setInterval(gpsKontrol, 4000);
@@ -261,7 +262,8 @@ setTimeout(gpsKontrol, 1500);
       navigator.geolocation.getCurrentPosition(
         p => {
           store.set('it_konumIzin', 1);
-          gpsFix(p);
+          GM.H = GM.H || hizDurum(1);
+          gpsFix(hizTek(GM.H, p));
           gpsKontrol();
         },
         () => toast('Konum izni verilmedi. Ayarlar › Gizlilik › Konum Servisleri'),

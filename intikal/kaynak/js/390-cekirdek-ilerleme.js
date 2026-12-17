@@ -383,7 +383,8 @@ async function startStop() {
     $('simOn').checked = false;
     simToggle();
   }
-  watchId = navigator.geolocation.watchPosition(onFix, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  HZT = hizDurum(0, rotaYonF);
+  watchId = konumIzle(onFix, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }, 0, rotaYonF, HZT);
   CS.basT = Date.now();
   store.set('it_basT', CS.basT);
   setTimeout(gpsDurum, 100);

@@ -40,7 +40,7 @@ async function canliBasla(sessiz) {
     return;
   }
   try {
-    CK.w = navigator.geolocation.watchPosition(
+    CK.w = konumIzle(
       p => {
         if (!fixIyiMi(FS_CK, p)) return;
         CK.ll = [p.coords.latitude, p.coords.longitude];
@@ -53,7 +53,8 @@ async function canliBasla(sessiz) {
       e => {
         if (e && e.code === 1) toast('Konum izni verilmedi');
       },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
+      1
     );
   } catch (_) {
     toast('Konum alınamadı');

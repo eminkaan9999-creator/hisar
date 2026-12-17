@@ -170,7 +170,7 @@ function navYakinlik() {
     f = v => (v < 8 ? 17 : v < 30 ? 16.5 : v < 60 ? 16 : v < 90 ? 15.5 : 15),
     a = f(kh - 3),
     b = f(kh + 3);
-  if (a === b || NV.zHedef == null) NV.zHedef = f(kh);
+  if (a === b || (NV.zHedef !== a && NV.zHedef !== b)) NV.zHedef = f(kh);
   return NV.zHedef;
 }
 /* gösterilen konum: güzergah üzerindeyken güzergaha oturtulur ve iki GPS arası hızla ilerletilir (kesintisiz kayma); dışındayken GPS yumuşatılır */

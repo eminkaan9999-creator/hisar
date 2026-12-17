@@ -64,18 +64,20 @@ async function izciOku() {
     $('izciDur') &&
       ($('izciDur').textContent =
         'Arka plan konumu: saat ' + hm(t) + ' (' + Math.max(0, Math.round((Date.now() - t) / 60000)) + ' dk önce)');
+    const izHiz = hizSeyrek(IZH, [j.lat, j.lon], t, j.dogruluk, j.hiz); /* izleyicinin bildirdiği hız, ancak konum da yol aldıysa geçerli */
     const kendiGeride = !lastFixT || t - lastFixT > 30000;
     if (!kendiGeride) return;
     if (watchId != null) {
-      onFix({ coords: { latitude: j.lat, longitude: j.lon, speed: j.hiz, accuracy: j.dogruluk || 30 }, timestamp: t });
+      if (izHiz > 0 && HZT) HZT.gitT = t;
+      onFix({ coords: { latitude: j.lat, longitude: j.lon, speed: izHiz, accuracy: j.dogruluk || 30 }, timestamp: t });
       izdenGecis();
     } else if (CS.izle && (!CS.uzakT || t - CS.uzakT > 30000)) {
       lastFix = [j.lat, j.lon];
       lastFixT = t;
-      speed = j.hiz;
+      speed = izHiz;
       const r_ = project(lastFix);
       if (r_.off < 40000 && r_.d > prog) prog = r_.d;
-      CS.taban = { p: prog, t, sp: j.hiz || 0 };
+      CS.taban = { p: prog, t, sp: izHiz };
       RC.cizgi = '';
       render(false);
       kmtYaz();

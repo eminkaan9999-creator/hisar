@@ -238,7 +238,7 @@ function sonFixGeriYukle() {
     if (s_ && s_.ll && !lastFix && Date.now() - s_.t < 5 * 60000) {
       lastFix = s_.ll;
       lastFixT = s_.t;
-      if (s_.sp != null) speed = s_.sp;
+      if (s_.sp != null) speed = Date.now() - s_.t < 15000 ? s_.sp : 0;
       render(false);
     }
   } catch (_) {}

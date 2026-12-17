@@ -45,9 +45,14 @@ function gpsYenidenBaslat() {
   try {
     navigator.geolocation.clearWatch(watchId);
   } catch (e) {}
-  watchId = navigator.geolocation.watchPosition(onFix, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  if (!HZT) HZT = hizDurum(0, rotaYonF);
+  watchId = konumIzle(onFix, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }, 0, rotaYonF, HZT);
   try {
-    navigator.geolocation.getCurrentPosition(onFix, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+    navigator.geolocation.getCurrentPosition(
+      p => onFix(hizTek(HZT, p)),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+    );
   } catch (e) {}
 }
 setInterval(() => {

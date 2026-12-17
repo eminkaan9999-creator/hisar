@@ -15,7 +15,7 @@ function benimKonum(sure) {
       res(en);
     };
     try {
-      w = navigator.geolocation.watchPosition(
+      w = konumIzle(
         p => {
           const d = Math.round(p.coords.accuracy || 99999);
           if (!en || d < en.dog) en = { ll: [p.coords.latitude, p.coords.longitude], dog: d };

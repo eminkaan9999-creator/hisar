@@ -94,7 +94,7 @@ async function aracBasla() {
   }
   if (AR.w != null) return;
   try {
-    AR.w = navigator.geolocation.watchPosition(
+    AR.w = konumIzle(
       p => {
         if (!fixIyiMi(FS_AR, p)) return;
         AR.ll = [p.coords.latitude, p.coords.longitude];

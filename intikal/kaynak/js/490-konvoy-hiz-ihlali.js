@@ -53,7 +53,7 @@ function hzWatch() {
   if (a && HIK.w == null) {
     hzLimitOku();
     try {
-      HIK.w = navigator.geolocation.watchPosition(hzFix, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+      HIK.w = konumIzle(hzFix, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
     } catch (_) {}
   } else if (!a && HIK.w != null) {
     try {

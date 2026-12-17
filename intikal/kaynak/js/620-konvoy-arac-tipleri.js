@@ -484,3 +484,10 @@ function aracDetay(o) {
   document.querySelectorAll('.ov.open').forEach(x => x.classList.remove('open'));
   s.classList.add('open');
 }
+
+// Araç penceresindeki araç tipi seçicisi (v220'de ses dosyasında duruyordu; sahibine taşındı)
+setTimeout(() => {
+  try {
+    tipSecici($('arcTipAra'), $('arcTipKutu'), '');
+  } catch (_) {}
+}, 0);

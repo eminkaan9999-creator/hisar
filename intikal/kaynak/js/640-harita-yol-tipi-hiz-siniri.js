@@ -338,3 +338,6 @@ async function intikalYon() {
   ytAc();
   CS.ytOtoBasla = 1;
 }
+
+// Yol tipine göre hız kuralı denetimi (v220'de ses dosyasında duruyordu; sahibine taşındı)
+setInterval(kuralTick, 10000);

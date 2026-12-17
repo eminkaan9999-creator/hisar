@@ -1,5 +1,6 @@
-// --- erkek ses (iPhone'da "Cem" sesi indirildiyse) ---
+// ===== Ses seçimi penceresi: okuyan ses, ses tonu, okuma hızı, deneme · telefonun erkek sesi =====
 
+// Tek seferlik göç (v156): eski otomatik ses seçimi temizlenir; işaret kalır ki geri dönüşte yinelenmesin
 try {
   if (!localStorage.getItem('it_sesOto156')) {
     localStorage.removeItem('it_sesAdi');
@@ -7,93 +8,26 @@ try {
     localStorage.setItem('it_sesOto156', '1');
   }
 } catch (_) {}
-function sesSecAc() {
-  const ov = document.createElement('div');
-  ov.id = 'ovSesSec';
-  ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:flex-end';
-  const V = () => speechSynthesis.getVoices().filter(x => /^tr/i.test(x.lang) && !/yelda/i.test(x.name));
-  const ciz = () => {
-    const L = V(),
-      sec = store.get('it_sesAdi') || '',
-      ton = store.get('it_sesTon');
-    ov.innerHTML =
-      '<div style="background:#101826;color:#eef2f7;width:100%;max-height:85vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))"><div style="display:flex;align-items:center;justify-content:space-between"><b style="font-size:18px">Yol tarifi sesi</b><button id="ssX" style="background:#223047;color:#fff;border:0;border-radius:50%;width:34px;height:34px;font-size:18px">✕</button></div>' +
-      '<p style="color:#9fb0c6;font-size:13px;margin:8px 0 12px">Telefonunuzda yüklü Türkçe sesler. Erkek sesi (Cem) yoksa: iPhone Ayarlar › Erişilebilirlik › Seslendirilen İçerik › Sesler › Türkçe › <b>Cem</b> indirin, sonra bu ekranı yeniden açın.</p>' +
-      (L.length
-        ? L.map(
-            v =>
-              '<button class="ssV" data-n="' +
-              esc(v.name) +
-              '" style="display:flex;width:100%;align-items:center;justify-content:space-between;margin:0 0 8px;padding:13px 14px;border-radius:12px;border:1px solid ' +
-              (v.name === sec ? '#d6b25c' : '#2a3a52') +
-              ';background:' +
-              (v.name === sec ? '#2a2414' : '#16213a') +
-              ';color:#fff;font-size:15px"><span>' +
-              esc(v.name) +
-              (v.localService ? '' : ' (çevrim içi)') +
-              '</span><span>' +
-              (v.name === sec ? '✓' : '▶') +
-              '</span></button>'
-          ).join('')
-        : '<p>Türkçe ses bulunamadı.</p>') +
-      '<button class="ssV" data-n="" style="width:100%;margin:0 0 14px;padding:12px;border-radius:12px;border:1px solid ' +
-      (!sec ? '#d6b25c' : '#2a3a52') +
-      ';background:#16213a;color:#fff">Otomatik – uygulamanın erkek sesi (önerilen)</button>' +
-      '<div style="font-size:14px;margin-bottom:6px">Ses tonu: <b id="ssTd">' +
-      (ton != null ? ton : 'oto') +
-      '</b></div><input id="ssTon" type="range" min="0.5" max="1.5" step="0.05" value="' +
-      (ton != null ? ton : 1) +
-      '" style="width:100%">' +
-      '<button id="ssDene" style="width:100%;margin-top:14px;padding:13px;border-radius:12px;border:0;background:#2e7d4f;color:#fff;font-size:15px;font-weight:700">▶ Dene</button></div>';
-    ov.querySelector('#ssX').onclick = () => ov.remove();
-    ov.querySelectorAll('.ssV').forEach(
-      b =>
-        (b.onclick = () => {
-          const n = b.dataset.n;
-          if (n) store.set('it_sesAdi', n);
-          else store.del('it_sesAdi');
-          ciz();
-          dene();
-        })
-    );
-    ov.querySelector('#ssTon').oninput = e => {
-      store.set('it_sesTon', +e.target.value);
-      ov.querySelector('#ssTd').textContent = e.target.value;
-    };
-    ov.querySelector('#ssDene').onclick = dene;
-  };
-  const dene = () => {
-    try {
-      speechSynthesis.cancel();
-      const a = SES.acik;
-      SES.acik = true;
-      soyle('300 metre sonra sağa dönün');
-      SES.acik = a;
-    } catch (_) {}
-  };
-  ov.onclick = e => {
-    if (e.target === ov) ov.remove();
-  };
-  document.body.appendChild(ov);
-  ciz();
+
+const SSEC = { kur: false, dene: false, no: 0 };
+const SES_ORNEK = '300 metre sonra sağa dönün';
+
+// Telefonda yüklü Türkçe sesler (kadın sesi "Yelda" listelenmez)
+function sesListesi() {
   try {
-    speechSynthesis.onvoiceschanged = () => {
-      if (document.getElementById('ovSesSec')) ciz();
-    };
-  } catch (_) {}
-}
-document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('#bSesSec');
-  if (b) {
-    e.preventDefault();
-    try {
-      cekmeceKapat();
-    } catch (_) {}
-    sesSecAc();
+    return speechSynthesis.getVoices().filter(x => /^tr/i.test(x.lang) && !/yelda/i.test(x.name));
+  } catch (_) {
+    return [];
   }
-});
+}
+// Okumada kullanılacak telefon sesi: Ses seçiminde seçilen, yoksa adından erkek olduğu anlaşılan Türkçe ses
 function erkekSes() {
-  const V = speechSynthesis.getVoices().filter(x => /^tr/i.test(x.lang));
+  let V;
+  try {
+    V = speechSynthesis.getVoices().filter(x => /^tr/i.test(x.lang));
+  } catch (_) {
+    return null;
+  }
   const sec = store.get('it_sesAdi');
   if (sec) {
     const v = V.find(x => x.name === sec);
@@ -105,46 +39,170 @@ function erkekSes() {
     ) || null
   );
 }
-
-setTimeout(() => {
-  try {
-    $('msjGeri').onclick = konusmaKapat;
-    $('msjAra').oninput = sohbetCiz;
-    $('msjGonder').onclick = thGonder;
-    $('msjGir').onkeydown = e => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        thGonder();
-      }
-    };
-    $('msjFotoIn').onchange = e => {
-      thFoto(e.target.files[0]);
-      e.target.value = '';
-    };
-    $('msjKonumB').onclick = () => {
-      const k = kisiBilgi(MS.th);
-      if (k.arac) {
-        $('ovMsj').classList.remove('open');
-        aracDetay(k.arac);
-      }
-    };
-    document.querySelectorAll('#ovMsj .hizli button').forEach(
-      b =>
-        (b.onclick = () => {
-          $('msjGir').value = b.dataset.h;
-          thGonder();
-        })
-    );
-    $('bYonT').onclick = intikalYon;
-    tipSecici($('arcTipAra'), $('arcTipKutu'), '');
-  } catch (e) {}
-}, 0);
-setInterval(kuralTick, 10000);
-setTimeout(() => {
-  if (CFG && CFG.c) {
-    aboneBagla();
+// Menü: Ses seçimi penceresini açar (içerik ilk açılışta kurulur)
+function sesSecAc() {
+  sesSecKur();
+  sesSecCiz();
+  pencereAc('ovSesSec');
+}
+// Pencerenin olaylarını bir kez bağlar
+function sesSecKur() {
+  if (SSEC.kur) return;
+  SSEC.kur = true;
+  const ov = $('ovSesSec');
+  ov.addEventListener('click', e => {
+    const b = e.target.closest('[data-is="sesSec"]');
+    if (b) sesSecKaydet(b.dataset.ad || '');
+  });
+  $('ssAcik').addEventListener('change', e => sesAcKapat(e.target.checked));
+  for (const id of ['ssTon', 'ssHiz']) {
+    $(id).addEventListener('input', sesAyarGirdi);
+    $(id).addEventListener('change', () => sesDene(true));
   }
-}, 7000);
-setInterval(() => {
-  if (!document.hidden && CFG && CFG.c) aboneBagla();
-}, 10 * 60000);
+  $('ssDene').addEventListener('click', () => sesDene());
+  $('ssSifirla').addEventListener('click', sesAyarSifirla);
+  // Telefon sesleri bazı tarayıcılarda geç yüklenir: pencere açıkken gelen liste yeniden çizilir
+  ov.addEventListener('pencere:acildi', () => {
+    try {
+      speechSynthesis.addEventListener('voiceschanged', sesSecCiz);
+    } catch (_) {}
+  });
+  ov.addEventListener('pencere:kapandi', () => {
+    try {
+      speechSynthesis.removeEventListener('voiceschanged', sesSecCiz);
+    } catch (_) {}
+    if (SSEC.dene) sesKes();
+  });
+}
+// Doğal sesin durumuna göre "Otomatik" satırının açıklaması
+function sesOtoAciklama() {
+  if (store.get('it_psKapali')) return 'Telefonun erkek sesi';
+  if (PS.hazir) return 'Uygulamanın doğal erkek sesi (önerilen)';
+  if (PS.yuk) return 'Doğal erkek sesi indiriliyor…';
+  if (PS.hata) return 'Doğal ses şu an indirilemedi; telefonun sesi kullanılıyor';
+  return 'Uygulamanın doğal erkek sesi (önerilen) · ilk kullanımda bir kez iner';
+}
+// Ses listesini ve ayarları çizer (liste yalnız değiştiyse yeniden yazılır)
+function sesSecCiz() {
+  const sec = store.get('it_sesAdi') || '',
+    L = sesListesi(),
+    destek = 'speechSynthesis' in window;
+  const satir = (ad, baslik, alt) =>
+    '<button type="button" class="satir' +
+    (ad === sec ? ' secili' : '') +
+    '" role="option" aria-selected="' +
+    (ad === sec) +
+    '" data-is="sesSec" data-ad="' +
+    esc(ad) +
+    '"><span class="satir-govde"><span class="satir-ad kes">' +
+    esc(baslik) +
+    '</span><span class="satir-alt">' +
+    esc(alt) +
+    '</span></span>' +
+    (ad === sec ? ik('onay', 'ton-yazi vurgu') : '') +
+    '</button>';
+  let h = satir('', 'Otomatik', sesOtoAciklama());
+  h += L.map(v => satir(v.name, v.name, v.localService ? 'Telefonda yüklü' : 'İnternet gerekir')).join('');
+  if (sec && L.length && !L.some(v => v.name === sec)) h += satir(sec, sec, 'Bu telefonda bulunamadı; otomatik ses kullanılır');
+  if (!destek)
+    h +=
+      '<div class="satir"><span class="satir-govde"><span class="satir-alt">Bu tarayıcı telefon seslerini desteklemiyor.</span></span></div>';
+  else if (!L.length)
+    h += '<div class="satir"><span class="satir-govde"><span class="satir-alt">Telefonda yüklü Türkçe ses bulunamadı.</span></span></div>';
+  htmlYaz($('ssListe'), h);
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  gizle($('ssIpucu'), !(ios && destek && !L.some(v => /cem/i.test(v.name))));
+  sesDurumYaz();
+  sesAyarCiz();
+}
+// Pencere açıksa yeniden çizer (doğal ses indirme durumu değişince)
+function sesSecYenile() {
+  if (SSEC.kur && pencereAcikMi('ovSesSec')) sesSecCiz();
+}
+// Ton ve hız kaydırıcılarını kayıtlı değerlerle eşitler
+function sesAyarCiz() {
+  const ton = sesTonu(),
+    hiz = sesHizi();
+  kaydiriciYaz($('ssTon'), ton == null ? 1 : ton);
+  kaydiriciYaz($('ssHiz'), hiz);
+  yaz(
+    $('ssTonD'),
+    ton == null
+      ? 'Otomatik'
+      : ton < 0.75
+        ? 'Kalın'
+        : ton < 0.95
+          ? 'Biraz kalın'
+          : ton <= 1.05
+            ? 'Orta'
+            : ton <= 1.25
+              ? 'Biraz ince'
+              : 'İnce'
+  );
+  yaz($('ssHizD'), hiz < 0.85 ? 'Yavaş' : hiz < 0.95 ? 'Biraz yavaş' : hiz <= 1.05 ? 'Normal' : hiz <= 1.15 ? 'Biraz hızlı' : 'Hızlı');
+  gizle($('ssSifirla'), ton == null && store.get('it_konusmaHiz') == null);
+}
+// Kaydırıcının değerini ve dolgu oranını (--oran) yazar
+function kaydiriciYaz(g, v) {
+  if (+g.value !== v) g.value = v;
+  g.style.setProperty('--oran', ((v - +g.min) / (+g.max - +g.min)).toFixed(3));
+}
+// Kaydırıcı oynatılırken değeri hemen kaydeder
+function sesAyarGirdi(e) {
+  const g = e.target,
+    v = Math.round(+g.value * 100) / 100;
+  if (g.id === 'ssTon') store.set('it_sesTon', v);
+  else if (Math.abs(v - 1) < 0.001) store.del('it_konusmaHiz');
+  else store.set('it_konusmaHiz', v);
+  sesAyarCiz();
+}
+// Ses tonu ve hızını varsayılana döndürür
+function sesAyarSifirla() {
+  store.del('it_sesTon');
+  store.del('it_konusmaHiz');
+  sesAyarCiz();
+  toast('Ses tonu ve okuma hızı varsayılana döndü');
+  sesDene(true);
+}
+// Okuyan sesi kaydeder ('' = otomatik) ve örnek cümleyi okur
+function sesSecKaydet(ad) {
+  if (ad) store.set('it_sesAdi', ad);
+  else store.del('it_sesAdi');
+  sesSecCiz();
+  sesDene(true);
+}
+// Örnek cümleyi seçili sesle okur; okurken düğme "Durdur" olur (yeniden: okuyorsa baştan başlatır)
+function sesDene(yeniden) {
+  if (SSEC.dene && !yeniden) {
+    sesKes();
+    return;
+  }
+  const no = ++SSEC.no;
+  SSEC.dene = true;
+  sesDeneYaz();
+  if (!store.get('it_sesAdi') && !PS.hazir) setTimeout(psYukle, 1500);
+  sesOku(SES_ORNEK, () => {
+    if (no !== SSEC.no) return;
+    SSEC.dene = false;
+    sesDeneYaz();
+  });
+}
+// "Sesi dene" düğmesinin yazısı ve simgesi
+function sesDeneYaz() {
+  const b = $('ssDene');
+  htmlYaz(b, SSEC.dene ? ik('durdur') + '<span>Durdur</span>' : ik('oynat') + '<span>Sesi dene</span>');
+  b.setAttribute('aria-pressed', SSEC.dene ? 'true' : 'false');
+}
+// Menü: Ses seçimi
+$('bSesSec').addEventListener('click', sesSecAc);
+// Menü: intikal güzergahı için sesli yön tarifi; ses kapalıysa önce açar (yoksa tarif sessiz kalır)
+$('bYonT').addEventListener('click', () => {
+  if (!SES.acik && R.length) {
+    SES.acik = true;
+    store.set('it_ses', 1);
+    sesDurumYaz();
+    sesAc();
+    toast('Sesli uyarılar açıldı');
+  }
+  intikalYon();
+});

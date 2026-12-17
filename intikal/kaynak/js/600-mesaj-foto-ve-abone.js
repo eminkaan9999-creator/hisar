@@ -145,3 +145,12 @@ function fotolariYukleDOM(kok) {
     });
   });
 }
+
+// Bildirim aboneliğini tazeler: açılıştan 7 sn sonra, sonra sayfa görünürken 10 dakikada bir
+// (v220'de ses dosyasında duruyordu; sahibine taşındı)
+setTimeout(() => {
+  if (CFG && CFG.c) aboneBagla();
+}, 7000);
+setInterval(() => {
+  if (!document.hidden && CFG && CFG.c) aboneBagla();
+}, 10 * 60000);

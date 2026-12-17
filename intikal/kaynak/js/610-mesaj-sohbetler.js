@@ -386,3 +386,26 @@ async function thFoto(dosya) {
     toast(e.message || 'Fotoğraf gönderilemedi');
   }
 }
+
+// Mesajlar penceresinin arama kutusu, fotoğraf seçimi ve "aracın konumu" düğmesi
+// (v220'de ses dosyasında duruyordu; sahibine taşındı)
+setTimeout(() => {
+  try {
+    $('msjAra').oninput = sohbetCiz;
+  } catch (_) {}
+  try {
+    $('msjFotoIn').onchange = e => {
+      thFoto(e.target.files[0]);
+      e.target.value = '';
+    };
+  } catch (_) {}
+  try {
+    $('msjKonumB').onclick = () => {
+      const k = kisiBilgi(MS.th);
+      if (k.arac) {
+        pencereKapat('ovMsj');
+        aracDetay(k.arac);
+      }
+    };
+  } catch (_) {}
+}, 0);

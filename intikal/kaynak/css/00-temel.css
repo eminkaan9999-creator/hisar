@@ -129,6 +129,7 @@ button{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulati
   padding:var(--b6);background:#fff;color:var(--yazi);font-size:14px;line-height:1.5}
 @media print{
   @page{margin:14mm}
+  :root{color-scheme:light}
   html,body{height:auto;background:#fff}
   body.baskiModu>:not(.kagit),.yazdirma{display:none!important}
   .kagit{position:static;padding:0;overflow:visible}

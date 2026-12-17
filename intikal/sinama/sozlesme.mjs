@@ -8,7 +8,8 @@
 //
 // Denetlenenler:
 //  1. Tabandaki (v220) her sabit kimlik yeni gövdede de var mı, etiketi (ve input türü) aynı mı?
-//     Bilerek kaldırılan/değiştirilenler sinama/sozlesme-istisna.json içinde gerekçesiyle yazılır.
+//     Bilerek kaldırılan/değiştirilenler sinama/istisna/<alan>.json içinde gerekçesiyle yazılır:
+//     { "kaldirilan": { "kimlik": "gerekçe" }, "degisen": { "kimlik": "gerekçe" }, "betikDisi": ["kimlik"] }
 //  2. Betikte $('x') / getElementById('x') / querySelector('#x') ile aranan her kimlik ya gövdede
 //     ya da betiğin ürettiği bir şablonda (id="x") var mı?
 //  3. Gövdede aynı kimlik iki kez geçiyor mu?
@@ -122,11 +123,20 @@ if (KAYDET) {
 }
 
 // ---- denetim ----
+const hataErken = [];
 const hata = [], uyari = [];
 jsHata.forEach(h => hata.push('betik ayrıştırılamadı: ' + h));
+
 cift.forEach(c => hata.push('aynı kimlik iki kez: ' + c));
-const istisna = fs.existsSync(ISTISNA) ? JSON.parse(fs.readFileSync(ISTISNA, 'utf8')) : {};
-const kaldirilan = istisna.kaldirilan || {}, degisen = istisna.degisen || {}, disarida = new Set(istisna.betikDisi || []);
+// istisnalar: sinama/sozlesme-istisna.json + sinama/istisna/*.json (alan başına bir dosya) birleştirilir
+const kaldirilan = {}, degisen = {}, disarida = new Set();
+const istisnaDosyalari = [ISTISNA, ...(fs.existsSync(path.join(BURASI, 'istisna')) ? fs.readdirSync(path.join(BURASI, 'istisna')).filter(f => f.endsWith('.json')).sort().map(f => path.join(BURASI, 'istisna', f)) : [])];
+for (const f of istisnaDosyalari) {
+  if (!fs.existsSync(f)) continue;
+  let j; try { j = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { hataErken.push('istisna dosyası okunamadı: ' + path.relative(KOK, f) + ' (' + e.message + ')'); continue; }
+  Object.assign(kaldirilan, j.kaldirilan || {}); Object.assign(degisen, j.degisen || {}); for (const x of j.betikDisi || []) disarida.add(x);
+}
+hataErken.forEach(h => hata.push(h));
 if (fs.existsSync(TABAN)) {
   const taban = JSON.parse(fs.readFileSync(TABAN, 'utf8'));
   for (const [id, imza] of Object.entries(taban)) {

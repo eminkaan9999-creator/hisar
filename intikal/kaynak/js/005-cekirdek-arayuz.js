@@ -42,6 +42,40 @@ function sinifYaz(el, ad, var_) {
   if (el && el.classList.contains(ad) !== !!var_) el.classList.toggle(ad, !!var_);
 }
 
+// Menü öğesinin (ya da herhangi bir düğmenin) durum yazısı: menuDurum('bSes', true) → "Açık", false → "Kapalı", metin → olduğu gibi, null → kaldır.
+// Düğmenin adını değiştirmez; durum ayrı bir <span class="menu-durum"> içinde tutulur ve aria-pressed ile bildirilir.
+function menuDurum(id, durum) {
+  const el = typeof id === 'string' ? $(id) : id;
+  if (!el) return;
+  const metin = durum === true ? 'Açık' : durum === false ? 'Kapalı' : durum == null ? '' : String(durum);
+  if (typeof durum === 'boolean') el.setAttribute('aria-pressed', durum ? 'true' : 'false');
+  else el.removeAttribute('aria-pressed');
+  let d = el.querySelector('.menu-durum');
+  if (!d) {
+    if (!metin) return;
+    d = document.createElement('span');
+    d.className = 'menu-durum';
+    el.appendChild(d);
+  }
+  yaz(d, metin);
+  gizle(d, !metin);
+}
+// Sayı rozeti (okunmamış mesaj, bekleyen başvuru…): rozetYaz('anMesaj', 3) → "3"; 0/boş → rozet gizlenir; 99'dan büyük → "99+".
+function rozetYaz(id, sayi) {
+  const el = typeof id === 'string' ? $(id) : id;
+  if (!el) return;
+  const n = +sayi || 0;
+  let r = el.querySelector('.rozet');
+  if (!r) {
+    if (!n) return;
+    r = document.createElement('span');
+    r.className = 'rozet';
+    el.appendChild(r);
+  }
+  yaz(r, n > 99 ? '99+' : String(n));
+  gizle(r, !n);
+}
+
 // ---- Geri tuşu (Android) / geri kaydırma: en son açılan katmanı kapatır ----
 // Açılan her katman (pencere, çekmece…) geriEkle ile kaydolur; kapanınca geriSil. Tarayıcı geçmişi bu yığınla eşit tutulur.
 const GERI = { yigin: [], derinlik: 0, yoksay: 0, bekleyen: 0 };

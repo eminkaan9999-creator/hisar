@@ -1,7 +1,12 @@
-<div class="ov" id="kur"><div class="sheet menu">
-  <h2>🛡️ Kurulum</h2>
-  <p class="hint">Size gönderilen <b>kurulum linkini</b> (ya da kurulum kodunu) kopyalayıp aşağıya yapıştırın ve "Kur"a basın.</p>
-  <textarea id="kurKod" placeholder="Kurulum linkini buraya yapıştırın"></textarea>
-  <div class="row"><button class="mbtn pri" id="kurBtn">Kur</button></div>
-  <p class="hint" id="a2hs" style="margin-top:14px;border-radius:12px;padding:12px"><b>Önce ana ekrana ekleyin:</b> Safari'de alttaki Paylaş düğmesine, ardından "Ana Ekrana Ekle"ye dokunun. Sonra ana ekrandaki <b>Hisar İntikal</b> simgesinden açıp kodu orada yapıştırın. Safari'de yapıştırılan kod ana ekrandaki uygulamaya geçmez.</p>
+<div class="ov" id="kur" data-tur="alt"><div class="sheet" role="dialog" aria-modal="true" aria-label="Kurulum">
+  <header class="p-bas"><h2 class="p-baslik">Kurulum</h2><button type="button" class="p-kapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button></header>
+  <div class="p-govde">
+    <div class="yigin kur-form">
+      <p class="aciklama">Size gönderilen kurulum bağlantısını ya da kurulum kodunu kopyalayıp aşağıya yapıştırın, sonra “Kur”a dokunun.</p>
+      <label class="alan"><span class="alan-ad">Kurulum bağlantısı ya da kodu</span><textarea class="girdi kur-kod" id="kurKod" rows="4" placeholder="Bağlantıyı buraya yapıştırın" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label>
+      <p class="kart kur-not" id="a2hs"><b>Önce ana ekrana ekleyin.</b> Safari'de alttaki Paylaş düğmesine, ardından “Ana Ekrana Ekle”ye dokunun. Sonra uygulamayı ana ekrandaki Hisar İntikal simgesinden açıp kodu orada yapıştırın: Safari'de yapıştırılan kod ana ekrandaki uygulamaya geçmez.</p>
+    </div>
+    <div class="bos-durum kur-hazir" hidden><svg class="ik" aria-hidden="true"><use href="#i-onay-daire"/></svg><b>Kurulum hazır</b><span>Şimdi alttaki Paylaş düğmesine, ardından “Ana Ekrana Ekle”ye dokunun. Uygulamayı bundan sonra ana ekrandaki simgeden açın. Konvoyu izlemek için “Uzaktan izle”ye dokunun.</span></div>
+  </div>
+  <footer class="p-alt"><button type="button" class="dugme ana buyuk tam" id="kurBtn">Kur</button></footer>
 </div></div>

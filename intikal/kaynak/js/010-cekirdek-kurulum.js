@@ -1,102 +1,247 @@
 // ---- Kurulum ----
+// Kurulum üç yoldan gelir:
+//  1. adresteki #k=<kurulum kodu> (kurulumun kendisi, base64),
+//  2. adresteki #a=<8 onaltılık kimlik>.<anahtar>[.izle-<kod> | .arac]: aynı kökendeki k/<kimlik>.txt'de şifreli kurulum,
+//  3. "Kurulum" penceresine yapıştırılan bağlantı ya da kod (kullanıcının açık isteği: sorulmadan uygulanır).
+// Telefonda başka bir kurulum varken bağlantıyla gelen FARKLI kurulum sorulmadan uygulanmaz (R3b-10): uygulama eski kurulumla
+// açılır, açılış görseli kalkınca onay sorulur. İlk kurulum ve aynı kurulumun (aynı grup anahtarı) yenisi sessizce uygulanır.
+// Reddedilen bağlantı bir daha sorulmaz (ana ekrana adresiyle eklenmiş iPhone uygulaması her açılışta aynı adresi getirir).
 try {
   Object.keys(localStorage).forEach(k => {
     if (/^it_r[0-9]_/.test(k)) localStorage.removeItem(k);
   });
 } catch (_) {}
 let CFG = store.get('it_cfg');
-function telDuzelt(c) {
-  if (c && c.n)
+const telDuzelt = c => {
+  if (c && c.n && typeof c.n === 'object')
     ['kk', 'ak', 'tel'].forEach(k => {
       if (typeof c.n[k] === 'string') c.n[k] = c.n[k].replace(/\+90\s*\(?(\d{3})\)?\s*/g, '0$1 ');
     });
   return c;
-}
-if (CFG) {
+};
+if (CFG && CFG.n) {
+  const once = JSON.stringify(CFG.n);
   telDuzelt(CFG);
-  store.set('it_cfg', CFG);
+  if (JSON.stringify(CFG.n) !== once) store.set('it_cfg', CFG);
 }
-function kurulumOku(kod) {
-  const c = dec(kod);
-  if (!c || !Array.isArray(c.p) || c.p.length < 2) throw 0;
-  c.p.forEach(p => {
-    if (p.length < 6 || isNaN(+p[4]) || isNaN(+p[5])) throw 0;
-  });
+
+// Biçim denetimi: geçmeyen kurulum tümüyle reddedilir. Metinler sınırlı uzunlukta, konumlar geçerli aralıkta olmalı.
+const kurMetin = (v, n) => typeof v === 'string' && v.length <= n;
+const kurDeger = (v, n) => v == null || typeof v === 'number' || kurMetin(v, n);
+const kurNesne = v => v == null || (typeof v === 'object' && !Array.isArray(v));
+const kurSayi = (v, sinir) => v !== '' && v != null && Number.isFinite(+v) && Math.abs(+v) <= sinir;
+// nokta: [gidiş kodu, dönüş kodu, ad, açıklama, enlem, boylam, mola]
+const kurNokta = p =>
+  Array.isArray(p) &&
+  p.length >= 6 &&
+  p.length <= 8 &&
+  kurDeger(p[0], 40) &&
+  kurDeger(p[1], 40) &&
+  kurDeger(p[2], 160) &&
+  kurDeger(p[3], 400) &&
+  kurSayi(p[4], 90) &&
+  kurSayi(p[5], 180);
+const kurulumDenetle = c => {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) throw 0;
+  if (!Array.isArray(c.p) || c.p.length < 2 || c.p.length > 300 || !c.p.every(kurNokta)) throw 0;
+  if (c.u != null && !kurMetin(c.u, 200)) throw 0;
+  if (!kurNesne(c.c) || !kurNesne(c.n) || !kurNesne(c.sb) || !kurNesne(c.i)) throw 0;
+  if (c.c && (!kurMetin(c.c.k, 200) || (c.c.t != null && !kurMetin(c.c.t, 200)))) throw 0;
+  if (c.pv != null && !Number.isFinite(+c.pv)) throw 0;
   return c;
+};
+// Kurulum kodunu (#k= sonrası ya da yapıştırılan kod) çözer ve denetler; geçersizse hata fırlatır
+function kurulumOku(kod) {
+  return telDuzelt(kurulumDenetle(dec(kod)));
 }
+// Kurulumun kimliği: kanallı kurulumda grup anahtarı; kanalsızda birlik adı ve güzergahın iki ucu
+const kurulumKimlik = c => {
+  if (!c) return '';
+  if (c.c && c.c.k) return 'k:' + c.c.k;
+  const P = Array.isArray(c.p) ? c.p : [],
+    a = P[0] || [],
+    b = P[P.length - 1] || [];
+  return 'u:' + (c.u || '') + '|' + [a[4], a[5], b[4], b[5]].map(Number).join(',');
+};
+// Kurulumu telefona yazar. iz: işlendi sayılan bağlantı; izle: ilk açılışta konvoy izlensin (kısa bağlantının varsayılanı)
+const kurulumUygula = (c, iz, izle) => {
+  if (CFG && kurulumKimlik(CFG) !== kurulumKimlik(c)) store.set('it_cfgOnceki', CFG);
+  CFG = c;
+  store.set('it_cfg', CFG);
+  if (iz) store.set('it_kodham', iz);
+  if (izle && store.get('it_izle') == null) store.set('it_izle', 1);
+};
+// Reddedilen bağlantılar (son 5)
+const kurRet = () => {
+  const r = store.get('it_kodRet');
+  return Array.isArray(r) ? r : [];
+};
+// KUR.bekleyen: onay bekleyen farklı kurulum { c, iz, izle } · KUR.adres: telefonda kurulum varken gelen, henüz bakılmamış kısa bağlantı
+// KUR.hazir: pencere iPhone'un "ana ekrana ekleyin" anlatımını gösteriyor · KUR.suruyor: yapıştırılan bağlantı indiriliyor
+const KUR = { bekleyen: null, adres: null, hazir: false, suruyor: false };
 let LINKLE = false;
 if (location.hash.startsWith('#k=')) {
-  const ham = location.hash.slice(3);
-  try {
-    const c = kurulumOku(ham);
-    LINKLE = true;
-    if (store.get('it_kodham') !== ham.slice(-80)) {
-      CFG = c;
-      store.set('it_cfg', CFG);
-      store.set('it_kodham', ham.slice(-80));
-      setTimeout(() => toast('Kurulum yüklendi'), 300);
+  const ham = location.hash.slice(3),
+    iz = ham.slice(-80);
+  if (!kurRet().includes(iz))
+    try {
+      const c = kurulumOku(ham);
+      if (store.get('it_kodham') === iz || !CFG || kurulumKimlik(CFG) === kurulumKimlik(c)) {
+        LINKLE = true;
+        if (store.get('it_kodham') !== iz) {
+          kurulumUygula(c, iz);
+          setTimeout(() => toast('Kurulum yüklendi'), 300);
+        }
+      } else KUR.bekleyen = { c, iz, izle: false };
+    } catch (e) {
+      setTimeout(() => toast('Kurulum linki okunamadı'), 300);
     }
-  } catch (e) {
-    toast('Kurulum linki okunamadı');
-  }
 }
-const KISA = location.hash.startsWith('#a=') ? location.hash.slice(3) : null;
-if (KISA) LINKLE = true;
-async function kisaLinkYukle(zorla) {
-  const KISA_ = zorla || KISA;
-  if (!KISA_ || (!zorla && store.get('it_kodham') === KISA_)) return false;
+// #a= kalıbı: kimlik 8 onaltılık karakter (adresle başka dosya okutulamaz), anahtar ve sonekler yalnız güvenli karakterler
+const KISA_KALIP = /^[0-9a-f]{8}\.[A-Za-z0-9_-]{16,}(\.[A-Za-z0-9_-]+)*$/;
+// KISA: telefonun kabul ettiği kısa bağlantı (diğer dosyalar soneklerini buradan okur: .izle-<kod>, .arac).
+// Telefonda kurulum varken gelen yeni bağlantı önce indirilip karşılaştırılır (KUR.adres); kabul edilince uygulama yeniden açılır.
+const KISA = (() => {
+  if (!location.hash.startsWith('#a=')) return null;
+  const k = location.hash.slice(3);
+  if (!KISA_KALIP.test(k)) {
+    setTimeout(() => toast('Kurulum linki okunamadı'), 300);
+    return null;
+  }
+  if (kurRet().includes(k)) return null;
+  if (CFG && store.get('it_kodham') !== k) {
+    KUR.adres = k;
+    return null;
+  }
+  LINKLE = true;
+  return k;
+})();
+// k/<kimlik>.txt'yi indirir (en çok 10 sn), çözer ve denetler
+const kisaCoz = async kod => {
+  const [id, kb] = kod.split('.');
+  const ub = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), c => c.charCodeAt(0));
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  const sure = ac ? setTimeout(() => ac.abort(), 10000) : 0;
   try {
-    const [id, kb] = KISA_.split('.');
-    const ub = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), c => c.charCodeAt(0));
-    const r = await fetch('k/' + id + '.txt?t=' + Date.now(), { cache: 'no-store' });
+    const r = await fetch('k/' + id + '.txt?t=' + Date.now(), { cache: 'no-store', signal: ac ? ac.signal : undefined });
     if (!r.ok) throw 0;
     const a = ub((await r.text()).trim());
     const key = await crypto.subtle.importKey('raw', ub(kb), 'AES-GCM', false, ['decrypt']);
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.slice(0, 12) }, key, a.slice(12));
-    const c = JSON.parse(new TextDecoder().decode(pt));
-    if (!c || !Array.isArray(c.p)) throw 0;
-    CFG = telDuzelt(c);
-    store.set('it_cfg', CFG);
-    store.set('it_kodham', KISA_);
-    if (store.get('it_izle') == null) store.set('it_izle', 1);
-    toast('Kurulum yüklendi');
-    return true;
+    return telDuzelt(kurulumDenetle(JSON.parse(new TextDecoder().decode(pt))));
+  } finally {
+    clearTimeout(sure);
+  }
+};
+// Kısa bağlantıdaki kurulumu yükler. zorla: hesap girişinden ya da yapıştırmadan gelen kod (her durumda uygulanır).
+// Adresten gelen bağlantı telefondakinden farklı bir kuruluma aitse uygulanmaz: KUR.bekleyen'e yazılır, açılıştan sonra sorulur.
+async function kisaLinkYukle(zorla) {
+  const kod = zorla || KISA || KUR.adres;
+  if (!kod || (!zorla && store.get('it_kodham') === kod)) return false;
+  if (!KISA_KALIP.test(kod)) {
+    toast('Kurulum kodu okunamadı');
+    return false;
+  }
+  let c;
+  try {
+    c = await kisaCoz(kod);
   } catch (e) {
     toast('Kurulum linki açılamadı; internet bağlantısını kontrol edin');
     return false;
   }
+  if (!zorla && CFG && kurulumKimlik(CFG) !== kurulumKimlik(c)) {
+    KUR.bekleyen = { c, iz: kod, izle: true };
+    return false;
+  }
+  kurulumUygula(c, kod, true);
+  toast('Kurulum yüklendi');
+  return true;
 }
-$('kurBtn').onclick = async () => {
-  const v = $('kurKod').value.trim();
-  const m = v.match(/#a=([0-9a-f]{8}\.[A-Za-z0-9_-]{16,})/) || v.match(/^([0-9a-f]{8}\.[A-Za-z0-9_-]{16,})$/);
+// Bağlantıyla gelen farklı kurulumu sorar (açılış görseli kalktıktan sonra). Evet: kurulum değişir, uygulama yeniden açılır.
+const kurulumSor = async () => {
+  const b = KUR.bekleyen;
+  if (!b) return;
+  KUR.bekleyen = null;
+  const ad = c => {
+    const P = (c && Array.isArray(c.p) && c.p) || [],
+      uc = [P[0], P[P.length - 1]].map(p => (p && p[2] != null ? String(p[2]) : '')).filter(Boolean);
+    return (c && c.u ? String(c.u) : 'Adsız kurulum') + (uc.length ? ' (' + uc.join(' → ') + ')' : '');
+  };
+  const evet = await onay(
+    'Kurulum değiştirilsin mi?',
+    'Bu bağlantı telefondaki kurulumu değiştirecek.\n\nŞimdiki: ' +
+      ad(CFG) +
+      '\nBağlantıdaki: ' +
+      ad(b.c) +
+      '\n\nBağlantıyı güvendiğiniz birinden almadıysanız “Vazgeç”e dokunun.'
+  );
+  if (!evet) {
+    store.set('it_kodRet', [b.iz].concat(kurRet().filter(x => x !== b.iz)).slice(0, 5));
+    toast('Kurulum değiştirilmedi');
+    return;
+  }
+  kurulumUygula(b.c, b.iz, b.izle);
+  toast('Kurulum değiştirildi; uygulama yeniden açılıyor');
+  setTimeout(() => yenile(), 600);
+};
+
+// ---- Kurulum penceresi ----
+const BAGIMSIZ = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const KUR_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+// iPhone'da Safari'den kurulum bağlantısıyla açıldı: kurulum ana ekrandaki uygulamaya adresle taşınır (Safari'nin deposu geçmez)
+const iosKurulum = () => LINKLE && !BAGIMSIZ && KUR_IOS;
+// "Önce ana ekrana ekleyin" notu yalnız iPhone'un tarayıcısında anlamlı
+$('a2hs').hidden = BAGIMSIZ || !KUR_IOS;
+const kurulumHazirGoster = () => {
+  const ov = $('kur');
+  ov.querySelector('.kur-form').hidden = true;
+  ov.querySelector('.kur-hazir').hidden = false;
+  $('kurBtn').textContent = 'Tamam';
+  KUR.hazir = true;
+  pencereAc(ov);
+};
+$('kurBtn').addEventListener('click', async () => {
+  if (KUR.hazir) {
+    pencereKapat('kur');
+    return;
+  }
+  if (KUR.suruyor) return;
+  const btn = $('kurBtn'),
+    v = $('kurKod').value.trim();
+  if (!v) {
+    toast('Önce kurulum bağlantısını ya da kodunu yapıştırın');
+    $('kurKod').focus();
+    return;
+  }
+  const m =
+    v.match(/#a=([0-9a-f]{8}\.[A-Za-z0-9_-]{16,}(?:\.[A-Za-z0-9_-]+)*)/) ||
+    v.match(/^([0-9a-f]{8}\.[A-Za-z0-9_-]{16,}(?:\.[A-Za-z0-9_-]+)*)$/);
   if (m) {
-    $('kurBtn').textContent = 'Yükleniyor…';
+    KUR.suruyor = true;
+    btn.disabled = true;
+    btn.textContent = 'Yükleniyor…';
     const ok = await kisaLinkYukle(m[1]);
-    $('kurBtn').textContent = 'Kur';
-    if (ok) {
-      $('kur').classList.remove('open');
-      basla();
-    }
+    KUR.suruyor = false;
+    btn.disabled = false;
+    btn.textContent = 'Kur';
+    if (!ok) return;
+    pencereKapat('kur');
+    // sonekli bağlantı (araç daveti .arac, izleme .izle-…): sonekler açılışta okunur, uygulama bağlantıyla yeniden açılır
+    if (m[1].split('.').length > 2) {
+      await geriBitti();
+      location.replace(location.pathname + '?v=' + Date.now() + '#a=' + m[1]);
+    } else basla();
     return;
   }
   const k = v.match(/#k=(.+)$/);
+  let c;
   try {
-    CFG = kurulumOku(k ? k[1] : v);
-    store.set('it_cfg', CFG);
-    $('kur').classList.remove('open');
-    basla();
+    c = kurulumOku(k ? k[1] : v);
   } catch (e) {
     toast('Kod geçersiz, tamamını kopyaladığınızdan emin olun');
+    return;
   }
-};
-const BAGIMSIZ = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-if (BAGIMSIZ) $('a2hs').style.display = 'none';
-if (LINKLE && !BAGIMSIZ && /iPhone|iPad/.test(navigator.userAgent)) {
-  $('kurKod').style.display = 'none';
-  $('kurBtn').textContent = 'Tamam';
-  $('kurBtn').onclick = () => $('kur').classList.remove('open');
-  $('kur').querySelector('.hint').innerHTML =
-    '<b>Kurulum hazır.</b> Şimdi alttaki Paylaş düğmesine, ardından <b>"Ana Ekrana Ekle"</b>ye dokunun. Uygulamayı bundan sonra ana ekrandaki simgeden açın. Konvoyu izlemek için “Uzaktan İzle”ye basın.';
-  $('a2hs').style.display = 'none';
-  setTimeout(() => $('kur').classList.add('open'), 400);
-}
+  kurulumUygula(c);
+  pencereKapat('kur');
+  basla();
+});

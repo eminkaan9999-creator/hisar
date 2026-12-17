@@ -132,8 +132,7 @@ function hizDogrula(H, p) {
     const C = H.cap,
       yolda = !!H.gitT && t - H.gitT < 90000 && acc <= 15,
       ogr = C.n >= 60;
-    let pencere = false,
-      kanit = false;
+    let kanit = false;
     const esikP = r =>
       ogr
         ? Math.max(8, Math.min((yolda ? 0.8 : 1) * (acc + r.acc), 2 * C.sac + 6))
@@ -153,7 +152,7 @@ function hizDogrula(H, p) {
     };
     const k1 = dene(geri(7000) >= 0 ? geri(7000) : geri(2500)),
       k2 = L.length > 2 && t - L[0].t >= 12000 ? dene(0) : 9;
-    pencere = k1 === 0 || k2 === 0;
+    const pencere = k1 === 0 || k2 === 0;
     const Dc = hav(C.ll, ll);
     if (pencere) {
       let R = yolda
@@ -327,12 +326,20 @@ const dtg = t => {
   return p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + ' C ' + AY[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2);
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// Kısa bildirim: ekranın üstünde metnin uzunluğuna göre 2,6–7 sn görünür; yenisi eskisinin yerini alır.
 function toast(t) {
   const e = $('toast');
+  if (!e) return;
   e.textContent = t;
-  e.style.display = 'block';
+  e.classList.add('acik');
   clearTimeout(e._t);
-  e._t = setTimeout(() => (e.style.display = 'none'), Math.min(7000, Math.max(2600, String(t).length * 55)));
+  e._t = setTimeout(
+    () => {
+      e.classList.remove('acik');
+      e.textContent = '';
+    },
+    Math.min(7000, Math.max(2600, String(t).length * 55))
+  );
 }
 // Açık bir komutla (ör. sesli komut) başlatılan iş için onay sorusunu atlar: await onaysiz(() => isiYap())
 let onayAtla = 0;
@@ -344,21 +351,48 @@ async function onaysiz(fn) {
     onayAtla--;
   }
 }
+// Onay kutusu: onay('Soru', 'Açıklama') → Promise<boolean>. Üst üste gelen sorular sıraya girer ve tek tek sorulur;
+// kutu yalnız "Evet" ya da "Vazgeç" ile kapanır (geri tuşu, perde ve Esc kapatmaz: data-kalici).
+const ONAY = { sira: [], acik: null, odak: null };
 function onay(t, p) {
   if (onayAtla > 0) return Promise.resolve(true);
   return new Promise(res => {
-    $('onT').textContent = t;
-    $('onP').textContent = p || '';
-    $('ovOnay').classList.add('open');
-    $('onE').onclick = () => {
-      $('ovOnay').classList.remove('open');
-      res(true);
-    };
-    $('onH').onclick = () => {
-      $('ovOnay').classList.remove('open');
-      res(false);
-    };
+    ONAY.sira.push({ t, p: p || '', res });
+    if (!ONAY.acik) onaySor();
   });
 }
+// Sıradaki soruyu kutuya yazar ve kutuyu açar (sıra boşsa kutuyu kapatır)
+const onaySor = () => {
+  const s = ONAY.sira.shift() || null,
+    ov = $('ovOnay');
+  ONAY.acik = s;
+  if (!s) {
+    pencereKapat(ov);
+    try {
+      // yazı alanına geri odaklanmaz: telefonda klavye kendiliğinden açılmasın
+      const o = ONAY.odak;
+      if (o && o.isConnected && !o.matches('input,textarea,select')) o.focus({ preventScroll: true });
+    } catch (_) {}
+    ONAY.odak = null;
+    return;
+  }
+  if (!pencereAcikMi(ov)) ONAY.odak = document.activeElement;
+  $('onT').textContent = s.t;
+  $('onP').textContent = s.p;
+  $('onP').parentNode.hidden = !s.p;
+  pencereAc(ov);
+  try {
+    ov.querySelector('.sheet').focus({ preventScroll: true });
+  } catch (_) {}
+};
+// Kutudaki düğmelere bir kez bağlanır: yanıtı bekleyene iletir, sıradaki soruya geçer
+const onayYanit = sonuc => {
+  const s = ONAY.acik;
+  if (!s) return;
+  onaySor();
+  s.res(sonuc);
+};
+$('onE').addEventListener('click', () => onayYanit(true));
+$('onH').addEventListener('click', () => onayYanit(false));
 const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 const dec = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/\s+/g, '').replace(/^.*#k=/, '')))));

@@ -474,7 +474,7 @@ export async function uygulamaHazir(telefon, { zamanAsimi = 20000 } = {}) {
 export const SECICI = {
   altSekme: k => '#altNav .anB[data-k=' + k + ']', // harita | ara | not | msj | menu
   cekmece: '#cekmece.acik',
-  cekmeceOge: id => '#ckIcerik .ckO[data-id=' + id + ']',
+  cekmeceOge: id => '#cekmece #' + id, // yeni çekmecede menü düğmelerinin kendisi çekmecenin içindedir
   hesap: {
     pencere: '#ovHesap', sekme: k => '#hsSek button[data-k=' + k + ']', ad: '#hsAd', sifre: '#hsSifre', sifre2: '#hsSifre2', giris: '#hsGiris', kayit: '#hsKayit',
     durum: '#hsDur', bekle: '#hsBekle', bekleMetin: '#hsBekleMetin', durumKontrol: '#hsDurumB', kodVar: '#hsKodVar',
@@ -556,10 +556,11 @@ export async function anaEkran(telefon) {
  *   · görünmüyorsa doğrudan `click()` ile tetiklenir (v220'de de çekmece öğeleri aynı şeyi yapar: asıl düğmeler kapalı menüde durur).
  *     Tetiklemeden önce, çekmecenin açılırken yaptığı gibi açık çekmece ve pencereler kapatılır.
  * Düğme `hidden`/`disabled` ise (öğe o kullanıcıya ya da o duruma kapalı) hata verir; yine de tetiklemek için `{ zorla: true }`.
- * `{ yol: 'cekmece' }`: v220 çekmecesi üzerinden, kullanıcının yaptığı gibi (alt çubuk → Menü → öğe). Görünüme bağlıdır.
+ * `{ yol: 'cekmece' }`: çekmece üzerinden, kullanıcının yaptığı gibi (alt çubuk → Menü → öğe; kapalı "Gelişmiş" bölümü açılır,
+ *   arama kutusu öğeyi elemişse temizlenir). Görünüme bağlıdır.
  */
 export async function menuSec(telefon, id, { yol = 'kimlik', zorla = false } = {}) {
-  if (yol === 'cekmece') return cekmecedenSec(telefon, id);
+  if (yol === 'cekmece') return cekmecedenSec(telefon, id, { zorla });
   const p = telefon.page, dugme = p.locator('#' + id);
   if (!(await dugme.count())) throw new Error('menuSec: sayfada böyle bir menü düğmesi yok: #' + id);
   const d = await dugme.evaluate(e => ({ gizli: !!e.hidden, kapali: !!e.disabled }));
@@ -578,19 +579,67 @@ export async function menuSec(telefon, id, { yol = 'kimlik', zorla = false } = {
     e.click();
   });
 }
-/** v220 çekmecesi üzerinden menü öğesi seçer (alt çubuk → Menü → öğe). Görünüme bağlıdır; bkz. menuSec. */
-async function cekmecedenSec(telefon, id) {
+/** Çekmeceyi alt çubuktaki "Menü" sekmesiyle açar; açılmasını ve kayarak girişin bitmesini bekler. */
+export async function cekmeceAc(telefon) {
   const p = telefon.page;
-  if (!(await p.locator(SECICI.cekmece).count())) await p.click(SECICI.altSekme('menu'));
+  if (!(await p.locator(SECICI.cekmece).count())) await p.locator(SECICI.altSekme('menu')).click();
   await p.waitForSelector(SECICI.cekmece);
+  // kayarak girişin bitmesi de beklenir: ölçüm ve ekran görüntüsü çekmecenin son yerinde alınsın
+  await p.waitForFunction(() => !document.getElementById('cekmece').getAnimations().length);
+}
+/** Çekmece kayarak kapanır (≤220 ms): kapanış bitene dek altındaki öğeler dokunma almaz. */
+const cekmeceKapandi = p =>
+  p.waitForFunction(() => {
+    const c = document.getElementById('cekmece');
+    return !c.classList.contains('acik') && getComputedStyle(c).visibility === 'hidden';
+  });
+/** Çekmeceyi kapatma düğmesiyle kapatır; kayarak çıkışının bitmesini de bekler. */
+export async function cekmeceKapat(telefon) {
+  const p = telefon.page;
+  if (await p.locator(SECICI.cekmece).count()) await p.locator('#mKapat').click();
+  await cekmeceKapandi(p);
+}
+/** Çekmece üzerinden menü öğesi seçer (alt çubuk → Menü → öğe), kullanıcının yaptığı gibi. Gizli ya da aramayla elenmiş öğe: bkz. menuSec. */
+async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
+  const p = telefon.page;
+  await cekmeceAc(telefon);
   const oge = p.locator(SECICI.cekmeceOge(id));
   if (!(await oge.count())) throw new Error('menuSec: menüde böyle bir öğe yok: ' + id);
-  // "Diğer araçlar" grubu kapalı gelir: başlığına dokunulup açılır
-  const kapaliGrup = await oge.evaluate(o => { const g = o.closest('.ckGrup'); return !!g && !g.classList.contains('acik'); });
-  if (kapaliGrup) await oge.locator('xpath=ancestor::div[contains(@class,"ckGrup")]/div[contains(@class,"ckG")]').click();
-  if (await oge.evaluate(o => o.hidden)) throw new Error('menuSec: öğe bu durumda menüde gizli: ' + id);
+  const d = await oge.evaluate(o => ({
+    gizli: o.hidden || o.classList.contains('menu-gizli') || !!o.closest('.menu-gizli'),
+    elendi: o.classList.contains('menu-elendi'),
+    kapali: !!o.closest('details:not([open])')
+  }));
+  if (d.gizli && !zorla) throw new Error('menuSec: öğe bu durumda menüde gizli: ' + id);
+  if (d.elendi) {
+    await p.fill('#ckAra', '');
+    await p.waitForFunction(i => !document.getElementById(i).classList.contains('menu-elendi'), id);
+  }
+  if (d.kapali) await p.locator('#menuGelismis > summary').click();
+  await oge.scrollIntoViewIfNeeded();
   await oge.click();
-  await p.waitForFunction(() => !document.querySelector('#cekmece.acik'));
+  await cekmeceKapandi(p);
+}
+
+/**
+ * Parmakla sürükleme (dokunma olayları; tarayıcı bunlardan pointerType 'touch' işaretçi olayları üretir).
+ * `basili`: harekete başlamadan önce parmağın basılı kalacağı süre (uzun basma hareketinin kendisi; durum beklemesi değil).
+ */
+export async function dokunSurukle(telefon, [x1, y1], [x2, y2], { adim = 10, sure = 200, basili = 0 } = {}) {
+  const cdp = await telefon.context.newCDPSession(telefon.page);
+  const nokta = (x, y) => [{ x: Math.round(x), y: Math.round(y), id: 1, radiusX: 4, radiusY: 4, force: 1 }];
+  const uyu = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: nokta(x1, y1) });
+    if (basili) await uyu(basili);
+    for (let i = 1; i <= adim; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: nokta(x1 + ((x2 - x1) * i) / adim, y1 + ((y2 - y1) * i) / adim) });
+      await uyu(sure / adim);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally {
+    await cdp.detach().catch(() => {});
+  }
 }
 
 // ─────────────────────────────────────────── hesap adımları ───────────────────────────────────────────

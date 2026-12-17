@@ -187,8 +187,7 @@ function ayarKaydet() {
       toast('Kurulum kodu geçersiz');
       return;
     }
-    CFG = c;
-    store.set('it_cfg', CFG);
+    kurulumUygula(c); // önceki kurulum farklıysa it_cfgOnceki'ye saklanır (kurulum ekranındaki gibi)
     ['G', 'D'].forEach(y => {
       const st = store.get('it_s_' + y);
       if (st) {
@@ -200,7 +199,7 @@ function ayarKaydet() {
     });
     pencereKapat('ovAyar');
     toast('Yeni kurulum yüklendi, uygulama yeniden açılıyor');
-    setTimeout(() => location.reload(), 600);
+    setTimeout(yenile, 600);
     return;
   }
   if (!SBD) {
@@ -238,7 +237,9 @@ async function kurulumKaldir() {
       .filter(k => k.startsWith('it_'))
       .forEach(k => localStorage.removeItem(k));
   } catch (e) {}
-  location.reload();
+  // adresteki kurulum bağlantısı (#k= / #a=) bırakılır: yoksa açılışta kurulum kendiliğinden geri yüklenirdi
+  await geriBitti();
+  location.replace(location.pathname + '?v=' + Date.now());
 }
 Object.assign(NOT_DUGME, {
   tnEksi: () => tnAyar(tnAl() - 1),

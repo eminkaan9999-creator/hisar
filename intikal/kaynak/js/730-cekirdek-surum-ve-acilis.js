@@ -1,86 +1,154 @@
+// ===== Sürüm, güncelleme ve açılış =====
 const SURUM = __SURUM__;
 $('surumYazi').textContent = 'Sürüm ' + SURUM;
-// yeni sürüm: açılışı bekletmez; arka planda indirilir, uygulama arka plana geçince ya da dokununca yenilenir
-/* yeni sürüm telefona tamamen inmişse, uygulama arka plandan dönünce sessizce uygulanır (önbellekten, anında) */
-let gizT = 0;
-document.addEventListener('visibilitychange', async () => {
-  if (document.hidden) {
-    gizT = Date.now();
-    return;
-  }
-  if (!YS || YS <= SURUM || !gizT || Date.now() - gizT < 30000 || !window.caches) return;
-  /* kullanıcı bir ekranın ortasındaysa (açık pencere, yazı yazıyor, kayıt/arama sürüyor) dokunma: sonraki açılışta uygulanır */
-  try {
-    const ae = document.activeElement;
-    if (
-      document.querySelector('.ov.open') ||
-      (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) ||
-      document.body.classList.contains('hxAcik')
-    )
-      return;
-    const r = await (await caches.open('hisar-app-v1')).match(new URL('index.html', location.href).href);
-    if (!r) return;
-    const t = await r.text();
-    if (t.indexOf('const SURUM=' + YS + ';') < 0) return;
-    store.set('it_otoGunc', SURUM);
-    location.reload();
-  } catch (_) {}
-});
-let YS = 0;
-function yeniSurumHazir(y) {
-  if (YS !== y && window.caches)
-    fetch(new URL('index.html', location.href).href, { cache: 'no-cache' })
-      .then(async r => {
-        if (r.ok && (await r.clone().text()).indexOf('const SURUM=' + y + ';') >= 0)
-          (await caches.open('hisar-app-v1')).put(new URL('index.html', location.href).href, r);
-      })
-      .catch(() => {});
-  YS = y;
-  if (document.hidden) return;
-  let e = $('ysHazir');
-  if (!e) {
-    e = document.createElement('button');
-    e.id = 'ysHazir';
-    e.onclick = () => location.reload();
-    document.body.append(e);
-  }
-  e.textContent = '✨ Yeni sürüm hazır · yenilemek için dokunun';
-  setTimeout(() => {
-    try {
-      e.remove();
-    } catch (_) {}
-  }, 12000);
-}
-function yenile(v) {
-  location.replace(location.pathname + '?v=' + (v || Date.now()) + (/^#[ka]=/.test(location.hash) ? location.hash : ''));
-}
-let sonBakis = 0;
-function surumBak() {
-  if (Date.now() - sonBakis < 30000) return;
-  sonBakis = Date.now();
+
+// ---- Güncelleme ----
+// Sözleşme: surumBak() sunucudaki sürüme bakar (en çok 30 sn'de bir), yeniSurumHazir(y) yeni sürümü indirir, yenile() uygulamayı
+// yeniden açar. Yeni sayfa önce indirilir, doğrulanır (sürüm dizgisi, sayfanın tamamı) ve uygulamanın önbelleğine yazılır;
+// ancak ondan sonra "hazır" sayılır (R4-08). Hazır sürüm: uygulama öne yeni geldiyse ve kullanıcı henüz dokunmadıysa hemen,
+// arka planda en az 30 sn kalıp dönüldüyse sessizce uygulanır; aksi hâlde "Yeni sürüm hazır" bandı çıkar. Kullanıcı bir işin
+// ortasındaysa (açık pencere, yazı, menü) ya da araç hızla ilerliyorsa beklenir. İndirme başarısızsa 15 sn → 5 dk artan
+// aralıkla yeniden denenir.
+const GUNCEL = { yeni: 0, hazir: 0, sonra: 0, suruyor: null, deneme: 0, denemeT: 0, sonBakis: 0, gizT: 0, gorT: Date.now(), dokunus: 0 };
+const guncelSayfa = () => new URL('index.html', location.href).href;
+// Sunucudaki sürüm (bağlantı yoksa 0)
+const surumSor = () =>
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(r => (r.ok ? r.json() : null))
-    .then(j => {
-      const y = j && Number(j.v);
-      if (!(y > SURUM)) return;
-      let d = null;
-      try {
-        d = JSON.parse(sessionStorage.getItem('it_surum') || 'null');
-      } catch (e) {}
-      if (d && d.v === y && Date.now() - d.t < 90000) return;
-      try {
-        sessionStorage.setItem('it_surum', JSON.stringify({ v: y, t: Date.now() }));
-      } catch (e) {}
-      yeniSurumHazir(y);
+    .then(j => Number(j && j.v) || 0)
+    .catch(() => 0);
+// y sürümünün sayfasını indirir, doğrular ve önbelleğe yazar; doğrulanamazsa hata verir (hiçbir şeye dokunmaz)
+const sayfaIndir = y => {
+  if (GUNCEL.hazir >= y) return Promise.resolve(true);
+  if (GUNCEL.suruyor) return GUNCEL.suruyor;
+  GUNCEL.suruyor = fetch(guncelSayfa() + '?s=' + y, { cache: 'no-store' })
+    .then(r => {
+      if (!r.ok) throw 0;
+      return r.text();
     })
-    .catch(() => {});
+    .then(async t => {
+      if (t.indexOf('const SURUM=' + y + ';') < 0 || t.lastIndexOf('</html>') < t.length - 200) throw 0;
+      if (window.caches)
+        await (
+          await caches.open('hisar-app-v1')
+        ).put(guncelSayfa(), new Response(t, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+      GUNCEL.hazir = Math.max(GUNCEL.hazir, y);
+      GUNCEL.deneme = 0;
+      try {
+        if (navigator.serviceWorker)
+          navigator.serviceWorker.getRegistration().then(
+            g => g && g.update(),
+            () => {}
+          );
+      } catch (_) {}
+      return true;
+    })
+    .finally(() => {
+      GUNCEL.suruyor = null;
+    });
+  return GUNCEL.suruyor;
+};
+// kullanıcı bir işin ortasında mı (sayfa yenilenirse yaptığı iş bölünür)
+const guncelMesgul = () => {
+  const ae = document.activeElement,
+    B = document.body;
+  if (document.querySelector('.ov.open') || $('cekmece').classList.contains('acik')) return true;
+  if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
+  if (B.classList.contains('hxAcik') || B.classList.contains('ytAcik') || B.classList.contains('tkAcik')) return true;
+  try {
+    return watchId != null && (speed || 0) > 4;
+  } catch (_) {
+    return false;
+  }
+};
+const ysBant = () => $('ysHazir');
+// Hazır sürümü uygular ya da bandı gösterir
+const surumUygula = () => {
+  if (!(GUNCEL.hazir > SURUM) || document.hidden) return;
+  if (guncelMesgul()) return;
+  if (Date.now() - GUNCEL.gorT < 20000 && GUNCEL.dokunus < GUNCEL.gorT) {
+    yenile();
+    return;
+  }
+  if (GUNCEL.sonra < GUNCEL.hazir) sinifYaz(ysBant(), 'acik', true);
+};
+function yeniSurumHazir(y) {
+  if (!(y > SURUM)) return;
+  GUNCEL.yeni = Math.max(GUNCEL.yeni, y);
+  clearTimeout(GUNCEL.denemeT);
+  sayfaIndir(GUNCEL.yeni).then(surumUygula, () => {
+    GUNCEL.denemeT = setTimeout(() => yeniSurumHazir(GUNCEL.yeni), Math.min(300000, 15000 * 2 ** GUNCEL.deneme++));
+  });
 }
-surumBak();
+function surumBak() {
+  if (document.hidden || Date.now() - GUNCEL.sonBakis < 30000) return;
+  GUNCEL.sonBakis = Date.now();
+  surumSor().then(y => {
+    if (y > SURUM) yeniSurumHazir(y);
+  });
+}
+// Uygulamayı yeniden açar (?v= ile; adresteki kurulum bağlantısı korunur). Daha yeni sürüm biliniyor ama henüz inmediyse önce
+// o indirilip önbelleğe yazılır (en çok 6 sn): eski servis çalışanı altında da yeni sürüm ilk açılışta gelir (R4-07).
+async function yenile(v) {
+  if (GUNCEL.yeni > SURUM && GUNCEL.hazir < GUNCEL.yeni)
+    try {
+      await Promise.race([sayfaIndir(GUNCEL.yeni), new Promise(r => setTimeout(r, 6000))]);
+    } catch (_) {}
+  await geriBitti();
+  location.replace(location.pathname + '?v=' + (v || Date.now()) + (/^#[ka]=/.test(location.hash) ? location.hash : ''));
+}
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') surumBak();
+  if (document.hidden) {
+    GUNCEL.gizT = Date.now();
+    return;
+  }
+  GUNCEL.gorT = Date.now();
+  if (GUNCEL.hazir > SURUM && GUNCEL.gizT && GUNCEL.gorT - GUNCEL.gizT >= 30000 && !guncelMesgul()) {
+    yenile();
+    return;
+  }
+  surumBak();
 });
+addEventListener('pointerdown', () => (GUNCEL.dokunus = Date.now()), { capture: true, passive: true });
 setInterval(surumBak, 60000);
-$('bGuncel').onclick = () => yenile();
+$('ysHazir').addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-ys]');
+  if (!b) return;
+  if (b.dataset.ys === 'guncelle') {
+    b.disabled = true;
+    yenile();
+    return;
+  }
+  GUNCEL.sonra = GUNCEL.hazir;
+  sinifYaz(ysBant(), 'acik', false);
+});
+// Menü → Uygulamayı güncelle: yeni sürüm varsa indirip açar; yoksa güncel olduğunu söyler
+$('bGuncel').addEventListener('click', async () => {
+  toast('Güncelleme denetleniyor…');
+  const y = await surumSor();
+  if (!y) {
+    toast('Sunucuya ulaşılamadı; güncelleme denetlenemedi');
+    return;
+  }
+  if (!(y > SURUM)) {
+    toast('Uygulama güncel · Sürüm ' + SURUM);
+    return;
+  }
+  GUNCEL.yeni = Math.max(GUNCEL.yeni, y);
+  toast('Yeni sürüm (' + y + ') indiriliyor…');
+  yenile();
+});
+
+// ---- Açılış ----
+// İlk boyamadan sonra: bir kare çizildikten sonra çalışır (ağ isteği başlatan, ekranı beklemeyen işler)
+const boyamaSonra = f =>
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      try {
+        f();
+      } catch (_) {}
+    }, 0)
+  );
 async function basla() {
   setTimeout(() => {
     try {
@@ -94,10 +162,9 @@ async function basla() {
   haritaBoyut();
   ROUTE = rotaHizli();
   setupYon();
-  havaGetir(true);
-  rotaArkadaTamamla();
+  boyamaSonra(() => havaGetir(true));
+  boyamaSonra(rotaArkadaTamamla);
   if (ROUTE.src !== 'düz') setTimeout(() => osmGetir(false), 1500);
-  bildirimDugme();
   setTimeout(async () => {
     try {
       nbGoc();
@@ -115,8 +182,8 @@ async function basla() {
   ilkDuzen();
   RC.ilk = 0;
 }
-/* Ana ekran ilk karede son hâliyle gelir: eskiden açılıştan 0,3–2,5 sn sonra sırayla beliren parçalar (arşiv görünümü, gece haritası,
-   son konum, hız/varış göstergesi, kartlar, alt gezinme) burada hemen kurulur. Ağ gerektirenler arka planda kendi sırasıyla sürer. */
+/* Ana ekran ilk karede son hâliyle gelir: arşiv görünümü, gece haritası, son konum, hız/varış göstergesi, kartlar ve alt gezinme
+   burada hemen kurulur. Ağ gerektirenler arka planda kendi sırasıyla sürer. */
 function ilkDuzen() {
   const d = f => {
     try {
@@ -150,10 +217,10 @@ function ilkDuzen() {
     gpsKontrol();
   });
   d(() => {
-    if (!(LINKLE && !BAGIMSIZ && /iPhone|iPad/.test(navigator.userAgent))) hesapIlk();
+    if (!iosKurulum()) hesapIlk();
   });
 }
-/* açılış ekranı: uygulama çizilir çizilmez kalkar. Harita karoları önbellekten gelir; ilk kare haritasıyla görünsün diye en çok 150 ms beklenir. */
+/* Açılış görseli: uygulama çizilir çizilmez kalkar. Harita karoları önbellekten gelir; ilk kare haritasıyla görünsün diye en çok 150 ms beklenir. */
 function acilisBitir() {
   const kapat = window.__acKapat;
   if (typeof kapat !== 'function') return;
@@ -186,15 +253,34 @@ function acilisBitir() {
   }
 }
 (async () => {
+  let yenileniyor = false;
   try {
-    await kisaLinkYukle();
+    const yuklendi = await kisaLinkYukle();
+    // telefondaki kurulumun yeni bağlantısı kabul edildi: soneki (.izle-/.arac) olan bağlantı yeniden açılışta işlenir
+    if (yuklendi && KUR.adres) {
+      if (KUR.adres.split('.').length > 2) {
+        yenileniyor = true;
+        yenile();
+        return;
+      }
+      LINKLE = true;
+    }
     if (CFG) basla();
     else {
       hesapAc();
       const kk = $('hsKodVar');
       if (kk) kk.hidden = false;
     }
+  } catch (e) {
+    // hata konsolda görünsün, açılışın kalanı yine de sürsün
+    setTimeout(() => {
+      throw e;
+    }, 0);
   } finally {
-    acilisBitir();
+    if (!yenileniyor) acilisBitir();
   }
+  // bağlantıyla gelen farklı kurulum sorulur; iPhone'un tarayıcısında kurulum bağlantısıyla açıldıysa ana ekrana ekleme anlatılır
+  if (KUR.bekleyen) setTimeout(kurulumSor, 300);
+  else if (CFG && iosKurulum()) setTimeout(kurulumHazirGoster, 400);
+  setTimeout(surumBak, 2500);
 })();

@@ -60,7 +60,9 @@ function menuDurum(id, durum, ton) {
   }
   const sinif = 'etiket' + (ton ? ' ' + ton : durum === true ? ' olumlu' : '');
   if (d.className !== sinif) d.className = sinif;
-  yaz(d, metin);
+  if (d.dataset.durum !== metin) d.dataset.durum = metin;
+  // yaz()'ın önbelleği değil asıl metin karşılaştırılır: eski kod etikete doğrudan yazmış olabilir
+  if (d.textContent !== metin) d.textContent = metin;
   gizle(d, !metin);
 }
 // Sayı rozeti (okunmamış mesaj, bekleyen başvuru…): rozetYaz('anMesaj', 3) → "3"; 0/boş → rozet boşalır (boş rozet
@@ -80,32 +82,88 @@ function rozetYaz(id, sayi) {
 }
 
 // ---- Geri tuşu (Android) / geri kaydırma: en son açılan katmanı kapatır ----
-// Açılan her katman (pencere, çekmece…) geriEkle ile kaydolur; kapanınca geriSil. Tarayıcı geçmişi bu yığınla eşit tutulur.
-const GERI = { yigin: [], derinlik: 0, yoksay: 0, bekleyen: 0 };
+// Açılan her katman (pencere, çekmece…) geriEkle ile kaydolur; kapanınca geriSil. Tarayıcı geçmişi bu yığınla eşit tutulur:
+// her açık katman için geçmişte bir kayıt ({hk: sırası}). Açılışın kaydı aynı görevin sonunda eklenir (katman ekranda
+// görünmeden: hemen ardından gelen geri tuşu ya da sayfa yenileme kaydı bulur); kapanışlar toplanıp tek geri gidişle silinir.
+// gidiyor: sayfa yeniden yükleniyor ya da başka adrese gidiyor; o sırada geçmişte gezinmek (history.go) o gidişi iptal eder.
+// donus: bizim başlattığımız geri gidiş sürüyor; bitene dek kayıt eklenmez (gidişle yarışır), bitince yeniden eşitlenir.
+const GERI = { yigin: [], derinlik: 0, bekleyen: 0, hemen: 0, donus: 0, gidiyor: 0 };
+function geriKayit() {
+  try {
+    return (history.state && history.state.hk) || 0;
+  } catch (_) {
+    return 0;
+  }
+}
+// Geride bu belgenin adresini taşıyan kaç kayıt var (katman kayıtları aynı adresi taşır). Geri gidiş bunu aşmaz:
+// uygulamanın dışına (önceki sayfaya, boş sayfaya) gidilmez. Navigation API olmayan tarayıcıda sınır bilinmez.
+function geriPayi() {
+  try {
+    const su = window.navigation && navigation.currentEntry;
+    if (!su) return Infinity;
+    const g = navigation.entries();
+    let k = 0;
+    while (su.index - k > 0 && g[su.index - k - 1] && g[su.index - k - 1].url === su.url) k++;
+    return k;
+  } catch (_) {
+    return Infinity;
+  }
+}
 function geriEsitle() {
+  clearTimeout(GERI.bekleyen);
   GERI.bekleyen = 0;
+  if (GERI.gidiyor || GERI.donus) return;
   const hedef = GERI.yigin.length;
   try {
     while (GERI.derinlik < hedef) {
       history.pushState({ hk: GERI.derinlik + 1 }, '');
       GERI.derinlik++;
     }
-    if (GERI.derinlik > hedef) {
-      const n = GERI.derinlik - hedef;
-      GERI.derinlik = hedef;
-      GERI.yoksay++;
-      history.go(-n);
+    if (GERI.derinlik <= hedef) return;
+    // sayfa yüklenirken geçmişte gezinmek yüklemeyi bölebilir: yükleme bitince
+    if (document.readyState !== 'complete') {
+      addEventListener('load', geriPlanla, { once: true });
+      return;
     }
+    const n = Math.min(GERI.derinlik - hedef, geriPayi());
+    if (n > 0) {
+      // popstate 1 sn içinde gelmezse (gidilemedi, gidiş iptal oldu) bulunulan kayıt hedef sırada sayılır; gidiş
+      // yinelenmez: geç gelen bir gidişin üstüne ikincisi eklenirse uygulamanın dışına çıkılabilirdi
+      GERI.donus = setTimeout(() => {
+        GERI.donus = 0;
+        geriSabitle(hedef);
+      }, 1000);
+      history.go(-n);
+    } else geriSabitle(hedef);
   } catch (_) {}
 }
-function geriPlanla() {
+// Geride uygulamanın kaydı kalmadı: bulunulan kayıt istenen sıraya çekilir (geri tuşu bir sonraki basışta uygulamadan çıkar)
+function geriSabitle(hedef) {
+  try {
+    history.replaceState({ hk: hedef }, '');
+  } catch (_) {}
+  GERI.derinlik = hedef;
+  geriPlanla();
+}
+// Kapanışlar görev sonunda toplanır (setTimeout); açılışlar aynı görevin sonunda işlenir (hemen)
+function geriPlanla(hemen) {
+  if (hemen === true) {
+    if (!GERI.hemen) {
+      GERI.hemen = 1;
+      queueMicrotask(() => {
+        GERI.hemen = 0;
+        geriEsitle();
+      });
+    }
+    return;
+  }
   if (!GERI.bekleyen) GERI.bekleyen = setTimeout(geriEsitle, 0);
 }
 function geriEkle(ad, kapat) {
   const i = GERI.yigin.findIndex(g => g.ad === ad);
   if (i >= 0) GERI.yigin.splice(i, 1);
   GERI.yigin.push({ ad, kapat });
-  geriPlanla();
+  geriPlanla(true);
 }
 function geriSil(ad) {
   const i = GERI.yigin.findIndex(g => g.ad === ad);
@@ -113,20 +171,42 @@ function geriSil(ad) {
   GERI.yigin.splice(i, 1);
   geriPlanla();
 }
+// Geçmiş eşitlemesi bitince çözülür (en çok ~1,2 sn). Sayfayı yeniden yüklemeden ya da başka adrese gitmeden önce beklenir:
+// pencere kapanırken planlanan history.go, hemen ardından başlayan gidişi iptal eder (yenile() bunu kendisi yapar).
+function geriBitti() {
+  return new Promise(coz => {
+    const bak = n => (n < 48 && (GERI.bekleyen || GERI.hemen || GERI.donus) ? setTimeout(() => bak(n + 1), 25) : coz());
+    bak(0);
+  });
+}
 try {
-  // sayfa, bir katman açıkken yenilendiyse geçmişte bizim kaydımız kalmıştır: derinliği oradan al, eşitleme geri sarar
-  GERI.derinlik = (history.state && history.state.hk) || 0;
-  if (GERI.derinlik) geriPlanla();
+  // Navigation API olan tarayıcılarda başka belgeye her gidiş kendiliğinden anlaşılır (location.reload/replace, bağlantı);
+  // gidiş gerçekleşmezse (indirme, tel: bağlantısı, iptal) eşitleme 3 sn sonra yeniden açılır
+  if (window.navigation && navigation.addEventListener)
+    navigation.addEventListener('navigate', e => {
+      if (e.destination.sameDocument || e.navigationType === 'traverse' || e.downloadRequest) return;
+      clearTimeout(GERI.gidiyor);
+      GERI.gidiyor = setTimeout(() => {
+        GERI.gidiyor = 0;
+        geriPlanla();
+      }, 3000);
+    });
 } catch (_) {}
+// sayfa, bir katman açıkken yenilendiyse geçmişte bizim kaydımız kalmıştır: derinlik oradan alınır, eşitleme geri sarar
+// (yükleme bitince; geride uygulamanın kaydı yoksa sarılmaz, kayıt sıfırlanır)
+GERI.derinlik = geriKayit();
+if (GERI.derinlik) geriPlanla();
 window.addEventListener('popstate', () => {
-  if (GERI.yoksay > 0) {
-    GERI.yoksay--;
+  const simdi = geriKayit();
+  if (GERI.donus) {
+    // bizim geri gidişimiz geldi: sıra kayıttan okunur, arada açılan katman olduysa yeniden eşitlenir
+    clearTimeout(GERI.donus);
+    GERI.donus = 0;
+    GERI.derinlik = simdi;
+    geriEsitle();
     return;
   }
-  let simdi = 0;
-  try {
-    simdi = (history.state && history.state.hk) || 0;
-  } catch (_) {}
+  // kullanıcının geri tuşu: aradaki katmanlar en üstten başlayarak kapanır
   const geri = GERI.derinlik - simdi;
   GERI.derinlik = simdi;
   for (let i = 0; i < geri; i++) {
@@ -312,4 +392,26 @@ document.addEventListener('keydown', e => {
   };
   document.addEventListener('touchend', bitir);
   document.addEventListener('touchcancel', bitir);
+})();
+// Ekran klavyesi: klavyenin görünür alanın altında kapladığı yükseklik kökte --klavye (px) olarak yazılır; pencereler alt
+// boşluğu buna göre bırakır (20-pencere.css). Yakınlaştırma klavye sayılmaz; 48 px'ten küçük farklar (adres çubuğu) yok sayılır.
+(() => {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  let kare = 0,
+    son = 0;
+  const olc = () => {
+    kare = 0;
+    let k = vv.scale > 1.01 ? 0 : Math.round(innerHeight - vv.height - vv.offsetTop);
+    if (k < 48) k = 0;
+    if (k === son) return;
+    son = k;
+    if (k) document.documentElement.style.setProperty('--klavye', k + 'px');
+    else document.documentElement.style.removeProperty('--klavye');
+  };
+  const planla = () => {
+    if (!kare) kare = requestAnimationFrame(olc);
+  };
+  vv.addEventListener('resize', planla);
+  vv.addEventListener('scroll', planla);
 })();

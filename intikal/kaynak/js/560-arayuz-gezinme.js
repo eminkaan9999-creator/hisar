@@ -1,364 +1,380 @@
-// ===== Hisar 360 tarzı gezinme: sol çekmece + alt sekme çubuğu =====
-const CEK_AD = {
-  bCanli: 'Canlı konumumu paylaş (yaya/araç)',
-  bHizli: 'Hızlı konvoy (izinsiz)',
-  bSesSec: 'Ses seçimi (yol tarifi sesi)',
+// ===== Gezinme: menü çekmecesi + alt sekme çubuğu =====
+// Çekmece (100-menu.html) sabit işaretlemedir: her satır gerçek düğmedir (#bX) ve işini sahibi alan bağlar.
+// Bu dosyada: satır adları (MENU_AD), menüde arama, satır/grup görünürlüğü, çekmecenin açılıp kapanması, hesap satırı,
+// alt sekmelerin işleri ve etkin sekmenin işareti. Satırın durum etiketi menuDurum('bX', …), sayı rozeti rozetYaz('bX', n) ile
+// yazılır (005). Satırı gizlemek için sahibi hidden kullanır; gizli satır yer kaplamaz, satırı kalmayan grup başlığıyla kaybolur.
+
+// Menü satırlarının adları (tek kaynak: başka ekranlar satır adını buradan okur)
+const MENU_AD = {
   bGorev: 'İzinli intikal oluştur',
-  bForm: 'Emniyet formları (Form 110, Ek-4)',
-  bKural: 'Emniyet ve hız kuralları',
-  bYonT: 'Sesli yön tarifi',
-  bFit: 'Tüm güzergahı göster',
-  bFollow: 'Aracı takip et',
-  bGG: 'Gece görüşü',
-  bPoi: 'Haritadaki yerler',
-  bIndir: 'Çevrimdışı harita',
-  bDuzenle: 'Güzergah ve planlar',
-  bYt: 'Yol tarifi',
-  bRapor: 'İntikal raporu (PDF)',
+  bHizli: 'Hızlı konvoy',
+  bDuzenle: 'Güzergahı düzenle',
+  bPlan: 'Planlar ve araçlar',
+  bRapor: 'İntikal raporu',
+  bKart: 'İntikal kartı',
+  bTk: 'İntikali tekrar oynat',
   bSonInt: 'Son intikal özeti',
-  bWSifirla: 'Gösterge yerlerini sıfırla',
-  bKart: 'İntikal kartı (paylaşım görseli)',
-  bAyar: 'Bilgi notu',
-  bSes: 'Sesli uyarılar',
-  bProfil: 'Profilim',
-  bIzl: 'Hesaplar ve izleyenler',
-  bAracDavet: 'Araç davet et',
-  bAracKatil: 'Araca katıl',
-  bIzci: 'Arka plan konumu',
-  bYon: 'Yönetim',
-  bBildM: 'Bildirimler',
-  bHz: 'Hız ihlalleri'
-};
-const CEK_GRUP = [
-  ['🚛 İntikal', ['bGorev', 'bHizli', 'bDuzenle', 'bSonInt']],
-  ['🪖 Konvoy', ['bKd', 'bHm', 'bHz', 'bCanli']],
-  ['📋 Rapor', ['bRapor', 'bAyar']],
-  ['⚙️ Ayarlar', ['bProfil', 'bIzl', 'bBildM', 'bYon']],
-  [
-    '🧰 Diğer araçlar',
-    [
-      '#Konvoy ve araç',
-      'bAracDavet',
-      'bAracKatil',
-      'bTk',
-      'bKart',
-      '#Harita',
-      'bYt',
-      'bYonT',
-      'bOlc',
-      'bFit',
-      'bFollow',
-      'bGG',
-      'bPoi',
-      'bIndir',
-      'bRadarYenile',
-      'bSurukle',
-      '#Ses ve görünüm',
-      'bSes',
-      'bSesSec',
-      'bWSifirla',
-      'bIzci'
-    ]
-  ]
-];
-Object.assign(CEK_AD, {
+  bKural: 'Emniyet kuralları',
   bKd: 'Konvoy durumu',
   bHm: 'Harekât Merkezi',
-  bTk: 'İntikali tekrar oynat',
+  bHz: 'Hız ihlalleri',
+  bForm: 'Kontrol formları',
+  bAracDavet: 'Araç ekle',
+  bAracKatil: 'Bu telefon bir araçta',
+  bYt: 'Yol tarifi',
+  bFit: 'Tüm güzergahı göster',
+  bFollow: 'Aracı takip et',
+  bPoi: 'Güzergah üstü yerler',
   bOlc: 'Mesafe ölç',
+  bIndir: 'Çevrimdışı harita',
+  bGG: 'Gece görüşü',
   bRadarYenile: 'Radar ve ışıkları yenile',
   bSurukle: 'Durak sürükle',
-  bHizli: 'Hızlı konvoy',
-  bDuzenle: 'Güzergah ve planlar',
-  bAracDavet: 'Araç ekle (davet linki)',
-  bAracKatil: 'Bu telefon bir araçta',
-  bGorev: 'İzinli intikal oluştur'
-});
-const IK = {
-  bCanli: 'M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
-  bHizli: 'M13 2L4 14h7l-1 8 9-12h-7z',
-  bFit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
-  bFollow: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v4M12 18v4M2 12h4M18 12h4',
-  bGG: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',
-  bIndir: 'M12 3v12M7 10l5 5 5-5M4 20h16',
-  bRadarYenile: 'M3 7h14v10H3zM17 10l4-2v8l-4-2',
-  bPoi: 'M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12zM9 10h6',
-  bDuzenle: 'M4 20h4L19 9l-4-4L4 16z',
-  bYt: 'M12 2l8 18-8-4-8 4z',
-  bRapor: 'M6 2h9l5 5v15H6zM9 17v-3M12 17v-6M15 17v-4',
-  bKart: 'M6 3h12v18H6zM9 15l2-3 2 2 2-4M9 7h6',
-  bAyar: 'M6 2h9l5 5v15H6zM9 12h8M9 16h8',
-  bSes: 'M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6',
-  bSesSec: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v4',
-  bAracDavet: 'M3 5h18v11H3zM19 1v5M16.5 3.5h5',
-  bAracKatil: 'M3 5h18v11H3zM7 19h.01M17 19h.01',
-  bIzci: 'M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12zM9 10l2 2 4-4',
-  bGorev: 'M3 17h13V7H3zM16 10h3l2 3v4h-5M7 20a2 2 0 1 0 0-4M18 20a2 2 0 1 0 0-4M8 12h4M10 10v4',
-  bForm: 'M9 4h6v3H9zM6 6h3M15 6h3v15H6V6M9 12l2 2 4-4M9 17h6',
-  bKural: 'M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM12 8v5M12 16h.01',
-  bYonT: 'M3 12l18-9-9 18-2-7z',
-  bProfil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6',
-  bIzl: 'M9 8a3.5 3.5 0 1 0 0-.01M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.3 3.3 0 0 1 0 6.4',
-  bYon: 'M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM9 12l2 2 4-4',
-  bGuncel: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
-  bBildM: 'M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0',
-  bHz: 'M4 18a8 8 0 1 1 16 0M12 18l5-6'
+  bSes: 'Sesli uyarılar',
+  bYonT: 'Sesli yön tarifi',
+  bSesSec: 'Ses seçimi',
+  bProfil: 'Profilim',
+  bIzl: 'Hesaplar ve izleyenler',
+  bCanli: 'Canlı konumumu paylaş',
+  bIzci: 'Arka plan takibi',
+  bBildM: 'Bildirimler',
+  bYon: 'Yönetim',
+  bAyar: 'Bilgi notu biçimi',
+  bWSifirla: 'Gösterge yerlerini sıfırla',
+  bGuncel: 'Uygulamayı güncelle'
 };
-const svgY = d =>
-  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
-  d +
-  '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-function cekmeceKur() {
-  if ($('cekmece')) return;
-  Object.assign(IK, {
-    bKd: 'M4 5h16v14H4zM8 9h8M8 13h8M8 17h5',
-    bHm: 'M3 4h18v12H3zM8 20h8M12 16v4M7 12l3-3 2 2 4-4',
-    bTk: 'M8 5v14l11-7z',
-    bOlc: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2',
-    bSurukle: 'M12 2v20M2 12h20M5 9l-3 3 3 3M19 9l3 3-3 3M9 5l3-3 3 3M9 19l3 3 3-3',
-    bWSifirla: 'M4 4h7v7H4zM13 13h7v7h-7zM13 4h7v7h-7zM4 13h7v7H4z',
-    bSonInt: 'M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.6 6.5 19.5l1-6.3L3 8.9 9 8z'
-  });
-  const c = document.createElement('nav');
-  c.id = 'cekmece';
-  c.setAttribute('aria-label', 'Menü');
-  c.innerHTML =
-    '<div class="ckBas"><div><div class="ckMarka">HİSAR</div><div class="ckAlt">Yapay Zekâ Destekli İntikal Takip Sistemi</div></div><button class="ckX" id="ckKapat" aria-label="Kapat">✕</button></div><div class="ckHes" id="ckHes"></div>' +
-    '<div class="ckAra"><input id="ckAra" placeholder="Menüde ara…" autocomplete="off"></div><div class="ckIcerik" id="ckIcerik"></div><div class="ckSurum" id="ckSurum"></div>';
-  const p = document.createElement('div');
-  p.id = 'cekPerde';
-  document.body.append(p, c);
-  let gr = store.get('it_ckGrup') || 'Harita';
-  if (!CEK_GRUP.some(g => g[0] === gr)) gr = 'Harita';
-  $('ckIcerik').innerHTML = CEK_GRUP.map(([ad, ids]) => {
-    const dg = /Diğer/.test(ad);
-    return (
-      '<div class="ckGrup' +
-      (dg ? ' ckDiger' : ' acik') +
-      '" data-g="' +
-      esc(ad) +
-      '"><div class="ckG"' +
-      (dg ? ' role="button" tabindex="0"' : '') +
-      '>' +
-      esc(ad) +
-      (dg ? '<span>›</span>' : '') +
-      '</div><div class="ckIc">' +
-      ids
-        .map(id =>
-          id[0] === '#'
-            ? '<div class="ckAlt2">' + esc(id.slice(1)) + '</div>'
-            : '<button class="ckO" data-id="' + id + '">' + svgY(IK[id] || 'M5 12h14') + '<span></span></button>'
-        )
-        .join('') +
-      '</div></div>'
-    );
-  }).join('');
-  $('ckIcerik')
-    .querySelectorAll('.ckDiger .ckG')
-    .forEach(g => (g.onclick = () => g.parentNode.classList.toggle('acik')));
-  // gruplar sabit açık
-  $('ckIcerik')
-    .querySelectorAll('.ckO')
-    .forEach(
-      b =>
-        (b.onclick = () => {
-          const t = $(b.dataset.id);
-          cekmeceKapat();
-          if (t) setTimeout(() => t.click(), 180);
-        })
-    );
-  p.onclick = cekmeceKapat;
-  $('ckKapat').onclick = cekmeceKapat;
-  $('ckAra').oninput = () => {
-    const q = $('ckAra').value.trim().toLocaleLowerCase('tr');
-    $('ckIcerik')
-      .querySelectorAll('.ckGrup')
-      .forEach(g => {
-        let var_ = false;
-        g.querySelectorAll('.ckO').forEach(o => {
-          const t = $(o.dataset.id);
-          const gor = !(t && t.hidden) && (!q || o.textContent.toLocaleLowerCase('tr').includes(q));
-          o.hidden = !gor;
-          if (gor) var_ = true;
-        });
-        g.hidden = !var_;
-        if (g.classList.contains('ckDiger')) g.classList.toggle('acik', !!q);
-        g.querySelectorAll('.ckAlt2').forEach(a => (a.hidden = !!q));
-      });
-  };
-  // kaydırarak kapatma
-  let x0 = null;
-  c.addEventListener(
-    'touchstart',
-    e => {
-      x0 = e.touches[0].clientX;
-    },
-    { passive: true }
-  );
-  c.addEventListener(
-    'touchmove',
-    e => {
-      if (x0 != null && x0 - e.touches[0].clientX > 70) {
-        x0 = null;
-        cekmeceKapat();
-      }
-    },
-    { passive: true }
-  );
+// Aramada adla birlikte bakılan eski adlar ve eş anlamlılar (eski sürümü bilen kullanıcı da bulsun)
+const MENU_ARA = {
+  bGorev: 'görev başvuru intikal oluştur hareket izni',
+  bHizli: 'izinsiz konvoy hızlı başlat',
+  bDuzenle: 'güzergah ve planlar rota durak nokta değiştir',
+  bPlan: 'plan dönüş sonraki araçlar',
+  bRapor: 'pdf rapor çıktı',
+  bKart: 'paylaşım görseli kart fotoğraf',
+  bTk: 'tekrar oynat izle geçmiş',
+  bSonInt: 'arşiv özet bitti son intikal',
+  bKural: 'emniyet ve hız kuralları sınır yönerge',
+  bKd: 'araçlar konvoy durumu liste',
+  bHm: 'harekat merkezi komuta ekran',
+  bHz: 'hız aşımı ihlal',
+  bForm: 'emniyet formları form 110 ek-4 kontrol formu',
+  bAracDavet: 'araç davet et davet linki bağlantı',
+  bAracKatil: 'araca katıl araç rolü sürücü',
+  bYt: 'navigasyon rota yol tarifi',
+  bFit: 'sığdır bütün güzergah',
+  bFollow: 'otobüsü takip et izle ortala',
+  bPoi: 'haritadaki yerler benzinlik mola tesis yer',
+  bOlc: 'cetvel uzaklık mesafe',
+  bIndir: 'indir çevrimdışı internetsiz harita',
+  bGG: 'karanlık gece kipi',
+  bRadarYenile: 'radar kamera trafik ışığı',
+  bSurukle: 'durak taşı sürükle',
+  bSes: 'ses uyarı sesli',
+  bYonT: 'sesli yön tarifi yönlendirme',
+  bSesSec: 'ses seçimi seslendirme yol tarifi sesi sesli okuma erkek kadın',
+  bProfil: 'profil rütbe birlik görev',
+  bIzl: 'hesap hesaplar izleyenler oturum çıkış',
+  bCanli: 'canlı konum paylaş yaya araç',
+  bIzci: 'arka plan konumu izci takip',
+  bBildM: 'bildirim uyarı',
+  bYon: 'yönetici yetki onay',
+  bAyar: 'bilgi notu biçim şablon ayar ayarları kişiler kurulum',
+  bWSifirla: 'gösterge yerleri sıfırla düzen',
+  bGuncel: 'güncelleme sürüm yenile'
+};
+const MENU_GELISMIS_ARA = 'gelişmiş deneme kipi simülasyon kaydırıcı ilerlemeyi sıfırla';
+// Türkçe harf katlama: "gece gorusu" "Gece görüşü"nü bulur
+const menuKatla = s =>
+  String(s || '')
+    .toLocaleLowerCase('tr')
+    .replace(/[çğıöşüâîû]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' })[c]);
+const MENU = { odak: null, bekle: 0, gozcu: null };
+const menuSekme = () => document.querySelector('#altNav .anB[data-k=menu]');
+
+// adlar bir kez yazılır (satırın son çocuğu her zaman bir öğedir, metin düğümü değil)
+for (const id in MENU_AD) {
+  const a = $(id) && $(id).querySelector('.satir-ad');
+  if (a) a.textContent = MENU_AD[id];
 }
-function cekmeceAc() {
-  cekmeceKur();
-  document.querySelectorAll('.ov.open').forEach(x => x.classList.remove('open'));
-  $('ckIcerik')
-    .querySelectorAll('.ckO')
-    .forEach(o => {
-      const t = $(o.dataset.id);
-      o.hidden =
-        !t ||
-        t.hidden ||
-        (o.dataset.id === 'bAracKatil' && watchId != null) ||
-        (o.dataset.id === 'bSonInt' && !document.body.classList.contains('arsiv'));
-      const s_ = t && t.querySelector('span'),
-        tx = s_ ? s_.textContent.trim() : '',
-        dm = /:\s*([^:]{1,14})$/.exec(tx);
-      o.querySelector('span').innerHTML =
-        esc(CEK_AD[o.dataset.id] || tx) +
-        (dm ? '<em class="ckDm' + (/açık|aktif|otomatik/i.test(dm[1]) ? ' on' : '') + '">' + esc(dm[1]) + '</em>' : '');
-      if (o.dataset.id === 'bHz') {
-        try {
-          hzRozet();
-          o.hidden = !t || t.hidden;
-          const r = t && t.querySelector('.hzRoz');
-          if (r && r.textContent)
-            o.querySelector('span').innerHTML =
-              esc(CEK_AD.bHz) + '<em class="ckDm" style="background:#e5484d;color:#fff">' + esc(r.textContent) + ' yeni</em>';
-        } catch (_) {}
-      }
-    });
-  $('ckIcerik')
-    .querySelectorAll('.ckGrup')
-    .forEach(g => {
-      g.hidden = ![...g.querySelectorAll('.ckO')].some(o => !o.hidden);
-      g.querySelectorAll('.ckAlt2').forEach(a => (a.hidden = false));
-      if (g.classList.contains('ckDiger')) g.classList.remove('acik');
-    });
-  $('ckAra').value = '';
-  const h = store.get('it_hesap');
-  $('ckHes').innerHTML =
-    h && h.ad
-      ? '<b>' +
-        esc(h.ad) +
-        '</b>' +
-        (h.kurucu ? '<span class="ckRol k">Kurucu</span>' : h.yetkili ? '<span class="ckRol y">Onay yetkilisi</span>' : '')
-      : '';
+
+// Satır ve grup görünürlüğü + arama süzgeci. Satırın kendi hidden'ı sahibinindir; menu-gizli bu dosyanın durum kuralıdır,
+// menu-elendi aramaya uymayan satırdır.
+// Geçiş uyumu: bazı dosyalar durumu hâlâ eski çekmecedeki gibi satıra "Ad: Durum" diye yazıyor (lastChild / ilk span = etiket).
+// menuDurum'un yazmadığı bu metin çekmece açılırken etikete çevrilir: "Gece görüşü: Açık" → "Açık", "… %45" → "%45", başkası
+// silinir. O dosyalar menuDurum'a geçince (bkz. rapor, İstekler) bu işlev ve çağrısı kaldırılır.
+const menuEskiDurum = s => {
+  const d = s.querySelector('[data-durum]'),
+    t = d ? d.textContent : '';
+  if (!d || t === d.dataset.durum || (!t && d.hidden)) return;
+  const m = /:\s*([^:]+)$/.exec(t) || /(%\s*\d+)/.exec(t),
+    v = m ? m[1].trim() : null;
+  menuDurum(s, v === 'Açık' ? true : v === 'Kapalı' ? false : v);
+};
+const menuDuzen = () => {
+  const C = $('cekmece'),
+    B = document.body,
+    ham = $('ckAra').value.trim(),
+    kelime = ham ? menuKatla(ham).split(/\s+/) : [];
+  sinifYaz($('bSonInt'), 'menu-gizli', !B.classList.contains('arsiv'));
+  let izliyor = false;
   try {
-    $('ckSurum').innerHTML =
-      esc(($('surumYazi') && $('surumYazi').textContent) || 'Sürüm ' + SURUM) + ' · <button id="ckGuncel">↻ Güncelle</button>';
-    $('ckGuncel').onclick = () => {
-      cekmeceKapat();
-      $('bGuncel').click();
-    };
+    izliyor = watchId != null;
   } catch (_) {}
-  $('cekmece').classList.add('acik');
+  sinifYaz($('bAracKatil'), 'menu-gizli', izliyor);
+  let bulunan = 0;
+  C.querySelectorAll('.menu-grup').forEach(g => {
+    let gorunen = 0;
+    g.querySelectorAll('.satir').forEach(s => {
+      menuEskiDurum(s);
+      if (s._ara == null) s._ara = menuKatla((MENU_AD[s.id] || s.textContent) + ' ' + (MENU_ARA[s.id] || ''));
+      const uyar = kelime.every(k => s._ara.includes(k));
+      sinifYaz(s, 'menu-elendi', !uyar);
+      if (uyar && !s.hidden && !s.classList.contains('menu-gizli')) gorunen++;
+    });
+    sinifYaz(g, 'menu-gizli', !gorunen);
+    bulunan += gorunen;
+  });
+  const gel = $('menuGelismis'),
+    gelUyar = kelime.every(k => menuKatla(MENU_GELISMIS_ARA).includes(k));
+  sinifYaz(gel, 'menu-elendi', !gelUyar);
+  if (kelime.length && gelUyar && !gel.open) gel.open = true;
+  const bos = C.querySelector('.menu-bos'),
+    sonucYok = kelime.length > 0 && !bulunan && !gelUyar;
+  if (sonucYok) yaz(bos.querySelector('.menu-bos-yazi'), '“' + ham + '” menüde yok. Bir yer arıyorsanız haritada arayın.');
+  gizle(bos, !sonucYok);
+};
+// Çekmece açıkken bir satırın hidden'ı değişirse (yetki, durum) gruplar yeniden düzenlenir
+const menuGozcu = new MutationObserver(kayitlar => {
+  if (MENU.bekle || !kayitlar.some(k => k.target.classList && k.target.classList.contains('satir'))) return;
+  MENU.bekle = requestAnimationFrame(() => {
+    MENU.bekle = 0;
+    menuDuzen();
+  });
+});
+
+// Hesap satırı: giriş yoksa "Giriş yapılmadı"; varsa ad ve rol
+const menuHesapYaz = () => {
+  const h = store.get('it_hesap'),
+    giris = !!(h && h.c),
+    p = (giris && h.profil) || {};
+  let ad = 'Giriş yapılmadı',
+    alt = 'Hesabınıza giriş yapın';
+  if (giris) {
+    // uygulamanın her yerde kullandığı ad ("Tnk.Yzb. Kemal AYDIN"); yoksa profilden
+    ad = h.ad || [p.rutbe, p.adi, p.soyadi].filter(Boolean).join(' ') || 'Hesabım';
+    alt =
+      h.kural === false
+        ? 'Hesap adı uygun değil'
+        : h.onay === 'bekliyor'
+          ? 'Onay bekleniyor'
+          : h.kurucu
+            ? 'Kurucu'
+            : h.yetkili
+              ? 'Onay yetkilisi'
+              : p.gorev || 'Profilim';
+  }
+  yaz($('ckHesAd'), ad);
+  yaz($('ckHesRol'), alt);
+  yaz(
+    $('ckHesHarf'),
+    giris
+      ? String(p.adi || h.ad || '')
+          .trim()
+          .charAt(0)
+          .toLocaleUpperCase('tr')
+      : ''
+  );
+};
+// Hesap satırına dokunma: onaylı hesapta profil, değilse hesap girişi/durumu
+const menuHesapAc = () => {
+  const h = store.get('it_hesap');
+  if (h && h.c && h.onay !== 'bekliyor' && h.onay !== 'red' && h.kural !== false && typeof profilAc === 'function') profilAc(false);
+  else if (typeof hesapAc === 'function') hesapAc();
+};
+const simOran = () => {
+  const s = $('sim'),
+    ara = +s.max - +s.min;
+  s.style.setProperty('--oran', String(ara > 0 ? (+s.value - +s.min) / ara : 0));
+};
+
+function cekmeceAc() {
+  const C = $('cekmece');
+  if (!C || C.classList.contains('acik')) return;
+  // açık pencereler (yanıt bekleyenler dışında) kapanır: menü her zaman en üstte görünür
+  document.querySelectorAll('.ov.open').forEach(ov => {
+    if (!ov.hasAttribute('data-kalici')) pencereKapat(ov);
+  });
+  if ($('ckAra').value) $('ckAra').value = '';
+  menuHesapYaz();
+  menuDuzen();
+  simOran();
+  MENU.odak = document.activeElement;
+  C.classList.add('acik');
   $('cekPerde').classList.add('acik');
-  altNavIsaret('menu');
+  geriEkle('cekmece', cekmeceKapat);
+  menuGozcu.observe($('ovMenu'), { attributes: true, attributeFilter: ['hidden'], subtree: true });
+  sekmeIsaretle();
+  try {
+    C.focus({ preventScroll: true });
+  } catch (_) {}
 }
 function cekmeceKapat() {
-  const c = $('cekmece');
-  if (!c) return;
-  c.classList.remove('acik');
+  const C = $('cekmece');
+  if (!C || !C.classList.contains('acik')) return;
+  C.classList.remove('acik', 'sur');
+  C.style.removeProperty('--menu-x');
   $('cekPerde').classList.remove('acik');
-  altNavIsaret('');
+  geriSil('cekmece');
+  menuGozcu.disconnect();
+  if (MENU.bekle) cancelAnimationFrame(MENU.bekle);
+  MENU.bekle = 0;
+  // odak çekmecenin içindeyse (menü araması dâhil) açan düğmeye döner; telefonda klavye de kapanır
+  if (C.contains(document.activeElement)) {
+    const o = MENU.odak && MENU.odak.isConnected && !C.contains(MENU.odak) ? MENU.odak : menuSekme();
+    try {
+      if (o && o.focus) o.focus({ preventScroll: true });
+      else document.activeElement.blur();
+    } catch (_) {}
+  }
+  MENU.odak = null;
+  sekmeIsaretle();
 }
-// alt sekme çubuğu
-function altNavKur() {
-  if ($('altNav')) return;
-  const n = document.createElement('nav');
-  n.id = 'altNav';
-  n.setAttribute('aria-label', 'Alt gezinme');
-  const T = [
-    ['harita', 'Harita', 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15'],
-    ['ara', 'Ara', 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3'],
-    ['not', 'Bilgi Notu', 'M6 2h9l5 5v15H6zM9 12h8M9 16h8M9 8h4'],
-    ['msj', 'Mesajlar', 'M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 3v-3a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM8 9h8M8 13h5'],
-    ['menu', 'Menü', 'M4 6h16M4 12h16M4 18h16']
-  ];
-  n.innerHTML = T.map(
-    ([k, ad, d]) =>
-      '<button class="anB" data-k="' +
-      k +
-      '">' +
-      svgY(d) +
-      '<span>' +
-      ad +
-      '</span>' +
-      (k === 'msj' ? '<b id="anMsjR"></b>' : '') +
-      '</button>'
-  ).join('');
-  document.body.append(n);
-  document.body.classList.add('altNavVar');
-  n.querySelectorAll('.anB').forEach(
-    b =>
-      (b.onclick = () => {
-        const k = b.dataset.k;
-        if (k !== 'menu') cekmeceKapat();
-        if (k === 'harita') {
-          document.querySelectorAll('.ov.open').forEach(x => x.classList.remove('open'));
-          altNavIsaret('harita');
-          try {
-            if (lastFix) map.setView(lastFix, Math.max(map.getZoom(), 11));
-            else $('bFit').click();
-          } catch (_) {}
-        } else if (k === 'ara') {
-          document.querySelectorAll('.ov.open').forEach(x => x.classList.remove('open'));
-          $('ovAra').classList.add('open');
-          altNavIsaret('ara');
-          try {
-            $('mKat').scrollLeft = 0;
-          } catch (_) {}
-          setTimeout(() => {
-            try {
-              $('mAra').focus();
-            } catch (_) {}
-          }, 250);
-        } else if (k === 'not') {
-          altNavIsaret('not');
-          $('bNot').click();
-        } else if (k === 'msj') {
-          altNavIsaret('msj');
-          msjAc();
-        } else if (k === 'menu') {
-          $('cekmece') && $('cekmece').classList.contains('acik') ? cekmeceKapat() : cekmeceAc();
-        }
-      })
+(() => {
+  const C = $('cekmece');
+  // satıra dokunulunca çekmece önce kapanır (yakalama evresi), sonra satırın sahibi kendi işini yapar
+  C.addEventListener(
+    'click',
+    e => {
+      const s = e.target.closest && e.target.closest('.satir');
+      if (s && C.contains(s)) cekmeceKapat();
+    },
+    true
   );
-}
+  $('ckHes').addEventListener('click', menuHesapAc);
+  $('cekPerde').addEventListener('click', () => cekmeceKapat());
+  $('ckAra').addEventListener('input', menuDuzen);
+  $('ckAra').addEventListener('keydown', e => {
+    if (e.key === 'Enter') e.target.blur();
+  });
+  // aranan menüde yoksa: Ara penceresinde yer olarak aranır
+  C.querySelector('.menu-yer-ara-dugme').addEventListener('click', () => {
+    const q = $('ckAra').value.trim();
+    cekmeceKapat();
+    sekmeAra();
+    const m = $('mAra');
+    if (m && q) {
+      m.value = q;
+      m.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  // Esc: üstte pencere yoksa çekmeceyi kapatır (pencereyi 005 kapatır)
+  document.addEventListener(
+    'keydown',
+    e => {
+      if (e.key === 'Escape' && C.classList.contains('acik') && !pencereUst()) cekmeceKapat();
+    },
+    true
+  );
+  $('sim').addEventListener('input', simOran);
+  // Bu satırların işini bağlayan başka yer yok (R5 C2.1, C2.2): pencereleri sahiplerinindir, çatı yalnız açar.
+  // Sahibi kendi bağlamak isterse onclick atar (bu atamanın yerini alır).
+  $('bKural').onclick = () => {
+    if (typeof kurallarAc === 'function') kurallarAc();
+  };
+  $('bForm').onclick = () => {
+    if (typeof formListeAc === 'function') formListeAc();
+  };
+})();
+
+// ---- Alt sekme çubuğu ----
+// Etkin sekme olaylardan hesaplanır: çekmece açıksa Menü; değilse en üstteki sekme penceresi (Ara, Bilgi notu, Mesajlar);
+// hiçbiri yoksa Harita. Yoklama yok: pencere:acildi / pencere:kapandi (005) ve çekmecenin kendisi işareti günceller.
+const SEKME_PENCERE = { ovAra: 'ara', ovNot: 'not', ovMsj: 'msj' };
 function altNavIsaret(k) {
   const n = $('altNav');
   if (!n) return;
-  n.querySelectorAll('.anB').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  n.querySelectorAll('.anB').forEach(b => {
+    const on = b.dataset.k === k;
+    sinifYaz(b, 'on', on);
+    if (on) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
 }
-function gezinmeKur() {
-  if (gezinmeKur.tamam) return;
-  gezinmeKur.tamam = 1;
-  try {
-    altNavKur();
-    cekmeceKur();
-    // arama ve kategoriler kendi sekmesinde
-    const a = $('ovAra'),
-      ic = $('araIc');
-    if (a && ic && $('mAra')) {
-      ic.append($('mAra').parentElement, $('mKat'));
-      if ($('mAraSon')) ic.append($('mAraSon'));
+const sekmeIsaretle = () => {
+  const acik = $('cekmece').classList.contains('acik');
+  let k = acik ? 'menu' : 'harita';
+  if (!acik)
+    for (let i = PENCERE.yigin.length - 1; i >= 0; i--) {
+      const s = SEKME_PENCERE[PENCERE.yigin[i].id];
+      if (s) {
+        k = s;
+        break;
+      }
     }
-    $('bMenu').onclick = cekmeceAc;
-    // sekme işaretini pencereler kapanınca temizle
-    const isaret = () => {
-      if (!document.querySelector('.ov.open') && !($('cekmece') && $('cekmece').classList.contains('acik'))) altNavIsaret('harita');
-    };
-    isaret();
-    setInterval(isaret, 1500);
-  } catch (e) {}
+  altNavIsaret(k);
+  const m = menuSekme();
+  if (m) m.setAttribute('aria-expanded', String(acik));
+};
+document.addEventListener('pencere:acildi', sekmeIsaretle);
+document.addEventListener('pencere:kapandi', sekmeIsaretle);
+// Yer arama kutusu (mAra, mKat, mAraSon) Ara penceresinin içine alınır. Geçici köprü: yerler alanı bunları kendi penceresine
+// (250-ara.html, #araIc) yerleştirdiğinde .menu-yer-ara kaplığı kalkar ve bu iş kendiliğinden boşa düşer.
+const menuAraTasi = () => {
+  const t = document.querySelector('.menu-yer-ara'),
+    ic = $('araIc');
+  if (!t || !ic) return;
+  while (t.firstChild) ic.appendChild(t.firstChild);
+  t.remove();
+};
+const sekmeAra = () => {
+  menuAraTasi();
+  document.querySelectorAll('.ov.open').forEach(ov => {
+    if (ov.id !== 'ovAra' && !ov.hasAttribute('data-kalici')) pencereKapat(ov);
+  });
+  pencereAc('ovAra');
+  try {
+    $('mKat').scrollLeft = 0;
+  } catch (_) {}
+  setTimeout(() => {
+    try {
+      if (pencereAcikMi('ovAra')) $('mAra').focus();
+    } catch (_) {}
+  }, 250);
+};
+// Harita sekmesi: açık bir şey varsa kapatır; yoksa aracı (konum yoksa bütün güzergahı) gösterir
+const sekmeHarita = acikti => {
+  if (acikti) return;
+  try {
+    if (lastFix) map.setView(lastFix, Math.max(map.getZoom(), 11));
+    else render('hepsi');
+  } catch (_) {}
+};
+$('altNav').addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.anB');
+  if (!b) return;
+  const k = b.dataset.k;
+  if (k === 'menu') {
+    if ($('cekmece').classList.contains('acik')) cekmeceKapat();
+    else cekmeceAc();
+    return;
+  }
+  let acikti = $('cekmece').classList.contains('acik');
+  cekmeceKapat();
+  if (k === 'harita') {
+    document.querySelectorAll('.ov.open').forEach(ov => {
+      if (ov.hasAttribute('data-kalici')) return;
+      pencereKapat(ov);
+      acikti = true;
+    });
+    sekmeHarita(acikti);
+  } else if (k === 'ara') sekmeAra();
+  else if (k === 'msj') {
+    if (typeof msjAc === 'function') msjAc();
+  }
+  // not: Bilgi notu sekmesinin (#bNot) işini sahibi (not alanı) bağlar
+});
+// Açılışta bir kez (730 · ilkDuzen): arama kutusunu yerine alır, sekme işaretini kurar. Birden çok çağrılabilir.
+function gezinmeKur() {
+  menuAraTasi();
+  sekmeIsaretle();
 }
-
-setTimeout(gezinmeKur, 0);

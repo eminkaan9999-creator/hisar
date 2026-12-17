@@ -1,55 +1,64 @@
-// ===== Yüzer göstergeler: basılı tut → sürükle (konum hatırlanır) =====
+// ===== Yüzer göstergeler: basılı tut → sürükle (yeri hatırlanır) =====
+// Hız göstergesi, varış göstergeleri, konum şeridi ve harita düğmeleri haritanın üstünde istenen yere taşınabilir.
+// Kayma yalnız translate ile (--w-x / --w-y, .ana-tasindi); gösterge haritanın kutusu içinde tutulur: panel büyüyüp harita
+// küçülünce gösterge görünür kalır, panel küçülünce kullanıcının bıraktığı yere döner (kayıtlı yer değişmez).
+// it_wPos: { v: 2, <kimlik>: [x, y] }. Eski (v220) kayıtlar tam ekran haritaya göreydi: okunmaz.
+const YUZER = { id: ['navHiz', 'navEta', 'gpsSerit', 'navFab'], P: { v: 2 } };
 (() => {
-  const ID = ['navHiz', 'navEta', 'gpsSerit', 'navFab', 'hat'],
-    K = 'it_wPos';
-  let P = store.get(K) || {};
-  const uygula = () =>
-    ID.forEach(i => {
-      const e = $(i);
-      if (!e) return;
-      const v = P[i];
-      e.style.translate = v ? v[0] + 'px ' + v[1] + 'px' : '';
-    });
-  const sinirla = (e, i) => {
+  const k = store.get('it_wPos');
+  if (k && k.v === 2) YUZER.P = k;
+})();
+// Kayıtlı yeri haritanın kutusuna sığdırarak uygular (ölçülemiyorsa, ör. gizliyken, olduğu gibi)
+const yuzerUygula = (e, i) => {
+  if (!e) return;
+  const v = YUZER.P[i];
+  if (!Array.isArray(v)) {
+    e._w = null;
+    e.classList.remove('ana-tasindi');
+    e.style.removeProperty('--w-x');
+    e.style.removeProperty('--w-y');
+    return;
+  }
+  let [x, y] = v;
+  const k = $('mapw').getBoundingClientRect();
+  if (e.offsetParent && k.width && k.height) {
     const r = e.getBoundingClientRect(),
-      v = P[i] || [0, 0];
-    let dx = 0,
-      dy = 0;
-    const ust = Math.max(0, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0) + 4;
-    if (r.left < 4) dx = 4 - r.left;
-    if (r.right > innerWidth - 4) dx = innerWidth - 4 - r.right;
-    if (r.top < ust) dy = ust - r.top;
-    const an = $('altNav'),
-      alt = an && getComputedStyle(an).display !== 'none' ? an.getBoundingClientRect().top - 6 : innerHeight - 4;
-    if (r.bottom > alt) dy = alt - r.bottom;
-    if (dx || dy) {
-      P[i] = [v[0] + dx, v[1] + dy];
-      e.style.translate = P[i][0] + 'px ' + P[i][1] + 'px';
-    }
-  };
-  ID.forEach(i => {
+      [ax, ay] = e._w || [0, 0],
+      sol = r.left - ax,
+      ust = r.top - ay;
+    x = Math.round(Math.max(k.left + 4 - sol, Math.min(x, k.right - 4 - sol - r.width)));
+    y = Math.round(Math.max(k.top + 4 - ust, Math.min(y, k.bottom - 4 - ust - r.height)));
+  }
+  e._w = [x, y];
+  e.style.setProperty('--w-x', x + 'px');
+  e.style.setProperty('--w-y', y + 'px');
+  e.classList.add('ana-tasindi');
+};
+(() => {
+  YUZER.id.forEach(i => {
     const e = $(i);
     if (!e) return;
-    let t = null,
+    let t = 0,
       sx = 0,
       sy = 0,
       b0 = null,
       aktif = false,
       yut = false,
-      pid = null;
+      pid = null,
+      kare = 0;
     e.addEventListener('pointerdown', ev => {
       if (ev.button > 0) return;
       sx = ev.clientX;
       sy = ev.clientY;
-      b0 = (P[i] || [0, 0]).slice();
+      b0 = (e._w || [0, 0]).slice();
       pid = ev.pointerId;
       clearTimeout(t);
       t = setTimeout(() => {
         aktif = true;
         yut = true;
-        e.classList.add('wSurukle');
+        e.classList.add('ana-surukle');
         try {
-          navigator.vibrate && navigator.vibrate(15);
+          if (navigator.vibrate) navigator.vibrate(15);
         } catch (_) {}
         try {
           e.setPointerCapture(pid);
@@ -62,16 +71,34 @@
         return;
       }
       ev.preventDefault();
-      P[i] = [b0[0] + ev.clientX - sx, b0[1] + ev.clientY - sy];
-      e.style.translate = P[i][0] + 'px ' + P[i][1] + 'px';
+      const x = Math.round(b0[0] + ev.clientX - sx),
+        y = Math.round(b0[1] + ev.clientY - sy);
+      e._w = [x, y];
+      if (!kare)
+        kare = requestAnimationFrame(() => {
+          kare = 0;
+          if (!e._w) return;
+          e.style.setProperty('--w-x', e._w[0] + 'px');
+          e.style.setProperty('--w-y', e._w[1] + 'px');
+          e.classList.add('ana-tasindi');
+        });
     });
     const bit = () => {
       clearTimeout(t);
       if (!aktif) return;
       aktif = false;
-      e.classList.remove('wSurukle');
-      sinirla(e, i);
-      store.set(K, P);
+      if (kare) cancelAnimationFrame(kare);
+      kare = 0;
+      e.classList.remove('ana-surukle');
+      // bırakılan yer önce olduğu gibi uygulanır (ölçüm doğru olsun), sonra kutuya sığdırılıp kaydedilir
+      const w = (e._w || [0, 0]).slice();
+      e.style.setProperty('--w-x', w[0] + 'px');
+      e.style.setProperty('--w-y', w[1] + 'px');
+      e.classList.add('ana-tasindi');
+      YUZER.P[i] = w;
+      yuzerUygula(e, i);
+      YUZER.P[i] = e._w.slice();
+      store.set('it_wPos', YUZER.P);
       setTimeout(() => {
         yut = false;
       }, 350);
@@ -89,22 +116,24 @@
       true
     );
     e.addEventListener('contextmenu', ev => ev.preventDefault());
+    yuzerUygula(e, i);
   });
-  uygula();
-  addEventListener('resize', () =>
-    setTimeout(
-      () =>
-        ID.forEach(i => {
-          const e = $(i);
-          if (e && P[i]) sinirla(e, i);
-        }),
-      300
-    )
-  );
-  window.wSifirla = () => {
-    P = {};
-    store.set(K, P);
-    uygula();
-    toast('Göstergeler varsayılan yerine alındı');
+  // harita kutusu değişince (panel boyu, ekran dönmesi) taşınmış göstergeler yeniden sığdırılır
+  let rT = 0;
+  const yeniden = () => {
+    clearTimeout(rT);
+    rT = setTimeout(() => YUZER.id.forEach(i => YUZER.P[i] && yuzerUygula($(i), i)), 120);
   };
+  try {
+    new ResizeObserver(yeniden).observe($('mapw'));
+  } catch (_) {
+    addEventListener('resize', yeniden);
+  }
 })();
+// Göstergeleri varsayılan yerlerine alır (menü: "Gösterge yerlerini sıfırla")
+function wSifirla() {
+  YUZER.P = { v: 2 };
+  store.set('it_wPos', YUZER.P);
+  YUZER.id.forEach(i => yuzerUygula($(i), i));
+  toast('Göstergeler varsayılan yerine alındı');
+}

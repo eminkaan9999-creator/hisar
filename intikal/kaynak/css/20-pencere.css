@@ -58,7 +58,9 @@
 .cekmece.sur{visibility:visible;transition:none}
 .cekmece-bas{display:flex;align-items:center;flex:none;gap:var(--b2);min-height:var(--ustbaslik-y);padding:0 6px 0 var(--b2)}
 .cekmece-ust{display:flex;flex-direction:column;flex:none;gap:var(--b2);padding:0 var(--b3) var(--b3)}
-.cekmece-govde{flex:1 1 auto;min-height:0;padding:0 var(--b3) var(--b4);overflow-y:auto;overscroll-behavior:contain}
+.cekmece-govde{flex:1 1 auto;min-height:0;padding:0 var(--b3) var(--b4);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+/* pencere ve çekmece açılınca odak kutunun kendisine taşınır (ekran okuyucu için); kutunun çevresinde halka çıkmasın */
+.sheet:focus,.cekmece:focus{outline:none}
 .cekmece-alt{flex:none;padding:var(--b3) var(--kenar);border-top:1px solid var(--cizgi);font-size:var(--y12);color:var(--yazi-3)}
 
 /* ── Toast (.acik ya da satır içi display ile görünür) ── */

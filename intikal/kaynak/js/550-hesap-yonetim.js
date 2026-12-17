@@ -36,10 +36,16 @@ function yetkiUygula() {
     const gor = (store.get('it_ayar') || {}).gor || {},
       sv = benimSeviye(),
       gerek = { herkes: 1, yetkili: 2, kurucu: 3 };
-    YON_OGE.forEach(([id]) => gizle($(id), sv < (gerek[gor[id]] || 1)));
+    YON_OGE.forEach(([id]) => gizle($(id), sv < yonGerek(id, gor, gerek)));
     gizle($('bYon'), sv < 3);
-    gizle($('hsIzlSatir'), sv < (gerek[gor.bIzl] || 1)); // kısayol, menüde gizli listeye ikinci kapı olmasın
+    gizle($('hsIzlSatir'), sv < yonGerek('bIzl', gor, gerek)); // kısayol, menüde gizli listeye ikinci kapı olmasın
   } catch (_) {}
+}
+// Bir menü öğesini görmek için gereken düzey. Onay yetkilisi başvuruları "Hesaplar ve izleyenler" penceresinden onaylar:
+// kurucu bu öğeyi "Yalnız ben" yapsa da onay yetkilileri görmeye devam eder (yoksa gelen başvuruyu onaylayamazlar)
+function yonGerek(id, gor, gerek) {
+  const g = gerek[gor[id]] || 1;
+  return id === 'bIzl' ? Math.min(g, 2) : g;
 }
 // Yönetim penceresini açar (yalnız kurucu); içerik açılırken kurulur
 function yonAc() {
@@ -89,7 +95,9 @@ function yonGorCiz() {
         YON_DUZEY.map(
           ([d, m]) => '<button type="button" data-d="' + d + '" aria-pressed="' + ((gor[id] || 'herkes') === d) + '">' + m + '</button>'
         ).join('') +
-        '</div></div>'
+        '</div>' +
+        (id === 'bIzl' ? '<p class="dipnot">Onay yetkilileri başvuruları buradan onayladığı için "Yalnız ben" seçilse de görür.</p>' : '') +
+        '</div>'
     ).join('')
   );
 }

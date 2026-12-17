@@ -850,6 +850,7 @@ const SENARYOLAR = {
       await ekran(K, 'yon-gor');
       await p.click(Y.oge('bRapor') + ' [data-d=kurucu]');
       await p.click(Y.oge('bAyar') + ' [data-d=yetkili]');
+      await p.click(Y.oge('bIzl') + ' [data-d=kurucu]');
       dogrula(
         (await p.getAttribute(Y.oge('bRapor') + ' [data-d=kurucu]', 'aria-pressed')) === 'true',
         'seçim aria-pressed ile işaretlenmeli'
@@ -857,14 +858,32 @@ const SENARYOLAR = {
       await p.click(Y.kaydet);
       const k = await sunucu.bekle(() => sunucu.sonIstek({ telefon: 'K', islem: 'ayarKaydet' }), { aciklama: 'ayar kaydı gitmedi' });
       dogrula(
-        JSON.stringify(k.govde.veri) === JSON.stringify({ gor: { bRapor: 'kurucu', bAyar: 'yetkili' } }),
+        JSON.stringify(k.govde.veri) === JSON.stringify({ gor: { bRapor: 'kurucu', bAyar: 'yetkili', bIzl: 'kurucu' } }),
         'yalnız görünürlük gönderilmeli (R3-15): ' + JSON.stringify(k.govde.veri)
       );
       await p.waitForSelector(Y.pencere, { state: 'hidden' });
       await toastBekle(K, /Kaydedildi/);
       dogrula(
-        JSON.stringify((await K.depoOku('it_ayar')).gor) === JSON.stringify({ bRapor: 'kurucu', bAyar: 'yetkili' }),
+        JSON.stringify((await K.depoOku('it_ayar')).gor) === JSON.stringify({ bRapor: 'kurucu', bAyar: 'yetkili', bIzl: 'kurucu' }),
         'yerel ayar güncellenmeli'
+      );
+      // onay yetkilisi: "Hesaplar ve izleyenler" "Yalnız ben" olsa da görünür (başvuruları oradan onaylar); "Yalnız ben" olan başka öğe görünmez
+      const yetkiliGorur = await p.evaluate(() => {
+        const h = JSON.parse(localStorage.getItem('it_hesap'));
+        localStorage.setItem('it_hesap', JSON.stringify({ ...h, kurucu: false, yetkili: true }));
+        yetkiUygula();
+        const s = {
+          bIzl: !document.getElementById('bIzl').hidden,
+          bRapor: !document.getElementById('bRapor').hidden,
+          bAyar: !document.getElementById('bAyar').hidden
+        };
+        localStorage.setItem('it_hesap', JSON.stringify(h));
+        yetkiUygula();
+        return s;
+      });
+      dogrula(
+        yetkiliGorur.bIzl && !yetkiliGorur.bRapor && yetkiliGorur.bAyar,
+        'onay yetkilisi Hesaplar ve izleyenler ile yetkili öğelerini görmeli, Yalnız ben öğesini görmemeli: ' + JSON.stringify(yetkiliGorur)
       );
 
       // birlik yapısı
@@ -899,7 +918,7 @@ const SENARYOLAR = {
         'yeni bölük (yinelenen takım bir kez)'
       );
       dogrula(
-        JSON.stringify(sunucu.ayar(kanal).gor) === JSON.stringify({ bRapor: 'kurucu', bAyar: 'yetkili' }),
+        JSON.stringify(sunucu.ayar(kanal).gor) === JSON.stringify({ bRapor: 'kurucu', bAyar: 'yetkili', bIzl: 'kurucu' }),
         'birlik kaydı görünürlük ayarını bozmamalı'
       );
       await p.click(Y.sekme('onay'));

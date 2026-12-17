@@ -93,18 +93,32 @@ const ORNEKLER = {
       dogrula(s1.txt === m1 && s1.kim.c === kurucu.c && s1.id === k1.ek.slice(1), 'mesaj satırı: ' + JSON.stringify(s1).slice(0, 200));
       dogrula(!!sunucu.satir(kanal, k1.ek).sil_h, 'mesaj satırı silme anahtarı özetiyle yazılmalı');
       await mesajBekle(B, m1);
-      dogrula(sunucu.bildirimler.some(x => x.kaynak === 'bildir' && x.metin.includes(m1)), 'mesaj bildirimi gönderilmeli');
+      // bildirim içeriksizdir (R3-04): yalnız "Yeni mesaj (Konvoy)"; mesaj metni ve gönderen adı bildirime gitmez.
+      // Bildirim isteği satır yazıldıktan sonra gider: yük altında biraz geç ulaşabilir, en çok 5 sn beklenir
+      const genel = () => sunucu.bildirimler.find(x => x.kaynak === 'bildir' && x.metin === 'Yeni mesaj (Konvoy)') || null;
+      for (let i = 0; i < 50 && !genel(); i++) await new Promise(r => setTimeout(r, 100));
+      dogrula(!!genel(), 'mesaj bildirimi gönderilmeli: ' + JSON.stringify(sunucu.bildirimler.slice(-3)).slice(0, 300));
+      dogrula(!sunucu.bildirimler.some(x => String(x.metin).includes(m1)), 'mesaj metni bildirimde olmamalı');
 
       // B → A'ya özel
       const m2 = 'Anlaşıldı komutanım, araç hazır';
+      const bOnce = sunucu.bildirimler.length;
       const k2 = await mesajGonder(B, m2, { kime: 'Kemal AYDIN' });
       const s2 = satirCoz(kurulum, sunucu.satir(kanal, k2.ek).veri);
       // özel mesaj: satır grup anahtarıyla açılır ama metin yok; `oz` = { iv, ct } alıcının açık anahtarıyla (ECDH) şifreli
       dogrula(s2.to && s2.to.c === kurucu.c && s2.oz && typeof s2.oz.iv === 'string' && typeof s2.oz.ct === 'string' && !('txt' in s2), 'özel mesaj satırı: ' + JSON.stringify(s2).slice(0, 300));
       dogrula(!JSON.stringify(s2).includes('Anlaşıldı'), 'özel mesajın metni grup anahtarıyla okunamamalı (uçtan uca şifreli)');
-      const ozelBildirim = sunucu.bildirimler[sunucu.bildirimler.length - 1];
-      dogrula(ozelBildirim.kaynak === 'bildir' && Array.isArray(ozelBildirim.hedef) && ozelBildirim.hedef.includes(kurucu.c) && !ozelBildirim.metin.includes('Anlaşıldı'), 'özel mesaj bildirimi yalnız alıcıya, metinsiz gitmeli: ' + JSON.stringify(ozelBildirim).slice(0, 300));
+      // bildirim isteği satır yazıldıktan sonra gider: yük altında sunucuya biraz geç ulaşabilir, en çok 5 sn beklenir
+      const hedefli = () => sunucu.bildirimler.slice(bOnce).find(x => x.kaynak === 'bildir' && Array.isArray(x.hedef)) || null;
+      for (let i = 0; i < 50 && !hedefli(); i++) await new Promise(r => setTimeout(r, 100));
+      const yeniBildirim = sunucu.bildirimler.slice(bOnce),
+        ozelBildirim = hedefli();
+      dogrula(
+        !!ozelBildirim && ozelBildirim.kaynak === 'bildir' && Array.isArray(ozelBildirim.hedef) && ozelBildirim.hedef.includes(kurucu.c) && !yeniBildirim.some(x => String(x.metin).includes('Anlaşıldı')),
+        'özel mesaj bildirimi yalnız alıcıya, metinsiz gitmeli: ' + JSON.stringify(ozelBildirim).slice(0, 300)
+      );
       await mesajBekle(A, m2, { kime: 'Murat DEMİR' });
+      dogrula(!sunucu.bildirimler.slice(bOnce).some(x => String(x.metin).includes('Anlaşıldı')), 'özel mesajın metni hiçbir bildirimde olmamalı');
       yaz('   satırlar: ' + sunucu.satirlar(kanal, 'c').map(x => x.ek).join(', ') + ' · bildirim: ' + sunucu.bildirimler.length);
     }
   },

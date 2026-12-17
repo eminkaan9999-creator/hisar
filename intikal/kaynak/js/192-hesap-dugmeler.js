@@ -135,7 +135,6 @@ setTimeout(() => {
           sohbetCiz();
         })
     );
-    $('msjYeniB').onclick = yeniSohbet;
   } catch (_) {}
   // bütün pencereler kapanınca eksik profil bir kez sorulur
   document.addEventListener('pencere:kapandi', () => {

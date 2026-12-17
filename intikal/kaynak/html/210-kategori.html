@@ -1,3 +1,15 @@
-<div class="ov" id="ovKat"><div class="sheet menu"><div class="mbas"><h2 id="katBas"></h2><button class="mx" id="katKapat" aria-label="Kapat">✕</button></div>
-  <div class="dzSek" id="katSek"><button data-s="ileri">Güzergahta ileride</button><button data-s="yakin">Yakınımda</button></div>
-  <div id="katListe"></div></div></div>
+<div class="ov" id="ovKat" data-tur="alt">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="katBas">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="katBas">Yakındaki yerler</h2>
+      <button type="button" class="p-kapat" id="katKapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-sabit">
+      <div class="bolumlu" id="katSek" role="group" aria-label="Sıralama">
+        <button type="button" class="on" data-s="ileri" aria-pressed="true">Güzergahta ileride</button>
+        <button type="button" data-s="yakin" aria-pressed="false">Yakınımda</button>
+      </div>
+    </div>
+    <div class="p-govde" id="katListe"></div>
+  </div>
+</div>

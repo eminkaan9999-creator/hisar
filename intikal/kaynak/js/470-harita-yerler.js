@@ -1,46 +1,102 @@
-// ===== Güzergah üstü yerler: akaryakıt, dinlenme, lokanta, AVM, otel, hastane… =====
+// ===== Güzergah üstü yerler: veri (sunucudaki OSM karoları), harita simgeleri, yer ayrıntısı (#ovPoi), süzgeç (#ovPoiF) =====
+// Veri 0,1°'lik karolardır; her kayıt [enlem, boylam, tür, ad, marka, mutfak, saat, telefon, cami]. Büyük olduğu için
+// localStorage yerine önbellekte (Cache API) saklanır. Dış kaynaktan gelen adlar esc() ile ve en çok 80 harf yazılır.
+
+// Yer türleri: [simge, ad, ton, önem]. Önem 1 uzaktan (yakınlık ≥11), 2 orta (≥13), 3 yakından (≥15) görünür.
 const POI_TUR = {
-  fuel: ['⛽', 'Akaryakıt', '#e2a63b', 1],
-  services: ['🛣️', 'Dinlenme tesisi', '#2f9e6a', 1],
-  rest_area: ['🅿️', 'Dinlenme alanı', '#2f9e6a', 1],
-  restaurant: ['🍽️', 'Lokanta / Restoran', '#d9653b', 2],
-  fast_food: ['🍔', 'Fast food', '#d9653b', 2],
-  cafe: ['☕', 'Kafe', '#b07a4a', 2],
-  food_court: ['🍽️', 'Yemek alanı', '#d9653b', 2],
-  bakery: ['🥖', 'Fırın', '#b07a4a', 3],
-  mall: ['🛍️', 'AVM', '#a46bff', 2],
-  supermarket: ['🛒', 'Market', '#7a8cff', 3],
-  hotel: ['🏨', 'Otel', '#4aa3df', 2],
-  motel: ['🏨', 'Motel', '#4aa3df', 2],
-  guest_house: ['🏠', 'Pansiyon', '#4aa3df', 3],
-  hospital: ['🏥', 'Hastane', '#e0453a', 1],
-  clinic: ['⚕️', 'Sağlık ocağı', '#e0453a', 3],
-  pharmacy: ['💊', 'Eczane', '#2fae5a', 3],
-  police: ['🚓', 'Karakol / Polis', '#3b6fe0', 2],
-  toilets: ['🚻', 'WC', '#8a9bb0', 3],
-  charging_station: ['🔌', 'Şarj istasyonu', '#2fae5a', 3],
-  place_of_worship: ['🕌', 'Cami', '#3aa6a0', 3],
-  atm: ['🏧', 'ATM', '#8a9bb0', 3],
-  bank: ['🏦', 'Banka', '#8a9bb0', 3],
-  car_repair: ['🔧', 'Oto tamir', '#8a9bb0', 3],
-  tyres: ['🛞', 'Lastikçi', '#8a9bb0', 3]
+  fuel: ['yakit', 'Akaryakıt', 'uyari', 1],
+  services: ['kahve', 'Dinlenme tesisi', 'olumlu', 1],
+  rest_area: ['otopark', 'Dinlenme alanı', 'olumlu', 1],
+  restaurant: ['lokanta', 'Lokanta / restoran', 'komuta', 2],
+  fast_food: ['lokanta', 'Fast food', 'komuta', 2],
+  cafe: ['kahve', 'Kafe', 'komuta', 2],
+  food_court: ['lokanta', 'Yemek alanı', 'komuta', 2],
+  bakery: ['kahve', 'Fırın', 'komuta', 3],
+  mall: ['market', 'AVM', 'vurgu', 2],
+  supermarket: ['market', 'Market', 'vurgu', 3],
+  hotel: ['otel', 'Otel', 'bilgi', 2],
+  motel: ['otel', 'Motel', 'bilgi', 2],
+  guest_house: ['otel', 'Pansiyon', 'bilgi', 3],
+  hospital: ['hastane', 'Hastane', 'tehlike', 1],
+  clinic: ['hastane', 'Sağlık ocağı', 'tehlike', 3],
+  pharmacy: ['eczane', 'Eczane', 'olumlu', 3],
+  police: ['kalkan', 'Karakol / polis', 'bilgi', 2],
+  toilets: ['tuvalet', 'WC', 'bilgi', 3],
+  charging_station: ['simsek', 'Şarj istasyonu', 'olumlu', 3],
+  place_of_worship: ['cami', 'Cami', 'vurgu', 3],
+  atm: ['bina', 'ATM', 'komuta', 3],
+  bank: ['bina', 'Banka', 'komuta', 3],
+  car_repair: ['tamir', 'Oto tamir', 'uyari', 3],
+  tyres: ['tamir', 'Lastikçi', 'uyari', 3],
+  yer: ['konum', 'Yer', 'vurgu', 9]
 };
+// Süzgeç penceresindeki gruplar (bütün türler; 'yer' aramadan gelen tek yerdir, süzgece girmez)
+const POI_GRUP = [
+  ['Yol ve araç', ['fuel', 'services', 'rest_area', 'charging_station', 'car_repair', 'tyres']],
+  ['Yeme ve içme', ['restaurant', 'fast_food', 'cafe', 'food_court', 'bakery']],
+  ['Konaklama', ['hotel', 'motel', 'guest_house']],
+  ['Sağlık ve güvenlik', ['hospital', 'clinic', 'pharmacy', 'police']],
+  ['Alışveriş ve diğer', ['mall', 'supermarket', 'atm', 'bank', 'toilets', 'place_of_worship']]
+];
+const POI_TURLER = POI_GRUP.flatMap(g => g[1]);
+// v: karolar · L: güzergah boyuncakiler (d: güzergahtaki yeri, off: yola uzaklığı) · m: haritadaki simgeler · ak: ayrıntısı açık yer
 const POI = {
   v: {},
   L: [],
   ly: L.layerGroup(),
+  m: new Map(),
+  ikon: {},
   n: -1,
   yuk: false,
   goster: store.get('it_poiGoster') !== 0,
-  filtre: store.get('it_poiFiltre') || null
+  filtre: store.get('it_poiFiltre') || null,
+  ak: null
 };
-// büyük veri: localStorage yerine önbellek (Cache API)
+// Pencerenin kayan gövdesini başa alır: yeni içerikle açılan pencere eski kaydırma yerinde kalmasın (id ya da öğe).
+// Pencere açıldıktan sonra çağrılır: kapalı (display:none) gövdeye yazılan kaydırma tutmaz, tarayıcı eskisini geri getirir.
+function yerBasaAl(x) {
+  const ov = typeof x === 'string' ? $(x) : x,
+    g = ov && ov.querySelector('.p-govde');
+  if (g && g.scrollTop) g.scrollTop = 0;
+}
+// Menü satırı bu kişiye açık mı: kurucu "kim neyi görsün"de satırı gizlediyse (hidden, yetkiUygula yazar) bu alanın
+// düğmeleri o işe ikinci kapı olmaz. Satır yoksa açık sayılır.
+function yerKapiAcik(id) {
+  const s = $(id);
+  return !s || !s.hidden;
+}
+// Dış kaynaktan gelen adı kısaltır (uzun ad ekranı ve kaydı şişirmesin)
+function yerAdKisa(s) {
+  return String(s == null ? '' : s).slice(0, 80);
+}
+// Telefonun bilinen konumu: GPS süzgecininki (2 dakikadan yeniyse), yoksa takibin son konumu; bilinmiyorsa null
+function yerKonumum() {
+  try {
+    return (GM.ll && Date.now() - GM.t < 120000 && GM.ll) || lastFix || null;
+  } catch (_) {
+    return lastFix || null;
+  }
+}
+// Karodaki ham kaydı yer nesnesine çevirir
+function poiNesne(n) {
+  return { ll: [+n[0], +n[1]], tur: n[2], ad: yerAdKisa(n[3]), marka: yerAdKisa(n[4]), mutfak: n[5], saat: n[6], tel: n[7], cami: n[8] };
+}
+// Çalışma saatlerini Türkçeleştirir (OSM: Mo-Fr 08:00-18:00; Sa off)
+function poiSaat(s) {
+  const G = { Mo: 'Pzt', Tu: 'Sal', We: 'Çar', Th: 'Per', Fr: 'Cum', Sa: 'Cmt', Su: 'Paz', PH: 'Bayram', off: 'kapalı' };
+  return String(s || '')
+    .slice(0, 120)
+    .replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH|off)\b/g, x => G[x])
+    .replace(/24\/7/g, '7 gün 24 saat');
+}
+// Büyük veri: localStorage yerine önbellek (Cache API)
 async function poiSakla() {
   try {
     const c = await caches.open('hisar-veri-v1');
     await c.put('/hisar-poi.json', new Response(JSON.stringify(POI.v), { headers: { 'Content-Type': 'application/json' } }));
   } catch (_) {}
 }
+// Telefonda saklanan karoları yükler (eski localStorage kaydı silinir)
 async function poiYukleYerel() {
   try {
     const c = await caches.open('hisar-veri-v1'),
@@ -55,6 +111,23 @@ async function poiYukleYerel() {
   } catch (_) {}
 }
 POI.ilk = poiYukleYerel();
+// Sunucuya karo isteği (osm işlevi); 30 sn'de yanıt gelmezse vazgeçilir
+async function poiIste(k, ll) {
+  const ac = new AbortController(),
+    zt = setTimeout(() => ac.abort(), 30000);
+  try {
+    const r = await fetch(SB + '/functions/v1/osm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
+      body: JSON.stringify({ k, ll, tur: 'poi' }),
+      signal: ac.signal
+    });
+    return await r.json();
+  } finally {
+    clearTimeout(zt);
+  }
+}
+// Güzergah boyunca karoları getirir (eksikleri sunucudan) ve güzergaha yakın yerleri ayıklar
 async function poiGetir() {
   await POI.ilk;
   if (!ROUTE || !ROUTE.G || ROUTE.G.length < 2 || ROUTE.src === 'düz' || POI.yuk) return;
@@ -62,14 +135,9 @@ async function poiGetir() {
   try {
     const K = karoListe(),
       eksik = K.filter(k => !POI.v[k]);
-    if (eksik.length) {
+    if (eksik.length && navigator.onLine !== false) {
       const ll = lastFix || pointAt(prog);
-      const r = await fetch(SB + '/functions/v1/osm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-        body: JSON.stringify({ k: eksik.slice(0, 400), ll: [+ll[0], +ll[1]], tur: 'poi' })
-      });
-      const j = await r.json();
+      const j = await poiIste(eksik.slice(0, 400), [+ll[0], +ll[1]]);
       if (j && j.v) {
         Object.assign(POI.v, j.v);
         poiSakla();
@@ -84,26 +152,30 @@ async function poiGetir() {
       POI.n = ham.length;
       poiIsle(ham);
     }
-  } catch (e) {
+  } catch (_) {
   } finally {
     POI.yuk = false;
   }
 }
+// Güzergaha yakın yerleri sıralı listeye koyar (önemli türler 2,5 km'ye, diğerleri 900 m'ye kadar)
 function poiIsle(ham) {
   const L_ = [];
   for (const n of ham) {
     const t = POI_TUR[n[2]];
     if (!t) continue;
     const r = project([n[0], n[1]]);
-    const sinir = t[3] === 1 ? 2500 : 900;
-    if (r.off > sinir) continue;
-    L_.push({ ll: [n[0], n[1]], tur: n[2], ad: n[3], marka: n[4], mutfak: n[5], saat: n[6], tel: n[7], cami: n[8], d: r.d, off: r.off });
+    if (r.off > (t[3] === 1 ? 2500 : 900)) continue;
+    const p = poiNesne(n);
+    p.d = r.d;
+    p.off = r.off;
+    L_.push(p);
   }
   L_.sort((a, b) => a.d - b.d);
   POI.L = L_;
   poiCiz();
   yolBilgiYaz();
 }
+// Haritada görünen karolar (çok genişse boş: o yakınlıkta yer simgesi çizilmez)
 function gorunurKarolar() {
   let b;
   try {
@@ -120,27 +192,22 @@ function gorunurKarolar() {
   for (let a = s; a <= n; a++) for (let o = w; o <= e; o++) K.push(a + '_' + o);
   return K;
 }
+// Yakınlaştırılan bölgenin eksik karolarını ister; sunucu hazırlıyorsa 20 sn sonra yeniden
 async function poiGorunum() {
   await POI.ilk;
-  let z = 0;
+  let z, c;
   try {
     z = map.getZoom();
+    c = map.getCenter();
   } catch (_) {
     return;
   }
-  if (z < 11 || POI.gyuk) return;
-  const K = gorunurKarolar(),
-    eksik = K.filter(k => !POI.v[k]);
+  if (z < 11 || POI.gyuk || navigator.onLine === false) return;
+  const eksik = gorunurKarolar().filter(k => !POI.v[k]);
   if (!eksik.length) return;
   POI.gyuk = true;
   try {
-    const c = map.getCenter();
-    const r = await fetch(SB + '/functions/v1/osm', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-      body: JSON.stringify({ k: eksik, ll: [c.lat, c.lng], tur: 'poi' })
-    });
-    const j = await r.json();
+    const j = await poiIste(eksik, [c.lat, c.lng]);
     if (j && j.v && Object.keys(j.v).length) {
       Object.assign(POI.v, j.v);
       poiSakla();
@@ -160,69 +227,88 @@ async function poiGorunum() {
     POI.gyuk = false;
   }
 }
-function poiCiz() {
-  POI.ly.clearLayers();
-  if (!POI.goster || (!map.hasLayer(POI.ly) && !POI.ly.addTo(map))) return;
-  let z = 0,
-    b = null;
+// Türün harita simgesi (tür başına bir kez kurulur; kök 0×0, simge noktanın ortasında)
+function poiIkon(tur) {
+  if (!POI.ikon[tur]) {
+    const t = POI_TUR[tur] || POI_TUR.yer;
+    POI.ikon[tur] = L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="yer-isaret ' + t[2] + '">' + ik(t[0]) + '</div>' });
+  }
+  return POI.ikon[tur];
+}
+// Haritanın çizilecek alanı ve yakınlığı (döndürülmüş haritada görünen kutu)
+function poiAlan() {
   try {
-    z = map.getZoom();
-    const k = DON.kap;
-    b = k
+    const z = map.getZoom(),
+      k = DON.kap;
+    const b = k
       ? L.latLngBounds(map.containerPointToLatLng([k.x0 - 60, k.y1 + 60]), map.containerPointToLatLng([k.x1 + 60, k.y0 - 60]))
       : map.getBounds().pad(0.3);
+    return { z, b };
   } catch (_) {
-    return;
-  }
-  const sev = z >= 15 ? 3 : z >= 13 ? 2 : z >= 11 ? 1 : 0;
-  if (!sev) return;
-  let n = 0;
-  const izgara = new Set(),
-    hucre = z >= 15 ? 34 : z >= 13 ? 48 : 64;
-  const liste = [];
-  const gor = new Set();
-  gorunurKarolar().forEach(k =>
-    (POI.v[k] || []).forEach(x => {
-      const kk = x[0] + ',' + x[1];
-      if (gor.has(kk)) return;
-      gor.add(kk);
-      liste.push({ ll: [x[0], x[1]], tur: x[2], ad: x[3], marka: x[4], mutfak: x[5], saat: x[6], tel: x[7], cami: x[8] });
-    })
-  );
-  if (z < 13 || !liste.length) {
-    liste.length = 0;
-    POI.L.forEach(p => {
-      if (p.off < (POI_TUR[p.tur][3] === 1 ? 1500 : 400)) liste.push(p);
-    });
-  }
-  liste.sort((a, b) => (POI_TUR[a.tur] || [0, 0, 0, 9])[3] - (POI_TUR[b.tur] || [0, 0, 0, 9])[3]);
-  for (const p of liste) {
-    const t = POI_TUR[p.tur];
-    if (!t || t[3] > sev) continue;
-    if (POI.filtre && !POI.filtre.includes(p.tur)) continue;
-    if (b && !b.contains(p.ll)) continue;
-    try {
-      const pt = map.latLngToContainerPoint(p.ll),
-        hk = Math.floor(pt.x / hucre) + '_' + Math.floor(pt.y / hucre);
-      if (izgara.has(hk)) continue;
-      izgara.add(hk);
-    } catch (_) {}
-    if (++n > 250) break;
-    const m = L.marker(p.ll, {
-      icon: L.divIcon({
-        className: '',
-        html: '<div class="poiI" style="--c:' + t[2] + '">' + t[0] + '</div>',
-        iconSize: [20, 20],
-        iconAnchor: [10, 10]
-      }),
-      zIndexOffset: 150
-    });
-    m.on('click', () => poiDetay(p));
-    POI.ly.addLayer(m);
+    return null;
   }
 }
+// Yer simgelerini çizer: yakınlığa göre önemli türler, ızgarayla seyreltilmiş, en çok 250; değişmeyen simgeye dokunulmaz
+function poiCiz() {
+  const gor = new Set();
+  const a = POI.goster ? poiAlan() : null;
+  const sev = !a ? 0 : a.z >= 15 ? 3 : a.z >= 13 ? 2 : a.z >= 11 ? 1 : 0;
+  if (sev) {
+    if (!map.hasLayer(POI.ly)) POI.ly.addTo(map);
+    const izgara = new Set(),
+      hucre = a.z >= 15 ? 34 : a.z >= 13 ? 48 : 64;
+    let liste = [];
+    const tek = new Set();
+    gorunurKarolar().forEach(k =>
+      (POI.v[k] || []).forEach(x => {
+        const kk = x[0] + ',' + x[1];
+        if (tek.has(kk)) return;
+        tek.add(kk);
+        liste.push(poiNesne(x));
+      })
+    );
+    if (a.z < 13 || !liste.length) liste = POI.L.filter(p => p.off < (POI_TUR[p.tur][3] === 1 ? 1500 : 400));
+    liste.sort((x, y) => (POI_TUR[x.tur] || POI_TUR.yer)[3] - (POI_TUR[y.tur] || POI_TUR.yer)[3]);
+    for (const p of liste) {
+      const t = POI_TUR[p.tur];
+      if (!t || t[3] > sev) continue;
+      if (POI.filtre && !POI.filtre.includes(p.tur)) continue;
+      if (!a.b.contains(p.ll)) continue;
+      try {
+        const pt = map.latLngToContainerPoint(p.ll),
+          hk = Math.floor(pt.x / hucre) + '_' + Math.floor(pt.y / hucre);
+        if (izgara.has(hk)) continue;
+        izgara.add(hk);
+      } catch (_) {}
+      const kk = p.ll[0] + ',' + p.ll[1] + ',' + p.tur;
+      gor.add(kk);
+      let m = POI.m.get(kk);
+      if (!m) {
+        m = L.marker(p.ll, { icon: poiIkon(p.tur), zIndexOffset: 150, keyboard: false });
+        m.on('click', () => poiDetay(m._p));
+        POI.m.set(kk, m);
+        POI.ly.addLayer(m);
+      }
+      m._p = p;
+      if (gor.size >= 250) break;
+    }
+  }
+  for (const [kk, m] of POI.m)
+    if (!gor.has(kk)) {
+      POI.ly.removeLayer(m);
+      POI.m.delete(kk);
+    }
+}
+// Mesafeyi gösterge biçimine çevirir: "12.4<small>km</small>"
+function poiMesafe(m) {
+  const [s, b] = kmYaz(m).split(' ');
+  return s + '<small>' + b + '</small>';
+}
+// Yer ayrıntısı penceresini doldurup açar (güzergaha göre konumu, varış saati, çalışma saatleri, telefon)
 function poiDetay(p) {
-  if (p.d == null) {
+  if (!p || !p.ll) return;
+  const t = POI_TUR[p.tur] || POI_TUR.yer;
+  if (p.d == null || p.off == null) {
     try {
       const r_ = project(p.ll);
       p.d = r_.d;
@@ -232,11 +318,39 @@ function poiDetay(p) {
       p.off = 1e9;
     }
   }
-  const t = POI_TUR[p.tur],
-    yolda = p.off < 3000,
-    ileri = yolda ? p.d - prog : 0;
-  const sat = (a, b) => (b ? '<div class="pdS"><span>' + a + '</span><b>' + esc(b) + '</b></div>' : '');
-  const mt = {
+  POI.ak = p;
+  const ad_ = yerAdKisa(p.ad || p.marka || t[1]);
+  const alt =
+    p.tur === 'yer'
+      ? yerAdKisa(p.alt || 'Aranan yer')
+      : [t[1], p.marka && p.ad && p.marka !== p.ad ? yerAdKisa(p.marka) : '', p.cami && p.tur !== 'place_of_worship' ? 'camisi var' : '']
+          .filter(Boolean)
+          .join(' · ');
+  htmlYaz($('pdBas'), esc(ad_) + '<small>' + esc(alt) + '</small>');
+  const gos = (ad, sayi) =>
+    '<div class="gosterge kucuk"><span class="gosterge-ad">' + ad + '</span><b class="gosterge-sayi">' + sayi + '</b></div>';
+  let g = '',
+    not_ = '';
+  const yolda = p.off < 3000 && katRotaVar();
+  if (yolda) {
+    const ileri = p.d - prog;
+    g += Math.abs(ileri) > 50 ? gos(ileri > 0 ? 'İleride' : 'Geride', poiMesafe(Math.abs(ileri))) : gos('Güzergahta', 'Burada');
+    g += gos('Yoldan', poiMesafe(p.off));
+    if (ileri > 500) g += gos('Varış', hm(Date.now() + (ileri / ortHiz()) * 1000));
+  } else {
+    const bz = yerKonumum();
+    if (bz) g += gos('Kuş uçuşu', poiMesafe(hav(bz, p.ll)));
+    if (katRotaVar()) not_ = '<p class="dipnot">Güzergahın dışında (yola 3 km’den uzak).</p>';
+  }
+  const sat = (ikon, deger, etiket) =>
+    '<div class="satir sikisik"><span class="satir-ik">' +
+    ik(ikon) +
+    '</span><span class="satir-govde"><span class="satir-ad">' +
+    esc(deger) +
+    '</span><span class="satir-alt">' +
+    etiket +
+    '</span></span></div>';
+  const MT = {
     turkish: 'Türk mutfağı',
     kebab: 'Kebap',
     pizza: 'Pizza',
@@ -251,119 +365,162 @@ function poiDetay(p) {
     soup: 'Çorba',
     breakfast: 'Kahvaltı'
   };
-  const mut = (p.mutfak || '')
+  const mut = String(p.mutfak || '')
     .split(';')
-    .map(x => mt[x.trim()] || x.trim())
+    .map(x => MT[x.trim()] || x.trim())
     .filter(Boolean)
-    .join(', ');
-  $('pdBas').innerHTML = t[0] + ' ' + esc(p.ad || t[1]);
-  $('pdIc').innerHTML =
-    sat('Tür', t[1] + (p.cami ? ' (cami)' : '')) +
-    sat('Marka / işletme', p.marka) +
-    sat('Mutfak', mut) +
-    sat(
-      'Çalışma saatleri',
-      p.saat
-        ? p.saat
-            .replace(/Mo/g, 'Pzt')
-            .replace(/Tu/g, 'Sal')
-            .replace(/We/g, 'Çar')
-            .replace(/Th/g, 'Per')
-            .replace(/Fr/g, 'Cum')
-            .replace(/Sa/g, 'Cmt')
-            .replace(/Su/g, 'Paz')
-            .replace(/off/g, 'kapalı')
-        : ''
-    ) +
-    sat('Telefon', p.tel) +
-    (yolda
-      ? sat(
-          'Güzergaha göre',
-          ileri > 50
-            ? Math.round(ileri / 100) / 10 + ' km ileride'
-            : ileri < -50
-              ? Math.round(-ileri / 100) / 10 + ' km geride'
-              : 'şu an buradasınız'
-        ) +
-        sat('Yola uzaklık', p.off < 60 ? 'yol kenarında' : Math.round(p.off / 10) * 10 + ' m') +
-        sat('Tahmini varış', ileri > 500 ? '~' + hm(Date.now() + (ileri / ortHiz()) * 1000) : '')
-      : sat('Güzergah dışında', lastFix ? 'konvoya kuş uçuşu ' + (hav(lastFix, p.ll) / 1000).toFixed(1) + ' km' : '') +
-        sat('İl / ilçe', ''));
-  $('pdTel').hidden = !p.tel;
-  $('pdTel').href = 'tel:' + (p.tel || '').replace(/[^\d+]/g, '');
-  $('pdYol').removeAttribute('href');
-  $('pdYol').onclick = e => {
-    e.preventDefault();
-    $('ovPoi').classList.remove('open');
-    ytAc({ ad: p.ad || t[1], ll: p.ll });
-  };
-  $('pdMola').hidden = !(watchId != null && lastFix && hav(lastFix, p.ll) < 1500);
-  $('pdMola').onclick = () => {
-    $('ovPoi').classList.remove('open');
-    yolMolaBaslat();
-  };
-  $('pdDurak').textContent = document.body.classList.contains('ytAcik') ? '📍 Yol tarifine durak ekle' : '📍 Güzergaha durak ekle';
-  $('pdDurak').onclick = () => {
-    $('ovPoi').classList.remove('open');
-    if (document.body.classList.contains('ytAcik')) {
-      YT.n.splice(YT.n.length - 1, 0, { ad: p.ad || t[1], ll: p.ll });
-      ytUstCiz();
-      ytHesapla();
-      toast('Durak eklendi: ' + (p.ad || t[1]));
-    } else {
-      dzAc();
-      dzEkleTaslak(p.ll, p.ad || t[1]);
-    }
-  };
-  $('ovPoi').classList.add('open');
+    .join(', ')
+    .slice(0, 80);
+  let s = '';
+  if (p.saat) s += sat('saat', poiSaat(p.saat), 'Çalışma saatleri');
+  if (mut) s += sat('lokanta', mut, 'Mutfak');
+  htmlYaz($('pdIc'), (g ? '<div class="gostergeler">' + g + '</div>' : '') + not_ + (s ? '<div class="liste">' + s + '</div>' : ''));
+  const tel = String(p.tel || '')
+    .split(/[;,]/)[0]
+    .trim()
+    .slice(0, 30);
+  const tl = $('pdTel');
+  gizle(tl, !tel);
+  tl.href = 'tel:' + tel.replace(/[^\d+]/g, '');
+  tl.setAttribute('aria-label', 'Telefonla ara: ' + tel);
+  yaz(tl.querySelector('span'), tel);
+  const mola = watchId != null && !!lastFix && hav(lastFix, p.ll) < 1500;
+  gizle($('pdMola'), !mola);
+  gizle($('pdEk'), !tel && !mola);
+  // "Durak ekle" yol tarifi açıkken ona, değilse güzergah düzenleyicisine ekler; menüde gizli işe kapı olmaz
+  const durakYok = !document.body.classList.contains('ytAcik') && !yerKapiAcik('bDuzenle'),
+    yolYok = !yerKapiAcik('bYt');
+  gizle($('pdDurak'), durakYok);
+  gizle($('pdYol'), yolYok);
+  gizle($('pdAlt'), durakYok && yolYok);
+  $('pdYol').href = 'geo:' + (+p.ll[0]).toFixed(6) + ',' + (+p.ll[1]).toFixed(6);
+  pencereAc('ovPoi');
+  yerBasaAl('ovPoi');
 }
-// sıradaki önemli yerler (yol şeridi için)
+// Ayrıntısı açık yerin adı
+function poiAkAd() {
+  const p = POI.ak;
+  return p ? yerAdKisa(p.ad || p.marka || (POI_TUR[p.tur] || POI_TUR.yer)[1]) : '';
+}
+// "Yol tarifi": açık yere yol tarifi
+function poiYolTarifi(e) {
+  if (e) e.preventDefault();
+  const p = POI.ak;
+  if (!p) return;
+  pencereKapat('ovPoi');
+  ytAc({ ad: poiAkAd(), ll: p.ll.slice() });
+}
+// "Durak ekle": yol tarifi açıkken ona durak, değilse güzergah düzenleyicisinde taslak nokta
+function poiDurak() {
+  const p = POI.ak;
+  if (!p) return;
+  pencereKapat('ovPoi');
+  if (document.body.classList.contains('ytAcik')) ytDurakEkle({ ad: poiAkAd(), ll: p.ll.slice() });
+  else {
+    dzAc();
+    dzEkleTaslak(p.ll.slice(), poiAkAd());
+  }
+}
+// "Burada mola ver"
+function poiMola() {
+  pencereKapat('ovPoi');
+  yolMolaBaslat();
+}
+// Sıradaki önemli yerler (yol şeridi için)
 function poiSiradaki(tur) {
   return POI.L.find(p => tur.includes(p.tur) && p.d > prog + 200);
 }
-function poiFiltreAc() {
-  const tumu = Object.keys(POI_TUR),
-    f = POI.filtre || tumu;
-  $('pfIc').innerHTML =
-    '<label class="pfS"><input type="checkbox" id="pfGoster" ' +
-    (POI.goster ? 'checked' : '') +
-    '> <b>Haritada göster</b></label>' +
-    tumu
-      .map(
-        k =>
-          '<label class="pfS"><input type="checkbox" data-k="' +
-          k +
-          '" ' +
-          (f.includes(k) ? 'checked' : '') +
-          '> ' +
-          POI_TUR[k][0] +
-          ' ' +
-          POI_TUR[k][1] +
-          '</label>'
-      )
-      .join('');
-  $('pfOzet').textContent = POI.top
-    ? 'Güzergah boyunca ' +
-      POI.L.length +
-      ' yer · veri ' +
-      POI.hazir +
-      '/' +
-      POI.top +
-      ' bölge hazır' +
-      (POI.hazir < POI.top ? ' (kalanı sunucuda alınıyor)' : '')
-    : 'Veri yükleniyor…';
-  $('ovMenu').classList.remove('open');
-  $('ovPoiF').classList.add('open');
+// Süzgeç penceresinin içeriği (ilk açılışta bir kez kurulur)
+function poiFiltreKur() {
+  const ic = $('pfIc');
+  if (ic.dataset.kuruldu) return;
+  ic.dataset.kuruldu = '1';
+  ic.innerHTML =
+    '<div class="liste"><label class="satir secim"><input type="checkbox" id="pfGoster"><i></i><span class="satir-govde"><span class="satir-ad">Yer simgelerini haritada göster</span><span class="satir-alt">Kapalıyken haritaya hiçbir yer simgesi çizilmez</span></span></label></div>' +
+    '<div class="sira iki-uc ub-4"><span class="dipnot" id="pfSayi"></span><button type="button" class="dugme sessiz kucuk yer-hepsi" data-is="hepsi" id="pfHepsi">Tümünü seç</button></div>' +
+    POI_GRUP.map(
+      g =>
+        '<h3 class="bolum-bas">' +
+        g[0] +
+        '</h3><div class="liste">' +
+        g[1]
+          .map(
+            k =>
+              '<label class="satir secim sikisik"><input type="checkbox" data-k="' +
+              k +
+              '"><i></i><span class="satir-ik ' +
+              POI_TUR[k][2] +
+              '">' +
+              ik(POI_TUR[k][0]) +
+              '</span><span class="satir-govde"><span class="satir-ad">' +
+              POI_TUR[k][1] +
+              '</span></span></label>'
+          )
+          .join('') +
+        '</div>'
+    ).join('');
+  ic.addEventListener('change', poiFiltreDurum);
+  ic.addEventListener('click', e => {
+    if (!e.target.closest('[data-is="hepsi"]')) return;
+    const K = [...ic.querySelectorAll('input[data-k]')],
+      hepsi = K.every(x => x.checked);
+    K.forEach(x => (x.checked = !hepsi));
+    poiFiltreDurum();
+  });
 }
+// Süzgeçteki seçim sayısı, "Tümünü seç / kaldır" yazısı; gösterim kapalıysa türler pasif
+function poiFiltreDurum() {
+  const ic = $('pfIc'),
+    K = [...ic.querySelectorAll('input[data-k]')],
+    n = K.filter(x => x.checked).length,
+    acik = $('pfGoster').checked;
+  K.forEach(x => (x.disabled = !acik));
+  $('pfHepsi').disabled = !acik;
+  yaz($('pfHepsi'), n === K.length ? 'Tümünü kaldır' : 'Tümünü seç');
+  yaz($('pfSayi'), acik ? n + ' / ' + K.length + ' tür gösterilecek' : 'Yer simgeleri gizlenecek');
+}
+// Süzgeci açar; kutular kayıtlı seçime göre işaretlenir (Vazgeç değişikliği bırakır)
+function poiFiltreAc() {
+  poiFiltreKur();
+  const f = POI.filtre;
+  $('pfGoster').checked = POI.goster;
+  $('pfIc')
+    .querySelectorAll('input[data-k]')
+    .forEach(x => (x.checked = !f || f.includes(x.dataset.k)));
+  poiFiltreDurum();
+  yaz(
+    $('pfOzet'),
+    !ROUTE || !ROUTE.G
+      ? 'Güzergah yüklenince boyunca uzanan yerler de alınır. Şimdilik haritada yakınlaştırdığınız bölgenin yerleri görünür.'
+      : POI.top
+        ? 'Güzergah boyunca ' +
+          POI.L.length +
+          ' yer' +
+          (POI.hazir < POI.top ? ' · ' + POI.top + ' bölgeden ' + POI.hazir + ' tanesi hazır (kalanı sunucudan alınıyor)' : '')
+        : 'Güzergah boyunca yerler alınıyor…'
+  );
+  pencereAc('ovPoiF');
+  yerBasaAl('ovPoiF');
+}
+// "Uygula": seçimi kaydeder (it_poiGoster 1/0, it_poiFiltre tür dizisi ya da hepsi için null) ve haritayı yeniler
 function poiFiltreKaydet() {
   POI.goster = $('pfGoster').checked;
   store.set('it_poiGoster', POI.goster ? 1 : 0);
   const s_ = [...$('pfIc').querySelectorAll('input[data-k]')].filter(x => x.checked).map(x => x.dataset.k);
-  POI.filtre = s_.length === Object.keys(POI_TUR).length ? null : s_;
+  POI.filtre = s_.length === POI_TURLER.length ? null : s_;
   store.set('it_poiFiltre', POI.filtre);
   poiCiz();
   yolBilgiYaz();
-  $('ovPoiF').classList.remove('open');
+  pencereKapat('ovPoiF');
+  toast(
+    !POI.goster
+      ? 'Yer simgeleri gizlendi'
+      : !s_.length
+        ? 'Hiçbir yer türü seçilmedi; haritada yer simgesi görünmez'
+        : POI.filtre
+          ? s_.length + ' yer türü gösteriliyor'
+          : 'Bütün yer türleri gösteriliyor'
+  );
 }
 try {
   POI.ly.addTo(map);

@@ -184,23 +184,12 @@ async function formlarOku(zorla) {
   })();
   return FR.yuk;
 }
-// Kurucunun seçtiği form dosyasını (hisarFormlar JSON) şifreli şablon satırlarına yazar (mesaj alanı bu işlevi yeniden atar)
+// Kurucunun seçtiği form dosyasını (hisarFormlar JSON) şifreli şablon satırlarına yazar: yazımı ve kurucu denetimini 680
+// formVeriYukle yapar (form kodu da aynı yoldan yüklenir)
 async function formDosyaYukle(dosya) {
-  if (!kurucuMu()) {
-    toast('Formları yalnız kurucu yükler');
-    return;
-  }
   try {
-    const d = JSON.parse(await dosya.text());
-    if (!d || !d.hisarFormlar || !Array.isArray(d.formlar)) throw 0;
-    let n = 0;
-    for (const f of d.formlar) {
-      if (f.id && f.bolumler && (await satirYaz('f' + formId10(f.id), f))) n++;
-    }
-    if (d.kurallar && (await satirYaz('f' + formId10(d.kurallar.id || 'kurallar'), { kurallar: d.kurallar }))) n++;
-    toast(n + ' kayıt yüklendi (şifreli)');
-    await formlarOku(true);
-    yonFormCiz();
+    const n = await formVeriYukle(JSON.parse(await dosya.text()));
+    if (n) toast(n + ' kayıt yüklendi (şifreli)');
   } catch (_) {
     toast('Dosya okunamadı. Hisar kontrol formu dosyası seçin.');
   }
@@ -330,7 +319,8 @@ async function formSablonSil(id, b) {
   if (
     !(await onay(
       'Şablon silinsin mi?',
-      (f ? f.kisa + ' şablonu' : 'Bu şablon') + ' herkesin telefonundan kalkar. Bu formla gönderilmiş kayıtlar silinmez.'
+      (f ? f.kisa + ' şablonu' : 'Bu şablon') + ' herkesin telefonundan kalkar. Bu formla gönderilmiş kayıtlar silinmez.',
+      { evet: 'Şablonu sil', tehlike: true }
     ))
   )
     return;
@@ -992,7 +982,13 @@ function formDurum(metin, hata) {
 }
 // Formu onay alarak baştan başlatır (taslak ve fotoğrafları silinir)
 async function formBastan() {
-  if (!(await onay('Form baştan başlasın mı?', 'Bu formdaki işaretler, yazılar, fotoğraflar ve imzalar silinir.'))) return;
+  if (
+    !(await onay('Form baştan başlasın mı?', 'Bu formdaki işaretler, yazılar, fotoğraflar ve imzalar silinir.', {
+      evet: 'Baştan başla',
+      tehlike: true
+    }))
+  )
+    return;
   const f = FD.f;
   formTaslakSil(f.id);
   FD.f = null;
@@ -1459,7 +1455,8 @@ async function kfDetayTik(e) {
     if (
       !(await onay(
         g ? 'Hareket izni verilsin mi?' : 'Form onaylansın mı?',
-        (k.plaka || '') + (g ? ' göreve çıkabilir; başvurana bildirilir.' : ' için form onaylanır; gönderene bildirilir.')
+        (k.plaka || '') + (g ? ' göreve çıkabilir; başvurana bildirilir.' : ' için form onaylanır; gönderene bildirilir.'),
+        { evet: g ? 'İzin ver' : 'Onayla' }
       ))
     )
       return;

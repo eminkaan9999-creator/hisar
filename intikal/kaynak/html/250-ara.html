@@ -1,3 +1,20 @@
-<div class="ov" id="ovAra"><div class="sheet menu"><div class="mbas"><h2>Ara</h2><button class="mx" id="araKapat" aria-label="Kapat">✕</button></div>
-  <div id="araIc"></div>
-  <button class="mbtn sec" id="araYt" style="width:100%;margin-top:10px">🧭 Yol tarifi al</button></div></div>
+<div class="ov" id="ovAra" data-tur="tam">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="araBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="araBaslik">Ara</h2>
+      <button type="button" class="p-kapat" id="araKapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-sabit">
+      <div class="girdi-kap">
+        <svg class="ik" aria-hidden="true"><use href="#i-ara"/></svg>
+        <input class="girdi" id="mAra" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Yer, adres ya da kontrol noktası" aria-label="Yer ara" aria-controls="mAraSon">
+        <button type="button" class="dugme-ik" id="araTemizle" aria-label="Aramayı temizle" hidden><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+      </div>
+      <div class="cipler" id="mKat" role="group" aria-label="Yakındaki yerler"></div>
+    </div>
+    <div class="p-govde" id="araIc"><p class="gorunmez" id="araDurum" role="status"></p><div id="mAraSon"></div></div>
+    <footer class="p-alt" id="araAlt">
+      <button type="button" class="dugme" id="araYt"><svg class="ik" aria-hidden="true"><use href="#i-navigasyon"/></svg>Yol tarifi al</button>
+    </footer>
+  </div>
+</div>

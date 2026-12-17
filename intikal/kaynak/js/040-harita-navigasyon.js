@@ -125,6 +125,7 @@ const NV = {
   sonFix: null,
   sonFixLL: null,
   sonKare: 0,
+  aralik: 33,
   sonME: 0,
   kay: 0,
   zElleT: 0,
@@ -135,9 +136,11 @@ const NV = {
   capa: null,
   capaT: 0,
   gecis: 0,
-  pusK: ''
+  pusK: '',
+  sakin: 0
 };
 const aciFark = (a, b) => ((b - a + 540) % 360) - 180;
+// Navigasyon görünümü açılmalı mı: intikal takibi açık, araç izleniyor, güzergâh var ve uygulama önde
 function navKosul() {
   try {
     return (
@@ -165,6 +168,7 @@ function navCapa() {
     h = Math.max(120, sz.y - NP.ust - NP.alt);
   return (NV.capa = { x: Math.round(sz.x / 2), y: Math.round(NP.ust + h * (NV.yon ? 0.6 : 0.5)) });
 }
+// Hıza göre hedef yakınlık (yavaşta yakın, hızlıda uzak); eşikte gidip gelmesin diye ±3 km/sa pay
 function navYakinlik() {
   const kh = (speed || 0) * 3.6,
     f = v => (v < 8 ? 17 : v < 30 ? 16.5 : v < 60 ? 16 : v < 90 ? 15.5 : 15),
@@ -181,18 +185,16 @@ function navKonum(dt) {
     const yas = (an - (lastFixT || 0)) / 1000;
     if (speed > 2 && yas >= 0 && yas < 12 && !yolMola()) h = Math.min(prog + speed * yas, prog + 250);
     h = Math.max(0, Math.min(h, CUM[CUM.length - 1]));
+    /* dururken birkaç metrelik GPS oynaması haritayı kıpırdatmaz */
     if (NV.d == null || Math.abs(h - NV.d) > 400) NV.d = h;
-    else if (!(speed > 1.5) && Math.abs(h - NV.d) < 12) {
-    } /* dururken birkaç metrelik GPS oynaması haritayı kıpırdatmaz */
-    else NV.d += (h - NV.d) * (1 - Math.exp(-dt / 0.45));
+    else if (speed > 1.5 || Math.abs(h - NV.d) >= 12) NV.d += (h - NV.d) * (1 - Math.exp(-dt / 0.45));
     NV.ll = pointAt(NV.d);
     return NV.ll;
   }
   NV.d = null;
   const ll = lastFix || pointAt(prog);
   if (!NV.ll || hav(NV.ll, ll) > 400) NV.ll = ll.slice();
-  else if (!(speed > 1.5) && hav(NV.ll, ll) < 10) {
-  } else {
+  else if (speed > 1.5 || hav(NV.ll, ll) >= 10) {
     const k = 1 - Math.exp(-dt / 0.6);
     NV.ll = [NV.ll[0] + (ll[0] - NV.ll[0]) * k, NV.ll[1] + (ll[1] - NV.ll[1]) * k];
   }
@@ -212,6 +214,7 @@ function navYon() {
   } catch (_) {}
   return NV.gpsYon;
 }
+// Dönüş merkezi P iken ekranın köşelerini de dolduracak çizim/karo alanı
 function donKapsam(P) {
   const sz = map.getSize(),
     r =
@@ -220,6 +223,7 @@ function donKapsam(P) {
       ) + 70;
   return { x0: Math.min(0, P.x - r), y0: Math.min(0, P.y - r), x1: Math.max(sz.x, P.x + r), y1: Math.max(sz.y, P.y + r) };
 }
+// Haritayı P noktası çevresinde döndürür (yazılar dik kalır); dönüş başlayınca ya da bitince katmanlar yenilenir
 function donUygula(aci, P) {
   const k = map.getContainer(),
     cc = map._controlContainer,
@@ -256,6 +260,7 @@ function donUygula(aci, P) {
   }
   navPusula();
 }
+// Pusula düğmesini gösterir ve yönünü yazar (değişmediyse dokunmaz)
 function navPusula() {
   try {
     const b = $('fPusula');
@@ -271,6 +276,7 @@ function navPusula() {
     if (sv) sv.style.transform = 'rotate(' + (-(DON.aci || 0)).toFixed(1) + 'deg)';
   } catch (_) {}
 }
+// Navigasyon görünümüne geçer (uzak görünümdeyse sokak yakınlığına uçar)
 function navBasla() {
   NV.acik = true;
   NV.P = Object.assign({}, navCapa());
@@ -295,6 +301,7 @@ function navBasla() {
     }
   } catch (_) {}
 }
+// Navigasyon görünümünden çıkar (araç işareti son gösterilen yerde kalır)
 function navBitir() {
   NV.acik = false;
   document.body.classList.remove('navG');
@@ -302,12 +309,20 @@ function navBitir() {
     if (NV.ll) BA.cur = NV.ll.slice();
   } catch (_) {}
 }
+/* Navigasyon karesi: aracı ve haritayı yerine koyar. Hareket halinde saniyede ~30 kare (kayma akıcı kalır, işlemci ve GPU yarı yarıya
+   rahatlar); hiçbir şey kıpırdamıyorsa birkaç kare sonra durur, yeni konum ya da dokunuşta navUyanmali() yeniden başlatır. */
 function navKare() {
   NV.af = 0;
-  const simdi = performance.now(),
-    dt = Math.max(0.001, Math.min(0.25, (simdi - (NV.sonKare || simdi)) / 1000));
+  const simdi = performance.now();
+  if (simdi - (NV.sonKare || 0) < NV.aralik - 5) {
+    navSonraki();
+    return;
+  }
+  const dt = Math.max(0.001, Math.min(0.25, (simdi - (NV.sonKare || simdi)) / 1000));
   NV.sonKare = simdi;
-  let surdur = false;
+  let surdur = false,
+    oynadi = false,
+    hizli = false;
   try {
     const kosul = navKosul();
     if (kosul && !NV.acik) navBasla();
@@ -332,6 +347,8 @@ function navKare() {
       const hc = navCapa();
       if (!NV.P) NV.P = Object.assign({}, hc);
       if (NV.P.x !== hc.x || NV.P.y !== hc.y) {
+        oynadi = true;
+        hizli = true;
         const k = 1 - Math.exp(-dt / 0.12);
         NV.P.x += (hc.x - NV.P.x) * k;
         NV.P.y += (hc.y - NV.P.y) * k;
@@ -356,8 +373,10 @@ function navKare() {
         let adim = f * (1 - Math.exp(-dt / 0.3));
         adim = Math.sign(f) * Math.max(enaz, Math.min(enk, Math.abs(adim)));
         if (Math.abs(f) < 0.3) adim = f;
+        if (Math.abs(adim) > 0.5) hizli = true;
         donUygula((DON.aci || 0) + adim, NV.acik && NV.P ? { x: Math.round(NV.P.x), y: Math.round(NV.P.y) } : DON.aci ? DON.p : navCapa());
         degisti = true;
+        oynadi = true;
         surdur = true;
       } else if (DON.aci && hedef === 0) {
         donUygula(0, DON.p);
@@ -383,13 +402,18 @@ function navKare() {
       } catch (_) {}
       /* araç işareti kesirli konumla konur (yuvarlanırsa harita kayarken yarım piksel titrer) */
       try {
-        const ic = bus._icon;
-        if (ic) {
-          bus._latlng = Lll;
-          L.DomUtil.setPosition(ic, lpk);
-          bus._zIndex = Math.round(lpk.y) + (bus.options.zIndexOffset || 0);
-          bus._resetZIndex();
-        } else bus.setLatLng(Lll);
+        const ic = bus._icon,
+          o = NV.sonLpk;
+        if (!o || Math.abs(o.x - lpk.x) > 0.05 || Math.abs(o.y - lpk.y) > 0.05 || !ic) {
+          NV.sonLpk = lpk;
+          oynadi = true;
+          if (ic) {
+            bus._latlng = Lll;
+            L.DomUtil.setPosition(ic, lpk);
+            bus._zIndex = Math.round(lpk.y) + (bus.options.zIndexOffset || 0);
+            bus._resetZIndex();
+          } else bus.setLatLng(Lll);
+        }
       } catch (_) {
         bus.setLatLng(Lll);
       }
@@ -415,6 +439,7 @@ function navKare() {
           NV.kay += Math.abs(dx) + Math.abs(dy);
           map.fire('move');
           degisti = false;
+          oynadi = true;
         }
         /* yakınlık: hıza göre; elle yakınlaştırıldıysa 30 sn dokunulmaz */
         if (simdi > NV.zT && Date.now() - NV.zElleT > 30000) {
@@ -435,20 +460,67 @@ function navKare() {
       }
     }
     if (degisti) vkEsle();
-    /* karo ve çizim katmanları saniyede bir (ya da 140 px kayınca) güncellenir */
-    if (NV.kay > 0 && !mesgul && (simdi - NV.sonME > 1200 || NV.kay > 140)) {
+    /* yavaş kayışta (saniyede 15 pikselden az) saniyede 15 kare yeter: harita yine pikselin altında adımlarla kayar, çizim harita ve GPU
+       yarı yarıya dinlenir. Dokunuş, yakınlaşma, belirgin dönme ve çapa kayması saniyede 30 kareyle çizilir. */
+    let aralik = 33;
+    if (NV.acik && ll && !mesgul && !hizli && Date.now() - NV.dokunT > 1500) {
+      const mpp = (40075016.686 * Math.cos((ll[0] * Math.PI) / 180)) / 2 ** (map.getZoom() + 8);
+      if ((speed || 0) / mpp < 15) aralik = 66;
+    }
+    NV.aralik = aralik;
+    /* kıpırdayan bir şey yoksa (araç duruyor, harita yerinde) döngü birkaç kare sonra uyur */
+    if (NV.acik) {
+      if (oynadi || mesgul || speed > 1.5 || NV.zAday != null) NV.sakin = 0;
+      else NV.sakin++;
+      if (NV.sakin > 3) surdur = false;
+    }
+    /* karo ve çizim katmanları saniyede bir (ya da 140 px kayınca, ya da döngü uyurken) güncellenir */
+    if (NV.kay > 0 && !mesgul && (simdi - NV.sonME > 1200 || NV.kay > 140 || !surdur)) {
       NV.sonME = simdi;
       NV.kay = 0;
       map.fire('moveend');
     }
     navPusula();
   } catch (_) {}
-  if (surdur) NV.af = requestAnimationFrame(navKare);
+  if (surdur) navSonraki();
+}
+/* bir sonraki kareyi ~33 ms (yavaş kayışta ~66 ms) sonraya kurar: araya boş kare girmez, ana iş parçacığı ve GPU dinlenir */
+function navSonraki() {
+  const bekle = NV.aralik - (performance.now() - NV.sonKare);
+  if (bekle > 6) {
+    NV.af = -1;
+    setTimeout(() => {
+      NV.af = requestAnimationFrame(navKare);
+    }, bekle - 4);
+  } else NV.af = requestAnimationFrame(navKare);
+}
+/* Uyuyan navigasyon döngüsü yeniden başlamalı mı: kip değişimi, yeni konum, hareket, dokunuş, çapa ya da yön farkı */
+function navUyanmali() {
+  const k = navKosul();
+  if (k !== NV.acik) return true;
+  if (!NV.acik) return !!DON.aci && !(NV.dondur && !follow);
+  if (speed > 1.5 || NV.dokun > 0 || Date.now() - NV.dokunT < 1500 || lastFix !== NV.sonFix) return true;
+  const hc = navCapa();
+  if (!NV.P || Math.abs(hc.x - NV.P.x) > 0.5 || Math.abs(hc.y - NV.P.y) > 0.5) return true;
+  if (NV.yon) {
+    const y = navYon();
+    if (y != null && Math.abs(aciFark(DON.aci || 0, y)) > 0.05) return true;
+  }
+  if (NV.zAday != null) return true;
+  if (performance.now() > NV.zT && Date.now() - NV.zElleT > 30000 && Math.abs(navYakinlik() - map.getZoom()) >= 0.5) return true;
+  return NV.d != null && !offRoute && Math.abs(prog - NV.d) > 12;
+}
+/* döngüyü hemen uyandırır (dokunuş, pusula, takibe dönüş) */
+function navUyandir() {
+  NV.sakin = 0;
+  NV.aralik = 33;
+  if (!NV.af) NV.af = requestAnimationFrame(navKare);
 }
 setInterval(() => {
   try {
-    if (!NV.af && (navKosul() || NV.acik || (DON.aci && !(NV.dondur && !follow)))) NV.af = requestAnimationFrame(navKare);
-    /* yanlışlıkla kaydırılan harita: araç hareket halindeyse ve 25 sn dokunulmadıysa takibe kendiliğinden döner */
+    if (!NV.af && navUyanmali()) navUyandir();
+    /* yanlışlıkla kaydırılan harita: araç hareket halindeyse ve 25 sn dokunulmadıysa takibe kendiliğinden döner
+       (bir pencere ya da yol tarifi açıkken dönmez: kullanıcı haritada seçenek inceliyordur) */
     if (follow) NV.kapT = 0;
     else if (!NV.kapT) NV.kapT = Date.now();
     if (
@@ -459,7 +531,8 @@ setInterval(() => {
       speed > 2.8 &&
       Date.now() - NV.kapT > 25000 &&
       Date.now() - NV.dokunT > 25000 &&
-      !document.querySelector('.ov.open')
+      !document.querySelector('.ov.open') &&
+      !document.body.classList.contains('ytAcik')
     ) {
       const b = $('bOrtala');
       if (b && !b.hidden) b.click();
@@ -471,6 +544,7 @@ setInterval(() => {
   const say = e => {
     NV.dokun = e.touches ? e.touches.length : 0;
     NV.dokunT = Date.now();
+    if (NV.acik || DON.aci) navUyandir();
   };
   w.addEventListener('touchstart', say, { passive: true, capture: true });
   w.addEventListener('touchend', say, { passive: true, capture: true });
@@ -523,16 +597,18 @@ setInterval(() => {
         NV.yon = !NV.yon;
         store.set('it_yonYukari', NV.yon ? 1 : 0);
         NV.capa = null;
-        toast(NV.yon ? '🧭 Gidiş yönü yukarı' : '🧭 Kuzey yukarı');
+        toast(NV.yon ? 'Gidiş yönü yukarı' : 'Kuzey yukarı');
       } else {
         NV.dondur = false;
-        toast('🧭 Kuzey yukarı');
+        toast('Kuzey yukarı');
       }
-      if (!NV.af) NV.af = requestAnimationFrame(navKare);
+      navUyandir();
     } catch (_) {}
   };
 })();
-/* v219: güzergah Google Haritalar'daki gibi tek, kalın ve düz çizgi: beyaz kenarlı; kalan yol kırmızı, geçilen yol yeşil. Parıltı, noktalı çizgi ve akan çizgi kaldırıldı (haritaya eklenmez). */
+/* v219: güzergah Google Haritalar'daki gibi tek, kalın ve düz çizgi: beyaz kenarlı; kalan yol kırmızı, geçilen yol yeşil (renkler tasarım
+   değişkenlerinden; çizgiler tuvale çizildiği için CSS sınıfı alamaz). Boş çizgiler (lyRemG, lyRemC, lyPasG, lyAkis) haritaya eklenmez;
+   çekirdeğin render'ı onlara da yazdığı için ad olarak durur. */
 const lyGolge = L.polyline([], { color: '#000', weight: 9, opacity: 0.16, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(
   map
 );
@@ -540,24 +616,29 @@ const lyCase = L.polyline([], { color: '#fff', weight: 7.5, opacity: 0.95, lineJ
   map
 );
 const lyRemG = L.polyline([], { opacity: 0, interactive: false });
-const lyRem = L.polyline([], { color: '#e5343f', weight: 4.5, opacity: 1, lineJoin: 'round', lineCap: 'round' }).addTo(map);
+const lyRem = L.polyline([], {
+  color: hrtRenk('--kirmizi-dolu', '#d13b41'),
+  weight: 4.5,
+  opacity: 1,
+  lineJoin: 'round',
+  lineCap: 'round',
+  interactive: false
+}).addTo(map);
 const lyRemC = L.polyline([], { opacity: 0, interactive: false });
 const lyPasG = L.polyline([], { opacity: 0, interactive: false });
-const lyPas = L.polyline([], { color: '#1fa055', weight: 4.5, opacity: 1, lineJoin: 'round', lineCap: 'round' }).addTo(map);
+const lyPas = L.polyline([], {
+  color: hrtRenk('--yesil', '#4ccb7e'),
+  weight: 4.5,
+  opacity: 1,
+  lineJoin: 'round',
+  lineCap: 'round',
+  interactive: false
+}).addTo(map);
 const lyAkis = L.polyline([], { opacity: 0, interactive: false });
-const BUSV =
-  '<svg class="bv" viewBox="0 0 40 92"><defs><linearGradient id="gv" x1="0" x2="1"><stop offset="0" stop-color="#c9d0db"/><stop offset=".18" stop-color="#f7f9fc"/><stop offset=".82" stop-color="#f7f9fc"/><stop offset="1" stop-color="#bfc7d3"/></linearGradient><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2a3e"/><stop offset="1" stop-color="#3b5372"/></linearGradient></defs><ellipse cx="22" cy="49" rx="17" ry="43" fill="rgba(0,0,0,.35)"/><rect x="1" y="12" width="4" height="7" rx="1.5" fill="#1b2333"/><rect x="35" y="12" width="4" height="7" rx="1.5" fill="#1b2333"/><rect x="1" y="66" width="4" height="9" rx="1.5" fill="#1b2333"/><rect x="35" y="66" width="4" height="9" rx="1.5" fill="#1b2333"/><path d="M1 8 L-3 4 M39 8 L43 4" stroke="#1b2333" stroke-width="2.4" stroke-linecap="round"/><rect x="3" y="2" width="34" height="88" rx="9" fill="url(#gv)" stroke="#5b6678" stroke-width="1"/><path d="M5.5 6 Q20 0 34.5 6 L33 17 Q20 14 7 17 Z" fill="url(#gc)"/><path d="M9 7.5 Q20 4 31 7.5" stroke="rgba(255,255,255,.45)" stroke-width="1.2" fill="none"/><rect x="6" y="80" width="28" height="7" rx="2.5" fill="#24344c"/><rect x="11" y="24" width="18" height="14" rx="3" fill="#dfe4ec" stroke="#aab3c0" stroke-width=".8"/><rect x="13" y="26" width="14" height="10" rx="2" fill="none" stroke="#b7c0cc" stroke-width=".8"/><rect x="14" y="46" width="12" height="9" rx="2" fill="#cfd6e0" stroke="#aab3c0" stroke-width=".8"/><rect x="14" y="62" width="12" height="9" rx="2" fill="#cfd6e0" stroke="#aab3c0" stroke-width=".8"/><rect x="3.4" y="20" width="2.2" height="58" fill="#1f6fd1"/><rect x="34.4" y="20" width="2.2" height="58" fill="#1f6fd1"/><circle cx="8" cy="4.5" r="1.7" fill="#fff6c0"/><circle cx="32" cy="4.5" r="1.7" fill="#fff6c0"/><rect x="6" y="87.5" width="5" height="2" rx="1" fill="#ff3b30"/><rect x="29" y="87.5" width="5" height="2" rx="1" fill="#ff3b30"/></svg>';
-const OKV =
-  '<svg class="ok" viewBox="0 0 40 44"><defs><filter id="okg" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="#000" flood-opacity=".55"/></filter></defs><g filter="url(#okg)"><path d="M20 2 L37 40 L20 31 L3 40 Z" fill="#fff"/><path d="M20 7 L20 28 L7 35 Z" fill="#ff5a2a"/><path d="M20 7 L33 35 L20 28 Z" fill="#c8321a"/></g></svg>';
-const busHtml = (sol, izle) =>
-  '<div class="bmk">' +
-  (izle ? '<div class="halka"></div>' : '') +
-  '<div class="isik"></div><div class="dn">' +
-  BUSV +
-  OKV +
-  '</div></div>';
-let busIcon = L.divIcon({ className: '', html: busHtml(false, false), iconSize: [0, 0] });
+/* Konvoy aracı: tasarım sisteminin araç işareti (büyük, dolu). .dn = dönen ok (çekirdeğin render'ı ve navigasyon döngüsü yönü buna yazar;
+   daire ve gölgesi dönmez); uzaktan izlerken mavi. sol: eski imza için durur (araç artık yandan çizilmiyor). */
+const busHtml = (sol, izle) => '<div class="arac-isaret hrt-arac' + (izle ? ' hrt-izle' : '') + '"><i>' + ik('yon', 'dn') + '</i></div>';
+const busIcon = L.divIcon({ className: '', html: busHtml(false, false), iconSize: [0, 0] });
 let busYon = '';
-const bus = L.marker([0, 0], { icon: busIcon, zIndexOffset: 1000, donYok: true });
-let pins = [],
-  labels = [];
+const bus = L.marker([0, 0], { icon: busIcon, zIndexOffset: 1000, donYok: true, keyboard: false });
+let pins = [];

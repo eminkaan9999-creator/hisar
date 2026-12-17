@@ -1,0 +1,1387 @@
+// yerler alanı sınaması: hızlı düğmeler; yer arama (sonuç, sonuç yok, çevrimdışı, hata, geç gelen eski yanıt, kaçış, uzun ad,
+// klavye, son aramalar); kategori (akaryakıt, hastane; bağlantı yok, sunucu hatası, hazırlanıyor, boş); kurucunun gizlediği
+// işlere (yol tarifi, güzergah düzenleme) ikinci kapı olmaması; yerler süzgeci (Uygula,
+// kayıt, Vazgeç, yeniden açılış, simgeler); yer ayrıntısı; yol tarifi (nokta seçimi, konum yok, seçenek yollar, adımlar,
+// değiştir, durak, yönlendirme → adımlar değişir → varış, Bitir, kapatınca temizlik, hata, çevrimdışı, geri tuşu); mesafe
+// ölçme; yolda bildir (iki adımlı gönderim, bağlantısız sıra → bağlantı gelince gönderim, asistanın tıklaması, girişsiz);
+// emniyet kuralları (genel, kural dosyası kaçışı); hız sınırı göstergesi (konvoy sınırı → yol tipi değişimi, araç sınıfı).
+//
+//   node sinama/akis/yerler.mjs                         → bütün bölümler
+//   node sinama/akis/yerler.mjs ara,yoltarifi           → yalnız verilen bölümler
+//        (dugmeler ara kategori suzgec yoltarifi olc bildir kurallar hiz)
+//   --en=360x640                                        → telefon ekranı (varsayılan 390x844)
+//   --ekran=<klasör>                                    → her durumun ekran görüntüsü: <ekran>-<durum>-<genişlik>.png
+//   --kapi=8830                                         → uygulama sunucusunun kapısı (yerler alanına 8830–8839 ayrıldı)
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  dunyaKur,
+  tarayiciAc,
+  telefonAc,
+  kurulumUret,
+  hazirHesap,
+  menuSec,
+  KISILER,
+  ORNEK_NOKTALAR,
+  SECICI,
+  bekle,
+  dogrula,
+  satirCoz,
+  pencereKapat,
+  anaEkran,
+  konumYurut,
+  intikalBaslat,
+  intikalDurdur
+} from '../dunya.mjs';
+
+const arg = process.argv.slice(2);
+const sec = (ad, varsay) => (arg.find(a => a.startsWith('--' + ad + '=')) || '').split('=')[1] || varsay;
+const [EN, BOY] = sec('en', '390x844').split('x').map(Number);
+const EKRAN = sec('ekran', ''),
+  KAPI = +sec('kapi', '8830');
+const HEPSI = ['dugmeler', 'ara', 'kategori', 'suzgec', 'yoltarifi', 'olc', 'bildir', 'kurallar', 'hiz'];
+const BOLUM = (arg.find(a => !a.startsWith('--')) || HEPSI.join(',')).split(',');
+if (EKRAN) fs.mkdirSync(EKRAN, { recursive: true });
+const yaz = m => console.log(m);
+const uyu = ms => new Promise(r => setTimeout(r, ms));
+
+// ── sınama verisi (uydurma; yer adları ve konumlar gerçek değildir) ──
+// Güzergahın ilk bacağı (Çınarlı → Akpınar) üzerinde, oranla verilen nokta
+const [, , , , BAS_E, BAS_B] = ORNEK_NOKTALAR[0],
+  [, , , , IKI_E, IKI_B] = ORNEK_NOKTALAR[1];
+const BAS = [BAS_E, BAS_B];
+const yolda = o => [+(BAS_E + (IKI_E - BAS_E) * o).toFixed(5), +(BAS_B + (IKI_B - BAS_B) * o).toFixed(5)];
+const UZUN_AKARYAKIT = 'Kuzey Anadolu Akaryakıt ve Dinlenme Tesisleri';
+const XSS = '<img src=x onerror="window.__xss=1">';
+const F1 = yolda(0.05),
+  F2 = yolda(0.02),
+  HAS = yolda(0.1);
+const ECZ = [+(BAS_E + 0.0009).toFixed(5), +(BAS_B + 0.0002).toFixed(5)];
+// karo 397_344: [enlem, boylam, tür, ad, marka, mutfak, saat, telefon, cami]
+const YERLER = [
+  [...F1, 'fuel', UZUN_AKARYAKIT, 'Sahte Petrol', '', '24/7', '+90 312 555 01 01', 'cami'],
+  [...F2, 'fuel', '', 'Örnek Enerji', '', 'Mo-Su 06:00-23:00', '', ''],
+  [...HAS, 'hospital', 'Çınarlı Devlet Hastanesi', '', '', 'Mo-Fr 08:00-17:00; Sa off', '+90 312 555 02 02;+90 312 555 02 03', ''],
+  [...ECZ, 'pharmacy', 'Merkez Eczanesi', '', '', '', '', ''],
+  [...yolda(0.03), 'restaurant', 'Yol Üstü Lokantası', '', 'turkish;kebab', 'Mo-Su 07:00-22:00', '', ''],
+  [...yolda(0.012), 'cafe', XSS + 'Kafe', '', '', '', '', '']
+];
+
+// Sahte yol tarifi (OSRM): her bacak düz çizgi; adımlar: yola çık, 1/3'te sağa, 2/3'te sola dön, var. İki noktalı istekte
+// seçenek olarak ikinci (daha uzun, ortası kaydırılmış) bir yol da verilir.
+const hav = (a, b) => {
+  const r = Math.PI / 180,
+    dLa = (b[0] - a[0]) * r,
+    dLo = (b[1] - a[1]) * r;
+  const s = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(s));
+};
+function osrmAdimli(url) {
+  const m = /\/route\/v1\/[a-z]+\/([^/?]+)/.exec(url.pathname);
+  const N = decodeURIComponent(m[1])
+    .split(';')
+    .map(x => x.split(',').map(Number))
+    .map(([lon, lat]) => [lat, lon]);
+  const yolKur = kay => {
+    const legs = [],
+      tum = [];
+    let toplam = 0;
+    for (let i = 0; i < N.length - 1; i++) {
+      const a = N[i],
+        b = N[i + 1],
+        orta = [(a[0] + b[0]) / 2 + kay, (a[1] + b[1]) / 2 + kay];
+      const g = [];
+      for (const [p, q] of [
+        [a, orta],
+        [orta, b]
+      ])
+        for (let k = 0; k < 12; k++) g.push([p[0] + ((q[0] - p[0]) * k) / 12, p[1] + ((q[1] - p[1]) * k) / 12]);
+      g.push(b);
+      const kum = [0];
+      for (let k = 1; k < g.length; k++) kum.push(kum[k - 1] + hav(g[k - 1], g[k]));
+      const d = kum[kum.length - 1];
+      const nokta = o =>
+        g[
+          Math.min(
+            g.length - 1,
+            kum.findIndex(x => x >= d * o)
+          )
+        ];
+      const parca = (o1, o2) => g.filter((_, k) => kum[k] >= d * o1 - 1 && kum[k] <= d * o2 + 1).map(p => [p[1], p[0]]);
+      const adim = (tur, yon, o1, o2) => ({
+        distance: +(d * (o2 - o1)).toFixed(1),
+        duration: +((d * (o2 - o1)) / 15).toFixed(1),
+        name: 'Sahte Bulvarı',
+        ref: '',
+        mode: 'driving',
+        geometry: { type: 'LineString', coordinates: o2 > o1 ? parca(o1, o2) : [[nokta(o1)[1], nokta(o1)[0]]] },
+        maneuver: {
+          type: tur,
+          ...(yon ? { modifier: yon } : {}),
+          location: [nokta(o1)[1], nokta(o1)[0]],
+          bearing_before: 0,
+          bearing_after: 0
+        }
+      });
+      legs.push({
+        distance: +d.toFixed(1),
+        duration: +(d / 15).toFixed(1),
+        summary: 'Sahte Bulvarı',
+        steps: [adim('depart', '', 0, 1 / 3), adim('turn', 'right', 1 / 3, 2 / 3), adim('turn', 'left', 2 / 3, 1), adim('arrive', '', 1, 1)]
+      });
+      tum.push(...(i ? g.slice(1) : g));
+      toplam += d;
+    }
+    return {
+      geometry: { type: 'LineString', coordinates: tum.map(p => [+p[1].toFixed(6), +p[0].toFixed(6)]) },
+      legs,
+      distance: +toplam.toFixed(1),
+      duration: +(toplam / 15).toFixed(1),
+      weight_name: 'routability',
+      weight: +(toplam / 15).toFixed(1)
+    };
+  };
+  const routes = [yolKur(0)];
+  if (N.length === 2 && url.searchParams.get('alternatives')) routes.push(yolKur(0.004));
+  return {
+    durum: 200,
+    tur: 'application/json; charset=utf-8',
+    govde: JSON.stringify({ code: 'Ok', routes, waypoints: N.map(p => ({ name: 'Sahte Bulvarı', location: [p[1], p[0]] })) })
+  };
+}
+
+// ── yardımcılar ──
+const OLAY = [];
+// Süren geçiş canlandırmaları (sonsuz olanlar hariç) bitene dek bekler
+async function sakin(t) {
+  await t.page
+    .waitForFunction(
+      () => document.getAnimations().every(a => a.playState !== 'running' || a.effect.getComputedTiming().iterations === Infinity),
+      null,
+      { timeout: 5000 }
+    )
+    .catch(() => {});
+}
+// --ekran verildiyse o anki ekranı kaydeder: <ekran>-<durum>-<genişlik>.png
+async function resim(t, ekran, durum, { toast = false } = {}) {
+  if (!EKRAN) return;
+  // önceki adımdan kalan bildirim şeridi pencere başlığını örtmesin (istenirse bırakılır)
+  if (!toast) await t.page.evaluate(() => document.getElementById('toast').classList.remove('acik'));
+  await sakin(t);
+  await t.page.screenshot({ path: path.join(EKRAN, ekran + '-' + durum + '-' + EN + '.png') });
+}
+// Bildirim şeridi verilen kalıba uyana dek bekler
+const toastBekle = (t, kalip, aciklama) =>
+  bekle(async () => kalip.test(await t.toast()), { zamanAsimi: 10000, aciklama: aciklama || 'bildirim gelmedi: ' + kalip });
+// Öğenin metni
+const metin = (t, s) => t.page.evaluate(s => (document.querySelector(s) || {}).textContent || '', s);
+const gorunur = (t, s) =>
+  t.page.evaluate(s => {
+    const e = document.querySelector(s);
+    if (!e) return false;
+    const r = e.getBoundingClientRect();
+    return !e.closest('[hidden]') && r.width > 0 && r.height > 0;
+  }, s);
+// Kutunun içindeki hiçbir şey yatay taşmasın; sayfa yatay kaymasın (kes sınıflı yazılar ... ile kısalır, taşma sayılmaz)
+async function tasmaYok(t, kok, ne) {
+  const hata = await t.page.evaluate(sec => {
+    const H = [],
+      ad = el => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.classList.length ? '.' + [...el.classList].join('.') : '');
+    if (document.documentElement.scrollWidth > innerWidth + 1) H.push('sayfa yatay kayıyor (' + document.documentElement.scrollWidth + ')');
+    const k = document.querySelector(sec);
+    if (!k) return ['kutu yok: ' + sec];
+    const kr = k.getBoundingClientRect();
+    for (const el of k.querySelectorAll('*')) {
+      if (el.closest('.leaflet-container') || el.closest('[hidden]')) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const cs = getComputedStyle(el);
+      // çip şeridi (.cipler) ve tablo kabı (.tablo-kap) tasarım gereği yatay kayar
+      if (
+        /auto|scroll/.test(cs.overflowX) &&
+        el.scrollWidth > el.clientWidth + 1 &&
+        !el.classList.contains('cipler') &&
+        !el.classList.contains('tablo-kap')
+      )
+        H.push(ad(el) + ' yatay kayıyor');
+      let sol = r.left,
+        sag = r.right;
+      for (let a = el.parentElement; a && a !== k; a = a.parentElement)
+        if (getComputedStyle(a).overflowX !== 'visible') {
+          const ar = a.getBoundingClientRect();
+          sol = Math.max(sol, ar.left);
+          sag = Math.min(sag, ar.right);
+        }
+      if (sag > sol && (sag > kr.right + 1 || sol < kr.left - 1))
+        H.push(
+          ad(el) +
+            ' kutu dışında (' +
+            Math.round(sol) +
+            '–' +
+            Math.round(sag) +
+            ' / ' +
+            Math.round(kr.left) +
+            '–' +
+            Math.round(kr.right) +
+            ')'
+        );
+      else if (
+        el.clientWidth &&
+        el.scrollWidth > el.clientWidth + 1 &&
+        cs.overflowX === 'visible' &&
+        [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
+      )
+        H.push(ad(el) + ' metni taşıyor "' + el.textContent.trim().slice(0, 30) + '"');
+    }
+    return H.slice(0, 6);
+  }, kok);
+  dogrula(!hata.length, ne + ' taşıyor: ' + hata.join(' | '));
+}
+// Dokunma alanı en az 44×44 mi (görünen düğmeler). Tasarım dizgesi küçük öğelerin alanını mutlak konumlu
+// ::before ile büyütür (.cip: inset -4px 0 → 36 px'lik çip 44 px dokunma alanı); o genişleme de sayılır.
+async function dokunmaAlani(t, kok, ne) {
+  const kucuk = await t.page.evaluate(sec => {
+    const L = [];
+    const alan = b => {
+      const r = b.getBoundingClientRect();
+      let w = r.width,
+        h = r.height;
+      for (const ps of ['::before', '::after']) {
+        const c = getComputedStyle(b, ps);
+        if (!c.content || c.content === 'none' || c.position !== 'absolute') continue;
+        const n = v => parseFloat(v) || 0;
+        w = Math.max(w, r.width - n(c.left) - n(c.right));
+        h = Math.max(h, r.height - n(c.top) - n(c.bottom));
+      }
+      return { w, h };
+    };
+    for (const b of document.querySelectorAll(sec + ' button, ' + sec + ' a.dugme')) {
+      if (b.closest('[hidden]')) continue;
+      const r = b.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const { w, h } = alan(b);
+      if (w < 43.5 || h < 43.5)
+        L.push((b.id || b.textContent.trim().slice(0, 20) || b.getAttribute('aria-label')) + ' ' + Math.round(w) + '×' + Math.round(h));
+    }
+    return L;
+  }, kok);
+  dogrula(!kucuk.length, ne + ': dokunma alanı küçük: ' + kucuk.join(', '));
+}
+// Kök öğe haritadaki düğmelerin ve göstergelerin üstüne binmiyor mu (yalnız görünenler)
+async function ustusteYok(t, kok, ne) {
+  const L = await t.page.evaluate(sec => {
+    const k = document.querySelector(sec).getBoundingClientRect(),
+      H = [];
+    for (const el of document.querySelectorAll('#navFab > button, #gpsSerit, #navEta, #navHiz, #bOrtala, #mapw .leaflet-control-zoom')) {
+      const c = getComputedStyle(el);
+      if (el.closest('[hidden]') || c.display === 'none' || c.visibility === 'hidden' || c.opacity === '0') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width && r.height && r.left < k.right - 1 && r.right > k.left + 1 && r.top < k.bottom - 1 && r.bottom > k.top + 1)
+        H.push(el.id || el.className);
+    }
+    return H;
+  }, kok);
+  dogrula(!L.length, ne + ' şunların üstüne biniyor: ' + L.join(', '));
+}
+// Sahte yer servisinin varsayılan yanıtı (Photon/Nominatim)
+const yerYanit = (sunucu, url) => ({ durum: 200, tur: 'application/json; charset=utf-8', govde: JSON.stringify(sunucu.dis._yer(url)) });
+// Sunucudaki konvoy mesajları (çözülmüş metinler)
+const mesajlar = dunya => dunya.sunucu.satirlar(dunya.kanal, 'c').map(s => (satirCoz(dunya.kurulum, s.veri) || {}).txt || '');
+// Haritada boş bir nokta (üstünde düğme, gösterge, şerit, işaret olmayan): istenen orana (0..1) en yakın uygun nokta
+const haritaNokta = (t, ox, oy) =>
+  t.page.evaluate(
+    ([ox, oy]) => {
+      const m = document.getElementById('map').getBoundingClientRect(),
+        alt = Math.min(m.bottom, document.getElementById('panel').getBoundingClientRect().top);
+      const bos = (x, y) => {
+        const e = document.elementFromPoint(x, y);
+        return e && e.closest('#map') && !e.closest('.leaflet-control-container, .leaflet-marker-icon, .leaflet-interactive');
+      };
+      const x0 = m.left + m.width * ox,
+        y0 = m.top + (alt - m.top) * oy;
+      let en = null,
+        ed = Infinity;
+      for (let y = m.top + 4; y < alt - 4; y += 6)
+        for (let x = m.left + 4; x < m.right - 4; x += 6) {
+          const d = (x - x0) ** 2 + (y - y0) ** 2;
+          if (d < ed && bos(x, y)) {
+            ed = d;
+            en = [x, y];
+          }
+        }
+      if (!en) throw new Error('haritada boş yer yok');
+      return en;
+    },
+    [ox, oy]
+  );
+// Kategori penceresini Ara penceresindeki çipten açar
+async function kategoriAc(t, ad) {
+  const p = t.page;
+  if (!(await p.$('#ovAra.open'))) {
+    await anaEkran(t);
+    await p.click(SECICI.altSekme('ara'));
+    await p.waitForSelector('#ovAra.open');
+  }
+  await p.locator('#mKat .cip', { hasText: ad }).click();
+  await p.waitForSelector('#ovKat.open');
+}
+
+// ── 0) hızlı düğmeler: katman adı okunur, ortala hatasız ──
+async function dugmelerBolumu(A) {
+  const p = A.page;
+  await anaEkran(A);
+  const adlar = ['Uydu görüntüsü', 'Yol haritası', 'Gece haritası', 'Otomatik harita (gün ışığına göre)'];
+  const gorulen = new Set();
+  for (let i = 0; i < 4; i++) {
+    await p.click('#fKatman');
+    await bekle(async () => adlar.includes(await A.toast()), {
+      zamanAsimi: 5000,
+      aciklama: 'katman bildirimi okunur değil: ' + (await A.toast())
+    });
+    gorulen.add(await A.toast());
+    await uyu(300);
+  }
+  dogrula(gorulen.size === 4, 'dört katmanın dördü de sırayla gelmeli: ' + [...gorulen].join(', '));
+  await p.click('#fOrtala');
+  await dokunmaAlani(A, '#navFab', 'hızlı düğmeler');
+}
+
+// ── 1) yer arama ──
+async function araBolumu(dunya, A) {
+  const { sunucu } = dunya;
+  const p = A.page;
+  await anaEkran(A);
+  await p.click(SECICI.altSekme('ara'));
+  await p.waitForSelector('#ovAra.open');
+  // boş: kategori çipleri (ilk açılışta kurulur) ve sıradaki kontrol noktaları
+  await p.waitForFunction(() => document.querySelectorAll('#mKat .cip').length === 15);
+  await p.waitForFunction(() => /Sıradaki kontrol noktaları/.test(document.getElementById('mAraSon').textContent));
+  dogrula((await p.locator('#mAraSon .satir').count()) >= 4, 'boş aramada dört kontrol noktası listelenmeli');
+  await resim(A, 'ara', 'bos');
+  await tasmaYok(A, '#ovAra .sheet', 'Ara penceresi');
+
+  // sonuç: telefondaki kontrol noktası hemen, internetteki yer ardından
+  await p.fill('#mAra', 'Yeşil');
+  await p.waitForFunction(() => /\d+ sonuç/.test(document.getElementById('araDurum').textContent));
+  const satirlar = await p.$$eval('#mAraSon .satir', L => L.map(b => b.textContent));
+  dogrula(
+    satirlar.some(x => /Yeşiltepe.*Kontrol noktası/.test(x)),
+    'kontrol noktası bulunmadı: ' + satirlar.join(' | ')
+  );
+  dogrula(
+    satirlar.some(x => /Yeşiltepe.*İlçe/.test(x)),
+    'internetteki yer bulunmadı: ' + satirlar.join(' | ')
+  );
+  dogrula(sunucu.istekBul({ telefon: 'A', tur: 'dis', ad: 'photon.komoot.io' }).length > 0, "Photon'a sorulmadı");
+  await resim(A, 'ara', 'sonuc');
+
+  // sonuç yok: Photon boş → Nominatim de boş
+  const nomOnce = sunucu.istekSay({ telefon: 'A', tur: 'dis', ad: 'nominatim.openstreetmap.org' });
+  await p.fill('#mAra', 'Qzxwvb');
+  await p.waitForFunction(() => /Sonuç bulunamadı/.test(document.getElementById('mAraSon').textContent));
+  dogrula(
+    sunucu.istekSay({ telefon: 'A', tur: 'dis', ad: 'nominatim.openstreetmap.org' }) > nomOnce,
+    "Photon boşken Nominatim'e sorulmadı"
+  );
+  await resim(A, 'ara', 'sonuc-yok');
+
+  // çevrimdışı: internete gidilmez, "Bağlantı yok"; bağlantı gelince "Yeniden dene"
+  await A.context.setOffline(true);
+  const yerIstek = () => sunucu.istekBul({ telefon: 'A', tur: 'dis', islem: 'yer' });
+  const disOnce = yerIstek().length;
+  await p.fill('#mAra', 'Karasu');
+  await p.waitForFunction(() => /Bağlantı yok/.test(document.getElementById('mAraSon').textContent));
+  dogrula(
+    yerIstek().length === disOnce,
+    'çevrimdışıyken yer servisine istek gitti: ' +
+      yerIstek()
+        .slice(disOnce)
+        .map(k => k.yol)
+        .join(' | ')
+  );
+  await resim(A, 'ara', 'cevrimdisi');
+  await A.context.setOffline(false);
+  await p.click('#mAraSon [data-is="yeniden"]');
+  await p.waitForFunction(() => [...document.querySelectorAll('#mAraSon .satir')].some(b => /Karasu/.test(b.textContent)));
+
+  // sunucu hatası: iki servis de yanıt vermez → "Arama yapılamadı" + Yeniden dene
+  sunucu.dis.ayar.yer = 'kes';
+  await p.fill('#mAra', 'Bozyaka');
+  await p.waitForFunction(() => /Arama yapılamadı/.test(document.getElementById('mAraSon').textContent));
+  await resim(A, 'ara', 'hata');
+  sunucu.dis.ayar.yer = 'sahte';
+  await p.click('#mAraSon [data-is="yeniden"]');
+  await p.waitForFunction(() => [...document.querySelectorAll('#mAraSon .satir')].some(b => /Bozyaka/.test(b.textContent)));
+
+  // geç gelen eski yanıt yeninin üstüne yazmaz ("Ak" yavaş, "Akpınar" hızlı)
+  sunucu.dis.ayar.yer = async url => {
+    if (url.hostname === 'photon.komoot.io' && url.searchParams.get('q') === 'Ak') {
+      await uyu(1500);
+      return {
+        durum: 200,
+        tur: 'application/json',
+        govde: JSON.stringify({
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [34.1, 39.6] },
+              properties: { name: 'ESKİ YANIT', osm_value: 'town' }
+            }
+          ]
+        })
+      };
+    }
+    return yerYanit(sunucu, url);
+  };
+  await p.fill('#mAra', 'Ak');
+  await p.waitForFunction(() => document.getElementById('araDurum').textContent === 'Aranıyor');
+  await p.fill('#mAra', 'Akpınar');
+  await p.waitForFunction(() => /\d+ sonuç/.test(document.getElementById('araDurum').textContent));
+  await uyu(2000);
+  const sonra = await metin(A, '#mAraSon');
+  dogrula(!/ESKİ YANIT/.test(sonra) && /Akpınar/.test(sonra), 'eski arama yanıtı yenisinin üstüne yazdı: ' + sonra.slice(0, 120));
+
+  // kaçış ve uzun ad: dış kaynaktan gelen ad yazı olarak görünür, 80 harfle kısalır
+  sunucu.dis.ayar.yer = url => {
+    if (url.hostname === 'photon.komoot.io' && /zehir/i.test(url.searchParams.get('q') || ''))
+      return {
+        durum: 200,
+        tur: 'application/json',
+        govde: JSON.stringify({
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [34.46, 39.71] },
+              properties: { name: XSS + 'Ç'.repeat(120), osm_value: 'village', county: XSS, state: 'Karasu' }
+            },
+            {
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [34.47, 39.72] },
+              properties: {
+                name: 'Kuzey Anadolu Lojistik Destek Merkezi Kışlası',
+                osm_value: 'barracks',
+                county: 'Merkez',
+                state: 'Karasu'
+              }
+            }
+          ]
+        })
+      };
+    return yerYanit(sunucu, url);
+  };
+  await p.fill('#mAra', 'zehir');
+  await p.waitForFunction(() => /2 sonuç/.test(document.getElementById('araDurum').textContent));
+  const kacis = await p.evaluate(() => ({
+    img: document.querySelectorAll('#mAraSon img').length,
+    xss: window.__xss,
+    uzun: Math.max(...[...document.querySelectorAll('#mAraSon .satir-ad')].map(x => x.textContent.length))
+  }));
+  dogrula(!kacis.img && kacis.xss === undefined, 'dış kaynaktan gelen ad HTML olarak işlendi');
+  dogrula(kacis.uzun <= 80, 'uzun ad 80 harfle kısalmadı: ' + kacis.uzun);
+  await tasmaYok(A, '#ovAra .sheet', 'uzun adlı sonuçlar');
+  await resim(A, 'ara', 'uzun-ad');
+  sunucu.dis.ayar.yer = 'sahte';
+
+  // klavye: Enter beklemeden arar; sonuçlara Tab ile gidilir
+  await p.fill('#mAra', 'Ovacık');
+  await p.press('#mAra', 'Enter');
+  await p.waitForFunction(() => [...document.querySelectorAll('#mAraSon .satir')].some(b => /Ovacık/.test(b.textContent)), null, {
+    timeout: 2500
+  });
+  // temizle düğmesi: kutu boşalır, boş liste döner
+  await p.click('#araTemizle');
+  dogrula((await p.inputValue('#mAra')) === '', 'temizle düğmesi kutuyu boşaltmadı');
+  await p.waitForFunction(() => /Sıradaki kontrol noktaları/.test(document.getElementById('mAraSon').textContent));
+
+  // sonuca git: Ara kapanır, yer ayrıntısı açılır, son aramalara yazılır
+  await p.fill('#mAra', 'Yeşil');
+  await p.waitForFunction(() => [...document.querySelectorAll('#mAraSon .satir')].some(b => /İlçe/.test(b.textContent)));
+  await p.locator('#mAraSon .satir', { hasText: 'İlçe' }).first().click();
+  await p.waitForSelector('#ovPoi.open');
+  dogrula(!(await p.$('#ovAra.open')), 'sonuç seçilince Ara penceresi kapanmalı');
+  dogrula(/Yeşiltepe/.test(await metin(A, '#pdBas')), 'yer ayrıntısında ad yok');
+  const son = (await A.depoOku('it_sonAra')) || [];
+  dogrula(son[0] && son[0].ad === 'Yeşiltepe' && Array.isArray(son[0].ll), 'son aramalara yazılmadı: ' + JSON.stringify(son[0]));
+  await resim(A, 'yer-ayrinti', 'arama');
+  await tasmaYok(A, '#ovPoi .sheet', 'yer ayrıntısı');
+
+  // yer ayrıntısından yol tarifi
+  await p.click('#pdYol');
+  await p.waitForFunction(() => document.body.classList.contains('ytAcik') && !document.getElementById('ytUst').hidden);
+  await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
+  dogrula(/Yeşiltepe/.test(await metin(A, '#ytNok')), 'yol tarifinin varışı aranan yer olmalı');
+  await p.click('#ytKapat2');
+  await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
+
+  // yeniden açılış: son aramalar başta
+  await p.click(SECICI.altSekme('ara'));
+  await p.waitForSelector('#ovAra.open');
+  await p.waitForFunction(() => /Son aramalar/.test(document.getElementById('mAraSon').textContent));
+  await resim(A, 'ara', 'son-aramalar');
+  // Esc pencereyi kapatır
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !document.querySelector('#ovAra.open'));
+}
+
+// ── 2) kategori ──
+// Hata durumları B'de: konumu yok, harita güzergahtan uzak bir yerde (oranın karoları telefonda yok)
+async function kategoriHatalari(dunya, B) {
+  const { sunucu } = dunya;
+  const p = B.page;
+  await anaEkran(B);
+  await p.click(SECICI.altSekme('ara'));
+  await p.waitForSelector('#ovAra.open');
+  await p.fill('#mAra', 'Kıyıkent');
+  await p.waitForFunction(() => [...document.querySelectorAll('#mAraSon .satir')].some(b => /Kıyıkent/.test(b.textContent)));
+  await p.locator('#mAraSon .satir', { hasText: 'Kıyıkent' }).first().click();
+  await p.waitForSelector('#ovPoi.open');
+  dogrula(
+    /Kuş uçuşu|Güzergahın dışında/.test(await metin(B, '#pdIc')) || !(await metin(B, '#pdIc')),
+    'güzergah dışındaki yer için uzaklık yazısı yanlış'
+  );
+  await pencereKapat(B, 'ovPoi');
+  // güzergah boyunca yerler telefona gelsin (açılıştan birkaç saniye sonra istenir; poiSiradaki 470'in genel işlevi)
+  await p.waitForFunction(() => !!poiSiradaki(['fuel']), null, { timeout: 30000 });
+  await uyu(1500);
+  // bağlantı yok: telefonda kayıtlı yer yoksa boş durum; varsa liste ve "yalnız kayıtlı yerler" notu
+  await B.context.setOffline(true);
+  await kategoriAc(B, 'Otel');
+  await p.waitForFunction(() => /Bağlantı yok/.test(document.getElementById('katListe').textContent));
+  await resim(B, 'kategori', 'cevrimdisi');
+  await pencereKapat(B, 'ovKat');
+  await kategoriAc(B, 'Akaryakıt');
+  await p.waitForFunction(
+    () =>
+      document.querySelectorAll('#katListe .satir').length >= 2 &&
+      /yalnız telefonda kayıtlı yerler/.test(document.getElementById('katListe').textContent)
+  );
+  await resim(B, 'kategori', 'cevrimdisi-kayitli');
+  await tasmaYok(B, '#ovKat .sheet', 'kategori (bağlantısız, kayıtlı)');
+  await B.context.setOffline(false);
+  await pencereKapat(B, 'ovKat');
+  // sunucu hatası → "Yerler alınamadı" + Yeniden dene
+  const n0 = sunucu.istekler.length;
+  const ar = sunucu.ariza({ tur: 'islev', ad: 'osm', kes: true, kez: 50 });
+  await kategoriAc(B, 'Otel');
+  await p.waitForFunction(() => /Yerler alınamadı/.test(document.getElementById('katListe').textContent));
+  dogrula(/Sunucu yanıt vermedi/.test(await metin(B, '#katListe')), 'sunucu hatası bağlantı yokluğu gibi anlatılıyor');
+  await resim(B, 'kategori', 'hata');
+  ar.kaldir();
+  // sunucu hazırlıyor → "Hazırlanıyor"; 15 sn sonra kendiliğinden yenilenir.
+  // Kesilen istekteki karolar sunucuda yine de işlendi: yeniden denemede "hazırlanıyor" görülsün diye sunucudan silinir.
+  const istenen = new Set(
+    sunucu.istekler
+      .slice(n0)
+      .filter(k => k.telefon === 'B' && k.ad === 'osm' && k.islem === 'poi')
+      .flatMap(k => (k.govde && k.govde.k) || [])
+  );
+  dogrula(istenen.size > 0, 'kategori penceresi eksik karoları sunucudan istemedi');
+  for (const k of istenen) if (k !== '397_344') sunucu.tablo.osm_poi.delete(k);
+  sunucu.osm.gecikmeli = true;
+  await p.click('#katListe [data-is="yeniden"]');
+  await p.waitForFunction(() => /Hazırlanıyor/.test(document.getElementById('katListe').textContent));
+  await resim(B, 'kategori', 'hazirlaniyor');
+  sunucu.osm.gecikmeli = false;
+  await p.waitForFunction(() => /ileride yok|bulunamadı/.test(document.getElementById('katListe').textContent), null, { timeout: 25000 });
+  await pencereKapat(B, 'ovKat');
+}
+
+// Kurucu "Yol tarifi"ni ve "Güzergah ve araçlar"ı yetkililere ayırınca sürücüde (B) bu alanın düğmeleri o işlere ikinci
+// kapı olmamalı: yer ayrıntısında "Durak ekle"/"Yol tarifi", Ara penceresinde "Yol tarifi al" gizlenir; ayar kalkınca geri gelir
+async function yetkiKapilari(B) {
+  const p = B.page;
+  const ayrinti = async () => {
+    await kategoriAc(B, 'Akaryakıt');
+    await p.waitForFunction(() => /Örnek Enerji/.test(document.getElementById('katListe').textContent), null, { timeout: 20000 });
+    await p.locator('#katListe .satir', { hasText: 'Örnek Enerji' }).click();
+    await p.waitForSelector('#ovPoi.open');
+  };
+  const gizli = () => p.evaluate(() => ['pdDurak', 'pdYol', 'pdAlt'].map(i => document.getElementById(i).hidden));
+  // açıkken: "Durak ekle" yeri güzergah düzenleyicisine taslak nokta olarak ekler
+  await ayrinti();
+  dogrula(
+    (await gizli()).every(g => !g),
+    'yer ayrıntısında düğmeler gizli: ' + JSON.stringify(await gizli())
+  );
+  dogrula((await metin(B, '#pdDurak')) === 'Durak ekle', 'düğme adı "Durak ekle" olmalı: ' + (await metin(B, '#pdDurak')));
+  // adı olmayan yerde başlık markadır; alt başlık markayı yinelemez
+  dogrula((await metin(B, '#pdBas small')) === 'Akaryakıt', 'alt başlık adı yineliyor: ' + (await metin(B, '#pdBas small')));
+  await p.click('#pdDurak');
+  await p.waitForSelector('#ovDz.open');
+  await toastBekle(B, /Örnek Enerji eklendi/);
+  await anaEkran(B);
+  // kurucunun ayarı (eşitlemeyle gelir; burada doğrudan yazılır)
+  const eski = await p.evaluate(() => {
+    const e = localStorage.getItem('it_ayar'),
+      a = JSON.parse(e || 'null') || {};
+    a.gor = Object.assign({}, a.gor, { bYt: 'yetkili', bDuzenle: 'yetkili' });
+    localStorage.setItem('it_ayar', JSON.stringify(a));
+    yetkiUygula();
+    return e;
+  });
+  dogrula(
+    await p.evaluate(() => document.getElementById('bYt').hidden && document.getElementById('bDuzenle').hidden),
+    'sürücüde menü öğeleri gizlenmedi'
+  );
+  await ayrinti();
+  dogrula((await gizli()).every(Boolean), 'gizli işe ikinci kapı (pdDurak, pdYol, pdAlt): ' + JSON.stringify(await gizli()));
+  await resim(B, 'yer-ayrinti', 'yetkisiz');
+  await tasmaYok(B, '#ovPoi .sheet', 'yer ayrıntısı (yetkisiz)');
+  await anaEkran(B);
+  await p.click(SECICI.altSekme('ara'));
+  await p.waitForSelector('#ovAra.open');
+  dogrula(!(await gorunur(B, '#araYt')), 'Ara penceresinde "Yol tarifi al" gizlenmedi');
+  await pencereKapat(B, 'ovAra');
+  // ayar kalkınca düğmeler geri gelir
+  await p.evaluate(e => {
+    if (e == null) localStorage.removeItem('it_ayar');
+    else localStorage.setItem('it_ayar', e);
+    yetkiUygula();
+  }, eski);
+  await p.click(SECICI.altSekme('ara'));
+  await p.waitForSelector('#ovAra.open');
+  dogrula(await gorunur(B, '#araYt'), 'ayar kalkınca "Yol tarifi al" geri gelmedi');
+  await pencereKapat(B, 'ovAra');
+  await ayrinti();
+  dogrula(
+    (await gizli()).every(g => !g),
+    'ayar kalkınca yer ayrıntısı düğmeleri geri gelmedi'
+  );
+  await anaEkran(B);
+}
+
+async function kategoriBolumu(dunya, A, B) {
+  const p = A.page;
+  if (B) {
+    await kategoriHatalari(dunya, B);
+    await yetkiKapilari(B);
+  }
+  await anaEkran(A);
+  // akaryakıt: güzergahta ileride, yakından uzağa
+  await kategoriAc(A, 'Akaryakıt');
+  await p.waitForFunction(() => document.querySelectorAll('#katListe .satir').length >= 2, null, { timeout: 20000 });
+  await p.waitForFunction(() => !document.getElementById('katSek').hidden, null, { timeout: 20000 });
+  dogrula((await p.getAttribute('#katSek [data-s="ileri"]', 'aria-pressed')) === 'true', '"Güzergahta ileride" seçili olmalı');
+  const ileri = await p.$$eval('#katListe .satir-ad', L => L.map(x => x.textContent));
+  dogrula(ileri[0] === 'Örnek Enerji' && ileri[1] === UZUN_AKARYAKIT, 'akaryakıt sırası yanlış: ' + ileri.join(' | '));
+  dogrula(/Akaryakıt.*2 yer/.test(await metin(A, '#katBas')), 'başlıkta tür ve sayı yok: ' + (await metin(A, '#katBas')));
+  await resim(A, 'kategori', 'akaryakit');
+  await tasmaYok(A, '#ovKat .sheet', 'kategori');
+  // Yakınımda
+  await p.click('#katSek [data-s="yakin"]');
+  await p.waitForFunction(() => /uzakta/.test(document.getElementById('katListe').textContent));
+  await resim(A, 'kategori', 'yakinimda');
+  await p.click('#katSek [data-s="ileri"]');
+  await pencereKapat(A, 'ovKat');
+
+  // boş: güzergahta ileride yok → Yakınımdakilere bak → yakında da yok
+  await kategoriAc(A, 'Şarj');
+  await p.waitForFunction(() => /ileride yok|bulunamadı/.test(document.getElementById('katListe').textContent), null, { timeout: 20000 });
+  dogrula(
+    /kayıtlı şarj istasyonu/.test(await metin(A, '#katListe')),
+    'boş liste yazısında tür adı yanlış: ' + (await metin(A, '#katListe'))
+  );
+  if (await p.$('#katListe [data-is="yakin"]')) {
+    await resim(A, 'kategori', 'bos');
+    await p.click('#katListe [data-is="yakin"]');
+    await p.waitForFunction(() => /Yakında bulunamadı/.test(document.getElementById('katListe').textContent));
+  }
+  await pencereKapat(A, 'ovKat');
+
+  // hastane → yer ayrıntısı (çalışma saatleri, telefon)
+  await kategoriAc(A, 'Hastane');
+  await p.waitForFunction(() => /Çınarlı Devlet Hastanesi/.test(document.getElementById('katListe').textContent), null, { timeout: 20000 });
+  await p.locator('#katListe .satir', { hasText: 'Çınarlı Devlet Hastanesi' }).click();
+  await p.waitForSelector('#ovPoi.open');
+  dogrula(!(await p.$('#ovKat.open')), 'yer seçilince kategori penceresi kapanmalı');
+  const ic = await metin(A, '#pdIc');
+  dogrula(/Pzt-Cum 08:00-17:00; Cmt kapalı/.test(ic), 'çalışma saatleri Türkçe değil: ' + ic);
+  dogrula(/İleride/.test(ic) && /Yoldan/.test(ic) && /Varış\d\d\.\d\d/.test(ic), 'güzergaha göre konum yok: ' + ic);
+  const tel = await p.evaluate(() => ({
+    gizli: document.getElementById('pdTel').hidden,
+    href: document.getElementById('pdTel').getAttribute('href')
+  }));
+  dogrula(!tel.gizli && tel.href === 'tel:+903125550202', 'telefon bağlantısı yanlış: ' + JSON.stringify(tel));
+  await resim(A, 'yer-ayrinti', 'hastane');
+  await tasmaYok(A, '#ovPoi .sheet', 'yer ayrıntısı (hastane)');
+  await dokunmaAlani(A, '#ovPoi .sheet', 'yer ayrıntısı');
+  await pencereKapat(A, 'ovPoi');
+
+  // uzun adlı akaryakıt: ayrıntı başlığı ve camisi var
+  await kategoriAc(A, 'Akaryakıt');
+  await p.locator('#katListe .satir', { hasText: UZUN_AKARYAKIT }).click();
+  await p.waitForSelector('#ovPoi.open');
+  dogrula(/Sahte Petrol · camisi var/.test(await metin(A, '#pdBas')), 'marka ve cami bilgisi yok: ' + (await metin(A, '#pdBas')));
+  dogrula(/7 gün 24 saat/.test(await metin(A, '#pdIc')), '24/7 Türkçeleşmedi');
+  await resim(A, 'yer-ayrinti', 'uzun-ad');
+  await tasmaYok(A, '#ovPoi .sheet', 'yer ayrıntısı (uzun ad)');
+  await pencereKapat(A, 'ovPoi');
+}
+
+// ── 3) yerler süzgeci ──
+async function suzgecBolumu(dunya, A) {
+  const p = A.page;
+  await anaEkran(A);
+  await menuSec(A, 'bPoi');
+  await p.waitForSelector('#ovPoiF.open');
+  dogrula((await p.locator('#pfIc input[data-k]').count()) === 24, 'süzgeçte 24 tür olmalı');
+  dogrula(await p.isChecked('#pfGoster'), '"göster" başta işaretli olmalı');
+  dogrula(/24 \/ 24 tür/.test(await metin(A, '#pfSayi')), 'sayım yanlış: ' + (await metin(A, '#pfSayi')));
+  await resim(A, 'suzgec', 'ilk');
+  await tasmaYok(A, '#ovPoiF .sheet', 'süzgeç');
+  // iki türü kaldır → Uygula
+  await p.locator('#pfIc label', { has: p.locator('input[data-k="restaurant"]') }).click();
+  await p.locator('#pfIc label', { has: p.locator('input[data-k="cafe"]') }).click();
+  dogrula(/22 \/ 24 tür/.test(await metin(A, '#pfSayi')), 'sayım güncellenmedi');
+  await p.click('#pfUygula');
+  await p.waitForFunction(() => !document.querySelector('#ovPoiF.open'));
+  await toastBekle(A, /22 yer türü gösteriliyor/);
+  let f = await A.depoOku('it_poiFiltre');
+  dogrula(
+    Array.isArray(f) && f.length === 22 && !f.includes('restaurant') && !f.includes('cafe'),
+    'süzgeç kaydı yanlış: ' + JSON.stringify(f)
+  );
+  dogrula((await A.depoOku('it_poiGoster')) === 1, 'it_poiGoster 1 olmalı');
+  // yeniden açılışta kayıtlı seçim
+  await menuSec(A, 'bPoi');
+  await p.waitForSelector('#ovPoiF.open');
+  dogrula(
+    !(await p.isChecked('#pfIc input[data-k="restaurant"]')) && (await p.isChecked('#pfIc input[data-k="fuel"]')),
+    'yeniden açılışta kayıt okunmadı'
+  );
+  await resim(A, 'suzgec', 'kayitli');
+  // Vazgeç değişikliği bırakır
+  await p.locator('#pfIc label', { has: p.locator('input[data-k="fuel"]') }).click();
+  await p.locator('#ovPoiF [data-kapat]', { hasText: 'Vazgeç' }).click();
+  await p.waitForFunction(() => !document.querySelector('#ovPoiF.open'));
+  f = await A.depoOku('it_poiFiltre');
+  dogrula(f.includes('fuel') && f.length === 22, 'Vazgeç kaydı değiştirdi');
+  // gösterimi kapat: türler pasif, simge kalmaz
+  await menuSec(A, 'bPoi');
+  await p.waitForSelector('#ovPoiF.open');
+  dogrula(await p.isChecked('#pfIc input[data-k="fuel"]'), 'Vazgeç sonrası kutu kayda dönmedi');
+  await p.locator('label', { has: p.locator('#pfGoster') }).click();
+  dogrula(await p.isDisabled('#pfIc input[data-k="fuel"]'), 'gösterim kapalıyken türler pasif olmalı');
+  await resim(A, 'suzgec', 'kapali');
+  await p.click('#pfUygula');
+  await toastBekle(A, /Yer simgeleri gizlendi/);
+  dogrula((await A.depoOku('it_poiGoster')) === 0, 'it_poiGoster 0 olmalı');
+  // hepsini aç
+  await menuSec(A, 'bPoi');
+  await p.waitForSelector('#ovPoiF.open');
+  await p.locator('label', { has: p.locator('#pfGoster') }).click();
+  await p.click('#pfHepsi');
+  dogrula(/24 \/ 24 tür/.test(await metin(A, '#pfSayi')), '"Tümünü seç" hepsini seçmedi');
+  await p.click('#pfUygula');
+  await toastBekle(A, /Bütün yer türleri gösteriliyor/);
+  dogrula(
+    (await A.depoOku('it_poiFiltre')) === null && (await A.depoOku('it_poiGoster')) === 1,
+    'hepsi seçilince süzgeç kaydı null olmalı'
+  );
+
+  // haritadaki simgeler: yakınlaşınca görünür; kaçışlı ad ayrıntıda yazı olarak çıkar
+  await p.click(SECICI.altSekme('ara'));
+  await p.waitForSelector('#ovAra.open');
+  await p.locator('#mAraSon .satir', { hasText: 'Çınarlı' }).first().click();
+  await p.waitForSelector('#ovPoi.open');
+  await pencereKapat(A, 'ovPoi');
+  await p.waitForFunction(() => document.querySelectorAll('.yer-isaret').length >= 3, null, { timeout: 15000 });
+  await resim(A, 'harita', 'yer-simgeleri');
+  // simgenin Leaflet kabı 0×0 (divIcon); dokunulan, içindeki yuvarlak işaret
+  await p.locator('.yer-isaret:has(use[href="#i-kahve"])').first().click();
+  await p.waitForSelector('#ovPoi.open');
+  const bas = await p.evaluate(() => ({
+    html: document.getElementById('pdBas').innerHTML,
+    img: document.querySelectorAll('#ovPoi img').length,
+    xss: window.__xss
+  }));
+  dogrula(!bas.img && bas.xss === undefined && /&lt;img/.test(bas.html), 'yer adı kaçışsız yazıldı: ' + bas.html.slice(0, 80));
+  await pencereKapat(A, 'ovPoi');
+}
+
+// ── 4) yol tarifi ──
+// B: konumu olmayan telefon (nokta seçimi, "konum alınamadı", başlangıcı aratarak seçme)
+async function ytKonumsuz(dunya, B) {
+  const p = B.page;
+  await menuSec(B, 'bYt');
+  await p.waitForSelector('#ovAra.open');
+  dogrula((await metin(B, '#araBaslik')) === 'Varış noktası', 'seçim kipinde başlık "Varış noktası" olmalı');
+  dogrula(
+    await p.evaluate(() => document.getElementById('mKat').hidden && document.getElementById('araAlt').hidden),
+    'seçim kipinde çipler ve alt düğme gizli olmalı'
+  );
+  await p.waitForFunction(() => /Konumunuz/.test(document.getElementById('mAraSon').textContent));
+  await resim(B, 'yol-tarifi', 'varis-sec');
+  await p.fill('#mAra', 'Yeşil');
+  await p.waitForFunction(() => [...document.querySelectorAll('#mAraSon .satir')].some(b => /İlçe/.test(b.textContent)));
+  await p.locator('#mAraSon .satir', { hasText: 'İlçe' }).first().click();
+  await p.waitForFunction(() => !document.querySelector('#ovAra.open'));
+  await p.waitForFunction(() => /Konumunuz alınamadı/.test(document.getElementById('ytOzet').textContent), null, { timeout: 20000 });
+  dogrula((await metin(B, '#araBaslik')) === 'Ara', 'seçim bitince Ara başlığı geri gelmeli');
+  await resim(B, 'yol-tarifi', 'konum-yok');
+  await tasmaYok(B, '#ytAlt', 'yol tarifi (konum yok)');
+  // başlangıcı aratarak seç: kontrol noktası
+  await p.click('#ytOzet [data-is="noktaSec"]');
+  await p.waitForSelector('#ovAra.open');
+  dogrula((await metin(B, '#araBaslik')) === 'Başlangıç noktası', 'başlangıç seçiminde başlık yanlış');
+  await p.locator('#mAraSon .satir', { hasText: 'Çınarlı' }).first().click();
+  await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
+  const nok = await p.$$eval('#ytNok .yt-alan', L => L.map(x => x.textContent));
+  dogrula(nok[0] === 'Çınarlı' && nok[1] === 'Yeşiltepe', 'noktalar yanlış: ' + nok.join(' → '));
+  // pencere seçimden vazgeçilirse yol tarifi açık kalır
+  await p.click('#ytNok [data-is="sec"][data-no="1"]');
+  await p.waitForSelector('#ovAra.open');
+  await pencereKapat(B, 'ovAra');
+  dogrula(await p.evaluate(() => document.body.classList.contains('ytAcik')), 'seçimden vazgeçince yol tarifi kapanmamalı');
+  await p.click('#ytKapat');
+  await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
+}
+
+async function yolTarifiBolumu(dunya, A, B) {
+  const { sunucu } = dunya;
+  const p = A.page;
+  if (B) await ytKonumsuz(dunya, B);
+  await anaEkran(A);
+  sunucu.dis.ayar.osrm = osrmAdimli;
+  const izleyen = () => p.evaluate(() => window.__sinamaKonum.izleyenler.size);
+  const izleyen0 = await izleyen();
+  // uzun adlı akaryakıta yol tarifi: iki seçenek
+  await kategoriAc(A, 'Akaryakıt');
+  await p.locator('#katListe .satir', { hasText: UZUN_AKARYAKIT }).click();
+  await p.waitForSelector('#ovPoi.open');
+  await p.click('#pdYol');
+  await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
+  dogrula(!(await p.$('.ov.open')), 'yol tarifi açılınca pencereler kapanmalı');
+  dogrula((await p.locator('#ytOzet [data-is="alt"]').count()) === 2, 'iki seçenek yol listelenmeli');
+  dogrula((await p.$$eval('#ytNok .yt-alan', L => L.map(x => x.textContent)))[1] === UZUN_AKARYAKIT, 'varış adı yanlış');
+  dogrula(
+    (await p.locator('.yt-pin').count()) === 2 && (await p.locator('.yt-balon').count()) === 2,
+    'haritada nokta ve süre balonları yok'
+  );
+  await resim(A, 'yol-tarifi', 'sonuc');
+  await tasmaYok(A, '#ytUst', 'yol tarifi üst katmanı');
+  await tasmaYok(A, '#ytAlt', 'yol tarifi alt katmanı');
+  await dokunmaAlani(A, '#ytUst', 'yol tarifi üst katmanı');
+  await dokunmaAlani(A, '#ytAlt', 'yol tarifi alt katmanı');
+  // ikinci seçenek seçilir, balon ve liste birlikte değişir
+  await p.click('#ytOzet [data-is="alt"][data-no="1"]');
+  await p.waitForFunction(() => document.querySelector('#ytOzet [data-no="1"]').classList.contains('secili'));
+  const balon = await p.evaluate(() => document.querySelector('.yt-balon.on').textContent);
+  dogrula(balon === (await metin(A, '#ytOzet .yt-sure b')), 'seçili balon özetle aynı süreyi göstermeli');
+  await p.click('#ytOzet [data-is="alt"][data-no="0"]');
+  // adım adım tarif (açılınca çizilir)
+  await p.click('#ytAdim summary');
+  await p.waitForFunction(() => document.querySelectorAll('#ytAdimIc .satir').length === 4);
+  const adimlar = await p.$$eval('#ytAdimIc .satir-ad', L => L.map(x => x.textContent));
+  dogrula(
+    adimlar.join('|') === 'Yola çıkın, Sahte Bulvarı üzerinden|Sağa dönün|Sola dönün|Varış noktasına ulaştınız',
+    'adımlar yanlış: ' + adimlar.join(' | ')
+  );
+  await resim(A, 'yol-tarifi', 'adimlar');
+  await p.click('#ytAdim summary');
+  // değiştir: sıra ters döner, yol yeniden hesaplanır
+  const osrm = () => sunucu.istekBul({ telefon: 'A', tur: 'dis', ad: 'router.project-osrm.org' });
+  let n0 = osrm().length;
+  await p.click('#ytSw');
+  await bekle(() => osrm().length > n0, { aciklama: 'değiştirince yol yeniden hesaplanmadı' });
+  await p.waitForSelector('#ytOzet .yt-sure');
+  let nok = await p.$$eval('#ytNok .yt-alan', L => L.map(x => x.textContent));
+  dogrula(nok[0] === UZUN_AKARYAKIT && nok[1] === 'Konumunuz', 'değiştir sırayı çevirmedi: ' + nok.join(' → '));
+  const son = osrm().at(-1).yol;
+  dogrula(son.includes((+F1[1]).toFixed(5) + ',' + (+F1[0]).toFixed(5) + ';'), 'OSRM isteği ters sırada değil: ' + son.slice(0, 80));
+  await p.click('#ytSw');
+  await p.waitForFunction(() => document.querySelector('#ytNok .yt-alan').textContent === 'Konumunuz');
+  await p.waitForSelector('#ytOzet .yt-sure');
+
+  // yol üstüne durak: çipten eczane → ayrıntı → "Durak ekle"
+  await p.locator('#ytKat .cip', { hasText: 'Eczane' }).click();
+  await p.waitForSelector('#ovKat.open');
+  dogrula(/Yol tarifine durak ekleyin/.test(await metin(A, '#katBas')), 'durak kipinin başlığı yok');
+  await p.click('#katSek [data-s="yakin"]');
+  await p.locator('#katListe .satir', { hasText: 'Merkez Eczanesi' }).click();
+  await p.waitForSelector('#ovPoi.open');
+  dogrula((await metin(A, '#pdDurak')) === 'Durak ekle', 'yol tarifi açıkken düğme "Durak ekle" olmalı');
+  n0 = osrm().length;
+  await p.click('#pdDurak');
+  await toastBekle(A, /Durak eklendi: Merkez Eczanesi/);
+  await bekle(() => osrm().length > n0, { aciklama: 'durak eklenince yol yeniden hesaplanmadı' });
+  await p.waitForSelector('#ytOzet .yt-sure');
+  dogrula((await p.locator('#ytNok .yt-nokta').count()) === 3, 'durak üst katmanda yok');
+  dogrula(osrm().at(-1).yol.split(';').length === 3, 'OSRM isteğinde durak yok');
+  await resim(A, 'yol-tarifi', 'durak');
+  await p.click('#ytNok [data-is="sil"]');
+  await p.waitForFunction(() => document.querySelectorAll('#ytNok .yt-nokta').length === 2);
+  await p.waitForSelector('#ytOzet .yt-sure');
+
+  // yönlendirme: şerit üst katmanın yerinde, haritadaki düğmelere binmez; konum ilerledikçe sıradaki manevra değişir;
+  // varışta planlamaya dönülür
+  await p.click('#ytOzet [data-is="basla"]');
+  await p.waitForFunction(() => {
+    const n = document.getElementById('ytNav');
+    return !n.hidden && document.getElementById('ytUst').hidden && document.getElementById('ytAlt').hidden;
+  });
+  await ustusteYok(A, '#ytNav', 'yönlendirme şeridi');
+  dogrula((await metin(A, '#ytNavTal')) === 'Sağa dönün', 'ilk manevra "Sağa dönün" olmalı: ' + (await metin(A, '#ytNavTal')));
+  dogrula((await izleyen()) === izleyen0 + 1, 'yönlendirme kendi konum izlemesini açmadı');
+  await p.evaluate(() => {
+    window.__ytTal = [];
+    window.__ytYazim = 0;
+    const el = document.getElementById('ytNavTal');
+    window.__ytTal.push(el.textContent);
+    new MutationObserver(() => {
+      window.__ytYazim++;
+      if (window.__ytTal.at(-1) !== el.textContent) window.__ytTal.push(el.textContent);
+    }).observe(el, { childList: true, characterData: true, subtree: true });
+  });
+  await resim(A, 'yol-tarifi', 'yonlendirme');
+  await tasmaYok(A, '#ytNav', 'yönlendirme kartı');
+  const yurut = await konumYurut(A, {
+    dan: BAS,
+    a: F1,
+    hiz: 40,
+    adim: 500,
+    sure: 60000,
+    kadar: () => p.evaluate(() => document.getElementById('ytNav').hidden)
+  });
+  dogrula(yurut.kosul, 'varışta yönlendirme bitmedi');
+  await toastBekle(A, /Varış noktasına ulaştınız/);
+  const tal = await p.evaluate(() => ({ L: window.__ytTal, n: window.__ytYazim }));
+  dogrula(tal.L.join('|') === 'Sağa dönün|Sola dönün|Varış noktasına ulaştınız', 'manevralar sırayla değişmedi: ' + tal.L.join(' | '));
+  dogrula(tal.n <= tal.L.length + 2, 'manevra yazısı değişmeden de yazıldı (' + tal.n + ' yazım)');
+  await p.waitForFunction(() => !document.getElementById('ytUst').hidden && document.getElementById('ytNav').hidden);
+  dogrula((await izleyen()) === izleyen0, 'varışta yönlendirmenin konum izlemesi kapanmadı');
+  await resim(A, 'yol-tarifi', 'varis', { toast: true });
+  // varıştan sonra yol tarifi özeti açık kalır; kullanıcı kapatır (alt çubuk yol tarifinde gizli)
+  await p.click('#ytKapat2');
+  await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
+
+  // yönlendirme → Bitir → kapat: katmanlar, izleme ve geçmiş kaydı temizlenir
+  await kategoriAc(A, 'Hastane');
+  await p.locator('#katListe .satir', { hasText: 'Çınarlı Devlet Hastanesi' }).click();
+  await p.waitForSelector('#ovPoi.open');
+  await p.click('#pdYol');
+  await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
+  await p.click('#ytOzet [data-is="basla"]');
+  await p.waitForFunction(() => !document.getElementById('ytNav').hidden);
+  await dokunmaAlani(A, '#ytNav', 'yönlendirme kartı');
+  await p.click('#ytBitir');
+  await p.waitForFunction(() => document.getElementById('ytNav').hidden && !document.getElementById('ytAlt').hidden);
+  await p.click('#ytKapat2');
+  await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
+  const temiz = await p.evaluate(() => ({
+    pin: document.querySelectorAll('.yt-pin, .yt-balon, .yt-ben').length,
+    ust: document.getElementById('ytUst').hidden,
+    alt: document.getElementById('ytAlt').hidden,
+    nav: document.getElementById('ytNav').hidden
+  }));
+  dogrula(!temiz.pin && temiz.ust && temiz.alt && temiz.nav, 'kapatınca temizlenmedi: ' + JSON.stringify(temiz));
+  await p.waitForFunction(() => !(history.state && history.state.hk), null, { timeout: 5000 });
+  dogrula((await izleyen()) === izleyen0, 'kapatınca konum izlemesi sürüyor');
+  n0 = osrm().length;
+  await uyu(3000);
+  dogrula(osrm().length === n0, 'kapandıktan sonra yol isteği sürüyor');
+
+  // hata: yol servisi yanıt vermez → Yeniden dene
+  sunucu.dis.ayar.osrm = 'kes';
+  await menuSec(A, 'bYt');
+  await p.waitForFunction(() => /Yol hesaplanamadı/.test(document.getElementById('ytOzet').textContent), null, { timeout: 20000 });
+  await resim(A, 'yol-tarifi', 'hata');
+  sunucu.dis.ayar.osrm = osrmAdimli;
+  await p.click('#ytOzet [data-is="yeniden"]');
+  await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
+  // çevrimdışı
+  await A.context.setOffline(true);
+  await p.click('#ytSw');
+  await p.waitForFunction(() => /Bağlantı yok/.test(document.getElementById('ytOzet').textContent));
+  await resim(A, 'yol-tarifi', 'cevrimdisi');
+  await A.context.setOffline(false);
+  await p.click('#ytOzet [data-is="yeniden"]');
+  await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
+  // geri tuşu yol tarifini kapatır
+  await p.evaluate(
+    () =>
+      new Promise(r => {
+        addEventListener('popstate', () => setTimeout(r, 50), { once: true });
+        history.back();
+      })
+  );
+  await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
+  sunucu.dis.ayar.osrm = 'sahte';
+}
+
+// ── 5) mesafe ölçme ──
+async function olcBolumu(dunya, A) {
+  const p = A.page;
+  await anaEkran(A);
+  await menuSec(A, 'bOlc');
+  await p.waitForSelector('#olcBant');
+  await ustusteYok(A, '#olcBant', 'ölçme şeridi');
+  dogrula(/Haritada ilk noktaya dokunun/.test(await metin(A, '#olcT')), 'ölçme kartı ilk yönergeyi göstermiyor');
+  await resim(A, 'olc', 'bos');
+  const [x1, y1] = await haritaNokta(A, 0.3, 0.35),
+    [x2, y2] = await haritaNokta(A, 0.7, 0.75);
+  await p.mouse.click(x1, y1);
+  await p.waitForFunction(() => /İkinci noktaya dokunun/.test(document.getElementById('olcT').textContent));
+  await p.mouse.click(x2, y2);
+  await p.waitForFunction(() => /^[\d.]+ (m|km)2 nokta/.test(document.getElementById('olcT').textContent));
+  dogrula((await p.locator('.olc-etiket').count()) === 1, 'ara toplam etiketi yok');
+  await resim(A, 'olc', 'iki-nokta');
+  await tasmaYok(A, '#olcBant', 'ölçme kartı');
+  await dokunmaAlani(A, '#olcBant', 'ölçme kartı');
+  await p.click('#olcGeri');
+  await p.waitForFunction(() => /İkinci noktaya dokunun/.test(document.getElementById('olcT').textContent));
+  await p.mouse.click(x2, y2);
+  await p.click('#olcTemizle');
+  await p.waitForFunction(() => /Haritada ilk noktaya dokunun/.test(document.getElementById('olcT').textContent));
+  dogrula((await p.locator('.olc-etiket').count()) === 0, 'temizle etiketleri silmedi');
+  await p.click('#olcX');
+  await p.waitForFunction(() => !document.getElementById('olcBant'));
+  // geri tuşu ölçmeyi bitirir
+  await menuSec(A, 'bOlc');
+  await p.waitForSelector('#olcBant');
+  await p.evaluate(
+    () =>
+      new Promise(r => {
+        addEventListener('popstate', () => setTimeout(r, 50), { once: true });
+        history.back();
+      })
+  );
+  await p.waitForFunction(() => !document.getElementById('olcBant'));
+}
+
+// ── 6) yolda bildir ──
+async function bildirBolumu(dunya, A, C) {
+  const p = A.page;
+  await anaEkran(A);
+  await p.click('#fBildir');
+  await p.waitForSelector('#ovBildir.open');
+  dogrula(await p.isDisabled('#bdGonder'), 'seçim yokken "Bildir" kapalı olmalı');
+  await resim(A, 'bildir', 'ilk');
+  await tasmaYok(A, '#ovBildir .sheet', 'yolda bildir');
+  await dokunmaAlani(A, '#ovBildir .sheet', 'yolda bildir');
+  // tek dokunuş göndermez, seçer
+  const c0 = mesajlar(dunya).length;
+  await p.click('#bdIzgara button[data-no="10"]');
+  await p.waitForFunction(() => {
+    const b = document.querySelector('#bdIzgara button[data-no="10"]');
+    return b.classList.contains('secili') && b.getAttribute('aria-pressed') === 'true' && !b.lastElementChild.hasAttribute('hidden');
+  });
+  dogrula(!(await p.isDisabled('#bdGonder')) && /Seçilen: Kaza var/.test(await metin(A, '#bdSecilen')), 'seçim yansımadı');
+  await uyu(500);
+  dogrula(mesajlar(dunya).length === c0, 'tek dokunuşla bildirim gitti');
+  await resim(A, 'bildir', 'secili');
+  await p.click('#bdIzgara button[data-no="12"]');
+  dogrula((await p.locator('#bdIzgara .secili').count()) === 1, 'iki satır birden seçili');
+  await p.click('#bdGonder');
+  await bekle(() => mesajlar(dunya).some(m => /^⛔ YOL KAPALI/.test(m)), { zamanAsimi: 15000, aciklama: 'bildirim sunucuya gitmedi' });
+  await toastBekle(A, /Bildirildi: Yol kapalı/);
+  await p.waitForFunction(() => !document.querySelector('#ovBildir.open'));
+  const m = mesajlar(dunya).find(x => /^⛔ YOL KAPALI/.test(x));
+  dogrula(/ · saat \d\d\.\d\d/.test(m) && / · konum \d+\.\d{4}, \d+\.\d{4}/.test(m), 'mesaj biçimi değişti: ' + m);
+
+  // bağlantı yok: sıraya alınır; bağlantı gelince kendiliğinden gider
+  await A.context.setOffline(true);
+  await p.click('#fBildir');
+  await p.waitForSelector('#ovBildir.open');
+  await p.click('#bdIzgara button[data-no="10"]');
+  await p.click('#bdGonder');
+  await toastBekle(A, /“Kaza var” bildirimi sıraya alındı/);
+  await p.waitForFunction(() => !document.querySelector('#ovBildir.open'));
+  dogrula(((await A.depoOku('it_bdQ')) || []).length === 1, 'bildirim sıraya yazılmadı');
+  await p.click('#fBildir');
+  await p.waitForSelector('#ovBildir.open');
+  dogrula(
+    /1 bildirim gönderilmeyi bekliyor/.test(await metin(A, '#bdBekleyen')) && (await gorunur(A, '#bdBekleyen')),
+    'bekleyen uyarısı yok'
+  );
+  // yeniden açılışta pencere başından başlar (önceki dokunuşun kaydırdığı yerde kalmaz)
+  dogrula((await p.evaluate(() => document.querySelector('#ovBildir .p-govde').scrollTop)) === 0, 'pencere başa alınmadı');
+  await resim(A, 'bildir', 'bekleyen');
+  // "Şimdi dene" bağlantı yokken sessiz kalmaz; bildirim sırada kalır (sahte sunucu tarayıcının çevrimdışı kipinde de yanıt
+  // verdiği için burada denenen, telefonun bağlantısız olduğunu bildiği durumdur)
+  await p.click('#bdBekleyen [data-is="kuyruk"]');
+  await toastBekle(A, /Bağlantı yok; bildirimler bağlantı gelince gönderilecek/);
+  dogrula(((await A.depoOku('it_bdQ')) || []).length === 1, 'başarısız denemede sıra bozuldu');
+  await pencereKapat(A, 'ovBildir');
+  await A.context.setOffline(false);
+  await bekle(() => mesajlar(dunya).some(x => /^💥 KAZA VAR/.test(x)), {
+    zamanAsimi: 20000,
+    aciklama: 'sıradaki bildirim bağlantı gelince gitmedi'
+  });
+  await bekle(async () => ((await A.depoOku('it_bdQ')) || []).length === 0, { aciklama: 'gönderilen bildirim sıradan silinmedi' });
+
+  // asistan: düğmeyi programla tıklar → seçmeden doğrudan gönderir; yoldaBildir(etiket)
+  await p.evaluate(() => {
+    document.getElementById('fBildir').click();
+    const b = [...document.querySelectorAll('#bdIzgara button')].find(x => x.textContent.includes('Sağlık desteği gerekli'));
+    b.click();
+  });
+  await bekle(() => mesajlar(dunya).some(x => /^🚑 SAĞLIK DESTEĞİ GEREKLİ/.test(x)), { aciklama: 'asistanın tıklaması göndermedi' });
+  await pencereKapat(A, 'ovBildir');
+  dogrula((await p.evaluate(() => yoldaBildir('Araç arızası'))) === true, 'yoldaBildir true dönmedi');
+  dogrula(
+    mesajlar(dunya).some(x => /^🔧 ARAÇ ARIZASI/.test(x)),
+    'yoldaBildir göndermedi'
+  );
+
+  // girişsiz telefon (paylaşımsız kurulum: giriş zorunlu değil): seçim yerine giriş çağrısı; "Giriş yap" hesap penceresini açar
+  if (C) {
+    await anaEkran(C);
+    await C.page.click('#fBildir');
+    await C.page.waitForSelector('#ovBildir.open');
+    dogrula((await gorunur(C, '#bdHesap')) && !(await gorunur(C, '#bdIzgara')), 'girişsiz telefonda giriş çağrısı görünmeli');
+    dogrula(!(await gorunur(C, '#bdGonder')), 'girişsiz telefonda Bildir düğmesi görünmemeli');
+    await resim(C, 'bildir', 'giris');
+    await C.page.click('#bdHesap [data-is="giris"]');
+    await C.page.waitForSelector('#ovHesap.open');
+    dogrula(!(await C.page.$('#ovBildir.open')), 'giriş penceresi açılınca Yolda bildir kapanmalı');
+    await pencereKapat(C, 'ovHesap');
+  }
+}
+
+// ── 7) emniyet kuralları ve araç sınıfı ──
+async function kurallarBolumu(dunya, A, B) {
+  const p = A.page;
+  await anaEkran(A);
+  await menuSec(A, 'bKural');
+  await p.waitForSelector('#ovKural.open');
+  const ic = await metin(A, '#ovKural .sheet');
+  dogrula(/Birlik kural dosyası yüklenmedi/.test(ic) && /Minibüs\/Otobüs/.test(ic), 'genel kurallar gösterilmedi');
+  dogrula((await p.getAttribute('#ovKural .sheet', 'aria-labelledby')) === 'ovKuralBaslik', 'pencere başlığa bağlı değil');
+  await resim(A, 'kurallar', 'genel');
+  await tasmaYok(A, '#ovKural .sheet', 'kurallar');
+  // hız tablosu: kullanıcının sınıfı vurgulu; 360 px ve üstü ekranda bütün sütunlar kaymadan görünür
+  const tb = await p.evaluate(() => {
+    const k = document.querySelector('#ovKural .tablo-kap'),
+      b = document.querySelector('#ovKural .hiz-benim td');
+    return { kayar: k.scrollWidth > k.clientWidth + 1, benim: b && b.textContent };
+  });
+  dogrula(tb.benim === 'Minibüs/Otobüs', 'kullanıcının araç sınıfı tabloda vurgulanmadı: ' + tb.benim);
+  if (EN >= 360) dogrula(!tb.kayar, 'hız tablosu ' + EN + ' px ekrana sığmıyor');
+  // "Değiştir" → araç sınıfı penceresi
+  await p.click('#ovKural [data-is="hizSinif"]');
+  await p.waitForSelector('#ovHizS.open');
+  dogrula(!(await p.$('#ovKural.open')), 'kurallar penceresi kapanmalı');
+  await resim(A, 'hiz-sinif', 'liste');
+  await tasmaYok(A, '#ovHizS .sheet', 'araç sınıfı');
+  await p.locator('#ovHizS [data-is="sinif"]', { has: p.locator('.satir-ad', { hasText: /^Kamyon$/ }) }).click();
+  await toastBekle(A, /Araç sınıfı: Kamyon/);
+  dogrula((await A.depoOku('it_hizSinif')) === 'Kamyon', 'araç sınıfı kaydedilmedi');
+  await menuSec(A, 'bKural');
+  await p.waitForSelector('#ovKural.open');
+  dogrula(/Araç sınıfınız: Kamyon/.test(await metin(A, '#ovKural .sheet')), 'seçilen sınıf kurallarda görünmüyor');
+  await p.click('#ovKural [data-is="hizSinif"]');
+  await p.waitForSelector('#ovHizS.open');
+  await p.locator('#ovHizS [data-is="sinif"][data-no="-1"]').click();
+  await toastBekle(A, /Araç sınıfı: otomatik/);
+  dogrula((await A.depoOku('it_hizSinif')) === null, '"Otomatik" kaydı silmedi');
+  // kısa kural penceresi: başlıktaki simge atılır
+  await p.evaluate(() => kuralGoster('☕ Molada alınacak tedbirler', ['Araçlar yol dışına çekilir.']));
+  await p.waitForSelector('#ovKural.open');
+  dogrula((await metin(A, '#ovKural .p-baslik')) === 'Molada alınacak tedbirler', 'başlıktaki simge atılmadı');
+  await p.locator('#ovKural .p-alt [data-kapat]').click();
+  await p.waitForFunction(() => !document.querySelector('#ovKural.open'));
+  // kural dosyası (üçüncü taraf verisi) yazı olarak gösterilir
+  if (B) {
+    await anaEkran(B);
+    await menuSec(B, 'bKural');
+    await B.page.waitForSelector('#ovKural.open');
+    const k = await B.page.evaluate(() => ({
+      img: document.querySelectorAll('#ovKural img, #ovKural b.xss').length,
+      t: document.getElementById('ovKural').textContent
+    }));
+    dogrula(!k.img && (await B.page.evaluate(() => window.__xss)) === undefined, 'kural dosyası HTML olarak işlendi');
+    dogrula(k.t.includes('<img') && k.t.includes('Zırhlı Muharebe Aracı Taşıyan Tır'), 'kural dosyası yazısı görünmüyor');
+    await resim(B, 'kurallar', 'dosya');
+    await tasmaYok(B, '#ovKural .sheet', 'kurallar (dosya)');
+    await pencereKapat(B, 'ovKural');
+  }
+}
+
+// ── 8) hız sınırı göstergesi: önce konvoyun sınırı, yol tipi değişince yolun sınırı; aşımda uyarı ──
+async function hizBolumu(dunya, A) {
+  const { sunucu } = dunya;
+  const p = A.page;
+  await anaEkran(A);
+  const YOL = { type: 'trunk', name: 'Sahte Devlet Yolu', mahalle: false };
+  let ters = 0;
+  sunucu.dis.ayar.yer = url => {
+    if (/\/reverse/.test(url.pathname) && url.searchParams.get('extratags') && url.searchParams.get('zoom') === '17') {
+      ters++;
+      return {
+        durum: 200,
+        tur: 'application/json',
+        govde: JSON.stringify({
+          category: 'highway',
+          type: YOL.type,
+          name: YOL.name,
+          address: { road: YOL.name, ...(YOL.mahalle ? { neighbourhood: 'Okul Mahallesi' } : {}) },
+          extratags: {}
+        })
+      };
+    }
+    return yerYanit(sunucu, url);
+  };
+  await intikalBaslat(A);
+  const nereden = yolda(0.05),
+    nereye = yolda(0.6);
+  let r = await konumYurut(A, {
+    dan: nereden,
+    a: nereye,
+    hiz: 22,
+    adim: 1000,
+    sure: 40000,
+    kadar: () => p.evaluate(() => /^80$/.test(((document.querySelector('#hizTab .hiz-levha b') || {}).textContent || '').trim()))
+  });
+  dogrula(r.kosul, 'hız sınırı göstergesi konvoyun sınırıyla (80) görünmedi: ' + (await metin(A, '#hizTab')));
+  dogrula(/Konvoy hız sınırı/.test(await metin(A, '#hizTab')), 'kaynak "Konvoy hız sınırı" yazmalı');
+  dogrula(ters >= 1, 'yol tipi sorulmadı');
+  await resim(A, 'ana', 'hiz-konvoy');
+  await tasmaYok(A, '#panel', 'bilgi paneli (hız göstergesi)');
+  // yol tipi değişir (yerleşim yeri): sınır 50, hız 79 km/sa → aşım
+  YOL.type = 'residential';
+  YOL.name = 'Okul Sokağı';
+  YOL.mahalle = true;
+  r = await konumYurut(A, {
+    dan: r.konum,
+    a: nereye,
+    hiz: 22,
+    adim: 1000,
+    sure: 80000,
+    kadar: () => p.evaluate(() => /^50$/.test(((document.querySelector('#hizTab .hiz-levha b') || {}).textContent || '').trim()))
+  });
+  dogrula(r.kosul, 'yol tipi değişince sınır 50 olmadı: ' + (await metin(A, '#hizTab')));
+  const gos = await metin(A, '#hizTab');
+  dogrula(/Yerleşim yeri içi/.test(gos), 'yol tipi yazılmadı: ' + gos);
+  await bekle(() => p.evaluate(() => !!document.querySelector('#hizTab .hiz-tab.hiz-asim')), {
+    zamanAsimi: 15000,
+    aciklama: 'hız aşımı gösterilmedi: ' + gos
+  });
+  dogrula(/yavaşlayın/.test(await metin(A, '#hizTab')), 'aşım yazısı yok');
+  await resim(A, 'ana', 'hiz-asim');
+  // göstergeye dokununca araç sınıfı penceresi
+  await p.click('#hizTab .hiz-tab');
+  await p.waitForSelector('#ovHizS.open');
+  dogrula(
+    /Geçerli sınır/.test(await metin(A, '#ovHizS')) && /Okul Sokağı/.test(await metin(A, '#ovHizS')),
+    'pencerede geçerli sınır ve yol yok'
+  );
+  await resim(A, 'hiz-sinif', 'surus');
+  await pencereKapat(A, 'ovHizS');
+  // takip bitince gösterge kalkar
+  await intikalDurdur(A);
+  await p.waitForFunction(() => document.getElementById('hizTab').hidden, null, { timeout: 15000 });
+  sunucu.dis.ayar.yer = 'sahte';
+}
+
+// ── koşturucu ──
+const dunya = await dunyaKur({ uygulama: { port: KAPI } });
+const { sunucu, kurulum } = dunya;
+sunucu.osmKaroYaz('poi', '397_344', YERLER);
+const tarayici = await tarayiciAc({
+  args: [
+    '--autoplay-policy=no-user-gesture-required',
+    '--mute-audio',
+    '--no-proxy-server',
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1, EXCLUDE ' + new URL(dunya.url).hostname
+  ]
+});
+const telefonlar = [];
+const telefon = async (ad, ek = {}) => {
+  const t = await telefonAc(tarayici, sunucu, {
+    url: dunya.url,
+    ad,
+    kurulum,
+    kurulumYolu: 'yerel',
+    baglam: { viewport: { width: EN, height: BOY } },
+    ...ek
+  });
+  t.page.on('crash', () => OLAY.push(ad + ': sayfa çöktü'));
+  t.page.on('framenavigated', f => f === t.page.mainFrame() && OLAY.push(ad + ': ' + f.url().slice(0, 90)));
+  telefonlar.push(t);
+  return t;
+};
+let kod = 0;
+const t0 = Date.now();
+try {
+  const hesapA = hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true });
+  const A = await telefon('A', { hesap: hesapA });
+  // B: konumsuz ikinci kişi; kural dosyasında HTML denemesi (paylaşımlı kurulumda hesapsız telefon giriş penceresinde kalır)
+  const B = BOLUM.some(b => ['kategori', 'yoltarifi', 'kurallar'].includes(b))
+    ? await telefon('B', {
+        hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.surucu }),
+        konum: null,
+        konumIzni: false,
+        depo: {
+          it_kuralOnb: {
+            hiz: {
+              ad: '<b class="xss">Hız</b> sınırları',
+              sutun: ['İçi', XSS, 'Bölünmüş', 'Otoyol'],
+              tablo: { 'Zırhlı Muharebe Aracı Taşıyan Tır': [40, 60, 70, 80], [XSS]: ['<b>', 2, 3, 4] },
+              not: XSS
+            },
+            seyir: [XSS + ' takip mesafesi'],
+            mola: ['Araçlar yol dışına çekilir.'],
+            surus: { metin: XSS, devamliDk: 240, toplamDk: 540 }
+          }
+        }
+      })
+    : null;
+  // C: paylaşımsız (yerel) kurulum, hesap yok: uygulama girişsiz kullanılabilir
+  const C = BOLUM.includes('bildir') ? await telefon('C', { kurulum: kurulumUret({ kanalli: false }) }) : null;
+  const bol = async (ad, f, ozet) => {
+    if (!BOLUM.includes(ad)) return;
+    const b0 = Date.now();
+    await f();
+    yaz('✓ ' + ad + ': ' + ozet + ' (' + ((Date.now() - b0) / 1000).toFixed(1) + ' sn)');
+  };
+  await bol('dugmeler', () => dugmelerBolumu(A), 'katman adları, ortala, dokunma alanları');
+  await bol('ara', () => araBolumu(dunya, A), 'sonuç, sonuç yok, çevrimdışı, hata, eski yanıt, kaçış, klavye, sonuca git, son aramalar');
+  await bol(
+    'kategori',
+    () => kategoriBolumu(dunya, A, B),
+    'bağlantı yok/hata/hazırlanıyor, yetkisiz kapılar, akaryakıt, yakınımda, boş, hastane ayrıntısı'
+  );
+  await bol('suzgec', () => suzgecBolumu(dunya, A), 'Uygula → kayıt, yeniden açılış, Vazgeç, gizle, hepsi, haritadaki simgeler');
+  await bol(
+    'yoltarifi',
+    () => yolTarifiBolumu(dunya, A, B),
+    'seçim, konum yok, seçenekler, adımlar, değiştir, durak, yönlendirme → varış, Bitir, temizlik, hata, çevrimdışı, geri'
+  );
+  await bol('olc', () => olcBolumu(dunya, A), 'iki nokta, geri al, temizle, bitir, geri tuşu');
+  await bol('bildir', () => bildirBolumu(dunya, A, C), 'iki adımlı gönderim, sıra → bağlantı gelince gönderim, asistan, girişsiz');
+  await bol('kurallar', () => kurallarBolumu(dunya, A, B), 'genel kurallar, araç sınıfı, kısa kural başlığı, kural dosyası kaçışı');
+  await bol('hiz', () => hizBolumu(dunya, A), 'konvoy sınırı → yol tipi değişimi, aşım, araç sınıfı penceresi, takip bitince gizlenme');
+  for (const t of telefonlar) dogrula(t.hatalar().length === 0, t.ad + ' sayfa hatası: ' + t.hatalar().join(' | '));
+  dogrula(sunucu.uyarilar.length === 0, 'sunucu uyarısı: ' + sunucu.uyarilar.join(' | '));
+  dogrula(
+    sunucu.istekBul(k => k.engellendi).length === 0,
+    'taklit edilmeyen dış istek var: ' +
+      sunucu
+        .istekBul(k => k.engellendi)
+        .map(k => k.ad)
+        .join(', ')
+  );
+  yaz('GEÇTİ · ' + ((Date.now() - t0) / 1000).toFixed(1) + ' sn · ' + EN + 'x' + BOY);
+} catch (e) {
+  console.error('BAŞARISIZ:', e);
+  if (OLAY.length) console.error('gezinme/çökme:', OLAY.join(' | '));
+  for (const t of telefonlar) {
+    try {
+      await t.page.screenshot({
+        path: path.join(
+          EKRAN || path.join(path.dirname(new URL(import.meta.url).pathname), 'cikti'),
+          'yerler-HATA-' + t.ad + '-' + EN + '.png'
+        )
+      });
+      if (t.hatalar().length) console.error(t.ad + ' hataları:', t.hatalar());
+    } catch (_) {}
+  }
+  kod = 1;
+} finally {
+  await tarayici.close();
+  await dunya.kapat();
+}
+process.exit(kod);

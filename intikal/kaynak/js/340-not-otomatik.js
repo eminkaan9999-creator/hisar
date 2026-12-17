@@ -102,7 +102,10 @@ Object.assign(NOT_DUGME, {
   nyRota: async () => {
     if (
       $('nyOtoMetin').dataset.elle === '1' &&
-      !(await onay('Düzeltmeler silinsin mi?', 'Metin rotaya göre baştan hazırlanır; elle yaptığınız düzeltmeler kaybolur.'))
+      !(await onay('Düzeltmeler silinsin mi?', 'Metin rotaya göre baştan hazırlanır; elle yaptığınız düzeltmeler kaybolur.', {
+        evet: 'Baştan hazırla',
+        tehlike: true
+      }))
     )
       return;
     notOtoDoldur(true);
@@ -664,7 +667,11 @@ async function nbAracSil(b) {
   const a = nbSatirArac(b, false),
     x = NB.A.indexOf(a);
   if (x < 1) return;
-  if (!nbBosMu(a) && !(await onay('Araç komutanı kaldırılsın mı?', [a.kom, a.plaka].filter(Boolean).join(' · ')))) return;
+  if (
+    !nbBosMu(a) &&
+    !(await onay('Araç komutanı kaldırılsın mı?', [a.kom, a.plaka].filter(Boolean).join(' · '), { evet: 'Kaldır', tehlike: true }))
+  )
+    return;
   NB.A.splice(x, 1);
   nbDegisti();
   nbForm();

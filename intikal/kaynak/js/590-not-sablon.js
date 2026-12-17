@@ -308,7 +308,7 @@ async function sbBolum(b) {
     i = +kt.dataset.i,
     x = SBD.bl[i];
   if (b.dataset.a === 'sil') {
-    if (!(await onay('Bölüm silinsin mi?', '"' + (x.b || 'Bölüm') + '" bilgi notundan çıkarılır.'))) return;
+    if (!(await onay('Bölüm silinsin mi?', '"' + (x.b || 'Bölüm') + '" bilgi notundan çıkarılır.', { evet: 'Sil', tehlike: true }))) return;
     SBD.bl.splice(i, 1);
   } else {
     const j = b.dataset.a === 'yuk' ? i - 1 : i + 1;
@@ -335,7 +335,8 @@ async function sbBosalt() {
   if (
     !(await onay(
       'Bilgiler boşaltılsın mı?',
-      'Bilgi notundaki personel, komutan, telefon ve plaka bilgileri boşaltılır. Bölüm başlıkları ve sırası korunur; boş yerleri notun üstündeki "Doldur" ile yazarsınız.'
+      'Bilgi notundaki personel, komutan, telefon ve plaka bilgileri boşaltılır. Bölüm başlıkları ve sırası korunur; boş yerleri notun üstündeki "Doldur" ile yazarsınız.',
+      { evet: 'Boşalt', tehlike: true }
     ))
   )
     return;

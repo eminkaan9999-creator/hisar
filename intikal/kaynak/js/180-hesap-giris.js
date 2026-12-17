@@ -554,7 +554,8 @@ async function hesapCikis() {
   if (!h || !h.c) return hesapAc();
   const evet = await onay(
     'Hesaptan çıkılsın mı?',
-    adDuzelt(h.ad) + ' hesabından çıkılacak. Yeniden girmek için ad soyadınız ve şifreniz gerekir.'
+    adDuzelt(h.ad) + ' hesabından çıkılacak. Yeniden girmek için ad soyadınız ve şifreniz gerekir.',
+    { evet: 'Çıkış yap' }
   );
   if (!evet || !hesapAyni(h.c)) return;
   hesapYerelSil();

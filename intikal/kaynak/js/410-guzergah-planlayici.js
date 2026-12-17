@@ -1,7 +1,25 @@
-// ===== Rota ve araç planlayıcı (dönüş ve sonraki intikaller) =====
-const PL = { L: [], ak: null, ly: null, ekle: false, osrm: null };
+// ===== Rota ve araç planlayıcı: veri (planlar sunucuda kanalın 'p<id>' satırlarında, şifreli) =====
+// Plan biçimi (v220 ile aynı): { id, ad, n: [{ ad, ll: [enlem, boylam] }], a: [{ plaka, tip, kom, tel, sb, asb, uzm, er, _not? }],
+//   t, s: 2, kim: { ad, c }, olay?, hz?, km? }
+// PL.L: kayıtlı planlar · ak: düzenlenen plan · ly: önizleme katmanı · ekle: haritaya dokunarak nokta ekleme kipi ·
+// osrm/osrmZ: süren önizleme isteği ve bekletmesi · durum: '' | 'yukleniyor' | 'hata' (liste okuması) · kirli: düzenlenen planda
+// kaydedilmemiş değişiklik · taslak: kapatılan pencerede kalan kaydedilmemiş plan · bantMetin, km: üst bant yazısı ve önizleme süresi
+const PL = {
+  L: [],
+  ak: null,
+  ly: null,
+  ekle: false,
+  osrm: null,
+  osrmZ: 0,
+  durum: '',
+  kirli: false,
+  taslak: store.get('it_plTaslak') || null,
+  bantMetin: '',
+  km: ''
+};
 const PL_EK = () => MSJ_EK + 'p';
 const TIPLER = ['Otobüs', 'Midibüs', 'Minibüs', 'Kamyon', 'Askeri araç', 'Binek', 'Diğer'];
+// Boş plan (kimlik: zaman + rastgele iki harf)
 function plYeni() {
   return {
     id:
@@ -13,11 +31,13 @@ function plYeni() {
     t: Date.now()
   };
 }
+// Aracın personel sayıları (boş = 0)
 const plSay = a => ({ sb: +a.sb || 0, asb: +a.asb || 0, uzm: +a.uzm || 0, er: +a.er || 0 });
+// Planın personel toplamı (bozuk araç listesi sıfır sayılır)
 function plToplam(p) {
   const t = { sb: 0, asb: 0, uzm: 0, er: 0 };
-  (p.a || []).forEach(a => {
-    const s = plSay(a);
+  (Array.isArray(p && p.a) ? p.a : []).forEach(a => {
+    const s = plSay(a || {});
     t.sb += s.sb;
     t.asb += s.asb;
     t.uzm += s.uzm;
@@ -26,34 +46,77 @@ function plToplam(p) {
   t.top = t.sb + t.asb + t.uzm + t.er;
   return t;
 }
+// Sunucudan gelen planı denetler ve uygulamanın beklediği türlere çevirir (bozuksa null). Bilinmeyen alanlar korunur
+// (başka sürümün yazdığı bilgi kaydederken kaybolmasın); nesne kalıbını bozabilecek anahtarlar alınmaz.
+function plTemiz(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o) || typeof o.id !== 'string' || !/^[0-9a-z]{4,24}$/i.test(o.id) || !Array.isArray(o.n))
+    return null;
+  const yasak = new Set(['__proto__', 'constructor', 'prototype']),
+    kopya = x => {
+      const y = {};
+      Object.keys(x).forEach(k => {
+        if (!yasak.has(k)) y[k] = x[k];
+      });
+      return y;
+    },
+    yazi = (v, n) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, n) : ''),
+    // personel sayısı: boş, sayı ya da rakam yazısı (v220 ikisini de yazar; tür korunur)
+    sayi = v => {
+      if (v === '' || v == null || !Number.isFinite(+v)) return '';
+      const n = Math.max(0, Math.min(9999, Math.round(+v)));
+      return typeof v === 'number' ? n : String(n);
+    };
+  const p = kopya(o);
+  p.ad = yazi(o.ad, 160) || 'Plan';
+  p.n = o.n
+    .filter(x => x && typeof x === 'object' && Array.isArray(x.ll) && gzSayi(x.ll[0], 90) && gzSayi(x.ll[1], 180))
+    .slice(0, 300)
+    .map(x => ({ ad: yazi(x.ad, 160), ll: [+x.ll[0], +x.ll[1]] }));
+  p.a = (Array.isArray(o.a) ? o.a : [])
+    .filter(x => x && typeof x === 'object' && !Array.isArray(x))
+    .slice(0, 60)
+    .map(x => {
+      const y = kopya(x);
+      ['plaka', 'tip', 'kom', 'tel'].forEach(k => (y[k] = yazi(x[k], k === 'kom' ? 160 : 40)));
+      ['sb', 'asb', 'uzm', 'er'].forEach(k => (y[k] = sayi(x[k])));
+      if (x._not != null) y._not = yazi(x._not, 200);
+      return y;
+    });
+  p.t = Number.isFinite(+o.t) ? +o.t : 0;
+  if (o.kim != null) p.kim = o.kim && typeof o.kim === 'object' ? { ad: yazi(o.kim.ad, 120), c: yazi(o.kim.c, 60) } : { ad: '', c: '' };
+  if (o.olay != null) p.olay = yazi(o.olay, 200);
+  if (o.km != null) p.km = Number.isFinite(+o.km) ? +o.km : 0;
+  return p;
+}
+// Kanalın planlarını okur (en yeni 60). true: okundu · false: ulaşılamadı (eldeki liste korunur) · null: kanal yok
 async function plOku() {
   try {
     const k = await pushKimlik();
-    if (!k) return;
+    if (!k) return null;
     const r = await fetch(SB + '/rest/v1/konum?select=veri,t&kanal=like.' + k.kanal + PL_EK() + '*&order=t.desc&limit=60', {
       headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
       cache: 'no-store'
     });
+    if (!r.ok) return false;
     const X = await r.json();
+    if (!Array.isArray(X)) return false;
     const L_ = [];
-    for (const x of X || []) {
+    for (const x of X) {
       try {
-        const o = await coz(x.veri);
-        if (o && o.id && Array.isArray(o.n)) {
-          /* eski sürümün eski nottan kendiliğinden türettiği araç/komutan bilgileri planla birlikte gelmesin */ if (
-            !o.s &&
-            Array.isArray(o.a) &&
-            o.a[0] &&
-            o.a[0]._not
-          )
-            o.a = [];
-          L_.push(o);
-        }
+        const o = plTemiz(await coz(x.veri));
+        if (!o) continue;
+        /* eski sürümün eski nottan kendiliğinden türettiği araç/komutan bilgileri planla birlikte gelmesin */
+        if (!o.s && o.a[0] && o.a[0]._not) o.a = [];
+        L_.push(o);
       } catch (_) {}
     }
     PL.L = L_.sort((a, b) => b.t - a.t);
-  } catch (e) {}
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
+// Planı kaydeder (kaydedenin adı ve silme anahtarının özetiyle); true: yazıldı
 async function plKaydet(p) {
   const kim = kimBilgi();
   p.t = Date.now();
@@ -69,16 +132,23 @@ async function plKaydet(p) {
   }
   return ok;
 }
+// Planı onayla siler (kurucu her planı, diğerleri kendi kaydettiğini silebilir); true: silindi
 async function plSil(p) {
-  if (!confirm('"' + p.ad + '" planı silinsin mi?')) return;
+  if (
+    !(await onay('Plan silinsin mi?', '"' + p.ad + '" planı bütün hesaplardan silinir. Bu geri alınamaz.', {
+      evet: 'Planı sil',
+      tehlike: true
+    }))
+  )
+    return false;
   let ok = false,
     hm = '';
   if (kurucuMu()) {
     ok = !!(await kurucuSil({ ek: PL_EK() + p.id }));
   } else {
-    const a = await silAnahtar('p' + p.id),
-      k = await pushKimlik();
     try {
+      const a = await silAnahtar('p' + p.id),
+        k = await pushKimlik();
       const r = await fetch(SB + '/functions/v1/konum', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
@@ -86,16 +156,16 @@ async function plSil(p) {
       });
       const j = await r.json();
       ok = !!j.silindi;
-      if (!ok && j.hata) hm = j.hata;
+      if (!ok && typeof j.hata === 'string') hm = j.hata.slice(0, 160);
     } catch (_) {}
   }
   if (ok) {
     PL.L = PL.L.filter(x => x.id !== p.id);
     toast('Plan silindi');
-    plListe();
   } else toast(hm || 'Plan silinemedi. Bağlantıyı ya da yetkinizi kontrol edin');
+  return ok;
 }
-// bugünkü rotayı ve araçları plana çevir
+// Bugünkü güzergahı ve (bu intikal için yazılmış) araç bilgilerini plana çevirir
 function plBugunden() {
   const p = plYeni();
   p.ad =
@@ -127,13 +197,14 @@ function plBugunden() {
   p.a = araclar;
   return p;
 }
+// Planın dönüşü: noktalar ters sırada, yeni kimlikle; ad "B → A (Dönüş)"
 function plTers(p) {
   const q = JSON.parse(JSON.stringify(p));
-  const y = plYeni();
-  q.id = y.id;
+  q.id = plYeni().id;
   q.n.reverse();
-  q.ad = p.ad.includes('→')
-    ? p.ad
+  delete q.km;
+  q.ad = String(p.ad).includes('→')
+    ? String(p.ad)
         .split('→')
         .reverse()
         .map(s => s.trim().replace(/\s*\(.*\)$/, ''))

@@ -930,64 +930,9 @@ export function hazirHesap(sunucu, kurulum, { profil = KISILER.kurucu, kurucu = 
 const MSJ = { pencere: '#ovMsj', liste: '#msjSohbetler', sohbet: '#msjKonusV', akis: '#msjAkis', gir: '#msjGir', gonder: '#msjGonder', geri: '#msjGeri', yeni: '#msjYeniB', rehber: '#ovYeniS', rehberAra: '#ysAra', rehberListe: '#ysL' };
 SECICI.mesaj = MSJ;
 
-/** Mesajlar penceresini açar (alt çubuk → Mesajlar). */
-export async function mesajlarAc(telefon) {
-  const p = telefon.page;
-  if (await p.locator(MSJ.pencere + '.open').count()) return;
-  if (await p.locator('.ov.open').count()) await anaEkran(telefon);
-  await p.click(SECICI.altSekme('msj'));
-  await p.waitForSelector(MSJ.pencere + '.open');
-}
-/**
- * Bir sohbeti açar. `kime`: '' → "Konvoy – herkes"; aksi halde kişinin adının bir parçası (özel sohbet; gerekirse rehberden bulunur).
- */
-export async function sohbetAc(telefon, kime = '') {
-  const p = telefon.page;
-  await mesajlarAc(telefon);
-  if (!(await p.locator(MSJ.sohbet).isHidden())) {
-    // açık bir sohbet var: listeye dön
-    await p.click(MSJ.geri);
-    await p.waitForSelector(MSJ.sohbet, { state: 'hidden' });
-  }
-  if (!kime) {
-    await p.click(MSJ.liste + ' .hmS[data-th=""]');
-  } else {
-    const satir = p.locator(MSJ.liste + ' .hmS[data-th]:not([data-th=""])', { hasText: kime });
-    if (await satir.count()) await satir.first().click();
-    else {
-      // rehber: kişiler birliklere göre katlanmış gruplarda durur (başka birlikler gizli olabilir) → arama kutusuyla bul
-      await p.click(MSJ.yeni);
-      await p.waitForSelector(MSJ.rehber + '.open');
-      await p.fill(MSJ.rehberAra, kime);
-      await p.locator(MSJ.rehberListe + ' [data-c]:not([data-c=""])', { hasText: kime }).first().click();
-      await p.waitForSelector(MSJ.rehber, { state: 'hidden' });
-    }
-  }
-  await p.waitForSelector(MSJ.sohbet + ':not([hidden])');
-}
-/**
- * Mesaj gönderir: sohbeti açar, yazar, gönder düğmesine basar; mesajın sunucuya yazılmasını ve kendi akışında görünmesini bekler.
- * @returns {Promise<object>} sunucunun gördüğü istek kaydı (kanal, ek: 'c<kimlik>' …)
- */
-export async function mesajGonder(telefon, metin, { kime = '' } = {}) {
-  const p = telefon.page, S = telefon.sunucu;
-  await sohbetAc(telefon, kime);
-  const suz = { telefon: telefon.ad, ad: 'konum', islem: 'yaz', ek: /^c[0-9a-z]{10}$/ };
-  const once = S.istekSay(suz);
-  await p.fill(MSJ.gir, metin);
-  await p.click(MSJ.gonder);
-  const k = await S.bekle(() => S.istekBul(suz)[once], { aciklama: telefon.ad + ': mesaj sunucuya yazılmadı' });
-  dogrula(k.durum === 200, telefon.ad + ': mesaj yazma reddedildi: ' + JSON.stringify(k.yanit));
-  await p.locator(MSJ.akis + ' .bal.ben', { hasText: metin }).first().waitFor();
-  return k;
-}
-/** Verilen metnin bu telefonda, ilgili sohbette görünmesini bekler (sohbeti açar; uygulama 5 sn'de bir yoklar). */
-export async function mesajBekle(telefon, metin, { kime = '', zamanAsimi = 20000 } = {}) {
-  await sohbetAc(telefon, kime);
-  const bal = telefon.page.locator(MSJ.akis + ' .bal', { hasText: metin }).first();
-  await bal.waitFor({ timeout: zamanAsimi });
-  return bal;
-}
+// Adımların kendisi mesaj alanının yardımcısında (yeni işaretlemeye göre: kimlik ve data-* nitelikleriyle; aynı ad ve imza).
+// Döngüsel içe aktarma sorun değil: yardımcı buradaki adları yalnız işlevlerin içinde kullanır.
+export { mesajlarAc, sohbetAc, mesajGonder, mesajBekle } from './akis/mesaj-yardimci.mjs';
 
 // ─────────────────────────────────────────── intikal ve konum adımları ───────────────────────────────────────────
 

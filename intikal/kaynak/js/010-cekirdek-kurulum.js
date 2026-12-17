@@ -173,7 +173,8 @@ const kurulumSor = async () => {
       ad(CFG) +
       '\nBağlantıdaki: ' +
       ad(b.c) +
-      '\n\nBağlantıyı güvendiğiniz birinden almadıysanız “Vazgeç”e dokunun.'
+      '\n\nBağlantıyı güvendiğiniz birinden almadıysanız “Vazgeç”e dokunun.',
+    { evet: 'Değiştir' }
   );
   if (!evet) {
     store.set('it_kodRet', [b.iz].concat(kurRet().filter(x => x !== b.iz)).slice(0, 5));

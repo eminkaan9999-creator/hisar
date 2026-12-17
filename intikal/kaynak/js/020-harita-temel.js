@@ -8,16 +8,20 @@ const map = L.map('map', {
   minZoom: 2,
   maxZoom: 19
 }).setView([38.5, 36], 6);
+/* harita alanının CSS kancaları (40-harita.css): Leaflet kabı, harita kutusu ve çizim harita tuvali */
+map.getContainer().classList.add('hrt-harita');
+try {
+  $('mapw').classList.add('hrt-kap');
+  $('gl').classList.add('hrt-gl');
+} catch (_) {}
 let elle = 0;
 map.on('dragstart zoomstart', e => {
   if (e.originalEvent || e.type === 'dragstart') elle = Date.now();
 });
 map.on('dragstart', () => {
   follow = false;
-  try {
-    $('bFollow').lastChild.textContent = 'Otobüsü takip: Kapalı';
-  } catch (e) {}
-  $('bOrtala').hidden = false;
+  menuDurum('bFollow', false);
+  gizle($('bOrtala'), false);
 });
 try {
   map.dragging.enable();
@@ -54,12 +58,14 @@ const ALTLIK = {
    · WebGL yoksa, kütüphane inmezse ya da çevrimdışıyken karo eksikse kendiliğinden karo (görüntü) haritasına dönülür; bağlantı gelince geri alınır.
    · Uydu: karo görüntüsü. Önizleme (iki kademe yukarının karoları) + yüksek çözünürlüklü ekranda keskin görüntü (v219). */
 const RETINA = (window.devicePixelRatio || 1) >= 1.5;
+/* kaynak yazısı tek satıra sığsın diye kısa (dar ekranda haritanın üst satırını aşmaz) */
 const VK_ATF =
-  '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+  '<a href="https://openfreemap.org" target="_blank" rel="noopener">© OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
 /* CARTO: çizim harita açılamadığında (ve internet varken) gösterilen NET karo haritası (yüksek çözünürlüklü). İstemci anahtarıdır: karo adresinde açık gider.
    CARTO karoları servis çalışanı önbelleğine alınmaz ve çevrimdışı indirilmez; çevrimdışı yedek Esri karolarıdır. */
 const CARTO_ANAHTAR = 'cb1_5ro2_1_7e7aaa336f0ef6285a3c42c0';
 const cartoU = st => 'https://basemaps.cartocdn.com/' + st + '/{z}/{x}/{y}' + (RETINA ? '@2x' : '') + '.png?key=' + CARTO_ANAHTAR;
+/* zemin: karolar gelene dek haritanın arkasında görünen, o haritanın kendi renginde boş alan (tasarım rengi değil, harita verisidir) */
 const STIL = {
   haritaC: {
     K: [cartoU('rastertiles/voyager')],
@@ -85,3 +91,16 @@ try {
 let altKat = [],
   ilkKat = null;
 let ALTG = 'uydu';
+/* Tasarım rengini (CSS değişkeni) okur: tuvale çizilen güzergah ve doğruluk halkası CSS sınıfı alamaz, rengi buradan alır */
+const HRT_RENK = {};
+// Tasarım değişkeninin değerini (bir kez okuyup saklayarak) verir; okunamazsa yedek renk
+function hrtRenk(ad, yedek) {
+  if (!HRT_RENK[ad]) {
+    let v = '';
+    try {
+      v = getComputedStyle(document.documentElement).getPropertyValue(ad).trim();
+    } catch (_) {}
+    HRT_RENK[ad] = v || yedek;
+  }
+  return HRT_RENK[ad];
+}

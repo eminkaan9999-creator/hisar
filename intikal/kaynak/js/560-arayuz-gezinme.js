@@ -31,7 +31,7 @@ const MENU_AD = {
   bRadarYenile: 'Radar ve ışıkları yenile',
   bSurukle: 'Durak sürükle',
   bSes: 'Sesli uyarılar',
-  bYonT: 'Sesli yön tarifi',
+  bYonT: 'Güzergahta sesli yön tarifi',
   bSesSec: 'Ses seçimi',
   bProfil: 'Profilim',
   bIzl: 'Hesaplar ve izleyenler',
@@ -317,17 +317,8 @@ const sekmeIsaretle = () => {
 };
 document.addEventListener('pencere:acildi', sekmeIsaretle);
 document.addEventListener('pencere:kapandi', sekmeIsaretle);
-// Yer arama kutusu (mAra, mKat, mAraSon) Ara penceresinin içine alınır. Geçici köprü: yerler alanı bunları kendi penceresine
-// (250-ara.html, #araIc) yerleştirdiğinde .menu-yer-ara kaplığı kalkar ve bu iş kendiliğinden boşa düşer.
-const menuAraTasi = () => {
-  const t = document.querySelector('.menu-yer-ara'),
-    ic = $('araIc');
-  if (!t || !ic) return;
-  while (t.firstChild) ic.appendChild(t.firstChild);
-  t.remove();
-};
+// Ara sekmesi: arama kutusu (mAra, mKat, mAraSon) Ara penceresindedir (250-ara.html)
 const sekmeAra = () => {
-  menuAraTasi();
   document.querySelectorAll('.ov.open').forEach(ov => {
     if (ov.id !== 'ovAra' && !ov.hasAttribute('data-kalici')) pencereKapat(ov);
   });
@@ -373,8 +364,7 @@ $('altNav').addEventListener('click', e => {
   }
   // not: Bilgi notu sekmesinin (#bNot) işini sahibi (not alanı) bağlar
 });
-// Açılışta bir kez (730 · ilkDuzen): arama kutusunu yerine alır, sekme işaretini kurar. Birden çok çağrılabilir.
+// Açılışta bir kez (730 · ilkDuzen): sekme işaretini kurar. Birden çok çağrılabilir.
 function gezinmeKur() {
-  menuAraTasi();
   sekmeIsaretle();
 }

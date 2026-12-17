@@ -1,0 +1,16 @@
+{
+  "kaldirilan": {},
+  "degisen": {
+    "dzAraB": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "dzBuradaB": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "dzKaydet": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "dzPlanB": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "dzSurB": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "mKapatDz": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "plBitir": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "plGeriDz": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "plKapat": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "durMola": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "durTamam": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı."
+  }
+}

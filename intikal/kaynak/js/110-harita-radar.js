@@ -1,12 +1,10 @@
 // ---- Güzergahtaki trafik ışıkları ve radarlar (OpenStreetMap)  ----
 const OSM = { isik: [], radar: [], y: null, lyI: L.layerGroup(), lyR: L.layerGroup(), uyari: {} };
 OSM.lyR.addTo(map);
-const RADAR_IK = L.divIcon({
-  className: '',
-  iconSize: [0, 0],
-  html: '<div class="rdr"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="15" height="10" rx="2" fill="#fff" stroke="#c8141c" stroke-width="2"/><circle cx="10.5" cy="12" r="3" fill="#1b2333"/><path d="M18 10l4-2v8l-4-2z" fill="#c8141c"/></svg></div>'
-});
-const ISIK_IK = L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="tis"><i></i><i></i><i></i></div>' });
+/* radar ve trafik ışığı işaretleri: tasarım sisteminin simgeleri (uzak görünümde küçülür: .hrt-kucuk) */
+const RADAR_IK = L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="hrt-radar"><i>' + ik('radar-kamera') + '</i></div>' });
+const ISIK_IK = L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="hrt-isik"><i>' + ik('trafik-isigi') + '</i></div>' });
+// Güzergâhı Overpass sorgusu için ~90 km'lik parçalara böler
 function osmParcalar() {
   const P = [];
   let cur = [],
@@ -29,6 +27,7 @@ function osmParcalar() {
   if (cur.length > 1) P.push(cur);
   return P;
 }
+// Bir parça için radar ve trafik ışığı Overpass sorgusu
 function osmSorgu(pts) {
   const pl = pts.map(p => p[0].toFixed(4) + ',' + p[1].toFixed(4)).join(',');
   return (
@@ -44,6 +43,7 @@ const OSM_SUN = [
   'https://overpass.kumi.systems/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
 ];
+// Sorguyu sırayla Overpass sunucularına gönderir; ilk yanıt verenin sonucu döner (hepsi başarısızsa null)
 async function osmIstek(q) {
   for (const u of OSM_SUN) {
     try {
@@ -63,6 +63,7 @@ async function osmIstek(q) {
   }
   return null;
 }
+// Yedek yol: sunucu önbelleği boşsa radar ve ışıkları doğrudan Overpass'tan alır (7 gün saklanır)
 async function osmEski(zorla) {
   if (!ROUTE || !ROUTE.G || ROUTE.G.length < 2 || OSM.yukleniyor) return;
   if (ROUTE.src === 'düz') {
@@ -82,7 +83,7 @@ async function osmEski(zorla) {
     hep = [];
   let ok = 0;
   for (let i = 0; i < P.length; i++) {
-    OSM.durum = '📷 Radar ve ışıklar yükleniyor… %' + Math.round((i / P.length) * 100);
+    OSM.durum = 'Radar ve ışıklar yükleniyor… %' + Math.round((i / P.length) * 100);
     yolBilgiYaz();
     const e = await osmIstek(osmSorgu(P[i]));
     if (e) {
@@ -100,7 +101,7 @@ async function osmEski(zorla) {
   }
   OSM.yukleniyor = false;
   if (!ok) {
-    OSM.durum = '📷 Radar verisi alınamadı (menüden yenileyin)';
+    OSM.durum = 'Radar verisi alınamadı (menüden yenileyin)';
     yolBilgiYaz();
     return;
   }
@@ -111,9 +112,13 @@ async function osmEski(zorla) {
   osmIsle(hep);
   if (zorla) toast(OSM.radar.length + ' radar, ' + OSM.isik.length + ' trafik ışığı yüklendi');
 }
-// Işık ve radar: sunucudaki karo önbelleğinden (Overpass meşgulse sunucu kendisi tekrar dener)
-const KR = { v: store.get('it_karo1') || {}, n: -1, bek: 0, yuk: false };
+// Işık ve radar: sunucudaki karo önbelleğinden (Overpass meşgulse sunucu kendisi tekrar dener).
+// Sunucu bekleyen bölgeyi bitiremiyorsa yoklama 1 dk'dan 5 dk'ya uzar ve ilerleme olmadan en çok 10 kez denenir (R3-19);
+// telefonda yalnız geçerli güzergâhın bölgeleri saklanır (tek anahtar dolup bütün önbelleği silmesin).
+const KR = { v: store.get('it_karo1') || {}, n: -1, bek: 0, yuk: false, dene: 0, sonraT: 0 };
+// Bir konumun 0,1° bölge anahtarı
 const karoK = (a, o) => Math.floor(a * 10) + '_' + Math.floor(o * 10);
+// Güzergâhın geçtiği bölgelerin anahtarları (sırasıyla, tekrarsız)
 function karoListe() {
   const G = ROUTE.G,
     K = [],
@@ -136,9 +141,13 @@ function karoListe() {
   }
   return K;
 }
+// Güzergâhtaki radar ve ışıkları sunucunun bölge önbelleğinden alır, haritaya ve yol bilgisine işler
 async function karoGetir(zorla) {
   if (!ROUTE || !ROUTE.G || ROUTE.G.length < 2 || ROUTE.src === 'düz' || KR.yuk) return;
+  if (zorla) KR.dene = 0;
+  else if (Date.now() < KR.sonraT || KR.dene >= 10) return;
   KR.yuk = true;
+  let ilerledi = false;
   try {
     const K = karoListe(),
       eksik = K.filter(k => !KR.v[k]);
@@ -151,15 +160,22 @@ async function karoGetir(zorla) {
       });
       const j = await r.json();
       if (j && j.v) {
+        ilerledi = Object.keys(j.v).some(k => !KR.v[k]);
         Object.assign(KR.v, j.v);
         try {
-          store.set('it_karo1', KR.v);
+          const sak = {};
+          K.forEach(k => {
+            if (KR.v[k]) sak[k] = KR.v[k];
+          });
+          store.set('it_karo1', sak);
         } catch (_) {}
       }
       KR.bek = (j && j.bekleyen) || 0;
     }
     const haz = K.filter(k => KR.v[k]).length;
-    OSM.durum = haz < K.length ? '🚦 Işık/radar verisi: ' + haz + '/' + K.length + ' bölge hazır, kalanı sunucuda alınıyor' : '';
+    OSM.durum = haz < K.length ? 'Işık ve radar verisi: ' + haz + '/' + K.length + ' bölge hazır, kalanı sunucuda alınıyor' : '';
+    if (haz < K.length && !ilerledi) karoBekle();
+    else KR.dene = 0;
     const ham = [];
     K.forEach(k => (KR.v[k] || []).forEach(n => ham.push({ a: n[0], o: n[1], t: n[2], m: n[3] || '' })));
     if (haz && ham.length !== KR.n) {
@@ -172,22 +188,31 @@ async function karoGetir(zorla) {
       if (zorla && !haz) toast('Harita sunucuları meşgul; veri gelince kendiliğinden yüklenecek');
     }
   } catch (e) {
+    karoBekle();
     if (!OSM.ham) osmEski(false);
   } finally {
     KR.yuk = false;
   }
 }
+// İlerleme olmayan yoklamadan sonra bekleme: 1, 2, 4 dk, sonra 5 dk
+function karoBekle() {
+  KR.dene++;
+  KR.sonraT = Date.now() + Math.min(5 * 60000, 60000 * 2 ** (KR.dene - 1));
+}
+// Menüdeki "Radar ve ışıkları yenile" ve güzergâh değişimi buradan çağırır
 async function osmGetir(zorla) {
   karoGetir(zorla);
 }
 setInterval(() => {
   if (!document.hidden && ROUTE && ROUTE.G && ROUTE.G.length > 1 && (OSM.durum || KR.n < 0)) karoGetir(false);
 }, 60000);
+// Ham radar/ışık listesini saklar ve güzergâha göre yeniden yerleştirir
 function osmIsle(e) {
   OSM.ham = e;
   OSM.y = null;
   osmKonumla();
 }
+// Güzergâha 120 m'den yakın radar ve ışıkları güzergâh üzerindeki mesafeleriyle işaretler
 function osmKonumla() {
   if (!OSM.ham || OSM.y === yon) return;
   OSM.y = yon;
@@ -214,73 +239,66 @@ function osmKonumla() {
   osmZoom();
   render(false);
 }
+// Uzak görünümde (yakınlık < 10) ışıklar gizlenir, radarlar küçülür
 function osmZoom() {
   try {
     const z = map.getZoom();
     if (z >= 10) {
       if (!map.hasLayer(OSM.lyI)) OSM.lyI.addTo(map);
     } else if (map.hasLayer(OSM.lyI)) map.removeLayer(OSM.lyI);
-    map.getContainer().classList.toggle('rdrKucuk', z < 10);
+    sinifYaz(map.getContainer(), 'hrt-kucuk', z < 10);
   } catch (e) {}
 }
 map.on('zoomend', osmZoom);
+// Paneldeki yol bilgisi: sıradaki radar, 5 km içindeki ışıklar ve güzergâh üstündeki ilk yakıt / mola / yemek / hastane (dokununca ayrıntı)
 function yolBilgiYaz() {
   const el = $('yolBilgi');
   if (!el) return;
-  if (!OSM.ham) {
-    const t = OSM.durum ? '<span class="yb">' + esc(OSM.durum) + '</span>' : '';
-    if (el.dataset.h !== t) {
-      el.dataset.h = t;
-      el.innerHTML = t;
-    }
-    return;
+  const mesafe = m => (m < 1000 ? Math.max(0, Math.round(m / 10) * 10) + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km'),
+    not = OSM.durum ? '<p class="dipnot">' + esc(OSM.durum) + '</p>' : '';
+  /* çip yazısı: dar sütuna sığmazsa "…" ile kısalır; gizli ön ek ekran okuyucuya neyin yazıldığını söyler */
+  const yazi = (gizli, gorunen) =>
+    '<span class="hrt-yazi">' + (gizli ? '<span class="gorunmez">' + gizli + '</span>' : '') + gorunen + '</span>';
+  let t = '',
+    r = null;
+  if (OSM.ham) {
+    r = OSM.radar.find(x => x.d > prog - 30);
+    const n = OSM.isik.filter(x => x.d > prog - 20 && x.d < prog + 5000).length;
+    t += r
+      ? '<span class="cip' +
+        (r.d - prog < 1000 ? ' tehlike' : '') +
+        '">' +
+        ik('radar-kamera') +
+        yazi('Radar ', mesafe(r.d - prog) + (r.m ? ' · sınır ' + esc(r.m) : '')) +
+        '</span>'
+      : '<span class="cip">' + ik('radar-kamera') + yazi('', 'Kayıtlı radar yok') + '</span>';
+    t += '<span class="cip">' + ik('trafik-isigi') + yazi('Trafik ışığı: ', n ? n + ' ışık (5 km)' : 'Işık yok (5 km)') + '</span>';
+    try {
+      [
+        [['fuel'], 'yakit', 'Yakıt'],
+        [['services', 'rest_area'], 'kahve', 'Mola yeri'],
+        [['restaurant', 'fast_food', 'food_court'], 'lokanta', 'Yemek'],
+        [['hospital'], 'hastane', 'Hastane']
+      ].forEach(([tr, simge, tur]) => {
+        const p = poiSiradaki(tr);
+        if (p)
+          t +=
+            '<button type="button" class="cip" data-poi="' +
+            POI.L.indexOf(p) +
+            '" aria-label="' +
+            esc(tur + ': ' + (p.ad || '') + ' ' + mesafe(p.d - prog)) +
+            '">' +
+            ik(simge) +
+            yazi('', mesafe(p.d - prog) + (p.ad ? ' · ' + esc(p.ad.slice(0, 40)) : '')) +
+            '</button>';
+      });
+    } catch (_) {}
+    t = '<div class="cipler hrt-yol">' + t + '</div>';
   }
-  const r = OSM.radar.find(x => x.d > prog - 30),
-    ik = OSM.isik.filter(x => x.d > prog - 20 && x.d < prog + 5000).length;
-  let t = '';
-  if (r) {
-    const m = r.d - prog;
-    t +=
-      '<span class="yb r">📷 Radar ' +
-      (m < 1000 ? Math.max(0, Math.round(m / 10) * 10) + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km') +
-      (r.m ? ' · sınır ' + esc(r.m) : '') +
-      '</span>';
-  } else t += '<span class="yb">📷 İleride kayıtlı radar yok</span>';
-  t += '<span class="yb">🚦 ' + (ik ? ik + ' ışık (5 km içinde)' : '5 km içinde ışık yok') + '</span>';
-  try {
-    [
-      [['fuel'], '⛽'],
-      [['services', 'rest_area'], '🛣️'],
-      [['restaurant', 'fast_food', 'food_court'], '🍽️'],
-      [['hospital'], '🏥']
-    ].forEach(([tr, ik_]) => {
-      const p = poiSiradaki(tr);
-      if (p) {
-        const m = p.d - prog;
-        t +=
-          '<span class="yb poiYb" data-poi="' +
-          POI.L.indexOf(p) +
-          '">' +
-          ik_ +
-          ' ' +
-          (m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km') +
-          (p.ad ? ' · ' + esc(p.ad.slice(0, 18)) : '') +
-          '</span>';
-      }
-    });
-  } catch (_) {}
-  if (OSM.durum) t += '<span class="yb">' + esc(OSM.durum) + '</span>';
-
+  t += not;
   if (t !== el.dataset.h) {
     el.dataset.h = t;
     el.innerHTML = t;
-    el.querySelectorAll('.poiYb').forEach(
-      b =>
-        (b.onclick = () => {
-          const p = POI.L[+b.dataset.poi];
-          if (p) poiDetay(p);
-        })
-    );
   }
   if (r && watchId != null && !yolMola()) {
     const m = r.d - prog,
@@ -290,7 +308,7 @@ function yolBilgiYaz() {
       try {
         navigator.vibrate && navigator.vibrate([200, 100, 200]);
       } catch (e) {}
-      toast('📷 Radar ' + Math.round(m / 10) * 10 + ' m ileride' + (r.m ? ' · Hız sınırı ' + r.m : ''));
+      toast('Radar ' + Math.round(m / 10) * 10 + ' m ileride' + (r.m ? ' · hız sınırı ' + r.m : ''));
       soyle('Dikkat, radar ileride' + (r.m ? ', hız sınırı ' + r.m : ''));
       try {
         if (actx) {
@@ -306,7 +324,13 @@ function yolBilgiYaz() {
     }
   }
 }
-const TRF = { acik: false };
+/* yol bilgisindeki yer çiplerine tek dinleyici (her çizimde yeniden bağlanmaz) */
+$('yolBilgi').addEventListener('click', e => {
+  const b = e.target.closest('[data-poi]');
+  if (!b) return;
+  const p = POI.L[+b.dataset.poi];
+  if (p) poiDetay(p);
+});
 $('bRadarYenile').onclick = () => {
   toast('Radar ve ışıklar yenileniyor…');
   osmGetir(true);

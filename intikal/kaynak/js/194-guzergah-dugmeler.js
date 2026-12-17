@@ -1,16 +1,3 @@
-// ===== Planlar penceresi düğmeleri =====
-$('bPlan').onclick = plAc;
-$('plGeriDz').onclick = () => {
-  $('ovPlan').classList.remove('open');
-  PL.ak = null;
-  plTemizle();
-  dzAc();
-};
-$('plKapat').onclick = () => {
-  $('ovPlan').classList.remove('open');
-  if (!PL.ekle) {
-    PL.ak = null;
-    plTemizle();
-  }
-};
-$('plBitir').onclick = plHaritaBitir;
+// ===== Planlar penceresinin menü düğmesi =====
+// Pencerenin kendi düğmeleri (geri, kapat, Bitir) 140 ve 420'de; kapatma ortak [data-kapat] ile yapılır.
+$('bPlan').addEventListener('click', () => plAc());

@@ -424,7 +424,7 @@ function asGoreli(o) {
 }
 // Yer adını önce yerel kayıtlarda, sonra OpenStreetMap aramasında bulur
 async function asYerBul(q, ikinci) {
-  const L_ = yerYerel(q, { id: 'mAra' });
+  const L_ = yerYerel(q);
   if (L_ && L_.length) return { ad: L_[0].ad, ll: L_[0].ll };
   try {
     const r = await fetch(
@@ -905,7 +905,7 @@ async function asHatirlatSil(t) {
   const L = store.get('it_hatirlat') || [],
     i = L.findIndex(h => h && +h.t === t);
   if (i < 0) return asHatirlarCiz();
-  if (!(await onay('Hatırlatma silinsin mi?', (L[i].metin || 'Hatırlatma') + ' · saat ' + hm(t)))) return;
+  if (!(await onay('Hatırlatma silinsin mi?', (L[i].metin || 'Hatırlatma') + ' · saat ' + hm(t), { evet: 'Sil', tehlike: true }))) return;
   const Y = store.get('it_hatirlat') || [],
     j = Y.findIndex(h => h && +h.t === t);
   if (j >= 0) Y.splice(j, 1);

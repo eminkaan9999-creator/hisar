@@ -1,4 +1,5 @@
-// ---- Görsel katman: göstergeler, şerit saatleri, hava ikonları, geçiş efekti, 3B, gece görüşü ----
+// ---- Görsel katman: göstergeler, şerit saatleri, hava ikonları, geçiş efekti, gece görüşü ----
+// Gösterge sayısını eski değerden yeni değere 0,7 sn'de yumuşakça sayarak yazar (arka plandaysa doğrudan)
 function sayac(el, hedef, birim, ond) {
   if (!el) return;
   const eski = parseFloat(el.dataset.v);
@@ -17,9 +18,11 @@ function sayac(el, hedef, birim, ond) {
   };
   requestAnimationFrame(ad);
 }
+// Metreyi km gösterimine çevirir: 10 km'ye kadar bir ondalık
 function kmSay(m) {
   return m < 10000 ? [Math.round(m / 100) / 10, 1] : [Math.round(m / 1000), 0];
 }
+// t0'dan bu yana verilen molaların toplam süresi (ms)
 function molaSuresi(t0, now) {
   let m = 0;
   EV.forEach(e => {
@@ -29,6 +32,7 @@ function molaSuresi(t0, now) {
   });
   return m;
 }
+// Varış tahmininde kullanılan ortalama hız (m/sn): intikalin geneli ve son 8 dakika harmanlanır, 18–25 m/sn arasında tutulur
 function ortHiz() {
   const now = Date.now();
   const ev0 = EV.find(e => e.k === 0 && e.t === 'gec');
@@ -56,6 +60,7 @@ function ortHiz() {
 }
 // Gerçek iz (geçilen yol) ve gerçek kalan yol çizgisi
 const TR = { y: null, l: [] };
+// İz noktalarını zamana göre sıralar; birbirine çok yakın ya da kısa aralıklı noktaları ayıklar
 function izDuzenle(L_) {
   const A = L_.filter(p => p && isFinite(p[0]) && isFinite(p[1])).sort((a, b) => (a[2] || 0) - (b[2] || 0)),
     O = [];
@@ -67,11 +72,13 @@ function izDuzenle(L_) {
   }
   return O;
 }
+// Bu yönün kayıtlı izini (bir kez) belleğe alır
 function izYukle() {
   if (TR.y === yon) return;
   TR.y = yon;
   TR.l = izDuzenle(store.get('it_iz_' + yon) || []);
 }
+// Başka telefondan gelen iz noktalarını kendi izine katar ve saklar
 function izBirlestir(P) {
   izYukle();
   TR.l = izDuzenle(TR.l.concat(P.map(p => [+(+p[0]).toFixed(5), +(+p[1]).toFixed(5), p[2]])));
@@ -79,6 +86,7 @@ function izBirlestir(P) {
   store.set('it_iz_' + yon, TR.l);
   RC.cizgi = '';
 }
+// Yeni konumu ize ekler (150 m'den yakınsa eklemez; her 5 noktada bir saklar)
 function izEkle(ll) {
   if (!ll || !isFinite(ll[0])) return;
   izYukle();
@@ -126,6 +134,7 @@ function izdenGecis() {
     break;
   }
 }
+// Geçilen yol (gerçek iz) ve kalan yol (canlı yol tarifi ya da güzergâh) çizgilerinin noktaları
 function cizgiler(i, here) {
   izYukle();
   const bp = lastFix && !offRoute ? lastFix : here;
@@ -149,11 +158,16 @@ function cizgiler(i, here) {
   return [pa, re];
 }
 // Canlı kalan yol: bulunulan konumdan varış noktasına gerçek karayolu mesafesi (Google ile aynı mantık)
-const KC = { d: null, dur: null, p0: 0, t: 0, yuk: false };
+// Başarısızlıkta 1 dk'dan başlayıp 10 dk'ya kadar uzayan bekleme (R3-19: hata hâlinde 20 sn'de bir yeniden istenmez)
+const KC = { d: null, dur: null, p0: 0, t: 0, yuk: false, dene: 0, sonraT: 0 };
+// Kalan yolu ve süreyi yol tarifi sunucusundan alır (3 dk'da bir; hata olursa geri çekilerek)
 async function kalanCanliGetir() {
   if (KC.yuk || !lastFix || !R.length) return;
-  if (Date.now() - KC.t < 180000) return;
+  if (Date.now() - KC.t < 180000 || Date.now() < KC.sonraT || navigator.onLine === false) return;
   KC.yuk = true;
+  let ok = false;
+  const ac = new AbortController(),
+    zs = setTimeout(() => ac.abort(), 15000);
   try {
     const b = R[R.length - 1];
     let ara = '';
@@ -173,10 +187,12 @@ async function kalanCanliGetir() {
         b[1] +
         ',' +
         b[0] +
-        '?overview=simplified&geometries=geojson'
+        '?overview=simplified&geometries=geojson',
+      { signal: ac.signal }
     );
-    const j = await r.json();
+    const j = r.ok ? await r.json() : {};
     if (j.routes && j.routes[0]) {
+      ok = true;
       KC.d = j.routes[0].distance;
       KC.dur = j.routes[0].duration;
       try {
@@ -190,17 +206,25 @@ async function kalanCanliGetir() {
       if (watchId != null) yayinla(true);
     }
   } catch (e) {}
+  clearTimeout(zs);
+  if (ok) KC.dene = 0;
+  else {
+    KC.dene = Math.min(KC.dene + 1, 5);
+    KC.sonraT = Date.now() + Math.min(10 * 60000, 60000 * 2 ** (KC.dene - 1));
+  }
   KC.yuk = false;
 }
 setInterval(() => {
   if ((watchId != null || CS.izle) && !document.hidden) kalanCanliGetir();
 }, 20000);
+// Kalan yol (m): uzaktan izlerken yayıncının bildirdiği, yoksa canlı yol tarifi, o da yoksa güzergâh
 function kalanYol(total) {
   if (watchId == null && CS.izle && CS.uzakKK && Date.now() - CS.uzakKK.t < 30 * 60000)
     return Math.max(0, CS.uzakKK.d - (prog - CS.uzakKK.p));
   if (KC.d != null && Date.now() - KC.t < 20 * 60000) return Math.max(0, KC.d - (prog - KC.p0));
   return Math.max(0, total - prog);
 }
+// k noktasına tahmini varış zamanı (düzeltilmiş)
 function eta(k) {
   if (watchId == null && CS.izle && CS.uzakKK && CS.uzakKK.va && k === last() && Date.now() - CS.uzakKK.t < 30 * 60000) return CS.uzakKK.va;
   const h = etaHam(k);
@@ -210,6 +234,7 @@ function eta(k) {
     return h;
   }
 }
+// k noktasına ham varış tahmini: canlı yol tarifinin süresi ya da ortalama hız
 function etaHam(k) {
   const total = CUM[CUM.length - 1],
     kal = Math.max(1, total - prog),
@@ -221,17 +246,32 @@ function etaHam(k) {
   }
   return Date.now() + (hedef / ortHiz()) * 1000;
 }
+// Paneldeki göstergeler (sıradaki nokta, kalan yol, hız), varış saati, yaklaşma uyarısı ve şerit saatleri
 function gostergeYaz(n, bitti, total) {
+  const kb = $('kBacak'),
+    genislik = w => {
+      if (kb._w !== w) {
+        kb._w = w;
+        kb.style.width = w;
+      }
+    },
+    ibre = t => {
+      const e = $('kIbre');
+      if (e && e._t !== t) {
+        e._t = t;
+        e.style.transform = t;
+      }
+    };
   if (n >= 0 && !bitti && watchId != null && KC.d != null && Date.now() - KC.t < 20 * 60000) {
     const total_ = CUM[CUM.length - 1],
       planKal = total_ - WPD[n];
     if (kalanYol(total_) < planKal - 5000) {
       $('kSonraki').textContent = 'Geride kaldı';
       $('kSonraki').dataset.v = '';
-      $('kBacak').style.width = '100%';
+      genislik('100%');
       if (!CS.gerideUy || CS.gerideUy !== n) {
         CS.gerideUy = n;
-        toast('⚠️ ' + ad(n) + " noktası güzergah dışında kaldı. Geçildi'ye basın ya da noktayı yola taşıyın.");
+        toast(ad(n) + " noktası güzergâh dışında kaldı. Geçildi'ye basın ya da noktayı yola taşıyın.");
         soyle(ad(n) + ' kontrol noktası geride kaldı. Geçildi düğmesine basın.', 'geride' + n, 60);
       }
       n = -2;
@@ -249,11 +289,11 @@ function gostergeYaz(n, bitti, total) {
     sayac($('kSonraki'), v, ' km', o);
     const p0 = WPD[n - 1] || 0,
       bl = WPD[n] - p0;
-    $('kBacak').style.width = (bl > 0 ? Math.min(100, Math.max(0, ((prog - p0) / bl) * 100)) : 0).toFixed(1) + '%';
+    genislik((bl > 0 ? Math.min(100, Math.max(0, ((prog - p0) / bl) * 100)) : 0).toFixed(1) + '%');
   } else if (n !== -2) {
-    $('kSonraki').textContent = bitti ? '✓ Varıldı' : '–';
+    $('kSonraki').textContent = bitti ? 'Varıldı' : '–';
     $('kSonraki').dataset.v = '';
-    $('kBacak').style.width = '100%';
+    genislik('100%');
   }
   {
     const [v, o] = kmSay(kalanYol(total));
@@ -265,12 +305,12 @@ function gostergeYaz(n, bitti, total) {
     sayac($('kHiz'), kh, ' km/sa', 0);
     const r = Math.min(1, kh / 120);
     $('kHizYay').setAttribute('stroke-dasharray', (r * 100).toFixed(1) + ' 100');
-    $('kIbre').style.transform = 'rotate(' + (-90 + r * 180).toFixed(1) + 'deg)';
+    ibre('rotate(' + (-90 + r * 180).toFixed(1) + 'deg)');
   } else {
     $('kHiz').textContent = '–';
     $('kHiz').dataset.v = '';
     $('kHizYay').setAttribute('stroke-dasharray', '0 100');
-    $('kIbre').style.transform = 'rotate(-90deg)';
+    ibre('rotate(-90deg)');
   }
   if (!bitti && prog > 0 && !offRoute && !yolMola()) {
     $('alt').textContent +=
@@ -299,70 +339,93 @@ function gostergeYaz(n, bitti, total) {
   }
   hatYaz(total);
 }
+// Şerit genişliği gözlemciden okunur: her çizimde düzen hesaplatılmaz (zorunlu yerleşim yok)
+const HAT = { w: 0, son: 0 };
+try {
+  new ResizeObserver(e => {
+    const w = Math.round(e[0].contentRect.width);
+    if (w && w !== HAT.w) {
+      HAT.w = w;
+      RC.saat = '';
+      RC.hava = '';
+      if (HAT.son) hatYaz(HAT.son);
+    }
+  }).observe($('hat'));
+} catch (_) {}
+// Güzergâh şeridinin saatleri: geçilenlerin geçiş saati, bulunulan nokta ve sonrakilerin tahmini varışı; konum --x oranıyla (CSS)
 function hatYaz(total) {
-  const W = $('hat').clientWidth - 44;
+  HAT.son = total;
+  if (!HAT.w) HAT.w = $('hat').clientWidth;
+  const W = HAT.w - 44;
   if (W <= 0 || !total) return;
   const px = k => 22 + (W * WPD[k]) / total;
-  // saatler: geçilenlerden son ikisi, sıradaki ve sonrakiler için tahmini
-  let h = '',
-    son = -99;
-  const lst = [];
-  ORD.forEach((pi, k) => lst.push(k));
-  lst.forEach(k => {
+  const S = [];
+  let son = -99;
+  ORD.forEach((pi, k) => {
     const s = st(k);
     let t = '',
-      c = 't';
+      c = '';
     if (gecilen.has(k)) {
       t = noktaSaati(k);
       c = 'g';
     } else if (s === 'bur') {
       t = 'şimdi';
       c = 'v';
-    } else if (prog > 0 || watchId != null || CS.izle) {
-      t = '~' + hm(eta(k));
-    }
+    } else if (prog > 0 || watchId != null || CS.izle) t = '~' + hm(eta(k));
     if (!t) return;
     const x = px(k);
     if (x - son < 34 && k !== last()) return;
-    if (k === last() && x - son < 34) h = h.replace(/<span[^>]*>[^<]*<\/span>$/, '');
+    if (k === last() && x - son < 34) S.pop();
     son = x;
-    h += '<span class="' + c + '" style="left:' + x.toFixed(0) + 'px">' + esc(t) + '</span>';
+    S.push([(x - 22) / W, c, t]);
   });
-  if (h !== RC.saat) {
-    RC.saat = h;
-    $('hatSaat').innerHTML = h;
+  const anah = S.map(a => a[0].toFixed(4) + a[1] + a[2]).join('|');
+  if (anah !== RC.saat) {
+    RC.saat = anah;
+    $('hatSaat').replaceChildren(
+      ...S.map(([o, c, t]) => {
+        const e = document.createElement('span');
+        e.className = 'hrt-saat' + (c ? ' ' + c : '');
+        e.style.setProperty('--x', o.toFixed(4));
+        e.textContent = t;
+        return e;
+      })
+    );
   }
-  if (HAVAN) {
-    let g = '',
-      sn = -99;
+  /* şeritte hava: kutu gizliyken (tasarımda kapalı) hesaplanmaz */
+  const hh = $('hatHava');
+  if (HAVAN && hh && !hh.hidden) {
+    const H = [];
+    let sn = -99;
     ORD.forEach((pi, k) => {
       const w = HAVAN.l[pi];
       if (!w) return;
       const x = px(k);
       if (x - sn < 34) return;
       sn = x;
-      g += '<span style="left:' + x.toFixed(0) + 'px">' + havaIkon(w.c) + ' ' + Math.round(w.t) + '°</span>';
+      H.push([(x - 22) / W, havaSimge(w), Math.round(w.t) + '°']); /* simge adı: 240 havaSimge (kod w.c) */
     });
-    if (g !== RC.hava) {
-      RC.hava = g;
-      $('hatHava').innerHTML = g;
+    const ah = H.map(a => a[0].toFixed(4) + a[1] + a[2]).join('|');
+    if (ah !== RC.hava) {
+      RC.hava = ah;
+      hh.replaceChildren(
+        ...H.map(([o, s, t]) => {
+          const e = document.createElement('span');
+          e.className = 'hrt-saat';
+          e.style.setProperty('--x', o.toFixed(4));
+          e.innerHTML = (s ? ik(s) : '') + esc(t);
+          return e;
+        })
+      );
     }
   }
 }
-function havaIkon(c) {
-  if (c == null) return '';
-  if (c === 0) return '☀️';
-  if (c <= 2) return '🌤️';
-  if (c === 3) return '☁️';
-  if (c === 45 || c === 48) return '🌫️';
-  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return '❄️';
-  if (c >= 95) return '⛈️';
-  if (c >= 51) return '🌧️';
-  return '☁️';
-}
 let HAVAN = null;
+// Güzergâh noktalarının anlık havası (şeritte gösterilir; şerit havası gizliyken istenmez)
 async function havaNoktalar() {
   if (!PTS || !PTS.length) return;
+  const hh = $('hatHava');
+  if (!hh || hh.hidden) return;
   try {
     const u =
       'https://api.open-meteo.com/v1/forecast?latitude=' +
@@ -380,12 +443,13 @@ async function havaNoktalar() {
 setTimeout(havaNoktalar, 2500);
 setInterval(havaNoktalar, 30 * 60000);
 const GSK = { l: [], t: 0 };
+// Nokta geçilince ekranda kısa kart, titreşim, ses ve (birden çok geçiş birikirse tek) sesli duyuru
 function gecisEfekt(k) {
   const a = $('gecAnim');
-  $('gecYazi').textContent = kod(k) + ' ' + ad(k) + ' geçildi';
+  yaz($('gecYazi'), kod(k) + ' ' + ad(k) + ' geçildi');
+  /* canlandırma iki kare sonra yeniden başlatılır (zorunlu yerleşim okuması yok) */
   a.classList.remove('on');
-  void a.offsetWidth;
-  a.classList.add('on');
+  requestAnimationFrame(() => requestAnimationFrame(() => a.classList.add('on')));
   try {
     navigator.vibrate && navigator.vibrate([60, 40, 60, 40, 160]);
   } catch (e) {}
@@ -413,14 +477,12 @@ function gecisEfekt(k) {
   clearTimeout(CS.gecT);
   CS.gecT = setTimeout(() => a.classList.remove('on'), 2500);
 }
-// 3B
+// Eski 3B görünümünün kalıntısı: açık kalmış kayıt bir kez kapatılır
 try {
-  store.set('it_3b', 0);
-  $('mapw').classList.remove('uc');
-  map.dragging.enable();
-  map.touchZoom.enable();
+  if (store.get('it_3b')) store.set('it_3b', 0);
 } catch (e) {}
-// 8 gece görüşü
+// ---- Gece görüşü: haritayı değiştirmez, yalnız karartır (body.gg; bkz. 40-harita.css) ----
+// Güneşin ufka göre yüksekliği (derece) — gece görüşünün "otomatik" kipi için
 function gunesAcisi(lat, lng, t) {
   const d = new Date(t),
     gun = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5,
@@ -433,9 +495,10 @@ function gunesAcisi(lat, lng, t) {
     la = (lat * Math.PI) / 180;
   return (Math.asin(Math.sin(la) * Math.sin(dek) + Math.cos(la) * Math.cos(dek) * Math.cos(ha)) * 180) / Math.PI;
 }
+// Gece görüşü kipini uygular: açık / kapalı / otomatik (güneş ufkun 3° altındaysa); menüde durumu yazar
 function ggUygula() {
   const m = store.get('it_gg') || 'oto';
-  $('bGG').lastChild.textContent = 'Gece görüşü: ' + (m === 'oto' ? 'Otomatik' : m === 'acik' ? 'Açık' : 'Kapalı');
+  menuDurum('bGG', m === 'oto' ? 'Otomatik' : m === 'acik' ? 'Açık' : 'Kapalı', m === 'acik' ? 'olumlu' : '');
   let gece = false;
   if (m === 'acik') gece = true;
   else if (m === 'oto' && R.length) {

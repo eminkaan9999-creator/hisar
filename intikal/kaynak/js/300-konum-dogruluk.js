@@ -1,4 +1,5 @@
 // ===== Konum doğruluğu: kendi GPS'inden en iyi fix, kaba konum uyarısı =====
+// Kendi GPS'inden en iyi konumu toplar: 25 m'den iyisi gelince ya da süre dolunca döner (yoksa son GPS kipi konumu)
 function benimKonum(sure) {
   sure = sure || 10000;
   return new Promise(res => {
@@ -30,34 +31,48 @@ function benimKonum(sure) {
     setTimeout(son, sure);
   });
 }
+// Kaba konumun nedenini ve çözümünü anlatan pencere (GPS durumu ya da "Neden?" düğmesinden)
 function kabaKonumYardim() {
-  let o = $('ovKaba');
-  if (!o) {
-    o = document.createElement('div');
-    o.className = 'ov';
-    o.id = 'ovKaba';
-    document.body.append(o);
-  }
-  o.innerHTML =
-    '<div class="sheet menu"><div class="mbas"><h2>📍 Konum yaklaşık geliyor</h2><button class="mx" aria-label="Kapat" onclick="this.closest(\'.ov\').classList.remove(\'open\')">✕</button></div>' +
-    '<p class="hzAc">Telefon şu an konumu <b>±' +
-    ((GM.dog || 0) >= 1000 ? (GM.dog / 1000).toFixed(1) + ' km' : (GM.dog || 0) + ' m') +
-    '</b> hatayla veriyor. Kesin Konum açıksa bunun en sık sebebi <b>GPS sinyalinin alınamaması</b>dır: bina içinde, araç içinde ya da kapalı alanda telefon konumu baz istasyonundan tahmin eder.</p><ol class="kbAd"><li><b>Açık alana çıkın</b> ya da cama yaklaşın; 1–2 dakika içinde düzelir</li><li><b>Wi‑Fi</b>\'ı açık tutun (bağlanmasanız da konumu iyileştirir)</li><li>Olmazsa <b>Uçak Modu</b>\'nu açıp kapatın</li></ol><p class="hzAc">Hâlâ düzelmiyorsa Kesin Konum ayarını kontrol edin:</p>' +
-    "<ol class=\"kbAd\"><li><b>Ayarlar</b> uygulamasını açın</li><li><b>Gizlilik ve Güvenlik</b> → <b>Konum Servisleri</b></li><li>Listede <b>Safari Web Siteleri</b>'ne girin (ana ekrandaki HİSAR buradan konum alır)</li><li><b>Uygulamayı Kullanırken</b> seçili olsun ve <b>Kesin Konum</b>'u açın</li><li>HİSAR'ı kapatıp yeniden açın</li></ol>" +
-    '<p class="hzAc">Kapalı alanda ya da bina içindeyseniz açık alana çıkınca konum birkaç saniyede düzelir.</p></div>';
-  document.querySelectorAll('.ov.open').forEach(x => x.classList.remove('open'));
-  o.classList.add('open');
+  const d = GM.dog || 0,
+    hata = d >= 1000 ? (d / 1000).toFixed(1) + ' km' : d + ' m',
+    /* ayar adımları telefonun kendi ayar adlarıyla: iPhone'da "Kesin Konum" (Safari), Android'de "Tam konum" (tarayıcının izni) */
+    kesin = KUR_IOS ? 'Kesin Konum' : 'Tam konum',
+    ayar = KUR_IOS
+      ? "<ol class=\"adimlar\"><li><b>Ayarlar</b> uygulamasını açın.</li><li><b>Gizlilik ve Güvenlik</b> &gt; <b>Konum Servisleri</b>'ne girin.</li><li>Listede <b>Safari Web Siteleri</b>'ne girin (ana ekrandaki HİSAR konumu buradan alır).</li><li><b>Uygulamayı Kullanırken</b> seçili olsun ve <b>Kesin Konum</b>'u açın.</li><li>HİSAR'ı kapatıp yeniden açın.</li></ol>"
+      : "<ol class=\"adimlar\"><li><b>Ayarlar</b> uygulamasını açın ve <b>Konum</b>'a girin.</li><li><b>Konum hizmetleri</b> içinde <b>Google Konum Doğruluğu</b> açık olsun.</li><li><b>Uygulama konum izinleri</b>'nde HİSAR'ı açan tarayıcıyı (çoğunlukla <b>Chrome</b>) seçin.</li><li><b>Yalnızca uygulama kullanılırken izin ver</b> seçili olsun ve <b>Tam konumu kullan</b>'ı açın.</li><li>HİSAR'ı kapatıp yeniden açın.</li></ol>";
+  pencereKur('ovKaba', {
+    tur: 'alt',
+    baslik: 'Konum yaklaşık geliyor',
+    govde:
+      '<div class="yigin">' +
+      '<p class="aciklama">Telefon şu an konumu <b>±' +
+      esc(hata) +
+      '</b> hatayla veriyor. ' +
+      kesin +
+      ' açıksa bunun en sık nedeni <b>GPS sinyalinin alınamamasıdır</b>: bina içinde, araç içinde ya da kapalı alanda telefon konumu baz istasyonundan tahmin eder.</p>' +
+      '<h3 class="bolum-bas">Önce bunları deneyin</h3>' +
+      '<ol class="adimlar"><li><b>Açık alana çıkın</b> ya da cama yaklaşın; 1–2 dakika içinde düzelir.</li><li><b>Wi-Fi</b>\'ı açık tutun (bağlanmasanız da konumu iyileştirir).</li><li>Olmazsa <b>Uçak Modu</b>\'nu açıp kapatın.</li></ol>' +
+      '<h3 class="bolum-bas">Hâlâ düzelmiyorsa: ' +
+      kesin +
+      '</h3>' +
+      ayar +
+      '<p class="dipnot">Kapalı alanda ya da bina içindeyseniz açık alana çıkınca konum birkaç saniyede düzelir.</p>' +
+      '</div>'
+  });
+  pencereAc('ovKaba');
 }
+// Doğruluk dairesi (40 m'den kabaysa) ve 40 sn'den uzun süren kaba konumda harita üstünde uyarı şeridi
 function dogrulukGoster(ll, d) {
   try {
     if (d > 40) {
       if (!GM.c) {
+        const renk = hrtRenk('--mavi', '#7db3ea');
         GM.c = L.circle(ll, {
           radius: d,
-          color: '#3c9cf0',
+          color: renk,
           weight: 1,
           opacity: 0.5,
-          fillColor: '#3c9cf0',
+          fillColor: renk,
           fillOpacity: 0.08,
           interactive: false
         }).addTo(map);
@@ -70,29 +85,37 @@ function dogrulukGoster(ll, d) {
       GM.c = null;
     }
   } catch (_) {}
-  let b = $('kabaBant');
   const kaba = d >= 800;
   if (kaba) {
     if (!GM.kabaT) GM.kabaT = Date.now();
   } else GM.kabaT = 0;
+  let b = $('kabaBant');
   // kısa süreli kaba konum (GPS kilitlenirken) uyarı göstermez; 40 sn sürerse ve kullanıcı kapatmadıysa gösterir
   if (kaba && Date.now() - GM.kabaT > 40000 && !sessionStorage.getItem('it_kabaKapat')) {
-    if (!b) {
-      b = document.createElement('div');
-      b.id = 'kabaBant';
-      document.body.append(b);
-    }
-    b.innerHTML =
-      '<span>📡 GPS zayıf · konum ±' +
-      (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : d + ' m') +
-      '</span><button id="kbNe">Neden?</button><button id="kbX" aria-label="Kapat">✕</button>';
-    b.hidden = false;
-    $('kbNe').onclick = kabaKonumYardim;
-    $('kbX').onclick = () => {
-      try {
-        sessionStorage.setItem('it_kabaKapat', '1');
-      } catch (_) {}
-      b.hidden = true;
-    };
-  } else if (b) b.hidden = true;
+    if (!b) b = kabaBantKur();
+    yaz(b.querySelector('.hrt-kaba-yazi'), 'GPS zayıf · konum ±' + (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : d + ' m'));
+    gizle(b, false);
+  } else gizle(b, true);
+}
+// Kaba konum şeridini harita üstü yuvasına bir kez kurar
+function kabaBantKur() {
+  const b = document.createElement('div');
+  b.id = 'kabaBant';
+  b.className = 'serit uyari hrt-kaba';
+  b.setAttribute('role', 'status');
+  b.hidden = true;
+  b.innerHTML =
+    ik('sinyal-dusuk') +
+    '<span class="hrt-kaba-yazi"></span><button type="button" class="dugme kucuk" id="kbNe">Neden?</button><button type="button" class="dugme-ik" id="kbX" aria-label="Uyarıyı kapat">' +
+    ik('kapat') +
+    '</button>';
+  ($('anaYuvaUst') || document.body).append(b);
+  $('kbNe').onclick = kabaKonumYardim;
+  $('kbX').onclick = () => {
+    try {
+      sessionStorage.setItem('it_kabaKapat', '1');
+    } catch (_) {}
+    gizle(b, true);
+  };
+  return b;
 }

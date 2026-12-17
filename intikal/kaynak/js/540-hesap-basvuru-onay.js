@@ -476,15 +476,23 @@ async function hsKararVer(c, k, dugme) {
   if (!x || !h || !h.c || hsKararVer.surer) return;
   const ad = adDuzelt(x.ad),
     soru = {
-      onayli: ['Başvuru onaylansın mı?', ad + ' uygulamayı kullanabilir: konvoyun mesajlarını, konumlarını ve intikal bilgilerini görür.'],
-      yetkiVer: ['Onay yetkisi verilsin mi?', ad + ' yeni başvuruları onaylayıp reddedebilir.'],
+      onayli: [
+        'Başvuru onaylansın mı?',
+        ad + ' uygulamayı kullanabilir: konvoyun mesajlarını, konumlarını ve intikal bilgilerini görür.',
+        { evet: 'Onayla' }
+      ],
+      yetkiVer: ['Onay yetkisi verilsin mi?', ad + ' yeni başvuruları onaylayıp reddedebilir.', { evet: 'Yetki ver' }],
       red:
         x.onay === 'bekliyor'
-          ? ['Başvuru reddedilsin mi?', ad + ' uygulamayı kullanamaz. Kararı sonra Reddedilenler listesinden değiştirebilirsiniz.']
-          : ['Onay kaldırılsın mı?', ad + ' uygulamayı kullanamaz ve açık oturumları kapanır.'],
-      sil: ['Hesap silinsin mi?', ad + ' hesabı kalıcı olarak silinir. Bu işlem geri alınamaz.']
+          ? [
+              'Başvuru reddedilsin mi?',
+              ad + ' uygulamayı kullanamaz. Kararı sonra Reddedilenler listesinden değiştirebilirsiniz.',
+              { evet: 'Reddet', tehlike: true }
+            ]
+          : ['Onay kaldırılsın mı?', ad + ' uygulamayı kullanamaz ve açık oturumları kapanır.', { evet: 'Onayı kaldır', tehlike: true }],
+      sil: ['Hesap silinsin mi?', ad + ' hesabı kalıcı olarak silinir. Bu işlem geri alınamaz.', { evet: 'Hesabı sil', tehlike: true }]
     }[k];
-  if (soru && !(await onay(soru[0], soru[1]))) return;
+  if (soru && !(await onay(soru[0], soru[1], soru[2]))) return;
   if (!hesapAyni(h.c)) return;
   hsKararVer.surer = 1;
   hsDugmeBekle(dugme, true);

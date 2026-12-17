@@ -1,10 +1,42 @@
-// ---- güzergah eşitleme: konvoy ve komutanlar aynı güzergahı kullanır ----
+// ===== Güzergah eşitleme: konvoy ve komutanlar aynı güzergahı kullanır =====
+// Sunucudaki satır (ek 'g') şifreli { pv, pts, n } taşır: pv güzergah sürümü, pts noktalar, n bilgi notu. Biçim v220 ile aynıdır.
+// Sürüm (R3-07): yerel değişiklik max(şimdi, şimdiki + 1, görülen en büyük + 1) alır; telefon saati geride olsa da değişiklik
+// eskisinin önüne geçer. Sunucudaki eski kayıt kendiliğinden ezilmez: yalnız bu telefonda yapılıp gönderilemeyen değişiklik
+// (GZ.bekle, it_gzBekle) yeniden gönderilir. Gelen kayıt uygulanmadan önce doğrulanır (R3b-09); bozuk kayıt güzergaha dokunmaz.
+// GZ.bekleyen: takip sürerken gelen başka intikalin sürümü (R2-04; takip durunca yüklenir).
 const GZ_EK = typeof DENEME !== 'undefined' && DENEME ? 'dng' : 'g';
-async function gzGonder() {
+const GZ = {
+  gorulen: 0,
+  bekle: +store.get('it_gzBekle') || 0,
+  bekleyen: 0,
+  uyarilan: 0,
+  bozukUyari: 0,
+  okuyor: null,
+  sonraki: null,
+  okunduT: 0,
+  yenidenT: 0
+};
+
+// Yerel değişikliğin sürümü: telefon saati, şimdiki sürüm ve görülen en büyük sürümden büyük
+function gzSurum() {
+  return Math.max(Date.now(), (+(CFG && CFG.pv) || 0) + 1, GZ.gorulen + 1);
+}
+// Gönderilemeyen yerel değişiklik işaretini yazar (0: yok)
+function gzBekleYaz(pv) {
+  GZ.bekle = pv || 0;
+  if (GZ.bekle) store.set('it_gzBekle', GZ.bekle);
+  else store.del('it_gzBekle');
+}
+// Bu telefondaki güncel güzergah henüz sunucuya yazılamadı mı
+function gzBekliyor() {
+  return !!GZ.bekle && !!CFG && GZ.bekle === CFG.pv;
+}
+// Güzergahı ve notu (o verilirse o kaydı) sunucuya yazar; true: yazıldı
+async function gzGonder(o) {
   try {
     const k = await pushKimlik();
     if (!k) return false;
-    const veri = await sifrele({ pv: CFG.pv, pts: PTS, n: CFG.n || null });
+    const veri = await sifrele(o || { pv: CFG.pv, pts: PTS, n: CFG.n || null });
     const r = await fetch(SB + '/functions/v1/konum', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
@@ -15,8 +47,219 @@ async function gzGonder() {
     return false;
   }
 }
-/* 1: sunucuya ulaşıldı (gerekiyorsa güzergâh / not bilgileri alındı) · 0: ulaşılamadı */
-async function gzOku() {
+// Bu telefonda yapılan değişikliği gönderir; gönderilemezse bekleyen olarak işaretlenir (bağlantı gelince yeniden denenir).
+// true: gönderildi · false: gönderilemedi · null: paylaşımsız kurulum (gönderilecek yer yok)
+async function gzYay() {
+  const pv = CFG.pv;
+  if (!(CFG && CFG.c)) {
+    gzBekleYaz(0);
+    return null;
+  }
+  gzBekleYaz(pv);
+  GZ.yenidenT = Date.now();
+  const ok = await gzGonder();
+  if (ok && GZ.bekle === pv) gzBekleYaz(0);
+  return ok;
+}
+// Bekleyen değişikliği yeniden gönderir (en çok 30 sn'de bir)
+function gzYenidenGonder() {
+  if (!gzBekliyor() || Date.now() - GZ.yenidenT < 30000) return;
+  gzYay();
+}
+
+// ---- Gelen kaydın doğrulanması (R3b-09) ----
+// Metin alanı: yazı (en çok n karakter), sayı ya da boş (kurulum denetimiyle aynı kural)
+function gzDeger(v, n) {
+  return v == null || typeof v === 'number' || (typeof v === 'string' && v.length <= n);
+}
+// Koordinat: sayı (ya da sayı yazısı), sınır içinde
+function gzSayi(v, sinir) {
+  return v !== '' && v != null && (typeof v === 'number' || typeof v === 'string') && Number.isFinite(+v) && Math.abs(+v) <= sinir;
+}
+// Güzergah noktası biçime uyuyor mu: [gidişKodu, dönüşKodu, ad, açıklama, enlem, boylam, mola]
+function gzNoktaGecerli(p) {
+  return (
+    Array.isArray(p) &&
+    p.length >= 6 &&
+    p.length <= 8 &&
+    gzDeger(p[0], 40) &&
+    gzDeger(p[1], 40) &&
+    gzDeger(p[2], 160) &&
+    gzDeger(p[3], 400) &&
+    gzSayi(p[4], 90) &&
+    gzSayi(p[5], 180) &&
+    (p[6] == null || typeof p[6] === 'number' || typeof p[6] === 'boolean')
+  );
+}
+// Noktayı uygulamanın beklediği türlere çevirir (yazılar yazı, koordinatlar sayı)
+function gzNoktaTemiz(p) {
+  const y = v => (v == null ? '' : String(v));
+  return [y(p[0]), y(p[1]), y(p[2]), y(p[3]), +p[4], +p[5], p[6] == null ? 0 : p[6]];
+}
+// Bilgi notu düz bir veri ağacı mı (derinlik, boyut ve anahtar sınırı; nesne kalıbını bozabilecek anahtarlar yok)
+function gzNotGecerli(n) {
+  if (n == null) return true;
+  if (typeof n !== 'object' || Array.isArray(n)) return false;
+  let sayac = 0;
+  const yasak = new Set(['__proto__', 'constructor', 'prototype']);
+  const bak = (x, d) => {
+    if (++sayac > 5000 || d > 8) return false;
+    if (x == null || typeof x === 'number' || typeof x === 'boolean') return true;
+    if (typeof x === 'string') return x.length <= 20000;
+    if (Array.isArray(x)) return x.length <= 500 && x.every(v => bak(v, d + 1));
+    if (typeof x !== 'object') return false;
+    return Object.keys(x).every(k => k.length <= 60 && !yasak.has(k) && bak(x[k], d + 1));
+  };
+  try {
+    return bak(n, 0) && JSON.stringify(n).length <= 100000;
+  } catch (_) {
+    return false;
+  }
+}
+// Sunucudan gelen satırın tamamı geçerli mi: sürüm makul, 2–300 geçerli nokta, not düz veri
+function gzKayitGecerli(o) {
+  return (
+    !!o &&
+    typeof o === 'object' &&
+    !Array.isArray(o) &&
+    typeof o.pv === 'number' &&
+    Number.isFinite(o.pv) &&
+    o.pv > 0 &&
+    o.pv <= Math.min(Number.MAX_SAFE_INTEGER, Date.now() + 36 * 3600e3) &&
+    Array.isArray(o.pts) &&
+    o.pts.length >= 2 &&
+    o.pts.length <= 300 &&
+    o.pts.every(gzNoktaGecerli) &&
+    gzNotGecerli(o.n)
+  );
+}
+
+// ---- Okuma ve uygulama ----
+// Uzaktaki notu alır: bekleyen yerel not değişikliğiyle birleştirme kararı bilgi notu alanınındır (nbUzakGeldi, R3-15)
+function nAl(n) {
+  CFG.n = n;
+  NB.kirli = false;
+  try {
+    nbUzakGeldi();
+  } catch (_) {}
+  if (!NB.kirli) store.del('it_nbKirli');
+}
+// Gelen noktaları eski noktalarla eşler (aynı ad önce, sonra en yakın; 300 m içinde, her eski nokta en çok bir kez):
+// eşleşen nokta eski sırasını _id olarak taşır, geçiş kayıtları ona göre taşınır
+function gzEsle(pts) {
+  const A = [];
+  pts.forEach((p, i) =>
+    PTS.forEach((x, j) => {
+      const d = hav([+x[4], +x[5]], [+p[4], +p[5]]);
+      if (d < 300) A.push({ i, j, s: (String(x[2]) === String(p[2]) ? 0 : 1e6) + d });
+    })
+  );
+  A.sort((a, b) => a.s - b.s);
+  const P = pts.map(p => p.slice()),
+    kullanilan = new Set();
+  A.forEach(a => {
+    if (P[a.i]._id != null || kullanilan.has(a.j)) return;
+    P[a.i]._id = a.j;
+    kullanilan.add(a.j);
+  });
+  return P;
+}
+// Geçerli kaydı uygular: aynı sürümde yalnız not, yeni sürümde güzergah (+ not); 1 döner
+async function gzUygula(o) {
+  const nVar = !!o.n,
+    benNv = (CFG.n && CFG.n.nv) || 0;
+  if (CFG.pv && o.pv <= CFG.pv) {
+    if (o.pv === CFG.pv) {
+      if (gzBekliyor()) gzBekleYaz(0);
+      /* güzergah aynı: notun doldurulan bilgileri başka telefonda yazılmış olabilir */
+      if (nVar && (o.n.nv || 0) > benNv && !nbYaziyor()) {
+        nAl(o.n);
+        nbGoc();
+        try {
+          sbNdenAl();
+        } catch (_) {}
+        store.set('it_cfg', CFG);
+        nbTazele();
+      }
+    } else gzYenidenGonder();
+    return 1;
+  }
+  /* başka intikal mi? (başka telefonda plan / hızlı konvoy kuruldu ya da güzergahın uçları değişti) */
+  const benIid = (CFG.n && CFG.n.iid) || 0,
+    oIid = (nVar && o.n.iid) || 0;
+  let uclar = false;
+  try {
+    const a = PTS[0],
+      b = PTS[PTS.length - 1],
+      c = o.pts[0],
+      d = o.pts[o.pts.length - 1];
+    uclar = hav([+a[4], +a[5]], [+c[4], +c[5]]) > 5000 || hav([+b[4], +b[5]], [+d[4], +d[5]]) > 5000;
+  } catch (_) {}
+  const yeniIid = !!oIid && oIid !== benIid;
+  /* bu telefon intikali takip ediyorsa başka intikal süren intikale karışmaz: takip durunca yüklenir (R2-04) */
+  if (watchId != null && (oIid && benIid ? oIid !== benIid : yeniIid || uclar)) {
+    GZ.bekleyen = o.pv;
+    if (GZ.uyarilan !== o.pv) {
+      GZ.uyarilan = o.pv;
+      toast('Başka telefonda yeni intikal kuruldu. Bu telefon süren intikali takip ediyor; takip durunca yeni güzergah yüklenecek.');
+    }
+    return 1;
+  }
+  GZ.bekleyen = 0;
+  if (gzBekliyor()) {
+    gzBekleYaz(0);
+    toast('Güzergah başka telefonda değiştirildi; bu telefonda gönderilemeyen değişiklik uygulanmadı');
+  }
+  const yeni = watchId == null && (yeniIid || uclar);
+  const ayni =
+    !yeni &&
+    o.pts.length === PTS.length &&
+    o.pts.every(
+      (p, i) =>
+        [0, 1, 2, 3, 6].every(j => String(p[j] == null ? '' : p[j]) === String(PTS[i][j] == null ? '' : PTS[i][j])) &&
+        hav([+p[4], +p[5]], [+PTS[i][4], +PTS[i][5]]) < 30
+    );
+  if (ayni) {
+    /* noktalar aynı, yalnız sürüm ilerlemiş: haritayı baştan çizmeye gerek yok */
+    if (nVar && (o.n.nv || 0) >= benNv && !nbYaziyor()) nAl(o.n);
+    nbPvAta(o.pv);
+    nbGoc();
+    try {
+      sbNdenAl();
+    } catch (_) {}
+    store.set('it_cfg', CFG);
+    nbTazele();
+    return 1;
+  }
+  if (nVar) nAl(o.n);
+  if (yeni) {
+    nbIlerlemeSifirla();
+    nbKutuSifirla();
+    try {
+      nbSbTemizle();
+    } catch (_) {}
+    if (yon !== 'G') {
+      yon = 'G';
+      store.set('it_yon', 'G');
+    }
+  }
+  try {
+    sbNdenAl();
+  } catch (_) {}
+  store.set('it_cfg', CFG);
+  await dzKaydet(yeni ? o.pts.map(p => p.slice()) : gzEsle(o.pts), { uzak: o.pv });
+  nbGoc();
+  store.set('it_cfg', CFG);
+  if (yeni)
+    try {
+      arsivUygula();
+    } catch (_) {}
+  nbTazele();
+  toast(yeni ? 'Yeni intikal güzergahı yüklendi' : 'Güzergah başka telefonda değiştirildi; yeni hâli yüklendi');
+  return 1;
+}
+// Sunucudaki satırı okur ve uygular. 1: sunucuya ulaşıldı · 0: ulaşılamadı
+async function gzOkuYap() {
   try {
     const k = await pushKimlik();
     if (!k) return 0;
@@ -26,169 +269,58 @@ async function gzOku() {
     });
     if (!r.ok) return 0;
     const L_ = await r.json();
-    if (!L_ || !L_[0]) return 1;
-    const o = await coz(L_[0].veri);
-    if (o && o.pts) kodDuzelt(o.pts);
-    if (!o || !o.pts || !o.pv) return 1;
-    const nVar = !!o.n && typeof o.n === 'object',
-      benNv = (CFG.n && CFG.n.nv) || 0,
-      nAl = () => {
-        CFG.n = o.n;
-        NB.kirli = false;
-        store.del('it_nbKirli');
-      };
-    if (CFG.pv && o.pv <= CFG.pv) {
-      /* güzergâh aynı: notun doldurulan bilgileri başka telefonda yazılmış olabilir */
-      if (o.pv === CFG.pv && nVar && (o.n.nv || 0) > benNv && !nbYaziyor()) {
-        nAl();
-        nbGoc();
-        try {
-          sbNdenAl();
-        } catch (_) {}
-        store.set('it_cfg', CFG);
-        nbTazele();
-      }
-      /* sunucudaki kayıt bu telefonda son 24 saatte kurulan / değiştirilen güzergâhtan eski (gönderim yarıda kalmış ya da üzerine yazılmış): günceli yeniden gönder */
-      else if (o.pv < CFG.pv && Date.now() - CFG.pv < 24 * 3600e3 && Date.now() - (NB.itT || 0) > 60000) {
-        NB.itT = Date.now();
-        gzGonder();
-      }
+    GZ.okunduT = Date.now();
+    if (!Array.isArray(L_) || !L_[0]) {
+      gzYenidenGonder();
       return 1;
     }
-    /* yeni intikal mi? başka telefonda plan / hızlı konvoy kuruldu ya da güzergâhın uçları değişti; bu telefon intikali sürdürüyorsa ilerlemesine dokunulmaz */
-    let yeni = nVar && !!o.n.iid && o.n.iid !== (CFG.n || {}).iid;
-    if (!yeni)
-      try {
-        const a = PTS[0],
-          b = PTS[PTS.length - 1],
-          c = o.pts[0],
-          d = o.pts[o.pts.length - 1];
-        yeni = hav([+a[4], +a[5]], [+c[4], +c[5]]) > 5000 || hav([+b[4], +b[5]], [+d[4], +d[5]]) > 5000;
-      } catch (_) {}
-    if (watchId != null) yeni = false;
-    const ayni =
-      !yeni &&
-      o.pts.length === PTS.length &&
-      o.pts.every(
-        (p, i) =>
-          [0, 1, 2, 3, 6].every(j => String(p[j] == null ? '' : p[j]) === String(PTS[i][j] == null ? '' : PTS[i][j])) &&
-          hav([+p[4], +p[5]], [+PTS[i][4], +PTS[i][5]]) < 30
-      );
-    if (ayni) {
-      /* noktalar aynı, yalnız sürüm ilerlemiş: haritayı baştan çizmeye gerek yok */
-      if (nVar && (o.n.nv || 0) >= benNv && !nbYaziyor()) nAl();
-      nbPvAta(o.pv);
-      nbGoc();
-      try {
-        sbNdenAl();
-      } catch (_) {}
-      store.set('it_cfg', CFG);
-      nbTazele();
-      return 1;
-    }
-    if (nVar) nAl();
-    if (yeni) {
-      nbIlerlemeSifirla();
-      nbKutuSifirla();
-      try {
-        nbSbTemizle();
-      } catch (_) {}
-      if (yon !== 'G') {
-        yon = 'G';
-        store.set('it_yon', 'G');
-      }
-    }
+    let o = null;
     try {
-      sbNdenAl();
+      o = await coz(L_[0].veri);
     } catch (_) {}
-    store.set('it_cfg', CFG);
-    const P = o.pts.map(p => {
-      const q = p.slice();
-      if (!yeni) {
-        let bj = -1,
-          bd = 1e12;
-        PTS.forEach((x, j) => {
-          const d = hav([+x[4], +x[5]], [+p[4], +p[5]]);
-          if (d < bd) {
-            bd = d;
-            bj = j;
-          }
-        });
-        if (bd < 300) q._id = bj;
+    if (!gzKayitGecerli(o)) {
+      if (!GZ.bozukUyari) {
+        GZ.bozukUyari = 1;
+        toast('Sunucudaki güzergah kaydı okunamadı; bu telefondaki güzergah korunuyor.');
       }
-      return q;
-    });
-    await dzKaydet(P, { uzak: o.pv });
-    nbGoc();
-    store.set('it_cfg', CFG);
-    if (yeni)
-      try {
-        arsivUygula();
-      } catch (_) {}
-    nbTazele();
-    toast(yeni ? 'Yeni intikal güzergâhı yüklendi' : 'Güzergah güncellendi (başka telefondan değiştirildi)');
-    return 1;
+      gzYenidenGonder();
+      return 1;
+    }
+    o.pts = kodDuzelt(o.pts.map(gzNoktaTemiz));
+    GZ.gorulen = Math.max(GZ.gorulen, o.pv);
+    return await gzUygula(o);
   } catch (e) {
     return 0;
   }
 }
+// Okuma tek seferde bir kez yürür. Süren okuma bu çağrıdan önce başladıysa sunucudaki son değişikliği görmemiş olabilir:
+// o bitince bir kez daha okunur (aynı anda gelen çağrılar bu ikinci okumayı paylaşır)
+function gzOku() {
+  if (!GZ.okuyor) {
+    GZ.okuyor = gzOkuYap().finally(() => {
+      GZ.okuyor = null;
+    });
+    return GZ.okuyor;
+  }
+  if (!GZ.sonraki)
+    GZ.sonraki = GZ.okuyor.then(() => {
+      GZ.sonraki = null;
+      return gzOku();
+    });
+  return GZ.sonraki;
+}
 setInterval(() => {
-  if (!document.hidden && (watchId != null || CS.izle)) gzOku();
+  if (!document.hidden && (watchId != null || CS.izle || GZ.bekleyen || gzBekliyor())) gzOku();
 }, 30000);
-setTimeout(gzOku, 4000);
+setTimeout(() => {
+  if (Date.now() - GZ.okunduT > 10000) gzOku();
+}, 4000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') gzOku();
 });
-
-// Gönderilen notu yapıştır → maddeler aynen alınır
-function notEsitle(metin) {
-  const oz = (metin.split(/OLAY ÖZETİ;?/i)[1] || '').split(/\n\s*Konvoy Beyanı/i)[0];
-  if (!oz.trim()) return 0;
-  const M = [];
-  oz.replace(/(?:^|\n)\s*(\d+)\.\s*([\s\S]*?)(?=\n\s*\d+\.\s|$)/g, (a, n, t) => {
-    M.push({ n: +n, t: t.replace(/\s+/g, ' ').trim() });
-  });
-  if (!M.length) return 0;
-  const bugun = new Date(),
-    saat = t => {
-      const m = /saat\s+(\d\d)[.:](\d\d)/i.exec(t) || /(\d\d)\.(\d\d)/.exec(t);
-      if (!m) return null;
-      const d = new Date(bugun);
-      d.setHours(+m[1], +m[2], 0, 0);
-      return d.getTime();
-    };
-  const yeniIT = [],
-    sil = new Set(SIL);
-  let son = dtgZaman(yon === 'G' ? N().tG : N().tD) || Date.now() - 12 * 3600e3;
-  M.filter(m => m.n >= 2).forEach((m, j) => {
-    let ts = saat(m.t);
-    if (ts == null || ts < son) ts = son + 60000;
-    son = ts;
-    let key = '';
-    ORD.forEach((pi, k) => {
-      if (k === 0) return;
-      const kd = kod(k);
-      if (new RegExp(kd.replace('-', '\\-') + '(?![0-9])').test(m.t) && /geçilmiştir|giriş yapılmış/.test(m.t)) {
-        for (let x = 0; x <= k; x++) gecilen.add(x);
-        EV = EV.filter(e => !(e.k === k && e.t === 'gec'));
-        EV.push({ k, t: 'gec', ts });
-        sil.add(k + 'gec');
-        key = '';
-      }
-    });
-    yeniIT.push({ id: 'y' + j + '_' + ts, ts, txt: m.t, key: '', el: 1 });
-  });
-  EV.forEach(e => {
-    if (e.t === 'mx') {
-      e.notta = 1;
-    }
-  });
-  IT = yeniIT;
-  SIL = [...sil];
-  prog = Math.max(prog, WPD[Math.max(...[...gecilen])] || 0);
-  saveProg();
-  render(false);
-  notYaz();
-  mCiz && mCiz();
-  return yeniIT.length;
-}
+// bağlantı geldi: gönderilemeyen değişiklik 30 sn beklemeden gönderilsin
+window.addEventListener('online', () => {
+  if (!gzBekliyor()) return;
+  GZ.yenidenT = 0;
+  gzOku();
+});

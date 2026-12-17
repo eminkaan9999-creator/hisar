@@ -118,7 +118,8 @@ Object.assign(NOT_DUGME, {
       if (await msjGonder($('nyMetin').textContent.slice(0, 2000), '')) toast('Konvoya gönderildi');
     }),
   notOlayYeni: async () => {
-    if (!(await onay('Not temizlensin mi?', 'Olay ve olay özeti boşaltılır; olay yeri korunur.'))) return;
+    if (!(await onay('Not temizlensin mi?', 'Olay ve olay özeti boşaltılır; olay yeri korunur.', { evet: 'Temizle', tehlike: true })))
+      return;
     $('nyOlay').value = '';
     $('nyOzet').value = '';
     $('nyTarih').dataset.elle = '';

@@ -5,7 +5,7 @@ try {
     GM.elle = Date.now();
   });
 } catch (_) {}
-// konvoydan son 30 dakikada konum geldiyse ve intikal bitmediyse izleme canlıdır
+// Konvoydan son 30 dakikada konum geldiyse ve intikal bitmediyse uzaktan izleme canlıdır
 function konvoyCanli() {
   try {
     if (!CS.izle) return false;
@@ -17,9 +17,11 @@ function konvoyCanli() {
     return false;
   }
 }
+// GPS kipi (intikal yokken kendi konumunu izleme) açık olmalı mı
 function gpsAktifOlmali() {
   return document.visibilityState === 'visible' && watchId == null && !konvoyCanli() && !!(CFG && CFG.c);
 }
+// GPS kipini kapatır: izleme, işaret ve gövde sınıfı kaldırılır
 function gpsDurdur() {
   if (GM.w != null) {
     try {
@@ -35,13 +37,20 @@ function gpsDurdur() {
   }
   GM.eski = 0;
   GM.geri = 0;
+  clearTimeout(GM.hizT);
   document.body.classList.remove('gpsMod');
 }
 // ===== Konum süzgeci: iPhone arada baz istasyonundan kaba konum verince işaret zıplamasın =====
+// Konum kabul edilsin mi: birden çok kabalaşan, imkânsız hızla sıçrayan ya da km'lik sapmalı konum en çok 6 kez üst üste yok sayılır.
+// Geç gelen eski konum (zaman damgası geri) ve aynı konumun ikinci kez gelmesi reddedilir (R2-32); saat 1 dk'dan çok geri alındıysa süzgeç baştan kurulur.
 function fixIyiMi(st, p) {
   const ll = [p.coords.latitude, p.coords.longitude],
     t = p.timestamp || Date.now(),
     acc = p.coords.accuracy || 9999;
+  if (st.ll && t < st.t) {
+    if (st.t - t < 60000) return false;
+    st.ll = null;
+  } else if (st.ll && t === st.t && ll[0] === st.ll[0] && ll[1] === st.ll[1]) return false;
   if (!st.ll || t - st.t > 90000) {
     st.ll = ll;
     st.t = t;
@@ -71,6 +80,63 @@ const FS_GM = {},
   FS_CK = {},
   FS_AR = {},
   FS_ANA = {};
+// GPS işaretinin katmanı (araç ve noktaların üstünde); bir kez kurulur
+function gpsKatman() {
+  try {
+    if (map.getPane && map.createPane) {
+      if (!map.getPane('gpsPane')) {
+        map.createPane('gpsPane');
+        map.getPane('gpsPane').style.zIndex = 660;
+      }
+      return 'gpsPane';
+    }
+  } catch (_) {}
+  return 'markerPane';
+}
+// GPS işareti bir kez kurulur; sonra yalnız yeri, yönü (--yon) ve sınıfları değişir (her konumda işaret yeniden çizilmez)
+function gpsIsaret(ll, eski) {
+  GM.m = L.marker(ll, {
+    icon: L.divIcon({
+      className: '',
+      html: '<div class="hrt-gps' + (eski ? ' hrt-eski' : '') + '"><b></b><i></i></div>',
+      iconSize: [0, 0]
+    }),
+    zIndexOffset: 1200,
+    interactive: false,
+    keyboard: false,
+    pane: gpsKatman()
+  }).addTo(map);
+  return GM.m;
+}
+// İşaretin görünümünü günceller: yönlü (hareket halinde koni), eski (son bilinen konum)
+function gpsGorunum(yonlu, yon) {
+  const e = GM.m && GM.m.getElement() && GM.m.getElement().firstElementChild;
+  if (!e) return;
+  sinifYaz(e, 'hrt-yonlu', yonlu);
+  sinifYaz(e, 'hrt-eski', false);
+  const y = Math.round(yon || 0) + 'deg';
+  if (e._yon !== y) {
+    e._yon = y;
+    e.style.setProperty('--yon', y);
+  }
+}
+// GPS kipinde hız göstergesine yazar (yalnız değişince); "–" konumun gelmediğini gösterir
+function gpsHizYaz(v) {
+  const hv = $('nhV'),
+    bi = $('navHiz').querySelector('small');
+  if (hv.textContent !== v) hv.textContent = v;
+  if (bi.textContent !== 'KM/SA') bi.textContent = 'KM/SA';
+}
+// Konum bir süre gelmezse (giderken 10 sn, dururken 30 sn) son hız ekranda kalmaz: "–" yazılır, yeni konumla hız geri gelir.
+// İntikalde hız göstergesini çekirdek yazar (370 hudYaz); ona dokunulmaz.
+function gpsHizEski() {
+  try {
+    if (watchId != null || !document.body.classList.contains('gpsMod')) return;
+    gpsHizYaz('–');
+    sinifYaz($('navHiz'), 'hizli', false);
+  } catch (_) {}
+}
+// GPS kipinde her yeni konum: süzgeç, hız ve yön, doğruluk dairesi, son konumun saklanması, işaret, hız göstergesi, yer adı
 function gpsFix(p) {
   if (!fixIyiMi(FS_GM, p)) return;
   if (FS_GM.yeni) {
@@ -127,49 +193,33 @@ function gpsFix(p) {
       GM.geri = 1;
     }
   }
-  const html =
-    '<div class="gpsNok' +
-    (GM.yon != null && sp > 1.5 ? ' yon' : '') +
-    '"><b style="transform:rotate(' +
-    (GM.yon || 0) +
-    'deg)"></b><i></i></div>';
+  const yonlu = GM.yon != null && sp > 1.5,
+    /* yol tarifi açıkken (seçenekler inceleniyor) harita kendiliğinden ortalanmaz */
+    serbest = !document.body.classList.contains('ytAcik');
   if (!GM.m) {
-    let pn = 'markerPane';
-    try {
-      if (map.getPane && map.createPane) {
-        if (!map.getPane('gpsPane')) {
-          map.createPane('gpsPane');
-          map.getPane('gpsPane').style.zIndex = 660;
-        }
-        pn = 'gpsPane';
-      }
-    } catch (_) {}
-    GM.m = L.marker(ll, {
-      icon: L.divIcon({ className: '', html, iconSize: [0, 0] }),
-      zIndexOffset: 1200,
-      interactive: false,
-      pane: pn
-    }).addTo(map);
+    gpsIsaret(ll, false);
+    gpsGorunum(yonlu, GM.yon);
     /* açılışta son bilinen konum gösteriliyorduysa harita zaten yerinde: yalnız ekran dışına çıktıysa kaydırılır */
     if (GM.geri) {
       GM.geri = 0;
       try {
-        if (!navGorunur(ll) && Date.now() - GM.elle > 12000) navOrtala(ll);
+        if (serbest && !navGorunur(ll) && Date.now() - GM.elle > 12000) navOrtala(ll);
       } catch (_) {}
-    } else
+    } else if (serbest)
       try {
         navOrtala(ll, Math.max(map.getZoom(), 14));
       } catch (_) {}
   } else {
     GM.m.setLatLng(ll);
-    GM.m.setIcon(L.divIcon({ className: '', html, iconSize: [0, 0] }));
+    gpsGorunum(yonlu, GM.yon);
   }
-  document.body.classList.add('gpsMod');
+  sinifYaz(document.body, 'gpsMod', true);
   try {
-    $('nhV').textContent = Math.round(sp * 3.6);
-    $('navHiz').querySelector('small').textContent = 'KM/SA';
+    gpsHizYaz(String(Math.round(sp * 3.6)));
   } catch (_) {}
-  if (Date.now() - GM.elle > 12000 && !navGorunur(ll)) navOrtala(ll);
+  clearTimeout(GM.hizT);
+  GM.hizT = setTimeout(gpsHizEski, sp > 0 ? 10000 : 30000);
+  if (serbest && Date.now() - GM.elle > 12000 && !navGorunur(ll)) navOrtala(ll);
   if (Date.now() - GM.adT > 60000) {
     GM.adT = Date.now();
     fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&accept-language=tr&lat=' + ll[0] + '&lon=' + ll[1])
@@ -178,13 +228,14 @@ function gpsFix(p) {
         const a = j.address || {};
         const yol = a.road || a.neighbourhood || a.suburb || '';
         const yer = [a.town || a.city || a.county || a.village, a.province || a.state].filter(Boolean).join(', ');
-        $('gpsYer').textContent = (yol ? yol + ' · ' : '') + (yer || 'Konumunuz');
+        yaz($('gpsYer'), (yol ? yol + ' · ' : '') + (yer || 'Konumunuz'));
       })
       .catch(() => {
-        $('gpsYer').textContent = ll[0].toFixed(5) + ', ' + ll[1].toFixed(5);
+        yaz($('gpsYer'), ll[0].toFixed(5) + ', ' + ll[1].toFixed(5));
       });
   }
 }
+// Açılışta (izin daha önce verildiyse) son bilinen konumu soluk işaretle gösterir ve haritayı oraya kurar; ilk GPS konumu gelince yerini alır
 function gmGeriYukle() {
   try {
     if (
@@ -199,25 +250,11 @@ function gmGeriYukle() {
       return;
     const s_ = store.get('it_sonGM');
     if (!s_ || !Array.isArray(s_.ll) || !isFinite(s_.ll[0]) || !isFinite(s_.ll[1]) || Date.now() - s_.t > 24 * 3600e3) return;
-    let pn = 'markerPane';
-    try {
-      if (map.getPane && map.createPane) {
-        if (!map.getPane('gpsPane')) {
-          map.createPane('gpsPane');
-          map.getPane('gpsPane').style.zIndex = 660;
-        }
-        pn = 'gpsPane';
-      }
-    } catch (_) {}
-    GM.m = L.marker(s_.ll, {
-      icon: L.divIcon({ className: '', html: '<div class="gpsNok eski"><b></b><i></i></div>', iconSize: [0, 0] }),
-      zIndexOffset: 1200,
-      interactive: false,
-      pane: pn
-    }).addTo(map);
+    gpsIsaret(s_.ll, true);
     GM.eski = 1;
-    document.body.classList.add('gpsMod');
-    if (s_.ad && !/alınıyor/.test(s_.ad)) $('gpsYer').textContent = s_.ad;
+    sinifYaz(document.body, 'gpsMod', true);
+    gpsHizYaz('–'); /* canlı konum yok: hız bilinmiyor */
+    if (s_.ad && !/alınıyor/.test(s_.ad)) yaz($('gpsYer'), s_.ad);
     const z = Math.max(11, Math.min(18, +s_.z || 14)),
       NP = navPad(),
       sz = map.getSize(),
@@ -225,6 +262,7 @@ function gmGeriYukle() {
     map.setView(map.unproject(map.project(L.latLng(s_.ll), z).add([0, dy]), z), z, { animate: false });
   } catch (_) {}
 }
+// GPS kipini koşula göre açar ya da kapatır (4 sn'de bir ve uygulama öne gelince)
 async function gpsKontrol() {
   try {
     if (!gpsAktifOlmali()) {
@@ -249,28 +287,25 @@ async function gpsKontrol() {
 setInterval(gpsKontrol, 4000);
 document.addEventListener('visibilitychange', gpsKontrol);
 setTimeout(gpsKontrol, 1500);
-// ortala düğmesi intikal yokken kendi konumuna götürür; izin yoksa ister
-(() => {
-  const eski = $('fOrtala').onclick;
-  $('fOrtala').onclick = () => {
-    if (watchId == null && !CS.izle) {
-      GM.elle = 0;
-      if (GM.ll) {
-        navOrtala(GM.ll, Math.max(map.getZoom(), 15));
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        p => {
-          store.set('it_konumIzin', 1);
-          GM.H = GM.H || hizDurum(1);
-          gpsFix(hizTek(GM.H, p));
-          gpsKontrol();
-        },
-        () => toast('Konum izni verilmedi. Ayarlar › Gizlilik › Konum Servisleri'),
-        { enableHighAccuracy: true, timeout: 15000 }
-      );
+// Yüzen "ortala" düğmesi: intikal yokken kendi konumuna götürür (izin yoksa ister); intikalde "Araca dön" ile aynı işi yapar
+$('fOrtala').onclick = () => {
+  if (watchId == null && !CS.izle) {
+    GM.elle = 0;
+    if (GM.ll) {
+      navOrtala(GM.ll, Math.max(map.getZoom(), 15));
       return;
     }
-    eski && eski();
-  };
-})();
+    navigator.geolocation.getCurrentPosition(
+      p => {
+        store.set('it_konumIzin', 1);
+        GM.H = GM.H || hizDurum(1);
+        gpsFix(hizTek(GM.H, p));
+        gpsKontrol();
+      },
+      () => toast('Konum izni verilmedi. Ayarlar > Gizlilik > Konum Servisleri bölümünden izin verin.'),
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+    return;
+  }
+  $('bOrtala').click();
+};

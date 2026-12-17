@@ -351,13 +351,14 @@ async function onaysiz(fn) {
     onayAtla--;
   }
 }
-// Onay kutusu: onay('Soru', 'Açıklama') → Promise<boolean>. Üst üste gelen sorular sıraya girer ve tek tek sorulur;
+// Onay kutusu: onay('Soru', 'Açıklama', secenek) → Promise<boolean>. Üst üste gelen sorular sıraya girer ve tek tek sorulur;
 // kutu yalnız "Evet" ya da "Vazgeç" ile kapanır (geri tuşu, perde ve Esc kapatmaz: data-kalici).
+// secenek (isteğe bağlı): { evet: 'Sil', hayir: 'Vazgeç', tehlike: true } → geri alınamayan işlerde kırmızı, adı konmuş düğme
 const ONAY = { sira: [], acik: null, odak: null };
-function onay(t, p) {
+function onay(t, p, secenek) {
   if (onayAtla > 0) return Promise.resolve(true);
   return new Promise(res => {
-    ONAY.sira.push({ t, p: p || '', res });
+    ONAY.sira.push({ t, p: p || '', s: secenek || {}, res });
     if (!ONAY.acik) onaySor();
   });
 }
@@ -380,6 +381,11 @@ const onaySor = () => {
   $('onT').textContent = s.t;
   $('onP').textContent = s.p;
   $('onP').parentNode.hidden = !s.p;
+  const e = $('onE');
+  e.textContent = s.s.evet || 'Evet';
+  e.classList.toggle('tehlike', !!s.s.tehlike);
+  e.classList.toggle('ana', !s.s.tehlike);
+  $('onH').textContent = s.s.hayir || 'Vazgeç';
   pencereAc(ov);
   try {
     ov.querySelector('.sheet').focus({ preventScroll: true });

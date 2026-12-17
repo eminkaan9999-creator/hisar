@@ -1,16 +1,20 @@
-// ===== Harita düğmeleri: çevrimdışı harita penceresi, ortala, tümünü göster, takip =====
-// ---- Düğmeler ----
+// ===== Harita düğmeleri: çevrimdışı harita penceresi, katman, ortala, tümünü göster, takip =====
+// ---- Çevrimdışı harita penceresi (kapatma düğmesi pencere altyapısındadır: data-kapat) ----
 $('bIndir').onclick = indirAc;
-$('indKapat').onclick = () => $('ovIndir').classList.remove('open');
-$('indRota').onclick = () => {
-  $('ovIndir').classList.remove('open');
-  haritaIndir();
-};
+$('indRota').onclick = rotaIndir;
 $('indTr').onclick = () => trIndir(false);
 $('indTrDet').onclick = () => trIndir(true);
 $('indDurdur').onclick = () => {
   IND.dur = true;
 };
+// ---- Harita türü: yüzen katman düğmesi dört seçenekli pencereyi açar (bkz. 030 katmanAc) ----
+$('fKatman').onclick = katmanAc;
+// Takip durumunu menüye ve "Araca dön" düğmesine yazar
+function takipYaz() {
+  menuDurum('bFollow', !!follow);
+  gizle($('bOrtala'), !!follow);
+}
+// "Araca dön": takibi açar, navigasyon görünümüne (intikalde) ya da aracın konumuna döner
 $('bOrtala').onclick = () => {
   NV.dondur = false;
   NV.zElleT = 0;
@@ -18,18 +22,15 @@ $('bOrtala').onclick = () => {
   if (watchId != null && !CS.izle) {
     if (NV.acik) navBitir();
     follow = true;
-    $('bOrtala').hidden = true;
-    try {
-      $('bFollow').lastChild.textContent = 'Otobüsü takip: Açık';
-    } catch (_) {}
+    takipYaz();
     elle = 0;
     NV.dokunT = 0;
     render(false);
+    navUyandir();
     return;
   }
   follow = true;
-  $('bOrtala').hidden = true;
-  $('bFollow').lastChild.textContent = 'Otobüsü takip: Açık';
+  takipYaz();
   elle = 0;
   try {
     const q = lastFix && !offRoute ? lastFix : pointAt(prog);
@@ -37,15 +38,16 @@ $('bOrtala').onclick = () => {
   } catch (e) {}
   render(false);
 };
+// "Tüm güzergahı göster": takibi bırakır, bütün güzergâhı sığdırır
 $('bFit').onclick = () => {
   follow = false;
-  $('bOrtala').hidden = false;
-  $('bFollow').lastChild.textContent = 'Otobüsü takip: Kapalı';
+  takipYaz();
   render('hepsi');
 };
+// "Aracı takip et": takibi açar ya da kapatır
 $('bFollow').onclick = () => {
   follow = !follow;
-  $('bOrtala').hidden = follow;
-  $('bFollow').lastChild.textContent = 'Otobüsü takip: ' + (follow ? 'Açık' : 'Kapalı');
+  takipYaz();
   render(false);
 };
+takipYaz();

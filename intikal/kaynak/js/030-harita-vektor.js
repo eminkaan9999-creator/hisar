@@ -12,7 +12,9 @@ const VK = {
   yok: false,
   dst: null,
   anim: 0,
-  kayip: 0
+  kayip: 0,
+  ara: null /* çizim harita gecikirken altta gösterilen geçici karo katmanı */,
+  araT: 0
 };
 const DON = {
   aci: 0,
@@ -49,6 +51,7 @@ function vkVarMi() {
   VK.dst = ok;
   return ok;
 }
+// Çizim harita kitaplığını (MapLibre) yalnız gerektiğinde, bir kez yükler
 function vkYukle() {
   if (VK.p) return VK.p;
   VK.p = new Promise((coz, red) => {
@@ -67,10 +70,14 @@ function vkYukle() {
   return VK.p;
 }
 const vkStilU = ad => 'harita/' + ad + '.json?v=' + VKS;
+// Çizim haritayı istenen stille açar (kitaplık ve stil hazır değilse önce yükler; olmazsa karo haritaya döner)
 function vkAc(ad) {
   VK.istek = ad;
   VK.acik = true;
   $('mapw').classList.add('vk');
+  /* 3 saniyede ilk çizim karosu gelmediyse beklerken haritanın kendi karo görüntüsü altta gösterilir: harita boş kalmaz */
+  vkAraKaldir();
+  VK.araT = setTimeout(vkAraKur, 3000);
   /* bekçi: 12 saniyede tek karo bile gelmediyse (kaynak yanıt vermiyor) karo haritasına dönülür */
   clearTimeout(VK.bek);
   VK.bek = setTimeout(() => {
@@ -109,12 +116,14 @@ function vkAc(ad) {
           VK.m.resize();
         } catch (_) {}
       }
+      VK.son = null;
       vkEsle();
     })
     .catch(() => vkVazgec(false));
 }
 /* Kontrol noktalarının adları (Cizre, Nusaybin…) zaten işaretin yanında yazıyor: haritanın aynı addaki yerleşim yazısı gizlenir, üst üste iki ad çıkmaz */
 const VK_YER = ['label_city', 'label_city_capital', 'label_town', 'label_village', 'label_other'];
+// Kontrol noktası adlarıyla aynı yerleşim yazılarını çizim haritada gizler
 function vkAdlar() {
   const m = VK.m;
   if (!m) return;
@@ -155,10 +164,35 @@ function vkAdlar() {
     });
   } catch (_) {}
 }
+// Çizim harita gecikirken haritanın karo görüntüsünü geçici olarak gösterir (çizim harita ilk kez tam çizilince kaldırılır)
+function vkAraKur() {
+  try {
+    if (!VK.acik || VK.tamam || VK.ara) return;
+    const S = STIL[HRT.anah],
+      Y = S && STIL[S.yedek];
+    if (!S || !S.vk || !S.K) return;
+    const o = { updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 1, maxZoom: 19, maxNativeZoom: (Y && Y.maxN) || 18 };
+    VK.ara = L.layerGroup(
+      S.K.map((u, i) => L.tileLayer(u, Object.assign({}, o, { zIndex: 2 + i, attribution: i ? '' : (Y && Y.atf) || '' })))
+    ).addTo(map);
+  } catch (_) {}
+}
+// Geçici karo katmanını kaldırır
+function vkAraKaldir() {
+  clearTimeout(VK.araT);
+  VK.araT = 0;
+  if (!VK.ara) return;
+  try {
+    map.removeLayer(VK.ara);
+  } catch (_) {}
+  VK.ara = null;
+}
+// Çizim haritayı kapatır (karo haritaya geçerken)
 function vkKapat() {
   VK.istek = '';
   VK.acik = false;
   clearTimeout(VK.bek);
+  vkAraKaldir();
   try {
     $('mapw').classList.remove('vk');
   } catch (_) {}
@@ -240,6 +274,7 @@ function vkYokla(yeniden) {
     }
   }, bek);
 }
+// Çizim harita nesnesini kurar ve Leaflet haritasıyla eşler
 function vkOlustur(ad) {
   let m = null;
   const c = map.getCenter();
@@ -306,9 +341,11 @@ function vkOlustur(ad) {
   m.on('idle', () => {
     window.__kY = 0;
     VK.hazir = true;
+    if (VK.ara && VK.tamam) vkAraKaldir();
   });
   m.once('load', () => {
     VK.hazir = true;
+    VK.son = null;
     vkEsle();
     VK.adK = '';
     vkAdlar();
@@ -323,14 +360,17 @@ function vkOlustur(ad) {
   });
   m.on('webglcontextrestored', () => {
     VK.kayip = 0;
+    VK.son = null;
     vkEsle();
   });
 }
+// Çizim haritayı (bağlam kaybı ya da boyut değişiminden sonra) yeniden kurar
 function vkYeniden() {
   try {
     if (VK.m) VK.m.remove();
   } catch (_) {}
   VK.m = null;
+  VK.son = null;
   VK.kayip = 0;
   try {
     $('gl').innerHTML = '';
@@ -356,7 +396,17 @@ function vkEsle() {
         v = donTersVek(sz.x / 2 - P.x, sz.y / 2 - P.y);
       c = map.containerPointToLatLng([P.x + v[0], P.y + v[1]]);
     } else c = map.getCenter();
-    m.jumpTo({ center: [c.lng, c.lat], zoom: map.getZoom() - 1, bearing: DON.aci || 0 });
+    const z = map.getZoom() - 1,
+      b = DON.aci || 0,
+      s = VK.son;
+    /* görünüm değişmediyse (ör. aynı karede ikinci "move") GL haritası yeniden çizilmez */
+    if (s && s.m === m && s.z === z && s.b === b && Math.abs(s.lat - c.lat) < 1e-9 && Math.abs(s.lng - c.lng) < 1e-9) return;
+    VK.son = { m, z, b, lat: c.lat, lng: c.lng };
+    /* sürüşte (navigasyon görünümü) yazılar solarak gelmez: solma her kaydırmada yeniden başlayıp çizim haritayı durmadan
+       yeniden çizdiriyordu; dururken ve elle gezinirken solma kalır */
+    const sol = NV.acik ? 0 : 150;
+    if (m._fadeDuration !== sol) m._fadeDuration = sol;
+    m.jumpTo({ center: [c.lng, c.lat], zoom: z, bearing: b });
     m.redraw();
   } catch (_) {}
 }
@@ -390,6 +440,7 @@ map.on('resize', () => {
   try {
     if (VK.m && VK.acik) {
       VK.m.resize();
+      VK.son = null;
       vkEsle();
     }
   } catch (_) {}
@@ -405,10 +456,12 @@ document.addEventListener('visibilitychange', () => {
     if (kayip) vkYeniden();
     else if (VK.acik) {
       VK.m.resize();
+      VK.son = null;
       vkEsle();
     }
   } catch (_) {}
 });
+// Çizim harita son 20 dakikada sorun çıkardı mı (çıkardıysa karo haritası kullanılır)
 function vkSorunlu() {
   try {
     return Date.now() - (store.get('it_vkSorun') || 0) < 20 * 60000;
@@ -416,11 +469,13 @@ function vkSorunlu() {
     return false;
   }
 }
+// Seçilen harita türünün o an kullanılabilecek stili (çizim harita yoksa yedeği)
 function stilEtkin(ad) {
   let k = HRT.yedek[ad] || ad;
   if (STIL[k] && STIL[k].vk && (!vkVarMi() || vkSorunlu())) k = STIL[k].yedek;
   return STIL[k] ? k : 'uydu';
 }
+// Harita türünü uygular: karo katmanları ya da çizim harita, zemin rengi ve kaynak yazısı
 function stilKur(ad) {
   const anah = stilEtkin(ad),
     S = STIL[anah];
@@ -447,13 +502,13 @@ function stilKur(ad) {
   } catch (_) {}
   if (S.vk) {
     const k = map.getContainer();
-    k.classList.toggle('koyu', !!S.koyu);
     k.style.setProperty('--hz', 'transparent');
     ALTG = ad;
     clearTimeout(VK.yokT);
     VK.yokT = 0;
     VK.acT = Date.now();
     vkAc(S.vk);
+    katmanYaz();
     return;
   }
   vkKapat();
@@ -505,10 +560,9 @@ function stilKur(ad) {
       altKat.push(k.addTo(map));
     }
   });
-  const k = map.getContainer();
-  k.classList.toggle('koyu', !!S.koyu);
-  k.style.setProperty('--hz', S.zemin);
+  map.getContainer().style.setProperty('--hz', S.zemin);
   ALTG = ad;
+  katmanYaz();
 }
 /* kaynak hiç açılmıyorsa (4 hata, 2'den az başarı) sıradaki kaynağa geçilir; internet geri gelince asıl kaynak yeniden denenir */
 function stilYedek() {
@@ -578,14 +632,25 @@ function gunduzStil() {
   const g = store.get('it_gunduz');
   return g === 'harita' || g === 'uydu' ? g : 'uydu';
 }
+/* Altlığı kurar ve seçimi yazar. Yalnız açılışta (kayıtlı seçimle), altlikSecElle'den ve "Otomatik" seçiliyken gün doğumu/batımında çağrılır. */
 function altlikSec(a) {
   const oto = a === 'oto';
   if (oto) a = gunGeceMi() ? 'gece' : gunduzStil();
   if (!STIL[a]) a = 'uydu';
   stilKur(a);
-  document.querySelectorAll('#altlik button[data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === (oto ? 'oto' : a)));
   store.set('it_altlik', oto ? 'oto' : a);
+  katmanYaz();
 }
+/* Kullanıcı eylemiyle altlık seçimi (katman seçici, katman düğmeleri, sesli komut): "harita yalnız kullanıcı eylemiyle değişir"
+   kuralı bu işlevden geçer. Uydu ya da yol haritası seçilince gündüz haritası olarak da saklanır ("Otomatik" gündüz onu açar). */
+function altlikSecElle(a) {
+  if (a !== 'oto' && !['uydu', 'harita', 'gece'].includes(a)) return null;
+  store.set('it_altlikElle', Date.now());
+  if (a === 'harita' || a === 'uydu') store.set('it_gunduz', a);
+  altlikSec(a);
+  return store.get('it_altlik');
+}
+/* güneş ufkun 3° altındaysa gece sayılır (güzergah, son konum ya da harita ortası) */
 function gunGeceMi() {
   try {
     let ll = null;
@@ -601,25 +666,83 @@ function gunGeceMi() {
     return false;
   }
 }
+/* "Otomatik" yalnız kullanıcı açıkça seçtiyse çalışır: gün batınca gece haritası, doğunca son gündüz haritası */
 setInterval(() => {
   try {
     if (store.get('it_altlik') === 'oto') {
       const h = gunGeceMi() ? 'gece' : gunduzStil();
       if (h !== ALTG) {
         altlikSec('oto');
-        toast(h === 'gece' ? '🌙 Gün battı · gece haritası' : '🌄 Gün doğdu · gündüz haritası');
+        toast(h === 'gece' ? 'Gün battı: gece haritası açıldı' : 'Gün doğdu: gündüz haritası açıldı');
       }
     }
   } catch (_) {}
 }, 60000);
-document.querySelectorAll('#altlik button[data-a]').forEach(
-  b =>
-    (b.onclick = () => {
-      store.set('it_altlikElle', Date.now());
-      if (b.dataset.a === 'harita' || b.dataset.a === 'uydu') store.set('it_gunduz', b.dataset.a);
-      altlikSec(b.dataset.a);
-    })
-);
+/* ---- Katman seçici: dört seçenek açık adlarıyla, seçili olan belli ---- */
+const KATMAN = [
+  { a: 'uydu', ad: 'Uydu', alt: 'Uydu görüntüsü', ik: 'uydu' },
+  { a: 'harita', ad: 'Yol haritası', alt: 'Çizim harita: yollar ve yazılar net', ik: 'harita' },
+  { a: 'gece', ad: 'Gece', alt: 'Koyu harita: karanlıkta göz almaz', ik: 'ay' },
+  { a: 'oto', ad: 'Otomatik', alt: 'Gündüz son seçtiğiniz gündüz haritası, gece koyu harita', ik: 'gun-batimi' }
+];
+/* Seçim durumunu katman düğmelerine ve (açıksa) katman penceresine yazar */
+function katmanYaz() {
+  const sec = store.get('it_altlik') || 'uydu';
+  document.querySelectorAll('#altlik button[data-a]').forEach(b => {
+    sinifYaz(b, 'on', b.dataset.a === sec);
+    b.setAttribute('aria-pressed', b.dataset.a === sec ? 'true' : 'false');
+  });
+  const ov = KATMAN_OV;
+  if (!ov) return;
+  ov.querySelectorAll('.satir[data-a]').forEach(b => {
+    sinifYaz(b, 'secili', b.dataset.a === sec);
+    b.setAttribute('aria-checked', b.dataset.a === sec ? 'true' : 'false');
+  });
+  /* çizim harita açılamadıysa (yedek karo haritası gösteriliyorsa) söylenir: harita boş değil, yalnız görünümü farklı */
+  const not = ov.querySelector('.hrt-yedek'),
+    S = STIL[HRT.ad];
+  if (not) gizle(not, !(S && S.vk && HRT.anah !== HRT.ad));
+}
+/* katman seçici penceresi (ilk açılışta kurulur) */
+let KATMAN_OV = null;
+// Katman seçici penceresini kurar (ilk açılışta) ve açar
+function katmanAc() {
+  const ov = (KATMAN_OV = pencereKur('ovKatman', {
+    tur: 'alt',
+    sinif: 'hrt-katman',
+    baslik: 'Harita türü',
+    govde:
+      '<div class="liste" role="radiogroup" aria-label="Harita türü">' +
+      KATMAN.map(
+        k =>
+          '<button type="button" class="satir" role="radio" data-a="' +
+          k.a +
+          '"><span class="satir-ik">' +
+          ik(k.ik) +
+          '</span><span class="satir-govde"><span class="satir-ad">' +
+          esc(k.ad) +
+          '</span><span class="satir-alt">' +
+          esc(k.alt) +
+          '</span></span>' +
+          ik('onay', 'hrt-secim') +
+          '</button>'
+      ).join('') +
+      '</div><p class="dipnot hrt-yedek" hidden>Çizim harita şu an açılamıyor; yerine karo haritası gösteriliyor. Bağlantı düzelince kendiliğinden geri gelir.</p>'
+  }));
+  if (!ov._hrt) {
+    ov._hrt = 1;
+    ov.addEventListener('click', e => {
+      const b = e.target.closest('.satir[data-a]');
+      if (!b) return;
+      const a = altlikSecElle(b.dataset.a);
+      pencereKapat(ov);
+      if (a === 'oto') toast('Otomatik: gündüz ' + (gunduzStil() === 'harita' ? 'yol haritası' : 'uydu') + ', gece koyu harita');
+    });
+  }
+  katmanYaz();
+  pencereAc(ov);
+}
+document.querySelectorAll('#altlik button[data-a]').forEach(b => (b.onclick = () => altlikSecElle(b.dataset.a)));
 /* v221: harita yeniden uydu görüntüsüyle açılır ve kendiliğinden değişmez. v220 herkesin haritasını "oto"ya almıştı (gündüz çizim harita, gün batınca koyu gece haritası);
    daha eski sürümler de gece olunca "gece"yi kalıcı seçim gibi yazıyordu. İkisi de bir kez uyduya geri alınır; bundan sonra harita yalnız katman düğmesiyle değişir.
    Elle seçilen yol haritası (Harita) olduğu gibi kalır. */
@@ -632,115 +755,106 @@ try {
   }
 } catch (_) {}
 altlikSec(store.get('it_altlik') || 'uydu');
-map.on('zoomend', () => map.getContainer().classList.toggle('uzak', map.getZoom() < 9));
 /* Üst üste binen kontrol noktası yazıları ayıklanır (Google Haritalar'daki gibi): önce bulunulan, sıradaki, çıkış ve varış noktası yerleşir;
-   sığmayan yazı noktanın soluna alınır, orada da sığmıyorsa gizlenir (noktası haritada kalır, yakınlaştırınca yazısı geri gelir). */
+   sığmayan yazı noktanın soluna, üstüne ya da altına alınır, hiçbirine sığmıyorsa gizlenir (noktası haritada kalır, yakınlaştırınca yazısı geri gelir).
+   Önce bütün ölçüler okunur, sonra sınıflar yazılır (okuma-yazma karışmaz: tek düzen hesabı). Yazı boyu öğenin üstünde saklanır. */
 let etT = 0;
+const ET_SINIF = ['sol', 'isaret-ust', 'isaret-alt', 'isaret-gizli'];
+// Nokta yazılarını çakışmayacak biçimde yerleştirir (tek okuma, tek yazma)
 function etiketAyikla() {
   try {
     cancelAnimationFrame(etT);
   } catch (_) {}
   etT = requestAnimationFrame(() => {
     try {
+      sinifYaz(map.getContainer(), 'hrt-uzak', map.getZoom() < 9);
       const K = [];
+      /* okuma */
       (typeof pins !== 'undefined' ? pins : []).forEach((m, k) => {
-        const el = m && m._icon && m._icon.querySelector('.mk');
-        if (!el) return;
-        el.classList.remove('gizE', 'solE', 'ustE', 'altE', 'ustS', 'altS');
-        const sp = el.querySelector('span');
-        if (!sp) return;
+        const el = m && m._icon && m._icon.firstElementChild;
+        if (!el || !el.classList.contains('isaret')) return;
+        const sp = el.querySelector('.isaret-ad'),
+          n = el.firstElementChild;
+        if (!sp || !n) return;
+        if (!(el._etW > 0)) {
+          el._etW = sp.offsetWidth;
+          el._etH = sp.offsetHeight;
+        }
+        if (!el._etW) return; /* yazısı gösterilmeyen nokta (uzak görünüm) */
+        const q = n.getBoundingClientRect();
+        if (!q.width) return;
+        const cl = el.classList;
         K.push({
           k,
           el,
-          sp,
-          on: el.classList.contains('bur')
+          w: el._etW,
+          h: el._etH,
+          x: (q.left + q.right) / 2,
+          y: (q.top + q.bottom) / 2,
+          n: { l: q.left, r: q.right, t: q.top, b: q.bottom },
+          on: cl.contains('bur')
             ? 0
-            : el.classList.contains('nx')
+            : cl.contains('nx') || cl.contains('siradaki')
               ? 1
               : k === 0 || k === pins.length - 1
                 ? 2
-                : el.classList.contains('imp')
+                : cl.contains('imp')
                   ? 3
                   : 4
         });
       });
-      if (K.length < 2) return;
-      K.forEach(o => {
-        const r = o.sp.getBoundingClientRect(),
-          i = o.el.getBoundingClientRect();
-        o.x = i.left;
-        o.y = i.top;
-        o.w = r.width;
-        o.h = r.height;
-        o.dx = r.left - i.left;
-        o.dy = r.top - i.top;
-        const n = o.el.querySelector('i'),
-          q = n ? n.getBoundingClientRect() : null;
-        o.n = q && q.width ? { l: q.left, r: q.right, t: q.top, b: q.bottom } : { l: o.x - 7, r: o.x + 7, t: o.y - 7, b: o.y + 7 };
-      });
-      /* engeller: ekrandaki düğme ve göstergeler, araç simgesi, öbür noktaların işaretleri */
+      if (K.length < 2 && !(K.length === 1 && K[0].el.className.match(/isaret-(ust|alt|gizli)|\bsol\b/))) return;
+      /* engeller: harita üstündeki düğme ve göstergeler, konvoy aracı */
       const yer = [],
         engel = e => {
-          if (!e) return;
+          if (!e || e.hidden) return;
           const r = e.getBoundingClientRect();
-          if (r.width > 0 && r.height > 0 && getComputedStyle(e).display !== 'none')
-            yer.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
+          if (r.width > 0 && r.height > 0) yer.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
         };
-      ['navFab', 'navHiz', 'navEta', 'gpsSerit', 'hat', 'fAsist'].forEach(id => engel($(id)));
-      document.querySelectorAll('.leaflet-marker-pane .bmk .bv,.leaflet-marker-pane .bmk .ok').forEach(engel);
-      const W = innerWidth,
-        carp = (a, ben) =>
+      ['navFab', 'navHiz', 'navEta', 'gpsSerit', 'fPusula', 'bOrtala'].forEach(id => engel($(id)));
+      document.querySelectorAll('.leaflet-marker-pane .hrt-arac>i').forEach(engel);
+      const W = innerWidth;
+      /* hesap */
+      const carp = (a, ben) =>
           yer.some(b => a.l < b.r + 4 && a.r > b.l - 4 && a.t < b.b + 1 && a.b > b.t - 1) ||
           K.some(o => o !== ben && a.l < o.n.r + 1 && a.r > o.n.l - 1 && a.t < o.n.b + 1 && a.b > o.n.t - 1),
         ic = a => a.l >= 2 && a.r <= W - 2;
       K.sort((a, b) => a.on - b.on || a.k - b.k).forEach(o => {
-        if (!o.w) return;
-        const sag = { l: o.x + o.dx, r: o.x + o.dx + o.w, t: o.y + o.dy, b: o.y + o.dy + o.h },
-          sol = { l: o.x - o.dx - o.w, r: o.x - o.dx, t: sag.t, b: sag.b },
-          ust = { l: o.x - 10, r: o.x - 10 + o.w, t: o.y - 11 - o.h, b: o.y - 11 },
-          alt = { l: o.x - 10, r: o.x - 10 + o.w, t: o.y + 10, b: o.y + 10 + o.h },
+        const sag = { l: o.x + 14, r: o.x + 14 + o.w, t: o.y - 11, b: o.y - 11 + o.h },
+          sol = { l: o.x - 14 - o.w, r: o.x - 14, t: sag.t, b: sag.b },
+          ust = { l: o.x - 10, r: o.x - 10 + o.w, t: o.y - 36, b: o.y - 36 + o.h },
+          alt = { l: o.x - 10, r: o.x - 10 + o.w, t: o.y + 14, b: o.y + 14 + o.h },
           ustS = { l: o.x + 10 - o.w, r: o.x + 10, t: ust.t, b: ust.b },
-          altS = { l: o.x + 10 - o.w, r: o.x + 10, t: alt.t, b: alt.b };
-        if (ic(sag) && !carp(sag, o)) {
+          altS = { l: o.x + 10 - o.w, r: o.x + 10, t: alt.t, b: alt.b },
+          secenek = [
+            [sag, []],
+            [sol, ['sol']],
+            [ust, ['isaret-ust']],
+            [alt, ['isaret-alt']],
+            [ustS, ['isaret-ust', 'sol']],
+            [altS, ['isaret-alt', 'sol']]
+          ];
+        o.yeni = null;
+        for (const [r, s] of secenek)
+          if (ic(r) && !carp(r, o)) {
+            yer.push(r);
+            o.yeni = s;
+            break;
+          }
+        /* ekrandan taşan yazı (nokta kenardaysa) çakışmıyorsa sağda kalır */
+        if (!o.yeni && !ic(sag) && !ic(sol) && !carp(sag, o)) {
           yer.push(sag);
-          return;
+          o.yeni = [];
         }
-        if (ic(sol) && !carp(sol, o)) {
-          o.el.classList.add('solE');
-          yer.push(sol);
-          return;
-        }
-        if (ic(ust) && !carp(ust, o)) {
-          o.el.classList.add('ustE');
-          yer.push(ust);
-          return;
-        }
-        if (ic(alt) && !carp(alt, o)) {
-          o.el.classList.add('altE');
-          yer.push(alt);
-          return;
-        }
-        if (ic(ustS) && !carp(ustS, o)) {
-          o.el.classList.add('ustS');
-          yer.push(ustS);
-          return;
-        }
-        if (ic(altS) && !carp(altS, o)) {
-          o.el.classList.add('altS');
-          yer.push(altS);
-          return;
-        }
-        if (!ic(sag) && !ic(sol) && !carp(sag, o)) {
-          yer.push(sag);
-          return;
-        }
-        o.el.classList.add('gizE');
+        if (!o.yeni) o.yeni = ['isaret-gizli'];
       });
+      /* yazma: yalnız değişen sınıflar */
+      K.forEach(o => ET_SINIF.forEach(c => sinifYaz(o.el, c, o.yeni.includes(c))));
     } catch (_) {}
   });
 }
 map.on('zoomend moveend resize', etiketAyikla);
-L.control.zoom({ position: 'topright' }).addTo(map);
+L.control.zoom({ position: 'topright', zoomInTitle: 'Yakınlaştır', zoomOutTitle: 'Uzaklaştır' }).addTo(map);
 try {
   map.attributionControl.setPrefix(false);
   map.attributionControl.setPosition('topleft');

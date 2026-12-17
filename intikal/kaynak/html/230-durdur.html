@@ -1,2 +1,18 @@
-<div class="ov" id="ovDur"><div class="sheet durSh"><div class="durIk">⛔</div><h2 id="durBaslik">İNTİKALİ DURDURUN</h2><ul id="durNeden"></ul><p id="durEmir"></p><p id="durIleri"></p>
-  <button class="mbtn" id="durMola">☕ Durduk – mola başlat</button><button class="mbtn sec" id="durTamam">Anlaşıldı</button><p id="durKaynak"></p></div></div>
+<div class="ov kritik" id="ovDur" data-tur="tam" data-kalici>
+  <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="durBaslik" aria-describedby="durNeden">
+    <div class="p-govde merkez">
+      <div class="vitrin">
+        <span class="vitrin-ik tehlike canli" id="durIk"><svg class="ik" aria-hidden="true"><use href="#i-yasak"/></svg></span>
+        <h2 class="baslik-0" id="durBaslik">İNTİKALİ DURDURUN</h2>
+        <ul class="dur-neden" id="durNeden"></ul>
+        <p class="aciklama dur-emir" id="durEmir"></p>
+        <p class="aciklama dur-ileri" id="durIleri"></p>
+      </div>
+      <p class="dipnot dur-kaynak" id="durKaynak"></p>
+    </div>
+    <footer class="p-alt dikey">
+      <button type="button" class="dugme tehlike buyuk" id="durMola"><svg class="ik" aria-hidden="true"><use href="#i-kahve"/></svg><span>Durduk – mola başlat</span></button>
+      <button type="button" class="dugme buyuk" id="durTamam">Anlaşıldı</button>
+    </footer>
+  </div>
+</div>

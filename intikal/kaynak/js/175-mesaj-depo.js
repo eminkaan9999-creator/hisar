@@ -1,0 +1,108 @@
+// ===== Mesajlaşma · yerel depo: mesaj geçmişi ve gönderilmeyi bekleyen mesajlar (IndexedDB 'hisar-mesaj') =====
+// 'satir'  : sunucudan okunan şifreli mesaj satırının aynısı + sunucu zamanı (anahtar kanal|ek). Sunucu her okumada yalnız
+//            son 80 satırı verdiği için daha eski mesajlar buradan gelir; bağlantı yokken de geçmiş görünür (R3-08).
+// 'kuyruk' : yazılıp henüz gönderilemeyen mesajlar (metin, fotoğraf, ses); bağlantı gelince sırayla gider.
+// Depo açılamazsa (gizli sekme, eski tarayıcı) mesajlaşma yalnız son 80 satırla çalışır; bekleyen mesajlar bellekte tutulur.
+const DEPO = { db: null, acP: null, yok: false, bellek: [] },
+  DEPO_SINIR = 1500; // kanal başına saklanan en çok satır
+// Depoyu açar (bir kez); açılamazsa null
+function depoAc() {
+  if (DEPO.db) return Promise.resolve(DEPO.db);
+  if (DEPO.yok || typeof indexedDB === 'undefined') return Promise.resolve(null);
+  if (!DEPO.acP)
+    DEPO.acP = new Promise(ok => {
+      let r;
+      try {
+        r = indexedDB.open('hisar-mesaj', 1);
+      } catch (_) {
+        DEPO.yok = true;
+        return ok(null);
+      }
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains('satir')) db.createObjectStore('satir', { keyPath: 'a' });
+        if (!db.objectStoreNames.contains('kuyruk')) db.createObjectStore('kuyruk', { keyPath: 'id' });
+      };
+      r.onsuccess = () => {
+        DEPO.db = r.result;
+        DEPO.db.onversionchange = () => {
+          try {
+            DEPO.db.close();
+          } catch (_) {}
+          DEPO.db = DEPO.acP = null;
+        };
+        ok(DEPO.db);
+      };
+      r.onerror = r.onblocked = () => {
+        DEPO.yok = true;
+        ok(null);
+      };
+    });
+  return DEPO.acP;
+}
+// Depoda tek işlem: fn(objectStore) bir istek döndürürse sonucu, işlem bitince döner (hata → null)
+async function depoIs(ad, kip, fn) {
+  const db = await depoAc();
+  if (!db) return null;
+  return new Promise(ok => {
+    let sonuc = null;
+    try {
+      const tx = db.transaction(ad, kip),
+        r = fn(tx.objectStore(ad));
+      if (r) r.onsuccess = () => (sonuc = r.result);
+      tx.oncomplete = () => ok(sonuc);
+      tx.onerror = tx.onabort = () => ok(null);
+    } catch (_) {
+      ok(null);
+    }
+  });
+}
+const depoAralik = kanal => IDBKeyRange.bound(kanal + '|', kanal + '|\uffff');
+// Kanalın saklanan satırları: [{ek, veri, t, ham}] (ham: sunucunun yazdığı zaman metni, geriye sayfalamada kullanılır)
+async function depoSatirlar(kanal) {
+  return (await depoIs('satir', 'readonly', s => s.getAll(depoAralik(kanal)))) || [];
+}
+// Satırları ekler/günceller; sınır aşılırsa en eskileri atar
+async function depoSatirYaz(kanal, L_) {
+  if (!L_.length) return;
+  await depoIs('satir', 'readwrite', s => {
+    for (const x of L_) s.put({ a: kanal + '|' + x.ek, kanal, ek: x.ek, veri: x.veri, t: x.t, ham: x.ham || '' });
+  });
+  const n = await depoIs('satir', 'readonly', s => s.count(depoAralik(kanal)));
+  if (n > DEPO_SINIR + 100) {
+    const H = (await depoSatirlar(kanal)).sort((a, b) => a.t - b.t);
+    await depoSatirSil(
+      kanal,
+      H.slice(0, H.length - DEPO_SINIR).map(x => x.ek)
+    );
+  }
+}
+// Verilen eklere ait satırları siler
+async function depoSatirSil(kanal, ekler) {
+  if (!ekler.length) return;
+  await depoIs('satir', 'readwrite', s => {
+    for (const e of ekler) s.delete(kanal + '|' + e);
+  });
+}
+// Kanalın bütün geçmişini siler (temizle, kurucunun "hepsini sil"i)
+async function depoTemizle(kanal) {
+  await depoIs('satir', 'readwrite', s => s.delete(depoAralik(kanal)));
+}
+// Gönderilmeyi bekleyen mesajlar (bu kanalın, eklenme sırasıyla)
+async function kuyrukOku(kanal) {
+  const L_ = DEPO.yok || !(await depoAc()) ? DEPO.bellek.slice() : (await depoIs('kuyruk', 'readonly', s => s.getAll())) || [];
+  return L_.filter(x => x && x.kanal === kanal).sort((a, b) => a.sira - b.sira);
+}
+// Bekleyen mesajı ekler ya da günceller
+async function kuyrukYaz(o) {
+  if (DEPO.yok || !(await depoAc())) {
+    DEPO.bellek = DEPO.bellek.filter(x => x.id !== o.id).concat([o]);
+    return;
+  }
+  await depoIs('kuyruk', 'readwrite', s => s.put(o));
+}
+// Bekleyen mesajı kaldırır (gitti ya da kullanıcı sildi)
+async function kuyrukSil(id) {
+  DEPO.bellek = DEPO.bellek.filter(x => x.id !== id);
+  await depoIs('kuyruk', 'readwrite', s => s.delete(id));
+}

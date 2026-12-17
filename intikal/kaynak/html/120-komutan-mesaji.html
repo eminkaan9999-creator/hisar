@@ -1,6 +1,23 @@
-<div class="ov" id="msjKutu"><div class="sheet menu" style="border-top:3px solid #c9a55a"><div class="mbas"><h2 id="msjSaat">Komutan mesajı</h2></div>
-  <p id="msjKim" style="margin:0 0 4px;color:#c9a55a;font-weight:700"></p>
-  <p id="msjTxt" style="font-size:20px;font-weight:700;color:#fff;line-height:1.4;margin:6px 0 16px"></p>
-  <div class="row"><button class="mbtn pri" id="msjTamam" style="background:#2f7d52">Anlaşıldı</button><button class="mbtn sec" id="msjSonra">Cevap yaz</button></div></div></div>
-<button id="msjFab" class="msjFab" type="button" aria-label="Mesajlar" title="Mesajlar · sürükleyerek taşıyın" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 3v-3a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><path d="M8 9h8M8 13h5"/></svg><b></b></button>
-<div id="msjOnizle" class="msjOnizle" hidden></div>
+<!-- Komutan mesajı kutusu: araçtaki telefona komutandan mesaj gelince açılır; "Tamam" komutana "Anlaşıldı" yanıtı gönderir -->
+<div class="ov" id="msjKutu" data-tur="alt" data-kalici>
+  <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="msjSaat" aria-describedby="msjTxt">
+    <header class="p-bas">
+      <span class="avatar komuta" aria-hidden="true"><svg class="ik" aria-hidden="true"><use href="#i-mesaj"/></svg></span>
+      <h2 class="p-baslik" id="msjSaat">Komutan mesajı</h2>
+    </header>
+    <div class="p-govde">
+      <p class="msj-kutu-kim" id="msjKim"></p>
+      <p class="dipnot" id="msjKutuAlt"></p>
+      <p class="msj-kutu-metin" id="msjTxt"></p>
+      <p class="dipnot">“Tamam”a dokunursanız komutana “Anlaşıldı” yanıtı gider.</p>
+    </div>
+    <footer class="p-alt dikey">
+      <button type="button" class="dugme ana buyuk" id="msjTamam"><svg class="ik" aria-hidden="true"><use href="#i-onay"/></svg>Tamam</button>
+      <button type="button" class="dugme" id="msjYanitB">Yanıt yaz</button>
+      <button type="button" class="dugme sessiz" id="msjSonra">Sonra</button>
+    </footer>
+  </div>
+</div>
+<!-- Yüzen mesaj düğmesi (yol tarifinde alt sekme çubuğu gizliyken görünür; sürüklenir) ve yeni mesaj önizlemesi -->
+<button type="button" class="yuzen ana buyuk msj-fab" id="msjFab" aria-label="Mesajlar" title="Mesajlar · sürükleyerek taşıyabilirsiniz" hidden><svg class="ik" aria-hidden="true"><use href="#i-mesaj"/></svg><b class="rozet kose"></b></button>
+<div class="kart hud msj-onizle" id="msjOnizle" role="status" hidden></div>

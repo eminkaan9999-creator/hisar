@@ -1,4 +1,5 @@
-/* ===== Ajan O: gün ışığı farkındalığı ===== */
+// ===== Gün ışığı: gün doğumu/batımı ve varışın karanlığa kalıp kalmayacağı (ana ekran, büyük panel) =====
+// Günün doğum ve batım anları (güneşin ufkun -0,833° altına indiği/çıktığı an; 4 dakikalık adımlarla aranır)
 function gunOlaylari(lat, lng, t) {
   const d = new Date(t);
   d.setHours(0, 0, 0, 0);
@@ -16,47 +17,59 @@ function gunOlaylari(lat, lng, t) {
   }
   return { dog, bat };
 }
+// Kalan sürenin metni ("45 dk", "2 sa 10 dk")
 function gunKalan(ms) {
   const d = Math.max(0, Math.round(ms / 60000));
   return d < 60 ? d + ' dk' : Math.floor(d / 60) + ' sa' + (d % 60 ? ' ' + (d % 60) + ' dk' : '');
 }
+// #gunIsik satırını yazar (değişmediyse DOM'a dokunmaz); dakikada bir 240'taki zamanlayıcıdan çağrılır
 function gunIsikGuncel() {
   const el = $('gunIsik');
   if (!el) return;
+  let h = '';
   try {
     let ll = null;
     try {
       ll = lastFix || (R.length ? pointAt(prog) : null);
     } catch (_) {}
-    if (!ll || !R.length) {
-      el.hidden = true;
-      return;
-    }
-    const now = Date.now();
-    let o = gunOlaylari(ll[0], ll[1], now),
-      h = '';
-    if (o.dog && now < o.dog) h = '🌄 Gün doğumu <b>' + hm(o.dog) + '</b> · ' + gunKalan(o.dog - now);
-    else if (o.bat && now < o.bat) h = '🌇 Gün batımı <b>' + hm(o.bat) + '</b> · ' + gunKalan(o.bat - now);
-    else {
-      const y = gunOlaylari(ll[0], ll[1], now + 864e5);
-      h = y.dog ? '🌄 Gün doğumu <b>' + hm(y.dog) + '</b> · ' + gunKalan(y.dog - now) : '🌙 Gece';
-    }
-    try {
-      const tot = CUM[CUM.length - 1] || 0;
-      if (watchId != null && tot > 0 && tot - prog > YAKIN) {
-        const e = eta(last()),
-          son = R[R.length - 1];
-        if (e > now && gunesAcisi(ll[0], ll[1], now) >= -0.833 && gunesAcisi(son[0], son[1], e) < -0.833)
-          h += ' <span class="giK">· Varış karanlıkta olacak</span>';
+    if (ll && R.length) {
+      const now = Date.now(),
+        o = gunOlaylari(ll[0], ll[1], now);
+      let simge, metin;
+      if (o.dog && now < o.dog) {
+        simge = 'gun-dogumu';
+        metin = 'Gün doğumu <b>' + hm(o.dog) + '</b> · ' + gunKalan(o.dog - now);
+      } else if (o.bat && now < o.bat) {
+        simge = 'gun-batimi';
+        metin = 'Gün batımı <b>' + hm(o.bat) + '</b> · ' + gunKalan(o.bat - now);
+      } else {
+        const y = gunOlaylari(ll[0], ll[1], now + 864e5);
+        simge = y.dog ? 'gun-dogumu' : 'ay';
+        metin = y.dog ? 'Gün doğumu <b>' + hm(y.dog) + '</b> · ' + gunKalan(y.dog - now) : 'Gece';
       }
-    } catch (_) {}
-    el.innerHTML = h;
-    el.hidden = !h;
+      let karanlik = false;
+      try {
+        const tot = CUM[CUM.length - 1] || 0;
+        if (watchId != null && tot > 0 && tot - prog > YAKIN) {
+          const e = eta(last()),
+            son = R[R.length - 1];
+          karanlik = e > now && gunesAcisi(ll[0], ll[1], now) >= -0.833 && gunesAcisi(son[0], son[1], e) < -0.833;
+        }
+      } catch (_) {}
+      h =
+        '<div class="hava-gun' +
+        (karanlik ? ' uyari' : '') +
+        '">' +
+        ik(simge) +
+        '<span>' +
+        metin +
+        (karanlik ? ' · <b class="ton-yazi">Varış karanlıkta olacak</b>' : '') +
+        '</span></div>';
+    }
   } catch (_) {
-    el.hidden = true;
+    h = '';
   }
+  htmlYaz(el, h);
+  gizle(el, !h);
 }
-setInterval(() => {
-  if (!document.hidden) gunIsikGuncel();
-}, 60000);
 setTimeout(gunIsikGuncel, 2500);

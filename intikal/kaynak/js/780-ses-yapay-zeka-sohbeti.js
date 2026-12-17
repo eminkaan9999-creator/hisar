@@ -283,10 +283,6 @@ async function asRehberdeBul(hedef) {
   } catch (_) {}
   return h;
 }
-// Yolda bildir düğmesini yazısıyla bulur (bildirim türü düğmesi; pencere çizilmemişse null)
-function asBildirDugme(etiket) {
-  return [...document.querySelectorAll('#bdIzgara button')].find(b => b.textContent.includes(etiket)) || null;
-}
 // Tanınan komutu yapar ve sonucu söyler
 async function asistanYap(k, ham) {
   const yok = 'Aktif bir intikal yok.';
@@ -370,19 +366,15 @@ async function asistanYap(k, ham) {
     }
     case 'bildir': {
       if (!hesapVar()) return asKonus('Bildirim için hesabınızla giriş yapın.');
-      if (!asBildirDugme(k.etiket)) {
-        /* bildirim düğmeleri çizilmemiş: Yolda bildir ekranı açılır, tür elle seçilir */
-        asKapat();
-        try {
-          $('fBildir').click();
-        } catch (_) {}
-        return asKonus('Yolda bildir ekranını açtım; bildirim türünü seçin.', 4, { penceresiz: true });
-      }
-      const gonder = () => {
-        const b = asBildirDugme(k.etiket);
-        if (!b) return asKonus('Bildirim türü bulunamadı.', 4);
-        b.click();
-        return asKonus(k.etiket + ' bildirimi komutana ve konvoya iletildi.', 4);
+      /* Yolda bildir ekranı açılmadan gönderilir (270 yoldaBildir); gidemezse bildirim sıraya alınır */
+      const gonder = async () => {
+        const ok = await yoldaBildir(k.etiket);
+        return asKonus(
+          ok
+            ? k.etiket + ' bildirimi komutana ve konvoya iletildi.'
+            : k.etiket + ' bildirimi şu an gönderilemedi; sıraya alındı, bağlantı gelince otomatik gönderilecek.',
+          4
+        );
       };
       if (k.onayli) return gonder();
       asKonus(k.etiket + ' bildirimi konumunuzla birlikte gönderilecek. Vazgeçmek için İptal düğmesine dokunun.', 0);
@@ -648,11 +640,9 @@ async function asistanYap(k, ham) {
       return asKonus(k.is === 'yak' ? 'Yakınlaştırdım.' : k.is === 'uzak' ? 'Uzaklaştırdım.' : 'Haritayı konumunuza ortaladım.', 2.5);
     }
     case 'katman': {
-      /* kullanıcının açık isteği: katman düğmesiyle aynı kayıt (elle seçim ve gündüz haritası) */
+      /* kullanıcının açık isteği: katman düğmesiyle aynı yol (030 altlikSecElle: elle seçim ve gündüz haritası kaydı) */
       try {
-        store.set('it_altlikElle', Date.now());
-        if (k.a === 'harita' || k.a === 'uydu') store.set('it_gunduz', k.a);
-        altlikSec(k.a);
+        altlikSecElle(k.a);
       } catch (_) {}
       return asKonus(k.a === 'gece' ? 'Gece haritası açıldı.' : k.a === 'uydu' ? 'Uydu haritası açıldı.' : 'Sokak haritası açıldı.', 2.5);
     }
@@ -725,6 +715,8 @@ async function asistanYap(k, ham) {
       return asKonus(t + '.');
     }
     case 'yolTarifi': {
+      /* kurucu "Yol tarifi"ni bu hesaba kapattıysa (550) asistan da açmaz; yalnız uzaklığı söyler */
+      if (!yerKapiAcik('bYt')) return asistanYap({ tip: 'uzaklik', hedef: k.hedef, ytKapali: true }, ham);
       asKonus(k.hedef + ' aranıyor…', 0, { ara: true });
       const y = await asYerBul(k.hedef);
       if (!y) return asKonus(k.hedef + ' bulunamadı.');
@@ -738,15 +730,23 @@ async function asistanYap(k, ham) {
       });
     }
     case 'uzaklik': {
+      const kapali = k.ytKapali ? 'Yol tarifi bu hesapta kapalı. ' : '';
       asKonus(k.hedef + ' aranıyor…', 0, { ara: true });
       const y = await asYerBul(k.hedef);
-      if (!y) return asKonus(k.hedef + ' bulunamadı.');
+      if (!y) return asKonus(kapali + k.hedef + ' bulunamadı.');
       const b = asBenLL();
-      if (!b) return asKonus('Konumunuz henüz alınamadı.');
+      if (!b) return asKonus(kapali + 'Konumunuz henüz alınamadı.');
       try {
         map.fitBounds([b, y.ll], { padding: [60, 60] });
       } catch (_) {}
-      return asKonus(y.ad + ' kuş uçuşu ' + asKm(hav(b, y.ll)) + ' uzakta. Yol tarifi için “' + y.ad + ' yol tarifi” deyin.');
+      return asKonus(
+        kapali +
+          y.ad +
+          ' kuş uçuşu ' +
+          asKm(hav(b, y.ll)) +
+          ' uzakta.' +
+          (yerKapiAcik('bYt') ? ' Yol tarifi için “' + y.ad + ' yol tarifi” deyin.' : '')
+      );
     }
     case 'yardim':
       return asKonus(

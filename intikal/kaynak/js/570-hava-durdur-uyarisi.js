@@ -1,5 +1,10 @@
-// ===== Elverişsiz hava/yol: İNTİKALİ DURDUR uyarısı =====
-const DUR = { sev: 0, anah: '', ack: 0, sonUyari: 0, ahead: '' };
+// ===== Elverişsiz hava/yol: İNTİKALİ DURDUR uyarısı (güvenlik uyarısı) =====
+// Metinler ve tetiklenme koşulları v220 ile aynıdır; değiştirmeyin. Görünüm: kendiliğinden açılan durdurma uyarısı
+// kritik penceredir (her pencerenin üstünde, kırmızı; perdeye dokunma/geri tuşu/Esc ile kapanmaz, "Anlaşıldı" ya da
+// "Durduk" ister). Şeritten elle açılan ayrıntı sıradan pencere gibi kapanır.
+// son: şeridin gösterdiği son değerlendirme ({e, ileri}); şeride dokununca bu ayrıntı açılır
+const DUR = { sev: 0, anah: '', ack: 0, sonUyari: 0, ahead: '', son: null };
+// Bir yerin havasını değerlendirir: sev 2 = durdur (D), 1 = dikkat (L), 0 = sorun yok
 function havaDegerlendir(h) {
   if (!h) return { sev: 0, L: [], D: [] };
   const m = h.meydan;
@@ -28,6 +33,7 @@ function havaDegerlendir(h) {
   if (r >= 50 && r < 70) L.push('Kuvvetli rüzgâr (' + Math.round(r) + ' km/sa)');
   return { sev: D.length ? 2 : L.length ? 1 : 0, D, L };
 }
+// Uyarı sireni (ses izni alınmışsa)
 function sirenCal() {
   try {
     if (!actx) return;
@@ -44,6 +50,29 @@ function sirenCal() {
     }
   } catch (e) {}
 }
+// Ana ekrandaki uyarı şeridini yazar (yalnız değişince); tur: 2 durdur, 1 dikkat/ileride, 0 gizli
+function durSeritYaz(tur, baslik, metin) {
+  const ser = $('durSerit');
+  if (!ser) return;
+  htmlYaz(
+    ser,
+    tur
+      ? '<button type="button" class="bildiri ' +
+          (tur === 2 ? 'tehlike' : 'uyari') +
+          ' dur-serit" aria-haspopup="dialog">' +
+          (tur === 2 ? '<span class="dur-serit-ik">' + ik('yasak') + '<i class="nokta tehlike canli"></i></span>' : ik('uyari')) +
+          '<span class="dur-serit-m"><b>' +
+          baslik +
+          '</b> · ' +
+          esc(metin) +
+          '</span>' +
+          ik('ileri', 'satir-ok') +
+          '</button>'
+      : ''
+  );
+  gizle(ser, !tur);
+}
+// Havayı değerlendirir: şeridi yazar, intikal sürüyorsa durdurma uyarısını açar ya da sesli uyarır
 function durKontrol() {
   try {
     if (!HAVA || !HAVA.l || !HAVA.l[0] || !R.length) return;
@@ -56,23 +85,11 @@ function durKontrol() {
       const d = havaDegerlendir(p);
       if (d.sev === 2) ileri.push(p.ad + ': ' + d.D.join(', '));
     });
-    const ser = $('durSerit');
-    if (ser) {
-      if (e.sev === 2) {
-        ser.hidden = false;
-        ser.className = 'dur2';
-        ser.innerHTML = '⛔ <b>İNTİKALİ DURDURUN</b> · ' + esc(e.D.join(', '));
-      } else if (ileri.length) {
-        ser.hidden = false;
-        ser.className = 'dur1';
-        ser.innerHTML = '⚠️ <b>İleride elverişsiz hava</b> · ' + esc(ileri[0]);
-      } else if (e.sev === 1) {
-        ser.hidden = false;
-        ser.className = 'dur1';
-        ser.innerHTML = '⚠️ <b>DİKKAT – hızı düşürün</b> · ' + esc(e.L.join(', '));
-      } else ser.hidden = true;
-      ser.onclick = () => durGoster(e, ileri, true);
-    }
+    if (e.sev === 2) durSeritYaz(2, 'İNTİKALİ DURDURUN', e.D.join(', '));
+    else if (ileri.length) durSeritYaz(1, 'İleride elverişsiz hava', ileri[0]);
+    else if (e.sev === 1) durSeritYaz(1, 'DİKKAT – hızı düşürün', e.L.join(', '));
+    else durSeritYaz(0);
+    DUR.son = { e, ileri };
     if (!aktif) {
       DUR.sev = e.sev;
       return;
@@ -103,38 +120,56 @@ function durKontrol() {
     DUR.sev = e.sev;
   } catch (err) {}
 }
+// Durdurma/dikkat penceresini açar; elle = şeritten açıldı (rapor, siren ve titreşim yok)
 function durGoster(e, ileri, elle) {
   const o = $('ovDur');
   if (!o) return;
   const h = HAVA.l[0],
     m = h.meydan;
-  $('durNeden').innerHTML =
-    (e.sev === 2 ? e.D : e.L).map(x => '<li>' + esc(x) + '</li>').join('') || '<li>Şu an elverişsiz bir durum yok</li>';
-  $('durBaslik').textContent =
+  htmlYaz(
+    $('durNeden'),
+    (e.sev === 2 ? e.D : e.L).map(x => '<li>' + esc(x) + '</li>').join('') || '<li>Şu an elverişsiz bir durum yok</li>'
+  );
+  yaz(
+    $('durBaslik'),
     e.sev === 2
       ? 'İNTİKALİ DURDURUN'
       : e.sev === 1
         ? 'DİKKAT – HIZI DÜŞÜRÜN'
         : ileri.length
           ? 'İLERİDE ELVERİŞSİZ HAVA'
-          : 'YOL VE HAVA DURUMU';
+          : 'YOL VE HAVA DURUMU'
+  );
   o.dataset.s = e.sev;
-  $('durEmir').innerHTML =
+  // görünüm: durdurma kırmızı ve en üstte; kendiliğinden açıldıysa bilinçli dokunuşla kapanır
+  sinifYaz(o, 'kritik', e.sev === 2);
+  if (o.hasAttribute('data-kalici') !== (e.sev === 2 && !elle)) o.toggleAttribute('data-kalici', e.sev === 2 && !elle);
+  const dIk = $('durIk'),
+    ton = e.sev === 2 ? 'tehlike' : e.sev === 1 || ileri.length ? 'uyari' : 'bilgi',
+    ikSinif = 'vitrin-ik ' + ton + (e.sev === 2 ? ' canli' : '');
+  htmlYaz(dIk, ik(e.sev === 2 ? 'yasak' : e.sev === 1 || ileri.length ? 'uyari' : 'bilgi'));
+  if (dIk.className !== ikSinif) dIk.className = ikSinif;
+  const emir =
     e.sev === 2
       ? 'Emniyetli bir yerde (akaryakıt istasyonu, dinlenme tesisi, geniş banket) <b>dur</b>, dörtlüleri yak, <b>komutana bildir</b>. Hava düzelene veya komutan devam emri verene kadar bekle.'
       : e.sev === 1
         ? 'Hızı düşür, takip mesafesini en az iki katına çıkar, ani fren ve sollamadan kaçın.'
         : '';
-  $('durIleri').innerHTML = ileri.length ? '<b>İleride:</b><br>' + ileri.map(esc).join('<br>') : '';
-  $('durKaynak').textContent =
+  htmlYaz($('durEmir'), emir);
+  gizle($('durEmir'), !emir);
+  htmlYaz($('durIleri'), ileri.length ? '<b>İleride:</b><br>' + ileri.map(esc).join('<br>') : '');
+  gizle($('durIleri'), !ileri.length);
+  yaz(
+    $('durKaynak'),
     'Kaynak: ' +
-    (m && m.km <= 30 ? m.ad + ' ölçümü (' + m.km + ' km, ' + m.yas + ' dk önce) ve ' : '') +
-    'Open-Meteo hava modeli, saat ' +
-    hm(HAVA.t) +
-    '. Yoldaki buz ölçülmez, tahmindir; son karar komutanındır.';
-  $('durMola').hidden = !(e.sev === 2 && aracAktifMi() && !(watchId != null && typeof yolMola === 'function' && yolMola()));
-  $('durMola').textContent = watchId != null ? '☕ Durduk – mola başlat' : '🛑 Durduk';
-  o.classList.add('open');
+      (m && m.km <= 30 ? m.ad + ' ölçümü (' + m.km + ' km, ' + m.yas + ' dk önce) ve ' : '') +
+      'Open-Meteo hava modeli, saat ' +
+      hm(HAVA.t) +
+      '. Yoldaki buz ölçülmez, tahmindir; son karar komutanındır.'
+  );
+  gizle($('durMola'), !(e.sev === 2 && aracAktifMi() && !(watchId != null && yolMola())));
+  htmlYaz($('durMola'), watchId != null ? ik('kahve') + '<span>Durduk – mola başlat</span>' : ik('onay') + '<span>Durduk</span>');
+  pencereAc(o);
   if (elle) return;
   DUR.sonUyari = Date.now();
   if (e.sev === 2) {
@@ -164,31 +199,36 @@ function durGoster(e, ileri, elle) {
       2200
     );
 }
-
-setTimeout(() => {
-  $('durTamam').onclick = () => {
-    DUR.ack = Date.now();
-    $('ovDur').classList.remove('open');
-    if (DUR.yanitBek) {
-      DUR.yanitBek = 0;
-      durRapor('okundu');
-    }
-  };
-  $('durMola').onclick = () => {
-    $('ovDur').classList.remove('open');
-    DUR.ack = Date.now();
-    if (watchId != null) {
-      try {
-        yolMolaBaslat();
-      } catch (_) {}
-    }
+// Şeride dokununca son değerlendirmenin ayrıntısı açılır
+$('durSerit').addEventListener('click', e => {
+  if (e.target.closest('.dur-serit') && DUR.son) durGoster(DUR.son.e, DUR.son.ileri, true);
+});
+// "Anlaşıldı": uyarı okundu
+$('durTamam').addEventListener('click', () => {
+  DUR.ack = Date.now();
+  pencereKapat('ovDur');
+  if (DUR.yanitBek) {
     DUR.yanitBek = 0;
-    durRapor('durdu');
-  };
-}, 0);
+    durRapor('okundu');
+  }
+});
+// "Durduk": araç durdu (intikal sürüyorsa mola başlar)
+$('durMola').addEventListener('click', () => {
+  pencereKapat('ovDur');
+  DUR.ack = Date.now();
+  if (watchId != null) {
+    try {
+      yolMolaBaslat();
+    } catch (_) {}
+  }
+  DUR.yanitBek = 0;
+  durRapor('durdu');
+});
 
 // ===== Durdurma uyarısını alan aracın bilgisi komutana gider =====
+// Bu telefon intikalde araç olarak mı (kendi takibi ya da katıldığı araç)
 const aracAktifMi = () => watchId != null || (typeof AR !== 'undefined' && AR.w != null);
+// Aracın yeri: sıradaki noktaya kalan yol ve konum (mesaj metni için)
 function durYerYaz() {
   try {
     const n = noktaHedef();
@@ -204,6 +244,7 @@ function durYerYaz() {
     return '';
   }
 }
+// Uyarının alındığını/okunduğunu/aracın durduğunu konvoya mesajla bildirir (metinler komutanın telefonunda tanınır)
 function durRapor(tur, ek) {
   try {
     if (!aracAktifMi() || !hesapVar()) return;
@@ -234,10 +275,12 @@ function durRapor(tur, ek) {
     if (t) msjGonder(t.slice(0, 300), '');
   } catch (_) {}
 }
+// Bu telefon komutan mı (kurucu, yetkili ya da yalnız izleyen subay)
 const komutanMi = () => {
   const h = store.get('it_hesap') || {};
   return !!(h.kurucu || h.yetkili || (CS.izle && watchId == null && subayMi(h.ad)));
 };
+// Komutanın telefonu: araçtan gelen durdurma/yanıtsızlık mesajında siren, titreşim ve sesli uyarı
 function komutanDurUyar(m) {
   try {
     if (!komutanMi() || msjBenim(m, kimBilgi().c)) return;

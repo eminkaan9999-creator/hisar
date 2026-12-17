@@ -1,1 +1,304 @@
-/* harita alanının ekrana özel kuralları (önek ve kurallar: TASARIM.md) */
+/* harita alanının ekrana özel kuralları (önek ve kurallar: TASARIM.md)
+   Önekler: hrt- (harita kabı, işaretler, katman seçici) · isaret- (kontrol noktası yazısının yeri) · cvd- (çevrimdışı harita penceresi).
+   Leaflet'in kendi sınıfları (.leaflet-…) burada koyu temaya uyarlanır; uygulamanın başka haritaları da aynı görünümü alır. */
+
+/* ── Leaflet denetimleri: kaynak yazısı ve yakınlaştırma ── */
+.hrt-harita .leaflet-control-attribution {
+  max-width: calc(100vw - 72px);
+  margin: 0;
+  padding: 1px 6px;
+  overflow: hidden;
+  border-radius: 0 0 var(--kose-0) 0;
+  background: var(--perde);
+  color: var(--yazi-3);
+  font: 500 10px/16px var(--yazi-ailesi);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hrt-harita .leaflet-control-attribution a {
+  color: var(--yazi-2);
+  text-decoration: none;
+}
+.hrt-harita .leaflet-control-zoom {
+  margin: var(--b2) var(--b2) 0 0;
+  overflow: hidden;
+  border: 1px solid var(--cizgi-2);
+  border-radius: var(--kose-1);
+  box-shadow: var(--golge-2);
+}
+.hrt-harita .leaflet-control-zoom a,
+.hrt-harita .leaflet-control-zoom a:hover,
+.hrt-harita .leaflet-control-zoom a:focus {
+  width: 40px;
+  height: 40px;
+  border-bottom-color: var(--cizgi-2);
+  background: var(--yuzey-1);
+  color: var(--yazi);
+  font: 600 22px/38px var(--yazi-ailesi);
+}
+.hrt-harita .leaflet-control-zoom a:active {
+  background: var(--yuzey-3);
+}
+.hrt-harita .leaflet-control-zoom a.leaflet-disabled {
+  background: var(--yuzey-1);
+  color: var(--yazi-soluk);
+}
+
+/* ── Leaflet ipucu ve baloncuğu (işaret yazısı görünümünde) ── */
+.leaflet-container .leaflet-tooltip {
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--kose-0);
+  background: var(--zemin);
+  box-shadow: var(--golge-1);
+  color: var(--yazi);
+  font: 700 var(--y12) / 1.25 var(--yazi-ailesi);
+}
+.leaflet-container .leaflet-tooltip-top::before {
+  border-top-color: var(--zemin);
+}
+.leaflet-container .leaflet-tooltip-bottom::before {
+  border-bottom-color: var(--zemin);
+}
+.leaflet-container .leaflet-tooltip-left::before {
+  border-left-color: var(--zemin);
+}
+.leaflet-container .leaflet-tooltip-right::before {
+  border-right-color: var(--zemin);
+}
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip {
+  background: var(--yuzey-2);
+  box-shadow: var(--golge-3);
+  color: var(--yazi);
+}
+.leaflet-container .leaflet-popup-content-wrapper {
+  border: 1px solid var(--cizgi-2);
+  border-radius: var(--kose-2);
+}
+.leaflet-container .leaflet-popup-content {
+  margin: var(--b3) var(--b4);
+  font: 500 var(--y15) / 1.4 var(--yazi-ailesi);
+}
+.leaflet-container a.leaflet-popup-close-button {
+  color: var(--yazi-3);
+}
+
+/* ── Gece görüşü: harita değişmez, yalnız kısılır (filter yok; karo katmanı ve çizim harita siyah zeminde saydamlaşır) ── */
+.hrt-harita .leaflet-tile-pane,
+.hrt-gl {
+  transition: opacity var(--sure-3) var(--egri);
+}
+body.gg .hrt-kap,
+body.gg .hrt-kap:not(.vk) > .hrt-harita {
+  background: var(--koyu);
+}
+body.gg .hrt-harita .leaflet-tile-pane {
+  opacity: 0.72;
+}
+body.gg .hrt-gl {
+  opacity: 0.8;
+}
+
+/* ── Kontrol noktası yazısının yeri: çakışınca üste, alta ya da sola alınır; sığmazsa gizlenir ── */
+.isaret.isaret-ust > .isaret-ad {
+  top: -36px;
+  left: -10px;
+}
+.isaret.isaret-alt > .isaret-ad {
+  top: 14px;
+  left: -10px;
+}
+.isaret.isaret-ust.sol > .isaret-ad,
+.isaret.isaret-alt.sol > .isaret-ad {
+  right: -10px;
+  left: auto;
+}
+.isaret.isaret-gizli > .isaret-ad {
+  visibility: hidden;
+}
+.hrt-uzak .isaret:not(.imp) > .isaret-ad {
+  display: none;
+}
+/* İşarete dokunma ("geçildi" sorusu): 14 px'lik nokta görünmez bir halkayla parmak boyuna (--dokun) büyütülür (::before: ::after
+   sıradaki noktanın nabız halkasıdır); ad etiketi de v220'deki gibi dokunulabilir (ortak .isaret-ad dokunmayı geçirir) */
+.hrt-harita .isaret > i::before {
+  content: '';
+  position: absolute;
+  inset: calc((100% - var(--dokun)) / 2);
+  border-radius: 50%;
+}
+.hrt-harita .isaret-ad {
+  pointer-events: auto;
+}
+
+/* ── Konvoy aracı (bu telefonun izlediği otobüs): tasarım sisteminin araç işaretinin büyük, dolu çeşidi ── */
+.arac-isaret.hrt-arac > i {
+  top: -21px;
+  left: -21px;
+  width: 42px;
+  height: 42px;
+  border-width: 3px;
+  background: var(--vurgu);
+  color: var(--koyu);
+}
+/* ok (.dn) gidiş yönüne döner: yönü çekirdek ve navigasyon döngüsü yazar; navigasyonda her kare yazıldığı için geçiş yok */
+.arac-isaret.hrt-arac > i > .ik {
+  width: 22px;
+  height: 22px;
+  transition: transform var(--sure-3) var(--egri);
+}
+.arac-isaret.hrt-arac.hrt-izle > i {
+  background: var(--mavi);
+}
+body.navG .arac-isaret.hrt-arac > i > .ik {
+  transition: none;
+}
+
+/* ── Kendi konumum (intikal yokken GPS kipi) ── */
+.hrt-gps {
+  position: relative;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.hrt-gps > i {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--yazi);
+  border-radius: 50%;
+  background: var(--mavi);
+  box-shadow: var(--golge-2);
+}
+.hrt-gps > b {
+  position: absolute;
+  top: -40px;
+  left: -14px;
+  display: none;
+  width: 28px;
+  height: 40px;
+  background: var(--mavi);
+  opacity: 0.35;
+  clip-path: polygon(50% 100%, 0 0, 100% 0);
+  transform: rotate(var(--yon, 0deg));
+  transform-origin: 50% 100%;
+}
+.hrt-gps.hrt-yonlu > b {
+  display: block;
+}
+.hrt-gps.hrt-eski > i {
+  background: var(--yazi-soluk);
+}
+
+/* ── Radar ve trafik ışığı ── */
+.hrt-radar,
+.hrt-isik {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+.hrt-radar > i,
+.hrt-isik > i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+}
+.hrt-radar > i {
+  top: -13px;
+  left: -13px;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--yazi);
+  border-radius: var(--kose-0);
+  background: var(--kirmizi-dolu);
+  box-shadow: var(--golge-1);
+  color: var(--yazi);
+}
+.hrt-radar .ik {
+  width: 16px;
+  height: 16px;
+}
+.hrt-kucuk .hrt-radar > i {
+  transform: scale(0.7);
+}
+.hrt-isik > i {
+  top: -10px;
+  left: -10px;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--cizgi-3);
+  border-radius: 50%;
+  background: var(--yuzey-1);
+  color: var(--kehribar);
+}
+.hrt-isik .ik {
+  width: 13px;
+  height: 13px;
+}
+
+/* ── Güzergah şeridindeki tahmini saatler ve hava (konum --x: 0–1) ── */
+.hrt-saat {
+  left: calc(22px + (100% - 44px) * var(--x, 0));
+}
+.hrt-saat > .ik {
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: 2px;
+  vertical-align: -0.25em;
+}
+
+/* ── Panel: yol bilgisi (radar, ışık ve yer çipleri; yalnız yer çipine dokunulur) ── */
+/* Çipler eşit sütunlarda dizilir (telefonda iki, geniş ekranda daha çok): yatay kaydırmada sağdaki çip yarım görünüp gözden
+   kaçıyordu, doğal genişlikte ise dar ekranda her çip ayrı satıra düşüp yol bilgisi panelin görünen kısmından taşıyordu.
+   Sütuna sığmayan yazı "…" ile kısalır; yerin tam adı çipin ekran okuyucu etiketinde ve dokununca açılan ayrıntıdadır. */
+.hrt-yol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  overflow-x: visible;
+}
+.hrt-yol > .cip {
+  min-width: 0;
+  padding: 0 var(--b2);
+  font-size: var(--y13);
+}
+.hrt-yol > span.cip {
+  cursor: default;
+}
+.hrt-yol > .cip.tehlike {
+  border-color: var(--ton);
+  background: var(--ton-z);
+  color: var(--ton);
+}
+.hrt-yazi {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Katman seçici penceresi ── */
+.hrt-katman .satir:not(.secili) > .hrt-secim {
+  visibility: hidden;
+}
+.hrt-katman .satir > .hrt-secim {
+  flex: none;
+  color: var(--vurgu-acik);
+}
+
+/* ── Zayıf GPS şeridi ── */
+/* sağ üst köşe yakınlaştırma düğmelerinin, navigasyonda pusulanın, kısa haritada yüzer düğme sütununundur: şerit de çatının
+   sol üst sütunu (.ana-ust-sol) gibi o sütun kadar yer bırakır, kapatma düğmesi hiçbir düğmenin altında kalmaz */
+.hrt-kaba {
+  max-width: calc(100% - var(--dokun) - var(--b1) - var(--b2));
+}
+.hrt-kaba-yazi {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* ── Çevrimdışı harita penceresi ── */
+.cvd-cubuk {
+  margin-top: var(--b2);
+}

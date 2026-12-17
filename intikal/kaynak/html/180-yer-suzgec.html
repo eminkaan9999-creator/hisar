@@ -1,4 +1,17 @@
-<div class="ov" id="ovPoiF"><div class="sheet menu"><div class="mbas"><h2>Güzergah Üstü Yerler</h2><button class="mx" id="pfKapat" aria-label="Kapat">✕</button></div>
-  <p class="small" id="pfOzet" style="margin-top:0"></p><div id="pfIc" class="pfIc"></div>
-  <p class="small" style="opacity:.75">Tüm Türkiye: haritayı hangi ile, ilçeye yakınlaştırırsanız oranın yerleri yüklenir (ilk açılışta birkaç saniye sürebilir, sonra telefonda saklanır). Akaryakıt, dinlenme tesisi ve hastane uzaktan; lokanta, AVM, otel daha yakınlaştırınca; market, eczane, cami, WC en yakında görünür. Simgeye dokununca detayları açılır.</p>
-  <button class="mbtn pri" id="pfKaydet" style="width:100%;background:#2f7d52">Uygula</button></div></div>
+<div class="ov" id="ovPoiF" data-tur="alt">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pfBas">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="pfBas">Güzergah üstü yerler</h2>
+      <button type="button" class="p-kapat" id="pfKapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-govde">
+      <p class="aciklama" id="pfOzet"></p>
+      <div id="pfIc"></div>
+      <p class="dipnot ub-4">Haritayı bir bölgeye yakınlaştırınca oranın yerleri yüklenir; ilk seferde birkaç saniye sürer, sonra telefonda saklanır. Akaryakıt, dinlenme tesisi ve hastane uzaktan; lokanta, AVM ve otel daha yakından; market, eczane, cami ve WC en yakından görünür. Simgeye dokununca yerin ayrıntısı açılır.</p>
+    </div>
+    <footer class="p-alt">
+      <button type="button" class="dugme" data-kapat>Vazgeç</button>
+      <button type="button" class="dugme ana" id="pfUygula">Uygula</button>
+    </footer>
+  </div>
+</div>

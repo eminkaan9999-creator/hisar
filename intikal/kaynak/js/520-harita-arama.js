@@ -1,79 +1,558 @@
-// ===== Arama ve kategoriler (Google Haritalar gibi) =====
-POI_TUR.yer = ['📍', 'Yer', '#3b8bff', 9];
+// ===== Arama penceresi (#ovAra: yer arama, kategori çipleri) ve kategori penceresi (#ovKat) =====
+// Arama sırası: önce telefondaki bilgiler (kontrol noktaları, konvoy araçları, son aramalar) hemen gösterilir; ardından
+// yazmaya ara verilince (350 ms) internette aranır (Photon, sonuç yoksa Nominatim). Yeni arama başlayınca eskisi iptal
+// edilir; geç gelen eski yanıt yenisinin üstüne yazmaz. Dış kaynaktan gelen her ad esc() ile ve en çok 80 harf yazılır.
+
+// Kategoriler: [simge, ad, OSM türleri, görünen ad]. Ad (1. öğe) sözleşmedir: asistan 'Benzinlik', 'Hastane', 'Eczane' ile arar.
 const KAT = [
-  ['⛽', 'Benzinlik', ['fuel']],
-  ['🍽️', 'Restoran', ['restaurant', 'fast_food', 'food_court']],
-  ['🏨', 'Otel', ['hotel', 'motel', 'guest_house']],
-  ['🛣️', 'Dinlenme', ['services', 'rest_area']],
-  ['☕', 'Kafe', ['cafe', 'bakery']],
-  ['🛒', 'Market', ['supermarket']],
-  ['🛍️', 'AVM', ['mall']],
-  ['🏥', 'Hastane', ['hospital', 'clinic']],
-  ['💊', 'Eczane', ['pharmacy']],
-  ['🕌', 'Cami', ['place_of_worship']],
-  ['🚻', 'WC', ['toilets']],
-  ['🏧', 'ATM', ['atm', 'bank']],
-  ['🚓', 'Polis', ['police']],
-  ['🔧', 'Tamir', ['car_repair', 'tyres']],
-  ['🔌', 'Şarj', ['charging_station']]
+  ['yakit', 'Benzinlik', ['fuel'], 'Akaryakıt'],
+  ['lokanta', 'Restoran', ['restaurant', 'fast_food', 'food_court']],
+  ['otel', 'Otel', ['hotel', 'motel', 'guest_house']],
+  ['otopark', 'Dinlenme', ['services', 'rest_area']],
+  ['kahve', 'Kafe', ['cafe', 'bakery']],
+  ['market', 'Market', ['supermarket']],
+  ['market', 'AVM', ['mall']],
+  ['hastane', 'Hastane', ['hospital', 'clinic']],
+  ['eczane', 'Eczane', ['pharmacy']],
+  ['cami', 'Cami', ['place_of_worship']],
+  ['tuvalet', 'WC', ['toilets']],
+  ['bina', 'ATM', ['atm', 'bank']],
+  ['kalkan', 'Polis', ['police']],
+  ['tamir', 'Tamir', ['car_repair', 'tyres']],
+  ['simsek', 'Şarj', ['charging_station']]
 ];
-function katCipler(el, kaynak) {
-  el.innerHTML = KAT.map((k, i) => '<button class="katC" data-k="' + i + '"><span>' + k[0] + '</span>' + k[1] + '</button>').join('');
-  el.querySelectorAll('.katC').forEach(b => (b.onclick = () => katAc(+b.dataset.k, kaynak)));
+// Kategorinin ekranda görünen adı
+const katAd = k => k[3] || k[1];
+// Boş liste yazısında kullanılan ad ("kayıtlı … bulunamadı"); kısaltmalar büyük harfle kalır
+const KAT_TEKIL = {
+  Benzinlik: 'akaryakıt istasyonu',
+  Dinlenme: 'dinlenme tesisi',
+  AVM: 'AVM',
+  WC: 'tuvalet',
+  ATM: 'ATM ya da banka',
+  Polis: 'karakol',
+  Tamir: 'tamirci ya da lastikçi',
+  Şarj: 'şarj istasyonu'
+};
+const katTekil = k => KAT_TEKIL[k[1]] || katAd(k).toLocaleLowerCase('tr');
+// Haritanın ortası [enlem, boylam]; harita hazır değilse null
+function haritaMerkez() {
+  try {
+    const c = map.getCenter();
+    return [c.lat, c.lng];
+  } catch (_) {
+    return null;
+  }
 }
-const KS = { ref: null, i: 0, sek: 'ileri' };
-async function katAc(i, kaynak) {
-  const k = KAT[i];
-  KS.i = i;
-  KS.kaynak = kaynak;
-  const ref =
-    lastFix ||
-    (() => {
+// Kategori çiplerini kaba bir kez çizer; dokunuş kaptaki tek dinleyiciyle katAc'a gider
+function katCipler(el, kaynak) {
+  if (!el || el.dataset.kuruldu) return;
+  el.dataset.kuruldu = '1';
+  el.innerHTML = KAT.map(
+    (k, i) => '<button type="button" class="cip" data-is="kat" data-no="' + i + '">' + ik(k[0]) + esc(katAd(k)) + '</button>'
+  ).join('');
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-is="kat"]');
+    if (b) katAc(+b.dataset.no, kaynak);
+  });
+}
+
+// ---------------------------------------------------------------- yer arama ----------------------------------------------------------------
+// sira: son başlatılan aramanın numarası · ac: süren isteğin iptali · L: listedeki kayıtlar · secim: seçim kipinde geri çağrı
+const ARA = { sira: 0, zm: 0, ac: null, q: '', L: [], secim: null, gcAcik: false, son: null };
+// Yer türü adları (Photon/Nominatim'in osm_value/type değerleri)
+const ARA_TUR = {
+  city: 'Şehir',
+  town: 'İlçe',
+  village: 'Köy',
+  hamlet: 'Mezra',
+  suburb: 'Mahalle',
+  neighbourhood: 'Mahalle',
+  quarter: 'Mahalle',
+  isolated_dwelling: 'Yerleşim',
+  locality: 'Mevki',
+  county: 'İlçe',
+  district: 'İlçe',
+  state: 'İl',
+  province: 'İl',
+  municipality: 'Belde',
+  military: 'Askeri bölge',
+  barracks: 'Kışla',
+  aerodrome: 'Havalimanı',
+  station: 'İstasyon',
+  bus_station: 'Otogar',
+  bus_stop: 'Durak',
+  parking: 'Otopark',
+  school: 'Okul',
+  university: 'Üniversite',
+  convenience: 'Bakkal',
+  marketplace: 'Pazar',
+  doctors: 'Sağlık',
+  dentist: 'Diş',
+  park: 'Park',
+  stadium: 'Stadyum',
+  industrial: 'Sanayi',
+  motorway: 'Otoyol',
+  trunk: 'Devlet yolu',
+  primary: 'Ana yol',
+  secondary: 'İl yolu',
+  tertiary: 'Yol',
+  unclassified: 'Yol',
+  residential: 'Sokak / cadde',
+  living_street: 'Sokak',
+  service: 'Servis yolu',
+  motorway_junction: 'Kavşak / çıkış'
+};
+// Türün okunur adı: önce yerler tablosu (akaryakıt, otel…), sonra yerleşim/yol türleri
+function araTurAd(t) {
+  if (!t) return '';
+  if (t !== 'yer' && POI_TUR[t]) return POI_TUR[t][1];
+  return ARA_TUR[t] || '';
+}
+// Karşılaştırma için sadeleştirilmiş yazı (büyük/küçük harf ve şapka farkı yok)
+function araKucuk(t) {
+  return String(t || '')
+    .toLocaleLowerCase('tr')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i');
+}
+// Telefondaki kayıtlar: güzergahın kontrol noktaları (geçildi bilgisiyle) ve sorgu varsa konvoy araçları
+function araYerel(q) {
+  const k = araKucuk(q),
+    L_ = [];
+  try {
+    PTS.forEach((p, i) => {
+      const ad_ = String(p[2] || '');
+      if (k && !araKucuk(ad_).includes(k)) return;
+      const j = ORD.indexOf(i);
+      let gc = false;
       try {
-        const c = map.getCenter();
-        return [c.lat, c.lng];
-      } catch (_) {
-        return null;
-      }
-    })();
-  KS.ref = ref;
-  $('ovMenu').classList.remove('open');
-  $('ovAra').classList.remove('open');
-  $('katBas').innerHTML =
-    k[0] + ' ' + k[1] + (kaynak === 'yt' ? ' <small style="font-size:13px;color:#9fb4d0">· yol tarifine durak</small>' : '');
-  $('katListe').innerHTML = '<p class="small">Aranıyor…</p>';
-  $('ovKat').classList.add('open');
-  katCiz();
-  if (ref) {
-    const a = Math.floor(ref[0] * 10),
-      o = Math.floor(ref[1] * 10),
-      K = [];
-    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) K.push(a + x + '_' + (o + y));
-    const eksik = K.filter(q => !POI.v[q]);
-    if (eksik.length) {
-      try {
-        const r = await fetch(SB + '/functions/v1/osm', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-          body: JSON.stringify({ k: eksik, ll: ref, tur: 'poi' })
-        });
-        const j = await r.json();
-        if (j && j.v) {
-          Object.assign(POI.v, j.v);
-          poiSakla();
-        }
-        if (j && j.bekleyen) {
-          KS.bek = j.bekleyen;
-          clearTimeout(KS.t);
-          KS.t = setTimeout(() => {
-            if ($('ovKat').classList.contains('open')) katAc(KS.i, KS.kaynak);
-          }, 15000);
-        } else KS.bek = 0;
+        gc = j >= 0 && (gecilen.has(j) || (j < ORD.length - 1 && WPD[j] != null && prog > WPD[j] + 50));
       } catch (_) {}
+      L_.push({
+        ll: [+p[4], +p[5]],
+        ad: yerAdKisa(ad_),
+        alt: (j >= 0 ? kod(j) + ' · ' : '') + (gc ? 'Geçildi' : 'Kontrol noktası'),
+        tur: 'kn',
+        gc,
+        j: j < 0 ? 1e6 + i : j
+      });
+    });
+  } catch (_) {}
+  L_.sort((a, b) => a.j - b.j);
+  try {
+    if (k && AR.L)
+      AR.L.forEach(o => {
+        if (o && o.ll && (araKucuk(o.plaka).includes(k) || araKucuk(o.ad).includes(k)))
+          L_.push({ ll: o.ll, ad: yerAdKisa(o.plaka || o.ad || 'Araç'), alt: 'Konvoy aracı', tur: 'arac' });
+      });
+  } catch (_) {}
+  return k ? L_.slice(0, 5) : L_;
+}
+// Son aramalara ekler (it_sonAra: en çok 6; kontrol noktası ve araç yazılmaz)
+function araSonEkle(x) {
+  if (!x || !x.ll || x.tur === 'kn' || x.tur === 'arac' || x.ben) return;
+  const L_ = (store.get('it_sonAra') || []).filter(y => y && y.ad !== x.ad);
+  L_.unshift({ ll: [+x.ll[0], +x.ll[1]], ad: yerAdKisa(x.ad), alt: yerAdKisa(x.alt || ''), ik: '🕘' });
+  store.set('it_sonAra', L_.slice(0, 6));
+}
+// Bir adresi 9 sn zaman aşımıyla okur; iptal edilirse ya da süre dolarsa hata fırlatır
+async function araGetir(url, ac) {
+  const zt = setTimeout(() => ac.abort(), 9000);
+  try {
+    const r = await fetch(url, { signal: ac.signal });
+    if (!r.ok) throw new Error('durum ' + r.status);
+    return await r.json();
+  } finally {
+    clearTimeout(zt);
+  }
+}
+// Photon sonucunu kayda çevirir (ad, tür ve bağlı olduğu ilçe/il)
+function araPhoton(f, q) {
+  const pr = f.properties || {},
+    ad_ = pr.name || q;
+  const ust = [pr.district, pr.county, pr.city, pr.state].filter(x => x && x !== ad_);
+  const tur = araTurAd(pr.osm_value) || araTurAd(pr.type),
+    yer = [...new Set(ust)].join(', ');
+  return {
+    ll: [+f.geometry.coordinates[1], +f.geometry.coordinates[0]],
+    ad: yerAdKisa(ad_),
+    alt: yerAdKisa(tur && yer ? tur + ' · ' + yer : tur || yer),
+    tur: 'yer'
+  };
+}
+// Nominatim sonucunu kayda çevirir
+function araNominatim(x, q) {
+  const a = x.address || {},
+    tur = araTurAd(x.addresstype) || araTurAd(x.type),
+    yer = [a.town || a.county || a.city_district, a.province || a.state].filter(Boolean).join(', ');
+  return {
+    ll: [+x.lat, +x.lon],
+    ad: yerAdKisa(x.name || String(x.display_name || q).split(',')[0]),
+    alt: yerAdKisa(tur && yer ? tur + ' · ' + yer : tur || yer),
+    tur: 'yer'
+  };
+}
+// İnternette arar: Photon (harita ortasına yakın olanlar önce), sonuç yoksa Nominatim.
+// Dönüş: { L } ya da { hata }; arama bu arada eskidiyse null
+async function araUzak(q, no) {
+  let L_ = null,
+    hata = null;
+  const c = haritaMerkez();
+  try {
+    const ac = (ARA.ac = new AbortController());
+    const j = await araGetir(
+      'https://photon.komoot.io/api/?limit=8&bbox=25.5,35.7,45.0,42.3&q=' +
+        encodeURIComponent(q) +
+        (c ? '&lat=' + c[0].toFixed(3) + '&lon=' + c[1].toFixed(3) : ''),
+      ac
+    );
+    L_ = (j.features || []).filter(f => f && f.geometry && Array.isArray(f.geometry.coordinates)).map(f => araPhoton(f, q));
+  } catch (e) {
+    hata = e;
+  }
+  if (no !== ARA.sira) return null;
+  if (!L_ || !L_.length) {
+    try {
+      const ac = (ARA.ac = new AbortController());
+      const j = await araGetir(
+        'https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=8&countrycodes=tr&accept-language=tr&q=' +
+          encodeURIComponent(q),
+        ac
+      );
+      L_ = (Array.isArray(j) ? j : []).map(x => araNominatim(x, q));
+      hata = null;
+    } catch (e) {
+      if (!L_) hata = e;
     }
   }
+  if (no !== ARA.sira) return null;
+  if (hata && !L_) return { hata };
+  return { L: (L_ || []).filter(x => isFinite(x.ll[0]) && isFinite(x.ll[1])) };
+}
+// Yazarken: temizle düğmesi; arama 350 ms ara verince
+function araGirdi() {
+  const q = $('mAra').value;
+  gizle($('araTemizle'), !q);
+  clearTimeout(ARA.zm);
+  if (!q.trim()) {
+    araYap('');
+    return;
+  }
+  ARA.zm = setTimeout(() => araYap(q.trim()), 350);
+}
+// Klavyenin "Ara" tuşu: beklemeden arar ve klavyeyi kapatır (sonuçlar görünsün)
+function araTus(e) {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  clearTimeout(ARA.zm);
+  araYap($('mAra').value.trim(), true);
+  $('mAra').blur();
+}
+// Arama kutusunu boşaltır, odağı kutuya verir
+function araTemizle() {
+  $('mAra').value = '';
+  gizle($('araTemizle'), true);
+  araYap('', true);
+  $('mAra').focus();
+}
+// Aramayı yapar ve listeyi çizer; yeni arama başlayınca eskisi iptal olur, eski yanıt yazılmaz
+async function araYap(q, hemen) {
+  if (!hemen && q === ARA.q && ARA.son) return;
+  const no = ++ARA.sira;
+  ARA.q = q;
+  try {
+    if (ARA.ac) ARA.ac.abort();
+  } catch (_) {}
+  ARA.ac = null;
+  const yerel = araYerel(q);
+  if (q.length < 2) {
+    araCiz({ q, yerel, durum: q ? 'kisa' : 'bos' });
+    return;
+  }
+  if (navigator.onLine === false) {
+    araCiz({ q, yerel, durum: 'cevrimdisi' });
+    return;
+  }
+  araCiz({ q, yerel, durum: 'yukleniyor' });
+  const y = await araUzak(q, no);
+  if (!y || no !== ARA.sira) return;
+  ARA.ac = null;
+  araCiz({ q, yerel, uzak: y.L || [], durum: y.hata ? (navigator.onLine === false ? 'cevrimdisi' : 'hata') : '' });
+}
+// Bir sonuç satırı (ad ve alt satır dış kaynaktan gelir: esc)
+function araSatir(x, i) {
+  const ik_ = x.ben
+    ? 'konumum'
+    : x.tur === 'kn'
+      ? x.gc
+        ? 'onay-daire'
+        : 'bayrak'
+      : x.tur === 'arac'
+        ? 'kamyon'
+        : x.tur === 'son'
+          ? 'gecmis'
+          : 'konum';
+  const ton = x.ben ? ' vurgu' : x.tur === 'kn' ? (x.gc ? ' olumlu' : ' vurgu') : x.tur === 'arac' ? ' bilgi' : '';
+  const bz = yerKonumum(),
+    uz = bz && x.ll && !x.ben && !x.gc ? kmYaz(hav(bz, x.ll)) : '';
+  return (
+    '<button type="button" class="satir" data-is="sec" data-no="' +
+    i +
+    '"><span class="satir-ik' +
+    ton +
+    '">' +
+    ik(ik_) +
+    '</span><span class="satir-govde"><span class="satir-ad kes-2">' +
+    esc(x.ad) +
+    '</span>' +
+    (x.alt ? '<span class="satir-alt kes">' + esc(x.alt) + '</span>' : '') +
+    '</span>' +
+    (uz ? '<span class="satir-deger">' + uz + '</span>' : '') +
+    '</button>'
+  );
+}
+// Boş durum kutusu (ikon adı boşsa dönen gösterge)
+function araBos(ikon, baslik, metin, dugme) {
+  return (
+    '<div class="bos-durum">' +
+    (ikon ? ik(ikon) : '<span class="donen"></span>') +
+    '<b>' +
+    baslik +
+    '</b><span>' +
+    metin +
+    '</span>' +
+    (dugme || '') +
+    '</div>'
+  );
+}
+// Sonuç alanını duruma göre çizer: boş (son aramalar, kontrol noktaları), yükleniyor, sonuç, sonuç yok, çevrimdışı, hata
+function araCiz(d) {
+  ARA.son = d;
+  const L_ = (ARA.L = []);
+  const liste = X => {
+    const ilk = L_.length;
+    L_.push(...X);
+    return '<div class="liste">' + X.map((x, i) => araSatir(x, ilk + i)).join('') + '</div>';
+  };
+  const yeniden = '<button type="button" class="dugme" data-is="yeniden">' + ik('yenile') + 'Yeniden dene</button>';
+  let h = '',
+    durum = '';
+  if (d.durum === 'bos') {
+    if (ARA.secim) h += liste([{ ben: 1, ad: 'Konumunuz', alt: 'Telefonun bulunduğu yer' }]);
+    const son = (store.get('it_sonAra') || []).filter(x => x && Array.isArray(x.ll)).slice(0, 6);
+    if (son.length)
+      h +=
+        '<h3 class="bolum-bas">Son aramalar</h3>' +
+        liste(son.map(x => ({ ll: x.ll, ad: yerAdKisa(x.ad), alt: yerAdKisa(x.alt || ''), tur: 'son' })));
+    const sir = d.yerel.filter(x => !x.gc),
+      gc = d.yerel.filter(x => x.gc);
+    if (sir.length) h += '<h3 class="bolum-bas">Sıradaki kontrol noktaları</h3>' + liste(sir);
+    if (gc.length) {
+      h +=
+        '<div class="bolum-bas"><h3>Geçilen noktalar · ' +
+        gc.length +
+        '</h3><button type="button" class="dugme sessiz kucuk" data-is="gc" aria-expanded="' +
+        ARA.gcAcik +
+        '">' +
+        (ARA.gcAcik ? 'Gizle' : 'Göster') +
+        '</button></div>';
+      if (ARA.gcAcik) h += liste(gc);
+    }
+    if (!h) h = araBos('ara', 'Yer arayın', 'Kontrol noktası, il, ilçe, köy, adres ya da işletme adı yazın.');
+  } else {
+    const hepsi = d.yerel.concat(d.uzak || []);
+    if (hepsi.length) h += liste(hepsi);
+    if (d.durum === 'kisa') {
+      if (!hepsi.length) h += araBos('ara', 'Biraz daha yazın', 'İnternette aramak için en az iki harf gerekir.');
+    } else if (d.durum === 'yukleniyor') {
+      h += hepsi.length ? '<p class="ara-bekle dipnot"><span class="donen"></span>İnternette aranıyor…</p>' : araBos('', 'Aranıyor…', '');
+      durum = 'Aranıyor';
+    } else if (d.durum === 'cevrimdisi') {
+      h += hepsi.length
+        ? '<div class="bildiri uyari ub-3">' +
+          ik('wifi-yok') +
+          '<div><b>Bağlantı yok.</b> Yalnız güzergahtaki noktalar ve konvoy araçları arandı.</div></div>'
+        : araBos(
+            'wifi-yok',
+            'Bağlantı yok',
+            'İnternet gelince yeniden arayın. Kontrol noktaları ve konvoy araçları bağlantısız da bulunur.',
+            yeniden
+          );
+      durum = 'Bağlantı yok';
+    } else if (d.durum === 'hata') {
+      h += hepsi.length
+        ? '<div class="bildiri tehlike ub-3">' +
+          ik('hata') +
+          '<div><b>İnternet araması yapılamadı.</b><div class="ub-2">' +
+          yeniden +
+          '</div></div></div>'
+        : araBos('hata', 'Arama yapılamadı', 'Bağlantıyı denetleyip yeniden deneyin.', yeniden);
+      durum = 'Arama yapılamadı';
+    } else if (!hepsi.length) {
+      h += araBos('ara', 'Sonuç bulunamadı', '“' + esc(d.q.slice(0, 60)) + '” için sonuç yok. Farklı yazmayı deneyin.');
+      durum = 'Sonuç bulunamadı';
+    }
+    if (!durum && hepsi.length) durum = hepsi.length + ' sonuç';
+  }
+  htmlYaz($('mAraSon'), h);
+  yaz($('araDurum'), durum);
+}
+// Sonuç listesine dokunuş: seç, yeniden dene, geçilen noktaları aç/kapa
+function araTikla(e) {
+  const b = e.target.closest('[data-is]');
+  if (!b) return;
+  const is = b.dataset.is;
+  if (is === 'yeniden') {
+    araYap($('mAra').value.trim(), true);
+    return;
+  }
+  if (is === 'gc') {
+    ARA.gcAcik = !ARA.gcAcik;
+    araCiz(ARA.son || { q: '', yerel: araYerel(''), durum: 'bos' });
+    return;
+  }
+  if (is !== 'sec') return;
+  const x = ARA.L[+b.dataset.no];
+  if (!x) return;
+  const sec = ARA.secim;
+  ARA.secim = null;
+  if (!x.ben) araSonEkle(x);
+  $('mAra').value = '';
+  gizle($('araTemizle'), true);
+  ARA.q = '';
+  ARA.son = null;
+  pencereKapat('ovAra');
+  if (sec) {
+    sec(x.ben ? { ben: 1, ad: 'Konumunuz' } : { ad: x.ad, ll: x.ll.slice() });
+    return;
+  }
+  try {
+    map.setView(x.ll, Math.max(map.getZoom(), 15));
+  } catch (_) {}
+  poiDetay({ ll: x.ll.slice(), tur: 'yer', ad: x.ad, alt: x.alt });
+}
+// Pencere açılınca: çipler (ilk açılışta), kutudaki yazıya göre liste; kurucu yol tarifini gizlediyse "Yol tarifi al" da yok
+function araAcildi() {
+  katCipler($('mKat'), '');
+  if (!ARA.secim) gizle($('araAlt'), !yerKapiAcik('bYt'));
+  const q = $('mAra').value.trim();
+  gizle($('araTemizle'), !$('mAra').value);
+  araYap(q, !q);
+}
+// Pencere kapanınca: süren arama iptal (yarım kalan arama yeniden açılınca tekrarlanır), seçim kipi biter
+function araKapandi() {
+  clearTimeout(ARA.zm);
+  try {
+    if (ARA.ac) ARA.ac.abort();
+  } catch (_) {}
+  ARA.ac = null;
+  ARA.sira++;
+  if (ARA.son && ARA.son.durum === 'yukleniyor') ARA.son = null;
+  const sec = ARA.secim;
+  ARA.secim = null;
+  yaz($('araBaslik'), 'Ara');
+  gizle($('mKat'), false);
+  gizle($('araAlt'), false);
+  if (sec) {
+    $('mAra').value = '';
+    ARA.q = '';
+    ARA.son = null;
+    if (sec.vazgec) sec.vazgec();
+  }
+}
+// Seçim kipi: Ara penceresi yol tarifinin bir noktasını seçmek için açılır (çipler ve alt düğme gizli, "Konumunuz" ilk satır)
+function araSec(baslik, sec, vazgec) {
+  if (pencereAcikMi('ovAra')) pencereKapat('ovAra');
+  $('mAra').value = '';
+  ARA.q = '';
+  ARA.son = null;
+  sec.vazgec = vazgec || null;
+  ARA.secim = sec;
+  yaz($('araBaslik'), baslik);
+  gizle($('mKat'), true);
+  gizle($('araAlt'), true);
+  pencereAc('ovAra');
+  setTimeout(() => {
+    if (pencereAcikMi('ovAra') && ARA.secim === sec) $('mAra').focus();
+  }, 250);
+}
+
+// ---------------------------------------------------------------- kategori penceresi ----------------------------------------------------------------
+// ref: aramanın merkezi · sek: 'ileri' (güzergahta ileride) | 'yakin' · kaynak: '' | 'yt' (yol tarifine durak) · no: son açılış
+const KS = { ref: null, i: 0, sek: 'ileri', kaynak: '', bek: 0, t: 0, yuk: false, hata: false, L: [], no: 0 };
+// Güzergah (intikal rotası) var mı: yoksa "Güzergahta ileride" anlamsızdır
+function katRotaVar() {
+  try {
+    return R.length > 1;
+  } catch (_) {
+    return false;
+  }
+}
+// Arama merkezinin çevresindeki 3×3 karo (0,1°)
+function katKarolar(ref) {
+  const K = [];
+  if (!ref) return K;
+  const a = Math.floor(ref[0] * 10),
+    o = Math.floor(ref[1] * 10);
+  for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) K.push(a + x + '_' + (o + y));
+  return K;
+}
+// Kategori penceresini açar; çevredeki karoların eksiğini sunucudan ister (bekleyen varsa 15 sn sonra yeniden)
+async function katAc(i, kaynak) {
+  const k = KAT[i];
+  if (!k) return;
+  const no = ++KS.no;
+  clearTimeout(KS.t);
+  const yeni = KS.i !== i || !pencereAcikMi('ovKat'); // yeni tür ya da ilk açılış: liste başa alınır
+  KS.i = i;
+  KS.kaynak = kaynak || '';
+  KS.ref = yerKonumum() || haritaMerkez();
+  KS.hata = false;
+  KS.bek = 0;
+  if (pencereAcikMi('ovAra')) pencereKapat('ovAra');
+  KS.yuk = true;
+  pencereAc('ovKat');
+  if (yeni) yerBasaAl('ovKat');
+  katCiz();
+  try {
+    await POI.ilk;
+  } catch (_) {}
+  if (no !== KS.no) return;
+  const eksik = katKarolar(KS.ref).filter(q => !POI.v[q]);
+  if (eksik.length && navigator.onLine === false) KS.hata = true;
+  else if (eksik.length) {
+    const ac = new AbortController(),
+      zt = setTimeout(() => ac.abort(), 15000);
+    try {
+      const r = await fetch(SB + '/functions/v1/osm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
+        body: JSON.stringify({ k: eksik, ll: KS.ref, tur: 'poi' }),
+        signal: ac.signal
+      });
+      const j = await r.json();
+      if (j && j.v) {
+        Object.assign(POI.v, j.v);
+        poiSakla();
+      }
+      KS.bek = (j && j.bekleyen) || 0;
+    } catch (_) {
+      KS.hata = true;
+    } finally {
+      clearTimeout(zt);
+    }
+    if (no !== KS.no) return;
+    if (KS.bek)
+      KS.t = setTimeout(() => {
+        if (pencereAcikMi('ovKat') && no === KS.no) katAc(KS.i, KS.kaynak);
+      }, 15000);
+  }
+  KS.yuk = false;
   katCiz();
 }
+// Seçili kategorinin yerleri: güzergah boyunca bilinenler + çevre karolarındakiler (d/off güzergaha göre, uz merkeze uzaklık)
 function katVeri() {
   const k = KAT[KS.i],
     ref = KS.ref,
@@ -88,16 +567,11 @@ function katVeri() {
   POI.L.forEach(p => {
     if (k[2].includes(p.tur)) ekle(p);
   });
-  if (ref) {
-    const a = Math.floor(ref[0] * 10),
-      o = Math.floor(ref[1] * 10);
-    for (let x = -1; x <= 1; x++)
-      for (let y = -1; y <= 1; y++)
-        (POI.v[a + x + '_' + (o + y)] || []).forEach(n => {
-          if (k[2].includes(n[2]))
-            ekle({ ll: [n[0], n[1]], tur: n[2], ad: n[3], marka: n[4], mutfak: n[5], saat: n[6], tel: n[7], cami: n[8] });
-        });
-  }
+  katKarolar(ref).forEach(q =>
+    (POI.v[q] || []).forEach(n => {
+      if (k[2].includes(n[2])) ekle(poiNesne(n));
+    })
+  );
   L_.forEach(p => {
     if (p.d == null) {
       try {
@@ -113,78 +587,129 @@ function katVeri() {
   });
   return L_;
 }
+// Bir kategori satırı
+function katSatir(p, i, sek) {
+  const t = POI_TUR[p.tur] || POI_TUR.yer,
+    ileri = p.d - prog;
+  // "varış" ile saatin arası bölünmez boşluk: dar ekranda saat tek başına alt satıra düşmesin
+  const ust =
+    sek === 'ileri'
+      ? kmYaz(ileri) +
+        ' ileride' +
+        (p.off > 60 ? ' · yoldan ' + kmYaz(p.off) : ' · yol kenarında') +
+        (ileri > 500 ? ' · varış\u00a0' + hm(Date.now() + (ileri / ortHiz()) * 1000) : '')
+      : kmYaz(p.uz) + ' uzakta';
+  const ek = [p.marka && p.ad && p.marka !== p.ad ? p.marka : '', p.saat ? poiSaat(p.saat) : ''].filter(Boolean).join(' · ');
+  return (
+    '<button type="button" class="satir" data-is="sec" data-no="' +
+    i +
+    '"><span class="satir-ik ' +
+    t[2] +
+    '">' +
+    ik(t[0]) +
+    '</span><span class="satir-govde"><span class="satir-ad kes-2">' +
+    esc(yerAdKisa(p.ad || p.marka || t[1])) +
+    '</span><span class="satir-alt">' +
+    esc(ust) +
+    '</span>' +
+    (ek ? '<span class="satir-alt kes">' + esc(yerAdKisa(ek)) + '</span>' : '') +
+    '</span>' +
+    ik('ileri', 'satir-ok') +
+    '</button>'
+  );
+}
+// Kategori listesini çizer (sekme, başlık, boş/yükleniyor/hata durumları)
 function katCiz() {
-  const L_ = katVeri(),
-    k = KAT[KS.i];
-  let liste;
-  if (KS.sek === 'ileri')
-    liste = L_.filter(p => p.off < (k[2].some(t => POI_TUR[t] && POI_TUR[t][3] === 1) ? 2500 : 1000) && p.d > prog + 100)
-      .sort((a, b) => a.d - b.d)
-      .slice(0, 30);
-  else
-    liste = L_.slice()
-      .sort((a, b) => a.uz - b.uz)
-      .slice(0, 30);
+  const k = KAT[KS.i],
+    rota = katRotaVar(),
+    sek = rota ? KS.sek : 'yakin';
+  gizle($('katSek'), !rota);
   $('katSek')
     .querySelectorAll('button')
-    .forEach(b => b.classList.toggle('on', b.dataset.s === KS.sek));
-  $('katListe').innerHTML = liste.length
-    ? liste
-        .map((p, i) => {
-          const t = POI_TUR[p.tur] || POI_TUR.yer,
-            ileri = p.d - prog;
-          const ust =
-            KS.sek === 'ileri'
-              ? kmYaz(ileri) + ' ileride' + (p.off > 60 ? ' · yoldan ' + kmYaz(p.off) : ' · yol kenarında')
-              : kmYaz(p.uz) + ' uzakta';
-          const varis = KS.sek === 'ileri' && ileri > 500 ? ' · ~' + hm(Date.now() + (ileri / ortHiz()) * 1000) : '';
-          return (
-            '<button class="katS" data-i="' +
-            i +
-            '"><span class="katI" style="--c:' +
-            t[2] +
-            '">' +
-            t[0] +
-            '</span><div><b>' +
-            esc(p.ad || p.marka || t[1]) +
-            '</b><small>' +
-            esc(ust + varis) +
-            '</small>' +
-            (p.marka && p.ad && p.marka !== p.ad ? '<small>' + esc(p.marka) + '</small>' : '') +
-            (p.saat ? '<small>🕒 ' + esc(p.saat) + '</small>' : '') +
-            '</div><em>›</em></button>'
-          );
-        })
-        .join('')
-    : '<p class="small" style="padding:10px 0">' +
-      (KS.bek
-        ? 'Bu bölgenin verisi sunucuda yükleniyor, birkaç saniye içinde yenilenecek…'
-        : KS.sek === 'ileri'
-          ? 'Güzergahta ileride kayıtlı yer bulunamadı. "Yakınımda" sekmesine bakın.'
-          : 'Yakında kayıtlı yer bulunamadı.') +
-      '</p>';
-  $('katListe')
-    .querySelectorAll('.katS')
-    .forEach(
-      b =>
-        (b.onclick = () => {
-          const p = liste[+b.dataset.i];
-          $('ovKat').classList.remove('open');
-          try {
-            map.setView(p.ll, Math.max(map.getZoom(), 15));
-          } catch (_) {}
-          poiDetay(p);
-        })
+    .forEach(b => {
+      const on = b.dataset.s === sek;
+      sinifYaz(b, 'on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  const L_ = katVeri();
+  const liste = (
+    sek === 'ileri'
+      ? L_.filter(p => p.off < (k[2].some(t => POI_TUR[t] && POI_TUR[t][3] === 1) ? 2500 : 1000) && p.d > prog + 100).sort(
+          (a, b) => a.d - b.d
+        )
+      : L_.slice().sort((a, b) => a.uz - b.uz)
+  ).slice(0, 30);
+  KS.L = liste;
+  const alt = KS.kaynak === 'yt' ? 'Yol tarifine durak ekleyin' : sek === 'ileri' ? 'Güzergahta ileride' : 'Yakınınızda';
+  htmlYaz($('katBas'), esc(katAd(k)) + '<small>' + alt + (liste.length ? ' · ' + liste.length + ' yer' : '') + '</small>');
+  const ad_ = esc(katTekil(k));
+  let h;
+  if (liste.length) {
+    // çevre karolarının bir kısmı alınamadıysa ya da hazırlanıyorsa liste eksik olabilir: kısa not
+    const not =
+      KS.hata || KS.bek
+        ? '<div class="bildiri uyari ara-not">' +
+          ik(navigator.onLine === false ? 'wifi-yok' : 'bilgi') +
+          '<div>' +
+          (KS.bek
+            ? 'Bu bölgenin verisi hazırlanıyor; liste kendiliğinden yenilenecek.'
+            : navigator.onLine === false
+              ? 'Bağlantı yok: yalnız telefonda kayıtlı yerler gösteriliyor.'
+              : 'Bu bölgenin bir kısmı alınamadı; telefonda kayıtlı yerler gösteriliyor.') +
+          '</div></div>'
+        : '';
+    h = not + '<div class="liste">' + liste.map((p, i) => katSatir(p, i, sek)).join('') + '</div>';
+  } else if (KS.yuk) h = araBos('', 'Yükleniyor', 'Bu bölgenin yerleri alınıyor…');
+  else if (KS.bek)
+    h = araBos('', 'Hazırlanıyor', 'Bu bölgenin verisi sunucuda hazırlanıyor; liste birkaç saniye içinde kendiliğinden yenilenecek.');
+  else if (KS.hata) {
+    const yok = navigator.onLine === false;
+    h = araBos(
+      yok ? 'wifi-yok' : 'hata',
+      yok ? 'Bağlantı yok' : 'Yerler alınamadı',
+      yok
+        ? 'Bu bölgenin yerleri telefonda kayıtlı değil. Bağlantı gelince yeniden deneyin.'
+        : 'Sunucu yanıt vermedi. Biraz sonra yeniden deneyin.',
+      '<button type="button" class="dugme" data-is="yeniden">' + ik('yenile') + 'Yeniden dene</button>'
     );
+  } else if (sek === 'ileri')
+    h = araBos(
+      'yerler',
+      'Güzergahta ileride yok',
+      'Güzergah boyunca ileride kayıtlı ' + ad_ + ' bulunamadı.',
+      '<button type="button" class="dugme" data-is="yakin">Yakınımdakilere bak</button>'
+    );
+  else h = araBos('yerler', 'Yakında bulunamadı', 'Bu bölgede kayıtlı ' + ad_ + ' yok.');
+  htmlYaz($('katListe'), h);
 }
-// menüdeki arama kutusu: seçilen yer için ayrıntı + yol tarifi
-function menuAraKur() {
-  yerAra($('mAra'), $('mAraSon'), (ll, ad) => {
-    $('ovMenu').classList.remove('open');
-    $('ovAra').classList.remove('open');
+// Kategori listesine dokunuş: yer seçimi, yeniden deneme, "Yakınımda"ya geçiş
+function katTikla(e) {
+  const b = e.target.closest('[data-is]');
+  if (!b) return;
+  const is = b.dataset.is;
+  if (is === 'yeniden') katAc(KS.i, KS.kaynak);
+  else if (is === 'yakin') {
+    KS.sek = 'yakin';
+    katCiz();
+  } else if (is === 'sec') {
+    const p = KS.L[+b.dataset.no];
+    if (!p) return;
+    pencereKapat('ovKat');
     try {
-      map.setView(ll, 15);
+      map.setView(p.ll, Math.max(map.getZoom(), 15));
     } catch (_) {}
-    poiDetay({ ll, tur: 'yer', ad });
-  });
+    poiDetay(p);
+  }
+}
+// Sıralama sekmesi (Güzergahta ileride / Yakınımda)
+function katSekme(e) {
+  const b = e.target.closest('button[data-s]');
+  if (!b || b.dataset.s === KS.sek) return;
+  KS.sek = b.dataset.s;
+  katCiz();
+}
+// Pencere kapanınca bekleyen yenileme durur, süren yükleme sonucu yazılmaz
+function katKapandi() {
+  clearTimeout(KS.t);
+  KS.no++;
 }

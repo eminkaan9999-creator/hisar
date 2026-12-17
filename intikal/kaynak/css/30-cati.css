@@ -42,10 +42,13 @@ body.ytAcik .sekme{display:none}
 /* Harita üstü katmanlar: kaplar dokunmayı haritaya bırakır, içindekiler alır */
 .ana-ust,.ana-alt{position:absolute;z-index:var(--z-harita-ustu);right:max(var(--b3),var(--ga-sag));left:max(var(--b3),var(--ga-sol));display:flex;gap:var(--b2);pointer-events:none}
 /* sol üst köşenin en üst satırı haritanın atfınındır (harita alanı oraya koyar; tek satır, ~18 px): üst katman onun altından başlar */
-.ana-ust{top:calc(var(--b5) + var(--b2));flex-direction:column}
+.ana-ust{top:calc(var(--b5) + var(--b2) + var(--yt-ust,0px));flex-direction:column}
 /* alt katman haritanın boyunca uzanır, içindekiler alta oturur: düğme sütunu bu yüksekliğe sığmazsa ikinci sütuna geçer
    (sağ üst köşe, yakınlaştırma düğmeleri yokken boştur: atıf solda) */
-.ana-alt{top:var(--b3);bottom:calc(var(--kose-3) + var(--b3));align-items:flex-end;justify-content:space-between}
+.ana-alt{top:calc(var(--b3) + var(--yt-ust,0px));bottom:calc(var(--kose-3) + var(--b3));align-items:flex-end;justify-content:space-between}
+/* yol tarifinin üst şeridi 3+ noktada haritanın üstüne taşar: --yt-ust taşan boydur (510 ytUstOlc yazar), harita üstü katmanlar ve
+   haritanın sol üstteki atfı onun altından başlar */
+.ana-harita .leaflet-top{top:var(--yt-ust,0px)}
 .ana-ust-sira{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--b2)}
 .ana-ust-sol,.ana-ust-sag,.ana-alt-sol,.ana-fab,.ana-yuva{display:flex;flex-direction:column;gap:var(--b2);min-width:0}
 .ana-ust-sol,.ana-alt-sol{align-items:flex-start}
@@ -63,6 +66,10 @@ body.ytAcik .sekme{display:none}
 .ana-yuva:empty{display:none}
 .ana-ust :is(.ana-yuva,.ana-ust-sol,.ana-ust-sag)>*,.ana-alt>*,.ana-alt-sol>*{pointer-events:auto}
 .ana-alt-sol{pointer-events:none}
+/* düğme sütununun boş yeri (iki sütuna geçince yanındaki boşluk) dokunmayı haritaya ve altında kalan şeride bırakır;
+   sürükleme (440) düğmelerden kabarcıkla gelen olayla başlar */
+.ana-fab{pointer-events:none}
+.ana-fab>*{pointer-events:auto}
 .ana-ortala{margin-inline:auto}
 /* Yakınlaştırma düğmeleri (harita alanı sağ üste koyar, ~75 px): sağ üst köşe navigasyonda ve döndürülmüş haritada pusulanındır;
    harita kutusu 280 px'ten kısaysa yüzer düğme sütunu oraya dek uzanır. Bu durumlarda gizlenir (iki parmakla ve çift dokunarak
@@ -72,9 +79,12 @@ body.ytAcik .sekme{display:none}
 body.navG .ana-harita .leaflet-control-zoom,.ana-harita.don .leaflet-control-zoom{display:none}
 @container ana-harita (max-height:279px){
   .leaflet-control-zoom{display:none}
+  /* pusula görünürken sağ üst köşe onundur: düğme sütunu bir düğme boyu kısalır (pusulanın altında en az 4 px boşluk),
+     sığmayan düğme soldaki ikinci sütuna geçer */
+  .ana-harita:has(#fPusula:not([hidden])) .ana-fab{max-height:calc(100% - 48px - var(--b5))}
 }
 @container ana-harita (min-height:280px){
-  .ana-alt{top:calc(var(--b8)*2 + var(--b5))}
+  .ana-alt{top:calc(var(--b8)*2 + var(--b5) + var(--yt-ust,0px))}
 }
 @supports not (container-type:size){
   @media (max-height:700px){

@@ -806,7 +806,7 @@ async function maddeSil(id) {
   const it = IT.find(x => x.id === id);
   if (!it) return;
   kayitBekleyen();
-  if (!(await onay('Madde silinsin mi?', it.txt))) return;
+  if (!(await onay('Madde silinsin mi?', it.txt, { evet: 'Sil', tehlike: true }))) return;
   IT = IT.filter(x => x !== it);
   if (/^m[be]\d+$/.test(it.id)) {
     if (!SIL.includes(it.id)) SIL.push(it.id);

@@ -231,7 +231,10 @@ function ayarVazgec() {
 }
 // Kurulumu bu telefondan kaldırır (onaylı; bütün it_ kayıtları silinir)
 async function kurulumKaldir() {
-  if (!(await onay('Kurulum kaldırılsın mı?', 'Güzergâh, bilgi notu ve ilerleme bu telefondan silinir.'))) return;
+  if (
+    !(await onay('Kurulum kaldırılsın mı?', 'Güzergâh, bilgi notu ve ilerleme bu telefondan silinir.', { evet: 'Kaldır', tehlike: true }))
+  )
+    return;
   try {
     Object.keys(localStorage)
       .filter(k => k.startsWith('it_'))

@@ -1,5 +1,9 @@
-/* ===== Güzergâhta hava: her kontrol noktasına tahmini varış saatindeki hava ===== */
-const HZC = { t: 0, key: '', ham: null, L: null };
+// ===== Güzergahta hava: her kontrol noktasına tahmini varış saatindeki hava =====
+// Ana ekranda #hava kutusunun "Yolda" satırı (#hvYol); dokununca nokta nokta liste (ovHvz).
+// ham: noktaların saatlik tahmini; L: varış saatine denk gelen tahmin ({k, ts, c, t, y, kar, g, risk}); yuk: alım sürüyor;
+// ns: güzergah her değiştiğinde artar (eski güzergah için gelen yanıt yok sayılır)
+const HZC = { t: 0, key: '', ham: null, L: null, yuk: false, ns: 0 };
+// Noktadaki riskin adı (yoksa boş)
 function hzcRisk(x) {
   const c = x.c;
   if (x.kar > 0 || (c >= 71 && c <= 77) || c === 85 || c === 86) return 'Kar riski';
@@ -8,6 +12,16 @@ function hzcRisk(x) {
   if (x.t != null && x.t <= -2) return 'Buzlanma riski';
   return '';
 }
+// Güzergah değişti: eski noktalara ait tahmin bırakılır (yenisi bir sonraki alımda gelir)
+function hzcSifirla() {
+  HZC.ns++;
+  HZC.t = 0;
+  HZC.key = '';
+  HZC.ham = null;
+  HZC.L = null;
+  hzcCiz();
+}
+// Tahmini alır (yalnız intikal sürerken ya da izlenirken; 30 dakikada bir, noktalar değişince hemen); zorla: beklemeden
 async function hzcGetir(zorla) {
   try {
     if (!R.length || !WPD.length || !(watchId != null || CS.izle)) {
@@ -37,6 +51,7 @@ async function hzcGetir(zorla) {
       hzcHesap();
       return;
     }
+    if (HZC.yuk) return;
     const ll = s.map(k => [+PTS[ORD[k]][4], +PTS[ORD[k]][5]]);
     const u =
       'https://api.open-meteo.com/v1/forecast?latitude=' +
@@ -44,15 +59,31 @@ async function hzcGetir(zorla) {
       '&longitude=' +
       ll.map(x => x[1].toFixed(3)).join(',') +
       '&hourly=temperature_2m,precipitation,snowfall,weather_code,visibility&forecast_days=3&timeformat=unixtime&timezone=auto';
-    const j = await (await fetch(u)).json();
+    const ns = HZC.ns;
+    HZC.yuk = true;
+    if (pencereAcikMi('ovHvz')) hzcListe();
+    let j;
+    try {
+      j = await gzrGetir(u, 15000);
+    } finally {
+      HZC.yuk = false;
+    }
     const arr = Array.isArray(j) ? j : [j];
-    if (!arr.length || !arr[0].hourly) return;
-    HZC.ham = arr.map((d, i) => ({ k: s[i], h: d.hourly }));
-    HZC.key = key;
-    HZC.t = Date.now();
+    if (ns !== HZC.ns || key !== yon + ':' + s.join(',')) {
+      if (pencereAcikMi('ovHvz')) hzcListe();
+      return;
+    }
+    if (arr.length && arr[0].hourly) {
+      HZC.ham = arr.map((d, i) => ({ k: s[i], h: d.hourly }));
+      HZC.key = key;
+      HZC.t = Date.now();
+    }
     hzcHesap();
-  } catch (e) {}
+  } catch (e) {
+    if (pencereAcikMi('ovHvz')) hzcListe();
+  }
 }
+// Her noktaya tahmini varış saatine en yakın saatin tahminini eşler
 function hzcHesap() {
   if (!HZC.ham) return;
   HZC.L = HZC.ham
@@ -86,90 +117,102 @@ function hzcHesap() {
     .filter(Boolean);
   hzcCiz();
 }
+// Noktanın varış anındaki hava simgesi (gece de hesaba katılır)
+function hzcSimge(x, sinif) {
+  const pi = ORD[x.k];
+  const ll = PTS[pi] ? [PTS[pi][4], PTS[pi][5]] : null;
+  return ik(havaSimge(x, havaGeceMi(ll, x.ts), false), sinif);
+}
+// Ana ekrandaki "Yolda" satırı: ilk riskli nokta, yoksa varış noktasının havası
 function hzcCiz() {
-  let el = $('hvYol');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'hvYol';
-    el.className = 'hvYol';
-    el.hidden = true;
-    el.onclick = hzcAc;
-    const h = $('hava');
-    if (!h) return;
-    h.after(el);
-  }
+  havaIskelet();
+  const el = $('hvYol');
+  if (!el) return;
   const L = HZC.L || [];
   if (!L.length || !(watchId != null || CS.izle)) {
-    el.hidden = true;
+    gizle(el, true);
+    if (pencereAcikMi('ovHvz')) hzcListe();
     return;
   }
   const r = L.find(x => x.risk),
     s = r || L[L.length - 1],
-    ik = havaIkon(s.c);
-  el.hidden = false;
-  el.classList.toggle('risk', !!r);
-  el.innerHTML =
-    '<span class="hyE">YOLDA</span><span class="hyM">' +
-    (r
-      ? '<b>' + hm(s.ts) + ' ' + esc(ad(s.k)) + ' ' + ik + ' ' + Math.round(s.t) + '°C</b> · ' + esc(r.risk)
-      : 'Hava uygun · Varış ' + hm(s.ts) + ' ' + esc(ad(s.k)) + ' ' + ik + ' ' + Math.round(s.t) + '°C') +
-    '</span><em>›</em>';
-  if ($('ovHvz') && $('ovHvz').classList.contains('open')) hzcListe();
+    yer = hm(s.ts) + ' ' + ad(s.k) + ' ' + havaDerece(s.t);
+  htmlYaz(
+    el,
+    '<span class="etiket ' +
+      (r ? 'uyari' : 'bilgi') +
+      '">Yolda</span>' +
+      hzcSimge(s, 'hava-yol-ik') +
+      '<span class="hava-yol-m kes">' +
+      (r ? '<b>' + esc(yer) + '</b> · ' + esc(r.risk) : 'Hava uygun · Varış ' + esc(yer)) +
+      '</span>' +
+      ik('ileri', 'satir-ok')
+  );
+  gizle(el, false);
+  if (pencereAcikMi('ovHvz')) hzcListe();
 }
+// Penceredeki nokta nokta liste
 function hzcListe() {
-  const L = HZC.L || [],
-    el = $('hzT');
+  const el = $('hzT');
   if (!el) return;
-  el.innerHTML = L.length
-    ? L.map(x => {
-        const cl = x.risk === 'Sis riski' ? 'sis' : x.risk ? 'r' : '';
-        return (
-          '<div class="hzS ' +
-          cl +
-          '"><div class="hzSaat">' +
-          hm(x.ts) +
-          '</div><div class="hzCiz"><i></i></div><div class="hzK"><div class="hzU"><b>' +
-          esc(kod(x.k) + ' ' + ad(x.k)) +
-          '</b><span>' +
-          havaIkon(x.c) +
-          '</span><strong>' +
-          Math.round(x.t) +
-          '°</strong></div>' +
-          '<small>' +
-          esc(WMO[x.c] || '–') +
-          ' · Yağış ' +
-          (x.y > 0 ? x.y.toFixed(1).replace('.', ',') + ' mm' : 'yok') +
-          (x.kar > 0 ? ' · Kar ' + x.kar.toFixed(1).replace('.', ',') + ' cm' : '') +
-          ' · Görüş ' +
-          esc(gorusYaz(x.g)) +
-          '</small>' +
-          (x.risk ? '<span class="hzR">' + esc(x.risk) + '</span>' : '') +
-          '</div></div>'
-        );
-      }).join('')
-    : '<p class="small">Tahmin henüz alınamadı.</p>';
-  const a = $('hzAlt');
-  if (a) a.textContent = 'Her noktaya tahmini varış saatindeki hava · Güncelleme ' + (HZC.t ? hm(HZC.t) : '–');
+  const L = HZC.L || [],
+    izliyor = watchId != null || CS.izle;
+  htmlYaz(
+    el,
+    L.length
+      ? '<div class="liste">' +
+          L.map(
+            x =>
+              '<div class="satir"><span class="satir-ik ' +
+              (x.risk ? 'uyari' : 'bilgi') +
+              '">' +
+              hzcSimge(x) +
+              '</span><span class="satir-govde"><span class="satir-ad kes">' +
+              esc(kod(x.k) + ' ' + ad(x.k)) +
+              '</span><span class="satir-alt">' +
+              esc(
+                (WMO[x.c] || '–') +
+                  ' · Yağış ' +
+                  (x.y > 0 ? x.y.toFixed(1).replace('.', ',') + ' mm' : 'yok') +
+                  (x.kar > 0 ? ' · Kar ' + x.kar.toFixed(1).replace('.', ',') + ' cm' : '') +
+                  ' · Görüş ' +
+                  gorusYaz(x.g)
+              ) +
+              '</span>' +
+              (x.risk ? '<span><span class="etiket uyari">' + esc(x.risk) + '</span></span>' : '') +
+              '</span><span class="satir-yan"><b class="hava-saat">' +
+              hm(x.ts) +
+              '</b><span>' +
+              havaDerece(x.t) +
+              '</span></span></div>'
+          ).join('') +
+          '</div>'
+      : !izliyor
+        ? '<div class="bos-durum">' +
+          ik('rota') +
+          '<b>İntikal başlayınca görünür</b>Her kontrol noktasına tahmini varış saatindeki hava, intikal sürerken ya da izlenirken burada listelenir.</div>'
+        : HZC.yuk
+          ? '<div class="bos-durum"><span class="donen"></span><b>Tahmin alınıyor…</b></div>'
+          : '<div class="bos-durum">' +
+            ik('bulut-yok') +
+            '<b>Tahmin henüz alınamadı.</b>Bağlantı gelince kendiliğinden yenilenir.<button type="button" class="dugme" data-is="hzcYenile">' +
+            ik('yenile') +
+            '<span>Yeniden dene</span></button></div>'
+  );
+  yaz($('hzAlt'), 'Her noktaya tahmini varış saatindeki hava' + (HZC.t ? ' · Güncelleme ' + hm(HZC.t) : ''));
 }
+// Güzergahta hava penceresini açar (bir kez kurulur)
 function hzcAc() {
-  let o = $('ovHvz');
-  if (!o) {
-    o = document.createElement('div');
-    o.className = 'ov';
-    o.id = 'ovHvz';
-    o.innerHTML =
-      '<div class="sheet menu"><div class="mbas"><h2>🌤️ Güzergâhta hava</h2><button class="mx" aria-label="Kapat">✕</button></div><p class="small" id="hzAlt" style="margin:0 0 6px;color:#9fb0c6"></p><div class="hzT" id="hzT"></div></div>';
-    o.querySelector('.mx').onclick = () => o.classList.remove('open');
-    o.onclick = e => {
-      if (e.target === o) o.classList.remove('open');
-    };
-    document.body.appendChild(o);
+  const ov = pencereKur('ovHvz', { tur: 'alt', baslik: 'Güzergahta hava' });
+  if (!ov._hz) {
+    ov._hz = 1;
+    ov.querySelector('.p-govde').innerHTML = '<p class="dipnot" id="hzAlt"></p><div class="ub-3" id="hzT"></div>';
+    ov.addEventListener('click', e => {
+      if (e.target.closest('[data-is=hzcYenile]')) hzcGetir(true);
+    });
   }
   hzcListe();
-  o.classList.add('open');
+  pencereAc(ov);
   hzcGetir(false);
 }
 setTimeout(() => hzcGetir(false), 4000);
-setInterval(() => {
-  if (!document.hidden) hzcGetir(false);
-}, 60000);

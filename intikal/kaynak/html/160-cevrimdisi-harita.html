@@ -1,10 +1,97 @@
-<div class="ov" id="ovIndir"><div class="sheet menu"><div class="mbas"><h2>Çevrimdışı Harita</h2><button class="mx" id="indKapat" aria-label="Kapat">✕</button></div><p id="otoInd" style="margin:4px 2px 12px;padding:10px 12px;border-radius:12px;background:rgba(20,184,166,.1);color:#8fe3d6;font-size:14px;line-height:1.35">⬇️ Harita kendiliğinden iner</p>
-  <p class="small" style="margin-top:0">Bir şeye basmanız gerekmez: uygulama kurulduğu andan itibaren güzergâh, bulunduğunuz yer ve <b>tüm Türkiye (detaylı)</b> arka planda kendiliğinden iner, telefonda saklanır; çekmeyen yerlerde de yol, gece ve uydu haritası görünür.</p>
-  <div class="dzSek" id="indKat"><button data-k="uydu">🛰️ Uydu</button><button data-k="harita">🗺️ Harita</button><button data-k="gece">🌙 Gece</button></div>
-  <p class="small" style="margin:-4px 0 10px;opacity:.8">Üç tür de iner (önce o an kullandığınız). İstemediğiniz türü kapatabilirsiniz.</p>
-  <button class="mbtn sec indS" id="indRota"><b>Güzergah boyunca</b><span>Mevcut rota çevresi, yakın yakınlaştırmaya kadar</span></button>
-  <button class="mbtn sec indS" id="indTr"><b>Tüm Türkiye – yollar</b><span id="indTrY"></span></button>
-  <button class="mbtn sec indS" id="indTrDet"><b>Tüm Türkiye – detaylı</b><span id="indTrD"></span></button>
-  <div id="indDur" hidden style="margin-top:12px"><div style="height:10px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden"><div id="indBar" style="height:100%;width:0;background:#2f7d52;transition:width .3s"></div></div>
-  <p class="small" id="indDurum" style="margin:6px 0"></p><button class="mbtn sec" id="indDurdur" style="width:100%">Durdur</button></div>
-  <p class="small" style="opacity:.75">Yukarıdaki düğmeler aynı haritaları sıra beklemeden hemen indirmek içindir; basmasanız da iner. İndirme uygulama açıkken sürer; kapanınca durur, açılınca kaldığı yerden devam eder.</p></div></div>
+<div class="ov" id="ovIndir" data-tur="alt">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="indBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="indBaslik">Çevrimdışı harita</h2>
+      <button type="button" class="p-kapat" id="indKapat" data-kapat aria-label="Kapat">
+        <svg class="ik" aria-hidden="true"><use href="#i-kapat" /></svg>
+      </button>
+    </header>
+    <div class="p-govde">
+      <div class="yigin">
+        <div class="bildiri bilgi" id="otoKutu" role="status">
+          <svg class="ik" aria-hidden="true"><use href="#i-bulut-indir" /></svg>
+          <div>
+            <p id="otoInd">Harita kendiliğinden iner: güzergâh, bulunduğunuz yer ve tüm Türkiye (detaylı)</p>
+            <div
+              class="ilerleme cvd-cubuk"
+              id="otoCubuk"
+              role="progressbar"
+              aria-label="Otomatik indirme"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              hidden
+            >
+              <i></i>
+            </div>
+          </div>
+        </div>
+        <p class="aciklama">
+          Bir şeye basmanız gerekmez: uygulama kurulduğu andan itibaren güzergâh, bulunduğunuz yer ve <b>tüm Türkiye (detaylı)</b> arka
+          planda kendiliğinden iner ve telefonda saklanır; çekmeyen yerlerde de yol, gece ve uydu haritası görünür.
+        </p>
+        <div>
+          <h3 class="bolum-bas">İnecek harita türleri</h3>
+          <div class="cipler" id="indKat" role="group" aria-label="İnecek harita türleri">
+            <button type="button" class="cip" data-k="uydu" aria-pressed="false">
+              <svg class="ik" aria-hidden="true"><use href="#i-uydu" /></svg>Uydu
+            </button>
+            <button type="button" class="cip" data-k="harita" aria-pressed="false">
+              <svg class="ik" aria-hidden="true"><use href="#i-harita" /></svg>Yol haritası
+            </button>
+            <button type="button" class="cip" data-k="gece" aria-pressed="false">
+              <svg class="ik" aria-hidden="true"><use href="#i-ay" /></svg>Gece
+            </button>
+          </div>
+          <p class="dipnot">Üç tür de iner (önce o an kullandığınız). İstemediğiniz türü kapatabilirsiniz.</p>
+        </div>
+        <div>
+          <h3 class="bolum-bas">Hemen indir</h3>
+          <div class="liste">
+            <button type="button" class="satir" id="indRota">
+              <span class="satir-ik"
+                ><svg class="ik" aria-hidden="true"><use href="#i-rota" /></svg
+              ></span>
+              <span class="satir-govde"
+                ><span class="satir-ad">Güzergâh boyunca</span
+                ><span class="satir-alt">Mevcut rota çevresi, yakın yakınlaştırmaya kadar</span></span
+              >
+              <svg class="ik satir-ok" aria-hidden="true"><use href="#i-indir" /></svg>
+            </button>
+            <button type="button" class="satir" id="indTr">
+              <span class="satir-ik"
+                ><svg class="ik" aria-hidden="true"><use href="#i-harita" /></svg
+              ></span>
+              <span class="satir-govde"
+                ><span class="satir-ad">Tüm Türkiye: yollar</span><span class="satir-alt" id="indTrY">Boyut hesaplanıyor…</span></span
+              >
+              <svg class="ik satir-ok" aria-hidden="true"><use href="#i-indir" /></svg>
+            </button>
+            <button type="button" class="satir" id="indTrDet">
+              <span class="satir-ik"
+                ><svg class="ik" aria-hidden="true"><use href="#i-katmanlar" /></svg
+              ></span>
+              <span class="satir-govde"
+                ><span class="satir-ad">Tüm Türkiye: detaylı</span><span class="satir-alt" id="indTrD">Boyut hesaplanıyor…</span></span
+              >
+              <svg class="ik satir-ok" aria-hidden="true"><use href="#i-indir" /></svg>
+            </button>
+          </div>
+        </div>
+        <div class="yigin dar" id="indDur" hidden>
+          <div class="ilerleme" role="progressbar" aria-label="Harita indirmesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <i id="indBar"></i>
+          </div>
+          <p class="dipnot" id="indDurum" aria-live="polite"></p>
+          <button type="button" class="dugme tehlike tam" id="indDurdur">
+            <svg class="ik" aria-hidden="true"><use href="#i-durdur" /></svg><span>Durdur</span>
+          </button>
+        </div>
+        <p class="dipnot">
+          Yukarıdaki düğmeler aynı haritaları sıra beklemeden hemen indirmek içindir; basmasanız da iner. İndirme uygulama açıkken sürer;
+          kapanınca durur, açılınca kaldığı yerden devam eder.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>

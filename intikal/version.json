@@ -1,1 +1,1 @@
-{"v": 220, "not": "Yeni harita: yol ve gece haritası artık çizimle oluşuyor (her yakınlıkta net, hızlı). Navigasyon görünümü: araç altta sabit, harita gidiş yönüne döner, hıza göre yakınlaşır; pusula düğmesi ile kuzey yukarı"}
+{"v": 221, "not": "Hız göstergesi düzeltildi: telefon yerinde dururken (kapalı alanda GPS'in uydurduğu) hız gösterilmez; hız ancak konum gerçekten yol aldıysa görünür"}

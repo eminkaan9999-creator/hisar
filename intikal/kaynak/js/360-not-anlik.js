@@ -1,85 +1,131 @@
-// ===== Anlık bilgi notu (birlik formatı) =====
+// ===== Anlık bilgi notu ("Başka olay" sekmesi; birlik biçimi) =====
 const AY_TSK = ['OCA', 'ŞUB', 'MAR', 'NİS', 'MAY', 'HAZ', 'TEM', 'AĞU', 'EYL', 'EKİ', 'KAS', 'ARA'];
+// Tarih-saat grubu: "121600 ARA C 26"
 function dtgNot(t) {
   const d = new Date(t || Date.now()),
     p = n => String(n).padStart(2, '0');
   return p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + ' ' + AY_TSK[d.getMonth()] + ' C ' + String(d.getFullYear()).slice(-2);
 }
-(() => {
-  const yer0 = store.get('it_nyYer') || "172'nci Zh.Tug. 2'nci Tnk.TGK.K.lığı (HİSAR AÜB)";
-  $('nyYer').value = yer0;
+// Olay yeri kutusunun ilk değeri: son yazılan yer, yoksa bu kurulumun olay yeri ya da birlik adı (R2-35: kaynakta sabit ad yok)
+function anlikYerVarsayilan() {
+  return store.get('it_nyYer') || (CFG && CFG.n && nbS(CFG.n.y)) || (CFG && nbS(CFG.u)) || '';
+}
+// Anlık notun metni (biçim v220 ile birebir)
+function anlikMetin() {
+  const ol = $('nyOlay').value.trim(),
+    yr = $('nyYer').value.trim(),
+    tr_ = $('nyTarih').value.trim() || dtgNot();
+  const mad = $('nyOzet')
+    .value.split('\n')
+    .map(x => x.trim().replace(/^\d+[\.\)]\s*/, ''))
+    .filter(Boolean);
+  return (
+    'Komutanım Müsaadenizle;\n\nOLAY:\n' +
+    ol +
+    '\n\nOLAY YERİ:\n' +
+    yr +
+    '\n\nOLAY TARİHİ:\n' +
+    tr_ +
+    '\n\nOLAY ÖZETİ:\n\n' +
+    mad.map((m, i) => i + 1 + '. ' + m).join('\n\n') +
+    '\n\nArz ederim.'
+  );
+}
+// Yazılanları taslağa kaydeder (pencere kapansa da uygulama yenilense de kaybolmaz)
+function anlikTaslakYaz() {
+  const o = $('nyOlay').value,
+    z = $('nyOzet').value,
+    t = $('nyTarih').dataset.elle === '1' ? $('nyTarih').value : '';
+  notTaslakYaz('olay', o.trim() || z.trim() || t ? { o, z, t, ts: Date.now() } : null);
+}
+// "Başka olay" sekmesi açılırken: elle değiştirilmemiş tarih-saat grubu şimdiye çekilir
+function anlikHazirla() {
+  if ($('nyTarih').dataset.elle !== '1') $('nyTarih').value = dtgNot();
+  if (!$('nyYer').value.trim()) $('nyYer').value = anlikYerVarsayilan();
+}
+// Zorunlu kutu boşsa işaretler, söyler ve oraya götürür
+function anlikEksik(id, ileti) {
+  const el = $(id);
+  if (el.value.trim()) {
+    el.removeAttribute('aria-invalid');
+    return false;
+  }
+  el.setAttribute('aria-invalid', 'true');
+  toast(ileti);
+  el.focus();
+  return true;
+}
+{
+  $('nyYer').value = anlikYerVarsayilan();
   $('nyTarih').value = dtgNot();
-  $('nySimdi').onclick = () => {
+  const d = notTaslak().olay;
+  if (d && typeof d === 'object') {
+    $('nyOlay').value = d.o || '';
+    $('nyOzet').value = d.z || '';
+    if (d.t && Date.now() - (d.ts || 0) < 24 * 3600e3) {
+      $('nyTarih').value = d.t;
+      $('nyTarih').dataset.elle = '1';
+    }
+  }
+}
+['nyOlay', 'nyOzet', 'nyTarih'].forEach(id =>
+  $(id).addEventListener('input', () => {
+    if (id === 'nyTarih') $('nyTarih').dataset.elle = '1';
+    $(id).removeAttribute('aria-invalid');
+    clearTimeout(anlikTaslakYaz.z);
+    anlikTaslakYaz.z = setTimeout(anlikTaslakYaz, 400);
+  })
+);
+Object.assign(NOT_DUGME, {
+  nySimdi: () => {
     $('nyTarih').value = dtgNot();
-  };
-  $('nyBurada').onclick = async () => {
-    toast('GPS konumu alınıyor…');
-    const k = await benimKonum(10000);
-    if (!k) {
-      toast('Konum alınamadı');
-      return;
-    }
-    const ll = k.ll;
-    if (k.dog >= 800) toast('⚠️ Konum ±' + (k.dog / 1000).toFixed(1) + ' km sapmalı – Kesin Konum kapalı olabilir');
-    const y = await yerAdiBul(ll);
-    $('nyYer').value = (y.kisa + (y.uzun && y.uzun !== 'yer adı bulunamadı' ? ', ' + y.uzun.split(' · ')[0] : '')).toLocaleUpperCase('tr');
-  };
-  const metin = () => {
-    const ol = $('nyOlay').value.trim(),
-      yr = $('nyYer').value.trim(),
-      tr_ = $('nyTarih').value.trim() || dtgNot();
-    const mad = $('nyOzet')
-      .value.split('\n')
-      .map(x => x.trim().replace(/^\d+[\.\)]\s*/, ''))
-      .filter(Boolean);
-    return (
-      'Komutanım Müsaadenizle;\n\nOLAY:\n' +
-      ol +
-      '\n\nOLAY YERİ:\n' +
-      yr +
-      '\n\nOLAY TARİHİ:\n' +
-      tr_ +
-      '\n\nOLAY ÖZETİ:\n\n' +
-      mad.map((m, i) => i + 1 + '. ' + m).join('\n\n') +
-      '\n\nArz ederim.'
-    );
-  };
-  $('nyOlustur').onclick = () => {
-    if (!$('nyOlay').value.trim()) {
-      toast('OLAY kısmını yazın');
-      $('nyOlay').focus();
-      return;
-    }
-    if (!$('nyOzet').value.trim()) {
-      toast('OLAY ÖZETİ için en az bir madde yazın');
-      $('nyOzet').focus();
-      return;
-    }
+    $('nyTarih').dataset.elle = '';
+    anlikTaslakYaz();
+  },
+  nyBurada: b =>
+    dugmeKilit(b, async () => {
+      const k = await benimKonum(10000);
+      if (!k) {
+        toast('Konum alınamadı');
+        return;
+      }
+      if (k.dog >= 800) toast('Konum ±' + (k.dog / 1000).toFixed(1) + ' km sapmalı; Kesin Konum kapalı olabilir');
+      const y = await yerAdiBul(k.ll);
+      $('nyYer').value = (y.kisa + (y.uzun && y.uzun !== 'yer adı bulunamadı' ? ', ' + y.uzun.split(' · ')[0] : '')).toLocaleUpperCase(
+        'tr'
+      );
+      $('nyYer').removeAttribute('aria-invalid');
+    }),
+  nyOlustur: () => {
+    if (anlikEksik('nyOlay', 'Olay kısmını yazın') || anlikEksik('nyOzet', 'Olay özeti için en az bir madde yazın')) return;
     store.set('it_nyYer', $('nyYer').value.trim());
-    $('nyMetin').textContent = metin();
-    $('nyCikti').hidden = false;
-    setTimeout(() => $('nyCikti').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-  };
-  $('nyKopya').onclick = async () => {
+    yaz($('nyMetin'), anlikMetin());
+    gizle($('nyCikti'), false);
+    anlikTaslakYaz();
+    requestAnimationFrame(() => $('nyCikti').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  },
+  nyKopya: async () => {
     try {
       await navigator.clipboard.writeText($('nyMetin').textContent);
-      toast('✅ Kopyalandı');
+      toast('Kopyalandı');
     } catch (_) {
-      toast('Kopyalanamadı');
+      toast('Kopyalanamadı; metni basılı tutup kopyalayın');
     }
-  };
-  $('nyPaylas').onclick = async () => {
-    const t = $('nyMetin').textContent;
-    try {
-      if (navigator.share) await navigator.share({ text: t });
-      else {
-        await navigator.clipboard.writeText(t);
-        toast('Kopyalandı');
-      }
-    } catch (_) {}
-  };
-  $('nyKonvoy').onclick = async () => {
-    if (await msjGonder($('nyMetin').textContent.slice(0, 2000), '')) toast('Konvoya gönderildi');
-  };
-  $('ovNot').addEventListener('click', () => {}, { once: true });
-})();
+  },
+  nyPaylas: () => notMetinPaylas($('nyMetin').textContent),
+  nyKonvoy: b =>
+    dugmeKilit(b, async () => {
+      if (await msjGonder($('nyMetin').textContent.slice(0, 2000), '')) toast('Konvoya gönderildi');
+    }),
+  notOlayYeni: async () => {
+    if (!(await onay('Not temizlensin mi?', 'Olay ve olay özeti boşaltılır; olay yeri korunur.'))) return;
+    $('nyOlay').value = '';
+    $('nyOzet').value = '';
+    $('nyTarih').dataset.elle = '';
+    $('nyTarih').value = dtgNot();
+    yaz($('nyMetin'), '');
+    gizle($('nyCikti'), true);
+    notTaslakYaz('olay', null);
+    $('nyOlay').focus();
+  }
+});

@@ -83,7 +83,7 @@ function logEv(k, t, ts, yk) {
     if (watchId != null && Date.now() - e.ts < 120000)
       setTimeout(() => {
         try {
-          notHazirGoster('✓ ' + kod(k) + ' ' + ad(k) + (t === 'var' ? ' · varıldı' : ' geçildi'));
+          notHazirGoster(kod(k) + ' ' + ad(k) + (t === 'var' ? ' · varıldı' : ' geçildi'));
         } catch (_) {}
       }, 1800);
   }
@@ -515,17 +515,21 @@ function nbIlerlemeSifirla() {
     } catch (_) {}
   } catch (_) {}
 }
+// Tamamlayıcı not numarası (yön başına saklanır; gidişte, otomatik not değilse 3'ten başlar)
 function tnAl() {
   const v = store.get('it_tn2_' + yon);
   return v == null ? (yon === 'G' && !nbOto(nbV()) ? 3 : 0) : v;
 }
+// Tamamlayıcı not numarasını değiştirir ve notu yeniden yazar
 function tnAyar(v) {
   store.set('it_tn2_' + yon, Math.max(0, v));
   notYaz();
 }
+// Maddeler saat sırasıyla
 function siraliIT() {
   return IT.slice().sort((a, b) => a.ts - b.ts);
 }
+// Olay özetinin 1. maddesi elle yazılmamışsa: hareket saati ya da hazırlık cümlesi
 function ozetIlk(st0) {
   try {
     return st0
@@ -535,80 +539,44 @@ function ozetIlk(st0) {
     return 'İntikal hazırlıkları devam etmektedir.';
   }
 }
+// Gidecek bilgi notunun metni (bilgi notu biçimindeki şablona göre)
 function notMetni() {
   nbGoc();
-  if (typeof notMetniSb === 'function') return notMetniSb();
-  maddeTazele();
-  const n = N(),
-    G = yon === 'G';
-  const st0 = EV.find(e => e.k === 0 && e.t === 'gec');
-  const tarih = (G ? n.tG : n.tD) || dtg(st0 ? st0.ts : Date.now());
-  let m1 = (G ? n.m1G : n.m1D) || '';
-  m1 = m1.replace(/\{saat\}/g, st0 ? saatEk(st0.ts) : '....');
-  if (!m1.trim()) m1 = ozetIlk(st0);
-  const tn = tnAl();
-  let s =
-    'Komutanım,\n\nOLAY;\n' +
-    ((G ? n.oG : n.oD) || '') +
-    (tn >= 1 ? '\n(Tamamlayıcı Not-' + tn + ')' : '') +
-    '\n\nOLAY YERİ;\n' +
-    (n.y || '') +
-    '\n\nOLAY ÖZETİ;\n1. ' +
-    m1;
-  siraliIT().forEach((it, i) => {
-    s += '\n\n' + (i + 2) + '. ' + it.txt;
-  });
-  const blok = (b, v) => {
-    if (v && v.trim()) s += '\n\n' + b + ';\n' + v.trim();
-  };
-  blok('Konvoy Beyanı', nbBeyanHer());
-  {
-    const h = HAVA && HAVA.l[0];
-    if (!h) s += '\n\nGerekli intikal emniyet tedbirleri alınmış olup intikale devam edilmektedir.';
-    else
-      s +=
-        '\n\nHava Durumu; ' +
-        (h ? (h.desc || WMO[h.c] || '–') + ', ' + Math.round(h.t) + '°C' : '') +
-        '\nYağış: ' +
-        (h ? yagisYaz(h) : '') +
-        '\nGörüş Mesafesi: ' +
-        (h ? gorusYaz(h.g) : '') +
-        '\nYol durumu: ' +
-        (h ? yolDurumu(h) : '') +
-        '\n\nGerekli intikal emniyet tedbirleri alınmış olup intikale devam edilmektedir.';
-  }
-  {
-    const B = komutanBolumleri();
-    if (B) B.forEach(b => blok(b[0], b[1]));
-    else {
-      blok('Konvoy Komutanı', n.kk || (n.k || '') + (n.tel ? '\nTelefon: ' + n.tel : ''));
-      blok('Araç Komutanı', n.ak);
-    }
-  }
-  return s + '\n\nArz ederim.';
+  return notMetniSb();
 }
-// Otomatik maddeleri güncel tut (elle düzeltilmemişse saat ve metin olaydan yeniden yazılır)
+// Çıkış noktasında beklerken (hareketten önce) kendiliğinden başlamış mola: notta yer almaz (R2-06)
+function molaSahte(e, st0) {
+  return e.t === 'mx' && !!e.oto && (!st0 || e.ts < st0.ts);
+}
+// Mola olaylarından "mola verildi / sona erdi" maddeleri; silinen mola maddesi yeniden eklenmez (R2-15)
 function molaMaddeleri() {
   let d = 0;
+  const st0 = EV.find(e => e.k === 0 && e.t === 'gec');
   EV.forEach(e => {
-    if (e.t !== 'mx' || e.notta) return;
+    if (e.t !== 'mx' || e.notta || molaSahte(e, st0)) return;
     const ayni = (t, ts) => IT.some(it => it.id === t + e.ts || (!it.key && /mola/i.test(it.txt) && it.txt.includes(hm(ts))));
-    if (!ayni('mb', e.ts)) {
+    if (!SIL.includes('mb' + e.ts) && !ayni('mb', e.ts)) {
       IT.push({ id: 'mb' + e.ts, ts: e.ts, key: '', txt: molaBasCumle(e) });
       d = 1;
     }
-    if (e.bit && !ayni('me', e.bit)) {
+    if (e.bit && !SIL.includes('me' + e.ts) && !ayni('me', e.bit)) {
       IT.push({ id: 'me' + e.ts, ts: e.bit, key: '', txt: molaBitCumle(e) });
       d = 1;
     }
   });
   return d;
 }
+// Otomatik maddeleri güncel tutar (elle düzeltilmemişse saat ve metin olaydan yeniden yazılır)
 function maddeTazele() {
   let d = molaMaddeleri();
   {
+    const st0 = EV.find(e => e.k === 0 && e.t === 'gec'),
+      sahte = new Set();
+    EV.forEach(e => {
+      if (molaSahte(e, st0)) sahte.add('mb' + e.ts).add('me' + e.ts);
+    });
     const n0 = IT.length;
-    IT = IT.filter(it => !(it.key && /var$/.test(it.key) && parseInt(it.key) !== last()));
+    IT = IT.filter(it => !(it.key && /var$/.test(it.key) && parseInt(it.key) !== last()) && !(sahte.has(it.id) && !it.el));
     if (IT.length !== n0) d = 1;
     EV.forEach(e => {
       if (e.t === 'gec' && itEkle(e)) d = 1;
@@ -632,14 +600,14 @@ function noktaSaati(k) {
   const kd = kod(k);
   for (const it of IT) {
     if (it.key) continue;
-    const re = new RegExp(kd.replace(/[-]/g, '\\-') + '(?![0-9])[^.]*?saat (\\d\\d)\\.(\\d\\d)');
+    const re = new RegExp(kd.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&') + '(?![0-9])[^.]*?saat (\\d\\d)\\.(\\d\\d)');
     const m = re.exec(it.txt);
     if (m) return m[1] + '.' + m[2];
   }
   const e = EV.filter(x => x.k === k && x.t !== 'mx').sort((p, q) => p.ts - q.ts);
   if (e.length && !(k === 0 && e[0].t === 'gec')) return hm(e[e.length - 1].ts);
   if (k === 0) {
-    const t0 = dtgZaman(yon === 'G' ? N().tG : N().tD);
+    const t0 = dtgCoz(yon === 'G' ? N().tG : N().tD);
     if (t0) return hm(t0);
     if (e.length) return hm(e[0].ts);
   }
@@ -649,97 +617,269 @@ const saatInput = ts => {
   const d = new Date(ts);
   return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 };
-function boyla(t) {
-  if (!t.offsetParent) {
-    t.rows = Math.max(2, Math.ceil(t.value.length / 34));
-    return;
-  }
-  t.style.height = 'auto';
-  t.style.height = t.scrollHeight + 4 + 'px';
+
+/* ===== Madde listesi ("Maddeleri düzelt"): satıra dokununca o madde düzenlenir; yazılan her harf maddeye hemen işlenir ===== */
+const MD = { acik: null, eski: 1, zK: 0, zN: 0 };
+// Metin kutusunu içeriğine göre uzatır (en çok 12 satır; satır sayısıyla, satır içi biçim kullanmadan)
+function boyutla(t) {
+  if (!t) return;
+  t.rows = 2;
+  const lh = parseFloat(getComputedStyle(t).lineHeight) || 24;
+  t.rows = Math.min(12, Math.max(2, Math.ceil((t.scrollHeight - 24) / lh)));
 }
-function boylaHepsi() {
-  document.querySelectorAll('#mList textarea').forEach(boyla);
+// Maddenin kaynağı ve tonu: otomatik, tahmini saatli (R2-13), elle düzeltilmiş, elle eklenmiş, mola
+function maddeTur(it) {
+  if (!it.key) return /^m[be]\d/.test(it.id) ? [it.el ? 'mola · elle düzeltildi' : 'mola', ''] : ['elle eklendi', ''];
+  if (it.el) return ['elle düzeltildi', ''];
+  const e = EV.find(x => x.k + x.t === it.key);
+  return e && e.yk ? ['tahmini saat', 'uyari'] : ['otomatik', ''];
 }
-window.addEventListener('resize', boylaHepsi);
-document.querySelector('.duz').addEventListener('toggle', () => requestAnimationFrame(boylaHepsi));
+// Tek maddenin satırı: kapalıyken metin ve saat, açıkken saat kutusu, metin kutusu, Sil ve Tamam
+function maddeSatir(it, i, cokGun) {
+  const [tur, ton] = maddeTur(it),
+    no = i + 2 + '.',
+    gun = cokGun ? new Date(it.ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) + ' · ' : '',
+    et = '<span class="etiket' + (ton ? ' ' + ton : '') + '">' + tur + '</span>';
+  if (MD.acik !== it.id)
+    return (
+      '<button type="button" class="satir not-madde" data-id="' +
+      esc(it.id) +
+      '" data-is="duzenle"><span class="not-madde-no sayi">' +
+      no +
+      '</span><span class="satir-govde"><span class="not-madde-metin">' +
+      esc(it.txt) +
+      '</span><span class="satir-alt sira sarmali">' +
+      esc(gun + hm(it.ts)) +
+      et +
+      '</span></span>' +
+      ik('kalem', 'satir-ok') +
+      '</button>'
+    );
+  return (
+    '<div class="satir not-madde acik" data-id="' +
+    esc(it.id) +
+    '"><div class="yigin esnek"><div class="sira"><span class="not-madde-no sayi">' +
+    no +
+    '</span><input type="time" class="girdi not-saat" data-is="saat" value="' +
+    saatInput(it.ts) +
+    '" aria-label="' +
+    no +
+    ' maddenin saati">' +
+    (gun ? '<span class="dipnot">' + esc(gun.slice(0, -3)) + '</span>' : '') +
+    et +
+    '</div><textarea class="girdi not-madde-kutu" data-is="metin" rows="3" aria-label="' +
+    no +
+    ' maddenin metni">' +
+    esc(it.txt) +
+    '</textarea><div class="eylemler"><button type="button" class="dugme tehlike" data-is="sil">' +
+    ik('cop') +
+    'Sil</button><button type="button" class="dugme ana" data-is="tamam">' +
+    ik('onay') +
+    'Tamam</button></div></div></div>'
+  );
+}
+// Madde listesini çizer; liste kapalıyken ya da madde yazılırken çizmez (yazılan kutu bozulmasın), maddeleri yine tazeler
 function mCiz() {
   maddeTazele();
-  $('mList').innerHTML =
-    siraliIT()
-      .map(
-        (it, i) =>
-          '<div class="mi"><div class="mu"><b>' +
-          (i + 2) +
-          '.</b><input type="time" data-z="' +
-          esc(it.id) +
-          '" aria-label="Saat">' +
-          '<span class="et">' +
-          (it.key ? (it.el ? 'elle düzeltildi' : 'otomatik') : 'elle eklendi') +
-          '</span><button data-sil="' +
-          esc(it.id) +
-          '" aria-label="Sil">×</button></div><textarea data-id="' +
-          esc(it.id) +
-          '" rows="3"></textarea></div>'
-      )
-      .join('') || '<p class="small">Henüz madde yok.</p>';
-  $('mList')
-    .querySelectorAll('textarea')
-    .forEach(t => {
-      const it = IT.find(x => x.id === t.dataset.id);
-      t.value = it.txt;
-      boyla(t);
-      t.oninput = () => {
-        it.txt = t.value;
-        it.el = 1;
-        boyla(t);
-        saveProg();
-        notYaz();
-      };
-    });
-  $('mList')
-    .querySelectorAll('input[type=time]')
-    .forEach(z => {
-      const it = IT.find(x => x.id === z.dataset.z);
-      z.value = saatInput(it.ts);
-      z.onchange = () => {
-        if (!z.value) return;
-        const [h, m] = z.value.split(':').map(Number);
-        const d = new Date(it.ts);
-        d.setHours(h, m, 0, 0);
-        const ts = d.getTime();
-        it.ts = ts;
-        const e = it.key && EV.find(x => x.k + x.t === it.key);
-        if (e) {
-          e.ts = ts;
-          delete e.yk;
-          if (!it.el) it.txt = evCumle(e);
-        } else if (!it.key) {
-          it.txt = it.txt.replace(/saat (yaklaşık )?(\d\d\.\d\d|\.\.\.\.)’?[a-z]*/, 'saat ' + saatEk(ts));
-        }
-        saveProg();
-        mCiz();
-        notYaz();
-        gorselHazirla();
-      };
-    });
-  $('mList')
-    .querySelectorAll('[data-sil]')
-    .forEach(
-      bt =>
-        (bt.onclick = async () => {
-          const it = IT.find(x => x.id === bt.dataset.sil);
-          if (!(await onay('Madde silinsin mi?', it.txt))) return;
-          IT = IT.filter(x => x !== it);
-          if (it.key && !SIL.includes(it.key)) SIL.push(it.key);
-          saveProg();
-          mCiz();
-          notYaz();
-        })
-    );
+  notTahminYaz();
+  const L = $('mList'),
+    d = $('notDuz');
+  if (!L || !d || !d.open || !pencereAcikMi('ovNot')) {
+    MD.eski = 1;
+    return;
+  }
+  const a = document.activeElement;
+  if (MD.acik && a && L.contains(a) && a.dataset.is === 'metin') {
+    MD.eski = 1;
+    return;
+  }
+  MD.eski = 0;
+  const S = siraliIT();
+  let cokGun = false;
+  try {
+    const st0 = EV.find(e => e.k === 0 && e.t === 'gec'),
+      T = S.map(x => x.ts).concat(st0 ? [st0.ts] : []),
+      g = t => new Date(t).toDateString();
+    cokGun = T.some(t => g(t) !== g(T[0]));
+  } catch (_) {}
+  sinifYaz(L, 'uzun', S.length > 30);
+  htmlYaz(
+    L,
+    S.length
+      ? S.map((it, i) => maddeSatir(it, i, cokGun)).join('')
+      : '<div class="satir"><span class="satir-govde"><span class="satir-alt">Henüz madde yok. Geçilen noktalar kendiliğinden eklenir.</span></span></div>'
+  );
+  boyutla(L.querySelector('textarea[data-is="metin"]'));
 }
+// Maddeyi düzenleme kipine alır (aynı anda tek madde) ve metnin sonuna odaklanır
+function maddeDuzenle(id) {
+  kayitBekleyen();
+  if (MD.acik && MD.acik !== id) bosMaddeTemizle();
+  MD.acik = id;
+  mCiz();
+  const t = $('mList').querySelector('textarea[data-is="metin"]');
+  if (t) {
+    t.focus({ preventScroll: true });
+    t.setSelectionRange(t.value.length, t.value.length);
+    t.scrollIntoView({ block: 'nearest' });
+  }
+}
+// Düzenlemeyi bitirir: bekleyen kaydı yazar, içeriği yazılmamış elle eklenmiş maddeyi atar
+function maddeKapat() {
+  kayitBekleyen();
+  MD.acik = null;
+  if (bosMaddeTemizle()) notYaz();
+  mCiz();
+}
+// Yalnız saat ön ekinden ibaret kalmış (içeriği yazılmamış) elle eklenmiş maddeleri kaldırır
+function bosMaddeTemizle() {
+  const n0 = IT.length;
+  IT = IT.filter(
+    it =>
+      it.key ||
+      !/^m\d+$/.test(it.id) ||
+      it.id === MD.acik ||
+      !/^([Ss]aat (\d\d\.\d\d|\.\.\.\.)’?[a-zçğıöşü]*)?$/.test(String(it.txt || '').trim())
+  );
+  if (IT.length === n0) return false;
+  saveProg();
+  return true;
+}
+// Yazılan madde metni: kayıt ve not önizlemesi kısa aralıkla (her harfte değil) yapılır
+function kayitBekleyen() {
+  if (!MD.zK) return;
+  clearTimeout(MD.zK);
+  MD.zK = 0;
+  saveProg();
+}
+// Elle yazılmış metindeki "saat SS.DD’de" kalıbını yeni saate çevirir (büyük/küçük harf korunur)
+function saatDegisMetin(t, ts) {
+  return t.replace(/([Ss])aat (yaklaşık )?(\d\d\.\d\d|\.\.\.\.)’?[a-zçğıöşü]*/, (m, s) => s + 'aat ' + saatEk(ts));
+}
+// Maddenin saatini düzeltir: gece yarısını aşan düzeltmede eski saate en yakın gün alınır (R2-16);
+// mola maddesinde mola olayı ve cümlesi de güncellenir, iki maddenin kimliği birlikte taşınır (R2-15)
+function maddeSaatDegis(it, v) {
+  if (!/^\d\d:\d\d$/.test(v || '')) return;
+  const [h, m] = v.split(':').map(Number),
+    d = new Date(it.ts);
+  d.setHours(h, m, 0, 0);
+  if (d.getTime() - it.ts > 12 * 3600e3) d.setDate(d.getDate() - 1);
+  else if (it.ts - d.getTime() > 12 * 3600e3) d.setDate(d.getDate() + 1);
+  const ts = d.getTime();
+  kayitBekleyen();
+  it.ts = ts;
+  const e = it.key && EV.find(x => x.k + x.t === it.key),
+    mo = !it.key && /^m([be])(\d+)$/.exec(it.id),
+    me = mo && EV.find(x => x.t === 'mx' && x.ts === +mo[2]);
+  if (e) {
+    e.ts = ts;
+    delete e.yk;
+    if (!it.el) it.txt = evCumle(e);
+  } else if (me) {
+    const eski = me.ts;
+    if (mo[1] === 'b') me.ts = ts;
+    else me.bit = ts;
+    if (me.ts !== eski) {
+      const yeniAd = x => (x === 'mb' + eski ? 'mb' + me.ts : x === 'me' + eski ? 'me' + me.ts : x);
+      IT.forEach(x => (x.id = yeniAd(x.id)));
+      SIL = SIL.map(yeniAd);
+      if (MD.acik) MD.acik = yeniAd(MD.acik);
+    }
+    IT.forEach(x => {
+      if (x.id === 'mb' + me.ts) {
+        x.ts = me.ts;
+        if (!x.el) x.txt = molaBasCumle(me);
+      } else if (x.id === 'me' + me.ts && me.bit) {
+        x.ts = me.bit;
+        if (!x.el) x.txt = molaBitCumle(me);
+      }
+    });
+    if (it.el) it.txt = saatDegisMetin(it.txt, ts);
+  } else if (!it.key) it.txt = saatDegisMetin(it.txt, ts);
+  saveProg();
+  mCiz();
+  notYaz();
+  gorselHazirla();
+}
+// Maddeyi onayla siler; silinen otomatik ya da mola maddesi yeniden eklenmez (R2-15)
+async function maddeSil(id) {
+  const it = IT.find(x => x.id === id);
+  if (!it) return;
+  kayitBekleyen();
+  if (!(await onay('Madde silinsin mi?', it.txt))) return;
+  IT = IT.filter(x => x !== it);
+  if (/^m[be]\d+$/.test(it.id)) {
+    if (!SIL.includes(it.id)) SIL.push(it.id);
+  } else if (it.key && !SIL.includes(it.key)) SIL.push(it.key);
+  if (MD.acik === id) MD.acik = null;
+  saveProg();
+  mCiz();
+  notYaz();
+  toast('Madde silindi');
+}
+// Elle madde ekler ("Saat SS.DD’de " ile başlar) ve yazmaya hazır açar; içi boş bırakılırsa kapanırken atılır
+function maddeEkle() {
+  const now = Date.now(),
+    it = { id: 'm' + now, ts: now, txt: 'Saat ' + saatEk(now) + ' ' };
+  kayitBekleyen();
+  MD.acik = null;
+  bosMaddeTemizle();
+  IT.push(it);
+  saveProg();
+  const d = $('notDuz');
+  if (d && !d.open) d.open = true;
+  MD.acik = it.id;
+  mCiz();
+  notYaz();
+  const t = $('mList').querySelector('textarea[data-is="metin"]');
+  if (t) {
+    t.focus({ preventScroll: true });
+    t.setSelectionRange(t.value.length, t.value.length);
+    t.scrollIntoView({ block: 'center' });
+  }
+}
+// Saati konumdan tahmin edilmiş otomatik maddeler için uyarı (R2-13: nota kesin saat gibi girmeden önce gözden geçirilsin)
+function notTahminYaz() {
+  const n = IT.filter(it => it.key && !it.el && (EV.find(x => x.k + x.t === it.key) || {}).yk).length;
+  gizle($('notTahmin'), !n);
+  if (n)
+    yaz($('notTahminYazi'), n + ' maddenin saati konumdan tahmin edildi. Doğru değilse “Maddeleri düzelt” bölümünden saatini düzeltin.');
+}
+$('mList').addEventListener('click', e => {
+  const b = e.target.closest('[data-is]'),
+    r = b && b.closest('[data-id]');
+  if (!b || !r) return;
+  if (b.dataset.is === 'duzenle') maddeDuzenle(r.dataset.id);
+  else if (b.dataset.is === 'tamam') maddeKapat();
+  else if (b.dataset.is === 'sil') maddeSil(r.dataset.id);
+});
+$('mList').addEventListener('input', e => {
+  const t = e.target,
+    r = t.closest('[data-id]'),
+    it = t.dataset.is === 'metin' && r && IT.find(x => x.id === r.dataset.id);
+  if (!it) return;
+  it.txt = t.value;
+  it.el = 1;
+  boyutla(t);
+  clearTimeout(MD.zK);
+  MD.zK = setTimeout(kayitBekleyen, 400);
+  clearTimeout(MD.zN);
+  MD.zN = setTimeout(notYaz, 250);
+});
+$('mList').addEventListener('change', e => {
+  const z = e.target,
+    r = z.closest('[data-id]'),
+    it = z.dataset.is === 'saat' && r && IT.find(x => x.id === r.dataset.id);
+  if (it) maddeSaatDegis(it, z.value);
+});
+$('notDuz').addEventListener('toggle', () => {
+  if ($('notDuz').open) mCiz();
+  else if (MD.acik) maddeKapat();
+});
+// "Not hazır" bandını gösterir (olay cümlesiyle), not düğmesini işaretler, titreşir ve kısa ses çalar
 function bildir(t) {
-  $('bnTxt').textContent = t;
-  $('banner').style.display = 'block';
+  yaz($('bnTxt'), t);
+  $('banner').classList.add('acik');
   $('bNot').classList.add('yeni');
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
   try {
@@ -753,4 +893,8 @@ function bildir(t) {
       o.stop(actx.currentTime + 0.35);
     }
   } catch (e) {}
+}
+// "Not hazır" bandını kapatır
+function bantKapat() {
+  $('banner').classList.remove('acik');
 }

@@ -9,7 +9,7 @@ const YON_OGE = [
   ['bRadarYenile', 'Radar ve ışıkları yenile'],
   ['bDuzenle', 'Güzergah ve araçlar'],
   ['bRapor', 'İntikal raporu (PDF)'],
-  ['bAyar', 'Bilgi notu ayarları'],
+  ['bAyar', 'Bilgi notu biçimi'],
   ['bSes', 'Sesli uyarı'],
   ['bIzl', 'Hesaplar ve izleyenler'],
   ['bAracDavet', 'Araç ekle (davet linki)'],

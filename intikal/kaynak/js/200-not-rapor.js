@@ -3,7 +3,7 @@ function raporVeri() {
   const n = N(),
     G = yon === 'G',
     st = EV.find(e => e.k === 0 && e.t === 'gec');
-  const t0 = dtgZaman(G ? n.tG : n.tD) || (st && st.ts);
+  const t0 = dtgCoz(G ? n.tG : n.tD) || (st && st.ts);
   const vr = EV.find(e => e.k === last() && e.t === 'var');
   const ml = EV.filter(e => e.t === 'mx').map(e => ({ yer: molaYerKisa(e), bas: e.ts, bit: e.bit }));
   IT.filter(it => !it.key && /molası verilmiştir/.test(it.txt) && !ml.some(m => Math.abs(m.bas - it.ts) < 120000)).forEach(it => {
@@ -267,6 +267,7 @@ function raporCiz() {
   g.fillText('HİSAR – Yapay Zekâ Destekli İntikal Takip Sistemi · Rapor saati ' + hm(Date.now()), 60, H - 40);
   return cv;
 }
+// PDF kütüphanesini yükler (yalnız rapor paylaşılırken; 10 sn içinde yüklenmezse görsellerle paylaşılır)
 function jsPdfYukle() {
   return new Promise((res, rej) => {
     if (window.jspdf) return res();
@@ -274,6 +275,7 @@ function jsPdfYukle() {
     s_.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
     s_.onload = res;
     s_.onerror = rej;
+    setTimeout(rej, 10000);
     document.head.appendChild(s_);
   });
 }
@@ -282,7 +284,7 @@ function raporNotSayfalari() {
   const W = 1240,
     H = 1754,
     F = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
-  let metin = '';
+  let metin;
   try {
     metin = notMetni();
   } catch (_) {
@@ -350,39 +352,151 @@ function raporNotSayfalari() {
   }
   return sayfalar;
 }
-async function raporPaylas() {
-  toast('Rapor hazırlanıyor…');
-  const cv = raporCiz();
-  let f = null;
-  const ekler = raporNotSayfalari();
+// Rapor penceresinin durumu: sayfa görselleri, ekrandaki adresleri, paylaşılacak dosyalar
+const RAPOR = { no: 0, sayfa: [], url: [], dosyalar: null, bagli: false };
+// Önceki raporun ekrandaki adreslerini ve yazdırma alanını bırakır
+function raporBirak() {
+  RAPOR.url.forEach(u => URL.revokeObjectURL(u));
+  RAPOR.url = [];
+  RAPOR.sayfa = [];
+  RAPOR.dosyalar = null;
+  const o = $('raporBaski');
+  if (o) o.remove();
+  document.body.classList.remove('baskiModu');
+}
+// Paylaşılacak dosyalar: PDF (kütüphane yüklenebildiyse), yoksa her sayfa ayrı PNG
+async function raporDosyalar(S) {
+  const tarih = new Date().toLocaleDateString('tr-TR').replace(/\./g, '-');
   try {
     await jsPdfYukle();
-    const pdf = new window.jspdf.jsPDF({ unit: 'px', format: [cv.width, cv.height], orientation: 'portrait' });
+    const cv = S[0],
+      pdf = new window.jspdf.jsPDF({ unit: 'px', format: [cv.width, cv.height], orientation: 'portrait' });
     pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, cv.width, cv.height);
-    ekler.forEach(c => {
+    S.slice(1).forEach(c => {
       pdf.addPage([c.width, c.height], 'portrait');
       pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, c.width, c.height);
     });
-    f = new File([pdf.output('blob')], 'Intikal Raporu ' + new Date().toLocaleDateString('tr-TR').replace(/\./g, '-') + '.pdf', {
-      type: 'application/pdf'
-    });
+    return [new File([pdf.output('blob')], 'Intikal Raporu ' + tarih + '.pdf', { type: 'application/pdf' })];
   } catch (e) {}
-  if (!f) {
-    const b = await new Promise(r => cv.toBlob(r, 'image/png'));
-    f = new File([b], 'Intikal Raporu.png', { type: 'image/png' });
+  return RAPOR.sayfa.map(
+    (b, i) => new File([b], 'Intikal Raporu ' + tarih + (RAPOR.sayfa.length > 1 ? ' - ' + (i + 1) : '') + '.png', { type: 'image/png' })
+  );
+}
+// Rapor sayfalarını çizer, önizlemeye koyar ve paylaşılacak dosyaları hazırlar (paylaşım dokunuşu beklemesin)
+async function raporHazirla() {
+  const no = ++RAPOR.no;
+  raporBirak();
+  $('raporYaz').disabled = true;
+  $('raporPay').disabled = true;
+  let S;
+  try {
+    if (!PTS || PTS.length < 2) throw new Error('güzergâh yok');
+    S = [raporCiz()].concat(raporNotSayfalari());
+  } catch (e) {
+    htmlYaz(
+      $('raporIc'),
+      '<div class="bos-durum">' +
+        ik('rapor') +
+        '<b>Rapor hazırlanamadı</b><span>Rapor, güzergâh yüklenip intikal başladıktan sonra hazırlanır.</span></div>'
+    );
+    return;
   }
-  if (navigator.canShare && navigator.canShare({ files: [f] })) {
+  const B = await Promise.all(S.map(cv => new Promise(r => cv.toBlob(r, 'image/png'))));
+  if (no !== RAPOR.no) return;
+  RAPOR.sayfa = B.filter(Boolean);
+  RAPOR.url = RAPOR.sayfa.map(b => URL.createObjectURL(b));
+  htmlYaz(
+    $('raporIc'),
+    RAPOR.url
+      .map(
+        (u, i) =>
+          '<figure class="rapor-sayfa"><img src="' + u + '" alt="Rapor sayfası ' + (i + 1) + '" width="1240" height="1754"></figure>'
+      )
+      .join('') +
+      '<p class="dipnot ortali">' +
+      RAPOR.url.length +
+      ' sayfa · Yazdır’dan PDF olarak da kaydedebilirsiniz.</p>'
+  );
+  $('raporYaz').disabled = false;
+  const F = await raporDosyalar(S);
+  if (no !== RAPOR.no) return;
+  RAPOR.dosyalar = F;
+  $('raporPay').disabled = false;
+}
+// Raporu paylaşır (PDF ya da sayfa görselleri); paylaşım yoksa dosyaları indirir
+async function raporPaylas() {
+  const F = RAPOR.dosyalar;
+  if (!F || !F.length) {
+    toast('Rapor hazırlanıyor, birazdan yeniden deneyin');
+    return;
+  }
+  if (navigator.canShare && navigator.canShare({ files: F })) {
     try {
-      await navigator.share({ files: [f], title: 'İntikal Raporu' });
+      await navigator.share({ files: F, title: 'İntikal Raporu' });
     } catch (e) {}
-  } else {
+    return;
+  }
+  F.forEach(f => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(f);
     a.download = f.name;
     a.click();
-  }
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  });
 }
-$('bRapor').onclick = () => {
-  $('ovMenu').classList.remove('open');
-  raporPaylas();
-};
+// Raporu yazdırır: her sayfa kâğıda tam sayfa çıkar (yazdırma penceresinden PDF olarak da kaydedilir; kütüphane gerekmez)
+async function raporYazdir() {
+  if (!RAPOR.url.length) return;
+  let o = $('raporBaski');
+  if (!o) {
+    o = document.createElement('div');
+    o.id = 'raporBaski';
+    o.className = 'kagit rapor-baski';
+    document.body.append(o);
+  }
+  o.innerHTML = RAPOR.url.map((u, i) => '<img src="' + u + '" alt="Rapor sayfası ' + (i + 1) + '">').join('');
+  try {
+    await Promise.all([...o.querySelectorAll('img')].map(im => im.decode()));
+  } catch (_) {}
+  document.body.classList.add('baskiModu');
+  const bitir = () => {
+    window.removeEventListener('afterprint', bitir);
+    document.body.classList.remove('baskiModu');
+    o.remove();
+  };
+  window.addEventListener('afterprint', bitir);
+  window.print();
+}
+// İntikal raporu penceresi: sayfa önizlemesi, Yazdır ve Paylaş (sayfalar pencere açıldıktan sonra hazırlanır)
+function raporAc() {
+  menuKapat();
+  const ov = pencereKur('ovRapor', {
+    baslik: 'İntikal raporu',
+    tur: 'tam',
+    govde:
+      '<div class="yigin ferah" id="raporIc"><div class="bos-durum"><span class="donen"></span><b>Rapor hazırlanıyor</b><span>Sayfalar birkaç saniye içinde görünür.</span></div></div>',
+    alt:
+      '<button type="button" class="dugme" id="raporYaz" disabled>' +
+      ik('yazdir') +
+      'Yazdır</button><button type="button" class="dugme ana" id="raporPay" disabled>' +
+      ik('paylas') +
+      'Paylaş</button>'
+  });
+  if (!RAPOR.bagli) {
+    RAPOR.bagli = true;
+    ov.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.disabled) return;
+      if (b.id === 'raporYaz') raporYazdir();
+      else if (b.id === 'raporPay') dugmeKilit(b, raporPaylas);
+    });
+    ov.addEventListener('pencere:kapandi', e => {
+      if (e.target !== ov) return;
+      RAPOR.no++;
+      raporBirak();
+    });
+  }
+  pencereAc(ov);
+  setTimeout(raporHazirla, 60);
+}
+$('bRapor').onclick = raporAc;

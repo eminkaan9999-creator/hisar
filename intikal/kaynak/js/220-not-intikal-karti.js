@@ -1,4 +1,4 @@
-/* ===== Ajan O: İntikal Kartı (paylaşım görseli) ===== */
+/* ===== İntikal kartı (paylaşım görseli) ===== */
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect)
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
     this.moveTo(x + r, y);
@@ -202,7 +202,7 @@ async function intikalKartiCiz() {
     g.textAlign = 'center';
   }
   /* rota başlığı */
-  let bas = '';
+  let bas;
   try {
     bas = ad(0) + '  →  ' + ad(last());
   } catch (_) {
@@ -307,73 +307,94 @@ async function intikalKartiCiz() {
   g.fillText(String((CFG && CFG.u) || 'Emniyetli intikal · Tam kontrol').slice(0, 70), W / 2, 1894);
   return cv;
 }
+// İntikal kartı penceresinin durumu: ekrandaki adres ve paylaşılacak dosya
+const KART = { url: '', dosya: null, no: 0, bagli: false };
+// Kartı indirir (paylaşım yoksa)
+function kartIndir() {
+  if (!KART.dosya) return;
+  const a = document.createElement('a');
+  a.href = KART.url;
+  a.download = KART.dosya.name;
+  a.click();
+}
+// Kartı paylaşır; paylaşım yoksa indirir
+async function kartPaylas() {
+  const f = KART.dosya;
+  if (!f) return;
+  if (navigator.canShare && navigator.canShare({ files: [f] })) {
+    try {
+      await navigator.share({ files: [f], title: 'HİSAR İntikal' });
+    } catch (_) {}
+  } else kartIndir();
+}
+// İntikal kartı penceresi: kart pencere açıldıktan sonra çizilir; Paylaş ve İndir
 async function intikalKartiAc() {
-  $('ovMenu') && $('ovMenu').classList.remove('open');
+  menuKapat();
   if (!R.length) {
     toast('Önce bir güzergah yükleyin');
     return;
   }
-  let o = $('kartOv');
-  if (!o) {
-    o = document.createElement('div');
-    o.id = 'kartOv';
-    o.innerHTML =
-      '<div class="kBek">İntikal kartı hazırlanıyor…</div><img alt="İntikal kartı" hidden><div class="kb"><button class="ana" id="kartPay">📤 Paylaş</button><button id="kartInd">⬇️ İndir</button><button id="kartKap">Kapat</button></div>';
-    document.body.append(o);
-    $('kartKap').onclick = () => o.classList.remove('open');
-    o.onclick = e => {
-      if (e.target === o) o.classList.remove('open');
-    };
+  const no = ++KART.no;
+  const ov = pencereKur('kartOv', {
+    baslik: 'İntikal kartı',
+    tur: 'tam',
+    govde:
+      '<div class="bos-durum" id="kartBek"><span class="donen"></span><b>Kart hazırlanıyor</b></div><img class="kart-gorsel" id="kartImg" alt="İntikal kartı" width="1080" height="1920" hidden>',
+    alt:
+      '<button type="button" class="dugme" id="kartInd" disabled>' +
+      ik('indir') +
+      'İndir</button><button type="button" class="dugme ana" id="kartPay" disabled>' +
+      ik('paylas') +
+      'Paylaş</button>'
+  });
+  if (!KART.bagli) {
+    KART.bagli = true;
+    ov.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.disabled) return;
+      if (b.id === 'kartInd') kartIndir();
+      else if (b.id === 'kartPay') dugmeKilit(b, kartPaylas);
+    });
+    ov.addEventListener('pencere:kapandi', e => {
+      if (e.target !== ov) return;
+      KART.no++;
+      if (KART.url) URL.revokeObjectURL(KART.url);
+      KART.url = '';
+      KART.dosya = null;
+    });
   }
-  const im = o.querySelector('img'),
-    bk = o.querySelector('.kBek');
-  im.hidden = true;
-  bk.hidden = false;
-  o.classList.add('open');
+  pencereAc(ov);
   let cv;
   try {
     cv = await intikalKartiCiz();
   } catch (e) {
-    bk.textContent = 'Kart hazırlanamadı';
+    htmlYaz($('kartBek'), ik('hata') + '<b>Kart hazırlanamadı</b><span>Biraz sonra yeniden deneyin.</span>');
     return;
   }
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-  const url = URL.createObjectURL(blob);
-  im.src = url;
-  im.hidden = false;
-  bk.hidden = true;
+  if (no !== KART.no || !blob) return;
+  if (KART.url) URL.revokeObjectURL(KART.url);
+  KART.url = URL.createObjectURL(blob);
+  KART.dosya = new File([blob], 'HISAR-Intikal-Karti-' + new Date().toLocaleDateString('tr-TR').replace(/\./g, '-') + '.png', {
+    type: 'image/png'
+  });
+  $('kartImg').src = KART.url;
+  gizle($('kartImg'), false);
+  gizle($('kartBek'), true);
+  $('kartInd').disabled = false;
+  $('kartPay').disabled = false;
   try {
     navigator.vibrate && navigator.vibrate(30);
   } catch (_) {}
-  const ad_ = 'HISAR-Intikal-Karti-' + new Date().toLocaleDateString('tr-TR').replace(/\./g, '-') + '.png',
-    f = new File([blob], ad_, { type: 'image/png' });
-  const indir = () => {
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = ad_;
-    a.click();
-  };
-  $('kartInd').onclick = indir;
-  $('kartPay').onclick = async () => {
-    if (navigator.canShare && navigator.canShare({ files: [f] })) {
-      try {
-        await navigator.share({ files: [f], title: 'HİSAR İntikal' });
-      } catch (_) {}
-    } else indir();
-  };
 }
 $('bKart').onclick = intikalKartiAc;
 $('bWSifirla').onclick = () => {
-  try {
-    cekmeceKapat();
-  } catch (_) {}
+  menuKapat();
   wSifirla();
 };
 $('bSonInt').onclick = () => {
-  try {
-    cekmeceKapat();
-  } catch (_) {}
-  document.querySelectorAll('.ov.open').forEach(x => x.classList.remove('open'));
+  menuKapat();
+  document.querySelectorAll('.ov.open').forEach(x => pencereKapat(x));
   akGoster(true);
 };
 $('akX').onclick = () => akGoster(false);

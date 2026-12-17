@@ -466,77 +466,89 @@ function karoYukle(src) {
     setTimeout(() => res(null), 7000);
   }));
 }
+// Görselin ekrandaki adresi (blob:) ve biten intikal bölümüne yansıtma
+const GORSEL = { url: '' };
+// Durum görselini biten intikal bölümüne de yansıtır
 function gorselYansit() {
   try {
-    const g = $('nyGorsel'),
-      s_ = $('notImg').getAttribute('src') || '';
-    if (!g) return;
-    g.hidden = !s_ || $('notImg').hidden;
-    if (s_) $('nyOtoImg').src = s_;
+    const s_ = $('notImg').getAttribute('src') || '';
+    gizle($('nyGorsel'), !s_ || $('notImg').hidden);
+    if (s_ && $('nyOtoImg').getAttribute('src') !== s_) $('nyOtoImg').src = s_;
   } catch (_) {}
 }
+// Hazırlanan görsel dosyasını ekrandaki görsellere bağlar; önceki adres bir süre sonra bırakılır
+function gorselGoster(b) {
+  const eski = GORSEL.url;
+  GORSEL.url = URL.createObjectURL(b);
+  $('notImg').src = GORSEL.url;
+  gizle($('notImg'), false);
+  gorselYansit();
+  if (eski) setTimeout(() => URL.revokeObjectURL(eski), 2000);
+}
+// Tuvali PNG dosyasına çevirir (eşzamansız; uydu karoları tuvali kirlettiyse hata verir)
+function tuvalDosya(cv) {
+  return new Promise((res, rej) => {
+    try {
+      cv.toBlob(res, 'image/png');
+    } catch (e) {
+      rej(e);
+    }
+  });
+}
+// Durum görselini hazırlar: önce haritasız çizer, uydu karoları inince yeniden çizer (çizim kodu v220 ile aynı)
 async function gorselHazirla() {
   const no = (gorselHazirla.no = (gorselHazirla.no || 0) + 1);
   gorselBlob = null;
   TILES = null;
   if (!ORD || !ORD.length || !PTS || !PTS.length) {
     $('notImg').removeAttribute('src');
-    $('notImg').hidden = true;
+    gizle($('notImg'), true);
     gorselYansit();
     return;
   }
-  $('notImg').hidden = false;
   let cv = gorselCiz();
-  $('notImg').src = cv.toDataURL('image/png');
-  gorselYansit();
   try {
-    cv.toBlob(b => {
-      if (b && no === gorselHazirla.no && !gorselBlob) gorselBlob = b;
-    }, 'image/png');
+    const b = await tuvalDosya(cv);
+    if (b && no === gorselHazirla.no) {
+      gorselBlob = b;
+      gorselGoster(b);
+    }
   } catch (_) {}
   const k = KARO,
     list = [];
   for (let tx = Math.floor((k.mx - k.ox) / k.T); tx <= Math.floor((k.mx + k.mw - k.ox) / k.T); tx++)
     for (let ty = Math.floor((k.my - k.oy) / k.T); ty <= Math.floor((k.my + k.mh - k.oy) / k.T); ty++) list.push({ x: tx, y: ty });
   const URL3 = ALTLIK.uydu.map(u => (z, x, y) => u.replace('{z}', z).replace('{y}', y).replace('{x}', x));
-  TILES = await Promise.all(
+  const T = await Promise.all(
     URL3.map(async f => {
       const imgs = await Promise.all(list.map(t => karoYukle(f(k.Z, t.x, t.y))));
       return list.map((t, j) => ({ x: t.x, y: t.y, img: imgs[j] }));
     })
   );
+  if (no !== gorselHazirla.no) return;
+  TILES = T;
   cv = gorselCiz();
+  let b2 = null;
   try {
-    $('notImg').src = cv.toDataURL('image/png');
-    cv.toBlob(b => {
-      gorselBlob = b;
-    }, 'image/png');
+    b2 = await tuvalDosya(cv);
   } catch (e) {
     TILES = null;
     cv = gorselCiz();
-    $('notImg').src = cv.toDataURL('image/png');
-    cv.toBlob(b => {
-      gorselBlob = b;
-    }, 'image/png');
+    try {
+      b2 = await tuvalDosya(cv);
+    } catch (_) {}
   }
-  gorselYansit();
+  if (b2 && no === gorselHazirla.no) {
+    gorselBlob = b2;
+    gorselGoster(b2);
+  }
 }
+// Paylaşılacak görsel dosyası (hazırsa)
 function gorselDosya() {
   if (!gorselBlob) return null;
   return new File([gorselBlob], 'intikal-durum-' + hm(Date.now()).replace('.', '') + '.png', { type: 'image/png' });
 }
-async function notGorselPaylas(t) {
-  const f = gorselDosya();
-  if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
-    try {
-      await navigator.share({ files: [f], text: t });
-      return;
-    } catch (e) {
-      if (e.name === 'AbortError') return;
-    }
-  }
-  paylas(t);
-}
+// Yalnız görseli paylaşır; paylaşım yoksa görseli kaydetmenin yolunu söyler
 async function sadeceGorsel() {
   let f = gorselDosya();
   /* harita parçaları henüz inmemişse (dosya hazır değilse) ekrandaki görsel gönderilir */
@@ -549,37 +561,70 @@ async function sadeceGorsel() {
       }
     } catch (_) {}
   }
-  if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
+  if (!f) {
+    toast('Görsel henüz hazır değil, birazdan yeniden deneyin');
+    return false;
+  }
+  if (navigator.canShare && navigator.canShare({ files: [f] })) {
     try {
       await navigator.share({ files: [f] });
-      return;
+      return true;
     } catch (e) {
-      if (!e || e.name === 'AbortError') return;
+      if (!e || e.name === 'AbortError') return false;
     }
   }
   toast('Görsele basılı tutup "Fotoğraflara Kaydet"i seçin');
+  return false;
 }
+// Hava durumunu tazeler, sonra notu ve görseli yeniden hazırlar (pencere açıldıktan sonra çalışır)
 async function notAcHava() {
-  await havaGetir(Date.now() - havaT > 3 * 60000);
+  try {
+    await havaGetir(Date.now() - havaT > 3 * 60000);
+  } catch (_) {}
+  if (!pencereAcikMi('ovNot')) return;
   notYaz();
   gorselHazirla();
 }
+// Not penceresini günceller: not sırası, önizleme, boş yer kartı; biten intikalde düzeltilebilir metin.
+// Güzergâh yokken (kurulum yapılmamış) not iskeleti gösterilmez ve gönderilmez; bölümsüz biçimde not boştur
 function notYaz() {
-  notSekme();
-  {
-    const t = tnAl();
-    $('tnYaz').textContent = t >= 1 ? 'Tamamlayıcı Not-' + t : 'İlk not';
-  }
-  const t = aktifMetin();
+  const tn = tnAl(),
+    rotaYok = !PTS || PTS.length < 2;
+  yaz($('tnYaz'), tn >= 1 ? 'Tamamlayıcı Not-' + tn : 'İlk not');
+  $('tnEksi').disabled = tn < 1;
+  let t = '';
+  if (!rotaYok)
+    try {
+      t = notMetni();
+    } catch (_) {}
   $('notTxt').value = t;
+  $('nPaylas').disabled = !t;
+  $('notGorselGonder').disabled = !t;
+  if (!t) {
+    htmlYaz(
+      $('notOn'),
+      '<div class="bos-durum">' +
+        ik('belge') +
+        (rotaYok
+          ? '<b>Güzergâh yüklenmedi</b><span>Bilgi notu, kurulum yapılıp güzergâh yüklenince kendiliğinden hazırlanır.</span>'
+          : '<b>Bilgi notu boş</b><span>Bilgi notu biçiminde bölüm yok. Menü → Bilgi notu biçimi’nden bölüm ekleyin.</span>') +
+        '</div>'
+    );
+    try {
+      nbOzet();
+    } catch (_) {}
+    return;
+  }
   try {
     nbOnizle(t);
     nbOzet();
     if (NB.acik && !nbYaziyor()) nbForm();
   } catch (_) {
-    $('notOn').textContent = t;
+    htmlYaz($('notOn'), esc(t));
   }
+  if (document.body.classList.contains('arsiv')) notOtoDoldur(false);
 }
+// Bilgi notu penceresini açar; hava, görsel ve madde listesi pencere açıldıktan sonra hazırlanır (açılış beklemez)
 function notAc() {
   try {
     nbGoc();
@@ -588,15 +633,18 @@ function notAc() {
   try {
     gzOku();
   } catch (_) {}
-  nAdimAyar && nAdimAyar(1);
-  notAcHava();
-  $('banner').style.display = 'none';
+  const yeni = $('bNot').classList.contains('yeni') || $('banner').classList.contains('acik');
+  nAdimAyar(1);
+  bantKapat();
   $('bNot').classList.remove('yeni');
-  mCiz();
+  if (yeni) notSekmeSec('intikal');
   notYaz();
-  $('ovNot').classList.add('open');
-  requestAnimationFrame(() => requestAnimationFrame(boylaHepsi));
+  pencereAc('ovNot');
+  mCiz();
+  clearTimeout(notAc.z);
+  notAc.z = setTimeout(notAcHava, 240);
 }
+// Metni paylaşır; paylaşım yoksa panoya kopyalar
 async function paylas(t) {
   if (navigator.share) {
     try {
@@ -604,12 +652,12 @@ async function paylas(t) {
     } catch (e) {}
   } else kopyala(t);
 }
+// Metni panoya kopyalar
 async function kopyala(t) {
   try {
     await navigator.clipboard.writeText(t);
     toast('Kopyalandı');
   } catch (e) {
-    $('notTxt').select();
-    toast('Metni seçip kopyalayın');
+    toast('Kopyalanamadı; metni basılı tutup kopyalayın');
   }
 }

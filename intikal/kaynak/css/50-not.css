@@ -1,1 +1,31 @@
 /* not alanının ekrana özel kuralları (önek ve kurallar: TASARIM.md) */
+/* Bilgi notu: canlı intikal bölümü / biten intikal bölümü (gövdenin arsiv sınıfına göre) */
+body.arsiv .not-canli,body:not(.arsiv) .not-arsiv{display:none}
+.not-nb-ic{padding:var(--b4);background:var(--yuzey-2)}
+.not-nb-ok{flex:none;color:var(--vurgu-acik);font-size:var(--y15);font-weight:600}
+.not-tn-ad{display:block;font-size:var(--y17);font-weight:600;line-height:1.3}
+.not-on{margin:0;border:1px solid var(--cizgi);border-radius:var(--kose-2);font-family:inherit;font-size:var(--y15);line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+/* Biten intikalin not kutusu küçük ekranda gönderme düğmelerini ekran dışına itmesin */
+.not-metin{max-height:45vh;max-height:45dvh}
+.not-bos{border-radius:var(--kose-0);background:var(--yuzey-4);color:var(--kehribar);box-shadow:inset 0 -2px 0 var(--kehribar);cursor:pointer}
+.not-gorsel{display:block;width:100%;height:auto;border:1px solid var(--cizgi);border-radius:var(--kose-2);background:var(--yuzey-2)}
+/* Madde listesi */
+.not-madde{align-items:flex-start}
+.not-madde.acik{background:var(--yuzey-3)}
+.not-madde-no{flex:none;min-width:2.2ch;color:var(--yazi-3);font-size:var(--y15);font-weight:600}
+.not-madde-metin{font-size:var(--y15);font-weight:400;line-height:1.4;overflow-wrap:anywhere}
+.not-saat{flex:none;width:auto;min-width:7.5em}
+.not-madde-kutu{max-height:18em;field-sizing:content}
+/* Doldurma formu ve biçim düzenleyicisi */
+.not-sb-baslik{flex:1 1 0;min-width:0;font-weight:600}
+/* İntikal raporu: önizleme sayfaları; yazdırırken her sayfa ayrı kâğıt */
+.rapor-sayfa{margin:0;border:1px solid var(--cizgi);border-radius:var(--kose-1);background:var(--yuzey-2);box-shadow:var(--golge-2);overflow:hidden}
+.rapor-sayfa>img{display:block;width:100%;height:auto}
+.rapor-baski{display:none}
+@media print{
+  .rapor-baski{display:block}
+  .rapor-baski>img{display:block;width:100%;height:auto;break-after:page}
+  .rapor-baski>img:last-child{break-after:auto}
+}
+/* İntikal kartı */
+.kart-gorsel{display:block;width:100%;max-width:420px;height:auto;margin-inline:auto;border-radius:var(--kose-2);box-shadow:var(--golge-2)}

@@ -1,8 +1,31 @@
-<div class="ov" id="ovAyar"><div class="sheet">
-  <h2>Bilgi notu</h2><p class="small" style="margin-top:0">Bölüm başlıklarını ve içeriklerini siz yazın; sırasını oklarla değiştirin. Olay özeti maddeleri ve hava durumu otomatik eklenir.</p>
-  <div id="ayarF"></div>
-  <div class="f"><span>Yeni kurulum kodu (varsa yapıştırın)</span><textarea id="af_kod" placeholder="Kurulum kodu"></textarea></div>
-  <p class="small" style="display:none">Madde 1 içinde {saat} yazarsanız hareket saati otomatik yazılır. Olay tarihi boş bırakılırsa hareket anından otomatik oluşturulur.</p>
-  <div class="row"><button class="mbtn pri" id="aKaydet">Kaydet</button><button class="mbtn sec" id="aKapat">Kapat</button></div>
-  <div class="row"><button class="mbtn sec" id="aKodPay">Kurulum linkini paylaş</button><button class="mbtn dan" id="aSil">Kurulumu kaldır</button></div>
-</div></div>
+<div class="ov" id="ovAyar" data-tur="tam">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ayarBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="ayarBaslik">Bilgi notu biçimi</h2>
+      <button type="button" class="p-kapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-govde">
+      <div class="yigin ferah">
+        <p class="aciklama">Bölüm başlıklarını ve içeriklerini siz yazın, sırasını oklarla değiştirin. Olay özeti maddeleri ve hava durumu kendiliğinden eklenir.</p>
+        <div class="bildiri bilgi" id="ayarTaslak" hidden><svg class="ik" aria-hidden="true"><use href="#i-bilgi"/></svg><div>Kaydedilmemiş değişiklikleriniz geri getirildi. Bırakmak için <b>Vazgeç</b>’e dokunun.</div></div>
+        <div class="yigin ferah" id="ayarF"></div>
+        <details class="acilir" id="ayarKurulum">
+          <summary>Kurulum</summary>
+          <div class="acilir-ic yigin">
+            <div class="alan">
+              <label class="alan-ad" for="af_kod">Yeni kurulum kodu</label>
+              <textarea class="girdi" id="af_kod" rows="3" placeholder="Kurulum kodunu yapıştırın" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+              <p class="alan-not">Kodu yapıştırıp Kaydet’e dokunun; uygulama yeni kurulumla yeniden açılır.</p>
+            </div>
+            <button type="button" class="dugme tam" id="aKodPay"><svg class="ik" aria-hidden="true"><use href="#i-baglanti"/></svg>Kurulum bağlantısını paylaş</button>
+            <button type="button" class="dugme tehlike tam" id="aSil"><svg class="ik" aria-hidden="true"><use href="#i-cop"/></svg>Kurulumu bu telefondan kaldır</button>
+          </div>
+        </details>
+      </div>
+    </div>
+    <footer class="p-alt">
+      <button type="button" class="dugme" id="aKapat">Vazgeç</button>
+      <button type="button" class="dugme ana" id="aKaydet"><svg class="ik" aria-hidden="true"><use href="#i-kaydet"/></svg>Kaydet</button>
+    </footer>
+  </div>
+</div>

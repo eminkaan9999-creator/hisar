@@ -41,26 +41,30 @@ function gizle(el, gizli) {
 function sinifYaz(el, ad, var_) {
   if (el && el.classList.contains(ad) !== !!var_) el.classList.toggle(ad, !!var_);
 }
-
-// Menü öğesinin (ya da herhangi bir düğmenin) durum yazısı: menuDurum('bSes', true) → "Açık", false → "Kapalı", metin → olduğu gibi, null → kaldır.
-// Düğmenin adını değiştirmez; durum ayrı bir <span class="menu-durum"> içinde tutulur ve aria-pressed ile bildirilir.
-function menuDurum(id, durum) {
+// Menü satırının (ya da herhangi bir düğmenin) durum etiketi: menuDurum('bSes', true) → "Açık" (yeşil), false → "Kapalı",
+// menuDurum('bIzci', '3 kişi') → serbest kısa metin, menuDurum('bX', 'Zayıf', 'uyari') → tonlu metin, null/'' → etiket gizlenir.
+// Düğmenin adını değiştirmez; durum, satırın içindeki <span class="etiket" data-durum> öğesine yazılır (yoksa sona eklenir)
+// ve aç/kapa durumları aria-pressed ile de bildirilir. Ton: olumlu | uyari | tehlike | bilgi | komuta | vurgu.
+function menuDurum(id, durum, ton) {
   const el = typeof id === 'string' ? $(id) : id;
   if (!el) return;
   const metin = durum === true ? 'Açık' : durum === false ? 'Kapalı' : durum == null ? '' : String(durum);
   if (typeof durum === 'boolean') el.setAttribute('aria-pressed', durum ? 'true' : 'false');
   else el.removeAttribute('aria-pressed');
-  let d = el.querySelector('.menu-durum');
+  let d = el.querySelector('[data-durum]');
   if (!d) {
     if (!metin) return;
     d = document.createElement('span');
-    d.className = 'menu-durum';
+    d.setAttribute('data-durum', '');
     el.appendChild(d);
   }
+  const sinif = 'etiket' + (ton ? ' ' + ton : durum === true ? ' olumlu' : '');
+  if (d.className !== sinif) d.className = sinif;
   yaz(d, metin);
   gizle(d, !metin);
 }
-// Sayı rozeti (okunmamış mesaj, bekleyen başvuru…): rozetYaz('anMesaj', 3) → "3"; 0/boş → rozet gizlenir; 99'dan büyük → "99+".
+// Sayı rozeti (okunmamış mesaj, bekleyen başvuru…): rozetYaz('anMesaj', 3) → "3"; 0/boş → rozet boşalır (boş rozet
+// kendiliğinden gizlenir); 99'dan büyük → "99+". Rozet, öğenin içindeki .rozet'tir (yoksa sona eklenir).
 function rozetYaz(id, sayi) {
   const el = typeof id === 'string' ? $(id) : id;
   if (!el) return;
@@ -68,12 +72,11 @@ function rozetYaz(id, sayi) {
   let r = el.querySelector('.rozet');
   if (!r) {
     if (!n) return;
-    r = document.createElement('span');
+    r = document.createElement('b');
     r.className = 'rozet';
     el.appendChild(r);
   }
-  yaz(r, n > 99 ? '99+' : String(n));
-  gizle(r, !n);
+  yaz(r, n ? (n > 99 ? '99+' : String(n)) : '');
 }
 
 // ---- Geri tuşu (Android) / geri kaydırma: en son açılan katmanı kapatır ----

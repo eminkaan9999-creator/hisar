@@ -1,0 +1,36 @@
+name: harita-tr yayınla (intikal/harita-tr)
+on:
+  push:
+    branches: [harita-yayinla]
+permissions:
+  contents: write
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: main ve harita-veri
+        run: |
+          git clone -q --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ana
+          git clone -q --depth 1 --branch harita-veri "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" veri
+          SURUM=$(cd veri && git rev-parse --short HEAD)
+          rm -rf ana/intikal/harita-tr && cp -r veri/harita-tr ana/intikal/harita-tr
+          cd ana/intikal/harita-tr
+          python3 - "$SURUM" <<'P'
+          import json,sys,os
+          o=json.load(open('ozet.json'));o['surum']=sys.argv[1]
+          L=[l for l in open('liste.txt').read().split('\n') if l]
+          L.sort(key=lambda k:tuple(int(x) for x in k.split('/')))
+          open('liste.txt','w').write('\n'.join(L))
+          ek=[]
+          for d in ('fonts','sprite'):
+            for r,_,fs in os.walk(d):
+              for f in fs:ek.append(os.path.join(r,f))
+          o['ek']=sorted(ek);json.dump(o,open('ozet.json','w'),ensure_ascii=False)
+          print(o['surum'],o['karo'],len(ek))
+          P
+          cd ../..
+          git add -A intikal/harita-tr
+          git -c user.name=hisar-harita -c user.email=actions@github.com commit -qm "Güvenli Mod: Türkiye vektör haritası (OpenStreetMap) intikal/harita-tr"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 10; done
+          git log --oneline -1

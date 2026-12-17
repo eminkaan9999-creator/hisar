@@ -1,4 +1,19 @@
-<div class="ov" id="ovProfil"><div class="sheet menu"><div class="mbas"><h2 id="pfBaslik">Profilim</h2><button class="mx" id="pfX" aria-label="Kapat" onclick="document.getElementById('ovProfil').classList.remove('open')">✕</button></div>
-  <p class="small" id="pfAcik" style="margin-top:0"></p><div class="pfForm" id="pfPf"></div>
-  <p class="small" id="pfDur" style="font-weight:700;color:#c9a55a;min-height:18px"></p>
-  <div class="row" style="gap:8px"><button class="mbtn pri" id="pfKaydet" style="background:#2f7d52">Kaydet</button><button class="mbtn sec" id="pfSonra">Sonra</button></div></div></div>
+<div class="ov" id="ovProfil" data-tur="alt">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pfBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="pfBaslik">Profilim</h2>
+      <button type="button" class="p-kapat" id="pfX" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-govde">
+      <form class="form" id="pfForm" novalidate>
+        <p class="aciklama" id="pfAcik"></p>
+        <div class="form" id="pfPf"></div>
+        <p class="hsp-durum" id="pfDur" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+    <footer class="p-alt">
+      <button type="button" class="dugme" id="pfSonra" data-kapat>Sonra</button>
+      <button type="submit" form="pfForm" class="dugme ana" id="pfKaydet">Kaydet</button>
+    </footer>
+  </div>
+</div>

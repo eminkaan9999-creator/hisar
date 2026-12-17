@@ -34,10 +34,16 @@ export async function playwrightYukle() {
   if (_pw.default && !_pw.chromium) _pw = _pw.default;
   return _pw;
 }
-/** Başsız Chromium açar. `playwright install` gerektirmez: kurulu tarayıcıyı kullanır. */
+/**
+ * Kapalı yerel vekil: Playwright yakalamasının kapsamadığı bağlantılar (şablondaki önceden bağlantı ipucu, sayfa
+ * kapanırken giden keepalive istekleri) makineden çıkmasın diye dış trafik hiç dinlenmeyen bir kapıya gider.
+ * Yerel uygulama sunucusu muaftır; sahte sunucunun yakaladığı istekler vekile hiç ulaşmaz.
+ */
+export const KAPALI_VEKIL = { server: 'http://127.0.0.1:9', bypass: '127.0.0.1,localhost,[::1]' };
+/** Başsız Chromium açar. `playwright install` gerektirmez: kurulu tarayıcıyı kullanır. Dış trafik `KAPALI_VEKIL`'e gider. */
 export async function tarayiciAc(secenekler = {}) {
   const { chromium } = await playwrightYukle();
-  return chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'], ...secenekler });
+  return chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'], proxy: KAPALI_VEKIL, ...secenekler });
 }
 
 // ─────────────────────────────────────────── uygulamayı sunma ───────────────────────────────────────────
@@ -589,69 +595,168 @@ async function cekmecedenSec(telefon, id) {
 
 // ─────────────────────────────────────────── hesap adımları ───────────────────────────────────────────
 
-/** Hesap penceresindeki işlemin sonucunu bekler: 'acildi' (giriş tamam) | 'bekliyor' (onay bekleniyor) | 'hata' (+ ileti). */
+/** Hesap alanının seçicileri (kimliğe ve data-* niteliklerine tutunur). SECICI.hesap / SECICI.izleyenler bunlara bağlıdır. */
+export const HSEC = {
+  hesap: {
+    pencere: '#ovHesap',
+    baslik: '#hsBaslik',
+    kapat: '#hsKapat',
+    sekme: k => '#hsSek [data-k=' + k + ']',
+    form: '#hsForm',
+    ad: '#hsAd',
+    sifre: '#hsSifre',
+    sifre2: '#hsSifre2',
+    giris: '#hsGiris',
+    kayit: '#hsKayit',
+    durum: '#hsDur',
+    bekle: '#hsBekle',
+    bekleMetin: '#hsBekleMetin',
+    bekleSon: '#hsBekleSon',
+    durumKontrol: '#hsDurumB',
+    cik: '#hsCikB',
+    kodVar: '#hsKodVar',
+    cevrimdisi: '#hsCevrimdisi',
+    oturum: '#hsOturum',
+    rutbe: '#hsRutbe',
+    sinif: '#hsSinif',
+    adi: '#hsAdi',
+    soyadi: '#hsSoyadi',
+    bolum: '#hsBl',
+    takim: '#hsTk',
+    gorev: '#hsGorev'
+  },
+  profil: {
+    pencere: '#ovProfil',
+    kaydet: '#pfKaydet',
+    sonra: '#pfSonra',
+    rutbe: '#pfRutbe',
+    sinif: '#pfSinif',
+    adi: '#pfAdi',
+    soyadi: '#pfSoyadi',
+    bolum: '#pfBl',
+    takim: '#pfTk',
+    gorev: '#pfGorev'
+  },
+  izleyenler: {
+    pencere: '#ovIzl',
+    sekme: k => '#izlSek [data-k=' + k + ']',
+    liste: '#hsListe',
+    satir: '#hsListe [data-c]',
+    yenile: '#hsListeKap [data-is=listeYenile]',
+    izleyenListe: '#izlListe',
+    hesapDugmesi: '#kimDegis'
+  },
+  karar: { pencere: '#ovHsKarar', dugme: k => '#ovHsKarar #hkAlt [data-k=' + k + ']' },
+  onay: { pencere: '#ovOnay', baslik: '#onT', evet: '#onE', hayir: '#onH' },
+  yonetim: {
+    pencere: '#ovYon',
+    sekme: k => '#yonSek [data-k=' + k + ']',
+    oge: id => '#yonListe [data-id=' + id + ']',
+    kaydet: '#yonKaydet',
+    birlikKaydet: '#yonBirlikK'
+  },
+  rehber: {
+    pencere: '#ovYeniS',
+    ara: '#ysAra',
+    liste: '#ysL',
+    kisi: '#ysL [data-c]:not([data-c=""])',
+    kip: m => '#rhMod [data-m=' + m + ']'
+  }
+};
+const H = HSEC.hesap;
+
+// eski adlar: SECICI.hesap / SECICI.izleyenler yeni hesap işaretlemesini gösterir
+SECICI.hesap = HSEC.hesap;
+SECICI.izleyenler = HSEC.izleyenler;
+
+/** Hesap penceresindeki işlemin sonucunu bekler: 'acildi' (giriş tamam) | 'bekliyor' (onay bekleniyor) | 'hata' (+ ileti, varsa alan). */
 async function hesapSonucu(telefon, { zamanAsimi = 20000 } = {}) {
-  const h = await telefon.page.waitForFunction(() => {
-    const g = id => document.getElementById(id);
-    if (!g('ovHesap').classList.contains('open')) return { durum: 'acildi' };
-    if (!g('hsBekle').hidden) return { durum: 'bekliyor', ileti: g('hsBekleMetin').textContent };
-    const d = g('hsDur').textContent.trim();
-    if (d && !/…$/.test(d)) return { durum: 'hata', ileti: d }; // "Hesap oluşturuluyor…" gibi ara durumlar "…" ile biter
-    return null;
-  }, null, { timeout: zamanAsimi });
+  const h = await telefon.page.waitForFunction(
+    () => {
+      const g = id => document.getElementById(id);
+      if (!g('ovHesap').classList.contains('open')) return { durum: 'acildi' };
+      if (!g('hsBekle').hidden) return { durum: 'bekliyor', ileti: g('hsBekleMetin').textContent };
+      // alan altındaki hata (boş alan, zayıf şifre …): görünür ilk hata
+      const a = [...document.querySelectorAll('#hsForm .alan-hata')].find(
+        e => !e.hidden && e.textContent.trim() && e.getClientRects().length
+      );
+      if (a) return { durum: 'hata', ileti: a.textContent.trim(), alan: a.id.replace(/Hata$/, '') };
+      const d = g('hsDur').textContent.trim();
+      if (d && !/…$/.test(d)) return { durum: 'hata', ileti: d }; // "Giriş yapılıyor…" gibi ara durumlar "…" ile biter
+      return null;
+    },
+    null,
+    { timeout: zamanAsimi }
+  );
   return h.jsonValue();
 }
-/** Bir alanı doldurur ve değerin yerinde kaldığını doğrular (birlik listesi sunucudan gelince form yeniden kurulur). */
+/** Bir alanı doldurur ve değerin yerinde kaldığını doğrular (birlik listesi sunucudan gelince seçenekler yeniden kurulur). */
 async function alanDoldur(p, hedefler) {
-  await bekle(async () => {
-    for (const [sec, deger, tur] of hedefler) {
-      const el = p.locator(sec);
-      const simdi = await el.inputValue();
-      if (simdi === deger) continue;
-      if (tur === 'sec') await el.selectOption(deger);
-      else await el.fill(deger);
-    }
-    for (const [sec, deger] of hedefler) if ((await p.locator(sec).inputValue()) !== deger) return false;
-    return true;
-  }, { zamanAsimi: 10000, aciklama: 'form alanları doldurulamadı' });
+  await bekle(
+    async () => {
+      for (const [sec, deger, tur] of hedefler) {
+        const el = p.locator(sec);
+        if ((await el.inputValue()) === deger) continue;
+        if (tur === 'sec') await el.selectOption(deger);
+        else await el.fill(deger);
+      }
+      for (const [sec, deger] of hedefler) if ((await p.locator(sec).inputValue()) !== deger) return false;
+      return true;
+    },
+    { zamanAsimi: 10000, aciklama: 'form alanları doldurulamadı' }
+  );
 }
 
 /**
  * Arayüzden hesap oluşturur ("Hesap oluştur" sekmesi). Kurulum varsa `hesap` işlevine, yoksa `kur` işlevine başvurur.
- * @returns {Promise<{ durum: 'acildi'|'bekliyor'|'hata', ileti?: string }>}
+ * @returns {Promise<{ durum: 'acildi'|'bekliyor'|'hata', ileti?: string, alan?: string }>}
  */
 export async function hesapOlustur(telefon, { profil = KISILER.surucu, sifre = 'gecit1234' } = {}) {
-  const p = telefon.page, H = SECICI.hesap, S = telefon.sunucu;
+  const p = telefon.page,
+    S = telefon.sunucu;
   await p.waitForSelector(H.pencere + '.open');
   const once = S.istekSay({ telefon: telefon.ad, islem: 'birlik' });
   await p.click(H.sekme('kayit'));
   await S.bekle(() => S.istekSay({ telefon: telefon.ad, islem: 'birlik' }) > once, { aciklama: telefon.ad + ': birlik yapısı istenmedi' });
   await p.waitForFunction(sec => document.querySelectorAll(sec + ' option').length > 1, H.bolum);
-  await alanDoldur(p, [[H.rutbe, profil.rutbe, 'sec'], [H.sinif, profil.sinif || '', 'sec'], [H.adi, profil.adi], [H.soyadi, profil.soyadi], [H.bolum, profil.bl, 'sec']]);
-  await alanDoldur(p, [...(profil.tk ? [[H.takim, profil.tk, 'sec']] : []), [H.gorev, profil.gorev, 'sec'], [H.sifre, sifre], [H.sifre2, sifre]]);
+  await alanDoldur(p, [
+    [H.rutbe, profil.rutbe, 'sec'],
+    [H.sinif, profil.sinif || '', 'sec'],
+    [H.adi, profil.adi],
+    [H.soyadi, profil.soyadi],
+    [H.bolum, profil.bl, 'sec']
+  ]);
+  await alanDoldur(p, [
+    ...(profil.tk ? [[H.takim, profil.tk, 'sec']] : []),
+    [H.gorev, profil.gorev, 'sec'],
+    [H.sifre, sifre],
+    [H.sifre2, sifre]
+  ]);
   await p.click(H.kayit);
   return hesapSonucu(telefon);
 }
-/** Onay bekleyen telefonda "Durumu kontrol et"e basar; hesap onaylandıysa uygulamanın açılmasını bekler. */
+/** Onay bekleyen telefonda "Durumu yenile"ye basar; hesap onaylandıysa uygulamanın açılmasını bekler. */
 export async function onayBekle(telefon, { zamanAsimi = 20000 } = {}) {
   const p = telefon.page;
-  if (await p.locator(SECICI.hesap.pencere + '.open ' + SECICI.hesap.durumKontrol).isVisible()) await p.click(SECICI.hesap.durumKontrol);
-  await p.waitForFunction(() => {
-    let h = null;
-    try { h = JSON.parse(localStorage.getItem('it_hesap')); } catch (_) {}
-    return !!h && h.onay === 'onayli' && !document.getElementById('ovHesap').classList.contains('open');
-  }, null, { timeout: zamanAsimi });
+  if (await p.locator(H.pencere + '.open ' + H.durumKontrol).isVisible()) await p.click(H.durumKontrol);
+  await p.waitForFunction(
+    () => {
+      let h = null;
+      try {
+        h = JSON.parse(localStorage.getItem('it_hesap'));
+      } catch (_) {}
+      return !!h && h.onay === 'onayli' && !document.getElementById('ovHesap').classList.contains('open');
+    },
+    null,
+    { timeout: zamanAsimi }
+  );
   return telefon.hesap();
 }
-/**
- * İlk kurulum: kurulumu yüklü telefonda arayüzden hesap açar, hesabı kurucu yapar (gerçekte geliştirici veritabanında elle işaretler)
- * ve uygulamanın açılmasını bekler.
- */
+/** İlk kurulum: arayüzden hesap açar, hesabı kurucu yapar (gerçekte geliştirici veritabanında elle işaretler) ve uygulamanın açılmasını bekler. */
 export async function kurucuKur(telefon, { profil = KISILER.kurucu, sifre = 'kale1234' } = {}) {
   const s = await hesapOlustur(telefon, { profil, sifre });
   if (s.durum === 'hata') throw new Error(telefon.ad + ': kurucu hesabı oluşturulamadı: ' + s.ileti);
-  const kanal = telefon.kurulum.kimlik.kanal;
-  telefon.sunucu.kurucuAta(kanal, girisAdi(profil));
+  telefon.sunucu.kurucuAta(telefon.kurulum.kimlik.kanal, girisAdi(profil));
   const h = await onayBekle(telefon);
   dogrula(h.kurucu === true, telefon.ad + ': hesap kurucu görünmüyor');
   return { ...h, sifre, girisAdi: girisAdi(profil) };
@@ -662,45 +767,79 @@ export async function basvur(telefon, { profil = KISILER.surucu, sifre = 'gecit1
   if (s.durum !== 'bekliyor') throw new Error(telefon.ad + ': başvuru beklenen "onay bekleniyor" ekranına gelmedi: ' + JSON.stringify(s));
   return { girisAdi: girisAdi(profil), ad: gorunenAd(profil), sifre };
 }
-/** "Hesaplar ve izleyenler" penceresini açar ve hesap listesinin yüklenmesini bekler (kurucu ya da onay yetkilisi telefonunda). */
+/** "Hesaplar ve izleyenler" penceresini açar (açıksa "Yenile"ye basar) ve hesap listesinin yüklenmesini bekler (kurucu ya da onay yetkilisi). */
 export async function hesaplarAc(telefon) {
-  const p = telefon.page, S = telefon.sunucu;
-  const once = S.istekSay({ telefon: telefon.ad, ad: 'hesap', islem: 'liste' });
-  if (!(await p.locator(SECICI.izleyenler.pencere + '.open').count())) await menuSec(telefon, MENU.hesaplar);
-  await p.waitForSelector(SECICI.izleyenler.pencere + '.open');
-  await S.bekle(() => S.istekSay({ telefon: telefon.ad, ad: 'hesap', islem: 'liste' }) > once, { aciklama: telefon.ad + ': hesap listesi istenmedi' });
-  await p.waitForSelector(SECICI.izleyenler.satir);
+  const p = telefon.page,
+    S = telefon.sunucu,
+    I = HSEC.izleyenler;
+  const suz = { telefon: telefon.ad, ad: 'hesap', islem: 'liste' };
+  const once = S.istekSay(suz);
+  if (!(await p.locator(I.pencere + '.open').count())) await menuSec(telefon, MENU.hesaplar);
+  else {
+    await p.click(I.sekme('hesap'));
+    await p.click(I.yenile);
+  }
+  await p.waitForSelector(I.pencere + '.open');
+  await S.bekle(() => S.istekSay(suz) > once, { aciklama: telefon.ad + ': hesap listesi istenmedi' });
+  await p.waitForSelector(I.satir);
 }
 /**
  * Yönetici telefonunda bir hesap için karar verir: 'onayli' | 'red' | 'yetkiVer' | 'yetkiAl' | 'sil'.
- * Arayüz yerel confirm() penceresi açar; telefon bunu kendiliğinden kabul eder (bkz. telefonAc → diyalog).
+ * Bekleyen başvurunun kartındaki Onayla/Reddet düğmesi; öteki kararlar satıra dokununca açılan karar penceresinden.
+ * Onaylama, yetki verme, ret ve silme uygulamanın onay penceresinde "Evet" ile doğrulanır (soru başlığı `telefon.sonOnay`'da).
  */
 export async function hesapKarari(telefon, adParcasi, karar = 'onayli') {
-  const p = telefon.page, S = telefon.sunucu;
+  const p = telefon.page,
+    S = telefon.sunucu,
+    I = HSEC.izleyenler;
   await hesaplarAc(telefon);
-  const satir = p.locator(SECICI.izleyenler.satir, { hasText: adParcasi });
-  await satir.first().waitFor();
-  dogrula((await satir.count()) === 1, telefon.ad + ': "' + adParcasi + '" için tek hesap satırı bekleniyordu, bulunan: ' + (await satir.count()));
-  const dugme = satir.locator('.hsB button[data-k=' + karar + ']');
-  if (!(await dugme.isVisible())) await satir.locator('.hsYon').click(); // onaylı satırlarda düğmeler "Yönet ▾" altında
-  const once = S.istekSay({ telefon: telefon.ad, islem: 'karar:' + karar }), listeOnce = S.istekSay({ telefon: telefon.ad, ad: 'hesap', islem: 'liste' });
-  await dugme.click();
-  const k = await S.bekle(() => S.istekBul({ telefon: telefon.ad, islem: 'karar:' + karar })[once], { aciklama: telefon.ad + ': karar isteği gitmedi (' + karar + ')' });
+  const oge = p.locator(I.satir, { hasText: adParcasi });
+  await oge.first().waitFor();
+  dogrula(
+    (await oge.count()) === 1,
+    telefon.ad + ': "' + adParcasi + '" için tek hesap satırı bekleniyordu, bulunan: ' + (await oge.count())
+  );
+  const once = S.istekSay({ telefon: telefon.ad, islem: 'karar:' + karar }),
+    listeOnce = S.istekSay({ telefon: telefon.ad, ad: 'hesap', islem: 'liste' });
+  const kartDugmesi = oge.locator('[data-k=' + karar + ']');
+  if (await kartDugmesi.count()) await kartDugmesi.click();
+  else {
+    await oge.click();
+    await p.waitForSelector(HSEC.karar.pencere + '.open');
+    await p.click(HSEC.karar.dugme(karar));
+  }
+  // erişim veren ve geri alınamaz kararlar uygulamanın onay penceresinde sorulur (yetki almak sorulmaz)
+  if (karar !== 'yetkiAl') {
+    await p.waitForSelector(HSEC.onay.pencere + '.open');
+    telefon.sonOnay = await p.textContent(HSEC.onay.baslik);
+    await p.click(HSEC.onay.evet);
+  }
+  const k = await S.bekle(() => S.istekBul({ telefon: telefon.ad, islem: 'karar:' + karar })[once], {
+    aciklama: telefon.ad + ': karar isteği gitmedi (' + karar + ')'
+  });
   dogrula(k.durum === 200, telefon.ad + ': karar reddedildi: ' + JSON.stringify(k.yanit));
   // karardan sonra uygulama listeyi yeniden ister ve çizer
-  await S.bekle(() => S.istekSay({ telefon: telefon.ad, ad: 'hesap', islem: 'liste' }) > listeOnce, { aciklama: telefon.ad + ': karar sonrası liste yenilenmedi' });
-  await p.waitForFunction(sec => { const e = document.querySelector(sec); return !!e && !/Yükleniyor/.test(e.textContent); }, SECICI.izleyenler.liste);
+  await S.bekle(() => S.istekSay({ telefon: telefon.ad, ad: 'hesap', islem: 'liste' }) > listeOnce, {
+    aciklama: telefon.ad + ': karar sonrası liste yenilenmedi'
+  });
+  await p.waitForFunction(sec => {
+    const e = document.querySelector(sec);
+    return !!e && !e.querySelector('.bos-durum .donen, [aria-busy=true]');
+  }, I.liste);
   return k;
 }
 /** Kurucunun (ya da onay yetkilisinin) telefonunda bekleyen başvuruyu onaylar. */
 export const basvuruOnayla = (telefon, adParcasi) => hesapKarari(telefon, adParcasi, 'onayli');
 
-/** Arayüzden giriş yapar ("Giriş yap" sekmesi). @returns {Promise<{ durum: 'acildi'|'bekliyor'|'hata', ileti?: string }>} */
+/** Arayüzden giriş yapar ("Giriş yap" sekmesi). @returns {Promise<{ durum: 'acildi'|'bekliyor'|'hata', ileti?: string, alan?: string }>} */
 export async function girisYap(telefon, { ad, sifre }) {
-  const p = telefon.page, H = SECICI.hesap;
+  const p = telefon.page;
   await p.waitForSelector(H.pencere + '.open');
-  await p.click(H.sekme('giris'));
-  await alanDoldur(p, [[H.ad, ad], [H.sifre, sifre]]);
+  if (await p.locator(H.sekme('giris')).isVisible()) await p.click(H.sekme('giris'));
+  await alanDoldur(p, [
+    [H.ad, ad],
+    [H.sifre, sifre]
+  ]);
   await p.click(H.giris);
   return hesapSonucu(telefon);
 }
@@ -713,13 +852,16 @@ export async function kurulumKoduGir(telefon, kod) {
   await p.click(SECICI.kur.dugme);
   await p.waitForFunction(() => !document.getElementById('kur').classList.contains('open') && !!localStorage.getItem('it_cfg'));
 }
-/** Çıkış yapar ("Hesaplar ve izleyenler" → hesap düğmesi). */
+/** Çıkış yapar ("Hesaplar ve izleyenler" → hesap düğmesi → onay penceresinde "Evet"). */
 export async function cikisYap(telefon) {
-  const p = telefon.page;
-  if (!(await p.locator(SECICI.izleyenler.pencere + '.open').count())) await menuSec(telefon, MENU.hesaplar);
-  await p.click(SECICI.izleyenler.hesapDugmesi);
+  const p = telefon.page,
+    I = HSEC.izleyenler;
+  if (!(await p.locator(I.pencere + '.open').count())) await menuSec(telefon, MENU.hesaplar);
+  await p.click(I.hesapDugmesi);
+  await p.waitForSelector(HSEC.onay.pencere + '.open');
+  await p.click(HSEC.onay.evet);
   await p.waitForFunction(() => !localStorage.getItem('it_hesap') || localStorage.getItem('it_hesap') === 'null');
-  await p.waitForSelector(SECICI.hesap.pencere + '.open');
+  await p.waitForSelector(H.pencere + '.open');
 }
 
 /**
@@ -768,7 +910,7 @@ export async function sohbetAc(telefon, kime = '') {
       await p.click(MSJ.yeni);
       await p.waitForSelector(MSJ.rehber + '.open');
       await p.fill(MSJ.rehberAra, kime);
-      await p.locator(MSJ.rehberListe + ' .hmS[data-c]:not([data-c=""])', { hasText: kime }).first().click();
+      await p.locator(MSJ.rehberListe + ' [data-c]:not([data-c=""])', { hasText: kime }).first().click();
       await p.waitForSelector(MSJ.rehber, { state: 'hidden' });
     }
   }

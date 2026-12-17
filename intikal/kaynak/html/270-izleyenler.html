@@ -1,6 +1,32 @@
-<div class="ov" id="ovIzl"><div class="sheet menu"><div class="mbas"><h2>Hesap ve İzleyenler</h2><button class="mx" id="izlKapat" aria-label="Kapat">✕</button></div>
-  <p class="small">Bu kuruluma bağlı hesaplar ve son görülme zamanları. Mesajlar için alttaki Mesajlar sekmesini kullanın.</p>
-  <div hidden><h3 style="margin:10px 0 6px;font-size:14px" id="hsListeBas">Hesaplar ve başvurular</h3><div id="hsListe"></div></div>
-  <h3 style="margin:10px 0 6px;font-size:14px">👁 İzleyen hesaplar</h3><div id="izlListe" class="small">Yükleniyor…</div>
-  <div id="msjListe" hidden></div>
-  <div class="row" style="margin-top:12px"><button class="mbtn sec" id="kimDegis">Hesap</button></div></div></div>
+<div class="ov" id="ovIzl" data-tur="tam">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="izlBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="izlBaslik">Hesaplar ve izleyenler<small id="izlOzet"></small></h2>
+      <button type="button" class="p-kapat" id="izlKapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-sabit" id="izlSekKap" hidden>
+      <div class="sekmeler hsp-sekmeler" id="izlSek" role="tablist" aria-label="Liste">
+        <button type="button" role="tab" class="on" data-k="hesap" aria-selected="true" aria-controls="hsListeKap">Hesaplar</button>
+        <button type="button" role="tab" data-k="izl" aria-selected="false" aria-controls="izlKap">İzleyenler</button>
+      </div>
+    </div>
+    <div class="p-govde">
+      <div class="liste">
+        <div class="satir" id="izlBen">
+          <span class="avatar" id="izlBenAv" aria-hidden="true"></span>
+          <span class="satir-govde"><span class="satir-ad" id="izlBenAd"></span><span class="satir-alt kes" id="izlBenAlt"></span></span>
+          <button type="button" class="dugme kucuk" id="kimDegis">Giriş yap</button>
+        </div>
+      </div>
+      <section id="hsListeKap" role="tabpanel" aria-labelledby="hsListeBas" hidden>
+        <div class="bolum-bas"><h3 id="hsListeBas">Hesaplar</h3><button type="button" class="dugme sessiz kucuk" data-is="listeYenile">Yenile</button></div>
+        <div class="yigin" id="hsListe"></div>
+      </section>
+      <section id="izlKap" role="tabpanel" aria-labelledby="izlBas">
+        <div class="bolum-bas"><h3 id="izlBas">İzleyen hesaplar</h3><button type="button" class="dugme sessiz kucuk" data-is="izlYenile">Yenile</button></div>
+        <div class="yigin" id="izlListe"></div>
+        <p class="dipnot ub-3" id="izlNot">Bu kuruluma bağlı hesaplar ve son görülme zamanları. Birine yazmak için Mesajlar'dan yeni sohbet başlatın.</p>
+      </section>
+    </div>
+  </div>
+</div>

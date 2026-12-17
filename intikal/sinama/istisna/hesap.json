@@ -1,0 +1,23 @@
+{
+  "kaldirilan": {
+    "yonBirlik": "Birlik yapısı serbest metin kutusu yerine bölük başına ad + takımlar alanlı düzenleyici (#yonBolukler) geldi (R5 C14.10).",
+    "msjListe": "v220'de hiç gösterilmeyen (hidden) eski 'bu telefona gelen mesajlar' kutusu; mesajlar Mesajlar sekmesinde. Ölü kod kaldırıldı."
+  },
+  "degisen": {
+    "hsForm": "div → form: parola yöneticisi giriş formunu tanısın, Enter ile gönderilsin (gönderim submit olayında, sayfa yenilenmez).",
+    "hsGiris": "type=\"submit\" (form=\"hsForm\"): formun gönderim düğmesi; tıklama ve Enter aynı yoldan.",
+    "hsKayit": "type=\"submit\" (form=\"hsForm\"): formun gönderim düğmesi; tıklama ve Enter aynı yoldan.",
+    "pfKaydet": "type=\"submit\" (form=\"pfForm\"): profil formunun gönderim düğmesi. Yer süzgecindeki aynı kimlik yerler alanında pfUygula olacak (R5 C1.3).",
+    "hsKapat": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); kimlik ve görevi aynı",
+    "hsDurumB": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); kimlik ve görevi aynı",
+    "hsCikB": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); kimlik ve görevi aynı",
+    "pfX": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); kimlik ve görevi aynı",
+    "pfSonra": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); kimlik ve görevi aynı",
+    "yonKapat": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); kimlik ve görevi aynı",
+    "yonKaydet": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); kimlik ve görevi aynı",
+    "yonBirlikK": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); kimlik ve görevi aynı",
+    "yonHesaplar": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); kimlik ve görevi aynı",
+    "izlKapat": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); kimlik ve görevi aynı",
+    "kimDegis": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); kimlik ve görevi aynı"
+  }
+}

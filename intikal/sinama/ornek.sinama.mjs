@@ -80,7 +80,7 @@ const ORNEKLER = {
       dogrula(sunucu.sonIstek({ telefon: 'B', ad: 'kur', islem: 'kayit' }).durum === 200, 'başvuru "kur" işlevine gitmeli');
       dogrula(sunucu.bildirimler.some(x => x.kaynak === 'kur' && x.metin.includes(bas.ad)), 'başvuru bildirimi üretilmeli');
       await basvuruOnayla(A, 'Murat DEMİR');
-      dogrula(A.diyaloglar.some(x => /Murat DEMİR → onaylansın/.test(x.metin)), 'onay için onay penceresi sorulmalı');
+      dogrula(/onaylansın/.test(A.sonOnay || ''), 'onay için onay penceresi sorulmalı: ' + A.sonOnay);
       const hb = await onayBekle(B);
       dogrula(hb.ad === bas.ad && !hb.kurucu, 'B hesabı: ' + JSON.stringify(hb));
       dogrula((await B.depoOku('it_cfg')).u === kurulum.cfg.u, 'B kurulumu sunucudan almalı');

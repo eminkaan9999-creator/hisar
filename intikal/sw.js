@@ -5,7 +5,7 @@ const KAPSAM = self.registration.scope;
 const STATIK = ['a-hisar.webp', 'a-tugay.webp', 'a-tabur.webp', 'duvar.webp', 'icon-192.png', 'apple-touch-icon.png?v=2', 'favicon-32.png?v=2', 'manifest.webmanifest',
   'lib/images/marker-icon.png', 'lib/images/marker-icon-2x.png', 'lib/images/marker-shadow.png', 'lib/images/layers.png', 'lib/images/layers-2x.png',
   // vektör harita: çizim kütüphanesi ve stiller (adresteki sürüm değişince yenisi iner)
-  'harita/maplibre-gl.js?v=573', 'harita/gunduz.json?v=1', 'harita/gece.json?v=1'];
+  'harita/maplibre-gl.js?v=573', 'harita/gunduz.json?v=1', 'harita/gece.json?v=1', 'harita/gunduz_g.json?v=1', 'harita/gece_g.json?v=1'];
 const bekle = ms => new Promise(z => setTimeout(z, ms));
 // ilk başarılı sonucu verir; hepsi başarısızsa reddeder
 const ilkBasarili = ps => new Promise((coz, red) => { let kalan = ps.length; ps.forEach(p => Promise.resolve(p).then(coz, () => { if (--kalan === 0) red(0); })); });
@@ -130,6 +130,26 @@ async function vkGetir(e, u) {
   catch (_) { return new Response('', { status: 504 }); }
 }
 
+// ---- Güvenli mod: Türkiye haritası uygulamanın kendi sitesinde (harita-tr/). Bir kez iner, hiç silinmez (budama yok); parçalar küçük önbelleklere bölünür ----
+const TR = 'hisar-tr-', TRS = TR + 'sabit';
+async function trGetir(e, u) {
+  const yol = u.slice((KAPSAM + 'harita-tr/').length).split('?')[0];
+  if (yol === 'ozet.json' || yol === 'liste.txt') {   // paket bilgisi: önce ağ (yeni paket olabilir), yoksa önbellek
+    let c = null; try { c = await caches.open(TRS); } catch (_) { }
+    try { const res = await Promise.race([fetch(e.request), bekle(6000).then(() => { throw 0; })]); if (res && res.ok && c) c.put(KAPSAM + 'harita-tr/' + yol, res.clone()).catch(() => { }); return res; }
+    catch (_) { try { const h = c && await c.match(KAPSAM + 'harita-tr/' + yol); if (h) return h; } catch (__) { } return new Response('', { status: 504 }); }
+  }
+  const m = /^(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(yol);
+  const ad = m ? (+m[1] <= 8 ? TR + m[1] : TR + m[1] + '-' + (+m[2] >> 4) + '-' + (+m[3] >> 4)) : TRS, anah = KAPSAM + 'harita-tr/' + yol;
+  let hit = null; try { hit = await caches.match(anah, { cacheName: ad }); } catch (_) { }
+  if (hit) return hit;
+  try { const res = await Promise.race([fetch(anah, { credentials: 'same-origin' }), bekle(15000).then(() => { throw 0; })]);
+    if (res && res.ok) { const k = res.clone(); e.waitUntil(caches.open(ad).then(c => c.put(anah, k)).catch(() => { })); }
+    else if (res && res.status === 404 && m) return new Response(new Uint8Array(0), { status: 200, headers: { 'Content-Type': 'application/x-protobuf' } });   // denizde/sınır dışında parça yok: boş parça
+    return res; }
+  catch (_) { return new Response('', { status: 504 }); }
+}
+
 // ---- Sürümlü kitaplık dosyaları (erkek sesi için Piper kitaplığı vb.): bir kez iner, sonra önbellekten gelir (çevrimdışıyken de) ----
 const CDN = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/|cdnjs\.cloudflare\.com\/ajax\/libs\/)/, CDN_CACHE = 'hisar-kitaplik-v1';
 async function cdnGetir(e, u) {
@@ -149,6 +169,7 @@ self.addEventListener('fetch', e => {
   if (u.startsWith(OFM)) { if (u.includes('yokla=')) return;   // bağlantı yoklaması önbelleğe girmez
     e.respondWith(vkGetir(e, u)); return; }
   if (r.mode === 'navigate' && u.startsWith(KAPSAM)) { e.respondWith(sayfaGetir(e, u)); return; }
+  if (u.startsWith(KAPSAM + 'harita-tr/')) { e.respondWith(trGetir(e, u)); return; }
   if (u.startsWith(KAPSAM) && statikMi(u)) { e.respondWith(statikGetir(r, u)); return; }
 });
-// sürüm: 223
+// sürüm: 224

@@ -1,1 +1,1 @@
-{"v": 223, "not": "Çevrimdışı harita kurulumdan itibaren kendiliğinden iner (güzergâh + tüm Türkiye); sesler düzeltildi: tek ve doğal ses, asistan da aynı sesle konuşur; zayıf bağlantıda harita açılışta beklemeden görünür"}
+{"v": 224, "not": "Güvenli mod: harita artık uygulamanın kendi sitesinden iner (tüm Türkiye, herkes aynı paketi indirir); yabancı harita firmalarına, hava durumu, adres ve yol servislerine hiçbir istek gitmez. Uydu görüntüsü, hava durumu, adres araması ve yol tarifi bu nedenle kapalıdır."}

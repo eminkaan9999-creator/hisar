@@ -61,11 +61,11 @@ async function statikGetir(r, u) {
 }
 
 // ---- Çevrimdışı harita: parçalar küçük önbelleklere bölünür (z ve 8×8 karo bloğu) ----
-const karoMu = u => /server\.arcgisonline\.com|tile\.openstreetmap\.org/.test(u);
+const karoMu = u => /server\.arcgisonline\.com|tile\.openstreetmap\.org|basemaps\.cartocdn\.com\/(?:rastertiles|dark_|light_)/.test(u);
 function parca(u) {
   let z, x, y, m = /\/tile\/(\d+)\/(\d+)\/(\d+)/.exec(u);
   if (m) { z = +m[1]; y = +m[2]; x = +m[3]; }
-  else { m = /\/(\d+)\/(\d+)\/(\d+)\.png/.exec(u); if (!m) return K2 + 'x'; z = +m[1]; x = +m[2]; y = +m[3]; }
+  else { m = /\/(\d+)\/(\d+)\/(\d+)(?:@2x)?\.png/.exec(u); if (!m) return K2 + 'x'; z = +m[1]; x = +m[2]; y = +m[3]; }
   return z <= 7 ? K2 + z : K2 + z + '-' + (x >> 3) + '-' + (y >> 3);
 }
 // eski tek parça önbellek (binlerce karo): yalnız ağ yokken ya da yavaşken yedek olarak okunur; yeni düzen dolunca sayfa onu siler
@@ -94,4 +94,4 @@ self.addEventListener('fetch', e => {
   if (r.mode === 'navigate' && u.startsWith(KAPSAM)) { e.respondWith(sayfaGetir(e, u)); return; }
   if (u.startsWith(KAPSAM) && statikMi(u)) { e.respondWith(statikGetir(r, u)); return; }
 });
-// sürüm: 218
+// sürüm: 219

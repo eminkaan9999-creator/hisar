@@ -2,10 +2,10 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<script>/* ===== GÜVENLİ MOD (v224): herkeste, her zaman açık =====
+<script>/* ===== GÜVENLİ MOD (v225): varsayılan açık; Menü'den Normal moda geçilebilir =====
    Uygulama yalnız kendi sitesiyle (harita, uygulama dosyaları), kendi veri sunucusuyla (şifreli veri) ve ses kitaplığıyla konuşur.
    Harita firmalarına, hava durumu/adres/yol servislerine, bildirim aracılarına hiçbir istek gitmez: tarayıcı bunu ayrıca engeller (CSP). */
-window.GUV=!window.__GUV_KAPALI;if(window.GUV)document.documentElement.classList.add('guv');
+window.GUV=!window.__GUV_KAPALI&&(function(){try{return localStorage.getItem('it_guvMod')!=='0'}catch(_){return true}})();   /* Menü → Güvenli mod ile her telefonda açılıp kapatılır (varsayılan: açık) */if(window.GUV)document.documentElement.classList.add('guv');
 if(window.GUV){try{var m_=document.createElement('meta');m_.httpEquiv='Content-Security-Policy';m_.content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' data: blob: https://tigavkeugtybmdtgzfhi.supabase.co wss://tigavkeugtybmdtgzfhi.supabase.co https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' data: blob:; frame-src 'self'; object-src 'none'; base-uri 'self'";document.head.appendChild(m_)}catch(_){}
   (function(){var izinli=function(u){try{var x=new URL(u,location.href);if(/\/functions\/v1\/(hava|osm)(\?|$)/.test(x.pathname))return false;
       return x.origin===location.origin||x.protocol==='data:'||x.protocol==='blob:'||/(^|\.)supabase\.co$|^cdn\.jsdelivr\.net$|(^|\.)huggingface\.co$|(^|\.)hf\.co$/.test(x.hostname)}catch(_){return false}};
@@ -2135,6 +2135,7 @@ Promise.all(p).then(function(){location.replace(location.pathname+'?v='+Date.now
     <button class="mt" id="bKart"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 3h12v18H6zM9 15l2-3 2 2 2-4M9 7h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>İntikal kartı (paylaşım görseli)</span></button>
     <button class="mt" id="bAyar" data-k="1"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 13h8M9 17h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Bilgi notu ayarları</span></button>
     <button class="mt" id="bSesSec"><span>Ses seçimi</span></button>
+    <button class="mt" id="bGuvMod"><span>Güvenli mod: Açık</span></button>
     <button class="mt" id="bSes"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 9h4l5-4v14l-5-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Sesli uyarı: Açık</span></button>
   </div>
   <h3 class="mgb">Hesap ve bağlantı</h3>
@@ -3746,6 +3747,12 @@ function sesAc(){try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speech
 function sesKontrol(){if(watchId==null||yolMola())return;const n=(()=>{for(let k=1;k<ORD.length;k++)if(!gecilen.has(k))return k;return -1})();if(n<0)return;
   const m=WPD[n]-prog;if(m<5200&&m>4000)soyle(ad(n)+' kontrol noktasına 5 kilometre kaldı','y5'+n,120);else if(m<1200&&m>300)soyle(ad(n)+' kontrol noktasına 1 kilometre kaldı','y1'+n,120)}
 function sesDugme(){$('bSes').lastChild.textContent='Sesli uyarı: '+(SES.acik?'Açık':'Kapalı')}
+function guvDugme(){const b=$('bGuvMod');if(b){const sp=b.querySelector('span');if(sp)sp.textContent=GUV?'Güvenli mod: Açık':'Normal mod (güvenli mod kapalı)'}}
+$('bGuvMod').onclick=async()=>{
+  const ok=GUV?await onay('Normal moda geçilsin mi?','Normal modda uydu görüntüsü, hava ve yol durumu, adres araması, yol tarifi ve yakındaki yerler açılır. Bunun için bakılan bölge ve konum bilgisi harita, hava ve yol servislerine (yabancı firmalar) gider. Uygulama yeniden açılır.')
+    :await onay('Güvenli moda geçilsin mi?','Güvenli modda harita uygulamanın kendi sitesinden gelir; konum ve bakılan bölge hiçbir firmaya gitmez. Uydu görüntüsü, hava/yol durumu, adres araması ve yol tarifi kapanır. Uygulama yeniden açılır.');
+  if(!ok)return;store.set('it_guvMod',GUV?'0':'1');try{localStorage.setItem('it_guvMod',GUV?'0':'1')}catch(_){}location.reload()};
+try{guvDugme()}catch(_){}
 $('bSes').onclick=()=>{SES.acik=!SES.acik;store.set('it_ses',SES.acik?1:0);sesDugme();if(SES.acik){sesAc();soyle('Sesli uyarılar açık')}else{sesSustur();toast('Sesli uyarılar kapatıldı')}};
 // sesi kapatınca kuyrukta ve çalmakta olan okumaları da durdur
 function sesSustur(){try{PS.kuyruk.length=0;psSus()}catch(_){}try{speechSynthesis.cancel()}catch(_){}}sesDugme();
@@ -5085,7 +5092,7 @@ async function otoIndirG(){if(OTO.calisiyor||!navigator.onLine||document.hidden|
     const oz=await (await fetch(TR_TABAN+'ozet.json',{cache:'no-cache'})).json(),surum=String(oz.surum||oz.karo||1);let K=store.get('it_trInd')||{};
     if(K.s===surum&&K.bitti){OTO.bitti=true;return}if(K.s!==surum)K={s:surum,i:0};OTO.bitti=false;
     try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(_){}
-    const L=(await (await fetch(TR_TABAN+'liste.txt',{cache:'no-cache'})).text()).split('\n').map(x=>x.trim()).filter(Boolean);
+    const L=(await (await fetch(TR_TABAN+'liste.txt',{cache:'no-cache'})).text()).split('\n').map(x=>x.trim()).filter(x=>x&&+x.split('/')[0]<=12);   /* ~240 MB; en ayrıntılı (13.) kademe bakıldıkça iner */
     const U=(oz.ek||[]).map(x=>TR_TABAN+x).concat(L.map(k=>TR_TABAN+k+'.pbf'));const b0=Math.min(K.i||0,U.length);
     OTO.n=U.length;OTO.y=b0;OTO.is='tüm Türkiye';otoYaz();
     const r=await otoHavuz(U,b0,k=>store.set('it_trInd',{s:surum,i:k}));
@@ -5532,12 +5539,12 @@ async function yonKaydet(){const gor={};$('yonListe').querySelectorAll('select')
 
 setTimeout(yetkiUygula,500);setInterval(()=>{if(!document.hidden){const h=store.get('it_hesap');if(h&&h.c)hesapDurumKontrol(true)}},90000);
 // ===== Hisar 360 tarzı gezinme: sol çekmece + alt sekme çubuğu =====
-const CEK_AD={bCanli:'Canlı konumumu paylaş (yaya/araç)',bHizli:'Hızlı konvoy (izinsiz)',bSesSec:'Ses seçimi (yol tarifi sesi)',bGorev:'İzinli intikal oluştur',bForm:'Emniyet formları (Form 110, Ek-4)',bKural:'Emniyet ve hız kuralları',bYonT:'Sesli yön tarifi',bFit:'Tüm güzergahı göster',bFollow:'Aracı takip et',bGG:'Gece görüşü',bPoi:'Haritadaki yerler',bIndir:'Çevrimdışı harita',bDuzenle:'Güzergah ve planlar',bYt:'Yol tarifi',bRapor:'İntikal raporu (PDF)',bSonInt:'Son intikal özeti',bWSifirla:'Gösterge yerlerini sıfırla',bKart:'İntikal kartı (paylaşım görseli)',bAyar:'Bilgi notu',bSes:'Sesli uyarılar',bProfil:'Profilim',bIzl:'Hesaplar ve izleyenler',bAracDavet:'Araç davet et',bAracKatil:'Araca katıl',bIzci:'Arka plan konumu',bYon:'Yönetim',bBildM:'Bildirimler',bHz:'Hız ihlalleri'};
+const CEK_AD={bCanli:'Canlı konumumu paylaş (yaya/araç)',bHizli:'Hızlı konvoy (izinsiz)',bSesSec:'Ses seçimi (yol tarifi sesi)',bGuvMod:'Güvenli mod / Normal mod',bGorev:'İzinli intikal oluştur',bForm:'Emniyet formları (Form 110, Ek-4)',bKural:'Emniyet ve hız kuralları',bYonT:'Sesli yön tarifi',bFit:'Tüm güzergahı göster',bFollow:'Aracı takip et',bGG:'Gece görüşü',bPoi:'Haritadaki yerler',bIndir:'Çevrimdışı harita',bDuzenle:'Güzergah ve planlar',bYt:'Yol tarifi',bRapor:'İntikal raporu (PDF)',bSonInt:'Son intikal özeti',bWSifirla:'Gösterge yerlerini sıfırla',bKart:'İntikal kartı (paylaşım görseli)',bAyar:'Bilgi notu',bSes:'Sesli uyarılar',bProfil:'Profilim',bIzl:'Hesaplar ve izleyenler',bAracDavet:'Araç davet et',bAracKatil:'Araca katıl',bIzci:'Arka plan konumu',bYon:'Yönetim',bBildM:'Bildirimler',bHz:'Hız ihlalleri'};
 const CEK_GRUP=[['🚛 İntikal',['bGorev','bHizli','bDuzenle','bSonInt']],['🪖 Konvoy',['bKd','bHm','bHz','bCanli']],['📋 Rapor',['bRapor','bAyar']],['⚙️ Ayarlar',['bProfil','bIzl','bBildM','bYon']],
-  ['🧰 Diğer araçlar',['#Konvoy ve araç','bAracDavet','bAracKatil','bTk','bKart','#Harita','bYt','bYonT','bOlc','bFit','bFollow','bGG','bPoi','bIndir','bRadarYenile','bSurukle','#Ses ve görünüm','bSes','bSesSec','bWSifirla','bIzci']]];
+  ['🧰 Diğer araçlar',['#Konvoy ve araç','bAracDavet','bAracKatil','bTk','bKart','#Harita','bYt','bYonT','bOlc','bFit','bFollow','bGG','bPoi','bIndir','bRadarYenile','bSurukle','#Ses ve görünüm','bSes','bSesSec','bGuvMod','bWSifirla','bIzci']]];
 Object.assign(CEK_AD,{bKd:'Konvoy durumu',bHm:'Harekât Merkezi',bTk:'İntikali tekrar oynat',bOlc:'Mesafe ölç',bRadarYenile:'Radar ve ışıkları yenile',bSurukle:'Durak sürükle',bHizli:'Hızlı konvoy',bDuzenle:'Güzergah ve planlar',bAracDavet:'Araç ekle (davet linki)',bAracKatil:'Bu telefon bir araçta',bGorev:'İzinli intikal oluştur'});
 const IK={bCanli:'M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',bHizli:'M13 2L4 14h7l-1 8 9-12h-7z',bFit:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',bFollow:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v4M12 18v4M2 12h4M18 12h4',bGG:'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',bIndir:'M12 3v12M7 10l5 5 5-5M4 20h16',bRadarYenile:'M3 7h14v10H3zM17 10l4-2v8l-4-2',bPoi:'M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12zM9 10h6',
-  bDuzenle:'M4 20h4L19 9l-4-4L4 16z',bYt:'M12 2l8 18-8-4-8 4z',bRapor:'M6 2h9l5 5v15H6zM9 17v-3M12 17v-6M15 17v-4',bKart:'M6 3h12v18H6zM9 15l2-3 2 2 2-4M9 7h6',bAyar:'M6 2h9l5 5v15H6zM9 12h8M9 16h8',bSes:'M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6',bSesSec:'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v4',bAracDavet:'M3 5h18v11H3zM19 1v5M16.5 3.5h5',bAracKatil:'M3 5h18v11H3zM7 19h.01M17 19h.01',bIzci:'M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12zM9 10l2 2 4-4',
+  bDuzenle:'M4 20h4L19 9l-4-4L4 16z',bYt:'M12 2l8 18-8-4-8 4z',bRapor:'M6 2h9l5 5v15H6zM9 17v-3M12 17v-6M15 17v-4',bKart:'M6 3h12v18H6zM9 15l2-3 2 2 2-4M9 7h6',bAyar:'M6 2h9l5 5v15H6zM9 12h8M9 16h8',bSes:'M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6',bSesSec:'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v4',bGuvMod:'M6 11h12v10H6zM9 11V7a3 3 0 0 1 6 0v4',bAracDavet:'M3 5h18v11H3zM19 1v5M16.5 3.5h5',bAracKatil:'M3 5h18v11H3zM7 19h.01M17 19h.01',bIzci:'M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12zM9 10l2 2 4-4',
   bGorev:'M3 17h13V7H3zM16 10h3l2 3v4h-5M7 20a2 2 0 1 0 0-4M18 20a2 2 0 1 0 0-4M8 12h4M10 10v4',bForm:'M9 4h6v3H9zM6 6h3M15 6h3v15H6V6M9 12l2 2 4-4M9 17h6',bKural:'M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM12 8v5M12 16h.01',bYonT:'M3 12l18-9-9 18-2-7z',bProfil:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6',bIzl:'M9 8a3.5 3.5 0 1 0 0-.01M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.3 3.3 0 0 1 0 6.4',bYon:'M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM9 12l2 2 4-4',bGuncel:'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',bBildM:'M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0',bHz:'M4 18a8 8 0 1 1 16 0M12 18l5-6'};
 const svgY=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function cekmeceKur(){if($('cekmece'))return;Object.assign(IK,{bKd:'M4 5h16v14H4zM8 9h8M8 13h8M8 17h5',bHm:'M3 4h18v12H3zM8 20h8M12 16v4M7 12l3-3 2 2 4-4',bTk:'M8 5v14l11-7z',bOlc:'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2',bSurukle:'M12 2v20M2 12h20M5 9l-3 3 3 3M19 9l3 3-3 3M9 5l3-3 3 3M9 19l3 3 3-3',bWSifirla:'M4 4h7v7H4zM13 13h7v7h-7zM13 4h7v7h-7zM4 13h7v7H4z',bSonInt:'M12 2l3 6 6 .9-4.5 4.3 1 6.3L12 16.6 6.5 19.5l1-6.3L3 8.9 9 8z'});
@@ -6270,7 +6277,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=224;
+const SURUM=225;
 $('surumYazi').textContent='Sürüm '+SURUM;
 // yeni sürüm: açılışı bekletmez; arka planda indirilir, uygulama arka plana geçince ya da dokununca yenilenir
 /* yeni sürüm telefona tamamen inmişse, uygulama arka plandan dönünce sessizce uygulanır (önbellekten, anında) */

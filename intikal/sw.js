@@ -172,4 +172,4 @@ self.addEventListener('fetch', e => {
   if (u.startsWith(KAPSAM + 'harita-tr/')) { e.respondWith(trGetir(e, u)); return; }
   if (u.startsWith(KAPSAM) && statikMi(u)) { e.respondWith(statikGetir(r, u)); return; }
 });
-// sürüm: 224
+// sürüm: 225

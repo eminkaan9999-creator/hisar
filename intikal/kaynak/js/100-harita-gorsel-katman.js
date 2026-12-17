@@ -1,0 +1,460 @@
+// ---- Görsel katman: göstergeler, şerit saatleri, hava ikonları, geçiş efekti, 3B, gece görüşü ----
+function sayac(el, hedef, birim, ond) {
+  if (!el) return;
+  const eski = parseFloat(el.dataset.v);
+  el.dataset.v = hedef;
+  if (!isFinite(eski) || Math.abs(eski - hedef) < 0.05 || document.hidden) {
+    el.textContent = hedef.toFixed(ond || 0) + birim;
+    return;
+  }
+  const t0 = performance.now(),
+    sure = 700;
+  const ad = () => {
+    const r = Math.min(1, (performance.now() - t0) / sure),
+      e = 1 - Math.pow(1 - r, 3);
+    el.textContent = (eski + (hedef - eski) * e).toFixed(ond || 0) + birim;
+    if (r < 1 && el.dataset.v == hedef) requestAnimationFrame(ad);
+  };
+  requestAnimationFrame(ad);
+}
+function kmSay(m) {
+  return m < 10000 ? [Math.round(m / 100) / 10, 1] : [Math.round(m / 1000), 0];
+}
+function molaSuresi(t0, now) {
+  let m = 0;
+  EV.forEach(e => {
+    if (e.t === 'mx' && e.ts >= t0) {
+      m += Math.max(0, (e.bit || now) - e.ts);
+    }
+  });
+  return m;
+}
+function ortHiz() {
+  const now = Date.now();
+  const ev0 = EV.find(e => e.k === 0 && e.t === 'gec');
+  const t0 = dtgZaman(yon === 'G' ? N().tG : N().tD) || (ev0 && ev0.ts);
+  let genel = null;
+  if (t0 && now > t0 + 20 * 60000 && prog > 5000) {
+    const sur = (now - t0 - molaSuresi(t0, now)) / 1000;
+    if (sur > 600) {
+      const v = prog / sur;
+      if (v > 3 && v < 33) genel = Math.min(25, Math.max(15, v));
+    }
+  }
+  let son = null;
+  const Z = CS.hizIz || [];
+  if (Z.length > 1) {
+    const a = Z[0],
+      b = Z[Z.length - 1];
+    if (b.t - a.t > 8 * 60000) {
+      const v = (b.p - a.p) / ((b.t - a.t) / 1000);
+      if (v > 6 && v < 33) son = Math.min(27, Math.max(12, v));
+    }
+  }
+  let v = genel && son ? son * 0.6 + genel * 0.4 : son || genel || (speed != null && speed > 12 ? speed : 22.2);
+  return Math.min(25, Math.max(18, v));
+}
+// Gerçek iz (geçilen yol) ve gerçek kalan yol çizgisi
+const TR = { y: null, l: [] };
+function izDuzenle(L_) {
+  const A = L_.filter(p => p && isFinite(p[0]) && isFinite(p[1])).sort((a, b) => (a[2] || 0) - (b[2] || 0)),
+    O = [];
+  for (const p of A) {
+    const s_ = O[O.length - 1];
+    if (s_ && (p[2] || 0) === (s_[2] || 0) && hav(s_, p) < 50) continue;
+    if (s_ && hav(s_, p) < 150 && (p[2] || 0) - (s_[2] || 0) < 5 * 60000) continue;
+    O.push(p);
+  }
+  return O;
+}
+function izYukle() {
+  if (TR.y === yon) return;
+  TR.y = yon;
+  TR.l = izDuzenle(store.get('it_iz_' + yon) || []);
+}
+function izBirlestir(P) {
+  izYukle();
+  TR.l = izDuzenle(TR.l.concat(P.map(p => [+(+p[0]).toFixed(5), +(+p[1]).toFixed(5), p[2]])));
+  if (TR.l.length > 4000) TR.l = TR.l.filter((x, j) => j % 2 === 0 || j > TR.l.length - 500);
+  store.set('it_iz_' + yon, TR.l);
+  RC.cizgi = '';
+}
+function izEkle(ll) {
+  if (!ll || !isFinite(ll[0])) return;
+  izYukle();
+  const L_ = TR.l,
+    s_ = L_[L_.length - 1];
+  if (s_ && hav(s_, ll) < 150) return;
+  if (s_ && hav(s_, ll) > 30000) {
+    /* büyük sıçrama: çizgiyi kopar */
+  }
+  L_.push([+ll[0].toFixed(5), +ll[1].toFixed(5), lastFixT || Date.now()]);
+  if (L_.length > 4000) TR.l = L_.filter((x, j) => j % 2 === 0 || j > L_.length - 500);
+  if (L_.length % 5 === 0) store.set('it_iz_' + yon, TR.l);
+}
+// Şehir içinde kalan nokta: iz noktaya 12 km'den fazla yaklaşmamış olsa bile, otobüs noktayı geride bıraktıysa geçildi say
+function izdenGecis() {
+  if (watchId == null || !lastFix || yolMola() || !R.length) return;
+  izYukle();
+  const son = R[R.length - 1];
+  for (let k = 1; k < last(); k++) {
+    if (gecilen.has(k)) continue;
+    const pk = pointAt(WPD[k]),
+      pd = [+PTS[ORD[k]][4], +PTS[ORD[k]][5]];
+    let bd = 1e12,
+      bt = null;
+    TR.l.forEach(t => {
+      const d = Math.min(hav(t, pk), hav(t, pd));
+      if (d < bd) {
+        bd = d;
+        bt = t[2];
+      }
+    });
+    const pn = k + 1 <= last() ? [+PTS[ORD[k + 1]][4], +PTS[ORD[k + 1]][5]] : son,
+      ileri = hav(lastFix, pn) < Math.min(hav(pd, pn), hav(pk, pn)) - 3000;
+    if ((bd < 12000 && hav(lastFix, son) < Math.min(hav(pk, son), hav(pd, son)) - 4000) || (bd < 25000 && ileri)) {
+      for (let x = 1; x <= k; x++)
+        if (!gecilen.has(x)) {
+          gecilen.add(x);
+          logEv(x, 'gec', x === k && bt ? bt : lastFixT || Date.now());
+        }
+      prog = Math.max(prog, WPD[k] + YAKIN + 1);
+      saveProg();
+      render(false);
+      yayinla(true);
+    }
+    break;
+  }
+}
+function cizgiler(i, here) {
+  izYukle();
+  const bp = lastFix && !offRoute ? lastFix : here;
+  let pa, re;
+  if (TR.l.length >= 2) {
+    const r0 = project(TR.l[0]);
+    pa = R.slice(0, idxAt(r0.d) + 1).concat(TR.l, [bp]);
+  } else pa = R.slice(0, i + 1).concat([here]);
+  if (KC.geo && KC.geo.length > 1 && Date.now() - KC.t < 20 * 60000) {
+    let bj = 0,
+      bd = 1e12;
+    for (let j = 0; j < KC.geo.length; j++) {
+      const d = hav(bp, KC.geo[j]);
+      if (d < bd) {
+        bd = d;
+        bj = j;
+      }
+    }
+    re = bd < 3000 ? [bp].concat(KC.geo.slice(bj + 1)) : [here].concat(R.slice(i + 1));
+  } else re = [bp].concat(R.slice(i + 1));
+  return [pa, re];
+}
+// Canlı kalan yol: bulunulan konumdan varış noktasına gerçek karayolu mesafesi (Google ile aynı mantık)
+const KC = { d: null, dur: null, p0: 0, t: 0, yuk: false };
+async function kalanCanliGetir() {
+  if (KC.yuk || !lastFix || !R.length) return;
+  if (Date.now() - KC.t < 180000) return;
+  KC.yuk = true;
+  try {
+    const b = R[R.length - 1];
+    let ara = '';
+    for (let k = 0; k < last(); k++) {
+      if (gecilen.has(k) || WPD[k] < prog - 1000) continue;
+      const q = PTS[ORD[k]];
+      if (/kulu/i.test(String(q[2] || ''))) continue;
+      ara += ';' + +q[5] + ',' + +q[4];
+    }
+    const r = await fetch(
+      'https://router.project-osrm.org/route/v1/driving/' +
+        lastFix[1] +
+        ',' +
+        lastFix[0] +
+        ara +
+        ';' +
+        b[1] +
+        ',' +
+        b[0] +
+        '?overview=simplified&geometries=geojson'
+    );
+    const j = await r.json();
+    if (j.routes && j.routes[0]) {
+      KC.d = j.routes[0].distance;
+      KC.dur = j.routes[0].duration;
+      try {
+        KC.geo = j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+      } catch (_) {
+        KC.geo = null;
+      }
+      KC.p0 = prog;
+      KC.t = Date.now();
+      render(false);
+      if (watchId != null) yayinla(true);
+    }
+  } catch (e) {}
+  KC.yuk = false;
+}
+setInterval(() => {
+  if ((watchId != null || CS.izle) && !document.hidden) kalanCanliGetir();
+}, 20000);
+function kalanYol(total) {
+  if (watchId == null && CS.izle && CS.uzakKK && Date.now() - CS.uzakKK.t < 30 * 60000)
+    return Math.max(0, CS.uzakKK.d - (prog - CS.uzakKK.p));
+  if (KC.d != null && Date.now() - KC.t < 20 * 60000) return Math.max(0, KC.d - (prog - KC.p0));
+  return Math.max(0, total - prog);
+}
+function eta(k) {
+  if (watchId == null && CS.izle && CS.uzakKK && CS.uzakKK.va && k === last() && Date.now() - CS.uzakKK.t < 30 * 60000) return CS.uzakKK.va;
+  const h = etaHam(k);
+  try {
+    return etaDuzelt(h);
+  } catch (_) {
+    return h;
+  }
+}
+function etaHam(k) {
+  const total = CUM[CUM.length - 1],
+    kal = Math.max(1, total - prog),
+    hedef = Math.max(0, WPD[k] - prog);
+  if (KC.d != null && KC.dur && Date.now() - KC.t < 20 * 60000) {
+    const kalGercek = kalanYol(total),
+      kalSure = KC.dur * 1.1 * (kalGercek / Math.max(1, KC.d));
+    return Date.now() + kalSure * (hedef / kal) * 1000;
+  }
+  return Date.now() + (hedef / ortHiz()) * 1000;
+}
+function gostergeYaz(n, bitti, total) {
+  if (n >= 0 && !bitti && watchId != null && KC.d != null && Date.now() - KC.t < 20 * 60000) {
+    const total_ = CUM[CUM.length - 1],
+      planKal = total_ - WPD[n];
+    if (kalanYol(total_) < planKal - 5000) {
+      $('kSonraki').textContent = 'Geride kaldı';
+      $('kSonraki').dataset.v = '';
+      $('kBacak').style.width = '100%';
+      if (!CS.gerideUy || CS.gerideUy !== n) {
+        CS.gerideUy = n;
+        toast('⚠️ ' + ad(n) + " noktası güzergah dışında kaldı. Geçildi'ye basın ya da noktayı yola taşıyın.");
+        soyle(ad(n) + ' kontrol noktası geride kaldı. Geçildi düğmesine basın.', 'geride' + n, 60);
+      }
+      n = -2;
+    }
+  }
+  if (n >= 0 && !bitti) {
+    const pdn = [+PTS[ORD[n]][4], +PTS[ORD[n]][5]],
+      dn =
+        lastFix && watchId != null
+          ? hav(lastFix, pdn) * 1.15
+          : lastFix && CS.izle && CS.taban
+            ? Math.max(0, hav(lastFix, pdn) * 1.15 - Math.max(0, prog - CS.taban.p))
+            : Math.max(0, WPD[n] - prog);
+    /* izleyen de yayıncıyla aynı hesabı kullansın */ const [v, o] = kmSay(Math.min(dn, kalanYol(total)));
+    sayac($('kSonraki'), v, ' km', o);
+    const p0 = WPD[n - 1] || 0,
+      bl = WPD[n] - p0;
+    $('kBacak').style.width = (bl > 0 ? Math.min(100, Math.max(0, ((prog - p0) / bl) * 100)) : 0).toFixed(1) + '%';
+  } else if (n !== -2) {
+    $('kSonraki').textContent = bitti ? '✓ Varıldı' : '–';
+    $('kSonraki').dataset.v = '';
+    $('kBacak').style.width = '100%';
+  }
+  {
+    const [v, o] = kmSay(kalanYol(total));
+    sayac($('kKalan'), v, ' km', o);
+    $('kHalka').setAttribute('stroke-dasharray', (total ? (prog / total) * 100 : 0).toFixed(1) + ' 100');
+  }
+  if (speed != null) {
+    const kh = Math.round(speed * 3.6);
+    sayac($('kHiz'), kh, ' km/sa', 0);
+    const r = Math.min(1, kh / 120);
+    $('kHizYay').setAttribute('stroke-dasharray', (r * 100).toFixed(1) + ' 100');
+    $('kIbre').style.transform = 'rotate(' + (-90 + r * 180).toFixed(1) + 'deg)';
+  } else {
+    $('kHiz').textContent = '–';
+    $('kHiz').dataset.v = '';
+    $('kHizYay').setAttribute('stroke-dasharray', '0 100');
+    $('kIbre').style.transform = 'rotate(-90deg)';
+  }
+  if (!bitti && prog > 0 && !offRoute && !yolMola()) {
+    $('alt').textContent +=
+      ($('alt').textContent ? ' · ' : '') +
+      'Varış ~' +
+      hm(eta(last())) +
+      (() => {
+        try {
+          const pm = watchId != null ? etaPay(last()) : 0;
+          return pm ? ' (±' + pm + ' dk)' : '';
+        } catch (_) {
+          return '';
+        }
+      })();
+  }
+  // yaklaşma
+  const b = $('bNokta'),
+    yk = !yolMola() && n >= 0 && !bitti && watchId != null && WPD[n] - prog < 2000;
+  b.classList.toggle('yakin', yk);
+  if (yk && CS.yakinK !== n) {
+    CS.yakinK = n;
+    try {
+      navigator.vibrate && navigator.vibrate([120, 80, 120]);
+    } catch (e) {}
+    toast(kod(n) + ' ' + ad(n) + ' noktasına 2 km kaldı');
+  }
+  hatYaz(total);
+}
+function hatYaz(total) {
+  const W = $('hat').clientWidth - 44;
+  if (W <= 0 || !total) return;
+  const px = k => 22 + (W * WPD[k]) / total;
+  // saatler: geçilenlerden son ikisi, sıradaki ve sonrakiler için tahmini
+  let h = '',
+    son = -99;
+  const lst = [];
+  ORD.forEach((pi, k) => lst.push(k));
+  lst.forEach(k => {
+    const s = st(k);
+    let t = '',
+      c = 't';
+    if (gecilen.has(k)) {
+      t = noktaSaati(k);
+      c = 'g';
+    } else if (s === 'bur') {
+      t = 'şimdi';
+      c = 'v';
+    } else if (prog > 0 || watchId != null || CS.izle) {
+      t = '~' + hm(eta(k));
+    }
+    if (!t) return;
+    const x = px(k);
+    if (x - son < 34 && k !== last()) return;
+    if (k === last() && x - son < 34) h = h.replace(/<span[^>]*>[^<]*<\/span>$/, '');
+    son = x;
+    h += '<span class="' + c + '" style="left:' + x.toFixed(0) + 'px">' + esc(t) + '</span>';
+  });
+  if (h !== RC.saat) {
+    RC.saat = h;
+    $('hatSaat').innerHTML = h;
+  }
+  if (HAVAN) {
+    let g = '',
+      sn = -99;
+    ORD.forEach((pi, k) => {
+      const w = HAVAN.l[pi];
+      if (!w) return;
+      const x = px(k);
+      if (x - sn < 34) return;
+      sn = x;
+      g += '<span style="left:' + x.toFixed(0) + 'px">' + havaIkon(w.c) + ' ' + Math.round(w.t) + '°</span>';
+    });
+    if (g !== RC.hava) {
+      RC.hava = g;
+      $('hatHava').innerHTML = g;
+    }
+  }
+}
+function havaIkon(c) {
+  if (c == null) return '';
+  if (c === 0) return '☀️';
+  if (c <= 2) return '🌤️';
+  if (c === 3) return '☁️';
+  if (c === 45 || c === 48) return '🌫️';
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return '❄️';
+  if (c >= 95) return '⛈️';
+  if (c >= 51) return '🌧️';
+  return '☁️';
+}
+let HAVAN = null;
+async function havaNoktalar() {
+  if (!PTS || !PTS.length) return;
+  try {
+    const u =
+      'https://api.open-meteo.com/v1/forecast?latitude=' +
+      PTS.map(p => (+p[4]).toFixed(3)).join(',') +
+      '&longitude=' +
+      PTS.map(p => (+p[5]).toFixed(3)).join(',') +
+      '&current=temperature_2m,weather_code&timezone=auto';
+    const j = await (await fetch(u)).json();
+    const arr = Array.isArray(j) ? j : [j];
+    HAVAN = { y: yon, l: arr.map(d => ({ c: (d.current || {}).weather_code, t: (d.current || {}).temperature_2m })) };
+    RC.hava = '';
+    render(false);
+  } catch (e) {}
+}
+setTimeout(havaNoktalar, 2500);
+setInterval(havaNoktalar, 30 * 60000);
+const GSK = { l: [], t: 0 };
+function gecisEfekt(k) {
+  const a = $('gecAnim');
+  $('gecYazi').textContent = kod(k) + ' ' + ad(k) + ' geçildi';
+  a.classList.remove('on');
+  void a.offsetWidth;
+  a.classList.add('on');
+  try {
+    navigator.vibrate && navigator.vibrate([60, 40, 60, 40, 160]);
+  } catch (e) {}
+  GSK.l.push(k);
+  clearTimeout(GSK.t);
+  GSK.t = setTimeout(() => {
+    const l = GSK.l.splice(0);
+    if (!l.length) return;
+    const s = l[l.length - 1];
+    soyle(l.length === 1 ? ad(s) + ' kontrol noktası geçildi' : l.length + ' kontrol noktası geçildi. Son nokta ' + ad(s), 'gec' + s, 600);
+  }, 1200);
+  try {
+    if (actx) {
+      [660, 880, 1320].forEach((f, i) => {
+        const o = actx.createOscillator(),
+          g = actx.createGain();
+        o.frequency.value = f;
+        g.gain.value = 0.12;
+        o.connect(g).connect(actx.destination);
+        o.start(actx.currentTime + i * 0.12);
+        o.stop(actx.currentTime + i * 0.12 + 0.14);
+      });
+    }
+  } catch (e) {}
+  clearTimeout(CS.gecT);
+  CS.gecT = setTimeout(() => a.classList.remove('on'), 2500);
+}
+// 3B
+try {
+  store.set('it_3b', 0);
+  $('mapw').classList.remove('uc');
+  map.dragging.enable();
+  map.touchZoom.enable();
+} catch (e) {}
+// 8 gece görüşü
+function gunesAcisi(lat, lng, t) {
+  const d = new Date(t),
+    gun = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5,
+    saat = d.getUTCHours() + d.getUTCMinutes() / 60;
+  const g = ((2 * Math.PI) / 365) * (gun - 1 + (saat - 12) / 24),
+    dek = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g),
+    ed = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g)),
+    ts = saat * 60 + ed + 4 * lng,
+    ha = ((ts / 4 - 180) * Math.PI) / 180,
+    la = (lat * Math.PI) / 180;
+  return (Math.asin(Math.sin(la) * Math.sin(dek) + Math.cos(la) * Math.cos(dek) * Math.cos(ha)) * 180) / Math.PI;
+}
+function ggUygula() {
+  const m = store.get('it_gg') || 'oto';
+  $('bGG').lastChild.textContent = 'Gece görüşü: ' + (m === 'oto' ? 'Otomatik' : m === 'acik' ? 'Açık' : 'Kapalı');
+  let gece = false;
+  if (m === 'acik') gece = true;
+  else if (m === 'oto' && R.length) {
+    const ll = lastFix || pointAt(prog);
+    gece = gunesAcisi(ll[0], ll[1], Date.now()) < -3;
+  }
+  if (gece !== document.body.classList.contains('gg')) {
+    document.body.classList.toggle('gg', gece);
+    if (m === 'oto' && store.get('it_altlik') !== 'oto' && !(Date.now() - (store.get('it_altlikElle') || 0) < 3 * 3600e3))
+      altlikSec(gece ? 'gece' : gunduzStil());
+    if (gece && CS.ggIlk) toast('Gece görüşü modu açıldı');
+  }
+  CS.ggIlk = true;
+}
+$('bGG').onclick = () => {
+  const m = store.get('it_gg') || 'oto',
+    y = m === 'oto' ? 'acik' : m === 'acik' ? 'kapali' : 'oto';
+  store.set('it_gg', y);
+  ggUygula();
+};
+setInterval(ggUygula, 5 * 60000);
+setTimeout(ggUygula, 1200);

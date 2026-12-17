@@ -1,0 +1,16 @@
+<div class="ov" id="ovHizli"><div class="sheet menu"><div class="mbas"><h2>⚡ Hızlı konvoy</h2><button class="mx" aria-label="Kapat" onclick="this.closest('.ov').classList.remove('open')">✕</button></div>
+  <p class="hzAc">İzin beklemeden konvoy kurun: varış yerini seçin, <b>Oluştur ve başlat</b>'a basın, çıkan linki paylaşın. Linki açan herkes canlı izler, mesaj atar; araçlar katılabilir.</p>
+  <label class="hzL">Konvoy adı <small>(isteğe bağlı)</small></label><input id="hzAd" class="plIn" placeholder="ör. Şırnak ikmal konvoyu">
+  <label class="hzL">Nereden</label><div class="hzYer" id="hzNereden"><span>📍</span><span class="hzYm"><b id="hzNrAd">Bulunduğum yer</b><small id="hzNrAlt">konum alınıyor…</small></span><button type="button" id="hzNrYenile" aria-label="Konumu yenile">↻</button></div>
+  <label class="hzL">Nereye</label><div class="hzAraK"><input id="hzNereye" class="plIn" placeholder="Varış yeri ara (birlik, ilçe, adres)…" autocomplete="off"><div id="hzNereyeK"></div></div>
+  <div id="hzAraList"></div>
+  <div class="hzSec" id="hzVarSec" hidden></div>
+  <div class="hzIki2"><button type="button" class="hzEk" id="hzHarVar">🗺️ Varışı haritadan seç</button><button type="button" class="hzEk" id="hzHarAra">🗺️ Ara durağı haritadan seç</button></div><button type="button" class="hzEk" id="hzAraEkle">＋ Ara durak ara ve ekle</button>
+  <div class="hzIki"><div><label class="hzL">Araç plakası <small>(isteğe bağlı)</small></label><input id="hzPl" class="plIn" autocapitalize="characters" placeholder="06 AB 123"></div><div><label class="hzL">Personel</label><input id="hzPer" class="plIn" type="number" inputmode="numeric" min="0" placeholder="ör. 12"></div></div>
+  <p class="hzUy" id="hzUy"></p>
+  <button class="mbtn pri" id="hzBasla">⚡ Oluştur ve başlat</button></div></div>
+<div class="ov" id="ovHizliOk"><div class="sheet menu"><div class="mbas"><h2>✅ Konvoy başladı</h2><button class="mx" aria-label="Kapat" onclick="this.closest('.ov').classList.remove('open')">✕</button></div>
+  <p class="hzAc" id="hzOkAlt"></p>
+  <button class="mbtn pri" id="hzPaylasIzle">🔗 İzleme linkini paylaş</button>
+  <button class="mbtn sec" id="hzPaylasArac">🚛 Araçlar için katılma linki</button>
+  <button class="mbtn sec" id="hzKapat2" onclick="this.closest('.ov').classList.remove('open')">Haritaya dön</button></div></div>

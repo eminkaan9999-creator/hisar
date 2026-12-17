@@ -1,0 +1,33 @@
+<div class="ov" id="ovNot"><div class="sheet">
+  <div class="mbas notBas"><h2>📋 Bilgi Notu</h2><button class="mx notX" aria-label="Kapat" onclick="document.getElementById('ovNot').classList.remove('open');try{altNavIsaret('harita')}catch(_){}">✕</button></div>
+  <div id="nbKart" hidden><button type="button" id="nbBas"><span id="nbOz"></span><b id="nbOk">Doldur</b></button><div id="nbIc" hidden></div></div>
+  <div id="notYeni">
+    <div class="nyOto"><p class="nyAc">Rotaya göre otomatik hazırlanır: çıkış, geçilen kontrol noktaları ve saatleri, varış. Gerekirse aşağıdaki kutuda düzeltin.</p>
+    <button class="mbtn pri" id="nyRota" style="width:100%;min-height:50px;font-size:16px">🔄 Rotaya göre yeniden oluştur</button>
+    <label>BİLGİ NOTU <small>(düzeltme yeri – dokunup değiştirebilirsiniz)</small></label><textarea id="nyOtoMetin" rows="14"></textarea>
+    <div class="row"><button class="mbtn pri" id="nyOtoKopya">📋 Kopyala</button><button class="mbtn sec" id="nyOtoPaylas">📤 Paylaş</button></div>
+    <div class="row"><button class="mbtn sec" id="nyOtoKonvoy" style="width:100%">💬 Konvoya mesaj olarak gönder</button></div>
+    <div id="nyGorsel" hidden><label>GÖRSEL <small>(yazıdan sonra aynı kişiye gönderin)</small></label><img id="nyOtoImg" alt="İntikal durumu görseli"><div class="row"><button class="mbtn pri" id="nyOtoGorsel" style="width:100%">🖼️ Görseli gönder</button></div></div></div>
+    <details class="nyBos"><summary>✍️ Başka bir olay için boş not yaz</summary>
+    <label>OLAY</label><input id="nyOlay" placeholder="ör. 1'inci Tnk.Bl.K.lığınca Nizamiye Bölgesi Boyama Faaliyeti İcra Edilmesi">
+    <label>OLAY YERİ <button type="button" id="nyBurada">📍 Bulunduğum yer</button></label><input id="nyYer">
+    <label>OLAY TARİHİ</label><div class="nySat"><input id="nyTarih"><button type="button" id="nySimdi">Şimdi</button></div>
+    <label>OLAY ÖZETİ <small>(her satır bir madde)</small></label><textarea id="nyOzet" rows="5" placeholder="Faaliyet icra edilmiştir.&#10;Herhangi bir vukuat meydana gelmemiştir.&#10;Faaliyete ilişkin fotoğraflar Ek'te sunulmuştur."></textarea>
+    <button class="mbtn pri" id="nyOlustur" style="width:100%;min-height:52px;font-size:17px;margin-top:10px">📝 Oluştur</button>
+    <div id="nyCikti" hidden><pre id="nyMetin"></pre><div class="row"><button class="mbtn pri" id="nyKopya">📋 Kopyala</button><button class="mbtn sec" id="nyPaylas">📤 Paylaş</button></div><div class="row"><button class="mbtn sec" id="nyKonvoy" style="width:100%">💬 Konvoya mesaj olarak gönder</button></div></div>
+  </details></div><div class="notSek" id="notSek" hidden></div>
+  <div class="tnSat"><span>Not:</span><b id="tnYaz"></b><button id="tnEksi" aria-label="Azalt">−</button><button id="tnArti" aria-label="Artır">+</button></div>
+  <img id="notImg" alt="Anlık intikal durumu" style="width:100%;border-radius:10px;border:1px solid #dde;margin-bottom:10px;display:block">
+  <div class="row" style="margin-top:0"><button class="mbtn pri" id="nPaylas" style="font-size:17px;min-height:54px">1 · Bilgi Notunu Gönder</button></div>
+  <p class="small" id="nAdim" style="text-align:center;margin:6px 0 0">Önce yazı gider, sonra aynı kişiye görseli gönderirsiniz. Böylece satırlar bozulmaz.</p>
+  <div id="notOn" class="notOn"></div>
+  <textarea id="notTxt" readonly hidden></textarea>
+  <div class="row"><button class="mbtn sec" id="nKapat">Kapat</button></div>
+  <details class="duz"><summary>Düzeltme gerekirse</summary>
+    <div id="mList"></div>
+    <div class="row"><button class="mbtn sec" id="mEkle">+ Madde ekle</button></div>
+    <p class="small" style="margin-top:12px">En son gönderdiğiniz bilgi notunu buraya yapıştırın; maddeler aynen alınır ve sonraki maddeler onun devamı olarak eklenir.</p>
+    <textarea id="esTxt" placeholder="Komutanım, ... Arz ederim." style="min-height:90px"></textarea>
+    <div class="row"><button class="mbtn pri" id="esBtn">Bu notla eşitle</button></div>
+  </details>
+</div></div>

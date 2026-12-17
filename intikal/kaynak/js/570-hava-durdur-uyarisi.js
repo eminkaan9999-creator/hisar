@@ -1,0 +1,260 @@
+// ===== Elverişsiz hava/yol: İNTİKALİ DURDUR uyarısı =====
+const DUR = { sev: 0, anah: '', ack: 0, sonUyari: 0, ahead: '' };
+function havaDegerlendir(h) {
+  if (!h) return { sev: 0, L: [], D: [] };
+  const m = h.meydan;
+  const tam = m && m.km <= 15 && m.yas <= 75,
+    yakin = m && m.km <= 30 && m.yas <= 90;
+  const g = tam && m.g != null ? m.g : h.g,
+    t = tam && m.t != null ? m.t : h.t,
+    hd = yakin ? m.hd || '' : '',
+    c = h.c == null ? -1 : h.c,
+    kar = h.kar || 0,
+    y = h.y || 0,
+    r = h.r || 0;
+  const D = [],
+    L = [];
+  if (g != null && g < 200) D.push('Yoğun sis – görüş ' + Math.round(g / 10) * 10 + ' m');
+  if ([56, 57, 66, 67].includes(c) || /FZ(RA|DZ)/.test(hd)) D.push('Donan yağmur – yolda buz tabakası');
+  if ([75, 86].includes(c) || kar >= 2 || /\+(SH)?SN/.test(hd)) D.push('Yoğun kar yağışı');
+  if ([96, 99].includes(c) || /GR/.test(hd)) D.push('Dolulu gök gürültülü fırtına');
+  if (r >= 70) D.push('Fırtına şiddetinde rüzgâr (' + Math.round(r) + ' km/sa)');
+  if (t != null && t <= -3 && (y > 0 || kar > 0) && !D.length) D.push('Don altında yağış – yaygın buzlanma (' + Math.round(t) + '°C)');
+  if (!D.some(x => /sis/.test(x)) && g != null && g < 1000) L.push('Görüş ' + (g < 1000 ? Math.round(g / 50) * 50 + ' m' : ''));
+  if (!D.some(x => /kar/i.test(x)) && ([71, 73, 77, 85].includes(c) || kar > 0 || /SN/.test(hd))) L.push('Kar yağışı – kaygan zemin');
+  if (!D.length && t != null && t <= 1 && (y > 0 || kar > 0 || (g != null && g < 1000))) L.push('Buzlanma riski');
+  if (!D.some(x => /fırtına/i.test(x)) && (c === 95 || /TS/.test(hd))) L.push('Gök gürültülü sağanak');
+  if (y >= 4 || c === 65 || c === 82) L.push('Kuvvetli yağış – su birikintisi');
+  if (r >= 50 && r < 70) L.push('Kuvvetli rüzgâr (' + Math.round(r) + ' km/sa)');
+  return { sev: D.length ? 2 : L.length ? 1 : 0, D, L };
+}
+function sirenCal() {
+  try {
+    if (!actx) return;
+    const t0 = actx.currentTime;
+    for (let i = 0; i < 6; i++) {
+      const o = actx.createOscillator(),
+        g = actx.createGain();
+      o.type = 'square';
+      o.frequency.setValueAtTime(i % 2 ? 620 : 940, t0 + i * 0.32);
+      g.gain.value = 0.09;
+      o.connect(g).connect(actx.destination);
+      o.start(t0 + i * 0.32);
+      o.stop(t0 + i * 0.32 + 0.3);
+    }
+  } catch (e) {}
+}
+function durKontrol() {
+  try {
+    if (!HAVA || !HAVA.l || !HAVA.l[0] || !R.length) return;
+    if (Date.now() - HAVA.t > 25 * 60000) return;
+    const aktif = watchId != null || CS.izle;
+    const e = havaDegerlendir(HAVA.l[0]);
+    // ileride (sıradaki kontrol noktaları) durdurma gerektiren hava
+    const ileri = [];
+    HAVA.l.slice(1).forEach(p => {
+      const d = havaDegerlendir(p);
+      if (d.sev === 2) ileri.push(p.ad + ': ' + d.D.join(', '));
+    });
+    const ser = $('durSerit');
+    if (ser) {
+      if (e.sev === 2) {
+        ser.hidden = false;
+        ser.className = 'dur2';
+        ser.innerHTML = '⛔ <b>İNTİKALİ DURDURUN</b> · ' + esc(e.D.join(', '));
+      } else if (ileri.length) {
+        ser.hidden = false;
+        ser.className = 'dur1';
+        ser.innerHTML = '⚠️ <b>İleride elverişsiz hava</b> · ' + esc(ileri[0]);
+      } else if (e.sev === 1) {
+        ser.hidden = false;
+        ser.className = 'dur1';
+        ser.innerHTML = '⚠️ <b>DİKKAT – hızı düşürün</b> · ' + esc(e.L.join(', '));
+      } else ser.hidden = true;
+      ser.onclick = () => durGoster(e, ileri, true);
+    }
+    if (!aktif) {
+      DUR.sev = e.sev;
+      return;
+    }
+    const anah = e.D.map(x => x.split(' ')[0])
+      .sort()
+      .join('|');
+    if (e.sev === 2) {
+      const yeniNeden = anah !== DUR.anah && anah.split('|').some(x => !DUR.anah.split('|').includes(x));
+      const hareket = (speed || 0) > 2;
+      if (DUR.sev < 2 || yeniNeden || (DUR.ack && hareket && Date.now() - DUR.ack > 15 * 60000 && Date.now() - DUR.sonUyari > 15 * 60000))
+        durGoster(e, ileri, false);
+      DUR.anah = anah;
+    } else {
+      if (DUR.sev === 2) {
+        toast('Hava koşulları düzeldi');
+        DUR.yanitBek = 0;
+        durRapor('duzeldi');
+        soyle('Dikkat. Hava koşulları düzeldi. Komutan onayıyla intikale devam edilebilir.');
+      }
+      DUR.anah = '';
+      if (e.sev === 1) soyle('Dikkat. ' + e.L.join(', ') + '. Hızınızı düşürün, takip mesafesini artırın.', 'hvDikkat', 30);
+      const ia = ileri.join('|');
+      if (ia && ia !== DUR.ahead)
+        soyle('Dikkat. İleride elverişsiz hava var. ' + ileri[0].replace(/^[A-ZÇĞİÖŞÜ0-9-]+\s/, ''), 'hvIleri', 30);
+      DUR.ahead = ia;
+    }
+    DUR.sev = e.sev;
+  } catch (err) {}
+}
+function durGoster(e, ileri, elle) {
+  const o = $('ovDur');
+  if (!o) return;
+  const h = HAVA.l[0],
+    m = h.meydan;
+  $('durNeden').innerHTML =
+    (e.sev === 2 ? e.D : e.L).map(x => '<li>' + esc(x) + '</li>').join('') || '<li>Şu an elverişsiz bir durum yok</li>';
+  $('durBaslik').textContent =
+    e.sev === 2
+      ? 'İNTİKALİ DURDURUN'
+      : e.sev === 1
+        ? 'DİKKAT – HIZI DÜŞÜRÜN'
+        : ileri.length
+          ? 'İLERİDE ELVERİŞSİZ HAVA'
+          : 'YOL VE HAVA DURUMU';
+  o.dataset.s = e.sev;
+  $('durEmir').innerHTML =
+    e.sev === 2
+      ? 'Emniyetli bir yerde (akaryakıt istasyonu, dinlenme tesisi, geniş banket) <b>dur</b>, dörtlüleri yak, <b>komutana bildir</b>. Hava düzelene veya komutan devam emri verene kadar bekle.'
+      : e.sev === 1
+        ? 'Hızı düşür, takip mesafesini en az iki katına çıkar, ani fren ve sollamadan kaçın.'
+        : '';
+  $('durIleri').innerHTML = ileri.length ? '<b>İleride:</b><br>' + ileri.map(esc).join('<br>') : '';
+  $('durKaynak').textContent =
+    'Kaynak: ' +
+    (m && m.km <= 30 ? m.ad + ' ölçümü (' + m.km + ' km, ' + m.yas + ' dk önce) ve ' : '') +
+    'Open-Meteo hava modeli, saat ' +
+    hm(HAVA.t) +
+    '. Yoldaki buz ölçülmez, tahmindir; son karar komutanındır.';
+  $('durMola').hidden = !(e.sev === 2 && aracAktifMi() && !(watchId != null && typeof yolMola === 'function' && yolMola()));
+  $('durMola').textContent = watchId != null ? '☕ Durduk – mola başlat' : '🛑 Durduk';
+  o.classList.add('open');
+  if (elle) return;
+  DUR.sonUyari = Date.now();
+  if (e.sev === 2) {
+    durRapor('alindi', 'Neden: ' + e.D.join(', '));
+    DUR.yanitBek = Date.now();
+    clearInterval(DUR.yt);
+    DUR.yt = setInterval(() => {
+      if (!DUR.yanitBek) {
+        clearInterval(DUR.yt);
+        return;
+      }
+      const dk = Math.round((Date.now() - DUR.yanitBek) / 60000);
+      if (dk >= 3 && !DUR.yanitsizGitti) {
+        DUR.yanitsizGitti = 1;
+        durRapor('yanitsiz', dk);
+      }
+    }, 30000);
+    DUR.yanitsizGitti = 0;
+  }
+  try {
+    navigator.vibrate && navigator.vibrate([400, 150, 400, 150, 800]);
+  } catch (_) {}
+  sirenCal();
+  if (e.sev === 2)
+    setTimeout(
+      () => soyle('Dikkat dikkat. İntikali durdurun. ' + e.D.join('. ') + '. Emniyetli bir yerde durun ve komutana bildirin.'),
+      2200
+    );
+}
+
+setTimeout(() => {
+  $('durTamam').onclick = () => {
+    DUR.ack = Date.now();
+    $('ovDur').classList.remove('open');
+    if (DUR.yanitBek) {
+      DUR.yanitBek = 0;
+      durRapor('okundu');
+    }
+  };
+  $('durMola').onclick = () => {
+    $('ovDur').classList.remove('open');
+    DUR.ack = Date.now();
+    if (watchId != null) {
+      try {
+        yolMolaBaslat();
+      } catch (_) {}
+    }
+    DUR.yanitBek = 0;
+    durRapor('durdu');
+  };
+}, 0);
+
+// ===== Durdurma uyarısını alan aracın bilgisi komutana gider =====
+const aracAktifMi = () => watchId != null || (typeof AR !== 'undefined' && AR.w != null);
+function durYerYaz() {
+  try {
+    const n = noktaHedef();
+    const ll = typeof AR !== 'undefined' && AR.w != null && AR.ll ? AR.ll : lastFix;
+    let y = '';
+    if (n) {
+      const kalan = Math.max(0, (WPD[n.k] - prog) / 1000);
+      y = kod(n.k) + ' ' + ad(n.k) + ' noktasına ' + kalan.toFixed(0) + ' km kala';
+    }
+    if (ll) y += (y ? ' · ' : '') + 'konum ' + ll[0].toFixed(4) + ', ' + ll[1].toFixed(4);
+    return y;
+  } catch (_) {
+    return '';
+  }
+}
+function durRapor(tur, ek) {
+  try {
+    if (!aracAktifMi() || !hesapVar()) return;
+    const pl = kendiPlaka(),
+      saat = hm(Date.now());
+    let t = '';
+    if (tur === 'alindi') t = '⛔ DURDURMA UYARISI ALINDI – ' + pl + ' · saat ' + saat + ' · ' + (ek || '') + ' · ' + durYerYaz();
+    else if (tur === 'durdu')
+      t = '✅ ' + pl + ': uyarı okundu, ARAÇ DURDU' + (watchId != null ? ' (mola başladı)' : '') + ' · saat ' + saat + ' · ' + durYerYaz();
+    else if (tur === 'okundu')
+      t =
+        '👁 ' +
+        pl +
+        ': uyarı okundu (Anlaşıldı) · saat ' +
+        saat +
+        ((speed || 0) > 3 ? ' · araç hâlâ hareket halinde (' + Math.round(speed * 3.6) + ' km/sa)' : '');
+    else if (tur === 'yanitsiz')
+      t =
+        '⚠️ ' +
+        pl +
+        ': durdurma uyarısına ' +
+        ek +
+        ' dakikadır yanıt yok · ' +
+        ((speed || 0) > 3 ? 'araç hareket halinde (' + Math.round(speed * 3.6) + ' km/sa)' : 'araç duruyor') +
+        ' · ' +
+        durYerYaz();
+    else if (tur === 'duzeldi') t = '🌤 ' + pl + ': hava koşulları düzeldi uyarısı alındı · saat ' + saat;
+    if (t) msjGonder(t.slice(0, 300), '');
+  } catch (_) {}
+}
+const komutanMi = () => {
+  const h = store.get('it_hesap') || {};
+  return !!(h.kurucu || h.yetkili || (CS.izle && watchId == null && subayMi(h.ad)));
+};
+function komutanDurUyar(m) {
+  try {
+    if (!komutanMi() || msjBenim(m, kimBilgi().c)) return;
+    if (!/^(⛔ DURDURMA|⚠️ .*yanıt yok)/.test(m.txt || '')) return;
+    sirenCal();
+    try {
+      navigator.vibrate && navigator.vibrate([500, 150, 500, 150, 900]);
+    } catch (_) {}
+    const pl = (/– ([^·]+) ·/.exec(m.txt) || /^⚠️ ([^:]+):/.exec(m.txt) || [])[1] || 'Bir araç';
+    setTimeout(
+      () =>
+        soyle(
+          /yanıt yok/.test(m.txt)
+            ? 'Dikkat. ' + pl.trim() + ' durdurma uyarısına yanıt vermedi.'
+            : 'Dikkat komutan. ' + pl.trim() + ' durdurma uyarısı aldı.'
+        ),
+      1500
+    );
+  } catch (_) {}
+}

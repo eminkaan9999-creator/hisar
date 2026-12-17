@@ -1,0 +1,486 @@
+// --- askeri araç tipleri (aramalı liste) ve harita simgeleri ---
+const ARAC_SINIF = {
+  tank: 'Tank',
+  zpt: 'Paletli zırhlı (ZPT/ZMA)',
+  ttza: 'Tekerlekli zırhlı (MRAP/TTZA)',
+  topcu: 'Topçu / roket',
+  kamyon: 'Askeri kamyon',
+  unimog: 'Unimog / hafif taktik kamyon',
+  tanker: 'Tanker',
+  cekici: 'Çekici / tank taşıyıcı',
+  kurtarici: 'Kurtarıcı',
+  hafif: 'Hafif taktik / arazi aracı',
+  ambulans: 'Ambulans',
+  otobus: 'Otobüs / midibüs / minibüs',
+  binek: 'Binek / pikap',
+  is: 'İş makinesi'
+};
+const ARAC_TIPLER = [
+  ['tank', 'Altay'],
+  ['tank', 'Leopard 2A4'],
+  ['tank', 'Leopard 2A4T1'],
+  ['tank', 'Leopard 1A3'],
+  ['tank', 'Leopard 1T'],
+  ['tank', 'M60T (Sabra)'],
+  ['tank', 'M60TM'],
+  ['tank', 'M60A3 TTS'],
+  ['tank', 'M60A1 RISE'],
+  ['tank', 'M48A5T2'],
+  ['tank', 'M48A5T1'],
+  ['zpt', 'ACV-15 ZMA (AIFV)'],
+  ['zpt', 'ACV-15 ZPT (AAPC)'],
+  ['zpt', 'ACV-15 Tanksavar (ATV)'],
+  ['zpt', 'ACV-15 Havan Taşıyıcı'],
+  ['zpt', 'ACV-15 Komuta'],
+  ['zpt', 'ACV-15 Kurtarıcı'],
+  ['zpt', 'ACV-30'],
+  ['zpt', 'M113A1 ZPT'],
+  ['zpt', 'M113A2 ZPT'],
+  ['zpt', 'M113 Havan Taşıyıcı'],
+  ['zpt', 'M577 Komuta'],
+  ['zpt', 'Kaplan MT'],
+  ['zpt', 'Tulpar'],
+  ['zpt', 'Kunduz (mühendis)'],
+  ['ttza', 'Kirpi'],
+  ['ttza', 'Kirpi II'],
+  ['ttza', 'Kirpi 6x6'],
+  ['ttza', 'Vuran'],
+  ['ttza', 'Amazon'],
+  ['ttza', 'Ejder Yalçın'],
+  ['ttza', 'Ejder Kunter'],
+  ['ttza', 'Cobra'],
+  ['ttza', 'Cobra II'],
+  ['ttza', 'Akrep'],
+  ['ttza', 'Akrep II'],
+  ['ttza', 'Arma 6x6'],
+  ['ttza', 'Arma 8x8'],
+  ['ttza', 'Pars 4x4'],
+  ['ttza', 'Pars 6x6'],
+  ['ttza', 'Pars 8x8'],
+  ['ttza', 'Pars STA'],
+  ['ttza', 'Yörük'],
+  ['ttza', 'Hızır'],
+  ['ttza', 'Kaya MRAP'],
+  ['ttza', 'Zırhlı akaryakıt tankeri'],
+  ['topcu', 'T-155 Fırtına'],
+  ['topcu', 'T-155 Fırtına II'],
+  ['topcu', 'T-155 Panter (çekili)'],
+  ['topcu', 'M110A2'],
+  ['topcu', 'M44T'],
+  ['topcu', 'M52T'],
+  ['topcu', 'Boran 105 mm'],
+  ['topcu', 'T-122 Sakarya'],
+  ['topcu', 'T-300 Kasırga'],
+  ['topcu', 'TRG-300 Tiger'],
+  ['topcu', 'Korkut'],
+  ['topcu', 'Hisar-A'],
+  ['topcu', 'Atılgan'],
+  ['topcu', 'Zıpkın'],
+  ['kamyon', 'BMC 2,5 ton 4x4'],
+  ['kamyon', 'BMC 5 ton 6x6'],
+  ['kamyon', 'BMC 10 ton'],
+  ['kamyon', 'BMC Tuğra'],
+  ['kamyon', 'BMC Fatih'],
+  ['kamyon', 'MAN HX'],
+  ['kamyon', 'MAN TGS'],
+  ['kamyon', 'Mercedes-Benz Actros (taktik)'],
+  ['kamyon', 'Mercedes-Benz Axor (taktik)'],
+  ['kamyon', 'Mercedes-Benz Zetros'],
+  ['kamyon', 'Ford Cargo (askeri)'],
+  ['kamyon', 'Isuzu NPR (askeri)'],
+  ['kamyon', 'Mühimmat / kargo kamyonu'],
+  ['kamyon', 'Topçeker'],
+  ['kamyon', 'Personel taşıyıcı kamyon'],
+  ['kamyon', 'Telsiz / muhabere aracı'],
+  ['kamyon', 'Mutfak / sahra aracı'],
+  ['unimog', 'Mercedes-Benz Unimog U1300L'],
+  ['unimog', 'Unimog U4000'],
+  ['unimog', 'Unimog U5000'],
+  ['unimog', 'Unimog U5023'],
+  ['unimog', 'Unimog (yeni nesil)'],
+  ['tanker', 'Akaryakıt tankeri'],
+  ['tanker', 'Su tankeri'],
+  ['tanker', 'Arazöz'],
+  ['cekici', 'Tank taşıyıcı (çekici + lowbed)'],
+  ['cekici', 'BMC tank taşıyıcı'],
+  ['cekici', 'Çekici'],
+  ['cekici', 'Römork / dorse'],
+  ['kurtarici', 'M88A2 Hercules kurtarıcı'],
+  ['kurtarici', 'Leopard kurtarıcı (BPz2)'],
+  ['kurtarici', 'Tekerlekli kurtarıcı'],
+  ['kurtarici', 'Köprü tankı (AVLB)'],
+  ['kurtarici', 'Samur (yüzücü köprü)'],
+  ['hafif', 'Land Rover Defender 110'],
+  ['hafif', 'Land Rover Defender 130'],
+  ['hafif', 'Mercedes-Benz G (Wolf)'],
+  ['hafif', 'Toyota Land Cruiser'],
+  ['hafif', 'BMC 4x4 hafif taktik'],
+  ['hafif', 'Askeri cip'],
+  ['ambulans', 'Askeri ambulans'],
+  ['ambulans', 'Zırhlı ambulans'],
+  ['ambulans', 'Kirpi ambulans'],
+  ['otobus', 'Otobüs'],
+  ['otobus', 'Midibüs'],
+  ['otobus', 'Minibüs'],
+  ['otobus', 'Askeri otobüs'],
+  ['binek', 'Ford Ranger'],
+  ['binek', 'Isuzu D-Max'],
+  ['binek', 'Mitsubishi L200'],
+  ['binek', 'Toyota Hilux'],
+  ['binek', 'Pikap'],
+  ['binek', 'Binek'],
+  ['binek', 'Hafif ticari (Doblo vb.)'],
+  ['is', 'Kepçe / ekskavatör'],
+  ['is', 'Beko loder'],
+  ['is', 'Greyder'],
+  ['is', 'Dozer'],
+  ['is', 'Forklift'],
+  ['is', 'Vinç'],
+  ['is', 'İş makinesi (diğer)']
+];
+function aracSinif(tip) {
+  const t = String(tip || '').toLocaleLowerCase('tr');
+  const x = ARAC_TIPLER.find(a => a[1].toLocaleLowerCase('tr') === t);
+  if (x) return x[0];
+  if (/personel|yaya|kişi|kisi/.test(t)) return 'kisi';
+  if (/otob|midib|minib/.test(t)) return 'otobus';
+  if (/kamyon|askeri/.test(t)) return 'kamyon';
+  if (/binek|pikap/.test(t)) return 'binek';
+  return 'otobus';
+}
+const S_RENK = '#5f6f3a',
+  S_KOYU = '#2f3a1c';
+function aracSVG(s, w) {
+  w = w || 46;
+  const g = i => '<svg viewBox="0 0 64 34" width="' + w + '" height="' + Math.round((w * 34) / 64) + '" aria-hidden="true">' + i + '</svg>';
+  const ol = 'stroke="' + S_KOYU + '" stroke-width="1.6" stroke-linejoin="round"';
+  const tek = (x, r) => '<circle cx="' + x + '" cy="27" r="' + (r || 5) + '" fill="#222" stroke="#999" stroke-width="1"/>';
+  if (s === 'kisi')
+    return (
+      '<svg viewBox="0 0 34 34" width="' +
+      Math.round(w * 0.62) +
+      '" height="' +
+      Math.round(w * 0.62) +
+      '" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="#1d7bf0" stroke="#fff" stroke-width="2.5"/><circle cx="17" cy="11.5" r="3.6" fill="#fff"/><path d="M10.5 26c.6-5 3.2-8 6.5-8s5.9 3 6.5 8z" fill="#fff"/></svg>'
+    );
+  switch (s) {
+    case 'tank':
+      return g(
+        '<rect x="4" y="20" width="50" height="10" rx="5" fill="#333" ' +
+          ol +
+          '/>' +
+          [10, 19, 28, 37, 46].map(x => '<circle cx="' + x + '" cy="25" r="3.2" fill="#666"/>').join('') +
+          '<path d="M6 20 L10 14 L52 14 L56 20 Z" fill="' +
+          S_RENK +
+          '" ' +
+          ol +
+          '/><path d="M20 14 L23 8 L40 8 L43 14 Z" fill="' +
+          S_RENK +
+          '" ' +
+          ol +
+          '/><rect x="40" y="9.5" width="22" height="2.6" rx="1" fill="' +
+          S_KOYU +
+          '"/>'
+      );
+    case 'zpt':
+      return g(
+        '<rect x="4" y="21" width="54" height="9" rx="4.5" fill="#333" ' +
+          ol +
+          '/>' +
+          [11, 21, 31, 41, 51].map(x => '<circle cx="' + x + '" cy="25.5" r="3" fill="#666"/>').join('') +
+          '<path d="M6 21 L8 10 L46 10 L58 18 L58 21 Z" fill="' +
+          S_RENK +
+          '" ' +
+          ol +
+          '/><rect x="22" y="6" width="9" height="4" fill="' +
+          S_KOYU +
+          '"/><rect x="29" y="7" width="12" height="1.8" fill="' +
+          S_KOYU +
+          '"/>'
+      );
+    case 'ttza':
+      return g(
+        '<path d="M4 24 L4 12 L12 6 L40 6 L46 11 L58 12 L60 24 Z" fill="' +
+          S_RENK +
+          '" ' +
+          ol +
+          '/><rect x="14" y="9" width="8" height="5" fill="#2b3644"/><rect x="25" y="9" width="8" height="5" fill="#2b3644"/><path d="M44 11 L48 7 L52 11 Z" fill="#2b3644"/><rect x="18" y="2.5" width="10" height="3.5" fill="' +
+          S_KOYU +
+          '"/>' +
+          tek(14, 5.5) +
+          tek(48, 5.5)
+      );
+    case 'topcu':
+      return g(
+        '<rect x="4" y="20" width="50" height="10" rx="5" fill="#333" ' +
+          ol +
+          '/>' +
+          [10, 19, 28, 37, 46].map(x => '<circle cx="' + x + '" cy="25" r="3.2" fill="#666"/>').join('') +
+          '<rect x="8" y="10" width="34" height="10" rx="1.5" fill="' +
+          S_RENK +
+          '" ' +
+          ol +
+          '/><rect x="36" y="11" width="26" height="3.4" rx="1" transform="rotate(-14 36 12)" fill="' +
+          S_KOYU +
+          '"/>'
+      );
+    case 'kamyon':
+    case 'topceker':
+      return g(
+        '<rect x="2" y="7" width="38" height="16" rx="2" fill="#6b7a45" ' +
+          ol +
+          '/><path d="M2 7 Q21 1 40 7" fill="none" stroke="' +
+          S_KOYU +
+          '" stroke-width="1.4"/><path d="M42 23 L42 9 L54 9 L60 16 L60 23 Z" fill="' +
+          S_RENK +
+          '" ' +
+          ol +
+          '/><rect x="46" y="11" width="7" height="5" fill="#2b3644"/>' +
+          tek(12) +
+          tek(24) +
+          tek(51)
+      );
+    case 'unimog':
+      return g(
+        '<rect x="6" y="9" width="28" height="13" rx="2" fill="#6b7a45" ' +
+          ol +
+          '/><path d="M36 22 L36 8 L48 8 L56 15 L58 22 Z" fill="' +
+          S_RENK +
+          '" ' +
+          ol +
+          '/><rect x="40" y="10" width="7" height="5" fill="#2b3644"/>' +
+          tek(16, 6) +
+          tek(48, 6)
+      );
+    case 'tanker':
+      return g(
+        '<rect x="2" y="8" width="38" height="14" rx="7" fill="#7d8790" ' +
+          ol +
+          '/><rect x="8" y="13" width="26" height="3" fill="#c33"/><path d="M42 23 L42 9 L54 9 L60 16 L60 23 Z" fill="' +
+          S_RENK +
+          '" ' +
+          ol +
+          '/><rect x="46" y="11" width="7" height="5" fill="#2b3644"/>' +
+          tek(12) +
+          tek(24) +
+          tek(51)
+      );
+    case 'cekici':
+      return g(
+        '<rect x="0" y="19" width="40" height="4" fill="#555" ' +
+          ol +
+          '/><path d="M40 23 L40 8 L54 8 L60 15 L60 23 Z" fill="' +
+          S_RENK +
+          '" ' +
+          ol +
+          '/><rect x="44" y="10" width="7" height="5" fill="#2b3644"/>' +
+          tek(8, 4) +
+          tek(16, 4) +
+          tek(30, 4) +
+          tek(51)
+      );
+    case 'kurtarici':
+      return g(
+        '<path d="M4 24 L4 12 L40 12 L40 24 Z" fill="' +
+          S_RENK +
+          '" ' +
+          ol +
+          '/><path d="M10 12 L26 2" stroke="' +
+          S_KOYU +
+          '" stroke-width="3"/><path d="M26 2 L26 10" stroke="#888" stroke-width="1.2"/><path d="M42 24 L42 10 L54 10 L60 17 L60 24 Z" fill="' +
+          S_RENK +
+          '" ' +
+          ol +
+          '/>' +
+          tek(14) +
+          tek(30) +
+          tek(51)
+      );
+    case 'hafif':
+      return g(
+        '<path d="M6 23 L6 12 L18 12 L22 6 L42 6 L46 12 L58 13 L58 23 Z" fill="' +
+          S_RENK +
+          '" ' +
+          ol +
+          '/><rect x="24" y="8" width="7" height="4" fill="#2b3644"/><rect x="33" y="8" width="7" height="4" fill="#2b3644"/>' +
+          tek(16, 5.5) +
+          tek(48, 5.5)
+      );
+    case 'ambulans':
+      return g(
+        '<path d="M4 23 L4 7 L42 7 L42 23 Z" fill="#eee" ' +
+          ol +
+          '/><path d="M42 23 L42 11 L52 11 L59 17 L59 23 Z" fill="#eee" ' +
+          ol +
+          '/><rect x="18" y="10" width="4" height="11" fill="#d22"/><rect x="14" y="13.5" width="12" height="4" fill="#d22"/>' +
+          tek(14) +
+          tek(50)
+      );
+    case 'binek':
+      return g(
+        '<path d="M4 23 L6 16 L16 15 L22 9 L40 9 L48 15 L58 16 L60 23 Z" fill="#9aa4ae" ' +
+          ol +
+          '/><rect x="24" y="11" width="7" height="4" fill="#2b3644"/><rect x="33" y="11" width="7" height="4" fill="#2b3644"/>' +
+          tek(16, 5) +
+          tek(48, 5)
+      );
+    case 'is':
+      return g(
+        '<rect x="14" y="12" width="26" height="11" fill="#e0a526" ' +
+          ol +
+          '/><rect x="20" y="5" width="12" height="8" fill="#e0a526" ' +
+          ol +
+          '/><path d="M40 16 L54 8 L60 18 L54 22" fill="none" stroke="#b5841c" stroke-width="3"/>' +
+          tek(20, 5) +
+          tek(36, 5)
+      );
+    default:
+      return g(
+        '<rect x="2" y="6" width="58" height="18" rx="4" fill="#f2f2f2" ' +
+          ol +
+          '/>' +
+          [8, 18, 28, 38].map(x => '<rect x="' + x + '" y="9" width="8" height="6" rx="1" fill="#2b3644"/>').join('') +
+          '<rect x="50" y="9" width="8" height="9" rx="1" fill="#2b3644"/>' +
+          tek(14) +
+          tek(48)
+      );
+  }
+}
+function tipSecici(inp, kutu, deger) {
+  inp.value = deger || '';
+  let yazdi = false;
+  const ciz = () => {
+    const q = yazdi ? inp.value.trim().toLocaleLowerCase('tr') : '';
+    const L_ = ARAC_TIPLER.filter(a => !q || (a[1] + ' ' + ARAC_SINIF[a[0]]).toLocaleLowerCase('tr').includes(q));
+    let son_ = '';
+    kutu.innerHTML =
+      L_.map(
+        a =>
+          (a[0] !== son_ ? ((son_ = a[0]), '<div class="tsB">' + esc(ARAC_SINIF[a[0]]) + '</div>') : '') +
+          '<button type="button" data-t="' +
+          esc(a[1]) +
+          '"><span class="tsI">' +
+          aracSVG(a[0], 40) +
+          '</span><span><b>' +
+          esc(a[1]) +
+          '</b><small>' +
+          esc(ARAC_SINIF[a[0]]) +
+          '</small></span></button>'
+      ).join('') +
+      (q && !L_.some(a => a[1].toLocaleLowerCase('tr') === q)
+        ? '<button type="button" data-t="' +
+          esc(inp.value.trim()) +
+          '"><span class="tsI">' +
+          aracSVG('kamyon', 40) +
+          '</span><span><b>"' +
+          esc(inp.value.trim()) +
+          '"</b><small>Listede yok, bu adla ekle</small></span></button>'
+        : '');
+    kutu.hidden = false;
+    kutu.scrollTop = 0;
+    kutu.querySelectorAll('button').forEach(
+      b =>
+        (b.onclick = () => {
+          inp.value = b.dataset.t;
+          kutu.hidden = true;
+          yazdi = false;
+          inp.dispatchEvent(new Event('change'));
+        })
+    );
+  };
+  inp.oninput = () => {
+    yazdi = true;
+    ciz();
+  };
+  inp.onfocus = () => {
+    yazdi = false;
+    ciz();
+  };
+  document.addEventListener('click', e => {
+    if (e.target !== inp && !kutu.contains(e.target)) kutu.hidden = true;
+  });
+}
+// --- araç: görev ve görev türü ---
+const ARAC_GOREV = ['Araç komutanı', 'Sürücü', 'Yardımcı sürücü', 'Personel'];
+function aracDetay(o) {
+  let s = $('ovAracD');
+  if (!s) {
+    s = document.createElement('div');
+    s.className = 'ov';
+    s.id = 'ovAracD';
+    s.innerHTML =
+      '<div class="sheet menu"><div class="mbas"><h2 id="adBas"></h2><button class="mx" aria-label="Kapat" onclick="this.closest(\'.ov\').classList.remove(\'open\')">✕</button></div><div id="adIc"></div></div>';
+    document.body.append(s);
+    try {
+      new MutationObserver(() => {
+        if (!s.classList.contains('open') && AR.sec) {
+          AR.sec = null;
+          Object.values(AR.M).forEach(aracYonUygula);
+        }
+      }).observe(s, { attributes: true, attributeFilter: ['class'] });
+    } catch (_) {}
+  }
+  const yas = (Date.now() - o.t) / 60000,
+    sn = aracSinif(o.tip);
+  $('adBas').textContent = (o.tur === 'kisi' ? '🧍 ' : '🚛 ') + (o.plaka || 'Araç');
+  $('adIc').innerHTML =
+    '<div class="adUst"><span class="adI">' +
+    aracSVG(sn, 92) +
+    '</span><div><b>' +
+    esc(o.tip || 'Araç') +
+    '</b><small>' +
+    esc(ARAC_SINIF[sn] || '') +
+    '</small>' +
+    (o._dis ? '<span class="adUy">⚠️ Rota dışında</span>' : '') +
+    (o._kopuk ? '<span class="adUy">⚠️ ' + Math.round(yas) + ' dk konum yok</span>' : '') +
+    '</div></div>' +
+    '<div class="adTab"><div><span>Gönderen</span><b>' +
+    esc(o.ad || '–') +
+    (o.gorev ? ' · ' + esc(o.gorev) : '') +
+    '</b></div><div><span>Araç komutanı</span><b>' +
+    esc(o.kom || '–') +
+    '</b></div>' +
+    (o.tel ? '<div><span>Telefon</span><b><a href="tel:' + esc(o.tel.replace(/[^0-9+]/g, '')) + '">' + esc(o.tel) + '</a></b></div>' : '') +
+    '<div><span>Görev</span><b>' +
+    esc(o.tur === 'bagimsiz' ? 'Bağımsız görev' + (o.varis ? ' → ' + o.varis : '') : 'Konvoy intikali') +
+    '</b></div><div><span>Hız</span><b>' +
+    (o.sp > 0.7 ? Math.round(o.sp * 3.6) + ' km/sa' : 'duruyor') +
+    '</b></div>' +
+    (() => {
+      const b = (typeof GM !== 'undefined' && GM.ll) || (typeof AR !== 'undefined' && AR.ll) || (typeof CK !== 'undefined' && CK.ll);
+      if (!b || !o.ll) return '';
+      const d = hav(b, o.ll);
+      return (
+        '<div><span>Size uzaklık</span><b>' +
+        (d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(d < 10000 ? 1 : 0) + ' km') +
+        '</b></div>'
+      );
+    })() +
+    '<div><span>Son konum</span><b>' +
+    (yas < 1 ? 'şimdi' : Math.round(yas) + ' dk önce') +
+    (o._rel ? ' · ' + esc(o._rel) : '') +
+    '</b></div></div>' +
+    '<div class="adDug">' +
+    (o.c
+      ? '<button class="mbtn pri" id="adMsj" style="background:#2f7d52">💬 Ekibe mesaj</button><button class="mbtn sec" id="adSor">❓ Durum sor</button>'
+      : '') +
+    '<button class="mbtn sec" id="adHarita">📍 Haritada göster</button>' +
+    (o.c ? '<button class="mbtn sec" id="adLink">🔗 İzleme linki paylaş</button>' : '') +
+    '</div>';
+  if ($('adLink')) $('adLink').onclick = () => izlemeLinkiPaylas(o.c, o.plaka, o.varis);
+  if ($('adSor')) $('adSor').onclick = () => durumSor(o);
+  if ($('adMsj'))
+    $('adMsj').onclick = () => {
+      s.classList.remove('open');
+      msjAc(o.c);
+    };
+  $('adHarita').onclick = () => {
+    s.classList.remove('open');
+    try {
+      follow = false;
+      map.setView(o.ll, Math.max(map.getZoom(), 14));
+    } catch (_) {}
+  };
+  document.querySelectorAll('.ov.open').forEach(x => x.classList.remove('open'));
+  s.classList.add('open');
+}

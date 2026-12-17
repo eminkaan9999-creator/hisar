@@ -783,8 +783,14 @@ function asDevamPlanla() {
   if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) return false;
   const g = $('asGirdi');
   if (g && (g.value.trim() || document.activeElement === g)) return false;
-  AS.devT = setTimeout(() => {
+  let dn = 0;
+  AS.devT = setTimeout(function dene() {
     if (!pencereAcikMi('asPanel') || AS.dinle || AS.bekle || AS.onay || AS.konusuyor) return;
+    // başka bir okuma (sesli uyarı) sürüyorsa bitmesi beklenir: mikrofon uygulamanın kendi sesini duymasın
+    if (sesSuruyor() && ++dn < 80) {
+      AS.devT = setTimeout(dene, 300);
+      return;
+    }
     AS.tur++;
     asistanBaslat({ devam: true });
   }, 350);

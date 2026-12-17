@@ -84,11 +84,9 @@ function trKarolar(z0, z1) {
   return L_;
 }
 const IND = { dur: false, calisiyor: false };
+// İnecek harita türleri: otomatik indirmeyle aynı sıra (seçilmediyse hepsi, önce o an kullanılan; bkz. 460 otoSira)
 function indSecim() {
-  const v = store.get('it_indKat');
-  if (Array.isArray(v) && v.length) return v;
-  const a = store.get('it_altlik') || 'uydu';
-  return [a === 'oto' ? ALTG || 'uydu' : a];
+  return otoSira();
 }
 function trKatlar() {
   const sec = indSecim(),
@@ -112,6 +110,7 @@ function indirAc() {
           if (!v.length) return;
           store.set('it_indKat', v);
           indirAc();
+          setTimeout(otoIndir, 1500);
         };
       });
   }

@@ -1,10 +1,44 @@
 // ===== Sesli uyarılar: aç/kapa, okuma sırası, doğal erkek sesi (Piper), telefonun sesi =====
 const SES = { acik: store.get('it_ses') !== 0, son: {} };
 
-// ===== Doğal erkek sesi (cihaz üzerinde, Piper TTS – internet yalnız ilk indirmede) =====
-// kuyruk öğesi: { t: okunacak metin, bit: okuma bitince çağrılır }; nesil: kesilen okumanın sesi sonradan çalınmasın
-const PS = { hazir: false, yuk: false, hata: false, tts: null, ses: null, kuyruk: [], caliyor: false, oge: null, nesil: 0 };
-const PS_ADRES = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm';
+// ===== Doğal erkek sesi (cihaz üzerinde, Piper – internet yalnız ilk indirmede; v223) =====
+// · Tek ses: bir telefonda bütün konuşmalar (sesli uyarılar + asistan) aynı sesle okunur. Erkek sesi hazırsa o; değilse telefonun
+//   kendi Türkçe sesi, doğal tonuyla (eskiden kadın sesi kalınlaştırılıp erkek sesine benzetiliyordu; kaldırıldı).
+// · Ses dosyası (~60 MB) telefona bir kez iner (tarayıcının kalıcı dosya alanı, "piper" klasörü); sonraki açılışlarda yeniden inmez.
+// · Sesi üreten kısım ayrı bir işçide (worker) çalışır: konuşma hazırlanırken harita takılmaz; işçi birkaç konuşmada bir kapatılıp
+//   belleği geri verilir. İşçi bu telefonda açılamazsa ana iş parçacığında üretilir (eski yol).
+// · Ses dosyasını saklayamayan telefonlarda (eski iOS) erkek sesi hiç kullanılmaz: telefonun kendi sesi kullanılır.
+// kuyruk öğesi: { t: okunacak metin, z: sıraya giriş anı, bit: okuma bitince çağrılır }; nesil: kesilen okumanın sesi sonradan çalınmasın
+const PS_ADRES = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm',
+  PS_SESLER = ['tr_TR-fahrettin-medium', 'tr_TR-fettah-medium', 'tr_TR-dfki-medium'],
+  PS_S = 2; // it_psHazir değeri: ses bu sürümün denemesinden geçti
+const PS = {
+  hazir: false,
+  yuk: false,
+  hata: false,
+  tts: null,
+  ses: PS_SESLER[0],
+  kuyruk: [],
+  caliyor: false,
+  oge: null,
+  nesil: 0,
+  isci: null,
+  isciN: 0,
+  bek: {},
+  no: 0,
+  mod: 'isci',
+  yukP: null,
+  hataN: 0,
+  kapT: 0,
+  ok: 0
+};
+// Eski "ses tonu" ayarı bir kez sıfırlanır: sesler doğal tonuyla başlar (v223'teki geçişle aynı anahtar)
+try {
+  if (!localStorage.getItem('it_sesOto222')) {
+    localStorage.removeItem('it_sesTon');
+    localStorage.setItem('it_sesOto222', '1');
+  }
+} catch (_) {}
 
 // Doğal ses için tek ses öğesi (iPhone'da satır içi çalsın)
 function psEl() {
@@ -26,65 +60,279 @@ document.addEventListener(
   },
   { passive: true, once: true }
 );
-// Doğal erkek sesini ilk gerektiğinde arka planda yükler (açılışı yavaşlatmaz; çevrimdışıyken denemez)
-async function psYukle() {
-  if (PS.hazir || PS.yuk || PS.hata || store.get('it_psKapali') || navigator.onLine === false) return;
+// Bu telefonda erkek sesi kullanılabilir mi: ses dosyası kalıcı saklanabilmeli; üç kez üst üste hazırlanamadıysa 7 gün denenmez
+function psOlur() {
+  try {
+    return (
+      !store.get('it_psKapali') &&
+      typeof WebAssembly === 'object' &&
+      !!(navigator.storage && navigator.storage.getDirectory) &&
+      typeof FileSystemFileHandle !== 'undefined' &&
+      'createWritable' in FileSystemFileHandle.prototype &&
+      !(Date.now() < (store.get('it_psAra') || 0))
+    );
+  } catch (_) {
+    return false;
+  }
+}
+// Ses dosyası (model ve ayar dosyası) telefonda tam mı
+async function psDosya(ad) {
+  try {
+    const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('piper'),
+      f = await (await d.getFileHandle(ad + '.onnx')).getFile(),
+      j = await (await d.getFileHandle(ad + '.onnx.json')).getFile();
+    return f.size > 2e7 && j.size > 200;
+  } catch (_) {
+    return false;
+  }
+}
+// Telefonda inmiş ilk ses ('' : hiçbiri)
+async function psHangi() {
+  for (const ad of PS_SESLER) if (await psDosya(ad)) return ad;
+  return '';
+}
+// İşçi: kitaplığı kendi içinde yükler; "indir" ve "soyle" işlerini yapar
+function psIsciAc() {
+  if (PS.isci) return PS.isci;
+  const kod =
+    'import * as t from "' +
+    PS_ADRES +
+    '";self.onmessage=async e=>{const d=e.data;try{if(d.is==="indir"){await t.download(d.ses,p=>{try{self.postMessage({id:d.id,p:p&&p.total?p.loaded/p.total:0})}catch(_){}});self.postMessage({id:d.id,ok:1})}else{const w=await t.predict({text:d.metin,voiceId:d.ses});self.postMessage({id:d.id,ok:1,wav:w})}}catch(x){self.postMessage({id:d.id,ok:0,hata:String(x&&x.message||x)})}};';
+  const w = new Worker(URL.createObjectURL(new Blob([kod], { type: 'text/javascript' })), { type: 'module' });
+  w.onmessage = e => {
+    const d = e.data || {},
+      b = PS.bek[d.id];
+    if (!b) return;
+    if (d.ok == null) {
+      if (d.p != null && b.ilerle) b.ilerle(d.p);
+      return;
+    }
+    delete PS.bek[d.id];
+    clearTimeout(b.zt);
+    if (d.ok) b.coz(d);
+    else b.red(new Error(d.hata || 'ses'));
+  };
+  w.onerror = e => {
+    try {
+      if (e.preventDefault) e.preventDefault();
+    } catch (_) {}
+    if (PS.isci === w) psIsciKapat(new Error('işçi açılamadı'));
+  };
+  PS.isci = w;
+  PS.isciN = 0;
+  return w;
+}
+// İşçiyi kapatır (belleği geri verir); bekleyen işler hatayla biter
+function psIsciKapat(h) {
+  clearTimeout(PS.kapT);
+  const w = PS.isci,
+    B = PS.bek;
+  PS.isci = null;
+  PS.bek = {};
+  try {
+    if (w) w.terminate();
+  } catch (_) {}
+  Object.keys(B).forEach(k => {
+    clearTimeout(B[k].zt);
+    try {
+      B[k].red(h || new Error('kapandı'));
+    } catch (_) {}
+  });
+}
+// İşçiye iş verir; ms içinde bitmezse işçi kapatılır
+function psIste(is, ek, ms, ilerle) {
+  return new Promise((coz, red) => {
+    let w;
+    try {
+      w = psIsciAc();
+    } catch (e) {
+      red(e);
+      return;
+    }
+    const id = ++PS.no;
+    PS.bek[id] = {
+      coz,
+      red,
+      ilerle,
+      zt: setTimeout(() => {
+        if (PS.bek[id]) psIsciKapat(new Error('zaman aşımı'));
+      }, ms)
+    };
+    try {
+      w.postMessage(Object.assign({ id, is, ses: PS.ses }, ek || {}));
+    } catch (e) {
+      psIsciKapat(e);
+    }
+  });
+}
+// Metinden ses üretir: önce işçide; işçi bu telefonda çalışmıyorsa ana iş parçacığında
+async function psUret(metin) {
+  if (PS.mod === 'isci') {
+    try {
+      const d = await psIste('soyle', { metin }, PS.ok ? 30000 : 90000);
+      PS.isciN++;
+      PS.ok = 1;
+      return d.wav;
+    } catch (_) {
+      psIsciKapat();
+      PS.mod = 'ana';
+    }
+  }
+  try {
+    if (!PS.tts) PS.tts = await import(PS_ADRES);
+    const w = await PS.tts.predict({ text: metin, voiceId: PS.ses });
+    PS.ok = 1;
+    return w;
+  } catch (e) {
+    PS.mod = 'isci';
+    throw e;
+  }
+}
+// Hazırlık: ses dosyası telefonda mı (yoksa sessizce bir kez iner: ekrandaki uyarıların önüne geçmesin), bu telefonda çalışıyor mu
+// (ilk kurulumda bir kez denenir). Aynı anda tek hazırlık; sonuç: hazır mı
+function psYukle() {
+  if (PS.hazir) return Promise.resolve(true);
+  if (PS.hata || store.get('it_sesAdi') || !psOlur()) return Promise.resolve(false);
+  if (PS.yukP) return PS.yukP;
   PS.yuk = true;
   sesSecYenile();
-  try {
-    const t = await import(PS_ADRES);
-    PS.tts = t;
-    let V = {};
+  PS.yukP = (async () => {
+    let ilk = false;
     try {
-      V = await t.voices();
-    } catch (_) {}
-    const aday = ['tr_TR-fahrettin-medium', 'tr_TR-fettah-medium', 'tr_TR-dfki-medium'];
-    PS.ses = aday.find(v => V[v] || (Array.isArray(V) && V.some(x => x.key === v))) || 'tr_TR-dfki-medium';
-    const ilk = !store.get('it_psHazir');
-    if (ilk) toast('Erkek sesi indiriliyor (bir kez, yaklaşık 60 MB)…');
-    await t.download(PS.ses, () => {});
-    PS.hazir = true;
-    store.set('it_psHazir', 1);
-    if (ilk) {
-      toast('Erkek sesi hazır');
-      soyle('Sesli yön tarifi hazır.');
+      const inmis = await psHangi();
+      if (inmis) PS.ses = inmis;
+      else {
+        if (!navigator.onLine) throw new Error('çevrimdışı');
+        ilk = true;
+        try {
+          await psIste('indir', {}, 15 * 60000);
+        } catch (_) {
+          psIsciKapat();
+          PS.mod = 'ana';
+          if (!PS.tts) PS.tts = await import(PS_ADRES);
+          await PS.tts.download(PS.ses, () => {});
+        }
+        let ok = false; // kitaplık dosyayı arkadan yazar: yazılması beklenir
+        for (let k = 0; k < 90 && !ok; k++) {
+          ok = await psDosya(PS.ses);
+          if (!ok) await new Promise(r => setTimeout(r, 1000));
+        }
+        if (PS.mod === 'isci') psIsciKapat();
+        if (!ok) throw new Error('ses dosyası saklanamadı');
+      }
+      if (ilk || store.get('it_psHazir') !== PS_S) {
+        await psUret('Hazır.');
+        store.set('it_psHazir', PS_S);
+      }
+      PS.hazir = true;
+      store.del('it_psYok');
+    } catch (_) {
+      PS.hata = true; // bu oturumda yeniden denenmez; telefonun sesi kullanılır
+      try {
+        if (navigator.onLine) {
+          const y = (store.get('it_psYok') || 0) + 1;
+          if (y >= 3) {
+            store.set('it_psAra', Date.now() + 7 * 864e5);
+            store.del('it_psYok');
+          } else store.set('it_psYok', y);
+        }
+      } catch (__) {}
     }
-  } catch (_) {
-    PS.hata = true; // bu oturumda yeniden denenmez; telefonun sesi kullanılır
-  }
-  PS.yuk = false;
-  sesSecYenile();
+    PS.yuk = false;
+    PS.yukP = null;
+    sesSecYenile();
+    try {
+      psBosalt();
+    } catch (_) {}
+    return PS.hazir;
+  })();
+  return PS.yukP;
 }
-// Sıradaki metni doğal sesle okur; okunamazsa telefonun sesine düşer
+// Sıradaki metni doğal sesle okur; okunamazsa telefonun sesine düşer (iki kez üst üste üretilemezse bu oturumda telefonun sesi)
 async function psCal() {
   if (PS.caliyor) return;
   const o = PS.kuyruk.shift();
   if (!o) return;
   PS.caliyor = true;
+  clearTimeout(PS.kapT);
   const nesil = PS.nesil;
+  let bitti = false;
+  const bit = () => {
+    if (bitti) return;
+    bitti = true;
+    if (o.bit) o.bit();
+  };
   try {
-    const w = await PS.tts.predict({ text: o.t, voiceId: PS.ses });
-    if (nesil === PS.nesil) {
+    const w = await psUret(o.t);
+    PS.hataN = 0;
+    if (nesil !== PS.nesil) bit();
+    else {
       const a = psEl(),
         adres = URL.createObjectURL(w);
+      let devir = false; // çalınamadı: telefonun sesi okuyor, bitişi o bildirir
       a.src = adres;
       a.playbackRate = sesHizi();
       await new Promise(r => {
-        a.onended = r;
-        a.onerror = r;
-        a.play().catch(r);
-        setTimeout(r, 8000 + o.t.length * 90);
+        let b = 0;
+        const son = () => {
+          if (b) return;
+          b = 1;
+          clearTimeout(zt);
+          a.onended = a.onerror = null;
+          try {
+            URL.revokeObjectURL(adres);
+          } catch (_) {}
+          r();
+        };
+        const zt = setTimeout(son, Math.max(30000, 8000 + o.t.length * 90));
+        a.onended = son;
+        a.onerror = son;
+        const dus = () => {
+          son();
+          if (nesil === PS.nesil) {
+            devir = true;
+            tarayiciSoyle(o.t, bit);
+          }
+        };
+        try {
+          const pr = a.play();
+          if (pr && pr.catch) pr.catch(dus);
+        } catch (_) {
+          dus();
+        }
       });
-      a.onended = a.onerror = null;
-      URL.revokeObjectURL(adres);
+      if (!devir) bit();
     }
-    if (o.bit) o.bit();
   } catch (_) {
-    if (nesil === PS.nesil) tarayiciSoyle(o.t, o.bit);
-    else if (o.bit) o.bit();
+    if (nesil === PS.nesil) tarayiciSoyle(o.t, bit);
+    else bit();
+    if (++PS.hataN >= 2) {
+      PS.hata = true;
+      PS.hazir = false;
+      PS.kuyruk.splice(0).forEach(x => tarayiciSoyle(x.t, x.bit));
+    }
   }
   PS.caliyor = false;
-  psCal();
+  if (PS.kuyruk.length && PS.hazir) psCal();
+  else if (PS.isci) {
+    if (PS.isciN >= 3) psIsciKapat();
+    else
+      PS.kapT = setTimeout(() => {
+        if (!PS.caliyor && !PS.yuk) psIsciKapat();
+      }, 30000);
+  }
+}
+// Hazır olmayı bekleyen okumalar: 3 sn içinde hazır olmadıysa (ya da hazırlık olmadıysa) telefonun sesiyle okunur
+function psBosalt() {
+  if (PS.hazir) {
+    psCal();
+    return;
+  }
+  const an = Date.now();
+  while (PS.kuyruk.length && (PS.hata || !PS.yuk || an - PS.kuyruk[0].z >= 3000)) {
+    const x = PS.kuyruk.shift();
+    tarayiciSoyle(x.t, x.bit);
+  }
 }
 // Sesli okuma için metni düzeltir: rütbe kısaltmaları, YKN/YBN, km/sa, BÜYÜK HARF soyadlar, emoji
 function konusmaMetni(t) {
@@ -137,19 +385,30 @@ function soyle(t, anahtar, tekrarDk) {
   }
   sesSira(t);
 }
-// Metni okuma sırasına koyar: doğal ses hazırsa onunla, değilse telefonun sesiyle (doğal ses arka planda yüklenir)
+// Metni okuma sırasına koyar: doğal ses hazırsa onunla; ses dosyası telefondaysa hazır olması en çok 3 sn beklenir (aynı sesle
+// okunsun); değilse telefonun sesiyle okunur (doğal ses arka planda hazırlanır). Ses seçimi penceresinden telefon sesi seçildiyse o
 function sesSira(t, bit) {
-  const elle = !!store.get('it_sesAdi'); /* Ses seçimi penceresinden telefon sesi seçildiyse o kullanılır */
-  if (PS.hazir && !elle) {
-    if (PS.kuyruk.length > 3) PS.kuyruk.shift();
-    PS.kuyruk.push({ t, bit });
-    psCal();
-    return;
+  if (!store.get('it_sesAdi') && !PS.hata && psOlur()) {
+    if (PS.hazir) {
+      if (PS.kuyruk.length > 3) {
+        const x = PS.kuyruk.shift();
+        if (x.bit) x.bit();
+      }
+      PS.kuyruk.push({ t, z: Date.now(), bit });
+      psCal();
+      return;
+    }
+    const telefonda = !!store.get('it_psHazir');
+    psYukle();
+    if (telefonda) {
+      PS.kuyruk.push({ t, z: Date.now(), bit });
+      setTimeout(psBosalt, 3100);
+      return;
+    }
   }
-  if (!elle && !PS.yuk && !PS.hata) setTimeout(psYukle, 1500);
   tarayiciSoyle(t, bit);
 }
-// Telefonun kendi sesiyle okur: seçili ses, ses tonu ve okuma hızı uygulanır; bit: okuma bitince
+// Telefonun kendi sesiyle okur: seçili ses, ses tonu (verilmediyse doğal ton) ve okuma hızı uygulanır; bit: okuma bitince
 function tarayiciSoyle(t, bit) {
   if (!('speechSynthesis' in window)) {
     if (bit) bit();
@@ -162,7 +421,7 @@ function tarayiciSoyle(t, bit) {
     u.lang = 'tr-TR';
     u.rate = sesHizi();
     if (v) u.voice = v;
-    u.pitch = ton != null ? ton : v ? 0.95 : 0.8;
+    u.pitch = ton != null ? ton : 1; // doğal ton (eskiden kalınlaştırılıyordu)
     if (bit) u.onend = u.onerror = () => bit();
     speechSynthesis.speak(u);
   } catch (_) {
@@ -173,19 +432,33 @@ function tarayiciSoyle(t, bit) {
 function sesOku(t, bit) {
   sesKes();
   const m = konusmaMetni(t);
-  let son = false;
+  let son = false,
+    kn = 0,
+    z = 0;
   const bitir = () => {
     if (son) return;
     son = true;
     clearTimeout(z);
     if (bit) bit();
   };
-  const z = setTimeout(bitir, 4000 + m.length * 110); // bitiş olayı gelmeyen telefonlar için emniyet
+  // bitiş olayı gelmeyen telefonlar için emniyet; süre dolduğunda okuma hâlâ sürüyorsa bitmesi beklenir (en çok 24 sn daha):
+  // asistan, cevap bitmeden dinlemeye geçip kendi sesini duymasın
+  const emniyet = () => {
+    if (son) return;
+    if (sesSuruyor() && ++kn < 80) z = setTimeout(emniyet, 300);
+    else bitir();
+  };
+  z = setTimeout(emniyet, 4000 + m.length * 110);
   if (!m) return bitir();
-  if (PS.hazir && !store.get('it_sesAdi')) {
-    PS.kuyruk.push({ t: m, bit: bitir });
-    psCal();
-  } else tarayiciSoyle(m, bitir);
+  sesSira(m, bitir);
+}
+// Bir okuma sürüyor ya da sırada mı (asistan dinlemeye geçmeden önce bakar)
+function sesSuruyor() {
+  try {
+    return PS.caliyor || PS.kuyruk.length > 0 || ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending));
+  } catch (_) {
+    return false;
+  }
 }
 // Okunmakta olanı ve sıradakileri keser
 function sesKes() {
@@ -257,3 +530,9 @@ function sesAcKapat(acik) {
 }
 $('bSes').addEventListener('click', () => sesAcKapat());
 sesDurumYaz();
+// Ses dosyası telefondaysa açılıştan az sonra hazırlanır: ilk okuma da aynı sesle olsun
+setTimeout(() => {
+  try {
+    if (store.get('it_psHazir') && !store.get('it_sesAdi')) psYukle();
+  } catch (_) {}
+}, 7000);

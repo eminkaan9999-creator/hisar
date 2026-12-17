@@ -720,7 +720,7 @@ async function akis(o) {
   await A.page.click('#notSkIntikal');
   adim('anlık not: taslak korundu, yer adı bulundu ("' + yer + '"), oluşturuldu ve paylaşıldı');
 
-  // k) rapor: PDF kütüphanesi indirilemez (sınamada kesilir) → sayfa görselleri; yazdırma yolu
+  // k) rapor: PDF kütüphanesi uygulamayla birlikte gelir (lib/jspdf-…) → rapor PDF olarak paylaşılır; yazdırma yolu
   await pencereKapat(A, 'ovNot');
   await menuSec(A, 'bRapor');
   await acikBekle(A, 'ovRapor');
@@ -728,7 +728,11 @@ async function akis(o) {
   const sayfa = await A.page.evaluate(() => document.querySelectorAll('#raporIc .rapor-sayfa img').length);
   dogrula(sayfa >= 2, 'rapor en az iki sayfa olmalı (özet + bilgi notu): ' + sayfa);
   const p4 = await paylasimYakala(A, () => A.page.click('#raporPay'));
-  dogrula(p4 && p4.baslik === 'İntikal Raporu', 'rapor paylaşılmalı (sayfa görselleriyle)');
+  dogrula(p4 && p4.baslik === 'İntikal Raporu', 'rapor paylaşılmalı');
+  dogrula(
+    p4.dosyalar && p4.dosyalar.length === 1 && /application\/pdf/.test(p4.dosyalar[0]),
+    'rapor tek PDF dosyası olarak paylaşılmalı: ' + JSON.stringify(p4.dosyalar)
+  );
   await A.page.evaluate(() => {
     window.__baski = null;
     window.print = () =>
@@ -750,7 +754,7 @@ async function akis(o) {
     'yazdırmadan sonra baskı alanı kaldırılmalı'
   );
   await pencereKapat(A, 'ovRapor');
-  adim('rapor: ' + sayfa + ' sayfa (PDF kütüphanesi yok → görseller), paylaşıldı; yazdırma ' + pdfSayfa + ' kâğıt sayfası');
+  adim('rapor: ' + sayfa + ' sayfa, PDF olarak paylaşıldı (' + p4.dosyalar[0] + '); yazdırma ' + pdfSayfa + ' kâğıt sayfası');
 
   // l) intikal kartı
   await menuSec(A, 'bKart');

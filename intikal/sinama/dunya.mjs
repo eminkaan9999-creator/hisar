@@ -245,7 +245,7 @@ export async function telefonAc(browser, sunucu, sec = {}) {
     const paylas = async veri => {
       let L = [];
       try { L = JSON.parse(localStorage.getItem('__sinama_paylasim')) || []; } catch (_) {}
-      L.push({ baslik: (veri && veri.title) || '', metin: (veri && veri.text) || '', url: (veri && veri.url) || '', zaman: Date.now() });
+      L.push({ baslik: (veri && veri.title) || '', metin: (veri && veri.text) || '', url: (veri && veri.url) || '', dosyalar: Array.from((veri && veri.files) || []).map(f => f.name + ' · ' + f.type), zaman: Date.now() });
       localStorage.setItem('__sinama_paylasim', JSON.stringify(L));
     };
     try { Object.defineProperty(Navigator.prototype, 'share', { configurable: true, writable: true, value: paylas }); } catch (_) {}

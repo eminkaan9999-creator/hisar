@@ -267,12 +267,13 @@ function raporCiz() {
   g.fillText('HİSAR – Yapay Zekâ Destekli İntikal Takip Sistemi · Rapor saati ' + hm(Date.now()), 60, H - 40);
   return cv;
 }
-// PDF kütüphanesini yükler (yalnız rapor paylaşılırken; 10 sn içinde yüklenmezse görsellerle paylaşılır)
+// PDF kütüphanesini yükler (yalnız rapor paylaşılırken; 10 sn içinde yüklenmezse görsellerle paylaşılır). Kütüphane uygulamanın
+// kendi sunucusunda durur (jsPDF 2.5.1, MIT; npm paketindeki dosyanın aynısı): dış sunucuya bağımlı değil, bir kez inince çevrimdışı da açılır
 function jsPdfYukle() {
   return new Promise((res, rej) => {
     if (window.jspdf) return res();
     const s_ = document.createElement('script');
-    s_.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s_.src = 'lib/jspdf-2.5.1.umd.min.js';
     s_.onload = res;
     s_.onerror = rej;
     setTimeout(rej, 10000);

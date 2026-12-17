@@ -77,10 +77,11 @@ function sesSecKur() {
 // Doğal sesin durumuna göre "Otomatik" satırının açıklaması
 function sesOtoAciklama() {
   if (store.get('it_psKapali')) return 'Telefonun erkek sesi';
-  if (PS.hazir) return 'Uygulamanın doğal erkek sesi (önerilen)';
-  if (PS.yuk) return 'Doğal erkek sesi indiriliyor…';
-  if (PS.hata) return 'Doğal ses şu an indirilemedi; telefonun sesi kullanılıyor';
-  return 'Uygulamanın doğal erkek sesi (önerilen) · ilk kullanımda bir kez iner';
+  if (!psOlur()) return 'Bu telefon uygulamanın erkek sesini saklayamıyor (iOS 26 ve üzeri gerekir); telefonun kendi sesi kullanılır';
+  if (PS.hazir) return 'Uygulamanın erkek sesi hazır: telefonda kayıtlı, bütün konuşmalar bu sesle okunur';
+  if (PS.yuk) return 'Erkek sesi hazırlanıyor…';
+  if (PS.hata) return 'Erkek sesi şu an indirilemedi; telefonun sesi kullanılıyor';
+  return 'Uygulamanın erkek sesi (önerilen) · ilk konuşmada bir kez iner (yaklaşık 60 MB), sonra telefonda kalır';
 }
 // Ses listesini ve ayarları çizer (liste yalnız değiştiyse yeniden yazılır)
 function sesSecCiz() {

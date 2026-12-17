@@ -162,9 +162,12 @@ async function vkGetir(e, u) {
     catch (_) { return new Response('', { status: 504 }); }
   }
   let c = null; try { c = await caches.open(V1S); } catch (_) { }
-  if (/\/planet\/?(\?|$)/.test(u)) {   // karo adresi (TileJSON): önce ağ, 2,5 sn'de gelmezse önbellekteki
-    const ag = fetch(e.request).then(res => { if (res && res.ok && c) c.put(u, res.clone()).catch(() => { }); return res; });
+  if (/\/planet\/?(\?|$)/.test(u)) {   // karo adresi (TileJSON): önbellektekisi 3 günden tazeyse HEMEN o verilir (harita ağı beklemeden çizilir), yenisi arka planda alınır;
+    // daha eskiyse önce ağ (haftalık veri sürümü değişmiş olabilir), 2,5 sn'de gelmezse önbellekteki (v223)
+    const ag = fetch(e.request).then(async res => { if (res && res.ok && c) { try { const g = await res.clone().text(); await c.put(u, new Response(g, { headers: { 'Content-Type': 'application/json', 'x-hisar-t': String(Date.now()) } })); } catch (_) { } } return res; });
     ag.catch(() => { });
+    let eskisi = null; try { eskisi = c && await c.match(u); } catch (_) { }
+    if (eskisi && Date.now() - (+eskisi.headers.get('x-hisar-t') || 0) < 3 * 864e5) { e.waitUntil(ag.catch(() => { })); return eskisi; }
     try { return await Promise.race([ag, bekle(2500).then(() => { throw 0; })]); }
     catch (_) { let hit = null; try { hit = c && await c.match(u); } catch (__) { } if (hit) return hit; try { return await ag; } catch (__) { return new Response('', { status: 504 }); } }
   }
@@ -174,9 +177,21 @@ async function vkGetir(e, u) {
   catch (_) { return new Response('', { status: 504 }); }
 }
 
+// ---- Sürümlü kitaplık dosyaları (erkek sesi için Piper kitaplığı vb.): bir kez iner, sonra önbellekten gelir (çevrimdışıyken de; v223) ----
+const CDN = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/|cdnjs\.cloudflare\.com\/ajax\/libs\/)/, CDN_CACHE = 'hisar-kitaplik-v1';
+async function cdnGetir(e, u) {
+  let c = null, hit = null;
+  try { c = await caches.open(CDN_CACHE); hit = await c.match(u); } catch (_) { }
+  if (hit) return hit;
+  const res = await fetch(e.request);
+  try { if (res && res.ok && res.type !== 'opaque' && c) c.put(u, res.clone()).catch(() => { }); } catch (_) { }
+  return res;
+}
+
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
   const u = r.url;
+  if (CDN.test(u)) { e.respondWith(cdnGetir(e, u)); return; }
   if (karoMu(u)) { e.respondWith(karoGetir(e, u)); return; }
   if (u.startsWith(OFM)) { if (u.includes('yokla=')) return;   // bağlantı yoklaması önbelleğe girmez
     e.respondWith(vkGetir(e, u)); return; }

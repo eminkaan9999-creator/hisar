@@ -444,8 +444,6 @@ function ggUygula() {
   }
   if (gece !== document.body.classList.contains('gg')) {
     document.body.classList.toggle('gg', gece);
-    if (m === 'oto' && store.get('it_altlik') !== 'oto' && !(Date.now() - (store.get('it_altlikElle') || 0) < 3 * 3600e3))
-      altlikSec(gece ? 'gece' : gunduzStil());
     if (gece && CS.ggIlk) toast('Gece görüşü modu açıldı');
   }
   CS.ggIlk = true;

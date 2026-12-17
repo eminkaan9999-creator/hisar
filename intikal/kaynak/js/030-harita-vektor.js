@@ -576,7 +576,7 @@ function keskinOlc(ms) {
 /* gündüz için seçili harita: kullanıcının elle seçtiği son gündüz haritası (uydu ya da yol haritası) */
 function gunduzStil() {
   const g = store.get('it_gunduz');
-  return g === 'harita' || g === 'uydu' ? g : vkVarMi() ? 'harita' : 'uydu';
+  return g === 'harita' || g === 'uydu' ? g : 'uydu';
 }
 function altlikSec(a) {
   const oto = a === 'oto';
@@ -620,14 +620,18 @@ document.querySelectorAll('#altlik button[data-a]').forEach(
       altlikSec(b.dataset.a);
     })
 );
-/* v220: çizim harita varsayılan olur (gündüz yol haritası, gece gece haritası). Bir kez geçilir; sonradan uyduyu seçen uyduda kalır. */
+/* v221: harita yeniden uydu görüntüsüyle açılır ve kendiliğinden değişmez. v220 herkesin haritasını "oto"ya almıştı (gündüz çizim harita, gün batınca koyu gece haritası);
+   daha eski sürümler de gece olunca "gece"yi kalıcı seçim gibi yazıyordu. İkisi de bir kez uyduya geri alınır; bundan sonra harita yalnız katman düğmesiyle değişir.
+   Elle seçilen yol haritası (Harita) olduğu gibi kalır. */
 try {
-  if (!store.get('it_vkGoc')) {
+  if (!store.get('it_vkGeri')) {
+    store.set('it_vkGeri', 1);
     store.set('it_vkGoc', 1);
-    if (vkVarMi()) store.set('it_altlik', 'oto');
+    const a = store.get('it_altlik');
+    if (a === 'oto' || a === 'gece') store.set('it_altlik', 'uydu');
   }
 } catch (_) {}
-altlikSec(store.get('it_altlik') || (vkVarMi() ? 'oto' : 'uydu'));
+altlikSec(store.get('it_altlik') || 'uydu');
 map.on('zoomend', () => map.getContainer().classList.toggle('uzak', map.getZoom() < 9));
 /* Üst üste binen kontrol noktası yazıları ayıklanır (Google Haritalar'daki gibi): önce bulunulan, sıradaki, çıkış ve varış noktası yerleşir;
    sığmayan yazı noktanın soluna alınır, orada da sığmıyorsa gizlenir (noktası haritada kalır, yakınlaştırınca yazısı geri gelir). */

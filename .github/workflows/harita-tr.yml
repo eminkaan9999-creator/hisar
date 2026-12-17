@@ -1,0 +1,38 @@
+name: harita-tr (Güvenli Mod için Türkiye vektör haritası)
+on:
+  push:
+    branches: [harita-yap]
+permissions:
+  contents: write
+jobs:
+  yap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: harita-yap }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: Planetiler ile Türkiye (OpenStreetMap) karoları
+        run: |
+          curl -sSfL -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
+          java -Xmx12g -jar planetiler.jar --download --area=turkey --maxzoom=13 --render_maxzoom=13 --languages=tr,en --output=tr.mbtiles --force 2>&1 | tail -40
+          ls -la tr.mbtiles
+      - name: Karoları dosyalara ayır, yazı tipleri ve simgeler
+        run: |
+          python3 harita-yap/cikar.py tr.mbtiles cikti/harita-tr
+          for f in "Noto Sans Regular" "Noto Sans Bold" "Noto Sans Italic"; do
+            mkdir -p "cikti/harita-tr/fonts/$f"
+            for r in 0-255 256-511 7680-7935 8192-8447; do
+              curl -sSfL -o "cikti/harita-tr/fonts/$f/$r.pbf" "https://tiles.openfreemap.org/fonts/${f// /%20}/$r.pbf" || echo "yok $f $r"
+            done
+          done
+          mkdir -p cikti/harita-tr/sprite
+          for s in ofm.json ofm.png ofm@2x.json ofm@2x.png; do curl -sSfL -o "cikti/harita-tr/sprite/$s" "https://tiles.openfreemap.org/sprites/ofm_f384/$s"; done
+          du -sh cikti/harita-tr; cat cikti/harita-tr/ozet.json
+      - name: harita-veri dalına gönder
+        run: |
+          cd cikti
+          git init -q && git checkout -q -b harita-veri
+          git add -A && git -c user.name=hisar-harita -c user.email=actions@github.com commit -qm "Türkiye vektör haritası (OpenStreetMap, Planetiler)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" harita-veri

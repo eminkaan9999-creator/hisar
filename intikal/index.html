@@ -1247,6 +1247,27 @@ body.kucuk #mapw{min-height:0}
 
 /* ---- koyu ve göz yormayan tema ---- */
 #map,.leaflet-container{background:var(--hz,#0b1220)!important}
+/* v220: vektör harita Leaflet haritasının altında durur; Leaflet şeffaflaşır */
+#gl{position:absolute;inset:0;display:none;overflow:hidden;background:var(--gz,#f3f1ec)}
+#mapw.vk #gl{display:block}
+#gl canvas{position:absolute;left:0;top:0;outline:none;transform-origin:0 0}
+#gl .maplibregl-canvas-container{position:absolute;inset:0}
+body.gg #gl{filter:brightness(.8)}
+#map{isolation:isolate}
+/* v220 navigasyon görünümü: harita kutusu döner, taşan kısım #mapw içinde kırpılır */
+#mapw{overflow:hidden}
+#mapw.don #map{overflow:visible;will-change:transform}
+#map{outline:none!important}
+body.navG .bmk .dn{transition:none!important}
+#map>.leaflet-control-container{position:absolute;inset:0;z-index:1000;pointer-events:none}
+#fPusula{position:absolute;left:12px;top:calc(var(--hh) + 26px);z-index:613;width:42px;height:42px;border-radius:50%;border:1px solid rgba(140,190,255,.22);background:rgba(7,14,30,.88);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.45);padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#fPusula[hidden]{display:none!important}
+#fPusula svg{width:27px;height:27px}
+#fPusula:active{filter:brightness(1.25)}
+body.tkAcik #fPusula{opacity:0;pointer-events:none}
+body.nav .leaflet-top.leaflet-left .leaflet-control-attribution{margin:1px 0 0 8px;border-radius:6px;padding:0 5px;max-width:calc(100vw - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(255,255,255,.55)!important;color:#4b5561!important}
+.leaflet-control-attribution a{color:inherit!important;text-decoration:none!important}
+#map.koyu .leaflet-control-attribution{background:rgba(10,16,26,.55)!important;color:#aeb8c6!important}
 :root{--cy:#5fb8c9;--ln:rgba(120,160,190,.18);--hud:#070c16;--hud2:#0b1220}
 html,body{background:#070c16}
 header{background:#080e1a;border-bottom:1px solid rgba(120,160,190,.12);box-shadow:none}
@@ -2042,7 +2063,7 @@ Promise.all(p).then(function(){location.replace(location.pathname+'?v='+Date.now
     <div class="seg"><button id="yG" class="on">Gidiş</button><button id="yD">Dönüş</button></div>
   </header>
   <div id="hat"><div id="hatHava"></div><div id="hatSaat"></div><div class="ray"><div class="dolu" id="hatDolu"></div></div><div id="hatDur"></div><div class="hbus" id="hatBus"><svg viewBox="0 0 64 36" width="30" height="17" aria-hidden="true"><rect x="2" y="3" width="58" height="25" rx="6" fill="#12234b"/><rect x="2" y="3" width="58" height="7" rx="4" fill="#1d3a7a"/><rect x="7" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="18" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="29" y="11" width="8" height="8" rx="1.5" fill="#cfe3ff"/><rect x="40" y="11" width="6" height="14" rx="1.5" fill="#9cc3f5"/><path d="M49 11h7a3 3 0 0 1 3 3v6h-10z" fill="#cfe3ff"/><rect x="2" y="21" width="58" height="3" fill="#ffc94a"/><circle cx="58" cy="23" r="1.8" fill="#fff6c8"/><circle cx="15" cy="29" r="5" fill="#1b1f27"/><circle cx="15" cy="29" r="2" fill="#c9ced8"/><circle cx="48" cy="29" r="5" fill="#1b1f27"/><circle cx="48" cy="29" r="2" fill="#c9ced8"/></svg></div></div>
-  <div id="mapw"><div id="map"></div><div id="navFab"><button id="fKatman" aria-label="Harita katmanı"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button><button id="fOrtala" aria-label="Konvoya ortala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button><button id="fBildir" aria-label="Yolda bildir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5" stroke-linecap="round"/></svg></button></div><div id="gpsSerit"><div><small>ANLIK KONUM · GPS</small><span id="gpsYer">Konum alınıyor…</span></div></div><div id="navHiz"><b id="nhV">0</b><small>KM/SA</small></div><div id="navEta"><div><span class="yesil"><b id="neVar">--.--</b><small>VARIŞ</small></span><span><b id="neKm">–</b><small>KALAN</small></span><span><b id="neSure">–</b><small>SÜRE</small></span></div></div><div class="altlik" id="altlik"><button data-a="uydu">Uydu</button><button data-a="harita">Harita</button><button data-a="gece">Gece</button><button data-a="oto" title="Gün ışığına göre otomatik">Oto</button></div><div class="ufuk"></div><button id="bOrtala" class="ortala" hidden><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2l7 18-7-4-7 4z" fill="currentColor"/></svg><span>Otobüse dön</span></button></div>
+  <div id="mapw"><div id="gl"></div><div id="map"></div><button id="fPusula" aria-label="Pusula: kuzey yukarı / gidiş yönü yukarı" hidden><svg viewBox="0 0 24 24"><path d="M12 2.5l4.2 9.5H7.8z" fill="#ff4d4d"/><path d="M12 21.5l-4.2-9.5h8.4z" fill="#dfe7f3"/><circle cx="12" cy="12" r="1.6" fill="#0b1220"/></svg></button><div id="navFab"><button id="fKatman" aria-label="Harita katmanı"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button><button id="fOrtala" aria-label="Konvoya ortala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button><button id="fBildir" aria-label="Yolda bildir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5" stroke-linecap="round"/></svg></button></div><div id="gpsSerit"><div><small>ANLIK KONUM · GPS</small><span id="gpsYer">Konum alınıyor…</span></div></div><div id="navHiz"><b id="nhV">0</b><small>KM/SA</small></div><div id="navEta"><div><span class="yesil"><b id="neVar">--.--</b><small>VARIŞ</small></span><span><b id="neKm">–</b><small>KALAN</small></span><span><b id="neSure">–</b><small>SÜRE</small></span></div></div><div class="altlik" id="altlik"><button data-a="uydu">Uydu</button><button data-a="harita">Harita</button><button data-a="gece">Gece</button><button data-a="oto" title="Gün ışığına göre otomatik">Oto</button></div><div class="ufuk"></div><button id="bOrtala" class="ortala" hidden><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2l7 18-7-4-7 4z" fill="currentColor"/></svg><span>Otobüse dön</span></button></div>
   <div id="panel"><div id="durSerit" hidden></div><div id="hizTab" class="hizTab" hidden style="display:none!important"></div>
     <div class="tutamak" id="tutamak" aria-label="Paneli büyüt/küçült"><i></i></div><div id="arsivKart"><button id="akX" aria-label="Kapat">✕</button><h3 id="akBas">🎖️ İntikal tamamlandı</h3><button id="akOzetAc" class="akOzetAc" hidden></button><p id="arsivAlt">Rota Planlar'a kaydedildi. Ana ekran anlık konumunuzu gösteriyor.</p><div class="akOz" id="akOz" hidden></div><div class="ak"><button class="ana akKartB" id="akKart">🎖️ İntikal kartını paylaş</button><button class="ana" id="akHizli">⚡ Hızlı konvoy oluştur</button><button id="akYeni">🚛 İzinli intikal</button><button id="akPlan">🗺️ Planlar</button><button id="akDonus">↩️ Dönüşü aç</button><button id="akRapor">📄 İntikal raporu</button><button id="akEski">🗺 Son rotayı göster</button></div></div>
     <div class="status"><div id="gps" class="dot"></div>
@@ -2381,7 +2402,7 @@ if(LINKLE&&!BAGIMSIZ&&/iPhone|iPad/.test(navigator.userAgent)){
 }
 
 // ---- Harita ----
-const map=L.map('map',{zoomControl:false,preferCanvas:true,zoomSnap:0.5,inertia:true,tap:false}).setView([38.5,36],6);
+const map=L.map('map',{zoomControl:false,preferCanvas:true,zoomSnap:0.5,inertia:true,tap:false,minZoom:2,maxZoom:19}).setView([38.5,36],6);
 let elle=0;map.on('dragstart zoomstart',e=>{if(e.originalEvent||e.type==='dragstart')elle=Date.now()});
 map.on('dragstart',()=>{follow=false;try{$('bFollow').lastChild.textContent='Otobüsü takip: Kapalı'}catch(e){}$('bOrtala').hidden=false});
 try{map.dragging.enable();map.touchZoom.enable()}catch(e){}
@@ -2392,28 +2413,120 @@ const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/';
 const ALTLIK={
   uydu:[ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',ESRI+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],
   gece:[ESRI+'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',ESRI+'Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}']};
-/* ===== Harita v2 (v219) =====
-   · Önizleme: iki kademe yukarının karoları 4 kat büyütülüp en alta serilir (ekran başına 1–4 karo, çoğu önbellekte) → harita hiç boş kalmaz, ayrıntı üstüne biner.
-   · Keskin uydu: yüksek çözünürlüklü ekranda yakın planda (yakınlaştırma 13+) bir kademe derin görüntü yarı boyutta çizilir → iki kat net. Bağlantı yavaşsa kendiliğinden kapanır.
-   · Yedek: bir kaynak açılmazsa sıradaki kaynağa kendiliğinden geçilir.
-   · CARTO (net yol/gece haritası, retina): Eylül 2026'dan beri ücretsiz anahtar ister; anahtar yazılmadıkça kullanılmaz (anahtarsız karolara damga basılıyor). */
-const CARTO_ANAHTAR='';
+/* ===== Harita v3 (v220) =====
+   · Yol haritası ve gece haritası ÇİZİMLE oluşur (vektör: MapLibre GL + OpenFreeMap): her yakınlıkta net, yazılar ekran çözünürlüğünde,
+     karolar küçük olduğu için hızlı; anahtar ya da üyelik gerekmez. Leaflet haritasının altında durur ve her karede ona eşlenir;
+     güzergah, işaretler ve dokunma Leaflet'te kalır.
+   · WebGL yoksa, kütüphane inmezse ya da çevrimdışıyken karo eksikse kendiliğinden karo (görüntü) haritasına dönülür; bağlantı gelince geri alınır.
+   · Uydu: karo görüntüsü. Önizleme (iki kademe yukarının karoları) + yüksek çözünürlüklü ekranda keskin görüntü (v219). */
 const RETINA=(window.devicePixelRatio||1)>=1.5;
+const VK_ATF='<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+/* CARTO: çizim harita açılamadığında (ve internet varken) gösterilen NET karo haritası (yüksek çözünürlüklü). İstemci anahtarıdır: karo adresinde açık gider.
+   CARTO karoları servis çalışanı önbelleğine alınmaz ve çevrimdışı indirilmez; çevrimdışı yedek Esri karolarıdır. */
+const CARTO_ANAHTAR='cb1_5ro2_1_7e7aaa336f0ef6285a3c42c0';
 const cartoU=st=>'https://basemaps.cartocdn.com/'+st+'/{z}/{x}/{y}'+(RETINA?'@2x':'')+'.png?key='+CARTO_ANAHTAR;
 const STIL={
+  haritaC:{K:[cartoU('rastertiles/voyager')],koyu:false,zemin:'#f2efe9',atf:'© OpenStreetMap © CARTO',maxN:18,yedek:'haritaE'},
+  geceC:{K:[cartoU('dark_all')],koyu:true,zemin:'#0e1012',atf:'© OpenStreetMap © CARTO',maxN:18,yedek:'geceE'},
   haritaE:{K:[KAYNAK[0].u],koyu:false,zemin:'#e9e6df',atf:'© Esri',maxN:18,yedek:'haritaO'},
   haritaO:{K:[KAYNAK[1].u],koyu:false,zemin:'#f2efe9',atf:'© OpenStreetMap',maxN:19},
   geceE:{K:ALTLIK.gece,koyu:true,zemin:'#1c1f22',atf:'© Esri',maxN:16},
-  uydu:{K:ALTLIK.uydu,koyu:true,zemin:'#18211c',atf:'© Esri',maxN:18,keskin:true}};
-STIL.harita=CARTO_ANAHTAR?{K:[cartoU('rastertiles/voyager')],koyu:false,zemin:'#f2efe9',atf:'© OpenStreetMap © CARTO',maxN:18,yedek:'haritaE'}:STIL.haritaE;
-STIL.gece=CARTO_ANAHTAR?{K:[cartoU('dark_all')],koyu:true,zemin:'#0e1012',atf:'© OpenStreetMap © CARTO',maxN:18,yedek:'geceE'}:STIL.geceE;
-const HRT={ad:'',anah:'',yedek:{},hata:0,tamam:0,keskinYok:false,yukT:0,yavas:0};
+  uydu:{K:ALTLIK.uydu,koyu:true,zemin:'#18211c',atf:'© Esri',maxN:18,keskin:true},
+  /* vektör stiller: K = çevrimdışı indirmede ve yedekte kullanılan karo kaynağı */
+  harita:{vk:'gunduz',K:[KAYNAK[0].u],koyu:false,zemin:'#f3f1ec',atf:VK_ATF,yedek:'haritaE',net:'haritaC'},
+  gece:{vk:'gece',K:ALTLIK.gece,koyu:true,zemin:'#1d232b',atf:VK_ATF,yedek:'geceE',net:'geceC'}};
+const HRT={ad:'',anah:'',yedek:{},hata:0,tamam:0,keskinYok:false,yukT:0,yavas:0,atf:'',netNo:0,netYokT:0};
 try{if(sessionStorage.getItem('it_keskinYok')||(navigator.connection&&navigator.connection.saveData))HRT.keskinYok=true}catch(_){}
 let altKat=[],ilkKat=null;
 let ALTG='uydu';
-function stilEtkin(ad){const k=HRT.yedek[ad]||ad;return STIL[k]?k:'uydu'}
+/* ---- Vektör harita motoru ---- */
+const VKS=1;   /* stil dosyalarının sürümü: gunduz.json / gece.json değişince artırılır */
+const VK={m:null,p:null,stil:'',istek:'',acik:false,hazir:false,hata:0,tamam:0,yok:false,dst:null,anim:0,kayip:0};
+const DON={aci:0,p:{x:0,y:0},kap:null};   /* harita dönüklüğü (navigasyon görünümü): açı (derece, saat yönü pusula), dönme merkezi (ekran px) */
+function donVek(x,y){if(!DON.aci)return [x,y];const a=-DON.aci*Math.PI/180,c=Math.cos(a),n=Math.sin(a);return [x*c-y*n,x*n+y*c]}          /* kapsayıcı yön → ekran yön */
+function donTersVek(x,y){if(!DON.aci)return [x,y];const a=DON.aci*Math.PI/180,c=Math.cos(a),n=Math.sin(a);return [x*c-y*n,x*n+y*c]}       /* ekran yön → kapsayıcı yön */
+function vkVarMi(){if(VK.yok)return false;if(VK.dst!=null)return VK.dst;let ok=false;
+  try{const c=document.createElement('canvas'),g=c.getContext('webgl2')||c.getContext('webgl');ok=!!g;try{const e=g&&g.getExtension('WEBGL_lose_context');if(e)e.loseContext()}catch(_){}}catch(_){}
+  VK.dst=ok;return ok}
+function vkYukle(){if(VK.p)return VK.p;
+  VK.p=new Promise((coz,red)=>{if(window.maplibregl)return coz();const el=document.createElement('script');el.src='harita/maplibre-gl.js?v=573';el.async=true;
+    el.onload=()=>window.maplibregl?coz():red(new Error('ml'));el.onerror=()=>red(new Error('ml'));document.head.appendChild(el);setTimeout(()=>red(new Error('ml-sure')),25000)});
+  VK.p.catch(()=>{VK.p=null});return VK.p}
+const vkStilU=ad=>'harita/'+ad+'.json?v='+VKS;
+function vkAc(ad){VK.istek=ad;VK.acik=true;$('mapw').classList.add('vk');
+  /* bekçi: 12 saniyede tek karo bile gelmediyse (kaynak yanıt vermiyor) karo haritasına dönülür */
+  clearTimeout(VK.bek);VK.bek=setTimeout(()=>{try{if(VK.acik&&!VK.tamam&&!(VK.m&&VK.m.loaded())){VK.bozuk=true;vkVazgec(false,true)}}catch(_){}},12000);
+  vkYukle().then(()=>{if(VK.istek!==ad||!VK.acik)return;
+    if(VK.m&&VK.bozuk){try{VK.m.remove()}catch(_){}VK.m=null;try{$('gl').innerHTML=''}catch(_){}}VK.bozuk=false;
+    if(!VK.m)vkOlustur(ad);
+    else{if(VK.stil!==ad){VK.stil=ad;VK.hata=0;VK.tamam=0;VK.m.setStyle(vkStilU(ad),{diff:true});VK.adK='';VK.adD=0;VK.adT=setTimeout(vkAdlar,80)}try{VK.m.resize()}catch(_){}}
+    vkEsle()}).catch(()=>vkVazgec(false))}
+/* Kontrol noktalarının adları (Cizre, Nusaybin…) zaten işaretin yanında yazıyor: haritanın aynı addaki yerleşim yazısı gizlenir, üst üste iki ad çıkmaz */
+const VK_YER=['label_city','label_city_capital','label_town','label_village','label_other'];
+function vkAdlar(){const m=VK.m;if(!m)return;clearTimeout(VK.adT);
+  /* stil yüklenmesi sürüyorsa biraz sonra yeniden denenir (en çok 10 sn) */
+  if(!m.isStyleLoaded()){VK.adD=(VK.adD||0)+1;if(VK.adD<40)VK.adT=setTimeout(vkAdlar,250);return}VK.adD=0;
+  try{const A=[];try{ORD.forEach((pi,k)=>{const a=String(ad(k)||'').trim();if(a&&!A.includes(a))A.push(a)})}catch(_){}
+    const anah=VK.stil+'|'+A.join('|');if(anah===VK.adK)return;VK.adK=anah;if(!VK.suz){VK.suz={};VK_YER.forEach(id=>{try{if(m.getLayer(id))VK.suz[id]=m.getFilter(id)||true}catch(_){}})}
+    VK_YER.forEach(id=>{const f=VK.suz[id];if(!f)return;const yok=['!',['in',['coalesce',['get','name:tr'],['get','name:latin'],['get','name']],['literal',A]]];
+      try{m.setFilter(id,A.length?(f===true?yok:['all',f,yok]):(f===true?null:f))}catch(_){}})}catch(_){}}
+function vkKapat(){VK.istek='';VK.acik=false;clearTimeout(VK.bek);try{$('mapw').classList.remove('vk')}catch(_){}}
+/* vektör harita kullanılamıyor: karo haritasına dön (kalici: bu cihazda WebGL yok / bağlam açılmıyor) */
+function vkVazgec(kalici,iz,baglanti){try{if(kalici)VK.yok=true;clearTimeout(VK.bek);if(baglanti)HRT.netYokT=Date.now();
+  /* bağlantı varken açılamadıysa (kaynak engelli/kapalı) 20 dakika boyunca her açılışta yeniden denenip bekletilmez */
+  if(iz&&navigator.onLine!==false)try{store.set('it_vkSorun',Date.now())}catch(_){}
+  const S=STIL[HRT.anah];if(S&&S.vk&&S.yedek){HRT.yedek[HRT.ad]=S.yedek;stilKur(HRT.ad)}}catch(_){}}
+/* karo haritasına dönme koşulu: çevrimdışıyken 2 karo hatası, hiç karo gelmeden 4 hata, ya da art arda 3 hata (çekim kesildi) */
+function vkYedekBak(){try{const cd=navigator.onLine===false;if((cd&&VK.hata>=2)||(VK.hata>=4&&VK.tamam<2)||VK.hataS>=3)vkVazgec(false,VK.tamam<2,cd||VK.tamam>=2)}catch(_){}}
+/* karolar 10 saniyedir bekliyorsa (çekim çok zayıf) karo haritasına dönülür: çevrimdışı indirilen harita hemen görünür */
+setInterval(()=>{try{const m=VK.m;if(!m||!VK.acik||document.hidden||!VK.hazir){VK.bekT=0;return}
+  if(!m.areTilesLoaded()){if(!VK.bekT)VK.bekT=Date.now();else if(Date.now()-VK.bekT>10000){VK.bekT=0;vkVazgec(false,false,true)}}
+  else{VK.bekT=0;if(VK.yokA&&Date.now()-(VK.acT||0)>120000)VK.yokA=0}}catch(_){}},2000);
+/* karo haritasına düşüldüyse vektör kaynağı aralıklı yoklanır (1, 2, 4 … en çok 10 dakikada bir); yanıt verince vektör haritaya dönülür */
+function vkYokla(yeniden){if(VK.yokT&&!yeniden)return;clearTimeout(VK.yokT);const bek=VK.yokA=yeniden?Math.min(600000,(VK.yokA||30000)*2):(VK.yokA||60000);
+  VK.yokT=setTimeout(async()=>{VK.yokT=0;try{const S=STIL[HRT.ad];if(!S||!S.vk||VK.acik)return;if(navigator.onLine===false||document.hidden){VK.yokA=Math.max(30000,VK.yokA/2);vkYokla(true);return}
+    const ac=new AbortController(),t=setTimeout(()=>ac.abort(),5000);const r=await fetch('https://tiles.openfreemap.org/planet?yokla='+Date.now(),{signal:ac.signal,cache:'no-store'});clearTimeout(t);
+    const j=r.ok?await r.json():null;if(j&&Array.isArray(j.tiles)&&j.tiles.length){try{store.set('it_vkSorun',0)}catch(_){}HRT.yedek={};stilKur(HRT.ad)}else vkYokla(true)}catch(_){vkYokla(true)}},bek)}
+function vkOlustur(ad){let m=null;const c=map.getCenter();
+  try{m=new maplibregl.Map({container:'gl',style:vkStilU(ad),center:[c.lng,c.lat],zoom:Math.max(0,map.getZoom()-1),bearing:DON.aci||0,interactive:false,attributionControl:false,
+      fadeDuration:150,trackResize:false,refreshExpiredTiles:false,validateStyle:false,maxZoom:22,pixelRatio:Math.min(window.devicePixelRatio||1,3)})}
+  catch(e){vkVazgec(true);return}
+  VK.m=m;VK.stil=ad;VK.hata=0;VK.tamam=0;VK.hazir=false;VK.suz=null;VK.adK='';
+  m.on('error',e=>{try{const u=String(e&&e.error&&e.error.url||'');
+    if(e&&e.tile){VK.hata++;VK.hataS=(VK.hataS||0)+1;vkYedekBak();return}
+    if(/\/planet(\?|$)/.test(u)||/harita\/[a-z]+\.json/.test(u)||(e&&e.sourceId&&!VK.tamam)){VK.bozuk=true;vkVazgec(false,true);return}   /* stil ya da karo adresi alınamadı: harita hiç çizilemez */
+    if(/\/fonts\//.test(u)){VK.hata++;vkYedekBak()}}catch(_){}});
+  m.on('data',e=>{try{if(e.dataType==='source'&&e.tile){VK.tamam++;VK.hataS=0}}catch(_){}});
+  m.on('dataloading',e=>{try{if(e.dataType==='source'&&e.tile&&!window.__kY)window.__kY=Date.now()}catch(_){}});
+  m.on('idle',()=>{window.__kY=0;VK.hazir=true});
+  m.once('load',()=>{VK.hazir=true;vkEsle();VK.adK='';vkAdlar()});
+  m.on('webglcontextlost',()=>{VK.kayip=Date.now();setTimeout(()=>{try{if(VK.kayip&&VK.m===m&&Date.now()-VK.kayip>3500)vkYeniden()}catch(_){}},4000)});m.on('webglcontextrestored',()=>{VK.kayip=0;vkEsle()})}
+function vkYeniden(){try{if(VK.m)VK.m.remove()}catch(_){}VK.m=null;VK.kayip=0;try{$('gl').innerHTML=''}catch(_){}if(VK.acik)vkAc(VK.istek||VK.stil)}
+/* GL haritasını Leaflet görünümüne eşle: aynı karede çizilir (işaretlerle harita arasında kayma olmaz) */
+function vkEsle(){const m=VK.m;if(!m||!VK.acik)return;
+  try{if(VK.anim){if(map._animatingZoom)return;VK.anim=0;const el=m.getCanvas();el.style.transition='none';el.style.transform=''}
+    else if(map._animatingZoom)return;
+    let c;if(DON.aci){const sz=map.getSize(),P=DON.p,v=donTersVek(sz.x/2-P.x,sz.y/2-P.y);c=map.containerPointToLatLng([P.x+v[0],P.y+v[1]])}else c=map.getCenter();
+    m.jumpTo({center:[c.lng,c.lat],zoom:map.getZoom()-1,bearing:DON.aci||0});m.redraw()}catch(_){}}
+/* Leaflet'in yakınlaştırma animasyonu (250 ms): GL tuvali aynı dönüşümle birlikte yürür, bitince yeni yakınlıkta çizilir */
+function vkZoomAnim(e){const m=VK.m;if(!m||!VK.acik)return;
+  try{const s=map.getZoomScale(e.zoom),sz=map.getSize(),t=map.project(map.getCenter(),e.zoom).subtract(map.project(e.center,e.zoom));
+    const bx=(1-s)*sz.x/2+t.x,by=(1-s)*sz.y/2+t.y;let Tx=bx,Ty=by;
+    if(DON.aci){const P=DON.p,r=donVek((s-1)*P.x+bx,(s-1)*P.y+by);Tx=(1-s)*P.x+r[0];Ty=(1-s)*P.y+r[1]}
+    const el=m.getCanvas();VK.anim=1;el.style.transition='transform .25s cubic-bezier(0,0,.25,1)';el.style.transform='translate3d('+Tx.toFixed(2)+'px,'+Ty.toFixed(2)+'px,0) scale('+s+')'}catch(_){}}
+map.on('zoomanim',vkZoomAnim);map.on('move zoom viewreset zoomend',vkEsle);
+map.on('resize',()=>{try{if(VK.m&&VK.acik){VK.m.resize();vkEsle()}}catch(_){}});
+/* uygulama öne gelince: WebGL bağlamı kaybolduysa harita yeniden kurulur */
+document.addEventListener('visibilitychange',()=>{try{if(document.hidden||!VK.m)return;let kayip=false;try{kayip=VK.m.painter.context.gl.isContextLost()}catch(_){}
+  if(kayip)vkYeniden();else if(VK.acik){VK.m.resize();vkEsle()}}catch(_){}});
+function vkSorunlu(){try{return Date.now()-(store.get('it_vkSorun')||0)<20*60000}catch(_){return false}}
+function stilEtkin(ad){let k=HRT.yedek[ad]||ad;if(STIL[k]&&STIL[k].vk&&(!vkVarMi()||vkSorunlu()))k=STIL[k].yedek;return STIL[k]?k:'uydu'}
 function stilKur(ad){const anah=stilEtkin(ad),S=STIL[anah];
   altKat.forEach(l=>{try{map.removeLayer(l)}catch(_){}});altKat=[];HRT.ad=ad;HRT.anah=anah;HRT.hata=0;HRT.tamam=0;
+  try{const ac=map.attributionControl;if(ac){if(HRT.atf)ac.removeAttribution(HRT.atf);HRT.atf=S.vk?S.atf:'';if(HRT.atf)ac.addAttribution(HRT.atf)}}catch(_){}
+  try{$('mapw').style.setProperty('--gz',S.zemin)}catch(_){}
+  if(S.vk){const k=map.getContainer();k.classList.toggle('koyu',!!S.koyu);k.style.setProperty('--hz','transparent');ALTG=ad;clearTimeout(VK.yokT);VK.yokT=0;VK.acT=Date.now();vkAc(S.vk);return}
+  vkKapat();try{if(STIL[ad]&&STIL[ad].vk){if(vkVarMi())vkYokla();if(anah===STIL[ad].yedek)netDene(ad)}else{clearTimeout(VK.yokT);VK.yokT=0}}catch(_){}
   const ort={updateWhenIdle:false,updateWhenZooming:false,keepBuffer:2,maxZoom:19};
   try{altKat.push(L.tileLayer(S.K[0],Object.assign({},ort,{tileSize:1024,zoomOffset:-2,minZoom:2,keepBuffer:1,zIndex:1,className:'krOn'})).addTo(map))}catch(_){}
   S.K.forEach((u,i)=>{const o=Object.assign({},ort,{maxNativeZoom:S.maxN,zIndex:i?4+i:2,attribution:i?'':S.atf}),l=L.tileLayer(u,o);
@@ -2424,12 +2537,18 @@ function stilKur(ad){const anah=stilEtkin(ad),S=STIL[anah];
       k.on('loading',()=>{k._yukT=Date.now()}).on('load',()=>{keskinOlc(Date.now()-(k._yukT||Date.now()))});altKat.push(k.addTo(map))}});
   const k=map.getContainer();k.classList.toggle('koyu',!!S.koyu);k.style.setProperty('--hz',S.zemin);ALTG=ad}
 /* kaynak hiç açılmıyorsa (4 hata, 2'den az başarı) sıradaki kaynağa geçilir; internet geri gelince asıl kaynak yeniden denenir */
-function stilYedek(){try{const S=STIL[HRT.anah];if(!S||!S.yedek||!STIL[S.yedek]||HRT.hata<4||HRT.tamam>=2)return;HRT.yedek[HRT.ad]=S.yedek;stilKur(HRT.ad)}catch(_){}}
-addEventListener('online',()=>{try{if(Object.keys(HRT.yedek).length){HRT.yedek={};stilKur(HRT.ad)}}catch(_){}});
+function stilYedek(){try{const S=STIL[HRT.anah];if(!S||!S.yedek||!STIL[S.yedek]||HRT.hata<4||HRT.tamam>=2)return;if(STIL[HRT.ad]&&STIL[HRT.ad].net===HRT.anah)HRT.netYokT=Date.now();HRT.yedek[HRT.ad]=S.yedek;stilKur(HRT.ad)}catch(_){}}
+/* çizim harita yerine karo haritası gösteriliyorsa ve internet varsa: bulanık yedek yerine CARTO'nun net haritasına geçilir.
+   Önce tek karoyla yoklanır (3,5 sn); CARTO sonradan açılmazsa 10 dakika yeniden denenmez. */
+function netDene(ad){try{const S=STIL[ad];if(!CARTO_ANAHTAR||!S||!S.net||!STIL[S.net]||navigator.onLine===false||Date.now()-(HRT.netYokT||0)<600000)return;const n=++HRT.netNo;
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),3500);
+  fetch(STIL[S.net].K[0].replace('{z}','5').replace('{x}','19').replace('{y}','12'),{signal:ac.signal,mode:'cors',cache:'no-store'}).then(r=>{clearTimeout(t);
+    if(r.ok&&n===HRT.netNo&&HRT.ad===ad&&HRT.anah===S.yedek&&!VK.acik){HRT.yedek[ad]=S.net;stilKur(ad)}}).catch(()=>{clearTimeout(t)})}catch(_){}}
+addEventListener('online',()=>{try{try{store.set('it_vkSorun',0)}catch(_){}VK.yokA=0;HRT.netYokT=0;if(Object.keys(HRT.yedek).length||(STIL[HRT.ad]&&STIL[HRT.ad].vk&&!VK.acik)){HRT.yedek={};stilKur(HRT.ad)}}catch(_){}});
 /* keskin uydu bir ekranı iki kez üst üste 6 saniyeden uzun sürede dolduruyorsa bağlantı yavaştır: bu oturumda normal görüntüye dönülür */
 function keskinOlc(ms){try{if(ms>6000){if(++HRT.yavas>=2&&!HRT.keskinYok){HRT.keskinYok=true;try{sessionStorage.setItem('it_keskinYok','1')}catch(_){}if(HRT.ad)stilKur(HRT.ad)}}else if(ms<3000)HRT.yavas=0}catch(_){}}
 /* gündüz için seçili harita: kullanıcının elle seçtiği son gündüz haritası (uydu ya da yol haritası) */
-function gunduzStil(){const g=store.get('it_gunduz');return g==='harita'||g==='uydu'?g:(CARTO_ANAHTAR?'harita':'uydu')}
+function gunduzStil(){const g=store.get('it_gunduz');return g==='harita'||g==='uydu'?g:(vkVarMi()?'harita':'uydu')}
 function altlikSec(a){const oto=a==='oto';if(oto)a=gunGeceMi()?'gece':gunduzStil();if(!STIL[a])a='uydu';
   stilKur(a);
   document.querySelectorAll('#altlik button[data-a]').forEach(b=>b.classList.toggle('on',b.dataset.a===(oto?'oto':a)));
@@ -2437,7 +2556,9 @@ function altlikSec(a){const oto=a==='oto';if(oto)a=gunGeceMi()?'gece':gunduzStil
 function gunGeceMi(){try{let ll=null;try{ll=lastFix||(R.length?pointAt(prog):null)}catch(_){}if(!ll){const c=map.getCenter();ll=[c.lat,c.lng]}return gunesAcisi(ll[0],ll[1],Date.now())<-3}catch(_){return false}}
 setInterval(()=>{try{if(store.get('it_altlik')==='oto'){const h=gunGeceMi()?'gece':gunduzStil();if(h!==ALTG){altlikSec('oto');toast(h==='gece'?'🌙 Gün battı · gece haritası':'🌄 Gün doğdu · gündüz haritası')}}}catch(_){}},60000);
 document.querySelectorAll('#altlik button[data-a]').forEach(b=>b.onclick=()=>{store.set('it_altlikElle',Date.now());if(b.dataset.a==='harita'||b.dataset.a==='uydu')store.set('it_gunduz',b.dataset.a);altlikSec(b.dataset.a)});
-altlikSec(store.get('it_altlik')||(CARTO_ANAHTAR?'oto':'uydu'));
+/* v220: çizim harita varsayılan olur (gündüz yol haritası, gece gece haritası). Bir kez geçilir; sonradan uyduyu seçen uyduda kalır. */
+try{if(!store.get('it_vkGoc')){store.set('it_vkGoc',1);if(vkVarMi())store.set('it_altlik','oto')}}catch(_){}
+altlikSec(store.get('it_altlik')||(vkVarMi()?'oto':'uydu'));
 map.on('zoomend',()=>map.getContainer().classList.toggle('uzak',map.getZoom()<9));
 /* Üst üste binen kontrol noktası yazıları ayıklanır (Google Haritalar'daki gibi): önce bulunulan, sıradaki, çıkış ve varış noktası yerleşir;
    sığmayan yazı noktanın soluna alınır, orada da sığmıyorsa gizlenir (noktası haritada kalır, yakınlaştırınca yazısı geri gelir). */
@@ -2466,6 +2587,108 @@ function etiketAyikla(){try{cancelAnimationFrame(etT)}catch(_){}etT=requestAnima
     o.el.classList.add('gizE')})}catch(_){}})}
 map.on('zoomend moveend resize',etiketAyikla);
 L.control.zoom({position:'topright'}).addTo(map);
+try{map.attributionControl.setPrefix(false);map.attributionControl.setPosition('topleft')}catch(_){}
+/* ===== Navigasyon görünümü (v220) =====
+   İntikal takibi açıkken ve harita aracı izlerken: araç ekranın alt bölümünde sabit durur, harita gidiş yönü yukarı gelecek biçimde döner,
+   yakınlık hıza göre ayarlanır ve harita kesintisiz kayar. Pusula düğmesi: kuzey yukarı ↔ gidiş yönü yukarı.
+   Dönme #map kutusunun CSS dönüşümüdür: işaretler ters yöne çevrilir (yazılar dik kalır); vektör harita kendi dönüşünü yapar (yazıları dik çizer).
+   Dönük haritada dokunma, kaydırma ve yakınlaştırma doğru çalışsın diye Leaflet'in ekran→harita hesabı düzeltilir. */
+(()=>{const P_=L.Marker.prototype,sp=P_._setPos;
+  P_._setPos=function(pos){sp.call(this,pos);try{const ic=this._icon;if(!ic||this._map!==map||this.options.donYok)return;
+    if(!ic._donK){ic._donK=1;const st=ic.style;st.transformOrigin=(-(parseFloat(st.marginLeft)||0))+'px '+(-(parseFloat(st.marginTop)||0))+'px'}
+    const tr=ic.style.transform;if(tr&&tr.indexOf('rotate(')<0)ic.style.transform=tr+' rotate(var(--don,0deg))'}catch(_){}};
+  const ts=L.Tooltip.prototype._setPosition;
+  L.Tooltip.prototype._setPosition=function(pos){ts.call(this,pos);try{if(this._map!==map)return;const c=this._container,p=L.DomUtil.getPosition(c);let ml=0,mt=0;if(DON.aci){const cs=getComputedStyle(c);ml=parseFloat(cs.marginLeft)||0;mt=parseFloat(cs.marginTop)||0}
+    c.style.transformOrigin=(pos.x-p.x-ml)+'px '+(pos.y-p.y-mt)+'px';const tr=c.style.transform;if(tr&&tr.indexOf('rotate(')<0)c.style.transform=tr+' rotate(var(--don,0deg))'}catch(_){}};
+  const pu=L.Popup.prototype._updatePosition,pa=L.Popup.prototype._animateZoom;
+  L.Popup.prototype._updatePosition=function(){pu.call(this);try{if(this._map!==map||!this._zoomAnimated)return;const c=this._container,o=L.point(this.options.offset);if(c._donM==null)c._donM=parseFloat(getComputedStyle(c).marginBottom)||0;c.style.transformOrigin='calc(50% - '+o.x+'px) calc(100% + '+(c._donM-o.y)+'px)';const tr=c.style.transform;if(tr&&tr.indexOf('rotate(')<0)c.style.transform=tr+' rotate(var(--don,0deg))'}catch(_){}};
+  L.Popup.prototype._animateZoom=function(e){pa.call(this,e);try{if(this._map===map){const c=this._container,tr=c.style.transform;if(tr&&tr.indexOf('rotate(')<0)c.style.transform=tr+' rotate(var(--don,0deg))'}}catch(_){}};
+  /* dönükken ekranın köşeleri de dolsun: çizim tuvali ve karo katmanları dönme merkezinin çevresindeki kareyi kaplar */
+  const ru=L.Renderer.prototype._update;
+  L.Renderer.prototype._update=function(){ru.call(this);try{const k=DON.kap;if(k&&this._map===map){const min=map.containerPointToLayerPoint([k.x0,k.y0]).round();this._bounds=new L.Bounds(min,min.add([k.x1-k.x0,k.y1-k.y0]).round())}}catch(_){}};
+  const tb=L.GridLayer.prototype._getTiledPixelBounds;
+  L.GridLayer.prototype._getTiledPixelBounds=function(c){const b=tb.call(this,c);try{const k=DON.kap;if(k&&this._map===map&&!this.options.keskin){const m=this._map,z=m._animatingZoom?Math.max(m._animateToZoom,m.getZoom()):m.getZoom(),q=m.getZoomScale(z,this._tileZoom),sz=m.getSize();
+    b.min.x+=k.x0/q;b.min.y+=k.y0/q;b.max.x+=(k.x1-sz.x)/q;b.max.y+=(k.y1-sz.y)/q}}catch(_){}return b};
+  /* ekran noktası → harita kutusu noktası (dönüklük geri alınır) */
+  const me=map.mouseEventToContainerPoint;
+  map.mouseEventToContainerPoint=function(e){if(!DON.aci)return me.call(this,e);const r=$('mapw').getBoundingClientRect(),v=donTersVek(e.clientX-r.left-DON.p.x,e.clientY-r.top-DON.p.y);return L.point(DON.p.x+v[0],DON.p.y+v[1])};
+  try{map.dragging._draggable.on('predrag',function(e){if(!DON.aci)return;const o=e&&e.originalEvent,f=o&&(o.touches&&o.touches.length===1?o.touches[0]:o);if(!f||f.clientX==null||!this._startPoint)return;
+    const v=donTersVek(f.clientX-this._startPoint.x,f.clientY-this._startPoint.y);this._newPos=this._startPos.add(L.point(v[0],v[1]))})}catch(_){}
+})();
+const NV={acik:false,yon:store.get('it_yonYukari')!==0,dokun:0,dokunT:0,dondur:false,P:null,d:null,ll:null,gpsYon:null,sonFix:null,sonFixLL:null,sonKare:0,sonME:0,kay:0,zElleT:0,zT:0,zAday:null,zAdayT:0,af:0,capa:null,capaT:0,gecis:0,pusK:''};
+const aciFark=(a,b)=>((b-a+540)%360)-180;
+function navKosul(){try{return watchId!=null&&follow&&!CS.izle&&!document.hidden&&R.length>1&&(prog>0||!!lastFix)&&document.body.classList.contains('nav')&&!document.body.classList.contains('arsiv')&&!document.body.classList.contains('gpsMod')}catch(_){return false}}
+/* aracın ekranda durduğu yer: görünen harita alanının (üst bant ile alt panel arası) alt bölümü; kuzey yukarıyken ortası */
+function navCapa(){const an=performance.now();if(NV.capa&&an-NV.capaT<300)return NV.capa;NV.capaT=an;const NP=navPad(),sz=map.getSize(),h=Math.max(120,sz.y-NP.ust-NP.alt);
+  return NV.capa={x:Math.round(sz.x/2),y:Math.round(NP.ust+h*(NV.yon?0.6:0.5))}}
+function navYakinlik(){const kh=(speed||0)*3.6,f=v=>v<8?17:v<30?16.5:v<60?16:v<90?15.5:15,a=f(kh-3),b=f(kh+3);if(a===b||NV.zHedef==null)NV.zHedef=f(kh);return NV.zHedef}
+/* gösterilen konum: güzergah üzerindeyken güzergaha oturtulur ve iki GPS arası hızla ilerletilir (kesintisiz kayma); dışındayken GPS yumuşatılır */
+function navKonum(dt){const an=Date.now();
+  if(!offRoute&&R.length>1){let h=prog;const yas=(an-(lastFixT||0))/1000;if(speed>2&&yas>=0&&yas<12&&!yolMola())h=Math.min(prog+speed*yas,prog+250);h=Math.max(0,Math.min(h,CUM[CUM.length-1]));
+    if(NV.d==null||Math.abs(h-NV.d)>400)NV.d=h;else if(!(speed>1.5)&&Math.abs(h-NV.d)<12){}   /* dururken birkaç metrelik GPS oynaması haritayı kıpırdatmaz */
+    else NV.d+=(h-NV.d)*(1-Math.exp(-dt/0.45));NV.ll=pointAt(NV.d);return NV.ll}
+  NV.d=null;const ll=lastFix||pointAt(prog);if(!NV.ll||hav(NV.ll,ll)>400)NV.ll=ll.slice();else if(!(speed>1.5)&&hav(NV.ll,ll)<10){}else{const k=1-Math.exp(-dt/0.6);NV.ll=[NV.ll[0]+(ll[0]-NV.ll[0])*k,NV.ll[1]+(ll[1]-NV.ll[1])*k]}return NV.ll}
+/* gidiş yönü: güzergah üzerindeyken güzergahın o noktadaki yönü (15 m geri – 60 m ileri), dışındayken son GPS konumlarının yönü */
+function navYon(){try{if(!offRoute&&NV.d!=null){const top=CUM[CUM.length-1],a=pointAt(Math.max(0,NV.d-15)),b=pointAt(Math.min(top,NV.d+60)),y=(b[0]-a[0]),x=(b[1]-a[1])*Math.cos(a[0]*Math.PI/180);if(x||y)return (Math.atan2(x,y)*180/Math.PI+360)%360}}catch(_){}return NV.gpsYon}
+function donKapsam(P){const sz=map.getSize(),r=Math.ceil(Math.max(Math.hypot(P.x,P.y),Math.hypot(sz.x-P.x,P.y),Math.hypot(P.x,sz.y-P.y),Math.hypot(sz.x-P.x,sz.y-P.y)))+70;return {x0:Math.min(0,P.x-r),y0:Math.min(0,P.y-r),x1:Math.max(sz.x,P.x+r),y1:Math.max(sz.y,P.y+r)}}
+function donUygula(aci,P){const k=map.getContainer(),cc=map._controlContainer,once=DON.aci;aci=((aci%360)+360)%360;if(aci<0.04||aci>359.96)aci=0;DON.aci=aci;DON.p={x:P.x,y:P.y};
+  if(aci){const o=P.x+'px '+P.y+'px';k.style.transformOrigin=o;k.style.transform='rotate('+(-aci).toFixed(3)+'deg)';k.style.setProperty('--don',aci.toFixed(3)+'deg');
+    if(cc){cc.style.transformOrigin=o;cc.style.transform='rotate('+aci.toFixed(3)+'deg)'}
+    DON.kap=donKapsam(P);if(!once){$('mapw').classList.add('don');try{map.fire('moveend')}catch(_){}}}
+  else if(once){k.style.transform='';k.style.removeProperty('--don');if(cc)cc.style.transform='';DON.kap=null;$('mapw').classList.remove('don');try{map.fire('moveend')}catch(_){}}
+  navPusula()}
+function navPusula(){try{const b=$('fPusula');if(!b)return;const gor=NV.acik||!!DON.aci,a=gor?(DON.aci||0).toFixed(1):'';const anah=(gor?1:0)+'|'+a+'|'+(NV.yon?1:0);if(anah===NV.pusK)return;NV.pusK=anah;
+  b.hidden=!gor;b.classList.toggle('kuzey',!DON.aci);const sv=b.firstElementChild;if(sv)sv.style.transform='rotate('+(-(DON.aci||0)).toFixed(1)+'deg)'}catch(_){}}
+function navBasla(){NV.acik=true;NV.P=Object.assign({},navCapa());NV.d=null;NV.ll=null;NV.zAday=null;NV.zT=0;NV.dondur=false;NV.kay=0;document.body.classList.add('navG');
+  /* uzak görünümden başlanıyorsa sokak yakınlığına uçulur */
+  try{const ll=navKonum(0),z=map.getZoom(),h=navYakinlik();if(z<13.5){const sz=map.getSize(),c=map.unproject(map.project(L.latLng(ll),h).add([sz.x/2-NV.P.x,sz.y/2-NV.P.y]),h);NV.gecis=Date.now()+1500;NV.zT=performance.now()+9000;map.flyTo(c,h,{duration:1.2})}}catch(_){}}
+function navBitir(){NV.acik=false;document.body.classList.remove('navG');try{if(NV.ll)BA.cur=NV.ll.slice()}catch(_){}}
+function navKare(){NV.af=0;const simdi=performance.now(),dt=Math.max(0.001,Math.min(0.25,(simdi-(NV.sonKare||simdi))/1000));NV.sonKare=simdi;let surdur=false;
+  try{const kosul=navKosul();if(kosul&&!NV.acik)navBasla();else if(!kosul&&NV.acik)navBitir();
+    const mesgul=NV.dokun>0||map._animatingZoom||Date.now()<NV.gecis;
+    /* GPS'ten gidiş yönü (güzergah dışındayken kullanılır) */
+    if(lastFix&&lastFix!==NV.sonFix){NV.sonFix=lastFix;if(!NV.sonFixLL)NV.sonFixLL=lastFix.slice();else if(hav(NV.sonFixLL,lastFix)>15){const a=NV.sonFixLL,b=lastFix;NV.gpsYon=(Math.atan2((b[1]-a[1])*Math.cos(a[0]*Math.PI/180),b[0]-a[0])*180/Math.PI+360)%360;NV.sonFixLL=lastFix.slice()}}
+    let ll=null,degisti=false;
+    if(NV.acik){surdur=true;ll=navKonum(dt);
+      const hc=navCapa();if(!NV.P)NV.P=Object.assign({},hc);if(NV.P.x!==hc.x||NV.P.y!==hc.y){const k=1-Math.exp(-dt/0.12);NV.P.x+=(hc.x-NV.P.x)*k;NV.P.y+=(hc.y-NV.P.y)*k;if(Math.abs(hc.x-NV.P.x)<.5&&Math.abs(hc.y-NV.P.y)<.5){NV.P.x=hc.x;NV.P.y=hc.y}}}
+    /* dönme: takipte ve pusula "gidiş yönü"ndeyse yöne; elle kaydırılmışsa olduğu gibi kalır; aksi halde kuzeye */
+    let hedef=null;if(NV.acik&&NV.yon){const y=navYon();hedef=y==null?(DON.aci||0):y}else if(NV.dondur&&!follow)hedef=null;else hedef=0;
+    if(hedef!=null&&!mesgul){const f=aciFark(DON.aci||0,hedef);
+      if(Math.abs(f)>0.05){const enk=150*dt,enaz=Math.min(Math.abs(f),30*dt);let adim=f*(1-Math.exp(-dt/0.3));adim=Math.sign(f)*Math.max(enaz,Math.min(enk,Math.abs(adim)));if(Math.abs(f)<0.3)adim=f;
+        donUygula((DON.aci||0)+adim,NV.acik&&NV.P?{x:Math.round(NV.P.x),y:Math.round(NV.P.y)}:(DON.aci?DON.p:navCapa()));degisti=true;surdur=true}
+      else if(DON.aci&&hedef===0){donUygula(0,DON.p);degisti=true}}
+    if(NV.acik&&ll){
+      const P={x:Math.round(NV.P.x),y:Math.round(NV.P.y)};if(DON.aci&&(DON.p.x!==P.x||DON.p.y!==P.y)){donUygula(DON.aci,P);degisti=true}
+      if(!map.hasLayer(bus))bus.addTo(map);const Lll=L.latLng(ll),lpk=map.latLngToLayerPoint(Lll);
+      try{const ok_=bus._icon&&bus._icon.querySelector('.dn'),ya=NV.yon&&DON.aci?DON.aci:navYon();if(ok_&&ya!=null){const tr='rotate('+ya.toFixed(1)+'deg)';if(ok_.style.transform!==tr)ok_.style.transform=tr}}catch(_){}
+      /* araç işareti kesirli konumla konur (yuvarlanırsa harita kayarken yarım piksel titrer) */
+      try{const ic=bus._icon;if(ic){bus._latlng=Lll;L.DomUtil.setPosition(ic,lpk);bus._zIndex=Math.round(lpk.y)+(bus.options.zIndexOffset||0);bus._resetZIndex()}else bus.setLatLng(Lll)}catch(_){bus.setLatLng(Lll)}
+      if(!mesgul){const pn=map._getMapPanePos(),esik=Math.max(.25,1/(window.devicePixelRatio||1)),kz=v=>Math.round(v/esik)*esik;let dx=lpk.x+pn.x-P.x,dy=lpk.y+pn.y-P.y;const uz=Math.hypot(dx,dy);
+        if(uz>6&&uz<900){const k=Math.min(1,1-Math.exp(-dt/0.16));dx*=k;dy*=k}
+        /* harita aygıt pikseli adımlarıyla kayar: akıcı, ama yazılar ve karolar bulanmaz */
+        dx=kz(pn.x-dx)-pn.x;dy=kz(pn.y-dy)-pn.y;dx=-dx;dy=-dy;
+        if(Math.abs(dx)>=esik*.99||Math.abs(dy)>=esik*.99){map._rawPanBy(L.point(dx,dy));NV.kay+=Math.abs(dx)+Math.abs(dy);map.fire('move');degisti=false}
+        /* yakınlık: hıza göre; elle yakınlaştırıldıysa 30 sn dokunulmaz */
+        if(simdi>NV.zT&&Date.now()-NV.zElleT>30000){const h=navYakinlik(),z=map.getZoom();
+          if(Math.abs(h-z)>=0.5){if(NV.zAday!==h){NV.zAday=h;NV.zAdayT=simdi}else if(simdi-NV.zAdayT>4000){NV.zT=simdi+8000;NV.zAday=null;NV.gecis=Date.now()+320;map.setZoomAround(L.latLng(ll),h,{animate:true})}}else NV.zAday=null}}}
+    if(degisti)vkEsle();
+    /* karo ve çizim katmanları saniyede bir (ya da 140 px kayınca) güncellenir */
+    if(NV.kay>0&&!mesgul&&(simdi-NV.sonME>1200||NV.kay>140)){NV.sonME=simdi;NV.kay=0;map.fire('moveend')}
+    navPusula()}catch(_){}
+  if(surdur)NV.af=requestAnimationFrame(navKare)}
+setInterval(()=>{try{if(!NV.af&&(navKosul()||NV.acik||(DON.aci&&!(NV.dondur&&!follow))))NV.af=requestAnimationFrame(navKare);
+  /* yanlışlıkla kaydırılan harita: araç hareket halindeyse ve 25 sn dokunulmadıysa takibe kendiliğinden döner */
+  if(follow)NV.kapT=0;else if(!NV.kapT)NV.kapT=Date.now();
+  if(!follow&&NV.dondur&&watchId!=null&&!CS.izle&&speed>2.8&&Date.now()-NV.kapT>25000&&Date.now()-NV.dokunT>25000&&!document.querySelector('.ov.open')){const b=$('bOrtala');if(b&&!b.hidden)b.click()}}catch(_){}},400);
+(()=>{const w=$('mapw');const say=e=>{NV.dokun=e.touches?e.touches.length:0;NV.dokunT=Date.now()};
+  w.addEventListener('touchstart',say,{passive:true,capture:true});w.addEventListener('touchend',say,{passive:true,capture:true});w.addEventListener('touchcancel',say,{passive:true,capture:true});
+  w.addEventListener('mousedown',()=>{NV.dokun=1;NV.dokunT=Date.now()},true);w.addEventListener('wheel',()=>{NV.dokunT=Date.now()},{passive:true,capture:true});addEventListener('mouseup',()=>{if(NV.dokun){NV.dokun=0;NV.dokunT=Date.now()}},true);
+  map.on('dragstart',()=>{NV.dondur=true});
+  map.on('zoomstart',()=>{if(NV.dokun>0||Date.now()-NV.dokunT<450)NV.zElleT=Date.now()});
+  /* program eliyle yapılan görünüm değişikliği (tümünü göster, bir araca git…): takipte değilse harita önce kuzeye döner */
+  map.on('movestart',()=>{try{if(NV.dokun>0||Date.now()-NV.dokunT<450)return;NV.dondur=false;if(DON.aci&&!follow){donUygula(0,DON.p);vkEsle()}}catch(_){}});
+  $('fPusula').onclick=()=>{try{if(NV.acik){NV.yon=!NV.yon;store.set('it_yonYukari',NV.yon?1:0);NV.capa=null;toast(NV.yon?'🧭 Gidiş yönü yukarı':'🧭 Kuzey yukarı')}else{NV.dondur=false;toast('🧭 Kuzey yukarı')}
+    if(!NV.af)NV.af=requestAnimationFrame(navKare)}catch(_){}}})();
 /* v219: güzergah Google Haritalar'daki gibi tek, kalın ve düz çizgi: beyaz kenarlı; kalan yol kırmızı, geçilen yol yeşil. Parıltı, noktalı çizgi ve akan çizgi kaldırıldı (haritaya eklenmez). */
 const lyGolge=L.polyline([],{color:'#000',weight:9,opacity:.16,lineJoin:'round',lineCap:'round',interactive:false}).addTo(map);
 const lyCase=L.polyline([],{color:'#fff',weight:7.5,opacity:.95,lineJoin:'round',lineCap:'round',interactive:false}).addTo(map);
@@ -2479,7 +2702,7 @@ const BUSV='<svg class="bv" viewBox="0 0 40 92"><defs><linearGradient id="gv" x1
 const OKV='<svg class="ok" viewBox="0 0 40 44"><defs><filter id="okg" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="#000" flood-opacity=".55"/></filter></defs><g filter="url(#okg)"><path d="M20 2 L37 40 L20 31 L3 40 Z" fill="#fff"/><path d="M20 7 L20 28 L7 35 Z" fill="#ff5a2a"/><path d="M20 7 L33 35 L20 28 Z" fill="#c8321a"/></g></svg>';
 const busHtml=(sol,izle)=>'<div class="bmk">'+(izle?'<div class="halka"></div>':'')+'<div class="isik"></div><div class="dn">'+BUSV+OKV+'</div></div>';
 let busIcon=L.divIcon({className:'',html:busHtml(false,false),iconSize:[0,0]});let busYon='';
-const bus=L.marker([0,0],{icon:busIcon,zIndexOffset:1000});
+const bus=L.marker([0,0],{icon:busIcon,zIndexOffset:1000,donYok:true});
 let pins=[],labels=[];
 
 // ---- Durum ----
@@ -2559,7 +2782,7 @@ function setupYon(){
   loadProg();
   pins.forEach(m=>map.removeLayer(m));
   pins=ORD.map((pi,k)=>{const m=L.marker(pointAt(WPD[k]),{icon:L.divIcon({className:'',html:'',iconSize:[0,0]}),zIndexOffset:400}).addTo(map);m.on('click',()=>manuel(k));return m});
-  map.getContainer().classList.toggle('uzak',map.getZoom()<9);try{dzPinBagla()}catch(e){}
+  map.getContainer().classList.toggle('uzak',map.getZoom()<9);try{dzPinBagla()}catch(e){}try{VK.adK='';vkAdlar()}catch(e){}
   $('yG').classList.toggle('on',yon==='G');$('yD').classList.toggle('on',yon==='D');
   $('sim').max=Math.round(CUM[CUM.length-1]/100);
   const bacak=WPD.slice(1).map((d,i)=>kod(i)+'→'+kod(i+1)+' '+km(d-WPD[i])).join(' · ');
@@ -3190,7 +3413,7 @@ $('bRadarYenile').onclick=()=>{toast('Radar ve ışıklar yenileniyor…');osmGe
 
 // ---- otobüs akıcı hareket + GPS bekçisi ----
 const BA={cur:null,hed:null,t0:0,af:0};
-function busGit(ll,ani){if(!ll||!isFinite(ll[0]))return;if(!BA.cur){BA.cur=ll.slice();bus.setLatLng(ll);return}
+function busGit(ll,ani){if(!ll||!isFinite(ll[0]))return;if(NV.acik){BA.cur=ll.slice();BA.hed=ll.slice();return}if(!BA.cur){BA.cur=ll.slice();bus.setLatLng(ll);return}
   BA.from=BA.cur.slice();BA.hed=ll.slice();BA.t0=performance.now();const sure=ani||900;
   const d=hav(BA.from,BA.hed);if(d>20000||document.hidden){BA.cur=ll.slice();bus.setLatLng(ll);return}
   cancelAnimationFrame(BA.af);const ad=()=>{const r=Math.min(1,(performance.now()-BA.t0)/sure),e=r<.5?2*r*r:1-Math.pow(-2*r+2,2)/2;
@@ -4329,7 +4552,7 @@ function render(fit){
   {const j=Math.min(R.length-2,i+3),sol=R[j+1][1]<R[Math.max(0,i-3)][1],by=(CS.izle?'i':'');
    if(by!==busYon){busYon=by;bus.setIcon(L.divIcon({className:'',html:busHtml(sol,CS.izle),iconSize:[0,0]}))}
    {const a=pointAt(Math.max(0,prog-200)),b2=pointAt(Math.min(total,prog+600)),dl=(b2[1]-a[1])*Math.cos(a[0]*Math.PI/180),dn=b2[0]-a[0];
-    if(dl||dn){const aci=Math.atan2(dl,dn)*180/Math.PI;CS.aci=aci;let el=null;try{el=bus.getElement&&bus.getElement()}catch(e){}const v=el&&el.querySelector&&el.querySelector('.dn');if(v)v.style.transform='rotate('+aci.toFixed(0)+'deg)'}}
+    if(dl||dn){const aci=Math.atan2(dl,dn)*180/Math.PI;CS.aci=aci;let el=null;try{el=bus.getElement&&bus.getElement()}catch(e){}const v=el&&el.querySelector&&el.querySelector('.dn');if(v&&!NV.acik)v.style.transform='rotate('+aci.toFixed(0)+'deg)'}}
    const yz=x=>(x/total*100).toFixed(2)+'%';$('hatDolu').style.width=yz(prog);$('hatBus').style.left='calc(22px + (100% - 44px) * '+(prog/total).toFixed(4)+')';$('hatBus').classList.toggle('sol',false);
    const hk=ORD.map((pi,k)=>st(k)).join();if(hk!==RC.hat){RC.hat=hk;$('hatDur').innerHTML=ORD.map((pi,k)=>{const x='calc(22px + (100% - 44px) * '+(WPD[k]/total).toFixed(4)+')';return '<i class="'+st(k)+'" style="left:'+x+'"></i>'+((k===0||k===last()||st(k)==='bur'||k===nextIdx())?'<b style="left:'+x+(k===0?';transform:none;margin-left:-6px':k===last()?';transform:translateX(-100%);margin-left:6px':'')+'">'+esc(ad(k))+'</b>':'')}).join('')}}
   const nx=nextIdx();
@@ -4342,6 +4565,7 @@ function render(fit){
   const NP=navPad();
   if(fit==='hepsi'){const fo={paddingTopLeft:[30,NP.ust+20],paddingBottomRight:[document.body.classList.contains('nav')?74:30,NP.alt+20]};if(RC.ilk)fo.animate=false;map.fitBounds(L.latLngBounds(R),fo)}
   else if(fit){const n=nextIdx(),b=L.latLngBounds([here,here]);if(n>=0)b.extend([+PTS[ORD[n]][4],+PTS[ORD[n]][5]]);if(lastFix)b.extend(lastFix);map.fitBounds(b,{paddingTopLeft:[60,NP.ust+40],paddingBottomRight:[60,NP.alt+40],maxZoom:11})}
+  else if(NV.acik){}
   else if(follow&&(prog>0||lastFix)&&Date.now()-elle>8000&&!document.body.classList.contains('gpsMod')&&!navGorunur(pos))navOrtala(pos);
   const c=curIdx(),n=nextIdx(),bitti=total-prog<YAKIN&&prog>0;
   let d;
@@ -4437,7 +4661,7 @@ $('simOn').addEventListener('change',simToggle);
 // ---- Düğmeler ----
 $('bIndir').onclick=indirAc;$('indKapat').onclick=()=>$('ovIndir').classList.remove('open');$('indRota').onclick=()=>{$('ovIndir').classList.remove('open');haritaIndir()};$('indTr').onclick=()=>trIndir(false);$('indTrDet').onclick=()=>trIndir(true);$('indDurdur').onclick=()=>{IND.dur=true};$('bStart').onclick=startStop;$('bNokta').onclick=noktaBas;$('hava').onclick=()=>{const L=[null,'Yağmurlu','Karlı','Yok'],e=yagisElle(),n=L[(L.indexOf(e)+1)%L.length];store.set('it_yagis',n?{v:n,t:Date.now()}:null);toast(n?'Yağış elle: '+n+' (3 saat geçerli)':'Yağış: otomatik');havaCiz();notYaz&&$('ovNot').classList.contains('open')&&notYaz()};$('tnEksi').onclick=()=>tnAyar(tnAl()-1);$('tnArti').onclick=()=>tnAyar(tnAl()+1);$('bMolaVer').onclick=yolMolaBaslat;$('bBildirim').onclick=()=>bildirimAc();$('bBildM').onclick=()=>bildirimAc();$('bIzle').onclick=()=>{CS.izle||CS.es?izlemeDurdur():izlemeBaslat()};$('bNot').onclick=notAc;
 $('bMenu').onclick=()=>$('ovMenu').classList.add('open');$('mKapat').onclick=()=>$('ovMenu').classList.remove('open');$('ovMenu').addEventListener('click',e=>{if(e.target.id==='ovMenu'||e.target.closest('[data-k]'))$('ovMenu').classList.remove('open')});
-$('bOrtala').onclick=()=>{follow=true;$('bOrtala').hidden=true;$('bFollow').lastChild.textContent='Otobüsü takip: Açık';elle=0;try{const q=lastFix&&!offRoute?lastFix:pointAt(prog);navOrtala(q,Math.max(map.getZoom(),11))}catch(e){}render(false)};
+$('bOrtala').onclick=()=>{NV.dondur=false;NV.zElleT=0;NV.zT=0;if(watchId!=null&&!CS.izle){if(NV.acik)navBitir();follow=true;$('bOrtala').hidden=true;try{$('bFollow').lastChild.textContent='Otobüsü takip: Açık'}catch(_){}elle=0;NV.dokunT=0;render(false);return}follow=true;$('bOrtala').hidden=true;$('bFollow').lastChild.textContent='Otobüsü takip: Açık';elle=0;try{const q=lastFix&&!offRoute?lastFix:pointAt(prog);navOrtala(q,Math.max(map.getZoom(),11))}catch(e){}render(false)};
 $('bFit').onclick=()=>{follow=false;$('bOrtala').hidden=false;$('bFollow').lastChild.textContent='Otobüsü takip: Kapalı';render('hepsi')};
 $('bFollow').onclick=()=>{follow=!follow;$('bOrtala').hidden=follow;$('bFollow').lastChild.textContent='Otobüsü takip: '+(follow?'Açık':'Kapalı');render(false)};
 $('bReset').onclick=async()=>{if(!await onay((yon==='G'?'Gidiş':'Dönüş')+' ilerlemesi sıfırlansın mı?','Geçilen noktalar ve bilgi notu maddeleri silinir.'))return;
@@ -4582,7 +4806,7 @@ function trKarolar(z0,z1){const L_=[];const n2l=(x,z)=>x/2**z*360-180,n2a=(y,z)=
       if(z<=7||[[cx,cy],[w,nn],[e,nn],[w,s],[e,s],[cx-pay,cy],[cx+pay,cy],[cx,cy-pay],[cx,cy+pay]].some(p=>trIcinde(p[0],p[1])))L_.push([z,x,y])}}return L_}
 const IND={dur:false,calisiyor:false};
 function indSecim(){const v=store.get('it_indKat');if(Array.isArray(v)&&v.length)return v;const a=store.get('it_altlik')||'uydu';return [a==='oto'?(ALTG||'uydu'):a]}
-function trKatlar(){const sec=indSecim(),K=[];['uydu','harita','gece'].forEach(a=>{if(sec.includes(a))K.push(...STIL[stilEtkin(a)].K)});return K.length?K:ALTLIK.uydu.slice()}
+function trKatlar(){const sec=indSecim(),K=[];['uydu','harita','gece'].forEach(a=>{if(sec.includes(a))K.push(...(STIL[a]&&STIL[a].vk?STIL[a]:STIL[stilEtkin(a)]).K)});return K.length?K:ALTLIK.uydu.slice()}
 function indirAc(){$('ovMenu').classList.remove('open');{const sec=indSecim();$('indKat').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',sec.includes(b.dataset.k));b.onclick=()=>{let v=indSecim().slice();v=v.includes(b.dataset.k)?v.filter(x=>x!==b.dataset.k):v.concat(b.dataset.k);if(!v.length)return;store.set('it_indKat',v);indirAc()}})}const a=trKarolar(5,10).length,b=trKarolar(11,11).length,k=trKatlar().length;
   $('indTrY').textContent='Yaklaşık '+Math.round(a*k*0.012)+' MB · '+(a*k).toLocaleString('tr-TR')+' parça';$('indTrD').textContent='Ek olarak yaklaşık '+Math.round(b*k*0.014)+' MB · '+(b*k).toLocaleString('tr-TR')+' parça';
   $('indDur').hidden=!IND.calisiyor;otoYaz();$('ovIndir').classList.add('open')}
@@ -4744,7 +4968,7 @@ async function poiGorunum(){await POI.ilk;let z=0;try{z=map.getZoom()}catch(_){r
   POI.gyuk=true;try{const c=map.getCenter();const r=await fetch(SB+'/functions/v1/osm',{method:'POST',headers:{'Content-Type':'application/json',apikey:SBK,Authorization:'Bearer '+SBK},body:JSON.stringify({k:eksik,ll:[c.lat,c.lng],tur:'poi'})});
     const j=await r.json();if(j&&j.v&&Object.keys(j.v).length){Object.assign(POI.v,j.v);poiSakla();poiCiz()}POI.gbek=j&&j.bekleyen||0;
     if(POI.gbek){clearTimeout(POI.gt);POI.gt=setTimeout(poiGorunum,20000);if(!POI.gUyari){POI.gUyari=1;toast('Bu bölgenin yerleri yükleniyor…')}}}catch(_){}finally{POI.gyuk=false}}
-function poiCiz(){POI.ly.clearLayers();if(!POI.goster||!map.hasLayer(POI.ly)&&!POI.ly.addTo(map))return;let z=0,b=null;try{z=map.getZoom();b=map.getBounds().pad(.3)}catch(_){return}
+function poiCiz(){POI.ly.clearLayers();if(!POI.goster||!map.hasLayer(POI.ly)&&!POI.ly.addTo(map))return;let z=0,b=null;try{z=map.getZoom();const k=DON.kap;b=k?L.latLngBounds(map.containerPointToLatLng([k.x0-60,k.y1+60]),map.containerPointToLatLng([k.x1+60,k.y0-60])):map.getBounds().pad(.3)}catch(_){return}
   const sev=z>=15?3:z>=13?2:z>=11?1:0;if(!sev)return;let n=0;const izgara=new Set(),hucre=z>=15?34:z>=13?48:64;
   const liste=[];const gor=new Set();gorunurKarolar().forEach(k=>(POI.v[k]||[]).forEach(x=>{const kk=x[0]+','+x[1];if(gor.has(kk))return;gor.add(kk);liste.push({ll:[x[0],x[1]],tur:x[2],ad:x[3],marka:x[4],mutfak:x[5],saat:x[6],tel:x[7],cami:x[8]})}));
   if(z<13||!liste.length){liste.length=0;POI.L.forEach(p=>{if(p.off<(POI_TUR[p.tur][3]===1?1500:400))liste.push(p)})}
@@ -4771,7 +4995,7 @@ function poiFiltreAc(){const tumu=Object.keys(POI_TUR),f=POI.filtre||tumu;$('pfI
   $('ovMenu').classList.remove('open');$('ovPoiF').classList.add('open')}
 function poiFiltreKaydet(){POI.goster=$('pfGoster').checked;store.set('it_poiGoster',POI.goster?1:0);const s_=[...$('pfIc').querySelectorAll('input[data-k]')].filter(x=>x.checked).map(x=>x.dataset.k);
   POI.filtre=s_.length===Object.keys(POI_TUR).length?null:s_;store.set('it_poiFiltre',POI.filtre);poiCiz();yolBilgiYaz();$('ovPoiF').classList.remove('open')}
-try{POI.ly.addTo(map);map.on('zoomend moveend',()=>{clearTimeout(POI.zt);POI.zt=setTimeout(()=>{poiCiz();poiGorunum()},250)})}catch(_){}
+try{POI.ly.addTo(map);map.on('zoomend moveend',()=>{clearTimeout(POI.zt);POI.zt=setTimeout(()=>{try{const z=map.getZoom();if(NV.acik&&POI.sonZ===z&&Date.now()-(POI.sonT||0)<5000)return;POI.sonZ=z;POI.sonT=Date.now()}catch(_){}poiCiz();poiGorunum()},250)})}catch(_){}
 setTimeout(poiGetir,6000);setInterval(()=>{if(!document.hidden&&ROUTE&&ROUTE.G&&(POI.n<0||POI.hazir<POI.top))poiGetir()},60000);
 
 // ===== Konvoya araç olarak katılma (tek link) =====
@@ -4812,7 +5036,7 @@ AR.M={};AR.sec=null;
 function aracKay(o,M,hedef){const bas=M.m.getLatLng(),b0=[bas.lat,bas.lng];if(M.anim)cancelAnimationFrame(M.anim);
   if(hav(b0,hedef)<2||hav(b0,hedef)>3000||document.hidden){M.m.setLatLng(hedef);M.anim=0;return}
   const t0=performance.now(),sure=1500;const ad=k=>{const u=Math.min(1,(k-t0)/sure),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;M.m.setLatLng([b0[0]+(hedef[0]-b0[0])*e,b0[1]+(hedef[1]-b0[1])*e]);if(u<1)M.anim=requestAnimationFrame(ad);else{M.anim=0;aracYayil()}};M.anim=requestAnimationFrame(ad)}
-function aracYonUygula(M){const el=M.m.getElement&&M.m.getElement();if(!el)return;const y=el.querySelector('.arcYon');if(!y)return;y.hidden=M.hd==null||!M.hareket;if(M.hd!=null)y.style.transform='rotate('+Math.round(M.hd)+'deg)';const k=el.querySelector('.arcI');if(k)k.classList.toggle('sec',AR.sec===M.c)}
+function aracYonUygula(M){const el=M.m.getElement&&M.m.getElement();if(!el)return;const y=el.querySelector('.arcYon');if(!y)return;y.hidden=M.hd==null||!M.hareket;if(M.hd!=null)y.style.transform='rotate(calc('+Math.round(M.hd)+'deg - var(--don,0deg)))';const k=el.querySelector('.arcI');if(k)k.classList.toggle('sec',AR.sec===M.c)}
 function aracYayil(){try{const G=Object.values(AR.M).filter(M=>M.m.getElement&&M.m.getElement());const P=G.map(M=>map.latLngToLayerPoint(M.m.getLatLng()));const kul=new Set();
   G.forEach(M=>{M.grup=null;const el=M.m.getElement().querySelector('.arcI');if(!el)return;el.style.marginLeft='';el.style.display='';const n=el.querySelector('.arcN');if(n)n.remove()});
   const sira=G.map((M,i)=>i).sort((a,b)=>((G[b].o&&G[b].o._d)||0)-((G[a].o&&G[a].o._d)||0));
@@ -5858,7 +6082,7 @@ function benimBirim(){const p=(store.get('it_hesap')||{}).profil;return p&&p.bl?
 function zincirdeMi(birim){const h=store.get('it_hesap')||{};if(h.kurucu)return true;if(!h.yetkili||!subayMi(h.ad))return false;const s_=YON_SEV[(h.profil||{}).gorev]||0;if(!s_||s_>=5)return true;if(!birim||!birim.bl)return false;
   if(s_>=3)return h.profil.bl===birim.bl;return h.profil.bl===birim.bl&&h.profil.tk===birim.tk}
 function onaylayanMetni(){const b=benimBirim();return 'Hareket iznini komuta zinciriniz verir: '+(b?esc(b.tk&&b.tk!=='Bölük Karargâhı'?b.tk+' komutanı, ':'')+esc(b.bl)+' komutanı ve astsubayı, ':'')+'tabur komutanı ya da kurucu. İstek yalnız onlara bildirilir.'}
-const SURUM=219;
+const SURUM=220;
 $('surumYazi').textContent='Sürüm '+SURUM;
 // yeni sürüm: açılışı bekletmez; arka planda indirilir, uygulama arka plana geçince ya da dokununca yenilenir
 /* yeni sürüm telefona tamamen inmişse, uygulama arka plandan dönünce sessizce uygulanır (önbellekten, anında) */

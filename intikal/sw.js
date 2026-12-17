@@ -3,7 +3,9 @@
 const APP_CACHE = 'hisar-app-v1', ESKI_KARO = 'hisar-karo-v1', K2 = 'hisar-k2-';
 const KAPSAM = self.registration.scope;
 const STATIK = ['a-hisar.webp', 'a-tugay.webp', 'a-tabur.webp', 'duvar.webp', 'icon-192.png', 'apple-touch-icon.png?v=2', 'favicon-32.png?v=2', 'manifest.webmanifest',
-  'lib/images/marker-icon.png', 'lib/images/marker-icon-2x.png', 'lib/images/marker-shadow.png', 'lib/images/layers.png', 'lib/images/layers-2x.png'];
+  'lib/images/marker-icon.png', 'lib/images/marker-icon-2x.png', 'lib/images/marker-shadow.png', 'lib/images/layers.png', 'lib/images/layers-2x.png',
+  // vektör harita: çizim kütüphanesi ve stiller (adresteki sürüm değişince yenisi iner)
+  'harita/maplibre-gl.js?v=573', 'harita/gunduz.json?v=1', 'harita/gece.json?v=1'];
 const bekle = ms => new Promise(z => setTimeout(z, ms));
 // ilk başarılı sonucu verir; hepsi başarısızsa reddeder
 const ilkBasarili = ps => new Promise((coz, red) => { let kalan = ps.length; ps.forEach(p => Promise.resolve(p).then(coz, () => { if (--kalan === 0) red(0); })); });
@@ -51,7 +53,7 @@ async function sayfaGetir(e, u) {
   }
 }
 // ---- Uygulamanın kendi görselleri (logo, ikon, duvar kâğıdı): önbellekten anında ----
-const statikMi = u => (/\.(webp|png|jpe?g|svg|ico|webmanifest|woff2?)(\?|$)/.test(u) || u.startsWith(KAPSAM + 'lib/')) && !u.startsWith(KAPSAM + 'k/');
+const statikMi = u => (/\.(webp|png|jpe?g|svg|ico|webmanifest|woff2?)(\?|$)/.test(u) || u.startsWith(KAPSAM + 'lib/') || u.startsWith(KAPSAM + 'harita/')) && !u.startsWith(KAPSAM + 'k/');
 async function statikGetir(r, u) {
   let c = null, hit = null;
   try { c = await caches.open(APP_CACHE); hit = await Promise.race([c.match(u), bekle(1500).then(() => null)]); } catch (_) { }
@@ -61,7 +63,7 @@ async function statikGetir(r, u) {
 }
 
 // ---- Çevrimdışı harita: parçalar küçük önbelleklere bölünür (z ve 8×8 karo bloğu) ----
-const karoMu = u => /server\.arcgisonline\.com|tile\.openstreetmap\.org|basemaps\.cartocdn\.com\/(?:rastertiles|dark_|light_)/.test(u);
+const karoMu = u => /server\.arcgisonline\.com|tile\.openstreetmap\.org/.test(u);
 function parca(u) {
   let z, x, y, m = /\/tile\/(\d+)\/(\d+)\/(\d+)/.exec(u);
   if (m) { z = +m[1]; y = +m[2]; x = +m[3]; }
@@ -87,11 +89,51 @@ async function karoGetir(e, u) {
   catch (_) { try { return await fetch(e.request); } catch (__) { return new Response('', { status: 504 }); } }
 }
 
+// ---- Vektör harita (OpenFreeMap): görülen karolar, yazı tipleri ve simgeler önbelleğe alınır ----
+// Karo adresinde haftalık veri sürümü bulunur; önbellek anahtarı sürümden bağımsızdır (z/x/y), böylece önbellek sürüm değişince boşa gitmez.
+const OFM = 'https://tiles.openfreemap.org/', V1 = 'hisar-v1-', V1S = V1 + 'sabit';
+const vDokunulan = new Set(); let vBudamaT = 0;
+function vParca(u) {
+  const m = /\/planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(u); if (!m) return null;
+  const z = +m[1], x = +m[2], y = +m[3];
+  return { ad: z <= 8 ? V1 + z : V1 + z + '-' + (x >> 4) + '-' + (y >> 4), anah: OFM + 'k/' + z + '/' + x + '/' + y };
+}
+// en çok 300 karo bloğu tutulur; fazlası (bu oturumda dokunulmamış, en eski) silinir
+async function vBuda() {
+  const an = Date.now(); if (an - vBudamaT < 10 * 60000) return; vBudamaT = an;
+  try { const adlar = (await caches.keys()).filter(a => a.startsWith(V1) && a !== V1S); let fazla = adlar.length - 300;
+    for (const a of adlar) { if (fazla <= 0) break; if (vDokunulan.has(a)) continue; await caches.delete(a); fazla--; } } catch (_) { }
+}
+async function vkGetir(e, u) {
+  const p = vParca(u);
+  if (p) {
+    vDokunulan.add(p.ad); let hit = null;
+    try { hit = await caches.match(p.anah, { cacheName: p.ad }); } catch (_) { }
+    if (hit) return hit;
+    // çekim çok zayıfsa istek dakikalarca asılı kalmasın: 9 sn'de yanıt gelmezse hata dönülür (uygulama karo haritasına geçer)
+    try { const res = await Promise.race([fetch(e.request), bekle(9000).then(() => { throw 0; })]); if (res && res.ok) { const k = res.clone(); e.waitUntil(caches.open(p.ad).then(c => c.put(p.anah, k)).then(vBuda).catch(() => { })); } return res; }
+    catch (_) { return new Response('', { status: 504 }); }
+  }
+  let c = null; try { c = await caches.open(V1S); } catch (_) { }
+  if (/\/planet\/?(\?|$)/.test(u)) {   // karo adresi (TileJSON): önce ağ, 2,5 sn'de gelmezse önbellekteki
+    const ag = fetch(e.request).then(res => { if (res && res.ok && c) c.put(u, res.clone()).catch(() => { }); return res; });
+    ag.catch(() => { });
+    try { return await Promise.race([ag, bekle(2500).then(() => { throw 0; })]); }
+    catch (_) { let hit = null; try { hit = c && await c.match(u); } catch (__) { } if (hit) return hit; try { return await ag; } catch (__) { return new Response('', { status: 504 }); } }
+  }
+  let hit = null; try { hit = c && await c.match(u); } catch (_) { }
+  if (hit) return hit;
+  try { const res = await fetch(e.request); if (res && res.ok && c) c.put(u, res.clone()).catch(() => { }); return res; }
+  catch (_) { return new Response('', { status: 504 }); }
+}
+
 self.addEventListener('fetch', e => {
   const r = e.request; if (r.method !== 'GET') return;
   const u = r.url;
   if (karoMu(u)) { e.respondWith(karoGetir(e, u)); return; }
+  if (u.startsWith(OFM)) { if (u.includes('yokla=')) return;   // bağlantı yoklaması önbelleğe girmez
+    e.respondWith(vkGetir(e, u)); return; }
   if (r.mode === 'navigate' && u.startsWith(KAPSAM)) { e.respondWith(sayfaGetir(e, u)); return; }
   if (u.startsWith(KAPSAM) && statikMi(u)) { e.respondWith(statikGetir(r, u)); return; }
 });
-// sürüm: 219
+// sürüm: 220

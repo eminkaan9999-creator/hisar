@@ -11,6 +11,8 @@
   "devDependencies": {
     "acorn": "^8.14.0",
     "esbuild": "^0.25.0",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
     "prettier": "^3.4.0",
     "terser": "^5.36.0"
   }

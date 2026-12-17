@@ -206,13 +206,7 @@ function asBekleBaslat(yazi, sn, isle) {
 }
 /* sesli komut zaten açık bir istektir: o işlem için ekrandaki onay sorusu atlanır */
 async function asOnaysiz(fn) {
-  const e = onay;
-  onay = () => Promise.resolve(true);
-  try {
-    await fn();
-  } finally {
-    onay = e;
-  }
+  await onaysiz(fn);
 }
 /* ---- HİSAR Asistan v2: ek komutlar (saf fonksiyon) ---- */
 const AS_SAYI = {

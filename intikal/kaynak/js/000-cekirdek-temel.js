@@ -60,7 +60,18 @@ function toast(t) {
   clearTimeout(e._t);
   e._t = setTimeout(() => (e.style.display = 'none'), Math.min(7000, Math.max(2600, String(t).length * 55)));
 }
+// Açık bir komutla (ör. sesli komut) başlatılan iş için onay sorusunu atlar: await onaysiz(() => isiYap())
+let onayAtla = 0;
+async function onaysiz(fn) {
+  onayAtla++;
+  try {
+    return await fn();
+  } finally {
+    onayAtla--;
+  }
+}
 function onay(t, p) {
+  if (onayAtla > 0) return Promise.resolve(true);
   return new Promise(res => {
     $('onT').textContent = t;
     $('onP').textContent = p || '';

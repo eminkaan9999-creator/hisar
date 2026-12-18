@@ -17,7 +17,7 @@ jobs:
         run: |
           curl -sSfL -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
           for i in 1 2 3 4 5; do curl -sSfL -o turkey.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf && break; sleep 60; done
-          java -Xmx12g -jar planetiler.jar --osm-path=turkey.osm.pbf --download --area=turkey --minzoom=14 --maxzoom=14 --render_maxzoom=14 --only_layers=building,poi,housenumber,place,mountain_peak --languages=tr,en --output=tr14.mbtiles --force 2>&1 | tail -8
+          for i in 1 2 3; do java -Xmx12g -jar planetiler.jar --osm-path=turkey.osm.pbf --download --minzoom=14 --maxzoom=14 --render_maxzoom=14 --only_layers=building,poi,housenumber,place,mountain_peak --languages=tr,en --output=tr14.mbtiles --force > pl.log 2>&1 && break; tail -5 pl.log; sleep 90; done; tail -8 pl.log
           ls -la tr14.mbtiles
       - name: Ayıkla ve main'e yaz
         run: |

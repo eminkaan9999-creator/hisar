@@ -385,13 +385,13 @@ function gorselCiz() {
     if (g.letterSpacing !== undefined) g.letterSpacing = '0px';
     g.textAlign = 'left';
   });
-  // hava durumu (güvenli modda alınmaz: kutu çizilmez)
+  // hava durumu (yoksa kutu çizilmez)
   Y += bh + 24;
   const hv = ($('hava').dataset.metin || $('hava').innerText || '')
     .split('\n')
     .map(s => s.trim())
     .filter(Boolean);
-  if (!GUV) {
+  if (hv.length) {
     const hh = Math.max(1, hv.length) * 48 + 44;
     g.fillStyle = 'rgba(34,211,238,.07)';
     g.strokeStyle = LN;

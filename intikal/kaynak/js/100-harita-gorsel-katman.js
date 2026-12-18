@@ -424,9 +424,18 @@ function hatYaz(total) {
 let HAVAN = null;
 // Güzergâh noktalarının anlık havası (şeritte gösterilir; şerit havası gizliyken istenmez)
 async function havaNoktalar() {
-  if (GUV || !PTS || !PTS.length) return;
+  if (!PTS || !PTS.length) return;
   const hh = $('hatHava');
   if (!hh || hh.hidden) return;
+  if (GUV) {
+    /* güvenli mod: konum göndermeden Türkiye geneli tablodan (235) */
+    const j = await havaTablo();
+    if (!j) return;
+    HAVAN = { y: yon, l: PTS.map(p => htrAnlik(j, [+p[4], +p[5]])) };
+    RC.hava = '';
+    render(false);
+    return;
+  }
   try {
     const u =
       'https://api.open-meteo.com/v1/forecast?latitude=' +

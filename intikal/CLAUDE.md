@@ -36,7 +36,8 @@ tanımlanmış olmalı), üst düzey `function` bildirimleri satır içi `onclic
 - Servis çalışanı önbellek adı `hisar-app-v1`; sayfa `…/intikal/index.html` anahtarıyla saklanır. `sw.js` içeriği
   bayt olarak değişmedikçe telefonlar yeni servis çalışanını kurmaz; son satırdaki sürüm bunun içindir.
 - `localStorage` anahtarları (`it_*`) ve içerik biçimleri: yeni sürüm eskisinin kaydını okuyabilmelidir.
-- Sunucu (Supabase edge işlevleri: konum, hava, kur, asistan, izci, hesap, osm, bildir) istek/yanıt biçimleri:
+- Sunucu (Supabase edge işlevleri: konum, hava, havatr, kur, asistan, izci, hesap, osm, bildir; havatr = güvenli mod için Türkiye geneli
+  hava tablosu, GET, istek konum taşımaz, tablo `hava_tablo` 90 dk'da bir yenilenir; kaynağı depoda değil, Supabase'de) istek/yanıt biçimleri:
   sahada aynı anda eski ve yeni sürüm çalışır.
 - Adres biçimleri: `#k=…` (kurulum), `#a=…` (izleme), `?v=…`.
 - Kurulum kodu ve gerçek birlik/güzergah bilgisi bu depoya konmaz.

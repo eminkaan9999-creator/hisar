@@ -1,1 +1,1 @@
-{"v": 227, "not": "Açılış hızlandırıldı: uygulama artık önbellekte ya da ağda hangisi önce hazırsa ondan açılır, hiçbir zaman tek bir yavaş kaynağı beklemez; güncelleme sonrası bekleme 3 sn ile sınırlandı. Açılış uzun sürerse nedeni ekranda yazılır."}
+{"v": 228, "not": "Güvenli modda hava ve yol durumu geri geldi: telefon konum göndermez; kendi sunucumuz bütün Türkiye'nin havasını tek seferde alır, telefon en yakın değerleri kendi içinde seçer. Açılış hızlandırıldı."}

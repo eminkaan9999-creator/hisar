@@ -1,1 +1,1 @@
-{"v": 228, "not": "Güvenli modda hava ve yol durumu geri geldi: telefon konum göndermez; kendi sunucumuz bütün Türkiye'nin havasını tek seferde alır, telefon en yakın değerleri kendi içinde seçer. Açılış hızlandırıldı."}
+{"v": 229, "not": "Anlık konum kendiliğinden açılır: konum izni kaydı beklenmez, telefon bir kez izin sorar; konum gelmezse izleme kendini yeniler, şerit durumu yazar (konum alınıyor / izin kapalı); şeride dokununca konuma gider."}

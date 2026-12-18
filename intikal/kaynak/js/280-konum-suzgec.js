@@ -279,26 +279,68 @@ function gmGeriYukle() {
     map.setView(map.unproject(map.project(L.latLng(s_.ll), z).add([0, dy]), z), z, { animate: false });
   } catch (_) {}
 }
-// GPS kipini koşula göre açar ya da kapatır (4 sn'de bir ve uygulama öne gelince)
+// GPS kipini koşula göre açar ya da kapatır (4 sn'de bir ve uygulama öne gelince).
+// v229: izin kaydı beklenmez – telefon izni açıkça "reddedildi" demedikçe konum izlemesi kendiliğinden başlar (gerekirse telefon bir kez
+// izin sorar). İzleme hata verirse ya da 40 sn'de tek konum gelmezse izleme baştan kurulur; konum gelene dek şeritte durum yazılır.
 async function gpsKontrol() {
   try {
     if (!gpsAktifOlmali()) {
       gpsDurdur();
       return;
     }
-    if (GM.w != null) return;
-    let izin = !!store.get('it_konumIzin');
+    if (GM.w != null) {
+      /* bekçi: izleme kurulu ama 40 sn'dir konum yok (telefon izlemeyi sessizce bırakmış olabilir): yeniden kurulur */
+      if (Date.now() - Math.max(GM.wT || 0, GM.fixT || 0) > 40000) {
+        try {
+          navigator.geolocation.clearWatch(GM.w);
+        } catch (_) {}
+        GM.w = null;
+      } else return;
+    }
+    let red = false;
     try {
       const r = await navigator.permissions.query({ name: 'geolocation' });
-      if (r.state === 'granted') izin = true;
-      if (r.state === 'denied') izin = false;
+      if (r.state === 'granted') store.set('it_konumIzin', 1);
+      red = r.state === 'denied';
     } catch (_) {}
-    if (!izin) {
+    if (red) {
       if (GM.eski) gpsDurdur();
+      gpsSeritDurum('Konum izni kapalı · açmak için dokunun');
       return;
     }
+    if (GM.w != null) return;
+    if (!GM.ll && !GM.eski) gpsSeritDurum('Konum alınıyor…');
     GM.H = GM.H || hizDurum(1);
-    GM.w = konumIzle(gpsFix, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 }, 1, null, GM.H);
+    GM.wT = Date.now();
+    GM.w = konumIzle(
+      p => {
+        GM.fixT = Date.now();
+        GM.hataK = 0;
+        gpsFix(p);
+      },
+      e => {
+        /* izin reddi: izleme bırakılır, şerit nedenini söyler; geçici hata (sinyal yok, süre doldu): bekçi yeniden kurar */
+        if (e && e.code === 1) {
+          try {
+            navigator.geolocation.clearWatch(GM.w);
+          } catch (_) {}
+          GM.w = null;
+          if (!GM.ll) gpsSeritDurum('Konum izni kapalı · açmak için dokunun');
+        } else if (!GM.ll) gpsSeritDurum('GPS sinyali aranıyor…');
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 },
+      1,
+      null,
+      GM.H
+    );
+  } catch (_) {}
+}
+// Henüz konum yokken şeritte durum yazısı (şerit görünür, harita işareti yok)
+function gpsSeritDurum(m) {
+  try {
+    if (GM.ll && !GM.eski) return;
+    yaz($('gpsYer'), m);
+    sinifYaz(document.body, 'gpsMod', true);
   } catch (_) {}
 }
 setInterval(gpsKontrol, 4000);
@@ -326,3 +368,7 @@ $('fOrtala').onclick = () => {
   }
   $('bOrtala').click();
 };
+// Konum şeridine dokunmak: kendi konumuna götürür (izin yoksa telefon izin sorar; reddedildiyse nasıl açılacağı yazılır)
+try {
+  $('gpsSerit').addEventListener('click', () => $('fOrtala').click());
+} catch (_) {}

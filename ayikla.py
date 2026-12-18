@@ -28,7 +28,7 @@ def katmanlar(b):
                 elif ww==1: j+=8
             out.append((ad,nf,b[s0:i]))
     return out
-TUT={'building','poi','housenumber','place','mountain_peak'}
+TUT={'building','poi','housenumber','place','mountain_peak','transportation_name'}
 c=sqlite3.connect(sys.argv[1]);kok=sys.argv[2];say=0;boy=0
 for z,x,r,d in c.execute('select zoom_level,tile_column,tile_row,tile_data from tiles where zoom_level=14'):
     y=(1<<z)-1-r
@@ -40,3 +40,6 @@ for z,x,r,d in c.execute('select zoom_level,tile_column,tile_row,tile_data from 
     open(os.path.join(p,'%d.pbf'%y),'wb').write(yeni);say+=1;boy+=len(yeni)
 json.dump({'kademe':14,'karo':say,'bayt':boy,'katmanlar':sorted(TUT)},open(os.path.join(kok,'ozet14.json'),'w'))
 print('z14 ayrıntı',say,'karo',round(boy/1e6),'MB')
+# Sayfa sitesi 1 GB sınırı: ayrıntı katmanı 330 MB'ı geçerse yayınlanmaz
+if boy > 330e6:
+    print('ÇOK BÜYÜK, yayınlanmıyor'); sys.exit(3)

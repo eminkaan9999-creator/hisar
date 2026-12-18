@@ -50,3 +50,10 @@ Gerçek sunucuya sınama isteği gönderilmez.
 
 Yayındaki sürüm bozulursa: son sağlam işlemedeki (commit) `kaynak/` içeriğini geri getirin, `surum.json`'da `v`'yi
 yayındakinden BÜYÜK bir sayıya çekin (telefonlar yalnız daha büyük sürüme geçer), derleyip `main`'e gönderin.
+
+## Yayından sonra denetim
+
+`main`'e gönderdikten sonra GitHub'ın "pages build and deployment" işinin gönderilen işlemeyi kurduğunu doğrulayın:
+`gh api "repos/eminkaan9999-creator/hisar/actions/runs?per_page=1" --jq '.workflow_runs[0].head_sha'` gönderilen
+işlemeyle aynı olmalı. GitHub ara sıra bir önceki işlemeyi yeniden kurar (v226 gönderildiğinde v225'i kurdu); o zaman
+sayfa eski sürümde kalır ve `main`'e yeni bir işleme gelene dek güncellenmez.

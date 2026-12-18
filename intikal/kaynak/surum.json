@@ -1,1 +1,1 @@
-{"v": 230, "not": "Haritada Tuz Gölü gibi mevsimlik göllerin kuru tabanı artık su gibi değil tuz düzlüğü olarak çizilir (poligon/tatbikat alanı gölün içinde görünmez); askerî alanların sınırı haritada gösterilir; güvenli modda anlık konum şeridi bulunduğunuz yolu ve yerleşimi yazar."}
+{"v": 231, "not": "Biten intikalin güzergahı haritadan kalkar; harita yalnız anlık konumunuzu gösterir. Yeni intikal, dönüş ya da eski intikal açılınca güzergah yeniden çizilir."}

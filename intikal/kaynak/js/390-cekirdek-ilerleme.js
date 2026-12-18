@@ -172,7 +172,7 @@ function render(fit) {
   const pos = lastFix && !offRoute ? lastFix : here;
   if (prog > 0 || lastFix) {
     busGit(pos);
-    if (!map.hasLayer(bus)) bus.addTo(map);
+    if (!map.hasLayer(bus) && !RC.rotaGizli) bus.addTo(map);
   }
   {
     const j = Math.min(R.length - 2, i + 3),

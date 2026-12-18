@@ -1,1 +1,1 @@
-{"v": 226, "not": "Uygulama baştan yenilendi: yeni ana ekran, menü ve bütün pencereler; daha hızlı açılış ve daha az işlemci harcayan harita. Güvenli mod (varsayılan) sürüyor. Takip, konvoy, mesajlaşma, bilgi notu, hesap, görev ve güzergah ekranları yenilendi; birçok hata giderildi."}
+{"v": 227, "not": "Açılış hızlandırıldı: uygulama artık önbellekte ya da ağda hangisi önce hazırsa ondan açılır, hiçbir zaman tek bir yavaş kaynağı beklemez; güncelleme sonrası bekleme 3 sn ile sınırlandı. Açılış uzun sürerse nedeni ekranda yazılır."}

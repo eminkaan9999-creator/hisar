@@ -178,39 +178,44 @@ const sayfaMi = u => {
   return yol === KAPSAM || yol === ANAH;
 };
 async function sayfaGetir(e, u) {
-  let hit = null;
-  // depolama herhangi bir nedenle takılırsa 1,5 sn sonra ağa dön
-  try {
-    hit = await Promise.race([caches.open(APP_CACHE).then(c => c.match(ANAH)), bekle(1500).then(() => null)]);
-  } catch (_) {}
-  if (hit && /[?&]v=/.test(u)) {
-    // "Güncelle" — ilk basışta yeni sürüm; ağ 6 sn'de yanıt vermezse önbellekteki
+  // Açılış hiçbir zaman tek bir yavaş kaynağa bağlı kalmaz (v227): önbellek 400 ms'de yanıt vermezse ağ da yarışa girer, hangisi önce
+  // geçerli sayfayı verirse o açılır. Önbellek geç de olsa yanıt verirse ağ beklenmez.
+  const onb = caches
+    .open(APP_CACHE)
+    .then(c => c.match(ANAH))
+    .catch(() => null);
+  const guncelle = /[?&]v=/.test(u);
+  let ag = null;
+  const agBaslat = () => ag || (ag = sayfaYenile().then(x => (x && x.y ? x.res : Promise.reject(0))));
+  if (guncelle) {
+    // "Güncelle": yeni sürüm en çok 3 sn beklenir, gelmezse önbellekteki açılır (yenisi arkada iner)
+    agBaslat().catch(() => {});
     try {
-      const x = await Promise.race([sayfaYenile(), bekle(6000).then(() => null)]);
-      if (x && x.yazildi) return x.res;
+      const x = await Promise.race([ag, bekle(3000).then(() => Promise.reject(0))]);
+      if (x) return x;
     } catch (_) {}
-    return hit;
   }
-  if (hit) {
-    e.waitUntil(
-      bekle(3500)
-        .then(sayfaYenile)
-        .catch(() => {})
-    );
-    return hit;
+  const ilk = await Promise.race([onb, bekle(400).then(() => 'gec')]);
+  if (ilk && ilk !== 'gec') {
+    if (!guncelle) e.waitUntil(bekle(3500).then(agBaslat).catch(() => {}));
+    return ilk;
   }
+  agBaslat().catch(() => {});
   try {
-    return (await Promise.race([sayfaYenile(), new Promise((_, rej) => setTimeout(() => rej(0), 12000))])).res;
-  } catch (_) {
-    try {
-      const son = await (await caches.open(APP_CACHE)).match(ANAH);
-      if (son) return son;
-    } catch (__) {}
-    return new Response(
-      '<meta charset=utf-8><meta name=viewport content="width=device-width"><body style="background:#080e1a;color:#e6eefb;font:16px system-ui;padding:28px"><p>Bağlantı yok. Biraz sonra tekrar deneyin.</p><button onclick="location.reload()" style="font:inherit;padding:10px 18px;border-radius:12px;border:0">Yeniden dene</button>',
-      { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-    );
-  }
+    const kazanan = await Promise.race([
+      ilkBasarili([onb.then(h => h || Promise.reject(0)), ag]),
+      bekle(15000).then(() => Promise.reject(0))
+    ]);
+    if (kazanan) return kazanan;
+  } catch (_) {}
+  try {
+    const son = await onb;
+    if (son) return son;
+  } catch (__) {}
+  return new Response(
+    '<meta charset=utf-8><meta name=viewport content="width=device-width"><body style="background:#080e1a;color:#e6eefb;font:16px system-ui;padding:28px"><p>Bağlantı yok. Biraz sonra tekrar deneyin.</p><p><a style="color:#8fd3ff" href="./?v=' + Date.now() + '">Yeniden dene</a></p>',
+    { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+  );
 }
 // ---- Uygulamanın kendi görselleri (logo, ikon, duvar kâğıdı): önbellekten anında ----
 const statikMi = u =>
@@ -722,4 +727,4 @@ self.addEventListener('fetch', e => {
     return;
   }
 });
-// sürüm: 226
+// sürüm: 227

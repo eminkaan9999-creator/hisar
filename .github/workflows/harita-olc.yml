@@ -1,0 +1,20 @@
+name: harita-olc (z14 boyut ölçümü)
+on:
+  push:
+    branches: [harita-olc]
+jobs:
+  olc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: harita-olc }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '25' }
+      - name: Planetiler z14
+        run: |
+          curl -sSfL -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
+          java -Xmx12g -jar planetiler.jar --download --area=turkey --maxzoom=14 --render_maxzoom=14 --languages=tr,en --output=tr.mbtiles --force 2>&1 | tail -15
+          ls -la tr.mbtiles
+      - name: Ölç
+        run: python3 olc.py tr.mbtiles

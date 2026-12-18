@@ -1,37 +1,97 @@
 // ===== Hızlı konvoy: izin beklemeden kur, başlat, paylaş =====
-const HZ = { var: null, ara: [], cikis: null, cikisAd: '' };
+// Kurulum durumu: varış, ara duraklar, çıkış (konum, adı, yer bilgisi, doğruluk m), ara durak arama kipi, haritadan seçim
+// kipi (hm: 'var' | 'ara'), konum isteğinin sıra numarası, arama kutusu bağlandı mı
+const HZ = {
+  var: null,
+  ara: [],
+  cikis: null,
+  cikisAd: '',
+  cikisY: null,
+  dog: 0,
+  araMod: false,
+  hm: null,
+  kNo: 0,
+  kYok: false,
+  kuruldu: false,
+  arama: null
+};
+// Güzergah listesini (ara duraklar, varış) ve arama alanını kipe göre çizer
 function hzCiz() {
+  htmlYaz(
+    $('hzAraList'),
+    HZ.ara
+      .map(
+        (a, i) =>
+          '<div class="satir"><span class="satir-ik">' +
+          ik('bayrak') +
+          '</span><span class="satir-govde"><span class="satir-alt">Ara durak ' +
+          (i + 1) +
+          '</span><span class="satir-ad kes-2">' +
+          esc(a.ad) +
+          '</span></span><button type="button" class="dugme-ik" data-is="ara-sil" data-i="' +
+          i +
+          '" aria-label="Ara durağı kaldır: ' +
+          esc(a.ad) +
+          '">' +
+          ik('kapat') +
+          '</button></div>'
+      )
+      .join('')
+  );
   const v = $('hzVarSec');
-  v.hidden = !HZ.var;
-  if (HZ.var) {
-    v.innerHTML = '<span>🏁</span><b>' + esc(HZ.var.ad) + '</b><button aria-label="Kaldır">✕</button>';
-    v.querySelector('button').onclick = () => {
-      HZ.var = null;
-      hzCiz();
-    };
-  }
-  $('hzAraList').innerHTML = HZ.ara
-    .map(
-      (a, i) =>
-        '<div class="hzSec"><span>🚩</span><b>' +
-        esc(a.ad) +
-        '</b><small>Ara durak ' +
-        (i + 1) +
-        '</small><button data-i="' +
-        i +
-        '" aria-label="Kaldır">✕</button></div>'
-    )
-    .join('');
-  $('hzAraList')
-    .querySelectorAll('button')
-    .forEach(
-      b =>
-        (b.onclick = () => {
-          HZ.ara.splice(+b.dataset.i, 1);
-          hzCiz();
-        })
-    );
+  htmlYaz(
+    v,
+    HZ.var
+      ? '<span class="satir-ik vurgu">' +
+          ik('damali-bayrak') +
+          '</span><span class="satir-govde"><span class="satir-alt">Varış</span><span class="satir-ad kes-2">' +
+          esc(HZ.var.ad) +
+          '</span></span><button type="button" class="dugme-ik" data-is="var-sil" aria-label="Varışı kaldır: ' +
+          esc(HZ.var.ad) +
+          '">' +
+          ik('kapat') +
+          '</button>'
+      : ''
+  );
+  gizle(v, !HZ.var);
+  const ara = HZ.araMod;
+  gizle($('hzAraAlan'), !!HZ.var && !ara);
+  yaz($('hzNereyeAd'), ara ? 'Ara durak' : 'Nereye');
+  $('hzNereye').placeholder = ara ? 'Ara durak: birlik, ilçe ya da adres' : 'Varış yeri: birlik, ilçe ya da adres';
+  gizle($('hzHarVar'), !!HZ.var || ara);
+  gizle($('hzHarAra'), !ara);
+  gizle($('hzAraEkle'), !HZ.var || ara);
+  gizle($('hzAraVazgec'), !ara);
 }
+// Pencerenin altındaki bildiri: ton ('' → temizlenir), metin, isteğe bağlı düğme (metin ve data-is)
+function hizliUyari(ton, metin, dugme, is) {
+  htmlYaz(
+    $('hzUy'),
+    ton
+      ? '<div class="bildiri ' +
+          ton +
+          '" role="' +
+          (ton === 'tehlike' ? 'alert' : 'status') +
+          '">' +
+          ik(ton === 'tehlike' ? 'hata' : ton === 'bilgi' ? 'bilgi' : 'uyari') +
+          '<div>' +
+          esc(metin) +
+          (dugme
+            ? '<button type="button" class="dugme sessiz kucuk kon-bildiri-dugme" data-is="' + is + '">' + esc(dugme) + '</button>'
+            : '') +
+          '</div></div>'
+      : ''
+  );
+}
+// "Oluştur ve başlat" düğmesini bekleme durumuna alır ya da bırakır
+function hizliBekle(bekle) {
+  const b = $('hzBasla');
+  b.disabled = bekle;
+  sinifYaz(b, 'yukleniyor', bekle);
+  if (bekle) b.setAttribute('aria-busy', 'true');
+  else b.removeAttribute('aria-busy');
+}
+// Çıkış konumu: haritanın bildiği son konum, yoksa telefondan tek seferlik konum (12 sn); alınamazsa null
 function hzKonum() {
   return new Promise(res => {
     const ll = (typeof GM !== 'undefined' && GM.ll) || lastFix;
@@ -50,7 +110,7 @@ function hzKonum() {
     }
   });
 }
-// konumun yer adını düzgün bul: yakın kontrol noktası → mahalle/köy, ilçe, il → koordinat
+// Konumun okunur yer adı: yakın kontrol noktası, yoksa mahalle/köy, ilçe, il (Nominatim, sonra Photon), en son koordinat
 async function yerAdiBul(ll) {
   const ko = ll[0].toFixed(5) + ', ' + ll[1].toFixed(5);
   try {
@@ -65,6 +125,11 @@ async function yerAdiBul(ll) {
     });
     if (en && ed < 1500) return { kisa: String(en[2]), uzun: 'Kontrol noktası · ' + Math.round(ed) + ' m', ko };
   } catch (_) {}
+  // güvenli mod (001): adres servislerine istek gitmez; ad kendi haritamızdaki en yakın yerleşimden (030 yerelYerAdi)
+  if (GUV) {
+    const ad = yerelYerAdi(ll, 15);
+    return ad ? { kisa: ad, uzun: 'Yakındaki yerleşim', ko } : { kisa: 'Konum ' + ko, uzun: 'yer adı bulunamadı', ko };
+  }
   const tek = a => [...new Set(a.filter(Boolean))];
   try {
     const c = new AbortController();
@@ -96,45 +161,50 @@ async function yerAdiBul(ll) {
   } catch (_) {}
   return { kisa: 'Konum ' + ko, uzun: 'yer adı bulunamadı', ko };
 }
+// Çıkışın yer adını bulur ve saklar
 async function hzYerAd(ll) {
   const y = await yerAdiBul(ll);
   HZ.cikisY = y;
   return y.kisa;
 }
+// Çıkış satırını yazar (yer adı; altında ayrıntı, koordinat ve doğruluk); dur: geçici durum metni.
+// Simge rengi: konum bekleniyor → yalın, alınamadı ya da kaba → uyarı, alındı → yeşil
 function hzNrCiz(dur) {
-  const y = HZ.cikisY;
-  try {
-    $('hzNereden').classList.toggle('kaba', HZ.dog >= 800);
-  } catch (_) {}
-  $('hzNrAd').textContent = y ? y.kisa : 'Bulunduğum yer';
-  $('hzNrAlt').textContent = dur || (y ? [y.uzun, y.ko + (HZ.dog ? ' · ±' + HZ.dog + ' m' : '')].filter(Boolean).join('\n') : '');
+  const y = HZ.cikisY,
+    uyari = HZ.cikis ? HZ.dog >= 800 : !!HZ.kYok,
+    i = $('hzNrIk');
+  sinifYaz(i, 'olumlu', !!HZ.cikis && !uyari);
+  sinifYaz(i, 'uyari', uyari);
+  yaz($('hzNrAd'), y ? y.kisa : 'Bulunduğum yer');
+  yaz($('hzNrAlt'), dur || (y ? [y.uzun, y.ko + (HZ.dog ? ' · ±' + HZ.dog + ' m' : '')].filter(Boolean).join('\n') : ''));
 }
+// Çıkış konumunu GPS'ten alır ve yer adını bulur (yeniden basılırsa önceki istek sonucu yok sayılır)
 async function hzKonumAl() {
+  const no = ++HZ.kNo;
   HZ.cikis = null;
   HZ.cikisAd = '';
   HZ.cikisY = null;
   HZ.dog = 0;
+  HZ.kYok = false;
+  hizliUyari('');
   hzNrCiz('GPS konumu alınıyor… (açık alanda daha hızlı)');
   const k = await benimKonum(12000);
+  if (no !== HZ.kNo) return;
   if (!k) {
+    HZ.kYok = true;
     hzNrCiz('Konum alınamadı – telefonun konum iznini açın');
     return;
   }
   HZ.cikis = k.ll;
   HZ.dog = k.dog;
   hzNrCiz('Yer adı bulunuyor… (' + k.ll[0].toFixed(5) + ', ' + k.ll[1].toFixed(5) + ')');
-  HZ.cikisAd = await hzYerAd(k.ll);
+  const ad_ = await hzYerAd(k.ll);
+  if (no !== HZ.kNo) return;
+  HZ.cikisAd = ad_;
   hzNrCiz();
-  if (k.dog >= 800) {
-    $('hzUy').innerHTML =
-      '⚠️ Konum ±' + (k.dog / 1000).toFixed(1) + ' km sapmalı. <a href="#" id="hzKabaL" style="color:#8fd6cc">Kesin Konum\'u açın</a>';
-    $('hzKabaL').onclick = e => {
-      e.preventDefault();
-      GM.dog = k.dog;
-      kabaKonumYardim();
-    };
-  } else $('hzUy').textContent = '';
+  if (k.dog >= 800) hizliUyari('uyari', 'Konum ±' + (k.dog / 1000).toFixed(1) + ' km sapmalı.', 'Kesin konumu açın', 'kaba');
 }
+// Hızlı konvoy penceresini açar (süren intikal varsa önce durdurulması sorulur)
 async function hizliAc() {
   if (watchId != null) {
     if (
@@ -148,62 +218,101 @@ async function hizliAc() {
     if (watchId != null) return;
   }
   if (!kimSor(false)) return;
+  hizliKur();
   HZ.var = null;
   HZ.ara = [];
+  HZ.araMod = false;
+  hzAramaTemizle();
   hzCiz();
-  $('hzUy').textContent = '';
-  document.querySelectorAll('.ov.open').forEach(x => x.classList.remove('open'));
-  $('ovHizli').classList.add('open');
+  hizliUyari('');
+  hizliBekle(false);
+  pencereAc('ovHizli');
   hzKonumAl();
 }
-
-(() => {
-  let araMod = false;
-  yerAra($('hzNereye'), $('hzNereyeK'), (ll, ad) => {
-    const x = { ll, ad: String(ad || 'Nokta').slice(0, 40) };
-    if (araMod) {
+// Varış ve ara durak arama kutusunu bağlar (ilk açılışta bir kez); seçilen yer varış ya da ara durak olur
+function hizliKur() {
+  if (HZ.kuruldu) return;
+  HZ.kuruldu = true;
+  HZ.arama = yerAra($('hzNereye'), $('hzNereyeK'), (ll, ad_) => {
+    const x = { ll, ad: String(ad_ || 'Nokta').slice(0, 40) };
+    if (HZ.araMod) {
       HZ.ara.push(x);
-      araMod = false;
-      $('hzNereye').placeholder = 'Varış yeri ara (birlik, ilçe, adres)…';
+      HZ.araMod = false;
     } else HZ.var = x;
-    $('hzNereye').value = '';
+    hzAramaTemizle();
     hzCiz();
+    hizliUyari('');
   });
-  $('hzAraEkle').onclick = () => {
-    araMod = true;
-    $('hzNereye').placeholder = 'Ara durak ara…';
+  if (typeof formKlavyeIzle === 'function') formKlavyeIzle($('ovHizli'));
+}
+// Arama kutusunu ve sonuçlarını temizler (ortak arama kutusunun kendi temizleyicisiyle; o yoksa elle)
+function hzAramaTemizle() {
+  if (HZ.arama && typeof HZ.arama.temizle === 'function') HZ.arama.temizle();
+  else {
+    $('hzNereye').value = '';
+    $('hzNereyeK').textContent = '';
+  }
+}
+// Hızlı konvoy penceresindeki dokunuşlar (tek dinleyici)
+function hizliTik(e) {
+  const b = e.target.closest('[data-is]');
+  if (!b) return;
+  const is = b.dataset.is;
+  if (is === 'nr-yenile') hzKonumAl();
+  else if (is === 'harita-var') hzHaritaSec('var');
+  else if (is === 'harita-ara') hzHaritaSec('ara');
+  else if (is === 'ara-ekle') {
+    HZ.araMod = true;
+    hzCiz();
     $('hzNereye').focus();
-  };
-  $('bHizli').onclick = hizliAc;
-  $('hzHarVar').onclick = () => hzHaritaSec('var');
-  $('hzHarAra').onclick = () => hzHaritaSec('ara');
-  $('hzNrYenile').onclick = hzKonumAl;
-  $('akHizli').onclick = hizliAc;
-  $('hzBasla').onclick = async () => {
-    const u = $('hzUy');
-    if (watchId != null) {
-      u.textContent = 'Önce süren intikali durdurun';
-      return;
-    }
-    if (!HZ.var) {
-      u.textContent = 'Varış yerini seçin';
-      $('hzNereye').focus();
-      return;
-    }
+  } else if (is === 'ara-vazgec') {
+    HZ.araMod = false;
+    hzAramaTemizle();
+    hzCiz();
+  } else if (is === 'var-sil') {
+    HZ.var = null;
+    hzCiz();
+  } else if (is === 'ara-sil') {
+    HZ.ara.splice(+b.dataset.i, 1);
+    hzCiz();
+  } else if (is === 'kaba') {
+    GM.dog = HZ.dog;
+    kabaKonumYardim();
+  } else if (is === 'basla') hizliBasla();
+}
+// Konvoyu kurar: önceki güzergah Planlar'a saklanır, yeni plan herkese yayılır ve sayfa yenilenir (takip yenilemeden sonra
+// başlar, bkz. hizliSonra)
+async function hizliBasla() {
+  if ($('hzBasla').disabled) return;
+  if (watchId != null) {
+    hizliUyari('tehlike', 'Önce süren intikali durdurun.');
+    return;
+  }
+  if (!HZ.var) {
+    HZ.araMod = false;
+    hzCiz();
+    hizliUyari('uyari', 'Varış yerini seçin.');
+    $('hzNereye').focus();
+    return;
+  }
+  hizliBekle(true);
+  try {
     if (!HZ.cikis) {
-      u.textContent = 'Konum alınıyor…';
+      hizliUyari('bilgi', 'Konum alınıyor…');
       HZ.cikis = await hzKonum();
       if (!HZ.cikis) {
-        u.textContent = 'Konum alınamadı. Telefonun konum iznini açın.';
+        hizliUyari('tehlike', 'Konum alınamadı. Telefonun konum iznini açın.');
+        hizliBekle(false);
         return;
       }
     }
     if (!HZ.cikisAd) HZ.cikisAd = await hzYerAd(HZ.cikis);
-    const ad = $('hzAd').value.trim() || HZ.cikisAd + ' → ' + HZ.var.ad,
+    hizliUyari('');
+    const ad_ = $('hzAd').value.trim() || HZ.cikisAd + ' → ' + HZ.var.ad,
       pl = $('hzPl').value.trim().toUpperCase(),
       per = Math.max(0, parseInt($('hzPer').value) || 0);
     const pl_ = {
-      ad: '⚡ ' + ad,
+      ad: '⚡ ' + ad_,
       hz: 1,
       olay: $('hzAd').value.trim(),
       n: [{ ad: HZ.cikisAd, ll: HZ.cikis }].concat(HZ.ara, [HZ.var]),
@@ -221,54 +330,54 @@ async function hizliAc() {
         await plKaydet(ep);
       }
     } catch (_) {}
-    store.set('it_hizli', { t: Date.now(), ad, pl, var: HZ.var.ad, cikis: HZ.cikisAd });
-    $('hzBasla').disabled = true;
-    $('hzBasla').textContent = 'Hazırlanıyor…';
-    try {
-      await plUygula(pl_, true);
-    } catch (e) {
-      $('hzBasla').disabled = false;
-      $('hzBasla').textContent = '⚡ Oluştur ve başlat';
-      u.textContent = 'Oluşturulamadı: ' + (e.message || e);
-    }
-  };
-  // yenilemeden sonra: takibi başlat, paylaşım ekranını aç
-  const h = store.get('it_hizli');
-  if (h && !h.ok && Date.now() - h.t < 5 * 60000) {
-    h.ok = 1;
-    store.set('it_hizli', h);
-    setTimeout(async () => {
-      try {
-        if (yon !== 'G') setYon('G');
-      } catch (_) {}
-      try {
-        if (watchId == null) await startStop();
-      } catch (_) {}
-      try {
-        await msjGonder('⚡ HIZLI KONVOY başladı: ' + h.cikis + ' → ' + h.var + (h.pl ? ' · ' + h.pl : ''), '');
-      } catch (_) {}
-      $('hzOkAlt').innerHTML =
-        '<b>' + esc(h.ad) + '</b><br>Takip bu telefondan başladı. Linki paylaşın: açan herkes konvoyu canlı izler ve mesaj atar.';
-      document.querySelectorAll('.ov.open').forEach(x => x.classList.remove('open'));
-      $('ovHizliOk').classList.add('open');
-    }, 2500);
+    store.set('it_hizli', { t: Date.now(), ad: ad_, pl, var: HZ.var.ad, cikis: HZ.cikisAd });
+    await plUygula(pl_, true);
+  } catch (e) {
+    hizliBekle(false);
+    hizliUyari('tehlike', 'Oluşturulamadı: ' + (e.message || e));
   }
-  $('hzPaylasIzle').onclick = () => {
-    const k = kisaKod(),
-      h_ = store.get('it_hizli') || {};
-    if (!k) {
-      toast('Kurulum kısa linkle yapılmamış');
-      return;
-    }
-    paylas(
-      'HİSAR – ' +
-        (h_.ad || 'Konvoy') +
-        ' canlı izleme.\nLinki açın; konvoyu haritada canlı izleyin, uygulamadan mesaj atın:\n' +
-        location.origin +
-        location.pathname +
-        '#a=' +
-        k
+}
+// Yenilemeden sonra (hızlı konvoy ya da plandan başlatma): takibi başlat, "başladı" iletisini gönder, paylaşım penceresini aç
+function hizliSonra() {
+  const h = store.get('it_hizli');
+  if (!(h && !h.ok && Date.now() - h.t < 5 * 60000)) return;
+  h.ok = 1;
+  store.set('it_hizli', h);
+  setTimeout(async () => {
+    try {
+      if (yon !== 'G') setYon('G');
+    } catch (_) {}
+    try {
+      if (watchId == null) await startStop();
+    } catch (_) {}
+    try {
+      await msjGonder('⚡ HIZLI KONVOY başladı: ' + h.cikis + ' → ' + h.var + (h.pl ? ' · ' + h.pl : ''), '');
+    } catch (_) {}
+    htmlYaz(
+      $('hzOkAlt'),
+      '<h3 class="baslik-2 kes-2">' +
+        esc(h.ad) +
+        '</h3><p class="aciklama">Takip bu telefondan başladı. Linki paylaşın: açan herkes konvoyu canlı izler ve mesaj atar.</p>'
     );
-  };
-  $('hzPaylasArac').onclick = () => aracDavet();
-})();
+    pencereAc('ovHizliOk');
+  }, 2500);
+}
+hizliSonra();
+// İzleme linkini paylaşır (açan konvoyu canlı izler ve mesaj atar)
+function hizliIzlemePaylas() {
+  const k = kisaKod(),
+    h_ = store.get('it_hizli') || {};
+  if (!k) {
+    toast('İzleme linki yalnız kısa linkle kurulan telefonda üretilir; kurulumu kurucunun kısa linkiyle açın');
+    return;
+  }
+  paylas(
+    'HİSAR – ' +
+      (h_.ad || 'Konvoy') +
+      ' canlı izleme.\nLinki açın; konvoyu haritada canlı izleyin, uygulamadan mesaj atın:\n' +
+      location.origin +
+      location.pathname +
+      '#a=' +
+      k
+  );
+}

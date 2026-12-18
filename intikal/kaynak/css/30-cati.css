@@ -114,7 +114,7 @@ body.hareket .ana-eta{display:grid}
 
 /* Arşiv (intikal bitti) ve tekrar oynatma */
 body.arsiv .ana-eta,body.arsiv .ana-ortala,body.arsiv .ana-altlik{display:none}
-body.tkAcik :is(.ana-pusula,.ana-fab,.ana-hiz,.ana-eta,.ana-gps),body.tkAcik .panel{opacity:0;pointer-events:none}
+body.tkAcik :is(.ana-pusula,.ana-fab,.ana-hiz,.ana-eta,.ana-gps,.ana-ortala),body.tkAcik .panel{opacity:0;pointer-events:none}
 
 /* Geçiş bildirimi (kontrol noktası geçildi): ortada kısa süre görünen kart */
 .ana-gecis{position:fixed;z-index:var(--z-bant);inset:0;display:grid;place-items:center;padding:var(--b6);pointer-events:none}
@@ -202,7 +202,7 @@ body.panel-buyuk .panel{max-height:min(82%,calc(100% - 140px))}
 body.panel-buyuk .ana-alt,body.panel-buyuk .ana-ust-sag{visibility:hidden}
 
 /* Komutan (uzaktan izleme) ve arşiv görünümleri */
-body.komutan :is(.panel-basla,.panel-tasi,.molaVer,.nokBtn),body.komutan .panel-icerik>.yolBilgi{display:none}
+body.komutan :is(.panel-basla,.panel-tasi,.molaVer,.nokBtn),body.komutan #yolBilgi{display:none}
 body.arsiv:not(.akGoster) .panel{display:none}
 body.arsiv .ust-hat,body.arsiv .panel-durum,body.arsiv .panel-eylem,body.arsiv .panel-gost,body.arsiv .panel-icerik>:not(.panel-arsiv):not(.ana-yuva){display:none}
 

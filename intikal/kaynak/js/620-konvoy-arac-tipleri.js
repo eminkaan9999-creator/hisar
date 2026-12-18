@@ -1,4 +1,5 @@
-// --- askeri araç tipleri (aramalı liste) ve harita simgeleri ---
+// ===== Askerî araç tipleri: aramalı tip seçici, harita ve liste simgeleri, araç ayrıntısı penceresi =====
+// Araç sınıfları (tip listesindeki gruplar)
 const ARAC_SINIF = {
   tank: 'Tank',
   zpt: 'Paletli zırhlı (ZPT/ZMA)',
@@ -15,6 +16,7 @@ const ARAC_SINIF = {
   binek: 'Binek / pikap',
   is: 'İş makinesi'
 };
+// Araç tipleri: [sınıf, tip adı] (araç penceresindeki ve görev başvurusundaki aramalı liste)
 const ARAC_TIPLER = [
   ['tank', 'Altay'],
   ['tank', 'Leopard 2A4'],
@@ -138,6 +140,7 @@ const ARAC_TIPLER = [
   ['is', 'Vinç'],
   ['is', 'İş makinesi (diğer)']
 ];
+// Tip adından sınıf: listede varsa onun sınıfı, yoksa addaki ipucu (personel, otobüs, kamyon, binek); bilinmeyen otobüs sayılır
 function aracSinif(tip) {
   const t = String(tip || '').toLocaleLowerCase('tr');
   const x = ARAC_TIPLER.find(a => a[1].toLocaleLowerCase('tr') === t);
@@ -148,8 +151,10 @@ function aracSinif(tip) {
   if (/binek|pikap/.test(t)) return 'binek';
   return 'otobus';
 }
+// Siluet renkleri (aracSVG çizimlerinde)
 const S_RENK = '#5f6f3a',
   S_KOYU = '#2f3a1c';
+// Sınıfın renkli yandan görünüş silueti (SVG metni); w: genişlik (px)
 function aracSVG(s, w) {
   w = w || 46;
   const g = i => '<svg viewBox="0 0 64 34" width="' + w + '" height="' + Math.round((w * 34) / 64) + '" aria-hidden="true">' + i + '</svg>';
@@ -346,148 +351,271 @@ function aracSVG(s, w) {
       );
   }
 }
+// Araç sınıfından arayüz simgesi (haritadaki işaret, listeler); bilinmeyen sınıf genel araç (kamyon) simgesi alır
+function aracIk(sinif) {
+  return (
+    {
+      tank: 'tank',
+      zpt: 'tank',
+      topcu: 'tank',
+      ttza: 'kamyon',
+      kamyon: 'kamyon',
+      topceker: 'kamyon',
+      unimog: 'kamyon',
+      tanker: 'kamyon',
+      cekici: 'kamyon',
+      kurtarici: 'kamyon',
+      hafif: 'araba',
+      binek: 'araba',
+      ambulans: 'ambulans',
+      otobus: 'otobus',
+      is: 'insaat',
+      kisi: 'yaya'
+    }[sinif] || 'kamyon'
+  );
+}
+// Bir aracın simgesi: yaya için insan, tipi yazılmamışsa genel araç, yoksa tipinin sınıfı
+function aracTipIk(tip, tur) {
+  return tur === 'kisi' ? 'yaya' : tip ? aracIk(aracSinif(tip)) : 'kamyon';
+}
+// Araç tipi listesinin bir satırı (tip adı, sınıfı ve silueti)
+function tipSatir(tip, sinif, alt) {
+  return (
+    '<button type="button" class="satir sikisik" role="option" data-tip="' +
+    esc(tip) +
+    '"><span class="arac-sil">' +
+    aracSVG(sinif, 40) +
+    '</span><span class="satir-govde"><span class="satir-ad kes">' +
+    esc(tip) +
+    '</span><span class="satir-alt kes">' +
+    esc(alt) +
+    '</span></span></button>'
+  );
+}
+// Bütün araç tipleri, sınıflarına göre gruplanmış (ilk açılışta bir kez kurulur)
+let TIP_TAM = '';
+function tipTamListe() {
+  if (TIP_TAM) return TIP_TAM;
+  let son = '';
+  ARAC_TIPLER.forEach(a => {
+    if (a[0] !== son) {
+      if (son) TIP_TAM += '</div>';
+      son = a[0];
+      TIP_TAM +=
+        '<h3 class="bolum-bas" aria-hidden="true">' +
+        esc(ARAC_SINIF[a[0]]) +
+        '</h3><div class="liste" role="group" aria-label="' +
+        esc(ARAC_SINIF[a[0]]) +
+        '">';
+    }
+    TIP_TAM += tipSatir(a[1], a[0], ARAC_SINIF[a[0]]);
+  });
+  return (TIP_TAM += '</div>');
+}
+// Araç tipi seçici: alana dokununca bütün tipler sınıflarına göre listelenir, yazdıkça süzülür; listede olmayan ad da
+// kullanılabilir. Dinleyiciler bir kez bağlanır; sonraki çağrılar yalnız değeri yeniler.
 function tipSecici(inp, kutu, deger) {
   inp.value = deger || '';
+  const kapat = () => {
+    gizle(kutu, true);
+    inp.setAttribute('aria-expanded', 'false');
+  };
+  kapat();
+  if (inp._tipSec) return;
+  inp._tipSec = 1;
   let yazdi = false;
   const ciz = () => {
-    const q = yazdi ? inp.value.trim().toLocaleLowerCase('tr') : '';
-    const L_ = ARAC_TIPLER.filter(a => !q || (a[1] + ' ' + ARAC_SINIF[a[0]]).toLocaleLowerCase('tr').includes(q));
-    let son_ = '';
-    kutu.innerHTML =
-      L_.map(
-        a =>
-          (a[0] !== son_ ? ((son_ = a[0]), '<div class="tsB">' + esc(ARAC_SINIF[a[0]]) + '</div>') : '') +
-          '<button type="button" data-t="' +
-          esc(a[1]) +
-          '"><span class="tsI">' +
-          aracSVG(a[0], 40) +
-          '</span><span><b>' +
-          esc(a[1]) +
-          '</b><small>' +
-          esc(ARAC_SINIF[a[0]]) +
-          '</small></span></button>'
-      ).join('') +
-      (q && !L_.some(a => a[1].toLocaleLowerCase('tr') === q)
-        ? '<button type="button" data-t="' +
-          esc(inp.value.trim()) +
-          '"><span class="tsI">' +
-          aracSVG('kamyon', 40) +
-          '</span><span><b>"' +
-          esc(inp.value.trim()) +
-          '"</b><small>Listede yok, bu adla ekle</small></span></button>'
-        : '');
-    kutu.hidden = false;
-    kutu.scrollTop = 0;
-    kutu.querySelectorAll('button').forEach(
-      b =>
-        (b.onclick = () => {
-          inp.value = b.dataset.t;
-          kutu.hidden = true;
-          yazdi = false;
-          inp.dispatchEvent(new Event('change'));
-        })
-    );
+    const ham = inp.value.trim(),
+      q = yazdi ? ham.toLocaleLowerCase('tr') : '';
+    let h;
+    if (!q) h = tipTamListe();
+    else {
+      const L_ = ARAC_TIPLER.filter(a => (a[1] + ' ' + ARAC_SINIF[a[0]]).toLocaleLowerCase('tr').includes(q));
+      h =
+        (L_.length ? '<div class="liste">' + L_.map(a => tipSatir(a[1], a[0], ARAC_SINIF[a[0]])).join('') + '</div>' : '') +
+        (L_.some(a => a[1].toLocaleLowerCase('tr') === q)
+          ? ''
+          : '<div class="liste' + (L_.length ? ' ub-2' : '') + '">' + tipSatir(ham, 'kamyon', 'Listede yok, bu adla kullan') + '</div>');
+    }
+    htmlYaz(kutu, h);
+    gizle(kutu, false);
+    inp.setAttribute('aria-expanded', 'true');
+    if (!q) kutu.scrollTop = 0;
   };
-  inp.oninput = () => {
-    yazdi = true;
-    ciz();
-  };
-  inp.onfocus = () => {
+  inp.addEventListener('focus', () => {
     yazdi = false;
     ciz();
-  };
-  document.addEventListener('click', e => {
-    if (e.target !== inp && !kutu.contains(e.target)) kutu.hidden = true;
+  });
+  inp.addEventListener('input', () => {
+    yazdi = true;
+    ciz();
+  });
+  inp.addEventListener('blur', kapat);
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !kutu.hidden) {
+      e.stopPropagation();
+      kapat();
+    }
+  });
+  // satıra dokununca alan odağını kaybetmesin (liste kapanmadan seçim yapılsın)
+  kutu.addEventListener('mousedown', e => {
+    if (e.target.closest('[data-tip]')) e.preventDefault();
+  });
+  kutu.addEventListener('click', e => {
+    const b = e.target.closest('[data-tip]');
+    if (!b) return;
+    inp.value = b.dataset.tip;
+    yazdi = false;
+    kapat();
+    inp.blur();
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
   });
 }
-// --- araç: görev ve görev türü ---
-const ARAC_GOREV = ['Araç komutanı', 'Sürücü', 'Yardımcı sürücü', 'Personel'];
+// Araç ayrıntısı penceresinin durumu: gösterilen araç
+const AD = { o: null };
+// Araç ayrıntısı penceresi (haritadaki işarete, mesajdaki konum düğmesine ya da izlenen araç kartına dokununca)
 function aracDetay(o) {
-  let s = $('ovAracD');
-  if (!s) {
-    s = document.createElement('div');
-    s.className = 'ov';
-    s.id = 'ovAracD';
-    s.innerHTML =
-      '<div class="sheet menu"><div class="mbas"><h2 id="adBas"></h2><button class="mx" aria-label="Kapat" onclick="this.closest(\'.ov\').classList.remove(\'open\')">✕</button></div><div id="adIc"></div></div>';
-    document.body.append(s);
-    try {
-      new MutationObserver(() => {
-        if (!s.classList.contains('open') && AR.sec) {
-          AR.sec = null;
-          Object.values(AR.M).forEach(aracYonUygula);
-        }
-      }).observe(s, { attributes: true, attributeFilter: ['class'] });
-    } catch (_) {}
-  }
-  const yas = (Date.now() - o.t) / 60000,
-    sn = aracSinif(o.tip);
-  $('adBas').textContent = (o.tur === 'kisi' ? '🧍 ' : '🚛 ') + (o.plaka || 'Araç');
-  $('adIc').innerHTML =
-    '<div class="adUst"><span class="adI">' +
-    aracSVG(sn, 92) +
-    '</span><div><b>' +
-    esc(o.tip || 'Araç') +
-    '</b><small>' +
-    esc(ARAC_SINIF[sn] || '') +
-    '</small>' +
-    (o._dis ? '<span class="adUy">⚠️ Rota dışında</span>' : '') +
-    (o._kopuk ? '<span class="adUy">⚠️ ' + Math.round(yas) + ' dk konum yok</span>' : '') +
-    '</div></div>' +
-    '<div class="adTab"><div><span>Gönderen</span><b>' +
-    esc(o.ad || '–') +
-    (o.gorev ? ' · ' + esc(o.gorev) : '') +
-    '</b></div><div><span>Araç komutanı</span><b>' +
-    esc(o.kom || '–') +
-    '</b></div>' +
-    (o.tel ? '<div><span>Telefon</span><b><a href="tel:' + esc(o.tel.replace(/[^0-9+]/g, '')) + '">' + esc(o.tel) + '</a></b></div>' : '') +
-    '<div><span>Görev</span><b>' +
-    esc(o.tur === 'bagimsiz' ? 'Bağımsız görev' + (o.varis ? ' → ' + o.varis : '') : 'Konvoy intikali') +
-    '</b></div><div><span>Hız</span><b>' +
-    (o.sp > 0.7 ? Math.round(o.sp * 3.6) + ' km/sa' : 'duruyor') +
-    '</b></div>' +
-    (() => {
-      const b = (typeof GM !== 'undefined' && GM.ll) || (typeof AR !== 'undefined' && AR.ll) || (typeof CK !== 'undefined' && CK.ll);
-      if (!b || !o.ll) return '';
-      const d = hav(b, o.ll);
-      return (
-        '<div><span>Size uzaklık</span><b>' +
-        (d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(d < 10000 ? 1 : 0) + ' km') +
-        '</b></div>'
-      );
-    })() +
-    '<div><span>Son konum</span><b>' +
-    (yas < 1 ? 'şimdi' : Math.round(yas) + ' dk önce') +
-    (o._rel ? ' · ' + esc(o._rel) : '') +
-    '</b></div></div>' +
-    '<div class="adDug">' +
-    (o.c
-      ? '<button class="mbtn pri" id="adMsj" style="background:#2f7d52">💬 Ekibe mesaj</button><button class="mbtn sec" id="adSor">❓ Durum sor</button>'
-      : '') +
-    '<button class="mbtn sec" id="adHarita">📍 Haritada göster</button>' +
-    (o.c ? '<button class="mbtn sec" id="adLink">🔗 İzleme linki paylaş</button>' : '') +
-    '</div>';
-  if ($('adLink')) $('adLink').onclick = () => izlemeLinkiPaylas(o.c, o.plaka, o.varis);
-  if ($('adSor')) $('adSor').onclick = () => durumSor(o);
-  if ($('adMsj'))
-    $('adMsj').onclick = () => {
-      s.classList.remove('open');
-      msjAc(o.c);
-    };
-  $('adHarita').onclick = () => {
-    s.classList.remove('open');
-    try {
-      follow = false;
-      map.setView(o.ll, Math.max(map.getZoom(), 14));
-    } catch (_) {}
-  };
-  document.querySelectorAll('.ov.open').forEach(x => x.classList.remove('open'));
-  s.classList.add('open');
+  if (!o) return;
+  AD.o = o;
+  const ov = formPencereKur({
+    id: 'ovAracD',
+    tur: 'alt',
+    baslik: '',
+    dinle: { click: aracDetayTik, 'pencere:kapandi': aracDetayKapandi }
+  });
+  aracDetayCiz();
+  pencereAc(ov);
 }
-
-// Araç penceresindeki araç tipi seçicisi (v220'de ses dosyasında duruyordu; sahibine taşındı)
-setTimeout(() => {
+// Ayrıntı penceresinin başlığını, gövdesini ve alt düğmelerini AD.o'ya göre yazar (açıkken her okumada yenilenir)
+function aracDetayCiz() {
+  const ov = $('ovAracD'),
+    o = AD.o;
+  if (!ov || !o) return;
+  const yas = (Date.now() - o.t) / 60000,
+    kisi = o.tur === 'kisi',
+    sn = kisi ? 'kisi' : o.tip ? aracSinif(o.tip) : 'kamyon',
+    sinifAd = kisi ? '' : o.tip ? ARAC_SINIF[sn] || '' : 'Araç tipi bildirilmedi';
+  formBaslik(ov, o.plaka || 'Araç', '');
+  const b = (watchId != null && lastFix) || (typeof GM !== 'undefined' && GM.ll) || AR.ll || (typeof CK !== 'undefined' && CK.ll),
+    uz = b && o.ll ? hav(b, o.ll) : null;
+  const bilgi = (simge, deger, ad) =>
+    '<div class="satir sikisik"><span class="satir-ik">' +
+    ik(simge) +
+    '</span><span class="satir-govde"><span class="satir-ad kes-2">' +
+    esc(deger) +
+    '</span><span class="satir-alt">' +
+    ad +
+    '</span></span></div>';
+  const tel = o.tel ? String(o.tel).replace(/[^0-9+]/g, '') : '';
+  htmlYaz(
+    ov.querySelector('.p-govde'),
+    '<div class="yigin">' +
+      '<div class="sira arac-detay-ust"><span class="arac-sil buyuk">' +
+      aracSVG(sn, 92) +
+      '</span><div class="yigin dar esnek"><b class="kes-2">' +
+      esc(kisi ? 'Yaya' : o.tip || 'Araç') +
+      '</b>' +
+      (sinifAd ? '<span class="dipnot">' + esc(sinifAd) + '</span>' : '') +
+      (o._dis || o._kopuk
+        ? '<span class="sira sarmali">' +
+          (o._dis ? '<span class="etiket tehlike">Rota dışında</span>' : '') +
+          (o._kopuk ? '<span class="etiket tehlike">' + Math.round(yas) + ' dk konum yok</span>' : '') +
+          '</span>'
+        : '') +
+      '</div></div>' +
+      '<dl class="veri"><div><dt>Hız</dt><dd>' +
+      (o.sp > 0.7 ? Math.round(o.sp * 3.6) + ' km/sa' : 'Duruyor') +
+      '</dd></div>' +
+      (o._rel
+        ? '<div><dt>Size göre</dt><dd>' + esc(o._rel) + '</dd></div>'
+        : uz != null
+          ? '<div><dt>Size uzaklık</dt><dd>' + kmYaz(uz) + '</dd></div>'
+          : '') +
+      '<div><dt>Son konum</dt><dd>' +
+      (yas < 1 ? 'Şimdi' : esc(kdOnce(o.t))) +
+      '</dd></div></dl>' +
+      '<div class="liste">' +
+      bilgi('kullanici', (o.ad || '–') + (o.gorev ? ' · ' + o.gorev : ''), 'Gönderen') +
+      bilgi('kalkan', o.kom || '–', 'Araç komutanı') +
+      (tel
+        ? '<a class="satir sikisik" href="tel:' +
+          esc(tel) +
+          '"><span class="satir-ik">' +
+          ik('telefon') +
+          '</span><span class="satir-govde"><span class="satir-ad">' +
+          esc(o.tel) +
+          '</span><span class="satir-alt">Telefon · aramak için dokunun</span></span>' +
+          ik('ileri', 'satir-ok') +
+          '</a>'
+        : '') +
+      bilgi('rota', o.tur === 'bagimsiz' ? 'Bağımsız görev' + (o.varis ? ' → ' + o.varis : '') : 'Konvoy intikali', 'Görev') +
+      (o.ll
+        ? '<button type="button" class="satir sikisik" data-is="goster"><span class="satir-ik">' +
+          ik('konum') +
+          '</span><span class="satir-govde"><span class="satir-ad">Haritada göster</span></span>' +
+          ik('ileri', 'satir-ok') +
+          '</button>'
+        : '') +
+      (o.c
+        ? '<button type="button" class="satir sikisik" data-is="link"><span class="satir-ik">' +
+          ik('paylas') +
+          '</span><span class="satir-govde"><span class="satir-ad">İzleme linkini paylaş</span></span>' +
+          ik('ileri', 'satir-ok') +
+          '</button>'
+        : '') +
+      '</div></div>'
+  );
+  const alt = o.c
+    ? '<button type="button" class="dugme" data-is="sor">' +
+      ik('soru') +
+      'Durum sor</button><button type="button" class="dugme ana" data-is="mesaj">' +
+      ik('mesaj') +
+      'Mesaj yaz</button>'
+    : '';
+  if (ov._alt !== alt) {
+    ov._alt = alt;
+    pencereKur('ovAracD', { alt });
+  }
+}
+// Açık ayrıntı penceresini aracın son satırıyla yeniler (araçlar her okunduğunda)
+function aracDetayYenile() {
+  if (!AD.o || !AD.o.c || !pencereAcikMi('ovAracD')) return;
+  const y = AR.L.find(x => x.c === AD.o.c);
+  if (y) {
+    AD.o = y;
+    aracDetayCiz();
+  }
+}
+// Ayrıntı penceresindeki dokunuşlar
+function aracDetayTik(e) {
+  const b = e.target.closest('[data-is]'),
+    o = AD.o;
+  if (!b || !o) return;
+  const is = b.dataset.is;
+  if (is === 'goster') {
+    pencereKapat('ovAracD');
+    aracHaritadaGoster(o.ll);
+  } else if (is === 'link') izlemeLinkiPaylas(o.c, o.plaka, o.varis);
+  else if (is === 'sor') durumSor(o);
+  else if (is === 'mesaj') {
+    pencereKapat('ovAracD');
+    msjAc(o.c);
+  }
+}
+// Ayrıntı penceresi kapanınca haritadaki seçim halkası kalkar
+function aracDetayKapandi() {
+  if (AR.sec) {
+    AR.sec = null;
+    Object.values(AR.M).forEach(aracIsaretYaz);
+  }
+}
+// Haritayı verilen konuma getirir; aracı takip kapanır, "Araca dön" düğmesi görünür
+function aracHaritadaGoster(ll) {
+  if (!ll) return;
   try {
-    tipSecici($('arcTipAra'), $('arcTipKutu'), '');
+    follow = false;
+    menuDurum('bFollow', false);
+    gizle($('bOrtala'), false);
+    map.setView(ll, Math.max(map.getZoom(), 14));
   } catch (_) {}
-}, 0);
+}

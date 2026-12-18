@@ -1587,8 +1587,15 @@ async function gunisik(o) {
   await p.clock.fastForward('01:05');
   await p.waitForFunction(() => /Varış karanlıkta olacak/.test(document.getElementById('gunIsik').textContent), null, { timeout: 20000 });
   dogrula(!!(await p.$('#gunIsik .hava-gun.uyari')), 'karanlıkta varış uyarı biçiminde gösterilmeli');
+  // asistanın önerisi de aynı koşulla çıkar (210 varisKaranlik)
+  const oneri = await p.evaluate(() =>
+    onerHesap()
+      .map(x => x.ad)
+      .join(' | ')
+  );
+  dogrula(/Varış gün batımından sonra \(17\.\d\d\)/.test(oneri), 'asistan önerisi de karanlıkta varışı söylemeli: ' + oneri);
   await ekran(o, G, 'gunisik-karanlik');
-  adim('gün ışığı: gündüz batım saati ve kalan süre (' + gunduz + '); intikalde varış karanlığa kalınca uyarı');
+  adim('gün ışığı: gündüz batım saati ve kalan süre (' + gunduz + '); intikalde varış karanlığa kalınca uyarı ve aynı asistan önerisi');
   await takipDurdur(G);
   await o.kapat(G);
 }

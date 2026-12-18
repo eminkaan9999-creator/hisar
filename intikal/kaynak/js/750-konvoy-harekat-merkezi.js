@@ -84,14 +84,17 @@ function hxAcildi() {
   document.body.classList.add('hxAcik');
   if (!HM.map) {
     HM.map = L.map('hxMap', { zoomControl: false, attributionControl: false, zoomSnap: 0.5 });
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      maxNativeZoom: 16
-    }).addTo(HM.map);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      maxNativeZoom: 16
-    }).addTo(HM.map);
+    /* güvenli modda dış harita yok (001): koyu zemin üzerinde güzergâh ve araçlar */
+    if (!GUV) {
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        maxNativeZoom: 16
+      }).addTo(HM.map);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        maxNativeZoom: 16
+      }).addTo(HM.map);
+    }
     HM.ly = L.layerGroup().addTo(HM.map);
     HM.map.on('zoomend', hxEtiketDuzen);
     HM.map.on('dragstart', () => (HM.elle = true));

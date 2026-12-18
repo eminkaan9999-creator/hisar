@@ -59,8 +59,10 @@ const ALTLIK = {
    · Uydu: karo görüntüsü. Önizleme (iki kademe yukarının karoları) + yüksek çözünürlüklü ekranda keskin görüntü (v219). */
 const RETINA = (window.devicePixelRatio || 1) >= 1.5;
 /* kaynak yazısı tek satıra sığsın diye kısa (dar ekranda haritanın üst satırını aşmaz) */
-const VK_ATF =
-  '<a href="https://openfreemap.org" target="_blank" rel="noopener">© OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
+/* güvenli modda harita kendi sitemizden gelir (OpenStreetMap verisi, OpenMapTiles şeması): kaynak yazısında OpenFreeMap anılmaz */
+const VK_ATF = GUV
+  ? '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıcıları · OpenMapTiles'
+  : '<a href="https://openfreemap.org" target="_blank" rel="noopener">© OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
 /* CARTO: çizim harita açılamadığında (ve internet varken) gösterilen NET karo haritası (yüksek çözünürlüklü). İstemci anahtarıdır: karo adresinde açık gider.
    CARTO karoları servis çalışanı önbelleğine alınmaz ve çevrimdışı indirilmez; çevrimdışı yedek Esri karolarıdır. */
 const CARTO_ANAHTAR = 'cb1_5ro2_1_7e7aaa336f0ef6285a3c42c0';

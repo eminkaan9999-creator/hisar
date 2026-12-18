@@ -1,14 +1,15 @@
 // ===== Yerler alanının düğme bağları: arama, kategori, yer ayrıntısı, süzgeç, yol tarifi, ölçme, hız sınırı, hızlı düğmeler =====
 // Bağlanan işlevler 270, 470, 500, 510, 520 ve 640'tadır (işlev bildirimleri baştan tanımlıdır; burada yalnız bağlanır).
 
-// harita üstü hızlı düğmeler (fOrtala ataması onclick olmalı ve 280'den önce yapılmalı: 280 onu sarar)
-$('fKatman').onclick = katmanDegistir;
+// harita üstü hızlı düğmeler (fOrtala ataması onclick olmalı ve 280'den önce yapılmalı: 280 onu sarar; fKatman 401'de: katman penceresi)
 $('fOrtala').onclick = ortala;
 $('fBildir').onclick = bildirAc;
 
 // arama penceresi
 $('mAra').addEventListener('input', araGirdi);
 $('mAra').addEventListener('keydown', araTus);
+// güvenli modda (001) adres araması kapalıdır: yalnız kontrol noktaları ve konvoy araçları aranır
+if (GUV) $('mAra').placeholder = 'Kontrol noktası ya da araç';
 $('araTemizle').onclick = araTemizle;
 $('mAraSon').addEventListener('click', araTikla);
 $('ovAra').addEventListener('pencere:acildi', araAcildi);

@@ -373,6 +373,8 @@ async function gzrGetir(url, ms) {
 }
 // Koordinatın yakınındaki yerleşimin adı (bulunamazsa null); alanlar: ters yer kaydındaki adres alanlarının öncelik sırası
 async function yerAdi(ll, zoom, alanlar) {
+  /* güvenli mod (001): adres servisine konum gitmez; ad kendi haritamızdaki en yakın yerleşimden (030) */
+  if (GUV) return yerelYerAdi(ll, zoom >= 14 ? 5 : 15);
   if (navigator.onLine === false) return null;
   try {
     const j = await gzrGetir(
@@ -548,6 +550,27 @@ async function yerBul(inp, hemen) {
   if (q === d.son && !hemen) return;
   d.son = q;
   const no = ++d.no;
+  /* güvenli mod (001): aranan yer dışarıya gönderilmez; kontrol noktaları, konvoy araçları ve son seçilen yerler aranır */
+  if (GUV) {
+    const k = yerKucuk(q),
+      Y = yerYerel(q).concat(
+        (store.get('it_sonAra') || [])
+          .filter(x => x && x.ll && x.ad && yerKucuk(x.ad).includes(k))
+          .map(x => Object.assign({}, x, { tur: 'son' }))
+      );
+    if (Y.length) yerCiz(d, Y);
+    else
+      yerCiz(
+        d,
+        [],
+        '',
+        yerDurum(
+          'Güvenli modda adres araması kapalı (aranan yer dışarıya gönderilmez). Kontrol noktaları ve son seçilen yerler aranabilir; yeni noktayı haritaya dokunarak seçin.',
+          'kilit'
+        )
+      );
+    return;
+  }
   if (navigator.onLine === false) {
     yerCiz(d, [], '', yerDurum('Bağlantı yok: arama yapılamadı.', 'wifi-yok'));
     return;

@@ -69,7 +69,29 @@ function vkYukle() {
   });
   return VK.p;
 }
-const vkStilU = ad => 'harita/' + ad + '.json?v=' + VKS;
+/* güvenli modda stil dosyalarının kendi sitemizi gösteren kopyaları (harita/*_g.json; sürümleri sw.js'teki önbellek listesiyle aynı) */
+const vkStilU = ad => (GUV ? 'harita/' + ad + '_g.json?v=1' : 'harita/' + ad + '.json?v=' + VKS);
+/* güvenli mod: stildeki sahte kök (hisar.yerel) bu uygulamanın harita-tr/ klasörüne çevrilir (001 TR_TABAN) */
+const trIstek = u => ({ url: String(u).split(TR_SAHTE).join(TR_TABAN) });
+/* Güvenli modda yer adı kendi haritamızdan: çizim haritanın yüklü parçalarındaki yerleşim adlarından (OpenMapTiles "place") en
+   yakını (km içinde). Adres servisine hiçbir şey gitmez; harita o bölgeyi göstermiyorsa ya da yerleşim yoksa null. */
+function yerelYerAdi(ll, km) {
+  try {
+    const m = VK.m;
+    if (!m || !ll || !VK.hazir) return null;
+    let en = null;
+    for (const f of m.querySourceFeatures('openmaptiles', { sourceLayer: 'place' })) {
+      const p = f.properties || {},
+        g = f.geometry;
+      if (!p.name || !g || g.type !== 'Point' || !/^(city|town|village|suburb|quarter|neighbourhood|hamlet)$/.test(p.class || '')) continue;
+      const d = hav(ll, [g.coordinates[1], g.coordinates[0]]);
+      if (d < (km || 8) * 1000 && (!en || d < en.d)) en = { d, ad: String(p['name:tr'] || p.name).slice(0, 80) };
+    }
+    return en ? en.ad : null;
+  } catch (_) {
+    return null;
+  }
+}
 // Çizim haritayı istenen stille açar (kitaplık ve stil hazır değilse önce yükler; olmazsa karo haritaya döner)
 function vkAc(ad) {
   VK.istek = ad;
@@ -167,7 +189,8 @@ function vkAdlar() {
 // Çizim harita gecikirken haritanın karo görüntüsünü geçici olarak gösterir (çizim harita ilk kez tam çizilince kaldırılır)
 function vkAraKur() {
   try {
-    if (!VK.acik || VK.tamam || VK.ara) return;
+    /* güvenli modda (001) dış karo görüntüsü istenmez: çizim harita gelene dek zemin rengi görünür */
+    if (GUV || !VK.acik || VK.tamam || VK.ara) return;
     const S = STIL[HRT.anah],
       Y = S && STIL[S.yedek];
     if (!S || !S.vk || !S.K) return;
@@ -199,6 +222,20 @@ function vkKapat() {
 }
 /* vektör harita kullanılamıyor: karo haritasına dön (kalici: bu cihazda WebGL yok / bağlam açılmıyor) */
 function vkVazgec(kalici, iz, baglanti) {
+  /* güvenli modda dış (karo) haritaya geçilmez: kendi haritası 20 sn sonra yeniden kurulur (bağlantı yoksa bağlantı gelince, aşağıdaki 'online') */
+  if (GUV) {
+    try {
+      clearTimeout(VK.bek);
+      clearTimeout(VK.guvT);
+      if (!kalici)
+        VK.guvT = setTimeout(() => {
+          try {
+            if (VK.acik && navigator.onLine !== false) vkYeniden();
+          } catch (_) {}
+        }, 20000);
+    } catch (_) {}
+    return;
+  }
   try {
     if (kalici) VK.yok = true;
     clearTimeout(VK.bek);
@@ -244,7 +281,7 @@ setInterval(() => {
 }, 2000);
 /* karo haritasına düşüldüyse vektör kaynağı aralıklı yoklanır (1, 2, 4 … en çok 10 dakikada bir); yanıt verince vektör haritaya dönülür */
 function vkYokla(yeniden) {
-  if (VK.yokT && !yeniden) return;
+  if (GUV || (VK.yokT && !yeniden)) return;
   clearTimeout(VK.yokT);
   const bek = (VK.yokA = yeniden ? Math.min(600000, (VK.yokA || 30000) * 2) : VK.yokA || 60000);
   VK.yokT = setTimeout(async () => {
@@ -292,6 +329,7 @@ function vkOlustur(ad) {
       refreshExpiredTiles: false,
       validateStyle: false,
       maxZoom: 22,
+      transformRequest: GUV ? trIstek : undefined,
       pixelRatio: Math.min(window.devicePixelRatio || 1, 3)
     });
   } catch (e) {
@@ -471,6 +509,8 @@ function vkSorunlu() {
 }
 // Seçilen harita türünün o an kullanılabilecek stili (çizim harita yoksa yedeği)
 function stilEtkin(ad) {
+  /* güvenli modda yalnız kendi çizim haritamız var (uydu ve karo yedekleri dış firmalardan gelir) */
+  if (GUV) return STIL[ad] && STIL[ad].vk ? ad : 'harita';
   let k = HRT.yedek[ad] || ad;
   if (STIL[k] && STIL[k].vk && (!vkVarMi() || vkSorunlu())) k = STIL[k].yedek;
   return STIL[k] ? k : 'uydu';
@@ -577,6 +617,7 @@ function stilYedek() {
 /* çizim harita yerine karo haritası gösteriliyorsa ve internet varsa: bulanık yedek yerine CARTO'nun net haritasına geçilir.
    Önce tek karoyla yoklanır (3,5 sn); CARTO sonradan açılmazsa 10 dakika yeniden denenmez. */
 function netDene(ad) {
+  if (GUV) return;
   try {
     const S = STIL[ad];
     if (!CARTO_ANAHTAR || !S || !S.net || !STIL[S.net] || navigator.onLine === false || Date.now() - (HRT.netYokT || 0) < 600000) return;
@@ -607,6 +648,11 @@ addEventListener('online', () => {
     } catch (_) {}
     VK.yokA = 0;
     HRT.netYokT = 0;
+    /* güvenli mod: bağlantı yokken kurulamayan kendi haritası bağlantı gelince yeniden kurulur */
+    if (GUV) {
+      if (VK.acik && (!VK.m || !VK.tamam)) vkYeniden();
+      return;
+    }
     if (Object.keys(HRT.yedek).length || (STIL[HRT.ad] && STIL[HRT.ad].vk && !VK.acik)) {
       HRT.yedek = {};
       stilKur(HRT.ad);
@@ -629,11 +675,13 @@ function keskinOlc(ms) {
 }
 /* gündüz için seçili harita: kullanıcının elle seçtiği son gündüz haritası (uydu ya da yol haritası) */
 function gunduzStil() {
+  if (GUV) return 'harita';
   const g = store.get('it_gunduz');
   return g === 'harita' || g === 'uydu' ? g : 'uydu';
 }
 /* Altlığı kurar ve seçimi yazar. Yalnız açılışta (kayıtlı seçimle), altlikSecElle'den ve "Otomatik" seçiliyken gün doğumu/batımında çağrılır. */
 function altlikSec(a) {
+  if (GUV && a === 'uydu') a = 'harita';
   const oto = a === 'oto';
   if (oto) a = gunGeceMi() ? 'gece' : gunduzStil();
   if (!STIL[a]) a = 'uydu';
@@ -673,7 +721,12 @@ setInterval(() => {
       const h = gunGeceMi() ? 'gece' : gunduzStil();
       if (h !== ALTG) {
         altlikSec('oto');
-        toast(h === 'gece' ? 'Gün battı: gece haritası açıldı' : 'Gün doğdu: gündüz haritası açıldı');
+        /* gece görüşü de (otomatikse) aynı anda değişir: tek bildirim (100 ggUygula sessiz) */
+        let gg = false;
+        try {
+          gg = ggUygula(true) === true;
+        } catch (_) {}
+        toast(h === 'gece' ? 'Gün battı: gece haritası' + (gg ? ' ve gece görüşü' : '') + ' açıldı' : 'Gün doğdu: gündüz haritası açıldı');
       }
     }
   } catch (_) {}
@@ -687,7 +740,8 @@ const KATMAN = [
 ];
 /* Seçim durumunu katman düğmelerine ve (açıksa) katman penceresine yazar */
 function katmanYaz() {
-  const sec = store.get('it_altlik') || 'uydu';
+  let sec = store.get('it_altlik') || 'uydu';
+  if (GUV && sec === 'uydu') sec = 'harita'; /* güvenli modda uydu yok (001) */
   document.querySelectorAll('#altlik button[data-a]').forEach(b => {
     sinifYaz(b, 'on', b.dataset.a === sec);
     b.setAttribute('aria-pressed', b.dataset.a === sec ? 'true' : 'false');
@@ -713,20 +767,22 @@ function katmanAc() {
     baslik: 'Harita türü',
     govde:
       '<div class="liste" role="radiogroup" aria-label="Harita türü">' +
-      KATMAN.map(
-        k =>
-          '<button type="button" class="satir" role="radio" data-a="' +
-          k.a +
-          '"><span class="satir-ik">' +
-          ik(k.ik) +
-          '</span><span class="satir-govde"><span class="satir-ad">' +
-          esc(k.ad) +
-          '</span><span class="satir-alt">' +
-          esc(k.alt) +
-          '</span></span>' +
-          ik('onay', 'hrt-secim') +
-          '</button>'
-      ).join('') +
+      KATMAN.filter(k => !GUV || k.a !== 'uydu')
+        .map(
+          k =>
+            '<button type="button" class="satir" role="radio" data-a="' +
+            k.a +
+            '"><span class="satir-ik">' +
+            ik(k.ik) +
+            '</span><span class="satir-govde"><span class="satir-ad">' +
+            esc(k.ad) +
+            '</span><span class="satir-alt">' +
+            esc(k.alt) +
+            '</span></span>' +
+            ik('onay', 'hrt-secim') +
+            '</button>'
+        )
+        .join('') +
       '</div><p class="dipnot hrt-yedek" hidden>Çizim harita şu an açılamıyor; yerine karo haritası gösteriliyor. Bağlantı düzelince kendiliğinden geri gelir.</p>'
   }));
   if (!ov._hrt) {

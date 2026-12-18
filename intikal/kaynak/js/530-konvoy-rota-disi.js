@@ -1,21 +1,56 @@
-// ===== Rota dışı uyarısı (askeri araç takibi) =====
+// ===== Rota dışı uyarısı (askerî araç takibi): güzergahtan eşikten fazla sapan araç herkese bildirilir =====
+// Plaka başına sapma durumu: dis (uyarı verildi mi), t0 (sapmanın başladığı an)
 const SAP = {};
-const sapEsik = () => {
+// Rota dışı eşiği (m); 0 = uyarı kapalı (Güzergah düzenle → Rota dışı uyarısı)
+function sapEsik() {
   const v = store.get('it_sapEsik');
   return v == null ? 2000 : +v;
-};
-const rolAd = r => (r === 'a' ? 'Araç' : 'Konvoy');
+}
+// Bu telefonun iletilerde ve kayıtlarda kullanılan plakası: araç telefonunda kendi aracı; ana araçta planın tek aracı
+// (bilgi notundaki araç listesi), eski biçimli notta konvoy komutanı metnindeki "Plaka:" satırı; bilinmiyorsa "Konvoy aracı"
 function kendiPlaka() {
   if (aracRol() || (typeof AR !== 'undefined' && AR.w != null && store.get('it_arac'))) {
     const a = store.get('it_arac');
     return (a && a.plaka) || 'Araç';
   }
-  const n = N();
-  return ((/Plaka(?:sı)?:\s*(.+)/.exec(n.kk || '') || [])[1] || 'Konvoy otobüsü').trim();
+  const n = N(),
+    P = (Array.isArray(n.arac) ? n.arac : []).map(a => String((a && a.plaka) || '').trim()).filter(Boolean);
+  if (P.length === 1) return P[0];
+  return ((/Plaka(?:sı)?:\s*(.+)/.exec(n.kk || '') || [])[1] || 'Konvoy aracı').trim();
 }
-async function sapmaKontrol(ll, sp) {
+// Bu telefon konvoya araç olarak katılmış (bağımsız olmayan) bir araçsa rota dışı denetimini araç konum akışı yapar
+function aracSapmaIzliyor() {
+  return typeof AR !== 'undefined' && AR.w != null && (store.get('it_arac') || {}).tur !== 'bagimsiz';
+}
+// Güzergah karayolu verisiyle mi kuruldu: yol servisine ulaşılamayınca noktalar düz çizgiyle birleşir; gerçek yol bu
+// çizgiden kilometrelerce açılabildiği için sapma ölçülemez (R2-09). "kısmi"de de bazı bacaklar düz çizgidir
+function sapmaYolVar() {
+  return !!(ROUTE && ROUTE.G && ROUTE.src === 'yol');
+}
+// Rota dışı şu an ölçülür mü: yol verisi var, intikal hareket etmiş (ana araç çıkış noktasını geçmiş; araç telefonunda
+// bu bilgi ana aracın yayınıyla gelir) ve bitmemiş. Hareketten önce garnizonda, varıştan sonra tesiste "ROTA DIŞI"
+// iletisi gitmez; araç listesi ve konvoy durumu da "rota dışında" demez
+function sapmaOlculur() {
+  try {
+    return sapmaYolVar() && gecilen.has(0) && !nbBitti();
+  } catch (_) {
+    return false;
+  }
+}
+// Konumu güzergahla karşılaştırır: eşikten fazla sapma 2,5 dakika sürerse (mola ve duruş hariç) bir kez "ROTA DIŞI"
+// iletisi gönderilir; eşiğin %60'ına dönünce "güzergaha geri döndü" iletisi gider. kaynak 'arac': araç konum akışından.
+// Araç telefonu konvoy takibini de devralmışsa aynı konum iki akıştan gelir; yalnız araç akışı sayılır, yoksa takibin
+// yeni başlayan hız doğrulaması ilk konumlarda "duruyor" der ve 2,5 dakikalık sayaç baştan başlar
+async function sapmaKontrol(ll, sp, kaynak) {
   const esik = sapEsik();
   if (!esik || !ll || !ROUTE || !ROUTE.G || !hesapVar()) return;
+  if (kaynak !== 'arac' && aracSapmaIzliyor()) return;
+  if (!sapmaOlculur()) {
+    // ölçülemeyen sürede sayaç ve "uyarı verildi" durumu sıfırlanır: sonraki intikal temiz başlar, varıştan sonra
+    // tesis çevresinde "güzergaha geri döndü" iletisi de gitmez
+    for (const k in SAP) delete SAP[k];
+    return;
+  }
   const plaka = kendiPlaka(),
     s_ = SAP[plaka] || (SAP[plaka] = { dis: false, t0: 0 });
   let r;
@@ -34,14 +69,26 @@ async function sapmaKontrol(ll, sp) {
     if (!s_.dis && now - s_.t0 >= 150000) {
       s_.dis = true;
       let yer = '';
-      try {
-        const q = await fetch(
-          'https://nominatim.openstreetmap.org/reverse?format=json&zoom=12&accept-language=tr&lat=' + ll[0] + '&lon=' + ll[1]
-        );
-        const j = await q.json(),
-          a = j.address || {};
-        yer = [a.town || a.county || a.village, a.province || a.state].filter(Boolean).join(', ');
-      } catch (_) {}
+      // yer adı en çok 4 sn beklenir: ağ asılı kalırsa uyarı yer adısız gider, dakikalarca gecikmez
+      const ac = new AbortController(),
+        sure = setTimeout(() => ac.abort(), 4000);
+      // güvenli mod: adres servisi yerine kendi haritamızdaki en yakın yerleşim (030)
+      if (GUV) {
+        yer = yerelYerAdi(ll, 15) || '';
+        clearTimeout(sure);
+      } else
+        try {
+          const q = await fetch(
+            'https://nominatim.openstreetmap.org/reverse?format=json&zoom=12&accept-language=tr&lat=' + ll[0] + '&lon=' + ll[1],
+            { signal: ac.signal }
+          );
+          const j = await q.json(),
+            a = j.address || {};
+          yer = [a.town || a.county || a.village, a.province || a.state].filter(Boolean).join(', ');
+        } catch (_) {
+        } finally {
+          clearTimeout(sure);
+        }
       const txt =
         '⚠️ ROTA DIŞI: ' +
         plaka +
@@ -51,76 +98,23 @@ async function sapmaKontrol(ll, sp) {
         kmYaz(r.off) +
         ' uzakta' +
         (yer ? ' (' + yer + ')' : '') +
-        '. Konum: https://maps.google.com/?q=' +
+        '. Konum: ' +
+        (GUV ? '' : 'https://maps.google.com/?q=') + // güvenli modda harita firmasına bağlantı yok, yalnız koordinat
         ll[0].toFixed(5) +
         ',' +
         ll[1].toFixed(5);
       soyle('Dikkat, rota dışına çıkıldı');
-      toast('Rota dışı uyarısı gönderildi');
-      msjGonder(txt, '');
+      // sonuç bildirimi ileti gittikten sonra (sohbetin "Mesaj gönderildi" bildirimi onun üstüne yazmasın)
+      msjGonder(txt, '').then(ok => ok && toast('Rota dışı uyarısı gönderildi'));
     }
   } else if (r.off < esik * 0.6) {
     if (s_.dis) {
       s_.dis = false;
-      msjGonder('✅ ' + plaka + ' saat ' + hm(now) + ' itibarıyla güzergaha geri döndü.', '');
+      msjGonder('✅ ' + plaka + ' saat ' + hm(now) + ' itibarıyla güzergaha geri döndü.', '').then(
+        ok => ok && toast('Güzergaha dönüş bildirildi')
+      );
       soyle('Güzergaha geri dönüldü');
     }
     s_.t0 = 0;
   }
-}
-
-function adKontrol(ham) {
-  const ad = String(ham || '')
-    .trim()
-    .replace(/\s+/g, ' ');
-  const k = ad.split(' ').filter(Boolean);
-  if (k.length < 2) return { ok: false, neden: 'Adınızı ve soyadınızı yazın. Örnek: Tnk.Yzb. Ahmet YILMAZ' };
-  if (/(.)\1\1\1/i.test(ad.replace(/\s/g, ''))) return { ok: false, neden: 'Ad geçersiz görünüyor (aynı harf tekrarı).' };
-  if (!/[A-Za-zÇĞİÖŞÜçğıöşü]{2,}/.test(ad)) return { ok: false, neden: 'Lütfen gerçek adınızı ve soyadınızı yazın.' };
-  const yasak = [
-    'test',
-    'deneme',
-    'admin',
-    'asd',
-    'asdf',
-    'asdasd',
-    'qwe',
-    'qwerty',
-    'xxx',
-    'abc',
-    'yok',
-    'bilinmiyor',
-    'misafir',
-    'anonim',
-    'kullanici',
-    'kullanıcı',
-    'isimsiz',
-    'adsiz',
-    'adsız',
-    'sik',
-    'sikik',
-    'amk',
-    'aq',
-    'orospu',
-    'piç',
-    'pic',
-    'göt',
-    'got',
-    'yarrak',
-    'yarak',
-    'oç',
-    'salak',
-    'aptal',
-    'gerizekalı',
-    'şerefsiz',
-    'ibne',
-    'kahpe',
-    'fuck',
-    'shit',
-    'lol',
-    'bok'
-  ];
-  if (k.some(w => yasak.includes(w.toLocaleLowerCase('tr').replace(/[.,]/g, ''))))
-    return { ok: false, neden: 'Lütfen gerçek adınızı ve soyadınızı yazın.' };
-  return { ok: true, ad };
 }

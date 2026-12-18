@@ -160,6 +160,12 @@ function otoIsler() {
 }
 /* Harita parçaları küçük önbelleklere bölünür: açılışta yalnız ekrandaki bölgenin önbelleği açılır (tek dev önbellek açılışı yavaşlatıyordu) */
 function karoParca(u) {
+  /* kendi Türkiye haritası (güvenli mod): hizmet işçisinin bölmeleriyle aynı (sw.js trGetir; 8. kademeye kadar kademe başına bir,
+     sonrası 16×16 parçalık bölgeler; yazı tipi, simge ve paket bilgisi "sabit") */
+  if (u.startsWith(TR_TABAN)) {
+    const t = /^(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(u.slice(TR_TABAN.length).split('?')[0]);
+    return !t ? 'hisar-tr-sabit' : +t[1] <= 8 ? 'hisar-tr-' + t[1] : 'hisar-tr-' + t[1] + '-' + (+t[2] >> 4) + '-' + (+t[3] >> 4);
+  }
   let z,
     x,
     y,
@@ -254,7 +260,7 @@ function otoDurak(toplu) {
 }
 // Aynı anda kaç parça istenir: güzergâh/çevre 4 (intikalde 3), Türkiye geneli 2; ağ yavaşsa, veri tasarrufu açıksa ya da (Türkiye geneli) pil azsa daha az
 function otoIzin(toplu) {
-  let n = toplu ? 2 : watchId != null ? 3 : 4;
+  let n = toplu === 'tr' ? 4 : toplu ? 2 : watchId != null ? 3 : 4; /* 'tr': güvenli modda kendi sitemizin Türkiye paketi */
   const c = navigator.connection || {},
     b = OTO.pil;
   if (c.saveData || /2g/.test(c.effectiveType || '') || (toplu && b && !b.charging && b.level < 0.2)) n = 1;
@@ -327,7 +333,7 @@ async function otoHavuz(urls, bas, kayit, toplu) {
         } catch (_) {}
         otoYaz();
       }
-      if (toplu) await otoUyku(120); /* Türkiye geneli: istekler arasında kısa ara */
+      if (toplu) await otoUyku(toplu === 'tr' ? 25 : 120); /* Türkiye geneli: istekler arasında kısa ara (kendi sitemizde daha kısa) */
     }
   };
   await Promise.all(Array.from({ length: 4 }, isci));
@@ -344,6 +350,7 @@ async function otoHavuz(urls, bas, kayit, toplu) {
 }
 // Otomatik indirme turu: işleri sırayla yürütür, ilerlemeyi ve biten işleri kaydeder
 async function otoIndir() {
+  if (GUV) return otoIndirG();
   if (OTO.calisiyor || IND.calisiyor || !navigator.onLine || document.hidden) return;
   if (!window.caches || Date.now() < OTO.bekT) return;
   OTO.calisiyor = true;
@@ -496,6 +503,112 @@ async function otoIndir() {
     otoYaz();
   }
 }
+/* ===== Güvenli mod (v224/v225): Türkiye haritası uygulamanın kendi sitesinden (harita-tr/) iner, hiçbir firmaya istek gitmez =====
+   Sıra: güzergâh koridoru (8–13) → bulunduğum yer (11–13) → tüm Türkiye 12. kademeye kadar (liste.txt, ~240 MB; 13. kademenin
+   kalanı haritaya bakıldıkça iner). Yalnız pakette olan parçalar istenir (denizde/sınır dışında parça yok). Paket sürümü (ozet.json)
+   değişince yeniden denetlenir; telefonda olan parça yeniden istenmez. Kayıtlar (v225 ile aynı): it_trInd {s, i} ya da {s, bitti, t};
+   güzergâh it_trRota, bulunduğum yer it_trCevre. Eski yabancı harita önbellekleri bir kez silinir (it_eskiSil224; Normal moddan
+   Güvenli moda dönülünce yeniden: 560). */
+const TRL = { s: '', L: null, var: null };
+// Paketteki parçaların listesi (bir oturumda bir kez okunur; sürüm değişince yeniden)
+async function trListe(surum) {
+  if (TRL.s === surum && TRL.L) return TRL;
+  const t = await (await fetch(TR_TABAN + 'liste.txt', { cache: 'no-cache' })).text();
+  TRL.L = t
+    .split('\n')
+    .map(x => x.trim())
+    .filter(Boolean);
+  TRL.var = new Set(TRL.L);
+  TRL.s = surum;
+  return TRL;
+}
+async function otoIndirG() {
+  if (OTO.calisiyor || !navigator.onLine || document.hidden || !window.caches || Date.now() < OTO.bekT) return;
+  OTO.calisiyor = true;
+  OTO.durak = '';
+  OTO_ACIK.clear();
+  try {
+    if (OTO.dolu) {
+      if ((await otoBosYer()) < 50e6) return;
+      OTO.dolu = false;
+    }
+    if (!store.get('it_eskiSil224')) {
+      try {
+        for (const ad of await caches.keys()) if (/^hisar-(k2-|karo-v1|v1-)/.test(ad)) await caches.delete(ad);
+      } catch (_) {}
+      store.set('it_eskiSil224', 1);
+    }
+    const oz = await (await fetch(TR_TABAN + 'ozet.json', { cache: 'no-cache' })).json(),
+      surum = String(oz.surum || oz.karo || 1);
+    let K = store.get('it_trInd') || {};
+    if (K.s !== surum) K = { s: surum, i: 0 };
+    /* güzergâh koridoru ve bulunduğum yer: 13. kademe dahil (yalnız pakette olanlar) */
+    const rs = surum + '|' + ((ROUTE && ROUTE.G) || []).length + '|' + yon,
+      rk = store.get('it_trRota') || {},
+      ck = store.get('it_trCevre'),
+      ll = (typeof lastFix !== 'undefined' && lastFix) || (typeof GM !== 'undefined' && GM.ll) || null;
+    const rotaGerek = rk.s !== rs,
+      cevreGerek = !!(ll && isFinite(ll[0]) && (!ck || ck.s !== surum || hav(ck.ll, ll) > 2000));
+    if (K.bitti && !rotaGerek && !cevreGerek) {
+      OTO.bitti = true;
+      OTO.is = '';
+      return;
+    }
+    OTO.bitti = false;
+    try {
+      navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {});
+    } catch (_) {}
+    const P = await trListe(surum),
+      adr = L_ => L_.filter(k => P.var.has(k)).map(k => TR_TABAN + k + '.pbf');
+    const Ur = rotaGerek ? adr(otoRota()) : [],
+      Uc = cevreGerek ? adr(otoCevre(13)) : [],
+      Ut = K.bitti
+        ? []
+        : (oz.ek || []).map(x => TR_TABAN + x).concat(P.L.filter(k => +k.split('/')[0] <= 12).map(k => TR_TABAN + k + '.pbf')),
+      b0 = Math.min(K.i || 0, Ut.length);
+    OTO.n = Ur.length + Uc.length + Ut.length;
+    OTO.y = b0;
+    let dur = false;
+    // Bir işi indirir; bittiyse true (yer kalmadıysa OTO.dolu, sunucu hata veriyorsa ara verilir)
+    const is = async (U, ad, bas, kayit, toplu) => {
+      OTO.is = ad;
+      otoYaz();
+      const r = await otoHavuz(U, bas, kayit, toplu);
+      let tamam = r.tamam;
+      if (tamam && !(await otoYazildi(r.yeni))) {
+        OTO.dolu = true;
+        tamam = false;
+      }
+      if (r.cok) otoAra();
+      dur = !tamam && (r.dur || r.cok || OTO.dolu);
+      return { r, tamam };
+    };
+    if (Ur.length && (await is(Ur, 'güzergâh', 0, () => {}, false)).tamam) store.set('it_trRota', { s: rs, t: Date.now() });
+    if (!dur && Uc.length && (await is(Uc, 'bulunduğunuz yer', 0, () => {}, false)).tamam)
+      store.set('it_trCevre', { s: surum, ll: ll.slice(0, 2), t: Date.now() });
+    if (!dur && Ut.length) {
+      /* Türkiye geneli başlamadan yer denetlenir: 50 MB'den az kaldıysa başlamaz (R4-04) */
+      if ((await otoBosYer()) < 50e6) OTO.dolu = true;
+      else {
+        const { r, tamam } = await is(Ut, 'tüm Türkiye', b0, k => store.set('it_trInd', { s: surum, i: k }), 'tr');
+        if (tamam) {
+          store.set('it_trInd', { s: surum, bitti: 1, t: Date.now() });
+          OTO.bekK = 0;
+        } else store.set('it_trInd', { s: surum, i: Math.max(b0, Math.min(r.ilkHata, r.i - 16)) });
+      }
+    }
+    if (!dur && !OTO.dolu) {
+      const T = store.get('it_trInd') || {};
+      OTO.bitti = !!T.bitti && T.s === surum && (store.get('it_trRota') || {}).s === rs;
+      if (OTO.bitti) OTO.is = '';
+    }
+  } catch (_) {
+    otoAra();
+  } finally {
+    OTO.calisiyor = false;
+    otoYaz();
+  }
+}
 // Biten işlerde inemeyen parça sayısı (durum yazısında gösterilir)
 function otoEksikSay() {
   const T_ = store.get('it_otoIs') || {};
@@ -523,20 +636,24 @@ function otoYaz() {
     ton = 'tehlike';
     etiket = 'Yer yok';
   } else if (OTO.bitti) {
-    metin =
-      'Çevrimdışı harita hazır: güzergâh ve tüm Türkiye (detaylı) bu telefonda' +
-      (OTO.eksik ? ' · ' + OTO.eksik + ' parça sunucudan inemedi' : '');
+    metin = GUV
+      ? 'Çevrimdışı harita hazır: güzergâh ve tüm Türkiye bu telefonda'
+      : 'Çevrimdışı harita hazır: güzergâh ve tüm Türkiye (detaylı) bu telefonda' +
+        (OTO.eksik ? ' · ' + OTO.eksik + ' parça sunucudan inemedi' : '');
     ton = 'olumlu';
     etiket = 'Hazır';
   } else if (OTO.calisiyor) {
-    metin = 'Harita kendiliğinden iniyor: %' + y + (OTO.is ? ' · ' + OTO.is : '');
+    metin = (GUV ? 'Türkiye haritası' : 'Harita') + ' kendiliğinden iniyor: %' + y + (OTO.is ? ' · ' + OTO.is : '');
     etiket = '%' + y;
     cubuk = true;
   } else if (Date.now() < OTO.bekT) {
     metin = 'Harita sunucusu şu an yanıt vermiyor; biraz sonra kendiliğinden yeniden denenecek.';
     ton = 'uyari';
     etiket = 'Bekliyor';
-  } else metin = 'Harita kendiliğinden iner: güzergâh, bulunduğunuz yer ve tüm Türkiye (detaylı)';
+  } else
+    metin = GUV
+      ? 'Türkiye haritası kendiliğinden iner (kendi sitemizden; güzergâh ve konum kimseye bildirilmez)'
+      : 'Harita kendiliğinden iner: güzergâh, bulunduğunuz yer ve tüm Türkiye (detaylı)';
   const el = $('otoInd');
   if (el) {
     yaz(el, metin);

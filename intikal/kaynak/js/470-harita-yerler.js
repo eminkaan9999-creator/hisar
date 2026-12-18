@@ -62,6 +62,7 @@ function yerBasaAl(x) {
 // Menü satırı bu kişiye açık mı: kurucu "kim neyi görsün"de satırı gizlediyse (hidden, yetkiUygula yazar) bu alanın
 // düğmeleri o işe ikinci kapı olmaz. Satır yoksa açık sayılır.
 function yerKapiAcik(id) {
+  if (GUV && GUV_KAPALI.includes(id)) return false; /* güvenli modda kapalı (001) */
   const s = $(id);
   return !s || !s.hidden;
 }
@@ -113,6 +114,7 @@ async function poiYukleYerel() {
 POI.ilk = poiYukleYerel();
 // Sunucuya karo isteği (osm işlevi); 30 sn'de yanıt gelmezse vazgeçilir
 async function poiIste(k, ll) {
+  if (GUV) return null; /* güvenli mod (001): yerler OpenStreetMap'ten (sunucu üzerinden) istenmez; telefonda saklı olanlar kullanılır */
   const ac = new AbortController(),
     zt = setTimeout(() => ac.abort(), 30000);
   try {
@@ -135,7 +137,7 @@ async function poiGetir() {
   try {
     const K = karoListe(),
       eksik = K.filter(k => !POI.v[k]);
-    if (eksik.length && navigator.onLine !== false) {
+    if (eksik.length && navigator.onLine !== false && !GUV) {
       const ll = lastFix || pointAt(prog);
       const j = await poiIste(eksik.slice(0, 400), [+ll[0], +ll[1]]);
       if (j && j.v) {
@@ -202,7 +204,7 @@ async function poiGorunum() {
   } catch (_) {
     return;
   }
-  if (z < 11 || POI.gyuk || navigator.onLine === false) return;
+  if (GUV || z < 11 || POI.gyuk || navigator.onLine === false) return;
   const eksik = gorunurKarolar().filter(k => !POI.v[k]);
   if (!eksik.length) return;
   POI.gyuk = true;

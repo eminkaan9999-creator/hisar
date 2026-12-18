@@ -17,6 +17,21 @@ function gunOlaylari(lat, lng, t) {
   }
   return { dog, bat };
 }
+/* Takip sürerken varış karanlığa kalacak mı: şimdi gündüz, varış yerinde tahmini varış anında güneş ufkun altında. Gün ışığı
+   satırı (bu dosya) ve asistanın "varış gün batımından sonra" önerisi (770) aynı koşulu kullanır.
+   Döner: null ya da { bat: varış yerinde bugünün gün batımı } */
+function varisKaranlik(ll, now) {
+  try {
+    const tot = CUM[CUM.length - 1] || 0;
+    if (!ll || watchId == null || !(tot > 0 && tot - prog > YAKIN)) return null;
+    const e = eta(last()),
+      son = R[R.length - 1];
+    if (!(e > now && gunesAcisi(ll[0], ll[1], now) >= -0.833 && gunesAcisi(son[0], son[1], e) < -0.833)) return null;
+    return { bat: gunOlaylari(son[0], son[1], now).bat };
+  } catch (_) {
+    return null;
+  }
+}
 // Kalan sürenin metni ("45 dk", "2 sa 10 dk")
 function gunKalan(ms) {
   const d = Math.max(0, Math.round(ms / 60000));
@@ -47,15 +62,7 @@ function gunIsikGuncel() {
         simge = y.dog ? 'gun-dogumu' : 'ay';
         metin = y.dog ? 'Gün doğumu <b>' + hm(y.dog) + '</b> · ' + gunKalan(y.dog - now) : 'Gece';
       }
-      let karanlik = false;
-      try {
-        const tot = CUM[CUM.length - 1] || 0;
-        if (watchId != null && tot > 0 && tot - prog > YAKIN) {
-          const e = eta(last()),
-            son = R[R.length - 1];
-          karanlik = e > now && gunesAcisi(ll[0], ll[1], now) >= -0.833 && gunesAcisi(son[0], son[1], e) < -0.833;
-        }
-      } catch (_) {}
+      const karanlik = !!varisKaranlik(ll, now);
       h =
         '<div class="hava-gun' +
         (karanlik ? ' uyari' : '') +

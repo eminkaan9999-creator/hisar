@@ -23,6 +23,7 @@ function hzcSifirla() {
 }
 // Tahmini alır (yalnız intikal sürerken ya da izlenirken; 30 dakikada bir, noktalar değişince hemen); zorla: beklemeden
 async function hzcGetir(zorla) {
+  if (GUV) return; /* güvenli modda hava servisine istek gitmez (001) */
   try {
     if (!R.length || !WPD.length || !(watchId != null || CS.izle)) {
       hzcCiz();

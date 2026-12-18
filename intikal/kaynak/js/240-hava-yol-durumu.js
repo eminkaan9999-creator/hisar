@@ -122,7 +122,7 @@ function havaYerleri() {
 }
 // Havayı alır (en çok 4,5 dakikada bir; 8 km'den fazla yer değişince dakikada bir); zorla: beklemeden
 async function havaGetir(zorla) {
-  if (!R.length) return;
+  if (GUV || !R.length) return; /* güvenli modda hava servisine istek gitmez (001) */
   const yer = havaYerleri();
   const yd_ = HAVA && HAVA.ll && yer[0].ll ? hav(HAVA.ll, yer[0].ll) : 0;
   if (!zorla && Date.now() - havaT < 4.5 * 60000 && !(yd_ > 8000 && Date.now() - havaT > 60000)) return;
@@ -345,6 +345,12 @@ function havaIskelet() {
 }
 // Ana ekrandaki hava kutusunu yazar (yalnız değişen parça DOM'a yazılır)
 function havaYaz() {
+  /* güvenli mod: kutu görünmez (99-guvenli.css); okuyanlar (durum görseli, asistan) boş bulsun */
+  if (GUV) {
+    const h = $('hava');
+    if (h && h.textContent) h.textContent = '';
+    return;
+  }
   const el = $('hava'),
     kap = havaIskelet();
   if (!kap) return;

@@ -212,13 +212,14 @@ let _telefonNo = 0;
  *                                       (Chromium her konum değişiminde dinleyicilere önce "konum alınamadı" hatası yollar; bkz. README)
  * @param {'block'|'allow'} [sec.serviceWorkers]
  * @param {boolean} [sec.vektorHarita]   true: vektör harita (MapLibre) denensin; varsayılan false → karo haritası (hafif ve belirlenimci)
+ * @param {boolean} [sec.guvenliMod]    true: güvenli mod açık (yayındaki varsayılan; harita-tr/, dış istek yok); varsayılan false → normal mod (it_guvMod = '0')
  * @param {'kabul'|'ret'|Function} [sec.diyalog]  yerel confirm()/alert() pencerelerine yanıt (varsayılan: kabul)
  * @param {boolean} [sec.ac]             sayfayı hemen aç ve uygulamanın hazır olmasını bekle (varsayılan: true)
  * @param {object}  [sec.baglam]         browser.newContext'e eklenecek seçenekler
  * @param {object}  [sec.dis]            bu telefona özel üçüncü taraf sahte ayarları (bkz. sahte-sunucu.mjs → bagla)
  */
 export async function telefonAc(browser, sunucu, sec = {}) {
-  const s = { ad: 'telefon' + ++_telefonNo, kurulumYolu: sec.kurulum ? 'link' : 'yok', konum: [39.7079, 34.4588], konumIzni: true, konumKipi: 'sahte', serviceWorkers: 'block', vektorHarita: false, diyalog: 'kabul', ac: true, linkEki: '', ...sec };
+  const s = { ad: 'telefon' + ++_telefonNo, kurulumYolu: sec.kurulum ? 'link' : 'yok', konum: [39.7079, 34.4588], konumIzni: true, konumKipi: 'sahte', serviceWorkers: 'block', vektorHarita: false, guvenliMod: false, diyalog: 'kabul', ac: true, linkEki: '', ...sec };
   if (!s.url) throw new Error('telefonAc: url gerekli (dunyaKur().url)');
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', userAgent: ANDROID_UA,
@@ -228,10 +229,27 @@ export async function telefonAc(browser, sunucu, sec = {}) {
   });
   context.setDefaultTimeout(15000);
   const bag = await sunucu.bagla(context, { ad: s.ad, uygulama: s.url, dis: s.dis || {} });
+  /* setOffline yalnız tarayıcının ağını keser: sahte sunucunun tarayıcı içinde yakaladığı istekler (Supabase, üçüncü taraf, kısa link)
+     yine yanıtlanırdı. Çevrimdışıyken bağlamdaki bütün istekler "bağlantı yok" hatasıyla kesilir (sonra kurulan yakalama önce çalışır;
+     hizmet işçisinin önbellekten verdiği yanıtlar etkilenmez). */
+  const agAc = context.setOffline.bind(context),
+    agYok = r => r.abort('internetdisconnected').catch(() => {});
+  let cevrimdisi = false;
+  context.setOffline = async kapali => {
+    kapali = !!kapali;
+    if (kapali !== cevrimdisi) {
+      cevrimdisi = kapali;
+      if (kapali) await context.route('**/*', agYok);
+      else await context.unroute('**/*', agYok);
+    }
+    return agAc(kapali);
+  };
 
   // yerel depo tohumu: yalnız İLK belge yüklemesinde yazılır (uygulamanın kendi yenilemelerinde yeniden yazılmaz)
   const depo = { ...(s.depo || {}) };
   if (!s.vektorHarita) depo.it_vkSorun = Date.now(); // vektör harita 20 dk denenmez → karo haritası
+  // güvenli mod (v224'ten beri varsayılan açık) sınamalarda kapalıdır: uygulamanın kendi ayarı ('0' = normal mod). Güvenli mod sınaması: guvenliMod: true
+  if (!s.guvenliMod && !('it_guvMod' in depo)) depo.it_guvMod = 0;
   if (s.kurulum && s.kurulumYolu === 'yerel') depo.it_cfg = s.kurulum.cfg;
   if (s.hesap) Object.assign(depo, s.hesap.depo);
   await context.addInitScript(tohum => {
@@ -992,83 +1010,14 @@ export async function konumYurut(telefon, { dan, a, hiz = 22, adim = 1000, sure 
 
 // ─────────────────────────────────────────── hızlı konvoy, araç, konvoy durumu ───────────────────────────────────────────
 
-const HZ = { pencere: '#ovHizli', ad: '#hzAd', neredenAd: '#hzNrAd', nereye: '#hzNereye', sonuc: '#hzNereyeK .yrS', plaka: '#hzPl', personel: '#hzPer', basla: '#hzBasla', uyari: '#hzUy', tamam: '#ovHizliOk', tamamAlt: '#hzOkAlt', paylasIzle: '#hzPaylasIzle', paylasArac: '#hzPaylasArac', kapat: '#hzKapat2' };
+const HZ = { pencere: '#ovHizli', ad: '#hzAd', neredenAd: '#hzNrAd', nereye: '#hzNereye', sonuc: '#hzNereyeK button', plaka: '#hzPl', personel: '#hzPer', basla: '#hzBasla', uyari: '#hzUy', tamam: '#ovHizliOk', tamamAlt: '#hzOkAlt', paylasIzle: '#hzPaylasIzle', paylasArac: '#hzPaylasArac', kapat: '#hzKapat2' };
 const ARC = { kart: '#arcKart', katil: '#arcKatil', pencere: '#ovArac', plaka: '#arcPl', tip: '#arcTipAra', gorev: '#arcGorev', tur: '#arcTur', varis: '#arcVaris', komutan: '#arcKom', tel: '#arcTel', kaydet: '#arcKaydet', ayril: '#arcAyril', link: '#arcLink', gorevPenceresi: '#ovGorev' };
-const KD = { pencere: '#ovKd', icerik: '#kdIc', satir: '#kdIc .kdS' };
+const KD = { pencere: '#ovKd', icerik: '#kdIc', satir: '#kdIc [data-arac]' };
 const IZL = { kart: '#kmt', sonKonum: '#kmtSon', hiz: '#nhV', varisKutusu: '#navEta', varisSaati: '#neVar', kalan: '#neKm', sure: '#neSure' };
 Object.assign(SECICI, { hizli: HZ, arac: ARC, konvoyDurumu: KD, izleme: IZL });
+// Konvoy adımlarının kendisi konvoy alanının yardımcısında (yeni işaretlemeye göre: kimlik ve data-* nitelikleriyle; aynı ad ve imza).
+export { KONVOY, planlarAc, hizliKonvoyKur, aracPenceresiAc, aracOlarakKatil, konvoyDurumuAc, konvoydaAracBekle } from './akis/konvoy-yardimci.mjs';
 
-/**
- * Hızlı konvoy kurar (Menü → Hızlı konvoy): bulunulan yerden `varis`a güzergah oluşturur, takibi başlatır.
- * Uygulama bu sırada sayfayı kendisi yeniler; adım, yenilemeden sonra açılan "paylaş" penceresine dek bekler.
- * Varış araması üçüncü taraf yer servislerine gider; sahte sunucu küçük bir yer sözlüğüyle yanıtlar (sunucu.dis.yerler).
- * @returns {Promise<{ ad: string, izlemeLinki: string|null }>}
- */
-export async function hizliKonvoyKur(telefon, { varis = 'Yeşiltepe', ad = '', plaka = '', personel = '', linkPaylas = true } = {}) {
-  const p = telefon.page;
-  await menuSec(telefon, MENU.hizliKonvoy);
-  await p.waitForSelector(HZ.pencere + '.open');
-  // çıkış yeri: telefonun konumu alınır, adı bulunur
-  await p.waitForFunction(sec => { const t = document.querySelector(sec).textContent; return !!t && t !== 'Bulunduğum yer'; }, HZ.neredenAd);
-  await p.fill(HZ.nereye, varis);
-  await p.locator(HZ.sonuc, { hasText: varis }).first().click();
-  await p.waitForFunction(() => /🏁/.test(document.getElementById('ovHizli').textContent));
-  if (ad) await p.fill(HZ.ad, ad);
-  if (plaka) await p.fill(HZ.plaka, plaka);
-  if (personel !== '') await p.fill(HZ.personel, String(personel));
-  await telefon.yenilenmeBekle(() => p.click(HZ.basla));
-  await p.waitForSelector(HZ.tamam + '.open', { timeout: 20000 });
-  const sonuc = { ad: ((await telefon.depoOku('it_hizli')) || {}).ad || '', izlemeLinki: null };
-  if (linkPaylas) {
-    await p.click(HZ.paylasIzle);
-    sonuc.izlemeLinki = await bekle(() => telefon.paylasilanLink(), { aciklama: telefon.ad + ': izleme linki paylaşılmadı' });
-  }
-  return sonuc;
-}
-/**
- * Konvoya araç olarak katılır: araç kartındaki "Aracımı seç ve katıl" (davet linkiyle açıldıysa) ya da Menü → "Bu telefon bir araçta".
- * Plakayı yazar, kaydeder; araç satırının sunucuya yazılmasını bekler. Ardından açılan görev/izin formunu kapatır.
- * @returns {Promise<object>} araç satırını yazan isteğin kaydı (ek: 'v<hesap kodu>')
- */
-export async function aracOlarakKatil(telefon, { plaka = '06 TNK 042', tip = '', gorev = 'Sürücü', tur = 'konvoy', varis = '', komutan = '', tel = '' } = {}) {
-  const p = telefon.page, S = telefon.sunucu;
-  if (await p.locator(ARC.katil).isVisible()) await p.click(ARC.katil);
-  else await menuSec(telefon, MENU.aracKatil);
-  await p.waitForSelector(ARC.pencere + '.open');
-  await p.fill(ARC.plaka, plaka);
-  if (tip) await p.fill(ARC.tip, tip);
-  await p.selectOption(ARC.gorev, gorev);
-  await p.selectOption(ARC.tur, tur);
-  if (varis) await p.fill(ARC.varis, varis);
-  if (komutan) await p.fill(ARC.komutan, komutan);
-  if (tel) await p.fill(ARC.tel, tel);
-  const suz = { telefon: telefon.ad, ad: 'konum', islem: 'yaz', ek: /^v[0-9a-z]{6}$/ };
-  const once = S.istekSay(suz);
-  const gorevAcilacak = !((await telefon.depoOku('it_gorev')) || {}).durum; // hareket izni yoksa uygulama görev formunu açar
-  await p.click(ARC.kaydet);
-  const k = await S.bekle(() => S.istekBul(suz)[once], { aciklama: telefon.ad + ': araç satırı sunucuya yazılmadı (konum alınabiliyor mu?)' });
-  dogrula(k.durum === 200, telefon.ad + ': araç satırı reddedildi: ' + JSON.stringify(k.yanit));
-  if (gorevAcilacak) {
-    await p.waitForSelector(ARC.gorevPenceresi + '.open');
-    await pencereKapat(telefon, ARC.gorevPenceresi.slice(1));
-  }
-  await p.waitForSelector(ARC.ayril); // araç kartı "konvoydasınız" durumuna geçti
-  return k;
-}
-/** "Konvoy durumu" penceresini açar (Menü → Konvoy durumu). Liste 10 sn'de bir kendiliğinden yenilenir. */
-export async function konvoyDurumuAc(telefon) {
-  const p = telefon.page;
-  if (!(await p.locator(KD.pencere + '.open').count())) await menuSec(telefon, MENU.konvoyDurumu);
-  await p.waitForSelector(KD.pencere + '.open');
-  return p.locator(KD.icerik);
-}
-/** Konvoy durumu listesinde, metni (plaka, ad …) içeren araç satırının görünmesini bekler; satırın metnini döndürür. */
-export async function konvoydaAracBekle(telefon, metin, { zamanAsimi = 25000 } = {}) {
-  await konvoyDurumuAc(telefon);
-  const satir = telefon.page.locator(KD.satir, { hasText: metin }).first();
-  await satir.waitFor({ timeout: zamanAsimi });
-  return (await satir.innerText()).replace(/\s+/g, ' ').trim();
-}
 /**
  * Harita üstündeki göstergeler (izleyen telefonda konvoyun, yayıncı telefonda kendi aracının değerleri).
  * @returns {Promise<{ izliyor: boolean, sonKonum: string|null, hiz: string|null, varisSaati: string|null, kalan: string|null, sure: string|null }>}

@@ -326,22 +326,17 @@ async function kategoriAc(t, ad) {
   await p.waitForSelector('#ovKat.open');
 }
 
-// ── 0) hızlı düğmeler: katman adı okunur, ortala hatasız ──
+// ── 0) hızlı düğmeler: katman düğmesi dört seçenekli pencereyi açar (ayrıntısı harita.mjs'te), ortala hatasız ──
 async function dugmelerBolumu(A) {
   const p = A.page;
   await anaEkran(A);
-  const adlar = ['Uydu görüntüsü', 'Yol haritası', 'Gece haritası', 'Otomatik harita (gün ışığına göre)'];
-  const gorulen = new Set();
-  for (let i = 0; i < 4; i++) {
-    await p.click('#fKatman');
-    await bekle(async () => adlar.includes(await A.toast()), {
-      zamanAsimi: 5000,
-      aciklama: 'katman bildirimi okunur değil: ' + (await A.toast())
-    });
-    gorulen.add(await A.toast());
-    await uyu(300);
-  }
-  dogrula(gorulen.size === 4, 'dört katmanın dördü de sırayla gelmeli: ' + [...gorulen].join(', '));
+  await p.click('#fKatman');
+  await p.waitForSelector('#ovKatman.open');
+  const secenek = await p.$$eval('#ovKatman .satir[data-a]', L => L.map(b => b.dataset.a));
+  dogrula(secenek.join(',') === 'uydu,harita,gece,oto', 'katman penceresinde dört seçenek olmalı: ' + secenek.join(', '));
+  await p.click('#ovKatman .satir[data-a="harita"]');
+  await p.waitForFunction(() => !document.getElementById('ovKatman').classList.contains('open'));
+  await uyu(300);
   await p.click('#fOrtala');
   await dokunmaAlani(A, '#navFab', 'hızlı düğmeler');
 }

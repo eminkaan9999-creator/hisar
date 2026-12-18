@@ -267,6 +267,11 @@ async function araYap(q, hemen) {
   } catch (_) {}
   ARA.ac = null;
   const yerel = araYerel(q);
+  /* güvenli mod (001): aranan yer dışarıya gönderilmez; yalnız güzergâhtaki noktalar ve konvoy araçları aranır */
+  if (GUV) {
+    araCiz({ q, yerel, durum: q ? 'guvenli' : 'bos' });
+    return;
+  }
   if (q.length < 2) {
     araCiz({ q, yerel, durum: q ? 'kisa' : 'bos' });
     return;
@@ -360,11 +365,23 @@ function araCiz(d) {
         '</button></div>';
       if (ARA.gcAcik) h += liste(gc);
     }
-    if (!h) h = araBos('ara', 'Yer arayın', 'Kontrol noktası, il, ilçe, köy, adres ya da işletme adı yazın.');
+    if (!h)
+      h = GUV
+        ? araBos('ara', 'Nokta ya da araç arayın', 'Kontrol noktası ya da konvoy aracı adı yazın. Güvenli modda adres araması kapalıdır.')
+        : araBos('ara', 'Yer arayın', 'Kontrol noktası, il, ilçe, köy, adres ya da işletme adı yazın.');
   } else {
     const hepsi = d.yerel.concat(d.uzak || []);
     if (hepsi.length) h += liste(hepsi);
-    if (d.durum === 'kisa') {
+    if (d.durum === 'guvenli') {
+      h += hepsi.length
+        ? '<p class="dipnot ub-3">Güvenli modda adres araması kapalı: yalnız güzergâhtaki noktalar ve konvoy araçları arandı.</p>'
+        : araBos(
+            'kilit',
+            'Sonuç bulunamadı',
+            'Güvenli modda adres araması kapalı; aranan yer dışarıya gönderilmez. Kontrol noktaları ve konvoy araçları aranabilir.'
+          );
+      durum = hepsi.length ? hepsi.length + ' sonuç' : 'Sonuç bulunamadı';
+    } else if (d.durum === 'kisa') {
       if (!hepsi.length) h += araBos('ara', 'Biraz daha yazın', 'İnternette aramak için en az iki harf gerekir.');
     } else if (d.durum === 'yukleniyor') {
       h += hepsi.length ? '<p class="ara-bekle dipnot"><span class="donen"></span>İnternette aranıyor…</p>' : araBos('', 'Aranıyor…', '');
@@ -502,7 +519,7 @@ function katKarolar(ref) {
 // Kategori penceresini açar; çevredeki karoların eksiğini sunucudan ister (bekleyen varsa 15 sn sonra yeniden)
 async function katAc(i, kaynak) {
   const k = KAT[i];
-  if (!k) return;
+  if (!k || GUV) return; /* güvenli modda (001) yakındaki yerler sunucunun harita aracısından istenmez; çipler de gizlidir (99) */
   const no = ++KS.no;
   clearTimeout(KS.t);
   const yeni = KS.i !== i || !pencereAcikMi('ovKat'); // yeni tür ya da ilk açılış: liste başa alınır

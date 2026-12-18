@@ -94,7 +94,11 @@ function asistanAnla(ham) {
   if (/(hastane|acil servis|saglik ocagi|devlet hastanesi)/.test(s)) return { tip: 'yer', kat: 'Hastane' };
   if (/(benzin|akaryakit|yakit|mazot|motorin|dizel|petrol|istasyon|pompa)/.test(s)) return { tip: 'yer', kat: 'Benzinlik' };
   if (/eczane/.test(s)) return { tip: 'yer', kat: 'Eczane' };
-  if (/(konvoy\w*|araclar\w*|araclarin)\s*(durum\w*|nerede|ne durumda|nasil)|durum\w* (ne|nasil)|kim nerede|konvoy durumu/.test(s))
+  /* "hava durumu nasıl" / "yol durumu ne" konvoy sorusu değildir (aşağıda hava) */
+  if (
+    !/\bhava\b|yol durumu/.test(s) &&
+    /(konvoy\w*|araclar\w*|araclarin)\s*(durum\w*|nerede|ne durumda|nasil)|durum\w* (ne|nasil)|kim nerede|konvoy durumu/.test(s)
+  )
     return { tip: 'konvoy' };
   if (
     /(ne zaman|saat kac\w*|kacta|ne vakit)\s*.*(var\w*|ulas\w*|gel\w*)|(varis|ulasis)\w*\s*(saat\w*|ne zaman|kac)|tahmini varis|ne zaman varir/.test(
@@ -426,13 +430,15 @@ function asGoreli(o) {
 async function asYerBul(q, ikinci) {
   const L_ = yerYerel(q);
   if (L_ && L_.length) return { ad: L_[0].ad, ll: L_[0].ll };
-  try {
-    const r = await fetch(
-      'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&accept-language=tr&q=' + encodeURIComponent(q)
-    );
-    const j = await r.json();
-    if (j && j[0]) return { ad: j[0].display_name.split(',')[0], ll: [+j[0].lat, +j[0].lon] };
-  } catch (_) {}
+  /* güvenli mod (001): aranan yer dışarıya gönderilmez (yalnız yerel kayıtlar) */
+  if (!GUV)
+    try {
+      const r = await fetch(
+        'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&accept-language=tr&q=' + encodeURIComponent(q)
+      );
+      const j = await r.json();
+      if (j && j[0]) return { ad: j[0].display_name.split(',')[0], ll: [+j[0].lat, +j[0].lon] };
+    } catch (_) {}
   if (!ikinci) {
     const q2 = String(q).replace(/(ya|ye|na|ne|a|e)$/i, '');
     if (q2 !== q && q2.length >= 3) return asYerBul(q2, true);
@@ -1012,21 +1018,18 @@ function onerHesap() {
     }
   } catch (_) {}
   try {
-    const ll = asBenLL();
-    if (ll && watchId != null) {
-      const o = gunOlaylari(ll[0], ll[1], now),
-        et = eta(last());
-      if (o.bat && now < o.bat && et > o.bat + 10 * 60000)
-        L_.push({
-          k: 'kr' + new Date().toDateString(),
-          ik: 'ay',
-          ton: 'bilgi',
-          ad: 'Varış gün batımından sonra (' + hm(o.bat) + ')',
-          alt: 'Farları kontrol edin',
-          m: 'Varış gün batımından sonra (' + hm(o.bat) + ') · farları kontrol edin',
-          is: () => {}
-        });
-    }
+    // gün ışığı satırıyla (210 varisKaranlik) aynı koşul
+    const o = varisKaranlik(asBenLL(), now);
+    if (o && o.bat)
+      L_.push({
+        k: 'kr' + new Date().toDateString(),
+        ik: 'ay',
+        ton: 'bilgi',
+        ad: 'Varış gün batımından sonra (' + hm(o.bat) + ')',
+        alt: 'Farları kontrol edin',
+        m: 'Varış gün batımından sonra (' + hm(o.bat) + ') · farları kontrol edin',
+        is: () => {}
+      });
   } catch (_) {}
   return L_.filter(x => !ONR.g.has(x.k));
 }

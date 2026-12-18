@@ -2,52 +2,87 @@
 // Araç telefonu (konvoya araç olarak katılan ya da intikali yürüten) azami hızı aşarsa:
 // sürücüye sesli uyarı, 20 sn sürerse komutanlara bildirim, her ihlal ölçüm noktalarıyla sunucuya yazılır.
 // Kanıt: telefonun GPS hızı + bağımsız kontrol (konumlar arası mesafe ÷ süre) + konum doğruluğu + uyarı saatleri.
+// Kayıt biçimi, kuyruk (it_hzKuyruk) ve bilgi notu metni (hzKanit / hzNot) eski sürümlerle birebir aynıdır.
+
+// Hız sınırını doğrular: 20–200 arası tam sayı döner, değilse null (sunucudan ya da telefondan gelen bozuk değer kullanılmaz)
+function hzLimGecerli(x) {
+  const v = Math.round(+x);
+  return v >= 20 && v <= 200 ? v : null;
+}
 const HIK = {
   w: null,
   B: [],
   ac: null,
-  lim: +store.get('it_hzLim') || 80,
+  lim: hzLimGecerli(store.get('it_hzLim')) || 80,
   limT: 0,
   ust0: 0,
   alt0: 0,
   uyT: 0,
+  uyN: 0,
   yazT: 0,
-  kuyruk: store.get('it_hzKuyruk') || [],
+  kuyruk: Array.isArray(store.get('it_hzKuyruk')) ? store.get('it_hzKuyruk') : [],
+  // komutanlara henüz gitmemiş bildirimler: kayıt kimliği → 'bas' (ihlal başladı) | 'son' (ihlal sona erdi)
+  bil: (() => {
+    const b = store.get('it_hzBil');
+    return b && typeof b === 'object' && !Array.isArray(b) ? b : {};
+  })(),
   L: [],
   yuk: false,
-  goruldu: store.get('it_hzGor') || 0
+  okundu: false,
+  hata: false,
+  sonT: '',
+  tamT: 0,
+  ayar: null,
+  goruldu: +store.get('it_hzGor') || 0
 };
 const HZ_AYAR = 'hayar000000';
+// yinelenen sesli uyarının aralığı: ilk uyarıdan sonra 1, sonra 3, sonra her 5 dakikada bir
+const HZ_UYARI_ARA = [60000, 180000, 300000];
+// Satır kimliği: 6 karakter saniye zamanı + 4 rastgele karakter (36'lık taban; aynı anda açılan kayıtlar çakışmasın)
 const hzId = () =>
-  Date.now().toString(36).padStart(8, '0').slice(-8) +
-  Array.from(crypto.getRandomValues(new Uint8Array(2)), b => '0123456789abcdefghijklmnopqrstuvwxyz'[b % 36]).join('');
+  Math.floor(Date.now() / 1000)
+    .toString(36)
+    .padStart(6, '0')
+    .slice(-6) + Array.from(crypto.getRandomValues(new Uint8Array(4)), b => '0123456789abcdefghijklmnopqrstuvwxyz'[b % 36]).join('');
+// Hız ihlallerini görebilen hesap: kurucu ya da yetkili
 const hzYetkili = () => {
   const h = store.get('it_hesap');
   return !!(h && (h.kurucu || h.yetkili));
 };
+// Bu telefon araç olarak konvoyda ya da intikali yürütüyorsa hız izlenir
 function hzAktif() {
   return (typeof AR !== 'undefined' && AR.w != null) || watchId != null;
 }
+// Süreyi "N sn" / "N dk M sn" diye yazar (bilgi notu biçimi; değişmez)
 function hzSure(ms) {
   const s = Math.round(ms / 1000);
   return s < 60 ? s + ' sn' : Math.floor(s / 60) + ' dk' + (s % 60 ? ' ' + (s % 60) + ' sn' : '');
 }
+// Zamanı SS:DD:ss diye yazar (bilgi notu biçimi; değişmez)
 function hzSaat(t) {
   const d = new Date(t),
     p = n => String(n).padStart(2, '0');
   return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
 }
+// Sunucudaki sınır satırını okur (5 dakikada bir); satırın kimin yazdığı da saklanır
 async function hzLimitOku() {
   if (Date.now() - HIK.limT < 5 * 60000) return;
   HIK.limT = Date.now();
   try {
     const o = await satirOku(HZ_AYAR);
-    if (o && o.lim >= 20 && o.lim <= 200) {
-      HIK.lim = o.lim;
-      store.set('it_hzLim', o.lim);
-    }
+    if (o) hzAyarAl(o);
   } catch (_) {}
 }
+// Sınır satırını benimser: geçerli değilse sınır değişmez, yalnız kim/ne zaman bilgisi saklanır
+function hzAyarAl(o) {
+  const v = hzLimGecerli(o.lim);
+  if (v) {
+    HIK.lim = v;
+    store.set('it_hzLim', v);
+  }
+  HIK.ayar = { lim: v, t: +o.t || 0, ad: typeof o.ad === 'string' ? o.ad.slice(0, 80) : '' };
+}
+// Araç etkinken konum izlenir; etkinlik bitince izleme durur, süren ihlal kapanır
 function hzWatch() {
   const a = hzAktif();
   if (a && HIK.w == null) {
@@ -63,6 +98,7 @@ function hzWatch() {
     if (HIK.ac) hzBitir();
   }
 }
+// Her konumda: ölçümü belleğe al (5 dk), doğruluğu 40 m'den iyi olanla hızı değerlendir
 function hzFix(p) {
   const t = p.timestamp || Date.now(),
     ll = [p.coords.latitude, p.coords.longitude],
@@ -88,32 +124,49 @@ function hzMesafe(t0, t1) {
   const sn = P.length > 1 ? (P[P.length - 1].t - P[0].t) / 1000 : 0;
   return { m, sn, v: sn > 0 ? (m / sn) * 3.6 : 0, n: P.length };
 }
+// Geçerli sınır: konvoy sınırı (HIK.lim) ile bulunulan yolun yol tipine göre yasal sınırının (640 hizSiniri; yol tipi
+// bilinmiyorsa null) küçüğü — paneldeki hız göstergesi de aynı sınırı gösterir. h verilmezse 640'tan okunur.
+function hzSinir(h) {
+  if (h === undefined)
+    try {
+      h = hizSiniri();
+    } catch (_) {
+      h = null;
+    }
+  return HIK.lim > 0 && h && h.v > 0 ? Math.min(h.v, HIK.lim) : HIK.lim;
+}
+// Hızı geçerli sınırla karşılaştırır. Eşik sınır + 3 km/sa: 8 sn aşılırsa sesli uyarı (1 → 3 → 5 dk arayla yinelenir);
+// 20 sn aşılır ve bu sürenin bağımsız ortalaması da eşiğin üstündeyse kayıt açılır (kayda o anki geçerli sınır yazılır).
+// 3 sn eşiğin altında kalınca aşım sayacı sıfırlanır; 20 sn altında kalınca kayıt kapanır; 60 sn altında kalınca uyarı
+// aralığı baştan başlar.
 function hzDegerlendir(x, v) {
-  const lim = HIK.lim,
-    ust = v > lim + 3,
+  const lim = hzSinir(),
+    esik = lim + 3,
+    ust = v > esik,
     now = x.t;
   if (ust) {
     HIK.alt0 = 0;
     if (!HIK.ust0) HIK.ust0 = now;
-    if (now - HIK.ust0 >= 8000 && now - HIK.uyT > 60000) {
+    const ara = HIK.uyN ? HZ_UYARI_ARA[Math.min(HIK.uyN - 1, HZ_UYARI_ARA.length - 1)] : 0;
+    if (now - HIK.ust0 >= 8000 && now - HIK.uyT >= ara) {
       HIK.uyT = now;
+      HIK.uyN++;
       try {
         soyle('Dikkat. Hız sınırı ' + lim + '. Hızınız ' + Math.round(v) + '. Hızınızı düşürün. Bu ihlal kayda geçiyor.');
       } catch (_) {}
-      toast('⚠️ Hız sınırı ' + lim + ' km/s · hızınız ' + Math.round(v) + ' · kayda geçiyor');
+      toast('Hız sınırı ' + lim + ' km/sa · hızınız ' + Math.round(v) + ' km/sa · kayda geçiyor');
       if (HIK.ac) HIK.ac.uy.push(now);
       else HIK.uyBek = now;
     }
     if (!HIK.ac && now - HIK.ust0 >= 20000) {
       const k = hzMesafe(HIK.ust0, now);
-      if (k.n >= 5 && k.v > lim) {
-        hzAc(HIK.ust0, now);
-      }
+      if (k.n >= 5 && k.v > esik) hzAc(HIK.ust0, now, lim);
     }
   } else {
     if (!HIK.alt0) HIK.alt0 = now;
-    if (now - HIK.alt0 >= 20000) {
-      HIK.ust0 = 0;
+    if (now - HIK.alt0 >= 3000) HIK.ust0 = 0;
+    if (now - HIK.alt0 >= 60000 && !HIK.ac) {
+      HIK.uyN = 0;
       HIK.uyBek = 0;
     }
   }
@@ -143,7 +196,9 @@ function hzDegerlendir(x, v) {
     else if (now - HIK.yazT > 30000) hzYaz();
   }
 }
-function hzAc(t0, now) {
+// İhlal kaydını açar (aşımın başından beri ölçülen noktalarla), sunucuya yazar, komutanlara bildirir; lim: aşılan
+// geçerli sınır (kayıt biçimi aynı: tek sayı)
+function hzAc(t0, now, lim) {
   const a = store.get('it_arac') || {},
     k = kimBilgi();
   let yer = '';
@@ -172,7 +227,7 @@ function hzAc(t0, now) {
     ad: k.ad || '',
     c: k.c || '',
     cz: k.cz || '',
-    lim: HIK.lim,
+    lim: lim > 0 ? lim : HIK.lim,
     bas: t0,
     son: now,
     max: mx ? mx[3] : 0,
@@ -184,13 +239,10 @@ function hzAc(t0, now) {
     surum: SURUM
   };
   HIK.uyBek = 0;
+  hzBilKoy(HIK.ac.id, 'bas');
   hzYaz();
-  pushHedef(
-    '🚨 ' + HIK.ac.plaka + ' hız sınırını aşıyor: ' + Math.round(HIK.ac.max) + ' km/s (sınır ' + HIK.lim + ')' + (yer ? ' · ' + yer : ''),
-    { yonetici: 1 },
-    'HİSAR – Hız ihlali'
-  );
 }
+// Kaydın bağımsız özeti: yol, süre, mesafe ÷ süre ortalaması, GPS ortalaması, ortanca doğruluk, ölçüm sayısı
 function hzOzet(A) {
   const P = (A.P || []).filter(p => p[2] <= (A.son || Infinity));
   let m = 0;
@@ -207,6 +259,7 @@ function hzOzet(A) {
     n: P.length
   };
 }
+// İhlali kapatır: son hâli kuyruğa ve sunucuya, özet bildirimi komutanlara
 function hzBitir() {
   const A = HIK.ac;
   if (!A) return;
@@ -214,25 +267,51 @@ function hzBitir() {
   HIK.ust0 = 0;
   A.bit = A.son;
   A.bitti = 1;
+  hzBilKoy(A.id, 'son');
   hzKuyrukKoy(A);
   hzKuyrukGonder();
-  const o = hzOzet(A);
-  pushHedef(
-    '🚨 ' +
-      A.plaka +
-      ' hız ihlali sona erdi · ' +
-      hzSure(A.bit - A.bas) +
-      ' · en yüksek ' +
-      A.max +
-      ' km/s (sınır ' +
-      A.lim +
-      ') · ' +
-      (o.m / 1000).toFixed(1) +
-      ' km',
-    { yonetici: 1 },
-    'HİSAR – Hız ihlali kaydı'
-  );
 }
+// Komutanlara gidecek bildirimi kaydın kimliğiyle bekletir (kayıt sunucuya ulaşınca gönderilir, bkz. hzBildir);
+// kuyrukta kaydı kalmamış eski bekleyenler bu arada silinir
+function hzBilKoy(id, tur) {
+  const K = new Set(HIK.kuyruk.map(r => r.id).concat(id, HIK.ac ? HIK.ac.id : []));
+  for (const k of Object.keys(HIK.bil)) if (!K.has(k)) delete HIK.bil[k];
+  HIK.bil[id] = tur;
+  store.set('it_hzBil', HIK.bil);
+}
+// Kayıt sunucuya ulaştı: bekleyen komutan bildirimini gönderir. Böylece çekim yokken başlayan ya da biten ihlalin bildirimi
+// kaybolmaz, çekim gelince kaydıyla birlikte gider. Biten kayıt için yalnız "sona erdi" gider (açılış bildirimi gitmediyse de).
+function hzBildir(r) {
+  const tur = HIK.bil[r.id];
+  if (!tur || (tur === 'son' && !r.bitti)) return;
+  delete HIK.bil[r.id];
+  store.set('it_hzBil', HIK.bil);
+  if (tur === 'bas')
+    pushHedef(
+      '🚨 ' + r.plaka + ' hız sınırını aşıyor: ' + Math.round(r.max) + ' km/s (sınır ' + r.lim + ')' + (r.yer ? ' · ' + r.yer : ''),
+      { yonetici: 1 },
+      'HİSAR – Hız ihlali'
+    );
+  else {
+    const o = hzOzet(r);
+    pushHedef(
+      '🚨 ' +
+        r.plaka +
+        ' hız ihlali sona erdi · ' +
+        hzSure(r.bit - r.bas) +
+        ' · en yüksek ' +
+        r.max +
+        ' km/s (sınır ' +
+        r.lim +
+        ') · ' +
+        (o.m / 1000).toFixed(1) +
+        ' km',
+      { yonetici: 1 },
+      'HİSAR – Hız ihlali kaydı'
+    );
+  }
+}
+// Süren ihlalin anlık kopyasını kuyruğa koyup gönderir (30 sn'de bir)
 async function hzYaz() {
   const A = HIK.ac;
   HIK.yazT = Date.now();
@@ -240,6 +319,7 @@ async function hzYaz() {
   hzKuyrukKoy(JSON.parse(JSON.stringify(A)));
   await hzKuyrukGonder();
 }
+// Kaydı telefondaki kuyruğa koyar (aynı kimliğin eskisinin yerine; en çok 30 kayıt)
 function hzKuyrukKoy(rec) {
   HIK.kuyruk = HIK.kuyruk.filter(r => r.id !== rec.id);
   HIK.kuyruk.push(rec);
@@ -248,16 +328,25 @@ function hzKuyrukKoy(rec) {
 }
 // çekim yoksa kayıt telefonda bekler, çekim gelince kendiliğinden gönderilir
 async function hzKuyrukGonder() {
-  if (HIK.gonderiyor || !HIK.kuyruk.length) return;
+  if (HIK.gonderiyor) return void (HIK.yeniden = 1);
+  if (!HIK.kuyruk.length) return;
   HIK.gonderiyor = true;
   try {
-    for (const r of HIK.kuyruk.slice()) {
-      const rec = Object.assign({}, r, { oz: hzOzet(r) });
-      const ok = await satirYaz('h' + r.id, rec);
-      if (ok) HIK.kuyruk = HIK.kuyruk.filter(x => x !== r);
-      else break;
-    }
-    store.set('it_hzKuyruk', HIK.kuyruk);
+    let hata = false;
+    do {
+      HIK.yeniden = 0;
+      for (const r of HIK.kuyruk.slice()) {
+        const rec = Object.assign({}, r, { oz: hzOzet(r) });
+        if (!(await satirYaz('h' + r.id, rec))) {
+          hata = true;
+          break;
+        }
+        HIK.kuyruk = HIK.kuyruk.filter(x => x !== r);
+        store.set('it_hzKuyruk', HIK.kuyruk);
+        hzBildir(r);
+      }
+      // gönderim sürerken kuyruğa yeni kayıt girdiyse (ör. ihlal bu arada bitti) beklemeden o da gönderilir
+    } while (!hata && HIK.yeniden && HIK.kuyruk.length);
   } finally {
     HIK.gonderiyor = false;
   }
@@ -286,37 +375,54 @@ window.addEventListener('online', () => {
 });
 
 // ----- komutan ekranı: hız ihlalleri listesi ve kanıt -----
-async function hzOku() {
+// Kayıtları okur: ilk okumada, pencere açılınca ve 10 dakikada bir tamamı; arada yalnız son okumadan sonra değişenler
+async function hzOku(tam) {
   if (HIK.yuk) return HIK.L;
   HIK.yuk = true;
   try {
     const k = await pushKimlik();
     if (!k) return HIK.L;
-    const r = await fetch(SB + '/rest/v1/konum?select=veri,t&kanal=like.' + k.kanal + MSJ_EK + 'h*&order=t.desc&limit=100', {
-      headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
-      cache: 'no-store'
-    });
+    const tamOku = tam || !HIK.sonT || Date.now() - HIK.tamT > 10 * 60000;
+    const r = await fetch(
+      SB +
+        '/rest/v1/konum?select=veri,t&kanal=like.' +
+        k.kanal +
+        MSJ_EK +
+        'h*' +
+        (tamOku ? '' : '&t=gt.' + encodeURIComponent(HIK.sonT)) +
+        '&order=t.desc&limit=100',
+      { headers: { apikey: SBK, Authorization: 'Bearer ' + SBK }, cache: 'no-store' }
+    );
+    if (!r.ok) throw new Error('okunamadı');
     const X = await r.json(),
-      L_ = [];
-    for (const x of X || []) {
+      L_ = tamOku ? [] : HIK.L.slice();
+    let sonT = tamOku ? '' : HIK.sonT;
+    for (const x of Array.isArray(X) ? X : []) {
+      if (typeof x.t === 'string' && x.t > sonT) sonT = x.t;
       try {
         const o = await coz(x.veri);
-        if (o && o.id && o.P) L_.push(o);
-        else if (o && o.lim && !o.id) {
-          HIK.lim = o.lim;
-          store.set('it_hzLim', o.lim);
-        }
+        if (o && o.id && Array.isArray(o.P)) {
+          const i = L_.findIndex(a => a.id === o.id);
+          if (i >= 0) L_[i] = o;
+          else L_.push(o);
+        } else if (o && !o.id && o.lim != null) hzAyarAl(o);
       } catch (_) {}
     }
-    L_.sort((a, b) => b.bas - a.bas);
+    L_.sort((a, b) => (+b.bas || 0) - (+a.bas || 0));
     HIK.L = L_;
+    HIK.sonT = sonT;
+    if (tamOku) HIK.tamT = Date.now();
+    HIK.okundu = true;
+    HIK.hata = false;
     return L_;
   } catch (_) {
+    HIK.hata = true;
     return HIK.L;
   } finally {
     HIK.yuk = false;
   }
 }
+// Kanıt maddeleri (bilgi notunun OLAY ÖZETİ bölümü; metin eski sürümlerle birebir aynı kalmalı)
 function hzKanit(A) {
   const o = A.oz || hzOzet(A),
     S = [];
@@ -378,6 +484,7 @@ function hzKanit(A) {
   );
   return S;
 }
+// Kayıttan bilgi notu metni (paylaşılan belge; eski sürümlerle birebir aynı dizgi)
 function hzNot(A) {
   const S = hzKanit(A);
   return (
@@ -399,11 +506,12 @@ function hzNot(A) {
     (A.ad || '-') +
     '\n' +
     (S.length + 2) +
-    '. Konum izi: https://www.google.com/maps/dir/' +
-    hzIzLink(A) +
+    '. Konum izi: ' +
+    (GUV ? hzIzLink(A).split('/').join(' → ') : 'https://www.google.com/maps/dir/' + hzIzLink(A)) + // güvenli mod: yalnız koordinat
     '\n\nArz ederim.'
   );
 }
+// Konum izinin harita bağlantısı için en çok 9 noktalık yol (bilgi notu biçimi; değişmez)
 function hzIzLink(A) {
   const P = A.P || [];
   if (!P.length) return '';
@@ -412,203 +520,368 @@ function hzIzLink(A) {
   if (S[S.length - 1] !== P[P.length - 1]) S.push(P[P.length - 1]);
   return S.map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join('/');
 }
-function hzRenk(v, lim) {
-  return v <= lim + 3 ? '#2f9e5b' : v <= lim + 15 ? '#e2a63b' : '#e5484d';
+// Başka telefondan gelen sayıyı HTML'e güvenle yazar: tam sayı değilse "–"
+function hzSayi(x) {
+  const n = Math.round(+x);
+  return x != null && x !== '' && isFinite(n) ? String(n) : '–';
 }
-async function hzAc_Ekran() {
-  try {
-    $('ovMenu').classList.remove('open');
-    cekmeceKapat();
-  } catch (_) {}
-  let o = $('ovHz');
-  if (!o) {
-    o = document.createElement('div');
-    o.className = 'ov';
-    o.id = 'ovHz';
-    o.innerHTML =
-      '<div class="sheet menu"><div class="mbas"><h2>🚨 Hız ihlalleri</h2><button class="mx" onclick="this.closest(\'.ov\').classList.remove(\'open\')">✕</button></div><div id="hzAyar"></div><div id="hzListe"><p class="small">Yükleniyor…</p></div></div>';
-    document.body.append(o);
+// Hızın sınıra göre tonu: sınır + 3'e kadar olumlu, + 15'e kadar uyarı, üstü tehlike
+function hzTon(v, lim) {
+  return v <= lim + 3 ? 'olumlu' : v <= lim + 15 ? 'uyari' : 'tehlike';
+}
+// Hız ihlalleri penceresini açar (yalnız kurucu ve yetkili hesaplar): sınır ayarı ve kayıt listesi
+async function hzEkranAc() {
+  if (!hzYetkili()) {
+    toast('Hız ihlallerini yalnız kurucu ve yetkili hesaplar görür');
+    return;
   }
-  o.classList.add('open');
-  const ay = $('hzAyar');
-  ay.innerHTML = kurucuMu()
-    ? '<div class="hzAyar"><span>Azami hız</span><input id="hzLimI" type="number" inputmode="numeric" min="20" max="200" value="' +
-      HIK.lim +
-      '"><span>km/s</span><button id="hzLimK">Kaydet</button></div><p class="small" style="margin:4px 0 10px">Tüm araçlara kendiliğinden uygulanır. Sınır 3 km/s\'den fazla, 20 saniyeden uzun aşılırsa kayda geçer.</p>'
-    : '<p class="small" style="margin:0 0 10px">Azami hız: <b>' + HIK.lim + ' km/s</b></p>';
-  const kb = $('hzLimK');
-  if (kb)
-    kb.onclick = async () => {
-      const v = Math.round(+$('hzLimI').value);
-      if (!(v >= 20 && v <= 200)) {
-        toast('20 ile 200 arasında bir değer yazın');
-        return;
+  const ov = formPencereKur({
+    id: 'ovHz',
+    tur: 'tam',
+    baslik: 'Hız ihlalleri',
+    dinle: {
+      click: hzTik,
+      keydown: e => {
+        if (e.key === 'Enter' && e.target.id === 'hzLimI') {
+          e.preventDefault();
+          hzLimKaydet();
+        }
+      },
+      input: e => {
+        if (e.target.id === 'hzLimI') hzLimHata('');
       }
-      const ok = await satirYaz(HZ_AYAR, { lim: v, t: Date.now(), ad: kimBilgi().ad || '' });
-      if (ok) {
-        HIK.lim = v;
-        store.set('it_hzLim', v);
-        HIK.limT = 0;
-        toast('Azami hız ' + v + ' km/s olarak tüm araçlara gönderildi');
-      } else toast('Kaydedilemedi, bağlantıyı kontrol edin');
-    };
-  await hzOku();
+    }
+  });
+  const g = ov.querySelector('.p-govde');
+  if (!$('hzListe')) g.innerHTML = '<div class="yigin ferah"><div id="hzAyar"></div><div id="hzListe"></div></div>';
+  hzAyarCiz();
+  hzListeCiz();
+  pencereAc(ov);
+  await hzOku(true);
+  hzAyarCiz();
   hzListeCiz();
 }
+// Hız ihlalleri penceresindeki dokunuşlar (tek dinleyici)
+function hzTik(e) {
+  const b = e.target.closest('[data-is]');
+  if (!b) return;
+  const is = b.dataset.is;
+  if (is === 'lim-kaydet') hzLimKaydet();
+  else if (is === 'yenile') {
+    HIK.hata = false;
+    hzListeCiz();
+    hzOku(true).then(hzListeCiz);
+  } else if (is === 'ihlal') {
+    const A = HIK.L.find(a => String(a.id) === b.dataset.id);
+    if (A) hzDetay(A);
+  }
+}
+// Sınır ayarını çizer: kurucu değiştirir (bütün araçlara gider), yetkili yalnız görür; son değiştiren de yazılır
+function hzAyarCiz() {
+  const el = $('hzAyar');
+  if (!el) return;
+  const ay = HIK.ayar,
+    son =
+      ay && ay.ad
+        ? 'Son değiştiren: ' +
+          ay.ad +
+          (ay.t
+            ? ' · ' + new Date(ay.t).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+            : '')
+        : '';
+  if (kurucuMu()) {
+    if (!$('hzLimI'))
+      el.innerHTML =
+        '<div class="alan"><label class="alan-ad" for="hzLimI">Azami hız <small>(km/sa)</small></label>' +
+        '<div class="sira"><input class="girdi esnek" id="hzLimI" type="number" inputmode="numeric" min="20" max="200" step="1" enterkeyhint="done" autocomplete="off" aria-describedby="hzLimNot hzLimHata">' +
+        '<button type="button" class="dugme" id="hzLimK" data-is="lim-kaydet">Kaydet</button></div>' +
+        '<span class="alan-hata" id="hzLimHata" hidden></span>' +
+        '<span class="alan-not" id="hzLimNot">Bütün araçlara kendiliğinden uygulanır; bulunulan yolun yasal sınırı daha düşükse o geçerlidir. Sınır 3&nbsp;km/sa\'ten fazla, 20&nbsp;saniyeden uzun aşılırsa kayda geçer.</span>' +
+        '<span class="alan-not" id="hzLimSon" hidden></span></div>';
+    const i = $('hzLimI');
+    if (document.activeElement !== i) i.value = HIK.lim;
+    yaz($('hzLimSon'), son);
+    gizle($('hzLimSon'), !son);
+  } else
+    htmlYaz(
+      el,
+      '<div class="liste"><div class="satir"><span class="satir-ik">' +
+        ik('hiz') +
+        '</span><span class="satir-govde"><span class="satir-ad">Azami hız</span>' +
+        (son ? '<span class="satir-alt">' + esc(son) + '</span>' : '') +
+        '</span><span class="satir-deger">' +
+        HIK.lim +
+        ' km/sa</span></div></div>'
+    );
+}
+// Sınır alanının hata iletisi ('' → gizlenir)
+function hzLimHata(t) {
+  const h = $('hzLimHata'),
+    i = $('hzLimI');
+  if (!h || !i) return;
+  yaz(h, t);
+  gizle(h, !t);
+  if (t) i.setAttribute('aria-invalid', 'true');
+  else i.removeAttribute('aria-invalid');
+}
+// Kurucunun yazdığı sınırı doğrular, sunucuya yazar ve sohbete bildirir (araçlar 5 dk içinde benimser)
+async function hzLimKaydet() {
+  const i = $('hzLimI'),
+    b = $('hzLimK');
+  if (!i || !b || b.disabled) return;
+  const v = Math.round(+i.value);
+  if (!i.value.trim() || !(v >= 20 && v <= 200)) {
+    hzLimHata('20 ile 200 arasında bir değer yazın.');
+    i.focus();
+    return;
+  }
+  hzLimHata('');
+  b.disabled = true;
+  sinifYaz(b, 'yukleniyor', true);
+  b.setAttribute('aria-busy', 'true');
+  const ad = kimBilgi().ad || '';
+  let ok = false;
+  try {
+    ok = await satirYaz(HZ_AYAR, { lim: v, t: Date.now(), ad });
+  } catch (_) {}
+  b.disabled = false;
+  sinifYaz(b, 'yukleniyor', false);
+  b.removeAttribute('aria-busy');
+  if (!ok) {
+    hzLimHata('Kaydedilemedi. Bağlantıyı kontrol edip yeniden deneyin.');
+    return;
+  }
+  HIK.lim = v;
+  store.set('it_hzLim', v);
+  HIK.limT = 0;
+  HIK.ayar = { lim: v, t: Date.now(), ad };
+  hzAyarCiz();
+  // sohbet iletisi önce gider (onun "Mesaj gönderildi" bildirimi bu sonucun üstüne yazmasın)
+  let ileti = false;
+  try {
+    ileti = await msjGonder('Azami hız ' + v + ' km/sa olarak belirlendi.', '');
+  } catch (_) {}
+  toast('Azami hız ' + v + ' km/sa olarak bütün araçlara gönderildi' + (ileti ? '' : ' (sohbete yazılamadı)'));
+}
+// Kısa bölümleri " · " ile birleştirir (kaçışlanmış); satır yalnız ayraçlarda kırılır: tarih-saat grubu, süre, "sınır 80 km/sa"
+// gibi bölümler bölünmez
+function hzBolumler(L) {
+  return L.map(s => esc(s).replace(/ /g, '&nbsp;')).join(' · ');
+}
+// Kayıt satırı: en yüksek hız (tonlu), plaka, tarih, süre, sınır ve yer
+function hzSatir(A) {
+  const lim = +A.lim;
+  return (
+    '<button type="button" class="satir" data-is="ihlal" data-id="' +
+    esc(A.id) +
+    '"><span class="ihlal-hiz ' +
+    hzTon(+A.max, lim) +
+    '"><b>' +
+    hzSayi(A.max) +
+    '</b><small>km/sa</small></span><span class="satir-govde"><span class="satir-ad kes">' +
+    esc(A.plaka || 'Araç') +
+    '</span><span class="satir-alt">' +
+    hzBolumler([dtgNot(A.bas), hzSure((A.bit || A.son) - A.bas), 'sınır ' + hzSayi(A.lim) + ' km/sa']) +
+    '</span>' +
+    (A.yer ? '<span class="satir-alt kes">' + esc(A.yer) + '</span>' : '') +
+    '</span>' +
+    (A.bitti ? '' : '<span class="etiket uyari">Sürüyor</span>') +
+    ik('ileri', 'satir-ok') +
+    '</button>'
+  );
+}
+// Kayıt listesini çizer (yükleniyor, hata ve boş durumları dâhil); açıkken görülen en son kaydı işaretler
 function hzListeCiz() {
   const el = $('hzListe');
   if (!el) return;
   const L_ = HIK.L;
-  if (!L_.length) {
-    el.innerHTML = '<p class="small">Kayıtlı hız ihlali yok.</p>';
-    return;
-  }
-  el.innerHTML = L_.map(
-    (A, i) =>
-      '<button class="hzK' +
-      (A.bitti ? '' : ' canli') +
-      '" data-i="' +
-      i +
-      '"><span class="hzM" style="background:' +
-      hzRenk(A.max, A.lim) +
+  let h;
+  if (!L_.length)
+    h = !HIK.okundu
+      ? HIK.hata
+        ? '<div class="bos-durum">' +
+          ik('wifi-yok') +
+          '<b>Kayıtlar alınamadı</b><span>Bağlantıyı kontrol edin; liste kendiliğinden yeniden denenir.</span><button type="button" class="dugme" data-is="yenile">' +
+          ik('yenile') +
+          'Yeniden dene</button></div>'
+        : '<div class="bos-durum" role="status"><span class="donen"></span><span>Kayıtlar yükleniyor…</span></div>'
+      : '<div class="bos-durum">' +
+        ik('hiz') +
+        "<b>Kayıtlı hız ihlali yok</b><span>Bir araç sınırı 3 km/sa'ten fazla, 20 saniyeden uzun aşarsa kayıt burada görünür.</span></div>";
+  else
+    h =
+      (HIK.hata
+        ? '<div class="bildiri uyari" role="status">' +
+          ik('uyari') +
+          '<div>Liste yenilenemedi; son okunan kayıtlar gösteriliyor.</div></div>'
+        : '') +
+      '<div class="liste' +
+      (L_.length > 30 ? ' uzun' : '') +
       '">' +
-      A.max +
-      '<small>km/s</small></span><span class="hzB"><b>' +
-      esc(A.plaka || 'Araç') +
-      (A.bitti ? '' : ' · devam ediyor') +
-      '</b><small>' +
-      esc(dtgNot(A.bas)) +
-      ' · ' +
-      hzSure((A.bit || A.son) - A.bas) +
-      ' · sınır ' +
-      A.lim +
-      '</small><small>' +
-      esc(A.yer || '') +
-      '</small></span></button>'
-  ).join('');
-  el.querySelectorAll('[data-i]').forEach(b => (b.onclick = () => hzDetay(L_[+b.dataset.i])));
-  const mx = Math.max(0, ...L_.map(a => a.son || a.bas));
-  if (mx > HIK.goruldu) {
-    HIK.goruldu = mx;
-    store.set('it_hzGor', mx);
+      L_.map(hzSatir).join('') +
+      '</div>';
+  htmlYaz(el, h);
+  const ov = $('ovHz');
+  if (ov) {
+    const b = ov.querySelector('.p-baslik');
+    htmlYaz(b, 'Hız ihlalleri' + (L_.length ? '<small>' + L_.length + ' kayıt</small>' : ''));
+    if (pencereAcikMi(ov)) {
+      const mx = Math.max(0, ...L_.map(a => +a.son || +a.bas || 0));
+      if (mx > HIK.goruldu) {
+        HIK.goruldu = mx;
+        store.set('it_hzGor', mx);
+      }
+    }
   }
   hzRozet();
 }
+// Kaydın ayrıntısı: haritada renkli iz, kanıt özeti, bütün ölçümler; bilgi notu olarak paylaşılır, kurucu silebilir
 function hzDetay(A) {
-  let o = $('ovHzD');
-  if (!o) {
-    o = document.createElement('div');
-    o.className = 'ov';
-    o.id = 'ovHzD';
-    document.body.append(o);
+  const ov = formPencereKur({
+    id: 'ovHzD',
+    tur: 'tam',
+    baslik: '',
+    dinle: { click: hzDetayTik, 'pencere:kapandi': hzHaritaKapat }
+  });
+  if (!ov.querySelector('.p-ek'))
+    ov.querySelector('.p-kapat').insertAdjacentHTML(
+      'beforebegin',
+      '<div class="p-ek"><button type="button" class="dugme-ik tehlike" data-is="sil" aria-label="Kaydı sil">' +
+        ik('cop') +
+        '</button></div>'
+    );
+  HIK.sec = A;
+  gizle(ov.querySelector('.p-ek'), !kurucuMu());
+  const h = ov.querySelector('.p-baslik');
+  htmlYaz(
+    h,
+    '<span class="kes-2">' +
+      esc(A.plaka || 'Araç') +
+      '</span><small>' +
+      hzBolumler([dtgNot(A.bas), 'en yüksek ' + hzSayi(A.max) + ' km/sa'].concat(A.bitti ? [] : ['sürüyor'])) +
+      '</small>'
+  );
+  let K = [];
+  try {
+    K = hzKanit(A);
+  } catch (_) {}
+  const P = Array.isArray(A.P) ? A.P : [];
+  ov.querySelector('.p-govde').innerHTML =
+    '<div class="yigin">' +
+    (P.length ? '<div class="ihlal-harita" id="hzHarita" role="img" aria-label="İhlal boyunca izlenen yol"></div>' : '') +
+    '<div class="sira sarmali dipnot"><span class="ihlal-lej olumlu">Sınır altı</span><span class="ihlal-lej uyari">+15 km/sa\'e kadar</span><span class="ihlal-lej tehlike">+15 km/sa üstü</span></div>' +
+    '<h3 class="bolum-bas">Kanıt özeti</h3><ol class="adimlar">' +
+    // maddeler bilgi notundakiyle aynı; ekranda birim "km/sa" yazılır (paylaşılan metin v220'deki gibi "km/s" kalır)
+    K.map(s => '<li>' + birimBagla(s.replace(/ km\/s\b/g, ' km/sa')) + '</li>').join('') +
+    '</ol><details class="acilir"><summary>Bütün ölçümler (' +
+    P.length +
+    ')</summary><div class="acilir-ic"><div class="tablo-kap"><table class="tablo ihlal-tablo"><thead><tr><th>Saat</th><th class="sayi">GPS</th><th class="sayi">Mesafe ÷ süre</th><th class="sayi">Doğruluk</th></tr></thead><tbody>' +
+    P.map(
+      p =>
+        '<tr><td class="sayi">' +
+        esc(hzSaat(p[2])) +
+        '</td><td class="sayi">' +
+        hzSayi(p[5]) +
+        '</td><td class="sayi">' +
+        hzSayi(p[6]) +
+        '</td><td class="sayi">±' +
+        hzSayi(p[4]) +
+        ' m</td></tr>'
+    ).join('') +
+    '</tbody></table></div><p class="dipnot ub-2">Hızlar km/sa; "Mesafe ÷ süre", GPS hız ölçeriyle karşılaştırmak için iki konum arasındaki yoldan hesaplanır.</p></div></details></div>';
+  pencereKur('ovHzD', {
+    alt: '<button type="button" class="dugme ana tam" data-is="paylas">' + ik('paylas') + 'Bilgi notu olarak paylaş</button>'
+  });
+  pencereAc(ov);
+  hzHaritaKapat();
+  if (P.length)
+    setTimeout(() => {
+      if (HIK.sec === A && pencereAcikMi(ov)) hzHaritaKur(A, P);
+    }, 60);
+}
+// Ayrıntı penceresindeki dokunuşlar: paylaş, sil
+async function hzDetayTik(e) {
+  const b = e.target.closest('[data-is]'),
+    A = HIK.sec;
+  if (!b || !A) return;
+  if (b.dataset.is === 'paylas') paylas(hzNot(A));
+  else if (b.dataset.is === 'sil' && kurucuMu()) {
+    if (
+      !(await onay('Hız ihlali kaydı silinsin mi?', (A.plaka || 'Araç') + ' kaydı kalıcı olarak silinir; geri alınamaz.', {
+        evet: 'Sil',
+        tehlike: true
+      }))
+    )
+      return;
+    const j = await kurucuSil({ ek: MSJ_EK + 'h' + A.id });
+    if (!j) {
+      toast('Kayıt silinemedi. Bağlantıyı kontrol edip yeniden deneyin.');
+      return;
+    }
+    HIK.L = HIK.L.filter(x => x.id !== A.id);
+    pencereKapat('ovHzD');
+    hzListeCiz();
+    toast('Kayıt silindi');
   }
-  o.innerHTML =
-    '<div class="sheet menu"><div class="mbas"><h2>🚨 ' +
-    esc(A.plaka || 'Araç') +
-    '</h2><button class="mx" id="hzDX">✕</button></div><div id="hzHarita" class="hzHarita"></div><div class="hzLej"><i style="background:#2f9e5b"></i>sınır altı <i style="background:#e2a63b"></i>+15\'e kadar <i style="background:#e5484d"></i>+15 üstü</div><h3 class="mgb">Kanıt özeti</h3><ol class="hzKanit">' +
-    hzKanit(A)
-      .map(s => '<li>' + esc(s) + '</li>')
-      .join('') +
-    '</ol>' +
-    '<details class="hzOlc"><summary>Tüm ölçümler (' +
-    (A.P || []).length +
-    ')</summary><table><tr><th>Saat</th><th>GPS</th><th>Mesafe/süre</th><th>Doğruluk</th></tr>' +
-    (A.P || [])
-      .map(
-        p =>
-          '<tr><td>' +
-          hzSaat(p[2]) +
-          '</td><td>' +
-          (p[5] == null ? '–' : p[5]) +
-          '</td><td>' +
-          (p[6] == null ? '–' : p[6]) +
-          '</td><td>±' +
-          p[4] +
-          ' m</td></tr>'
-      )
-      .join('') +
-    '</table></details>' +
-    '<button class="mbtn pri" id="hzPay" style="width:100%;margin-top:12px">📤 Bilgi notu olarak paylaş</button>' +
-    (kurucuMu()
-      ? '<button class="mbtn" id="hzSil" style="width:100%;margin-top:8px;color:#e5484d">Kaydı sil (yalnız kurucu)</button>'
-      : '') +
-    '</div>';
-  o.classList.add('open');
-  $('hzDX').onclick = () => {
-    o.classList.remove('open');
-    try {
-      HIK.mp && HIK.mp.remove();
-    } catch (_) {}
-    HIK.mp = null;
-  };
-  $('hzPay').onclick = () => paylas(hzNot(A));
-  const sb = $('hzSil');
-  if (sb)
-    sb.onclick = async () => {
-      if (!confirm('Bu hız ihlali kaydı kalıcı olarak silinsin mi?')) return;
-      const j = await kurucuSil({ ek: MSJ_EK + 'h' + A.id });
-      if (j) {
-        HIK.L = HIK.L.filter(x => x.id !== A.id);
-        o.classList.remove('open');
-        hzListeCiz();
-        toast('Kayıt silindi');
-      }
-    };
-  setTimeout(() => {
-    try {
-      if (HIK.mp) HIK.mp.remove();
-      const P = A.P || [];
-      if (!P.length) return;
-      const m = L.map('hzHarita', { zoomControl: false, attributionControl: false });
-      HIK.mp = m;
-      L.tileLayer(KAYNAK[0].u, { maxZoom: 19 }).addTo(m);
-      for (let i = 1; i < P.length; i++)
-        L.polyline(
-          [
-            [P[i - 1][0], P[i - 1][1]],
-            [P[i][0], P[i][1]]
-          ],
-          { color: hzRenk(P[i][3], A.lim), weight: 6, opacity: 0.95 }
-        ).addTo(m);
-      const et = (p, t) =>
-        L.marker([p[0], p[1]], { icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="hzEt">' + t + '</div>' }) }).addTo(
-          m
-        );
-      et(P[0], 'Başlangıç ' + hzSaat(P[0][2]));
-      et(P[P.length - 1], 'Bitiş ' + hzSaat(P[P.length - 1][2]));
-      if (A.maxLL)
-        L.marker(A.maxLL, {
+}
+// İhlal izini küçük haritaya çizer: parçalar hıza göre tonlu, başlangıç / bitiş / en yüksek hız işaretli. Etiket haritanın
+// içine doğru açılır (sağ yarıdaki noktanın etiketi sola); birbirine çok yakın işaretlerde en yüksek hız ayrıca yazılmaz
+function hzHaritaKur(A, P) {
+  try {
+    const m = L.map('hzHarita', { zoomControl: false, attributionControl: false });
+    HIK.mp = m;
+    if (!GUV) L.tileLayer(KAYNAK[0].u, { maxZoom: 19 }).addTo(m); // güvenli modda dış karo yok: yalnız iz çizilir
+    const lim = +A.lim,
+      ll = p => [+p[0], +p[1]];
+    for (let i = 1; i < P.length; i++)
+      L.polyline([ll(P[i - 1]), ll(P[i])], { weight: 6, opacity: 0.95, className: 'ihlal-iz ' + hzTon(+P[i][3], lim) }).addTo(m);
+    m.invalidateSize();
+    m.fitBounds(L.latLngBounds(P.map(ll)), { padding: [40, 40], maxZoom: 16 });
+    const W = m.getSize().x,
+      nk = p => m.latLngToContainerPoint(p),
+      yakin = (a, b) => nk(a).distanceTo(nk(b)) < 44,
+      et = (p, sinif, ad, deger, sol) =>
+        L.marker(p, {
           icon: L.divIcon({
             className: '',
             iconSize: [0, 0],
-            html: '<div class="hzEt hzEtR">' + A.max + ' km/s · ' + hzSaat(A.maxT) + '</div>'
-          })
+            html:
+              '<div class="isaret ' +
+              sinif +
+              (sol ? ' sol' : '') +
+              '"><i></i><span class="isaret-ad"><em>' +
+              ad +
+              '</em>' +
+              esc(deger) +
+              '</span></div>'
+          }),
+          interactive: false
         }).addTo(m);
-      m.fitBounds(L.latLngBounds(P.map(p => [p[0], p[1]])), { padding: [30, 30], maxZoom: 16 });
-      m.invalidateSize();
-    } catch (_) {}
-  }, 80);
+    const bas = ll(P[0]),
+      bit = ll(P[P.length - 1]),
+      bitSol = nk(bit).x > W / 2,
+      basSol = yakin(bas, bit) ? !bitSol : nk(bas).x > W / 2;
+    et(bas, 'gec', 'Başlangıç', hzSaat(P[0][2]), basSol);
+    et(bit, 'varis', 'Bitiş', hzSaat(P[P.length - 1][2]), bitSol);
+    if (Array.isArray(A.maxLL) && !yakin(ll(A.maxLL), bas) && !yakin(ll(A.maxLL), bit))
+      et(ll(A.maxLL), 'bur', 'En yüksek', hzSayi(A.max) + ' km/sa · ' + hzSaat(A.maxT), nk(ll(A.maxLL)).x > W / 2);
+  } catch (_) {}
 }
+// Küçük haritayı kaldırır (ayrıntı penceresi kapanınca)
+function hzHaritaKapat() {
+  try {
+    if (HIK.mp) HIK.mp.remove();
+  } catch (_) {}
+  HIK.mp = null;
+}
+// Menüdeki "Hız ihlalleri" satırı yalnız yetkiliye görünür; görülmemiş kayıt sayısı rozette
 function hzRozet() {
-  const b = $('bHz');
-  if (!b) return;
-  b.hidden = !hzYetkili();
-  const yeni = HIK.L.filter(a => (a.son || a.bas) > HIK.goruldu).length;
-  let r = b.querySelector('.hzRoz');
-  if (!yeni) {
-    if (r) r.remove();
-    return;
-  }
-  if (!r) {
-    r = document.createElement('em');
-    r.className = 'hzRoz';
-    b.append(r);
-  }
-  r.textContent = yeni;
+  const y = hzYetkili();
+  gizle($('bHz'), !y);
+  rozetYaz('bHz', y ? HIK.L.filter(a => (+a.son || +a.bas || 0) > HIK.goruldu).length : 0);
 }
-try {
-  $('bHz').onclick = hzAc_Ekran;
-} catch (_) {}
+// Menü satırı açılışta hemen doğru görünür (yetkili hesap ilk saniyeden görür); kayıtlar 6 sn sonra okunur
+hzRozet();
 setTimeout(async () => {
   try {
     hzRozet();
@@ -618,13 +891,19 @@ setTimeout(async () => {
     }
   } catch (_) {}
 }, 6000);
+// Dakikada bir: yetki değiştiyse satır görünür/gizlenir; yetkiliyse kayıtlar yenilenir
 setInterval(async () => {
   try {
     if (!document.hidden && hzYetkili()) {
       await hzOku();
-      hzRozet();
-      const o = $('ovHz');
-      if (o && o.classList.contains('open')) hzListeCiz();
+      if (pencereAcikMi('ovHz')) hzListeCiz();
     }
+    hzRozet();
   } catch (_) {}
 }, 60000);
+// Hesaba giriş ya da hesaptan çıkış (hesap penceresi kapanınca / açılınca) menü satırını hemen düzeltir
+['pencere:acildi', 'pencere:kapandi'].forEach(ad =>
+  document.addEventListener(ad, e => {
+    if (e.target && e.target.id === 'ovHesap') hzRozet();
+  })
+);

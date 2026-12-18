@@ -113,6 +113,11 @@ function ytRenk(ad, yedek) {
 // ---------------------------------------------------------------- planlama ----------------------------------------------------------------
 // Yol tarifini açar; hedef verilirse konumdan oraya hesaplar, verilmezse varış noktası seçimi açılır
 function ytAc(hedef) {
+  /* güvenli mod (001): yol tarifi dış yol servisine konum gönderir; kapalı (menü satırı da gizli: 560) */
+  if (GUV) {
+    toast('Güvenli modda yol tarifi kapalı (Menü → Ayarlar → Güvenli mod)');
+    return;
+  }
   document.querySelectorAll('.ov.open').forEach(ov => {
     if (!ov.hasAttribute('data-kalici')) pencereKapat(ov);
   });

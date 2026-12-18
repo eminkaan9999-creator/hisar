@@ -26,18 +26,6 @@ const BD_TUR = [
 ];
 // sec: seçili tür · oturum: pencerenin kaçıncı açılışı · aralik/sonrakiT: sıradakileri yeniden deneme beklemesi
 const BD = { sec: -1, gonderiyor: false, oturum: 0, aralik: 0, sonrakiT: 0 };
-// Harita katmanının okunur adları
-const KATMAN_SIRA = ['harita', 'uydu', 'gece', 'oto'],
-  KATMAN_AD = { uydu: 'Uydu görüntüsü', harita: 'Yol haritası', gece: 'Gece haritası', oto: 'Otomatik harita (gün ışığına göre)' };
-// Katman düğmesi: haritanın altlık seçicisinde sıradakine geçer
-function katmanDegistir() {
-  const on = document.querySelector('.altlik button.on') || document.querySelector('.altlik button[aria-pressed="true"]');
-  const su = on ? on.dataset.a : 'uydu';
-  const yeni = KATMAN_SIRA[(KATMAN_SIRA.indexOf(su) + 1) % KATMAN_SIRA.length];
-  const b = document.querySelector('.altlik button[data-a="' + yeni + '"]');
-  if (b) b.click();
-  toast(KATMAN_AD[yeni]);
-}
 // Ortala düğmesi: "Araca dön" ile aynı iş (280, intikal yokken telefonun konumuna götürecek biçimde sarar)
 function ortala() {
   const b = $('bOrtala');

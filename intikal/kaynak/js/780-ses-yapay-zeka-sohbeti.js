@@ -286,6 +286,11 @@ async function asRehberdeBul(hedef) {
 // Tanınan komutu yapar ve sonucu söyler
 async function asistanYap(k, ham) {
   const yok = 'Aktif bir intikal yok.';
+  /* güvenli mod (001): hava ve yakındaki yer araması dış servis ister; uydu görüntüsü dış firmadan gelir */
+  if (GUV && k.tip === 'hava') return asKonus('Güvenli modda hava durumu kapalı, komutanım.');
+  if (GUV && k.tip === 'yer')
+    return asKonus('Güvenli modda yakındaki yer araması kapalı, komutanım. Konum bilgisi dışarıya gönderilmiyor.');
+  if (GUV && k.tip === 'katman' && k.a === 'uydu') return asKonus('Güvenli modda uydu görüntüsü kapalı; yol haritası gösteriliyor.');
   switch (k.tip) {
     case 'sonraki': {
       if (!asIntikalVar()) return asKonus(yok);
@@ -730,10 +735,13 @@ async function asistanYap(k, ham) {
       });
     }
     case 'uzaklik': {
-      const kapali = k.ytKapali ? 'Yol tarifi bu hesapta kapalı. ' : '';
+      const kapali = k.ytKapali ? (GUV ? 'Güvenli modda yol tarifi kapalı. ' : 'Yol tarifi bu hesapta kapalı. ') : '';
       asKonus(k.hedef + ' aranıyor…', 0, { ara: true });
       const y = await asYerBul(k.hedef);
-      if (!y) return asKonus(kapali + k.hedef + ' bulunamadı.');
+      if (!y)
+        return asKonus(
+          kapali + k.hedef + ' bulunamadı.' + (GUV ? ' Güvenli modda yalnız güzergâh noktaları ve kayıtlı yerler aranır.' : '')
+        );
       const b = asBenLL();
       if (!b) return asKonus(kapali + 'Konumunuz henüz alınamadı.');
       try {
@@ -750,7 +758,11 @@ async function asistanYap(k, ham) {
     }
     case 'yardim':
       return asKonus(
-        'Şunları söyleyebilirsiniz: sıradaki nokta, ne zaman varırız, hava nasıl, mola ver, özet ver, kim geride kaldı, konvoya mesaj, isimle mesaj, son mesajları oku, bilgi notunu oku, on dakika sonra hatırlat, bir yere yol tarifi, geçildi işaretle.'
+        'Şunları söyleyebilirsiniz: sıradaki nokta, ne zaman varırız, ' +
+          (GUV ? '' : 'hava nasıl, ') +
+          'mola ver, özet ver, kim geride kaldı, konvoya mesaj, isimle mesaj, son mesajları oku, bilgi notunu oku, on dakika sonra hatırlat, ' +
+          (GUV ? 'bir noktaya uzaklık' : 'bir yere yol tarifi') +
+          ', geçildi işaretle.'
       );
     default:
       return asYZ(ham);

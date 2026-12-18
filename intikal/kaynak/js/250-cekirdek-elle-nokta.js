@@ -43,8 +43,9 @@ async function yolaTasi() {
     b.classList.add('yukleniyor');
   }
   try {
-    // bulunduğumuz yerden varışa giden yol; alınamazsa son hesaplanan yol (KC.geo)
+    // bulunduğumuz yerden varışa giden yol; alınamazsa (güvenli modda istenmez: 001) son hesaplanan yol (KC.geo)
     try {
+      if (GUV) throw 0;
       const son = R[R.length - 1];
       const j = await gzrGetir(
         'https://router.project-osrm.org/route/v1/driving/' +

@@ -162,7 +162,8 @@ function cizgiler(i, here) {
 const KC = { d: null, dur: null, p0: 0, t: 0, yuk: false, dene: 0, sonraT: 0 };
 // Kalan yolu ve süreyi yol tarifi sunucusundan alır (3 dk'da bir; hata olursa geri çekilerek)
 async function kalanCanliGetir() {
-  if (KC.yuk || !lastFix || !R.length) return;
+  /* güvenli modda yol servisine konum gitmez (001): kalan yol güzergâh üzerinden hesaplanır */
+  if (GUV || KC.yuk || !lastFix || !R.length) return;
   if (Date.now() - KC.t < 180000 || Date.now() < KC.sonraT || navigator.onLine === false) return;
   KC.yuk = true;
   let ok = false;
@@ -423,7 +424,7 @@ function hatYaz(total) {
 let HAVAN = null;
 // Güzergâh noktalarının anlık havası (şeritte gösterilir; şerit havası gizliyken istenmez)
 async function havaNoktalar() {
-  if (!PTS || !PTS.length) return;
+  if (GUV || !PTS || !PTS.length) return;
   const hh = $('hatHava');
   if (!hh || hh.hidden) return;
   try {
@@ -495,8 +496,9 @@ function gunesAcisi(lat, lng, t) {
     la = (lat * Math.PI) / 180;
   return (Math.asin(Math.sin(la) * Math.sin(dek) + Math.cos(la) * Math.cos(dek) * Math.cos(ha)) * 180) / Math.PI;
 }
-// Gece görüşü kipini uygular: açık / kapalı / otomatik (güneş ufkun 3° altındaysa); menüde durumu yazar
-function ggUygula() {
+// Gece görüşü kipini uygular: açık / kapalı / otomatik (güneş ufkun 3° altındaysa); menüde durumu yazar.
+// sessiz: bildirim gösterilmez (gün batımında harita değişimiyle tek bildirim: 030). Gece görüşü bu çağrıda açıldıysa true döner
+function ggUygula(sessiz) {
   const m = store.get('it_gg') || 'oto';
   menuDurum('bGG', m === 'oto' ? 'Otomatik' : m === 'acik' ? 'Açık' : 'Kapalı', m === 'acik' ? 'olumlu' : '');
   let gece = false;
@@ -505,11 +507,14 @@ function ggUygula() {
     const ll = lastFix || pointAt(prog);
     gece = gunesAcisi(ll[0], ll[1], Date.now()) < -3;
   }
+  let acildi = false;
   if (gece !== document.body.classList.contains('gg')) {
     document.body.classList.toggle('gg', gece);
-    if (gece && CS.ggIlk) toast('Gece görüşü modu açıldı');
+    acildi = gece;
+    if (gece && CS.ggIlk && sessiz !== true) toast('Gece görüşü modu açıldı');
   }
   CS.ggIlk = true;
+  return acildi;
 }
 $('bGG').onclick = () => {
   const m = store.get('it_gg') || 'oto',

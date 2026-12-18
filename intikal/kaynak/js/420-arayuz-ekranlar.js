@@ -389,7 +389,7 @@ function plOnizle() {
       }).addTo(PL.ly)
     );
   } catch (_) {}
-  if (p.n.length < 2) return;
+  if (p.n.length < 2 || GUV) return; /* güvenli modda yol servisine istek gitmez (001): plan düz çizgilerle görünür */
   const ks = p.n.map(x => (+x.ll[1]).toFixed(5) + ',' + (+x.ll[0]).toFixed(5)).join(';');
   PL.osrm = ks;
   PL.osrmZ = setTimeout(async () => {

@@ -142,7 +142,7 @@ function indirAc() {
   gizle($('indDur'), !IND.calisiyor);
   otoYaz();
   pencereAc('ovIndir');
-  indBoyutYaz();
+  if (!GUV) indBoyutYaz(); /* güvenli modda elle indirme yok (yalnız kendi sitemizin otomatik paketi) */
 }
 // Türkiye indirmesinin yaklaşık boyutunu yazar (karo listesi ilk açılışta boşta hesaplanır)
 async function indBoyutYaz() {

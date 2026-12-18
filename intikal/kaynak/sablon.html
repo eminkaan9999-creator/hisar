@@ -2,13 +2,27 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<script>/* ===== GÜVENLİ MOD (v224/v225): varsayılan açık; Menü → Ayarlar → Güvenli mod ile her telefonda kapatılabilir (it_guvMod) =====
+   Açıkken uygulama yalnız kendi sitesiyle (uygulama dosyaları, harita-tr), kendi veri sunucusuyla (şifreli veri) ve ses kitaplığıyla konuşur.
+   Harita firmalarına, hava durumu/adres/yol servislerine ve bildirim aracılarına istek gitmez: tarayıcı engeli (CSP) + istek bekçisi.
+   Sınama/gömme için window.__GUV_KAPALI önceden verilirse kapalı açılır. Ayrıntı: js/001-cekirdek-guvenli-mod.js */
+window.GUV=!window.__GUV_KAPALI&&(function(){try{return localStorage.getItem('it_guvMod')!=='0'}catch(_){return true}})();
+if(window.GUV){document.documentElement.classList.add('guv');
+  try{var csp=document.createElement('meta');csp.httpEquiv='Content-Security-Policy';
+    csp.content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' data: blob: https://tigavkeugtybmdtgzfhi.supabase.co wss://tigavkeugtybmdtgzfhi.supabase.co https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' data: blob:; frame-src 'self'; object-src 'none'; base-uri 'self'";
+    document.head.appendChild(csp)}catch(_){}
+  (function(){var izinli=function(u){try{var x=new URL(u,location.href);if(/\/functions\/v1\/(hava|osm)(\?|$)/.test(x.pathname))return false;
+      return x.origin===location.origin||x.protocol==='data:'||x.protocol==='blob:'||/(^|\.)supabase\.co$|^cdn\.jsdelivr\.net$|(^|\.)huggingface\.co$|(^|\.)hf\.co$/.test(x.hostname)}catch(_){return false}};
+    var of=window.fetch&&window.fetch.bind(window);if(of)window.fetch=function(i,o){var u=typeof i==='string'?i:(i&&i.url)||String(i);if(!izinli(u))return Promise.reject(new TypeError('Güvenli mod: dış bağlantı kapalı'));return of(i,o)};
+    try{var sb=navigator.sendBeacon&&navigator.sendBeacon.bind(navigator);if(sb)navigator.sendBeacon=function(u,d){return izinli(u)?sb(u,d):false}}catch(_){}})()}
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Hisar İntikal">
 <meta name="theme-color" content="#080e1a">
-<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin><link rel="preconnect" href="https://tigavkeugtybmdtgzfhi.supabase.co" crossorigin>
+<link rel="preconnect" href="https://tigavkeugtybmdtgzfhi.supabase.co" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
 <script>if(/^#[ka]=/.test(location.hash)){var m=document.querySelector('link[rel=manifest]');if(m)m.remove()}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">

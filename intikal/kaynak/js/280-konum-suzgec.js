@@ -222,6 +222,11 @@ function gpsFix(p) {
   if (serbest && Date.now() - GM.elle > 12000 && !navGorunur(ll)) navOrtala(ll);
   if (Date.now() - GM.adT > 60000) {
     GM.adT = Date.now();
+    /* güvenli mod (001): adres servisine konum gitmez; en yakın güzergâh noktası yazılır */
+    if (GUV) {
+      yaz($('gpsYer'), gpsYakinYer(ll));
+      return;
+    }
     fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&accept-language=tr&lat=' + ll[0] + '&lon=' + ll[1])
       .then(r => r.json())
       .then(j => {
@@ -234,6 +239,18 @@ function gpsFix(p) {
         yaz($('gpsYer'), ll[0].toFixed(5) + ', ' + ll[1].toFixed(5));
       });
   }
+}
+// Güvenli modda konum şeridinin yazısı: 30 km içindeki en yakın güzergâh noktası ("Akpınar yakını · 4,2 km"), yoksa koordinat
+function gpsYakinYer(ll) {
+  let en = null;
+  try {
+    (PTS || []).forEach(p => {
+      const d = hav(ll, [+p[4], +p[5]]);
+      if (isFinite(d) && (!en || d < en.d)) en = { d, ad: String(p[2] || p[0] || '') };
+    });
+  } catch (_) {}
+  if (en && en.ad && en.d < 30000) return en.d < 300 ? en.ad : en.ad + ' yakını · ' + kmYaz(en.d);
+  return (+ll[0]).toFixed(5) + ', ' + (+ll[1]).toFixed(5);
 }
 // Açılışta (izin daha önce verildiyse) son bilinen konumu soluk işaretle gösterir ve haritayı oraya kurar; ilk GPS konumu gelince yerini alır
 function gmGeriYukle() {

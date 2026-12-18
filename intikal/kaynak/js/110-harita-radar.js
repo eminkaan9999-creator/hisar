@@ -65,6 +65,7 @@ async function osmIstek(q) {
 }
 // Yedek yol: sunucu önbelleği boşsa radar ve ışıkları doğrudan Overpass'tan alır (7 gün saklanır)
 async function osmEski(zorla) {
+  if (GUV) return; /* güvenli mod (001): Overpass'a istek gitmez */
   if (!ROUTE || !ROUTE.G || ROUTE.G.length < 2 || OSM.yukleniyor) return;
   if (ROUTE.src === 'düz') {
     OSM.durum = 'Radar için yol verisi bekleniyor';
@@ -149,8 +150,9 @@ async function karoGetir(zorla) {
   KR.yuk = true;
   let ilerledi = false;
   try {
+    /* güvenli mod (001): radar ve ışık verisi (OpenStreetMap, sunucu üzerinden) istenmez; yalnız telefonda saklı olan kullanılır */
     const K = karoListe(),
-      eksik = K.filter(k => !KR.v[k]);
+      eksik = GUV ? [] : K.filter(k => !KR.v[k]);
     if (eksik.length) {
       const ll = lastFix || pointAt(prog);
       const r = await fetch(SB + '/functions/v1/osm', {
@@ -173,8 +175,8 @@ async function karoGetir(zorla) {
       KR.bek = (j && j.bekleyen) || 0;
     }
     const haz = K.filter(k => KR.v[k]).length;
-    OSM.durum = haz < K.length ? 'Işık ve radar verisi: ' + haz + '/' + K.length + ' bölge hazır, kalanı sunucuda alınıyor' : '';
-    if (haz < K.length && !ilerledi) karoBekle();
+    OSM.durum = haz < K.length && !GUV ? 'Işık ve radar verisi: ' + haz + '/' + K.length + ' bölge hazır, kalanı sunucuda alınıyor' : '';
+    if (haz < K.length && !ilerledi && !GUV) karoBekle();
     else KR.dene = 0;
     const ham = [];
     K.forEach(k => (KR.v[k] || []).forEach(n => ham.push({ a: n[0], o: n[1], t: n[2], m: n[3] || '' })));

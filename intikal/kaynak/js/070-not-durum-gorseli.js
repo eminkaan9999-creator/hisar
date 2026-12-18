@@ -385,31 +385,33 @@ function gorselCiz() {
     if (g.letterSpacing !== undefined) g.letterSpacing = '0px';
     g.textAlign = 'left';
   });
-  // hava durumu
+  // hava durumu (güvenli modda alınmaz: kutu çizilmez)
   Y += bh + 24;
   const hv = ($('hava').dataset.metin || $('hava').innerText || '')
     .split('\n')
     .map(s => s.trim())
     .filter(Boolean);
-  const hh = Math.max(1, hv.length) * 48 + 44;
-  g.fillStyle = 'rgba(34,211,238,.07)';
-  g.strokeStyle = LN;
-  g.lineWidth = 2;
-  kutu(48, Y, W - 96, hh, 22);
-  g.fill();
-  g.stroke();
-  g.fillStyle = '#7fd8ea';
-  g.font = '700 22px ' + F;
-  g.fillText('HAVA DURUMU', 72, Y + 36);
-  (hv.length ? hv : ['Hava durumu alınamadı']).forEach((s, j) => {
-    g.fillStyle = j ? '#cfe3ff' : '#fff';
-    g.font = (j ? '600 32px ' : '800 34px ') + F;
-    let t = s;
-    while (g.measureText(t).width > W - 150 && t.length > 4) t = t.slice(0, -2);
-    if (t !== s) t += '…';
-    g.fillText(t, 72, Y + 80 + j * 48);
-  });
-  Y += hh + 24;
+  if (!GUV) {
+    const hh = Math.max(1, hv.length) * 48 + 44;
+    g.fillStyle = 'rgba(34,211,238,.07)';
+    g.strokeStyle = LN;
+    g.lineWidth = 2;
+    kutu(48, Y, W - 96, hh, 22);
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#7fd8ea';
+    g.font = '700 22px ' + F;
+    g.fillText('HAVA DURUMU', 72, Y + 36);
+    (hv.length ? hv : ['Hava durumu alınamadı']).forEach((s, j) => {
+      g.fillStyle = j ? '#cfe3ff' : '#fff';
+      g.font = (j ? '600 32px ' : '800 34px ') + F;
+      let t = s;
+      while (g.measureText(t).width > W - 150 && t.length > 4) t = t.slice(0, -2);
+      if (t !== s) t += '…';
+      g.fillText(t, 72, Y + 80 + j * 48);
+    });
+    Y += hh + 24;
+  }
   // nokta listesi
   const rows = Math.ceil(ORD.length / 2),
     rh = 50,

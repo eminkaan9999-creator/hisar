@@ -39,6 +39,7 @@ const MENU_AD = {
   bIzci: 'Arka plan takibi',
   bBildM: 'Bildirimler',
   bYon: 'Yönetim',
+  bGuvMod: 'Güvenli mod',
   bAyar: 'Bilgi notu biçimi',
   bWSifirla: 'Gösterge yerlerini sıfırla',
   bGuncel: 'Uygulamayı güncelle'
@@ -78,6 +79,7 @@ const MENU_ARA = {
   bIzci: 'arka plan konumu izci takip',
   bBildM: 'bildirim uyarı',
   bYon: 'yönetici yetki onay',
+  bGuvMod: 'güvenli mod normal mod gizlilik konum firma uydu hava adres arama yol tarifi harita kaynağı',
   bAyar: 'bilgi notu biçim şablon ayar ayarları kişiler kurulum',
   bWSifirla: 'gösterge yerleri sıfırla düzen',
   bGuncel: 'güncelleme sürüm yenile'
@@ -121,6 +123,8 @@ const menuDuzen = () => {
     izliyor = watchId != null;
   } catch (_) {}
   sinifYaz($('bAracKatil'), 'menu-gizli', izliyor);
+  /* güvenli modda dış servis isteyen satırlar menüde yok (001) */
+  GUV_KAPALI.forEach(id => sinifYaz($(id), 'menu-gizli', GUV));
   let bulunan = 0;
   C.querySelectorAll('.menu-grup').forEach(g => {
     let gorunen = 0;
@@ -368,3 +372,27 @@ $('altNav').addEventListener('click', e => {
 function gezinmeKur() {
   sekmeIsaretle();
 }
+/* ===== Güvenli mod satırı (001): durum, açıklama ve geçiş. Mod sayfanın başındaki betikte okunduğu için geçişte uygulama yeniden açılır ===== */
+menuDurum('bGuvMod', GUV);
+GUV_KAPALI.forEach(id => sinifYaz($(id), 'menu-gizli', GUV));
+yaz($('guvModAlt'), GUV ? 'Konum hiçbir firmaya gitmez; harita kendi sitemizden' : 'Uydu, hava, adres araması ve yol tarifi açık');
+$('bGuvMod').onclick = async () => {
+  const ok = GUV
+    ? await onay(
+        'Normal moda geçilsin mi?',
+        'Normal modda uydu görüntüsü, hava ve yol durumu, adres araması, yol tarifi ve yakındaki yerler açılır. Bunun için bakılan bölge ve konum bilgisi harita, hava ve yol servislerine (yabancı firmalar) gider. Uygulama yeniden açılır.',
+        { evet: 'Normal moda geç' }
+      )
+    : await onay(
+        'Güvenli moda geçilsin mi?',
+        'Güvenli modda harita uygulamanın kendi sitesinden gelir; konum ve bakılan bölge hiçbir firmaya gitmez. Uydu görüntüsü, hava ve yol durumu, adres araması ve yol tarifi kapanır. Uygulama yeniden açılır.',
+        { evet: 'Güvenli moda geç' }
+      );
+  if (!ok) return;
+  try {
+    localStorage.setItem('it_guvMod', GUV ? '0' : '1');
+    /* Normal moddan dönülünce o arada inen yabancı harita önbellekleri yeniden bir kez silinir (460 otoIndirG) */
+    if (!GUV) localStorage.removeItem('it_eskiSil224');
+  } catch (_) {}
+  location.reload();
+};

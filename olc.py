@@ -1,15 +1,41 @@
 import sqlite3,sys,gzip,collections
+def varint(b,i):
+    r=s=0
+    while True:
+        x=b[i];i+=1;r|=(x&0x7f)<<s;s+=7
+        if x<0x80: return r,i
+def katmanlar(b):
+    i=0;out=[]
+    while i<len(b):
+        s0=i;k,i=varint(b,i);f,w=k>>3,k&7
+        if w==2:
+            n,i=varint(b,i);v=b[i:i+n];i+=n
+        elif w==0: _,i=varint(b,i);v=None
+        else: raise Exception('w')
+        if f==3:
+            j=0;ad=None;nf=0
+            while j<len(v):
+                kk,j=varint(v,j);ff,ww=kk>>3,kk&7
+                if ww==2:
+                    nn,j=varint(v,j)
+                    if ff==1: ad=v[j:j+nn].decode()
+                    if ff==2: nf+=1
+                    j+=nn
+                elif ww==0: _,j=varint(v,j)
+                elif ww==5: j+=4
+                elif ww==1: j+=8
+            out.append((ad,nf,b[s0:i]))
+    return out
 c=sqlite3.connect(sys.argv[1])
-say=collections.Counter();boy=collections.Counter();gz=collections.Counter()
-z14=[]
-for z,x,r,d in c.execute('select zoom_level,tile_column,tile_row,tile_data from tiles'):
-    g=len(d)
+TUT={'building','poi','housenumber'}
+say=0;boy=0;gzb=0;hepsi=0;kat=collections.Counter()
+for z,x,r,d in c.execute('select zoom_level,tile_column,tile_row,tile_data from tiles where zoom_level=14'):
     if d[:2]==b'\x1f\x8b': d=gzip.decompress(d)
-    say[z]+=1;boy[z]+=len(d);gz[z]+=g
-    if z==14: z14.append(len(d))
-for z in sorted(say): print('z%d karo=%d acik=%.0fMB gz=%.0fMB'%(z,say[z],boy[z]/1e6,gz[z]/1e6))
-z14.sort(reverse=True)
-t=sum(z14)
-for esik in (2000,5000,10000,20000,50000):
-    s=[v for v in z14 if v>=esik]; print('z14 >=%dB: karo=%d toplam=%.0fMB'%(esik,len(s),sum(s)/1e6))
-print('z14 en büyük', z14[:5], 'ortanca', z14[len(z14)//2])
+    hepsi+=1
+    K=[k for k in katmanlar(d) if k[0] in TUT and k[1]>0]
+    if not K: continue
+    yeni=b''.join(k[2] for k in K)
+    say+=1;boy+=len(yeni);gzb+=len(gzip.compress(yeni,6))
+    for k in K: kat[k[0]]+=len(k[2])
+print('z14 ayrıntı karosu=%d / %d  açık=%.0fMB gz=%.0fMB'%(say,hepsi,boy/1e6,gzb/1e6))
+print({k:round(v/1e6) for k,v in kat.items()})

@@ -37,12 +37,14 @@ tanımlanmış olmalı), üst düzey `function` bildirimleri satır içi `onclic
 
 Yayınlanan site deponun bütün dosyalarıdır (yalnız `intikal/` değil). GitHub Pages'te site en çok 1 GB olabilir, aylık
 trafik ≈100 GB'tır; aşılırsa GitHub siteyi sunmayabilir: yeni telefonlar uygulamayı açamaz, güncelleme gelmez. 2026-12-19'da
-site ≈890 MB, bunun ≈760 MB'ı `harita-tr/`. Harita, arazi ya da başka büyük veri eklemeden önce ve sonra
-`node sinama/yayin-oncesi.mjs --boyut` çalıştırın: 950 MB'yi aşan ekleme yayına çıkmaz (veriyi küçültün ya da başka
-yere taşıyın). Güvenli modda her telefon kurulumdan sonra kendiliğinden ≈240 MB (bütün Türkiye 12. kademeye kadar)
+arazi verisi (`harita-tr/dem`, ≈69 MB) eklenince site ≈952 MB oldu, bunun ≈823 MB'ı `harita-tr/`: 950 MB çizgisinin
+üstündedir. **Yeni veri eklenmez;** ilk iş büyük veriyi küçültmek ya da başka yere taşımaktır. Harita, arazi ya da başka
+büyük veri eklemeden önce ve sonra `node sinama/yayin-oncesi.mjs --boyut` çalıştırın. Denetim siteyi yayındaki `main` ile
+(önce `git fetch`) karşılaştırır: 950 MB'yi aşan sitede siteyi büyüten sürüm geçmez; büyütmeyen sürüm (yalnız kod) geçer,
+sonda uyarı yazılır. Güvenli modda her telefon kurulumdan sonra kendiliğinden ≈240 MB (bütün Türkiye 12. kademeye kadar)
 indirir: kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar.
 
-## Menü düzeni (v236)
+## Menü düzeni (v237)
 
 Menü (`html/100-menu.html`, `js/560-arayuz-gezinme.js`) sadedir: herkes kendi işini görür. Komutan işleri
 (`MENU_KOMUTAN`: hızlı konvoy, güzergah, Harekât Merkezi, araç ekleme, bilgi notu biçimi) yalnız kurucu, onay yetkilisi

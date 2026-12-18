@@ -22,10 +22,10 @@ const STATIK = [
   'lib/images/layers-2x.png',
   // vektör harita: çizim kütüphanesi ve stiller (adresteki sürüm değişince yenisi iner)
   'harita/maplibre-gl.js?v=573',
-  'harita/gunduz.json?v=5',
-  'harita/gece.json?v=5',
-  'harita/gunduz_g.json?v=5',
-  'harita/gece_g.json?v=5'
+  'harita/gunduz.json?v=6',
+  'harita/gece.json?v=6',
+  'harita/gunduz_g.json?v=6',
+  'harita/gece_g.json?v=6'
 ];
 const bekle = ms => new Promise(z => setTimeout(z, ms));
 // ilk başarılı sonucu verir; hepsi başarısızsa reddeder
@@ -648,8 +648,10 @@ async function trGetir(e, u) {
       return new Response('', { status: 504 });
     }
   }
-  const m = /^(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(yol);
-  const ad = m ? (+m[1] <= 8 ? TR + m[1] : TR + m[1] + '-' + (+m[2] >> 4) + '-' + (+m[3] >> 4)) : TRS,
+  /* v236: yükselti verisi (dem/z/x/y.webp) kendi önbelleğinde */
+  const m = /^(?:dem\/)?(\d+)\/(\d+)\/(\d+)\.(?:pbf|webp)$/.exec(yol),
+    dm = yol.startsWith('dem/') ? 'dem-' : '';
+  const ad = m ? (+m[1] <= 8 ? TR + dm + m[1] : TR + dm + m[1] + '-' + (+m[2] >> 4) + '-' + (+m[3] >> 4)) : TRS,
     anah = KAPSAM + 'harita-tr/' + yol;
   let hit = null;
   try {
@@ -727,4 +729,4 @@ self.addEventListener('fetch', e => {
     return;
   }
 });
-// sürüm: 235
+// sürüm: 236

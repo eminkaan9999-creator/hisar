@@ -159,7 +159,8 @@ function noktaAc(ll) {
     '</button></div>' +
     satir('UTM', utmYaz(la, lo), true) +
     satir('Enlem, boylam', la.toFixed(6) + ', ' + lo.toFixed(6), true) +
-    satir('Derece', dmsYaz(la, true) + ' ' + dmsYaz(lo, false), false);
+    satir('Derece', dmsYaz(la, true) + ' ' + dmsYaz(lo, false), false) +
+    '<div class="nk-satir"><span class="nk-ad">Rakım</span><span class="nk-d" id="nkRakim">…</span></div>';
   if (ben && isFinite(ben[0])) {
     const d = hav(ben, ll);
     govde += satir('Bulunduğum yerden', olcMetin(d) + ' · ' + yonYaz(yonDer(ben, ll)), false);
@@ -200,6 +201,44 @@ function noktaAc(ll) {
   NK.isaret.setLatLng(ll);
   if (!map.hasLayer(NK.isaret)) NK.isaret.addTo(map);
   pencereAc(ov);
+  rakimAl(ll).then(h => {
+    const el = $('nkRakim');
+    if (el) yaz(el, h == null ? 'bilinmiyor' : '≈ ' + h + ' m');
+  });
+}
+/* v236: rakım kendi sitemizdeki yükselti verisinden (harita-tr/dem, 10. kademe ≈ 120 m çözünürlük; istek konum taşımaz,
+   parça önbellekte kalır) */
+const RK = {};
+async function rakimAl(ll) {
+  try {
+    const z = 10,
+      n = 2 ** z,
+      fx = ((ll[1] + 180) / 360) * n,
+      r = (ll[0] * Math.PI) / 180,
+      fy = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n,
+      x = Math.floor(fx),
+      y = Math.floor(fy),
+      k = x + '/' + y;
+    if (!RK[k]) {
+      const res = await fetch(TR_TABAN + 'dem/' + z + '/' + k + '.webp');
+      if (!res.ok) return null;
+      const bm = await createImageBitmap(await res.blob()),
+        cv = document.createElement('canvas');
+      cv.width = bm.width;
+      cv.height = bm.height;
+      const g = cv.getContext('2d', { willReadFrequently: true });
+      g.drawImage(bm, 0, 0);
+      RK[k] = { d: g.getImageData(0, 0, cv.width, cv.height).data, w: cv.width, h: cv.height };
+    }
+    const t = RK[k],
+      px = Math.min(t.w - 1, Math.floor((fx - x) * t.w)),
+      py = Math.min(t.h - 1, Math.floor((fy - y) * t.h)),
+      i = (py * t.w + px) * 4;
+    const h = t.d[i] * 256 + t.d[i + 1] + t.d[i + 2] / 256 - 32768;
+    return isFinite(h) && h > -500 ? Math.round(h) : null;
+  } catch (_) {
+    return null;
+  }
 }
 const NK = {
   isaret: L.circleMarker([0, 0], { radius: 7, color: '#fff', weight: 2, fillColor: '#f2b33d', fillOpacity: 1, interactive: false })

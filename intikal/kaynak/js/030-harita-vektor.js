@@ -1,5 +1,5 @@
 /* ---- Vektör harita motoru ---- */
-const VKS = 5; /* stil dosyalarının sürümü: gunduz.json / gece.json değişince artırılır */
+const VKS = 6; /* stil dosyalarının sürümü: gunduz.json / gece.json değişince artırılır */
 const VK = {
   m: null,
   p: null,
@@ -70,7 +70,7 @@ function vkYukle() {
   return VK.p;
 }
 /* güvenli modda stil dosyalarının kendi sitemizi gösteren kopyaları (harita/*_g.json; sürümleri sw.js'teki önbellek listesiyle aynı) */
-const vkStilU = ad => (GUV ? 'harita/' + ad + '_g.json?v=5' : 'harita/' + ad + '.json?v=' + VKS);
+const vkStilU = ad => (GUV ? 'harita/' + ad + '_g.json?v=6' : 'harita/' + ad + '.json?v=' + VKS);
 /* güvenli mod: stildeki sahte kök (hisar.yerel) bu uygulamanın harita-tr/ klasörüne çevrilir (001 TR_TABAN) */
 const trIstek = u => ({ url: String(u).split(TR_SAHTE).join(TR_TABAN) });
 /* Güvenli modda yer adı kendi haritamızdan: çizim haritanın yüklü parçalarındaki yerleşim adlarından (OpenMapTiles "place") en
@@ -329,7 +329,7 @@ function vkOlustur(ad) {
       refreshExpiredTiles: false,
       validateStyle: false,
       maxZoom: 22,
-      transformRequest: GUV ? trIstek : undefined,
+      transformRequest: trIstek,
       pixelRatio: Math.min(window.devicePixelRatio || 1, 3)
     });
   } catch (e) {
@@ -347,7 +347,7 @@ function vkOlustur(ad) {
     try {
       const u = String((e && e.error && e.error.url) || '');
       /* ayrıntı katmanı (binalar, kapı numaraları, yerler; z14) yalnız yerleşim yerlerinde vardır: eksik parça hata sayılmaz */
-      if (e && e.sourceId === 'ayrinti') return;
+      if (e && (e.sourceId === 'ayrinti' || e.sourceId === 'arazi')) return; /* arazi gölgesi (yükselti) eksikse harita yine çizilir */
       if (e && e.tile) {
         VK.hata++;
         VK.hataS = (VK.hataS || 0) + 1;

@@ -1,0 +1,465 @@
+// ---- Telefona bildirim (Web Push, Supabase) ----
+const SB = 'https://tigavkeugtybmdtgzfhi.supabase.co',
+  SBK =
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRpZ2F2a2V1Z3R5Ym1kdGd6ZmhpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NjMyNDQsImV4cCI6MjExMjUzOTI0NH0.bDE9VPEc4rpB6wilunyTVLOVFpN2Jf-luCTssKTOZKk',
+  VAPID = 'BAYxhdMQEqDvD3VHqWLTi9L5SfR93Dv_QKIGGV-vw2-S7yyNPqJ6Zo3vBZu44a_aeNDXyXhiWwBpWXqlK-hYibA';
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+/* Canlı durumu sunucudaki konum satırına yazar. 10 sn zaman aşımı; yanıt denetlenir (R3-10): 429'da yayın 5 dakika seyrekleşir.
+   Başarıda true döner. */
+async function sbKonumGonder(veri, keep) {
+  const ac = new AbortController(),
+    to = setTimeout(() => ac.abort(), 10000);
+  try {
+    const k = await pushKimlik();
+    if (!k) return false;
+    const r = await fetch(SB + '/functions/v1/konum', {
+      method: 'POST',
+      keepalive: !!keep,
+      signal: ac.signal,
+      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
+      body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, veri, ek: '' })
+    });
+    if (r.status === 429) CS.bekle = Date.now() + 5 * 60000;
+    if (!r.ok) {
+      CS.sbHata = r.status;
+      return false;
+    }
+    CS.sbSon = Date.now();
+    CS.sbHata = 0;
+    return true;
+  } catch (e) {
+    CS.sbHata = -1;
+    return false;
+  } finally {
+    clearTimeout(to);
+  }
+}
+// Kanalın canlı durum satırını okur: { veri, t } (t: satırın sunucu zamanı, ms) ya da null. 10 sn'de kesilir (R3-10)
+async function sbSatirOku() {
+  const ac = new AbortController(),
+    to = setTimeout(() => ac.abort(), 10000);
+  try {
+    const k = await pushKimlik();
+    if (!k) return null;
+    const r = await fetch(SB + '/rest/v1/konum?select=veri,t&kanal=eq.' + k.kanal + '', {
+      headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
+      cache: 'no-store',
+      signal: ac.signal
+    });
+    if (!r.ok) return null;
+    const L_ = await r.json();
+    return L_ && L_[0] && L_[0].veri ? { veri: L_[0].veri, t: new Date(L_[0].t).getTime() || 0 } : null;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(to);
+  }
+}
+// Sunucudaki canlı durumu okur; satırın sunucu zamanı sıralama için uzakIsle'ye verilir (R3-06, R3-07)
+async function sbKonumOku() {
+  try {
+    const s = await sbSatirOku();
+    if (s) await uzakIsle(s.veri, s.t);
+  } catch (e) {}
+}
+/* Elle başlatılan takip, ilk yayınından önce kanaldaki son yayını bir kez okur (390 startStop). Orada başka bir cihaz, bu
+   telefonun başlangıç damgasından büyük ya da eşit damgayla yayındaysa (onun saati ileride ya da bu telefon kanalı hiç
+   izlemedi), bu telefonun damgası onunkinin bir fazlasına çekilir: "sonra başlatan kazanır" kuralı telefon saatlerine bağlı
+   kalmaz (R3-06). Okuma bitene dek yayın bekler (080 yayinla) ve devralma kararı verilmez (uzakIsle). */
+async function basTTazele() {
+  CS.basTOkunuyor = 1;
+  try {
+    const s = await sbSatirOku();
+    const o = s ? await coz(s.veri) : null;
+    if (!o) return;
+    if (o.sb > (CS.sbGor || 0)) CS.sbGor = o.sb;
+    if (watchId != null && !kendiYayinimMi(o) && o.sb >= (CS.basT || 0)) {
+      CS.basT = o.sb + 1;
+      store.set('it_basT', CS.basT);
+    }
+  } catch (e) {
+  } finally {
+    CS.basTOkunuyor = 0;
+  }
+}
+// Yayın bu cihazın mı (cihaz kimliğiyle; kimliksiz eski yayın başka cihazındır)
+function kendiYayinimMi(o) {
+  return !!(o && o.cid && o.cid === cihazKimlik());
+}
+// Kurulum anahtarından türeyen yazma jetonu ve kanal adı; kurulum değişince yeniden türetilir (R3-18)
+async function pushKimlik() {
+  if (!(CFG && CFG.c)) return null;
+  const a = CFG.c.k;
+  if (CS.pk && CS.pkK === a) return CS.pk;
+  const jeton = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(a + '|gonder')));
+  const kanal = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(jeton))).slice(0, 24);
+  CS.pkK = a;
+  return (CS.pk = { jeton, kanal });
+}
+// Tarayıcı Web Push destekliyor mu
+function pushVar() {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+// Gruba telefon bildirimi gönderir (sunucunun bildir işleviyle)
+async function pushGonder(metin, keep) {
+  const k = await pushKimlik();
+  if (!k) return;
+  try {
+    await fetch(SB + '/functions/v1/bildir', {
+      method: 'POST',
+      keepalive: !!keep,
+      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
+      body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, baslik: 'HİSAR İntikal Takip', metin })
+    });
+  } catch (e) {}
+}
+/* Bildirimler (v217): ana ekranda düğme yok. İzin verilmişse abonelik kendiliğinden kurulur; izin hiç sorulmamışsa uygulamadaki
+   ilk dokunuşta bir kez sorulur (telefon bu soruyu yalnız dokunuş anında gösterir). Durum Menü → Ayarlar → Bildirimler'de görünür. */
+function bildirimDurum() {
+  if (!pushVar()) return 'yok';
+  const p = Notification.permission;
+  if (p === 'denied') return 'kapali';
+  if (p === 'granted') return store.get('it_push') === ((CFG && CFG.c) || {}).t ? 'acik' : 'bagsiz';
+  return 'sorulmadi';
+}
+// Menüdeki "Bildirimler" satırının durum etiketi
+function bildirimDugme() {
+  gizle($('bBildirim'), true);
+  const m = $('bBildM');
+  if (!m) return;
+  if (!(CFG && CFG.c)) {
+    gizle(m, true);
+    return;
+  }
+  gizle(m, false);
+  const d = bildirimDurum();
+  if (d === 'acik') menuDurum(m, true);
+  else if (d === 'kapali') menuDurum(m, 'İzin kapalı', 'uyari');
+  else if (d === 'yok') menuDurum(m, 'Desteklenmiyor');
+  else menuDurum(m, false);
+}
+// Bildirim izni kapalıyken telefona uygun ayar yolu
+function bildirimIzinYolu() {
+  return KUR_IOS
+    ? 'Bildirim izni kapalı. iPhone Ayarlar > Bildirimler > Hisar İntikal > Bildirimlere İzin Ver’i açın, sonra uygulamayı yeniden açın.'
+    : 'Bildirim izni kapalı. Telefon ayarlarında (Uygulamalar > tarayıcı ya da Hisar İntikal > Bildirimler) ve tarayıcının site izinlerinde bildirimlere izin verin.';
+}
+// Bildirim aboneliğini kurar (izin yoksa ister) ve sunucuya kaydeder; sessiz: hata bildirimi gösterme
+async function bildirimAc(sessiz) {
+  sessiz = sessiz === true;
+  if (!pushVar()) {
+    if (!sessiz)
+      toast(
+        KUR_IOS
+          ? 'Bildirim için uygulamayı ana ekrandaki simgesinden açın (Safari’de Paylaş > Ana Ekrana Ekle)'
+          : 'Bu tarayıcı bildirimi desteklemiyor'
+      );
+    bildirimDugme();
+    return;
+  }
+  try {
+    let izin = Notification.permission;
+    if (izin === 'default') izin = await Notification.requestPermission();
+    if (izin !== 'granted') {
+      if (!sessiz) toast(izin === 'denied' ? bildirimIzinYolu() : 'Bildirim izni verilmedi.');
+      bildirimDugme();
+      return;
+    }
+    const reg = await navigator.serviceWorker.ready;
+    const ub = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), c => c.charCodeAt(0));
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ub(VAPID) });
+    const j = sub.toJSON(),
+      k = await pushKimlik();
+    const r = await fetch(SB + '/rest/v1/push_abone', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK, Prefer: 'return=minimal' },
+      body: JSON.stringify({ kanal: k.kanal, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth })
+    });
+    if (r.ok || r.status === 409) {
+      store.set('it_push', (CFG && CFG.c).t);
+      store.set('it_pushEp', j.endpoint);
+      store.set('it_pushT', Date.now());
+      if (!sessiz) toast('Bildirimler açık');
+      try {
+        aboneBagla();
+      } catch (_) {}
+    } else if (!sessiz) toast('Bildirim kaydı yapılamadı, tekrar deneyin');
+  } catch (e) {
+    if (!sessiz) toast('Bildirim açılamadı: ' + (e.message || e));
+  }
+  bildirimDugme();
+}
+// İzin verilmiş ama abonelik kurulmamışsa (yeni kurulum, silinen kayıt) sessizce kurar; 10 dakikada bir denenir
+function bildirimOto() {
+  try {
+    if (!(CFG && CFG.c) || !hesapVar() || bildirimDurum() !== 'bagsiz') return;
+    if (bildirimOto.t && Date.now() - bildirimOto.t < 10 * 60000) return;
+    bildirimOto.t = Date.now();
+    bildirimAc(true);
+  } catch (_) {}
+}
+/* Abonelik sağlığı (R4-11): "açık" görünen abonelik telefonda yoksa, servis çalışanı aboneliği yenilemişse ya da kayıt bir günden
+   eskiyse sessizce yeniden kurulur ve sunucuya yazılır (izin zaten verildiği için soru çıkmaz). */
+async function bildirimSaglik(zorla) {
+  try {
+    if (!(CFG && CFG.c) || !hesapVar() || !pushVar() || Notification.permission !== 'granted' || bildirimDurum() !== 'acik') return;
+    const reg = await navigator.serviceWorker.ready,
+      sub = await reg.pushManager.getSubscription();
+    if (zorla || !sub || sub.endpoint !== store.get('it_pushEp') || Date.now() - (store.get('it_pushT') || 0) > 864e5) {
+      store.set('it_pushT', Date.now());
+      await bildirimAc(true);
+    }
+  } catch (_) {}
+}
+setTimeout(bildirimOto, 5000);
+setTimeout(bildirimSaglik, 9000);
+setInterval(() => {
+  if (document.hidden) return;
+  bildirimOto();
+  bildirimSaglik();
+}, 5 * 60000);
+document.addEventListener(
+  'click',
+  () => {
+    try {
+      if (!(CFG && CFG.c) || !hesapVar() || bildirimDurum() !== 'sorulmadi') return;
+      if (Date.now() - (store.get('it_bildSor') || 0) < 7 * 864e5) return;
+      store.set('it_bildSor', Date.now());
+      bildirimAc(true);
+    } catch (_) {}
+  },
+  true
+);
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // servis çalışanı aboneliğin değiştiğini bildirirse (pushsubscriptionchange) kayıt hemen yenilenir
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data === 'aboneDegisti') bildirimSaglik(true);
+  });
+}
+/* Takip telefonu başka bir cihazın yayınını gördüğünde takibi bırakmalı mı (devralma). Kural v220 ile uyumlu: daha sonra
+   başlayan (sb büyük) kazanır; yeni sürümler aynı hesabın iki cihazını cihaz kimliğiyle (cid) ayırır (R3-06). */
+function devredilsinMi(o) {
+  const ben = (kimBilgi() || {}).c,
+    b0 = CS.basT || store.get('it_basT') || 0;
+  if (!o || !o.sc || !ben) return false;
+  const baskaCihaz = o.sc !== ben || (!!o.cid && o.cid !== cihazKimlik());
+  if (!baskaCihaz || !(o.sb > b0)) return false;
+  /* tazelik: sunucu zamanı varsa ona, yoksa (eski yol) gönderenin saatine bakılır. Sunucu zamanı bu telefonun saatiyle,
+     kendi satırından ölçülen farkla (CS.saatFark) karşılaştırılır: saati ileri olan telefon da devralmayı görür (R3-06) */
+  const yas = o._st ? Date.now() + (CS.saatFark || 0) - o._st : Date.now() - o.t;
+  return yas < 10 * 60000;
+}
+/* Kanaldan gelen canlı durumu işler. Takip telefonunda yalnız devralma denetlenir; izleyen telefonda ilerleme, olaylar ve
+   maddeler alınır. Sıra ve yineleme denetimi sunucu zamanıyla yapılır: saati geri olan yeni yayıncı da işlenir (R3-06/07). */
+async function uzakIsle(txt, sunucuT) {
+  let o;
+  try {
+    o = await coz(txt);
+  } catch (e) {
+    return;
+  }
+  if (!o) return;
+  const st = +sunucuT || 0;
+  if (st) o._st = st;
+  if (o.sb > (CS.sbGor || 0)) CS.sbGor = o.sb;
+  // kendi satırı: yazım anındaki telefon saati (o.t) ile satırın sunucu zamanı arasındaki fark (ağ gecikmesi kadar pay)
+  if (st && +o.t && kendiYayinimMi(o)) CS.saatFark = st - o.t;
+  if (watchId != null) {
+    // başlatırken kanal okunurken karar verilmez: damga henüz düzeltilmemiş olabilir (basTTazele)
+    if (CS.basTOkunuyor) return;
+    try {
+      if (devredilsinMi(o)) {
+        await startStop();
+        toast('Konvoy takibi ' + (o.sad || 'başka bir telefon') + ' tarafından devralındı');
+        soyle('Konvoy takibi devredildi.');
+        try {
+          if (!CS.izle && typeof izlemeBaslat === 'function') izlemeBaslat();
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return;
+  }
+  // aynı yayın iki kanaldan (Supabase + ntfy) gelebilir; sunucuya göre daha eski yayın işlenmez
+  const kim = (o.sc || '') + '|' + (o.cid || '') + '|' + o.t;
+  if (kim === CS.uzakKim) return;
+  if (st && CS.uzakST && st < CS.uzakST - 1000) return;
+  if (!st && o.t <= (CS.uzakT || 0) && (o.sc || '') === (CS.uzakSc || '')) return;
+  CS.uzakKim = kim;
+  CS.uzakT = o.t; /* aynı satırı her okumada yeniden işleme: tahmini ilerleme geri sıçramasın */
+  CS.uzakSc = o.sc || '';
+  if (st) CS.uzakST = Math.max(CS.uzakST || 0, st);
+  CS.yayinAlT = Date.now();
+  if (o.y !== yon) {
+    yon = o.y;
+    store.set('it_yon', yon);
+    setupYon();
+  }
+  const once = new Set(EV.map(e => e.k + e.t));
+  let pp = o.p;
+  if (o.ll) {
+    const r = projeSurekli(o.ll, o.p);
+    if (r.off < 3000 && Math.abs(r.d - o.p) < 20000) pp = Math.max(o.p, r.d);
+  }
+  CS.yayinT = o.t;
+  CS.yayinSp = o.sp || 0;
+  if (CS.yedekT && Date.now() - CS.yedekT < 3 * 60000) {
+    if (pp < prog - 500) {
+      pp = prog;
+      o.ll = lastFix;
+      o.sp = speed;
+    }
+    o.g = [...new Set([...(o.g || []), ...gecilen])];
+    const ek = EV.filter(e => !(o.e || []).some(x => x.k === e.k && x.t === e.t));
+    o.e = (o.e || []).concat(ek);
+  }
+  prog = pp;
+  gecilen = new Set(o.g);
+  EV = o.e || [];
+  if (Array.isArray(o.it)) {
+    IT = o.it;
+    SIL = o.sil || SIL;
+    CS.itUzak = 1;
+  }
+  CS.uzakKK = o.kk != null ? { d: o.kk, va: o.va, p: pp, t: Date.now() } : null;
+  lastFix = o.ll;
+  if (o.ll) izEkle(o.ll);
+  lastFixT = o.t;
+  let sp_ = o.sp;
+  {
+    const b0 = CS.taban;
+    if (sp_ == null && b0 && o.t > b0.t + 20000 && pp > b0.p) {
+      const v = (pp - b0.p) / ((o.t - b0.t) / 1000);
+      if (v > 1 && v < 40) sp_ = v;
+    }
+  }
+  speed = sp_;
+  offRoute = false;
+  // al: yayının bu telefonda alındığı an (tahmini ilerleme gönderenin saatinden bağımsız yürür)
+  CS.taban = { p: pp, t: o.t, sp: sp_, al: Date.now() };
+  let yeni = null;
+  EV.forEach(e => {
+    if (!once.has(e.k + e.t) && (Array.isArray(o.it) ? true : itEkle(e))) yeni = e;
+  });
+  saveProg();
+  if (yeni && once.size) bildir(evCumle(yeni));
+  $('gps').className = 'dot izle';
+  render(false);
+  kmtYaz();
+  $('alt').textContent = ($('alt').textContent.split(' · ')[0] || '') + (o.va ? ' · Varış ~' + hm(o.va) : '') + ' · Canlı: ' + hm(o.t);
+}
+// "Uzaktan izle" düğmesinin yazısı ve görünümü
+function izleDugmeYaz(acik) {
+  const b = $('bIzle');
+  yaz(b.querySelector('span'), acik ? 'İzlemeden çık' : 'Uzaktan izle');
+  sinifYaz(b, 'on', acik);
+  b.setAttribute('aria-pressed', acik ? 'true' : 'false');
+}
+// Komutan (uzaktan izleme) kipini açar: kanal 6 sn'de bir okunur, ntfy'den anlık iletiler dinlenir
+function izlemeBaslat(sessiz) {
+  if (CFG && CFG.c && !hesapVar()) {
+    hesapAc();
+    return;
+  }
+  if (!(CFG && CFG.c)) {
+    toast('Bu kurulumda uzaktan izleme yok; yeni kurulum linkini kullanın');
+    return;
+  }
+  if (watchId != null) startStop();
+  document.body.classList.add('komutan');
+  gizle($('kmt'), false);
+  $('bMenu').before($('bIzle'));
+  store.set('it_izle', 1);
+  izleDugmeYaz(true);
+  clearInterval(CS.sbPoll);
+  CS.sbPoll = setInterval(() => {
+    if (!document.hidden) sbKonumOku();
+  }, 6000);
+  sbKonumOku();
+  setTimeout(() => {
+    if (!store.get('it_hesap')) hesapAc();
+    izleyenBildir();
+  }, 1200);
+  // dinleme zaten kurulu (güvenli modda ntfy yok: izleme açıksa kurulu sayılır)
+  if (CS.es || (CS.izle && ntfyKapali())) return;
+  CS.izle = true;
+  kmtYaz();
+  $('panel').scrollTop = 0;
+  if (!sessiz) toast('Komutan ekranı açık');
+  // ntfy'den anlık iletiler (güvenli modda yok: kanal 6 sn'de bir kendi sunucumuzdan okunur)
+  if (ntfyKapali()) return;
+  fetch('https://ntfy.sh/' + (CFG && CFG.c).t + '/json?poll=1&since=12h')
+    .then(r => r.text())
+    .then(async t => {
+      const satir = t
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .map(l => {
+          try {
+            return JSON.parse(l);
+          } catch (e) {
+            return null;
+          }
+        })
+        .filter(m => m && m.event === 'message');
+      if (satir.length) {
+        const m = satir[satir.length - 1];
+        await uzakIsle(m.message, (m.time || 0) * 1000);
+      }
+    })
+    .catch(() => {});
+  try {
+    CS.es = new EventSource('https://ntfy.sh/' + (CFG && CFG.c).t + '/sse');
+    CS.es.onmessage = ev => {
+      try {
+        const m = JSON.parse(ev.data);
+        if (m.event === 'message') uzakIsle(m.message, (m.time || 0) * 1000);
+      } catch (e) {}
+    };
+  } catch (e) {}
+}
+/* İzlerken iki yayın arasında konvoyun yerini son hızla tahmin eder (sıradaki noktanın önünde durur); yayın 5 dakikadır
+   gelmiyorsa tahmin yapılmaz. Tahmin, yayının bu telefonda alındığı andan yürür (gönderenin saati yanlış olabilir).
+   Tahmin, gönderenin geçildi demediği ilk noktayı aşmaz: noktanın "noktadayız" bölgesine girmez; son yayın o bölgedeyse
+   noktanın kendisinde durur (v220'de bölgedeki nokta atlanıp tahmin noktayı geçiyor, ekranda "Sıradaki" geride kalıyordu) */
+setInterval(() => {
+  const b = CS.taban;
+  if (!CS.izle || watchId != null || !b || !(b.sp > 1.5) || document.hidden || (lastFix && Date.now() - (lastFixT || 0) < 15000)) return;
+  const dt = (Date.now() - (b.al || b.t)) / 1000;
+  if (dt < 1 || dt > 300) return;
+  const Y = yakinM(),
+    n = WPD.findIndex((d, k) => k > 0 && st(k) !== 'gec'),
+    tavan = n < 0 ? CUM[CUM.length - 1] : b.p > WPD[n] - Y ? WPD[n] - 50 : WPD[n] - Y - 50;
+  const yp = Math.min(b.p + b.sp * dt, Math.max(b.p, tavan));
+  if (yp > prog) {
+    prog = yp;
+    lastFix = null;
+    render(false);
+  }
+}, 2000);
+
+// Komutan kartındaki son konum saati ve son not maddesi
+function kmtYaz() {
+  if (!CS.izle) return;
+  const b = CS.taban,
+    el = $('kmtSon');
+  sinifYaz(el, 'izle-son', true);
+  sinifYaz($('kmtMadde'), 'izle-madde', true);
+  if (b && b.t) {
+    const dk = Math.round((Date.now() - (b.al || b.t)) / 60000);
+    yaz(el, 'Son konum: saat ' + hm(b.t) + (dk >= 1 ? ' (' + dk + ' dk önce)' : ' (az önce)'));
+    sinifYaz(el, 'izle-eski', dk >= 15);
+  } else {
+    yaz(el, 'Konvoydan konum bekleniyor…');
+    sinifYaz(el, 'izle-eski', false);
+  }
+  const s = IT.slice()
+    .sort((x, y) => x.ts - y.ts)
+    .pop();
+  yaz($('kmtMadde'), s ? 'Son madde: ' + s.txt : '');
+}
+setInterval(() => {
+  if (!document.hidden) kmtYaz();
+}, 30000);

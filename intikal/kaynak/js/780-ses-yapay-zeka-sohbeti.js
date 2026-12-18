@@ -1,0 +1,953 @@
+/* ===== Asistan: komutların işlenmesi, dinleme ve yapay zekâ sohbeti =====
+   Önce yerel komut tanıma (asistanAnla) çalışır; yalnız tanınmayan sözler sunucudaki yapay zekâya gider.
+   Yapay zekânın cevabındaki yan etkili komutlar (mesaj, bildirim, mola, geçiş…) kullanıcı onaylamadan yapılmaz. */
+const YZ = { var: null, t: 0, gecmis: [] };
+/* yapay zekâdan gelince kullanıcıya sorulan (yan etkili) işlemler */
+const AS_YZ_ONAY = new Set([
+  'mesaj',
+  'kisiMesaj',
+  'bildir',
+  'molaVer',
+  'molaBit',
+  'gecildi',
+  'notGonder',
+  'sesliMesaj',
+  'katman',
+  'hatirlatIptal'
+]);
+// Sunucuda yapay zekâ var mı (başarılı cevap bir saat saklanır; ağ ya da sunucu hatası saklanmaz)
+async function yzDurum(signal) {
+  if (YZ.var != null && Date.now() - YZ.t < 3600e3) return YZ.var;
+  const r = await fetch(SB + '/functions/v1/asistan', {
+    method: 'POST',
+    signal,
+    headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
+    body: JSON.stringify({ islem: 'durum' })
+  });
+  /* geçici sunucu hatası "yapay zekâ yok" diye bir saat saklanmasın: hata olarak gösterilir */
+  if (!r.ok) throw { durum: r.status };
+  const j = await r.json();
+  YZ.var = !!(j && j.var);
+  YZ.t = Date.now();
+  return YZ.var;
+}
+// Yapay zekânın kullanıcıya hitabı: rütbeliyse "Komutanım", değilse adı
+function yzHitap() {
+  try {
+    const h = store.get('it_hesap') || {},
+      p = h.profil || {};
+    const sub = /(Tğm|Ütğm|Yzb|Bnb|Yb|Alb|Tuğg|Tümg|Korg|Org|Astsb)/i.test((p.rutbe || '') + ' ' + (h.ad || ''));
+    // kişinin adı dış yapay zekâ hizmetine gönderilmez (panelde "ad söylemeyin" yazıyor); yalnız rütbeliye hitap
+    return sub ? 'Komutanım' : '';
+  } catch (_) {
+    return '';
+  }
+}
+// Yapay zekâya giden bağlam: yalnız adsız durum sayıları (isim, plaka, yer adı ve güzergah gönderilmez)
+function yzBaglam() {
+  const b = {
+    saat: new Date().toLocaleString('tr-TR', { weekday: 'long', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'long' }),
+    hitap: yzHitap()
+  };
+  try {
+    b.hiz_kmsa = Math.round(+($('nhV') && $('nhV').textContent) || 0);
+  } catch (_) {}
+  try {
+    if (asIntikalVar()) {
+      const n = nextIdx();
+      b.intikal = { kalan_km: Math.round((WPD[WPD.length - 1] - prog) / 1000), tahmini_varis: hm(eta(ORD.length - 1)) };
+      if (n >= 0) b.intikal.siradaki = { kalan_km: Math.round((WPD[n] - prog) / 1000), saat: hm(eta(n)) };
+      const ym = yolMola();
+      if (ym) b.intikal.mola_dk = Math.round((Date.now() - ym.ts) / 60000);
+    } else b.intikal = 'aktif intikal yok';
+  } catch (_) {}
+  try {
+    const L_ = ((AR && AR.L) || []).filter(o => o.tur !== 'kisi');
+    if (L_.length)
+      b.konvoy = L_.slice(0, 40).map(o => ({
+        hiz: o.sp != null ? Math.round(o.sp * 3.6) : null,
+        son_dk: o.t ? Math.round((Date.now() - o.t) / 60000) : null
+      }));
+  } catch (_) {}
+  try {
+    const hv = $('hava');
+    if (hv && hv.textContent.trim())
+      b.hava = String(hv.dataset.metin || hv.textContent)
+        .split('\n')[0]
+        .trim()
+        .slice(0, 140);
+  } catch (_) {}
+  return b;
+}
+// Ağsız kısa sohbet cevapları (selam, teşekkür, şaka…); tanımazsa null
+function yerelSohbet(ham) {
+  const s = asKatla(ham),
+    h = yzHitap(),
+    saat = new Date().getHours(),
+    sel = h ? h + ', ' : '';
+  let durum = '';
+  try {
+    if (asIntikalVar()) {
+      const n = nextIdx();
+      if (n >= 0) durum = ' Konvoy yolda; sıradaki nokta ' + ad(n) + ', ' + asKm(Math.max(0, WPD[n] - prog)) + ' kaldı.';
+    }
+  } catch (_) {}
+  if (/gunaydin/.test(s)) return 'Günaydın ' + (h || '') + '. Hayırlı bir gün olsun.' + durum;
+  if (/iyi aksamlar|iyi geceler/.test(s)) return 'İyi akşamlar ' + (h || '') + '.' + durum;
+  if (/tesekkur|sag ol|eyvallah/.test(s)) return 'Rica ederim ' + (h || '') + ', her zaman buradayım.';
+  if (/kimsin|adin ne/.test(s)) return 'Ben HİSAR Asistan. Konvoyu takip eder, sorularınızı cevaplar, mesaj ve bildirimlerinizi iletirim.';
+  if (/saka|fikra/.test(s)) return 'Konvoyda en hızlı haber, telsizden önce kantine ulaşır derler. Ben ikisinden de önce size ulaşırım.';
+  if (/ne haber|naber|nbr|nasilsin|nasil gidiyor|merhaba|selam|sohbet|konusalim|canim sikildi/.test(s))
+    return (
+      (saat >= 5 && saat < 11 ? 'Günaydın ' : '') +
+      sel +
+      'iyiyim, teşekkür ederim. Siz nasılsınız?' +
+      (durum || ' Şu an aktif bir intikal görünmüyor; isterseniz hızlı konvoy kurabilirim.')
+    );
+  return null;
+}
+// Komutun kullanıcıya gösterilen adı (yapay zekâ önerisinde ve onay kartında)
+function asIsAdi(k) {
+  const tirnak = t => '“' + String(t || '').slice(0, 160) + '”';
+  switch (k.tip) {
+    case 'mesaj':
+      return 'Konvoya mesaj gönder: ' + tirnak(k.metin);
+    case 'kisiMesaj':
+      return (k.hedef || 'Kişi') + ' kişisine mesaj gönder: ' + tirnak(k.metin);
+    case 'bildir':
+      return 'Komutana ve konvoya “' + k.etiket + '” bildirimi gönder';
+    case 'molaVer':
+      return 'Mola başlat';
+    case 'molaBit':
+      return 'Molayı bitir, yola devam et';
+    case 'gecildi':
+      return 'Sıradaki kontrol noktasını geçildi işaretle';
+    case 'notGonder':
+      return 'Bilgi notunu paylaş';
+    case 'sesliMesaj':
+      return 'Sesli mesaj kaydını başlat';
+    case 'katman':
+      return 'Haritayı ' + (k.a === 'gece' ? 'gece' : k.a === 'uydu' ? 'uydu' : 'sokak') + ' görünümüne çevir';
+    case 'hatirlatIptal':
+      return 'Hatırlatmayı sil';
+    case 'sonraki':
+      return 'Sıradaki nokta';
+    case 'kalan':
+      return 'Kalan yol';
+    case 'varis':
+      return 'Varış saati';
+    case 'hiz':
+      return 'Hız';
+    case 'hava':
+      return 'Hava durumu';
+    case 'yer':
+      return 'En yakın ' + String(k.kat || '').toLocaleLowerCase('tr-TR');
+    case 'konvoy':
+      return 'Konvoy durumu';
+    case 'oneri':
+      return 'Öneri';
+    case 'hatirlat':
+      return 'Hatırlatma kur';
+    case 'notHazirla':
+      return 'Bilgi notunu aç';
+    case 'notOku':
+      return 'Bilgi notunu oku';
+    case 'brifing':
+      return 'Özet';
+    case 'mesajOku':
+      return 'Son mesajları oku';
+    case 'harita':
+      return k.is === 'yak' ? 'Haritayı yakınlaştır' : k.is === 'uzak' ? 'Haritayı uzaklaştır' : 'Haritayı konuma ortala';
+    case 'geride':
+      return 'Geride kalanlar';
+    case 'konvoyNerede':
+      return 'Konvoyun yeri';
+    case 'yolTarifi':
+      return k.hedef + ' için yol tarifi';
+    case 'uzaklik':
+      return k.hedef + ' uzaklığı';
+    case 'aracNerede':
+      return k.hedef + ' nerede';
+    case 'yardim':
+      return 'Komutları say';
+  }
+  return '';
+}
+// Yapay zekâ isteğinin hatasını kullanıcıya söylenecek cümleye çevirir: [başlık, açıklama]
+function yzHataMetni(e) {
+  const d = (e && e.durum) || 0;
+  if (e && e.zaman)
+    return ['Cevap gecikti', 'Yapay zekâ zamanında cevap vermedi. Biraz sonra yeniden sorun; komutları yine kullanabilirsiniz.'];
+  if (!d) return ['Bağlantı yok', 'Yapay zekâya ulaşılamadı. İnternet bağlantınızı kontrol edin; komutları yine kullanabilirsiniz.'];
+  if (d === 401) return ['Oturum doğrulanamadı', 'Yapay zekâ için oturumunuz doğrulanamadı. Hesabınıza yeniden giriş yapın.'];
+  if (d === 403) return ['Yetki yok', 'Bu kurulumda yapay zekâ kullanılamıyor. Komutları yine kullanabilirsiniz.'];
+  if (d === 429) return ['Çok sık soruldu', 'Kısa sürede çok soru soruldu. Birkaç dakika sonra yeniden deneyin.'];
+  return ['Cevap alınamadı', 'Yapay zekâ şu an cevap vermiyor. Komutları yine kullanabilirsiniz.'];
+}
+// Tanınmayan söz: yapay zekâya sorulur (kapalıysa, çevrimdışıysa ya da hesap yoksa yerel cevap verilir)
+async function asYZ(ham) {
+  const yerel = yerelSohbet(ham),
+    anlamadim = 'Bunu anlayamadım. Örneğin “sıradaki nokta”, “en yakın benzinlik” ya da “ne zaman varırız” diyebilirsiniz.';
+  if (store.get('it_yzKapali')) return asKonus(yerel || anlamadim + ' Yapay zekâ ile sohbet kapalı.', 8);
+  if (navigator.onLine === false)
+    return asKonus(
+      yerel || 'İnternet bağlantısı yok; soru yapay zekâya gönderilemedi. Komutları yine kullanabilirsiniz.',
+      6,
+      yerel ? null : { tur: 'hata', baslik: 'Bağlantı yok' }
+    );
+  if (!hesapVar() || !(CFG && CFG.c))
+    return asKonus(yerel || 'Yapay zekâ ile sohbet için hesabınızla giriş yapın. Komutları yine kullanabilirsiniz.', 8);
+  const ac = new AbortController(),
+    bb = asBalon('bekle', 'Düşünüyorum…');
+  let zaman = false,
+    j,
+    durum = 0;
+  const zt = setTimeout(() => {
+    zaman = true;
+    ac.abort();
+  }, 11000);
+  AS.yzAc = ac;
+  AS.yzBekle = true;
+  asDurumYaz();
+  try {
+    if (!(await yzDurum(ac.signal))) j = { yok: 1 };
+    else {
+      const k = await pushKimlik(),
+        h = store.get('it_hesap') || {};
+      const r = await fetch(SB + '/functions/v1/asistan', {
+        method: 'POST',
+        signal: ac.signal,
+        headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
+        body: JSON.stringify({
+          kanal: k && k.kanal,
+          jeton: k && k.jeton,
+          c: h.c,
+          oturum: store.get('it_oturum'),
+          mesaj: ham,
+          gecmis: YZ.gecmis.slice(-8),
+          baglam: yzBaglam()
+        })
+      });
+      durum = r.status;
+      j = await r.json().catch(() => null);
+      if (!r.ok || !j) throw { durum: durum || 500 };
+    }
+  } catch (e) {
+    j = null;
+    durum = (e && e.durum) || 0;
+  } finally {
+    clearTimeout(zt);
+    if (AS.yzAc === ac) AS.yzAc = null;
+    AS.yzBekle = false;
+    bb.remove();
+    asDurumYaz();
+  }
+  if (!asTurGecerli()) return; /* kullanıcı pencereyi kapattı ya da yeni soru sordu */
+  if (j && j.yok) {
+    YZ.var = false;
+    YZ.t = Date.now();
+    return asKonus(yerel || anlamadim, 8);
+  }
+  if (!j || typeof j.cevap !== 'string' || !j.cevap.trim()) {
+    if (yerel) return asKonus(yerel, 6);
+    const [baslik, metin] = yzHataMetni({ durum, zaman });
+    return asKonus(metin, 6, { tur: 'hata', baslik });
+  }
+  const cevap = j.cevap.trim().slice(0, 1500),
+    komut = typeof j.komut === 'string' ? j.komut.trim().slice(0, 200) : '';
+  YZ.gecmis.push({ r: 'k', t: ham }, { r: 'a', t: cevap });
+  if (YZ.gecmis.length > 16) YZ.gecmis.splice(0, YZ.gecmis.length - 16);
+  const k2 = komut ? asistanAnla(komut) : null,
+    gecerli = !!k2 && !['bilinmiyor', 'sohbet', 'bos'].includes(k2.tip);
+  if (gecerli && AS_YZ_ONAY.has(k2.tip)) {
+    asOnaySor(k2, komut, asIsAdi(k2));
+    return asKonus(cevap + (AS.sesli ? ' Onaylıyor musunuz?' : ''), 0, { tur: 'yz' });
+  }
+  const tamam = await asKonus(cevap, null, { tur: 'yz', komut: gecerli ? asIsAdi(k2) : '' });
+  if (gecerli && tamam && asTurGecerli()) return asistanYap(k2, komut);
+}
+// Rehberde kişiyi arar; bulamazsa rehberi bir kez yeniler (yeni katılan kişi için) ve yeniden arar
+async function asRehberdeBul(hedef) {
+  let h = null,
+    yenilendi = false;
+  try {
+    if (!MS.kisi || !Object.keys(MS.kisi).length) {
+      await kisiYenile();
+      yenilendi = true;
+    }
+    h = asKisiBul(hedef);
+    if (!h && !yenilendi) {
+      await kisiYenile();
+      h = asKisiBul(hedef);
+    }
+  } catch (_) {}
+  return h;
+}
+// Tanınan komutu yapar ve sonucu söyler
+async function asistanYap(k, ham) {
+  const yok = 'Aktif bir intikal yok.';
+  /* güvenli mod (001): hava ve yakındaki yer araması dış servis ister; uydu görüntüsü dış firmadan gelir */
+  if (GUV && k.tip === 'hava') return asKonus('Güvenli modda hava durumu kapalı, komutanım.');
+  if (GUV && k.tip === 'yer')
+    return asKonus('Güvenli modda yakındaki yer araması kapalı, komutanım. Konum bilgisi dışarıya gönderilmiyor.');
+  if (GUV && k.tip === 'katman' && k.a === 'uydu') return asKonus('Güvenli modda uydu görüntüsü kapalı; yol haritası gösteriliyor.');
+  switch (k.tip) {
+    case 'sonraki': {
+      if (!asIntikalVar()) return asKonus(yok);
+      const n = nextIdx();
+      if (n < 0) return asKonus('Geçilecek kontrol noktası kalmadı.');
+      const km = Math.max(0, WPD[n] - prog);
+      return asKonus('Sıradaki nokta ' + kod(n) + ' ' + ad(n) + '. ' + asKm(km) + ' kaldı, tahmini varış saat ' + hm(eta(n)) + '.');
+    }
+    case 'kalan': {
+      if (!asIntikalVar()) return asKonus(yok);
+      const km = Math.max(0, WPD[last()] - prog);
+      return asKonus(ad(last()) + ' varış noktasına ' + asKm(km) + ' yol kaldı. Tahmini varış saat ' + hm(eta(last())) + '.');
+    }
+    case 'varis': {
+      if (!asIntikalVar()) return asKonus(yok);
+      const kal = eta(last()) - Date.now(),
+        sa = Math.floor(kal / 3600e3),
+        dk = Math.round((kal % 3600e3) / 60000);
+      return asKonus(
+        'Tahmini varış saat ' +
+          hm(eta(last())) +
+          '. Yaklaşık ' +
+          (sa ? sa + ' saat ' : '') +
+          (dk || !sa ? dk + ' dakika' : '') +
+          ' sonra ' +
+          ad(last()) +
+          '.'
+      );
+    }
+    case 'hiz': {
+      const v = parseInt(($('nhV') || {}).textContent) || parseInt(($('kHiz') || {}).textContent) || 0;
+      return asKonus(watchId == null && !CS.izle ? 'Takip açık değil.' : 'Hızınız saatte ' + v + ' kilometre.');
+    }
+    case 'hava': {
+      if (!HAVA || !HAVA.l || !HAVA.l[0]) return asKonus('Hava bilgisi henüz alınamadı.');
+      let t = 'Bulunduğunuz yerde ' + havaCumle(HAVA.l[0]) + '.';
+      const r = (HZC.L || []).find(x => x.risk);
+      if (r)
+        t +=
+          ' Yolda dikkat: saat ' +
+          hm(r.ts) +
+          ' civarı ' +
+          ad(r.k) +
+          ' bölgesinde ' +
+          r.risk.toLocaleLowerCase('tr-TR') +
+          ', ' +
+          Math.round(r.t) +
+          ' derece.';
+      else if (HZC.L && HZC.L.length) {
+        const s = HZC.L[HZC.L.length - 1];
+        t +=
+          ' Varışta ' + ad(s.k) + ' için ' + (WMO[s.c] || '').toLocaleLowerCase('tr-TR') + ', ' + Math.round(s.t) + ' derece bekleniyor.';
+      }
+      return asKonus(t);
+    }
+    case 'molaVer': {
+      if (watchId == null) return asKonus('Mola vermek için intikal takibinin açık olması gerekir.');
+      if (yolMola()) return asKonus('Zaten moladasınız.');
+      await asOnaysiz(yolMolaBaslat);
+      return asKonus(yolMola() ? 'Mola başlatıldı, saat ' + hm(yolMola().ts) + '. Bilgi notuna eklendi.' : 'Mola başlatılamadı.');
+    }
+    case 'molaBit': {
+      if (!yolMola()) return asKonus('Şu an molada değilsiniz.');
+      await asOnaysiz(noktaBas);
+      return asKonus(yolMola() ? 'Mola bitirilemedi.' : 'Mola sona erdi, saat ' + hm(Date.now()) + '. İyi yolculuklar.');
+    }
+    case 'mesaj': {
+      if (!hesapVar()) return asKonus('Mesaj için hesabınızla giriş yapın.');
+      if (!k.metin) return asKonus('Mesajı da söyleyin. Örneğin: konvoya mesaj, mola yerine geçiyoruz.');
+      const gonder = async () => {
+        const ok = await msjGonder(k.metin, '');
+        return asKonus(ok ? 'Mesaj konvoya gönderildi.' : 'Mesaj gönderilemedi. Bağlantıyı kontrol edip yeniden deneyin.', 3);
+      };
+      if (k.onayli) return gonder();
+      asKonus('Konvoya gönderiyorum: ' + k.metin, 0);
+      asBekleBaslat('Mesaj 3 saniye içinde konvoya gidecek', 3, gonder);
+      return;
+    }
+    case 'bildir': {
+      if (!hesapVar()) return asKonus('Bildirim için hesabınızla giriş yapın.');
+      /* Yolda bildir ekranı açılmadan gönderilir (270 yoldaBildir); gidemezse bildirim sıraya alınır */
+      const gonder = async () => {
+        const ok = await yoldaBildir(k.etiket);
+        return asKonus(
+          ok
+            ? k.etiket + ' bildirimi komutana ve konvoya iletildi.'
+            : k.etiket + ' bildirimi şu an gönderilemedi; sıraya alındı, bağlantı gelince otomatik gönderilecek.',
+          4
+        );
+      };
+      if (k.onayli) return gonder();
+      asKonus(k.etiket + ' bildirimi konumunuzla birlikte gönderilecek. Vazgeçmek için İptal düğmesine dokunun.', 0);
+      asBekleBaslat('“' + k.etiket + '” bildirimi 5 saniye içinde gidecek', 5, gonder);
+      return;
+    }
+    case 'yer': {
+      const i = KAT.findIndex(x => x[1] === k.kat);
+      if (i < 0) return asKonus('Bulunamadı.');
+      KS.sek = 'yakin';
+      asKonus('En yakın ' + k.kat.toLocaleLowerCase('tr-TR') + ' aranıyor…', 0, { ara: true });
+      await katAc(i, '');
+      if (!asTurGecerli()) return;
+      asKapat(); /* liste penceresi görünsün; cevap sesli turda okunur */
+      const L_ = katVeri().sort((a, b) => a.uz - b.uz);
+      const p = L_[0];
+      if (!p) return asKonus('Yakında kayıtlı ' + k.kat.toLocaleLowerCase('tr-TR') + ' bulunamadı.', null, { penceresiz: true });
+      return asKonus(
+        'En yakın ' +
+          k.kat.toLocaleLowerCase('tr-TR') +
+          ': ' +
+          (p.ad || p.marka || k.kat) +
+          ', ' +
+          asKm(p.uz) +
+          ' uzakta. Listeyi ekranda açtım.',
+        null,
+        { penceresiz: true }
+      );
+    }
+    case 'konvoy': {
+      const L = (typeof AR !== 'undefined' && AR.L) || [];
+      if (!L.length && !asIntikalVar()) return asKonus('Takip edilen konvoy yok.');
+      asKapat(); /* konvoy durumu penceresi görünsün */
+      try {
+        kdAc();
+      } catch (_) {}
+      const kayip = L.filter(o => o.t && Date.now() - o.t > 10 * 60000).length;
+      return asKonus(
+        'Konvoyda ' +
+          (L.length + (asIntikalVar() ? 1 : 0)) +
+          ' araç var.' +
+          (kayip ? ' ' + kayip + ' araçtan on dakikadır konum gelmiyor.' : ' Tüm araçlardan konum geliyor.') +
+          ' Ayrıntılar ekranda.',
+        null,
+        { penceresiz: true }
+      );
+    }
+    case 'oneri': {
+      let x = null;
+      try {
+        x = onerHesap()[0];
+      } catch (_) {}
+      return asKonus(x ? 'Önerim: ' + x.m + '.' : 'Şu an için bir önerim yok, her şey yolunda görünüyor.');
+    }
+    case 'hatirlat': {
+      const t = k.abs || (k.dk ? Date.now() + k.dk * 60000 : 0);
+      if (!t) return asKonus('Ne zaman hatırlatayım? Örneğin: on dakika sonra hatırlat, yakıt al.');
+      const L_ = store.get('it_hatirlat') || [];
+      L_.push({ t, metin: k.metin || '' });
+      store.set('it_hatirlat', L_.slice(-20));
+      asHatirlatPlanla();
+      asHatirlarCiz();
+      try {
+        if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+      } catch (_) {}
+      return asKonus('Tamam, saat ' + hm(t) + ' için hatırlatma kuruldu' + (k.metin ? ': ' + k.metin : '') + '.');
+    }
+    case 'hatirlatIptal': {
+      const L_ = (store.get('it_hatirlat') || []).filter(h => h && +h.t);
+      if (!L_.length) return asKonus('Kurulu hatırlatma yok.');
+      let sil = L_;
+      if (!k.hepsi && L_.length > 1) {
+        sil = k.metin ? L_.filter(h => h.metin && asSade(h.metin).includes(k.metin)) : [];
+        if (sil.length !== 1) {
+          asHatirlarCiz();
+          return asKonus('Birden çok hatırlatma var. Silmek istediğinizi listeden seçin ya da “bütün hatırlatmaları iptal et” deyin.', 0);
+        }
+      }
+      store.set(
+        'it_hatirlat',
+        (store.get('it_hatirlat') || []).filter(h => !sil.some(x => +x.t === +h.t && x.metin === h.metin))
+      );
+      asHatirlatPlanla();
+      asHatirlarCiz();
+      return asKonus(
+        sil.length > 1
+          ? sil.length + ' hatırlatma iptal edildi.'
+          : (sil[0].metin ? sil[0].metin + ' hatırlatması' : 'Hatırlatma') + ' iptal edildi.'
+      );
+    }
+    case 'notHazirla': {
+      asKapat(); /* bilgi notu penceresi görünsün */
+      try {
+        notAc();
+      } catch (_) {}
+      let m = '';
+      try {
+        m = notMetni();
+      } catch (_) {}
+      const n = (m.match(/^\s*\d+\./gm) || []).length;
+      return asKonus(
+        'Bilgi notu hazır' +
+          (n ? ', ' + n + ' madde var' : '') +
+          '. Ekranda açtım; paylaşmak için “bilgi notunu gönder” diyebilir ya da Paylaş düğmesine dokunabilirsiniz.',
+        null,
+        { penceresiz: true }
+      );
+    }
+    case 'notOku': {
+      let m = '';
+      try {
+        m = notMetni();
+      } catch (_) {}
+      if (!m) return asKonus('Bilgi notu henüz oluşmadı.');
+      const bosV = /\.{6,}/.test(m);
+      m = m.replace(/\.{4,}(’de)?/g, ' ');
+      const oz = (m.split(/OLAY ÖZETİ:?/i)[1] || m)
+        .replace(/Arz ederim\.?/i, '')
+        .replace(/^[\s;:,.-]+/, '')
+        .trim();
+      const t = oz
+        .split('\n')
+        .map(x => x.trim())
+        .filter(Boolean)
+        .slice(0, 6)
+        .join(' ');
+      return asKonus((bosV ? 'Notta doldurulmamış yerler var. ' : '') + (t.length > 700 ? t.slice(0, 700) + '…' : t));
+    }
+    case 'notGonder': {
+      let m = '';
+      try {
+        m = notMetni();
+      } catch (_) {}
+      if (!m) return asKonus('Bilgi notu henüz oluşmadı.');
+      try {
+        if (navigator.share) {
+          await navigator.share({ text: m });
+          return asKonus('Bilgi notu paylaşıldı.', 3);
+        }
+      } catch (_) {}
+      asKapat();
+      try {
+        notAc();
+      } catch (_) {}
+      return asKonus('Bilgi notunu ekranda açtım. Göndermek için Paylaş düğmesine dokunun.', null, { penceresiz: true });
+    }
+    case 'brifing': {
+      if (!R.length) return asKonus('Kayıtlı intikal yok.');
+      let z;
+      try {
+        z = intikalOzet();
+      } catch (_) {
+        return asKonus('Özet hazırlanamadı.');
+      }
+      const km_ = z.gid > 1000 ? Math.round(z.gid / 1000) + ' kilometre yol' : 'henüz yol kaydı yok',
+        ml = z.mlN ? z.mlN + ' mola, toplam ' + gunKalan(z.mt).replace('sa', 'saat').replace('dk', 'dakika') : 'mola verilmedi';
+      if (k.alt === 'mola') return asKonus(z.mlN ? 'Bugüne kadar ' + ml + '.' : 'Henüz mola verilmedi.');
+      if (k.alt === 'km') return asKonus(z.gid > 1000 ? 'Şu ana kadar ' + km_ + ' yapıldı.' : 'Henüz yol kaydı yok.');
+      let t = 'Günlük özet: ' + km_ + ', ' + ml + (z.oh ? ', ortalama hız saatte ' + z.oh + ' kilometre' : '') + '.';
+      try {
+        if (asIntikalVar()) {
+          const n = nextIdx();
+          if (n >= 0)
+            t +=
+              ' Sıradaki nokta ' +
+              kod(n) +
+              ' ' +
+              ad(n) +
+              ', ' +
+              asKm(Math.max(0, WPD[n] - prog)) +
+              '. Tahmini varış saat ' +
+              hm(eta(last())) +
+              '.';
+        }
+      } catch (_) {}
+      try {
+        const L_ = AR.L || [],
+          kp = L_.filter(o => o.t && Date.now() - o.t > 10 * 60000).length;
+        if (L_.length) t += ' Konvoyda ' + L_.length + ' araç izleniyor' + (kp ? ', ' + kp + ' araçtan konum gelmiyor.' : '.');
+      } catch (_) {}
+      return asKonus(t);
+    }
+    case 'sesliMesaj': {
+      if (!hesapVar()) return asKonus('Sesli mesaj için hesabınızla giriş yapın.');
+      let th = '';
+      if (k.hedef) {
+        const h = await asRehberdeBul(k.hedef);
+        if (!h) return asKonus(k.hedef + ' rehberde bulunamadı.');
+        th = h.c;
+      }
+      asKapat();
+      try {
+        await msjAc();
+        konusmaAc(th);
+      } catch (_) {}
+      setTimeout(() => {
+        try {
+          sesKayitBasla();
+        } catch (_) {}
+      }, 600);
+      return;
+    }
+    case 'mesajOku': {
+      try {
+        if (!MS.L || !MS.L.length) await msjOku();
+      } catch (_) {}
+      const benC = kimBilgi().c;
+      const L_ = (MS.L || [])
+        .filter(m => !(m.kim && m.kim.c === benC) && (m.txt || m.ses || m.foto || m.ek))
+        .sort((a, b) => b.t - a.t)
+        .slice(0, 3)
+        .reverse();
+      if (!L_.length) return asKonus('Yeni mesaj yok.');
+      const t = L_.map(
+        m =>
+          (adDuzelt(m.kim && m.kim.ad) || 'Biri') +
+          (m.to ? ' size' : '') +
+          ': ' +
+          (m.txt ? String(m.txt).slice(0, 160) : m.ses ? 'sesli mesaj' : m.foto ? 'fotoğraf' : 'ek')
+      ).join('. ');
+      return asKonus('Son mesajlar. ' + t + '.');
+    }
+    case 'kisiMesaj': {
+      if (!hesapVar()) return asKonus('Mesaj için hesabınızla giriş yapın.');
+      const h = await asRehberdeBul(k.hedef);
+      if (!h) return asKonus(k.hedef + ' rehberde bulunamadı. Konvoya göndermek için “konvoya mesaj” deyin.');
+      if (!k.metin) return asKonus(adDuzelt(h.ad) + ' için mesajı da söyleyin.');
+      const gonder = async () => {
+        const ok = await msjGonder(k.metin, h.c);
+        return asKonus(
+          ok ? 'Mesaj ' + adDuzelt(h.ad) + ' kişisine gönderildi.' : 'Mesaj gönderilemedi. Bağlantıyı kontrol edip yeniden deneyin.',
+          3
+        );
+      };
+      if (k.onayli) return gonder();
+      asKonus(adDuzelt(h.ad) + ' kişisine gönderiyorum: ' + k.metin, 0);
+      asBekleBaslat('Mesaj 3 saniye içinde ' + adDuzelt(h.ad) + ' kişisine gidecek', 3, gonder);
+      return;
+    }
+    case 'gecildi': {
+      if (watchId == null) return asKonus('Geçiş için intikal takibinin açık olması gerekir.');
+      if (yolMola()) return asKonus('Şu an moladasınız. Önce “mola bitti” deyin.');
+      const h = noktaHedef();
+      if (!h) return asKonus('İşaretlenecek kontrol noktası kalmadı.');
+      const ad_ = kod(h.k) + ' ' + ad(h.k);
+      await asOnaysiz(noktaBas);
+      return asKonus(
+        gecilen.has(h.k)
+          ? ad_ + ' geçildi olarak işaretlendi, saat ' + hm(Date.now()) + '. Bilgi notuna eklendi.'
+          : ad_ + ' işaretlenemedi.'
+      );
+    }
+    case 'harita': {
+      try {
+        if (k.is === 'yak') map.zoomIn(2);
+        else if (k.is === 'uzak') map.zoomOut(2);
+        else {
+          const ll = asBenLL();
+          if (!ll) return asKonus('Konumunuz henüz alınamadı.');
+          navOrtala(ll, Math.max(map.getZoom(), 13));
+        }
+      } catch (_) {}
+      return asKonus(k.is === 'yak' ? 'Yakınlaştırdım.' : k.is === 'uzak' ? 'Uzaklaştırdım.' : 'Haritayı konumunuza ortaladım.', 2.5);
+    }
+    case 'katman': {
+      /* kullanıcının açık isteği: katman düğmesiyle aynı yol (030 altlikSecElle: elle seçim ve gündüz haritası kaydı) */
+      try {
+        altlikSecElle(k.a);
+      } catch (_) {}
+      return asKonus(k.a === 'gece' ? 'Gece haritası açıldı.' : k.a === 'uydu' ? 'Uydu haritası açıldı.' : 'Sokak haritası açıldı.', 2.5);
+    }
+    case 'geride': {
+      const L_ = ((typeof AR !== 'undefined' && AR.L) || []).filter(o => o.tur !== 'bagimsiz' && o.tur !== 'kisi');
+      if (!L_.length) return asKonus('Takip edilen araç yok.');
+      const g = L_.map(o => ({ o, g: asGoreli(o), kp: o.t && Date.now() - o.t > 10 * 60000 }))
+        .filter(x => x.kp || (x.g != null && x.g < -2000))
+        .sort((a, b) => (a.g || 0) - (b.g || 0));
+      if (!g.length) return asKonus('Geride kalan araç yok, konvoy toplu ilerliyor.');
+      try {
+        const x = g[0];
+        if (x.o.ll) navOrtala(x.o.ll, 12);
+      } catch (_) {}
+      return asKonus(
+        g
+          .map(x => (x.o.plaka || x.o.ad || 'Bir araç') + (x.kp ? ' sinyal vermiyor' : ' ' + Math.round(-x.g / 1000) + ' kilometre geride'))
+          .join(', ') + '.'
+      );
+    }
+    case 'konvoyNerede': {
+      const ll = asBenLL();
+      if (!ll) return asKonus('Konvoyun konumu henüz bilinmiyor.');
+      let yer = '';
+      try {
+        yer = ($('gpsYer') || {}).textContent || '';
+      } catch (_) {}
+      if (!yer || /alınıyor|^Konumunuz$/.test(yer)) {
+        try {
+          const y = await yerAdiBul(ll);
+          yer =
+            y && y.kisa && !/^Konum /.test(y.kisa)
+              ? y.kisa + (y.uzun && !/bulunamadı|Kontrol noktası/.test(y.uzun) ? ', ' + y.uzun.split(' · ')[0] : '')
+              : '';
+        } catch (_) {}
+      }
+      if (/^Konumunuz$/.test(yer || '')) yer = '';
+      let t = 'Konvoy şu an ' + (yer && !/alınıyor/.test(yer) ? yer + ' civarında' : 'haritada gösterilen konumda') + '.';
+      try {
+        if (asIntikalVar()) {
+          const n = nextIdx();
+          if (n >= 0) t += ' Sıradaki nokta ' + kod(n) + ' ' + ad(n) + ', ' + asKm(Math.max(0, WPD[n] - prog)) + ' ileride.';
+        }
+      } catch (_) {}
+      try {
+        navOrtala(ll, Math.max(map.getZoom(), 12));
+      } catch (_) {}
+      return asKonus(t);
+    }
+    case 'aracNerede': {
+      const o = asAracBul(k.hedef);
+      if (!o) return asKonus(k.hedef + ' bulunamadı. Plakayı ya da araç komutanının adını söyleyin.');
+      if (!o.ll) return asKonus((o.plaka || o.ad) + ' için konum yok.');
+      try {
+        navOrtala(o.ll, 13);
+      } catch (_) {}
+      const g = asGoreli(o),
+        yas = o.t ? Date.now() - o.t : 0;
+      let t = (o.plaka || o.ad) + ' ';
+      t +=
+        g == null
+          ? 'haritada gösterildi'
+          : Math.abs(g) < 1000
+            ? 'konvoyla birlikte'
+            : g < 0
+              ? Math.round(-g / 1000) + ' kilometre geride'
+              : Math.round(g / 1000) + ' kilometre ileride';
+      if (yas > 10 * 60000) t += ', ancak ' + Math.round(yas / 60000) + ' dakikadır konum gelmiyor';
+      else if (o.sp != null) t += ', hızı saatte ' + Math.round(o.sp * 3.6) + ' kilometre';
+      return asKonus(t + '.');
+    }
+    case 'yolTarifi': {
+      /* kurucu "Yol tarifi"ni bu hesaba kapattıysa (550) asistan da açmaz; yalnız uzaklığı söyler */
+      if (!yerKapiAcik('bYt')) return asistanYap({ tip: 'uzaklik', hedef: k.hedef, ytKapali: true }, ham);
+      asKonus(k.hedef + ' aranıyor…', 0, { ara: true });
+      const y = await asYerBul(k.hedef);
+      if (!y) return asKonus(k.hedef + ' bulunamadı.');
+      asKapat();
+      try {
+        ytAc({ ad: y.ad, ll: y.ll });
+      } catch (_) {}
+      const b = asBenLL();
+      return asKonus(y.ad + ' için yol tarifi hesaplanıyor.' + (b ? ' Kuş uçuşu ' + asKm(hav(b, y.ll)) + '.' : ''), 6, {
+        penceresiz: true
+      });
+    }
+    case 'uzaklik': {
+      const kapali = k.ytKapali ? (GUV ? 'Güvenli modda yol tarifi kapalı. ' : 'Yol tarifi bu hesapta kapalı. ') : '';
+      asKonus(k.hedef + ' aranıyor…', 0, { ara: true });
+      const y = await asYerBul(k.hedef);
+      if (!y)
+        return asKonus(
+          kapali + k.hedef + ' bulunamadı.' + (GUV ? ' Güvenli modda yalnız güzergâh noktaları ve kayıtlı yerler aranır.' : '')
+        );
+      const b = asBenLL();
+      if (!b) return asKonus(kapali + 'Konumunuz henüz alınamadı.');
+      try {
+        map.fitBounds([b, y.ll], { padding: [60, 60] });
+      } catch (_) {}
+      return asKonus(
+        kapali +
+          y.ad +
+          ' kuş uçuşu ' +
+          asKm(hav(b, y.ll)) +
+          ' uzakta.' +
+          (yerKapiAcik('bYt') ? ' Yol tarifi için “' + y.ad + ' yol tarifi” deyin.' : '')
+      );
+    }
+    case 'yardim':
+      return asKonus(
+        'Şunları söyleyebilirsiniz: sıradaki nokta, ne zaman varırız, ' +
+          (GUV ? '' : 'hava nasıl, ') +
+          'mola ver, özet ver, kim geride kaldı, konvoya mesaj, isimle mesaj, son mesajları oku, bilgi notunu oku, on dakika sonra hatırlat, ' +
+          (GUV ? 'bir noktaya uzaklık' : 'bir yere yol tarifi') +
+          ', geçildi işaretle.'
+      );
+    default:
+      return asYZ(ham);
+  }
+}
+/* sohbet kipi: bu tür cevaplardan sonra mikrofon yeniden açılır */
+const AS_DEVAM = new Set([
+  'sohbet',
+  'sonraki',
+  'kalan',
+  'varis',
+  'hiz',
+  'hava',
+  'konvoy',
+  'konvoyNerede',
+  'geride',
+  'aracNerede',
+  'brifing',
+  'mesajOku',
+  'oneri',
+  'yer',
+  'uzaklik',
+  'notOku',
+  'yardim',
+  'bilinmiyor'
+]);
+// Sohbet kipi: sesli bilgi cevabından sonra en fazla iki kez daha dinler; sessizlikte pencere kapanır
+function asDevamPlanla() {
+  if (!AS_DEVAM.has(AS.devTip) || AS.bas || AS.tur >= 2 || document.hidden) return false;
+  if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) return false;
+  const g = $('asGirdi');
+  if (g && (g.value.trim() || document.activeElement === g)) return false;
+  let dn = 0;
+  AS.devT = setTimeout(function dene() {
+    if (!pencereAcikMi('asPanel') || AS.dinle || AS.bekle || AS.onay || AS.konusuyor) return;
+    // başka bir okuma (sesli uyarı) sürüyorsa bitmesi beklenir: mikrofon uygulamanın kendi sesini duymasın
+    if (sesSuruyor() && ++dn < 80) {
+      AS.devT = setTimeout(dene, 300);
+      return;
+    }
+    AS.tur++;
+    asistanBaslat({ devam: true });
+  }, 350);
+  return true;
+}
+// Mikrofonu açıp bir cümle dinler. op.bas: basılı tutarak konuşma · op.devam: sohbet kipinde ek dinleme · op.onay: evet/hayır
+function asistanBaslat(op) {
+  op = op && op.type ? {} : op || {};
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    asPanelAc();
+    $('asGirdi').focus();
+    return;
+  }
+  if (AS.dinle) {
+    try {
+      AS.r.stop();
+    } catch (_) {}
+    return;
+  }
+  asPanelAc();
+  if (AS.bekle) return toast('Geri sayım sürüyor; vazgeçmek için İptal düğmesine dokunun'); /* geri sayım sürerken dinlemez */
+  if (!op.devam && !op.onay) AS.tur = 0;
+  asTurBaslat();
+  AS.bas = !!op.bas;
+  AS.sesli = true;
+  AS.konus++;
+  AS.konusuyor = false;
+  sesKes();
+  sesAc();
+  let r;
+  try {
+    r = new SR();
+  } catch (_) {
+    return asKonus('Dinleme başlatılamadı. Yazarak sorabilirsiniz.', 0, { sessiz: true });
+  }
+  AS.r = r;
+  r.lang = 'tr-TR';
+  r.interimResults = true;
+  r.continuous = !!op.bas;
+  r.maxAlternatives = 3;
+  let son = '',
+    sonAlt = [],
+    izinYok = false,
+    agYok = false;
+  AS.dinle = true;
+  asDurumYaz();
+  try {
+    if (navigator.vibrate) navigator.vibrate(15);
+  } catch (_) {}
+  r.onresult = e => {
+    let t = '';
+    sonAlt = [];
+    for (let i = op.bas ? 0 : e.resultIndex; i < e.results.length; i++) {
+      t += e.results[i][0].transcript;
+      if (e.results[i].isFinal) for (let j = 0; j < e.results[i].length; j++) sonAlt.push(e.results[i][j].transcript);
+    }
+    son = t.trim();
+    if (son && !r._iptal) asGeciciYaz(son);
+  };
+  r.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') izinYok = true;
+    else if (e.error === 'network') agYok = true;
+  };
+  r.onend = () => {
+    if (AS.r === r) {
+      AS.r = null;
+      AS.dinle = false;
+      asDurumYaz();
+    }
+    if (r._bitti) return;
+    r._bitti = true;
+    if (r._iptal) return asGeciciBitir('');
+    if (izinYok) {
+      asGeciciBitir('');
+      return asKonus(
+        'Mikrofon izni verilmedi. Telefonun ayarlarından bu uygulamaya mikrofon izni verin; o zamana kadar yazarak sorabilirsiniz.',
+        0,
+        { tur: 'hata', baslik: 'Mikrofon kapalı', sessiz: true }
+      );
+    }
+    if (!son) {
+      asGeciciBitir('');
+      if (op.devam) return asOtoKapat();
+      if (op.onay) return;
+      if (agYok)
+        return asKonus('Konuşma tanıma için internet gerekiyor. Yazarak sorabilirsiniz.', 6, {
+          tur: 'hata',
+          baslik: 'Bağlantı yok',
+          sessiz: true
+        });
+      return asKonus('Ses algılanamadı. Mikrofona dokunup yeniden konuşun.', 6, { sessiz: true });
+    }
+    asGeciciBitir(son);
+    asIsle(son, { sesli: true, alt: sonAlt, yazildi: true });
+  };
+  try {
+    r.start();
+  } catch (_) {
+    AS.r = null;
+    AS.dinle = false;
+    asDurumYaz();
+    if (op.devam) return asOtoKapat();
+    asKonus('Dinleme başlatılamadı. Yeniden deneyin ya da yazarak sorun.', 4, { sessiz: true });
+  }
+}
+// Yazılan ya da söylenen cümleyi işler: önce bekleyen onay sorusunun cevabı, sonra komut, tanınmazsa yapay zekâ
+async function asIsle(metin, op) {
+  op = op || {};
+  metin = String(metin || '')
+    .trim()
+    .slice(0, 600);
+  if (!metin) return;
+  asPanelAc();
+  if (!op.yazildi) asBalon('ben', metin);
+  if (AS.onay) {
+    const c = asEvetHayir(metin);
+    if (c != null) {
+      AS.sesli = !!op.sesli;
+      return asOnayCevap(c);
+    }
+    asOnayKapat();
+  }
+  if (AS.yzAc) AS.yzAc.abort();
+  asTurBaslat();
+  const tur = AS.aktif;
+  AS.sesli = !!op.sesli;
+  let k = asistanAnla(metin);
+  if (k.tip === 'bilinmiyor' && op.alt)
+    for (const a of op.alt) {
+      const x = asistanAnla(a);
+      if (x.tip !== 'bilinmiyor') {
+        k = x;
+        metin = a;
+        break;
+      }
+    }
+  AS.devTip = k.tip;
+  AS.isBitti = false;
+  try {
+    await asistanYap(k, metin);
+  } catch (_) {
+    asKonus('Bu işlem şu an yapılamadı.', 4);
+  }
+  if (tur !== AS.aktif) return;
+  AS.isBitti = true;
+  asSonra();
+}

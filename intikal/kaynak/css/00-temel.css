@@ -1,0 +1,137 @@
+/* HİSAR İntikal · tasarım sistemi · 00-temel · Kılavuz: TASARIM.md
+   Yalnız koyu tema · iOS Safari 15+ / Chrome 100+ */
+
+:root{
+  color-scheme:dark;
+  /* Yüzey katmanları: koyudan açığa. Derinlik = ton farkı + 1px çizgi */
+  --zemin:#0a1220; /* uygulama zemini, kuyu */
+  --yuzey-1:#0e1a2e; /* panel, pencere, çekmece */
+  --yuzey-2:#13233b; /* kart, satır */
+  --yuzey-3:#1a2940; /* düğme, simge kutusu, basılı satır */
+  --yuzey-4:#243656; /* seçili bölüm, ray */
+  --cizgi:#1e2f4a; /* ince ayırıcı */
+  --cizgi-2:#2d4263; /* belirgin kenar */
+  --cizgi-3:#56708f; /* girdi kenarı (3:1) */
+  /* Yazı */
+  --yazi:#eaf0f7; /* birincil */
+  --yazi-2:#b7c4d4; /* ikincil */
+  --yazi-3:#8ea0b6; /* etiket, yer tutucu */
+  --yazi-soluk:#5d6f87; /* yalnız devre dışı ve süs */
+  --koyu:#07111f; /* parlak dolgu üstü yazı */
+  /* Vurgu (turkuaz): eylem, seçim, odak */
+  --vurgu:#3cc4b5; --vurgu-acik:#6fdccf; --vurgu-koyu:#134a47; --vurgu-zemin:rgba(60,196,181,.16);
+  /* Komuta (altın) ve durum renkleri: metin tonu + %16 zemin */
+  --altin:#d4b06a;    --altin-zemin:rgba(212,176,106,.16);
+  --yesil:#4ccb7e;    --yesil-zemin:rgba(76,203,126,.16);
+  --kehribar:#f5a54a; --kehribar-zemin:rgba(245,165,74,.16);
+  --kirmizi:#f5878b;  --kirmizi-zemin:rgba(245,135,139,.16); --kirmizi-dolu:#d13b41;
+  --mavi:#7db3ea;     --mavi-zemin:rgba(125,179,234,.16);
+  --perde:rgba(4,9,18,.62);
+  /* Yazı ölçeği */
+  --yazi-ailesi:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Segoe UI",sans-serif;
+  --y12:12px; --y13:13px; --y15:15px; --y17:17px; --y20:20px; --y24:24px; --y32:32px; --y44:44px;
+  /* Boşluk: 4'ün katları */
+  --b1:4px; --b2:8px; --b3:12px; --b4:16px; --b5:20px; --b6:24px; --b8:32px;
+  --kenar:16px; /* sayfa ve pencere yan boşluğu */
+  /* Köşe */
+  --kose-0:6px; --kose-1:10px; --kose-2:14px; --kose-3:22px; --kose-tam:999px;
+  /* Gölge: yalnız harita üstünde yüzen küçük öğelerde */
+  --golge-1:0 1px 2px rgba(0,0,0,.4);
+  --golge-2:0 2px 8px rgba(0,0,0,.42);
+  --golge-3:0 10px 28px rgba(0,0,0,.5);
+  /* Ölçüler */
+  --dokun:44px; --ustbaslik-y:56px; --gezinme-y:60px; --pencere-en:560px; --cekmece-en:320px;
+  /* Güvenli alan */
+  --ga-ust:env(safe-area-inset-top,0px); --ga-alt:env(safe-area-inset-bottom,0px);
+  --ga-sol:env(safe-area-inset-left,0px); --ga-sag:env(safe-area-inset-right,0px);
+  /* Hareket: yalnız transform ve opacity */
+  --sure-1:120ms; --sure-2:180ms; --sure-3:220ms;
+  --egri:cubic-bezier(.2,.8,.2,1);
+  /* Katman sırası. Pencere: --z-pencere + --kat (betik verir) */
+  --z-harita-ustu:900; --z-panel:910; --z-gezinme:920; --z-bant:930; --z-cekmece:940;
+  --z-pencere:1000; --z-kritik:1800; --z-toast:1900; --z-acilis:2000;
+}
+
+/* ── Sıfırlama ── */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--zemin);color:var(--yazi);font:400 var(--y15)/1.4 var(--yazi-ailesi);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure{margin:0}
+h1,h2,h3,h4{font-size:inherit;font-weight:700;line-height:1.25}
+ul,ol{padding:0;list-style:none}
+a{color:inherit;text-decoration:none}
+img,svg,video,canvas{display:block}
+img,video{max-width:100%}
+table{border-collapse:collapse}
+button,input,select,textarea{margin:0;font:inherit;color:inherit;letter-spacing:inherit}
+button{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--vurgu-acik);outline-offset:2px}
+
+/* ── Simge ── */
+.ik{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.ik-16{width:16px;height:16px;stroke-width:2.4}
+.ik-20{width:20px;height:20px}
+.ik-32{width:32px;height:32px;stroke-width:1.75}
+.ik.dolgulu{fill:currentColor}
+
+/* ── Ton sınıfları ── */
+.vurgu{--ton:var(--vurgu-acik);--ton-z:var(--vurgu-zemin)}
+.olumlu{--ton:var(--yesil);--ton-z:var(--yesil-zemin)}
+.uyari{--ton:var(--kehribar);--ton-z:var(--kehribar-zemin)}
+.tehlike{--ton:var(--kirmizi);--ton-z:var(--kirmizi-zemin)}
+.bilgi{--ton:var(--mavi);--ton-z:var(--mavi-zemin)}
+.komuta{--ton:var(--altin);--ton-z:var(--altin-zemin)}
+
+/* ── Yazı ── */
+.baslik-0{font-size:var(--y32);font-weight:800;line-height:1.1;letter-spacing:-.01em}
+.baslik-1{font-size:var(--y24);font-weight:700;line-height:1.2;letter-spacing:-.01em}
+.baslik-2{font-size:var(--y20);font-weight:700;line-height:1.25}
+.baslik-3{font-size:var(--y17);font-weight:600;line-height:1.3}
+.ustyazi{font-size:var(--y12);font-weight:700;line-height:1.3;letter-spacing:.07em;text-transform:uppercase;color:var(--yazi-3)}
+.aciklama{font-size:var(--y15);line-height:1.45;color:var(--yazi-2)}
+.dipnot{font-size:var(--y13);line-height:1.4;color:var(--yazi-3)}
+.aciklama b,.dipnot b{font-weight:600;color:var(--yazi)}
+.metin-2{color:var(--yazi-2)}
+.metin-3{color:var(--yazi-3)}
+.ton-yazi{color:var(--ton,inherit)}
+.sayi{font-variant-numeric:tabular-nums}
+
+/* ── Yardımcılar ── */
+.gorunmez{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.kes{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kes-2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.yigin{display:flex;flex-direction:column;gap:var(--b3)}
+.yigin.dar{gap:var(--b2)}
+.yigin.ferah{gap:var(--b5)}
+.sira{display:flex;align-items:center;gap:var(--b2)}
+.sira.iki-uc{justify-content:space-between}
+.sira.sarmali{flex-wrap:wrap}
+.esnek{flex:1 1 0;min-width:0}
+.izgara-2,.izgara-3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--b3)}
+.izgara-3{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--b2)}
+.ub-0{margin-top:0}.ub-1{margin-top:var(--b1)}.ub-2{margin-top:var(--b2)}.ub-3{margin-top:var(--b3)}.ub-4{margin-top:var(--b4)}.ub-6{margin-top:var(--b6)}
+.ortali{text-align:center}
+
+/* ── Ortak hareket ── */
+@keyframes don{to{transform:rotate(360deg)}}
+@keyframes nabiz{from{transform:scale(1);opacity:.75}to{transform:scale(var(--nabiz,2.6));opacity:0}}
+@keyframes soluk{to{opacity:.4}}
+@keyframes belir{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+/* ── Kâğıt (.kagit: açık zeminli belge) ve yazdırma (.yazdirma: kâğıda çıkmaz) ── */
+.kagit{--zemin:#fff;--yuzey-1:#fff;--yuzey-2:#fff;--yuzey-3:#eef1f5;--yuzey-4:#e3e8ef;--cizgi:#d5dbe3;--cizgi-2:#c3ccd7;--cizgi-3:#7e8b9c;--yazi:#141a23;--yazi-2:#3c4756;--yazi-3:#5b6777;
+  --kirmizi:#b4232c;--yesil:#18794e;--kehribar:#9a4500;--mavi:#1f5fa3;--altin:#7f6029;--vurgu-acik:#0a6c65;
+  padding:var(--b6);background:#fff;color:var(--yazi);font-size:14px;line-height:1.5}
+@media print{
+  @page{margin:14mm}
+  :root{color-scheme:light}
+  html,body{height:auto;background:#fff}
+  body.baskiModu>:not(.kagit),.yazdirma{display:none!important}
+  .kagit{position:static;padding:0;overflow:visible}
+  .kagit tr,.kagit li{break-inside:avoid}
+}

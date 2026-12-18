@@ -1,175 +1,725 @@
 // HİSAR İntikal servis çalışanı: bildirim + hızlı açılış + çevrimdışı harita
 // Açılış yalnız küçük "uygulama" önbelleğine bağlıdır; harita parçaları ayrı, küçük önbelleklerde durur.
-const APP_CACHE = 'hisar-app-v1', ESKI_KARO = 'hisar-karo-v1', K2 = 'hisar-k2-';
-const KAPSAM = self.registration.scope;
-const STATIK = ['a-hisar.webp', 'a-tugay.webp', 'a-tabur.webp', 'duvar.webp', 'icon-192.png', 'apple-touch-icon.png?v=2', 'favicon-32.png?v=2', 'manifest.webmanifest',
-  'lib/images/marker-icon.png', 'lib/images/marker-icon-2x.png', 'lib/images/marker-shadow.png', 'lib/images/layers.png', 'lib/images/layers-2x.png',
+// Sözleşme (sahadaki eski sayfalar buna bağlı): önbellek adları, sayfanın `<kapsam>index.html` anahtarı ve karo bölme kuralı değişmez.
+const APP_CACHE = 'hisar-app-v1',
+  ESKI_KARO = 'hisar-karo-v1',
+  K2 = 'hisar-k2-';
+const KAPSAM = self.registration.scope,
+  ANAH = KAPSAM + 'index.html';
+const STATIK = [
+  'a-hisar.webp',
+  'a-tugay.webp',
+  'a-tabur.webp',
+  'duvar.webp',
+  'icon-192.png',
+  'apple-touch-icon.png?v=2',
+  'favicon-32.png?v=2',
+  'manifest.webmanifest',
+  'lib/images/marker-icon.png',
+  'lib/images/marker-icon-2x.png',
+  'lib/images/marker-shadow.png',
+  'lib/images/layers.png',
+  'lib/images/layers-2x.png',
   // vektör harita: çizim kütüphanesi ve stiller (adresteki sürüm değişince yenisi iner)
-  'harita/maplibre-gl.js?v=573', 'harita/gunduz.json?v=1', 'harita/gece.json?v=1', 'harita/gunduz_g.json?v=1', 'harita/gece_g.json?v=1'];
+  'harita/maplibre-gl.js?v=573',
+  'harita/gunduz.json?v=1',
+  'harita/gece.json?v=1',
+  'harita/gunduz_g.json?v=1',
+  'harita/gece_g.json?v=1'
+];
 const bekle = ms => new Promise(z => setTimeout(z, ms));
 // ilk başarılı sonucu verir; hepsi başarısızsa reddeder
-const ilkBasarili = ps => new Promise((coz, red) => { let kalan = ps.length; ps.forEach(p => Promise.resolve(p).then(coz, () => { if (--kalan === 0) red(0); })); });
+const ilkBasarili = ps =>
+  new Promise((coz, red) => {
+    let kalan = ps.length;
+    ps.forEach(p =>
+      Promise.resolve(p).then(coz, () => {
+        if (--kalan === 0) red(0);
+      })
+    );
+  });
 
-self.addEventListener('install', e => { self.skipWaiting();
-  // uygulama ve açılış görselleri kurulurken önbelleğe alınır: açılış ağı beklemez
-  e.waitUntil(caches.open(APP_CACHE).then(c =>
-    fetch(KAPSAM, { cache: 'no-cache', credentials: 'same-origin' }).then(r => { if (r.ok) return c.put(KAPSAM + 'index.html', r); }).catch(() => {})
-      .then(() => Promise.all(STATIK.map(x => fetch(KAPSAM + x, { cache: 'no-cache' }).then(r => { if (r.ok) return c.put(KAPSAM + x, r); }).catch(() => {}))))
-  ).catch(() => {})); });
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+// Yanıt gerçekten ve eksiksiz uygulama sayfası mı? Öyleyse sürüm numarasını, değilse 0 verir.
+async function sayfaSurumu(res) {
+  try {
+    if (!res || !res.ok || res.redirected) return 0;
+    if (!/text\/html/i.test(res.headers.get('content-type') || '')) return 0;
+    const t = await res.clone().text(),
+      m = /const SURUM=(\d+);/.exec(t);
+    return m && t.length > 20000 && t.lastIndexOf('</html>') > t.length - 200 ? +m[1] : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+// Her zaman TEK kanonik adres (kapsam kökü) istenir; yalnız geçerli ve önbellektekinden eski olmayan sayfa yazılır
+async function sayfaYenile() {
+  const res = await fetch(KAPSAM, { cache: 'no-cache', credentials: 'same-origin' });
+  const y = await sayfaSurumu(res);
+  let yazildi = false;
+  if (y) {
+    try {
+      const c = await caches.open(APP_CACHE),
+        e = await sayfaSurumu(await c.match(ANAH));
+      if (y >= e) {
+        await c.put(ANAH, res.clone());
+        yazildi = true;
+        if (y > e) temizle();
+      }
+    } catch (_) {}
+  }
+  return { res, y, yazildi };
+}
+// Aynı dosyanın, önbellekteki sayfanın artık istemediği eski ?v= kopyalarını siler (ör. maplibre-gl.js?v=573 ≈ 0,9 MB)
+async function temizle() {
+  try {
+    const c = await caches.open(APP_CACHE),
+      s = await c.match(ANAH),
+      html = s ? await s.text() : '';
+    if (!html) return;
+    const guncel = new Set(STATIK.map(x => KAPSAM + x)),
+      yollar = new Set(STATIK.map(x => x.split('?')[0]));
+    for (const k of await c.keys()) {
+      const u = k.url;
+      if (u === ANAH || guncel.has(u) || u.indexOf('?') < 0) continue;
+      const kisa = u.slice(KAPSAM.length);
+      if (yollar.has(kisa.split('?')[0]) && !html.includes(kisa)) await c.delete(k);
+    }
+  } catch (_) {}
+}
 
+self.addEventListener('install', e => {
+  self.skipWaiting();
+  e.waitUntil(
+    (async () => {
+      const c = await caches.open(APP_CACHE);
+      try {
+        await sayfaYenile();
+      } catch (_) {}
+      // uygulama ve açılış görselleri kurulurken önbelleğe alınır: açılış ağı beklemez.
+      // Önbellekte geçerli sayfa yoksa kurulum BAŞARISIZ sayılır ("SW var ama çevrimdışı açılmıyor" durumu oluşmaz; tarayıcı sonraki açılışta yeniden dener)
+      if (!(await sayfaSurumu(await c.match(ANAH)))) throw new Error('uygulama sayfası önbelleğe alınamadı');
+      await Promise.all(
+        STATIK.map(x =>
+          fetch(KAPSAM + x, { cache: 'no-cache' })
+            .then(r => {
+              if (r.ok) return c.put(KAPSAM + x, r);
+            })
+            .catch(() => {})
+        )
+      );
+    })()
+  );
+});
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim().then(temizle)));
+
+// Bildirim (R4-11): yükte etiket varsa aynı konudaki bildirim öncekinin yerine geçer (ses/titreşim korunur), yoksa her bildirim
+// ayrı kalır (v220 gibi); yükte kapsam içi adres varsa tıklayınca o ekran açılır
 self.addEventListener('push', e => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { metin: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.baslik || 'HİSAR İntikal Takip', {
-    body: d.metin || '',
-    icon: 'icon-192.png',
-    badge: 'icon-192.png',
-    tag: 'intikal-' + Date.now(),
-    data: { url: self.registration.scope }
-  }));
+  try {
+    d = e.data ? e.data.json() : {};
+  } catch (_) {
+    d = { metin: e.data ? e.data.text() : '' };
+  }
+  let url = KAPSAM;
+  try {
+    if (typeof d.url === 'string' && d.url) {
+      const u = new URL(d.url, KAPSAM).href;
+      if (u.startsWith(KAPSAM)) url = u;
+    }
+  } catch (_) {}
+  const etiket = typeof d.etiket === 'string' && d.etiket ? 'hisar-' + d.etiket.slice(0, 60) : '';
+  e.waitUntil(
+    self.registration.showNotification(
+      d.baslik || 'HİSAR İntikal Takip',
+      Object.assign(
+        {
+          body: d.metin || '',
+          icon: 'icon-192.png',
+          badge: 'icon-192.png',
+          data: { url }
+        },
+        etiket ? { tag: etiket, renotify: true } : { tag: 'intikal-' + Date.now() }
+      )
+    )
+  );
 });
+// Bildirime dokunma: açık uygulama penceresi öne alınır ve bildirimin adresine götürülür; pencere yoksa adres açılır
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil((async () => {
-    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const c of list) { if (c.url.startsWith(self.registration.scope)) return c.focus(); }
-    return self.clients.openWindow(e.notification.data.url);
-  })());
+  const url = (e.notification.data && e.notification.data.url) || KAPSAM;
+  e.waitUntil(
+    (async () => {
+      const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const c of list) {
+        if (!c.url.startsWith(KAPSAM)) continue;
+        try {
+          if (url !== KAPSAM && c.navigate) await c.navigate(url);
+        } catch (_) {}
+        return c.focus();
+      }
+      return self.clients.openWindow(url);
+    })()
+  );
+});
+// Tarayıcı aboneliği yenilediğinde/düşürdüğünde açık sayfalar haber alır; sayfa aboneliği yeniden kurup sunucuya yazar
+// (kapalıysa bir sonraki açılışta abonelik sağlığı denetimi aynı işi yapar)
+self.addEventListener('pushsubscriptionchange', e => {
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(L => L.forEach(c => c.postMessage('aboneDegisti')))
+  );
 });
 
-// ---- Uygulama sayfası: her zaman önce önbellek (siyah ekranda bekletmez); yenisi arka planda iner ----
+// ---- Uygulama sayfası: önce önbellek; yenisi arka planda iner. "Güncelle" (?v=) ise önce ağ. ----
+// Yalnız kapsam kökü ve index.html uygulama sayfasıdır (version.json, k/…txt gibi adresler uygulama sayılmaz)
+const sayfaMi = u => {
+  const s = u.search(/[?#]/),
+    yol = s < 0 ? u : u.slice(0, s);
+  return yol === KAPSAM || yol === ANAH;
+};
 async function sayfaGetir(e, u) {
-  const anah = KAPSAM + 'index.html';
-  const yenile = () => fetch(u, { cache: 'no-cache', credentials: 'same-origin' }).then(async res => { if (res && res.ok) { try { await (await caches.open(APP_CACHE)).put(anah, res.clone()); } catch (_) { } } return res; });
   let hit = null;
   // depolama herhangi bir nedenle takılırsa 1,5 sn sonra ağa dön
-  try { hit = await Promise.race([caches.open(APP_CACHE).then(c => c.match(anah)), bekle(1500).then(() => null)]); } catch (_) { }
-  if (hit) { e.waitUntil(bekle(3500).then(yenile).catch(() => { })); return hit; }
-  try { return await Promise.race([yenile(), new Promise((_, rej) => setTimeout(() => rej(0), 12000))]); }
-  catch (_) {
-    try { const son = await (await caches.open(APP_CACHE)).match(anah); if (son) return son; } catch (__) { }
-    return new Response('<meta charset=utf-8><meta name=viewport content="width=device-width"><body style="background:#080e1a;color:#e6eefb;font:16px system-ui;padding:28px"><p>Bağlantı yok. Biraz sonra tekrar deneyin.</p><button onclick="location.reload()" style="font:inherit;padding:10px 18px;border-radius:12px;border:0">Yeniden dene</button>', { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  try {
+    hit = await Promise.race([caches.open(APP_CACHE).then(c => c.match(ANAH)), bekle(1500).then(() => null)]);
+  } catch (_) {}
+  if (hit && /[?&]v=/.test(u)) {
+    // "Güncelle" — ilk basışta yeni sürüm; ağ 6 sn'de yanıt vermezse önbellekteki
+    try {
+      const x = await Promise.race([sayfaYenile(), bekle(6000).then(() => null)]);
+      if (x && x.yazildi) return x.res;
+    } catch (_) {}
+    return hit;
+  }
+  if (hit) {
+    e.waitUntil(
+      bekle(3500)
+        .then(sayfaYenile)
+        .catch(() => {})
+    );
+    return hit;
+  }
+  try {
+    return (await Promise.race([sayfaYenile(), new Promise((_, rej) => setTimeout(() => rej(0), 12000))])).res;
+  } catch (_) {
+    try {
+      const son = await (await caches.open(APP_CACHE)).match(ANAH);
+      if (son) return son;
+    } catch (__) {}
+    return new Response(
+      '<meta charset=utf-8><meta name=viewport content="width=device-width"><body style="background:#080e1a;color:#e6eefb;font:16px system-ui;padding:28px"><p>Bağlantı yok. Biraz sonra tekrar deneyin.</p><button onclick="location.reload()" style="font:inherit;padding:10px 18px;border-radius:12px;border:0">Yeniden dene</button>',
+      { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+    );
   }
 }
 // ---- Uygulamanın kendi görselleri (logo, ikon, duvar kâğıdı): önbellekten anında ----
-const statikMi = u => (/\.(webp|png|jpe?g|svg|ico|webmanifest|woff2?)(\?|$)/.test(u) || u.startsWith(KAPSAM + 'lib/') || u.startsWith(KAPSAM + 'harita/')) && !u.startsWith(KAPSAM + 'k/');
+const statikMi = u =>
+  (/\.(webp|png|jpe?g|svg|ico|webmanifest|woff2?)(\?|$)/.test(u) || u.startsWith(KAPSAM + 'lib/') || u.startsWith(KAPSAM + 'harita/')) &&
+  !u.startsWith(KAPSAM + 'k/');
 async function statikGetir(r, u) {
-  let c = null, hit = null;
-  try { c = await caches.open(APP_CACHE); hit = await Promise.race([c.match(u), bekle(1500).then(() => null)]); } catch (_) { }
+  let c = null,
+    hit = null;
+  try {
+    c = await caches.open(APP_CACHE);
+    hit = await Promise.race([c.match(u), bekle(1500).then(() => null)]);
+  } catch (_) {}
   if (hit) return hit;
-  try { const res = await fetch(r); if (res && res.ok && c) c.put(u, res.clone()).catch(() => { }); return res; }
-  catch (_) { return new Response('', { status: 504 }); }
+  try {
+    const res = await fetch(r);
+    if (res && res.ok && c) c.put(u, res.clone()).catch(() => {});
+    return res;
+  } catch (_) {
+    return new Response('', { status: 504 });
+  }
 }
 
 // ---- Çevrimdışı harita: parçalar küçük önbelleklere bölünür (z ve 8×8 karo bloğu) ----
 const karoMu = u => /server\.arcgisonline\.com|tile\.openstreetmap\.org/.test(u);
 function parca(u) {
-  let z, x, y, m = /\/tile\/(\d+)\/(\d+)\/(\d+)/.exec(u);
-  if (m) { z = +m[1]; y = +m[2]; x = +m[3]; }
-  else { m = /\/(\d+)\/(\d+)\/(\d+)(?:@2x)?\.png/.exec(u); if (!m) return K2 + 'x'; z = +m[1]; x = +m[2]; y = +m[3]; }
+  let z,
+    x,
+    y,
+    m = /\/tile\/(\d+)\/(\d+)\/(\d+)/.exec(u);
+  if (m) {
+    z = +m[1];
+    y = +m[2];
+    x = +m[3];
+  } else {
+    m = /\/(\d+)\/(\d+)\/(\d+)(?:@2x)?\.png/.exec(u);
+    if (!m) return K2 + 'x';
+    z = +m[1];
+    x = +m[2];
+    y = +m[3];
+  }
   return z <= 7 ? K2 + z : K2 + z + '-' + (x >> 3) + '-' + (y >> 3);
 }
 // eski tek parça önbellek (binlerce karo): yalnız ağ yokken ya da yavaşken yedek olarak okunur; yeni düzen dolunca sayfa onu siler
-let eskiVar = null, eskiT = 0, eskiAcik = false;
-async function eskiVarMi() { const an = Date.now(); if (eskiVar === null || an - eskiT > 30000) { eskiT = an; try { eskiVar = await caches.has(ESKI_KARO); } catch (_) { eskiVar = false; } } return eskiVar; }
-self.addEventListener('message', e => { if (e.data === 'eskiKaroSilindi') { eskiVar = false; eskiT = Date.now() + 864e5; eskiAcik = false; } });
-async function eskiden(u) { if (!(await eskiVarMi())) throw 0; const o = await caches.open(ESKI_KARO); eskiAcik = true; const r = await o.match(u); if (!r) throw 0; return r; }
+let eskiVar = null,
+  eskiT = 0,
+  eskiAcik = false;
+async function eskiVarMi() {
+  const an = Date.now();
+  if (eskiVar === null || an - eskiT > 30000) {
+    eskiT = an;
+    try {
+      eskiVar = await caches.has(ESKI_KARO);
+    } catch (_) {
+      eskiVar = false;
+    }
+  }
+  return eskiVar;
+}
+self.addEventListener('message', e => {
+  if (e.data === 'eskiKaroSilindi') {
+    eskiVar = false;
+    eskiT = Date.now() + 864e5;
+    eskiAcik = false;
+  }
+});
+async function eskiden(u) {
+  if (!(await eskiVarMi())) throw 0;
+  const o = await caches.open(ESKI_KARO);
+  eskiAcik = true;
+  const r = await o.match(u);
+  if (!r) throw 0;
+  return r;
+}
+// Blokların son kullanım günü: budama en eski kullanılandan başlar (R4-13 vBuda, R4-04 karo budaması). Kayıt uygulama
+// önbelleğinde tek bir JSON girdisidir (önbellek adı eklenmez); gün çözünürlüğünde tutulduğu için blok başına günde en çok bir
+// kez değişir, yazımı 3 sn toplanır.
+const KUL_ANAH = KAPSAM + 'sw-karo-kullanim.json',
+  KUL = new Map(),
+  gunNo = () => Math.floor(Date.now() / 864e5);
+let kulHazir = null,
+  kulKirli = false,
+  kulBekliyor = false;
+function kulOku() {
+  return (
+    kulHazir ||
+    (kulHazir = (async () => {
+      try {
+        const r = await (await caches.open(APP_CACHE)).match(KUL_ANAH),
+          j = r ? await r.json() : {};
+        for (const a in j) if (!(KUL.get(a) >= j[a])) KUL.set(a, j[a]);
+      } catch (_) {}
+    })())
+  );
+}
+// blok kullanıldı (önbellekten verildi ya da içine karo yazılıyor)
+function kullanildi(e, ad) {
+  const g = gunNo();
+  if (KUL.get(ad) === g) return;
+  KUL.set(ad, g);
+  kulKirli = true;
+  if (!kulBekliyor) {
+    kulBekliyor = true;
+    try {
+      e.waitUntil(bekle(3000).then(kulYaz));
+    } catch (_) {
+      kulBekliyor = false;
+    }
+  }
+}
+async function kulYaz() {
+  kulBekliyor = false;
+  if (!kulKirli) return;
+  kulKirli = false;
+  try {
+    await kulOku();
+    const varolan = new Set(await caches.keys()),
+      j = {};
+    for (const [a, g] of KUL) if (varolan.has(a)) j[a] = g; // silinmiş blok kayıttan düşer
+    await (
+      await caches.open(APP_CACHE)
+    ).put(KUL_ANAH, new Response(JSON.stringify(j), { headers: { 'Content-Type': 'application/json' } }));
+  } catch (_) {}
+}
+// blokları en eski kullanılan başta olacak biçimde sıralar (kaydı olmayan en eski sayılır)
+async function eskidenYeniye(adlar) {
+  await kulOku();
+  return adlar.slice().sort((a, b) => (KUL.get(a) || 0) - (KUL.get(b) || 0));
+}
+// Karo önbelleği budaması (R4-04): kullanım kotanın %60'ını ya da 600 MB'yi aşınca z≥11 blokları en eski kullanılandan başlayarak
+// silinir; Türkiye geneli (z≤10) ve bugün kullanılan bloklar kalır. Hedef: %50 ve 500 MB altı. Yazım yer yüzünden yapılamadıysa
+// hemen (silinecek blok bulunamadıysa 30 sn içinde yeniden bakılmaz), yoksa en çok 10 dk'da bir bakılır. Aynı anda gelen çağrılar
+// tek budamayı bekler. Bir şey silindiyse true döner.
+let kBudamaT = 0,
+  kBosT = 0,
+  kBudaSurer = null;
+function kBuda(zorla) {
+  if (kBudaSurer) return kBudaSurer;
+  const an = Date.now();
+  if (zorla ? an - kBosT < 30000 : an - kBudamaT < 10 * 60000) return Promise.resolve(false);
+  kBudamaT = an;
+  kBudaSurer = kBudaYap(zorla).then(s => {
+    kBudaSurer = null;
+    if (zorla && !s) kBosT = Date.now();
+    return s;
+  });
+  return kBudaSurer;
+}
+async function kBudaYap(zorla) {
+  try {
+    const st = self.navigator && self.navigator.storage;
+    if (!st || !st.estimate) return false;
+    let d = await st.estimate();
+    if (!zorla && !(d.usage > Math.min(d.quota * 0.6, 600e6))) return false;
+    const bugun = gunNo(),
+      aday = (
+        await eskidenYeniye(
+          (await caches.keys()).filter(a => {
+            const m = /^hisar-k2-(\d+)-/.exec(a);
+            return m && +m[1] >= 11;
+          })
+        )
+      ).filter(a => KUL.get(a) !== bugun);
+    let silinen = 0;
+    for (let i = 0; i < aday.length && silinen < 200; i += 10) {
+      const once = d.usage;
+      for (const a of aday.slice(i, i + 10)) {
+        if (KUL.get(a) === bugun) continue;
+        await caches.delete(a);
+        KUL.delete(a);
+        silinen++;
+      }
+      d = await st.estimate();
+      // hedefe inildiyse durulur; silme kullanıma yansımadıysa da durulur (önbellek bir yerde açık tutuluyorsa tarayıcı silmeyi
+      // erteler; körlemesine sürdürmek bütün çevrimdışı haritayı silebilir). Bir çalışmada en çok 200 blok silinir.
+      if (d.usage < Math.min(d.quota * 0.5, 500e6) || !(d.usage < once)) break;
+    }
+    if (silinen) {
+      kulKirli = true;
+      await kulYaz();
+    }
+    return silinen > 0;
+  } catch (_) {
+    return false;
+  }
+}
+// Karo yazımı olay ömrüne bağlıdır ve hatası yutulmaz (R4-04): yer kalmadıysa önce eski bloklar budanır ve karo bir kez daha
+// yazılır; yine yazılamazsa açık sayfalara { tur: 'karoYazilamadi' } iletisi gider (dakikada en çok bir; indirici "yer kalmadı" diyebilir)
+let doluIletiT = 0;
+async function karoYaz(e, ad, u, res) {
+  const yedek = res.clone();
+  kullanildi(e, ad); // yazılan blok bugün kullanılmış sayılır: yer açmak için yapılan budama onu silmez
+  try {
+    await (await caches.open(ad)).put(u, res);
+    await kBuda(false);
+    return;
+  } catch (h) {
+    try {
+      if (await kBuda(true)) {
+        await (await caches.open(ad)).put(u, yedek);
+        return;
+      }
+    } catch (_) {}
+    if (Date.now() - doluIletiT < 60000) return;
+    doluIletiT = Date.now();
+    try {
+      (await self.clients.matchAll({ type: 'window' })).forEach(c =>
+        c.postMessage({ tur: 'karoYazilamadi', hata: String((h && h.name) || h) })
+      );
+    } catch (_) {}
+  }
+}
+// bu sunucuda CORS isteği en az bir kez başarılı oldu mu (olduysa hata ağ hatasıdır; ikinci istek yapılmaz)
+const korsTamam = new Set();
 async function karoGetir(e, u) {
-  const ad = parca(u); let hit = null;
-  try { hit = await caches.match(u, { cacheName: ad }); } catch (_) { }   // yoksa boş önbellek oluşturmaz
-  if (hit) return hit;
-  const koy = res => { try { if (res && res.ok) { const kopya = res.clone(); caches.open(ad).then(c => c.put(u, kopya)).catch(() => { }); } } catch (_) { } return res; };
-  const ag = fetch(new Request(u, { mode: 'cors', credentials: 'omit' })).then(res => { if (!res.ok) throw 0; return res; });
-  ag.catch(() => { });
+  const ad = parca(u),
+    sunucu = new URL(u).host;
+  let hit = null;
+  try {
+    hit = await caches.match(u, { cacheName: ad });
+  } catch (_) {} // yoksa boş önbellek oluşturmaz
+  if (hit) {
+    kullanildi(e, ad);
+    return hit;
+  }
+  const koy = res => {
+    try {
+      if (res && res.ok) e.waitUntil(karoYaz(e, ad, u, res.clone()));
+    } catch (_) {}
+    return res;
+  };
+  let ham = null; // sunucudan gelen yanıt (404/5xx olsa da) saklanır
+  const ag = fetch(new Request(u, { mode: 'cors', credentials: 'omit' })).then(res => {
+    ham = res;
+    korsTamam.add(sunucu);
+    if (!res.ok) throw 0;
+    return res;
+  });
+  ag.catch(() => {});
   const cevrimdisi = self.navigator && self.navigator.onLine === false;
-  let tamam = false;   // ağ cevap verdiyse eski dev önbellek hiç açılmaz
-  const adaylar = (await eskiVarMi()) ? [ag, ag.catch(() => eskiden(u)), bekle(cevrimdisi || eskiAcik ? 0 : 2500).then(() => { if (tamam) throw 0; return eskiden(u); })] : [ag];
-  try { const res = await ilkBasarili(adaylar); tamam = true; return koy(res); }
-  catch (_) { try { return await fetch(e.request); } catch (__) { return new Response('', { status: 504 }); } }
+  let tamam = false; // ağ cevap verdiyse eski dev önbellek hiç açılmaz
+  const adaylar = (await eskiVarMi())
+    ? [
+        ag,
+        ag.catch(() => eskiden(u)),
+        bekle(cevrimdisi || eskiAcik ? 0 : 2500).then(() => {
+          if (tamam) throw 0;
+          return eskiden(u);
+        })
+      ]
+    : [ag];
+  try {
+    const res = await ilkBasarili(adaylar);
+    tamam = true;
+    return koy(res);
+  } catch (_) {
+    // başarısız karo ikinci kez istenmez (R4-13): sunucu yanıt verdiyse o yanıt (404/5xx), vermediyse 504. İki karo sunucusu da CORS
+    // yanıtı verir (sayfanın indiricisi de buna dayanır); ağ hatası, CORS'suz ikinci bir istekle düzelmez; tek ayrık durum aşağıda
+    if (ham) return ham;
+    // CORS bu sunucuda hiç çalışmadıysa (sunucu izin başlığı göndermiyor olabilir) sayfanın kendi isteği bir kez denenir:
+    // görüntü gösterilir ama önbelleğe yazılmaz
+    if (!korsTamam.has(sunucu))
+      try {
+        return await fetch(e.request);
+      } catch (__) {}
+    return new Response('', { status: 504 });
+  }
 }
 
 // ---- Vektör harita (OpenFreeMap): görülen karolar, yazı tipleri ve simgeler önbelleğe alınır ----
 // Karo adresinde haftalık veri sürümü bulunur; önbellek anahtarı sürümden bağımsızdır (z/x/y), böylece önbellek sürüm değişince boşa gitmez.
-const OFM = 'https://tiles.openfreemap.org/', V1 = 'hisar-v1-', V1S = V1 + 'sabit';
-const vDokunulan = new Set(); let vBudamaT = 0;
+const OFM = 'https://tiles.openfreemap.org/',
+  V1 = 'hisar-v1-',
+  V1S = V1 + 'sabit';
+const vDokunulan = new Set();
+let vBudamaT = 0;
 function vParca(u) {
-  const m = /\/planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(u); if (!m) return null;
-  const z = +m[1], x = +m[2], y = +m[3];
+  const m = /\/planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(u);
+  if (!m) return null;
+  const z = +m[1],
+    x = +m[2],
+    y = +m[3];
   return { ad: z <= 8 ? V1 + z : V1 + z + '-' + (x >> 4) + '-' + (y >> 4), anah: OFM + 'k/' + z + '/' + x + '/' + y };
 }
-// en çok 300 karo bloğu tutulur; fazlası (bu oturumda dokunulmamış, en eski) silinir
+// en çok 300 karo bloğu tutulur; fazlası en eski kullanılandan başlayarak silinir (bu çalışmada dokunulanlar kalır; R4-13)
 async function vBuda() {
-  const an = Date.now(); if (an - vBudamaT < 10 * 60000) return; vBudamaT = an;
-  try { const adlar = (await caches.keys()).filter(a => a.startsWith(V1) && a !== V1S); let fazla = adlar.length - 300;
-    for (const a of adlar) { if (fazla <= 0) break; if (vDokunulan.has(a)) continue; await caches.delete(a); fazla--; } } catch (_) { }
+  const an = Date.now();
+  if (an - vBudamaT < 10 * 60000) return;
+  vBudamaT = an;
+  try {
+    const adlar = (await caches.keys()).filter(a => a.startsWith(V1) && a !== V1S);
+    let fazla = adlar.length - 300;
+    if (fazla <= 0) return;
+    for (const a of await eskidenYeniye(adlar)) {
+      if (fazla <= 0) break;
+      if (vDokunulan.has(a)) continue;
+      await caches.delete(a);
+      KUL.delete(a);
+      fazla--;
+    }
+    kulKirli = true;
+    await kulYaz();
+  } catch (_) {}
 }
 async function vkGetir(e, u) {
   const p = vParca(u);
   if (p) {
-    vDokunulan.add(p.ad); let hit = null;
-    try { hit = await caches.match(p.anah, { cacheName: p.ad }); } catch (_) { }
-    if (hit) return hit;
-    // çekim çok zayıfsa istek dakikalarca asılı kalmasın: 9 sn'de yanıt gelmezse hata dönülür (uygulama karo haritasına geçer)
-    try { const res = await Promise.race([fetch(e.request), bekle(9000).then(() => { throw 0; })]); if (res && res.ok) { const k = res.clone(); e.waitUntil(caches.open(p.ad).then(c => c.put(p.anah, k)).then(vBuda).catch(() => { })); } return res; }
-    catch (_) { return new Response('', { status: 504 }); }
+    vDokunulan.add(p.ad);
+    let hit = null;
+    try {
+      hit = await caches.match(p.anah, { cacheName: p.ad });
+    } catch (_) {}
+    if (hit) {
+      kullanildi(e, p.ad);
+      return hit;
+    }
+    // çekim çok zayıfsa istek dakikalarca asılı kalmasın: 9 sn'de yanıt gelmezse hata dönülür (uygulama karo haritasına geçer);
+    // indirme yine sürer ve geç gelen karo önbelleğe yazılır (harcanan veri boşa gitmez)
+    const agP = fetch(e.request);
+    e.waitUntil(
+      agP
+        .then(res => {
+          if (res && res.ok) {
+            const k = res.clone();
+            return caches
+              .open(p.ad)
+              .then(c => c.put(p.anah, k))
+              .then(() => {
+                kullanildi(e, p.ad);
+                return vBuda();
+              });
+          }
+        })
+        .catch(() => {})
+    );
+    try {
+      return await Promise.race([
+        agP,
+        bekle(9000).then(() => {
+          throw 0;
+        })
+      ]);
+    } catch (_) {
+      return new Response('', { status: 504 });
+    }
   }
-  let c = null; try { c = await caches.open(V1S); } catch (_) { }
-  if (/\/planet\/?(\?|$)/.test(u)) {   // karo adresi (TileJSON): önbellektekisi 3 günden tazeyse HEMEN o verilir (harita ağı beklemeden çizilir), yenisi arka planda alınır;
-    // daha eskiyse önce ağ (haftalık veri sürümü değişmiş olabilir), 2,5 sn'de gelmezse önbellekteki
-    const ag = fetch(e.request).then(async res => { if (res && res.ok && c) { try { const g = await res.clone().text(); await c.put(u, new Response(g, { headers: { 'Content-Type': 'application/json', 'x-hisar-t': String(Date.now()) } })); } catch (_) { } } return res; });
-    ag.catch(() => { });
-    let eskisi = null; try { eskisi = c && await c.match(u); } catch (_) { }
-    if (eskisi && Date.now() - (+eskisi.headers.get('x-hisar-t') || 0) < 3 * 864e5) { e.waitUntil(ag.catch(() => { })); return eskisi; }
-    try { return await Promise.race([ag, bekle(2500).then(() => { throw 0; })]); }
-    catch (_) { let hit = null; try { hit = c && await c.match(u); } catch (__) { } if (hit) return hit; try { return await ag; } catch (__) { return new Response('', { status: 504 }); } }
+  let c = null;
+  try {
+    c = await caches.open(V1S);
+  } catch (_) {}
+  if (/\/planet\/?(\?|$)/.test(u)) {
+    // karo adresi (TileJSON): önbellektekisi 3 günden tazeyse HEMEN o verilir (harita ağı beklemeden çizilir), yenisi arka planda alınır;
+    // daha eskiyse önce ağ (haftalık veri sürümü değişmiş olabilir), 2,5 sn'de gelmezse önbellekteki (v223)
+    const ag = fetch(e.request).then(async res => {
+      if (res && res.ok && c) {
+        try {
+          const g = await res.clone().text();
+          await c.put(u, new Response(g, { headers: { 'Content-Type': 'application/json', 'x-hisar-t': String(Date.now()) } }));
+        } catch (_) {}
+      }
+      return res;
+    });
+    ag.catch(() => {});
+    let eskisi = null;
+    try {
+      eskisi = c && (await c.match(u));
+    } catch (_) {}
+    if (eskisi && Date.now() - (+eskisi.headers.get('x-hisar-t') || 0) < 3 * 864e5) {
+      e.waitUntil(ag.catch(() => {}));
+      return eskisi;
+    }
+    try {
+      return await Promise.race([
+        ag,
+        bekle(2500).then(() => {
+          throw 0;
+        })
+      ]);
+    } catch (_) {
+      let hit = null;
+      try {
+        hit = c && (await c.match(u));
+      } catch (__) {}
+      if (hit) return hit;
+      try {
+        return await ag;
+      } catch (__) {
+        return new Response('', { status: 504 });
+      }
+    }
   }
-  let hit = null; try { hit = c && await c.match(u); } catch (_) { }
+  let hit = null;
+  try {
+    hit = c && (await c.match(u));
+  } catch (_) {}
   if (hit) return hit;
-  try { const res = await fetch(e.request); if (res && res.ok && c) c.put(u, res.clone()).catch(() => { }); return res; }
-  catch (_) { return new Response('', { status: 504 }); }
+  try {
+    const res = await fetch(e.request);
+    if (res && res.ok && c) c.put(u, res.clone()).catch(() => {});
+    return res;
+  } catch (_) {
+    return new Response('', { status: 504 });
+  }
 }
 
 // ---- Güvenli mod: Türkiye haritası uygulamanın kendi sitesinde (harita-tr/). Bir kez iner, hiç silinmez (budama yok); parçalar küçük önbelleklere bölünür ----
-const TR = 'hisar-tr-', TRS = TR + 'sabit';
+const TR = 'hisar-tr-',
+  TRS = TR + 'sabit';
 async function trGetir(e, u) {
   const yol = u.slice((KAPSAM + 'harita-tr/').length).split('?')[0];
-  if (yol === 'ozet.json' || yol === 'liste.txt') {   // paket bilgisi: önce ağ (yeni paket olabilir), yoksa önbellek
-    let c = null; try { c = await caches.open(TRS); } catch (_) { }
-    try { const res = await Promise.race([fetch(e.request), bekle(6000).then(() => { throw 0; })]); if (res && res.ok && c) c.put(KAPSAM + 'harita-tr/' + yol, res.clone()).catch(() => { }); return res; }
-    catch (_) { try { const h = c && await c.match(KAPSAM + 'harita-tr/' + yol); if (h) return h; } catch (__) { } return new Response('', { status: 504 }); }
+  if (yol === 'ozet.json' || yol === 'liste.txt') {
+    // paket bilgisi: önce ağ (yeni paket olabilir), yoksa önbellek
+    let c = null;
+    try {
+      c = await caches.open(TRS);
+    } catch (_) {}
+    try {
+      const res = await Promise.race([
+        fetch(e.request),
+        bekle(6000).then(() => {
+          throw 0;
+        })
+      ]);
+      if (res && res.ok && c) c.put(KAPSAM + 'harita-tr/' + yol, res.clone()).catch(() => {});
+      return res;
+    } catch (_) {
+      try {
+        const h = c && (await c.match(KAPSAM + 'harita-tr/' + yol));
+        if (h) return h;
+      } catch (__) {}
+      return new Response('', { status: 504 });
+    }
   }
   const m = /^(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(yol);
-  const ad = m ? (+m[1] <= 8 ? TR + m[1] : TR + m[1] + '-' + (+m[2] >> 4) + '-' + (+m[3] >> 4)) : TRS, anah = KAPSAM + 'harita-tr/' + yol;
-  let hit = null; try { hit = await caches.match(anah, { cacheName: ad }); } catch (_) { }
+  const ad = m ? (+m[1] <= 8 ? TR + m[1] : TR + m[1] + '-' + (+m[2] >> 4) + '-' + (+m[3] >> 4)) : TRS,
+    anah = KAPSAM + 'harita-tr/' + yol;
+  let hit = null;
+  try {
+    hit = await caches.match(anah, { cacheName: ad });
+  } catch (_) {}
   if (hit) return hit;
-  try { const res = await Promise.race([fetch(anah, { credentials: 'same-origin' }), bekle(15000).then(() => { throw 0; })]);
-    if (res && res.ok) { const k = res.clone(); e.waitUntil(caches.open(ad).then(c => c.put(anah, k)).catch(() => { })); }
-    else if (res && res.status === 404 && m) return new Response(new Uint8Array(0), { status: 200, headers: { 'Content-Type': 'application/x-protobuf' } });   // denizde/sınır dışında parça yok: boş parça
-    return res; }
-  catch (_) { return new Response('', { status: 504 }); }
+  try {
+    const res = await Promise.race([
+      fetch(anah, { credentials: 'same-origin' }),
+      bekle(15000).then(() => {
+        throw 0;
+      })
+    ]);
+    if (res && res.ok) {
+      const k = res.clone();
+      e.waitUntil(
+        caches
+          .open(ad)
+          .then(c => c.put(anah, k))
+          .catch(() => {})
+      );
+    } else if (res && res.status === 404 && m)
+      return new Response(new Uint8Array(0), { status: 200, headers: { 'Content-Type': 'application/x-protobuf' } }); // denizde/sınır dışında parça yok: boş parça
+    return res;
+  } catch (_) {
+    return new Response('', { status: 504 });
+  }
 }
 
-// ---- Sürümlü kitaplık dosyaları (erkek sesi için Piper kitaplığı vb.): bir kez iner, sonra önbellekten gelir (çevrimdışıyken de) ----
-const CDN = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/|cdnjs\.cloudflare\.com\/ajax\/libs\/)/, CDN_CACHE = 'hisar-kitaplik-v1';
+// ---- Sürümlü kitaplık dosyaları (erkek sesi için Piper kitaplığı vb.): bir kez iner, sonra önbellekten gelir (çevrimdışıyken de; v223) ----
+const CDN = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/|cdnjs\.cloudflare\.com\/ajax\/libs\/)/,
+  CDN_CACHE = 'hisar-kitaplik-v1';
 async function cdnGetir(e, u) {
-  let c = null, hit = null;
-  try { c = await caches.open(CDN_CACHE); hit = await c.match(u); } catch (_) { }
+  let c = null,
+    hit = null;
+  try {
+    c = await caches.open(CDN_CACHE);
+    hit = await c.match(u);
+  } catch (_) {}
   if (hit) return hit;
   const res = await fetch(e.request);
-  try { if (res && res.ok && res.type !== 'opaque' && c) c.put(u, res.clone()).catch(() => { }); } catch (_) { }
+  try {
+    if (res && res.ok && res.type !== 'opaque' && c) c.put(u, res.clone()).catch(() => {});
+  } catch (_) {}
   return res;
 }
 
 self.addEventListener('fetch', e => {
-  const r = e.request; if (r.method !== 'GET') return;
+  const r = e.request;
+  if (r.method !== 'GET') return;
   const u = r.url;
-  if (CDN.test(u)) { e.respondWith(cdnGetir(e, u)); return; }
-  if (karoMu(u)) { e.respondWith(karoGetir(e, u)); return; }
-  if (u.startsWith(OFM)) { if (u.includes('yokla=')) return;   // bağlantı yoklaması önbelleğe girmez
-    e.respondWith(vkGetir(e, u)); return; }
-  if (r.mode === 'navigate' && u.startsWith(KAPSAM)) { e.respondWith(sayfaGetir(e, u)); return; }
-  if (u.startsWith(KAPSAM + 'harita-tr/')) { e.respondWith(trGetir(e, u)); return; }
-  if (u.startsWith(KAPSAM) && statikMi(u)) { e.respondWith(statikGetir(r, u)); return; }
+  if (CDN.test(u)) {
+    e.respondWith(cdnGetir(e, u));
+    return;
+  }
+  if (karoMu(u)) {
+    e.respondWith(karoGetir(e, u));
+    return;
+  }
+  if (u.startsWith(OFM)) {
+    if (u.includes('yokla=')) return; // bağlantı yoklaması önbelleğe girmez
+    e.respondWith(vkGetir(e, u));
+    return;
+  }
+  if (r.mode === 'navigate' && sayfaMi(u)) {
+    e.respondWith(sayfaGetir(e, u));
+    return;
+  }
+  if (u.startsWith(KAPSAM + 'harita-tr/')) {
+    e.respondWith(trGetir(e, u));
+    return;
+  }
+  if (u.startsWith(KAPSAM) && statikMi(u)) {
+    e.respondWith(statikGetir(r, u));
+    return;
+  }
 });
-// sürüm: 225
+// sürüm: 226

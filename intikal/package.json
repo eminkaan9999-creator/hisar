@@ -1,0 +1,19 @@
+{
+  "name": "hisar-intikal",
+  "private": true,
+  "type": "module",
+  "description": "HİSAR İntikal – kaynak (kaynak/) ve derleme araçları. Yayınlanan dosya: index.html (node derle.mjs ile üretilir).",
+  "scripts": {
+    "derle": "node derle.mjs",
+    "denetle": "node derle.mjs --denetle",
+    "bicim": "prettier --write \"kaynak/js/*.js\" \"kaynak/css/*.css\" \"kaynak/sinama-kancasi.js\" \"sinama/*.mjs\" derle.mjs"
+  },
+  "devDependencies": {
+    "acorn": "^8.14.0",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
+    "prettier": "^3.4.0",
+    "terser": "^5.36.0"
+  }
+}

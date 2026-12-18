@@ -1,0 +1,162 @@
+// ===== Yüzer göstergeler: basılı tut → sürükle (yeri hatırlanır) =====
+// Hız göstergesi, varış göstergeleri, konum şeridi ve harita düğmeleri haritanın üstünde istenen yere taşınabilir.
+// Kayma yalnız translate ile (--w-x / --w-y, .ana-tasindi); gösterge haritanın kutusu içinde tutulur: panel büyüyüp harita
+// küçülünce gösterge görünür kalır, panel küçülünce kullanıcının bıraktığı yere döner (kayıtlı yer değişmez).
+// it_wPos: { v: 2, <kimlik>: [x, y] }. Eski (v220) kayıtlar tam ekran haritaya göreydi: okunmaz.
+const YUZER = { id: ['navHiz', 'navEta', 'gpsSerit', 'navFab'], P: { v: 2 } };
+(() => {
+  const k = store.get('it_wPos');
+  if (k && k.v === 2) YUZER.P = k;
+})();
+// Kayıtlı yeri haritanın kutusuna sığdırarak uygular (ölçülemiyorsa, ör. gizliyken, olduğu gibi)
+const yuzerUygula = (e, i) => {
+  if (!e) return;
+  const v = YUZER.P[i];
+  if (!Array.isArray(v)) {
+    e._w = null;
+    e.classList.remove('ana-tasindi');
+    e.style.removeProperty('--w-x');
+    e.style.removeProperty('--w-y');
+    return;
+  }
+  let [x, y] = v;
+  const k = $('mapw').getBoundingClientRect();
+  if (e.offsetParent && k.width && k.height) {
+    const r = e.getBoundingClientRect(),
+      [ax, ay] = e._w || [0, 0],
+      sol = r.left - ax,
+      ust = r.top - ay;
+    x = Math.round(Math.max(k.left + 4 - sol, Math.min(x, k.right - 4 - sol - r.width)));
+    y = Math.round(Math.max(k.top + 4 - ust, Math.min(y, k.bottom - 4 - ust - r.height)));
+  }
+  e._w = [x, y];
+  e.style.setProperty('--w-x', x + 'px');
+  e.style.setProperty('--w-y', y + 'px');
+  e.classList.add('ana-tasindi');
+};
+(() => {
+  YUZER.id.forEach(i => {
+    const e = $(i);
+    if (!e) return;
+    let t = 0,
+      sx = 0,
+      sy = 0,
+      b0 = null,
+      aktif = false,
+      yut = false,
+      pid = null,
+      kare = 0;
+    e.addEventListener('pointerdown', ev => {
+      if (ev.button > 0) return;
+      sx = ev.clientX;
+      sy = ev.clientY;
+      b0 = (e._w || [0, 0]).slice();
+      pid = ev.pointerId;
+      clearTimeout(t);
+      t = setTimeout(() => {
+        aktif = true;
+        yut = true;
+        e.classList.add('ana-surukle');
+        try {
+          if (navigator.vibrate) navigator.vibrate(15);
+        } catch (_) {}
+        try {
+          e.setPointerCapture(pid);
+        } catch (_) {}
+      }, 380);
+    });
+    e.addEventListener('pointermove', ev => {
+      if (!aktif) {
+        if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 10) clearTimeout(t);
+        return;
+      }
+      ev.preventDefault();
+      const x = Math.round(b0[0] + ev.clientX - sx),
+        y = Math.round(b0[1] + ev.clientY - sy);
+      e._w = [x, y];
+      if (!kare)
+        kare = requestAnimationFrame(() => {
+          kare = 0;
+          if (!e._w) return;
+          e.style.setProperty('--w-x', e._w[0] + 'px');
+          e.style.setProperty('--w-y', e._w[1] + 'px');
+          e.classList.add('ana-tasindi');
+        });
+    });
+    const bit = () => {
+      clearTimeout(t);
+      if (!aktif) return;
+      aktif = false;
+      if (kare) cancelAnimationFrame(kare);
+      kare = 0;
+      e.classList.remove('ana-surukle');
+      // bırakılan yer önce olduğu gibi uygulanır (ölçüm doğru olsun), sonra kutuya sığdırılıp kaydedilir
+      const w = (e._w || [0, 0]).slice();
+      e.style.setProperty('--w-x', w[0] + 'px');
+      e.style.setProperty('--w-y', w[1] + 'px');
+      e.classList.add('ana-tasindi');
+      YUZER.P[i] = w;
+      yuzerUygula(e, i);
+      YUZER.P[i] = e._w.slice();
+      store.set('it_wPos', YUZER.P);
+      setTimeout(() => {
+        yut = false;
+      }, 350);
+    };
+    e.addEventListener('pointerup', bit);
+    e.addEventListener('pointercancel', bit);
+    e.addEventListener(
+      'click',
+      ev => {
+        if (yut) {
+          ev.stopPropagation();
+          ev.preventDefault();
+        }
+      },
+      true
+    );
+    e.addEventListener('contextmenu', ev => ev.preventDefault());
+    yuzerUygula(e, i);
+  });
+  // harita kutusu değişince (panel boyu, ekran dönmesi) taşınmış göstergeler yeniden sığdırılır
+  let rT = 0;
+  const yeniden = () => {
+    clearTimeout(rT);
+    rT = setTimeout(() => YUZER.id.forEach(i => YUZER.P[i] && yuzerUygula($(i), i)), 120);
+  };
+  try {
+    new ResizeObserver(yeniden).observe($('mapw'));
+  } catch (_) {
+    addEventListener('resize', yeniden);
+  }
+})();
+// Açık bant (.bant.acik: bilgi notu, planlar, hızlı konvoy, yeni sürüm; konvoy uyarı yuvası .ana-uyari) haritanın üst kısmını örter: örtülen boy #mapw'ye
+// --bant-ust olarak yazılır, harita üstü katmanlar (anlık konum şeridi, yakınlaştırma, yüzer düğmeler) bandın altından başlar.
+// Bant açılıp kapanınca boyu 0 ↔ h olur: gözlemci yalnız bu değişimlerde çalışır. Kayarak giriş (transform) ölçümü bozmasın
+// diye offsetTop kullanılır.
+(() => {
+  const mw = $('mapw'),
+    B = [...document.querySelectorAll('.bant,.ana-uyari')];
+  if (!mw || !B.length || typeof ResizeObserver !== 'function') return;
+  const olc = () => {
+    let alt = 0;
+    B.forEach(b => {
+      if (b.offsetHeight) alt = Math.max(alt, b.offsetTop + b.offsetHeight);
+    });
+    const v = alt ? Math.max(0, Math.round(alt - mw.getBoundingClientRect().top)) + 'px' : '';
+    if (mw.style.getPropertyValue('--bant-ust') === v) return;
+    if (v) mw.style.setProperty('--bant-ust', v);
+    else mw.style.removeProperty('--bant-ust');
+  };
+  try {
+    const ro = new ResizeObserver(olc);
+    B.forEach(b => ro.observe(b));
+  } catch (_) {}
+})();
+// Göstergeleri varsayılan yerlerine alır (menü: "Gösterge yerlerini sıfırla")
+function wSifirla() {
+  YUZER.P = { v: 2 };
+  store.set('it_wPos', YUZER.P);
+  YUZER.id.forEach(i => yuzerUygula($(i), i));
+  toast('Göstergeler varsayılan yerine alındı');
+}

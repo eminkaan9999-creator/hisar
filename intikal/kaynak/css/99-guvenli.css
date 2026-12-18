@@ -1,0 +1,11 @@
+/* ===== Güvenli mod (js/001): dış servis isteyen öğeler görünmez =====
+   Menü satırları burada değil 560'ta (menu-gizli) gizlenir: gruplar ve menü araması doğru sayar. */
+html.guv #altlik [data-a='uydu'],
+html.guv #hava,
+html.guv #pdYol,
+html.guv #araYt,
+html.guv #mKat,
+html.guv [data-normal],
+html:not(.guv) [data-guv] {
+  display: none !important;
+}

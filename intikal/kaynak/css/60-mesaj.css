@@ -1,0 +1,104 @@
+/* mesaj alanının ekrana özel kuralları (önek ve kurallar: TASARIM.md). Sohbet bileşenleri (.balon, .yazma, .dalga) 10-bilesenler'de */
+
+/* Mesajlar penceresi: liste ve konuşma aynı .sheet içinde; görünür olanın parçaları .sheet'in çocukları gibi dizilir */
+.msj-gorunum:not([hidden]){display:contents}
+
+/* ── Sohbet listesi ── */
+.msj-liste .satir-alt>.ik{display:inline-block;vertical-align:-3px}
+.msj-liste .satir-alt>.ik.on{color:var(--mavi)}
+.msj-liste .satir-ad>.nokta{margin-right:var(--b1)}
+.msj-yeni .satir-ad{font-weight:700}
+.msj-yeni .satir-yan>.sayi{color:var(--vurgu-acik)}
+.msj-taslak{font-weight:600;color:var(--kehribar)}
+.msj-liste mark,.msj-akis mark{border-radius:var(--b1);background:var(--kehribar-zemin);color:var(--yazi)}
+.msj-liste>.liste+.bolum-bas{margin-top:var(--b5)}
+.msj-ipucu{margin-top:var(--b4);text-align:center}
+.msj-temiz{display:flex;width:fit-content;margin:var(--b6) auto 0}
+.msj-giris-eylem{margin-top:var(--b2)}
+
+/* ── Konuşma ── */
+.msj-bas-ad{display:block}
+.msj-bas-alt>.ik{display:inline-block;vertical-align:-3px}
+.msj-akis-kap{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+.msj-akis>:first-child{margin-top:auto}
+.msj-akis>.bos-durum{margin-bottom:auto}
+.msj-akis>.balon{position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y;transition:transform var(--sure-2) var(--egri)}
+.msj-akis>.balon:focus-visible{outline:2px solid var(--vurgu);outline-offset:2px}
+.msj-kayiyor{transform:translateX(var(--kay,0px));transition:none}
+.msj-parla::after{content:"";position:absolute;inset:-3px;border:2px solid var(--vurgu);border-radius:inherit;pointer-events:none;animation:belir var(--sure-2) linear}
+.msj-metin{white-space:pre-wrap;overflow-wrap:anywhere}
+.msj-metin a{color:var(--mavi);text-decoration:underline}
+.balon.giden .msj-metin a{color:inherit}
+.msj-akis .balon-alinti{width:100%;text-align:left}
+.msj-akis .balon-kim>.etiket{margin-left:var(--b1)}
+.msj-bekliyor{opacity:.72}
+.balon.msj-hatali{border-color:var(--kirmizi)}
+.msj-hata,.msj-hata-yazi{color:var(--kirmizi)}
+.msj-hata-yazi{font-weight:600}
+.msj-okunmamis{background:var(--vurgu-zemin);color:var(--vurgu-acik)}
+.msj-eski{align-self:center}
+.msj-sifre{align-self:center;max-width:300px;margin:var(--b2) 0;text-align:center}
+.msj-sifre>.ik{display:inline-block;vertical-align:-3px}
+.msj-form{margin-bottom:var(--b1)}
+.msj-akis .balon.foto>img{display:block;height:auto;cursor:zoom-in}
+.msj-akis .balon.foto>img[data-yok]{cursor:default}
+.msj-foto-yok{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--b1);width:240px;max-width:100%;aspect-ratio:4/3;border-radius:var(--kose-1);background:var(--yuzey-3);color:var(--yazi-3);font-size:var(--y13)}
+.msj-asagi{position:absolute;right:calc(var(--kenar) + var(--ga-sag));bottom:var(--b3)}
+
+/* Sesli mesaj: dalga çubuklarının yüksekliği (sabit desen) ve hız düğmesi */
+.msj-d1{--h:.22}.msj-d2{--h:.32}.msj-d3{--h:.42}.msj-d4{--h:.52}.msj-d5{--h:.62}.msj-d6{--h:.74}.msj-d7{--h:.86}.msj-d8{--h:1}
+.msj-hiz{min-width:40px;min-height:28px;padding:0 var(--b2);border-radius:var(--kose-tam);background:var(--yuzey-3);color:var(--yazi-2);font-size:var(--y12);font-weight:700}
+.msj-yukleniyor{opacity:.6}
+
+/* Sabitlenmiş mesaj, yanıtlanan mesaj, hızlı yanıtlar */
+.msj-pin{display:flex;align-items:center;gap:var(--b1);border:1px solid var(--cizgi);border-radius:var(--kose-1);background:var(--yuzey-2)}
+.msj-pin-git{display:flex;align-items:center;flex:1 1 0;gap:var(--b3);min-width:0;padding:var(--b2) var(--b3);text-align:left}
+.msj-pin-git>.ik{color:var(--vurgu-acik)}
+.msj-yanit{display:flex;align-items:center;flex:none;gap:var(--b3);padding:var(--b2) var(--b2) var(--b2) var(--kenar);border-top:1px solid var(--cizgi);background:var(--yuzey-2);box-shadow:inset 3px 0 0 var(--vurgu)}
+.msj-yanit>.ik{color:var(--vurgu-acik)}
+.msj-yanit-ic{display:flex;flex-direction:column;flex:1 1 0;min-width:0;font-size:var(--y13);line-height:1.35;color:var(--yazi-2)}
+.msj-yanit-ic>b{color:var(--vurgu-acik)}
+.msj-hizli{flex:none;padding:var(--b1) var(--kenar)}
+.msj-ara-say{flex:none;min-width:3em;text-align:center}
+.msj-kayit{align-items:center;gap:var(--b2);padding-left:var(--b3)}
+.msj-kayit>.dalga{color:var(--kirmizi)}
+.msj-girissiz{align-items:center;gap:var(--b3);padding-left:var(--kenar)}
+.msj-gir{field-sizing:content}
+
+/* Mesaj menüsü ve bilgisi */
+.msj-menu-on{margin-bottom:var(--b3);padding:var(--b2) var(--b3);border-radius:var(--kose-1);background:var(--yuzey-2);color:var(--yazi-2)}
+.msj-mb-on{margin-bottom:var(--b3)}
+.msj-gizli-alan{position:fixed;top:0;left:0;width:1px;height:1px;opacity:0}
+
+/* Fotoğraf görüntüleyici: iki dokunuşla yakınlaştırma (--olcek), kaydırma (--px, --py), yakınlaşma noktası (--ox, --oy) */
+.msj-fb-govde{display:grid;place-items:center;overflow:hidden;touch-action:none}
+.msj-fb-img{max-width:100%;max-height:100%;transform:translate(var(--px,0px),var(--py,0px)) scale(var(--olcek,1));transform-origin:var(--ox,50%) var(--oy,50%);transition:transform var(--sure-3) var(--egri);-webkit-user-select:none;user-select:none}
+.msj-fb-img.msj-sur{transition:none}
+
+/* ── Ana ekran ── */
+.msj-serit-s{display:flex;align-items:center;gap:var(--b2);width:100%;min-height:var(--dokun);color:var(--yazi-2);font-size:var(--y15);text-align:left}
+.msj-serit-s+.msj-serit-s{border-top:1px solid var(--cizgi)}
+.msj-serit-s>.sayi{flex:none;color:var(--yazi-3);font-size:var(--y13)}
+.msj-serit-s>b{flex:none;max-width:40%;color:var(--yazi)}
+.msj-serit-s.msj-yeni>b,.msj-serit-s.msj-yeni>.sayi{color:var(--vurgu-acik)}
+
+/* Yüzen mesaj düğmesi (alt sekme çubuğu görünmezken): varsayılan sağ kenarda; sürüklenince --fab-x/--fab-y.
+   Yol tarifinde gizli (yol tarifi yaprağının üstüne biniyordu; betik de gizler, bu kural yalnız güvence) */
+.msj-fab{position:fixed;z-index:var(--z-gezinme);top:40%;right:calc(var(--b3) + var(--ga-sag));box-shadow:var(--golge-3);touch-action:none;-webkit-user-select:none;user-select:none}
+.msj-fab.msj-fab-yer{top:var(--fab-y);right:auto;left:var(--fab-x)}
+.msj-fab.msj-surukle{transform:scale(1.08);transition:none}
+body.ytAcik .msj-fab{display:none}
+/* Kısa ekranda (haritaya ~245 px kalır) harita düğmeleri boyunda: öbür yüzen öğelerin arasına sığsın */
+@media (max-height:700px){.yuzen.msj-fab{width:48px;height:48px}}
+
+/* Yeni mesaj önizlemesi: alt sekme çubuğunun üstünde; yüzen düğme görünürken onun hizasında */
+.msj-onizle{position:fixed;z-index:calc(var(--z-gezinme) + 1);right:calc(var(--b3) + var(--ga-sag));bottom:calc(var(--gezinme-y) + var(--ga-alt) + var(--b2));left:calc(var(--b3) + var(--ga-sol));display:flex;align-items:center;gap:var(--b1);max-width:420px;margin-inline:auto;padding:var(--b1);animation:yukaridan var(--sure-3) var(--egri)}
+.msj-onizle.msj-fab-yaninda{top:var(--fab-y);bottom:auto}
+.msj-onizle.msj-fab-sag{right:var(--oniz-ara)}
+.msj-onizle.msj-fab-sol{left:var(--oniz-ara)}
+.msj-onizle-ac{display:flex;align-items:center;flex:1 1 0;gap:var(--b3);min-width:0;padding:var(--b2);text-align:left}
+.msj-onizle-ac .satir-ad>.ik{display:inline-block;vertical-align:-3px}
+
+/* Komutan mesajı kutusu */
+.msj-kutu-kim{font-size:var(--y17);font-weight:700;color:var(--altin)}
+.msj-kutu-metin{margin:var(--b3) 0;font-size:var(--y20);font-weight:600;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}

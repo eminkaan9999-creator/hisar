@@ -1,0 +1,53 @@
+<div class="ov" id="ovDz" data-tur="tam">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dzBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="dzBaslik">Güzergahı düzenle</h2>
+      <button type="button" class="p-kapat" id="mKapatDz" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-sabit">
+      <div class="bolumlu" role="group" aria-label="Güzergah ve planlar">
+        <button type="button" class="on" aria-pressed="true">Bugünkü güzergah</button>
+        <button type="button" id="dzPlanB" aria-pressed="false">Planlar ve araçlar</button>
+      </div>
+      <div class="girdi-kap gzr-ara">
+        <svg class="ik" aria-hidden="true"><use href="#i-ara"/></svg>
+        <input class="girdi" id="dzAra" placeholder="Durak ekle: il, ilçe, köy, tesis…" aria-label="Eklenecek durağı ara" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+        <button type="button" class="dugme kucuk" id="dzAraB">Ara</button>
+      </div>
+    </div>
+    <div class="p-govde">
+      <div id="dzSonuc" class="gzr-sonuc" aria-live="polite"></div>
+      <div id="dzTaslak" class="bildiri uyari" hidden>
+        <svg class="ik" aria-hidden="true"><use href="#i-uyari"/></svg>
+        <div id="dzTaslakT"><b>Kaydedilmemiş değişiklikler geri getirildi.</b> Kaydedin ya da bırakın.</div>
+        <button type="button" class="dugme sessiz kucuk" id="dzTaslakAt">Bırak</button>
+      </div>
+      <div class="liste">
+        <button type="button" class="satir" id="dzBuradaB">
+          <span class="satir-ik vurgu"><svg class="ik" aria-hidden="true"><use href="#i-konumum"/></svg></span>
+          <span class="satir-govde"><span class="satir-ad">Bulunduğum yeri durak olarak ekle</span><span class="satir-alt">Konumunuz güzergaha en uygun sıraya eklenir ve kaydedilir</span></span>
+        </button>
+        <button type="button" class="satir" id="dzHaritaB">
+          <span class="satir-ik"><svg class="ik" aria-hidden="true"><use href="#i-hedef"/></svg></span>
+          <span class="satir-govde"><span class="satir-ad">Haritadan seç</span><span class="satir-alt">Haritaya dokunarak durak ekleyin; bitince listeye dönülür</span></span>
+        </button>
+        <button type="button" class="satir" id="dzSurB" aria-pressed="false">
+          <span class="satir-ik"><svg class="ik" aria-hidden="true"><use href="#i-konum"/></svg></span>
+          <span class="satir-govde"><span class="satir-ad">Durakları haritada sürükle</span><span class="satir-alt">Haritadaki durağı parmağınızla taşıyın; bırakınca kaydedilir</span></span>
+          <span class="etiket" data-durum>Kapalı</span>
+        </button>
+      </div>
+      <div class="bolum-bas"><h3>Duraklar</h3><span class="dipnot" id="dzSay"></span></div>
+      <div id="dzListe"></div>
+      <p class="dipnot">Haritada bir yere basılı tutarak da durak ekleyebilirsiniz. Yeni durak en uygun sıraya yerleşir; sırasını tutamaktan sürükleyerek değiştirin.</p>
+      <label class="alan">
+        <span class="alan-ad">Rota dışı uyarısı</span>
+        <select class="girdi" id="sapSec"><option value="0">Kapalı</option><option value="500">500 m sapınca</option><option value="1000">1 km sapınca</option><option value="2000">2 km sapınca</option><option value="5000">5 km sapınca</option></select>
+        <span class="alan-not">Araç güzergahtan bu kadar uzaklaşıp 2,5 dakika öyle kalırsa bütün hesaplara bildirim gider; dönünce “geri döndü” gider. Molada ve araç dururken uyarı verilmez. Çevre yolu kullanılacaksa onu durak olarak ekleyin.</span>
+      </label>
+    </div>
+    <footer class="p-alt">
+      <button type="button" class="dugme ana" id="dzKaydet">Kaydet ve yeniden çiz</button>
+    </footer>
+  </div>
+</div>

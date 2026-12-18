@@ -1,0 +1,124 @@
+<!-- Ses alanı: HİSAR Asistan penceresi (sohbet, komut, yapay zekâ) — içerik ilk açılışta betikle tamamlanır -->
+<div class="ov" id="asPanel" data-tur="alt">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="asBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="asBaslik">HİSAR Asistan</h2>
+      <div class="p-ek"><span class="etiket" id="asDurumEt" role="status" hidden></span></div>
+      <button type="button" class="p-kapat" data-kapat aria-label="Kapat">
+        <svg class="ik" aria-hidden="true"><use href="#i-kapat" /></svg>
+      </button>
+    </header>
+    <div class="p-govde as-govde" id="asGovde">
+      <div class="liste">
+        <label class="satir sikisik">
+          <span class="satir-ik bilgi"
+            ><svg class="ik" aria-hidden="true"><use href="#i-kivilcim" /></svg
+          ></span>
+          <span class="satir-govde"
+            ><span class="satir-ad">Yapay zekâ ile sohbet</span
+            ><span class="satir-alt"
+              >Komut olmayan sorular internetteki bir yapay zekâ hizmetine gider. Ad, plaka ve yer adı söylemeyin.</span
+            ></span
+          >
+          <span class="anahtar"><input type="checkbox" role="switch" id="asYzAcik" checked /><i></i></span>
+        </label>
+      </div>
+      <div id="asHatirlar" hidden></div>
+      <div class="bos-durum" id="asBos">
+        <svg class="ik" aria-hidden="true"><use href="#i-mikrofon" /></svg><b>Ne yapmamı istersiniz?</b
+        ><span id="asBosMetin">Mikrofona dokunup konuşun ya da yazın.</span>
+      </div>
+      <div class="sohbet" id="asAkis" role="log" aria-live="polite"></div>
+      <div class="kart uyari as-kart" id="asSayac" hidden>
+        <div class="kart-bas">
+          <b class="as-sayac-sayi sayi" id="asSayacSayi" aria-hidden="true"></b>
+          <h3 class="kart-ad" id="asSayacMetin"></h3>
+        </div>
+        <button type="button" class="dugme buyuk tam" data-is="bekleIptal">İptal</button>
+      </div>
+      <div class="kart bilgi as-kart" id="asOnay" hidden>
+        <div class="kart-bas">
+          <span class="satir-ik bilgi"
+            ><svg class="ik" aria-hidden="true"><use href="#i-kivilcim" /></svg
+          ></span>
+          <h3 class="kart-ad"><span id="asOnayMetin"></span><small>Yapay zekânın önerdiği işlem. Yapayım mı?</small></h3>
+        </div>
+        <div class="eylemler">
+          <button type="button" class="dugme buyuk" data-is="onayHayir">Vazgeç</button
+          ><button type="button" class="dugme ana buyuk" data-is="onayEvet">Evet, yap</button>
+        </div>
+      </div>
+      <div class="cipler" id="asCipler"></div>
+    </div>
+    <form class="yazma" id="asYazma" autocomplete="off">
+      <button type="button" class="dugme-ik" id="asMik" aria-label="Konuş" aria-pressed="false">
+        <svg class="ik" aria-hidden="true"><use href="#i-mikrofon" /></svg>
+      </button>
+      <textarea
+        class="girdi as-girdi"
+        id="asGirdi"
+        rows="1"
+        maxlength="600"
+        enterkeyhint="send"
+        inputmode="text"
+        autocomplete="off"
+        autocapitalize="sentences"
+        placeholder="Sorun ya da komut yazın"
+        aria-label="Asistana yazın"
+      ></textarea>
+      <button type="submit" class="dugme-ik ana" id="asGonder" aria-label="Gönder">
+        <svg class="ik" aria-hidden="true"><use href="#i-gonder" /></svg>
+      </button>
+    </form>
+  </div>
+</div>
+<!-- Ses alanı: Ses seçimi penceresi (okuyan ses, ses tonu, okuma hızı) -->
+<div class="ov" id="ovSesSec" data-tur="alt">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ssBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="ssBaslik">Ses seçimi</h2>
+      <button type="button" class="p-kapat" data-kapat aria-label="Kapat">
+        <svg class="ik" aria-hidden="true"><use href="#i-kapat" /></svg>
+      </button>
+    </header>
+    <div class="p-govde">
+      <div class="liste">
+        <label class="satir">
+          <span class="satir-ik"
+            ><svg class="ik" aria-hidden="true"><use href="#i-hoparlor" /></svg
+          ></span>
+          <span class="satir-govde"
+            ><span class="satir-ad">Sesli uyarılar</span
+            ><span class="satir-alt">Kontrol noktası, hız ve yol tarifi uyarılarını sesle okur</span></span
+          >
+          <span class="anahtar"><input type="checkbox" role="switch" id="ssAcik" /><i></i></span>
+        </label>
+      </div>
+      <h3 class="bolum-bas">Okuyan ses</h3>
+      <div class="liste" id="ssListe" role="listbox" aria-label="Okuyan ses"></div>
+      <p class="dipnot ses-ipucu" id="ssIpucu" hidden>
+        iPhone'da erkek sesi için: Ayarlar › Erişilebilirlik › Seslendirilen İçerik › Sesler › Türkçe › Cem sesini indirip bu ekranı yeniden
+        açın.
+      </p>
+      <h3 class="bolum-bas">Okuma</h3>
+      <div class="ses-ayar">
+        <div class="ses-ayar-bas"><label for="ssTon">Ses tonu</label><span class="ses-ayar-deger" id="ssTonD"></span></div>
+        <input class="kaydirici" type="range" id="ssTon" min="0.5" max="1.5" step="0.05" value="1" />
+        <div class="ses-ayar-uc dipnot" aria-hidden="true"><span>Kalın</span><span>İnce</span></div>
+      </div>
+      <div class="ses-ayar">
+        <div class="ses-ayar-bas"><label for="ssHiz">Okuma hızı</label><span class="ses-ayar-deger" id="ssHizD"></span></div>
+        <input class="kaydirici" type="range" id="ssHiz" min="0.7" max="1.3" step="0.05" value="1" />
+        <div class="ses-ayar-uc dipnot" aria-hidden="true"><span>Yavaş</span><span>Hızlı</span></div>
+      </div>
+      <button type="button" class="dugme sessiz kucuk ses-sifirla" id="ssSifirla" hidden>
+        <svg class="ik" aria-hidden="true"><use href="#i-sifirla" /></svg>Varsayılana dön
+      </button>
+    </div>
+    <footer class="p-alt">
+      <button type="button" class="dugme ana buyuk tam" id="ssDene">
+        <svg class="ik" aria-hidden="true"><use href="#i-oynat" /></svg><span>Sesi dene</span>
+      </button>
+    </footer>
+  </div>
+</div>

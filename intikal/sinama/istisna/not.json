@@ -1,0 +1,27 @@
+{
+  "kaldirilan": {
+    "nKapat": "Not penceresinin ikinci 'Kapat' düğmesi; pencere sözleşmesindeki başlık kapatma düğmesi (p-kapat, data-kapat), geri tuşu ve Esc aynı işi yapar. Yalnız 404-not-dugmeler.js bağlıyordu, başka betik aramıyor."
+  },
+  "degisen": {
+    "bnKapat": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "nyRota": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "nyOtoKopya": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "nyOtoPaylas": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "nyOtoKonvoy": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "nyOtoGorsel": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "nyOlustur": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "nyKopya": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "nyPaylas": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "nyKonvoy": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "tnEksi": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "tnArti": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "nPaylas": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "mEkle": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "esBtn": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "aKaydet": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "aKapat": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "aKodPay": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "aSil": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "bnGonder": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı."
+  }
+}

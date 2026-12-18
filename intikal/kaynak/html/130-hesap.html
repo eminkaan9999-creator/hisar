@@ -1,0 +1,77 @@
+<div class="ov" id="ovHesap" data-tur="tam">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="hsBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="hsBaslik">Hesap girişi</h2>
+      <button type="button" class="p-kapat" id="hsKapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-sabit" id="hsSekKap">
+      <div class="sekmeler" id="hsSek" role="tablist" aria-label="Hesap işlemi">
+        <button type="button" role="tab" class="on" data-k="giris" aria-selected="true" aria-controls="hsForm">Giriş yap</button>
+        <button type="button" role="tab" data-k="kayit" aria-selected="false" aria-controls="hsForm">Hesap oluştur</button>
+      </div>
+    </div>
+    <div class="p-govde">
+      <form class="form" id="hsForm" novalidate>
+        <div class="yigin" id="hsGirisAlan">
+          <p class="aciklama">Ad soyadınız ve şifrenizle giriş yapın. Hesabınız yoksa <b>Hesap oluştur</b> sekmesinden başvurun.</p>
+          <div class="alan">
+            <label class="alan-ad" for="hsAd">Ad soyad</label>
+            <input class="girdi" id="hsAd" name="username" autocomplete="username" autocapitalize="words" spellcheck="false" enterkeyhint="next" placeholder="Örn. Ahmet Yılmaz" aria-describedby="hsAdNot hsAdHata">
+            <span class="alan-hata" id="hsAdHata" hidden></span>
+            <span class="alan-not" id="hsAdNot">Eski hesaplarda kayıttaki tam adı da yazabilirsiniz (örn. Tnk.Yzb. Ahmet YILMAZ).</span>
+          </div>
+        </div>
+        <div class="yigin" id="hsKayitAlan" hidden>
+          <div class="bildiri bilgi">
+            <svg class="ik" aria-hidden="true"><use href="#i-bilgi"/></svg>
+            <div>Gerçek bilgilerinizle başvurun. Başvurunuzu birliğinizin komutanı ya da kurucu onaylar.</div>
+          </div>
+          <div class="form" id="hsPf"></div>
+        </div>
+        <div class="alan">
+          <label class="alan-ad" for="hsSifre">Şifre</label>
+          <div class="girdi-kap">
+            <input class="girdi" id="hsSifre" name="password" type="password" autocomplete="current-password" enterkeyhint="go" aria-describedby="hsSifreHata hsSifreNot">
+            <button type="button" class="dugme-ik" id="hsGoster" aria-pressed="false" aria-label="Şifreyi göster"><svg class="ik" aria-hidden="true"><use href="#i-goz"/></svg></button>
+          </div>
+          <span class="alan-hata" id="hsSifreHata" hidden></span>
+          <span class="alan-not" id="hsSifreNot" hidden>En az 8 karakter; yalnız rakamlardan oluşmasın.</span>
+        </div>
+        <div class="alan" id="hsSifre2Alan" hidden>
+          <label class="alan-ad" for="hsSifre2">Şifre (tekrar)</label>
+          <input class="girdi" id="hsSifre2" name="password2" type="password" autocomplete="new-password" enterkeyhint="go" aria-describedby="hsSifre2Hata hsSifre2Not">
+          <span class="alan-hata" id="hsSifre2Hata" hidden></span>
+          <span class="alan-not" id="hsSifre2Not">Şifre unutulursa geri alınamaz; bir yere not edin.</span>
+        </div>
+      </form>
+      <div class="vitrin" id="hsBekle" hidden>
+        <span class="vitrin-ik bilgi" id="hsBekleIk"><svg class="ik" aria-hidden="true"><use href="#i-saat"/></svg></span>
+        <h3 class="baslik-2" id="hsBekleBaslik">Onay bekleniyor</h3>
+        <p class="aciklama" id="hsBekleMetin"></p>
+        <p class="dipnot" id="hsBekleSon" aria-live="polite"></p>
+        <button type="button" class="dugme ana" data-is="profilTamamla" hidden>Profilimi tamamla</button>
+      </div>
+      <div class="yigin" id="hsOturum" hidden>
+        <div class="liste"><div class="satir" id="hsOturumKim"></div></div>
+        <div class="liste">
+          <button type="button" class="satir" data-is="profil"><svg class="ik" aria-hidden="true"><use href="#i-kullanici"/></svg><span class="satir-govde"><span class="satir-ad">Profilim</span><span class="satir-alt">Rütbe, birlik ve görev</span></span><svg class="ik satir-ok" aria-hidden="true"><use href="#i-ileri"/></svg></button>
+          <button type="button" class="satir" data-is="izl" id="hsIzlSatir"><svg class="ik" aria-hidden="true"><use href="#i-kullanicilar"/></svg><span class="satir-govde"><span class="satir-ad">Hesaplar ve izleyenler</span></span><svg class="ik satir-ok" aria-hidden="true"><use href="#i-ileri"/></svg></button>
+        </div>
+      </div>
+      <p class="dipnot ub-6" id="hsNot">Şifre unutulursa geri alınamaz; aynı adla ikinci hesap açılamaz. Şifreniz sunucuya gönderilmez, yalnız ondan türetilen doğrulama bilgisi gider.</p>
+      <p class="dipnot ortali ub-4">Geliştirici · Tnk.Tğm. Emin Kaan BOYACI</p>
+    </div>
+    <footer class="p-alt dikey">
+      <div class="bildiri uyari" id="hsCevrimdisi" role="status" hidden>
+        <svg class="ik" aria-hidden="true"><use href="#i-wifi-yok"/></svg>
+        <div><b>İnternet bağlantısı yok.</b> Giriş ve başvuru için bağlantı gerekir.</div>
+      </div>
+      <p class="hsp-durum" id="hsDur" role="status" aria-live="polite"></p>
+      <button type="submit" form="hsForm" class="dugme ana" id="hsGiris">Giriş yap</button>
+      <button type="submit" form="hsForm" class="dugme ana" id="hsKayit" hidden>Başvur ve hesap oluştur</button>
+      <button type="button" class="dugme sessiz" id="hsKodVar" hidden>Kurulum kodum var</button>
+      <button type="button" class="dugme ana" id="hsDurumB" hidden>Durumu yenile</button>
+      <button type="button" class="dugme sessiz" id="hsCikB" hidden>Çıkış yap</button>
+    </footer>
+  </div>
+</div>

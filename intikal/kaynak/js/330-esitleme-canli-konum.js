@@ -1,0 +1,171 @@
+// ===== Canlı konum paylaşımı (yaya ya da araç, Google canlı konum gibi) =====
+const CK = { w: null, ll: null, sp: null, acc: null, son: 0, t: 0, basT: 0 };
+// Paylaşımda görünen kısa ad
+function adKisa(ad) {
+  ad = adDuzelt(ad || '');
+  return ad || 'Personel';
+}
+/* Kendi canlı konum satırını yazar (ayril: paylaşım bitti); cid aynı hesabın iki cihazını ayırır (R3-24).
+   Yazmadan önce satıra bakılır: aynı hesabın başka cihazı paylaşımı bu cihazdan sonra başlattıysa bu telefon bırakır
+   (yazdıktan sonra bakılsa her zaman kendi yazdığını görürdü; iki cihaz aynı satıra sırayla yazıp haritada zıplardı) */
+async function canliGonder(ayril) {
+  if (!CK.ll && !ayril) return;
+  CK.son = Date.now();
+  if (!ayril && (await canliBaskaCihaz(true))) {
+    if (CK.w != null) canliDurdur(true);
+    return;
+  }
+  const k = kimBilgi();
+  await satirYaz('v' + k.c, {
+    c: k.c,
+    ad: k.ad || '',
+    plaka: adKisa(k.ad),
+    tip: 'Personel',
+    gorev: 'Canlı konum',
+    tur: 'kisi',
+    varis: '',
+    pub: (AK.k && AK.k.pub) || (store.get('it_ecdh') || {}).pub || '',
+    kom: k.ad || '',
+    tel: '',
+    ll: CK.ll || null,
+    sp: CK.sp,
+    acc: CK.acc,
+    t: Date.now(),
+    ayril: !!ayril,
+    cid: cihazKimlik(),
+    bas: CK.basT
+  });
+}
+/* Aynı hesabın başka bir cihazı son 2 dakikada canlı konum yazmış mı (R3-24). sonra: yalnız bu cihazdan SONRA başlamış
+   paylaşım sayılır (iki cihaz birbirini durdurmasın; son başlatan kazanır) */
+async function canliBaskaCihaz(sonra) {
+  try {
+    const k = kimBilgi();
+    const o = k && k.c ? await satirOku('v' + k.c) : null;
+    if (!(o && !o.ayril && o.ll && o.cid && o.cid !== cihazKimlik() && Date.now() - o.t < 2 * 60000)) return false;
+    return !sonra || (o.bas || 0) > CK.basT;
+  } catch (_) {
+    return false;
+  }
+}
+// Canlı konum paylaşımını başlatır (sessiz: açılışta kendiliğinden sürdürme)
+async function canliBasla(sessiz) {
+  if (!kimSor(false)) {
+    toast('Önce hesabınızla giriş yapın');
+    return;
+  }
+  if (AR.w != null) {
+    toast('Zaten araç olarak konumunuz paylaşılıyor');
+    return;
+  }
+  if (CK.w != null) {
+    canliSerit();
+    return;
+  }
+  if (await canliBaskaCihaz()) {
+    if (sessiz) return;
+    if (
+      !(await onay('Canlı konum diğer cihazınızda açık', 'Paylaşım bu telefona alınsın mı? Diğer cihaz paylaşımı kendiliğinden bırakır.', {
+        evet: 'Bu telefona al'
+      }))
+    )
+      return;
+    if (CK.w != null) return;
+  }
+  try {
+    CK.w = konumIzle(
+      p => {
+        if (!fixIyiMi(FS_CK, p)) return;
+        CK.ll = [p.coords.latitude, p.coords.longitude];
+        CK.sp = p.coords.speed > 0.7 ? p.coords.speed : 0;
+        CK.acc = p.coords.accuracy;
+        CK.t = Date.now();
+        if (Date.now() - CK.son > 10000) canliGonder();
+        canliSerit();
+      },
+      e => {
+        if (e && e.code === 1) toast('Konum izni verilmedi');
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
+      1
+    );
+  } catch (_) {
+    toast('Konum alınamadı');
+    return;
+  }
+  CK.basT = Date.now();
+  store.set('it_canli', 1);
+  ekranAcikTut();
+  canliSerit();
+  if (!sessiz) toast('Canlı konumunuz paylaşılıyor');
+}
+// Canlı konum paylaşımını durdurur (baskasi: paylaşım hesabın başka cihazına geçti)
+function canliDurdur(baskasi) {
+  try {
+    navigator.geolocation.clearWatch(CK.w);
+  } catch (_) {}
+  CK.w = null;
+  ekranAcikTut();
+  store.del('it_canli');
+  if (!baskasi) canliGonder(true);
+  canliSerit();
+  toast(baskasi ? 'Canlı konum paylaşımı diğer cihazınıza geçti; bu telefonda durdu' : 'Canlı konum paylaşımı durdu');
+}
+// Menü durumu ve harita üstündeki "Canlı konum açık" şeridi (#anaYuvaUst içinde .serit)
+function canliSerit() {
+  const on = CK.w != null;
+  menuDurum('bCanli', on);
+  let el = $('canliSerit');
+  if (!on) {
+    if (el) el.remove();
+    return;
+  }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'canliSerit';
+    el.className = 'serit olumlu izle-canli';
+    el.setAttribute('role', 'status');
+    el.innerHTML =
+      '<i class="nokta olumlu canli"></i><span class="izle-canli-yazi"><b class="kes">Canlı konum açık</b><small class="kes"></small></span>' +
+      '<button type="button" class="dugme-ik" data-is="link" aria-label="İzleme linkini paylaş">' +
+      ik('baglanti') +
+      '</button><button type="button" class="dugme kucuk" data-is="dur">Durdur</button>';
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-is]');
+      if (!b) return;
+      if (b.dataset.is === 'dur') canliDurdur();
+      else {
+        const k = kimBilgi();
+        izlemeLinkiPaylas(k.c, adKisa(k.ad), '');
+      }
+    });
+    ($('anaYuvaUst') || document.body).append(el);
+  }
+  const yas = CK.t ? Math.round((Date.now() - CK.t) / 1000) : null;
+  yaz(
+    el.querySelector('small'),
+    CK.ll
+      ? (yas < 30 ? 'Konum güncel' : 'Konum ' + yas + ' sn önce') +
+          (CK.acc ? ' · ±' + Math.round(CK.acc) + ' m' : '') +
+          ' · uygulamayı açık tutun'
+      : 'Konum alınıyor…'
+  );
+}
+$('bCanli').onclick = () => {
+  try {
+    cekmeceKapat();
+  } catch (_) {}
+  if (CK.w != null) canliDurdur();
+  else canliBasla();
+};
+setInterval(() => {
+  if (CK.w == null) return;
+  if (Date.now() - CK.son > 10000) canliGonder();
+  canliSerit();
+}, 10000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && CK.w != null) canliGonder();
+});
+setTimeout(() => {
+  if (store.get('it_canli') && AR.w == null) canliBasla(true);
+}, 3000);

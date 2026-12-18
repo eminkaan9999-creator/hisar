@@ -1,0 +1,408 @@
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) {
+    try {
+      return JSON.parse(localStorage.getItem(k));
+    } catch (e) {
+      return null;
+    }
+  },
+  // depolama dolarsa (iPhone ~5 MB) yol/radar önbelleklerini silip bir kez daha dene; hesap ve kurulum kayıtları kaybolmasın
+  // yazabildiyse true döner (depo doluysa önce önbellek kayıtları boşaltılıp bir kez daha denenir)
+  set(k, v) {
+    const t = JSON.stringify(v);
+    try {
+      localStorage.setItem(k, t);
+      return true;
+    } catch (e) {
+      try {
+        store.onbellekBosalt(k);
+        localStorage.setItem(k, t);
+        return true;
+      } catch (_) {}
+    }
+    return false;
+  },
+  del(k) {
+    try {
+      localStorage.removeItem(k);
+    } catch (e) {}
+  },
+  onbellekBosalt(haric) {
+    try {
+      Object.keys(localStorage)
+        .filter(x => x !== haric && /^it_(rb_|osm2_|r[0-9]_)/.test(x))
+        .forEach(x => localStorage.removeItem(x));
+    } catch (e) {}
+  }
+};
+const YAKIN = 1500;
+const hav = (a, b) => {
+  const R = 6371000,
+    r = Math.PI / 180,
+    dLa = (b[0] - a[0]) * r,
+    dLo = (b[1] - a[1]) * r,
+    s = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+};
+/* ---- Hız doğrulama (v221) ----
+   Telefonun bildirdiği hız, kapalı alanda ya da sinyal zayıfken dururken bile birkaç km/sa çıkabilir (GPS konumu yerinde dururken "kayar").
+   Bu yüzden hız ancak konum da gerçekten yol aldıysa kabul edilir; almadıysa 0'dır:
+   · Duran telefon: durduğu yerde gözlenen konum oynamasının çok ötesine (en az 25–45 m; az önce yoldaysa 15 m) uzaklaşmadıkça hız 0'dır.
+   · Hareket halindeyken konum ilerlemiyorsa (telefon hız uyduruyorsa) hız yine 0'dır.
+   · Telefon hız vermiyorsa hız konumdaki ilerlemeden hesaplanır (aynı koşullarla).
+   Sonuç: yerinde duran telefonda hız göstergesi 0 kalır; kalkışta hız birkaç saniye (15–30 m) gecikmeyle görünür. */
+const SAC_ADIM = 10;
+function hizDurum(siki, yonF) {
+  return { L: [], git: false, cap: null, gitT: 0, durS: 0, adayS: 0, ilerYok: 0, siki: siki ? 1 : 0, yonF: yonF || null };
+}
+function hizCapa(ll, acc) {
+  return { ll: ll.slice(), acc: Math.max(5, acc), n: 1, sac: 0 };
+} /* durulan yer: konum ortalaması, ortalama belirsizlik, örnek sayısı, gözlenen en büyük oynama (m) */
+function hizIlerleme(L, i0, ll) {
+  /* i0'dan şimdiye kadarki adımların kaçta kaçı net gidiş yönünde */
+  const a = L[i0].ll,
+    k = Math.cos((a[0] * Math.PI) / 180),
+    nx = (ll[1] - a[1]) * k,
+    ny = ll[0] - a[0];
+  let n = 0,
+    p = 0;
+  for (let i = i0 + 1; i < L.length; i++) {
+    const u = L[i - 1].ll,
+      v = L[i].ll,
+      dx = (v[1] - u[1]) * k,
+      dy = v[0] - u[0];
+    if (!dx && !dy) continue;
+    n++;
+    if (dx * nx + dy * ny > 0) p++;
+  }
+  return n < 2 ? 1 : p / n;
+}
+function hizDogrula(H, p) {
+  const c = p.coords,
+    t = p.timestamp || Date.now(),
+    ll = [c.latitude, c.longitude],
+    acc = c.accuracy > 0 ? c.accuracy : 60,
+    ham = c.speed != null && isFinite(c.speed) && c.speed >= 0 ? c.speed : null;
+  const L = H.L,
+    son = L[L.length - 1];
+  const cik = v => ({
+    coords: {
+      latitude: c.latitude,
+      longitude: c.longitude,
+      accuracy: c.accuracy,
+      altitude: c.altitude,
+      altitudeAccuracy: c.altitudeAccuracy,
+      heading: v > 0.5 ? c.heading : null,
+      speed: v,
+      hamHiz: ham
+    },
+    timestamp: p.timestamp
+  });
+  if (son && t < son.t && son.t - t <= 5000)
+    return cik(
+      H.git ? H.hiz || 0 : 0
+    ); /* aynı ana ait, sırası bozuk konum (ör. başka bir kaynaktan): durum değişmez, son karar geçerlidir */
+  if (son && (t < son.t || t - son.t > 25000)) {
+    L.length = 0;
+    H.git = false;
+    H.cap = null;
+    H.adayS = 0;
+  } /* saat geri gitti ya da uzun boşluk: baştan */
+  else if (son) {
+    const dt = (t - son.t) / 1000,
+      d = hav(son.ll, ll);
+    if (dt > 0.2 && d > acc + son.acc + 20 && d / dt > (ham != null ? Math.max(25, ham * 3 + 10) : 70)) {
+      L.length = 0;
+      H.git = false;
+      H.cap = null;
+      H.adayS = 0;
+    }
+  } /* konum sıçraması (cihaz hız vermiyorsa 250 km/sa üstü): baştan */
+  if (!(L.length && L[L.length - 1].t === t && L[L.length - 1].ll[0] === ll[0] && L[L.length - 1].ll[1] === ll[1])) L.push({ t, ll, acc });
+  while (L.length > 40 || (L.length > 1 && t - L[0].t > 20000)) L.shift();
+  if (!H.cap) H.cap = hizCapa(ll, acc);
+  else if (!H.git && H.cap.acc >= 40 && acc <= 0.4 * H.cap.acc) {
+    H.cap = hizCapa(ll, acc);
+    H.adayS = 0;
+  } /* konum belirginleşti (ilk kaba konumdan sonra GPS kilitlendi): durulan yer bu net konumdan yeniden başlar */
+  const geri = ms => {
+    for (let i = L.length - 2; i >= 0; i--) if (t - L[i].t >= ms) return i;
+    return -1;
+  };
+  let hiz = 0;
+  if (!H.git) {
+    /* duruyor: kalkış kanıtı = (a) son 7–20 sn'de belirgin, tek yöne ilerleme  (b) durulan yerden, orada gözlenen oynamanın çok ötesine uzaklaşma  (c) uzaklığın hâlâ artması; üçü birden, art arda üç konumda */
+    const C = H.cap,
+      yolda = !!H.gitT && t - H.gitT < 90000 && acc <= 15,
+      ogr = C.n >= 60;
+    let kanit = false;
+    const esikP = r =>
+      ogr
+        ? Math.max(8, Math.min((yolda ? 0.8 : 1) * (acc + r.acc), 2 * C.sac + 6))
+        : Math.max(yolda ? 8 : 12, (yolda ? 0.8 : 1) * (acc + r.acc));
+    /* 0: belirgin, tek yöne ilerleme var · 1: yer değiştirme yok · 2: cihaz "duruyorum" diyor · 3: bildirilen hız yer değiştirmeyle tutarsız · 4: yer değiştirme var ve tutarlı, yalnız adımlar gürültülü */
+    const dene = i => {
+      if (i < 0) return 9;
+      const r = L[i],
+        dt = (t - r.t) / 1000,
+        D = hav(r.ll, ll),
+        vn = D / dt,
+        hz = ham != null ? ham : vn;
+      if (D < esikP(r)) return 1;
+      if (hz < 0.7) return 2;
+      if (vn < 0.4 * Math.min(hz, 60)) return 3;
+      return hizIlerleme(L, i, ll) >= 0.65 ? 0 : 4;
+    };
+    const k1 = dene(geri(7000) >= 0 ? geri(7000) : geri(2500)),
+      k2 = L.length > 2 && t - L[0].t >= 12000 ? dene(0) : 9;
+    const pencere = k1 === 0 || k2 === 0;
+    const Dc = hav(C.ll, ll);
+    if (pencere) {
+      let R = yolda
+        ? Math.max(18, 1.5 * (C.acc + acc), 2.5 * C.sac + 6)
+        : ogr
+          ? Math.max(C.n >= 180 ? 40 : 25, 1.8 * C.sac + 8, 1.5 * (C.acc + acc))
+          : Math.max(45, 3 * (C.acc + acc), 3 * C.sac + 15);
+      /* intikal yokken (beklenen bir yolculuk yok) eşik iki katıdır; intikal takibinde güzergah yönünde olmayan uzaklaşma da iki kat eşik ister */
+      let siki = !!H.siki;
+      if (!siki && H.yonF && !yolda) {
+        try {
+          const y = H.yonF();
+          if (y != null) {
+            const k = Math.cos((C.ll[0] * Math.PI) / 180),
+              b = ((Math.atan2((ll[1] - C.ll[1]) * k, ll[0] - C.ll[0]) * 180) / Math.PI + 360) % 360;
+            if (Math.abs(((b - y + 540) % 360) - 180) > 35) siki = true;
+          }
+        } catch (_) {}
+      }
+      if (siki) R *= 2;
+      const i3 = geri(2500);
+      kanit = Dc >= R && (i3 < 0 || Dc > hav(C.ll, L[i3].ll) + 1);
+    }
+    H.adayS = kanit ? H.adayS + 1 : 0;
+    if (H.adayS >= (H.siki ? 4 : 3)) {
+      H.git = true;
+      H.durS = 0;
+      H.ilerYok = 0;
+      H.adayS = 0;
+    } else if (!pencere) {
+      /* yerinde oynama öğrenilir */
+      if (acc > 2 * C.acc + 20)
+        C.acc = Math.min(acc, C.acc + 1); /* alışılandan çok kaba konum: öğrenilmez (kalıcıysa belirsizlik yavaşça uyum sağlar) */
+      else {
+        const n = Math.min(C.n, 30);
+        C.ll = [(C.ll[0] * n + ll[0]) / (n + 1), (C.ll[1] * n + ll[1]) / (n + 1)];
+        C.acc = Math.max(5, (C.acc * n + acc) / (n + 1));
+        C.n++;
+        /* öğrenilen oynama bir konumda en çok SAC_ADIM m büyür: gerçekten giden ama konumu gürültülü araçta eşik araçla birlikte büyüyüp hızı hiç göstermemezlik etmesin */
+        C.sac = Math.max(C.sac * 0.9995, Math.min(hav(C.ll, ll), C.sac + SAC_ADIM));
+      }
+    }
+  }
+  if (H.git) {
+    /* gidiyor: konum ilerlemeyi sürdürüyor mu? sürdürmüyorsa (telefon hız uyduruyor / araç durdu) hız 0 */
+    const i4 = geri(3500) >= 0 ? geri(3500) : geri(1800),
+      i8 = geri(7000) >= 0 ? geri(7000) : geri(3000);
+    let hz = ham,
+      iler = true;
+    if (hz == null) {
+      if (i8 >= 0) {
+        const r = L[i8],
+          dt = (t - r.t) / 1000,
+          D = hav(r.ll, ll);
+        hz = D / dt;
+        iler = D >= Math.max(8, 0.8 * (acc + r.acc)) && hizIlerleme(L, i8, ll) >= 0.65;
+      } else hz = 0;
+    } else {
+      if (i4 >= 0) {
+        const r = L[i4],
+          dt = (t - r.t) / 1000,
+          D = hav(r.ll, ll);
+        iler = D >= Math.max(4, 0.4 * Math.min(hz, 60) * dt, 0.5 * acc);
+      }
+      if (iler && hz < 3 && i8 >= 0) {
+        const r = L[i8],
+          dt = (t - r.t) / 1000,
+          D = hav(r.ll, ll);
+        iler = D >= Math.max(6, 0.5 * hz * dt, 0.8 * acc);
+      }
+    }
+    if (hz < 0.5) {
+      hiz = 0;
+      if (++H.durS >= 2) {
+        H.git = false;
+        H.cap = hizCapa(ll, acc);
+      }
+    } else if (!iler) {
+      hiz = 0;
+      H.durS = 0;
+      if (++H.ilerYok >= 3) {
+        H.git = false;
+        H.cap = hizCapa(ll, acc);
+      }
+    } else {
+      hiz = Math.min(hz, 90);
+      H.durS = 0;
+      H.ilerYok = 0;
+      H.gitT = t;
+    }
+  }
+  H.hiz = hiz;
+  return cik(hiz);
+}
+/* Tek seferlik konum (getCurrentPosition) da aynı doğrulamadan geçer; durum yoksa (ilk konum) hız 0'dır */
+function hizTek(H, p) {
+  try {
+    return hizDogrula(H || hizDurum(1), p);
+  } catch (_) {
+    try {
+      return {
+        coords: Object.assign(
+          {},
+          {
+            latitude: p.coords.latitude,
+            longitude: p.coords.longitude,
+            accuracy: p.coords.accuracy,
+            altitude: p.coords.altitude,
+            altitudeAccuracy: p.coords.altitudeAccuracy,
+            heading: null,
+            speed: 0
+          }
+        ),
+        timestamp: p.timestamp
+      };
+    } catch (__) {
+      return p;
+    }
+  }
+}
+/* Seyrek konum kaynağı (arka plan izleyici: 15 sn – birkaç dk aralıklı): bildirilen hız, ancak bir önceki konuma göre gerçekten yol alındıysa kabul edilir */
+function hizSeyrek(S, ll, t, acc, ham) {
+  acc = acc > 0 ? acc : 30;
+  const o = S.o;
+  if (o && t === o.t) return S.v || 0;
+  if (o && t < o.t) return 0;
+  S.o = { ll: ll.slice(), t, acc };
+  let v = 0;
+  if (ham > 0.7 && o && t - o.t <= 10 * 60000) {
+    const dt = (t - o.t) / 1000,
+      D = hav(o.ll, ll);
+    if (D >= Math.max(40, 1.5 * (acc + o.acc)) && D / dt >= 0.4 * Math.min(ham, 60)) v = Math.min(ham, 90);
+  }
+  return (S.v = v);
+}
+/* Konum izleme: her konum önce hız doğrulamadan geçer. siki: intikal yokken (beklenen yolculuk yok) eşikler iki kat; yonF: intikal takibinde güzergahın yönü;
+   H0: verilirse o doğrulama durumu sürdürülür (GPS yeniden başlatılınca hız sıfırdan doğrulanmasın) */
+function konumIzle(tamam, hata, sec, siki, yonF, H0) {
+  const H = H0 || hizDurum(siki, yonF);
+  return navigator.geolocation.watchPosition(
+    p => {
+      let q = p;
+      try {
+        q = hizDogrula(H, p);
+      } catch (_) {}
+      tamam(q);
+    },
+    hata,
+    sec
+  );
+}
+const rotaYonF = () => {
+  try {
+    return R.length > 1 ? rotaYonu(prog) : null;
+  } catch (_) {
+    return null;
+  }
+};
+let HZT = null; /* intikal takibinin hız doğrulama durumu */
+const IZH = {}; /* arka plan izleyicinin (seyrek kaynak) hız doğrulama durumu */
+
+const km = m => (m >= 10000 ? Math.round(m / 1000) + ' km' : (m / 1000).toFixed(1) + ' km');
+const hm = t => {
+  const d = new Date(t);
+  return String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0');
+};
+const AY = ['OCA', 'ŞUB', 'MAR', 'NİS', 'MAY', 'HAZ', 'TEM', 'AĞU', 'EYL', 'EKİ', 'KAS', 'ARA'];
+const dtg = t => {
+  const d = new Date(t),
+    p = n => String(n).padStart(2, '0');
+  return p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + ' C ' + AY[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2);
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// Kısa bildirim: ekranın üstünde metnin uzunluğuna göre 2,6–7 sn görünür; yenisi eskisinin yerini alır.
+function toast(t) {
+  const e = $('toast');
+  if (!e) return;
+  e.textContent = t;
+  e.classList.add('acik');
+  clearTimeout(e._t);
+  e._t = setTimeout(
+    () => {
+      e.classList.remove('acik');
+      e.textContent = '';
+    },
+    Math.min(7000, Math.max(2600, String(t).length * 55))
+  );
+}
+// Açık bir komutla (ör. sesli komut) başlatılan iş için onay sorusunu atlar: await onaysiz(() => isiYap())
+let onayAtla = 0;
+async function onaysiz(fn) {
+  onayAtla++;
+  try {
+    return await fn();
+  } finally {
+    onayAtla--;
+  }
+}
+// Onay kutusu: onay('Soru', 'Açıklama', secenek) → Promise<boolean>. Üst üste gelen sorular sıraya girer ve tek tek sorulur;
+// kutu yalnız "Evet" ya da "Vazgeç" ile kapanır (geri tuşu, perde ve Esc kapatmaz: data-kalici).
+// secenek (isteğe bağlı): { evet: 'Sil', hayir: 'Vazgeç', tehlike: true } → geri alınamayan işlerde kırmızı, adı konmuş düğme
+const ONAY = { sira: [], acik: null, odak: null };
+function onay(t, p, secenek) {
+  if (onayAtla > 0) return Promise.resolve(true);
+  return new Promise(res => {
+    ONAY.sira.push({ t, p: p || '', s: secenek || {}, res });
+    if (!ONAY.acik) onaySor();
+  });
+}
+// Sıradaki soruyu kutuya yazar ve kutuyu açar (sıra boşsa kutuyu kapatır)
+const onaySor = () => {
+  const s = ONAY.sira.shift() || null,
+    ov = $('ovOnay');
+  ONAY.acik = s;
+  if (!s) {
+    pencereKapat(ov);
+    try {
+      // yazı alanına geri odaklanmaz: telefonda klavye kendiliğinden açılmasın
+      const o = ONAY.odak;
+      if (o && o.isConnected && !o.matches('input,textarea,select')) o.focus({ preventScroll: true });
+    } catch (_) {}
+    ONAY.odak = null;
+    return;
+  }
+  if (!pencereAcikMi(ov)) ONAY.odak = document.activeElement;
+  $('onT').textContent = s.t;
+  $('onP').textContent = s.p;
+  $('onP').parentNode.hidden = !s.p;
+  const e = $('onE');
+  e.textContent = s.s.evet || 'Evet';
+  e.classList.toggle('tehlike', !!s.s.tehlike);
+  e.classList.toggle('ana', !s.s.tehlike);
+  $('onH').textContent = s.s.hayir || 'Vazgeç';
+  pencereAc(ov);
+  try {
+    ov.querySelector('.sheet').focus({ preventScroll: true });
+  } catch (_) {}
+};
+// Kutudaki düğmelere bir kez bağlanır: yanıtı bekleyene iletir, sıradaki soruya geçer
+const onayYanit = sonuc => {
+  const s = ONAY.acik;
+  if (!s) return;
+  onaySor();
+  s.res(sonuc);
+};
+$('onE').addEventListener('click', () => onayYanit(true));
+$('onH').addEventListener('click', () => onayYanit(false));
+const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const dec = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/\s+/g, '').replace(/^.*#k=/, '')))));

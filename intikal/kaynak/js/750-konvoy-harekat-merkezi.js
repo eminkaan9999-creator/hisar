@@ -1,0 +1,429 @@
+// ===== Harekât merkezi: komutan için tam ekran pano (sayılar, harita, araç listesi, olay akışı) ve yatay çevirince öneri =====
+// Pencere #hxOv (tam). Güncelleme yalnız pencere açıkken 3 sn'de bir (pencere:acildi'da başlar, pencere:kapandi'da durur).
+// Açıkken gövdede hxAcik sınıfı durur (sürüm/açılış denetimi okur).
+
+const HM = { map: null, ly: null, mk: new Map(), iv: null, rota: null, wk: false, S: [], secili: '', elle: false, bt: 0 };
+const HM_TON = { yolda: 'olumlu', var: 'bilgi', mola: 'uyari', ariza: 'tehlike', kopuk: 'tehlike', dur: '' };
+// Panodaki araç satırları (konvoy durumu alanının hesaplarıyla: ana araç + katılan araçlar)
+function hxAraclar() {
+  const S = [];
+  try {
+    const a = kdAna();
+    if (a) S.push(kdAnaSatir(a));
+  } catch (_) {}
+  try {
+    (AR.L || []).forEach(o => {
+      try {
+        S.push(kdSatir(o));
+      } catch (_) {}
+    });
+  } catch (_) {}
+  return S;
+}
+// Olay akışı: geçilen noktalar, varış, molalar ve bildirimler (en yeni 18 olay)
+function hxOlaylar() {
+  const O = [];
+  try {
+    EV.forEach(e => {
+      if (!isFinite(e.k) || e.k < 0 || e.k >= WPD.length) return;
+      if (e.t === 'gec') O.push({ ts: e.ts, ik: 'onay', ton: 'olumlu', tx: kod(e.k) + ' ' + ad(e.k) + ' geçildi', c: 'g' });
+      else if (e.t === 'var') O.push({ ts: e.ts, ik: 'damali-bayrak', ton: 'olumlu', tx: ad(e.k) + ' – varıldı', c: 'g' });
+      else if (e.t === 'mx') O.push({ ts: e.ts, ik: 'kahve', ton: 'uyari', tx: 'Mola · ' + molaYerKisa(e), c: 'm' });
+    });
+  } catch (_) {}
+  try {
+    IT.slice(-40).forEach(it => {
+      if (it && it.txt && it.ts && !O.some(o => Math.abs(o.ts - it.ts) < 60000 && o.c === 'm'))
+        O.push({ ts: it.ts, ik: 'zil', ton: 'bilgi', tx: String(it.txt).replace(/\s+/g, ' ').slice(0, 110), c: 'b' });
+    });
+  } catch (_) {}
+  O.sort((a, b) => b.ts - a.ts);
+  return O.slice(0, 18);
+}
+// Harekât merkezini açar (pencere ilk açılışta kurulur)
+function hxAc() {
+  try {
+    cekmeceKapat();
+  } catch (_) {}
+  const ov = formPencereKur({
+    id: 'hxOv',
+    tur: 'tam',
+    baslik: 'Harekât merkezi',
+    dinle: {
+      click: hxTik,
+      'pencere:acildi': hxAcildi,
+      'pencere:kapandi': hxKapat
+    }
+  });
+  if (!$('hxMap')) {
+    const h = ov.querySelector('.p-baslik');
+    h._yz = undefined;
+    h.innerHTML = 'Harekât merkezi<small id="hxTarih"></small>';
+    ov.querySelector('.p-kapat').insertAdjacentHTML('beforebegin', '<div class="p-ek"><b class="hm-saat sayi" id="hxSaat">--:--</b></div>');
+    pencereKur('hxOv', {
+      govde:
+        '<div class="hm-izgara"><div class="gostergeler hm-sayilar">' +
+        '<div class="gosterge kucuk"><span class="gosterge-ad">Araç</span><span class="gosterge-sayi" id="hxA">–</span></div>' +
+        '<div class="gosterge kucuk"><span class="gosterge-ad">Ort. hız</span><span class="gosterge-sayi"><span id="hxH">–</span><small>km/sa</small></span></div>' +
+        '<div class="gosterge kucuk"><span class="gosterge-ad">Kalan</span><span class="gosterge-sayi"><span id="hxK">–</span><small>km</small></span></div>' +
+        '<div class="gosterge kucuk"><span class="gosterge-ad">Varış</span><span class="gosterge-sayi" id="hxV">–</span></div>' +
+        '</div><div class="harita-kap hm-harita"><div class="harita" id="hxMap" role="region" aria-label="Konvoy haritası"></div>' +
+        '<div class="harita-ust-sol"><div class="serit"><i class="nokta olumlu canli"></i>Canlı</div><div class="serit uyari" id="hxRotaYok" hidden>' +
+        ik('rota') +
+        'Güzergah yüklenmedi</div></div><div class="harita-ust-sag"><button type="button" class="yuzen" data-is="sigdir" aria-label="Haritayı sığdır">' +
+        ik('sigdir') +
+        '</button></div></div>' +
+        '<section class="hm-araclar" aria-labelledby="hxListeB"><h3 class="bolum-bas" id="hxListeB">Araçlar</h3><div id="hxListe"></div></section>' +
+        '<section class="hm-olaylar" aria-labelledby="hxAkisB"><h3 class="bolum-bas" id="hxAkisB">Olay akışı</h3><div id="hxAkis"></div></section></div>'
+    });
+  }
+  pencereAc(ov);
+}
+// Açılınca: harita (ilk kez) kurulur, güzergah çizilir, 3 sn'lik güncelleme başlar, ekran açık tutulur, tam ekrana geçilir
+function hxAcildi() {
+  document.body.classList.add('hxAcik');
+  if (!HM.map) {
+    HM.map = L.map('hxMap', { zoomControl: false, attributionControl: false, zoomSnap: 0.5 });
+    /* güvenli modda dış harita yok (001): koyu zemin üzerinde güzergâh ve araçlar */
+    if (!GUV) {
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        maxNativeZoom: 16
+      }).addTo(HM.map);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        maxNativeZoom: 16
+      }).addTo(HM.map);
+    }
+    HM.ly = L.layerGroup().addTo(HM.map);
+    HM.map.on('zoomend', hxEtiketDuzen);
+    HM.map.on('dragstart', () => (HM.elle = true));
+  }
+  HM.rota = null;
+  HM.ly.clearLayers();
+  HM.mk.clear();
+  try {
+    if (R.length > 1) {
+      const rn = L.svg();
+      L.polyline(R, { className: 'hm-rota-golge', weight: 9, renderer: rn, interactive: false }).addTo(HM.ly);
+      HM.rota = L.polyline(R, { className: 'hm-rota', weight: 3, renderer: rn, interactive: false }).addTo(HM.ly);
+      let sira = -1;
+      try {
+        sira = nextIdx();
+      } catch (_) {}
+      const orta = HM.rota.getBounds().getCenter().lng;
+      for (let k = 0; k < WPD.length; k++) {
+        const g = gecilen.has(k),
+          son = k === last(),
+          etiketli = k === 0 || son || k === sira,
+          p = pointAt(WPD[k]);
+        const h =
+          '<div class="isaret' +
+          (g ? ' gec' : son ? ' varis' : k === sira ? ' siradaki' : '') +
+          (p[1] > orta ? ' sol' : '') +
+          '"><i></i>' +
+          (etiketli
+            ? '<span class="isaret-ad" data-onem="' +
+              (k === sira ? 0 : son ? 1 : 2) +
+              '"><em>' +
+              esc(son ? 'VARIŞ' : kod(k)) +
+              '</em>' +
+              esc(ad(k)) +
+              '</span>'
+            : '') +
+          '</div>';
+        L.marker(p, { icon: L.divIcon({ className: '', iconSize: [0, 0], html: h }), keyboard: false })
+          .bindTooltip(esc(kod(k) + ' ' + ad(k)), { direction: 'top', className: 'hm-ipucu', offset: [0, -8] })
+          .addTo(HM.ly);
+      }
+    }
+  } catch (_) {}
+  gizle($('hxRotaYok'), !!HM.rota);
+  HM.secili = '';
+  HM.elle = false;
+  hxGuncelle();
+  hxSigdir();
+  hxEtiketDuzen();
+  addEventListener('resize', hxBoyut);
+  [60, 450].forEach(t =>
+    setTimeout(() => {
+      try {
+        HM.map.invalidateSize();
+        hxSigdir();
+        hxEtiketDuzen();
+      } catch (_) {}
+    }, t)
+  );
+  // yazı tipi geç yüklenirse durak adlarının genişliği değişir: çakışma yeniden denetlenir
+  if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(hxEtiketDuzen);
+  clearInterval(HM.iv);
+  HM.iv = setInterval(() => {
+    if (!document.hidden) hxGuncelle();
+  }, 3000);
+  try {
+    if (navigator.wakeLock && (!wake || wake.released))
+      navigator.wakeLock
+        .request('screen')
+        .then(w => {
+          wake = w;
+          HM.wk = true;
+        })
+        .catch(() => {});
+  } catch (_) {}
+  try {
+    const r = document.documentElement,
+      tam = r.requestFullscreen || r.webkitRequestFullscreen;
+    if (tam && !document.fullscreenElement) {
+      const s = tam.call(r);
+      if (s && s.catch) s.catch(() => {});
+    }
+  } catch (_) {}
+}
+// Durak adları üst üste binerse önemi düşük olanı gizler (önce sıradaki durak, sonra varış, sonra çıkış)
+function hxEtiketDuzen() {
+  if (!HM.map) return;
+  const dolu = [];
+  [...HM.map.getContainer().querySelectorAll('.isaret-ad[data-onem]')]
+    .sort((a, b) => a.dataset.onem - b.dataset.onem)
+    .forEach(el => {
+      const r = el.getBoundingClientRect(),
+        cak = dolu.some(d => r.left < d.right && r.right > d.left && r.top < d.bottom && r.bottom > d.top);
+      sinifYaz(el, 'hm-gizli', cak);
+      if (!cak) dolu.push(r);
+    });
+}
+// Ekran dönünce harita yeni boyuta uyar: araç seçiliyse o araç, elle kaydırılmadıysa bütün güzergah gösterilir
+function hxBoyut() {
+  clearTimeout(HM.bt);
+  HM.bt = setTimeout(() => {
+    if (!HM.map || !pencereAcikMi('hxOv')) return;
+    HM.map.invalidateSize();
+    const r = HM.secili && HM.S.find(x => x.o.ll && hxKimlik(x.o) === HM.secili);
+    if (r) HM.map.setView(r.o.ll, HM.map.getZoom());
+    else if (!HM.elle) hxSigdir();
+  }, 250);
+}
+// Araç listesindeki satırla haritadaki işaretin ortak anahtarı
+function hxKimlik(o) {
+  return o.ana ? 'ana' : o.c || o.plaka;
+}
+// Haritadaki araç etiketi için uzun plakayı kısaltır (tam hâli araç listesinde)
+function hxKisa(t) {
+  return t.length > 16 ? t.slice(0, 15).trimEnd() + '…' : t;
+}
+// Haritayı güzergaha (yoksa araçlara, o da yoksa Türkiye'ye) sığdırır
+function hxSigdir() {
+  if (!HM.map) return;
+  if (HM.rota) return HM.map.fitBounds(HM.rota.getBounds(), { padding: [40, 40] });
+  const P = HM.S.filter(r => r.o && r.o.ll).map(r => r.o.ll);
+  if (P.length > 1) HM.map.fitBounds(P, { padding: [40, 40], maxZoom: 14 });
+  else if (P.length) HM.map.setView(P[0], 13);
+  else HM.map.setView([39, 35], 6);
+}
+// Kapanınca: güncelleme durur, tam ekrandan çıkılır, takip için gerekmiyorsa ekran kilidi bırakılır
+function hxKapat() {
+  document.body.classList.remove('hxAcik');
+  clearInterval(HM.iv);
+  HM.iv = null;
+  removeEventListener('resize', hxBoyut);
+  clearTimeout(HM.bt);
+  try {
+    if (document.fullscreenElement) {
+      const s = document.exitFullscreen();
+      if (s && s.catch) s.catch(() => {});
+    }
+  } catch (_) {}
+  const lazim = watchId != null || (typeof CK !== 'undefined' && CK.w != null) || (typeof AR !== 'undefined' && AR.w != null);
+  if (HM.wk && !lazim) {
+    try {
+      wake && wake.release();
+    } catch (_) {}
+    wake = null;
+  }
+  HM.wk = false;
+}
+// Panodaki dokunmalar: araç satırı haritayı o araca götürür, sığdır düğmesi bütün güzergahı gösterir
+function hxTik(e) {
+  const b = e.target.closest('[data-is]');
+  if (!b) return;
+  if (b.dataset.is === 'sigdir') {
+    HM.secili = '';
+    HM.elle = false;
+    hxSigdir();
+    return hxGuncelle();
+  }
+  if (b.dataset.is !== 'git') return;
+  const r = HM.S[+b.dataset.no];
+  if (!r || !r.o.ll || !HM.map) return;
+  HM.secili = hxKimlik(r.o);
+  HM.map.flyTo(r.o.ll, Math.max(HM.map.getZoom(), 13), { duration: 0.8 });
+  hxGuncelle();
+}
+// Saati, sayıları, araç listesini, harita işaretlerini ve olay akışını günceller (DOM'a yalnız değişen yazılır)
+function hxGuncelle() {
+  if (!pencereAcikMi('hxOv')) return;
+  const S = hxAraclar(),
+    n = new Date();
+  HM.S = S;
+  yaz($('hxSaat'), n.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+  yaz($('hxTarih'), n.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }));
+  yaz($('hxA'), String(S.length));
+  let oh = null;
+  try {
+    oh = intikalOzet().oh || null;
+  } catch (_) {}
+  if (!oh) {
+    const Y = S.filter(r => !r.kopuk && r.o.sp > 1.5);
+    if (Y.length) oh = Y.reduce((a, r) => a + r.o.sp * 3.6, 0) / Y.length;
+  }
+  yaz($('hxH'), oh != null && isFinite(oh) ? String(Math.round(oh)) : '–');
+  gizle($('hxH').nextElementSibling, !(oh != null && isFinite(oh)));
+  let kal = null,
+    va = null;
+  try {
+    if (R.length) {
+      kal = Math.max(0, CUM[CUM.length - 1] - prog) / 1000;
+      const e = eta(last());
+      if (e && isFinite(e) && kal > 0.3) va = e;
+    }
+  } catch (_) {}
+  yaz($('hxK'), kal == null || !isFinite(kal) ? '–' : kal >= 100 ? String(Math.round(kal)) : kal.toFixed(1).replace('.', ','));
+  gizle($('hxK').nextElementSibling, kal == null || !isFinite(kal));
+  yaz($('hxV'), kal != null && kal <= 0.3 ? 'Varıldı' : va ? hm(va) : '–');
+  htmlYaz(
+    $('hxListe'),
+    S.length
+      ? '<div class="liste' +
+          (S.length > 30 ? ' uzun' : '') +
+          '">' +
+          S.map((r, i) => {
+            const o = r.o,
+              ton = HM_TON[r.d[0]] || '',
+              hz = r.kopuk ? '–' : o.sp > 0.7 ? Math.round(o.sp * 3.6) : 0,
+              id = hxKimlik(o);
+            return (
+              '<button type="button" class="satir' +
+              (HM.secili && HM.secili === id ? ' secili' : '') +
+              '" data-is="git" data-no="' +
+              i +
+              '"' +
+              (o.ll ? '' : ' disabled') +
+              '><span class="satir-ik' +
+              (o.ana ? ' komuta' : ton ? ' ' + ton : '') +
+              '">' +
+              ik(o.ana ? 'otobus' : o.tur === 'kisi' ? 'yaya' : 'kamyon') +
+              '</span><span class="satir-govde"><span class="satir-ad kes">' +
+              esc(o.plaka || 'Araç') +
+              '</span><span class="satir-alt">' +
+              esc([r.sir, o.ben ? 'şimdi' : kdOnce(o.t)].filter(Boolean).join(' · ')) +
+              '</span></span><span class="satir-yan"><span class="sayi">' +
+              hz +
+              ' km/sa</span><span class="etiket' +
+              (ton ? ' ' + ton : '') +
+              '">' +
+              esc(r.d[1]) +
+              '</span></span></button>'
+            );
+          }).join('') +
+          '</div>'
+      : formBosHTML('kamyon', 'Konum gönderen araç yok', 'Araçlar konvoya katılıp konum gönderdikçe burada görünür.')
+  );
+  if (HM.map && HM.map._loaded) {
+    const gor = new Set();
+    S.forEach(r => {
+      const o = r.o;
+      if (!o.ll) return;
+      const id = hxKimlik(o);
+      gor.add(id);
+      const h =
+        '<div class="arac-isaret hm-arac' +
+        (o.ana ? ' komuta' : '') +
+        (r.kopuk ? ' eski' : r.d[0] === 'ariza' ? ' alarm' : '') +
+        (HM.secili === id ? ' secili' : '') +
+        '"><i>' +
+        ik(o.ana ? 'otobus' : o.tur === 'kisi' ? 'yaya' : 'kamyon') +
+        '</i><b class="arac-plaka">' +
+        esc(hxKisa(o.plaka || 'Araç')) +
+        (r.kopuk ? '' : ' · ' + (o.sp > 0.7 ? Math.round(o.sp * 3.6) : 0)) +
+        '</b></div>';
+      let m = HM.mk.get(id);
+      if (!m) {
+        m = L.marker(o.ll, {
+          icon: L.divIcon({ className: '', iconSize: [0, 0], html: h }),
+          zIndexOffset: o.ana ? 1000 : 0,
+          keyboard: false
+        });
+        m._h = h;
+        HM.mk.set(id, m);
+        m.addTo(HM.ly);
+      } else {
+        m.setLatLng(o.ll);
+        if (m._h !== h) {
+          m.setIcon(L.divIcon({ className: '', iconSize: [0, 0], html: h }));
+          m._h = h;
+        }
+      }
+    });
+    for (const [id, m] of HM.mk)
+      if (!gor.has(id)) {
+        HM.ly.removeLayer(m);
+        HM.mk.delete(id);
+      }
+  }
+  const O = hxOlaylar();
+  htmlYaz(
+    $('hxAkis'),
+    O.length
+      ? '<div class="liste">' +
+          O.map(
+            o =>
+              '<div class="satir sikisik"><span class="satir-ik ' +
+              o.ton +
+              '">' +
+              ik(o.ik) +
+              '</span><span class="satir-govde"><span class="satir-ad">' +
+              esc(o.tx) +
+              '</span></span><span class="satir-deger sayi">' +
+              hm(o.ts) +
+              '</span></div>'
+          ).join('') +
+          '</div>'
+      : formBosHTML('gecmis', 'Henüz olay yok', 'İntikal başladığında geçişler ve bildirimler burada görünür.')
+  );
+}
+// Telefon yatay çevrilince (intikal sürüyorsa, 5 dk'da bir) harekât merkezini önerir; öneri 7 sn sonra kaybolur
+(() => {
+  let son = 0,
+    sure = 0;
+  const mq = matchMedia('(orientation: landscape) and (max-height: 600px)');
+  const bak = () => {
+    if (!mq.matches || document.body.classList.contains('hxAcik')) return;
+    const aktif = watchId != null || CS.izle || (AR.L && AR.L.length);
+    if (!aktif || Date.now() - son < 5 * 60000) return;
+    son = Date.now();
+    let p = $('hxOner');
+    if (!p) {
+      p = document.createElement('button');
+      p.type = 'button';
+      p.id = 'hxOner';
+      p.className = 'yuzen hm-oner';
+      p.hidden = true;
+      p.innerHTML = ik('ekran') + 'Harekât merkezi';
+      p.onclick = () => {
+        gizle(p, true);
+        hxAc();
+      };
+      document.body.append(p);
+    }
+    gizle(p, false);
+    clearTimeout(sure);
+    sure = setTimeout(() => gizle(p, true), 7000);
+  };
+  try {
+    mq.addEventListener('change', bak);
+  } catch (_) {
+    try {
+      mq.addListener(bak);
+    } catch (__) {}
+  }
+})();

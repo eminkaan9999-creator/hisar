@@ -1,0 +1,24 @@
+{
+  "kaldirilan": {
+    "arcTip": "v220'de hiç gösterilmeyen (hidden) ve hiçbir betiğin okumadığı tek seçenekli 'Otobüs' kutusu; araç tipi #arcTipAra aramalı seçicisinden okunur. Ölü öğe kaldırıldı."
+  },
+  "degisen": {
+    "arcKapat": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); pencerenin kapat düğmesi (.p-kapat, data-kapat), kimlik ve görevi aynı",
+    "arcKaydet": "type=\"button\" eklendi (ORTAK); kimlik ve görevi aynı (araç bilgisini kaydeder, katılmadıysa konvoya katar)",
+    "arcPl": "type=\"text\" açıkça yazıldı; plaka alanı, kimlik ve görevi aynı",
+    "arcTipAra": "type=\"text\" açıkça yazıldı; araç tipi aramalı seçicisi (role=combobox), kimlik ve görevi aynı",
+    "arcVaris": "type=\"text\" açıkça yazıldı; yalnız 'Kışladan bağımsız görev' seçilince görünür, kimlik ve görevi aynı",
+    "arcKom": "type=\"text\" açıkça yazıldı; kimlik ve görevi aynı",
+    "hzAd": "type=\"text\" açıkça yazıldı; kimlik ve görevi aynı",
+    "hzPl": "type=\"text\" açıkça yazıldı; kimlik ve görevi aynı",
+    "hzNereye": "type=\"search\": varış / ara durak arama kutusu (klavyede 'Ara' tuşu); kimlik ve görevi aynı",
+    "hzNrAd": "b → span.satir-ad: çıkış yerinin adı güzergâh listesinin satırında; metin ('Bulunduğum yer' → yer adı) aynı",
+    "hzNrAlt": "small → span.satir-alt: çıkışın ayrıntısı (koordinat, doğruluk) satırın alt yazısı; metin aynı",
+    "hzUy": "p → div: bildiri kutusu (.bildiri) taşır; uyarı ve hata iletileri burada",
+    "hzOkAlt": "p → div: 'Konvoy başladı' penceresinde konvoy adı (başlık) ve açıklama",
+    "hzBasla": "type=\"button\" eklendi (ORTAK); 'Oluştur ve başlat', kimlik ve görevi aynı",
+    "hzPaylasIzle": "type=\"button\" eklendi (ORTAK); kimlik ve görevi aynı",
+    "hzPaylasArac": "type=\"button\" eklendi (ORTAK); kimlik ve görevi aynı",
+    "hzKapat2": "type=\"button\" eklendi (ORTAK); 'Haritaya dön' (data-kapat), kimlik ve görevi aynı"
+  }
+}

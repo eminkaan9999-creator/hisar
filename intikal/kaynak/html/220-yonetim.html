@@ -1,0 +1,40 @@
+<div class="ov" id="ovYon" data-tur="tam">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="yonBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="yonBaslik">Yönetim<small>Bu bölümü yalnız siz (kurucu) görürsünüz</small></h2>
+      <button type="button" class="p-kapat" id="yonKapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-sabit">
+      <div class="sekmeler" id="yonSek" role="tablist" aria-label="Yönetim bölümleri">
+        <button type="button" role="tab" class="on" data-k="gor" aria-selected="true" aria-controls="yonGor">Görünürlük</button>
+        <button type="button" role="tab" data-k="birlik" aria-selected="false" aria-controls="yonBirlikB">Birlik yapısı</button>
+        <button type="button" role="tab" data-k="onay" aria-selected="false" aria-controls="yonOnayB">Onay yetkisi</button>
+      </div>
+    </div>
+    <div class="p-govde">
+      <section class="yigin" id="yonGor" role="tabpanel" aria-label="Görünürlük">
+        <p class="aciklama">Menüdeki her bölümü kimin göreceğini seçin. <b>Yalnız ben</b> seçilen bölüm diğer hesaplarda görünmez.</p>
+        <div class="liste" id="yonListe"></div>
+      </section>
+      <section class="yigin" id="yonBirlikB" role="tabpanel" aria-label="Birlik yapısı" hidden>
+        <p class="aciklama">Personel başvururken bölüğünü ve takımını bu listeden seçer.</p>
+        <div class="alan">
+          <label class="alan-ad" for="yonTabur">Tabur adı</label>
+          <input class="girdi" id="yonTabur" autocomplete="off" autocapitalize="words" enterkeyhint="next" placeholder="Örn. 1'inci Tank Taburu">
+        </div>
+        <div class="yigin" id="yonBolukler"></div>
+        <button type="button" class="dugme" data-is="bolukEkle"><svg class="ik" aria-hidden="true"><use href="#i-arti"/></svg>Bölük ekle</button>
+        <p class="hsp-durum" id="yonBirlikDur" role="status" aria-live="polite"></p>
+      </section>
+      <section class="yigin" id="yonOnayB" role="tabpanel" aria-label="Onay yetkisi" hidden>
+        <p class="aciklama"><b>Tabur komutanı</b> tüm taburun, <b>bölük komutanı ve bölük astsubayı</b> kendi bölüğünün, <b>takım komutanı</b> kendi takımının başvurularını onaylar. Bu görevlerle başvuranlar onaylanınca kendiliğinden yönetici olur. Kimse kendi seviyesindeki ya da üstündeki birini onaylayamaz.</p>
+        <p class="aciklama">Hesaplar listesinde güvendiğiniz subay ve astsubaylara <b>Onay yetkisi ver</b> deyin. Onay yetkilileri yeni başvuruları onaylayıp reddedebilir; hesap silme yalnız sizdedir.</p>
+      </section>
+    </div>
+    <footer class="p-alt">
+      <button type="button" class="dugme ana" id="yonKaydet">Kaydet</button>
+      <button type="button" class="dugme ana" id="yonBirlikK" hidden>Birlik yapısını kaydet</button>
+      <button type="button" class="dugme" id="yonHesaplar" hidden>Hesaplar ve başvuruları aç</button>
+    </footer>
+  </div>
+</div>

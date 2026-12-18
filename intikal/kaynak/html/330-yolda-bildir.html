@@ -1,0 +1,46 @@
+<div class="ov" id="ovBildir" data-tur="alt">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bdBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="bdBaslik">Yolda bildir<small id="bdSecilen">Durumu seçin, sonra Bildir’e dokunun</small></h2>
+      <button type="button" class="p-kapat" id="bdKapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-govde">
+      <div class="bildiri uyari bildir-bekleyen" id="bdBekleyen" role="status" hidden><svg class="ik" aria-hidden="true"><use href="#i-wifi-yok"/></svg><div><b id="bdBekSayi"></b> Bağlantı gelince kendiliğinden gönderilir.<div class="ub-3"><button type="button" class="dugme kucuk" data-is="kuyruk"><svg class="ik" aria-hidden="true"><use href="#i-yenile"/></svg>Şimdi dene</button></div></div></div>
+      <div class="bos-durum" id="bdHesap" hidden><svg class="ik" aria-hidden="true"><use href="#i-kullanici"/></svg><b>Önce giriş yapın</b><span>Bildirim konvoya hesabınızdaki adla gider.</span><button type="button" class="dugme ana" data-is="giris">Giriş yap</button></div>
+      <div id="bdIzgara">
+        <h3 class="bolum-bas">Acil durum</h3>
+        <div class="liste" role="group" aria-label="Acil durum">
+          <button type="button" class="satir sikisik" data-no="10" aria-pressed="false"><span class="satir-ik tehlike"><svg class="ik" aria-hidden="true"><use href="#i-siren"/></svg></span><span class="satir-govde"><span class="satir-ad">Kaza var</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="4" aria-pressed="false"><span class="satir-ik tehlike"><svg class="ik" aria-hidden="true"><use href="#i-tamir"/></svg></span><span class="satir-govde"><span class="satir-ad">Araç arızası</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="5" aria-pressed="false"><span class="satir-ik tehlike"><svg class="ik" aria-hidden="true"><use href="#i-ambulans"/></svg></span><span class="satir-govde"><span class="satir-ad">Sağlık desteği gerekli</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="12" aria-pressed="false"><span class="satir-ik tehlike"><svg class="ik" aria-hidden="true"><use href="#i-yasak"/></svg></span><span class="satir-govde"><span class="satir-ad">Yol kapalı</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+        </div>
+        <h3 class="bolum-bas">Yol durumu</h3>
+        <div class="liste" role="group" aria-label="Yol durumu">
+          <button type="button" class="satir sikisik" data-no="9" aria-pressed="false"><span class="satir-ik uyari"><svg class="ik" aria-hidden="true"><use href="#i-trafik-isigi"/></svg></span><span class="satir-govde"><span class="satir-ad">Trafik yoğun</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="11" aria-pressed="false"><span class="satir-ik uyari"><svg class="ik" aria-hidden="true"><use href="#i-insaat"/></svg></span><span class="satir-govde"><span class="satir-ad">Yol çalışması</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="13" aria-pressed="false"><span class="satir-ik bilgi"><svg class="ik" aria-hidden="true"><use href="#i-kalkan"/></svg></span><span class="satir-govde"><span class="satir-ad">Jandarma/polis kontrolü</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="14" aria-pressed="false"><span class="satir-ik uyari"><svg class="ik" aria-hidden="true"><use href="#i-sis"/></svg></span><span class="satir-govde"><span class="satir-ad">Görüş kötü</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="15" aria-pressed="false"><span class="satir-ik uyari"><svg class="ik" aria-hidden="true"><use href="#i-kar"/></svg></span><span class="satir-govde"><span class="satir-ad">Yol buzlu</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="16" aria-pressed="false"><span class="satir-ik uyari"><svg class="ik" aria-hidden="true"><use href="#i-pati"/></svg></span><span class="satir-govde"><span class="satir-ad">Yolda hayvan</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+        </div>
+        <h3 class="bolum-bas">Konvoy durumu</h3>
+        <div class="liste" role="group" aria-label="Konvoy durumu">
+          <button type="button" class="satir sikisik" data-no="0" aria-pressed="false"><span class="satir-ik olumlu"><svg class="ik" aria-hidden="true"><use href="#i-konum-onay"/></svg></span><span class="satir-govde"><span class="satir-ad">Kontrol noktasına vardık</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="1" aria-pressed="false"><span class="satir-ik olumlu"><svg class="ik" aria-hidden="true"><use href="#i-kullanicilar"/></svg></span><span class="satir-govde"><span class="satir-ad">Personel sayımı tamam</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="2" aria-pressed="false"><span class="satir-ik olumlu"><svg class="ik" aria-hidden="true"><use href="#i-kalkan-onay"/></svg></span><span class="satir-govde"><span class="satir-ad">Emniyet tedbiri alındı</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="8" aria-pressed="false"><span class="satir-ik uyari"><svg class="ik" aria-hidden="true"><use href="#i-kahve"/></svg></span><span class="satir-govde"><span class="satir-ad">Mola veriyoruz</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="7" aria-pressed="false"><span class="satir-ik bilgi"><svg class="ik" aria-hidden="true"><use href="#i-yakit"/></svg></span><span class="satir-govde"><span class="satir-ad">Yakıt ikmali</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="3" aria-pressed="false"><span class="satir-ik uyari"><svg class="ik" aria-hidden="true"><use href="#i-kamyon"/></svg></span><span class="satir-govde"><span class="satir-ad">Araç geride kaldı</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="6" aria-pressed="false"><span class="satir-ik uyari"><svg class="ik" aria-hidden="true"><use href="#i-sinyal-dusuk"/></svg></span><span class="satir-govde"><span class="satir-ad">Haberleşme zayıf</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+          <button type="button" class="satir sikisik" data-no="17" aria-pressed="false"><span class="satir-ik olumlu"><svg class="ik" aria-hidden="true"><use href="#i-onay-daire"/></svg></span><span class="satir-govde"><span class="satir-ad">Sorun yok, devam</span></span><svg class="ik ton-yazi vurgu" aria-hidden="true" hidden><use href="#i-onay"/></svg></button>
+        </div>
+        <p class="dipnot ub-3">Bildirim saat ve konumunuzla birlikte konvoya ve komutanlara gider.</p>
+      </div>
+    </div>
+    <footer class="p-alt" id="bdAlt">
+      <button type="button" class="dugme" data-kapat>Vazgeç</button>
+      <button type="button" class="dugme ana" id="bdGonder" disabled><svg class="ik" aria-hidden="true"><use href="#i-gonder"/></svg>Bildir</button>
+    </footer>
+  </div>
+</div>

@@ -85,6 +85,37 @@ const MENU_ARA = {
   bGuncel: 'güncelleme sürüm yenile'
 };
 const MENU_GELISMIS_ARA = 'gelişmiş deneme kipi simülasyon kaydırıcı ilerlemeyi sıfırla';
+/* Sade menü (v236): komutan işleri yalnız komutana üst düzeyde görünür. Kurucu, onay yetkilisi ya da subay/astsubay (700 subayMi)
+   olmayanlarda (sürücü, personel, hesapsız) bu satırlar "Komutan işleri" bölümüne (#menuKomutan) toplanır: gizlenmez, aramada da
+   bulunur. Kurucunun Yönetim'deki "kim neyi görsün" ayarı (550, hidden) bundan bağımsız sürer. */
+const MENU_KOMUTAN = ['bHizli', 'bDuzenle', 'bPlan', 'bHm', 'bAracDavet', 'bAyar'];
+const menuKomutanMi = () => {
+  const h = store.get('it_hesap') || {},
+    p = h.profil || {};
+  if (h.kurucu || h.yetkili) return true;
+  try {
+    return subayMi(h.ad || ((p.sinif || '') + (p.rutbe || '') + ' ' + (p.adi || '')).trim());
+  } catch (_) {
+    return false;
+  }
+};
+// Komutan satırları rolüne göre yerine konur: komutanda asıl yerinde (yer tutucu yorum düğümünün ardı), öbürlerinde "Komutan işleri"nde
+const menuYerlestir = () => {
+  const ic = $('menuKomutanIc');
+  if (!ic) return;
+  const komutan = menuKomutanMi();
+  MENU_KOMUTAN.forEach(id => {
+    const s = $(id);
+    if (!s) return;
+    if (!s._yer) {
+      s._yer = document.createComment(id);
+      s.parentNode.insertBefore(s._yer, s);
+    }
+    if (komutan) {
+      if (s.parentNode === ic) s._yer.parentNode.insertBefore(s, s._yer.nextSibling);
+    } else if (s.parentNode !== ic) ic.appendChild(s);
+  });
+};
 // Türkçe harf katlama: "gece gorusu" "Gece görüşü"nü bulur
 const menuKatla = s =>
   String(s || '')
@@ -117,6 +148,7 @@ const menuDuzen = () => {
     B = document.body,
     ham = $('ckAra').value.trim(),
     kelime = ham ? menuKatla(ham).split(/\s+/) : [];
+  menuYerlestir();
   sinifYaz($('bSonInt'), 'menu-gizli', !B.classList.contains('arsiv'));
   let izliyor = false;
   try {
@@ -125,23 +157,48 @@ const menuDuzen = () => {
   sinifYaz($('bAracKatil'), 'menu-gizli', izliyor);
   /* güvenli modda dış servis isteyen satırlar menüde yok (001) */
   GUV_KAPALI.forEach(id => sinifYaz($(id), 'menu-gizli', GUV));
-  let bulunan = 0;
-  C.querySelectorAll('.menu-grup').forEach(g => {
-    let gorunen = 0;
-    g.querySelectorAll('.satir').forEach(s => {
+  /* kendiliğinden işleyenler sorunsuzken yer kaplamaz: bildirim yalnız açık değilken, profil yalnız eksikken görünür
+     (hesap satırı zaten profile götürür) */
+  let bildAcik = false;
+  try {
+    bildAcik = bildirimDurum() === 'acik';
+  } catch (_) {}
+  sinifYaz($('bBildM'), 'menu-gizli', bildAcik);
+  const h = store.get('it_hesap');
+  sinifYaz($('bProfil'), 'menu-gizli', !(h && h.c && hesapVar() && !h.profil));
+  // bir kaptaki satırlar aramaya göre elenir; görünen ve uyan satır sayısı döner
+  const say = kap => {
+    let n = 0;
+    kap.querySelectorAll('.satir').forEach(s => {
       menuEskiDurum(s);
       if (s._ara == null) s._ara = menuKatla((MENU_AD[s.id] || s.textContent) + ' ' + (MENU_ARA[s.id] || ''));
       const uyar = kelime.every(k => s._ara.includes(k));
       sinifYaz(s, 'menu-elendi', !uyar);
-      if (uyar && !s.hidden && !s.classList.contains('menu-gizli')) gorunen++;
+      if (uyar && !s.hidden && !s.classList.contains('menu-gizli')) n++;
     });
+    return n;
+  };
+  let bulunan = 0;
+  C.querySelectorAll('.menu-grup').forEach(g => {
+    const gorunen = say(g);
     sinifYaz(g, 'menu-gizli', !gorunen);
     bulunan += gorunen;
   });
+  // iç içe bölümler (Biten intikaller, Ses ve Harita ayarları) ve Komutan işleri: satırı kalmayan görünmez; aranan içindeyse açılır
+  C.querySelectorAll('.menu-alt, #menuKomutan').forEach(d => {
+    const n = [...d.querySelectorAll('.satir')].filter(
+      s => !s.hidden && !s.classList.contains('menu-gizli') && !s.classList.contains('menu-elendi')
+    ).length;
+    sinifYaz(d, 'menu-gizli', !n);
+    if (kelime.length && n && !d.open) d.open = true;
+  });
+  // Gelişmiş: kendi satırları (güncelle, gösterge yerleri, radar) ile deneme kipi ve ilerlemeyi sıfırlama
   const gel = $('menuGelismis'),
+    gelSatir = say(gel),
     gelUyar = kelime.every(k => menuKatla(MENU_GELISMIS_ARA).includes(k));
-  sinifYaz(gel, 'menu-elendi', !gelUyar);
-  if (kelime.length && gelUyar && !gel.open) gel.open = true;
+  bulunan += gelSatir;
+  sinifYaz(gel, 'menu-elendi', !(gelUyar || gelSatir));
+  if (kelime.length && (gelUyar || gelSatir) && !gel.open) gel.open = true;
   const bos = C.querySelector('.menu-bos'),
     sonucYok = kelime.length > 0 && !bulunan && !gelUyar;
   if (sonucYok) yaz(bos.querySelector('.menu-bos-yazi'), '“' + ham + '” menüde yok. Bir yer arıyorsanız haritada arayın.');
@@ -209,6 +266,8 @@ function cekmeceAc() {
     if (!ov.hasAttribute('data-kalici')) pencereKapat(ov);
   });
   if ($('ckAra').value) $('ckAra').value = '';
+  // iç içe bölümler her açılışta kapalı başlar: ilk bakışta kısa liste
+  C.querySelectorAll('.menu-alt, #menuKomutan').forEach(d => (d.open = false));
   menuHesapYaz();
   menuDuzen();
   simOran();

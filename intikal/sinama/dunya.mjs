@@ -574,7 +574,8 @@ export async function anaEkran(telefon) {
  *   · görünmüyorsa doğrudan `click()` ile tetiklenir (v220'de de çekmece öğeleri aynı şeyi yapar: asıl düğmeler kapalı menüde durur).
  *     Tetiklemeden önce, çekmecenin açılırken yaptığı gibi açık çekmece ve pencereler kapatılır.
  * Düğme `hidden`/`disabled` ise (öğe o kullanıcıya ya da o duruma kapalı) hata verir; yine de tetiklemek için `{ zorla: true }`.
- * `{ yol: 'cekmece' }`: çekmece üzerinden, kullanıcının yaptığı gibi (alt çubuk → Menü → öğe; kapalı "Gelişmiş" bölümü açılır,
+ * `{ yol: 'cekmece' }`: çekmece üzerinden, kullanıcının yaptığı gibi (alt çubuk → Menü → öğe; öğe kapalı bir bölümdeyse (Gelişmiş,
+ *   Komutan işleri, Biten intikaller, Ses ya da Harita ayarları) o bölüm açılır,
  *   arama kutusu öğeyi elemişse temizlenir). Görünüme bağlıdır.
  */
 export async function menuSec(telefon, id, { yol = 'kimlik', zorla = false } = {}) {
@@ -626,14 +627,18 @@ async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
   const d = await oge.evaluate(o => ({
     gizli: o.hidden || o.classList.contains('menu-gizli') || !!o.closest('.menu-gizli'),
     elendi: o.classList.contains('menu-elendi'),
-    kapali: !!o.closest('details:not([open])')
+    // kapalı bölüm: Gelişmiş, Komutan işleri ya da iç içe bölüm (Biten intikaller, Ses ayarları)
+    kapali: (() => {
+      const k = o.closest('details:not([open])');
+      return k ? '#' + k.id : '';
+    })()
   }));
   if (d.gizli && !zorla) throw new Error('menuSec: öğe bu durumda menüde gizli: ' + id);
   if (d.elendi) {
     await p.fill('#ckAra', '');
     await p.waitForFunction(i => !document.getElementById(i).classList.contains('menu-elendi'), id);
   }
-  if (d.kapali) await p.locator('#menuGelismis > summary').click();
+  if (d.kapali) await p.locator(d.kapali + ' > summary').click();
   await oge.scrollIntoViewIfNeeded();
   await oge.click();
   await cekmeceKapandi(p);

@@ -9,6 +9,7 @@ Arka ucu (Supabase uç işlevleri + PostgREST) ve üçüncü taraf servisleri **
 | `dunya.mjs` | `dunyaKur`, `telefonAc`, `Telefon` ve arayüzü süren akış yardımcıları (aşağıdaki liste) |
 | `ornek.sinama.mjs` | Beş uçtan uca örnek (a–e); kendi sınamanız için kalıp |
 | `cikti/` | Ekran görüntüleri (üretilir; depoya eklemeyin) |
+| `yayin-oncesi.mjs` | Yayın öncesi denetim: derleme, betik, sözleşme, site boyutu (GitHub Pages 1 GB), örnekler; `--tum` bütün akışlar, `--boyut` yalnız boyut |
 
 Bağımlılık: Node 22 + `playwright` (1.63 ile denendi; yerel `node_modules` yoksa `NODE_PATH`'teki kurulum kullanılır).
 Tarayıcı indirmeyin (`playwright install` yok): kurulu Chromium kullanılır.

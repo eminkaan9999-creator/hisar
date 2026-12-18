@@ -232,6 +232,15 @@ body.arsiv .ust-hat,body.arsiv .panel-durum,body.arsiv .panel-eylem,body.arsiv .
 .menu-gizli,.menu-elendi{display:none}
 .menu-gelismis>summary{min-height:56px}
 .menu-gelismis .satir-ad{font-size:var(--y17);font-weight:500}
+.menu-gelismis .acilir-ic>.liste{margin:0 calc(-1 * var(--b3))}
+/* İç içe bölüm (Biten intikaller, Ses ve Harita ayarları): başlığı menü satırı gibi, içindekiler bir kademe içeride */
+.menu-alt>summary{display:flex;align-items:center;gap:var(--b3);min-height:48px;padding:6px var(--b3);border-radius:var(--kose-1);color:var(--yazi);font-size:var(--y17);font-weight:500;line-height:1.25;list-style:none;cursor:pointer}
+.menu-alt>summary::-webkit-details-marker{display:none}
+.menu-alt>summary>.ik{color:var(--yazi-2)}
+.menu-alt>summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0;border:solid var(--yazi-3);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
+.menu-alt[open]>summary::after{transform:translateY(4px) rotate(-135deg)}
+.menu-alt>summary:active{background:var(--yuzey-3)}
+.menu-alt-ic{padding-left:var(--b6)}
 .menu-anahtar{display:flex;align-items:center;gap:var(--b3);min-height:56px;cursor:pointer}
 .menu-bos{padding-block:var(--b6)}
 .menu-bos-yazi:empty{display:none}

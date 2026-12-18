@@ -13,10 +13,15 @@
         <button type="button" class="satir" id="bHizli"><svg class="ik" aria-hidden="true"><use href="#i-simsek"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
         <button type="button" class="satir" id="bDuzenle"><svg class="ik" aria-hidden="true"><use href="#i-rota"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
         <button type="button" class="satir" id="bPlan" hidden><svg class="ik" aria-hidden="true"><use href="#i-harita"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bRapor"><svg class="ik" aria-hidden="true"><use href="#i-rapor"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bKart"><svg class="ik" aria-hidden="true"><use href="#i-fotograf"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bTk"><svg class="ik" aria-hidden="true"><use href="#i-oynat"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bSonInt"><svg class="ik" aria-hidden="true"><use href="#i-gecmis"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+        <details class="menu-alt" id="menuBiten">
+          <summary><svg class="ik" aria-hidden="true"><use href="#i-gecmis"/></svg><span class="satir-govde"><span class="satir-ad">Biten intikaller</span><span class="satir-alt">Özet, rapor, kart, tekrar oynatma</span></span></summary>
+          <div class="liste yalin menu-alt-ic">
+            <button type="button" class="satir" id="bSonInt"><svg class="ik" aria-hidden="true"><use href="#i-gecmis"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+            <button type="button" class="satir" id="bRapor"><svg class="ik" aria-hidden="true"><use href="#i-rapor"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+            <button type="button" class="satir" id="bKart"><svg class="ik" aria-hidden="true"><use href="#i-fotograf"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+            <button type="button" class="satir" id="bTk"><svg class="ik" aria-hidden="true"><use href="#i-oynat"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+          </div>
+        </details>
         <button type="button" class="satir" id="bKural"><svg class="ik" aria-hidden="true"><use href="#i-kalkan"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
       </div>
     </section>
@@ -32,25 +37,14 @@
       </div>
     </section>
     <section class="menu-grup">
-      <h3 class="bolum-bas">Harita ve yol</h3>
+      <h3 class="bolum-bas">Harita</h3>
       <div class="liste yalin">
-        <button type="button" class="satir" id="bYt"><svg class="ik" aria-hidden="true"><use href="#i-navigasyon"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bFit"><svg class="ik" aria-hidden="true"><use href="#i-sigdir"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bFollow"><svg class="ik" aria-hidden="true"><use href="#i-konumum"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bPoi"><svg class="ik" aria-hidden="true"><use href="#i-yerler"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bOlc"><svg class="ik" aria-hidden="true"><use href="#i-cetvel"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
         <button type="button" class="satir" id="bIndir"><svg class="ik" aria-hidden="true"><use href="#i-bulut-indir"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bGG"><svg class="ik" aria-hidden="true"><use href="#i-ay"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bRadarYenile"><svg class="ik" aria-hidden="true"><use href="#i-radar-kamera"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+        <button type="button" class="satir" id="bOlc"><svg class="ik" aria-hidden="true"><use href="#i-cetvel"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+        <button type="button" class="satir" id="bFit"><svg class="ik" aria-hidden="true"><use href="#i-sigdir"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+        <button type="button" class="satir" id="bYt"><svg class="ik" aria-hidden="true"><use href="#i-navigasyon"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+        <button type="button" class="satir" id="bPoi"><svg class="ik" aria-hidden="true"><use href="#i-yerler"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
         <button type="button" class="satir" id="bSurukle" hidden><svg class="ik" aria-hidden="true"><use href="#i-tutamak"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-      </div>
-    </section>
-    <section class="menu-grup">
-      <h3 class="bolum-bas">Ses</h3>
-      <div class="liste yalin">
-        <button type="button" class="satir" id="bSes"><svg class="ik" aria-hidden="true"><use href="#i-hoparlor"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bYonT"><svg class="ik" aria-hidden="true"><use href="#i-yon"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bSesSec"><svg class="ik" aria-hidden="true"><use href="#i-ses-dalgasi"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
       </div>
     </section>
     <section class="menu-grup">
@@ -67,15 +61,37 @@
     <section class="menu-grup">
       <h3 class="bolum-bas">Ayarlar</h3>
       <div class="liste yalin">
+        <details class="menu-alt" id="menuSes">
+          <summary><svg class="ik" aria-hidden="true"><use href="#i-hoparlor"/></svg><span class="satir-govde"><span class="satir-ad">Ses ayarları</span><span class="satir-alt">Sesli uyarılar, yön tarifi, ses seçimi</span></span></summary>
+          <div class="liste yalin menu-alt-ic">
+            <button type="button" class="satir" id="bSes"><svg class="ik" aria-hidden="true"><use href="#i-hoparlor"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+            <button type="button" class="satir" id="bYonT"><svg class="ik" aria-hidden="true"><use href="#i-yon"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+            <button type="button" class="satir" id="bSesSec"><svg class="ik" aria-hidden="true"><use href="#i-ses-dalgasi"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+          </div>
+        </details>
+        <details class="menu-alt" id="menuHarita">
+          <summary><svg class="ik" aria-hidden="true"><use href="#i-harita"/></svg><span class="satir-govde"><span class="satir-ad">Harita ayarları</span><span class="satir-alt">Aracı takip, gece görüşü</span></span></summary>
+          <div class="liste yalin menu-alt-ic">
+            <button type="button" class="satir" id="bFollow"><svg class="ik" aria-hidden="true"><use href="#i-konumum"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+            <button type="button" class="satir" id="bGG"><svg class="ik" aria-hidden="true"><use href="#i-ay"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+          </div>
+        </details>
         <button type="button" class="satir" id="bGuvMod"><svg class="ik" aria-hidden="true"><use href="#i-kilit"/></svg><span class="satir-govde"><span class="satir-ad"></span><span class="satir-alt" id="guvModAlt"></span></span><span class="etiket" data-durum hidden></span></button>
         <button type="button" class="satir" id="bAyar"><svg class="ik" aria-hidden="true"><use href="#i-ince-ayar"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bWSifirla"><svg class="ik" aria-hidden="true"><use href="#i-sifirla"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
-        <button type="button" class="satir" id="bGuncel"><svg class="ik" aria-hidden="true"><use href="#i-yenile"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
       </div>
     </section>
+    <details class="acilir menu-gelismis menu-grup" id="menuKomutan">
+      <summary><span class="satir-govde"><span class="satir-ad">Komutan işleri</span><span class="satir-alt">Hızlı konvoy, güzergah, Harekât Merkezi, araç ekleme</span></span></summary>
+      <div class="acilir-ic"><div class="liste yalin" id="menuKomutanIc"></div></div>
+    </details>
     <details class="acilir menu-gelismis" id="menuGelismis">
-      <summary><span class="satir-govde"><span class="satir-ad">Gelişmiş</span><span class="satir-alt">Deneme kipi, ilerlemeyi sıfırlama</span></span></summary>
+      <summary><span class="satir-govde"><span class="satir-ad">Gelişmiş</span><span class="satir-alt">Güncelleme, gösterge yerleri, deneme kipi</span></span></summary>
       <div class="acilir-ic yigin">
+        <div class="liste yalin">
+          <button type="button" class="satir" id="bGuncel"><svg class="ik" aria-hidden="true"><use href="#i-yenile"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+          <button type="button" class="satir" id="bWSifirla"><svg class="ik" aria-hidden="true"><use href="#i-sifirla"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+          <button type="button" class="satir" id="bRadarYenile"><svg class="ik" aria-hidden="true"><use href="#i-radar-kamera"/></svg><span class="satir-govde"><span class="satir-ad"></span></span><span class="etiket" data-durum hidden></span></button>
+        </div>
         <label class="menu-anahtar"><span class="satir-govde"><span class="satir-ad">Deneme kipi</span><span class="satir-alt">Konum yerine kaydırıcıyla ilerler</span></span><span class="anahtar"><input type="checkbox" id="simOn" role="switch"><i></i></span></label>
         <input class="kaydirici" type="range" id="sim" min="0" max="1000" value="0" disabled aria-label="Deneme konumu">
         <button type="button" class="dugme tehlike tam" id="bReset"><svg class="ik" aria-hidden="true"><use href="#i-sifirla"/></svg><span>İlerlemeyi sıfırla</span></button>

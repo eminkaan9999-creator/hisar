@@ -264,7 +264,7 @@ try {
     dogrula(await p.locator('#bYon').isVisible(), "kurucu Yönetim'i görmeli");
     const kusur = await p.evaluate(() =>
       [...document.querySelectorAll('#ovMenu .satir')]
-        .filter(b => !b.hidden && !b.classList.contains('menu-gizli'))
+        .filter(b => !b.hidden && !b.classList.contains('menu-gizli') && !b.closest('.menu-gizli, details:not([open])'))
         .filter(b => !b.querySelector('.satir-ad').textContent.trim() || b.getBoundingClientRect().height < 44 || b.type !== 'button')
         .map(b => b.id)
     );

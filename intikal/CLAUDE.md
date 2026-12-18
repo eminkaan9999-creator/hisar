@@ -27,7 +27,29 @@ tanımlanmış olmalı), üst düzey `function` bildirimleri satır içi `onclic
 
 1. `kaynak/surum.json` içinde `v` değerini bir artırın, `not` alanına kullanıcıya gösterilecek kısa Türkçe notu yazın.
 2. `node derle.mjs` → `index.html`, `version.json` ve `sw.js` son satırı (`// sürüm: N`) birlikte güncellenir.
-3. `main` dalına girince telefonlar kendiliğinden güncellenir (aşağıya bakın). Kullanıcıdan bir şey istenmez.
+3. **Yayın öncesi denetim (zorunlu):** `node sinama/yayin-oncesi.mjs` (≈2 dk: derleme, betik, sözleşme, site boyutu, beş
+   uçtan uca örnek). Menüyü, gezinmeyi ya da birden çok alanı değiştiren sürümde `--tum` ile bütün akış sınamaları da
+   (≈25 dk). **Geçmeyen sürüm `main`'e gönderilmez.** Göndermeden hemen önce `main`'i çekip üstüne birleştirin (başka
+   oturumlar da gönderiyor olabilir) ve denetimi birleşmiş hâlde yeniden çalıştırın.
+4. `main` dalına girince telefonlar kendiliğinden güncellenir (aşağıya bakın). Kullanıcıdan bir şey istenmez.
+
+## Boyut ve trafik sınırı (GitHub Pages)
+
+Yayınlanan site deponun bütün dosyalarıdır (yalnız `intikal/` değil). GitHub Pages'te site en çok 1 GB olabilir, aylık
+trafik ≈100 GB'tır; aşılırsa GitHub siteyi sunmayabilir: yeni telefonlar uygulamayı açamaz, güncelleme gelmez. 2026-12-19'da
+site ≈890 MB, bunun ≈760 MB'ı `harita-tr/`. Harita, arazi ya da başka büyük veri eklemeden önce ve sonra
+`node sinama/yayin-oncesi.mjs --boyut` çalıştırın: 950 MB'yi aşan ekleme yayına çıkmaz (veriyi küçültün ya da başka
+yere taşıyın). Güvenli modda her telefon kurulumdan sonra kendiliğinden ≈240 MB (bütün Türkiye 12. kademeye kadar)
+indirir: kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar.
+
+## Menü düzeni (v236)
+
+Menü (`html/100-menu.html`, `js/560-arayuz-gezinme.js`) sadedir: herkes kendi işini görür. Komutan işleri
+(`MENU_KOMUTAN`: hızlı konvoy, güzergah, Harekât Merkezi, araç ekleme, bilgi notu biçimi) yalnız kurucu, onay yetkilisi
+ve subay/astsubayda üst düzeydedir; öbürlerinde kapalı "Komutan işleri" bölümündedir (gizlenmez, aramada bulunur).
+Seyrek gerekenler iç içe bölümlerde (Biten intikaller, Ses ve Harita ayarları) ya da Gelişmiş'tedir; kendiliğinden
+işleyenler yalnız sorun varken görünür (Bildirimler izin/abonelik yoksa, Profilim profil eksikse). Yeni menü satırı
+eklemeden önce bunlardan birine sığıp sığmadığına bakın; üst düzeye yalnız herkesin sık kullandığı iş girer.
 
 ## Bozulmaması gereken sözleşmeler (sahadaki eski sürümler bunlara bağlı)
 
@@ -62,6 +84,7 @@ Sunucu işlevlerinin kaynağı bu depoda değil, Supabase'tedir. Değiştirmeden
 ## Sınama
 
 `sinama/` klasöründe sahte sunucu ve tarayıcı sınamaları bulunur (ayrıntı: `sinama/README.md`).
+`node sinama/yayin-oncesi.mjs` denetimlerin hepsini sırayla çalıştırır (yukarıda "Sürüm çıkarmak").
 Gerçek sunucuya sınama isteği gönderilmez.
 
 ## Geri dönüş

@@ -28,7 +28,7 @@ def katmanlar(b):
                 elif ww==1: j+=8
             out.append((ad,nf,b[s0:i]))
     return out
-TUT={'building','poi','housenumber'}
+TUT={'building','poi','housenumber','place','mountain_peak'}
 c=sqlite3.connect(sys.argv[1]);kok=sys.argv[2];say=0;boy=0
 for z,x,r,d in c.execute('select zoom_level,tile_column,tile_row,tile_data from tiles where zoom_level=14'):
     y=(1<<z)-1-r

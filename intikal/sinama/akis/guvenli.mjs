@@ -7,18 +7,31 @@
 //   · hava ve yol durumu Türkiye geneli tablodan (havatr; istek konum taşımaz) gelir
 //   · arama yereldir (kontrol noktası, konvoy aracı); asistan kapalı işleri açıklar
 //   · çevrimdışı harita: eski dış harita önbellekleri bir kez silinir; Türkiye paketi kendi sitesinden iner (hisar-tr-* önbellekleri)
-//     ve bağlantı yokken harita hizmet işçisinden çizilir
+//     ve bağlantı yokken harita hizmet işçisinden çizilir; konumu bilen telefonda bulunulan yerin çevresi de iner
 //   · Menü → Ayarlar → Güvenli mod: onayla normal moda geçilir (it_guvMod = '0') ve geri dönülür
 //
 // Uygulama kökünde harita-tr/ klasörü bulunmalıdır. Küçük paket (≤ 2000 parça; sınama parçası) tümüyle indirilir;
-// büyük pakette (yayındaki tam Türkiye) yalnız güzergâh ve bulunulan yer beklenir.
+// büyük pakette (yayındaki tam Türkiye) güzergâh ve Türkiye paketinin inmeye başlaması beklenir. Bulunulan yer, konumunu bilen
+// (kanallı kurulum, anlık konum açık) ikinci telefonda beklenir: paylaşımsız kurulumla açılan A'da anlık konum yoktur.
 //
 //   node derle.mjs && node sinama/akis/guvenli.mjs   [--kapi=8834]
 // Çıkış kodu: 0 geçti · 1 en az bir denetim tutmadı ya da beklenmeyen hata.
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { dunyaKur, kurulumUret, tarayiciAc, telefonAc, bekle, menuSec, ORNEK_NOKTALAR, uygulamaKoku } from '../dunya.mjs';
+import {
+  dunyaKur,
+  kurulumUret,
+  kurulumTanit,
+  hazirHesap,
+  mesafe,
+  tarayiciAc,
+  telefonAc,
+  bekle,
+  menuSec,
+  ORNEK_NOKTALAR,
+  uygulamaKoku
+} from '../dunya.mjs';
 
 const arg = ad => {
   const a = process.argv.find(x => x.startsWith('--' + ad + '='));
@@ -106,11 +119,12 @@ const { sunucu } = dunya;
 const tarayici = await tarayiciAc();
 
 /** Güvenli modda bir telefon: güzergâh yerel kurulumla, istek kaydı bağlamda (işçilerinki dahil). */
-async function ac({ sw = false, depo = {} } = {}) {
+async function ac({ sw = false, depo = {}, kur = kurulum, hesap } = {}) {
   const T = await telefonAc(tarayici, sunucu, {
     url: dunya.url,
-    kurulum,
+    kurulum: kur,
     kurulumYolu: 'yerel',
+    hesap,
     guvenliMod: true,
     vektorHarita: true,
     serviceWorkers: sw ? 'allow' : 'block',
@@ -318,18 +332,20 @@ try {
   await A.page.waitForTimeout(400);
 
   // ───────────── 5. çevrimdışı harita (hizmet işçisi yokken sayfa kendisi yazar) ─────────────
+  /* A paylaşımsız kurulumla açılır ve intikalde değildir: anlık konum (280 gpsAktifOlmali) kanallı kurulum ister, A konumunu bilmez,
+     "bulunduğum yer" işi yoktur (it_trCevre yazılmaz). Büyük pakette güzergâh ve ardından Türkiye paketinin inmeye başlaması beklenir;
+     bulunulan yer konumu bilen telefonda sınanır (10). */
   const bitti = await bekle(
     async () => {
       const K = (await A.depoOku('it_trInd')) || {},
-        C = (await A.depoOku('it_trCevre')) || null,
         R = (await A.depoOku('it_trRota')) || null;
-      return (KUCUK ? K.bitti : C && R) && { K, C: !!C, R: !!R };
+      return (KUCUK ? K.bitti : R && (K.bitti || K.i > 0)) && { K, R: !!R };
     },
     { zamanAsimi: KUCUK ? 150000 : 90000, aralik: 1000 }
   ).catch(() => null);
   const ob = await onbellekler(A);
   yaz(
-    'çevrimdışı: ' + (KUCUK ? 'paketin tamamı' : 'güzergâh ve bulunulan yer') + ' kendi sitesinden indi',
+    'çevrimdışı: ' + (KUCUK ? 'paketin tamamı' : 'güzergâh, ardından Türkiye paketi') + ' kendi sitesinden indi',
     !!bitti && ob.includes('hisar-tr-sabit') && ob.some(x => /^hisar-tr-\d+-\d+-\d+$/.test(x)),
     JSON.stringify({ bitti, ob: ob.filter(x => /^hisar-tr/.test(x)).length })
   );
@@ -472,6 +488,46 @@ try {
     JSON.stringify(n3)
   );
   await N.kapat();
+
+  // ───────────── 10. bulunulan yer: konumu bilen telefonda (kanallı kurulum → anlık konum açık) çevresi de iner ─────────────
+  /* telefon güzergâhın ilk noktasında (telefonAc varsayılanı); çevresi 13. kademeye kadar paketten, 14. kademe ayrıntı katmanından iner.
+     Orada bir ayrıntı parçası yoktur: hizmet işçisi onu boş parça olarak verir ve saklamaz (sw.js trGetir); iş yine biter */
+  const K2 = kurulumUret({ noktalar: ORNEK_NOKTALAR });
+  kurulumTanit(sunucu, K2);
+  const Y = await ac({ sw: true, kur: K2, hesap: hazirHesap(sunucu, K2, { kurucu: true }) });
+  await Y.page
+    .waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 })
+    .catch(() => {});
+  const yerde = async () => {
+    const c = await Y.depoOku('it_trCevre');
+    return !!c && mesafe(c.ll, ORNEK_NOKTALAR[0].slice(4, 6)) < 100 && c;
+  };
+  const etiket = () => sayfa(Y, () => ((document.querySelector('#bIndir [data-durum]') || {}).textContent || '').trim());
+  const cevre = await bekle(yerde, { zamanAsimi: 60000, aralik: 1000 }).catch(() => null);
+  yaz(
+    'çevrimdışı: konumu bilen telefonda bulunulan yer (14. kademe ayrıntı dahil) kendi sitesinden indi',
+    !!cevre && (await sayfa(Y, () => !!navigator.serviceWorker.controller)),
+    JSON.stringify({ cevre, ayrinti: Y.trIstek.filter(u => /^harita-tr\/14\//.test(u)).length })
+  );
+  /* ikinci tur, başka yerden dönülmüş gibi (son "bulunduğum yer" 5 km ötede): bağlantı kesilince indirme durur, gelince yeniden başlar.
+     Çevrenin parçaları telefonda; yalnız olmayan ayrıntı parçası yeniden istenir. Bu, "yer kalmadı" sayılmamalı (v234-v235'te sayılıyordu) */
+  await Y.context.setOffline(true);
+  await bekle(async () => !/^%/.test(await etiket()), { zamanAsimi: 30000, aralik: 500 }).catch(() => {});
+  await sayfa(Y, () => {
+    const c = JSON.parse(localStorage.getItem('it_trCevre'));
+    c.ll = [c.ll[0] + 0.05, c.ll[1]];
+    localStorage.setItem('it_trCevre', JSON.stringify(c));
+  });
+  await Y.context.setOffline(false);
+  const ikinci = await bekle(yerde, { zamanAsimi: 30000, aralik: 1000 }).catch(() => null);
+  const et2 = await etiket();
+  yaz(
+    'çevrimdışı: dönülen yerde bulunulan yer yeniden biter ("yer kalmadı" denmez)',
+    !!ikinci && et2 !== 'Yer yok',
+    JSON.stringify({ ikinci, et2 })
+  );
+  hatasiz(Y, 'bulunulan yer');
+  await Y.kapat();
 } catch (e) {
   kalan++;
   console.error('BEKLENMEYEN HATA:', (e && e.stack) || e);

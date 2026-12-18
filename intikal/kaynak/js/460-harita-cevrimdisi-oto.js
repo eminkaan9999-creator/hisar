@@ -617,7 +617,10 @@ async function otoIndirG() {
       otoYaz();
       const r = await otoHavuz(U, bas, kayit, toplu);
       let tamam = r.tamam;
-      if (tamam && !(await otoYazildi(r.yeni))) {
+      /* yazma denetimi yalnız paketteki parçalarla: 14. kademe ayrıntı parçası her yerde yoktur (göl, deniz, boş arazi); hizmet işçisi
+         olmayanı boş parça olarak verir ve saklamaz (sw.js trGetir). Denetime girerse yer varken "yer kalmadı" denir, bulunduğum yer
+         hiç bitmez ve her turda yeniden istenir */
+      if (tamam && !(await otoYazildi(r.yeni.filter(u => !u.startsWith(TR_TABAN + '14/'))))) {
         OTO.dolu = true;
         tamam = false;
       }

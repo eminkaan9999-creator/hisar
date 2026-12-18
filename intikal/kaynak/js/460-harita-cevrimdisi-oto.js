@@ -260,6 +260,12 @@ function otoDurak(toplu) {
 }
 // Aynı anda kaç parça istenir: güzergâh/çevre 4 (intikalde 3), Türkiye geneli 2; ağ yavaşsa, veri tasarrufu açıksa ya da (Türkiye geneli) pil azsa daha az
 function otoIzin(toplu) {
+  /* v234: güvenli modda her şey kendi sitemizden (GitHub'ın dağıtım ağı) iner: nazik olmaya gerek yok, yavaş hatta (3G) gecikme
+     ancak çok bağlantıyla kapanır → 6 bağlantı; yalnız veri tasarrufu ya da 2G'de 2 */
+  if (GUV && (toplu === 'tr' || !toplu)) {
+    const c = navigator.connection || {};
+    return c.saveData || /2g/.test(c.effectiveType || '') ? 2 : 6;
+  }
   let n = toplu === 'tr' ? 4 : toplu ? 2 : watchId != null ? 3 : 4; /* 'tr': güvenli modda kendi sitemizin Türkiye paketi */
   const c = navigator.connection || {},
     b = OTO.pil;
@@ -325,7 +331,8 @@ async function otoHavuz(urls, bas, kayit, toplu) {
         ilkHata = Math.min(ilkHata, k);
         if (sonuc === 'yavas') await otoUyku(4000); /* sunucu "yavaşla" diyor */
       }
-      if (hata >= 40 && hata > n0 * 0.5) cok = true;
+      /* güvenli modda zayıf hatta kopan istekler sunucu hatası sayılmaz: yalnız çoğu inemiyorsa ara verilir */
+      if (hata >= 40 && hata > n0 * (GUV ? 0.8 : 0.5)) cok = true;
       if (i - sonK >= 120) {
         sonK = i;
         try {
@@ -333,10 +340,10 @@ async function otoHavuz(urls, bas, kayit, toplu) {
         } catch (_) {}
         otoYaz();
       }
-      if (toplu) await otoUyku(toplu === 'tr' ? 25 : 120); /* Türkiye geneli: istekler arasında kısa ara (kendi sitemizde daha kısa) */
+      if (toplu && toplu !== 'tr') await otoUyku(120); /* Türkiye geneli: istekler arasında kısa ara (kendi sitemizde daha kısa) */
     }
   };
-  await Promise.all(Array.from({ length: 4 }, isci));
+  await Promise.all(Array.from({ length: 6 }, isci));
   return {
     i,
     ilkHata,
@@ -522,6 +529,39 @@ async function trListe(surum) {
   TRL.s = surum;
   return TRL;
 }
+/* v234: Türkiye paketinin sırası: önce 11. kademeye kadar bütün Türkiye (≈110 MB: il, ilçe, köy, ana yollar), sonra 12. kademe
+   bulunduğum yere (yoksa güzergâha) en yakından uzağa – işe yarayan bölge önce iner. Sıranın merkezi işin başında kaydedilir (K.m),
+   yarıda kalan iş aynı sırayla kaldığı yerden sürer. */
+function trSira(L, K, ll) {
+  if (!K.m) {
+    let m = ll && isFinite(ll[0]) ? ll : null;
+    try {
+      if (!m) {
+        const R_ = (ROUTE && (ROUTE[yon] || ROUTE.G)) || [];
+        if (R_.length) m = R_[0];
+      }
+    } catch (_) {}
+    K.m = (m || [39.0, 35.0]).slice(0, 2).map(v => Math.round(v * 1000) / 1000);
+  }
+  const [mla, mlo] = K.m,
+    tx = 2 ** 12 * ((mlo + 180) / 360),
+    r = (mla * Math.PI) / 180,
+    ty = 2 ** 12 * ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2);
+  const alt = [],
+    z12 = [];
+  L.forEach(k => {
+    const z = +k.slice(0, k.indexOf('/'));
+    if (z <= 11) alt.push(k);
+    else if (z === 12) z12.push(k);
+  });
+  alt.sort((a, b) => +a.slice(0, a.indexOf('/')) - +b.slice(0, b.indexOf('/')));
+  const d = k => {
+    const p = k.split('/');
+    return (p[1] - tx) ** 2 + (p[2] - ty) ** 2;
+  };
+  z12.sort((a, b) => d(a) - d(b));
+  return alt.concat(z12);
+}
 async function otoIndirG() {
   if (OTO.calisiyor || !navigator.onLine || document.hidden || !window.caches || Date.now() < OTO.bekT) return;
   OTO.calisiyor = true;
@@ -541,7 +581,8 @@ async function otoIndirG() {
     const oz = await (await fetch(TR_TABAN + 'ozet.json', { cache: 'no-cache' })).json(),
       surum = String(oz.surum || oz.karo || 1);
     let K = store.get('it_trInd') || {};
-    if (K.s !== surum) K = { s: surum, i: 0 };
+    /* v234: sıra kaydı (o2) değişti: eski yarım kayıt baştan başlar (inmiş parçalar telefondan hızla geçilir) */
+    if (K.s !== surum || (!K.bitti && K.o !== 2)) K = { s: surum, i: 0, o: 2 };
     /* güzergâh koridoru ve bulunduğum yer: 13. kademe dahil (yalnız pakette olanlar) */
     const rs = surum + '|' + ((ROUTE && ROUTE.G) || []).length + '|' + yon,
       rk = store.get('it_trRota') || {},
@@ -561,10 +602,11 @@ async function otoIndirG() {
     const P = await trListe(surum),
       adr = L_ => L_.filter(k => P.var.has(k)).map(k => TR_TABAN + k + '.pbf');
     const Ur = rotaGerek ? adr(otoRota()) : [],
-      Uc = cevreGerek ? adr(otoCevre(13)) : [],
-      Ut = K.bitti
-        ? []
-        : (oz.ek || []).map(x => TR_TABAN + x).concat(P.L.filter(k => +k.split('/')[0] <= 12).map(k => TR_TABAN + k + '.pbf')),
+      /* bulunduğum yer: 13'e kadar paketten, 14 (binalar, kapı numaraları, mahalle adları) ayrıntı katmanından */
+      Uc = cevreGerek
+        ? adr(otoCevre(13)).concat(otoCevre(14).filter(k => k.startsWith('14/')).map(k => TR_TABAN + k + '.pbf'))
+        : [],
+      Ut = K.bitti ? [] : (oz.ek || []).map(x => TR_TABAN + x).concat(trSira(P.L, K, ll).map(k => TR_TABAN + k + '.pbf')),
       b0 = Math.min(K.i || 0, Ut.length);
     OTO.n = Ur.length + Uc.length + Ut.length;
     OTO.y = b0;
@@ -590,11 +632,11 @@ async function otoIndirG() {
       /* Türkiye geneli başlamadan yer denetlenir: 50 MB'den az kaldıysa başlamaz (R4-04) */
       if ((await otoBosYer()) < 50e6) OTO.dolu = true;
       else {
-        const { r, tamam } = await is(Ut, 'tüm Türkiye', b0, k => store.set('it_trInd', { s: surum, i: k }), 'tr');
+        const { r, tamam } = await is(Ut, 'tüm Türkiye', b0, k => store.set('it_trInd', { s: surum, i: k, o: 2, m: K.m }), 'tr');
         if (tamam) {
           store.set('it_trInd', { s: surum, bitti: 1, t: Date.now() });
           OTO.bekK = 0;
-        } else store.set('it_trInd', { s: surum, i: Math.max(b0, Math.min(r.ilkHata, r.i - 16)) });
+        } else store.set('it_trInd', { s: surum, i: Math.max(b0, Math.min(r.ilkHata, r.i - 16)), o: 2, m: K.m });
       }
     }
     if (!dur && !OTO.dolu) {
@@ -617,7 +659,8 @@ function otoEksikSay() {
 // Sunucu hata veriyor: 5 dk'dan başlayıp her seferinde ikiye katlanan ara (en çok ~5 saat)
 function otoAra() {
   OTO.bekK = Math.min(7, OTO.bekK + 1);
-  OTO.bekT = Date.now() + 5 * 60000 * 2 ** (OTO.bekK - 1);
+  /* güvenli mod: kendi sitemiz; kesinti çoğunlukla hattan – en çok 3 dk beklenir */
+  OTO.bekT = Date.now() + (GUV ? Math.min(3, OTO.bekK) * 60000 : 5 * 60000 * 2 ** (OTO.bekK - 1));
 }
 // Çevrimdışı harita durumunu pencereye (yazı, ton, ilerleme çubuğu) ve menü satırına yazar
 function otoYaz() {

@@ -375,17 +375,17 @@ function gezinmeKur() {
 /* ===== Güvenli mod satırı (001): durum, açıklama ve geçiş. Mod sayfanın başındaki betikte okunduğu için geçişte uygulama yeniden açılır ===== */
 menuDurum('bGuvMod', GUV);
 GUV_KAPALI.forEach(id => sinifYaz($(id), 'menu-gizli', GUV));
-yaz($('guvModAlt'), GUV ? 'Konum hiçbir firmaya gitmez; harita kendi sitemizden' : 'Uydu, hava, adres araması ve yol tarifi açık');
+yaz($('guvModAlt'), GUV ? 'Konum hiçbir firmaya gitmez; harita kendi sitemizden' : 'Uydu, adres araması ve yol tarifi açık');
 $('bGuvMod').onclick = async () => {
   const ok = GUV
     ? await onay(
         'Normal moda geçilsin mi?',
-        'Normal modda uydu görüntüsü, hava ve yol durumu, adres araması, yol tarifi ve yakındaki yerler açılır. Bunun için bakılan bölge ve konum bilgisi harita, hava ve yol servislerine (yabancı firmalar) gider. Uygulama yeniden açılır.',
+        'Normal modda uydu görüntüsü, adres araması, yol tarifi ve yakındaki yerler açılır; hava tam bulunduğunuz yere göre gelir. Bunun için bakılan bölge ve konum bilgisi harita, hava ve yol servislerine (yabancı firmalar) gider. Uygulama yeniden açılır.',
         { evet: 'Normal moda geç' }
       )
     : await onay(
         'Güvenli moda geçilsin mi?',
-        'Güvenli modda harita uygulamanın kendi sitesinden gelir; konum ve bakılan bölge hiçbir firmaya gitmez. Uydu görüntüsü, hava ve yol durumu, adres araması ve yol tarifi kapanır. Uygulama yeniden açılır.',
+        'Güvenli modda harita uygulamanın kendi sitesinden gelir; konum ve bakılan bölge hiçbir firmaya gitmez. Hava ve yol durumu Türkiye geneli tablodan gelir. Uydu görüntüsü, adres araması ve yol tarifi kapanır. Uygulama yeniden açılır.',
         { evet: 'Güvenli moda geç' }
       );
   if (!ok) return;

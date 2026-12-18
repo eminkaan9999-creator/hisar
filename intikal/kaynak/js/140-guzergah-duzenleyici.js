@@ -1104,7 +1104,12 @@ map.on('contextmenu', async e => {
     map.fire('click', e);
     return;
   }
-  const ll = [e.latlng.lat, e.latlng.lng];
+  if (OLC.on) return;
+  /* v235: basılı tutunca önce nokta bilgisi (MGRS, UTM, mesafe/yön); "Durak ekle" oradan (505) */
+  noktaAc([e.latlng.lat, e.latlng.lng]);
+});
+// Nokta bilgisi penceresinden: bu konumu güzergaha durak olarak ekler
+async function dzBurayaDurak(ll) {
   if (!(await onay('Buraya durak ekle', 'Bu konum güzergaha yeni kontrol noktası olarak eklensin mi?', { evet: 'Durak ekle' }))) return;
   const ad = (await yerAdi(ll, 12, ['town', 'city', 'county', 'village'])) || 'Yeni nokta';
   const n = await gzrAdSor('Yeni durak', 'Durak güzergaha en uygun sıraya eklenir ve kaydedilir.', ad, 'Ekle ve kaydet');
@@ -1113,7 +1118,7 @@ map.on('contextmenu', async e => {
   P.splice(dzYer(P, ll), 0, dzYeniNokta(ll, n));
   dzKodla(P);
   await dzKaydet(P);
-});
+}
 map.on('click', e => {
   if (DZ.sec && !PL.ekle) dzHaritadanEkle([e.latlng.lat, e.latlng.lng]);
 });

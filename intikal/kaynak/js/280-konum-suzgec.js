@@ -166,6 +166,9 @@ function gpsFix(p) {
   if (p.coords.heading >= 0 && sp > 1.5) GM.yon = p.coords.heading;
   GM.ll = ll;
   GM.t = t;
+  try {
+    gpsMgrsYaz(ll);
+  } catch (_) {}
   GM.sp = sp;
   GM.dog = Math.round(p.coords.accuracy || 0);
   try {
@@ -220,11 +223,12 @@ function gpsFix(p) {
   clearTimeout(GM.hizT);
   GM.hizT = setTimeout(gpsHizEski, sp > 0 ? 10000 : 30000);
   if (serbest && Date.now() - GM.elle > 12000 && !navGorunur(ll)) navOrtala(ll);
-  if (Date.now() - GM.adT > 60000) {
+  if (Date.now() - GM.adT > (GM.adBos ? 5000 : 60000)) {
     GM.adT = Date.now();
-    /* güvenli mod (001): adres servisine konum gitmez; en yakın güzergâh noktası yazılır */
+    /* güvenli mod (001): adres servisine konum gitmez; ad kendi haritamızdan (yol adı + en yakın yerleşim). Harita o bölgeyi
+       henüz yüklemediyse 5 sn sonra yeniden denenir; o sırada en yakın güzergâh noktası ya da koordinat yazılır */
     if (GUV) {
-      yaz($('gpsYer'), gpsYakinYer(ll));
+      gpsAdGuv(ll);
       return;
     }
     fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&accept-language=tr&lat=' + ll[0] + '&lon=' + ll[1])
@@ -238,6 +242,54 @@ function gpsFix(p) {
       .catch(() => {
         yaz($('gpsYer'), ll[0].toFixed(5) + ', ' + ll[1].toFixed(5));
       });
+  }
+}
+// Güvenli modda şerit yazısı kendi haritamızdan; harita bölgeyi henüz yüklemediyse yeni konum beklenmeden 4 sn'de bir yeniden denenir
+function gpsAdGuv(ll) {
+  clearTimeout(GM.adTm);
+  const yer = yerelYerAdi(ll, 15),
+    yol = gpsYolAdi(ll);
+  GM.adBos = !yer;
+  yaz($('gpsYer'), yer ? (yol ? yol + ' · ' : '') + yer : gpsYakinYer(ll));
+  if (!yer && (GM.adDen = (GM.adDen || 0) + 1) < 30)
+    GM.adTm = setTimeout(() => {
+      if (GM.ll && !GM.eski && document.body.classList.contains('gpsMod')) gpsAdGuv(GM.ll);
+    }, 4000);
+  else if (yer) GM.adDen = 0;
+}
+// Güvenli modda bulunulan yolun adı: kendi haritamızın yüklü parçalarındaki yol adlarından (OpenMapTiles "transportation_name")
+// 40 m içindeki en yakını; yoksa null. Hiçbir yere istek gitmez.
+function gpsYolAdi(ll) {
+  try {
+    const m = VK.m;
+    if (!m || !VK.hazir) return null;
+    const cos = Math.cos((ll[0] * Math.PI) / 180),
+      K = 111320,
+      px = ll[1] * cos * K,
+      py = ll[0] * K;
+    let en = null;
+    for (const f of m.querySourceFeatures('openmaptiles', { sourceLayer: 'transportation_name' })) {
+      const p = f.properties || {},
+        g = f.geometry,
+        ad = p['name:tr'] || p.name || (p.ref ? String(p.ref) : '');
+      if (!ad || !g) continue;
+      const hatlar = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+      for (const h of hatlar)
+        for (let i = 0; i + 1 < h.length; i++) {
+          const ax = h[i][0] * cos * K,
+            ay = h[i][1] * K,
+            dx = h[i + 1][0] * cos * K - ax,
+            dy = h[i + 1][1] * K - ay;
+          if (Math.abs(ax - px) > 3000 || Math.abs(ay - py) > 3000) continue;
+          const L2 = dx * dx + dy * dy,
+            t = L2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)) : 0,
+            d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+          if (d < 40 && (!en || d < en.d)) en = { d, ad: String(ad).slice(0, 60) };
+        }
+    }
+    return en ? en.ad : null;
+  } catch (_) {
+    return null;
   }
 }
 // Güvenli modda konum şeridinin yazısı: 30 km içindeki en yakın güzergâh noktası ("Akpınar yakını · 4,2 km"), yoksa koordinat
@@ -279,26 +331,68 @@ function gmGeriYukle() {
     map.setView(map.unproject(map.project(L.latLng(s_.ll), z).add([0, dy]), z), z, { animate: false });
   } catch (_) {}
 }
-// GPS kipini koşula göre açar ya da kapatır (4 sn'de bir ve uygulama öne gelince)
+// GPS kipini koşula göre açar ya da kapatır (4 sn'de bir ve uygulama öne gelince).
+// v229: izin kaydı beklenmez – telefon izni açıkça "reddedildi" demedikçe konum izlemesi kendiliğinden başlar (gerekirse telefon bir kez
+// izin sorar). İzleme hata verirse ya da 40 sn'de tek konum gelmezse izleme baştan kurulur; konum gelene dek şeritte durum yazılır.
 async function gpsKontrol() {
   try {
     if (!gpsAktifOlmali()) {
       gpsDurdur();
       return;
     }
-    if (GM.w != null) return;
-    let izin = !!store.get('it_konumIzin');
+    if (GM.w != null) {
+      /* bekçi: izleme kurulu ama 40 sn'dir konum yok (telefon izlemeyi sessizce bırakmış olabilir): yeniden kurulur */
+      if (Date.now() - Math.max(GM.wT || 0, GM.fixT || 0) > 40000) {
+        try {
+          navigator.geolocation.clearWatch(GM.w);
+        } catch (_) {}
+        GM.w = null;
+      } else return;
+    }
+    let red = false;
     try {
       const r = await navigator.permissions.query({ name: 'geolocation' });
-      if (r.state === 'granted') izin = true;
-      if (r.state === 'denied') izin = false;
+      if (r.state === 'granted') store.set('it_konumIzin', 1);
+      red = r.state === 'denied';
     } catch (_) {}
-    if (!izin) {
+    if (red) {
       if (GM.eski) gpsDurdur();
+      gpsSeritDurum('Konum izni kapalı · açmak için dokunun');
       return;
     }
+    if (GM.w != null) return;
+    if (!GM.ll && !GM.eski) gpsSeritDurum('Konum alınıyor…');
     GM.H = GM.H || hizDurum(1);
-    GM.w = konumIzle(gpsFix, () => {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 }, 1, null, GM.H);
+    GM.wT = Date.now();
+    GM.w = konumIzle(
+      p => {
+        GM.fixT = Date.now();
+        GM.hataK = 0;
+        gpsFix(p);
+      },
+      e => {
+        /* izin reddi: izleme bırakılır, şerit nedenini söyler; geçici hata (sinyal yok, süre doldu): bekçi yeniden kurar */
+        if (e && e.code === 1) {
+          try {
+            navigator.geolocation.clearWatch(GM.w);
+          } catch (_) {}
+          GM.w = null;
+          if (!GM.ll) gpsSeritDurum('Konum izni kapalı · açmak için dokunun');
+        } else if (!GM.ll) gpsSeritDurum('GPS sinyali aranıyor…');
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 },
+      1,
+      null,
+      GM.H
+    );
+  } catch (_) {}
+}
+// Henüz konum yokken şeritte durum yazısı (şerit görünür, harita işareti yok)
+function gpsSeritDurum(m) {
+  try {
+    if (GM.ll && !GM.eski) return;
+    yaz($('gpsYer'), m);
+    sinifYaz(document.body, 'gpsMod', true);
   } catch (_) {}
 }
 setInterval(gpsKontrol, 4000);
@@ -326,3 +420,7 @@ $('fOrtala').onclick = () => {
   }
   $('bOrtala').click();
 };
+// Konum şeridine dokunmak: kendi konumuna götürür (izin yoksa telefon izin sorar; reddedildiyse nasıl açılacağı yazılır)
+try {
+  $('gpsSerit').addEventListener('click', () => $('fOrtala').click());
+} catch (_) {}

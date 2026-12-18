@@ -104,3 +104,16 @@
   .yt-ust{right:min(380px,44%);min-height:0}
   .yt-alt{top:0;left:auto;width:min(380px,44%);min-height:0;max-height:none;padding-top:var(--ga-ust);border-top:0;border-left:1px solid var(--cizgi-2);border-radius:0;animation:none}
 }
+/* v235: nokta bilgisi (MGRS, UTM), anlık konum MGRS'i, ölçüm şeridinde yön ve alan */
+.nk-mgrs{display:flex;align-items:center;gap:var(--b2);padding:var(--b3);margin-bottom:var(--b2);border:1px solid var(--cizgi-2);border-radius:var(--r2,12px);background:var(--yuzey-2)}
+.nk-mgrs small{font-size:var(--y12);font-weight:700;letter-spacing:.06em;color:var(--yazi-3)}
+.nk-mgrs b{flex:1;font:700 1.15rem/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;color:var(--yazi)}
+.nk-satir{display:flex;align-items:center;gap:var(--b2);padding:var(--b2) 0;border-bottom:1px solid var(--cizgi-1,var(--cizgi-2))}
+.nk-satir:last-child{border-bottom:0}
+.nk-ad{flex:0 0 38%;font-size:var(--y13,.8125rem);color:var(--yazi-3)}
+.nk-d{flex:1;min-width:0;font:600 .9rem/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--yazi);overflow-wrap:anywhere}
+.nokta-bilgi .p-alt .dugme .ik{margin-inline-end:6px}
+.gps-mgrs{font:600 .72rem/1.2 ui-monospace,SFMono-Regular,Menlo,monospace!important;letter-spacing:.02em!important;text-transform:none!important;color:var(--yazi-2)!important}
+.olc-ek{margin:0 0 var(--b2);font:600 .8rem/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--yazi-2)}
+#hrtArac{margin-top:var(--b4,16px)}
+#hrtArac .dipnot{padding:var(--b2) var(--b1,4px) 0}

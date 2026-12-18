@@ -122,7 +122,7 @@ function havaYerleri() {
 }
 // Havayı alır (en çok 4,5 dakikada bir; 8 km'den fazla yer değişince dakikada bir); zorla: beklemeden
 async function havaGetir(zorla) {
-  if (GUV || !R.length) return; /* güvenli modda hava servisine istek gitmez (001) */
+  if (!R.length) return; /* güvenli modda (001) hava, konum göndermeden Türkiye geneli tablodan gelir (235) */
   const yer = havaYerleri();
   const yd_ = HAVA && HAVA.ll && yer[0].ll ? hav(HAVA.ll, yer[0].ll) : 0;
   if (!zorla && Date.now() - havaT < 4.5 * 60000 && !(yd_ > 8000 && Date.now() - havaT > 60000)) return;
@@ -131,6 +131,23 @@ async function havaGetir(zorla) {
   if (!HAVA && HVK.hata) {
     HVK.hata = false;
     havaYaz();
+  }
+  if (GUV) {
+    const j = await havaTablo();
+    if (no !== HVK.no) return;
+    if (!j) {
+      HVK.hata = !HAVA;
+      havaT = Date.now() - 3 * 60000;
+      havaYaz();
+      return;
+    }
+    HAVA = { t: Date.now(), ll: yer[0].ll && yer[0].ll.slice(), l: yer.map(y => Object.assign({ ad: y.ad }, htrAnlik(j, y.ll))) };
+    HVK.hata = false;
+    havaCiz();
+    try {
+      await metarEkle(yer[0].ll);
+    } catch (e) {}
+    return;
   }
   try {
     const u =
@@ -182,6 +199,16 @@ function havaSayi(v) {
 async function metarEkle(ll) {
   if (!ll || !HAVA || !HAVA.l[0]) return;
   if (!MET.m || Date.now() - MET.t > 30 * 60000 || (MET.ll && hav(MET.ll, ll) > 60000)) {
+    if (GUV) {
+      /* güvenli mod: en yakın meydan, konum göndermeden Türkiye geneli tablodan (235) */
+      const j = await havaTablo(),
+        y = j && htrMeydan(j, ll);
+      if (y) {
+        MET.m = y;
+        MET.t = Date.now();
+        MET.ll = ll.slice();
+      }
+    } else
     try {
       const r = await fetch(SB + '/functions/v1/hava?lat=' + ll[0].toFixed(3) + '&lon=' + ll[1].toFixed(3), {
         headers: { apikey: SBK, Authorization: 'Bearer ' + SBK }
@@ -345,12 +372,6 @@ function havaIskelet() {
 }
 // Ana ekrandaki hava kutusunu yazar (yalnız değişen parça DOM'a yazılır)
 function havaYaz() {
-  /* güvenli mod: kutu görünmez (99-guvenli.css); okuyanlar (durum görseli, asistan) boş bulsun */
-  if (GUV) {
-    const h = $('hava');
-    if (h && h.textContent) h.textContent = '';
-    return;
-  }
   const el = $('hava'),
     kap = havaIskelet();
   if (!kap) return;

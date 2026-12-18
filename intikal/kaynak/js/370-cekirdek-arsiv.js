@@ -33,6 +33,7 @@ function sureKisa(ms) {
 function arsivUygula() {
   const a = arsivMi();
   sinifYaz(document.body, 'arsiv', a);
+  rotaKatmanUygula();
   if (!a) return;
   const yol = (PTS[0][2] || '') + ' → ' + (PTS[PTS.length - 1][2] || '');
   try {
@@ -75,6 +76,31 @@ function arsivUygula() {
     );
   } catch (_) {}
 }
+/* v231: biten intikalin güzergahı (çizgi, durak iğneleri, araç işareti) haritadan kalkar; harita yalnız anlık konumu gösterir.
+   Yeni intikal başlayınca, "Dönüş" ya da eski intikal açılınca ya da güzergah düzenlenirken yeniden çizilir. */
+function rotaKatmanUygula() {
+  try {
+    let gizli = document.body.classList.contains('arsiv');
+    try {
+      if (gizli && (pencereAcikMi('ovDz') || DZ.surukle || DZ.sec)) gizli = false;
+    } catch (_) {}
+    if (gizli === RC.rotaGizli) return;
+    RC.rotaGizli = gizli;
+    const kat = [lyGolge, lyCase, lyRem, lyPas].concat(typeof pins !== 'undefined' ? pins : []);
+    kat.forEach(l => {
+      if (gizli) {
+        if (map.hasLayer(l)) map.removeLayer(l);
+      } else if (!map.hasLayer(l)) l.addTo(map);
+    });
+    if (gizli && map.hasLayer(bus)) map.removeLayer(bus);
+    if (!gizli)
+      try {
+        RC.cizgi = '';
+        render(false);
+      } catch (_) {}
+  } catch (_) {}
+}
+setInterval(rotaKatmanUygula, 700);
 // Arşiv işaretini kaldırır, ana ekranı intikal görünümüne döndürür
 function arsivKaldir() {
   store.del('it_arsiv');
@@ -123,6 +149,7 @@ $('akRapor').onclick = () => {
 };
 $('akEski').onclick = () => {
   document.body.classList.remove('arsiv');
+  rotaKatmanUygula();
   setTimeout(() => {
     try {
       render('hepsi');

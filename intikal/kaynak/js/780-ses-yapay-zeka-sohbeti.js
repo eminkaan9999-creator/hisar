@@ -286,8 +286,7 @@ async function asRehberdeBul(hedef) {
 // Tanınan komutu yapar ve sonucu söyler
 async function asistanYap(k, ham) {
   const yok = 'Aktif bir intikal yok.';
-  /* güvenli mod (001): hava ve yakındaki yer araması dış servis ister; uydu görüntüsü dış firmadan gelir */
-  if (GUV && k.tip === 'hava') return asKonus('Güvenli modda hava durumu kapalı, komutanım.');
+  /* güvenli mod (001): yakındaki yer araması dış servis ister (hava tablodan gelir, 235); uydu görüntüsü dış firmadan gelir */
   if (GUV && k.tip === 'yer')
     return asKonus('Güvenli modda yakındaki yer araması kapalı, komutanım. Konum bilgisi dışarıya gönderilmiyor.');
   if (GUV && k.tip === 'katman' && k.a === 'uydu') return asKonus('Güvenli modda uydu görüntüsü kapalı; yol haritası gösteriliyor.');
@@ -759,7 +758,7 @@ async function asistanYap(k, ham) {
     case 'yardim':
       return asKonus(
         'Şunları söyleyebilirsiniz: sıradaki nokta, ne zaman varırız, ' +
-          (GUV ? '' : 'hava nasıl, ') +
+          'hava nasıl, ' +
           'mola ver, özet ver, kim geride kaldı, konvoya mesaj, isimle mesaj, son mesajları oku, bilgi notunu oku, on dakika sonra hatırlat, ' +
           (GUV ? 'bir noktaya uzaklık' : 'bir yere yol tarifi') +
           ', geçildi işaretle.'

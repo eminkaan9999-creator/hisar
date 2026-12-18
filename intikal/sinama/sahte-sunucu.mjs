@@ -414,7 +414,7 @@ export class SahteSunucu {
   }
 
   _islev(ad, ist, kayit) {
-    const cors = ad === 'osm' || ad === 'izci' ? CORS_GET_POST : ad === 'hava' ? CORS_TEMEL : CORS_POST;
+    const cors = ad === 'osm' || ad === 'izci' ? CORS_GET_POST : ad === 'hava' || ad === 'havatr' ? CORS_TEMEL : CORS_POST;
     if (ist.yontem === 'OPTIONS') return M('ok', 200, cors);
     switch (ad) {
       case 'konum': return this._govdeli(ist, kayit, b => this._konum(b, kayit), () => M('hata', 400));
@@ -423,6 +423,7 @@ export class SahteSunucu {
       case 'bildir': return this._govdeli(ist, kayit, b => this._bildir(b, kayit), () => M('hata', 500));
       case 'asistan': return this._govdeli(ist, kayit, b => this._asistan(b, kayit), () => J({ hata: 'Sunucu hatası' }, 500));
       case 'hava': return this._hava(ist, kayit);
+      case 'havatr': return this._havatr(ist, kayit);
       case 'osm': return this._osm(ist, kayit);
       case 'izci': return this._izci(ist, kayit);
       default:
@@ -892,6 +893,21 @@ export class SahteSunucu {
     const g = typeof this.havaGozlem === 'function' ? this.havaGozlem(lat, lon) : this.havaGozlem;
     if (g && g.hata) return J({ hata: String(g.hata) }, 502, CORS_TEMEL);
     return J(g || sahteMetar(lat, lon), 200, CORS_TEMEL);
+  }
+
+  // ───────────── havatr (güvenli mod: Türkiye geneli hava tablosu; istek konum taşımaz) ─────────────
+
+  _havatr(ist, kayit) {
+    kayit.islem = 'oku';
+    if (this.havaTabloHata) return J({ hata: 'open-meteo 503' }, 502, CORS_TEMEL);
+    const h = this.dis.hava, p = [], c = [], hs = [], h0 = Math.floor(Date.now() / 3600e3) * 3600;
+    for (let la = 36.25; la <= 42.0; la += 0.5) for (let lo = 26.25; lo <= 44.75; lo += 0.5) {
+      p.push([la, lo]);
+      c.push([h.kod, h.sicaklik, h.yagis, h.kar, h.gorus, h.ruzgar]);
+      hs.push([Array(24).fill(h.kod), Array(24).fill(h.sicaklik), Array(24).fill(h.yagis), Array(24).fill(h.kar), Array(24).fill(h.gorus)]);
+    }
+    const m = [{ ist: 'XSHT', ad: 'Sahte Meydan', lat: 37.3, lon: 42.2, obs: Date.now() - 12 * 60000, sicaklik: 9, gorus_m: 10000, hadise: '' }];
+    return J({ v: 1, t: Date.now(), adim: 0.5, p, c, h0, hs, m }, 200, CORS_TEMEL);
   }
 
   // ───────────── osm (ışık/radar ve yer karoları) ─────────────

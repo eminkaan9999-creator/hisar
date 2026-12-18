@@ -525,6 +525,11 @@ function setupYon() {
   try {
     dzPinBagla();
   } catch (e) {}
+  /* yeni iğneler haritaya eklendi: biten intikalde gizleme yeniden uygulanır (370) */
+  RC.rotaGizli = undefined;
+  try {
+    rotaKatmanUygula();
+  } catch (e) {}
   try {
     VK.adK = '';
     vkAdlar();

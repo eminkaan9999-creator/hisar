@@ -268,7 +268,7 @@ function sbCiz() {
       '<div class="sira sarmali"><button type="button" class="dugme" data-ek="metin">' +
       ik('arti') +
       'Bölüm ekle</button>' +
-      (GUV || SBD.bl.some(x => x.tip === 'hava') /* güvenli modda hava alınmaz */
+      (SBD.bl.some(x => x.tip === 'hava')
         ? ''
         : '<button type="button" class="dugme" data-ek="hava">' + ik('arti') + 'Hava durumu</button>') +
       (SBD.bl.some(x => x.tip === 'ozet')

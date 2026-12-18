@@ -3,7 +3,8 @@
 // kendi veri sunucusuyla ve ses kitaplığıyla konuşur. Bu sınama şunları denetler:
 //   · html.guv + tarayıcı engeli (CSP); harita kendi sitesinden (harita-tr/) çizilir
 //   · dış adreslere istek gitmez; uygulama denemez de (ne CSP ihlali ne bekçi reddi)
-//   · uydu, hava, yol tarifi, yakındaki yerler ve radar kapalı; menüde ve katman penceresinde görünmez
+//   · uydu, yol tarifi, yakındaki yerler ve radar kapalı; menüde ve katman penceresinde görünmez
+//   · hava ve yol durumu Türkiye geneli tablodan (havatr; istek konum taşımaz) gelir
 //   · arama yereldir (kontrol noktası, konvoy aracı); asistan kapalı işleri açıklar
 //   · çevrimdışı harita: eski dış harita önbellekleri bir kez silinir; Türkiye paketi kendi sitesinden iner (hisar-tr-* önbellekleri)
 //     ve bağlantı yokken harita hizmet işçisinden çizilir
@@ -122,6 +123,13 @@ async function ac({ sw = false, depo = {} } = {}) {
     if (/\/harita-tr\/|\/harita\/\w+_g\.json/.test(u)) T.trIstek.push(u.replace(/^.*\/intikal\//, ''));
   });
   await T.context.addInitScript(izleyici);
+  /* eski (yabancı) harita önbelleği tohumu: uygulama açılmadan konur, böylece otomatik indirmenin başındaki tek seferlik temizlikle yarışmaz */
+  await T.context.addInitScript(() => {
+    try {
+      if (!localStorage.getItem('it_eskiSil224') && window.caches)
+        caches.open('hisar-k2-sinama').then(c => c.put('https://ornek.invalid/1/2/3.png', new Response('x')));
+    } catch (_) {}
+  });
   await T.git('');
   return T;
 }
@@ -223,7 +231,7 @@ try {
     };
   });
   yaz('uydu seçeneği hiçbir yerde görünmez', g.uydu === 0, JSON.stringify(g));
-  yaz('hava kutusu görünmez', !g.hava, JSON.stringify(g));
+  yaz('hava kutusu görünür (v228: Türkiye geneli tablodan)', !!g.hava, JSON.stringify(g));
   yaz('menü: yol tarifi, yakındaki yerler, radar satırları gizli', !g.menu.length, g.menu.join(','));
   yaz('menü: "Güvenli mod" satırı "Açık"', g.guvSatir === 'Açık' && /firmaya gitmez/.test(g.guvAlt), JSON.stringify(g));
 
@@ -296,8 +304,8 @@ try {
       );
     return h;
   };
-  let c = await soru('hava durumu nasıl', /Güvenli modda hava durumu kapalı/);
-  yaz('asistan: hava sorusu → güvenli modda kapalı', /Güvenli modda hava durumu kapalı/.test(c), c);
+  let c = await soru('hava durumu nasıl', /°C|hava/i);
+  yaz('asistan: hava sorusu → tablodan cevap (konum gitmez)', /°C/.test(c), c);
   c = await soru('uydu haritasını aç', /uydu görüntüsü kapalı/);
   yaz('asistan: uydu isteği → kapalı, yol haritası', /uydu görüntüsü kapalı/.test(c), c);
   c = await soru('en yakın hastane', /Güvenli mod/);
@@ -310,10 +318,6 @@ try {
   await A.page.waitForTimeout(400);
 
   // ───────────── 5. çevrimdışı harita (hizmet işçisi yokken sayfa kendisi yazar) ─────────────
-  await sayfa(A, async () => {
-    const c = await caches.open('hisar-k2-sinama');
-    await c.put('https://ornek.invalid/1/2/3.png', new Response('x'));
-  });
   const bitti = await bekle(
     async () => {
       const K = (await A.depoOku('it_trInd')) || {},

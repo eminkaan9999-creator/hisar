@@ -23,7 +23,7 @@ function hzcSifirla() {
 }
 // Tahmini alır (yalnız intikal sürerken ya da izlenirken; 30 dakikada bir, noktalar değişince hemen); zorla: beklemeden
 async function hzcGetir(zorla) {
-  if (GUV) return; /* güvenli modda hava servisine istek gitmez (001) */
+  /* güvenli modda (001) tahmin, konum göndermeden Türkiye geneli tablodan gelir (235) */
   try {
     if (!R.length || !WPD.length || !(watchId != null || CS.izle)) {
       hzcCiz();
@@ -65,7 +65,11 @@ async function hzcGetir(zorla) {
     if (pencereAcikMi('ovHvz')) hzcListe();
     let j;
     try {
-      j = await gzrGetir(u, 15000);
+      if (GUV) {
+        const tb = await havaTablo();
+        if (!tb) throw new Error('hava tablosu yok');
+        j = ll.map(x => ({ hourly: htrSaatlik(tb, x) }));
+      } else j = await gzrGetir(u, 15000);
     } finally {
       HZC.yuk = false;
     }

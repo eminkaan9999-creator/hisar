@@ -1,8 +1,8 @@
 /* ===== Güvenli mod (v224/v225): varsayılan açık =====
    Sayfanın başındaki betik (sablon.html) window.GUV'u it_guvMod'dan okur, <html>'e "guv" sınıfını koyar, tarayıcı engelini (CSP) ve
    istek bekçisini kurar. Açıkken uygulama yalnız kendi sitesiyle (harita-tr dahil), kendi sunucusuyla (şifreli veri) ve ses kitaplığıyla
-   konuşur: harita firmalarına, hava/adres/yol servislerine ve bildirim aracısına (ntfy) istek gitmez. Bu yüzden uydu görüntüsü, hava ve
-   yol durumu, adres araması, yol tarifi, yakındaki yerler ve radar yenileme kapalıdır; harita kendi sitemizin Türkiye paketinden gelir
+   konuşur: harita firmalarına, hava/adres/yol servislerine ve bildirim aracısına (ntfy) istek gitmez. Hava ve yol durumu konum göndermeden Türkiye geneli tablodan
+   gelir (235). Uydu görüntüsü, adres araması, yol tarifi, yakındaki yerler ve radar yenileme kapalıdır; harita kendi sitemizin Türkiye paketinden gelir
    (030 vkStilU/trIstek, 460 otoIndirG, sw.js trGetir). Menü → Ayarlar → Güvenli mod ile her telefonda ayrı açılıp kapatılır (560). */
 const GUV = !!window.GUV;
 /* güvenli modda menüde görünmeyen satırlar (dış servis olmadan çalışmazlar); 470 yerKapiAcik ve 560 menü düzeni okur */

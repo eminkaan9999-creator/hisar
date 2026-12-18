@@ -41,6 +41,23 @@ tanımlanmış olmalı), üst düzey `function` bildirimleri satır içi `onclic
 - Adres biçimleri: `#k=…` (kurulum), `#a=…` (izleme), `?v=…`.
 - Kurulum kodu ve gerçek birlik/güzergah bilgisi bu depoya konmaz.
 
+## Sunucu kuralları (Supabase)
+
+Sunucu işlevlerinin kaynağı bu depoda değil, Supabase'tedir. Değiştirmeden önce yayındaki kaynağı okuyun ve
+`verify_jwt: false` ile yeniden yükleyin; kaynaktaki anahtarları bu depoya kopyalamayın.
+
+- **Bildirim aboneliği:** Uygulama `push_abone` tablosuna yalnız `kanal, endpoint, p256dh, auth` ekleyebilir (409 =
+  zaten kayıtlı, başarı sayılır); tabloyu okuyamaz, değiştiremez, silemez. Bildirim yalnız `bildir` işlevine
+  `{kanal, jeton, abone: 1, endpoint, c}` ile eşlenmiş (`dogrulandi`) aboneliklere gider. Bu eşleme (`aboneBagla`)
+  kaldırılırsa telefonlar bildirim almaz.
+- **Geçici hata:** `hesap` ve `kur`, veritabanı anlık yanıt vermezse 503 `{hata, gecici: 1}` döner. İstemci bunu
+  oturumun kapanması ya da hesabın silinmesi saymamalı; oturum yalnız `oturum: 0` gelince silinir.
+- **Kurulum kodu:** `hesap` işlevinin `durum` yanıtındaki `ayar` kurulum kodunu içermez; kod yalnız `kur` işlevinin
+  `giris` işleminde onaylı hesaba verilir.
+- **`kur` sınırları (429):** başvuru aynı bağlantıdan saatte 30, toplam saatte 120 ("yeni başvuru" bildirimi en çok
+  2 dakikada bir); hatalı giriş aynı bağlantıdan 10 dakikada 20, bir hesaba günde 30. Onay bekleme yoklaması yalnız
+  "reddedil" geçen iletide durur; başka iletilerde bu sözü kullanmayın.
+
 ## Sınama
 
 `sinama/` klasöründe sahte sunucu ve tarayıcı sınamaları bulunur (ayrıntı: `sinama/README.md`).

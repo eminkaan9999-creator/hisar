@@ -1,0 +1,31 @@
+name: harita-ayrinti (Güvenli Mod z14 bina, kapı no, yer katmanı → intikal/harita-tr/14)
+on:
+  push:
+    branches: [ayrinti-yap]
+permissions:
+  contents: write
+jobs:
+  yap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: ayrinti-yap }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '25' }
+      - name: Planetiler z14
+        run: |
+          curl -sSfL -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
+          for i in 1 2 3 4 5; do curl -sSfL -o turkey.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf && break; sleep 60; done
+          java -Xmx12g -jar planetiler.jar --osm-path=turkey.osm.pbf --download --area=turkey --minzoom=14 --maxzoom=14 --render_maxzoom=14 --only_layers=building,poi,housenumber --languages=tr,en --output=tr14.mbtiles --force 2>&1 | tail -8
+          ls -la tr14.mbtiles
+      - name: Ayıkla ve main'e yaz
+        run: |
+          git clone -q --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ana
+          rm -rf ana/intikal/harita-tr/14
+          python3 ayikla.py tr14.mbtiles ana/intikal/harita-tr
+          cd ana
+          git add -A intikal/harita-tr/14 intikal/harita-tr/ozet14.json
+          git -c user.name=hisar-harita -c user.email=actions@github.com commit -qm "Güvenli Mod: ayrıntılı harita katmanı (binalar, kapı numaraları, yerler; OpenStreetMap z14) intikal/harita-tr/14"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 15; done
+          git log --oneline -1

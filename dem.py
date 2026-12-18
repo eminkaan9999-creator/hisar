@@ -2,9 +2,9 @@
 # Kullanım: dem.py cikti ZMAX ZOLC  (0..ZMAX yazılır; ZOLC kademesi yalnız boyut için ölçülür)
 import sys,os,math,asyncio,io,aiohttp,numpy as np
 from concurrent.futures import ProcessPoolExecutor
-HAVUZ=ProcessPoolExecutor(4)
+HAVUZ=None
 from PIL import Image
-out,zmax,zolc=sys.argv[1],int(sys.argv[2]),int(sys.argv[3])
+out,zmax,zolc=(sys.argv[1],int(sys.argv[2]),int(sys.argv[3])) if __name__=='__main__' else ('',0,0)
 B=(25.0,35.5,45.5,42.5)
 def t(z,lat,lon):
     n=2**z;return int((lon+180)/360*n),int((1-math.asinh(math.tan(math.radians(lat)))/math.pi)/2*n)
@@ -39,4 +39,6 @@ async def main():
             print('z',z,len(is_(z)),'karo',round(toplam.get(z,0)/1e6,1),'MB',flush=True)
     print('yazılan toplam',round(sum(v for k,v in toplam.items() if k<=zmax)/1e6,1),'MB')
     if sum(v for k,v in toplam.items() if k<=zmax)>70e6: print('ÇOK BÜYÜK');sys.exit(3)
-asyncio.run(main())
+if __name__=='__main__':
+    HAVUZ=ProcessPoolExecutor(4)
+    asyncio.run(main())

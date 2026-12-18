@@ -166,6 +166,9 @@ function gpsFix(p) {
   if (p.coords.heading >= 0 && sp > 1.5) GM.yon = p.coords.heading;
   GM.ll = ll;
   GM.t = t;
+  try {
+    gpsMgrsYaz(ll);
+  } catch (_) {}
   GM.sp = sp;
   GM.dog = Math.round(p.coords.accuracy || 0);
   try {

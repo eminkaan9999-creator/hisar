@@ -59,6 +59,9 @@ function olcCiz() {
   );
   k.querySelector('#olcGeri').disabled = !n;
   k.querySelector('#olcTemizle').disabled = !n;
+  try {
+    olcEk();
+  } catch (_) {}
 }
 // Ölçmeyi başlatır: pencereler ve yol tarifi kapanır, şerit sayfaya takılır
 function olcBasla() {

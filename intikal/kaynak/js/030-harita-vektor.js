@@ -1,5 +1,5 @@
 /* ---- Vektör harita motoru ---- */
-const VKS = 4; /* stil dosyalarının sürümü: gunduz.json / gece.json değişince artırılır */
+const VKS = 5; /* stil dosyalarının sürümü: gunduz.json / gece.json değişince artırılır */
 const VK = {
   m: null,
   p: null,
@@ -70,7 +70,7 @@ function vkYukle() {
   return VK.p;
 }
 /* güvenli modda stil dosyalarının kendi sitemizi gösteren kopyaları (harita/*_g.json; sürümleri sw.js'teki önbellek listesiyle aynı) */
-const vkStilU = ad => (GUV ? 'harita/' + ad + '_g.json?v=4' : 'harita/' + ad + '.json?v=' + VKS);
+const vkStilU = ad => (GUV ? 'harita/' + ad + '_g.json?v=5' : 'harita/' + ad + '.json?v=' + VKS);
 /* güvenli mod: stildeki sahte kök (hisar.yerel) bu uygulamanın harita-tr/ klasörüne çevrilir (001 TR_TABAN) */
 const trIstek = u => ({ url: String(u).split(TR_SAHTE).join(TR_TABAN) });
 /* Güvenli modda yer adı kendi haritamızdan: çizim haritanın yüklü parçalarındaki yerleşim adlarından (OpenMapTiles "place") en
@@ -800,6 +800,9 @@ function katmanAc() {
     });
   }
   katmanYaz();
+  try {
+    aracEkle(ov);
+  } catch (_) {}
   pencereAc(ov);
 }
 document.querySelectorAll('#altlik button[data-a]').forEach(b => (b.onclick = () => altlikSecElle(b.dataset.a)));

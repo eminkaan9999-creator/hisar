@@ -523,7 +523,7 @@ async function duzen(o) {
   await kapaliBekle(A, 'ovDz');
   adim('haritadan seçme: bant, dokunuşla ekleme, Bitir, Bırak');
 
-  // haritada basılı tutmak (uzun dokunuş tarayıcıda "contextmenu" olur): onay → ad sorusu → kaydedilir
+  // haritada basılı tutmak (uzun dokunuş tarayıcıda "contextmenu" olur): nokta bilgisi → Durak ekle → onay → ad sorusu → kaydedilir
   const [cx, cy] = await haritaNoktasi(A);
   await p.evaluate(
     ([x, y]) => {
@@ -533,6 +533,11 @@ async function duzen(o) {
     },
     [cx, cy]
   );
+  /* v235: basılı tutunca önce Nokta bilgisi (MGRS, UTM, mesafe/yön); durak oradan eklenir */
+  await pencereBekle(A, 'ovNokta');
+  dogrula(/^\d{1,2}[C-X] [A-Z]{2} \d{5} \d{5}$/.test((await p.textContent('#ovNokta .nk-mgrs b')).trim()), 'nokta bilgisinde MGRS yazmalı');
+  await ekran(o, A, 'duzen-nokta-bilgisi');
+  await p.click('#nkDurak');
   await onayYanit(A, true, /^Buraya durak ekle$/);
   await pencereBekle(A, 'ovGzrAd');
   dogrula((await p.inputValue('#gzrAdGir')).length > 0, 'yakındaki yerin adı önerilmeli');

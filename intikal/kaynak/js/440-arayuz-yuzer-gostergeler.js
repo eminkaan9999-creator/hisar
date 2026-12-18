@@ -130,6 +130,29 @@ const yuzerUygula = (e, i) => {
     addEventListener('resize', yeniden);
   }
 })();
+// Açık bant (.bant.acik: bilgi notu, planlar, hızlı konvoy, yeni sürüm; konvoy uyarı yuvası .ana-uyari) haritanın üst kısmını örter: örtülen boy #mapw'ye
+// --bant-ust olarak yazılır, harita üstü katmanlar (anlık konum şeridi, yakınlaştırma, yüzer düğmeler) bandın altından başlar.
+// Bant açılıp kapanınca boyu 0 ↔ h olur: gözlemci yalnız bu değişimlerde çalışır. Kayarak giriş (transform) ölçümü bozmasın
+// diye offsetTop kullanılır.
+(() => {
+  const mw = $('mapw'),
+    B = [...document.querySelectorAll('.bant,.ana-uyari')];
+  if (!mw || !B.length || typeof ResizeObserver !== 'function') return;
+  const olc = () => {
+    let alt = 0;
+    B.forEach(b => {
+      if (b.offsetHeight) alt = Math.max(alt, b.offsetTop + b.offsetHeight);
+    });
+    const v = alt ? Math.max(0, Math.round(alt - mw.getBoundingClientRect().top)) + 'px' : '';
+    if (mw.style.getPropertyValue('--bant-ust') === v) return;
+    if (v) mw.style.setProperty('--bant-ust', v);
+    else mw.style.removeProperty('--bant-ust');
+  };
+  try {
+    const ro = new ResizeObserver(olc);
+    B.forEach(b => ro.observe(b));
+  } catch (_) {}
+})();
 // Göstergeleri varsayılan yerlerine alır (menü: "Gösterge yerlerini sıfırla")
 function wSifirla() {
   YUZER.P = { v: 2 };

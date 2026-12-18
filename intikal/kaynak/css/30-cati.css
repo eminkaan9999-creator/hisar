@@ -42,13 +42,13 @@ body.ytAcik .sekme{display:none}
 /* Harita üstü katmanlar: kaplar dokunmayı haritaya bırakır, içindekiler alır */
 .ana-ust,.ana-alt{position:absolute;z-index:var(--z-harita-ustu);right:max(var(--b3),var(--ga-sag));left:max(var(--b3),var(--ga-sol));display:flex;gap:var(--b2);pointer-events:none}
 /* sol üst köşenin en üst satırı haritanın atfınındır (harita alanı oraya koyar; tek satır, ~18 px): üst katman onun altından başlar */
-.ana-ust{top:calc(var(--b5) + var(--b2) + var(--yt-ust,0px));flex-direction:column}
+.ana-ust{top:calc(var(--b5) + var(--b2) + max(var(--yt-ust,0px),var(--bant-ust,0px)));flex-direction:column}
 /* alt katman haritanın boyunca uzanır, içindekiler alta oturur: düğme sütunu bu yüksekliğe sığmazsa ikinci sütuna geçer
    (sağ üst köşe, yakınlaştırma düğmeleri yokken boştur: atıf solda) */
-.ana-alt{top:calc(var(--b3) + var(--yt-ust,0px));bottom:calc(var(--kose-3) + var(--b3));align-items:flex-end;justify-content:space-between}
-/* yol tarifinin üst şeridi 3+ noktada haritanın üstüne taşar: --yt-ust taşan boydur (510 ytUstOlc yazar), harita üstü katmanlar ve
+.ana-alt{top:calc(var(--b3) + max(var(--yt-ust,0px),var(--bant-ust,0px)));bottom:calc(var(--kose-3) + var(--b3));align-items:flex-end;justify-content:space-between}
+/* yol tarifinin üst şeridi 3+ noktada haritanın üstüne taşar: --yt-ust taşan boydur (510 ytUstOlc yazar; açık bandın örttüğü boy da --bant-ust, 440), harita üstü katmanlar ve
    haritanın sol üstteki atfı onun altından başlar */
-.ana-harita .leaflet-top{top:var(--yt-ust,0px)}
+.ana-harita .leaflet-top{top:max(var(--yt-ust,0px),var(--bant-ust,0px))}
 .ana-ust-sira{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--b2)}
 .ana-ust-sol,.ana-ust-sag,.ana-alt-sol,.ana-fab,.ana-yuva{display:flex;flex-direction:column;gap:var(--b2);min-width:0}
 .ana-ust-sol,.ana-alt-sol{align-items:flex-start}
@@ -84,7 +84,7 @@ body.navG .ana-harita .leaflet-control-zoom,.ana-harita.don .leaflet-control-zoo
   .ana-harita:has(#fPusula:not([hidden])) .ana-fab{max-height:calc(100% - 48px - var(--b5))}
 }
 @container ana-harita (min-height:280px){
-  .ana-alt{top:calc(var(--b8)*2 + var(--b5) + var(--yt-ust,0px))}
+  .ana-alt{top:calc(var(--b8)*2 + var(--b5) + max(var(--yt-ust,0px),var(--bant-ust,0px)))}
 }
 @supports not (container-type:size){
   @media (max-height:700px){
@@ -114,7 +114,9 @@ body.hareket .ana-eta{display:grid}
 
 /* Arşiv (intikal bitti) ve tekrar oynatma */
 body.arsiv .ana-eta,body.arsiv .ana-ortala,body.arsiv .ana-altlik{display:none}
-body.tkAcik :is(.ana-pusula,.ana-fab,.ana-hiz,.ana-eta,.ana-gps,.ana-ortala),body.tkAcik .panel{opacity:0;pointer-events:none}
+body.tkAcik :is(.ana-pusula,.ana-fab,.ana-hiz,.ana-eta,.ana-gps,.ana-ortala){opacity:0;pointer-events:none}
+/* tekrar oynatılırken alt panel yer kaplamaz: harita alt gezinmeye dek uzar, oynatma paneli (80 .oynat-panel) onun üstünde yüzer */
+body.tkAcik .panel{display:none}
 
 /* Geçiş bildirimi (kontrol noktası geçildi): ortada kısa süre görünen kart */
 .ana-gecis{position:fixed;z-index:var(--z-bant);inset:0;display:grid;place-items:center;padding:var(--b6);pointer-events:none}
@@ -198,8 +200,9 @@ body.arsiv .panel-arsiv{display:block}
 /* Panel durumları: küçük (yalnız durum satırı ve ana düğmeler), olağan, büyük (her şey) */
 body.panel-kucuk :is(.panel-gost,.panel-kmt,.panel-msj,.arcKart,.yolBilgi,.hava,.molaVer,.bildBtn),body.panel-kucuk .panel-arsiv :is(.panel-arsiv-alt,.panel-arsiv-oz,.panel-arsiv-eylem>.dugme:not(.ana)){display:none}
 body:not(.panel-buyuk) .panel-icerik>.gunIsik{display:none}
-body.panel-buyuk .panel{max-height:min(82%,calc(100% - 140px))}
-body.panel-buyuk .ana-alt,body.panel-buyuk .ana-ust-sag{visibility:hidden}
+/* büyük panelde haritanın üstten ~140 px'i açık kalır (başlık 56 + şerit 66 px düşülür): araç ve çevresi görünür */
+body.panel-buyuk .panel{max-height:min(82%,calc(100% - 260px))}
+body.panel-buyuk .ana-alt,body.panel-buyuk .ana-ust-sag,body.panel-buyuk .ana-eta{visibility:hidden}
 
 /* Komutan (uzaktan izleme) ve arşiv görünümleri */
 body.komutan :is(.panel-basla,.panel-tasi,.molaVer,.nokBtn),body.komutan #yolBilgi{display:none}
@@ -263,6 +266,7 @@ body.arsiv .ust-hat,body.arsiv .panel-durum,body.arsiv .panel-eylem,body.arsiv .
   body.panel-buyuk .panel{max-height:none}
   .panel-tutac{display:none}
   .ana-alt{bottom:var(--b3)}
+  body.tkAcik :is(.ust-hat,.ana-harita){grid-column:1/-1}
   /* sağ sütun dar (en çok 380 px, çentikli telefonda güvenli alan da düşer): gösterge sayıları sütuna göre, düğmeler simgesiz */
   .panel-gost .gosterge-sayi{font-size:clamp(var(--y15),2vw,var(--y20))}
   .panel-eylem>.dugme>.ik{display:none}

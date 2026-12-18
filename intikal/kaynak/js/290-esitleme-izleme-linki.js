@@ -1,4 +1,5 @@
 // ===== İzleme linki: bir intikali/aracı canlı izle, oluşturan ekibe mesaj at =====
+// Bir aracın (ya da canlı konum paylaşan kişinin) izleme linkini paylaşır
 function izlemeLinkiPaylas(c, plaka, varis) {
   const k = kisaKod();
   if (!k) {
@@ -23,7 +24,9 @@ function izlemeLinkiPaylas(c, plaka, varis) {
     store.set('it_izle', 1);
   }
 })();
-const HDF = { ilk: true };
+const HDF = { ilk: true, o: null, h: null };
+/* İzleme linkiyle açılan telefonda haritanın üstünde izlenen aracın kartı (#anaYuvaUst içinde .kart.hud): plaka, hız,
+   son konum yaşı; ekibe mesaj, haritada göster, izlemeyi bırak */
 function hedefKartCiz() {
   let h = store.get('it_hedef');
   if (h && Date.now() - h.t > 3 * 24 * 3600e3) {
@@ -33,16 +36,21 @@ function hedefKartCiz() {
   let el = $('hedefKart');
   if (!h) {
     if (el) el.remove();
-    document.body.classList.remove('hedefVar');
+    sinifYaz(document.body, 'hedefVar', false);
     return;
   }
   if (!el) {
-    el = document.createElement('div');
+    el = document.createElement('section');
     el.id = 'hedefKart';
-    document.body.append(el);
+    el.className = 'kart hud izle-hedef';
+    el.setAttribute('aria-label', 'İzlenen araç');
+    el.addEventListener('click', hedefKartTikla);
+    ($('anaYuvaUst') || document.body).append(el);
   }
-  document.body.classList.add('hedefVar');
+  sinifYaz(document.body, 'hedefVar', true);
   const o = ((typeof AR !== 'undefined' && AR.L) || []).find(x => x.c === h.c);
+  HDF.o = o || null;
+  HDF.h = h;
   if (o && HDF.ilk) {
     HDF.ilk = false;
     try {
@@ -54,41 +62,54 @@ function hedefKartCiz() {
     dur = !o
       ? 'Araç konumu bekleniyor…'
       : (o._kopuk
-          ? '⚠ ' + Math.round(yas) + ' dk konum yok'
+          ? Math.round(yas) + ' dk konum yok'
           : (o.sp > 0.5 ? Math.round(o.sp * 3.6) + ' km/sa' : 'duruyor') + (yas >= 1 ? ' · ' + Math.round(yas) + ' dk önce' : ' · canlı')) +
         (o && o._rel ? ' · ' + o._rel : '');
-  el.innerHTML =
-    '<span class="hkIk">' +
-    (o ? aracSVG(aracSinif(o.tip), 34) : '🚛') +
-    '</span><span class="hkMt"><b>' +
-    esc(o ? o.plaka || 'Araç' : 'İzlenen araç') +
-    (o && o.varis ? ' → ' + esc(o.varis) : '') +
-    '</b><small>' +
-    esc(dur) +
-    '</small></span>' +
-    '<button id="hkMsj" aria-label="Ekibe mesaj">💬</button><button id="hkGit" aria-label="Haritada göster"' +
-    (o ? '' : ' disabled') +
-    '>📍</button><button id="hkX" aria-label="İzlemeyi bırak">✕</button>';
-  $('hkMsj').onclick = () => {
-    if (!kimSor(false)) return;
+  sinifYaz(el, 'olumlu', !!o && !o._kopuk);
+  sinifYaz(el, 'uyari', !!o && !!o._kopuk);
+  htmlYaz(
+    el,
+    '<div class="kart-bas">' +
+      '<button type="button" class="izle-hedef-ad" data-is="detay"' +
+      (o ? '' : ' disabled') +
+      '><span class="satir-ik">' +
+      (o ? aracSVG(aracSinif(o.tip), 28) : ik('kamyon')) +
+      '</span><span class="kart-ad kes">' +
+      esc(o ? o.plaka || 'Araç' : 'İzlenen araç') +
+      (o && o.varis ? ' → ' + esc(o.varis) : '') +
+      '<small class="kes">' +
+      esc(dur) +
+      '</small></span></button>' +
+      '<button type="button" class="dugme-ik" data-is="msj" aria-label="Ekibe mesaj">' +
+      ik('mesaj') +
+      '</button><button type="button" class="dugme-ik" data-is="git" aria-label="Haritada göster"' +
+      (o ? '' : ' disabled') +
+      '>' +
+      ik('konum') +
+      '</button><button type="button" class="dugme-ik" data-is="kapat" aria-label="İzlemeyi bırak">' +
+      ik('kapat') +
+      '</button></div>'
+  );
+}
+// İzlenen araç kartındaki düğmeler (olay yetkilendirme)
+function hedefKartTikla(e) {
+  const b = e.target.closest('[data-is]');
+  if (!b || b.disabled) return;
+  const o = HDF.o,
+    h = HDF.h;
+  if (b.dataset.is === 'msj') {
+    if (!kimSor(false) || !h) return;
     msjAc(h.c);
-  };
-  $('hkGit').onclick = () => {
-    if (o) {
-      try {
-        follow = false;
-        map.setView(o.ll, Math.max(map.getZoom(), 14));
-      } catch (_) {}
-    }
-  };
-  $('hkX').onclick = () => {
+  } else if (b.dataset.is === 'git' && o) {
+    try {
+      follow = false;
+      map.setView(o.ll, Math.max(map.getZoom(), 14));
+    } catch (_) {}
+  } else if (b.dataset.is === 'kapat') {
     store.del('it_hedef');
     hedefKartCiz();
     toast('Araç izlemesi kapatıldı');
-  };
-  el.querySelector('.hkMt').onclick = () => {
-    if (o) aracDetay(o);
-  };
+  } else if (b.dataset.is === 'detay' && o) aracDetay(o);
 }
 setInterval(() => {
   if (!document.hidden) hedefKartCiz();

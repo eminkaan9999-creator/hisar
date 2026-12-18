@@ -1,4 +1,5 @@
 // ===== Biten intikal arşive alınır: ana ekran temizlenir, GPS modu sürer =====
+// Arşiv işaretinin anahtarı (biçim v220 ile ortak: yön:güzergah sürümü:nokta sayısı:son nokta adı)
 function arsivAnah() {
   try {
     return yon + ':' + ((CFG && CFG.pv) || 0) + ':' + PTS.length + ':' + (PTS[PTS.length - 1] || [])[2];
@@ -6,9 +7,11 @@ function arsivAnah() {
     return '';
   }
 }
+// Bu yönün intikali arşivde mi (takip kapalıyken)
 function arsivMi() {
   return !!store.get('it_arsiv') && store.get('it_arsiv') === arsivAnah() && watchId == null;
 }
+// Arşivdeki küçük kartın özetini açar/kapatır
 function akGoster(a) {
   document.body.classList.toggle('akGoster', a);
   window.__akAc = a ? 1 : 0;
@@ -17,64 +20,62 @@ function akGoster(a) {
   } catch (_) {}
   setTimeout(() => dispatchEvent(new Event('resize')), 50);
 }
+// Süreyi kısa yazar: "45 dk", "3 sa 10 dk", "1 g 4 sa"
+function sureKisa(ms) {
+  const d = Math.round(ms / 60000);
+  return d >= 1440
+    ? Math.floor(d / 1440) + ' g ' + Math.floor((d % 1440) / 60) + ' sa'
+    : d >= 60
+      ? Math.floor(d / 60) + ' sa ' + (d % 60) + ' dk'
+      : d + ' dk';
+}
+// Arşiv görünümünü uygular: biten intikalin kartı (başlık, özet sayıları, açıklama)
 function arsivUygula() {
   const a = arsivMi();
-  document.body.classList.toggle('arsiv', a);
-  if (a) {
-    try {
-      const z = intikalOzet(),
-        el = $('akOz'),
-        kk = $('arsivKart'),
-        eski = Date.now() - z.bit > 12 * 3600e3 && !window.__akAc;
-      if (kk) {
-        kk.classList.toggle('akKucuk', eski);
-        $('akBas').textContent = eski ? '✅ Yeni intikale hazır' : '🎖️ İntikal tamamlandı';
-        const b = $('akOzetAc');
-        b.hidden = !eski;
-        b.textContent =
-          'Son intikal: ' +
-          (PTS[0][2] || '') +
-          ' → ' +
-          (PTS[PTS.length - 1][2] || '') +
-          (z.gid > 1000 ? ' · ' + Math.round(z.gid / 1000) + ' km' : '') +
-          '  ›';
-        b.onclick = () => {
-          window.__akAc = 1;
-          arsivUygula();
-        };
-      }
-      if (el && z.sure > 0) {
-        const ks = ms => {
-          const d = Math.round(ms / 60000);
-          return d >= 1440
-            ? Math.floor(d / 1440) + ' g ' + Math.floor((d % 1440) / 60) + ' sa'
-            : d >= 60
-              ? Math.floor(d / 60) + ' sa ' + (d % 60) + ' dk'
-              : d + ' dk';
-        };
-        el.innerHTML =
-          (z.surus ? '<div><b>' + ks(z.surus) + '</b>Sürüş süresi</div>' : '<div><b>' + ks(z.sure) + '</b>Toplam süre</div>') +
-          '<div><b>' +
-          (z.gid > 1000 ? Math.round(z.gid / 1000) + ' km' : '–') +
-          '</b>Gidilen yol</div><div><b>' +
-          z.mlN +
-          ' mola</b>' +
-          (z.mt > 60000 ? ks(z.mt) : 'Mola') +
-          '</div><div><b>' +
-          (z.oh ? z.oh + ' km/sa' : '–') +
-          '</b>Ort. hız</div>';
-        el.hidden = false;
-      } else if (el) el.hidden = true;
-    } catch (_) {}
-    try {
-      $('arsivAlt').textContent =
-        (PTS[0][2] || '') +
-        ' → ' +
-        (PTS[PTS.length - 1][2] || '') +
-        " intikali tamamlandı ve Planlar'a kaydedildi. Ana ekran anlık konumunuzu gösteriyor.";
-    } catch (_) {}
-  }
+  sinifYaz(document.body, 'arsiv', a);
+  if (!a) return;
+  const yol = (PTS[0][2] || '') + ' → ' + (PTS[PTS.length - 1][2] || '');
+  try {
+    const z = intikalOzet(),
+      el = $('akOz'),
+      kk = $('arsivKart'),
+      eski = Date.now() - z.bit > 12 * 3600e3 && !window.__akAc;
+    if (kk) {
+      sinifYaz(kk, 'akKucuk', eski);
+      yaz($('akBas'), eski ? 'Yeni intikale hazır' : 'İntikal tamamlandı');
+      const b = $('akOzetAc');
+      gizle(b, !eski);
+      htmlYaz(
+        b,
+        '<span>Son intikal: ' + esc(yol) + (z.gid > 1000 ? ' · ' + Math.round(z.gid / 1000) + ' km' : '') + '</span>' + ik('ileri')
+      );
+      b.onclick = () => {
+        window.__akAc = 1;
+        arsivUygula();
+      };
+    }
+    if (el && z.sure > 0) {
+      const kutu = (sayi, ad) => '<div><b>' + esc(sayi) + '</b>' + esc(ad) + '</div>';
+      htmlYaz(
+        el,
+        kutu(sureKisa(z.surus || z.sure), z.surus ? 'Sürüş süresi' : 'Toplam süre') +
+          kutu(z.gid > 1000 ? Math.round(z.gid / 1000) + ' km' : '–', 'Gidilen yol') +
+          kutu(z.oh ? z.oh + ' km/sa' : '–', 'Ortalama hız') +
+          (z.mlN ? kutu(z.mlN + ' mola', z.mt > 60000 ? sureKisa(z.mt) : 'Mola') : '')
+      );
+      gizle(el, false);
+    } else gizle(el, true);
+  } catch (_) {}
+  try {
+    // "Planlar'a kaydedildi" yalnız güzergah gerçekten kaydedilince (bitenRotaKaydet; hesapsız/çevrimdışı telefonda kaydedilmez)
+    const kayitli = store.get('it_bitenPlan') === arsivAnah();
+    yaz(
+      $('arsivAlt'),
+      yol + ' intikali tamamlandı' + (kayitli ? " ve Planlar'a kaydedildi" : '') + '. Harita anlık konumunuzu gösteriyor.'
+    );
+  } catch (_) {}
 }
+// Arşiv işaretini kaldırır, ana ekranı intikal görünümüne döndürür
 function arsivKaldir() {
   store.del('it_arsiv');
   arsivUygula();
@@ -82,12 +83,21 @@ function arsivKaldir() {
     render(true);
   } catch (_) {}
 }
+/* Takip kapalıyken ilerlemesi bitişe varmış intikal arşive alınır (izleyen telefonda da; v220 ile aynı koşul).
+   Takip açıkken varış son durumdur: 390 takipBitisDenetle takibi kapatıp arşive alır; konum gelmese de burada denetlenir.
+   Varış yazılmış ama ilerlemesi bitişin gerisinde kalan intikal (elle "Varıldı") arşive alınmaz, v220 gibi görünür. */
 setInterval(() => {
   try {
-    if (arsivMi() || watchId != null || !R.length) return arsivUygula();
-    const tot = CUM[CUM.length - 1];
-    if (prog > 0 && tot - prog < YAKIN && !(typeof konvoyCanli === 'function' && konvoyCanli() && CS.yayinSp > 2)) {
+    if (watchId != null) {
+      takipBitisDenetle();
+      return arsivUygula();
+    }
+    if (arsivMi() || !R.length) return arsivUygula();
+    const tot = CUM[CUM.length - 1],
+      bitti = prog > 0 && tot - prog < yakinM();
+    if (bitti && !(typeof konvoyCanli === 'function' && konvoyCanli() && CS.yayinSp > 2)) {
       store.set('it_arsiv', arsivAnah());
+      store.del('it_son_' + yon);
       arsivUygula();
       toast('İntikal tamamlandı, ana ekran temizlendi');
     }
@@ -121,7 +131,6 @@ $('akEski').onclick = () => {
   toast('Son rota gösteriliyor; 1 dakika sonra ekran yine temizlenir');
   setTimeout(arsivUygula, 60000);
 };
-// ===== Navigasyon teması: panel yüksekliklerini izle, hız/varış göstergelerini güncelle =====
 // ===== Biten intikalin rotası Planlar'a kendiliğinden kaydedilir: her intikal için bir kez, sessizce, yalnız güzergah (kişi ve araç bilgisi taşınmaz) =====
 async function bitenRotaKaydet() {
   try {
@@ -143,7 +152,10 @@ async function bitenRotaKaydet() {
           x.n[0] &&
           hav(x.n[x.n.length - 1].ll, p.n[p.n.length - 1].ll) < 200 &&
           hav(x.n[0].ll, p.n[0].ll) < 200);
-      if ((PL.L || []).some(ayni) || (await plKaydet(p))) store.set('it_bitenPlan', anah);
+      if ((PL.L || []).some(ayni) || (await plKaydet(p))) {
+        store.set('it_bitenPlan', anah);
+        arsivUygula();
+      }
     } finally {
       bitenRotaKaydet.yuk = 0;
     }
@@ -153,8 +165,17 @@ setTimeout(bitenRotaKaydet, 20000);
 setInterval(() => {
   if (!document.hidden) bitenRotaKaydet();
 }, 5 * 60000);
+
+// ===== Navigasyon teması: haritanın görünen kısmını ölç, hız/varış göstergelerini güncelle =====
+/* Harita kutusunun (#mapw) üstünü ve altını örten şeritler (px). Ana ekran yığılı düzende: başlık → hat → harita → panel →
+   alt gezinme; panel harita kutusunun alt kenarına biner. Yatay düzende panel yanda durur, yatayda örtüşmeyen öğe sayılmaz.
+   Ölçüm ayrıca gövdeye iki değişken yazar (yol tarifi ve ölçme şeritleri bunlara göre durur: 45-yerler.css, 510):
+   --hh şeridin (#hat) alt kenarı, --ph panelin (gizliyse alt çubuğun) üst kenarından ekranın altına (px, pencereye göre).
+   Bunlar haritaya sığdırma payı DEĞİLDİR: harita kutusu tam ekran değilken başlığı da sayarlar (pay için navPad). */
+const NAVP = { ust: 0, alt: 0 };
 let hudYaz = () => {},
   navOlc = () => {};
+// Harita kabının boyutu değişince Leaflet'e bildirir
 function haritaBoyut() {
   try {
     map.invalidateSize({ pan: false, animate: false });
@@ -173,56 +194,91 @@ try {
   haritaBoyut();
   const ol = () => {
     try {
-      const h = $('hat'),
-        p = $('panel');
-      if (h) document.body.style.setProperty('--hh', h.getBoundingClientRect().bottom + 'px');
-      if (p) {
-        const gor = p.offsetParent !== null && getComputedStyle(p).display !== 'none',
-          an = $('altNav');
-        document.body.style.setProperty(
-          '--ph',
-          (gor ? innerHeight - p.getBoundingClientRect().top : an ? innerHeight - an.getBoundingClientRect().top : 0) + 'px'
-        );
-      }
+      /* görünür öğenin dikey sınırları. Panel boy değiştirirken eski yerinden kayarak (transform) gelir: ölçülen, kaymanın
+         varacağı yer (öğenin kendi kaydırması düşülür), yoksa araç eski yere göre kalırdı */
+      const sinir = el => {
+        if (!el || !el.getClientRects().length) return null;
+        const r = el.getBoundingClientRect();
+        if (!r.height || !r.width) return null;
+        let ty = 0;
+        try {
+          const tf = getComputedStyle(el).transform;
+          if (tf && tf !== 'none') ty = new DOMMatrixReadOnly(tf).m42;
+        } catch (_) {}
+        return { top: r.top - ty, bottom: r.bottom - ty, left: r.left, right: r.right };
+      };
+      const hs = sinir($('hat')),
+        ps = sinir($('panel')),
+        as = sinir($('altNav'));
+      // --hh / --ph (yukarıdaki açıklama): harita kutusundan bağımsız, pencereye göre
+      const st = document.body.style,
+        yaz = (ad, v) => st.getPropertyValue(ad) !== v && st.setProperty(ad, v);
+      yaz('--hh', Math.round(hs ? hs.bottom : 0) + 'px');
+      yaz('--ph', Math.max(0, Math.round(ps ? innerHeight - ps.top : as ? innerHeight - as.top : 0)) + 'px');
+      const m = ($('mapw') || $('map')).getBoundingClientRect();
+      if (!m.height) return;
+      // yalnız harita kutusuyla yatayda örtüşen öğe haritayı örter
+      const kutu = r => (r && r.left < m.right - 1 && r.right > m.left + 1 ? r : null);
+      const h = kutu(hs),
+        p = kutu(ps),
+        an = kutu(as);
+      let ust = h ? h.bottom - m.top : 0,
+        alt = Math.max(p ? m.bottom - p.top : 0, an ? m.bottom - an.top : 0);
+      ust = Math.round(Math.min(Math.max(0, ust), m.height / 2));
+      alt = Math.round(Math.min(Math.max(0, alt), m.height / 2));
+      NAVP.ust = ust;
+      NAVP.alt = alt;
     } catch (_) {}
   };
   navOlc = ol;
   try {
     const ro = new ResizeObserver(ol);
-    ro.observe($('panel'));
-    ro.observe($('hat'));
+    ['mapw', 'panel', 'hat', 'altNav'].forEach(id => $(id) && ro.observe($(id)));
     ro.observe(document.querySelector('header'));
   } catch (_) {}
   addEventListener('resize', ol);
   setTimeout(ol, 300);
-  setInterval(ol, 3000);
+  // gösterge yazımı: değer değişmedikçe DOM'a dokunulmaz (bu öğelere başka alanlar da yazdığı için asıl metin karşılaştırılır)
+  const yazi = (el, t) => {
+    if (el && el.textContent !== t) el.textContent = t;
+  };
   hudYaz = () => {
     try {
       const akt = watchId != null || (CS.izle && typeof konvoyCanli === 'function' && konvoyCanli());
-      document.body.classList.toggle('hareket', !!(akt && R.length));
+      sinifYaz(document.body, 'hareket', !!(akt && R.length));
       if (!akt) return;
       const v = Math.max(0, Math.round((speed || 0) * 3.6));
-      $('nhV').textContent = isFinite(v) ? (v < 3 ? 0 : v) : 0;
-      try {
-        $('navHiz').querySelector('small').textContent = watchId != null ? 'KM/SA' : 'KONVOY';
-      } catch (_) {}
-      $('navHiz').classList.toggle('hizli', v > 90);
+      /* takipte konum kesilince son hız ekranda kalmaz: giderken 10 sn, dururken 30 sn konum gelmezse "–" (GPS kipindeki
+         kural, 280 gpsHizEski); yeni konumla hız geri gelir */
+      const eski = watchId != null && (!lastFixT || Date.now() - lastFixT > ((speed || 0) > 0 ? 10000 : 30000));
+      yazi($('nhV'), eski ? '–' : String(isFinite(v) ? (v < 3 ? 0 : v) : 0));
+      yazi($('navHiz').querySelector('small'), watchId != null ? 'KM/SA' : 'KONVOY');
+      sinifYaz($('navHiz'), 'hizli', !eski && v > 90);
       const tot = CUM[CUM.length - 1],
         kal = kalanYol(tot);
-      $('neKm').textContent = kal >= 10000 ? Math.round(kal / 1000) + ' km' : (kal / 1000).toFixed(1) + ' km';
+      yazi($('neKm'), kal >= 10000 ? Math.round(kal / 1000) + ' km' : (kal / 1000).toFixed(1) + ' km');
       const e = eta(last());
       if (e && isFinite(e)) {
         const d = new Date(e);
-        $('neVar').textContent = String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0');
+        yazi($('neVar'), String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0'));
+        /* belirsizlik payı v220'deki gibi birimsiz ("VARIŞ ±15"): " dk" ile 360 px'lik ekranda gösterge adı kesiliyordu */
         try {
-          const pm = watchId != null ? etaPay(last()) : 0,
-            sm = $('neVar').nextElementSibling;
-          if (sm) sm.textContent = pm ? 'VARIŞ ±' + pm : 'VARIŞ';
+          const pm = watchId != null ? etaPay(last()) : 0;
+          yazi($('neVar').nextElementSibling, pm ? 'Varış ±' + pm : 'Varış');
         } catch (_) {}
         const dk = Math.max(0, Math.round((e - Date.now()) / 60000));
-        $('neSure').textContent = dk >= 60 ? Math.floor(dk / 60) + ' sa ' + (dk % 60) + ' dk' : dk + ' dk';
+        yazi($('neSure'), dk >= 60 ? Math.floor(dk / 60) + ' sa ' + (dk % 60) + ' dk' : dk + ' dk');
       }
     } catch (_) {}
   };
-  setInterval(hudYaz, 1000);
+  // göstergeler yalnız ekran görünürken saniyede bir yazılır; öne gelince hemen
+  setInterval(() => {
+    if (!document.hidden) hudYaz();
+  }, 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      ol();
+      hudYaz();
+    }
+  });
 })();

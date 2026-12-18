@@ -1539,8 +1539,9 @@ async function takip(o) {
   await toastBekle(A, /^Başka telefonda yeni intikal kuruldu/, ts);
   dogrula(JSON.stringify(await depoP(A)) === yerelOnce, 'takip sürerken gelen başka intikal güzergahı değiştirmemeli');
   dogrula((((await A.depoOku('it_s_G')) || {}).p || 0) > 0, 'takip sürerken ilerleme silinmemeli');
-  await takipDurdur(A);
+  // bekleyen güzergah takip durdurulurken (390) ya da sonraki okumada yüklenir: sayım durdurmadan önce alınır
   ts = await toastSay(A);
+  await takipDurdur(A);
   await donus(A);
   await toastBekle(A, /^Yeni intikal güzergahı yüklendi$/, ts);
   dogrula(JSON.stringify(adlar(await depoP(A))) === '["Taşköprü","Ovacık"]', 'takip durunca yeni intikal yüklenmeli');

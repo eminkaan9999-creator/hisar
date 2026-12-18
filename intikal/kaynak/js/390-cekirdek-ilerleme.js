@@ -1,36 +1,91 @@
 // ---- İlerleme ----
+// Son noktaya varış yazıldı mı (otomatik "var" olayı ya da elle işaret)
+function varisVar() {
+  const k = last();
+  return k > 0 && (gecilen.has(k) || EV.some(e => e.k === k && e.t === 'var'));
+}
+// Aracın verilen güzergah metresini geçtiği anı son 30 dakikanın konum örneklerinden bulur; bulamazsa null (R2-12)
+function hizaZamani(hedefP) {
+  const Z = CS.hizIz || [];
+  for (let i = Z.length - 1; i > 0; i--)
+    if (Z[i - 1].p <= hedefP && Z[i].p >= hedefP) {
+      const a = Z[i - 1],
+        b = Z[i];
+      return Math.round(a.t + (b.t - a.t) * ((hedefP - a.p) / Math.max(1, b.p - a.p)));
+    }
+  return null;
+}
+/* Varış koşulu (R2-11): canlı takipte bitişe 300 m'den yakın olmak, ya da bitiş çevresinde (yakinM) uç noktaya çok yakın
+   konum / 60 sn duruş gerekir. Yol verisi yoksa (düz/kısmi) bitiş parçası gerçek yolu göstermediği için eski geniş koşul kalır.
+   Hareket kaydı (YÇN geçildi) olmadan varış yazılmaz (R2-27). */
+function varisKosulu() {
+  const tot = CUM[CUM.length - 1],
+    kal = tot - prog,
+    Y = yakinM();
+  if (watchId == null) return Math.abs(kal) < Y;
+  if (!gecilen.has(0)) return false;
+  if (ROUTE.src !== 'yol') return kal < Y;
+  if (kal < Math.min(300, Y)) return true;
+  if (kal >= Y) return false;
+  if (lastFix && hav(lastFix, R[R.length - 1]) < Math.max(200, 2 * (CS.acc || 50))) return true;
+  return !!(CS.durT && lastFixT - CS.durT > 60000);
+}
+// İlerlemeye göre geçiş ve varış olaylarını yazar
 function updateFromProg() {
+  const Y = yakinM();
   for (let k = 0; k < last(); k++) {
     if (gecilen.has(k)) continue;
-    if (prog > WPD[k] + YAKIN) {
+    if (prog > WPD[k] + Y) {
       if (!gecGuvenli(k)) break;
       gecilen.add(k);
-      const g = watchId != null ? gecisZamani(k, prog, lastFixT || Date.now()) : { ts: Date.now(), yk: 0 };
+      // saat, noktanın 1,5 km ötesinde değil noktanın hizasından geçilen an olarak yazılır (R2-12)
+      const g = watchId != null ? noktaGecisSaati(k, lastFixT || Date.now()) : { ts: Date.now(), yk: 0 };
       logEv(k, 'gec', g.ts, g.yk);
     }
   }
-  {
-    const k = last();
-    if (Math.abs(prog - WPD[k]) < YAKIN && !gecilen.has(k) && gecGuvenli(k)) {
-      // bitiş noktasıyla aynı yerdeki (ör. aynı tesis) ara noktalar hiç "geçilemez": varışta onları da geçildi say
-      for (let j = 1; j < k; j++)
-        if (!gecilen.has(j) && WPD[j] >= prog - YAKIN) {
-          gecilen.add(j);
-          logEv(j, 'gec', lastFixT || Date.now());
-        }
-      if (!EV.some(e => e.k === k && e.t === 'var')) logEv(k, 'var');
-    }
+  const k = last();
+  if (!varisVar() && varisKosulu() && gecGuvenli(k)) {
+    // bitiş noktasıyla aynı yerdeki (ör. aynı tesis) ara noktalar hiç "geçilemez": varışta onları da geçildi say
+    for (let j = 1; j < k; j++)
+      if (!gecilen.has(j) && WPD[j] >= prog - Y) {
+        gecilen.add(j);
+        logEv(j, 'gec', lastFixT || Date.now());
+      }
+    logEv(k, 'var', watchId == null ? Date.now() : CS.durT && CUM[CUM.length - 1] - prog >= 300 ? CS.durT : lastFixT || Date.now());
+    if (watchId != null) CS.varisT = Date.now();
   }
   saveProg();
 }
+// Geride kalan noktanın geçiş saati: konum örneklerinden hizadan geçiş anı; bulunamazsa doğrusal tahmin (yk: tahmini saat)
+function noktaGecisSaati(k, simdiT) {
+  const ts = hizaZamani(k === 0 ? Math.min(150, yakinM() / 2) : WPD[k]);
+  return ts ? { ts, yk: 0 } : gecisZamani(k, prog, simdiT);
+}
 const RC = { cizgi: '', ikon: [] };
 
-// navigasyon temasında haritanın görünen kısmı: üst bant ile alt panel arası
+// navigasyon temasında haritanın görünen kısmı: harita kutusunun üstünü ve altını örten şeritler (px; ölçüm 370 navOlc)
 function navPad() {
   if (!document.body.classList.contains('nav')) return { ust: 0, alt: 0 };
-  const cs = getComputedStyle(document.body);
-  return { ust: Math.max(0, parseFloat(cs.getPropertyValue('--hh')) || 0), alt: Math.max(0, parseFloat(cs.getPropertyValue('--ph')) || 0) };
+  return { ust: NAVP.ust, alt: NAVP.alt };
 }
+/* Haritaya sığdırma payı (fitBounds; tl: sol-üst, br: sağ-alt, px): haritanın her yönde en az %30'u (en az 80 px) açık kalır.
+   Pay haritadan büyük olursa Leaflet sığdırmayı hesaplayamaz ve en yakın düzeye (19) gider: güzergah yerine boş harita görünür */
+function sigPay(tl, br) {
+  try {
+    const sz = map.getSize();
+    [sz.x, sz.y].forEach((boy, i) => {
+      const pay = tl[i] + br[i],
+        kal = Math.max(80, boy * 0.3);
+      if (pay > 0 && boy - pay < kal) {
+        const k = Math.max(0, boy - kal) / pay;
+        tl[i] = Math.floor(tl[i] * k);
+        br[i] = Math.floor(br[i] * k);
+      }
+    });
+  } catch (_) {}
+  return { paddingTopLeft: tl, paddingBottomRight: br };
+}
+// Nokta haritanın görünen kısmının ortasındaki bölgede mi (kenarlara %20 pay)
 function navGorunur(ll) {
   try {
     const NP = navPad(),
@@ -43,6 +98,7 @@ function navGorunur(ll) {
     return true;
   }
 }
+// Noktayı haritanın görünen kısmının ortasına getirir (z verilirse o yakınlıkta)
 function navOrtala(ll, z) {
   try {
     const NP = navPad(),
@@ -58,6 +114,39 @@ function navOrtala(ll, z) {
     } catch (__) {}
   }
 }
+/* Kontrol noktası işareti (tasarım sistemi .isaret). Ad etiketi yalnız önemli noktada (başlangıç, bitiş, bulunulan, sıradaki)
+   yazılır; .mk/.nx/.imp/.bit eski etiket ayıklayıcının (etiketAyikla) kancalarıdır */
+function isaretHtml(k, s, imp, sira) {
+  const son = k === last(),
+    sinif = 'isaret mk ' + s + (imp ? ' imp' : '') + (sira ? ' siradaki nx' : '') + (son ? ' varis bit' : '');
+  return (
+    '<div class="' +
+    sinif +
+    '"><i></i>' +
+    (imp ? '<span class="isaret-ad"><em>' + esc(kod(k)) + '</em>' + esc(ad(k)) + '</span>' : '') +
+    '</div>'
+  );
+}
+// Üst ilerleme hattındaki duraklar: konum --x (0–1) ile verilir; yazı yalnız ilk ve son noktada (dar ekranda üst üste binmesin)
+function hatDuraklar(total) {
+  const nx = nextIdx();
+  return ORD.map((pi, k) => {
+    const s = st(k),
+      x = Math.min(1, Math.max(0, WPD[k] / total)).toFixed(4),
+      ilk = k === 0,
+      son = k === last();
+    return (
+      '<i class="tkp-durak ' +
+      s +
+      (k === nx && s === 'sir' ? ' siradaki' : '') +
+      '" style="--x:' +
+      x +
+      '"></i>' +
+      (ilk || son ? '<b class="tkp-durak-ad' + (ilk ? ' ilk' : ' son') + '" style="--x:' + x + '">' + esc(ad(k)) + '</b>' : '')
+    );
+  }).join('');
+}
+// Ana ekranı (çizgiler, araç, hat, işaretler, durum satırı, göstergeler) ilerlemeye göre çizer
 function render(fit) {
   if (!R.length) return;
   const total = CUM[CUM.length - 1];
@@ -109,31 +198,18 @@ function render(fit) {
         if (v && !NV.acik) v.style.transform = 'rotate(' + aci.toFixed(0) + 'deg)';
       }
     }
-    const yz = x => ((x / total) * 100).toFixed(2) + '%';
-    $('hatDolu').style.width = yz(prog);
-    $('hatBus').style.left = 'calc(22px + (100% - 44px) * ' + (prog / total).toFixed(4) + ')';
-    $('hatBus').classList.toggle('sol', false);
-    const hk = ORD.map((pi, k) => st(k)).join();
+    // üst ilerleme hattı: dolu kısım --oran, araç simgesi --x
+    const oran = Math.min(1, Math.max(0, prog / total)).toFixed(4),
+      hd = $('hatDolu'),
+      hb = $('hatBus');
+    sinifYaz(hd, 'tkp-dolu', true);
+    sinifYaz(hb, 'tkp-arac', true);
+    if (hd.style.getPropertyValue('--oran') !== oran) hd.style.setProperty('--oran', oran);
+    if (hb.style.getPropertyValue('--x') !== oran) hb.style.setProperty('--x', oran);
+    const hk = ORD.map((pi, k) => st(k)).join() + '|' + nextIdx();
     if (hk !== RC.hat) {
       RC.hat = hk;
-      $('hatDur').innerHTML = ORD.map((pi, k) => {
-        const x = 'calc(22px + (100% - 44px) * ' + (WPD[k] / total).toFixed(4) + ')';
-        return (
-          '<i class="' +
-          st(k) +
-          '" style="left:' +
-          x +
-          '"></i>' +
-          (k === 0 || k === last() || st(k) === 'bur' || k === nextIdx()
-            ? '<b style="left:' +
-              x +
-              (k === 0 ? ';transform:none;margin-left:-6px' : k === last() ? ';transform:translateX(-100%);margin-left:6px' : '') +
-              '">' +
-              esc(ad(k)) +
-              '</b>'
-            : '')
-        );
-      }).join('');
+      htmlYaz($('hatDur'), hatDuraklar(total));
     }
   }
   const nx = nextIdx();
@@ -143,32 +219,15 @@ function render(fit) {
     const ik = s + imp + yon + (k === nx);
     if (RC.ikon[k] === ik) return;
     RC.ikon[k] = ik;
-    pins[k].setIcon(
-      L.divIcon({
-        className: '',
-        html:
-          '<div class="mk ' +
-          s +
-          (imp ? ' imp' : '') +
-          (k === nx && s === 'sir' ? ' nx' : '') +
-          (k === last() ? ' bit' : '') +
-          '"><i>' +
-          (k === last() ? '🏁' : s === 'gec' ? '✓' : '') +
-          '</i><span><em>' +
-          esc(kod(k)) +
-          (s === 'gec' ? ' ✓' : '') +
-          '</em><b>' +
-          esc(ad(k)) +
-          '</b></span></div>',
-        iconSize: [0, 0]
-      })
-    );
+    pins[k].setIcon(L.divIcon({ className: '', html: isaretHtml(k, s, imp, k === nx && s === 'sir'), iconSize: [0, 0] }));
     pins[k].setZIndexOffset(s === 'bur' ? 900 : imp ? 600 : 400);
   });
   etiketAyikla();
+  // sığdırmadan önce görünen alan yeniden ölçülür: şerit ve panel aynı görevde değişmiş olabilir (açılışta ilk ölçümden önce de)
+  if (fit) navOlc();
   const NP = navPad();
   if (fit === 'hepsi') {
-    const fo = { paddingTopLeft: [30, NP.ust + 20], paddingBottomRight: [document.body.classList.contains('nav') ? 74 : 30, NP.alt + 20] };
+    const fo = sigPay([30, NP.ust + 20], [document.body.classList.contains('nav') ? 74 : 30, NP.alt + 20]);
     if (RC.ilk) fo.animate = false;
     map.fitBounds(L.latLngBounds(R), fo);
   } else if (fit) {
@@ -176,13 +235,19 @@ function render(fit) {
       b = L.latLngBounds([here, here]);
     if (n >= 0) b.extend([+PTS[ORD[n]][4], +PTS[ORD[n]][5]]);
     if (lastFix) b.extend(lastFix);
-    map.fitBounds(b, { paddingTopLeft: [60, NP.ust + 40], paddingBottomRight: [60, NP.alt + 40], maxZoom: 11 });
-  } else if (NV.acik) {
-  } else if (follow && (prog > 0 || lastFix) && Date.now() - elle > 8000 && !document.body.classList.contains('gpsMod') && !navGorunur(pos))
+    map.fitBounds(b, Object.assign(sigPay([60, NP.ust + 40], [60, NP.alt + 40]), { maxZoom: 11 }));
+  } else if (
+    !NV.acik &&
+    follow &&
+    (prog > 0 || lastFix) &&
+    Date.now() - elle > 8000 &&
+    !document.body.classList.contains('gpsMod') &&
+    !navGorunur(pos)
+  )
     navOrtala(pos);
   const c = curIdx(),
     n = nextIdx(),
-    bitti = total - prog < YAKIN && prog > 0;
+    bitti = varisVar();
   let d;
   if (bitti) d = 'Bitiş noktasına ulaşıldı: ' + kod(last()) + ' ' + ad(last());
   else if (c >= 0) d = kod(c) + ' ' + ad(c) + ' – noktadayız';
@@ -194,9 +259,9 @@ function render(fit) {
   if (n >= 0 && !bitti) a = 'Sıradaki: ' + kod(n) + ' ' + ad(n);
   if (yolMola()) a = 'Moladasınız · ' + yolMolaYer(yolMola());
   else if (offRoute) a = 'Güzergah dışındasınız';
-
-  $('durum').textContent = d;
-  $('alt').textContent = a;
+  // #durum'a başka alanlar da doğrudan yazdığı için önbellekli yaz() yerine asıl metin karşılaştırılır
+  if ($('durum').textContent !== d) $('durum').textContent = d;
+  if ($('alt').textContent !== a) $('alt').textContent = a;
   noktaDugme();
   bildirimDugme();
   gostergeYaz(n, bitti, total);
@@ -205,29 +270,87 @@ function render(fit) {
     yolBilgiYaz();
   }
 }
+/* Tarih-saat grubunu (DTG) zamana çevirir. İki yazım da okunur: "171600 C ARA 26" ve bilgi notunun canlı
+   üreticisinin (dtgNot) yazdığı "171600 ARA C 26" (R2-29) */
 function dtgZaman(t) {
-  const m = /^(\d\d)(\d\d)(\d\d)\s*C\s*(\S+)\s*(\d\d)/.exec((t || '').trim());
+  const m = /^(\d\d)(\d\d)(\d\d)\s*(?:C\s*(\S+)|(\S+)\s*C)\s*(\d\d)\b/.exec((t || '').trim());
   if (!m) return null;
-  const ay = AY.indexOf(m[4].toLocaleUpperCase('tr-TR'));
+  const ay = AY.indexOf((m[4] || m[5]).toLocaleUpperCase('tr-TR'));
   if (ay < 0) return null;
-  return new Date(2000 + +m[5], ay, +m[1], +m[2], +m[3]).getTime();
+  return new Date(2000 + +m[6], ay, +m[1], +m[2], +m[3]).getTime();
 }
+// Bu intikalin kimliği (son konum kaydının hangi intikale ait olduğunu ayırmak için)
+function intikalKimlik() {
+  return (CFG && ((CFG.n || {}).iid || CFG.pv)) || 0;
+}
+// Bir önceki bilinen konum (aynı intikalde, 36 saat içinde) ya da planlanan hareket saati; geçiş saati tahmini için
 function oncekiKonum() {
   const o = store.get('it_son_' + yon);
-  if (o && o.t && o.p != null && o.p <= prog + 5000 && Date.now() - o.t < 36 * 3600e3) return o;
+  if (o && o.t && o.p != null && o.p <= prog + 5000 && Date.now() - o.t < 36 * 3600e3 && (o.iid == null || o.iid === intikalKimlik()))
+    return o;
   const n = N(),
     t0 = dtgZaman(yon === 'G' ? n.tG : n.tD);
   if (t0 && t0 < Date.now()) return { p: 0, t: t0 };
   return null;
 }
+/* Noktanın geçiş saatini önceki konumla şimdiki konum arasında doğrusal tahmin eder; yk: saat tahmini (3 dk'dan uzun aralık).
+   Nokta son bilinen konumun gerisindeyse (orada geçilmiş ama yazılmamış: v220'nin atladığı ya da sonraki noktası elle geçilen
+   nokta) geçiş o konumdan öncedir: "şimdi" yerine o konumun saati, tahmini olarak yazılır. Saat, sonraki bir noktanın yazılı
+   geçiş saatini aşmaz (v220'de "şimdi" yazılıyor, bilgi notunda saat sırası bozuluyordu). */
 function gecisZamani(k, simdiP, simdiT) {
-  const o = CS.onceki || oncekiKonum();
-  const hedef = WPD[k];
-  if (!o || simdiP <= o.p || hedef < o.p) return { ts: simdiT, yk: 0 };
-  const ts = Math.round(o.t + (simdiT - o.t) * Math.min(1, Math.max(0, (hedef - o.p) / (simdiP - o.p))));
-  return { ts, yk: simdiT - o.t > 180000 ? 1 : 0 };
+  const o = CS.onceki || oncekiKonum(),
+    hedef = WPD[k],
+    tavan = EV.reduce((m, e) => (e.k > k && (e.t === 'gec' || e.t === 'var') && e.ts < m ? e.ts : m), simdiT);
+  let g;
+  if (!o) g = { ts: simdiT, yk: 1 };
+  else if (simdiP <= o.p || hedef < o.p) g = { ts: Math.min(simdiT, o.t), yk: 1 };
+  else
+    g = {
+      ts: Math.round(o.t + (simdiT - o.t) * Math.min(1, Math.max(0, (hedef - o.p) / (simdiP - o.p)))),
+      yk: simdiT - o.t > 180000 ? 1 : 0
+    };
+  return g.ts > tavan ? { ts: tavan, yk: 1 } : g;
 }
+/* Takip başlarken/yeniden eşleşirken (ILK) konumu güzergaha oturtur: geride kalan noktalar tahmini saatle geçilmiş sayılır.
+   Bir noktayı geçirecek ilk eşleşme ikinci bir konumla doğrulanır (tek hatalı konum toplu geçiş yazdırmasın). */
+function ilkEslesme(r) {
+  const Y = yakinM(),
+    yeniP = Math.max(prog, r.d);
+  const gecer = WPD.some((d, k) => k < last() && !gecilen.has(k) && yeniP > d + Y);
+  if (gecer && !(CS.ilkAday && Math.abs(CS.ilkAday - yeniP) < 2000)) {
+    CS.ilkAday = yeniP;
+    return false;
+  }
+  CS.ilkAday = 0;
+  ILK = false;
+  let n = 0;
+  for (let k = 0; k < last(); k++) {
+    if (!gecilen.has(k) && yeniP > WPD[k] + Y) {
+      gecilen.add(k);
+      const g = gecisZamani(k, yeniP, lastFixT || Date.now());
+      const e = { k, t: 'gec', ts: g.ts };
+      if (g.yk) e.yk = 1;
+      EV.push(e);
+      if (k > 0 && itEkle(e)) n++;
+    }
+  }
+  prog = yeniP;
+  saveProg();
+  setTimeout(() => yayinla(true), 300);
+  if (!CS.sessizIlk && !varisVar()) {
+    const lp = [...gecilen].sort((x, y) => y - x)[0];
+    bildirimGonder('İntikal takibi başladı.' + (lp != null ? ' Son geçilen nokta: ' + kod(lp) + '.' : ''), 3);
+  }
+  CS.sessizIlk = 0;
+  if (n) toast('Konumuna göre ' + n + ' nokta geçilmiş sayıldı; saatleri tahmini yazıldı');
+  return true;
+}
+// Yeni konum: süzgeç, hız, güzergaha izdüşüm, ilerleme, olaylar, çizim ve yayın
 function onFix(p) {
+  // aynı ham konum iki kez gelirse (izleme yeniden kurulurken) bir kez işlenir: puan ve sayaçlar iki kez ilerlemesin (R2-21)
+  const ham = p.timestamp + ':' + p.coords.latitude + ':' + p.coords.longitude;
+  if (CS.sonHam === ham) return;
+  CS.sonHam = ham;
   // telefon kaba konum veriyorsa (Kesin Konum kapalı / bina içi) sessizce takılı kalma: uyar
   try {
     const a_ = p.coords.accuracy || 0,
@@ -271,56 +394,41 @@ function onFix(p) {
       store.set('it_sonFix', { ll, t: lastFixT, sp: speed });
     } catch (_) {}
   }
-  $('gps').className = 'dot live';
-  try {
-    sapmaKontrol(ll, p.coords.speed);
-  } catch (_) {}
+  if ($('gps').className !== 'dot live') $('gps').className = 'dot live';
+  // rota dışı uyarısı yalnız yol geometrisi varken ve intikal sürerken (hareketten önce, varıştan sonra değil) (R2-09, R2-05)
+  if (ROUTE.src === 'yol' && gecilen.has(0) && !varisVar())
+    try {
+      sapmaKontrol(ll, p.coords.speed);
+    } catch (_) {}
   const from = prog > 0 ? idxAt(Math.max(0, prog - 20000)) : 0,
     to = prog > 0 ? idxAt(prog + 300000) + 1 : null;
-  let r = project(ll, from, to);
-  if (r.off > 5000 && prog > 0) r = project(ll);
+  let r = projeSurekli(ll, prog, from, to);
+  if (r.off > 5000 && prog > 0) r = projeSurekli(ll, prog);
   const tol = ROUTE.src === 'düz' ? 40000 : ROUTE.src === 'kısmi' ? 20000 : 12000;
-  const dt = CS.sonFixT ? Math.max(1, (lastFixT - CS.sonFixT) / 1000) : 3600;
+  // sıçrama bütçesi son KABUL edilen ilerlemeden ölçülür: reddedilen konum açığı kapatmayı engellemesin (R2-02)
+  const kabulT = CS.sonKabulT || CS.sonFixT;
+  const dt = kabulT ? Math.max(1, (lastFixT - kabulT) / 1000) : 3600;
   CS.sonFixT = lastFixT;
   const ileriMax = ILK ? 1e9 : Math.max(5000, dt * 45);
   const molada = !!yolMola();
   offRoute = !molada && r.off > tol;
-  if (!molada && r.off < 40000 && r.d > prog - 2000 && r.d - prog <= ileriMax) {
-    if (ILK) {
-      ILK = false;
-      const yeniP = Math.max(prog, r.d);
-      let n = 0;
-      for (let k = 0; k < last(); k++) {
-        if (!gecilen.has(k) && yeniP > WPD[k] + YAKIN) {
-          gecilen.add(k);
-          const g = gecisZamani(k, yeniP, lastFixT || Date.now());
-          const e = { k, t: 'gec', ts: g.ts };
-          if (g.yk) e.yk = 1;
-          EV.push(e);
-          if (k > 0 && itEkle(e)) n++;
-        }
-      }
-      prog = yeniP;
-      saveProg();
-      setTimeout(() => yayinla(true), 300);
-      {
-        const lp = [...gecilen].sort((x, y) => y - x)[0];
-        bildirimGonder('İntikal takibi başladı.' + (lp != null ? ' Son geçilen nokta: ' + kod(lp) + '.' : ''), 3);
-      }
-      if (n) toast('Konumuna göre ' + n + ' nokta geçilmiş sayıldı; saatleri tahmini yazıldı');
-    } else prog = Math.max(prog, r.d);
+  // kaba konum (400 m'den kötü) ilerlemeyi ileri atmaz (R2-32)
+  if (!molada && (p.coords.accuracy || 0) <= 400 && r.off < 40000 && r.d > prog - 2000 && r.d - prog <= ileriMax) {
+    if (!ILK || ilkEslesme(r)) {
+      if (!ILK) prog = Math.max(prog, r.d);
+      CS.sonKabulT = lastFixT;
+    }
   }
-  ILK = false;
   if (!molada && !offRoute) {
     const Z = (CS.hizIz = CS.hizIz || []);
     Z.push({ t: lastFixT || Date.now(), p: prog });
     while (Z.length > 2 && Z[Z.length - 1].t - Z[0].t > 30 * 60000) Z.shift();
   }
   if (molada) CS.hizIz = [];
-  if (!molada) {
-    izEkle(ll);
-    izdenGecis();
-  }
+  // varış için bitiş çevresinde duruş anı (R2-11)
+  if (CUM[CUM.length - 1] - prog < yakinM() && speed != null && speed < 1.5) CS.durT = CS.durT || lastFixT;
+  else CS.durT = 0;
+  if (!molada) izEkle(ll);
   setTimeout(gpsDurum, 0);
   try {
     sesKontrol();
@@ -328,32 +436,134 @@ function onFix(p) {
   if (KC.d == null) setTimeout(kalanCanliGetir, 500);
   CS.canliFix = { acc: p.coords.accuracy || 999, hd: p.coords.heading, sp: p.coords.speed, off: r.off };
   try {
+    if (!molada) izdenGecisSurekli();
     akilliMola(ll, p);
-  } catch (_) {}
-  try {
     updateFromProg();
   } finally {
     CS.canliFix = null;
   }
   if (!offRoute) {
     CS.onceki = { p: prog, t: lastFixT || Date.now() };
-    store.set('it_son_' + yon, CS.onceki);
+    store.set('it_son_' + yon, { p: CS.onceki.p, t: CS.onceki.t, iid: intikalKimlik() });
   }
   render(false);
   yayinla(false);
+  takipBitisDenetle();
 }
+/* Şehir içinde kalan (çevre yolundan geçilen) nokta için yedek geçiş: güzergah metresi, gidiş yönü ve güvenli geçiş
+   puanıyla karar verilir; duran araçta, yönü bilinmeyen konumda ve hareket yazılmadan karar yok (R2-01). Elle geri
+   alınan nokta 10 dk boyunca kendiliğinden yeniden geçilmez (R2-02). */
+function izdenGecisSurekli() {
+  if (watchId == null || !lastFix || yolMola() || !R.length || !gecilen.has(0)) return;
+  const F = CS.canliFix;
+  if (!F || !((speed || 0) > 3)) return;
+  let hd = F.hd;
+  if (hd == null || isNaN(hd)) {
+    hd = null;
+    const L_ = TR.l || [];
+    for (let i = L_.length - 1; i >= 0; i--)
+      if (L_[i] && hav(L_[i], lastFix) > 100) {
+        hd = rotaAcisi(L_[i], lastFix);
+        break;
+      }
+  }
+  if (hd == null) return;
+  const Y = yakinM();
+  for (let k = 1; k < last(); k++) {
+    if (gecilen.has(k)) continue;
+    if (CS.elleGeri && CS.elleGeri[k] && Date.now() - CS.elleGeri[k] < 10 * 60000) return;
+    const i0 = idxAt(WPD[k]),
+      i1 = idxAt(Math.min(CUM[CUM.length - 1], WPD[k] + 40000)) + 1;
+    const r = project(lastFix, i0, i1),
+      ry = rotaYonu(r.d);
+    const sapma = ry == null ? 0 : Math.abs(((hd - ry + 540) % 360) - 180);
+    if (r.off < 1500 && r.d > WPD[k] + Y && sapma < 60 && gecGuvenli(k)) {
+      for (let x = 1; x <= k; x++)
+        if (!gecilen.has(x)) {
+          gecilen.add(x);
+          const ts = hizaZamani(WPD[x]);
+          logEv(x, 'gec', ts || lastFixT || Date.now(), ts ? 0 : 1);
+        }
+      prog = Math.max(prog, r.d);
+      saveProg();
+    }
+    return;
+  }
+}
+// İki nokta arasındaki pusula açısı (derece, kuzey 0)
+function rotaAcisi(a, b) {
+  const y = ((b[0] - a[0]) * Math.PI) / 180,
+    x = (((b[1] - a[1]) * Math.PI) / 180) * Math.cos((a[0] * Math.PI) / 180);
+  return ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
+}
+/* Varış son durumdur (R2-05): varıştan 10 dk sonra ya da araç 2 dk durunca takip kendiliğinden kapanır,
+   son durum yayınlanır ve intikal arşive alınır */
+function takipBitisDenetle() {
+  if (!CS.varisT || watchId == null) return;
+  const ge = Date.now() - CS.varisT;
+  if (ge > 10 * 60000 || (speed != null && speed < 1 && ge > 120000)) takipBitir();
+}
+// Varıştan sonra takibi kapatır ve intikali arşive alır
+function takipBitir() {
+  CS.varisT = 0;
+  try {
+    yayinla(true);
+  } catch (_) {}
+  if (watchId != null) startStop();
+  store.del('it_son_' + yon);
+  store.set('it_arsiv', arsivAnah());
+  arsivUygula();
+  toast('İntikal tamamlandı; takip kapatıldı.');
+}
+// Konum hatası: izin reddinde takip durur ve telefona uygun ayar yolu söylenir (R2-21)
 function onErr(e) {
   $('gps').className = 'dot off';
   if (e.code === 3) {
     gpsDurum();
     return;
   }
-  toast(e.code === 1 ? 'Konum izni yok: Ayarlar > Gizlilik > Konum Servisleri > Safari' : 'Konum alınamadı, tekrar deneniyor');
+  if (e.code === 1) {
+    if (watchId != null) startStop();
+    toast(
+      KUR_IOS
+        ? 'Konum izni yok. Ayarlar > Gizlilik > Konum Servisleri bölümünden bu uygulamaya izin verin.'
+        : 'Konum izni yok. Telefonun konum ayarından ve tarayıcının site izinlerinden bu uygulamaya konum izni verin.'
+    );
+    return;
+  }
+  toast('Konum alınamadı, tekrar deneniyor');
 }
+// Başlat/durdur düğmesinin yazısı ve görünümü
+function baslatDugmeYaz(acik) {
+  const b = $('bStart');
+  yaz(b.querySelector('span'), acik ? 'İntikali durdur' : 'İntikali başlat');
+  sinifYaz(b, 'stop', acik);
+}
+/* Açılışta yarım kalan takip sürdürülsün mü (R2-05): varılmış ya da 12 saattir hiçbir izi olmayan (bayat) intikalde
+   takip kendiliğinden başlamaz */
+function takipSurdurulsunMu() {
+  if (varisVar()) return false;
+  const son = Math.max(store.get('it_basT') || 0, (store.get('it_sonFix') || {}).t || 0, ...EV.map(e => +e.ts || 0));
+  return Date.now() - son < 12 * 3600e3;
+}
+// Asistanın öneri satırını hemen tazeler (takip başlayınca/durunca 20 sn beklemesin)
+function oneriTazele() {
+  try {
+    if (typeof onerCiz === 'function') onerCiz();
+  } catch (_) {}
+}
+// İntikal takibini başlatır ya da durdurur (düğme, açılışta sürdürme, devralma)
 async function startStop() {
   if (CFG && CFG.c && !hesapVar() && watchId == null) {
     hesapAc();
     toast('Önce hesabınızla giriş yapın');
+    return;
+  }
+  // açılışta (730 basla) yarım kalan takip: bitmiş ya da bayat intikalde kendiliğinden başlatma
+  const acilis = RC.ilk === 1 && watchId == null;
+  if (acilis && !takipSurdurulsunMu()) {
+    store.set('it_takip', 0);
+    if (!varisVar()) toast('Önceki takip uzun süredir durmuştu; kendiliğinden başlatılmadı.');
     return;
   }
   try {
@@ -363,21 +573,51 @@ async function startStop() {
   if (watchId != null) {
     navigator.geolocation.clearWatch(watchId);
     watchId = null;
+    CS.varisT = 0;
     store.set('it_takip', 0);
-    $('bStart').querySelector('span').textContent = 'İntikali Başlat';
-    $('bStart').classList.remove('stop');
+    baslatDugmeYaz(false);
     $('gps').className = 'dot';
+    ekranAcikTut();
+    oneriTazele();
+    /* panel hemen takip dışı hâline döner: son hız ("HIZ 93 km/sa") ve "Geçildi" / "Mola ver" düğmeleri kalmaz (R5 C1.8).
+       Açılışta (basla) durdurulduysa basla zaten baştan çizer */
+    speed = null;
+    if (RC.ilk !== 1)
+      try {
+        render(false);
+      } catch (_) {}
+    /* takip sürerken gelen başka intikalin güzergahı (150 gzOku, GZ.bekleyen) 30 sn beklemeden yüklenir. GZ, güzergah
+       alanının 150'sinde tanımlıdır (birleşince var olur); bu alan kopyasında yoksa dokunulmaz */
     try {
-      if (!(typeof CK !== 'undefined' && CK.w != null) && !(typeof AR !== 'undefined' && AR.w != null) && wake) {
-        wake.release();
-        wake = null;
-      }
-    } catch (e) {}
+      // eslint-disable-next-line no-undef
+      if (typeof GZ !== 'undefined' && GZ.bekleyen) gzOku();
+    } catch (_) {}
     return;
   }
   if (!navigator.geolocation) {
     toast('Bu cihazda konum yok');
     return;
+  }
+  // biten intikalin üstüne aynı güzergahta yeni intikal: önceki ilerleme temizlenmeden başlatılırsa hiçbir şey işlemez (R2-08)
+  if (!acilis && (varisVar() || arsivMi())) {
+    if (
+      !(await onay(
+        'Önceki intikal tamamlanmış',
+        'Aynı güzergahta yeni intikal başlatılsın mı? Önceki intikalin ilerlemesi ve bilgi notu maddeleri silinir.',
+        { evet: 'Yeniden başlat', tehlike: true }
+      ))
+    )
+      return;
+    if (watchId != null) return;
+    intikalSifirla([yon]);
+    saveProg();
+    arsivUygula();
+    RC.hat = '';
+    RC.ikon = [];
+    render(true);
+    try {
+      nbTazele();
+    } catch (_) {}
   }
   if ($('simOn').checked) {
     $('simOn').checked = false;
@@ -385,125 +625,147 @@ async function startStop() {
   }
   HZT = hizDurum(0, rotaYonF);
   watchId = konumIzle(onFix, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }, 0, rotaYonF, HZT);
-  CS.basT = Date.now();
+  /* başlangıç damgası, görülen en büyük damgadan büyük tutulur ve ilk yayından önce kanaldaki son yayına göre düzeltilir
+     (090 basTTazele): saati geri olan ya da kanalı hiç izlememiş telefon da devralabilir (R3-06). Açılışta sürdürülen takip
+     eski damgasını korur: uygulama kapalıyken başka telefon devraldıysa takibi geri almaz, ilk okumada bırakır */
+  const eskiBasT = +store.get('it_basT') || 0;
+  CS.basT = acilis && eskiBasT ? eskiBasT : Math.max(Date.now(), (CS.sbGor || 0) + 1);
   store.set('it_basT', CS.basT);
+  CS.basTOku = acilis ? null : basTTazele();
   setTimeout(gpsDurum, 100);
   if (CS.es || CS.izle) izlemeDurdur();
   store.set('it_takip', 1);
   ILK = true;
+  CS.sessizIlk = 0;
+  CS.ilkAday = 0;
   CS.onceki = null;
-  $('bStart').querySelector('span').textContent = 'İntikali Durdur';
-  $('bStart').classList.add('stop');
+  CS.sonKabulT = 0;
+  CS.hizIz = [];
+  CS.varisT = 0;
+  baslatDugmeYaz(true);
+  ekranAcikTut();
+  oneriTazele();
+}
+/* Ekranı açık tutar (tek sahip): takip, canlı konum ya da araç paylaşımı sürerken kilit istenir; hiçbiri yoksa
+   bırakılır. Sayfa öne gelince yeniden istenir (R2-21: iki dinleyici aynı anda istediğinde kilit sahipsiz kalıyordu) */
+async function ekranAcikTut() {
+  const gerek = watchId != null || (typeof CK !== 'undefined' && CK.w != null) || (typeof AR !== 'undefined' && AR.w != null);
   try {
+    if (!gerek) {
+      if (wake) {
+        const w = wake;
+        wake = null;
+        await w.release();
+      }
+      return;
+    }
+    if (document.visibilityState !== 'visible' || (wake && !wake.released) || ekranAcikTut.yuk || !navigator.wakeLock) return;
+    ekranAcikTut.yuk = 1;
     wake = await navigator.wakeLock.request('screen');
-  } catch (e) {}
+  } catch (_) {
+  } finally {
+    ekranAcikTut.yuk = 0;
+  }
+}
+// Takip telefonu arka plana alınınca: son durum şifreli yayınlanır; intikal sürerken izleyenlere en çok 10 dakikada bir haber verilir
+function arkaPlanBildir() {
+  // son durum tam yükle (maddeler dahil) yayınlanır; hız 0 yazılır (telefon artık konum göndermeyecek)
+  const yuk = durumYuku(true, { sp: 0 });
+  sifrele(yuk)
+    .then(body => Promise.all([sbKonumGonder(body, true), ntfyGonder(body, yuk, true)]))
+    .catch(() => {});
+  CS.gizliBild = 0;
+  // varıştan sonra, hareketten önce ve 10 dakikada birden sık bildirim yok (R2-22, R2-05)
+  if (!gecilen.has(0) || varisVar() || Date.now() - (CS.gizliBildT || 0) < 10 * 60000) return;
+  CS.gizliBildT = Date.now();
+  CS.gizliBild = 1;
+  const lp = [...gecilen].sort((x, y) => y - x)[0],
+    metin =
+      'Konvoy telefonunda uygulama arka plana alındı; konum güncellemesi duraklatıldı (saat ' +
+      hm(Date.now()) +
+      (lp != null ? ', son geçilen nokta ' + kod(lp) : '') +
+      ').';
+  pushGonder(metin, true);
+  if (ntfyKapali()) return; // güvenli modda ntfy'ye istek gitmez (080)
+  bildirimKanali()
+    .then(t =>
+      fetch('https://ntfy.sh/' + t, {
+        method: 'POST',
+        keepalive: true,
+        body: metin,
+        headers: {
+          'Title': '=?UTF-8?B?' + b64(new TextEncoder().encode('HİSAR İntikal Takip')) + '?=',
+          'Tags': 'warning',
+          'Priority': '3'
+        }
+      })
+    )
+    .catch(() => {});
 }
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') ekranAcikTut();
   if (watchId == null || !(CFG && CFG.c) || yolMola()) return;
   if (document.visibilityState === 'hidden') {
-    sifrele({
-      y: yon,
-      p: Math.round(prog),
-      g: [...gecilen],
-      e: EV,
-      it: IT,
-      sil: SIL,
-      kk: (() => {
-        try {
-          return Math.round(kalanYol(CUM[CUM.length - 1]));
-        } catch (_) {
-          return null;
-        }
-      })(),
-      va: (() => {
-        try {
-          return Math.round(eta(last()));
-        } catch (_) {
-          return null;
-        }
-      })(),
-      ll: lastFix,
-      sp: 0,
-      t: Date.now()
-    })
-      .then(body => {
-        sbKonumGonder(body, true);
-        return body;
-      })
-      .then(body => fetch('https://ntfy.sh/' + (CFG && CFG.c).t, { method: 'POST', body, keepalive: true }))
-      .catch(() => {});
-    const lp = [...gecilen].sort((x, y) => y - x)[0];
-    bildirimKanali()
-      .then(t =>
-        fetch('https://ntfy.sh/' + t, {
-          method: 'POST',
-          keepalive: true,
-          body:
-            'Konvoy telefonunda uygulama arka plana alındı; konum güncellemesi duraklatıldı (saat ' +
-            hm(Date.now()) +
-            (lp != null ? ', son geçilen nokta ' + kod(lp) : '') +
-            ').',
-          headers: {
-            'Title': '=?UTF-8?B?' + b64(new TextEncoder().encode('HİSAR İntikal Takip')) + '?=',
-            'Tags': 'warning',
-            'Priority': '3'
-          }
-        })
-      )
-      .catch(() => {});
-    pushGonder(
-      'Konvoy telefonunda uygulama arka plana alındı; konum güncellemesi duraklatıldı (saat ' +
-        hm(Date.now()) +
-        (lp != null ? ', son geçilen nokta ' + kod(lp) : '') +
-        ').',
-      true
-    );
+    arkaPlanBildir();
     CS.gizli = Date.now();
-  } else if (CS.gizli && Date.now() - CS.gizli > 60000) {
+  } else if (CS.gizli) {
+    // yalnız "duraklatıldı" haberi gönderilmişse ve ara 1 dakikadan uzunsa eşi gönderilir
+    if (CS.gizliBild && Date.now() - CS.gizli > 60000)
+      bildirimGonder('Konum güncellemesi yeniden başladı (saat ' + hm(Date.now()) + ').', 3);
     CS.gizli = 0;
-    bildirimGonder('Konum güncellemesi yeniden başladı (saat ' + hm(Date.now()) + ').', 3);
+    CS.gizliBild = 0;
   }
 });
-document.addEventListener('visibilitychange', async () => {
-  const ekranAcik = watchId != null || (typeof CK !== 'undefined' && CK.w != null) || (typeof AR !== 'undefined' && AR.w != null);
-  if (ekranAcik && document.visibilityState === 'visible') {
-    try {
-      if (!wake || wake.released) wake = await navigator.wakeLock.request('screen');
-    } catch (e) {}
-  }
-});
+// Haritadaki nokta işaretine dokunma: "geçildi" işaretini kaldırır ya da noktayı elle geçildi/varıldı yapar
 async function manuel(k) {
+  const Y = yakinM();
   if (gecilen.has(k)) {
-    if (!(await onay(nm(k), '"Geçildi" işareti kaldırılsın mı?'))) return;
+    if (!(await onay(nm(k), '"Geçildi" işareti kaldırılsın mı?', { evet: 'Kaldır', tehlike: true }))) return;
     [...gecilen].forEach(x => {
       if (x >= k) gecilen.delete(x);
     });
     EV = EV.filter(e => e.k < k);
     IT = IT.filter(i => !i.key || parseInt(i.key) < k);
     prog = Math.min(prog, WPD[k]);
+    // geri alınan nokta hemen yeniden "geçildi" yazılmasın; takip güncel konuma sessizce yeniden oturur (R2-02)
+    CS.elleGeri = CS.elleGeri || {};
+    for (let x = k; x < WPD.length; x++) {
+      CS.elleGeri[x] = Date.now();
+      if (CS.gecSay) delete CS.gecSay[x];
+    }
+    CS.varisT = 0;
+    if (watchId != null) ilerlemeYenidenKur();
+    if (arsivMi()) {
+      store.del('it_arsiv');
+      arsivUygula();
+    }
   } else {
     if (k === last()) {
-      if (!(await onay(nm(k), 'Bitiş noktasına ulaşıldı olarak işaretlensin mi?'))) return;
+      if (!(await onay(nm(k), 'Bitiş noktasına ulaşıldı olarak işaretlensin mi?', { evet: 'İşaretle' }))) return;
       for (let x = 0; x < k; x++)
         if (!gecilen.has(x)) {
           gecilen.add(x);
           logEv(x, 'gec');
         }
       prog = WPD[k];
+      gecilen.add(k);
       logEv(k, 'var');
+      if (watchId != null) CS.varisT = Date.now();
     } else {
-      if (!(await onay(nm(k), 'Geçildi olarak işaretlensin mi? Saat şimdi olarak yazılır.'))) return;
+      if (!(await onay(nm(k), 'Geçildi olarak işaretlensin mi? Saat şimdi olarak yazılır.', { evet: 'İşaretle' }))) return;
       for (let x = 0; x <= k; x++)
         if (!gecilen.has(x)) {
           gecilen.add(x);
           logEv(x, 'gec');
         }
-      prog = Math.max(prog, WPD[k] + YAKIN + 1);
+      if (CS.elleGeri) for (let x = 0; x <= k; x++) delete CS.elleGeri[x];
+      prog = Math.max(prog, WPD[k] + Y + 1);
     }
   }
   saveProg();
   render(false);
 }
+// Deneme kipi (menüdeki kaydırıcıyla ilerlemeyi elle sürme) aç/kapa
 function simToggle() {
   const on = $('simOn').checked;
   $('sim').disabled = !on;
@@ -517,10 +779,11 @@ function simToggle() {
   }
 }
 $('sim').addEventListener('input', e => {
-  const v = +e.target.value * 100;
+  const v = +e.target.value * 100,
+    Y = yakinM();
   if (v < prog) {
-    gecilen = new Set([...gecilen].filter(k => WPD[k] + YAKIN < v));
-    EV = EV.filter(x => (x.t === 'gec' ? gecilen.has(x.k) : WPD[x.k] - YAKIN <= v));
+    gecilen = new Set([...gecilen].filter(k => WPD[k] + Y < v));
+    EV = EV.filter(x => (x.t === 'gec' ? gecilen.has(x.k) : WPD[x.k] - Y <= v));
     IT = IT.filter(i => !i.key || EV.some(e => e.k + e.t === i.key));
   }
   prog = v;

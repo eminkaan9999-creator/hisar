@@ -8,16 +8,20 @@ const store = {
     }
   },
   // depolama dolarsa (iPhone ~5 MB) yol/radar önbelleklerini silip bir kez daha dene; hesap ve kurulum kayıtları kaybolmasın
+  // yazabildiyse true döner (depo doluysa önce önbellek kayıtları boşaltılıp bir kez daha denenir)
   set(k, v) {
     const t = JSON.stringify(v);
     try {
       localStorage.setItem(k, t);
+      return true;
     } catch (e) {
       try {
         store.onbellekBosalt(k);
         localStorage.setItem(k, t);
+        return true;
       } catch (_) {}
     }
+    return false;
   },
   del(k) {
     try {

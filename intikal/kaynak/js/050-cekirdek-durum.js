@@ -20,6 +20,7 @@ let prog = 0,
   wake = null,
   actx = null;
 const sk = () => 'it_s_' + yon;
+// Nokta kodlarını düzeltir: ilk nokta YÇN, son nokta YBN, aradakiler YKN
 function kodDuzelt(P) {
   if (!P || P.length < 3) return P;
   P[0][0] = 'YÇN';
@@ -34,99 +35,41 @@ function kodDuzelt(P) {
   });
   return P;
 }
-// 11.12.2026 intikali: gönderilen Tamamlayıcı Not-3'teki maddeleri bir kez yerleştir
-function bugunNotDuzelt2() {
-  try {
-    const d = new Date();
-    if (yon !== 'G' || d.getFullYear() !== 2026 || d.getMonth() !== 11 || d.getDate() !== 11 || store.get('it_vs3')) return;
-    const ts = (h, m) => {
-      const x = new Date();
-      x.setHours(h, m, 0, 0);
-      return x.getTime();
-    };
-    let k5 = -1;
-    ORD.forEach((pi, k) => {
-      if (kod(k) === 'YKN-5') k5 = k;
-    });
-    if (k5 < 0) return;
-    const t9 =
-      'YKN-5 (Gaziantep) saat 15.54’te varış, YKN-5 Dinlenme tesisinde İhtiyaç molası verilmiştir. İntikal devam ettiğinde bilgi verilecektir.';
-    const t10 = 'İhtiyaç molası sona ermiştir. YKN-5’ten Saat 16.30’da intikale tekrar başlanmıştır.';
-    let it = IT.find(x => x.key === k5 + 'gec');
-    if (it) {
-      it.txt = t9;
-      it.ts = ts(15, 54);
-      it.el = 1;
-    } else IT.push({ id: 'vs9', ts: ts(15, 54), txt: t9, key: '', el: 1 });
-    if (!IT.some(x => x.txt === t10)) IT.push({ id: 'vs10', ts: ts(16, 30), txt: t10, key: '', el: 1 });
-    IT = IT.filter(x => !(x.key === '' && !x.el && /mola/i.test(x.txt) && x.ts >= ts(15, 40) && x.ts <= ts(16, 40)));
-    const g5 = EV.find(e => e.k === k5 && e.t === 'gec');
-    if (g5) g5.ts = ts(15, 54);
-    if (!EV.some(e => e.t === 'mx' && Math.abs(e.ts - ts(15, 54)) < 20 * 60000))
-      EV.push({
-        k: Math.min(k5 + 1, ORD.length - 1),
-        t: 'mx',
-        ts: ts(15, 54),
-        bit: ts(16, 30),
-        ilce: 'YKN-5 Dinlenme tesisi',
-        yer: 'YKN-5 (Gaziantep)',
-        notta: 1
-      });
-    store.set('it_vs3', 1);
-    saveProg();
-    setTimeout(() => yayinla(true), 500);
-  } catch (e) {}
-}
-function bugunNotDuzelt() {
-  setTimeout(bugunNotDuzelt2, 0);
-  try {
-    const d = new Date();
-    if (yon !== 'G' || d.getFullYear() !== 2026 || d.getMonth() !== 11 || d.getDate() !== 11 || store.get('it_vs2')) return;
-    const ts = (h, m) => {
-      const x = new Date();
-      x.setHours(h, m, 0, 0);
-      return x.getTime();
-    };
-    const ek = [
-      [12, 45, 'Saat 12.45’te Viranşehir çıkışında yemek ve ihtiyaç molası verilmiştir. İntikal devam ettiğinde bilgi verilecektir.'],
-      [13, 45, 'Viranşehir mola sona ermiştir. Saat 13.45’te İntikale tekrar başlanmıştır.']
-    ];
-    IT = IT.filter(it => !(/mola/i.test(it.txt) && it.ts >= ts(12, 0) && it.ts <= ts(14, 0)));
-    ek.forEach(([h, m, t], j) => IT.push({ id: 'vs' + j, ts: ts(h, m), txt: t, key: '', el: 1 }));
-    EV.forEach(e => {
-      if (e.t === 'mx' && e.ts < ts(14, 30)) e.notta = 1;
-    });
-    const k3 = EV.find(e => e.k === 3 && e.t === 'gec');
-    if (k3) {
-      k3.ts = ts(11, 32);
-      delete k3.yk;
-    }
-    const k2 = EV.find(e => e.k === 2 && e.t === 'gec');
-    if (k2) {
-      k2.ts = ts(10, 58);
-      delete k2.yk;
-    }
-    const it3 = IT.find(it => it.key === '3gec');
-    if (it3) {
-      it3.ts = ts(11, 32);
-      it3.el = 0;
-    }
-    const it2 = IT.find(it => it.key === '2gec');
-    if (it2) {
-      it2.ts = ts(10, 58);
-      it2.el = 0;
-    }
-    store.set('it_vs2', 1);
-    saveProg();
-  } catch (e) {}
-}
+// Kurulumdaki hazır not maddelerini bu yönün başlangıç maddeleri yapar
 function tohum() {
   const t = (CFG.i && CFG.i[yon]) || {};
   IT = (t.m || []).map((m, j) => ({ id: 't' + j, ts: m.ts, txt: m.txt }));
   SIL = (t.sil || []).slice();
 }
+// Okunamayan ilerleme kaydını silmeden yanına saklar ve bir kez bildirir (R2-34)
+function kayitBozuk(k) {
+  try {
+    const ham = localStorage.getItem(k);
+    if (ham != null) localStorage.setItem(k + '_bozuk', ham);
+  } catch (_) {}
+  if (!kayitBozuk.uy) {
+    kayitBozuk.uy = 1;
+    setTimeout(() => toast('İlerleme kaydı okunamadı; ilerleme sıfırdan başlatıldı.'), 1500);
+  }
+}
+// Bu yönün ilerleme kaydını yükler; alanların türü denetlenir, bozuk kayıt sıfırdan başlatılır
 function loadProg() {
-  const s = store.get(sk());
+  // açılışta: kayıtlar başka güzergahın ilerlemesiyse (araya güzergahı farklı yeni kurulum girdi) uygulanmaz (R2-07)
+  if (RC.ilk === 1 && ['G', 'D'].some(y => !kayitRotasiUyar(store.get('it_s_' + y)))) rotaDegistiSifirla();
+  let s = store.get(sk());
+  if (!s) {
+    const ham = (() => {
+      try {
+        return localStorage.getItem(sk());
+      } catch (_) {
+        return null;
+      }
+    })();
+    if (ham != null && ham !== 'null') kayitBozuk(sk());
+  } else if (typeof s !== 'object' || (s.g != null && !Array.isArray(s.g)) || (s.e != null && !Array.isArray(s.e))) {
+    kayitBozuk(sk());
+    s = null;
+  }
   if (!s) {
     prog = 0;
     gecilen = new Set();
@@ -134,25 +77,89 @@ function loadProg() {
     tohum();
     return;
   }
-  prog = s.p || 0;
-  gecilen = new Set(s.g || []);
-  EV = s.e || [];
-  if (s.it) {
-    IT = s.it;
-    SIL = s.sil || [];
+  prog = Number.isFinite(+s.p) ? +s.p : 0;
+  gecilen = new Set((s.g || []).filter(k => Number.isInteger(k) && k >= 0));
+  EV = (s.e || []).filter(e => e && typeof e === 'object' && Number.isInteger(e.k) && typeof e.t === 'string');
+  if (Array.isArray(s.it)) {
+    IT = s.it.filter(x => x && typeof x === 'object');
+    SIL = Array.isArray(s.sil) ? s.sil : [];
   } else {
     tohum();
     EV.forEach(e => itEkle(e));
   }
-  bugunNotDuzelt();
 }
+/* store.set'in sonucunu bildiren eşi: dolu depoda önce önbellekler, sonra iz kaydı (it_iz_*) boşaltılır;
+   ilerleme ve kurulum gibi kritik kayıtlar öncelikli yazılır. Yazılamazsa false döner (R2-19). */
+function kayitYaz(k, v) {
+  const t = JSON.stringify(v);
+  kayitYaz.boy = t.length;
+  try {
+    localStorage.setItem(k, t);
+    return true;
+  } catch (_) {}
+  try {
+    store.onbellekBosalt(k);
+    localStorage.setItem(k, t);
+    return true;
+  } catch (_) {}
+  try {
+    Object.keys(localStorage)
+      .filter(x => x !== k && /^it_iz_/.test(x))
+      .forEach(x => localStorage.removeItem(x));
+    localStorage.setItem(k, t);
+    return true;
+  } catch (_) {}
+  return false;
+}
+/* İlerleme kaydının hangi güzergaha ait olduğu (R2-07): kayda noktaların konumu (gz, ~10 m yuvarlanmış) yazılır. Güzergahı
+   farklı yeni kurulum (Ayarlar'daki kurulum kodu, kurulum bağlantısı) uygulamayı yeniden açtırır; açılışta kayıt bugünkü
+   güzergahla uyuşmuyorsa eski ilerleme yeni noktalara uygulanmaz. Uygulama içindeki güzergah değişikliği (düzenleme,
+   noktayı yola taşıma, başka telefondan güncelleme) kayıtları kendi güzergahına taşır (rotaImzaTazele); onlar silinmez.
+   gz'siz kayıt (v220'nin ya da eski sürümün yazdığı) denetlenmez. */
+function rotaImza() {
+  return PTS.map(p => [Math.round(+p[4] * 1e4) / 1e4, Math.round(+p[5] * 1e4) / 1e4]);
+}
+// Kayıt bugünkü güzergaha mı ait: nokta sayısı aynı ve her nokta 300 m içinde (küçük düzeltme ilerlemeyi korur); kayıt yoksa uyar
+function kayitRotasiUyar(s) {
+  const gz = s && typeof s === 'object' ? s.gz : null,
+    P = rotaImza();
+  if (!Array.isArray(gz) || P.length < 2) return true;
+  return gz.length === P.length && gz.every((q, i) => Array.isArray(q) && hav([+q[0], +q[1]], P[i]) < 300);
+}
+// Güzergahı değişen kurulumda önceki intikalin kayıtları: ham hâli yanına saklanır (it_s_<yön>_onceki), sonra temizlenir
+function rotaDegistiSifirla() {
+  ['G', 'D'].forEach(y => {
+    try {
+      const ham = localStorage.getItem('it_s_' + y);
+      if (ham != null && ham !== 'null') localStorage.setItem('it_s_' + y + '_onceki', ham);
+    } catch (_) {}
+  });
+  // takip önceki intikalindi: sürüyorsa (kurulum uygulama içinden yüklendi) durur, yeni güzergahta kendiliğinden sürdürülmez
+  if (watchId != null) startStop();
+  intikalSifirla(['G', 'D']);
+  store.set('it_takip', 0);
+  store.del('it_basT');
+  setTimeout(() => toast('Güzergah değişti: önceki intikalin ilerlemesi yeni güzergaha aktarılmadı'), 1500);
+}
+// Uygulama içinde güzergah değişince (setupYon) iki yönün kaydı da yeni güzergaha ait sayılır
+function rotaImzaTazele() {
+  ['G', 'D'].forEach(y => {
+    const s = store.get('it_s_' + y);
+    if (s && typeof s === 'object' && Array.isArray(s.gz) && !kayitRotasiUyar(s)) {
+      s.gz = rotaImza();
+      kayitYaz('it_s_' + y, s);
+    }
+  });
+}
+// Bu yönün ilerlemesini kaydeder (biçim: {p,g,e,it,sil,kk,va}; v220 ile ortak; ek gz alanını v220 yok sayar)
 function saveProg() {
-  store.set(sk(), {
+  const ok = kayitYaz(sk(), {
     p: prog,
     g: [...gecilen],
     e: EV,
     it: IT,
     sil: SIL,
+    gz: rotaImza(),
     kk: (() => {
       try {
         return Math.round(kalanYol(CUM[CUM.length - 1]));
@@ -166,10 +173,19 @@ function saveProg() {
       } catch (_) {
         return null;
       }
-    })(),
-    it: IT,
-    sil: SIL
+    })()
   });
+  /* dolu depo bir kez bildirilir. Aynı ya da daha kısa kayıt dolu depoya da yazılabildiği için (eskisinin yerine geçer)
+     uyarı ancak yazılamayan boyda bir kayıt yazılabilince (yer açıldı) yeniden kurulur; yoksa her büyüyen kayıtta yinelenirdi */
+  const boy = kayitYaz.boy;
+  if (ok) {
+    if (saveProg.dolu && boy >= saveProg.dolu) saveProg.dolu = 0;
+  } else if (saveProg.dolu) saveProg.dolu = Math.min(saveProg.dolu, boy);
+  else {
+    saveProg.dolu = boy;
+    // yol ve iz önbellekleri kayitYaz'da zaten boşaltıldı; indirilmiş haritalar bu depoda değil (yer açmaz)
+    toast('Telefon depolaması dolu: ilerleme bu telefona kaydedilemiyor. Uygulamayı kapatmayın; yer açılınca kendiliğinden kaydedilir.');
+  }
 }
 const last = () => WPD.length - 1;
 const kod = k => (yon === 'G' ? PTS[ORD[k]][0] : PTS[ORD[k]][1]);
@@ -177,7 +193,13 @@ const ad = k => PTS[ORD[k]][2];
 const bir = k => PTS[ORD[k]][3] || '';
 const mola = k => !!PTS[ORD[k]][6];
 const nm = k => kod(k) + ' ' + ad(k) + (bir(k) ? ' (' + bir(k) + ')' : '');
+/* Noktaya "varıldı / burada" denecek uzaklık: çok kısa güzergahta 1,5 km bütün güzergahı kaplamasın diye
+   güzergahın dörtte biriyle sınırlanır (en az 150 m) (R2-27) */
+function yakinM() {
+  return Math.min(YAKIN, Math.max(150, (CUM[CUM.length - 1] || 0) / 4));
+}
 
+// İki nokta arasında düz çizgi bacak (yol verisi alınamayınca)
 function duzBacak(a, b) {
   const o = [],
     n = Math.max(2, Math.round(hav(a, b) / 2000));
@@ -186,15 +208,19 @@ function duzBacak(a, b) {
 }
 // Güzergah geometrisi: her bacak ayrı önbellekte; ağ yavaşsa açılış beklemez (düz çizgiyle açılır, yol arka planda gelir)
 function rotaNoktalari() {
-  return PTS.filter((p, i) => i === 0 || i === PTS.length - 1 || !/kulu/i.test(p[2] || '')).map(p => [+p[4], +p[5]]);
+  return PTS.map(p => [+p[4], +p[5]]);
 }
+// Bir bacağın yol önbelleği anahtarı
 function bacakAnah(a, b) {
   return 'it_rb_' + a[0].toFixed(4) + ',' + a[1].toFixed(4) + ';' + b[0].toFixed(4) + ',' + b[1].toFixed(4);
 }
+// Bacağın karayolu geometrisini önbellekten ya da OSRM'den alır; alınamazsa düz çizgi döner. Güvenli modda (001, window.GUV)
+// yol servisine istek gitmez: önbellekte yoksa düz çizgi
 async function bacakGetir(a, b) {
   const k = bacakAnah(a, b),
     c = store.get(k);
   if (c && c.length > 1) return { g: c, ok: 1 };
+  if (window.GUV) return { g: duzBacak(a, b).concat([b]), ok: 0 };
   const ac = new AbortController(),
     to = setTimeout(() => ac.abort(), 9000);
   try {
@@ -217,9 +243,15 @@ async function bacakGetir(a, b) {
     if (g.length < 2 || hav(g[0], a) > 5000 || hav(g[g.length - 1], b) > 5000 || uz > kus * 2.2 + 20000) throw 0;
     try {
       store.set(k, g);
-      const Ls = (store.get('it_rbListe') || []).filter(x => x !== k);
+      // önbellek sınırı: etkin güzergahın bacakları hiç silinmez (31+ bacaklı güzergah da tam önbelleğe alınır)
+      const P = rotaNoktalari(),
+        aktif = new Set(P.slice(0, -1).map((x, i) => bacakAnah(x, P[i + 1]))),
+        Ls = (store.get('it_rbListe') || []).filter(x => x !== k);
       Ls.push(k);
-      while (Ls.length > 30) store.del(Ls.shift());
+      const sinir = Math.max(30, aktif.size + 10);
+      for (let i = 0; Ls.length > sinir && i < Ls.length;)
+        if (aktif.has(Ls[i])) i++;
+        else store.del(Ls.splice(i, 1)[0]);
       store.set('it_rbListe', Ls);
     } catch (_) {}
     return { g, ok: 1 };
@@ -229,35 +261,64 @@ async function bacakGetir(a, b) {
     clearTimeout(to);
   }
 }
+/* Bacakları tek geometride birleştirir. J[i]: i. noktanın geometrideki indeksi (nokta yerleri buradan okunur;
+   aynı yolu iki kez kullanan güzergahta nokta yanlış bacağa yapışmaz: R2-25) */
 function rotaBirlestir(P, S) {
-  const G = [];
+  const G = [],
+    J = [0];
   let duz = 0;
   S.forEach((s, i) => {
     if (!s.ok) duz++;
     G.push(...(i ? s.g.slice(1) : s.g));
+    J.push(G.length - 1);
   });
-  return { G, src: duz ? (duz === S.length ? 'düz' : 'kısmi') : 'yol' };
+  return { G, J, src: duz ? (duz === S.length ? 'düz' : 'kısmi') : 'yol' };
 }
-// hızlı: önbellekte olan bacaklar yol, olmayanlar düz – ağ beklenmez
+// Yol verisinin yeniden denenmesi: 1 dakikadan başlayıp 10 dakikaya uzayan aralıkla, yalnız sayfa görünürken (R2-23)
+const RY = { t: 0, ara: 60000, yuk: 0 };
+// Eksik yol verisini arka planda tamamlar; geometri değişirse ilerleme yeni geometriye taşınır (R2-23). Güvenli modda denenmez
 function rotaArkadaTamamla() {
-  if (ROUTE.src === 'yol') return;
+  if (!ROUTE || ROUTE.src === 'yol' || RY.yuk || window.GUV) return;
   const imza = JSON.stringify(rotaNoktalari());
+  RY.yuk = 1;
   getRoute()
     .then(r => {
-      if (r.src !== 'düz' && JSON.stringify(rotaNoktalari()) === imza && r.G.length !== ROUTE.G.length) {
+      // yol verisi geldiyse geometri aynı nokta sayısında olsa da (kısa düz yol) kaynak 'yol' olur: varış ve rota dışı koşulları
+      // yol verisine göre çalışsın (yalnız uzunluğa bakılınca düz yolda kaynak hep 'düz' kalıyordu)
+      if (r.src !== 'düz' && JSON.stringify(rotaNoktalari()) === imza && (r.src !== ROUTE.src || r.G.length !== ROUTE.G.length)) {
+        const eskiLL = R.length ? pointAt(prog) : null,
+          eskiTop = CUM[CUM.length - 1] || 0,
+          tutarli = prog >= gecilenAlt() - 1;
         ROUTE = r;
         RC.hat = '';
         RC.ikon = [];
         RC.cizgi = '';
         setupYon();
+        if (eskiLL) progTasi(eskiLL, eskiTop ? CUM[CUM.length - 1] / eskiTop : 1, tutarli);
         try {
           render(true);
         } catch (_) {}
         if (r.src === 'yol') osmGetir(false);
       }
+      RY.ara = r.src === 'yol' ? 60000 : Math.min(600000, RY.ara * 2);
     })
-    .catch(() => {});
+    .catch(() => {})
+    .finally(() => {
+      RY.yuk = 0;
+      rotaYenidenKur();
+    });
 }
+// Yol verisi eksikse bir sonraki denemeyi kurar (tek zamanlayıcı)
+function rotaYenidenKur() {
+  clearTimeout(RY.t);
+  if (!ROUTE || ROUTE.src === 'yol') return;
+  RY.t = setTimeout(() => (document.hidden ? rotaYenidenKur() : rotaArkadaTamamla()), RY.ara);
+}
+addEventListener('online', () => {
+  RY.ara = 60000;
+  setTimeout(rotaArkadaTamamla, 3000);
+});
+// hızlı: önbellekte olan bacaklar yol, olmayanlar düz – ağ beklenmez
 function rotaHizli() {
   const P = rotaNoktalari();
   return rotaBirlestir(
@@ -268,13 +329,14 @@ function rotaHizli() {
     })
   );
 }
+// Bütün bacakları (önbellek ya da OSRM) sırayla alıp güzergahı kurar
 async function getRoute() {
   const P = rotaNoktalari();
-  // eski tek parça önbellek varsa bacaklara böl (geriye uyum)
   const S = [];
   for (let i = 0; i < P.length - 1; i++) S.push(await bacakGetir(P[i], P[i + 1]));
   return rotaBirlestir(P, S);
 }
+// Konumu güzergahın [from, to) parçasına izdüşürür: en yakın parça ({off: sapma m, d: güzergah metresi})
 function project(ll, from, to) {
   const cos = Math.cos((ll[0] * Math.PI) / 180),
     K = 111320;
@@ -300,6 +362,44 @@ function project(ll, from, to) {
   }
   return best;
 }
+/* Süreklilikli izdüşüm (R2-01): güzergah kendine yaklaşıyorsa (kapalı ya da aynı yoldan dönen güzergah) en yakın
+   uzaklığın 50 m içindeki kollardan ref'e (mevcut ilerleme) en yakın kol seçilir; o koldaki en yakın nokta döner.
+   Böylece çıkışta duran araç bitiş parçasına, gidişteki araç dönüş bacağına oturmaz. */
+function projeSurekli(ll, ref, from, to) {
+  const cos = Math.cos((ll[0] * Math.PI) / 180),
+    K = 111320,
+    px = ll[1] * cos * K,
+    py = ll[0] * K;
+  const i0 = Math.max(0, from | 0),
+    i1 = Math.min(R.length - 1, to == null ? R.length - 1 : to);
+  let best = { off: 1e12, d: 0 };
+  const A = [];
+  for (let i = i0; i < i1; i++) {
+    const a = R[i],
+      b = R[i + 1],
+      ax = a[1] * cos * K,
+      ay = a[0] * K,
+      dx = b[1] * cos * K - ax,
+      dy = b[0] * K - ay,
+      L2 = dx * dx + dy * dy;
+    let t = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const off = Math.hypot(px - (ax + t * dx), py - (ay + t * dy)),
+      d = CUM[i] + t * (CUM[i + 1] - CUM[i]);
+    if (off < 5000) A.push(off, d);
+    if (off < best.off) best = { off, d };
+  }
+  if (best.off > 4950) return best;
+  let sec = null;
+  for (let j = 0; j < A.length; j += 2)
+    if (A[j] <= best.off + 50 && A[j + 1] >= ref - 2000 && (!sec || Math.abs(A[j + 1] - ref) < Math.abs(sec.d - ref)))
+      sec = { off: A[j], d: A[j + 1] };
+  if (!sec) return best;
+  // seçilen kolda (±1 km) en küçük sapmalı nokta: parça uçlarına kırpılan adaylar ilerlemeyi geride bırakmasın
+  for (let j = 0; j < A.length; j += 2) if (Math.abs(A[j + 1] - sec.d) < 1000 && A[j] < sec.off) sec = { off: A[j], d: A[j + 1] };
+  return sec;
+}
+// Güzergah metresinden geometri indeksini bulur (ikili arama)
 function idxAt(d) {
   let lo = 0,
     hi = CUM.length - 1;
@@ -310,28 +410,111 @@ function idxAt(d) {
   }
   return lo;
 }
+// Güzergah metresindeki noktayı döndürür
 function pointAt(d) {
   const i = idxAt(d);
   if (i >= R.length - 1) return R[R.length - 1];
   const t = (d - CUM[i]) / (CUM[i + 1] - CUM[i] || 1);
   return [R[i][0] + (R[i + 1][0] - R[i][0]) * t, R[i][1] + (R[i + 1][1] - R[i][1]) * t];
 }
+// Geçilmiş ara noktaların en ileridekinin güzergah metresi (bitiş sayılmaz: elle "Varıldı" ilerlemeyi bitişe taşımaz)
+function gecilenAlt() {
+  return Math.max(0, ...[...gecilen].filter(k => k > 0 && k < WPD.length - 1).map(k => WPD[k]));
+}
+/* Geometri değişince (yol verisi geldi, güzergah düzenlendi) ilerlemeyi yeni geometriye taşır (R2-03, R2-23):
+   taze konum varsa ona, yoksa eski ilerleme noktasına izdüşürülür; geçilmemiş nokta kendiliğinden aşılmaz.
+   Değişiklikten önce ilerleme geçilmiş noktaların önündeyse (tutarli) sonra da gerisine düşmez.
+   eskiLL: değişiklikten ÖNCEKİ pointAt(prog) · oran: yeni/eski uzunluk · tutarli: ÖNCEKİ prog >= gecilenAlt() */
+function progTasi(eskiLL, oran, tutarli = true) {
+  if (!R.length) return;
+  const taze = lastFix && lastFixT && Date.now() - lastFixT < 120000;
+  const alt = tutarli ? gecilenAlt() : 0;
+  const r = projeSurekli(taze ? lastFix : eskiLL, Math.max(alt, prog * (oran || 1)));
+  /* sonraki nokta geçilmişse öncekiler de geçilmiş sayılır (st): sınır, geçilmiş sayılmayan ilk noktadır. Kayıtta atlanmış
+     nokta (v220 kaydı) ilerlemeyi geçilmiş noktanın gerisine çekmesin */
+  const ilk = WPD.findIndex((d, k) => k > 0 && st(k) !== 'gec');
+  const ust = ilk > 0 ? WPD[ilk] + yakinM() - 1 : CUM[CUM.length - 1];
+  const yeni = Math.min(Math.max(r.off < 5000 ? r.d : Math.max(alt, prog * (oran || 1)), alt), ust);
+  // aynı yolun sıklaştırılmış çizimi gibi önemsiz değişimde ilerleme olduğu gibi kalır (kayıt ve not metni değişmez)
+  if (Math.abs(yeni - prog) < 30) return;
+  prog = yeni;
+  saveProg();
+  if (watchId != null) ilerlemeYenidenKur();
+}
+/* İlerleme elle değişince (geri alma, sıfırlama, geometri değişimi) takibi bildirimsiz yeniden eşleştirir (R2-02):
+   sonraki konum, sıçrama sınırına takılmadan güncel konuma oturur. */
+function ilerlemeYenidenKur() {
+  ILK = true;
+  CS.sessizIlk = 1;
+  CS.onceki = null;
+  CS.sonKabulT = 0;
+  CS.hizIz = [];
+}
+/* Bir intikalin bütün oturum durumunu temizler (R2-20): ilerleme, iz, son konum, öğrenilen varış sapması,
+   arşiv işareti ve bellekteki sayaçlar. yonler: ['G'], ['D'] ya da ikisi */
+function intikalSifirla(yonler) {
+  yonler.forEach(y => ['it_s_', 'it_iz_', 'it_son_', 'it_etl_'].forEach(a => store.del(a + y)));
+  store.del('it_arsiv');
+  if (yonler.includes(yon)) {
+    prog = 0;
+    gecilen = new Set();
+    EV = [];
+    tohum();
+    lastFix = null;
+    lastFixT = null;
+    offRoute = false;
+    try {
+      TR.l = [];
+      TR.y = null;
+    } catch (_) {}
+    ETL.y = null;
+  }
+  CS.gecSay = {};
+  CS.hizIz = [];
+  CS.onceki = null;
+  CS.sonKabulT = 0;
+  CS.varisT = 0;
+  CS.durT = 0;
+  CS.elleGeri = {};
+  AM.l = null;
+  AM.t = 0;
+  AM.hz = 0;
+  AM.cikT = 0;
+  AM.sonT = 0;
+  try {
+    KC.t = 0;
+    KC.d = null;
+  } catch (_) {}
+  if (watchId != null) ilerlemeYenidenKur();
+}
 
+// Yön değişince geometriyi, nokta metrelerini, işaretleri ve ilerlemeyi yeniden kurar
 function setupYon() {
   R = yon === 'G' ? ROUTE.G : ROUTE.G.slice().reverse();
   CUM = [0];
   for (let i = 1; i < R.length; i++) CUM.push(CUM[i - 1] + hav(R[i - 1], R[i]));
   ORD = yon === 'G' ? [...PTS.keys()] : [...PTS.keys()].reverse();
-  const po = CFG.po || {};
+  const po = CFG.po || {},
+    J = ROUTE.J && ROUTE.J.length === PTS.length ? ROUTE.J : null,
+    n = ROUTE.G.length - 1,
+    ri = pi => (yon === 'G' ? J[pi] : n - J[pi]);
   let lp = 0;
-  WPD = ORD.map(pi => {
-    const ll = po[pi] || [+PTS[pi][4], +PTS[pi][5]];
-    const d = Math.max(project(ll).d, lp);
+  WPD = ORD.map((pi, k) => {
+    let d;
+    if (!J) d = project(po[pi] || [+PTS[pi][4], +PTS[pi][5]]).d;
+    else if (po[pi]) {
+      // öğrenilmiş konum: yalnız komşu iki bacağın aralığına izdüşürülür
+      const a = k > 0 ? ri(ORD[k - 1]) : 0,
+        b = k < ORD.length - 1 ? ri(ORD[k + 1]) : R.length - 1;
+      d = project(po[pi], Math.min(a, b), Math.max(a, b)).d;
+    } else d = CUM[ri(pi)];
+    d = Math.max(d, lp);
     lp = d;
     return d;
   });
   WPD[0] = 0;
   WPD[last()] = CUM[CUM.length - 1];
+  if (RC.ilk !== 1) rotaImzaTazele();
   loadProg();
   pins.forEach(m => map.removeLayer(m));
   pins = ORD.map((pi, k) => {
@@ -339,7 +522,6 @@ function setupYon() {
     m.on('click', () => manuel(k));
     return m;
   });
-  map.getContainer().classList.toggle('uzak', map.getZoom() < 9);
   try {
     dzPinBagla();
   } catch (e) {}
@@ -371,15 +553,20 @@ function setupYon() {
   lyGolge.setLatLngs(R);
   render('hepsi');
 }
+/* Noktanın durumu: 'gec' geçildi, 'bur' konvoy burada, 'sir' ileride. Sonraki bir nokta geçilmişse öncekiler de
+   geçilmiş sayılır (elle "geçildi" denince başlangıç noktası "sıradaki" görünmesin) */
 function st(k) {
   if (gecilen.has(k)) return 'gec';
-  if (Math.abs(prog - WPD[k]) < YAKIN) return 'bur';
+  for (const x of gecilen) if (x > k) return 'gec';
+  if (Math.abs(prog - WPD[k]) < yakinM()) return 'bur';
   return 'sir';
 }
+// Sıradaki (geçilmemiş ve burada olunmayan ilk) nokta
 function nextIdx() {
-  for (let k = 0; k < WPD.length; k++) if (!gecilen.has(k) && st(k) !== 'bur') return k;
+  for (let k = 0; k < WPD.length; k++) if (st(k) === 'sir') return k;
   return -1;
 }
+// Bulunulan (burada) ilk nokta
 function curIdx() {
   for (let k = 0; k < WPD.length; k++) if (st(k) === 'bur') return k;
   return -1;

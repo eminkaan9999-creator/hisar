@@ -1,14 +1,25 @@
 // ---- Canlı paylaşım (şifreli) ----
 let ILK = false;
 const CS = { bekle: 0, aralik: 0, taban: null, key: null, son: 0, es: null, izle: false, uzakT: 0 };
-const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u))),
-  ub64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
-async function anahtar() {
-  if (CS.key) return CS.key;
-  if (!(CFG && CFG.c)) return null;
-  CS.key = await crypto.subtle.importKey('raw', ub64((CFG && CFG.c).k), 'AES-GCM', false, ['encrypt', 'decrypt']);
-  return CS.key;
+// Bayt dizisini base64'e çevirir; büyük veride (fotoğraf, ses) yığın taşmasın diye 32 KB'lık parçalarla (R3-01)
+function b64(u) {
+  const a = u instanceof Uint8Array ? u : new Uint8Array(u);
+  let s = '';
+  for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+  return btoa(s);
 }
+const ub64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+// Kurulumun şifre anahtarı; kurulum değişince (yeni kurulum kodu) yeniden türetilir (R3-18)
+async function anahtar() {
+  if (!(CFG && CFG.c)) return null;
+  const k = CFG.c.k;
+  if (CS.key && CS.keyK === k) return CS.key;
+  const key = await crypto.subtle.importKey('raw', ub64(k), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  CS.key = key;
+  CS.keyK = k;
+  return key;
+}
+// Nesneyi kurulum anahtarıyla şifreler (iv + şifreli metin, base64)
 async function sifrele(o) {
   const k = await anahtar(),
     iv = crypto.getRandomValues(new Uint8Array(12));
@@ -18,14 +29,76 @@ async function sifrele(o) {
   a.set(new Uint8Array(ct), 12);
   return b64(a);
 }
+// Şifreli metni çözer
 async function coz(t) {
   const k = await anahtar(),
     a = ub64(t);
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: a.slice(0, 12) }, k, a.slice(12));
   return JSON.parse(new TextDecoder().decode(pt));
 }
+// Bu cihazın kalıcı rastgele kimliği: aynı hesabın iki cihazını ayırmak için yayına eklenir (R3-06)
+function cihazKimlik() {
+  let c = store.get('it_cid');
+  if (typeof c !== 'string' || c.length < 8) {
+    c = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, '0')).join('');
+    store.set('it_cid', c);
+  }
+  return c;
+}
+/* Takip telefonunun yayın yükü (biçim v220 ile ortak: {y,p,g,e,it,sil,kk,va,ll,sp,t,sc,sad,sb}; yeni alan: cid).
+   Not maddeleri (it/sil) uzun intikalde büyür: yalnız değiştiğinde, dakikada bir ya da tam yük istenince eklenir (R2-31).
+   Eski izleyiciler it alanı olmayan iletide maddelerini korur; olaylar (e) her iletide gider (eski izleyici e'siz iletide olayları siler). */
+function durumYuku(tam, ek) {
+  const k = kimBilgi() || {};
+  const o = {
+    y: yon,
+    p: Math.round(prog),
+    g: [...gecilen],
+    e: EV,
+    kk: (() => {
+      try {
+        return Math.round(kalanYol(CUM[CUM.length - 1]));
+      } catch (_) {
+        return null;
+      }
+    })(),
+    va: (() => {
+      try {
+        return Math.round(eta(last()));
+      } catch (_) {
+        return null;
+      }
+    })(),
+    ll: lastFix,
+    sp: lastFixT && Date.now() - lastFixT > 30000 ? 0 : speed,
+    t: Date.now(),
+    sc: k.c || '',
+    sad: k.ad || '',
+    sb: CS.basT || store.get('it_basT') || 0,
+    cid: cihazKimlik()
+  };
+  const imza = JSON.stringify([IT, SIL]);
+  if (tam || imza !== CS.itImza || Date.now() - (CS.itT || 0) > 60000) {
+    o.it = IT;
+    o.sil = SIL;
+    CS.itImza = imza;
+    CS.itT = Date.now();
+  }
+  return Object.assign(o, ek || {});
+}
+/* Durumu canlı yayınlar (Supabase satırı + ntfy). 8 sn'den sık gitmez; süren gönderim bitmeden yenisi başlamaz, arada gelen
+   istek gönderim bitince bir kez yapılır. Sunucu "çok sık" (429) derse 5 dakika seyrek gönderilir (R2-31, R3-10). */
 async function yayinla(hemen) {
   if (!(CFG && CFG.c) || watchId == null) return;
+  // elle başlatılan takipte ilk yayın, kanaldaki son yayın okunup başlangıç damgası düzeltilene dek bekler (090 basTTazele)
+  if (CS.basTOkunuyor) {
+    await CS.basTOku;
+    if (watchId == null) return;
+  }
+  if (CS.yayinSuruyor) {
+    CS.yayinBekle = hemen ? 2 : CS.yayinBekle || 1;
+    return;
+  }
   const ara = Date.now() < CS.bekle ? Math.max(60000, CS.aralik || 60000) : 8000;
   if (!hemen && Date.now() - CS.son < ara) {
     // kısıtlamaya takılan son durum kaybolmasın: aralık dolunca bir kez daha yayınla (araç durunca telefon yeni konum göndermeyebilir)
@@ -44,38 +117,46 @@ async function yayinla(hemen) {
     CS.yayT = 0;
   }
   CS.son = Date.now();
+  CS.yayinSuruyor = 1;
   try {
-    const body = await sifrele({
-      y: yon,
-      p: Math.round(prog),
-      g: [...gecilen],
-      e: EV,
-      it: IT,
-      sil: SIL,
-      kk: (() => {
-        try {
-          return Math.round(kalanYol(CUM[CUM.length - 1]));
-        } catch (_) {
-          return null;
-        }
-      })(),
-      va: (() => {
-        try {
-          return Math.round(eta(last()));
-        } catch (_) {
-          return null;
-        }
-      })(),
-      ll: lastFix,
-      sp: lastFixT && Date.now() - lastFixT > 30000 ? 0 : speed,
-      t: Date.now(),
-      sc: (kimBilgi() || {}).c || '',
-      sad: (kimBilgi() || {}).ad || '',
-      sb: CS.basT || store.get('it_basT') || 0
-    });
-    sbKonumGonder(body);
-    const r = await fetch('https://ntfy.sh/' + (CFG && CFG.c).t, { method: 'POST', body });
-  } catch (e) {}
+    const yuk = durumYuku(hemen),
+      body = await sifrele(yuk);
+    await Promise.all([sbKonumGonder(body), ntfyGonder(body, yuk)]);
+  } catch (e) {
+  } finally {
+    CS.yayinSuruyor = 0;
+    const b = CS.yayinBekle;
+    CS.yayinBekle = 0;
+    if (b && watchId != null) setTimeout(() => yayinla(b === 2), 300);
+  }
+}
+// Güvenli modda (sablon.html ve 001: window.GUV) bildirim aracısına (ntfy) istek gitmez; yayın, izleme ve telefon bildirimi
+// kendi sunucumuzdan sürer
+function ntfyKapali() {
+  return !!window.GUV;
+}
+/* Yayının ntfy kopyası (izleyenlere anlık ulaşır). ntfy 4 KB'tan uzun iletiyi ek dosyaya çevirdiği için uzun yük maddesiz
+   gönderilir (maddeler Supabase satırından okunur); 429'da 5 dakika ntfy'ye yazılmaz. */
+async function ntfyGonder(body, yuk, keep) {
+  if (ntfyKapali() || Date.now() < (CS.ntfyBekle || 0) || !(CFG && CFG.c)) return false;
+  if (body.length > 3900 && yuk && yuk.it) {
+    const kisa = Object.assign({}, yuk);
+    delete kisa.it;
+    delete kisa.sil;
+    body = await sifrele(kisa);
+    if (body.length > 3900) return false;
+  }
+  const ac = new AbortController(),
+    to = setTimeout(() => ac.abort(), 10000);
+  try {
+    const r = await fetch('https://ntfy.sh/' + CFG.c.t, { method: 'POST', body, keepalive: !!keep, signal: ac.signal });
+    if (r.status === 429) CS.ntfyBekle = Date.now() + 5 * 60000;
+    return r.ok;
+  } catch (_) {
+    return false;
+  } finally {
+    clearTimeout(to);
+  }
 }
 // yayıncı telefon dururken iPhone yeni konum göndermeyebilir: komutan ekranında konvoy "eski" görünmesin, yarım dakikada bir canlılık gönder
 setInterval(() => {
@@ -83,18 +164,21 @@ setInterval(() => {
     if (watchId != null && lastFix && !document.hidden && Date.now() - (CS.son || 0) > 30000) yayinla(true);
   } catch (_) {}
 }, 10000);
-// Bildirim kanalı (ntfy uygulaması ile abone olunur; kurulum anahtarından türetilir)
+// Bildirim kanalı (ntfy uygulaması ile abone olunur; kurulum anahtarından türetilir, kurulum değişince yenilenir: R3-18)
 async function bildirimKanali() {
   if (!(CFG && CFG.c)) return null;
-  if (CS.bk) return CS.bk;
-  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode((CFG && CFG.c).k + '|bildirim')));
+  const k = CFG.c.k;
+  if (CS.bk && CS.bkK === k) return CS.bk;
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k + '|bildirim')));
   CS.bk = 'itb' + b64(h).replace(/\+/g, 'x').replace(/\//g, 'y').replace(/=/g, '').slice(0, 20);
+  CS.bkK = k;
   return CS.bk;
 }
+// Takip sürerken izleyenlere bildirim (telefon bildirimi + ntfy kanalı)
 async function bildirimGonder(metin, oncelik) {
   if (watchId == null) return;
   pushGonder(metin);
-  const t = await bildirimKanali();
+  const t = ntfyKapali() ? null : await bildirimKanali();
   if (!t) return;
   try {
     await fetch('https://ntfy.sh/' + t, {

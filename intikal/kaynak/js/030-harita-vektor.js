@@ -581,7 +581,8 @@ function stilKur(ad) {
       });
     l.on('tileerror', () => {
       HRT.hata++;
-      stilYedek();
+      // katman, Leaflet hatalı karoyu işlemeyi bitirdikten sonra değişir (aynı olayın içinde kaldırılırsa _map boş kalır)
+      setTimeout(stilYedek, 0);
     }).on('tileload', () => {
       HRT.tamam++;
     });

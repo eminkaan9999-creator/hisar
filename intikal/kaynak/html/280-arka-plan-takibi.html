@@ -1,14 +1,72 @@
-<div class="ov" id="ovIzci"><div class="sheet menu"><div class="mbas"><h2>Arka Plan Takibi</h2><button class="mx" id="izKapat" aria-label="Kapat">✕</button></div>
-  <p class="small" style="color:#cfd8e4;font-size:14px;line-height:1.5">Telefon kilitliyken de konumun gitmesi için ücretsiz <b>Traccar Client</b> uygulaması kullanılır. Bir kez kurulur, arka planda konumu bizim sunucuya gönderir; bu uygulama ve komutanlar oradan okur.</p>
-  <a class="mbtn pri izOto" id="izOto" href="#">⚙ Traccar'ı otomatik ayarla</a>
-  <p class="small" style="margin:6px 0 12px">Bu düğmeye basınca Traccar açılır ve kimlik ile sunucu adresi kendiliğinden yazılır. Ardından Traccar'da <b>Sürekli izleme</b>yi açmanız yeterli. Olmazsa aşağıdaki adımları elle yapın.</p>
-  <ol class="izAd">
-    <li>App Store'dan <b>Traccar Client</b> uygulamasını indirin. <a href="https://apps.apple.com/app/traccar-client/id843156974" target="_blank" rel="noopener">App Store'da aç</a></li>
-    <li>Uygulamayı açın, <b>Device identifier</b> (Cihaz kimliği) alanına şunu yapıştırın:<div class="izK"><code id="izId"></code><button id="izIdK">Kopyala</button></div></li>
-    <li><b>Server URL</b> alanına şunu yapıştırın:<div class="izK"><code id="izUrl"></code><button id="izUrlK">Kopyala</button></div></li>
-    <li><b>Location accuracy: High</b>, <b>Distance: 50</b>, <b>Interval: 10</b> yapın.</li>
-    <li>Üstteki <b>Service / Continuous tracking</b> anahtarını açın. Konum izni sorulunca <b>"Her Zaman"</b> deyin.</li>
-  </ol>
-  <p class="small" id="izciDur" style="color:#5fbf86;font-weight:700">Arka plan konumu henüz gelmedi.</p>
-  <p class="small">🌦️ Telefon kilitliyken de konvoyun bulunduğu yerin havası 5 dakikada bir (meydan ölçümü 30 dakikada bir) sunucuda alınır. Kar, buzlanma, sis (görüş 1000 m altı), fırtına, kuvvetli yağış veya rüzgâr çıkarsa bildirim açık olan telefonlara uyarı gider.</p>
-  <p class="small">Bu uygulama açıkken kendi GPS'ini kullanır; kapanınca ya da telefon kilitlenince konum Traccar'dan gelmeye devam eder. Komutan ekranı da otomatik olarak oradan güncellenir.</p></div></div>
+<div class="ov" id="ovIzci" data-tur="alt">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="izBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="izBaslik">Arka plan takibi</h2>
+      <button type="button" class="p-kapat" id="izKapat" data-kapat aria-label="Kapat">
+        <svg class="ik" aria-hidden="true"><use href="#i-kapat" /></svg>
+      </button>
+    </header>
+    <div class="p-govde yigin">
+      <p class="aciklama">
+        Telefon kilitliyken de konumun gitmesi için ücretsiz <b>Traccar Client</b> uygulaması kullanılır. Bir kez kurulur; konumu arka
+        planda sunucumuza gönderir, bu uygulama ve komutanlar oradan okur.
+      </p>
+      <div class="bildiri bilgi" role="status">
+        <svg class="ik" aria-hidden="true"><use href="#i-konum" /></svg>
+        <p id="izciDur">Arka plan konumu henüz gelmedi.</p>
+      </div>
+      <p class="dipnot">
+        Alttaki "Traccar'ı otomatik ayarla" düğmesi Traccar'ı açar; kimliği ve sunucu adresini kendisi yazar. Ardından Traccar'da sürekli
+        izlemeyi açın. Olmazsa adımları elle yapın:
+      </p>
+      <ol class="adimlar">
+        <li>
+          <b>Traccar Client</b> uygulamasını indirin:
+          <a
+            class="dugme sessiz kucuk izle-magaza"
+            id="izMagIos"
+            href="https://apps.apple.com/app/traccar-client/id843156974"
+            target="_blank"
+            rel="noopener"
+            ><svg class="ik" aria-hidden="true"><use href="#i-dis-baglanti" /></svg>App Store'da aç</a
+          ><a
+            class="dugme sessiz kucuk izle-magaza"
+            id="izMagAnd"
+            href="https://play.google.com/store/apps/details?id=org.traccar.client"
+            target="_blank"
+            rel="noopener"
+            hidden
+            ><svg class="ik" aria-hidden="true"><use href="#i-dis-baglanti" /></svg>Google Play'de aç</a
+          >
+        </li>
+        <li>
+          Uygulamada <b>Device identifier</b> (cihaz kimliği) alanına şunu yapıştırın:
+          <div class="girdi-kap izle-kod">
+            <code class="kes" id="izId"></code><button type="button" class="dugme kucuk" id="izIdK">Kopyala</button>
+          </div>
+        </li>
+        <li>
+          <b>Server URL</b> alanına şunu yapıştırın:
+          <div class="girdi-kap izle-kod">
+            <code class="kes" id="izUrl"></code><button type="button" class="dugme kucuk" id="izUrlK">Kopyala</button>
+          </div>
+        </li>
+        <li><b>Location accuracy: High</b>, <b>Distance: 50</b>, <b>Interval: 10</b> yapın.</li>
+        <li><b>Service / Continuous tracking</b> anahtarını açın. Konum izni sorulunca <b>Her zaman</b>'ı seçin.</li>
+      </ol>
+      <p class="dipnot">
+        Bu uygulama açıkken kendi GPS'ini kullanır; kapanınca ya da telefon kilitlenince konum Traccar'dan gelmeye devam eder. Komutan
+        ekranı da kendiliğinden oradan güncellenir.
+      </p>
+      <p class="dipnot">
+        Telefon kilitliyken de konvoyun bulunduğu yerin havası 5 dakikada bir (meydan ölçümü 30 dakikada bir) sunucuda alınır. Kar,
+        buzlanma, sis (görüş 1000 m altı), fırtına, kuvvetli yağış ya da rüzgâr çıkarsa bildirimi açık telefonlara uyarı gider.
+      </p>
+    </div>
+    <footer class="p-alt">
+      <a class="dugme ana" id="izOto" href="#"
+        ><svg class="ik" aria-hidden="true"><use href="#i-ayar" /></svg>Traccar'ı otomatik ayarla</a
+      >
+    </footer>
+  </div>
+</div>

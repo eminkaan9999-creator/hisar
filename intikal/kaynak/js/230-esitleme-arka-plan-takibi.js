@@ -1,28 +1,47 @@
 // ===== Arka plan takibi (Traccar Client uygulaması ile) =====
 const IZCI_URL = SB + '/functions/v1/izci';
+// Bu kurulumun arka plan izleyici kimliği ve okuma anahtarı
 async function izciKimlik() {
   const k = await pushKimlik();
   if (!k) return null;
   const id = 'hisar-' + k.jeton.slice(0, 24) + (typeof DENEME !== 'undefined' && DENEME ? '-dn' : '');
   return { id, anahtar: hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))) };
 }
-const IZ = { son: 0, t: 0 };
+const IZ = { son: 0, t: 0, zt: 0 };
+// Sunucunun arka plan konumunda ölçtüğü havayı (daha yeniyse) hava kartına alır
 function havaSunucu(hv) {
   try {
-    if (!hv || !hv.om || !R.length) return;
-    if (HAVA && HAVA.t >= hv.t) return;
-    if (Date.now() - hv.t > 20 * 60000) return;
-    const l0 = Object.assign({ ad: HAVA && HAVA.l[0] ? HAVA.l[0].ad : 'Bulunulan yer' }, hv.om);
-    HAVA = { t: hv.t, ll: [hv.lat, hv.lon], l: [l0].concat(HAVA ? HAVA.l.slice(1) : []) };
-    if (hv.met) {
+    if (!hv || !hv.om || typeof hv.om !== 'object' || !R.length) return;
+    // sunucunun gönderdiği yalnız bilinen alanlarıyla alınır: sayılar sayıya çevrilir, ad bu telefonun yazısıdır (R3b-15)
+    const sayi = v => (v != null && v !== '' && isFinite(+v) ? +v : undefined),
+      t = sayi(hv.t),
+      lat = sayi(hv.lat),
+      lon = sayi(hv.lon),
+      om = hv.om;
+    if (t == null || lat == null || lon == null) return;
+    if (HAVA && HAVA.t >= t) return;
+    if (Date.now() - t > 20 * 60000) return;
+    const l0 = {
+      ad: HAVA && HAVA.l[0] && typeof HAVA.l[0].ad === 'string' ? HAVA.l[0].ad : 'Bulunulan yer',
+      c: sayi(om.c),
+      t: sayi(om.t),
+      y: sayi(om.y) || 0,
+      kar: sayi(om.kar) || 0,
+      g: sayi(om.g),
+      r: sayi(om.r) || 0
+    };
+    HAVA = { t, ll: [lat, lon], l: [l0].concat(HAVA ? HAVA.l.slice(1) : []) };
+    if (hv.met && typeof hv.met === 'object') {
+      const ml = Array.isArray(hv.met_ll) ? hv.met_ll.map(sayi) : [];
       MET.m = hv.met;
-      MET.t = hv.met_t;
-      MET.ll = hv.met_ll || [hv.lat, hv.lon];
+      MET.t = sayi(hv.met_t) || 0;
+      MET.ll = ml.length === 2 && ml[0] != null && ml[1] != null ? ml : [lat, lon];
     }
     havaCiz();
-    metarEkle([hv.lat, hv.lon]).catch(() => {});
+    metarEkle([lat, lon]).catch(() => {});
   } catch (e) {}
 }
+// Arka plan izleyicisini bu kurulumun kanalına bağlar (sunucu, gelen konumu kanala yazar)
 async function izciBagla() {
   if (IZ.bg || (typeof DENEME !== 'undefined' && DENEME)) return;
   IZ.bg = 1;
@@ -43,16 +62,25 @@ async function izciBagla() {
     IZ.bg = 0;
   }
 }
+/* Arka plan konumunu okur: iz birleştirilir; takip telefonunun kendi konumu bayatsa konum takibe verilir, izleyen telefonda
+   canlı yayın gelmiyorsa konvoyun yeri buradan güncellenir */
 async function izciOku() {
+  const ac = new AbortController(),
+    to = setTimeout(() => ac.abort(), 10000);
   try {
     const z = await izciKimlik();
     if (!z) return;
-    const r = await fetch(IZCI_URL + '?oku=' + z.anahtar + '&son=' + (IZ.son || Date.now() - 6 * 3600e3), { cache: 'no-store' });
+    const r = await fetch(IZCI_URL + '?oku=' + z.anahtar + '&son=' + (IZ.son || Date.now() - 6 * 3600e3), {
+      cache: 'no-store',
+      signal: ac.signal
+    });
+    if (!r.ok) return;
     const j = await r.json();
     if (j.lat != null) izciBagla();
     if (j.hava) havaSunucu(j.hava);
     if (Array.isArray(j.iz) && j.iz.length) {
-      const yeni = j.iz.filter(p => p[2] > IZ.son);
+      // saati ileride (Traccar telefonunun saati yanlış) nokta alınmaz: IZ.son ileri kayıp sonraki noktaları dışarıda bırakmasın
+      const yeni = j.iz.filter(p => p[2] > IZ.son && p[2] <= Date.now() + 60000);
       if (yeni.length) {
         izBirlestir(yeni);
         IZ.son = Math.max(...yeni.map(p => p[2]));
@@ -61,65 +89,83 @@ async function izciOku() {
     if (j.lat == null) return;
     const t = new Date(j.t).getTime();
     IZ.t = t;
-    $('izciDur') &&
-      ($('izciDur').textContent =
-        'Arka plan konumu: saat ' + hm(t) + ' (' + Math.max(0, Math.round((Date.now() - t) / 60000)) + ' dk önce)');
+    if ($('izciDur'))
+      yaz($('izciDur'), 'Arka plan konumu: saat ' + hm(t) + ' (' + Math.max(0, Math.round((Date.now() - t) / 60000)) + ' dk önce)');
     const izHiz = hizSeyrek(IZH, [j.lat, j.lon], t, j.dogruluk, j.hiz); /* izleyicinin bildirdiği hız, ancak konum da yol aldıysa geçerli */
     const kendiGeride = !lastFixT || t - lastFixT > 30000;
     if (!kendiGeride) return;
     if (watchId != null) {
+      /* takibe yalnız zamanı makul konum girer (R3-17): saati ileride ya da 10 dk'dan eski konum, takibin saatini bozar
+         (kendi GPS'inin sonraki konumları "geçmişten" gelmiş ve imkânsız sıçrama sayılıp reddedilir); durum satırında görünür */
+      if (t > Date.now() + 60000 || Date.now() - t > 10 * 60000) return;
       if (izHiz > 0 && HZT) HZT.gitT = t;
+      // onFix şehir içi yedek geçişi (izdenGecisSurekli) de kendisi çağırır
       onFix({ coords: { latitude: j.lat, longitude: j.lon, speed: izHiz, accuracy: j.dogruluk || 30 }, timestamp: t });
-      izdenGecis();
-    } else if (CS.izle && (!CS.uzakT || t - CS.uzakT > 30000)) {
+    } else if (CS.izle && (!CS.yayinAlT || t - CS.yayinAlT > 30000)) {
       lastFix = [j.lat, j.lon];
       lastFixT = t;
       speed = izHiz;
-      const r_ = project(lastFix);
+      const r_ = projeSurekli(lastFix, prog);
       if (r_.off < 40000 && r_.d > prog) prog = r_.d;
-      CS.taban = { p: prog, t, sp: izHiz };
+      CS.taban = { p: prog, t, sp: izHiz, al: Date.now() };
       RC.cizgi = '';
       render(false);
       kmtYaz();
       const el = $('kmtSon');
-      if (el) {
-        el.textContent = 'Son konum (arka plan): saat ' + hm(t) + ' (' + Math.max(0, Math.round((Date.now() - t) / 60000)) + ' dk önce)';
-      }
+      if (el) yaz(el, 'Son konum (arka plan): saat ' + hm(t) + ' (' + Math.max(0, Math.round((Date.now() - t) / 60000)) + ' dk önce)');
     }
-  } catch (e) {}
+  } catch (e) {
+  } finally {
+    clearTimeout(to);
+  }
 }
-setInterval(() => {
-  if (!document.hidden && (watchId != null || CS.izle)) izciOku();
-}, 15000);
+/* Okuma aralığı (R3-09): takip telefonunda kendi konumu tazeyken 5 dk, bayatsa 15 sn; izleyen telefonda canlı yayın geliyorsa
+   5 dk, gelmiyorsa arka plan konumu son 10 dakikada geldiyse 15 sn, gelmediyse 60 sn */
+function izciAralik() {
+  const an = Date.now();
+  if (watchId != null) return !lastFixT || an - lastFixT > 30000 ? 15000 : 5 * 60000;
+  if (CS.yayinAlT && an - CS.yayinAlT < 90000) return 5 * 60000;
+  return IZ.t && an - IZ.t < 10 * 60000 ? 15000 : 60000;
+}
+// Bir sonraki arka plan konumu okumasını kurar (tek zamanlayıcı; sayfa gizliyken okunmaz)
+function izciZamanla(ms) {
+  clearTimeout(IZ.zt);
+  IZ.zt = setTimeout(async () => {
+    if (!document.hidden && (watchId != null || CS.izle)) await izciOku();
+    izciZamanla(izciAralik());
+  }, ms);
+}
+izciZamanla(6000);
+// takip sürerken başka telefonun devralıp almadığını görmek için kanal okunur
 setInterval(() => {
   if (!document.hidden && watchId != null) sbKonumOku();
 }, 20000);
-setTimeout(izciOku, 6000);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') setTimeout(izciOku, 800);
+  if (document.visibilityState !== 'visible') return;
+  izciZamanla(800);
+  if (watchId != null || CS.izle) setTimeout(() => havaGetir(Date.now() - havaT > 2 * 60000), 3000);
 });
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && (watchId != null || CS.izle))
-    setTimeout(() => havaGetir(Date.now() - havaT > 2 * 60000), 3000);
-});
+// "Arka plan takibi" penceresini açar: kimlik, sunucu adresi ve Traccar'ı kendiliğinden ayarlayan bağlantı yazılır
 async function izciAc() {
   const z = await izciKimlik();
   if (!z) {
-    toast('Kurulum bilgisi yok');
+    toast('Bu kurulumda arka plan takibi yok; kurulum linkiyle kurulum yapın');
     return;
   }
-  $('izId').textContent = z.id;
-  $('izUrl').textContent = IZCI_URL;
+  yaz($('izId'), z.id);
+  yaz($('izUrl'), IZCI_URL);
   $('izOto').href =
     'org.traccar.client://config?url=' +
     encodeURIComponent(IZCI_URL) +
     '&id=' +
     encodeURIComponent(z.id) +
     '&interval=10&distance=50&accuracy=high&buffer=true';
-  $('ovIzci').classList.add('open');
-  $('ovMenu').classList.remove('open');
+  gizle($('izMagIos'), !KUR_IOS);
+  gizle($('izMagAnd'), KUR_IOS);
+  pencereAc('ovIzci');
   izciOku();
 }
+// Metni panoya kopyalar
 async function kopya(t) {
   try {
     await navigator.clipboard.writeText(t);
@@ -129,47 +175,34 @@ async function kopya(t) {
   }
 }
 $('bIzci').onclick = izciAc;
-$('bIzl').onclick = izlAc;
-$('izlKapat').onclick = () => $('ovIzl').classList.remove('open');
-$('kimDegis').onclick = hesapCikis;
-$('hsGiris').onclick = () => hesapIslem('giris');
-$('hsKayit').onclick = () => hesapIslem('kayit');
-$('hsGoster').onclick = () => {
-  const g = $('hsSifre').type === 'password';
-  $('hsSifre').type = $('hsSifre2').type = g ? 'text' : 'password';
-  $('hsGoster').textContent = g ? '🙈 Gizle' : '👁 Göster';
-};
-$('hsKapat').onclick = () => {
-  if (hesapVar()) $('ovHesap').classList.remove('open');
-};
-$('hsSifre').onkeydown = e => {
-  if (e.key === 'Enter') hesapIslem(HS_MOD === 'kayit' ? 'kayit' : 'giris');
-};
-function hesapIlk() {
-  if (!(CFG && CFG.c) || $('kur').classList.contains('open')) return;
-  const h = store.get('it_hesap');
-  if (!h || !h.c) {
-    if (!$('ovHesap').classList.contains('open')) hesapAc();
-    return;
-  }
-  if (document.querySelector('.ov.open')) return;
-  if (!store.get('it_oturum') && !CS.oturumSoruldu) {
-    CS.oturumSoruldu = 1;
-    $('hsAd').value = h.ad;
-    hesapAc();
-    $('hsDur').textContent = 'Güvenlik güncellemesi: şifrenizi bir kez girip Giriş yap’a basın.';
-  }
-}
-setTimeout(hesapIlk, 1500);
-setInterval(hesapIlk, 4000);
-$('izKapat').onclick = () => $('ovIzci').classList.remove('open');
 $('izIdK').onclick = () => kopya($('izId').textContent);
 $('izUrlK').onclick = () => kopya($('izUrl').textContent);
-
+/* Açılışta hesap denetimi: hesapsız telefonda hesap penceresi BİR KEZ açılır; oturumu düşmüş hesapta bir kez yeniden giriş
+   istenir. Açık pencere ya da menü varken açılmaz (hesapAc öbür pencereleri kapatır): kapanınca yeniden bakılır. Kullanıcı hesap
+   penceresini kapatırsa yeniden açılmaz; menüdeki hesap satırından açılır (mesaj alanı İstek 5) */
+function hesapIlk() {
+  clearTimeout(CS.hesapIlkT);
+  if (!(CFG && CFG.c)) return;
+  const h = store.get('it_hesap'),
+    hesapsiz = !h || !h.c;
+  if (hesapsiz ? CS.hesapSoruldu : store.get('it_oturum') || CS.oturumSoruldu) return;
+  const ck = $('cekmece');
+  if (document.querySelector('.ov.open') || (ck && ck.classList.contains('acik'))) {
+    CS.hesapIlkT = setTimeout(hesapIlk, 4000);
+    return;
+  }
+  if (hesapsiz) {
+    CS.hesapSoruldu = 1;
+    hesapAc();
+  } else hesapYenidenGiris('Güvenlik güncellemesi: şifrenizi bir kez girip Giriş yap’a basın.');
+}
+setTimeout(hesapIlk, 1500);
+document.addEventListener('pencere:kapandi', () => setTimeout(hesapIlk, 400));
+// Komutan (uzaktan izleme) kipini kapatır
 function izlemeDurdur() {
   clearInterval(CS.sbPoll);
   document.body.classList.remove('komutan');
-  $('kmt').hidden = true;
+  gizle($('kmt'), true);
   $('bMenu').before($('bIzle'));
   if (CS.es) {
     CS.es.close();
@@ -177,7 +210,6 @@ function izlemeDurdur() {
   }
   CS.izle = false;
   store.set('it_izle', 0);
-  $('bIzle').querySelector('span').textContent = 'Uzaktan İzle';
-  $('bIzle').classList.remove('on');
+  izleDugmeYaz(false);
   if (watchId == null) $('gps').className = 'dot';
 }

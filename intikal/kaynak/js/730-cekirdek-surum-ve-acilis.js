@@ -194,7 +194,7 @@ function ilkDuzen() {
   d(() => {
     if (R.length && watchId == null && store.get('it_takip') !== 1 && !arsivMi()) {
       const tot = CUM[CUM.length - 1];
-      if (prog > 0 && tot - prog < YAKIN) store.set('it_arsiv', arsivAnah());
+      if (prog > 0 && tot - prog < yakinM()) store.set('it_arsiv', arsivAnah());
     }
     arsivUygula();
   });

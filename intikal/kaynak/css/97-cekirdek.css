@@ -1,1 +1,169 @@
-/* cekirdek alanının ekrana özel kuralları (önek ve kurallar: TASARIM.md) */
+/* cekirdek alanı CSS'i (önek: tkp- takip, izle- izleme, arsiv-, devral-) */
+
+/* Üst ilerleme hattı (cati'nin .ust-hat kabı; ray iki yandan 22 px içeride): durak, durak adı, dolu kısım, araç */
+.tkp-durak,
+.tkp-durak-ad,
+.tkp-arac {
+  left: calc(22px + (100% - 44px) * var(--x, 0));
+}
+.tkp-durak.siradaki {
+  border-color: var(--vurgu);
+}
+.tkp-durak-ad.ilk {
+  margin-left: -6px;
+  transform: none;
+}
+.tkp-durak-ad.son {
+  margin-left: 6px;
+  transform: translateX(-100%);
+}
+.tkp-dolu {
+  width: 100%;
+  transform: scaleX(var(--oran, 0));
+  transform-origin: 0 50%;
+}
+
+/* Paneldeki "geçildi / varıldı / mola bitti" düğmesinin içi */
+.tkp-nokta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 2px;
+  text-align: left;
+}
+.tkp-nokta-ust {
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+  font-size: var(--y12);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--yazi-3);
+}
+.tkp-nokta-saat {
+  flex: none;
+  white-space: pre;
+}
+.tkp-nokta-ad {
+  max-width: 100%;
+  font-size: var(--y17);
+  font-weight: 700;
+  color: var(--yazi);
+}
+.tkp-nokta-eylem {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--b1);
+  padding-left: var(--b3);
+  border-left: 1px solid var(--cizgi-2);
+  font-size: var(--y15);
+  font-weight: 700;
+  color: var(--vurgu-acik);
+}
+.tkp-mola {
+  border-color: var(--altin);
+  background: var(--altin-zemin);
+}
+.tkp-mola .tkp-nokta-ust,
+.tkp-mola .tkp-nokta-eylem {
+  color: var(--altin);
+}
+/* Sıradaki noktaya 2 km kala (100: 'yakin'; aynı anda titreşim ve bildirim): altın çerçeve, üst satır altın */
+#bNokta.yakin {
+  border-color: var(--altin);
+  box-shadow: 0 0 0 1px var(--altin-zemin);
+}
+#bNokta.yakin .tkp-nokta-ust {
+  color: var(--altin);
+}
+
+/* Komutan (uzaktan izleme) kartı: son konum ve son not maddesi */
+.izle-son {
+  font-size: var(--y15);
+  font-weight: 600;
+  color: var(--yazi);
+}
+.izle-son.izle-eski {
+  color: var(--kehribar);
+}
+.izle-madde {
+  margin-top: var(--b1);
+  font-size: var(--y13);
+  color: var(--yazi-2);
+}
+.izle-madde:empty {
+  display: none;
+}
+
+/* İzleme linkiyle açılan telefonda harita üstündeki araç kartı */
+.izle-hedef {
+  padding: var(--b2) var(--b2) var(--b2) var(--b3);
+}
+.izle-hedef-ad {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  gap: var(--b2);
+  min-width: 0;
+  min-height: var(--dokun);
+  text-align: left;
+}
+.izle-hedef-ad:disabled {
+  cursor: default;
+}
+
+/* Harita üstündeki "Canlı konum açık" şeridi */
+.izle-canli {
+  padding-right: var(--b1);
+}
+.izle-canli-yazi {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  line-height: 1.25;
+}
+.izle-canli-yazi > small {
+  font-size: var(--y13);
+  font-weight: 400;
+  color: var(--yazi-3);
+}
+
+/* Kısa haritada (harita kutusu 280 px'ten kısa, cati'nin kap sorgusu) sağdaki yüzen düğme sütunu yukarı dek uzanır:
+   üst yuvadaki şerit ve kart, cati'nin .ana-ust-sol kuralındaki gibi o sütunun genişliği kadar yer bırakır (düğmeleri
+   örtmesin). Kartta yer açmak için düğmeler sıklaşır, süs olan araç simgesi gizlenir. */
+@container ana-harita (max-height: 279px) {
+  .izle-canli,
+  .izle-hedef {
+    margin-right: calc(var(--dokun) + var(--b1) + var(--b2));
+  }
+  .izle-canli,
+  .izle-hedef > .kart-bas {
+    gap: var(--b1);
+  }
+  .izle-hedef-ad > .satir-ik {
+    display: none;
+  }
+}
+
+/* Arka plan takibi penceresi: kopyalanacak kimlik ve adres */
+.izle-kod {
+  margin-top: var(--b2);
+  padding-left: var(--b3);
+}
+.izle-kod > code {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: var(--y13);
+  color: var(--yazi);
+}
+
+/* Arka plan takibi penceresinde mağaza bağlantısı (metin düğmesi): adım metninin hizasında, kendi satırında */
+.izle-magaza {
+  display: flex;
+  width: fit-content;
+  margin-left: calc(-1 * var(--b3));
+}

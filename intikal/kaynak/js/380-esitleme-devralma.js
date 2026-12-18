@@ -1,88 +1,69 @@
-// ===== Yedek kaynak: ana takip telefonu durmuş/kopmuşsa, konvoydaki araç telefonlarının konumuyla ilerleme sürer =====
-setInterval(() => {
-  try {
-    if (watchId != null || !CS.izle || typeof AR === 'undefined' || !AR.L || !AR.L.length || !R.length) return;
-    const durgun = !CS.yayinT || Date.now() - CS.yayinT > 3 * 60000 || !(CS.yayinSp > 1.5);
-    if (!durgun) return;
-    let en = null;
-    AR.L.forEach(o => {
-      if (!o.ll || !o.t || Date.now() - o.t > 2 * 60000 || !(o.sp > 3) || o.tur === 'kisi' || o.tur === 'bagimsiz')
-        return; /* yaya ve bağımsız araç konvoyun yerine geçmesin */
-      const r = project(o.ll);
-      if (r.off > 3000 || r.d <= prog + 200) return;
-      if (!en || r.d > en.d) en = { d: r.d, o };
-    });
-    if (!en) return;
-    CS.yedekT = Date.now();
-    prog = en.d;
-    lastFix = en.o.ll;
-    lastFixT = en.o.t;
-    speed = en.o.sp;
-    CS.taban = { p: en.d, t: en.o.t, sp: en.o.sp };
-    for (let k = 1; k < last(); k++)
-      if (!gecilen.has(k) && prog > WPD[k] + YAKIN) {
-        gecilen.add(k);
-        logEv(k, 'gec', Date.now());
-      }
-    RC.cizgi = '';
-    render(false);
-    try {
-      kmtYaz();
-    } catch (_) {}
-    if (!CS.yedekUy) {
-      CS.yedekUy = 1;
-      toast('Konvoy konumu araç telefonundan alınıyor (' + (en.o.plaka || en.o.ad || 'araç') + ')');
-    }
-  } catch (_) {}
-}, 10000);
-// ===== Otomatik devralma: konvoyu izleyen telefon otobüsle hareket ediyorsa, yayın yapan telefon duruyorsa takibi bu telefon alır =====
-const OD = { w: null, ll: null, sp: 0, t: 0, hizT: 0 };
-async function odIzinVar() {
-  try {
-    const r = await navigator.permissions.query({ name: 'geolocation' });
-    return r.state === 'granted';
-  } catch (_) {
-    return !!store.get('it_konumIzin');
+// ===== Devralma ve elle işlemler: yedek kaynak, otomatik devralma, "geçildi / varıldı / mola bitti" düğmesi, yolda mola =====
+/* Yedek kaynak (R2-30): izlenen yayın 3 dakikadır gelmiyorsa ya da konvoy duruyor görünüyorsa, konvoya araç olarak katılmış
+   telefonların konumu görüntüyü sürdürür. Adaylar: güzergaha 3 km içinde, son 2 dakikada konum vermiş, hareket eden konvoy
+   araçları; seçilen değer adayların ortancasıdır (öncü araç ekranı öne sıçratmasın) ve son bilinen ilerlemenin en çok
+   15 km + geçen süre × 35 m/sn ilerisi kabul edilir. İzleyicide olay ve saat yazılmaz; olaylar ana yayından beklenir. */
+function yedekKaynak() {
+  if (watchId != null || !CS.izle || typeof AR === 'undefined' || !AR.L || !AR.L.length || !R.length) return;
+  const an = Date.now(),
+    durgun = !CS.yayinAlT || an - CS.yayinAlT > 3 * 60000 || !(CS.yayinSp > 1.5);
+  if (!durgun) return;
+  const b = CS.taban || {},
+    sinir = 15000 + 35 * Math.max(0, (an - (b.al || an)) / 1000);
+  const A = [];
+  AR.L.forEach(o => {
+    if (!o.ll || !o.t || an - o.t > 2 * 60000 || !(o.sp > 3) || o.tur === 'kisi' || o.tur === 'bagimsiz')
+      return; /* yaya ve bağımsız araç konvoyun yerine geçmesin */
+    const r = projeSurekli(o.ll, prog);
+    if (r.off > 3000 || r.d <= prog + 200 || r.d - prog > sinir) return;
+    A.push({ d: r.d, o });
+  });
+  if (!A.length) return;
+  A.sort((x, y) => x.d - y.d);
+  const en = A[(A.length - 1) >> 1];
+  CS.yedekT = an;
+  prog = en.d;
+  lastFix = en.o.ll;
+  lastFixT = en.o.t;
+  speed = en.o.sp;
+  CS.taban = { p: en.d, t: en.o.t, sp: en.o.sp, al: an };
+  // görüntü: geride kalan noktalar geçilmiş gösterilir; olay yazılmaz
+  const Y = yakinM();
+  for (let k = 0; k < last(); k++) if (!gecilen.has(k) && prog > WPD[k] + Y) gecilen.add(k);
+  RC.cizgi = '';
+  render(false);
+  kmtYaz();
+  if (!CS.yedekUy) {
+    CS.yedekUy = 1;
+    toast('Konvoy konumu araç telefonundan alınıyor (' + (en.o.plaka || en.o.ad || 'araç') + ')');
   }
 }
+setInterval(() => {
+  try {
+    yedekKaynak();
+  } catch (_) {}
+}, 10000);
+/* Otomatik devralma (R3-06): bu telefon konvoya araç olarak katılmış ve konumunu paylaşıyorsa, güzergahta 90 sn'dir 8 m/sn'den
+   hızlı gidiyorsa, etkin intikalin (yayını görülmüş, hareket etmiş, varmamış) yayını 3 dakikadır gelmiyorsa ve bu telefon
+   konvoyun son bilinen yerinin 1,5 km'den fazla ilerisindeyse takip bu telefona geçer. Araç olarak katılmamış izleyici
+   telefon takibi hiçbir zaman kendiliğinden almaz; konum yalnız araç paylaşımından okunur (ayrıca konum izlenmez). */
+const OD = { hizT: 0 };
+// Otomatik devralma denetimi (15 sn'de bir)
 async function odKontrol() {
   try {
-    if (watchId != null || !CS.izle || !(CFG && CFG.c) || !hesapVar()) {
-      if (OD.w != null) {
-        navigator.geolocation.clearWatch(OD.w);
-        OD.w = null;
-      }
+    if (watchId != null || !CS.izle || !(CFG && CFG.c) || !hesapVar() || typeof AR === 'undefined' || AR.w == null || !AR.ll || !R.length) {
+      OD.hizT = 0;
       return;
     }
-    if (OD.w == null) {
-      if (!(await odIzinVar())) return;
-      OD.w = konumIzle(
-        p => {
-          const ll = [p.coords.latitude, p.coords.longitude],
-            t = p.timestamp || Date.now();
-          let sp = p.coords.speed > 0 ? p.coords.speed : 0;
-          OD.ll = ll;
-          OD.t = t;
-          OD.sp = sp;
-          if (OD.sp > 8) {
-            if (!OD.hizT) OD.hizT = t;
-          } else if (OD.sp < 3) OD.hizT = 0;
-        },
-        () => {},
-        { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 }
-      );
-      return;
-    }
-    if (!OD.ll || Date.now() - OD.t > 60000 || !OD.hizT || Date.now() - OD.hizT < 90000) return;
-    const r = project(OD.ll);
-    if (r.off > 3000) return;
-    const b = CS.taban || {},
-      uzakHiz = b.sp || 0,
-      uzakEski = !b.t || Date.now() - b.t > 3 * 60000;
-    if (!(uzakEski || uzakHiz < 2)) return;
-    if (r.d < prog + 1500) return;
-    navigator.geolocation.clearWatch(OD.w);
-    OD.w = null;
+    const an = Date.now();
+    if (!AR.ft || an - AR.ft > 60000) return;
+    if (AR.sp > 8) OD.hizT = OD.hizT || an;
+    else if (!(AR.sp >= 3)) OD.hizT = 0;
+    if (!OD.hizT || an - OD.hizT < 90000) return;
+    if (!CS.yayinAlT || !gecilen.has(0) || varisVar()) return;
+    if (an - CS.yayinAlT < 3 * 60000) return;
+    const r = projeSurekli(AR.ll, prog);
+    if (r.off > 3000 || r.d < prog + 1500) return;
     OD.hizT = 0;
     if (store.get('it_izle')) {
       try {
@@ -90,7 +71,8 @@ async function odKontrol() {
       } catch (_) {}
     }
     await startStop();
-    toast('🚛 Konvoy takibi bu telefona geçti (otobüsle hareket ediyorsunuz)');
+    if (watchId == null) return;
+    toast('Konvoy takibi bu telefona geçti (araçla hareket ediyorsunuz)');
     soyle('Konvoy takibi bu telefona geçti.');
   } catch (_) {}
 }
@@ -101,63 +83,81 @@ document.addEventListener('click', e => {
     yolaTasi();
   }
 });
+// Nokta düğmesinin içi: üst satır (yanında tahmini saat; dar ekranda saat değil yazı kısalır), nokta adı ve eylem.
+// Nokta adı <strong> içindedir (güzergâh sınaması "#bNokta strong" okur)
+function noktaIc(ust, ad_, ikon, eylem, saat) {
+  return (
+    '<span class="tkp-nokta"><small class="tkp-nokta-ust"><span class="kes">' +
+    esc(ust) +
+    '</span>' +
+    (saat ? '<span class="tkp-nokta-saat"> · ~' + esc(saat) + '</span>' : '') +
+    '</small><strong class="tkp-nokta-ad kes">' +
+    esc(ad_) +
+    '</strong></span><span class="tkp-nokta-eylem">' +
+    ik(ikon) +
+    esc(eylem) +
+    '</span>'
+  );
+}
+// Paneldeki "geçildi / varıldı / mola bitti" düğmesini, "mola ver" düğmesini ve "noktayı yola taşı" düğmesini günceller
 function noktaDugme() {
+  const yb = $('bYolaTasi'),
+    b = $('bNokta'),
+    mv = $('bMolaVer'),
+    ym = yolMola();
+  let h = null;
   try {
-    const yb = $('bYolaTasi'),
-      h_ = noktaHedef();
-    if (yb) yb.hidden = !(watchId != null && offRoute && h_ && h_.k !== last() && !yolMola());
-    if (yb && h_) yb.textContent = '📍 ' + kod(h_.k) + ' ' + ad(h_.k) + ' noktasını bulunduğumuz yola taşı';
+    h = noktaHedef();
   } catch (_) {}
-  const b = $('bNokta'),
-    mv = $('bMolaVer');
+  if (yb) {
+    gizle(yb, !(watchId != null && offRoute && h && h.k !== last() && !ym));
+    if (h) yaz(yb.querySelector('span'), kod(h.k) + ' ' + ad(h.k) + ' noktasını bulunduğumuz yola taşı');
+  }
   if (watchId == null) {
-    b.hidden = true;
-    mv.hidden = true;
+    gizle(b, true);
+    gizle(mv, true);
     return;
   }
-  const ym = yolMola();
   if (ym) {
-    mv.hidden = true;
-    b.hidden = false;
-    b.classList.add('cik', 'mola');
-    b.innerHTML = '<span class="nb"><small>Moladasınız</small><strong>' + esc(yolMolaYer(ym)) + '</strong></span><em>Mola bitti</em>';
+    gizle(mv, true);
+    gizle(b, false);
+    sinifYaz(b, 'tkp-mola', true);
+    htmlYaz(b, noktaIc('Moladasınız', yolMolaYer(ym), 'kahve', 'Mola bitti'));
     return;
   }
-  const h = noktaHedef();
   if (!h) {
-    b.hidden = true;
-    mv.hidden = true;
+    gizle(b, true);
+    gizle(mv, true);
     return;
   }
-  mv.hidden = false;
-  const son = h.k === last(),
-    ml = false,
-    mb = false;
-  b.hidden = false;
-  b.classList.remove('mola');
-  b.classList.add('cik');
-  b.classList.toggle('mola', !!mb);
-  const ust = mb ? 'Moladasınız' : ml ? 'Sıradaki mola noktası' : 'Sıradaki kontrol noktası';
-  const dg = son ? 'Varıldı' : mb ? 'Mola bitti' : ml ? 'Mola başladı' : 'Geçildi';
-  let ve = '';
+  gizle(mv, false);
+  gizle(b, false);
+  sinifYaz(b, 'tkp-mola', false);
+  const son = h.k === last();
+  let saat = '';
   try {
     const e = eta(h.k);
-    if (e && isFinite(e) && !mb) ve = '<span class="nokEta">~' + hm(e) + '</span>';
+    if (e && isFinite(e)) saat = hm(e);
   } catch (_) {}
-  b.innerHTML =
-    '<span class="nb"><small>' + ust + ve + '</small><strong>' + esc(kod(h.k) + ' ' + ad(h.k)) + '</strong></span><em>' + dg + '</em>';
+  htmlYaz(b, noktaIc('Sıradaki kontrol noktası', kod(h.k) + ' ' + ad(h.k), son ? 'bayrak' : 'onay', son ? 'Varıldı' : 'Geçildi', saat));
 }
+// Nokta düğmesine basış: moladaysa mola biter; değilse sıradaki nokta geçildi (son noktada varıldı) olarak yazılır
 async function noktaBas() {
   const ym = yolMola();
   if (ym) {
     const now = Date.now();
-    if (!(await onay('Mola bitişi', 'Mola bitişi ve hareket saati ' + hm(now) + ' olarak yazılsın mı?'))) return;
+    if (!(await onay('Mola bitişi', 'Mola bitişi ve hareket saati ' + hm(now) + ' olarak yazılsın mı?', { evet: 'Saati yaz' }))) return;
+    // onay beklenirken mola kendiliğinden bitmiş olabilir: ikinci "mola sona ermiştir" maddesi yazılmaz (R2-15)
+    if (ym.bit) {
+      noktaDugme();
+      return;
+    }
     ym.bit = now;
     IT.push({ id: 'me' + ym.ts, ts: now, key: '', txt: molaBitCumle(ym) });
     saveProg();
     setTimeout(() => yayinla(true), 300);
     bildirimGonder('Mola saat ' + saatEk(now) + ' tamamlandı, konvoy hareket etti.', 4);
-    $('bNot').classList.add('yeni');
+    sinifYaz($('bNot'), 'yeni', true);
     toast('Mola sonu bilgi notuna eklendi');
     render(false);
     noktaDugme();
@@ -166,61 +166,40 @@ async function noktaBas() {
   const h = noktaHedef();
   if (!h) return;
   const now = Date.now(),
-    son = h.k === last(),
-    ml = false,
-    mb = false;
-  if (ml && !mb) {
-    if (
-      !(await onay(
-        kod(h.k) + ' ' + ad(h.k),
-        'Mola başlangıcı saat ' + hm(now) + ' olarak yazılsın mı? Mola için ayrı bilgi notu hazırlanır.'
-      ))
-    )
-      return;
-  } else if (
-    !(await onay(
-      kod(h.k) + ' ' + ad(h.k),
-      (son ? 'Varış' : mb ? 'Mola bitişi ve hareket' : 'Geçiş') + ' saati ' + hm(now) + ' olarak yazılsın mı?'
-    ))
+    son = h.k === last();
+  if (
+    !(await onay(kod(h.k) + ' ' + ad(h.k), (son ? 'Varış' : 'Geçiş') + ' saati ' + hm(now) + ' olarak yazılsın mı?', { evet: 'Saati yaz' }))
   )
     return;
-  for (let x = 1; x < h.k; x++)
+  // onay beklenirken nokta kendiliğinden geçilmiş olabilir
+  if (gecilen.has(h.k)) {
+    noktaDugme();
+    return;
+  }
+  // geride kalan noktalar (başlangıç dahil) konum örneklerinden ya da tahminle bulunan saatle geçilmiş sayılır
+  for (let x = 0; x < h.k; x++)
     if (!gecilen.has(x)) {
       gecilen.add(x);
-      const g = gecisZamani(x, prog, now);
+      const g = noktaGecisSaati(x, now);
       logEv(x, 'gec', g.ts, g.yk);
     }
-  if (!mb && lastFix && !offRoute) {
+  // noktanın gerçek yeri öğrenilir: yalnız taze, güzergahta ve noktaya 3 km'den yakın konumla (R2-24)
+  const pi = ORD[h.k];
+  if (!son && lastFix && !offRoute && lastFixT && now - lastFixT < 120000 && hav(lastFix, [+PTS[pi][4], +PTS[pi][5]]) < 3000) {
     CFG.po = CFG.po || {};
-    CFG.po[ORD[h.k]] = lastFix.slice();
+    CFG.po[pi] = lastFix.slice();
     store.set('it_cfg', CFG);
     WPD[h.k] = Math.max(prog, WPD[h.k - 1] || 0);
     pins[h.k].setLatLng(pointAt(WPD[h.k]));
     RC.hat = '';
   }
-  if (ml && !mb) {
-    EV.push({ k: h.k, t: 'mb', ts: now });
-    prog = Math.max(prog, WPD[h.k]);
-    saveProg();
-    setTimeout(() => yayinla(true), 300);
-    bildirimGonder(kod(h.k) + ' (' + ad(h.k) + ') saat ' + saatEk(now) + ' mola ve ikmal maksadıyla giriş yapıldı.', 4);
-    $('bNot').classList.add('yeni');
-    CS.notTur = 'mola';
-    CS.molaK = h.k;
-    toast('Mola bilgi notu hazır: Bilgi Notu → Mola Notu');
+  gecilen.add(h.k);
+  if (son) {
+    logEv(h.k, 'var', now);
+    if (watchId != null) CS.varisT = Date.now();
   } else {
-    gecilen.add(h.k);
-    if (son) logEv(h.k, 'var', now);
-    else {
-      logEv(h.k, 'gec', now);
-      prog = Math.max(prog, WPD[h.k] + YAKIN + 1);
-    }
-    if (mb) {
-      CS.notTur = 'mola';
-      CS.molaK = h.k;
-      $('bNot').classList.add('yeni');
-      toast('Mola bilgi notu güncellendi');
-    }
+    logEv(h.k, 'gec', now);
+    prog = Math.max(prog, WPD[h.k] + yakinM() + 1);
   }
   maddeTazele();
   saveProg();
@@ -228,23 +207,20 @@ async function noktaBas() {
   noktaDugme();
   yayinla(true);
 }
+// Yolda mola yeri cümlesi: "X mevkiinde" ya da "A – B arasında"
 function yolMolaCumle(e) {
   const y = yolMolaYer(e);
   return e.yer ? y + ' mevkiinde' : y.replace(/arası$/, 'arasında');
 }
+// Yolda mola yeri: yakın nokta ya da iki nokta arası
 function yolMolaYer(e) {
   if (e.yer) return e.yer;
   const k = e.k;
   return (k > 0 ? ad(k - 1) + ' – ' : '') + ad(k) + ' arası';
 }
+// "Mola ver": yolda mola başlatır (saat şimdi), izleyenlere bildirir, bilgi notuna madde ekler, mola tedbirlerini gösterir
 async function yolMolaBaslat() {
   if (yolMola()) return;
-  setTimeout(() => {
-    try {
-      const k = kurallar();
-      if (k && k.mola) kuralGoster('☕ Molada alınacak tedbirler', k.mola);
-    } catch (_) {}
-  }, 800);
   const now = Date.now();
   let n = -1;
   for (let k = 1; k < ORD.length; k++)
@@ -253,7 +229,14 @@ async function yolMolaBaslat() {
       break;
     }
   if (n < 0) return;
-  if (!(await onay('Mola', 'Mola başlangıcı saat ' + hm(now) + ' olarak yazılsın mı? Mola için ayrı bilgi notu hazırlanır.'))) return;
+  if (!(await onay('Mola', 'Mola başlangıcı saat ' + hm(now) + ' olarak yazılsın mı?', { evet: 'Saati yaz' }))) return;
+  if (yolMola()) return;
+  setTimeout(() => {
+    try {
+      const k = kurallar();
+      if (k && k.mola) kuralGoster('Molada alınacak tedbirler', k.mola);
+    } catch (_) {}
+  }, 800);
   const e = { k: n, t: 'mx', ts: now };
   if (lastFix) e.ll = lastFix.slice();
   CS.sonMola = e;
@@ -272,44 +255,54 @@ async function yolMolaBaslat() {
     }
   }
   EV.push(e);
+  IT.push({ id: 'mb' + now, ts: now, key: '', txt: molaBasCumle(e) });
   saveProg();
   setTimeout(() => yayinla(true), 300);
   bildirimGonder('Konvoy saat ' + saatEk(now) + ' ' + yolMolaCumle(e) + ' mola vermiştir.', 4);
-  IT.push({ id: 'mb' + now, ts: now, key: '', txt: molaBasCumle(e) });
-  saveProg();
   ilceBul(e);
-  $('bNot').classList.add('yeni');
+  sinifYaz($('bNot'), 'yeni', true);
   toast('Mola bilgi notuna eklendi');
   render(false);
   noktaDugme();
 }
+// Mola yerinin kısa adı (ilçe ya da iki nokta arası)
 function molaYerKisa(e) {
   return e.ilce || ad(e.k - 1) + ' – ' + ad(e.k) + ' arası';
 }
+/* Mola başlangıç maddesi. Elle verilen mola "yemek ve ihtiyaç molası"dır; kendiliğinden algılanan 15 dakikalık duruşun nedeni
+   bilinmediği için (kaza kuyruğu, yol kontrolü, arıza…) nötr "duraklama" yazılır (R2-26) */
 function molaBasCumle(e) {
   return (
     'Saat ' +
     saatEk(e.ts) +
     ' ' +
     (e.ilce ? e.ilce + ' mevkiinde' : yolMolaCumle(e)) +
-    ' yemek ve ihtiyaç molası verilmiştir. İntikal devam ettiğinde bilgi verilecektir.'
+    (e.oto ? ' duraklama yapılmıştır.' : ' yemek ve ihtiyaç molası verilmiştir.') +
+    ' İntikal devam ettiğinde bilgi verilecektir.'
   );
 }
+// Mola bitiş maddesi (süre ve yeniden hareket saati)
 function molaBitCumle(e) {
   const dk = e.bit && e.ts ? Math.max(1, Math.round((e.bit - e.ts) / 60000)) : 0;
   return (
     molaYerKisa(e) +
     (dk ? ' ' + dk + ' dakika süren' : '') +
-    ' mola sona ermiştir. Saat ' +
+    (e.oto ? ' duraklama' : ' mola') +
+    ' sona ermiştir. Saat ' +
     saatEk(e.bit) +
     ' intikale tekrar başlanmıştır.'
   );
 }
+// Mola yerinin ilçe adını bulur (10 sn zaman aşımı) ve elle düzeltilmemiş mola maddelerini günceller.
+// Güvenli modda adres servisine istek gitmez (001): mola maddesi ilçesiz yazılır
 async function ilceBul(e) {
-  if (!e.ll) return;
+  if (!e.ll || window.GUV) return;
+  const ac = new AbortController(),
+    to = setTimeout(() => ac.abort(), 10000);
   try {
     const r = await fetch(
-      'https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&accept-language=tr&lat=' + e.ll[0] + '&lon=' + e.ll[1]
+      'https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&accept-language=tr&lat=' + e.ll[0] + '&lon=' + e.ll[1],
+      { signal: ac.signal }
     );
     const j = await r.json(),
       a = j.address || {};
@@ -322,125 +315,8 @@ async function ilceBul(e) {
     if (it2 && !it2.el) it2.txt = molaBitCumle(e);
     saveProg();
     notYaz();
-  } catch (_) {}
-}
-function molaListesi() {
-  return EV.filter(e => e.t === 'mb' || e.t === 'mx').sort((a, b) => a.ts - b.ts);
-}
-function molaId(e) {
-  return e.t === 'mx' ? 'x' + e.ts : e.k;
-}
-function molaMetni(id) {
-  nbGoc();
-  const n = nbV(),
-    G = yon === 'G';
-  let mb, c, yer, k;
-  if (typeof id === 'string' && id[0] === 'x') {
-    mb = EV.find(e => e.t === 'mx' && 'x' + e.ts === id);
-    if (!mb) return '';
-    k = mb.k;
-    c = mb.bit ? { ts: mb.bit } : null;
-    yer = yolMolaYer(mb);
-  } else {
-    k = id;
-    mb = molaBas(k);
-    if (!mb) return '';
-    c = EV.find(e => e.k === k && e.t === 'gec');
-    yer = kod(k) + ' (' + ad(k) + (bir(k) ? ' – ' + bir(k) : '') + ')';
+  } catch (_) {
+  } finally {
+    clearTimeout(to);
   }
-  let s =
-    'Komutanım,\n\nOLAY;\n' +
-    (nbOlayHer() || 'İntikal') +
-    ' – Mola ve İkmal\n\nOLAY YERİ;\n' +
-    yer +
-    '\n\nOLAY TARİHİ;\n' +
-    dtg(mb.ts) +
-    '\n\nOLAY ÖZETİ;\n1. Konvoy, ' +
-    (mb.t === 'mx'
-      ? 'mola ve ikmal maksadıyla saat ' + saatEk(mb.ts) + ' ' + yolMolaCumle(mb) + ' mola vermiştir.'
-      : 'mola ve ikmal maksadıyla saat ' + saatEk(mb.ts) + ' ' + yer + ' mola noktasına giriş yapmıştır.');
-  if (c) {
-    const dk = Math.max(0, Math.round((c.ts - mb.ts) / 60000)),
-      sx = mb.t === 'mx' ? k : ORD.findIndex((pi, i) => i > k && !gecilen.has(i));
-    s +=
-      '\n\n' +
-      (mb.t === 'mx' ? '2. Mola ve ikmal faaliyetleri tamamlanmış olup' : '2. Mola ve ikmal faaliyetleri tamamlanmış olup') +
-      ' konvoy saat ' +
-      saatEk(c.ts) +
-      ' ' +
-      (sx > 0 ? kod(sx) + ' (' + ad(sx) + ') istikametine ' : '') +
-      'hareket etmiştir.';
-  } else s += '\n\n2. Personel ihtiyaç molası ve araç ikmal faaliyetleri devam etmektedir.';
-  const blok = (b, v) => {
-    if (v && v.trim()) s += '\n\n' + b + ';\n' + v.trim();
-  };
-  blok('Konvoy Beyanı', nbBeyanHer());
-  {
-    const h = HAVA && HAVA.l[0];
-    s +=
-      '\n\nHava Durumu; ' +
-      (h ? (h.desc || WMO[h.c] || '–') + ', ' + Math.round(h.t) + '°C' : '') +
-      '\nYağış: ' +
-      (h ? yagisYaz(h) : '') +
-      '\nGörüş Mesafesi: ' +
-      (h ? gorusYaz(h.g) : '') +
-      '\nYol durumu: ' +
-      (h ? yolDurumu(h) : '') +
-      '\n\nGerekli intikal emniyet tedbirleri alınmış olup intikale devam edilmektedir.';
-  }
-  {
-    const B = komutanBolumleri();
-    if (B) B.forEach(b => blok(b[0], b[1]));
-    else {
-      blok('Konvoy Komutanı', n.kk || (n.k || '') + (n.tel ? '\nTelefon: ' + n.tel : ''));
-      blok('Araç Komutanı', n.ak);
-    }
-  }
-  return s + '\n\nArz ederim.';
-}
-function aktifMetin() {
-  if (CS.notTur === 'mola') {
-    const L = molaListesi();
-    if (L.length) {
-      const id = L.some(e => molaId(e) === CS.molaK) ? CS.molaK : molaId(L[L.length - 1]);
-      CS.molaK = id;
-      return molaMetni(id);
-    }
-    CS.notTur = 'intikal';
-  }
-  return notMetni();
-}
-function notSekme() {
-  const L = [],
-    el = $('notSek');
-  if (!L.length) {
-    el.hidden = true;
-    CS.notTur = 'intikal';
-    return;
-  }
-  el.hidden = false;
-  el.innerHTML =
-    '<button data-t="intikal" class="' +
-    (CS.notTur !== 'mola' ? 'on' : '') +
-    '">İntikal Notu</button>' +
-    L.map(
-      e =>
-        '<button data-t="mola" data-k="' +
-        molaId(e) +
-        '" class="' +
-        (CS.notTur === 'mola' && CS.molaK === molaId(e) ? 'on' : '') +
-        '">Mola · ' +
-        esc(e.t === 'mx' ? hm(e.ts) : ad(e.k)) +
-        '</button>'
-    ).join('');
-  el.querySelectorAll('button').forEach(
-    b =>
-      (b.onclick = () => {
-        CS.notTur = b.dataset.t;
-        if (b.dataset.k) CS.molaK = /^\d+$/.test(b.dataset.k) ? +b.dataset.k : b.dataset.k;
-        nAdimAyar(1);
-        notSekme();
-        notYaz();
-      })
-  );
 }

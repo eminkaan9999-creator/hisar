@@ -11,6 +11,7 @@ function rotaYonu(d) {
     return null;
   }
 }
+// Noktanın geçişi için konum güven puanı yeterli mi (doğruluk, sapma, gidiş yönü; puan art arda konumlarla birikir)
 function gecGuvenli(k) {
   const F = CS.canliFix;
   if (!F || watchId == null) return true;
@@ -29,10 +30,13 @@ function gecGuvenli(k) {
   CS.gecSay[k] = (CS.gecSay[k] || 0) + puan;
   return CS.gecSay[k] >= 3;
 }
-/* 2) Otomatik mola: güzergaha yakın, 15 dk+ aynı yerde → mola başlar; hareketle kendiliğinden biter */
-const AM = { l: null, t: 0, hz: 0 };
+/* 2) Otomatik mola: güzergaha yakın, 15 dk+ aynı yerde → mola başlar; hareketle kendiliğinden biter. Hareket yazılmadan
+   (çıkış noktasında bekleyiş) ve varıştan sonra mola algılanmaz (R2-06, R2-05). Kendiliğinden algılanan duruş nötr
+   "duraklama" diye yazılır (R2-26) */
+const AM = { l: null, t: 0, hz: 0, cikT: 0, sonT: 0 };
+// Her konumda otomatik mola başlangıç/bitiş denetimi
 function akilliMola(ll, p) {
-  if (ILK || !R.length || (!gecilen.size && prog <= 0)) return;
+  if (ILK || !R.length || !gecilen.has(0) || varisVar()) return;
   const now = p.timestamp || Date.now(),
     acc = p.coords.accuracy || 50,
     sp = speed == null ? 0 : speed,
@@ -42,30 +46,41 @@ function akilliMola(ll, p) {
     const ref = ym.ll || AM.l;
     if (!ref) return;
     const uz = hav(ref, ll);
+    /* bitiş saati: mola yerinden 150 m'den fazla uzaklaşılan ilk konumun zamanı (R2-26). Uzun aradan sonraki ilk konumda
+       (uygulama arka plandaydı) kalkış anı, aradaki yol ÷ hızla geriye doğru tahmin edilir */
+    if (uz > Math.max(150, acc)) {
+      if (!AM.cikT) {
+        const ara = AM.sonT ? now - AM.sonT : 0;
+        AM.cikT = ara > 60000 ? Math.max(AM.sonT, now - ((uz - 150) / Math.max(8, sp)) * 1000) : now;
+      }
+    } else AM.cikT = 0;
+    AM.sonT = now;
     if (uz > Math.max(500, acc * 2) && sp > 4) {
       AM.hz++;
       if (AM.hz >= 2) {
-        ym.bit = AM.hzT || now;
+        ym.bit = Math.max(ym.ts, Math.round(AM.cikT || now));
         IT.push({ id: 'me' + ym.ts, ts: ym.bit, key: '', txt: molaBitCumle(ym) });
         AM.l = null;
         AM.hz = 0;
-        AM.hzT = 0;
+        AM.cikT = 0;
         saveProg();
         setTimeout(() => yayinla(true), 300);
-        bildirimGonder('Mola saat ' + saatEk(ym.bit) + ' tamamlandı, konvoy hareket etti.', 4);
-        notHazirGoster('☕ Mola bitti · ' + Math.max(1, Math.round((ym.bit - ym.ts) / 60000)) + ' dk');
+        bildirimGonder(
+          ym.oto
+            ? 'Duraklama saat ' + saatEk(ym.bit) + ' sona erdi, konvoy hareket etti.'
+            : 'Mola saat ' + saatEk(ym.bit) + ' tamamlandı, konvoy hareket etti.',
+          4
+        );
+        notHazirGoster();
         render(false);
         try {
           noktaDugme();
         } catch (_) {}
-      } else AM.hzT = AM.hzT || now;
-    } else {
-      AM.hz = 0;
-      AM.hzT = 0;
-    }
+      }
+    } else AM.hz = 0;
     return;
   }
-  if (tot - prog < YAKIN || offRoute) return;
+  if (tot - prog < yakinM() || offRoute) return;
   const yar = Math.max(150, Math.min(400, acc * 1.5));
   if (!AM.l || hav(AM.l, ll) > yar || sp > 2.5) {
     AM.l = ll.slice();
@@ -96,14 +111,16 @@ function akilliMola(ll, p) {
   }
   EV.push(e);
   CS.sonMola = e;
+  AM.cikT = 0;
+  AM.sonT = now;
   IT.push({ id: 'mb' + e.ts, ts: e.ts, key: '', txt: molaBasCumle(e) });
   saveProg();
   setTimeout(() => yayinla(true), 300);
   try {
     ilceBul(e);
   } catch (_) {}
-  bildirimGonder('Konvoy saat ' + saatEk(e.ts) + ' ' + yolMolaCumle(e) + ' mola vermiştir.', 4);
-  notHazirGoster('☕ Otomatik mola başladı · 15 dk duruş');
+  bildirimGonder('Konvoy saat ' + saatEk(e.ts) + ' ' + yolMolaCumle(e) + ' duraklama yapmıştır.', 4);
+  notHazirGoster();
   render(false);
   try {
     noktaDugme();
@@ -111,6 +128,7 @@ function akilliMola(ll, p) {
 }
 /* 3) Öğrenen tahmini varış: bu intikalde tahminlerin ne kadar şaştığını ölçer, düzeltir ve güven aralığı verir */
 const ETL = { y: null, p: {}, h: [] };
+// Bu yönün öğrenilmiş varış sapmalarını yükler
 function etlYukle() {
   if (ETL.y === yon) return;
   ETL.y = yon;
@@ -118,9 +136,11 @@ function etlYukle() {
   ETL.p = o.p || {};
   ETL.h = o.h || [];
 }
+// Öğrenilmiş varış sapmalarını kaydeder (son 10)
 function etlKaydet() {
   store.set('it_etl_' + yon, { p: ETL.p, h: ETL.h.slice(-10) });
 }
+// Son tahminlerin ortanca sapması (-%20 … +%25)
 function etlSapma() {
   const H = ETL.h.slice(-6);
   if (H.length < 2) return 0;
@@ -131,6 +151,7 @@ function etlSapma() {
         : (S[S.length / 2 - 1] + S[S.length / 2]) / 2; /* ortanca: tek bir uzun mola/aksilik tahmini bozmasın */
   return Math.max(-0.2, Math.min(0.25, med));
 }
+// Ham varış tahminini öğrenilmiş sapmayla düzeltir
 function etaDuzelt(ham) {
   etlYukle();
   const now = Date.now(),
@@ -139,6 +160,7 @@ function etaDuzelt(ham) {
   const b = etlSapma();
   return b ? now + kal * (1 + b * 0.7) : ham;
 }
+// Varış tahmininin güven aralığı (dakika, 5'in katı)
 function etaPay(k) {
   etlYukle();
   const kal = eta(k) - Date.now();
@@ -151,6 +173,7 @@ function etaPay(k) {
   }
   return Math.min(45, Math.max(5, Math.round((kal * Math.min(0.2, s)) / 60000 / 5) * 5));
 }
+// Sıradaki nokta için 15 dk'dan uzak tahmini kaydeder (geçişte sapma ölçülsün)
 function etlIzle() {
   if (watchId == null || !R.length) return;
   etlYukle();
@@ -169,6 +192,7 @@ function etlIzle() {
     }
   }
 }
+// Nokta geçilince tahminin sapmasını öğrenir
 function etlGecis(k, ts) {
   etlYukle();
   const p = ETL.p[k];
@@ -185,71 +209,17 @@ function etlGecis(k, ts) {
 }
 setInterval(() => {
   try {
-    etlIzle();
+    if (!document.hidden) etlIzle();
   } catch (_) {}
 }, 30000);
-/* 4) Bilgi notu hazır rozeti: geçiş/mola olunca kendiliğinden güncellenen notu tek dokunuşla paylaş */
+/* 4) Bilgi notu işareti: geçiş/mola olunca maddeler kendiliğinden güncellenir; takip sürerken "Bilgi notu" sekmesine yeni
+   işareti konur. Eski yüzen "Bilgi notu hazır" hapı kaldırıldı (aynı olay için bant da çıkıyordu). ust: eski çağıranlar için */
 function notHazirGoster(ust) {
   try {
     maddeTazele();
     notOtoDoldur(false);
   } catch (_) {}
-  if (watchId == null) return;
-  let el = $('notHazir');
-  if (!el) {
-    el = document.createElement('button');
-    el.id = 'notHazir';
-    document.body.append(el);
-    el.onclick = async () => {
-      el.classList.remove('on');
-      let t = '';
-      try {
-        maddeTazele();
-        notOtoDoldur(false);
-        t = $('nyOtoMetin').value;
-      } catch (_) {}
-      if (!t)
-        try {
-          t = notMetni();
-        } catch (_) {}
-      try {
-        if (navigator.share) {
-          await navigator.share({ text: t });
-          return;
-        }
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-      }
-      try {
-        await navigator.clipboard.writeText(t);
-        toast('Bilgi notu kopyalandı');
-      } catch (_) {
-        $('bNot').click();
-      }
-    };
-  }
-  el.innerHTML = '<small>' + esc(ust || 'Bilgi notu güncellendi') + '</small><b>📄 Bilgi notu hazır · Paylaş</b>';
-  const yer = () => {
-    try {
-      const bn = $('banner'),
-        h = $('hat');
-      let y = h && h.offsetParent !== null ? h.getBoundingClientRect().bottom + 8 : 120;
-      if (bn && getComputedStyle(bn).display !== 'none') {
-        const r = bn.getBoundingClientRect();
-        if (r.height) y = Math.max(y, r.bottom + 8);
-      }
-      el.style.top = Math.round(y) + 'px';
-    } catch (_) {}
-  };
-  yer();
-  clearInterval(el._y);
-  el._y = setInterval(() => {
-    if (!el.classList.contains('on')) clearInterval(el._y);
-    else yer();
-  }, 700);
-  el.classList.add('on');
-  clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove('on'), 25000);
+  if (watchId != null) sinifYaz($('bNot'), 'yeni', true);
 }
 /* 5) "Şimdi ne yapmalıyım?" — açılışta bağlama göre tek satırlık öneri */
 /* açılışta üstte beliren "şimdi ne yapmalı" şeridi v217'de kaldırıldı: aynı bilgi panelde zaten yazıyor */

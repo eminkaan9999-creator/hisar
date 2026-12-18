@@ -16,8 +16,8 @@ jobs:
         run: python3 dem.py cikti 10 11
       - name: main'e yaz
         run: |
-          du -sh cikti/dem cikti/olc11 || true
-          git clone -q --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ana
+          du -sh cikti/dem
+          for i in 1 2 3 4 5; do git clone -q --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ana && break; rm -rf ana; sleep 30; done
           rm -rf ana/intikal/harita-tr/dem
           cp -r cikti/dem ana/intikal/harita-tr/dem
           cd ana

@@ -1,0 +1,27 @@
+name: arazi (Güvenli Mod yükselti verisi → intikal/harita-tr/dem)
+on:
+  push:
+    branches: [arazi-yap]
+permissions:
+  contents: write
+jobs:
+  yap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: arazi-yap }
+      - run: pip install pillow numpy aiohttp
+      - name: Yükselti karoları (AWS Terrain Tiles, terrarium) → 1 m'ye yuvarlanmış kayıpsız WebP
+        run: python3 dem.py cikti 10 11
+      - name: main'e yaz
+        run: |
+          du -sh cikti/dem cikti/olc11 || true
+          git clone -q --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ana
+          rm -rf ana/intikal/harita-tr/dem
+          cp -r cikti/dem ana/intikal/harita-tr/dem
+          cd ana
+          git add -A intikal/harita-tr/dem
+          git -c user.name=hisar-harita -c user.email=actions@github.com commit -qm "Güvenli Mod: arazi yükselti verisi (AWS Terrain Tiles / Mapzen, terrarium, 0–10. kademe, Türkiye) intikal/harita-tr/dem"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 15; done
+          git log --oneline -1

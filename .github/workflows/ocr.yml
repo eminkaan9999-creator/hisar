@@ -1,4 +1,4 @@
-name: ocr (fotoğraftan rota için telefonda yazı okuma: tesseract.js + Türkçe dil verisi → intikal/lib/ocr)
+name: "ocr - fotoğraftan rota için telefonda yazı okuma (tesseract.js + Türkçe) → intikal/lib/ocr"
 on:
   push:
     branches: [ocr-yap]

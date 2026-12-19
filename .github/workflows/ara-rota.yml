@@ -15,7 +15,7 @@ jobs:
       - name: OSM indir
         run: for i in $(seq 1 12); do curl -sSfL -o turkey.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf && break; curl -sSfL -o turkey.osm.pbf https://download.openstreetmap.fr/extracts/europe/turkey-latest.osm.pbf && break; curl -sSfL -o turkey.osm.pbf https://download.openstreetmap.fr/extracts/asia/turkey-latest.osm.pbf && break; sleep 90; done; ls -la turkey.osm.pbf
       - name: Dizin ve yol ağı
-        run: python3 cikar.py turkey.osm.pbf cikti && ls -la cikti cikti/* | head -40 && du -sh cikti
+        run: python3 cikar.py turkey.osm.pbf cikti && gzip -9 -n cikti/ara/dizin.json cikti/yol/ag.bin && ls -la cikti/* && du -sh cikti
       - name: main'e yaz
         if: ${{ !contains(github.event.head_commit.message, 'olcum') }}
         run: |

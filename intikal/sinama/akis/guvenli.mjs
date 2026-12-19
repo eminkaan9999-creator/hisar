@@ -343,7 +343,10 @@ try {
         R = (await A.depoOku('it_trRota')) || null;
       return (KUCUK ? K.bitti : R && (K.bitti || K.i > 0)) && { K, R: !!R };
     },
-    { zamanAsimi: KUCUK ? 150000 : 90000, aralik: 1000 }
+    /* büyük pakette 180 sn: sınama makinesinde tarayıcı bazen hiç boş an bildirmez (requestIdleCallback yalnız süre dolunca
+       çalışır); indirme o zaman parça başına 1,5 sn bekler (460 otoBos) ve güzergâh + Türkiye'nin ilk 120 parçası ≈100 sn sürer.
+       Yayındaki v238'de de böyledir; uygulama hatası değildir. */
+    { zamanAsimi: KUCUK ? 150000 : 180000, aralik: 1000 }
   ).catch(() => null);
   const ob = await onbellekler(A);
   yaz(

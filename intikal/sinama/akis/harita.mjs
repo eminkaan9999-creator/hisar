@@ -485,6 +485,12 @@ try {
       await p.waitForFunction(() => document.querySelectorAll('#yolBilgi .hrt-yol .cip').length >= 6, null, { timeout: 30000 });
       /* geçiş bildirimi (çatının bandı) panelin tutamağını örter: kapatılır */
       if (await p.locator('#bnKapat').isVisible()) await p.click('#bnKapat');
+      /* asistanın öneri kartı paneli doldurur, çıkıp çıkmaması günün saatine bağlıdır (ör. öğleden sonra "Varış gün batımından
+         sonra"): kapatılır, ölçüm her saatte aynı olur */
+      for (let i = 0; i < 3 && (await p.locator('#asOneri [data-is="oneriKapat"]').isVisible()); i++) {
+        await p.click('#asOneri [data-is="oneriKapat"]');
+        await uyu(150);
+      }
       /* çipler: simge, aralık, taşma, kısalan yazı; görünenlerin üstünde başka öğe (panel düğmeleri) var mı */
       const olc = () =>
         p.evaluate(() => {

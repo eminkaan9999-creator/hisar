@@ -1079,9 +1079,20 @@ try {
     await r.evaluate(() => document.getElementById('asOneri').scrollIntoView({ block: 'center' }));
     await ekran(C, 'ana-ekran-oneri');
     await r.click('#asOneri [data-is=oneriKapat]');
-    await r.waitForSelector('#asOneri', { state: 'hidden' });
+    /* sırada başka öneri varsa o çıkar: varış gün batımından sonraysa (öğleden sonra koşulan sınamada) "Varış gün batımından
+       sonra" gelir. Denetlenen, kapatılan önerinin bir daha görünmemesidir */
+    const gorunenOneri = () =>
+      r.evaluate(() => {
+        const e = document.getElementById('asOneri');
+        return e && !e.hidden ? e.textContent : '';
+      });
+    await r.waitForFunction(() => {
+      const e = document.getElementById('asOneri');
+      return !e || e.hidden || !/YKN-1 Akpınar/.test(e.textContent);
+    });
     await r.evaluate(() => window.onerCiz());
-    dogrula(await r.isHidden('#asOneri'), 'kapatılan öneri yeniden çıkmamalı');
+    const sonraki = await gorunenOneri();
+    dogrula(!/YKN-1 Akpınar/.test(sonraki), 'kapatılan öneri yeniden çıkmamalı: ' + sonraki);
     dogrula(/yk1/.test(await r.evaluate(() => sessionStorage.getItem('it_onerG'))), 'kapatılan öneri oturum boyunca hatırlanmalı');
   });
 

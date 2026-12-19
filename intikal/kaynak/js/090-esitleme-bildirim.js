@@ -379,7 +379,8 @@ function izlemeBaslat(sessiz) {
   }, 6000);
   sbKonumOku();
   setTimeout(() => {
-    if (!store.get('it_hesap')) hesapAc();
+    /* hesap penceresi zaten açıksa yeniden açılmaz: açmak durum satırını siler (ör. o anda yazılan "Şifre yanlış") */
+    if (!store.get('it_hesap') && !pencereAcikMi('ovHesap')) hesapAc();
     izleyenBildir();
   }, 1200);
   // dinleme zaten kurulu (güvenli modda ntfy yok: izleme açıksa kurulu sayılır)

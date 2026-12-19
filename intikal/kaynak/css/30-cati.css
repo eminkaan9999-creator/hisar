@@ -230,6 +230,9 @@ body.arsiv .ust-hat,body.arsiv .panel-durum,body.arsiv .panel-eylem,body.arsiv .
 .menu-cekmece .satir>.etiket,.menu-cekmece .satir>.rozet{order:1}
 .menu-cekmece .satir>.etiket{max-width:42%;overflow:hidden;text-overflow:ellipsis}
 .menu-gizli,.menu-elendi{display:none}
+/* İki kapı (Yola çık, Konvoyu izle): menünün başında, simgesi vurgulu; eski satırlar "Tüm konvoy işleri" bölümünde */
+.menu-kapi>.ik{color:var(--vurgu-acik)}
+.menu-kapi .satir-ad{font-weight:600}
 .menu-gelismis>summary{min-height:56px}
 .menu-gelismis .satir-ad{font-size:var(--y17);font-weight:500}
 .menu-gelismis .acilir-ic>.liste{margin:0 calc(-1 * var(--b3))}

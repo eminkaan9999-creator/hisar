@@ -1,11 +1,13 @@
 // ===== Gezinme: menü çekmecesi + alt sekme çubuğu =====
 // Çekmece (100-menu.html) sabit işaretlemedir: her satır gerçek düğmedir (#bX) ve işini sahibi alan bağlar.
 // Bu dosyada: satır adları (MENU_AD), menüde arama, satır/grup görünürlüğü, çekmecenin açılıp kapanması, hesap satırı,
-// alt sekmelerin işleri ve etkin sekmenin işareti. Satırın durum etiketi menuDurum('bX', …), sayı rozeti rozetYaz('bX', n) ile
+// iki kapı ("Yola çık", "Konvoyu izle"), alt sekmelerin işleri ve etkin sekmenin işareti. Satırın durum etiketi menuDurum('bX', …), sayı rozeti rozetYaz('bX', n) ile
 // yazılır (005). Satırı gizlemek için sahibi hidden kullanır; gizli satır yer kaplamaz, satırı kalmayan grup başlığıyla kaybolur.
 
 // Menü satırlarının adları (tek kaynak: başka ekranlar satır adını buradan okur)
 const MENU_AD = {
+  bYolaCik: 'Yola çık',
+  bKonvoyIzle: 'Konvoyu izle',
   bGorev: 'İzinli intikal oluştur',
   bHizli: 'Hızlı konvoy',
   bDuzenle: 'Güzergahı düzenle',
@@ -46,6 +48,10 @@ const MENU_AD = {
 };
 // Aramada adla birlikte bakılan eski adlar ve eş anlamlılar (eski sürümü bilen kullanıcı da bulsun)
 const MENU_ARA = {
+  // iki kapı: arkalarındaki eski satırların adları ve sözcükleri de bunları bulur
+  bYolaCik:
+    'başlat intikal başlat yeni konvoy hızlı konvoy izinsiz güzergah düzenle planlar rota araç ekle davet linki araca katıl bu telefon bir araçta sürücü izinli intikal görev başvuru hareket izni',
+  bKonvoyIzle: 'uzaktan izle konvoy durumu araçlar liste nerede harekat merkezi komuta ekran takip',
   bGorev: 'görev başvuru intikal oluştur hareket izni',
   bHizli: 'izinsiz konvoy hızlı başlat',
   bDuzenle: 'güzergah ve planlar rota durak nokta değiştir',
@@ -85,10 +91,13 @@ const MENU_ARA = {
   bGuncel: 'güncelleme sürüm yenile'
 };
 const MENU_GELISMIS_ARA = 'gelişmiş deneme kipi simülasyon kaydırıcı ilerlemeyi sıfırla';
-/* Sade menü (v236): komutan işleri yalnız komutana üst düzeyde görünür. Kurucu, onay yetkilisi ya da subay/astsubay (700 subayMi)
-   olmayanlarda (sürücü, personel, hesapsız) bu satırlar "Komutan işleri" bölümüne (#menuKomutan) toplanır: gizlenmez, aramada da
-   bulunur. Kurucunun Yönetim'deki "kim neyi görsün" ayarı (550, hidden) bundan bağımsız sürer. */
-const MENU_KOMUTAN = ['bHizli', 'bDuzenle', 'bPlan', 'bHm', 'bAracDavet', 'bAyar'];
+/* Sade menü (v238): yola çıkmanın ve izlemenin herkeste tek kapısı var: "Yola çık" ve "Konvoyu izle" (aşağıda, Kapılar). Eski
+   satırlar (İzinli intikal, Hızlı konvoy, Güzergahı düzenle, Araç ekle, Bu telefon bir araçta, Konvoy durumu, Harekât Merkezi,
+   Hız ihlalleri) herkeste kapalı "Tüm konvoy işleri" bölümündedir (#menuKonvoy): gizlenmez, aramada bulunur, kimliği aynıdır.
+   Role göre yer değiştiren yalnız "Bilgi notu biçimi"dir: kurucu, onay yetkilisi ya da subay/astsubay (700 subayMi) olmayanlarda
+   (sürücü, personel, hesapsız) Ayarlar'dan Gelişmiş'e iner. Kurucunun Yönetim'deki "kim neyi görsün" ayarı (550, hidden) bundan
+   bağımsız sürer. */
+const MENU_KOMUTAN = ['bAyar'];
 const menuKomutanMi = () => {
   const h = store.get('it_hesap') || {},
     p = h.profil || {};
@@ -99,9 +108,9 @@ const menuKomutanMi = () => {
     return false;
   }
 };
-// Komutan satırları rolüne göre yerine konur: komutanda asıl yerinde (yer tutucu yorum düğümünün ardı), öbürlerinde "Komutan işleri"nde
+// Komutan satırları rolüne göre yerine konur: komutanda asıl yerinde (yer tutucu yorum düğümünün ardı), öbürlerinde Gelişmiş'te
 const menuYerlestir = () => {
-  const ic = $('menuKomutanIc');
+  const ic = $('menuGelismisIc');
   if (!ic) return;
   const komutan = menuKomutanMi();
   MENU_KOMUTAN.forEach(id => {
@@ -143,11 +152,9 @@ const menuEskiDurum = s => {
     v = m ? m[1].trim() : null;
   menuDurum(s, v === 'Açık' ? true : v === 'Kapalı' ? false : v);
 };
-const menuDuzen = () => {
-  const C = $('cekmece'),
-    B = document.body,
-    ham = $('ckAra').value.trim(),
-    kelime = ham ? menuKatla(ham).split(/\s+/) : [];
+// Satırların yerleşimi ve durum kuralları (menu-gizli): çekmece açılırken, kapılar da seçeneklerini sayarken uygular
+const menuKurallar = () => {
+  const B = document.body;
   menuYerlestir();
   sinifYaz($('bSonInt'), 'menu-gizli', !B.classList.contains('arsiv'));
   let izliyor = false;
@@ -166,6 +173,13 @@ const menuDuzen = () => {
   sinifYaz($('bBildM'), 'menu-gizli', bildAcik);
   const h = store.get('it_hesap');
   sinifYaz($('bProfil'), 'menu-gizli', !(h && h.c && hesapVar() && !h.profil));
+};
+const menuDuzen = () => {
+  const C = $('cekmece'),
+    ham = $('ckAra').value.trim(),
+    kelime = ham ? menuKatla(ham).split(/\s+/) : [];
+  menuKurallar();
+  kapiAltYaz();
   // bir kaptaki satırlar aramaya göre elenir; görünen ve uyan satır sayısı döner
   const say = kap => {
     let n = 0;
@@ -184,15 +198,15 @@ const menuDuzen = () => {
     sinifYaz(g, 'menu-gizli', !gorunen);
     bulunan += gorunen;
   });
-  // iç içe bölümler (Biten intikaller, Ses ve Harita ayarları) ve Komutan işleri: satırı kalmayan görünmez; aranan içindeyse açılır
-  C.querySelectorAll('.menu-alt, #menuKomutan').forEach(d => {
+  // iç içe bölümler (Tüm konvoy işleri, Biten intikaller, Ses ve Harita ayarları): satırı kalmayan görünmez; aranan içindeyse açılır
+  C.querySelectorAll('.menu-alt').forEach(d => {
     const n = [...d.querySelectorAll('.satir')].filter(
       s => !s.hidden && !s.classList.contains('menu-gizli') && !s.classList.contains('menu-elendi')
     ).length;
     sinifYaz(d, 'menu-gizli', !n);
     if (kelime.length && n && !d.open) d.open = true;
   });
-  // Gelişmiş: kendi satırları (güncelle, gösterge yerleri, radar) ile deneme kipi ve ilerlemeyi sıfırlama
+  // Gelişmiş: kendi satırları (güncelle, gösterge yerleri, radar; komutan olmayanda bilgi notu biçimi) ile deneme kipi ve ilerlemeyi sıfırlama
   const gel = $('menuGelismis'),
     gelSatir = say(gel),
     gelUyar = kelime.every(k => menuKatla(MENU_GELISMIS_ARA).includes(k));
@@ -267,7 +281,7 @@ function cekmeceAc() {
   });
   if ($('ckAra').value) $('ckAra').value = '';
   // iç içe bölümler her açılışta kapalı başlar: ilk bakışta kısa liste
-  C.querySelectorAll('.menu-alt, #menuKomutan').forEach(d => (d.open = false));
+  C.querySelectorAll('.menu-alt').forEach(d => (d.open = false));
   menuHesapYaz();
   menuDuzen();
   simOran();
@@ -347,7 +361,119 @@ function cekmeceKapat() {
   $('bForm').onclick = () => {
     if (typeof formListeAc === 'function') formListeAc();
   };
+  $('bYolaCik').onclick = yolaCik;
+  $('bKonvoyIzle').onclick = konvoyuIzle;
 })();
+
+// ---- Kapılar: "Yola çık" ve "Konvoyu izle" ----
+// Kapı işi kendisi yapmaz: seçilen eski satıra dokunur (satırın sahibi kendi işini yapar). Satır o kullanıcıya kapalıysa (hidden:
+// Yönetim ayarı ya da yetki; menu-gizli: durum, ör. takip sürerken "Bu telefon bir araçta") seçenek çıkmaz.
+const menuSatirAcik = id => {
+  const s = $(id);
+  return !!s && !s.hidden && !s.disabled && !s.classList.contains('menu-gizli');
+};
+// "Yola çık" seçenekleri, role göre sırayla: [satır, simge, bir satırlık açıklama, kapı satırındaki kısa ad]
+const YOLA_CIK = {
+  komutan: [
+    ['bHizli', 'simsek', 'Şimdi yeni güzergahla başla', 'hızlı konvoy'],
+    ['bDuzenle', 'rota', 'Bugünkü güzergah ve kayıtlı planlar', 'güzergah'],
+    ['bAracDavet', 'baglanti', 'Davet linki gönder', 'araç ekle'],
+    ['bGorev', 'pano-onay', 'Göreve çıkış başvurusu', 'izin başvurusu']
+  ],
+  personel: [
+    ['bAracKatil', 'kamyon', 'Araca katıl; izin yoksa başvuru kendiliğinden açılır', 'araca katıl'],
+    ['bGorev', 'pano-onay', 'Göreve çıkış başvurusu', 'izin başvurusu']
+  ]
+};
+// Bu telefonda açık seçenekler (satırların son uygulanan yetki ve durum kurallarına göre; bkz. menuKurallar)
+function yolaCikSecenek() {
+  return YOLA_CIK[menuKomutanMi() ? 'komutan' : 'personel'].filter(([id]) => menuSatirAcik(id));
+}
+// Kapı satırlarının alt yazısı (çekmece her açıldığında role göre)
+function kapiAltYaz() {
+  const ilkBuyuk = t => t.charAt(0).toLocaleUpperCase('tr') + t.slice(1);
+  let y = '';
+  try {
+    y = yolaCikSecenek()
+      .slice(0, 3)
+      .map(x => x[3])
+      .join(', ');
+  } catch (_) {}
+  yaz($('yolaCikAlt'), ilkBuyuk(y || 'Konvoyla yola çıkın'));
+  const komutan = menuKomutanMi(),
+    ek = [komutan && menuSatirAcik('bHm') ? 'Harekât Merkezi' : '', menuSatirAcik('bHz') ? 'hız ihlalleri' : ''].filter(Boolean);
+  yaz($('konvoyIzleAlt'), ek.length ? 'Araçlar, ' + ek.join(', ') : 'Araçlar nerede, ne durumda');
+  // görülmemiş hız ihlali sayısı izleme kapısında da görünür (satırı artık kapalı bölümde)
+  const r = $('bHz') && $('bHz').querySelector('.rozet');
+  rozetYaz('bKonvoyIzle', menuSatirAcik('bHz') && r ? parseInt(r.textContent, 10) || 0 : 0);
+}
+// "Yola çık": tek seçenek varsa doğrudan o iş açılır; birden çoksa kısa seçim penceresi
+function yolaCik() {
+  try {
+    menuKurallar(); // çekmece açıkken durum değişmiş olabilir (ör. takip başladı)
+  } catch (_) {}
+  const S = yolaCikSecenek();
+  if (!S.length) {
+    toast('Şu an başlatılacak bir iş yok');
+    return;
+  }
+  if (S.length === 1) {
+    $(S[0][0]).click();
+    return;
+  }
+  const ov = pencereKur('ovYolaCik', { tur: 'alt', baslik: 'Yola çık' });
+  if (!ov._kapi) {
+    ov._kapi = 1;
+    const h = ov.querySelector('.p-baslik');
+    h.id = 'ovYolaCikBaslik';
+    ov.querySelector('.sheet').setAttribute('aria-labelledby', h.id);
+    ov.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('[data-satir]');
+      if (!b) return;
+      pencereKapat(ov);
+      const s = $(b.dataset.satir);
+      if (s) s.click();
+    });
+  }
+  pencereKur('ovYolaCik', {
+    govde:
+      '<div class="liste">' +
+      S.map(
+        ([id, simge, aciklama]) =>
+          '<button type="button" class="satir" data-satir="' +
+          id +
+          '"><span class="satir-ik">' +
+          ik(simge) +
+          '</span><span class="satir-govde"><span class="satir-ad">' +
+          esc(MENU_AD[id]) +
+          '</span><span class="satir-alt">' +
+          esc(aciklama) +
+          '</span></span>' +
+          ik('ileri', 'satir-ok') +
+          '</button>'
+      ).join('') +
+      '</div>'
+  });
+  pencereAc(ov);
+}
+/* "Konvoyu izle": Konvoy durumu hemen açılır. Uzaktan izleme (ana ekrandaki "Uzaktan izle" ile aynı yol) yalnız başka bir telefon
+   intikali şu an yürütüyorsa kendiliğinden açılır: kanalın ana satırı son KONVOY_CANLI_MS içinde başka bir cihazdan yazılmış
+   olmalı. Kimse yürütmüyorsa izleme açılmaz; sonradan intikali kendisi başlatacak telefonda "İntikali başlat" gizlenmez. Takip
+   hiç durdurulmaz, hesap penceresi açılmaz; biten intikalin görünümünde (ana ekranda "Uzaktan izle" yokken) izleme açılmaz. */
+const KONVOY_CANLI_MS = 30 * 60000;
+const izlemeAcilabilir = () => watchId == null && !CS.izle && !CS.es && !!(CFG && CFG.c) && hesapVar() && !arsivMi();
+async function konvoyuIzle() {
+  kdAc();
+  try {
+    if (!izlemeAcilabilir()) return;
+    const s = await sbSatirOku();
+    const o = s ? await coz(s.veri) : null;
+    if (!o || kendiYayinimMi(o)) return;
+    if (Date.now() + (CS.saatFark || 0) - (s.t || 0) > KONVOY_CANLI_MS) return;
+    // okuma sürerken takip başlamış ya da izleme açılmış olabilir
+    if (izlemeAcilabilir()) izlemeBaslat(true);
+  } catch (_) {}
+}
 
 // ---- Alt sekme çubuğu ----
 // Etkin sekme olaylardan hesaplanır: çekmece açıksa Menü; değilse en üstteki sekme penceresi (Ara, Bilgi notu, Mesajlar);

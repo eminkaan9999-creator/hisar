@@ -137,8 +137,10 @@ Kurallar:
 **Kalıcı (kimlikle bulunur; bu kimlikler korunursa yardımcılar değişmeden çalışır):**
 
 - Açılış: `window.__hazir === 1` ve `#acilis` öğesinin kalkması.
-- Menü düğmeleri (`MENU`): `#bGorev #bHizli #bDuzenle #bKd #bHm #bHz #bCanli #bRapor #bAyar #bProfil #bIzl #bBildM #bYon #bAracDavet #bAracKatil #bIzci`.
+- Menü düğmeleri (`MENU`): `#bYolaCik #bKonvoyIzle #bGorev #bHizli #bDuzenle #bKd #bHm #bHz #bCanli #bRapor #bAyar #bProfil #bIzl #bBildM #bYon #bAracDavet #bAracKatil #bIzci`.
   `menuSec` düğmeyi kimliğiyle bulur; görünürse tıklar, değilse `click()` ile tetikler (çekmece/menü nasıl görünürse görünsün). Düğmenin `hidden` olması "bu kullanıcıya kapalı" sayılır.
+  İki kapı ("Yola çık" `#bYolaCik` → seçim penceresi `#ovYolaCik [data-satir]`; "Konvoyu izle" `#bKonvoyIzle` → `#ovKd`) menünün başındadır;
+  eski başlatma/izleme satırları herkeste kapalı "Tüm konvoy işleri" bölümünde (`#menuKonvoy`), kimlikleri aynı (sınaması: `akis/kapilar.mjs`).
 - Hesap: `#ovHesap #hsAd #hsSifre #hsSifre2 #hsGiris #hsKayit #hsDur #hsBekle #hsBekleMetin #hsDurumB #hsKodVar #hsRutbe #hsSinif #hsAdi #hsSoyadi #hsBl #hsTk #hsGorev` · `#kur #kurKod #kurBtn` · `#ovIzl #hsListe #kimDegis`.
 - Mesaj: `#ovMsj #msjSohbetler #msjKonusV #msjAkis #msjGir #msjGonder #msjGeri #msjYeniB #ovYeniS #ysAra #ysL`.
 - Ana ekran: `#bStart #bIzle #hBirlik #toast` · izleme: `#kmtSon #nhV #neVar #neKm #neSure`.

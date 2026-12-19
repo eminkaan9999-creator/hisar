@@ -204,7 +204,7 @@ const ORNEKLER = {
     async kos(o) {
       const { sunucu, kurulum, kanal } = o.dunya;
       const A = await o.telefon('A', { kurulum, hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true }) });
-      // davet linki: Menü → Diğer araçlar → Araç ekle (davet linki). Burada bilerek v220 çekmecesi üzerinden gidilir (kullanıcı yolu);
+      // davet linki: Menü → Tüm konvoy işleri → Araç ekle (davet linki). Burada bilerek çekmece üzerinden gidilir (kullanıcı yolu);
       // adımların geri kalanı menü düğmesini kimliğiyle tetikler (menuSec varsayılanı), çekmecenin görünümüne bağlı değildir.
       await menuSec(A, MENU.aracDavet, { yol: 'cekmece' });
       const davet = await bekle(() => A.paylasilanLink(), { aciklama: 'davet linki paylaşılmadı' });

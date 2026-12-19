@@ -582,9 +582,16 @@ async function aracBolumu(dunya, tarayici) {
   });
   const st = await metinL(satir);
   dogrula(/Son konum: az önce/.test(st) && /ileride/.test(st), 'B satırı: ' + st);
-  // satıra dokununca harita araca gider; işarete dokununca araç ayrıntısı
+  // satıra dokununca aracın ayrıntısı listenin üstünde açılır; "Haritada göster" ikisini de kapatıp haritayı araca götürür
   await satir.locator('[data-is="goster"]').click();
-  await A.page.waitForFunction(() => !document.getElementById('ovKd').classList.contains('open'));
+  await A.page.waitForSelector(R.detay + '.open');
+  dogrula(await A.page.locator('#ovKd.open').count(), 'ayrıntı açılınca konvoy durumu altta açık kalmalı');
+  dogrula((await metin(A, R.detay)).includes(PLAKA_B), 'satırdan açılan ayrıntı B aracının olmalı: ' + (await metin(A, R.detay)).slice(0, 120));
+  await A.page.click(R.detay + ' [data-is="goster"]');
+  await A.page.waitForFunction(
+    () => !document.getElementById('ovKd').classList.contains('open') && !document.getElementById('ovAracD').classList.contains('open')
+  );
+  // işarete dokununca araç ayrıntısı
   const isaret = A.page.locator('.leaflet-marker-pane .arac-isaret', { has: A.page.locator('.arac-plaka', { hasText: PLAKA_B }) });
   await isaret.click({ timeout: 8000 }).catch(() => isaret.evaluate(e => e.click()));
   await A.page.waitForSelector(R.detay + '.open');

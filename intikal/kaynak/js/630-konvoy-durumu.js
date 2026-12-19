@@ -99,15 +99,38 @@ const KD_TON = { kopuk: 'tehlike', ariza: 'tehlike', var: 'bilgi', mola: 'uyari'
 function kdAnahtar(o) {
   return o.ana ? 'ana' : String(o.c || o.plaka || '');
 }
-// "Konvoy durumu" penceresini açar; liste açıkken her araç okunuşunda yenilenir
+// "Konvoy durumu" penceresini açar ("Konvoyu izle" kapısı, 560); liste açıkken her araç okunuşunda yenilenir
 function kdAc() {
   const ov = formPencereKur({ id: 'ovKd', tur: 'alt', baslik: 'Konvoy durumu', dinle: { click: kdTik } });
   if (!$('kdIc'))
     ov.querySelector('.p-govde').innerHTML =
-      '<div id="kdIc"></div><p class="dipnot ortali ub-4">Liste 10 saniyede bir kendiliğinden yenilenir. Bir araca dokunun: haritada gösterilir.</p>';
+      '<div id="kdIc"></div><p class="dipnot ortali ub-4">Liste 10 saniyede bir kendiliğinden yenilenir. Ayrıntı için bir araca dokunun.</p>';
   kdCiz();
   pencereAc(ov);
   araclarOku();
+}
+// Pencerenin alt düğmeleri: Harekât Merkezi (yalnız komutana: kurucu, onay yetkilisi, subay/astsubay) ve hız ihlalleri, menüdeki
+// satırları bu kullanıcıya açıksa (satırlar kapalı "Tüm konvoy işleri" bölümünde; görülmemiş ihlal sayısı düğmenin köşesinde)
+function kdAltYaz() {
+  const ov = $('ovKd');
+  if (!ov) return;
+  const hm = menuKomutanMi() && menuSatirAcik('bHm'),
+    hz = menuSatirAcik('bHz'),
+    r = hz && $('bHz').querySelector('.rozet'),
+    n = r ? parseInt(r.textContent, 10) || 0 : 0;
+  const alt =
+    (hm ? '<button type="button" class="dugme" data-is="hm">' + ik('ekran') + 'Harekât Merkezi</button>' : '') +
+    (hz
+      ? '<button type="button" class="dugme" data-is="hz">' +
+        ik('hiz') +
+        'Hız ihlalleri' +
+        (n ? '<b class="rozet kose">' + (n > 99 ? '99+' : n) + '</b>' : '') +
+        '</button>'
+      : '');
+  if (ov._kdAlt !== alt) {
+    ov._kdAlt = alt;
+    pencereKur('ovKd', { alt });
+  }
 }
 // Kaçışlanmış metin; sayı ile birimi ("26 km", "12 dk önce", "7.0 km ileride") aynı satırda tutar (konvoy durumu ve
 // hız ihlali kanıt özeti)
@@ -177,6 +200,7 @@ function kdBosHtml() {
 function kdCiz() {
   const el = $('kdIc');
   if (!el) return;
+  kdAltYaz();
   const a = kdAna(),
     S = [];
   if (a) S.push(kdAnaSatir(a));
@@ -217,12 +241,15 @@ function kdCiz() {
     [...L_.children].forEach((x, i) => (x._hy = ic[i]));
   } else [...L_.children].forEach((x, i) => htmlYaz(x, ic[i]));
 }
-// Konvoy durumu penceresindeki dokunuşlar (tek dinleyici)
+// Konvoy durumu penceresindeki dokunuşlar (tek dinleyici). Araca (ya da canlı konum paylaşan kişiye) dokununca ayrıntısı açılır;
+// ana konvoyun satırı haritada gösterilir
 function kdTik(e) {
   const b = e.target.closest('[data-is]');
   if (!b) return;
   const is = b.dataset.is;
   if (is === 'davet') return aracDavet();
+  if (is === 'hm') return hxAc();
+  if (is === 'hz') return hzEkranAc();
   if (is === 'yenile') {
     AR.hata = false;
     AR.okundu = false;
@@ -237,10 +264,25 @@ function kdTik(e) {
     if (b.disabled) return;
     b.disabled = true;
     durumSor(r.o).finally(() => (b.disabled = false));
-  } else if (is === 'goster' && r.o.ll) {
-    pencereKapat('ovKd');
-    aracHaritadaGoster(r.o.ll);
+  } else if (is === 'goster') {
+    if (!r.o.ana) kdDetayAc(r.o);
+    else if (r.o.ll) {
+      pencereKapat('ovKd');
+      aracHaritadaGoster(r.o.ll);
+    }
   }
+}
+// Listeden açılan araç ayrıntısı (620) listenin üstünde açılır; kapanınca listeye dönülür. Ayrıntıda "Haritada göster" ya da
+// "Mesaj yaz" seçilince liste de kapanır: harita ya da mesajlar görünsün
+function kdDetayAc(o) {
+  aracDetay(o);
+  const d = $('ovAracD');
+  if (!d || d._kd) return;
+  d._kd = 1;
+  d.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-is="goster"], [data-is="mesaj"]');
+    if (b && pencereAcikMi('ovKd')) pencereKapat('ovKd');
+  });
 }
 // Araca (ya da ana konvoya) "durumunu bildir" iletisi gönderir: aracın şifreleme anahtarı biliniyorsa yalnız ona, yoksa herkese
 async function durumSor(o) {

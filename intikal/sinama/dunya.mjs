@@ -503,8 +503,10 @@ export const SECICI = {
   ana: { baslat: '#bStart', izle: '#bIzle', durum: '#durum', birlik: '#hBirlik' }
 };
 
-/** Menü düğmelerinin kimlikleri (çekmecedeki öğeler bunlara bağlıdır). */
+/** Menü düğmelerinin kimlikleri (çekmecedeki öğeler bunlara bağlıdır). İki kapı ("Yola çık", "Konvoyu izle") menünün başındadır;
+ *  eski başlatma/izleme satırları herkeste kapalı "Tüm konvoy işleri" bölümünde (#menuKonvoy), kimlikleri aynı. */
 export const MENU = {
+  yolaCik: 'bYolaCik', konvoyuIzle: 'bKonvoyIzle',
   izinliIntikal: 'bGorev', hizliKonvoy: 'bHizli', guzergah: 'bDuzenle', konvoyDurumu: 'bKd', harekatMerkezi: 'bHm', hizIhlalleri: 'bHz', canliKonum: 'bCanli',
   rapor: 'bRapor', bilgiNotu: 'bAyar', profil: 'bProfil', hesaplar: 'bIzl', bildirimler: 'bBildM', yonetim: 'bYon', aracDavet: 'bAracDavet', aracKatil: 'bAracKatil',
   arkaPlanKonumu: 'bIzci'
@@ -575,7 +577,7 @@ export async function anaEkran(telefon) {
  *     Tetiklemeden önce, çekmecenin açılırken yaptığı gibi açık çekmece ve pencereler kapatılır.
  * Düğme `hidden`/`disabled` ise (öğe o kullanıcıya ya da o duruma kapalı) hata verir; yine de tetiklemek için `{ zorla: true }`.
  * `{ yol: 'cekmece' }`: çekmece üzerinden, kullanıcının yaptığı gibi (alt çubuk → Menü → öğe; öğe kapalı bir bölümdeyse (Gelişmiş,
- *   Komutan işleri, Biten intikaller, Ses ya da Harita ayarları) o bölüm açılır,
+ *   Tüm konvoy işleri, Biten intikaller, Ses ya da Harita ayarları) o bölüm açılır,
  *   arama kutusu öğeyi elemişse temizlenir). Görünüme bağlıdır.
  */
 export async function menuSec(telefon, id, { yol = 'kimlik', zorla = false } = {}) {
@@ -627,7 +629,7 @@ async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
   const d = await oge.evaluate(o => ({
     gizli: o.hidden || o.classList.contains('menu-gizli') || !!o.closest('.menu-gizli'),
     elendi: o.classList.contains('menu-elendi'),
-    // kapalı bölüm: Gelişmiş, Komutan işleri ya da iç içe bölüm (Biten intikaller, Ses ayarları)
+    // kapalı bölüm: Gelişmiş ya da iç içe bölüm (Tüm konvoy işleri, Biten intikaller, Ses ayarları)
     kapali: (() => {
       const k = o.closest('details:not([open])');
       return k ? '#' + k.id : '';

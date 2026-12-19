@@ -1130,7 +1130,8 @@ const BOLUMLER = {
       const I = await o.telefon('I-izci', { hesap: o.hesapA });
       await menuSec(I, MENU.arkaPlanKonumu);
       await I.page.waitForSelector('#ovIzci.open');
-      const kimlik = 'hisar-' + o.K.kimlik.jeton.slice(0, 24);
+      // hesaplı telefonda pencere hesabın kendi kimliğini gösterir (kurulumun kimliği + hesap kodu); hava bildirimi notu gizli
+      const kimlik = 'hisar-' + o.K.kimlik.jeton.slice(0, 24) + '-' + o.hesapA.c;
       await bekle(() => I.page.evaluate(k => document.getElementById('izId').textContent === k, kimlik), {
         aciklama: 'izci kimliği yazılmadı'
       });
@@ -1138,16 +1139,22 @@ const BOLUMLER = {
         url: document.getElementById('izUrl').textContent,
         oto: document.getElementById('izOto').getAttribute('href'),
         ios: document.getElementById('izMagIos').hidden,
-        and: document.getElementById('izMagAnd').hidden
+        and: document.getElementById('izMagAnd').hidden,
+        hava: document.getElementById('izHava').hidden
       }));
       dogrula(
-        /\/functions\/v1\/izci$/.test(p.url) && /^org\.traccar\.client:\/\/config\?url=/.test(p.oto) && p.ios && !p.and,
+        /\/functions\/v1\/izci$/.test(p.url) &&
+          /^org\.traccar\.client:\/\/config\?url=/.test(p.oto) &&
+          p.oto.includes('&id=' + encodeURIComponent(kimlik) + '&') &&
+          p.ios &&
+          !p.and &&
+          p.hava,
         'izci penceresi: ' + JSON.stringify(p)
       );
       await cek(I, 'izci', 'pencere');
       await I.page.click('#ovIzci [data-kapat]');
       await I.page.waitForSelector('#ovIzci:not(.open)', { state: 'attached' });
-      o.not('arka plan takibi penceresi: kimlik, adres, Traccar bağlantısı; Android’de Google Play bağlantısı');
+      o.not('arka plan takibi penceresi: hesabın kendi kimliği, adres, Traccar bağlantısı; Android’de Google Play bağlantısı');
 
       /* izleyen telefon kendi kanalında: önceki bölümlerin canlı yayını (başka telefonun saatiyle, ileride olabilir) "yayın yok"
          koşulunu bozmasın */

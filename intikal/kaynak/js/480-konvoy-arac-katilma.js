@@ -1,6 +1,6 @@
 // ===== Konvoya araç olarak katılma (tek link), ana ekrandaki araç kartı ve konvoy özeti, haritadaki araç işaretleri =====
 // AR.L: konvoydaki öbür araçların son satırları (v<hesap kodu>); _d (güzergahta konum), _rel (bana göre), _dis (rota dışı),
-// _kopuk (10 dk konum yok) alanlarını başka alanlar da okur.
+// _kopuk (10 dk konum yok), _ia (konum, zaman ve hız arka plan konumundan: 230 izArkaKat) alanlarını başka alanlar da okur.
 const AR = {
   w: null,
   son: 0,
@@ -284,7 +284,8 @@ async function aracGonder(ayril) {
     hd: AR.hd == null ? null : AR.hd,
     t: Date.now(),
     dur0: AR.dur0 || 0,
-    ayril: !!ayril
+    ayril: !!ayril,
+    ia: await izciKisiAnahtar()
   });
   // araç kartı konumun gerçekten gittiğini (son 1 dakikada) gösterir; çekim yoksa "gönderilemiyor" der
   if (ok) AR.gitT = Date.now();
@@ -389,18 +390,21 @@ async function araclarOku() {
     });
     if (!r.ok) throw new Error('okunamadı');
     const X = await r.json(),
-      L_ = [],
+      H = [],
       benC = kimBilgi().c;
     for (const x of Array.isArray(X) ? X : []) {
       try {
         const o = await coz(x.veri);
-        if (o && o.c && o.c !== benC && o.ll && !o.ayril && Date.now() - o.t < 6 * 3600e3) L_.push(o);
+        if (o && o.c && o.c !== benC && o.ll && !o.ayril) H.push(o);
       } catch (_) {}
     }
-    AR.L = L_;
+    // satırı bayatlamış kişi/aracın arka plan (Traccar) konumu daha yeniyse o kullanılır; 6 saat sınırı yenisinden (230)
+    await izArkaIlk(H);
+    AR.L = izArkaListe(H);
     AR.okundu = true;
     AR.hata = false;
     aracCiz();
+    izArkaOku(H);
   } catch (_) {
     AR.hata = true;
     if (pencereAcikMi('ovKd')) kdCiz();
@@ -446,17 +450,21 @@ function aracIsaretKur(M) {
   el.innerHTML =
     '<i>' +
     ik('yon') +
-    '</i><b class="arac-plaka"></b><span class="rozet arac-hiz" hidden></span><span class="rozet vurgu arac-grup" hidden></span>';
+    '</i><b class="arac-plaka"></b><span class="rozet arac-hiz" hidden></span><span class="rozet vurgu arac-grup" hidden></span>' +
+    '<span class="arac-arka" hidden>' +
+    ik('kilit') +
+    '</span>';
   M.el = el;
   M.svg = el.querySelector('svg');
   M.use = el.querySelector('use');
   M.plaka = el.querySelector('.arac-plaka');
   M.hizEl = el.querySelector('.arac-hiz');
   M.grupEl = el.querySelector('.arac-grup');
+  M.arkaEl = el.querySelector('.arac-arka');
   return el;
 }
 // İşareti aracın son durumuna getirir: yön oku (yürürken) ya da tip simgesi, soluk (bayat), alarm (rota dışı / kopuk),
-// seçili, sınırı aşan hız rozeti. Yalnız değişen öznitelik yazılır.
+// seçili, sınırı aşan hız rozeti, kilit (konum arka plandan: telefon kilitli). Yalnız değişen öznitelik yazılır.
 function aracIsaretYaz(M) {
   const o = M.o,
     el = M.el;
@@ -483,6 +491,13 @@ function aracIsaretYaz(M) {
     hizli = typeof HIK !== 'undefined' && !eski && kmh > HIK.lim + 3;
   yaz(M.hizEl, hizli ? kmh : '');
   gizle(M.hizEl, !hizli);
+  const arka = o._ia ? 'Son konum (arka plan): saat ' + hm(o.t) : '';
+  gizle(M.arkaEl, !arka);
+  if (M.arka !== arka) {
+    M.arka = arka;
+    if (arka) el.title = arka;
+    else el.removeAttribute('title');
+  }
 }
 // Üst üste binen işaretler: yakın yakınlaştırmada yana açılır, uzakta tek işarette toplanır ("+N"; dokununca yaklaşır)
 function aracYayil() {

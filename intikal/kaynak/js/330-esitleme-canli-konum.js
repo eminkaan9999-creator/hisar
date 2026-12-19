@@ -33,7 +33,8 @@ async function canliGonder(ayril) {
     t: Date.now(),
     ayril: !!ayril,
     cid: cihazKimlik(),
-    bas: CK.basT
+    bas: CK.basT,
+    ia: await izciKisiAnahtar()
   });
 }
 /* Aynı hesabın başka bir cihazı son 2 dakikada canlı konum yazmış mı (R3-24). sonra: yalnız bu cihazdan SONRA başlamış

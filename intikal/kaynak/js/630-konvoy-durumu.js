@@ -140,8 +140,8 @@ function kdSatirHtml(r) {
     (r.sir ? '<span class="satir-alt">Sıradaki: ' + birimBagla(r.sir) + '</span>' : '') +
     '<span class="satir-alt' +
     (r.kopuk ? ' ton-yazi tehlike' : '') +
-    '">Son konum: ' +
-    (o.ben ? 'şimdi' : birimBagla(kdOnce(o.t))) +
+    '">' +
+    (o._ia ? birimBagla(izArkaYazi(o)) : 'Son konum: ' + (o.ben ? 'şimdi' : birimBagla(kdOnce(o.t)))) +
     (o._rel ? ' · ' + birimBagla(o._rel) : '') +
     (o._dis ? ' · <span class="ton-yazi tehlike">rota dışında</span>' : '') +
     '</span></span></button>' +

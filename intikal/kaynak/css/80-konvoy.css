@@ -77,6 +77,25 @@
 .arac-grup {
   right: 8px;
 }
+/* konum arka plandan (telefon kilitli, Traccar): dairenin solunda küçük kilit */
+.arac-arka {
+  position: absolute;
+  top: -9px;
+  right: 17px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--yuzey-1);
+  box-shadow: var(--golge-1);
+  color: var(--yazi-2);
+  pointer-events: none;
+}
+.arac-arka > .ik {
+  width: 12px;
+  height: 12px;
+}
 
 /* ── Hız ihlalleri: listedeki hız kutusu, ayrıntıdaki küçük harita ve renk açıklaması, hıza göre iz ── */
 .ihlal-hiz {

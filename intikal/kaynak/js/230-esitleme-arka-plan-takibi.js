@@ -343,14 +343,29 @@ function izciYolda() {
     return false;
   }
 }
-/* Paylaşım başlayınca öneri bir kez denetlenir; paylaşım bitince öneri kalkar. Yola çıkınca da kalkar (sürücünün dikkatini
-   dağıtmasın, paneldeki yol bilgisinin yerini almasın) ve o paylaşımda yeniden çıkmaz */
+/* Paylaşım başlayınca öneri denetlenir; paylaşım bitince öneri kalkar. Taşıt yoldayken öneri görünmez (sürücünün dikkatini
+   dağıtmasın, paneldeki yol bilgisinin yerini almasın); telefon bir dakika durunca (mola, trafik) bir kez yeniden denetlenir:
+   yoldayken açılan uygulamada da öneri ilk duruşta çıkar. IZ.durT: duruşun başladığı an (0: yolda; -1: bu duruşta bakıldı) */
 setInterval(() => {
   const e = izciEtkin();
-  if (e && !IZ.etkin) izciTeklifBak();
-  else if (!e && IZ.etkin) izciTeklifKapat();
-  else if (e && izciYolda()) izciTeklifKapat();
-  IZ.etkin = e;
+  if (!e) {
+    if (IZ.etkin) izciTeklifKapat();
+    IZ.etkin = false;
+    IZ.durT = 0;
+    return;
+  }
+  if (izciYolda()) {
+    izciTeklifKapat();
+    IZ.durT = 0;
+  } else if (!IZ.etkin) {
+    IZ.durT = -1;
+    izciTeklifBak();
+  } else if (!IZ.durT) IZ.durT = Date.now();
+  else if (IZ.durT > 0 && Date.now() - IZ.durT >= 60000) {
+    IZ.durT = -1;
+    izciTeklifBak();
+  }
+  IZ.etkin = true;
 }, 3000);
 // Öneri gerekli mi: hesap var, kimliğe hiç konum gelmemiş (sunucuya bir kez sorulur), "Sonra" süresi dolmuş
 async function izciTeklifBak() {

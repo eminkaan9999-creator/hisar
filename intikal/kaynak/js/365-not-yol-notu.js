@@ -112,8 +112,10 @@ function ykNotKutulari(Y, kim) {
     if (Y.dn > d.length && d.length) M.push('Saat ' + hm(d[0].t) + ' öncesinde ' + (Y.dn - d.length) + ' duraklama daha yapılmıştır.');
     d.forEach(e =>
       M.push(
-        e.s
-          ? 'Saat ' +
+        e.s && e.so
+          ? 'Saat ' + saatEk(e.t) + ' ' + ykYerIfade(e) + ' duraklama yapılmış, saat ' + saatEk(e.so) + 'n sonra tekrar hareket edilmiştir.'
+          : e.s
+            ? 'Saat ' +
               saatEk(e.t) +
               ' ' +
               ykYerIfade(e) +
@@ -122,7 +124,7 @@ function ykNotKutulari(Y, kim) {
               ' sonra saat ' +
               saatEk(e.s) +
               ' tekrar hareket edilmiştir.'
-          : 'Saat ' + saatEk(e.t) + ' ' + ykYerIfade(e) + ' duraklama yapılmıştır; duraklama devam etmektedir.'
+            : 'Saat ' + saatEk(e.t) + ' ' + ykYerIfade(e) + ' duraklama yapılmıştır; duraklama devam etmektedir.'
       )
     );
     const haric = new Set(
@@ -191,10 +193,19 @@ function kisiNotKim(o) {
   if (o.tur === 'kisi') return String(o.plaka || o.ad || 'Personel').slice(0, 60);
   return ((o.plaka ? o.plaka + ' plakalı araç' : 'Araç') + (o.kom ? ', ' + o.kom : '')).slice(0, 80);
 }
-/* Komutanın telefonunda izlenen kişinin (ya da aracın) bilgi notu: satırdaki yol özetinden, yoksa yalnız son konumdan. Düzeltilebilir
+/* Komutanın telefonunda izlenen kişinin (ya da aracın) bilgi notu: satırdaki yol özetinden, yoksa yalnız son konumdan. Kişinin
+   uygulaması arka plandayken (telefon kilitli) özet eskir: aradaki iz arka plan konumundan okunup eklenir (ykArkaUzat). Düzeltilebilir
    kutuda gösterilir; "Gönder" telefonun paylaşımıyla gönderir. Komutanın kendi "Başka olay" taslağına dokunulmaz. */
-function kisiNotAc(o) {
-  const Y = ykAc(o && o.yk) || ykSonKonum(o);
+async function kisiNotAc(o) {
+  let Y = ykAc(o && o.yk),
+    neden = Y ? 'Konum kaydından hazırlandı' : 'Yalnız son konumu biliniyor';
+  if (Y) {
+    const Y2 = await ykArkaUzat(Y, o);
+    if (Y2 !== Y) {
+      Y = Y2;
+      neden = 'Konum kaydından ve telefon kilitliyken gelen konumlardan hazırlandı';
+    }
+  } else Y = ykSonKonum(o);
   if (!Y) {
     toast('Konumu henüz gelmedi');
     return;
@@ -203,12 +214,78 @@ function kisiNotAc(o) {
     k = ykNotKutulari(Y, kim);
   kisiNotPencere(
     kim,
-    (ykAc(o.yk) ? 'Konum kaydından hazırlandı' : 'Yalnız son konumu biliniyor') +
-      ' (son konum saat ' +
-      hm(Y.s.t) +
-      '). Gerekirse metne dokunup düzeltin.',
+    neden + ' (son konum saat ' + hm(Y.s.t) + '). Gerekirse metne dokunup düzeltin.',
     anlikMetinYap(k.olay, k.yer, dtgNot(), k.maddeler)
   );
+}
+/* Satırdaki konum özetten yeniyse (kişinin telefonu kilitliyken arka plan konumu gelmiş, 230) aradaki iz okunur ve özete eklenir.
+   İz okunamazsa yalnız satırdaki son konum eklenir. Yeni bir şey yoksa ya da bir sorun çıkarsa özet olduğu gibi döner. */
+async function ykArkaUzat(Y, o) {
+  try {
+    const t = +o.t || 0;
+    if (!Array.isArray(o.ll) || !isFinite(o.ll[0]) || !isFinite(o.ll[1]) || !(t > Y.s.t + 60000)) return Y;
+    let P = [];
+    if (typeof izAnahtarMi === 'function' && izAnahtarMi(o.ia)) {
+      const j = await izciGetir(o.ia, Y.s.t);
+      if (j && Array.isArray(j.iz))
+        P = j.iz
+          .filter(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]) && +p[2] > Y.s.t)
+          .map(p => [+p[0], +p[1], +p[2]])
+          .sort((a, b) => a[2] - b[2]);
+    }
+    if (!P.length || P[P.length - 1][2] < t - 60000) P.push([+o.ll[0], +o.ll[1], t]);
+    return ykUzat(Y, P, +o.sp || 0);
+  } catch (_) {
+    return Y;
+  }
+}
+/* Özete (ykAc biçimi) sonradan gelen konumları ekler: P = [[enlem, boylam, an]…] zaman sırasıyla, hepsi özetin son konumundan yeni.
+   Kayıttaki kurallar (285) iz noktalarına göre sadeleşir (izde doğruluk yok): başlangıç ya da sürmekte olan duraklama yerinden 300 m
+   uzaklaşınca hareket başlar ya da duraklama biter; 150 m içinde 15 dakika kalmak yeni duraklamadır; yol 50 m'den büyük adımlarla
+   sayılır; 2 km'de bir geçilen yerleşime bakılır. Konumsuz geçen 3 dakikadan uzun aradan sonra uzaklaşmanın anı bilinmez: duraklama
+   "son görüldüğü saatten sonra" biter (so). Hız yalnız son konum satırdakiyse yazılır. */
+function ykUzat(Y, P, sonHiz) {
+  const Z = Object.assign({}, Y, { d: Y.d.map(e => Object.assign({}, e)), g: Y.g.slice(), s: Object.assign({}, Y.s) }),
+    YAR = 150,
+    BOS = 3 * 60000;
+  let son = Z.d[Z.d.length - 1],
+    aday = { t: Z.s.t, ll: Z.s.ll },
+    adYol = 0;
+  for (const [la, lo, t] of P) {
+    const ll = [la, lo],
+      onceT = Z.s.t;
+    if (!Z.h && hav(Z.b.ll, ll) > 2 * YAR) Z.h = t - onceT > BOS ? onceT : t;
+    if (son && !son.s && hav(son.ll, ll) > 2 * YAR) {
+      son.s = t;
+      if (t - onceT > BOS) son.so = onceT;
+    }
+    const uz = hav(Z.s.ll, ll);
+    if (uz >= 50) {
+      if (Z.h) {
+        Z.m += uz;
+        adYol += uz;
+      }
+      Z.s = { t, ll, ad: '', sp: 0, yol: '' };
+    } else Z.s.t = t;
+    if (hav(aday.ll, ll) > YAR) aday = { t, ll };
+    else if (Z.h && t - aday.t >= YK_DURAK && !(son && !son.s) && !(son && son.t >= aday.t)) {
+      const top = Math.max(+Z.dn || 0, Z.d.length) + 1;
+      son = { t: aday.t, s: 0, ll: aday.ll, ad: '', r: 0 };
+      Z.d.push(son);
+      if (Z.d.length > 5) Z.d.shift();
+      Z.dn = top;
+    }
+    if (adYol >= 2000) {
+      adYol = 0;
+      const ad = ykYerlesim(ll, 3);
+      if (ad && !Z.g.includes(ad)) {
+        Z.g.push(ad);
+        if (Z.g.length > 6) Z.g.shift();
+      }
+    }
+  }
+  Z.s.sp = sonHiz > 0 ? sonHiz : 0;
+  return Z;
 }
 // İzlenen kişinin kendi gönderdiği son bilgi notunu aynı pencerede açar
 function kisiSonNotAc(o) {

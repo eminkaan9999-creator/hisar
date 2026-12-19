@@ -614,7 +614,7 @@ function aracDetayTik(e) {
     aracHaritadaGoster(o.ll);
   } else if (is === 'link') izlemeLinkiPaylas(o.c, o.plaka, o.varis);
   else if (is === 'sor') durumSor(o);
-  else if (is === 'not') kisiNotAc(o);
+  else if (is === 'not') dugmeKilit(b, () => kisiNotAc(o));
   else if (is === 'sonNot') kisiSonNotAc(o);
   else if (is === 'mesaj') {
     pencereKapat('ovAracD');

@@ -534,6 +534,76 @@ const BOLUMLER = {
       );
       o.not('uzun not (' + UN.uzun + ' harf) ' + UN.n + ' parçaya bölündü (' + UN.boylar.join(', ') + ' harf); karışık sırada da birleşti');
 
+      // 7c) komutanın telefonunda özete kişinin telefonu kilitliyken gelen iz eklenir (ykUzat): sürmekte olan duraklama biter, yol
+      // eklenir, yeni duraklama bulunur; iz yoksa (yalnız son konum) duraklamanın bitiş anı "son görüldüğü saatten sonra" yazılır
+      const UZ = await t.page.evaluate(() => {
+        const DK = 60000,
+          t0 = Math.floor((Date.now() - 3 * 3600e3) / DK) * DK,
+          A = [39.7, 34.45],
+          S = [39.72, 34.45],
+          Q = [39.75, 34.45],
+          Y = {
+            b: { t: t0, ll: A, ad: '', r: 0 },
+            h: t0 + 5 * DK,
+            d: [{ t: t0 + 30 * DK, s: 0, ll: S, ad: '', r: 0 }],
+            dn: 0,
+            g: [],
+            m: 2300,
+            s: { t: t0 + 40 * DK, ll: S, ad: '', sp: 0, yol: '' }
+          },
+          P = [];
+        for (let i = 1; i <= 30; i++) P.push([S[0] + 0.00005 * (i % 2), S[1], t0 + 40 * DK + i * 10000]);
+        const kalkis = t0 + 46 * DK;
+        for (let i = 0; i <= 30; i++) P.push([S[0] + ((Q[0] - S[0]) * i) / 30, S[1], kalkis + i * 10000]);
+        const varis = kalkis + 300000;
+        for (let i = 1; i <= 120; i++) P.push([Q[0], Q[1], varis + i * 10000]);
+        const Z = ykUzat(Y, P, 0),
+          Z2 = ykUzat(Y, [[Q[0], Q[1], t0 + 80 * DK]], 0),
+          saat = x => saatEk(x).split('’')[0];
+        return {
+          d: Z.d.map(e => [e.t - t0, e.s ? e.s - t0 : 0, e.so ? e.so - t0 : 0]),
+          dn: Z.dn,
+          m: Math.round(Z.m),
+          s: [Z.s.t - t0, Z.s.ll],
+          sonP: P[P.length - 1][2] - t0,
+          madde: ykNotKutulari(Z, 'Deneme').maddeler,
+          d2: Z2.d.map(e => [e.s ? e.s - t0 : 0, e.so ? e.so - t0 : 0]),
+          madde2: ykNotKutulari(Z2, 'Deneme').maddeler,
+          saatSon: saat(Z.s.t),
+          saatGor: saatEk(t0 + 40 * DK),
+          ayni: Y.d.length === 1 && Y.d[0].s === 0 && Y.m === 2300 && Y.s.t === t0 + 40 * DK
+        };
+      });
+      const DK_ = 60000;
+      dogrula(
+        UZ.ayni &&
+          UZ.d.length === 2 &&
+          UZ.d[0][1] === 46 * DK_ + 30000 &&
+          !UZ.d[0][2] &&
+          UZ.d[1][0] === 51 * DK_ &&
+          !UZ.d[1][1] &&
+          UZ.dn === 2 &&
+          UZ.m > 5550 &&
+          UZ.m < 5700 &&
+          UZ.s[0] === UZ.sonP &&
+          UZ.madde.some(x => /duraklama yapılmış, \d+ dakika sonra saat .+ tekrar hareket edilmiştir\./.test(x)) &&
+          UZ.madde.some(x => /duraklama devam etmektedir\./.test(x)) &&
+          UZ.madde.some(x => x.startsWith('Saat ' + UZ.saatSon + ' itibarıyla')),
+        'kilitli telefonun izi özete eklenmedi: ' + JSON.stringify(UZ)
+      );
+      dogrula(
+        UZ.d2.length === 1 &&
+          UZ.d2[0][0] === 80 * DK_ &&
+          UZ.d2[0][1] === 40 * DK_ &&
+          UZ.madde2.some(x => x.includes('duraklama yapılmış, saat ' + UZ.saatGor + 'n sonra tekrar hareket edilmiştir.')),
+        'izsiz son konumda duraklamanın bitişi: ' + JSON.stringify({ d2: UZ.d2, madde2: UZ.madde2, saatGor: UZ.saatGor })
+      );
+      o.not(
+        'kilitli telefonun izi özete eklendi: duraklama bitti, ' +
+          (UZ.m - 2300) +
+          ' m yol ve yeni duraklama; izsizde "saatten sonra hareket"'
+      );
+
       // 8) hesabı (ve kanalı) olmayan telefon: not uygulama içinden gitmez, hesap penceresi açılmaz, "Konvoya mesaj" düğmesi durur
       await tikla(t, '#bNot');
       await acikBekle(t, 'ovNot');

@@ -204,13 +204,21 @@ async function main() {
       S_.hS = hS;
       await menuSec(S, MENU.canliKonum);
       await bekle(() => oneri(S), { aciklama: 'S: öneri kartı çıkmadı', zamanAsimi: 20000 });
-      // yola çıkınca (hız 16 km/sa üstü) kart kalkar, durunca o paylaşımda yeniden çıkmaz; paylaşım yeniden başlayınca çıkar
+      // yola çıkınca (hız 16 km/sa üstü) kart kalkar; durunca hemen değil, bir dakika sonra yeniden çıkar (yolda açılan uygulamada
+      // öneri ilk duruşta görülsün); paylaşım yeniden başlayınca da çıkar
       const yS = await surus(S, c, { dan: 900, a: 1500, hiz: 10, adimSn: 3, kadar: async () => !(await oneri(S)) });
       dogrula(!(await oneri(S)), 'S: yola çıkınca öneri kalkmadı');
       const llS = yolNoktasi(c, yS.m).ll;
       await S.konumAyarla(llS[0], llS[1], { hiz: 0 });
       await sakinlestir(S, 8000);
-      dogrula(!(await oneri(S)), 'S: durunca öneri aynı paylaşımda yeniden çıktı');
+      dogrula(!(await oneri(S)), 'S: durur durmaz öneri yeniden çıktı');
+      await bekle(
+        async () => {
+          await ilerlet(S, 10000);
+          return oneri(S);
+        },
+        { aciklama: 'S: bir dakika durunca öneri yeniden çıkmadı', zamanAsimi: 30000 }
+      );
       await menuSec(S, MENU.canliKonum);
       await S.page.waitForSelector('#canliSerit', { state: 'detached' });
       await sakinlestir(S, 4000);
@@ -222,7 +230,7 @@ async function main() {
         },
         { aciklama: 'S: paylaşım yeniden başlayınca öneri çıkmadı', zamanAsimi: 20000 }
       );
-      yaz('   · yola çıkınca öneri kalktı, durunca aynı paylaşımda çıkmadı; paylaşım yeniden başlayınca çıktı');
+      yaz('   · yola çıkınca öneri kalktı, bir dakika durunca yeniden çıktı; paylaşım yeniden başlayınca da çıktı');
       await S.page.click('#izTeklif [data-is="sonra"]');
       await S.page.waitForSelector('#izTeklif', { state: 'detached' });
       const kS = await S.depoOku('it_izci'),
@@ -296,11 +304,24 @@ async function main() {
       }, isaretSec);
       dogrula(im.n === 2 && im.bu && im.oburleri.length === 1 && !im.oburleri[0], 'işaretler: ' + JSON.stringify(im));
 
-      // ayrıntı: satırdan haritaya, işarete dokununca; "Son konum" arka plan konumunun yaşı (satırın 15 dk'sı değil)
+      // ayrıntı: Konvoy durumunda satıra dokununca açılır; "Son konum" arka plan konumunun yaşı (satırın 15 dk'sı değil)
       await W.page.locator(secP).locator('[data-is="goster"]').click();
-      await W.page.waitForFunction(() => !document.getElementById('ovKd').classList.contains('open'));
-      /* işaretin kendisi sıfır boyludur (konumu taşır): dokunulan, içindeki daire. 14. yakınlıkta iki kişi tek işarette
-         toplanır ("+1"): ilk dokunuş yaklaştırır, ikincisi ayrıntıyı açar */
+      await W.page.waitForSelector('#ovAracD.open', { timeout: 15000 });
+      const d = await metin(W, '#ovAracD');
+      const m = /Son konum\s*(\d+) dk önce/.exec(d);
+      dogrula(m && +m[1] >= 3 && +m[1] <= 9, 'ayrıntıda son konum arka plan konumunun yaşı değil: ' + d.slice(0, 300));
+      await W.ekranGoruntusu(path.join(EKRAN, 'ayrinti.png'));
+      dogrula(d.includes('(arka plan, saat ' + hm(zP) + ')'), 'ayrıntıda konumun arka plandan geldiği yazmıyor: ' + d.slice(0, 300));
+      // komutanın hazırladığı not, kişinin telefonu kilitliyken gelen son konumu yazar
+      await W.page.click('#ovAracD [data-is="not"]');
+      await W.page.waitForSelector('#ovKisiNot.open', { timeout: 15000 });
+      const kn = await W.page.evaluate(() => document.getElementById('knMetin').value);
+      dogrula(kn.includes('Saat ' + hm(zP) + ' itibarıyla'), 'komutanın notunda arka plan konumu yok: ' + kn);
+      await pencereKapat(W, 'ovKisiNot');
+      await pencereKapat(W, 'ovAracD');
+      await pencereKapat(W, 'ovKd');
+      /* haritada işarete dokununca da ayrıntı açılır. İşaretin kendisi sıfır boyludur (konumu taşır): dokunulan, içindeki daire.
+         14. yakınlıkta iki kişi tek işarette toplanır ("+1"): ilk dokunuş yaklaştırır, ikincisi ayrıntıyı açar */
       const isaret = W.page.locator(isaretSec + ' > i');
       await bekle(
         async () => {
@@ -312,12 +333,16 @@ async function main() {
         },
         { aciklama: 'işarete dokununca ayrıntı açılmadı', zamanAsimi: 30000 }
       );
-      const d = await metin(W, '#ovAracD');
-      const m = /Son konum\s*(\d+) dk önce/.exec(d);
-      dogrula(m && +m[1] >= 3 && +m[1] <= 9, 'ayrıntıda son konum arka plan konumunun yaşı değil: ' + d.slice(0, 300));
-      await W.ekranGoruntusu(path.join(EKRAN, 'ayrinti.png'));
       await pencereKapat(W, 'ovAracD');
-      yaz('   · işarette kilit ve "' + yazi + '"; ayrıntıda "Son konum ' + m[1] + ' dk önce"');
+      yaz(
+        '   · işarette kilit ve "' +
+          yazi +
+          '"; ayrıntıda "Son konum ' +
+          m[1] +
+          ' dk önce"; komutanın notu saat ' +
+          hm(zP) +
+          "'teki konumu yazdı"
+      );
 
       // okuma sıklığı: kişi başına ilk okuma, sonra en çok 30 sn'de bir; satırı taze kişi için hiç okunmaz
       const nP = izciOkumalari(sunucu, W, iaP, i0).length,

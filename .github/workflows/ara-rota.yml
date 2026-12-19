@@ -1,0 +1,29 @@
+name: ara-rota (Güvenli Mod arama dizini + yol ağı → intikal/harita-tr/ara, /yol)
+on:
+  push:
+    branches: [ara-rota-yap]
+permissions:
+  contents: write
+jobs:
+  yap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: ara-rota-yap }
+      - run: pip install osmium
+      - name: OSM indir
+        run: for i in 1 2 3 4 5; do curl -sSfL -o turkey.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf && break; sleep 60; done; ls -la turkey.osm.pbf
+      - name: Dizin ve yol ağı
+        run: python3 cikar.py turkey.osm.pbf cikti && ls -la cikti cikti/* | head -40 && du -sh cikti
+      - name: main'e yaz
+        if: ${{ !contains(github.event.head_commit.message, 'olcum') }}
+        run: |
+          for i in 1 2 3 4 5; do git clone -q --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ana && break; rm -rf ana; sleep 30; done
+          rm -rf ana/intikal/harita-tr/ara ana/intikal/harita-tr/yol
+          cp -r cikti/ara cikti/yol ana/intikal/harita-tr/
+          cd ana
+          git add -A intikal/harita-tr/ara intikal/harita-tr/yol
+          git -c user.name=hisar-harita -c user.email=actions@github.com commit -qm "Güvenli Mod: çevrimdışı arama dizini ve yol ağı (OpenStreetMap) intikal/harita-tr/ara, yol"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 15; done
+          git log --oneline -1

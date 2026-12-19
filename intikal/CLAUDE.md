@@ -57,6 +57,19 @@ komutan olmayanda Gelişmiş'te. Seyrek gerekenler iç içe bölümlerde ya da G
 sorun varken görünür. Yeni menü satırı eklemeden önce bunlardan birine sığıp sığmadığına bakın; üst düzeye yeni satır
 eklenmez.
 
+## Yol kaydı, arka plan konumu ve satır alanları (v238)
+
+- `it_yolKaydi` (`js/285`): kabul edilen her konumdan (intikal, canlı konum, araç, haritanın GPS kipi) hareketin kısa özeti;
+  güzergâhsız harekette de bilgi notu (`js/365`) bundan dolar. Tek giriş `yolKaydiEkle(ll, t, acc, sp)`: hata atmaz,
+  yinelenen ve sonradan gelen eski konumları kabul eder.
+- Canlı konum ve araç satırları (`'v'+c`) iki isteğe bağlı alan taşır: `yk` (yol özeti, en çok ≈1 KB) ve `ia` (kişinin arka
+  plan konumu okuma anahtarı, sha256). Ana yayın (`durumYuku`) da `ia` taşır. Eski sürümler bu alanları okumaz.
+- Arka plan konumu (`js/230`, Traccar → `izci`): kişisel kimlik `'hisar-' + jeton.slice(0,24) + '-' + hesap kodu` (DENEME'de
+  sonuna `-dn`). Kurulumun eski kimliği de okunur; sunucu hava bildirimi için yalnız onu bağlar. İzleyen telefon, 60 sn'den
+  eski satırların konumunu `izci`'den okur. Uygulama, paylaşım başlayınca Traccar'ı tek dokunuşla kurmayı bir kez önerir.
+- Bilgi notu uygulama içinden konvoya mesaj olarak da gider (aynı metin bir kez); 2000 harften uzun not parçalara bölünür,
+  komutanın telefonu birleştirir ve kişinin ayrıntısında "son bilgi notu" olarak gösterir.
+
 ## Bozulmaması gereken sözleşmeler (sahadaki eski sürümler bunlara bağlı)
 
 - Derlenmiş `index.html` içinde `const SURUM=<sayı>;` dizgisi birebir bulunur (eski sürüm yeni sayfayı bununla tanır).

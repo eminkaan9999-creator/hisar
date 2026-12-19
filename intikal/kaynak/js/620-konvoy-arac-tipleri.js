@@ -534,6 +534,7 @@ function aracDetayCiz() {
           : '') +
       '<div><dt>Son konum</dt><dd>' +
       (yas < 1 ? 'Şimdi' : esc(kdOnce(o.t))) +
+      (o._ia ? ' (arka plan, saat ' + esc(hm(o.t)) + ')' : '') + // telefon kilitliyken gelen konum (230)
       '</dd></div></dl>' +
       '<div class="liste">' +
       (sonNot

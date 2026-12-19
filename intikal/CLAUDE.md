@@ -44,14 +44,18 @@ büyük veri eklemeden önce ve sonra `node sinama/yayin-oncesi.mjs --boyut` ça
 sonda uyarı yazılır. Güvenli modda her telefon kurulumdan sonra kendiliğinden ≈240 MB (bütün Türkiye 12. kademeye kadar)
 indirir: kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar.
 
-## Menü düzeni (v237)
+## Menü düzeni (v238)
 
-Menü (`html/100-menu.html`, `js/560-arayuz-gezinme.js`) sadedir: herkes kendi işini görür. Komutan işleri
-(`MENU_KOMUTAN`: hızlı konvoy, güzergah, Harekât Merkezi, araç ekleme, bilgi notu biçimi) yalnız kurucu, onay yetkilisi
-ve subay/astsubayda üst düzeydedir; öbürlerinde kapalı "Komutan işleri" bölümündedir (gizlenmez, aramada bulunur).
-Seyrek gerekenler iç içe bölümlerde (Biten intikaller, Ses ve Harita ayarları) ya da Gelişmiş'tedir; kendiliğinden
-işleyenler yalnız sorun varken görünür (Bildirimler izin/abonelik yoksa, Profilim profil eksikse). Yeni menü satırı
-eklemeden önce bunlardan birine sığıp sığmadığına bakın; üst düzeye yalnız herkesin sık kullandığı iş girer.
+Menü (`html/100-menu.html`, `js/560-arayuz-gezinme.js`) sadedir. Yola çıkmanın ve izlemenin herkeste tek kapısı var, en
+üstte: "Yola çık" (`yolaCik`) role göre kısa bir seçim açar (komutan: hızlı konvoy, güzergah, araç ekle, izinli intikal;
+öbürleri: bu telefon bir araçta, izinli intikal); tek seçenek kalırsa iş doğrudan açılır. "Konvoyu izle" (`konvoyuIzle`)
+Konvoy durumunu açar; uzaktan izlemeyi yalnız başka bir telefon intikali şu an yürütüyorsa (ana satır son 30 dakikada başka
+cihazdan yazılmış) kendiliğinden başlatır, yoksa "İntikali başlat" gizlenmesin diye açmaz. Harekât Merkezi düğmesi Konvoy
+durumunun altında, yalnız komutanda. Eski satırlar herkeste kapalı "Tüm konvoy işleri" bölümündedir (`#menuKonvoy`;
+gizlenmez, aramada bulunur, kimlikleri aynı). Role göre yer değiştiren yalnız Bilgi notu biçimidir (`MENU_KOMUTAN`):
+komutan olmayanda Gelişmiş'te. Seyrek gerekenler iç içe bölümlerde ya da Gelişmiş'tedir; kendiliğinden işleyenler yalnız
+sorun varken görünür. Yeni menü satırı eklemeden önce bunlardan birine sığıp sığmadığına bakın; üst düzeye yeni satır
+eklenmez.
 
 ## Bozulmaması gereken sözleşmeler (sahadaki eski sürümler bunlara bağlı)
 

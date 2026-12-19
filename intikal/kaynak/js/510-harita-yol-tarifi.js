@@ -113,11 +113,7 @@ function ytRenk(ad, yedek) {
 // ---------------------------------------------------------------- planlama ----------------------------------------------------------------
 // Yol tarifini açar; hedef verilirse konumdan oraya hesaplar, verilmezse varış noktası seçimi açılır
 function ytAc(hedef) {
-  /* güvenli mod (001): yol tarifi dış yol servisine konum gönderir; kapalı (menü satırı da gizli: 560) */
-  if (GUV) {
-    toast('Güvenli modda yol tarifi kapalı (Menü → Ayarlar → Güvenli mod)');
-    return;
-  }
+  /* v237: güvenli modda yol telefonda, kendi yol ağımızla hesaplanır (515); dışarıya konum gitmez */
   document.querySelectorAll('.ov.open').forEach(ov => {
     if (!ov.hasAttribute('data-kalici')) pencereKapat(ov);
   });
@@ -249,7 +245,7 @@ function ytUstCiz() {
       '</div>';
   });
   htmlYaz($('ytNok'), h);
-  $('ytEkle').disabled = N.length >= 10;
+  $('ytEkle').disabled = N.length >= 25;
 }
 // Üst katmana dokunuş: nokta seç, ara durağı kaldır, toplanmış durakları aç
 function ytUstTikla(e) {
@@ -373,10 +369,8 @@ async function ytHesapla() {
     ytDurum('eksik');
     return false;
   }
-  if (navigator.onLine === false) {
-    ytDurum('cevrimdisi');
-    return false;
-  }
+  /* güvenli modda ve internet yokken yol telefonda kendi yol ağımızla hesaplanır (515) */
+  const yerel = GUV || navigator.onLine === false;
   const benVar = YT.n.some(x => x.ben);
   ytDurum('hesap', benVar ? 'Konumunuz alınıyor…' : '');
   for (const x of YT.n)
@@ -399,6 +393,10 @@ async function ytHesapla() {
     zt = setTimeout(() => ac.abort(), 15000);
   let j;
   try {
+    if (yerel) {
+      ytDurum('hesap', 'Yol telefonda hesaplanıyor…');
+      j = await yaYol(P);
+    } else {
     const r = await fetch(
       'https://router.project-osrm.org/route/v1/driving/' +
         P.map(p => (+p[1]).toFixed(5) + ',' + (+p[0]).toFixed(5)).join(';') +
@@ -407,6 +405,7 @@ async function ytHesapla() {
       { signal: ac.signal }
     );
     j = await r.json();
+    }
   } catch (_) {
     j = null;
   } finally {

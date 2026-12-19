@@ -22,10 +22,10 @@ const STATIK = [
   'lib/images/layers-2x.png',
   // vektör harita: çizim kütüphanesi ve stiller (adresteki sürüm değişince yenisi iner)
   'harita/maplibre-gl.js?v=573',
-  'harita/gunduz.json?v=6',
-  'harita/gece.json?v=6',
-  'harita/gunduz_g.json?v=6',
-  'harita/gece_g.json?v=6'
+  'harita/gunduz.json?v=7',
+  'harita/gece.json?v=7',
+  'harita/gunduz_g.json?v=7',
+  'harita/gece_g.json?v=7'
 ];
 const bekle = ms => new Promise(z => setTimeout(z, ms));
 // ilk başarılı sonucu verir; hepsi başarısızsa reddeder
@@ -729,4 +729,4 @@ self.addEventListener('fetch', e => {
     return;
   }
 });
-// sürüm: 238
+// sürüm: 239

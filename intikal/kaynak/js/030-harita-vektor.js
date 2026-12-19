@@ -1,5 +1,5 @@
 /* ---- Vektör harita motoru ---- */
-const VKS = 6; /* stil dosyalarının sürümü: gunduz.json / gece.json değişince artırılır */
+const VKS = 7; /* stil dosyalarının sürümü: gunduz.json / gece.json değişince artırılır */
 const VK = {
   m: null,
   p: null,
@@ -70,7 +70,7 @@ function vkYukle() {
   return VK.p;
 }
 /* güvenli modda stil dosyalarının kendi sitemizi gösteren kopyaları (harita/*_g.json; sürümleri sw.js'teki önbellek listesiyle aynı) */
-const vkStilU = ad => (GUV ? 'harita/' + ad + '_g.json?v=6' : 'harita/' + ad + '.json?v=' + VKS);
+const vkStilU = ad => (GUV ? 'harita/' + ad + '_g.json?v=7' : 'harita/' + ad + '.json?v=' + VKS);
 /* güvenli mod: stildeki sahte kök (hisar.yerel) bu uygulamanın harita-tr/ klasörüne çevrilir (001 TR_TABAN) */
 const trIstek = u => ({ url: String(u).split(TR_SAHTE).join(TR_TABAN) });
 /* Güvenli modda yer adı kendi haritamızdan: çizim haritanın yüklü parçalarındaki yerleşim adlarından (OpenMapTiles "place") en
@@ -513,7 +513,8 @@ function vkSorunlu() {
 // Seçilen harita türünün o an kullanılabilecek stili (çizim harita yoksa yedeği)
 function stilEtkin(ad) {
   /* güvenli modda yalnız kendi çizim haritamız var (uydu ve karo yedekleri dış firmalardan gelir) */
-  if (GUV) return STIL[ad] && STIL[ad].vk ? ad : 'harita';
+  /* güvenli modda karo yedekleri dış firmalardan gelir: kullanılmaz; uydu ise kendi sunucumuz aracılığıyla gelir (020) */
+  if (GUV) return ad === 'uydu' ? 'uydu' : STIL[ad] && STIL[ad].vk ? ad : 'harita';
   let k = HRT.yedek[ad] || ad;
   if (STIL[k] && STIL[k].vk && (!vkVarMi() || vkSorunlu())) k = STIL[k].yedek;
   return STIL[k] ? k : 'uydu';
@@ -679,13 +680,12 @@ function keskinOlc(ms) {
 }
 /* gündüz için seçili harita: kullanıcının elle seçtiği son gündüz haritası (uydu ya da yol haritası) */
 function gunduzStil() {
-  if (GUV) return 'harita';
   const g = store.get('it_gunduz');
+  if (GUV) return g === 'uydu' ? 'uydu' : 'harita';
   return g === 'harita' || g === 'uydu' ? g : 'uydu';
 }
 /* Altlığı kurar ve seçimi yazar. Yalnız açılışta (kayıtlı seçimle), altlikSecElle'den ve "Otomatik" seçiliyken gün doğumu/batımında çağrılır. */
 function altlikSec(a) {
-  if (GUV && a === 'uydu') a = 'harita';
   const oto = a === 'oto';
   if (oto) a = gunGeceMi() ? 'gece' : gunduzStil();
   if (!STIL[a]) a = 'uydu';
@@ -744,8 +744,7 @@ const KATMAN = [
 ];
 /* Seçim durumunu katman düğmelerine ve (açıksa) katman penceresine yazar */
 function katmanYaz() {
-  let sec = store.get('it_altlik') || 'uydu';
-  if (GUV && sec === 'uydu') sec = 'harita'; /* güvenli modda uydu yok (001) */
+  let sec = store.get('it_altlik') || (GUV ? 'harita' : 'uydu');
   document.querySelectorAll('#altlik button[data-a]').forEach(b => {
     sinifYaz(b, 'on', b.dataset.a === sec);
     b.setAttribute('aria-pressed', b.dataset.a === sec ? 'true' : 'false');
@@ -771,7 +770,7 @@ function katmanAc() {
     baslik: 'Harita türü',
     govde:
       '<div class="liste" role="radiogroup" aria-label="Harita türü">' +
-      KATMAN.filter(k => !GUV || k.a !== 'uydu')
+      KATMAN
         .map(
           k =>
             '<button type="button" class="satir" role="radio" data-a="' +
@@ -817,7 +816,7 @@ try {
     if (a === 'oto' || a === 'gece') store.set('it_altlik', 'uydu');
   }
 } catch (_) {}
-altlikSec(store.get('it_altlik') || 'uydu');
+altlikSec(store.get('it_altlik') || (GUV ? 'harita' : 'uydu')); /* güvenli modda ilk açılış yol haritası; uydu seçilince sunucumuz aracılığıyla */
 /* Üst üste binen kontrol noktası yazıları ayıklanır (Google Haritalar'daki gibi): önce bulunulan, sıradaki, çıkış ve varış noktası yerleşir;
    sığmayan yazı noktanın soluna, üstüne ya da altına alınır, hiçbirine sığmıyorsa gizlenir (noktası haritada kalır, yakınlaştırınca yazısı geri gelir).
    Önce bütün ölçüler okunur, sonra sınıflar yazılır (okuma-yazma karışmaz: tek düzen hesabı). Yazı boyu öğenin üstünde saklanır. */

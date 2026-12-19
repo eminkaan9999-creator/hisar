@@ -51,6 +51,9 @@ const ALTLIK = {
     ESRI + 'Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
   ]
 };
+/* v237: güvenli modda uydu görüntüsü kendi sunucumuz aracılığıyla (Supabase "uydu" işlevi parçayı Esri'den kendi adına getirir;
+   Esri'ye telefonun adresi, kimliği ya da konumu gitmez, yalnız parça numarası gider) */
+if (GUV) ALTLIK.uydu = ['i', 't', 'p'].map(k => 'https://tigavkeugtybmdtgzfhi.supabase.co/functions/v1/uydu?k=' + k + '&z={z}&x={x}&y={y}');
 /* ===== Harita v3 (v220) =====
    · Yol haritası ve gece haritası ÇİZİMLE oluşur (vektör: MapLibre GL + OpenFreeMap): her yakınlıkta net, yazılar ekran çözünürlüğünde,
      karolar küçük olduğu için hızlı; anahtar ya da üyelik gerekmez. Leaflet haritasının altında durur ve her karede ona eşlenir;
@@ -88,7 +91,7 @@ const STIL = {
 };
 const HRT = { ad: '', anah: '', yedek: {}, hata: 0, tamam: 0, keskinYok: false, yukT: 0, yavas: 0, atf: '', netNo: 0, netYokT: 0 };
 try {
-  if (sessionStorage.getItem('it_keskinYok') || (navigator.connection && navigator.connection.saveData)) HRT.keskinYok = true;
+  if (GUV || sessionStorage.getItem('it_keskinYok') || (navigator.connection && navigator.connection.saveData)) HRT.keskinYok = true; /* güvenli mod: sunucu kotası için çift çekim yok */
 } catch (_) {}
 let altKat = [],
   ilkKat = null;

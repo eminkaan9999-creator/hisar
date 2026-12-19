@@ -1,5 +1,5 @@
 // ===== Bilgi notu pencereleri: tek dinleyiciyle düğmeler, sekmeler, bant, paylaşım adımları, eşitleme kutusu, biçim ayarları =====
-const NOT = { sekme: 'intikal' };
+const NOT = { sekme: 'intikal', oto: 0 }; // oto: "Başka olay" sekmesini kullanıcı değil not penceresi seçti
 let nAdim = 1;
 // Paylaşım adımını gösterir: 1 = önce yazı, 2 = sonra aynı kişiye görsel (vurgulu düğme ve alt yazı değişir)
 function nAdimAyar(a) {
@@ -32,6 +32,10 @@ async function notYaziGonder() {
   } else toast('Kopyalandı');
   nAdimAyar(2);
   toast('Şimdi görseli gönderin');
+  // not uygulama içinden de konvoya gider (aynı metin bir kez; hesap ya da kurulum yoksa gitmez): 365
+  notKonvoyaGonder(t, 'i').then(d => {
+    if (d && nAdim === 2) yaz($('nAdim'), $('nAdim').textContent.trim() + ' ' + notGittiYazi(d));
+  });
 }
 // 2. adım: durum görselini paylaşır, sonra ilk adıma döner
 async function notGorselGonder() {
@@ -261,8 +265,10 @@ const AYAR_DUGME = {
 $('ovNot').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
-  if (b.dataset.sekme) notSekmeSec(b.dataset.sekme);
-  else if (NOT_DUGME[b.id]) NOT_DUGME[b.id](b, e);
+  if (b.dataset.sekme) {
+    NOT.oto = 0;
+    notSekmeSec(b.dataset.sekme);
+  } else if (NOT_DUGME[b.id]) NOT_DUGME[b.id](b, e);
 });
 $('ovAyar').addEventListener('click', e => {
   const b = e.target.closest('button');

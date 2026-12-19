@@ -506,7 +506,8 @@ function aracDetayCiz() {
     '</span><span class="satir-alt">' +
     ad +
     '</span></span></div>';
-  const tel = o.tel ? String(o.tel).replace(/[^0-9+]/g, '') : '';
+  const tel = o.tel ? String(o.tel).replace(/[^0-9+]/g, '') : '',
+    sonNot = kisiSonNot(o.c); // kişinin uygulamadan gönderdiği son bilgi notu (365)
   htmlYaz(
     ov.querySelector('.p-govde'),
     '<div class="yigin">' +
@@ -535,6 +536,17 @@ function aracDetayCiz() {
       (yas < 1 ? 'Şimdi' : esc(kdOnce(o.t))) +
       '</dd></div></dl>' +
       '<div class="liste">' +
+      (sonNot
+        ? '<button type="button" class="satir sikisik" data-is="sonNot"><span class="satir-ik">' +
+          ik('belge') +
+          '</span><span class="satir-govde"><span class="satir-ad kes-2">' +
+          esc(notBaslik(sonNot.txt)) +
+          '</span><span class="satir-alt">Gönderdiği bilgi notu · ' +
+          notGunSaat(sonNot.t).toLocaleLowerCase('tr') +
+          '</span></span>' +
+          ik('ileri', 'satir-ok') +
+          '</button>'
+        : '') +
       bilgi('kullanici', (o.ad || '–') + (o.gorev ? ' · ' + o.gorev : ''), 'Gönderen') +
       bilgi('kalkan', o.kom || '–', 'Araç komutanı') +
       (tel
@@ -565,13 +577,17 @@ function aracDetayCiz() {
         : '') +
       '</div></div>'
   );
-  const alt = o.c
-    ? '<button type="button" class="dugme" data-is="sor">' +
-      ik('soru') +
-      'Durum sor</button><button type="button" class="dugme ana" data-is="mesaj">' +
-      ik('mesaj') +
-      'Mesaj yaz</button>'
-    : '';
+  /* "Bilgi notu hazırla": kişinin/aracın yol özetinden (satırdaki yk) ya da son konumundan not (365); tam satır, altında "Durum sor" ve
+     "Mesaj yaz" */
+  const alt =
+    (o.yk || o.ll ? '<button type="button" class="dugme" data-is="not">' + ik('belge') + 'Bilgi notu hazırla</button>' : '') +
+    (o.c
+      ? '<button type="button" class="dugme" data-is="sor">' +
+        ik('soru') +
+        'Durum sor</button><button type="button" class="dugme ana" data-is="mesaj">' +
+        ik('mesaj') +
+        'Mesaj yaz</button>'
+      : '');
   if (ov._alt !== alt) {
     ov._alt = alt;
     pencereKur('ovAracD', { alt });
@@ -597,6 +613,8 @@ function aracDetayTik(e) {
     aracHaritadaGoster(o.ll);
   } else if (is === 'link') izlemeLinkiPaylas(o.c, o.plaka, o.varis);
   else if (is === 'sor') durumSor(o);
+  else if (is === 'not') kisiNotAc(o);
+  else if (is === 'sonNot') kisiSonNotAc(o);
   else if (is === 'mesaj') {
     pencereKapat('ovAracD');
     msjAc(o.c);

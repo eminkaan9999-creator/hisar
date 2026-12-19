@@ -33,7 +33,8 @@ async function canliGonder(ayril) {
     t: Date.now(),
     ayril: !!ayril,
     cid: cihazKimlik(),
-    bas: CK.basT
+    bas: CK.basT,
+    yk: ayril ? undefined : ykOzetGuvenli()
   });
 }
 /* Aynı hesabın başka bir cihazı son 2 dakikada canlı konum yazmış mı (R3-24). sonra: yalnız bu cihazdan SONRA başlamış
@@ -80,6 +81,7 @@ async function canliBasla(sessiz) {
         CK.sp = p.coords.speed > 0.7 ? p.coords.speed : 0;
         CK.acc = p.coords.accuracy;
         CK.t = Date.now();
+        yolKaydiEkle(CK.ll, p.timestamp || Date.now(), p.coords.accuracy, p.coords.speed);
         if (Date.now() - CK.son > 10000) canliGonder();
         canliSerit();
       },

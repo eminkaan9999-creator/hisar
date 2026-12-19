@@ -54,6 +54,13 @@
 .arac-detay-ust {
   gap: var(--b4);
 }
+/* Ayrıntının alt düğmeleri: "Bilgi notu" tam satır, altında "Durum sor" ve "Mesaj yaz" (üçü bir satırda dar ekranda sığmaz) */
+#ovAracD .p-alt {
+  flex-wrap: wrap;
+}
+#ovAracD .p-alt > [data-is='not'] {
+  flex-basis: 100%;
+}
 
 /* ── Haritadaki araç işareti: duran araçta tip simgesi, sınırı aşan hız ve toplu işaret rozetleri, yana açılma ── */
 .arac-isaret > i > .arac-tip-ik {

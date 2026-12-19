@@ -639,7 +639,12 @@ function notAc() {
   nAdimAyar(1);
   bantKapat();
   $('bNot').classList.remove('yeni');
-  if (yeni) notSekmeSec('intikal');
+  /* sekme: yeni intikal olayı → intikal notu; güzergâh yoksa ya da intikal yokken telefon hareket etmişse → "Başka olay" (yol kaydından
+     dolu, 365). Kendiliğinden seçilen "Başka olay" koşulu kalkınca intikal notuna dönülür; elle seçilen sekme korunur ve yenilenir */
+  const olayIlk = !yeni && notOlayIlk();
+  if (yeni || (!olayIlk && NOT.oto)) notSekmeSec('intikal');
+  else if (olayIlk || NOT.sekme === 'olay') notSekmeSec('olay');
+  NOT.oto = olayIlk ? 1 : NOT.sekme === 'olay' ? NOT.oto : 0;
   notYaz();
   pencereAc('ovNot');
   mCiz();

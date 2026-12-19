@@ -189,6 +189,7 @@ async function aracBasla() {
         AR.hd = p.coords.heading != null && !isNaN(p.coords.heading) && p.coords.speed > 0.7 ? Math.round(p.coords.heading) : null;
         AR.acc = p.coords.accuracy;
         AR.ft = Date.now();
+        yolKaydiEkle(AR.ll, p.timestamp || Date.now(), p.coords.accuracy, p.coords.speed);
         try {
           if (aracSapmaIzliyor()) sapmaKontrol(AR.ll, AR.sp, 'arac');
         } catch (_) {}
@@ -284,7 +285,8 @@ async function aracGonder(ayril) {
     hd: AR.hd == null ? null : AR.hd,
     t: Date.now(),
     dur0: AR.dur0 || 0,
-    ayril: !!ayril
+    ayril: !!ayril,
+    yk: ayril ? undefined : ykOzetGuvenli()
   });
   // araç kartı konumun gerçekten gittiğini (son 1 dakikada) gösterir; çekim yoksa "gönderilemiyor" der
   if (ok) AR.gitT = Date.now();

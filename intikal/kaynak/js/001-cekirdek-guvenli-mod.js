@@ -6,7 +6,7 @@
    (030 vkStilU/trIstek, 460 otoIndirG, sw.js trGetir). Menü → Ayarlar → Güvenli mod ile her telefonda ayrı açılıp kapatılır (560). */
 const GUV = !!window.GUV;
 /* güvenli modda menüde görünmeyen satırlar (dış servis olmadan çalışmazlar); 470 yerKapiAcik ve 560 menü düzeni okur */
-const GUV_KAPALI = ['bYt', 'bPoi', 'bRadarYenile'];
+const GUV_KAPALI = ['bPoi', 'bRadarYenile']; /* v237: yol tarifi (bYt) güvenli modda telefonda hesaplanır (515) */
 /* güvenli modda Türkiye haritasının kökü: parçalar, yazı tipleri ve simgeler bu uygulamanın kendi sitesinden (harita-tr/) gelir.
    Stil dosyaları (harita/*_g.json) sahte bir kök kullanır; MapLibre istekleri 030 trIstek ile buraya çevrilir. */
 const TR_TABAN = new URL('harita-tr/', location.href).href,

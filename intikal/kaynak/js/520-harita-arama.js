@@ -267,17 +267,19 @@ async function araYap(q, hemen) {
   } catch (_) {}
   ARA.ac = null;
   const yerel = araYerel(q);
-  /* güvenli mod (001): aranan yer dışarıya gönderilmez; yalnız güzergâhtaki noktalar ve konvoy araçları aranır */
-  if (GUV) {
-    araCiz({ q, yerel, durum: q ? 'guvenli' : 'bos' });
-    return;
-  }
   if (q.length < 2) {
     araCiz({ q, yerel, durum: q ? 'kisa' : 'bos' });
     return;
   }
-  if (navigator.onLine === false) {
-    araCiz({ q, yerel, durum: 'cevrimdisi' });
+  /* v237: güvenli modda ve internet yokken kendi dizinimizde aranır (515); aranan kelime hiçbir yere gönderilmez */
+  if (GUV || navigator.onLine === false) {
+    if (!YA.dizin) araCiz({ q, yerel, durum: 'yukleniyor' });
+    let L_ = null;
+    try {
+      L_ = await yaAra(q);
+    } catch (_) {}
+    if (no !== ARA.sira) return;
+    araCiz({ q, yerel, uzak: L_ || [], durum: L_ ? '' : navigator.onLine === false ? 'cevrimdisi' : 'hata' });
     return;
   }
   araCiz({ q, yerel, durum: 'yukleniyor' });
@@ -367,7 +369,7 @@ function araCiz(d) {
     }
     if (!h)
       h = GUV
-        ? araBos('ara', 'Nokta ya da araç arayın', 'Kontrol noktası ya da konvoy aracı adı yazın. Güvenli modda adres araması kapalıdır.')
+        ? araBos('ara', 'Yer arayın', 'İl, ilçe, köy, mahalle, mezra, tepe, akaryakıt, hastane, karakol… Arama telefonun içinde yapılır, hiçbir yere gönderilmez.')
         : araBos('ara', 'Yer arayın', 'Kontrol noktası, il, ilçe, köy, adres ya da işletme adı yazın.');
   } else {
     const hepsi = d.yerel.concat(d.uzak || []);

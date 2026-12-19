@@ -38,7 +38,7 @@ tanımlanmış olmalı), üst düzey `function` bildirimleri satır içi `onclic
 Yayınlanan site deponun bütün dosyalarıdır (yalnız `intikal/` değil). GitHub Pages'te site en çok 1 GB olabilir, aylık
 trafik ≈100 GB'tır; aşılırsa GitHub siteyi sunmayabilir: yeni telefonlar uygulamayı açamaz, güncelleme gelmez. 2026-12-19'da
 arazi verisi (`harita-tr/dem`, ≈69 MB) eklenince site ≈952 MB oldu, bunun ≈823 MB'ı `harita-tr/`: 950 MB çizgisinin
-üstündedir. **Yeni veri eklenmez;** ilk iş büyük veriyi küçültmek ya da başka yere taşımaktır. Harita, arazi ya da başka
+üstündedir. 2026-12-19 v238 ile çevrimdışı arama dizini (`harita-tr/ara/dizin.json.gz`, ≈3,4 MB), yol ağı (`harita-tr/yol/ag.bin.gz`, ≈18,7 MB; telefonda gzip açılır) ve yazı okuma (`lib/ocr`, ≈12,5 MB) eklendi: site ≈990 MB. **Yeni veri eklenmez;** ilk iş büyük veriyi küçültmek ya da başka yere taşımaktır. Harita, arazi ya da başka
 büyük veri eklemeden önce ve sonra `node sinama/yayin-oncesi.mjs --boyut` çalıştırın. Denetim siteyi yayındaki `main` ile
 (önce `git fetch`) karşılaştırır: 950 MB'yi aşan sitede siteyi büyüten sürüm geçmez; büyütmeyen sürüm (yalnız kod) geçer,
 sonda uyarı yazılır. Güvenli modda her telefon kurulumdan sonra kendiliğinden ≈240 MB (bütün Türkiye 12. kademeye kadar)
@@ -60,7 +60,7 @@ eklemeden önce bunlardan birine sığıp sığmadığına bakın; üst düzeye 
 - Servis çalışanı önbellek adı `hisar-app-v1`; sayfa `…/intikal/index.html` anahtarıyla saklanır. `sw.js` içeriği
   bayt olarak değişmedikçe telefonlar yeni servis çalışanını kurmaz; son satırdaki sürüm bunun içindir.
 - `localStorage` anahtarları (`it_*`) ve içerik biçimleri: yeni sürüm eskisinin kaydını okuyabilmelidir.
-- Sunucu (Supabase edge işlevleri: konum, hava, havatr, kur, asistan, izci, hesap, osm, bildir; havatr = güvenli mod için Türkiye geneli
+- Sunucu (Supabase edge işlevleri: uydu (v238; güvenli modda uydu karosu aracısı, GET k=i|t|p&z&x&y, Esri'ye yalnız karo numarası gider; kaynağı Supabase'de), konum, hava, havatr, kur, asistan, izci, hesap, osm, bildir; havatr = güvenli mod için Türkiye geneli
   hava tablosu, GET, istek konum taşımaz, tablo `hava_tablo` 90 dk'da bir yenilenir; kaynağı depoda değil, Supabase'de) istek/yanıt biçimleri:
   sahada aynı anda eski ve yeni sürüm çalışır.
 - Adres biçimleri: `#k=…` (kurulum), `#a=…` (izleme), `?v=…`.

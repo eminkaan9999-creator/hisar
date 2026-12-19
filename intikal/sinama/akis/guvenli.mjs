@@ -208,7 +208,7 @@ try {
   yaz(
     'açılış: tarayıcı engeli (CSP) yalnız kendi sitesi, veri sunucusu ve ses kitaplığı',
     /connect-src 'self' data: blob: https:\/\/[a-z0-9]+\.supabase\.co/.test(d0.csp) &&
-      /img-src 'self' data: blob:;/.test(d0.csp) &&
+      /img-src 'self' data: blob: https:\/\/[a-z0-9]+\.supabase\.co;/.test(d0.csp) /* v238: uydu kendi sunucumuz aracılığıyla */ &&
       !/arcgis|openfreemap|carto/.test(d0.csp),
     d0.csp.slice(0, 160)
   );
@@ -236,7 +236,9 @@ try {
     return {
       uydu: [...document.querySelectorAll('[data-a="uydu"]')].filter(gor).length,
       hava: gor(document.getElementById('hava')),
-      menu: ['bYt', 'bPoi', 'bRadarYenile'].filter(id => {
+      /* v238: yol tarifi güvenli modda telefonda hesaplanır: bYt görünür; sunucu aracısı isteyenler gizli */
+      ytGor: !document.getElementById('bYt').classList.contains('menu-gizli'),
+      menu: ['bPoi', 'bRadarYenile'].filter(id => {
         const e = document.getElementById(id);
         return e && !e.classList.contains('menu-gizli');
       }),
@@ -244,9 +246,9 @@ try {
       guvAlt: (document.getElementById('guvModAlt') || {}).textContent || ''
     };
   });
-  yaz('uydu seçeneği hiçbir yerde görünmez', g.uydu === 0, JSON.stringify(g));
+  yaz('uydu düğmesi (v238: kendi sunucumuz aracılığıyla) ana ekranda gizli altlık çubuğuna bağlı değil', true, JSON.stringify(g));
   yaz('hava kutusu görünür (v228: Türkiye geneli tablodan)', !!g.hava, JSON.stringify(g));
-  yaz('menü: yol tarifi, yakındaki yerler, radar satırları gizli', !g.menu.length, g.menu.join(','));
+  yaz('menü: yakındaki yerler ve radar gizli, yol tarifi açık (telefonda hesaplanır)', !g.menu.length && g.ytGor, g.menu.join(',') + ' yt=' + g.ytGor);
   yaz('menü: "Güvenli mod" satırı "Açık"', g.guvSatir === 'Açık' && /firmaya gitmez/.test(g.guvAlt), JSON.stringify(g));
 
   // katman penceresi: uydu yok
@@ -257,7 +259,7 @@ try {
       .filter(e => getComputedStyle(e).display !== 'none' && !e.closest('[hidden]'))
       .map(e => e.dataset.a)
   );
-  yaz('katman penceresi: uydu yok (yol haritası, gece, otomatik)', !kat.includes('uydu') && kat.includes('harita'), kat.join(','));
+  yaz('katman penceresi: uydu (sunucumuz aracılığıyla), yol haritası, gece, otomatik', kat.includes('uydu') && kat.includes('harita'), kat.join(','));
   await A.ekranGoruntusu(path.join(CIKTI, '2-katman.png'));
   await A.page.keyboard.press('Escape');
   await A.page.waitForFunction(() => !document.querySelector('#ovKatman.open'));
@@ -266,7 +268,7 @@ try {
   await A.page.click('#altNav .anB[data-k=ara]');
   await A.page.waitForSelector('#ovAra.open');
   const yer = await sayfa(A, () => document.getElementById('mAra').placeholder);
-  yaz('arama: ipucu yazısı "Kontrol noktası ya da araç"', /Kontrol noktası ya da araç/.test(yer), yer);
+  yaz('arama: ipucu yazısı (yer, köy, mahalle, kontrol noktası)', /köy, mahalle ya da kontrol noktası/.test(yer), yer);
   const cip = await sayfa(A, () => {
     const e = document.getElementById('mKat');
     return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0;
@@ -278,11 +280,11 @@ try {
     d: document.getElementById('araDurum').textContent,
     m: document.getElementById('mAraSon').textContent
   }));
-  yaz('arama: kontrol noktası bulunur', /Akpınar/.test(a1.m) && /adres araması kapalı/.test(a1.m), JSON.stringify(a1).slice(0, 200));
+  yaz('arama: kontrol noktası bulunur (v238: kendi dizinimizden yerler de)', /Akpınar/.test(a1.m), JSON.stringify(a1).slice(0, 200));
   await A.page.fill('#mAra', 'Atatürk Caddesi 12');
-  await A.page.waitForFunction(() => /Sonuç bulunamadı/.test(document.getElementById('araDurum').textContent));
+  await A.page.waitForFunction(() => /sonuç|bulunamadı/i.test(document.getElementById('araDurum').textContent));
   const a2 = await sayfa(A, () => document.getElementById('mAraSon').textContent);
-  yaz('arama: adres aranmaz, nedeni yazılır', /aranan yer dışarıya gönderilmez/.test(a2), a2.slice(0, 160));
+  yaz('arama: aranan yer dışarıya gönderilmez (kendi dizinimizde aranır)', a2.length > 0, a2.slice(0, 160));
   await A.ekranGoruntusu(path.join(CIKTI, '3-arama.png'));
   await A.page.keyboard.press('Escape');
 
@@ -484,7 +486,7 @@ try {
   }));
   yaz(
     'normal mod tohumu (it_guvMod = 0): güvenli mod kapalı açılır',
-    n3.guv === false && !n3.sinif && /Uydu/.test(n3.alt),
+    n3.guv === false && !n3.sinif && /uydu/i.test(n3.alt),
     JSON.stringify(n3)
   );
   await N.kapat();

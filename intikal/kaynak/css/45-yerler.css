@@ -117,3 +117,11 @@
 .olc-ek{margin:0 0 var(--b2);font:600 .8rem/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--yazi-2)}
 #hrtArac{margin-top:var(--b4,16px)}
 #hrtArac .dipnot{padding:var(--b2) var(--b1,4px) 0}
+/* v237: fotoğraftan güzergah */
+.fr-durum{display:flex;align-items:center;gap:var(--b3);padding:var(--b5,24px) var(--b2);color:var(--yazi-2)}
+.fr-durum .dondur{width:22px;height:22px;border-radius:50%;border:3px solid var(--cizgi-2);border-top-color:var(--vurgu,#2fbfa5);animation:don .9s linear infinite;flex:none}
+.fr-satir{align-items:flex-start}
+.fr-satir input{width:22px;height:22px;margin:2px var(--b3) 0 var(--b1,4px);accent-color:var(--vurgu,#2fbfa5);flex:none}
+.fr-satir.bulunamadi{opacity:.6}
+.fr-ham pre{white-space:pre-wrap;font-size:.75rem;max-height:30vh;overflow:auto}
+.yt-yan{flex-wrap:wrap}

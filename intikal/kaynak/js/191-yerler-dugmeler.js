@@ -9,7 +9,7 @@ $('fBildir').onclick = bildirAc;
 $('mAra').addEventListener('input', araGirdi);
 $('mAra').addEventListener('keydown', araTus);
 // güvenli modda (001) adres araması kapalıdır: yalnız kontrol noktaları ve konvoy araçları aranır
-if (GUV) $('mAra').placeholder = 'Kontrol noktası ya da araç';
+if (GUV) $('mAra').placeholder = 'Yer, köy, mahalle ya da kontrol noktası';
 $('araTemizle').onclick = araTemizle;
 $('mAraSon').addEventListener('click', araTikla);
 $('ovAra').addEventListener('pencere:acildi', araAcildi);
@@ -36,6 +36,7 @@ $('ytKapat').onclick = ytKapat;
 $('ytKapat2').onclick = ytKapat;
 $('ytSw').onclick = ytDegistir;
 $('ytEkle').onclick = ytEkleSec;
+$('ytFoto').onclick = frBasla;
 $('ytNok').addEventListener('click', ytUstTikla);
 $('ytOzet').addEventListener('click', ytOzetTikla);
 $('ytOzet').addEventListener('toggle', ytAdimCiz, true);

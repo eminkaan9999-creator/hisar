@@ -1,0 +1,31 @@
+name: ocr (fotoğraftan rota için telefonda yazı okuma: tesseract.js + Türkçe dil verisi → intikal/lib/ocr)
+on:
+  push:
+    branches: [ocr-yap]
+permissions:
+  contents: write
+jobs:
+  yap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Dosyaları indir
+        run: |
+          set -e
+          mkdir -p ocr
+          cd ocr
+          npm pack tesseract.js@5.1.1 tesseract.js-core@5.1.1 >/dev/null
+          tar xzf tesseract.js-5.1.1.tgz && cp package/dist/tesseract.min.js package/dist/worker.min.js . && cp package/LICENSE LISANS-tesseract.js.txt && rm -rf package
+          tar xzf tesseract.js-core-5.1.1.tgz && cp package/tesseract-core-simd-lstm.wasm.js package/tesseract-core-lstm.wasm.js . && cp package/LICENSE LISANS-tesseract-core.txt && rm -rf package
+          rm -f *.tgz
+          curl -sSfL -o tur.traineddata https://github.com/tesseract-ocr/tessdata_fast/raw/main/tur.traineddata
+          curl -sSfL -o LISANS-tessdata.txt https://github.com/tesseract-ocr/tessdata_fast/raw/main/LICENSE
+          ls -la
+      - name: main'e yaz
+        run: |
+          for i in 1 2 3 4 5; do git clone -q --depth 1 --branch main "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ana && break; rm -rf ana; sleep 30; done
+          rm -rf ana/intikal/lib/ocr && cp -r ocr ana/intikal/lib/ocr
+          cd ana && git add -A intikal/lib/ocr
+          git -c user.name=hisar-harita -c user.email=actions@github.com commit -qm "Fotoğraftan rota: telefonda yazı okuma (tesseract.js 5.1.1, Apache-2.0; tessdata_fast Türkçe) intikal/lib/ocr"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 15; done
+          git log --oneline -1

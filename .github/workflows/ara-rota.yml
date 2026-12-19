@@ -13,7 +13,7 @@ jobs:
         with: { ref: ara-rota-yap }
       - run: pip install osmium
       - name: OSM indir
-        run: for i in 1 2 3 4 5; do curl -sSfL -o turkey.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf && break; sleep 60; done; ls -la turkey.osm.pbf
+        run: for i in $(seq 1 12); do curl -sSfL -o turkey.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf && break; curl -sSfL -o turkey.osm.pbf https://download.openstreetmap.fr/extracts/europe/turkey-latest.osm.pbf && break; curl -sSfL -o turkey.osm.pbf https://download.openstreetmap.fr/extracts/asia/turkey-latest.osm.pbf && break; sleep 90; done; ls -la turkey.osm.pbf
       - name: Dizin ve yol ağı
         run: python3 cikar.py turkey.osm.pbf cikti && ls -la cikti cikti/* | head -40 && du -sh cikti
       - name: main'e yaz

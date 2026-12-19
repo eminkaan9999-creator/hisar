@@ -315,7 +315,7 @@ function hxGuncelle() {
               '</span><span class="satir-govde"><span class="satir-ad kes">' +
               esc(o.plaka || 'Araç') +
               '</span><span class="satir-alt">' +
-              esc([r.sir, o.ben ? 'şimdi' : kdOnce(o.t)].filter(Boolean).join(' · ')) +
+              esc([r.sir, o.ben ? 'şimdi' : o._ia ? 'arka plan, saat ' + hm(o.t) : kdOnce(o.t)].filter(Boolean).join(' · ')) +
               '</span></span><span class="satir-yan"><span class="sayi">' +
               hz +
               ' km/sa</span><span class="etiket' +

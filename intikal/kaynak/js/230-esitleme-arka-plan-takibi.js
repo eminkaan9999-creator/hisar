@@ -1,4 +1,10 @@
 // ===== Arka plan takibi (Traccar Client uygulaması ile) =====
+/* İki kimlik vardır (sunucu, izci: kimliğin sha256'sı okuma anahtarıdır):
+   · kurulumun kimliği 'hisar-' + jeton[0..24]: intikali yürüten telefon içindir; kurulumdaki her telefon bunu bilir ve okur.
+     Sunucu yalnız bu kimliği kanala bağlar (havada tehlike olunca bildirim, izciBagla).
+   · kişinin kimliği 'hisar-' + jeton[0..24] + '-' + hesap kodu: canlı konum paylaşan kişi ve araç telefonu kendi kimliğiyle
+     yazar. Okuma anahtarı (ia) kişinin konum satırında (v<kod>) ve intikal yayınında gider; komutanlar oradan okur.
+   Sınama kurulumunda (DENEME) iki kimliğin de sonuna '-dn' eklenir. */
 const IZCI_URL = SB + '/functions/v1/izci';
 // Bu kurulumun arka plan izleyici kimliği ve okuma anahtarı
 async function izciKimlik() {
@@ -7,7 +13,82 @@ async function izciKimlik() {
   const id = 'hisar-' + k.jeton.slice(0, 24) + (typeof DENEME !== 'undefined' && DENEME ? '-dn' : '');
   return { id, anahtar: hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))) };
 }
-const IZ = { son: 0, t: 0, zt: 0 };
+// kisi: bu telefondaki hesabın kimliği; etkin: konum paylaşımı sürüyor mu (öneri için); kurT: "Kur"a basıldığı an
+const IZ = { son: 0, t: 0, zt: 0, kisi: null, etkin: false, kurT: 0 };
+// Bu telefondaki hesabın kendi arka plan kimliği ve okuma anahtarı (hesap yoksa null)
+async function izciKisiKimlik() {
+  const h = kimBilgi();
+  if (!h || !h.hesap || !h.c) return null;
+  const k = await pushKimlik();
+  if (!k) return null;
+  const id = 'hisar-' + k.jeton.slice(0, 24) + '-' + h.c + (typeof DENEME !== 'undefined' && DENEME ? '-dn' : '');
+  if (!IZ.kisi || IZ.kisi.id !== id)
+    IZ.kisi = { id, c: h.c, j: k.jeton, anahtar: hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))) };
+  return IZ.kisi;
+}
+// Konum satırına (v<kod>) giden okuma anahtarı; hesap yoksa undefined (alan yazılmaz)
+async function izciKisiAnahtar() {
+  try {
+    const z = await izciKisiKimlik();
+    return z ? z.anahtar : undefined;
+  } catch (_) {
+    return undefined;
+  }
+}
+// Yayın yükü (080 durumYuku, eşzamanlı) için: anahtar hesaplanmışsa döner, değilse hesaplatılır ve bu sefer alan yazılmaz
+function izciKisiA() {
+  try {
+    const h = kimBilgi(),
+      z = IZ.kisi;
+    if (z && h && h.hesap && z.c === h.c && CFG && CFG.c && CS.pk && CS.pkK === CFG.c.k && CS.pk.jeton === z.j) return z.anahtar;
+    izciKisiKimlik().catch(() => {});
+  } catch (_) {}
+  return undefined;
+}
+// Okuma anahtarının biçimi (sha256, 64 onaltılık): başka telefonun yazdığı alan denetlenmeden istek adresine girmez
+const izAnahtarMi = a => typeof a === 'string' && /^[0-9a-f]{64}$/.test(a);
+/* Anahtar başına son okuma ve son arka plan konumu: K[anahtar] = {okT, t, lat, lon, sp, acc, bos, hata, yuk}. Takip, izleyen
+   telefon, komutan listesi, pencere ve öneri aynı kaydı kullanır. yuk: komutan listesinin süren okuma sayısı; H: listenin son
+   okunan satırları (yeni arka plan konumu gelince liste bunlardan yeniden kurulur) */
+const IA = { K: Object.create(null), yuk: 0, H: null };
+// Bir anahtarın arka plan konumunu okur (son: bu andan sonraki iz noktaları da gelir); yanıt ya da okunamadıysa null
+async function izciGetir(anahtar, son) {
+  if (!izAnahtarMi(anahtar)) return null;
+  const K = IA.K[anahtar] || (IA.K[anahtar] = { okT: 0, t: 0 });
+  K.okT = Date.now();
+  K.yuk = 1;
+  const ac = new AbortController(),
+    to = setTimeout(() => ac.abort(), 10000);
+  try {
+    const r = await fetch(IZCI_URL + '?oku=' + anahtar + '&son=' + Math.round(son || Date.now()), {
+      cache: 'no-store',
+      signal: ac.signal
+    });
+    if (!r.ok) throw new Error('izci ' + r.status);
+    const j = await r.json();
+    K.hata = 0;
+    const t = j && j.lat != null ? new Date(j.t).getTime() : 0,
+      lat = j ? +j.lat : NaN,
+      lon = j ? +j.lon : NaN;
+    if (t > 0 && isFinite(lat) && isFinite(lon)) {
+      if (t >= K.t) Object.assign(K, { t, lat, lon, sp: +j.hiz > 0 ? +j.hiz : 0, acc: +j.dogruluk > 0 ? +j.dogruluk : null });
+      K.bos = 0;
+      if (IZ.kisi && anahtar === IZ.kisi.anahtar) izciGeldi(anahtar);
+    } else if (!K.t) K.bos = 1;
+    return j;
+  } catch (_) {
+    K.hata = 1;
+    return null;
+  } finally {
+    clearTimeout(to);
+    K.yuk = 0;
+  }
+}
+// Ek anahtar (takipte kişinin kendi, izlerken yayındaki) okunsun mu: hiç konumu olmayan anahtar en çok 3 dakikada bir okunur
+function izciSira(a) {
+  const K = IA.K[a];
+  return !K || (!K.yuk && (!K.bos || Date.now() - K.okT > 3 * 60000));
+}
 // Sunucunun arka plan konumunda ölçtüğü havayı (daha yeniyse) hava kartına alır
 function havaSunucu(hv) {
   try {
@@ -63,21 +144,31 @@ async function izciBagla() {
   }
 }
 /* Arka plan konumunu okur: iz birleştirilir; takip telefonunun kendi konumu bayatsa konum takibe verilir, izleyen telefonda
-   canlı yayın gelmiyorsa konvoyun yeri buradan güncellenir */
+   canlı yayın gelmiyorsa konvoyun yeri buradan güncellenir. Kurulumun kimliği her zaman okunur; takip telefonunda hesabın kendi
+   kimliği, izleyen telefonda yayındaki kişisel anahtar (ia) da okunur ve ikisinden yeni olan konum kullanılır. */
 async function izciOku() {
-  const ac = new AbortController(),
-    to = setTimeout(() => ac.abort(), 10000);
   try {
     const z = await izciKimlik();
     if (!z) return;
-    const r = await fetch(IZCI_URL + '?oku=' + z.anahtar + '&son=' + (IZ.son || Date.now() - 6 * 3600e3), {
-      cache: 'no-store',
-      signal: ac.signal
+    const ek = watchId != null ? await izciKisiAnahtar() : CS.izle ? CS.uzakIa : '',
+      A = [z.anahtar];
+    if (izAnahtarMi(ek) && ek !== z.anahtar && izciSira(ek)) A.push(ek);
+    const son = IZ.son || Date.now() - 6 * 3600e3,
+      J = await Promise.all(A.map(a => izciGetir(a, son)));
+    if (J[0] && J[0].lat != null) izciBagla();
+    let j = null,
+      tj = 0;
+    J.forEach(x => {
+      if (!x) return;
+      if (x.hava) havaSunucu(x.hava);
+      const tx = x.lat != null ? new Date(x.t).getTime() : 0;
+      if (tx > tj) {
+        tj = tx;
+        j = x;
+      }
     });
-    if (!r.ok) return;
-    const j = await r.json();
-    if (j.lat != null) izciBagla();
-    if (j.hava) havaSunucu(j.hava);
+    izciDurYaz();
+    if (!j) return;
     if (Array.isArray(j.iz) && j.iz.length) {
       // saati ileride (Traccar telefonunun saati yanlış) nokta alınmaz: IZ.son ileri kayıp sonraki noktaları dışarıda bırakmasın
       const yeni = j.iz.filter(p => p[2] > IZ.son && p[2] <= Date.now() + 60000);
@@ -87,10 +178,8 @@ async function izciOku() {
       }
     }
     if (j.lat == null) return;
-    const t = new Date(j.t).getTime();
+    const t = tj;
     IZ.t = t;
-    if ($('izciDur'))
-      yaz($('izciDur'), 'Arka plan konumu: saat ' + hm(t) + ' (' + Math.max(0, Math.round((Date.now() - t) / 60000)) + ' dk önce)');
     const izHiz = hizSeyrek(IZH, [j.lat, j.lon], t, j.dogruluk, j.hiz); /* izleyicinin bildirdiği hız, ancak konum da yol aldıysa geçerli */
     const kendiGeride = !lastFixT || t - lastFixT > 30000;
     if (!kendiGeride) return;
@@ -114,10 +203,7 @@ async function izciOku() {
       const el = $('kmtSon');
       if (el) yaz(el, 'Son konum (arka plan): saat ' + hm(t) + ' (' + Math.max(0, Math.round((Date.now() - t) / 60000)) + ' dk önce)');
     }
-  } catch (e) {
-  } finally {
-    clearTimeout(to);
-  }
+  } catch (e) {}
 }
 /* Okuma aralığı (R3-09): takip telefonunda kendi konumu tazeyken 5 dk, bayatsa 15 sn; izleyen telefonda canlı yayın geliyorsa
    5 dk, gelmiyorsa arka plan konumu son 10 dakikada geldiyse 15 sn, gelmediyse 60 sn */
@@ -141,30 +227,384 @@ setInterval(() => {
   if (!document.hidden && watchId != null) sbKonumOku();
 }, 20000);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible') {
+    izciGizlendi();
+    return;
+  }
   izciZamanla(800);
   if (watchId != null || CS.izle) setTimeout(() => havaGetir(Date.now() - havaT > 2 * 60000), 3000);
+  izciKurBak();
+  izciBoslukDoldur();
 });
+// Traccar'ı verilen kimlikle kendiliğinden ayarlayan bağlantı
+const izciBaglanti = id =>
+  'org.traccar.client://config?url=' +
+  encodeURIComponent(IZCI_URL) +
+  '&id=' +
+  encodeURIComponent(id) +
+  '&interval=10&distance=50&accuracy=high&buffer=true';
+/* Pencerede gösterilen kimlik: hesabın kendi kimliği (hesap yoksa kurulumunki). İntikali yürüten telefonda kurulumun kimliğiyle
+   kurulmuş Traccar konum gönderiyorsa (son 24 saatte; kişisel kimliğe hiç gelmemiş) o gösterilir: çalışan kurulum bozulmasın */
+async function izciPencereKimlik() {
+  const z = await izciKimlik();
+  if (!z) return null;
+  const k = await izciKisiKimlik();
+  if (!k) return z;
+  const E = IA.K[z.anahtar];
+  if (watchId != null && !izciGeldiMi(k.anahtar) && E && E.t && Date.now() - E.t < 24 * 3600e3) return z;
+  return k;
+}
 // "Arka plan takibi" penceresini açar: kimlik, sunucu adresi ve Traccar'ı kendiliğinden ayarlayan bağlantı yazılır
 async function izciAc() {
-  const z = await izciKimlik();
-  if (!z) {
+  const g = await izciPencereKimlik();
+  if (!g) {
     toast('Bu kurulumda arka plan takibi yok; kurulum linkiyle kurulum yapın');
     return;
   }
-  yaz($('izId'), z.id);
+  const kisisel = !!(IZ.kisi && g.anahtar === IZ.kisi.anahtar);
+  IZ.pen = g.anahtar;
+  yaz($('izId'), g.id);
   yaz($('izUrl'), IZCI_URL);
-  $('izOto').href =
-    'org.traccar.client://config?url=' +
-    encodeURIComponent(IZCI_URL) +
-    '&id=' +
-    encodeURIComponent(z.id) +
-    '&interval=10&distance=50&accuracy=high&buffer=true';
+  $('izOto').href = izciBaglanti(g.id);
   gizle($('izMagIos'), !KUR_IOS);
   gizle($('izMagAnd'), KUR_IOS);
+  // sunucu tehlikeli hava bildirimini yalnız kurulumun kimliği için gönderir
+  gizle($('izHava'), kisisel);
+  izciDurYaz();
   pencereAc('ovIzci');
-  izciOku();
+  izciGetir(g.anahtar, Date.now()).then(izciDurYaz);
+  if (watchId != null || CS.izle) izciOku();
 }
+// Penceredeki durum satırı: gösterilen kimliğe gelen son arka plan konumu
+function izciDurYaz() {
+  const el = $('izciDur'),
+    K = IZ.pen && IA.K[IZ.pen];
+  if (!el) return;
+  yaz(
+    el,
+    K && K.t
+      ? 'Arka plan konumu: saat ' + hm(K.t) + ' (' + Math.max(0, Math.round((Date.now() - K.t) / 60000)) + ' dk önce)'
+      : 'Arka plan konumu henüz gelmedi.'
+  );
+}
+// "Traccar'ı otomatik ayarla" Traccar'ı açamazsa (yüklü değil) mağaza sayfası açılır
+$('izOto').addEventListener('click', () => {
+  IZ.kurT = Date.now();
+  izciMagazaYedek();
+});
+
+/* ---- Kurulum önerisi: konum paylaşımı (canlı konum, araç ya da intikal takibi) başlayınca, hesabın kimliğine hiç arka plan
+   konumu gelmemişse panelin üstünde (#anaYuvaPanel; haritayı örtmez) kart çıkar; taşıt yoldayken çıkmaz, yola çıkınca kalkar.
+   "Kur" Traccar'ı bu kimlikle ayarlar, "Sonra" 3 gün sonra yeniden sorar. Kimliğe ilk konum gelince öneri bir daha çıkmaz,
+   menüde "Açık" yazar. Kalıcı kayıt it_izci: {g: {anahtar: ilk konumun görüldüğü an}, s: "Sonra" denince yeniden sorulacağı
+   an, y: yol kaydına en son verilen arka plan noktasının anı} ---- */
+function izciKayit() {
+  const o = store.get('it_izci');
+  return o && typeof o === 'object' ? o : {};
+}
+function izciGeldiMi(a) {
+  const g = izciKayit().g;
+  return !!(a && g && typeof g === 'object' && g[a]);
+}
+// Hesabın kimliğine arka plan konumu geldi (izciGetir): kaydedilir, öneri kalkar, menü durumu "Açık" olur
+function izciGeldi(a) {
+  if (izciGeldiMi(a)) return;
+  const o = izciKayit(),
+    g = (o.g = o.g && typeof o.g === 'object' ? o.g : {});
+  g[a] = Date.now();
+  Object.keys(g)
+    .sort((x, y) => g[y] - g[x])
+    .slice(5)
+    .forEach(x => delete g[x]);
+  store.set('it_izci', o);
+  const oneriVardi = !!$('izTeklif');
+  izciTeklifKapat();
+  izciMenu();
+  if (oneriVardi || IZ.kurT) toast('Arka plan konumu açık: telefon kilitliyken de konumunuz gidiyor');
+}
+// Menüdeki "Arka plan takibi" satırının durumu
+function izciMenu() {
+  const z = IZ.kisi;
+  menuDurum('bIzci', z && izciGeldiMi(z.anahtar) ? true : null);
+}
+// Bu telefon konum paylaşıyor mu (intikal takibi, canlı konum ya da araç)
+function izciEtkin() {
+  try {
+    return watchId != null || CK.w != null || AR.w != null;
+  } catch (_) {
+    return false;
+  }
+}
+// Telefon taşıtla yol alıyor mu (paylaşılan konumun hızı yaklaşık 16 km/sa üstü)
+function izciYolda() {
+  try {
+    return (watchId != null && speed > 4.5) || (CK.w != null && CK.sp > 4.5) || (AR.w != null && AR.sp > 4.5);
+  } catch (_) {
+    return false;
+  }
+}
+/* Paylaşım başlayınca öneri bir kez denetlenir; paylaşım bitince öneri kalkar. Yola çıkınca da kalkar (sürücünün dikkatini
+   dağıtmasın, paneldeki yol bilgisinin yerini almasın) ve o paylaşımda yeniden çıkmaz */
+setInterval(() => {
+  const e = izciEtkin();
+  if (e && !IZ.etkin) izciTeklifBak();
+  else if (!e && IZ.etkin) izciTeklifKapat();
+  else if (e && izciYolda()) izciTeklifKapat();
+  IZ.etkin = e;
+}, 3000);
+// Öneri gerekli mi: hesap var, kimliğe hiç konum gelmemiş (sunucuya bir kez sorulur), "Sonra" süresi dolmuş
+async function izciTeklifBak() {
+  if (IZ.bakiyor) return;
+  IZ.bakiyor = 1;
+  try {
+    const z = await izciKisiKimlik();
+    if (!z || izciGeldiMi(z.anahtar) || Date.now() < (+izciKayit().s || 0)) return;
+    await izciGetir(z.anahtar, Date.now());
+    const K = IA.K[z.anahtar];
+    // konum geldiyse izciGetir kaydetti; okunamadıysa öneri yok (sonraki paylaşımda yeniden sorulur)
+    if (izciGeldiMi(z.anahtar) || !K || K.hata) return;
+    // intikali yürüten telefonda kurulumun kimliğiyle kurulmuş Traccar konum gönderiyorsa (son 24 saatte) öneri yok
+    if (watchId != null) {
+      const e = await izciKimlik();
+      if (e && !(IA.K[e.anahtar] && IA.K[e.anahtar].t)) await izciGetir(e.anahtar, Date.now());
+      const E = e && IA.K[e.anahtar];
+      if (E && E.t && Date.now() - E.t < 24 * 3600e3) return;
+    }
+    if (izciEtkin() && !izciYolda()) izciTeklifGoster();
+  } catch (_) {
+  } finally {
+    IZ.bakiyor = 0;
+  }
+}
+// Öneri kartı (bir kez kurulur); "Kur"dan sonra alt satır Traccar'da yapılacak tek işi söyler
+function izciTeklifGoster() {
+  const z = IZ.kisi;
+  if (!z) return;
+  let el = $('izTeklif');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'izTeklif';
+    el.className = 'bildiri bilgi izle-teklif';
+    el.setAttribute('role', 'status');
+    el.innerHTML =
+      ik('konum') +
+      '<div><b>Telefon kilitliyken de konumunuz gitsin</b><span class="izle-teklif-alt"></span><div class="izle-teklif-eylem">' +
+      '<a class="dugme kucuk ana" data-is="kur" href="#">Kur</a>' +
+      '<button type="button" class="dugme kucuk sessiz" data-is="sonra">Sonra</button></div></div>';
+    el.addEventListener('click', izciTeklifTik);
+    ($('anaYuvaPanel') || $('anaYuvaUst') || document.body).append(el);
+  }
+  el.querySelector('[data-is="kur"]').href = izciBaglanti(z.id);
+  yaz(el.querySelector('.izle-teklif-alt'), IZ.kurT ? "Traccar'da sürekli izlemeyi açın" : 'Ücretsiz Traccar uygulamasıyla, bir kez');
+}
+function izciTeklifKapat() {
+  const el = $('izTeklif');
+  if (el) el.remove();
+}
+// Öneri kartındaki dokunuşlar: "Kur" bağlantısı (href) Traccar'ı kendisi açar
+function izciTeklifTik(e) {
+  const b = e.target.closest('[data-is]');
+  if (!b) return;
+  if (b.dataset.is === 'sonra') {
+    const o = izciKayit();
+    o.s = Date.now() + 3 * 24 * 3600e3;
+    store.set('it_izci', o);
+    izciTeklifKapat();
+    return;
+  }
+  IZ.kurT = Date.now();
+  izciTeklifGoster();
+  izciMagazaYedek();
+}
+// Traccar'ı açan bağlantıdan 2 sn sonra sayfa hâlâ öndeyse Traccar yüklü değildir: telefonun mağazasında Traccar açılır
+function izciMagazaYedek() {
+  let gitti = false;
+  const git = () => (gitti = true),
+    O = [
+      [window, 'blur'],
+      [window, 'pagehide'],
+      [document, 'visibilitychange']
+    ];
+  O.forEach(([h, ad]) => h.addEventListener(ad, git));
+  setTimeout(() => {
+    O.forEach(([h, ad]) => h.removeEventListener(ad, git));
+    if (gitti || document.hidden) return;
+    const a = $(KUR_IOS ? 'izMagIos' : 'izMagAnd'),
+      url = a && a.href;
+    if (!url) return;
+    const w = window.open(url, '_blank');
+    if (!w) location.href = url;
+    else
+      try {
+        w.opener = null;
+      } catch (_) {}
+  }, 2000);
+}
+// "Kur"dan sonra (yarım saat içinde) uygulamaya dönünce ve uygulama açıkken yarım dakikada bir: konum geldi mi
+function izciKurBak() {
+  const z = IZ.kisi;
+  if (!z || !IZ.kurT || Date.now() - IZ.kurT > 30 * 60000 || document.hidden || izciGeldiMi(z.anahtar)) return;
+  const K = IA.K[z.anahtar];
+  if (!K || !K.yuk) izciGetir(z.anahtar, Date.now());
+}
+setInterval(izciKurBak, 30000);
+
+/* ---- Komutan ekranı (480 araclarOku): satırı 60 sn'den eski kişi ve araçların arka plan konumu ----
+   Satırında okuma anahtarı (ia) olan kişi/araç için arka plan konumu okunur; satırdan yeniyse araç listesinde (AR.L: işaret,
+   Konvoy durumu, Harekât Merkezi, ayrıntı, izleme linki kartı) satırın yerine o kullanılır ve "_ia" ile işaretlenir. */
+const IZ_BAYAT = 60000;
+// Satırın kullanılacak arka plan konumu: satır bayat, konum satırdan yeni ve saati ileride değil; yoksa null
+function izArkaKonum(o) {
+  if (!o || !izAnahtarMi(o.ia) || Date.now() - (+o.t || 0) <= IZ_BAYAT) return null;
+  const K = IA.K[o.ia];
+  return K && K.t > (+o.t || 0) && K.t <= Date.now() + 2 * 60000 ? K : null;
+}
+// Satırın arka plan konumuyla birleşmiş kopyası (yön yeniden hesaplanır, eski duruş başlangıcı alınmaz); konum yoksa satırın kendisi
+function izArkaKat(o) {
+  const K = izArkaKonum(o);
+  return K ? Object.assign({}, o, { ll: [K.lat, K.lon], t: K.t, sp: K.sp || 0, acc: K.acc, hd: null, dur0: 0, _ia: 1 }) : o;
+}
+// Araç listesi: satırlar arka plan konumlarıyla birleşir; 6 saat sınırı ikisinin yenisinden ölçülür
+function izArkaListe(H) {
+  const an = Date.now();
+  return (H || []).map(izArkaKat).filter(o => an - o.t < 6 * 3600e3);
+}
+// Okuma aralığı: konum satırdan yeni ve tazeyse 30 sn; eski ya da satırdan geride 2 dk; hiç konum yoksa 3 dk; hata 1 dk
+function izArkaAralik(K, o) {
+  if (K.hata) return 60000;
+  if (K.bos) return 3 * 60000;
+  return K.t > (+o.t || 0) && Date.now() - K.t < 10 * 60000 ? 30000 : 2 * 60000;
+}
+// Bayat satırların arka plan konumunu okur (sayfa görünürken; aynı anda en çok 3 okuma, en uzun süredir okunmayan önce)
+function izArkaOku(H) {
+  IA.H = H;
+  if (document.hidden) return;
+  const an = Date.now();
+  const aday = (H || [])
+    .filter(o => {
+      if (!izAnahtarMi(o.ia) || an - (+o.t || 0) <= IZ_BAYAT) return false;
+      const K = IA.K[o.ia];
+      // ilk okuma bir günlük satıra dek; sonra satırın ya da arka planın son 6 saatte konumu olmalı
+      if (!K) return an - (+o.t || 0) < 24 * 3600e3;
+      if (K.yuk || an - K.okT < izArkaAralik(K, o)) return false;
+      return an - Math.max(+o.t || 0, K.t || 0) < 6 * 3600e3;
+    })
+    .sort((a, b) => ((IA.K[a.ia] || {}).okT || 0) - ((IA.K[b.ia] || {}).okT || 0));
+  aday.slice(0, Math.max(0, 3 - IA.yuk)).forEach(o => izArkaGetir(o.ia));
+}
+async function izArkaGetir(a) {
+  const t0 = (IA.K[a] && IA.K[a].t) || 0;
+  IA.yuk++;
+  try {
+    await izciGetir(a, Date.now());
+  } finally {
+    IA.yuk--;
+  }
+  // yeni konum geldiyse liste hemen yeniden kurulur (araçlar okunuyorsa okuma bitince o kurar)
+  const K = IA.K[a];
+  if (K && K.t > t0 && IA.H && !AR.yuk) {
+    AR.L = izArkaListe(IA.H);
+    aracCiz();
+  }
+}
+/* Hiç okunmamış anahtarların ilk okuması (480 araclarOku, liste kurulmadan önce; en çok 3 sn beklenir): uygulama açılınca
+   satırı çoktan bayatlamış kişi önce eski konumuyla ve "konum gelmiyor" uyarısıyla görünmesin. İlk okuma anahtar başına
+   bir kezdir; sonrakiler izArkaOku'nun aralığıyla */
+async function izArkaIlk(H) {
+  if (document.hidden) return;
+  const an = Date.now(),
+    A = [
+      ...new Set(
+        (H || [])
+          .filter(o => izAnahtarMi(o.ia) && !IA.K[o.ia] && an - (+o.t || 0) > IZ_BAYAT && an - (+o.t || 0) < 24 * 3600e3)
+          .map(o => o.ia)
+      )
+    ].slice(0, 8);
+  if (!A.length) return;
+  let zt = 0;
+  await Promise.race([Promise.all(A.map(a => izciGetir(a, an))), new Promise(r => (zt = setTimeout(r, 3000)))]);
+  clearTimeout(zt);
+}
+// Arka plan konumundan gelen kaydın kısa notu (Konvoy durumu, işaret): "Son konum (arka plan): saat 14.05 · 3 dk önce"
+function izArkaYazi(o) {
+  return o && o._ia ? 'Son konum (arka plan): saat ' + hm(o.t) + ' · ' + kdOnce(o.t) : '';
+}
+
+/* ---- Yol kaydının boşluğu: konum alınırken (paylaşım ya da haritanın GPS kipi) uygulama arka plana geçince son kendi konumunun
+   anı saklanır (it_izGiz: {t}); geri gelince (ya da uygulama yeniden açılınca) o andan sonraki arka plan izinin bütün noktaları
+   yol kaydına zaman sırasıyla verilir: yolKaydiEkle([enlem, boylam], an, null, null) (iz noktasında doğruluk ve hız yok). Yol
+   kaydı işlevi yoksa, hesabın kimliğine hiç arka plan konumu gelmemişse ya da boşluk 2 dakikadan kısaysa okunmaz. ---- */
+function izciGizlendi() {
+  try {
+    const T = [];
+    if (watchId != null) T.push(lastFixT);
+    if (CK.w != null) T.push(CK.t);
+    if (AR.w != null) T.push(AR.ft);
+    if (GM.w != null) T.push(GM.t);
+    const t = Math.max(0, ...T.map(x => +x || 0));
+    if (!t) return; // konum alınmıyordu
+    /* önceki boşluktan yol kaydına verilmiş son arka plan noktası (it_izci.y) daha yeniyse boşluk ondan başlar; önceki boşluk
+       doldurulamadıysa (çekim yoktu) onun başı korunur */
+    const yeni = Math.max(t, +izciKayit().y || 0),
+      eski = store.get('it_izGiz');
+    store.set('it_izGiz', { t: eski && eski.t > 0 && eski.t < yeni ? eski.t : yeni });
+  } catch (_) {}
+}
+async function izciBoslukDoldur() {
+  const g = store.get('it_izGiz');
+  if (!g || !(g.t > 0) || IZ.dolduruyor || document.hidden) return;
+  // yol kaydı işlevi (285, işlev bildirimi: pencerede de görünür) yoksa ya da boşluk kısaysa (yol kaydı onu sürekli sayar) okunmaz
+  const ekle = window.yolKaydiEkle;
+  if (typeof ekle !== 'function' || Date.now() - g.t < 2 * 60000) {
+    store.del('it_izGiz');
+    return;
+  }
+  IZ.dolduruyor = 1;
+  let son = g.t;
+  try {
+    const z = await izciKisiKimlik();
+    if (!z || !izciGeldiMi(z.anahtar)) {
+      store.del('it_izGiz');
+      return;
+    }
+    // sunucu bir okumada en çok 800 nokta verir: kalanı sonraki sayfadadır
+    for (let s = 0; s < 5; s++) {
+      const j = await izciGetir(z.anahtar, son);
+      if (!j || !Array.isArray(j.iz)) {
+        store.set('it_izGiz', { t: son }); // okunamadı: kalan boşluk sonra, verilen son noktadan yeniden denenir
+        return;
+      }
+      const P = j.iz
+        .filter(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]) && p[2] > son && p[2] <= Date.now() + 60000)
+        .sort((a, b) => a[2] - b[2]);
+      for (const p of P) {
+        try {
+          ekle([+p[0], +p[1]], +p[2], null, null);
+        } catch (_) {}
+        son = +p[2];
+      }
+      if (j.iz.length < 800) break;
+    }
+    store.del('it_izGiz');
+  } catch (_) {
+  } finally {
+    IZ.dolduruyor = 0;
+    // yol kaydına verilen son noktanın anı saklanır: sonraki boşluk ondan başlar, aynı nokta iki kez verilmez
+    if (son > g.t) {
+      const o = izciKayit();
+      o.y = son;
+      store.set('it_izci', o);
+    }
+  }
+}
+// Açılışta: menü durumu; uygulama arka plandayken kapandıysa yol kaydının boşluğu
+setTimeout(async () => {
+  try {
+    await izciKisiKimlik();
+  } catch (_) {}
+  izciMenu();
+  izciBoslukDoldur();
+}, 6000);
 // Metni panoya kopyalar
 async function kopya(t) {
   try {

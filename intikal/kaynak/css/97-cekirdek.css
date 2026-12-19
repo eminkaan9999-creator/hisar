@@ -167,3 +167,20 @@
   width: fit-content;
   margin-left: calc(-1 * var(--b3));
 }
+
+/* Paneldeki arka plan takibi önerisi ("Telefon kilitliyken de konumunuz gitsin" · Kur · Sonra; .bildiri kartı): başlık, alt
+   satır ve düğmeler alt alta */
+.izle-teklif b {
+  display: block;
+}
+.izle-teklif-alt {
+  display: block;
+  font-size: var(--y13);
+  color: var(--yazi-2);
+}
+.izle-teklif-eylem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--b2);
+  margin-top: var(--b2);
+}

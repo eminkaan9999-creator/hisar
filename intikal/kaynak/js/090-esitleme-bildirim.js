@@ -289,6 +289,7 @@ async function uzakIsle(txt, sunucuT) {
   CS.uzakKim = kim;
   CS.uzakT = o.t; /* aynı satırı her okumada yeniden işleme: tahmini ilerleme geri sıçramasın */
   CS.uzakSc = o.sc || '';
+  CS.uzakIa = typeof o.ia === 'string' ? o.ia : ''; // yayıncının arka plan konumu okuma anahtarı (230 izciOku)
   if (st) CS.uzakST = Math.max(CS.uzakST || 0, st);
   CS.yayinAlT = Date.now();
   if (o.y !== yon) {

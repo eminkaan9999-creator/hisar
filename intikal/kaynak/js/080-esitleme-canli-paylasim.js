@@ -45,7 +45,8 @@ function cihazKimlik() {
   }
   return c;
 }
-/* Takip telefonunun yayın yükü (biçim v220 ile ortak: {y,p,g,e,it,sil,kk,va,ll,sp,t,sc,sad,sb}; yeni alan: cid).
+/* Takip telefonunun yayın yükü (biçim v220 ile ortak: {y,p,g,e,it,sil,kk,va,ll,sp,t,sc,sad,sb}; yeni alanlar: cid, ia: hesabın
+   arka plan konumu okuma anahtarı, 230).
    Not maddeleri (it/sil) uzun intikalde büyür: yalnız değiştiğinde, dakikada bir ya da tam yük istenince eklenir (R2-31).
    Eski izleyiciler it alanı olmayan iletide maddelerini korur; olaylar (e) her iletide gider (eski izleyici e'siz iletide olayları siler). */
 function durumYuku(tam, ek) {
@@ -75,7 +76,8 @@ function durumYuku(tam, ek) {
     sc: k.c || '',
     sad: k.ad || '',
     sb: CS.basT || store.get('it_basT') || 0,
-    cid: cihazKimlik()
+    cid: cihazKimlik(),
+    ia: izciKisiA()
   };
   const imza = JSON.stringify([IT, SIL]);
   if (tam || imza !== CS.itImza || Date.now() - (CS.itT || 0) > 60000) {

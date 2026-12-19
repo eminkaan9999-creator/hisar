@@ -44,7 +44,7 @@ büyük veri eklemeden önce ve sonra `node sinama/yayin-oncesi.mjs --boyut` ça
 sonda uyarı yazılır. Güvenli modda her telefon kurulumdan sonra kendiliğinden ≈240 MB (bütün Türkiye 12. kademeye kadar)
 indirir: kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar.
 
-## Menü düzeni (v238)
+## Menü düzeni (v239)
 
 Menü (`html/100-menu.html`, `js/560-arayuz-gezinme.js`) sadedir. Yola çıkmanın ve izlemenin herkeste tek kapısı var, en
 üstte: "Yola çık" (`yolaCik`) role göre kısa bir seçim açar (komutan: hızlı konvoy, güzergah, araç ekle, izinli intikal;
@@ -57,7 +57,7 @@ komutan olmayanda Gelişmiş'te. Seyrek gerekenler iç içe bölümlerde ya da G
 sorun varken görünür. Yeni menü satırı eklemeden önce bunlardan birine sığıp sığmadığına bakın; üst düzeye yeni satır
 eklenmez.
 
-## Yol kaydı, arka plan konumu ve satır alanları (v238)
+## Yol kaydı, arka plan konumu ve satır alanları (v239)
 
 - `it_yolKaydi` (`js/285`): kabul edilen her konumdan (intikal, canlı konum, araç, haritanın GPS kipi) hareketin kısa özeti;
   güzergâhsız harekette de bilgi notu (`js/365`) bundan dolar. Tek giriş `yolKaydiEkle(ll, t, acc, sp)`: hata atmaz,

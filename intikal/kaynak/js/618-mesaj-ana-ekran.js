@@ -304,12 +304,14 @@ function msjAcil(m) {
 }
 
 // ---- komutan mesajı kutusu: araçtaki telefona gelen komutan mesajı; "Tamam" komutana "Anlaşıldı" yanıtı gönderir ----
-// Kutu açılsın mı: araç kipinde, doğrulanmış komutandan, yarım saatten yeni ve Mesajlar kapalıyken
+/* Kutu açılsın mı: araç kipinde, doğrulanmış komutandan, yarım saatten yeni ve Mesajlar kapalıyken. Konvoya giden bilgi notu
+   ("Komutanım Müsaadenizle; … OLAY", 365) üst makama yazılmış rapordur, emir değil: "Anlaşıldı" kutusu açılmaz, önizlemede görünür */
 function kutuUygun(m) {
   return (
     !!m &&
     !m.bekliyor &&
     !m.kf &&
+    !bilgiNotuMu(m.txt) &&
     !msjBenim(m, kimBilgi().c) &&
     !gonderenSuphe(m) &&
     gonderenKomutan(m) &&

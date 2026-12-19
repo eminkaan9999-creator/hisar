@@ -171,6 +171,7 @@ function gpsFix(p) {
   } catch (_) {}
   GM.sp = sp;
   GM.dog = Math.round(p.coords.accuracy || 0);
+  yolKaydiEkle(ll, t, p.coords.accuracy, sp);
   try {
     dogrulukGoster(ll, GM.dog);
   } catch (_) {}

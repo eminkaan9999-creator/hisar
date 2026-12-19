@@ -10,15 +10,8 @@ function dtgNot(t) {
 function anlikYerVarsayilan() {
   return store.get('it_nyYer') || (CFG && CFG.n && nbS(CFG.n.y)) || (CFG && nbS(CFG.u)) || '';
 }
-// Anlık notun metni (biçim v220 ile birebir)
-function anlikMetin() {
-  const ol = $('nyOlay').value.trim(),
-    yr = $('nyYer').value.trim(),
-    tr_ = $('nyTarih').value.trim() || dtgNot();
-  const mad = $('nyOzet')
-    .value.split('\n')
-    .map(x => x.trim().replace(/^\d+[\.\)]\s*/, ''))
-    .filter(Boolean);
+// Birlik biçimindeki not (biçim v220 ile birebir): olay, olay yeri, tarih-saat grubu ve numaralanan özet maddeleri
+function anlikMetinYap(ol, yr, tr_, mad) {
   return (
     'Komutanım Müsaadenizle;\n\nOLAY:\n' +
     ol +
@@ -31,16 +24,31 @@ function anlikMetin() {
     '\n\nArz ederim.'
   );
 }
-// Yazılanları taslağa kaydeder (pencere kapansa da uygulama yenilense de kaybolmaz)
+// Anlık notun metni (kutulardan)
+function anlikMetin() {
+  const ol = $('nyOlay').value.trim(),
+    yr = $('nyYer').value.trim(),
+    tr_ = $('nyTarih').value.trim() || dtgNot();
+  const mad = $('nyOzet')
+    .value.split('\n')
+    .map(x => x.trim().replace(/^\d+[\.\)]\s*/, ''))
+    .filter(Boolean);
+  return anlikMetinYap(ol, yr, tr_, mad);
+}
+// Yazılanları taslağa kaydeder (pencere kapansa da uygulama yenilense de kaybolmaz); yol kaydından kendiliğinden yazılanlar taslağa girmez
 function anlikTaslakYaz() {
-  const o = $('nyOlay').value,
-    z = $('nyOzet').value,
+  const el = id => ($(id).dataset.oto === '1' ? '' : $(id).value),
+    o = el('nyOlay'),
+    z = el('nyOzet'),
     t = $('nyTarih').dataset.elle === '1' ? $('nyTarih').value : '';
   notTaslakYaz('olay', o.trim() || z.trim() || t ? { o, z, t, ts: Date.now() } : null);
 }
-// "Başka olay" sekmesi açılırken: elle değiştirilmemiş tarih-saat grubu şimdiye çekilir
+// "Başka olay" sekmesi açılırken: elle değiştirilmemiş tarih-saat grubu şimdiye çekilir, boş kutular yol kaydından doldurulur (365)
 function anlikHazirla() {
   if ($('nyTarih').dataset.elle !== '1') $('nyTarih').value = dtgNot();
+  try {
+    anlikOtoDoldur();
+  } catch (_) {}
   if (!$('nyYer').value.trim()) $('nyYer').value = anlikYerVarsayilan();
 }
 // Zorunlu kutu boşsa işaretler, söyler ve oraya götürür
@@ -62,15 +70,22 @@ function anlikEksik(id, ileti) {
   if (d && typeof d === 'object') {
     $('nyOlay').value = d.o || '';
     $('nyOzet').value = d.z || '';
+    // taslakta yalnız kullanıcının yazdıkları durur: yol kaydı bunların üstüne yazmaz
+    ['nyOlay', 'nyOzet'].forEach(id => ($(id).dataset.elle = $(id).value.trim() ? '1' : ''));
     if (d.t && Date.now() - (d.ts || 0) < 24 * 3600e3) {
       $('nyTarih').value = d.t;
       $('nyTarih').dataset.elle = '1';
     }
   }
 }
-['nyOlay', 'nyOzet', 'nyTarih'].forEach(id =>
+['nyOlay', 'nyOzet', 'nyTarih', 'nyYer'].forEach(id =>
   $(id).addEventListener('input', () => {
     if (id === 'nyTarih') $('nyTarih').dataset.elle = '1';
+    else {
+      // elle yazılan kutu yol kaydıyla yenilenmez (boşaltılırsa yeniden doldurulabilir)
+      $(id).dataset.elle = $(id).value.trim() ? '1' : '';
+      $(id).dataset.oto = '';
+    }
     $(id).removeAttribute('aria-invalid');
     clearTimeout(anlikTaslakYaz.z);
     anlikTaslakYaz.z = setTimeout(anlikTaslakYaz, 400);
@@ -94,14 +109,17 @@ Object.assign(NOT_DUGME, {
       $('nyYer').value = (y.kisa + (y.uzun && y.uzun !== 'yer adı bulunamadı' ? ', ' + y.uzun.split(' · ')[0] : '')).toLocaleUpperCase(
         'tr'
       );
+      $('nyYer').dataset.elle = '1';
+      $('nyYer').dataset.oto = '';
       $('nyYer').removeAttribute('aria-invalid');
     }),
   nyOlustur: () => {
     if (anlikEksik('nyOlay', 'Olay kısmını yazın') || anlikEksik('nyOzet', 'Olay özeti için en az bir madde yazın')) return;
-    store.set('it_nyYer', $('nyYer').value.trim());
+    anlikYerHatirla();
     yaz($('nyMetin'), anlikMetin());
     gizle($('nyCikti'), false);
     anlikTaslakYaz();
+    anlikKonvoyaGonder(); // not uygulama içinden de gider (365)
     requestAnimationFrame(() => $('nyCikti').scrollIntoView({ behavior: 'smooth', block: 'start' }));
   },
   nyKopya: async () => {
@@ -122,6 +140,7 @@ Object.assign(NOT_DUGME, {
       return;
     $('nyOlay').value = '';
     $('nyOzet').value = '';
+    ['nyOlay', 'nyOzet'].forEach(id => ($(id).dataset.elle = $(id).dataset.oto = ''));
     $('nyTarih').dataset.elle = '';
     $('nyTarih').value = dtgNot();
     yaz($('nyMetin'), '');

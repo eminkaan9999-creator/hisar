@@ -374,6 +374,7 @@ function onFix(p) {
   if (p.coords.accuracy > 1500) return; // km'lik sapmalı konumla ilerleme/geçildi işaretlenmesin
   lastFix = ll;
   lastFixT = p.timestamp || Date.now();
+  yolKaydiEkle(ll, lastFixT, p.coords.accuracy, p.coords.speed);
   if (p.coords.speed != null && p.coords.speed >= 0) {
     speed = p.coords.speed;
     CS.refFix = { ll: ll.slice(), t: lastFixT };

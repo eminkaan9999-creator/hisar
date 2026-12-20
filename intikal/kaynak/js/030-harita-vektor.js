@@ -369,6 +369,7 @@ function vkOlustur(ad) {
     try {
       /* yalnız harita karoları sayılır (stilin içindeki hazır şekil kaynakları – ör. Tuz Gölü tuz düzlüğü – karo gelmiş sayılmaz) */
       if (e.dataType === 'source' && e.tile && e.sourceId === 'openmaptiles') {
+        if (!VK.tamam && !window.__haritaT) window.__haritaT = Date.now();
         VK.tamam++;
         VK.hataS = 0;
       }

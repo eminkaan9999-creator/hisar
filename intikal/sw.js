@@ -187,6 +187,14 @@ async function sayfaGetir(e, u) {
   const guncelle = /[?&]v=/.test(u);
   let ag = null;
   const agBaslat = () => ag || (ag = sayfaYenile().then(x => (x && x.y ? x.res : Promise.reject(0))));
+  /* v241: sayfa yeni sürümü önceden indirip önbelleğe yazdıysa (adreste s=<sürüm>) ağ hiç beklenmez: önbellekteki o sürüm hemen açılır */
+  const istenen = +((/[?&]s=(\d+)/.exec(u) || [])[1] || 0);
+  if (guncelle && istenen) {
+    try {
+      const h = await Promise.race([onb, bekle(1500).then(() => null)]);
+      if (h && (await sayfaSurumu(h)) >= istenen) return h;
+    } catch (_) {}
+  }
   if (guncelle) {
     // "Güncelle": yeni sürüm en çok 3 sn beklenir, gelmezse önbellekteki açılır (yenisi arkada iner)
     agBaslat().catch(() => {});
@@ -197,7 +205,18 @@ async function sayfaGetir(e, u) {
   }
   const ilk = await Promise.race([onb, bekle(400).then(() => 'gec')]);
   if (ilk && ilk !== 'gec') {
-    if (!guncelle) e.waitUntil(bekle(3500).then(agBaslat).catch(() => {}));
+    /* v241: arka planda yalnız küçük sürüm dosyasına bakılır; sayfa (≈400 KB) ancak yeni sürüm varsa iner – açılışta yavaş hatta
+       harita parçalarıyla yarışmasın */
+    if (!guncelle)
+      e.waitUntil(
+        bekle(3500)
+          .then(async () => {
+            const r = await fetch(KAPSAM + 'version.json?t=' + Date.now(), { cache: 'no-store' });
+            const y = r.ok ? +(await r.json()).v || 0 : 0;
+            if (y && y > (await sayfaSurumu(ilk))) await agBaslat();
+          })
+          .catch(() => {})
+      );
     return ilk;
   }
   agBaslat().catch(() => {});
@@ -729,4 +748,4 @@ self.addEventListener('fetch', e => {
     return;
   }
 });
-// sürüm: 240
+// sürüm: 241

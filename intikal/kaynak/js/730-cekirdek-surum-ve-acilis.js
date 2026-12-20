@@ -95,7 +95,9 @@ async function yenile(v) {
       await Promise.race([sayfaIndir(GUNCEL.yeni), new Promise(r => setTimeout(r, 6000))]);
     } catch (_) {}
   await geriBitti();
-  location.replace(location.pathname + '?v=' + (v || Date.now()) + (/^#[ka]=/.test(location.hash) ? location.hash : ''));
+  /* s=: önbelleğe yazılmış sürüm; servis çalışanı (v241+) bunu görünce ağı beklemeden önbellekteki yeni sayfayı açar */
+  const s = Math.max(GUNCEL.hazir || 0, SURUM);
+  location.replace(location.pathname + '?v=' + (v || Date.now()) + '&s=' + s + (/^#[ka]=/.test(location.hash) ? location.hash : ''));
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {

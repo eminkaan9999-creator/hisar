@@ -244,7 +244,7 @@ function raporCiz() {
     if (TR.l.length > 1) cz(TR.l, '#1e8a42', 5);
     const etk = [];
     ORD.forEach((pi, k) => {
-      const [x, y] = pr(pointAt(WPD[k]));
+      const [x, y] = pr(noktaYeri(k));
       g.fillStyle = gecilen.has(k) || (v.noktalar[k] && v.noktalar[k].gec) ? '#1e8a42' : '#fff';
       g.strokeStyle = '#12234b';
       g.lineWidth = 3;

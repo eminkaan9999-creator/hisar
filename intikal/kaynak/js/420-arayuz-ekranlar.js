@@ -147,6 +147,9 @@ function plCiz() {
     '<input class="girdi" id="plAra" placeholder="Durak ekle: il, ilçe, köy, tesis…" aria-label="Plana eklenecek durağı ara" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">' +
     '<button type="button" class="dugme kucuk" id="plAraB">Ara</button></div>' +
     '<div id="plSonuc" class="gzr-sonuc" aria-live="polite"></div>' +
+    '<button type="button" class="dugme tam ub-3" data-is="plBurada">' +
+    ik('konumum') +
+    'Bulunduğum yerden başla (YÇN)</button>' +
     '<button type="button" class="dugme tam ub-3" id="plHarita">' +
     ik('hedef') +
     'Haritaya dokunarak ekle</button>' +
@@ -545,6 +548,32 @@ const PL_IS = {
   plBaslatB: b => {
     const p = plKart(b);
     if (p) plBaslat(p);
+  },
+  // plandaki ilk nokta (YÇN) bulunulan yer olur; aynı yerdeyse (300 m) var olan ilk nokta düzeltilir
+  plBurada: async b => {
+    const p = PL.ak;
+    if (!p || b.disabled) return;
+    b.disabled = true;
+    b.classList.add('yukleniyor');
+    try {
+      const k = await benimKonum(12000);
+      if (!k) {
+        if (!konumKapaliMi()) toast('Konum alınamadı: açık alana çıkıp yeniden deneyin');
+        return;
+      }
+      const y = await yerAdiBul(k.ll);
+      if (PL.ak !== p) return;
+      const ilk = { ad: /^Konum /.test(y.kisa) ? 'Çıkış noktası' : y.kisa.slice(0, 80), ll: k.ll.map(v => +(+v).toFixed(5)) };
+      if (p.n[0] && hav(p.n[0].ll, ilk.ll) < 300) p.n[0].ll = ilk.ll;
+      else p.n.unshift(ilk);
+      PL.kirli = true;
+      plNokCiz();
+      plOnizle();
+      toast('YÇN bulunduğunuz yer: ' + p.n[0].ad);
+    } finally {
+      b.disabled = false;
+      b.classList.remove('yukleniyor');
+    }
   },
   plSil: b => {
     const i = +b.dataset.i;

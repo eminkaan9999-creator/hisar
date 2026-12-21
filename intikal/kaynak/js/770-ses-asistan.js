@@ -252,9 +252,10 @@ function asAnla2(ham, s) {
     const metin = String(ham)
       .toLocaleLowerCase('tr-TR')
       .replace(
-        /yarım saat( sonra)?|(\d+|[a-zçğıöşü]+(?: [a-zçğıöşü]+)?) (dakika|dk|saat)( sonra)?|saat \d{1,2}([:.]\d{2})?(\s?'?(da|de|ta|te)(?![\p{L}]))?|hatırlat[\p{L}]*|(?<![\p{L}])(bana|lütfen|mısın|misin|musun|ya|da|de)(?![\p{L}])/gu,
+        /yarım saat( sonra)?|(\d+|[a-zçğıöşü]+(?: [a-zçğıöşü]+)?) (dakika|dk|saat)( sonra)?|saat \d{1,2}([:.]\d{2})?(\s?'?(da|de|ta|te)(?![\p{L}]))?|hatırlat[\p{L}]*/gu,
         ' '
       )
+      .replace(/(^|[^\p{L}])(?:bana|lütfen|mısın|misin|musun|ya|da|de)(?![\p{L}])/gu, '$1 ')
       .replace(/^[\s,:.]+|[\s,:.]+$/g, '')
       .replace(/\s+/g, ' ')
       .trim();
@@ -988,7 +989,7 @@ function onerHesap() {
           m: ad_ + ' · geçişe hazırlanın',
           is: () => {
             try {
-              navOrtala(pointAt(WPD[n]), 14);
+              navOrtala(noktaYeri(n), 14);
             } catch (_) {}
           }
         });

@@ -261,7 +261,11 @@ const menuDuzen = () => {
 };
 // Çekmece açıkken bir satırın hidden'ı değişirse (yetki, durum) gruplar yeniden düzenlenir
 const menuGozcu = new MutationObserver(kayitlar => {
-  if (MENU.bekle || !kayitlar.some(k => k.target.classList && (k.target.classList.contains('satir') || k.target.classList.contains('menu-kutu')))) return;
+  if (
+    MENU.bekle ||
+    !kayitlar.some(k => k.target.classList && (k.target.classList.contains('satir') || k.target.classList.contains('menu-kutu')))
+  )
+    return;
   MENU.bekle = requestAnimationFrame(() => {
     MENU.bekle = 0;
     menuDuzen();
@@ -742,7 +746,11 @@ function anaYolYaz() {
   try {
     const d = anaYolDurum(),
       dur = d === 'durdur' || d === 'arac' || d === 'canli';
-    yaz(b.querySelector('span'), dur ? 'Durdur' : d === 'birak' ? 'İzlemeyi bırak' : 'Yola çık');
+    let bekler = false; // "Yola çık"a basıldı, YÇN için konum bekleniyor (392; açılışta CIKIS henüz tanımlı olmayabilir)
+    try {
+      bekler = !!CIKIS.bekler;
+    } catch (_) {}
+    yaz(b.querySelector('span'), bekler ? 'Konum alınıyor…' : dur ? 'Durdur' : d === 'birak' ? 'İzlemeyi bırak' : 'Yola çık');
     sinifYaz(b, 'stop', dur);
     sinifYaz(b, 'birak', d === 'birak');
     b.dataset.durum = d;
@@ -777,7 +785,12 @@ function gezinmeKur() {
 /* ===== Güvenli mod satırı (001): durum, açıklama ve geçiş. Mod sayfanın başındaki betikte okunduğu için geçişte uygulama yeniden açılır ===== */
 menuDurum('bGuvMod', GUV);
 GUV_KAPALI.forEach(id => sinifYaz($(id), 'menu-gizli', GUV));
-yaz($('guvModAlt'), GUV ? 'Konum hiçbir firmaya gitmez; harita, arama ve yol tarifi kendi verimizle' : 'Harita, uydu, arama ve yol tarifi doğrudan firmalardan');
+yaz(
+  $('guvModAlt'),
+  GUV
+    ? 'Konum hiçbir firmaya gitmez; harita, arama ve yol tarifi kendi verimizle'
+    : 'Harita, uydu, arama ve yol tarifi doğrudan firmalardan'
+);
 $('bGuvMod').onclick = async () => {
   const ok = GUV
     ? await onay(

@@ -403,6 +403,7 @@ function onFix(p) {
     } catch (_) {}
   }
   if ($('gps').className !== 'dot live') $('gps').className = 'dot live';
+  if (cikisBekle(ll, Math.round(p.coords.accuracy || 999), lastFixT, p.coords.hamHiz || 0)) return; // YÇN bulunulan yere taşınıyor (392)
   // rota dışı uyarısı yalnız yol geometrisi varken ve intikal sürerken (hareketten önce, varıştan sonra değil) (R2-09, R2-05)
   if (ROUTE.src === 'yol' && gecilen.has(0) && !varisVar())
     try {
@@ -551,6 +552,31 @@ function takipSurdurulsunMu() {
   const son = Math.max(store.get('it_basT') || 0, (store.get('it_sonFix') || {}).t || 0, ...EV.map(e => +e.ts || 0));
   return Date.now() - son < 12 * 3600e3;
 }
+/* Yarım kalmış eski intikal (v247): hareketi yazılmış, varmamış ve 6 saattir hiçbir izi olmayan intikalin son kaydı (ms); değilse 0.
+   "Yola çık" onu sessizce sürdürmez, sorar: yoksa dünkü çıkış (YÇN) bugünkü intikalde kalıyordu */
+function yarimEski() {
+  if (!gecilen.size || varisVar()) return 0;
+  const son = Math.max(
+    store.get('it_basT') || 0,
+    (store.get('it_sonFix') || {}).t || 0,
+    lastFixT || 0,
+    CS.yayinT || 0,
+    ...EV.map(e => +e.ts || 0)
+  );
+  return son && Date.now() - son > 6 * 3600e3 ? son : 0;
+}
+// Aynı güzergahta yeni intikal: önceki ilerleme silinir, ekran ve not baştan kurulur
+function intikalYeniden() {
+  intikalSifirla([yon]);
+  saveProg();
+  arsivUygula();
+  RC.hat = '';
+  RC.ikon = [];
+  render(true);
+  try {
+    nbTazele();
+  } catch (_) {}
+}
 // Asistanın öneri satırını hemen tazeler (takip başlayınca/durunca 20 sn beklemesin)
 function oneriTazele() {
   try {
@@ -614,19 +640,40 @@ async function startStop() {
     )
       return;
     if (watchId != null) return;
-    intikalSifirla([yon]);
-    saveProg();
-    arsivUygula();
-    RC.hat = '';
-    RC.ikon = [];
-    render(true);
-    try {
-      nbTazele();
-    } catch (_) {}
+    intikalYeniden();
+  } else if (!acilis && yarimEski()) {
+    const t = new Date(yarimEski());
+    if (
+      await onay(
+        'Önceki intikal yarım kalmış',
+        'Son kayıt ' +
+          t.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) +
+          ' saat ' +
+          hm(t) +
+          '. Yeni intikalde YÇN bulunduğunuz yer olur; önceki geçiş saatleri ve bilgi notu maddeleri silinir.',
+        { evet: 'Yeni intikal', hayir: 'Öncekini sürdür' }
+      )
+    ) {
+      if (watchId != null) return;
+      intikalYeniden();
+    }
+    if (watchId != null) return;
   }
   if ($('simOn').checked) {
     $('simOn').checked = false;
     simToggle();
+  }
+  // YÇN bulunulan yerdir: hazır güzergahın çıkışı başka yerdeyse önce buraya alınır (392)
+  if (!acilis) {
+    if (CIKIS.hazir) return; // konum beklenirken ikinci dokunuş
+    CIKIS.hazir = 1;
+    try {
+      await cikisHazirla();
+    } catch (_) {
+    } finally {
+      CIKIS.hazir = 0;
+    }
+    if (watchId != null) return;
   }
   HZT = hizDurum(0, rotaYonF);
   watchId = konumIzle(onFix, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }, 0, rotaYonF, HZT);

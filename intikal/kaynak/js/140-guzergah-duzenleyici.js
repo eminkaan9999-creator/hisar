@@ -230,6 +230,7 @@ function dzAc(not) {
     bildiri === 'geri'
   );
   dzListe();
+  gizle($('dzBasB'), !cikisDegisir()); // hareketten sonra çıkış noktası değişmez (392)
   if (DZ.ara) DZ.ara.temizle();
   menuDurum('dzSurB', DZ.surukle);
   pencereAc('ovDz');
@@ -794,7 +795,7 @@ function gzrProgTasi(eskiLL) {
   } catch (_) {}
 }
 // Taslağı güzergah yapar: ilerleme kayıtlarını yeni sıraya taşır, haritayı yeniden çizer; bu telefonda yapıldıysa (uzak değilse)
-// bütün telefonlara gönderir. sec.uzak: başka telefondan gelen kaydın sürümü.
+// bütün telefonlara gönderir. sec.uzak: başka telefondan gelen kaydın sürümü. sec.sessiz: gönderim beklenmez, bildirim yazılmaz (392).
 async function dzKaydet(P, sec) {
   sec = sec || {};
   P = P || DZ.taslak;
@@ -877,7 +878,8 @@ async function dzKaydet(P, sec) {
       false
     );
   }
-  if (!sec.uzak) {
+  if (sec.sessiz) gzYay().catch(() => {});
+  else if (!sec.uzak) {
     const ok = await gzYay();
     toast(
       ok === null
@@ -952,27 +954,31 @@ function dzBurayaEkle() {
   b.disabled = true;
   b.setAttribute('aria-busy', 'true');
   yaz(alt, 'Konum alınıyor…');
-  navigator.geolocation.getCurrentPosition(
-    async p => {
-      const ll = [p.coords.latitude, p.coords.longitude];
-      yaz(alt, 'Yerin adı bulunuyor…');
-      const ad = (await yerAdi(ll, 14, ['village', 'town', 'city', 'county'])) || 'Yeni nokta';
-      bitti();
-      const n = await gzrAdSor('Bulunduğum yeri ekle', 'Konumunuz güzergaha en uygun sıraya eklenir ve kaydedilir.', ad, 'Ekle ve kaydet');
-      if (n === null) return;
-      if (!DZ.taslak) {
-        DZ.taslak = dzKopya();
-        DZ.pv = CFG.pv;
-      }
-      dzEkleTaslak(ll, n);
-      await dzKaydet();
-    },
-    () => {
+  // telefonun saatler önceki son konumu eklenmesin: taze konum beklenir (300 benimKonum)
+  benimKonum(15000).then(async k => {
+    if (!k) {
       bitti();
       toast('Konum alınamadı. Konum izni ve GPS açık mı?');
-    },
-    { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }
-  );
+      return;
+    }
+    const ll = k.ll;
+    yaz(alt, 'Yerin adı bulunuyor…');
+    const ad = (await yerAdi(ll, 14, ['village', 'town', 'city', 'county'])) || 'Yeni nokta';
+    bitti();
+    const n = await gzrAdSor(
+      'Bulunduğum yeri ekle',
+      'Konumunuz ara nokta olarak en uygun sıraya eklenir ve kaydedilir.',
+      ad,
+      'Ekle ve kaydet'
+    );
+    if (n === null) return;
+    if (!DZ.taslak) {
+      DZ.taslak = dzKopya();
+      DZ.pv = CFG.pv;
+    }
+    dzEkleTaslak(ll, n);
+    await dzKaydet();
+  });
 }
 
 // ---- Harita kipleri: dokunarak durak ekleme, iğne sürükleme (üst bantla gösterilir) ----

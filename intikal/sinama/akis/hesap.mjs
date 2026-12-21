@@ -658,6 +658,27 @@ const SENARYOLAR = {
       dogrula(r.durum === 'acildi', 'kurulumlu telefonda rütbesiz giriş açılmalı: ' + JSON.stringify(r));
       dogrula(((await S.hesap()) || {}).c === hs.c, 'kurulumlu telefonda yanlış hesap');
       o.not('rütbeyle açılmış hesaba yalnız ad soyadla girildi: kurulumsuz telefonda "kur" kayıttaki adı verdi, kurulumlu telefonda "hesap"');
+      // tersi (v247): hesap rütbesiz adla açılmış, ad uygulamanın gösterdiği gibi rütbesiyle yazılıyor
+      const duz = 'Kerem Yurt';
+      const hd = sunucu.hesapEkle({
+        kanal,
+        ad: 'Uzm.Çvş. Kerem YURT',
+        giris: duz,
+        profil: KISILER.surucu,
+        dogrula: dogrulamaOzeti(kanal, duz, sifre)
+      });
+      const U = await o.telefon('U', {});
+      await U.page.waitForSelector(H.pencere + '.open', { timeout: 15000 });
+      r = await girisYap(U, { ad: 'Uzm.Çvş. Kerem YURT', sifre });
+      dogrula(r.durum === 'acildi' && ((await U.hesap()) || {}).c === hd.c, 'kurulumsuz telefonda rütbesiyle yazılan ad: ' + JSON.stringify(r));
+      const V = await o.telefon('V', { kurulum });
+      await V.page.waitForSelector(H.pencere + '.open', { timeout: 15000 });
+      r = await girisYap(V, { ad: 'Uzm. Çvş. Kerem Yurt', sifre: 'yanlis1234' });
+      dogrula(r.durum === 'hata' && /Şifre yanlış/.test(r.ileti), 'rütbeli adla yanlış şifre: ' + JSON.stringify(r));
+      r = await girisYap(V, { ad: 'Uzm. Çvş. Kerem Yurt', sifre });
+      dogrula(r.durum === 'acildi' && ((await V.hesap()) || {}).c === hd.c, 'kurulumlu telefonda rütbesiyle yazılan ad: ' + JSON.stringify(r));
+      r = null;
+      o.not('rütbesiz açılmış hesaba ad rütbesiyle yazılarak girildi (kurulumsuz ve kurulumlu telefon)');
     }
   },
 

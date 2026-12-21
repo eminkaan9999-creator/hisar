@@ -302,7 +302,7 @@ function tkCiz(atla) {
       el.className = 'isaret ' + (g.t === 'var' ? 'varis' : 'gec');
       el.innerHTML = '<i></i><span class="isaret-ad"></span>';
       el.lastChild.textContent = kod(g.k) + ' ' + ad(g.k);
-      const m = L.marker(pointAt(WPD[g.k]), {
+      const m = L.marker(noktaYeri(g.k), {
         icon: L.divIcon({ className: '', html: el, iconSize: [0, 0] }),
         interactive: false,
         zIndexOffset: 2500

@@ -372,8 +372,8 @@ async function duzen(o) {
   await A.context.setOffline(true);
   await p.fill('#dzAra', 'Aktaş');
   await p.press('#dzAra', 'Enter');
-  await p.waitForSelector('#dzSonuc .gzr-ara-durum');
-  dogrula(/Bağlantı yok/.test(await p.textContent('#dzSonuc')), 'çevrimdışı durumu yazılmalı');
+  // önce "Aranıyor…" (telefondaki dizin), sonra sonucu
+  await p.waitForFunction(() => /Bağlantı yok/.test(document.getElementById('dzSonuc').textContent), null, { timeout: 15000 });
   await ekran(o, A, 'duzen-arama-cevrimdisi');
   await A.context.setOffline(false);
   dis.ayar.yer = 'kes';

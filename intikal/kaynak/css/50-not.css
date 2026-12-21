@@ -3,6 +3,8 @@
 body.arsiv .not-canli,body:not(.arsiv) .not-arsiv{display:none}
 .not-nb-ic{padding:var(--b4);background:var(--yuzey-2)}
 .not-nb-ok{flex:none;color:var(--vurgu-acik);font-size:var(--y15);font-weight:600}
+/* "YÇN burası olsun" önerisinin düğmesi (392): yazının altında, yazıyla aynı hizada */
+.not-ycn-dugme{display:flex;margin-top:var(--b2)}
 .not-tn-ad{display:block;font-size:var(--y17);font-weight:600;line-height:1.3}
 .not-on{margin:0;border:1px solid var(--cizgi);border-radius:var(--kose-2);font-family:inherit;font-size:var(--y15);line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 /* Biten intikalin not kutusu küçük ekranda gönderme düğmelerini ekran dışına itmesin */

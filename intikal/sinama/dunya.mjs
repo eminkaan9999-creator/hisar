@@ -334,7 +334,7 @@ function sahteKonumBetigi(ilk) {
   }
   const konumNesnesi = k => ({
     coords: { latitude: k.enlem, longitude: k.boylam, accuracy: k.dogruluk == null ? 8 : k.dogruluk, altitude: null, altitudeAccuracy: null, heading: k.yon == null ? null : k.yon, speed: k.hiz == null ? null : k.hiz },
-    timestamp: Date.now()
+    timestamp: Date.now() - (k.yas || 0) // yas (ms): telefonun verdiği eski (önbellekteki) konum
   });
   const hataNesnesi = kod => ({ code: kod, message: '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
   const cagir = (f, v) => { try { f && f(v); } catch (e) { setTimeout(() => { throw e; }, 0); } };

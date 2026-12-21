@@ -201,6 +201,14 @@ function noktaAdi(p) {
 const ad = k => noktaAdi(PTS[ORD[k]]);
 const bir = k => PTS[ORD[k]][3] || '';
 const mola = k => !!PTS[ORD[k]][6];
+/* Noktanın haritadaki yeri: kullanıcının seçtiği yerin kendisi (v247; önceden güzergah çizgisine oturtulmuş yeri: kışla içindeki
+   YÇN yolun üstünde görünüyordu). "Geçildi" denince öğrenilen yer (CFG.po, 380) varsa çizgideki o yer. */
+function noktaYeri(k) {
+  const pi = ORD[k],
+    p = PTS[pi],
+    ll = [+p[4], +p[5]];
+  return (CFG.po && CFG.po[pi]) || !isFinite(ll[0]) || !isFinite(ll[1]) ? pointAt(WPD[k]) : ll;
+}
 const nm = k => kod(k) + ' ' + ad(k) + (bir(k) ? ' (' + bir(k) + ')' : '');
 /* Noktaya "varıldı / burada" denecek uzaklık: çok kısa güzergahta 1,5 km bütün güzergahı kaplamasın diye
    güzergahın dörtte biriyle sınırlanır (en az 150 m) (R2-27) */
@@ -271,7 +279,8 @@ async function bacakGetir(a, b) {
   }
 }
 /* Bacakları tek geometride birleştirir. J[i]: i. noktanın geometrideki indeksi (nokta yerleri buradan okunur;
-   aynı yolu iki kez kullanan güzergahta nokta yanlış bacağa yapışmaz: R2-25) */
+   aynı yolu iki kez kullanan güzergahta nokta yanlış bacağa yapışmaz: R2-25). Yol servisi uçları en yakın yola oturtur (yolu
+   haritada olmayan kışlada yüzlerce metre): çizgi yine çıkış noktasının kendisinden başlar, varış noktasında biter (v247). */
 function rotaBirlestir(P, S) {
   const G = [],
     J = [0];
@@ -281,6 +290,17 @@ function rotaBirlestir(P, S) {
     G.push(...(i ? s.g.slice(1) : s.g));
     J.push(G.length - 1);
   });
+  const n = P.length - 1;
+  if (n > 0 && G.length) {
+    if (hav(G[0], P[0]) > 15) {
+      G.unshift(P[0].slice());
+      for (let i = 1; i <= n; i++) J[i]++;
+    }
+    if (hav(G[G.length - 1], P[n]) > 15) {
+      G.push(P[n].slice());
+      J[n] = G.length - 1;
+    }
+  }
   return { G, J, src: duz ? (duz === S.length ? 'düz' : 'kısmi') : 'yol' };
 }
 // Yol verisinin yeniden denenmesi: 1 dakikadan başlayıp 10 dakikaya uzayan aralıkla, yalnız sayfa görünürken (R2-23)
@@ -527,7 +547,7 @@ function setupYon() {
   loadProg();
   pins.forEach(m => map.removeLayer(m));
   pins = ORD.map((pi, k) => {
-    const m = L.marker(pointAt(WPD[k]), { icon: L.divIcon({ className: '', html: '', iconSize: [0, 0] }), zIndexOffset: 400 }).addTo(map);
+    const m = L.marker(noktaYeri(k), { icon: L.divIcon({ className: '', html: '', iconSize: [0, 0] }), zIndexOffset: 400 }).addTo(map);
     m.on('click', () => manuel(k));
     return m;
   });

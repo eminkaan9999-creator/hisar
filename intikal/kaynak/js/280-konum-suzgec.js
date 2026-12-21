@@ -170,6 +170,7 @@ function gpsFix(p) {
     gpsMgrsYaz(ll);
   } catch (_) {}
   GM.sp = sp;
+  GM.ham = p.coords.hamHiz || 0; // telefonun bildirdiği hız (doğrulanmadan; giderken açılan uygulamada ilk 10 sn GM.sp 0'dır, 392)
   GM.dog = Math.round(p.coords.accuracy || 0);
   yolKaydiEkle(ll, t, p.coords.accuracy, sp);
   try {

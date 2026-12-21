@@ -120,9 +120,10 @@ telefonu, başka telefonun süren intikalinde açılışta izleme kipine geçer 
 ## Bilgi notu görseli (v244)
 
 `js/070` `gorselHazirla`: paylaşılan görsel haritada seçili türle çizilir (`gorselTur`: Uydu, Harita, Gece; "oto" saate göre).
-Uydu: Esri karoları (güvenli modda `uydu` aracısı). Harita/Gece: vektör harita ekran dışı bir MapLibre ile (güvenli modda yerel
-`harita-tr/`); olmazsa karo yedeği, o da olmazsa uydu; hiçbiri gelmezse altlıksız çizilir ve il/ilçe adları telefondaki listeden
-yazılır. Önce altlıksız çizim gösterilir, altlık gelince yenilenir; tam gelen altlık aynı çerçeve için saklanır (`GH`), WebGL
+Uydu: Esri görüntüsü ve yolları (güvenli modda `uydu` aracısı); yer adları karodan değil telefondaki listeden Türkçe yazılır (v247:
+Esri'nin yazılı katmanı İngilizceydi). Harita/Gece: vektör harita ekran dışı bir MapLibre ile (güvenli modda yerel `harita-tr/`);
+olmazsa uydu; hiçbiri gelmezse altlıksız çizilir ve il/ilçe adları telefondaki listeden yazılır. Görsele haritanın kaynağı yazılmaz
+(kullanıcının isteği, v247); kaynak yazısı uygulamadaki haritanın köşesinde durur ve oradan kaldırılmaz (haritaların kullanım koşulu). Önce altlıksız çizim gösterilir, altlık gelince yenilenir; tam gelen altlık aynı çerçeve için saklanır (`GH`), WebGL
 bağlamı tükenmesin diye indirmeler sırayla. Bütün nokta adları yazılır (çakışan ad ikinci halkaya, çizgiyle), varışa ilçesi eklenir.
 Sınama: `not.mjs` görseli yeniden tasarlandığı için eski örnekle karşılaştırmaz (`TUVAL_YENI`).
 
@@ -137,6 +138,18 @@ adı isteyen kod bu yüzden `js/484` `yerAdiYerel` (ilçe merkezinin 4 km içind
 `yaYakinYer`, yoksa en yakın ilçe) ya da eşzamanlı `ilceAdi` kullanır. Yer arayan her kutu ve sesli asistan (`asYerBul`; "en yakın hastane":
 `asYakinYerel`) güvenli modda telefondaki dizini kullanır (`yaAra`, `yaYakinTur`); "adres araması kapalı" denmez. Noktanın adı ekranda `noktaAdi`/`ad(k)` ile yazılır (`js/050`): telefonun koyduğu
 genel ad ("Konum 39.6…", "Seçilen nokta", "Nokta 3") yerine en yakın ilçe görünür. Sınama: `guvenli.mjs` 11.
+
+## Çıkış noktası (YÇN) bulunulan yerdir (v247)
+
+Kullanıcı kuralı: YÇN, intikale başlanan yerdir. `js/392`: hazır güzergahın çıkışı başka yerdeyse "Yola çık"ta (390 `startStop` →
+`cikisHazirla`) güzergahın ilk noktası bulunulan yere taşınır ve bütün telefonlara gider. 5 km'den yakında sorulmaz, uzakta bir kez
+sorulur; bulunulan yer varış noktasıysa dönüş yönü açılır; araç güzergahta gidiyorsa (geç basıldı) çıkış değişmez; başka telefonun
+yürüttüğü ya da kullanıcının düzenleyemediği güzergaha dokunulmaz. Konum yoksa ilk iyi konumda bakılır (`CS.cikisBak`, `onFix`).
+Elle: notta "YÇN burası olsun" (`#notYcn`), "Güzergahı düzenle"de "YÇN bulunduğum yer olsun" (`#dzBasB`), planda "Bulunduğum yerden
+başla". Dünden yarım kalan intikal sessizce sürdürülmez, sorulur (`yarimEski`).
+Nokta haritada, notta ve raporda kendi koordinatında çizilir (050 `noktaYeri`; yola oturtulmuş yeri değil) ve güzergah çizgisi
+çıkışın kendisinden başlar (`rotaBirlestir`). Konum isteyen yer telefonun eski (önbellek) konumunu kabul etmemelidir: iPhone ilk
+yanıtta saatler önceki konumu verebilir (300 `benimKonum` 30 sn'den eskiyi almaz). Sınama: `cikis.mjs`.
 
 ## Araç simgeleri (v245)
 

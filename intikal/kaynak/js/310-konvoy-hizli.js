@@ -91,24 +91,11 @@ function hizliBekle(bekle) {
   if (bekle) b.setAttribute('aria-busy', 'true');
   else b.removeAttribute('aria-busy');
 }
-// Çıkış konumu: haritanın bildiği son konum, yoksa telefondan tek seferlik konum (12 sn); alınamazsa null
-function hzKonum() {
-  return new Promise(res => {
-    const ll = (typeof GM !== 'undefined' && GM.ll) || lastFix;
-    if (ll) {
-      res(ll);
-      return;
-    }
-    try {
-      navigator.geolocation.getCurrentPosition(
-        p => res([p.coords.latitude, p.coords.longitude]),
-        () => res(null),
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
-      );
-    } catch (_) {
-      res(null);
-    }
-  });
+// Çıkış konumu: haritanın şu anki konumu (en çok 1 dakikalık), yoksa telefondan taze konum (12 sn); alınamazsa null. Eski konum
+// (önceki intikalin son yeri) çıkış sayılmaz (v247)
+async function hzKonum() {
+  const k = cikisAnlik(60000) || (await benimKonum(12000));
+  return k ? k.ll : null;
 }
 // Konumun okunur yer adı: yakın kontrol noktası, yoksa mahalle/köy, ilçe, il (Nominatim, sonra Photon), yoksa telefonun içinden
 // (484 yerAdiYerel); hiçbiri bulunamazsa koordinat

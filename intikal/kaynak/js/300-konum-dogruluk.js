@@ -1,5 +1,6 @@
 // ===== Konum doğruluğu: kendi GPS'inden en iyi fix, kaba konum uyarısı =====
-// Kendi GPS'inden en iyi konumu toplar: 25 m'den iyisi gelince ya da süre dolunca döner (yoksa son GPS kipi konumu)
+// Kendi GPS'inden en iyi konumu toplar: 25 m'den iyisi gelince ya da süre dolunca döner (yoksa son GPS kipi konumu).
+// iPhone ilk yanıtta saatler önceki son konumu verebilir: 30 sn'den eski konum hiç alınmaz (YÇN eski yerde kalıyordu, v247)
 function benimKonum(sure) {
   sure = sure || 10000;
   return new Promise(res => {
@@ -19,10 +20,13 @@ function benimKonum(sure) {
       w = konumIzle(
         p => {
           const d = Math.round(p.coords.accuracy || 99999);
-          if (!en || d < en.dog) en = { ll: [p.coords.latitude, p.coords.longitude], dog: d };
+          if (Date.now() - (p.timestamp || Date.now()) > 30000) return;
+          if (!en || d < en.dog) en = { ll: [p.coords.latitude, p.coords.longitude], dog: d, ham: p.coords.hamHiz || 0 };
           if (d <= 25) son();
         },
-        () => {},
+        e => {
+          if (e && e.code === 1) son(); // izin yok: beklenmez
+        },
         { enableHighAccuracy: true, maximumAge: 0, timeout: sure }
       );
     } catch (_) {

@@ -44,13 +44,15 @@ function sonGorulme(t) {
 const ayniGonderen = (a, b) => ((a.kim && a.kim.c) || 'r:' + a.rol) === ((b.kim && b.kim.c) || 'r:' + b.rol);
 
 // ---- metin: bağlantılar yalnız https: ve tel: (R3b) ----
-const MSJ_BAG = /https:\/\/[^\s<>"'`]+|(?<![\w+])(?:\+90[\s-]?|0)?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}(?!\d)/g;
+const MSJ_BAG = /https:\/\/[^\s<>"'`]+|(?:\+90[\s-]?|0)?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}(?!\d)/g;
 // Mesaj metnini kaçırır; https adreslerini ve cep telefonu numaralarını bağlantıya çevirir, aranan sözcüğü işaretler
 function msjMetinHTML(t) {
   t = String(t || '');
   let out = '',
     i = 0;
   for (const m of t.matchAll(MSJ_BAG)) {
+    // başka bir sayının ya da sözcüğün içindeki rakamlar telefon numarası değildir (geriye bakışlı ifade iOS 16.4'ten önce yok)
+    if (!m[0].startsWith('https://') && /[\w+]/.test(t.charAt(m.index - 1))) continue;
     out += vurgula(t.slice(i, m.index));
     i = m.index + m[0].length;
     let s = m[0];
@@ -124,7 +126,8 @@ function balonHTML(m, benC, onceki) {
   if (m.kf) h += '<div class="msj-form" data-kf="' + esc(m.kf) + '"><span class="dipnot">Form yükleniyor…</span></div>';
   if (m.txt) h += '<p class="msj-metin">' + msjMetinHTML(m.txt) + '</p>';
   // konum iletisi ve yolda bildirim (koordinatlı): yeri haritada gösteren düğme (486 konumMesajGoster)
-  if (m.txt && konumMesajLL(m.txt)) h += '<button type="button" class="dugme kucuk msj-konum" data-is="konumGoster">' + ik('konum') + 'Haritada göster</button>';
+  if (m.txt && konumMesajLL(m.txt))
+    h += '<button type="button" class="dugme kucuk msj-konum" data-is="konumGoster">' + ik('konum') + 'Haritada göster</button>';
   h +=
     '<span class="balon-alt">' +
     (p && p.pin === m.id ? ik('sabitle') + '<span class="gorunmez">Sabitlendi</span>' : '') +

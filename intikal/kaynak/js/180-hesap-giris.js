@@ -376,6 +376,11 @@ async function hesapIslem(islem, yenidenAd, km) {
 // Giriş / başvurunun ağ kısmı; ardından yapılacak bir iş (yeniden deneme) varsa onu döndürür
 async function hesapGonder(islem, ad, girisAd, profil, yenidenAd, km) {
   const kayit = islem === 'kayit';
+  // ad rütbesiyle yazıldı ("Uzm.Çvş. Ad SOYAD", uygulamanın gösterdiği gibi) ama hesap rütbesiz adla açılmış: rütbesi atılıp yeniden denenir
+  const rutbesiz = j => {
+    const y = ad.replace(/^(?:[A-Za-zÇĞİÖŞÜçğıöşü]+\.\s*)+/, '').trim();
+    return !kayit && !yenidenAd && y && y !== ad && /hesap bulunamadı/i.test((j && j.hata) || '') ? y : '';
+  };
   const { k, dog, sar } = await hesapTuret(girisAd || ad, km);
   const govde = { islem, kanal: k.kanal, jeton: k.jeton, ad, dogrula: dog };
   if (profil) {
@@ -410,7 +415,8 @@ async function hesapGonder(islem, ad, girisAd, profil, yenidenAd, km) {
     });
     // hesap rütbeyle açılmış ("Tnk.Tğm.Ad Soyad"), yalnız "Ad Soyad" yazıldı: sunucu kayıttaki adı verir, aynı şifreyle onunla
     // yeniden denenir (anahtar kayıttaki addan türer; "hesap" işlevindeki gibi, v243)
-    if (j2.yeniden && islem === 'giris' && !yenidenAd) return () => hesapIslem('giris', String(j2.yeniden), km);
+    if (j2.yeniden && islem === 'giris' && j2.yeniden !== yenidenAd) return () => hesapIslem('giris', String(j2.yeniden), km);
+    if (rutbesiz(j2)) return () => hesapIslem('giris', rutbesiz(j2), km);
     if (j2.bekliyor) {
       KB = { ad: girisAd || ad, dog, km, t0: Date.now() };
       hsSifreTemizle();
@@ -436,7 +442,8 @@ async function hesapGonder(islem, ad, girisAd, profil, yenidenAd, km) {
     body: JSON.stringify(govde)
   });
   const j = await r.json().catch(() => ({}));
-  if (j && j.yeniden && islem === 'giris' && !yenidenAd) return () => hesapIslem('giris', j.yeniden, km);
+  if (j && j.yeniden && islem === 'giris' && j.yeniden !== yenidenAd) return () => hesapIslem('giris', j.yeniden, km);
+  if (rutbesiz(j)) return () => hesapIslem('giris', rutbesiz(j), km);
   if (!r.ok || !j || !j.c)
     return hsGirisHatasi((j && j.hata) || (r.status >= 500 ? 'Sunucu yanıt vermedi; biraz sonra yeniden deneyin.' : 'İşlem yapılamadı.'));
   if (islem === 'giris' && j.gizli && j.pub) {

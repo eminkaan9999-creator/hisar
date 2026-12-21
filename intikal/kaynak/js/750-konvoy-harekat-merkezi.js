@@ -116,7 +116,7 @@ function hxAcildi() {
         const g = gecilen.has(k),
           son = k === last(),
           etiketli = k === 0 || son || k === sira,
-          p = pointAt(WPD[k]);
+          p = noktaYeri(k);
         const h =
           '<div class="isaret' +
           (g ? ' gec' : son ? ' varis' : k === sira ? ' siradaki' : '') +

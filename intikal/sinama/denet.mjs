@@ -62,6 +62,13 @@ const [sonuc] = await eslint.lintText(kod, { filePath: 'birlesik.js' });
 const hata = [], uyari = [];
 for (const m of sonuc.messages) (m.severity === 2 ? hata : uyari).push(yer(m.line) + '  ' + m.message.replace(/\.$/, '') + ' [' + (m.ruleId || 'sözdizimi') + ']');
 
+// ---- eski iPhone ----
+// Geriye bakışlı düzenli ifadeyi Safari 16.4'ten önce (iOS 15'te kalan iPhone 6s, 7, ilk SE) okuyamaz: betik tek parça olduğu için
+// uygulama hiç açılmaz (v247'ye kadar öyleydi)
+kod.split('\n').forEach((s, i) => {
+  if (/\(\?<[!=]/.test(s)) hata.push(yer(i + 1) + "  geriye bakışlı düzenli ifade: iOS 16.4'ten eski iPhone'da uygulama açılmaz (önceki karakteri yakalayıp geri yazın)");
+});
+
 // ---- satır içi işleyicilerde çağrılan adlar ----
 // Blok içindeki function bildirimleri pencereye (window) çıkar; let/const çıkmaz. Satır içi onclick yalnız pencere adlarını görür.
 const ast = acorn.parse(kod, { ecmaVersion: 2022, sourceType: 'script' });

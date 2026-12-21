@@ -153,7 +153,7 @@ async function intikalKartiCiz() {
     }
     for (let k = 1; k < last(); k++) {
       try {
-        const q = xy(pointAt(WPD[k])),
+        const q = xy(noktaYeri(k)),
           ok = gecilen.has(k) || bitti;
         g.beginPath();
         g.arc(q[0], q[1], 9, 0, 7);

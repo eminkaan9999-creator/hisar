@@ -16,7 +16,14 @@ function durumYazi() {
    görsel yine okunur. Altında durum, bulunulan yer (ilçe, MGRS), sıradaki nokta, varış, göstergeler, hava ve nokta listesi. */
 const GORSEL_P = 2.5; /* harita alanında bir ekran pikseli kaç görsel pikseli: yazılar telefon ekranındaki boyda okunur */
 const GORSEL_MH = 1000; /* harita alanının yüksekliği (görsel 1080 px geniş) */
-const GH = { anah: '', cv: null, F: null, tur: '', atf: '', is: null }; /* son inen harita altlığı (aynı görünüm yeniden indirilmez); is: süren indirme */
+const GH = {
+  anah: '',
+  cv: null,
+  F: null,
+  tur: '',
+  adYok: 0,
+  is: null
+}; /* son inen harita altlığı (aynı görünüm yeniden indirilmez); is: süren indirme */
 const tileCache = {};
 // Web Mercator: [0, 1] aralığında dünya koordinatı
 const gMerc = ll => {
@@ -34,7 +41,7 @@ function gorselAracLL() {
 // Haritanın görünümü: bütün güzergâh ve araç, kenarlarda yazı payıyla. z: 256 piksellik karoya göre kesirli yakınlık
 function gorselCerceve(mw, mh) {
   const P = GORSEL_P,
-    L_ = R.slice(),
+    L_ = R.concat(ORD.map((_, k) => noktaYeri(k))),
     a = gorselAracLL();
   if (a) L_.push(a);
   let x0 = 1,
@@ -79,7 +86,14 @@ function gorselKisalt(g, t, w) {
 function gorselIlce(ll, adi) {
   try {
     const y = ilceYakin(ll);
-    if (!y || y.d > 60000 || String(adi || '').toLocaleLowerCase('tr').includes(y.ad.toLocaleLowerCase('tr'))) return '';
+    if (
+      !y ||
+      y.d > 60000 ||
+      String(adi || '')
+        .toLocaleLowerCase('tr')
+        .includes(y.ad.toLocaleLowerCase('tr'))
+    )
+      return '';
     return ' · ' + y.ad + (y.d > 15000 ? ' yakını' : '');
   } catch (_) {
     return '';
@@ -278,7 +292,7 @@ function gorselHaritaCiz(g, F, ox, oy, alt, yazi) {
     [ux, uy] = pr(arac);
   kutu.push({ x: ux - 40, y: uy - 40, w: 80, h: 80 });
   const NK = ORD.map((pi, k) => {
-    const [x, y] = pr(pointAt(WPD[k]));
+    const [x, y] = pr(noktaYeri(k));
     kutu.push({ x: x - 17, y: y - 17, w: 34, h: 34 });
     return { x, y, s: st(k) };
   });
@@ -304,7 +318,8 @@ function gorselHaritaCiz(g, F, ox, oy, alt, yazi) {
     const t1 = String(kod(k) || '').trim() || gorselKisalt(g, adi, 170),
       w1 = g.measureText(t1).width;
     g.font = '600 30px ' + F_;
-    const t2 = t1 === String(kod(k) || '').trim() ? gorselKisalt(g, ' ' + adi + (k === last() ? gorselIlce(pointAt(WPD[k]), adi) : ''), 560) : '';
+    const t2 =
+      t1 === String(kod(k) || '').trim() ? gorselKisalt(g, ' ' + adi + (k === last() ? gorselIlce(noktaYeri(k), adi) : ''), 560) : '';
     const w2 = t2 ? g.measureText(t2).width : 0;
     let r = yerlestir(p.x, p.y, w1 + w2 + 30, 52),
       kisa = !t2;
@@ -342,7 +357,9 @@ function gorselHaritaCiz(g, F, ox, oy, alt, yazi) {
     }
   });
   // harita inmediyse il ve ilçe merkezlerinin adları (yalnız görünen alandakiler; noktaların yazılarının üstüne binmez)
-  if (!(alt && alt.cv))
+  // il ve ilçe adları telefondaki listeden, Türkçe: harita inmediyse ve uyduda (altlığın kendi yazıları İngilizceydi, v247)
+  const uydu = !!(alt && alt.cv && alt.adYok);
+  if (uydu || !(alt && alt.cv))
     try {
       let n_ = 0;
       const L_ = ilceListe()
@@ -368,14 +385,14 @@ function gorselHaritaCiz(g, F, ox, oy, alt, yazi) {
         if (!r) return;
         n_++;
         kutu.push(r);
-        g.fillStyle = '#4a4f57';
+        g.fillStyle = uydu ? '#fff' : '#4a4f57';
         g.beginPath();
         g.arc(p[0], p[1], x.il ? 7 : 5, 0, 7);
         g.fill();
         g.lineWidth = 7;
-        g.strokeStyle = 'rgba(255,255,255,.92)';
+        g.strokeStyle = uydu ? 'rgba(8,14,20,.85)' : 'rgba(255,255,255,.92)';
         g.strokeText(x.ad, r.x + 4, r.y + h / 2);
-        g.fillStyle = x.il ? '#20242b' : '#3b4048';
+        g.fillStyle = uydu ? (x.il ? '#fff' : '#e6ecf3') : x.il ? '#20242b' : '#3b4048';
         g.fillText(x.ad, r.x + 4, r.y + h / 2);
       });
     } catch (_) {}
@@ -392,7 +409,7 @@ function gorselHaritaCiz(g, F, ox, oy, alt, yazi) {
   g.beginPath();
   g.arc(ux, uy, 16, 0, 7);
   g.fill();
-  // alt şerit: işaretlerin anlamı ve haritanın kaynağı
+  // alt şerit: işaretlerin anlamı (haritanın kaynağı görsele yazılmaz, uygulamadaki haritanın köşesinde durur: v247)
   g.fillStyle = 'rgba(16,23,34,.82)';
   g.fillRect(0, mh - 48, mw, 48);
   g.font = '600 24px ' + F_;
@@ -412,18 +429,10 @@ function gorselHaritaCiz(g, F, ox, oy, alt, yazi) {
     g.fillText(t, x + 40, mh - 23);
     x += 40 + g.measureText(t).width + 28;
   });
-  const kay = (alt && alt.atf) || '';
-  if (kay) {
-    g.textAlign = 'right';
-    g.fillStyle = '#b9c4d3';
-    g.font = '500 20px ' + F_;
-    g.fillText(gorselKisalt(g, kay, mw - x - 30), mw - 16, mh - 23);
-    g.textAlign = 'left';
-  }
   g.textBaseline = 'alphabetic';
   g.restore();
 }
-// Görseli çizer. alt: inen harita altlığı ({cv, F, atf}); verilmezse harita yerine düz zemin ve il/ilçe adları
+// Görseli çizer. alt: inen harita altlığı ({cv, F, adYok}); verilmezse harita yerine düz zemin ve il/ilçe adları
 function gorselCiz(alt) {
   const W = 1080,
     H = 3200,
@@ -528,7 +537,7 @@ function gorselCiz(alt) {
     '600 30px ' + F
   );
   {
-    const vy = gorselYerYazi(pointAt(WPD[last()]));
+    const vy = gorselYerYazi(noktaYeri(last()));
     satir('Varış: ' + kod(last()) + ' ' + ad(last()) + (vy ? ' · ' + vy : ''), YAZI2, '600 30px ' + F);
   }
   // göstergeler
@@ -676,15 +685,12 @@ function tuvalDosya(cv) {
     }
   });
 }
-// Seçili harita türünün altlığı: {cv, tam, atf}. İnmezse aynı türün karo yedeği (güvenli modda yok: dış firmadan gelir), o da
-// olmazsa öbür tür (uydu ↔ yol haritası; güvenli modda yol haritası telefonda indirilmiş olabilir). Hiçbiri olmazsa null
+// Seçili harita türünün altlığı: {cv, tam, adYok: yer adları ayrıca yazılır}. İnmezse öbür tür (uydu ↔ yol haritası; güvenli modda yol haritası
+// telefonda indirilmiş olabilir; yabancı firmanın yazılı karo haritası kullanılmaz: adları İngilizce, v247). Hiçbiri olmazsa null
 async function gorselAltlikGetir(tur, F) {
-  const VK_A = GUV ? '© OpenStreetMap katkıcıları · OpenMapTiles' : '© OpenFreeMap · © OpenMapTiles · © OpenStreetMap',
-    uydu = async () => Object.assign((await gorselKaroAltlik(F, ALTLIK.uydu)) || {}, { atf: 'Uydu görüntüsü © Esri' }),
-    cizim = vk => async () => Object.assign((await gorselVkAltlik(F, vk)) || {}, { atf: VK_A }),
-    yedek = STIL[tur] && STIL[STIL[tur].yedek],
-    karo = async () => Object.assign((await gorselKaroAltlik(F, yedek.K)) || {}, { atf: yedek.atf });
-  const sira = tur === 'uydu' ? [uydu, cizim('gunduz')] : [cizim(STIL[tur].vk)].concat(!GUV && yedek ? [karo] : [], [uydu]);
+  const uydu = async () => Object.assign((await gorselKaroAltlik(F, ALTLIK.uydu.slice(0, 2))) || {}, { adYok: 1 }),
+    cizim = vk => () => gorselVkAltlik(F, vk);
+  const sira = tur === 'uydu' ? [uydu, cizim('gunduz')] : [cizim(STIL[tur].vk), uydu];
   for (const f of sira)
     try {
       const a = await f();
@@ -720,7 +726,7 @@ async function gorselHazirla() {
       gorselGoster(b);
     }
   };
-  if (GH.anah === anah && GH.cv) return bas({ cv: GH.cv, F: GH.F, atf: GH.atf });
+  if (GH.anah === anah && GH.cv) return bas({ cv: GH.cv, F: GH.F, adYok: GH.adYok });
   await bas(null);
   /* aynı anda tek indirme: süren varsa önce o biter (üst üste açılan çizim haritalar telefonun çizim belleğini tüketmesin) */
   while (GH.is) {
@@ -728,7 +734,7 @@ async function gorselHazirla() {
       await GH.is;
     } catch (_) {}
     if (no !== gorselHazirla.no) return;
-    if (GH.anah === anah && GH.cv) return bas({ cv: GH.cv, F: GH.F, atf: GH.atf });
+    if (GH.anah === anah && GH.cv) return bas({ cv: GH.cv, F: GH.F, adYok: GH.adYok });
   }
   if (no !== gorselHazirla.no) return;
   const is = (GH.is = gorselAltlikGetir(tur, F));
@@ -740,8 +746,8 @@ async function gorselHazirla() {
     if (GH.is === is) GH.is = null;
   }
   if (!alt) return;
-  if (alt.tam) Object.assign(GH, { anah, cv: alt.cv, F, tur, atf: alt.atf });
-  if (no === gorselHazirla.no) await bas({ cv: alt.cv, F, atf: alt.atf });
+  if (alt.tam) Object.assign(GH, { anah, cv: alt.cv, F, tur, adYok: alt.adYok });
+  if (no === gorselHazirla.no) await bas({ cv: alt.cv, F, adYok: alt.adYok });
 }
 // Paylaşılacak görsel dosyası (hazırsa)
 function gorselDosya() {
@@ -792,6 +798,7 @@ function notYaz() {
     rotaYok = !PTS || PTS.length < 2;
   yaz($('tnYaz'), tn >= 1 ? 'Tamamlayıcı Not-' + tn : 'İlk not');
   $('tnEksi').disabled = tn < 1;
+  cikisNotYaz(); // YÇN bulunulan yerde değilse öneri (392)
   let t = '';
   if (!rotaYok)
     try {

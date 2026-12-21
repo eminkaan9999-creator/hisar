@@ -337,7 +337,8 @@ function psBosalt() {
 // Sesli okuma için metni düzeltir: rütbe kısaltmaları, YKN/YBN, km/sa, BÜYÜK HARF soyadlar, emoji
 function konusmaMetni(t) {
   t = String(t == null ? '' : t);
-  const B = '(?<![\\p{L}\\p{N}])',
+  // sözcük başı: önceki karakter yakalanır ve geri yazılır (geriye bakışlı ifadeyi iOS 16.4'ten eski iPhone okuyamaz: uygulama açılmaz)
+  const B = '(^|[^\\p{L}\\p{N}])',
     R = [
       ['Uzm\\.\\s*Çvş\\.', 'Uzman Çavuş'],
       ['Tnk\\.\\s*', 'Tank '],
@@ -382,10 +383,10 @@ function konusmaMetni(t) {
     ];
   t = t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, ' ');
   R.forEach(([r, v]) => {
-    t = t.replace(new RegExp(B + r, 'giu'), v);
+    t = t.replace(new RegExp(B + r, 'giu'), '$1' + v);
   });
   t = t.replace(/(\d)\s*km(?!\p{L})/gu, '$1 kilometre').replace(/(\d)\s*m(?!\p{L})/gu, '$1 metre');
-  t = t.replace(/(?<!\p{L})(\p{Lu}{3,})(?!\p{L})/gu, w => w.charAt(0) + w.slice(1).toLocaleLowerCase('tr-TR'));
+  t = t.replace(/(^|[^\p{L}])(\p{Lu}{3,})(?!\p{L})/gu, (m, a, w) => a + w.charAt(0) + w.slice(1).toLocaleLowerCase('tr-TR'));
   t = t
     .replace(/ +-(?=\d)| *- *(?=\d)/g, ' ')
     .replace(/\s{2,}/g, ' ')

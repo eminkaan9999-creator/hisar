@@ -34,6 +34,7 @@ function arsivUygula() {
   const a = arsivMi();
   sinifYaz(document.body, 'arsiv', a);
   rotaKatmanUygula();
+  anaYolYaz(); // biten intikalde ana düğme yeniden "Yola çık" seçeneklerini açar (560)
   if (!a) return;
   const yol = (PTS[0][2] || '') + ' → ' + (PTS[PTS.length - 1][2] || '');
   try {

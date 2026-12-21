@@ -356,6 +356,7 @@ function izleDugmeYaz(acik) {
   yaz(b.querySelector('span'), acik ? 'İzlemeden çık' : 'Uzaktan izle');
   sinifYaz(b, 'on', acik);
   b.setAttribute('aria-pressed', acik ? 'true' : 'false');
+  anaYolYaz(); // ana ekranın ilk düğmesi izlerken "İzlemeyi bırak" olur (560)
 }
 // Komutan (uzaktan izleme) kipini açar: kanal 6 sn'de bir okunur, ntfy'den anlık iletiler dinlenir
 function izlemeBaslat(sessiz) {

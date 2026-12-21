@@ -287,3 +287,57 @@ body.arsiv .ust-hat,body.arsiv .panel-durum,body.arsiv .panel-eylem,body.arsiv .
 @media (orientation:portrait) and (max-width:352px){
   .panel-eylem>.dugme>.ik{display:none}
 }
+
+/* ───────────── Sade ana ekran (v242): dört büyük düğme, gerisi menüde ───────────── */
+/* Ana ekranda durum satırı, harita ve dört iş kalır: Yola çık / Durdur, Konvoyu izle, Bilgi notu, Mesajlar (560 anaYolYaz).
+   Kalkan düğmeler belgede durur (betikler onlara bağlı), yalnız görünmez; işleri menüde, kapalı "Diğer işler" bölümündedir
+   (Gidiş / Dönüş, Yolda bildir, Sesli asistan, Yer ara, Harita türü, mesaj yazma, arşiv kartının seyrek düğmeleri). */
+:root{--gezinme-y:128px}
+.ust-yon,#fAsist,#fKatman,#fBildir,.ana-gps,.panel-eylem,.kmtMsj,#msjSerit,#akKart,#akHizli,#akYeni,#akPlan,#akEski,.ana-harita .leaflet-control-zoom{display:none!important}
+/* boşta (intikal yokken, izlenmiyorken) ilerleme şeridi ve göstergeler yalnız "–" gösterir */
+body:not(.takipte):not(.komutan):not(.tkAcik) :is(.ust-hat,.panel-gost){display:none}
+/* harita üstünde yalnız hız, varış ve "konumum" kaldığı için haritaya daha az yer ayrılır: panel küçük telefonda da okunur */
+.panel{max-height:min(46%,calc(100% - 280px))}
+
+/* Başlıktaki Menü düğmesi */
+.ust-menu{display:flex;align-items:center;flex:none;gap:var(--b2);min-height:var(--dokun);margin-left:auto;padding:0 var(--b4) 0 var(--b3);border:1px solid var(--cizgi-2);border-radius:var(--kose-tam);background:var(--yuzey-3);color:var(--yazi);font-size:var(--y15);font-weight:700;line-height:1.2}
+.ust-menu>.ik{width:22px;height:22px}
+.ust-menu:active,.ust-menu[aria-expanded="true"]{border-color:var(--vurgu);background:var(--vurgu-zemin);color:var(--vurgu-acik)}
+
+/* Dört büyük düğme: iki sıra, iki sütun */
+.ana-isler{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:var(--b2);padding:var(--b2) max(var(--b2),var(--ga-sag)) calc(var(--b2) + var(--ga-alt)) max(var(--b2),var(--ga-sol))}
+.ana-is{position:relative;display:flex;align-items:center;justify-content:center;gap:var(--b2);min-width:0;min-height:0;padding:0 var(--b2);border:1px solid var(--cizgi-2);border-radius:var(--kose-2);background:var(--yuzey-3);color:var(--yazi);font-size:var(--y17);font-weight:700;line-height:1.2;text-align:center}
+.ana-is>.ik{flex:none;width:24px;height:24px;color:var(--vurgu-acik)}
+.ana-is>span{min-width:0;overflow-wrap:break-word}
+.ana-is:active{background:var(--yuzey-4)}
+.ana-is.on{border-color:var(--vurgu);background:var(--vurgu-zemin)}
+/* Yola çık yeşil; intikal sürerken kırmızı "Durdur"; izlerken çerçeveli "İzlemeyi bırak" */
+.ana-yol{border-color:transparent;background:var(--yesil);color:var(--koyu)}
+.ana-yol>.ik{color:inherit}
+.ana-yol:active{background:var(--yesil);filter:brightness(.9)}
+.ana-dur-ik,.ana-yol:is(.stop,.birak)>.ana-yol-ik{display:none}
+.ana-yol:is(.stop,.birak)>.ana-dur-ik{display:block}
+.ana-yol.stop,.ana-yol.stop:active{background:var(--kirmizi-dolu);color:#fff}
+.ana-yol.birak,.ana-yol.birak:active{border-color:var(--vurgu);background:var(--vurgu-zemin);color:var(--vurgu-acik)}
+/* yeni bilgi notu işareti ve okunmamış mesaj sayısı düğmenin sağ üst köşesinde */
+.ana-is>.sekme-nokta{top:var(--b2);right:var(--b2);left:auto}
+.ana-is>.rozet{position:absolute;top:6px;right:6px;box-shadow:0 0 0 2px var(--yuzey-3)}
+
+/* Menüdeki "Diğer işler": ana ekrandan kalkan bütün işler burada; başlığı büyük, içindekiler girintisiz */
+.menu-diger{margin-top:var(--b1)}
+.menu-diger>summary{min-height:60px;border:1px solid var(--cizgi-2);background:var(--yuzey-2)}
+.menu-diger>summary .satir-ad{font-weight:600}
+.menu-diger[open]>summary{margin-bottom:var(--b3)}
+.menu-diger-ic>.menu-grup:first-child{margin-top:0}
+
+/* kısa dik ekranda düğmeler 44 px'e iner; yatay telefonda dördü tek sırada */
+@media (orientation:portrait) and (max-height:640px){
+  :root{--gezinme-y:112px}
+  .ana-is{font-size:var(--y15)}
+}
+@media (orientation:landscape) and (max-height:540px){
+  :root{--gezinme-y:64px}
+  .ana-isler{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ana-is{font-size:var(--y15)}
+  .panel{max-height:none}
+}

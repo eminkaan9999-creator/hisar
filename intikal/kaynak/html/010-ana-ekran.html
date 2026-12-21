@@ -3,6 +3,7 @@
   <header class="ustbaslik ust">
     <div class="marka"><b>HİSAR</b><div class="ust-birlik" id="hBirlik"></div><span class="ust-alt">İntikal Takip Sistemi</span></div>
     <div class="bolumlu ust-yon" role="group" aria-label="Güzergah yönü"><button type="button" id="yG" class="on">Gidiş</button><button type="button" id="yD">Dönüş</button></div>
+    <button type="button" class="ust-menu" id="anaMenu" data-k="menu" aria-controls="cekmece" aria-expanded="false"><svg class="ik" aria-hidden="true"><use href="#i-menu"/></svg><span>Menü</span></button>
   </header>
   <div class="guzergah ust-hat" id="hat">
     <div id="hatHava" hidden></div>
@@ -97,11 +98,10 @@
       <button type="button" class="dugme buyuk panel-izle" id="bIzle"><svg class="ik" aria-hidden="true"><use href="#i-goz"/></svg><span>Uzaktan izle</span></button><button type="button" id="bMenu" hidden>Menü</button>
     </div>
   </section>
-  <nav class="gezinme sekme" id="altNav" aria-label="Ana gezinme">
-    <button type="button" class="gezinme-dugme anB on" data-k="harita" aria-current="page"><svg class="ik" aria-hidden="true"><use href="#i-harita"/></svg><span>Harita</span></button>
-    <button type="button" class="gezinme-dugme anB" data-k="ara"><svg class="ik" aria-hidden="true"><use href="#i-ara"/></svg><span>Ara</span></button>
-    <button type="button" class="gezinme-dugme anB" data-k="not" id="bNot"><svg class="ik" aria-hidden="true"><use href="#i-belge"/></svg><span>Bilgi notu</span><i class="sekme-nokta"></i></button>
-    <button type="button" class="gezinme-dugme anB" data-k="msj" id="anMesaj"><svg class="ik" aria-hidden="true"><use href="#i-mesaj"/></svg><span>Mesajlar</span><b class="rozet sekme-rozet" id="anMsjR"></b></button>
-    <button type="button" class="gezinme-dugme anB" data-k="menu" aria-controls="cekmece" aria-expanded="false"><svg class="ik" aria-hidden="true"><use href="#i-menu"/></svg><span>Menü</span></button>
+  <nav class="gezinme sekme ana-isler" id="altNav" aria-label="Ana işler">
+    <button type="button" class="ana-is anB ana-yol" data-k="yol" id="anaYol"><svg class="ik ana-yol-ik" aria-hidden="true"><use href="#i-oynat"/></svg><svg class="ik ana-dur-ik" aria-hidden="true"><use href="#i-durdur"/></svg><span>Yola çık</span></button>
+    <button type="button" class="ana-is anB" data-k="izle" id="anaIzle"><svg class="ik" aria-hidden="true"><use href="#i-konvoy"/></svg><span>Konvoyu izle</span></button>
+    <button type="button" class="ana-is anB" data-k="not" id="bNot"><svg class="ik" aria-hidden="true"><use href="#i-belge"/></svg><span>Bilgi notu</span><i class="sekme-nokta"></i></button>
+    <button type="button" class="ana-is anB" data-k="msj" id="anMesaj"><svg class="ik" aria-hidden="true"><use href="#i-mesaj"/></svg><span>Mesajlar</span><b class="rozet sekme-rozet" id="anMsjR"></b></button>
   </nav>
 </div>

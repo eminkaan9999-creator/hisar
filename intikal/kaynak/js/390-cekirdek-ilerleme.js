@@ -539,6 +539,7 @@ function baslatDugmeYaz(acik) {
   const b = $('bStart');
   yaz(b.querySelector('span'), acik ? 'İntikali durdur' : 'İntikali başlat');
   sinifYaz(b, 'stop', acik);
+  anaYolYaz(); // ana ekranın "Yola çık / Durdur" düğmesi (560)
 }
 /* Açılışta yarım kalan takip sürdürülsün mü (R2-05): varılmış ya da 12 saattir hiçbir izi olmayan (bayat) intikalde
    takip kendiliğinden başlamaz */

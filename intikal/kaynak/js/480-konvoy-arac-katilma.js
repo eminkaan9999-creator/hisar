@@ -303,6 +303,7 @@ function aracIzin() {
 }
 // Ana ekrandaki araç kartı: katılmadan önce "aracımı seç", katıldıktan sonra plaka, gönderim durumu, izin ve eylemler
 function aracKart() {
+  anaYolYaz(); // ana ekranın ilk düğmesi araç konvoydayken "Durdur" olur (560)
   const el = $('arcKart');
   if (!el) return;
   const a = store.get('it_arac') || {},

@@ -118,6 +118,7 @@ function canliDurdur(baskasi) {
 function canliSerit() {
   const on = CK.w != null;
   menuDurum('bCanli', on);
+  anaYolYaz(); // ana ekranın ilk düğmesi paylaşım sürerken "Durdur" olur (560)
   let el = $('canliSerit');
   if (!on) {
     if (el) el.remove();

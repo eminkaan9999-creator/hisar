@@ -1,8 +1,11 @@
-// ===== Gezinme: menü çekmecesi + alt sekme çubuğu =====
+// ===== Gezinme: menü çekmecesi + ana ekranın dört iş düğmesi =====
 // Çekmece (100-menu.html) sabit işaretlemedir: her satır gerçek düğmedir (#bX) ve işini sahibi alan bağlar.
 // Bu dosyada: satır adları (MENU_AD), menüde arama, satır/grup görünürlüğü, çekmecenin açılıp kapanması, hesap satırı,
-// iki kapı ("Yola çık", "Konvoyu izle"), alt sekmelerin işleri ve etkin sekmenin işareti. Satırın durum etiketi menuDurum('bX', …), sayı rozeti rozetYaz('bX', n) ile
+// iki kapı ("Yola çık", "Konvoyu izle"), ana ekranın dört iş düğmesi (#altNav) ve başlıktaki Menü düğmesi. Satırın durum etiketi menuDurum('bX', …), sayı rozeti rozetYaz('bX', n) ile
 // yazılır (005). Satırı gizlemek için sahibi hidden kullanır; gizli satır yer kaplamaz, satırı kalmayan grup başlığıyla kaybolur.
+/* Sade ana ekran (v242): ana ekranda yalnız dört büyük iş düğmesi (Yola çık/Durdur, Konvoyu izle, Bilgi notu, Mesajlar) ve
+   başlıkta Menü vardır. Menüde her şey tek kapalı "Diğer işler" bölümündedir (#menuDiger); ana ekrandan kalkan işler (Gidiş/Dönüş,
+   Yolda bildir, Sesli asistan, Yer ara, Harita türü) orada satırdır. Kalkan öğeler betikler için sayfada durur, yalnız görünmez (30-cati). */
 
 // Menü satırlarının adları (tek kaynak: başka ekranlar satır adını buradan okur)
 const MENU_AD = {
@@ -44,7 +47,12 @@ const MENU_AD = {
   bGuvMod: 'Güvenli mod',
   bAyar: 'Bilgi notu biçimi',
   bWSifirla: 'Gösterge yerlerini sıfırla',
-  bGuncel: 'Uygulamayı güncelle'
+  bGuncel: 'Uygulamayı güncelle',
+  bYonDegis: 'Gidiş / Dönüş',
+  bYolBildir: 'Yolda bildir',
+  bAsistan: 'Sesli asistan',
+  bYerAra: 'Yer ara',
+  bKatman: 'Harita türü'
 };
 // Aramada adla birlikte bakılan eski adlar ve eş anlamlılar (eski sürümü bilen kullanıcı da bulsun)
 const MENU_ARA = {
@@ -88,7 +96,12 @@ const MENU_ARA = {
   bGuvMod: 'güvenli mod normal mod gizlilik konum firma uydu hava adres arama yol tarifi harita kaynağı',
   bAyar: 'bilgi notu biçim şablon ayar ayarları kişiler kurulum',
   bWSifirla: 'gösterge yerleri sıfırla düzen',
-  bGuncel: 'güncelleme sürüm yenile'
+  bGuncel: 'güncelleme sürüm yenile',
+  bYonDegis: 'gidiş dönüş yön değiştir geri',
+  bYolBildir: 'bildir olay kaza tehlike uyarı yol durumu',
+  bAsistan: 'asistan sesli komut mikrofon konuş soru',
+  bYerAra: 'ara arama yer bul adres köy mahalle kontrol noktası',
+  bKatman: 'katman uydu gece yol haritası altlık harita türü'
 };
 const MENU_GELISMIS_ARA = 'gelişmiş deneme kipi simülasyon kaydırıcı ilerlemeyi sıfırla';
 /* Sade menü (v238): yola çıkmanın ve izlemenin herkeste tek kapısı var: "Yola çık" ve "Konvoyu izle" (aşağıda, Kapılar). Eski
@@ -131,7 +144,7 @@ const menuKatla = s =>
     .toLocaleLowerCase('tr')
     .replace(/[çğıöşüâîû]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' })[c]);
 const MENU = { odak: null, bekle: 0, gozcu: null };
-const menuSekme = () => document.querySelector('#altNav .anB[data-k=menu]');
+const menuSekme = () => $('anaMenu');
 
 // adlar bir kez yazılır (satırın son çocuğu her zaman bir öğedir, metin düğümü değil)
 for (const id in MENU_AD) {
@@ -173,6 +186,13 @@ const menuKurallar = () => {
   sinifYaz($('bBildM'), 'menu-gizli', bildAcik);
   const h = store.get('it_hesap');
   sinifYaz($('bProfil'), 'menu-gizli', !(h && h.c && hesapVar() && !h.profil));
+  /* Gidiş / Dönüş: o anki yön etikette; güzergahsız kurulumda satır çıkmaz */
+  let rota = false;
+  try {
+    rota = !!(ROUTE && ROUTE.G && ROUTE.G.length > 1);
+  } catch (_) {}
+  sinifYaz($('bYonDegis'), 'menu-gizli', !rota);
+  menuDurum('bYonDegis', yon === 'D' ? 'Dönüş' : 'Gidiş');
 };
 const menuDuzen = () => {
   const C = $('cekmece'),
@@ -213,6 +233,8 @@ const menuDuzen = () => {
   bulunan += gelSatir;
   sinifYaz(gel, 'menu-elendi', !(gelUyar || gelSatir));
   if (kelime.length && (gelUyar || gelSatir) && !gel.open) gel.open = true;
+  /* her şey "Diğer işler"in içinde: aranan bulunduysa o da açılır */
+  if (kelime.length && (bulunan || gelUyar)) $('menuDiger').open = true;
   const bos = C.querySelector('.menu-bos'),
     sonucYok = kelime.length > 0 && !bulunan && !gelUyar;
   if (sonucYok) yaz(bos.querySelector('.menu-bos-yazi'), '“' + ham + '” menüde yok. Bir yer arıyorsanız haritada arayın.');
@@ -363,6 +385,24 @@ function cekmeceKapat() {
   };
   $('bYolaCik').onclick = yolaCik;
   $('bKonvoyIzle').onclick = konvoyuIzle;
+  /* ana ekrandan menüye taşınan işler (v242): işleri eskisi gibi sahiplerinin */
+  $('bYonDegis').onclick = () => {
+    const y = yon === 'G' ? 'D' : 'G';
+    if (y !== yon && watchId != null) {
+      toast('Takip sürerken yön değiştirilemez. Önce intikali durdurun.');
+      return;
+    }
+    yonSec(y);
+    if (yon === y) toast(y === 'D' ? 'Dönüş güzergahı açıldı' : 'Gidiş güzergahı açıldı');
+  };
+  $('bYolBildir').onclick = () => bildirAc();
+  $('bAsistan').onclick = () => asistanBaslat();
+  $('bYerAra').onclick = () => sekmeAra();
+  $('bKatman').onclick = () => katmanAc();
+  $('anaMenu').addEventListener('click', () => {
+    if ($('cekmece').classList.contains('acik')) cekmeceKapat();
+    else cekmeceAc();
+  });
 })();
 
 // ---- Kapılar: "Yola çık" ve "Konvoyu izle" ----
@@ -400,6 +440,9 @@ function kapiAltYaz() {
       .join(', ');
   } catch (_) {}
   yaz($('yolaCikAlt'), ilkBuyuk(y || 'Konvoyla yola çıkın'));
+  /* ana ekrandaki "Yola çık" güzergah hazırsa intikali başlatır; menüdeki kapı her zaman seçenekleri açar: adı karışmasın */
+  const ad = $('bYolaCik') && $('bYolaCik').querySelector('.satir-ad');
+  if (ad) yaz(ad, menuKomutanMi() ? 'Yeni konvoy' : 'Araca katıl');
   const komutan = menuKomutanMi(),
     ek = [komutan && menuSatirAcik('bHm') ? 'Harekât Merkezi' : '', menuSatirAcik('bHz') ? 'hız ihlalleri' : ''].filter(Boolean);
   yaz($('konvoyIzleAlt'), ek.length ? 'Araçlar, ' + ek.join(', ') : 'Araçlar nerede, ne durumda');
@@ -540,7 +583,9 @@ $('altNav').addEventListener('click', e => {
   }
   let acikti = $('cekmece').classList.contains('acik');
   cekmeceKapat();
-  if (k === 'harita') {
+  if (k === 'yol') anaYolTikla();
+  else if (k === 'izle') konvoyuIzle();
+  else if (k === 'harita') {
     document.querySelectorAll('.ov.open').forEach(ov => {
       if (ov.hasAttribute('data-kalici')) return;
       pencereKapat(ov);
@@ -553,9 +598,68 @@ $('altNav').addEventListener('click', e => {
   }
   // not: Bilgi notu sekmesinin (#bNot) işini sahibi (not alanı) bağlar
 });
-// Açılışta bir kez (730 · ilkDuzen): sekme işaretini kurar. Birden çok çağrılabilir.
+/* Ana ekranın ilk düğmesi (v242). Bu telefonda bir şey sürüyorsa onu durdurur: intikal ("Durdur", onaylı), konvoydaki araç
+   (aracBirak kendisi sorar), canlı konum ("Durdur", onaylı); yalnız konvoy izleniyorsa "İzlemeyi bırak". Hiçbiri yoksa "Yola çık":
+   güzergah hazırsa intikali başlatır (eski "İntikali başlat" ile aynı iş), değilse "Yola çık" seçeneklerini açar (yolaCik).
+   Durum değişince sahipleri çağırır: baslatDugmeYaz (390), izleDugmeYaz (090), arsivUygula (370), aracKart (480), canliSerit (330). */
+// İşlev bildirimi (const değil): sahipler açılışta 560'tan önce çağırabilir
+function anaYolDurum() {
+  // her okuma ayrı korunur: açılışta henüz tanımlanmamış bir ad (AR 480'de, CK 330'da) öbürlerini bozmasın
+  const oku = f => {
+    try {
+      return !!f();
+    } catch (_) {
+      return false;
+    }
+  };
+  const takip = oku(() => watchId != null),
+    arac = oku(() => AR.w != null),
+    canli = oku(() => CK.w != null),
+    rota = oku(() => ROUTE && ROUTE.G && ROUTE.G.length > 1),
+    arsiv = oku(() => arsivMi());
+  if (takip) return 'durdur';
+  if (arac) return 'arac';
+  if (canli) return 'canli';
+  if (document.body.classList.contains('komutan')) return 'birak';
+  return rota && !arsiv ? 'basla' : 'sec';
+}
+function anaYolYaz() {
+  const b = $('anaYol');
+  if (!b) return;
+  try {
+    const d = anaYolDurum(),
+      dur = d === 'durdur' || d === 'arac' || d === 'canli';
+    yaz(b.querySelector('span'), dur ? 'Durdur' : d === 'birak' ? 'İzlemeyi bırak' : 'Yola çık');
+    sinifYaz(b, 'stop', dur);
+    sinifYaz(b, 'birak', d === 'birak');
+    b.dataset.durum = d;
+    sinifYaz(document.body, 'takipte', d === 'durdur');
+  } catch (_) {}
+}
+async function anaYolTikla() {
+  const d = anaYolDurum();
+  if (d === 'durdur') {
+    if (
+      !(await onay('İntikal durdurulsun mu?', 'Konumunuz artık konvoya gönderilmez. Yeniden başlatmak için "Yola çık"a basın.', {
+        evet: 'Durdur',
+        tehlike: true
+      }))
+    )
+      return;
+    if (watchId != null) startStop();
+  } else if (d === 'arac') await aracBirak();
+  else if (d === 'canli') {
+    if (!(await onay('Canlı konum durdurulsun mu?', 'Konumunuz artık paylaşılmaz.', { evet: 'Durdur', tehlike: true }))) return;
+    if (CK.w != null) canliDurdur();
+  } else if (d === 'birak') $('bIzle').click();
+  else if (d === 'basla') startStop();
+  else yolaCik();
+  anaYolYaz();
+}
+// Açılışta bir kez (730 · ilkDuzen): sekme işaretini ve ana düğmeyi kurar. Birden çok çağrılabilir.
 function gezinmeKur() {
   sekmeIsaretle();
+  anaYolYaz();
 }
 /* ===== Güvenli mod satırı (001): durum, açıklama ve geçiş. Mod sayfanın başındaki betikte okunduğu için geçişte uygulama yeniden açılır ===== */
 menuDurum('bGuvMod', GUV);

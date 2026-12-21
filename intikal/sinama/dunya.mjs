@@ -490,7 +490,8 @@ export async function uygulamaHazir(telefon, { zamanAsimi = 20000 } = {}) {
 // Arayüz yeniden yazılınca yalnız burası ve aşağıdaki adımlar uyarlanır; sahte sunucu ve örnekler aynı kalır.
 
 export const SECICI = {
-  altSekme: k => '#altNav .anB[data-k=' + k + ']', // harita | ara | not | msj | menu
+  // ana ekranın dört büyük düğmesi (v242): yol (Yola çık / Durdur / İzlemeyi bırak) | izle | not | msj; 'menu' başlıktaki Menü düğmesidir
+  altSekme: k => (k === 'menu' ? '#anaMenu' : '#altNav .anB[data-k=' + k + ']'),
   cekmece: '#cekmece.acik',
   cekmeceOge: id => '#cekmece #' + id, // yeni çekmecede menü düğmelerinin kendisi çekmecenin içindedir
   hesap: {
@@ -500,13 +501,17 @@ export const SECICI = {
   },
   kur: { pencere: '#kur', kod: '#kurKod', dugme: '#kurBtn' },
   izleyenler: { pencere: '#ovIzl', kapat: '#izlKapat', liste: '#hsListe', satir: '#hsListe .hsS', hesapDugmesi: '#kimDegis' },
-  ana: { baslat: '#bStart', izle: '#bIzle', durum: '#durum', birlik: '#hBirlik' }
+  /* baslat: ana ekranın ilk büyük düğmesi (güzergah hazırsa intikali başlatır, sürerken "Durdur", izlerken "İzlemeyi bırak");
+     izle: gizli "Uzaktan izle" düğmesi, yalnız durum için (.on = izleniyor); eski #bStart da durumu taşır (.stop = takip sürüyor) */
+  ana: { baslat: '#anaYol', izle: '#bIzle', durum: '#durum', birlik: '#hBirlik', menu: '#anaMenu' }
 };
 
 /** Menü düğmelerinin kimlikleri (çekmecedeki öğeler bunlara bağlıdır). İki kapı ("Yola çık", "Konvoyu izle") menünün başındadır;
  *  eski başlatma/izleme satırları herkeste kapalı "Tüm konvoy işleri" bölümünde (#menuKonvoy), kimlikleri aynı. */
 export const MENU = {
   yolaCik: 'bYolaCik', konvoyuIzle: 'bKonvoyIzle',
+  // v242: ana ekrandan kalkan düğmelerin menü satırları ("Diğer işler" içinde)
+  yonDegis: 'bYonDegis', yoldaBildir: 'bYolBildir', asistan: 'bAsistan', yerAra: 'bYerAra', haritaTuru: 'bKatman',
   izinliIntikal: 'bGorev', hizliKonvoy: 'bHizli', guzergah: 'bDuzenle', konvoyDurumu: 'bKd', harekatMerkezi: 'bHm', hizIhlalleri: 'bHz', canliKonum: 'bCanli',
   rapor: 'bRapor', bilgiNotu: 'bAyar', profil: 'bProfil', hesaplar: 'bIzl', bildirimler: 'bBildM', yonetim: 'bYon', aracDavet: 'bAracDavet', aracKatil: 'bAracKatil',
   arkaPlanKonumu: 'bIzci'
@@ -600,7 +605,7 @@ export async function menuSec(telefon, id, { yol = 'kimlik', zorla = false } = {
     e.click();
   });
 }
-/** Çekmeceyi alt çubuktaki "Menü" sekmesiyle açar; açılmasını ve kayarak girişin bitmesini bekler. */
+/** Çekmeceyi başlıktaki "Menü" düğmesiyle açar; açılmasını ve kayarak girişin bitmesini bekler. */
 export async function cekmeceAc(telefon) {
   const p = telefon.page;
   if (!(await p.locator(SECICI.cekmece).count())) await p.locator(SECICI.altSekme('menu')).click();
@@ -620,7 +625,7 @@ export async function cekmeceKapat(telefon) {
   if (await p.locator(SECICI.cekmece).count()) await p.locator('#mKapat').click();
   await cekmeceKapandi(p);
 }
-/** Çekmece üzerinden menü öğesi seçer (alt çubuk → Menü → öğe), kullanıcının yaptığı gibi. Gizli ya da aramayla elenmiş öğe: bkz. menuSec. */
+/** Çekmece üzerinden menü öğesi seçer (Menü → Diğer işler → öğe), kullanıcının yaptığı gibi. Gizli ya da aramayla elenmiş öğe: bkz. menuSec. */
 async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
   const p = telefon.page;
   await cekmeceAc(telefon);
@@ -629,10 +634,11 @@ async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
   const d = await oge.evaluate(o => ({
     gizli: o.hidden || o.classList.contains('menu-gizli') || !!o.closest('.menu-gizli'),
     elendi: o.classList.contains('menu-elendi'),
-    // kapalı bölüm: Gelişmiş ya da iç içe bölüm (Tüm konvoy işleri, Biten intikaller, Ses ayarları)
+    // kapalı bölümler, dıştan içe: Diğer işler, sonra Gelişmiş ya da iç içe bölüm (Tüm konvoy işleri, Biten intikaller, Ses ayarları)
     kapali: (() => {
-      const k = o.closest('details:not([open])');
-      return k ? '#' + k.id : '';
+      const L = [];
+      for (let k = o.closest('details:not([open])'); k; k = k.parentElement && k.parentElement.closest('details:not([open])')) L.unshift('#' + k.id);
+      return L;
     })()
   }));
   if (d.gizli && !zorla) throw new Error('menuSec: öğe bu durumda menüde gizli: ' + id);
@@ -640,7 +646,11 @@ async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
     await p.fill('#ckAra', '');
     await p.waitForFunction(i => !document.getElementById(i).classList.contains('menu-elendi'), id);
   }
-  if (d.kapali) await p.locator(d.kapali + ' > summary').click();
+  for (const k of d.kapali) {
+    const ozet = p.locator(k + ' > summary');
+    await ozet.scrollIntoViewIfNeeded();
+    await ozet.click();
+  }
   await oge.scrollIntoViewIfNeeded();
   await oge.click();
   await cekmeceKapandi(p);
@@ -961,25 +971,28 @@ export { mesajlarAc, sohbetAc, mesajGonder, mesajBekle } from './akis/mesaj-yard
 
 // ─────────────────────────────────────────── intikal ve konum adımları ───────────────────────────────────────────
 
-/** "Uzaktan izle" kipindeyse çıkar (izleme kipinde "İntikali Başlat" düğmesi görünmez). */
+/** "Uzaktan izle" kipindeyse çıkar: izlerken ana ekranın ilk düğmesi "İzlemeyi bırak"tır (v242). */
 export async function izlemedenCik(telefon) {
   const p = telefon.page;
   if (await p.locator(SECICI.ana.izle + '.on').count()) {
-    await p.click(SECICI.ana.izle);
-    await p.waitForSelector(SECICI.ana.izle + ':not(.on)');
+    await p.waitForSelector(SECICI.ana.baslat + '.birak');
+    await p.click(SECICI.ana.baslat);
+    await p.waitForSelector(SECICI.ana.izle + ':not(.on)', { state: 'attached' });
   }
 }
-/** İntikali başlatır ("İntikali Başlat"). Konum izni ve (kanallı kurulumda) onaylı hesap gerekir. */
+/** İntikali başlatır (ana ekranda "Yola çık"; güzergah hazır olmalı). Konum izni ve (kanallı kurulumda) onaylı hesap gerekir. */
 export async function intikalBaslat(telefon) {
   const p = telefon.page;
   await izlemedenCik(telefon);
   await p.click(SECICI.ana.baslat);
   await p.waitForFunction(() => localStorage.getItem('it_takip') === '1' && document.getElementById('bStart').classList.contains('stop'));
 }
-/** İntikali durdurur. */
+/** İntikali durdurur: ana ekranda "Durdur", sonra onay kutusunda "Durdur". */
 export async function intikalDurdur(telefon) {
   const p = telefon.page;
   await p.click(SECICI.ana.baslat);
+  await p.waitForSelector(HSEC.onay.pencere + '.open');
+  await p.click(HSEC.onay.evet);
   await p.waitForFunction(() => localStorage.getItem('it_takip') === '0');
 }
 const mesafe = (a, b) => {

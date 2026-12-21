@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hisar Gözcü</title>
+<meta name="description" content="Hava aracı sesini dinleyen nöbet konsolu: Uçan Göz, Gözü Kara, helikopter ve uçak sesini ayırır, kayıtlı olmayanı bildirir.">
+<link rel="canonical" href="https://eminkaan9999-creator.github.io/hisar/gozcu/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hisar Gözcü">
+<meta property="og:title" content="Hisar Gözcü">
+<meta property="og:description" content="Hava aracı sesini dinleyen nöbet konsolu: Uçan Göz, Gözü Kara, helikopter ve uçak sesini ayırır, kayıtlı olmayanı bildirir.">
+<meta property="og:url" content="https://eminkaan9999-creator.github.io/hisar/gozcu/">
+<meta property="og:locale" content="tr_TR">
+<meta name="theme-color" content="#0a0d0f">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hisar Gözcü">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&amp;display=swap" media="print" onload="this.media='all'">
+<style>
+/* Gözetleme konsolu: tek koyu palet, köşeli paneller, ince çizgiler. Durum renkleri askerî sembol renkleri: dost mavi, bilinmeyen sarı, yabancı kırmızı. */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#0a0d0f;--pan:#11161a;--pan2:#161c21;--line:#27323a;--ink:#dde5e9;--dim:#8b9ba4;--blue:#5aa9e6;--yel:#e6c548;--red:#e0474c;--pri:#1a3a52;--priL:#3d82b3}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 "IBM Plex Sans Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+h1,h2,h3,p,dl,dd{margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.mono,time,pre,.ro dd{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.cap,dt,.tag,.btn,h2,nav button,.lamp,.brand{text-transform:uppercase;letter-spacing:.05em}
+.pad{padding-inline:max(14px,calc((100% - 780px)/2))}
+claude-header{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 14px;background:var(--pan);border-bottom:1px solid var(--line);--claude-color:var(--ink);--claude-background:transparent;--claude-font-family:inherit}
+.brand{font-weight:700;font-size:17px;letter-spacing:.09em;margin-inline-end:auto;white-space:nowrap}
+.lamp{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--dim);border:1px solid var(--line);padding:5px 9px;white-space:nowrap}
+.lamp::before{content:"";width:8px;height:8px;background:#46535b}
+.lamp.on::before{background:#7fd08a}.lamp.bizim::before{background:var(--blue)}.lamp.dogrula::before{background:var(--yel)}.lamp.yabanci::before{background:var(--red)}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.view{display:none;padding-bottom:24px}.view.on{display:block}
+
+/* Durum bandı */
+.st{padding-block:11px 13px;background:var(--pan);border-bottom:1px solid var(--line)}
+.stHead{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--dim)}
+.st h1{font-size:clamp(34px,10.5vw,44px);font-weight:700;line-height:1;margin:7px 0 6px;letter-spacing:.03em;text-transform:uppercase;overflow-wrap:anywhere}
+.st #stSub{font-size:16px;max-width:46em}
+.st.off h1,.st.calib h1{color:var(--dim)}
+.st.bizim{background:var(--blue);color:#04121d}.st.dogrula{background:var(--yel);color:#1a1500}.st.yabanci{background:var(--red);color:#170304}
+.st.bizim .stHead,.st.dogrula .stHead,.st.yabanci .stHead{color:inherit}
+
+/* Spektrogram ve göstergeler */
+.scopeBox{background:#06090b}
+.scHead{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--dim);padding-block:6px 5px}
+.scWrap{position:relative;border-block:1px solid var(--line)}
+#scope{display:block;width:100%;height:clamp(150px,25vh,220px)}
+.tick{position:absolute;left:0;right:0;border-top:1px solid #ffffff12;pointer-events:none}
+.tick span{position:absolute;left:4px;top:-10px;font:13px/1.3 "IBM Plex Mono",ui-monospace,Menlo,monospace;color:#b9c6cc;background:#06090bcc;padding:0 3px}
+#lvl{height:4px;background:#0d1114}#lvlBar{display:block;height:100%;width:0;background:#7f9aa8}
+.ro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line);background:var(--pan)}
+.ro div{padding:7px 10px 8px;border-right:1px solid var(--line);border-top:1px solid var(--line)}
+.ro div:nth-child(3n){border-right:0}
+.ro dt{font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ro dd{margin-top:2px;font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
+
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-block:12px 4px}
+.wide{grid-column:1/-1}
+.btn{min-height:46px;padding:10px 12px;border-radius:2px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);font-weight:600;font-size:15px;line-height:1.15;cursor:pointer;text-align:center}
+.btn.pri{background:var(--pri);border-color:var(--priL);color:#eaf4fb}
+.btn.sel{border-color:var(--ink);background:#222b31}
+.btn.sm{min-height:44px;font-size:14px;padding:8px 12px}
+.btn:disabled{opacity:.5}
+.camWrap{position:relative;border:1px solid var(--line);background:#000;margin-top:8px}
+.camWrap video{display:block;width:100%;height:auto}
+.camWrap canvas{position:absolute;inset:0;width:100%;height:100%}
+.sub{color:var(--dim);font-size:15px}
+.block{padding-block:14px 0}
+.cap{font-size:13px;font-weight:600;color:var(--dim);margin-bottom:7px}
+.rowc{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rule{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));border:1px solid var(--line);border-top:0;background:var(--pan)}
+.rule div{padding:9px 11px;border-top:1px solid var(--line);font-size:15px;color:var(--dim)}
+.rule .tag{margin-bottom:5px}
+
+/* Listeler */
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:13px 11px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.head h2{font-size:22px;font-weight:700;line-height:1.1}
+.note{color:var(--dim);font-size:15px;padding-block:10px;border-bottom:1px solid var(--line)}
+.item{padding-block:12px;border-bottom:1px solid var(--line)}
+.item h3{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+.item .rowc{margin-top:10px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin-top:7px}
+.kv dt{color:var(--dim);font-size:13px;padding-top:2px;white-space:nowrap}
+.kv dd{font-size:15px;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.tag.bizim{background:var(--blue);color:#04121d;border-color:transparent}
+.tag.dogrula{background:var(--yel);color:#1a1500;border-color:transparent}
+.tag.yabanci{background:var(--red);color:#170304;border-color:transparent}
+.empty{padding-block:22px;color:var(--dim);font-size:16px}
+.evt{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.evt time{font-weight:500;font-size:18px}
+.evimg{display:block;width:100%;max-width:360px;border:1px solid var(--line);margin-top:10px}
+
+/* Tanıma kartları */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 26px}
+.card{display:grid;grid-template-columns:116px minmax(0,1fr);gap:14px;padding-block:14px;border-bottom:1px solid var(--line);align-items:start}
+.sil{border:1px solid var(--line);background:#0d1215;padding:8px 8px 5px;text-align:center}
+.sil svg{width:100%;height:auto;color:#cfd8dc;display:block}
+.sil span{display:block;font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em;margin-top:4px}
+.card h3{font-size:18px;font-weight:700}
+.card .rowc{margin-top:10px}
+.quiz{border:1px solid var(--line);padding:14px;margin-block:12px 4px;background:var(--pan)}
+.quiz h3{font-size:18px;font-weight:700;margin-bottom:10px}
+.qpic{max-width:230px;margin:4px auto 12px}
+.opts{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.opts .ok{background:var(--blue);color:#04121d;border-color:transparent}
+.opts .no{background:var(--red);color:#170304;border-color:transparent}
+
+/* Alt sekmeler */
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);background:var(--pan)}
+nav button{min-height:56px;background:none;border:0;border-top:2px solid transparent;color:var(--dim);font-weight:600;font-size:13px;display:grid;justify-items:center;align-content:center;gap:3px;cursor:pointer;padding:5px 2px}
+nav button[aria-current=page]{color:var(--ink);border-top-color:var(--blue)}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:square;stroke-linejoin:miter}
+
+/* Alttan açılan pencere */
+#sheet{position:fixed;inset:0;background:#000c;display:grid;align-items:end;z-index:5}
+.sheet{background:var(--pan);border-top:1px solid var(--priL);padding:16px max(14px,calc((100% - 620px)/2)) 20px;max-height:88%;overflow:auto}
+.sheet h2{font-size:20px;font-weight:700;line-height:1.15;margin-bottom:10px}
+.sheet p{margin-bottom:10px}
+.sheet label{display:block;font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);margin:12px 0 4px}
+.sheet input[type=text],.sheet select{width:100%;min-height:46px;border-radius:2px;border:1px solid var(--line);background:var(--bg);padding:9px 11px;font-size:16px}
+.sheet .chk{display:flex;align-items:center;gap:10px;margin:14px 0}
+.sheet .chk input{width:22px;height:22px}
+.sheet .chk label{margin:0;text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink);font-weight:400}
+.sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);padding:12px;font-size:14px;line-height:1.5;margin:0 0 12px}
+.sheet .acts{padding-block:8px 0}
+.bar{height:8px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;width:0;background:var(--blue)}
+/* Ana ekrandan tam ekran açılınca çentik ve alt çubuk payı */
+claude-header{padding-top:calc(6px + env(safe-area-inset-top,0px));padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+nav{padding-bottom:env(safe-area-inset-bottom,0px)}
+#ipucu{border:1px solid var(--line);background:var(--pan);padding:9px 11px;margin-top:12px;font-size:15px;color:var(--dim)}
+</style>
+</head>
+<body>
+<claude-header><span class="brand">Hisar Gözcü</span><span id="mode" class="lamp">Kapalı</span></claude-header>
+
+<main>
+  <section id="v-nobet" class="view on">
+    <div id="st" class="st pad off">
+      <div class="stHead"><span id="stSmall" class="cap" style="margin:0;color:inherit">Dinleme kapalı</span><span id="clock" class="mono"></span></div>
+      <h1 id="stBig">Beklemede</h1>
+      <p id="stSub">Cihazı açık alana, konuşma ve araç gürültüsünden uzağa yerleştirip nöbeti başlatın.</p>
+    </div>
+    <div class="scopeBox" id="scopeBox" hidden>
+      <div class="scHead pad"><span class="cap" style="margin:0">Spektrogram · Hz</span><span class="mono">son 30 sn →</span></div>
+      <div class="scWrap" id="scWrap"><canvas id="scope" aria-label="Canlı spektrogram: yatay zaman, dikey frekans"></canvas></div>
+      <div id="lvl"><i id="lvlBar"></i></div>
+      <dl class="ro" id="ro">
+        <div><dt>Frekans</dt><dd id="roF0">—</dd></div>
+        <div><dt>Güven</dt><dd id="roConf">—</dd></div>
+        <div><dt>Süre</dt><dd id="roDur">—</dd></div>
+        <div><dt>Ses düzeyi</dt><dd id="roLev">—</dd></div>
+        <div><dt>Eğilim</dt><dd id="roTr">—</dd></div>
+        <div><dt>Kamera</dt><dd id="roCam">Kapalı</dd></div>
+      </dl>
+    </div>
+    <div id="acts" class="acts pad"></div>
+    <div id="camBox" class="pad" hidden>
+      <div class="camWrap"><video id="camV" playsinline muted></video><canvas id="camO"></canvas></div>
+      <p id="camMsg" class="sub" style="margin-top:6px"></p>
+    </div>
+    <div class="pad"><p id="ipucu" hidden></p></div>
+    <div id="flyRow" class="block pad"></div>
+    <div id="last" class="block pad"></div>
+    <div id="how" class="block pad">
+      <h3 class="cap">Karar kuralı</h3>
+      <div class="rule">
+        <div><span class="tag bizim">Bizim</span><br>Kayıtlı hava aracı için uçuş bildirimi var ve ses ona uyuyor.</div>
+        <div><span class="tag dogrula">Doğrula</span><br>Ses kayıtlı birine benziyor ama bildirim yok, ya da ne olduğu kesin değil.</div>
+        <div><span class="tag yabanci">Yabancı</span><br>Hava aracı sesi net; kayıtlı ve bildirimli hiçbir araca uymuyor.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-bizimkiler" class="view">
+    <div class="head pad"><h2>Kayıtlı hava araçları</h2><button class="btn pri" data-act="airAdd">Ekle</button></div>
+    <p class="note pad">Kayıtlı hava aracı uçuşa çıkarılınca sesi "bizim" sayılır. Bildirim yokken duyulan her hava aracı alarm verir.</p>
+    <div id="airList" class="pad"></div>
+  </section>
+
+  <section id="v-egitim" class="view">
+    <div class="head pad"><h2>Tanıma kartları</h2><button class="btn pri" data-act="quizGo">Sınavı başlat</button></div>
+    <div id="quiz" class="pad" hidden></div>
+    <div id="cards" class="cards pad"></div>
+    <p class="sub pad" style="padding-top:12px">Örnek sesler yapaydır: gerçek kayıt değil, her türün ayırt edici ses yapısının benzetimidir.</p>
+  </section>
+
+  <section id="v-olaylar" class="view">
+    <div class="head pad"><h2>Olay kaydı</h2><button class="btn" data-act="evClear">Tümünü sil</button></div>
+    <div id="evList" class="pad"></div>
+  </section>
+</main>
+
+<nav id="tabs" aria-label="Bölümler">
+  <button data-tab="nobet"><svg viewBox="0 0 24 24"><path d="M3 18a9 9 0 0 1 18 0M7.5 18a4.5 4.5 0 0 1 9 0M12 18V6"/></svg>Nöbet</button>
+  <button data-tab="bizimkiler"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M8 3v18"/></svg>Kayıtlı</button>
+  <button data-tab="egitim"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9h16M9 9v11"/></svg>Tanıma</button>
+  <button data-tab="olaylar"><svg viewBox="0 0 24 24"><path d="M5 5h14M5 10h14M5 15h14M5 20h8"/></svg>Olaylar</button>
+</nav>
+
+<div id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheetIn"></div></div>
+
+<script src="core.js?v=1"></script>
+<script src="synth.js?v=1"></script>
+<script src="cam.js?v=1"></script>
+<script src="app.js?v=1"></script>
+<script src="pwa.js?v=1"></script>
+</body>
+</html>

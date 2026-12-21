@@ -299,6 +299,8 @@ body.arsiv .ust-hat,body.arsiv .panel-durum,body.arsiv .panel-eylem,body.arsiv .
 body.konumKapali .ana-gps{display:flex!important;border-color:var(--kirmizi-dolu);background:var(--kirmizi-dolu);color:#fff}
 body.konumKapali .ana-gps>.ik{color:#fff}
 body.konumKapali .ana-gps-yazi>small{display:none}
+#ovKonumOn .konum-on{font-size:var(--y17);line-height:1.4;font-weight:600;color:var(--yazi)}
+#ovKonumOn .konum-on b{color:var(--vurgu-acik)}
 /* boşta (intikal yokken, izlenmiyorken) ilerleme şeridi ve göstergeler yalnız "–" gösterir */
 body:not(.takipte):not(.komutan):not(.tkAcik) :is(.ust-hat,.panel-gost){display:none}
 /* harita üstünde yalnız hız, varış ve "konumum" kaldığı için haritaya daha az yer ayrılır: panel küçük telefonda da okunur */

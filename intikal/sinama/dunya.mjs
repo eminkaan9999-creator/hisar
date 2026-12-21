@@ -206,7 +206,9 @@ let _telefonNo = 0;
  * @param {object}  [sec.hesap]          hazirHesap() sonucu: arayüzden kayıt yapmadan oturumu açık başlatır
  * @param {object}  [sec.depo]           ilk açılıştan önce yerel depoya yazılacak ek anahtarlar ({ it_izle: 1 } gibi)
  * @param {[number, number]|null} [sec.konum]  [enlem, boylam]; null: konum henüz bilinmiyor (konumAyarla ile sonradan verilir)
- * @param {boolean} [sec.konumIzni]      konum izni verilsin mi (varsayılan: true; false → konum istekleri "izin yok" hatası alır)
+ * @param {boolean|'sor'} [sec.konumIzni] konum izni verilsin mi (varsayılan: true; false → konum istekleri "izin yok" hatası alır;
+ *                                       'sor' → izin hiç sorulmamış ilk açılış: izin kaydı "prompt" der, ilk konum isteği telefonun
+ *                                       sorusuna "İzin Ver" denmiş gibi karşılanır, kayıt "granted" olur; istek sayısı __sinamaKonum.istek)
  * @param {'sahte'|'tarayici'} [sec.konumKipi]  'sahte' (varsayılan): sayfadaki navigator.geolocation denetlenebilir bir sahteyle değiştirilir
  *                                       (hız/yön verilebilir, her yeni dinleyici konumu hemen alır) · 'tarayici': Playwright'ın kendi benzetimi
  *                                       (Chromium her konum değişiminde dinleyicilere önce "konum alınamadı" hatası yollar; bkz. README)
@@ -223,7 +225,7 @@ export async function telefonAc(browser, sunucu, sec = {}) {
   if (!s.url) throw new Error('telefonAc: url gerekli (dunyaKur().url)');
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', userAgent: ANDROID_UA,
-    serviceWorkers: s.serviceWorkers, permissions: s.konumIzni ? ['geolocation'] : [],
+    serviceWorkers: s.serviceWorkers, permissions: s.konumIzni && s.konumIzni !== 'sor' ? ['geolocation'] : [],
     ...(s.konum && s.konumKipi === 'tarayici' ? { geolocation: { latitude: s.konum[0], longitude: s.konum[1], accuracy: 8 } } : {}),
     ...(s.baglam || {})
   });
@@ -273,7 +275,7 @@ export async function telefonAc(browser, sunucu, sec = {}) {
     try { Object.defineProperty(Navigator.prototype, 'canShare', { configurable: true, writable: true, value: () => true }); } catch (_) {}
   }, depo);
 
-  if (s.konumKipi === 'sahte') await context.addInitScript(sahteKonumBetigi, { konum: s.konum ? { enlem: s.konum[0], boylam: s.konum[1], dogruluk: 8 } : null, izin: !!s.konumIzni });
+  if (s.konumKipi === 'sahte') await context.addInitScript(sahteKonumBetigi, { konum: s.konum ? { enlem: s.konum[0], boylam: s.konum[1], dogruluk: 8 } : null, izin: s.konumIzni === 'sor' ? 'sor' : !!s.konumIzni });
 
   const page = await context.newPage();
   const t = new Telefon({ ad: s.ad, sunucu, context, page, url: s.url, kurulum: s.kurulum || null, bag, konumKipi: s.konumKipi });
@@ -304,7 +306,26 @@ function sahteKonumBetigi(ilk) {
   const ANAHTAR = '__sinama_konum';
   let kayitli = null;
   try { kayitli = JSON.parse(localStorage.getItem(ANAHTAR)); } catch (_) {}
-  const D = (window.__sinamaKonum = { konum: kayitli || ilk.konum, hata: ilk.izin ? null : 1, izleyenler: new Map(), bekleyenler: new Set(), no: 0 });
+  const D = (window.__sinamaKonum = { konum: kayitli || ilk.konum, hata: ilk.izin ? null : 1, izleyenler: new Map(), bekleyenler: new Set(), no: 0, istek: 0 });
+  // 'sor': izin hiç sorulmamış (izin kaydı "prompt"); ilk konum isteği "İzin Ver" sayılır, kayıt "granted" olur (yenilemede de)
+  const IZIN = '__sinama_izinVerildi';
+  const istendi = () => {
+    D.istek++;
+    if (ilk.izin === 'sor') try { localStorage.setItem(IZIN, '1'); } catch (_) {}
+  };
+  if (ilk.izin === 'sor' && typeof Permissions !== 'undefined') {
+    const asil = Permissions.prototype.query;
+    const durum = () => { try { return D.istek || localStorage.getItem(IZIN) ? 'granted' : 'prompt'; } catch (_) { return 'prompt'; } };
+    try {
+      Object.defineProperty(Permissions.prototype, 'query', {
+        configurable: true, writable: true,
+        value(d) {
+          if (d && d.name === 'geolocation') return Promise.resolve({ name: 'geolocation', get state() { return durum(); }, onchange: null, addEventListener() {}, removeEventListener() {} });
+          return asil.call(this, d);
+        }
+      });
+    } catch (_) {}
+  }
   const konumNesnesi = k => ({
     coords: { latitude: k.enlem, longitude: k.boylam, accuracy: k.dogruluk == null ? 8 : k.dogruluk, altitude: null, altitudeAccuracy: null, heading: k.yon == null ? null : k.yon, speed: k.hiz == null ? null : k.hiz },
     timestamp: Date.now()
@@ -313,6 +334,7 @@ function sahteKonumBetigi(ilk) {
   const cagir = (f, v) => { try { f && f(v); } catch (e) { setTimeout(() => { throw e; }, 0); } };
   const G = {
     getCurrentPosition(ok, no, sec) {
+      istendi();
       setTimeout(() => {
         if (D.hata) return cagir(no, hataNesnesi(D.hata));
         if (D.konum) return cagir(ok, konumNesnesi(D.konum));
@@ -324,6 +346,7 @@ function sahteKonumBetigi(ilk) {
       }, 0);
     },
     watchPosition(ok, no) {
+      istendi();
       const id = ++D.no;
       D.izleyenler.set(id, { ok, no });
       setTimeout(() => {

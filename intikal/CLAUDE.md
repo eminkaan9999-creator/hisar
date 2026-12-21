@@ -97,6 +97,11 @@ eklemeden önce mevcut bölümlerden birine sığıp sığmadığına bakın; "D
   iPhone'da ana ekrana eklenen uygulamaya bir kez "İzin Verme" denirse Ayarlar'dan açılmaz: tek çare silip Safari'den yeniden
   eklemek ve hesapla girmektir (pencere bunu da yazar). Konum isteyen yeni kod `konumIzle`'yi (000) kullanmalı; doğrudan
   `getCurrentPosition` kullanan yer, kod 1'de `konumIzinYok()` çağırmalıdır.
+- **İlk konum isteğinden önce açıklama** (v243, `js/302` `konumIzinHazir`): haritanın GPS kipi (280 `gpsKontrol`) konumu
+  kendiliğinden ilk kez istemeden önce, bu telefonda konum hiç alınmamışsa (`it_konumIzin` yok) ve izin kaydı "verildi"/"reddedildi"
+  demiyorsa bir kez "Birazdan telefon soracak: İzin Ver'e dokunun" penceresi (`#ovKonumOn`) çıkar; başka pencere ya da menü açıkken
+  beklenir, pencere nasıl kapanırsa kapansın konum o an istenir (`it_konumOn`: bir daha gösterilmez). Kullanıcının başlattığı işler
+  (Yola çık, canlı konum…) bekletilmez. Sınamada bu durum `konumIzni: 'sor'` ile kurulur; varsayılan telefonlarda çıkmaz.
 
 ## Bozulmaması gereken sözleşmeler (sahadaki eski sürümler bunlara bağlı)
 

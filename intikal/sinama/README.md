@@ -122,6 +122,8 @@ Kurallar:
 | `satirCoz(kurulum, veri)` · `mesafe([e,b], [e,b])` · `istekOzeti(kayit)` | şifreli satırı çözer (doğrulama için) · metre · tek satır özet |
 | `SECICI` · `MENU` · `KISILER` · `ORNEK_NOKTALAR` · `gorunenAd(p)` · `girisAdi(p)` | seçiciler · menü düğmesi kimlikleri · örnek personel · örnek güzergah · ad biçimleri |
 
+`konumIzni`: `true` (varsayılan; izin verilmiş) · `false` (istekler "izin yok" hatası alır, izin kaydı "denied") · `'sor'` (izin hiç sorulmamış ilk açılış: izin kaydı "prompt", ilk konum isteği "İzin Ver" sayılır; istek sayısı `window.__sinamaKonum.istek`).
+
 `Telefon`: `page`, `context`, `ad`, `diyaloglar`, `konsolHatalari`, `sayfaHatalari` · `git(hash)`, `adresAc(adres)`, `yenile()`, `yenilenmeBekle(eylem)` ·
 `konumAyarla(enlem, boylam, { dogruluk, hiz, yon })`, `konumHatasi(kod)` · `depoOku(anahtar)`, `hesap()`, `acikPencereler()`, `toast()` ·
 `paylasilanlar()`, `paylasilanLink()` (başsız tarayıcıda "Paylaş" yakalanır) · `ekranGoruntusu(dosya)`, `istekler(suzgec)`, `hatalar()`, `kapat()`.

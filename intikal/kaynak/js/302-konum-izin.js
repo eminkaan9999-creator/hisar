@@ -127,6 +127,74 @@ function konumYenidenDene(b) {
     bitir();
   }
 }
+// ===== İlk konum isteğinden önce kısa açıklama (v243) =====
+/* Telefon konum iznini bir kez sorar. iPhone'da ana ekrandaki uygulamaya bir kez "İzin Verme" denirse ayarlardan açılmaz (silip
+   yeniden eklemek gerekir); soru uygulama açılır açılmaz, ne olduğu anlaşılmadan gelince yanlışlıkla "İzin Verme" deniyordu.
+   Haritanın GPS kipi (280 gpsKontrol) konumu kendiliğinden ilk kez istemeden önce, izin bu telefonda hiç verilmemişse (it_konumIzin
+   yok) ve izin kaydı "verildi"/"reddedildi" demiyorsa bir kez "Birazdan telefon soracak: İzin Ver'e dokunun" yazılır. Başka pencere
+   ya da menü açıkken (giriş, kurulum…) beklenir. Pencere nasıl kapanırsa kapansın konum o an istenir; it_konumOn açıklamanın bir
+   daha gösterilmemesi içindir. Kullanıcının başlattığı işler (Yola çık, canlı konum, "konumum") konumu kendileri ister: bekletilmez. */
+function konumIzinHazir(durum) {
+  if (durum === 'granted' || durum === 'denied') return true;
+  try {
+    if (store.get('it_konumIzin') || store.get('it_konumOn')) return true;
+    if (pencereAcikMi('ovKonumOn')) return false;
+    const ck = $('cekmece');
+    if (document.querySelector('.ov.open') || (ck && ck.classList.contains('acik'))) return false; // kapanınca sorulur
+    konumOnAc();
+    return false;
+  } catch (_) {
+    return true; // açıklama gösterilemezse konum beklemeden istenir
+  }
+}
+function konumOnAc() {
+  const tel = KUR_IOS || /Android|iPhone|iPad/i.test(navigator.userAgent || '');
+  const ov = pencereKur('ovKonumOn', {
+    tur: 'alt',
+    baslik: 'Konum izni',
+    govde:
+      '<div class="yigin">' +
+      '<p class="aciklama">HİSAR haritada yerinizi ve hızınızı göstermek, yolunuzu kaydetmek için konumunuzu kullanır.</p>' +
+      (KUR_IOS
+        ? '<p class="konum-on">Birazdan telefon soracak: <b>İzin Ver</b>’e dokunun.</p>' +
+          '<p class="dipnot">“İzin Verme” derseniz iPhone bunu ayarlardan geri açtırmıyor: uygulamayı silip yeniden eklemek gerekir.</p>'
+        : '<p class="konum-on">Birazdan ' +
+          (tel ? 'telefon' : 'tarayıcı') +
+          ' konum izni soracak: <b>izin verin</b>.</p>' +
+          '<p class="dipnot">“Engelle” ya da “Hiçbir zaman” derseniz konum kapanır; açmak için ayarlara girmek gerekir.</p>') +
+      '</div>',
+    alt: '<button type="button" class="dugme ana" data-kapat>' + ik('konum') + 'Tamam</button>'
+  });
+  if (!ov._koBagli) {
+    ov._koBagli = 1;
+    ov.addEventListener('pencere:kapandi', e => {
+      if (e.target === ov) konumOnKapandi();
+    });
+  }
+  pencereAc(ov);
+}
+// Açıklama kapandı: telefon şimdi sorar. İzin gelirse GPS kipi kurulur; "İzin Verme" denirse adımlar hemen açılır (iPhone'da son çare dahil)
+function konumOnKapandi() {
+  try {
+    store.set('it_konumOn', Date.now());
+  } catch (_) {}
+  try {
+    navigator.geolocation.getCurrentPosition(
+      () => {
+        store.set('it_konumIzin', 1);
+        konumKapaliYaz(false);
+        gpsKontrol();
+      },
+      e => {
+        if (e && e.code === 1) konumIzinYok();
+        else gpsKontrol();
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+    );
+  } catch (_) {
+    gpsKontrol();
+  }
+}
 // İzin kaydı değişince (kullanıcı ayardan açtı ya da kapattı) uyarı hemen güncellenir; uygulamaya dönünce GPS kipi yeniden kurulur
 try {
   navigator.permissions.query({ name: 'geolocation' }).then(

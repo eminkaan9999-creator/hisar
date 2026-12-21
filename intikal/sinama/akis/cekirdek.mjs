@@ -594,6 +594,41 @@ const BOLUMLER = {
       );
       await cek(G, 'ana', 'konum-izni-yok-iphone');
       o.not('iPhone\'da adımlar "Safari Web Siteleri"ni ve silip yeniden eklemeyi (ad soyad ve şifreyle geri giriş) söyledi');
+
+      // izin hiç sorulmamış ilk açılış: telefon sormadan önce bir kez "Birazdan telefon soracak" açıklaması çıkar; açıklama açıkken
+      // konum istenmez, "Tamam"la istenir ve GPS kipi kurulur; açıklama bir daha çıkmaz (v243)
+      const H = await o.telefon('H-ilk-izin', { hesap: o.hesapA, konumIzni: 'sor', konum: c.L[0] });
+      const hDurum = () =>
+        H.page.evaluate(() => ({
+          on: document.getElementById('ovKonumOn') ? document.getElementById('ovKonumOn').classList.contains('open') : false,
+          istek: window.__sinamaKonum.istek,
+          izin: localStorage.getItem('it_konumIzin'),
+          gps: document.body.classList.contains('gpsMod'),
+          kapali: document.body.classList.contains('konumKapali')
+        }));
+      let hd = await hDurum();
+      for (let i = 0; i < 12 && !hd.on; i++) {
+        await ilerlet(H, 1000);
+        hd = await hDurum();
+      }
+      dogrula(hd.on, 'ilk açılışta konum izni açıklaması çıkmadı: ' + JSON.stringify(hd));
+      dogrula(hd.istek === 0, 'açıklama kapanmadan konum istendi: ' + JSON.stringify(hd));
+      const onMetin = await H.page.textContent('#ovKonumOn');
+      dogrula(/Birazdan telefon/.test(onMetin) && /izin verin/.test(onMetin) && !/iPhone/.test(onMetin), 'açıklama metni yanlış: ' + onMetin);
+      await ilerlet(H, 9000);
+      hd = await hDurum();
+      dogrula(hd.on && hd.istek === 0, 'açıklama açıkken GPS kipi konum istedi: ' + JSON.stringify(hd));
+      await cek(H, 'ana', 'konum-izni-once');
+      await H.page.click('#ovKonumOn .p-alt [data-kapat]');
+      for (let i = 0; i < 8 && !(hd.gps && hd.izin); i++) {
+        await ilerlet(H, 1000);
+        hd = await hDurum();
+      }
+      dogrula(!hd.on && hd.istek >= 1 && hd.izin === '1' && hd.gps && !hd.kapali, '"Tamam"dan sonra konum gelmedi: ' + JSON.stringify(hd));
+      await ilerlet(H, 9000);
+      hd = await hDurum();
+      dogrula(!hd.on, 'açıklama ikinci kez çıktı: ' + JSON.stringify(hd));
+      o.not('ilk açılışta telefon sormadan önce "Birazdan telefon konum izni soracak: izin verin" açıklaması çıktı; açıkken konum istenmedi, "Tamam"la istendi, bir daha çıkmadı');
     }
   },
 

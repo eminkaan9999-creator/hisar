@@ -350,18 +350,19 @@ async function gpsKontrol() {
         GM.w = null;
       } else return;
     }
-    let red = false;
+    let durum = '';
     try {
       const r = await navigator.permissions.query({ name: 'geolocation' });
-      if (r.state === 'granted') store.set('it_konumIzin', 1);
-      red = r.state === 'denied';
+      durum = r.state;
+      if (durum === 'granted') store.set('it_konumIzin', 1);
     } catch (_) {}
-    if (red) {
+    if (durum === 'denied') {
       if (GM.eski) gpsDurdur();
       konumKapaliYaz(true); // haritada kırmızı "Konum kapalı" şeridi; dokununca adımlar (302)
       return;
     }
     if (GM.w != null) return;
+    if (!konumIzinHazir(durum)) return; // ilk istekten önce bir kez "Birazdan telefon soracak: İzin Ver" açıklaması (302)
     if (!GM.ll && !GM.eski) gpsSeritDurum('Konum alınıyor…');
     GM.H = GM.H || hizDurum(1);
     GM.wT = Date.now();

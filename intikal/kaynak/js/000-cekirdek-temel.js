@@ -296,15 +296,24 @@ function hizSeyrek(S, ll, t, acc, ham) {
    H0: verilirse o doğrulama durumu sürdürülür (GPS yeniden başlatılınca hız sıfırdan doğrulanmasın) */
 function konumIzle(tamam, hata, sec, siki, yonF, H0) {
   const H = H0 || hizDurum(siki, yonF);
+  /* konum gelince ya da "izin yok" (kod 1) dönünce haritadaki "Konum kapalı" uyarısı güncellenir (302) */
   return navigator.geolocation.watchPosition(
     p => {
+      try {
+        if (konumKapaliMi()) konumKapaliYaz(false);
+      } catch (_) {}
       let q = p;
       try {
         q = hizDogrula(H, p);
       } catch (_) {}
       tamam(q);
     },
-    hata,
+    e => {
+      try {
+        if (e && e.code === 1) konumKapaliYaz(true);
+      } catch (_) {}
+      if (hata) hata(e);
+    },
     sec
   );
 }

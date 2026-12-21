@@ -28,7 +28,7 @@ import {
   izlemeDurumu,
   intikalBaslat,
   intikalDurdur,
-  cekmeceAc,
+  digerIslerAc,
   anaEkran,
   pencereKapat,
   uygulamaSun
@@ -540,15 +540,60 @@ const BOLUMLER = {
       dogrula(s.takip === 0 && !s.durdur, 'bayat takip başladı');
       o.not('13 saattir izi olmayan takip açılışta başlamadı, uyarı gösterildi (R2-05)');
 
-      // konum izni yok: takip başlamaz, ayar yolu söylenir
+      // konum izni yok: takip başlamaz, "Konum kapalı" penceresi telefona göre adımları yazar (302)
       const F = await o.telefon('F-izinsiz', { hesap: o.hesapA, konumIzni: false, konum: c.L[0] });
       await F.page.click('#anaYol');
-      await toastBekle(F, /Konum izni yok/);
+      await F.page.waitForSelector('#ovKonumIzin.open');
+      dogrula(
+        /Konum Servisleri|İzinler|Adres çubuğunun/.test(await F.page.textContent('#ovKonumIzin')),
+        'konum penceresinde ayar adımları yok: ' + (await F.page.textContent('#ovKonumIzin'))
+      );
       await ilerlet(F, 1000);
       s = await kayit(F);
       dogrula(s.takip !== 1 && !s.durdur, 'izinsiz takip açık kaldı');
       await cek(F, 'ana', 'konum-izni-yok');
-      o.not('konum izni yokken takip açık kalmadı, ayar yolu gösterildi (R2-21)');
+      // pencere kapanınca haritada kırmızı "Konum kapalı" şeridi kalır (v242'de şerit başka zaman gizli); dokununca pencere yeniden açılır
+      await F.page.click('#ovKonumIzin .p-alt [data-kapat]');
+      await F.page.waitForSelector('#gpsSerit', { state: 'visible' });
+      dogrula(/Konum kapalı/.test(await F.page.textContent('#gpsYer')), 'şeritte uyarı yok: ' + (await F.page.textContent('#gpsYer')));
+      await cek(F, 'ana', 'konum-kapali-serit');
+      await F.page.click('#gpsSerit');
+      await F.page.waitForSelector('#ovKonumIzin.open');
+      // izin ayardan açıldı (tarayıcının izin kaydı da "verildi" olur): "Yeniden dene" konumu alır, pencere ve şerit kalkar.
+      // İzin kaydı değişince uygulama kendisi de bakar (302 onchange); pencere ondan önce kapandıysa düğmeye basılmaz
+      await F.context.grantPermissions(['geolocation']);
+      await F.page.evaluate(() => {
+        window.__sinamaKonum.hata = null;
+      });
+      if (await F.page.isVisible('#ovKonumIzin [data-is="konumDene"]')) await F.page.click('#ovKonumIzin [data-is="konumDene"]');
+      await ilerlet(F, 1000); // sahte saat: konum yanıtı zamanlayıcıyla gelir
+      await F.page.waitForFunction(
+        () => !document.body.classList.contains('konumKapali') && !document.getElementById('ovKonumIzin').classList.contains('open')
+      );
+      await F.page.waitForSelector('#gpsSerit', { state: 'hidden' });
+      o.not('konum izni yokken takip açık kalmadı; "Konum kapalı" penceresi adımları gösterdi, haritada kırmızı şerit kaldı, izin gelince ikisi de kalktı (R2-21)');
+
+      // iPhone: ana ekrandaki uygulama Ayarlar'da kendi adıyla görünmez; adımlar "Safari Web Siteleri"ni ve son çare olarak
+      // silip yeniden eklemeyi (hesapla geri giriş) söyler
+      const G = await o.telefon('G-iphone', {
+        hesap: o.hesapA,
+        konumIzni: false,
+        konum: c.L[0],
+        baglam: {
+          userAgent:
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
+        }
+      });
+      await G.page.waitForSelector('#gpsSerit', { state: 'visible' });
+      await G.page.click('#gpsSerit');
+      await G.page.waitForSelector('#ovKonumIzin.open');
+      const iMetin = await G.page.textContent('#ovKonumIzin');
+      dogrula(
+        /Safari Web Siteleri/.test(iMetin) && /Ana Ekrana Ekle/.test(iMetin) && /Giriş yap/.test(iMetin) && !/Chrome/.test(iMetin),
+        'iPhone adımları eksik: ' + iMetin
+      );
+      await cek(G, 'ana', 'konum-izni-yok-iphone');
+      o.not('iPhone\'da adımlar "Safari Web Siteleri"ni ve silip yeniden eklemeyi (ad soyad ve şifreyle geri giriş) söyledi');
     }
   },
 
@@ -1063,7 +1108,7 @@ const BOLUMLER = {
         once: () => Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'denied' })
       });
       dogrula((await o.menuEtiketi(N2, 'bBildM')) === 'İzin kapalı', 'izin kapalı etiketi yok');
-      await cekmeceAc(N2);
+      await digerIslerAc(N2);
       await cek(N2, 'menu', 'bildirim-izin-kapali', undefined, t =>
         t.page.evaluate(() => document.getElementById('bBildM').scrollIntoView({ block: 'center' }))
       );

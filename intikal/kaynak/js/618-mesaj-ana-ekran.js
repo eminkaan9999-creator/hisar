@@ -224,6 +224,8 @@ function msjOnizleGoster(m) {
     o,
     '<button type="button" class="msj-onizle-ac" data-th="' +
       esc(th || '') +
+      '" data-id="' +
+      esc(m.id) +
       '"><span class="avatar kucuk' +
       (kom ? ' komuta' : '') +
       '">' +
@@ -269,8 +271,20 @@ $('msjOnizle').addEventListener('click', e => {
   clearTimeout(MS.onizZ);
   if (e.target.closest('[data-is="kapat"]')) return;
   const b = e.target.closest('[data-th]');
-  if (b) msjAc(b.dataset.th);
+  if (!b) return;
+  // konum iletisi: önizlemeye dokununca yer haritada açılır (görüldü sayılır); öbürlerinde konuşma açılır
+  const m = konumMesajiMi(onizleHam(b.dataset.id)) && MS.L.find(x => x.id === b.dataset.id);
+  if (m) {
+    msjGorEkle([m.id]);
+    msjEkranGuncelle();
+    konumMesajGoster(m);
+  } else msjAc(b.dataset.th);
 });
+// Önizlemesi gösterilen mesajın düz metni (konum iletisi mi diye bakmak için)
+function onizleHam(id) {
+  const m = id && MS.L.find(x => x.id === id);
+  return (m && m.txt) || '';
+}
 
 // ---- yeni mesaj uyarısı (Mesajlar kapalıyken; okuma, 190) ----
 // Uzun mesajın tamamı sesli okunmaz; ilk kısmı okunur, devamı ekrandadır
@@ -297,7 +311,7 @@ function msjAcil(m) {
     (kom ? 'Komutan mesajı' : 'Mesaj') +
       (ad_ ? ', ' + ad_ : '') +
       '. ' +
-      (m.txt ? msjSesKisa(m.txt) : m.ses ? 'Sesli mesaj gönderdi.' : m.foto ? 'Fotoğraf gönderdi.' : ''),
+      (m.txt ? msjSesKisa(konumMesajLL(m.txt) ? konumMesajKisa(m.txt).replace(/^📍 /, '') : m.txt) : m.ses ? 'Sesli mesaj gönderdi.' : m.foto ? 'Fotoğraf gönderdi.' : ''),
     'msj' + m.id,
     720
   );

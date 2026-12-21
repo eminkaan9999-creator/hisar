@@ -516,7 +516,7 @@ function takipBitir() {
   arsivUygula();
   toast('İntikal tamamlandı; takip kapatıldı.');
 }
-// Konum hatası: izin reddinde takip durur ve telefona uygun ayar yolu söylenir (R2-21)
+// Konum hatası: izin reddinde takip durur ve telefona uygun ayar adımları pencerede yazılır (R2-21; 302 konumIzinYok)
 function onErr(e) {
   $('gps').className = 'dot off';
   if (e.code === 3) {
@@ -525,11 +525,7 @@ function onErr(e) {
   }
   if (e.code === 1) {
     if (watchId != null) startStop();
-    toast(
-      KUR_IOS
-        ? 'Konum izni yok. Ayarlar > Gizlilik > Konum Servisleri bölümünden bu uygulamaya izin verin.'
-        : 'Konum izni yok. Telefonun konum ayarından ve tarayıcının site izinlerinden bu uygulamaya konum izni verin.'
-    );
+    konumIzinYok();
     return;
   }
   toast('Konum alınamadı, tekrar deneniyor');

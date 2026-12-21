@@ -358,7 +358,7 @@ async function gpsKontrol() {
     } catch (_) {}
     if (red) {
       if (GM.eski) gpsDurdur();
-      gpsSeritDurum('Konum izni kapalı · açmak için dokunun');
+      konumKapaliYaz(true); // haritada kırmızı "Konum kapalı" şeridi; dokununca adımlar (302)
       return;
     }
     if (GM.w != null) return;
@@ -378,7 +378,7 @@ async function gpsKontrol() {
             navigator.geolocation.clearWatch(GM.w);
           } catch (_) {}
           GM.w = null;
-          if (!GM.ll) gpsSeritDurum('Konum izni kapalı · açmak için dokunun');
+          konumKapaliYaz(true);
         } else if (!GM.ll) gpsSeritDurum('GPS sinyali aranıyor…');
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 },
@@ -391,7 +391,7 @@ async function gpsKontrol() {
 // Henüz konum yokken şeritte durum yazısı (şerit görünür, harita işareti yok)
 function gpsSeritDurum(m) {
   try {
-    if (GM.ll && !GM.eski) return;
+    if ((GM.ll && !GM.eski) || konumKapaliMi()) return; // konum kapalıyken şeritte uyarı kalır (302)
     yaz($('gpsYer'), m);
     sinifYaz(document.body, 'gpsMod', true);
   } catch (_) {}
@@ -414,14 +414,14 @@ $('fOrtala').onclick = () => {
         gpsFix(hizTek(GM.H, p));
         gpsKontrol();
       },
-      () => toast('Konum izni verilmedi. Ayarlar > Gizlilik > Konum Servisleri bölümünden izin verin.'),
+      e => (e && e.code === 1 ? konumIzinYok() : toast('Konum alınamadı: açık alana çıkıp yeniden deneyin')),
       { enableHighAccuracy: true, timeout: 15000 }
     );
     return;
   }
   $('bOrtala').click();
 };
-// Konum şeridine dokunmak: kendi konumuna götürür (izin yoksa telefon izin sorar; reddedildiyse nasıl açılacağı yazılır)
+// Konum şeridine dokunmak: konum kapalıysa nasıl açılacağı yazılır (302); değilse kendi konumuna götürür
 try {
-  $('gpsSerit').addEventListener('click', () => $('fOrtala').click());
+  $('gpsSerit').addEventListener('click', () => (konumKapaliMi() ? konumIzinYardim() : $('fOrtala').click()));
 } catch (_) {}

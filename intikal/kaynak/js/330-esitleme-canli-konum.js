@@ -87,7 +87,11 @@ async function canliBasla(sessiz) {
         canliSerit();
       },
       e => {
-        if (e && e.code === 1) toast('Konum izni verilmedi');
+        /* izin yok: paylaşım "açık" görünüp konum göndermeden kalmasın; durur ve nasıl açılacağı yazılır (302) */
+        if (e && e.code === 1 && CK.w != null) {
+          canliDurdur();
+          konumIzinYok();
+        }
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
       1

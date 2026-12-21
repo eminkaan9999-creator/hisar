@@ -81,6 +81,23 @@ eklemeden önce mevcut bölümlerden birine sığıp sığmadığına bakın; "D
 - Bilgi notu uygulama içinden konvoya mesaj olarak da gider (aynı metin bir kez); 2000 harften uzun not parçalara bölünür,
   komutanın telefonu birleştirir ve kişinin ayrıntısında "son bilgi notu" olarak gösterir.
 
+## Konum bildirimi ve "Konum kapalı" uyarısı (v242)
+
+- **Konum bildirimi** (`js/486`, ilçe listesi `js/484`): bu telefon konum paylaşırken (intikal, konvoyda araç, canlı konum) seçilen
+  kişiye özel (uçtan uca şifreli) mesajla yer gider: paylaşım başlayınca, yeni ilçede (en yakın ilçe merkezi değişip yenisi en az
+  2 km daha yakınsa ve son bildirimden 3 dk geçtiyse) ve bitince. İleti biçimi `📍 <başlık>: <yer> · saat SS.DD · MGRS … · konum
+  <enlem>, <boylam>`; Mesajlar koordinattan "Haritada göster" kurar. Telefon bildirimi (`bildir`) yalnız `📍 <ad> konumunu
+  gönderdi` der: yer, MGRS ve koordinat bildirime ve sunucuya açık yazılmaz. Yer adı telefondaki ilçe listesinden bulunur, konum
+  adres servisine gitmez. Kişi paylaşım ilk başladığında bir kez sorulur (rehberin seçim kipi `rehberAc('konum')`, komutanlar
+  başta); seçim `it_kbKime` `{hc, c, ad}` (`c: ''` = kimseye), son bildirilen yer `it_kbSon`, süren paylaşım `it_kbPay`.
+  Sınamalarda varsayılan "kimseye"dir (`dunya.mjs`); soruyu sınamak için `depo: { it_kbKime: null }`.
+- **Konum kapalı** (`js/302`): konum isteği "izin yok" (kod 1) dönünce ya da izin kaydı "reddedildi" deyince gövdeye
+  `konumKapali` sınıfı konur; ana ekranda gizli `#gpsSerit` yalnız bu durumda kırmızı görünür, dokununca telefona göre (iPhone /
+  Android / bilgisayar) adımlar açılır (`konumIzinYardim`). Konum gelince ya da izin kaydı değişince kendiliğinden kalkar.
+  iPhone'da ana ekrana eklenen uygulamaya bir kez "İzin Verme" denirse Ayarlar'dan açılmaz: tek çare silip Safari'den yeniden
+  eklemek ve hesapla girmektir (pencere bunu da yazar). Konum isteyen yeni kod `konumIzle`'yi (000) kullanmalı; doğrudan
+  `getCurrentPosition` kullanan yer, kod 1'de `konumIzinYok()` çağırmalıdır.
+
 ## Bozulmaması gereken sözleşmeler (sahadaki eski sürümler bunlara bağlı)
 
 - Derlenmiş `index.html` içinde `const SURUM=<sayı>;` dizgisi birebir bulunur (eski sürüm yeni sayfayı bununla tanır).

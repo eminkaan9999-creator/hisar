@@ -5,7 +5,8 @@
 //  - msjKuyruga: Mesajlar ekranından yazılanlar. Mesaj önce bu telefondaki bekleyenlere girer ve hemen "gönderiliyor"
 //    olarak görünür; bağlantı varsa hemen, yoksa bağlantı gelince sırayla gider (aynı kimlikle: iki kez yazılmaz).
 
-// Bildirim metinleri içeriksizdir (R3-04): mesajın kendisi ve gönderenin adı yalnız şifreli satırda durur
+// Bildirim metinleri içeriksizdir (R3-04): mesajın kendisi ve gönderenin adı yalnız şifreli satırda durur. Tek ayrık konum
+// iletisidir (486, kullanıcının istediği): bildirimde gönderenin adı yazar ("📍 <ad> konumunu gönderdi"), yer yine yalnız şifreli satırda
 const MSJ_BILDIRIM = {
   metin: 'Yeni mesaj (Konvoy)',
   ses: 'Yeni sesli mesaj (Konvoy)',
@@ -67,6 +68,11 @@ function msjEkle(a) {
 // Gönderilen mesaj için içeriksiz bildirim (özel mesaj yalnız alıcıya; form iletileri bildirimi kendisi yapar)
 function msjBildir(a, hedef) {
   if (a.kf) return;
+  // konum iletisi (486): bildirimde yalnız gönderen ve "konumunu gönderdi"; yer, MGRS ve koordinat şifreli satırda kalır
+  if (konumMesajiMi(a.txt)) {
+    pushHedef(konumBildirimMetni(a), hedef ? { kime: [hedef.c] } : null);
+    return;
+  }
   const tur = a.ses ? 'Ses' : a.foto ? 'Foto' : '';
   if (hedef) pushHedef(MSJ_BILDIRIM['ozel' + tur] || MSJ_BILDIRIM.ozel, { kime: [hedef.c] });
   else pushHedef(a.ses ? MSJ_BILDIRIM.ses : a.foto ? MSJ_BILDIRIM.foto : MSJ_BILDIRIM.metin);

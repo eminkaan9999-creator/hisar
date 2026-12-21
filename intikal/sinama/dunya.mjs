@@ -250,6 +250,9 @@ export async function telefonAc(browser, sunucu, sec = {}) {
   if (!s.vektorHarita) depo.it_vkSorun = Date.now(); // vektör harita 20 dk denenmez → karo haritası
   // güvenli mod (v224'ten beri varsayılan açık) sınamalarda kapalıdır: uygulamanın kendi ayarı ('0' = normal mod). Güvenli mod sınaması: guvenliMod: true
   if (!s.guvenliMod && !('it_guvMod' in depo)) depo.it_guvMod = 0;
+  // konum bildirimi (v242, 486): paylaşım başlayınca "Konumunuz kime bildirilsin?" bir kez sorulur; sınamalarda "kimseye" seçili
+  // başlar (araya pencere girmesin). Soruyu ve bildirimi sınamak için: depo: { it_kbKime: null }
+  if (!('it_kbKime' in depo)) depo.it_kbKime = { c: '' };
   if (s.kurulum && s.kurulumYolu === 'yerel') depo.it_cfg = s.kurulum.cfg;
   if (s.hesap) Object.assign(depo, s.hesap.depo);
   await context.addInitScript(tohum => {
@@ -514,7 +517,7 @@ export const MENU = {
   yonDegis: 'bYonDegis', yoldaBildir: 'bYolBildir', asistan: 'bAsistan', yerAra: 'bYerAra', haritaTuru: 'bKatman',
   izinliIntikal: 'bGorev', hizliKonvoy: 'bHizli', guzergah: 'bDuzenle', konvoyDurumu: 'bKd', harekatMerkezi: 'bHm', hizIhlalleri: 'bHz', canliKonum: 'bCanli',
   rapor: 'bRapor', bilgiNotu: 'bAyar', profil: 'bProfil', hesaplar: 'bIzl', bildirimler: 'bBildM', yonetim: 'bYon', aracDavet: 'bAracDavet', aracKatil: 'bAracKatil',
-  arkaPlanKonumu: 'bIzci'
+  arkaPlanKonumu: 'bIzci', konumBildirimi: 'bKonumBildir'
 };
 
 /** Örnek personel (uydurma adlar). Ad denetimi "test", "deneme" gibi sözcükleri reddeder; gerçekçi ad kullanın. */

@@ -123,6 +123,8 @@ function balonHTML(m, benC, onceki) {
       '">';
   if (m.kf) h += '<div class="msj-form" data-kf="' + esc(m.kf) + '"><span class="dipnot">Form yükleniyor…</span></div>';
   if (m.txt) h += '<p class="msj-metin">' + msjMetinHTML(m.txt) + '</p>';
+  // konum iletisi ve yolda bildirim (koordinatlı): yeri haritada gösteren düğme (486 konumMesajGoster)
+  if (m.txt && konumMesajLL(m.txt)) h += '<button type="button" class="dugme kucuk msj-konum" data-is="konumGoster">' + ik('konum') + 'Haritada göster</button>';
   h +=
     '<span class="balon-alt">' +
     (p && p.pin === m.id ? ik('sabitle') + '<span class="gorunmez">Sabitlendi</span>' : '') +
@@ -593,6 +595,11 @@ $('msjAkis').addEventListener('click', e => {
   const es = t.closest('[data-is="eski"]');
   if (es) {
     eskiGoster(es);
+    return;
+  }
+  if (t.closest('[data-is="konumGoster"]')) {
+    const m = balonMesaj(t.closest('.balon'));
+    if (m) konumMesajGoster(m);
     return;
   }
   const b = t.closest('.balon.msj-hatali');

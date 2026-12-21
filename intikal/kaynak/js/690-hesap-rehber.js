@@ -24,7 +24,8 @@ const RUT_SIRA = [
 ];
 const RUT_RE = RUT_SIRA.map(r => new RegExp('(^|[.\\s])' + r.replace('.', '\\.') + '\\.', 'i'));
 const RH_C = /^[0-9a-z]{6,10}$/; // geçerli hesap kodu
-const RH = { L: [], acik: new Set(), zt: null, komutaAc: false, yukleniyor: false, hata: false };
+// amac: '' (yeni sohbet) | 'konum' (konum bildiriminin kişisi, 486: kişiye dokununca seçilir, "Kimseye bildirme" satırı)
+const RH = { L: [], acik: new Set(), zt: null, komutaAc: false, yukleniyor: false, hata: false, amac: '' };
 
 // Adın rütbe sırası (küçük = kıdemli); rütbesiz ad sona düşer
 function rutbeSira(ad) {
@@ -48,7 +49,14 @@ function rhbBenBl() {
   return String(((store.get('it_hesap') || {}).profil || {}).bl || '').trim();
 }
 // Rehber penceresini açar: önce eldeki kişilerle çizer, izleyen kayıtları gelince yeniler
-async function yeniSohbet() {
+function yeniSohbet() {
+  return rehberAc('');
+}
+// Rehberi verilen amaçla açar ('' yeni sohbet, 'konum' konum bildiriminin kişisi)
+async function rehberAc(amac) {
+  RH.amac = amac || '';
+  const bas = [...$('rhBaslik').childNodes].find(n => n.nodeType === 3);
+  if (bas) bas.nodeValue = RH.amac === 'konum' ? 'Konum kime bildirilsin?' : 'Rehber';
   $('ysAra').value = '';
   gizle($('ovYeniS').querySelector('[data-is=araTemizle]'), true);
   RH.komutaAc = false;
@@ -146,11 +154,13 @@ function rehberCiz() {
     .forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === mod)));
   yaz($('rhSay'), L.length ? L.length + ' kişi' : '');
   let h =
-    '<div class="liste"><button type="button" class="satir" data-c=""><span class="avatar vurgu" aria-hidden="true">' +
-    ik('kullanicilar') +
-    '</span><span class="satir-govde"><span class="satir-ad">Konvoy – herkes</span><span class="satir-alt">Kuruluma bağlı tüm hesaplar</span></span>' +
-    ik('ileri', 'satir-ok') +
-    '</button></div>';
+    RH.amac === 'konum'
+      ? kbRehberBas()
+      : '<div class="liste"><button type="button" class="satir" data-c=""><span class="avatar vurgu" aria-hidden="true">' +
+        ik('kullanicilar') +
+        '</span><span class="satir-govde"><span class="satir-ad">Konvoy – herkes</span><span class="satir-alt">Kuruluma bağlı tüm hesaplar</span></span>' +
+        ik('ileri', 'satir-ok') +
+        '</button></div>';
   if (q) {
     const qs = q.split(/\s+/).filter(Boolean),
       R = L.filter(k => {
@@ -181,8 +191,11 @@ function rehberCiz() {
     son.map(c => MS.rehber[c])
   );
   h += bolum('Favoriler', L.filter(k => fav.has(k.c)).sort(rhbSirala));
-  const komuta = L.filter(k => k.sub && (mod === 'tum' || !benBl || k.bl === benBl || k.rs <= 6)).sort(rhbSirala);
-  h += bolum('Komuta zinciri', komuta.slice(0, RH.komutaAc ? 60 : 6));
+  /* konum bildirimi seçiminde (486) bütün komutanlar başta: komutan çoğu zaman başka birliktedir (ör. tabur karargâhı) ve
+     "Diğer birlikler" kapalı grubunda kalmasın */
+  const konumKipi = RH.amac === 'konum',
+    komuta = L.filter(k => k.sub && (konumKipi || mod === 'tum' || !benBl || k.bl === benBl || k.rs <= 6)).sort(rhbSirala);
+  h += bolum(konumKipi ? 'Komutanlar' : 'Komuta zinciri', komuta.slice(0, RH.komutaAc ? 60 : 6));
   if (komuta.length > 6 && !RH.komutaAc)
     h += '<button type="button" class="dugme sessiz kucuk ub-1" data-is="komutaDaha">' + (komuta.length - 6) + ' komutan daha</button>';
   // birlik grupları: katlanır; kapalı grubun satırları açılınca çizilir
@@ -291,12 +304,24 @@ function rehberTikla(e) {
   } else if (is === 'profil') {
     pencereKapat('ovYeniS');
     profilAc(false);
-  } else if (is === 'rehberYenile') yeniSohbet();
+  } else if (is === 'rehberYenile') rehberAc(RH.amac);
 }
 // Kişi seçildi: rehber kapanır, kişi sohbet listesine eklenir ve sohbet açılır ('' = Konvoy – herkes)
 function rehberSec(c) {
   if (c && !RH_C.test(c)) return;
   pencereKapat('ovYeniS');
+  if (RH.amac === 'konum') {
+    RH.amac = '';
+    if (c) {
+      const k = MS.rehber && MS.rehber[c];
+      if (k) {
+        MS.kisi = MS.kisi || {};
+        MS.kisi[c] = MS.kisi[c] || { c, ad: k.ad, pub: k.pub, rol: k.rol || '' };
+      }
+    }
+    kbKimeYaz(c);
+    return;
+  }
   if (c) {
     (MS.rehberSec = MS.rehberSec || new Set()).add(c);
     const k = MS.rehber && MS.rehber[c];

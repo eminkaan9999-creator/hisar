@@ -358,6 +358,7 @@ function sohbetler() {
 function onizleMetni(m) {
   if (!m) return '';
   if (m.ses && !m.txt) return 'Sesli mesaj (' + sesSure(m.sn) + ')';
+  if (m.txt && konumMesajLL(m.txt)) return konumMesajKisa(m.txt); // konum iletisi: MGRS ve koordinat önizlemede yazmaz (486)
   return m.txt || (m.foto ? 'Fotoğraf' : m.kf ? 'Kontrol formu' : m.ses ? 'Sesli mesaj' : '');
 }
 

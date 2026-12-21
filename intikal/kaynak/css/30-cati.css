@@ -295,6 +295,10 @@ body.arsiv .ust-hat,body.arsiv .panel-durum,body.arsiv .panel-eylem,body.arsiv .
    komutan kartında yalnız son mesaja gelen yanıtlar (#kmtCevap) kalır. */
 :root{--gezinme-y:128px}
 .ust-yon,#fAsist,#fKatman,#fBildir,.ana-gps,.panel-eylem,#bMesaj,#msjSerit,#akKart,#akHizli,#akYeni,#akPlan,#akEski,.ana-harita .leaflet-control-zoom{display:none!important}
+/* konum şeridi yalnız konum kapalıyken (izin yok) kırmızı uyarı olarak görünür; dokununca nasıl açılacağı yazılır (302) */
+body.konumKapali .ana-gps{display:flex!important;border-color:var(--kirmizi-dolu);background:var(--kirmizi-dolu);color:#fff}
+body.konumKapali .ana-gps>.ik{color:#fff}
+body.konumKapali .ana-gps-yazi>small{display:none}
 /* boşta (intikal yokken, izlenmiyorken) ilerleme şeridi ve göstergeler yalnız "–" gösterir */
 body:not(.takipte):not(.komutan):not(.tkAcik) :is(.ust-hat,.panel-gost){display:none}
 /* harita üstünde yalnız hız, varış ve "konumum" kaldığı için haritaya daha az yer ayrılır: panel küçük telefonda da okunur */

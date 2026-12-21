@@ -590,7 +590,11 @@ try {
   // v242: basılı tut-konuş haritadaki asistan düğmesiyleydi; düğme kalktı, asistan menüden açılır
   await adim('menüden açılan asistan: "ne zaman varırız" sorusu cevaplanır', async () => {
     await sesliSoyle(A, 'ne zaman varırız');
+    const d0 = await p.evaluate(() => window.__ses.dinleme.length);
     await cevap(A, /^Tahmini varış saat \d\d\.\d\d\./);
+    /* cevap okunduktan sonra sohbet kipinde yeniden dinler; sessizlik ancak o zaman paneli kapatır (okunurken verilen sessizliği
+       dinleyen olmadığı için kimse duymaz) */
+    await p.waitForFunction(n => window.__ses.dinleme.length > n && !!window.__ses.dinleyen, d0, { timeout: 15000 });
     await p.evaluate(() => window.__ses.sustur());
     await p.waitForFunction(() => !document.getElementById('asPanel').classList.contains('open'), null, { timeout: 12000 });
   });

@@ -27,7 +27,9 @@ import {
   pencereKapat,
   anaEkran,
   intikalBaslat,
-  dokunSurukle
+  dokunSurukle,
+  menuSec,
+  MENU
 } from '../dunya.mjs';
 // v220 adımları da buradan: dunya.mjs'teki mesajlaşma adımları yeni işaretlemeye geçirilse de v220 sınaması bozulmaz
 import { MSEC, mesajlarAc, sohbetAc, mesajGonder, mesajBekle, v220MesajGonder, v220MesajBekle, v220SohbetAc } from './mesaj-yardimci.mjs';
@@ -675,6 +677,106 @@ const SENARYOLAR = {
       const k2 = await mesajGonder(A, 'Tamam, ikmal noktası Akpınar girişinde.', { kime: 'Murat' });
       dogrula(satirOku(o, k2.ek).to.c === B.hsp.c, 'A yanıtı özel olmalı');
       await B.page.locator(MSEC.balonId(mid(k2))).waitFor(PW_UZUN);
+    }
+  },
+
+  konum: {
+    aciklama:
+      'Konum bildirimi: paylaşım başlayınca kime bildirileceği bir kez sorulur; başladı / yeni ilçe / bitti şifreli özel mesajla ' +
+      'gider, telefon bildiriminde yer yok; komutan yeri önizlemeden ve konuşmadan haritada açar; "Konumumu gönder" onaylı ve özel',
+    async kos(o) {
+      const { sunucu } = o.dunya;
+      const A = await hesapli(o, 'A', A_P, { kurucu: true });
+      const B = await hesapli(o, 'B', B_P, { depo: { it_kbKime: null } }); // seçim yapılmamış: soru gelmeli
+      await kayitBekle(o, A);
+      await kayitBekle(o, B);
+      const yerYok = t => !/Yerköy|Yozgat|MGRS|39\.70|34\.45/.test(t);
+
+      // B canlı konumunu açar: "Konum kime bildirilsin?" (rehberin seçim kipi) bir kez sorulur
+      await menuSec(B, MENU.canliKonum);
+      await B.page.waitForSelector('#ovYeniS.open', PW_UZUN);
+      dogrula(/Konum kime bildirilsin/.test(await metin(B, '#rhBaslik')), 'B: seçim başlığı: ' + (await metin(B, '#rhBaslik')));
+      dogrula(await B.page.isVisible('#ovYeniS [data-c=""]'), 'B: "Kimseye bildirme" satırı yok');
+      await B.page.locator('#ovYeniS .rhb-kisi[data-c="' + A.hsp.c + '"]').waitFor(PW_UZUN);
+      await ekran(B, 'konum-kime');
+      let once = sunucu.istekSay(MSJ_YAZ(B));
+      await B.page.click('#ovYeniS .rhb-kisi[data-c="' + A.hsp.c + '"]');
+      await B.page.waitForSelector('#ovYeniS', { state: 'hidden' });
+      const k1 = await yazimBekle(B, once, 'konum bildirimi (başladı) yazılmadı');
+      const x1 = satirOku(o, k1.ek);
+      dogrula(
+        x1.to && x1.to.c === A.hsp.c && x1.oz && x1.oz.ct && x1.txt === undefined,
+        'konum bildirimi şifreli özel mesaj olmalı: ' + JSON.stringify(x1).slice(0, 200)
+      );
+      dogrula(yerYok(JSON.stringify(x1)), 'yer sunucuda açık yazılmamalı');
+      const bil = await sunucu.bekle(() => sunucu.bildirimler.find(b => /konumunu gönderdi/.test(b.metin)), {
+        ...UZUN,
+        aciklama: 'konum için telefon bildirimi gitmedi'
+      });
+      dogrula(/^📍 .+ konumunu gönderdi$/.test(bil.metin), 'bildirim metni: ' + bil.metin);
+      dogrula(JSON.stringify(bil.hedef) === JSON.stringify([A.hsp.c]), 'bildirim yalnız seçilen kişiye gitmeli: ' + JSON.stringify(bil.hedef));
+      dogrula(yerYok(bil.metin + ' ' + bil.baslik), 'telefon bildiriminde yer olmamalı: ' + bil.metin);
+      await bekle(async () => /AYDIN/i.test(await metin(B, '#bKonumBildir [data-durum]')), {
+        aciklama: 'B: menüde "Konum bildirimi" seçilen kişiyi göstermeli'
+      });
+      o.not('telefon bildirimi: "' + bil.metin + '"');
+
+      // A: önizleme yeri kısa yazar (MGRS ve koordinat yok); dokununca yer haritada açılır
+      await A.page.waitForSelector('#msjOnizle:not([hidden])', PW_UZUN);
+      const oz = await metin(A, '#msjOnizle');
+      dogrula(/Konum paylaşımı başladı: Yerköy yakını \(\d+ km\)/.test(oz) && !/MGRS|konum 39/.test(oz), 'A: önizleme: ' + oz);
+      await ekran(A, 'konum-onizleme', BOYUTLAR, { toast: true });
+      await A.page.click('#msjOnizle .msj-onizle-ac');
+      await A.page.waitForSelector('#ovPoi.open', PW_UZUN);
+      dogrula(await A.page.locator('.kb-isaret').count(), 'A: haritada konum işareti yok');
+      await ekran(A, 'konum-haritada');
+      await pencereKapat(A, 'ovPoi');
+
+      // yeni ilçe: son bildirilen yer başka ilçede ve 3 dakikadan eski → "Konumum: <yeni ilçe>" kendiliğinden gider
+      once = sunucu.istekSay(MSJ_YAZ(B));
+      await B.konumAyarla(39.708, 34.4589); // paylaşımın konumu taze kalsın (2 dk'dan eski konum bildirilmez)
+      await B.page.evaluate(
+        c => localStorage.setItem('it_kbSon', JSON.stringify({ hc: c, ad: 'Yozgat', la: 39.822, lo: 34.808, il: true, t: Date.now() - 4 * 60000 })),
+        B.hsp.c
+      );
+      const k2 = await yazimBekle(B, once, 'yeni ilçe bildirimi yazılmadı');
+      dogrula(satirOku(o, k2.ek).to.c === A.hsp.c, 'yeni ilçe bildirimi özel olmalı');
+
+      // paylaşım biter: "Konum paylaşımı bitti" son konumla bir kez gider
+      once = sunucu.istekSay(MSJ_YAZ(B));
+      await menuSec(B, MENU.canliKonum);
+      const k3 = await yazimBekle(B, once, '"paylaşım bitti" bildirimi yazılmadı');
+      dogrula(satirOku(o, k3.ek).to.c === A.hsp.c, '"bitti" bildirimi özel olmalı');
+
+      // A: konuşmada üç ileti, her birinde "Haritada göster"; düğme Mesajlar'ı kapatıp yeri haritada açar
+      await mesajlarAc(A);
+      await A.page.click(MSEC.satir(B.hsp.c));
+      for (const k of [k1, k2, k3]) await A.page.locator(MSEC.balonId(mid(k)) + ' [data-is="konumGoster"]').waitFor(PW_UZUN);
+      const akis = await metin(A, MSEC.akis);
+      dogrula(
+        /Konum paylaşımı başladı: Yerköy/.test(akis) && /Konumum: Yerköy/.test(akis) && /Konum paylaşımı bitti: Yerköy/.test(akis),
+        'A: konuşmadaki konum iletileri: ' + akis.slice(0, 400)
+      );
+      await ekran(A, 'konum-konusma');
+      await A.page.click(MSEC.balonId(mid(k3)) + ' [data-is="konumGoster"]');
+      await A.page.waitForSelector('#ovPoi.open', PW_UZUN);
+      dogrula(!(await A.page.locator(MSEC.pencere + '.open').count()), 'A: "Haritada göster" Mesajlar\'ı kapatmalı');
+      await pencereKapat(A, 'ovPoi');
+
+      // A: "Konumumu gönder" açık konuşmaya onayla, özel ve şifreli gider
+      await mesajlarAc(A);
+      if (await A.page.locator(MSEC.sohbet).isHidden()) await A.page.click(MSEC.satir(B.hsp.c));
+      once = sunucu.istekSay(MSJ_YAZ(A));
+      await A.page.click('#msjHizli [data-is="konum"]');
+      const soru = await onayla(A);
+      dogrula(/Konumunuz gönderilsin mi/.test(soru), 'A: onay sorusu: ' + soru);
+      const k4 = await yazimBekle(A, once, '"Konumumu gönder" iletisi yazılmadı');
+      const x4 = satirOku(o, k4.ek);
+      dogrula(x4.to && x4.to.c === B.hsp.c && x4.oz && x4.txt === undefined, '"Konumumu gönder" özel ve şifreli olmalı');
+      await B.page.locator(MSEC.balonId(mid(k4))).waitFor({ state: 'attached', ...PW_UZUN }).catch(() => {});
+      const konumBil = sunucu.bildirimler.filter(b => /konum/i.test(b.metin));
+      dogrula(konumBil.every(b => yerYok(b.metin + ' ' + b.baslik)), 'bildirimlerde yer olmamalı: ' + konumBil.map(b => b.metin).join(' | '));
+      o.not('konum iletileri: başladı, yeni ilçe, bitti ve "Konumumu gönder" özel ve şifreli; ' + konumBil.length + ' telefon bildiriminde yer yok');
     }
   },
 

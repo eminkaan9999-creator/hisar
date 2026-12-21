@@ -1,0 +1,358 @@
+// ===== Konum bildirimi (v242): konum paylaşılırken seçilen kişiye (ör. komutana) yer kendiliğinden bildirilir =====
+/* Bu telefon konum paylaşırken (intikali yürütüyor, konvoyda araç ya da canlı konum açık) seçilen kişiye şifreli özel mesajla yer
+   bildirilir: paylaşım başlayınca, her yeni ilçede ve paylaşım bitince. Kişi, paylaşım ilk başladığında bir kez sorulur ("Konumunuz
+   kime bildirilsin?": rehber 690'ın seçim kipi); Menü → Diğer işler → Hesap ve paylaşım → "Konum bildirimi"nden değişir. Mesajlar'daki
+   "📍 Konumumu gönder" aynı iletiyi açık konuşmaya elle (onaylı) gönderir.
+   Güvenlik: yer adı, MGRS ve koordinat yalnız şifreli iletidedir (özel mesaj alıcının açık anahtarıyla şifrelenir, 190 msjYolla).
+   Telefon bildirimi yalnız "📍 <ad> konumunu gönderdi" der (190 msjBildir): sunucu yeri görmez; gönderenle alıcıyı bildir isteğinden
+   (haric, kime) zaten bilir. Yer telefondaki ilçe listesinden bulunur (484): konum hiçbir adres servisine gitmez.
+   İleti biçimi: "📍 <başlık>: <yer> · saat SS.DD · MGRS … · konum <enlem>, <boylam>"; Mesajlar koordinattan "Haritada göster"
+   düğmesini kurar (615), önizleme ve sesli okuma MGRS'yi ve koordinatı atar (konumMesajKisa).
+   Gönderim mesaj kuyruğundandır (190 msjKuyruga): bağlantı yoksa bekler, gelince sırayla gider. Yeni ilçe: en yakın ilçe merkezi
+   değişince, yenisi öncekinden en az 2 km daha yakınsa (sınırda gidip gelirken bildirim yağmasın) ve son bildirimden 3 dk geçtiyse.
+   Durum her 10 sn'de ve uygulamaya dönünce okunur (kbBak); sayfa yenilenince süren paylaşım için "başladı" yeniden gitmez (it_kbPay). */
+const KNB = { tur: null, bekleyen: '', soruldu: false, sonLL: null, sonT: 0, yazT: 0, m: null, mZ: 0 };
+const KNB_ESIK = 2000,
+  KNB_ARALIK = 3 * 60000;
+
+// ---- ileti biçimi ----
+// İletideki koordinat ("… konum 37.32514, 42.19020"; yolda bildir iletileri de bu biçimde): [enlem, boylam] ya da null
+function konumMesajLL(t) {
+  const m = /konum (-?\d{1,2}\.\d{3,6}), (-?\d{1,3}\.\d{3,6})(?![\d.])/.exec(String(t || ''));
+  if (!m) return null;
+  const la = +m[1],
+    lo = +m[2];
+  return Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la || lo) ? [la, lo] : null;
+}
+// Konum bildirimi iletisi mi (📍 ile başlar, koordinatı var)
+function konumMesajiMi(t) {
+  return /^📍 /.test(String(t || '')) && !!konumMesajLL(t);
+}
+// İletinin kısa hâli (önizleme, sesli okuma): MGRS ve koordinat atılır
+function konumMesajKisa(t) {
+  return String(t || '')
+    .replace(/\s*·\s*(?:MGRS|konum) [^·]*/g, '')
+    .trim();
+}
+// Telefon bildirimi: yalnız gönderen ve "konumunu gönderdi" (yer şifreli iletide; R3-04)
+function konumBildirimMetni(a) {
+  return '📍 ' + (adDuzelt((a && a.kim && a.kim.ad) || (kimBilgi() || {}).ad || '') || 'Personel') + ' konumunu gönderdi';
+}
+// Bulunulan yerin yazısı: ilçe merkezine 3 km'den yakınsa yalnız adı, değilse "… yakını (… km)"
+function konumYerYazi(y) {
+  if (!y) return 'yer adı bulunamadı';
+  return y.d < 3000 ? y.ad : y.ad + ' yakını (' + Math.max(1, Math.round(y.d / 1000)) + ' km)';
+}
+// İleti metni (tur: 'basladi' | 'konum' | 'bitti')
+function konumMetni(tur, ll, y) {
+  const bas = tur === 'basladi' ? 'Konum paylaşımı başladı' : tur === 'bitti' ? 'Konum paylaşımı bitti' : 'Konumum';
+  let mg = '';
+  try {
+    mg = mgrsDen(+ll[0], +ll[1], 5);
+  } catch (_) {}
+  return (
+    '📍 ' +
+    bas +
+    ': ' +
+    konumYerYazi(y === undefined ? ilceYakin(ll) : y) +
+    ' · saat ' +
+    hm(Date.now()) +
+    (mg ? ' · MGRS ' + mg : '') +
+    ' · konum ' +
+    (+ll[0]).toFixed(5) +
+    ', ' +
+    (+ll[1]).toFixed(5)
+  );
+}
+
+// ---- kime bildirilir ----
+// Bu hesabın seçimi: {c, ad} (c '' = kimseye) ya da hiç seçilmediyse null. Hesap kodu yazılmamış kayıt ({c: ''}) her hesapta geçerli
+function kbKime() {
+  const v = store.get('it_kbKime');
+  if (!v || typeof v !== 'object') return null;
+  if (v.hc && v.hc !== (kimBilgi() || {}).c) return null;
+  return { c: typeof v.c === 'string' && /^[0-9a-z]{6,10}$/.test(v.c) ? v.c : '', ad: typeof v.ad === 'string' ? v.ad : '' };
+}
+// Seçilen kişi mesaj kişilerinde kalsın (kisiYenile eski izleyen kaydını atmasın)
+function kbKisiTut(c) {
+  if (!c) return;
+  try {
+    (MS.rehberSec = MS.rehberSec || new Set()).add(c);
+    const k = MS.rehber && MS.rehber[c];
+    if (k && k.pub) {
+      MS.kisi = MS.kisi || {};
+      MS.kisi[c] = MS.kisi[c] || { c, ad: k.ad, pub: k.pub, rol: k.rol || '' };
+    }
+  } catch (_) {}
+}
+// Seçimi yazar (c '' = kimseye); paylaşım sürüyorsa yeni kişiye hemen yer bildirilir
+function kbKimeYaz(c) {
+  const kim = kimBilgi();
+  if (c) {
+    const ad_ = kisiBilgi(c).ad;
+    store.set('it_kbKime', { hc: kim.c, c, ad: ad_ });
+    kbKisiTut(c);
+    toast('📍 Konumunuz paylaşılırken ' + ad_ + ' bilgilendirilecek');
+    const ll = kbTur() && kbKonum();
+    if (ll) {
+      const b = KNB.bekleyen || 'konum';
+      KNB.bekleyen = '';
+      kbGonder(b, ll);
+    }
+  } else {
+    store.set('it_kbKime', { hc: kim.c, c: '' });
+    KNB.bekleyen = '';
+    toast('Konum bildirimi kapalı: konumunuz kimseye bildirilmez');
+  }
+  kbMenuYaz();
+}
+// "Konum kime bildirilsin?": rehber seçim kipinde açılır
+function konumKimeAc() {
+  if (!hesapVar()) {
+    toast('Konum bildirimi için hesabınızla giriş yapın');
+    hesapAc();
+    return;
+  }
+  rehberAc('konum');
+}
+// Rehberin seçim kipindeki baş kısmı (690 rehberCiz): açıklama ve "Kimseye bildirme"
+function kbRehberBas() {
+  const k = kbKime();
+  return (
+    '<div class="bildiri bilgi ub-2">' +
+    ik('bilgi') +
+    '<div>Konumunuzu paylaşırken seçtiğiniz kişiye bildirim gider: başlayınca, her yeni ilçede ve bitince. Bildirimde yer yazmaz; ' +
+    'yerinizi yalnız o kişi uygulamada görür.' +
+    (k && k.c ? '<br><b>Şu an: ' + esc(k.ad) + '</b>' : '') +
+    '</div></div><div class="liste"><button type="button" class="satir" data-c=""><span class="avatar" aria-hidden="true">' +
+    ik('kapat') +
+    '</span><span class="satir-govde"><span class="satir-ad">Kimseye bildirme</span><span class="satir-alt">Konumunuz kimseye bildirilmez</span></span>' +
+    (k && !k.c ? ik('onay', 'satir-ok') : '') +
+    '</button></div>'
+  );
+}
+// Menüdeki satırın durum etiketi: seçilen kişi ya da "Kapalı"
+function kbMenuYaz() {
+  const k = kbKime();
+  menuDurum('bKonumBildir', k && k.c ? kisaAd(k.ad) : 'Kapalı', k && k.c ? 'olumlu' : '');
+}
+// Paylaşım ilk başladığında kişi bir kez sorulur (başka pencere açıksa o kapanınca; en çok 1 dk beklenir)
+function kbSor() {
+  if (KNB.soruldu || !hesapVar()) return;
+  KNB.soruldu = true;
+  let n = 0;
+  const dene = () => {
+    if (!kbTur() || kbKime()) return;
+    if (PENCERE.yigin.length) {
+      if (++n < 30) setTimeout(dene, 2000);
+      return;
+    }
+    konumKimeAc();
+  };
+  setTimeout(dene, 1200);
+}
+
+// ---- paylaşım durumu ----
+// Süren paylaşım: 'intikal' | 'arac' | 'canli' | null
+function kbTur() {
+  try {
+    if (watchId != null) return 'intikal';
+  } catch (_) {}
+  try {
+    if (AR.w != null) return 'arac';
+  } catch (_) {}
+  try {
+    if (CK.w != null) return 'canli';
+  } catch (_) {}
+  return null;
+}
+// Süren paylaşımın son konumu (2 dakikadan eskiyse null)
+function kbKonum() {
+  const taze = t => !!t && Date.now() - t < 120000;
+  try {
+    if (watchId != null && lastFix && taze(lastFixT)) return [+lastFix[0], +lastFix[1]];
+  } catch (_) {}
+  try {
+    if (AR.w != null && AR.ll && taze(AR.ft)) return [+AR.ll[0], +AR.ll[1]];
+  } catch (_) {}
+  try {
+    if (CK.w != null && CK.ll && taze(CK.t)) return [+CK.ll[0], +CK.ll[1]];
+  } catch (_) {}
+  return null;
+}
+// Bu hesabın son bildirilen yeri: {ad, la, lo, il, t} ya da null
+function kbSon() {
+  const s = store.get('it_kbSon');
+  return s && typeof s === 'object' && s.hc === (kimBilgi() || {}).c && isFinite(s.la) && isFinite(s.lo) ? s : null;
+}
+// Yer iletisini kuyruğa koyar (bağlantı yoksa bekler); konuldıysa true
+async function kbGonder(tur, ll, y) {
+  const k = kbKime();
+  if (!k || !k.c || !ll || !hesapVar()) return false;
+  if (y === undefined) y = ilceYakin(ll);
+  // önce yazılır: aynı ilçe için ikinci ileti çıkmasın
+  if (y) store.set('it_kbSon', { hc: kimBilgi().c, ad: y.ad, la: y.la, lo: y.lo, il: !!y.il, t: Date.now() });
+  kbKisiTut(k.c);
+  const ok = await msjKuyruga({ tur: 'metin', txt: konumMetni(tur, ll, y), kime: k.c });
+  if (ok) toast('📍 Konumunuz bildirildi: ' + k.ad);
+  return ok;
+}
+// Paylaşım başladı (bu oturumda): yenilenen sayfada süren paylaşım sayılmaz; kişi seçilmediyse bir kez sorulur
+function kbBasladi() {
+  const p = store.get('it_kbPay');
+  if (KNB.tur || (p && Date.now() - (+p.t || 0) < 12 * 3600e3)) return;
+  KNB.bekleyen = 'basladi';
+  if (!kbKime()) kbSor();
+}
+// Yeni ilçeye girildiyse bildirir
+function kbIlceBak(ll) {
+  const y = ilceYakin(ll),
+    s = kbSon();
+  if (!y) return;
+  if (!s) {
+    kbGonder('konum', ll, y);
+    return;
+  }
+  if ((s.ad === y.ad && Math.abs(s.la - y.la) < 0.002 && Math.abs(s.lo - y.lo) < 0.002) || Date.now() - (+s.t || 0) < KNB_ARALIK) return;
+  if (ilceSkor(ll, s) - ilceSkor(ll, y) < KNB_ESIK) return;
+  kbGonder('konum', ll, y);
+}
+// Durum okuma: paylaşım başladı / sürüyor / bitti; yeni ilçe
+function kbBak() {
+  try {
+    const tur = kbTur(),
+      ll = kbKonum();
+    if (ll) {
+      KNB.sonLL = ll;
+      KNB.sonT = Date.now();
+    }
+    if (tur) {
+      if (!KNB.tur) kbBasladi();
+      KNB.tur = tur;
+      if (Date.now() - KNB.yazT > 60000) {
+        KNB.yazT = Date.now();
+        store.set('it_kbPay', { tur, t: Date.now() });
+      }
+      const k = kbKime();
+      if (!k || !k.c || !ll) return;
+      if (KNB.bekleyen) {
+        const b = KNB.bekleyen;
+        KNB.bekleyen = '';
+        kbGonder(b, ll);
+        return;
+      }
+      kbIlceBak(ll);
+    } else if (KNB.tur) {
+      // paylaşım bitti: son konumla "bitti" iletisi (son konum 10 dakikadan eskiyse gönderilmez)
+      KNB.tur = null;
+      KNB.bekleyen = '';
+      KNB.yazT = 0;
+      store.del('it_kbPay');
+      const k = kbKime();
+      if (k && k.c && KNB.sonLL && Date.now() - KNB.sonT < 10 * 60000) kbGonder('bitti', KNB.sonLL);
+    } else if (store.get('it_kbPay') && performance.now() > 120000) store.del('it_kbPay'); // açılışta sürdürülmeyen eski paylaşım
+  } catch (_) {}
+}
+setInterval(kbBak, 10000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') setTimeout(kbBak, 1500);
+});
+
+// ---- "📍 Konumumu gönder" (Mesajlar'daki hızlı yanıt): açık konuşmaya, onaylı ----
+// Bu telefonun şimdiki konumu: süren paylaşımdan ya da haritanın GPS kipinden; yoksa bir kez sorulur (15 sn)
+function konumumuAl() {
+  const p = kbKonum();
+  if (p) return Promise.resolve(p);
+  try {
+    if (GM.ll && Date.now() - GM.t < 120000) return Promise.resolve([+GM.ll[0], +GM.ll[1]]);
+  } catch (_) {}
+  return new Promise(res => {
+    try {
+      navigator.geolocation.getCurrentPosition(
+        q => res([q.coords.latitude, q.coords.longitude]),
+        e => {
+          if (e && e.code === 1) konumIzinYok(); // izin yok: nasıl açılacağı yazılır (302)
+          res(null);
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+      );
+    } catch (_) {
+      res(null);
+    }
+  });
+}
+async function konumumuGonder() {
+  const th = MS.th;
+  if (th == null) return;
+  const kim = th ? kisiBilgi(th).ad : 'Konvoydaki herkes';
+  if (
+    !(await onay('Konumunuz gönderilsin mi?', kim + ' yerinizi haritada görür. Bildirimde yer yazmaz.', {
+      evet: 'Gönder'
+    }))
+  )
+    return;
+  const ll = await konumumuAl();
+  if (!ll) {
+    if (!konumKapaliMi()) toast('Konum alınamadı: açık alana çıkıp yeniden deneyin');
+    return;
+  }
+  if (MS.th !== th) return;
+  thGonder(konumMetni('konum', ll));
+}
+
+// ---- alan: konum iletisini haritada göster ----
+// İletideki yeri haritada işaretler ve ayrıntısını (kuş uçuşu uzaklık, yol tarifi) açar; GPS kipinin kendine dönmesi bir süre bekler
+function konumGoster(ll, ad_, alt) {
+  if (!ll || !isFinite(ll[0]) || !isFinite(ll[1])) return;
+  if (pencereAcikMi('ovMsj')) pencereKapat('ovMsj');
+  try {
+    map.fire('dragstart'); // kullanıcı haritayı kaydırmış gibi: araç takibi bırakılır
+  } catch (_) {}
+  try {
+    GM.elle = Date.now() + 60000;
+  } catch (_) {}
+  try {
+    if (KNB.m) map.removeLayer(KNB.m);
+    clearTimeout(KNB.mZ);
+    KNB.m = L.marker(ll, {
+      icon: L.divIcon({ className: 'kb-isaret', html: '<i></i>', iconSize: [28, 28], iconAnchor: [14, 14] }),
+      keyboard: false,
+      interactive: false,
+      zIndexOffset: 900
+    }).addTo(map);
+    map.setView(ll, Math.max(map.getZoom(), 14));
+  } catch (_) {}
+  poiDetay({ ll: ll.slice(), tur: 'yer', ad: ad_ || 'Gönderilen konum', alt: alt || 'Konum iletisi' });
+}
+// Konum iletisi (m) için ayrıntı: gönderen adı ve saat
+function konumMesajGoster(m) {
+  const ll = m && konumMesajLL(m.txt);
+  if (!ll) return;
+  const ad_ = msjBenim(m, kimBilgi().c) ? 'Gönderdiğiniz konum' : msjKimAd(m, kimBilgi().c);
+  konumGoster(ll, ad_, konumMesajKisa(m.txt).replace(/^📍 /, '').slice(0, 140));
+}
+
+// ---- bağlantılar ----
+try {
+  $('bKonumBildir').onclick = () => konumKimeAc();
+  $('msjHizli').addEventListener('click', e => {
+    if (e.target.closest('[data-is="konum"]')) konumumuGonder();
+  });
+  $('ovPoi').addEventListener('pencere:kapandi', () => {
+    // ayrıntı kapanınca işaret 2 dakika daha haritada kalır
+    clearTimeout(KNB.mZ);
+    if (KNB.m)
+      KNB.mZ = setTimeout(() => {
+        try {
+          map.removeLayer(KNB.m);
+        } catch (_) {}
+        KNB.m = null;
+      }, 120000);
+  });
+} catch (_) {}
+kbMenuYaz();
+setTimeout(() => {
+  const k = kbKime();
+  if (k && k.c) kbKisiTut(k.c);
+  kbBak();
+}, 3000);

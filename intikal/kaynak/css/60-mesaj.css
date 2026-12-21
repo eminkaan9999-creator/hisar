@@ -102,3 +102,7 @@ body.ytAcik .msj-fab{display:none}
 /* Komutan mesajı kutusu */
 .msj-kutu-kim{font-size:var(--y17);font-weight:700;color:var(--altin)}
 .msj-kutu-metin{margin:var(--b3) 0;font-size:var(--y20);font-weight:600;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Konum iletisi (486): balonda "Haritada göster", hızlı yanıtlarda vurgulu "Konumumu gönder" */
+.balon .msj-konum{display:flex;width:100%;margin-top:var(--b2)}
+.msj-konum-cip{border-color:var(--vurgu);color:var(--vurgu-acik)}

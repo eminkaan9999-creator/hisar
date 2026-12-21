@@ -1,0 +1,144 @@
+// ===== Konum kapalı: izin yokken haritada uyarı şeridi ve telefona göre "nasıl açılır" penceresi =====
+/* v242'de ana ekrandaki konum şeridi (#gpsSerit) gizlendi; telefon konum vermiyorsa (bu uygulamanın konum izni ya da telefonun
+   konumu kapalı) şerit yalnız bu durumda kırmızı görünür ("Konum kapalı · açmak için dokunun"). Dokununca telefonun kendi ayar
+   adlarıyla adımlar yazılır (iPhone / Android / bilgisayar); "Yeniden dene" konumu bir kez ister.
+   Durum gövde sınıfıdır (body.konumKapali; erken çağrıda TDZ'ye düşmesin): konum isteği "izin yok" (hata kodu 1) dönünce ya da izin
+   kaydı "reddedildi" deyince açılır (000 konumIzle, 280 gpsKontrol); konum gelince ya da izin kaydı değişince kalkar. İzin kaydının
+   "verildi" demesi tek başına kaldırmaz: Android'de telefonun konumu kapalıyken site izni "verildi" görünür ama istek reddedilir. */
+function konumKapaliMi() {
+  return document.body.classList.contains('konumKapali');
+}
+function konumKapaliYaz(evet) {
+  evet = !!evet;
+  if (konumKapaliMi() === evet) return;
+  sinifYaz(document.body, 'konumKapali', evet);
+  try {
+    yaz($('gpsYer'), evet ? 'Konum kapalı · açmak için dokunun' : 'Konum alınıyor…');
+  } catch (_) {}
+  if (!evet && pencereAcikMi('ovKonumIzin')) {
+    pencereKapat('ovKonumIzin');
+    toast('Konum açıldı');
+  }
+}
+// Kullanıcının başlattığı bir iş (intikal, canlı konum, "konumum") izin yüzünden durunca: uyarı ve adımlar bir kez açılır
+function konumIzinYok() {
+  konumKapaliYaz(true);
+  if (!pencereAcikMi('ovKonumIzin')) konumIzinYardim();
+}
+// Telefona göre ayar adımları (telefonun kendi menü adlarıyla)
+function konumIzinAdimlar() {
+  const ua = navigator.userAgent || '',
+    site = esc(location.hostname || 'bu site'),
+    adres = esc((location.hostname + location.pathname).replace(/index\.html$/, '') || 'bu adres');
+  if (KUR_IOS)
+    return (
+      '<ol class="adimlar">' +
+      "<li>HİSAR'ı tamamen kapatın (ekranın altından yukarı kaydırıp bekleyin, HİSAR'ı yukarı atın) ve yeniden açın; konum sorulursa <b>İzin Ver</b>'e dokunun.</li>" +
+      '<li>Sormazsa: <b>Ayarlar</b> &gt; <b>Gizlilik ve Güvenlik</b> &gt; <b>Konum Servisleri</b>. En üstteki düğme açık olsun. HİSAR bu listede kendi adıyla görünmez: <b>S</b> harfindeki <b>Safari Web Siteleri</b>\'ne girin, <b>Uygulamayı Kullanırken</b>\'i seçin, <b>Kesin Konum</b>\'u açın.</li>' +
+      "<li>Yine sormazsa: <b>Ayarlar</b> &gt; <b>Uygulamalar</b> &gt; <b>Safari</b> (eski iPhone'larda <b>Ayarlar</b> &gt; <b>Safari</b>): aşağıdaki <b>Konum</b> ayarı <b>Sor</b> olsun. Sonra HİSAR'ı yeniden kapatıp açın.</li>" +
+      "<li>Safari'de konum çalışıp HİSAR'da çalışmıyorsa iPhone, ana ekrandaki uygulamaya bir kez verilen <b>İzin Verme</b> cevabını hatırlıyordur; ayardan değişmez. HİSAR'ı ana ekrandan silin (simgeye basılı tutun &gt; <b>Uygulamayı Sil</b>), Safari'de <b>" +
+      adres +
+      '</b> adresini açıp <b>Paylaş</b> &gt; <b>Ana Ekrana Ekle</b> ile yeniden ekleyin; açınca konum sorulursa <b>İzin Ver</b>' +
+      (hesapVar()
+        ? ', sonra <b>Giriş yap</b>: ad soyadınız ve şifrenizle hesabınız, kurulumunuz ve mesajlarınız geri gelir.</li>'
+        : ', sonra size gönderilen kurulum bağlantısıyla yeniden kurun.</li>') +
+      '</ol>'
+    );
+  if (/Android/i.test(ua)) {
+    const tar = /SamsungBrowser/i.test(ua) ? 'Samsung İnternet' : 'Chrome';
+    return (
+      '<ol class="adimlar">' +
+      '<li>Ekranın üstünden aşağı kaydırın, <b>Konum</b> düğmesini açın.</li>' +
+      '<li><b>' +
+      tar +
+      "</b>'u açın, adres çubuğuna <b>" +
+      site +
+      "</b> yazıp sayfayı açın; adresin solundaki simgeye dokunun, <b>İzinler</b>'de <b>Konum</b>'u açın.</li>" +
+      '<li><b>Ayarlar</b> &gt; <b>Uygulamalar</b> &gt; <b>' +
+      tar +
+      '</b> &gt; <b>İzinler</b> &gt; <b>Konum</b>: <b>Yalnızca uygulama kullanılırken izin ver</b> seçili, <b>Tam konumu kullan</b> açık olsun.</li>' +
+      "<li>HİSAR'ı kapatıp yeniden açın.</li>" +
+      '</ol>'
+    );
+  }
+  return (
+    '<ol class="adimlar">' +
+    '<li>Adres çubuğunun solundaki simgeye (kilit ya da ayar) dokunun.</li>' +
+    '<li><b>Konum</b> iznini <b>İzin ver</b> yapın.</li>' +
+    '<li>Sayfayı yenileyin.</li>' +
+    '</ol>'
+  );
+}
+// "Konum kapalı" penceresi: neden, adımlar, uyarı; "Yeniden dene" konumu bir kez ister
+function konumIzinYardim() {
+  const ov = pencereKur('ovKonumIzin', {
+    tur: 'alt',
+    baslik: 'Konum kapalı',
+    govde:
+      '<div class="yigin">' +
+      '<p class="aciklama">HİSAR bu telefonda konumunuzu alamıyor: telefonun konumu ya da bu uygulamanın konum izni kapalı. Şöyle açılır:</p>' +
+      konumIzinAdimlar() +
+      '<p class="dipnot">' +
+      (KUR_IOS
+        ? 'Safari ayarlarındaki “Geçmişi ve Web Sitesi Verilerini Temizle”ye dokunmayın.'
+        : 'Uygulamayı silmeyin, tarayıcıda “site verilerini sil” demeyin: kurulumunuz silinir.') +
+      '</p>' +
+      '</div>',
+    alt:
+      '<button type="button" class="dugme" data-kapat>Kapat</button><button type="button" class="dugme ana" data-is="konumDene">' +
+      ik('konum') +
+      'Yeniden dene</button>'
+  });
+  if (!ov._kzBagli) {
+    ov._kzBagli = 1;
+    ov.addEventListener('click', e => {
+      const b = e.target.closest('[data-is="konumDene"]');
+      if (b) konumYenidenDene(b);
+    });
+  }
+  pencereAc(ov);
+}
+// Konumu bir kez ister: gelirse uyarı kalkar ve GPS kipi yeniden kurulur; izin yine yoksa adımlar ekranda kalır
+function konumYenidenDene(b) {
+  if (b) b.disabled = true;
+  const bitir = () => {
+    if (b) b.disabled = false;
+  };
+  try {
+    navigator.geolocation.getCurrentPosition(
+      () => {
+        bitir();
+        store.set('it_konumIzin', 1);
+        konumKapaliYaz(false);
+        try {
+          gpsKontrol();
+        } catch (_) {}
+      },
+      e => {
+        bitir();
+        if (e && e.code === 1) {
+          konumKapaliYaz(true);
+          toast('Konum hâlâ kapalı: yukarıdaki adımları izleyin');
+        } else toast('Konum alınamadı: açık alana çıkıp yeniden deneyin');
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+    );
+  } catch (_) {
+    bitir();
+  }
+}
+// İzin kaydı değişince (kullanıcı ayardan açtı ya da kapattı) uyarı hemen güncellenir; uygulamaya dönünce GPS kipi yeniden kurulur
+try {
+  navigator.permissions.query({ name: 'geolocation' }).then(
+    r => {
+      if (r.state === 'denied') konumKapaliYaz(true);
+      r.onchange = () => {
+        konumKapaliYaz(r.state === 'denied');
+        try {
+          gpsKontrol();
+        } catch (_) {}
+      };
+    },
+    () => {}
+  );
+} catch (_) {}

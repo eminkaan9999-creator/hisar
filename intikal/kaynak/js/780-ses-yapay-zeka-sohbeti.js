@@ -283,13 +283,34 @@ async function asRehberdeBul(hedef) {
   } catch (_) {}
   return h;
 }
+/* Güvenli modda (001) "en yakın hastane / benzinlik / eczane": konum dışarıya gitmez, telefondaki yer dizininden bulunur (515) ve oraya
+   yol tarifi açılır (yol da telefonda hesaplanır) */
+const AS_DIZIN_TUR = { Hastane: 'hastane', Benzinlik: 'akaryakıt', Eczane: 'eczane' };
+async function asYakinYerel(kat) {
+  const ad_ = kat.toLocaleLowerCase('tr-TR'),
+    ll = asBenLL();
+  if (!ll) return asKonus('Konumunuz henüz alınamadı.');
+  asKonus('En yakın ' + ad_ + ' aranıyor…', 0, { ara: true });
+  let y = null;
+  try {
+    y = await yaYakinTur(ll, AS_DIZIN_TUR[kat]);
+  } catch (_) {
+    if (asTurGecerli()) return asKonus('Yer listesi indirilemedi. Bağlantınızı kontrol edip yeniden sorun.');
+  }
+  if (!asTurGecerli()) return;
+  if (!y) return asKonus('Kayıtlı ' + ad_ + ' bulunamadı.');
+  const metin = 'En yakın ' + ad_ + ': ' + y.ad + ', kuş uçuşu ' + asKm(y.uz) + ' uzakta.';
+  if (!yerKapiAcik('bYt')) return asKonus(metin);
+  asKapat();
+  try {
+    ytAc({ ad: y.ad, ll: y.ll });
+  } catch (_) {}
+  return asKonus(metin + ' Yol tarifi açılıyor.', 6, { penceresiz: true });
+}
 // Tanınan komutu yapar ve sonucu söyler
 async function asistanYap(k, ham) {
   const yok = 'Aktif bir intikal yok.';
-  /* güvenli mod (001): yakındaki yer araması dış servis ister (hava tablodan gelir, 235); uydu görüntüsü dış firmadan gelir */
-  if (GUV && k.tip === 'yer')
-    return asKonus('Güvenli modda yakındaki yer araması kapalı, komutanım. Konum bilgisi dışarıya gönderilmiyor.');
-  if (GUV && k.tip === 'katman' && k.a === 'uydu') return asKonus('Güvenli modda uydu görüntüsü kapalı; yol haritası gösteriliyor.');
+  if (GUV && k.tip === 'yer') return asYakinYerel(k.kat);
   switch (k.tip) {
     case 'sonraki': {
       if (!asIntikalVar()) return asKonus(yok);
@@ -734,13 +755,10 @@ async function asistanYap(k, ham) {
       });
     }
     case 'uzaklik': {
-      const kapali = k.ytKapali ? (GUV ? 'Güvenli modda yol tarifi kapalı. ' : 'Yol tarifi bu hesapta kapalı. ') : '';
+      const kapali = k.ytKapali ? 'Yol tarifi bu hesapta kapalı. ' : '';
       asKonus(k.hedef + ' aranıyor…', 0, { ara: true });
       const y = await asYerBul(k.hedef);
-      if (!y)
-        return asKonus(
-          kapali + k.hedef + ' bulunamadı.' + (GUV ? ' Güvenli modda yalnız güzergâh noktaları ve kayıtlı yerler aranır.' : '')
-        );
+      if (!y) return asKonus(kapali + k.hedef + ' bulunamadı.');
       const b = asBenLL();
       if (!b) return asKonus(kapali + 'Konumunuz henüz alınamadı.');
       try {
@@ -760,8 +778,7 @@ async function asistanYap(k, ham) {
         'Şunları söyleyebilirsiniz: sıradaki nokta, ne zaman varırız, ' +
           'hava nasıl, ' +
           'mola ver, özet ver, kim geride kaldı, konvoya mesaj, isimle mesaj, son mesajları oku, bilgi notunu oku, on dakika sonra hatırlat, ' +
-          (GUV ? 'bir noktaya uzaklık' : 'bir yere yol tarifi') +
-          ', geçildi işaretle.'
+          'en yakın hastane, bir yere yol tarifi, geçildi işaretle.'
       );
     default:
       return asYZ(ham);

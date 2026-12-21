@@ -8,7 +8,7 @@ $('fBildir').onclick = bildirAc;
 // arama penceresi
 $('mAra').addEventListener('input', araGirdi);
 $('mAra').addEventListener('keydown', araTus);
-// güvenli modda (001) adres araması kapalıdır: yalnız kontrol noktaları ve konvoy araçları aranır
+// güvenli modda (001) telefondaki yer dizininde aranır (515); aranan yer dışarıya gönderilmez
 if (GUV) $('mAra').placeholder = 'Yer, köy, mahalle ya da kontrol noktası';
 $('araTemizle').onclick = araTemizle;
 $('mAraSon').addEventListener('click', araTikla);

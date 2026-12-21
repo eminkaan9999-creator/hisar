@@ -87,6 +87,24 @@ async function yaYakinYer(ll, km) {
   }
   return yerAdKisa(ad);
 }
+// Dizinde bir noktaya en yakın, verilen türdeki yer ('hastane', 'akaryakıt', 'eczane'…): {ad, ll, uz (metre)}; yoksa null
+async function yaYakinTur(ll, tur) {
+  const D = await yaDizin(),
+    cos = Math.cos((ll[0] * Math.PI) / 180);
+  let en = null,
+    enD = Infinity;
+  for (const r of D) {
+    if (r.tur !== tur) continue;
+    const dy = (r.la - ll[0]) * 111320,
+      dx = (r.lo - ll[1]) * 111320 * cos,
+      d = dx * dx + dy * dy;
+    if (d < enD) {
+      enD = d;
+      en = r;
+    }
+  }
+  return en && { ad: yerAdKisa(en.ad), ll: [en.la, en.lo], uz: Math.sqrt(enD) };
+}
 /* ---------------- yol ağı ---------------- */
 // Ağ dosyası: [başlık uzunluğu u32][başlık JSON][hizalama][düğüm i32×2][kenar i32×5][geo konumları i32][geo i32]
 function yaAg() {

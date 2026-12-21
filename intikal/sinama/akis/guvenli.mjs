@@ -26,6 +26,7 @@ import {
   kurulumTanit,
   hazirHesap,
   mesafe,
+  anaEkran,
   tarayiciAc,
   telefonAc,
   bekle,
@@ -353,10 +354,13 @@ try {
   };
   let c = await soru('hava durumu nasıl', /°C|hava/i);
   yaz('asistan: hava sorusu → tablodan cevap (konum gitmez)', /°C/.test(c), c);
-  c = await soru('uydu haritasını aç', /uydu görüntüsü kapalı/);
-  yaz('asistan: uydu isteği → kapalı, yol haritası', /uydu görüntüsü kapalı/.test(c), c);
-  c = await soru('en yakın hastane', /Güvenli mod/);
-  yaz('asistan: yakındaki yer → güvenli modda kapalı', /Güvenli mod/.test(c), c);
+  c = await soru('uydu haritasını aç', /Uydu haritası açıldı/);
+  yaz('asistan: uydu isteği → uydu açılır (v238: kendi sunucumuz aracılığıyla)', /Uydu haritası açıldı/.test(c), c);
+  c = await soru('sokak haritasını aç', /Sokak haritası açıldı/);
+  yaz('asistan: sokak haritasına dönüş', /Sokak haritası açıldı/.test(c), c);
+  /* A paylaşımsız kurulumla açılır, konumunu bilmez (5. bölüm); konumu bilen telefonda yakındaki yer 11. bölümde sınanır */
+  c = await soru('en yakın hastane', /Konumunuz henüz/);
+  yaz('asistan: konum bilinmiyorken yakındaki yer sorusu', /Konumunuz henüz/.test(c), c);
   await sayfa(A, () => {
     try {
       asKapat();
@@ -643,6 +647,25 @@ try {
     JSON.stringify([n.oG, n.oD])
   );
   yaz('hızlı konvoyda seçilen araç tipi nota geçer', n.arac.length === 1 && n.arac[0].tip === 'Transit', JSON.stringify(n.arac));
+  // yakındaki yer: telefondaki dizinden bulunur, oraya yol tarifi açılır; konum hiçbir yere gitmez
+  await anaEkran(Z);
+  await sayfa(Z, () => asPanelAc());
+  await z.fill('#asGirdi', 'en yakın hastane');
+  await z.press('#asGirdi', 'Enter');
+  const yt = await z
+    .waitForFunction(() => document.body.classList.contains('ytAcik') && /hastane|sağlık|tıp/i.test(document.getElementById('ytUst').textContent), null, {
+      timeout: 30000
+    })
+    .then(
+      () => true,
+      () => false
+    );
+  yaz(
+    'asistan: en yakın hastane güvenli modda telefondaki dizinden bulunur, yol tarifi açılır',
+    yt,
+    await sayfa(Z, () => document.getElementById('ytUst').textContent.slice(0, 200))
+  );
+  await Z.ekranGoruntusu(path.join(CIKTI, '11-en-yakin-hastane.png'));
   hatasiz(Z, 'yer adları');
   await Z.kapat();
 } catch (e) {

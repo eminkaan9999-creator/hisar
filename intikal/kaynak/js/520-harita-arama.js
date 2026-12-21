@@ -374,16 +374,7 @@ function araCiz(d) {
   } else {
     const hepsi = d.yerel.concat(d.uzak || []);
     if (hepsi.length) h += liste(hepsi);
-    if (d.durum === 'guvenli') {
-      h += hepsi.length
-        ? '<p class="dipnot ub-3">Güvenli modda adres araması kapalı: yalnız güzergâhtaki noktalar ve konvoy araçları arandı.</p>'
-        : araBos(
-            'kilit',
-            'Sonuç bulunamadı',
-            'Güvenli modda adres araması kapalı; aranan yer dışarıya gönderilmez. Kontrol noktaları ve konvoy araçları aranabilir.'
-          );
-      durum = hepsi.length ? hepsi.length + ' sonuç' : 'Sonuç bulunamadı';
-    } else if (d.durum === 'kisa') {
+    if (d.durum === 'kisa') {
       if (!hepsi.length) h += araBos('ara', 'Biraz daha yazın', 'İnternette aramak için en az iki harf gerekir.');
     } else if (d.durum === 'yukleniyor') {
       h += hepsi.length ? '<p class="ara-bekle dipnot"><span class="donen"></span>İnternette aranıyor…</p>' : araBos('', 'Aranıyor…', '');

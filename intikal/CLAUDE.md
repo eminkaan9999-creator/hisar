@@ -134,8 +134,8 @@ konvoyda ad sorulmaz. Güzergah üstündeki telefonda "Başka olay" da bu başl�
 
 Güvenli mod herkeste açıktır ve **uydu açıkken çizim harita yüklü değildir** (`VK.m` boş): `yerelYerAdi` o zaman hiç ad vermez. Yer
 adı isteyen kod bu yüzden `js/484` `yerAdiYerel` (ilçe merkezinin 4 km içinde ilçe, yoksa yüklü harita, yoksa arama dizini `js/515`
-`yaYakinYer`, yoksa en yakın ilçe) ya da eşzamanlı `ilceAdi` kullanır. Yer arayan her kutu güvenli modda `yaAra`yı (telefondaki
-dizin) kullanır; "adres araması kapalı" denmez. Noktanın adı ekranda `noktaAdi`/`ad(k)` ile yazılır (`js/050`): telefonun koyduğu
+`yaYakinYer`, yoksa en yakın ilçe) ya da eşzamanlı `ilceAdi` kullanır. Yer arayan her kutu ve sesli asistan (`asYerBul`; "en yakın hastane":
+`asYakinYerel`) güvenli modda telefondaki dizini kullanır (`yaAra`, `yaYakinTur`); "adres araması kapalı" denmez. Noktanın adı ekranda `noktaAdi`/`ad(k)` ile yazılır (`js/050`): telefonun koyduğu
 genel ad ("Konum 39.6…", "Seçilen nokta", "Nokta 3") yerine en yakın ilçe görünür. Sınama: `guvenli.mjs` 11.
 
 ## Araç simgeleri (v245)

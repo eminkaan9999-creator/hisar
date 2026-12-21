@@ -1,7 +1,7 @@
 {
- "name": "Hisar TEAT",
- "short_name": "Hisar TEAT",
- "description": "Tank atış eğitim oyunu: komutan, nişancı ya da sürücü ol.",
+ "name": "Hisar Tank Simülatörü",
+ "short_name": "Tank Simülatörü",
+ "description": "M60A3 sürücü eğitim simülatörü: 3B mahal, dersler, arızalar, karne.",
  "lang": "tr",
  "start_url": "./",
  "scope": "./",

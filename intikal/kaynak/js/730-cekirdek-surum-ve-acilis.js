@@ -183,6 +183,7 @@ async function basla() {
   else if (store.get('it_izle') === 1 || (LINKLE && store.get('it_izle') == null)) izlemeBaslat(true);
   ilkDuzen();
   RC.ilk = 0;
+  setTimeout(konvoyOtoIzle, 4000); // komutan telefonu yoldaki konvoyu kendiliğinden izler (560)
 }
 /* Ana ekran ilk karede son hâliyle gelir: arşiv görünümü, gece haritası, son konum, hız/varış göstergesi, kartlar ve alt gezinme
    burada hemen kurulur. Ağ gerektirenler arka planda kendi sırasıyla sürer. */

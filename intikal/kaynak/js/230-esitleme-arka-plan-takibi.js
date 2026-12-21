@@ -665,6 +665,7 @@ function izlemeDurdur() {
   }
   CS.izle = false;
   store.set('it_izle', 0);
+  store.del('it_izleOto');
   izleDugmeYaz(false);
   if (watchId == null) $('gps').className = 'dot';
 }

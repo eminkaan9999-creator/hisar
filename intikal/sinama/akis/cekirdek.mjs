@@ -436,7 +436,7 @@ const BOLUMLER = {
         'atlanmış noktanın saati sonraki noktadan sonra ya da kesin yazıldı: ' + JSON.stringify(e1)
       );
       o.not('atlanmış 1. nokta ilk eşleşmede 2. noktanın saatini aşmadan, "tahmini saat" olarak yazıldı');
-      await menuSec(B, 'bYonDegis'); // Menü → Diğer işler → Gidiş / Dönüş (v242: başlıktaki düğme kalktı)
+      await menuSec(B, 'bYonDegis'); // Menü → Gidiş / Dönüş (v242: başlıktaki düğme kalktı)
       await toastBekle(B, /yön değiştirilemez/);
       dogrula((await kayit(B)).yon === 'G', 'takipte yön değişti');
       o.not('takip sürerken Dönüş düğmesi reddedildi (R2-10)');

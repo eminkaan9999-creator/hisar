@@ -295,7 +295,7 @@ try {
   });
 
   await adim('katman penceresi: dört seçenek, seçili belli; yol haritası seçilince kalır, uyduya dönülür', async () => {
-    await menuSec(A, 'bKatman'); // Menü → Diğer işler → Harita türü (v242)
+    await menuSec(A, 'bKatman'); // Menü → Harita türü (v242)
     await p.waitForSelector('#ovKatman.open');
     const L = await p.evaluate(() =>
       [...document.querySelectorAll('#ovKatman .satir[data-a]')].map(b => [
@@ -314,7 +314,7 @@ try {
     await p.waitForFunction(() => !document.getElementById('ovKatman').classList.contains('open'));
     await bekle(async () => (await harita(A)).kaynak === 'harita', { aciklama: 'yol haritası görünmedi' });
     dogrula((await A.depoOku('it_altlik')) === 'harita' && (await A.depoOku('it_gunduz')) === 'harita', 'yol haritası seçimi saklanmadı');
-    await menuSec(A, 'bKatman'); // Menü → Diğer işler → Harita türü (v242)
+    await menuSec(A, 'bKatman'); // Menü → Harita türü (v242)
     await p.click('#ovKatman .satir[data-a="uydu"]');
     await bekle(async () => (await harita(A)).kaynak === 'uydu', { aciklama: 'uyduya dönülmedi' });
   });

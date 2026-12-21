@@ -3,8 +3,15 @@ $('bStart').onclick = startStop;
 $('bMolaVer').onclick = yolMolaBaslat;
 $('bBildirim').onclick = () => bildirimAc();
 $('bBildM').onclick = () => bildirimAc();
+/* elle bırakılan izleme o intikal için kendiliğinden yeniden açılmaz; elle açılan izleme kendiliğinden kapanmaz (560 konvoyOtoIzle) */
 $('bIzle').onclick = () => {
-  CS.izle || CS.es ? izlemeDurdur() : izlemeBaslat();
+  if (CS.izle || CS.es) {
+    store.set('it_izleBirak', CS.sbGor || 0);
+    izlemeDurdur();
+  } else {
+    store.del('it_izleOto');
+    izlemeBaslat();
+  }
 };
 // "İlerlemeyi sıfırla": bu yönün ilerlemesi, izi, son konum kaydı, öğrenilen sapmalar ve arşiv işareti silinir (R2-08, R2-20)
 $('bReset').onclick = async () => {

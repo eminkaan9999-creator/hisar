@@ -542,7 +542,7 @@ export const SECICI = {
  *  eski başlatma/izleme satırları herkeste kapalı "Tüm konvoy işleri" bölümünde (#menuKonvoy), kimlikleri aynı. */
 export const MENU = {
   yolaCik: 'bYolaCik', konvoyuIzle: 'bKonvoyIzle',
-  // v242: ana ekrandan kalkan düğmelerin menü satırları ("Diğer işler" içinde)
+  // v242: ana ekrandan kalkan düğmelerin menü satırları (v244: İntikal ve Harita gruplarında)
   yonDegis: 'bYonDegis', yoldaBildir: 'bYolBildir', asistan: 'bAsistan', yerAra: 'bYerAra', haritaTuru: 'bKatman',
   izinliIntikal: 'bGorev', hizliKonvoy: 'bHizli', guzergah: 'bDuzenle', konvoyDurumu: 'bKd', harekatMerkezi: 'bHm', hizIhlalleri: 'bHz', canliKonum: 'bCanli',
   rapor: 'bRapor', bilgiNotu: 'bAyar', profil: 'bProfil', hesaplar: 'bIzl', bildirimler: 'bBildM', yonetim: 'bYon', aracDavet: 'bAracDavet', aracKatil: 'bAracKatil',
@@ -645,12 +645,10 @@ export async function cekmeceAc(telefon) {
   // kayarak girişin bitmesi de beklenir: ölçüm ve ekran görüntüsü çekmecenin son yerinde alınsın
   await p.waitForFunction(() => !document.getElementById('cekmece').getAnimations().length);
 }
-/** Çekmeceyi açar ve kapalı başlayan "Diğer işler" bölümünü açar (v242: menüde her şey bu bölümdedir). */
+/** Çekmeceyi açar. v242'de her şey kapalı "Diğer işler" bölümündeydi ve bu işlev onu da açardı; v244'te menü açık ve gruplu
+ *  (İntikal, Harita, Hesap ve paylaşım, Ayarlar), kapılar en başta. Ad, sınamalar değişmesin diye kaldı. */
 export async function digerIslerAc(telefon) {
-  const p = telefon.page;
   await cekmeceAc(telefon);
-  if (!(await p.evaluate(() => document.getElementById('menuDiger').open))) await p.click('#menuDiger > summary');
-  await p.waitForFunction(() => document.getElementById('menuDiger').open);
 }
 /** Çekmece kayarak kapanır (≤220 ms): kapanış bitene dek altındaki öğeler dokunma almaz. */
 const cekmeceKapandi = p =>
@@ -664,7 +662,7 @@ export async function cekmeceKapat(telefon) {
   if (await p.locator(SECICI.cekmece).count()) await p.locator('#mKapat').click();
   await cekmeceKapandi(p);
 }
-/** Çekmece üzerinden menü öğesi seçer (Menü → Diğer işler → öğe), kullanıcının yaptığı gibi. Gizli ya da aramayla elenmiş öğe: bkz. menuSec. */
+/** Çekmece üzerinden menü öğesi seçer (Menü → öğe; kapalı alt bölümdeyse o açılır), kullanıcının yaptığı gibi. Gizli ya da aramayla elenmiş öğe: bkz. menuSec. */
 async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
   const p = telefon.page;
   await cekmeceAc(telefon);
@@ -673,7 +671,7 @@ async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
   const d = await oge.evaluate(o => ({
     gizli: o.hidden || o.classList.contains('menu-gizli') || !!o.closest('.menu-gizli'),
     elendi: o.classList.contains('menu-elendi'),
-    // kapalı bölümler, dıştan içe: Diğer işler, sonra Gelişmiş ya da iç içe bölüm (Tüm konvoy işleri, Biten intikaller, Ses ayarları)
+    // kapalı bölümler, dıştan içe: Gelişmiş ya da alt bölüm (Tüm konvoy işleri, Biten intikaller, Ses ve Harita ayarları)
     kapali: (() => {
       const L = [];
       for (let k = o.closest('details:not([open])'); k; k = k.parentElement && k.parentElement.closest('details:not([open])')) L.unshift('#' + k.id);

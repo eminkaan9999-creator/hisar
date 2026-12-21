@@ -326,6 +326,7 @@ function cekmeceKapat() {
   $('cekPerde').classList.remove('acik');
   geriSil('cekmece');
   menuGozcu.disconnect();
+  konvoyOtoErtelenen(); // menü açıkken ertelenen kendiliğinden izleme (aşağıda)
   if (MENU.bekle) cancelAnimationFrame(MENU.bekle);
   MENU.bekle = 0;
   // odak çekmecenin içindeyse (menü araması dâhil) açan düğmeye döner; telefonda klavye de kapanır
@@ -419,6 +420,7 @@ const YOLA_CIK = {
     ['bHizli', 'simsek', 'Şimdi yeni güzergahla başla', 'hızlı konvoy'],
     ['bDuzenle', 'rota', 'Bugünkü güzergah ve kayıtlı planlar', 'güzergah'],
     ['bAracDavet', 'baglanti', 'Davet linki gönder', 'araç ekle'],
+    ['bAracKatil', 'kamyon', 'Konvoyda araç olarak görünün', 'araca katıl'],
     ['bGorev', 'pano-onay', 'Göreve çıkış başvurusu', 'izin başvurusu']
   ],
   personel: [
@@ -518,6 +520,70 @@ async function konvoyuIzle() {
     if (izlemeAcilabilir()) izlemeBaslat(true);
   } catch (_) {}
 }
+/* Komutan telefonu yoldaki konvoyu kendiliğinden izler (v244). Kurucu, onay yetkilisi ya da subay/astsubay (menuKomutanMi)
+   telefonu boştayken (kendi intikali, araç paylaşımı, canlı konumu, izlemesi ve biten intikal görünümü yokken) kanalın ana
+   satırını okur: açılış bitince (730 basla), uygulama öne gelince ve açıkken 2 dakikada bir. Satır son KONVOY_OTO_MS içinde
+   başka bir cihazdan yazılmışsa ve intikal varmamışsa izleme sessizce açılır ("Konvoyu izle"nin yolu, it_izleOto = intikalin
+   başlangıç damgası). Yürüyen intikalin telefonu ekran açıkken en geç yarım dakikada bir yazar (080); süre, kısa süre arka
+   plana alınan telefonu da kapsar. Kendiliğinden açılan izleme, intikal varıp 30 dakika sessiz kalınca, 6 saat hiç yayın
+   gelmeyince ya da son yayın bu telefonunsa kendiliğinden kapanır; elle açılan izlemeye dokunulmaz. Kullanıcı izlemeyi kendisi bıraktıysa
+   (402 bIzle: it_izleBirak = o intikalin damgası) aynı intikal için yeniden açılmaz; yeni intikal (yeni damga) yine açılır.
+   Pencere ya da menü açıkken izleme açılmaz (açık bilgi notu ya da form altından değişmesin): kapanınca yeniden bakılır.
+   Okuma başarısızsa hiçbir şey değişmez. */
+const KONVOY_OTO_MS = 5 * 60000;
+const konvoyOtoUygun = () => {
+  try {
+    if (RC.ilk !== 0 || !menuKomutanMi() || !izlemeAcilabilir()) return false;
+    return AR.w == null && CK.w == null;
+  } catch (_) {
+    return false;
+  }
+};
+const konvoyVarmis = o => !!o && Array.isArray(o.e) && o.e.some(e => e && e.t === 'var');
+const konvoyOtoBekle = () => {
+  const C = $('cekmece');
+  if (!document.querySelector('.ov.open') && !(C && C.classList.contains('acik'))) return false;
+  konvoyOtoIzle.ertele = 1;
+  return true;
+};
+function konvoyOtoErtelenen() {
+  if (!konvoyOtoIzle.ertele) return;
+  konvoyOtoIzle.ertele = 0;
+  setTimeout(konvoyOtoIzle, 800);
+}
+async function konvoyOtoIzle() {
+  if (konvoyOtoIzle.surer || document.hidden || !(CFG && CFG.c)) return;
+  const izliyor = () => !!(CS.izle || CS.es);
+  if (izliyor() ? !store.get('it_izleOto') : !konvoyOtoUygun() || konvoyOtoBekle()) return;
+  konvoyOtoIzle.surer = 1;
+  try {
+    const s = await sbSatirOku();
+    const o = s ? await coz(s.veri) : null;
+    if (!o) return;
+    const yas = Date.now() + (CS.saatFark || 0) - (s.t || 0);
+    if (izliyor()) {
+      if (!store.get('it_izleOto')) return;
+      if (kendiYayinimMi(o) || yas > 6 * 3600e3 || (konvoyVarmis(o) && yas > 30 * 60000)) izlemeDurdur();
+      return;
+    }
+    if (kendiYayinimMi(o) || yas > KONVOY_OTO_MS || konvoyVarmis(o)) return;
+    if (o.sb && o.sb === store.get('it_izleBirak')) return;
+    // okuma sürerken takip başlamış, araç ya da canlı konum, pencere ya da menü açılmış olabilir
+    if (!konvoyOtoUygun() || konvoyOtoBekle()) return;
+    izlemeBaslat(true);
+    if (!izliyor()) return;
+    store.set('it_izleOto', o.sb || 1);
+    toast('Yoldaki konvoy izleniyor');
+  } catch (_) {
+  } finally {
+    konvoyOtoIzle.surer = 0;
+  }
+}
+setInterval(konvoyOtoIzle, 120000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) setTimeout(konvoyOtoIzle, 1500);
+});
+document.addEventListener('pencere:kapandi', konvoyOtoErtelenen);
 
 // ---- Alt sekme çubuğu ----
 // Etkin sekme olaylardan hesaplanır: çekmece açıksa Menü; değilse en üstteki sekme penceresi (Ara, Bilgi notu, Mesajlar);

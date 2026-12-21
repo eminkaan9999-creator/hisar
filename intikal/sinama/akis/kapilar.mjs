@@ -1,10 +1,13 @@
 // sinama/akis/kapilar.mjs — menünün iki kapısının kalıcı sınaması (sahte sunucuyla, çok telefonlu):
-//   "Yola çık"     role göre seçenekler (komutan: Hızlı konvoy, Güzergahı düzenle, Araç ekle, İzinli intikal; personel: Bu telefon
-//                  bir araçta, İzinli intikal); kullanıcıya kapalı satır seçenek olmaz; tek seçenek kalınca iş doğrudan açılır.
+//   "Yola çık"     role göre seçenekler (komutan: Hızlı konvoy, Güzergahı düzenle, Araç ekle, Bu telefon bir araçta (v244),
+//                  İzinli intikal; personel: Bu telefon bir araçta, İzinli intikal); kullanıcıya kapalı satır seçenek olmaz; tek
+//                  seçenek kalınca iş doğrudan açılır.
 //   "Konvoyu izle" Konvoy durumu açılır; başka bir telefon intikali şu an yürütüyorsa, intikal yürütmeyen, hesabı olan telefonda
 //                  uzaktan izleme kendiliğinden başlar (takip durdurulmaz, hesap penceresi açılmaz); kimse yürütmüyorsa izleme
 //                  açılmaz ("İntikali başlat" gizlenmez). Pencerenin altında komutana Harekât Merkezi (yetkiliye Hız ihlalleri).
 //   Eski satırlar herkeste kapalı "Tüm konvoy işleri" bölümünde: aramada bulunur, kimlikleriyle (menuSec) çalışır.
+//   Komutan telefonu (kurucu, onay yetkilisi, subay) başka telefonun yürüttüğü intikali açılışta kendiliğinden izler (v244);
+//   sürücüde açılmaz; elle bırakılan izleme aynı intikal için yeniden açılmaz (oto-izle).
 // Koş: node sinama/akis/kapilar.mjs
 //   --bolum=kurucu,arama   yalnız bu bölümler          --ekran=<klasör>   ekran görüntülerinin yeri (varsayılan: sinama/cikti/kapilar)
 // Ekran görüntüsü adı: <ekran>-<durum>-<genişlik>.png. Sabit bekleme yok: her adım bir koşulu bekler; yalnız "olmamalı"
@@ -50,6 +53,7 @@ const KOMUTAN_SECENEK = [
   ['bHizli', 'Hızlı konvoy', 'Şimdi yeni güzergahla başla'],
   ['bDuzenle', 'Güzergahı düzenle', 'Bugünkü güzergah ve kayıtlı planlar'],
   ['bAracDavet', 'Araç ekle', 'Davet linki gönder'],
+  ['bAracKatil', 'Bu telefon bir araçta', 'Konvoyda araç olarak görünün'],
   ['bGorev', 'İzinli intikal oluştur', 'Göreve çıkış başvurusu']
 ];
 const PERSONEL_SECENEK = [
@@ -333,6 +337,55 @@ try {
       sunucu.ayarYaz(kanal, { gor: {} });
       await T.kapat();
     }
+  });
+
+  // ───────────── komutan telefonu yoldaki konvoyu kendiliğinden izler (v244) ─────────────
+  await bolum('oto-izle', async () => {
+    // öbür bölümlerin hesaplarıyla çakışmasın diye ayrı (uydurma) kişiler
+    const yazici = { rutbe: 'Astsb.Kd.Çvş.', sinif: 'Mu.', adi: 'Okan', soyadi: 'Tuna', bl: "3'üncü Bölük", tk: "1'inci Takım", gorev: 'Muhabere' },
+      takimK = { rutbe: 'Ütğm.', sinif: 'Tnk.', adi: 'Cengiz', soyadi: 'Ertan', bl: "3'üncü Bölük", tk: 'Bölük Karargâhı', gorev: 'Bölük Komutanı' },
+      erbas = { rutbe: 'Uzm.Çvş.', sinif: '', adi: 'Cem', soyadi: 'Arslan', bl: "3'üncü Bölük", tk: "2'nci Takım", gorev: 'Sürücü' };
+    const B = await telefon('B2', { hesap: hazirHesap(sunucu, kurulum, { profil: yazici }) });
+    let K = null,
+      D = null;
+    try {
+      const onceki = (sunucu.satir(kanal, '') || {}).t || '';
+      await intikalBaslat(B);
+      await bekleSatir(() => {
+        const r = sunucu.satir(kanal, '');
+        return !!r && r.t !== onceki;
+      }, 'B telefonunun canlı yayını sunucuya yazılmalı');
+      // subay telefonu açılınca (açılıştan ≈4 sn sonra) izleme kendiliğinden başlar; hesap penceresi açılmaz
+      K = await telefon('K', { hesap: hazirHesap(sunucu, kurulum, { profil: takimK }) });
+      await K.page.waitForFunction(() => document.body.classList.contains('komutan'), null, { timeout: 20000 });
+      dogrula(await izlemeBasladi(K), 'komutan telefonunda izleme kendiliğinden açılmalı');
+      dogrula(+(await K.depoOku('it_izleOto')) > 0, 'kendiliğinden açılan izleme işaretlenmeli');
+      dogrula(!(await acikMi(K, '#ovHesap.open')), 'hesap penceresi açılmamalı');
+      const ilk = (await metinOku(K, '#anaYol span')).trim();
+      dogrula(ilk === 'İzlemeyi bırak', 'ana ekranın ilk düğmesi "İzlemeyi bırak" olmalı: ' + ilk);
+      await resim(K, 'oto-izle', 'komutan');
+      // sürücü telefonunda kendiliğinden izleme yok
+      D = await telefon('D2', { hesap: hazirHesap(sunucu, kurulum, { profil: erbas }) });
+      await anaEkran(D);
+      await olmamali(async () => (await izlemeDurumu(D)).izliyor, 'sürücü telefonunda izleme kendiliğinden açılmamalı', 7000);
+      // komutan izlemeyi bırakınca aynı intikal için yeniden açılmaz (uygulama öne gelince de)
+      await K.page.click('#anaYol');
+      await K.page.waitForFunction(() => !document.body.classList.contains('komutan'));
+      await K.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await olmamali(async () => (await izlemeDurumu(K)).izliyor, 'bırakılan izleme aynı intikal için yeniden açılmamalı', 4000);
+      dogrula((await K.depoOku('it_izleOto')) == null, 'bırakınca kendiliğinden izleme işareti silinmeli');
+      await intikalDurdur(B);
+      hataYok(K);
+      hataYok(D);
+      hataYok(B);
+    } finally {
+      await B.kapat();
+      if (K) await K.kapat();
+      if (D) await D.kapat();
+    }
+    // bu bölümün intikali bitmiş sayılsın (sonraki bölümlerde canlı intikal yok)
+    const ana = sunucu.satir(kanal, '');
+    if (ana) ana.t = new Date(Date.now() - 2 * 3600e3).toISOString().replace('Z', '+00:00');
   });
 
   // ───────────── hesapsız telefon: Konvoyu izle hesap sormaz, izlemeyi açmaz ─────────────

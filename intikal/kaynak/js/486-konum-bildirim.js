@@ -1,7 +1,7 @@
 // ===== Konum bildirimi (v242): konum paylaşılırken seçilen kişiye (ör. komutana) yer kendiliğinden bildirilir =====
 /* Bu telefon konum paylaşırken (intikali yürütüyor, konvoyda araç ya da canlı konum açık) seçilen kişiye şifreli özel mesajla yer
    bildirilir: paylaşım başlayınca, her yeni ilçede ve paylaşım bitince. Kişi, paylaşım ilk başladığında bir kez sorulur ("Konumunuz
-   kime bildirilsin?": rehber 690'ın seçim kipi); Menü → Diğer işler → Hesap ve paylaşım → "Konum bildirimi"nden değişir. Mesajlar'daki
+   kime bildirilsin?": rehber 690'ın seçim kipi); Menü → Hesap ve paylaşım → "Konum bildirimi"nden değişir. Mesajlar'daki
    "📍 Konumumu gönder" aynı iletiyi açık konuşmaya elle (onaylı) gönderir.
    Güvenlik: yer adı, MGRS ve koordinat yalnız şifreli iletidedir (özel mesaj alıcının açık anahtarıyla şifrelenir, 190 msjYolla).
    Telefon bildirimi yalnız "📍 <ad> konumunu gönderdi" der (190 msjBildir): sunucu yeri görmez; gönderenle alıcıyı bildir isteğinden

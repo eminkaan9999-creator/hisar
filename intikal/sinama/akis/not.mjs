@@ -917,7 +917,7 @@ async function arsivNot(o) {
   await pencereKapat(t, 'ovNot');
   await menuSec(t, 'bSonInt');
   await t.page.waitForFunction(() => document.body.classList.contains('akGoster'), null, { timeout: 15000 });
-  // v242: özet kartında yalnız Dönüşü aç ve İntikal raporu kalır; intikal kartı menüde (Diğer işler → Biten intikaller → İntikal kartı)
+  // v242: özet kartında yalnız Dönüşü aç ve İntikal raporu kalır; intikal kartı menüde (Menü → İntikal → Biten intikaller → İntikal kartı)
   dogrula(!(await t.page.isVisible('#akKart')), 'sade özet kartında "kart" düğmesi görünmemeli');
   await menuSec(t, 'bKart');
   await acikBekle(t, 'kartOv');

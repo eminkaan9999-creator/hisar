@@ -283,7 +283,7 @@ async function yazGonder(T, metin) {
 }
 const dinliyorMu = T => T.page.evaluate(() => !!window.__ses.dinleyen);
 const dinlemeBekle = T => T.page.waitForFunction(() => !!window.__ses.dinleyen && !document.getElementById('asDurumEt').hidden);
-/* asistanı açar ve dinletir: Menü → Diğer işler → Sesli asistan (v242: haritadaki asistan düğmesi kalktı; satır aynı işi yapar,
+/* asistanı açar ve dinletir: Menü → Sesli asistan (v242: haritadaki asistan düğmesi kalktı; satır aynı işi yapar,
    asistanBaslat). Satır kapalı menüde olduğundan kullanıcının dokunuşu satırın kendi click'iyle verilir (menuSec gibi) */
 const asistanAc = T => T.page.evaluate(() => document.getElementById('bAsistan').click());
 // mikrofonu açar: pencere açıksa içindeki mikrofon düğmesi, değilse menüdeki Sesli asistan satırı
@@ -390,7 +390,7 @@ try {
         s = document.getElementById('bAsistan');
       return {
         haritada: !!b && b.getClientRects().length > 0,
-        menude: !!s && !!s.closest('#menuDiger') && !s.hidden && !s.classList.contains('menu-gizli'),
+        menude: !!s && !!s.closest('#ovMenu') && !s.hidden && !s.classList.contains('menu-gizli'),
         ad: s && s.querySelector('.satir-ad') ? s.querySelector('.satir-ad').textContent.trim() : ''
       };
     });

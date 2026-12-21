@@ -259,15 +259,24 @@ try {
     dogrula(await acikMi(A, '#cekPerde.acik'), 'perde açılmadı');
     // v242: dört ana düğme sekme değil; çekmece açıkken hiçbiri işaretli değildir
     dogrula((await etkinSekme(A)) === '', 'çekmece açıkken ana düğme işaretlenmemeli: ' + (await etkinSekme(A)));
-    // menüde her şey kapalı "Diğer işler" bölümündedir: başta yalnız o görünür
-    const ilk = await p.evaluate(() =>
-      [...document.querySelectorAll('#ovMenu .satir, #ovMenu summary')]
-        .filter(b => b.getClientRects().length && !(b.tagName === 'SUMMARY' ? b.parentElement.parentElement : b).closest('details:not([open])'))
-        .map(b => b.id || b.parentElement.id)
+    // v244: menü açık ve gruplu (İntikal, Harita, Hesap ve paylaşım, Ayarlar); iki kapı en başta, alt bölümler kapalı başlar
+    const gruplar = await p.evaluate(() =>
+      [...document.querySelectorAll('#ovMenu .menu-grup')]
+        .filter(g => g.getClientRects().length)
+        .map(g => g.querySelector('.bolum-bas').textContent.trim())
     );
-    dogrula(JSON.stringify(ilk) === '["menuDiger"]', 'menü yalnız "Diğer işler" ile açılmalı: ' + JSON.stringify(ilk));
-    await p.click('#menuDiger > summary');
-    await p.waitForFunction(() => document.getElementById('menuDiger').open);
+    dogrula(
+      JSON.stringify(gruplar) === JSON.stringify(['İntikal', 'Harita', 'Hesap ve paylaşım', 'Ayarlar']),
+      'menü grupları: ' + JSON.stringify(gruplar)
+    );
+    const ilk = await p.evaluate(() =>
+      [...document.querySelectorAll('#ovMenu .satir')]
+        .filter(b => b.getClientRects().length && !b.closest('details:not([open])'))
+        .map(b => b.id)
+    );
+    dogrula(ilk[0] === 'bYolaCik' && ilk[1] === 'bKonvoyIzle', 'menü iki kapıyla başlamalı: ' + ilk.slice(0, 3).join(','));
+    const acikBolum = await p.evaluate(() => [...document.querySelectorAll('#ovMenu details')].filter(d => d.open).map(d => d.id));
+    dogrula(!acikBolum.length, 'alt bölümler kapalı başlamalı, açık: ' + acikBolum.join(','));
     const ad = await p.textContent('#ckHesAd');
     dogrula(/Kemal/.test(ad) && /AYDIN/.test(ad), 'hesap satırında ad yok: ' + ad);
     dogrula((await p.textContent('#ckHesRol')).trim() === 'Kurucu', 'hesap satırında rol yanlış');
@@ -327,9 +336,7 @@ try {
     await p.keyboard.press('Escape');
     await p.waitForFunction(() => !document.querySelector('#cekmece.acik'));
     await cekmeceAc(A);
-    // "Diğer işler" açılınca liste uzar (v242: çekmece yalnız bu kapalı bölümle açılır)
-    await p.click('#menuDiger > summary');
-    await p.waitForFunction(() => document.getElementById('menuDiger').open);
+    // v244: liste açık gruplarla zaten uzun (kaydırılabilir)
     // listede dikey çekiş listeyi kaydırır, çekmece açık kalır, satır açılmaz
     const liste = await p.locator('#ovMenu').boundingBox();
     const lx = Math.round(liste.x + liste.width / 2);
@@ -412,7 +419,7 @@ try {
     const p = A.page;
     await anaEkran(A);
     await gecmisBekle(A, 0);
-    await menuSec(A, 'bYerAra'); // Menü → Diğer işler → Yer ara (v242)
+    await menuSec(A, 'bYerAra'); // Menü → Yer ara (v242)
     await p.waitForSelector('#ovAra.open');
     await gecmisBekle(A, 1);
     await geri(A);
@@ -448,7 +455,7 @@ try {
     dogrula((await p.evaluate(() => window.__sinamaOnay)) === false, 'Vazgeç false döndürmeli');
     await kapanmasini(A, 'ovOnay');
     // pencere düğmeyle kapanınca geçmiş de geri sarılır: geri tuşu ikinci kez basılmak zorunda kalmaz
-    await menuSec(A, 'bYerAra'); // Menü → Diğer işler → Yer ara (v242)
+    await menuSec(A, 'bYerAra'); // Menü → Yer ara (v242)
     await p.waitForSelector('#ovAra.open');
     await pencereKapat(A, 'ovAra');
     await p.waitForFunction(() => !(history.state && history.state.hk));
@@ -571,7 +578,7 @@ try {
     hataYok(A);
   });
 
-  // v242: Gidiş / Dönüş başlıktan menüye taşındı (Diğer işler → Gidiş / Dönüş); satır yönü değiştirir, etiketi yönü gösterir
+  // v242: Gidiş / Dönüş başlıktan menüye taşındı (Menü → İntikal → Gidiş / Dönüş); satır yönü değiştirir, etiketi yönü gösterir
   await bolum('gidis-donus', async () => {
     const p = A.page;
     await anaEkran(A);

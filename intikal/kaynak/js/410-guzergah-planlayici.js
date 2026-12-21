@@ -183,10 +183,10 @@ function plBugunden() {
   if (nbOto(V)) {
     const K_ = nbKomutanlar(V);
     while (K_.length && nbBosMu(K_[K_.length - 1])) K_.pop();
-    K_.forEach(a => araclar.push({ plaka: a.plaka, tip: a.tip || 'Otobüs', kom: a.kom, tel: a.tel, sb: '', asb: '', uzm: '', er: '' }));
+    K_.forEach(a => araclar.push({ plaka: a.plaka, tip: a.tip || '', kom: a.kom, tel: a.tel, sb: '', asb: '', uzm: '', er: '' }));
     const q = nbPer(V);
     if (q.kat) {
-      if (!araclar.length) araclar.push({ plaka: '', tip: 'Otobüs', kom: '', tel: '', sb: '', asb: '', uzm: '', er: '' });
+      if (!araclar.length) araclar.push({ plaka: '', tip: '', kom: '', tel: '', sb: '', asb: '', uzm: '', er: '' });
       const a0 = araclar[0];
       a0.sb = +q.sb || 0;
       a0.asb = +q.asb || 0;

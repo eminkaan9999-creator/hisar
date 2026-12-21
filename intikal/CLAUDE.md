@@ -124,6 +124,16 @@ yazılır. Önce altlıksız çizim gösterilir, altlık gelince yenilenir; tam 
 bağlamı tükenmesin diye indirmeler sırayla. Bütün nokta adları yazılır (çakışan ad ikinci halkaya, çizgiyle), varışa ilçesi eklenir.
 Sınama: `not.mjs` görseli yeniden tasarlandığı için eski örnekle karşılaştırmaz (`TUVAL_YENI`).
 
+## Araç simgeleri (v245)
+
+Simge ve siluet aracın tipinden `js/620` `aracGorSinif` ile seçilir (`aracTipIk` → `aracIk`, `aracSVG`): Transit/panelvan,
+kamyonet, pikap, arazi aracı, binek, ambulans, tank… ayrı; otobüs yalnız otobüs, midibüs, minibüs; tipi yazılmamış ya da
+bilinmeyen araç genel araç (kamyon) alır. `aracSinif` (bilinmeyen = otobüs) yalnız hız sınırı sınıfı içindir (640
+`benimSinif`), simgede kullanılmaz. Ana konvoyun simgesi (konvoy durumu, Harekât Merkezi, üst hat `#hatBus`) `js/530`
+`kendiTip`/`anaAracIk`: araç telefonunda kendi aracı, yoksa bilgi notundaki ilk aracın tipi, o boşsa araçların ortak tipi;
+bilinmiyorsa konvoy simgesi. Plan ve bilgi notu araç tipini kendiliğinden doldurmaz ("Seçilmedi"; metinde "plakalı araç").
+Yeni simge `html/005-ikonlar.html`'e elle eklenir (üretici betik depoda yok).
+
 ## Bozulmaması gereken sözleşmeler (sahadaki eski sürümler bunlara bağlı)
 
 - Derlenmiş `index.html` içinde `const SURUM=<sayı>;` dizgisi birebir bulunur (eski sürüm yeni sayfayı bununla tanır).

@@ -248,7 +248,10 @@ function plArCiz() {
         '<label class="alan"><span class="alan-ad">Araç tipi</span><select class="girdi" data-f="tip" data-i="' +
         i +
         '">' +
-        TIPLER.map(x => '<option' + (x === (a.tip || 'Otobüs') ? ' selected' : '') + '>' + esc(x) + '</option>').join('') +
+        // tip seçilmemişse "Seçilmedi" (otobüs sayılmaz); listede olmayan eski değer korunur (bilgi notundaki gibi, 340)
+        '<option value="">Seçilmedi</option>' +
+        TIPLER.map(x => '<option' + (x === a.tip ? ' selected' : '') + '>' + esc(x) + '</option>').join('') +
+        (a.tip && !TIPLER.includes(a.tip) ? '<option selected>' + esc(a.tip) + '</option>' : '') +
         '</select></label></div>' +
         g(
           'kom',
@@ -448,7 +451,7 @@ async function plUygula(p, sessiz) {
   {
     const A = (p.a || []).map(a => ({
         plaka: nbS(a.plaka).toLocaleUpperCase('tr'),
-        tip: nbS(a.tip) || (p.hz ? '' : 'Otobüs'),
+        tip: nbS(a.tip),
         kom: nbS(a.kom),
         tel: nbS(a.tel)
       })),
@@ -649,7 +652,7 @@ $('ovPlan').addEventListener('click', e => {
     pencereKapat('ovPlan');
     dzAc();
   } else if (id === 'plAracEkle' && PL.ak) {
-    PL.ak.a.push({ plaka: '', tip: 'Otobüs', kom: '', tel: '', sb: '', asb: '', uzm: '', er: '' });
+    PL.ak.a.push({ plaka: '', tip: '', kom: '', tel: '', sb: '', asb: '', uzm: '', er: '' });
     PL.kirli = true;
     plArCiz();
     const x = $('plAr').lastElementChild;

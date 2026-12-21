@@ -311,7 +311,7 @@ function hxGuncelle() {
               '><span class="satir-ik' +
               (o.ana ? ' komuta' : ton ? ' ' + ton : '') +
               '">' +
-              ik(o.ana ? 'otobus' : o.tur === 'kisi' ? 'yaya' : 'kamyon') +
+              ik(o.ana ? anaAracIk() : aracTipIk(o.tip, o.tur)) +
               '</span><span class="satir-govde"><span class="satir-ad kes">' +
               esc(o.plaka || 'Araç') +
               '</span><span class="satir-alt">' +
@@ -341,7 +341,7 @@ function hxGuncelle() {
         (r.kopuk ? ' eski' : r.d[0] === 'ariza' ? ' alarm' : '') +
         (HM.secili === id ? ' secili' : '') +
         '"><i>' +
-        ik(o.ana ? 'otobus' : o.tur === 'kisi' ? 'yaya' : 'kamyon') +
+        ik(o.ana ? anaAracIk() : aracTipIk(o.tip, o.tur)) +
         '</i><b class="arac-plaka">' +
         esc(hxKisa(o.plaka || 'Araç')) +
         (r.kopuk ? '' : ' · ' + (o.sp > 0.7 ? Math.round(o.sp * 3.6) : 0)) +

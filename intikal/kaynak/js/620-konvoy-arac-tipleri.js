@@ -159,8 +159,9 @@ const ARAC_TIPLER = [
   ['is', 'Vinç'],
   ['is', 'İş makinesi (diğer)']
 ];
-// Tip adından sınıf: listede varsa onun sınıfı, yoksa addaki ipucu (personel, otobüs, kamyon, binek); bilinmeyen otobüs sayılır
-function aracSinif(tip) {
+// Tip adından sınıf: listede varsa onun sınıfı, yoksa addaki ipucu (personel, otobüs, kamyon, binek); bilinmeyen tip `yok`
+// sayılır (verilmezse otobüs: hız sınırı sınıfı 640 benimSinif bunu kullanır). Simgeler aracGorSinif ile seçilir.
+function aracSinif(tip, yok = 'otobus') {
   const t = String(tip || '').toLocaleLowerCase('tr');
   const x = ARAC_TIPLER.find(a => a[1].toLocaleLowerCase('tr') === t);
   if (x) return x[0];
@@ -172,7 +173,18 @@ function aracSinif(tip) {
   if (/arazi/.test(t)) return 'hafif';
   if (/kamyon|askeri/.test(t)) return 'kamyon';
   if (/binek|pikap/.test(t)) return 'binek';
-  return 'otobus';
+  return yok;
+}
+// Görünüş sınıfı (simge ve siluet): aracSinif'tan farkı, bilinmeyen tip '' döner (genel araç çizilir, otobüs değil) ve
+// binek sınıfı pikap (Ranger, Hilux…) ile hafif ticariye (Doblo…) ayrılır. s: sınıf biliniyorsa (tip listesi) o
+function aracGorSinif(tip, s) {
+  if (s == null) s = aracSinif(tip, '');
+  const t = String(tip || '').toLocaleLowerCase('tr');
+  if (s === 'binek') {
+    if (/pikap|ranger|d-?max|l200|hilux|navara|amarok/.test(t)) return 'pikap';
+    if (/doblo|ticari|caddy|kangoo|berlingo|partner|combo|courier/.test(t)) return 'panelvan';
+  }
+  return s;
 }
 // Siluet renkleri (aracSVG çizimlerinde)
 const S_RENK = '#5f6f3a',
@@ -362,6 +374,16 @@ function aracSVG(s, w) {
           tek(13, 5) +
           tek(49, 5)
       );
+    case 'pikap':
+      return g(
+        '<path d="M3 23 L3 13 L30 13 L30 23 Z" fill="#9aa4ae" ' +
+          ol +
+          '/><path d="M30 23 L30 7 L41 7 L47 13 L59 14 L60 23 Z" fill="#9aa4ae" ' +
+          ol +
+          '/><path d="M33 9 L40 9 L44 13 L33 13 Z" fill="#2b3644"/>' +
+          tek(14, 5) +
+          tek(49, 5)
+      );
     case 'binek':
       return g(
         '<path d="M4 23 L6 16 L16 15 L22 9 L40 9 L48 15 L58 16 L60 23 Z" fill="#9aa4ae" ' +
@@ -380,7 +402,7 @@ function aracSVG(s, w) {
           tek(20, 5) +
           tek(36, 5)
       );
-    default:
+    case 'otobus':
       return g(
         '<rect x="2" y="6" width="58" height="18" rx="4" fill="#f2f2f2" ' +
           ol +
@@ -390,9 +412,13 @@ function aracSVG(s, w) {
           tek(14) +
           tek(48)
       );
+    default:
+      // tipi bilinmeyen araç: genel araç (kamyon) silueti
+      return aracSVG('kamyon', w);
   }
 }
-// Araç sınıfından arayüz simgesi (haritadaki işaret, listeler); bilinmeyen sınıf genel araç (kamyon) simgesi alır
+// Araç sınıfından (aracGorSinif) arayüz simgesi (haritadaki işaret, listeler); bilinmeyen sınıf genel araç (kamyon) simgesi
+// alır. Otobüs simgesi yalnız otobüs, midibüs ve minibüse verilir.
 function aracIk(sinif) {
   return (
     {
@@ -406,20 +432,21 @@ function aracIk(sinif) {
       tanker: 'kamyon',
       cekici: 'kamyon',
       kurtarici: 'kamyon',
-      hafif: 'araba',
+      hafif: 'arazi',
       binek: 'araba',
+      pikap: 'pikap',
       ambulans: 'ambulans',
       otobus: 'otobus',
-      panelvan: 'otobus',
-      kamyonet: 'kamyon',
+      panelvan: 'panelvan',
+      kamyonet: 'kamyonet',
       is: 'insaat',
       kisi: 'yaya'
     }[sinif] || 'kamyon'
   );
 }
-// Bir aracın simgesi: yaya için insan, tipi yazılmamışsa genel araç, yoksa tipinin sınıfı
+// Bir aracın simgesi: yaya için insan, tipi yazılmamışsa ya da bilinmiyorsa genel araç, yoksa tipinin sınıfı
 function aracTipIk(tip, tur) {
-  return tur === 'kisi' ? 'yaya' : tip ? aracIk(aracSinif(tip)) : 'kamyon';
+  return tur === 'kisi' ? 'yaya' : aracIk(aracGorSinif(tip));
 }
 // Araç tipi listesinin bir satırı (tip adı, sınıfı ve silueti)
 function tipSatir(tip, sinif, alt) {
@@ -451,7 +478,7 @@ function tipTamListe() {
         esc(ARAC_SINIF[a[0]]) +
         '">';
     }
-    TIP_TAM += tipSatir(a[1], a[0], ARAC_SINIF[a[0]]);
+    TIP_TAM += tipSatir(a[1], aracGorSinif(a[1], a[0]), ARAC_SINIF[a[0]]);
   });
   return (TIP_TAM += '</div>');
 }
@@ -475,10 +502,16 @@ function tipSecici(inp, kutu, deger) {
     else {
       const L_ = ARAC_TIPLER.filter(a => (a[1] + ' ' + ARAC_SINIF[a[0]]).toLocaleLowerCase('tr').includes(q));
       h =
-        (L_.length ? '<div class="liste">' + L_.map(a => tipSatir(a[1], a[0], ARAC_SINIF[a[0]])).join('') + '</div>' : '') +
+        (L_.length
+          ? '<div class="liste">' + L_.map(a => tipSatir(a[1], aracGorSinif(a[1], a[0]), ARAC_SINIF[a[0]])).join('') + '</div>'
+          : '') +
         (L_.some(a => a[1].toLocaleLowerCase('tr') === q)
           ? ''
-          : '<div class="liste' + (L_.length ? ' ub-2' : '') + '">' + tipSatir(ham, 'kamyon', 'Listede yok, bu adla kullan') + '</div>');
+          : '<div class="liste' +
+            (L_.length ? ' ub-2' : '') +
+            '">' +
+            tipSatir(ham, aracGorSinif(ham), 'Listede yok, bu adla kullan') +
+            '</div>');
     }
     htmlYaz(kutu, h);
     gizle(kutu, false);
@@ -536,8 +569,8 @@ function aracDetayCiz() {
   if (!ov || !o) return;
   const yas = (Date.now() - o.t) / 60000,
     kisi = o.tur === 'kisi',
-    sn = kisi ? 'kisi' : o.tip ? aracSinif(o.tip) : 'kamyon',
-    sinifAd = kisi ? '' : o.tip ? ARAC_SINIF[sn] || '' : 'Araç tipi bildirilmedi';
+    sn = kisi ? 'kisi' : aracGorSinif(o.tip),
+    sinifAd = kisi ? '' : o.tip ? ARAC_SINIF[aracSinif(o.tip, '')] || '' : 'Araç tipi bildirilmedi';
   formBaslik(ov, o.plaka || 'Araç', '');
   const b = (watchId != null && lastFix) || (typeof GM !== 'undefined' && GM.ll) || AR.ll || (typeof CK !== 'undefined' && CK.ll),
     uz = b && o.ll ? hav(b, o.ll) : null;

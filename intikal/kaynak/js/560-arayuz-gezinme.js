@@ -79,7 +79,7 @@ const MENU_ARA = {
   bAracKatil: 'araca katıl araç rolü sürücü',
   bYt: 'navigasyon rota yol tarifi',
   bFit: 'sığdır bütün güzergah',
-  bFollow: 'otobüsü takip et izle ortala',
+  bFollow: 'aracı takip et otobüsü izle ortala',
   bPoi: 'haritadaki yerler benzinlik mola tesis yer',
   bOlc: 'cetvel uzaklık mesafe',
   bIndir: 'indir çevrimdışı internetsiz harita',

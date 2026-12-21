@@ -143,7 +143,7 @@ function birimBagla(s) {
 function kdSatirHtml(r) {
   const o = r.o,
     ton = KD_TON[r.d[0]] || '',
-    simge = o.ana ? 'konvoy' : aracTipIk(o.tip, o.tur),
+    simge = o.ana ? anaAracIk() : aracTipIk(o.tip, o.tur),
     hiz = !r.kopuk && o.sp > 0.7 ? Math.round(o.sp * 3.6) + ' km/sa' : '',
     kim = o.ana ? (o.ben ? 'Ana konvoy · siz' : 'Ana konvoy') : o.kom || o.ad || '';
   return (

@@ -579,7 +579,7 @@ function gorevTipCiz() {
     '</span></span></button>';
   htmlYaz(
     kutu,
-    L_.map(a => satir(a[1], typeof aracSVG === 'function' ? aracSVG(a[0], 40) : ik('kamyon'), S[a[0]] || '')).join('') +
+    L_.map(a => satir(a[1], typeof aracSVG === 'function' ? aracSVG(aracGorSinif(a[1], a[0]), 40) : ik('kamyon'), S[a[0]] || '')).join('') +
       (q && !tam ? satir(yazilan, ik('arti'), 'Listede yok, bu adla kullan') : '')
   );
   const acik = !!(q && document.activeElement === inp && !(tam && L_.length === 1));

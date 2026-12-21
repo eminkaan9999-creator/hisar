@@ -2,7 +2,7 @@
 // Listede menüdeki adlar görünür (MENU_AD, 560); buradaki ad yalnız yedektir
 const YON_OGE = [
   ['bFit', 'Tüm güzergah'],
-  ['bFollow', 'Otobüsü takip'],
+  ['bFollow', 'Aracı takip et'],
   ['bGG', 'Gece görüşü'],
   ['bIndir', 'Haritayı çevrimdışı indir'],
   ['bYt', 'Yol tarifi'],

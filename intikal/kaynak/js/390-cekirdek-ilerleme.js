@@ -204,6 +204,13 @@ function render(fit) {
       hb = $('hatBus');
     sinifYaz(hd, 'tkp-dolu', true);
     sinifYaz(hb, 'tkp-arac', true);
+    // hattaki araç simgesi ana konvoyun tipinden (530 kendiTip; Transit, kamyonet…); tip bilinmiyorsa genel araç
+    const hi = (t => (t ? aracTipIk(t) : 'kamyon'))(kendiTip());
+    if (hb.dataset.ik !== hi) {
+      hb.dataset.ik = hi;
+      const u = hb.querySelector('use');
+      if (u) u.setAttribute('href', '#i-' + hi);
+    }
     if (hd.style.getPropertyValue('--oran') !== oran) hd.style.setProperty('--oran', oran);
     if (hb.style.getPropertyValue('--x') !== oran) hb.style.setProperty('--x', oran);
     const hk = ORD.map((pi, k) => st(k)).join() + '|' + nextIdx();

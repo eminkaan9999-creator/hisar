@@ -319,7 +319,7 @@ async function kategoriAc(t, ad) {
   const p = t.page;
   if (!(await p.$('#ovAra.open'))) {
     await anaEkran(t);
-    await p.click(SECICI.altSekme('ara'));
+    await p.evaluate(() => document.getElementById('bYerAra').click()); // Menü → Diğer işler → Yer ara (v242)
     await p.waitForSelector('#ovAra.open');
   }
   await p.locator('#mKat .cip', { hasText: ad }).click();
@@ -330,7 +330,7 @@ async function kategoriAc(t, ad) {
 async function dugmelerBolumu(A) {
   const p = A.page;
   await anaEkran(A);
-  await p.click('#fKatman');
+  await p.evaluate(() => document.getElementById('bKatman').click()); // Menü → Diğer işler → Harita türü (v242)
   await p.waitForSelector('#ovKatman.open');
   const secenek = await p.$$eval('#ovKatman .satir[data-a]', L => L.map(b => b.dataset.a));
   dogrula(secenek.join(',') === 'uydu,harita,gece,oto', 'katman penceresinde dört seçenek olmalı: ' + secenek.join(', '));
@@ -346,7 +346,7 @@ async function araBolumu(dunya, A) {
   const { sunucu } = dunya;
   const p = A.page;
   await anaEkran(A);
-  await p.click(SECICI.altSekme('ara'));
+  await p.evaluate(() => document.getElementById('bYerAra').click()); // Menü → Diğer işler → Yer ara (v242)
   await p.waitForSelector('#ovAra.open');
   // boş: kategori çipleri (ilk açılışta kurulur) ve sıradaki kontrol noktaları
   await p.waitForFunction(() => document.querySelectorAll('#mKat .cip').length === 15);
@@ -511,7 +511,7 @@ async function araBolumu(dunya, A) {
   await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
 
   // yeniden açılış: son aramalar başta
-  await p.click(SECICI.altSekme('ara'));
+  await p.evaluate(() => document.getElementById('bYerAra').click()); // Menü → Diğer işler → Yer ara (v242)
   await p.waitForSelector('#ovAra.open');
   await p.waitForFunction(() => /Son aramalar/.test(document.getElementById('mAraSon').textContent));
   await resim(A, 'ara', 'son-aramalar');
@@ -526,7 +526,7 @@ async function kategoriHatalari(dunya, B) {
   const { sunucu } = dunya;
   const p = B.page;
   await anaEkran(B);
-  await p.click(SECICI.altSekme('ara'));
+  await p.evaluate(() => document.getElementById('bYerAra').click()); // Menü → Diğer işler → Yer ara (v242)
   await p.waitForSelector('#ovAra.open');
   await p.fill('#mAra', 'Kıyıkent');
   await p.waitForFunction(() => [...document.querySelectorAll('#mAraSon .satir')].some(b => /Kıyıkent/.test(b.textContent)));
@@ -625,7 +625,7 @@ async function yetkiKapilari(B) {
   await resim(B, 'yer-ayrinti', 'yetkisiz');
   await tasmaYok(B, '#ovPoi .sheet', 'yer ayrıntısı (yetkisiz)');
   await anaEkran(B);
-  await p.click(SECICI.altSekme('ara'));
+  await p.evaluate(() => document.getElementById('bYerAra').click()); // Menü → Diğer işler → Yer ara (v242)
   await p.waitForSelector('#ovAra.open');
   dogrula(!(await gorunur(B, '#araYt')), 'Ara penceresinde "Yol tarifi al" gizlenmedi');
   await pencereKapat(B, 'ovAra');
@@ -635,7 +635,7 @@ async function yetkiKapilari(B) {
     else localStorage.setItem('it_ayar', e);
     yetkiUygula();
   }, eski);
-  await p.click(SECICI.altSekme('ara'));
+  await p.evaluate(() => document.getElementById('bYerAra').click()); // Menü → Diğer işler → Yer ara (v242)
   await p.waitForSelector('#ovAra.open');
   dogrula(await gorunur(B, '#araYt'), 'ayar kalkınca "Yol tarifi al" geri gelmedi');
   await pencereKapat(B, 'ovAra');
@@ -777,7 +777,7 @@ async function suzgecBolumu(dunya, A) {
   );
 
   // haritadaki simgeler: yakınlaşınca görünür; kaçışlı ad ayrıntıda yazı olarak çıkar
-  await p.click(SECICI.altSekme('ara'));
+  await p.evaluate(() => document.getElementById('bYerAra').click()); // Menü → Diğer işler → Yer ara (v242)
   await p.waitForSelector('#ovAra.open');
   await p.locator('#mAraSon .satir', { hasText: 'Çınarlı' }).first().click();
   await p.waitForSelector('#ovPoi.open');
@@ -1050,7 +1050,7 @@ async function olcBolumu(dunya, A) {
 async function bildirBolumu(dunya, A, C) {
   const p = A.page;
   await anaEkran(A);
-  await p.click('#fBildir');
+  await p.evaluate(() => document.getElementById('bYolBildir').click()); // Menü → Diğer işler → Yolda bildir (v242)
   await p.waitForSelector('#ovBildir.open');
   dogrula(await p.isDisabled('#bdGonder'), 'seçim yokken "Bildir" kapalı olmalı');
   await resim(A, 'bildir', 'ilk');
@@ -1078,14 +1078,14 @@ async function bildirBolumu(dunya, A, C) {
 
   // bağlantı yok: sıraya alınır; bağlantı gelince kendiliğinden gider
   await A.context.setOffline(true);
-  await p.click('#fBildir');
+  await p.evaluate(() => document.getElementById('bYolBildir').click()); // Menü → Diğer işler → Yolda bildir (v242)
   await p.waitForSelector('#ovBildir.open');
   await p.click('#bdIzgara button[data-no="10"]');
   await p.click('#bdGonder');
   await toastBekle(A, /“Kaza var” bildirimi sıraya alındı/);
   await p.waitForFunction(() => !document.querySelector('#ovBildir.open'));
   dogrula(((await A.depoOku('it_bdQ')) || []).length === 1, 'bildirim sıraya yazılmadı');
-  await p.click('#fBildir');
+  await p.evaluate(() => document.getElementById('bYolBildir').click()); // Menü → Diğer işler → Yolda bildir (v242)
   await p.waitForSelector('#ovBildir.open');
   dogrula(
     /1 bildirim gönderilmeyi bekliyor/.test(await metin(A, '#bdBekleyen')) && (await gorunur(A, '#bdBekleyen')),
@@ -1124,7 +1124,7 @@ async function bildirBolumu(dunya, A, C) {
   // girişsiz telefon (paylaşımsız kurulum: giriş zorunlu değil): seçim yerine giriş çağrısı; "Giriş yap" hesap penceresini açar
   if (C) {
     await anaEkran(C);
-    await C.page.click('#fBildir');
+    await C.page.evaluate(() => document.getElementById('bYolBildir').click());
     await C.page.waitForSelector('#ovBildir.open');
     dogrula((await gorunur(C, '#bdHesap')) && !(await gorunur(C, '#bdIzgara')), 'girişsiz telefonda giriş çağrısı görünmeli');
     dogrula(!(await gorunur(C, '#bdGonder')), 'girişsiz telefonda Bildir düğmesi görünmemeli');

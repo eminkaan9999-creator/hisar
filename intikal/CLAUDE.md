@@ -46,18 +46,27 @@ güzergâh koridorunu ve bulunduğu yeri ayrıntılı (13–14. kademe) indirir 
 iPhone'da ≈200 önbellek, ≈30 bin parça açılışı ≈10 sn yavaşlatıyordu; fazlası telefonlardan bir kez silinir, `haritaFazlaSil`).
 Kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar ve iPhone açılışını yavaşlatır.
 
-## Menü düzeni (v239)
+## Ana ekran ve menü düzeni (v242)
 
-Menü (`html/100-menu.html`, `js/560-arayuz-gezinme.js`) sadedir. Yola çıkmanın ve izlemenin herkeste tek kapısı var, en
-üstte: "Yola çık" (`yolaCik`) role göre kısa bir seçim açar (komutan: hızlı konvoy, güzergah, araç ekle, izinli intikal;
-öbürleri: bu telefon bir araçta, izinli intikal); tek seçenek kalırsa iş doğrudan açılır. "Konvoyu izle" (`konvoyuIzle`)
-Konvoy durumunu açar; uzaktan izlemeyi yalnız başka bir telefon intikali şu an yürütüyorsa (ana satır son 30 dakikada başka
-cihazdan yazılmış) kendiliğinden başlatır, yoksa "İntikali başlat" gizlenmesin diye açmaz. Harekât Merkezi düğmesi Konvoy
-durumunun altında, yalnız komutanda. Eski satırlar herkeste kapalı "Tüm konvoy işleri" bölümündedir (`#menuKonvoy`;
-gizlenmez, aramada bulunur, kimlikleri aynı). Role göre yer değiştiren yalnız Bilgi notu biçimidir (`MENU_KOMUTAN`):
-komutan olmayanda Gelişmiş'te. Seyrek gerekenler iç içe bölümlerde ya da Gelişmiş'tedir; kendiliğinden işleyenler yalnız
-sorun varken görünür. Yeni menü satırı eklemeden önce bunlardan birine sığıp sığmadığına bakın; üst düzeye yeni satır
-eklenmez.
+Ana ekranda yalnız durum satırı, harita (hız, varış, "konumum") ve dört büyük düğme vardır (`html/010-ana-ekran.html` `#altNav`,
+`js/560` `anaYolYaz`/`anaYolTikla`); başlıkta "Menü" (`#anaMenu`). İlk düğme bu telefonda süren işi durdurur: intikal ("Durdur",
+onaylı `startStop`), konvoydaki araç (`aracBirak`, kendisi sorar), canlı konum ("Durdur", onaylı `canliDurdur`); yalnız konvoy
+izleniyorsa "İzlemeyi bırak". Hiçbiri yoksa "Yola çık": güzergah hazırsa intikali başlatır, değilse (biten intikalde de)
+`yolaCik` seçeneklerini açar. Öbürleri "Konvoyu izle" (`konvoyuIzle`), "Bilgi notu", "Mesajlar". Kalkan düğmeler (Gidiş/Dönüş
+`#yG/#yD`, `#fAsist`, `#fKatman`, `#fBildir`, `#gpsSerit`, `#bStart`, `#bIzle`, `#bMesaj`, `#msjSerit`, arşiv kartının seyrek
+düğmeleri, yakınlaştırma) belgede durur, yalnız CSS ile gizlidir (`30-cati.css` "Sade ana ekran"): betikler onlara bağlıdır,
+durum sınıfları (`#bStart.stop`, `#bIzle.on`) güncel kalır. Durum değişince sahipleri `anaYolYaz()` çağırır (390, 090, 370,
+480, 330). Ana ekrana yeni düğme eklenmez.
+
+Menüde her şey tek kapalı "Diğer işler" bölümündedir (`#menuDiger`; çekmece her açılışta kapalı başlar, aramada kendiliğinden
+açılır). İçinde başta iki kapı: "Yeni konvoy" (öbürlerinde "Araca katıl"; `#bYolaCik` = `yolaCik`, role göre kısa seçim: komutan
+hızlı konvoy, güzergah, araç ekle, izinli intikal; öbürleri bu telefon bir araçta, izinli intikal; tek seçenek kalırsa iş
+doğrudan açılır) ve "Konvoyu izle" (Konvoy durumunu açar; uzaktan izlemeyi yalnız başka bir telefon intikali şu an yürütüyorsa
+(ana satır son 30 dakikada başka cihazdan yazılmış) kendiliğinden başlatır). Sonra ana ekrandan kalkanların satırları: Gidiş /
+Dönüş (`bYonDegis`), Yolda bildir (`bYolBildir`), Sesli asistan (`bAsistan`), Yer ara (`bYerAra`), Harita türü (`bKatman`).
+Eski satırlar herkeste kapalı "Tüm konvoy işleri" bölümündedir (`#menuKonvoy`; gizlenmez, aramada bulunur, kimlikleri aynı).
+Role göre yer değiştiren yalnız Bilgi notu biçimidir (`MENU_KOMUTAN`): komutan olmayanda Gelişmiş'te. Yeni menü satırı
+eklemeden önce mevcut bölümlerden birine sığıp sığmadığına bakın; "Diğer işler"in üst düzeyine yeni satır eklenmez.
 
 ## Yol kaydı, arka plan konumu ve satır alanları (v239)
 

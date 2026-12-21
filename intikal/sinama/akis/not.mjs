@@ -907,18 +907,19 @@ async function arsivNot(o) {
   yaz(
     '   · arşiv: biten intikal metni düzeltildi, yeniden yüklemede kaldı (anlık not taslağı da), paylaşıldı, rotaya göre yeniden oluşturuldu'
   );
-  // son intikal özeti (Menü → Son intikal özeti): açılır, oradan intikal kartı açılır, kapatılır
+  // son intikal özeti (Menü → Son intikal özeti): açılır, intikal kartı menüden açılır, özet kapatılır
   await pencereKapat(t, 'ovNot');
   await menuSec(t, 'bSonInt');
   await t.page.waitForFunction(() => document.body.classList.contains('akGoster'), null, { timeout: 15000 });
-  dogrula(await t.page.isVisible('#akKart'), 'son intikal özetinde "kart" düğmesi görünmeli');
-  await t.page.click('#akKart');
+  // v242: özet kartında yalnız Dönüşü aç ve İntikal raporu kalır; intikal kartı menüde (Diğer işler → Biten intikaller → İntikal kartı)
+  dogrula(!(await t.page.isVisible('#akKart')), 'sade özet kartında "kart" düğmesi görünmemeli');
+  await menuSec(t, 'bKart');
   await acikBekle(t, 'kartOv');
   await t.page.waitForSelector('#kartOv img', { state: 'visible', timeout: 30000 });
   await pencereKapat(t, 'kartOv');
   await t.page.click('#akX');
   await t.page.waitForFunction(() => !document.body.classList.contains('akGoster'), null, { timeout: 15000 });
-  yaz('   · son intikal özeti: menüden açıldı, oradan intikal kartı açıldı, özet kapatıldı');
+  yaz('   · son intikal özeti: menüden açıldı, intikal kartı menüden açıldı, özet kapatıldı');
   await o.kapat(t);
 }
 

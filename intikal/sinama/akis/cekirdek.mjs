@@ -436,7 +436,7 @@ const BOLUMLER = {
         'atlanmış noktanın saati sonraki noktadan sonra ya da kesin yazıldı: ' + JSON.stringify(e1)
       );
       o.not('atlanmış 1. nokta ilk eşleşmede 2. noktanın saatini aşmadan, "tahmini saat" olarak yazıldı');
-      await B.page.click('#yD');
+      await menuSec(B, 'bYonDegis'); // Menü → Diğer işler → Gidiş / Dönüş (v242: başlıktaki düğme kalktı)
       await toastBekle(B, /yön değiştirilemez/);
       dogrula((await kayit(B)).yon === 'G', 'takipte yön değişti');
       o.not('takip sürerken Dönüş düğmesi reddedildi (R2-10)');
@@ -475,7 +475,7 @@ const BOLUMLER = {
         }
       });
       dogrula(!(await C.page.evaluate(() => arsivMi())), 'ilerlemesi bitişe varmamış intikal arşive alındı');
-      await C.page.click('#bStart');
+      await C.page.click('#anaYol');
       const b2 = await onayYanit(C, true);
       dogrula(/Önceki intikal tamamlanmış/.test(b2), 'yeniden başlatma sorusu: ' + b2);
       await bekle(async () => (await kayit(C)).takip === 1, { aciklama: 'yeni intikal başlamadı' });
@@ -542,7 +542,7 @@ const BOLUMLER = {
 
       // konum izni yok: takip başlamaz, ayar yolu söylenir
       const F = await o.telefon('F-izinsiz', { hesap: o.hesapA, konumIzni: false, konum: c.L[0] });
-      await F.page.click('#bStart');
+      await F.page.click('#anaYol');
       await toastBekle(F, /Konum izni yok/);
       await ilerlet(F, 1000);
       s = await kayit(F);
@@ -751,7 +751,7 @@ const BOLUMLER = {
       await toastBekle(C, /İlerleme kaydı okunamadı/);
       dogrula((await C.page.evaluate(() => localStorage.getItem('it_s_G_bozuk'))) === BOZUK, 'bozuk gidiş kaydı yanına saklanmadı');
       dogrula((await C.page.evaluate(() => nextIdx())) === 1, 'bozuk kayıttan sonra ilerleme sıfırdan başlamadı');
-      await C.page.click('#yD');
+      await menuSec(C, 'bYonDegis');
       await bekle(async () => (await kayit(C)).yon === 'D', { aciklama: 'dönüşe geçilmedi' });
       const bd = await C.page.evaluate(() => localStorage.getItem('it_s_D_bozuk'));
       dogrula(bd && /"g":"bozuk"/.test(bd), 'türü bozuk dönüş kaydı yanına saklanmadı: ' + bd);

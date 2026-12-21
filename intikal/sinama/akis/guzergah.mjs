@@ -147,10 +147,10 @@ async function cevrimdisi(t, acik) {
     await t.context.setOffline(false);
   }
 }
-/** İntikali başlatır (çıkan onay sorularını kabul eder). */
+/** İntikali başlatır: ana ekranda "Yola çık" (çıkan onay sorularını kabul eder). */
 async function takipBaslat(t) {
   await anaEkran(t);
-  await t.page.click('#bStart');
+  await t.page.click('#anaYol');
   await bekle(
     async () => {
       if (await t.page.locator('#ovOnay.open').count()) await t.page.click('#onE');
@@ -161,10 +161,10 @@ async function takipBaslat(t) {
     { zamanAsimi: 20000, aciklama: t.ad + ': intikal başlamadı' }
   );
 }
-/** İntikali durdurur (onay sorularını kabul eder). */
+/** İntikali durdurur: ana ekranda "Durdur", onay sorusunda "Durdur". */
 async function takipDurdur(t) {
   await anaEkran(t);
-  await t.page.click('#bStart');
+  await t.page.click('#anaYol');
   await bekle(
     async () => {
       if (await t.page.locator('#ovOnay.open').count()) await t.page.click('#onE');

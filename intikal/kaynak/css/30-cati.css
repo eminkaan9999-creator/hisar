@@ -291,9 +291,10 @@ body.arsiv .ust-hat,body.arsiv .panel-durum,body.arsiv .panel-eylem,body.arsiv .
 /* ───────────── Sade ana ekran (v242): dört büyük düğme, gerisi menüde ───────────── */
 /* Ana ekranda durum satırı, harita ve dört iş kalır: Yola çık / Durdur, Konvoyu izle, Bilgi notu, Mesajlar (560 anaYolYaz).
    Kalkan düğmeler belgede durur (betikler onlara bağlı), yalnız görünmez; işleri menüde, kapalı "Diğer işler" bölümündedir
-   (Gidiş / Dönüş, Yolda bildir, Sesli asistan, Yer ara, Harita türü, mesaj yazma, arşiv kartının seyrek düğmeleri). */
+   (Gidiş / Dönüş, Yolda bildir, Sesli asistan, Yer ara, Harita türü, arşiv kartının seyrek düğmeleri). Mesaj yazma "Mesajlar"dadır;
+   komutan kartında yalnız son mesaja gelen yanıtlar (#kmtCevap) kalır. */
 :root{--gezinme-y:128px}
-.ust-yon,#fAsist,#fKatman,#fBildir,.ana-gps,.panel-eylem,.kmtMsj,#msjSerit,#akKart,#akHizli,#akYeni,#akPlan,#akEski,.ana-harita .leaflet-control-zoom{display:none!important}
+.ust-yon,#fAsist,#fKatman,#fBildir,.ana-gps,.panel-eylem,#bMesaj,#msjSerit,#akKart,#akHizli,#akYeni,#akPlan,#akEski,.ana-harita .leaflet-control-zoom{display:none!important}
 /* boşta (intikal yokken, izlenmiyorken) ilerleme şeridi ve göstergeler yalnız "–" gösterir */
 body:not(.takipte):not(.komutan):not(.tkAcik) :is(.ust-hat,.panel-gost){display:none}
 /* harita üstünde yalnız hız, varış ve "konumum" kaldığı için haritaya daha az yer ayrılır: panel küçük telefonda da okunur */
@@ -330,9 +331,10 @@ body:not(.takipte):not(.komutan):not(.tkAcik) :is(.ust-hat,.panel-gost){display:
 .menu-diger[open]>summary{margin-bottom:var(--b3)}
 .menu-diger-ic>.menu-grup:first-child{margin-top:0}
 
-/* kısa dik ekranda düğmeler 44 px'e iner; yatay telefonda dördü tek sırada */
+/* düğme boyu (--gezinme-y − 25)/2: üst çizgi 1, iç boşluk 8+8, sıra arası 8 px. Kısa dik ekranda 45 px'e iner (dokunma
+   hedefi en az 44); yatay telefonda dördü tek sırada */
 @media (orientation:portrait) and (max-height:640px){
-  :root{--gezinme-y:112px}
+  :root{--gezinme-y:116px}
   .ana-is{font-size:var(--y15)}
 }
 @media (orientation:landscape) and (max-height:540px){

@@ -153,12 +153,12 @@ Kurallar:
 |---|---|
 | hepsi (pencere bekleme), `Telefon.acikPencereler` | "pencere açık" = `.ov` öğesinde `open` sınıfı (`#ovKd.open` …) |
 | `pencereKapat`, `anaEkran` | kapatma düğmesi: yeni pencere sözleşmesindeki `.p-kapat` / `[data-kapat]`, yoksa v220'nin `.psX`, `.mx`, `[aria-label=Kapat]` düğmeleri; görünür düğme yoksa uygulamanın `pencereKapat(id)` işlevi. "En üstteki pencere" = en büyük `--kat` (yoksa DOM sırasında son `.ov.open`). Çekmece: `#cekmece.acik`; kapatmak için sırayla `#ckKapat` → çekmece içindeki `[data-kapat]` → `window.cekmeceKapat()` → `#cekPerde` |
-| `menuSec(..., { yol: 'cekmece' })` | alt çubuk `#altNav .anB[data-k=menu]`, çekmece öğesi `#ckIcerik .ckO[data-id]`, kapalı grup `.ckGrup`/`.ckG`. Varsayılan yol bunlara bağlı değildir; yalnız tetiklemeden önce (varsa) açık çekmeceyi yukarıdaki sırayla, açık pencereleri `open` sınıfını kaldırarak kapatır |
-| `mesajlarAc` | alt çubuk `#altNav .anB[data-k=msj]` |
+| `menuSec(..., { yol: 'cekmece' })`, `cekmeceAc`, `digerIslerAc` | başlıktaki Menü düğmesi `#anaMenu` (v242); çekmecede her şey kapalı "Diğer işler" bölümünde (`#menuDiger`): öğe kapalı bölümlerdeyse dıştan içe hepsi açılır (`details > summary`). Varsayılan yol bunlara bağlı değildir; yalnız tetiklemeden önce (varsa) açık çekmeceyi yukarıdaki sırayla, açık pencereleri `open` sınıfını kaldırarak kapatır |
+| `mesajlarAc` | ana ekranın "Mesajlar" düğmesi `#altNav .anB[data-k=msj]` |
 | `hesapOlustur`, `girisYap` | sekmeler `#hsSek button[data-k=giris\|kayit]`; seçim kutularının değerleri görünen metinlerdir (`'Yzb.'`, `"1'inci Bölük"`, `'Sürücü'`); birlik listesi yüklendi işareti: `#hsBl` içinde birden çok `option`; sonuç: `#hsDur` metni "…" ile bitiyorsa sürüyor, pencere kapandıysa açıldı |
 | `hesapKarari`, `basvuruOnayla` | satırlar `#hsListe .hsS` **ad metniyle** süzülür; düğmeler `.hsB button[data-k=<karar>]`, onaylı satırda önce `.hsYon`; "Yükleniyor" metni |
 | `sohbetAc`, `mesajGonder`, `mesajBekle` | sohbet satırları `#msjSohbetler .hmS[data-th]`, rehber satırları `#ysL .hmS[data-c]` (ikisi de **ad metniyle**); balonlar `#msjAkis .bal`, kendi balonu `.bal.ben` (**mesaj metniyle**); `#msjKonusV[hidden]` |
-| `intikalBaslat`, `izlemedenCik` | `#bStart.stop` ve `#bIzle.on` sınıfları |
+| `intikalBaslat`, `intikalDurdur`, `izlemedenCik` | ana ekranın ilk büyük düğmesi `#anaYol` (v242: "Yola çık" / "Durdur" (onay kutusu `#onE`) / "İzlemeyi bırak", sınıfları `.stop` `.birak`); durum için gizli `#bStart.stop` ve `#bIzle.on` sınıfları |
 | `hizliKonvoyKur` | arama sonuçları `#hzNereyeK .yrS` (**yer adıyla**); `#hzNrAd` metni "Bulunduğum yer"den farklı olunca çıkış yeri hazır; güzergah hazır işareti pencere metnindeki bayrak simgesi; uygulamanın sayfayı kendisinin yenilemesi |
 | `aracOlarakKatil` | seçim değerleri `'Sürücü'`, `'konvoy'`; kayıttan sonra (hareket izni yoksa) `#ovGorev` penceresinin açılması |
 | `konvoydaAracBekle` | satırlar `#kdIc .kdS` (**plaka/ad metniyle**) |

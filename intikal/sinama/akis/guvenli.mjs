@@ -282,7 +282,7 @@ try {
   yaz('menü: "Güvenli mod" satırı "Açık"', g.guvSatir === 'Açık' && /firmaya gitmez/.test(g.guvAlt), JSON.stringify(g));
 
   // katman penceresi: uydu yok
-  await A.page.click('#fKatman');
+  await menuSec(A, 'bKatman'); // Menü → Diğer işler → Harita türü (v242)
   await A.page.waitForSelector('#ovKatman.open');
   const kat = await sayfa(A, () =>
     [...document.querySelectorAll('#ovKatman [data-a]')]
@@ -295,7 +295,7 @@ try {
   await A.page.waitForFunction(() => !document.querySelector('#ovKatman.open'));
 
   // ───────────── 3. arama yerel ─────────────
-  await A.page.click('#altNav .anB[data-k=ara]');
+  await menuSec(A, 'bYerAra'); // Menü → Diğer işler → Yer ara (v242)
   await A.page.waitForSelector('#ovAra.open');
   const yer = await sayfa(A, () => document.getElementById('mAra').placeholder);
   yaz('arama: ipucu yazısı (yer, köy, mahalle, kontrol noktası)', /köy, mahalle ya da kontrol noktası/.test(yer), yer);

@@ -255,9 +255,19 @@ try {
     await anaEkran(A);
     await p.click(SECICI.altSekme('menu'));
     await p.waitForSelector(SECICI.cekmece);
-    dogrula((await p.getAttribute(SECICI.altSekme('menu'), 'aria-expanded')) === 'true', 'menü sekmesi aria-expanded=true olmalı');
+    dogrula((await p.getAttribute(SECICI.altSekme('menu'), 'aria-expanded')) === 'true', 'Menü düğmesi aria-expanded=true olmalı');
     dogrula(await acikMi(A, '#cekPerde.acik'), 'perde açılmadı');
-    dogrula((await etkinSekme(A)) === 'menu', 'etkin sekme menü olmalı: ' + (await etkinSekme(A)));
+    // v242: dört ana düğme sekme değil; çekmece açıkken hiçbiri işaretli değildir
+    dogrula((await etkinSekme(A)) === '', 'çekmece açıkken ana düğme işaretlenmemeli: ' + (await etkinSekme(A)));
+    // menüde her şey kapalı "Diğer işler" bölümündedir: başta yalnız o görünür
+    const ilk = await p.evaluate(() =>
+      [...document.querySelectorAll('#ovMenu .satir, #ovMenu summary')]
+        .filter(b => b.getClientRects().length && !(b.tagName === 'SUMMARY' ? b.parentElement.parentElement : b).closest('details:not([open])'))
+        .map(b => b.id || b.parentElement.id)
+    );
+    dogrula(JSON.stringify(ilk) === '["menuDiger"]', 'menü yalnız "Diğer işler" ile açılmalı: ' + JSON.stringify(ilk));
+    await p.click('#menuDiger > summary');
+    await p.waitForFunction(() => document.getElementById('menuDiger').open);
     const ad = await p.textContent('#ckHesAd');
     dogrula(/Kemal/.test(ad) && /AYDIN/.test(ad), 'hesap satırında ad yok: ' + ad);
     dogrula((await p.textContent('#ckHesRol')).trim() === 'Kurucu', 'hesap satırında rol yanlış');
@@ -317,6 +327,9 @@ try {
     await p.keyboard.press('Escape');
     await p.waitForFunction(() => !document.querySelector('#cekmece.acik'));
     await cekmeceAc(A);
+    // "Diğer işler" açılınca liste uzar (v242: çekmece yalnız bu kapalı bölümle açılır)
+    await p.click('#menuDiger > summary');
+    await p.waitForFunction(() => document.getElementById('menuDiger').open);
     // listede dikey çekiş listeyi kaydırır, çekmece açık kalır, satır açılmaz
     const liste = await p.locator('#ovMenu').boundingBox();
     const lx = Math.round(liste.x + liste.width / 2);
@@ -328,7 +341,9 @@ try {
     const x = Math.round(g.width * 0.6);
     const y = await p.evaluate(() => {
       const L = document.getElementById('ovMenu').getBoundingClientRect();
+      // kapalı bölümdeki satırın da kutusu ölçülebilir (Chromium): yalnız açık bölümlerdeki satırlar
       const s = [...document.querySelectorAll('#ovMenu .satir')]
+        .filter(e => !e.closest('details:not([open])'))
         .map(e => e.getBoundingClientRect())
         .find(r => r.height && r.top >= L.top && r.bottom <= L.bottom);
       return s ? Math.round(s.top + s.height / 2) : -1;
@@ -337,7 +352,7 @@ try {
     dogrula(bas, 'sola çekiş bir menü satırının üstünde başlamalı');
     await dokunSurukle(A, [x, y], [20, y], { sure: 160 });
     await p.waitForFunction(() => !document.querySelector('#cekmece.acik'));
-    dogrula((await etkinSekme(A)) === 'harita', 'çekmece kapanınca etkin sekme harita olmalı: ' + (await etkinSekme(A)));
+    dogrula((await etkinSekme(A)) === '', 'çekmece kapanınca ana düğme işaretlenmemeli: ' + (await etkinSekme(A)));
     // menüden seçilen öğe çekmeceyi kapatıp kendi işini açar
     await menuSec(A, 'bKural', { yol: 'cekmece' });
     await p.waitForSelector('#ovKural.open');
@@ -354,27 +369,37 @@ try {
     hataYok(A);
   });
 
-  // ───────────── alt sekmeler ─────────────
+  // ───────────── ana ekranın dört büyük düğmesi (v242) ─────────────
   await bolum('sekmeler', async () => {
     const p = A.page;
     await anaEkran(A);
-    dogrula((await etkinSekme(A)) === 'harita', 'başta etkin sekme harita olmalı');
+    const adlar = await p.evaluate(() => [...document.querySelectorAll('#altNav .anB')].map(b => [b.dataset.k, b.querySelector('span').textContent.trim()]));
+    dogrula(
+      JSON.stringify(adlar.map(x => x[0])) === '["yol","izle","not","msj"]' &&
+        ['Yola çık', 'İzlemeyi bırak', 'Durdur'].includes(adlar[0][1]) &&
+        adlar.slice(1).map(x => x[1]).join(',') === 'Konvoyu izle,Bilgi notu,Mesajlar',
+      'ana düğmeler: ' + JSON.stringify(adlar)
+    );
+    dogrula((await etkinSekme(A)) === '', 'başta hiçbir ana düğme işaretli olmamalı');
     for (const [k, ov] of [
-      ['ara', 'ovAra'],
       ['msj', 'ovMsj'],
       ['not', 'ovNot']
     ]) {
-      // pencere alt çubuğun da üstündedir (TASARIM: --z-pencere > --z-gezinme): sekmeye pencere kapanınca dönülür
+      // pencere alt çubuğun da üstündedir (TASARIM: --z-pencere > --z-gezinme): pencere kapanınca işaret kalkar
       await p.click(SECICI.altSekme(k));
       await p.waitForSelector('#' + ov + '.open');
-      await bekle(async () => (await etkinSekme(A)) === k, { zamanAsimi: 3000, aciklama: k + ' sekmesi etkin işaretlenmedi' });
+      await bekle(async () => (await etkinSekme(A)) === k, { zamanAsimi: 3000, aciklama: k + ' düğmesi etkin işaretlenmedi' });
       await pencereKapat(A, ov);
-      await bekle(async () => (await etkinSekme(A)) === 'harita', {
+      await bekle(async () => (await etkinSekme(A)) === '', {
         zamanAsimi: 3000,
-        aciklama: 'pencere kapanınca harita sekmesine dönülmedi'
+        aciklama: 'pencere kapanınca işaret kalkmadı'
       });
     }
-    // menü sekmesi çekmeceyi açar; çekmece açıkken alt çubuk perdenin altında kalır
+    // Konvoyu izle: Konvoy durumu açılır
+    await p.click(SECICI.altSekme('izle'));
+    await p.waitForSelector('#ovKd.open');
+    await anaEkran(A);
+    // başlıktaki Menü düğmesi çekmeceyi açar
     await p.click(SECICI.altSekme('menu'));
     await p.waitForSelector(SECICI.cekmece);
     await cekmeceKapat(A);
@@ -387,7 +412,7 @@ try {
     const p = A.page;
     await anaEkran(A);
     await gecmisBekle(A, 0);
-    await p.click(SECICI.altSekme('ara'));
+    await menuSec(A, 'bYerAra'); // Menü → Diğer işler → Yer ara (v242)
     await p.waitForSelector('#ovAra.open');
     await gecmisBekle(A, 1);
     await geri(A);
@@ -423,7 +448,7 @@ try {
     dogrula((await p.evaluate(() => window.__sinamaOnay)) === false, 'Vazgeç false döndürmeli');
     await kapanmasini(A, 'ovOnay');
     // pencere düğmeyle kapanınca geçmiş de geri sarılır: geri tuşu ikinci kez basılmak zorunda kalmaz
-    await p.click(SECICI.altSekme('ara'));
+    await menuSec(A, 'bYerAra'); // Menü → Diğer işler → Yer ara (v242)
     await p.waitForSelector('#ovAra.open');
     await pencereKapat(A, 'ovAra');
     await p.waitForFunction(() => !(history.state && history.state.hk));
@@ -546,15 +571,20 @@ try {
     hataYok(A);
   });
 
+  // v242: Gidiş / Dönüş başlıktan menüye taşındı (Diğer işler → Gidiş / Dönüş); satır yönü değiştirir, etiketi yönü gösterir
   await bolum('gidis-donus', async () => {
     const p = A.page;
     await anaEkran(A);
-    await p.click('#yD');
+    await menuSec(A, 'bYonDegis', { yol: 'cekmece' });
     await p.waitForFunction(
       () => document.getElementById('yD').classList.contains('on') && !document.getElementById('yG').classList.contains('on')
     );
     dogrula((await A.depoOku('it_yon')) === 'D', 'dönüş kaydedilmedi');
-    await p.click('#yG');
+    await toastBekle(A, /Dönüş güzergahı açıldı/);
+    await cekmeceAc(A);
+    dogrula((await p.textContent('#bYonDegis [data-durum]')).trim() === 'Dönüş', 'menü satırı yönü göstermeli');
+    await cekmeceKapat(A);
+    await menuSec(A, 'bYonDegis');
     await p.waitForFunction(() => document.getElementById('yG').classList.contains('on'));
     dogrula((await A.depoOku('it_yon')) === 'G', 'gidiş kaydedilmedi');
     hataYok(A);

@@ -613,6 +613,13 @@ export async function cekmeceAc(telefon) {
   // kayarak girişin bitmesi de beklenir: ölçüm ve ekran görüntüsü çekmecenin son yerinde alınsın
   await p.waitForFunction(() => !document.getElementById('cekmece').getAnimations().length);
 }
+/** Çekmeceyi açar ve kapalı başlayan "Diğer işler" bölümünü açar (v242: menüde her şey bu bölümdedir). */
+export async function digerIslerAc(telefon) {
+  const p = telefon.page;
+  await cekmeceAc(telefon);
+  if (!(await p.evaluate(() => document.getElementById('menuDiger').open))) await p.click('#menuDiger > summary');
+  await p.waitForFunction(() => document.getElementById('menuDiger').open);
+}
 /** Çekmece kayarak kapanır (≤220 ms): kapanış bitene dek altındaki öğeler dokunma almaz. */
 const cekmeceKapandi = p =>
   p.waitForFunction(() => {

@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  digerIslerAc,
   dunyaKur,
   tarayiciAc,
   telefonAc,
@@ -125,7 +126,7 @@ const konvoyBolumuAcik = T => T.page.evaluate(() => document.getElementById('men
 /** Çekmeceyi açar, "Yola çık"a dokunur ve seçim penceresini bekler; seçenekleri döndürür. */
 async function yolaCikAc(T) {
   const p = T.page;
-  await cekmeceAc(T);
+  await digerIslerAc(T);
   await p.click('#bYolaCik');
   await p.waitForSelector('#ovYolaCik.open');
   dogrula(!(await acikMi(T, '#cekmece.acik')), T.ad + ': "Yola çık" çekmeceyi kapatmalı');
@@ -133,7 +134,7 @@ async function yolaCikAc(T) {
 }
 /** Çekmeceden "Konvoyu izle"ye dokunur ve Konvoy durumunu bekler. */
 async function konvoyuIzle(T) {
-  await cekmeceAc(T);
+  await digerIslerAc(T);
   await T.page.click('#bKonvoyIzle');
   await T.page.waitForSelector('#ovKd.open');
 }
@@ -164,7 +165,7 @@ try {
   await bolum('kurucu', async () => {
     const p = A.page;
     await anaEkran(A);
-    await cekmeceAc(A);
+    await digerIslerAc(A);
     const g = await gorunenSatirlar(A);
     dogrula(g[0] === 'bYolaCik' && g[1] === 'bKonvoyIzle', 'iki kapı menünün başında olmalı: ' + g.slice(0, 4).join(','));
     dogrula(!(await konvoyBolumuAcik(A)), '"Tüm konvoy işleri" kapalı başlamalı');
@@ -256,7 +257,7 @@ try {
   await bolum('subay', async () => {
     const S = await telefon('S', { hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.bolukKomutani }) });
     try {
-      await cekmeceAc(S);
+      await digerIslerAc(S);
       dogrula((await ayarYeri(S)) === 'ayarlar', "subayda Bilgi notu biçimi Ayarlar'da olmalı");
       const alt2 = await metinOku(S, '#konvoyIzleAlt');
       dogrula(alt2 === 'Araçlar, Harekât Merkezi', 'Konvoyu izle alt yazısı: ' + alt2);
@@ -280,7 +281,7 @@ try {
     const D = await telefon('D', { hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.nisanci }) });
     try {
       const p = D.page;
-      await cekmeceAc(D);
+      await digerIslerAc(D);
       const g = await gorunenSatirlar(D);
       dogrula(g[0] === 'bYolaCik' && g[1] === 'bKonvoyIzle', 'sürücüde de iki kapı başta olmalı: ' + g.slice(0, 4).join(','));
       dogrula(!g.includes('bHizli') && !g.includes('bAracKatil'), 'eski satırlar sürücüde de kapalı bölümde olmalı');
@@ -316,7 +317,7 @@ try {
     const T = await telefon('T', { hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.surucu }), depo: { it_ayar: { gor } } });
     try {
       const p = T.page;
-      await cekmeceAc(T);
+      await digerIslerAc(T);
       dogrula(
         await p.evaluate(() => document.getElementById('bAracKatil').hidden),
         'Yönetim ayarıyla "Bu telefon bir araçta" gizli olmalı'
@@ -362,7 +363,7 @@ try {
   await bolum('arama', async () => {
     const p = A.page;
     await anaEkran(A);
-    await cekmeceAc(A);
+    await digerIslerAc(A);
     for (const id of ESKI) {
       const ad = await metinOku(A, '#' + id + ' .satir-ad');
       await p.fill('#ckAra', ad);
@@ -393,7 +394,7 @@ try {
     await resim(A, 'menu', 'ara');
     // aramayla açılan bölüm, çekmece yeniden açılınca kapalı başlar
     await cekmeceKapat(A);
-    await cekmeceAc(A);
+    await digerIslerAc(A);
     dogrula(!(await konvoyBolumuAcik(A)), 'çekmece yeniden açılınca "Tüm konvoy işleri" kapalı başlamalı');
     // bulunan eski satır kendi işini açar
     await p.fill('#ckAra', 'konvoy durumu');

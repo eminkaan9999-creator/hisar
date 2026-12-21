@@ -283,9 +283,13 @@ async function yazGonder(T, metin) {
 }
 const dinliyorMu = T => T.page.evaluate(() => !!window.__ses.dinleyen);
 const dinlemeBekle = T => T.page.waitForFunction(() => !!window.__ses.dinleyen && !document.getElementById('asDurumEt').hidden);
-// mikrofonu açar: pencere açıksa içindeki mikrofon düğmesi, değilse haritadaki asistan düğmesi
+/* asistanı açar ve dinletir: Menü → Diğer işler → Sesli asistan (v242: haritadaki asistan düğmesi kalktı; satır aynı işi yapar,
+   asistanBaslat). Satır kapalı menüde olduğundan kullanıcının dokunuşu satırın kendi click'iyle verilir (menuSec gibi) */
+const asistanAc = T => T.page.evaluate(() => document.getElementById('bAsistan').click());
+// mikrofonu açar: pencere açıksa içindeki mikrofon düğmesi, değilse menüdeki Sesli asistan satırı
 async function mikrofonAc(T) {
-  await T.page.click((await panelAcik(T)) ? '#asMik' : '#fAsist');
+  if (await panelAcik(T)) await T.page.click('#asMik');
+  else await asistanAc(T);
   await dinlemeBekle(T);
 }
 async function sesliSoyle(T, metin, alt = []) {
@@ -293,11 +297,12 @@ async function sesliSoyle(T, metin, alt = []) {
   await yeniTur(T);
   dogrula(await T.page.evaluate(([m, a]) => window.__ses.konus(m, a), [metin, alt]), 'tanıma dinlemiyordu: ' + metin);
 }
+// dinleme göstergesi: asistan düğmesi (gizli de olsa durum sınıflarını taşır) ve dinleyen tanıma
 const animasyon = T =>
   T.page.evaluate(() => {
     const b = document.getElementById('fAsist');
     return {
-      ad: getComputedStyle(b, '::after').animationName,
+      ad: window.__ses.dinleyen ? 'nabiz' : 'none',
       on: b.classList.contains('on'),
       ana: b.classList.contains('ana'),
       basili: b.getAttribute('aria-pressed')
@@ -375,22 +380,21 @@ try {
   const A = await telefon('A', { kurulum, hesap });
   const p = A.page;
 
-  await adim('açılış: sahteler yerinde, asistan düğmesi haritada', async () => {
+  await adim('açılış: sahteler yerinde, asistan menüde (haritada düğme yok)', async () => {
     dogrula(
       await p.evaluate(() => window.speechSynthesis === window.__ses.SS && typeof window.soyle === 'function'),
       'sahte konuşma yerleşmedi'
     );
     const d = await p.evaluate(() => {
-      const b = document.getElementById('fAsist');
-      return (
-        b && { ata: b.parentElement.id, etiket: b.getAttribute('aria-label'), tur: b.type, gizli: b.hidden, ikon: !!b.querySelector('svg') }
-      );
+      const b = document.getElementById('fAsist'),
+        s = document.getElementById('bAsistan');
+      return {
+        haritada: !!b && b.getClientRects().length > 0,
+        menude: !!s && !!s.closest('#menuDiger') && !s.hidden && !s.classList.contains('menu-gizli'),
+        ad: s && s.querySelector('.satir-ad') ? s.querySelector('.satir-ad').textContent.trim() : ''
+      };
     });
-    dogrula(
-      d && d.ata === 'navFab' && d.etiket === 'Asistan' && d.tur === 'button' && !d.gizli && d.ikon,
-      'asistan düğmesi: ' + JSON.stringify(d)
-    );
-    await dokunmaDenetle(A, ['#fAsist']);
+    dogrula(!d.haritada && d.menude && d.ad === 'Sesli asistan', 'asistan girişi menüde olmalı, haritada düğme olmamalı: ' + JSON.stringify(d));
     const an = await animasyon(A);
     dogrula(an.ad === 'none' && !an.on && an.basili === 'false', 'dinlemiyorken düğme sakin olmalı: ' + JSON.stringify(an));
     await ekran(A, 'ana-ekran-asistan-dugmesi');
@@ -550,8 +554,8 @@ try {
     dogrula(say === 1, '5 km uyarısı bir kez okunmalı (okunan: ' + say + ')');
   });
 
-  await adim('asistan: düğmeye dokununca dinler; yazı alanına dokununca mikrofon kapanır (boş durum)', async () => {
-    await p.click('#fAsist');
+  await adim('asistan: menüden açılınca dinler; yazı alanına dokununca mikrofon kapanır (boş durum)', async () => {
+    await asistanAc(A);
     await p.waitForSelector('#asPanel.open');
     await dinlemeBekle(A);
     const an = await animasyon(A);
@@ -583,16 +587,11 @@ try {
     yaz('  cevap:', c.metin);
   });
 
-  await adim('basılı tut-konuş: bırakınca söylenen işlenir', async () => {
-    const b = await p.locator('#fAsist').boundingBox();
-    await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-    await p.mouse.down();
-    await dinlemeBekle(A);
-    dogrula(await p.evaluate(() => window.__ses.dinleyen.continuous === true), 'basılı tutarken sürekli dinlemeli');
-    await yeniTur(A);
-    await p.evaluate(() => window.__ses.duyur('ne zaman varırız', true));
-    await p.mouse.up();
+  // v242: basılı tut-konuş haritadaki asistan düğmesiyleydi; düğme kalktı, asistan menüden açılır
+  await adim('menüden açılan asistan: "ne zaman varırız" sorusu cevaplanır', async () => {
+    await sesliSoyle(A, 'ne zaman varırız');
     await cevap(A, /^Tahmini varış saat \d\d\.\d\d\./);
+    await p.evaluate(() => window.__ses.sustur());
     await p.waitForFunction(() => !document.getElementById('asPanel').classList.contains('open'), null, { timeout: 12000 });
   });
 
@@ -757,7 +756,7 @@ try {
       dogrula(acik.length >= 1 && !acik.includes('asPanel') && (!id || acik.includes(id)), '"' + metin + '" bir pencere açmalı: ' + acik);
       yaz('  "' + metin + '" → açılan:', acik.join(','));
       for (const x of acik) await pencereKapat(A, x);
-      await p.click('#fAsist');
+      await asistanAc(A);
       await dinlemeBekle(A);
       await p.click('#asGirdi');
       await p.waitForFunction(() => !window.__ses.dinleyen);
@@ -768,7 +767,7 @@ try {
     yaz('  "Taşköprü yol tarifi" → açılan:', (await A.acikPencereler()).join(',') || '(pencere yok, harita)');
     for (const x of await A.acikPencereler()) await pencereKapat(A, x);
     // bilgi notunu gönder: paylaşım penceresine gider
-    await p.click('#fAsist');
+    await asistanAc(A);
     await dinlemeBekle(A);
     await p.click('#asGirdi');
     const pay = (await A.paylasilanlar()).length;
@@ -779,7 +778,7 @@ try {
     for (const x of await A.acikPencereler()) if (x !== 'asPanel') await pencereKapat(A, x);
     // sesli mesaj: mesaj penceresi açılır, kayıt başlatılmak istenir (sınamada mikrofon izni yok)
     if (!(await panelAcik(A))) {
-      await p.click('#fAsist');
+      await asistanAc(A);
       await dinlemeBekle(A);
       await p.click('#asGirdi');
     }
@@ -790,7 +789,7 @@ try {
   });
 
   await adim('yazılı: kişiye mesaj (geri sayım + İptal), bildirim (gönderilir), geçildi (onaysız)', async () => {
-    await p.click('#fAsist');
+    await asistanAc(A);
     await dinlemeBekle(A);
     await p.click('#asGirdi');
     await yazGonder(A, 'Murat’a yaz yarın görüşürüz');
@@ -887,7 +886,7 @@ try {
     if (await dinliyorMu(A)) await p.evaluate(() => window.__ses.sustur());
     await p.waitForFunction(() => !document.getElementById('asPanel').classList.contains('open') || !window.__ses.dinleyen);
     if (!(await panelAcik(A))) {
-      await p.click('#fAsist');
+      await asistanAc(A);
       await dinlemeBekle(A);
     }
     await p.click('#asGirdi');
@@ -976,7 +975,7 @@ try {
     dogrula(!(await p.$('#asAkis .balon:has-text("Yankı: geç cevaplanacak soru")')), 'geç cevap yazılmamalı');
     // sunucuda yapay zekâ yoksa: hata değil, yerel cevap (uygulama bunu bir saat aklında tutar; bu yüzden en sonda)
     sunucu.asistan.var = false;
-    await p.click('#fAsist');
+    await asistanAc(A);
     await dinlemeBekle(A);
     await p.click('#asGirdi');
     await yazGonder(A, 'bugün maç var mı');
@@ -987,7 +986,7 @@ try {
   });
 
   await adim('uzun sohbet: en fazla 40 balon, eski balonlar yerinde kalır (baştan çizilmez)', async () => {
-    await p.click('#fAsist');
+    await asistanAc(A);
     await dinlemeBekle(A);
     await p.click('#asGirdi');
     await p.evaluate(() => (document.querySelector('#asAkis .balon:last-child').dataset.isaret = '1'));
@@ -1056,7 +1055,7 @@ try {
   });
 
   await adim('B: hesap yokken mesaj ve yapay zekâ cevapları yönlendirir, istek gitmez', async () => {
-    await q.click('#fAsist');
+    await asistanAc(B);
     await dinlemeBekle(B);
     await q.click('#asGirdi');
     await yazGonder(B, 'konvoya mesaj geliyoruz');
@@ -1101,7 +1100,7 @@ try {
     sunucu.asistan.var = true;
     const D = await telefon('D', { kurulum, hesap: hesapM });
     const d = D.page;
-    await d.click('#fAsist');
+    await asistanAc(D);
     await dinlemeBekle(D);
     await d.click('#asGirdi');
     sunucu.ariza({ tur: 'islev', ad: 'asistan', islem: 'durum', durum: 503, govde: { hata: 'Geçici hata' } });

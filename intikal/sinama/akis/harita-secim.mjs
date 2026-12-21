@@ -87,7 +87,7 @@ const durum = T =>
 const hatasiz = (T, ad) => yaz(ad + ': sayfa hatası yok', T.hatalar().length === 0, T.hatalar().join(' | '));
 /** Kullanıcı gibi: katman düğmesi → "Harita türü" penceresi → satır. */
 async function katmanSec(T, a) {
-  await T.page.click('#fKatman');
+  await T.page.evaluate(() => document.getElementById('bKatman').click()); // Menü → Diğer işler → Harita türü (v242)
   await T.page.waitForSelector('#ovKatman.open .satir[data-a="' + a + '"]');
   await T.page.click('#ovKatman .satir[data-a="' + a + '"]');
   await T.page.waitForFunction(() => !document.getElementById('ovKatman').classList.contains('open'));
@@ -155,7 +155,7 @@ try {
       JSON.stringify([once, d])
     );
     if (sec === 'oto' || sec === 'gece') yaz('  "' + sec + '" gece saatinde koyu harita gösterir', d.gorunen === 'gece', JSON.stringify(d));
-    await T.page.click('#fKatman');
+    await T.page.evaluate(() => document.getElementById('bKatman').click()); // Menü → Diğer işler → Harita türü (v242)
     await T.page.waitForSelector('#ovKatman.open');
     const isaretli = await T.page.evaluate(() =>
       [...document.querySelectorAll('#ovKatman .satir[data-a]')]

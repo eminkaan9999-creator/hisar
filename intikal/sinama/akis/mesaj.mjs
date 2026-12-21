@@ -420,11 +420,12 @@ const SENARYOLAR = {
       await ekran(B, 'ana-onizleme', BOYUTLAR, { toast: true });
       dogrula(await gizli(B, '#msjKutu'), 'araç kipinde olmayan telefonda kutu açılmamalı');
       await bekle(async () => (await metin(B, '#anMsjR')) === '1', { aciklama: 'alt sekme rozeti 1 olmalı' });
-      await B.page.waitForSelector('#msjSerit:not([hidden])');
+      // v242: ana ekranda şerit görünmez (sayı "Mesajlar" düğmesinde); şerit belgede güncel kalır
+      await B.page.waitForSelector('#msjSerit:not([hidden])', { state: 'attached' });
       dogrula((await metin(B, '#msjYeni')) === '1', 'şerit rozeti 1 olmalı: ' + (await metin(B, '#msjYeni')));
       await B.page.click('#msjOnizle [data-is=kapat]');
       await B.page.waitForSelector('#msjOnizle', { state: 'hidden' });
-      await panelEkran(B, '#msjSerit', 'ana-serit');
+      await panelEkran(B, '#altNav', 'ana-rozet');
 
       // B: liste (okunmamış) → konuşma; okunmamış ayracı, komutan adı
       await mesajlarAc(B);
@@ -687,13 +688,12 @@ const SENARYOLAR = {
       await kayitBekle(o, A);
       await kayitBekle(o, B);
       await intikalBaslat(B);
-      await A.page.waitForSelector('#kmt:not([hidden]) #bMesaj');
+      await A.page.waitForSelector('#kmt:not([hidden])');
       await panelEkran(A, '#kmt', 'ana-komutan');
 
-      // 1) Tamam → "Anlaşıldı" yanıtı
-      await A.page.click('#bMesaj');
+      // 1) Tamam → "Anlaşıldı" yanıtı. v242: komutan kartındaki "Konvoya mesaj gönder" kalktı; yol: Mesajlar → Konvoy – herkes
+      await sohbetAc(A, '');
       await A.page.waitForSelector('#ovMsj.open #msjKonusV:not([hidden])');
-      dogrula(await A.page.evaluate(() => document.activeElement && document.activeElement.id === 'msjGir'), 'yazma alanına odaklanmalı');
       let once = sunucu.istekSay(MSJ_YAZ(A));
       await A.page.fill(MSEC.gir, M.kavsak);
       await A.page.click(MSEC.gonder);
@@ -1297,7 +1297,7 @@ const SENARYOLAR = {
       await B.page.click(MSEC.geri);
       dogrula(!(await B.page.locator('#msjSohbetler img, #msjSohbetler script').count()), 'listede enjekte öğe');
       await pencereKapat(B, 'ovMsj');
-      await B.page.waitForSelector('#msjSerit:not([hidden])');
+      await B.page.waitForSelector('#msjSerit:not([hidden])', { state: 'attached' });
       dogrula(!(await B.page.locator('#msjSerit img, #msjSerit script').count()), 'şeritte enjekte öğe');
       dogrula((await B.page.evaluate(() => window.__xss)) === undefined, 'zararlı betik çalıştı (sonra)');
     }

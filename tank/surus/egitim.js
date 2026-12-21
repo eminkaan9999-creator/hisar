@@ -1,0 +1,102 @@
+/* Eğitim programı: dersler, adım denetimi, arıza senaryoları, eğitmen paneli, değerlendirme raporu ve personel karnesi */
+(function(){
+'use strict';
+var $=function(i){return document.getElementById(i);},el=function(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;},E=DUNYA.eng,U=window.SUR,G=null,sd=1,ANA='tankatis.egitim',mob=!matchMedia('(hover:hover) and (pointer:fine)').matches;
+var kmh=function(s){return Math.abs(s.v)*3.6;},dvr=function(s){return s.run?725+s.rpm*1675:0;};
+/* koşul bir süre kesintisiz sağlanınca tamam sayılır */
+function sure(f,n){return function(s,g,dt){g.w=f(s,g)?(g.w||0)+dt:0;g.oran=g.w/n;return g.w>=n;};}
+function don(yon){return function(s,g){if(g.h0==null){g.h0=s.h;g.x0=s.x;g.y0=s.y;}if(Math.hypot(s.x-g.x0,s.y-g.y0)>2.5&&!g.kay){g.kay=1;U.hata('Yerinde dönerken tank kaydı');}g.oran=(s.h-g.h0)*yon/1.5708;return g.oran>=1;};}
+var hazir=[['Aküyü aç',function(s){return s.aku;}],['Hız kolu P ya da N\'de iken marşa bas',function(s){return s.run;}]];
+/* [ad, açıklama, ayar, adımlar] */
+var D=[
+['Motoru çalıştırma ve durdurma','Akü, marş, yağ basıncı, ısıtma ve soğutma sırası',{soguk:1},hazir.concat([['Yağ basıncı 30 psi üstüne çıksın, göstergeyi izle',function(s){return s.yag>30;}],['Devri 1000–1200 arasında 10 saniye tut, motoru ısıt',sure(function(s){return dvr(s)>=980&&dvr(s)<=1230;},10)],['Gazı bırak, 5 saniye rölantide soğut',sure(function(s){return dvr(s)<900&&s.run;},5)],['Motoru sustur',function(s){return !s.run;}],['Aküyü kapat',function(s){return !s.aku;}]])],
+['Kalkış, duruş ve yerinde dönüş','El freni, L ile kalkış, yumuşak fren, N\'de dönüş',{},[['Frene bas, hız kolunu L\'ye al',function(s){return s.g=='L';}],['El frenini bırak',function(s){return !s.elf;}],['Gazla 10 km/sa hıza çık',function(s){return kmh(s)>=10;}],['Frenle, tankı tamamen durdur',function(s){return kmh(s)<.2;}],['Hız kolunu N\'ye al',function(s){return s.g=='N';}],['Gaz ve sağ yönle yerinde 90° sağa dön',don(1)],['Dur, sonra yerinde 90° sola dön',don(-1)],['Dur, P\'ye al ve el frenini çek',function(s){return s.g=='P'&&s.elf;}]]],
+['Hız kolu kullanımı: L ve H','Hızlı yolda kademe değiştirme ve kontrollü yavaşlama',{y:560,x:10},[['L ile kalk, 10 km/sa hıza çık',function(s){return s.g=='L'&&kmh(s)>=10;}],['Hız kolunu H\'ye al',function(s){return s.g=='H';}],['30 km/sa hıza çık',function(s){return kmh(s)>=30;}],['Hızı 3 saniye 27–33 arasında tut',sure(function(s){return kmh(s)>=27&&kmh(s)<=33;},3)],['14,5 km/sa altına yavaşla ve L\'ye in',function(s){return s.g=='L';}],['Dur, P\'ye al ve el frenini çek',function(s){return s.g=='P'&&s.elf;}]],110],
+['Hendek ve dik engel','2,4 m hendek ve 80 cm dik engeli hız sınırıyla geçme',{y:160,x:-3,h:.25,ist:[2,3]}],
+['Yan eğim ve su geçidi','Eğimde sabit yön, suda sabit hız',{y:322,x:6,h:-.35,ist:[4,5]}],
+['Geri manevra','Geri görüşüyle 25 metre düz geri gitme',{y:640,x:10},[['Frene bas, R\'ye al, el frenini bırak. Geri görüşüne geç',function(s){return s.g=='R'&&!s.elf;}],['Düz çizgide 25 m geri git, en çok 8 km/sa',function(s,g){if(g.y0==null){g.y0=s.y;g.x0=s.x;g.h0=s.h;}var d=g.y0-s.y;g.oran=d/25;if(Math.abs(s.x-g.x0)>1.6)U.hata('Geri giderken çizgiden 1,6 m\'den fazla saptın');if(kmh(s)>8.6)U.hata('Geri manevrada hız sınırı 8 km/sa');return d>=25;}],['Dur, P\'ye al ve el frenini çek',function(s){return s.g=='P'&&s.elf;}]]],
+['Gece sürüşü','Farla kalkış ve dar geçitten geçiş',{hava:'gece',y:-6,x:0,ist:[1,1],kilG:1,on:[['Farı yak',function(s){return s.far;}]]}],
+['Arıza ve acil durum','Üç arıza. Lambayı gör, doğru işlemi yap, süren ölçülür',{y:600,x:10,ariza:3}],
+['Sınav: tam parkur','Sürücü mahallinden, soğuk motorla, ipuçsuz ve habersiz bir arızayla',{soguk:1,sinav:1,kilG:1,ist:[0,7]}]];
+/* arızalar: [ad, belirti, doğru işlem, denetim] */
+var AR={yag:['Yağ basıncı düştü','Yağ lambası yandı, basınç düşüyor','Dur ve motoru sustur',function(s){return !s.run&&kmh(s)<.3;}],isi:['Motor hararet yaptı','Hararet lambası yandı, ısı yükseliyor','Dur ve motoru sustur',function(s){return !s.run&&kmh(s)<.3;}],palet:['Palet attı','Tank bir yana çekiyor','Yön zorlamadan dur ve el frenini çek',function(s){return kmh(s)<.3&&s.elf;}],fren:['Fren zayıfladı','Fren pedalı tankı yavaşlatmıyor','Gazı kes, el freniyle dur',function(s){return kmh(s)<.3&&s.elf;}]};
+function lst(){var a=U.kayit(ANA);return Array.isArray(a)?a:[];}
+function ad(){return $('b-ad').value.trim()||'Adsız';}
+function enIyi(n,d){var m=null;lst().forEach(function(r){if(r.n==n&&r.d==d&&(!m||r.p>m.p))m=r;});return m;}
+
+/* ---- ders akışı ---- */
+function basla(){var n=ad(),q=D[sd],o=q[2],s;try{localStorage.setItem('tankatis.ad',JSON.stringify(n));}catch(e){}
+U.hava(o.hava||U.sel.h);s=U.basla();G={n:n,d:sd,o:o,k:0,g:{},ar:[],t0:0,ad:q[3]?q[3].slice():[],t:0,sin:!!o.sinav,sert:0};
+if(!o.soguk){s.aku=true;s.run=true;s.rpm=.05;s.yag=42;s.isi=80;}if(o.y!=null){s.y=o.y;s.x=o.x||0;s.h=o.h||0;s.z=DUNYA.H(s.x,s.y);}
+if(o.on)G.ad=o.on.slice();if(o.ist){G.ist=o.ist;if(!G.ad.length)istBas(s);}
+if(o.kilG){U.mahal('sur');s.kilG=1;}else U.mahal('sur');if(o.ariza)G.sira=['yag','isi','palet','fren'].sort(function(){return Math.random()-.5;}).slice(0,o.ariza);if(o.sinav){G.sira=[['yag','isi','fren'][Math.floor(Math.random()*3)]];G.arY=600+Math.random()*70;}
+U.ui();yaz();}
+function istBas(s){s.i=G.ist[0];s.bi=G.ist[1];s.ist=true;U.gorev();}
+function yaz(){var s=U.st(),q;if(!G)return;if(G.af){$('g-a').textContent=G.sin?'Dikkat':'Arıza: '+AR[G.af][0];$('g-m').textContent=G.sin?'Göstergeleri kontrol et.':AR[G.af][1]+'. '+AR[G.af][2]+'.';return;}
+if(G.k<G.ad.length){q=G.ad[G.k];$('g-a').textContent=D[G.d][0]+' · '+(G.k+1)+'/'+G.ad.length;$('g-m').textContent=q[0];}
+else if(G.toparla){$('g-a').textContent='Arıza giderildi';$('g-m').textContent='Yeniden çalıştır, L ile yola devam et.';}
+else if(G.o.ariza){$('g-a').textContent=D[G.d][0]+' · '+(G.ar.length+1)+'/'+G.o.ariza;$('g-m').textContent='L ile 8 km/sa üstünde sür, göstergeleri izle.';}
+else if(s.ist){U.gorev();if(G.sin)$('g-m').textContent='Kuralı kendin uygula.';}}
+function ariza(k,eg){var s=U.st();if(!s||s.kil||Object.keys(s.ar).length)return false;s.ar[k]=k=='palet'?(Math.random()<.5?-1:1):1;s.at=s.t;if(!G)G={d:-1,g:{},ad:[],k:0,ar:[],o:{},serbest:1,n:ad()};G.af=k;G.zz=0;if(eg)U.msj('Eğitmen arıza verdi');yaz();return true;}
+function coz(ok){var s=U.st(),k=G.af,t=s.t-s.at;s.ar={};s.zor=0;G.af=null;G.ar.push([k,ok?+t.toFixed(1):null]);if(k=='isi')s.isi=Math.min(s.isi,98);if(k=='yag')s.yag=Math.max(s.yag,0);if(ok){SES.tone(880,1320,.18,.12);U.msj(AR[k][0]+': doğru işlem, '+t.toFixed(1).replace('.',',')+' sn','ok');}else U.hata(AR[k][0]+': doğru işlem yapılmadı');G.toparla=1;yaz();}
+function tick(dt){var s=U.st(),q,i;if(!s)return;
+if(G&&G.af){G.zz+=dt;if(AR[G.af][3](s))coz(true);else if(G.zz>15)coz(false);if(!G)return;}
+if(!G||G.serbest){if(G&&G.toparla&&!G.af&&s.run&&kmh(s)>4){G=null;U.gorev();}return;}
+G.t+=dt;
+/* sert sürüş denetimi */
+if(s.brk>.9&&kmh(s)>16&&!G.af){G.sf=(G.sf||0)+dt;if(G.sf>.35&&!G.sfy){G.sfy=1;U.hata('Yüksek hızda sert fren');}}else{G.sf=0;if(kmh(s)<2)G.sfy=0;}
+if(s.elf&&s.thr>.3&&(s.g=='L'||s.g=='H'||s.g=='R')&&s.run)U.hata('El freni çekiliyken gaz verdin');
+if(s.isi<60&&kmh(s)>4&&!G.sog&&G.o.sinav){G.sog=1;U.hata('Motor ısıtılmadan tank yürütüldü');}
+if(G.toparla&&!G.af&&s.run&&kmh(s)>4){G.toparla=0;G.bk=G.t;yaz();}
+if(G.k<G.ad.length){q=G.ad[G.k];if(q[1](s,G.g,dt)){G.k++;G.g={};SES.tone(880,1180,.14,.1);if(G.k>=G.ad.length){if(G.ist&&!s.ist&&!s.bitti)istBas(s);else if(!G.ist&&!G.o.ariza)return bit();}yaz();}$('g-i').style.width=Math.min(100,(G.k+Math.max(0,Math.min(1,G.g.oran||0)))/G.ad.length*100)+'%';return;}
+if(G.o.ariza){$('g-i').style.width=G.ar.length/G.o.ariza*100+'%';if(!G.af&&G.ar.length>=G.o.ariza)return bit();if(!G.af&&!G.toparla&&kmh(s)>8&&G.t-(G.bk||0)>5+(G.rn=G.rn||Math.random()*5)){G.rn=0;ariza(G.sira[G.ar.length]);}if(s.y>820&&!G.af){s.y-=220;s.z=DUNYA.H(s.x,s.y);s.iz.push(null);}}
+if(G.sin&&!G.ar.length&&!G.af&&s.y>G.arY)ariza(G.sira[0]);
+if(G.sin&&s.ist&&G.yi!=s.i){G.yi=s.i;yaz();}
+if(s.bitti)bit();}
+function hasar(){if(G){if(G.af)coz(false);if(!G.serbest)setTimeout(function(){if(G)bit(true);},1500);}}
+function bit(kesik){var s=U.st(),g=G,hd,p,ok,r,ta;if(!s||!g||g.bt)return;g.bt=1;
+hd=s.err.slice();p=100;hd.forEach(function(m){p-=/sınır|Suda durdun|vitesinde|Koniye|yapılmadı/.test(m)?18:8;});g.ar.forEach(function(a){if(a[1]!=null)p-=Math.max(0,Math.min(12,Math.round((a[1]-6)*1.5)));});if(kesik)p=Math.min(p,40);p=Math.max(0,Math.round(p));ok=p>=70&&!kesik;
+r={n:g.n,d:g.d,p:p,ok:ok,h:hd.slice(0,20),sn:Math.round(s.t),mx:Math.round(s.mx),a:g.ar,t:Date.now()};ta=lst();ta.push(r);U.kayit(ANA,ta.slice(-400));rapor(r,s);G=null;U.bitmis();}
+
+/* ---- rapor ---- */
+function rapor(r,s){var b=$('r-k'),x,t,c,o;b.innerHTML='';b.appendChild(el('h2',null,'Değerlendirme raporu'));b.appendChild(el('p',null,r.n+' · '+D[r.d][0]+' · '+new Date(r.t).toLocaleString('tr-TR',{dateStyle:'medium',timeStyle:'short'})));
+x=el('div','pu');x.appendChild(el('b',null,r.p));x.appendChild(el('span',null,'/ 100'));x.appendChild(el('i',r.ok?'':'n',r.ok?'Başarılı':'Tekrar etmeli'));x.appendChild(el('span',null,'Süre '+Math.floor(r.sn/60)+' dk '+r.sn%60+' sn · en yüksek hız '+r.mx+' km/sa'));b.appendChild(x);
+b.appendChild(el('h3',null,'Hız ve hata çizgisi'));c=el('canvas');c.height=10;b.appendChild(c);b.appendChild(el('h3',null,'İzlenen yol'));o=el('canvas');b.appendChild(o);
+if(r.a.length){b.appendChild(el('h3',null,'Arıza tepkisi'));t=el('table');r.a.forEach(function(a){x=el('tr');x.appendChild(el('td',null,AR[a[0]][0]));x.appendChild(el('td',null,AR[a[0]][2]));x.appendChild(el('td',null,a[1]==null?'Yapılmadı':String(a[1]).replace('.',',')+' sn'));t.appendChild(x);});b.appendChild(t);}
+b.appendChild(el('h3',null,r.h.length?'Çalışması gerekenler':'Hata yok'));if(s.ep){t=el('table');s.ep.slice(0,20).forEach(function(e,i){x=el('tr');x.appendChild(el('td',null,i+1));x.appendChild(el('td',null,Math.floor(e[0]/60)+':'+('0'+Math.floor(e[0]%60)).slice(-2)));x.appendChild(el('td',null,e[3]));t.appendChild(x);});b.appendChild(t);}else b.appendChild(el('p',null,'Bütün adımlar kurallara uygun yapıldı.'));
+x=el('div','alt');[['Tekrarla',basla,'go'],['Sıradaki ders',function(){sd=Math.min(D.length-1,r.d+1);basla();}],['Yazdır / PDF',function(){window.print();}],['Dersler',U.secim]].forEach(function(q){if(q[0]=='Sıradaki ders'&&r.d>=D.length-1)return;var z=el('button',q[2],q[0]);z.type='button';z.onclick=function(){if(q[0].indexOf('Yazdır')<0)$('rap').hidden=true;q[1]();};x.appendChild(z);});b.appendChild(x);$('rap').hidden=false;$('rap').scrollTop=0;hizCiz(c,s);yolCiz(o,s);}
+function tuval(c,h){var w=c.clientWidth||600,p=2,g;c.style.height=h+'px';c.width=w*p;c.height=h*p;g=c.getContext('2d');g.scale(p,p);g.font='12px "Hisar Inter",sans-serif';return [g,w,h];}
+function hizCiz(c,s){var q=tuval(c,170),g=q[0],w=q[1],h=q[2],a=s.iz.filter(Boolean),T=Math.max(10,s.t),M=Math.max(15,Math.ceil(s.mx/10)*10),X=function(t){return 34+t/T*(w-46);},Y=function(v){return h-24-v/M*(h-40);},i;g.fillStyle='#8fa2b0';g.strokeStyle='rgba(150,175,195,.22)';for(i=0;i<=M;i+=M>30?10:5){g.beginPath();g.moveTo(34,Y(i));g.lineTo(w-10,Y(i));g.stroke();g.textAlign='right';g.fillText(i,28,Y(i)+4);}g.textAlign='left';g.fillText('km/sa',36,12);g.textAlign='right';g.fillText(Math.floor(T/60)+' dk '+Math.floor(T%60)+' sn',w-10,h-6);
+g.strokeStyle='#5fd0c8';g.lineWidth=2;g.beginPath();a.forEach(function(p,j){g[j?'lineTo':'moveTo'](X(p[0]),Y(p[3]));});g.stroke();(s.ep||[]).forEach(function(e,j){var x=X(e[0]);g.strokeStyle='#ff6b57';g.lineWidth=1;g.beginPath();g.moveTo(x,16);g.lineTo(x,h-24);g.stroke();g.fillStyle='#ff6b57';g.beginPath();g.arc(x,16,8,0,6.3);g.fill();g.fillStyle='#fff';g.textAlign='center';g.fillText(j+1,x,20);});}
+function yolCiz(c,s){var a=s.iz,q=tuval(c,150),g=q[0],w=q[1],h=q[2],y0=1e9,y1=-1e9,x0=1e9,x1=-1e9;a.forEach(function(p){if(!p)return;y0=Math.min(y0,p[2]);y1=Math.max(y1,p[2]);x0=Math.min(x0,p[1]);x1=Math.max(x1,p[1]);});y0-=12;y1+=12;var k=Math.min((w-20)/(y1-y0),(h-20)/Math.max(24,x1-x0+14)),mx=(x0+x1)/2,X=function(y){return w/2+(y-(y0+y1)/2)*k;},Y=function(x){return h/2+(x-mx)*k;};
+g.lineCap='round';g.strokeStyle='#3a4a55';g.lineWidth=Math.max(3,8*k);g.beginPath();DUNYA.road.forEach(function(p,i){g[i?'lineTo':'moveTo'](X(p[1]),Y(p[0]));});g.stroke();g.strokeStyle='#d4b06a';g.lineWidth=2;g.beginPath();var n=1;a.forEach(function(p){if(!p){n=1;return;}g[n?'moveTo':'lineTo'](X(p[2]),Y(p[1]));n=0;});g.stroke();(s.ep||[]).forEach(function(e,j){g.fillStyle='#ff6b57';g.beginPath();g.arc(X(e[2]),Y(e[1]),8,0,6.3);g.fill();g.fillStyle='#fff';g.textAlign='center';g.fillText(j+1,X(e[2]),Y(e[1])+4);});}
+
+/* ---- karne ---- */
+function karne(){var b=$('k-k'),a=lst(),ns=[],h={},x,t,tr,sc;b.innerHTML='';b.appendChild(el('h2',null,'Personel karnesi'));b.appendChild(el('p',null,'Kayıtlar yalnız bu cihazda durur. Geçme notu 70.'));a.forEach(function(r){if(ns.indexOf(r.n)<0)ns.push(r.n);r.h.forEach(function(m){m=m.replace(/\d+(,\d+)?/g,'').replace(/\s+/g,' ');h[m]=(h[m]||0)+1;});});
+if(!ns.length)b.appendChild(el('p',null,'Henüz tamamlanan ders yok.'));else{sc=el('div','sc');t=el('table');tr=el('tr');tr.appendChild(el('th',null,'Personel'));D.forEach(function(d,i){x=el('th',null,i==D.length-1?'Sınav':'Ders '+(i+1));x.title=d[0];tr.appendChild(x);});tr.appendChild(el('th',null,'Deneme'));t.appendChild(tr);
+ns.sort(function(p,q){return p.localeCompare(q,'tr');}).forEach(function(n){tr=el('tr');tr.appendChild(el('td',null,n));D.forEach(function(d,i){var m=enIyi(n,i);x=el('td',null,m?m.p:'–');if(m)x.style.color=m.ok?'#58d38c':'#ff6b57';tr.appendChild(x);});tr.appendChild(el('td',null,a.filter(function(r){return r.n==n;}).length));t.appendChild(tr);});sc.appendChild(t);b.appendChild(sc);
+b.appendChild(el('h3',null,'En sık yapılan hatalar'));t=el('table');Object.keys(h).sort(function(p,q){return h[q]-h[p];}).slice(0,8).forEach(function(m){tr=el('tr');tr.appendChild(el('td',null,m));tr.appendChild(el('td',null,h[m]+' kez'));t.appendChild(tr);});b.appendChild(t);}
+x=el('div','alt');[['Kapat',function(){$('kar').hidden=true;},'go'],['Excel dosyası (CSV)',csv],['Yazdır / PDF',function(){window.print();}],['Kayıtları sil',function(e){var k=e.target;if(k.dataset.e){U.kayit(ANA,[]);karne();ekran();}else{k.dataset.e=1;k.textContent='Emin misin? Bir daha bas';}}]].forEach(function(q){if(!ns.length&&q[2]!='go')return;var z=el('button',q[2],q[0]);z.type='button';z.onclick=q[1];x.appendChild(z);});b.appendChild(x);$('kar').hidden=false;}
+function csv(){var hu=function(v){v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';},o=['Personel;Ders;Puan;Sonuç;Süre (sn);Azami hız;Tarih;Hatalar'],b,f,u,l;lst().forEach(function(r){o.push([r.n,D[r.d]?D[r.d][0]:'',r.p,r.ok?'Başarılı':'Tekrar',r.sn,r.mx,new Date(r.t).toLocaleString('tr-TR'),r.h.join(' | ')].map(hu).join(';'));});b=new Blob(['\ufeff'+o.join('\r\n')],{type:'text/csv'});try{f=new File([b],'hisar-teat-karne.csv',{type:'text/csv'});}catch(e){}if(mob&&f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(){});return;}u=URL.createObjectURL(b);l=el('a');l.href=u;l.download='hisar-teat-karne.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u);},20000);}
+
+/* ---- seçim ekranı ---- */
+function ekran(){var b=$('b-d'),d=U.sel.t=='ders',n=ad();b.hidden=!d;$('b-al').hidden=!d;$('b-h').hidden=d&&!!D[sd][2].hava;$('b-go').textContent=d?'Dersi başlat':'Sürüşü başlat';b.innerHTML='';if(!d)return;D.forEach(function(q,i){var x=el('button'),m=enIyi(n,i),k=el('span');x.type='button';x.setAttribute('aria-pressed',i==sd);x.appendChild(el('em',null,i+1));k.appendChild(el('b',null,q[0]));k.appendChild(el('small',null,q[1]));x.appendChild(k);x.appendChild(el('em',m?(m.ok?'o':'n'):'',m?m.p:'–'));x.onclick=function(){sd=i;var t=b.scrollTop;ekran();b.scrollTop=t;};b.appendChild(x);});}
+var n0=U.kayit('tankatis.ad');if(typeof n0=='string')$('b-ad').value=n0;$('b-ad').oninput=ekran;$('b-ad').onkeydown=function(e){e.stopPropagation();};
+$('b-kr').onclick=karne;$('b-tu').onclick=function(){$('tus').hidden=false;};document.querySelector('[data-kapat]').onclick=function(){$('tus').hidden=true;};
+function kal(k){U.kalSet(k);U.kayit('tankatis.kalite',k);$('b-ka').textContent='Görüntü: '+(k=='yuksek'?'en yüksek':'otomatik');}$('b-ka').onclick=function(){kal(U.kal()=='yuksek'?'oto':'yuksek');};kal(U.kayit('tankatis.kalite')=='yuksek'?'yuksek':'oto');
+[['Gaz','W ya da ↑','Sağ tetik'],['Fren','S, ↓ ya da Boşluk','Sol tetik'],['Yön','A ve D ya da ← →','Sol çubuk'],['Hız kolu','P N L H R','LB / RB'],['Akü','B','Başlat'],['Marş, sustur','M','Başlat'],['El freni','E','B'],['Far','F','–'],['Görüş','1 sürücü, 2 komutan, 3 dış, 4 geri','Y'],['Kuleyi izlet','T','A'],['Sis paneli','X','X'],['Fareyle sürüş','C: fare yön, sol tuş gaz, sağ tuş fren','–']].forEach(function(q){var r=el('tr');q.forEach(function(v){r.appendChild(el('td',null,v));});$('t-b').appendChild(r);});
+/* oyun kolu ve direksiyon seti: takılınca tanınır; yön, gaz ve fren tek tek öğretilir */
+var kd='',ks=null;function kolYaz(){var p=U.kolBul(),t=p?'Bağlı: '+p.id.replace(/\(.*$/,'').trim().slice(0,38):'Oyun kolu ya da direksiyon takılı değil. Takıp bir düğmesine bas.';if(t!=kd){kd=t;$('b-kd').textContent=t;$('b-kd').className=p?'v':'';$('kl-d').textContent=t;}}
+var KS=[['Yön','Direksiyonu ya da çubuğu tam SAĞA çevir ve tut'],['Gaz','Gaz pedalına ya da tetiğe tam bas ve tut'],['Fren','Fren pedalına ya da tetiğe tam bas ve tut']];
+function kolBas(){var p=U.kolBul();if(!p){$('kl-m').textContent='Önce kolu tak ve bir düğmesine bas.';return;}ks={i:0,r:p.axes.slice(),o:{ozel:1},b:1};$('kl-m').textContent=KS[0][0]+': '+KS[0][1];}
+function kolTik(){kolYaz();if(!ks||$('kol3').hidden)return;var p=U.kolBul(),j,m=0,ix=-1,bt=-1;if(!p)return;p.axes.forEach(function(v,i){var d=Math.abs(v-ks.r[i]);if(d>m){m=d;ix=i;}});for(j=0;j<p.buttons.length;j++)if(p.buttons[j].value>.8)bt=j;if(ks.b){if(m<.25&&bt<0)ks.b=0;return;}
+if(ks.i==0){if(m<.6)return;ks.o.y={a:ix,s:p.axes[ix]>ks.r[ix]?1:-1};}else{var h=ks.i==1?'g':'f';if(bt>=0)ks.o[h]={b:bt};else if(m>.8&&ix!=ks.o.y.a)ks.o[h]={a:ix,r:ks.r[ix],u:p.axes[ix]};else return;}SES.tone(880,1180,.14,.1);ks.i++;ks.b=1;if(ks.i>2){U.ayar(ks.o);ks=null;$('kl-m').textContent='Ayar kaydedildi. Artık bu kolla sürebilirsin.';}else $('kl-m').textContent='Bırak. Sonra '+KS[ks.i][0]+': '+KS[ks.i][1];}
+setInterval(kolTik,60);$('b-ko').onclick=function(){$('kol3').hidden=false;$('kl-m').textContent='Xbox ve PlayStation kolu ayarsız çalışır. Direksiyon seti için ayarı başlat.';};$('kl-b').onclick=kolBas;$('kl-v').onclick=function(){U.ayar(null);ks=null;$('kl-m').textContent='Varsayılana dönüldü.';};$('kl-k').onclick=function(){$('kol3').hidden=true;ks=null;};
+$('b-te').onclick=function(){var d=document;try{if(d.fullscreenElement)d.exitFullscreen();else d.documentElement.requestFullscreen().catch(function(){});}catch(e){}};
+/* seçim ekranında kolla gezinme */
+var pp=[];setInterval(function(){if($('bas').hidden||!$('kol3').hidden)return;var p=U.kolBul();if(!p)return;var b=p.buttons.map(function(x){return x.pressed;});if(U.sel.t=='ders'&&(b[12]&&!pp[12]||b[13]&&!pp[13])){sd=(sd+(b[13]?1:D.length-1))%D.length;ekran();$('b-d').children[sd].scrollIntoView({block:'nearest'});}if(b[0]&&!pp[0]&&$('kar').hidden&&$('rap').hidden&&$('tus').hidden)$('b-go').click();pp=b;},50);
+/* eğitmen paneli */
+Object.keys(AR).forEach(function(k){var b=el('button',null,AR[k][0]);b.type='button';b.onclick=function(){if(!ariza(k,1))U.msj('Önce süren arıza giderilsin','bad');};$('e-ar').appendChild(b);});Object.keys(U.HAVA).forEach(function(k){var b=el('button',null,U.HAVA[k][0]);b.type='button';b.onclick=function(){U.hava(k);};$('e-hv').appendChild(b);});
+$('egb').onclick=function(){var p=$('egp');p.hidden=!p.hidden;this.setAttribute('aria-pressed',!p.hidden);};$('e-ht').onclick=function(){U.hata('Eğitmen notu: hatalı uygulama');};var dr=false;function durdur(v){dr=v;U.dur(v);$('e-dr').textContent=v?'Devam et':'Duraklat';$('e-dr').setAttribute('aria-pressed',v);}$('e-dr').onclick=function(){durdur(!dr);};
+window.EGT={tick:tick,ders:function(){return !!(G&&!G.serbest);},basla:function(){durdur(false);basla();},cik:function(){G=null;durdur(false);$('egp').hidden=true;$('egb').setAttribute('aria-pressed',false);},ekran:ekran,hasar:hasar,_:function(){return G;},sec:function(i){sd=i;},D:D,karne:karne};
+})();

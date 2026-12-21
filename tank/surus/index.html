@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Hisar TEAT · Sürüş simülasyonu</title>
+<title>Hisar TEAT · Sürücü eğitim simülatörü</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#07111b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
-<link rel="stylesheet" href="yazi.css">
+<link rel="stylesheet" href="yazi.css?v=34">
 <style>
 :root{--bg:#07111b;--pn:rgba(8,18,28,.78);--ln:rgba(140,165,185,.28);--ink:#eef2f5;--mu:#9fb0be;--au:#d4b06a;--tq:#5fd0c8;--ok:#58d38c;--bad:#ff6b57;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -64,7 +64,7 @@ button[aria-pressed=true]{border-color:var(--au);color:var(--au);background:rgba
 /* giriş ve sonuç */
 .ort{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:calc(14px + var(--sat)) calc(14px + var(--sar)) calc(16px + var(--sab)) calc(14px + var(--sal));background:linear-gradient(180deg,rgba(7,17,27,.45),rgba(7,17,27,0) 28%,rgba(7,17,27,.2) 45%,rgba(7,17,27,.93) 78%);overflow-y:auto;touch-action:pan-y}
 .ort>div{width:100%;max-width:560px}
-.ort h1{font:400 clamp(34px,9.5vw,54px)/1.02 "HT Anton",Impact,sans-serif;margin:0 0 6px;text-transform:uppercase}
+.ort h1{font:400 clamp(34px,9.5vw,54px)/1.02 "HT Anton",Impact,sans-serif;margin:0 0 14px;text-transform:uppercase}#b-x{margin:8px 0 0}.ort a{display:grid;place-items:center;min-height:44px;color:var(--mu);text-decoration:none}
 .ort p{margin:0 0 14px;color:#cdd7df}
 .sec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}.sec.iki{grid-template-columns:repeat(2,minmax(0,1fr))}
 .go{width:100%;min-height:54px;background:var(--au);color:#15202a;border:0;font-weight:750;font-size:17px}
@@ -72,29 +72,43 @@ button[aria-pressed=true]{border-color:var(--au);color:var(--au);background:rgba
 #yuk{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;justify-items:center;gap:14px;z-index:9;text-align:center}
 #yuk em{width:210px;height:4px;border-radius:3px;background:#1a2b39;overflow:hidden}#yuk em i{display:block;height:100%;width:8%;background:var(--au);transition:width .25s}
 #son ol{margin:0 0 12px;padding-left:20px;max-height:26vh;overflow:auto;color:#ffd0c8}#son .st{font-size:30px;color:var(--au);letter-spacing:4px}
+#lam{display:flex;gap:4px}#lam i{font:600 11px/1 "Hisar Inter",sans-serif;padding:5px 6px;border-radius:6px;background:rgba(10,16,22,.8);border:1px solid var(--ln);color:#6f818e}#lam i.k{background:#a5200f;color:#fff;border-color:#ff8a78}#lam i.s{background:#8a6410;color:#fff;border-color:#f1c65c}
+#egp{position:fixed;left:calc(10px + var(--sal));top:calc(148px + var(--sat));width:252px;max-height:calc(100% - 420px);min-height:250px;overflow:auto;background:rgba(8,18,28,.94);border:1px solid var(--au);border-radius:14px;padding:12px;z-index:4}#egp h3,#egp h4{margin:0;font-size:14px}#egp h4{margin-top:10px;color:var(--mu);font-size:13px}#egp p{margin:2px 0 8px;font-size:13px;color:var(--mu)}#egp .g{display:grid;grid-template-columns:1fr 1fr;gap:6px}#egp button{font-size:13px;padding:0 6px}
+.ad{display:block;font-size:13px;color:var(--mu);margin:0 0 10px}.ad input,.kg input{display:block;width:100%;margin-top:4px;min-height:44px;border-radius:10px;border:1px solid var(--ln);background:rgba(6,14,22,.85);color:var(--ink);font:500 16px "Hisar Inter",sans-serif;padding:0 12px;user-select:text;-webkit-user-select:text}
+#b-d{display:grid;gap:6px;max-height:34vh;overflow:auto;margin:0 0 10px;touch-action:pan-y}#b-d button{text-align:left;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 12px}#b-d b{display:block}#b-d small{display:block;color:var(--mu);font-size:12.5px;line-height:1.3}#b-d em{font-style:normal;font-weight:700;color:var(--mu)}#b-d em.o{color:var(--ok)}#b-d em.n{color:var(--bad)}
+.lev{position:fixed;inset:0;z-index:6;background:rgba(5,12,19,.86);overflow:auto;padding:calc(14px + var(--sat)) 12px calc(14px + var(--sab));touch-action:pan-y}.kg{max-width:860px;margin:0 auto;background:#0c1b28;border:1px solid var(--ln);border-radius:18px;padding:18px}.kg h2{font:400 32px/1.05 "HT Anton",Impact,sans-serif;margin:0 0 4px}.kg h3{font-size:15px;margin:18px 0 6px;color:var(--au)}.kg p{margin:0 0 8px;color:#cdd7df}.kg table{width:100%;border-collapse:collapse;font-size:14px}.kg th,.kg td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--ln);vertical-align:top}.kg th{color:var(--mu);font-weight:600;font-size:13px}.kg canvas{width:100%;display:block;border-radius:10px;background:#07131d}.kg .pu{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}.kg .pu b{font:400 64px/1 "HT Anton",Impact,sans-serif}.kg .pu i{font-style:normal;font-weight:750;padding:5px 12px;border-radius:8px;background:#144a2f;color:#b9f2d0}.kg .pu i.n{background:#5a1a12;color:#ffd0c8}.kg .alt{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.kg .alt button{flex:1 1 150px;margin:0}.kg .sc{overflow-x:auto}
+@media (min-width:900px) and (hover:hover) and (pointer:fine){#alt{grid-template-columns:200px minmax(0,1fr) 170px}#kol{height:92px}#ped>div{height:92px}#gos{width:560px;height:150px}#ort{gap:8px}#msj{bottom:290px;font-size:17px}#gor{max-width:620px}#gor b{font-size:18px}#gor span{font-size:15px}#egp{max-height:none;min-height:0;width:280px}.ort{background:linear-gradient(90deg,rgba(7,17,27,.95),rgba(7,17,27,.72) 38%,rgba(7,17,27,0) 66%);align-items:center;justify-content:flex-start;padding-left:4vw}.ort>div{max-width:540px;margin:auto 0}#b-d{max-height:33vh}.ort h1{font-size:clamp(30px,5vh,46px)}}
+#fsb{display:none}#b-kd{font-size:13px;color:var(--mu);margin:8px 0 0}#b-kd.v{color:var(--ok)}
+@media (min-width:900px) and (hover:hover) and (pointer:fine){#fsb{display:block}body.kok #per,body.kok #alt,body.kok #yan{display:none}body.kok #msj{bottom:48%}body.kok #sisp{top:100px;right:16px}}
+@media print{html,body{overflow:visible;height:auto;background:#fff}body>*{display:none!important}body>.lev:not([hidden]){display:block!important;position:static;background:#fff;padding:0;color:#111}.kg{background:#fff;border:0;color:#111;max-width:none}.kg p,.kg th,.kg h3{color:#222}.kg .alt{display:none}.kg canvas{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media (orientation:landscape) and (max-height:520px){#yer{left:calc(64px + var(--sal));top:calc(8px + var(--sat));flex-direction:column;gap:4px}#yer button{min-height:40px}#gor{max-width:360px}#msj{bottom:calc(142px + var(--sab))}
 #yan{top:calc(58px + var(--sat));display:grid;grid-template-columns:78px 78px}#yan button{width:auto;min-height:44px}#sisp{top:calc(58px + var(--sat));right:calc(178px + var(--sar));width:232px;gap:6px;padding:8px}#sisp h3{font-size:13px}#sisp button{min-height:40px}.tup i{width:14px;height:14px}.tup div{grid-template-columns:repeat(3,14px)}
-#kol,#ped>div{height:112px}#gos{width:176px;height:84px}.ort h1{font-size:34px}.ort{background:linear-gradient(90deg,rgba(7,17,27,.92),rgba(7,17,27,.55) 45%,rgba(7,17,27,0) 75%);justify-content:flex-start}.ort>div{max-width:400px}}
-@media (max-width:430px) and (orientation:portrait){#msj{bottom:calc(228px + var(--sab))}#alt{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#ort{grid-column:1/-1;grid-row:1;flex-direction:row;justify-content:space-between;width:100%}#gos{width:172px;height:78px}#vit button{width:34px}#vit{gap:3px}#kol,#ped{max-width:none}}
+#kol,#ped>div{height:112px}#gos{width:176px;height:78px}#ort{gap:4px}#lam i{padding:3px 5px}#egp{top:calc(58px + var(--sat));left:calc(152px + var(--sal));max-height:200px;min-height:0;z-index:5}#b-d{max-height:none}.ort h1{font-size:34px}.ort{background:linear-gradient(90deg,rgba(7,17,27,.92),rgba(7,17,27,.55) 45%,rgba(7,17,27,0) 75%);justify-content:flex-start}.ort>div{max-width:400px}}
+@media (max-width:430px) and (orientation:portrait){#msj{bottom:calc(258px + var(--sab))}#alt{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#ort{grid-column:1/-1;grid-row:1;flex-direction:row;flex-wrap:wrap;justify-content:space-between;width:100%}#lam{width:100%;justify-content:space-between}#yer button{padding:0 9px}#gos{width:172px;height:78px}#vit button{width:34px}#vit{gap:3px}#kol,#ped{max-width:none}}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Üç boyutlu sürüş alanı ve M60A3 tankı"></canvas>
 <div id="per" aria-hidden="true"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d a"></i><i class="d z"></i></div>
 <div id="oyun" hidden>
-<div id="ust"><button class="x" id="cik" type="button" aria-label="Çık">‹</button><div id="gor" role="status"><b id="g-a"></b><span id="g-m"></span><em><i id="g-i"></i></em></div><button class="x" id="ses" type="button" aria-label="Ses" aria-pressed="true">♪</button></div>
-<div id="yer" role="group" aria-label="Görüş"><button type="button" data-k="sur">Sürücü</button><button type="button" data-k="kom">Komutan</button><button type="button" data-k="dis">Dış</button></div>
+<div id="ust"><button class="x" id="cik" type="button" aria-label="Çık">‹</button><div id="gor" role="status"><b id="g-a"></b><span id="g-m"></span><em><i id="g-i"></i></em></div><button class="x" id="egb" type="button" aria-label="Eğitmen paneli" title="Eğitmen paneli" aria-pressed="false">E</button><button class="x" id="ses" type="button" aria-label="Ses" aria-pressed="true">♪</button></div>
+<div id="yer" role="group" aria-label="Görüş"><button type="button" data-k="sur">Sürücü</button><button type="button" data-k="kom">Komutan</button><button type="button" data-k="dis">Dış</button><button type="button" data-k="arka">Geri</button><button type="button" id="fsb" aria-pressed="false">Fareyle sür</button></div>
 <div id="msj" role="status"></div>
 <div id="yan"><button id="aku" type="button" aria-pressed="false">Akü</button><button id="mars" type="button">Marş</button><button id="elf" type="button" aria-pressed="true">El freni</button><button id="far" type="button" aria-pressed="false">Far</button><button id="kul" type="button" aria-pressed="false">Kule izle</button><button id="sis" type="button" aria-pressed="false">Sis</button></div>
 <div id="sisp" hidden><h3>Sis havanları <span id="s-n">12 / 12</span></h3><div class="tup"><div id="s-l"></div><div id="s-r"></div></div><button id="s-em" type="button" aria-pressed="false">Emniyet kapalı tutuyor</button><div class="r"><button type="button" data-s="l">Sol</button><button type="button" data-s="r">Sağ</button><button type="button" data-s="h">Hepsi</button></div><button type="button" id="s-dol">Yeniden doldur</button></div>
+<div id="egp" hidden><h3>Eğitmen paneli</h3><p>Arıza ver, sürücünün tepkisini ölç.</p><div class="g" id="e-ar"></div><h4>Hava</h4><div class="g" id="e-hv"></div><h4>Not</h4><div class="g"><button type="button" id="e-ht">Hata yaz</button><button type="button" id="e-dr">Duraklat</button></div></div>
 <div id="alt"><div id="kol" role="slider" aria-label="Yön kolu" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><svg viewBox="0 0 230 118" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="km" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d676c"/><stop offset=".5" stop-color="#2c3337"/><stop offset="1" stop-color="#12171a"/></linearGradient></defs><path d="M22 96a130 130 0 0 1 186 0" fill="none" stroke="#33434f" stroke-width="3"/><g id="kg"><rect x="108" y="54" width="14" height="60" rx="4" fill="url(#km)"/><rect x="36" y="42" width="158" height="16" rx="8" fill="url(#km)"/><rect x="26" y="34" width="46" height="32" rx="12" fill="#14181a" stroke="#4b565c"/><rect x="158" y="34" width="46" height="32" rx="12" fill="#14181a" stroke="#4b565c"/></g><text x="115" y="20" text-anchor="middle" fill="#9fb0be" font-size="12">◂ yön ▸</text></svg></div>
-<div id="ort"><canvas id="gos"></canvas><div id="vit" role="group" aria-label="Hız kolu"></div></div>
+<div id="ort"><div id="lam" aria-label="Uyarı lambaları"><i id="l-yag">Yağ</i><i id="l-isi">Hararet</i><i id="l-sar">Şarj</i><i id="l-fren">Fren</i><i id="l-pal">Palet</i></div><canvas id="gos"></canvas><div id="vit" role="group" aria-label="Hız kolu"></div></div>
 <div id="ped"><div id="fr" role="slider" aria-label="Fren"><i></i><b>Fren</b></div><div id="gz" role="slider" aria-label="Gaz"><i></i><b>Gaz</b></div></div></div>
 </div>
-<div class="ort" id="bas" hidden><div><h1>Sürüş simülasyonu</h1><p>M60A3'ü sürücü mahallinden, komutan kulesinden ya da dışarıdan sür. Her tekerlek arazide ayrı çalışır.</p>
-<div class="sec iki" id="b-t"></div><div class="sec" id="b-h"></div><button class="go" id="b-go" type="button">Tanka bin</button><a href="../index.html">Hisar TEAT menüsü</a></div></div>
+<div class="ort" id="bas" hidden><div><h1>Sürücü eğitim simülatörü</h1><p>M60A3 sürücü mahalli. Klavye, fare, oyun kolu ya da direksiyon setiyle sürülür.</p>
+<label class="ad" id="b-al">Personelin adı<input id="b-ad" maxlength="24" autocomplete="off" placeholder="Ad soyad ya da rumuz"></label><div class="sec" id="b-t"></div><div id="b-d"></div><div class="sec" id="b-h"></div><button class="go" id="b-go" type="button">Tanka bin</button><div id="b-kd"></div><div class="sec" id="b-x"><button type="button" id="b-ko">Kol ayarı</button><button type="button" id="b-te">Tam ekran</button><button type="button" id="b-kr">Karne</button><button type="button" id="b-tu">Kumandalar</button><button type="button" id="b-ka">Görüntü: otomatik</button></div><a href="../index.html">Hisar TEAT menüsü</a></div></div>
 <div class="ort" id="son" hidden><div><h1 id="o-b"></h1><div class="st" id="o-y"></div><p id="o-s"></p><ol id="o-l"></ol><button class="go" id="o-t" type="button">Yeniden sür</button><button id="o-m" type="button">Seçim ekranı</button></div></div>
+<div class="lev" id="rap" hidden><div class="kg" id="r-k"></div></div>
+<div class="lev" id="kar" hidden><div class="kg" id="k-k"></div></div>
+<div class="lev" id="kol3" hidden><div class="kg"><h2>Kol ve direksiyon ayarı</h2><p id="kl-d"></p><p id="kl-m" role="status" style="font-size:19px;color:#d4b06a;min-height:56px"></p><div class="alt"><button type="button" class="go" id="kl-b">Ayarı başlat</button><button type="button" id="kl-v">Varsayılan</button><button type="button" id="kl-k">Kapat</button></div></div></div>
+<div class="lev" id="tus" hidden><div class="kg"><h2>Kumandalar</h2><table><thead><tr><th>İşlem</th><th>Klavye</th><th>Oyun kolu</th></tr></thead><tbody id="t-b"></tbody></table><p>Fareyle sürükleyince etrafa bakılır, dış görüşte tekerlek uzaklığı değiştirir.</p><div class="alt"><button type="button" class="go" data-kapat>Tamam</button></div></div></div>
 <div id="yuk"><b id="y-t">Arazi ve tank hazırlanıyor</b><em><i id="y-i"></i></em></div>
-<script src="three.min.js"></script><script src="model.js"></script><script src="dunya.js"></script><script src="ses.js"></script><script src="surus.js"></script>
+<script src="three.min.js?v=34"></script><script src="model.js?v=34"></script><script src="dunya.js?v=34"></script><script src="ses.js?v=34"></script><script src="kokpit.js?v=34"></script><script src="surus.js?v=34"></script>
 </body>
 </html>

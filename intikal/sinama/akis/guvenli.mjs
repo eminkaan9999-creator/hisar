@@ -63,6 +63,15 @@ if (!fs.existsSync(path.join(TR_KLASOR, 'ozet.json'))) {
 }
 const OZET = JSON.parse(fs.readFileSync(path.join(TR_KLASOR, 'ozet.json'), 'utf8'));
 const KUCUK = (OZET.karo || 0) <= 2000;
+/* güzergâhın ilk noktasının 12. kademe bölmesi (sw.js trGetir: 16×16 parçalık bölge): eski sürümden kalan bu bölme silinmemeli */
+const TR_GEREKLI = (() => {
+  const [la, lo] = ORNEK_NOKTALAR[0].slice(4, 6),
+    z = 12,
+    r = (la * Math.PI) / 180,
+    x = Math.floor(((lo + 180) / 360) * 2 ** z),
+    y = Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z);
+  return 'hisar-tr-12-' + (x >> 4) + '-' + (y >> 4);
+})();
 
 /* Sayfa açılmadan önce: CSP ihlalleri ve dışarıya denenen istekler kaydedilir. Bekçinin fetch'i, kurulduğu anda sarılır
    (bekçi izin vermediğini ağa hiç göndermez; burada yine de "denendi" diye sayılır). */
@@ -137,13 +146,18 @@ async function ac({ sw = false, depo = {}, kur = kurulum, hesap } = {}) {
     if (/\/harita-tr\/|\/harita\/\w+_g\.json/.test(u)) T.trIstek.push(u.replace(/^.*\/intikal\//, ''));
   });
   await T.context.addInitScript(izleyici);
-  /* eski (yabancı) harita önbelleği tohumu: uygulama açılmadan konur, böylece otomatik indirmenin başındaki tek seferlik temizlikle yarışmaz */
-  await T.context.addInitScript(() => {
+  /* eski (yabancı) harita önbelleği tohumu: uygulama açılmadan konur, böylece otomatik indirmenin başındaki tek seferlik temizlikle yarışmaz.
+     v242: eski sürümün indirdiği fazla ayrıntı tohumu da (12. kademe: biri güzergâhın ilk noktasında, biri uzakta; haritaFazlaSil) */
+  await T.context.addInitScript(gerekli => {
     try {
       if (!localStorage.getItem('it_eskiSil224') && window.caches)
         caches.open('hisar-k2-sinama').then(c => c.put('https://ornek.invalid/1/2/3.png', new Response('x')));
+      if (!localStorage.getItem('it_trSil242') && window.caches) {
+        caches.open(gerekli).then(c => c.put('https://ornek.invalid/tr/gerekli', new Response('x')));
+        caches.open('hisar-tr-12-0-0').then(c => c.put('https://ornek.invalid/tr/fazla', new Response('x')));
+      }
     } catch (_) {}
-  });
+  }, TR_GEREKLI);
   await T.git('');
   return T;
 }
@@ -194,6 +208,22 @@ const gorunur = (T, sec) =>
     sec
   );
 const onbellekler = T => sayfa(T, async () => (await caches.keys()).sort());
+/* Türkiye paketinden istenen 11–13. kademe parçalarından güzergâh koridorunda olmayanlar (v242: Türkiye geneli yalnız 10'a kadar iner;
+   yakını yalnız güzergâhta, bulunduğum yerde ve haritada bakılan yerde). Koridor geniş tutulur: güzergâh noktalarının arası ±0,25° */
+const B_TR_FAZLA = istekler => {
+  const ll = ORNEK_NOKTALAR.map(n => n.slice(4, 6)),
+    enlem = [Math.min(...ll.map(a => a[0])) - 0.25, Math.max(...ll.map(a => a[0])) + 0.25],
+    boylam = [Math.min(...ll.map(a => a[1])) - 0.25, Math.max(...ll.map(a => a[1])) + 0.25];
+  return istekler.filter(u => {
+    const m = /^harita-tr\/(1[123])\/(\d+)\/(\d+)\.pbf/.exec(u);
+    if (!m) return false;
+    const z = +m[1],
+      lo = (+m[2] / 2 ** z) * 360 - 180,
+      n = Math.PI - (2 * Math.PI * +m[3]) / 2 ** z,
+      la = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    return la < enlem[0] - 0.1 || la > enlem[1] + 0.1 || lo < boylam[0] - 0.1 || lo > boylam[1] + 0.1;
+  });
+};
 const depoHam = (T, k) => sayfa(T, k => localStorage.getItem(k), k);
 
 try {
@@ -359,14 +389,24 @@ try {
     !ob.some(x => /^hisar-(k2-|karo-v1|v1-)/.test(x)) && (await depoHam(A, 'it_eskiSil224')) === '1',
     ob.join(',')
   );
+  yaz(
+    'çevrimdışı: eski sürümün fazla ayrıntısı silindi, güzergâhtaki kaldı (bir kez)',
+    !ob.includes('hisar-tr-12-0-0') && ob.includes(TR_GEREKLI) && !!JSON.parse((await depoHam(A, 'it_trSil242')) || 'null'),
+    JSON.stringify({ gerekli: TR_GEREKLI, ob: ob.filter(x => /^hisar-tr-1[12]-/.test(x)) })
+  );
+  yaz(
+    'çevrimdışı: Türkiye genelinden yalnız 10. kademeye kadarı kendiliğinden iner',
+    !B_TR_FAZLA(A.trIstek).length,
+    B_TR_FAZLA(A.trIstek).slice(0, 5).join(', ')
+  );
   if (KUCUK) {
     const say = await sayfa(A, async () => {
       let n = 0;
       for (const ad of await caches.keys()) if (/^hisar-tr-/.test(ad)) n += (await (await caches.open(ad)).keys()).length;
       return n;
     });
-    const beklenen = (OZET.ek || []).length + Object.entries(OZET.kademe || {}).reduce((t, [z, n]) => t + (+z <= 12 ? n : 0), 0);
-    yaz('çevrimdışı: 12. kademeye kadar her parça önbellekte', say >= beklenen, say + ' / ' + beklenen);
+    const beklenen = (OZET.ek || []).length + Object.entries(OZET.kademe || {}).reduce((t, [z, n]) => t + (+z <= 10 ? n : 0), 0);
+    yaz('çevrimdışı: 10. kademeye kadar her parça önbellekte', say >= beklenen, say + ' / ' + beklenen);
   }
   // çevrimdışı harita penceresi
   await menuSec(A, 'bIndir');

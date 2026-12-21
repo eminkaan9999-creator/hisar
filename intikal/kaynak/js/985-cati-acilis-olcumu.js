@@ -1,5 +1,6 @@
-/* Açılış ölçümü (v227): her açılışın süreleri telefonda saklanır (son 10). Açılış 5 sn'yi aşarsa bir kez nedeni söylenir:
-   sayfa geç mi geldi (servis çalışanı / önbellek / ağ), yoksa sayfa geldikten sonra mı uzadı. Konum ya da kişisel bilgi içermez. */
+/* Açılış ölçümü (v227): her açılışın süreleri telefonda saklanır (son 10) ve adsız olarak sunucuya yazılır (v240). Konum ya da kişisel
+   bilgi içermez. v242: kullanıcıya "ekran görüntüsünü iletin" denmez (ölçüm zaten sunucuya gidiyor); servis çalışanı sayfanın nereden
+   geldiğini (önbellek/ağ) ve önbelleğin kaç ms'de yanıt verdiğini de söyler. */
 setTimeout(() => {
   try {
     const n = performance.getEntriesByType('navigation')[0];
@@ -21,9 +22,22 @@ setTimeout(() => {
         const bas = performance.timeOrigin || Date.now() - performance.now(),
           ua = navigator.userAgent || '',
           os = (/OS (\d+)[_.](\d+)/.exec(ua) || []).slice(1).join('.') || (/Android (\d+)/.exec(ua) || [])[1] || '';
-        let onb = -1;
+        let onb = -1,
+          sw = null;
         try {
           onb = (await caches.keys()).length;
+        } catch (_) {}
+        try {
+          const c = navigator.serviceWorker && navigator.serviceWorker.controller;
+          if (c)
+            sw = await Promise.race([
+              new Promise(coz => {
+                const k = new MessageChannel();
+                k.port1.onmessage = m => coz(m.data || null);
+                c.postMessage({ tur: 'acilisSor' }, [k.port2]);
+              }),
+              new Promise(coz => setTimeout(() => coz(null), 1000))
+            ]);
         } catch (_) {}
         const veri = {
           sw: k.sw,
@@ -37,7 +51,9 @@ setTimeout(() => {
           cihaz: /iPhone|iPad/.test(ua) ? 'ios' : /Android/.test(ua) ? 'android' : 'diger',
           ekran: window.matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'uygulama' : 'tarayici',
           onb,
-          ag: (navigator.connection && navigator.connection.effectiveType) || ''
+          ag: (navigator.connection && navigator.connection.effectiveType) || '',
+          kay: (sw && typeof sw.kay === 'string' && sw.kay.slice(0, 8)) || '',
+          onbMs: sw && isFinite(sw.onb) ? Math.round(sw.onb) : -1
         };
         fetch(SB + '/rest/v1/acilis_olcum', {
           method: 'POST',
@@ -50,12 +66,5 @@ setTimeout(() => {
     const L = (store.get('it_acOlcum') || []).slice(-9);
     L.push(k);
     store.set('it_acOlcum', L);
-    if (k.hazir > 5000 && !sessionStorage.getItem('it_acOlcumDedi')) {
-      sessionStorage.setItem('it_acOlcumDedi', '1');
-      const sn = x => (x / 1000).toFixed(1).replace('.', ',');
-      toast(
-        '⏱ Açılış ' + sn(k.hazir) + ' sn sürdü: sayfa ' + sn(k.indi) + ' sn’de geldi' + (k.sw >= 0 ? ' (servis çalışanı ' + sn(k.sw) + ' sn)' : '') + '. Bu ekranın görüntüsünü geliştiriciye iletin.'
-      );
-    }
   } catch (_) {}
 }, 1500);

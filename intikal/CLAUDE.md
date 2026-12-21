@@ -41,8 +41,10 @@ arazi verisi (`harita-tr/dem`, ≈69 MB) eklenince site ≈952 MB oldu, bunun �
 üstündedir. 2026-12-19 v238 ile çevrimdışı arama dizini (`harita-tr/ara/dizin.json.gz`, ≈3,4 MB), yol ağı (`harita-tr/yol/ag.bin.gz`, ≈18,7 MB; telefonda gzip açılır) ve yazı okuma (`lib/ocr`, ≈12,5 MB) eklendi: site ≈990 MB. **Yeni veri eklenmez;** ilk iş büyük veriyi küçültmek ya da başka yere taşımaktır. Harita, arazi ya da başka
 büyük veri eklemeden önce ve sonra `node sinama/yayin-oncesi.mjs --boyut` çalıştırın. Denetim siteyi yayındaki `main` ile
 (önce `git fetch`) karşılaştırır: 950 MB'yi aşan sitede siteyi büyüten sürüm geçmez; büyütmeyen sürüm (yalnız kod) geçer,
-sonda uyarı yazılır. Güvenli modda her telefon kurulumdan sonra kendiliğinden ≈240 MB (bütün Türkiye 12. kademeye kadar)
-indirir: kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar.
+sonda uyarı yazılır. Güvenli modda her telefon kurulumdan sonra kendiliğinden Türkiye genelini 10. kademeye kadar (≈49 MB),
+güzergâh koridorunu ve bulunduğu yeri ayrıntılı (13–14. kademe) indirir (v242; önceden bütün Türkiye 12. kademeye kadar, ≈240 MB:
+iPhone'da ≈200 önbellek, ≈30 bin parça açılışı ≈10 sn yavaşlatıyordu; fazlası telefonlardan bir kez silinir, `haritaFazlaSil`).
+Kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar ve iPhone açılışını yavaşlatır.
 
 ## Menü düzeni (v239)
 

@@ -51,22 +51,29 @@ async function sayfaSurumu(res) {
     return 0;
   }
 }
-// Her zaman TEK kanonik adres (kapsam kökü) istenir; yalnız geçerli ve önbellektekinden eski olmayan sayfa yazılır
-async function sayfaYenile() {
+// Her zaman TEK kanonik adres (kapsam kökü) istenir. Dönen: { res, y } (y: geçerli sayfanın sürümü, değilse 0). Önbelleğe dokunmaz (v242)
+async function sayfaAg() {
   const res = await fetch(KAPSAM, { cache: 'no-cache', credentials: 'same-origin' });
-  const y = await sayfaSurumu(res);
-  let yazildi = false;
-  if (y) {
-    try {
-      const c = await caches.open(APP_CACHE),
-        e = await sayfaSurumu(await c.match(ANAH));
-      if (y >= e) {
-        await c.put(ANAH, res.clone());
-        yazildi = true;
-        if (y > e) temizle();
-      }
-    } catch (_) {}
-  }
+  return { res, y: await sayfaSurumu(res) };
+}
+// Ağdan gelen geçerli sayfayı önbelleğe yazar; önbellektekinden eski sayfa yazılmaz. Yazdıysa true
+async function sayfaYaz(res, y) {
+  if (!y) return false;
+  try {
+    const c = await caches.open(APP_CACHE),
+      e = await sayfaSurumu(await c.match(ANAH));
+    if (y >= e) {
+      await c.put(ANAH, res);
+      if (y > e) temizle();
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+// Sayfayı ağdan alıp önbelleğe yazar (kurulumda ve arka plan güncellemesinde)
+async function sayfaYenile() {
+  const { res, y } = await sayfaAg();
+  const yazildi = await sayfaYaz(res.clone(), y);
   return { res, y, yazildi };
 }
 // Aynı dosyanın, önbellekteki sayfanın artık istemediği eski ?v= kopyalarını siler (ör. maplibre-gl.js?v=573 ≈ 0,9 MB)
@@ -177,22 +184,40 @@ const sayfaMi = u => {
     yol = s < 0 ? u : u.slice(0, s);
   return yol === KAPSAM || yol === ANAH;
 };
+/* son sayfa açılışı: sayfa nereden geldi (kay: onb önbellek, ag ağ, yok) ve önbellek kaç ms'de yanıt verdi (onb; -1: henüz vermedi).
+   Açılış ölçümü (985) sorar; kişisel bilgi içermez */
+let SON_ACILIS = null;
 async function sayfaGetir(e, u) {
   // Açılış hiçbir zaman tek bir yavaş kaynağa bağlı kalmaz (v227): önbellek 400 ms'de yanıt vermezse ağ da yarışa girer, hangisi önce
   // geçerli sayfayı verirse o açılır. Önbellek geç de olsa yanıt verirse ağ beklenmez.
+  const t0 = Date.now(),
+    olc = (SON_ACILIS = { kay: '', onb: -1 }),
+    isaret = (k, x) => (olc.kay || (olc.kay = k), x);
   const onb = caches
     .open(APP_CACHE)
     .then(c => c.match(ANAH))
-    .catch(() => null);
+    .catch(() => null)
+    .then(h => ((olc.onb = Date.now() - t0), h));
   const guncelle = /[?&]v=/.test(u);
   let ag = null;
-  const agBaslat = () => ag || (ag = sayfaYenile().then(x => (x && x.y ? x.res : Promise.reject(0))));
+  /* v242: ağdan gelen geçerli sayfa önbelleğe yazılmasını beklemeden verilir, yazma arkada sürer. iPhone'da önbellek soğuk açılışta
+     saniyelerce yanıt vermeyebiliyor; ağ yarışçısı da önbelleğe yazmayı beklediği için açılış ikisini birden bekliyordu (sahada ≈10 sn) */
+  const agBaslat = () =>
+    ag ||
+    (ag = sayfaAg().then(({ res, y }) => {
+      if (!y) return Promise.reject(0);
+      const yaz = sayfaYaz(res.clone(), y).catch(() => {});
+      try {
+        e.waitUntil(yaz);
+      } catch (_) {}
+      return res;
+    }));
   /* v241: sayfa yeni sürümü önceden indirip önbelleğe yazdıysa (adreste s=<sürüm>) ağ hiç beklenmez: önbellekteki o sürüm hemen açılır */
   const istenen = +((/[?&]s=(\d+)/.exec(u) || [])[1] || 0);
   if (guncelle && istenen) {
     try {
       const h = await Promise.race([onb, bekle(1500).then(() => null)]);
-      if (h && (await sayfaSurumu(h)) >= istenen) return h;
+      if (h && (await sayfaSurumu(h)) >= istenen) return isaret('onb', h);
     } catch (_) {}
   }
   if (guncelle) {
@@ -200,11 +225,12 @@ async function sayfaGetir(e, u) {
     agBaslat().catch(() => {});
     try {
       const x = await Promise.race([ag, bekle(3000).then(() => Promise.reject(0))]);
-      if (x) return x;
+      if (x) return isaret('ag', x);
     } catch (_) {}
   }
   const ilk = await Promise.race([onb, bekle(400).then(() => 'gec')]);
   if (ilk && ilk !== 'gec') {
+    isaret('onb');
     /* v241: arka planda yalnız küçük sürüm dosyasına bakılır; sayfa (≈400 KB) ancak yeni sürüm varsa iner – açılışta yavaş hatta
        harita parçalarıyla yarışmasın */
     if (!guncelle)
@@ -222,15 +248,16 @@ async function sayfaGetir(e, u) {
   agBaslat().catch(() => {});
   try {
     const kazanan = await Promise.race([
-      ilkBasarili([onb.then(h => h || Promise.reject(0)), ag]),
+      ilkBasarili([onb.then(h => (h ? isaret('onb', h) : Promise.reject(0))), ag.then(r => isaret('ag', r))]),
       bekle(15000).then(() => Promise.reject(0))
     ]);
     if (kazanan) return kazanan;
   } catch (_) {}
   try {
     const son = await onb;
-    if (son) return son;
+    if (son) return isaret('onb', son);
   } catch (__) {}
+  isaret('yok');
   return new Response(
     '<meta charset=utf-8><meta name=viewport content="width=device-width"><body style="background:#080e1a;color:#e6eefb;font:16px system-ui;padding:28px"><p>Bağlantı yok. Biraz sonra tekrar deneyin.</p><p><a style="color:#8fd3ff" href="./?v=' + Date.now() + '">Yeniden dene</a></p>',
     { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
@@ -294,6 +321,12 @@ async function eskiVarMi() {
   return eskiVar;
 }
 self.addEventListener('message', e => {
+  if (e.data && e.data.tur === 'acilisSor' && e.ports && e.ports[0]) {
+    try {
+      e.ports[0].postMessage(SON_ACILIS);
+    } catch (_) {}
+    return;
+  }
   if (e.data === 'eskiKaroSilindi') {
     eskiVar = false;
     eskiT = Date.now() + 864e5;

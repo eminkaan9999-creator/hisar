@@ -115,7 +115,8 @@ function ykHaritaYerlesim(ll, km) {
           const p = f.properties || {},
             g = f.geometry;
           if (p.name && g && g.type === 'Point' && /^(city|town|village|suburb|quarter|neighbourhood|hamlet)$/.test(p.class || ''))
-            A.Y.push({ ll: [g.coordinates[1], g.coordinates[0]], ad: String(p['name:tr'] || p.name) });
+            if (!LATIN_DISI.test(p['name:tr'] || p.name))
+              A.Y.push({ ll: [g.coordinates[1], g.coordinates[0]], ad: String(p['name:tr'] || p.name) });
         }
     } catch (_) {}
   }

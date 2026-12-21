@@ -23,7 +23,15 @@ function yaDizin() {
         const K = j.k || [];
         /* yakınındaki yer adı yalnız Latin harfliyse yazılır (sınır ötesi yerleşimlerin yerel yazımı atlanır) */
         const lat = t => (/^[\p{Script=Latin}\s'.\-()0-9]+$/u.test(t) ? t : '');
-        YA.dizin = K.map(r => ({ ad: r[0], tur: r[1], la: r[2] / 1e5, lo: r[3] / 1e5, yk: lat(r[4] || ''), k: araKucuk(r[0]), t: araKucuk(r[1]) }));
+        YA.dizin = K.map(r => ({
+          ad: r[0],
+          tur: r[1],
+          la: r[2] / 1e5,
+          lo: r[3] / 1e5,
+          yk: lat(r[4] || ''),
+          k: araKucuk(r[0]),
+          t: araKucuk(r[1])
+        }));
         return YA.dizin;
       })
       .catch(e => {
@@ -50,7 +58,9 @@ async function yaAra(q) {
     return T.map(({ r }) => ({
       ll: [r.la, r.lo],
       ad: yerAdKisa(r.ad),
-      alt: yerAdKisa(r.tur[0].toLocaleUpperCase('tr') + r.tur.slice(1) + ' · ' + kmYaz(hav(c, [r.la, r.lo])) + (r.yk ? ' · ' + r.yk + ' yakını' : '')),
+      alt: yerAdKisa(
+        r.tur[0].toLocaleUpperCase('tr') + r.tur.slice(1) + ' · ' + kmYaz(hav(c, [r.la, r.lo])) + (r.yk ? ' · ' + r.yk + ' yakını' : '')
+      ),
       tur: 'yer'
     }));
   }
@@ -75,7 +85,7 @@ async function yaYakinYer(ll, km) {
   let ad = '',
     enD = en * en;
   for (const r of D) {
-    if (r.tur[0] !== 'y' || r.tur === 'y7') continue;
+    if (r.tur[0] !== 'y' || r.tur === 'y7' || LATIN_DISI.test(r.ad)) continue;
     const dy = (r.la - ll[0]) * 111320;
     if (dy > en || dy < -en) continue;
     const dx = (r.lo - ll[1]) * 111320 * cos,
@@ -94,7 +104,7 @@ async function yaYakinTur(ll, tur) {
   let en = null,
     enD = Infinity;
   for (const r of D) {
-    if (r.tur !== tur) continue;
+    if (r.tur !== tur || LATIN_DISI.test(r.ad)) continue; // sınırın öbür yanındaki (Arapça adlı) hastane, akaryakıt önerilmez
     const dy = (r.la - ll[0]) * 111320,
       dx = (r.lo - ll[1]) * 111320 * cos,
       d = dx * dx + dy * dy;
@@ -350,7 +360,19 @@ function yaYolNesne(A, parcalar, P) {
         b2 = geo[Math.min(geo.length - 1, j0 + 1)];
       let fark = ((yon(m, b2) - yon(a, m) + 540) % 360) - 180;
       const md =
-        Math.abs(fark) < 20 ? 'straight' : fark < -120 ? 'sharp left' : fark < -45 ? 'left' : fark < 0 ? 'slight left' : fark > 120 ? 'sharp right' : fark > 45 ? 'right' : 'slight right';
+        Math.abs(fark) < 20
+          ? 'straight'
+          : fark < -120
+            ? 'sharp left'
+            : fark < -45
+              ? 'left'
+              : fark < 0
+                ? 'slight left'
+                : fark > 120
+                  ? 'sharp right'
+                  : fark > 45
+                    ? 'right'
+                    : 'slight right';
       const ad = x.ad,
         ref = /^[A-ZÇĞİÖŞÜ]{1,3}[- ]?\d/.test(ad) ? ad : '';
       st.push({

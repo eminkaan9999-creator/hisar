@@ -164,8 +164,9 @@ async function ac({ sw = false, depo = {}, kur = kurulum, hesap } = {}) {
   return T;
 }
 const sayfa = (T, f, a) => T.page.evaluate(f, a);
-/** Haritanın çizildiği tuvalde kaç ayrı renk var (boş/tek renk zemin ≈ 1-3; çizilmiş harita yüzlerce). */
-async function renkSay(T) {
+/** Haritanın çizildiği tuvalde kaç ayrı renk var (boş/tek renk zemin ≈ 1-3; çizilmiş harita yüzlerce). yol: yalnız ana yolun
+    sarısında kaç piksel (arazi gölgesi gri tonları çoğaltır: yolsuz haritayı ayırmak için) */
+async function renkSay(T, yol) {
   const kutu = await T.page.locator('#gl canvas').first().boundingBox();
   if (!kutu) return 0;
   const png = await T.page.screenshot({
@@ -174,7 +175,7 @@ async function renkSay(T) {
   });
   return sayfa(
     T,
-    async b64 => {
+    async ([b64, yol]) => {
       const img = new Image();
       img.src = 'data:image/png;base64,' + b64;
       await img.decode();
@@ -185,10 +186,15 @@ async function renkSay(T) {
       x.drawImage(img, 0, 0);
       const v = x.getImageData(0, 0, c.width, c.height).data,
         S = new Set();
+      if (yol) {
+        let n = 0;
+        for (let i = 0; i < v.length; i += 4) if (v[i] > 185 && v[i + 1] > 130 && v[i + 1] < v[i] - 15 && v[i + 2] < v[i + 1] - 45) n++;
+        return n;
+      }
       for (let i = 0; i < v.length; i += 16) S.add((v[i] >> 3) + ',' + (v[i + 1] >> 3) + ',' + (v[i + 2] >> 3));
       return S.size;
     },
-    png.toString('base64')
+    [png.toString('base64'), !!yol]
   );
 }
 const haritaBekle = T =>
@@ -668,6 +674,38 @@ try {
   await Z.ekranGoruntusu(path.join(CIKTI, '11-en-yakin-hastane.png'));
   hatasiz(Z, 'yer adları');
   await Z.kapat();
+
+  // ───────────── 12. sınır illerinde harita boş kalmaz (v247) ─────────────
+  // Parçada sınırın öbür yanından tek bir Arapça ad varsa yazı dosyası bulunamıyor, MapLibre parçanın tamamını (yollarıyla) boş sayıyordu
+  const SINIR = kurulumUret({
+    kanalli: false,
+    noktalar: [
+      ['YÇN', 'YBN', 'Sınır batı', '', 36.977, 38.274, 0],
+      ['YBN', 'YÇN', 'Sınır doğu', '', 36.977, 38.574, 0]
+    ]
+  });
+  const SN = await telefonAc(tarayici, dunya.sunucu, {
+    url: dunya.url,
+    ad: 'sinir',
+    kurulum: SINIR,
+    kurulumYolu: 'yerel',
+    guvenliMod: true,
+    vektorHarita: true,
+    konum: null,
+    depo: { it_izle: 0, it_altlik: 'harita', it_vkGeri: 1 }
+  });
+  const yazi404 = [];
+  SN.page.on('response', r => r.status() === 404 && /harita-tr\/fonts\//.test(r.url()) && yazi404.push(r.url()));
+  await haritaBekle(SN).catch(() => {});
+  await sayfa(SN, () => document.getElementById('bFit').click());
+  const sari = await bekle(async () => ((await renkSay(SN, true)) > 3000 ? 1 : 0), { zamanAsimi: 20000, aralik: 700 }).then(
+    () => true,
+    () => false
+  );
+  yaz('sınır ilinde harita yollarıyla çizilir', sari, 'ana yol pikseli ' + (await renkSay(SN, true)));
+  yaz('pakette olmayan yazı aralığı istenmez', !yazi404.length, yazi404.slice(0, 3).join(' | '));
+  await SN.ekranGoruntusu(path.join(CIKTI, '12-sinir.png'));
+  await SN.kapat();
 } catch (e) {
   kalan++;
   console.error('BEKLENMEYEN HATA:', (e && e.stack) || e);

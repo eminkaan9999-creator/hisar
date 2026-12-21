@@ -72,7 +72,17 @@ function vkYukle() {
 /* güvenli modda stil dosyalarının kendi sitemizi gösteren kopyaları (harita/*_g.json; sürümleri sw.js'teki önbellek listesiyle aynı) */
 const vkStilU = ad => (GUV ? 'harita/' + ad + '_g.json?v=7' : 'harita/' + ad + '.json?v=' + VKS);
 /* güvenli mod: stildeki sahte kök (hisar.yerel) bu uygulamanın harita-tr/ klasörüne çevrilir (001 TR_TABAN) */
-const trIstek = u => ({ url: String(u).split(TR_SAHTE).join(TR_TABAN) });
+/* Pakette yalnız Latin yazı aralıkları vardır. Sınırın öbür yanından Arapça, Gürcüce tek harf taşıyan parçada o aralığın yazı dosyası
+   bulunamayınca MapLibre parçanın tamamını (yollarıyla) sessizce boş sayıyordu: sınır illeri ve bazı il merkezleri 10–12. kademede
+   bomboş kalıyordu. Olmayan aralık boş yazı dosyasıyla yanıtlanır: o harfler yazılmaz, parça çizilir (v247) */
+const TR_YAZI = /\/(0-255|256-511|7680-7935|8192-8447)\.pbf/;
+const trIstek = u => {
+  u = String(u);
+  return { url: u.startsWith(TR_SAHTE + 'fonts/') && !TR_YAZI.test(u) ? 'data:application/x-protobuf,' : u.split(TR_SAHTE).join(TR_TABAN) };
+};
+/* Latin dışı harfli ad (sınırın öbür yanındaki yerleşimin Arapça, Gürcüce, Yunanca… yerel adı): yer adı olarak kullanılmaz; notun
+   başlığına ve YÇN adına Arapça yazı giriyordu (v247) */
+const LATIN_DISI = /[\u0370-\u1cff\u2c00-\ua7ff\uab70-\ufefe]/;
 /* Güvenli modda yer adı kendi haritamızdan: çizim haritanın yüklü parçalarındaki yerleşim adlarından (OpenMapTiles "place") en
    yakını (km içinde). Adres servisine hiçbir şey gitmez; harita o bölgeyi göstermiyorsa ya da yerleşim yoksa null. */
 function yerelYerAdi(ll, km) {
@@ -84,8 +94,9 @@ function yerelYerAdi(ll, km) {
       const p = f.properties || {},
         g = f.geometry;
       if (!p.name || !g || g.type !== 'Point' || !/^(city|town|village|suburb|quarter|neighbourhood|hamlet)$/.test(p.class || '')) continue;
-      const d = hav(ll, [g.coordinates[1], g.coordinates[0]]);
-      if (d < (km || 8) * 1000 && (!en || d < en.d)) en = { d, ad: String(p['name:tr'] || p.name).slice(0, 80) };
+      const d = hav(ll, [g.coordinates[1], g.coordinates[0]]),
+        ad = String(p['name:tr'] || p.name);
+      if (d < (km || 8) * 1000 && (!en || d < en.d) && !LATIN_DISI.test(ad)) en = { d, ad: ad.slice(0, 80) };
     }
     return en ? en.ad : null;
   } catch (_) {
@@ -143,7 +154,7 @@ function vkAc(ad) {
     })
     .catch(() => vkVazgec(false));
 }
-/* Kontrol noktalarının adları (Cizre, Nusaybin…) zaten işaretin yanında yazıyor: haritanın aynı addaki yerleşim yazısı gizlenir, üst üste iki ad çıkmaz */
+/* Kontrol noktalarının adları zaten işaretin yanında yazıyor: haritanın aynı addaki yerleşim yazısı gizlenir, üst üste iki ad çıkmaz */
 const VK_YER = ['label_city', 'label_city_capital', 'label_town', 'label_village', 'label_other'];
 // Kontrol noktası adlarıyla aynı yerleşim yazılarını çizim haritada gizler
 function vkAdlar() {
@@ -771,22 +782,20 @@ function katmanAc() {
     baslik: 'Harita türü',
     govde:
       '<div class="liste" role="radiogroup" aria-label="Harita türü">' +
-      KATMAN
-        .map(
-          k =>
-            '<button type="button" class="satir" role="radio" data-a="' +
-            k.a +
-            '"><span class="satir-ik">' +
-            ik(k.ik) +
-            '</span><span class="satir-govde"><span class="satir-ad">' +
-            esc(k.ad) +
-            '</span><span class="satir-alt">' +
-            esc(k.alt) +
-            '</span></span>' +
-            ik('onay', 'hrt-secim') +
-            '</button>'
-        )
-        .join('') +
+      KATMAN.map(
+        k =>
+          '<button type="button" class="satir" role="radio" data-a="' +
+          k.a +
+          '"><span class="satir-ik">' +
+          ik(k.ik) +
+          '</span><span class="satir-govde"><span class="satir-ad">' +
+          esc(k.ad) +
+          '</span><span class="satir-alt">' +
+          esc(k.alt) +
+          '</span></span>' +
+          ik('onay', 'hrt-secim') +
+          '</button>'
+      ).join('') +
       '</div><p class="dipnot hrt-yedek" hidden>Çizim harita şu an açılamıyor; yerine karo haritası gösteriliyor. Bağlantı düzelince kendiliğinden geri gelir.</p>'
   }));
   if (!ov._hrt) {
@@ -817,7 +826,9 @@ try {
     if (a === 'oto' || a === 'gece') store.set('it_altlik', 'uydu');
   }
 } catch (_) {}
-altlikSec(store.get('it_altlik') || (GUV ? 'harita' : 'uydu')); /* güvenli modda ilk açılış yol haritası; uydu seçilince sunucumuz aracılığıyla */
+altlikSec(
+  store.get('it_altlik') || (GUV ? 'harita' : 'uydu')
+); /* güvenli modda ilk açılış yol haritası; uydu seçilince sunucumuz aracılığıyla */
 /* Üst üste binen kontrol noktası yazıları ayıklanır (Google Haritalar'daki gibi): önce bulunulan, sıradaki, çıkış ve varış noktası yerleşir;
    sığmayan yazı noktanın soluna, üstüne ya da altına alınır, hiçbirine sığmıyorsa gizlenir (noktası haritada kalır, yakınlaştırınca yazısı geri gelir).
    Önce bütün ölçüler okunur, sonra sınıflar yazılır (okuma-yazma karışmaz: tek düzen hesabı). Yazı boyu öğenin üstünde saklanır. */

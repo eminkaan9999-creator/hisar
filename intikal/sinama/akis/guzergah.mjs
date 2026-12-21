@@ -153,7 +153,9 @@ async function takipBaslat(t) {
   await t.page.click('#anaYol');
   await bekle(
     async () => {
-      if (await t.page.locator('#ovOnay.open').count()) await t.page.click('#onE');
+      // yol ortasında başlayan sınamalar: "Buradan mı çıkıyorsunuz?" → plandaki çıkış kalır (v247); öbür sorular kabul edilir
+      if (await t.page.locator('#ovOnay.open').count())
+        await t.page.click(/Buradan mı çıkıyorsunuz/.test(await t.page.textContent('#onT')) ? '#onH' : '#onE');
       return t.page.evaluate(
         () => localStorage.getItem('it_takip') === '1' && document.getElementById('bStart').classList.contains('stop')
       );

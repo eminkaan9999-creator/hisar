@@ -1021,12 +1021,21 @@ export async function izlemedenCik(telefon) {
     await p.waitForSelector(SECICI.ana.izle + ':not(.on)', { state: 'attached' });
   }
 }
-/** İntikali başlatır (ana ekranda "Yola çık"; güzergah hazır olmalı). Konum izni ve (kanallı kurulumda) onaylı hesap gerekir. */
+/**
+ * İntikali başlatır (ana ekranda "Yola çık"; güzergah hazır olmalı). Konum izni ve (kanallı kurulumda) onaylı hesap gerekir.
+ * Telefon plandaki çıkıştan 5 km'den uzakta duruyorsa sorulur (v247): "Hayır, plandaki yer" denir (yol ortasında başlayan sınamalar).
+ */
 export async function intikalBaslat(telefon) {
   const p = telefon.page;
   await izlemedenCik(telefon);
   await p.click(SECICI.ana.baslat);
-  await p.waitForFunction(() => localStorage.getItem('it_takip') === '1' && document.getElementById('bStart').classList.contains('stop'));
+  await bekle(
+    async () => {
+      if ((await p.locator('#ovOnay.open').count()) && /Buradan mı çıkıyorsunuz/.test(await p.textContent('#onT'))) await p.click('#onH');
+      return p.evaluate(() => localStorage.getItem('it_takip') === '1' && document.getElementById('bStart').classList.contains('stop'));
+    },
+    { aciklama: telefon.ad + ': intikal başlamadı', zamanAsimi: 20000 }
+  );
 }
 /** İntikali durdurur: ana ekranda "Durdur", sonra onay kutusunda "Durdur". */
 export async function intikalDurdur(telefon) {

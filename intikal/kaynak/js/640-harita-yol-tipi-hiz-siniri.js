@@ -45,6 +45,8 @@ function benimSinif() {
   )
     return 'Münferit taktik tekerlekli araç';
   if (sn === 'kamyon' || sn === 'tanker' || sn === 'cekici') return 'Kamyon';
+  if (sn === 'kamyonet' && T['Kamyonet']) return 'Kamyonet';
+  if (sn === 'panelvan' && T['Panelvan']) return 'Panelvan';
   if (sn === 'binek' || sn === 'hafif') return 'Otomobil';
   return 'Minibüs/Otobüs';
 }

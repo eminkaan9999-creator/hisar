@@ -1,5 +1,5 @@
 // ===== Komutan kuralı: yalnız subay ve astsubay "komutan" sayılır; gerçek adı olmayan izleyenler gizlenir ve kurucuca silinir =====
-const SUBAY_RE = /(^|[.\s])(Tğm|Ütğm|Yzb|Bnb|Yb|Alb|Tuğg|Tümg|Korg|Org|Astsb[^ ]*)\./i;
+const SUBAY_RE = /(^|[.\s])(Asteğm|Tğm|Ütğm|Yzb|Bnb|Yb|Alb|Tuğg|Tümg|Korg|Org|Astsb[^ ]*)\./i;
 // Ad subay ya da astsubay rütbesi taşıyor mu
 const subayMi = ad => SUBAY_RE.test(String(ad || ''));
 // Kişinin rol etiketi: Komutan ya da Personel

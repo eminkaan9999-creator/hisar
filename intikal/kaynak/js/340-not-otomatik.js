@@ -546,7 +546,7 @@ function nbForm() {
       esc(e_.kom || '') +
       '" value="' +
       esc(a.kom || '') +
-      '"><button type="button" class="dugme kucuk" data-is="nb-ben">Ben</button></div></div><div class="alan"><label class="alan-ad" for="nbTel' +
+      '"><button type="button" class="dugme kucuk" data-is="nb-ben">Adımı yaz</button></div></div><div class="alan"><label class="alan-ad" for="nbTel' +
       i +
       '">Telefon</label><input class="girdi" id="nbTel' +
       i +
@@ -646,7 +646,7 @@ function nbGirdi(e_) {
     nbDegisti();
   }
 }
-// "Ben": kendi adını komutan kutusuna yazar
+// "Adımı yaz": telefondaki hesabın adını (her telefonda kendi sahibinin adı) komutan kutusuna yazar
 function nbBen(b) {
   let ad_ = '';
   try {

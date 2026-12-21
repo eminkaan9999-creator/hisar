@@ -4,8 +4,9 @@
 // iki kapı ("Yola çık", "Konvoyu izle"), ana ekranın dört iş düğmesi (#altNav) ve başlıktaki Menü düğmesi. Satırın durum etiketi menuDurum('bX', …), sayı rozeti rozetYaz('bX', n) ile
 // yazılır (005). Satırı gizlemek için sahibi hidden kullanır; gizli satır yer kaplamaz, satırı kalmayan grup başlığıyla kaybolur.
 /* Sade ana ekran (v242): ana ekranda yalnız dört büyük iş düğmesi (Yola çık/Durdur, Konvoyu izle, Bilgi notu, Mesajlar) ve
-   başlıkta Menü vardır. Menüde her şey tek kapalı "Diğer işler" bölümündedir (#menuDiger); ana ekrandan kalkan işler (Gidiş/Dönüş,
-   Yolda bildir, Sesli asistan, Yer ara, Harita türü) orada satırdır. Kalkan öğeler betikler için sayfada durur, yalnız görünmez (30-cati). */
+   başlıkta Menü vardır. Menü (v244) açık gruplardır: İntikal, Harita, Hesap ve paylaşım, Ayarlar, her biri bir kart; ana ekrandan
+   kalkan işler (Gidiş/Dönüş, Yolda bildir, Sesli asistan, Yer ara, Harita türü) gruplarında satırdır. İç içe bölümler ve Gelişmiş
+   kapalı başlar. Kalkan öğeler betikler için sayfada durur, yalnız görünmez (30-cati). */
 
 // Menü satırlarının adları (tek kaynak: başka ekranlar satır adını buradan okur)
 const MENU_AD = {
@@ -235,8 +236,6 @@ const menuDuzen = () => {
   bulunan += gelSatir;
   sinifYaz(gel, 'menu-elendi', !(gelUyar || gelSatir));
   if (kelime.length && (gelUyar || gelSatir) && !gel.open) gel.open = true;
-  /* her şey "Diğer işler"in içinde: aranan bulunduysa o da açılır */
-  if (kelime.length && (bulunan || gelUyar)) $('menuDiger').open = true;
   const bos = C.querySelector('.menu-bos'),
     sonucYok = kelime.length > 0 && !bulunan && !gelUyar;
   if (sonucYok) yaz(bos.querySelector('.menu-bos-yazi'), '“' + ham + '” menüde yok. Bir yer arıyorsanız haritada arayın.');

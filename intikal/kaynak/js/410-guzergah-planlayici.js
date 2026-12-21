@@ -18,7 +18,8 @@ const PL = {
   km: ''
 };
 const PL_EK = () => MSJ_EK + 'p';
-const TIPLER = ['Otobüs', 'Midibüs', 'Minibüs', 'Kamyon', 'Askeri araç', 'Binek', 'Diğer'];
+// Araç tipi kısa listesi (bilgi notu, Planlar ve araçlar); ayrıntılı aramalı liste 620 ARAC_TIPLER. Eski kayıtlardaki değerler korunur.
+const TIPLER = ['Otobüs', 'Midibüs', 'Minibüs', 'Transit', 'Panelvan', 'Kamyonet', 'Pikap', 'Kamyon', 'Askeri araç', 'Arazi aracı', 'Ambulans', 'Binek', 'Diğer'];
 // Boş plan (kimlik: zaman + rastgele iki harf)
 function plYeni() {
   return {

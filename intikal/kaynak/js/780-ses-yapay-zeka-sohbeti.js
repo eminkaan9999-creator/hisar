@@ -36,7 +36,7 @@ function yzHitap() {
   try {
     const h = store.get('it_hesap') || {},
       p = h.profil || {};
-    const sub = /(Tğm|Ütğm|Yzb|Bnb|Yb|Alb|Tuğg|Tümg|Korg|Org|Astsb)/i.test((p.rutbe || '') + ' ' + (h.ad || ''));
+    const sub = /(Asteğm|Tğm|Ütğm|Yzb|Bnb|Yb|Alb|Tuğg|Tümg|Korg|Org|Astsb)/i.test((p.rutbe || '') + ' ' + (h.ad || ''));
     // kişinin adı dış yapay zekâ hizmetine gönderilmez (panelde "ad söylemeyin" yazıyor); yalnız rütbeliye hitap
     return sub ? 'Komutanım' : '';
   } catch (_) {

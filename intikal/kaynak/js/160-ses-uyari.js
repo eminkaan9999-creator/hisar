@@ -341,8 +341,27 @@ function konusmaMetni(t) {
     R = [
       ['Uzm\\.\\s*Çvş\\.', 'Uzman Çavuş'],
       ['Tnk\\.\\s*', 'Tank '],
+      // sınıf kısaltması yalnız ardından rütbe gelirse okunur ("P.Ütğm." → "Piyade Üsteğmen")
+      ...[
+        ['P', 'Piyade'],
+        ['Top', 'Topçu'],
+        ['Mu', 'Muhabere'],
+        ['İs', 'İstihkam'],
+        ['Ulş', 'Ulaştırma'],
+        ['Ord', 'Ordonat'],
+        ['Lv', 'Levazım'],
+        ['Hrt', 'Harita'],
+        ['Tbp', 'Tabip'],
+        ['Mly', 'Maliye'],
+        ['Hv\\.Svn', 'Hava Savunma']
+      ].map(([k, v]) => [k + '\\.\\s*(?=(?:Asteğm|Tğm|Ütğm|Yzb|Bnb|Yb|Alb|Tuğg|Tümg|Korg|Org|Astsb|Uzm)\\.)', v + ' ']),
+      ['Asteğm\\.', 'Asteğmen'],
       ['Ütğm\\.', 'Üsteğmen'],
       ['Tğm\\.', 'Teğmen'],
+      ['Tuğg\\.', 'Tuğgeneral'],
+      ['Tümg\\.', 'Tümgeneral'],
+      ['Korg\\.', 'Korgeneral'],
+      ['Org\\.', 'Orgeneral'],
       ['Yzb\\.', 'Yüzbaşı'],
       ['Bnb\\.', 'Binbaşı'],
       ['Yb\\.', 'Yarbay'],

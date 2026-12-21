@@ -377,7 +377,7 @@ function gorevCiz(son, dzl, gv) {
           alan({
             id: 'gtVar',
             ad: 'Güzergah / varış',
-            ek: 'type="text" autocomplete="off" enterkeyhint="next" placeholder="ör. Silopi – Şırnak"',
+            ek: 'type="text" autocomplete="off" enterkeyhint="next" placeholder="ör. Ankara – Kırıkkale"',
             zorunlu: 1
           }) +
           alan({

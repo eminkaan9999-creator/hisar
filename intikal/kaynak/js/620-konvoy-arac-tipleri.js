@@ -13,6 +13,8 @@ const ARAC_SINIF = {
   hafif: 'Hafif taktik / arazi aracı',
   ambulans: 'Ambulans',
   otobus: 'Otobüs / midibüs / minibüs',
+  panelvan: 'Transit / panelvan',
+  kamyonet: 'Kamyonet',
   binek: 'Binek / pikap',
   is: 'İş makinesi'
 };
@@ -125,6 +127,23 @@ const ARAC_TIPLER = [
   ['otobus', 'Midibüs'],
   ['otobus', 'Minibüs'],
   ['otobus', 'Askeri otobüs'],
+  ['otobus', 'Ford Transit (minibüs)'],
+  ['otobus', 'Mercedes-Benz Sprinter (minibüs)'],
+  ['otobus', 'Iveco Daily (minibüs)'],
+  ['panelvan', 'Transit'],
+  ['panelvan', 'Ford Transit (panelvan)'],
+  ['panelvan', 'Ford Transit Custom'],
+  ['panelvan', 'Mercedes-Benz Sprinter (panelvan)'],
+  ['panelvan', 'Fiat Ducato'],
+  ['panelvan', 'Renault Master'],
+  ['panelvan', 'Volkswagen Transporter'],
+  ['panelvan', 'Panelvan'],
+  ['kamyonet', 'Kamyonet'],
+  ['kamyonet', 'Ford Transit (kamyonet)'],
+  ['kamyonet', 'Isuzu NPR / NLR (kamyonet)'],
+  ['kamyonet', 'Mitsubishi Canter'],
+  ['kamyonet', 'Iveco Daily (kamyonet)'],
+  ['kamyonet', 'Hyundai H-100 (kamyonet)'],
   ['binek', 'Ford Ranger'],
   ['binek', 'Isuzu D-Max'],
   ['binek', 'Mitsubishi L200'],
@@ -147,6 +166,10 @@ function aracSinif(tip) {
   if (x) return x[0];
   if (/personel|yaya|kişi|kisi/.test(t)) return 'kisi';
   if (/otob|midib|minib/.test(t)) return 'otobus';
+  if (/transit|panelvan/.test(t)) return 'panelvan';
+  if (/kamyonet/.test(t)) return 'kamyonet';
+  if (/ambulans/.test(t)) return 'ambulans';
+  if (/arazi/.test(t)) return 'hafif';
   if (/kamyon|askeri/.test(t)) return 'kamyon';
   if (/binek|pikap/.test(t)) return 'binek';
   return 'otobus';
@@ -321,6 +344,24 @@ function aracSVG(s, w) {
           tek(14) +
           tek(50)
       );
+    case 'panelvan':
+      return g(
+        '<path d="M4 23 L4 9 Q4 6 7 6 L44 6 L52 10 L59 16 L59 23 Z" fill="#e8ebee" ' +
+          ol +
+          '/><path d="M45 8.5 L51 11.5 L56 16 L45 16 Z" fill="#2b3644"/>' +
+          tek(14, 5) +
+          tek(48, 5)
+      );
+    case 'kamyonet':
+      return g(
+        '<rect x="3" y="7" width="38" height="16" fill="#cfd5db" ' +
+          ol +
+          '/><path d="M41 23 L41 9 L51 9 L58 16 L58 23 Z" fill="#e8ebee" ' +
+          ol +
+          '/><path d="M43 11 L50 11 L55 16 L43 16 Z" fill="#2b3644"/>' +
+          tek(13, 5) +
+          tek(49, 5)
+      );
     case 'binek':
       return g(
         '<path d="M4 23 L6 16 L16 15 L22 9 L40 9 L48 15 L58 16 L60 23 Z" fill="#9aa4ae" ' +
@@ -369,6 +410,8 @@ function aracIk(sinif) {
       binek: 'araba',
       ambulans: 'ambulans',
       otobus: 'otobus',
+      panelvan: 'otobus',
+      kamyonet: 'kamyon',
       is: 'insaat',
       kisi: 'yaya'
     }[sinif] || 'kamyon'

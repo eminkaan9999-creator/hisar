@@ -2,7 +2,7 @@
 const RUTBELER = [
   ['Erbaş ve erler', ['Er', 'Onb.', 'Çvş.', 'Uzm.Onb.', 'Uzm.Çvş.']],
   ['Astsubaylar', ['Astsb.Çvş.', 'Astsb.Kd.Çvş.', 'Astsb.Üçvş.', 'Astsb.Kd.Üçvş.', 'Astsb.Bçvş.', 'Astsb.Kd.Bçvş.']],
-  ['Subaylar', ['Tğm.', 'Ütğm.', 'Yzb.', 'Bnb.', 'Yb.', 'Alb.', 'Tuğg.']],
+  ['Subaylar', ['Asteğm.', 'Tğm.', 'Ütğm.', 'Yzb.', 'Bnb.', 'Yb.', 'Alb.', 'Tuğg.', 'Tümg.', 'Korg.', 'Org.']],
   ['Sivil', ['Dvl.Me.', 'Sivil Personel']]
 ];
 const SINIFLAR = [

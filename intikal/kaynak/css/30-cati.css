@@ -224,26 +224,44 @@ body.arsiv .ust-hat,body.arsiv .panel-durum,body.arsiv .panel-eylem,body.arsiv .
 .menu-hesap{min-height:56px}
 .menu-hesap>.avatar:empty::before{content:"?"}
 .menu-ara>.girdi{font-size:var(--y17)}
-.menu-govde{padding-top:var(--b1)}
-.menu-grup+.menu-grup,.menu-gelismis{margin-top:var(--b4)}
-.menu-grup>.bolum-bas{margin:0 0 var(--b1);padding:0 var(--b3)}
+.menu-govde{padding-top:var(--b2)}
+/* Menü (v244): gruplar açık, her grup bir kart (iPhone Ayarlar gibi); satırın simgesi grubun renginde dolu rozettir.
+   İç içe bölümler (Tüm konvoy işleri, Biten intikaller, Ses ve Harita ayarları) ve Gelişmiş kapalı başlar. */
+.menu-grup{--grup:var(--g-intikal)}
+.menu-grup[data-grup="harita"]{--grup:var(--g-harita)}
+.menu-grup[data-grup="hesap"]{--grup:var(--g-hesap)}
+.menu-grup[data-grup="ayar"]{--grup:var(--g-ayar)}
+.menu-grup+.menu-grup,.menu-gelismis{margin-top:var(--b5)}
+.menu-grup>.bolum-bas{margin:0 0 var(--b2);padding:0 var(--b2)}
+.menu-grup>.liste>.satir,.menu-grup>.liste>.menu-alt>summary{min-height:52px;padding:var(--b2) var(--b3);background:var(--yuzey-2)}
+.menu-grup>.liste>.satir>.ik,.menu-grup>.liste>.menu-alt>summary>.ik{width:30px;height:30px;padding:6px;border-radius:9px;background:var(--rozet,var(--grup));color:#fff;stroke-width:2.2}
+/* anlamı ayrı satırlar kendi renginde: yolda bildir uyarı, emniyet kırmızı, asistan mor */
+#bYolBildir{--rozet:var(--kehribar-dolu)}
+#bKural{--rozet:var(--kirmizi-dolu)}
+#bAsistan{--rozet:var(--g-mor)}
+#bGuvMod{--rozet:var(--yesil-dolu)}
+/* satır sonunda ok: dokununca bir şey açılır */
+.menu-grup>.liste>.satir::after{content:"";order:2;flex:none;width:8px;height:8px;margin-right:4px;border:solid var(--yazi-soluk);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.menu-grup>.liste>.satir:active,.menu-grup>.liste>.menu-alt>summary:active{background:var(--yuzey-3)}
 .menu-cekmece .satir>.etiket,.menu-cekmece .satir>.rozet{order:1}
 .menu-cekmece .satir>.etiket{max-width:42%;overflow:hidden;text-overflow:ellipsis}
 .menu-gizli,.menu-elendi{display:none}
-/* İki kapı (Yola çık, Konvoyu izle): menünün başında, simgesi vurgulu; eski satırlar "Tüm konvoy işleri" bölümünde */
-.menu-kapi>.ik{color:var(--vurgu-acik)}
+/* İki kapı (Yola çık, Konvoyu izle): grubun başında, adı kalın */
 .menu-kapi .satir-ad{font-weight:600}
 .menu-gelismis>summary{min-height:56px}
 .menu-gelismis .satir-ad{font-size:var(--y17);font-weight:500}
 .menu-gelismis .acilir-ic>.liste{margin:0 calc(-1 * var(--b3))}
-/* İç içe bölüm (Biten intikaller, Ses ve Harita ayarları): başlığı menü satırı gibi, içindekiler bir kademe içeride */
+/* İç içe bölüm: başlığı menü satırı gibi (rozetli), içindekiler kartın içinde bir kademe içeride, sade simgeli */
+.menu-alt{background:var(--yuzey-2)}
 .menu-alt>summary{display:flex;align-items:center;gap:var(--b3);min-height:48px;padding:6px var(--b3);border-radius:var(--kose-1);color:var(--yazi);font-size:var(--y17);font-weight:500;line-height:1.25;list-style:none;cursor:pointer}
+.menu-grup>.liste>.menu-alt>summary{border-radius:0}
 .menu-alt>summary::-webkit-details-marker{display:none}
 .menu-alt>summary>.ik{color:var(--yazi-2)}
 .menu-alt>summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0;border:solid var(--yazi-3);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
 .menu-alt[open]>summary::after{transform:translateY(4px) rotate(-135deg)}
 .menu-alt>summary:active{background:var(--yuzey-3)}
-.menu-alt-ic{padding-left:var(--b6)}
+.menu-alt-ic{padding:0 var(--b2) var(--b2) calc(var(--b3) + 30px)}
+.menu-alt-ic>.satir{min-height:48px}
 .menu-anahtar{display:flex;align-items:center;gap:var(--b3);min-height:56px;cursor:pointer}
 .menu-bos{padding-block:var(--b6)}
 .menu-bos-yazi:empty{display:none}
@@ -290,7 +308,7 @@ body.arsiv .ust-hat,body.arsiv .panel-durum,body.arsiv .panel-eylem,body.arsiv .
 
 /* ───────────── Sade ana ekran (v242): dört büyük düğme, gerisi menüde ───────────── */
 /* Ana ekranda durum satırı, harita ve dört iş kalır: Yola çık / Durdur, Konvoyu izle, Bilgi notu, Mesajlar (560 anaYolYaz).
-   Kalkan düğmeler belgede durur (betikler onlara bağlı), yalnız görünmez; işleri menüde, kapalı "Diğer işler" bölümündedir
+   Kalkan düğmeler belgede durur (betikler onlara bağlı), yalnız görünmez; işleri menüdedir
    (Gidiş / Dönüş, Yolda bildir, Sesli asistan, Yer ara, Harita türü, arşiv kartının seyrek düğmeleri). Mesaj yazma "Mesajlar"dadır;
    komutan kartında yalnız son mesaja gelen yanıtlar (#kmtCevap) kalır. */
 :root{--gezinme-y:128px}
@@ -330,13 +348,6 @@ body:not(.takipte):not(.komutan):not(.tkAcik) :is(.ust-hat,.panel-gost){display:
 /* yeni bilgi notu işareti ve okunmamış mesaj sayısı düğmenin sağ üst köşesinde */
 .ana-is>.sekme-nokta{top:var(--b2);right:var(--b2);left:auto}
 .ana-is>.rozet{position:absolute;top:6px;right:6px;box-shadow:0 0 0 2px var(--yuzey-3)}
-
-/* Menüdeki "Diğer işler": ana ekrandan kalkan bütün işler burada; başlığı büyük, içindekiler girintisiz */
-.menu-diger{margin-top:var(--b1)}
-.menu-diger>summary{min-height:60px;border:1px solid var(--cizgi-2);background:var(--yuzey-2)}
-.menu-diger>summary .satir-ad{font-weight:600}
-.menu-diger[open]>summary{margin-bottom:var(--b3)}
-.menu-diger-ic>.menu-grup:first-child{margin-top:0}
 
 /* düğme boyu (--gezinme-y − 25)/2: üst çizgi 1, iç boşluk 8+8, sıra arası 8 px. Kısa dik ekranda 45 px'e iner (dokunma
    hedefi en az 44); yatay telefonda dördü tek sırada */

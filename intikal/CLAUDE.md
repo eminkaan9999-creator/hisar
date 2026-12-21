@@ -46,7 +46,7 @@ güzergâh koridorunu ve bulunduğu yeri ayrıntılı (13–14. kademe) indirir 
 iPhone'da ≈200 önbellek, ≈30 bin parça açılışı ≈10 sn yavaşlatıyordu; fazlası telefonlardan bir kez silinir, `haritaFazlaSil`).
 Kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar ve iPhone açılışını yavaşlatır.
 
-## Ana ekran ve menü düzeni (v242)
+## Ana ekran ve menü düzeni (v244)
 
 Ana ekranda yalnız durum satırı, harita (hız, varış, "konumum") ve dört büyük düğme vardır (`html/010-ana-ekran.html` `#altNav`,
 `js/560` `anaYolYaz`/`anaYolTikla`); başlıkta "Menü" (`#anaMenu`). İlk düğme bu telefonda süren işi durdurur: intikal ("Durdur",
@@ -58,15 +58,25 @@ düğmeleri, yakınlaştırma) belgede durur, yalnız CSS ile gizlidir (`30-cati
 durum sınıfları (`#bStart.stop`, `#bIzle.on`) güncel kalır. Durum değişince sahipleri `anaYolYaz()` çağırır (390, 090, 370,
 480, 330). Ana ekrana yeni düğme eklenmez.
 
-Menüde her şey tek kapalı "Diğer işler" bölümündedir (`#menuDiger`; çekmece her açılışta kapalı başlar, aramada kendiliğinden
-açılır). İçinde başta iki kapı: "Yeni konvoy" (öbürlerinde "Araca katıl"; `#bYolaCik` = `yolaCik`, role göre kısa seçim: komutan
-hızlı konvoy, güzergah, araç ekle, izinli intikal; öbürleri bu telefon bir araçta, izinli intikal; tek seçenek kalırsa iş
-doğrudan açılır) ve "Konvoyu izle" (Konvoy durumunu açar; uzaktan izlemeyi yalnız başka bir telefon intikali şu an yürütüyorsa
-(ana satır son 30 dakikada başka cihazdan yazılmış) kendiliğinden başlatır). Sonra ana ekrandan kalkanların satırları: Gidiş /
-Dönüş (`bYonDegis`), Yolda bildir (`bYolBildir`), Sesli asistan (`bAsistan`), Yer ara (`bYerAra`), Harita türü (`bKatman`).
-Eski satırlar herkeste kapalı "Tüm konvoy işleri" bölümündedir (`#menuKonvoy`; gizlenmez, aramada bulunur, kimlikleri aynı).
-Role göre yer değiştiren yalnız Bilgi notu biçimidir (`MENU_KOMUTAN`): komutan olmayanda Gelişmiş'te. Yeni menü satırı
-eklemeden önce mevcut bölümlerden birine sığıp sığmadığına bakın; "Diğer işler"in üst düzeyine yeni satır eklenmez.
+Menü açık ve gruplu: İntikal, Harita, Hesap ve paylaşım, Ayarlar (`html/100-menu.html` `.menu-grup`; satırı kalmayan grup
+görünmez), en altta kapalı Gelişmiş. v242'nin tek kapalı "Diğer işler" bölümü (`#menuDiger`) kalktı. İntikal grubunun başında
+iki kapı: "Yeni konvoy" (öbürlerinde "Araca katıl"; `#bYolaCik` = `yolaCik`, role göre kısa seçim (`YOLA_CIK`): komutan hızlı
+konvoy, güzergah, araç ekle, bu telefon bir araçta, izinli intikal; öbürleri bu telefon bir araçta, izinli intikal; tek seçenek
+kalırsa iş doğrudan açılır) ve "Konvoyu izle" (Konvoy durumunu açar; uzaktan izlemeyi yalnız başka bir telefon intikali şu an
+yürütüyorsa (ana satır son 30 dakikada başka cihazdan yazılmış) kendiliğinden başlatır). Ardından Gidiş / Dönüş (`bYonDegis`),
+Yolda bildir (`bYolBildir`), Sesli asistan (`bAsistan`); Harita grubunda Yer ara (`bYerAra`), Harita türü (`bKatman`). Alt
+bölümler (`.menu-alt`: Tüm konvoy işleri `#menuKonvoy`, Biten intikaller, Ses ve Harita ayarları) çekmecenin her açılışında
+kapalı başlar, aramada kendiliğinden açılır; eski satırlar herkeste "Tüm konvoy işleri"ndedir (gizlenmez, kimlikleri aynı). Role
+göre yer değiştiren yalnız Bilgi notu biçimidir (`MENU_KOMUTAN`): komutan olmayanda Gelişmiş'te. Yeni menü satırı eklemeden önce
+mevcut gruplardan ya da alt bölümlerden birine sığıp sığmadığına bakın; yeni grup açılmaz.
+
+**Komutan telefonu konvoyu kendiliğinden izler** (v244, `js/560` `konvoyOtoIzle`): kurucu, onay yetkilisi ya da subay/astsubay
+(`menuKomutanMi`) telefonu boştayken (kendi intikali, araç, canlı konum, izleme, biten intikal görünümü, açık pencere ya da menü
+yokken) ana satırı açılıştan 4 sn sonra (730 `basla`), öne gelince ve 2 dakikada bir okur; satır son 5 dakikada başka cihazdan
+yazılmışsa ve intikal varmamışsa izleme sessizce açılır (`it_izleOto` = intikalin başlangıç damgası `sb`). Kendiliğinden açılan
+izleme varıştan 30 dk sonra, 6 saat yayın gelmeyince ya da son yayın bu telefonunsa kapanır. Kullanıcı izlemeyi bırakırsa (402
+`bIzle`) `it_izleBirak` = o intikalin damgası: aynı intikal için yeniden açılmaz, yeni intikal yine açılır. Sınamalarda komutan
+telefonu, başka telefonun süren intikalinde açılışta izleme kipine geçer (`kapilar.mjs` `oto-izle`).
 
 ## Yol kaydı, arka plan konumu ve satır alanları (v239)
 
@@ -105,6 +115,15 @@ eklemeden önce mevcut bölümlerden birine sığıp sığmadığına bakın; "D
   beklenir, pencere nasıl kapanırsa kapansın konum o an istenir (`it_konumOn`: bir daha gösterilmez). Kullanıcının başlattığı işler
   (Yola çık, canlı konum…) bekletilmez. Sınamada bu durum `konumIzni: 'sor'` ile kurulur; varsayılan telefonlarda çıkmaz.
 
+## Bilgi notu görseli (v244)
+
+`js/070` `gorselHazirla`: paylaşılan görsel haritada seçili türle çizilir (`gorselTur`: Uydu, Harita, Gece; "oto" saate göre).
+Uydu: Esri karoları (güvenli modda `uydu` aracısı). Harita/Gece: vektör harita ekran dışı bir MapLibre ile (güvenli modda yerel
+`harita-tr/`); olmazsa karo yedeği, o da olmazsa uydu; hiçbiri gelmezse altlıksız çizilir ve il/ilçe adları telefondaki listeden
+yazılır. Önce altlıksız çizim gösterilir, altlık gelince yenilenir; tam gelen altlık aynı çerçeve için saklanır (`GH`), WebGL
+bağlamı tükenmesin diye indirmeler sırayla. Bütün nokta adları yazılır (çakışan ad ikinci halkaya, çizgiyle), varışa ilçesi eklenir.
+Sınama: `not.mjs` görseli yeniden tasarlandığı için eski örnekle karşılaştırmaz (`TUVAL_YENI`).
+
 ## Bozulmaması gereken sözleşmeler (sahadaki eski sürümler bunlara bağlı)
 
 - Derlenmiş `index.html` içinde `const SURUM=<sayı>;` dizgisi birebir bulunur (eski sürüm yeni sayfayı bununla tanır).
@@ -130,8 +149,9 @@ Sunucu işlevlerinin kaynağı bu depoda değil, Supabase'tedir. Değiştirmeden
 - **Rütbesiz giriş:** hesap rütbeyle açılmışsa ("Tnk.Tğm.Ad Soyad") ve `giris`te yazılan ad bulunamazsa sunucu, adı yazılan ad
   soyadla (önünde boşluk ya da nokta) biten tek hesap varsa `{yeniden: ad_k}` döner (aranan en az 5 harf); istemci aynı şifreyle o
   adla bir kez yeniden dener (anahtarlar kayıttaki addan türer, `hesapTuret`). `hesap` işlevi bunu yapar; istemci (v243) `kur`
-  yanıtındaki `yeniden`i de işler, `kur`a aynı ek gelince kurulumsuz telefonda da çalışır. Eski istemciler `kur`un bu yanıtında
-  yalnız `hata` metnini gösterir.
+  yanıtındaki `yeniden`i de işler; `kur` (2026-12-21'den beri) de aynı yanıtı (200, `{yeniden, hata}`) verir, kurulumsuz telefonda da
+  çalışır. Eski istemciler `kur`un bu yanıtında yalnız `hata` metnini gösterir. `hesap` ve `kur` subay rütbesi olarak `Asteğm.`'i de
+  tanır.
 - **Geçici hata:** `hesap` ve `kur`, veritabanı anlık yanıt vermezse 503 `{hata, gecici: 1}` döner. İstemci bunu
   oturumun kapanması ya da hesabın silinmesi saymamalı; oturum yalnız `oturum: 0` gelince silinir.
 - **Kurulum kodu:** `hesap` işlevinin `durum` yanıtındaki `ayar` kurulum kodunu içermez; kod yalnız `kur` işlevinin

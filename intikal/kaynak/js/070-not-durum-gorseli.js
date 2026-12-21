@@ -252,22 +252,25 @@ function gorselHaritaCiz(g, F, ox, oy, alt, yazi) {
   // yazılar üst üste binmesin: yerleşen her kutu (araç, nokta, yazı) burada tutulur
   const kutu = [];
   const cak = r => kutu.some(k => r.x < k.x + k.w && r.x + r.w > k.x && r.y < k.y + k.h && r.y + r.h > k.y);
+  // yazının yeri: noktanın sağı, solu, üstü, altı ve çaprazları; yakında yer yoksa biraz uzakta (noktaya ince çizgiyle bağlanır)
   const yerlestir = (x, y, w, h) => {
-    const A = [
-      [x + 22, y - h / 2],
-      [x - 22 - w, y - h / 2],
-      [x - w / 2, y - 24 - h],
-      [x - w / 2, y + 24],
-      [x + 14, y - h - 14],
-      [x - w - 14, y - h - 14],
-      [x + 14, y + 14],
-      [x - w - 14, y + 14]
-    ];
-    for (const [ax, ay] of A) {
-      const r = { x: ax, y: ay, w, h };
-      if (ax < 10 || ay < 10 || ax + w > mw - 10 || ay + h > mh - 56 || cak(r)) continue;
-      kutu.push(r);
-      return r;
+    for (const d of [1, 2.5]) {
+      const A = [
+        [x + 22 * d, y - h / 2],
+        [x - 22 * d - w, y - h / 2],
+        [x - w / 2, y - 24 * d - h],
+        [x - w / 2, y + 24 * d],
+        [x + 20 * d, y - h - 20 * d],
+        [x - w - 20 * d, y - h - 20 * d],
+        [x + 20 * d, y + 20 * d],
+        [x - w - 20 * d, y + 20 * d]
+      ];
+      for (const [ax, ay] of A) {
+        const r = { x: ax, y: ay, w, h, uzak: d > 1 };
+        if (ax < 10 || ay < 10 || ax + w > mw - 10 || ay + h > mh - 56 || cak(r)) continue;
+        kutu.push(r);
+        return r;
+      }
     }
     return null;
   };
@@ -310,7 +313,22 @@ function gorselHaritaCiz(g, F, ox, oy, alt, yazi) {
       kisa = true;
     }
     if (!r) return;
-    g.fillStyle = 'rgba(16,23,34,.9)';
+    if (r.uzak) {
+      /* uzaktaki yazı noktasına bağlanır: noktadan kutunun en yakın yerine */
+      const bx = Math.max(r.x, Math.min(p.x, r.x + r.w)),
+        by = Math.max(r.y, Math.min(p.y, r.y + r.h));
+      g.lineCap = 'round';
+      g.strokeStyle = '#101722';
+      g.lineWidth = 7;
+      g.beginPath();
+      g.moveTo(p.x, p.y);
+      g.lineTo(bx, by);
+      g.stroke();
+      g.strokeStyle = '#fff';
+      g.lineWidth = 3;
+      g.stroke();
+    }
+    g.fillStyle = '#101722';
     g.beginPath();
     g.roundRect(r.x, r.y, r.w, r.h, 12);
     g.fill();
@@ -326,18 +344,29 @@ function gorselHaritaCiz(g, F, ox, oy, alt, yazi) {
   // harita inmediyse il ve ilçe merkezlerinin adları (yalnız görünen alandakiler; noktaların yazılarının üstüne binmez)
   if (!(alt && alt.cv))
     try {
+      let n_ = 0;
       const L_ = ilceListe()
-        .filter(x => x.il || F.z >= 8.5)
+        .filter(x => x.il || F.z >= 7.5)
         .map(x => ({ x, p: pr([x.la, x.lo]) }))
         .filter(o => o.p[0] > 20 && o.p[0] < mw - 20 && o.p[1] > 20 && o.p[1] < mh - 70)
-        .sort((a, b) => b.x.il - a.x.il)
-        .slice(0, 60);
+        .sort((a, b) => b.x.il - a.x.il);
       g.lineJoin = 'round';
       L_.forEach(({ x, p }) => {
+        if (n_ >= 45) return;
         g.font = (x.il ? '800 32px ' : '600 26px ') + F_;
-        const w = g.measureText(x.ad).width,
-          r = { x: p[0] + 12, y: p[1] - 20, w: w + 8, h: 40 };
-        if (r.x + r.w > mw - 10 || cak(r)) return;
+        const w = g.measureText(x.ad).width + 8,
+          h = 40;
+        /* yazı noktanın sağında; sığmazsa solunda, üstünde ya da altında */
+        const r = [
+          { x: p[0] + 12, y: p[1] - h / 2 },
+          { x: p[0] - 12 - w, y: p[1] - h / 2 },
+          { x: p[0] - w / 2, y: p[1] - 12 - h },
+          { x: p[0] - w / 2, y: p[1] + 10 }
+        ]
+          .map(o => ({ ...o, w, h }))
+          .find(o => o.x > 8 && o.y > 8 && o.x + o.w < mw - 8 && o.y + o.h < mh - 52 && !cak(o));
+        if (!r) return;
+        n_++;
         kutu.push(r);
         g.fillStyle = '#4a4f57';
         g.beginPath();
@@ -345,9 +374,9 @@ function gorselHaritaCiz(g, F, ox, oy, alt, yazi) {
         g.fill();
         g.lineWidth = 7;
         g.strokeStyle = 'rgba(255,255,255,.92)';
-        g.strokeText(x.ad, p[0] + 14, p[1]);
+        g.strokeText(x.ad, r.x + 4, r.y + h / 2);
         g.fillStyle = x.il ? '#20242b' : '#3b4048';
-        g.fillText(x.ad, p[0] + 14, p[1]);
+        g.fillText(x.ad, r.x + 4, r.y + h / 2);
       });
     } catch (_) {}
   // araç: mavi nokta, beyaz halka

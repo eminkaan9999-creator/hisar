@@ -78,6 +78,8 @@ const R2_17_ALANLAR = { not: R2_17, paylasNot: R2_17, oto: R2_17, paylasOto: R2_
  * Biçim senaryoları. depo(K, TOP): K = kurulum nesnesi (it_cfg), TOP = güzergâhın uzunluğu (m).
  * fark: v220 çıktısından beklenen çıktıyı üreten işlevler (yalnız bilerek değiştirilen yerler); tuvalFark: içeriği bilerek değişen çizimler.
  */
+// v244: durum görseli seçili harita türüyle (gerçek harita, bütün noktaların adları) yeniden tasarlandı; v220 çizimiyle karşılaştırılmaz
+const TUVAL_YENI = /^gorsel$/;
 const SENARYOLAR = [
   { ad: 'yeni', aciklama: 'yeni başlamış (yalnız hareket)', depo: K => ({ it_cfg: K, it_s_G: { p: 1700, g: [0], e: [gec(0, 12)] } }) },
   {
@@ -438,6 +440,10 @@ async function bicim(o) {
       const dosya = path.join(CIKTI, 'bicim', sn.ad + '-' + k);
       pngYaz(dosya + '-v220.png', f.eski);
       if (f.yeni) pngYaz(dosya + '-yeni.png', f.yeni);
+      if (TUVAL_YENI.test(k)) {
+        tuvalSonuc.push(k + ' yeniden tasarlandı (v244), karşılaştırılmaz');
+        continue;
+      }
       dogrula(!f.boyut, sn.ad + ' · ' + k + ': boyut farklı ' + f.boyut);
       if (sn.tuvalFark && sn.tuvalFark.test(k)) {
         tuvalSonuc.push(k + ' beklenen fark (' + f.farkli + ' piksel)');

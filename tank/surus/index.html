@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Hisar TEAT · Sürüş simülasyonu</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#07111b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="stylesheet" href="yazi.css">
+<style>
+:root{--bg:#07111b;--pn:rgba(8,18,28,.78);--ln:rgba(140,165,185,.28);--ink:#eef2f5;--mu:#9fb0be;--au:#d4b06a;--tq:#5fd0c8;--ok:#58d38c;--bad:#ff6b57;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:500 14px/1.35 "Hisar Inter",system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+button{font:inherit;color:inherit;border:1px solid var(--ln);background:var(--pn);border-radius:10px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:none}
+button:focus-visible{outline:2px solid var(--au);outline-offset:2px}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+/* sürücü periskobu çerçevesi */
+#per{position:fixed;inset:0;pointer-events:none;display:none}
+body.sur #per{display:block}
+#per i{position:absolute;background:#0a0d0c}
+#per .t{left:0;right:0;top:0;height:9%;background:linear-gradient(#050706,#12160f 80%,#1d2219)}
+#per .b{left:0;right:0;bottom:0;height:7%;background:linear-gradient(#1d2219,#10130d 25%,#050706)}
+#per .l,#per .r{top:0;bottom:0;width:4%;background:linear-gradient(90deg,#050706,#151a12)}#per .r{right:0;transform:scaleX(-1)}
+#per .d{top:0;bottom:0;width:14px;margin-left:-7px;background:linear-gradient(90deg,#1c2118,#070908 30%,#070908 70%,#1c2118)}
+#per .d.a{left:24%}#per .d.z{left:76%}
+/* üst şerit */
+#ust{position:fixed;left:calc(10px + var(--sal));right:calc(10px + var(--sar));top:calc(8px + var(--sat));display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+#ust>*{pointer-events:auto}
+#ust .x{width:44px;padding:0;font-size:20px}
+#gor{flex:1;max-width:460px;margin:0 auto;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:7px 12px 8px;pointer-events:none!important}
+#gor b{display:block;font-size:15px;color:var(--au)}#gor span{display:block;font-size:13px;color:var(--ink);opacity:.92}
+#gor em{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.13);margin-top:6px;overflow:hidden}#gor em i{display:block;height:100%;background:var(--tq);width:0}
+#yer{position:fixed;left:calc(10px + var(--sal));top:calc(100px + var(--sat));display:flex;gap:6px}
+#yer button{min-height:36px;font-size:13px;padding:0 12px}
+button[aria-pressed=true]{border-color:var(--au);color:var(--au);background:rgba(44,36,16,.85)}
+#msj{position:fixed;left:50%;bottom:calc(150px + var(--sab));width:max-content;transform:translateX(-50%);max-width:88vw;padding:8px 14px;border-radius:10px;background:var(--pn);border:1px solid var(--ln);font-weight:650;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
+#msj.on{opacity:1}#msj.bad{border-color:var(--bad);color:#ffc0b6}#msj.ok{border-color:var(--ok);color:#b9f2d0}
+/* kumanda */
+#alt{position:fixed;left:calc(10px + var(--sal));right:calc(10px + var(--sar));bottom:calc(10px + var(--sab));display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:end;pointer-events:none}
+#alt>*{pointer-events:auto}
+#kol{height:118px;max-width:230px;border-radius:16px;border:1px solid var(--ln);background:var(--pn);position:relative;overflow:hidden}
+#kol svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#ped{justify-self:end;display:flex;gap:8px;width:100%;max-width:210px}
+#ped>div{flex:1;height:118px;border-radius:14px;border:1px solid var(--ln);background:var(--pn);position:relative;overflow:hidden}
+#ped>div::after{content:"";position:absolute;inset:8px;border-radius:8px;background:repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 4px,transparent 4px 13px)}
+#ped i{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(95,208,200,.5)}#fr i{background:rgba(255,107,87,.55)}
+#ped b{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:13px;z-index:1;text-shadow:0 1px 3px #000}
+#ort{display:flex;flex-direction:column;align-items:center;gap:6px}
+#gos{width:176px;height:92px;display:block}
+#vit{display:flex;gap:4px}#vit button{width:33px;min-height:44px;padding:0;font-weight:700;border-radius:8px}
+#yan{position:fixed;right:calc(10px + var(--sar));top:calc(100px + var(--sat));display:flex;flex-direction:column;gap:6px;align-items:stretch}
+#yan button{width:80px;padding:0 4px;font-size:13px;min-height:44px}
+#sisp{position:fixed;right:calc(98px + var(--sar));top:calc(148px + var(--sat));width:212px;background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}
+#sisp h3{margin:0;font-size:14px;display:flex;justify-content:space-between}#sisp h3 span{color:var(--mu);font-weight:500}
+.tup{display:flex;justify-content:space-between}.tup div{display:grid;grid-template-columns:repeat(3,18px);gap:5px}
+.tup i{width:18px;height:18px;border-radius:50%;border:2px solid #6c7a84;background:#101820}.tup i.d{background:var(--ok);border-color:#a9efc6}
+#sisp .r{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}#sisp button{font-size:13px;padding:0 6px}#sisp button:disabled{opacity:.4}
+#s-em[aria-pressed=true]{border-color:var(--bad);color:#ffc0b6;background:rgba(80,20,14,.8)}
+/* giriş ve sonuç */
+.ort{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:calc(14px + var(--sat)) calc(14px + var(--sar)) calc(16px + var(--sab)) calc(14px + var(--sal));background:linear-gradient(180deg,rgba(7,17,27,.45),rgba(7,17,27,0) 28%,rgba(7,17,27,.2) 45%,rgba(7,17,27,.93) 78%);overflow-y:auto;touch-action:pan-y}
+.ort>div{width:100%;max-width:560px}
+.ort h1{font:400 clamp(34px,9.5vw,54px)/1.02 "HT Anton",Impact,sans-serif;margin:0 0 6px;text-transform:uppercase}
+.ort p{margin:0 0 14px;color:#cdd7df}
+.sec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}.sec.iki{grid-template-columns:repeat(2,minmax(0,1fr))}
+.go{width:100%;min-height:54px;background:var(--au);color:#15202a;border:0;font-weight:750;font-size:17px}
+.go+button,.go+a{margin-top:8px;width:100%;display:grid;place-items:center;color:var(--ink);text-decoration:none;min-height:44px}
+#yuk{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;justify-items:center;gap:14px;z-index:9;text-align:center}
+#yuk em{width:210px;height:4px;border-radius:3px;background:#1a2b39;overflow:hidden}#yuk em i{display:block;height:100%;width:8%;background:var(--au);transition:width .25s}
+#son ol{margin:0 0 12px;padding-left:20px;max-height:26vh;overflow:auto;color:#ffd0c8}#son .st{font-size:30px;color:var(--au);letter-spacing:4px}
+@media (orientation:landscape) and (max-height:520px){#yer{left:calc(64px + var(--sal));top:calc(8px + var(--sat));flex-direction:column;gap:4px}#yer button{min-height:40px}#gor{max-width:360px}#msj{bottom:calc(142px + var(--sab))}
+#yan{top:calc(58px + var(--sat));display:grid;grid-template-columns:78px 78px}#yan button{width:auto;min-height:44px}#sisp{top:calc(58px + var(--sat));right:calc(178px + var(--sar));width:232px;gap:6px;padding:8px}#sisp h3{font-size:13px}#sisp button{min-height:40px}.tup i{width:14px;height:14px}.tup div{grid-template-columns:repeat(3,14px)}
+#kol,#ped>div{height:112px}#gos{width:176px;height:84px}.ort h1{font-size:34px}.ort{background:linear-gradient(90deg,rgba(7,17,27,.92),rgba(7,17,27,.55) 45%,rgba(7,17,27,0) 75%);justify-content:flex-start}.ort>div{max-width:400px}}
+@media (max-width:430px) and (orientation:portrait){#msj{bottom:calc(228px + var(--sab))}#alt{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#ort{grid-column:1/-1;grid-row:1;flex-direction:row;justify-content:space-between;width:100%}#gos{width:172px;height:78px}#vit button{width:34px}#vit{gap:3px}#kol,#ped{max-width:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Üç boyutlu sürüş alanı ve M60A3 tankı"></canvas>
+<div id="per" aria-hidden="true"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d a"></i><i class="d z"></i></div>
+<div id="oyun" hidden>
+<div id="ust"><button class="x" id="cik" type="button" aria-label="Çık">‹</button><div id="gor" role="status"><b id="g-a"></b><span id="g-m"></span><em><i id="g-i"></i></em></div><button class="x" id="ses" type="button" aria-label="Ses" aria-pressed="true">♪</button></div>
+<div id="yer" role="group" aria-label="Görüş"><button type="button" data-k="sur">Sürücü</button><button type="button" data-k="kom">Komutan</button><button type="button" data-k="dis">Dış</button></div>
+<div id="msj" role="status"></div>
+<div id="yan"><button id="aku" type="button" aria-pressed="false">Akü</button><button id="mars" type="button">Marş</button><button id="elf" type="button" aria-pressed="true">El freni</button><button id="far" type="button" aria-pressed="false">Far</button><button id="kul" type="button" aria-pressed="false">Kule izle</button><button id="sis" type="button" aria-pressed="false">Sis</button></div>
+<div id="sisp" hidden><h3>Sis havanları <span id="s-n">12 / 12</span></h3><div class="tup"><div id="s-l"></div><div id="s-r"></div></div><button id="s-em" type="button" aria-pressed="false">Emniyet kapalı tutuyor</button><div class="r"><button type="button" data-s="l">Sol</button><button type="button" data-s="r">Sağ</button><button type="button" data-s="h">Hepsi</button></div><button type="button" id="s-dol">Yeniden doldur</button></div>
+<div id="alt"><div id="kol" role="slider" aria-label="Yön kolu" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><svg viewBox="0 0 230 118" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="km" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d676c"/><stop offset=".5" stop-color="#2c3337"/><stop offset="1" stop-color="#12171a"/></linearGradient></defs><path d="M22 96a130 130 0 0 1 186 0" fill="none" stroke="#33434f" stroke-width="3"/><g id="kg"><rect x="108" y="54" width="14" height="60" rx="4" fill="url(#km)"/><rect x="36" y="42" width="158" height="16" rx="8" fill="url(#km)"/><rect x="26" y="34" width="46" height="32" rx="12" fill="#14181a" stroke="#4b565c"/><rect x="158" y="34" width="46" height="32" rx="12" fill="#14181a" stroke="#4b565c"/></g><text x="115" y="20" text-anchor="middle" fill="#9fb0be" font-size="12">◂ yön ▸</text></svg></div>
+<div id="ort"><canvas id="gos"></canvas><div id="vit" role="group" aria-label="Hız kolu"></div></div>
+<div id="ped"><div id="fr" role="slider" aria-label="Fren"><i></i><b>Fren</b></div><div id="gz" role="slider" aria-label="Gaz"><i></i><b>Gaz</b></div></div></div>
+</div>
+<div class="ort" id="bas" hidden><div><h1>Sürüş simülasyonu</h1><p>M60A3'ü sürücü mahallinden, komutan kulesinden ya da dışarıdan sür. Her tekerlek arazide ayrı çalışır.</p>
+<div class="sec iki" id="b-t"></div><div class="sec" id="b-h"></div><button class="go" id="b-go" type="button">Tanka bin</button><a href="../index.html">Hisar TEAT menüsü</a></div></div>
+<div class="ort" id="son" hidden><div><h1 id="o-b"></h1><div class="st" id="o-y"></div><p id="o-s"></p><ol id="o-l"></ol><button class="go" id="o-t" type="button">Yeniden sür</button><button id="o-m" type="button">Seçim ekranı</button></div></div>
+<div id="yuk"><b id="y-t">Arazi ve tank hazırlanıyor</b><em><i id="y-i"></i></em></div>
+<script src="three.min.js"></script><script src="model.js"></script><script src="dunya.js"></script><script src="ses.js"></script><script src="surus.js"></script>
+</body>
+</html>

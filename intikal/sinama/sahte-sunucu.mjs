@@ -806,7 +806,17 @@ export class SahteSunucu {
     }
     if (islem === 'giris') {
       const h = this.tablo.hesap.find(x => x.kanal === KANAL && x.ad_k === ad_k);
-      if (!h) return J({ hata: 'Bu ad soyadla hesap bulunamadı. Önce hesap oluşturun.' }, 404);
+      if (!h) {
+        // kur v4 (v243): "Murat Demir" yazıldı, kayıt rütbeyle ("tnk.tğm.murat demir"): tek aday varsa istemci onunla yeniden
+        // dener (hesap işlevindeki gibi). Eski istemciler "yeniden"i tanımaz, hata metnini gösterir.
+        const ara = ad_k.replace(/[%_]/g, '');
+        const adaylar = ara.length >= 5
+          ? this.hesaplar(KANAL).filter(x => x.ad_k.endsWith(ara) && x.ad_k.length > ara.length && [' ', '.'].includes(x.ad_k.charAt(x.ad_k.length - ara.length - 1)))
+          : [];
+        if (adaylar.length === 1)
+          return J({ yeniden: adaylar[0].ad_k, hata: 'Bu ad soyadla hesap bulunamadı. Adınızı hesabı açarken yazdığınız gibi (rütbesiyle) yazın.' });
+        return J({ hata: 'Bu ad soyadla hesap bulunamadı. Önce hesap oluşturun.' }, 404);
+      }
       const hata = this._sifreSina(h, dogrula);
       if (hata) return hata;
       if (h.onay === 'red') return J({ hata: 'Başvurunuz reddedildi.' }, 403);

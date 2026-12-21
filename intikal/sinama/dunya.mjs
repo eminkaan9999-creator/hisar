@@ -218,6 +218,7 @@ let _telefonNo = 0;
  * @param {'kabul'|'ret'|Function} [sec.diyalog]  yerel confirm()/alert() pencerelerine yanıt (varsayılan: kabul)
  * @param {boolean} [sec.ac]             sayfayı hemen aç ve uygulamanın hazır olmasını bekle (varsayılan: true)
  * @param {object}  [sec.baglam]         browser.newContext'e eklenecek seçenekler
+ * @param {boolean} [sec.bagimsiz]       true: ana ekrana eklenmiş uygulama gibi açılır (navigator.standalone = true; iPhone'un ana ekran kipi)
  * @param {object}  [sec.dis]            bu telefona özel üçüncü taraf sahte ayarları (bkz. sahte-sunucu.mjs → bagla)
  */
 export async function telefonAc(browser, sunucu, sec = {}) {
@@ -275,6 +276,11 @@ export async function telefonAc(browser, sunucu, sec = {}) {
     try { Object.defineProperty(Navigator.prototype, 'canShare', { configurable: true, writable: true, value: () => true }); } catch (_) {}
   }, depo);
 
+  // ana ekrandaki uygulama (iPhone'da navigator.standalone): uygulama BAGIMSIZ'a göre başka yol izler (kurulum taşıma, konum adımları)
+  if (s.bagimsiz)
+    await context.addInitScript(() => {
+      try { Object.defineProperty(Navigator.prototype, 'standalone', { configurable: true, get: () => true }); } catch (_) {}
+    });
   if (s.konumKipi === 'sahte') await context.addInitScript(sahteKonumBetigi, { konum: s.konum ? { enlem: s.konum[0], boylam: s.konum[1], dogruluk: 8 } : null, izin: s.konumIzni === 'sor' ? 'sor' : !!s.konumIzni });
 
   const page = await context.newPage();

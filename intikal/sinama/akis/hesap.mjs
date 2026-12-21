@@ -623,6 +623,44 @@ const SENARYOLAR = {
     }
   },
 
+  rutbesiz: {
+    aciklama:
+      'Rütbeyle açılmış hesaba ("Tnk.Tğm.Ad Soyad") yalnız ad soyadla giriş: kurulumsuz telefonda ("kur": yeniden + kod) ve kurulumlu telefonda ("hesap")',
+    async kos(o) {
+      const { sunucu, kurulum, kanal } = o.dunya;
+      const kayitAd = 'Tnk.Tğm.Selim Kaya',
+        sifre = 'gecit1234';
+      const hs = sunucu.hesapEkle({
+        kanal,
+        ad: 'Tnk.Tğm. Selim KAYA',
+        giris: kayitAd,
+        profil: KISILER.bolukKomutani,
+        dogrula: dogrulamaOzeti(kanal, kayitAd, sifre)
+      });
+      // kurulumsuz telefon (silinip yeniden eklenmiş uygulama): giriş "kur" işlevine gider, sunucu kayıttaki adı verir
+      const R = await o.telefon('R', {});
+      await R.page.waitForSelector(H.pencere + '.open', { timeout: 15000 });
+      let r = await girisYap(R, { ad: 'Selim Kaya', sifre });
+      dogrula(r.durum === 'acildi', 'kurulumsuz telefonda rütbesiz giriş açılmalı: ' + JSON.stringify(r));
+      const gh = await R.hesap();
+      dogrula(gh && gh.c === hs.c && !!(await R.depoOku('it_cfg')), 'girişten sonra kurulum ve yerel hesap: ' + JSON.stringify(gh));
+      const kurG = sunucu.istekBul(k => k.telefon === 'R' && k.ad === 'kur' && k.islem === 'giris');
+      dogrula(
+        kurG.length === 2 && kurG[0].yanit && kurG[0].yanit.yeniden === kayitAd.toLocaleLowerCase('tr') && kurG[1].yanit && !!kurG[1].yanit.kod,
+        '"kur": önce kayıttaki ad, sonra kurulum kodu dönmeli: ' + JSON.stringify(kurG.map(k => [k.durum, k.yanit]))
+      );
+      // kurulumlu telefon: "hesap" işlevi de aynı adı verir; boşluk ve büyük/küçük harf fark etmez
+      const S = await o.telefon('S', { kurulum });
+      await S.page.waitForSelector(H.pencere + '.open', { timeout: 15000 });
+      r = await girisYap(S, { ad: 'selim   KAYA', sifre: 'yanlis1234' });
+      dogrula(r.durum === 'hata' && /Şifre yanlış/.test(r.ileti), 'rütbesiz adla yanlış şifre "Şifre yanlış" demeli: ' + JSON.stringify(r));
+      r = await girisYap(S, { ad: 'selim   KAYA', sifre });
+      dogrula(r.durum === 'acildi', 'kurulumlu telefonda rütbesiz giriş açılmalı: ' + JSON.stringify(r));
+      dogrula(((await S.hesap()) || {}).c === hs.c, 'kurulumlu telefonda yanlış hesap');
+      o.not('rütbeyle açılmış hesaba yalnız ad soyadla girildi: kurulumsuz telefonda "kur" kayıttaki adı verdi, kurulumlu telefonda "hesap"');
+    }
+  },
+
   cikisYarisi: {
     aciklama: 'Çıkış yarışı: açılış durum sorgusu ve profil kaydı yoldayken çıkış; yanıt gelince hesap geri yazılmamalı',
     async kos(o) {

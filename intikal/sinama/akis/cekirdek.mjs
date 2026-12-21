@@ -573,27 +573,49 @@ const BOLUMLER = {
       await F.page.waitForSelector('#gpsSerit', { state: 'hidden' });
       o.not('konum izni yokken takip açık kalmadı; "Konum kapalı" penceresi adımları gösterdi, haritada kırmızı şerit kaldı, izin gelince ikisi de kalktı (R2-21)');
 
-      // iPhone: ana ekrandaki uygulama Ayarlar'da kendi adıyla görünmez; adımlar "Safari Web Siteleri"ni ve son çare olarak
-      // silip yeniden eklemeyi (hesapla geri giriş) söyler
+      // iPhone, ana ekrandaki uygulama: iOS 26'dan beri bazı iPhone'lar bu uygulamalara konumu sormadan reddediyor (Safari'de çalışır,
+      // silip yeniden eklemek düzeltmiyor). Adımlar telefonun konumunu, "Konum ve Gizliliği Sıfırla"yı ve Safari'de kullanmayı (adresi
+      // kopyalama, hesapla giriş) söyler; silip yeniden eklemeyi söylemez (v243)
+      const IPHONE_UA =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
       const G = await o.telefon('G-iphone', {
         hesap: o.hesapA,
         konumIzni: false,
         konum: c.L[0],
-        baglam: {
-          userAgent:
-            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
-        }
+        bagimsiz: true,
+        baglam: { userAgent: IPHONE_UA, permissions: ['clipboard-read', 'clipboard-write'] }
       });
       await G.page.waitForSelector('#gpsSerit', { state: 'visible' });
       await G.page.click('#gpsSerit');
       await G.page.waitForSelector('#ovKonumIzin.open');
       const iMetin = await G.page.textContent('#ovKonumIzin');
       dogrula(
-        /Safari Web Siteleri/.test(iMetin) && /Ana Ekrana Ekle/.test(iMetin) && /Giriş yap/.test(iMetin) && !/Chrome/.test(iMetin),
-        'iPhone adımları eksik: ' + iMetin
+        /Safari Web Siteleri/.test(iMetin) &&
+          /Konum ve Gizliliği Sıfırla/.test(iMetin) &&
+          /Safari'de kullanın/.test(iMetin) &&
+          /Giriş yap/.test(iMetin) &&
+          /Ayarlar'ı kendisi açamaz/.test(iMetin) &&
+          !/Uygulamayı Sil|Ana Ekrana Ekle|Chrome/.test(iMetin),
+        'iPhone (ana ekran) adımları eksik: ' + iMetin
       );
       await cek(G, 'ana', 'konum-izni-yok-iphone');
-      o.not('iPhone\'da adımlar "Safari Web Siteleri"ni ve silip yeniden eklemeyi (ad soyad ve şifreyle geri giriş) söyledi');
+      await G.page.click('#ovKonumIzin [data-is="adresKopyala"]');
+      await toastBekle(G, /Adres kopyalandı/);
+      const pano = await G.page.evaluate(() => navigator.clipboard.readText());
+      dogrula(/\/intikal\/$/.test(pano) && !/index\.html|#|\?/.test(pano), 'kopyalanan adres yanlış: ' + pano);
+      o.not('iPhone\'da (ana ekran) adımlar "Konum ve Gizliliği Sıfırla"yı ve Safari\'de kullanmayı söyledi; "Adresi kopyala" uygulamanın adresini kopyaladı');
+
+      // iPhone, Safari sekmesi: sayfayı yenileme ve Safari ayarları; ana ekrana özgü adımlar yazılmaz
+      const G2 = await o.telefon('G-iphone-safari', { hesap: o.hesapA, konumIzni: false, konum: c.L[0], baglam: { userAgent: IPHONE_UA } });
+      await G2.page.waitForSelector('#gpsSerit', { state: 'visible' });
+      await G2.page.click('#gpsSerit');
+      await G2.page.waitForSelector('#ovKonumIzin.open');
+      const sMetin = await G2.page.textContent('#ovKonumIzin');
+      dogrula(
+        /Sayfayı yenileyin/.test(sMetin) && /Safari Web Siteleri/.test(sMetin) && !/Sıfırla|Adresi kopyala|Chrome/.test(sMetin),
+        'iPhone (Safari) adımları yanlış: ' + sMetin
+      );
+      o.not('iPhone\'da (Safari) adımlar sayfayı yenilemeyi ve Safari ayarlarını söyledi');
 
       // izin hiç sorulmamış ilk açılış: telefon sormadan önce bir kez "Birazdan telefon soracak" açıklaması çıkar; açıklama açıkken
       // konum istenmez, "Tamam"la istenir ve GPS kipi kurulur; açıklama bir daha çıkmaz (v243)

@@ -94,8 +94,10 @@ eklemeden önce mevcut bölümlerden birine sığıp sığmadığına bakın; "D
 - **Konum kapalı** (`js/302`): konum isteği "izin yok" (kod 1) dönünce ya da izin kaydı "reddedildi" deyince gövdeye
   `konumKapali` sınıfı konur; ana ekranda gizli `#gpsSerit` yalnız bu durumda kırmızı görünür, dokununca telefona göre (iPhone /
   Android / bilgisayar) adımlar açılır (`konumIzinYardim`). Konum gelince ya da izin kaydı değişince kendiliğinden kalkar.
-  iPhone'da ana ekrana eklenen uygulamaya bir kez "İzin Verme" denirse Ayarlar'dan açılmaz: tek çare silip Safari'den yeniden
-  eklemek ve hesapla girmektir (pencere bunu da yazar). Konum isteyen yeni kod `konumIzle`'yi (000) kullanmalı; doğrudan
+  iPhone'da ana ekrana eklenen uygulama (`BAGIMSIZ`) Ayarlar'da kendi adıyla görünmez ve Ayarlar'ı açamaz; iOS 26'dan beri bazı
+  iPhone'lar bu uygulamalara konumu sormadan reddediyor (Safari'de çalışır, silip yeniden eklemek düzeltmiyor). Pencere orada
+  telefonun konumunu, "Konum ve Gizliliği Sıfırla"yı (veri silmez) ve "Adresi kopyala" ile Safari'de kullanmayı (hesapla giriş)
+  yazar; Safari sekmesinde sayfayı yenileme ve Safari ayarlarını (v243). Konum isteyen yeni kod `konumIzle`'yi (000) kullanmalı; doğrudan
   `getCurrentPosition` kullanan yer, kod 1'de `konumIzinYok()` çağırmalıdır.
 - **İlk konum isteğinden önce açıklama** (v243, `js/302` `konumIzinHazir`): haritanın GPS kipi (280 `gpsKontrol`) konumu
   kendiliğinden ilk kez istemeden önce, bu telefonda konum hiç alınmamışsa (`it_konumIzin` yok) ve izin kaydı "verildi"/"reddedildi"
@@ -125,6 +127,11 @@ Sunucu işlevlerinin kaynağı bu depoda değil, Supabase'tedir. Değiştirmeden
   zaten kayıtlı, başarı sayılır); tabloyu okuyamaz, değiştiremez, silemez. Bildirim yalnız `bildir` işlevine
   `{kanal, jeton, abone: 1, endpoint, c}` ile eşlenmiş (`dogrulandi`) aboneliklere gider. Bu eşleme (`aboneBagla`)
   kaldırılırsa telefonlar bildirim almaz.
+- **Rütbesiz giriş:** hesap rütbeyle açılmışsa ("Tnk.Tğm.Ad Soyad") ve `giris`te yazılan ad bulunamazsa sunucu, adı yazılan ad
+  soyadla (önünde boşluk ya da nokta) biten tek hesap varsa `{yeniden: ad_k}` döner (aranan en az 5 harf); istemci aynı şifreyle o
+  adla bir kez yeniden dener (anahtarlar kayıttaki addan türer, `hesapTuret`). `hesap` işlevi bunu yapar; istemci (v243) `kur`
+  yanıtındaki `yeniden`i de işler, `kur`a aynı ek gelince kurulumsuz telefonda da çalışır. Eski istemciler `kur`un bu yanıtında
+  yalnız `hata` metnini gösterir.
 - **Geçici hata:** `hesap` ve `kur`, veritabanı anlık yanıt vermezse 503 `{hata, gecici: 1}` döner. İstemci bunu
   oturumun kapanması ya da hesabın silinmesi saymamalı; oturum yalnız `oturum: 0` gelince silinir.
 - **Kurulum kodu:** `hesap` işlevinin `durum` yanıtındaki `ayar` kurulum kodunu içermez; kod yalnız `kur` işlevinin

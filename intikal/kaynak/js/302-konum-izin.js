@@ -25,23 +25,43 @@ function konumIzinYok() {
   konumKapaliYaz(true);
   if (!pencereAcikMi('ovKonumIzin')) konumIzinYardim();
 }
+// Uygulamanın adresi (Safari'de açmak için kopyalanır)
+function konumUygulamaAdresi() {
+  return location.origin + location.pathname.replace(/index\.html$/, '');
+}
 // Telefona göre ayar adımları (telefonun kendi menü adlarıyla)
 function konumIzinAdimlar() {
   const ua = navigator.userAgent || '',
-    site = esc(location.hostname || 'bu site'),
-    adres = esc((location.hostname + location.pathname).replace(/index\.html$/, '') || 'bu adres');
+    site = esc(location.hostname || 'bu site');
+  const sistem =
+    '<b>Ayarlar</b> &gt; <b>Gizlilik ve Güvenlik</b> &gt; <b>Konum Servisleri</b>: en üstteki düğme açık olsun; aynı listede <b>S</b> harfindeki <b>Safari Web Siteleri</b>\'ne girip <b>Uygulamayı Kullanırken</b>\'i seçin, <b>Kesin Konum</b>\'u açın.';
+  /* iPhone'da ana ekrana eklenen uygulama: iOS 26'dan beri bazı iPhone'lar bu uygulamalara konumu sormadan reddediyor (Safari'de
+     çalışır; silip yeniden eklemek düzeltmiyor). Web uygulaması Ayarlar'ı açamaz. Bilinen çare "Konum ve Gizliliği Sıfırla"
+     (veri silmez, izinleri yeniden sordurur); olmazsa HİSAR Safari'de kullanılır (depo ayrıdır: hesapla girilir). */
+  if (KUR_IOS && BAGIMSIZ)
+    return (
+      '<ol class="adimlar">' +
+      '<li>' +
+      sistem +
+      '</li>' +
+      "<li>Yine olmazsa: <b>Ayarlar</b> &gt; <b>Genel</b> &gt; <b>Aktar veya iPhone'u Sıfırla</b> &gt; <b>Sıfırla</b> &gt; <b>Konum ve Gizliliği Sıfırla</b> (telefon şifrenizi ister). Hiçbir şey silinmez; uygulamalar konum ve benzeri izinleri yeniden sorar. Sonra HİSAR'ı açın, konum sorulunca <b>İzin Ver</b>'e dokunun.</li>" +
+      "<li>O da olmazsa HİSAR'ı Safari'de kullanın: <b>Adresi kopyala</b>'ya dokunun, Safari'yi açıp adres çubuğuna yapıştırın; konum sorulunca <b>İzin Ver</b>" +
+      (hesapVar()
+        ? ', sonra <b>Giriş yap</b>: ad soyadınız ve şifrenizle hesabınız, kurulumunuz ve mesajlarınız gelir.'
+        : ', sonra size gönderilen kurulum bağlantısını Safari\'de açın.') +
+      '<br><button type="button" class="dugme kucuk" data-is="adresKopyala">' +
+      ik('kopyala') +
+      'Adresi kopyala</button></li>' +
+      '</ol>'
+    );
   if (KUR_IOS)
     return (
       '<ol class="adimlar">' +
-      "<li>HİSAR'ı tamamen kapatın (ekranın altından yukarı kaydırıp bekleyin, HİSAR'ı yukarı atın) ve yeniden açın; konum sorulursa <b>İzin Ver</b>'e dokunun.</li>" +
-      '<li>Sormazsa: <b>Ayarlar</b> &gt; <b>Gizlilik ve Güvenlik</b> &gt; <b>Konum Servisleri</b>. En üstteki düğme açık olsun. HİSAR bu listede kendi adıyla görünmez: <b>S</b> harfindeki <b>Safari Web Siteleri</b>\'ne girin, <b>Uygulamayı Kullanırken</b>\'i seçin, <b>Kesin Konum</b>\'u açın.</li>' +
-      "<li>Yine sormazsa: <b>Ayarlar</b> &gt; <b>Uygulamalar</b> &gt; <b>Safari</b> (eski iPhone'larda <b>Ayarlar</b> &gt; <b>Safari</b>): aşağıdaki <b>Konum</b> ayarı <b>Sor</b> olsun. Sonra HİSAR'ı yeniden kapatıp açın.</li>" +
-      "<li>Safari'de konum çalışıp HİSAR'da çalışmıyorsa iPhone, ana ekrandaki uygulamaya bir kez verilen <b>İzin Verme</b> cevabını hatırlıyordur; ayardan değişmez. HİSAR'ı ana ekrandan silin (simgeye basılı tutun &gt; <b>Uygulamayı Sil</b>), Safari'de <b>" +
-      adres +
-      '</b> adresini açıp <b>Paylaş</b> &gt; <b>Ana Ekrana Ekle</b> ile yeniden ekleyin; açınca konum sorulursa <b>İzin Ver</b>' +
-      (hesapVar()
-        ? ', sonra <b>Giriş yap</b>: ad soyadınız ve şifrenizle hesabınız, kurulumunuz ve mesajlarınız geri gelir.</li>'
-        : ', sonra size gönderilen kurulum bağlantısıyla yeniden kurun.</li>') +
+      '<li>Sayfayı yenileyin; konum sorulursa <b>İzin Ver</b>\'e dokunun.</li>' +
+      '<li>Sormazsa: ' +
+      sistem +
+      '</li>' +
+      "<li>Yine sormazsa: <b>Ayarlar</b> &gt; <b>Uygulamalar</b> &gt; <b>Safari</b> (eski iPhone'larda <b>Ayarlar</b> &gt; <b>Safari</b>): aşağıdaki <b>Konum</b> ayarı <b>Sor</b> olsun. Sonra sayfayı yenileyin.</li>" +
       '</ol>'
     );
   if (/Android/i.test(ua)) {
@@ -76,7 +96,9 @@ function konumIzinYardim() {
     baslik: 'Konum kapalı',
     govde:
       '<div class="yigin">' +
-      '<p class="aciklama">HİSAR bu telefonda konumunuzu alamıyor: telefonun konumu ya da bu uygulamanın konum izni kapalı. Şöyle açılır:</p>' +
+      (KUR_IOS && BAGIMSIZ
+        ? '<p class="aciklama">HİSAR bu telefonda konumunuzu alamıyor. iPhone\'un yeni sürümlerinde ana ekrana eklenen uygulamalara konum verilmeyebiliyor (Safari\'de çalışır). Ana ekrandaki web uygulaması Ayarlar\'ı kendisi açamaz; şöyle açılır:</p>'
+        : '<p class="aciklama">HİSAR bu telefonda konumunuzu alamıyor: telefonun konumu ya da bu uygulamanın konum izni kapalı. Şöyle açılır:</p>') +
       konumIzinAdimlar() +
       '<p class="dipnot">' +
       (KUR_IOS
@@ -94,9 +116,20 @@ function konumIzinYardim() {
     ov.addEventListener('click', e => {
       const b = e.target.closest('[data-is="konumDene"]');
       if (b) konumYenidenDene(b);
+      if (e.target.closest('[data-is="adresKopyala"]')) konumAdresKopyala();
     });
   }
   pencereAc(ov);
+}
+// iPhone'da Safari'de açmak için uygulamanın adresini panoya kopyalar; kopyalanamazsa adres yazılır
+async function konumAdresKopyala() {
+  const a = konumUygulamaAdresi();
+  try {
+    await navigator.clipboard.writeText(a);
+    toast('Adres kopyalandı: Safari\'yi açıp adres çubuğuna yapıştırın');
+  } catch (_) {
+    toast('Safari\'de şu adresi açın: ' + a);
+  }
 }
 // Konumu bir kez ister: gelirse uyarı kalkar ve GPS kipi yeniden kurulur; izin yine yoksa adımlar ekranda kalır
 function konumYenidenDene(b) {
@@ -128,8 +161,8 @@ function konumYenidenDene(b) {
   }
 }
 // ===== İlk konum isteğinden önce kısa açıklama (v243) =====
-/* Telefon konum iznini bir kez sorar. iPhone'da ana ekrandaki uygulamaya bir kez "İzin Verme" denirse ayarlardan açılmaz (silip
-   yeniden eklemek gerekir); soru uygulama açılır açılmaz, ne olduğu anlaşılmadan gelince yanlışlıkla "İzin Verme" deniyordu.
+/* Telefon konum iznini bir kez sorar. iPhone'da ana ekrandaki uygulamaya bir kez "İzin Verme" denirse ayarlardan açılmaz ("Konum ve
+   Gizliliği Sıfırla" gerekir); soru uygulama açılır açılmaz, ne olduğu anlaşılmadan gelince yanlışlıkla "İzin Verme" deniyordu.
    Haritanın GPS kipi (280 gpsKontrol) konumu kendiliğinden ilk kez istemeden önce, izin bu telefonda hiç verilmemişse (it_konumIzin
    yok) ve izin kaydı "verildi"/"reddedildi" demiyorsa bir kez "Birazdan telefon soracak: İzin Ver'e dokunun" yazılır. Başka pencere
    ya da menü açıkken (giriş, kurulum…) beklenir. Pencere nasıl kapanırsa kapansın konum o an istenir; it_konumOn açıklamanın bir
@@ -157,7 +190,9 @@ function konumOnAc() {
       '<p class="aciklama">HİSAR haritada yerinizi ve hızınızı göstermek, yolunuzu kaydetmek için konumunuzu kullanır.</p>' +
       (KUR_IOS
         ? '<p class="konum-on">Birazdan telefon soracak: <b>İzin Ver</b>’e dokunun.</p>' +
-          '<p class="dipnot">“İzin Verme” derseniz iPhone bunu ayarlardan geri açtırmıyor: uygulamayı silip yeniden eklemek gerekir.</p>'
+          (BAGIMSIZ
+            ? '<p class="dipnot">“İzin Verme” derseniz iPhone bu uygulamaya bir daha sormuyor; geri açmak için Ayarlar’da “Konum ve Gizliliği Sıfırla” gerekir.</p>'
+            : '<p class="dipnot">“İzin Verme” derseniz açmak için Safari ayarlarına girmek gerekir.</p>')
         : '<p class="konum-on">Birazdan ' +
           (tel ? 'telefon' : 'tarayıcı') +
           ' konum izni soracak: <b>izin verin</b>.</p>' +

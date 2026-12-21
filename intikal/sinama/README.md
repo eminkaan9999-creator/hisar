@@ -97,7 +97,7 @@ Kurallar:
 | `kurulumUret({ birlik, noktalar, kanalli = true, iletisim })` → `{ cfg, kimlik: { jeton, kanal }, kisa: { id, anahtar, kod, dosya }, tamKod }` | sınama kurulumu (`it_cfg`), kanal/jeton, kısa link; `kanalli: false` → paylaşımsız |
 | `kurulumTanit(sunucu, kurulum)` | kısa link dosyası, ana kanal ve `kur`'un vereceği kodu sunucuya tanıtır (`dunyaKur` çağırır) |
 | `tarayiciAc(secenekler?)` → `Browser` | başsız Chromium |
-| `telefonAc(browser, sunucu, { url, ad, kurulum, kurulumYolu: 'link'\|'yerel'\|'yok', linkEki, hesap, depo, konum, konumIzni, konumKipi, serviceWorkers, vektorHarita, diyalog, ac, baglam, dis })` → `Telefon` | mobil bağlam + sayfa; sahte sunucuya bağlar; konum benzetimi; hata toplar; uygulama hazır olana dek bekler |
+| `telefonAc(browser, sunucu, { url, ad, kurulum, kurulumYolu: 'link'\|'yerel'\|'yok', linkEki, hesap, depo, konum, konumIzni, konumKipi, serviceWorkers, vektorHarita, diyalog, ac, baglam, bagimsiz, dis })` → `Telefon` | mobil bağlam + sayfa; sahte sunucuya bağlar; konum benzetimi; hata toplar; uygulama hazır olana dek bekler |
 | `hazirHesap(sunucu, kurulum, { profil, kurucu, yetkili, sifreDogrulama })` → `{ c, ad, oturum, profil, depo }` | hesabı sunucuya doğrudan ekler; `telefonAc(..., { hesap })` ile oturum açık başlar |
 | `menuSec(telefon, id, { yol = 'kimlik', zorla = false })` | menü öğesini düğme kimliğiyle (`#bKd` …) tetikler; görünmüyorsa doğrudan `click()`; `yol: 'cekmece'` → v220 çekmecesinden |
 | `pencereKapat(telefon, id?)` · `anaEkran(telefon)` | açık pencereyi kendi kapatma düğmesiyle kapatır · hepsini kapatıp haritaya döner |
@@ -123,6 +123,7 @@ Kurallar:
 | `SECICI` · `MENU` · `KISILER` · `ORNEK_NOKTALAR` · `gorunenAd(p)` · `girisAdi(p)` | seçiciler · menü düğmesi kimlikleri · örnek personel · örnek güzergah · ad biçimleri |
 
 `konumIzni`: `true` (varsayılan; izin verilmiş) · `false` (istekler "izin yok" hatası alır, izin kaydı "denied") · `'sor'` (izin hiç sorulmamış ilk açılış: izin kaydı "prompt", ilk konum isteği "İzin Ver" sayılır; istek sayısı `window.__sinamaKonum.istek`).
+`bagimsiz: true`: ana ekrana eklenmiş uygulama gibi açılır (`navigator.standalone`); iPhone kullanıcı ajanıyla birlikte iPhone'un ana ekran kipini sınar.
 
 `Telefon`: `page`, `context`, `ad`, `diyaloglar`, `konsolHatalari`, `sayfaHatalari` · `git(hash)`, `adresAc(adres)`, `yenile()`, `yenilenmeBekle(eylem)` ·
 `konumAyarla(enlem, boylam, { dogruluk, hiz, yon })`, `konumHatasi(kod)` · `depoOku(anahtar)`, `hesap()`, `acikPencereler()`, `toast()` ·

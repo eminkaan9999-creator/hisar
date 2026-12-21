@@ -408,6 +408,9 @@ async function hesapGonder(islem, ad, girisAd, profil, yenidenAd, km) {
       pub: govde.pub,
       gizli: govde.gizli
     });
+    // hesap rütbeyle açılmış ("Tnk.Tğm.Ad Soyad"), yalnız "Ad Soyad" yazıldı: sunucu kayıttaki adı verir, aynı şifreyle onunla
+    // yeniden denenir (anahtar kayıttaki addan türer; "hesap" işlevindeki gibi, v243)
+    if (j2.yeniden && islem === 'giris' && !yenidenAd) return () => hesapIslem('giris', String(j2.yeniden), km);
     if (j2.bekliyor) {
       KB = { ad: girisAd || ad, dog, km, t0: Date.now() };
       hsSifreTemizle();

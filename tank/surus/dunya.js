@@ -113,7 +113,7 @@ el[0]=1;el[1]=0;el[2]=0;el[3]=0;el[4]=0;el[5]=-ty;el[6]=-tz;el[7]=0;el[8]=0;el[9
 /* işaretler: bayrak ve taktik numara */
 function lev(w,h,W,H,f,x,y,z,rx,ry,rz){var M=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:tex(cnv(W,H,f),0,1),transparent:true,roughness:.85,polygonOffset:true,polygonOffsetFactor:-2}));M.rotation.order='ZXY';M.rotation.set(rx,ry,rz);M.position.set(x,y,z);R.turret.add(M);}
 function bay(G,w,h){G.fillStyle='#b01626';G.fillRect(0,0,w,h);G.fillStyle='#ece6da';G.beginPath();G.arc(h*.5,h*.5,h*.25,0,6.3);G.fill();G.fillStyle='#b01626';G.beginPath();G.arc(h*.5625,h*.5,h*.2,0,6.3);G.fill();G.fillStyle='#ece6da';G.beginPath();for(var i=0;i<5;i++){var a=Math.PI+i*4*Math.PI/5;G[i?'lineTo':'moveTo'](h*.8208+Math.cos(a)*h*.125,h*.5+Math.sin(a)*h*.125);}G.closePath();G.fill();}
-lev(.3,.2,192,128,bay,.42,-3.156,1.92,Math.PI/2,0,0);lev(.4,.2,192,96,function(G,w,h){G.fillStyle='#d9d2b4';G.font='700 84px Arial Narrow,Arial';G.textAlign='center';G.textBaseline='middle';G.fillText('172',w/2,h/2+4);},0,-3.001,1.92,Math.PI/2,0,0);
+lev(.3,.2,192,128,bay,.42,-3.156,1.92,Math.PI/2,0,0);lev(.4,.2,192,96,function(G,w,h){G.fillStyle='#d9d2b4';G.font='700 58px Arial Narrow,Arial';G.textAlign='center';G.textBaseline='middle';G.fillText('HİSAR',w/2,h/2+4);},0,-3.001,1.92,Math.PI/2,0,0);
 R.flag=fm;R.mat=mat;return R;};
 
 /* ---- parçacıklar: toz, duman, alev, izli mermi ---- */

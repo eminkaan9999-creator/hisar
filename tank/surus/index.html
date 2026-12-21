@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
-<link rel="stylesheet" href="yazi.css?v=39">
+<link rel="stylesheet" href="yazi.css?v=40">
 <style>
 :root{--bg:#0b0f0d;--pn:rgba(13,17,15,.82);--ln:rgba(214,210,190,.24);--ink:#ece9db;--mu:#a6ab9c;--au:#e0aa12;--tq:#a9c9b4;--ok:#6fcf8a;--bad:#ff6b57;--pl:#111513;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -122,7 +122,7 @@ button{border-radius:5px}.go{color:#14130c;border-radius:5px}.kg{background:#111
 #a-g{border:1.5px solid var(--au);background:rgba(38,30,6,.95);border-radius:4px}#a-g small{color:#eadfb7}#a-g i{background:var(--au);color:#14130c;border-radius:3px}
 @media (max-width:899px) and (orientation:portrait){#an button:last-child{grid-column:1/-1;min-height:58px}}
 #kb{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + var(--sab));gap:6px;flex-wrap:wrap;justify-content:center;width:min(96vw,640px);z-index:2}body.kule #kb{display:flex}body.kule.mahal #kb,body.kule.ng #kb,body.kule.ng #yer,body.kule.ng #gor{display:none}body.kule #alt,body.kule #yan{display:none}
-#kb{flex-wrap:nowrap;width:min(98vw,940px)}#kb button{min-height:44px;flex:0 0 auto;min-width:88px;font-size:13.5px;padding:0 6px}#kb-d{flex:1 1 auto;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;color:var(--ink);background:var(--pn);border:1px solid var(--ln);border-radius:5px;padding:4px 8px}@media (max-width:700px){#kb{flex-wrap:wrap}#kb button{flex:1 1 60px;min-width:0}#kb-d{order:-1;flex-basis:100%}}
+#kb{flex-wrap:nowrap;width:min(98vw,940px)}#kb button{min-height:44px;flex:0 0 auto;min-width:88px;font-size:13.5px;padding:0 6px}#kb-d{flex:1 1 auto;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;color:var(--ink);background:var(--pn);border:1px solid var(--ln);border-radius:5px;padding:4px 8px}@media (max-width:700px){#kb{flex-wrap:wrap;gap:5px}#kb button{flex:1 1 60px;min-width:0;font-size:12.5px;padding:0 3px;line-height:1.15}#kb-d{order:-1;flex-basis:100%}}
 #ng{position:fixed;inset:0;z-index:3;pointer-events:none}#ng .nm{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,transparent 0,transparent calc(min(40vh,46vw) - 2px),#000 min(40vh,46vw))}
 #ng .nh,#ng .nv{position:absolute;left:50%;top:50%;background:rgba(0,0,0,.85)}#ng .nh{width:min(30vh,34vw);height:1.5px;margin:-.75px 0 0 calc(min(30vh,34vw)/-2)}#ng .nv{height:min(30vh,34vw);width:1.5px;margin:calc(min(30vh,34vw)/-2) 0 0 -.75px}
 #ng .nt{position:absolute;left:0;right:0;top:calc(64px + var(--sat));text-align:center;color:#e9e6d8}#ng .nt b{display:block;font-size:16px}#ng .nt span{font-size:14px;color:var(--au)}
@@ -147,7 +147,7 @@ button{border-radius:5px}.go{color:#14130c;border-radius:5px}.kg{background:#111
 <div id="kapi" hidden><div class="kb"><b>Hız kolu</b><button type="button" id="kp-k" aria-label="Kapat">×</button></div>
 <svg id="kp-s" viewBox="0 0 220 310" role="img" aria-label="Hız kolu kapısı"><path class="yv" d="M70 50V260M70 50H150M70 120H150M70 190H150"/><path class="yi" d="M70 50V260M70 50H150M70 120H150M70 190H150"/><circle class="hd" data-g="N" cx="28" cy="50" r="24"/><circle class="hd" data-g="P" cx="194" cy="50" r="24"/><circle class="hd" data-g="L" cx="194" cy="120" r="24"/><circle class="hd" data-g="H" cx="194" cy="190" r="24"/><circle class="hd" data-g="R" cx="28" cy="260" r="24"/><text data-g="N" x="28" y="61">N</text><text data-g="P" x="194" y="61">P</text><text data-g="L" x="194" y="131">L</text><text data-g="H" x="194" y="201">H</text><text data-g="R" x="28" y="271">R</text><g id="kp-t"><circle r="25" class="tg"/><circle r="17" class="tk"/></g></svg>
 <p id="kp-b"></p><div class="kf"><button type="button" id="kp-f" aria-pressed="false">Fren pedalı</button><div class="kg2"><span>Fren basıncı <b id="kp-p">0 psi</b></span><em><i id="kp-i"></i><u></u></em></div></div></div>
-<div id="kb" role="group" aria-label="Kule bölmeleri"><button type="button" data-o="nis">Nişancı</button><button type="button" data-o="kom">Komutan</button><button type="button" data-o="dol">Doldurucu</button><button type="button" data-o="orta">Genel</button><span id="kb-d" role="status"></span></div>
+<div id="kb" role="group" aria-label="Kule bölmeleri"><button type="button" data-o="nis">Nişancı</button><button type="button" data-o="kom">Komutan</button><button type="button" data-o="kup">Tnk.K. kulesi</button><button type="button" data-o="dol">Doldurucu</button><button type="button" data-o="orta">Genel</button><span id="kb-d" role="status"></span></div>
 <div id="ng" hidden><div class="nm"></div><i class="nh"></i><i class="nv"></i><div class="nt"><b id="ng-a"></b><span id="ng-m"></span></div><div class="nb"><button type="button" id="ng-z">Görüş alanı</button><button type="button" id="ng-l">Mesafe ölç</button><button type="button" id="ng-c">Gözü çek</button></div></div>
 <div id="msj" role="status"></div>
 <div id="yan"><button id="aku" type="button" aria-pressed="false">Kontak</button><button id="mars" type="button">Marş</button><button id="far" type="button" aria-pressed="false">Far</button><button id="kul" type="button" aria-pressed="false">Kule izle</button><button id="sis" type="button" aria-pressed="false">Sis</button></div>
@@ -171,6 +171,6 @@ button{border-radius:5px}.go{color:#14130c;border-radius:5px}.kg{background:#111
 <div class="lev" id="tus" hidden><div class="kg"><h2>Kumandalar</h2><table><thead><tr><th>İşlem</th><th>Klavye</th><th>Oyun kolu</th></tr></thead><tbody id="t-b"></tbody></table><p>Fareyle sürükleyince etrafa bakılır, dış görüşte tekerlek uzaklığı değiştirir.</p><div class="alt"><button type="button" class="go" data-kapat>Tamam</button></div></div></div>
 <div class="lev" id="drk" hidden><div class="kg"><h2>Sürüş duraklatıldı</h2><p>Devam etmek için sürüşe dön.</p><div class="alt"><button type="button" class="go" id="dk-d">Sürüşe dön</button><button type="button" id="dk-k">Kumandalar</button><button type="button" id="dk-c">Sürüşten çık</button></div></div></div>
 <div id="yuk"><b id="y-t">Arazi ve tank hazırlanıyor</b><em><i id="y-i"></i></em></div>
-<script src="three.min.js?v=39"></script><script src="model.js?v=39"></script><script src="dunya.js?v=39"></script><script src="ses.js?v=39"></script><script src="kokpit.js?v=39"></script><script src="surus.js?v=39"></script>
+<script src="three.min.js?v=40"></script><script src="model.js?v=40"></script><script src="dunya.js?v=40"></script><script src="ses.js?v=40"></script><script src="kokpit.js?v=40"></script><script src="surus.js?v=40"></script>
 </body>
 </html>

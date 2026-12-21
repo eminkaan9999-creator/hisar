@@ -56,7 +56,7 @@ var M=new T.Mesh(g,m);M.receiveShadow=true;M.matrixAutoUpdate=false;scene.add(M)
 /* ---- gökyüzü ---- */
 D.gok=function(scene){var u=D.sky={uS:{value:new T.Vector3()},uA:{value:new T.Color()},uB:{value:new T.Color()},uN:{value:0},uTm:D.uTm},m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:u,vertexShader:'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}',
 fragmentShader:NG+'uniform vec3 uS,uA,uB;uniform float uN,uTm;varying vec3 d;float f(vec2 p){float a=0.,b=.5;for(int i=0;i<5;i++){a+=b*vc(p);p=p*2.07+3.1;b*=.5;}return a;}void main(){vec3 v=normalize(d);float h=max(0.,v.z);vec3 c=mix(uB,uA,pow(h,.42));float s=max(0.,dot(v,uS));c+=vec3(1.,.72,.42)*pow(s,7.)*.28*(1.-uN)+vec3(1.,.93,.8)*(pow(s,900.)*3.+pow(s,90.)*.25)*(1.-uN*.9);if(v.z>.01){vec2 p=v.xy/(v.z+.13)*1.15+vec2(uTm*.0035,0.);float n=f(p),k=smoothstep(.5,.8,n)*smoothstep(.01,.16,v.z);float l=clamp((n-f(p+uS.xy*.12))*3.+.62,0.,1.2);c=mix(c,mix(vec3(.6,.63,.68),vec3(1.05,1.02,.97),l)*(1.-uN*.93),k*.86);if(uN>.5){vec2 q=v.xy/(v.z+.4)*95.;vec2 sc=fract(q)-.5;float st=step(.978,hc(floor(q)))*(1.-smoothstep(.04,.2,length(sc)));c+=st*(1.-k)*.55*hc(floor(q)+3.);}}gl_FragColor=vec4(pow(c,vec3(1./2.2)),1.);}'});
-var M=new T.Mesh(new T.SphereGeometry(1,40,24),m);M.frustumCulled=false;M.renderOrder=3;scene.add(M);};
+var M=new T.Mesh(new T.SphereGeometry(1,40,24),m);M.frustumCulled=false;M.renderOrder=3;M.gok=true;scene.add(M);};
 
 /* ---- bitki ve kaya ---- */
 D.bitki=function(scene){var i,k,x,y,z,s,mt=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),v=new T.Vector3(),sc=new T.Vector3(),c=new T.Color();

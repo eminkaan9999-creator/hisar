@@ -170,9 +170,9 @@ async function plSil(p) {
 function plBugunden() {
   const p = plYeni();
   p.ad =
-    (PTS[0] ? PTS[0][2] : '') +
+    noktaAdi(PTS[0]) +
     ' → ' +
-    (PTS[PTS.length - 1] ? PTS[PTS.length - 1][2] : '') +
+    noktaAdi(PTS[PTS.length - 1]) +
     ' (' +
     new Date().toLocaleDateString('tr-TR') +
     ')';

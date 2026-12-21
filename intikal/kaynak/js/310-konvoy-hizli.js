@@ -110,7 +110,8 @@ function hzKonum() {
     }
   });
 }
-// Konumun okunur yer adı: yakın kontrol noktası, yoksa mahalle/köy, ilçe, il (Nominatim, sonra Photon), en son koordinat
+// Konumun okunur yer adı: yakın kontrol noktası, yoksa mahalle/köy, ilçe, il (Nominatim, sonra Photon), yoksa telefonun içinden
+// (484 yerAdiYerel); hiçbiri bulunamazsa koordinat
 async function yerAdiBul(ll) {
   const ko = ll[0].toFixed(5) + ', ' + ll[1].toFixed(5);
   try {
@@ -125,11 +126,15 @@ async function yerAdiBul(ll) {
     });
     if (en && ed < 1500) return { kisa: String(en[2]), uzun: 'Kontrol noktası · ' + Math.round(ed) + ' m', ko };
   } catch (_) {}
-  // güvenli mod (001): adres servislerine istek gitmez; ad kendi haritamızdaki en yakın yerleşimden (030 yerelYerAdi)
-  if (GUV) {
-    const ad = yerelYerAdi(ll, 15);
-    return ad ? { kisa: ad, uzun: 'Yakındaki yerleşim', ko } : { kisa: 'Konum ' + ko, uzun: 'yer adı bulunamadı', ko };
-  }
+  // güvenli mod (001): adres servislerine istek gitmez; ad telefonun içinde bulunur
+  const yerel = async () => {
+    const ad = await yerAdiYerel(ll, 15),
+      ilce = ilceAdi(ll);
+    return ad
+      ? { kisa: ad, uzun: ilce && ilce !== ad ? ilce + ' yakını' : 'Yakındaki yerleşim', ko }
+      : { kisa: 'Konum ' + ko, uzun: 'yer adı bulunamadı', ko };
+  };
+  if (GUV) return yerel();
   const tek = a => [...new Set(a.filter(Boolean))];
   try {
     const c = new AbortController();
@@ -159,7 +164,7 @@ async function yerAdiBul(ll) {
     const P = tek([f.name, f.district || f.locality, f.city || f.county, f.state]);
     if (P.length) return { kisa: P[0], uzun: P.slice(1).join(', ') + (f.street ? ' · ' + f.street : ''), ko };
   } catch (_) {}
-  return { kisa: 'Konum ' + ko, uzun: 'yer adı bulunamadı', ko };
+  return yerel();
 }
 // Çıkışın yer adını bulur ve saklar
 async function hzYerAd(ll) {
@@ -233,6 +238,7 @@ async function hizliAc() {
 function hizliKur() {
   if (HZ.kuruldu) return;
   HZ.kuruldu = true;
+  htmlYaz($('hzTip'), '<option value="">Seçilmedi</option>' + TIPLER.map(x => '<option>' + esc(x) + '</option>').join(''));
   HZ.arama = yerAra($('hzNereye'), $('hzNereyeK'), (ll, ad_) => {
     const x = { ll, ad: String(ad_ || 'Nokta').slice(0, 40) };
     if (HZ.araMod) {
@@ -308,15 +314,16 @@ async function hizliBasla() {
     }
     if (!HZ.cikisAd) HZ.cikisAd = await hzYerAd(HZ.cikis);
     hizliUyari('');
-    const ad_ = $('hzAd').value.trim() || HZ.cikisAd + ' → ' + HZ.var.ad,
+    // iki uç aynı ilçedeyse çıkışın adı köyüyle, mahallesiyle yazılır: başlık "A – A İntikali" olmasın
+    if (araKucuk(HZ.cikisAd) === araKucuk(HZ.var.ad)) HZ.cikisAd = (await yerAdiYerel(HZ.cikis, 15, true)) || HZ.cikisAd;
+    const ad_ = HZ.cikisAd + ' → ' + HZ.var.ad,
       pl = $('hzPl').value.trim().toUpperCase(),
       per = Math.max(0, parseInt($('hzPer').value) || 0);
     const pl_ = {
       ad: '⚡ ' + ad_,
       hz: 1,
-      olay: $('hzAd').value.trim(),
       n: [{ ad: HZ.cikisAd, ll: HZ.cikis }].concat(HZ.ara, [HZ.var]),
-      a: [{ plaka: pl, tip: '', kom: '', er: per || '' }]
+      a: [{ plaka: pl, tip: $('hzTip').value, kom: '', er: per || '' }]
     };
     // eski güzergahı Planlar'a sakla
     try {

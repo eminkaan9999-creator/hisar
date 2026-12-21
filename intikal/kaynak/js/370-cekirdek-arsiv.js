@@ -36,7 +36,7 @@ function arsivUygula() {
   rotaKatmanUygula();
   anaYolYaz(); // biten intikalde ana düğme yeniden "Yola çık" seçeneklerini açar (560)
   if (!a) return;
-  const yol = (PTS[0][2] || '') + ' → ' + (PTS[PTS.length - 1][2] || '');
+  const yol = noktaAdi(PTS[0]) + ' → ' + noktaAdi(PTS[PTS.length - 1]);
   try {
     const z = intikalOzet(),
       el = $('akOz'),
@@ -171,7 +171,7 @@ async function bitenRotaKaydet() {
       const p = plBugunden();
       p.a = [];
       const bit = nbSonOlay(EV) || Date.now();
-      p.ad = (PTS[0][2] || '') + ' → ' + (PTS[PTS.length - 1][2] || '') + ' (' + new Date(bit).toLocaleDateString('tr-TR') + ')';
+      p.ad = noktaAdi(PTS[0]) + ' → ' + noktaAdi(PTS[PTS.length - 1]) + ' (' + new Date(bit).toLocaleDateString('tr-TR') + ')';
       const ayni = x =>
         x.ad === p.ad ||
         (x.n &&

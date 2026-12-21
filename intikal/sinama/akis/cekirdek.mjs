@@ -28,7 +28,7 @@ import {
   izlemeDurumu,
   intikalBaslat,
   intikalDurdur,
-  digerIslerAc,
+  menuSayfaAc,
   anaEkran,
   pencereKapat,
   uygulamaSun
@@ -1165,7 +1165,7 @@ const BOLUMLER = {
         once: () => Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'denied' })
       });
       dogrula((await o.menuEtiketi(N2, 'bBildM')) === 'İzin kapalı', 'izin kapalı etiketi yok');
-      await digerIslerAc(N2);
+      await menuSayfaAc(N2, 'ayar');
       await cek(N2, 'menu', 'bildirim-izin-kapali', undefined, t =>
         t.page.evaluate(() => document.getElementById('bBildM').scrollIntoView({ block: 'center' }))
       );

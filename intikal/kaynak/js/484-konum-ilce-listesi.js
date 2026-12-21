@@ -36,3 +36,27 @@ function ilceYakin(ll) {
   }
   return en ? Object.assign({}, en, { d: Math.round(enS + (en.il ? 5000 : 0)) }) : null;
 }
+// En yakın ilçenin adı; en (metre) verilirse yalnız o uzaklık içindeyse. Bulunamazsa ''. Açılışta liste kurulmadan da çağrılabilir
+function ilceAdi(ll, en) {
+  try {
+    const y = ilceYakin(ll);
+    return y && (en == null || y.d <= en) ? y.ad : '';
+  } catch (_) {
+    return '';
+  }
+}
+/* Bir noktanın yer adı, telefonun içinde (v246; konum hiçbir servise gitmez): ilçe merkezinin 4 km içindeyse ilçenin adı; değilse en
+   yakın yerleşim (haritanın yüklü parçaları 030; uydu açıkken çizim harita yüklü değildir, o zaman arama dizini 515), o da yoksa en
+   yakın ilçe. ince: önce yerleşim (köy, mahalle) aranır. km: yerleşimin en çok uzaklığı */
+async function yerAdiYerel(ll, km, ince) {
+  const ilce = ince ? '' : ilceAdi(ll, 4000);
+  if (ilce) return ilce;
+  const y = yerelYerAdi(ll, km);
+  if (y) return y;
+  try {
+    // dizin ilk kez inecekse en çok 6 sn beklenir (bağlantı kötüyse ilçe adı yazılır)
+    const d = await Promise.race([yaYakinYer(ll, km), new Promise(r => setTimeout(r, 6000, ''))]);
+    if (d) return d;
+  } catch (_) {}
+  return ilceAdi(ll) || null;
+}

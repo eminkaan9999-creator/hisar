@@ -60,6 +60,8 @@ map.on('click', async e => {
   try {
     const y = await yerAdiBul(ll);
     ad = y.kisa.startsWith('Konum ') ? 'Seçilen nokta' : y.kisa;
+    // çıkışla aynı ilçedeyse köyün, mahallenin adı
+    if (HZ.cikisAd && araKucuk(ad) === araKucuk(HZ.cikisAd)) ad = (await yerAdiYerel(ll, 15, true)) || ad;
   } catch (_) {}
   const x = { ll, ad: String(ad).slice(0, 40) };
   if (tur === 'ara') {

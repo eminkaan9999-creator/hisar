@@ -373,9 +373,10 @@ async function gzrGetir(url, ms) {
 }
 // Koordinatın yakınındaki yerleşimin adı (bulunamazsa null); alanlar: ters yer kaydındaki adres alanlarının öncelik sırası
 async function yerAdi(ll, zoom, alanlar) {
-  /* güvenli mod (001): adres servisine konum gitmez; ad kendi haritamızdaki en yakın yerleşimden (030) */
-  if (GUV) return yerelYerAdi(ll, zoom >= 14 ? 5 : 15);
-  if (navigator.onLine === false) return null;
+  /* güvenli mod (001): adres servisine konum gitmez; ad telefonun içinde bulunur (484 yerAdiYerel). Bağlantı yokken ve servis yanıt
+     vermeyince de öyle: noktanın adı koordinat ya da "Yeni nokta" kalmasın */
+  const yerel = () => yerAdiYerel(ll, zoom >= 14 ? 5 : 15, zoom >= 14);
+  if (GUV || navigator.onLine === false) return yerel();
   try {
     const j = await gzrGetir(
       'https://nominatim.openstreetmap.org/reverse?format=json&zoom=' + zoom + '&accept-language=tr&lat=' + ll[0] + '&lon=' + ll[1],
@@ -384,7 +385,7 @@ async function yerAdi(ll, zoom, alanlar) {
     const a = (j && j.address) || {};
     for (const k of alanlar) if (typeof a[k] === 'string' && a[k].trim()) return a[k].trim().slice(0, 80);
   } catch (_) {}
-  return null;
+  return yerel();
 }
 // Ağdan yer arar: önce Photon (harita merkezine yakın olanlar önce), sonuç yoksa Nominatim; ikisi de olmazsa null
 async function yerAgdanAra(q) {
@@ -550,29 +551,36 @@ async function yerBul(inp, hemen) {
   if (q === d.son && !hemen) return;
   d.son = q;
   const no = ++d.no;
-  /* güvenli mod (001): aranan yer dışarıya gönderilmez; kontrol noktaları, konvoy araçları ve son seçilen yerler aranır */
-  if (GUV) {
+  /* Güvenli modda (001) ve bağlantı yokken aranan yer dışarıya gönderilmez: kontrol noktaları, konvoy araçları, son seçilen yerler ve
+     telefondaki yer dizini (515: il, ilçe, köy, mahalle, akaryakıt, hastane…) aranır */
+  if (GUV || navigator.onLine === false) {
     const k = yerKucuk(q),
       Y = yerYerel(q).concat(
         (store.get('it_sonAra') || [])
           .filter(x => x && x.ll && x.ad && yerKucuk(x.ad).includes(k))
           .map(x => Object.assign({}, x, { tur: 'son' }))
       );
-    if (Y.length) yerCiz(d, Y);
-    else
+    if (!YA.dizin) yerCiz(d, Y, '', yerDurum('Aranıyor…', '', true));
+    let D = null;
+    try {
+      D = await yaAra(q);
+    } catch (_) {}
+    if (no !== d.no || inp.value.trim() !== q) return;
+    // son seçilen yer dizinde de çıkarsa bir kez yazılır
+    const H = Y.concat((D || []).filter(x => !Y.some(y => yerKucuk(y.ad) === yerKucuk(x.ad) && hav(y.ll, x.ll) < 500)));
+    if (H.length) yerCiz(d, H);
+    else if (D) yerCiz(d, [], '', yerDurum('Sonuç yok. Farklı yazmayı deneyin ya da yeri haritadan seçin.', 'ara'));
+    else {
+      d.son = '';
       yerCiz(
         d,
         [],
         '',
-        yerDurum(
-          'Güvenli modda adres araması kapalı (aranan yer dışarıya gönderilmez). Kontrol noktaları ve son seçilen yerler aranabilir; yeni noktayı haritaya dokunarak seçin.',
-          'kilit'
-        )
+        navigator.onLine === false
+          ? yerDurum('Bağlantı yok: arama yapılamadı.', 'wifi-yok')
+          : yerDurum('Arama yapılamadı. Bağlantıyı kontrol edip yeniden deneyin.', 'uyari')
       );
-    return;
-  }
-  if (navigator.onLine === false) {
-    yerCiz(d, [], '', yerDurum('Bağlantı yok: arama yapılamadı.', 'wifi-yok'));
+    }
     return;
   }
   yerCiz(d, [], '', yerDurum('Aranıyor…', '', true));

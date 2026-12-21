@@ -299,11 +299,12 @@ function gpsYakinYer(ll) {
   try {
     (PTS || []).forEach(p => {
       const d = hav(ll, [+p[4], +p[5]]);
-      if (isFinite(d) && (!en || d < en.d)) en = { d, ad: String(p[2] || p[0] || '') };
+      if (isFinite(d) && (!en || d < en.d)) en = { d, ad: noktaAdi(p) || String(p[0] || '') };
     });
   } catch (_) {}
   if (en && en.ad && en.d < 30000) return en.d < 300 ? en.ad : en.ad + ' yakını · ' + kmYaz(en.d);
-  return (+ll[0]).toFixed(5) + ', ' + (+ll[1]).toFixed(5);
+  const ilce = ilceAdi(ll, 25000);
+  return ilce ? ilce + ' yakını' : (+ll[0]).toFixed(5) + ', ' + (+ll[1]).toFixed(5);
 }
 // Açılışta (izin daha önce verildiyse) son bilinen konumu soluk işaretle gösterir ve haritayı oraya kurar; ilk GPS konumu gelince yerini alır
 function gmGeriYukle() {

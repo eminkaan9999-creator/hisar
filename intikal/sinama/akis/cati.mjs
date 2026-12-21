@@ -23,6 +23,7 @@ import {
   cekmeceAc,
   cekmeceKapat,
   menuSec,
+  menuSayfaAc,
   dokunSurukle
 } from '../dunya.mjs';
 import { orta, sayfaOku, kanalYamasi, belgeMi } from './cati-yardimci.mjs';
@@ -259,36 +260,38 @@ try {
     dogrula(await acikMi(A, '#cekPerde.acik'), 'perde açılmadı');
     // v242: dört ana düğme sekme değil; çekmece açıkken hiçbiri işaretli değildir
     dogrula((await etkinSekme(A)) === '', 'çekmece açıkken ana düğme işaretlenmemeli: ' + (await etkinSekme(A)));
-    // v244: menü açık ve gruplu (İntikal, Harita, Hesap ve paylaşım, Ayarlar); iki kapı en başta, alt bölümler kapalı başlar
-    const gruplar = await p.evaluate(() =>
-      [...document.querySelectorAll('#ovMenu .menu-grup')]
-        .filter(g => g.getClientRects().length)
-        .map(g => g.querySelector('.bolum-bas').textContent.trim())
+    // v246: menü tek ekrana sığan kutulardır; satırlar kutuların sayfalarındadır (ayrıntı: kapilar.mjs)
+    const kutular = await p.evaluate(() =>
+      [...document.querySelectorAll('#menuKutu .menu-kutu')].filter(b => b.getClientRects().length).map(b => b.querySelector('.satir-ad').textContent)
     );
     dogrula(
-      JSON.stringify(gruplar) === JSON.stringify(['İntikal', 'Harita', 'Hesap ve paylaşım', 'Ayarlar']),
-      'menü grupları: ' + JSON.stringify(gruplar)
+      kutular.join() === 'Yeni intikal,Konvoy,Harita,Konumum,Yolda bildir,Sesli asistan,Kişiler,Formlar,Raporlar,Ayarlar',
+      'menü kutuları: ' + kutular.join()
     );
-    const ilk = await p.evaluate(() =>
-      [...document.querySelectorAll('#ovMenu .satir')]
-        .filter(b => b.getClientRects().length && !b.closest('details:not([open])'))
-        .map(b => b.id)
-    );
-    dogrula(ilk[0] === 'bYolaCik' && ilk[1] === 'bKonvoyIzle', 'menü iki kapıyla başlamalı: ' + ilk.slice(0, 3).join(','));
-    const acikBolum = await p.evaluate(() => [...document.querySelectorAll('#ovMenu details')].filter(d => d.open).map(d => d.id));
-    dogrula(!acikBolum.length, 'alt bölümler kapalı başlamalı, açık: ' + acikBolum.join(','));
+    dogrula(!(await p.evaluate(() => document.getElementById('menuGelismis').open)), 'Gelişmiş kapalı başlamalı');
     const ad = await p.textContent('#ckHesAd');
     dogrula(/Kemal/.test(ad) && /AYDIN/.test(ad), 'hesap satırında ad yok: ' + ad);
     dogrula((await p.textContent('#ckHesRol')).trim() === 'Kurucu', 'hesap satırında rol yanlış');
-    dogrula(await p.locator('#bYon').isVisible(), "kurucu Yönetim'i görmeli");
-    const kusur = await p.evaluate(() =>
-      [...document.querySelectorAll('#ovMenu .satir')]
-        .filter(b => !b.hidden && !b.classList.contains('menu-gizli') && !b.closest('.menu-gizli, details:not([open])'))
-        .filter(b => !b.querySelector('.satir-ad').textContent.trim() || b.getBoundingClientRect().height < 44 || b.type !== 'button')
-        .map(b => b.id)
-    );
-    dogrula(!kusur.length, 'adı boş, 44 px\'ten alçak ya da type="button" olmayan satır: ' + kusur.join(','));
     await resim(A, 'menu', 'acik');
+    // kutular ve her sayfadaki satırlar: adı var, en az 44 px, gerçek düğme
+    const kusurlu = secici =>
+      p.evaluate(
+        s =>
+          [...document.querySelectorAll(s)]
+            .filter(b => b.getClientRects().length && !b.closest('details:not([open])'))
+            .filter(b => !b.querySelector('.satir-ad').textContent.trim() || b.getBoundingClientRect().height < 44 || b.type !== 'button')
+            .map(b => b.id || b.dataset.sayfa),
+        secici
+      );
+    const kusur = await kusurlu('#menuKutu .menu-kutu');
+    for (const sayfa of ['yol', 'konvoy', 'harita', 'konum', 'kisi', 'form', 'rapor', 'ayar']) {
+      await menuSayfaAc(A, sayfa);
+      kusur.push(...(await kusurlu('.menu-grup.acik .satir')));
+      if (sayfa === 'kisi') dogrula(await p.locator('#bYon').isVisible(), "kurucu Yönetim'i görmeli");
+    }
+    dogrula(!kusur.length, 'adı boş, 44 px\'ten alçak ya da type="button" olmayan öğe: ' + kusur.join(','));
+    await p.click('#mGeri');
+    await p.click('#mAraB');
     // arama: büyük/küçük harf ve Türkçe harf katlanır
     await p.fill('#ckAra', 'gece gorusu');
     await p.waitForFunction(
@@ -303,7 +306,7 @@ try {
         document.getElementById('bGG').classList.contains('menu-elendi')
     );
     await p.fill('#ckAra', 'simulasyon');
-    await p.waitForFunction(() => document.getElementById('menuGelismis').open);
+    await p.waitForFunction(() => document.getElementById('menuGelismis').open && document.getElementById('simOn').getClientRects().length > 0);
     await p.fill('#ckAra', 'qzxv');
     await p.waitForFunction(() => {
       const b = document.querySelector('#cekmece .menu-bos');
@@ -328,16 +331,20 @@ try {
       (await p.evaluate(() => document.activeElement && document.activeElement.dataset.k)) === 'menu',
       'kapatınca odak menü sekmesine dönmeli'
     );
-    await cekmeceAc(A);
+    // telefonda menü tam ekrandır; perde yatay ekranda görünür
     const g = p.viewportSize();
-    await p.locator('#cekPerde').click({ position: { x: g.width - 12, y: Math.round(g.height / 2) } });
+    await p.setViewportSize({ width: 844, height: 390 });
+    await cekmeceAc(A);
+    await p.locator('#cekPerde').click({ position: { x: 844 - 12, y: 195 } });
     await p.waitForFunction(() => !document.querySelector('#cekmece.acik'));
+    await p.setViewportSize(g);
     await cekmeceAc(A);
     await p.keyboard.press('Escape');
     await p.waitForFunction(() => !document.querySelector('#cekmece.acik'));
     await cekmeceAc(A);
-    // v244: liste açık gruplarla zaten uzun (kaydırılabilir)
-    // listede dikey çekiş listeyi kaydırır, çekmece açık kalır, satır açılmaz
+    // uzun sayfada (alçak ekranda Harita) dikey çekiş listeyi kaydırır, menü açık kalır, satır açılmaz
+    await p.setViewportSize({ width: 390, height: 520 });
+    await menuSayfaAc(A, 'harita');
     const liste = await p.locator('#ovMenu').boundingBox();
     const lx = Math.round(liste.x + liste.width / 2);
     await dokunSurukle(A, [lx, Math.round(liste.y + liste.height - 60)], [lx + 6, Math.round(liste.y + 80)], { sure: 300 });
@@ -350,7 +357,7 @@ try {
       const L = document.getElementById('ovMenu').getBoundingClientRect();
       // kapalı bölümdeki satırın da kutusu ölçülebilir (Chromium): yalnız açık bölümlerdeki satırlar
       const s = [...document.querySelectorAll('#ovMenu .satir')]
-        .filter(e => !e.closest('details:not([open])'))
+        .filter(e => e.getClientRects().length && !e.closest('details:not([open])'))
         .map(e => e.getBoundingClientRect())
         .find(r => r.height && r.top >= L.top && r.bottom <= L.bottom);
       return s ? Math.round(s.top + s.height / 2) : -1;
@@ -359,6 +366,7 @@ try {
     dogrula(bas, 'sola çekiş bir menü satırının üstünde başlamalı');
     await dokunSurukle(A, [x, y], [20, y], { sure: 160 });
     await p.waitForFunction(() => !document.querySelector('#cekmece.acik'));
+    await p.setViewportSize(g);
     dogrula((await etkinSekme(A)) === '', 'çekmece kapanınca ana düğme işaretlenmemeli: ' + (await etkinSekme(A)));
     // menüden seçilen öğe çekmeceyi kapatıp kendi işini açar
     await menuSec(A, 'bKural', { yol: 'cekmece' });
@@ -932,9 +940,11 @@ try {
       await cekmeceAc(A);
       const kusur = await p.evaluate(() => {
         const c = document.getElementById('cekmece').getBoundingClientRect();
-        const k = [...document.querySelectorAll('#ovMenu .satir')]
+        const k = [...document.querySelectorAll('#ovMenu .satir, #ovMenu .menu-kutu')]
           .filter(b => b.getClientRects().length && b.getBoundingClientRect().height < 44)
-          .map(b => b.id);
+          .map(b => b.id || b.dataset.sayfa);
+        const m = document.getElementById('ovMenu');
+        if (m.scrollHeight > m.clientHeight + 1) k.push('kutular sığmıyor ' + m.scrollHeight + ' > ' + m.clientHeight);
         if (c.right > innerWidth + 1 || c.width < 240) k.push('çekmece genişliği ' + Math.round(c.width));
         return k;
       });

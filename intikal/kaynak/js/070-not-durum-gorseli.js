@@ -807,7 +807,7 @@ function notYaz() {
         ik('belge') +
         (rotaYok
           ? '<b>Güzergâh yüklenmedi</b><span>Bilgi notu, kurulum yapılıp güzergâh yüklenince kendiliğinden hazırlanır.</span>'
-          : '<b>Bilgi notu boş</b><span>Bilgi notu biçiminde bölüm yok. Menü → Bilgi notu biçimi’nden bölüm ekleyin.</span>') +
+          : '<b>Bilgi notu boş</b><span>Bilgi notu biçiminde bölüm yok. Menü → Ayarlar → Bilgi notu biçimi’nden bölüm ekleyin.</span>') +
         '</div>'
     );
     try {

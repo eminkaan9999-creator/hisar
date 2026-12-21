@@ -67,6 +67,26 @@ async function yaAra(q) {
     return { ll: [r.la, r.lo], ad: yerAdKisa(r.ad), alt: yerAdKisa(tur + (r.yk ? ' · ' + r.yk + ' yakını' : '')), tur: 'yer' };
   });
 }
+// Dizinde bir noktaya en yakın yerleşim (şehir, ilçe, köy, mahalle, mezra) km içinde; yoksa ''
+async function yaYakinYer(ll, km) {
+  const D = await yaDizin(),
+    en = km * 1000,
+    cos = Math.cos((ll[0] * Math.PI) / 180);
+  let ad = '',
+    enD = en * en;
+  for (const r of D) {
+    if (r.tur[0] !== 'y' || r.tur === 'y7') continue;
+    const dy = (r.la - ll[0]) * 111320;
+    if (dy > en || dy < -en) continue;
+    const dx = (r.lo - ll[1]) * 111320 * cos,
+      d = dx * dx + dy * dy;
+    if (d < enD) {
+      enD = d;
+      ad = r.ad;
+    }
+  }
+  return yerAdKisa(ad);
+}
 /* ---------------- yol ağı ---------------- */
 // Ağ dosyası: [başlık uzunluğu u32][başlık JSON][hizalama][düğüm i32×2][kenar i32×5][geo konumları i32][geo i32]
 function yaAg() {

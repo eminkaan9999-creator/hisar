@@ -781,4 +781,4 @@ self.addEventListener('fetch', e => {
     return;
   }
 });
-// sürüm: 245
+// sürüm: 246

@@ -114,7 +114,7 @@ Kurallar:
 | `mesajBekle(telefon, metin, { kime, zamanAsimi = 20000 })` | metnin o telefonda, o sohbette görünmesini bekler |
 | `intikalBaslat(telefon)` · `intikalDurdur(telefon)` · `izlemedenCik(telefon)` | "İntikali Başlat" / durdur / "uzaktan izle"den çık |
 | `konumYurut(telefon, { dan, a, hiz = 22, adim = 1000, sure = 20000, kadar })` → `{ konum, yol, kosul }` | konumu gerçek zamanlı yürütür (m/sn); `kadar` koşulu doğru olunca durur |
-| `hizliKonvoyKur(telefon, { varis, ad, plaka, personel, linkPaylas = true })` → `{ ad, izlemeLinki }` | Menü → Hızlı konvoy; varışı arar, başlatır, izleme linkini yakalar |
+| `hizliKonvoyKur(telefon, { varis, tip, plaka, personel, linkPaylas = true })` → `{ ad, izlemeLinki }` | Menü → Hızlı konvoy; varışı arar, başlatır, izleme linkini yakalar |
 | `aracOlarakKatil(telefon, { plaka, tip, gorev, tur, varis, komutan, tel })` → istek kaydı (`ek: 'v<kod>'`) | araç formunu doldurur, kaydeder |
 | `konvoyDurumuAc(telefon)` · `konvoydaAracBekle(telefon, metin, { zamanAsimi })` → satır metni | "Konvoy durumu" penceresi · listede aracı bekler |
 | `izlemeDurumu(telefon)` → `{ izliyor, sonKonum, hiz, varisSaati, kalan, sure }` | harita üstü göstergeler |
@@ -140,14 +140,14 @@ Kurallar:
 **Kalıcı (kimlikle bulunur; bu kimlikler korunursa yardımcılar değişmeden çalışır):**
 
 - Açılış: `window.__hazir === 1` ve `#acilis` öğesinin kalkması.
-- Menü düğmeleri (`MENU`): `#bYolaCik #bKonvoyIzle #bGorev #bHizli #bDuzenle #bKd #bHm #bHz #bCanli #bRapor #bAyar #bProfil #bIzl #bBildM #bYon #bAracDavet #bAracKatil #bIzci`.
+- Menü düğmeleri (`MENU`): `#bKonvoyIzle #bGorev #bHizli #bDuzenle #bKd #bHm #bHz #bCanli #bRapor #bAyar #bProfil #bIzl #bBildM #bYon #bAracDavet #bAracKatil #bIzci`.
   `menuSec` düğmeyi kimliğiyle bulur; görünürse tıklar, değilse `click()` ile tetikler (çekmece/menü nasıl görünürse görünsün). Düğmenin `hidden` olması "bu kullanıcıya kapalı" sayılır.
-  İki kapı ("Yola çık" `#bYolaCik` → seçim penceresi `#ovYolaCik [data-satir]`; "Konvoyu izle" `#bKonvoyIzle` → `#ovKd`) menünün başındadır;
-  eski başlatma/izleme satırları herkeste kapalı "Tüm konvoy işleri" bölümünde (`#menuKonvoy`), kimlikleri aynı (sınaması: `akis/kapilar.mjs`).
+  Menü (v246) kutulardır (`#menuKutu .menu-kutu[data-sayfa]`); satırlar kutuların sayfalarındadır (`.menu-grup[data-grup]`), `#bKd` görünmez.
+  "Yola çık" seçimi `#ovYolaCik [data-satir]`, "Konvoyu izle" → `#ovKd` (sınaması: `akis/kapilar.mjs`).
 - Hesap: `#ovHesap #hsAd #hsSifre #hsSifre2 #hsGiris #hsKayit #hsDur #hsBekle #hsBekleMetin #hsDurumB #hsKodVar #hsRutbe #hsSinif #hsAdi #hsSoyadi #hsBl #hsTk #hsGorev` · `#kur #kurKod #kurBtn` · `#ovIzl #hsListe #kimDegis`.
 - Mesaj: `#ovMsj #msjSohbetler #msjKonusV #msjAkis #msjGir #msjGonder #msjGeri #msjYeniB #ovYeniS #ysAra #ysL`.
 - Ana ekran: `#bStart #bIzle #hBirlik #toast` · izleme: `#kmtSon #nhV #neVar #neKm #neSure`.
-- Hızlı konvoy: `#ovHizli #hzAd #hzNrAd #hzNereye #hzNereyeK #hzPl #hzPer #hzBasla #ovHizliOk #hzPaylasIzle` · araç: `#arcKatil #ovArac #arcPl #arcTipAra #arcGorev #arcTur #arcVaris #arcKom #arcTel #arcKaydet #arcAyril #ovGorev` · konvoy durumu: `#ovKd #kdIc`.
+- Hızlı konvoy: `#ovHizli #hzTip #hzNrAd #hzNereye #hzNereyeK #hzPl #hzPer #hzBasla #ovHizliOk #hzPaylasIzle` · araç: `#arcKatil #ovArac #arcPl #arcTipAra #arcGorev #arcTur #arcVaris #arcKom #arcTel #arcKaydet #arcAyril #ovGorev` · konvoy durumu: `#ovKd #kdIc`.
 - Yerel depo anahtarları: `it_cfg it_hesap it_oturum it_ecdh it_takip it_izle it_rol it_hizli it_gorev it_sonFix it_vkSorun`.
 
 **v220 görünümüne bağlı (sınıf adı, metin ya da düğüm sırasıyla bulunur; arayüz değişince uyarlanacak):**
@@ -156,7 +156,7 @@ Kurallar:
 |---|---|
 | hepsi (pencere bekleme), `Telefon.acikPencereler` | "pencere açık" = `.ov` öğesinde `open` sınıfı (`#ovKd.open` …) |
 | `pencereKapat`, `anaEkran` | kapatma düğmesi: yeni pencere sözleşmesindeki `.p-kapat` / `[data-kapat]`, yoksa v220'nin `.psX`, `.mx`, `[aria-label=Kapat]` düğmeleri; görünür düğme yoksa uygulamanın `pencereKapat(id)` işlevi. "En üstteki pencere" = en büyük `--kat` (yoksa DOM sırasında son `.ov.open`). Çekmece: `#cekmece.acik`; kapatmak için sırayla `#ckKapat` → çekmece içindeki `[data-kapat]` → `window.cekmeceKapat()` → `#cekPerde` |
-| `menuSec(..., { yol: 'cekmece' })`, `cekmeceAc`, `digerIslerAc` | başlıktaki Menü düğmesi `#anaMenu` (v242); v244'te çekmece açık ve gruplu (İntikal, Harita, Hesap ve paylaşım, Ayarlar); öğe kapalı alt bölümdeyse (Tüm konvoy işleri, Biten intikaller, Ses ve Harita ayarları, Gelişmiş) dıştan içe hepsi açılır (`details > summary`). `digerIslerAc` artık yalnız çekmeceyi açar. Varsayılan yol bunlara bağlı değildir; yalnız tetiklemeden önce (varsa) açık çekmeceyi yukarıdaki sırayla, açık pencereleri `open` sınıfını kaldırarak kapatır |
+| `menuSec(..., { yol: 'cekmece' })`, `cekmeceAc`, `menuSayfaAc`, `menudeAra` | başlıktaki Menü düğmesi `#anaMenu` (v242); kutu `#menuKutu [data-sayfa=…]` → sayfa `.menu-grup.acik[data-grup=…]` → satır; Gelişmiş `#menuGelismis > summary`; arama `#mAraB` → `#ckAra`; sayfadan dönüş `#mGeri` (v246). Varsayılan yol bunlara bağlı değildir; yalnız tetiklemeden önce (varsa) açık çekmeceyi yukarıdaki sırayla, açık pencereleri `open` sınıfını kaldırarak kapatır |
 | `mesajlarAc` | ana ekranın "Mesajlar" düğmesi `#altNav .anB[data-k=msj]` |
 | `hesapOlustur`, `girisYap` | sekmeler `#hsSek button[data-k=giris\|kayit]`; seçim kutularının değerleri görünen metinlerdir (`'Yzb.'`, `"1'inci Bölük"`, `'Sürücü'`); birlik listesi yüklendi işareti: `#hsBl` içinde birden çok `option`; sonuç: `#hsDur` metni "…" ile bitiyorsa sürüyor, pencere kapandıysa açıldı |
 | `hesapKarari`, `basvuruOnayla` | satırlar `#hsListe .hsS` **ad metniyle** süzülür; düğmeler `.hsB button[data-k=<karar>]`, onaylı satırda önce `.hsYon`; "Yükleniyor" metni |

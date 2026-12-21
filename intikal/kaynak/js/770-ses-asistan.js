@@ -426,12 +426,17 @@ function asGoreli(o) {
     return null;
   }
 }
-// Yer adını önce yerel kayıtlarda, sonra OpenStreetMap aramasında bulur
+// Yer adını önce yerel kayıtlarda, sonra OpenStreetMap aramasında bulur; güvenli modda (001) ve bağlantı yokken aranan yer dışarıya
+// gönderilmez, telefondaki yer dizininde aranır (515)
 async function asYerBul(q, ikinci) {
   const L_ = yerYerel(q);
   if (L_ && L_.length) return { ad: L_[0].ad, ll: L_[0].ll };
-  /* güvenli mod (001): aranan yer dışarıya gönderilmez (yalnız yerel kayıtlar) */
-  if (!GUV)
+  if (GUV || navigator.onLine === false)
+    try {
+      const D = await yaAra(q);
+      if (D.length) return { ad: D[0].ad, ll: D[0].ll };
+    } catch (_) {}
+  else
     try {
       const r = await fetch(
         'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&accept-language=tr&q=' + encodeURIComponent(q)

@@ -538,12 +538,11 @@ export const SECICI = {
   ana: { baslat: '#anaYol', izle: '#bIzle', durum: '#durum', birlik: '#hBirlik', menu: '#anaMenu' }
 };
 
-/** Menü düğmelerinin kimlikleri (çekmecedeki öğeler bunlara bağlıdır). İki kapı ("Yola çık", "Konvoyu izle") menünün başındadır;
- *  eski başlatma/izleme satırları herkeste kapalı "Tüm konvoy işleri" bölümünde (#menuKonvoy), kimlikleri aynı. */
+/** Menü düğmelerinin kimlikleri (menüdeki öğeler bunlara bağlıdır). Menü (v246) kutulardır; satırlar kutuların sayfalarındadır
+ *  (.menu-grup). Yolda bildir ve Sesli asistan kutunun kendisidir. `konvoyDurumu` (bKd) menüde görünmez: yerini "Konvoyu izle"
+ *  aldı, kimliği doğrudan tetiklemek için durur. */
 export const MENU = {
-  yolaCik: 'bYolaCik', konvoyuIzle: 'bKonvoyIzle',
-  // v242: ana ekrandan kalkan düğmelerin menü satırları (v244: İntikal ve Harita gruplarında)
-  yonDegis: 'bYonDegis', yoldaBildir: 'bYolBildir', asistan: 'bAsistan', yerAra: 'bYerAra', haritaTuru: 'bKatman',
+  konvoyuIzle: 'bKonvoyIzle', yonDegis: 'bYonDegis', yoldaBildir: 'bYolBildir', asistan: 'bAsistan', yerAra: 'bYerAra', haritaTuru: 'bKatman',
   izinliIntikal: 'bGorev', hizliKonvoy: 'bHizli', guzergah: 'bDuzenle', konvoyDurumu: 'bKd', harekatMerkezi: 'bHm', hizIhlalleri: 'bHz', canliKonum: 'bCanli',
   rapor: 'bRapor', bilgiNotu: 'bAyar', profil: 'bProfil', hesaplar: 'bIzl', bildirimler: 'bBildM', yonetim: 'bYon', aracDavet: 'bAracDavet', aracKatil: 'bAracKatil',
   arkaPlanKonumu: 'bIzci', konumBildirimi: 'bKonumBildir'
@@ -613,9 +612,8 @@ export async function anaEkran(telefon) {
  *   · görünmüyorsa doğrudan `click()` ile tetiklenir (v220'de de çekmece öğeleri aynı şeyi yapar: asıl düğmeler kapalı menüde durur).
  *     Tetiklemeden önce, çekmecenin açılırken yaptığı gibi açık çekmece ve pencereler kapatılır.
  * Düğme `hidden`/`disabled` ise (öğe o kullanıcıya ya da o duruma kapalı) hata verir; yine de tetiklemek için `{ zorla: true }`.
- * `{ yol: 'cekmece' }`: çekmece üzerinden, kullanıcının yaptığı gibi (alt çubuk → Menü → öğe; öğe kapalı bir bölümdeyse (Gelişmiş,
- *   Tüm konvoy işleri, Biten intikaller, Ses ya da Harita ayarları) o bölüm açılır,
- *   arama kutusu öğeyi elemişse temizlenir). Görünüme bağlıdır.
+ * `{ yol: 'cekmece' }`: menü üzerinden, kullanıcının yaptığı gibi (Menü → kutu → satır; satır Gelişmiş'teyse o bölüm de açılır).
+ *   Görünüme bağlıdır.
  */
 export async function menuSec(telefon, id, { yol = 'kimlik', zorla = false } = {}) {
   if (yol === 'cekmece') return cekmecedenSec(telefon, id, { zorla });
@@ -645,10 +643,20 @@ export async function cekmeceAc(telefon) {
   // kayarak girişin bitmesi de beklenir: ölçüm ve ekran görüntüsü çekmecenin son yerinde alınsın
   await p.waitForFunction(() => !document.getElementById('cekmece').getAnimations().length);
 }
-/** Çekmeceyi açar. v242'de her şey kapalı "Diğer işler" bölümündeydi ve bu işlev onu da açardı; v244'te menü açık ve gruplu
- *  (İntikal, Harita, Hesap ve paylaşım, Ayarlar), kapılar en başta. Ad, sınamalar değişmesin diye kaldı. */
-export async function digerIslerAc(telefon) {
+/** Menünün bir sayfasını açar: Menü → kutu (sayfa: 'yol' | 'konvoy' | 'harita' | 'konum' | 'kisi' | 'form' | 'rapor' | 'ayar'). */
+export async function menuSayfaAc(telefon, sayfa) {
+  const p = telefon.page;
   await cekmeceAc(telefon);
+  if (await p.locator('#mGeri:visible').count()) await p.locator('#mGeri').click();
+  await p.locator('#menuKutu [data-sayfa="' + sayfa + '"]').click();
+  await p.waitForSelector('#cekmece .menu-grup.acik[data-grup="' + sayfa + '"]');
+}
+/** Menüde arar: başlıktaki büyüteçle kutuyu açar, sözcüğü yazar. */
+export async function menudeAra(telefon, soz) {
+  const p = telefon.page;
+  await cekmeceAc(telefon);
+  if (!(await p.locator('#ckAra').isVisible())) await p.locator('#mAraB').click();
+  await p.fill('#ckAra', soz);
 }
 /** Çekmece kayarak kapanır (≤220 ms): kapanış bitene dek altındaki öğeler dokunma almaz. */
 const cekmeceKapandi = p =>
@@ -662,7 +670,7 @@ export async function cekmeceKapat(telefon) {
   if (await p.locator(SECICI.cekmece).count()) await p.locator('#mKapat').click();
   await cekmeceKapandi(p);
 }
-/** Çekmece üzerinden menü öğesi seçer (Menü → öğe; kapalı alt bölümdeyse o açılır), kullanıcının yaptığı gibi. Gizli ya da aramayla elenmiş öğe: bkz. menuSec. */
+/** Menü üzerinden öğe seçer (Menü → kutu → satır), kullanıcının yaptığı gibi. Gizli öğe: bkz. menuSec. */
 async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
   const p = telefon.page;
   await cekmeceAc(telefon);
@@ -670,21 +678,17 @@ async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
   if (!(await oge.count())) throw new Error('menuSec: menüde böyle bir öğe yok: ' + id);
   const d = await oge.evaluate(o => ({
     gizli: o.hidden || o.classList.contains('menu-gizli') || !!o.closest('.menu-gizli'),
-    elendi: o.classList.contains('menu-elendi'),
-    // kapalı bölümler, dıştan içe: Gelişmiş ya da alt bölüm (Tüm konvoy işleri, Biten intikaller, Ses ve Harita ayarları)
-    kapali: (() => {
-      const L = [];
-      for (let k = o.closest('details:not([open])'); k; k = k.parentElement && k.parentElement.closest('details:not([open])')) L.unshift('#' + k.id);
-      return L;
-    })()
+    sayfa: (o.closest('.menu-grup') || { dataset: {} }).dataset.grup || '',
+    kapali: !!o.closest('#menuGelismis:not([open])')
   }));
   if (d.gizli && !zorla) throw new Error('menuSec: öğe bu durumda menüde gizli: ' + id);
-  if (d.elendi) {
-    await p.fill('#ckAra', '');
-    await p.waitForFunction(i => !document.getElementById(i).classList.contains('menu-elendi'), id);
+  if (d.sayfa) {
+    await p.locator('#menuKutu [data-sayfa="' + d.sayfa + '"]').click();
+    // sayfada tek iş varsa kutu onu doğrudan açar (menü kapanır): satıra ayrıca dokunulmaz
+    if (!(await p.evaluate(() => document.getElementById('cekmece').classList.contains('acik')))) return cekmeceKapandi(p);
   }
-  for (const k of d.kapali) {
-    const ozet = p.locator(k + ' > summary');
+  if (d.kapali) {
+    const ozet = p.locator('#menuGelismis > summary');
     await ozet.scrollIntoViewIfNeeded();
     await ozet.click();
   }

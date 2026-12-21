@@ -508,7 +508,7 @@ function nbForm() {
     (v && !TIPLER.includes(v) ? '<option selected>' + esc(v) + '</option>' : '');
   let olayPh = '';
   try {
-    olayPh = ad(0) + ' – ' + ad(last()) + ' İntikali';
+    olayPh = rotaAdi();
   } catch (_) {}
   let kisiler = '';
   try {
@@ -599,7 +599,7 @@ function nbForm() {
       'Araç komutanı ekle</button><div class="alan"><label class="alan-ad" for="nbKonu">Olay <small>(isterseniz değiştirin)</small></label><input class="girdi" id="nbKonu" data-konu="1" autocomplete="off" enterkeyhint="done" placeholder="' +
       esc(olayPh) +
       '" value="' +
-      esc(n.konu || '') +
+      esc(nbKonu(n)) +
       '"></div><datalist id="nbKisi">' +
       kisiler +
       '</datalist><p class="alan-not">Yazdıklarınız nota hemen işlenir ve konvoydaki diğer telefonlara da gider. Boş bıraktığınız yer notta noktalı kalır.</p>'

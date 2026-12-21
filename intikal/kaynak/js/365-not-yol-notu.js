@@ -146,6 +146,15 @@ function ykNotKutulari(Y, kim) {
   if (Y.h && Y.m >= 300) M.push('Toplam yaklaşık ' + ykKm(Y.m) + ' yol kat edilmiştir.');
   return { olay, yer, maddeler: M };
 }
+/* Telefon seçili güzergahın üstündeyse (5 km) olayın başlığı güzergahtan: hangi noktada olursa olsun "Çıkış – Varış İntikali". Güzergah
+   yoksa ya da telefon başka yerdeyse '' (başlık yol kaydından kalır) */
+function rotaOlayi(ll) {
+  try {
+    return PTS.length > 1 && R.length && project(ll).off < 5000 ? rotaAdi() : '';
+  } catch (_) {
+    return '';
+  }
+}
 /* "Başka olay" kutularını yol kaydından doldurur (sekme her açıldığında). Kullanıcının yazdığı (ya da taslaktan gelen) kutuya dokunulmaz;
    kendiliğinden yazılanlar yenilenir. Sürmekte olan ya da yeni biten intikal varsa yalnız olay yeri doldurulur (intikal notu ayrı sekmede).
    Kayıt yoksa (son 4 saatte konum gelmediyse) kutular bugünkü gibidir. */
@@ -153,7 +162,7 @@ function anlikOtoDoldur() {
   const Y = ykAc(ykOzet()),
     k = Y ? ykNotKutulari(Y, '') : null,
     intikal = notIntikalVar();
-  anlikOtoKoy('nyOlay', k && !intikal ? k.olay : '');
+  anlikOtoKoy('nyOlay', k && !intikal ? (Y.h && rotaOlayi(Y.s.ll)) || k.olay : '');
   anlikOtoKoy('nyOzet', k && !intikal ? k.maddeler.join('\n') : '');
   anlikOtoKoy('nyYer', k ? anlikYerSec(k.yer, Y) : '');
 }
@@ -211,11 +220,13 @@ async function kisiNotAc(o) {
     return;
   }
   const kim = kisiNotKim(o),
-    k = ykNotKutulari(Y, kim);
+    k = ykNotKutulari(Y, kim),
+    // güzergah üstündeki konvoy aracının notu da güzergahın başlığıyla
+    rota = o.tur !== 'kisi' && o.tur !== 'bagimsiz' && Y.h ? rotaOlayi(Y.s.ll) : '';
   kisiNotPencere(
     kim,
     neden + ' (son konum saat ' + hm(Y.s.t) + '). Gerekirse metne dokunup düzeltin.',
-    anlikMetinYap(k.olay, k.yer, dtgNot(), k.maddeler)
+    anlikMetinYap(rota ? rota + ' (' + kim + ')' : k.olay, k.yer, dtgNot(), k.maddeler)
   );
 }
 /* Satırdaki konum özetten yeniyse (kişinin telefonu kilitliyken arka plan konumu gelmiş, 230) aradaki iz okunur ve özete eklenir.

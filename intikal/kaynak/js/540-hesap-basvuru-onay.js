@@ -122,7 +122,7 @@ async function kurucuBasvuruKontrol() {
   hesapMenuGuncelle();
   if (pencereAcikMi('ovIzl')) izlSekmeRozet();
   if (n > (CS.sonBasvuru || 0)) {
-    toast(n + ' hesap başvurusu onay bekliyor (Menü → Hesaplar ve izleyenler)');
+    toast(n + ' hesap başvurusu onay bekliyor (Menü → Kişiler)');
     try {
       soyle(n + ' hesap başvurusu onay bekliyor');
     } catch (_) {}

@@ -293,20 +293,23 @@ function molaBitCumle(e) {
     ' intikale tekrar başlanmıştır.'
   );
 }
-// Mola yerinin ilçe adını bulur (10 sn zaman aşımı) ve elle düzeltilmemiş mola maddelerini günceller.
-// Güvenli modda adres servisine istek gitmez (001): mola maddesi ilçesiz yazılır
+// Mola yerinin ilçe adını bulur (10 sn zaman aşımı) ve elle düzeltilmemiş mola maddelerini günceller. Güvenli modda (001; adres
+// servisine istek gitmez), bağlantı yokken ve servis yanıt vermeyince ilçe telefondaki listeden bulunur (484)
 async function ilceBul(e) {
-  if (!e.ll || window.GUV) return;
+  if (!e.ll) return;
   const ac = new AbortController(),
     to = setTimeout(() => ac.abort(), 10000);
   try {
-    const r = await fetch(
-      'https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&accept-language=tr&lat=' + e.ll[0] + '&lon=' + e.ll[1],
-      { signal: ac.signal }
-    );
-    const j = await r.json(),
-      a = j.address || {};
-    const ad_ = a.town || a.city || a.county || a.municipality || a.village;
+    let a = {};
+    if (!GUV && navigator.onLine !== false)
+      try {
+        const r = await fetch(
+          'https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&accept-language=tr&lat=' + e.ll[0] + '&lon=' + e.ll[1],
+          { signal: ac.signal }
+        );
+        a = (await r.json()).address || {};
+      } catch (_) {}
+    const ad_ = a.town || a.city || a.county || a.municipality || a.village || ilceAdi(e.ll, 25000);
     if (!ad_) return;
     e.ilce = ad_.replace(/ (İlçesi|Merkez)$/, '');
     const it = IT.find(x => x.id === 'mb' + e.ts);

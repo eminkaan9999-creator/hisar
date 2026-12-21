@@ -27,9 +27,8 @@
   --kirmizi:#f5878b;  --kirmizi-zemin:rgba(245,135,139,.16); --kirmizi-dolu:#d13b41;
   --mavi:#7db3ea;     --mavi-zemin:rgba(125,179,234,.16);
   --perde:rgba(4,9,18,.62);
-  /* Dolu rozet renkleri (beyaz simge üstünde 3:1): menü gruplarının simge kutuları (30-cati) */
-  --g-intikal:#2e9d5b; --g-harita:#2f74d0; --g-hesap:#c27a1d; --g-ayar:#5f6f86; --g-mor:#7b5cd6;
-  --yesil-dolu:#2e9d5b; --kehribar-dolu:#c27a1d;
+  /* Dolu rozet renkleri (beyaz simge üstünde 3:1): menü kutularının ve sayfalarının simgeleri (30-cati) */
+  --g-intikal:#2e9d5b; --g-konvoy:#1f8a80; --g-harita:#2f74d0; --g-konum:#c27a1d; --g-kisi:#4a63c9; --g-form:#8a6d2f; --g-rapor:#3a7ca5; --g-ayar:#5f6f86; --g-mor:#7b5cd6;
   /* Yazı ölçeği */
   --yazi-ailesi:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Segoe UI",sans-serif;
   --y12:12px; --y13:13px; --y15:15px; --y17:17px; --y20:20px; --y24:24px; --y32:32px; --y44:44px;

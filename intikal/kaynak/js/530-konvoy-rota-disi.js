@@ -95,7 +95,7 @@ async function sapmaKontrol(ll, sp, kaynak) {
         sure = setTimeout(() => ac.abort(), 4000);
       // güvenli mod: adres servisi yerine kendi haritamızdaki en yakın yerleşim (030)
       if (GUV) {
-        yer = yerelYerAdi(ll, 15) || '';
+        yer = yerelYerAdi(ll, 15) || ilceAdi(ll, 25000);
         clearTimeout(sure);
       } else
         try {

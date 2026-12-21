@@ -111,7 +111,7 @@ const PLAKA_B = '06 TNK 042',
   KOM_B = 'Ütğm. Selim KAYA',
   TEL_B = '0532 111 22 33',
   KOM_C = 'Ütğm. Abdurrahman Kemalettin KARAOSMANOĞLU',
-  KONVOY_ADI = 'Çınarlı Kışlası – Yeşiltepe Atış Alanı Tatbikat İntikali (1. Kol)';
+  KONVOY_ADI = 'Çınarlı → Yeşiltepe';
 
 // ── yardımcılar ──
 // --ekran verildiyse o anki ekranı kaydeder: <ekran>-<durum>-<genişlik>.png
@@ -431,7 +431,7 @@ async function hizliBolumu(dunya) {
   await p.fill(H.nereye, 'Akpınar');
   await p.locator(H.sonuc, { hasText: 'Akpınar' }).first().click({ timeout: 15000 });
   await p.waitForFunction(() => /Ara durak 1\s*Akpınar/.test(document.getElementById('hzAraList').innerText));
-  await p.fill(H.ad, KONVOY_ADI);
+  await p.selectOption(H.tip, 'Transit');
   await p.fill(H.plaka, '06 abc 123');
   await p.fill(H.personel, '12');
   await ekran(A, 'hizli-dolu');
@@ -441,7 +441,7 @@ async function hizliBolumu(dunya) {
   await p.waitForSelector(H.tamam + '.open', { timeout: 25000 });
   dogrula((await metin(A, H.tamamAlt)).includes(KONVOY_ADI), '"Konvoy başladı" penceresinde konvoy adı');
   await ekran(A, 'hizli-tamam');
-  await tasmaYok(A, '#ovHizliOk .sheet', '"Konvoy başladı" penceresi (uzun ad)');
+  await tasmaYok(A, '#ovHizliOk .sheet', '"Konvoy başladı" penceresi');
   const g = coz(dunya, 'g');
   dogrula(
     g && g.pts.length === 3 && g.pts[1][2] === 'Akpınar' && g.pts[2][2] === 'Yeşiltepe' && mesafe([g.pts[0][4], g.pts[0][5]], CINARLI) < 30,
@@ -452,6 +452,10 @@ async function hizliBolumu(dunya) {
     zamanAsimi: 20000
   });
   dogrula(sunucu.satirlar(kanal, 'p').length === 1, 'önceki güzergah plan olarak saklanmalı');
+  // bilgi notunun başlığı nereden nereye olduğudur; seçilen araç tipi nota ve üst hattaki simgeye geçer
+  dogrula(g.n.oG === 'Çınarlı – Yeşiltepe İntikali' && !g.n.konu, 'notun başlığı: ' + JSON.stringify([g.n.oG, g.n.konu]));
+  dogrula(g.n.arac.length === 1 && g.n.arac[0].tip === 'Transit', 'notun aracı: ' + JSON.stringify(g.n.arac));
+  await p.waitForFunction(() => document.querySelector('#hatBus use').getAttribute('href') === '#i-panelvan');
   dogrula((await A.depoOku('it_takip')) === 1, 'takip başlamalı');
   // araçlar için katılma linki ve izleme linki
   const once = (await A.paylasilanlar()).length;

@@ -126,19 +126,20 @@ function ykHaritaYerlesim(ll, km) {
   }
   return en ? en.ad : null;
 }
-// Konumun yerleşim adı: 1,5 km içindeki güzergâh noktası, yoksa kendi haritamızdaki en yakın yerleşim (km içinde); yoksa ''
+// Konumun yerleşim adı: 1,5 km içindeki güzergâh noktası, yoksa kendi haritamızdaki en yakın yerleşim (km içinde), yoksa (uydu
+// açıkken çizim harita yüklü değildir) 5 km içindeki ilçe merkezi; yoksa ''
 function ykYerlesim(ll, km) {
   return ykAdAra('y' + km, ll, () => {
     try {
       let en = null;
       (PTS || []).forEach(p => {
-        const ad = String(p[2] || '').trim(),
+        const ad = noktaAdi(p),
           d = hav(ll, [+p[4], +p[5]]);
         if (ad && isFinite(d) && d < 1500 && (!en || d < en.d)) en = { d, ad };
       });
       if (en) return en.ad.slice(0, 40);
     } catch (_) {}
-    return String((YK_AD ? ykHaritaYerlesim(ll, km) : yerelYerAdi(ll, km)) || '').slice(0, 40);
+    return String((YK_AD ? ykHaritaYerlesim(ll, km) : yerelYerAdi(ll, km)) || ilceAdi(ll, Math.min(km, 5) * 1000)).slice(0, 40);
   });
 }
 // Üzerinde bulunulan yolun adı (40 m içinde); yoksa ''

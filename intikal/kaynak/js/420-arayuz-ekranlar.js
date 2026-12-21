@@ -55,9 +55,9 @@ function plListe() {
       '<article class="kart olumlu ub-4"><div class="kart-bas"><span class="satir-ik olumlu">' +
         ik('rota') +
         '</span><h3 class="kart-ad">' +
-        esc(PTS[0][2] || '') +
+        esc(noktaAdi(PTS[0])) +
         ' → ' +
-        esc(PTS[PTS.length - 1][2] || '') +
+        esc(noktaAdi(PTS[PTS.length - 1])) +
         '<small>Aktif güzergah · ' +
         PTS.length +
         ' nokta · ' +
@@ -137,7 +137,7 @@ function plCiz() {
     '<div class="form"><label class="alan"><span class="alan-ad">Plan adı</span><input class="girdi" id="plAd" maxlength="160" autocomplete="off" enterkeyhint="done" value="' +
     esc(p.ad || '') +
     '"></label><label class="alan"><span class="alan-ad">İntikalin konusu <small>(isteğe bağlı)</small></span><input class="girdi" id="plOlay" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="' +
-    esc(p.n.length > 1 ? p.n[0].ad + ' – ' + p.n[p.n.length - 1].ad + ' intikali' : 'ör. Atış faaliyeti kapsamında intikal') +
+    esc(p.n.length > 1 ? intikalAdi(p.n.map(x => ['', '', x.ad, '', x.ll[0], x.ll[1]])) : 'ör. Atış faaliyeti kapsamında intikal') +
     '" value="' +
     esc(p.olay || '') +
     '"><span class="alan-not">Bilgi notunda OLAY olarak yazılır; boş bırakılırsa güzergahtan otomatik yazılır.</span></label></div>' +
@@ -432,7 +432,7 @@ async function plUygula(p, sessiz) {
       (konvoyCanli() ? 'Kanalda süren bir intikal var: yeni plan onu izleyenlerin ekranını da değiştirir. ' : '') +
         'Güzergah ' +
         p.n.length +
-        ' noktaya, araç ve personel bilgileri bu plana göre değişir; gidiş ve dönüş ilerlemesi sıfırlanır. Bugünkü intikalin raporunu önce Menü → İntikal raporu ile kaydedin.',
+        ' noktaya, araç ve personel bilgileri bu plana göre değişir; gidiş ve dönüş ilerlemesi sıfırlanır. Bugünkü intikalin raporunu önce Menü → Raporlar → İntikal raporu ile kaydedin.',
       { evet: 'Uygula' }
     ))
   )

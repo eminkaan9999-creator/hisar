@@ -20,7 +20,7 @@ export const KONVOY = {
     haritaVaris: '#hzHarVar',
     bant: '#hzBant',
     bantVazgec: '#hzBantX',
-    ad: '#hzAd',
+    tip: '#hzTip',
     plaka: '#hzPl',
     personel: '#hzPer',
     basla: '#hzBasla',
@@ -90,7 +90,7 @@ export async function planlarAc(telefon) {
  * Uygulama bu sırada sayfayı kendisi yeniler; adım, yenilemeden sonra açılan "Konvoy başladı" penceresine dek bekler.
  * @returns {Promise<{ ad: string, izlemeLinki: string|null }>}
  */
-export async function hizliKonvoyKur(telefon, { varis = 'Yeşiltepe', ad = '', plaka = '', personel = '', linkPaylas = true } = {}) {
+export async function hizliKonvoyKur(telefon, { varis = 'Yeşiltepe', tip = '', plaka = '', personel = '', linkPaylas = true } = {}) {
   const p = telefon.page,
     H = KONVOY.hizli;
   await menuSec(telefon, MENU.hizliKonvoy);
@@ -110,7 +110,7 @@ export async function hizliKonvoyKur(telefon, { varis = 'Yeşiltepe', ad = '', p
     },
     [H.varis, varis]
   );
-  if (ad) await p.fill(H.ad, ad);
+  if (tip) await p.selectOption(H.tip, tip);
   if (plaka) await p.fill(H.plaka, plaka);
   if (personel !== '') await p.fill(H.personel, String(personel));
   await telefon.yenilenmeBekle(() => p.click(H.basla));

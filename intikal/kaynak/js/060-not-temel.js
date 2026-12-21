@@ -287,16 +287,42 @@ function nbMadde1(V, st0) {
     ' intikale başlanmıştır.'
   );
 }
-function nbOlay(V) {
-  const k = nbS(V && V.konu);
-  if (k) return yon === 'G' ? k : k + ' (Dönüş)';
-  let a = '',
-    b = '';
+/* Bilgi notunun başlığı (OLAY): nereden nereye. P: yürüyüş sırasıyla noktalar. "Çıkış – Varış İntikali"; aynı yere dönen güzergahta en
+   uzak durak araya yazılır ("A – C – A İntikali"). Adlar noktaAdi'ndan (050): başlıkta koordinat ya da "Seçilen nokta" çıkmaz. */
+function intikalAdi(P) {
+  const ayni = (x, y) => x.toLocaleLowerCase('tr') === y.toLocaleLowerCase('tr');
+  P = (P || []).filter(Boolean);
+  const a = P.length ? noktaAdi(P[0]) : '',
+    b = P.length > 1 ? noktaAdi(P[P.length - 1]) : '';
+  if (a && b && ayni(a, b)) {
+    let en = null;
+    P.slice(1, -1).forEach(p => {
+      const n = noktaAdi(p),
+        d = hav([+P[0][4], +P[0][5]], [+p[4], +p[5]]);
+      if (n && !ayni(n, a) && (!en || d > en.d)) en = { d, n };
+    });
+    return en ? a + ' – ' + en.n + ' – ' + b + ' İntikali' : a + ' İntikali';
+  }
+  return a && b ? a + ' – ' + b + ' İntikali' : (a || b ? (a || b) + ' ' : '') + 'İntikali';
+}
+// Açık güzergahın adı, o anki yöne göre
+function rotaAdi() {
   try {
-    a = ad(0);
-    b = ad(last());
-  } catch (_) {}
-  return a + ' – ' + b + ' İntikali';
+    return intikalAdi(ORD.map(i => PTS[i]));
+  } catch (_) {
+    return '';
+  }
+}
+// Notta ya da planda elle yazılan başlık. v245'e kadar hızlı konvoyun "Konvoy adı" da buraya yazılıyordu: o ad başlığın yerine geçmez
+function nbKonu(V) {
+  const k = nbS(V && V.konu),
+    h = k && store.get('it_hizli');
+  return h && nbS(h.ad) === k ? '' : k;
+}
+function nbOlay(V) {
+  const k = nbKonu(V);
+  if (k) return yon === 'G' ? k : k + ' (Dönüş)';
+  return rotaAdi();
 }
 function nbOlayHer() {
   const V = nbV();
@@ -322,11 +348,11 @@ function nbTuret(n, P) {
   try {
     if (!n || n.oto !== 2) return;
     P = P && P.length > 1 ? P : PTS.length > 1 ? PTS : (CFG && CFG.p) || [];
-    const a = P[0] ? nbS(P[0][2]) : '',
-      b = P.length ? nbS(P[P.length - 1][2]) : '';
+    const a = noktaAdi(P[0]),
+      b = noktaAdi(P[P.length - 1]);
     const A = Array.isArray(n.arac) ? n.arac : [],
       p = nbPer(n),
-      k = nbS(n.konu),
+      k = nbKonu(n),
       gor = new Set(),
       pl = [];
     A.forEach(x => {
@@ -356,8 +382,8 @@ function nbTuret(n, P) {
       : p.toplam != null
         ? 'Toplam: ' + p.toplam + ' personel'
         : '';
-    n.oG = k || a + ' – ' + b + ' İntikali';
-    n.oD = k ? k + ' (Dönüş)' : b + ' – ' + a + ' İntikali';
+    n.oG = k || intikalAdi(P);
+    n.oD = k ? k + ' (Dönüş)' : intikalAdi(P.slice().reverse());
     const bas =
       (p.toplam != null ? p.toplam + ' personel olarak' : '') + (pl.length ? (p.toplam != null ? ', ' : '') + pl.join(', ') + ' ile' : '');
     n.m1G = (bas ? bas + ' ' : '') + 'YÇN (' + a + ') saat {saat} intikale başlanmıştır.';

@@ -110,7 +110,7 @@ function kdAc() {
   araclarOku();
 }
 // Pencerenin alt düğmeleri: Harekât Merkezi (yalnız komutana: kurucu, onay yetkilisi, subay/astsubay) ve hız ihlalleri, menüdeki
-// satırları bu kullanıcıya açıksa (satırlar kapalı "Tüm konvoy işleri" bölümünde; görülmemiş ihlal sayısı düğmenin köşesinde)
+// satırları bu kullanıcıya açıksa (satırlar menünün Konvoy sayfasında; görülmemiş ihlal sayısı düğmenin köşesinde)
 function kdAltYaz() {
   const ov = $('ovKd');
   if (!ov) return;

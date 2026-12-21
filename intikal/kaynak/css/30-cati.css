@@ -214,58 +214,90 @@ body.arsiv .ust-hat,body.arsiv .panel-durum,body.arsiv .panel-eylem,body.arsiv .
 .sekme>.yeni>.sekme-nokta{display:block}
 .sekme-rozet{line-height:20px;text-align:center}
 
-/* ───────────── Çekmece (menü) ───────────── */
+/* ───────────── Menü: kutular ve sayfalar (v246) ─────────────
+   İlk ekran iki sütun büyük kutudur ve telefon ekranına kaydırmadan sığar (kutular yüksekliği paylaşır). Kutunun sayfası
+   (.menu-grup.acik) aynı yerde açılır; arama sürerken (.ariyor) bütün sayfaların uyan satırları alt alta gelir. */
 .menu-perde{touch-action:none}
 /* çekmece sola çekilirken parmağı izler (260); dikey kaydırma tarayıcıda kalır. touch-action, dokunulan öğeden en yakın
    kaydırılan kutuya dek kesişir: liste kendi kaydırılan kutusudur, onunki ortak kuralda (20-pencere: .cekmece-govde) */
-.menu-cekmece{touch-action:pan-y}
+.menu-cekmece{width:min(460px,100%);touch-action:pan-y}
 .menu-cekmece.sur{transform:translateX(var(--menu-x,0px))}
-.menu-cekmece .marka{padding-left:var(--b1)}
-.menu-hesap{min-height:56px}
+.menu-cekmece>.cekmece-bas{padding:0 var(--b2) 0 var(--kenar)}
+.menu-baslik{flex:1 1 auto;min-width:0;overflow:hidden;font-size:var(--y24);text-overflow:ellipsis;white-space:nowrap}
+.menu-geri{display:inline-flex;align-items:center;flex:none;gap:2px;min-height:var(--dokun);margin-left:calc(-1*var(--b2));padding-right:var(--b2);border-radius:var(--kose-1);color:var(--vurgu-acik);font-size:var(--y17);font-weight:600}
+.menu-geri>.ik{width:26px;height:26px}
+.menu-geri:active{background:var(--yuzey-3)}
+.menu-cekmece.sayfada .menu-baslik{padding-right:calc(var(--dokun)/2);font-size:var(--y20);text-align:center}
+.menu-cekmece.sayfada>.cekmece-ust,.menu-cekmece.ariyor .menu-hesap-kart{display:none}
+.menu-hesap{min-height:60px}
 .menu-hesap>.avatar:empty::before{content:"?"}
 .menu-ara>.girdi{font-size:var(--y17)}
-.menu-govde{padding-top:var(--b2)}
-/* Menü (v244): gruplar açık, her grup bir kart (iPhone Ayarlar gibi); satırın simgesi grubun renginde dolu rozettir.
-   İç içe bölümler (Tüm konvoy işleri, Biten intikaller, Ses ve Harita ayarları) ve Gelişmiş kapalı başlar. */
-.menu-grup{--grup:var(--g-intikal)}
-.menu-grup[data-grup="harita"]{--grup:var(--g-harita)}
-.menu-grup[data-grup="hesap"]{--grup:var(--g-hesap)}
-.menu-grup[data-grup="ayar"]{--grup:var(--g-ayar)}
-.menu-grup+.menu-grup,.menu-gelismis{margin-top:var(--b5)}
-.menu-grup>.bolum-bas{margin:0 0 var(--b2);padding:0 var(--b2)}
-.menu-grup>.liste>.satir,.menu-grup>.liste>.menu-alt>summary{min-height:52px;padding:var(--b2) var(--b3);background:var(--yuzey-2)}
-.menu-grup>.liste>.satir>.ik,.menu-grup>.liste>.menu-alt>summary>.ik{width:30px;height:30px;padding:6px;border-radius:9px;background:var(--rozet,var(--grup));color:#fff;stroke-width:2.2}
-/* anlamı ayrı satırlar kendi renginde: yolda bildir uyarı, emniyet kırmızı, asistan mor */
-#bYolBildir{--rozet:var(--kehribar-dolu)}
-#bKural{--rozet:var(--kirmizi-dolu)}
+.menu-govde{display:flex;flex-direction:column}
+.menu-gizli,.menu-elendi{display:none!important}
+
+.menu-kutular{display:grid;flex:1 1 auto;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(100px,1fr);gap:10px;max-height:640px}
+.menu-kutular.tek>.menu-kutu:last-child{grid-column:1/-1}
+.menu-kutular.bos,.menu-cekmece.sayfada .menu-kutular,.menu-cekmece.ariyor .menu-kutu[data-sayfa]{display:none}
+.menu-cekmece.ariyor .menu-kutular{flex:none;margin-bottom:var(--b4)}
+.menu-kutu{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;padding:var(--b2) var(--b3);border:1px solid var(--cizgi-2);border-radius:var(--kose-2);background:var(--yuzey-2);text-align:left;transition:transform var(--sure-1) var(--egri)}
+.menu-kutu:active{background:var(--yuzey-3);transform:scale(.97)}
+.menu-kutu-ik{display:grid;place-items:center;flex:none;width:40px;height:40px;margin-bottom:6px;border-radius:12px;background:var(--rozet,var(--g-ayar));color:#fff}
+.menu-kutu-ik>.ik{width:24px;height:24px;stroke-width:2.2}
+.menu-kutu>.satir-ad{max-width:100%;font-size:var(--y17);font-weight:700;line-height:1.25}
+.menu-kutu>.satir-alt{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu-kutu>.rozet,.menu-kutu>.etiket{position:absolute;top:10px;right:10px}
+.menu-kutu[data-sayfa="yol"]{--rozet:var(--g-intikal)}
+.menu-kutu[data-sayfa="konvoy"]{--rozet:var(--g-konvoy)}
+.menu-kutu[data-sayfa="harita"],.menu-grup[data-grup="harita"]{--rozet:var(--g-harita)}
+.menu-kutu[data-sayfa="konum"],.menu-grup[data-grup="konum"]{--rozet:var(--g-konum)}
+.menu-kutu[data-sayfa="kisi"],.menu-grup[data-grup="kisi"]{--rozet:var(--g-kisi)}
+.menu-kutu[data-sayfa="form"],.menu-grup[data-grup="form"]{--rozet:var(--g-form)}
+.menu-kutu[data-sayfa="rapor"],.menu-grup[data-grup="rapor"]{--rozet:var(--g-rapor)}
+.menu-grup[data-grup="yol"]{--rozet:var(--g-intikal)}
+.menu-grup[data-grup="konvoy"]{--rozet:var(--g-konvoy)}
+#bYolBildir{--rozet:var(--kirmizi-dolu)}
 #bAsistan{--rozet:var(--g-mor)}
-#bGuvMod{--rozet:var(--yesil-dolu)}
+
+/* Sayfa: kısa liste; her satırda simge, ad ve ne işe yaradığı */
+.menu-grup{display:none}
+.menu-grup.acik,.menu-cekmece.ariyor .menu-grup{display:block}
+.menu-grup.acik{animation:menuSayfa var(--sure-2) var(--egri)}
+@keyframes menuSayfa{from{opacity:.2;transform:translateX(24px)}}
+@media (prefers-reduced-motion:reduce){.menu-grup.acik{animation:none}}
+.menu-grup>.bolum-bas{display:none;margin:0 0 var(--b2);padding:0 var(--b2)}
+.menu-cekmece.ariyor .menu-grup{margin-bottom:var(--b4)}
+.menu-cekmece.ariyor .menu-grup>.bolum-bas{display:block}
+.menu-grup>.liste>.satir{min-height:62px;padding:var(--b2) var(--b3)}
+.menu-grup>.liste>.satir>.ik{width:36px;height:36px;padding:7px;border-radius:11px;background:var(--rozet,var(--g-ayar));color:#fff;stroke-width:2.2}
 /* satır sonunda ok: dokununca bir şey açılır */
 .menu-grup>.liste>.satir::after{content:"";order:2;flex:none;width:8px;height:8px;margin-right:4px;border:solid var(--yazi-soluk);border-width:2px 2px 0 0;transform:rotate(45deg)}
-.menu-grup>.liste>.satir:active,.menu-grup>.liste>.menu-alt>summary:active{background:var(--yuzey-3)}
 .menu-cekmece .satir>.etiket,.menu-cekmece .satir>.rozet{order:1}
 .menu-cekmece .satir>.etiket{max-width:42%;overflow:hidden;text-overflow:ellipsis}
-.menu-gizli,.menu-elendi{display:none}
-/* İki kapı (Yola çık, Konvoyu izle): grubun başında, adı kalın */
-.menu-kapi .satir-ad{font-weight:600}
+.menu-gelismis{margin-top:var(--b5)}
 .menu-gelismis>summary{min-height:56px}
 .menu-gelismis .satir-ad{font-size:var(--y17);font-weight:500}
 .menu-gelismis .acilir-ic>.liste{margin:0 calc(-1 * var(--b3))}
-/* İç içe bölüm: başlığı menü satırı gibi (rozetli), içindekiler kartın içinde bir kademe içeride, sade simgeli */
-.menu-alt{background:var(--yuzey-2)}
-.menu-alt>summary{display:flex;align-items:center;gap:var(--b3);min-height:48px;padding:6px var(--b3);border-radius:var(--kose-1);color:var(--yazi);font-size:var(--y17);font-weight:500;line-height:1.25;list-style:none;cursor:pointer}
-.menu-grup>.liste>.menu-alt>summary{border-radius:0}
-.menu-alt>summary::-webkit-details-marker{display:none}
-.menu-alt>summary>.ik{color:var(--yazi-2)}
-.menu-alt>summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0;border:solid var(--yazi-3);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
-.menu-alt[open]>summary::after{transform:translateY(4px) rotate(-135deg)}
-.menu-alt>summary:active{background:var(--yuzey-3)}
-.menu-alt-ic{padding:0 var(--b2) var(--b2) calc(var(--b3) + 30px)}
-.menu-alt-ic>.satir{min-height:48px}
 .menu-anahtar{display:flex;align-items:center;gap:var(--b3);min-height:56px;cursor:pointer}
 .menu-bos{padding-block:var(--b6)}
 .menu-bos-yazi:empty{display:none}
+.menu-cekmece>.cekmece-alt{padding-block:var(--b2)}
 .menu-surum{text-align:center}
+/* alçak ekran (küçük telefon): kutular simge ve adla yan yana, yine tek ekran */
+@media (max-height:740px){
+  .menu-kutular{grid-auto-rows:minmax(64px,1fr);gap:var(--b2)}
+  .menu-kutu{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px}
+  .menu-kutu-ik{width:36px;height:36px;margin:0}
+  .menu-kutu-ik>.ik{width:22px;height:22px}
+  .menu-kutu>.satir-ad{min-width:0;font-size:min(var(--y17),4.7vw)}
+  .menu-kutu>.satir-alt{display:none}
+  .menu-kutu>.rozet,.menu-kutu>.etiket{top:6px;right:6px}
+}
+/* yatay telefon: beş sütun, iki sıra */
+@media (max-height:500px) and (min-width:640px){
+  .menu-cekmece{width:min(780px,100% - 48px)}
+  .menu-kutular{grid-template-columns:repeat(5,1fr)}
+  .menu-kutu{flex-direction:column;align-items:flex-start;justify-content:center;gap:6px}
+}
 
 /* ───────────── Kurulum ve onay kutusu ───────────── */
 .kur-kod{min-height:112px;padding-block:var(--b2);line-height:1.4;word-break:break-all;resize:vertical}

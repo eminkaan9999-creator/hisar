@@ -46,7 +46,7 @@ güzergâh koridorunu ve bulunduğu yeri ayrıntılı (13–14. kademe) indirir 
 iPhone'da ≈200 önbellek, ≈30 bin parça açılışı ≈10 sn yavaşlatıyordu; fazlası telefonlardan bir kez silinir, `haritaFazlaSil`).
 Kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar ve iPhone açılışını yavaşlatır.
 
-## Ana ekran ve menü düzeni (v244)
+## Ana ekran ve menü düzeni (v246)
 
 Ana ekranda yalnız durum satırı, harita (hız, varış, "konumum") ve dört büyük düğme vardır (`html/010-ana-ekran.html` `#altNav`,
 `js/560` `anaYolYaz`/`anaYolTikla`); başlıkta "Menü" (`#anaMenu`). İlk düğme bu telefonda süren işi durdurur: intikal ("Durdur",
@@ -58,17 +58,19 @@ düğmeleri, yakınlaştırma) belgede durur, yalnız CSS ile gizlidir (`30-cati
 durum sınıfları (`#bStart.stop`, `#bIzle.on`) güncel kalır. Durum değişince sahipleri `anaYolYaz()` çağırır (390, 090, 370,
 480, 330). Ana ekrana yeni düğme eklenmez.
 
-Menü açık ve gruplu: İntikal, Harita, Hesap ve paylaşım, Ayarlar (`html/100-menu.html` `.menu-grup`; satırı kalmayan grup
-görünmez), en altta kapalı Gelişmiş. v242'nin tek kapalı "Diğer işler" bölümü (`#menuDiger`) kalktı. İntikal grubunun başında
-iki kapı: "Yeni konvoy" (öbürlerinde "Araca katıl"; `#bYolaCik` = `yolaCik`, role göre kısa seçim (`YOLA_CIK`): komutan hızlı
-konvoy, güzergah, araç ekle, bu telefon bir araçta, izinli intikal; öbürleri bu telefon bir araçta, izinli intikal; tek seçenek
-kalırsa iş doğrudan açılır) ve "Konvoyu izle" (Konvoy durumunu açar; uzaktan izlemeyi yalnız başka bir telefon intikali şu an
-yürütüyorsa (ana satır son 30 dakikada başka cihazdan yazılmış) kendiliğinden başlatır). Ardından Gidiş / Dönüş (`bYonDegis`),
-Yolda bildir (`bYolBildir`), Sesli asistan (`bAsistan`); Harita grubunda Yer ara (`bYerAra`), Harita türü (`bKatman`). Alt
-bölümler (`.menu-alt`: Tüm konvoy işleri `#menuKonvoy`, Biten intikaller, Ses ve Harita ayarları) çekmecenin her açılışında
-kapalı başlar, aramada kendiliğinden açılır; eski satırlar herkeste "Tüm konvoy işleri"ndedir (gizlenmez, kimlikleri aynı). Role
-göre yer değiştiren yalnız Bilgi notu biçimidir (`MENU_KOMUTAN`): komutan olmayanda Gelişmiş'te. Yeni menü satırı eklemeden önce
-mevcut gruplardan ya da alt bölümlerden birine sığıp sığmadığına bakın; yeni grup açılmaz.
+Menü tek ekrana sığan on büyük kutudur (`html/100-menu.html` `#menuKutu`, `css/30-cati.css`, `js/560`); uzun liste kullanıcıya
+"veri tabanı gibi" geldiği için v246'da kalktı, geri getirilmez. Yolda bildir ve Sesli asistan kutuları işi doğrudan açar; öbürleri
+(Yeni intikal, Konvoy, Harita, Konumum, Kişiler, Formlar, Raporlar, Ayarlar) aynı yerde kısa bir sayfa açar (`.menu-grup`:
+kutunun `data-sayfa`sı = sayfanın `data-grup`u; `menuSayfa`). Sayfada tek satır varsa kutu onun işini doğrudan yapar, satırı kalmayan
+sayfanın kutusu görünmez. "‹ Menü", geri tuşu ve Esc kutulara döndürür; menü her açılışta kutularla başlar. Arama başlıktaki
+büyüteçtedir. Sayfadaki sayı rozetleri kutuda toplanır; konum paylaşılırken Konumum kutusu "Paylaşılıyor" der.
+Satır eklerken: uygun sayfaya konur, `.satir-alt`ta ne işe yaradığı bir satırla yazılır, `MENU_AD`/`MENU_ARA`ya eklenir. Yeni kutu
+açılmadan önce 360×640 ekranda kutuların kaydırmadan sığdığına bakın (`cati.mjs` `gorunum` denetler). Satır kimlikleri eskisiyle
+aynıdır; `#bKd` menüde görünmez (yerini Konvoyu izle aldı), kimliği durur. Role göre yer değiştiren yalnız Bilgi notu biçimidir
+(`MENU_KOMUTAN`): komutan olmayanda Gelişmiş'te. Güzergah hazır değilken ana düğme role göre kısa seçimi açar (`yolaCik`,
+`YOLA_CIK`): komutan hızlı konvoy, güzergah, araç ekle, bu telefon bir araçta, izinli intikal; öbürleri bu telefon bir araçta,
+izinli intikal; tek seçenek kalırsa iş doğrudan açılır. "Konvoyu izle" Konvoy durumunu açar; uzaktan izlemeyi yalnız başka bir
+telefon intikali şu an yürütüyorsa (ana satır son 30 dakikada başka cihazdan yazılmış) kendiliğinden başlatır.
 
 **Komutan telefonu konvoyu kendiliğinden izler** (v244, `js/560` `konvoyOtoIzle`): kurucu, onay yetkilisi ya da subay/astsubay
 (`menuKomutanMi`) telefonu boştayken (kendi intikali, araç, canlı konum, izleme, biten intikal görünümü, açık pencere ya da menü
@@ -124,6 +126,18 @@ yazılır. Önce altlıksız çizim gösterilir, altlık gelince yenilenir; tam 
 bağlamı tükenmesin diye indirmeler sırayla. Bütün nokta adları yazılır (çakışan ad ikinci halkaya, çizgiyle), varışa ilçesi eklenir.
 Sınama: `not.mjs` görseli yeniden tasarlandığı için eski örnekle karşılaştırmaz (`TUVAL_YENI`).
 
+## Yer adları ve bilgi notunun başlığı (v246)
+
+Notun başlığı (OLAY) nereden nereye olduğudur: `js/060` `intikalAdi`/`rotaAdi` → "Çıkış – Varış İntikali" (aynı yere dönen
+güzergahta en uzak durak araya yazılır). Yalnız planda "İntikalin konusu" ya da notta "Olay" elle yazıldıysa o geçerlidir; hızlı
+konvoyda ad sorulmaz. Güzergah üstündeki telefonda "Başka olay" da bu başlıkla açılır (`js/365` `rotaOlayi`).
+
+Güvenli mod herkeste açıktır ve **uydu açıkken çizim harita yüklü değildir** (`VK.m` boş): `yerelYerAdi` o zaman hiç ad vermez. Yer
+adı isteyen kod bu yüzden `js/484` `yerAdiYerel` (ilçe merkezinin 4 km içinde ilçe, yoksa yüklü harita, yoksa arama dizini `js/515`
+`yaYakinYer`, yoksa en yakın ilçe) ya da eşzamanlı `ilceAdi` kullanır. Yer arayan her kutu güvenli modda `yaAra`yı (telefondaki
+dizin) kullanır; "adres araması kapalı" denmez. Noktanın adı ekranda `noktaAdi`/`ad(k)` ile yazılır (`js/050`): telefonun koyduğu
+genel ad ("Konum 39.6…", "Seçilen nokta", "Nokta 3") yerine en yakın ilçe görünür. Sınama: `guvenli.mjs` 11.
+
 ## Araç simgeleri (v245)
 
 Simge ve siluet aracın tipinden `js/620` `aracGorSinif` ile seçilir (`aracTipIk` → `aracIk`, `aracSVG`): Transit/panelvan,
@@ -131,7 +145,8 @@ kamyonet, pikap, arazi aracı, binek, ambulans, tank… ayrı; otobüs yalnız o
 bilinmeyen araç genel araç (kamyon) alır. `aracSinif` (bilinmeyen = otobüs) yalnız hız sınırı sınıfı içindir (640
 `benimSinif`), simgede kullanılmaz. Ana konvoyun simgesi (konvoy durumu, Harekât Merkezi, üst hat `#hatBus`) `js/530`
 `kendiTip`/`anaAracIk`: araç telefonunda kendi aracı, yoksa bilgi notundaki ilk aracın tipi, o boşsa araçların ortak tipi;
-bilinmiyorsa konvoy simgesi. Plan ve bilgi notu araç tipini kendiliğinden doldurmaz ("Seçilmedi"; metinde "plakalı araç").
+bilinmiyorsa konvoy simgesi. Plan ve bilgi notu araç tipini kendiliğinden doldurmaz ("Seçilmedi"; metinde "plakalı araç");
+hızlı konvoyda araç tipi sorulur (`#hzTip`).
 Yeni simge `html/005-ikonlar.html`'e elle eklenir (üretici betik depoda yok).
 
 ## Bozulmaması gereken sözleşmeler (sahadaki eski sürümler bunlara bağlı)

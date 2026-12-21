@@ -5,7 +5,8 @@
 //   · dış adreslere istek gitmez; uygulama denemez de (ne CSP ihlali ne bekçi reddi)
 //   · uydu, yol tarifi, yakındaki yerler ve radar kapalı; menüde ve katman penceresinde görünmez
 //   · hava ve yol durumu Türkiye geneli tablodan (havatr; istek konum taşımaz) gelir
-//   · arama yereldir (kontrol noktası, konvoy aracı); asistan kapalı işleri açıklar
+//   · arama yereldir (kontrol noktası, konvoy aracı, telefondaki yer dizini); asistan kapalı işleri açıklar
+//   · uydu açıkken de noktaların adı telefondaki yer bilgisinden bulunur: başlık "nereden – nereye İntikali" (v246)
 //   · çevrimdışı harita: eski dış harita önbellekleri bir kez silinir; Türkiye paketi kendi sitesinden iner (hisar-tr-* önbellekleri)
 //     ve bağlantı yokken harita hizmet işçisinden çizilir; konumu bilen telefonda bulunulan yerin çevresi de iner
 //   · Menü → Ayarlar → Güvenli mod: onayla normal moda geçilir (it_guvMod = '0') ve geri dönülür
@@ -573,6 +574,77 @@ try {
   );
   hatasiz(Y, 'bulunulan yer');
   await Y.kapat();
+
+  // ───────────── 11. uydu açıkken (çizim harita yüklü değilken) yer adları: arama, hızlı konvoy, notun başlığı (v246) ─────────────
+  /* v245'e kadar güvenli modda hızlı konvoy, güzergah düzenleyici ve plan aramasında hiçbir yer bulunmuyordu; uydu açıkken çıkışın adı
+     "Konum 39.6…", haritadan seçilen varışınki "Seçilen nokta" kalıyor, bilgi notunun başlığı da öyle yazılıyordu. Beklenen adlar
+     uygulamanın kendi ilçe listesinden alınır (484). */
+  const K3 = kurulumUret({ noktalar: ORNEK_NOKTALAR });
+  // eski sürümün kaydı: iki ucun adı telefonun koyduğu genel ad
+  const P3 = K3.cfg.p;
+  P3[0][2] = 'Konum ' + (+P3[0][4]).toFixed(5) + ', ' + (+P3[0][5]).toFixed(5);
+  P3[P3.length - 1][2] = 'Seçilen nokta';
+  kurulumTanit(sunucu, K3);
+  const Z = await telefonAc(tarayici, sunucu, {
+    url: dunya.url,
+    kurulum: K3,
+    kurulumYolu: 'yerel',
+    hesap: hazirHesap(sunucu, K3, { kurucu: true }),
+    guvenliMod: true,
+    konum: [39.64, 34.47],
+    ac: false
+  });
+  await Z.context.addInitScript(izleyici);
+  await Z.git('');
+  const z = Z.page;
+  const eski = await sayfa(
+    Z,
+    ([a, b]) => ({ ilk: ilceAdi(a), son: ilceAdi(b), baslik: rotaAdi(), serit: document.getElementById('hatDur').textContent }),
+    [P3[0].slice(4, 6), P3[P3.length - 1].slice(4, 6)]
+  );
+  yaz(
+    'yer adı: eski kayıttaki koordinat ve "Seçilen nokta" yerine en yakın ilçe (başlık, üst hat)',
+    !!eski.ilk &&
+      !!eski.son &&
+      eski.baslik === (eski.ilk === eski.son ? eski.baslik : eski.ilk + ' – ' + eski.son + ' İntikali') &&
+      !/Konum|Seçilen/.test(eski.baslik + eski.serit) &&
+      eski.serit.includes(eski.ilk),
+    JSON.stringify(eski)
+  );
+  // varış: 50 km'den uzak en yakın il merkezi
+  const iller = await sayfa(Z, () => ilceListe().filter(x => x.il).map(x => ({ ad: x.ad, ll: [x.la, x.lo] })));
+  const hedef = {
+    cikis: await sayfa(Z, () => ilceAdi([39.64, 34.47], 4000)),
+    varis: iller
+      .map(x => ({ ad: x.ad, d: mesafe([39.64, 34.47], x.ll) }))
+      .filter(x => x.d > 50000)
+      .sort((x, y) => x.d - y.d)[0].ad
+  };
+  await menuSec(Z, 'bHizli');
+  await z.waitForSelector('#ovHizli.open');
+  await z.waitForFunction(() => !/^(|Bulunduğum yer)$/.test(document.getElementById('hzNrAd').textContent), null, { timeout: 30000 });
+  const cikis = await sayfa(Z, () => document.getElementById('hzNrAd').textContent);
+  yaz('hızlı konvoy: çıkışın adı uydu açıkken de bulunur', !!hedef.cikis && cikis === hedef.cikis, JSON.stringify({ cikis, hedef }));
+  await z.fill('#hzNereye', hedef.varis);
+  const bulundu = await z
+    .locator('#hzNereyeK [data-yr-i]', { hasText: hedef.varis })
+    .first()
+    .click({ timeout: 30000 })
+    .then(() => true)
+    .catch(() => false);
+  yaz('hızlı konvoy: varış yeri güvenli modda aranır ve bulunur', bulundu, await sayfa(Z, () => document.getElementById('hzNereyeK').textContent));
+  await z.selectOption('#hzTip', 'Transit');
+  await Z.yenilenmeBekle(() => z.click('#hzBasla'));
+  await z.waitForSelector('#ovHizliOk.open', { timeout: 30000 });
+  const n = (await Z.depoOku('it_cfg')).n;
+  yaz(
+    'bilgi notunun başlığı nereden nereye',
+    n.oG === hedef.cikis + ' – ' + hedef.varis + ' İntikali' && n.oD === hedef.varis + ' – ' + hedef.cikis + ' İntikali',
+    JSON.stringify([n.oG, n.oD])
+  );
+  yaz('hızlı konvoyda seçilen araç tipi nota geçer', n.arac.length === 1 && n.arac[0].tip === 'Transit', JSON.stringify(n.arac));
+  hatasiz(Z, 'yer adları');
+  await Z.kapat();
 } catch (e) {
   kalan++;
   console.error('BEKLENMEYEN HATA:', (e && e.stack) || e);

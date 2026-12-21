@@ -189,7 +189,16 @@ function saveProg() {
 }
 const last = () => WPD.length - 1;
 const kod = k => (yon === 'G' ? PTS[ORD[k]][0] : PTS[ORD[k]][1]);
-const ad = k => PTS[ORD[k]][2];
+/* Noktanın okunur adı (v246). Kullanıcının yazdığı ya da aradığı ad aynen kalır; yer adı bulunamayınca telefonun koyduğu genel ad
+   ("Konum 37.24987, 42.46512", "Seçilen nokta", "Nokta 3", boş) yerine en yakın ilçe (484) yazılır: haritada, listelerde ve bilgi
+   notunun başlığında koordinat görünmesin. Kayıttaki ad değişmez. */
+const NOKTA_GENEL = /^(konum\s+-?\d.*|seçilen nokta|yeni nokta|nokta(\s+\d+)?|bulunduğum yer|-?\d+([.,]\d+)?\s*[,;]\s*-?\d+([.,]\d+)?)$/i;
+function noktaAdi(p) {
+  const a = String((p && p[2]) || '').trim();
+  if (!p || (a && !NOKTA_GENEL.test(a))) return a;
+  return ilceAdi([+p[4], +p[5]]) || a;
+}
+const ad = k => noktaAdi(PTS[ORD[k]]);
 const bir = k => PTS[ORD[k]][3] || '';
 const mola = k => !!PTS[ORD[k]][6];
 const nm = k => kod(k) + ' ' + ad(k) + (bir(k) ? ' (' + bir(k) + ')' : '');

@@ -1,5 +1,10 @@
 {
- "kaldirilan": {},
+ "kaldirilan": {
+  "bYolaCik": "v246: menü kutulu; \"Yola çık\" seçenekleri Yeni intikal ve Konvoy sayfalarında satır olarak durur. yolaCik() işlevi ana düğme için aynen duruyor",
+  "yolaCikAlt": "v246: kalkan \"Yola çık\" kapısının alt yazısı",
+  "konvoyIzleAlt": "v246: Konvoyu izle satırının alt yazısı artık sabit; Harekât Merkezi ve Hız ihlalleri aynı sayfada ayrı satır",
+  "menuKonvoy": "v246: kapalı \"Tüm konvoy işleri\" bölümü kalktı; satırları (kimlikleri aynı) Yeni intikal ve Konvoy sayfalarında"
+ },
  "degisen": {
   "akDonus": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
   "akEski": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",

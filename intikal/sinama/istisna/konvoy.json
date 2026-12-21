@@ -1,6 +1,7 @@
 {
   "kaldirilan": {
-    "arcTip": "v220'de hiç gösterilmeyen (hidden) ve hiçbir betiğin okumadığı tek seçenekli 'Otobüs' kutusu; araç tipi #arcTipAra aramalı seçicisinden okunur. Ölü öğe kaldırıldı."
+    "arcTip": "v220'de hiç gösterilmeyen (hidden) ve hiçbir betiğin okumadığı tek seçenekli 'Otobüs' kutusu; araç tipi #arcTipAra aramalı seçicisinden okunur. Ölü öğe kaldırıldı.",
+    "hzAd": "v246: hızlı konvoyda konvoy adı alanı kalktı; ad ve bilgi notunun başlığı her zaman nereden nereye olduğudur (intikalAdi, 060)"
   },
   "degisen": {
     "arcKapat": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); pencerenin kapat düğmesi (.p-kapat, data-kapat), kimlik ve görevi aynı",

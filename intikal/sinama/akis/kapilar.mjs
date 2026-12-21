@@ -1,11 +1,13 @@
-// sinama/akis/kapilar.mjs — menünün iki kapısının kalıcı sınaması (sahte sunucuyla, çok telefonlu):
-//   "Yola çık"     role göre seçenekler (komutan: Hızlı konvoy, Güzergahı düzenle, Araç ekle, Bu telefon bir araçta (v244),
-//                  İzinli intikal; personel: Bu telefon bir araçta, İzinli intikal); kullanıcıya kapalı satır seçenek olmaz; tek
-//                  seçenek kalınca iş doğrudan açılır.
+// sinama/akis/kapilar.mjs — menünün kutuları ve sayfaları, "Yola çık" ve "Konvoyu izle" (sahte sunucuyla, çok telefonlu):
+//   Kutular        menü (v246) tek ekrana sığan on kutudur; kutu ya işi doğrudan açar (Yolda bildir, Sesli asistan) ya da kısa bir
+//                  sayfa açar. Sayfada tek iş varsa kutu onu doğrudan açar. "‹ Menü", geri tuşu ve Esc kutulara döndürür.
+//   "Yola çık"     güzergah hazır değilken ana düğmenin açtığı seçenekler, role göre (komutan: Hızlı konvoy, Güzergahı düzenle, Araç
+//                  ekle, Bu telefon bir araçta (v244), İzinli intikal; personel: Bu telefon bir araçta, İzinli intikal); kullanıcıya
+//                  kapalı satır seçenek olmaz; tek seçenek kalınca iş doğrudan açılır.
 //   "Konvoyu izle" Konvoy durumu açılır; başka bir telefon intikali şu an yürütüyorsa, intikal yürütmeyen, hesabı olan telefonda
 //                  uzaktan izleme kendiliğinden başlar (takip durdurulmaz, hesap penceresi açılmaz); kimse yürütmüyorsa izleme
 //                  açılmaz ("İntikali başlat" gizlenmez). Pencerenin altında komutana Harekât Merkezi (yetkiliye Hız ihlalleri).
-//   Eski satırlar herkeste kapalı "Tüm konvoy işleri" bölümünde: aramada bulunur, kimlikleriyle (menuSec) çalışır.
+//   Arama          başlıktaki büyüteç: her satır adıyla ve eski sözcüklerle bulunur.
 //   Komutan telefonu (kurucu, onay yetkilisi, subay) başka telefonun yürüttüğü intikali açılışta kendiliğinden izler (v244);
 //   sürücüde açılmaz; elle bırakılan izleme aynı intikal için yeniden açılmaz (oto-izle).
 // Koş: node sinama/akis/kapilar.mjs
@@ -16,7 +18,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  digerIslerAc,
   dunyaKur,
   tarayiciAc,
   telefonAc,
@@ -26,6 +27,8 @@ import {
   cekmeceAc,
   cekmeceKapat,
   menuSec,
+  menuSayfaAc,
+  menudeAra,
   izlemeDurumu,
   izlemedenCik,
   intikalBaslat,
@@ -60,17 +63,30 @@ const PERSONEL_SECENEK = [
   ['bAracKatil', 'Bu telefon bir araçta', 'Araca katıl; izin yoksa başvuru kendiliğinden açılır'],
   ['bGorev', 'İzinli intikal oluştur', 'Göreve çıkış başvurusu']
 ];
-// "Tüm konvoy işleri" bölümüne inen eski satırlar (bPlan eskiden beri gizli; Hız ihlalleri yalnız kurucu ve onay yetkilisine)
-const ESKI = [
-  MENU.izinliIntikal,
-  MENU.hizliKonvoy,
-  MENU.guzergah,
-  MENU.aracDavet,
-  MENU.aracKatil,
-  MENU.konvoyDurumu,
-  MENU.harekatMerkezi,
-  MENU.hizIhlalleri
+// Menünün kutuları, sırasıyla: [sayfa ya da işin kimliği, ad]
+const KUTULAR = [
+  ['yol', 'Yeni intikal'],
+  ['konvoy', 'Konvoy'],
+  ['harita', 'Harita'],
+  ['konum', 'Konumum'],
+  ['bYolBildir', 'Yolda bildir'],
+  ['bAsistan', 'Sesli asistan'],
+  ['kisi', 'Kişiler'],
+  ['form', 'Formlar'],
+  ['rapor', 'Raporlar'],
+  ['ayar', 'Ayarlar']
 ];
+// Kurucunun gördüğü sayfalar (Bildirimler satırı yalnız bildirim açık değilken görünür: sınama telefonunda izin yok)
+const SAYFALAR = {
+  yol: ['bHizli', 'bDuzenle', 'bYonDegis', 'bGorev'],
+  konvoy: ['bKonvoyIzle', 'bHm', 'bHz', 'bAracDavet', 'bAracKatil'],
+  harita: ['bYerAra', 'bKatman', 'bYt', 'bOlc', 'bPoi', 'bFit', 'bFollow', 'bGG', 'bIndir'],
+  konum: ['bCanli', 'bKonumBildir', 'bIzci'],
+  kisi: ['bIzl', 'bYon'],
+  form: ['bForm', 'bKural'],
+  rapor: ['bRapor', 'bKart', 'bTk'],
+  ayar: ['bSes', 'bYonT', 'bSesSec', 'bBildM', 'bGuvMod', 'bAyar']
+};
 
 // ───────────── yardımcılar ─────────────
 const resim = (T, ekran, durum) => T.ekranGoruntusu(path.join(EKRAN, ekran + '-' + durum + '-' + T.page.viewportSize().width + '.png'));
@@ -101,13 +117,20 @@ async function olmamali(kosul, ileti, sure = 1500) {
   } while (Date.now() < son);
 }
 const metinOku = (T, secici) => T.page.evaluate(s => (document.querySelector(s) || {}).textContent || '', secici);
-// Çekmecede o an görünen satırlar, yukarıdan aşağı (kapalı bölümdekiler, gizliler ve aramayla elenenler hariç; kapalı <details>
-// içeriği tarayıcıda yine kutu üretir, bu yüzden ayrıca bakılır)
+// Menüde o an görünen satırlar, yukarıdan aşağı (kapalı Gelişmiş'teki, gizli ve aramayla elenen hariç; kapalı <details> içeriği
+// tarayıcıda yine kutu üretir, bu yüzden ayrıca bakılır)
 const gorunenSatirlar = T =>
   T.page.evaluate(() =>
     [...document.querySelectorAll('#ovMenu .satir')]
       .filter(b => b.getClientRects().length && !b.closest('details:not([open])'))
       .map(b => b.id)
+  );
+// Görünen kutular: [sayfa ya da kimlik, ad]
+const gorunenKutular = T =>
+  T.page.evaluate(() =>
+    [...document.querySelectorAll('#menuKutu .menu-kutu')]
+      .filter(b => b.getClientRects().length)
+      .map(b => [b.dataset.sayfa || b.id, b.querySelector('.satir-ad').textContent])
   );
 // "Yola çık" seçim penceresindeki seçenekler
 const secenekler = T =>
@@ -125,21 +148,17 @@ const kdAltDugmeler = T =>
   );
 // "Bilgi notu biçimi" satırının yeri: komutanda Ayarlar'da, öbürlerinde Gelişmiş'te
 const ayarYeri = T => T.page.evaluate(() => (document.getElementById('bAyar').closest('#menuGelismisIc') ? 'gelismis' : 'ayarlar'));
-const konvoyBolumuAcik = T => T.page.evaluate(() => document.getElementById('menuKonvoy').open);
 
-/** Çekmeceyi açar, "Yola çık"a dokunur ve seçim penceresini bekler; seçenekleri döndürür. */
+/** "Yola çık" seçeneklerini açar (güzergah hazır değilken ana düğmenin yaptığı) ve seçim penceresini bekler; seçenekleri döndürür. */
 async function yolaCikAc(T) {
-  const p = T.page;
-  await digerIslerAc(T);
-  await p.click('#bYolaCik');
-  await p.waitForSelector('#ovYolaCik.open');
-  dogrula(!(await acikMi(T, '#cekmece.acik')), T.ad + ': "Yola çık" çekmeceyi kapatmalı');
+  await anaEkran(T);
+  await T.page.evaluate(() => window.yolaCik());
+  await T.page.waitForSelector('#ovYolaCik.open');
   return secenekler(T);
 }
-/** Çekmeceden "Konvoyu izle"ye dokunur ve Konvoy durumunu bekler. */
+/** Menüden (Konvoy → Konvoyu izle) Konvoy durumunu açar. */
 async function konvoyuIzle(T) {
-  await digerIslerAc(T);
-  await T.page.click('#bKonvoyIzle');
+  await menuSec(T, MENU.konvoyuIzle, { yol: 'cekmece' });
   await T.page.waitForSelector('#ovKd.open');
 }
 // Uzaktan izleme kendiliğinden başladı: "Uzaktan izle" düğmesi açık, tercih yerel depoda
@@ -165,26 +184,71 @@ const telefon = (ad, sec = {}) =>
 const A = await telefon('A', { hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true }) });
 
 try {
-  // ───────────── kurucu: iki kapı en üstte, komutan seçenekleri, Konvoyu izle ─────────────
+  // ───────────── kutular: tek ekran, sayfalar, geri dönüş yolları ─────────────
+  await bolum('kutular', async () => {
+    const p = A.page;
+    await anaEkran(A);
+    await cekmeceAc(A);
+    const k = await gorunenKutular(A);
+    dogrula(JSON.stringify(k) === JSON.stringify(KUTULAR), 'menünün kutuları: ' + JSON.stringify(k));
+    dogrula(!(await gorunenSatirlar(A)).length, 'ilk ekranda yalnız kutular olmalı: ' + (await gorunenSatirlar(A)).join(','));
+    const boy = await p.evaluate(() => {
+      const g = document.getElementById('ovMenu');
+      return [g.scrollHeight, g.clientHeight];
+    });
+    dogrula(boy[0] <= boy[1] + 1, 'kutular kaydırmadan sığmalı: ' + boy.join(' > '));
+    await resim(A, 'menu', 'kutular');
+    for (const [sayfa, satirlar] of Object.entries(SAYFALAR)) {
+      await menuSayfaAc(A, sayfa);
+      const g = await gorunenSatirlar(A);
+      dogrula(JSON.stringify(g) === JSON.stringify(satirlar), sayfa + ' sayfası: ' + g.join(','));
+      const ad = KUTULAR.find(x => x[0] === sayfa)[1];
+      dogrula((await metinOku(A, '#mBaslik')) === ad, 'sayfanın başlığı: ' + (await metinOku(A, '#mBaslik')));
+      const bos = await p.evaluate(() =>
+        [...document.querySelectorAll('.menu-grup.acik .satir')]
+          .filter(b => b.getClientRects().length && !b.closest('details') && !b.querySelector('.satir-alt').textContent.trim())
+          .map(b => b.id)
+      );
+      dogrula(!bos.length, 'ne işe yaradığı yazılmamış satır: ' + bos.join(','));
+      await resim(A, 'menu', sayfa);
+    }
+    // sayfadan dönüş: "‹ Menü", telefonun geri tuşu, Esc; menü açık kalır, bir kez daha Esc menüyü kapatır
+    const kutularda = () => p.waitForFunction(() => document.getElementById('mBaslik').textContent === 'Menü' && !!document.querySelector('#cekmece.acik'));
+    await menuSayfaAc(A, 'harita');
+    await p.click('#mGeri');
+    await kutularda();
+    await menuSayfaAc(A, 'harita');
+    await p.goBack();
+    await kutularda();
+    await menuSayfaAc(A, 'ayar');
+    await p.keyboard.press('Escape');
+    await kutularda();
+    await p.keyboard.press('Escape');
+    await p.waitForFunction(() => !document.querySelector('#cekmece.acik'));
+    // sayfada kapatılan menü yeniden kutularla açılır
+    await menuSayfaAc(A, 'rapor');
+    await cekmeceKapat(A);
+    await cekmeceAc(A);
+    dogrula(JSON.stringify(await gorunenKutular(A)) === JSON.stringify(KUTULAR), 'menü yeniden kutularla açılmalı');
+    // iş kutusu işini doğrudan açar
+    await p.click('#bYolBildir');
+    await p.waitForSelector('#ovBildir.open');
+    dogrula(!(await acikMi(A, '#cekmece.acik')), 'iş kutusu menüyü kapatmalı');
+    // canlı konum paylaşılırken Konumum kutusu söyler; paylaşılmıyorken etiket yok
+    await anaEkran(A);
+    await cekmeceAc(A);
+    dogrula(!(await acikMi(A, '#menuKutu [data-sayfa="konum"] [data-durum]:not([hidden])')), 'paylaşım yokken Konumum kutusunda etiket olmamalı');
+    await anaEkran(A);
+    hataYok(A);
+  });
+
+  // ───────────── kurucu: komutan seçenekleri, Konvoyu izle ─────────────
   await bolum('kurucu', async () => {
     const p = A.page;
     await anaEkran(A);
-    await digerIslerAc(A);
-    const g = await gorunenSatirlar(A);
-    dogrula(g[0] === 'bYolaCik' && g[1] === 'bKonvoyIzle', 'iki kapı menünün başında olmalı: ' + g.slice(0, 4).join(','));
-    dogrula(!(await konvoyBolumuAcik(A)), '"Tüm konvoy işleri" kapalı başlamalı');
-    const gorunenEski = ESKI.filter(id => g.includes(id));
-    dogrula(!gorunenEski.length, 'eski satırlar kapalı bölümde olmalı, görünenler: ' + gorunenEski.join(','));
-    dogrula(!(await acikMi(A, '#menuKomutan')), 'eski "Komutan işleri" bölümü kalmamalı');
     dogrula((await ayarYeri(A)) === 'ayarlar', "kurucuda Bilgi notu biçimi Ayarlar'da olmalı");
-    const alt1 = await metinOku(A, '#yolaCikAlt'),
-      alt2 = await metinOku(A, '#konvoyIzleAlt');
-    dogrula(alt1 === 'Hızlı konvoy, güzergah, araç ekle', 'Yola çık alt yazısı: ' + alt1);
-    dogrula(alt2 === 'Araçlar, Harekât Merkezi, hız ihlalleri', 'Konvoyu izle alt yazısı: ' + alt2);
-    await resim(A, 'menu', 'kurucu');
-    await cekmeceKapat(A);
 
-    // Yola çık: dört komutan seçeneği, sırasıyla; seçilen satırın kendi işi açılır
+    // Yola çık: komutan seçenekleri, sırasıyla; seçilen satırın kendi işi açılır
     const S = await yolaCikAc(A);
     dogrula(JSON.stringify(S) === JSON.stringify(KOMUTAN_SECENEK), 'kurucunun seçenekleri: ' + JSON.stringify(S));
     await resim(A, 'yolacik', 'kurucu');
@@ -261,10 +325,10 @@ try {
   await bolum('subay', async () => {
     const S = await telefon('S', { hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.bolukKomutani }) });
     try {
-      await digerIslerAc(S);
+      await menuSayfaAc(S, 'konvoy');
       dogrula((await ayarYeri(S)) === 'ayarlar', "subayda Bilgi notu biçimi Ayarlar'da olmalı");
-      const alt2 = await metinOku(S, '#konvoyIzleAlt');
-      dogrula(alt2 === 'Araçlar, Harekât Merkezi', 'Konvoyu izle alt yazısı: ' + alt2);
+      const g = await gorunenSatirlar(S);
+      dogrula(g.includes('bHm') && !g.includes('bHz'), 'subayın Konvoy sayfası (hız ihlalleri yalnız yetkiliye): ' + g.join(','));
       await cekmeceKapat(S);
       const L = await yolaCikAc(S);
       dogrula(JSON.stringify(L) === JSON.stringify(KOMUTAN_SECENEK), 'subayın seçenekleri: ' + JSON.stringify(L));
@@ -285,17 +349,15 @@ try {
     const D = await telefon('D', { hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.nisanci }) });
     try {
       const p = D.page;
-      await digerIslerAc(D);
-      const g = await gorunenSatirlar(D);
-      dogrula(g[0] === 'bYolaCik' && g[1] === 'bKonvoyIzle', 'sürücüde de iki kapı başta olmalı: ' + g.slice(0, 4).join(','));
-      dogrula(!g.includes('bHizli') && !g.includes('bAracKatil'), 'eski satırlar sürücüde de kapalı bölümde olmalı');
+      await cekmeceAc(D);
+      const k = await gorunenKutular(D);
+      dogrula(JSON.stringify(k) === JSON.stringify(KUTULAR), 'sürücüde de aynı kutular olmalı: ' + JSON.stringify(k));
       dogrula((await ayarYeri(D)) === 'gelismis', "sürücüde Bilgi notu biçimi Gelişmiş'e inmeli");
-      const alt1 = await metinOku(D, '#yolaCikAlt'),
-        alt2 = await metinOku(D, '#konvoyIzleAlt');
-      dogrula(alt1 === 'Araca katıl, izin başvurusu', 'Yola çık alt yazısı: ' + alt1);
-      dogrula(alt2 === 'Araçlar nerede, ne durumda', 'Konvoyu izle alt yazısı: ' + alt2);
       await resim(D, 'menu', 'surucu');
-      await cekmeceKapat(D);
+      // sayfada tek iş varsa kutu onu doğrudan açar (sürücüde Kişiler: yalnız Hesaplar ve izleyenler)
+      await p.click('#menuKutu [data-sayfa="kisi"]');
+      await p.waitForSelector('#ovIzl.open');
+      dogrula(!(await acikMi(D, '#cekmece.acik')), 'tek işli kutu menüyü kapatmalı');
       const L = await yolaCikAc(D);
       dogrula(JSON.stringify(L) === JSON.stringify(PERSONEL_SECENEK), 'sürücünün seçenekleri: ' + JSON.stringify(L));
       await resim(D, 'yolacik', 'surucu');
@@ -321,14 +383,14 @@ try {
     const T = await telefon('T', { hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.surucu }), depo: { it_ayar: { gor } } });
     try {
       const p = T.page;
-      await digerIslerAc(T);
+      await menuSayfaAc(T, 'konvoy');
       dogrula(
         await p.evaluate(() => document.getElementById('bAracKatil').hidden),
         'Yönetim ayarıyla "Bu telefon bir araçta" gizli olmalı'
       );
-      const alt1 = await metinOku(T, '#yolaCikAlt');
-      dogrula(alt1 === 'İzin başvurusu', 'tek seçenekte Yola çık alt yazısı: ' + alt1);
-      await p.click('#bYolaCik');
+      dogrula(!(await gorunenSatirlar(T)).includes('bAracKatil'), 'gizli satır sayfada görünmemeli');
+      await anaEkran(T);
+      await p.evaluate(() => window.yolaCik());
       await p.waitForSelector('#ovGorev.open');
       dogrula(!(await acikMi(T, '#ovYolaCik')), 'tek seçenekte seçim penceresi açılmamalı');
       await anaEkran(T);
@@ -412,15 +474,14 @@ try {
     }
   });
 
-  // ───────────── arama: eski satırların hepsi bulunur, bölüm açılır; yeniden açılışta bölüm kapalı ─────────────
+  // ───────────── arama: her satır adıyla ve eski sözcüklerle bulunur; kutulara dönünce arama kapanır ─────────────
   await bolum('arama', async () => {
     const p = A.page;
     await anaEkran(A);
-    await digerIslerAc(A);
-    for (const id of ESKI) {
-      const ad = await metinOku(A, '#' + id + ' .satir-ad');
-      await p.fill('#ckAra', ad);
-      await p.waitForFunction(
+    await cekmeceAc(A);
+    dogrula(!(await p.locator('#ckAra').isVisible()), 'arama kutusu kapalı başlamalı (büyüteçle açılır)');
+    const gorunur = id =>
+      p.waitForFunction(
         i => {
           const b = document.getElementById(i);
           return !b.classList.contains('menu-elendi') && b.getClientRects().length > 0 && !b.closest('details:not([open])');
@@ -428,31 +489,32 @@ try {
         id,
         { timeout: 5000 }
       );
+    for (const id of [...Object.values(SAYFALAR).flat(), 'bYolBildir', 'bAsistan']) {
+      await menudeAra(A, await metinOku(A, '#' + id + ' .satir-ad'));
+      await gorunur(id);
     }
-    // kapılar eski sözcüklerle de bulunur
+    // eski sözcükler de bulur
     for (const [soz, id] of [
       ['uzaktan izle', 'bKonvoyIzle'],
-      ['harekat merkezi', 'bKonvoyIzle'],
       ['konvoy durumu', 'bKonvoyIzle'],
-      ['hizli konvoy', 'bYolaCik'],
-      ['davet linki', 'bYolaCik'],
-      ['araca katil', 'bYolaCik'],
-      ['izinli intikal', 'bYolaCik']
+      ['yeni konvoy', 'bHizli'],
+      ['yeni intikal', 'bDuzenle'],
+      ['davet linki', 'bAracDavet'],
+      ['araca katil', 'bAracKatil'],
+      ['hareket izni', 'bGorev'],
+      ['kaza', 'bYolBildir']
     ]) {
-      await p.fill('#ckAra', soz);
-      await p.waitForFunction(i => !document.getElementById(i).classList.contains('menu-elendi'), id, { timeout: 5000 });
+      await menudeAra(A, soz);
+      await gorunur(id);
     }
-    await p.fill('#ckAra', 'konvoy durumu');
-    await p.waitForFunction(() => document.getElementById('menuKonvoy').open);
     await resim(A, 'menu', 'ara');
-    // aramayla açılan bölüm, çekmece yeniden açılınca kapalı başlar
-    await cekmeceKapat(A);
-    await digerIslerAc(A);
-    dogrula(!(await konvoyBolumuAcik(A)), 'çekmece yeniden açılınca "Tüm konvoy işleri" kapalı başlamalı');
-    // bulunan eski satır kendi işini açar
-    await p.fill('#ckAra', 'konvoy durumu');
-    await p.waitForFunction(() => document.getElementById('menuKonvoy').open);
-    await p.click('#bKd');
+    // Esc önce aramayı kapatır; kutular geri gelir
+    await p.keyboard.press('Escape');
+    dogrula(JSON.stringify(await gorunenKutular(A)) === JSON.stringify(KUTULAR), 'arama kapanınca kutular geri gelmeli');
+    // bulunan satır kendi işini açar
+    await menudeAra(A, 'konvoy durumu');
+    await gorunur('bKonvoyIzle');
+    await p.click('#bKonvoyIzle');
     await p.waitForSelector('#ovKd.open');
     await anaEkran(A);
     hataYok(A);
@@ -468,8 +530,7 @@ try {
       [MENU.hizliKonvoy, '#ovHizli', 'cekmece'],
       [MENU.guzergah, '#ovDz', 'cekmece'],
       [MENU.harekatMerkezi, '#hxOv', 'cekmece'],
-      [MENU.konvoyDurumu, '#ovKd', 'cekmece'],
-      [MENU.yolaCik, '#ovYolaCik', 'kimlik'],
+      [MENU.hesaplar, '#ovIzl', 'cekmece'],
       [MENU.konvoyuIzle, '#ovKd', 'cekmece']
     ]) {
       await anaEkran(A);

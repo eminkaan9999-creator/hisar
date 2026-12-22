@@ -7,7 +7,8 @@ $('surumYazi').textContent = 'Sürüm ' + SURUM;
 // yeniden açar. Yeni sayfa önce indirilir, doğrulanır (sürüm dizgisi, sayfanın tamamı) ve uygulamanın önbelleğine yazılır;
 // ancak ondan sonra "hazır" sayılır (R4-08). Hazır sürüm: uygulama öne yeni geldiyse ve kullanıcı henüz dokunmadıysa hemen,
 // arka planda en az 30 sn kalıp dönüldüyse ya da telefon 2 dakikadır elde değilse ve süren iş yoksa sessizce uygulanır; aksi hâlde
-// "Yeni sürüm hazır" bandı çıkar. Kullanıcı bir işin ortasındaysa (açık pencere, yazı, menü) ya da araç hızla ilerliyorsa beklenir.
+// "Yeni sürüm hazır" bandı çıkar. Kullanıcı bir işin ortasındaysa (açık pencere, yazı, menü) ya da araç hızla ilerliyorsa beklenir;
+// yenilenince yitecek bir iş varsa (yarimIs) kendiliğinden geçilmez, yalnız bant çıkar.
 // İndirme başarısızsa 15 sn → 5 dk artan aralıkla yeniden denenir.
 const GUNCEL = { yeni: 0, hazir: 0, sonra: 0, suruyor: null, deneme: 0, denemeT: 0, sonBakis: 0, gizT: 0, gorT: Date.now(), dokunus: 0 };
 const guncelSayfa = () => new URL('index.html', location.href).href;
@@ -54,13 +55,15 @@ const guncelMesgul = () => {
     B = document.body;
   if (document.querySelector('.ov.open') || $('cekmece').classList.contains('acik')) return true;
   if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
-  if (B.classList.contains('hxAcik') || B.classList.contains('ytAcik') || B.classList.contains('tkAcik')) return true;
+  if (['hxAcik', 'ytAcik', 'tkAcik', 'haritaSec'].some(s => B.classList.contains(s))) return true;
   try {
-    return watchId != null && (speed || 0) > 4;
+    return (watchId != null && (speed || 0) > 4) || (GM.sp > 4 && Date.now() - GM.t < 60000);
   } catch (_) {
     return false;
   }
 };
+// kapalı pencerenin arkasında kalan iş: kaydedilmemiş güzergah taslağı, süren elle harita indirmesi
+const yarimIs = () => (DZ.kirli && !!DZ.taslak) || IND.calisiyor;
 const ysBant = () => $('ysHazir');
 // Hazır sürümü uygular ya da bandı gösterir
 const surumUygula = () => {
@@ -70,7 +73,7 @@ const surumUygula = () => {
     ertelendi = GUNCEL.sonra >= GUNCEL.hazir,
     /* v250: banda bakılmayan telefonda eski sürüm saatlerce açık kalıyordu (surumBak dakikada bir buraya gelir) */
     bosta = !ertelendi && !surenIs() && an - Math.max(AG.dokT, GUNCEL.gorT) > 120000;
-  if (bosta || (an - GUNCEL.gorT < 20000 && GUNCEL.dokunus < GUNCEL.gorT)) {
+  if (!yarimIs() && (bosta || (an - GUNCEL.gorT < 20000 && GUNCEL.dokunus < GUNCEL.gorT))) {
     yenile();
     return;
   }
@@ -109,7 +112,7 @@ document.addEventListener('visibilitychange', () => {
     return;
   }
   GUNCEL.gorT = Date.now();
-  if (GUNCEL.hazir > SURUM && GUNCEL.gizT && GUNCEL.gorT - GUNCEL.gizT >= 30000 && !guncelMesgul()) {
+  if (GUNCEL.hazir > SURUM && GUNCEL.gizT && GUNCEL.gorT - GUNCEL.gizT >= 30000 && !guncelMesgul() && !yarimIs()) {
     yenile();
     return;
   }

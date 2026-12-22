@@ -1094,9 +1094,22 @@ const BOLUMLER = {
       /* saat kayması: saati 15 dk ileri telefon devralır; sonra saati 15 dk geri olan ve kanalı hiç izlememiş telefon, saati
          ileri olandan devralır. Geri saatli telefonun damgası kanaldaki yayına göre düzeltilmeli; ileri saatli telefon yeni
          yayının tazeliğini sunucu saatine göre (kendi satırından ölçtüğü farkla) görmeli */
+      // devralınanın yoldaki son yayını, devralanınkinin üstüne yazmış olabilir: sıradaki telefon açılmadan kanalda onunki görünmeli
+      const kanalda = async t => {
+        const cid = await o.cidOku(t);
+        await bekle(
+          async () => {
+            if ((satirIcerik(o) || {}).cid === cid) return true;
+            await ilerlet(t, 5000);
+            return false;
+          },
+          { aciklama: t.ad + ' yayını kanalda değil', zamanAsimi: 20000, aralik: 100 }
+        );
+      };
       const A3 = await o.telefon('A3-saat-ileri', { hesap: o.hesapA, konum: yolNoktasi(c, 6300).ll, saat: Date.now() + 15 * DK });
       await baslatSur(A3, 6300);
       await devirBekle(A1, A3, 'saati ileri telefon başlatınca önceki telefon bırakmadı');
+      await kanalda(A3);
       const A4 = await o.telefon('A4-saat-geri', { hesap: o.hesapA, konum: yolNoktasi(c, 6400).ll, saat: Date.now() - 15 * DK });
       const saat4 = await sayfaSaati(A4);
       await baslatSur(A4, 6400);
@@ -1114,17 +1127,8 @@ const BOLUMLER = {
           ' dk ileri) ondan devraldı, ileri saatli telefon bıraktı'
       );
 
-      // çekim yokken (kanal okunamadan) başlayan, saati geri telefon: ilk yayınından önce sorar; ilk okumada kendi takibini bırakmaz.
-      // Önce kanalda dördüncü telefonun yayını görünmeli (üçüncünün yoldaki son yayını onun üstüne yazmış olabilir)
-      const cid4 = await o.cidOku(A4);
-      await bekle(
-        async () => {
-          if ((satirIcerik(o) || {}).cid === cid4) return true;
-          await ilerlet(A4, 5000);
-          return false;
-        },
-        { aciklama: 'dördüncü telefonun yayını kanalda değil', zamanAsimi: 20000, aralik: 100 }
-      );
+      // çekim yokken (kanal okunamadan) başlayan, saati geri telefon: ilk yayınından önce sorar; ilk okumada kendi takibini bırakmaz
+      await kanalda(A4);
       const A5 = await o.telefon('A5-cekimsiz', { hesap: o.hesapA, konum: yolNoktasi(c, 6500).ll, saat: Date.now() - 15 * DK }),
         okuma = /\/rest\/v1\/konum\?select=veri,t&kanal=eq\.[0-9a-f]{24}$/,
         kes = r => r.abort();

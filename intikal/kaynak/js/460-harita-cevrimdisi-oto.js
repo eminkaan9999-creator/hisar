@@ -194,7 +194,8 @@ async function hdIs(kip, f, yeniden) {
       const t = d.transaction('karo', kip),
         r = f(t.objectStore('karo'));
       t.oncomplete = () => coz(r && r.result);
-      t.onabort = t.onerror = () => red(t.error);
+      t.onabort = () => red(t.error);
+      t.onerror = e => red(e.target.error); /* iPhone yer kalmadığını istekte bildirir; işlemin kendi hatası o an daha boştur */
     });
   } catch (e) {
     if (yeniden || (e && e.name === 'QuotaExceededError')) throw e;
@@ -233,11 +234,14 @@ function swDepo() {
 }
 /* Eski düzenin önbellekleri (hisar-tr-z…, hisar-tr-dem-z…, hisar-k2-…, hisar-v1-z…, hisar-karo-v1) boştayken depoya taşınır ve silinir:
    internetten yeniden inmez. Yarıda kalırsa sonraki turda kalan önbelleklerden sürer; hepsi bitince it_depoTam ve depoya '_goc' yazılır
-   (işçi artık önbelleklere bakmaz). Hizmet işçisi eskiyse (yeni sw.js daha inmedi) taşınmaz: o depoyu okumaz, çevrimdışı harita boş
-   kalırdı. Yer kalmadıysa yabancı parçalar taşınmadan silinir (yeniden inebilir). */
+   (işçi artık önbelleklere bakmaz). Bittikten sonra da kalan var mı bakılır: depo bir ara hiç açılamadıysa işçi parçaları yine
+   önbelleğe yazmıştır (sw.js parcaYaz). Hizmet işçisi eskiyse (yeni sw.js daha inmedi) taşınmaz: o depoyu okumaz, çevrimdışı harita boş
+   kalırdı. Yer kalmadıysa taşıma durur, harita eski önbelleklerden okunmayı sürdürür; yalnız güvenli modda yabancı parçalar (orada
+   kullanılmaz) taşınmadan silinip kendi haritamıza yer açılır. */
 async function haritaGoc() {
-  if (store.get('it_depoTam') || !window.caches || !window.indexedDB || (await swDepo()) < 2) return;
+  if (!window.caches || !window.indexedDB) return;
   const L_ = (await caches.keys()).filter(ad => /^hisar-(tr-(dem-)?\d|k2-|v1-\d|karo-v1$)/.test(ad));
+  if ((store.get('it_depoTam') && !L_.length) || (await swDepo()) < 2) return;
   // önce yabancılar: yer sıkışıksa kendi haritamıza yer açılır
   for (const ad of L_.sort((a, b) => a.startsWith('hisar-tr-') - b.startsWith('hisar-tr-'))) {
     const c = await caches.open(ad),
@@ -260,7 +264,7 @@ async function haritaGoc() {
           return r;
         });
       } catch (e) {
-        if (ad.startsWith('hisar-tr-') || !e || e.name !== 'QuotaExceededError') throw e;
+        if (!GUV || ad.startsWith('hisar-tr-') || !e || e.name !== 'QuotaExceededError') throw e;
         break;
       }
     }

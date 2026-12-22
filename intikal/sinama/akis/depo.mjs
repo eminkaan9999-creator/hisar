@@ -6,10 +6,14 @@
 //   · yeni     haritaya bakılırken inen parça depoya yazılır (yeni önbellek adı doğmaz); vektör sürümü değişse de çevrimdışı açılır
 //   · uykuda   önbellek sayfa açıldıktan sonra 7 sn yanıt vermezse (çok önbellekli iPhone'un hâli) harita ağdan hemen gelir; bağlantı da
 //              yoksa önbellek uyanınca telefondaki kopyadan çizilir
+//   · agir     ağın yanıtı yarıda takılırsa telefondaki kopya beklenmeden verilir; yeni sürüm yokken sayfa açılışta yeniden inmez, varsa ve
+//              açık sayfa indiremiyorsa hizmet işçisi indirir
 //   · budama   depo dolunca en eski kullanılan bölgeler gider; Türkiye geneli (z≤10) ve bugün kullanılanlar kalır; yer yoksa yer açılıp yazılır
+//   · dolu     telefonda yer yokken taşıma eski önbellekleri silmez, harita onlardan okunur; yer açılınca taşınır (güvenli modda orada
+//              kullanılmayan yabancı parçalar silinip kendi haritamıza yer açılır)
 //   · bozuk    IndexedDB hiç açılamıyorsa parçalar eski düzendeki önbellekte saklanır, çevrimdışı harita yine açılır
 //
-//   node derle.mjs && node sinama/akis/depo.mjs [--yalniz=tasima,uykuda]   (≈1,5 dk)
+//   node derle.mjs && node sinama/akis/depo.mjs [--yalniz=tasima,uykuda]   (≈2 dk)
 // Çıkış kodu: 0 geçti · 1 en az bir denetim tutmadı ya da beklenmeyen hata.
 
 import fs from 'node:fs';
@@ -120,8 +124,9 @@ const TOHUM = [
   ['hisar-tr-12-' + (x12 >> 4) + '-' + (y12 >> 4), `^harita-tr/12/${x12}/${y12}.pbf`, `=12/${x12}/${y12}`],
   ['hisar-tr-dem-8', '^harita-tr/dem/8/152/97.webp', '=dem/8/152/97']
 ].map(([ad, u, a]) => ({ ad, u, anah: a[0] === '|' ? ad + a : a[0] === '=' ? a.slice(1) : a, ic: 'eski ' + ad + ' ' + u }));
-/** Telefon açar (normal mod, vektör harita, hizmet işçisi denetiminde); tohum: eski sürümün önbellekleri uygulamadan önce konur. */
-async function ac({ tohum = [], depo = {} } = {}) {
+/** Telefon açar (normal mod, vektör harita, hizmet işçisi denetiminde); tohum: eski sürümün önbellekleri uygulamadan önce konur; once: her
+ *  sayfada uygulamadan önce çalışan işlev. */
+async function ac({ tohum = [], depo = {}, guvenli = false, once } = {}) {
   const T = await telefonAc(tarayici, sunucu, {
     url: dunya.url,
     kurulum,
@@ -129,9 +134,11 @@ async function ac({ tohum = [], depo = {} } = {}) {
     vektorHarita: true,
     serviceWorkers: 'allow',
     dis: { vektor, karo: karoVer },
+    guvenliMod: guvenli,
     depo: { it_eskiSil224: null, ...depo },
     ac: false
   });
+  if (once) await T.context.addInitScript(once);
   if (tohum.length)
     await T.context.addInitScript(L => {
       if (localStorage.getItem('__tohumlandi') || !window.caches) return;
@@ -272,6 +279,22 @@ const BOLUM = {
     }
     yaz('taşıma: bağlantı yokken parçalar depodan gelir', !kotu.length, kotu.join(' | '));
     await T.context.setOffline(false);
+    // depo bir ara hiç açılamadıysa işçi parçayı eski düzendeki önbelleğe yazar (bozuk): taşıma bitmiş olsa da kalan taşınır
+    const [k] = TOHUM;
+    await sayfa(
+      T,
+      async ([ad, u, ic]) => {
+        await (await caches.open(ad)).put(u, new Response(ic));
+        await haritaDuzen();
+      },
+      [k.ad.replace('k2-14', 'k2-15'), k.u.replace('/tile/14/', '/tile/15/'), 'sonradan kalan']
+    );
+    const kalanAnah = k.anah.replace('k2-14', 'k2-15').replace('Imagery/14', 'Imagery/15');
+    yaz(
+      'taşıma: sonradan önbellekte kalan parça da taşınır',
+      (await depoOku(T, kalanAnah)) === 'sonradan kalan' && (await onbellekler(T)).every(a => SABIT.test(a)),
+      JSON.stringify({ kalanAnah, d: await depoOku(T, kalanAnah), ob: await onbellekler(T) })
+    );
     hatasiz(T, 'taşıma');
     await T.kapat();
   },
@@ -344,11 +367,82 @@ const BOLUM = {
     await T.kapat();
   },
 
+  async agir() {
+    const T = await ac({ depo: { it_depoTam: 1 } });
+    // çok zayıf hat: ağın yanıtı başlar ama gövdesi hiç bitmez; telefondaki kopya 1,2 sn'de gelir
+    const u = ESRI + 'World_Imagery/MapServer/tile/15/12345/19600',
+      r = await iste(T, u);
+    await bekle(async () => (await depoOku(T)).some(k => k.endsWith('|World_Imagery/15/12345/19600')), { zamanAsimi: 5000 }).catch(
+      () => {}
+    );
+    await T.isci.evaluate(() => {
+      const f = fetch,
+        d = hdIs;
+      self.__istek = [];
+      self.__surum = 0;
+      self.fetch = async (r, o) => {
+        const a = String((r && r.url) || r);
+        self.__istek.push(a);
+        if (/12345\/19600/.test(a)) return new Response(new ReadableStream({ start() {} }), { status: 200 });
+        if (self.__surum && /version\.json/.test(a)) return new Response(JSON.stringify({ v: self.__surum }));
+        const y = await f(r, o);
+        if (!self.__surum || a !== KAPSAM) return y;
+        return new Response((await y.text()).replace(/const SURUM=\d+;/, 'const SURUM=' + self.__surum + ';'), { headers: y.headers });
+      };
+      self.__yavas = 1200;
+      self.hdIs = async (...x) => {
+        if (x[0] === 'readonly' && self.__yavas) await bekle(self.__yavas);
+        return d(...x);
+      };
+    });
+    const t0 = Date.now(),
+      r2 = await Promise.race([iste(T, u), T.page.waitForTimeout(6000).then(() => ({ d: 0, y: 'asılı kaldı' }))]),
+      ms = Date.now() - t0,
+      denendi = await T.isci.evaluate(() => {
+        self.__yavas = 0;
+        return self.__istek.some(a => /12345\/19600/.test(a));
+      });
+    yaz(
+      'ağır hat: yarıda takılan ağ yanıtı telefondaki kopyanın önüne geçmez',
+      r.d === 200 && denendi && r2.d === 200 && r2.y === r.y && ms < 4000,
+      JSON.stringify({ r2: [r2.d, String(r2.y).slice(0, 40)], ms, denendi })
+    );
+    // açılış: yeni sürüm yoksa yalnız küçük sürüm dosyasına bakılır
+    const say = async () =>
+        T.isci.evaluate(() => [self.__istek.filter(a => /version\.json/.test(a)).length, self.__istek.filter(sayfaMi).length]),
+      onbSurum = () => T.isci.evaluate(async () => sayfaSurumu(await (await caches.open(APP_CACHE)).match(ANAH)));
+    await T.isci.evaluate(() => (self.__istek = []));
+    await T.yenile();
+    await bekle(async () => (await say())[0] > 0, { zamanAsimi: 12000 }).catch(() => {});
+    await T.page.waitForTimeout(1500);
+    const n1 = await say();
+    yaz('ağır hat: yeni sürüm yokken açılışta sayfa yeniden istenmez', n1[0] > 0 && n1[1] === 0, JSON.stringify(n1));
+    // yeni sürüm var, açık sayfa indirmedi (sayfanın kendi isteği eski sürümü görür): hizmet işçisi indirir, sonraki açılış onunladır
+    const eski = await onbSurum();
+    await T.isci.evaluate(v => {
+      self.__istek = [];
+      self.__surum = v;
+    }, eski + 1);
+    await T.yenile();
+    const indi = await bekle(async () => (await onbSurum()) === eski + 1, { zamanAsimi: 25000, aralik: 500 }).catch(() => false),
+      n2 = await say();
+    yaz(
+      'ağır hat: açık sayfa indirmezse yeni sürümü hizmet işçisi bir kez indirir',
+      !!indi && n2[1] === 1,
+      JSON.stringify({ indi: !!indi, n2 })
+    );
+    await T.kapat();
+  },
+
   async budama() {
     const T = await ac({ depo: { it_depoTam: 1 } });
+    // elle indirilen en büyük harita (bütün türlerle Tüm Türkiye, detaylı), budandıktan sonra kalan sayıya sığar
+    const enBuyuk = await sayfa(T, () => trKarolar(5, 11).length * trKatlar().length),
+      sinir = await T.isci.evaluate(() => KARO_UST);
+    yaz('budama: elle indirilen en büyük harita üst sınıra sığar', enBuyuk > 20000 && enBuyuk <= sinir * 0.8, enBuyuk + ' / ' + sinir);
     const s = await T.isci.evaluate(async () => {
       const bugun = gunNo(),
-        ust = Math.min(25000, ((await navigator.storage.estimate()).quota * 0.4) / 18e3),
+        ust = Math.min(KARO_UST, ((await navigator.storage.estimate()).quota * 0.4) / 18e3),
         bolge = Math.ceil((ust * 1.1) / 64),
         b = new ArrayBuffer(8);
       await hdIs('readwrite', d => d.clear());
@@ -404,33 +498,111 @@ const BOLUM = {
       s.genel === 64 && s.bugun && s.kayit === s.kalan,
       JSON.stringify(s)
     );
-    // telefonda yer yok: ilk yazma "yer kalmadı" der; eski bölgeler silinip parça yeniden yazılır
-    const u = ESRI + 'World_Imagery/MapServer/tile/16/24000/39000';
-    await T.isci.evaluate(() => {
-      const p = IDBObjectStore.prototype,
-        f = p.put;
-      self.__kota = 1;
-      p.put = function (d, a) {
-        if (self.__kota > 0 && /^hisar-k2-16/.test(a)) {
-          self.__kota--;
-          throw new DOMException('yer yok', 'QuotaExceededError');
-        }
-        return f.call(this, d, a);
-      };
-      kBosT = 0;
+    // telefonda yer yok: ilk yazma "yer kalmadı" der; eski bölgeler silinip parça yeniden yazılır. iPhone bunu isteğin hatasıyla bildirir
+    // (işlemin kendi hatası o an daha boştur)
+    let once = s.n1;
+    for (const [i, bicim] of ['istek', 'hemen'].entries()) {
+      const sut = 39000 + i * 100;
+      await T.isci.evaluate(bicim => {
+        const p = IDBObjectStore.prototype,
+          put = (self.__put = self.__put || p.put);
+        let kota = 1;
+        p.put = function (d, a) {
+          if (kota > 0 && /^hisar-k2-16/.test(a)) {
+            kota--;
+            const h = new DOMException('yer yok', 'QuotaExceededError');
+            if (bicim === 'hemen') throw h;
+            const r = this.add(d, 'hisar-k2-9-38-24|World_Imagery/9/0/1'); // var olan anahtar: istek hata verir
+            Object.defineProperty(r, 'error', { value: h });
+            return r;
+          }
+          return put.call(this, d, a);
+        };
+        kBosT = 0;
+      }, bicim);
+      await iste(T, ESRI + 'World_Imagery/MapServer/tile/16/24000/' + sut);
+      const ad = 'hisar-k2-16-' + (sut >> 3) + '-',
+        yazildi = await bekle(async () => (await depoOku(T)).some(k => k.startsWith(ad)), { zamanAsimi: 8000 }).catch(() => false),
+        n2 = await T.isci.evaluate(() => hdSay(IDBKeyRange.bound('hisar-k2-', 'hisar-k2-' + SON)));
+      yaz(
+        'budama: yer kalmayınca (' + bicim + ') en eski onda bir silinir ve parça yine yazılır',
+        !!yazildi && n2 < once * 0.95 && n2 > once * 0.8,
+        JSON.stringify({ yazildi: !!yazildi, once, n2 })
+      );
+      once = n2;
+    }
+    // kullanım günleri bir kez okunamadıysa üstüne yazılmaz (eski günler yitseydi budama yanlış bölgeyi silerdi)
+    const g = await T.isci.evaluate(async () => {
+      const say = async () => Object.keys(await hdIs('readonly', d => d.get('_kul'))).length,
+        asil = hdIs,
+        n0 = await say();
+      let kes = 1;
+      KUL.clear();
+      kulHazir = null;
+      self.hdIs = (kip, f, y) => (kip === 'readonly' && kes-- > 0 ? Promise.reject(new Error('okunamadı')) : asil(kip, f, y));
+      KUL.set('hisar-k2-13-1-1', gunNo());
+      kulKirli = true;
+      await kulYaz();
+      const n1 = await say();
+      await kulYaz();
+      self.hdIs = asil;
+      return { n0, n1, n2: await say() };
     });
-    const once = s.n1;
-    await iste(T, u);
-    const yazildi = await bekle(async () => (await depoOku(T)).some(k => k.startsWith('hisar-k2-16-')), { zamanAsimi: 8000 }).catch(
-        () => false
-      ),
-      n2 = await T.isci.evaluate(() => hdSay(IDBKeyRange.bound('hisar-k2-', 'hisar-k2-' + SON)));
     yaz(
-      'budama: yer kalmayınca en eski onda bir silinir ve parça yine yazılır',
-      !!yazildi && n2 < once * 0.95 && n2 > once * 0.8,
-      JSON.stringify({ yazildi: !!yazildi, once, n2 })
+      'budama: okunamayan kullanım günlerinin üstüne yazılmaz, sonra eklenir',
+      g.n0 > 5 && g.n1 === g.n0 && g.n2 === g.n0 + 1,
+      JSON.stringify(g)
     );
     await T.kapat();
+  },
+
+  async dolu() {
+    const YABANCI = TOHUM.filter(t => !t.ad.startsWith('hisar-tr-')),
+      yerYok = () => {
+        const put = IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put = function (...a) {
+          if (localStorage.getItem('__yer') === 'var' || this.name !== 'karo') return put.apply(this, a);
+          throw new DOMException('yer yok', 'QuotaExceededError');
+        };
+      };
+    const T = await ac({ tohum: YABANCI, once: yerYok });
+    await sayfa(T, () => haritaDuzen());
+    const ob = await onbellekler(T),
+      eksik = [...new Set(YABANCI.map(t => t.ad))].filter(a => !ob.includes(a));
+    await T.context.setOffline(true);
+    const kotu = [];
+    for (const t of YABANCI) {
+      const r = await iste(T, t.u.replace('.org/k/', '.org/planet/baska-surum/') + (/openfreemap/.test(t.u) ? '.pbf' : ''));
+      if (r.y !== t.ic) kotu.push(t.u + ' → ' + r.d);
+    }
+    yaz(
+      'dolu telefon: taşınamayan harita silinmez, bağlantı yokken eski önbellekten gelir',
+      !eksik.length && !kotu.length && !(+(await T.depoOku('it_depoTam')) > 0),
+      JSON.stringify({ eksik, kotu })
+    );
+    await T.context.setOffline(false);
+    await sayfa(T, () => {
+      localStorage.setItem('__yer', 'var');
+      return haritaDuzen();
+    });
+    const kalan = [];
+    for (const t of YABANCI) if ((await depoOku(T, t.anah)) !== t.ic) kalan.push(t.anah);
+    yaz(
+      'dolu telefon: yer açılınca taşıma kaldığı yerden biter',
+      !kalan.length && +(await T.depoOku('it_depoTam')) > 0 && (await onbellekler(T)).every(a => SABIT.test(a)),
+      JSON.stringify({ kalan, ob: await onbellekler(T) })
+    );
+    await T.kapat();
+    // güvenli mod: yabancı parça kullanılmaz; yer yoksa silinir, kendi haritamız durur
+    const G = await ac({ tohum: TOHUM, once: yerYok, guvenli: true, depo: { it_eskiSil224: 1, it_trSil242: 1 } });
+    await sayfa(G, () => haritaDuzen());
+    const og = await onbellekler(G);
+    yaz(
+      'dolu telefon, güvenli mod: yabancı parçalar silinir, kendi haritamız durur',
+      !og.some(a => /^hisar-(k2-|v1-\d|karo-v1)/.test(a)) && TOHUM.filter(t => t.ad.startsWith('hisar-tr-')).every(t => og.includes(t.ad)),
+      og.join(', ')
+    );
+    await G.kapat();
   },
 
   async bozuk() {

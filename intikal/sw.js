@@ -41,11 +41,16 @@ const ilkBasarili = ps =>
 
 /* Telefondaki kopya ile ağın yarışı (v250): kopya 400 ms'de (sabir) gelirse ağa gidilmez; geç kalırsa ağ da başlar, hangisi önce verirse
    o. Çok önbellekli iPhone'da önbellek soğuk açılışta 7-9 sn yanıt vermiyordu; harita kitaplığı ve parçalar, bağlantı varken bile onu
-   bekliyordu. kop: Response'a ya da null'a çözülen söz (reddetmez) · agBas: ağı başlatan işlev (alamazsa reddeder) */
+   bekliyordu. Ağ, yanıtın gövdesi de tam inince kazanır: çok zayıf hatta başlığı gelip gövdesi takılan yanıt, az sonra gelecek kopyanın
+   önüne geçmesin. kop: Response'a ya da null'a çözülen söz (reddetmez) · agBas: ağı başlatan işlev (alamazsa reddeder) */
 async function yaris(kop, agBas, sabir) {
   const h = await Promise.race([kop, bekle(sabir).then(() => 'gec')]);
-  if (h === 'gec') return ilkBasarili([kop.then(x => x || Promise.reject(0)), agBas()]);
-  return h || agBas();
+  if (h !== 'gec') return h || agBas();
+  const ag = agBas().then(async r => {
+    await r.clone().arrayBuffer();
+    return r;
+  });
+  return ilkBasarili([kop.then(x => x || Promise.reject(0)), ag]);
 }
 /* Önbellek uykuda: bu açılışta sorulan bir şeye 400 ms'de yanıt vermedi. Yanıt verene dek art arda istenen dosyalar (kitaplık, stil, yazı
    tipi) yeniden 400'er ms beklemez, ağ hemen başlar */
@@ -283,15 +288,19 @@ async function sayfaGetir(e, u) {
   const ilk = await Promise.race([onb, bekle(400).then(() => 'gec')]);
   if (ilk && ilk !== 'gec') {
     isaret('onb');
-    /* v241: arka planda yalnız küçük sürüm dosyasına bakılır; sayfa (≈400 KB) ancak yeni sürüm varsa iner – açılışta yavaş hatta
-       harita parçalarıyla yarışmasın */
+    /* v241: arka planda yalnız küçük sürüm dosyasına bakılır; sayfa (≈480 KB) ancak yeni sürüm varsa iner – açılışta yavaş hatta
+       harita parçalarıyla yarışmasın. v250: telefondaki sürüm önbellekten yeniden okunur; ilk'in gövdesi sayfaya verildiği için ondan
+       okunamıyor, yeni sürüm olmasa da sayfanın tamamı her açılışta yeniden isteniyordu */
     if (!guncelle)
       e.waitUntil(
         bekle(3500)
           .then(async () => {
-            const r = await fetch(KAPSAM + 'version.json?t=' + Date.now(), { cache: 'no-store' });
-            const y = r.ok ? +(await r.json()).v || 0 : 0;
-            if (y && y > (await sayfaSurumu(ilk))) await agBaslat();
+            const r = await fetch(KAPSAM + 'version.json?t=' + Date.now(), { cache: 'no-store' }),
+              y = r.ok ? +(await r.json()).v || 0 : 0,
+              eski = async () => y > (await sayfaSurumu(await (await caches.open(APP_CACHE)).match(ANAH)));
+            if (!y || !(await eski())) return;
+            await bekle(8000); // açık sayfa da yeni sürümü indiriyordur (730 sayfaIndir): aynı sayfa iki kez inmesin
+            if (await eski()) await agBaslat();
           })
           .catch(() => {})
       );
@@ -358,8 +367,9 @@ async function hdIs(kip, f, yeniden) {
     return await new Promise((coz, red) => {
       const t = d.transaction('karo', kip),
         r = f(t.objectStore('karo'));
-      t.oncomplete = () => coz(r.result);
-      t.onabort = t.onerror = () => red(t.error);
+      t.oncomplete = () => coz(r && r.result);
+      t.onabort = () => red(t.error);
+      t.onerror = e => red(e.target.error); /* iPhone yer kalmadığını istekte bildirir; işlemin kendi hatası o an daha boştur */
     });
   } catch (e) {
     if (yeniden || (e && e.name === 'QuotaExceededError')) throw e;
@@ -379,7 +389,10 @@ let gocP = null,
 function gocBitti() {
   if (!gocP || Date.now() - gocT > 30000) {
     gocT = Date.now();
-    gocP = hdIs('readonly', d => d.get('_goc')).then(
+    gocP = sureli(
+      hdIs('readonly', d => d.get('_goc')),
+      5000
+    ).then(
       x => {
         if (x >= 2) gocT = Infinity;
         return x >= 2;
@@ -404,10 +417,11 @@ function depoYaz(anah, b) {
     }))
   );
 }
-// Parçanın telefondaki kopyası: depodan; taşınma bitmediyse eski önbellekten (ad: bölgesi, eu: oradaki adresi); yoksa null
+/* Parçanın telefondaki kopyası: depodan; taşınma bitmediyse eski önbellekten (ad: bölgesi, eu: oradaki adresi); yoksa null. Depo 12 sn
+   beklenir (açılması 4 sn'de vazgeçilip bir kez yeniden denenir): bağlantı varken ağ zaten yarıştadır, yokken başka kaynak yoktur */
 async function parcaOku(anah, ad, eu) {
   try {
-    const b = YZ.get(anah) || (await Promise.race([hdIs('readonly', d => d.get(anah)), bekle(5000)]));
+    const b = YZ.get(anah) || (await Promise.race([hdIs('readonly', d => d.get(anah)), bekle(12000)]));
     if (b) return hdYanit(b);
   } catch (_) {}
   if (await gocBitti()) return null;
@@ -466,18 +480,19 @@ function kulOku() {
   return (
     kulHazir ||
     (kulHazir = (async () => {
-      try {
-        let j = await hdIs('readonly', d => d.get('_kul'));
-        if (!j) {
-          const c = await caches.open(APP_CACHE),
-            r = await c.match(KUL_ESKI);
-          j = r ? await r.json() : {};
-          await hdIs('readwrite', d => d.put(j, '_kul'));
-          await c.delete(KUL_ESKI);
-        }
-        for (const a in j) if (!(KUL.get(a) >= j[a])) KUL.set(a, j[a]);
-      } catch (_) {}
-    })())
+      let j = await hdIs('readonly', d => d.get('_kul'));
+      if (!j) {
+        const c = await caches.open(APP_CACHE),
+          r = await c.match(KUL_ESKI);
+        j = r ? await r.json().catch(() => ({})) : {};
+        await hdIs('readwrite', d => d.put(j, '_kul'));
+        await c.delete(KUL_ESKI);
+      }
+      for (const a in j) if (!(KUL.get(a) >= j[a])) KUL.set(a, j[a]);
+    })().catch(h => {
+      kulHazir = null; // sonraki çağrıda yeniden denenir; okunmadan yazılmaz ve budanmaz (eski günlerin üstüne geçerdi)
+      throw h;
+    }))
   );
 }
 // bölge kullanıldı (depodan verildi ya da içine parça yazılıyor)
@@ -502,7 +517,9 @@ async function kulYaz() {
   try {
     await kulOku();
     await hdIs('readwrite', d => d.put(Object.fromEntries(KUL), '_kul'));
-  } catch (_) {}
+  } catch (_) {
+    kulKirli = true;
+  }
 }
 // bölgeleri en eski kullanılan başta olacak biçimde sıralar (kaydı olmayan en eski sayılır); depoda olmayanların kaydı düşer
 async function eskidenYeniye(on) {
@@ -554,11 +571,13 @@ self.addEventListener('message', e => {
     return;
   }
 });
-/* Budama (R4-04): yabancı karo 25 000 parçayı (≈450 MB; kotası küçük telefonda kotanın %40'ını) aşınca z≥11 bölgeleri en eski
-   kullanılandan başlayarak, beşte dördüne inene dek silinir; Türkiye geneli (z≤10) ve bugün kullanılan bölgeler kalır. Sayıya bakılır:
+/* Budama (R4-04): yabancı karo KARO_UST parçayı (≈600 MB; kotası küçük telefonda kotanın %40'ını) aşınca z≥11 bölgeleri en eski
+   kullanılandan başlayarak, beşte dördüne inene dek silinir; Türkiye geneli (z≤10) ve bugün kullanılan bölgeler kalır. Elle indirilen en
+   büyük harita (430 "Tüm Türkiye: detaylı", bütün türler: ≈34 bin parça) budandıktan sonra da sığmalı. Sayıya bakılır:
    depodan silinen yer tarayıcının "kullanılan alan" ölçüsüne hemen yansımıyor. Yazım yer yüzünden yapılamadıysa hemen (en eski onda bir;
    silinecek bulunamadıysa 30 sn içinde yeniden bakılmaz), yoksa en çok 10 dk'da bir bakılır. Aynı anda gelen çağrılar tek budamayı
    bekler. Bir şey silindiyse true döner. */
+const KARO_UST = 45000;
 let kBudamaT = 0,
   kBosT = 0,
   kBudaSurer = null;
@@ -578,7 +597,7 @@ async function kBudaYap(zorla) {
   try {
     const st = self.navigator && self.navigator.storage,
       kota = (st && st.estimate && (await st.estimate()).quota) || Infinity,
-      ust = Math.min(25000, (kota * 0.4) / 18e3),
+      ust = Math.min(KARO_UST, (kota * 0.4) / 18e3),
       n0 = await hdSay(IDBKeyRange.bound(K2, K2 + SON));
     if (!zorla && n0 <= ust) return false;
     const hedef = zorla ? n0 * 0.9 : ust * 0.8,

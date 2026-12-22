@@ -33,7 +33,8 @@ tanımlanmış olmalı), üst düzey `function` bildirimleri satır içi `onclic
    oturumlar da gönderiyor olabilir) ve denetimi birleşmiş hâlde yeniden çalıştırın.
 4. `main` dalına girince telefonlar kendiliğinden güncellenir (`js/730`): uygulama öne gelince ve dakikada bir bakar, yeni sayfayı indirip
    doğrular. Kullanıcı daha dokunmadıysa, uygulama 30 sn arkada kaldıysa ya da telefon 2 dakikadır elde değilse ve süren iş yoksa (v250)
-   sormadan geçer; aksi hâlde "Yeni sürüm hazır" bandı çıkar. Süren intikal bölünmez. Kullanıcıdan bir şey istenmez.
+   sormadan geçer; aksi hâlde "Yeni sürüm hazır" bandı çıkar. Süren intikal bölünmez. Kullanıcıdan bir şey istenmez. Sayfa yenilenince
+   yitecek yeni bir iş (yalnız bellekte duran taslak, süren indirme) eklenirse `js/730` `yarimIs`e yazılır: orada yalnız bant çıkar.
 
 ## Boyut ve trafik sınırı (GitHub Pages)
 
@@ -246,12 +247,17 @@ dosyada renkli hava simgeleri de vardır (`#h-…`, `js/240` `havaIk`).
 - **Harita parçaları tek depoda** (v248 kendi haritamız, v250 hepsi; `sw.js` ve `js/460` aynı düzeni kullanır, biri değişirse öbürü de):
   IndexedDB `hisar-harita` → `karo`, değer ham bayt. Anahtar: kendi haritamız `z/x/y`, `dem/z/x/y`; yabancı parça (uydu, sokak, vektör)
   `<bölge>|<parça>` (`hisar-k2-14-612-388|World_Imagery/14/3106/4901`, `hisar-v1-12-38-24|12/610/385`; bölge = eski düzendeki önbelleğin
-  adı). `_kul` bölgelerin son kullanım günü (budama: `kBuda`, `vBuda`), `_goc` = 2 eski önbellekler taşındı. Önceden her bölge ayrı
+  adı). `_kul` bölgelerin son kullanım günü (budama: `kBuda`, `vBuda`; `KARO_UST` uygulamanın elle indirttiği en büyük haritadan küçük
+  olamaz), `_goc` = 2 eski önbellekler taşındı. Önceden her bölge ayrı
   önbellekti; iPhone, önbelleklerin hepsini okumadan hiçbirine yanıt vermiyor: 49 önbellekle 4 ms olan ilk yanıt 280 önbellekle 7-9 sn
   (`acilis_olcum` `onb`, `onbMs`, `harita`). Eskiler boştayken taşınıp silinir (`haritaGoc`; bitince `it_depoTam`). **Yeni özellikte
   `caches.open` ile yeni ad üretilmez.** Sınama: `depo.mjs`.
-- **Hiçbir dosya tek kaynağı beklemez** (v250, `sw.js` `yaris`): telefondaki kopya 400 ms'de yanıt vermezse ağ da başlar, önce gelen verilir;
-  önbellek bir kez geç kaldıysa sonraki dosyalar hiç beklemez (`onbUykuda`). Çizim kitaplığı sayfa okunurken iner (`sablon.html` preload).
+- **Hiçbir dosya tek kaynağı beklemez** (v250, `sw.js` `yaris`): telefondaki kopya 400 ms'de yanıt vermezse ağ da başlar, önce gelen
+  verilir (ağ, gövdesi de tam inince); önbellek bir kez geç kaldıysa sonraki dosyalar hiç beklemez (`onbUykuda`). Çizim kitaplığı sayfa
+  okunurken iner (`sablon.html` preload). Yeni sürüm yokken açılışta yalnız `version.json` istenir, sayfa yeniden inmez: sayfaya verilen
+  yanıtın gövdesi bir daha okunamaz, sürüm önbellekten yeniden okunur.
+- **Depo hatası** isteğin kendisinden okunur (`t.onerror = e => red(e.target.error)`): iPhone "yer kalmadı"yı orada bildirir, işlemin kendi
+  hatası o an boştur. Yer yokken telefondaki kopya, yenisi yazılmadan silinmez.
 - **Açılış**: `basla` (`js/730`) boyunca harita bir kez, `ilkDuzen`de çizilir (`RC.ilk === 1`). Açılışta ölçüm (genişlik, yer) okuyan ve
   gövdeye değişken/sınıf yazan işler art arda dizilmez: her okuma sayfayı yeniden dizdirir. Kapalı "Tümü" yaprağı uyur
   (`.cekmece.uyku`, `js/560`). Telefon çizim haritayı bir kez çizdiyse WebGL denemesi yapılmaz (`it_cizim`).

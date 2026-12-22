@@ -23,6 +23,7 @@ import {
   menuSec,
   pencereKapat,
   intikalBaslat,
+  panelAc,
   konumYurut,
   dokunSurukle,
   bekle,
@@ -140,6 +141,7 @@ async function konumDogrula(T, kosul, mesaj) {
 /** Düğmeye dokunur. Ortasında başka bir öğe varsa (çatının yüzer düğme sütunu kısa haritada üstüne binebiliyor) sorun yazılır
  *  ve sınama sürsün diye düğmeye doğrudan basılır. */
 async function dokun(T, secici) {
+  dogrula(await T.page.isVisible(secici), secici + ' görünmüyor');
   const ustte = await T.page.evaluate(s => {
     const d = document.querySelector(s),
       r = d.getBoundingClientRect(),
@@ -243,11 +245,20 @@ try {
   });
 
   await adim('boşta (GPS kipi, kıpırtı yok): kare döngüsü çalışmaz', async () => {
-    const r0 = await p.evaluate(() => window.__raf);
-    await uyu(3000);
-    const n = (await p.evaluate(() => window.__raf)) - r0;
-    dogrula(n <= 12, 'boştayken 3 sn’de ' + n + ' kare isteği');
-    yaz('  boşta 3 sn kare isteği: ' + n);
+    /* tek seferlik kayma olabilir (panel büyüyünce mavi nokta örtülü kaldıysa ortalanır: 280 gpsGorunurTut); sürekli dönen döngüde art arda
+       üç sessiz saniye hiç olmaz */
+    let sessiz = 0;
+    const t0 = Date.now();
+    await bekle(
+      async () => {
+        const r0 = await p.evaluate(() => window.__raf);
+        await uyu(1000);
+        sessiz = (await p.evaluate(() => window.__raf)) - r0 <= 4 ? sessiz + 1 : 0;
+        return sessiz >= 3;
+      },
+      { zamanAsimi: 15000, aciklama: 'boştayken kare döngüsü durmadı' }
+    );
+    yaz('  art arda 3 sessiz saniye, ' + ((Date.now() - t0) / 1000).toFixed(0) + ' sn’de');
   });
 
   await adim('GPS kipinde konum kesilince hız göstergesi eski hızı göstermez ("–"), konum gelince hız döner', async () => {
@@ -403,12 +414,17 @@ try {
     const d = await sayfaDurum(A);
     dogrula(d.pusula && d.takip === 'true' && !d.ortala, 'sürüşte durum: ' + JSON.stringify(d));
     await ekran(A, 'ana', 'surus');
-    const once = await A.depoOku('it_yonYukari');
+    /* panel açıkken haritada yer kalmaz, pusula gizlidir (body.harita-dar); yola çıkınca panel küçülür (sınama yeniden açmıştı) */
+    const once = await A.depoOku('it_yonYukari'),
+      dar = await p.evaluate(() => document.body.classList.contains('harita-dar'));
+    if (dar) await p.click('#tutamak');
+    await p.waitForFunction(() => document.getElementById('fPusula').offsetWidth && !document.querySelector('#panel.panel-gec'));
     await dokun(A, '#fPusula');
     await bekle(async () => (await toastlar(A)).some(t => /Gidiş yönü yukarı|Kuzey yukarı/.test(t)), { aciklama: 'pusula bildirimi yok' });
     const sonra = await A.depoOku('it_yonYukari');
     /* kayıt yoksa "gidiş yönü yukarı" sayılır (0: kuzey yukarı) */
     dogrula((once !== 0) !== (sonra !== 0), 'pusula yön tercihini değiştirmedi: ' + once + ' → ' + sonra);
+    if (dar) await panelAc(A);
     yaz('  60 konum, son konum ' + hedef.join(', ') + ' · ok ' + ok_);
   });
 
@@ -747,8 +763,10 @@ try {
       });
       telefonlar.push(D);
       await D.context.addInitScript(() => {
-        Cache.prototype.put = function () {
-          return Promise.reject(new DOMException('Kota doldu', 'QuotaExceededError'));
+        const put = IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put = function (...a) {
+          if (this.name === 'karo') throw new DOMException('Kota doldu', 'QuotaExceededError');
+          return put.apply(this, a);
         };
       });
       await D.git('');

@@ -61,7 +61,8 @@ async function sesDepoIs(ad, kip, f, yeniden) {
       const t = d.transaction(ad, kip),
         r = f(t.objectStore(ad));
       t.oncomplete = () => coz(r && r.result);
-      t.onabort = t.onerror = () => red(t.error || new Error('depo'));
+      t.onabort = () => red(t.error || new Error('depo'));
+      t.onerror = e => red(e.target.error); /* yer kalmadığı isteğin hatasındadır (iPhone); işlemin kendi hatası o an daha boştur */
     });
   } catch (e) {
     if (yeniden || (e && e.name === 'QuotaExceededError')) throw e;

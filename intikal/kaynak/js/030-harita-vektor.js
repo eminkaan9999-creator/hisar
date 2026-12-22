@@ -683,8 +683,10 @@ function stilKur(ad) {
       );
       k.on('loading', () => {
         k._yukT = Date.now();
+        k._giz = HRT.giz;
       }).on('load', () => {
-        keskinOlc(Date.now() - (k._yukT || Date.now()));
+        // araya ekran kilidi girdiyse ölçülmez; katman, Leaflet karoyu işlemeyi bitirdikten sonra değişir (yukarıdaki gibi)
+        if (k._yukT && k._giz === HRT.giz && !document.hidden) setTimeout(keskinOlc, 0, Date.now() - k._yukT);
       });
       altKat.push(k.addTo(map));
     }
@@ -744,7 +746,9 @@ addEventListener('online', () => {
     }
   } catch (_) {}
 });
-/* keskin uydu bir ekranı iki kez üst üste 6 saniyeden uzun sürede dolduruyorsa bağlantı yavaştır: bu oturumda normal görüntüye dönülür */
+/* keskin uydu bir ekranı iki kez üst üste 6 saniyeden uzun sürede dolduruyorsa bağlantı yavaştır: bu oturumda normal görüntüye dönülür.
+   Telefonun kilitli kaldığı süre sayılmaz (v259): iki kez kilitlenen telefonda uydu görüntüsü, internet hızlıyken de bulanık kalıyordu */
+document.addEventListener('visibilitychange', () => HRT.giz++);
 function keskinOlc(ms) {
   try {
     if (ms > 6000) {

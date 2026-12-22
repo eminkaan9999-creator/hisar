@@ -44,11 +44,16 @@ function raporVeri() {
   }
   // yolda geçmeyen süreler: kayıtlı molalar, konaklamalar ve GPS duruşları (üst üste binebilir)
   const ara = ml.map(m => [m.bas, m.bit || bitis]).concat(dur.map(x => [x.bas, x.bit]));
+  // geceyi yolda geçiren intikalde her günün ilk saatinde tarih yazar ("22 Ara 18.01", "18.41", "23 Ara 08.42")
+  const cok = !!t0 && gunFarki(bitis, t0) !== 0;
+  let once = cok ? 0 : t0;
   const noktalar = ORD.map((pi, k) => {
     const bas = k === 0 && !!t0 && (!!st || gecilen.size > 0 || prog > 0),
-      an = bas ? t0 : noktaAni(k);
-    // geceyi yolda geçiren intikalde ertesi günün saatlerinde gün de yazar
-    return { kod: kod(k), ad: ad(k), saat: an ? saatTarih(an, t0 || an) : '', gec: gecilen.has(k) || bas };
+      an = bas ? t0 : noktaAni(k),
+      saat = an ? saatTarih(an, once == null ? an : once) : '';
+    if (an && cok) once = an;
+    // varış "geçilen" sayılmaz, olayı vardır: raporda "—" görünüyordu (v259)
+    return { kod: kod(k), ad: ad(k), saat, gec: gecilen.has(k) || bas || (k === last() && !!vr) };
   });
   return { G, t0, vr: vr && vr.ts, bitis, ml, izKm, top: CUM[CUM.length - 1], noktalar, kal: kalanYol(CUM[CUM.length - 1]), ara };
 }
@@ -167,8 +172,10 @@ function raporCiz() {
   };
   const oz = intikalOzet(v),
     bit = oz.bit;
-  sat('Kalkış', v.t0 ? saatTarih(v.t0) : '–');
-  sat('Varış', v.vr ? saatTarih(v.vr) : 'Devam ediyor (rapor saati ' + hm(Date.now()) + ')');
+  const cok = v.t0 && gunFarki(bit, v.t0), // geceyi yolda geçiren intikalde ikisi de tarihiyle
+    tarihli = t => saatTarih(t, cok ? 0 : Date.now());
+  sat('Kalkış', v.t0 ? tarihli(v.t0) : '–');
+  sat('Varış', v.vr ? tarihli(v.vr) : 'Devam ediyor (rapor saati ' + hm(Date.now()) + ')');
   sat('Geçen süre', v.t0 ? sureYaz(bit - v.t0) : '–');
   if (oz.surus) sat('Yolda geçen süre', sureYaz(oz.surus));
   sat('Mola', oz.mlN + ' mola' + (oz.mlN ? ' · toplam ' + sureYaz(oz.mt) : ''));

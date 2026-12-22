@@ -122,7 +122,7 @@ body:is(.takipte,.komutan,.tkAcik,.ytAcik) .ara-cubuk{display:none}
 /* küçük yaprakta yalnız o an gerekli düğmeler: noktaya yaklaşınca "Geçildi", molada "Mola bitti", yolda bir süre durunca "Mola ver",
    araç daha katılmadıysa ya da sorun varsa araç kartı (sınır, levhada zaten görünür) */
 body.panel-kucuk :is(.hizTab,.ara-cipler,.nk-liste,.nokBtn:not(.yakin):not(.tkp-mola),.arcKart:not(.gor)){display:none}
-body.panel-kucuk:not(.duruyor) .molaVer,body.panel-kucuk .yolBilgi :is(.cip:not(:first-child),.dipnot){display:none}
+body.panel-kucuk:not(.duruyor):not(.molada) .molaVer,body.panel-kucuk .yolBilgi :is(.cip:not(:first-child),.dipnot){display:none}
 body.panel-buyuk .panel{max-height:calc(100% - var(--gezinme-y) - var(--ga-alt) - var(--ga-ust) - 130px)}
 /* yol tarifinde arama satırının ve ana işlerin yerini yol tarifi katmanları alır (45): panel ekranın altına iner */
 body.ytAcik{--gezinme-y:0px}

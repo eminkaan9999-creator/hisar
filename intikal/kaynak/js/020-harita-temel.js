@@ -95,7 +95,7 @@ const STIL = {
   harita: { vk: 'gunduz', K: [KAYNAK[0].u], koyu: false, zemin: '#f3f1ec', atf: VK_ATF, yedek: 'haritaE', net: 'haritaC' },
   gece: { vk: 'gece', K: ALTLIK.gece, koyu: true, zemin: '#1d232b', atf: VK_ATF, yedek: 'geceE', net: 'geceC' }
 };
-const HRT = { ad: '', anah: '', yedek: {}, hata: 0, tamam: 0, keskinYok: false, yukT: 0, yavas: 0, atf: '', netNo: 0, netYokT: 0 };
+const HRT = { ad: '', anah: '', yedek: {}, hata: 0, tamam: 0, keskinYok: false, giz: 0, yavas: 0, atf: '', netNo: 0, netYokT: 0 };
 try {
   if (GUV || sessionStorage.getItem('it_keskinYok') || (navigator.connection && navigator.connection.saveData))
     HRT.keskinYok = true; /* güvenli mod: sunucu kotası için çift çekim yok */

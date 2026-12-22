@@ -619,7 +619,11 @@ function molaMaddeleri() {
         if (it.el || (it.txt === txt && it.ts === ts)) return;
         it.txt = txt;
         it.ts = ts;
-      } else if (SIL.includes(t + e.ts) || IT.some(x => !x.key && /mola|konakla/i.test(x.txt) && x.txt.includes(hm(ts)))) return;
+      } else if (
+        SIL.includes(t + e.ts) ||
+        IT.some(x => !x.key && x.id !== 'mb' + e.ts && x.id !== 'me' + e.ts && /mola|konakla/i.test(x.txt) && x.txt.includes(hm(ts)))
+      )
+        return; // aynı molayı kullanıcı kendi yazmış
       else IT.push({ id: t + e.ts, ts, key: '', txt });
       d = 1;
     };

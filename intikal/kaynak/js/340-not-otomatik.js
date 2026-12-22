@@ -400,11 +400,12 @@ function nbUygula(m) {
 }
 // Bekleyen not bilgisini sunucudaki güzergâh satırına yazar: önce uzaktakini okuyup birleştirir, yazdıktan sonra doğrular
 async function nbGonder() {
-  if (NB.gonderiyor || !NB.kirli || !(CFG && CFG.c) || !CFG.n) return;
+  // sunucuda sonradan kurulan intikal bekliyor (150): süren intikalin notu onun üstüne yazılmaz
+  if (NB.gonderiyor || !NB.kirli || !(CFG && CFG.c) || !CFG.n || GZ.bekleyen) return;
   NB.gonderiyor = true;
   try {
     let u = await nbUzakOku();
-    const yeniUzak = () => !!(u && u.pv && (!CFG.pv || u.pv > CFG.pv));
+    const yeniUzak = () => !!(u && u.pv && (!CFG.pv || u.pv > CFG.pv || (gzIid() && gzIid(u.n || {}) > gzIid())));
     if (yeniUzak()) {
       /* sunucudaki güzergâh bu telefondakinden yeni (ya da bu telefon henüz hiç almadı): önce o alınır, yerel değişiklikler
          nbUzakGeldi ile korunur; alınamadıysa sunucudaki kayıt eskisiyle ezilmez, sonra yeniden denenir */

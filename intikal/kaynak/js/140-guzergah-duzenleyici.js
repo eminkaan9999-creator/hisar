@@ -230,6 +230,7 @@ function dzAc(not) {
     bildiri === 'geri'
   );
   dzListe();
+  if (Date.now() - GZ.okunduT > 10000) gzOku(); // başka telefonda değişmiş olabilir: liste yenilenir
   gizle($('dzBasB'), !cikisDegisir()); // hareketten sonra çıkış noktası değişmez (392)
   if (DZ.ara) DZ.ara.temizle();
   menuDurum('dzSurB', DZ.surukle);
@@ -794,14 +795,77 @@ function gzrProgTasi(eskiLL) {
     if (watchId != null && typeof window.ilerlemeYenidenKur === 'function') window.ilerlemeYenidenKur();
   } catch (_) {}
 }
+/* Bir yönün kaydını (g: geçilenler, e: olaylar, it: not maddeleri) yeni nokta sırasına taşır. yeni[i]: eski listedeki i. noktanın yeni sırası
+   (-1: çıkarıldı). Mola, sıradaki noktanın sırasını taşır: o durak çıkarılınca kalan ilk durağınki olur; önceden süren mola siliniyor, sonra
+   ikinci kez yazılıyordu (v259) */
+function gzrKayitTasi(y, yeni, n1, S) {
+  const n0 = yeni.length,
+    kPi = k => (y === 'G' ? k : n0 - 1 - k),
+    yer = k => {
+      const i = yeni[kPi(k)];
+      return i == null || i < 0 ? -1 : y === 'G' ? i : n1 - 1 - i;
+    };
+  return {
+    g: S.g.map(yer).filter(k => k >= 0),
+    e: S.e
+      .map(e => {
+        let k = yer(e.k);
+        if (e.t === 'mx') {
+          for (let j = e.k + 1; k < 0 && j < n0; j++) k = yer(j);
+          if (k < 0) k = n1 - 1;
+        }
+        return k < 0 ? null : Object.assign({}, e, { k });
+      })
+      .filter(Boolean),
+    it: S.it.filter(it => {
+      const m = it.key && /^(\d+)(.*)$/.exec(it.key);
+      if (!m) return true;
+      const k = yer(+m[1]);
+      if (k < 0) return false;
+      it.key = k + m[2];
+      return true;
+    })
+  };
+}
+/* Elle yapılan değişikliği kaydeder (v259): önce güzergahın sunucudaki son hâli alınır; bu arada başka telefonda değiştiyse iki değişiklik
+   birleştirilir. Önceden son kaydeden, öbürünün eklediği durağı kimseye söylemeden siliyordu. P: yeni liste (_id: bugünkü listedeki sıra) */
+async function dzGuncelKaydet(P) {
+  const pv = CFG.pv,
+    id = gzIid(),
+    B = PTS.map(p => p.slice(0, 7));
+  await gzSonHal();
+  if (CFG.pv !== pv) {
+    const L_ = gzIid() === id ? gzBirlestir(B, P, gzEsle(PTS, B.map(gzYerler), B)) : null;
+    if (!L_) {
+      toast('Güzergah bu arada başka telefonda değişti; değişikliğiniz uygulanmadı');
+      return false;
+    }
+    P = L_;
+    DZ.taslak = null;
+    toast('Güzergah başka telefonda da değişmişti; iki değişiklik birleştirildi');
+  }
+  return dzKaydet(P);
+}
 // Taslağı güzergah yapar: ilerleme kayıtlarını yeni sıraya taşır, haritayı yeniden çizer; bu telefonda yapıldıysa (uzak değilse)
 // bütün telefonlara gönderir. sec.uzak: başka telefondan gelen kaydın sürümü. sec.sessiz: gönderim beklenmez, bildirim yazılmaz (392).
 // sec.sabit: haritanın görünüşü değişmez. sec.yeni: başka telefonda kurulan yeni intikal. sec.prog: güzergah gidilen yola uyarlandı (393),
-// aracın yeni çizgideki yeri (m).
+// aracın yeni çizgideki yeri (m). sec.birles: başka telefonun değişikliğiyle birleştirildi (150). P: her nokta bugünkü listedeki sırasını _id
+// olarak taşır.
 async function dzKaydet(P, sec) {
   sec = sec || {};
   P = P || DZ.taslak;
   if (!P || P.length < 2) return false;
+  if (!sec.uzak && sec.prog == null && !sec.birles) gzTabanYaz(); // gönderilemezse başka telefonun değişikliğiyle birleştirilir (150)
+  // düzenleyicide kaydedilmemiş değişiklikler, güzergah başka yoldan değişince (başka telefon, YÇN'nin kendiliğinden taşınması, iğne
+  // sürükleme) kaybolmaz: yeni listenin üstüne taşınır (v259)
+  const taslak =
+    !sec.yeni && DZ.kirli && DZ.taslak && DZ.taslak !== P && DZ.pv === CFG.pv
+      ? gzBirlestir(
+          PTS.map(p => p.slice(0, 7)),
+          DZ.taslak,
+          P
+        )
+      : null;
   // yolda elle ya da başka telefondan değişen güzergahta da planlanan yolun uzunluğu saklanır (393: rapordaki yol farkı)
   if (sec.prog == null && !sec.yeni && watchId != null && gecilen.has(0) && !varisVar() && ROUTE && ROUTE.src === 'yol') syPlanYaz();
   const eskiLL = R.length && prog > 0 ? pointAt(prog) : null,
@@ -811,27 +875,17 @@ async function dzKaydet(P, sec) {
   P.forEach((p, i) => {
     if (p._id != null && p._id < N0) eskiYeni[p._id] = i;
   });
-  const kPi = k => (yon === 'G' ? k : N0 - 1 - k),
-    N1 = P.length,
-    piK = pi => (yon === 'G' ? pi : N1 - 1 - pi),
-    map_ = k => {
-      const ni = eskiYeni[kPi(k)];
-      return ni == null || ni < 0 ? -1 : piK(ni);
-    };
-  gecilen = new Set([...gecilen].map(map_).filter(k => k >= 0));
-  EV = EV.map(e => {
-    const k = map_(e.k);
-    return k < 0 ? null : Object.assign({}, e, { k });
-  }).filter(Boolean);
-  IT = IT.filter(it => {
-    if (!it.key) return true;
-    const m = /^(\d+)(.*)$/.exec(it.key);
-    if (!m) return true;
-    const k = map_(+m[1]);
-    if (k < 0) return false;
-    it.key = k + m[2];
-    return true;
-  });
+  {
+    const k = gzrKayitTasi(yon, eskiYeni, P.length, { g: [...gecilen], e: EV, it: IT });
+    gecilen = new Set(k.g);
+    EV = k.e;
+    IT = k.it;
+    // öbür yönün kaydı da (v259): dönüşte bir durak çıkarılınca gidişin saatleri yanlış noktalara kayıyordu
+    const y = yon === 'G' ? 'D' : 'G',
+      s = store.get('it_s_' + y);
+    if (s && typeof s === 'object' && Array.isArray(s.g) && Array.isArray(s.e) && kayitRotasiUyar(s))
+      kayitYaz('it_s_' + y, Object.assign(s, gzrKayitTasi(y, eskiYeni, P.length, { g: s.g, e: s.e, it: s.it || [] }), { gz: null }));
+  }
   const po = {};
   Object.keys(CFG.po || {}).forEach(pi => {
     const ni = eskiYeni[+pi];
@@ -849,11 +903,7 @@ async function dzKaydet(P, sec) {
   gzOtoYaz(oto);
   store.set('it_cfg', CFG);
   saveProg();
-  if (!sec.uzak && sec.prog == null) {
-    DZ.taslak = null;
-    DZ.kirli = false;
-    pencereKapat('ovDz');
-  }
+  if (!sec.uzak && sec.prog == null && !sec.birles && !sec.sessiz) pencereKapat('ovDz');
   ROUTE = rotaHizli();
   RC.hat = '';
   RC.ikon = [];
@@ -875,16 +925,21 @@ async function dzKaydet(P, sec) {
   KC.t = 0;
   KC.d = null;
   yayinla(true);
-  if (sec.uzak && pencereAcikMi('ovDz')) {
-    // düzenleyici açıkken başka telefondan gelen değişiklik: liste yenilenir, kaydedilmemiş taslak bırakılır
-    const kirli = DZ.kirli;
-    DZ.taslak = dzKopya();
-    DZ.kirli = false;
-    DZ.pv = CFG.pv;
+  // düzenleyicinin taslağı: kaydedilmemiş değişiklikler yeni listeye taşındı ya da (taşınamadıysa) liste yenilendi
+  const kirli = DZ.kirli && DZ.taslak !== P,
+    acik = pencereAcikMi('ovDz');
+  DZ.taslak = taslak || (acik ? dzKopya() : null);
+  DZ.kirli = !!taslak;
+  DZ.pv = CFG.pv;
+  if (acik) {
     dzListe();
     dzBildiri(
-      '<b>Güzergah başka telefonda değiştirildi.</b> ' +
-        (kirli ? 'Kaydedilmemiş değişiklikleriniz uygulanmadı; liste yenilendi.' : 'Liste yenilendi.'),
+      (sec.uzak ? '<b>Güzergah başka telefonda değiştirildi.</b> ' : '<b>Güzergah güncellendi.</b> ') +
+        (taslak
+          ? 'Değişiklikleriniz yeni listeye taşındı; denetleyip kaydedin.'
+          : kirli
+            ? 'Kaydedilmemiş değişiklikleriniz uygulanamadı; liste yenilendi.'
+            : 'Liste yenilendi.'),
       false
     );
   }
@@ -940,7 +995,7 @@ async function dzKaydetDugme() {
   b.disabled = true;
   b.classList.add('yukleniyor');
   try {
-    await dzKaydet();
+    await dzGuncelKaydet(P);
   } finally {
     b.disabled = false;
     b.classList.remove('yukleniyor');
@@ -982,12 +1037,8 @@ function dzBurayaEkle() {
       'Ekle ve kaydet'
     );
     if (n === null) return;
-    if (!DZ.taslak) {
-      DZ.taslak = dzKopya();
-      DZ.pv = CFG.pv;
-    }
     dzEkleTaslak(ll, n);
-    await dzKaydet();
+    await dzGuncelKaydet(DZ.taslak);
   });
 }
 
@@ -1067,7 +1118,7 @@ async function dzPinBirak(m, k) {
   p[4] = +ll.lat.toFixed(5);
   p[5] = +ll.lng.toFixed(5);
   p._yeniKonum = 1;
-  await dzKaydet(P);
+  if (!(await dzGuncelKaydet(P))) setupYon(); // kaydedilemedi: iğne yerine döner
 }
 
 // ---- Bağlantılar ----
@@ -1148,7 +1199,7 @@ async function dzBurayaDurak(ll) {
   const P = dzKopya();
   P.splice(dzYer(P, ll), 0, dzYeniNokta(ll, n));
   dzKodla(P);
-  await dzKaydet(P);
+  await dzGuncelKaydet(P);
 }
 map.on('click', e => {
   if (DZ.sec && !PL.ekle) dzHaritadanEkle([e.latlng.lat, e.latlng.lng]);

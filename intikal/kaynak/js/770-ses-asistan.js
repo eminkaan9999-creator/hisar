@@ -94,7 +94,9 @@ function asistanAnla(ham) {
   // söylenen saat şimdiyse ("saat yedide yola çıkıyoruz") yola devam edilmiştir
   if (kalk && kalk - Date.now() < 22.5 * 3600e3 && /kalkis|cikis|cikaca|cikari|cikiyor|hareket ed|devam ed/.test(s))
     return { tip: 'kalkis', kalk };
-  if (bitis || /(yola|harekete|intikale)\s*devam|devam ediyoruz|hareket ediyoruz|yola cikiyoruz|moladan cik/.test(s))
+  // "on dakika sonra hareket ediyoruz", "birazdan yola çıkıyoruz": mola daha bitmedi
+  const sonra = /(dakika|dk|saat)\w* (sonra|icinde)|(^| )(birazdan|az sonra|yarin)( |$)/.test(s);
+  if (bitis || (!sonra && /(yola|harekete|intikale)\s*devam|devam ediyoruz|hareket ediyoruz|yola cikiyoruz|moladan cik/.test(s)))
     return { tip: 'molaBit' };
   if (/^mola$|mola\w*\s*(ver|basla|yap)\w*/.test(s) && !AS_SORU.test(s) && !/verme|yapma|yok/.test(s)) return { tip: 'molaVer' };
   if (/(hastane|acil servis|saglik ocagi|devlet hastanesi)/.test(s)) return { tip: 'yer', kat: 'Hastane' };
@@ -219,12 +221,13 @@ function asKalkis(s, an) {
     sa = x;
     dk = d;
   }
+  if (sa < 0 && gece > 1 && gece < 8) return konakOneri(an) + (gece - 1) * 86400e3; // "iki gece buradayız": saat söylenmedi
   if (sa < 0 || dk > 59) return 0;
   if (sa < 12 && (/aksam|ogleden sonra/.test(s) || (/(^| )gece( |$)/.test(s) && sa > 7 && !/sabah/.test(s)))) sa += 12;
   const d = new Date(an);
   d.setHours(sa, dk, 0, 0);
   if (/(^| )yarin( |$)/.test(s) && new Date(an).getHours() > 3) d.setDate(d.getDate() + 1);
-  while (d.getTime() < an + (/kalkis|cikis|saat/.test(s) ? 60000 : 3 * 3600e3)) d.setDate(d.getDate() + 1);
+  while (d.getTime() < an + (/kalkis|cikis|saat|sabah|aksam|ogle|yarin/.test(s) ? 60000 : 3 * 3600e3)) d.setDate(d.getDate() + 1);
   if (gece > 1 && gece < 8) d.setDate(d.getDate() + gece - 1);
   return d.getTime();
 }

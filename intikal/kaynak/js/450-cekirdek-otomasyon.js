@@ -98,7 +98,7 @@ function akilliMola(ll, p) {
     AM.t = now;
     return;
   }
-  if (now - AM.t < 15 * 60000) return; /* 15 dk+ aynı yerde duran araç mola vermiş sayılır */
+  if (now - AM.t < 15 * 60000 || syIzBekle()) return; /* 15 dk+ aynı yerde duran araç mola vermiş sayılır (telefon kilitliydiyse önce iz) */
   if (!noktaHedef()) return;
   if (EV.some(e => e.t === 'mx' && e.bit && now - e.bit < 3 * 60000)) return;
   const e = { k: 0, t: 'mx', ts: AM.t, ll: AM.l.slice(), oto: 1 };

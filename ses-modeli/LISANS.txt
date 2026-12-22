@@ -1,0 +1,54 @@
+HİSAR İntikal – ses modeli paketi: kaynak, lisans ve değişiklikler
+===================================================================
+
+Bu klasördeki dosyalar, HİSAR İntikal uygulamasının sesli uyarılarını telefonun içinde seslendirmek içindir. Uygulama
+dosyaları bir kez indirir; okunan söz telefondan çıkmaz.
+
+1) SES MODELİ (parca/ana-*, akis-*, coz-*, tablo-*, male_1-*, female_2-*, model-json; hazır sözler: parca/hazir-*)
+   Ad       : Pocket TTS Türkçe (pocket-tts-turkish)
+   Üreten   : WiteTech – https://huggingface.co/wite-tech/pocket-tts-turkish
+              Kyutai'nin Pocket TTS modelinden türetilmiştir – https://github.com/kyutai-labs/pocket-tts
+   Lisans   : Creative Commons Atıf 4.0 Uluslararası (CC BY 4.0) – https://creativecommons.org/licenses/by/4.0/deed.tr
+              (model ağırlıkları; hem WiteTech'in hem Kyutai'nin bildirimi)
+   Sesler   : male_1 (erkek), female_2 (kadın). Yazarların bildirimine göre sentetiktir: yazılı tariften tasarlanmıştır,
+              gerçek kişilerin kaydı değildir.
+   Garanti  : Lisans gereği model "olduğu gibi" sunulur, garanti verilmez.
+
+   YAPILAN DEĞİŞİKLİKLER (CC BY 4.0 md. 3(a)(1)(B) gereği bildirilir)
+   · Modelin ONNX INT8 dönüşümü kullanılmıştır (kaynak sürüm fcbd37c74dc127be846face0ff36062e9a939f7b).
+   · Ağırlıklar ayrı dosyaya alınmış, 6 MB'lık dilimlere bölünüp gzip ile sıkıştırılmıştır; değerleri değişmemiştir.
+   · Ana modelin durum girişlerinin boyu değişken yapılmıştır (çıktı aynıdır).
+   · Çözücüde (mimi) çalışma anındaki 8 bitlik giriş nicemlemesi kaldırılmış, çarpımlar ondalık yapılmıştır; kullanılmayan
+     durum girişleri çıkarılmıştır.
+   · Sözcük bölücünün parça listesi (tokenizer.model) JSON'a çevrilmiştir.
+   · Üretilen sesin tınısı süzgeçle (kaynak/uretec.mjs), yüksekliği uygulamada ayarlanır.
+   · parca/hazir-*: uygulamanın sık söylediği sözlerin bu modelle önceden üretilmiş sesleridir (kaynak/hazir-uret.mjs).
+   Ayrıntı: kaynak/onnx-ayir.py, kaynak/paketle.mjs
+
+   Kullanım koşulu (yazarların "Responsible use" bölümü): model, izinsiz ses taklidi, dolandırıcılık ya da yanlış bilgi için
+   kullanılamaz; üretilen ses gerçek bir kişinin kaydı gibi sunulamaz.
+
+2) ÇALIŞMA ZAMANI (parca/ort-wasm-*, motor.mjs'in içinde)
+   ONNX Runtime Web 1.23.2 – https://github.com/microsoft/onnxruntime
+   Copyright (c) Microsoft Corporation. MIT Lisansı (aşağıda).
+   Değişiklik: Blob'dan açılabilmesi için "gömülü modülü kullan" kararı sabitlenmiştir (kaynak/paketle.mjs, ortYama).
+
+3) MOTOR (motor.mjs; kaynak/motor.mjs, kaynak/uretec.mjs)
+   HİSAR İntikal için yazılmıştır. Üretim döngüsü (bitiş eşiği, gürültü, kare düzeni) Kyutai'nin pocket-tts açık kodundaki
+   yönteme dayanır (MIT Lisansı). pocket-tts-turkish paketinin kodu (Apache Lisansı 2.0) bu klasörde yer almaz.
+
+-------------------------------------------------------------------
+MIT Lisansı – ONNX Runtime: Copyright (c) Microsoft Corporation · pocket-tts: Kyutai
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
+modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

@@ -37,6 +37,12 @@ darbeleri kaçıyor; aynı testlerin geri kalan denetimleri geçiyor),
 `komut_testi` (konuşma sentezi yok; iPhone yolu `iphone_komut_testi` ile deneniyor). `cams3_testi` akış yolunu dener,
 WebKit'te çalışmaması beklenen şeydir; oradaki yol `cams3_tek_testi` ile deneniyor.
 
+Kareleri tek tek alma yolu kameranın fabrika yazılımının kaynağına göre yazıldı (m5stack/UnitCamS3-UserDemo,
+`firmware/src/apis/camera/api_cam.cpp`): `GET /api/v1/capture` tek JPEG verir, `Content-Length` ve
+`Access-Control-Allow-Origin: *` başlıklarıyla; kamera 640×480, en yeni kareyi verir (`CAMERA_GRAB_LATEST`). Aynı kaynakta
+görülen bir ayrıntı kurulum yazısına eklendi: kamera zamanlı fotoğraf gönderme kipindeyse (`server_poster.cpp`) Wi-Fi ağını
+açılıştan 10 saniye sonra kapatır; fabrika ayarında ağ açık kalır.
+
 ## 3. Kalıcı hale gelen denetimler
 
 - `ios/sim_test.sh` 7. adım, `ios/oturum_olc.js`: oturum ekranı her yayında iPhone simülatöründe ölçülür

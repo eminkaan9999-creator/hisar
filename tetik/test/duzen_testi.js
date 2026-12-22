@@ -96,6 +96,13 @@ async function guvenliAc(browser, tema) {
     for (const v of ['ayarlar', 'sensor']) { await page.evaluate(v => window.__hisar.showView(v), v); await sleep(200);
       kesik.push(...await page.evaluate(() => [...document.querySelectorAll('main>.view:not([hidden]) .mx-seg button, main>.view:not([hidden]) .kv3 .num, main>.view:not([hidden]) .kv3 .note')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth).map(e => (e.textContent || '').trim().slice(0, 24) + ' ' + e.scrollWidth + '>' + e.clientWidth))); }
     check(!kesik.length, 'Ayarlar ve Sensörler: seçim düğmelerinde ve ölçüm kutucuklarında kesilen yazı yok', kesik.slice(0, 4));
+    // yazı tipi ölçüleri tarayıcıdan tarayıcıya birkaç px oynar (GitHub'daki Chromium'da yazı ~%5 geniş): en dar düğmede pay kalmalı
+    await page.evaluate(() => window.__hisar.showView('ayarlar')); await sleep(200);
+    const pay = await page.evaluate(() => [...document.querySelectorAll('#v-ayarlar .mx-seg.mode button')].filter(b => b.offsetParent).map(b => { const r = document.createRange(); r.selectNodeContents(b); const t = r.getBoundingClientRect(), k = b.getBoundingClientRect(); return { ad: b.textContent.trim(), boy: getComputedStyle(b).fontSize, pay: Math.round(Math.min(t.left - k.left, k.right - t.right) * 10) / 10 }; }));
+    check(pay.length === 3 && pay.every(p => p.boy === '14px' && p.pay >= 2), `Atış türü seçimi: 14 px yazı, her düğmede yazının iki yanında en az 2 px pay (${pay.map(p => p.pay).join(' / ')} px)`, pay);
+    await page.evaluate(() => window.__hisar.showView('sensor')); await sleep(200);
+    const kutu = await page.evaluate(() => [...document.querySelectorAll('#v-sensor .kv3 .note')].filter(e => e.offsetParent && e.textContent.trim()).map(e => { const r = document.createRange(); r.selectNodeContents(e); return { ad: e.textContent.trim(), pay: Math.round((e.getBoundingClientRect().width - r.getBoundingClientRect().width) * 10) / 10 }; }));
+    check(kutu.length >= 1 && kutu.every(k => k.pay >= 2), `Ölçüm kutucuğu notu: yazının yanında en az 2 px pay (${kutu.map(k => k.pay).join(' / ')} px)`, kutu);
     check(!errs.length, 'Sayfa hatası yok', errs.slice(0, 3));
     await ctx.close();
   }

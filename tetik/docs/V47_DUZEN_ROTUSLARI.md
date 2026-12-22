@@ -38,7 +38,8 @@ dinleyicisi yoksa göstermeyebildiği için boş bir `touchstart` dinleyicisi ek
   itiyordu; sekme değişince başlık zıplıyordu.
 - **320 px (en dar telefon):** Analiz özetinde başlığı iki satıra bölünen sütunun sayısı aşağıda kalıyordu; kart adı
   durum etiketi yüzünden bölünüyordu (etiket adın altına indi); "Gerçek atış" ve "son 10 sn" yazıları kutusuna
-  sığmıyordu.
+  sığmıyordu. Dar ekran kuralları stil katmanının sonunda durur; ortadayken sonraki kurallar onları eziyordu
+  (GitHub'daki Chromium yazıyı ~%5 geniş çizdiği için orada görüldü).
 - **Açılış ekranı kısa ekranda** (yatay tutulan telefon; sürüm 45'te de): "Bağlan" düğmesi 26 px'e eziliyor, durum
   yazısı kesiliyordu. Artık ögeler sıkışmaz; içerik sığmazsa sayfa kayar, sığarsa ortalanır.
 
@@ -46,10 +47,10 @@ dinleyicisi yoksa göstermeyebildiği için boş bir `touchstart` dinleyicisi ek
 
 `bash tetik/test/hepsi.sh`: sensör yazılımı, Android sayfa güncellemesi ve 33 tarayıcı testi.
 
-- Yeni: `duzen_testi.js` (65 denetim): kenar hizası ve başlık yüksekliği (320, 390, 1024, 1366 px), en dar telefon,
+- Yeni: `duzen_testi.js` (67 denetim): kenar hizası ve başlık yüksekliği (320, 390, 1024, 1366 px), en dar telefon,
   güvenli alan taklidiyle üst şerit ve alt boşluk (iki tema), dokunma tepkisi, açılış ekranı (yatay ve dikey).
   Güvenli alan, sayfa kaynağındaki `env(safe-area-inset-top/bottom,0px)` değerleri 47 / 34 px ile değiştirilerek taklit
-  edilir. Aynı test sürüm 46'ya karşı çalıştırıldığında 29 denetimi başarısız oluyor (kusurları gerçekten yakalıyor).
+  edilir. Aynı test sürüm 46'ya karşı çalıştırıldığında 31 denetimi başarısız oluyor (kusurları gerçekten yakalıyor).
 
 ## 5. Gerçek cihazda denenmeyenler
 

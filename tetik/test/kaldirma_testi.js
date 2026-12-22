@@ -2,14 +2,14 @@
 // namlu yere dönükken oluşan sarsıntılar atış sayılmamalı; nişanda yapılan atışlar (kaldırdıktan bir süre sonra,
 // hızlı alıştırmada çekişten hemen sonra, gerçek atışta tepmeyle) sayılmalı.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8817;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 const MM = fs.readFileSync(path.join(__dirname, 'hareket_modelleri.js'), 'utf8');   // elde sallama, sarsma … (katı cisim benzetimi)
 async function waitFor(page, fn, ms, arg) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await page.evaluate(fn, arg)) return true; await sleep(100); } return false; }
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { page, errs, ctx } = await openApp(browser, { port: PORT, init: [FAKE, MM] });
   const H = (fn, a) => page.evaluate(fn, a);
   const n = () => H(() => window.__hisar.cur.sess.shots.length);

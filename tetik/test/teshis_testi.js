@@ -3,7 +3,7 @@
 // T8 (sürüm 36): izden zamanlama (son anda ani / baskı boyunca / önceden), dikey kayma, nişan süresi, lazerle nişan noktası,
 // oturum gözlemleri, ölçüm satırı ve kayıtlı oturumların yeni teşhisle yeniden değerlendirilmesi.
 'use strict';
-const { serve, check, section, finish, openApp, chromium } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici } = require('./ortak');
 const PORT = 8781;
 
 const TABANCA_SAG = {
@@ -38,7 +38,7 @@ const TUFEK_SAG = {
 const mirror = h => (12 - h) % 12 || 12;
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { page, errs } = await openApp(browser, { port: PORT });
   const R = await page.evaluate(({ TABANCA_SAG, TUFEK_SAG }) => {
     const H = window.__hisar; const ad = id => (H.CAUSES[id] || {}).ad || id;

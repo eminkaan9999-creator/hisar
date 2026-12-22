@@ -3,14 +3,14 @@
 // yeniden bulunur; halkalı hedefte yanlışlıkla bulunmaz; lazer eğitim fişeğiyle oturum: şekil numarası, tam merkez, karavana,
 // görülmedi; oturum özeti ve hedef görünümü; Lazer ayarları sayfası. Gerçek kamera ve kağıt testi değildir.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8832;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 const CAM = fs.readFileSync(path.join(__dirname, 'sahte_kamera.js'), 'utf8');
 async function waitFor(page, fn, ms, arg) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await page.evaluate(fn, arg)) return true; await sleep(100); } return false; }
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { page, errs } = await openApp(browser, { port: PORT, init: [FAKE, CAM] });
   const H = (fn, a) => page.evaluate(fn, a);
 

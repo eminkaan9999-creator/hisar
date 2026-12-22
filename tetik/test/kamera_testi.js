@@ -3,14 +3,14 @@
 // kameranın kapanması, dönünce açılması; ayarlardan dönüş; kapatma; kamera izni reddi; ayarlanan kamerayla oturumda puan.
 // Gerçek kamera ve lazer donanım testi değildir.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8830;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 const CAM = fs.readFileSync(path.join(__dirname, 'sahte_kamera.js'), 'utf8');
 async function waitFor(page, fn, ms, arg) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await page.evaluate(fn, arg)) return true; await sleep(100); } return false; }
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { page, errs } = await openApp(browser, { port: PORT, init: [FAKE, CAM] });
   const H = (fn, a) => page.evaluate(fn, a);
   const durum = () => H(() => ({ rozet: (document.querySelector('#v-kamera .k-rozet') || {}).textContent, tamam: Array.from(document.querySelectorAll('#v-kamera .km-adim')).map(li => li.classList.contains('tamam')),

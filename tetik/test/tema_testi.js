@@ -3,7 +3,7 @@
 // büyük yazı ≥ 3; devre dışı ögeler hariç, WCAG gibi); grafiklerin, izin ve paylaşım resminin temanın renkleriyle çizilmesi.
 // Sahte sensörle ve sürüm 28'de kaydedilmiş gerçek depoyla çalışır.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8826;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 const CAM = fs.readFileSync(path.join(__dirname, 'sahte_kamera.js'), 'utf8');
@@ -44,7 +44,7 @@ const denetim = () => {
 };
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
 
   section('İlk çizimde ortak HİSAR teması ve kayıtlı seçim');
   {

@@ -4,7 +4,7 @@
 // Ayrıca eski (sürüm 1) paketler, WitMotion paketleri, durum paketi ve bozuk veri denenir.
 // Kullanım: AKIS_DIR=<akis_testi çıktısı> node tetik/test/protokol_testi.js
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sampleFor, encJerk, decJerk } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sampleFor, encJerk, decJerk } = require('./ortak');
 const PORT = 8782;
 const DIR = process.env.AKIS_DIR;
 
@@ -16,7 +16,7 @@ function readLog(file) {
 
 (async () => {
   if (!DIR || !fs.existsSync(DIR)) { console.error('AKIS_DIR yok: önce tetik/test/hepsi.sh çalıştır'); process.exit(2); }
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const scen = fs.readdirSync(DIR).filter(f => f.endsWith('.bin')).map(f => f.replace('.bin', '')).sort();
 
   section('Sensör yazılımı akışları → uygulama ayrıştırıcısı (' + scen.length + ' senaryo)');

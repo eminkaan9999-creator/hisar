@@ -3,7 +3,7 @@
 // sensör ayarları komutları, otomatik bağlanma, küçük MTU, gecikmeli paket patlamaları,
 // 12 yönde atış → saat yönü ve teşhis, kanting, gerçek atışta sensör sınırı, oturum raporu.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8783;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 
@@ -22,7 +22,7 @@ async function newPage(browser, opts = {}) { return openApp(browser, Object.assi
 const statusText = page => page.evaluate(() => document.getElementById('srcStatus').textContent);
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
 
   section('Bağlanma');
   {

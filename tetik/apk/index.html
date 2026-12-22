@@ -1168,7 +1168,7 @@ table.kars{table-layout:fixed}table.kars th,table.kars td{white-space:normal;ove
    Kaynaklar: deneme (sanal atıcı), telefon hareket sensörü, BLE sensör
    (M5StickC Plus2 / HISAR-SENSOR ya da WitMotion WT901BLE).
    ===================================================================== */
-const VER=48;
+const VER=49;
 const $=id=>document.getElementById(id);
 const DEG=180/Math.PI, RAD=Math.PI/180;
 const SVC="0000ffe5-0000-1000-8000-00805f9a34fb";
@@ -4429,9 +4429,12 @@ function lzCm(d,sifirli){ const L=S.lazer,z=sifirli&&L.z&&L.kaynak!=="fisek"?L.z
    kamerasının videosu gibi kullanır (LZ.src). Kare zamanı: karenin geldiği an eksi C3_GECIKME (çekim, sıkıştırma, Wi-Fi).
    Bilgisayarda (HTTPS sayfa → http://192.168.4.1): Chrome ve Edge 142'den beri "yerel ağdaki cihazlara erişim" iznini sorar;
    izin verilince özel IP adresine HTTP isteği karışık içerik sayılmaz. İlk bağlantı bu yüzden hep kullanıcının dokunuşuyla başlar.
-   Telefon uygulamalarında kabuğun yerel ağa izin veren sürümü gerekir (c3EskiKabuk). */
-const C3_ADRES="192.168.4.1", C3_AG="UnitCamS3-WiFi", C3_GECIKME=110, C3_KABUK=4600;
-const C3={gen:0,istek:false,durum:"kapali",abort:null,cv:null,cx:null,sonKare:0,kareN:0,bozuk:0,bayt:0,cozuluyor:false,bekleyen:null,tekrar:0,ilk:null};
+   Telefon uygulamalarında kabuğun yerel ağa izin veren sürümü gerekir (c3EskiKabuk).
+   Sürüm 49: iPhone'un tarayıcı motoru (WebKit; iPhone uygulaması da onu kullanır) bu akışı fetch'e okutmaz: yanıt başlığı gelir,
+   gövde "Load failed" ile kesilir (parçalı yanıtı yalnız resim etiketine verir, o da tuvalden okunamaz). Orada kareler tek tek
+   istenir (GET /api/v1/capture, c3Yokla). Akış hiç veri vermeden biterse de aynı yola geçilir. */
+const C3_ADRES="192.168.4.1", C3_AG="UnitCamS3-WiFi", C3_GECIKME=110, C3_KABUK=4600, C3_TEK_ARA=70, C3_TEK_SURE=4000;
+const C3={gen:0,istek:false,durum:"kapali",abort:null,cv:null,cx:null,sonKare:0,kareN:0,bozuk:0,bayt:0,cozuluyor:false,bekleyen:null,tekrar:0,ilk:null,tek:IOS_APP};
 function c3Secili(){ return !!(S.lazer&&S.lazer.cam==="cams3"); }
 function c3Bagli(){ return !!(LZ.stream&&LZ.stream.c3&&LZ.stream.active); }
 function c3Adres(){ const a=String((S.lazer.c3&&S.lazer.c3.adres)||C3_ADRES).trim().replace(/^https?:\/\//i,"").replace(/\/+$/,""); return /^[A-Za-z0-9.\-:\[\]]{1,80}$/.test(a)?a:C3_ADRES; }
@@ -4462,23 +4465,45 @@ function c3KareBul(b){
   // uzunluk verilmemiş: JPEG başından (FF D8) sıradaki parça sınırına ("\r\n--") kadar
   if(!(b[s]===0xFF&&b[s+1]===0xD8)) return b.length>s+2?{jpg:null,son:s}:null;
   const e=c3Bul(b,[13,10,45,45],s+2); return e<0?(b.length>8e6?{jpg:null,son:b.length-3}:null):{jpg:b.subarray(s,e),son:e}; }
-function c3Coz(jpg,t,gen){ C3.cozuluyor=true;
-  const bitti=()=>{ C3.cozuluyor=false; const k=C3.bekleyen; if(k&&gen===C3.gen){ C3.bekleyen=null; c3Coz(k.jpg,k.t,gen); } };
+function c3Coz(jpg,t,gen,sonra){ C3.cozuluyor=true;
+  const bitti=()=>{ C3.cozuluyor=false; const k=C3.bekleyen; if(k&&gen===C3.gen){ C3.bekleyen=null; c3Coz(k.jpg,k.t,gen); } if(sonra) sonra(); };
   const ciz=(im,w,h)=>{ if(gen!==C3.gen) return; const cv=C3.cv; if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; } C3.cx.drawImage(im,0,0);
     C3.sonKare=now(); C3.kareN++; if(C3.ilk){ const f=C3.ilk; C3.ilk=null; f(true); }
     if(c3Bagli()) try{ lzKare(t-C3_GECIKME); }catch(e){ LZ.hata="Görüntü işlenemedi: "+(e&&e.message||e); } };
   const blob=new Blob([jpg],{type:"image/jpeg"});
   if(window.createImageBitmap) createImageBitmap(blob).then(bm=>{ ciz(bm,bm.width,bm.height); if(bm.close) bm.close(); },()=>{ C3.bozuk++; }).then(bitti,bitti);
   else { const u=URL.createObjectURL(blob), im=new Image(); im.onload=()=>{ ciz(im,im.naturalWidth,im.naturalHeight); URL.revokeObjectURL(u); bitti(); }; im.onerror=()=>{ C3.bozuk++; URL.revokeObjectURL(u); bitti(); }; im.src=u; } }
-async function c3Oku(res,gen){
-  const rd=res.body.getReader(); let buf=null;
-  try{ for(;;){ const {done,value}=await rd.read(); if(done) break; if(gen!==C3.gen){ try{ rd.cancel(); }catch(e){} return; }
+async function c3Oku(res,gen,ac){
+  let buf=null, veri=false;
+  try{ const rd=res.body.getReader();
+    for(;;){ const {done,value}=await rd.read(); if(done) break; if(gen!==C3.gen){ try{ rd.cancel(); }catch(e){} return; }
       C3.bayt+=value.length;
       if(buf&&buf.length){ const c=new Uint8Array(buf.length+value.length); c.set(buf); c.set(value,buf.length); buf=c; } else buf=value;
       for(;;){ const k=c3KareBul(buf); if(!k) break; buf=buf.subarray(k.son);
-        if(k.jpg&&k.jpg.length>100){ const t=now(); if(C3.cozuluyor) C3.bekleyen={jpg:k.jpg,t}; else c3Coz(k.jpg,t,gen); } } } }
+        if(k.jpg&&k.jpg.length>100){ veri=true; const t=now(); if(C3.cozuluyor) C3.bekleyen={jpg:k.jpg,t}; else c3Coz(k.jpg,t,gen); } } } }
   catch(e){}
-  if(gen===C3.gen) c3Koptu(gen,"CamS3 bağlantısı koptu."); }
+  if(gen!==C3.gen) return;
+  // tek kare bile gelmeden bittiyse tarayıcı bu akışı okutmuyordur (WebKit): kareler tek tek istenir. Kare geldikten sonra bittiyse bağlantı kopmuştur.
+  if(!veri&&!ac.signal.aborted){ c3Yokla(gen,ac); return; }
+  c3Koptu(gen,"CamS3 bağlantısı koptu."); }
+// Kareleri tek tek alma (GET /api/v1/capture): saniyede en çok ~14 istek; her kare çözülüp çizildikten sonra sıradaki istenir.
+// Kare zamanı akıştaki gibi yanıtın bittiği andır. İlk istek yanıtsız kalırsa kameraya ulaşılamıyordur; sonradan art arda üç
+// istek boşa çıkarsa bağlantı kopmuştur. Bir kez işe yarayınca (C3.tek) sonraki bağlanmalarda akış hiç denenmez.
+async function c3Yokla(gen,ac){
+  let hata=0, ilk=true;
+  while(gen===C3.gen&&!ac.signal.aborted){
+    const t0=now(), ic=new AbortController(), kes=()=>{ try{ ic.abort(); }catch(e){} }, zt=setTimeout(kes,C3_TEK_SURE);
+    ac.signal.addEventListener("abort",kes);
+    let jpg=null;
+    try{ const res=await fetch(c3Url("/api/v1/capture"),{mode:"cors",cache:"no-store",credentials:"omit",signal:ic.signal});
+      if(res.ok) jpg=new Uint8Array(await res.arrayBuffer()); }
+    catch(e){}
+    clearTimeout(zt); ac.signal.removeEventListener("abort",kes);
+    if(gen!==C3.gen||ac.signal.aborted) return;
+    if(jpg&&jpg.length>100){ hata=0; ilk=false; C3.tek=true; C3.bayt+=jpg.length; await new Promise(r=>c3Coz(jpg,now(),gen,r)); }
+    else if(ilk||++hata>=3){ c3Koptu(gen,ilk?"":"CamS3 bağlantısı koptu."); return; }
+    const bekle=(jpg?C3_TEK_ARA:250)-(now()-t0); if(bekle>0) await new Promise(r=>setTimeout(r,bekle));
+  } }
 // kamera hâlâ isteniyor mu: oturum sürüyor, sıfırlanıyor ya da önizleme ekranda
 function c3Isteniyor(){ return C3.istek&&c3Secili()&&((cur.run&&cur.run.active&&S.lazer.on)||!!LZ.sifir||lzOnizleGorunur()); }
 // bağlantı kurulamadı ya da koptu: nedenini yazar, kamera hâlâ isteniyorsa kendisi yeniden dener. Bekleyen bağlanma isteği
@@ -4512,10 +4537,14 @@ function c3Baglan(sessiz){
         if(S.lazer.tip==="akilli"&&!lzHazir()&&!LZ.adim&&lzOnizleGorunur()){ LZ.adim="akilli"; LZ.akhAra=now(); LZ.tan={}; LZ.zm=1; LZ.izT=0; }
         if(sessiz){ lzYenile(); if(cur.run&&cur.run.active) toast("CamS3 yeniden bağlandı.",3000); } }
       son(!!ok); };
-    fetch(c3Url("/api/v1/stream"),{mode:"cors",cache:"no-store",credentials:"omit",signal:ac.signal}).then(res=>{
+    // akış isteği sonuçsuz kalırsa (ya da tarayıcı gövdeyi hiç vermezse) kareler tek tek istenir; o da olmazsa kameraya ulaşılamıyordur
+    const tekTek=()=>{ if(gen===C3.gen&&!ac.signal.aborted) c3Yokla(gen,ac); else son(false); };
+    if(C3.tek) tekTek();
+    else fetch(c3Url("/api/v1/stream"),{mode:"cors",cache:"no-store",credentials:"omit",signal:ac.signal}).then(res=>{
       if(gen!==C3.gen){ try{ ac.abort(); }catch(e){} return; }
-      if(!res.ok||!res.body){ c3Koptu(gen,""); return; }
-      c3Oku(res,gen); },()=>{ if(gen===C3.gen) c3Koptu(gen,""); else son(false); }); }); }
+      if(!res.ok){ c3Koptu(gen,""); return; }
+      if(!res.body||!res.body.getReader){ tekTek(); return; }
+      c3Oku(res,gen,ac); },tekTek); }); }
 function c3Kapat(){ C3.gen++; C3.istek=false; C3.durum="kapali"; C3.bekleyen=null; clearTimeout(C3.tekrarT); if(C3.ilk){ const f=C3.ilk; C3.ilk=null; f(false); }
   if(C3.abort){ try{ C3.abort.abort(); }catch(e){} C3.abort=null; } if(LZ.src===C3.cv) LZ.src=null; c3Wifi(false); }
 // görüntüyü 180° çevir: kamera baş aşağı takılıysa (fabrika yazılımının vflip ve hmirror ayarları birlikte değişir)
@@ -4543,7 +4572,7 @@ async function lzAc2(){
   const dene=async v=>{ try{ return await md.getUserMedia({video:v,audio:false}); }
     catch(e){ izinYok=!!(e&&(e.name==="NotAllowedError"||e.name==="SecurityError"));
       LZ.hata=izinYok?(IOS_APP?"Kameraya izin verilmedi: iPhone Ayarlar › HİSAR TETİK › Kamera'yı aç.":"Kameraya izin verilmedi: telefon ayarlarından HİSAR TETİK'e kamera izni ver.")
-        :e&&e.name==="NotFoundError"?"Telefonda kamera bulunamadı.":"Kamera açılamadı: "+(e&&(e.message||e.name)||e); return null; } };
+        :e&&(e.name==="NotFoundError"||e.name==="OverconstrainedError")?"Telefonda kamera bulunamadı.":"Kamera açılamadı: "+(e&&(e.message||e.name)||e); return null; } };
   let st=S.lazer.cam?await dene(Object.assign({deviceId:{exact:S.lazer.cam}},want)):null;
   if(!st&&!izinYok) st=await dene(Object.assign({facingMode:{ideal:"environment"}},want));
   if(!st) return false;

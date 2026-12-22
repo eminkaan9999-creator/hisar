@@ -1,12 +1,12 @@
 // Ölçüm uyarıları testi (sürüm 37): cihaza göre uyarılar — örnek hızı, Bluetooth veri kaybı, sensör sıfırının kayması,
 // sıfır ölçülmeden başlama, lazerin art arda görülmemesi, oturum özetinde ölçüm notları. Her atışta en çok bir uyarı (üst üste binmesin).
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8797;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { page, errs } = await openApp(browser, { port: PORT });
   const R = await page.evaluate(() => {
     const H = window.__hisar, TRN = 161, out = {};

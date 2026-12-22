@@ -71,6 +71,8 @@ const b64 = s => Buffer.from(s, 'base64');
   const b1 = await H(() => ({ rozet: document.querySelector('#c3Kart .k-rozet').textContent, durum: document.getElementById('kmDurum').textContent, W: window.__hisar.LZ.W, H: window.__hisar.LZ.H, fps: window.__hisar.LZ.fps, kare: window.__hisar.C3.kareN, adim1: document.querySelectorAll('#v-kamera .km-adim')[0].classList.contains('tamam'), hata: window.__hisar.LZ.hata }));
   check(b1.rozet === 'Bağlı' && /CamS3 640×480/.test(b1.durum) && b1.W === 640 && b1.H === 480 && b1.adim1 && !b1.hata, 'Rozet "Bağlı"; önizleme "CamS3 640×480"; 1. adım (kamera) tamam', b1);
   check(b1.fps > 8 && b1.fps < 16 && b1.kare > 10, `Kareler geliyor: saniyede ${b1.fps.toFixed(1)} kare (kamera 12 veriyor)`, b1);
+  // sürüm 49: akışı okuyabilen tarayıcıda akış kullanılır; kareleri tek tek alma yoluna (cams3_tek_testi.js) geçilmez
+  check(await H(() => window.__hisar.C3.tek === false) && cam.tekKare === 0 && cam.istek.includes('GET /api/v1/stream'), 'Görüntü akıştan geliyor; tek kare isteği yok', { tekKare: cam.tekKare });
   const px = await H(() => { const c = document.getElementById('kmCv'), x = c.getContext('2d').getImageData(4, 4, 1, 1).data; return [x[0], x[1], x[2]]; });
   check(Math.abs(px[0] - 112) < 16 && Math.abs(px[1] - 108) < 16 && Math.abs(px[2] - 98) < 16, 'Önizlemede kameranın görüntüsü çiziliyor (köşede duvar rengi)', px);
 

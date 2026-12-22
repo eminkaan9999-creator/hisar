@@ -219,7 +219,7 @@
   stroke-opacity: 1;
 }
 /* tekrar oynatılırken haritanın kaynak yazısı üst köşededir: alttaki oynatma paneli onu yarım örtüyordu */
-body.tkAcik .hrt-harita .leaflet-bottom {
+body.tkAcik .ana-harita .leaflet-top.leaflet-left {
   top: calc(var(--ga-ust, 0px) + 8px);
   bottom: auto;
 }

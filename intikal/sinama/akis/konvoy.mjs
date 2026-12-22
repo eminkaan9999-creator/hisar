@@ -1450,6 +1450,17 @@ async function tekrarBolumu(dunya) {
   };
   await oynaBuradan('300');
   await ekran(A, 'tekrar-oynuyor');
+  // haritanın kaynak yazısı (haritaların kullanım koşulu) oynatma panelinin altında yarım kalmaz
+  const yazi = await p.evaluate(panel => {
+    const a = document.querySelector('.ana-harita .leaflet-control-attribution').getBoundingClientRect(),
+      b = document.querySelector(panel).getBoundingClientRect();
+    return {
+      yazi: [a.top, a.bottom],
+      panel: [b.top, b.bottom],
+      acik: a.height > 0 && a.top >= 0 && (a.bottom <= b.top || a.top >= b.bottom)
+    };
+  }, K.panel);
+  dogrula(yazi.acik, 'haritanın kaynak yazısı oynatma panelinin altında: ' + JSON.stringify(yazi));
   await oynaBuradan('0');
   const oynarken = await kareSay(A, 1500, DONGU);
   // duraklat: çubuk başa alınır (oynuyorsa ~2,5 sn daha sürer); oynatma bitmişse ilk dokunuş yeniden başlatır, ikincisi

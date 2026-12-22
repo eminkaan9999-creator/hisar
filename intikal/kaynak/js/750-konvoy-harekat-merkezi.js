@@ -390,7 +390,7 @@ function hxGuncelle() {
       if (!o.ll) return;
       const id = hxKimlik(o);
       gor.add(id);
-      const u = o.ana ? aracUst(kendiTip()) : o.tur === 'kisi' ? '' : aracUst(o.tip),
+      const u = o.ana ? aracUst(anaArac().tip) : o.tur === 'kisi' ? '' : aracUst(o.tip),
         yon = o.ana ? CS.aci : (AR.M[o.c] || {}).hd;
       const h =
         '<div class="arac-isaret hm-arac' +

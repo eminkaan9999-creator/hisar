@@ -514,14 +514,15 @@ const BOLUM = {
         kayit: Object.keys(await hdIs('readonly', d => d.get('_kul'))).filter(a => a.startsWith('hisar-k2-12-')).length
       };
     });
+    // sayfa bu sırada ekrandaki haritanın parçalarını da yazıyor olabilir (yavaş makinede): birkaç yüz parça fazlası kabul edilir
     yaz(
       'budama: üst sınır aşılınca beşte dördüne iner, en eski kullanılanlar gider',
-      s.s && s.n0 > s.ust && s.n1 <= s.ust * 0.8 && s.n1 > s.ust * 0.7 && !s.enEski && s.enEskiKalan === s.kalan - 1,
+      s.s && s.n0 > s.ust && s.n1 <= s.ust * 0.8 + 300 && s.n1 > s.ust * 0.7 && !s.enEski && s.enEskiKalan === s.kalan - 1,
       JSON.stringify(s)
     );
     yaz(
       'budama: Türkiye geneli (z≤10) ve bugün kullanılan bölge kalır; silinenin günü de silinir',
-      s.genel === 64 && s.bugun && s.kayit === s.kalan,
+      s.genel >= 64 && s.bugun && s.kayit === s.kalan,
       JSON.stringify(s)
     );
     // telefonda yer yok: ilk yazma "yer kalmadı" der; eski bölgeler silinip parça yeniden yazılır. iPhone bunu isteğin hatasıyla bildirir

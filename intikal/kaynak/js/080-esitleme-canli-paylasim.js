@@ -77,7 +77,8 @@ function durumYuku(tam, ek) {
     sad: k.ad || '',
     sb: CS.basT || store.get('it_basT') || 0,
     cid: cihazKimlik(),
-    ia: izciKisiA()
+    ia: izciKisiA(),
+    av: aracimYayin() // bu telefonun aracı: izleyenler aynı aracı görsün (531)
   };
   const imza = JSON.stringify([IT, SIL]);
   if (tam || imza !== CS.itImza || Date.now() - (CS.itT || 0) > 60000) {

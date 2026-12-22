@@ -6,37 +6,18 @@ function sapEsik() {
   const v = store.get('it_sapEsik');
   return v == null ? 2000 : +v;
 }
-// Bu telefonun iletilerde ve kayıtlarda kullanılan plakası: araç telefonunda kendi aracı; ana araçta planın tek aracı
-// (bilgi notundaki araç listesi), eski biçimli notta konvoy komutanı metnindeki "Plaka:" satırı; bilinmiyorsa "Konvoy aracı"
+// Bu telefonun iletilerde ve kayıtlarda kullanılan plakası: konvoya katılan araçta kendi aracı; ana araçta 531'deki araç, eski biçimli
+// notta konvoy komutanı metnindeki "Plaka:" satırı; bilinmiyorsa "Konvoy aracı"
 function kendiPlaka() {
-  if (aracRol() || (typeof AR !== 'undefined' && AR.w != null && store.get('it_arac'))) {
+  if (watchId == null && (aracRol() || (typeof AR !== 'undefined' && AR.w != null && store.get('it_arac')))) {
     const a = store.get('it_arac');
     return (a && a.plaka) || 'Araç';
   }
-  const n = N(),
-    P = (Array.isArray(n.arac) ? n.arac : []).map(a => String((a && a.plaka) || '').trim()).filter(Boolean);
-  if (P.length === 1) return P[0];
-  return ((/Plaka(?:sı)?:\s*(.+)/.exec(n.kk || '') || [])[1] || 'Konvoy aracı').trim();
-}
-// Bu telefonun (ana konvoyun) araç tipi: araç telefonunda kendi aracı; ana araçta bilgi notundaki ilk aracın (konvoy
-// komutanının aracı) tipi, o boşsa tipi yazılı araçların hepsi aynı tipteyse o; bilinmiyorsa ''. İzleyen telefonda not
-// güzergahla birlikte gelir (150), ana konvoyun simgesi de bu tipten çizilir.
-function kendiTip() {
-  try {
-    if (aracRol() || (typeof AR !== 'undefined' && AR.w != null && store.get('it_arac')))
-      return String((store.get('it_arac') || {}).tip || '').trim();
-    const T = (Array.isArray(N().arac) ? N().arac : []).map(a => String((a && a.tip) || '').trim()),
-      gec = t => t && t !== 'Diğer';
-    if (gec(T[0])) return T[0];
-    const S = [...new Set(T.filter(gec))];
-    return S.length === 1 ? S[0] : '';
-  } catch (_) {
-    return '';
-  }
+  return (anaArac().plaka || (/Plaka(?:sı)?:\s*(.+)/.exec(N().kk || '') || [])[1] || 'Konvoy aracı').trim();
 }
 // Ana konvoyun simgesi (konvoy durumu, Harekât Merkezi): araç tipi biliniyorsa onun simgesi, değilse konvoy simgesi
 function anaAracIk() {
-  const t = kendiTip();
+  const t = anaArac().tip;
   return t ? aracTipIk(t) : 'konvoy';
 }
 // Bu telefon konvoya araç olarak katılmış (bağımsız olmayan) bir araçsa rota dışı denetimini araç konum akışı yapar

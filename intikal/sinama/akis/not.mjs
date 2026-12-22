@@ -797,6 +797,36 @@ async function akis(o) {
     'R2-29 tarih-saat grubu: ' + r229
   );
   adim('R2-06 sahte mola ayrımı ve R2-29 tarih-saat grubu doğrulandı');
+
+  // o) rapora yalnız mola kaydı olan duruşlar yazılır (v252): GPS izindeki 40 dakikalık kayıtsız duruş raporda görünmez,
+  //    ortalama hız hesabında yine yolda geçen süreden düşülür
+  const dr = await A.page.evaluate(() => {
+    const once = raporVeri().durT,
+      q = pointAt(1000),
+      t = Date.now() - 30 * 3600e3;
+    izBirlestir([0, 10, 20, 30, 40].map(dk => [q[0] + dk * 1e-5, q[1], t + dk * 60000]));
+    const yazi = [],
+      P = CanvasRenderingContext2D.prototype,
+      f = P.fillText;
+    P.fillText = function (m, ...a) {
+      yazi.push(String(m));
+      return f.call(this, m, ...a);
+    };
+    try {
+      raporCiz();
+    } finally {
+      P.fillText = f;
+    }
+    return { yazi, mola: raporVeri().ml.length, fark: raporVeri().durT - once };
+  });
+  dogrula(dr.fark >= 39 * 60000, 'GPS duruşu ortalama hız hesabına girmeli: ' + dr.fark);
+  dogrula(
+    dr.yazi.includes('İNTİKAL RAPORU') &&
+      dr.yazi.includes(dr.mola + ' mola · toplam ' + (await A.page.evaluate(() => sureYaz(intikalOzet().mt)))),
+    'rapor molaları yazmalı: ' + JSON.stringify(dr.yazi.slice(0, 20))
+  );
+  dogrula(!dr.yazi.some(x => /duruş/i.test(x)), 'mola kaydı olmayan duruş rapora yazılmamalı: ' + dr.yazi.filter(x => /duruş/i.test(x)));
+  adim('rapor: ' + dr.mola + ' mola yazıldı, mola kaydı olmayan 40 dakikalık duruş yazılmadı');
 }
 
 /** 40 maddelik not: açılış ve liste çizimi süresi, kaydırma */

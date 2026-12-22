@@ -429,7 +429,7 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
     } catch (_) {}
   // bu araç: üstten görünüş, gidiş yönüne dönük; biten intikalde varış noktasında
   {
-    const t = kendiTip();
+    const t = anaArac().tip;
     gorselAracIsaret(g, ux, uy, 44, aracUst(t), gorselYon(arac), aracTipIk(t), '#1f6fd6', true);
   }
   // Görselde harita kaynağı yazılmaz (kullanıcının isteği, v248): görsel birlik içinde gönderilir. Kaynak, uygulamadaki haritanın
@@ -831,7 +831,7 @@ function gorselDurum(g, V, x, y, w) {
   });
   // araç yolun üstünde, gidiş yönüne (sağa) dönük
   {
-    const t = kendiTip(),
+    const t = anaArac().tip,
       u = aracUst(t),
       ax = Math.max(yx + 24, Math.min(yx + yw - 24, px));
     g.save();

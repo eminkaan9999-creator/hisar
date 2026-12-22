@@ -71,7 +71,8 @@ function kdAna() {
     if (!R.length) return null;
     const tot = CUM[CUM.length - 1];
     if (watchId != null) return { ana: 1, ben: 1, ll: lastFix || pointAt(prog), sp: speed || 0, t: Date.now(), plaka: kendiPlaka() };
-    if (CS.izle && CS.taban && CS.taban.t) return { ana: 1, ll: aracYeri(), sp: CS.taban.sp || 0, t: CS.taban.t, plaka: kendiPlaka(), tot };
+    if (CS.izle && CS.taban && CS.taban.t)
+      return { ana: 1, ll: aracYeri(), sp: CS.taban.sp || 0, t: CS.taban.t, plaka: anaArac().plaka || 'Konvoy aracı', tot };
   } catch (_) {}
   return null;
 }
@@ -168,7 +169,7 @@ function kdSatirHtml(r) {
     (o._dis ? ' · <span class="ton-yazi tehlike">rota dışında</span>' : '') +
     '</span></span></button>' +
     (o.ben
-      ? ''
+      ? '<button type="button" class="dugme-ik" data-is="aracim" aria-label="Aracımı değiştir">' + ik('kalem') + '</button>'
       : '<button type="button" class="dugme-ik" data-is="sor" aria-label="Durum sor: ' +
         esc(o.plaka || 'Araç') +
         '">' +
@@ -249,6 +250,7 @@ function kdTik(e) {
   if (is === 'davet') return aracDavet();
   if (is === 'hm') return hxAc();
   if (is === 'hz') return hzEkranAc();
+  if (is === 'aracim') return aracimAc();
   if (is === 'yenile') {
     AR.hata = false;
     AR.okundu = false;

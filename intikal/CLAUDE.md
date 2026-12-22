@@ -153,6 +153,9 @@ olmazsa uydu; hiçbiri gelmezse altlıksız çizilir ve il/ilçe adları telefon
 bağlamı tükenmesin diye indirmeler sırayla. Bütün nokta adları yazılır (çakışan ad ikinci halkaya, çizgiyle), varışa ilçesi eklenir.
 Sınama: `not.mjs` görseli yeniden tasarlandığı için eski örnekle karşılaştırmaz (`TUVAL_YENI`).
 
+İntikal raporuna (`js/200`) yalnız mola kaydı olan duruşlar yazılır (v252, kullanıcının isteği): GPS izindeki kayıtsız duruşlar yazılmaz,
+yalnız ortalama hız hesabında yolda geçen süreden düşülür.
+
 ## Yer adları ve bilgi notunun başlığı (v246)
 
 Notun başlığı (OLAY) nereden nereye olduğudur: `js/060` `intikalAdi`/`rotaAdi` → "Çıkış – Varış İntikali" (aynı yere dönen
@@ -219,11 +222,17 @@ yanıtta saatler önceki konumu verebilir (300 `benimKonum` 30 sn'den eskiyi alm
 Simge ve siluet aracın tipinden `js/620` `aracGorSinif` ile seçilir (`aracTipIk` → `aracIk`, `aracSVG`): Transit/panelvan,
 kamyonet, pikap, arazi aracı, binek, ambulans, tank… ayrı; otobüs yalnız otobüs, midibüs, minibüs; tipi yazılmamış ya da
 bilinmeyen araç genel araç (kamyon) alır. `aracSinif` (bilinmeyen = otobüs) yalnız hız sınırı sınıfı içindir (640
-`benimSinif`), simgede kullanılmaz. Ana konvoyun simgesi (konvoy durumu, Harekât Merkezi, üst hat `#hatBus`) `js/530`
-`kendiTip`/`anaAracIk`: araç telefonunda kendi aracı, yoksa bilgi notundaki ilk aracın tipi, o boşsa araçların ortak tipi;
-bilinmiyorsa konvoy simgesi. Plan ve bilgi notu araç tipini kendiliğinden doldurmaz ("Seçilmedi"; metinde "plakalı araç");
+`benimSinif`), simgede kullanılmaz. Ana konvoyun simgesi (harita, konvoy durumu, Harekât Merkezi, üst hat `#hatBus`, not görseli) intikali
+yürüten telefonun içinde bulunduğu araçtır (`js/531` `anaArac`, aşağıda); bilinmiyorsa konvoy simgesi. Plan ve bilgi notu araç tipini kendiliğinden doldurmaz ("Seçilmedi"; metinde "plakalı araç");
 hızlı konvoyda araç tipi sorulur (`#hzTip`).
 Yeni simge `html/005-ikonlar.html`'e elle eklenir (üretici betik depoda yok).
+
+**Hangi araçtayım (v252, `js/531`):** v251'e dek hep notun ilk aracı çiziliyordu, öbür araçtaki kullanıcı kendini yanlış araçta görüyordu.
+Sıra: bu telefonda seçilen araç (`it_aracim`) → öbür araçların hepsinde telefon varsa kalan araç → komutanı hesabın sahibi olan araç → ilk
+araç. Birden çok aday varken yola çıkınca (süren intikalde uygulama açılınca) bir kez "Hangi araçtasınız?" sorulur (`it_aracimSor`: yanıtsız
+kapatılan listenin imzası); haritada aracın resmine ya da Konvoy durumunda kendi satırındaki kaleme dokununca değişir. Araç ana satırla gider
+(`av: {p: plaka, t: tip}`), izleyenler onu çizer; eski sürümün satırında yoktur (ilk araç). Kayıtlardaki plaka da (`kendiPlaka`) bu araçtır.
+Sınamalarda sorulmaz (`dunya.mjs`); sınamak için `depo: { it_aracimSor: null }`. Sınama: `aracim.mjs`.
 
 **Üstten görünüş (v248):** haritadaki işaret, üst hattaki araç, Harekât Merkezi ve bilgi notu görseli aracı üstten, gidiş yönüne dönük
 çizer (`html/006-arac-ust.html` `#u-…`, 40×72, burun yukarı; sınıf → çizim: `js/620` `ARAC_UST`/`aracUst`). Çizimi olmayan ya da

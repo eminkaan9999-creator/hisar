@@ -178,7 +178,7 @@ function render(fit) {
   {
     const j = Math.min(R.length - 2, i + 3),
       sol = R[j + 1][1] < R[Math.max(0, i - 3)][1],
-      u = aracUst(kendiTip()), // konvoyun aracı bilgi notundaki tipiyle, üstten görünüşüyle (620)
+      u = aracUst(anaArac().tip), // konvoyun aracı (531) üstten görünüşüyle (620)
       by = (CS.izle ? 'i' : '') + u;
     if (by !== busYon) {
       busYon = by;
@@ -207,8 +207,8 @@ function render(fit) {
       hb = $('hatBus');
     sinifYaz(hd, 'tkp-dolu', true);
     sinifYaz(hb, 'tkp-arac', true);
-    // hattaki araç ana konvoyun tipinden (530 kendiTip): tipi belliyse yolda üstten görünüşü (620 aracUst), değilse genel araç simgesi
-    const ht = kendiTip(),
+    // hattaki araç ana konvoyun aracıdır (531): tipi belliyse yolda üstten görünüşü (620 aracUst), değilse genel araç simgesi
+    const ht = anaArac().tip,
       hu = aracUst(ht),
       hi = hu ? 'u-' + hu : 'i-' + (ht ? aracTipIk(ht) : 'kamyon');
     if (hb.dataset.ik !== hi) {
@@ -724,6 +724,8 @@ async function startStop(sec) {
   CS.sonKabulT = 0;
   CS.hizIz = [];
   CS.varisT = 0;
+  CS.anaArac = null;
+  aracimSor(); // hangi araçta olduğu bilinmiyorsa bir kez sorulur (531)
   baslatDugmeYaz(true);
   ekranAcikTut();
   oneriTazele();

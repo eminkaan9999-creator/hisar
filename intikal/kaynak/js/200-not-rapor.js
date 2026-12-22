@@ -21,7 +21,8 @@ function raporVeri() {
     const d = hav(TR.l[i - 1], TR.l[i]);
     if (d < 30000) izKm += d;
   }
-  // GPS izinden duruşlar: 300 m içinde 8 dakikadan uzun kalınan yerler (mola tuşuna basılmasa da)
+  // GPS izinden duruşlar: 300 m içinde 8 dakikadan uzun kalınan yerler. Yalnız ortalama hız hesabına girer; mola kaydı olmayan
+  // duruş rapora yazılmaz (v252, kullanıcının isteği)
   const dur = [];
   {
     const L_ = TR.l.filter(p => p[2]);
@@ -33,7 +34,6 @@ function raporVeri() {
       i = j + 1;
     }
   }
-  const kayitsiz = dur.filter(x => !ml.some(m => m.bas < x.bit + 5 * 60000 && (m.bit || Date.now()) > x.bas - 5 * 60000));
   // hareket süresi: başlangıçtan bu yana geçen süre − (kayıtlı molalar ∪ GPS duruşları)
   const ara = ml
     .map(m => [m.bas, m.bit || Date.now()])
@@ -50,7 +50,7 @@ function raporVeri() {
     const bas = k === 0 && !!t0 && (!!st || gecilen.size > 0 || prog > 0);
     return { kod: kod(k), ad: ad(k), saat: bas ? hm(t0) : noktaSaati(k), gec: gecilen.has(k) || bas };
   });
-  return { G, t0, vr: vr && vr.ts, ml, izKm, top: CUM[CUM.length - 1], noktalar, kal: kalanYol(CUM[CUM.length - 1]), kayitsiz, durT };
+  return { G, t0, vr: vr && vr.ts, ml, izKm, top: CUM[CUM.length - 1], noktalar, kal: kalanYol(CUM[CUM.length - 1]), durT };
 }
 function sureYaz(ms) {
   const dk = Math.round(ms / 60000);
@@ -146,8 +146,6 @@ function raporCiz() {
   sat('Geçen süre', v.t0 ? sureYaz(bit - v.t0) : '–');
   const mt = oz.mt;
   sat('Mola', v.ml.length + ' mola · toplam ' + sureYaz(mt));
-  if (v.kayitsiz.length)
-    sat('Kayıtsız duruş', v.kayitsiz.length + ' duruş · toplam ' + sureYaz(v.kayitsiz.reduce((a, x) => a + x.bit - x.bas, 0)));
   const gid = oz.gid;
   sat('Gidilen yol', gid > 1000 ? Math.round(gid / 1000) + ' km' : '–');
   sat('Kalan yol', v.vr ? '–' : Math.round(v.kal / 1000) + ' km');
@@ -189,19 +187,6 @@ function raporCiz() {
       const zs = hm(m.bas) + ' – ' + (m.bit ? hm(m.bit) : 'devam ediyor') + (m.bit ? '  (' + sureYaz(m.bit - m.bas) + ')' : '');
       g.fillText(sigdir(i + 1 + '. ' + m.yer, W - 140 - g.measureText(': ' + zs).width) + ': ' + zs, 60, Y);
       Y += 40;
-    });
-    Y += 10;
-  }
-  if (v.kayitsiz.length) {
-    g.fillStyle = '#8a5a00';
-    g.font = '800 28px ' + F;
-    g.fillText('Mola kaydı olmayan duruşlar (GPS)', 60, Y);
-    Y += 40;
-    v.kayitsiz.forEach(x => {
-      g.font = '600 25px ' + F;
-      g.fillStyle = '#4a5366';
-      g.fillText(hm(x.bas) + ' – ' + hm(x.bit) + '  (' + sureYaz(x.bit - x.bas) + ')', 60, Y);
-      Y += 38;
     });
     Y += 10;
   }

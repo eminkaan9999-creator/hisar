@@ -316,6 +316,7 @@ async function uzakIsle(txt, sunucuT) {
   CS.uzakT = o.t; /* aynı satırı her okumada yeniden işleme: tahmini ilerleme geri sıçramasın */
   CS.uzakSc = o.sc || '';
   CS.uzakIa = typeof o.ia === 'string' ? o.ia : ''; // yayıncının arka plan konumu okuma anahtarı (230 izciOku)
+  anaAracOku(o.av);
   if (st) CS.uzakST = Math.max(CS.uzakST || 0, st);
   // yayının yaşı sunucu zamanından: uygulama açılınca okunan eski satır "az önce" sayılmaz, konvoy tahminle ilerletilmez (v248)
   const alT = st ? Math.min(Date.now(), st - (CS.saatFark || 0)) : Date.now();

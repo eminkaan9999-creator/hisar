@@ -256,6 +256,9 @@ export async function telefonAc(browser, sunucu, sec = {}) {
   // konum bildirimi (v242, 486): paylaşım başlayınca "Konumunuz kime bildirilsin?" bir kez sorulur; sınamalarda "kimseye" seçili
   // başlar (araya pencere girmesin). Soruyu ve bildirimi sınamak için: depo: { it_kbKime: null }
   if (!('it_kbKime' in depo)) depo.it_kbKime = { c: '' };
+  // "Hangi araçtasınız?" (v252, 531): notta birden çok araç varsa yola çıkınca bir kez sorulur; sınamalarda sorulmaz. Soruyu sınamak için:
+  // depo: { it_aracimSor: null }
+  if (!('it_aracimSor' in depo)) depo.it_aracimSor = '*';
   // alttaki panel (v248) uygulamada küçük başlar; sınamalarda olağan boydadır (içindeki düğme ve bilgiler sınanır). Uygulamadaki
   // başlangıcı sınamak için: depo: { it_kucuk: null }
   if (!('it_kucuk' in depo)) depo.it_kucuk = 0;

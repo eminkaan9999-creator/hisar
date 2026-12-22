@@ -519,7 +519,7 @@ function hesapAcildi() {
   } catch (_) {}
   try {
     if (store.get('it_izle') && !CS.izle && watchId == null) izlemeBaslat(true);
-    if (aracRol() && store.get('it_aracAktif')) aracBasla();
+    aracSurdur();
   } catch (_) {}
   izleyenPlanla(60000);
   basvuruPlanla(4000);
@@ -638,7 +638,7 @@ function hesapYerelSil() {
   paylasimBitir(); // durdurma eşzamanlıdır: hesabın adı ve kodu silinmeden biter
   formBirak(true); // yarım form taslakları bu hesabındır (650)
   Object.assign(KNB, { soruldu: false, tur: null, bekleyen: '', kon: 0, sonLL: null, sonT: 0, p: null });
-  ['it_og', 'it_taslak', 'it_msjGiz', 'it_gorev', 'it_kbPay'].forEach(k => store.del(k));
+  ['it_og', 'it_taslak', 'it_msjGiz', 'it_gorev', 'it_gorevOnceki', 'it_kbPay', 'it_aracDonus'].forEach(k => store.del(k));
   IZ.kurT = IZ.magT = 0;
   IZ.pen = null;
   store.set('it_hesap', null);

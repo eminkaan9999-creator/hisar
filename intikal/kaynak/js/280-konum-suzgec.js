@@ -43,14 +43,14 @@ function konumDugmeYaz() {
 try {
   map.on('dragstart', haritaGez);
 } catch (_) {}
-// Konvoydan son 30 dakikada konum geldiyse ve intikal bitmediyse uzaktan izleme canlıdır
+// Konvoydan son 30 dakikada konum geldiyse (konaklarken gelmese de, 252) ve intikal bitmediyse uzaktan izleme canlıdır. Biten, varışı
+// yazılandır: varışa 1,5 km kala bitmiş sayılıyor, komutanın ekranı konvoy yoldayken "İntikal tamamlandı"ya geçiyordu (v259)
 function konvoyCanli() {
   try {
     if (!CS.izle) return false;
-    const tot = CUM[CUM.length - 1];
-    if (prog > 0 && tot - prog < YAKIN) return false;
+    if (varisVar()) return false;
     const t = Math.max(CS.yayinT || 0, (CS.taban && CS.taban.t) || 0);
-    return !!t && Date.now() - t < 30 * 60000;
+    return !!t && (Date.now() - t < 30 * 60000 || !!konakUykusu());
   } catch (_) {
     return false;
   }

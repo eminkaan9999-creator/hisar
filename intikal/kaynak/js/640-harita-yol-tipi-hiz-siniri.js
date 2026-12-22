@@ -32,13 +32,15 @@ function hizTablo() {
     t = k && k.hiz && k.hiz.tablo;
   return Object.assign({}, SIVIL_HIZ, t && typeof t === 'object' ? t : {});
 }
-// Telefonun araç sınıfı: seçilen, yoksa konvoy, yoksa araç türünden tahmin
+// Telefonun araç sınıfı: seçilen, yoksa konvoy (yürüten telefon ve konvoya katılan araç; aynı konvoyun araçlarına ayrı sınır uygulanıyordu,
+// v259), yoksa araç türünden tahmin
 function benimSinif() {
   const s = store.get('it_hizSinif'),
-    T = hizTablo();
+    T = hizTablo(),
+    e = store.get('it_arac') || {};
   if (s && T[s]) return s;
-  if (watchId != null && T['Konvoy']) return 'Konvoy';
-  const sn = aracSinif((store.get('it_arac') || {}).tip || '');
+  if ((watchId != null || (AR.w != null && e.tur !== 'bagimsiz')) && T['Konvoy']) return 'Konvoy';
+  const sn = aracSinif((watchId != null ? aracim() : e).tip || '');
   if (
     ['tank', 'zpt', 'ttza', 'topcu', 'kamyon', 'unimog', 'tanker', 'cekici', 'kurtarici', 'hafif', 'ambulans'].includes(sn) &&
     T['Münferit taktik tekerlekli araç']
@@ -105,7 +107,7 @@ function hizCiz() {
   if (!h) return;
   let sp = 0;
   try {
-    sp = Math.round(((watchId != null ? speed : AR.sp) || 0) * 3.6);
+    sp = Math.round(benimHareket().sp * 3.6);
   } catch (_) {}
   const as = sp > h.v + 3,
     v = Math.round(+h.v) || '–';
@@ -213,6 +215,45 @@ function hizSinifSec() {
   pencereAc(ov);
   yerBasaAl(ov);
 }
+/* Sürüş süresi sayacını son konuma dek yürütür (S: it_surus). Yalnız gelen konum sayılır: telefon kilitliyken ya da konum gelmezken sayaç
+   durur, konum gelince aradaki süre alınan yoldan bulunur (en az 50 km/sa sayılır; kalanı duruştur, 15 dakikayı geçerse mola verilmiştir).
+   v258'de kilitliyken gidilen 1 saat 2,5 dakika, verilen mola sürüş sayılıyor, dünkü süre bugüne ekleniyordu (v259) */
+function surusSay(S, H, molada) {
+  const now = Date.now(),
+    ara = S.ft ? (H.t - S.ft) / 1000 : 0,
+    sifirla = () => {
+      S.dev = 0;
+      S.uy = { t: S.uy.t }; // 24 saatin toplamı molayla sıfırlanmaz, uyarısı da: aynı ileti her moladan sonra yeniden gidiyordu
+    },
+    topla = sn => {
+      // dakikalık kutulara toplanır: 24 saat en çok 1440 kayıt
+      const son = S.top[S.top.length - 1];
+      if (son && sn <= 60 && now - son[0] < 60000) son[1] += sn;
+      else S.top.push([now, sn]);
+    };
+  if (!S.ft && now - (S.son || 0) > 15 * 60000) sifirla(); // eski sürümün kaydı: son sayımdan beri durulmuş
+  if (ara > 60) {
+    const surus = S.fl ? Math.min(ara, (hav(S.fl, H.ll) * 1.2) / 14) : 0;
+    if (surus > 60) {
+      S.dev += surus;
+      topla(surus);
+    }
+    if (ara - surus > 900) sifirla();
+    S.dur0 = 0;
+  } else if (H.sp * 3.6 > 8 && !molada) {
+    if (ara > 0) {
+      S.dev += ara;
+      topla(ara);
+    }
+    S.dur0 = 0;
+  } else {
+    if (!S.dur0) S.dur0 = now;
+    if (now - S.dur0 > 15 * 60000 || (molada && now - S.dur0 > 10 * 60000)) sifirla();
+  }
+  S.ft = H.t;
+  S.fl = H.ll;
+  S.son = now;
+}
 // Sürüş süresini sayar (devamlı ve son 24 saat), sınıra yaklaşınca ve aşınca uyarır; gece intikalini hatırlatır;
 // yol tipini günceller. 10 sn'de bir çalışır.
 function kuralTick() {
@@ -221,9 +262,9 @@ function kuralTick() {
       hizCiz(); // takip bitince gösterge gizlenir
       return;
     }
-    const tk = watchId != null,
-      ll = tk ? lastFix : AR.ll,
-      sp = ((tk ? speed : AR.sp) || 0) * 3.6;
+    const H = benimHareket(),
+      ll = H.ll,
+      sp = H.sp * 3.6;
     if (!ll) return;
     yolTipiGuncelle(ll).catch(() => {});
     if (!document.hidden) hizCiz();
@@ -231,23 +272,7 @@ function kuralTick() {
     const k = kurallar(),
       S = KRL.surus,
       now = Date.now();
-    const dt = S.son ? Math.min(60, (now - S.son) / 1000) : 0;
-    S.son = now;
-    const molada = typeof yolMola === 'function' && yolMola();
-    if (sp > 8 && !molada) {
-      S.dev += dt;
-      S.dur0 = 0;
-      // dakikalık kutulara toplanır: 24 saat en çok 1440 kayıt
-      const son = S.top[S.top.length - 1];
-      if (son && now - son[0] < 60000) son[1] += dt;
-      else S.top.push([now, dt]);
-    } else {
-      if (!S.dur0) S.dur0 = now;
-      if (now - S.dur0 > 15 * 60000 || (molada && now - S.dur0 > 10 * 60000)) {
-        S.dev = 0;
-        S.uy = { t: S.uy.t }; // 24 saatin toplamı molayla sıfırlanmaz, uyarısı da: aynı ileti her moladan sonra yeniden gidiyordu
-      }
-    }
+    if (H.taze) surusSay(S, H, !!yolMola());
     S.top = S.top.filter(x => now - x[0] < 24 * 3600e3);
     if (S.top.length > 3000) S.top = S.top.slice(-3000);
     let yaz_ = now - KRL.kayitT > 60000;
@@ -269,15 +294,14 @@ function kuralTick() {
         soyle('Dikkat. Sürücü devamlı sürüş süresini aştı. Mola verin.');
         toast('Devamlı sürüş sınırı aşıldı (' + Math.round((dev / 60) * 10) / 10 + ' saat)');
         if (hesapVar()) {
-          msjGonder(
+          haberGonder(
             '⏱ SÜRÜŞ SÜRESİ – ' +
               pl +
               ' · sürücü ' +
               Math.round(dev) +
               ' dakikadır devamlı araç kullanıyor (sınır ' +
               D +
-              ' dk). Mola gerekli.',
-            ''
+              ' dk). Mola gerekli.'
           );
           pushHedef('⏱ ' + pl + ': devamlı sürüş sınırı aşıldı', { yonetici: 1 }, 'HİSAR – Sürüş süresi');
         }
@@ -287,15 +311,14 @@ function kuralTick() {
         yaz_ = true;
         soyle('Dikkat. Sürücü yirmi dört saatlik toplam sürüş süresini aştı.');
         if (hesapVar())
-          msjGonder(
+          haberGonder(
             '⏱ SÜRÜŞ SÜRESİ – ' +
               pl +
               ' · son 24 saatte toplam ' +
               Math.round((top / 60) * 10) / 10 +
               ' saat araç kullanıldı (sınır ' +
               T / 60 +
-              ' saat).',
-            ''
+              ' saat).'
           );
       }
     }

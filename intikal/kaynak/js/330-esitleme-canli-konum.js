@@ -40,6 +40,16 @@ async function canliGonder(ayril) {
     ia: await izciKisiAnahtar()
   });
   if (ok) CK.gitT = Date.now();
+  if (ayril && ok) store.del('it_canliBit');
+  if (!ayril && ok && Date.now() - (store.get('it_canliSon') || 0) > 60000) store.set('it_canliSon', Date.now());
+}
+/* Çekim yokken durdurulan paylaşımın son satırı ("ayrıldı") bağlantı gelince yazılır: öbür telefonlarda kişi "Sinyal yok" diye kalıyordu
+   (v259). it_canliBit: durduranın hesabı; paylaşım yeniden açıldıysa ya da araca geçildiyse yazılmaz */
+function canliBitGonder() {
+  const c = store.get('it_canliBit');
+  if (!c || navigator.onLine === false) return;
+  if (CK.w != null || AR.w != null || c !== (kimBilgi() || {}).c) return store.del('it_canliBit');
+  canliGonder(true);
 }
 /* Aynı hesabın başka bir cihazı son 2 dakikada canlı konum yazmış mı (R3-24). sonra: yalnız bu cihazdan SONRA başlamış
    paylaşım sayılır (iki cihaz birbirini durdurmasın; son başlatan kazanır) */
@@ -113,6 +123,7 @@ async function canliBasla(sessiz) {
     return;
   }
   CK.basT = Date.now();
+  store.del('it_canliBit');
   store.set('it_canli', 1);
   ekranAcikTut();
   canliSerit();
@@ -135,7 +146,10 @@ function canliDurdur(baskasi) {
   CK.w = null;
   ekranAcikTut();
   store.del('it_canli');
-  if (!baskasi) canliGonder(true);
+  if (!baskasi) {
+    store.set('it_canliBit', (kimBilgi() || {}).c || '');
+    canliGonder(true);
+  }
   canliSerit();
   kbBak(); // "Konum paylaşımı bitti" iletisi beklemeden (486)
   toast(baskasi ? 'Canlı konum paylaşımı diğer cihazınıza geçti; bu telefonda durdu' : 'Canlı konum paylaşımı durdu');
@@ -186,13 +200,20 @@ $('bCanli').onclick = () => {
   else canliBasla();
 };
 setInterval(() => {
-  if (CK.w == null) return;
+  if (CK.w == null) return canliBitGonder();
   if (Date.now() - CK.son > 25000) canliGonder();
   canliSerit();
 }, 10000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && CK.w != null) canliGonder();
 });
+// Açılışta süren paylaşım sürdürülür; 12 saattir konum gitmediyse sürdürülmez: günler sonra uygulamayı açanın yeri kendiliğinden paylaşılmasın (v259)
 setTimeout(() => {
-  if (store.get('it_canli') && AR.w == null) canliBasla(true);
+  if (!store.get('it_canli') || AR.w != null) return;
+  const son = store.get('it_canliSon');
+  if (son && Date.now() - son > 12 * 3600e3) {
+    store.set('it_canliBit', (kimBilgi() || {}).c || '');
+    return store.del('it_canli');
+  }
+  canliBasla(true);
 }, 3000);

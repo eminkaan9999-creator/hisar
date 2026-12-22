@@ -158,6 +158,8 @@ function hzSinir(h) {
     }
   return HIK.lim > 0 && h && h.v > 0 ? Math.min(h.v, HIK.lim) : HIK.lim;
 }
+// Süren ihlal: kapanmamış ve son 5 dakikada ölçülmüş (uygulaması kapanan telefonun kaydı listede hep "Sürüyor" kalıyordu, v259)
+const hzSuruyor = A => !A.bitti && Date.now() - (+A.son || 0) < 5 * 60000;
 // Hızı geçerli sınırla karşılaştırır. Eşik sınır + 3 km/sa: 8 sn aşılırsa sesli uyarı (1 → 3 → 5 dk arayla yinelenir);
 // 20 sn aşılır ve bu sürenin bağımsız ortalaması da eşiğin üstündeyse kayıt açılır (kayda o anki geçerli sınır yazılır).
 // 3 sn eşiğin altında kalınca aşım sayacı sıfırlanır; 20 sn altında kalınca kayıt kapanır; 60 sn altında kalınca uyarı
@@ -167,6 +169,13 @@ function hzDegerlendir(x, v) {
     esik = lim + 3,
     ust = v > esik,
     now = x.t;
+  // yarım dakikadan uzun konumsuz kalındı (telefon kilitliydi): arada ne olduğu bilinmez, süren ihlal son ölçümde biter. 40 saniyelik ihlal
+  // komutana "60 dk 41 sn" diye gidiyordu (v259)
+  if (HIK.degT && now - HIK.degT > 30000) {
+    if (HIK.ac) hzBitir();
+    HIK.ust0 = HIK.alt0 = HIK.uyBek = 0;
+  }
+  HIK.degT = now;
   if (ust) {
     HIK.alt0 = 0;
     if (!HIK.ust0) HIK.ust0 = now;
@@ -222,8 +231,15 @@ function hzDegerlendir(x, v) {
 // İhlal kaydını açar (aşımın başından beri ölçülen noktalarla), sunucuya yazar, komutanlara bildirir; lim: aşılan
 // geçerli sınır (kayıt biçimi aynı: tek sayı)
 function hzAc(t0, now, lim) {
-  const a = store.get('it_arac') || {},
-    k = kimBilgi();
+  const tk = watchId != null,
+    e = store.get('it_arac') || {},
+    // yürüten telefonda araç, seçilen araçtır (531): eskiden katıldığı aracın komutanı ve telefonu yazılıyordu (v259)
+    b = tk ? aracim() : e,
+    a = { tip: b.tip, kom: b.kom, tel: tk && b.i !== -2 ? (N().arac && b.i >= 0 && (N().arac[b.i] || {}).tel) || '' : e.tel },
+    k = kimBilgi(),
+    pl = nbPk(kendiPlaka());
+  // aynı araçta konvoya katılmış telefon varsa kaydı o tutar: aynı ihlal iki kayıt, dört bildirim oluyordu (v259)
+  if (tk && pl && AR.L.some(o => nbPk(o.plaka) === pl && o.tur !== 'kisi' && !o._ia && Date.now() - o.t < 60000)) return;
   let yer = '';
   try {
     yer = durYerYaz();
@@ -288,11 +304,22 @@ function hzBitir() {
   if (!A) return;
   HIK.ac = null;
   HIK.ust0 = 0;
+  store.del('it_hzAcik');
+  hzKapat(A);
+  hzKuyrukGonder();
+}
+// Kaydı son ölçümünde kapatıp kuyruğa koyar
+function hzKapat(A) {
   A.bit = A.son;
   A.bitti = 1;
   hzBilKoy(A.id, 'son');
   hzKuyrukKoy(A);
-  hzKuyrukGonder();
+}
+// Uygulama ihlal sürerken kapandıysa kayıt açılışta son ölçümünde kapanır (it_hzAcik: süren kaydın telefondaki kopyası)
+function hzYarimKapat() {
+  const A = store.get('it_hzAcik');
+  store.del('it_hzAcik');
+  [A].concat(HIK.kuyruk.filter(r => !r.bitti && (!A || r.id !== A.id))).forEach(r => r && r.id && hzKapat(r));
 }
 // Komutanlara gidecek bildirimi kaydın kimliğiyle bekletir (kayıt sunucuya ulaşınca gönderilir, bkz. hzBildir);
 // kuyrukta kaydı kalmamış eski bekleyenler bu arada silinir
@@ -340,6 +367,7 @@ async function hzYaz() {
   HIK.yazT = Date.now();
   if (!A) return;
   hzKuyrukKoy(JSON.parse(JSON.stringify(A)));
+  store.set('it_hzAcik', A);
   await hzKuyrukGonder();
 }
 // Kaydı telefondaki kuyruğa koyar (aynı kimliğin eskisinin yerine; en çok 30 kayıt)
@@ -389,6 +417,7 @@ agIsi(
 );
 setTimeout(() => {
   try {
+    hzYarimKapat();
     hzWatch();
     hzKuyrukGonder();
   } catch (_) {}
@@ -497,7 +526,7 @@ function hzKanit(A) {
       ' – ' +
       hzSaat(A.bit || A.son) +
       ')' +
-      (A.bitti ? '' : ' · DEVAM EDİYOR')
+      (hzSuruyor(A) ? ' · DEVAM EDİYOR' : '')
   );
   // uyarı verilmeden açılan kayıtta "uyarı verildi" yazılmaz; uyarı saatlerini tutmayan eski kayıtlarda yazar
   if (!A.uy || A.uy.length)
@@ -746,7 +775,7 @@ function hzSatir(A) {
     '</span>' +
     (A.yer ? '<span class="satir-alt kes">' + esc(A.yer) + '</span>' : '') +
     '</span>' +
-    (A.bitti ? '' : '<span class="etiket uyari">Sürüyor</span>') +
+    (hzSuruyor(A) ? '<span class="etiket uyari">Sürüyor</span>' : '') +
     (sec == null ? ik('ileri', 'satir-ok') : '') +
     '</button>'
   );
@@ -920,7 +949,7 @@ function hzDetay(A) {
     '<span class="kes-2">' +
       esc(A.plaka || 'Araç') +
       '</span><small>' +
-      hzBolumler([dtgNot(A.bas), 'en yüksek ' + hzSayi(A.max) + ' km/sa'].concat(A.bitti ? [] : ['sürüyor'])) +
+      hzBolumler([dtgNot(A.bas), 'en yüksek ' + hzSayi(A.max) + ' km/sa'].concat(hzSuruyor(A) ? ['sürüyor'] : [])) +
       '</small>'
   );
   let K = [];

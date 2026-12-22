@@ -75,6 +75,13 @@ function tkVeri() {
   }
   return { P, v };
 }
+// İki kayıt arasındaki yol (m): araçla gidilemeyecek sıçrama (yanlış konum) sayılmaz. Uzunluğa bakılmaz: telefon kilitliyken gidilen 35 km
+// de yoldur (30 km'den uzunu atılıyordu, v259)
+function tkYol(a, b) {
+  const x = hav(a, b),
+    sn = (b[2] - a[2]) / 1000;
+  return x > 500 && x / Math.max(1, sn) > 55 ? 0 : x;
+}
 // İki kayıt arasında duruldu mu: 10 dakikadan uzun ve 2 km'den kısa ara. Telefon kilitliyken yol alınan uzun ara mola değildir
 function tkDurus(a, b) {
   return b[2] - a[2] > 10 * 60000 && hav(a, b) < 2000;
@@ -98,12 +105,8 @@ function tkAc() {
   TK.pat = {};
   TK.hd = null;
   TK.izT = 0;
-  // geçilen yol (m): uzun sıçramalar (30 km üstü, GPS hatası) sayılmaz
-  TK.kum = [0];
-  for (let i = 1; i < P.length; i++) {
-    const x = hav(P[i - 1], P[i]);
-    TK.kum.push(TK.kum[i - 1] + (x < 30000 ? x : 0));
-  }
+  TK.kum = [0]; // geçilen yol (m)
+  for (let i = 1; i < P.length; i++) TK.kum.push(TK.kum[i - 1] + tkYol(P[i - 1], P[i]));
   try {
     TK.gec = EV.filter(e => e.t === 'gec' || e.t === 'var').map(e => ({ k: e.k, ts: e.ts, t: e.t }));
   } catch (_) {
@@ -291,7 +294,8 @@ function tkCiz(atla) {
   yaz($('tkHzV'), s.mola ? (saat ? Math.round(s.mDk / 60) : s.mDk) : s.sp > 0 && s.sp < 160 ? Math.round(s.sp) : 0);
   yaz($('tkHzB'), s.mola ? (saat ? 'saat' : 'dk') : 'km/sa');
   sinifYaz($('tkHzK'), 'uyari', s.mola);
-  yaz($('tkKmV'), Math.round((TK.kum[s.i] + hav(P[s.i], s.ll)) / 1000));
+  const sonraki = TK.kum[Math.min(P.length - 1, s.i + 1)];
+  yaz($('tkKmV'), Math.round((TK.kum[s.i] + (sonraki - TK.kum[s.i]) * s.u) / 1000));
   const sl = $('tkSl'),
     oran = Math.round((TK.vt / TK.top) * 1000);
   if (TK.oran !== oran) {

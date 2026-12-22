@@ -90,7 +90,7 @@ function durKontrol() {
       .join('|');
     if (e.sev === 2) {
       const yeniNeden = anah !== DUR.anah && anah.split('|').some(x => !DUR.anah.split('|').includes(x));
-      const hareket = (speed || 0) > 2;
+      const hareket = (aracAktifMi() ? benimHareket().sp : speed || 0) > 2;
       if (DUR.sev < 2 || yeniNeden || (DUR.ack && hareket && Date.now() - DUR.ack > 15 * 60000 && Date.now() - DUR.sonUyari > 15 * 60000))
         durGoster(e, ileri, false);
       DUR.anah = anah;
@@ -219,14 +219,23 @@ $('durMola').addEventListener('click', () => {
 // ===== Durdurma uyarısını alan aracın bilgisi komutana gider =====
 // Bu telefon intikalde araç olarak mı (kendi takibi ya da katıldığı araç)
 const aracAktifMi = () => watchId != null || (typeof AR !== 'undefined' && AR.w != null);
-// Aracın yeri: sıradaki noktaya kalan yol ve konum (mesaj metni için)
+// Aracın yeri: sıradaki noktaya kalan yol ve konum (mesaj metni için). Konvoya araç olarak katılan telefonda aracın kendi yerinden bulunur;
+// ana konvoyunkinden yazılınca noktayı geçmiş araç "49 km kala" görünüyordu (v259)
 function durYerYaz() {
   try {
-    const n = noktaHedef();
-    const ll = typeof AR !== 'undefined' && AR.w != null && AR.ll ? AR.ll : lastFix;
-    let y = '';
+    const ar = watchId == null && AR.w != null && AR.ll,
+      ll = ar || lastFix;
+    let n = noktaHedef(),
+      d = prog,
+      y = '';
+    if (ar) {
+      const r = R.length ? projeKonvoy(ar) : null,
+        k = r && r.off < 5000 ? WPD.findIndex((x, i) => i > 0 && x > r.d + 100) : -1;
+      n = k > 0 ? { k } : null;
+      if (n) d = r.d;
+    }
     if (n) {
-      const kalan = Math.max(0, (WPD[n.k] - prog) / 1000);
+      const kalan = Math.max(0, (WPD[n.k] - d) / 1000);
       y = kod(n.k) + ' ' + ad(n.k) + ' noktasına ' + kalan.toFixed(0) + ' km kala';
     }
     if (ll) y += (y ? ' · ' : '') + 'konum ' + ll[0].toFixed(4) + ', ' + ll[1].toFixed(4);
@@ -240,7 +249,8 @@ function durRapor(tur, ek) {
   try {
     if (!aracAktifMi() || !hesapVar()) return;
     const pl = kendiPlaka(),
-      saat = hm(Date.now());
+      saat = hm(Date.now()),
+      sp = benimHareket().sp;
     let t = '';
     if (tur === 'alindi') t = '⛔ DURDURMA UYARISI ALINDI – ' + pl + ' · saat ' + saat + ' · ' + (ek || '') + ' · ' + durYerYaz();
     else if (tur === 'durdu')
@@ -251,7 +261,7 @@ function durRapor(tur, ek) {
         pl +
         ': uyarı okundu (Anlaşıldı) · saat ' +
         saat +
-        ((speed || 0) > 3 ? ' · araç hâlâ hareket halinde (' + Math.round(speed * 3.6) + ' km/sa)' : '');
+        (sp > 3 ? ' · araç hâlâ hareket halinde (' + Math.round(sp * 3.6) + ' km/sa)' : '');
     else if (tur === 'yanitsiz')
       t =
         '⚠️ ' +
@@ -259,11 +269,11 @@ function durRapor(tur, ek) {
         ': durdurma uyarısına ' +
         ek +
         ' dakikadır yanıt yok · ' +
-        ((speed || 0) > 3 ? 'araç hareket halinde (' + Math.round(speed * 3.6) + ' km/sa)' : 'araç duruyor') +
+        (sp > 3 ? 'araç hareket halinde (' + Math.round(sp * 3.6) + ' km/sa)' : 'araç duruyor') +
         ' · ' +
         durYerYaz();
     else if (tur === 'duzeldi') t = '🌤 ' + pl + ': hava koşulları düzeldi uyarısı alındı · saat ' + saat;
-    if (t) msjGonder(t.slice(0, 300), '');
+    if (t) haberGonder(t.slice(0, 300));
   } catch (_) {}
 }
 // Bu telefon komutan mı (kurucu, yetkili ya da yalnız izleyen subay)

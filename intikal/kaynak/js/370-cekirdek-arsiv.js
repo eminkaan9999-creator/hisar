@@ -115,7 +115,8 @@ function arsivKaldir() {
     render(true);
   } catch (_) {}
 }
-/* Takip kapalıyken ilerlemesi bitişe varmış intikal arşive alınır (izleyen telefonda da; v220 ile aynı koşul).
+/* Takip kapalıyken ilerlemesi bitişe varmış intikal arşive alınır. İzleyen telefonda yayıncının kendi ilerlemesine (CS.anaP) bakılır ve
+   yayın sürerken varışın yazılması beklenir: öndeki aracın yeriyle ya da son 1,5 km'de konvoy yoldayken bitmiş sayılmaz (v259).
    Takip açıkken varış son durumdur: 390 takipBitisDenetle takibi kapatıp arşive alır; konum gelmese de burada denetlenir.
    Varış yazılmış ama ilerlemesi bitişin gerisinde kalan intikal (elle "Varıldı") arşive alınmaz, v220 gibi görünür. */
 setInterval(() => {
@@ -125,9 +126,10 @@ setInterval(() => {
       return arsivUygula();
     }
     if (arsivMi() || !R.length) return arsivUygula();
-    const tot = CUM[CUM.length - 1],
-      bitti = prog > 0 && tot - prog < yakinM();
-    if (bitti && !(typeof konvoyCanli === 'function' && konvoyCanli() && CS.yayinSp > 2)) {
+    const izle = CS.izle && CS.anaP && CS.anaP.a === arsivAnah(),
+      p = izle ? CS.anaP.p : prog,
+      bitti = p > 0 && CUM[CUM.length - 1] - p < yakinM();
+    if (bitti && ((izle && CS.uzakSon) || !konvoyCanli())) {
       store.set('it_arsiv', arsivAnah());
       store.del('it_son_' + yon);
       arsivUygula();

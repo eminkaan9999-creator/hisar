@@ -112,14 +112,14 @@ async function sapmaKontrol(ll, sp, kaynak) {
         ',' +
         ll[1].toFixed(5);
       soyle('Dikkat, rota dışına çıkıldı');
-      // sonuç bildirimi ileti gittikten sonra (sohbetin "Mesaj gönderildi" bildirimi onun üstüne yazmasın)
-      msjGonder(txt, '').then(ok => ok && toast('Rota dışı uyarısı gönderildi'));
+      // çekim yoksa bekler (190 haberGonder); "gönderildi" yalnız gidince yazar
+      haberGonder(txt).then(async id => id && (await kuyrukGitti(id, 8000)) && toast('Rota dışı uyarısı gönderildi'));
     }
   } else if (r.off < esik * 0.6) {
     if (s_.dis) {
       s_.dis = false;
-      msjGonder('✅ ' + plaka + ' saat ' + hm(now) + ' itibarıyla güzergaha geri döndü.', '').then(
-        ok => ok && toast('Güzergaha dönüş bildirildi')
+      haberGonder('✅ ' + plaka + ' saat ' + hm(now) + ' itibarıyla güzergaha geri döndü.').then(
+        async id => id && (await kuyrukGitti(id, 8000)) && toast('Güzergaha dönüş bildirildi')
       );
       soyle('Güzergaha geri dönüldü');
     }

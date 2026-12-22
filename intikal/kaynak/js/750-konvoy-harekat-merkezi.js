@@ -2,7 +2,21 @@
 // Pencere #hxOv (tam). Güncelleme yalnız pencere açıkken 3 sn'de bir (pencere:acildi'da başlar, pencere:kapandi'da durur).
 // Açıkken gövdede hxAcik sınıfı durur (sürüm/açılış denetimi okur).
 
-const HM = { map: null, ly: null, mk: new Map(), iv: null, rota: null, wk: false, S: [], secili: '', elle: false, bt: 0, gl: null };
+const HM = {
+  map: null,
+  ly: null, // araçlar
+  dl: null, // güzergah ve duraklar
+  dk: '', // durakların çizildiği hâl
+  mk: new Map(),
+  iv: null,
+  rota: null,
+  wk: false,
+  S: [],
+  secili: '',
+  elle: false,
+  bt: 0,
+  gl: null
+};
 /* Altlık (v248): kendi çizim haritamız. Leaflet'in altındaki çizim harita onunla birlikte kayar, pencere kapanınca
    kaldırılır (telefonun çizim belleği geri verilir). Çizim harita açılamazsa güzergâh ve araçlar düz zeminde kalır. */
 async function hxAltlikKur() {
@@ -72,21 +86,35 @@ function hxAraclar() {
   } catch (_) {}
   return S;
 }
-// Olay akışı: geçilen noktalar, varış, molalar ve bildirimler (en yeni 18 olay)
+// Olay akışı: hareket, geçilen noktalar, varış, molalar ve nota elle yazılanlar (en yeni 18 olay). Nota kendiliğinden yazılan madde aynı
+// olayı anlatır, ikinci kez yazılmaz
 function hxOlaylar() {
-  const O = [];
+  const O = [],
+    var_ = new Set();
   try {
     EV.forEach(e => {
       if (!isFinite(e.k) || e.k < 0 || e.k >= WPD.length) return;
-      if (e.t === 'gec') O.push({ ts: e.ts, ik: 'onay', ton: 'olumlu', tx: kod(e.k) + ' ' + ad(e.k) + ' geçildi', c: 'g' });
+      var_.add(e.k + e.t);
+      if (e.t === 'gec')
+        O.push({
+          ts: e.ts,
+          ik: e.k ? 'onay' : 'yon',
+          ton: 'olumlu',
+          tx: kod(e.k) + ' ' + ad(e.k) + (e.k ? ' geçildi' : ' – hareket edildi'),
+          c: 'g'
+        });
       else if (e.t === 'var') O.push({ ts: e.ts, ik: 'damali-bayrak', ton: 'olumlu', tx: ad(e.k) + ' – varıldı', c: 'g' });
-      else if (e.t === 'mx')
-        O.push({ ts: e.ts, ik: e.kon ? 'otel' : 'kahve', ton: 'uyari', tx: (e.kon ? 'Konaklama · ' : 'Mola · ') + molaYerKisa(e), c: 'm' });
+      else if (e.t === 'mx') {
+        const t = e.kon ? 'Konaklama' : 'Mola';
+        var_.add('mb' + e.ts).add('me' + e.ts);
+        O.push({ ts: e.ts, ik: e.kon ? 'otel' : 'kahve', ton: 'uyari', tx: t + ' · ' + molaYerKisa(e), c: 'm' });
+        if (e.bit) O.push({ ts: e.bit, ik: 'yon', ton: 'olumlu', tx: t + ' bitti, yola devam edildi', c: 'm' });
+      }
     });
   } catch (_) {}
   try {
     IT.slice(-40).forEach(it => {
-      if (it && it.txt && it.ts && !O.some(o => Math.abs(o.ts - it.ts) < 60000 && o.c === 'm'))
+      if (it && it.txt && it.ts && !var_.has(it.key) && !var_.has(it.id) && !O.some(o => Math.abs(o.ts - it.ts) < 60000 && o.c === 'm'))
         O.push({ ts: it.ts, ik: 'zil', ton: 'bilgi', tx: String(it.txt).replace(/\s+/g, ' ').slice(0, 110), c: 'b' });
     });
   } catch (_) {}
@@ -116,12 +144,12 @@ function hxAc() {
     pencereKur('hxOv', {
       govde:
         '<div class="hm-izgara"><div class="gostergeler hm-sayilar">' +
-        '<div class="gosterge kucuk"><span class="gosterge-ad">Araç</span><span class="gosterge-sayi" id="hxA">–</span></div>' +
+        '<div class="gosterge kucuk"><span class="gosterge-ad" id="hxAa">Araç</span><span class="gosterge-sayi" id="hxA">–</span></div>' +
         '<div class="gosterge kucuk"><span class="gosterge-ad">Ort. hız</span><span class="gosterge-sayi"><span id="hxH">–</span><small>km/sa</small></span></div>' +
         '<div class="gosterge kucuk"><span class="gosterge-ad">Kalan</span><span class="gosterge-sayi"><span id="hxK">–</span><small>km</small></span></div>' +
         '<div class="gosterge kucuk"><span class="gosterge-ad">Varış</span><span class="gosterge-sayi" id="hxV">–</span></div>' +
         '</div><div class="harita-kap hm-harita"><div class="harita" id="hxMap" role="region" aria-label="Konvoy haritası"></div>' +
-        '<div class="harita-ust-sol"><div class="serit"><i class="nokta olumlu canli"></i>Canlı</div><div class="serit uyari" id="hxRotaYok" hidden>' +
+        '<div class="harita-ust-sol"><div class="serit" id="hxDurum" hidden></div><div class="serit uyari" id="hxRotaYok" hidden>' +
         ik('rota') +
         'Güzergah yüklenmedi</div></div><div class="harita-ust-sag"><button type="button" class="yuzen" data-is="sigdir" aria-label="Haritayı sığdır">' +
         ik('sigdir') +
@@ -154,50 +182,14 @@ function hxAcildi() {
       if (HM.gl) HM.gl.resize();
       hxAltlikEs();
     });
+    HM.dl = L.layerGroup().addTo(HM.map);
     HM.ly = L.layerGroup().addTo(HM.map);
     HM.map.on('zoomend', hxEtiketDuzen);
     HM.map.on('dragstart', () => (HM.elle = true));
   }
-  HM.rota = null;
   HM.ly.clearLayers();
   HM.mk.clear();
-  try {
-    if (R.length > 1) {
-      const rn = L.svg();
-      L.polyline(R, { className: 'hm-rota-golge', weight: 9, renderer: rn, interactive: false }).addTo(HM.ly);
-      HM.rota = L.polyline(R, { className: 'hm-rota', weight: 3, renderer: rn, interactive: false }).addTo(HM.ly);
-      let sira = -1;
-      try {
-        sira = nextIdx();
-      } catch (_) {}
-      const orta = HM.rota.getBounds().getCenter().lng;
-      for (let k = 0; k < WPD.length; k++) {
-        const g = gecilen.has(k),
-          son = k === last(),
-          etiketli = k === 0 || son || k === sira,
-          p = noktaYeri(k);
-        const h =
-          '<div class="isaret' +
-          (g ? ' gec' : son ? ' varis' : k === sira ? ' siradaki' : '') +
-          (p[1] > orta ? ' sol' : '') +
-          '"><i></i>' +
-          (etiketli
-            ? '<span class="isaret-ad" data-onem="' +
-              (k === sira ? 0 : son ? 1 : 2) +
-              '"><em>' +
-              esc(son ? 'VARIŞ' : kod(k)) +
-              '</em>' +
-              esc(ad(k)) +
-              '</span>'
-            : '') +
-          '</div>';
-        L.marker(p, { icon: L.divIcon({ className: '', iconSize: [0, 0], html: h }), keyboard: false })
-          .bindTooltip(esc(kod(k) + ' ' + ad(k)), { direction: 'top', className: 'hm-ipucu', offset: [0, -8] })
-          .addTo(HM.ly);
-      }
-    }
-  } catch (_) {}
-  gizle($('hxRotaYok'), !!HM.rota);
+  HM.dk = '';
   HM.secili = '';
   HM.elle = false;
   hxGuncelle();
@@ -239,6 +231,71 @@ function hxAcildi() {
       if (s && s.catch) s.catch(() => {});
     }
   } catch (_) {}
+}
+/* Güzergahı ve durakları çizer: açılınca, bir nokta geçilince, sıradaki değişince ya da güzergah değişince. v258'de yalnız açılışta
+   çiziliyordu: pencere açık dururken geçilen nokta haritada hâlâ sıradaki görünüyordu */
+function hxDurakCiz() {
+  let sira = -1;
+  try {
+    sira = nextIdx();
+  } catch (_) {}
+  const dk = R.length > 1 ? [R.length, CUM[CUM.length - 1], sira, [...gecilen], WPD.map((_, k) => ad(k))].join() : '-';
+  if (dk === HM.dk) return;
+  HM.dk = dk;
+  HM.rota = null;
+  HM.dl.clearLayers();
+  try {
+    if (R.length > 1) {
+      const rn = L.svg();
+      L.polyline(R, { className: 'hm-rota-golge', weight: 9, renderer: rn, interactive: false }).addTo(HM.dl);
+      HM.rota = L.polyline(R, { className: 'hm-rota', weight: 3, renderer: rn, interactive: false }).addTo(HM.dl);
+      const orta = HM.rota.getBounds().getCenter().lng;
+      for (let k = 0; k < WPD.length; k++) {
+        const g = gecilen.has(k),
+          son = k === last(),
+          etiketli = k === 0 || son || k === sira,
+          p = noktaYeri(k);
+        const h =
+          '<div class="isaret' +
+          (g ? ' gec' : son ? ' varis' : k === sira ? ' siradaki' : '') +
+          (p[1] > orta ? ' sol' : '') +
+          '"><i></i>' +
+          (etiketli
+            ? '<span class="isaret-ad" data-onem="' +
+              (k === sira ? 0 : son ? 1 : 2) +
+              '"><em>' +
+              esc(son ? 'VARIŞ' : kod(k)) +
+              '</em>' +
+              esc(ad(k)) +
+              '</span>'
+            : '') +
+          '</div>';
+        L.marker(p, { icon: L.divIcon({ className: '', iconSize: [0, 0], html: h }), keyboard: false })
+          .bindTooltip(esc(kod(k) + ' ' + ad(k)), { direction: 'top', className: 'hm-ipucu', offset: [0, -8] })
+          .addTo(HM.dl);
+      }
+    }
+  } catch (_) {}
+  gizle($('hxRotaYok'), !!HM.rota);
+  hxEtiketDuzen();
+}
+// Haritanın köşesindeki durum: "Canlı" yalnız konum gelirken; kesilince son konumun saati, konaklamada kalkış saati; gösterecek bir şey yoksa
+// görünmez. v258'de hep "Canlı" yazıyordu
+function hxDurumYaz(S) {
+  const m = !varisVar() && yolMola(),
+    kes = yayinKesik(),
+    canli = S.some(r => !r.kopuk && r.d[0] !== 'var' && Date.now() - r.o.t < 5 * 60000);
+  htmlYaz(
+    $('hxDurum'),
+    m && m.kon && !kes
+      ? ik('otel') + '<span>' + esc(konakYazi(m)) + '</span>'
+      : kes
+        ? '<i class="nokta tehlike"></i>Konum yok · son ' + saatGun(CS.taban.t)
+        : canli
+          ? '<i class="nokta olumlu canli"></i>Canlı'
+          : ''
+  );
+  gizle($('hxDurum'), !$('hxDurum').innerHTML);
 }
 // Durak adları üst üste binerse önemi düşük olanı gizler (önce sıradaki durak, sonra varış, sonra çıkış)
 function hxEtiketDuzen() {
@@ -329,7 +386,11 @@ function hxGuncelle() {
   HM.S = S;
   yaz($('hxSaat'), n.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
   yaz($('hxTarih'), n.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }));
-  yaz($('hxA'), String(S.length));
+  hxDurakCiz();
+  hxDurumYaz(S);
+  const nA = aracSay(S.map(r => r.o));
+  yaz($('hxA'), String(nA || S.length));
+  yaz($('hxAa'), nA || !S.length ? 'Araç' : 'Kişi');
   let oh = null;
   try {
     oh = intikalOzet().oh || null;
@@ -343,8 +404,9 @@ function hxGuncelle() {
   let kal = null,
     va = null;
   try {
-    if (R.length) {
-      kal = Math.max(0, CUM[CUM.length - 1] - prog) / 1000;
+    // konum kesikken kalan yol ve varış saati uydurulmaz: 25 dakika susan konvoya geçmiş bir varış saati yazılıyordu (v259)
+    if (R.length && !yayinKesik()) {
+      kal = varisVar() ? 0 : Math.max(0, CUM[CUM.length - 1] - prog) / 1000;
       const e = eta(last());
       if (e && isFinite(e) && kal > 0.3) va = e;
     }
@@ -377,7 +439,11 @@ function hxGuncelle() {
               '</span><span class="satir-govde"><span class="satir-ad kes">' +
               esc(o.plaka || 'Araç') +
               '</span><span class="satir-alt">' +
-              esc([r.not, r.sir, o.ben ? 'şimdi' : o._ia ? 'arka plan, saat ' + hm(o.t) : kdOnce(o.t)].filter(Boolean).join(' · ')) +
+              esc(
+                [r.not, r.sir, o.ben && Date.now() - o.t < 60000 ? 'şimdi' : o._ia ? 'arka plan, saat ' + saatGun(o.t) : kdOnce(o.t)]
+                  .filter(Boolean)
+                  .join(' · ')
+              ) +
               '</span></span><span class="satir-yan"><span class="sayi">' +
               hz +
               ' km/sa</span><span class="etiket' +
@@ -453,7 +519,7 @@ function hxGuncelle() {
               '</span><span class="satir-govde"><span class="satir-ad">' +
               esc(o.tx) +
               '</span></span><span class="satir-deger sayi">' +
-              hm(o.ts) +
+              saatTarih(o.ts) +
               '</span></div>'
           ).join('') +
           '</div>'

@@ -14,7 +14,20 @@
    yeniden gitmez (it_kbPay). v259: "Durdur"a basıp telefonu hemen kilitleyenin, varınca telefonu cebine koyanın "bitti"si gitmiyordu;
    süren paylaşımın son yeri ve saati it_kbPay'de durur, paylaşım uygulama kapalıyken bittiyse "bitti" ilk açılışta o yer ve saatle gider.
    Konaklama (252): başlayınca ve sabah yola çıkınca birer ileti; gece boyunca paylaşım bitmiş sayılmaz. */
-const KNB = { tur: null, bekleyen: '', soruldu: false, sonLL: null, sonT: 0, yazT: 0, kon: 0, p: null, m: null, mZ: 0 };
+const KNB = {
+  tur: null,
+  bekleyen: '',
+  bitiyor: false,
+  soruldu: false,
+  sonLL: null,
+  sonT: 0,
+  yazT: 0,
+  kon: 0,
+  p: null,
+  sira: null,
+  m: null,
+  mZ: 0
+};
 const KNB_ESIK = 2000,
   KNB_ARALIK = 3 * 60000;
 
@@ -215,10 +228,16 @@ async function kbGonder(tur, ll, y, t, ek) {
   const eski = store.get('it_kbSon');
   if (y) store.set('it_kbSon', { hc: kimBilgi().c, ad: y.ad, la: y.la, lo: y.lo, il: !!y.il, t: Date.now() });
   kbKisiTut(k.c);
-  let ok = false;
+  // iletiler sırayla girer: önceki paylaşımın "bitti"si ile hemen ardından gelen "başladı" yer değiştirmesin
+  let ok = false,
+    bitti;
+  const onceki = KNB.sira;
+  KNB.sira = new Promise(r => (bitti = r));
   try {
+    await onceki;
     ok = await msjKuyruga({ tur: 'metin', txt: konumMetni(tur, ll, y, t, ek), kime: k.c });
   } catch (_) {}
+  bitti();
   if (ok) kuyrukGitti(ok, 8000).then(g => toast((g ? '📍 Konumunuz bildirildi: ' : '📍 Bağlantı gelince bildirilecek: ') + k.ad));
   else {
     KNB.hataT = Date.now();
@@ -228,7 +247,8 @@ async function kbGonder(tur, ll, y, t, ek) {
   }
   return !!ok;
 }
-// Paylaşımın kaydı (it_kbPay): {tur, t: son görülen an, hc, ll, ft: son yer ve saati, kon: haberi verilen konaklama}; başka hesabınsa null
+// Paylaşımın kaydı (it_kbPay): {tur, t: son görülen an, hc, ll, ft: son yer ve saati, kon: haberi verilen konaklama, son: 1 = bitti, "bitti"
+// iletisi daha sıraya girmedi}; başka hesabınsa null
 function kbPay() {
   const p = store.get('it_kbPay');
   return p && typeof p === 'object' && (!p.hc || p.hc === (kimBilgi() || {}).c) ? p : null;
@@ -237,18 +257,26 @@ function kbPayYaz(tur) {
   KNB.yazT = Date.now();
   store.set('it_kbPay', { tur, t: Date.now(), hc: kimBilgi().c, ll: KNB.sonLL, ft: KNB.sonT, kon: KNB.kon });
 }
-// "Bitti" iletisi: paylaşımın son yeri ve onun saati (bir günden eskiyse gitmez). Söz KNB.p'dedir: çıkışta beklenir (180 paylasimBitir)
+// "Bitti" iletisi: paylaşımın son yeri ve onun saati (bir günden eskiyse gitmez). Söz KNB.p'dedir: çıkışta beklenir (180 paylasimBitir).
+// Kayıt, ileti sıraya girince silinir: "Durdur"a basar basmaz uygulaması kapanan telefonda ileti yitmesin, açılınca gitsin
 function kbBitir(ll, t) {
-  store.del('it_kbPay');
+  const p = kbPay(),
+    k = kbKime();
   Object.assign(KNB, { tur: null, bekleyen: '', yazT: 0, kon: 0 });
-  const k = kbKime();
-  if (k && k.c && Array.isArray(ll) && Date.now() - (+t || 0) < 24 * 3600e3) KNB.p = kbGonder('bitti', ll, undefined, +t);
+  if (!k || !k.c || !Array.isArray(ll) || Date.now() - (+t || 0) > 24 * 3600e3) return store.del('it_kbPay');
+  if (p) store.set('it_kbPay', Object.assign(p, { son: 1, ll, ft: +t }));
+  KNB.bitiyor = true;
+  KNB.p = kbGonder('bitti', ll, undefined, +t).then(ok => {
+    KNB.bitiyor = false;
+    if (ok && (store.get('it_kbPay') || {}).son) store.del('it_kbPay');
+    return ok;
+  });
 }
 /* Paylaşım başladı (bu oturumda). Yenilenen sayfada süren paylaşım yeni sayılmaz: intikalde başlangıç damgası kayıttan eskidir (390: "Yola
    çık" damgayı yeniler, açılışta sürdürme eskisini korur), öbürlerinde kayıt 12 saatten yenidir. Kişi seçilmediyse bir kez sorulur */
 function kbBasladi(tur) {
   const p = kbPay();
-  if (p && (tur === 'intikal' ? (+CS.basT || 0) <= (+p.t || 0) : Date.now() - (+p.t || 0) < 12 * 3600e3)) {
+  if (p && !p.son && (tur === 'intikal' ? (+CS.basT || 0) <= (+p.t || 0) : Date.now() - (+p.t || 0) < 12 * 3600e3)) {
     KNB.kon = +p.kon || 0;
     if (!KNB.sonLL && Array.isArray(p.ll)) {
       KNB.sonLL = p.ll;
@@ -256,7 +284,7 @@ function kbBasladi(tur) {
     }
     return;
   }
-  if (p) kbBitir(p.ll, p.ft);
+  if (p && !KNB.bitiyor) kbBitir(p.ll, p.ft);
   KNB.bekleyen = 'basladi';
   if (!kbKime()) kbSor();
 }
@@ -324,8 +352,14 @@ function kbBak(gizli) {
         Object.assign(KNB, { tur: null, bekleyen: '', yazT: 0, kon: 0 });
         store.del('it_kbPay');
       } else kbBitir(KNB.sonLL, KNB.sonT);
-    } else if (performance.now() > 30000 && hesapVar() && store.get('it_kbPay')) {
-      // uygulama kapalıyken bitmiş paylaşım (açılışta sürdürülmedi)
+    } else if (
+      performance.now() > 30000 &&
+      hesapVar() &&
+      store.get('it_kbPay') &&
+      !KNB.bitiyor &&
+      Date.now() - (KNB.hataT || 0) > KNB_ARALIK
+    ) {
+      // uygulama kapalıyken bitmiş (açılışta sürdürülmedi) ya da iletisi sıraya girememiş paylaşım
       const p = kbPay();
       if (p) kbBitir(p.ll, p.ft);
       else store.del('it_kbPay');

@@ -237,6 +237,17 @@ async function msjKuyruga(x) {
   kuyrukIsle();
   return o.id;
 }
+/* Uygulamanın kendi haberi (rota dışı, sürüş süresi, izinsiz hareket, durdurma uyarısı): bekleyen mesajlara girer, çekim yoksa bağlantı gelince
+   yazıldığı saatle gider. msjGonder'le gidiyordu; o an çekim yoksa haber kimseye ulaşmadan kayboluyordu (v259). Hesap ya da kurulum yoksa
+   sessizce false */
+async function haberGonder(txt, kime) {
+  if (!kimBilgi().hesap || !(await pushKimlik())) return false;
+  try {
+    return await msjKuyruga({ txt, kime: kime || '' });
+  } catch (_) {
+    return msjGonder(txt, kime || '', undefined, true); // telefonun deposu açılamadı
+  }
+}
 // Kuyruğa giren ileti gerçekten gitti mi: gidince true; ms içinde gitmediyse, bağlantı yoksa ya da geri çevrildiyse false ("gönderildi"
 // yalnız gidince denir, v259)
 async function kuyrukGitti(id, ms) {

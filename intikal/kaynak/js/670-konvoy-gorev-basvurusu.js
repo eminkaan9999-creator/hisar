@@ -112,7 +112,10 @@ function gtNotUret() {
     p = h.profil || {},
     birlik = N().y || [p.tk && p.tk !== 'Bölük Karargâhı' ? p.tk : '', p.bl].filter(Boolean).join(' / ');
   const d = new Date(),
-    tarih = d.toLocaleDateString('tr-TR');
+    s = /^(\d{1,2})[.:](\d{2})$/.exec(ck);
+  // çıkış saati 2 saatten çok geçmişse yarınındır: akşam, sabah 06.00 için yapılan başvuru 16 saat öncesinin tarihini yazıyordu (v259)
+  if (s && d - new Date(d).setHours(+s[1], +s[2], 0, 0) > 2 * 3600e3) d.setDate(d.getDate() + 1);
+  const tarih = d.toLocaleDateString('tr-TR');
   const ic = (/\(([^)]+)\)/.exec(tur) || [])[1];
   const amac = (ic || tur).replace(/\s*\(.*\)/, '');
   const baslik = tur
@@ -159,10 +162,20 @@ function personelAdlari() {
   if (h && h.ad) S.add(h.ad);
   return [...S].sort((a, b) => a.localeCompare(b, 'tr'));
 }
-// Geçerli hareket izni (onaylı ve 36 saatten yeni) varsa onu verir
+/* Geçerli hareket izni varsa onu verir: onaylı, 36 saatten yeni (aradaki konaklama sayılmaz, 252) ve konvoydaki aracın kendi izni (başka plakaya
+   verilen izin bu aracın değildir). Yarınki görev için başka araçla başvurulunca bugünkü aracın izni it_gorevOnceki'de durur (v259) */
 function gorevIzin() {
-  const g = store.get('it_gorev');
-  return g && g.durum === 'onayli' && Date.now() - g.t < 36 * 3600e3 ? g : null;
+  const pl = AR.w != null ? nbPk((store.get('it_arac') || {}).plaka) : '',
+    an = Date.now();
+  return (
+    [store.get('it_gorev'), store.get('it_gorevOnceki')].find(
+      g => g && g.durum === 'onayli' && an - g.t - konakPayi(g.t, an) < 36 * 3600e3 && (!pl || !nbPk(g.plaka) || nbPk(g.plaka) === pl)
+    ) || null
+  );
+}
+// Hızlı konvoyda (420 hz) hareket izni beklenmez; kışladan bağımsız görevdeki araç bunun dışındadır
+function izinGerekmez() {
+  return !!(CFG && CFG.n && CFG.n.hz) && (store.get('it_arac') || {}).tur !== 'bagimsiz';
 }
 // Başvuru penceresini açar; yarım kalan başvuru (bellekte ya da telefonda) ya da düzeltme istenen başvuru geri yüklenir
 async function gorevAc() {
@@ -826,11 +839,22 @@ async function gorevGonder() {
     gorevDurum('Gönderiliyor…');
     if (!(await satirYaz('k' + id, k))) throw new Error('Başvuru kaydedilemedi. Bağlantıyı denetleyip yeniden gönderin.');
     FK.set(id, { t: Date.now(), k });
-    const ar = store.get('it_arac') || {};
-    store.set(
-      'it_arac',
-      Object.assign(ar, { plaka: g.plaka, tip: g.tip, kom: g.ak, tel: g.tel, tur: g.tur, gTurAd: g.gTurAd, varis: g.varis })
-    );
+    // konvoydaki aracın bilgisi değişmez: yarınki görev için başka araçla başvuran sürücü bugünkü konvoyda o araca dönüşüyordu (v259)
+    if (AR.w == null)
+      store.set(
+        'it_arac',
+        Object.assign(store.get('it_arac') || {}, {
+          plaka: g.plaka,
+          tip: g.tip,
+          kom: g.ak,
+          tel: g.tel,
+          tur: g.tur,
+          gTurAd: g.gTurAd,
+          varis: g.varis
+        })
+      );
+    const onceki = store.get('it_gorev');
+    if (onceki && onceki.durum === 'onayli' && nbPk(onceki.plaka) !== nbPk(g.plaka)) store.set('it_gorevOnceki', onceki);
     store.set('it_gorev', { id, durum: 'bekliyor', t: Date.now(), plaka: g.plaka });
     const gitti = await msjGonderEk(
       '🚛 GÖREVE ÇIKIŞ BAŞVURUSU – ' + g.plaka + ' (' + g.tip + ') · ' + g.varis + ' · çıkış ' + g.cikis + ' · hareket izni bekliyor',
@@ -876,11 +900,13 @@ function gorevSonuc(g) {
       'Linki paylaş</button>'
   });
 }
-// Bekleyen başvurunun durumunu sunucudan yoklar; karar gelince telefonu ve araç kartını günceller
+// Karar beklenen başvuru: bekleyen, bir de düzeltmesi istenen (komutan aynı başvuruyu sonradan onaylayabilir; 36 saat)
+const gorevBekler = g => !!g && (g.durum === 'bekliyor' || (g.durum === 'duzeltme' && Date.now() - g.t < 36 * 3600e3));
+/* Başvurunun durumunu sunucudan yoklar; karar gelince telefonu ve araç kartını günceller. v258'de düzeltme istenen başvuru bir daha
+   sorulmuyordu: sonradan verilen izin araca ulaşmıyor, komutana "izinsiz hareket" gidiyordu */
 async function gorevDurumYokla() {
   const g = store.get('it_gorev');
-  if (!g || (g.durum === 'onayli' && Date.now() - g.t > 36 * 3600e3)) return;
-  if (g.durum !== 'bekliyor') return;
+  if (!gorevBekler(g)) return;
   const k = await kfAl(g.id, true);
   if (!k || k.durum === g.durum) return;
   g.durum = k.durum;
@@ -894,19 +920,19 @@ async function gorevDurumYokla() {
     try {
       titret([200, 100, 200]);
     } catch (_) {}
-  } else {
+  } else if (k.durum === 'duzeltme') {
     toast('Başvuruda düzeltme istendi' + (g.not ? ': ' + g.not : ''));
     soyle('Görev başvurusunda düzeltme istendi.');
   }
 }
 const IZS = { t0: 0, son: 0 };
-// Hareket izni olmadan 12 km/sa üstünde 30 sn'den uzun gidilirse sürücüyü uyarır, komutana bildirir (10 dk'da bir)
-function izinsizKontrol() {
+// Hareket izni olmadan 12 km/sa üstünde 30 sn'den uzun gidilirse sürücüyü uyarır, komutana bildirir (10 dk'da bir). İntikal bitmişse bakılmaz:
+// konvoydan ayrılmayı unutan sürücünün kendi arabası "izinsiz hareket" sayılmaz
+async function izinsizKontrol() {
   try {
     if (typeof AR === 'undefined' || AR.w == null) return;
-    if (gorevIzin()) return;
-    if (CFG && CFG.n && CFG.n.hz && (store.get('it_arac') || {}).tur !== 'bagimsiz') return; // hızlı konvoy (420): izin beklenmez
-    const sp = (AR.sp || 0) * 3.6;
+    if (gorevIzin() || izinGerekmez() || ((store.get('it_arac') || {}).tur !== 'bagimsiz' && varisVar())) return;
+    const sp = benimHareket().sp * 3.6;
     if (sp < 12) {
       IZS.t0 = 0;
       return;
@@ -914,17 +940,11 @@ function izinsizKontrol() {
     if (!IZS.t0) IZS.t0 = Date.now();
     if (Date.now() - IZS.t0 > 30000 && Date.now() - IZS.son > 10 * 60000 && hesapVar()) {
       IZS.son = Date.now();
+      await gorevDurumYokla().catch(() => {}); // izin az önce verilmiş olabilir
+      if (AR.w == null || gorevIzin()) return;
       const pl = kendiPlaka();
       soyle('Dikkat. Hareket izniniz yok. Aracı durdurun ve komutanınıza bildirin.');
-      msjGonder(
-        '🚫 İZİNSİZ HAREKET – ' +
-          pl +
-          ' · hareket izni olmadan ' +
-          Math.round(sp) +
-          ' km/s ile hareket ediyor · ' +
-          (typeof durYerYaz === 'function' ? durYerYaz() : ''),
-        ''
-      );
+      haberGonder('🚫 İZİNSİZ HAREKET – ' + pl + ' · hareket izni olmadan ' + Math.round(sp) + ' km/s ile hareket ediyor · ' + durYerYaz());
       pushHedef(
         '🚫 ' + pl + ' hareket izni olmadan hareket ediyor (' + Math.round(sp) + ' km/s)',
         { yonetici: 1 },
@@ -989,7 +1009,7 @@ function imzaVeri(cv) {
 }
 
 // Arka plan: bekleyen başvuru 30 sn'de bir (görünürken) yoklanır; izinsiz hareket 10 sn'de bir denetlenir
-agIsi(() => ((store.get('it_gorev') || {}).durum === 'bekliyor' ? 30000 : 0), gorevDurumYokla);
+agIsi(() => (gorevBekler(store.get('it_gorev')) ? 30000 : 0), gorevDurumYokla);
 setTimeout(gorevDurumYokla, 8000);
 setInterval(izinsizKontrol, 10000);
 // Menüdeki "İzinli intikal oluştur" öğesi

@@ -651,10 +651,10 @@ function aracDetayCiz() {
         : '') +
       '</div></div>' +
       '<dl class="veri"><div><dt>Hız</dt><dd>' +
-      (o.sp > 0.7 ? Math.round(o.sp * 3.6) + ' km/sa' : 'Duruyor') +
+      (o._kopuk ? '–' : o.sp > 0.7 ? Math.round(o.sp * 3.6) + ' km/sa' : 'Duruyor') +
       '</dd></div>' +
       (o._rel
-        ? '<div><dt>Size göre</dt><dd>' + esc(o._rel) + '</dd></div>'
+        ? '<div><dt>' + (benimYolum() == null ? 'Konvoya göre' : 'Size göre') + '</dt><dd>' + esc(o._rel) + '</dd></div>'
         : uz != null
           ? '<div><dt>Size uzaklık</dt><dd>' + kmYaz(uz) + '</dd></div>'
           : '') +

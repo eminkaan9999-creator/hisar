@@ -1,26 +1,28 @@
 // ===== Devralma ve elle işlemler: yedek kaynak, otomatik devralma, "geçildi / varıldı / mola bitti" düğmesi, yolda mola =====
-/* Yedek kaynak (R2-30): izlenen yayın 3 dakikadır gelmiyorsa ya da konvoy duruyor görünüyorsa, konvoya araç olarak katılmış
-   telefonların konumu görüntüyü sürdürür. Adaylar: güzergaha 3 km içinde, son 2 dakikada konum vermiş, hareket eden konvoy
-   araçları; seçilen değer adayların ortancasıdır (öncü araç ekranı öne sıçratmasın) ve son bilinen ilerlemenin en çok
-   15 km + geçen süre × 35 m/sn ilerisi kabul edilir. İzleyicide olay ve saat yazılmaz; olaylar ana yayından beklenir. */
+/* Yedek kaynak (R2-30): izlenen yayın 3 dakikadır gelmiyorsa ya da yayıncının konumu donmuşsa (GPS'i kesik, 090 anaDonuk), konvoya araç
+   olarak katılmış telefonların konumu görüntüyü sürdürür. Adaylar: güzergaha 3 km içinde, son 2 dakikada konum vermiş konvoy araçları (duranlar
+   da); seçilen, adayların ortancasıdır (öncü araç ekranı öne sıçratmasın), gidiyor ve öndeyse alınır; son bilinen ilerlemenin en çok
+   15 km + geçen süre × 35 m/sn ilerisi kabul edilir. İzleyicide olay ve saat yazılmaz; olaylar ana yayından beklenir. Hareketten önce, molada
+   ve varıştan sonra bakılmaz. v258'de ana araç kırmızı ışıkta dururken bile yalnız giden araçlara bakılıyordu: 2,5 km öndeki tek araç konvoyu
+   komutanın ekranında öne taşıyor, varışa gidince intikali "tamamlandı" yapıyordu. */
 function yedekKaynak() {
   if (watchId != null || !CS.izle || typeof AR === 'undefined' || !AR.L || !AR.L.length || !R.length) return;
-  const an = Date.now(),
-    durgun = !CS.yayinAlT || an - CS.yayinAlT > 3 * 60000 || !(CS.yayinSp > 1.5);
-  if (!durgun) return;
+  const an = Date.now();
+  if (!gecilen.has(0) || varisVar() || yolMola()) return;
+  if (CS.yayinAlT && an - CS.yayinAlT < 3 * 60000 && !CS.anaDonuk) return;
   const b = CS.taban || {},
     sinir = 15000 + 35 * Math.max(0, (an - (b.al || an)) / 1000);
   const A = [];
   AR.L.forEach(o => {
-    if (!o.ll || !o.t || an - o.t > 2 * 60000 || !(o.sp > 3) || o.tur === 'kisi' || o.tur === 'bagimsiz')
+    if (!o.ll || !o.t || an - o.t > 2 * 60000 || o.tur === 'kisi' || o.tur === 'bagimsiz')
       return; /* yaya ve bağımsız araç konvoyun yerine geçmesin */
     const r = projeSurekli(o.ll, prog);
-    if (r.off > 3000 || r.d <= prog + 200 || r.d - prog > sinir) return;
-    A.push({ d: r.d, o });
+    if (r.off < 3000) A.push({ d: r.d, o });
   });
   if (!A.length) return;
   A.sort((x, y) => x.d - y.d);
   const en = A[(A.length - 1) >> 1];
+  if (!(en.o.sp > 3) || en.d <= prog + 200 || en.d - prog > sinir) return;
   CS.yedekT = an;
   prog = en.d;
   lastFix = en.o.ll;
@@ -46,8 +48,10 @@ setInterval(() => {
 /* Otomatik devralma (R3-06): bu telefon konvoya araç olarak katılmış ve konumunu paylaşıyorsa, güzergahta 90 sn'dir 8 m/sn'den
    hızlı gidiyorsa, etkin intikalin (yayını görülmüş, hareket etmiş, varmamış) yayını 3 dakikadır gelmiyorsa ve bu telefon
    konvoyun son bilinen yerinin 1,5 km'den fazla ilerisindeyse takip bu telefona geçer. Araç olarak katılmamış izleyici
-   telefon takibi hiçbir zaman kendiliğinden almaz; konum yalnız araç paylaşımından okunur (ayrıca konum izlenmez). */
-const OD = { hizT: 0 };
+   telefon takibi hiçbir zaman kendiliğinden almaz; konum yalnız araç paylaşımından okunur (ayrıca konum izlenmez).
+   Molada (v259): mola yerinde bekleyen başka bir araç görülüyorsa bu araç yakıta ya da keşfe gitmiştir, takip geçmez; görülmüyorsa bir kez
+   sorulur. Konaklamada hiç geçmez. v258'de molada yakıta giden araç takibi alıyor, herkese "mola tamamlandı, konvoy hareket etti" gidiyordu */
+const OD = { hizT: 0, mola: 0, soru: 0 };
 // Otomatik devralma denetimi (15 sn'de bir)
 async function odKontrol() {
   try {
@@ -63,8 +67,20 @@ async function odKontrol() {
     if (!CS.yayinAlT || !gecilen.has(0) || varisVar()) return;
     // yayının yaşı sunucu saatindendir: saati ileri olan telefon süren yayını eski sanıp takibi almasın, yeni yayın da 3 dk gelmemiş olmalı
     if (an - Math.max(CS.yayinAlT, CS.yayinGelT || 0) < 3 * 60000) return;
-    const r = projeSurekli(AR.ll, prog);
-    if (r.off > 3000 || r.d < prog + 1500) return;
+    const r = projeSurekli(AR.ll, prog),
+      m = yolMola();
+    if (r.off > 3000 || r.d < prog + 1500 || OD.soru) return;
+    if (m) {
+      const bekleyen = o => o.ll && o.tur !== 'kisi' && an - o.t < 10 * 60000 && !(o.sp > 1.5) && hav(o.ll, m.ll || pointAt(prog)) < 1500;
+      if (konakUykusu() || OD.mola === m.ts || AR.L.some(bekleyen)) return;
+      OD.mola = m.ts;
+      OD.soru = 1;
+      const evet = await onay('Konvoy hareket etti mi?', 'Konvoy molada görünüyor. Hareket ettiyse takibi bu telefon sürdürür.', {
+        evet: 'Evet, hareket etti',
+        hayir: 'Hayır, molada'
+      }).finally(() => (OD.soru = 0));
+      if (!evet || watchId != null || AR.w == null || !CS.izle) return;
+    }
     OD.hizT = 0;
     if (store.get('it_izle')) {
       try {

@@ -75,6 +75,16 @@ function benimPlaka() {
     s = a.plaka ? a : watchId != null ? aracim() : aracimSecili(aracimAday());
   return (s && s.plaka) || '';
 }
+/* Bu telefonun kendi hareketi { ll, sp, t, taze }: intikali yürütüyorsa takibin, konvoyda araçsa aracın konumu; ikisi de değilse ll null.
+   Hız 30 saniyeden eski konumdan okunmaz (0): konum gelmezken son hızla "izinsiz hareket", "araç hareket hâlinde" yazılıyordu. İzleyen
+   telefonda speed ve lastFix ana konvoyundur, bu telefonun değil (v259) */
+function benimHareket() {
+  const tk = watchId != null,
+    ar = !tk && AR.w != null,
+    t = (tk ? lastFixT : ar ? AR.ft : 0) || 0,
+    taze = !!t && Date.now() - t < 30000;
+  return { ll: tk ? lastFix : ar ? AR.ll : null, sp: taze ? (tk ? speed : AR.sp) || 0 : 0, t, taze };
+}
 /* Ana konvoyun aracı { plaka, tip }: yürüten telefonda kendi aracı; izleyen ve konvoya araç olarak katılan telefonda ana satırla gelen,
    yürüten telefon eski sürümse notun ilk aracı */
 function anaArac() {

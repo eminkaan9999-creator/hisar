@@ -78,12 +78,6 @@ async function odKontrol() {
   } catch (_) {}
 }
 setInterval(odKontrol, 15000);
-document.addEventListener('click', e => {
-  if (e.target.closest && e.target.closest('#bYolaTasi')) {
-    e.preventDefault();
-    yolaTasi();
-  }
-});
 // Nokta düğmesinin içi: üst satır (yanında tahmini saat; dar ekranda saat değil yazı kısalır), nokta adı ve eylem.
 // Nokta adı <strong> içindedir (güzergâh sınaması "#bNokta strong" okur)
 function noktaIc(ust, ad_, ikon, eylem, saat) {
@@ -100,20 +94,15 @@ function noktaIc(ust, ad_, ikon, eylem, saat) {
     '</span>'
   );
 }
-// Paneldeki "geçildi / varıldı / mola bitti" düğmesini, "mola ver" düğmesini ve "noktayı yola taşı" düğmesini günceller
+// Paneldeki "geçildi / varıldı / mola bitti" ve "mola ver" düğmelerini günceller
 function noktaDugme() {
-  const yb = $('bYolaTasi'),
-    b = $('bNokta'),
+  const b = $('bNokta'),
     mv = $('bMolaVer'),
     ym = yolMola();
   let h = null;
   try {
     h = noktaHedef();
   } catch (_) {}
-  if (yb) {
-    gizle(yb, !(watchId != null && offRoute && h && h.k !== last() && !ym));
-    if (h) yaz(yb.querySelector('span'), kod(h.k) + ' ' + ad(h.k) + ' noktasını bulunduğumuz yola taşı');
-  }
   if (watchId == null) {
     gizle(b, true);
     gizle(mv, true);

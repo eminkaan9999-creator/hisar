@@ -8,6 +8,8 @@ const GZ_EK = typeof DENEME !== 'undefined' && DENEME ? 'dng' : 'g';
 const GZ = {
   gorulen: 0,
   bekle: +store.get('it_gzBekle') || 0,
+  oto: +store.get('it_gzOto') || 0,
+  benim: [], // bu telefonda üretilen sürümler
   bekleyen: 0,
   uyarilan: 0,
   bozukUyari: 0,
@@ -19,13 +21,26 @@ const GZ = {
 
 // Yerel değişikliğin sürümü: telefon saati, şimdiki sürüm ve görülen en büyük sürümden büyük
 function gzSurum() {
-  return Math.max(Date.now(), (+(CFG && CFG.pv) || 0) + 1, GZ.gorulen + 1);
+  const v = Math.max(Date.now(), (+(CFG && CFG.pv) || 0) + 1, GZ.gorulen + 1);
+  GZ.benim = GZ.benim.slice(-20).concat(v);
+  return v;
 }
 // Gönderilemeyen yerel değişiklik işaretini yazar (0: yok)
 function gzBekleYaz(pv) {
   GZ.bekle = pv || 0;
   if (GZ.bekle) store.set('it_gzBekle', GZ.bekle);
-  else store.del('it_gzBekle');
+  else {
+    store.del('it_gzBekle');
+    gzOtoYaz(0);
+  }
+}
+/* Gönderilemeyen değişiklik kendiliğinden yapıldıysa (araç başka yoldan gidiyor, 393) dayandığı sürüm; elle yapıldıysa 0. Bu arada başka
+   telefonda güzergah değiştirilmişse (sunucudaki kayıt dayandığı sürümden yeni) o geçerlidir: komutanın değişikliği ezilmez */
+function gzOtoYaz(pv) {
+  if (GZ.oto === (pv || 0)) return;
+  GZ.oto = pv || 0;
+  if (GZ.oto) store.set('it_gzOto', GZ.oto);
+  else store.del('it_gzOto');
 }
 // Bu telefondaki güncel güzergah henüz sunucuya yazılamadı mı
 function gzBekliyor() {
@@ -145,16 +160,19 @@ function nAl(n) {
   } catch (_) {}
   if (!NB.kirli) store.del('it_nbKirli');
 }
+// Noktanın yerleri: bulunduğu yer ve gidilen yola alınmışsa (393) plandaki yeri
+const gzYerler = p => [[+p[4], +p[5]], syAsil(p).ll];
 // Gelen noktaları eski noktalarla eşler (aynı ad önce, sonra en yakın; 300 m içinde, her eski nokta en çok bir kez):
-// eşleşen nokta eski sırasını _id olarak taşır, geçiş kayıtları ona göre taşınır
-function gzEsle(pts) {
+// eşleşen nokta eski sırasını _id olarak taşır, geçiş kayıtları ona göre taşınır. E: eski noktaların yerleri (gzYerler)
+function gzEsle(pts, E) {
   const A = [];
-  pts.forEach((p, i) =>
+  pts.forEach((p, i) => {
+    const Y = gzYerler(p);
     PTS.forEach((x, j) => {
-      const d = hav([+x[4], +x[5]], [+p[4], +p[5]]);
+      const d = Math.min(...E[j].map(a => Math.min(...Y.map(b => hav(a, b)))));
       if (d < 300) A.push({ i, j, s: (String(x[2]) === String(p[2]) ? 0 : 1e6) + d });
-    })
-  );
+    });
+  });
   A.sort((a, b) => a.s - b.s);
   const P = pts.map(p => p.slice()),
     kullanilan = new Set();
@@ -169,7 +187,10 @@ function gzEsle(pts) {
 async function gzUygula(o) {
   const nVar = !!o.n,
     benNv = (CFG.n && CFG.n.nv) || 0;
-  if (CFG.pv && o.pv <= CFG.pv) {
+  const E = PTS.map(gzYerler),
+    // bu telefonun gönderilemeyen kendiliğinden değişikliğinden sonra başka telefonda güzergah değiştirilmiş
+    ustun = gzBekliyor() && !!GZ.oto && o.pv > GZ.oto && !GZ.benim.includes(o.pv);
+  if (CFG.pv && o.pv <= CFG.pv && !ustun) {
     if (o.pv === CFG.pv) {
       if (gzBekliyor()) gzBekleYaz(0);
       /* güzergah aynı: notun doldurulan bilgileri başka telefonda yazılmış olabilir */
@@ -208,8 +229,9 @@ async function gzUygula(o) {
   }
   GZ.bekleyen = 0;
   if (gzBekliyor()) {
+    const oto = GZ.oto;
     gzBekleYaz(0);
-    toast('Güzergah başka telefonda değiştirildi; bu telefonda gönderilemeyen değişiklik uygulanmadı');
+    if (!oto) toast('Güzergah başka telefonda değiştirildi; bu telefonda gönderilemeyen değişiklik uygulanmadı');
   }
   const yeni = watchId == null && (yeniIid || uclar);
   const adAyni = (p, i) => [0, 1, 2, 3, 6].every(j => String(p[j] == null ? '' : p[j]) === String(PTS[i][j] == null ? '' : PTS[i][j])),
@@ -218,7 +240,9 @@ async function gzUygula(o) {
       yeni || o.pts.length !== PTS.length
         ? null
         : o.pts.map((p, i) => i).filter(i => !adAyni(o.pts[i], i) || hav([+o.pts[i][4], +o.pts[i][5]], [+PTS[i][4], +PTS[i][5]]) >= 30),
-    sessiz = !!fark && fark.length === 1 && [0, PTS.length - 1].includes(fark[0]) && adAyni(o.pts[fark[0]], fark[0]);
+    sessiz = !!fark && fark.length === 1 && [0, PTS.length - 1].includes(fark[0]) && adAyni(o.pts[fark[0]], fark[0]),
+    // araç başka yoldan gidiyor, güzergah onun yoluna alınmış (393): noktalar kilometrelerce oynar, sıraları ve sayıları aynıdır
+    yolda = !!fark && syUyarlandi(o, fark);
   if (fark && !fark.length) {
     /* noktalar aynı, yalnız sürüm ilerlemiş: haritayı baştan çizmeye gerek yok */
     if (nVar && (o.n.nv || 0) >= benNv && !nbYaziyor()) nAl(o.n);
@@ -247,7 +271,9 @@ async function gzUygula(o) {
     sbNdenAl();
   } catch (_) {}
   store.set('it_cfg', CFG);
-  await dzKaydet(yeni ? o.pts.map(p => p.slice()) : gzEsle(o.pts), { uzak: o.pv, sabit: sessiz, yeni });
+  const P = yeni || yolda ? o.pts.map(p => p.slice()) : gzEsle(o.pts, E);
+  if (yolda) P.forEach((p, i) => (p._id = i));
+  await dzKaydet(P, { uzak: o.pv, sabit: sessiz || yolda, yeni });
   nbGoc();
   store.set('it_cfg', CFG);
   if (yeni)
@@ -260,7 +286,8 @@ async function gzUygula(o) {
     CS.cikisBak = 1;
     CS.cikisDog = 0;
   }
-  if (!sessiz) toast(yeni ? 'Yeni intikal güzergahı yüklendi' : 'Güzergah başka telefonda değiştirildi; yeni hâli yüklendi');
+  if (yolda) syBildir('Araç başka yoldan gidiyor; güzergah o yola göre güncellendi');
+  else if (!sessiz) toast(yeni ? 'Yeni intikal güzergahı yüklendi' : 'Güzergah başka telefonda değiştirildi; yeni hâli yüklendi');
   return 1;
 }
 // Sunucudaki satırı okur ve uygular. 1: sunucuya ulaşıldı · 0: ulaşılamadı

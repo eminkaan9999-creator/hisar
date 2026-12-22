@@ -93,25 +93,25 @@ function msjHataMetni(r) {
 
 // ---- doğrudan gönderim (başka alanların kullandığı) ----
 // Metin mesajı gönderir; kime: '' konvoy, '<kod>' kişiye özel. Gönderildiyse true. id: yeniden denenen iletinin kimliği (yanıtı
-// yolda kaybolmuş ileti ikinci kez yazılmaz)
-async function msjGonder(txt, kime, id) {
+// yolda kaybolmuş ileti ikinci kez yazılmaz) · sessiz: uygulamanın kendi haberi, ekrana yazı çıkmaz (gitmezse çağıran yeniden dener)
+async function msjGonder(txt, kime, id, sessiz) {
   txt = String(txt || '')
     .trim()
     .slice(0, 2000);
   if (!txt) return false;
   const kim = kimSor();
   if (!kim) {
-    toast('Mesaj göndermek için hesabınızla giriş yapın');
+    if (!sessiz) toast('Mesaj göndermek için hesabınızla giriş yapın');
     return false;
   }
   const kc = kime !== undefined && kime !== null ? kime : ($('msjKime') && $('msjKime').value) || '';
   const r = await msjYolla({ id: id || yeniId(), t: Date.now(), txt, kime: kc, kim });
   if (!r.ok) {
-    toast(r.hata === 'alici' && !r.hedef ? 'Alıcı bulunamadı; listeyi yenileyip tekrar deneyin' : msjHataMetni(r));
+    if (!sessiz) toast(r.hata === 'alici' && !r.hedef ? 'Alıcı bulunamadı; listeyi yenileyip tekrar deneyin' : msjHataMetni(r));
     return false;
   }
   msjEkle(r.o);
-  toast(r.hedef ? 'Özel mesaj gönderildi: ' + (adDuzelt(r.hedef.ad) || 'alıcı') : 'Mesaj gönderildi');
+  if (!sessiz) toast(r.hedef ? 'Özel mesaj gönderildi: ' + (adDuzelt(r.hedef.ad) || 'alıcı') : 'Mesaj gönderildi');
   msjBildir(r.o, r.hedef);
   if (CS.izle) izleyenBildir();
   return true;

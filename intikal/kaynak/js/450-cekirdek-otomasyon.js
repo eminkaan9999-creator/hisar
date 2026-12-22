@@ -36,22 +36,23 @@ function gecGuvenli(k) {
 const AM = { l: null, t: 0, hz: 0, cikT: 0, sonT: 0 };
 // Her konumda otomatik mola başlangıç/bitiş denetimi
 function akilliMola(ll, p) {
-  if (ILK || !R.length || !gecilen.has(0) || varisVar()) return;
+  const ym = yolMola();
+  // molada kapanıp açılan uygulama: ilk eşleşme (ILK) mola bitince yapılır; önce onu bekleseydi mola hiç bitmez, ilerleme donardı (v254)
+  if ((ILK && !ym) || !R.length || !gecilen.has(0) || varisVar()) return;
   const now = p.timestamp || Date.now(),
     acc = p.coords.accuracy || 50,
     sp = speed == null ? 0 : speed,
-    ym = yolMola(),
     tot = CUM[CUM.length - 1];
   if (ym) {
     const ref = ym.ll || AM.l;
-    if (!ref) return;
+    if (!ref || syIzBekle()) return;
     const uz = hav(ref, ll);
-    /* bitiş saati: mola yerinden 150 m'den fazla uzaklaşılan ilk konumun zamanı (R2-26). Uzun aradan sonraki ilk konumda
-       (uygulama arka plandaydı) kalkış anı, aradaki yol ÷ hızla geriye doğru tahmin edilir */
+    /* bitiş saati: mola yerinden 150 m'den fazla uzaklaşılan an (R2-26). Uzun aradan sonraki ilk konumda (telefon kilitliydi, uygulama
+       kapalıydı) izden okunur (393); iz yoksa aradaki yol ÷ hızla geriye doğru tahmin edilir */
     if (uz > Math.max(150, acc)) {
       if (!AM.cikT) {
-        const ara = AM.sonT ? now - AM.sonT : 0;
-        AM.cikT = ara > 60000 ? Math.max(AM.sonT, now - ((uz - 150) / Math.max(8, sp)) * 1000) : now;
+        const son = AM.sonT || ym.ts;
+        AM.cikT = now - son > 60000 ? syKalkti(ref, son) || Math.max(son, now - ((uz - 150) / Math.max(8, sp)) * 1000) : now;
       }
     } else AM.cikT = 0;
     AM.sonT = now;

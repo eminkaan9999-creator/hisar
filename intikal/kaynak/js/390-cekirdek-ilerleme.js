@@ -4,13 +4,18 @@ function varisVar() {
   const k = last();
   return k > 0 && (gecilen.has(k) || EV.some(e => e.k === k && e.t === 'var'));
 }
-// Aracın verilen güzergah metresini geçtiği anı son 30 dakikanın konum örneklerinden bulur; bulamazsa null (R2-12)
+// İki konum örneği arasında (sure: ms, yol: m) saat kesin okunur mu: ara 3 dakikadan uzunsa (telefon kilitliydi) ya da araç o sürede o
+// yolu gidemezse (ilerleme bir anda atladı) aradaki saat tahmindir
+const arasiKesin = (sure, yol) => sure <= 180000 && yol <= 500 + sure * 0.06;
+/* Aracın verilen güzergah metresini geçtiği anı son 30 dakikanın konum örneklerinden bulur; bulamazsa ya da aradaki saat tahmin olacaksa
+   null (R2-12) */
 function hizaZamani(hedefP) {
   const Z = CS.hizIz || [];
   for (let i = Z.length - 1; i > 0; i--)
     if (Z[i - 1].p <= hedefP && Z[i].p >= hedefP) {
       const a = Z[i - 1],
         b = Z[i];
+      if (!arasiKesin(b.t - a.t, b.p - a.p)) return null;
       return Math.round(a.t + (b.t - a.t) * ((hedefP - a.p) / Math.max(1, b.p - a.p)));
     }
   return null;
@@ -33,6 +38,7 @@ function varisKosulu() {
 }
 // İlerlemeye göre geçiş ve varış olaylarını yazar
 function updateFromProg() {
+  if (watchId != null && syIzBekle()) return saveProg(); // telefon kilitliydi: saatler okunmakta olan izden yazılacak (393)
   const Y = yakinM();
   for (let k = 0; k < last(); k++) {
     if (gecilen.has(k)) continue;
@@ -46,21 +52,25 @@ function updateFromProg() {
   }
   const k = last();
   if (!varisVar() && varisKosulu() && gecGuvenli(k)) {
+    const v = watchId == null ? { ts: Date.now(), yk: 0 } : syVaris();
     // bitiş noktasıyla aynı yerdeki (ör. aynı tesis) ara noktalar hiç "geçilemez": varışta onları da geçildi say
     for (let j = 1; j < k; j++)
       if (!gecilen.has(j) && WPD[j] >= prog - Y) {
         gecilen.add(j);
-        logEv(j, 'gec', lastFixT || Date.now());
+        const g = (watchId != null && sySaat(j)) || v;
+        logEv(j, 'gec', Math.min(g.ts, v.ts), g.yk);
       }
-    logEv(k, 'var', watchId == null ? Date.now() : CS.durT && CUM[CUM.length - 1] - prog >= 300 ? CS.durT : lastFixT || Date.now());
+    logEv(k, 'var', v.ts, v.yk);
     if (watchId != null) CS.varisT = Date.now();
   }
   saveProg();
 }
-// Geride kalan noktanın geçiş saati: konum örneklerinden hizadan geçiş anı; bulunamazsa doğrusal tahmin (yk: tahmini saat)
+// Geride kalan noktanın geçiş saati: izden (393) ya da konum örneklerinden hizadan geçiş anı; bulunamazsa doğrusal tahmin (yk: tahmini saat)
 function noktaGecisSaati(k, simdiT) {
+  const g = sySaat(k);
+  if (g && !g.yk) return g;
   const ts = hizaZamani(k === 0 ? Math.min(150, yakinM() / 2) : WPD[k]);
-  return ts ? { ts, yk: 0 } : gecisZamani(k, prog, simdiT);
+  return ts ? { ts, yk: 0 } : g || gecisZamani(k, prog, simdiT);
 }
 const RC = { cizgi: '', ikon: [] };
 
@@ -324,13 +334,15 @@ function gecisZamani(k, simdiP, simdiT) {
   else
     g = {
       ts: Math.round(o.t + (simdiT - o.t) * Math.min(1, Math.max(0, (hedef - o.p) / (simdiP - o.p)))),
-      yk: simdiT - o.t > 180000 ? 1 : 0
+      yk: arasiKesin(simdiT - o.t, simdiP - o.p) ? 0 : 1
     };
   return g.ts > tavan ? { ts: tavan, yk: 1 } : g;
 }
-/* Takip başlarken/yeniden eşleşirken (ILK) konumu güzergaha oturtur: geride kalan noktalar tahmini saatle geçilmiş sayılır.
+/* Takip başlarken/yeniden eşleşirken (ILK) konumu güzergaha oturtur: geride kalan noktalar geçilmiş sayılır; saatleri izden okunur (393),
+   iz yetmiyorsa tahmini yazılır.
    Bir noktayı geçirecek ilk eşleşme ikinci bir konumla doğrulanır (tek hatalı konum toplu geçiş yazdırmasın). */
 function ilkEslesme(r) {
+  if (syIzBekle()) return false; // arka plan izi okunuyor (393)
   const Y = yakinM(),
     yeniP = Math.max(prog, r.d);
   const gecer = WPD.some((d, k) => k < last() && !gecilen.has(k) && yeniP > d + Y);
@@ -340,13 +352,14 @@ function ilkEslesme(r) {
   }
   CS.ilkAday = 0;
   ILK = false;
-  let n = 0;
+  let n = 0,
+    tahmini = 0;
   for (let k = 0; k < last(); k++) {
     if (!gecilen.has(k) && yeniP > WPD[k] + Y) {
       gecilen.add(k);
-      const g = gecisZamani(k, yeniP, lastFixT || Date.now());
+      const g = sySaat(k) || gecisZamani(k, yeniP, lastFixT || Date.now());
       const e = { k, t: 'gec', ts: g.ts };
-      if (g.yk) e.yk = 1;
+      if (g.yk) e.yk = tahmini = 1;
       EV.push(e);
       if (k > 0 && itEkle(e)) n++;
     }
@@ -359,7 +372,7 @@ function ilkEslesme(r) {
     bildirimGonder('İntikal takibi başladı.' + (lp != null ? ' Son geçilen nokta: ' + kod(lp) + '.' : ''), 3);
   }
   CS.sessizIlk = 0;
-  if (n) toast('Konumuna göre ' + n + ' nokta geçilmiş sayıldı; saatleri tahmini yazıldı');
+  if (n) toast(n + ' nokta geçilmiş yazıldı; saatleri ' + (tahmini ? 'tahmini' : 'yol kaydından'));
   return true;
 }
 // Yeni konum: süzgeç, hız, güzergaha izdüşüm, ilerleme, olaylar, çizim ve yayın
@@ -405,6 +418,7 @@ function onFix(p) {
       CS.refFix = { ll: ll.slice(), t: lastFixT };
     }
   }
+  syBosluk(lastFixT); // uzun süre konum gelmediyse arka plan izi okunur (393)
   CS.oncekiFix = { ll: ll.slice(), t: lastFixT };
   if (!CS.sonFixKayit || Date.now() - CS.sonFixKayit > 4000) {
     CS.sonFixKayit = Date.now();
@@ -461,6 +475,7 @@ function onFix(p) {
   if (KC.d == null) setTimeout(kalanCanliGetir, 500);
   CS.canliFix = { acc: p.coords.accuracy || 999, hd: p.coords.heading, sp: p.coords.speed, off: r.off };
   try {
+    syKalkis(); // çıkıştan ayrıldı mı (393)
     if (!molada) izdenGecisSurekli();
     akilliMola(ll, p);
     updateFromProg();
@@ -471,6 +486,7 @@ function onFix(p) {
     CS.onceki = { p: prog, t: lastFixT || Date.now() };
     store.set('it_son_' + yon, { p: CS.onceki.p, t: CS.onceki.t, iid: intikalKimlik() });
   }
+  syBak(); // planlanandan başka yolda mı (393)
   isrUyar(ll, speed, true); // önündeki radar ve yolda bildirilenler (110)
   render(false);
   yayinla(false);
@@ -480,7 +496,7 @@ function onFix(p) {
    puanıyla karar verilir; duran araçta, yönü bilinmeyen konumda ve hareket yazılmadan karar yok (R2-01). Elle geri
    alınan nokta 10 dk boyunca kendiliğinden yeniden geçilmez (R2-02). */
 function izdenGecisSurekli() {
-  if (watchId == null || !lastFix || yolMola() || !R.length || !gecilen.has(0)) return;
+  if (watchId == null || !lastFix || yolMola() || !R.length || !gecilen.has(0) || syIzBekle()) return;
   const F = CS.canliFix;
   if (!F || !((speed || 0) > 3)) return;
   let hd = F.hd;
@@ -507,8 +523,9 @@ function izdenGecisSurekli() {
       for (let x = 1; x <= k; x++)
         if (!gecilen.has(x)) {
           gecilen.add(x);
-          const ts = hizaZamani(WPD[x]);
-          logEv(x, 'gec', ts || lastFixT || Date.now(), ts ? 0 : 1);
+          const g = sySaat(x),
+            ts = g && !g.yk ? g.ts : hizaZamani(WPD[x]);
+          logEv(x, 'gec', ts || (g && g.ts) || lastFixT || Date.now(), ts ? 0 : 1);
         }
       prog = Math.max(prog, r.d);
       saveProg();
@@ -527,7 +544,13 @@ function rotaAcisi(a, b) {
 function takipBitisDenetle() {
   if (!CS.varisT || watchId == null) return;
   const ge = Date.now() - CS.varisT;
-  if (ge > 10 * 60000 || (speed != null && speed < 1 && ge > 120000)) takipBitir();
+  if (!(ge > 10 * 60000 || (speed != null && speed < 1 && ge > 120000))) return;
+  // tahmini yazılmış saat varsa kapanmadan önce arka plan izine son bir kez bakılır (393 sySaatler)
+  if (CS.varisIz !== CS.varisT && EV.some(e => e.yk)) {
+    CS.varisIz = CS.varisT;
+    syIzOku();
+  }
+  if (!SY.izIs || ge > 12 * 60000) takipBitir();
 }
 // Varıştan sonra takibi kapatır ve intikali arşive alır
 function takipBitir() {
@@ -722,6 +745,7 @@ async function startStop(sec) {
   if (CS.es || CS.izle) izlemeDurdur();
   store.set('it_takip', 1);
   ILK = true;
+  Object.assign(SY, { t: 0, sonra: 0, hata: 0, yan: 0, uz: 0 });
   CS.sessizIlk = 0;
   CS.ilkAday = 0;
   CS.onceki = null;

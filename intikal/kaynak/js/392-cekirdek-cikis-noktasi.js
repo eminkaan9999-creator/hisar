@@ -3,7 +3,7 @@
    merkezi) güzergahın ilk noktası bulunulan yere taşınır ve bütün telefonlara gider:
    - "Yola çık"ta kendiliğinden (390 startStop → cikisHazirla): plandaki çıkışa 5 km'den yakında sorulmaz, daha uzakta bir kez
      sorulur; bulunulan yer varış noktasıysa dönüş yönü açılır. Araç güzergahta gidiyorsa ya da bu telefon plandaki çıkıştan
-     ayrılalı yol almışsa (geç basılan "Yola çık") plandaki çıkış kalır, geçilen noktaların saati yazılır (390 ilkEslesme).
+     ayrılalı yol almışsa (geç basılan "Yola çık") plandaki çıkış kalır, geçilen noktaların saati yazılır (390 ilkEslesme, 393).
    - Bilgi notunda (yola çıkmadan): fark varsa notun üstünde "YÇN burası olsun" çıkar.
    - "Güzergahı düzenle"de "YÇN bulunduğum yer olsun", yeni planda "Bulunduğum yerden başla".
    - Yola çıkmadan önce kendiliğinden (cikisOto, v249): YÇN bu telefonun yeriyse telefonla birlikte gelir.
@@ -29,15 +29,8 @@ function cikisAnlik(yas) {
     return null;
   }
 }
-// Bu telefon plandaki çıkıştan ayrılıp yol almış mı (yol kaydı 285: dönem orada başlamış, 3 km'den çok gidilmiş)
-function cikistanAyrildi() {
-  try {
-    const k = ykGuncel();
-    return !!(k && k.h && k.m > 3000 && hav(k.b.ll, noktaYeri(0)) < 1500);
-  } catch (_) {
-    return false;
-  }
-}
+// Bu telefon plandaki çıkıştan ayrılıp yol almış mı (yol kaydı 285: dönem orada başlamış, 3 km'den çok gidilmiş, arada durulmamış)
+const cikistanAyrildi = () => ykAyrildi(noktaYeri(0), 3000) > 0;
 // YÇN ile konum arasında hoş görülen fark (m). Kaba konumla konan çıkış, daha kesin konum gelince tam yerine oturur (iğne mavi noktanın
 // yanında kalmasın); kesin konumla ya da elle konan çıkış GPS oynadıkça yer değiştirmesin diye 50 m
 function cikisPay(k) {
@@ -53,8 +46,10 @@ function cikisKarar(k) {
     dn = hav(k.ll, noktaYeri(n));
   if (d <= cikisPay(k)) return { is: 'kal', d, geride: 0 };
   if (dn < CIKIS.varis && dn * 3 < d) return { is: 'donus', d, geride: 0 };
+  // çıkıştan bu telefonla ayrılınmış: hangi yolda olursa olsun çıkış doğrudur, güzergah gidilen yola uyarlanır (393)
+  if (cikistanAyrildi()) return { is: 'kal', d, geride: 0 };
   const r = projeSurekli(k.ll, 0);
-  if (r.off < 500 && r.d > 500 && (k.sp > 4 || k.ham > 6 || cikistanAyrildi())) return { is: 'kal', d, geride: 0 };
+  if (r.off < 500 && r.d > 500 && (k.sp > 4 || k.ham > 6)) return { is: 'kal', d, geride: 0 };
   // güzergahın üstündeyse arkada kalan ara noktalar güzergahtan çıkar (yol geri dönmesin)
   let geride = 0;
   if (r.off < 3000) while (geride + 1 < n && WPD[geride + 1] < r.d - 500) geride++;

@@ -336,7 +336,8 @@ async function uzakIsle(txt, sunucuT) {
   if (o.ll) {
     const r = (r_ = projeSurekli(o.ll, o.p));
     CS.yanYol = r.off > 150;
-    if (r.off < 3000 && Math.abs(r.d - o.p) < 20000) pp = Math.max(o.p, r.d);
+    // gidilen yola uyarlanmış güzergahta (393) yayıncının çizgisi birkaç km farklı uzunlukta olabilir: aracın yeri bu telefonun çizgisinden
+    if (r.off < 3000 && Math.abs(r.d - o.p) < 20000) pp = r.off < 400 && syYon() ? r.d : Math.max(o.p, r.d);
   }
   CS.yayinT = o.t;
   CS.yayinSp = o.sp || 0;

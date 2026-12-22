@@ -66,6 +66,16 @@ function ykGuncel() {
   const fark = YK && YK.s ? Date.now() - YK.s.t : null;
   return fark != null && fark < YK_DONEM && fark > -YK_ILERI ? YK : null;
 }
+/* Bu telefon ll'den ayrılıp yola devam ediyorsa hareket anı, yoksa 0: dönem ll'nin yanında başlamış, m metreden çok gidilmiş ve ayrıldıktan
+   sonra (t'den önce) 15 dakikalık duruş yok (başka yerde toplanıp oradan yola çıkan, ll'den çıkmış sayılmaz) */
+function ykAyrildi(ll, m, t = Infinity) {
+  try {
+    const k = ykGuncel();
+    return k && k.h && k.m > m && hav(k.b.ll, ll) < 1500 && !k.d.some(d => d.t >= k.h.t && d.t < t) ? k.h.t : 0;
+  } catch (_) {
+    return 0;
+  }
+}
 // Ad araması; yeniden kurarken (YK_AD) aynı tür ve aynı kare (yerleşimde ≈250 m, yolda ≈50 m) için bir kez aranır
 function ykAdAra(tur, ll, f) {
   const A = YK_AD;

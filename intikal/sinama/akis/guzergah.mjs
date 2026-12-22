@@ -14,7 +14,7 @@
 //                                             gün ışığı, güzergahta hava (varış saatine göre; risk, hata, yeniden deneme)
 //   node sinama/akis/guzergah.mjs dur         durdurma uyarısı: kritik pencere (üstte, geri/Esc ile kapanmaz), mesajlar, şeritten ayrıntı,
 //                                             dikkat düzeyi, hava düzelince
-//   node sinama/akis/guzergah.mjs nokta       rota dışındayken noktayı bulunduğumuz yola taşıma; elle nokta ("Geçildi")
+//   node sinama/akis/guzergah.mjs nokta       elle nokta ("Geçildi"); güzergahtan uzakta duran araç noktaları yerinden oynatmaz
 //   node sinama/akis/guzergah.mjs takip       saati geride telefonun değişikliği (R3-07); takipteyken düzenleme: ilerleme taşınır, uğranmamış
 //                                             durak geçilmiş sayılmaz (R2-03); takipteyken gelen başka intikal ertelenir (R2-04)
 //   node sinama/akis/guzergah.mjs gunisik     gün ışığı: gündüz batım saati ve kalan süre; intikalde varış karanlığa kalınca uyarı
@@ -1376,40 +1376,17 @@ async function dur(o) {
   await o.kapat(D);
 }
 
-// ─────────────────────────────────────────── 7) noktayı yola taşıma ───────────────────────────────────────────
+// ─────────────────────────────────────────── 7) elle nokta ───────────────────────────────────────────
 
 async function nokta(o) {
   const K = o.kurulumYeni();
-  // güzergahın ~50 km kuzeyinde, YÇN ile YKN-1 hizasında: rota dışı sayılma sınırı yol güzergahında 12 km, düz çizgide 40 km
+  // güzergahın ~50 km kuzeyinde, YÇN ile YKN-1 hizasında duruyor: geçişler konumdan yazılmaz
   const yer = [40.15, 34.3];
   const N = await o.telefon('nokta', K, { profil: KISILER.kurucu, kurucu: true, konum: yer });
   const p = N.page;
   await takipBaslat(N);
   await N.konumAyarla(yer[0], yer[1], { hiz: 0 });
-  const gorundu = await p
-    .waitForSelector('#bYolaTasi:not([hidden])', { timeout: 30000 })
-    .then(() => true)
-    .catch(() => false);
-  if (!gorundu) {
-    o.atlanan.push('nokta: rota dışı düğmesi (#bYolaTasi) 30 sn içinde görünmedi (rota dışı kararı çekirdek alanında)');
-    yaz('   ATLANDI: rota dışı düğmesi görünmedi');
-    await takipDurdur(N);
-    await o.kapat(N);
-    return;
-  }
-  await ekran(o, N, 'nokta-yola-tasi');
   const once = await depoP(N);
-  await p.click('#bYolaTasi');
-  const b = await onayYanit(N, true);
-  dogrula(/^YKN-1 Akpınar$/.test(b), 'onay başlığı noktayı söylemeli: ' + b);
-  await o.sunucu.bekle(() => gSatir(o.sunucu, K), { zamanAsimi: 20000, aciklama: 'taşınan nokta gönderilmedi' });
-  const sonra = await depoP(N);
-  const tasindi = mesafe([once[1][4], once[1][5]], [sonra[1][4], sonra[1][5]]);
-  dogrula(
-    tasindi > 5000 && sonra[1][2] === once[1][2] && JSON.stringify(gSatir(o.sunucu, K).pts) === JSON.stringify(sonra),
-    'nokta yola taşınmalı (' + Math.round(tasindi) + ' m)'
-  );
-  adim('rota dışında nokta bulunduğumuz yola taşındı (' + (tasindi / 1000).toFixed(1) + ' km), sunucuya gitti');
 
   // elle nokta: sıradaki noktayı "Geçildi" diye işaretle → hedef bir sonraki noktaya geçer (noktaHedef)
   await p.waitForSelector('#bNokta:not([hidden])', { timeout: 20000 });
@@ -1417,11 +1394,9 @@ async function nokta(o) {
   await p.click('#bNokta');
   await onayYanit(N, true, /^YKN-1 Akpınar$/);
   await p.waitForFunction(() => /YKN-2 Yeşiltepe/.test(document.querySelector('#bNokta strong').textContent), null, { timeout: 20000 });
-  dogrula(
-    /noktasını bulunduğumuz yola taşı/.test(await p.textContent('#bYolaTasi')) && /YKN-2/.test(await p.textContent('#bYolaTasi')),
-    'yola taşıma hedefi de sıradaki noktaya geçmeli'
-  );
-  adim('elle nokta: YKN-1 geçildi işaretlendi, hedef YKN-2 oldu (düğme ve yola taşıma)');
+  dogrula(JSON.stringify(await depoP(N)) === JSON.stringify(once), 'güzergahtan uzakta duran araç noktaları yerinden oynattı');
+  await ekran(o, N, 'nokta-elle');
+  adim('elle nokta: YKN-1 geçildi işaretlendi, hedef YKN-2 oldu; noktalar yerinde');
   await takipDurdur(N);
   await o.kapat(N);
 }
@@ -1698,7 +1673,7 @@ const BOLUMLER = {
   plan: { aciklama: 'planlar: oluştur, kaydet, dönüş, taslak, haritadan, uygula, sil', kos: plan },
   hava: { aciklama: 'hava kutusu, ayrıntı, elle yağış, gün ışığı, güzergahta hava', kos: hava },
   dur: { aciklama: 'durdurma uyarısı: kritik pencere, mesajlar, şerit, dikkat', kos: dur },
-  nokta: { aciklama: 'noktayı bulunduğumuz yola taşıma, elle nokta', kos: nokta },
+  nokta: { aciklama: 'elle nokta; güzergahtan uzakta duran araç noktaları oynatmaz', kos: nokta },
   takip: { aciklama: 'saat farkı (R3-07), takipte düzenleme (R2-03), takipte gelen intikal (R2-04)', kos: takip },
   gunisik: { aciklama: 'gün ışığı: gündüz batım saati, varış karanlığa kalınca uyarı', kos: gunisik },
   otuz: { aciklama: '30 duraklı güzergah: hız ve uzun liste', kos: otuz }

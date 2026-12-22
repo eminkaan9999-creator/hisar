@@ -225,7 +225,7 @@ function dzAc(not) {
         ? not
         : '<b>Kaydedilmemiş değişiklikler geri getirildi.</b> Kaydedin ya da bırakın.'
       : bildiri === 'uzak'
-        ? '<b>Güzergah başka telefonda değiştirildi.</b> Kaydedilmemiş değişiklikleriniz uygulanmadı; liste yenilendi.'
+        ? '<b>Güzergah bu arada değişti.</b> Kaydedilmemiş değişiklikleriniz uygulanmadı; liste yenilendi.'
         : null,
     bildiri === 'geri'
   );
@@ -796,11 +796,14 @@ function gzrProgTasi(eskiLL) {
 }
 // Taslağı güzergah yapar: ilerleme kayıtlarını yeni sıraya taşır, haritayı yeniden çizer; bu telefonda yapıldıysa (uzak değilse)
 // bütün telefonlara gönderir. sec.uzak: başka telefondan gelen kaydın sürümü. sec.sessiz: gönderim beklenmez, bildirim yazılmaz (392).
-// sec.sabit: haritanın görünüşü değişmez. sec.yeni: başka telefonda kurulan yeni intikal.
+// sec.sabit: haritanın görünüşü değişmez. sec.yeni: başka telefonda kurulan yeni intikal. sec.prog: güzergah gidilen yola uyarlandı (393),
+// aracın yeni çizgideki yeri (m).
 async function dzKaydet(P, sec) {
   sec = sec || {};
   P = P || DZ.taslak;
   if (!P || P.length < 2) return false;
+  // yolda elle ya da başka telefondan değişen güzergahta da planlanan yolun uzunluğu saklanır (393: rapordaki yol farkı)
+  if (sec.prog == null && !sec.yeni && watchId != null && gecilen.has(0) && !varisVar() && ROUTE && ROUTE.src === 'yol') syPlanYaz();
   const eskiLL = R.length && prog > 0 ? pointAt(prog) : null,
     cikis0 = PTS.length && ORD.length ? noktaYeri(0) : null,
     N0 = PTS.length,
@@ -840,10 +843,13 @@ async function dzKaydet(P, sec) {
     nbTuret(CFG.n);
   } catch (_) {}
   CFG.po = po;
+  // kendiliğinden değişiklik (393) hangi sürümün üstüne yapıldı: gönderilemezse, sunucuda ondan yeni bir kayıt varsa o geçerlidir (150)
+  const oto = sec.prog == null || sec.uzak ? 0 : gzBekliyor() ? GZ.oto : +CFG.pv || 1;
   CFG.pv = sec.uzak || gzSurum();
+  gzOtoYaz(oto);
   store.set('it_cfg', CFG);
   saveProg();
-  if (!sec.uzak) {
+  if (!sec.uzak && sec.prog == null) {
     DZ.taslak = null;
     DZ.kirli = false;
     pencereKapat('ovDz');
@@ -854,7 +860,11 @@ async function dzKaydet(P, sec) {
   RC.cizgi = '';
   setupYon(true);
   if (sec.yeni || !cikis0 || hav(cikis0, noktaYeri(0)) > 10) ycnKoy(noktaYeri(0), sec.uzak ? 'uzak' : ''); // çıkış değişti (392)
-  gzrProgTasi(eskiLL);
+  if (sec.prog == null) gzrProgTasi(eskiLL);
+  else {
+    prog = Math.min(sec.prog, CUM[CUM.length - 1]);
+    saveProg();
+  }
   try {
     maddeTazele();
   } catch (_) {}

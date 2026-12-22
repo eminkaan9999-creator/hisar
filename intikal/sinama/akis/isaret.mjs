@@ -2,7 +2,7 @@
 //   harita   güvenli modda, uygulamanın kendi dosyasıyla (harita-tr/isaret-….json.gz): büyük şehirde ışık, radar ve karakollar çizilir;
 //            dokununca kart; uzaklaşınca ışıklar kalkar; hiçbir sunucu isteği yok
 //   radar    güzergahtaki radar bir kez söylenir (uzaklık, sınır), panelde görünür; geçilince kalkar
-//   yan      başka yolda giderken: önümüzdeki yolun radarı söylenir, yan yoldaki ve geçilen söylenmez
+//   yan      başka yolda giderken (güzergah o yola uyarlanırken de, 393): önümüzdeki yolun radarı söylenir, yan yoldaki ve geçilen söylenmez
 //   bildir   bir telefonda "Yolda bildir" → öbür telefonun haritasında görünür, yaklaşınca söylenir; bildirene söylenmez; süresi dolan
 //            (kaza: 3 saat) çizilmez, dolmayan (yol çalışması: 24 saat) çizilir
 //   yol      GPS 12 m oynarken: araç ve geçilen yol haritadaki yolun üstünde, izleyen telefonda da; yayınlanan konum ham kalır; yakında yol
@@ -209,31 +209,44 @@ await bolum(
 await bolum(
   'yan',
   async () => {
-    // plan 39,70'te; araç 2,2 km kuzeydeki koşut yolda. Radarlar: aracın yolunda önde, planın yolunda, aracın arkasında
-    const isaret = { radar: [[...yer(4000, YAN), 110], yer(3000), yer(300, YAN)] };
+    /* plan 39,70'te; araç 2,2 km kuzeydeki koşut yolda, 2 km sonra güzergah o yola geçer. Radarlar: aracın yolunda önde (uyarlamadan önce
+       ve sonra), planın yolunda, aracın arkasında */
+    const isaret = { radar: [[...yer(2600, YAN), 90], [...yer(5600, YAN), 110], yer(3000), yer(6000), yer(300, YAN)] };
     const d = await kur({ A: { konum: yer(0), isaret } }, { saat: Date.now() });
     const [A] = d.T;
-    // yol servisi verilen yönde yol bulamıyor (400): kalan yol, yönsüz istekle yine gelir
+    /* yol servisi verilen yönde yol bulamıyor (400): kalan yol, yönsüz istekle yine gelir. Koşut yoldan başlayan yol 29 km o yolda sürer,
+       sonra güzergahın yoluna iner */
     const Q = [],
       { dis } = d.sunucu;
     dis.ayar.osrm = url => {
       const yonlu = url.searchParams.has('bearings');
       Q.push(yonlu);
-      return yonlu
-        ? { durum: 400, tur: 'application/json', govde: '{"code":"NoSegment"}' }
-        : { durum: 200, tur: 'application/json', govde: JSON.stringify(dis._osrm(url)) };
+      if (yonlu) return { durum: 400, tur: 'application/json', govde: '{"code":"NoSegment"}' };
+      const u = new URL(url),
+        [, bas, ilk, son] = /^(.*\/)([^/;]+)(;.*)$/.exec(decodeURIComponent(u.pathname)),
+        [b, e] = ilk.split(',').map(Number),
+        kosut = Math.abs(e - YAN) < 0.002 && b < yer(28000)[1];
+      if (kosut) u.pathname = bas + ilk + ';' + yer(29000, YAN).reverse().join() + son;
+      const y = dis._osrm(u);
+      if (kosut) {
+        const [p, q] = y.routes[0].legs.splice(0, 2);
+        y.routes[0].legs.unshift({ ...p, distance: p.distance + q.distance, duration: p.duration + q.duration });
+        y.waypoints.splice(1, 1);
+      }
+      return { durum: 200, tur: 'application/json', govde: JSON.stringify(y) };
     };
     await intikalBaslat(A);
-    await surus(A, KOSUT, { dan: 1200, a: 4300, hiz: 22, adimSn: 5 });
+    await surus(A, KOSUT, { dan: 1200, a: 5900, hiz: 22, adimSn: 5 });
     dogrula(Q.includes(true) && Q[Q.lastIndexOf(true) + 1] === false, 'yönlü kalan yol isteği 400 alınca yönsüz yinelenmeli: ' + Q);
+    dogrula((await bildirimler(A, /Güzergah gittiğiniz yola göre/)).length === 1, 'güzergah gidilen yola geçmeli');
     const B = await bildirimler(A, /Radar/);
     dogrula(
-      B.length === 1 && /hız sınırı 110/.test(B[0]),
+      B.length === 2 && /hız sınırı 90/.test(B[0]) && /hız sınırı 110/.test(B[1]),
       'yalnız önümüzdeki yolun radarı söylenmeli: ' + JSON.stringify(B) + ' · ' + (await A.page.textContent('#yolBilgi'))
     );
     dogrula(!A.hatalar().length, 'hata: ' + A.hatalar());
   },
-  'başka yolda yalnız önümüzdeki yolun radarı söylendi'
+  'başka yolda yalnız önümüzdeki yolun radarı söylendi, güzergah o yola geçince de'
 );
 
 await bolum(

@@ -147,35 +147,44 @@ async function izciBagla() {
    canlı yayın gelmiyorsa konvoyun yeri buradan güncellenir. Kurulumun kimliği her zaman okunur; takip telefonunda hesabın kendi
    kimliği, izleyen telefonda yayındaki kişisel anahtar (ia) da okunur ve ikisinden yeni olan konum kullanılır. */
 async function izciOku() {
+  let ok = 1; // iz okundu (ya da okunacak iz yok); 0: çekim yok
   try {
     const z = await izciKimlik();
     if (!z) return;
     const ek = watchId != null ? await izciKisiAnahtar() : CS.izle ? CS.uzakIa : '',
       A = [z.anahtar];
     if (izAnahtarMi(ek) && ek !== z.anahtar && izciSira(ek)) A.push(ek);
-    const son = IZ.son || Date.now() - 6 * 3600e3,
+    const son = IZ.son || (watchId != null ? izciBas() : Date.now() - 6 * 3600e3),
       J = await Promise.all(A.map(a => izciGetir(a, son)));
+    ok = J.every(Boolean);
     if (J[0] && J[0].lat != null) izciBagla();
     let j = null,
+      ja = '',
       tj = 0;
-    J.forEach(x => {
+    J.forEach((x, i) => {
       if (!x) return;
       if (x.hava) havaSunucu(x.hava);
       const tx = x.lat != null ? new Date(x.t).getTime() : 0;
       if (tx > tj) {
         tj = tx;
         j = x;
+        ja = A[i];
       }
     });
     izciDurYaz();
     if (!j) return;
-    if (Array.isArray(j.iz) && j.iz.length) {
+    /* sunucu bir okumada en çok 800 nokta verir (≈1,5 saatlik yol): telefon saatlerce kilitli kaldıysa kalan sayfalar da hemen okunur;
+       geçiş saatleri ve gidilen yol izden yazılır (393) */
+    for (let L_ = j.iz, s = 0; Array.isArray(L_) && L_.length; s++) {
       // saati ileride (Traccar telefonunun saati yanlış) nokta alınmaz: IZ.son ileri kayıp sonraki noktaları dışarıda bırakmasın
-      const yeni = j.iz.filter(p => p[2] > IZ.son && p[2] <= Date.now() + 60000);
+      const yeni = L_.filter(p => p[2] > IZ.son && p[2] <= Date.now() + 60000);
       if (yeni.length) {
         izBirlestir(yeni);
-        IZ.son = Math.max(...yeni.map(p => p[2]));
+        IZ.son = yeni.reduce((t, p) => Math.max(t, p[2]), IZ.son);
       }
+      if (!yeni.length || L_.length < 800 || s > 10) break;
+      const y = await izciGetir(ja, IZ.son);
+      L_ = y && y.iz;
     }
     if (j.lat == null) return;
     const t = tj;
@@ -203,7 +212,10 @@ async function izciOku() {
       const el = $('kmtSon');
       if (el) yaz(el, 'Son konum (arka plan): saat ' + hm(t) + ' (' + Math.max(0, Math.round((Date.now() - t) / 60000)) + ' dk önce)');
     }
-  } catch (e) {}
+  } catch (e) {
+  } finally {
+    syIzGeldi(ok); // saatler ve güzergah izden (393)
+  }
 }
 /* Okuma aralığı (R3-09): takip telefonunda kendi konumu tazeyken 5 dk, bayatsa 15 sn; izleyen telefonda canlı yayın geliyorsa
    5 dk, gelmiyorsa arka plan konumu son 10 dakikada geldiyse 15 sn, gelmediyse 60 sn */
@@ -212,6 +224,17 @@ function izciAralik() {
   if (watchId != null) return !lastFixT || an - lastFixT > 30000 ? 15000 : 5 * 60000;
   if (CS.yayinAlT && an - CS.yayinAlT < 90000) return 5 * 60000;
   return IZ.t && an - IZ.t < 10 * 60000 ? 15000 : 60000;
+}
+/* Takip sürerken arka plan izi nereden okunur: intikal başlangıcının yarım saat öncesinden (en çok 24 saat), izin eksiksiz olduğu bölüm
+   atlanarak (uygulama yolda her açıldığında bütün iz yeniden inmesin) */
+function izciBas() {
+  const an = Date.now(),
+    t0 = Math.max(an - 24 * 3600e3, (+CS.basT || +store.get('it_basT') || an) - 30 * 60000);
+  izYukle();
+  const L_ = TR.l.filter(p => p[2] >= t0);
+  if (!L_.length || L_[0][2] - t0 > 40 * 60000) return t0;
+  for (let i = 1; i < L_.length; i++) if (L_[i][2] - L_[i - 1][2] > 120000 && hav(L_[i - 1], L_[i]) > 500) return L_[i - 1][2];
+  return L_[L_.length - 1][2];
 }
 // Bir sonraki arka plan konumu okumasını kurar (tek zamanlayıcı; sayfa gizliyken okunmaz)
 function izciZamanla(ms) {

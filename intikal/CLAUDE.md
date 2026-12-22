@@ -179,7 +179,9 @@ genel ad ("Konum 39.6…", "Seçilen nokta", "Nokta 3") yerine en yakın ilçe g
 
 `js/515` `yaYol(P, {ham, secenek})`: yolu `harita-tr/yol/ag.bin.gz` ağından telefonun içinde hesaplar (yanıt OSRM biçiminde). Güvenli
 modda yol tarifi (510), intikalin güzergahı (`js/050` `bacakGetir`, açılıştan 4 sn sonra; önceden noktalar arası düz çizgiydi: kalan yol,
-varış ve rota dışı ölçümü yanlıştı), plan (420) ve "noktayı yola taşı" (250) bunu kullanır; normal modda yalnız internetsiz yol tarifi.
+varış ve rota dışı ölçümü yanlıştı), plan (420) ve gidilen yol (393) bunu kullanır; normal modda yalnız internetsiz yol tarifi ve servis
+yanıt vermeyince gidilen yol (ağ telefona inmişse).
+`yon: [yön|null, …]` (v254): noktanın gidiş yönü; yol o yöne giden yakadan başlar, bulunulan yolda geri dönülmez.
 Ağ açıkken ≈60 MB bellek tutar: hesap işçide yapılır, 90 sn boş kalan işçi kapanır; sayfada `yaAgKur` çağrılmaz. İşçide koşan işlevler
 (`yaAgKur` … `yaYolHesap`) kendilerinden başka yalnız `hav` ve `yonDer`'i kullanır. Yol sınıfı hızları (`hz`) normal modun servisine
 yakındır: iki modda aynı yol çıksın.
@@ -219,8 +221,10 @@ yanıtta saatler önceki konumu verebilir (300 `benimKonum` 30 sn'den eskiyi alm
 - **Geçilen yol** (`js/100` `TR`, `it_iz_<yön>`): nokta `[enlem, boylam, zaman]`, üç öğelidir (dördüncüsü Leaflet'i bozar). Zamanın son
   basamağı işarettir (`izIm`: 1 viraj köşesi, 2 yola oturtulmuş, 3 ikisi, 0 ham); zamanı okuyan için fark 10 ms'nin altındadır. Virajların
   köşeleri yolun kendisinden eklenir; eski sürümün kaydı ve arka plan konumları sonradan oturtulur (`izOturt`).
-- Kalan yol isteği (`kalanCanliGetir`) giderken yolun doğru yakasından başlasın diye gidiş yönünü de bildirir (`bearings`); servis
-  tanımazsa bir kez yönsüz ister.
+- **Kalan yol** (`js/100` `kalanCanliGetir`, v254): araç güzergahtaysa güzergahın kalanıdır (servisten yalnız süre alınır); güzergahın
+  dışındaysa buradan varışa giden yoldur (393 `syKalanIste`). Geçilmemiş YKN'ler ara durak yazılmaz: eski yolun ilçe merkezlerine girip
+  çıkan bir yol hesaplanıyor, arabanın gösterdiğinden onlarca km fazla çıkıyordu. İstek gidiş yönünü de bildirir (`bearings`); yoksa konum
+  bölünmüş yolun karşı yakasına oturur ve yol bir sonraki kavşağa gidip döner. Servis tanımazsa bir kez yönsüz ister.
 - Konvoydaki aracın güzergahtaki yeri `projeKonvoy` ile bulunur (aynı yoldan dönen güzergahta konvoyun ilerlemesine yakın olan yer).
 - Yayının yaşı sunucu zamanındandır (`js/090` `alT`); GPS'i kesilen araç ve canlı konum, son konumun saatini ve hız 0 yazar (480, 330).
 - Takip durdurulunca `son: 1` yayını mutlaka gider (`js/080` `yayinSon`): gitmezse başka telefonda "başka telefon yürütüyor" sorulur.
@@ -232,6 +236,45 @@ yanıtta saatler önceki konumu verebilir (300 `benimKonum` 30 sn'den eskiyi alm
   ekranda çizili olmasına bağlı değildir (uydu, şarj ekranı, arka plan) ve konum adres servisine gitmez. Yakında yol yoksa son yol en
   çok 300 m ve 90 sn geçerlidir; anayolun yanındaki servis yolunda anayol esas alınır: yanlış ihlal komutana gider. Sınama:
   `sinama/yol-verisi.mjs`; akışta yol belirlemek için `dunya.mjs` `yolParcasi`.
+
+## Gidilen yol (v254)
+
+Kullanıcı kuralı: çıkış saati ve YKN geçişleri kendiliğinden yazılır; araç planlanandan başka yoldan giderse güzergah o yol olur, YKN'ler o
+yola gelir, kalan yol arabanınkiyle aynı çıkar, iki yolun farkı rapora ve nota yazılır. Bunun için düğme, soru, ayar eklenmez ("Noktayı
+yola taşı" düğmesi kalktı). Kod `js/393`, ayrıntısı dosyanın başında.
+
+- **Saatler izden okunur** (`syIz`: `TR.l`, arka plan izi dahil): hareket = çıkışın 150 m çevresinden çıkılan an ("Yola çık"a çıkışta
+  basıldıysa ondan sonraki ilk ayrılış: önceki yakıt turu sayılmaz), geçiş = noktanın hizasından geçilen an, varış = varışın ya da park edilen
+  yerin 300 m içine girilen an. Hareket için planlanan yolda olmak gerekmez. Ara 3 dakikadan uzunsa ya da araç o yolu o sürede gidemezse saat
+  tahminidir (`yk`, 390 `arasiKesin`); iz sonradan gelirse düzeltilir (`sySaatler`; takip kapanmadan önce ize son bir kez bakılır). Dururken
+  iz yazılmaz: uzun süren kısa parça oranlanmaz, duruş parçanın başındadır (`syGecisSaati`). **Elle yazılan saat değişmez** (olayda `el: 1`).
+- **Telefon açılınca** (10 dakikadan uzun kilitliydi; `syBosluk`): önce arka plan izi okunur, güzergah gidilen yola uyarlanır, geçişler ve
+  varış ondan sonra yazılır (`syIzBekle`, `syDonusBak`; en çok 1 dk). İlk konum kaba ya da yanlış olabilir: karar, kesin bir konum gelene
+  dek ertelenir. Uygulama ancak park ettikten sonra açılsa da yol farkı ve varış saati doğrudur.
+- **Yanlış konum**: telefon açılınca gelen ilk konum bazen onlarca km ötededir (eski yer, Wi-Fi'den bulunan yer). İzden atılır (`syAyikla`:
+  birinden öbürüne araçla gidilebilen konumların en uzun dizisi kalır); güzergah da konumsuz geçen bir dakikadan sonra 300 m yol alınmadan
+  değiştirilmez (`syTutarli`). Yoksa çizgi o yere gidip dönüyor, kalan yol onlarca km şaşıyordu.
+- **Mola** uygulama molada kapanıp açılsa da araç kalkınca biter (450 `akilliMola`). v253'e dek bitmiyordu: ilerleme duruyor, sonraki geçişler
+  ve varış yazılmıyordu.
+- **Uyarlama** (`syBak` → `syUyarla` → `syUygula`): çizgiden 400 m'den uzakta 2 km ve 1 dk gidilince; güzergaha geri dönülüyorsa (yakıt,
+  tesis) 10 km'ye dek beklenir. Yeni çizgi = gidilen yol + buradan varışa doğrudan yol. Kalan yol yalnız iki durumda planınkidir: araç
+  noktaların asıl yerlerinden geçen yola dönmüşse (`syAsilYer`) ya da en kısa yol dururken planın yolunu seçen araç çevre yoluna saptıysa
+  (`syPlanci`). "Plan yolu uzunsa bilerek seçilmiştir" kuralı denendi, yanlış çıktı: ilçe merkezleri otoyolun 10-15 km yanındadır, güzergah
+  geri çevriliyordu. Durak sayılan nokta yalnız uzun çıkmaz sapağın ucu ya da başladığı yere dönen güzergahın uzak durağıdır (`sySart`).
+- **Başka telefonun değişikliği ezilmez**: uyarlamadan önce güzergahın sunucudaki son hâline bakılır (`syGuncel`); çekim yokken yapılan
+  uyarlama `GZ.oto` ile işaretlenir (150; dayandığı sürüm), sunucuda ondan yeni kayıt varsa o alınır ve uyarlama onun üstüne yinelenir.
+- **Noktalar**: sayısı, sırası, uçları ve molaları değişmez; her ara nokta ASIL yerine en yakın yere konur (`syYerlestir`), 300 m içindeyse
+  asıl yerine ve adına döner, 10 km'den uzağa gelirse oradaki ilçenin adını alır. Asıl yerler kayıtta durur; sonraki intikalde eski yoldan
+  gidilirse noktalar oraya döner.
+- **Kayıtlar**: `CFG.n.gy = { P: '<tek yazı: yeni yer → asıl yer, ad, açıklama, yön>', G|D: { m, y, t, k, h } }` (planlanan ve yeni yol, m;
+  ayrılış anı; `k` = nota ve rapora yazılır: 10 km plan dışı, ya da 5 km plan dışı ve 5 km fark; `h` = konvoya haber gitti: gidene dek aynı
+  kimlikle yeniden denenir, varışa 5 km kala vazgeçilir). `P` nesne değil yazıdır: notun birleştirmesi
+  (340) eski ve yeni yerleri karıştırmasın; 20.000 harften uzun yazıyı öbür telefonlar almaz. Eski sürümler `gy`ye bakmaz, noktaları olağan
+  güzergah değişikliği gibi alır. Yolun çizgisi sunucuya gitmez (satır sınırı 60.000 harf): izleyen telefon bacakları kendisi hesaplar
+  (yeni noktada `bearings`, `syYonu`). Yürüten telefonda çizgi `it_gyB`dedir.
+- **Rota dışı uyarısı** (530) uyarlama olabilecekken bekler; yol alınamazsa eskisi gibi gider. Konvoydaki öbür araçların uyarısı değişmedi.
+- "Geride kaldı" kalktı: planlanan yolun metresi ile başka yoldaki aracın metresini karşılaştırıyordu, öndeki noktayı geride gösteriyordu.
+- Sınama: `gidilen-yol.mjs` (uydurma yol ağı; `guvenli` bölümü telefondaki gerçek yol ağıyla). Gerçek yol servisine istek gitmez.
 
 ## Işık, radar, karakol ve yolda bildirilenler (v253)
 

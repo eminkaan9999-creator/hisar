@@ -494,6 +494,7 @@ async function plUygula(p, sessiz) {
     store.set('it_iz_' + y, []);
     store.set('it_tn2_' + y, 0);
   });
+  syBirak();
   /* gönderilemezse bekleyen olarak işaretli kalır: yenilenen uygulama bağlantı gelince yeniden gönderir */
   gzBekleYaz(CFG.pv);
   if (await gzGonder({ pv: CFG.pv, pts: P, n })) gzBekleYaz(0);

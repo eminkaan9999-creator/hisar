@@ -149,6 +149,7 @@ function raporCiz() {
   const gid = oz.gid;
   sat('Gidilen yol', gid > 1000 ? Math.round(gid / 1000) + ' km' : '–');
   sat('Kalan yol', v.vr ? '–' : Math.round(v.kal / 1000) + ' km');
+  syRapor().forEach(r => sat(r[0], r[1])); // planlanandan başka yoldan gidildiyse iki yolun uzunluğu ve farkı (393)
   if (oz.oh) sat('Ortalama hız (yolda)', oz.oh + ' km/sa');
   Y += 10;
   g.fillStyle = '#12234b';

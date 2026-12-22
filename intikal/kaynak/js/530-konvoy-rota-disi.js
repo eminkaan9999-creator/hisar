@@ -67,6 +67,12 @@ async function sapmaKontrol(ll, sp, kaynak) {
     return;
   }
   if (r.off > esik) {
+    // ana araç: güzergah birazdan gidilen yola uyarlanacak (393); yol tarifi alınamazsa uyarı eskisi gibi gider
+    if (kaynak !== 'arac' && syYapar()) return;
+    // konvoydaki araç: ana araç başka yola girdiyse güzergah o yola alınmıştır; uyarıdan önce son hâline bakılır
+    if (kaynak === 'arac' && now - GZ.okunduT > 45000) gzOku();
+  }
+  if (r.off > esik) {
     if (!s_.t0) s_.t0 = now;
     if (!s_.dis && now - s_.t0 >= 150000) {
       s_.dis = true;

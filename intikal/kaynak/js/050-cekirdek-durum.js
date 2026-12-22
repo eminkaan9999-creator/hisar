@@ -233,27 +233,30 @@ function bacakAnah(a, b) {
 }
 // Bacağın karayolu geometrisini önbellekten ya da OSRM'den alır; alınamazsa düz çizgi döner. Güvenli modda (001, window.GUV)
 // yol servisine istek gitmez: yol telefonda, kendi yol ağımızdan hesaplanır (515, v248)
-async function bacakGetir(a, b) {
+async function bacakGetir(a, b, i) {
   const k = bacakAnah(a, b),
-    c = store.get(k);
+    c = syBacak(a, b, i) || store.get(k); // süren intikalde gidilen yol (393)
   if (c && c.length > 1) return { g: c, ok: 1 };
   const ac = new AbortController(),
     to = setTimeout(() => ac.abort(), 9000);
   try {
-    const r = window.GUV
-      ? null
-      : await fetch(
-          'https://router.project-osrm.org/route/v1/driving/' +
-            a[1] +
-            ',' +
-            a[0] +
-            ';' +
-            b[1] +
-            ',' +
-            b[0] +
-            '?overview=full&geometries=geojson',
-          { signal: ac.signal }
-        );
+    const u =
+        'https://router.project-osrm.org/route/v1/driving/' +
+        a[1] +
+        ',' +
+        a[0] +
+        ';' +
+        b[1] +
+        ',' +
+        b[0] +
+        '?overview=full&geometries=geojson',
+      // gidilen yola alınmış nokta (393): bölünmüş yolda öbür yakaya oturursa bacak ilk kavşağa gidip döner; gidiş yönü de verilir
+      yonler = [syYonu(a), syYonu(b)];
+    let r = null;
+    if (!window.GUV) {
+      if (yonler.some(Boolean)) r = await fetch(u + '&bearings=' + yonler.join(';'), { signal: ac.signal });
+      if (!r || r.status === 400) r = await fetch(u, { signal: ac.signal });
+    }
     const j = r ? await r.json() : await yaYol([a, b], { ham: 1 });
     const g = j.routes[0].geometry.coordinates.map(c => [+c[1].toFixed(5), +c[0].toFixed(5)]);
     const uz = j.routes[0].distance,
@@ -365,7 +368,7 @@ function rotaHizli() {
   return rotaBirlestir(
     P,
     P.slice(0, -1).map((a, i) => {
-      const c = store.get(bacakAnah(a, P[i + 1]));
+      const c = syBacak(a, P[i + 1], i) || store.get(bacakAnah(a, P[i + 1])); // süren intikalde gidilen yol (393)
       return c && c.length > 1 ? { g: c, ok: 1 } : { g: duzBacak(a, P[i + 1]).concat([P[i + 1]]), ok: 0 };
     })
   );
@@ -374,7 +377,7 @@ function rotaHizli() {
 async function getRoute() {
   const P = rotaNoktalari();
   const S = [];
-  for (let i = 0; i < P.length - 1; i++) S.push(await bacakGetir(P[i], P[i + 1]));
+  for (let i = 0; i < P.length - 1; i++) S.push(await bacakGetir(P[i], P[i + 1], i));
   return rotaBirlestir(P, S);
 }
 // Konumu güzergahın [from, to) parçasına izdüşürür: en yakın parça ({off: sapma m, d: güzergah metresi})
@@ -502,6 +505,7 @@ function ilerlemeYenidenKur() {
 function intikalSifirla(yonler) {
   yonler.forEach(y => ['it_s_', 'it_iz_', 'it_son_', 'it_etl_'].forEach(a => store.del(a + y)));
   store.del('it_arsiv');
+  sySifirla(yonler);
   if (yonler.includes(yon)) {
     prog = 0;
     gecilen = new Set();

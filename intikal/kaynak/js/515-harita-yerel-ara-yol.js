@@ -42,8 +42,9 @@ function yaAgKur(b) {
   return { N, E, dn, ke, gofs, go, der, adj, adlar: bas.adlar || [], hz };
 }
 /* Noktaya en yakın yollar, en yakın önce: [{e: kenar, o: kenarın neresi (0–1), d: uzaklık m}]. Bölünmüş yolda karşı yön daha yakın
-   olabilir: en yakından pay metre daha uzağa kadar bütün yollar adaydır */
-function yaKenarYakin(A, ll, pay) {
+   olabilir: en yakından pay metre daha uzağa kadar bütün yollar adaydır. h: aracın gidiş yönü (derece; bilinmiyorsa null): yalnız o yöne
+   giden yollar ve yönleri (y: 1 kenarın ileri yönü, -1 geri yönü) döner; araç karşı yakaya oturmaz, olduğu yerde geri dönmez */
+function yaKenarYakin(A, ll, pay, h) {
   const { E, ke, dn, gofs, go } = A,
     la = ll[0] * 1e5,
     lo = ll[1] * 1e5,
@@ -69,7 +70,8 @@ function yaKenarYakin(A, ll, pay) {
       a1 = gofs[e + 1];
     let top = 0,
       eD = Infinity,
-      eY = 0;
+      eY = 0,
+      eA = 0;
     for (let i = gofs[e]; i <= a1; i += 2) {
       const y1 = ((i === a1 ? dn[v] : go[i]) - la) * M,
         x1 = ((i === a1 ? dn[v + 1] : go[i + 1]) - lo) * C,
@@ -84,6 +86,7 @@ function yaKenarYakin(A, ll, pay) {
       if (d < eD) {
         eD = d;
         eY = top + t * l;
+        eA = Math.atan2(dx, dy);
       }
       top += l;
       x0 = x1;
@@ -91,8 +94,15 @@ function yaKenarYakin(A, ll, pay) {
     }
     const d = Math.sqrt(eD);
     if (d > en + pay) continue;
+    let y = 0;
+    if (h != null) {
+      const f = Math.abs((((eA * 180) / Math.PI - h + 900) % 360) - 180),
+        tek = (ke[e * 5 + 3] >> 4) - 1;
+      y = f < 60 && tek >= 0 ? 1 : f > 120 && tek <= 0 ? -1 : 0;
+      if (!y) continue;
+    }
     if (d < en) en = d;
-    B.push({ e, o: top ? eY / top : 0, d });
+    B.push({ e, o: top ? eY / top : 0, d, y });
   }
   return en > 30000
     ? []
@@ -119,7 +129,7 @@ function yaAStar(A, bas, son, ceza) {
   /* aynı yol üzerinde: doğrudan */
   bas.forEach(s =>
     son.forEach(t => {
-      if (s.e !== t.e || yon(s.e) === (t.o >= s.o ? -1 : 1)) return;
+      if (s.e !== t.e || (s.y || t.y || yon(s.e)) === (t.o >= s.o ? -1 : 1)) return;
       const c = Math.abs(t.o - s.o) * sure(s.e) + yaya(s.d + t.d);
       if (c < en) {
         en = c;
@@ -133,7 +143,7 @@ function yaAStar(A, bas, son, ceza) {
   };
   son.forEach(t => {
     const w = sure(t.e),
-      y = yon(t.e);
+      y = t.y || yon(t.e);
     if (y >= 0) hedefKoy(ke[t.e * 5], t.o * w + yaya(t.d), { e: t.e, a: 0, b: t.o });
     if (y <= 0) hedefKoy(ke[t.e * 5 + 1], (1 - t.o) * w + yaya(t.d), { e: t.e, a: 1, b: t.o });
   });
@@ -190,7 +200,7 @@ function yaAStar(A, bas, son, ceza) {
   };
   bas.forEach(s => {
     const w = sure(s.e),
-      y = yon(s.e);
+      y = s.y || yon(s.e);
     if (y >= 0) basKoy(ke[s.e * 5 + 1], (1 - s.o) * w + yaya(s.d), { e: s.e, a: s.o, b: 1 });
     if (y <= 0) basKoy(ke[s.e * 5], s.o * w + yaya(s.d), { e: s.e, a: s.o, b: 0 });
   });
@@ -325,14 +335,20 @@ function yaYolNesne(A, parcalar, P, ham) {
   return { distance: topD, duration: topS, geometry: { coordinates: G.map(p => [p[1], p[0]]) }, legs: adimlar };
 }
 /* Noktalar arası yol. sec.ham: yaYolNesne; sec.secenek: iki nokta arasında en çok iki seçenek yol daha (ilkinden en az dörtte biri başka
-   yoldan giden, en çok %40 uzun süren). Yakınındaki yol ağa bağlı değilse (kapalı tesis, ada) biraz daha uzaktaki yollar denenir */
+   yoldan giden, en çok %40 uzun süren); sec.yon: noktaların gidiş yönleri (derece ya da null; o yönde yol yoksa yönsüz bakılır).
+   Yakınındaki yol ağa bağlı değilse (kapalı tesis, ada) biraz daha uzaktaki yollar denenir */
 function yaYolHesap(A, P, sec) {
+  const aday = (i, pay) => {
+    const h = sec && sec.yon ? sec.yon[i] : null,
+      B = h == null ? [] : yaKenarYakin(A, P[i], pay, h).filter(x => x.d < 300);
+    return B.length ? B : yaKenarYakin(A, P[i], pay);
+  };
   const parcalar = [];
   let uc = null;
   for (let i = 0; i + 1 < P.length; i++) {
     let r = null;
     for (const pay of [80, 800, 4000]) {
-      uc = [yaKenarYakin(A, P[i], pay), yaKenarYakin(A, P[i + 1], pay)];
+      uc = [aday(i, pay), aday(i + 1, pay)];
       if (!uc[0].length || !uc[1].length) return { routes: [] };
       if ((r = yaAStar(A, uc[0], uc[1]))) break;
     }

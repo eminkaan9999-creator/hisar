@@ -407,7 +407,7 @@ function nbSbTemizle() {
 }
 /* notun bilgilerini yeni düzende baştan yaz (n yerinde değişir): v = {konu, per, arac}; kay = biten yönün saklanan kaydı */
 function nbYeniYaz(n, v, kay, P) {
-  ['oG', 'oD', 'm1G', 'm1D', 'by', 'kk', 'ak', 'k', 'tel', 'tG', 'tD', 'konu', 'per', 'arac', 'kay'].forEach(k => {
+  ['oG', 'oD', 'm1G', 'm1D', 'by', 'kk', 'ak', 'k', 'tel', 'tG', 'tD', 'konu', 'per', 'arac', 'kay', 'gy'].forEach(k => {
     delete n[k];
   });
   n.oto = 2;
@@ -528,6 +528,7 @@ function nbIlerlemeSifirla() {
       store.set('it_tn2_' + y, 0);
     });
     store.del('it_arsiv');
+    syBirak();
     prog = 0;
     gecilen = new Set();
     EV = [];
@@ -620,6 +621,7 @@ function maddeTazele() {
       d = 1;
     }
   });
+  if (syMadde()) d = 1; // planlanandan başka yoldan gidildi (393)
   if (d) saveProg();
 }
 // Bir noktanın bilinen saati: önce elle yazılmış maddelerde "KOD ... saat SS.DD", sonra olay kaydı, YÇN için olay tarihi
@@ -656,6 +658,7 @@ function boyutla(t) {
 }
 // Maddenin kaynağı ve tonu: otomatik, tahmini saatli (R2-13), elle düzeltilmiş, elle eklenmiş, mola
 function maddeTur(it) {
+  if (it.id === 'gy') return [it.el ? 'elle düzeltildi' : 'otomatik', '']; // yol değişti (393)
   if (!it.key) return /^m[be]\d/.test(it.id) ? [it.el ? 'mola · elle düzeltildi' : 'mola', ''] : ['elle eklendi', ''];
   if (it.el) return ['elle düzeltildi', ''];
   const e = EV.find(x => x.k + x.t === it.key);
@@ -800,6 +803,7 @@ function maddeSaatDegis(it, v) {
     me = mo && EV.find(x => x.t === 'mx' && x.ts === +mo[2]);
   if (e) {
     e.ts = ts;
+    e.el = 1; // izden düzeltilmez (393)
     delete e.yk;
     if (!it.el) it.txt = evCumle(e);
   } else if (me) {
@@ -822,7 +826,10 @@ function maddeSaatDegis(it, v) {
       }
     });
     if (it.el) it.txt = saatDegisMetin(it.txt, ts);
-  } else if (!it.key) it.txt = saatDegisMetin(it.txt, ts);
+  } else if (!it.key) {
+    it.txt = saatDegisMetin(it.txt, ts);
+    if (it.id === 'gy') it.el = 1; // kendiliğinden yazılan saat bunun üstüne yazılmaz (393)
+  }
   saveProg();
   mCiz();
   notYaz();
@@ -835,7 +842,7 @@ async function maddeSil(id) {
   kayitBekleyen();
   if (!(await onay('Madde silinsin mi?', it.txt, { evet: 'Sil', tehlike: true }))) return;
   IT = IT.filter(x => x !== it);
-  if (/^m[be]\d+$/.test(it.id)) {
+  if (/^(m[be]\d+|gy)$/.test(it.id)) {
     if (!SIL.includes(it.id)) SIL.push(it.id);
   } else if (it.key && !SIL.includes(it.key)) SIL.push(it.key);
   if (MD.acik === id) MD.acik = null;

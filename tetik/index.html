@@ -4598,8 +4598,11 @@ function lzKapat(){ LZ.gen++; LZ.goruldu=0; const st=LZ.stream; LZ.stream=null; 
 function lzDongu(){
   const v=LZ.vid, gen=++LZ.gen;
   const sonra=()=>{ if(gen!==LZ.gen) return; if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(tik); else requestAnimationFrame(()=>tik(0,null)); };
+  // Kare zamanı: kameranın çekim anı (tarayıcı veriyorsa), yoksa görüntülenme anından pay düşülür. Sürüm 49: tarayıcı bu
+  // değerleri başka bir saatle verirse (şimdiki zamandan uzaksa) atışla eşleşmez, lazer hiç görülmez; o zaman şimdiki zaman alınır.
   const tik=(t,meta)=>{ if(gen!==LZ.gen) return;
-    const ts=meta&&meta.captureTime?meta.captureTime:((meta&&meta.expectedDisplayTime)||now())-LZ_GECIKME;
+    const n=now(), uygun=x=>typeof x==="number"&&isFinite(x)&&x<n+1000&&n-x<5000;
+    const ts=meta&&uygun(meta.captureTime)?meta.captureTime:(meta&&uygun(meta.expectedDisplayTime)?meta.expectedDisplayTime:n)-LZ_GECIKME;
     try{ lzKare(ts); }catch(e){ LZ.hata="Görüntü işlenemedi: "+(e&&e.message||e); }
     sonra(); };
   sonra(); }

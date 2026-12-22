@@ -109,6 +109,21 @@ async function waitFor(page, fn, ms, arg) { const t0 = Date.now(); while (Date.n
   check(/izin/i.test(red.t) && /izin/i.test(red.not), 'Kamera izni verilmezse ne yapılacağı söyleniyor', red);
   check(errs.length === 0, 'Sayfa hatası yok', errs);
 
+  // Sürüm 49: tarayıcı kare zamanını (captureTime, expectedDisplayTime) sayfanın saatinden başka bir saatle verirse o değer
+  // kullanılmaz. Kullanılsaydı kareler atışla hiç eşleşmez, lazer hiç görülmezdi.
+  section('Tarayıcı kare zamanını başka bir saatle verirse');
+  { const BOZUK = `(() => { const p = HTMLVideoElement.prototype, eski = p.requestVideoFrameCallback; if (!eski) return;
+      p.requestVideoFrameCallback = function (f) { return eski.call(this, (t, m) => f(t, Object.assign({}, m, { captureTime: Date.now() / 1000, expectedDisplayTime: Date.now() }))); }; })();`;
+    const r = await openApp(browser, { port: PORT, init: [FAKE, CAM, BOZUK] });
+    await r.page.evaluate(() => window.__hisar.showView('kamera')); await sleep(300);
+    await r.page.click('#kmAc');
+    check(await waitFor(r.page, () => /1920×1080/.test((document.getElementById('kmDurum') || {}).textContent || ''), 5000), 'Kamera açıldı');
+    await sleep(1600);
+    const z = await r.page.evaluate(() => { const L = window.__hisar.LZ, k = L.kare[L.kare.length - 1]; return { fps: L.fps, n: L.kare.length, fark: k ? Math.round(performance.now() - k.t) : null, rvfc: !!HTMLVideoElement.prototype.requestVideoFrameCallback }; });
+    check(z.n > 10 && z.fark != null && z.fark >= 0 && z.fark < 1500 && z.fps > 10 && z.fps < 90, `Kare zamanları sayfanın saatinde (son kare ${z.fark} ms önce, saniyede ${z.fps.toFixed(0)} kare)`, z);
+    check(r.errs.length === 0, 'Sayfa hatası yok', r.errs);
+    await r.ctx.close(); }
+
   await browser.close(); srv.close();
   process.exit(finish('Kamera ekranı testi') ? 1 : 0);
 })();

@@ -16,7 +16,7 @@
   Chromium'dakiyle birkaç piksel farkla aynı. Sensörsüz başlatma kâğıdındaki "Deneme modu" yolu da orada çalıştı.
 - **Linux'ta WebKit (Playwright; `tetik-testler.yml`, `webkit` işi):** 34 tarayıcı testinin tamamı bir kez WebKit'te
   çalıştırıldı. 29'u değişiklik gerekmeden geçti (düzen 67, kullanım 90, bütün ekranların taşma denetimi dahil); biri
-  testin kendi kusuruydu (3. bulgu), biri gerçek hatayı gösterdi (1. bulgu), üçü ortamın sınırı (aşağıda).
+  gerçek hatayı gösterdi (1. bulgu), dördü ortamın sınırı (aşağıda).
 - **Safari (simülatör, yayındaki web sürümü):** sensörsüz başlatma kâğıdı ve iPhone'a özel Bluetooth açıklaması gerçek
   Safari'de göründüğü gibi kaydedildi (bilgi için; Safari'de sayfaya betik verilemez).
 
@@ -26,12 +26,14 @@
 |---|---|---|
 | 1 | **Unit CamS3 iPhone'da hiçbir yoldan çalışmıyordu.** Tarayıcıda ve ana ekran uygulamasında Apple'ın kısıtı yüzünden bağlanılamadığı biliniyordu ve uygulama "iPhone uygulaması gerekir" diyordu. Ama iPhone uygulamasında da çalışamazdı: WebKit, kameranın akışını (`multipart/x-mixed-replace`) `fetch`'e okutmuyor. Yanıt başlığı geliyor, gövdeyi okurken "Load failed" dönüyor; `XMLHttpRequest` de aynı. Resim etiketiyle alınan akış da işe yaramıyor (parçaların kendi başlığında CORS izni olmadığı için tuvalden okunamıyor). Sürüm 46'da yalnız Chromium'da denenmişti. | **Düzeltildi.** Akış okunamayınca kareler tek tek istenir (`GET /api/v1/capture`, `c3Yokla`); iPhone uygulamasında akış hiç denenmez. Saniyede en çok 14 istek; her kare çözülüp çizildikten sonra sıradaki istenir. Kopma, yeniden bağlanma, hedef bulma, lazer süresi aynı kodla çalışır. |
 | 2 | Kamera hiç yoksa WebKit `NotFoundError` yerine `OverconstrainedError` ("Invalid constraint") veriyor; uygulama bunu İngilizce haliyle yazıyordu. | "Telefonda kamera bulunamadı." |
-| 3 | Akıllı Hedef testi WebKit'te başarısızdı: sahte kamera `navigator.mediaDevices` nesnesine yazılıyordu, WebKit çöp toplamadan sonra nesneyi yeniden üretince gerçek kamera isteniyordu. Uygulamanın değil testin kusuru. | Sahte kamera `MediaDevices.prototype` üzerine kurulur. |
-| 4 | Sürüm 48 yayınlanırken iPhone paketinin yayını bir kez durdu: simülatördeki güncelleme adımı sırasında GitHub Pages tek bir 503 yanıtı verdi. | Adım, sunucu geçici hata verirse 3 kez dener. |
-| 5 | `tetik-ios.yml` hangi daldan çalışırsa çalışsın paketi yayınlıyordu (`tetik-ios` dalına itilen deneme de yayına giderdi). | Yalnız `main`'den yayınlanır; öbür dallarda derleme ve simülatör testi çalışır. |
+| 3 | Akıllı Hedef testinde WebKit'te kamera açılmıyordu: sahte kamera `navigator.mediaDevices` nesnesine yazılıyordu, WebKit çöp toplamadan sonra nesneyi yeniden üretince gerçek kamera isteniyordu. Uygulamanın değil testin kusuru. | Sahte kamera `MediaDevices.prototype` üzerine kurulur. |
+| 4 | Telefon kamerasında kare zamanı tarayıcının verdiği değerden alınıyor (`captureTime`, yoksa `expectedDisplayTime`); değer denetlenmiyordu. WebKit `captureTime`'ı çoğu zaman vermiyor, kendi testlerinde de güvenilmez sayılıyor. Değer başka bir saatle gelirse atışla eşleşmez, lazer hiç görülmez. Gerçek iPhone'da ölçülemedi; önlem olarak eklendi. | Değer şimdiki zamandan uzaksa (1 sn ileri, 5 sn geri) kullanılmaz; şimdiki zaman alınır. |
+| 5 | Sürüm 48 yayınlanırken iPhone paketinin yayını bir kez durdu: simülatördeki güncelleme adımı sırasında GitHub Pages tek bir 503 yanıtı verdi. | Adım, sunucu geçici hata verirse 3 kez dener. |
+| 6 | `tetik-ios.yml` hangi daldan çalışırsa çalışsın paketi yayınlıyordu (`tetik-ios` dalına itilen deneme de yayına giderdi). | Yalnız `main`'den yayınlanır; öbür dallarda derleme ve simülatör testi çalışır. |
 
-Linux WebKit'inde çalışmayan testler uygulamanın değil ortamın sınırı: `lazer_testi` ve `hedef_testi` (sahte kameranın
-tuval görüntüsü orada düzensiz ve düşük kare hızıyla, renk dönüşümünden geçerek geliyor; kısa lazer darbeleri kaçıyor),
+Linux WebKit'inde çalışmayan testler uygulamanın değil ortamın sınırı: `lazer_testi`, `hedef_testi` ve `akilli_hedef_testi`
+(sahte kameranın tuval görüntüsü orada düzensiz ve düşük kare hızıyla, renk dönüşümünden geçerek geliyor; kısa lazer
+darbeleri kaçıyor; aynı testlerin geri kalan denetimleri geçiyor),
 `komut_testi` (konuşma sentezi yok; iPhone yolu `iphone_komut_testi` ile deneniyor). `cams3_testi` akış yolunu dener,
 WebKit'te çalışmaması beklenen şeydir; oradaki yol `cams3_tek_testi` ile deneniyor.
 
@@ -42,7 +44,7 @@ WebKit'te çalışmaması beklenen şeydir; oradaki yol `cams3_tek_testi` ile de
 - `ios/sim_test.sh` 8. adım, `ios/cams3_olc.js`, `ios/sahte_cams3_calistir.js`: simülatördeki uygulama, derleme makinesinde
   çalışan sahte CamS3'e bağlanır, kareleri çözer ve görüntüdeki Hisar Akıllı Hedef'i bulur. "cams3 akis: BILGI" satırı
   iPhone'un akışı okutup okutmadığını yazar.
-- `tetik-testler.yml`, `webkit` işi: 35 tarayıcı testinin 31'i her değişiklikte WebKit'te de çalışır (üç parça, koşut).
+- `tetik-testler.yml`, `webkit` işi: 35 tarayıcı testinin 30'u her değişiklikte WebKit'te de çalışır (üç parça, koşut).
   `TARAYICI=webkit node tetik/test/<test>.js` ile tek test de çalıştırılabilir.
 - `test/cams3_tek_testi.js` (yeni, 39 denetim): kareleri tek tek alma yolu baştan sona. Chromium'da sahte kameranın akışı
   veri vermeden kesilir (`akisYok`); WebKit'te akış gerçekten motor yüzünden okunamaz. Son bölüm: iPhone uygulamasında akış

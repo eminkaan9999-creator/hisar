@@ -43,9 +43,9 @@ jobs:
   # uygulaması bu motoru kullanır; Chromium'da çalışan bir şey iPhone'da çalışmayabilir (sürüm 49: CamS3 akışı WebKit'te hiç
   # okunamıyordu). Linux'taki WebKit aynı motordur ama iPhone'un kendisi değildir; gerçek iPhone görüntüsü ve ölçümü için
   # tetik-ios.yml'deki simülatör testine bakılır.
-  # Burada çalışmayanlar (Chromium'da çalışır): lazer_testi ve hedef_testi (sahte kameranın tuval görüntüsü Linux WebKit'inde
-  # saniyede 2-3 kare ve renk dönüşümüyle gelir), komut_testi (Linux WebKit'inde konuşma sentezi yok; iPhone yolu
-  # iphone_komut_testi ile denenir), cams3_testi (akış yolu; WebKit'teki yol cams3_tek_testi).
+  # Burada çalışmayanlar (Chromium'da çalışır): lazer_testi, hedef_testi ve akilli_hedef_testi (sahte kameranın tuval görüntüsü
+  # Linux WebKit'inde düzensiz ve düşük kare hızıyla gelir, kısa lazer darbeleri kaçar), komut_testi (Linux WebKit'inde
+  # konuşma sentezi yok; iPhone yolu iphone_komut_testi ile denenir), cams3_testi (akış yolu; WebKit'teki yol cams3_tek_testi).
   # WebKit zamanlamaya daha duyarlı olduğu için başarısız olan test bir kez daha çalıştırılır; iki kez başarısızsa iş başarısızdır.
   webkit:
     runs-on: ubuntu-24.04
@@ -69,7 +69,7 @@ jobs:
           g++ -std=c++17 -O2 -I tetik/sensor/HisarSensor tetik/sensor/test/akis_testi.cpp -o "$OUT/akis_testi" && "$OUT/akis_testi" "$OUT" | tail -1
           python3 tetik/build.py >/dev/null
           calis() { AKIS_DIR="$OUT" TARAYICI=webkit timeout 900 node "tetik/test/$1" > "$OUT/$1.log" 2>&1; }
-          for t in tema_testi.js ekran_testi.js kullanim_testi.js kaldirma_testi.js mikrofon_testi.js alistirma_testi.js hesap_testi.js duzen_testi.js akilli_hedef_testi.js kopru_testi.js cams3_tek_testi.js ses_testi.js uygulama_guncelleme_testi.js iphone_komut_testi.js arayuz_testi.js saat_testi.js kamera_testi.js montaj_testi.js birlesik_testi.js baglanti_testi.js teshis_testi.js nisan_dogruluk_testi.js ota_testi.js bul_testi.js protokol_testi.js dayaniklilik_testi.js analiz_testi.js uyari_testi.js rapor_testi.js grafik_testi.js menu_testi.js; do
+          for t in tema_testi.js ekran_testi.js kullanim_testi.js kaldirma_testi.js mikrofon_testi.js alistirma_testi.js hesap_testi.js duzen_testi.js kopru_testi.js cams3_tek_testi.js ses_testi.js uygulama_guncelleme_testi.js iphone_komut_testi.js arayuz_testi.js saat_testi.js kamera_testi.js montaj_testi.js birlesik_testi.js baglanti_testi.js teshis_testi.js nisan_dogruluk_testi.js ota_testi.js bul_testi.js protokol_testi.js dayaniklilik_testi.js analiz_testi.js uyari_testi.js rapor_testi.js grafik_testi.js menu_testi.js; do
             n=$((n + 1)); [ $((n % 3 + 1)) -eq ${{ matrix.parca }} ] || continue
             echo "== $t (WebKit)"
             if ! calis "$t"; then

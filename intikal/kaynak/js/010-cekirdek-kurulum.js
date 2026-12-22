@@ -71,6 +71,9 @@ const kurulumUygula = (c, iz, izle) => {
   if (iz) store.set('it_kodham', iz);
   if (izle && store.get('it_izle') == null) store.set('it_izle', 1);
 };
+/* Bağlantı bu telefondaki birliğin kendi kurulumuysa (araca katıl, izle) ve güzergah kanaldan geliyorsa kurulum yeniden yazılmaz (v259):
+   bağlantıdaki eski güzergah süren ya da biten intikalin geçişlerini, notunu ve planını siliyordu */
+const kurulumGuncel = c => !!(CFG && CFG.c && CFG.pv) && kurulumKimlik(CFG) === kurulumKimlik(c);
 // Reddedilen bağlantılar (son 5)
 const kurRet = () => {
   const r = store.get('it_kodRet');
@@ -88,7 +91,8 @@ if (location.hash.startsWith('#k=')) {
       const c = kurulumOku(ham);
       if (store.get('it_kodham') === iz || !CFG || kurulumKimlik(CFG) === kurulumKimlik(c)) {
         LINKLE = true;
-        if (store.get('it_kodham') !== iz) {
+        if (kurulumGuncel(c)) store.set('it_kodham', iz);
+        else if (store.get('it_kodham') !== iz) {
           kurulumUygula(c, iz);
           setTimeout(() => toast('Kurulum yüklendi'), 300);
         }
@@ -152,6 +156,10 @@ async function kisaLinkYukle(zorla) {
   if (!zorla && CFG && kurulumKimlik(CFG) !== kurulumKimlik(c)) {
     KUR.bekleyen = { c, iz: kod, izle: true };
     return false;
+  }
+  if (!zorla && kurulumGuncel(c)) {
+    store.set('it_kodham', kod); // uygulama yeniden açılınca bağlantının soneki okunur (.arac, .izle)
+    return true;
   }
   kurulumUygula(c, kod, true);
   toast('Kurulum yüklendi');

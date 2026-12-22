@@ -135,12 +135,12 @@ async function msjGonderEk(txt, kime, ek) {
   msjBildir(r.o, r.hedef);
   return true;
 }
-// Bildirim gönderir (hedef: {kime:[kod]} | {yonetici:1} …); gönderen kendisi hariç
+// Bildirim gönderir (hedef: {kime:[kod]} | {yonetici:1} …); gönderen kendisi hariç. true: sunucu aldı
 async function pushHedef(metin, hedef, baslik) {
   const k = await pushKimlik();
-  if (!k) return;
+  if (!k) return false;
   try {
-    await fetch(SB + '/functions/v1/bildir', {
+    const r = await fetch(SB + '/functions/v1/bildir', {
       method: 'POST',
       keepalive: true,
       headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
@@ -148,7 +148,10 @@ async function pushHedef(metin, hedef, baslik) {
         Object.assign({ kanal: k.kanal, jeton: k.jeton, baslik: baslik || 'HİSAR İntikal Takip', metin, haric: kimBilgi().c }, hedef || {})
       )
     });
-  } catch (_) {}
+    return r.ok;
+  } catch (_) {
+    return false;
+  }
 }
 
 // ---- gönderilmeyi bekleyenler (Mesajlar ekranından yazılanlar) ----

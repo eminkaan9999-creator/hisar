@@ -177,14 +177,8 @@ async function bitenRotaKaydet() {
       p.a = [];
       const bit = nbSonOlay(EV) || Date.now();
       p.ad = noktaAdi(PTS[0]) + ' → ' + noktaAdi(PTS[PTS.length - 1]) + ' (' + new Date(bit).toLocaleDateString('tr-TR') + ')';
-      const ayni = x =>
-        x.ad === p.ad ||
-        (x.n &&
-          x.n.length === p.n.length &&
-          x.n[x.n.length - 1] &&
-          x.n[0] &&
-          hav(x.n[x.n.length - 1].ll, p.n[p.n.length - 1].ll) < 200 &&
-          hav(x.n[0].ll, p.n[0].ll) < 200);
+      // aynı plan: bütün noktaları aynı yerde (v259: uçları ve sayısı aynı, durakları başka plan da sayılıyordu)
+      const ayni = x => x.n && x.n.length === p.n.length && x.n.every((y, i) => hav(y.ll, p.n[i].ll) < 300);
       if ((PL.L || []).some(ayni) || (await plKaydet(p))) {
         store.set('it_bitenPlan', anah);
         arsivUygula();

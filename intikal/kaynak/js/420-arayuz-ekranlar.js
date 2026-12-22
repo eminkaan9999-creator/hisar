@@ -41,23 +41,26 @@ function plOzet(p) {
 // Liste görünümünü çizer: yeni plan, kaydedilmemiş taslak, aktif güzergah, kayıtlı planlar (yükleniyor / hata / boş durumlarıyla)
 function plListe() {
   const h = ['<div class="eylemler"><button type="button" class="dugme ana" data-is="plYeniB">' + ik('arti') + 'Yeni plan</button></div>'];
-  if (PL.taslak)
+  PL.taslaklar.forEach((p, i) =>
     h.push(
       '<div class="bildiri uyari ub-4">' +
         ik('kalem') +
         '<div><b>Kaydedilmemiş plan:</b> ' +
-        esc(PL.taslak.ad || 'Yeni plan') +
-        '<div class="eylemler ub-2"><button type="button" class="dugme kucuk" data-is="plTaslakAt">Bırak</button>' +
-        '<button type="button" class="dugme ana kucuk" data-is="plTaslakAc">Devam et</button></div></div></div>'
-    );
-  if (PTS && PTS.length > 1)
+        esc(p.ad || 'Yeni plan') +
+        '<div class="eylemler ub-2"><button type="button" class="dugme kucuk" data-is="plTaslakAt" data-i="' +
+        i +
+        '">Bırak</button><button type="button" class="dugme ana kucuk" data-is="plTaslakAc" data-i="' +
+        i +
+        '">Devam et</button></div></div></div>'
+    )
+  );
+  const uclar = PTS && PTS.length > 1 ? intikalUclar(yon === 'G' ? PTS : PTS.slice().reverse()) : null; // gidilen yönde
+  if (uclar)
     h.push(
       '<article class="kart olumlu ub-4"><div class="kart-bas"><span class="satir-ik olumlu">' +
         ik('rota') +
         '</span><h3 class="kart-ad">' +
-        esc(noktaAdi(PTS[0])) +
-        ' → ' +
-        esc(noktaAdi(PTS[PTS.length - 1])) +
+        esc(uclar.join(' → ')) +
         '<small>Aktif güzergah · ' +
         PTS.length +
         ' nokta · ' +
@@ -121,6 +124,10 @@ function plDuzen(p) {
   PL.ak = p;
   PL.kirli = !!p._taslak;
   delete p._taslak;
+  // öbür telefonların arada yaptığı değişiklik buna göre ayırt edilir (410 plKaydet)
+  const kayitli = PL.L.find(x => x.id === p.id);
+  PL.taban = p._tb || (kayitli ? plKopya(kayitli) : null);
+  delete p._tb;
   plGorunum(true);
   plCiz();
   pencereAc('ovPlan');
@@ -429,25 +436,30 @@ async function plUygula(p, sessiz) {
     toast('Planda en az iki nokta olmalı');
     return;
   }
-  if (
-    !sessiz &&
-    !(await onay(
-      '"' + p.ad + '" uygulansın mı?',
-      (konvoyCanli() ? 'Kanalda süren bir intikal var: yeni plan onu izleyenlerin ekranını da değiştirir. ' : '') +
-        'Güzergah ' +
-        p.n.length +
-        ' noktaya, araç ve personel bilgileri bu plana göre değişir; gidiş ve dönüş ilerlemesi sıfırlanır. Bugünkü intikalin raporunu önce Tümü → İntikal raporu ile kaydedin.',
-      { evet: 'Uygula' }
-    ))
-  )
-    return;
+  if (!sessiz) {
+    // yoldaki konvoyun güzergahı, geçişleri ve notu değişmez: plan, o intikal bitince yüklenir (150 gzMesgul)
+    const b = await cikisBaskaYurutuyor();
+    if (
+      !(await onay(
+        '"' + p.ad + '" uygulansın mı?',
+        b
+          ? (b.o.sad || 'Başka bir telefon') + ' şu an yolda. Onun intikali değişmez; bu plan, o intikal bitince telefonlara yüklenir.'
+          : 'Güzergah ' +
+              p.n.length +
+              ' noktaya, araç ve personel bilgileri bu plana göre değişir; gidiş ve dönüş ilerlemesi sıfırlanır.' +
+              (gecilen.size ? ' Son intikalin raporunu önce Tümü → İntikal raporu ile kaydedin.' : ''),
+        { evet: 'Uygula' }
+      ))
+    )
+      return;
+  }
   store.del('it_arsiv');
   setTimeout(() => {
     try {
       arsivUygula();
     } catch (_) {}
   }, 500);
-  const P = p.n.map(x => ['YKN', 'YKN', String(x.ad || '').slice(0, 160), '', +x.ll[0], +x.ll[1], 0]);
+  const P = plPts(p.n);
   dzKodla(P);
   const t = plToplam(p);
   /* bilgi notu bu intikal için baştan kurulur: yalnız plana yazılanlar gelir, yazılmayan yer boş kalır; önceki intikalden (olay yeri dışında) hiçbir bilgi taşınmaz */
@@ -511,21 +523,24 @@ const plKart = b => {
 const plKopya = p => JSON.parse(JSON.stringify(p));
 // Kaydedilmemiş planı saklar (pencere kapansa da uygulama yenilense de "Kaydedilmemiş plan" olarak geri gelir)
 function plTaslakSakla(p) {
-  PL.taslak = p;
-  store.set('it_plTaslak', p);
+  plTaslakYaz([Object.assign(plKopya(p), PL.taban ? { _tb: PL.taban } : {})].concat(PL.taslaklar.filter(x => x.id !== p.id)));
 }
+// Düzenleyici açıkken uygulama arka plana giderse telefon onu kapatabilir: yazılanlar durur
+function plTaslakTut() {
+  if (PL.ak && PL.kirli) plTaslakSakla(PL.ak);
+}
+window.addEventListener('pagehide', plTaslakTut);
+document.addEventListener('visibilitychange', () => document.hidden && plTaslakTut());
 // Düğme işleri (data-is)
 const PL_IS = {
   plYeniB: () => plDuzen(plYeni()),
-  plTaslakAc: () => {
-    const p = PL.taslak;
-    PL.taslak = null;
-    store.del('it_plTaslak');
-    if (p) plDuzen(Object.assign(p, { _taslak: 1 }));
+  // taslak kaydedilene ya da bırakılana dek durur
+  plTaslakAc: b => {
+    const p = PL.taslaklar[+b.dataset.i];
+    if (p) plDuzen(Object.assign(plKopya(p), { _taslak: 1 }));
   },
-  plTaslakAt: () => {
-    PL.taslak = null;
-    store.del('it_plTaslak');
+  plTaslakAt: b => {
+    plTaslakYaz(PL.taslaklar.filter((x, i) => i !== +b.dataset.i));
     plListe();
   },
   plYukle: () => plYukle(),
@@ -654,21 +669,34 @@ const PL_IS = {
     b.classList.add('yukleniyor');
     let ok;
     try {
-      ok = await plKaydet(p);
+      ok = await plKaydet(p, PL.taban);
     } catch (_) {
       ok = false;
     } finally {
       b.disabled = false;
       b.classList.remove('yukleniyor');
     }
+    const bir = p._bir;
+    delete p._bir;
     if (ok) {
+      plTaslakYaz(PL.taslaklar.filter(x => x.id !== p.id));
       PL.kirli = false;
       if (PL.ak === p) {
+        PL.taban = plKopya(p);
         plGorunum(true);
-        plEylemCiz();
+        if (bir) {
+          plCiz();
+          plOnizle();
+        } else plEylemCiz();
       }
     }
-    toast(ok ? 'Plan kaydedildi · bütün hesaplar görebilir' : 'Kaydedilemedi, bağlantıyı kontrol edin');
+    toast(
+      !ok
+        ? 'Kaydedilemedi, bağlantıyı kontrol edin'
+        : bir
+          ? 'Plan kaydedildi · başka telefondaki değişiklikle birleştirildi'
+          : 'Plan kaydedildi · bütün hesaplar görebilir'
+    );
   }
 };
 $('ovPlan').addEventListener('click', e => {

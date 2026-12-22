@@ -312,6 +312,7 @@ async function uzakIsle(txt, sunucuT) {
   if (kim === CS.uzakKim) return;
   if (st && CS.uzakST && st < CS.uzakST - 1000) return;
   if (!st && o.t <= (CS.uzakT || 0) && (o.sc || '') === (CS.uzakSc || '')) return;
+  if (!(await gzYayinUyar(o)) || watchId != null) return; // yüklü güzergah bu yayının intikalinin değil (150)
   CS.uzakKim = kim;
   CS.uzakT = o.t; /* aynı satırı her okumada yeniden işleme: tahmini ilerleme geri sıçramasın */
   CS.uzakSc = o.sc || '';

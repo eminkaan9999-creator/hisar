@@ -69,6 +69,12 @@ function aracim() {
     return { i: 0, plaka: '', tip: '', kom: '' }; // açılışta not ve araç alanları henüz kurulmadı
   }
 }
+// Bu telefonun kesin bilinen plakası; bilinmiyorsa '' (v259: aracı yazılmamış telefonda kontrol formu konvoy komutanının plakasıyla açılıyordu)
+function benimPlaka() {
+  const a = store.get('it_arac') || {},
+    s = a.plaka ? a : watchId != null ? aracim() : aracimSecili(aracimAday());
+  return (s && s.plaka) || '';
+}
 /* Ana konvoyun aracı { plaka, tip }: yürüten telefonda kendi aracı; izleyen ve konvoya araç olarak katılan telefonda ana satırla gelen,
    yürüten telefon eski sürümse notun ilk aracı */
 function anaArac() {

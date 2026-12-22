@@ -36,7 +36,7 @@ function molaSuresi(t0, now) {
 function ortHiz() {
   const now = Date.now();
   const ev0 = EV.find(e => e.k === 0 && e.t === 'gec');
-  const t0 = dtgZaman(yon === 'G' ? N().tG : N().tD) || (ev0 && ev0.ts);
+  const t0 = (ev0 && ev0.ts) || dtgZaman(yon === 'G' ? N().tG : N().tD);
   let genel = null;
   if (t0 && now > t0 + 20 * 60000 && prog > 5000) {
     const sur = (now - t0 - molaSuresi(t0, now)) / 1000;

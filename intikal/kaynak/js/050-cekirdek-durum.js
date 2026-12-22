@@ -116,8 +116,8 @@ function kayitYaz(k, v) {
    güzergahla uyuşmuyorsa eski ilerleme yeni noktalara uygulanmaz. Uygulama içindeki güzergah değişikliği (düzenleme,
    noktayı yola taşıma, başka telefondan güncelleme) kayıtları kendi güzergahına taşır (rotaImzaTazele); onlar silinmez.
    gz'siz kayıt (v220'nin ya da eski sürümün yazdığı) denetlenmez. */
-function rotaImza() {
-  return PTS.map(p => [Math.round(+p[4] * 1e4) / 1e4, Math.round(+p[5] * 1e4) / 1e4]);
+function rotaImza(P = PTS) {
+  return P.map(p => [Math.round(+p[4] * 1e4) / 1e4, Math.round(+p[5] * 1e4) / 1e4]);
 }
 // Kayıt bugünkü güzergaha mı ait: nokta sayısı aynı ve her nokta 300 m içinde (küçük düzeltme ilerlemeyi korur); kayıt yoksa uyar
 function kayitRotasiUyar(s) {

@@ -321,7 +321,8 @@ function oncekiKonum() {
   if (o && o.t && o.p != null && o.p <= prog + 5000 && Date.now() - o.t < 36 * 3600e3 && (o.iid == null || o.iid === intikalKimlik()))
     return o;
   const n = N(),
-    t0 = dtgZaman(yon === 'G' ? n.tG : n.tD);
+    st0 = EV.find(e => e.k === 0 && e.t === 'gec'),
+    t0 = (st0 && st0.ts) || dtgZaman(yon === 'G' ? n.tG : n.tD);
   if (t0 && t0 < Date.now()) return { p: 0, t: t0 };
   return null;
 }
@@ -611,6 +612,14 @@ function yarimEski() {
 }
 // Aynı güzergahta yeni intikal: önceki ilerleme silinir, ekran ve not baştan kurulur
 function intikalYeniden() {
+  // nota önceki intikal için elle yazılan olay tarihi yenisine taşınmaz (v259)
+  const tk = yon === 'G' ? 'tG' : 'tD';
+  if (CFG && CFG.n && CFG.n[tk]) {
+    if (!NB.bekleyen) NB.taban = nbKopya(CFG.n);
+    CFG.n[tk] = '';
+    if (CFG.sb) CFG.sb[tk] = '';
+    nbDegisti();
+  }
   intikalSifirla([yon]);
   saveProg();
   arsivUygula();
@@ -665,12 +674,6 @@ async function startStop(sec) {
       try {
         render(false);
       } catch (_) {}
-    /* takip sürerken gelen başka intikalin güzergahı (150 gzOku, GZ.bekleyen) 30 sn beklemeden yüklenir. GZ, güzergah
-       alanının 150'sinde tanımlıdır (birleşince var olur); bu alan kopyasında yoksa dokunulmaz */
-    try {
-      // eslint-disable-next-line no-undef
-      if (typeof GZ !== 'undefined' && GZ.bekleyen) gzOku();
-    } catch (_) {}
     return;
   }
   if (!navigator.geolocation) {
@@ -683,6 +686,7 @@ async function startStop(sec) {
     CIKIS.hazir = 1;
     try {
       await gzTaze();
+      if (GZ.bekleyen && !sec.bu) await gzBekleyenAl(); // sec.bu: yeni intikal beklerken bu intikalin dönüşü seçildi (560 yolaCik)
     } finally {
       CIKIS.hazir = 0;
     }

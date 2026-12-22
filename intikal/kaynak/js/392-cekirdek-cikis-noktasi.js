@@ -176,7 +176,8 @@ async function cikisUygula(k, elle, oto) {
   }
   return cikisDegisir() && (!oto || watchId == null) ? cikisTasi(k, c.geride, null, adP, oto, !elle && !oto) : false;
 }
-// Bu intikali başka bir telefon mu yürütüyor (varmamış, durdurulmamış; son 30 dakikada, hareketi yazılmışsa son 3 saatte yayını var):
+// Bu intikali başka bir telefon mu yürütüyor (varmamış, durdurulmamış; son 30 dakikada, hareketi yazılmışsa son 3 saatte yayını var;
+// konaklıyorsa planlanan kalkıştan 3 saat sonrasına dek):
 // {o: yayını, s: sunucu satırı}, yoksa null; çekim yoksa ya da kanal 4 sn'de okunamadıysa undefined. oto: güzergahın bu hâliyle yola
 // çıkılıp son 12 saatte bitirilmiş intikal de sayılır (notundaki YÇN kendiliğinden değişmesin)
 async function cikisBaskaYurutuyor(oto) {
@@ -191,7 +192,7 @@ async function cikisBaskaYurutuyor(oto) {
       gecti = Array.isArray(o.g) && o.g.length;
     if (oto && gecti && (s.t || 0) > (CFG.pv || 0) && yas < 12 * 3600e3) return { o, s };
     if (konvoyVarmis(o) || o.son) return null;
-    return yas < (gecti ? 180 : 30) * 60000 ? { o, s } : null;
+    return yas < (gecti ? 180 : 30) * 60000 || konvoyKonakta(o) ? { o, s } : null;
   } catch (_) {
     return null;
   }
@@ -212,10 +213,13 @@ async function devralSor() {
   const b = await cikisBaskaYurutuyor();
   if (b === undefined) CS.devralBak = 1; // kanal okunamadı: ilk yayından önce bakılır (devralGec)
   if (!b) return 'yok';
+  if (baskaIntikal(b.o)) return (await yeniKonvoyOnay(b)) ? 'yok' : 'vazgec';
   if (!(await devralOnay(b))) return 'vazgec';
   await uzakIsle(b.s.veri, b.s.t);
   return 'al';
 }
+// Yoldaki konvoyun intikali bu telefondakinden başka mı (kimlikleri bilinen iki ayrı intikal, 150)
+const baskaIntikal = o => !!+o.iid && !!gzIid() && +o.iid !== gzIid();
 /* Takip, kanal okunamadan başladıysa (çekim yok) ilk yayından önce bakılır (080 yayinla). Konvoyu başka telefon yürütüyorsa sorulur;
    yanıtlanana dek yayın gitmez, onun takibi kapanmaz. "Vazgeç": bu telefon durur ve o konvoyu izler. true: yayın gidebilir */
 async function devralGec() {
@@ -224,7 +228,7 @@ async function devralGec() {
   try {
     const b = await cikisBaskaYurutuyor();
     if (b === undefined || watchId == null) return false;
-    if (!b || (await devralOnay(b))) {
+    if (!b || (await (baskaIntikal(b.o) ? yeniKonvoyOnay(b) : devralOnay(b)))) {
       CS.devralBak = 0;
       if (b && b.o.sb >= (CS.basT || 0)) store.set('it_basT', (CS.basT = b.o.sb + 1));
       return watchId != null;
@@ -241,18 +245,17 @@ async function devralGec() {
     CIKIS.devSoru = 0;
   }
 }
-// Yeni güzergah (hızlı konvoy, plan) yoldaki konvoyunkinin yerine geçecekse sorulur. true: devam
+// Yeni intikal (hızlı konvoy, plan) yoldaki konvoyunkinin yerine geçecekse sorulur. true: devam
+const yeniKonvoyOnay = b =>
+  onay(
+    'Yolda bir konvoy var',
+    (b.o.sad || 'Başka bir telefon') +
+      ' şu an bir intikali yürütüyor. Yenisi başlarsa güzergah bütün telefonlarda değişir, onun takibi kapanır ve ilerlemesi silinir.',
+    { evet: 'Yine de başlat', tehlike: true }
+  );
 async function yeniKonvoySor() {
   const b = await cikisBaskaYurutuyor();
-  return (
-    !b ||
-    onay(
-      'Yolda bir konvoy var',
-      (b.o.sad || 'Başka bir telefon') +
-        ' şu an bir intikali yürütüyor. Yenisi başlarsa güzergah bütün telefonlarda değişir, onun takibi kapanır ve ilerlemesi silinir.',
-      { evet: 'Yine de başlat', tehlike: true }
-    )
-  );
+  return !b || yeniKonvoyOnay(b);
 }
 // "Yola çık"tan hemen önce: çıkış bulunulan yere alınır. Konum yoksa ya da çıkış ±60 m'den kaba bir konumla taşınacaksa en çok
 // 5 sn daha iyisi beklenir; iyi konum gelmezse plandaki çıkışla başlanır, ilk iyi konumda bakılır

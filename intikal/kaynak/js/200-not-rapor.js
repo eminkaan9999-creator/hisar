@@ -3,7 +3,8 @@ function raporVeri() {
   const n = N(),
     G = yon === 'G',
     st = EV.find(e => e.k === 0 && e.t === 'gec');
-  const t0 = dtgCoz(G ? n.tG : n.tD) || (st && st.ts);
+  // hareket saati kayıttandır; notta elle yazılan "olay tarihi" yalnız kayıt yoksa (v259: rapor, yazılan tarihe göre süre ve hız veriyordu)
+  const t0 = (st && st.ts) || dtgCoz(G ? n.tG : n.tD);
   const vr = EV.find(e => e.k === last() && e.t === 'var');
   // intikalin sonu: varış; varışı yazılmadan biten intikalde son olay, sürende şimdi (açık kalan mola oraya dek sayılır)
   const son_ = arsivMi() ? sonOlay() : 0,

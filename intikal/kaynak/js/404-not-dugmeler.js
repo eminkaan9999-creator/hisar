@@ -90,7 +90,8 @@ function notMetnindenEsitle(metin) {
   const st0 = EV.find(e => e.k === 0 && e.t === 'gec'),
     yeniIT = [],
     sil = new Set(SIL);
-  let son = dtgCoz(yon === 'G' ? N().tG : N().tD) || (st0 && st0.ts) || Date.now() - 12 * 3600e3;
+  let son = (st0 && st0.ts) || dtgCoz(yon === 'G' ? N().tG : N().tD) || Date.now() - 12 * 3600e3,
+    konak = false;
   M.filter(m => m.n >= 2).forEach((m, j) => {
     let ts = null;
     const a = maddeGunAyir(m.t); // "23 Aralık 2026 günü …": gün maddenin saatine geçer, yazısından çıkar (not yazılırken yeniden eklenir)
@@ -100,9 +101,12 @@ function notMetnindenEsitle(metin) {
     if (s) {
       const d = new Date(son);
       d.setHours(+s[1], +s[2], 0, 0);
-      if (!a.g && son - d.getTime() > 12 * 3600e3) d.setDate(d.getDate() + 1);
+      // saat geriye gittiyse gece geçilmiştir: konaklamadan sonra hemen, başka yerde 4 saatten çok geri gidince (birkaç dakikalık
+      // sıra karışıklığı ertesi gün sayılmaz)
+      if (!a.g && son - d.getTime() > (konak ? 0 : 4 * 3600e3)) d.setDate(d.getDate() + 1);
       ts = d.getTime();
     }
+    konak = /konakla/i.test(m.t);
     if (ts == null || ts < son) ts = son + 60000;
     son = ts;
     ORD.forEach((pi, k) => {
@@ -213,15 +217,10 @@ function ayarKaydet() {
     pencereKapat('ovAyar');
     return;
   }
+  // yalnız burada değişen gider: başka telefonun bu arada doldurduğu personel, komutan ve plakalar silinmez (v259)
+  if (!NB.bekleyen) NB.taban = nbKopya(CFG.n);
   sbKaydet();
-  CFG.n.nv = Date.now();
-  try {
-    nbTuret(CFG.n);
-  } catch (_) {}
-  store.set('it_cfg', CFG);
-  try {
-    nbKirli();
-  } catch (_) {}
+  nbDegisti();
   SBD = null;
   SBD_KIRLI = false;
   pencereKapat('ovAyar');

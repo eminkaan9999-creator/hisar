@@ -350,8 +350,58 @@ const FD = {
   gid: '',
   taslakT: 0,
   istenen: '',
-  zs: 0
+  zs: 0,
+  hc: '', // formu dolduran hesabın kodu
+  oz: '', // son kaydın özeti: "son değişiklik" saati yalnız içerik değişince ilerler
+  dt: 0, // son gerçek değişiklik
+  ciz: 0, // formun çizildiği an (dokunulmamış tarih ve saat gönderirken tazelenir)
+  eski: null // boş açılan formda, üstündeki "Sürdür" ile geri alınabilecek eski yarım form
 };
+/* Yarım form 3 saat bu denetimin devamı sayılır. Daha eskisi (dünkü) kendiliğinden geri yüklenmez, yalnız "Sürdür" denince ve imzasız gelir;
+   başka hesabın yarım formu hiç gelmez (v259: dünkü işaretler ve imza bugünün tarihiyle, ortak telefonda önceki sürücünün imzasıyla
+   gidiyordu) */
+const FORM_TAZE = 3 * 3600e3;
+function formHesap() {
+  return (kimBilgi() || {}).c || '';
+}
+function formTaslakOku(fid) {
+  const T = (store.get('it_formTaslak') || {})[fid];
+  return T && typeof T === 'object' && (T.hc == null || T.hc === formHesap()) ? T : null;
+}
+// Formun içeriğinin özeti; hiçbir şey girilmemişse ''
+function formOzet() {
+  const dolu = o => Object.keys(o).filter(k => o[k]);
+  if (
+    !Object.keys(FD.cev).length &&
+    !Object.keys(FD.a).length &&
+    !dolu(FD.not).length &&
+    !dolu(FD.e).length &&
+    !FD.ack &&
+    !FD.talOk &&
+    !FD.im.s &&
+    !FD.im.a &&
+    !Object.keys(FD.foto).length
+  )
+    return '';
+  return JSON.stringify([
+    FD.bakim,
+    FD.cev,
+    FD.not,
+    FD.a,
+    FD.e,
+    FD.ack,
+    FD.talOk,
+    (FD.im.s || '').length,
+    (FD.im.a || '').length,
+    Object.keys(FD.foto).map(i => (FD.foto[i] || '').length)
+  ]);
+}
+// Bellekteki formu boşaltır (çıkışta, gönderilince)
+function formBirak() {
+  clearTimeout(FD.zs);
+  FD.f = null;
+  FD.eski = null;
+}
 const formHbAtla = m => !!(m.hb && FD.bakim && FD.bakim !== 'Dönüş');
 const formSecAd = s => String(s.ad || s.k || '').replace(/^[✓✔✗✘×⊗☐☑]\s*/u, '');
 const formSecTon = (f, s) => (s.kotu ? 'tehlike' : s === f.secenek[0] ? 'olumlu' : 'bilgi');
@@ -443,17 +493,21 @@ function formSecimCiz(L_) {
       '</div>'
   });
 }
-// Seçilen şablonla formu başlatır; bellekte ya da telefonda yarım kalanı varsa onu geri yükler
-async function formBaslat(f) {
+// Seçilen şablonla formu başlatır; bellekte ya da telefonda yarım kalanı varsa onu geri yükler. eski: "Sürdür" denen eski yarım form
+async function formBaslat(f, eski) {
   if (!f) return;
-  if (FD.f && FD.f.id !== f.id) formSakla(true);
+  const hc = formHesap();
+  if (FD.f && FD.hc !== hc) formBirak();
+  if (FD.f && !eski) formSakla(true);
+  if (FD.f && FD.f.id === f.id && (eski || Date.now() - FD.dt >= FORM_TAZE)) FD.f = null;
   if (!Array.isArray(f.secenek) || !f.secenek.length)
     f.secenek = [
       { k: 'ok', ad: 'Uygun' },
       { k: 'x', ad: 'Arızalı', kotu: 1 }
     ];
   if (!FD.f || FD.f.id !== f.id) {
-    const T = (store.get('it_formTaslak') || {})[f.id],
+    const K_ = eski || formTaslakOku(f.id),
+      T = eski || !K_ || Date.now() - (+K_.t || 0) < FORM_TAZE ? K_ : null,
       nes = x => (x && typeof x === 'object' ? Object.assign({}, x) : {});
     Object.assign(FD, {
       adim: 0,
@@ -468,11 +522,15 @@ async function formBaslat(f) {
       foto: {},
       fotoId: {},
       gid: '',
-      taslakT: 0
+      taslakT: 0,
+      hc,
+      oz: '',
+      dt: Date.now(),
+      eski: T ? null : K_
     });
     if (T) {
       Object.assign(FD, {
-        adim: +T.adim || 0,
+        adim: eski ? 0 : +T.adim || 0,
         bakim: f.bakim && f.bakim.includes(T.bakim) ? T.bakim : FD.bakim,
         cev: nes(T.cev),
         not: nes(T.not),
@@ -480,13 +538,17 @@ async function formBaslat(f) {
         e: nes(T.e),
         ack: String(T.ack || ''),
         talOk: !!T.talOk,
-        im: { s: formResim(T.im && T.im.s) ? T.im.s : null, a: formResim(T.im && T.im.a) ? T.im.a : null },
+        im: eski ? FD.im : { s: formResim(T.im && T.im.s) ? T.im.s : null, a: formResim(T.im && T.im.a) ? T.im.a : null },
         fotoId: nes(T.fotoId),
         gid: typeof T.gid === 'string' ? T.gid : '',
         taslakT: +T.t || Date.now()
       });
+      // eski formun tarihi ve saati bugünkü denetimin değildir: yeniden kendiliğinden yazılır
+      if (eski) (f.alanlar || []).forEach(a => (a.oto === 'tarih' || a.oto === 'saat') && delete FD.a[a.k]);
       const ft = await formOnbOku('form-' + formId10(f.id));
       if (ft) for (const i of Object.keys(ft)) if (formResim(ft[i])) FD.foto[i] = ft[i];
+      FD.oz = formOzet();
+      FD.dt = eski ? Date.now() : +T.t || Date.now();
     }
   }
   FD.f = f;
@@ -503,7 +565,7 @@ function formAdimlar(f) {
 function formOtoDeger(a) {
   const ar = store.get('it_arac') || {},
     h = store.get('it_hesap') || {};
-  if (a.oto === 'plaka') return ar.plaka || kendiPlaka();
+  if (a.oto === 'plaka') return benimPlaka();
   if (a.oto === 'tip') return ar.tip || '';
   if (a.oto === 'ben') return h.ad || '';
   if (a.oto === 'kom') return ar.kom || '';
@@ -527,6 +589,7 @@ function formCiz() {
     ov = $('ovForm'),
     A = formAdimlar(f);
   FD.adim = Math.min(Math.max(0, FD.adim | 0), A.length - 1);
+  FD.ciz = Date.now();
   formBaslik(ov, f.kisa || 'Kontrol formu', f.ad || '');
   pencereKur('ovForm', {
     govde: A.map(
@@ -560,7 +623,13 @@ function formBilgiHTML(f) {
         '<div><b>Yarım kalan form geri yüklendi</b> (' +
         esc(formZaman(FD.taslakT)) +
         '). <button type="button" class="dugme sessiz kucuk" data-is="bastan">Baştan başla</button></div></div>'
-      : '') +
+      : FD.eski
+        ? '<div class="bildiri bilgi">' +
+          ik('bilgi') +
+          '<div><b>Yarım kalan form var</b> (' +
+          esc(formZaman(+FD.eski.t || 0)) +
+          '). <button type="button" class="dugme sessiz kucuk" data-is="surdur">Sürdür</button></div></div>'
+        : '') +
     (f.uyari ? '<div class="bildiri uyari ub-3">' + ik('uyari') + '<div>' + esc(f.uyari) + '</div></div>' : '') +
     '<div class="form ub-4">' +
     (Array.isArray(f.bakim) && f.bakim.length
@@ -842,6 +911,7 @@ function formTik(e) {
     FD.im[b.dataset.no === 'imzaS' ? 's' : 'a'] = null;
     formSakla();
   } else if (is === 'bastan') formBastan();
+  else if (is === 'surdur') formBaslat(FD.f, FD.eski);
   else if (is === 'sablon-sec') formBaslat(FR.L.find(x => x.id === b.dataset.no));
   else if (is === 'sablonlar') formSablonAc();
   else if (is === 'yeniden') formAc(FD.istenen);
@@ -1011,18 +1081,14 @@ function formSakla(hemen) {
   }
   const f = FD.f;
   if (!f) return;
-  const dolu =
-    Object.keys(FD.cev).length ||
-    Object.keys(FD.a).length ||
-    Object.values(FD.not).some(Boolean) ||
-    Object.values(FD.e).some(Boolean) ||
-    FD.ack ||
-    FD.talOk ||
-    FD.im.s ||
-    FD.im.a ||
-    Object.keys(FD.foto).length;
-  const T = store.get('it_formTaslak') || {};
-  if (dolu)
+  const oz = formOzet(),
+    T = store.get('it_formTaslak') || {};
+  if (!oz && FD.eski) return; // boş açılan forma bir şey yazılmadı: eski yarım form durur
+  if (oz !== FD.oz) {
+    FD.oz = oz;
+    FD.dt = Date.now();
+  }
+  if (oz)
     T[f.id] = {
       bakim: FD.bakim,
       adim: FD.adim,
@@ -1035,7 +1101,8 @@ function formSakla(hemen) {
       im: FD.im,
       fotoId: FD.fotoId,
       gid: FD.gid,
-      t: Date.now()
+      hc: FD.hc,
+      t: FD.dt
     };
   else delete T[f.id];
   if (Object.keys(T).length) store.set('it_formTaslak', T);
@@ -1046,7 +1113,27 @@ async function formGonder() {
   const f = FD.f,
     ov = $('ovForm');
   if (!f) return;
-  const A = formAdimlar(f);
+  if (Date.now() - FD.dt >= FORM_TAZE) {
+    toast('Bu form ' + formZaman(FD.dt) + ' saatinde doldurulmuştu; bugünkü denetim için baştan açıldı');
+    return formBaslat(f);
+  }
+  const A = formAdimlar(f),
+    alanGir = a => ov.querySelector('[data-a="' + CSS.escape(a.k) + '"]');
+  // açık kalan formun dokunulmamış tarihi ve saati gönderme anınınkidir
+  if (Date.now() - FD.ciz > 30 * 60000)
+    (f.alanlar || []).forEach(a => {
+      const i = (a.oto === 'tarih' || a.oto === 'saat') && FD.a[a.k] == null && alanGir(a);
+      if (i) i.value = formOtoDeger(a);
+    });
+  const plA = (f.alanlar || []).find(a => a.oto === 'plaka' || a.k === 'plaka'),
+    plG = plA && alanGir(plA);
+  if (plG && !plG.value.trim()) {
+    formAdimGoster(0);
+    plG.setAttribute('aria-invalid', 'true');
+    plG.focus();
+    toast('Aracın plakasını yazın');
+    return;
+  }
   for (let n = 1; n < A.length - 1; n++)
     if (!formBolumDenetle(A[n].bi, false)) {
       formAdimGoster(n);
@@ -1076,64 +1163,91 @@ async function formGonder() {
   if (!kimSor(false)) return;
   const dg = $('frGonder');
   formDugmeBekle(dg, true);
+  /* Gönderilen, "Gönder"e basıldığı andaki formdur: fotoğraf yüklenirken pencere kapatılıp başka form açılabilir (v259: form, öbür formun
+     işaretleriyle ve imzasız gidiyordu). bu(): ekrandaki form hâlâ bu form; saklaS: kendi taslağına yazar */
+  const S = Object.assign({}, FD, {
+      cev: Object.assign({}, FD.cev),
+      not: Object.assign({}, FD.not),
+      e: Object.assign({}, FD.e),
+      im: Object.assign({}, FD.im),
+      foto: Object.assign({}, FD.foto),
+      fotoId: Object.assign({}, FD.fotoId)
+    }),
+    bu = () => FD.f === f && FD.hc === S.hc,
+    durum = (m, h) => bu() && formDurum(m, h),
+    saklaS = () => {
+      if (bu()) {
+        Object.assign(FD.fotoId, S.fotoId);
+        FD.gid = S.gid;
+        return formSakla(true);
+      }
+      const T = store.get('it_formTaslak') || {};
+      if (T[f.id]) {
+        T[f.id].fotoId = Object.assign({}, T[f.id].fotoId, S.fotoId);
+        T[f.id].gid = S.gid;
+        store.set('it_formTaslak', T);
+      }
+    };
   try {
     const alan = {};
     (f.alanlar || []).forEach(a => {
-      const i = ov.querySelector('[data-a="' + CSS.escape(a.k) + '"]');
+      const i = alanGir(a);
       alan[a.k] = i ? i.value.trim() : '';
     });
     const ekV = {};
     (f.ekler || []).forEach(x => {
-      const v = String(FD.e[x.k] || '').trim();
+      const v = String(S.e[x.k] || '').trim();
       if (v) ekV[x.k] = v;
     });
     const fotos = [],
-      sira = Object.keys(FD.foto).filter(i => FD.foto[i]);
+      sira = Object.keys(S.foto).filter(i => S.foto[i]);
     for (const i of sira) {
       const p = f.fotolar[i] || { ad: 'Fotoğraf' };
-      formDurum('Fotoğraf yükleniyor (' + (fotos.length + 1) + '/' + sira.length + ')…');
-      if (!FD.fotoId[i]) {
-        FD.fotoId[i] = await fotoYukle(FD.foto[i], null, p.ad);
-        formSakla(true);
+      durum('Fotoğraf yükleniyor (' + (fotos.length + 1) + '/' + sira.length + ')…');
+      if (!S.fotoId[i]) {
+        S.fotoId[i] = await fotoYukle(S.foto[i], null, p.ad);
+        saklaS();
       }
-      fotos.push({ ad: p.ad, id: FD.fotoId[i] });
+      fotos.push({ ad: p.ad, id: S.fotoId[i] });
     }
     const kotu = new Set(f.secenek.filter(s => s.kotu).map(s => s.k));
-    const kotuL = Object.keys(FD.cev).filter(k => kotu.has(FD.cev[k]));
+    const kotuL = Object.keys(S.cev).filter(k => kotu.has(S.cev[k]));
     const kim = kimBilgi();
-    if (!FD.gid) {
-      FD.gid = yeniId();
-      formSakla(true);
+    if (!S.gid) {
+      S.gid = yeniId();
+      saklaS();
     }
-    const id = FD.gid;
+    const id = S.gid;
     const k = {
       id,
       f: f.id,
       kisa: f.kisa,
       ad: f.ad,
-      bakim: FD.bakim,
+      bakim: S.bakim,
       alan,
-      cev: FD.cev,
-      not: FD.not,
-      ack: FD.ack || '',
+      cev: S.cev,
+      not: S.not,
+      ack: S.ack || '',
       fotos,
       kotu: kotuL.length,
       birim: benimBirim(),
       ek: ekV,
-      talOk: !!FD.talOk,
-      imza: { s: FD.im.s || null, a: FD.im.a || null },
+      talOk: !!S.talOk,
+      imza: { s: S.im.s || null, a: S.im.a || null },
       kim: { ad: kim.ad, c: kim.c },
-      plaka: alan.plaka || kendiPlaka(),
+      plaka: alan.plaka || benimPlaka() || 'plaka yazılmadı',
+      bl: formMaddeleri(f), // işaretler bu maddelerindir: şablon sonradan değişse de kayıt aynı okunur
+      sc: f.secenek.map(s => ({ k: s.k, ad: s.ad, kotu: s.kotu ? 1 : 0 })),
       t: Date.now(),
       durum: 'bekliyor'
     };
-    formDurum('Gönderiliyor…');
+    durum('Gönderiliyor…');
     if (!(await satirYaz('k' + id, k))) throw new Error('Form kaydedilemedi. Bağlantıyı denetleyip yeniden gönderin.');
     FK.set(id, { t: Date.now(), k });
     const ozet =
       '📋 ' +
       f.kisa +
-      (FD.bakim ? ' (' + FD.bakim + ')' : '') +
+      (S.bakim ? ' (' + S.bakim + ')' : '') +
       ' – ' +
       k.plaka +
       ' · ' +
@@ -1155,16 +1269,35 @@ async function formGonder() {
     );
     store.set('it_sonForm', { id, t: k.t, kisa: f.kisa });
     formTaslakSil(f.id);
-    FD.f = null;
     formDugmeBekle(dg, false);
-    pencereKapat('ovForm');
-    toast('Form gönderildi, komutan onayı bekleniyor');
+    const onde = bu() || !pencereAcikMi('ovForm');
+    if (bu()) {
+      formBirak();
+      pencereKapat('ovForm');
+    }
+    toast((onde ? '' : f.kisa + ': ') + 'Form gönderildi, komutan onayı bekleniyor');
     if (pencereAcikMi('ovKfL')) formListeYenile();
-    else if (typeof msjAc === 'function') msjAc('');
+    else if (onde && typeof msjAc === 'function') msjAc('');
   } catch (e) {
-    formDurum(e.message || 'Gönderilemedi', 1);
+    if (bu()) formDurum(e.message || 'Gönderilemedi', 1);
+    else toast(f.kisa + ': ' + (e.message || 'Gönderilemedi'));
     formDugmeBekle(dg, false);
   }
+}
+// Kayda yazılan madde metinleri [{ ad, m: [{ t, hb }] }]
+function formMaddeleri(f) {
+  return (f.bolumler || []).map(b => ({ ad: b.ad, m: (b.maddeler || []).map(m => (m.hb ? { t: m.t, hb: 1 } : { t: m.t })) }));
+}
+/* Kaydın kendi maddeleriyle şablon. Şablon sonradan değiştiyse eski kayıttaki "Arızalı", yeni listenin aynı sıradaki maddesine yazılıyordu
+   (v259). Eski sürümün kaydında maddeler yoktur: bugünkü şablon */
+function formKayitSablon(k, f) {
+  if (!f || !Array.isArray(k.bl)) return f;
+  return Object.assign({}, f, {
+    bolumler: k.bl
+      .filter(b => b && Array.isArray(b.m))
+      .map(b => ({ ad: String(b.ad || ''), maddeler: b.m.filter(m => m && m.t).map(m => ({ t: String(m.t), hb: m.hb ? 1 : 0 })) })),
+    secenek: Array.isArray(k.sc) && k.sc.length ? k.sc.filter(s => s && s.k) : f.secenek
+  });
 }
 
 // ---- kayıtlar: okuma, liste, ayrıntı, onay ----
@@ -1265,11 +1398,11 @@ async function kfDetay(id) {
     f = g ? null : (await formlarOku()).find(x => x.id === k.f) || null;
   if (KFD.id !== id) return;
   KFD.k = k;
-  KFD.f = f;
+  KFD.f = g ? null : formKayitSablon(k, f);
   const karar = zincirdeMi(k.birim) && (k.kim || {}).c !== kimBilgi().c && k.durum !== 'onayli';
   formBaslik(ov, g ? 'Göreve çıkış' : k.kisa || 'Kontrol formu', k.plaka || '');
   pencereKur('ovKfD', {
-    govde: g ? kfGorevHTML(k) : kfFormHTML(k, f),
+    govde: g ? kfGorevHTML(k) : kfFormHTML(k, KFD.f),
     alt: karar
       ? '<button type="button" class="dugme" data-is="duzelt">Düzeltme iste</button><button type="button" class="dugme olumlu" data-is="onayla">' +
         (g ? 'Hareket izni ver' : 'Onayla') +
@@ -1528,18 +1661,19 @@ async function kfKarar(k, durum, not) {
         ben.ad +
         ')'
       : (durum === 'onayli'
-          ? '✅ ' + k.kisa + ' ONAYLANDI – ' + k.plaka + '. Göreve çıkabilirsiniz.'
+          ? '✅ ' + k.kisa + ' ONAYLANDI – ' + k.plaka + (/dönüş/i.test(k.bakim || '') ? '.' : '. Göreve çıkabilirsiniz.')
           : '↩ ' + k.kisa + ' DÜZELTME İSTENDİ – ' + k.plaka + (not ? ': ' + not : '')) +
         ' (' +
         ben.ad +
         ')';
   const gitti = await msjGonderEk(m, null, { kf: k.id }).catch(() => false);
-  if (k.kim && k.kim.c) pushHedef(m, { kime: [k.kim.c] }, k.tur === 'gorev' ? 'HİSAR – Hareket izni' : 'HİSAR – Kontrol formu');
+  const bildi =
+    k.kim && k.kim.c
+      ? pushHedef(m, { kime: [k.kim.c] }, k.tur === 'gorev' ? 'HİSAR – Hareket izni' : 'HİSAR – Kontrol formu')
+      : Promise.resolve(false);
+  const haber = gitti ? '' : (await bildi) ? ' (mesaj gönderilemedi, bildirim gitti)' : ' (haber gitmedi: gönderene kendiniz bildirin)';
   pencereKapat('ovKfD');
-  toast(
-    (durum === 'onayli' ? (k.tur === 'gorev' ? 'Hareket izni verildi' : 'Form onaylandı') : 'Düzeltme istendi') +
-      (gitti ? '' : ' (mesaj gönderilemedi, bildirim gitti)')
-  );
+  toast((durum === 'onayli' ? (k.tur === 'gorev' ? 'Hareket izni verildi' : 'Form onaylandı') : 'Düzeltme istendi') + haber);
   if (typeof msjCiz === 'function') msjCiz();
   if (pencereAcikMi('ovKfL')) formListeYenile();
   return true;
@@ -1594,21 +1728,38 @@ async function formListeYenile(ilk) {
         .concat([store.get('it_sonForm'), store.get('it_gorev')].map(x => x && x.id))
         .filter(x => typeof x === 'string' && x)
     )
-  ].slice(0, 30);
-  const L_ = (
-    await Promise.all(
-      ids.map(id => {
+  ];
+  const al = L_ =>
+    Promise.all(
+      L_.map(id => {
         const c = FK.get(id);
         return kfAl(id, !c || c.k.durum === 'bekliyor').catch(() => null);
       })
-    )
-  ).filter(k => k && k.id && (!KFL.plaka || k.plaka === KFL.plaka));
+    );
+  /* Son 30 kayıt ve ondan eski olup hâlâ onay bekleyenlerin hepsi (v259: 34 form beklerken en eskileri hiç görünmüyordu). Eskiler ekran
+     çizildikten sonra okunur, liste gerekiyorsa yenilenir */
+  const son = await al(ids.slice(0, 30)),
+    ciz = (L_, not_) => no === KFL.no && formListeCiz(govde, L_, not_);
   if (no !== KFL.no) return;
-  L_.sort((a, b) => (b.t || 0) - (a.t || 0));
+  ciz(son, ids.length > 30);
+  if (ids.length <= 30) return;
+  const eski = [];
+  for (let i = 30; i < Math.min(ids.length, 300) && no === KFL.no; i += 15) eski.push(...(await al(ids.slice(i, i + 15))));
+  const bek = eski.filter(k => k && k.durum === 'bekliyor');
+  if (bek.length) ciz(son.concat(bek), true);
+}
+// Form listesini çizer (not_: yalnız son 30 kayıt ve bekleyenler gösteriliyor)
+function formListeCiz(govde, L_, not_) {
+  L_ = L_.filter(k => k && k.id && (!KFL.plaka || k.plaka === KFL.plaka)).sort((a, b) => (b.t || 0) - (a.t || 0));
   htmlYaz(
     govde,
     L_.length
-      ? '<div class="liste' + (L_.length > 30 ? ' uzun' : '') + '">' + L_.map(formListeSatir).join('') + '</div>'
+      ? '<div class="liste' +
+          (L_.length > 30 ? ' uzun' : '') +
+          '">' +
+          L_.map(formListeSatir).join('') +
+          '</div>' +
+          (not_ ? '<p class="dipnot ub-3">Son 30 form ve onay bekleyenlerin hepsi</p>' : '')
       : navigator.onLine === false
         ? formBosHTML(
             'wifi-yok',

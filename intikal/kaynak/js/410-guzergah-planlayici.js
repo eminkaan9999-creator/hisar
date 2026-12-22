@@ -3,7 +3,8 @@
 //   t, s: 2, kim: { ad, c }, olay?, hz?, km? }
 // PL.L: kayıtlı planlar · ak: düzenlenen plan · ly: önizleme katmanı · ekle: haritaya dokunarak nokta ekleme kipi ·
 // osrm/osrmZ: süren önizleme isteği ve bekletmesi · durum: '' | 'yukleniyor' | 'hata' (liste okuması) · kirli: düzenlenen planda
-// kaydedilmemiş değişiklik · taslak: kapatılan pencerede kalan kaydedilmemiş plan · bantMetin, km: üst bant yazısı ve önizleme süresi
+// kaydedilmemiş değişiklik · taslaklar: kaydedilmemiş planlar (en yenisi önce) · taban: düzenlenen planın açıldığı andaki hâli · bantMetin, km:
+// üst bant yazısı ve önizleme süresi
 const PL = {
   L: [],
   ak: null,
@@ -13,7 +14,8 @@ const PL = {
   osrmZ: 0,
   durum: '',
   kirli: false,
-  taslak: store.get('it_plTaslak') || null,
+  taslaklar: plTaslakOku(),
+  taban: null,
   bantMetin: '',
   km: ''
 };
@@ -34,6 +36,20 @@ const TIPLER = [
   'Binek',
   'Diğer'
 ];
+// Kaydedilmemiş planlar: en yenisi eski sürümlerin de okuduğu it_plTaslak'ta, öncekiler it_plTaslaklar'da (v259: ikinci "Yeni plan" birincinin
+// üstüne sormadan yazılıyordu)
+function plTaslakOku() {
+  const ilk = store.get('it_plTaslak'),
+    ob = store.get('it_plTaslaklar');
+  return [ilk].concat(Array.isArray(ob) ? ob : []).filter(p => p && typeof p === 'object' && Array.isArray(p.n));
+}
+function plTaslakYaz(L_) {
+  PL.taslaklar = L_.slice(0, 6);
+  if (L_.length) store.set('it_plTaslak', L_[0]);
+  else store.del('it_plTaslak');
+  if (L_.length > 1) store.set('it_plTaslaklar', PL.taslaklar.slice(1));
+  else store.del('it_plTaslaklar');
+}
 // Boş plan (kimlik: zaman + rastgele iki harf)
 function plYeni() {
   return {
@@ -45,6 +61,12 @@ function plYeni() {
     a: [],
     t: Date.now()
   };
+}
+// Planın adı, "⚡" işareti ve sonundaki tarih olmadan: başlatılan intikalde planın kaydedildiği gün yazmasın (v259)
+function plAdKisa(ad) {
+  return String(ad || 'Konvoy')
+    .replace(/^⚡\s*/, '')
+    .replace(/\s*\(\d{1,2}\.\d{1,2}\.\d{4}\)\s*$/, '');
 }
 // Aracın personel sayıları (boş = 0)
 const plSay = a => ({ sb: +a.sb || 0, asb: +a.asb || 0, uzm: +a.uzm || 0, er: +a.er || 0 });
@@ -60,6 +82,53 @@ function plToplam(p) {
   });
   t.top = t.sb + t.asb + t.uzm + t.er;
   return t;
+}
+// Plan noktası { ad, ll, ac?: açıklama, m?: mola işareti (1 mola, 2 konaklama) }; olmayan alan yazılmaz (eski sürümlerin biçimi)
+function plNokta(ad, lat, lng, ac, m) {
+  const x = { ad, ll: [lat, lng] };
+  if (ac) x.ac = ac;
+  if (m) x.m = m;
+  return x;
+}
+// Planın noktaları güzergah biçiminde (PTS): [kod, kod, ad, açıklama, enlem, boylam, mola]
+function plPts(n) {
+  return n.map(x => ['YKN', 'YKN', String(x.ad || '').slice(0, 160), String(x.ac || ''), +x.ll[0], +x.ll[1], +x.m || 0]);
+}
+/* Aynı planı iki kişi düzenlemişse (v259: son kaydeden öbürünün eklediği araçları ve personeli siliyordu): B açıldığı andaki hâli, M bu telefondaki,
+   T sunucudaki. Bir tarafta değişen alan o taraftan; ikisinde de değişende bu telefondaki kazanır, ikisinin de ekledikleri kalır */
+function plBirlestir(B, M, T) {
+  const o = Object.assign({}, T, M);
+  ['ad', 'olay'].forEach(k => {
+    if (nbJ(M[k]) === nbJ(B[k])) o[k] = T[k];
+  });
+  if (nbJ(M.n) === nbJ(B.n)) o.n = T.n;
+  else if (nbJ(T.n) !== nbJ(B.n)) {
+    const b = plPts(B.n),
+      E = b.map(gzYerler),
+      L_ = gzBirlestir(b, gzEsle(plPts(M.n), E, b), gzEsle(plPts(T.n), E, b));
+    if (L_) o.n = L_.map(p => plNokta(p[2], p[4], p[5], p[3], p[6]));
+  }
+  // araçlar plakasıyla, plakasızlar sırasıyla eşlenir
+  const anah = (a, i, L_) => nbPk(a.plaka) || 'sira' + L_.slice(0, i).filter(x => !nbPk(x.plaka)).length,
+    dizi = L_ => new Map((Array.isArray(L_) ? L_ : []).map((a, i, D) => [anah(a, i, D), a])),
+    b = dizi(B.a),
+    m = dizi(M.a),
+    t = dizi(T.a),
+    A = [];
+  t.forEach((a, k) => {
+    if (!m.has(k)) return b.has(k) ? 0 : A.push(a); // burada çıkarılmış ya da orada eklenmiş
+    const x = Object.assign({}, a, m.get(k)),
+      b0 = b.get(k) || {};
+    Object.keys(x).forEach(f => {
+      if (nbJ(m.get(k)[f]) === nbJ(b0[f]) && f in a) x[f] = a[f];
+    });
+    A.push(x);
+  });
+  m.forEach((a, k) => {
+    if (!t.has(k) && (!b.has(k) || nbJ(a) !== nbJ(b.get(k)))) A.push(a);
+  });
+  o.a = A;
+  return o;
 }
 // Sunucudan gelen planı denetler ve uygulamanın beklediği türlere çevirir (bozuksa null). Bilinmeyen alanlar korunur
 // (başka sürümün yazdığı bilgi kaydederken kaybolmasın); nesne kalıbını bozabilecek anahtarlar alınmaz.
@@ -86,7 +155,7 @@ function plTemiz(o) {
   p.n = o.n
     .filter(x => x && typeof x === 'object' && Array.isArray(x.ll) && gzSayi(x.ll[0], 90) && gzSayi(x.ll[1], 180))
     .slice(0, 300)
-    .map(x => ({ ad: yazi(x.ad, 160), ll: [+x.ll[0], +x.ll[1]] }));
+    .map(x => plNokta(yazi(x.ad, 160), +x.ll[0], +x.ll[1], yazi(x.ac, 300), +x.m || 0));
   p.a = (Array.isArray(o.a) ? o.a : [])
     .filter(x => x && typeof x === 'object' && !Array.isArray(x))
     .slice(0, 60)
@@ -131,15 +200,27 @@ async function plOku() {
     return false;
   }
 }
-// Planı kaydeder (kaydedenin adı ve silme anahtarının özetiyle); true: yazıldı
-async function plKaydet(p) {
+// Planı kaydeder (kaydedenin adı ve silme anahtarının özetiyle); true: yazıldı. taban: düzenlemeye başlandığı andaki hâli; plan bu arada başka
+// telefonda da değiştiyse iki değişiklik birleştirilir (p yerinde değişir, p._bir: 1)
+async function plKaydet(p, taban) {
   const kim = kimBilgi();
+  delete p._bir;
+  if (taban) {
+    const u = plTemiz(await satirOku('p' + p.id));
+    if (u && nbJ([u.n, u.a, u.ad, u.olay]) !== nbJ([taban.n, taban.a, taban.ad, taban.olay])) {
+      Object.assign(p, plBirlestir(taban, p, u));
+      p._bir = 1;
+    }
+  }
   p.t = Date.now();
   p.s = 2;
   p.kim = { ad: kim.ad || '', c: kim.c };
   const sa = await silAnahtar('p' + p.id),
     silh = sa ? hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sa))) : null;
+  const bir = p._bir;
+  delete p._bir;
   const ok = await satirYaz('p' + p.id, p, silh ? { silh } : null);
+  if (bir) p._bir = 1;
   if (ok) {
     const i = PL.L.findIndex(x => x.id === p.id);
     if (i >= 0) PL.L[i] = p;
@@ -184,7 +265,7 @@ async function plSil(p) {
 function plBugunden() {
   const p = plYeni();
   p.ad = noktaAdi(PTS[0]) + ' → ' + noktaAdi(PTS[PTS.length - 1]) + ' (' + new Date().toLocaleDateString('tr-TR') + ')';
-  p.n = PTS.map(x => ({ ad: x[2] || '', ll: [+x[4], +x[5]] }));
+  p.n = PTS.map(x => plNokta(x[2] || '', +x[4], +x[5], x[3], +x[6] || 0));
   const V = N(),
     araclar = [];
   /* yalnız bu intikal için yazılmış araç / komutan bilgileri plana taşınır; önceki intikalden kalan yazılar taşınmaz */

@@ -834,23 +834,20 @@ async function dzGuncelKaydet(P) {
     id = gzIid(),
     B = PTS.map(p => p.slice(0, 7));
   await gzSonHal();
-  if (CFG.pv !== pv) {
-    const L_ = gzIid() === id ? gzBirlestir(B, P, gzEsle(PTS, B.map(gzYerler), B)) : null;
-    if (!L_) {
-      toast('Güzergah bu arada başka telefonda değişti; değişikliğiniz uygulanmadı');
-      return false;
-    }
-    P = L_;
-    DZ.taslak = null;
-    toast('Güzergah başka telefonda da değişmişti; iki değişiklik birleştirildi');
+  if (CFG.pv === pv) return dzKaydet(P);
+  const L_ = gzIid() === id ? gzBirlestir(B, P, gzEsle(PTS, B.map(gzYerler), B)) : null;
+  if (!L_) {
+    toast('Güzergah bu arada başka telefonda değişti; değişikliğiniz uygulanmadı');
+    return false;
   }
-  return dzKaydet(P);
+  DZ.taslak = null;
+  return dzKaydet(L_, { birlesti: 1 });
 }
 // Taslağı güzergah yapar: ilerleme kayıtlarını yeni sıraya taşır, haritayı yeniden çizer; bu telefonda yapıldıysa (uzak değilse)
 // bütün telefonlara gönderir. sec.uzak: başka telefondan gelen kaydın sürümü. sec.sessiz: gönderim beklenmez, bildirim yazılmaz (392).
 // sec.sabit: haritanın görünüşü değişmez. sec.yeni: başka telefonda kurulan yeni intikal. sec.prog: güzergah gidilen yola uyarlandı (393),
-// aracın yeni çizgideki yeri (m). sec.birles: başka telefonun değişikliğiyle birleştirildi (150). P: her nokta bugünkü listedeki sırasını _id
-// olarak taşır.
+// aracın yeni çizgideki yeri (m). sec.birles: başka telefonun değişikliğiyle birleştirildi (150); sec.birlesti: birleştirildiği yazılsın.
+// P: her nokta bugünkü listedeki sırasını _id olarak taşır.
 async function dzKaydet(P, sec) {
   sec = sec || {};
   P = P || DZ.taslak;
@@ -884,7 +881,7 @@ async function dzKaydet(P, sec) {
     const y = yon === 'G' ? 'D' : 'G',
       s = store.get('it_s_' + y);
     if (s && typeof s === 'object' && Array.isArray(s.g) && Array.isArray(s.e) && kayitRotasiUyar(s))
-      kayitYaz('it_s_' + y, Object.assign(s, gzrKayitTasi(y, eskiYeni, P.length, { g: s.g, e: s.e, it: s.it || [] }), { gz: null }));
+      kayitYaz('it_s_' + y, Object.assign(s, gzrKayitTasi(y, eskiYeni, P.length, { g: s.g, e: s.e, it: s.it || [] }), { gz: rotaImza(P) }));
   }
   const po = {};
   Object.keys(CFG.po || {}).forEach(pi => {
@@ -903,7 +900,7 @@ async function dzKaydet(P, sec) {
   gzOtoYaz(oto);
   store.set('it_cfg', CFG);
   saveProg();
-  if (!sec.uzak && sec.prog == null && !sec.birles && !sec.sessiz) pencereKapat('ovDz');
+  if (!sec.uzak && sec.prog == null && !sec.birles) pencereKapat('ovDz');
   ROUTE = rotaHizli();
   RC.hat = '';
   RC.ikon = [];
@@ -945,14 +942,16 @@ async function dzKaydet(P, sec) {
   }
   if (sec.sessiz) gzYay().catch(() => {});
   else if (!sec.uzak) {
-    const ok = await gzYay();
-    toast(
-      ok === null
-        ? 'Güzergah güncellendi: ' + PTS.length + ' nokta'
-        : ok
-          ? 'Güzergah güncellendi: ' + PTS.length + ' nokta · bütün telefonlara gönderildi'
-          : 'Güzergah bu telefonda güncellendi; bağlantı gelince diğer telefonlara gönderilecek'
-    );
+    const pv = CFG.pv,
+      ok = await gzYay();
+    // gönderilirken başka telefonun değişikliği geldiyse birleştirildiğini 150 yazdı
+    if (CFG.pv === pv)
+      toast(
+        (sec.birlesti ? 'Başka telefondaki değişiklikle birleştirildi: ' : 'Güzergah güncellendi: ') +
+          PTS.length +
+          ' nokta' +
+          (ok === null ? '' : ok ? ' · bütün telefonlara gönderildi' : ' · bağlantı gelince öbür telefonlara gönderilecek')
+      );
   }
   return true;
 }

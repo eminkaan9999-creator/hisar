@@ -334,7 +334,7 @@ async function hizliBasla() {
     hizliUyari('tehlike', 'Oluşturulamadı: ' + (e.message || e));
   }
 }
-// Yenilemeden sonra (hızlı konvoy ya da plandan başlatma): takibi başlat, "başladı" iletisini gönder, paylaşım penceresini aç
+// Yenilemeden sonra (hızlı konvoy ya da plandan başlatma): takibi başlat; ilk konum gelince "başladı" iletisi gider, paylaşım penceresi açılır
 function hizliSonra() {
   const h = store.get('it_hizli');
   if (!(h && !h.ok && Date.now() - h.t < 5 * 60000)) return;
@@ -347,8 +347,23 @@ function hizliSonra() {
     try {
       if (watchId == null) await startStop();
     } catch (_) {}
+    hizliHaber(h);
+  }, 2500);
+}
+/* "Başladı" iletisi takip gerçekten açılıp ilk konum gelince gider (v259: konum izni verilmese de "takip başladı" deniyordu). Adlar güzergahtan
+   okunur: çıkış o sırada bulunulan yere alınmış olabilir (392) */
+function hizliHaber(h, n = 0) {
+  if (watchId == null || !lastFix) {
+    if (n < 200) setTimeout(hizliHaber, 1000, h, n + 1);
+    return;
+  }
+  setTimeout(async () => {
+    const [a, b] = [noktaAdi(PTS[0]), noktaAdi(PTS[PTS.length - 1])];
     try {
-      await msjGonder('⚡ HIZLI KONVOY başladı: ' + h.cikis + ' → ' + h.var + (h.pl ? ' · ' + h.pl : ''), '');
+      await msjGonder(
+        ((CFG.n || {}).hz ? '⚡ HIZLI KONVOY başladı: ' : '▶ İNTİKAL başladı: ') + a + ' → ' + b + (h.pl ? ' · ' + h.pl : ''),
+        ''
+      );
     } catch (_) {}
     htmlYaz(
       $('hzOkAlt'),
@@ -357,7 +372,7 @@ function hizliSonra() {
         '</h3><p class="aciklama">Takip bu telefondan başladı. Linki paylaşın: açan herkes konvoyu canlı izler ve mesaj atar.</p>'
     );
     pencereAc('ovHizliOk');
-  }, 2500);
+  }, 1500);
 }
 hizliSonra();
 // İzleme linkini paylaşır (açan konvoyu canlı izler ve mesaj atar)

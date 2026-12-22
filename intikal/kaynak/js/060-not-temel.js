@@ -667,7 +667,8 @@ function noktaSaati(k) {
   const t = noktaAni(k);
   return t ? hm(t) : '';
 }
-// Bir noktanın bilinen saati (ms; 0: bilinmiyor): önce elle yazılmış maddelerde "KOD ... saat SS.DD", sonra olay kaydı, YÇN için olay tarihi
+// Bir noktanın bilinen saati (ms; 0: bilinmiyor): önce elle yazılmış maddelerde "KOD ... saat SS.DD", sonra olay kaydı; YÇN'nin kaydı
+// yoksa nota yazılan olay tarihi
 function noktaAni(k) {
   const kd = kod(k);
   for (const it of IT) {
@@ -677,13 +678,8 @@ function noktaAni(k) {
     if (m) return new Date(it.ts).setHours(+m[1], +m[2], 0, 0);
   }
   const e = EV.filter(x => x.k === k && x.t !== 'mx').sort((p, q) => p.ts - q.ts);
-  if (e.length && !(k === 0 && e[0].t === 'gec')) return e[e.length - 1].ts;
-  if (k === 0) {
-    const t0 = dtgCoz(yon === 'G' ? N().tG : N().tD);
-    if (t0) return +t0;
-    if (e.length) return e[0].ts;
-  }
-  return 0;
+  if (e.length) return e[k === 0 ? 0 : e.length - 1].ts;
+  return k === 0 ? +(dtgCoz(yon === 'G' ? N().tG : N().tD) || 0) : 0;
 }
 const saatInput = ts => {
   const d = new Date(ts);

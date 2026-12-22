@@ -49,12 +49,13 @@ function notOtoDoldur(zorla) {
     .replace(/\n(OLAY(?: YERİ| ÖZETİ| TARİHİ)?);/g, '\n$1:')
     .replace(/\n\n\n+/g, '\n\n');
   if (!/OLAY TARİHİ/.test(m)) {
+    const yazili = nbS(yon === 'G' ? N().tG : N().tD); // "Bilgi notu biçimi"nde elle yazıldıysa o
     let ts = Date.now();
     try {
       const st0 = EV.find(e => e.k === 0 && e.t === 'gec');
       if (st0) ts = st0.ts;
     } catch (_) {}
-    m = m.replace(/\n\nOLAY ÖZETİ:/, '\n\nOLAY TARİHİ:\n' + dtgNot(ts) + '\n\nOLAY ÖZETİ:');
+    m = m.replace(/\n\nOLAY ÖZETİ:/, '\n\nOLAY TARİHİ:\n' + (yazili || dtgNot(ts)) + '\n\nOLAY ÖZETİ:');
   }
   m = m.replace(/\n\nHava Durumu; *\nYağış: *\nGörüş Mesafesi: *\nYol durumu: *(?=\n|$)/, '');
   m = m.replace(/^(?!Komutanım)((?:\d+['’][a-zçğıöşü]+ )?[A-Za-zÇĞİÖŞÜçğıöşü .]{3,40});(?=\s)/gm, '$1:');

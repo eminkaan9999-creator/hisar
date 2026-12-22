@@ -9,6 +9,12 @@ function formCikti(k, f) {
     return;
   }
   const isa = c => (c === 'ok' ? 'V' : c === 'x' ? 'X' : c === 'g' ? '⊗' : '');
+  // sayaç yazısı: "125.430" ve "125 430" yüz yirmi beş bin dört yüz otuzdur; yazılmadıysa 0 (toplam yazılmaz)
+  const kmS = v =>
+    +String(v || '')
+      .replace(/[.\s]/g, '')
+      .replace(/,\d*$/, '')
+      .replace(/\D/g, '') || 0;
   const bk = ['Çıkış', 'Yol', 'Dönüş'],
     bi = bk.indexOf(k.bakim);
   const a = k.alan || {},
@@ -85,7 +91,9 @@ function formCikti(k, f) {
     esc(a.donusSaat || '') +
     '</td><td>' +
     esc(a.km || '') +
-    (a.kmDonus ? ' → ' + esc(a.kmDonus) + '<br>Toplam ' + (Math.max(0, (+a.kmDonus || 0) - (+a.km || 0)) || '') : '') +
+    (a.kmDonus
+      ? ' → ' + esc(a.kmDonus) + (kmS(a.kmDonus) > kmS(a.km) && kmS(a.km) ? '<br>Toplam ' + (kmS(a.kmDonus) - kmS(a.km)) : '')
+      : '') +
     '</td><td>' +
     esc(a.yuk || '') +
     '</td><td>' +

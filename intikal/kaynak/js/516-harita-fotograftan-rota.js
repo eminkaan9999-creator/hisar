@@ -102,11 +102,12 @@ function frAdaylar(metin) {
     .forEach(sat =>
       sat.split(/\s[-–—]\s|→|->|>|=>|,|;|\||\//).forEach(p => {
         let t = p
-          .replace(/\b[A-ZÇĞİÖŞÜ]{2,4}[- ]?\d+[A-Z]?\b/g, ' ') /* YKN-1, KN3, D400 */
-          .replace(/\d+([.,:]\d+)*\s*(km|kilometre|m|dk|sa|saat)?\b/gi, ' ')
+          // \b Türkçe harfleri tanımaz: "Ilıca"nın başındaki "Il" kelime sanılıyordu (v259)
+          .replace(/(^|\P{L})[A-ZÇĞİÖŞÜ]{1,4}[- ]?\d+[A-Z]?(?![\p{L}\d])/gu, '$1 ') /* YKN-1, KN3, D400 */
+          .replace(/\d+([.,:]\d+)*(\s*(km|kilometre|m|dk|sa|saat)(?!\p{L}))?/giu, ' ')
           .replace(/[^A-Za-zÇĞİÖŞÜçğıöşüÂâÎîÛû' ]/g, ' ')
           .replace(
-            /\b(kavşağı|kavsagi|kavşak|kontrol|noktası|noktasi|mola|yeri|istikameti|istikamet|yolu|çıkışı|girişi|il|ilçe|köyü|koyu|merkezi|merkez|kışla|kislasi|kışlası|tabur|tugay|bölük)\b/gi,
+            /(^|\P{L})(?:kavşağı|kavsagi|kavşak|kontrol|noktası|noktasi|mola|yeri|istikameti|istikamet|yolu|çıkışı|girişi|il|ilçe|köyü|koyu|merkezi|merkez|kışla|kislasi|kışlası|tabur|tugay|bölük)(?!\p{L})/giu,
             ' '
           )
           .replace(/\s+/g, ' ')
@@ -249,10 +250,16 @@ function frCiz(ov, L_, metin) {
     try {
       if (YT.nav) ytNavDur();
     } catch (_) {}
-    YT.n = S.slice(0, 25);
+    YT.n = S.length > 25 ? S.slice(0, 24).concat(S.slice(-1)) : S; // en çok 25 nokta; varış düşmez
     YT.hepsi = false;
     YT.oto = 0;
     ytAc();
-    toast('Güzergah fotoğraftan kuruldu: ' + YT.n.length + ' nokta. Plana kaydetmek için alttaki "Plana kaydet".');
+    toast(
+      'Güzergah fotoğraftan kuruldu: ' +
+        YT.n.length +
+        ' nokta' +
+        (S.length > 25 ? ' (en çok 25; aradaki son ' + (S.length - 25) + ' yer alınmadı)' : '') +
+        '. Plana kaydetmek için alttaki "Plana kaydet".'
+    );
   };
 }

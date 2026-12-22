@@ -12,15 +12,20 @@ async function plBaslat(p) {
   if (!kimSor(false) || !(await yeniKonvoySor())) return;
   if (
     !(await onay(
-      '"' + String(p.ad || 'Konvoy').replace(/^⚡\s*/, '') + '" rotasıyla intikal başlatılsın mı?',
+      '"' + plAdKisa(p.ad) + '" rotasıyla intikal başlatılsın mı?',
       'Güzergah herkes için bu plan olur; takip bu telefondan başlar.',
       // başlatma kırmızı değil: tasarımda .tehlike yalnız sil/durdur/bitir içindir
       { evet: 'Başlat' }
     ))
   )
     return;
-  const ad = String(p.ad || 'Konvoy').replace(/^⚡\s*/, '');
-  store.set('it_hizli', { t: Date.now(), ad, pl: (p.a && p.a[0] && p.a[0].plaka) || '', var: p.n[p.n.length - 1].ad, cikis: p.n[0].ad });
+  store.set('it_hizli', {
+    t: Date.now(),
+    ad: plAdKisa(p.ad),
+    pl: (p.a && p.a[0] && p.a[0].plaka) || '',
+    var: p.n[p.n.length - 1].ad,
+    cikis: p.n[0].ad
+  });
   try {
     await plUygula(p, true);
   } catch (e) {

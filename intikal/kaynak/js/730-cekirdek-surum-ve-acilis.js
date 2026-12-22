@@ -63,7 +63,7 @@ const guncelMesgul = () => {
   }
 };
 // kapalı pencerenin arkasında kalan iş: kaydedilmemiş güzergah taslağı, süren elle harita indirmesi
-const yarimIs = () => (DZ.kirli && !!DZ.taslak) || IND.calisiyor;
+const yarimIs = () => (DZ.kirli && !!DZ.taslak) || (PL.kirli && !!PL.ak) || IND.calisiyor;
 const ysBant = () => $('ysHazir');
 // Hazır sürümü uygular ya da bandı gösterir
 const surumUygula = () => {

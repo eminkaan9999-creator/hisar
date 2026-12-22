@@ -47,6 +47,8 @@ function cihazKimlik() {
 }
 /* Takip telefonunun yayın yükü (biçim v220 ile ortak: {y,p,g,e,it,sil,kk,va,ll,sp,t,sc,sad,sb}; yeni alanlar: cid, ia: hesabın
    arka plan konumu okuma anahtarı, 230).
+   iid: intikalin kimliği, gz: güzergahı ve notu (yalnız sunucudaki güzergah satırında yarınki plan dururken): başka intikalin geçişleri
+   izleyenin yüklü güzergahına yazılmasın (150 gzYayinUyar).
    Not maddeleri (it/sil) uzun intikalde büyür: yalnız değiştiğinde, dakikada bir ya da tam yük istenince eklenir (R2-31).
    Eski izleyiciler it alanı olmayan iletide maddelerini korur; olaylar (e) her iletide gider (eski izleyici e'siz iletide olayları siler). */
 function durumYuku(tam, ek) {
@@ -77,6 +79,7 @@ function durumYuku(tam, ek) {
     sad: k.ad || '',
     sb: CS.basT || store.get('it_basT') || 0,
     cid: cihazKimlik(),
+    iid: gzIid(),
     ia: izciKisiA(),
     av: aracimYayin() // bu telefonun aracı: izleyenler aynı aracı görsün (531)
   };
@@ -86,6 +89,8 @@ function durumYuku(tam, ek) {
     o.sil = SIL;
     CS.itImza = imza;
     CS.itT = Date.now();
+    const gz = gzYayina();
+    if (gz && JSON.stringify([o, gz]).length < 36000) o.gz = gz; // satır sınırı 60.000 harf (şifrelenince 4/3'ü olur)
   }
   return Object.assign(o, ek || {});
 }
@@ -169,6 +174,7 @@ async function ntfyGonder(body, yuk, keep) {
     const kisa = Object.assign({}, yuk);
     delete kisa.it;
     delete kisa.sil;
+    delete kisa.gz;
     body = await sifrele(kisa);
     if (body.length > 3900) return false;
   }

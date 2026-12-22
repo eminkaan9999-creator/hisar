@@ -137,8 +137,41 @@ async function temizle() {
   } catch (_) {}
 }
 
+// Uygulamanın dosyalarını (görseller, çizim kitaplığı, stiller) önbelleğe alır; yalnız olmayanları ya da hepsini
+async function statikAl(hepsi) {
+  const c = await caches.open(APP_CACHE),
+    olan = new Set(hepsi ? [] : (await c.keys()).map(k => k.url));
+  await Promise.all(
+    STATIK.filter(x => !olan.has(KAPSAM + x)).map(x =>
+      fetch(KAPSAM + x, { cache: 'no-cache' })
+        .then(r => {
+          if (r.ok) return c.put(KAPSAM + x, r);
+        })
+        .catch(() => {})
+    )
+  );
+}
+// Yayındaki sürüm önbellektekinden yeni mi. Telefondaki sürüm önbellekten okunur: sayfaya verilmiş yanıtın gövdesi bir daha okunamaz
+async function yeniVar() {
+  const r = await fetch(KAPSAM + 'version.json?t=' + Date.now(), { cache: 'no-store' }),
+    y = r.ok ? +(await r.json()).v || 0 : 0;
+  return y > 0 && y > (await sayfaSurumu(await (await caches.open(APP_CACHE)).match(ANAH)));
+}
+
+/* v251: çalışan bir işçi varken (güncelleme) kurulum ve etkinleşme hiçbir şeyi beklemez: önbellekte geçerli sayfa ve dosyalar zaten
+   vardır, yenileri arkada alınır. Tarayıcı, süren kurulum ya da etkinleşme bitmeden sayfayı açmayabiliyor; önbelleği saniyelerce yanıt
+   vermeyen iPhone'da ve zayıf hatta açılış bunu bekliyordu */
 self.addEventListener('install', e => {
   self.skipWaiting();
+  if (self.registration.active) {
+    bekle(8000) // açık sayfa da yeni sürümü indiriyordur (730 sayfaIndir)
+      .then(async () => {
+        if (await yeniVar()) await sayfaYenile();
+        await statikAl(true);
+      })
+      .catch(() => {});
+    return;
+  }
   e.waitUntil(
     (async () => {
       const c = await caches.open(APP_CACHE);
@@ -148,19 +181,14 @@ self.addEventListener('install', e => {
       // uygulama ve açılış görselleri kurulurken önbelleğe alınır: açılış ağı beklemez.
       // Önbellekte geçerli sayfa yoksa kurulum BAŞARISIZ sayılır ("SW var ama çevrimdışı açılmıyor" durumu oluşmaz; tarayıcı sonraki açılışta yeniden dener)
       if (!(await sayfaSurumu(await c.match(ANAH)))) throw new Error('uygulama sayfası önbelleğe alınamadı');
-      await Promise.all(
-        STATIK.map(x =>
-          fetch(KAPSAM + x, { cache: 'no-cache' })
-            .then(r => {
-              if (r.ok) return c.put(KAPSAM + x, r);
-            })
-            .catch(() => {})
-        )
-      );
+      await statikAl(true);
     })()
   );
 });
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim().then(temizle)));
+self.addEventListener('activate', e => {
+  e.waitUntil(self.clients.claim());
+  bekle(4000).then(temizle);
+});
 
 // Dokununca açılacak ekran: sunucu yalnız başlıkla metni iletir, konu onlardan anlaşılır ('' : yalnız uygulama öne gelir)
 const bildirimKonu = (baslik, metin) =>
@@ -289,18 +317,19 @@ async function sayfaGetir(e, u) {
   if (ilk && ilk !== 'gec') {
     isaret('onb');
     /* v241: arka planda yalnız küçük sürüm dosyasına bakılır; sayfa (≈480 KB) ancak yeni sürüm varsa iner – açılışta yavaş hatta
-       harita parçalarıyla yarışmasın. v250: telefondaki sürüm önbellekten yeniden okunur; ilk'in gövdesi sayfaya verildiği için ondan
-       okunamıyor, yeni sürüm olmasa da sayfanın tamamı her açılışta yeniden isteniyordu */
+       harita parçalarıyla yarışmasın (yeniVar) */
     if (!guncelle)
       e.waitUntil(
         bekle(3500)
-          .then(async () => {
-            const r = await fetch(KAPSAM + 'version.json?t=' + Date.now(), { cache: 'no-store' }),
-              y = r.ok ? +(await r.json()).v || 0 : 0,
-              eski = async () => y > (await sayfaSurumu(await (await caches.open(APP_CACHE)).match(ANAH)));
-            if (!y || !(await eski())) return;
-            await bekle(8000); // açık sayfa da yeni sürümü indiriyordur (730 sayfaIndir): aynı sayfa iki kez inmesin
-            if (await eski()) await agBaslat();
+          .then(yeniVar)
+          .then(v => {
+            if (!v) return statikAl(); // kurulumda inemeyen dosya kalmasın
+            /* açık sayfa da yeni sürümü indiriyordur (730 sayfaIndir): aynı sayfa iki kez inmesin diye 8 sn sonra yeniden bakılır. Olay o
+               süre açık tutulmaz: süren olayı olan işçi yerini yenisine bırakamıyor */
+            bekle(8000)
+              .then(yeniVar)
+              .then(v => v && sayfaYenile())
+              .catch(() => {});
           })
           .catch(() => {})
       );
@@ -830,4 +859,4 @@ self.addEventListener('fetch', e => {
     return;
   }
 });
-// sürüm: 250
+// sürüm: 251

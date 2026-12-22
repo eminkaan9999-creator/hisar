@@ -247,7 +247,8 @@ async function haritaGoc() {
     const c = await caches.open(ad),
       L = await c.keys();
     for (let i = 0; i < L.length; i += 24) {
-      while (window.__kY && Date.now() - window.__kY < 8000) await otoUyku(400); /* ekrandaki harita yüklenirken beklenir */
+      /* ekrandaki harita yüklenirken seyrekleşir, durmaz: yolda harita hep yeni parça ister, taşıma hiç bitmezdi */
+      for (let k = 0; k < 5 && window.__kY && Date.now() - window.__kY < 8000; k++) await otoUyku(400);
       if (document.hidden) return;
       await otoBos();
       const P = await Promise.all(

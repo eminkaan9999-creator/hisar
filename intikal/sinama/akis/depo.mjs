@@ -11,12 +11,15 @@
 //   · budama   depo dolunca en eski kullanılan bölgeler gider; Türkiye geneli (z≤10) ve bugün kullanılanlar kalır; yer yoksa yer açılıp yazılır
 //   · dolu     telefonda yer yokken taşıma eski önbellekleri silmez, harita onlardan okunur; yer açılınca taşınır (güvenli modda orada
 //              kullanılmayan yabancı parçalar silinip kendi haritamıza yer açılır)
+//   · kurulum  hizmet işçisinin güncellemesi hiçbir şeyi beklemez: dosyaları geç inen telefonda yeni işçi hemen denetimi alır, açılış onu
+//              beklemez; dosyalar arkada yenilenir, eksik kalan sonraki açılışta tamamlanır
 //   · bozuk    IndexedDB hiç açılamıyorsa parçalar eski düzendeki önbellekte saklanır, çevrimdışı harita yine açılır
 //
 //   node derle.mjs && node sinama/akis/depo.mjs [--yalniz=tasima,uykuda]   (≈2 dk)
 // Çıkış kodu: 0 geçti · 1 en az bir denetim tutmadı ya da beklenmeyen hata.
 
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { dunyaKur, kurulumUret, kurulumTanit, tarayiciAc, telefonAc, bekle, uygulamaKoku, ORNEK_NOKTALAR } from '../dunya.mjs';
 
@@ -125,10 +128,10 @@ const TOHUM = [
   ['hisar-tr-dem-8', '^harita-tr/dem/8/152/97.webp', '=dem/8/152/97']
 ].map(([ad, u, a]) => ({ ad, u, anah: a[0] === '|' ? ad + a : a[0] === '=' ? a.slice(1) : a, ic: 'eski ' + ad + ' ' + u }));
 /** Telefon açar (normal mod, vektör harita, hizmet işçisi denetiminde); tohum: eski sürümün önbellekleri uygulamadan önce konur; once: her
- *  sayfada uygulamadan önce çalışan işlev. */
-async function ac({ tohum = [], depo = {}, guvenli = false, once } = {}) {
+ *  sayfada uygulamadan önce çalışan işlev; url: uygulamanın önüne konan vekil (vekilKur). */
+async function ac({ tohum = [], depo = {}, guvenli = false, once, url = dunya.url } = {}) {
   const T = await telefonAc(tarayici, sunucu, {
-    url: dunya.url,
+    url,
     kurulum,
     kurulumYolu: 'yerel',
     vektorHarita: true,
@@ -154,6 +157,29 @@ async function ac({ tohum = [], depo = {}, guvenli = false, once } = {}) {
   await T.page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 });
   T.isci = T.context.serviceWorkers()[0] || (await T.context.waitForEvent('serviceworker'));
   return T;
+}
+/** Uygulamanın önüne vekil koyar: kanca(yol, gövde) gövdeyi değiştirebilir ya da geciktirebilir. Dönen: { url, kapat } */
+async function vekilKur(kanca) {
+  const asil = new URL(dunya.url),
+    s = http.createServer((q, r) => {
+      const headers = { ...q.headers };
+      for (const b of ['if-none-match', 'if-modified-since', 'accept-encoding']) delete headers[b]; // gövde sıkıştırılmadan ve hep gelsin
+      const i = http.request({ host: asil.hostname, port: asil.port, path: q.url, method: q.method, headers }, y => {
+        const P = [];
+        y.on('data', p => P.push(p));
+        y.on('end', async () => {
+          const g = await kanca(q.url.split('?')[0], Buffer.concat(P)),
+            H = { ...y.headers, 'content-length': g.length };
+          for (const b of ['transfer-encoding', 'etag', 'last-modified']) delete H[b];
+          r.writeHead(y.statusCode, H);
+          r.end(g);
+        });
+      });
+      i.on('error', () => r.destroy());
+      q.pipe(i);
+    });
+  await new Promise(c => s.listen(0, '127.0.0.1', c));
+  return { url: `http://127.0.0.1:${s.address().port}${asil.pathname}`, kapat: () => s.close() };
 }
 const onbellekler = T => sayfa(T, async () => (await caches.keys()).sort());
 /** Depo: anahtarlar (içerik istenirse o anahtarın yazısı) */
@@ -603,6 +629,62 @@ const BOLUM = {
       og.join(', ')
     );
     await G.kapat();
+  },
+
+  /* v251: kurulum sayfanın ve 18 dosyanın inmesini, önbelleğin uyanmasını bekliyordu; o arada açılan uygulama da bekleyebiliyordu. İşçiye
+     evaluate yapılmaz: tarayıcı o zaman işçiyi her açılışta baştan kurar */
+  async kurulum() {
+    const D = { yeni: false, gecik: 0 },
+      V = await vekilKur(async (yol, y) => {
+        if (/\/sw\.js$/.test(yol) && D.yeni) return Buffer.concat([y, Buffer.from('\n// deneme')]);
+        if (/\/(index\.html|harita\/[^/]+|a-\w+\.webp|duvar\.webp|lib\/images\/.+|)$/.test(yol) && D.gecik)
+          await new Promise(z => setTimeout(z, D.gecik));
+        return /\/a-tabur\.webp$/.test(yol) && D.yeni ? Buffer.from('yeni görsel') : y;
+      });
+    const T = await ac({ url: V.url, depo: { it_depoTam: 1 } }),
+      oku = ad =>
+        sayfa(
+          T,
+          async ad => {
+            const r = await (await caches.open('hisar-app-v1')).match(new URL(ad, location.href).href);
+            return r ? (await r.text()).slice(0, 40) : null;
+          },
+          ad
+        );
+    Object.assign(D, { yeni: true, gecik: 5000 });
+    const ms = await sayfa(
+      T,
+      () =>
+        new Promise(coz => {
+          const t = performance.now();
+          navigator.serviceWorker.addEventListener('controllerchange', () => coz(Math.round(performance.now() - t)));
+          setTimeout(() => coz(-1), 20000);
+          navigator.serviceWorker.getRegistration().then(g => g.update());
+        })
+    );
+    yaz('kurulum: dosyalar 5 sn geç inse de yeni işçi hemen denetimi alır', ms >= 0 && ms < 4500, ms + ' ms');
+    yaz(
+      'kurulum: dosyalar arkada yenilenir (adında sürüm olmayan görsel de)',
+      await bekle(async () => (await oku('a-tabur.webp')) === 'yeni görsel', { zamanAsimi: 30000, aralik: 400 }).catch(() => false),
+      String(await oku('a-tabur.webp'))
+    );
+    D.gecik = 0;
+    await sayfa(T, async () => (await caches.open('hisar-app-v1')).delete(new URL('lib/images/layers-2x.png', location.href).href)); // açılışta kullanılmayan dosya
+    await T.git('');
+    yaz(
+      'kurulum: önbellekte eksik kalan dosya sonraki açılışta tamamlanır',
+      await bekle(async () => !!(await oku('lib/images/layers-2x.png')), { zamanAsimi: 12000, aralik: 300 }).catch(() => false)
+    );
+    await T.context.setOffline(true);
+    await T.git('');
+    yaz(
+      'kurulum: güncellemeden sonra bağlantı yokken açılır',
+      await bekle(() => sayfa(T, () => !!window.__hazir), { zamanAsimi: 10000 }).catch(() => false)
+    );
+    await T.context.setOffline(false);
+    hatasiz(T, 'kurulum');
+    await T.kapat();
+    V.kapat();
   },
 
   async bozuk() {

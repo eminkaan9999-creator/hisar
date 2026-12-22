@@ -382,6 +382,7 @@ async function uzakIsle(txt, sunucuT) {
   });
   saveProg();
   if (yeni && once.size) bildir(evCumle(yeni));
+  if (GM.w != null && !gpsAktifOlmali()) gpsDurdur(); // konvoy canlı: haritanın GPS kipi beklenmeden kapanır (280)
   $('gps').className = 'dot izle';
   render(false);
   if (CS.izleIlk && !document.hidden) {

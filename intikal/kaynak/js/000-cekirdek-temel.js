@@ -503,6 +503,7 @@ function toast(t) {
   } catch (_) {}
   e.classList.toggle('altta', !ust);
   e.textContent = t;
+  e._b = Date.now();
   e.classList.add('acik');
   clearTimeout(e._t);
   e._t = setTimeout(
@@ -512,6 +513,16 @@ function toast(t) {
     },
     Math.min(7000, Math.max(2600, String(t).length * 55))
   );
+}
+// Pencere ya da "Tümü" açılınca (005, 560) alttaki kısa bildirim yazıları örtmez: yeni çıktıysa üste geçer, okunduysa kalkar
+function toastUste() {
+  const e = $('toast');
+  if (!e || !e.classList.contains('altta')) return;
+  e.classList.remove('altta');
+  if (Date.now() - e._b < 1500) return;
+  clearTimeout(e._t);
+  e.classList.remove('acik');
+  e.textContent = '';
 }
 // Açık bir komutla (ör. sesli komut) başlatılan iş için onay sorusunu atlar: await onaysiz(() => isiYap())
 let onayAtla = 0;

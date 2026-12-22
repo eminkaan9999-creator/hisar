@@ -118,7 +118,7 @@ async function gorselKaroAltlik(F, U) {
   cv.width = F.mw;
   cv.height = F.mh;
   const g = cv.getContext('2d');
-  g.fillStyle = '#18211c';
+  g.fillStyle = '#4a4539';
   g.fillRect(0, 0, F.mw, F.mh);
   let gorunt = 0,
     say = 0;
@@ -151,9 +151,10 @@ async function gorselKaroAltlik(F, U) {
 }
 // Çizim harita altlığı (stil: 'gunduz' ya da 'gece'): ekranda görünmeyen ayrı bir çizim haritada çizilir, kopyalanır, kapatılır.
 // {cv, tam}; tam: harita 12 sn içinde bütün parçalarıyla çizildi. Parçalar inmeyip yalnız zemin rengi kaldıysa null (boş harita
-// yerine il ve ilçe adları çizilir). Ana harita gibi: güvenli modda hep, değilse çizim harita son 20 dakikada sorun çıkarmadıysa
+// yerine il ve ilçe adları çizilir)
 async function gorselVkAltlik(F, stil) {
   if (!vkVarMi() || (!GUV && vkSorunlu())) return null;
+  const orta = [(Math.atan(Math.sinh(Math.PI * (1 - 2 * F.cy))) * 180) / Math.PI, F.cx * 360 - 180];
   try {
     await vkYukle();
   } catch (_) {
@@ -166,7 +167,7 @@ async function gorselVkAltlik(F, stil) {
   try {
     m = new maplibregl.Map({
       container: kap,
-      center: [F.cx * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * F.cy))) * 180) / Math.PI],
+      center: [orta[1], orta[0]],
       zoom: F.z - 1 /* çizim haritanın parçası 512 piksel: aynı ölçek bir kademe aşağıda */,
       interactive: false,
       attributionControl: false,
@@ -181,24 +182,34 @@ async function gorselVkAltlik(F, stil) {
     });
     let bosta = false,
       hata = 0,
-      goruntu = 0;
+      goruntu = 0,
+      tur = 0;
     m.on('error', e => {
       /* ayrıntı (z14) ve arazi gölgesi parçaları her yerde yoktur: eksikleri hata sayılmaz (ana haritadaki gibi) */
-      if (!e || (e.sourceId !== 'ayrinti' && e.sourceId !== 'arazi')) hata++;
+      if (e && (e.sourceId === 'ayrinti' || e.sourceId === 'arazi')) return;
+      hata++;
+      if (e && e.tile) vkEksik(m, e.tile);
+      m.triggerRepaint();
     });
     m.on('data', e => {
       if (e.dataType === 'source' && e.tile && e.sourceId === 'uydu') goruntu++;
     });
     let stilGeldi = false;
     m.on('style.load', () => (stilGeldi = true));
-    vkStilKur(m, stil);
+    vkStilKur(m, stil, false, vkDisMi(orta));
     await new Promise(coz => {
       const t = setTimeout(coz, 12000);
-      m.once('idle', () => {
+      const bitti = () => {
+        // gelmeyen parçalar iki kez daha istenir (zayıf çekim)
+        if (hata && tur++ < 2) {
+          hata = 0;
+          if (vkEksikIste(m, true)) return m.once('idle', bitti);
+        }
         bosta = true;
         clearTimeout(t);
         coz();
-      });
+      };
+      m.once('idle', bitti);
     });
     // süre dolduğunda birkaç parçası eksik harita da kullanılır (boşsa aşağıdaki renk denetimi eler)
     if (!stilGeldi || (stil === 'uydu' && !goruntu)) return null;
@@ -557,7 +568,9 @@ function gorselVeri() {
     bitT = bitti ? dene(() => nbSonOlay(EV), 0) : 0,
     an = new Date(bitT || Date.now()),
     molada = bitti ? null : dene(() => yolMola(), null),
-    yola = prog > 0 || gecilen.size > 0;
+    yola = prog > 0 || gecilen.size > 0,
+    // izlenen konvoydan konum gelmiyor: "şimdi" yerine son konumun saati yazılır; hız ve varış saati uydurulmaz
+    sonK = !bitti && yayinKesik() ? hm(CS.taban.t) : '';
   let n = -1;
   for (let k = 1; k < ORD.length; k++)
     if (!gecilen.has(k)) {
@@ -582,7 +595,7 @@ function gorselVeri() {
           : d2 === 'Hareket edildi'
             ? 'Yola çıkıldı'
             : d1 + (d2 ? ' ' + d2.toLocaleLowerCase('tr-TR') : ''),
-      durumEk: molada ? 'Mola başlangıcı ' + hm(molada.ts) : bitti && bitT ? 'Saat ' + hm(bitT) : '',
+      durumEk: molada ? 'Mola başlangıcı ' + hm(molada.ts) : bitti && bitT ? 'Saat ' + hm(bitT) : sonK && 'Son konum ' + sonK,
       yer: ll ? gorselYerYazi(ll) : '',
       mgrs: ll ? dene(() => mgrsDen(+ll[0], +ll[1], 5), '') : ''
     };
@@ -590,7 +603,7 @@ function gorselVeri() {
     V.durum = 'Harekete hazır';
     V.yer = gorselYerYazi(pointAt(0)) || V.yer;
   }
-  const hiz = speed != null ? Math.round(speed * 3.6) : null,
+  const hiz = speed != null && !sonK ? Math.round(speed * 3.6) : null,
     kal = kalanYol(top);
   if (bitti) {
     const o = dene(() => intikalOzet(), {});
@@ -601,7 +614,7 @@ function gorselVeri() {
       ['hiz', 'Ortalama hız', o.oh ? o.oh + ' km/sa' : '–']
     ];
   } else {
-    const va = yola ? dene(() => eta(last()), 0) : 0,
+    const va = yola && !sonK ? dene(() => eta(last()), 0) : 0,
       plan = dene(() => dtgZaman(yon === 'G' ? N().tG : N().tD), 0);
     V.G = yola
       ? [
@@ -636,7 +649,7 @@ function gorselVeri() {
       ad: ad(k),
       d: WPD[k],
       mola: mola(k),
-      saat: s === 'bur' ? 'şimdi' : s === 'gec' ? z : yola ? '~' + hm(eta(k)) : '',
+      saat: s === 'bur' ? sonK || 'şimdi' : s === 'gec' ? z : yola && !sonK ? '~' + hm(eta(k)) : '',
       hava: s === 'gec' ? null : HV[k] || null
     };
   });
@@ -1285,7 +1298,7 @@ function notYaz() {
       '<div class="bos-durum">' +
         ik('belge') +
         (rotaYok
-          ? '<b>Güzergâh yüklenmedi</b><span>Bilgi notu, kurulum yapılıp güzergâh yüklenince kendiliğinden hazırlanır.</span>'
+          ? '<b>Güzergah yüklenmedi</b><span>Bilgi notu, kurulum yapılıp güzergah yüklenince kendiliğinden hazırlanır.</span>'
           : '<b>Bilgi notu boş</b><span>Bilgi notu biçiminde bölüm yok. Tümü → Bilgi notu biçimi’nden bölüm ekleyin.</span>') +
         '</div>'
     );

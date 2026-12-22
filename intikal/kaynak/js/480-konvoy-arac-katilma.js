@@ -95,6 +95,7 @@ function aracSecAc() {
   aracHata('');
   aracSeciliYaz();
   aracTurCiz();
+  $('arcDiger').open = $('arcTur').value === 'bagimsiz'; // isteğe bağlı bilgiler kapalı başlar
   const kb = $('arcKaydet');
   yaz(kb, katildi ? 'Kaydet' : 'Konvoya katıl');
   sinifYaz(kb, 'olumlu', !katildi);
@@ -559,6 +560,7 @@ function aracYayil() {
 function aracTik(M) {
   if (M.grup && map.getZoom() < 17) {
     const B = L.latLngBounds(M.grup.map(k => AR.M[k] && AR.M[k].m.getLatLng()).filter(Boolean));
+    haritaGez();
     map.fitBounds(B, { padding: [70, 70], maxZoom: 17 });
     return;
   }

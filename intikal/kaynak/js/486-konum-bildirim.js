@@ -129,8 +129,7 @@ function kbRehberBas() {
   return (
     '<div class="bildiri bilgi ub-2">' +
     ik('bilgi') +
-    '<div>Konumunuzu paylaşırken seçtiğiniz kişiye bildirim gider: başlayınca, her yeni ilçede ve bitince. Bildirimde yer yazmaz; ' +
-    'yerinizi yalnız o kişi uygulamada görür.' +
+    '<div>Yola çıkınca, her yeni ilçede ve varınca yalnız bu kişiye bildirilir.' +
     (k && k.c ? '<br><b>Şu an: ' + esc(k.ad) + '</b>' : '') +
     '</div></div><div class="liste ub-3"><button type="button" class="satir" data-c=""><span class="avatar" aria-hidden="true">' +
     ik('kapat') +

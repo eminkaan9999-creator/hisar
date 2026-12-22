@@ -981,6 +981,26 @@ const BOLUMLER = {
       });
       await cek(B, 'izleme', 'eski-konum');
       o.not('yayın 15 dk gelmeyince son konum yazısı uyarı rengine döndü');
+      // bunu yalnız üstteki bant yazar: şerit çıkmaz, kart yinelemez, çubukta "şimdi" ve tahmini saat kalmaz (v256)
+      const k = await B.page.evaluate(() => ({
+        bant: document.getElementById('ybKm').textContent + ' | ' + document.getElementById('ybAd').textContent,
+        cubuk: document.getElementById('hatSaat').textContent,
+        gorunen: ['kdUy', 'kmtSon', 'hvYol', 'navEta', 'navHiz', 'kHiz'].filter(
+          i => (document.getElementById(i)?.getClientRects() || []).length
+        ),
+        kirpik: (e => e.scrollWidth - e.clientWidth)(document.getElementById('ybAd')),
+        // bilgi notunun fotoğrafı da eski konuma "şimdi" demez
+        foto: (V => [V.durumEk, ...V.G.map(g => g[2]), ...V.N.map(n => n.saat)].join(' | '))(gorselVeri())
+      }));
+      dogrula(
+        /^Konum yok \| Son konum \d\d\.\d\d · 1\d dk önce$/.test(k.bant) &&
+          !/şimdi|~/.test(k.cubuk) &&
+          !k.gorunen.length &&
+          k.kirpik < 1 &&
+          /^Son konum \d\d\.\d\d \| – \| – \| /.test(k.foto) &&
+          !/şimdi|~|km\/sa/.test(k.foto),
+        'konum kesilince ekranda yazanlar: ' + JSON.stringify(k)
+      );
       // son yayın YKN-1'in "noktadayız" bölgesindeydi (≈3 km, nokta 4 km): tahmin geçildi denmemiş noktayı aşmaz
       const e = await B.page.evaluate(() => ({
         st1: st(1),

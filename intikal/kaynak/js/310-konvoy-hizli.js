@@ -159,7 +159,7 @@ async function hzYerAd(ll) {
   HZ.cikisY = y;
   return y.kisa;
 }
-// Çıkış satırını yazar (yer adı; altında ayrıntı, koordinat ve doğruluk); dur: geçici durum metni.
+// Çıkış satırını yazar (yer adı; altında ayrıntı ve doğruluk, koordinat ipucunda); dur: geçici durum metni.
 // Simge rengi: konum bekleniyor → yalın, alınamadı ya da kaba → uyarı, alındı → yeşil
 function hzNrCiz(dur) {
   const y = HZ.cikisY,
@@ -168,7 +168,8 @@ function hzNrCiz(dur) {
   sinifYaz(i, 'olumlu', !!HZ.cikis && !uyari);
   sinifYaz(i, 'uyari', uyari);
   yaz($('hzNrAd'), y ? y.kisa : 'Bulunduğum yer');
-  yaz($('hzNrAlt'), dur || (y ? [y.uzun, y.ko + (HZ.dog ? ' · ±' + HZ.dog + ' m' : '')].filter(Boolean).join('\n') : ''));
+  yaz($('hzNrAlt'), dur || (y ? [y.uzun, HZ.dog ? '±' + HZ.dog + ' m' : ''].filter(Boolean).join(' · ') : ''));
+  $('hzNrAlt').title = !dur && y ? y.ko : '';
 }
 // Çıkış konumunu GPS'ten alır ve yer adını bulur (yeniden basılırsa önceki istek sonucu yok sayılır)
 async function hzKonumAl() {

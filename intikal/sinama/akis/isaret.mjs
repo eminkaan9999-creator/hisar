@@ -200,7 +200,7 @@ await bolum(
     dogrula(B.length === 1 && /^Radar \d+0 m ileride · hız sınırı 90$/.test(B[0]), 'radar uyarısı bir kez olmalı: ' + JSON.stringify(B));
     const m = +/(\d+) m/.exec(B[0])[1];
     dogrula(m >= 350 && m <= 600, 'uyarı uzaklığı: ' + m);
-    await bekle(async () => /Kayıtlı radar yok/.test(await p.textContent('#yolBilgi')), { aciklama: 'geçilen radar panelde kaldı' });
+    await bekle(async () => !/Radar/.test(await p.textContent('#yolBilgi')), { aciklama: 'geçilen radar panelde kaldı' });
     dogrula(!A.hatalar().length, 'hata: ' + A.hatalar());
   },
   'güzergahtaki radar bir kez söylendi (iki yakadaki bir sayıldı), geçilince kalktı'

@@ -3,8 +3,8 @@
 // yol tarifi açıkken kendiliğinden ortalamama, katman penceresi, takip / "Araca dön", pusula, 60 konumluk sürüş (navigasyon
 // görünümü, araç işareti), noktaya yaklaşma ve geçme, paneldeki yol bilgisi çipleri, işarete dokunma, kaba konum uyarısı,
 // çevrimdışı harita penceresi (güzergâh boyunca indir, ilerleme, durdur, yeniden aç), indiricinin nazikliği ve dürüstlüğü
-// (yavaş başlar, az eşzamanlı ister; inmeyen parçayı "hazır" saymaz; yer dolunca söyler), çizim haritanın yedeğe düşmesi
-// (yanıt yok · hata · yavaş: harita hiç boş kalmaz) ve durunca kare döngüsünün uyuması. Güzergâh: sinama/dunya.mjs'deki uydurma
+// (yavaş başlar, az eşzamanlı ister; inmeyen parçayı "hazır" saymaz; yer dolunca söyler) ve durunca kare döngüsünün uyuması. Çizim harita:
+// cizim.mjs. Güzergâh: sinama/dunya.mjs'deki uydurma
 // ORNEK_NOKTALAR; ikinci nokta sürüşte geçilebilsin diye birinciden üçüncüye giden çizginin 20. km'sine alınır.
 //
 //   node derle.mjs && node sinama/akis/harita.mjs                      390×844, ekranlar sinama/akis/cikti/harita/ altına
@@ -380,7 +380,6 @@ try {
     if (pad.ust + pad.alt >= pad.h) {
       yaz('  ATLANDI: navPad haritadan büyük ' + JSON.stringify(pad) + ' — çekirdeğin navPad (NAVP) düzeltmesi bekleniyor');
       bilinen.push('Tümünü göster denetimi atlandı: navPad ' + JSON.stringify(pad));
-      await dokun(A, '#bOrtala');
       return;
     }
     /* kontrol noktası işaretleri (.mk; ad etiketi yalnız önemli noktalarda yazılır): noktası (i) haritanın görünen kutusunda */
@@ -398,7 +397,7 @@ try {
       'Tümünü göster: noktalar haritada değil: ' + JSON.stringify(isaretler)
     );
     await ekran(A, 'ana', 'tumunu-goster');
-    await dokun(A, '#bOrtala');
+    // harita başka yerdeyken bırakılır: "Yola çık" takibi kendisi açmalı (sonraki adım)
   });
 
   await adim('intikal: 60 konumluk sürüş — navigasyon görünümü, araç işareti, pusula', async () => {
@@ -436,12 +435,13 @@ try {
     const yol = await suruklemeYolu(A);
     dogrula(yol, 'haritada sürüklenecek boş yer yok');
     await dokunSurukle(A, yol[0], yol[1], { adim: 8, sure: 300 });
-    await bekle(async () => (await sayfaDurum(A)).ortala, { aciklama: '"Araca dön" görünmedi' });
+    await bekle(async () => (await sayfaDurum(A)).ortala && (await p.isVisible('#fOrtala')), { aciklama: '"Araca dön" görünmedi' });
+    dogrula((await p.getAttribute('#fOrtala', 'aria-label')) === 'Araca dön' && (await p.isHidden('#bOrtala')), 'tek dönüş düğmesi olmalı');
     let d = await sayfaDurum(A);
     dogrula(d.takip === 'false', 'sürükleyince takip kapanmadı: ' + JSON.stringify(d));
     await ekran(A, 'ana', 'takip-birakildi');
-    await dokun(A, '#bOrtala');
-    await bekle(async () => !(await sayfaDurum(A)).ortala, { aciklama: '"Araca dön" gizlenmedi' });
+    await dokun(A, '#fOrtala');
+    await bekle(async () => !(await sayfaDurum(A)).ortala && (await p.isHidden('#fOrtala')), { aciklama: '"Araca dön" gizlenmedi' });
     d = await sayfaDurum(A);
     dogrula(d.takip === 'true', 'Araca dön takibi açmadı: ' + JSON.stringify(d));
     await A.konumAyarla(...boyunca(D1 + 600), { dogruluk: 6, hiz: 20, yon: YON });
@@ -640,7 +640,7 @@ try {
     await p.click('#indRota');
     await p.waitForSelector('#ovOnay.open');
     dogrula(
-      /Güzergâh boyunca [\d.]+ harita parçası/.test(await p.evaluate(() => document.getElementById('onP').textContent)),
+      /Güzergah boyunca [\d.]+ harita parçası/.test(await p.evaluate(() => document.getElementById('onP').textContent)),
       'güzergâh indirme sorusu'
     );
     await p.click('#onE');
@@ -787,71 +787,6 @@ try {
       await ekran(D, 'cevrimdisi', 'yer-yok');
       await D.kapat();
     });
-
-    // ─────────── çizim harita yedeği: yanıt yok · hata · yavaş ───────────
-    const yedekDepo = { it_vkGeri: 1, it_vkGoc: 1, it_altlik: 'harita', it_gunduz: 'harita', it_altlikElle: Date.now() };
-    for (const [ad, vektor, beklenen] of [
-      ['yanıt yok', () => new Promise(() => {}), 'yedek'],
-      ['hata', '504', 'yedek'],
-      ['yavaş', async url => (await uyu(2500), sunucu.dis._vektor(url, 'bos', 'vektor')), 'cizim']
-    ]) {
-      await adim(
-        'çizim harita, kaynak ' +
-          ad +
-          ': harita boş kalmaz (' +
-          (beklenen === 'yedek' ? 'karo haritasına düşer' : 'çizim harita açılır') +
-          ')',
-        async () => {
-          const V = await telefon('V-' + ad, { vektorHarita: true, depo: yedekDepo, dis: { vektor } });
-          const t0 = Date.now();
-          let h;
-          if (beklenen === 'yedek') {
-            if (ad === 'yanıt yok') {
-              /* bekçi 12 sn bekler; bu arada harita boş kalmaz: 3 sn sonra haritanın karo görüntüsü altta açılır */
-              await bekle(
-                async () => {
-                  const x = await harita(V);
-                  return x.vk && x.karo > 0;
-                },
-                { zamanAsimi: 8000, aciklama: 'çizim harita beklenirken harita boş kaldı' }
-              );
-              yaz('  beklerken ' + ((Date.now() - t0) / 1000).toFixed(1) + ' sn’de karo görüntüsü altta açıldı');
-              await ekran(V, 'ana', 'vektor-bekliyor');
-            }
-            h = await bekle(
-              async () => {
-                const x = await harita(V);
-                return !x.vk && x.kaynak === 'harita' && x.karo > 0 && x;
-              },
-              { zamanAsimi: 25000, aciklama: 'karo haritasına düşmedi' }
-            );
-            yaz('  yedeğe ' + ((Date.now() - t0) / 1000).toFixed(1) + ' sn’de düştü');
-            dogrula((await V.depoOku('it_vkSorun')) > 0, 'sorun kaydı yazılmadı');
-            dogrula((await V.depoOku('it_altlik')) === 'harita', 'yedeğe düşerken seçim değişti');
-            await menuSec(V, 'bKatman');
-            await V.page.waitForSelector('#ovKatman.open');
-            dogrula(
-              await V.page.evaluate(() => !document.querySelector('#ovKatman .hrt-yedek').hidden),
-              'katman penceresinde yedek notu yok'
-            );
-            await ekran(V, 'katman', 'yedek-notu');
-            await pencereKapat(V, 'ovKatman');
-          } else {
-            await uyu(16000);
-            h = await harita(V);
-            dogrula(h.vk && h.tuval, 'yavaş kaynakta çizim harita bırakıldı: ' + JSON.stringify(h));
-            dogrula(h.karo === 0, 'çizim harita açıldıktan sonra geçici karo katmanı kaldı: ' + JSON.stringify(h));
-            dogrula(!(await V.depoOku('it_vkSorun')), 'yavaş kaynak sorunlu sayıldı');
-          }
-          await ekran(
-            V,
-            'ana',
-            'vektor-' + (beklenen === 'yedek' ? 'yedek-' : '') + ad.replace(/\s+/g, '-').replace('ş', 's').replace('ı', 'i')
-          );
-          await V.kapat();
-        }
-      );
-    }
   }
 
   // ───── son denetimler ─────

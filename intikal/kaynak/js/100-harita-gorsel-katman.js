@@ -423,7 +423,7 @@ function gostergeYaz(n, bitti, total) {
     $('kHizYay').setAttribute('stroke-dasharray', '0 100');
     ibre('rotate(-90deg)');
   }
-  if (!bitti && prog > 0 && !offRoute && !yolMola()) {
+  if (!bitti && prog > 0 && !offRoute && !yolMola() && !yayinKesik()) {
     $('alt').textContent +=
       ($('alt').textContent ? ' · ' : '') +
       'Varış ~' +
@@ -463,7 +463,8 @@ function bantYaz(n, bitti) {
   let buyuk = '–',
     ad_ = '',
     saat = '',
-    simge = 'bayrak';
+    simge = 'bayrak',
+    kesik = false;
   if (bitti) {
     buyuk = 'Varıldı';
     ad_ = kod(last()) + ' ' + ad(last());
@@ -474,6 +475,7 @@ function bantYaz(n, bitti) {
     simge = 'kahve';
   } else if (yayinKesik()) {
     // kalan yol ve varış saati uydurulmaz, son konumun saati yazılır
+    kesik = true;
     buyuk = 'Konum yok';
     ad_ = 'Son konum ' + hm(CS.taban.t) + ' · ' + onceYaz(CS.taban.t);
     simge = 'uyari';
@@ -485,6 +487,10 @@ function bantYaz(n, bitti) {
   }
   if (offRoute && !m && !bitti) simge = 'uyari';
   sinifYaz(document.body, 'molada', !!m);
+  if (kesik !== document.body.classList.contains('kesik')) {
+    sinifYaz(document.body, 'kesik', kesik); // panel aynısını yinelemez (30)
+    if (HAT.son) hatYaz(HAT.son);
+  }
   yaz($('ybKm'), buyuk);
   yaz($('ybAd'), ad_.trim());
   yaz($('ybSaat'), saat);
@@ -506,13 +512,15 @@ try {
     }
   }).observe($('hat'));
 } catch (_) {}
-// Güzergâh şeridinin saatleri: geçilenlerin geçiş saati, bulunulan nokta ve sonrakilerin tahmini varışı; konum --x oranıyla (CSS)
+// Güzergâh şeridinin saatleri: geçilenlerin geçiş saati, bulunulan nokta ve sonrakilerin tahmini varışı; konum --x oranıyla (CSS).
+// İzlenen konvoydan konum gelmiyorsa "şimdi" yerine son konumun saati yazılır, sonraki saatler uydurulmaz
 function hatYaz(total) {
   HAT.son = total;
   if (!HAT.w && !window.ResizeObserver) HAT.w = $('hat').clientWidth;
   const W = HAT.w - 44;
   if (W <= 0 || !total) return;
-  const px = k => 22 + (W * WPD[k]) / total;
+  const px = k => 22 + (W * WPD[k]) / total,
+    kesik = yayinKesik();
   const S = [];
   let sag = -99; // son yazılan saatin sağ kenarı
   ORD.forEach((pi, k) => {
@@ -523,9 +531,9 @@ function hatYaz(total) {
       t = noktaSaati(k);
       c = 'g';
     } else if (s === 'bur') {
-      t = 'şimdi';
+      t = kesik ? hm(CS.taban.t) : 'şimdi';
       c = 'v';
-    } else if (prog > 0 || watchId != null || CS.izle) t = '~' + hm(eta(k));
+    } else if (!kesik && (prog > 0 || watchId != null || CS.izle)) t = '~' + hm(eta(k));
     if (!t) return;
     /* uçtaki saatler şeridin kenarına yaslanır (31): kırpılmaz. Öncekine değen saat biraz sağa kayar; yine sığmazsa yazılmaz, ama
        bulunulan noktanınki ("şimdi") ve varışınki öncekinin yerini alır */

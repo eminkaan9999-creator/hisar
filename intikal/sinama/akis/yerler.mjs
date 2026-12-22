@@ -1107,8 +1107,7 @@ async function bildirBolumu(dunya, A, C) {
   // asistan: düğmeyi programla tıklar → seçmeden doğrudan gönderir; yoldaBildir(etiket)
   await p.evaluate(() => {
     document.getElementById('fBildir').click();
-    const b = [...document.querySelectorAll('#bdIzgara button')].find(x => x.textContent.includes('Sağlık desteği gerekli'));
-    b.click();
+    document.querySelector('#bdIzgara button[aria-label="Sağlık desteği gerekli"]').click();
   });
   await bekle(() => mesajlar(dunya).some(x => /^🚑 SAĞLIK DESTEĞİ GEREKLİ/.test(x)), { aciklama: 'asistanın tıklaması göndermedi' });
   await pencereKapat(A, 'ovBildir');

@@ -47,7 +47,6 @@ body.ytAcik .sekme{display:none}
    sürükleme (440) düğmelerden kabarcıkla gelen olayla başlar */
 .ana-fab{pointer-events:none}
 .ana-fab>*{pointer-events:auto}
-.ana-ortala{margin-inline:auto}
 /* GPS şeridi, hız ve varış göstergeleri: yalnız ilgili durumda görünür */
 .ana-gps,.ana-hiz{display:none}
 body.gpsMod .ana-gps{display:flex}
@@ -71,8 +70,8 @@ body.gpsMod .ana-hiz,body.hareket .ana-hiz{display:flex}
 .ana-altlik{width:240px;box-shadow:var(--golge-2)}
 
 /* Arşiv (intikal bitti) ve tekrar oynatma */
-body.arsiv .ana-ortala,body.arsiv .ana-altlik{display:none}
-body.tkAcik :is(.ana-pusula,.ana-fab,.ana-hiz,.ana-gps,.ana-ortala){opacity:0;pointer-events:none}
+body.arsiv .ana-altlik{display:none}
+body.tkAcik :is(.ana-pusula,.ana-fab,.ana-hiz,.ana-gps){opacity:0;pointer-events:none}
 /* tekrar oynatılırken alt panel yer kaplamaz: harita alt gezinmeye dek uzar, oynatma paneli (80 .oynat-panel) onun üstünde yüzer */
 body.tkAcik .panel{display:none}
 
@@ -85,9 +84,9 @@ body.tkAcik .panel{display:none}
 @keyframes ana-gecis-cik{to{opacity:0;transform:translateY(-8px)}}
 
 /* Uyarı yuvası (konvoy: konum gelmeyen araç) ve sürüm bandı */
-.ana-uyari{position:fixed;z-index:var(--z-bant);top:calc(var(--ga-ust) + 70px);right:var(--b3);left:var(--b3);display:flex;flex-wrap:wrap;align-items:center;gap:var(--b2);max-width:var(--pencere-en);margin-inline:auto;padding:var(--b2) var(--b2) var(--b2) var(--b4);border:1px solid var(--cizgi-3);border-radius:var(--kose-2);background:var(--yuzey-3);box-shadow:inset 3px 0 0 var(--kehribar),var(--golge-3);font-size:var(--y15);line-height:1.4}
-.ana-uyari>span{flex:1 1 180px;min-width:0}
-.ana-uyari>button{min-height:var(--dokun);padding:0 var(--b3);border-radius:var(--kose-1);font-weight:600;color:var(--vurgu-acik)}
+.ana-uyari{position:fixed;z-index:var(--z-bant);top:max(var(--ga-ust) + 70px,var(--hh,0px) + 8px,var(--yt-alt-y,0px) + 8px);right:var(--b3);left:var(--b3);display:flex;align-items:center;gap:var(--b2);max-width:var(--pencere-en);margin-inline:auto;padding:var(--b2) var(--b2) var(--b2) var(--b4);border:1px solid var(--cizgi-3);border-radius:var(--kose-2);background:var(--yuzey-3);box-shadow:inset 3px 0 0 var(--kehribar),var(--golge-3);font-size:var(--y15);line-height:1.4}
+.ana-uyari>span{flex:1 1 0;min-width:0;overflow-wrap:break-word}
+.ana-uyari>button{flex:none;min-height:var(--dokun);padding:0 var(--b3);border-radius:var(--kose-1);font-weight:600;color:var(--vurgu-acik)}
 .ana-surum>b{font-weight:700}
 
 /* ───────────── Alt bilgi paneli ───────────── */
@@ -123,12 +122,12 @@ body.tkAcik .panel{display:none}
 .panel-izle.on{border-color:var(--vurgu);background:var(--vurgu-zemin);color:var(--vurgu-acik)}
 .panel-eylem>.dugme>span{min-width:0;overflow-wrap:break-word}
 
-/* Göstergeler: sıradaki nokta (ilerleme çubuklu), kalan yol, hız */
-.panel-gost{flex:none;grid-auto-flow:row;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr)}
-/* göstergeler satırları paylaşır (alt ızgara): büyük yazıda iki satıra inen ad, üç göstergenin sayısını aynı hizada tutar */
-.panel-gost>.gosterge{display:grid;grid-row:span 3;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);row-gap:2px;padding:var(--b2)}
-.panel-gost .gosterge-ad{white-space:normal;overflow-wrap:break-word}
-.panel-gost .gosterge-sayi{overflow:hidden;font-size:clamp(var(--y15),4.4vw,var(--y24));text-overflow:ellipsis;white-space:nowrap}
+/* Göstergeler (v256): sıradaki noktaya kalan yol üstteki bantta, kalan yol alttaki süre satırında, hız haritadaki göstergededir; panelde bir
+   daha yazılmaz. Panel açılınca haritada göstergeye yer kalmadıysa (harita-dar) yalnız hız, tek satırda */
+.panel-gost{flex:none}
+body:not(.harita-dar) .panel-gost,.panel-gost>.gosterge:not(:last-of-type){display:none}
+.panel-gost>.gosterge{flex-direction:row;align-items:baseline;justify-content:space-between;gap:var(--b3)}
+.panel-gost .gosterge-sayi{font-size:var(--y20)}
 .panel-bacak{display:block;height:4px;margin-top:var(--b1);border-radius:var(--kose-tam);background:var(--yuzey-4);overflow:hidden}
 .panel-bacak>i{display:block;width:0;height:100%;background:var(--vurgu)}
 
@@ -155,6 +154,10 @@ body.arsiv .panel-arsiv{display:block}
 /* Panel durumları: küçük (yalnız durum satırı ve ana düğmeler), olağan, büyük (her şey) */
 body.panel-kucuk :is(.panel-gost,.panel-kmt,.panel-msj,.yolBilgi:not(.radarli),.hava,.bildBtn){display:none}
 body:not(.panel-buyuk) .panel-icerik>.gunIsik{display:none}
+/* izlenen konvoydan konum gelmiyorken bunu yalnız üstteki bant yazar ("Konum yok · Son konum …", 100 bantYaz): kart ve tahmini
+   varışla gelen "Yolda" havası yinelemez; kart yalnız son madde ya da mesaja yanıt varsa durur */
+body.komutan.kesik :is(.panel-kmt-bas,#kmtSon,#hvYol,.panel-gost){display:none}
+body.komutan.kesik .panel-kmt:not(:has(#kmtMadde:not(:empty),#kmtCevap:not(:empty))){display:none}
 body.panel-buyuk :is(.ana-alt,.ana-ust-sag){visibility:hidden}
 
 /* Komutan (uzaktan izleme) ve arşiv görünümleri */
@@ -188,7 +191,6 @@ body.arsiv .ust-hat,body.arsiv .panel-durum,body.arsiv .panel-eylem,body.arsiv .
 
 /* ───────────── Yatay telefon: sağ sütun dar (düzeni 31'de) ───────────── */
 @media (orientation:landscape) and (max-height:540px){
-  .panel-gost .gosterge-sayi{font-size:clamp(var(--y15),2vw,var(--y20))}
   .panel-eylem>.dugme>.ik{display:none}
 }
 /* 352 px'ten dar dik ekranda eylem düğmelerinin simgesi kalkar; yazı tek satırda kalır */

@@ -451,7 +451,7 @@ function depoYaz(anah, b) {
 async function parcaOku(anah, ad, eu) {
   try {
     const b = YZ.get(anah) || (await Promise.race([hdIs('readonly', d => d.get(anah)), bekle(12000)]));
-    if (b) return hdYanit(b);
+    if (b && !gorYok(anah, b)) return hdYanit(b);
   } catch (_) {}
   if (await gocBitti()) return null;
   try {
@@ -602,11 +602,12 @@ self.addEventListener('message', e => {
 });
 /* Budama (R4-04): yabancı karo KARO_UST parçayı (≈600 MB; kotası küçük telefonda kotanın %40'ını) aşınca z≥11 bölgeleri en eski
    kullanılandan başlayarak, beşte dördüne inene dek silinir; Türkiye geneli (z≤10) ve bugün kullanılan bölgeler kalır. Elle indirilen en
-   büyük harita (430 "Tüm Türkiye: detaylı", bütün türler: ≈34 bin parça) budandıktan sonra da sığmalı. Sayıya bakılır:
+   büyük harita (430 "Tüm Türkiye: detaylı", çizemeyen telefonda bütün türler: ≈34 bin parça) budandıktan sonra da sığmalı; güvenli modda elle
+   indirme yoktur, 12 bin parça (≈200 MB) yeter. Sayıya bakılır:
    depodan silinen yer tarayıcının "kullanılan alan" ölçüsüne hemen yansımıyor. Yazım yer yüzünden yapılamadıysa hemen (en eski onda bir;
    silinecek bulunamadıysa 30 sn içinde yeniden bakılmaz), yoksa en çok 10 dk'da bir bakılır. Aynı anda gelen çağrılar tek budamayı
    bekler. Bir şey silindiyse true döner. */
-const KARO_UST = 45000;
+let KARO_UST = 45000;
 let kBudamaT = 0,
   kBosT = 0,
   kBudaSurer = null;
@@ -644,32 +645,67 @@ async function kBudaYap(zorla) {
 }
 // Karo yazımı olay ömrüne bağlıdır: yer kalmadıysa önce eski bölgeler budanır ve karo bir kez daha yazılır (yazılamadığını sayfadaki indirici
 // kendi denetimiyle görür: 460 otoYazildi)
-async function karoYaz(e, ad, anah, u, res) {
-  const b = await res.arrayBuffer();
+async function karoYaz(e, ad, anah, eu, b) {
   kullanildi(e, ad); // yazılan bölge bugün kullanılmış sayılır: yer açmak için yapılan budama onu silmez
   try {
-    await parcaYaz(anah, ad, u, b);
+    await parcaYaz(anah, ad, eu, b);
     await kBuda(false);
   } catch (_) {
-    if (await kBuda(true)) await parcaYaz(anah, ad, u, b);
+    if (await kBuda(true)) await parcaYaz(anah, ad, eu, b);
   }
 }
 // bu sunucuda CORS isteği en az bir kez başarılı oldu mu (olduysa hata ağ hatasıdır; ikinci istek yapılmaz)
 const korsTamam = new Set();
-async function karoGetir(e, u) {
-  const ad = parca(u),
-    anah = karoAnah(ad, u),
+/* Yakın görüntüsü olmayan yer için firma, üstünde "Map data not yet available" yazan gri bir parça veriyor (2,5 KB; gerçek görüntü 5-25 KB).
+   O parça hiç saklanmaz, 404 sayılır: harita orada bir üst kademenin görüntüsünü gösterir (v256). Olmadığı bilinen parça, işçi açık kaldıkça
+   yeniden istenmez */
+const GOR_YOK = new Set(),
+  gorYok = (anah, b) => b.byteLength < 3000 && /\|World_Imagery\/(1[5-9]|2\d)\//.test(anah);
+/* Güvenli modun uydu görüntüsü (kendi sunucumuz) telefonda aynı görüntünün öbür moddaki adıyla saklanır: internetsiz de görünür, sunucudan bir
+   kez iner (v256) */
+function uyduAdres(u) {
+  const s = new URL(u).searchParams;
+  return s.get('k') === 'i'
+    ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' +
+        s.get('z') +
+        '/' +
+        s.get('y') +
+        '/' +
+        s.get('x')
+    : '';
+}
+// eu: parçanın telefondaki adresi (saklama anahtarı ondan türer)
+async function karoGetir(e, u, eu) {
+  eu = eu || u.split('?')[0];
+  const ad = parca(eu),
+    anah = karoAnah(ad, eu),
     sunucu = new URL(u).host;
-  let ham = null; // sunucudan gelen yanıt (404/5xx olsa da) saklanır
+  if (GOR_YOK.has(anah)) return new Response('', { status: 404 });
+  let ham = null; // sunucudan gelen olumsuz yanıt (404/5xx) saklanır
   try {
     return await yaris(
-      parcaOku(anah, ad, u).then(h => (h && kullanildi(e, ad), h)),
-      async () => {
-        const res = (ham = await fetch(new Request(u, { mode: 'cors', credentials: 'omit' })));
-        korsTamam.add(sunucu);
-        if (!res.ok) throw 0;
-        e.waitUntil(karoYaz(e, ad, anah, u, res.clone()).catch(() => {}));
-        return res;
+      parcaOku(anah, ad, eu).then(h => (h && kullanildi(e, ad), h)),
+      () => {
+        // çekim çok zayıfsa istek dakikalarca asılı kalmasın: 20 sn'de gelmezse hata dönülür (harita sonra yeniden ister, 030); indirme yine
+        // sürer ve geç gelen parça depoya yazılır
+        const ag = fetch(new Request(u, { mode: 'cors', credentials: 'omit' })).then(async res => {
+          korsTamam.add(sunucu);
+          if (!res.ok) {
+            ham = res;
+            if (res.status === 404) GOR_YOK.add(anah);
+            throw 0;
+          }
+          const b = await res.arrayBuffer();
+          if (gorYok(anah, b)) {
+            GOR_YOK.add(anah);
+            ham = new Response('', { status: 404 });
+            throw 0;
+          }
+          e.waitUntil(karoYaz(e, ad, anah, eu, b).catch(() => {}));
+          return hdYanit(b);
+        });
+        e.waitUntil(ag.catch(() => {}));
+        return sureli(ag, 20000);
       },
       400
     );
@@ -687,7 +723,8 @@ async function karoGetir(e, u) {
   }
 }
 
-// ---- Vektör harita (OpenFreeMap): görülen karolar depoda, yazı tipleri ve simgeler önbellekte ----
+// ---- Dış vektör harita (OpenFreeMap; v256'dan beri yalnız normal modda yurt dışına bakılırken, 030 vkDisBak): karolar depoda, yazı tipleri
+// ve simgeler önbellekte ----
 // Karo adresinde haftalık veri sürümü bulunur; depodaki anahtar sürümden bağımsızdır (z/x/y), böylece depo sürüm değişince boşa gitmez.
 const OFM = 'https://tiles.openfreemap.org/',
   V1 = 'hisar-v1-',
@@ -730,7 +767,7 @@ async function vkGetir(e, u) {
       return await yaris(
         parcaOku(p.anah, p.ad, p.eu).then(h => (h && kullanildi(e, p.ad), h)),
         () => {
-          // çekim çok zayıfsa istek dakikalarca asılı kalmasın: 9 sn'de yanıt gelmezse hata dönülür (uygulama karo haritasına geçer);
+          // çekim çok zayıfsa istek dakikalarca asılı kalmasın: 9 sn'de yanıt gelmezse hata dönülür (uygulama kendi haritamıza döner);
           // indirme yine sürer ve geç gelen karo depoya yazılır (harcanan veri boşa gitmez)
           const ag = fetch(e.request).then(res => {
             ham = res;
@@ -780,7 +817,7 @@ async function vkGetir(e, u) {
   }
 }
 
-// ---- Güvenli mod: Türkiye haritası uygulamanın kendi sitesinde (harita-tr/). Bir kez iner, hiç silinmez (budama yok) ----
+// ---- Türkiye haritası uygulamanın kendi sitesinde (harita-tr/; v256'dan beri iki modda da). Bir kez iner, hiç silinmez (budama yok) ----
 // Yazı tipi, simge, arama dizini, yol ağı ve paket bilgisi hisar-tr-sabit önbelleğinde, parçalar depoda durur
 const TR = 'hisar-tr-',
   TRS = TR + 'sabit';
@@ -811,20 +848,25 @@ async function trGetir(e, u) {
   try {
     return await yaris(
       parcaOku(anah, ad, eu),
-      async () => {
-        const res = (ham = await sureli(fetch(eu, { credentials: 'same-origin' }), 15000));
-        // denizde, sınır dışında parça yok: boş parça (saklanmaz)
-        if (res.status === 404)
-          return new Response(new Uint8Array(0), { status: 200, headers: { 'Content-Type': 'application/x-protobuf' } });
-        if (!res.ok) throw 0;
-        const k = res.clone();
-        e.waitUntil(
-          k
-            .arrayBuffer()
-            .then(b => parcaYaz(anah, ad, eu, b))
-            .catch(() => {})
-        );
-        return res;
+      () => {
+        // 15 sn'de gelmeyen parça için hata dönülür (harita sonra yeniden ister, 030); indirme sürer, geç gelen parça depoya yazılır (v256)
+        const ag = fetch(eu, { credentials: 'same-origin' }).then(res => {
+          // denizde, sınır dışında parça yok: boş parça (saklanmaz)
+          if (res.status === 404)
+            return new Response(new Uint8Array(0), { status: 200, headers: { 'Content-Type': 'application/x-protobuf' } });
+          ham = res;
+          if (!res.ok) throw 0;
+          const k = res.clone();
+          e.waitUntil(
+            k
+              .arrayBuffer()
+              .then(b => parcaYaz(anah, ad, eu, b))
+              .catch(() => {})
+          );
+          return res;
+        });
+        e.waitUntil(ag.catch(() => {}));
+        return sureli(ag, 15000);
       },
       400
     );
@@ -838,7 +880,14 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET') return;
   const u = r.url;
   if (karoMu(u)) {
+    KARO_UST = 45000;
     e.respondWith(karoGetir(e, u));
+    return;
+  }
+  if (u.includes('/functions/v1/uydu?')) {
+    const eu = uyduAdres(u);
+    KARO_UST = 12000;
+    if (eu) e.respondWith(karoGetir(e, u, eu));
     return;
   }
   if (u.startsWith(OFM)) {
@@ -859,4 +908,4 @@ self.addEventListener('fetch', e => {
     return;
   }
 });
-// sürüm: 255
+// sürüm: 256

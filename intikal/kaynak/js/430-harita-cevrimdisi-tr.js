@@ -124,6 +124,8 @@ function indSecim() {
 function trKatlar() {
   const sec = indSecim(),
     K = [];
+  // telefon haritayı kendi çiziyorsa: kendi haritamız, uydu için bir de görüntü (460 otoK)
+  if (cizimVar()) return [TR_TABAN + '{z}/{x}/{y}.pbf'].concat(sec.includes('uydu') ? otoK('uydu') : []);
   ['uydu', 'harita', 'gece'].forEach(a => {
     if (sec.includes(a)) K.push(...(STIL[a] && STIL[a].vk ? STIL[a] : STIL[stilEtkin(a)]).K);
   });
@@ -276,7 +278,7 @@ async function rotaIndir() {
     return;
   }
   if (!ROUTE || !ROUTE.G || ROUTE.G.length < 2) {
-    toast('Önce güzergâh kurulmalı');
+    toast('Önce güzergah kurulmalı');
     return;
   }
   const katlar = trKatlar(),
@@ -312,7 +314,7 @@ async function rotaIndir() {
   if (
     !(await onay(
       'Haritayı çevrimdışı indir',
-      'Güzergâh boyunca ' +
+      'Güzergah boyunca ' +
         urls.length.toLocaleString('tr-TR') +
         ' harita parçası (yaklaşık ' +
         Math.max(1, Math.round(urls.length * 0.025)) +
@@ -321,7 +323,7 @@ async function rotaIndir() {
   )
     return;
   const s = await indCalistir(urls);
-  if (s.dolu) toast('Telefonda yer kalmadı: güzergâh haritası tamamlanamadı. Yer açıp yeniden deneyin.');
+  if (s.dolu) toast('Telefonda yer kalmadı: güzergah haritası tamamlanamadı. Yer açıp yeniden deneyin.');
   else if (s.dur) toast('İndirme durduruldu; yeniden basınca kaldığı yerden sürer');
   else if (s.hata > urls.length * 0.2)
     toast('İndirme yarım kaldı (' + (s.tamam + s.var_) + '/' + urls.length + '). Bağlantı varken yeniden basın, yalnız eksikler iner.');

@@ -76,28 +76,26 @@ function yonSekme(k) {
   gizle($('yonHesaplar'), k !== 'onay');
   hsBasaAl('ovYon');
 }
-// "Kim neyi görsün" listesini çizer: her menü öğesi için üç seçenekli seçici
+// "Kim neyi görsün" listesini çizer: her özellik tek satır, sağında kimin göreceği (değiştirilen vurgulu)
 function yonGorCiz() {
   const gor = (store.get('it_ayar') || {}).gor || {};
   htmlYaz(
     $('yonListe'),
     YON_OGE.map(
       ([id, ad]) =>
-        '<div class="yon-oge" data-id="' +
+        '<label class="satir sikisik yon-oge" data-id="' +
         id +
-        '"><span class="yon-ad" id="yonO' +
-        id +
-        '">' +
+        '"><span class="satir-govde"><span class="satir-ad">' +
         esc(MENU_AD[id] || ad) +
-        '</span><div class="bolumlu" role="group" aria-labelledby="yonO' +
-        id +
+        '</span>' +
+        (id === 'bIzl' ? '<span class="satir-alt">Onay yetkilileri her durumda görür</span>' : '') +
+        '</span><select class="girdi dar' +
+        (gor[id] ? ' on' : '') +
         '">' +
         YON_DUZEY.map(
-          ([d, m]) => '<button type="button" data-d="' + d + '" aria-pressed="' + ((gor[id] || 'herkes') === d) + '">' + m + '</button>'
+          ([d, m]) => '<option value="' + d + '"' + ((gor[id] || 'herkes') === d ? ' selected' : '') + '>' + m + '</option>'
         ).join('') +
-        '</div>' +
-        (id === 'bIzl' ? '<p class="dipnot">Onay yetkilileri başvuruları buradan onayladığı için "Yalnız ben" seçilse de görür.</p>' : '') +
-        '</div>'
+        '</select></label>'
     ).join('')
   );
 }
@@ -107,8 +105,7 @@ async function yonKaydet() {
   $('yonListe')
     .querySelectorAll('.yon-oge')
     .forEach(o => {
-      const b = o.querySelector('[aria-pressed=true]'),
-        d = b ? b.dataset.d : 'herkes';
+      const d = o.querySelector('select').value;
       if (d !== 'herkes') gor[o.dataset.id] = d;
     });
   const h = store.get('it_hesap');

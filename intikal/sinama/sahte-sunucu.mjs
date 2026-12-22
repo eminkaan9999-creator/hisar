@@ -515,8 +515,11 @@ export class SahteSunucu {
       kayit.islem = b.hepsi ? 'kurucuHepsiSil' : 'kurucuSil';
       if (typeof b.c !== 'string' || typeof b.oturum !== 'string') return J({ hata: 'eksik' }, 400);
       const h = this._hesap1(kanal, b.c);
-      if (!h || !h.kurucu) return J({ hata: 'Bu işlem yalnız kurucu hesabıyla yapılabilir' }, 403);
+      // secenekler.hizSil: onay yetkilisi subay/astsubay yalnız hız ihlali kaydını silebilir (sınır ayarını değil); hizYetki yalnız sorar
+      const hiz = this.secenekler.hizSil && h && h.onay === 'onayli' && h.yetkili && subayMi(h) && !b.hepsi && (b.hizYetki || /^(dn)?h(?!ayar000000$)[0-9a-z]{10}$/.test(ek || ''));
+      if (!h || !(h.kurucu || hiz)) return J({ hata: 'Bu işlem yalnız kurucu hesabıyla yapılabilir' }, 403);
       if (!h.oturum.includes(sha256hex(b.oturum))) return J({ hata: 'Oturum süresi doldu, yeniden giriş yapın', oturum: 0 }, 401);
+      if (b.hizYetki) return J({ hizSil: 1 });
       if (b.hepsi) {
         // bütün mesajlar + fotoğraflar + eski tek mesaj/cevap satırları
         const on = kanal + (b.onek === 'dn' ? 'dn' : '');

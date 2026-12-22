@@ -330,7 +330,7 @@ function gorevCiz(son, dzl, gv) {
               : '') +
           '<div class="bildiri bilgi ub-3">' +
           ik('bilgi') +
-          '<div>Tüm alanlar ve fotoğraflar tamamlanıp <b>hareket izni</b> verilmeden araç göreve çıkmaz. İzinsiz hareket komutana bildirilir.</div></div>' +
+          '<div><b>Hareket izni</b> verilmeden araç göreve çıkmaz.</div></div>' +
           '<div class="form ub-4">' +
           alan({
             id: 'gtPl',

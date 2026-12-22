@@ -236,7 +236,7 @@ function ayarVazgec() {
 // Kurulumu bu telefondan kaldırır (onaylı; bütün it_ kayıtları silinir)
 async function kurulumKaldir() {
   if (
-    !(await onay('Kurulum kaldırılsın mı?', 'Güzergâh, bilgi notu ve ilerleme bu telefondan silinir.', { evet: 'Kaldır', tehlike: true }))
+    !(await onay('Kurulum kaldırılsın mı?', 'Güzergah, bilgi notu ve ilerleme bu telefondan silinir.', { evet: 'Kaldır', tehlike: true }))
   )
     return;
   try {

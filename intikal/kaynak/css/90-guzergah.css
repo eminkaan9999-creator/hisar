@@ -13,6 +13,11 @@
 .gzr-kod{flex:none;margin-left:var(--b3);color:var(--yazi-3);font-size:var(--y12);font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums}
 
 /* ── Yer arama sonuçları ── */
+/* durak işlemleri: iki sütun kısa düğme (açık kip vurgulu; Açık/Kapalı yazısı yazılmaz) */
+.gzr-eylem{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--b2)}
+.gzr-eylem>.dugme{justify-content:flex-start;min-height:var(--dokun);padding-inline:var(--b3) var(--b1);text-align:left}
+.gzr-eylem>.dugme>.etiket{display:none}
+.gzr-eylem>[aria-pressed=true]{border-color:var(--vurgu);background:var(--vurgu-zemin);color:var(--vurgu-acik)}
 .gzr-sonuc:not(:empty){margin-bottom:var(--b4)}
 /* dar ekranda uzun yer tutucu yazı üç noktayla kısalır */
 .gzr-ara>.girdi{text-overflow:ellipsis}

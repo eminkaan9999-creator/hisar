@@ -55,15 +55,11 @@ function izlTikla(e) {
   if (kart && t.dataset.k) return hsKararVer(kart.dataset.c, t.dataset.k, t);
   if (t.matches('#hsListe button.satir[data-c]')) hsKararAc(t.dataset.c);
 }
-// Yönetim penceresindeki tıklamalar: sekme, görünürlük seçimi, bölük ekle / sil
+// Yönetim penceresindeki tıklamalar: sekme, bölük ekle / sil
 function yonTikla(e) {
   const t = e.target.closest('button');
   if (!t || t.disabled) return;
   if (t.dataset.k && t.closest('#yonSek')) return yonSekme(t.dataset.k);
-  if (t.dataset.d) {
-    t.parentNode.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', String(b === t)));
-    return;
-  }
   if (t.dataset.is === 'bolukEkle') return yonBolukEkle();
   if (t.dataset.is === 'bolukSil') {
     t.closest('.yon-boluk').remove();
@@ -111,6 +107,7 @@ setTimeout(() => {
     if (t && !t.disabled) hsKararVer($('ovHsKarar').dataset.c, t.dataset.k, t);
   });
   $('ovYon').addEventListener('click', yonTikla);
+  $('yonListe').addEventListener('change', e => sinifYaz(e.target, 'on', e.target.value !== 'herkes'));
   $('yonBolukler').addEventListener('input', e => {
     YON_DEGISTI = true;
     if (e.target.hasAttribute('aria-invalid')) hsAlanHata(e.target, '');

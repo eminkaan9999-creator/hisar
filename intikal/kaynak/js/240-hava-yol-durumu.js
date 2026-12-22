@@ -418,7 +418,7 @@ function havaYaz() {
       (/yok/i.test(yg) ? '' : ' · Yağış: ' + yg) +
       '\n' +
       havaAltParcalar().join(' · ');
-    // sıradaki noktaların havası ayrıntıda ve "Yolda" satırında; burada kaynak ve kontrol saati
+    // sıradaki noktaların havası ayrıntıda ve "Yolda" satırında; ölçüm yeri ve kontrol saati de ayrıntıdadır, burada yalnız bilgi eskiyse yazar
     html =
       '<span class="satir-ik ' +
       (gk || yd !== 'Normal' ? 'uyari' : 'bilgi') +
@@ -436,12 +436,9 @@ function havaYaz() {
       esc(yd) +
       '</span>' +
       (e || !/yok/i.test(yg) ? ' · <span>Yağış' + (e ? ' (elle)' : '') + ': ' + esc(yg) + '</span>' : '') +
-      '</span><span class="satir-alt">' +
-      (eski ? '<span class="ton-yazi uyari">Güncel değil</span> · ' : '') +
-      'Kontrol ' +
-      hm(HAVA.t) +
-      (h.olcum ? ' · Ölçüm: ' + esc(h.olcum.ad) : '') +
-      '</span></span>' +
+      '</span>' +
+      (eski ? '<span class="satir-alt"><span class="ton-yazi uyari">Güncel değil</span> · Kontrol ' + hm(HAVA.t) + '</span>' : '') +
+      '</span>' +
       ik('ileri', 'satir-ok');
     is = 'havaAyrinti';
   }

@@ -59,6 +59,12 @@ export const KONVOY = {
     pencere: '#ovHz',
     liste: '#hzListe',
     satir: '#hzListe [data-is="ihlal"]',
+    toplu: '#hzListe [data-is="toplu"]',
+    isaret: '#hzListe [data-is="isaret"]',
+    hepsi: '#hzListe [data-is="hepsi"]',
+    topluSil: '#ovHz .p-alt [data-is="toplu-sil"]',
+    topluBirak: '#ovHz .p-alt [data-is="toplu-birak"]',
+    sinirAc: '#hzAyar [data-is="lim-ac"]',
     sinir: '#hzLimI',
     sinirKaydet: '#hzLimK',
     sinirHata: '#hzLimHata',
@@ -143,6 +149,11 @@ export async function aracPenceresiAc(telefon) {
   await p.waitForSelector(A.pencere + '.open');
 }
 
+/** "Diğer bilgiler" bölümünü (görev, komutan, telefon) açar; pencere kapalı başlatır. */
+export async function aracDiger(telefon) {
+  if (!(await telefon.page.locator('#arcDiger').evaluate(d => d.open))) await telefon.page.click('#arcDiger > summary');
+}
+
 /**
  * Konvoya araç olarak katılır: araç kartındaki "Aracımı seç ve katıl" (davet linkiyle açıldıysa) ya da Menü → "Bu telefon bir araçta".
  * Plakayı yazar, kaydeder; araç satırının sunucuya yazılmasını bekler. Ardından açılan görev/izin formunu kapatır.
@@ -161,6 +172,7 @@ export async function aracOlarakKatil(
     await p.fill(A.tip, tip);
     await p.keyboard.press('Escape'); // öneri listesini kapat (pencere açık kalır)
   }
+  await aracDiger(telefon);
   await p.selectOption(A.gorev, gorev);
   await p.selectOption(A.tur, tur);
   if (varis) await p.fill(A.varis, varis);

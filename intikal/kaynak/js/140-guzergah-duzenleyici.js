@@ -949,7 +949,7 @@ async function dzKaydetDugme() {
 // Bulunduğu yeri durak olarak ekleyip kaydeder (konum → yakındaki yerleşimin adı → ad sorusu)
 function dzBurayaEkle() {
   const b = $('dzBuradaB'),
-    alt = b.querySelector('.satir-alt');
+    alt = b.querySelector('span');
   if (b.disabled) return;
   if (!navigator.geolocation) {
     toast('Bu cihazda konum alınamıyor');

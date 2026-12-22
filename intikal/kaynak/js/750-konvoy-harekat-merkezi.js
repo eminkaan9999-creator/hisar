@@ -3,8 +3,8 @@
 // Açıkken gövdede hxAcik sınıfı durur (sürüm/açılış denetimi okur).
 
 const HM = { map: null, ly: null, mk: new Map(), iv: null, rota: null, wk: false, S: [], secili: '', elle: false, bt: 0, gl: null };
-/* Altlık (v248): çizim haritamız (güvenli modda kendi parçalarımız, normal modda OpenFreeMap; yazılar Türkçe). Leaflet'in altındaki çizim harita onunla birlikte kayar, pencere
-   kapanınca kaldırılır (telefonun çizim belleği geri verilir). Çizim harita açılamazsa güzergâh ve araçlar düz zeminde kalır. */
+/* Altlık (v248): kendi çizim haritamız. Leaflet'in altındaki çizim harita onunla birlikte kayar, pencere kapanınca
+   kaldırılır (telefonun çizim belleği geri verilir). Çizim harita açılamazsa güzergâh ve araçlar düz zeminde kalır. */
 async function hxAltlikKur() {
   if (HM.gl || !vkVarMi() || (!GUV && vkSorunlu())) return;
   try {
@@ -27,8 +27,14 @@ async function hxAltlikKur() {
       transformRequest: trIstek,
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2)
     });
-    HM.gl.on('error', () => {}); // eksik parça: o yer düz zemin kalır
-    vkStilKur(HM.gl, document.documentElement.dataset.tema === 'acik' ? 'gunduz' : 'gece');
+    HM.gl.on('error', e => HM.gl && e && e.tile && vkEksik(HM.gl, e.tile)); // eksik parça biraz sonra yeniden istenir (030)
+    const g = HM.gl;
+    vkBellek(g, () => {
+      if (HM.gl !== g) return;
+      hxAltlikKaldir();
+      hxAltlikKur();
+    });
+    vkStilKur(HM.gl, document.documentElement.dataset.tema === 'acik' ? 'gunduz' : 'gece', false, vkDisMi([c.lat, c.lng]));
     hxAltlikEs();
   } catch (_) {
     hxAltlikKaldir();

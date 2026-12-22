@@ -74,8 +74,9 @@ async function cikisAdi(ll, d) {
   return a.slice(0, 80);
 }
 // Çıkış noktasını verilen konuma (k: {ll, dog}) taşır, kaydeder, bütün telefonlara gönderir. P: düzenleyicinin taslağı (yoksa güncel güzergah);
-// adP: önceden başlatılmış ad araması (yoksa burada aranır) · oto: yola çıkmadan kendiliğinden (adı değişmiyorsa bildirilmez)
-async function cikisTasi(k, geride, P, adP, oto) {
+// adP: önceden başlatılmış ad araması (yoksa burada aranır) · oto: yola çıkmadan kendiliğinden (adı değişmiyorsa bildirilmez) · sabit: harita
+// bütün güzergaha uzaklaşmaz ("Yola çık"ta sürüş görünümü hemen ardından gelir)
+async function cikisTasi(k, geride, P, adP, oto, sabit) {
   if (CIKIS.is) return false;
   CIKIS.is = 1;
   try {
@@ -107,7 +108,7 @@ async function cikisTasi(k, geride, P, adP, oto) {
       P.splice(g ? 1 : P.length - 1 - geride, geride);
       dzKodla(P);
     }
-    if (!(await dzKaydet(P, { sessiz: 1, sabit: !!oto && d <= CIKIS.sormadan }))) return false;
+    if (!(await dzKaydet(P, { sessiz: 1, sabit: sabit || (!!oto && d <= CIKIS.sormadan) }))) return false;
     store.set('it_ycn', Object.assign(kayit, { p: noktaYeri(0) }));
     if (!oto || !ayniYer) toast('YÇN bulunduğunuz yer yapıldı: ' + ad(0));
     if (pencereAcikMi('ovNot')) notAcHava();
@@ -171,9 +172,9 @@ async function cikisUygula(k, elle, oto) {
   if (c.is === 'donus') {
     yonSec(yon === 'G' ? 'D' : 'G');
     toast((yon === 'G' ? 'Gidiş' : 'Dönüş') + ' yönü açıldı: YÇN bulunduğunuz yer');
-    return cikisDegisir() && hav(k.ll, noktaYeri(0)) > cikisPay(k) ? cikisTasi(k, 0) : true;
+    return cikisDegisir() && hav(k.ll, noktaYeri(0)) > cikisPay(k) ? cikisTasi(k, 0, null, null, null, !elle) : true;
   }
-  return cikisDegisir() && (!oto || watchId == null) ? cikisTasi(k, c.geride, null, adP, oto) : false;
+  return cikisDegisir() && (!oto || watchId == null) ? cikisTasi(k, c.geride, null, adP, oto, !elle && !oto) : false;
 }
 // Bu intikali başka bir telefon mu yürütüyor (varmamış, durdurulmamış; son 30 dakikada, hareketi yazılmışsa son 3 saatte yayını var):
 // {o: yayını, s: sunucu satırı}, yoksa null; çekim yoksa ya da kanal 4 sn'de okunamadıysa undefined. oto: güzergahın bu hâliyle yola
@@ -468,7 +469,7 @@ $('notYcnB').addEventListener('click', async () => {
 // Güzergah düzenleyicisindeki "YÇN bulunduğum yer olsun" (140): konumu alır, taslağın çıkışını buraya taşıyıp kaydeder
 async function dzCikisBuraya() {
   const b = $('dzBasB'),
-    alt = b.querySelector('.satir-alt'),
+    alt = b.querySelector('span'),
     eski = alt.textContent;
   if (b.disabled) return;
   b.disabled = true;

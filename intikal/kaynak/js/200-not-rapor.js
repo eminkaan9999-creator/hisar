@@ -377,14 +377,14 @@ async function raporHazirla() {
   $('raporPay').disabled = true;
   let S;
   try {
-    if (!PTS || PTS.length < 2) throw new Error('güzergâh yok');
+    if (!PTS || PTS.length < 2) throw new Error('güzergah yok');
     S = [raporCiz()].concat(raporNotSayfalari());
   } catch (e) {
     htmlYaz(
       $('raporIc'),
       '<div class="bos-durum">' +
         ik('rapor') +
-        '<b>Rapor hazırlanamadı</b><span>Rapor, güzergâh yüklenip intikal başladıktan sonra hazırlanır.</span></div>'
+        '<b>Rapor hazırlanamadı</b><span>Rapor, güzergah yüklenip intikal başladıktan sonra hazırlanır.</span></div>'
     );
     return;
   }

@@ -1,4 +1,4 @@
-// ===== Yüzen ses düğmesi (v248; v253'te öbür harita düğmelerinin görünüşünde) =====
+// ===== Yüzen ses düğmesi (v248; görünüşü v256'da uygulamanın kendi renginde, dolu) =====
 /* Harita ekranında duran yuvarlak sesli komut düğmesi (#fAsist). Dokun: bir kez dinler (dinlerken dokununca biter). Basılı tut: konuş,
    bırakınca gönderir. Sürükle: parmağı izler, bırakılınca yakın kenara oturur; yeri hatırlanır (it_kure: {sol, y}, y ekran boyunun
    oranı). Durumu (dinliyor, düşünüyor, konuşuyor) 770 asDurumYaz sınıfla yazar; hareketler CSS'tedir, boşta hiçbir şey canlanmaz. */

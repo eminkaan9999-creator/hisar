@@ -9,11 +9,13 @@
 //            satırın yeniden yazılması
 //   ihlal    geçerli sınır kuralı (konvoy sınırı ile yolun yasal sınırının küçüğü); hız sınırını aşan sürücü: uyarı, kayıt,
 //            çekimsizken telefonda bekleme, çekim gelince gönderim, komutana bildirim; komutan listesi, ayrıntı, bilgi notu
-//            (v220 ile bayt bayt), sınır ayarı ve kaydı silme
+//            (v220 ile bayt bayt), sınır ayarı ve kaydı tek tek silme
 //   rota     rota dışı eşiğini ayarla; intikal hareket etmeden sapma iletisiz kalır; ana araç çıkışı geçince güzergahtan
 //            sap → uyarı iletisi, ana araçta "rota dışında"; geri dönüş iletisi
 //   duz      yol servisine ulaşamayan (güzergahı düz çizgi) araç telefonu sapınca "ROTA DIŞI" iletisi göndermez
 //   yetkisiz yetkisiz hesap ve sürücü hız ihlallerini göremez
+//   toplu    hız ihlallerini toplu silme (yalnız komutan): hepsi seçili gelir, işareti kaldırılan kalır, çekim kesilince ne kaldığı
+//            yazılır, 100'den fazla kayıt da biter; sınır ayarı ve mesajlar durur; onay yetkilisi ancak sunucu izin verirse siler
 //   tekrar   biten intikali tekrar oynat: oynat/duraklat, hız, sarma; kare döngüsü yalnız oynarken; Android geri tuşu kapatır
 //   ayril    araç çekimsizken konvoydan ayrılır: "ayrıldı" satırı bağlantı gelince yazılır, ana araç onu listeden çıkarır
 //   plan     plandan başlat (süren intikal varken uyarı; onay → yenileme → "Konvoy başladı")
@@ -25,6 +27,7 @@
 //   --v220=<v220 index.html>                     → bilgi notu işlevlerini v220 derlemesinden yeniden çıkarıp sabit kaynakla karşılaştırır
 import fs from 'node:fs';
 import path from 'node:path';
+import { createCipheriv, randomBytes } from 'node:crypto';
 import {
   dunyaKur,
   tarayiciAc,
@@ -61,7 +64,8 @@ import {
   kareSay,
   tasmaYok,
   v220Cikar,
-  HZNOT_ADLARI
+  HZNOT_ADLARI,
+  aracDiger
 } from './konvoy-yardimci.mjs';
 import { V220_KAYNAK, KAYITLAR, BEKLENEN } from './konvoy-hiznot.mjs';
 
@@ -70,7 +74,7 @@ const sec = (ad, varsay) => (arg.find(a => a.startsWith('--' + ad + '=')) || '')
 const [EN, BOY] = sec('en', '390x844').split('x').map(Number);
 const EKRAN = sec('ekran', ''),
   V220 = sec('v220', '');
-const SIRA = ['hiznot', 'durum', 'hizli', 'arac', 'kd', 'ihlal', 'rota', 'duz', 'yetkisiz', 'tekrar', 'ayril', 'plan'];
+const SIRA = ['hiznot', 'durum', 'hizli', 'arac', 'kd', 'ihlal', 'rota', 'duz', 'yetkisiz', 'tekrar', 'ayril', 'plan', 'toplu'];
 // bölümün kullandığı önceki bölümler (telefonlar ve kurulan konvoy)
 const GEREK = {
   hizli: ['durum'],
@@ -361,7 +365,7 @@ async function durumBolumu(dunya) {
   await A.page.waitForSelector('#ovHz.open');
   await A.page.waitForSelector('#hzListe [data-is="yenile"]', { timeout: 20000 });
   dogrula(/Kayıtlar alınamadı/.test(await metin(A, '#hzListe')), 'hız ihlalleri hata durumu');
-  dogrula((await A.page.inputValue('#hzLimI')) === '80', 'azami hız alanı 80 göstermeli');
+  dogrula(/Azami hız 80 km\/sa/.test(await metin(A, '#hzAyar')), 'azami hız 80 görünmeli: ' + (await metin(A, '#hzAyar')));
   await ekran(A, 'hz-hata');
   ARIZA.h = 'gecikme';
   await A.page.click('#hzListe [data-is="yenile"]');
@@ -540,6 +544,7 @@ async function aracBolumu(dunya, tarayici) {
   dogrula((await B.page.inputValue(R.tip)) === 'Kirpi', 'seçilen tip');
   await B.page.fill(R.plaka, '06 tnk 042');
   dogrula(await B.page.locator(R.plakaHata + '[hidden]').count(), 'yazınca plaka hatası kalkmalı');
+  await aracDiger(B);
   await B.page.selectOption(R.gorev, 'Sürücü');
   dogrula((await B.page.inputValue(R.komutan)) === gorunenAd(KISILER.surucu), 'araç komutanı alanı hesabın adıyla dolmalı');
   const suz = { telefon: 'B', ad: 'konum', islem: 'yaz', ek: 'v' + sofor.c };
@@ -572,6 +577,7 @@ async function aracBolumu(dunya, tarayici) {
     'düzenlerken alanlar dolu gelmeli'
   );
   dogrula((await B.page.textContent(R.kaydet)).trim() === 'Kaydet', 'katıldıktan sonra düğme "Kaydet"');
+  await aracDiger(B);
   await B.page.fill(R.komutan, KOM_B);
   await B.page.fill(R.tel, TEL_B);
   await ekran(B, 'arac-duzenle');
@@ -600,7 +606,10 @@ async function aracBolumu(dunya, tarayici) {
   await satir.locator('[data-is="goster"]').click();
   await A.page.waitForSelector(R.detay + '.open');
   dogrula(await A.page.locator('#ovKd.open').count(), 'ayrıntı açılınca konvoy durumu altta açık kalmalı');
-  dogrula((await metin(A, R.detay)).includes(PLAKA_B), 'satırdan açılan ayrıntı B aracının olmalı: ' + (await metin(A, R.detay)).slice(0, 120));
+  dogrula(
+    (await metin(A, R.detay)).includes(PLAKA_B),
+    'satırdan açılan ayrıntı B aracının olmalı: ' + (await metin(A, R.detay)).slice(0, 120)
+  );
   await A.page.click(R.detay + ' [data-is="goster"]');
   await A.page.waitForFunction(
     () => !document.getElementById('ovKd').classList.contains('open') && !document.getElementById('ovAracD').classList.contains('open')
@@ -675,6 +684,11 @@ async function kdBolumu(dunya, tarayici) {
     { timeout: 30000 }
   );
   dogrula((await metin(A, '#kdUy')).includes(PLAKA_D), 'uyarı şeridi: ' + (await metin(A, '#kdUy')));
+  // şerit sürüş bandının altındadır: sıradaki noktanın adını ve saatini örtmez (v255'e dek örtüyordu)
+  const yer = await A.page.evaluate(() =>
+    ['ustKap', 'kdUy'].map(k => document.getElementById(k).getBoundingClientRect()).map(r => [r.top, r.bottom])
+  );
+  dogrula(yer[1][0] >= yer[0][1], 'uyarı şeridi bandın üstüne bindi: ' + JSON.stringify(yer));
   await panelGoster(A, KONVOY.arac.ozet);
   await ekran(A, 'ana-ozet-sorunlu');
   await tasmaYok(A, '#arcListeAna', 'konvoy özeti (uzun plaka)');
@@ -707,7 +721,13 @@ async function kdBolumu(dunya, tarayici) {
   await A.page.evaluate(() => {
     const L = document.getElementById('kdListe');
     // son: satırın son içeriği; bos: içeriği değişmeden yazılan satırlar (süre yazısı "az önce" → "1 dk önce" gerçek değişikliktir)
-    const K = (window.__kd = { satirlar: [...L.children], son: new Map([...L.children].map(x => [x, x.innerHTML])), degisen: new Set(), bos: new Set(), liste: 0 });
+    const K = (window.__kd = {
+      satirlar: [...L.children],
+      son: new Map([...L.children].map(x => [x, x.innerHTML])),
+      degisen: new Set(),
+      bos: new Set(),
+      liste: 0
+    });
     new MutationObserver(M => {
       const D = new Set();
       M.forEach(m => {
@@ -928,7 +948,7 @@ async function ihlalBolumu(dunya) {
   await A.page.waitForSelector(KONVOY.hz.satir + '[data-id="' + kayit.id + '"]', { timeout: 20000 });
   const hs = await metin(A, KONVOY.hz.satir + '[data-id="' + kayit.id + '"]');
   dogrula(
-    hs.includes(PLAKA_B) && hs.includes(String(kayit.max)) && hs.includes('sınır ' + LIM + ' km/sa') && !/Sürüyor/.test(hs),
+    hs.includes(PLAKA_B) && hs.includes(String(kayit.max)) && hs.includes('sınır ' + LIM) && !/Sürüyor/.test(hs),
     'ihlal satırı: ' + hs
   );
   dogrula(await A.page.locator(KONVOY.hz.satir + ' .ihlal-hiz.tehlike').count(), '+15 üstü hız tehlike tonunda');
@@ -941,15 +961,16 @@ async function ihlalBolumu(dunya) {
   dogrula((await A.page.locator('#hzHarita .ihlal-iz').count()) === kayit.P.length - 1, 'izin parçaları');
   dogrula((await A.page.locator('#ovHzD .adimlar li').count()) >= 5, 'kanıt özeti maddeleri');
   // ekranda birim "km/sa" (paylaşılan bilgi notu v220'deki gibi "km/s"; aşağıda bayt bayt karşılaştırılır)
+  await A.page.click('#ovHzD .acilir:first-of-type > summary'); // kanıtlar ve ölçümler kapalı başlar (v256)
   const kanit = await metin(A, '#ovHzD .adimlar');
   dogrula(/en yüksek 10\d km\/sa/.test(kanit) && !/ km\/s\b/.test(kanit), 'kanıt özetinde birim: ' + kanit.slice(0, 160));
   dogrula((await A.page.locator('#ovHzD tbody tr').count()) === kayit.P.length, 'ölçüm tablosu satırları');
   dogrula(!(await A.page.locator('#ovHzD .p-ek').evaluate(e => e.hidden)), 'kurucu "Kaydı sil" düğmesini görmeli');
   await ekran(A, 'hz-detay');
   await tasmaYok(A, '#ovHzD .sheet', 'hız ihlali ayrıntısı');
-  await A.page.click('#ovHzD summary');
+  await A.page.click('#ovHzD .acilir:last-of-type > summary');
   // açılan ölçüm tablosu pencerenin kayan gövdesinde başa alınır (görüntüde tablonun kendisi görünsün)
-  await panelGoster(A, '#ovHzD details');
+  await panelGoster(A, '#ovHzD .acilir:last-of-type');
   await ekran(A, 'hz-detay-olcumler');
   await tasmaYok(A, '#ovHzD .sheet', 'hız ihlali ölçümleri');
   const once = (await A.paylasilanlar()).length;
@@ -971,7 +992,10 @@ async function ihlalBolumu(dunya) {
     'bilgi notu biçimi'
   );
   await pencereKapat(A, 'ovHzD');
-  // sınır ayarı: geçersiz değer → alan hatası; geçerli değer → sunucuya, sohbete, "son değiştiren"
+  // sınır ayarı tek satır; "Değiştir" alanı açar: geçersiz değer → alan hatası; geçerli değer → sunucuya, sohbete, "son değiştiren"
+  dogrula(new RegExp('Azami hız ' + LIM + ' km/sa').test(await metin(A, '#hzAyar')), 'sınır satırı: ' + (await metin(A, '#hzAyar')));
+  await A.page.click(KONVOY.hz.sinirAc);
+  dogrula(await A.page.evaluate(() => document.activeElement.id === 'hzLimI'), 'sınır alanı odakta açılmalı');
   await A.page.fill(KONVOY.hz.sinir, '15');
   await A.page.click(KONVOY.hz.sinirKaydet);
   await A.page.waitForSelector(KONVOY.hz.sinirHata + ':not([hidden])');
@@ -1000,6 +1024,181 @@ async function ihlalBolumu(dunya) {
   await sunucu.bekle(() => !ihlaller(dunya).length, { aciklama: 'kayıt sunucudan silinmedi' });
   await A.page.waitForFunction(() => /Kayıtlı hız ihlali yok/.test(document.getElementById('hzListe').textContent));
   await pencereKapat(A, 'ovHz');
+}
+
+// ── Hız ihlallerini toplu silme (v256, kullanıcının isteği; yalnız komutan) ──
+// Telefonun yazdığı biçimde şifrelenmiş satırı sahte sunucuya koyar
+function satirKoy(dunya, ek, icerik) {
+  const iv = randomBytes(12),
+    s = createCipheriv('aes-256-gcm', Buffer.from(dunya.kurulum.cfg.c.k, 'base64'), iv),
+    kanal = dunya.kanal + ek;
+  dunya.sunucu.tablo.konum.set(kanal, {
+    kanal,
+    veri: Buffer.concat([iv, s.update(JSON.stringify(icerik), 'utf8'), s.final(), s.getAuthTag()]).toString('base64'),
+    t: new Date().toISOString().replace('Z', '+00:00'),
+    sil_h: null
+  });
+}
+async function topluBolumu(dunya, tarayici) {
+  const { sunucu } = dunya,
+    H = KONVOY.hz,
+    kalan = () =>
+      ihlaller(dunya)
+        .map(k => k.id)
+        .sort()
+        .join(),
+    koy = n => {
+      const L = [];
+      for (let i = 0; i < n; i++) {
+        const bas = Date.now() - (i + 1) * 3600000,
+          id =
+            Math.floor(bas / 1000)
+              .toString(36)
+              .padStart(6, '0') + ('000' + i.toString(36)).slice(-4);
+        satirKoy(dunya, 'h' + id, { ...KAYITLAR[i % KAYITLAR.length], id, bas, son: bas + 90000, bit: bas + 90000, bitti: 1 });
+        L.push(id);
+      }
+      return L.sort();
+    },
+    silmeler = () => sunucu.istekler.filter(k => k.islem === 'kurucuSil' || k.islem === 'kurucuHepsiSil'),
+    // onaylar ve sonuç bildirimini bekler. Aynı anda çıkan başka bir bildirim ("1 hesap başvurusu onay bekliyor") onun yerini
+    // alabilir: ekranda duran değil, yazılan bildirimlere bakılır
+    silVeBekle = async (t, re, zamanAsimi = 10000) => {
+      await toastKaydet(t);
+      await evet(t);
+      await bekle(() => toastGeldi(t, re), { zamanAsimi, aciklama: t.ad + ' bildirimi: ' + re });
+    };
+  for (const k of ihlaller(dunya)) sunucu.tablo.konum.delete(dunya.kanal + 'h' + k.id);
+  satirKoy(dunya, 'hayar000000', { lim: 85, t: Date.now(), ad: gorunenAd(KISILER.kurucu) });
+  satirKoy(dunya, 'ctoplusil01', { id: 'toplusil01', txt: 'silinmeyecek mesaj', ts: Date.now() });
+  const A = await telefonKur(dunya, tarayici, 'kurucu-toplu', KISILER.kurucu, { kurucu: true, kurulum: true, konum: CINARLI });
+  await A.git('#a=' + dunya.kurulum.kisa.kod);
+  const ac = async (t, n) => {
+    await menuSec(t, MENU.hizIhlalleri);
+    await t.page.waitForSelector('#ovHz.open');
+    await t.page.waitForFunction(k => document.querySelectorAll('#hzListe .satir').length === k, n, { timeout: 20000 });
+  };
+
+  // 1) hepsi seçili gelir; işareti kaldırılan kayıt kalır
+  let L = koy(12);
+  await ac(A, 12);
+  await ekran(A, 'hz-liste-cok');
+  await tasmaYok(A, '#ovHz .sheet', 'hız ihlalleri listesi (12 kayıt)');
+  dogrula(!(await A.page.locator('#ovHz .p-alt').count()), 'seçim kipi kapalıyken alt düğmeler olmamalı');
+  await A.page.click(H.toplu);
+  dogrula(
+    (await A.page.locator(H.isaret + '[aria-checked="true"]').count()) === 12 && /12 kayıt seçili/.test(await metin(A, '#ovHz .p-baslik')),
+    '"Toplu sil" bütün kayıtları seçili açmalı'
+  );
+  dogrula(await A.page.locator('#hzAyar').evaluate(e => e.hidden), 'seçim kipinde sınır ayarı görünmemeli');
+  dogrula((await metin(A, H.topluSil)) === 'Hepsini sil', 'silme düğmesi: ' + (await metin(A, H.topluSil)));
+  await ekran(A, 'hz-toplu');
+  await tasmaYok(A, '#ovHz .sheet', 'toplu silme');
+  // satıra dokununca ayrıntı açılmaz, işareti kalkar
+  await A.page.click(H.isaret + '[data-id="' + L[3] + '"]');
+  dogrula(!(await A.page.locator('#ovHzD.open').count()), 'seçim kipinde satır ayrıntıyı açmamalı');
+  dogrula((await metin(A, H.topluSil)) === '11 kaydı sil', 'silme düğmesi: ' + (await metin(A, H.topluSil)));
+  // sorulur; vazgeçilirse hiçbir şey silinmez
+  const n0 = silmeler().length;
+  await A.page.click(H.topluSil);
+  await A.page.waitForSelector('#ovOnay.open');
+  dogrula(/^11 hız ihlali kaydı silinsin mi\?$/.test(await metin(A, '#onT')), 'onay sorusu: ' + (await metin(A, '#onT')));
+  await onayDugmesi(A, 'Sil', true);
+  await ekran(A, 'hz-toplu-onay');
+  await A.page.click('#onH');
+  await A.page.waitForFunction(() => !document.querySelector('#ovOnay.open'));
+  dogrula(ihlaller(dunya).length === 12 && silmeler().length === n0, 'vazgeçilince kayıt silinmemeli');
+  await A.page.click(H.topluSil);
+  await A.page.waitForSelector('#ovOnay.open');
+  await silVeBekle(A, /^11 kayıt silindi$/);
+  dogrula(kalan() === L[3], 'yalnız işareti kaldırılan kayıt kalmalı: ' + kalan());
+  dogrula(silmeler().length === n0 + 11, 'her kayıt bir kez silinmeli: ' + (silmeler().length - n0));
+  dogrula(
+    !(await A.page.locator('#ovHz .p-alt').count()) && !(await A.page.locator('#hzAyar').evaluate(e => e.hidden)),
+    'silince seçim kipi kapanmalı'
+  );
+  dogrula((coz(dunya, 'hayar000000') || {}).lim === 85, 'sınır ayarı silinmemeli');
+  dogrula(sunucu.satir(dunya.kanal, 'ctoplusil01'), 'mesajlar silinmemeli');
+  await pencereKapat(A, 'ovHz');
+
+  // 2) çekim kesilirse silinenler düşer, kalanlar seçili kalır; yeniden basınca biter
+  L = koy(12);
+  await A.page.evaluate(() => hzOku(true));
+  await ac(A, 13);
+  await A.page.click(H.toplu);
+  let gecen = 0;
+  await A.context.route(/\/functions\/v1\/konum$/, y => {
+    if (/"sil":1/.test(y.request().postData() || '') && ++gecen > 5) return y.abort();
+    return y.fallback();
+  });
+  await A.page.click(H.topluSil);
+  await A.page.waitForSelector('#ovOnay.open');
+  dogrula((await metin(A, '#onT')) === 'Bütün hız ihlali kayıtları silinsin mi?', 'onay sorusu: ' + (await metin(A, '#onT')));
+  await silVeBekle(A, /^5 kayıt silindi, kalanlar silinemedi\. Bağlantıyı kontrol edip yeniden deneyin\.$/);
+  dogrula(ihlaller(dunya).length === 8, 'kesilince kalan kayıt: ' + ihlaller(dunya).length);
+  dogrula((await A.page.locator(H.isaret + '[aria-checked="true"]').count()) === 8, 'kalanlar seçili kalmalı');
+  await A.context.unroute(/\/functions\/v1\/konum$/);
+  await A.page.click(H.topluSil);
+  await A.page.waitForSelector('#ovOnay.open');
+  await silVeBekle(A, /^8 kayıt silindi$/);
+  dogrula(!ihlaller(dunya).length, 'kayıt kalmamalı');
+  await A.page.waitForFunction(() => /Kayıtlı hız ihlali yok/.test(document.getElementById('hzListe').textContent));
+
+  // 3) liste en çok 100 kayıt okur: "Hepsini sil" kalanları da bitirir
+  await pencereKapat(A, 'ovHz');
+  koy(130);
+  await A.page.evaluate(() => hzOku(true));
+  await menuSec(A, MENU.hizIhlalleri);
+  await A.page.waitForFunction(() => document.querySelectorAll('#ovHz.open #hzListe .satir').length > 60);
+  const gorunen = await A.page.locator(H.satir).count();
+  dogrula(gorunen < 130, 'listenin sınırı: ' + gorunen);
+  await A.page.click(H.toplu);
+  await A.page.click(H.topluSil);
+  await A.page.waitForSelector('#ovOnay.open');
+  await silVeBekle(A, /^130 kayıt silindi$/, 40000);
+  dogrula(!ihlaller(dunya).length && coz(dunya, 'hayar000000'), 'hepsi silinmeli, sınır ayarı kalmalı');
+  await pencereKapat(A, 'ovHz');
+
+  // 4) onay yetkilisi: sunucu yalnız kurucuya izin veriyorsa düğme çıkmaz; izin verince çıkar ve siler; sınır ayarını silemez
+  const Y = await telefonKur(
+    dunya,
+    tarayici,
+    'yetkili-toplu',
+    { ...KISILER.bolukKomutani, adi: 'Orhan', soyadi: 'Yalçın' },
+    {
+      yetkili: true,
+      kurulum: true,
+      konum: CINARLI
+    }
+  );
+  koy(3);
+  await Y.git('#a=' + dunya.kurulum.kisa.kod);
+  await ac(Y, 3);
+  await bekle(() => sunucu.istekler.some(k => k.islem === 'kurucuSil' && k.durum === 403), { aciklama: 'yetki sorusu gitmedi' });
+  dogrula(!(await Y.page.locator(H.toplu).count()), 'sunucu izin vermiyorsa "Toplu sil" görünmemeli');
+  await pencereKapat(Y, 'ovHz');
+  sunucu.secenekler.hizSil = true;
+  await ac(Y, 3);
+  await Y.page.waitForSelector(H.toplu);
+  await Y.page.click(H.toplu);
+  await Y.page.click(H.topluSil);
+  await Y.page.waitForSelector('#ovOnay.open');
+  await silVeBekle(Y, /^3 kayıt silindi$/);
+  dogrula(!ihlaller(dunya).length && coz(dunya, 'hayar000000'), 'yetkili kayıtları silmeli, sınır ayarı kalmalı');
+  // sürücü ne listeyi görür ne silebilir: sunucu da izin vermez
+  const D = await telefonKur(dunya, tarayici, 'surucu-toplu', KISILER.surucu, { kurulum: true, konum: CINARLI });
+  const [id] = koy(1);
+  await D.git('#a=' + dunya.kurulum.kisa.kod);
+  dogrula(await gizliMi(D, MENU.hizIhlalleri), 'sürücüde "Hız ihlalleri" menüde görünmemeli');
+  const son = silmeler().at(-1),
+    hd = hesapAl(dunya, KISILER.surucu),
+    durum = await D.page.evaluate(
+      async ([adres, govde]) =>
+        (await fetch(adres, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(govde) })).status,
+      ['https://sinama.supabase.co/functions/v1/konum', { ...son.govde, ek: 'h' + id, c: hd.c, oturum: hd.oturum }]
+    );
+  dogrula(durum === 403 && ihlaller(dunya).length === 1, 'sunucu sürücünün silmesini geri çevirmeli: ' + durum);
+  sunucu.secenekler.hizSil = false;
 }
 
 // ── 7) Rota dışı: eşik 500 m; intikal hareket etmeden sapma iletisiz kalır; ana araç çıkışı geçince araç güzergahtan sapar
@@ -1116,12 +1315,18 @@ async function rotaBolumu(dunya) {
     timeout: 30000
   });
   T.Bkonum = s.onceki;
-  const kim = async t => t.ad + ' takip ' + (await t.depoOku('it_takip')) + ' basT ' + (await t.depoOku('it_basT')) + ' cid ' + (await t.depoOku('it_cid')),
+  const kim = async t =>
+      t.ad + ' takip ' + (await t.depoOku('it_takip')) + ' basT ' + (await t.depoOku('it_basT')) + ' cid ' + (await t.depoOku('it_cid')),
     satir = coz(dunya, '') || {};
   dogrula(
     (await A.depoOku('it_takip')) === 1 && (await B.depoOku('it_takip')) !== 1,
     'konvoy takibi ana araçta kalmalı (7 m/sn sürüşte devralma olmamalı): ' +
-      [await kim(A), await kim(B), await kim(T.C), 'satır sb ' + satir.sb + ' cid ' + satir.cid + ' ' + satir.sad + ' son ' + satir.son].join(' | ')
+      [
+        await kim(A),
+        await kim(B),
+        await kim(T.C),
+        'satır sb ' + satir.sb + ' cid ' + satir.cid + ' ' + satir.sad + ' son ' + satir.son
+      ].join(' | ')
   );
 }
 
@@ -1171,11 +1376,14 @@ async function yetkisizBolumu() {
   await ekran(C, 'hz-yetkisiz');
 }
 
+// ana ekrandaki konvoy özetinde yazan araç sayısı
+const aracSayisi = T_ => metin(T_, KONVOY.arac.ozet).then(m => +((/(\d+) araç/.exec(m) || [])[1] || 0));
+
 // ── 10) Tekrar oynat ──
 // tekrar oynatmanın kare döngüsü (760: geri çağırmanın kaynağında "TK.oyn" geçer); sayfadaki öbür canlandırmalar
 // (ör. araç işaretinin yeni konuma kayması) bu sayıya girmez
 const DONGU = 'TK.oyn';
-async function tekrarBolumu() {
+async function tekrarBolumu(dunya) {
   const A = T.A,
     p = A.page,
     K = KONVOY.tekrar;
@@ -1187,7 +1395,17 @@ async function tekrarBolumu() {
     .click();
   await toastBekle(A, /Önce süren intikali durdurun/);
   await pencereKapat(A, 'ovPlan');
+  // durunca bu telefon paneldeki araç sayısından hemen düşer (v255'e dek bir sonraki okumaya kadar, en çok 22 sn, eski sayı kalıyordu).
+  // Önce kanaldaki bütün araçlar okunmuş olsun: az önce katılan araç (E) listeye tam durunca girerse sayı aynı kalır
+  const arac = () => dunya.sunucu.satirlar(dunya.kanal, 'v').filter(x => (coz(dunya, x.ek) || { ayril: true }).ayril !== true).length;
+  await bekle(async () => (await aracSayisi(A)) === arac() + 1, {
+    zamanAsimi: 40000,
+    aciklama: 'kanaldaki bütün araçlar panelde sayılmalı'
+  });
+  const n0 = await aracSayisi(A);
   await intikalDurdur(A);
+  const n1 = await aracSayisi(A);
+  dogrula(n0 > 1 && n1 === n0 - 1, 'intikal durunca paneldeki araç sayısı: ' + n0 + ' → ' + n1);
   const kapali = await kareSay(A, 1500, DONGU);
   const ortala0 = await p.locator('#bOrtala').isHidden();
   await menuSec(A, 'bTk');
@@ -1293,8 +1511,7 @@ async function ayrilBolumu(dunya) {
     { sunucu } = dunya,
     R = KONVOY.arac,
     c = hesapAl(dunya, KISILER.nisanci).c;
-  const sayi = () => metin(A, R.ozet).then(m => +((/(\d+) araç/.exec(m) || [])[1] || 0));
-  const n0 = await sayi();
+  const n0 = await aracSayisi(A);
   dogrula(n0 >= 4, 'ayrılmadan önce konvoy özeti: ' + (await metin(A, R.ozet)));
   await kartGoster(C);
   await cekim(C, false);
@@ -1397,9 +1614,14 @@ try {
   );
   await bolum('duz', () => duzBolumu(dunya, tarayici), 'yol verisi yok (düz çizgi): eşik notu, sapmada ileti yok');
   await bolum('yetkisiz', yetkisizBolumu, 'hız ihlalleri yetkisiz hesaba ve sürücüye kapalı');
-  await bolum('tekrar', tekrarBolumu, 'oynat, hız, duraklat, sar; kare döngüsü yalnız oynarken; geri tuşu kapatır');
+  await bolum('tekrar', () => tekrarBolumu(dunya), 'oynat, hız, duraklat, sar; kare döngüsü yalnız oynarken; geri tuşu kapatır');
   await bolum('ayril', () => ayrilBolumu(dunya), 'çekimsiz ayrılma: onay, bekleyen satır, bağlantı gelince yazılır, listeden çıkar');
   await bolum('plan', () => planBolumu(dunya), 'plandan başlat: onay → yenileme → konvoy başladı');
+  await bolum(
+    'toplu',
+    () => topluBolumu(dunya, tarayici),
+    'toplu silme: seçim, vazgeçme, kesinti, 130 kayıt; yetkili yalnız sunucu izin verirse, sürücü hiç'
+  );
   if (Object.keys(KUTU).length)
     yaz(
       '   komutan mesajı kutusu "Sonra" ile kapatıldı: ' +

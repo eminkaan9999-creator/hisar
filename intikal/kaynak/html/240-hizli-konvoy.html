@@ -5,9 +5,7 @@
       <button type="button" class="p-kapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
     </header>
     <div class="p-govde">
-      <p class="aciklama">İzin beklemeden konvoy kurun: varış yerini seçin, <b>Oluştur ve başlat</b>’a dokunun, çıkan linki paylaşın. Linki açan herkes konvoyu canlı izler ve mesaj atar; araçlar da katılabilir.</p>
-      <h3 class="bolum-bas ub-5" id="hzRotaB">Güzergâh</h3>
-      <div class="liste" id="hzRota" aria-labelledby="hzRotaB">
+      <div class="liste" id="hzRota" role="group" aria-label="Güzergah">
         <div class="satir" id="hzNereden">
           <span class="satir-ik" id="hzNrIk"><svg class="ik" aria-hidden="true"><use href="#i-konumum"/></svg></span>
           <span class="satir-govde"><span class="satir-alt">Nereden</span><span class="satir-ad kes-2" id="hzNrAd">Bulunduğum yer</span><span class="satir-alt kon-satirlar" id="hzNrAlt">Konum alınıyor…</span></span>
@@ -27,10 +25,9 @@
         <button type="button" class="dugme sessiz kucuk" id="hzAraEkle" data-is="ara-ekle" hidden><svg class="ik" aria-hidden="true"><use href="#i-arti"/></svg>Ara durak ekle</button>
         <button type="button" class="dugme sessiz kucuk" id="hzAraVazgec" data-is="ara-vazgec" hidden>Vazgeç</button>
       </div>
-      <h3 class="bolum-bas ub-6">Konvoy</h3>
-      <div class="yigin">
+      <div class="yigin ub-6">
         <div class="alan">
-          <label class="alan-ad" for="hzTip">Araç tipi <small>(simgesi haritada görünür)</small></label>
+          <label class="alan-ad" for="hzTip">Araç tipi</label>
           <select class="girdi" id="hzTip"></select>
         </div>
         <div class="izgara-2">
@@ -44,6 +41,7 @@
           </div>
         </div>
       </div>
+      <p class="dipnot ub-4">Oluşan linki açan herkes konvoyu haritada canlı izler.</p>
       <div class="ub-4" id="hzUy" aria-live="polite"></div>
     </div>
     <footer class="p-alt">

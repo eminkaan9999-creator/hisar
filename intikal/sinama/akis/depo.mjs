@@ -85,10 +85,15 @@ const vektor = u => {
 };
 /* ağa çıkan karo istekleri (hizmet işçisinin telefondan verdikleri buraya düşmez) */
 let ag = [];
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+// gerçek görüntü parçası büyüklüğünde: 3000 bayttan küçük yakın parça "görüntü yok" karosu sayılır (sw.js gorYok)
+const PNG = Buffer.concat([
+  Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
+  Buffer.alloc(4000, 32)
+]);
+let kucuk = null; // bu adreslere "görüntü yok" parçası gibi küçük yanıt verilir
 const karoVer = u => {
   ag.push(u.href);
-  return { durum: 200, tur: 'image/png', govde: PNG };
+  return { durum: 200, tur: 'image/png', govde: kucuk && kucuk.test(u.href) ? PNG.subarray(0, 2521) : PNG };
 };
 const tarayici = await tarayiciAc();
 
@@ -256,7 +261,7 @@ const hatasiz = (T, ad) => {
 // ─────────────────────────────────────────── bölümler ───────────────────────────────────────────
 const BOLUM = {
   async tasima() {
-    const T = await ac({ tohum: TOHUM });
+    const T = await ac({ tohum: TOHUM, depo: { it_yabSil256: 1 } }); // yabancı sokak haritasının silinmesi: yabanci bölümü
     const bitti = await bekle(async () => +(await T.depoOku('it_depoTam')) > 0, { zamanAsimi: 60000, aralik: 500 }).catch(() => false);
     const ob = await onbellekler(T),
       hd = await depoOku(T),
@@ -357,6 +362,77 @@ const BOLUM = {
     await iste(T, u);
     await T.page.waitForTimeout(300);
     yaz('yeni parça: telefonda olan parça ağdan yeniden istenmez', !ag.some(x => /15\/12345\/19500/.test(x)));
+    await T.kapat();
+  },
+
+  /* v256: haritayı kendi çizen telefonda yabancı sokak haritası ve dış vektör parçaları bir kez silinir; uydu görüntüsü ve kendi haritamız kalır */
+  async yabanci() {
+    const T = await ac({ tohum: TOHUM, depo: { it_cizim: 1 } });
+    const bitti = await bekle(async () => +(await T.depoOku('it_yabSil256')) > 0, { zamanAsimi: 60000, aralik: 500 }).catch(() => false),
+      hd = (await depoOku(T)).filter(k => TOHUM.some(t => t.anah === k)),
+      kalmali = TOHUM.filter(t => /World_Imagery/.test(t.anah) || !t.anah.startsWith('hisar-')).map(t => t.anah);
+    yaz(
+      'yabancı harita: çizen telefonda sokak karoları silinir, uydu görüntüsü ve kendi haritamız kalır',
+      bitti && JSON.stringify(hd.sort()) === JSON.stringify(kalmali.sort()),
+      JSON.stringify({ bitti: !!bitti, hd })
+    );
+    await T.kapat();
+  },
+
+  /* v256: firma, yakın görüntüsü olmayan yer için üstünde İngilizce yazı olan küçük gri bir parça veriyor: saklanmaz, haritaya da verilmez */
+  async goruntuYok() {
+    const T = await ac({ depo: { it_depoTam: 1 } }),
+      u = ESRI + 'World_Imagery/MapServer/tile/16/24100/39200',
+      a = 'hisar-k2-16-' + (39200 >> 3) + '-' + (24100 >> 3) + '|World_Imagery/16/24100/39200';
+    kucuk = /tile\/(16\/24100|10\/388)\//;
+    const r = await iste(T, u + '?blankTile=false'),
+      r2 = await iste(T, u),
+      uzak = await iste(T, ESRI + 'World_Imagery/MapServer/tile/10/388/600');
+    await T.page.waitForTimeout(600);
+    yaz(
+      'görüntü yok parçası: haritaya verilmez, saklanmaz, yeniden istenmez; uzaktan bakışta küçük parça olağandır',
+      r.d === 404 &&
+        r2.d === 404 &&
+        uzak.d === 200 &&
+        !(await depoOku(T)).includes(a) &&
+        ag.filter(x => /16\/24100\/39200/.test(x)).length === 1,
+      JSON.stringify({ r: r.d, r2: r2.d, uzak: uzak.d, n: ag.filter(x => /16\/24100\/39200/.test(x)).length })
+    );
+    // önceki sürümün sakladığı "görüntü yok" parçası da kullanılmaz: ağdan yeniden istenir
+    kucuk = null;
+    const u3 = ESRI + 'World_Imagery/MapServer/tile/16/24108/39208',
+      a3 = 'hisar-k2-16-' + (39208 >> 3) + '-' + (24108 >> 3) + '|World_Imagery/16/24108/39208';
+    await T.isci.evaluate(a => hdIs('readwrite', d => d.put(new ArrayBuffer(2521), a)), a3);
+    const r3 = await iste(T, u3);
+    yaz(
+      'görüntü yok parçası: eski sürümün sakladığı da gösterilmez, yenisi alınır',
+      r3.d === 200 && r3.y.length > 3000,
+      JSON.stringify({ d: r3.d, n: r3.y.length })
+    );
+    await T.kapat();
+  },
+
+  /* v256: güvenli modun uydu görüntüsü (kendi sunucumuzdan) telefonda saklanır: internetsiz de görünür */
+  async uyduSakla() {
+    const T = await ac({ guvenli: true, depo: { it_depoTam: 1, it_eskiSil224: 1 } });
+    let n = 0;
+    await T.context.route(/\/functions\/v1\/uydu\?/, r => {
+      n++;
+      return r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: PNG });
+    });
+    const u = 'https://tigavkeugtybmdtgzfhi.supabase.co/functions/v1/uydu?k=i&z=16&x=39300&y=24200',
+      a = 'hisar-k2-16-' + (39300 >> 3) + '-' + (24200 >> 3) + '|World_Imagery/16/24200/39300',
+      r = await iste(T, u);
+    await bekle(async () => (await depoOku(T)).includes(a), { zamanAsimi: 5000 }).catch(() => {});
+    const once = n;
+    await T.context.setOffline(true);
+    const r2 = await iste(T, u);
+    yaz(
+      'güvenli mod: uydu görüntüsü telefonda saklanır, internetsiz de gelir, yeniden istenmez',
+      r.d === 200 && r2.d === 200 && r2.y === r.y && n === once && (await depoOku(T)).includes(a),
+      JSON.stringify({ r: r.d, r2: r2.d, n, once })
+    );
+    await T.context.setOffline(false);
     await T.kapat();
   },
 
@@ -463,9 +539,21 @@ const BOLUM = {
   async budama() {
     const T = await ac({ depo: { it_depoTam: 1 } });
     // elle indirilen en büyük harita (bütün türlerle Tüm Türkiye, detaylı), budandıktan sonra kalan sayıya sığar
-    const enBuyuk = await sayfa(T, () => trKarolar(5, 11).length * trKatlar().length),
+    // (haritayı çizemeyen telefonda bütün karo türleri; çizende yalnız kendi haritamız ve uydu görüntüsü)
+    const [enBuyuk, cizen] = await sayfa(T, () => {
+        const n = () => trKarolar(5, 11).length * trKatlar().length,
+          c = n();
+        localStorage.setItem('it_vkSorun', Date.now() + 60000);
+        const h = n();
+        localStorage.removeItem('it_vkSorun');
+        return [h, c];
+      }),
       sinir = await T.isci.evaluate(() => KARO_UST);
-    yaz('budama: elle indirilen en büyük harita üst sınıra sığar', enBuyuk > 20000 && enBuyuk <= sinir * 0.8, enBuyuk + ' / ' + sinir);
+    yaz(
+      'budama: elle indirilen en büyük harita üst sınıra sığar',
+      enBuyuk > 20000 && cizen < 12000 && enBuyuk <= sinir * 0.8,
+      enBuyuk + ' · ' + cizen + ' / ' + sinir
+    );
     const s = await T.isci.evaluate(async () => {
       const bugun = gunNo(),
         ust = Math.min(KARO_UST, ((await navigator.storage.estimate()).quota * 0.4) / 18e3),
@@ -577,7 +665,7 @@ const BOLUM = {
     });
     yaz(
       'budama: okunamayan kullanım günlerinin üstüne yazılmaz, sonra eklenir',
-      g.n0 > 5 && g.n1 === g.n0 && g.n2 === g.n0 + 1,
+      g.n0 > 5 && g.n1 === g.n0 && g.n2 > g.n0 && g.n2 <= g.n0 + 3, // sayfa o sırada başka bölge de kullanıyor olabilir
       JSON.stringify(g)
     );
     await T.kapat();
@@ -592,7 +680,7 @@ const BOLUM = {
           throw new DOMException('yer yok', 'QuotaExceededError');
         };
       };
-    const T = await ac({ tohum: YABANCI, once: yerYok });
+    const T = await ac({ tohum: YABANCI, once: yerYok, depo: { it_yabSil256: 1 } });
     await sayfa(T, () => haritaDuzen());
     const ob = await onbellekler(T),
       eksik = [...new Set(YABANCI.map(t => t.ad))].filter(a => !ob.includes(a));

@@ -4,9 +4,8 @@
 .hsp-durum:empty{display:none}
 /* sekme rozeti (karar bekleyen başvuru) yazıya yapışmasın */
 .hsp-sekmeler>button>.rozet{margin-inline-start:var(--b2)}
-/* yönetim: menü öğesi + üç seçenekli görünürlük seçici */
-.yon-oge{display:flex;flex-direction:column;gap:var(--b2);padding:var(--b3) var(--b4);background:var(--yuzey-2)}
-.yon-ad{font-size:var(--y15);font-weight:600;line-height:1.3}
+/* yönetim: özellik satırı, sağında kimin göreceği */
+.yon-oge{padding-right:var(--b2);font-size:var(--y15)}
 .yon-boluk{padding:var(--b3)}
 /* rehber: satırın gövdesi ayrı düğme (sohbet aç), yanında yıldız */
 .rhb-satir{padding-block:0;padding-right:var(--b2)}

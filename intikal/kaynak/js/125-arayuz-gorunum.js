@@ -57,9 +57,27 @@ function gorunumAc() {
           (k === su ? ik('onay', 'satir-ok') : '') +
           '</button>'
       ).join('') +
+      '</div><h3 class="bolum-bas" id="grGece">Gece haritayı karart</h3><div class="bolumlu" role="group" aria-labelledby="grGece">' +
+      [
+        ['oto', 'Otomatik'],
+        ['acik', 'Açık'],
+        ['kapali', 'Kapalı']
+      ]
+        .map(
+          ([k, a]) =>
+            '<button type="button" data-gg="' + k + '" aria-pressed="' + (k === (store.get('it_gg') || 'oto')) + '">' + a + '</button>'
+        )
+        .join('') +
       '</div>'
   });
   ov.onclick = e => {
+    const g = e.target.closest('[data-gg]');
+    if (g) {
+      store.set('it_gg', g.dataset.gg);
+      ggUygula(true);
+      ov.querySelectorAll('[data-gg]').forEach(x => x.setAttribute('aria-pressed', String(x === g)));
+      return;
+    }
     const b = e.target.closest('[data-tema]');
     if (!b) return;
     if (b.dataset.tema) store.set('it_tema', b.dataset.tema);

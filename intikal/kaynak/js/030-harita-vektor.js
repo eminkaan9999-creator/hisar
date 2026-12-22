@@ -7,27 +7,23 @@ const VK = {
   istek: '',
   acik: false,
   hazir: false,
-  hata: 0,
   tamam: 0,
   yok: false,
   dst: null,
   anim: 0,
-  kayip: 0,
+  kurT: 0 /* haritanın bu açılışta son kurulduğu an */,
+  dene: 0,
   ara: null /* çizim harita gecikirken altta gösterilen geçici karo katmanı */,
-  araT: 0
+  araT: 0,
+  dis: false /* dış çizim harita (OpenFreeMap) gösteriliyor: normal modda Türkiye'nin dışına bakılırken */,
+  disT: 0,
+  disB: 0
 };
 const DON = {
   aci: 0,
   p: { x: 0, y: 0 },
   kap: null
 }; /* harita dönüklüğü (navigasyon görünümü): açı (derece, saat yönü pusula), dönme merkezi (ekran px) */
-function donVek(x, y) {
-  if (!DON.aci) return [x, y];
-  const a = (-DON.aci * Math.PI) / 180,
-    c = Math.cos(a),
-    n = Math.sin(a);
-  return [x * c - y * n, x * n + y * c];
-} /* kapsayıcı yön → ekran yön */
 function donTersVek(x, y) {
   if (!DON.aci) return [x, y];
   const a = (DON.aci * Math.PI) / 180,
@@ -72,21 +68,25 @@ function vkYukle() {
   });
   return VK.p;
 }
-/* güvenli modda stil dosyalarının kendi sitemizi gösteren kopyaları (harita/*_g.json; sürümleri sw.js'teki önbellek listesiyle aynı) */
-const vkStilU = ad => {
+/* Çizim haritanın stili (v256): iki modda da kendi haritamız (harita/*_g.json; parçalar harita-tr/). Önceden normal mod haritayı bir dış
+   kaynaktan (OpenFreeMap) alıyordu; o kaynak yavaşlayınca çizilmiş harita bırakılıp boş karo haritaya geçiliyor, ekran kapkara kalıyordu.
+   dis: normal modda Türkiye'nin dışına (KKTC, yurt dışı) bakılırken yine dış kaynak (vkDisBak): kendi haritamız yalnız Türkiye'yi kapsar */
+const vkStilU = (ad, dis) => {
   const d = ad === 'uydu' ? 'gece' : ad; // uydunun yolları ve yazıları gece stilinden türetilir (022)
-  return GUV ? 'harita/' + d + '_g.json?v=7' : 'harita/' + d + '.json?v=' + VKS;
+  return dis ? 'harita/' + d + '.json?v=' + VKS : 'harita/' + d + '_g.json?v=7';
 };
 // Haritaya stil kurar: dosya yüklenir, 022 vkStilDuzelt onu tamamlar (uydu görüntüsü, yurt dışındaki Türkçe adlar)
-const vkStilKur = (m, ad, fark) => m.setStyle(vkStilU(ad), { diff: !!fark, transformStyle: (_, s) => vkStilDuzelt(s, ad) });
-/* güvenli mod: stildeki sahte kök (hisar.yerel) bu uygulamanın harita-tr/ klasörüne çevrilir (001 TR_TABAN) */
+const vkStilKur = (m, ad, fark, dis) => m.setStyle(vkStilU(ad, dis), { diff: !!fark, transformStyle: (_, s) => vkStilDuzelt(s, ad, dis) });
+/* stildeki sahte kök (hisar.yerel) bu uygulamanın harita-tr/ klasörüne çevrilir (001 TR_TABAN) */
 /* Pakette yalnız Latin yazı aralıkları vardır. Sınırın öbür yanından Arapça, Gürcüce tek harf taşıyan parçada o aralığın yazı dosyası
    bulunamayınca MapLibre parçanın tamamını (yollarıyla) sessizce boş sayıyordu: sınır illeri ve bazı il merkezleri 10–12. kademede
    bomboş kalıyordu. Olmayan aralık boş yazı dosyasıyla yanıtlanır: o harfler yazılmaz, parça çizilir (v247) */
 const TR_YAZI = /\/(0-255|256-511|7680-7935|8192-8447)\.pbf/;
 const trIstek = u => {
   u = String(u);
-  return { url: u.startsWith(TR_SAHTE + 'fonts/') && !TR_YAZI.test(u) ? 'data:application/x-protobuf,' : u.split(TR_SAHTE).join(TR_TABAN) };
+  const m = u.startsWith(TR_SAHTE) && /\/tr\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(u),
+    yok = m ? !trVar(+m[1], +m[2], +m[3]) : u.startsWith(TR_SAHTE + 'fonts/') && !TR_YAZI.test(u);
+  return { url: yok ? 'data:application/x-protobuf,' : u.split(TR_SAHTE).join(TR_TABAN) };
 };
 /* Latin dışı harfli ad (sınırın öbür yanındaki yerleşimin Arapça, Gürcüce, Yunanca… yerel adı): yer adı olarak kullanılmaz; notun
    başlığına ve YÇN adına Arapça yazı giriyordu (v247) */
@@ -116,19 +116,9 @@ function vkAc(ad) {
   VK.istek = ad;
   VK.acik = true;
   $('mapw').classList.add('vk');
-  /* 3 saniyede ilk çizim karosu gelmediyse beklerken haritanın kendi karo görüntüsü altta gösterilir: harita boş kalmaz */
+  /* çizim kitaplığı 3 saniyede inmediyse (ilk açılış, zayıf çekim) beklerken haritanın karo görüntüsü altta gösterilir: harita boş kalmaz */
   vkAraKaldir();
   VK.araT = setTimeout(vkAraKur, 3000);
-  /* bekçi: 12 saniyede tek karo bile gelmediyse (kaynak yanıt vermiyor) karo haritasına dönülür */
-  clearTimeout(VK.bek);
-  VK.bek = setTimeout(() => {
-    try {
-      if (VK.acik && !VK.tamam && !(VK.m && VK.m.loaded())) {
-        VK.bozuk = true;
-        vkVazgec(false, true);
-      }
-    } catch (_) {}
-  }, 12000);
   vkYukle()
     .then(() => {
       if (VK.istek !== ad || !VK.acik) return;
@@ -146,9 +136,8 @@ function vkAc(ad) {
       else {
         if (VK.stil !== ad) {
           VK.stil = ad;
-          VK.hata = 0;
           VK.tamam = 0;
-          vkStilKur(VK.m, ad, true);
+          vkStilKur(VK.m, ad, true, VK.dis);
           VK.adK = '';
           VK.adD = 0;
           VK.adT = setTimeout(vkAdlar, 80);
@@ -163,7 +152,7 @@ function vkAc(ad) {
     .catch(() => vkVazgec(false));
 }
 /* Kontrol noktalarının adları zaten işaretin yanında yazıyor: haritanın aynı addaki yerleşim yazısı gizlenir, üst üste iki ad çıkmaz */
-const VK_YER = ['label_city', 'label_city_capital', 'label_town', 'label_village', 'label_other'];
+const VK_YER = ['label_city', 'label_city_capital', 'label_town', 'label_village', 'label_other'].flatMap(id => [id, id + '_ay']); // _ay: 14. kademe
 // Kontrol noktası adlarıyla aynı yerleşim yazılarını çizim haritada gizler
 function vkAdlar() {
   const m = VK.m;
@@ -205,11 +194,11 @@ function vkAdlar() {
     });
   } catch (_) {}
 }
-// Çizim harita gecikirken haritanın karo görüntüsünü geçici olarak gösterir (çizim harita ilk kez tam çizilince kaldırılır)
+// Çizim kitaplığı gecikirken haritanın karo görüntüsünü geçici olarak gösterir (harita ilk kez tam çizilince kaldırılır)
 function vkAraKur() {
   try {
-    /* güvenli modda (001) dış karo görüntüsü istenmez: çizim harita gelene dek zemin rengi görünür */
-    if (GUV || !VK.acik || VK.tamam || VK.ara) return;
+    /* güvenli modda (001) dış karo görüntüsü istenmez. Harita kurulduysa da istenmez: aynı görüntüyü iki kez indirip zayıf hattı tıkardı */
+    if (GUV || !VK.acik || VK.m || VK.ara) return;
     const S = STIL[HRT.anah],
       Y = S && STIL[S.yedek];
     if (!S || !S.vk || !S.K) return;
@@ -238,113 +227,173 @@ function vkAraKaldir() {
 function vkKapat() {
   VK.istek = '';
   VK.acik = false;
-  clearTimeout(VK.bek);
   vkAraKaldir();
   try {
     $('mapw').classList.remove('vk');
   } catch (_) {}
 }
-/* vektör harita kullanılamıyor: karo haritasına dön (kalici: bu cihazda WebGL yok / bağlam açılmıyor) */
-function vkVazgec(kalici, iz, baglanti) {
-  if (kalici) {
-    VK.yok = true;
-    store.del('it_cizim');
-  }
-  /* güvenli modda dış (karo) haritaya geçilmez: kendi haritası 20 sn sonra yeniden kurulur (bağlantı yoksa bağlantı gelince, aşağıdaki 'online') */
-  if (GUV) {
-    /* uydunun karo hâli de kendi sunucumuzdan gelir: çizim harita açılamazsa ona geçilir (telefon hiç çizemiyorsa her türde: stilEtkin) */
-    if (kalici || (HRT.anah === 'uydu' && !baglanti)) {
-      if (!kalici) HRT.yedek.uydu = 'uyduK';
-      stilKur(HRT.ad);
-      return;
-    }
-    try {
-      clearTimeout(VK.bek);
-      clearTimeout(VK.guvT);
-      if (!kalici)
-        VK.guvT = setTimeout(() => {
-          try {
-            if (VK.m && VK.m.loaded()) return; // bu arada düzeldi: çizilmiş harita silinip yeniden kurulmaz
-            if (VK.acik && navigator.onLine !== false) vkYeniden();
-          } catch (_) {}
-        }, 20000);
-    } catch (_) {}
-    return;
-  }
+/* Çizim harita açılamadı: telefon çizemiyor (kalici), kitaplık ya da stil inmedi. Yalnız o zaman karo haritaya geçilir; çizilmiş harita parça
+   gecikti ya da gelmedi diye bırakılmaz (v256). Güvenli modda dış karo yoktur: uydunun karoları kendi sunucumuzdan gelir, yol haritası
+   kurulana dek zemin görünür. Dosyalar arkada yeniden istenir (vkYokla) */
+function vkVazgec(kalici) {
   try {
-    clearTimeout(VK.bek);
-    if (baglanti) HRT.netYokT = Date.now();
-    /* bağlantı varken açılamadıysa (kaynak engelli/kapalı) 20 dakika boyunca her açılışta yeniden denenip bekletilmez */
-    if (iz && navigator.onLine !== false)
-      try {
-        store.set('it_vkSorun', Date.now());
-      } catch (_) {}
+    if (kalici) {
+      VK.yok = true;
+      store.del('it_cizim');
+    }
     const S = STIL[HRT.anah];
-    if (S && S.vk && S.yedek) {
-      HRT.yedek[HRT.ad] = S.yedek;
-      stilKur(HRT.ad);
+    if (!S || !S.vk) return;
+    if (GUV && !kalici && HRT.anah !== 'uydu') return vkYokla();
+    HRT.yedek[HRT.ad] = GUV ? 'uyduK' : S.yedek;
+    stilKur(HRT.ad);
+  } catch (_) {}
+}
+/* Gelmeyen parçalar (v256): kitaplık, hata alan parçayı görünümde kaldığı sürece bir daha istemiyor; zayıf çekimde haritada delik
+   kalıyordu. 3 saniye sonra, sonra aralığı uzayarak (en çok dakikada bir) yeniden istenir; hepsi: beklemeden hepsi (bağlantı döndü).
+   Yeniden istenen parça sayısını verir */
+function vkEksikIste(m, hepsi) {
+  const t = Date.now();
+  let n = 0;
+  if (!m || !m.style || (!hepsi && navigator.onLine === false)) return n;
+  for (const c of Object.values(m.style.sourceCaches || {}))
+    for (const k in c._tiles) {
+      const p = c._tiles[k];
+      if (p.state !== 'errored' || !p._hn || (!hepsi && t < p._ht)) continue;
+      p.state = 'loading';
+      delete p.actor; // yeni istek sayılsın (çizim işçisine baştan verilir)
+      c._loadTile(p, k, 'loading');
+      n++;
     }
-  } catch (_) {}
+  return n;
 }
-/* karo haritasına dönme koşulu: çevrimdışıyken 2 karo hatası, hiç karo gelmeden 4 hata, ya da art arda 3 hata (çekim kesildi) */
-function vkYedekBak() {
-  try {
-    const cd = navigator.onLine === false;
-    if ((cd && VK.hata >= 2) || (VK.hata >= 4 && VK.tamam < 2) || VK.hataS >= 3) vkVazgec(false, VK.tamam < 2, cd || VK.tamam >= 2);
-  } catch (_) {}
+// Parça hata aldı: sonraki istek zamanı yazılır, yerine geçecek üst kademe hemen istenir
+function vkEksik(m, p) {
+  p._hn = (p._hn || 0) + 1;
+  p._ht = Date.now() + Math.min(60000, 3000 * 2 ** (p._hn - 1));
+  clearTimeout(m._guT);
+  m._guT = setTimeout(() => {
+    try {
+      m._update();
+    } catch (_) {}
+  }, 150);
 }
-/* karolar 10 saniyedir bekliyorsa (çekim çok zayıf) karo haritasına dönülür: çevrimdışı indirilen harita hemen görünür */
+/* 2 saniyede bir: eksik parçalar yeniden istenir. İki kat keskin görüntü 12 saniyede dolmuyorsa çekim zayıftır: 5 dakika istenmez, hat asıl
+   görüntüye kalır */
 setInterval(() => {
   try {
     const m = VK.m;
-    if (!m || !VK.acik || document.hidden || !VK.hazir) {
+    if (!m || !VK.acik || document.hidden) {
       VK.bekT = 0;
       return;
     }
-    /* uydu görüntüsü yavaş inebilir: yalnız kendi parçalarımıza bakılır */
-    if (!(VK.stil === 'uydu' ? m.isSourceLoaded('openmaptiles') : m.areTilesLoaded())) {
-      if (!VK.bekT) VK.bekT = Date.now();
-      else if (Date.now() - VK.bekT > 10000) {
-        VK.bekT = 0;
-        vkVazgec(false, false, true);
-      }
-    } else {
+    vkEksikIste(m);
+    vkEksikIste(HM.gl);
+    if (!m.getLayer('uydu2')) return;
+    const kapali = m.getLayoutProperty('uydu2', 'visibility') === 'none';
+    if (kapali) {
+      if (Date.now() > VK.keskT) m.setLayoutProperty('uydu2', 'visibility', 'visible');
       VK.bekT = 0;
-      if (VK.yokA && Date.now() - (VK.acT || 0) > 120000) VK.yokA = 0;
+    } else if (map.getZoom() < 13 || m.isSourceLoaded('uydu2')) VK.bekT = 0;
+    else if (!VK.bekT) VK.bekT = Date.now();
+    else if (Date.now() - VK.bekT > 12000) {
+      VK.bekT = 0;
+      VK.keskT = Date.now() + 300000;
+      m.setLayoutProperty('uydu2', 'visibility', 'none');
     }
   } catch (_) {}
 }, 2000);
-/* karo haritasına düşüldüyse vektör kaynağı aralıklı yoklanır (1, 2, 4 … en çok 10 dakikada bir); yanıt verince vektör haritaya dönülür */
+// Bu yer için dış çizim harita mı gerekli: normal modda, haritamızın kapsamadığı yabancı kara (024 disYer; açıkken sınıra dek sürer)
+const vkDisMi = (ll, acik) => !GUV && navigator.onLine !== false && Date.now() > VK.disT && disYer(ll, acik ? 0 : 3);
+/* Normal modda sınırın dışına yakından bakılıyorsa dış çizim haritaya geçilir, dönünce kendi haritamıza. Dış kaynak yanıt vermezse yine kendi
+   haritamız (ülke ve şehir adları, uydu görüntüsü, güzergah) gösterilir ve 5 dakika denenmez */
+function vkDisBak() {
+  try {
+    if (GUV || !VK.acik || !VK.m || VK.istek !== VK.stil) return;
+    const c = map.getCenter();
+    vkDis(map.getZoom() >= 8 && vkDisMi([c.lat, c.lng], VK.dis));
+  } catch (_) {}
+}
+// Dış harita açıkken adı haritanın köşesine yazılır (kullanım koşulu)
+function vkDisYaz(dis) {
+  if (dis !== VK.dis) map.attributionControl[dis ? 'addAttribution' : 'removeAttribution'](VK_ATF_DIS);
+  VK.dis = dis;
+}
+function vkDis(dis) {
+  if (dis === VK.dis) return;
+  vkDisYaz(dis);
+  VK.hataS = 0;
+  VK.suz = null;
+  VK.adK = '';
+  VK.adD = 0;
+  vkStilKur(VK.m, VK.stil, true, dis);
+  VK.adT = setTimeout(vkAdlar, 80);
+}
+function vkDisBirak() {
+  VK.disT = Date.now() + 300000;
+  vkDis(false);
+}
+map.on('moveend', () => {
+  if (GUV || VK.disB) return; // araç giderken harita durmadan kayar: saniyede bir bakılır
+  VK.disB = setTimeout(() => {
+    VK.disB = 0;
+    vkDisBak();
+  }, 900);
+});
+/* Karo haritasına düşüldüyse (ya da güvenli modda harita kurulamadıysa) çizim haritanın dosyaları arkada yeniden istenir: 20 sn, 40 sn … en çok
+   10 dakikada bir; inince çizim harita kurulur */
 function vkYokla(yeniden) {
-  if (GUV || (VK.yokT && !yeniden)) return;
+  if (VK.yokT && !yeniden) return;
   clearTimeout(VK.yokT);
-  const bek = (VK.yokA = yeniden ? Math.min(600000, (VK.yokA || 30000) * 2) : VK.yokA || 60000);
+  VK.yokA = yeniden ? Math.min(600000, (VK.yokA || 20000) * 2) : VK.yokA || 20000;
   VK.yokT = setTimeout(async () => {
     VK.yokT = 0;
     try {
       const S = STIL[HRT.ad];
-      if (!S || !S.vk || VK.acik) return;
-      if (navigator.onLine === false || document.hidden) {
-        VK.yokA = Math.max(30000, VK.yokA / 2);
-        vkYokla(true);
-        return;
+      if (!S || !S.vk || (VK.acik && VK.m && !VK.bozuk)) return;
+      if (navigator.onLine === false || document.hidden || vkSorunlu()) {
+        VK.yokA /= 2;
+        return vkYokla(true);
       }
-      const ac = new AbortController(),
-        t = setTimeout(() => ac.abort(), 5000);
-      const r = await fetch('https://tiles.openfreemap.org/planet?yokla=' + Date.now(), { signal: ac.signal, cache: 'no-store' });
-      clearTimeout(t);
-      const j = r.ok ? await r.json() : null;
-      if (j && Array.isArray(j.tiles) && j.tiles.length) {
-        try {
-          store.set('it_vkSorun', 0);
-        } catch (_) {}
-        HRT.yedek = {};
-        stilKur(HRT.ad);
-      } else vkYokla(true);
+      await vkYukle();
+      if (!(await fetch(vkStilU(S.vk))).ok) throw 0;
+      HRT.yedek = {};
+      VK.yokA = 0;
+      stilKur(HRT.ad);
     } catch (_) {
       vkYokla(true);
     }
-  }, bek);
+  }, VK.yokA);
+}
+/* Telefon, haritanın çizim belleğini geri alabilir (uygulama arkadayken, bellek azalınca): harita boşalır, yalnız çizgi ve işaretler kalır.
+   Bellek geri verilince kitaplık kendini toparlayamıyor (inmiş parçalar eski belleğe bağlı kalıyor): v255'e dek uygulama kapatılana kadar harita
+   boş duruyordu. Artık her durumda yeniden kurulur (kur): bellek geri gelince hemen, gelmezse 1,5 sn sonra, uygulama arkadaysa öne gelince */
+function vkBellek(m, kur) {
+  const t0 = Date.now();
+  let gitti = false,
+    s = 0;
+  const yap = () => {
+      if (!gitti || document.hidden || m._removed) return;
+      gitti = false;
+      kur();
+    },
+    bak = ms => {
+      gitti = true;
+      clearTimeout(s);
+      s = setTimeout(yap, Date.now() - t0 < 10000 ? ms + 4000 : ms); // yeni kurulan harita hemen gittiyse bellek dardır: biraz beklenir
+    },
+    one = () => {
+      try {
+        if (m.painter.context.gl.isContextLost()) gitti = true;
+      } catch (_) {}
+      yap();
+    };
+  m.on('webglcontextlost', () => bak(1500));
+  m.on('webglcontextrestored', () => bak(0));
+  document.addEventListener('visibilitychange', one);
+  m.on('remove', () => {
+    clearTimeout(s);
+    document.removeEventListener('visibilitychange', one);
+  });
 }
 // Çizim harita nesnesini kurar ve Leaflet haritasıyla eşler
 function vkOlustur(ad) {
@@ -367,36 +416,31 @@ function vkOlustur(ad) {
       pixelRatio: Math.min(window.devicePixelRatio || 1, 3)
     });
   } catch (e) {
-    vkVazgec(true);
+    /* az önce çizebilen telefonda bellek daha geri verilmemiş olabilir: üç kez daha denenir */
+    $('gl').innerHTML = ''; // yarım kalan kurulumun tuvali yenisini aşağı itiyordu
+    if (VK.kurT && ++VK.dene < 4) setTimeout(() => !VK.m && VK.acik && VK.istek === ad && vkAc(ad), VK.dene * 1500);
+    else vkVazgec(true);
     return;
   }
+  VK.kurT = Date.now();
+  VK.dene = 0;
   VK.m = m;
   VK.stil = ad;
-  VK.hata = 0;
   VK.tamam = 0;
   VK.hazir = false;
+  vkDisYaz(false);
   VK.suz = null;
   VK.adK = '';
   m.on('error', e => {
     try {
       const u = String((e && e.error && e.error.url) || '');
-      /* ayrıntı katmanı (binalar, kapı numaraları, yerler; z14) yalnız yerleşim yerlerinde vardır: eksik parça hata sayılmaz */
-      /* arazi gölgesi ya da uydu görüntüsü eksikse harita yine çizilir (yollar ve yazılar kendi haritamızdan) */
-      if (e && ['ayrinti', 'arazi', 'uydu', 'uydu2'].includes(e.sourceId)) return;
       if (e && e.tile) {
-        VK.hata++;
-        VK.hataS = (VK.hataS || 0) + 1;
-        vkYedekBak();
-        return;
-      }
-      if (/\/planet(\?|$)/.test(u) || /harita\/[a-z]+\.json/.test(u) || (e && e.sourceId && !VK.tamam)) {
-        VK.bozuk = true;
-        vkVazgec(false, true);
-        return;
-      } /* stil ya da karo adresi alınamadı: harita hiç çizilemez */
-      if (/\/fonts\//.test(u)) {
-        VK.hata++;
-        vkYedekBak();
+        vkEksik(m, e.tile);
+        if (VK.dis && e.sourceId === 'openmaptiles' && ++VK.hataS >= 3) vkDisBirak();
+      } else if (VK.dis && /\/planet(\?|$)/.test(u)) vkDisBirak();
+      else if (/harita\/\w+\.json/.test(u)) {
+        VK.bozuk = true; // stil inmedi: harita hiç çizilemez
+        vkVazgec();
       }
     } catch (_) {}
   });
@@ -427,30 +471,18 @@ function vkOlustur(ad) {
     vkEsle();
     VK.adK = '';
     vkAdlar();
+    vkDisBak();
   });
-  m.on('webglcontextlost', () => {
-    VK.kayip = Date.now();
-    setTimeout(() => {
-      try {
-        if (VK.kayip && VK.m === m && Date.now() - VK.kayip > 3500) vkYeniden();
-      } catch (_) {}
-    }, 4000);
-  });
-  m.on('webglcontextrestored', () => {
-    VK.kayip = 0;
-    VK.son = null;
-    vkEsle();
-  });
+  vkBellek(m, () => VK.m === m && vkYeniden());
   vkStilKur(m, ad);
 }
-// Çizim haritayı (bağlam kaybı ya da boyut değişiminden sonra) yeniden kurar
+// Çizim haritayı (çizim belleği gidince) yeniden kurar
 function vkYeniden() {
   try {
     if (VK.m) VK.m.remove();
   } catch (_) {}
   VK.m = null;
   VK.son = null;
-  VK.kayip = 0;
   try {
     $('gl').innerHTML = '';
   } catch (_) {}
@@ -461,13 +493,7 @@ function vkEsle() {
   const m = VK.m;
   if (!m || !VK.acik) return;
   try {
-    if (VK.anim) {
-      if (map._animatingZoom) return;
-      VK.anim = 0;
-      const el = m.getCanvas();
-      el.style.transition = 'none';
-      el.style.transform = '';
-    } else if (map._animatingZoom) return;
+    if (map._animatingZoom) return; // geçişi vkZoomAnim çizer
     let c;
     if (DON.aci) {
       const sz = map.getSize(),
@@ -489,28 +515,49 @@ function vkEsle() {
     m.redraw();
   } catch (_) {}
 }
-/* Leaflet'in yakınlaştırma animasyonu (250 ms): GL tuvali aynı dönüşümle birlikte yürür, bitince yeni yakınlıkta çizilir */
+// Leaflet'in yakınlaşma geçişinin eğrisi: cubic-bezier(0,0,.25,1)
+function vkEgri(t) {
+  let a = 0,
+    b = 1;
+  for (let i = 0; i < 14; i++) {
+    const u = (a + b) / 2;
+    if (u * u * (0.75 + 0.25 * u) < t) a = u;
+    else b = u;
+  }
+  return a * a * (3 - 2 * a);
+}
+/* Yakınlaşma geçişi (250 ms): Leaflet çizgileri ve işaretleri CSS ile ölçekler; çizim harita aynı yolu kare kare kendisi çizer (v256).
+   Önceden tuvalin resmi ölçekleniyordu; v226'da düşen bir stil satırı yüzünden harita her yakınlaşma ve uzaklaşmada yana kayıyor, sürüşte hıza göre
+   yakınlık her değiştiğinde ekran kararıyordu */
 function vkZoomAnim(e) {
   const m = VK.m;
   if (!m || !VK.acik) return;
   try {
-    const s = map.getZoomScale(e.zoom),
+    const z0 = map.getZoom(),
+      s = map.getZoomScale(e.zoom),
       sz = map.getSize(),
-      t = map.project(map.getCenter(), e.zoom).subtract(map.project(e.center, e.zoom));
-    const bx = ((1 - s) * sz.x) / 2 + t.x,
-      by = ((1 - s) * sz.y) / 2 + t.y;
-    let Tx = bx,
-      Ty = by;
-    if (DON.aci) {
-      const P = DON.p,
-        r = donVek((s - 1) * P.x + bx, (s - 1) * P.y + by);
-      Tx = (1 - s) * P.x + r[0];
-      Ty = (1 - s) * P.y + r[1];
-    }
-    const el = m.getCanvas();
-    VK.anim = 1;
-    el.style.transition = 'transform .25s cubic-bezier(0,0,.25,1)';
-    el.style.transform = 'translate3d(' + Tx.toFixed(2) + 'px,' + Ty.toFixed(2) + 'px,0) scale(' + s + ')';
+      w0 = map.project(map.getCenter(), z0),
+      dw = map.project(e.center, z0).subtract(w0),
+      b = DON.aci || 0,
+      P = DON.p,
+      v = b ? donTersVek(sz.x / 2 - P.x, sz.y / 2 - P.y) : null,
+      D = v ? L.point(P.x + v[0] - sz.x / 2, P.y + v[1] - sz.y / 2) : L.point(0, 0), // dönük haritada ekranın ortasına düşen yer
+      t0 = performance.now(),
+      no = (VK.anim = (VK.anim || 0) + 1),
+      kare = () => {
+        try {
+          if (VK.anim !== no || VK.m !== m || !map._animatingZoom) return;
+          const t = Math.min(1, (performance.now() - t0) / 250),
+            p = vkEgri(t),
+            S = 1 + (s - 1) * p,
+            c = map.unproject(w0.add(dw.multiplyBy((p * s) / S)).add(D.divideBy(S)), z0);
+          m.jumpTo({ center: [c.lng, c.lat], zoom: z0 - 1 + Math.log2(S), bearing: b });
+          m.redraw();
+          if (t < 1) requestAnimationFrame(kare);
+        } catch (_) {}
+      };
+    VK.son = null;
+    requestAnimationFrame(kare);
   } catch (_) {}
 }
 map.on('zoomanim', vkZoomAnim);
@@ -524,33 +571,29 @@ map.on('resize', () => {
     }
   } catch (_) {}
 });
-/* uygulama öne gelince: WebGL bağlamı kaybolduysa harita yeniden kurulur */
+// uygulama öne gelince harita ekrana yeniden oturur (çizim belleği gittiyse vkBellek yeniden kurar). Güzergah ve iz ayrı bir tuvaldedir;
+// telefon onun belleğini de geri almış olabilir: bir kez yeniden çizilir
 document.addEventListener('visibilitychange', () => {
   try {
-    if (document.hidden || !VK.m) return;
-    let kayip = false;
-    try {
-      kayip = VK.m.painter.context.gl.isContextLost();
-    } catch (_) {}
-    if (kayip) vkYeniden();
-    else if (VK.acik) {
-      VK.m.resize();
-      VK.son = null;
-      vkEsle();
-    }
+    if (document.hidden) return;
+    if (!map._animatingZoom) map.eachLayer(l => l instanceof L.Canvas && l._update());
+    if (!VK.m || !VK.acik) return;
+    VK.m.resize();
+    VK.son = null;
+    vkEsle();
   } catch (_) {}
 });
-// Çizim harita son 20 dakikada sorun çıkardı mı (çıkardıysa karo haritası kullanılır)
+/* Çizim harita bir süre kapalı mı (it_vkSorun: o ana dek; sınamalarda çizmeyen telefon böyle kurulur). v255 ve öncesi, dış kaynak yanıt
+   vermeyince o anı yazıyordu: geçmiş zaman sayılmaz */
 function vkSorunlu() {
   try {
-    return Date.now() - (store.get('it_vkSorun') || 0) < 20 * 60000;
+    return (store.get('it_vkSorun') || 0) > Date.now();
   } catch (_) {
     return false;
   }
 }
 // Seçilen harita türünün o an kullanılabilecek stili (çizim harita yoksa yedeği)
 function stilEtkin(ad) {
-  /* güvenli modda yalnız kendi çizim haritamız var (uydu ve karo yedekleri dış firmalardan gelir) */
   /* güvenli modda karo yedekleri dış firmalardan gelir: kullanılmaz; uydu ise kendi sunucumuz aracılığıyla gelir (020) */
   /* çizim yapılamayan telefonda (WebGL yok; iPhone'un Kilitleme Modu) her tür yerine uydu karoları: harita boş kalmaz */
   if (GUV && !vkVarMi()) return 'uyduK';
@@ -590,7 +633,6 @@ function stilKur(ad) {
     ALTG = ad;
     clearTimeout(VK.yokT);
     VK.yokT = 0;
-    VK.acT = Date.now();
     vkAc(S.vk);
     katmanYaz();
     return;
@@ -690,20 +732,12 @@ function netDene(ad) {
 }
 addEventListener('online', () => {
   try {
-    try {
-      store.set('it_vkSorun', 0);
-    } catch (_) {}
     VK.yokA = 0;
+    VK.disT = 0;
     HRT.netYokT = 0;
-    /* güvenli mod: bağlantı yokken kurulamayan kendi haritası bağlantı gelince yeniden kurulur */
-    if (GUV) {
-      if (HRT.yedek.uydu) {
-        HRT.yedek = {}; // uydu bir kez karo yedeğine düştüyse bağlantı gelince kendi yazılarımızla yeniden kurulur
-        stilKur(HRT.ad);
-      } else if (VK.acik && (!VK.m || !VK.tamam)) vkYeniden();
-      return;
-    }
-    if (Object.keys(HRT.yedek).length || (STIL[HRT.ad] && STIL[HRT.ad].vk && !VK.acik)) {
+    // çizilmiş harita durur, yalnız eksikleri istenir
+    if (VK.acik && VK.m && !VK.bozuk) return vkEksikIste(VK.m, true);
+    if (Object.keys(HRT.yedek).length || (STIL[HRT.ad] && STIL[HRT.ad].vk)) {
       HRT.yedek = {};
       stilKur(HRT.ad);
     }
@@ -743,7 +777,7 @@ function altlikSec(a) {
 function altlikSecElle(a) {
   if (a !== 'oto' && !['uydu', 'harita', 'gece'].includes(a)) return null;
   store.set('it_altlikElle', Date.now());
-  if (GUV) HRT.yedek = {}; // elle seçilince uydu yeniden kendi yazılarımızla denenir
+  HRT.yedek = {}; // elle seçilince çizim harita yeniden denenir
   if (a === 'harita' || a === 'uydu') store.set('it_gunduz', a);
   altlikSec(a);
   return store.get('it_altlik');
@@ -783,10 +817,10 @@ setInterval(() => {
 }, 60000);
 /* ---- Katman seçici: dört seçenek açık adlarıyla, seçili olan belli ---- */
 const KATMAN = [
-  { a: 'uydu', ad: 'Uydu', alt: 'Uydu görüntüsü', ik: 'uydu' },
-  { a: 'harita', ad: 'Yol haritası', alt: 'Çizim harita: yollar ve yazılar net', ik: 'harita' },
-  { a: 'gece', ad: 'Gece', alt: 'Koyu harita: karanlıkta göz almaz', ik: 'ay' },
-  { a: 'oto', ad: 'Otomatik', alt: 'Gündüz son seçtiğiniz gündüz haritası, gece koyu harita', ik: 'gun-batimi' }
+  { a: 'uydu', ad: 'Uydu' },
+  { a: 'harita', ad: 'Yol haritası' },
+  { a: 'gece', ad: 'Gece' },
+  { a: 'oto', ad: 'Otomatik' }
 ];
 /* Seçim durumunu katman düğmelerine ve (açıksa) katman penceresine yazar */
 function katmanYaz() {
@@ -808,29 +842,25 @@ function katmanYaz() {
 }
 /* katman seçici penceresi (ilk açılışta kurulur) */
 let KATMAN_OV = null;
-// Katman seçici penceresini kurar (ilk açılışta) ve açar
+// Katman seçici penceresini kurar (ilk açılışta) ve açar: yan yana dört küçük resim (html/006 m-…), altında harita araçları (505 aracEkle)
 function katmanAc() {
   const ov = (KATMAN_OV = pencereKur('ovKatman', {
     tur: 'alt',
     sinif: 'hrt-katman',
     baslik: 'Harita türü',
     govde:
-      '<div class="liste" role="radiogroup" aria-label="Harita türü">' +
+      '<div class="hrt-turler" role="radiogroup" aria-label="Harita türü">' +
       KATMAN.map(
         k =>
-          '<button type="button" class="satir" role="radio" data-a="' +
+          '<button type="button" class="satir hrt-tur" role="radio" data-a="' +
           k.a +
-          '"><span class="satir-ik">' +
-          ik(k.ik) +
-          '</span><span class="satir-govde"><span class="satir-ad">' +
+          '"><svg class="hrt-resim" aria-hidden="true"><use href="#m-' +
+          k.a +
+          '"/></svg><span class="satir-ad">' +
           esc(k.ad) +
-          '</span><span class="satir-alt">' +
-          esc(k.alt) +
-          '</span></span>' +
-          ik('onay', 'hrt-secim') +
-          '</button>'
+          '</span></button>'
       ).join('') +
-      '</div><p class="dipnot hrt-yedek" hidden>Çizim harita şu an açılamıyor; yerine karo haritası gösteriliyor. Bağlantı düzelince kendiliğinden geri gelir.</p>'
+      '</div><p class="dipnot hrt-yedek" hidden>Çizim harita şu an açılamıyor; bağlantı düzelince kendiliğinden geri gelir.</p>'
   }));
   if (!ov._hrt) {
     ov._hrt = 1;

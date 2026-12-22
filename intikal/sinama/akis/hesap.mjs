@@ -906,12 +906,12 @@ const SENARYOLAR = {
       await p.waitForSelector(Y.pencere + '.open');
       dogrula((await p.locator('#yonListe .yon-oge').count()) === 15, 'görünürlük listesinde 15 öğe olmalı');
       await ekran(K, 'yon-gor');
-      await p.click(Y.oge('bRapor') + ' [data-d=kurucu]');
-      await p.click(Y.oge('bAyar') + ' [data-d=yetkili]');
-      await p.click(Y.oge('bIzl') + ' [data-d=kurucu]');
+      await p.selectOption(Y.oge('bRapor') + ' select', 'kurucu');
+      await p.selectOption(Y.oge('bAyar') + ' select', 'yetkili');
+      await p.selectOption(Y.oge('bIzl') + ' select', 'kurucu');
       dogrula(
-        (await p.getAttribute(Y.oge('bRapor') + ' [data-d=kurucu]', 'aria-pressed')) === 'true',
-        'seçim aria-pressed ile işaretlenmeli'
+        await p.locator(Y.oge('bRapor') + ' select').evaluate(e => e.classList.contains('on')),
+        'değiştirilen satır vurgulanmalı'
       );
       await p.click(Y.kaydet);
       const k = await sunucu.bekle(() => sunucu.sonIstek({ telefon: 'K', islem: 'ayarKaydet' }), { aciklama: 'ayar kaydı gitmedi' });
@@ -1022,7 +1022,7 @@ const SENARYOLAR = {
       await p.waitForSelector(I.pencere + '.open');
       await p.waitForSelector(I.satir);
       dogrula(
-        /Onay bekleyen başvuru yok/.test(await metin(K, I.liste)) && /Onaylı personel \(1\)/.test(await metin(K, I.liste)),
+        (await metin(K, '#hsListeBas')) === 'Hesaplar' && /Onaylı personel \(1\)/.test(await metin(K, I.liste)),
         'boş hesap listesi: ' + (await metin(K, I.liste))
       );
       await ekran(K, 'izl-hesap-bos');
@@ -1071,11 +1071,11 @@ const SENARYOLAR = {
       izleyenYaz(o.dunya, [{ ad: kh.ad, c: kh.c, bl: KISILER.kurucu.bl, tk: KISILER.kurucu.tk, gr: KISILER.kurucu.gorev }]); // kurucunun kendi kaydı geri
       await p.click(I.sekme('hesap'));
       await p.click(I.yenile);
-      await bekle(async () => /Onay bekleyen başvurular \(5\)/.test(await metin(K, I.liste)), { aciklama: '40 kişilik liste çizilmedi: ' });
+      await bekle(async () => /^5 onay bekliyor$/.test(await metin(K, '#hsListeBas')), { aciklama: '40 kişilik liste çizilmedi: ' });
       const lm = await metin(K, I.liste);
       dogrula(/Onaylı personel \(33\)/.test(lm) && /Reddedilenler \(2\)/.test(lm), '40 kişilik liste sayıları: ' + lm.slice(0, 200));
       dogrula((await p.locator('#hsListe .liste.uzun').count()) === 1, '30 kişiyi aşan listede "uzun" sınıfı olmalı');
-      dogrula(/5 onay bekliyor/.test(await metin(K, '#hsListeBas')), 'liste başlığında 5 bekleyen');
+      dogrula((await p.locator('#hsListe .hsp-basvuru').count()) === 5, '5 başvuru kartı olmalı');
       for (const [w, h] of BOYUTLAR) {
         await p.setViewportSize({ width: w, height: h });
         const t = await tasmaVar(K);

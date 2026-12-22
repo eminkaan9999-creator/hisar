@@ -328,7 +328,7 @@ async function kuyrukYenidenDene(id) {
 
 // ---- silme ----
 // Kurucunun sunucu işlemi (tek satır ya da hepsi); oturum düştüyse giriş penceresini açar. Başarılıysa sunucunun yanıtı.
-async function kurucuSil(govde) {
+async function kurucuSil(govde, sessiz) {
   const k = await pushKimlik(),
     h = store.get('it_hesap'),
     o = store.get('it_oturum');
@@ -350,12 +350,12 @@ async function kurucuSil(govde) {
       return null;
     }
     if (j.hata) {
-      toast(String(j.hata).slice(0, 120));
+      if (!sessiz) toast(String(j.hata).slice(0, 120));
       return null;
     }
     return j;
   } catch (_) {
-    toast('Bağlantı hatası');
+    if (!sessiz) toast('Bağlantı hatası');
     return null;
   }
 }

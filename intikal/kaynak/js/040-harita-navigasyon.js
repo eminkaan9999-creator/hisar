@@ -64,16 +64,41 @@
     } catch (_) {}
   };
   /* dönükken ekranın köşeleri de dolsun: çizim tuvali ve karo katmanları dönme merkezinin çevresindeki kareyi kaplar */
-  const ru = L.Renderer.prototype._update;
-  L.Renderer.prototype._update = function () {
+  const CR = L.Renderer.prototype,
+    ru = CR._update,
+    rt = CR._updateTransform,
+    rz = CR._onZoom;
+  CR._update = function () {
     ru.call(this);
+    this._kose = null;
     try {
       const k = DON.kap;
       if (k && this._map === map) {
         const min = map.containerPointToLayerPoint([k.x0, k.y0]).round();
         this._bounds = new L.Bounds(min, min.add([k.x1 - k.x0, k.y1 - k.y0]).round());
+        this._kose = min.add(map.getPixelOrigin()).subtract(map.project(this._center, this._zoom)); // tuvalin köşesi, haritanın ortasına göre
       }
     } catch (_) {}
+  };
+  // dönük haritanın büyük tuvali yakınlaşma geçişinde de yerinde kalır (yoksa güzergah çizgisi yolun yanına kayıyordu, v256)
+  CR._updateTransform = function (c, z) {
+    const k = this._kose;
+    if (!k) return rt.call(this, c, z);
+    const s = map.getZoomScale(z, this._zoom);
+    L.DomUtil.setTransform(this._container, map.project(this._center, z).add(k.multiplyBy(s)).subtract(map._getNewPixelOrigin(c, z)), s);
+  };
+  /* parmakla ya da uçarak yakınlaşırken çizgiler resim gibi büyütülür: bir buçuk kattan çok değişince yeniden çizilir. Önceden "Yola çık"ta
+     güzergah ekranı kaplayan bulanık bir leke oluyordu (v256) */
+  CR._onZoom = function () {
+    try {
+      const m = this._map,
+        s = m.getZoomScale(m.getZoom(), this._zoom);
+      if (!m._animatingZoom && (s > 1.5 || s < 0.67)) {
+        this._onZoomEnd();
+        this._update();
+      }
+    } catch (_) {}
+    rz.call(this);
   };
   const tb = L.GridLayer.prototype._getTiledPixelBounds;
   L.GridLayer.prototype._getTiledPixelBounds = function (c) {
@@ -555,6 +580,8 @@ function navUyandir() {
 setInterval(() => {
   try {
     vkCozunurluk();
+    konumDugmeYaz();
+    izleTakip(); // izlenen araç hep görünür (280)
     if (watchId == null && !NV.acik && !DON.aci) return; // intikal yokken yapacak iş yok
     if (!NV.af && navUyanmali()) navUyandir();
     /* yanlışlıkla kaydırılan harita: araç hareket halindeyse ve 25 sn dokunulmadıysa takibe kendiliğinden döner

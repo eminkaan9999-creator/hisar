@@ -207,10 +207,10 @@ const NAVP = { ust: 0, alt: 0, alan: '', t: 0 };
    de alır). Gövdeye yazılınca her değişiklikte sayfanın tamamının (≈900 öğe) stili yeniden hesaplanıyordu: açılışta dört kez, sonra panel
    her boy değiştirdiğinde (v248). Değişkeni kullanan yeni CSS kuralının öğesi buraya eklenir. */
 const OLCU_KIM = {
-  '--hh': '.ana-ust,.bant,.panel',
+  '--hh': '.ana-ust,.bant,.ana-uyari,.panel,.ses-kure',
   '--ph': '.ana-alt,.leaflet-top.leaflet-left,.toast,.ses-kure',
   '--pp': '.yt-alt',
-  '--yt-alt-y': '.bant'
+  '--yt-alt-y': '.bant,.ana-uyari'
 };
 const OLCU = (() => {
   const s = document.createElement('style'),
@@ -291,7 +291,7 @@ try {
       }
       NAVP.ust = ust;
       NAVP.alt = alt;
-      // panel açılınca haritada yer azaldıysa yüzen düğmelerin yalnız gerekli olanı kalır (31: body.harita-dar)
+      // panel açılınca haritada yer azaldıysa yüzen düğmelerin yalnız gerekli olanları kalır (31: body.harita-dar)
       const bos = m.height - (h ? h.bottom - m.top : 0) - (p || an ? alt : 0),
         // üstteki bant ve kartlardan sonra düğmelere kalan (pusula + sağdaki sütun: dört düğme 304, üç düğme 244 px)
         kalan = m.height - alt - Math.max(h ? h.bottom - m.top : 0, bant) - (yuva ? yuva + 8 : 0);
@@ -314,8 +314,12 @@ try {
   };
   hudYaz = () => {
     try {
-      const akt = watchId != null || (CS.izle && typeof konvoyCanli === 'function' && konvoyCanli());
+      /* izlenen konvoydan 5 dakikadır konum gelmiyor: bunu yalnız üstteki bant yazar ("Konum yok · Son konum …", dakikası ilerler); hız,
+         kalan süre ve varış uydurulmaz, yerleri de kapanır */
+      const kesik = yayinKesik() && !varisVar(),
+        akt = watchId != null || (!kesik && CS.izle && typeof konvoyCanli === 'function' && konvoyCanli());
       sinifYaz(document.body, 'hareket', !!(akt && R.length));
+      if (kesik && R.length && !(prog > 0 && CUM[CUM.length - 1] - prog < YAKIN)) bantYaz(-1, false);
       const v = Math.max(0, Math.round((speed || 0) * 3.6));
       // bir buçuk dakikadır duruyor (ışıkta beklemek değil): küçük panelde "Mola ver" çıkar
       CS.durB = watchId != null && v < 3 ? CS.durB || Date.now() : 0;
@@ -331,13 +335,7 @@ try {
         kal = kalanYol(tot);
       yazi($('neKm'), kal >= 10000 ? Math.round(kal / 1000) + ' km' : (kal / 1000).toFixed(1) + ' km');
       const e = eta(last());
-      if (yayinKesik() && !varisVar()) {
-        // izlenen konvoydan konum gelmiyor: hız ve varış saati tahmin edilmez
-        yazi($('nhV'), '–');
-        yazi($('neVar'), '–');
-        yazi($('neSure'), 'konum yok');
-        bantYaz(-1, false);
-      } else if (e && isFinite(e)) {
+      if (e && isFinite(e)) {
         const d = new Date(e);
         yazi($('neVar'), String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0'));
         /* belirsizlik payı v220'deki gibi birimsiz ("VARIŞ ±15"): " dk" ile 360 px'lik ekranda gösterge adı kesiliyordu */

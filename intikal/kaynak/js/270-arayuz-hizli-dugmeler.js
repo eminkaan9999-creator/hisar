@@ -51,7 +51,7 @@ function bdBasili(b, on) {
   const v = on ? 'true' : 'false';
   if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v);
 }
-// Seçimi satırlara (işaret, aria-pressed), başlığa ve "Bildir" düğmesine yansıtır
+// Seçimi simgelere (.secili, aria-pressed), başlığa ve "Bildir" düğmesine yansıtır
 function bdSecimCiz() {
   $('bdIzgara')
     .querySelectorAll('button[data-no]')
@@ -59,8 +59,6 @@ function bdSecimCiz() {
       const on = +b.dataset.no === BD.sec;
       sinifYaz(b, 'secili', on);
       bdBasili(b, on);
-      const s = b.lastElementChild;
-      if (s && s.tagName.toLowerCase() === 'svg' && s.hasAttribute('hidden') === on) s.toggleAttribute('hidden', !on);
     });
   $('bdGonder').disabled = BD.sec < 0 || BD.gonderiyor;
   if (hesapVar()) yaz($('bdSecilen'), BD.sec >= 0 ? 'Seçilen: ' + BD_TUR[BD.sec][1] : 'Durumu seçin, sonra Bildir’e dokunun');

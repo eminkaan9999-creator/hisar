@@ -489,29 +489,23 @@ function poiFiltreKur() {
   if (ic.dataset.kuruldu) return;
   ic.dataset.kuruldu = '1';
   ic.innerHTML =
-    '<div class="liste"><label class="satir secim"><input type="checkbox" id="pfGoster"><i></i><span class="satir-govde"><span class="satir-ad">Yer simgelerini haritada göster</span><span class="satir-alt">Kapalıyken haritaya hiçbir yer simgesi çizilmez</span></span></label></div>' +
-    '<div class="sira iki-uc ub-4"><span class="dipnot" id="pfSayi"></span><button type="button" class="dugme sessiz kucuk yer-hepsi" data-is="hepsi" id="pfHepsi">Tümünü seç</button></div>' +
-    POI_GRUP.map(
-      g =>
-        '<h3 class="bolum-bas">' +
-        g[0] +
-        '</h3><div class="liste">' +
-        g[1]
-          .map(
-            k =>
-              '<label class="satir secim sikisik"><input type="checkbox" data-k="' +
-              k +
-              '"><i></i><span class="satir-ik ' +
-              POI_TUR[k][2] +
-              '">' +
-              ik(POI_TUR[k][0]) +
-              '</span><span class="satir-govde"><span class="satir-ad">' +
-              POI_TUR[k][1] +
-              '</span></span></label>'
-          )
-          .join('') +
-        '</div>'
-    ).join('');
+    '<div class="liste"><label class="satir"><span class="satir-govde"><span class="satir-ad">Yer simgelerini göster</span></span><span class="anahtar"><input type="checkbox" id="pfGoster"><i></i></span></label></div>' +
+    '<div class="sira iki-uc ub-3"><span class="dipnot" id="pfSayi"></span><button type="button" class="dugme sessiz kucuk yer-hepsi" data-is="hepsi" id="pfHepsi">Tümünü seç</button></div>' +
+    '<div class="cipler sarmali yer-turler">' +
+    POI_GRUP.flatMap(g => g[1])
+      .map(
+        k =>
+          '<label class="cip ' +
+          POI_TUR[k][2] +
+          '"><input type="checkbox" data-k="' +
+          k +
+          '">' +
+          ik(POI_TUR[k][0]) +
+          POI_TUR[k][1] +
+          '</label>'
+      )
+      .join('') +
+    '</div>';
   ic.addEventListener('change', poiFiltreDurum);
   ic.addEventListener('click', e => {
     if (!e.target.closest('[data-is="hepsi"]')) return;
@@ -527,10 +521,14 @@ function poiFiltreDurum() {
     K = [...ic.querySelectorAll('input[data-k]')],
     n = K.filter(x => x.checked).length,
     acik = $('pfGoster').checked;
-  K.forEach(x => (x.disabled = !acik));
+  K.forEach(x => {
+    x.disabled = !acik;
+    x.parentNode.classList.toggle('on', x.checked);
+  });
+  ic.querySelector('.yer-turler').classList.toggle('pasif', !acik);
   $('pfHepsi').disabled = !acik;
   yaz($('pfHepsi'), n === K.length ? 'Tümünü kaldır' : 'Tümünü seç');
-  yaz($('pfSayi'), acik ? n + ' / ' + K.length + ' tür gösterilecek' : 'Yer simgeleri gizlenecek');
+  yaz($('pfSayi'), acik ? n + ' / ' + K.length + ' tür' : 'Yer simgeleri gizlenecek');
 }
 // Süzgeci açar; kutular kayıtlı seçime göre işaretlenir (Vazgeç değişikliği bırakır)
 function poiFiltreAc() {
@@ -541,17 +539,6 @@ function poiFiltreAc() {
     .querySelectorAll('input[data-k]')
     .forEach(x => (x.checked = !f || f.includes(x.dataset.k)));
   poiFiltreDurum();
-  yaz(
-    $('pfOzet'),
-    !ROUTE || !ROUTE.G
-      ? 'Güzergah yüklenince boyunca uzanan yerler de alınır. Şimdilik haritada yakınlaştırdığınız bölgenin yerleri görünür.'
-      : POI.top
-        ? 'Güzergah boyunca ' +
-          POI.L.length +
-          ' yer' +
-          (POI.hazir < POI.top ? ' · ' + POI.top + ' bölgeden ' + POI.hazir + ' tanesi hazır (kalanı sunucudan alınıyor)' : '')
-        : 'Güzergah boyunca yerler alınıyor…'
-  );
   pencereAc('ovPoiF');
   yerBasaAl('ovPoiF');
 }

@@ -49,7 +49,7 @@ function yadKaynak() {
     };
   return YAD.G;
 }
-/* Güvenli modun çizim haritasına (kendi parçalarımız yalnız Türkiye) yurt dışı adlarını ekler. Türkiye'nin yazılarının altına girer:
+/* Kendi haritamıza (parçaları yalnız Türkiye) yurt dışı adlarını ekler. Türkiye'nin yazılarının altına girer:
    yer çakışırsa bizimki kalır. koyu: açık yazı, koyu kenar */
 function yadEkle(s, koyu) {
   const yazi = koyu ? '#e6ecf3' : '#3d4248',
@@ -91,30 +91,53 @@ function yadEkle(s, koyu) {
   return s;
 }
 /* Uydu haritası (v248): görüntü Esri'den, yollar, sınırlar ve bütün yazılar kendi çizim haritamızdan. Yazılar Türkçe ve nettir, harita
-   dönünce ters durmaz; her yer için üç yerine tek görüntü parçası iner. Gece stilinden (açık yazı, koyu kenar) türetilir */
+   dönünce ters durmaz; her yer için üç yerine tek görüntü parçası iner. Gece stilinden (açık yazı, koyu kenar) türetilir.
+   Katmanlar (v256), alttan üste:
+   · haritamızın zemini, suları ve yolları, görüntünün ortalama toprak renginde: görüntüsü inmemiş yer siyah kare olup göze batmaz;
+   · uzaktan görüntü (13. kademe, tek ekranda birkaç parça): çekim zayıfken yakın görüntü gelene dek bulanık da olsa yer görünür;
+   · asıl görüntü;
+   · yol çizgileri: uzaktan yol gösterir, yakınlaşınca incelip silinir. Yakından yolun kendisi görüntüdedir; üstüne çizilen kalın çizgi
+     görüntüyle birkaç metre kayık durduğu için harita bozuk görünüyordu. */
+const UYDU_YOL = {
+  // [renk, uzaktan opaklık, 14. kademede, 15,5'ten yakında, kalınlık çarpanı]
+  motorway: ['#ffc94d', 0.95, 0.55, 0, 0.5],
+  motorway_link: ['#ffc94d', 0.8, 0.4, 0, 0.45],
+  trunk_primary: ['#ffe08a', 0.85, 0.5, 0, 0.5],
+  secondary_tertiary: ['#ffffff', 0.62, 0.42, 0, 0.5],
+  link: ['#ffffff', 0.55, 0.35, 0, 0.45],
+  minor: ['#ffffff', 0.4, 0.3, 0.12, 0.4],
+  street: ['#ffffff', 0.4, 0.3, 0.12, 0.4],
+  service_track: ['#ffffff', 0.28, 0.22, 0.12, 0.4]
+};
+const UYDU_ZEMIN = {
+  background: '#4a4539',
+  water: '#23404a',
+  landcover_wood: '#3b402d',
+  landcover_grass: '#4c4f38',
+  landuse_residential: '#5b564a',
+  yol: '#726b59'
+};
 function vkUyduStil(s) {
-  const YOL = {
-      motorway: ['#ffc94d', 0.95, 0.62],
-      motorway_link: ['#ffc94d', 0.8, 0.55],
-      trunk_primary: ['#ffe08a', 0.85, 0.6],
-      secondary_tertiary: ['#ffffff', 0.62, 0.55],
-      link: ['#ffffff', 0.55, 0.5],
-      minor: ['#ffffff', 0.4, 0.45],
-      street: ['#ffffff', 0.4, 0.45],
-      service_track: ['#ffffff', 0.28, 0.45]
-    },
-    // yolun kalınlığı uyduda azaltılır (altındaki görüntü görünsün): geçişteki değerler çarpılır
-    ince = (w, k) =>
+  // kalınlık geçişindeki değerler çarpılır
+  const ince = (w, k) =>
       typeof w === 'number'
         ? w * k
         : Array.isArray(w) && w[0] === 'interpolate'
           ? w.map((x, i) => (i > 3 && i % 2 === 0 && typeof x === 'number' ? x * k : x))
           : w,
+    kopya = l => {
+      const k = Object.assign(JSON.parse(JSON.stringify(l)), { id: 'alt_' + l.id });
+      k.paint[l.type + '-color'] = UYDU_ZEMIN[l.id] || UYDU_ZEMIN.yol;
+      return k;
+    },
+    ALT = [],
     K = [];
   s.layers.forEach(l => {
     const P = (l.paint = l.paint || {});
     if (l.type === 'symbol') {
       if (/^(poi|housenumber|road_one_way)/.test(l.id) && !/^poi_onemli/.test(l.id)) return;
+      // yol numarası levhaları görüntüde daha da erken kalkar
+      if (/^highway-shield/.test(l.id)) l.maxzoom = 13.5;
       if (l['source-layer'] === 'place') P['text-color'] = '#ffffff';
       if (P['text-color'] && !/^highway-shield/.test(l.id)) {
         P['text-halo-color'] = 'rgba(8,13,20,.92)';
@@ -123,6 +146,7 @@ function vkUyduStil(s) {
       K.push(l);
       return;
     }
+    if (/^(background|water|landcover_(wood|grass)|landuse_residential)$/.test(l.id)) ALT.push(kopya(l));
     if (l.type !== 'line') return;
     if (l['source-layer'] === 'boundary') {
       P['line-color'] = l.id === 'boundary_3' ? 'rgba(255,255,255,.45)' : 'rgba(255,240,200,.85)';
@@ -134,27 +158,26 @@ function vkUyduStil(s) {
         l.id
       );
     if (!m) return;
-    const y = YOL[m[1]];
+    if (!m[2]) ALT.push(kopya(l));
+    const y = UYDU_YOL[m[1]],
+      o = m[2] ? 0.7 : 1;
     P['line-color'] = m[2] ? 'rgba(0,0,0,.45)' : y[0];
-    P['line-opacity'] = m[2] ? 0.7 : y[1];
-    if (P['line-width'] != null) P['line-width'] = ince(P['line-width'], y[2]);
+    P['line-opacity'] = ['interpolate', ['linear'], ['zoom'], 12, y[1] * o, 14, y[2] * o, 15.5, y[3] * o];
+    if (P['line-width'] != null) P['line-width'] = ince(P['line-width'], y[4]);
     delete P['line-dasharray'];
     K.push(l);
   });
-  s.sources = Object.assign({}, s.sources, {
-    uydu: { type: 'raster', tiles: [ALTLIK.uydu[0]], tileSize: 256, maxzoom: 18 }
-  });
+  const g = (tileSize, maxzoom) => ({ type: 'raster', tiles: [ALTLIK.uydu[0]], tileSize, maxzoom }),
+    kat = (id, ek) => Object.assign({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 150 } }, ek || {}),
+    G_ = [kat('uydu0', { minzoom: 12.5 }), kat('uydu')];
+  s.sources = Object.assign({}, s.sources, { uydu0: g(256, 13), uydu: g(256, 18) });
   ['arazi', 'tuz', 'tuz_kiyi'].forEach(k => delete s.sources[k]);
-  const G_ = [
-    { id: 'zemin', type: 'background', paint: { 'background-color': '#18211c' } },
-    { id: 'uydu', type: 'raster', source: 'uydu', paint: { 'raster-fade-duration': 150 } }
-  ];
   /* normal modda, yüksek çözünürlüklü ekranda yakından iki kat keskin görüntü (güvenli modda yok: sunucu kotası ve internet) */
   if (RETINA && !HRT.keskinYok) {
-    s.sources.uydu2 = { type: 'raster', tiles: [ALTLIK.uydu[0]], tileSize: 128, maxzoom: 18 };
-    G_.push({ id: 'uydu2', type: 'raster', source: 'uydu2', minzoom: 12, paint: { 'raster-fade-duration': 150 } });
+    s.sources.uydu2 = g(128, 18);
+    G_.push(kat('uydu2', { minzoom: 12 }));
   }
-  s.layers = G_.concat(K);
+  s.layers = ALT.concat(G_, K);
   return s;
 }
 /* Harita parçalarında o kademede şehri de yazılan iller (birikerek): il adı ayrıca yazılınca "Kırıkkale" yan yana iki kez görünüyordu.
@@ -188,20 +211,22 @@ function ilAdiTek(s) {
     })
   );
 }
-// Yüklenen stil dosyasını kullanılacak hâline getirir (vkStilKur)
-function vkStilDuzelt(s, ad) {
-  /* normal modda Türkçe ya da Latin harfli adı olmayan yer (sınırın öbür yanında Arapça, Gürcüce) yazılmaz; stildeki birkaç katman
-     Türkçe ad yoksa doğrudan yerel yazıya düşüyordu. Güvenli modda o harflerin yazı dosyası zaten yoktur (030 trIstek) */
+// Yüklenen stil dosyasını kullanılacak hâline getirir (vkStilKur). dis: dış kaynağın stili (yurt dışı; 030 vkDisBak)
+function vkStilDuzelt(s, ad, dis) {
+  /* dış kaynakta Türkçe ya da Latin harfli adı olmayan yer (Arapça, Gürcüce) yazılmaz; stildeki birkaç katman Türkçe ad yoksa doğrudan
+     yerel yazıya düşüyordu. Kendi haritamızda o harflerin yazı dosyası zaten yoktur (030 trIstek) */
   s = JSON.parse(
     JSON.stringify(s)
       .split('["get","name:tr"],["get","name"]')
       .join('["get","name:tr"],["get","name:latin"],["get","name"]')
       .split('["get","name:latin"],["get","name"]]')
-      .join(GUV ? '["get","name:latin"],["get","name"]]' : '["get","name:latin"]]')
+      .join(dis ? '["get","name:latin"]]' : '["get","name:latin"],["get","name"]]')
   );
   ilAdiTek(s);
+  // yol numarası levhaları yakından (z14 ve üstü) güzergah çizgisinin altında yarım kalıyordu: yalnız uzaktan
+  s.layers = s.layers.filter(l => !/^highway-shield.*_ay$/.test(l.id));
   if (ad === 'uydu') s = vkUyduStil(s);
-  return GUV ? yadEkle(s, ad !== 'gunduz') : s;
+  return dis ? s : yadEkle(s, ad !== 'gunduz');
 }
 /* Çizim harita kullanılamayan telefonda uydunun Türkçe yazıları (tuval karoları). z: yakınlık. Yerleşen yazılar bütün harita için bir
    kez hesaplanır (üst üste binmez, karo kenarında kesilmez): önce ülkeler ve büyük şehirler, sonra iller, denizler, ilçeler */

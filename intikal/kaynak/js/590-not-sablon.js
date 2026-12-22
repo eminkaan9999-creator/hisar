@@ -1,10 +1,5 @@
 // ===== Bilgi notu şablonu (bölümler ve başlıklar kullanıcıdan) =====
-const SB_TIP = {
-  metin: 'Yazı',
-  olay: 'Olay (tamamlayıcı not numarası eklenir)',
-  ozet: 'Olay özeti (otomatik maddeler)',
-  hava: 'Hava ve yol durumu (otomatik)'
-};
+// Bölüm tipleri: metin (yazı) · olay (tamamlayıcı not numarası eklenir) · ozet (maddeler kendiliğinden) · hava (hava ve yol, kendiliğinden)
 function sbVarsayilan(n) {
   n = n || {};
   return {
@@ -174,9 +169,11 @@ function notMetniSb() {
   if ((sb.kapanis || '').trim()) ek(sb.kapanis.trim());
   return s;
 }
-// --- düzenleyici (Menü → Bilgi notu biçimi) ---
+// --- düzenleyici (Tümü → Bilgi notu biçimi) ---
+// SB_ACIK: açık duran bölümler (öbürleri tek satır: başlık ve yazının başı)
 let SBD = null,
   SBD_KIRLI = false;
+const SB_ACIK = new WeakSet();
 // Düzenleyiciyi kayıtlı biçimden başlatır (otomatik notta veri bölümleri boş gösterilir: boş kalırsa kendiliğinden yazılır)
 function sbAc() {
   SBD = JSON.parse(JSON.stringify(sablon()));
@@ -214,9 +211,15 @@ function sbCiz() {
   const blok = (x, i) => {
     const std = oto && nbStdMi(x);
     return (
-      '<div class="kart not-sb" data-i="' +
+      '<details class="acilir not-sb" data-i="' +
       i +
-      '"><div class="kart-bas"><input class="girdi not-sb-baslik" data-k="b" value="' +
+      '"' +
+      (SB_ACIK.has(x) ? ' open' : '') +
+      '><summary><span class="not-sb-ad"><b>' +
+      esc(x.b || 'Yeni bölüm') +
+      '</b><small>' +
+      esc(sbOzet(x, std)) +
+      '</small></span></summary><div class="acilir-ic yigin"><div class="sira"><input class="girdi not-sb-baslik" data-k="b" value="' +
       esc(x.b || '') +
       '" placeholder="Bölüm başlığı (ör. OLAY YERİ)" aria-label="Bölüm başlığı" autocomplete="off" enterkeyhint="next"><button type="button" class="dugme-ik" data-a="yuk" aria-label="Yukarı taşı"' +
       (i === 0 ? ' disabled' : '') +
@@ -228,19 +231,13 @@ function sbCiz() {
       ik('ok-asagi') +
       '</button><button type="button" class="dugme-ik tehlike" data-a="sil" aria-label="Bölümü sil">' +
       ik('cop') +
-      '</button></div><div class="yigin"><span class="ustyazi">' +
-      esc(SB_TIP[x.tip] || 'Yazı') +
-      '</span>' +
-      (std
-        ? '<p class="dipnot">Kendiliğinden yazılır: rotadan ve notun üstündeki “Doldur” bölümüne yazdıklarınızdan. Buraya yazarsanız bu intikalde yazdığınız kullanılır; boş bırakırsanız otomatik kalır.</p>'
-        : '') +
-      (x.tip === 'hava' ? '<p class="dipnot">Hava, yağış, görüş ve yol durumu otomatik yazılır. Altına eklenecek cümle:</p>' : '') +
+      '</button></div>' +
       kutu(
         i,
         'g',
         x.g,
         x.tip === 'hava'
-          ? 'Eklenecek cümle'
+          ? 'Altına eklenecek cümle'
           : x.tip === 'ozet'
             ? 'Madde 1' + (x.ayri ? ' (gidiş)' : '')
             : 'İçerik' + (x.ayri ? ' (gidiş)' : ''),
@@ -252,34 +249,51 @@ function sbCiz() {
           (x.ayri ? ' checked' : '') +
           '><i></i>Dönüşte farklı yazılsın</label>'
         : '') +
-      '</div></div>'
+      '</div></details>'
     );
   };
+  const alan = (id, k, ad, v, ph, ek) =>
+    '<div class="alan"><label class="alan-ad" for="' +
+    id +
+    '">' +
+    ad +
+    '</label><input class="girdi" id="' +
+    id +
+    '" data-k="' +
+    k +
+    '" value="' +
+    esc(v || '') +
+    '" placeholder="' +
+    ph +
+    '" autocomplete="off"' +
+    (ek || '') +
+    '></div>';
+  const ekle = (t, ad) => '<button type="button" class="dugme kucuk" data-ek="' + t + '">' + ik('arti') + ad + '</button>';
   htmlYaz(
     $('ayarF'),
-    '<div class="form"><div class="alan"><label class="alan-ad" for="sbAc">Açılış</label><input class="girdi" id="sbAc" data-k="ac" value="' +
-      esc(SBD.ac || '') +
-      '" placeholder="Komutanım," autocomplete="off" enterkeyhint="next"></div><div class="izgara-2"><div class="alan"><label class="alan-ad" for="sbTG">Olay tarihi (gidiş)</label><input class="girdi" id="sbTG" data-k="tG" value="' +
-      esc(SBD.tG || '') +
-      '" placeholder="Boşsa otomatik" autocomplete="off" autocapitalize="characters" enterkeyhint="next"></div><div class="alan"><label class="alan-ad" for="sbTD">Olay tarihi (dönüş)</label><input class="girdi" id="sbTD" data-k="tD" value="' +
-      esc(SBD.tD || '') +
-      '" placeholder="Boşsa otomatik" autocomplete="off" autocapitalize="characters" enterkeyhint="next"></div></div></div>' +
+    alan('sbAc', 'ac', 'Açılış', SBD.ac, 'Komutanım,', ' enterkeyhint="next"') +
+      '<div class="yigin dar">' +
       SBD.bl.map(blok).join('') +
-      '<div class="sira sarmali"><button type="button" class="dugme" data-ek="metin">' +
-      ik('arti') +
-      'Bölüm ekle</button>' +
-      (SBD.bl.some(x => x.tip === 'hava')
-        ? ''
-        : '<button type="button" class="dugme" data-ek="hava">' + ik('arti') + 'Hava durumu</button>') +
-      (SBD.bl.some(x => x.tip === 'ozet')
-        ? ''
-        : '<button type="button" class="dugme" data-ek="ozet">' + ik('arti') + 'Olay özeti</button>') +
-      '</div><div class="alan"><label class="alan-ad" for="sbKap">Kapanış</label><input class="girdi" id="sbKap" data-k="kapanis" value="' +
-      esc(SBD.kapanis || '') +
-      '" placeholder="Arz ederim." autocomplete="off" enterkeyhint="done"></div><div class="yigin dar"><button type="button" class="dugme sessiz tehlike" id="sbBos">' +
+      '<div class="sira sarmali ub-2">' +
+      ekle('metin', 'Bölüm ekle') +
+      (SBD.bl.some(x => x.tip === 'hava') ? '' : ekle('hava', 'Hava durumu')) +
+      (SBD.bl.some(x => x.tip === 'ozet') ? '' : ekle('ozet', 'Olay özeti')) +
+      '</div></div>' +
+      alan('sbKap', 'kapanis', 'Kapanış', SBD.kapanis, 'Arz ederim.', ' enterkeyhint="done"') +
+      '<div class="izgara-2">' +
+      alan('sbTG', 'tG', 'Olay tarihi (gidiş)', SBD.tG, 'Boşsa otomatik', ' autocapitalize="characters" enterkeyhint="next"') +
+      alan('sbTD', 'tD', 'Olay tarihi (dönüş)', SBD.tD, 'Boşsa otomatik', ' autocapitalize="characters" enterkeyhint="next"') +
+      '</div><button type="button" class="dugme sessiz tehlike" id="sbBos">' +
       ik('sifirla') +
-      'Bilgileri boşalt</button><p class="dipnot ortali">Yeni intikal için personel, komutan, telefon ve plaka bilgilerini boşaltır; bölümler korunur.</p></div>'
+      'Kişi ve araç bilgilerini boşalt</button>'
   );
+}
+// Kapalı bölümün ikinci satırı: yazılanın başı ya da nasıl dolduğu
+function sbOzet(x, std) {
+  const t = String(x.g || '')
+    .trim()
+    .split('\n')[0];
+  return t || (std || x.tip !== 'metin' ? 'Kendiliğinden yazılır' : 'Boş, notta çıkmaz');
 }
 // Düzenleyicideki bir kutuya yazıldı / seçim değişti
 function sbGirdi(e_) {
@@ -299,6 +313,7 @@ function sbGirdi(e_) {
     return;
   }
   x[k] = e_.value;
+  if (k === 'b') yaz(kt.querySelector('summary b'), x.b || 'Yeni bölüm');
   if (e_.tagName === 'TEXTAREA') boyutla(e_);
   if (N().oto === 2 && nbStdMi(x)) x.elle = !!(String(x.g || '').trim() || (x.ayri && String(x.d || '').trim()));
 }
@@ -325,6 +340,7 @@ async function sbBolum(b) {
 // Yeni bölüm ekler (yazı, hava durumu ya da olay özeti) ve başlığına odaklanır
 function sbEkle(t) {
   SBD.bl.push({ id: 'b' + Date.now().toString(36), tip: t, b: t === 'hava' ? 'Hava Durumu' : t === 'ozet' ? 'OLAY ÖZETİ' : '', g: '' });
+  SB_ACIK.add(SBD.bl[SBD.bl.length - 1]);
   SBD_KIRLI = true;
   sbCiz();
   const L = $('ayarF').querySelectorAll('.not-sb-baslik');
@@ -357,6 +373,20 @@ function sbKaydet() {
   CFG.sb.bl = CFG.sb.bl.filter(x => (x.b || '').trim() || (x.g || '').trim() || x.tip !== 'metin');
   sbNYaz(CFG.sb);
 }
+// açılan bölüm yeniden çizilince de açık kalır; içindeki yazı kutuları görünür olunca boylanır
+$('ayarF').addEventListener(
+  'toggle',
+  e => {
+    const d = e.target,
+      x = SBD && d.matches('.not-sb') && SBD.bl[+d.dataset.i];
+    if (!x) return;
+    if (d.open) {
+      SB_ACIK.add(x);
+      d.querySelectorAll('textarea').forEach(boyutla);
+    } else SB_ACIK.delete(x);
+  },
+  true
+);
 $('ayarF').addEventListener('input', e => sbGirdi(e.target));
 $('ayarF').addEventListener('change', e => {
   if (e.target.type === 'checkbox') sbGirdi(e.target);

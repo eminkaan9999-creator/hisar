@@ -40,9 +40,11 @@ const KAYNAK = [
   }
 ];
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+/* blankTile=false (v256): yakın görüntüsü olmayan yerde firma, üstünde "Map data not yet available" yazan gri parça yerine 404 verir; harita
+   orada bir üst kademenin görüntüsünü gösterir */
 const ALTLIK = {
   uydu: [
-    ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false',
     ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
     ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
   ],
@@ -54,19 +56,19 @@ const ALTLIK = {
 /* v237: güvenli modda uydu görüntüsü kendi sunucumuz aracılığıyla (Supabase "uydu" işlevi parçayı Esri'den kendi adına getirir;
    Esri'ye telefonun adresi, kimliği ya da konumu gitmez, yalnız parça numarası gider) */
 if (GUV) ALTLIK.uydu = ['i', 't', 'p'].map(k => 'https://tigavkeugtybmdtgzfhi.supabase.co/functions/v1/uydu?k=' + k + '&z={z}&x={x}&y={y}');
-/* ===== Harita v3 (v220) =====
-   · Yol haritası ve gece haritası ÇİZİMLE oluşur (vektör: MapLibre GL + OpenFreeMap): her yakınlıkta net, yazılar ekran çözünürlüğünde,
-     karolar küçük olduğu için hızlı; anahtar ya da üyelik gerekmez. Leaflet haritasının altında durur ve her karede ona eşlenir;
-     güzergah, işaretler ve dokunma Leaflet'te kalır.
-   · WebGL yoksa, kütüphane inmezse ya da çevrimdışıyken karo eksikse kendiliğinden karo (görüntü) haritasına dönülür; bağlantı gelince geri alınır.
-   · Uydu: v248'den beri görüntü de çizim haritanın içinde; yollar ve yazılar kendi haritamızdan (Türkçe). Çizim harita yoksa karo
-     görüntüsü: önizleme (iki kademe yukarının karoları) + yüksek çözünürlüklü ekranda keskin görüntü (v219). */
+/* ===== Harita =====
+   · Yol, gece ve uydu haritası ÇİZİMLE oluşur (MapLibre GL): yollar ve Türkçe yazılar uygulamanın kendi haritasından (harita-tr/; v256'dan
+     beri iki modda da), uydunun görüntüsü ALTLIK.uydu'dan. Leaflet haritasının altında durur ve her karede ona eşlenir; güzergah, işaretler ve
+     dokunma Leaflet'te kalır.
+   · Karo (görüntü) haritası yalnız telefon çizemiyorsa (WebGL yok) ya da çizim kitaplığı inmemişse kullanılır. Çizilmiş harita çekim
+     zayıfladı diye bırakılmaz: eksik parça yeniden istenir, yerinde bir üst kademe, uyduda alttaki harita görünür (030, 022 vkUyduStil).
+   · Normal modda Türkiye'nin dışına bakılırken çizim OpenFreeMap'ten gelir (030 vkDisBak). */
 const RETINA = (window.devicePixelRatio || 1) >= 1.5;
 /* kaynak yazısı tek satıra sığsın diye kısa (dar ekranda haritanın üst satırını aşmaz) */
-/* güvenli modda harita kendi sitemizden gelir (OpenStreetMap verisi, OpenMapTiles şeması): kaynak yazısında OpenFreeMap anılmaz */
-const VK_ATF = GUV
-  ? '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıcıları · OpenMapTiles'
-  : '<a href="https://openfreemap.org" target="_blank" rel="noopener">© OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>';
+/* harita kendi sitemizden gelir (OpenStreetMap verisi, OpenMapTiles şeması); dış kaynağın adı yalnız o gösterilirken yazılır (030 vkDis) */
+const VK_ATF =
+    '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıcıları · OpenMapTiles',
+  VK_ATF_DIS = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>';
 /* CARTO: çizim harita açılamadığında (ve internet varken) gösterilen NET karo haritası (yüksek çözünürlüklü). İstemci anahtarıdır: karo adresinde açık gider.
    CARTO karoları servis çalışanı önbelleğine alınmaz ve çevrimdışı indirilmez; çevrimdışı yedek Esri karolarıdır. */
 const CARTO_ANAHTAR = 'cb1_5ro2_1_7e7aaa336f0ef6285a3c42c0';
@@ -86,9 +88,9 @@ const STIL = {
   haritaO: { K: [KAYNAK[1].u], koyu: false, zemin: '#f2efe9', atf: '© OpenStreetMap', maxN: 19 },
   geceE: { K: ALTLIK.gece, koyu: true, zemin: '#1c1f22', atf: '© Esri', maxN: 16 },
   /* uydu (v248): görüntü + kendi yollarımız ve Türkçe yazılarımız (022 vkUyduStil) */
-  uydu: { vk: 'uydu', K: ALTLIK.uydu, koyu: true, zemin: '#18211c', atf: '© Esri · ' + VK_ATF, yedek: 'uyduK' },
+  uydu: { vk: 'uydu', K: ALTLIK.uydu, koyu: true, zemin: '#4a4539', atf: '© Esri · ' + VK_ATF, yedek: 'uyduK' },
   /* çizim harita kullanılamayan telefonda uydu karoları: uzaktan Türkçe yazılar (022 yadKatman), yakından hazır yazı katmanı */
-  uyduK: { K: ALTLIK.uydu, koyu: true, zemin: '#18211c', atf: '© Esri', maxN: 18, keskin: true, yazi: true },
+  uyduK: { K: ALTLIK.uydu, koyu: true, zemin: '#4a4539', atf: '© Esri', maxN: 18, keskin: true, yazi: true },
   /* vektör stiller: K = çevrimdışı indirmede ve yedekte kullanılan karo kaynağı */
   harita: { vk: 'gunduz', K: [KAYNAK[0].u], koyu: false, zemin: '#f3f1ec', atf: VK_ATF, yedek: 'haritaE', net: 'haritaC' },
   gece: { vk: 'gece', K: ALTLIK.gece, koyu: true, zemin: '#1d232b', atf: VK_ATF, yedek: 'geceE', net: 'geceC' }

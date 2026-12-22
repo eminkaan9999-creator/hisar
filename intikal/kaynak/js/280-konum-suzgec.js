@@ -6,14 +6,39 @@ const GM = { w: null, m: null, ll: null, t: 0, sp: 0, yon: null, elle: 0, gez: f
 function haritaGez() {
   GM.elle = Date.now();
   gmGez(true);
+  // izlerken de: harita araçtan ayrılır, "Araca dön" çıkar (yoksa izleTakip onu hemen araca geri götürürdü)
+  if (follow && haritaKonvoyda()) {
+    follow = false;
+    takipYaz();
+  }
 }
 function gmGez(v) {
   GM.gez = v;
   konumDugmeYaz();
 }
-// Konum düğmesi, harita konumu (ya da aracı) izlerken mavidir
+/* Uzaktan izlerken harita konvoyundur (v256): konvoyun yeri bir kez okunduysa telefonun kendi konumu haritayı oynatmaz. Önceden izleme
+   açılıp harita konvoya giderken gelen ilk GPS konumu onu geri çekiyordu: komutan, konvoy yeniden yayın yapana dek (izlenen telefon
+   kilitliyse hiç) konvoyu değil, kendi çevresini görüyordu. Biten intikalde güzergah haritadan kalkar (370), harita yine kendi yerimizdir. */
+function haritaKonvoyda() {
+  return !!CS.izle && watchId == null && !!CS.yayinT && !YT.nav && (prog > 0 || !!lastFix) && !document.body.classList.contains('arsiv');
+}
+// İzlerken takip açıksa araç hep görünür: harita başka bir işle oradan ayrıldıysa geri getirilir (040, 0,4 sn'de bir bakar)
+function izleTakip() {
+  if (!follow || !haritaKonvoyda() || Date.now() < (GM.izT || 0) || Date.now() - elle < 8000 || NV.dokun > 0) return;
+  const B = document.body.classList;
+  if (map._animatingZoom || TK.on || haritaOrtulu() || document.hidden || B.contains('ytAcik') || B.contains('haritaSec')) return;
+  const y = aracGor();
+  if (!y || navGorunur(y)) return;
+  GM.izT = Date.now() + 1500;
+  navOrtala(y);
+}
+// Konum düğmesi, harita konumu izlerken mavidir. Yolda, harita aracı izlerken görünmez; harita kaydırılınca dolu mavi çıkar (31)
 function konumDugmeYaz() {
-  sinifYaz($('fOrtala'), 'bagli', watchId != null || CS.izle ? follow : !GM.gez && !!GM.ll);
+  const b = $('fOrtala'),
+    yolda = watchId != null || haritaKonvoyda(),
+    ad = yolda ? 'Araca dön' : 'Konumuma git';
+  sinifYaz(b, 'bagli', yolda ? follow : !GM.gez && !!GM.ll);
+  if (b.getAttribute('aria-label') !== ad) b.setAttribute('aria-label', ad);
 }
 try {
   map.on('dragstart', haritaGez);
@@ -227,7 +252,7 @@ function gpsFix(p) {
   const yonlu = GM.yon != null && sp > 1.5;
   if (GM.gez && sp > 2.8 && Date.now() - GM.elle > 25000 && !pencereUst() && !TK.on) gmGez(false);
   /* başka yere bakılırken, pencere ya da yol tarifi açıkken harita kendiliğinden ortalanmaz */
-  const serbest = !GM.gez && !pencereUst() && !document.body.classList.contains('ytAcik');
+  const serbest = !GM.gez && !haritaKonvoyda() && !pencereUst() && !document.body.classList.contains('ytAcik');
   if (!GM.m) {
     gpsIsaret(yer, false);
     gpsGorunum(yonlu, yon_);
@@ -262,7 +287,7 @@ function gpsFix(p) {
 // Haritanın görünen kısmı değişince (telefon çevrildi, panel büyüdü: 370) mavi nokta örtülü kaldıysa sonraki konum beklenmeden ortalanır
 function gpsGorunurTut() {
   const B = document.body.classList;
-  if (!GM.m || GM.eski || GM.gez || !GM.ll || !B.contains('gpsMod') || B.contains('ytAcik') || pencereUst()) return;
+  if (!GM.m || GM.eski || GM.gez || !GM.ll || haritaKonvoyda() || !B.contains('gpsMod') || B.contains('ytAcik') || pencereUst()) return;
   if (!navGorunur(GM.ll)) navOrtala(GM.ll);
 }
 /* Bulunulan yerin yazısı, dakikada bir: "yol · yerleşim" (asistan ve sonraki açılış kullanır; şerit yalnız konum kapalıyken görünür).
@@ -415,7 +440,7 @@ document.addEventListener('visibilitychange', gpsKontrol);
 setTimeout(gpsKontrol, 1500);
 // Yüzen "ortala" düğmesi: intikal yokken kendi konumuna götürür (izin yoksa ister); intikalde "Araca dön" ile aynı işi yapar
 $('fOrtala').onclick = () => {
-  if (watchId == null && !CS.izle) {
+  if (watchId == null && !haritaKonvoyda()) {
     gmGez(false);
     if (YT.nav) {
       follow = true; // yol tarifinde yönlendirme: harita yeniden aracı izler (510)

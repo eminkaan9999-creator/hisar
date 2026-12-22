@@ -129,7 +129,7 @@ async function kurucuBasvuruKontrol() {
   hesapMenuGuncelle();
   if (pencereAcikMi('ovIzl')) izlSekmeRozet();
   if (n > (CS.sonBasvuru || 0)) {
-    toast(n + ' hesap başvurusu onay bekliyor (Tümü → Hesaplar)');
+    toast(n + ' hesap başvurusu onay bekliyor');
     try {
       soyle(n + ' hesap başvurusu onay bekliyor');
     } catch (_) {}
@@ -332,19 +332,14 @@ async function hesapListesi() {
   const liste = K => '<div class="liste' + (K.length > 30 ? ' uzun' : '') + '">' + K.map(hsSatir).join('') + '</div>';
   htmlYaz(
     el,
-    '<p class="dipnot">Onay bekleyen başvurular (' +
-      B.length +
-      ')</p>' +
-      (B.length
-        ? B.map(hsBasvuruKart).join('')
-        : '<div class="liste"><div class="satir sikisik"><span class="satir-govde"><span class="satir-alt">Onay bekleyen başvuru yok.</span></span></div></div>') +
-      '<p class="dipnot ub-3">Onaylı personel (' +
+    B.map(hsBasvuruKart).join('') +
+      '<div class="bolum-bas"><h3>Onaylı personel (' +
       O.length +
-      ')</p>' +
+      ')</h3></div>' +
       liste(O) +
-      (R.length ? '<p class="dipnot ub-3">Reddedilenler (' + R.length + ')</p>' + liste(R) : '')
+      (R.length ? '<div class="bolum-bas"><h3>Reddedilenler (' + R.length + ')</h3></div>' + liste(R) : '')
   );
-  yaz($('hsListeBas'), 'Hesaplar' + (HS_BEKLEYEN ? ' · ' + HS_BEKLEYEN + ' onay bekliyor' : ''));
+  yaz($('hsListeBas'), B.length ? B.length + ' onay bekliyor' : 'Hesaplar');
   if (pencereAcikMi('ovHsKarar')) hsKararAc($('ovHsKarar').dataset.c, true);
   return L;
 }

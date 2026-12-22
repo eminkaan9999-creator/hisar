@@ -474,35 +474,59 @@ function gpsMgrsYaz(ll) {
   gizle(el, !MG.izgara || !ll);
   if (MG.izgara && ll) yaz(el, mgrsDen(ll[0], ll[1]));
 }
-// Harita türü penceresine "Araçlar" bölümü: Askerî ızgara (aç/kapa) ve Mesafe/yön ölç
+// Harita türü penceresinin alt satırları (v256; "Tümü"nde yer kaplamazlar): yer simgeleri (470), askerî ızgara, ölçüm, çevrimdışı harita (460).
+// Bu kişiye ya da kipe kapalı özellik satır olarak da çıkmaz
 function aracEkle(ov) {
   const g = ov.querySelector('.p-govde');
   if (!g || g.querySelector('#hrtArac')) return;
-  const d = document.createElement('div');
+  const satir = (id, simge, ad, son) =>
+      '<button type="button" class="satir" id="' +
+      id +
+      '"><span class="satir-ik">' +
+      ik(simge) +
+      '</span><span class="satir-govde"><span class="satir-ad">' +
+      ad +
+      '</span></span>' +
+      son +
+      '</button>',
+    ok = ik('ileri', 'satir-ok'),
+    inen = $('bIndir').querySelector('[data-durum]'),
+    d = document.createElement('div');
   d.id = 'hrtArac';
   d.innerHTML =
-    '<h3 class="bolum-bas">Araçlar</h3><div class="liste">' +
-    '<button type="button" class="satir" id="kIzgara" role="switch"><span class="satir-ik">' +
+    '<div class="liste">' +
+    (yerKapiAcik('bPoi') ? satir('kYer', 'yerler', 'Haritadaki yer simgeleri', ok) : '') +
+    '<label class="satir"><span class="satir-ik">' +
     ik('izgara') +
-    '</span><span class="satir-govde"><span class="satir-ad">Askerî ızgara (MGRS)</span><span class="satir-alt">100 km · 10 km · 1 km çizgileri; konumun MGRS koordinatı</span></span><span class="etiket" id="kIzgaraD"></span></button>' +
-    '<button type="button" class="satir" id="kOlc"><span class="satir-ik">' +
-    ik('cetvel') +
-    '</span><span class="satir-govde"><span class="satir-ad">Mesafe, yön ve alan ölç</span><span class="satir-alt">Haritaya dokunarak; yön derece ve milyem</span></span></button></div>' +
-    '<p class="dipnot">Haritada bir yere basılı tutunca o noktanın MGRS, UTM ve enlem, boylamı ile size uzaklığı ve yönü çıkar.</p>';
+    '</span><span class="satir-govde"><span class="satir-ad">Askerî ızgara (MGRS)</span></span><span class="anahtar"><input type="checkbox" role="switch" id="kIzgara"><i></i></span></label>' +
+    satir('kOlc', 'cetvel', 'Mesafe, yön ve alan ölç', ok) +
+    (yerKapiAcik('bIndir')
+      ? satir(
+          'kIndir',
+          'bulut-indir',
+          'Çevrimdışı harita',
+          (inen && inen.textContent ? '<span class="etiket">' + esc(inen.textContent) + '</span>' : '') + ok
+        )
+      : '') +
+    '</div><p class="dipnot">Haritaya basılı tutunca o yerin MGRS koordinatı çıkar.</p>';
   g.appendChild(d);
-  d.querySelector('#kIzgara').onclick = () => izgaraAcKapa();
-  d.querySelector('#kOlc').onclick = () => {
-    pencereKapat(ov);
-    olcBasla();
+  d.querySelector('#kIzgara').onchange = () => izgaraAcKapa();
+  const ac = (id, is) => {
+    const b = d.querySelector(id);
+    if (b)
+      b.onclick = () => {
+        pencereKapat(ov);
+        is();
+      };
   };
+  ac('#kOlc', olcBasla);
+  ac('#kYer', () => $('bPoi').click());
+  ac('#kIndir', () => $('bIndir').click());
   aracYaz();
 }
 function aracYaz() {
   const b = $('kIzgara');
-  if (!b) return;
-  b.setAttribute('aria-checked', MG.izgara ? 'true' : 'false');
-  yaz($('kIzgaraD'), MG.izgara ? 'Açık' : 'Kapalı');
-  $('kIzgaraD').className = 'etiket' + (MG.izgara ? ' bilgi' : '');
+  if (b) b.checked = !!MG.izgara;
 }
 /* ölçüm şeridine yön ve alan (500 olcCiz'den sonra) */
 function olcEk() {

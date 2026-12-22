@@ -65,7 +65,7 @@ function plListe() {
         '</small></h3></div><div class="izgara-2">' +
         '<button type="button" class="dugme kucuk" data-is="plAkGor">' +
         ik('harita') +
-        'Haritada göster</button><button type="button" class="dugme kucuk" data-is="plAkDz">' +
+        'Haritada gör</button><button type="button" class="dugme kucuk" data-is="plAkDz">' +
         ik('kalem') +
         'Düzenle</button><button type="button" class="dugme kucuk" data-is="plAkTers">' +
         ik('degistir') +
@@ -108,9 +108,7 @@ function plListe() {
     h.push('<div class="bos-durum"><span class="donen" aria-hidden="true"></span>Planlar yükleniyor…</div>');
   else if (PL.durum !== 'hata')
     h.push(
-      '<div class="bos-durum">' +
-        ik('klasor') +
-        '<b>Henüz kayıtlı plan yok</b>Bugünkü güzergahı “Plana kaydet” ile saklayabilir, sonra dönüş planı yapabilirsiniz. Biten intikalin rotası da buraya kendiliğinden kaydedilir.</div>'
+      '<div class="bos-durum">' + ik('klasor') + '<b>Henüz kayıtlı plan yok</b>Biten intikaller buraya kendiliğinden kaydedilir.</div>'
     );
   htmlYaz($('plIc'), h.join(''));
 }

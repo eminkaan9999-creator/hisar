@@ -1081,17 +1081,20 @@ async function hava(o) {
   adim('hava kutusu: servis yokken hata + dokunarak yeniden deneme; veri; gün ışığı; metin hâli v220 biçiminde');
 
   // veri değişmedikçe DOM'a dokunulmaz (dakikalık zamanlayıcının yaptığı yeniden yazım)
-  const dokunus = await p.evaluate(() => {
-    let n = 0;
-    const g = new MutationObserver(m => (n += m.length));
-    for (const id of ['hava', 'gunIsik', 'durSerit'])
-      g.observe(document.getElementById(id), { childList: true, subtree: true, characterData: true, attributes: true });
-    havaYaz();
-    hzcCiz();
-    gunIsikGuncel();
-    havaYaz();
-    return new Promise(r => setTimeout(() => (g.disconnect(), r(n)), 50));
-  });
+  const yenidenYaz = () =>
+    p.evaluate(() => {
+      let n = 0;
+      const g = new MutationObserver(m => (n += m.length));
+      for (const id of ['hava', 'gunIsik', 'durSerit'])
+        g.observe(document.getElementById(id), { childList: true, subtree: true, characterData: true, attributes: true });
+      havaYaz();
+      hzcCiz();
+      gunIsikGuncel();
+      havaYaz();
+      return new Promise(r => setTimeout(() => (g.disconnect(), r(n)), 50));
+    });
+  // gün ışığı satırında kalan süre yazar ("13 sa 12 dk"): ölçüm tam dakika dönümüne denk geldiyse bir kez yinelenir
+  const dokunus = (await yenidenYaz()) && (await yenidenYaz());
   dogrula(dokunus === 0, 'aynı veriyle yeniden yazımda DOM değişmemeli (' + dokunus + ' değişiklik)');
   adim("aynı veriyle yeniden yazım DOM'a dokunmadı");
 
@@ -1215,6 +1218,7 @@ async function hava(o) {
   adim('güzergahta hava: liste, "Yolda" satırı, kar riski, hata ve yeniden deneme');
   await p.click('#ovHvz [data-kapat]');
   await takipDurdur(H);
+  dogrula(await p.locator('#hvYol').isHidden(), 'intikal durunca "Yolda" havası da kalkmalı');
   await o.kapat(H);
 }
 

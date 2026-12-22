@@ -22,33 +22,21 @@
         <div id="dzTaslakT"><b>Kaydedilmemiş değişiklikler geri getirildi.</b> Kaydedin ya da bırakın.</div>
         <button type="button" class="dugme sessiz kucuk" id="dzTaslakAt">Bırak</button>
       </div>
-      <div class="liste">
-        <button type="button" class="satir" id="dzBasB">
-          <span class="satir-ik vurgu"><svg class="ik" aria-hidden="true"><use href="#i-konumum"/></svg></span>
-          <span class="satir-govde"><span class="satir-ad">YÇN bulunduğum yer olsun</span><span class="satir-alt">Çıkış noktası şu an olduğunuz yere taşınır ve kaydedilir</span></span>
-        </button>
-        <button type="button" class="satir" id="dzBuradaB">
-          <span class="satir-ik"><svg class="ik" aria-hidden="true"><use href="#i-arti"/></svg></span>
-          <span class="satir-govde"><span class="satir-ad">Bulunduğum yeri ara nokta olarak ekle</span><span class="satir-alt">Konumunuz güzergaha en uygun sıraya eklenir ve kaydedilir</span></span>
-        </button>
-        <button type="button" class="satir" id="dzHaritaB">
-          <span class="satir-ik"><svg class="ik" aria-hidden="true"><use href="#i-hedef"/></svg></span>
-          <span class="satir-govde"><span class="satir-ad">Haritadan seç</span><span class="satir-alt">Haritaya dokunarak durak ekleyin; bitince listeye dönülür</span></span>
-        </button>
-        <button type="button" class="satir" id="dzSurB" aria-pressed="false">
-          <span class="satir-ik"><svg class="ik" aria-hidden="true"><use href="#i-konum"/></svg></span>
-          <span class="satir-govde"><span class="satir-ad">Durakları haritada sürükle</span><span class="satir-alt">Haritadaki durağı parmağınızla taşıyın; bırakınca kaydedilir</span></span>
-          <span class="etiket" data-durum>Kapalı</span>
-        </button>
+      <div class="gzr-eylem" role="group" aria-label="Durak işlemleri">
+        <button type="button" class="dugme kucuk" id="dzBasB"><svg class="ik" aria-hidden="true"><use href="#i-konumum"/></svg><span>Çıkış burası olsun</span></button>
+        <button type="button" class="dugme kucuk" id="dzBuradaB"><svg class="ik" aria-hidden="true"><use href="#i-arti"/></svg><span>Burayı durak ekle</span></button>
+        <button type="button" class="dugme kucuk" id="dzHaritaB"><svg class="ik" aria-hidden="true"><use href="#i-hedef"/></svg><span>Haritadan seç</span></button>
+        <button type="button" class="dugme kucuk" id="dzSurB" aria-pressed="false"><svg class="ik" aria-hidden="true"><use href="#i-konum"/></svg><span>Haritada sürükle</span></button>
       </div>
       <div class="bolum-bas"><h3>Duraklar</h3><span class="dipnot" id="dzSay"></span></div>
       <div id="dzListe"></div>
-      <p class="dipnot">Haritada bir yere basılı tutarak da durak ekleyebilirsiniz. Yeni durak en uygun sıraya yerleşir; sırasını tutamaktan sürükleyerek değiştirin.</p>
-      <label class="alan">
-        <span class="alan-ad">Rota dışı uyarısı</span>
-        <select class="girdi" id="sapSec"><option value="0">Kapalı</option><option value="500">500 m sapınca</option><option value="1000">1 km sapınca</option><option value="2000">2 km sapınca</option><option value="5000">5 km sapınca</option></select>
-        <span class="alan-not">Araç güzergahtan bu kadar uzaklaşıp 2,5 dakika öyle kalırsa bütün hesaplara bildirim gider; dönünce “geri döndü” gider. Molada ve araç dururken uyarı verilmez. Çevre yolu kullanılacaksa onu durak olarak ekleyin.</span>
-      </label>
+      <p class="dipnot ub-2">Sırayı değiştirmek için noktalı tutamağı sürükleyin.</p>
+      <div class="liste ub-4">
+        <label class="satir">
+          <span class="satir-govde"><span class="satir-ad">Rota dışı uyarısı</span><span class="satir-alt">Sapan araç herkese bildirilir</span></span>
+          <select class="girdi dar" id="sapSec"><option value="0">Kapalı</option><option value="500">500 m</option><option value="1000">1 km</option><option value="2000">2 km</option><option value="5000">5 km</option></select>
+        </label>
+      </div>
     </div>
     <footer class="p-alt">
       <button type="button" class="dugme ana" id="dzKaydet">Kaydet ve yeniden çiz</button>

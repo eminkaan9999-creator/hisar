@@ -1,4 +1,4 @@
-// ===== Ses seçimi penceresi: okuyan ses (erkek, kadın, telefonun sesi), konuşma hızı, sesli uyarılar =====
+// ===== Ses penceresi (menüde tek satır, v256): okuyan ses (erkek, kadın, telefonun sesi), konuşma hızı, sesli uyarılar =====
 // Karta dokunmak sesi seçer ve bir örnek okur; ▶ yalnız dinletir, seçimi değiştirmez.
 const SSEC = { kur: false, dinle: '', no: 0, z: 0 };
 const SES_ORNEK = '300 metre sonra sağa dönün.';
@@ -91,9 +91,9 @@ function sesSecCiz() {
   sesDurumYaz();
   sesSecDurum();
 }
-// Menüdeki Ses seçimi satırında okuyan ses yazar
+// Menüdeki Ses satırında okuyan ses, sesli uyarılar kapalıysa "Kapalı" yazar
 function sesSecDurum() {
-  menuDurum('bSesSec', { erkek: 'Erkek', kadin: 'Kadın', telefon: 'Telefon' }[sesOlur() ? sesTuru() : 'telefon']);
+  menuDurum('bSesSec', SES.acik ? { erkek: 'Erkek', kadin: 'Kadın', telefon: 'Telefon' }[sesOlur() ? sesTuru() : 'telefon'] : 'Kapalı');
 }
 // İndirme sürerken yüzdeyi yeniler (pencere açıksa, en çok 4 kez/sn)
 function sesSecYenile() {
@@ -161,6 +161,7 @@ async function sesDinle(tur, yeniden) {
 }
 $('bSesSec').addEventListener('click', sesSecAc);
 sesSecDurum();
+SES.satir = sesSecDurum; // aç/kapa değişince de yazılır (160 sesDurumYaz)
 // Menü: intikal güzergahı için sesli yön tarifi; ses kapalıysa önce açar (yoksa tarif sessiz kalır)
 $('bYonT').addEventListener('click', () => {
   if (!SES.acik && R.length) {

@@ -1,6 +1,7 @@
 {
  "kaldirilan": {
-  "araYt": "v247: Ara penceresindeki \"Yol tarifi al\" düğmesi kalktı; yol tarifi yer kartındaki \"Yol tarifi\" düğmesinde ve \"Tümü\"ndedir"
+  "araYt": "v247: Ara penceresindeki \"Yol tarifi al\" düğmesi kalktı; yol tarifi yer kartındaki \"Yol tarifi\" düğmesinde ve \"Tümü\"ndedir",
+  "pfOzet": "v256: \"Haritadaki yer simgeleri\" penceresi sadeleşti; seçili tür sayısı listenin başında (23 / 23 tür), uzun açıklama kalktı"
  },
  "degisen": {
   "araKapat": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",

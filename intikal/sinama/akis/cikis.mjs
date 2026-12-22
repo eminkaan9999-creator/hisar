@@ -584,7 +584,7 @@ await bolum(
       'eski konum çıkış sayıldı: ' + (await p.textContent('#hzNrAlt'))
     );
     await A.konumAyarla(BEN[0], BEN[1], { dogruluk: 12 });
-    await p.waitForFunction(ko => document.getElementById('hzNrAlt').textContent.includes(ko), BEN[0].toFixed(5), { timeout: 15000 });
+    await p.waitForFunction(ko => document.getElementById('hzNrAlt').title.includes(ko), BEN[0].toFixed(5), { timeout: 15000 });
     await A.context.close();
   },
   'saatler önceki konum hızlı konvoyda çıkış sayılmaz'

@@ -540,6 +540,17 @@ try {
     dogrula((await A.depoOku('it_kucuk')) === 0, 'olağan boy kaydedilmedi');
     // panel yeni boyuna kayarak oturur (≤260 ms): tutamağın yeri kayma bitince ölçülür
     await p.waitForFunction(() => !document.getElementById('panel').classList.contains('panel-gec'));
+    // açık panelde son kutu bütünüyle görünür: alt kenarı alttaki düğmelerin altında kalmaz (v256)
+    const son = await p.evaluate(() => {
+      const ic = document.querySelector('.panel-icerik'),
+        L = [...ic.children].filter(e => e.getClientRects().length && e.offsetHeight);
+      return {
+        sigar: ic.scrollHeight <= ic.clientHeight + 1,
+        alt: L.length ? Math.round(L[L.length - 1].getBoundingClientRect().bottom) : 0,
+        nav: Math.round(document.getElementById('altNav').getBoundingClientRect().top)
+      };
+    });
+    dogrula(son.alt && (!son.sigar || son.alt <= son.nav - 4), 'paneldeki son kutu düğmelerin altında kalıyor: ' + JSON.stringify(son));
     let [x, y] = await orta(A, '#tutamak');
     await dokunSurukle(A, [x, y], [x, y - 170]);
     await govde('panel-buyuk');
@@ -573,6 +584,84 @@ try {
       })
     );
     dogrula(id, 'taşınabilir gösterge görünmüyor');
+    // aynı bilgi ekranda bir kez yazılır (v256): sıradaki nokta üstteki bantta, kalan yol ve varış alttaki süre satırında, hız göstergede
+    const tekrar = () =>
+      p.evaluate(() => {
+        const gor = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length).length;
+        return {
+          bant: gor('#yolBant'),
+          sure: gor('#navEta'),
+          satir: gor('#alt') && /^Sıradaki/.test(document.getElementById('alt').textContent) ? 1 : 0,
+          hiz: gor('#navHiz') + gor('.panel-gost .gosterge')
+        };
+      });
+    const bir = t => t.bant === 1 && t.sure === 1 && !t.satir && t.hiz === 1;
+    // haritadaki düğmeler birbirine, üstteki banda ve panele binmez (v256)
+    const binen = () =>
+      p.evaluate(() => {
+        const K = ['#ustKap', '#panel', '#fAsist', '#navHiz', '#fPusula', '#fAra', '#fKatman', '#fBildir', '#fOrtala', '#bOrtala']
+          .map(s => [s, document.querySelector(s)])
+          .filter(([, e]) => e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
+          .map(([s, e]) => [s, e.getBoundingClientRect()]);
+        const L = [];
+        K.forEach(([a, r], i) =>
+          K.slice(i + 1).forEach(([b, q]) => {
+            if (r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1) L.push(a + ' ↔ ' + b);
+          })
+        );
+        return L;
+      });
+    // düğmeler yeni yerlerine kayarak oturur: ölçmeden ve sürüklemeden önce durulmaları beklenir
+    const durulsun = () =>
+      p.waitForFunction(
+        () => {
+          const y = ['fAsist', 'navHiz', 'navFab', 'panel'].map(i => {
+              const r = document.getElementById(i).getBoundingClientRect();
+              return r.left + ',' + r.top;
+            }),
+            ayni = window._yer === y.join();
+          window._yer = y.join();
+          return ayni;
+        },
+        null,
+        { polling: 200 }
+      );
+    const ustUste = async ne => {
+      await durulsun();
+      const L = await binen();
+      dogrula(!L.length, ne + ' düğmeler üst üste: ' + L.join(', '));
+    };
+    const surukle = async () => {
+      const y = await p.evaluate(() => {
+        const u = document.getElementById('ustKap').getBoundingClientRect().bottom,
+          a = document.getElementById('panel').getBoundingClientRect().top;
+        return u + (a - u) * 0.3;
+      });
+      await dokunSurukle(A, [240, y], [200, y + 30]);
+      await p.waitForFunction(() => getComputedStyle(document.getElementById('fOrtala')).visibility === 'visible');
+    };
+    let t = await tekrar();
+    dogrula(bir(t), 'küçük panelde bilgi iki kez yazılıyor: ' + JSON.stringify(t));
+    dogrula(!(await p.isVisible('#fOrtala')), 'harita aracı izlerken konum düğmesi görünmemeli');
+    await ustUste('küçük panelde');
+    await p.locator('#tutamak').tap();
+    await p.waitForFunction(
+      () => !document.body.classList.contains('panel-kucuk') && !document.getElementById('panel').classList.contains('panel-gec')
+    );
+    await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    t = await tekrar();
+    dogrula(bir(t), 'açık panelde bilgi iki kez yazılıyor: ' + JSON.stringify(t));
+    await ustUste('açık panelde');
+    await surukle();
+    await ustUste('harita kaydırılınca');
+    await p.locator('#fOrtala').tap();
+    await p.waitForFunction(() => getComputedStyle(document.getElementById('fOrtala')).visibility === 'hidden');
+    await p.waitForTimeout(450);
+    await p.locator('#tutamak').tap();
+    await p.waitForFunction(
+      () => document.body.classList.contains('panel-kucuk') && !document.getElementById('panel').classList.contains('panel-gec')
+    );
+    await durulsun();
     const [x, y] = await orta(A, '#' + id),
       m = await p.locator('#mapw').boundingBox();
     await dokunSurukle(A, [x, y], [m.x + m.width / 2, m.y + m.height / 2], { basili: 520, sure: 300 });

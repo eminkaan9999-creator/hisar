@@ -428,12 +428,44 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   text-overflow: ellipsis;
 }
 
-/* ── Katman seçici penceresi ── */
-.hrt-katman .satir:not(.secili) > .hrt-secim {
-  visibility: hidden;
+/* ── Katman seçici penceresi: yan yana dört küçük harita resmi ── */
+.hrt-turler {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--b2);
+  margin-bottom: var(--b4);
 }
-.hrt-katman .satir > .hrt-secim {
-  flex: none;
+.hrt-turler > .hrt-tur {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-align: center;
+}
+.hrt-tur > .satir-ad {
+  font-size: var(--y13);
+  font-weight: 600;
+  color: var(--yazi-2);
+}
+.hrt-resim {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 72 / 52;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px var(--cizgi-2);
+}
+.hrt-tur.secili > .hrt-resim {
+  box-shadow:
+    0 0 0 2px var(--yuzey-1),
+    0 0 0 5px var(--vurgu);
+}
+.hrt-tur.secili > .satir-ad {
   color: var(--vurgu-acik);
 }
 

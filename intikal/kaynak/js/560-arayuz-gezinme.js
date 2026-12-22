@@ -6,7 +6,8 @@
    Yapraktaki her satır (100-menu.html) gerçek düğmedir (#bX) ve işini sahibi alan bağlar. Bu dosyada: satır adları (MENU_AD), özellik
    araması, satır görünürlüğü, yaprağın açılıp kapanması, hesap satırı, "Yola çık" ve "Konvoyu izle" işleri, alt düğmeler (#altNav),
    arama çubuğu. Satırın durum etiketi menuDurum('bX', …), sayı rozeti rozetYaz('bX', n) ile yazılır (005). Satırı gizlemek için
-   sahibi hidden kullanır. */
+   sahibi hidden kullanır. Ana ekranda ya da başka bir pencerede zaten duran özellik (yer arama, harita türü, konvoyu izleme, sesli komut,
+   gece görüşü…) menu-ek sınıfını taşır (v256): ızgarada yer kaplamaz, yalnız aramada çıkar. */
 
 // Menü satırlarının adları (tek kaynak: başka ekranlar satır adını buradan okur)
 const MENU_AD = {
@@ -36,7 +37,7 @@ const MENU_AD = {
   bSurukle: 'Durak sürükle',
   bSes: 'Sesli uyarılar',
   bYonT: 'Sesli yön tarifi',
-  bSesSec: 'Ses seçimi',
+  bSesSec: 'Ses',
   bProfil: 'Profilim',
   bIzl: 'Hesaplar',
   bCanli: 'Canlı konum',
@@ -190,6 +191,9 @@ const menuKurallar = () => {
     rota = !!(ROUTE && ROUTE.G && ROUTE.G.length > 1);
   } catch (_) {}
   sinifYaz($('bYonDegis'), 'menu-gizli', !rota);
+  sinifYaz($('bFit'), 'menu-gizli', !rota);
+  /* hesap satırı yalnız yapılacak iş varken (giriş yok, onay bekliyor, ad uygun değil) durur: hesap arama çubuğundaki harftedir */
+  sinifYaz($('ckHes'), 'menu-gizli', !!(h && h.c && h.onay !== 'bekliyor' && h.onay !== 'red' && h.kural !== false));
   menuDurum('bYonDegis', yon === 'D' ? 'Dönüş' : 'Gidiş');
 };
 // Satır bu telefonda var mı (yetki ve durum; aramadan bağımsız)
@@ -206,7 +210,7 @@ const menuDuzen = () => {
       menuEskiDurum(s);
       const u = menuUyar(s, kelime);
       sinifYaz(s, 'menu-elendi', !u);
-      return u && menuSatirVar(s);
+      return u && menuSatirVar(s) && (kelime.length || !s.classList.contains('menu-ek'));
     }).length;
     sinifYaz(g, 'menu-gizli', !n);
     bulunan += n;
@@ -336,6 +340,7 @@ function cekmeceAc() {
   $('ovMenu').scrollTop = 0; // okuma, kapalı hâlini de kurar: açılış kayarak gelir
   void C.offsetHeight;
   C.classList.add('acik');
+  toastUste();
   $('cekPerde').classList.add('acik');
   geriEkle('cekmece', cekmeceKapat);
   menuGozcu.observe($('ovMenu'), { attributes: true, attributeFilter: ['hidden'], subtree: true });
@@ -731,6 +736,8 @@ function anaYolYaz() {
     sinifYaz(b, 'birak', d === 'birak');
     b.dataset.durum = d;
     sinifYaz(document.body, 'takipte', d === 'durdur');
+    if (AR.L.length) aracOzetCiz(); // paneldeki araç sayısına bu telefon da girer: yola çıkınca ve durunca hemen değişir (480)
+    if (watchId == null && !CS.izle && $('hvYol')) gizle($('hvYol'), true); // "Yolda" havası da biter (790)
   } catch (_) {}
 }
 async function anaYolTikla() {

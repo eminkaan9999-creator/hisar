@@ -109,7 +109,8 @@ function navGorunur(ll) {
     return true;
   }
 }
-// Noktayı haritanın görünen kısmının ortasına getirir (z verilirse o yakınlıkta)
+// Noktayı haritanın görünen kısmının ortasına getirir (z verilirse o yakınlıkta). Uzaktaki yere kaydırmadan gidilir: kayarken yolun bütün
+// parçaları isteniyor, varılan yerin haritası geç çiziliyordu
 function navOrtala(ll, z) {
   try {
     const NP = navPad(),
@@ -117,7 +118,8 @@ function navOrtala(ll, z) {
       dy = sz.y / 2 - (NP.ust + (sz.y - NP.alt)) / 2;
     const zz = z == null ? map.getZoom() : z;
     const c = map.unproject(map.project(L.latLng(ll), zz).add([0, dy]), zz);
-    if (z == null) map.panTo(c, { animate: true, duration: 0.8 });
+    if (map.project(c, zz).distanceTo(map.project(map.getCenter(), zz)) > 3 * Math.max(sz.x, sz.y)) map.setView(c, zz, { animate: false });
+    else if (z == null) map.panTo(c, { animate: true, duration: 0.8 });
     else map.setView(c, zz, { animate: true });
   } catch (_) {
     try {
@@ -271,7 +273,7 @@ function render(fit) {
     follow &&
     (prog > 0 || lastFix) &&
     Date.now() - elle > 8000 &&
-    !document.body.classList.contains('gpsMod') &&
+    (haritaKonvoyda() || !document.body.classList.contains('gpsMod')) &&
     !navGorunur(pos)
   )
     navOrtala(pos);
@@ -292,6 +294,8 @@ function render(fit) {
   // #durum'a başka alanlar da doğrudan yazdığı için önbellekli yaz() yerine asıl metin karşılaştırılır
   if ($('durum').textContent !== d) $('durum').textContent = d;
   if ($('alt').textContent !== a) $('alt').textContent = a;
+  // yolda sıradaki nokta üstteki bantta, varış saati alttaki süre satırındadır: satır yalnız başka bir şey söylerken görünür (31)
+  sinifYaz($('alt'), 'bantta', a.startsWith('Sıradaki'));
   noktaDugme();
   bildirimDugme();
   gostergeYaz(n, bitti, total);
@@ -744,6 +748,11 @@ async function startStop(sec) {
   setTimeout(gpsDurum, 100);
   if (CS.es || CS.izle) izlemeDurdur();
   store.set('it_takip', 1);
+  // harita önceden kaydırılmış olsa da yola çıkınca aracı izler (v255'e dek "Araca dön"e basılana kadar bakılan yerde kalıyordu)
+  follow = true;
+  NV.dondur = false;
+  elle = 0;
+  takipYaz();
   ILK = true;
   Object.assign(SY, { t: 0, sonra: 0, hata: 0, yan: 0, uz: 0 });
   if (!acilis && !gecilen.size) syBicimSil(); // yeni intikal (dönüş de): çizgi noktaların arasındaki olağan yola döner (393)

@@ -63,17 +63,28 @@ const PERSONEL_SECENEK = [
   ['bAracKatil', 'Araca katıl', 'Araca katıl; izin yoksa başvuru kendiliğinden açılır'],
   ['bGorev', 'İzinli intikal', 'Göreve çıkış başvurusu']
 ];
-// Yapraktaki gruplar ve kurucunun gördüğü özellikler, sırasıyla (Bildirimler yalnız bildirim açık değilken görünür: sınama telefonunda
+// Yapraktaki dört grup ve kurucunun gördüğü özellikler, sırasıyla (Bildirimler yalnız bildirim açık değilken görünür: sınama telefonunda
 // izin yok)
 const GRUPLAR = [
-  ['yol', 'Yola çıkış', ['bHizli', 'bDuzenle', 'bYonDegis', 'bGorev', 'bYolBildir', 'bAsistan']],
-  ['konvoy', 'Konvoy', ['bKonvoyIzle', 'bHm', 'bHz', 'bAracDavet', 'bAracKatil']],
-  ['harita', 'Harita', ['bYerAra', 'bKatman', 'bYt', 'bOlc', 'bPoi', 'bFit', 'bFollow', 'bGG', 'bIndir']],
-  ['konum', 'Konumum', ['bCanli', 'bKonumBildir', 'bIzci']],
-  ['kisi', 'Kişiler', ['bIzl', 'bYon']],
-  ['form', 'Formlar ve kurallar', ['bForm', 'bKural']],
-  ['rapor', 'Raporlar', ['bRapor', 'bKart', 'bTk']],
-  ['ayar', 'Ayarlar', ['bSes', 'bYonT', 'bSesSec', 'bBildM', 'bSarj', 'bGorunum', 'bGuvMod', 'bAyar']]
+  ['yol', 'Yola çıkış', ['bHizli', 'bDuzenle', 'bYonDegis', 'bGorev', 'bAracKatil', 'bYt', 'bFit', 'bYolBildir']],
+  ['konvoy', 'Konvoy ve konum', ['bHm', 'bHz', 'bAracDavet', 'bCanli', 'bKonumBildir', 'bIzci']],
+  ['belge', 'Belgeler', ['bForm', 'bKural', 'bRapor', 'bTk']],
+  ['ayar', 'Hesap ve ayarlar', ['bIzl', 'bYon', 'bSesSec', 'bGorunum', 'bGuvMod', 'bSarj', 'bAyar', 'bBildM']]
+];
+// Haritada, alttaki düğmelerde ya da "Harita türü" ve "Ses" pencerelerinde zaten duranlar: yaprakta yalnız arayınca çıkar
+const YALNIZ_ARAMADA = [
+  'bYonT',
+  'bYerAra',
+  'bAsistan',
+  'bKonvoyIzle',
+  'bKatman',
+  'bPoi',
+  'bOlc',
+  'bFollow',
+  'bIndir',
+  'bKart',
+  'bSes',
+  'bGG'
 ];
 
 // ───────────── yardımcılar ─────────────
@@ -151,9 +162,10 @@ async function yolaCikAc(T) {
   await T.page.waitForSelector('#ovYolaCik.open');
   return secenekler(T);
 }
-/** Menüden (Konvoy → Konvoyu izle) Konvoy durumunu açar. */
+/** Alttaki "Konvoy" düğmesiyle Konvoy durumunu açar ("Tümü"nde arayınca da çıkar: `arama` bölümü). */
 async function konvoyuIzle(T) {
-  await menuSec(T, MENU.konvoyuIzle, { yol: 'cekmece' });
+  await anaEkran(T);
+  await T.page.click('#anaIzle');
   await T.page.waitForSelector('#ovKd.open');
 }
 // Uzaktan izleme kendiliğinden başladı: "Uzaktan izle" düğmesi açık, tercih yerel depoda
@@ -179,7 +191,7 @@ const telefon = (ad, sec = {}) =>
 const A = await telefon('A', { hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true }) });
 
 try {
-  // ───────────── "Tümü" yaprağı: tek yerde, gruplu; iç içe sayfa yok; kapanma yolları ─────────────
+  // ───────────── "Tümü" yaprağı: tek yerde, dört grup; iç içe sayfa yok; kapanma yolları ─────────────
   await bolum('tumu', async () => {
     const p = A.page;
     await anaEkran(A);
@@ -199,7 +211,13 @@ try {
           const r = b.getBoundingClientRect(),
             a = b.querySelector('.satir-ad');
           return (
-            r.height < 44 || r.width < 44 || b.type !== 'button' || !b.querySelector('use') || !a.textContent.trim() || a.scrollWidth > a.clientWidth + 1 || !b.querySelector('.satir-alt').textContent.trim()
+            r.height < 44 ||
+            r.width < 44 ||
+            b.type !== 'button' ||
+            !b.querySelector('use') ||
+            !a.textContent.trim() ||
+            a.scrollWidth > a.clientWidth + 1 ||
+            !b.querySelector('.satir-alt').textContent.trim()
           );
         })
         .map(b => b.id)
@@ -208,9 +226,14 @@ try {
     // ilk ekranda en çok kullanılanlar kaydırmadan görünür
     const ilk = await p.evaluate(() => {
       const L = document.getElementById('ovMenu').getBoundingClientRect();
-      return ['bHizli', 'bDuzenle', 'bYolBildir', 'bAsistan', 'bKonvoyIzle', 'bHm'].filter(i => document.getElementById(i).getBoundingClientRect().bottom > L.bottom);
+      return ['bHizli', 'bDuzenle', 'bYolBildir', 'bHm', 'bHz', 'bCanli', 'bForm', 'bRapor'].filter(
+        i => document.getElementById(i).getBoundingClientRect().bottom > L.bottom
+      );
     });
     dogrula(!ilk.length, 'kaydırmadan görünmesi gerekenler aşağıda kaldı: ' + ilk.join(','));
+    // başka yerde de duranlar kalabalık etmez; hesap satırı yalnız yapılacak bir iş varken görünür
+    const fazla = await p.evaluate(L => L.filter(i => document.getElementById(i).getClientRects().length), YALNIZ_ARAMADA.concat('ckHes'));
+    dogrula(!fazla.length, 'yalnız aramada çıkması gerekenler yaprakta görünüyor: ' + fazla.join(','));
     dogrula(!(await p.locator('#mGeri, #menuKutu').count()), 'iç içe sayfa kalmamalı');
     await resim(A, 'tumu', 'acik');
     // kapanma yolları: ✕, telefonun geri tuşu, Esc, perde, aşağı çekmek
@@ -385,10 +408,7 @@ try {
     try {
       const p = T.page;
       await cekmeceAc(T);
-      dogrula(
-        await p.evaluate(() => document.getElementById('bAracKatil').hidden),
-        'Yönetim ayarıyla "Araca katıl" gizli olmalı'
-      );
+      dogrula(await p.evaluate(() => document.getElementById('bAracKatil').hidden), 'Yönetim ayarıyla "Araca katıl" gizli olmalı');
       dogrula(!(await gorunenSatirlar(T)).includes('bAracKatil'), 'gizli özellik yaprakta görünmemeli');
       await anaEkran(T);
       await p.evaluate(() => window.yolaCik());
@@ -405,8 +425,24 @@ try {
   // ───────────── komutan telefonu yoldaki konvoyu kendiliğinden izler (v244) ─────────────
   await bolum('oto-izle', async () => {
     // öbür bölümlerin hesaplarıyla çakışmasın diye ayrı (uydurma) kişiler
-    const yazici = { rutbe: 'Astsb.Kd.Çvş.', sinif: 'Mu.', adi: 'Okan', soyadi: 'Tuna', bl: "3'üncü Bölük", tk: "1'inci Takım", gorev: 'Muhabere' },
-      takimK = { rutbe: 'Ütğm.', sinif: 'Tnk.', adi: 'Cengiz', soyadi: 'Ertan', bl: "3'üncü Bölük", tk: 'Bölük Karargâhı', gorev: 'Bölük Komutanı' },
+    const yazici = {
+        rutbe: 'Astsb.Kd.Çvş.',
+        sinif: 'Mu.',
+        adi: 'Okan',
+        soyadi: 'Tuna',
+        bl: "3'üncü Bölük",
+        tk: "1'inci Takım",
+        gorev: 'Muhabere'
+      },
+      takimK = {
+        rutbe: 'Ütğm.',
+        sinif: 'Tnk.',
+        adi: 'Cengiz',
+        soyadi: 'Ertan',
+        bl: "3'üncü Bölük",
+        tk: 'Bölük Karargâhı',
+        gorev: 'Bölük Komutanı'
+      },
       erbas = { rutbe: 'Uzm.Çvş.', sinif: '', adi: 'Cem', soyadi: 'Arslan', bl: "3'üncü Bölük", tk: "2'nci Takım", gorev: 'Sürücü' };
     const B = await telefon('B2', { hesap: hazirHesap(sunucu, kurulum, { profil: yazici }) });
     let K = null,
@@ -419,7 +455,8 @@ try {
         return !!r && r.t !== onceki;
       }, 'B telefonunun canlı yayını sunucuya yazılmalı');
       // subay telefonu açılınca (açılıştan ≈4 sn sonra) izleme kendiliğinden başlar; hesap penceresi açılmaz
-      K = await telefon('K', { hesap: hazirHesap(sunucu, kurulum, { profil: takimK }) });
+      // komutan konvoydan ≈160 km ötede; telefonu her saniye konum alır
+      K = await telefon('K', { hesap: hazirHesap(sunucu, kurulum, { profil: takimK }), konum: [38.35, 33.6] });
       await K.page.waitForFunction(() => document.body.classList.contains('komutan'), null, { timeout: 20000 });
       dogrula(await izlemeBasladi(K), 'komutan telefonunda izleme kendiliğinden açılmalı');
       dogrula(+(await K.depoOku('it_izleOto')) > 0, 'kendiliğinden açılan izleme işaretlenmeli');
@@ -427,6 +464,41 @@ try {
       const ilk = (await metinOku(K, '#anaYol span')).trim();
       dogrula(ilk === 'İzlemeyi bırak', 'ana ekranın ilk düğmesi "İzlemeyi bırak" olmalı: ' + ilk);
       await resim(K, 'oto-izle', 'komutan');
+      /* harita konvoydadır ve orada kalır (v256): önceden komutanın kendi konumu haritayı hemen geri çekiyor, konvoy yeniden yayın yapana dek
+         (izlenen telefon kilitliyse hiç) araç ekranda görünmüyordu */
+      const aracNerede = () =>
+        K.page.evaluate(() => {
+          const i = document.querySelector('.arac-isaret.hrt-izle');
+          if (!i) return 'araç işareti yok';
+          const r = i.getBoundingClientRect(),
+            y = r.top + r.height / 2,
+            x = r.left + r.width / 2,
+            ust = document.getElementById('ustKap').getBoundingClientRect().bottom,
+            alt = document.getElementById('panel').getBoundingClientRect().top;
+          return x > 0 && x < innerWidth && y > ust && y < alt ? '' : 'araç ekranın dışında: ' + [x, y, ust, alt].map(Math.round);
+        });
+      const gorunur = t => K.page.locator('#fOrtala').evaluate((e, v) => (getComputedStyle(e).visibility === 'visible') === v, t);
+      for (let i = 0; i < 12; i++) {
+        const s = await aracNerede();
+        dogrula(!s, 'izleme açılınca harita konvoyda kalmalı (' + i / 2 + ' sn): ' + s);
+        await K.page.waitForTimeout(500);
+      }
+      dogrula(await gorunur(false), 'harita aracı izlerken "Araca dön" görünmemeli');
+      // kaydırılan harita bakılan yerde kalır; "Araca dön" araca getirir
+      const orta = await K.page.evaluate(() => {
+        const u = document.getElementById('ustKap').getBoundingClientRect().bottom,
+          a = document.getElementById('panel').getBoundingClientRect().top;
+        return Math.round(u + (a - u) * 0.3);
+      });
+      await dokunSurukle(K, [330, orta], [30, orta], { sure: 250 });
+      await K.page.waitForFunction(() => getComputedStyle(document.getElementById('fOrtala')).visibility === 'visible');
+      await K.page.waitForTimeout(2500);
+      dogrula(!!(await aracNerede()), 'kaydırılan harita kendiliğinden araca sıçramamalı');
+      await K.page.locator('#fOrtala').tap();
+      await K.page.waitForFunction(() => getComputedStyle(document.getElementById('fOrtala')).visibility === 'hidden');
+      await K.page.waitForTimeout(1200);
+      const donunce = await aracNerede();
+      dogrula(!donunce, '"Araca dön" haritayı araca getirmeli: ' + donunce);
       // sürücü telefonunda kendiliğinden izleme yok
       D = await telefon('D2', { hesap: hazirHesap(sunucu, kurulum, { profil: erbas }) });
       await anaEkran(D);
@@ -490,7 +562,7 @@ try {
         id,
         { timeout: 5000 }
       );
-    for (const id of GRUPLAR.flatMap(x => x[2])) {
+    for (const id of GRUPLAR.flatMap(x => x[2]).concat(YALNIZ_ARAMADA)) {
       await menudeAra(A, await metinOku(A, '#' + id + ' .satir-ad'));
       await gorunur(id);
     }
@@ -512,7 +584,10 @@ try {
     // aramada ne işe yaradığı da yazılır; Esc önce aramayı temizler, bütün özellikler geri gelir
     dogrula(await p.locator('#bYolBildir .satir-alt').isVisible(), 'aramada açıklama görünmeli');
     await p.keyboard.press('Escape');
-    dogrula((await p.inputValue('#ckAra')) === '' && (await gorunenGruplar(A)).length === GRUPLAR.length, 'Esc aramayı temizlemeli, gruplar geri gelmeli');
+    dogrula(
+      (await p.inputValue('#ckAra')) === '' && (await gorunenGruplar(A)).length === GRUPLAR.length,
+      'Esc aramayı temizlemeli, gruplar geri gelmeli'
+    );
     dogrula(await acikMi(A, '#cekmece.acik'), 'Esc önce yalnız aramayı temizlemeli');
     // bulunan özellik kendi işini açar
     await menudeAra(A, 'konvoy durumu');
@@ -523,7 +598,10 @@ try {
     // üstteki arama çubuğu: yer aranırken özellik de bulunur ve açılır
     await p.click('#araAc');
     await p.waitForSelector('#ovAra.open');
-    dogrula(await p.evaluate(() => document.activeElement && document.activeElement.id === 'mAra'), 'arama çubuğuna dokununca yazı kutusu odaklanmalı');
+    dogrula(
+      await p.evaluate(() => document.activeElement && document.activeElement.id === 'mAra'),
+      'arama çubuğuna dokununca yazı kutusu odaklanmalı'
+    );
     await p.fill('#mAra', 'mesafe ölç');
     await p.waitForSelector('#mAraSon [data-is="ozellik"][data-id="bOlc"]');
     await p.fill('#mAra', 'yolda bildir');

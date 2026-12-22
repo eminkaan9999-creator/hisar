@@ -3,6 +3,8 @@
 body.sarjda>.uygulama{visibility:hidden}
 /* gelen mesajın önizlemesi siyah ekranın üstünde görünür (dokununca mesaj açılır, şarj ekranı kapanır) */
 body.sarjda>.msj-onizle{z-index:var(--z-kritik);top:auto;bottom:calc(var(--ga-alt) + var(--b4))}
+/* kısa bildirim de en altta: panel ölçüsüne göre konunca (31) hız sayısının üstüne biniyordu */
+body.sarjda .toast.altta{top:auto;right:var(--b3);bottom:calc(var(--ga-alt) + var(--b4))}
 .srj-ic{display:flex;flex-direction:column;align-items:center;gap:clamp(10px,3vh,26px);width:100%;max-width:420px}
 .srj small{display:block;font-size:var(--y13);font-weight:600;letter-spacing:.04em;color:#5f6b7a}
 .srj-saat{font-size:var(--y20);font-weight:600;font-variant-numeric:tabular-nums}
@@ -18,4 +20,5 @@ body.sarjda>.msj-onizle{z-index:var(--z-kritik);top:auto;bottom:calc(var(--ga-al
 @media (max-height:500px){
   .srj-ic{display:grid;grid-template-columns:1fr 1fr;align-items:center;max-width:720px}
   .srj-not,.srj-saat{grid-column:1/-1;justify-self:center}
+  body.sarjda .toast.altta{bottom:4px;min-height:40px;padding-block:var(--b1)}
 }

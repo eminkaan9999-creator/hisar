@@ -3,7 +3,7 @@
 // 164 çalıcı); 'telefon' → telefonun kendi Türkçe sesi. Uygulamanın sesi henüz inmediyse, bu telefonda çalışmıyorsa ya da o an
 // yetişmiyorsa aynı sözü telefonun sesi okur: uyarı hiçbir zaman sessiz kalmaz.
 // Ses modeli: Pocket TTS Türkçe (WiteTech / Kyutai), CC-BY-4.0.
-const SES = { acik: store.get('it_ses') !== 0, son: {}, kuyruk: [], suren: null, dongu: 0, artik: null, hazirlik: '', gec: 0 };
+const SES = { acik: store.get('it_ses') !== 0, son: {}, kuyruk: [], suren: null, dongu: 0, artik: null, hazirlik: '', gec: 0, satir: null };
 const SES_SINIR = 4500; // uygulamanın sesi en geç bu sürede başlar (ms); başlamazsa telefonun sesi okur
 
 // Tek seferlik göç (v156): o sürümden önce kendiliğinden yazılan ses adı kullanıcı seçimi sayılmaz
@@ -357,6 +357,7 @@ function sesKontrol() {
 function sesDurumYaz() {
   menuDurum('bSes', SES.acik);
   menuDurum('bYonT', SES.acik ? null : 'Ses kapalı', 'uyari');
+  if (SES.satir) SES.satir(); /* menüdeki Ses satırı (660) */
   const a = $('ssAcik');
   if (a && a.checked !== SES.acik) a.checked = SES.acik;
 }

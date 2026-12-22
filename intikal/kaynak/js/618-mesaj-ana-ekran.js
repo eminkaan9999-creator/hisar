@@ -124,7 +124,7 @@ function fabBosYer(f) {
         if (e === f || e.hidden || !e.getClientRects().length || e.closest('[hidden], [aria-hidden="true"], .ov, #msjOnizle, #msjSerit'))
           return false;
         const s = getComputedStyle(e);
-        return s.visibility !== 'hidden' && +s.opacity > 0;
+        return e.id === 'fOrtala' || (s.visibility !== 'hidden' && +s.opacity > 0); // konum düğmesi görünmezken de yeri doludur (280)
       })
       .map(e => e.getBoundingClientRect()),
     ust = Math.max(hr.top, 0) + ara,

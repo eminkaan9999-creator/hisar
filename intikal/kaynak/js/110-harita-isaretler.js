@@ -379,10 +379,9 @@ function yolBilgiYaz() {
       const r = ISR.radar.find(x => x.d > prog - 30),
         n = ISR.isik.filter(x => x.d > prog - 20 && x.d < prog + 5000).length;
       yakin = yakin || (!!r && r.d - prog < 2000);
-      t += r
-        ? cip('radar-kamera', 'Radar ', mesafe(r.d - prog) + (r.m ? ' · sınır ' + r.m : ''), r.d - prog < 1000 ? 'tehlike' : '')
-        : cip('radar-kamera', '', 'Kayıtlı radar yok');
-      t += cip('trafik-isigi', 'Trafik ışığı: ', n ? n + ' ışık (5 km)' : 'Işık yok (5 km)');
+      // olmayan yazılmaz ("radar yok", "ışık yok" kutuları boşuna yer tutuyordu: v256)
+      if (r) t += cip('radar-kamera', 'Radar ', mesafe(r.d - prog) + (r.m ? ' · sınır ' + r.m : ''), r.d - prog < 1000 ? 'tehlike' : '');
+      if (n) t += cip('trafik-isigi', 'Trafik ışığı: ', n + ' ışık (5 km)');
     }
     try {
       [

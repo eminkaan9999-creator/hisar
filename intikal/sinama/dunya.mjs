@@ -256,7 +256,7 @@ export async function telefonAc(browser, sunucu, sec = {}) {
 
   // yerel depo tohumu: yalnız İLK belge yüklemesinde yazılır (uygulamanın kendi yenilemelerinde yeniden yazılmaz)
   const depo = { ...(s.depo || {}) };
-  if (!s.vektorHarita) depo.it_vkSorun = Date.now(); // vektör harita 20 dk denenmez → karo haritası
+  if (!s.vektorHarita) depo.it_vkSorun = Date.now() + 30 * 864e5; // çizim harita kapalı sayılır (030 vkSorunlu) → karo haritası
   // güvenli mod (v224'ten beri varsayılan açık) sınamalarda kapalıdır: uygulamanın kendi ayarı ('0' = normal mod). Güvenli mod sınaması: guvenliMod: true
   if (!s.guvenliMod && !('it_guvMod' in depo)) depo.it_guvMod = 0;
   // konum bildirimi (v242, 486): paylaşım başlayınca "Konumunuz kime bildirilsin?" bir kez sorulur; sınamalarda "kimseye" seçili
@@ -641,7 +641,8 @@ export async function anaEkran(telefon) {
  *   · görünmüyorsa doğrudan `click()` ile tetiklenir (v220'de de çekmece öğeleri aynı şeyi yapar: asıl düğmeler kapalı menüde durur).
  *     Tetiklemeden önce, çekmecenin açılırken yaptığı gibi açık çekmece ve pencereler kapatılır.
  * Düğme `hidden`/`disabled` ise (öğe o kullanıcıya ya da o duruma kapalı) hata verir; yine de tetiklemek için `{ zorla: true }`.
- * `{ yol: 'cekmece' }`: "Tümü" yaprağından, kullanıcının yaptığı gibi (Tümü → özellik; Gelişmiş'teyse o bölüm de açılır).
+ * `{ yol: 'cekmece' }`: "Tümü" yaprağından, kullanıcının yaptığı gibi (Tümü → özellik; Gelişmiş'teyse o bölüm de açılır;
+ *   yalnız aramada çıkan özellikse (.menu-ek) adı arama kutusuna yazılır).
  *   Görünüme bağlıdır.
  */
 export async function menuSec(telefon, id, { yol = 'kimlik', zorla = false } = {}) {
@@ -674,7 +675,7 @@ export async function cekmeceAc(telefon) {
   // kayarak girişin bitmesi de beklenir: ölçüm ve ekran görüntüsü yaprağın son yerinde alınsın
   await p.waitForFunction(() => !document.getElementById('cekmece').getAnimations().length);
 }
-/** "Tümü" yaprağını açar ve bir grubu görünür yere kaydırır ('yol' | 'konvoy' | 'harita' | 'konum' | 'kisi' | 'form' | 'rapor' | 'ayar'). */
+/** "Tümü" yaprağını açar ve bir grubu görünür yere kaydırır ('yol' | 'konvoy' | 'belge' | 'ayar'). */
 export async function menuSayfaAc(telefon, grup) {
   await cekmeceAc(telefon);
   await telefon.page.locator('#cekmece .menu-grup[data-grup="' + grup + '"]').evaluate(e => e.scrollIntoView({ block: 'start' }));
@@ -704,9 +705,11 @@ async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
   if (!(await oge.count())) throw new Error('menuSec: menüde böyle bir öğe yok: ' + id);
   const d = await oge.evaluate(o => ({
     gizli: o.hidden || o.classList.contains('menu-gizli') || !!o.closest('.menu-gizli'),
-    kapali: !!o.closest('#menuGelismis:not([open])')
+    kapali: !!o.closest('#menuGelismis:not([open])'),
+    ek: o.classList.contains('menu-ek') ? o.querySelector('.satir-ad').textContent : ''
   }));
   if (d.gizli && !zorla) throw new Error('menuSec: öğe bu durumda menüde gizli: ' + id);
+  if (d.ek) await menudeAra(telefon, d.ek); // yaprakta yalnız arayınca çıkan özellik (v256)
   if (d.kapali) {
     const ozet = p.locator('#menuGelismis > summary');
     await ozet.scrollIntoViewIfNeeded();

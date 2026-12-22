@@ -29,7 +29,7 @@ if(window.GUV){document.documentElement.classList.add('guv');
 <script>/* harita (030): bu telefon haritayı çiziyorsa çizim kitaplığı sayfanın kalanı okunurken iner, betiğin sonunu beklemez (v250). Normal modda
    harita kaynaklarına bağlantı da önceden kurulur; güvenli modda dış adrese bağlanılmaz */
 try{if(localStorage.getItem('it_cizim')==='1'){var hz=function(r,u,a){var e=document.createElement('link');e.rel=r;if(a)e.as=a;else e.crossOrigin='';e.href=u;document.head.appendChild(e)};
-  hz('preload','harita/maplibre-gl.js?v=573','script');if(!window.GUV)hz('preconnect','https://tiles.openfreemap.org'),hz('preconnect','https://server.arcgisonline.com')}}catch(_){}</script>
+  hz('preload','harita/maplibre-gl.js?v=573','script');if(!window.GUV)hz('preconnect','https://server.arcgisonline.com')}}catch(_){}</script>
 <script>if(/^#[ka]=/.test(location.hash)){var m=document.querySelector('link[rel=manifest]');if(m)m.remove()}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <!-- iPhone: simgeye dokununca siyah ekran yerine açılış görseli (yalnız cihazın kendi boyutu indirilir) -->

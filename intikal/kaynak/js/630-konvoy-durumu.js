@@ -102,9 +102,7 @@ function kdAnahtar(o) {
 // "Konvoy durumu" penceresini açar ("Konvoyu izle" kapısı, 560); liste açıkken her araç okunuşunda yenilenir
 function kdAc() {
   const ov = formPencereKur({ id: 'ovKd', tur: 'alt', baslik: 'Konvoy durumu', dinle: { click: kdTik } });
-  if (!$('kdIc'))
-    ov.querySelector('.p-govde').innerHTML =
-      '<div id="kdIc"></div><p class="dipnot ortali ub-4">Liste 10 saniyede bir kendiliğinden yenilenir. Ayrıntı için bir araca dokunun.</p>';
+  if (!$('kdIc')) ov.querySelector('.p-govde').innerHTML = '<div id="kdIc"></div>';
   kdCiz();
   pencereAc(ov);
   araclarOku();
@@ -363,7 +361,8 @@ function kdKontrol() {
           (o.plaka || 'Araç') + ' güzergah dışında ' + Math.round((o.t - d.t0) / 60000) + ' dakikadır duruyor.'
         );
     });
-    if (CS.izle && watchId == null && CS.taban && CS.taban.t) {
+    // ekranda bunu üstteki bant yazar ("Konum yok · Son konum …", 100): ayrıca şerit çıkmaz, yalnız uygulama arkadayken bildirilir
+    if (document.hidden && CS.izle && watchId == null && CS.taban && CS.taban.t) {
       const yas = Date.now() - CS.taban.t,
         tot = R.length ? CUM[CUM.length - 1] : 0;
       if (yas > 10 * 60000 && yas < 2 * 3600e3 && !(prog > 0 && tot - prog < YAKIN))

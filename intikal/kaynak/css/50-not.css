@@ -20,6 +20,12 @@ body.arsiv .not-canli,body:not(.arsiv) .not-arsiv{display:none}
 .not-madde-kutu{max-height:18em;field-sizing:content}
 /* Doldurma formu ve biçim düzenleyicisi */
 .not-sb-baslik{flex:1 1 0;min-width:0;font-weight:600}
+.not-sb>summary{min-height:56px}
+.not-sb>.acilir-ic{padding-top:var(--b1)}
+.not-sb-ad{display:flex;flex-direction:column;flex:1 1 0;gap:2px;min-width:0}
+.not-sb-ad>b{font-weight:600}
+.not-sb-ad>small{overflow:hidden;color:var(--yazi-3);font-size:var(--y13);font-weight:400;text-overflow:ellipsis;white-space:nowrap}
+.not-sb[open] .not-sb-ad>small{display:none}
 /* İntikal raporu: önizleme sayfaları; yazdırırken her sayfa ayrı kâğıt */
 .rapor-sayfa{margin:0;border:1px solid var(--cizgi);border-radius:var(--kose-1);background:var(--yuzey-2);box-shadow:var(--golge-2);overflow:hidden}
 .rapor-sayfa>img{display:block;width:100%;height:auto}

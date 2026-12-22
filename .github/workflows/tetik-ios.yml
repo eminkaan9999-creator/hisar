@@ -1,4 +1,4 @@
-# HİSAR TETİK iPhone uygulaması: derle (imzasız IPA), simülatörde dene, GitHub Releases'e yükle.
+# HİSAR TETİK iPhone uygulaması: derle (imzasız IPA), simülatörde dene, GitHub Releases'e yükle (yalnız main'den).
 # İndirme adresi: https://github.com/eminkaan9999-creator/hisar/releases/download/tetik-ios/HisarTetik.ipa
 # Kurulum (Windows'ta Sideloadly ile): tetik/ios/README.md
 name: Tetik iOS
@@ -78,7 +78,10 @@ jobs:
       - name: Simülatörde dene
         run: bash tetik/ios/sim_test.sh tetik/ios/build/dd/Build/Products/Release-iphonesimulator/HisarTetik.app
 
+      # Yalnız main'den yayınlanır: başka bir daldan (tetik-ios dalı ya da elle başlatılan deneme) derlenen
+      # paket telefonlara inen yayının yerine geçmemeli. Öbür dallarda derleme ve simülatör testi yine çalışır.
       - name: Yayınla
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

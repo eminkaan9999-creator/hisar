@@ -2,7 +2,12 @@
 // Çalıştırma: node tetik/test/<test>.js   (Playwright kurulu olmalı)
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
-const { chromium } = require('playwright');
+const playwright = require('playwright');
+const { chromium } = playwright;
+// TARAYICI=webkit: düzen ve kullanım testleri CI'da bir de WebKit'te çalışır (tetik-testler.yml, "webkit" işi).
+// iPhone'daki bütün tarayıcılar ve ana ekrana eklenen uygulama bu motoru kullanır; öbür testler Chromium'da kalır.
+const TARAYICI = process.env.TARAYICI === 'webkit' ? 'webkit' : 'chromium';
+const tarayici = playwright[TARAYICI];
 
 const ROOT = path.resolve(__dirname, '..', '..');          // depo kökü (…/hisar)
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json',
@@ -56,4 +61,4 @@ function sampleFor(seq) {
 function encJerk(g) { if (g <= 0) return 0; if (g <= 8) return Math.min(200, Math.round(g / 0.04)); return Math.min(255, 200 + Math.round((g - 8) / 0.9)); }
 function decJerk(v) { return v <= 200 ? v * 0.04 : 8 + (v - 200) * 0.9; }
 
-module.exports = { ROOT, serve, check, section, finish, sleep, openApp, sampleFor, encJerk, decJerk, chromium, fs, path };
+module.exports = { ROOT, serve, check, section, finish, sleep, openApp, sampleFor, encJerk, decJerk, chromium, tarayici, TARAYICI, fs, path };

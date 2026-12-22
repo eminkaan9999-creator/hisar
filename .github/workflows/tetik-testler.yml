@@ -39,6 +39,32 @@ jobs:
       - name: Bütün testler (tetik/test/hepsi.sh)
         run: bash tetik/test/hepsi.sh
 
+  # Düzen ve kullanım testleri bir de WebKit'te: iPhone'daki bütün tarayıcılar ve ana ekrana eklenen uygulama bu motoru
+  # kullanır, Chromium'da geçen bir düzen iPhone'da bozuk çıkabilir. (Linux'taki WebKit aynı düzen motorudur ama iPhone'un
+  # kendisi değildir; gerçek iPhone görüntüsü için tetik-ios.yml'deki simülatör testine bakılır.)
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Playwright (WebKit)
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps webkit
+      - name: Düzen ve kullanım testleri (WebKit)
+        run: |
+          python3 tetik/build.py >/dev/null
+          rc=0
+          for t in duzen_testi.js kullanim_testi.js; do
+            echo "== $t (WebKit)"
+            TARAYICI=webkit node "tetik/test/$t" > "/tmp/$t.log" 2>&1 || rc=1
+            grep -E "✗|Error|geçti" "/tmp/$t.log" | tail -60
+          done
+          exit $rc
+
   # Android uygulamasının yerel kodu (Java, manifest, kaynaklar) derleniyor mu. Yalnız denetim: APK hiçbir yere yüklenmez
   # (yayın tetik-apk.yml ile, yalnız main'den). Böylece yerel koddaki bir hata main'e girmeden görülür.
   android-derleme:

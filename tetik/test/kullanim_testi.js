@@ -12,7 +12,7 @@
 //  9) Yedek: dışa aktarılan dosya yeni kurulumda içe aktarılınca oturumlar, atıcılar, gruplar, silahlar ve kişisel ayarlar gelir;
 //     cihaza bağlı ayarlar gelmez; ikinci kez içe aktarmak çoğaltmaz; dolu kurulumun ayarları değişmez; bozuk dosya uyarır.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, TARAYICI, fs, path, sleep } = require('./ortak');
 const PORT = 8841;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 const V28 = JSON.parse(fs.readFileSync(path.join(__dirname, 'veri', 'v28_kayit.json'), 'utf8'));
@@ -41,7 +41,7 @@ async function guvenliAc(browser, opt = {}) {
 }
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const depo = ek => Object.assign({}, V28.depo, { [TEMA_K]: 'koyu' }, ek || {});
 
   section('1) Oturum ekranı: Başla, Dur ve Yeni oturum kaydırmadan görünür');
@@ -284,5 +284,5 @@ async function guvenliAc(browser, opt = {}) {
   }
 
   await browser.close(); srv.close();
-  process.exit(finish('Kullanım testi') ? 1 : 0);
+  process.exit(finish('Kullanım testi' + (TARAYICI === 'webkit' ? ' (WebKit)' : '')) ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

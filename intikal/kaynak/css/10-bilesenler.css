@@ -67,6 +67,9 @@ select.girdi.dar{flex:none;width:auto;min-height:var(--dokun);padding:0 34px 0 v
 select.girdi.dar.on{border-color:var(--vurgu);color:var(--vurgu-acik);font-weight:600}
 /* Simgeli / düğmeli girdi */
 .girdi-kap{display:flex;align-items:center;min-height:48px;border:1px solid var(--cizgi-2);border-radius:var(--kose-1);background:var(--yuzey-3);color:var(--yazi-3)}
+/* arama kutuları her pencerede ana ekrandakiyle aynıdır: çerçevesiz, yuvarlak */
+.girdi-kap.ara-kap{border-radius:16px}
+.girdi-kap.ara-kap:not(.hata):not(:focus-within){border-color:transparent}
 .girdi-kap>.ik{width:20px;height:20px;margin-left:var(--b3)}
 .girdi-kap>.girdi,.girdi-kap>.girdi:focus{flex:1 1 0;min-height:46px;border:0;background:none;box-shadow:none}
 .girdi-kap>.dugme-ik{margin-right:1px}

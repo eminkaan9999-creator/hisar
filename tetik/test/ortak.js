@@ -3,7 +3,7 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
 const playwright = require('playwright');
-const { chromium } = playwright;
+const chromium = process.env.TARAYICI === 'webkit' ? playwright.webkit : playwright.chromium;   // DENEME: bütün testler WebKit'te
 // TARAYICI=webkit: düzen ve kullanım testleri CI'da bir de WebKit'te çalışır (tetik-testler.yml, "webkit" işi).
 // iPhone'daki bütün tarayıcılar ve ana ekrana eklenen uygulama bu motoru kullanır; öbür testler Chromium'da kalır.
 const TARAYICI = process.env.TARAYICI === 'webkit' ? 'webkit' : 'chromium';

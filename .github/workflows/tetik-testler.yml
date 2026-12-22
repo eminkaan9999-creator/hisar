@@ -20,31 +20,14 @@ concurrency:
   group: tetik-testler-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  testler:
+  # DENEME (yalnız bu dalda, elle başlatılır): bütün tarayıcı testleri WebKit'te bir kez çalıştırılır; hangileri geçiyor?
+  webkit-tarama:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Playwright (Chromium)
-        run: |
-          npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
-          npx playwright install --with-deps chromium
-      - name: Bütün testler (tetik/test/hepsi.sh)
-        run: bash tetik/test/hepsi.sh
-
-  # Düzen ve kullanım testleri bir de WebKit'te: iPhone'daki bütün tarayıcılar ve ana ekrana eklenen uygulama bu motoru
-  # kullanır, Chromium'da geçen bir düzen iPhone'da bozuk çıkabilir. (Linux'taki WebKit aynı düzen motorudur ama iPhone'un
-  # kendisi değildir; gerçek iPhone görüntüsü için tetik-ios.yml'deki simülatör testine bakılır.)
-  webkit:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        parca: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,27 +37,17 @@ jobs:
         run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
           npx playwright install --with-deps webkit
-      - name: Düzen ve kullanım testleri (WebKit)
+      - name: Bütün tarayıcı testleri (WebKit), parça ${{ matrix.parca }}
         run: |
+          OUT="$(mktemp -d)"
+          g++ -std=c++17 -O2 -I tetik/sensor/HisarSensor tetik/sensor/test/akis_testi.cpp -o "$OUT/akis_testi" && "$OUT/akis_testi" "$OUT" | tail -1 || true
           python3 tetik/build.py >/dev/null
-          rc=0
-          for t in duzen_testi.js kullanim_testi.js; do
-            echo "== $t (WebKit)"
-            TARAYICI=webkit node "tetik/test/$t" > "/tmp/$t.log" 2>&1 || rc=1
-            grep -E "✗|Error|geçti" "/tmp/$t.log" | tail -60
+          n=0
+          for t in teshis_testi.js nisan_dogruluk_testi.js montaj_testi.js dayaniklilik_testi.js analiz_testi.js ses_testi.js bul_testi.js saat_testi.js kaldirma_testi.js ekran_testi.js arayuz_testi.js hesap_testi.js tema_testi.js uygulama_guncelleme_testi.js protokol_testi.js baglanti_testi.js mikrofon_testi.js alistirma_testi.js lazer_testi.js iphone_komut_testi.js kamera_testi.js hedef_testi.js uyari_testi.js grafik_testi.js menu_testi.js rapor_testi.js akilli_hedef_testi.js komut_testi.js birlesik_testi.js cams3_testi.js ota_testi.js kopru_testi.js; do
+            n=$((n+1)); [ $((n % 3 + 1)) -eq ${{ matrix.parca }} ] || continue
+            echo "== $t"
+            s=$(date +%s)
+            AKIS_DIR="$OUT" TARAYICI=webkit timeout 900 node "tetik/test/$t" > "$OUT/$t.log" 2>&1; rc=$?
+            echo "SONUC $t çıkış=$rc süre=$(( $(date +%s) - s )) sn :: $(grep -E 'geçti' "$OUT/$t.log" | tail -1)"
+            grep -E "✗|Error|error:" "$OUT/$t.log" | cut -c1-700 | head -25
           done
-          exit $rc
-
-  # Android uygulamasının yerel kodu (Java, manifest, kaynaklar) derleniyor mu. Yalnız denetim: APK hiçbir yere yüklenmez
-  # (yayın tetik-apk.yml ile, yalnız main'den). Böylece yerel koddaki bir hata main'e girmeden görülür.
-  android-derleme:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: APK derle (yalnız denetim, yayınlanmaz)
-        run: bash tetik/android/build.sh

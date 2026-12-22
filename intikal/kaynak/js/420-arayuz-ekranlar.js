@@ -486,6 +486,7 @@ async function plUygula(p, sessiz) {
   n.iid = n.nv = CFG.pv;
   store.set('it_cfg', CFG);
   store.set('it_yon', 'G');
+  ycnKoy([P[0][4], P[0][5]], p.hz ? 'ben' : '', Date.now() - (p.t || Date.now()) > 12 * 3600e3); // hızlı konvoyun çıkışı bulunulan yerdir (392)
   NB.kirli = false;
   store.del('it_nbKirli');
   ['G', 'D'].forEach(y => {

@@ -329,7 +329,7 @@ function rotaArkadaTamamla() {
         RC.hat = '';
         RC.ikon = [];
         RC.cizgi = '';
-        setupYon();
+        setupYon(true);
         if (eskiLL) progTasi(eskiLL, eskiTop ? CUM[CUM.length - 1] / eskiTop : 1, tutarli);
         try {
           render(butun ? 'hepsi' : false);
@@ -537,7 +537,8 @@ function intikalSifirla(yonler) {
 }
 
 // Yön değişince geometriyi, nokta metrelerini, işaretleri ve ilerlemeyi yeniden kurar
-function setupYon() {
+// sabit: çizimi ve haritanın görünüşünü çağıran yapar
+function setupYon(sabit) {
   R = yon === 'G' ? ROUTE.G : ROUTE.G.slice().reverse();
   CUM = [0];
   for (let i = 1; i < R.length; i++) CUM.push(CUM[i - 1] + hav(R[i - 1], R[i]));
@@ -605,7 +606,7 @@ function setupYon() {
   RC.ikon = [];
   RC.hat = '';
   if (!R.length) [lyCase, lyGolge].forEach(l => l.setLatLngs(R)); // doluysa render zaten çizer
-  if (RC.ilk !== 1) render('hepsi'); // açılışta ilkDuzen (730) panel son hâlini alınca bir kez çizer
+  if (RC.ilk !== 1 && !sabit) render('hepsi'); // açılışta ilkDuzen (730) panel son hâlini alınca bir kez çizer
 }
 /* Noktanın durumu: 'gec' geçildi, 'bur' konvoy burada, 'sir' ileride. Sonraki bir nokta geçilmişse öncekiler de
    geçilmiş sayılır (elle "geçildi" denince başlangıç noktası "sıradaki" görünmesin) */

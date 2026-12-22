@@ -252,6 +252,7 @@ function gpsFix(p) {
     GM.adT = Date.now();
     gpsYerYaz(ll).catch(() => {});
   }
+  cikisYer(ll, GM.dog); // YÇN bulunulan yer (392)
 }
 // Haritanın görünen kısmı değişince (telefon çevrildi, panel büyüdü: 370) mavi nokta örtülü kaldıysa sonraki konum beklenmeden ortalanır
 function gpsGorunurTut() {

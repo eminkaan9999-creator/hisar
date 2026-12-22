@@ -796,11 +796,13 @@ function gzrProgTasi(eskiLL) {
 }
 // Taslağı güzergah yapar: ilerleme kayıtlarını yeni sıraya taşır, haritayı yeniden çizer; bu telefonda yapıldıysa (uzak değilse)
 // bütün telefonlara gönderir. sec.uzak: başka telefondan gelen kaydın sürümü. sec.sessiz: gönderim beklenmez, bildirim yazılmaz (392).
+// sec.sabit: haritanın görünüşü değişmez. sec.yeni: başka telefonda kurulan yeni intikal.
 async function dzKaydet(P, sec) {
   sec = sec || {};
   P = P || DZ.taslak;
   if (!P || P.length < 2) return false;
   const eskiLL = R.length && prog > 0 ? pointAt(prog) : null,
+    cikis0 = PTS.length && ORD.length ? noktaYeri(0) : null,
     N0 = PTS.length,
     eskiYeni = new Array(N0).fill(-1);
   P.forEach((p, i) => {
@@ -850,12 +852,13 @@ async function dzKaydet(P, sec) {
   RC.hat = '';
   RC.ikon = [];
   RC.cizgi = '';
-  setupYon();
+  setupYon(true);
+  if (sec.yeni || !cikis0 || hav(cikis0, noktaYeri(0)) > 10) ycnKoy(noktaYeri(0), sec.uzak ? 'uzak' : ''); // çıkış değişti (392)
   gzrProgTasi(eskiLL);
   try {
     maddeTazele();
   } catch (_) {}
-  render(true);
+  render(!sec.sabit);
   rotaArkadaTamamla();
   havaGetir(true);
   hzcSifirla();

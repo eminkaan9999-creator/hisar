@@ -171,7 +171,7 @@ Ağ açıkken ≈60 MB bellek tutar: hesap işçide yapılır, 90 sn boş kalan 
 (`yaAgKur` … `yaYolHesap`) kendilerinden başka yalnız `hav` ve `yonDer`'i kullanır. Yol sınıfı hızları (`hz`) normal modun servisine
 yakındır: iki modda aynı yol çıksın.
 
-## Çıkış noktası (YÇN) bulunulan yerdir (v247)
+## Çıkış noktası (YÇN) bulunulan yerdir (v247, v249)
 
 Kullanıcı kuralı: YÇN, intikale başlanan yerdir. `js/392`: hazır güzergahın çıkışı başka yerdeyse "Yola çık"ta (390 `startStop` →
 `cikisHazirla`) güzergahın ilk noktası bulunulan yere taşınır ve bütün telefonlara gider. 5 km'den yakında sorulmaz, uzakta bir kez
@@ -179,6 +179,15 @@ sorulur; bulunulan yer varış noktasıysa dönüş yönü açılır; araç güz
 yürüttüğü ya da kullanıcının düzenleyemediği güzergaha dokunulmaz. Konum yoksa ilk iyi konumda bakılır (`CS.cikisBak`, `onFix`).
 "Yola çık" önce güzergahın sunucudaki son hâlini alır (v248, 150 `gzTaze`; en çok 3 sn); hareket yazılmadan başka telefondan güzergah
 gelirse çıkışa yeniden bakılır: yoksa uygulama açılır açılmaz basılınca YÇN başka telefonun bıraktığı yerde kalıyordu.
+Yola çıkmadan da kendiliğinden (v249, `cikisOto`): telefon yerinde duruyorken YÇN oraya gelir (haritada ≈6 sn'de, not açılınca hemen);
+bunun için düğme, uyarı eklenmez. `it_ycn` çıkışın bu telefonda nasıl konduğunu tutar: 'ben' telefonla gelir (5 km'ye dek sorulmadan),
+'sec' (bilerek seçilen yer, "Hayır") ve 'uzak' (başka telefonun son 12 saatte koyduğu) çıkışa dokunulmaz; kayıt yoksa yalnız kurucunun
+telefonunda bakılır. Varış noktasındaysa dönüş yönü bir kez sorularak açılır. Çıkışı değiştiren her yol `dzKaydet` ya da `plUygula`dan
+geçer, kaydı onlar yazar (`ycnKoy`). Güzergahın sunucudaki son hâli okunamadıysa, yolda ya da bu güzergahla son 12 saatte bitirilmiş bir
+intikal varsa taşınmaz; harita yerinden oynamaz (`dzKaydet` `sabit`). Ad, ait olduğu yerin içinde kaldıkça değişmez (`yerIcinde`).
+Kaba konumla (> ±20 m) konan çıkış, daha kesin konum gelince tam yerine oturur (`cikisPay`, kayıtta `dog`): iğne mavi noktanın yanında
+kalmaz; kesin konumla ya da elle konan iğne GPS oynadıkça yer değiştirmesin diye 50 m'ye dek durur. "Yola çık"tan sonra bu düzeltme
+araç kalkana dek sürer (`cikisBekle`).
 Elle: notta "YÇN burası olsun" (`#notYcn`), "Güzergahı düzenle"de "YÇN bulunduğum yer olsun" (`#dzBasB`), planda "Bulunduğum yerden
 başla". Dünden yarım kalan intikal sessizce sürdürülmez, sorulur (`yarimEski`).
 Nokta haritada, notta ve raporda kendi koordinatında çizilir (050 `noktaYeri`; yola oturtulmuş yeri değil) ve güzergah çizgisi

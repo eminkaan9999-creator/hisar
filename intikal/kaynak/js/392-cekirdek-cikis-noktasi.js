@@ -6,9 +6,10 @@
      ayrılalı yol almışsa (geç basılan "Yola çık") plandaki çıkış kalır, geçilen noktaların saati yazılır (390 ilkEslesme).
    - Bilgi notunda (yola çıkmadan): fark varsa notun üstünde "YÇN burası olsun" çıkar.
    - "Güzergahı düzenle"de "YÇN bulunduğum yer olsun", yeni planda "Bulunduğum yerden başla".
+   - Yola çıkmadan önce kendiliğinden (cikisOto, v249): YÇN bu telefonun yeriyse telefonla birlikte gelir.
    Başlarken konum yoksa ya da kabaysa plandaki çıkışla başlanır; iyi konum gelince yeniden bakılır (CS.cikisBak, onFix). Hareketi
    yazılmış, başka telefonun yürüttüğü ya da bu kullanıcının düzenleyemediği güzergahın çıkışına dokunulmaz. */
-const CIKIS = { yakin: 50, sormadan: 5000, varis: 3000, kaba: 200, is: 0, hazir: 0, bekler: 0 }; // m · is: taşınıyor · hazir: "Yola çık" sürüyor · bekler: konum bekleniyor (yazı: ana düğmede o yazar)
+const CIKIS = { yakin: 50, sormadan: 5000, varis: 3000, kaba: 200, kesin: 20, is: 0, hazir: 0, bekler: 0 }; // m · is: taşınıyor · hazir: "Yola çık" sürüyor · bekler: konum bekleniyor (yazı: ana düğmede o yazar)
 // Güzergahın çıkışı bu telefondan hâlâ değiştirilebilir mi
 function cikisDegisir() {
   try {
@@ -37,13 +38,20 @@ function cikistanAyrildi() {
     return false;
   }
 }
+// YÇN ile konum arasında hoş görülen fark (m). Kaba konumla konan çıkış, daha kesin konum gelince tam yerine oturur (iğne mavi noktanın
+// yanında kalmasın); kesin konumla ya da elle konan çıkış GPS oynadıkça yer değiştirmesin diye 50 m
+function cikisPay(k) {
+  const e = ycnKayit(),
+    dog = k.dog || 0;
+  return Math.max(e.k === 'ben' && !(e.dog <= CIKIS.kesin) && !(dog > e.dog * 0.6) ? 10 : CIKIS.yakin, dog);
+}
 /* Bulunulan yere göre çıkış kararı ({is, d: plandaki çıkışa uzaklık (m), geride: arkada kalan ara nokta sayısı}):
    'kal' plandaki çıkış doğru · 'tasi' YÇN buraya · 'sor' uzak, önce sorulur · 'donus' varış noktasındayız, dönüş yönü */
 function cikisKarar(k) {
   const n = last(),
     d = hav(k.ll, noktaYeri(0)),
     dn = hav(k.ll, noktaYeri(n));
-  if (d <= Math.max(CIKIS.yakin, k.dog || 0)) return { is: 'kal', d, geride: 0 };
+  if (d <= cikisPay(k)) return { is: 'kal', d, geride: 0 };
   if (dn < CIKIS.varis && dn * 3 < d) return { is: 'donus', d, geride: 0 };
   const r = projeSurekli(k.ll, 0);
   if (r.off < 500 && r.d > 500 && (k.sp > 4 || k.ham > 6 || cikistanAyrildi())) return { is: 'kal', d, geride: 0 };
@@ -52,10 +60,12 @@ function cikisKarar(k) {
   if (r.off < 3000) while (geride + 1 < n && WPD[geride + 1] < r.d - 500) geride++;
   return { is: d <= CIKIS.sormadan ? 'tasi' : 'sor', d, geride };
 }
-// Yeni çıkışın adı: 1,5 km içinde taşınıyorsa eski ad kalır; değilse bulunulan yerleşim (en çok 4 sn beklenir), yoksa ilçe
+// ll, m'nin ([enlem, boylam, yarıçap]: bir adın ait olduğu yer) içinde mi; m yoksa bugünkü çıkışa göre (d) 1,5 km
+const yerIcinde = (m, ll, d) => (m ? hav(m, ll) <= m[2] : d < 1500);
+// Yeni çıkışın adı: adının ait olduğu yerin içinde taşınıyorsa eski ad kalır; değilse bulunulan yerleşim (en çok 4 sn beklenir), yoksa ilçe
 async function cikisAdi(ll, d) {
   const eski = String(PTS[ORD[0]][2] || '').trim();
-  if (d < 1500 && eski && !NOKTA_GENEL.test(eski)) return eski;
+  if (yerIcinde(ycnKayit().m, ll, d) && eski && !NOKTA_GENEL.test(eski)) return eski;
   let a = '';
   try {
     const y = await Promise.race([yerAdiBul(ll), new Promise(r => setTimeout(r, 4000, null))]);
@@ -68,20 +78,33 @@ async function cikisAdi(ll, d) {
   } catch (_) {}
   return a.slice(0, 80);
 }
-// Çıkış noktasını verilen yere taşır, kaydeder, bütün telefonlara gönderir. P: düzenleyicinin taslağı (yoksa güncel güzergah);
-// adP: önceden başlatılmış ad araması (yoksa burada aranır)
-async function cikisTasi(ll, geride, P, adP) {
+// Çıkış noktasını verilen konuma (k: {ll, dog}) taşır, kaydeder, bütün telefonlara gönderir. P: düzenleyicinin taslağı (yoksa güncel güzergah);
+// adP: önceden başlatılmış ad araması (yoksa burada aranır) · oto: yola çıkmadan kendiliğinden (adı değişmiyorsa bildirilmez)
+async function cikisTasi(k, geride, P, adP, oto) {
   if (CIKIS.is) return false;
   CIKIS.is = 1;
   try {
-    const d = hav(ll, noktaYeri(0)),
-      yeniAd = await (adP || cikisAdi(ll, d));
+    const ll = k.ll,
+      d = hav(ll, noktaYeri(0)),
+      e = ycnKayit(),
+      m = e.m || [...noktaYeri(0), 1500],
+      ayniYer = yerIcinde(m, ll, d), // adı ve açıklaması kalır
+      don = !ayniYer && e.a && yerIcinde(e.a.m, ll, d) ? e.a : null, // adı elle yazılmış ilk yerine dönüldü: adı ve açıklaması da döner
+      yeniAd = don ? don.ad : await (adP || cikisAdi(ll, d));
     P = P || dzKopya();
     const g = yon === 'G',
       i = g ? 0 : P.length - 1,
-      p = P[i];
+      p = P[i],
+      kayit = {
+        k: 'ben',
+        dog: Math.round(k.dog || 0),
+        m: ayniYer ? m : don ? don.m : [+ll[0], +ll[1], 1500],
+        a: e.a || (ayniYer ? undefined : { ad: String(p[2] || ''), ac: String(p[3] || ''), m }),
+        h: oto ? e.h : undefined // elle "YÇN burası" denince eski "Hayır" geçersiz
+      };
     p[2] = yeniAd;
-    if (d >= 1500) p[3] = ''; // birlik/açıklama eski yerindi
+    if (don) p[3] = don.ac;
+    else if (!ayniYer) p[3] = ''; // birlik/açıklama eski yerindi
     p[4] = +(+ll[0]).toFixed(5);
     p[5] = +(+ll[1]).toFixed(5);
     p._yeniKonum = 1;
@@ -89,8 +112,9 @@ async function cikisTasi(ll, geride, P, adP) {
       P.splice(g ? 1 : P.length - 1 - geride, geride);
       dzKodla(P);
     }
-    if (!(await dzKaydet(P, { sessiz: 1 }))) return false;
-    toast('YÇN bulunduğunuz yer yapıldı: ' + ad(0));
+    if (!(await dzKaydet(P, { sessiz: 1, sabit: !!oto && d <= CIKIS.sormadan }))) return false;
+    store.set('it_ycn', Object.assign(kayit, { p: noktaYeri(0) }));
+    if (!oto || !ayniYer) toast('YÇN bulunduğunuz yer yapıldı: ' + ad(0));
     if (pencereAcikMi('ovNot')) notAcHava();
     return true;
   } catch (_) {
@@ -99,48 +123,79 @@ async function cikisTasi(ll, geride, P, adP) {
     CIKIS.is = 0;
   }
 }
-// Kararı uygular. elle: kullanıcı "YÇN burası olsun" dedi (uzaklık sorulmaz)
-async function cikisUygula(k, elle) {
-  const c = cikisKarar(k);
+// Kararı uygular. elle: kullanıcı "YÇN burası olsun" dedi (uzaklık sorulmaz) · oto: yola çıkmadan önce kendiliğinden, ycoIs'in kararı
+// (kanal okunamadıysa, kullanıcı başka işe geçtiyse dokunulmaz)
+async function cikisUygula(k, elle, oto) {
+  const c = oto || cikisKarar(k);
   if (c.is === 'kal' && !elle) return false;
   // ad araması kanalın okunmasıyla birlikte yürür: yavaş ağda başlangıç gecikmesin
   const adP = c.is === 'donus' ? null : cikisAdi(k.ll, c.d);
-  if (!elle && (await cikisBaskaYurutuyor())) return false;
-  if (c.is === 'donus') {
-    if (watchId != null) return false; // takip sürerken yön değişmez (402)
-    yonSec(yon === 'G' ? 'D' : 'G');
-    toast((yon === 'G' ? 'Gidiş' : 'Dönüş') + ' yönü açıldı: YÇN bulunduğunuz yer');
-    return cikisDegisir() && hav(k.ll, noktaYeri(0)) > Math.max(CIKIS.yakin, k.dog || 0) ? cikisTasi(k.ll, 0) : true;
+  const b = elle ? null : await cikisBaskaYurutuyor(oto);
+  if (b || (oto && (b === undefined || watchId != null || ycoMesgul()))) return false;
+  if (c.is === 'donus' && watchId != null) return false; // takip sürerken yön değişmez (402)
+  // kendiliğinden sorulana az önce "Hayır" dendiyse "Yola çık"ta (bir kez) yeniden sorulmaz
+  const e = ycnKayit();
+  if (c.is !== 'tasi' && !elle && !oto && e.h && Date.now() - (e.ht || 0) < 600000 && hav(e.h, k.ll) < 500) {
+    store.set('it_ycn', Object.assign({}, e, { ht: 0 }));
+    CS.cikisBak = 0;
+    return false;
   }
-  if (
-    c.is === 'sor' &&
-    !elle &&
-    !(await onay(
-      'Buradan mı çıkıyorsunuz?',
-      'Plandaki çıkış noktası (' +
+  const soru = elle
+    ? ''
+    : c.is === 'sor'
+      ? 'Plandaki çıkış noktası (' +
         ad(0) +
         ') ' +
         kmYaz(c.d) +
         ' uzakta. "Evet" derseniz YÇN bulunduğunuz yer olur' +
         (c.geride ? '; arkada kalan ' + c.geride + ' nokta güzergahtan çıkar' : '') +
-        '.',
-      { evet: 'Evet, YÇN burası', hayir: 'Hayır, plandaki yer' }
-    ))
-  )
-    return false;
-  return cikisDegisir() ? cikisTasi(k.ll, c.geride, null, adP) : false;
+        '.'
+      : c.is === 'donus' && oto
+        ? 'Varış noktasındasınız (' +
+          ad(last()) +
+          '). "Evet" derseniz ' +
+          (yon === 'G' ? 'dönüş' : 'gidiş') +
+          ' yönü açılır ve YÇN bulunduğunuz yer olur.'
+        : '';
+  if (soru) {
+    if (
+      !(await onay('Buradan mı çıkıyorsunuz?', soru, {
+        evet: 'Evet, YÇN burası',
+        hayir: c.is === 'donus' ? 'Hayır' : 'Hayır, plandaki yer'
+      }))
+    ) {
+      CS.cikisBak = 0; // yoldayken kesin konum gelince yeniden sorulmaz (cikisBekle)
+      store.set('it_ycn', Object.assign({}, ycnKayit(), { k: 'sec', p: noktaYeri(0), h: k.ll, ht: oto ? Date.now() : 0 }));
+      return false;
+    }
+    if (!cikisDegisir() || (oto && watchId != null)) return false;
+    // soru açıkken başka yere gidildiyse "burası" şimdiki yerdir
+    const y = cikisAnlik(30000);
+    if (y && y.dog <= Math.max(60, k.dog) && hav(y.ll, k.ll) > 300) return cikisUygula(y, true);
+  }
+  if (c.is === 'donus') {
+    yonSec(yon === 'G' ? 'D' : 'G');
+    toast((yon === 'G' ? 'Gidiş' : 'Dönüş') + ' yönü açıldı: YÇN bulunduğunuz yer');
+    return cikisDegisir() && hav(k.ll, noktaYeri(0)) > cikisPay(k) ? cikisTasi(k, 0) : true;
+  }
+  return cikisDegisir() && (!oto || watchId == null) ? cikisTasi(k, c.geride, null, adP, oto) : false;
 }
 // Bu intikali başka bir telefon mu yürütüyor (varmamış, durdurulmamış; son 30 dakikada, hareketi yazılmışsa son 3 saatte yayını var):
-// {o: yayını, s: sunucu satırı}, yoksa null; çekim yoksa ya da kanal 4 sn'de okunamadıysa undefined
-async function cikisBaskaYurutuyor() {
+// {o: yayını, s: sunucu satırı}, yoksa null; çekim yoksa ya da kanal 4 sn'de okunamadıysa undefined. oto: güzergahın bu hâliyle yola
+// çıkılıp son 12 saatte bitirilmiş intikal de sayılır (notundaki YÇN kendiliğinden değişmesin)
+async function cikisBaskaYurutuyor(oto) {
   try {
     if (!(CFG && CFG.c)) return null;
     if (navigator.onLine === false) return undefined;
     const s = await Promise.race([sbSatirOku(), new Promise(r => setTimeout(r, 4000))]);
     if (s === undefined) return undefined;
     const o = s ? await coz(s.veri) : null;
-    if (!o || kendiYayinimMi(o) || konvoyVarmis(o) || o.son) return null;
-    return Date.now() + (CS.saatFark || 0) - (s.t || 0) < (Array.isArray(o.g) && o.g.length ? 180 : 30) * 60000 ? { o, s } : null;
+    if (!o || kendiYayinimMi(o)) return null;
+    const yas = Date.now() + (CS.saatFark || 0) - (s.t || 0),
+      gecti = Array.isArray(o.g) && o.g.length;
+    if (oto && gecti && (s.t || 0) > (CFG.pv || 0) && yas < 12 * 3600e3) return { o, s };
+    if (konvoyVarmis(o) || o.son) return null;
+    return yas < (gecti ? 180 : 30) * 60000 ? { o, s } : null;
   } catch (_) {
     return null;
   }
@@ -206,10 +261,16 @@ async function yeniKonvoySor() {
 // "Yola çık"tan hemen önce: çıkış bulunulan yere alınır. Konum yoksa ya da çıkış ±60 m'den kaba bir konumla taşınacaksa en çok
 // 5 sn daha iyisi beklenir; iyi konum gelmezse plandaki çıkışla başlanır, ilk iyi konumda bakılır
 async function cikisHazirla() {
-  CS.cikisBak = 0;
+  CS.cikisBak = CS.cikisDog = 0;
   if (!cikisDegisir() || konumKapaliMi()) return;
   let k = cikisAnlik(20000);
-  if (k && cikisKarar(k).is === 'kal') return;
+  if (k && cikisKarar(k).is === 'kal') {
+    if (k.dog > CIKIS.kesin) {
+      CS.cikisBak = 1;
+      CS.cikisDog = k.dog;
+    }
+    return;
+  }
   CIKIS.bekler = 1; // ana düğme "Konum alınıyor…" der (560 anaYolYaz)
   anaYolYaz();
   try {
@@ -217,24 +278,156 @@ async function cikisHazirla() {
       const y = await benimKonum(5000);
       if (y && (!k || y.dog < k.dog)) k = { ll: y.ll, dog: y.dog, sp: k ? k.sp : 0, ham: y.ham || (k && k.ham) || 0 };
     }
-    if (!k || k.dog > CIKIS.kaba) CS.cikisBak = 1;
-    else await cikisUygula(k);
+    // bina içinde ilk konum yüzlerce metre sapabilir: kesin konum gelene dek (araç kalkmadan) yeniden bakılır (cikisBekle)
+    if (!k || k.dog > CIKIS.kesin) CS.cikisBak = 1;
+    CS.cikisDog = k && k.dog <= CIKIS.kaba ? k.dog : 0;
+    if (k && k.dog <= CIKIS.kaba) await cikisUygula(k);
   } finally {
     CIKIS.bekler = 0;
     anaYolYaz();
   }
 }
-// Takip konumsuz başladıysa ilk iyi konumda çıkışa bakar. true: çıkış taşınıyor, bu konum ilerlemeye yazılmaz (390 onFix)
+/* Takip konumsuz ya da kaba konumla başladıysa gelen daha iyi konumda çıkışa bakar; kesin konumla (±30 m) ya da araç kalkınca biter.
+   true: çıkış taşınıyor, bu konum ilerlemeye yazılmaz (390 onFix) */
 function cikisBekle(ll, dog, t, ham) {
   if (CIKIS.is) return true;
   if (!CS.cikisBak || dog > CIKIS.kaba || Math.abs(Date.now() - t) > 60000) return false;
-  CS.cikisBak = 0;
+  const ilk = !CS.cikisDog; // çıkışa daha hiç bakılmadı: araç kalkmış olsa da bakılır (cikisKarar geç basılanı tanır)
+  if (!ilk && (speed > 3 || ham > 4)) CS.cikisBak = 0;
+  if (!ilk && (!CS.cikisBak || dog > CS.cikisDog * 0.6)) return false;
+  if (dog <= CIKIS.kesin) CS.cikisBak = 0;
+  CS.cikisDog = dog;
   if (!cikisDegisir()) return false;
   const k = { ll: ll.slice(), dog, sp: speed || 0, ham },
     c = cikisKarar(k);
   if (c.is === 'kal' || c.is === 'donus') return false;
   cikisUygula(k);
   return c.is === 'tasi';
+}
+
+// ---- Yola çıkmadan önce: YÇN kendiliğinden bulunulan yer (v249) ----
+/* Kullanıcı kuralı: YÇN, bulunulan yerdir; bunun için "Yola çık"a ya da bir düğmeye basmak gerekmez (haritada ve notta YÇN önceki
+   intikalin yerinde kalıyordu). Telefon yerinde duruyorken YÇN oraya gelir: haritada kendiliğinden (cikisYer), not açılınca hemen.
+   it_ycn, çıkışın bu telefonda nasıl konduğunu tutar: { k, p: çıkışın yeri (bugünküyle uyuşmuyorsa kayıt sayılmaz), m: adının ait olduğu
+   yer (yerIcinde), dog: çıkışı koyan konumun doğruluğu (m; 0 elle kondu, yoksa bilinmiyor: cikisPay), a: taşınmadan önceki adı,
+   açıklaması ve m'si, h: "Hayır, plandaki yer" denen yer, ht: kendiliğinden sorulana denen "Hayır"ın saati }. k:
+     'ben'   bulunulan yer: 5 km'den yakında sorulmadan, uzakta bir kez sorularak taşınır
+     'sec'   başka bir yer bilerek seçildi ya da "Hayır" dendi: telefon oraya gelene dek dokunulmaz
+     'uzak'  çıkışı başka telefon koydu: dokunulmaz, onu koyan telefon taşır; 12 saat geçince kayıt yok sayılır (o intikal geride kaldı)
+     ''      kayıt yok (eski sürümde ya da kurulumla gelen güzergah): yalnız kurucunun telefonunda; 1,5 km'den uzakta sorulur
+   Araçla gidildiyse 5 dakika durulmadan taşınmaz (ışıkta beklerken YÇN oraya gelmesin); en sık dakikada bir. */
+const YCO = { ll: null, t: 0, arac: 0, bak: 0, sonra: 0, is: 0, z: 0, yazi: '' };
+// Aramadan adıyla seçilen yerleşim (140 yerEtiket, 514 yaSonuc): iğnesi merkezdedir, tam yer değildir
+const YCN_YERLESIM = /^(Şehir|İl|İlçe|Belde|Kasaba|Köy|Mahalle|Mezra|Mevkii?|Yerleşim)( ·|$)/;
+// Bugünkü çıkışın kaydı; yoksa {}
+function ycnKayit() {
+  const e = store.get('it_ycn');
+  try {
+    return e && typeof e.k === 'string' && e.p && hav(e.p, noktaYeri(0)) < 10 ? e : {};
+  } catch (_) {
+    return {};
+  }
+}
+// Çıkış ll'ye kondu (140 dzKaydet, 420 plUygula). k verilmezse telefonun yerine göre: bulunulan yerdeyse (elle konan iğne yerinden
+// oynamaz) ya da adıyla seçilen yerin içindeyse (yerleşim 5 km, başka yer 1,5 km) 'ben', değilse 'sec'. eski: yeni seçilmedi, eski
+// plandan geldi
+function ycnKoy(ll, k, eski) {
+  const p = ll.map(Number),
+    g = cikisAnlik(120000),
+    d = g ? hav(p, g.ll) : Infinity,
+    son = store.get('it_sonAra'),
+    ara = Array.isArray(son) && son.find(x => x && Array.isArray(x.ll) && hav(x.ll, p) < 10),
+    r = ilceAdi(p, 80) || (ara && YCN_YERLESIM.test(ara.alt || '')) ? CIKIS.sormadan : 1500;
+  let dog;
+  if (!k) {
+    if (((ara || r > 1500) && d <= r) || (eski && d <= CIKIS.sormadan)) k = 'ben';
+    else if (eski) return store.del('it_ycn');
+    else if (d <= Math.max(CIKIS.yakin, Math.min(g ? g.dog : 0, 800))) {
+      k = 'ben';
+      dog = 0;
+    } else k = 'sec';
+  }
+  store.set('it_ycn', { k, p, m: [...p, r], dog });
+}
+// Kullanıcı yönü değiştirdi (402 yonSec): yeni çıkışın yakınındaysa oradan çıkıyordur, YÇN telefonla gelir (o çıkışın kaydı varsa kalır)
+function ycnYon() {
+  const g = cikisAnlik(120000);
+  if (g && R.length && !ycnKayit().k && hav(g.ll, noktaYeri(0)) < CIKIS.varis) ycnKoy(noktaYeri(0), 'ben');
+}
+// Haritanın GPS kipinden her konumda (280): telefonun ne zamandır yerinde durduğunu izler, çıkışa bakar
+function cikisYer(ll, dog) {
+  const an = Date.now();
+  if (!YCO.ll || hav(YCO.ll, ll) > Math.max(25, Math.min(dog, 100))) {
+    YCO.ll = ll.slice();
+    YCO.t = an;
+  }
+  if (GM.sp > 4 || GM.ham > 6) YCO.arac = an;
+  const y = cikisUzak();
+  if (y !== YCO.yazi) {
+    YCO.yazi = y;
+    if (RC.ilk !== 1) render(false); // "noktadayız" ↔ "12 km uzakta"
+  }
+  // dururken konum seyrek gelir (000): son konumdan 6 sn sonra bir kez daha bakılır
+  clearTimeout(YCO.z);
+  YCO.z = setTimeout(() => cikisOto().catch(() => {}), 6200);
+  cikisOto().catch(() => {});
+}
+// Yola çıkmadan önce çıkış noktası bulunulan yerde değilse uzaklığı ("12 km uzakta"); yanındaysa ya da konum yoksa ''
+function cikisUzak() {
+  if (watchId != null || CS.izle || !R.length) return '';
+  const k = cikisAnlik(10 * 60000);
+  if (!k) return '';
+  const d = hav(k.ll, noktaYeri(0));
+  return d > Math.max(1500, k.dog) ? kmYaz(d) + ' uzakta' : '';
+}
+// Kullanıcı başka bir işteyken (bilgi notu dışında bir pencere, menü, haritadan yer seçme, yol tarifi, tekrar oynatma) çıkış
+// kendiliğinden taşınmaz
+function ycoMesgul() {
+  const u = pencereUst(),
+    B = document.body.classList;
+  if (u && u.id !== 'ovNot') return true;
+  return (!u && $('cekmece').classList.contains('acik')) || B.contains('ytAcik') || B.contains('haritaSec') || TK.on || $('simOn').checked;
+}
+// k konumuna göre çıkışın kendiliğinden yapılacak işi (cikisKarar) ya da yoksa null
+function ycoIs(k) {
+  if (!k || k.sp > 1 || k.ham > 1.5 || !cikisDegisir()) return null;
+  const e = ycnKayit(),
+    kim = e.k === 'uzak' && Date.now() - ((CFG && CFG.pv) || 0) > 12 * 3600e3 ? '' : e.k;
+  if (kim ? kim === 'uzak' : !(store.get('it_hesap') || {}).kurucu) return null;
+  const c = cikisKarar(k);
+  if (k.dog > Math.max(100, Math.min(1000, c.d / 10))) return null; // kaba konum: çıkış çok uzaktaysa yine de yeğdir, iyisi gelince düzelir
+  if (c.is === 'kal') {
+    // telefon çıkışın yanında: bundan sonra YÇN telefonla gelir (bilerek konan iğne 50 m içinde yerinde kalır)
+    const y =
+      kim !== 'ben' ? { k: 'ben', dog: kim ? 0 : undefined } : !(e.dog <= CIKIS.kesin) && !(k.dog > e.dog * 0.6) ? { dog: k.dog } : null;
+    if (y && c.d <= Math.max(CIKIS.yakin, k.dog)) store.set('it_ycn', Object.assign({ p: noktaYeri(0) }, e, y));
+    return null;
+  }
+  // varıştaysa dönüş yönü sorularak açılır; arkada kalan nokta sorulmadan güzergahtan çıkarılmaz; "Hayır" denen yerde yeniden sorulmaz
+  if (kim === 'sec' || (e.h && hav(e.h, k.ll) < CIKIS.sormadan)) return null;
+  if (c.is === 'tasi' && (c.geride || (!kim && c.d >= 1500))) c.is = 'sor';
+  return c;
+}
+// not: bilgi notu açıldı (yerinde durma süresi beklenmez)
+async function cikisOto(not) {
+  const an = Date.now();
+  if (YCO.is || CIKIS.is || CIKIS.hazir || RC.ilk !== 0 || document.hidden) return;
+  if (watchId != null || CS.izle || CS.es || AR.w != null || CK.w != null || an - YCO.arac < 300000) return;
+  if (!not && (an < YCO.sonra || an - YCO.t < 6000 || an - YCO.bak < 5000)) return;
+  YCO.bak = an;
+  if (ycoMesgul() || !ycoIs(cikisAnlik(20000))) return;
+  YCO.is = 1;
+  let kaba = 0; // kaba konumla konduysa düzeltmeye daha erken bakılır
+  try {
+    // başka telefonda değişen güzergahın üstüne eskisi yazılmasın: sunucudaki son hâli görülmeden taşınmaz
+    if (CFG && CFG.c && an - GZ.okunduT > 60000 && !(await gzOku())) return;
+    const k = cikisAnlik(30000),
+      c = ycoIs(k);
+    if (c) kaba = (await cikisUygula(k, false, c)) && k.dog > CIKIS.kesin;
+  } finally {
+    YCO.is = 0;
+    YCO.sonra = Date.now() + (kaba ? 15000 : 60000);
+  }
 }
 
 // ---- Bilgi notunun üstündeki öneri: yola çıkmadan hazırlanan notta YÇN bulunulan yerde değilse ----
@@ -250,6 +443,7 @@ function cikisNotYaz() {
   }
   if (k && k.dog <= CIKIS.kaba) c = cikisKarar(k);
   const goster = !!c && c.is !== 'kal' && c.d > 100;
+  if (goster && pencereAcikMi('ovNot')) cikisOto(true).catch(() => {}); // YÇN kendiliğinden gelir; gelmezse öneri kalır
   gizle(el, !goster);
   if (goster)
     yaz(
@@ -298,7 +492,7 @@ async function dzCikisBuraya() {
     }
     // taslakta durak eklenip çıkarıldıysa arkada kalan nokta hesaplanmaz (sıra güzergahınkiyle aynı değildir)
     const kirli = !!(DZ.kirli && DZ.taslak);
-    if (!(await cikisTasi(k.ll, kirli ? 0 : cikisKarar({ ll: k.ll, dog: 0, sp: 0 }).geride, kirli ? DZ.taslak : null)))
+    if (!(await cikisTasi(k, kirli ? 0 : cikisKarar({ ll: k.ll, dog: 0, sp: 0 }).geride, kirli ? DZ.taslak : null)))
       toast('Güzergah kaydedilemedi, yeniden deneyin');
   } finally {
     b.disabled = false;

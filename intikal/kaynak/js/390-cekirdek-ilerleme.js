@@ -266,7 +266,7 @@ function render(fit) {
     bitti = varisVar();
   let d;
   if (bitti) d = 'Bitiş noktasına ulaşıldı: ' + kod(last()) + ' ' + ad(last());
-  else if (c >= 0) d = kod(c) + ' ' + ad(c) + ' – noktadayız';
+  else if (c >= 0) d = kod(c) + ' ' + ad(c) + (c === 0 && cikisUzak() ? ' · ' + cikisUzak() : ' – noktadayız');
   else {
     const lp = [...gecilen].sort((a, b) => b - a)[0];
     d = lp != null ? kod(lp) + ' ' + ad(lp) + ' geçildi' : 'Harekete hazır';

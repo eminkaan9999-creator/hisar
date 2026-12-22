@@ -572,5 +572,8 @@ const onayYanit = sonuc => {
 };
 $('onE').addEventListener('click', () => onayYanit(true));
 $('onH').addEventListener('click', () => onayYanit(false));
+// Kutu yanıtsız kapatıldıysa (oturum düşünce açılan giriş penceresi bütün pencereleri kapatır: 180) "Vazgeç" sayılır; yoksa soruyu bekleyen
+// iş ("Yola çık") askıda kalıyor, sonraki sorular da hiç görünmüyordu
+$('ovOnay').addEventListener('pencere:kapandi', () => onayYanit(false));
 const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 const dec = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/\s+/g, '').replace(/^.*#k=/, '')))));

@@ -473,6 +473,17 @@ try {
     await kapanmasini(A, 'ovOnay');
     const y = await p.evaluate(() => window.__sinamaOnaylar);
     dogrula(JSON.stringify(y) === '[true,false]', 'yanıtlar sırayla dönmeli: ' + JSON.stringify(y));
+    // kutu yanıtsız kapatılırsa (oturum düşünce bütün pencereler kapanır) soru "Vazgeç" sayılır, sıradaki sorulur: bekleyen iş askıda kalmaz
+    await p.evaluate(() => {
+      window.__sinamaOnaylar = Promise.all([onay('Üçüncü soru'), onay('Dördüncü soru')]);
+    });
+    await p.waitForSelector('#ovOnay.open');
+    await p.evaluate(() => pencereKapat('ovOnay'));
+    await p.waitForFunction(() => document.getElementById('onT').textContent === 'Dördüncü soru');
+    await p.click('#onE');
+    await kapanmasini(A, 'ovOnay');
+    const z = await p.evaluate(() => window.__sinamaOnaylar);
+    dogrula(JSON.stringify(z) === '[false,true]', 'yanıtsız kapanan soru "Vazgeç" sayılmalı: ' + JSON.stringify(z));
     // yanıttan hemen sonra sayfayı yenileyen iş: kutu kapanırken geçmiş eşitlemesi yenilemeyi iptal etmemeli
     await A.yenilenmeBekle(async () => {
       await p.evaluate(() => {

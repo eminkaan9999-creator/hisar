@@ -1034,9 +1034,11 @@ async function ikiTelefon(o) {
     );
   }
 
-  // 2) yarış: eski okumayla üzerine yazma + arada sunucudakini alma
-  {
-    const { T, yazimlar, sunucudaki } = await dunyaKur2('esC', 'esD');
+  // 2) yarış: eski okumayla üzerine yazma + arada sunucudakini alma. C'nin yazdığını kaybettiği an kısadır (doğrulama okuması geri
+  // getirir): yüklü makinede yakalanamazsa yarış yeni telefonlarla baştan kurulur
+  for (let deneme = 1; ; deneme++) {
+    const dAd = 'esD' + deneme,
+      { T, yazimlar, sunucudaki } = await dunyaKur2('esC' + deneme, dAd);
     const [C, D] = T;
     // D'nin okuması hep "satır yok" döner (C'nin yazdığından önce okumuş gibi); yazması sunucuya gider
     const okuma = /\/rest\/v1\/konum/;
@@ -1048,22 +1050,30 @@ async function ikiTelefon(o) {
     await D.page.waitForTimeout(400); // D, C'den sonra yazar
     await D.page.fill('#nbTel0', tel);
     await birak(D);
-    await bekle(() => yazimlar().some(y => y.tel === 'esD'), { zamanAsimi: 15000, aciklama: 'D göndermedi' });
-    dogrula(telVar(sunucudaki()) && !sbVar(sunucudaki()), 'D’nin eski okumayla yazdığı sunucuda değil (yarış kurulamadı)');
-    // C uygulamaya döner: sunucudakini (D'ninkini) alır, kendi yazdığı bu telefonda da kaybolur
-    await gorunur(C);
-    await bekle(
-      async () => {
-        const n = (await C.depoOku('it_cfg')).n;
-        return telVar(n) && !sbVar(n);
-      },
-      { zamanAsimi: 2000, aralik: 50, aciklama: 'C sunucudakini almadı (yarış kurulamadı)' }
-    );
+    await bekle(() => yazimlar().some(y => y.tel === dAd), { zamanAsimi: 15000, aciklama: 'D göndermedi' });
+    try {
+      dogrula(telVar(sunucudaki()) && !sbVar(sunucudaki()), 'D’nin eski okumayla yazdığı sunucuda değil (yarış kurulamadı)');
+      // C uygulamaya döner: sunucudakini (D'ninkini) alır, kendi yazdığı bu telefonda da kaybolur
+      await gorunur(C);
+      await bekle(
+        async () => {
+          const n = (await C.depoOku('it_cfg')).n;
+          return telVar(n) && !sbVar(n);
+        },
+        { zamanAsimi: 2000, aralik: 50, aciklama: 'C sunucudakini almadı (yarış kurulamadı)' }
+      );
+    } catch (e) {
+      if (deneme === 3) throw e;
+      yaz('   · yarış ' + deneme + '. denemede kurulamadı, yeniden kuruluyor');
+      for (const t of T) await o.kapat(t);
+      continue;
+    }
     await D.page.unroute(okuma, eski);
     // C'nin doğrulama okuması yazdığını geri getirir; birleşik hâl sunucuya, oradan D'ye gider
     await birlesti(T, sunucudaki, yazimlar);
     await sonDenetim(T);
     yaz('   · yarış: D eski okumayla C’nin yazdığını ezdi, C sunucudakini aldı; C’nin doğrulama okuması yazdığını geri getirdi');
+    break;
   }
 }
 

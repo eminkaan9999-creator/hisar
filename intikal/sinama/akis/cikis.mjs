@@ -14,6 +14,15 @@
 //   guncel    uygulama açılır açılmaz "Yola çık": sunucudaki yeni güzergah (başka telefonda taşınmış çıkış) önce alınır; yola çıktıktan
 //             sonra gelirse de YÇN yine bulunulan yer olur
 //   eski      telefonun saatler önceki konumu hızlı konvoyda çıkış sayılmaz
+//   oto       yola çıkmadan, düğmeye basmadan (v249): telefon yerinde duruyorken YÇN oraya gelir, harita yerinden oynamaz; telefon 5 km
+//             içinde başka yere giderse not açılınca yine gelir, ilk yerine dönünce adı ve açıklaması da döner
+//   otosoru   çıkış uzaktaysa bir kez sorulur; "Hayır" denince notta ve "Yola çık"ta yeniden sorulmaz, "Evet" YÇN'yi taşır
+//   donusoto  varış noktasındayken (yola çıkmadan): dönüş yönü bir kez sorularak açılır, YÇN bulunulan yer; yön elle değiştirilince sorulmaz
+//   dokunma   kurucu olmayan telefon, bilerek seçilen çıkış, başka telefonun koyduğu çıkış, yeni duran araç ve biten intikal: dokunulmaz
+//             (başka telefonun intikali 12 saatten eskiyse yeniden bulunulan yer)
+//   durdu     "Yola çık" denip yola çıkılmadan durduruldu (kayıtsız eski sürümde de): başka yerde açılınca YÇN yine telefonla gelir
+//   ince      yola çıkmadan: kaba konumla konan ya da 35 m yanda kalmış YÇN kesin konumda tam yerine oturur; elle konan iğne oynamaz
+//   kaba      "Yola çık"ta ilk konum kabaysa kesin konum gelince YÇN düzelir; araç kalktıktan sonra düzelmez
 // Koş: node sinama/akis/cikis.mjs [--bolum=yakin,not]
 import { createCipheriv, randomBytes } from 'node:crypto';
 import {
@@ -44,16 +53,18 @@ const sonuclar = [];
 const kopya = o => JSON.parse(JSON.stringify(o));
 const uyu = ms => new Promise(r => setTimeout(r, ms));
 const yer = p => [+p[4], +p[5]];
-// sunucuya başka telefonun yazdığı güzergah satırı
+// sunucuya başka telefonun yazdığı satır (ek: 'g' güzergah, '' konvoyun yayını)
+const satirYaz = (d, ek, o, t = Date.now()) => {
+  const iv = randomBytes(12),
+    c = createCipheriv('aes-256-gcm', Buffer.from(d.kurulum.cfg.c.k, 'base64'), iv),
+    kanal = d.kurulum.kimlik.kanal + ek,
+    veri = Buffer.concat([iv, c.update(JSON.stringify(o), 'utf8'), c.final(), c.getAuthTag()]).toString('base64');
+  d.sunucu.tablo.konum.set(kanal, { kanal, veri, t: new Date(t).toISOString(), sil_h: null });
+};
 const guzergahYaz = (d, pts) => {
-  const K = d.kurulum,
-    iv = randomBytes(12),
-    c = createCipheriv('aes-256-gcm', Buffer.from(K.cfg.c.k, 'base64'), iv),
-    pv = Date.now() + 1000,
-    n = { ...(K.cfg.n || {}), iid: (K.cfg.n || {}).iid || 0, nv: pv };
-  const kanal = K.kimlik.kanal + 'g',
-    veri = Buffer.concat([iv, c.update(JSON.stringify({ pv, pts, n }), 'utf8'), c.final(), c.getAuthTag()]).toString('base64');
-  d.sunucu.tablo.konum.set(kanal, { kanal, veri, t: new Date().toISOString(), sil_h: null });
+  const n0 = d.kurulum.cfg.n || {},
+    pv = Date.now() + 1000;
+  satirYaz(d, 'g', { pv, pts, n: { ...n0, iid: n0.iid || 0, nv: pv } });
   return pv;
 };
 const nokta = async (t, i = 0) => {
@@ -485,6 +496,10 @@ await bolum(
     p.on('request', r => istek.push(r.url()));
     await p.click('#bNot');
     await p.waitForSelector('#ovNot.open');
+    // çıkış uzakta: not açılınca bir kez sorulur; "Hayır" denince öneri notun üstünde kalır
+    await p.waitForSelector('#ovOnay.open');
+    dogrula(/Buradan mı çıkıyorsunuz/.test(await p.textContent('#onT')), 'not açılınca çıkış sorulmadı');
+    await p.click('#onH');
     await p.waitForSelector('#notYcn:not([hidden])');
     dogrula(
       /1[.,]8 km uzakta \(Çınarlı\)/.test(await p.textContent('#notYcnYazi')),
@@ -575,8 +590,365 @@ await bolum(
   'saatler önceki konum hızlı konvoyda çıkış sayılmaz'
 );
 
+// ---- Yola çıkmadan, düğmeye basmadan (v249) ----
+/** Telefon sure ms boyunca ll'de durur (saniyede bir konum) */
+const dur = async (t, ll, sure) => {
+  for (const son = Date.now() + sure; Date.now() < son;) {
+    await t.konumAyarla(ll[0], ll[1], { hiz: 0, dogruluk: 9 });
+    await uyu(900);
+  }
+};
+const sunucuCikisi = d => {
+  const s = d.sunucu.satir(d.kurulum.kimlik.kanal, 'g'),
+    o = s && satirCoz(d.kurulum, s.veri);
+  return o ? yer(o.pts[0]) : null;
+};
+const soruVar = t => t.page.evaluate(() => !!document.querySelector('#ovOnay.open'));
+await bolum(
+  'oto',
+  async () => {
+    const d = await kur({}),
+      P0 = yer(d.P[0]),
+      BEN = [P0[0] - 0.0108, P0[1]], // ≈1,2 km
+      OTE = [BEN[0] - 0.0234, BEN[1]]; // oradan ≈2,6 km
+    d.P[0][3] = '1. Bölük';
+    const A = await d.ac('A', { konum: BEN }),
+      p = A.page;
+    await anaEkran(A);
+    await gpsBekle(A);
+    const goruntu = () =>
+      p.evaluate(() => {
+        const e = document.querySelector('.hrt-gps').closest('.leaflet-marker-icon').getBoundingClientRect();
+        return [...haritaMerkez().map(x => +x.toFixed(4)), Math.round(e.left), Math.round(e.top)].join();
+      });
+    await p.evaluate(ll => navOrtala(ll, 16), BEN);
+    await uyu(1500);
+    const once = await goruntu();
+    await bekle(async () => (await sapma(A, BEN)) < 5, { aciklama: 'YÇN kendiliğinden bulunulan yere gelmedi', zamanAsimi: 15000 });
+    dogrula(!(await soruVar(A)), '1,2 km için soru sorulmamalı');
+    dogrula(
+      (await nokta(A))[2] === d.P[0][2] && (await nokta(A))[3] === '1. Bölük',
+      'ad ve açıklama korunmalı: ' + JSON.stringify(await nokta(A))
+    );
+    dogrula((await A.depoOku('it_cfg')).p.length === d.P.length, 'ara noktalar değişmemeli');
+    await bekle(() => mesafe(BEN, sunucuCikisi(d) || P0) < 5, { aciklama: 'yeni çıkış sunucuya gitmedi' });
+    await uyu(1500);
+    dogrula((await goruntu()) === once, 'harita yerinden oynadı: ' + once + ' → ' + (await goruntu()));
+    dogrula((await pinFarki(A)) < 14, 'YÇN iğnesi mavi noktanın üstünde değil: ' + (await pinFarki(A)) + ' px');
+    // uygulama kapalıyken 2,6 km öteye gidildi: not açılınca YÇN sorulmadan orada, adı oranın adı
+    await A.konumAyarla(OTE[0], OTE[1], { hiz: 0, dogruluk: 9 });
+    await A.yenile();
+    await anaEkran(A);
+    await gpsBekle(A);
+    await p.click('#bNot');
+    await p.waitForSelector('#ovNot.open');
+    await bekle(async () => (await sapma(A, OTE)) < 5, { aciklama: 'not açılınca YÇN gelmedi' });
+    dogrula(!(await soruVar(A)), 'telefonla gelen YÇN için soru sorulmamalı');
+    dogrula(!(await nokta(A))[3], 'eski yerin açıklaması kalmamalı');
+    // ilk yerine döndü: adı ve açıklaması da döner
+    await A.konumAyarla(BEN[0], BEN[1], { hiz: 0, dogruluk: 9 });
+    await A.yenile();
+    await anaEkran(A);
+    await gpsBekle(A);
+    await p.click('#bNot');
+    await bekle(async () => (await sapma(A, BEN)) < 5, { aciklama: 'dönünce YÇN geri gelmedi' });
+    dogrula((await nokta(A))[2] === d.P[0][2] && (await nokta(A))[3] === '1. Bölük', 'ilk ad dönmedi: ' + JSON.stringify(await nokta(A)));
+    await A.context.close();
+  },
+  'düğmeye basmadan YÇN telefonun olduğu yere gelir; harita oynamaz, adı korunur'
+);
+
+await bolum(
+  'otosoru',
+  async () => {
+    const d = await kur({}),
+      P0 = yer(d.P[0]),
+      BEN = [P0[0] - 0.108, P0[1]]; // ≈12 km
+    const A = await d.ac('A', { konum: null }),
+      p = A.page;
+    await anaEkran(A);
+    await A.konumAyarla(BEN[0], BEN[1], { dogruluk: 90, hiz: 0 });
+    await p.waitForSelector('#ovOnay.open', { timeout: 20000 });
+    dogrula(/Buradan mı çıkıyorsunuz/.test(await p.textContent('#onT')), 'soru: ' + (await p.textContent('#onT')));
+    await p.click('#onH');
+    await uyu(500);
+    dogrula((await sapma(A, P0)) < 5, '"Hayır" plandaki çıkışı korumalı');
+    await p.click('#bNot');
+    await p.waitForSelector('#ovNot.open');
+    await p.waitForSelector('#notYcn:not([hidden])');
+    await uyu(1200);
+    dogrula(!(await soruVar(A)), 'notta yeniden sorulmamalı');
+    await anaEkran(A);
+    await p.click('#anaYol');
+    await p.waitForFunction(() => localStorage.getItem('it_takip') === '1', null, { timeout: 15000 });
+    dogrula(!(await soruVar(A)) && (await sapma(A, P0)) < 5, 'az önce "Hayır" dendi: "Yola çık"ta yeniden sorulmamalı');
+    await A.konumAyarla(BEN[0], BEN[1], { dogruluk: 8, hiz: 0 });
+    await uyu(1500);
+    dogrula(!(await soruVar(A)) && (await sapma(A, P0)) < 5, 'yolda kesin konum gelince yeniden sorulmamalı');
+    await A.context.close();
+    // "Evet": YÇN burası
+    const d2 = await kur({}),
+      E = await d2.ac('E', { konum: BEN });
+    await anaEkran(E);
+    await E.page.waitForSelector('#ovOnay.open', { timeout: 20000 });
+    await E.page.click('#onE');
+    await bekle(async () => (await sapma(E, BEN)) < 5, { aciklama: '"Evet" YÇN\'yi taşımadı' });
+    dogrula(!/km uzakta/.test(await E.page.textContent('#panel')), 'panelde eski uzaklık kaldı');
+    await E.context.close();
+  },
+  'çıkış uzaktaysa bir kez sorulur'
+);
+
+await bolum(
+  'donusoto',
+  async () => {
+    const kurB = async (ad, depo) => {
+      const d = await kur({}),
+        P0 = yer(d.P[0]),
+        PB = yer(d.P.at(-1)),
+        BEN = [PB[0] + 0.0108, PB[1]]; // varıştan ≈1,2 km
+      const t = await d.ac(ad, { konum: BEN, depo: depo ? depo(P0) : {} });
+      await anaEkran(t);
+      return { d, P0, PB, BEN, t };
+    };
+    const evet = async () => {
+      const { d, P0, BEN, t } = await kurB('E');
+      await t.page.waitForSelector('#ovOnay.open', { timeout: 20000 });
+      dogrula(/Varış noktasındasınız/.test(await t.page.textContent('#ovOnay')), 'soru: ' + (await t.page.textContent('#ovOnay')));
+      await t.page.click('#onE');
+      await bekle(async () => (await sapma(t, BEN, -1)) < 5, { aciklama: '"Evet" YÇN\'yi buraya almadı' });
+      dogrula((await t.depoOku('it_yon')) === 'D', 'dönüş yönü açılmadı');
+      dogrula((await sapma(t, P0)) < 5, 'gidişin çıkışı değişmemeli');
+      dogrula((await nokta(t, -1))[2] === d.P.at(-1)[2], '1,5 km içinde ad korunmalı');
+      dogrula(!/km uzakta/.test(await t.page.textContent('#panel')), 'panelde eski uzaklık kaldı');
+      await t.context.close();
+    };
+    const hayir = async () => {
+      const { P0, PB, t } = await kurB('H');
+      await t.page.waitForSelector('#ovOnay.open', { timeout: 20000 });
+      await t.page.click('#onH');
+      await uyu(500);
+      await t.page.click('#anaYol');
+      await t.page.waitForFunction(() => localStorage.getItem('it_takip') === '1', null, { timeout: 15000 });
+      dogrula(!(await soruVar(t)), 'az önce "Hayır" dendi: yeniden sorulmamalı');
+      dogrula((await t.depoOku('it_yon')) !== 'D', '"Hayır" denince yön değişmemeli');
+      dogrula((await sapma(t, P0)) < 5 && (await sapma(t, PB, -1)) < 5, '"Hayır" güzergahı korumalı');
+      await t.context.close();
+    };
+    // çıkış bilerek seçilmişti (soru yok); "Yönü değiştir"ince dönüşün çıkışı sorulmadan bulunulan yere gelir
+    const elle = async () => {
+      const { PB, BEN, t } = await kurB('Y', P0 => ({ it_ycn: { k: 'sec', p: P0 } }));
+      await gpsBekle(t);
+      await dur(t, BEN, 8000);
+      dogrula(!(await soruVar(t)) && (await sapma(t, PB, -1)) < 5, 'bilerek seçilen çıkışta sorulmamalı');
+      await t.page.evaluate(() => yonSec('D'));
+      for (const son = Date.now() + 15000; Date.now() < son && (await sapma(t, BEN, -1)) > 5;) await dur(t, BEN, 900);
+      dogrula((await sapma(t, BEN, -1)) < 5 && !(await soruVar(t)), 'yön değişince YÇN gelmedi: ' + (await sapma(t, BEN, -1)) + ' m');
+      await t.context.close();
+    };
+    await Promise.all([evet(), hayir(), elle()]);
+  },
+  'varış noktasında dönüş yönü sorularak açılır, YÇN bulunulan yer'
+);
+
+await bolum(
+  'dokunma',
+  async () => {
+    const dene = async (ad, sec, hazirla) => {
+      const d = await kur({}),
+        P0 = yer(d.P[0]),
+        BEN = [P0[0] - 0.0108, P0[1]];
+      const A = await d.ac(ad, { konum: BEN, ...(typeof sec === 'function' ? sec(P0, d) : sec) });
+      if (hazirla) await hazirla(A, d, BEN);
+      await anaEkran(A);
+      await gpsBekle(A);
+      if (ad !== 'araç') await dur(A, BEN, 11000);
+      else await dur(A, BEN, 9000);
+      dogrula(!(await soruVar(A)) && (await sapma(A, P0)) < 5, ad + ': YÇN kendiliğinden değişmemeli (' + (await sapma(A, P0)) + ' m)');
+      await A.context.close();
+    };
+    // bu güzergahla bitirilmiş intikal (yayını başka telefondan): notundaki YÇN değişmesin; 12 saat geçince yeniden bulunulan yer
+    const biten = (d, saat) => {
+      const t = Date.now() - saat * 3600e3;
+      d.kurulum.cfg.pv = t - 5 * 3600e3;
+      satirYaz(d, '', { v: 1, cid: 'baskatelefon', sc: 'b', sad: 'Y', t, y: 'G', p: 9000, g: [0, 1], ev: [], son: 1 }, t);
+      return {};
+    };
+    await Promise.all([
+      dene('biten', (_, d) => biten(d, 1)),
+      (async () => {
+        const d = await kur({}),
+          P0 = yer(d.P[0]),
+          BEN = [P0[0] - 0.0108, P0[1]];
+        biten(d, 13); // çıkışı da o telefon koymuştu
+        const A = await d.ac('eski', { konum: BEN, depo: { it_ycn: { k: 'uzak', p: P0 } } });
+        await anaEkran(A);
+        await bekle(async () => (await sapma(A, BEN)) < 5, { aciklama: 'dünkü intikalden sonra YÇN gelmedi', zamanAsimi: 20000 });
+        await A.context.close();
+      })(),
+      dene('sürücü', { profil: KISILER.surucu, kurucu: false }),
+      dene('seçilen', P0 => ({ depo: { it_ycn: { k: 'sec', p: P0 } } })),
+      dene('başkasının', (P0, d) => {
+        d.kurulum.cfg.pv = Date.now() - 3600e3;
+        return { depo: { it_ycn: { k: 'uzak', p: P0 } } };
+      })
+    ]);
+    // araçla gelindi, yeni durdu (ışık): beklenir
+    await dene('araç', {}, async (A, d, BEN) => {
+      const P0 = yer(d.P[0]);
+      await gpsBekle(A);
+      await konumYurut(A, { dan: P0, a: BEN, hiz: 60, adim: 400, sure: 5000 });
+    });
+    // seçilen yerin türü: yerleşim merkezi (içindeyken) bulunulan yer sayılır, haritadan seçilen yer sayılmaz
+    const d = await kur({}),
+      P0 = yer(d.P[0]),
+      BEN = [P0[0] - 0.0108, P0[1]],
+      A = await d.ac('A', {
+        konum: BEN,
+        depo: { it_sonAra: [{ ll: P0, ad: 'Çınarlı', alt: 'Köy · Örnek' }], it_ycn: { k: 'uzak', p: P0 } }
+      });
+    await anaEkran(A);
+    await gpsBekle(A);
+    const tur = async (ll, eski) => {
+      await A.page.evaluate(([x, e]) => ycnKoy(x, '', e), [ll, !!eski]);
+      return (await A.depoOku('it_ycn')) || {};
+    };
+    dogrula(
+      (await tur(P0)).k === 'ben' && (await tur(P0)).m[2] === 5000,
+      'içinde bulunulan yerleşim adıyla seçilmişse YÇN telefonla gelmeli'
+    );
+    dogrula((await tur([P0[0] + 0.004, P0[1] + 0.004], true)).k === 'ben', 'eski planın yakındaki çıkışı telefonla gelmeli');
+    dogrula(!(await tur([P0[0] + 0.4, P0[1]], true)).k, 'eski planın uzak çıkışı bilerek seçilmiş sayılmamalı');
+    dogrula((await tur([P0[0] + 0.004, P0[1] + 0.004])).k === 'sec', 'haritadan seçilen yere dokunulmamalı');
+    dogrula((await tur([BEN[0] + 0.0003, BEN[1]])).k === 'ben', 'bulunulan yerden seçilen çıkış telefonla gelmeli');
+    dogrula((await tur([BEN[0] + 0.0008, BEN[1]])).k === 'sec', '≈90 m öteye konan iğneye dokunulmamalı');
+    await A.context.close();
+  },
+  'kurucu olmayan telefon, bilerek seçilen ya da başkasının koyduğu çıkış, yeni duran araç: dokunulmaz'
+);
+
+await bolum(
+  'durdu',
+  async () => {
+    // kayıt: v249'un kaydı var; yoksa v248 gibi yalnız güzergahta kalmış (it_ycn yok)
+    const dene = async kayit => {
+      const d = await kur({}),
+        P0 = yer(d.P[0]),
+        BEN = [P0[0] - 0.0162, P0[1]], // ≈1,8 km
+        OTE = [BEN[0] - 0.0108, BEN[1]]; // oradan ≈1,2 km
+      const A = await d.ac(kayit ? 'K' : 'E', { konum: BEN });
+      await anaEkran(A);
+      await gpsBekle(A);
+      await intikalBaslat(A);
+      await bekle(async () => (await sapma(A, BEN)) < 5, { aciklama: '"Yola çık" YÇN\'yi taşımadı' });
+      await dur(A, BEN, 3000);
+      await intikalDurdur(A);
+      if (!kayit) await A.page.evaluate(() => localStorage.removeItem('it_ycn'));
+      await A.konumAyarla(OTE[0], OTE[1], { hiz: 0, dogruluk: 9 });
+      await A.yenile();
+      await anaEkran(A);
+      await gpsBekle(A);
+      for (const son = Date.now() + 15000; Date.now() < son && (await sapma(A, OTE)) > 5;) await dur(A, OTE, 900);
+      dogrula(!(await soruVar(A)) && (await sapma(A, OTE)) < 5, A.ad + ': YÇN gelmedi: ' + (await sapma(A, OTE)) + ' m');
+      dogrula((await pinFarki(A)) < 14, A.ad + ': YÇN iğnesi mavi noktanın üstünde değil: ' + (await pinFarki(A)) + ' px');
+      await A.context.close();
+    };
+    await Promise.all([dene(true), dene(false)]);
+  },
+  'yola çıkılmadan durdurulan intikalden sonra YÇN yine telefonla gelir'
+);
+
+await bolum(
+  'ince',
+  async () => {
+    const YAN = 0.000315; // ≈35 m
+    const bekleYer = async (t, ll, ms) => {
+      for (const son = Date.now() + ms; Date.now() < son && (await sapma(t, ll)) > 3;) await dur(t, ll, 900);
+      return sapma(t, ll);
+    };
+    const dene = async (ad, hazirla) => {
+      const d = await kur({}),
+        P0 = yer(d.P[0]);
+      const { konum, depo, son } = hazirla(P0, d);
+      const t = await d.ac(ad, { konum, depo: depo || {} });
+      await anaEkran(t);
+      if (konum) await gpsBekle(t);
+      await son(t, P0);
+      dogrula(!(await soruVar(t)), ad + ': soru sorulmamalı');
+      await t.context.close();
+    };
+    await Promise.all([
+      // bina içi: ilk konum ±65 m ve 35 m yanda; kesin konum gelince iğne mavi noktanın üstüne gelir
+      dene('kaba', P0 => {
+        const BEN = [P0[0] - 0.009, P0[1]],
+          KABA = [BEN[0] + YAN, BEN[1]];
+        return {
+          konum: null,
+          son: async t => {
+            await t.konumAyarla(KABA[0], KABA[1], { dogruluk: 65, hiz: 0 });
+            await bekle(async () => (await sapma(t, KABA)) < 3, { aciklama: 'kaba konumla YÇN gelmedi', zamanAsimi: 20000 });
+            const s = await bekleYer(t, BEN, 30000);
+            dogrula(s <= 3, 'kesin konumda YÇN yerine oturmadı: ' + s + ' m');
+            dogrula((await pinFarki(t)) < 3, 'YÇN iğnesi mavi noktanın üstünde değil: ' + (await pinFarki(t)) + ' px');
+          }
+        };
+      }),
+      // eski sürümün bıraktığı çıkış (kayıtsız) 35 m yanda
+      dene('eski', P0 => {
+        const BEN = [P0[0] - YAN, P0[1]];
+        return {
+          konum: BEN,
+          son: async t => {
+            const s = await bekleYer(t, BEN, 25000);
+            dogrula(s <= 3, 'kayıtsız YÇN yerine oturmadı: ' + s + ' m');
+          }
+        };
+      }),
+      // iğneyi kullanıcı 35 m öteye koydu
+      dene('elle', P0 => {
+        const BEN = [P0[0] - YAN, P0[1]];
+        return {
+          konum: BEN,
+          depo: { it_ycn: { k: 'ben', p: P0, dog: 0 } },
+          son: async t => {
+            await dur(t, BEN, 14000);
+            dogrula((await sapma(t, P0)) < 3, 'elle konan iğne oynadı: ' + (await sapma(t, P0)) + ' m');
+          }
+        };
+      })
+    ]);
+  },
+  'YÇN iğnesi mavi noktanın yanında değil tam üstünde durur'
+);
+
+await bolum(
+  'kaba',
+  async () => {
+    const dene = async kalkti => {
+      const d = await kur({}),
+        P0 = yer(d.P[0]),
+        BEN = [P0[0] - 0.009, P0[1]], // ≈1 km
+        KABA = [BEN[0] + 0.0012, BEN[1]]; // ≈130 m sapmalı
+      const A = await d.ac('A' + +kalkti, { konum: null });
+      await anaEkran(A);
+      await A.konumAyarla(KABA[0], KABA[1], { dogruluk: 150, hiz: 0 });
+      await gpsBekle(A);
+      await intikalBaslat(A);
+      await bekle(async () => (await sapma(A, KABA)) < 5, { aciklama: 'kaba konumla başlanmadı' });
+      if (kalkti) await A.konumAyarla(BEN[0] - 0.002, BEN[1], { dogruluk: 8, hiz: 14 });
+      else await A.konumAyarla(BEN[0], BEN[1], { dogruluk: 8, hiz: 0 });
+      await uyu(kalkti ? 2500 : 0);
+      if (kalkti) dogrula((await sapma(A, KABA)) < 5, 'araç kalktıktan sonra YÇN yola taşınmamalı');
+      else await bekle(async () => (await sapma(A, BEN)) < 5, { aciklama: 'kesin konum gelince YÇN düzelmedi' });
+      await A.context.close();
+    };
+    await Promise.all([dene(false), dene(true)]);
+  },
+  'ilk konum kabaysa kesin konum gelince YÇN düzelir'
+);
+
 await tarayici.close();
-const beklenen = SECILEN.length || 12;
+const beklenen = SECILEN.length || 19;
 console.log(
   process.exitCode ? '✗ çıkış noktası sınaması kaldı' : '✓ çıkış noktası sınaması geçti (' + sonuclar.length + '/' + beklenen + ')'
 );

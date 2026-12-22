@@ -212,15 +212,14 @@ async function gzUygula(o) {
     toast('Güzergah başka telefonda değiştirildi; bu telefonda gönderilemeyen değişiklik uygulanmadı');
   }
   const yeni = watchId == null && (yeniIid || uclar);
-  const ayni =
-    !yeni &&
-    o.pts.length === PTS.length &&
-    o.pts.every(
-      (p, i) =>
-        [0, 1, 2, 3, 6].every(j => String(p[j] == null ? '' : p[j]) === String(PTS[i][j] == null ? '' : PTS[i][j])) &&
-        hav([+p[4], +p[5]], [+PTS[i][4], +PTS[i][5]]) < 30
-    );
-  if (ayni) {
+  const adAyni = (p, i) => [0, 1, 2, 3, 6].every(j => String(p[j] == null ? '' : p[j]) === String(PTS[i][j] == null ? '' : PTS[i][j])),
+    // değişen noktalar; tek değişen, aynı adla biraz ötelenen uçsa (YÇN'si telefonla gelen intikal: 392 cikisOto) bildirilmez
+    fark =
+      yeni || o.pts.length !== PTS.length
+        ? null
+        : o.pts.map((p, i) => i).filter(i => !adAyni(o.pts[i], i) || hav([+o.pts[i][4], +o.pts[i][5]], [+PTS[i][4], +PTS[i][5]]) >= 30),
+    sessiz = !!fark && fark.length === 1 && [0, PTS.length - 1].includes(fark[0]) && adAyni(o.pts[fark[0]], fark[0]);
+  if (fark && !fark.length) {
     /* noktalar aynı, yalnız sürüm ilerlemiş: haritayı baştan çizmeye gerek yok */
     if (nVar && (o.n.nv || 0) >= benNv && !nbYaziyor()) nAl(o.n);
     nbPvAta(o.pv);
@@ -248,7 +247,7 @@ async function gzUygula(o) {
     sbNdenAl();
   } catch (_) {}
   store.set('it_cfg', CFG);
-  await dzKaydet(yeni ? o.pts.map(p => p.slice()) : gzEsle(o.pts), { uzak: o.pv });
+  await dzKaydet(yeni ? o.pts.map(p => p.slice()) : gzEsle(o.pts), { uzak: o.pv, sabit: sessiz, yeni });
   nbGoc();
   store.set('it_cfg', CFG);
   if (yeni)
@@ -257,8 +256,11 @@ async function gzUygula(o) {
     } catch (_) {}
   nbTazele();
   // yola yeni çıkılmış, hareket yazılmamışken güzergah değişti: YÇN ilk iyi konumda yine bulunulan yere alınır (392 cikisBekle)
-  if (watchId != null && !gecilen.size) CS.cikisBak = 1;
-  toast(yeni ? 'Yeni intikal güzergahı yüklendi' : 'Güzergah başka telefonda değiştirildi; yeni hâli yüklendi');
+  if (watchId != null && !gecilen.size) {
+    CS.cikisBak = 1;
+    CS.cikisDog = 0;
+  }
+  if (!sessiz) toast(yeni ? 'Yeni intikal güzergahı yüklendi' : 'Güzergah başka telefonda değiştirildi; yeni hâli yüklendi');
   return 1;
 }
 // Sunucudaki satırı okur ve uygular. 1: sunucuya ulaşıldı · 0: ulaşılamadı

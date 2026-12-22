@@ -88,7 +88,9 @@ function yonSec(y) {
     return;
   }
   store.del('it_arsiv');
+  const degisti = y !== yon;
   setYon(y);
+  if (degisti) ycnYon(); // 392
   arsivUygula();
 }
 $('yG').onclick = () => yonSec('G');

@@ -1324,6 +1324,7 @@ function notAc() {
   NOT.oto = olayIlk ? 1 : NOT.sekme === 'olay' ? NOT.oto : 0;
   notYaz();
   pencereAc('ovNot');
+  cikisNotYaz(); // YÇN bulunulan yer değilse taşınır (392)
   mCiz();
   clearTimeout(notAc.z);
   notAc.z = setTimeout(notAcHava, 240);

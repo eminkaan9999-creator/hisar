@@ -1689,7 +1689,9 @@ const BOLUMLER = {
       kurulumTanit(o.sunucu, K4);
       const h = hazirHesap(o.sunucu, K4, { profil: KISILER.kurucu, kurucu: true });
       const yer = yolNoktasi(c, 2500);
-      const A = await o.telefon('A-harita', { kurulum: K4, hesap: h, konum: yer.ll, depo: { it_konumIzin: 1 } });
+      // çıkış bilerek seçilmiş: 2,5 km ötede duran telefona "Buradan mı çıkıyorsunuz?" sorulmaz (v249; cikis.mjs sınar)
+      const cikis = { k: 'sec', p: [+K4.cfg.p[0][4], +K4.cfg.p[0][5]] };
+      const A = await o.telefon('A-harita', { kurulum: K4, hesap: h, konum: yer.ll, depo: { it_konumIzin: 1, it_ycn: cikis } });
       const BOY = [
         [390, 844],
         [360, 640],

@@ -789,6 +789,11 @@ button.go{width:104px;height:104px;border:0;background:var(--good-bg);color:var(
   box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--good-bg)}
 button.go svg{width:30px;height:30px}
 button.go:not(:disabled):active{opacity:.7}
+/* Başla düğmesi: ekran kısaysa (küçük telefon, uzun talimat) ekranın altına yapışan şeritte durur; sığıyorsa yerinde kalır */
+.pre-go{position:sticky;bottom:0;z-index:3;align-self:stretch;display:flex;justify-content:center;padding:4px 0 10px;margin-bottom:-10px;background:var(--bg)}
+.pre-go button.go{margin-top:0}
+@media (max-height:700px){.pre-go button.go{width:84px;height:84px;font-size:15px}.pre-go .go svg{width:28px;height:28px}}
+/* Hedefin boyu ekran kısaysa küçülür; ölçüyü hedefSigdir() verir (hedefin üstündekilerin boyu yazı tipine göre değişir). */
 .pc-h{text-transform:none;color:var(--muted)}
 .pc button{font-size:17px;text-transform:none;letter-spacing:0}
 .pc .ok{text-transform:none}
@@ -800,7 +805,9 @@ button.go:not(:disabled):active{opacity:.7}
 .hd-kart .hd-k{letter-spacing:0;text-transform:none}
 .hd-kart i{font-weight:500;font-size:15px}
 .g-bas{font-size:17px;letter-spacing:0}
-.s-bar{background:var(--bar);border-top:1px solid var(--line)}
+/* Alt çubuk (Dur, Yeni oturum, Notlar) ekranın altına yapışır: içerik uzun olsa da kaydırmadan görünür (sürüm 48).
+   Önceden içeriğin sonundaydı; çoğu telefonda oturum sürerken "Dur" ekranın altında kalıyordu. */
+.s-bar{position:sticky;bottom:0;z-index:4;background:var(--bar);border-top:1px solid var(--line)}
 .s-bar .stopb{height:50px;border-radius:12px;font-size:17px;font-weight:600;text-transform:none}
 .s-bar .stopb.goB{background:var(--acc-bg);color:var(--acc-ink)}
 .s-bar .stopb.goB i{display:none}
@@ -881,7 +888,12 @@ button.go:not(:disabled):active{opacity:.7}
 .pick button{font-size:17px;padding:13px 2px}
 .pick button:last-child{border-bottom:0}
 .flash{font-family:var(--body);letter-spacing:0}
-.toast{border:0;border-radius:14px;padding:12px 16px;font-size:15px;box-shadow:var(--yuzen)}
+a{overflow-wrap:anywhere}                                            /* uzun adres satırı taşırmaz, bölünür */
+/* Çok uzun, boşluksuz adlar (atıcı, silah, grup): satıra sığmazsa bölünür, ekranı yana kaydırmaz. Boşluklu adlar zaten bölünür. */
+main,.sheet-card{overflow-wrap:break-word}
+.mx-l>span,.wpn,.pick button>span,.pick .sw>*,.lb-row>*,.k-st>*,.prof .pn,.h-sess .sn{min-width:0;max-width:100%;overflow-wrap:anywhere}
+table.kars{table-layout:fixed}table.kars th,table.kars td{white-space:normal;overflow-wrap:anywhere}
+.toast{border:0;border-radius:14px;padding:12px 16px;font-size:15px;box-shadow:var(--yuzen);pointer-events:none}   /* altındaki düğmeye basılabilsin */
 .warnbox{border:0;border-radius:14px;background:var(--panel2);box-shadow:var(--yuzen)}
 .warnbox b{font-weight:600}
 
@@ -1052,7 +1064,7 @@ button.go:not(:disabled):active{opacity:.7}
    Kaynaklar: deneme (sanal atıcı), telefon hareket sensörü, BLE sensör
    (M5StickC Plus2 / HISAR-SENSOR ya da WitMotion WT901BLE).
    ===================================================================== */
-const VER=47;
+const VER=48;
 const $=id=>document.getElementById(id);
 const DEG=180/Math.PI, RAD=Math.PI/180;
 const SVC="0000ffe5-0000-1000-8000-00805f9a34fb";
@@ -1126,6 +1138,9 @@ function loadAll(){
   const demo=sessions.filter(isDemoSess);
   if(demo.length){ for(const s of demo) lsDel(KEY+".s."+s.id); sessions=sessions.filter(s=>!isDemoSess(s)); saveMeta(); removedDemo=demo.length; }
   sessions.sort((a,b)=>b.date-a.date);
+  // Sürüm 48: yarıda kalan oturum (sürerken sayfa kapandı, telefon uygulamayı kapattı): atışları her atışta kaydedildiği için
+  // durur ama süresi 0 kalırdı. Süre son atışın zamanından alınır.
+  for(const s of sessions) if(!s.dur&&!s.sample&&s.shots.length){ const t=Math.max(...s.shots.map(q=>+q.at||0)); if(t>0){ s.dur=Math.max(1,Math.round(t/1000)); lsSet(KEY+".s."+s.id,JSON.stringify(s)); } }
   // T8: eski oturumlar yeni teşhisle yeniden değerlendirilir (izden zamanlama); bir kez, oturum başına
   for(const s of sessions) if((s.tv||1)<TESHIS_V){ try{ s.shots.forEach(q=>q.c=diagnose(q,s)); s.tv=TESHIS_V; lsSet(KEY+".s."+s.id,JSON.stringify(s)); }catch(e){} }
 }
@@ -1698,7 +1713,7 @@ function bluefyRehber(){
       toast(ok?"Adres kopyalandı. Bluefy'ın adres çubuğuna yapıştır.":"Kopyalanamadı. Adresi elle yaz: "+HOSTED_URL); }; });
 }
 window.__bluefyRehber=bluefyRehber;
-function noBtText(){ return IS_IOS?"iPhone'da Safari Bluetooth'a bağlanamaz. Sensör için uygulamayı ücretsiz <b>Bluefy</b> tarayıcısında aç. <a href=\"#\" onclick=\"window.__bluefyRehber();return false\">Nasıl yapılır?</a>":IS_ANDROID?"Bu tarayıcıda Bluetooth yok. Android uygulamasını (APK) yükle ya da <b>Chrome</b>'u kullan.":"Bu tarayıcıda Bluetooth yok. <b>Chrome</b> ya da <b>Edge</b> kullan."; }
+function noBtText(){ return IS_IOS?"iPhone'da Safari ve ana ekrana eklenen uygulama Bluetooth'a bağlanamaz. Sensör için uygulamayı ücretsiz <b>Bluefy</b> tarayıcısında aç. <a href=\"#\" onclick=\"window.__bluefyRehber();return false\">Nasıl yapılır?</a>":IS_ANDROID?"Bu tarayıcıda Bluetooth yok. Android uygulamasını (APK) yükle ya da <b>Chrome</b>'u kullan.":"Bu tarayıcıda Bluetooth yok. <b>Chrome</b> ya da <b>Edge</b> kullan."; }
 function useDevice(dev){
   if(ble.dev&&ble.dev!==dev){ try{ble.dev.removeEventListener("gattserverdisconnected",onBleDisconnect);}catch(e){} try{if(ble.dev.gatt.connected){ble.manual=true;ble.dev.gatt.disconnect();}}catch(e){} }
   clearTimeout(ble.timer); ble.timer=null;
@@ -1973,6 +1988,7 @@ function refreshChip(){
 }
 function sensorPaired(){ return !!S.lastSensor; }
 function sensorIdleText(){
+  if(!navigator.bluetooth&&!APK) return noBtText();                       // bu cihaz sensöre bağlanamaz: "Bağlan'a dokun" demek yanıltır
   if(!sensorPaired()) return "Sensörü aç ve <b>Bağlan</b>'a dokun.";
   return `Sensör bekleniyor: <b>${esc(S.lastSensor)}</b>. Sensörü aç ve <b>Bağlan</b>'a dokun.`;
 }
@@ -2307,8 +2323,17 @@ function openRawExport(s){
 function notConnected(){
   if(source==="sensor"){
     const wait=ble.st==="baglaniyor"||ble.st==="yeniden"||ble.st==="secim";
-    openSheet("Sensör bağlı değil",`<p>${wait?"Sensöre bağlanılıyor… Bağlanınca <b>Başla</b>'ya bas.":"Sensörü aç (ekranında <b>BEKLİYOR</b> yazar) ve <b>Bağlan</b>'a dokun."}</p>${navigator.bluetooth?"":`<p class="note warnt">${noBtText()}</p>`}<button class="btn primary" id="ncGo">${wait?"Yeniden dene":"Bağlan"}</button>`,
-      b=>{ b.querySelector("#ncGo").onclick=()=>{ closeSheet(); returnToSensor(); }; });
+    // Sürüm 48: bu cihaz sensöre hiç bağlanamıyorsa (iPhone'da Safari ve ana ekran uygulaması) "Bağlan" boşa çıkar; nedeni yazılır.
+    // Her durumda sensörsüz deneme yolu da sunulur: önceden yalnız Sensör sekmesinin en altındaydı.
+    const btYok=!navigator.bluetooth&&!APK;
+    openSheet("Sensör bağlı değil",(btYok?`<p>${noBtText()}</p>`
+        :`<p>${wait?"Sensöre bağlanılıyor… Bağlanınca <b>Başla</b>'ya bas.":"Sensörü aç (ekranında <b>BEKLİYOR</b> yazar) ve <b>Bağlan</b>'a dokun."}</p><button class="btn primary" id="ncGo">${wait?"Yeniden dene":"Bağlan"}</button>`)
+      +`<p class="note" style="margin-top:4px">Sensör olmadan denemek için:</p><div class="btn-row"><button class="btn" id="ncDemo">Deneme modu</button><button class="btn" id="ncPhone">Telefonun sensörü</button></div>`,
+      b=>{ const g=b.querySelector("#ncGo"); if(g) g.onclick=()=>{ closeSheet(); returnToSensor(); };
+        const sec=k=>{ closeSheet(); selectSource(k,true); if(curView==="oturum") renderSession(); };
+        // Deneme hemen başlar (Başla'ya zaten basılmıştı); telefonda önce izin ve sabitleme gerekir, Başla'ya yeniden basılır
+        b.querySelector("#ncDemo").onclick=()=>{ sec("demo"); setTimeout(()=>{ if(source==="demo"&&curView==="oturum"&&!(cur.run&&cur.run.active)) startGuard(); },300); };
+        b.querySelector("#ncPhone").onclick=()=>{ sec("phone"); if(S.mode==="kuru") toast("Telefonun sensörü seçildi. Telefonu silaha sabitle."); }; });
   } else toast("Veri gelmiyor. Sensör sekmesine bak.");
 }
 function startRun(){
@@ -2502,6 +2527,7 @@ function showView(v){
   if(v==="oturum"&&!cur.sess) cur.sess=newSession("serbest");
   if(v!=="kamera"&&v!=="oturum") cur.bekleyen=null;
   curView=v; detTest=null;
+  if(v!=="oturum"){ const wb=$("warnbox"); if(wb&&!wb.hidden){ clearTimeout(warnBox.t); clearTimeout(warnBox.t2); wb.hidden=true; wb.classList.remove("out"); } }
   closePages();
   const tab=v==="oturum"?(cur.from||"alistirma"):v;
   document.querySelectorAll(".nav button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.view===tab)));
@@ -3116,18 +3142,28 @@ function renderPre(){
     <div class="wk"><div>Bu hafta${TROPHY}</div><div>Skor<b>${w?fx(w.avg,1):"–"}</b></div><div>Atış<b>${w?w.n:0}</b></div></div>
     <div class="sq"><button id="preDrill" aria-label="Alıştırma ayarları">${IC_GEAR}<span>Ayar</span></button><button id="preMode" aria-label="Atış tipi: ${esc(MODE_T[S.mode])}">${MODE_IC[S.mode]}<span>${esc(MODE_T[S.mode])}</span></button><button id="preHand" aria-label="Atış eli">${HAND_IC(S.hand)}<span>${S.hand==="R"?"Sağ":"Sol"}</span></button></div>
     <div class="wpn">${esc(S.weaponName||(S.weapon==="pistol"?"Tabanca":"Tüfek"))}</div>
-    <button class="go" id="btnStart">${IC_CROSS}<span>Başla</span></button>`;
+    <div class="pre-go"><button class="go" id="btnStart">${IC_CROSS}<span>Başla</span></button></div>`;
   $("preDrill").onclick=()=>openDrillSettings(d.id);
   $("preMode").onclick=()=>openModeList();
   $("preHand").onclick=()=>{ S.hand=S.hand==="R"?"L":"R"; saveMeta(); renderPre(); };
   $("btnStart").onclick=()=>startGuard();
 }
-function renderPanel(){ const p=$("drillPanel"); if(!p) return; const r=cur.run; if(r&&r.active&&r.eng.panel){p.hidden=false;p.innerHTML=r.eng.panel(r);} else p.hidden=true; }
+function renderPanel(){ const p=$("drillPanel"); if(!p) return; const r=cur.run; if(r&&r.active&&r.eng.panel){p.hidden=false;p.innerHTML=r.eng.panel(r);} else p.hidden=true;
+  if(hedefSigdir()) drawHedef(); }                                    // panelin boyu değiştiyse hedef yeniden sığdırılır
+// Sürüm 48: hedef, altındaki skor satırı ve alt çubuk (Dur) kaydırmadan görünsün diye ekran kısaysa küçülür (en az 200, en çok
+// 380 px). Hedefin üstünde ne varsa (etiketler, alıştırma paneli) yerinde ölçülür; boyu yazı tipine ve satır sayısına göre değişir.
+function hedefSigdir(){
+  const lb=$("liveBox"); if(!lb||lb.hidden||curView!=="oturum"||cur.sub!=="skor"||pages.length) return false;
+  const w=lb.querySelector(".ring-wrap"), m=$("main"), bar=$("sessBar"); if(!w||!w.getClientRects().length) return false;
+  const ust=w.getBoundingClientRect().top-m.getBoundingClientRect().top+m.scrollTop;
+  const boy=Math.max(200,Math.min(380,Math.floor(m.clientHeight-(bar.hidden?0:bar.offsetHeight)-ust-84)))+"px";   // 84 px: skor satırı ve boşluğu
+  if(w.style.maxWidth===boy) return false; w.style.maxWidth=boy; return true;
+}
 function renderSub(){ if(curView!=="oturum"||pages.length) return; const s=cur.sess; if(!s) return;
   if(cur.sub==="skor"){ if($("liveBox").hidden) return;
     const v=validShots(s), run=cur.run&&cur.run.active, q=s.shots[s.shots.length-1], rev=!run&&s.shots.length>0;
     const el=$("skorCauses"), k=s.id+":"+s.shots.length+":"+(rev?1:0), yeni=el._k!==k&&!!el._k&&!rev; el._k=k;
-    el.innerHTML=hedefMetin(s,v,q,run,rev,yeni); bindCauses(el); drawHedef(); }
+    el.innerHTML=hedefMetin(s,v,q,run,rev,yeni); bindCauses(el); hedefSigdir(); drawHedef(); }
   else if(cur.sub==="grafik") renderGrafik(); else if(cur.sub==="iz") renderIz(); else renderOzet();
 }
 const avgOf=v=>v.length?v.reduce((a,q)=>a+q.sc,0)/v.length:0;
@@ -3459,8 +3495,8 @@ function drawTrace(q,prog){
   for(let g=1;g<=lim;g++){const t=TR0+g*TRS; x.strokeStyle=t<-150?T.hold:t<=0?T.trig:T.recoil; x.beginPath(); x.moveTo(cx+xy[(g-1)*2]*sc,cy-xy[(g-1)*2+1]*sc); x.lineTo(cx+xy[g*2]*sc,cy-xy[g*2+1]*sc); x.stroke();}
   const gs=-TR0/TRS; if(lim>=gs){const px=cx+xy[gs*2]*sc,py=cy-xy[gs*2+1]*sc;x.strokeStyle=T.fg;x.lineWidth=2.5;x.beginPath();x.moveTo(px-6,py-6);x.lineTo(px+6,py+6);x.moveTo(px+6,py-6);x.lineTo(px-6,py+6);x.stroke();}
 }
-$("btnReplay").onclick=()=>{const q=cur.sess&&cur.sess.shots[cur.sel];if(!q)return;cancelAnimationFrame(replayRAF);const t0=now();const step=()=>{const p=Math.min(1,(now()-t0)/1400);drawTrace(q,p);if(p<1)replayRAF=requestAnimationFrame(step);};step();};
-$("btnReplayAll").onclick=()=>{const s0=cur.sess,sh=s0?s0.shots:[];if(!sh.length)return;cancelAnimationFrame(replayRAF);let i=0;const t0=now();cur.sel=0;renderIz();
+$("btnReplay").onclick=()=>{const q=cur.sess&&cur.sess.shots[cur.sel];if(!q){toast("Henüz atış yok.");return;}cancelAnimationFrame(replayRAF);const t0=now();const step=()=>{const p=Math.min(1,(now()-t0)/1400);drawTrace(q,p);if(p<1)replayRAF=requestAnimationFrame(step);};step();};
+$("btnReplayAll").onclick=()=>{const s0=cur.sess,sh=s0?s0.shots:[];if(!sh.length){toast("Henüz atış yok.");return;}cancelAnimationFrame(replayRAF);let i=0;const t0=now();cur.sel=0;renderIz();
   const step=()=>{if(cur.sess!==s0||curView!=="oturum"||cur.sub!=="iz"||pages.length)return;const e=now()-t0;const k=Math.floor(e/1600);if(k>=sh.length){cur.sel=sh.length-1;renderIz();return;}if(k!==i){i=k;cur.sel=k;renderIz();}drawTrace(sh[k],Math.min(1,(e-k*1600)/1300));replayRAF=requestAnimationFrame(step);};step();};
 $("btnCant").onclick=()=>openCantTable();
 $("btnDelShot").onclick=()=>{ const s=cur.sess, q=s&&s.shots[cur.sel]; if(!q||(cur.run&&cur.run.active)) return;
@@ -3800,7 +3836,7 @@ function openCompare(){
   const col=ss=>{const sh=ss.flatMap(validShots);const cc=causeCounts(sh);return {n:sh.length,s:ss.length,avg:sh.length?avgOf(sh):null,top:cc.length?CAUSES[cc[0][0]].ad:"–"};};
   const A=col(a),B=col(b); const d=A.avg!=null&&B.avg!=null?A.avg-B.avg:null;
   pushPage({back:"",title:"Karşılaştır",render:()=>`<div class="pg"><p class="note">${esc(RANGE_T[per])} ile ondan önceki aynı uzunluktaki dönem.</p>
-    <table><thead><tr><th></th><th>Bu dönem</th><th>Önceki dönem</th></tr></thead><tbody>
+    <table class="kars"><thead><tr><th></th><th>Bu dönem</th><th>Önceki dönem</th></tr></thead><tbody>
     <tr><td>Atışlar</td><td>${A.n}</td><td>${B.n}</td></tr><tr><td>Oturumlar</td><td>${A.s}</td><td>${B.s}</td></tr>
     <tr><td>Ortalama skor</td><td>${A.avg==null?"–":fx(A.avg,1)}</td><td>${B.avg==null?"–":fx(B.avg,1)}</td></tr>
     <tr><td style="white-space:normal">En sık problem</td><td style="white-space:normal">${esc(A.top)}</td><td style="white-space:normal">${esc(B.top)}</td></tr></tbody></table>
@@ -4035,7 +4071,7 @@ const INFO={
   tercih:["Bağlantı","Açılışta son sensöre kendiliğinden bağlanır (Android uygulamasında her zaman; tarayıcıda izin verirse). Bağlantı koparsa uygulama kendiliğinden yeniden bağlanır; 10 saniyeye kadar kopmalarda ölçüm kaybolmaz."],
   diger:["Sensörsüz","Deneme modu sanal bir atıcıyla çalışır, oturumları kaydedilmez. Telefonun sensörü telefonun kendi hareket ölçerini kullanır; yalnız kuru tetik içindir, telefonu gerçek atışta silaha takma. Sensörü unut: uygulama açılışta artık bu sensörü beklemez."],
   ham:["Ham kayıt","Atış algılamayı silahına göre ayarlamak için. Açıkken her oturumda ivme, jiroskop, darbe ve ses ölçümleri bellekte tutulur; oturum bitince oturum ekranının sağ üstündeki paylaş düğmesinden Ham veri ile CSV dosyası olarak paylaşılır. Sadece son oturumun kaydı tutulur, en çok 30 dakika."],
-  veri:["Veriler","Atışların sadece bu telefonda saklanır. Telefon değiştirirken dışa aktar (JSON), yeni telefonda içe aktar. CSV dosyası atışları tablo olarak verir (Excel)."],
+  veri:["Veriler","Atışların sadece bu telefonda saklanır. Telefon değiştirirken dışa aktar (JSON), yeni telefonda içe aktar: oturumlar, atıcılar, gruplar ve ayarların gelir; sensör eşleşmesi, kalibrasyon ve kamera ayarı yeni telefonda yeniden yapılır. CSV dosyası atışları tablo olarak verir (Excel)."],
   program:["Eğitim programı","Antrenman günlerini ve günlük atış hedefini seç. Analiz'deki Antrenman Serisi yalnız bu günleri sayar; günlük atış hedefi de buradan gelir."],
   bul:["Sensörü bul","Yakında mı: Bluetooth sinyal gücü sensöre ne kadar yakın olduğunu gösterir; yürüdükçe çubuklar artıyorsa yaklaşıyorsun. Bulana kadar öttür: sensör sen durdurana kadar (en çok 3 dakika) öter, ışığı yanıp söner ve ekranında BURADAYIM yazar. Son görüldüğü yer: sensörde GPS yoktur; bağlıyken ve bağlantı koptuğu an telefonun konumu kaydedilir, haritada gösterilir. Konum yalnız bu telefonda saklanır."],
   hazirlik:["Hazırlık","Sensörü ilk kez kullanırken ve her taktığında sırayla: 1) Sensör testi: masada 5 saniye; bağlantıyı, pili ve ölçerleri denetler, kalibrasyonu da yapar. 2) Yön testi: sensörü silaha taktıktan sonra; böylece sağ = sağ, yukarı = yukarı olur. 3) Eşiği öğren: 3 kuru tetik; atış algılama silahına göre ayarlanır. Kalibrasyon ve yön ayrıntıları ile atış algılama ayarları alttaki satırlarda."],
@@ -4947,13 +4983,13 @@ function pgProfil(){ const p=curProf(); const n=sessions.filter(s=>!s.sample&&wh
   return `<div class="pg"><div class="field"><label for="prName">Atıcı adı</label><input type="text" id="prName" maxlength="30" value="${esc(p.ad)}"></div><p class="note">${n} oturum bu atıcıya kayıtlı. Birlikte çalıştığın atıcıları ▼ düğmesinden ekleyebilir, Gruplar'da sıralamayı görebilirsin.</p>
     ${S.profiles.length>1?`<div class="btn-row" id="prDelBox"><button class="btn danger" id="prDel">Bu atıcıyı sil</button></div>`:""}</div>`; }
 function bindProfil(root){
-  $("prName").oninput=e=>{ const p=curProf(); p.ad=e.target.value.trim()||"Atıcı"; saveMeta(); };
+  $("prName").oninput=e=>{ const p=curProf(); p.ad=e.target.value.trim().slice(0,30)||"Atıcı"; saveMeta(); };
   const d=$("prDel"); if(d) d.onclick=()=>{ const box=$("prDelBox"); box.innerHTML=`<span style="align-self:center">Atıcı ve oturumları silinsin mi?</span><button class="btn danger" id="prYes">Evet, sil</button><button class="btn" id="prNo">Vazgeç</button>`;
     $("prNo").onclick=()=>refreshPage();
     $("prYes").onclick=()=>{ const id=S.prof; for(const s of sessions.filter(x=>!x.sample&&whoOf(x)===id)) lsDel(KEY+".s."+s.id); sessions=sessions.filter(x=>x.sample||whoOf(x)!==id);
       S.profiles=S.profiles.filter(p=>p.id!==id); S.groups.forEach(g=>g.uyeler=g.uyeler.filter(u=>u!==id)); S.prof=S.profiles[0].id; saveMeta(); toast("Atıcı silindi."); popPage(); }; };
 }
-function newProfile(ad){ const id="p"+Date.now().toString(36); S.profiles.push({id,ad:ad||"Atıcı "+(S.profiles.length+1)}); return id; }
+function newProfile(ad){ const id="p"+Date.now().toString(36); S.profiles.push({id,ad:String(ad||"Atıcı "+(S.profiles.length+1)).slice(0,30)}); return id; }
 function openProfPick(){
   openSheet("Atıcı",`<div class="pick">${S.profiles.map(p=>`<button data-p="${p.id}" aria-pressed="${p.id===S.prof}">${esc(p.ad)}</button>`).join("")}</div>
     <div class="row" style="flex-wrap:nowrap"><input type="text" id="ppNew" maxlength="30" placeholder="Yeni atıcının adı"><button class="btn primary" id="ppAdd" style="flex:none">Ekle</button></div>`,
@@ -5013,7 +5049,6 @@ function pgBaglanti(){
       <div><span class="lbl">Kayıp</span><span class="num" id="sbLoss">–</span><span class="note" id="sbLossN">son 10 sn</span></div>
     </div>
     <div class="btn-row"><button class="btn" id="sbFind">Sensörü bul</button><button class="btn" id="sbOther">Başka sensör seç</button><button class="btn danger" id="sbDisc">Bağlantıyı kes</button></div>
-    ${navigator.bluetooth?"":`<p class="note warnt">${noBtText()}</p>`}
   </div>
   <p class="status" id="sbStatus"></p>
   <div class="card"><div class="ch"><h2>Hazırlık</h2>${infoBtn("hazirlik")}</div>
@@ -5677,7 +5712,8 @@ function startGuard(){
 let wiz=null, learn=null;
 function needData(){ if(!sourceReady()){toast(source==="sensor"?"Sensör bağlı değil. Önce sensöre bağlan.":"Veri gelmiyor. Önce bir veri kaynağı seç.");return false;} return true; }
 function wizardCal(){
-  if(source==="demo"||!needData()) return;
+  if(source==="demo"){ toast("Deneme modunda kalibre edilecek sensör yok. Önce sensöre bağlan."); return; }
+  if(!needData()) return;
   let samples=[], t0=null, done=false;
   openSheet("Kalibrasyon",`<p>Sensörü (ya da sensör takılı silahı) masaya koy ve <b>3 saniye</b> dokunma. Jiroskobun sıfır noktası ölçülür.</p><div class="big" id="calT" style="text-align:center">3</div><p class="note" id="calMsg">Ölçülüyor…</p><button class="btn" data-close>Kapat</button>`,()=>{
     wiz={onSample(){ if(done) return; const w=proc.rawOm; if(t0==null)t0=now(); samples.push(w.slice()); const left=3-(now()-t0)/1000; if($("calT"))$("calT").textContent=Math.max(0,Math.ceil(left));
@@ -5688,7 +5724,8 @@ function wizardCal(){
   },()=>{wiz=null;});
 }
 function wizardAxis(){
-  if(source==="demo"||!needData()) return;
+  if(source==="demo"){ toast("Deneme modunda yön testi yapılmaz. Önce sensöre bağlan."); return; }
+  if(!needData()) return;
   const m=S.mount[source]; let phase=0, U=null, rot=[0,0,0], best=null, stillT=null, y0=0;
   const html=`<p id="axMsg"></p><div class="big" id="axBig" style="text-align:center">1/3</div><div class="meter"><span>İlerleme</span><div class="bar"><div class="fill" id="axFill"></div></div></div><button class="btn" data-close>Kapat</button>`;
   const set=(t,big,p)=>{if($("axMsg"))$("axMsg").innerHTML=t;if($("axBig"))$("axBig").textContent=big;if($("axFill"))$("axFill").style.width=(p*100)+"%";};
@@ -5772,7 +5809,39 @@ function exportJson(){S.sonYedek=Date.now();saveMeta();download("hisar-tetik-"+n
 function exportCsv(){const rows=[["tarih","alistirma","silah","atis_tipi","atis_no","zaman_sn","skor","tetik_derece","gezinme_derece","yon_saat","kanting_derece","tepki_sn","ara_sn","neden1","neden2","nisan_suresi_sn","tetik_zamani"]];
   for(const s of sessions.filter(x=>!x.sample).slice().reverse())for(const q of s.shots)rows.push([new Date(s.date).toLocaleString("sv-SE"),DRM[s.drill]?DRM[s.drill].ad:s.drill,s.weaponName||s.weapon,s.mode,q.n,(q.at/1000).toFixed(2),q.sc,q.tr,q.ho,q.h,q.ca,q.x.react!=null?(q.x.react/1000).toFixed(3):"",q.x.split!=null?(q.x.split/1000).toFixed(3):"",(q.c&&q.c[0]&&CAUSES[q.c[0]])?CAUSES[q.c[0]].ad:"",(q.c&&q.c[1]&&CAUSES[q.c[1]])?CAUSES[q.c[1]].ad:"",q.nt!=null?(q.nt/1000).toFixed(1):"",TSINIF_AD[tetikSinif(SPEED.has(s.drill)?null:dinamik(q))]||""]);
   download("hisar-tetik-atislar.csv","﻿"+rows.map(r=>r.map(v=>{const t=typeof v==="number"||/^-?\d+\.\d+$/.test(String(v))?String(v).replace(".",","):String(v);return /[",;\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;}).join(";")).join("\n"),"text/csv");}
-function importJson(e){const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const j=JSON.parse(rd.result);if(j.app!=="hisar-tetik"||!Array.isArray(j.sessions))throw 0;const known=new Set(S.profiles.map(p=>p.id));for(const p of ((j.settings&&j.settings.profiles)||[]))if(p&&/^p\w{1,20}$/.test(p.id)&&!known.has(p.id)&&j.sessions.some(x=>x&&(x.who||"p1")===p.id)){S.profiles.push({id:p.id,ad:String(p.ad||"Atıcı").slice(0,30)});known.add(p.id);}let n=0,bad=0;for(const s of j.sessions){if(!s||!s.id||!Array.isArray(s.shots)||isDemoSess(s)||sessions.some(x=>x.id===s.id))continue;if(!known.has(s.who||"p1"))s.who=S.prof;if((s.tv||1)<TESHIS_V){try{s.shots.forEach(q=>q.c=diagnose(q,s));s.tv=TESHIS_V;}catch(e){}}sessions.push(s);if(saveSession(s))n++;else{sessions.pop();bad++;}}sessions.sort((a,b)=>b.date-a.date);saveMeta();toast(n+" oturum içe aktarıldı."+(bad?" "+bad+" oturum depolama dolu olduğu için alınamadı.":""));}catch(err){toast("Dosya okunamadı. HİSAR TETİK dışa aktarım dosyası seç.");}};rd.readAsText(f);e.target.value="";}
+// Yedekten geri yükleme. Var olanın üstüne yazmaz: yeni oturumlar ve atıcıları eklenir. Sürüm 48: gruplar, grup üyesi atıcılar
+// ve elle eklenen silahlar da gelir (önceden yalnız oturumlar ve oturumu olan atıcılar geliyordu; gruplar kayboluyordu).
+// Uygulama yeni kurulmuşsa (kayıtlı oturum yok, tek atıcı) kişisel ayarlar da yedekten alınır: atıcı adları, el, silah,
+// atış tipi, mesafe, sesler, alıştırma ayarları, eğitim programı. Cihaza bağlı olanlar (sensör eşleşmesi, kalibrasyon,
+// montaj yönü, kamera ve lazer ayarı) alınmaz; yeni telefonda yeniden yapılır.
+const YEDEK_AYAR=["hand","weapon","weaponName","mode","diff","unit","dist","sound","par","ritim","ritimShots","dayanik","sesEsik","sesTon","sesHiz","greet","greetText","visualCue","sensorBeep","sensorShotBeep","sarsintiSuz"];
+function importJson(e){const f=e.target.files&&e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{
+    const j=JSON.parse(rd.result);if(j.app!=="hisar-tetik"||!Array.isArray(j.sessions))throw 0;
+    const js=j.settings&&typeof j.settings==="object"?j.settings:{}, dizi=x=>Array.isArray(x)?x:[];
+    const yeniKurulum=!sessions.some(x=>!x.sample)&&S.profiles.length===1;
+    const known=new Set(S.profiles.map(p=>p.id)), uye=new Set(); let nP=0,nG=0;
+    for(const g of dizi(js.groups)) for(const u of dizi(g&&g.uyeler)) uye.add(u);
+    for(const p of dizi(js.profiles)){ if(!p||!/^p\w{1,20}$/.test(p.id)) continue; const ad=String(p.ad||"Atıcı").slice(0,30);
+      if(known.has(p.id)){ if(yeniKurulum){ const m=S.profiles.find(x=>x.id===p.id); if(m) m.ad=ad; } continue; }
+      if(yeniKurulum||uye.has(p.id)||j.sessions.some(x=>x&&(x.who||"p1")===p.id)){S.profiles.push({id:p.id,ad});known.add(p.id);nP++;} }
+    S.groups=dizi(S.groups);
+    for(const g of dizi(js.groups)){ if(!g||!/^\w{1,24}$/.test(String(g.id))||S.groups.some(x=>x.id===g.id)) continue;
+      S.groups.push({id:g.id,ad:String(g.ad||"Grup").slice(0,30),uyeler:dizi(g.uyeler).filter(u=>known.has(u))}); nG++; }
+    S.weapons=dizi(S.weapons);
+    for(const w of dizi(js.weapons)){ if(!w||typeof w.ad!=="string"||!w.ad.trim()||S.weapons.some(x=>x.ad===w.ad)) continue; S.weapons.push({ad:w.ad.slice(0,30),tip:w.tip==="rifle"?"rifle":"pistol"}); }
+    if(yeniKurulum){
+      for(const k of YEDEK_AYAR){ const v=js[k]; if(typeof v===typeof DEF[k]&&(typeof v!=="number"||isFinite(v))&&(typeof v!=="string"||v.length<=60)) S[k]=v; }
+      S.hand=S.hand==="L"?"L":"R"; S.weapon=S.weapon==="rifle"?"rifle":"pistol"; if(!MODE_T[S.mode]) S.mode=DEF.mode;
+      S.dist=clamp(S.dist,3,1000); S.par=clamp(S.par,0.5,10); S.ritim=clamp(S.ritim,0.6,5); S.ritimShots=clamp(Math.round(S.ritimShots),5,100); S.dayanik=clamp(Math.round(S.dayanik),5,200);
+      if(js.plan&&typeof js.plan==="object") S.plan={days:dizi(js.plan.days).filter(d=>Number.isInteger(d)&&d>=0&&d<=6),goal:clamp(Math.round(+js.plan.goal||DEF.plan.goal),1,1000)};
+      if(js.dset&&typeof js.dset==="object"&&!Array.isArray(js.dset)){ S.dset={}; for(const d of DR) if(js.dset[d.id]&&typeof js.dset[d.id]==="object") S.dset[d.id]=Object.assign({},js.dset[d.id]); }
+      S.hiddenDrills=dizi(js.hiddenDrills).filter(d=>DRM[d]); if(Array.isArray(js.mainDrills)) S.mainDrills=js.mainDrills.filter(d=>DRM[d]);
+      if(known.has(js.prof)) S.prof=js.prof;
+    }
+    let n=0,bad=0;for(const s of j.sessions){if(!s||!s.id||!Array.isArray(s.shots)||isDemoSess(s)||sessions.some(x=>x.id===s.id))continue;if(!known.has(s.who||"p1"))s.who=S.prof;if((s.tv||1)<TESHIS_V){try{s.shots.forEach(q=>q.c=diagnose(q,s));s.tv=TESHIS_V;}catch(e){}}sessions.push(s);if(saveSession(s))n++;else{sessions.pop();bad++;}}
+    sessions.sort((a,b)=>b.date-a.date);saveMeta();applyCfg();renderSettings();renderHome();
+    toast(n+" oturum"+(nP?", "+nP+" atıcı":"")+(nG?", "+nG+" grup":"")+" içe aktarıldı."+(yeniKurulum?" Ayarlar da yedekten alındı.":"")+(bad?" "+bad+" oturum depolama dolu olduğu için alınamadı.":""),6000);
+  }catch(err){toast("Dosya okunamadı. HİSAR TETİK dışa aktarım dosyası seç.");}};rd.readAsText(f);e.target.value="";}
 
 /* --- v1 verisinden aktarım */
 function migrateV1(){
@@ -5847,6 +5916,22 @@ window.__hisarBack=()=>{ if(!$("sheet").hidden){closeSheet();return true;} if(sp
   if(pages.length){popPage();return true;}
   if(curView==="oturum"){ $("sessBack").click(); return true; }
   if(curView!==HOME){showView(HOME);return true;} return false; };
+// Sürüm 48: tarayıcıda geri tuşu ve geri kaydırma (Android'de Chrome ve ana ekran uygulaması, iPhone'da kenardan kaydırma).
+// Önceden uygulamadan çıkıyordu; artık telefon uygulamasındaki gibi önce açık pencereyi, sayfayı, oturumu kapatır.
+// Açık her katman (pencere, sayfa, oturum, ana ekran dışındaki sekme) için tarayıcı geçmişine bir kayıt eklenir; geri gidiş
+// o kaydı tüketir ve katmanı kapatır. Kayıtlar dokunuşla eklenir: Chrome, kullanıcı dokunmadan eklenen kaydı geri tuşunda atlar.
+// Kapanacak bir şey kalmayınca geri gidiş sürer (uygulamadan çıkılır). Katman düğmeyle kapatılırsa kaydı durur; zararsızdır,
+// sonraki geri gidişte tüketilir.
+if(!APK){ try{
+  let kayit=(history.state&&history.state.hisarGeri)|0;                      // sayfa yenilenirse kayıtlar yerinde durur
+  const ev=()=>cur.from&&cur.from!=="oturum"?cur.from:"alistirma";           // oturumdan çıkınca dönülen sekme (bkz. sessBack)
+  const derinlik=()=>($("sheet").hidden?0:1)+(splashOpen()?1:0)+pages.length+(curView==="oturum"?1+(ev()!==HOME?1:0):curView!==HOME?1:0);
+  // yakalama aşamasında dinlenir (bazı düğmeler olayın yayılmasını durdurur); sayım, düğmenin kendi işi bittikten sonra yapılır
+  const esitle=()=>{ try{ for(const d=derinlik();kayit<d;){ history.pushState({hisarGeri:kayit+1},""); kayit++; } }catch(e){} };
+  document.addEventListener("click",()=>setTimeout(esitle,0),true);
+  window.addEventListener("popstate",e=>{ const yeni=(e.state&&e.state.hisarGeri)|0, eski=kayit; kayit=yeni; if(yeni>=eski) return;   // ileri gidiş: dokunma
+    if(!window.__hisarBack()){ try{ history.back(); }catch(_){} } });
+}catch(e){} }
 window.__hisarSaved=(ok,name)=>toast(ok?(name||"Dosya")+" kaydedildi.":"Dosya kaydedilmedi.");
 // yerel kod yeni sayfayı kurdu (Android): süren oturum yoksa hemen, varsa oturum bitince yenilenir
 window.__hisarUpdateReady=v=>{ updInstalled=true; updAvail=true; sessizGuncelle(); };

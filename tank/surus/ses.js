@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 var S=window.SES={ctx:null,on:true,buf:{},pend:{},v:null,ck:null};
-var SR=44100,RB=[725,900,1120,1400,1760,2220],HZ={};
+var SR=44100,RB=[725,900,1120,1400,1760,2220],HZ={},KUCUK=!!(window.__kucuk||(window.matchMedia&&matchMedia('(pointer:coarse)').matches));
 function rnd(x){x=x>>>0;return function(){x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};}
 function norm(d){var m=0,i;for(i=0;i<d.length;i++)m=Math.max(m,Math.abs(d[i]));m=.92/(m||1);for(i=0;i<d.length;i++)d[i]*=m;return d;}
 /* çevrimdışı süzgeç: döngü dikişsiz olsun diye iki tur atılır */
@@ -16,8 +16,8 @@ for(k=0;k<nc;k++)for(c=0;c<12;c++){q=Math.round((k+(c%6)/6+(c<6?0:.125)+(r()-.5)
 for(i=0;i<L1;i++){t=i/SR;e[(q+i)%n]+=a*((t/.0011)*Math.exp(1-t/.0011)-.42*(t/.0034)*Math.exp(1-t/.0034));}
 for(i=0;i<L2;i++)g[(q+i)%n]+=a*(r()*2-1)*Math.exp(-i/SR/.0013);
 for(j=0;j<2;j++){q2=q+Math.round((.21+j*.47+r()*.02)*Lc/6);for(i=0;i<60;i++)tk[(q2+i)%n]+=(r()*2-1)*Math.exp(-i/14)*(.5+r()*.5);}}
-[[62,2.2,1],[98,3,.9],[152,3.5,.62],[236,4,.5],[355,4.5,.34],[540,5,.2],[860,5,.1]].forEach(function(z){y=suz(e,kat('bp',z[0],z[1]));for(i=0;i<n;i++)o[i]+=y[i]*z[2]*3;});
-y=suz(e,kat('lp',420,.7));for(i=0;i<n;i++)o[i]+=y[i]*.5;y=suz(g,kat('bp',1500,.9));for(i=0;i<n;i++)o[i]+=y[i]*kn;y=suz(g,kat('bp',3100,1.4));for(i=0;i<n;i++)o[i]+=y[i]*kn*.45;y=suz(tk,kat('hp',2600,.7));for(i=0;i<n;i++)o[i]+=y[i]*.05;return norm(o);}
+[[62,2.2,1],[98,3,.9],[152,3.5,.62],[236,4,.52],[355,4.5,.42],[540,5,.36],[860,5,.3],[1180,5,.24],[1650,5,.17],[2300,5,.1]].forEach(function(z){y=suz(e,kat('bp',z[0],z[1]));for(i=0;i<n;i++)o[i]+=y[i]*z[2]*3;});
+y=suz(e,kat('lp',420,.7));for(i=0;i<n;i++)o[i]+=y[i]*.5;y=suz(g,kat('bp',1500,.9));for(i=0;i<n;i++)o[i]+=y[i]*kn*1.7;y=suz(g,kat('bp',720,1.1));for(i=0;i<n;i++)o[i]+=y[i]*kn*1.2;y=suz(g,kat('bp',3100,1.4));for(i=0;i<n;i++)o[i]+=y[i]*kn*.7;y=suz(tk,kat('hp',2600,.7));for(i=0;i<n;i++)o[i]+=y[i]*.09;return norm(o);}
 /* palet baklaları: saniyede N bakla; çelik tınısı sabit kalsın diye iki hız için ayrı döngü */
 function palet(N,tohum){var r=rnd(tohum),n=SR,x=new Float32Array(n),k,i,q,a,t,f,L=Math.min(2400,Math.round(n/N*1.6));
 for(k=0;k<N;k++){q=Math.round((k+(r()-.5)*.24)*n/N);a=.45+r()*.55;f=[500+r()*70,1150+r()*150,1880+r()*220,2700+r()*320];
@@ -39,7 +39,7 @@ function hav(tip,f,q,dest){var c=S.ctx,s=c.createBufferSource(),x=filt(tip,f,q),
 S.init=function(){var C=window.AudioContext||window.webkitAudioContext,c,k,p;
 try{if(navigator.audioSession&&navigator.audioSession.type!='playback')navigator.audioSession.type='playback';}catch(e){}
 try{if(!S.ctx&&C){c=S.ctx=new C();S.v=null;k=c.createDynamicsCompressor();k.threshold.value=-15;k.ratio.value=5;k.attack.value=.004;k.release.value=.2;p=S.kmp=c.createDynamicsCompressor();p.threshold.value=-5;p.ratio.value=20;p.knee.value=3;p.attack.value=.001;p.release.value=.09;
-S.out=c.createGain();S.out.gain.value=S.on?1:0;S.out.connect(k);k.connect(p);p.connect(c.destination);
+S.out=c.createGain();S.out.gain.value=S.on?1:0;/* telefon hoparlörü 150 Hz altını veremez: o bas sıkıştırıcıyı boşuna yormasın, duyulan orta bölge öne çıksın */if(KUCUK){S.hp=filt('highpass',135,.7);S.md=filt('peaking',950,.6);S.md.gain.value=4.5;S.out.connect(S.hp);S.hp.connect(S.md);S.md.connect(k);}else S.out.connect(k);k.connect(p);p.connect(c.destination);
 /* makine sesleri: tank içinde boğuk ve gövdeden gelen uğultulu, dışarıda açık */
 S.mach=c.createGain();S.in=filt('lowpass',16000);S.alt=filt('lowshelf',130);S.alt.gain.value=0;S.mach.connect(S.in);S.in.connect(S.alt);S.alt.connect(S.out);
 /* bölme içi sesler: anahtarlar, pompa, hidrolik; çelik gövde yankısıyla */
@@ -53,6 +53,10 @@ S.set=function(on){S.on=on;if(on)S.wake();if(S.ctx)S.out.gain.setTargetAtTime(on
 function kur(c){var L={E:{sp:0,r:150,b:0,p:0,vn:0,st:0,el:0,tl:0},e:[],t:[],G:[]},m=S.mach,i,f;S.hazirla();
 /* motor: altı devir bandı çapraz geçişle; yük arttıkça ses açılır */
 L.ef=filt('lowpass',1200,.6);L.eg=kazanc(.3,m);L.ef.connect(L.eg);for(i=0;i<RB.length;i++)L.e.push(loop(tampon(c,HZ.e[i]),L.ef));
+/* küçük hoparlörde bas duyulmaz: bas, kırpılıp orta frekanslarda harmoniklerine çevrilerek de verilir */
+L.wx=filt('lowpass',260,.7);L.ws=c.createWaveShaper();(function(){var n=1024,k=new Float32Array(n),i,x;for(i=0;i<n;i++){x=i/(n-1)*2-1;k[i]=Math.tanh(x*5.5)*.9+.1*x*x;}L.ws.curve=k;L.ws.oversample='2x';})();L.wy=filt('highpass',230,.7);L.wz=filt('lowpass',1500,.7);L.wg=kazanc(.2,m);L.ef.connect(L.wx);L.wx.connect(L.ws);L.ws.connect(L.wy);L.wy.connect(L.wz);L.wz.connect(L.wg);
+/* dişli ve yardımcı tahrik vınlaması: motor devriyle yükselen iki ton */
+L.dv=filt('bandpass',600,1.2);L.dvg=kazanc(0,m);L.dv.connect(L.dvg);L.d1=c.createOscillator();L.d1.type='sawtooth';L.d2=c.createOscillator();L.d2.type='sawtooth';L.d3=c.createOscillator();L.d3.type='triangle';L.d1.connect(L.dv);L.d2.connect(L.dv);L.d3.connect(L.dv);L.d1.start();L.d2.start();L.d3.start();
 L.fn=hav('bandpass',420,.7,m);L.ft=osc('triangle',300,m);L.em=hav('bandpass',240,.5,m);
 /* turbo ıslığı boğulmadan duyulsun */
 L.tb=kazanc(0,S.out);f=filt('bandpass',4000,3);f.connect(L.tb);L.t1=c.createOscillator();L.t2=c.createOscillator();L.t1.connect(f);L.t2.connect(f);L.t1.start();L.t2.start();L.tbf=f;
@@ -65,7 +69,7 @@ L.pf=filt('lowpass',1700,.8);L.pg=kazanc(0,S.ic);L.pf.connect(L.pg);L.p1=c.creat
 L.sb=osc('sawtooth',117,null);f=filt('lowpass',420,.7);L.sb.g.connect(f);f.connect(S.ic);L.sh=hav('bandpass',2300,2,S.ic);
 L.e4=osc('sine',400,S.ic);L.e12=osc('sine',1200,S.ic);L.vn=hav('bandpass',640,.6,S.ic);L.vh=osc('triangle',60,S.ic);L.th=hav('bandpass',1900,.5,S.ic);
 L.w=hav('bandpass',420,.5,S.out);
-L.G=[L.eg,L.fn.g,L.ft.g,L.em.g,L.tb,L.t[0].g,L.t[1].g,L.ru.g,L.q.g,L.sz.g,L.hg,L.dg.g,L.yk.g,L.pg,L.ph.g,L.sb.g,L.sh.g,L.e4.g,L.e12.g,L.vn.g,L.vh.g,L.th.g,L.w.g];return L;}
+L.G=[L.eg,L.wg,L.dvg,L.fn.g,L.ft.g,L.em.g,L.tb,L.t[0].g,L.t[1].g,L.ru.g,L.q.g,L.sz.g,L.hg,L.dg.g,L.yk.g,L.pg,L.ph.g,L.sb.g,L.sh.g,L.e4.g,L.e12.g,L.vn.g,L.vh.g,L.th.g,L.w.g];return L;}
 function yum(E,k,h,dt,tc){E[k]+=(h-E[k])*Math.min(1,dt/tc);return E[k];}
 /* sürekli sesler. o: run, rpm 0-1, load 0-1, mrs, v m/sn, yaw, tv ve ev rad/sn, pmp, stab, elek, vant, tel, tvol, inside */
 S.tick=function(o){var c=S.ctx,L=S.L,t,i,E,dt,r,ld,x,w,v,tv,ev,ic,lr,u;if(!c||c.state!='running')return;t=c.currentTime;if(!L){try{L=S.L=kur(c);}catch(e){S.L=null;return;}}
@@ -74,7 +78,8 @@ if(o.run&&!E.run){nb(170,.8,.1,.55,0,S.mach);nb(520,1,.05,.3,.02,S.mach);}if(!o.
 yum(E,'sp',o.run?1:0,dt,o.run?.22:.6);r=yum(E,'r',o.run?725+o.rpm*1675:130,dt,o.run?.085:.5);ld=o.run?Math.max(0,Math.min(1,o.load||0)):0;
 for(i=0;i<RB.length;i++){x=r<=RB[i]?(i?(r-RB[i-1])/(RB[i]-RB[i-1]):1):(i<RB.length-1?(RB[i+1]-r)/(RB[i+1]-RB[i]):1);w=Math.sin(Math.max(0,Math.min(1,x))*1.5708);
 L.e[i].g.gain.setTargetAtTime(w*E.sp,t,.05);L.e[i].s.playbackRate.setTargetAtTime(Math.max(.12,r/RB[i]),t,.05);}
-L.ef.frequency.setTargetAtTime(620+ld*2700+o.rpm*1000,t,.1);L.eg.gain.setTargetAtTime(.25+ld*.17+o.rpm*.1,t,.1);
+L.ef.frequency.setTargetAtTime(1500+ld*2700+o.rpm*1500,t,.1);L.eg.gain.setTargetAtTime(.25+ld*.17+o.rpm*.1,t,.1);L.wg.gain.setTargetAtTime(E.sp*(.2+ld*.1),t,.1);
+u=r/60;L.d1.frequency.setTargetAtTime(u*18,t,.06);L.d2.frequency.setTargetAtTime(u*18.11,t,.06);L.d3.frequency.setTargetAtTime(u*27,t,.06);L.dv.frequency.setTargetAtTime(u*22,t,.08);L.dvg.gain.setTargetAtTime(E.sp*(.016+.05*o.rpm+.02*ld),t,.12);
 L.fn.g.gain.setTargetAtTime(E.sp*(.015+.15*o.rpm*o.rpm),t,.2);L.fn.f.frequency.setTargetAtTime(300+o.rpm*520,t,.2);L.ft.o.frequency.setTargetAtTime(r*.42,t,.08);L.ft.g.gain.setTargetAtTime(E.sp*o.rpm*o.rpm*.012,t,.2);
 L.em.g.gain.setTargetAtTime(E.sp*ld*.11,t,.12);
 yum(E,'b',ld*(.3+.7*o.rpm),dt,.75);u=2600+5600*E.b;L.t1.frequency.setTargetAtTime(u,t,.1);L.t2.frequency.setTargetAtTime(u*1.071,t,.1);L.tbf.frequency.setTargetAtTime(u*1.03,t,.1);L.tb.gain.setTargetAtTime(E.sp*E.b*E.b*(ic?.012:.03),t,.15);
@@ -92,7 +97,7 @@ yum(E,'el',o.elek?1:0,dt,.9);L.e4.o.frequency.setTargetAtTime(120+280*E.el,t,.05
 yum(E,'vn',o.vant?1:0,dt,o.vant?.9:1.6);L.vn.g.gain.setTargetAtTime(.075*E.vn*E.vn,t,.1);L.vn.f.frequency.setTargetAtTime(260+400*E.vn,t,.1);L.vh.o.frequency.setTargetAtTime(22+70*E.vn,t,.1);L.vh.g.gain.setTargetAtTime(.02*E.vn,t,.1);
 L.th.g.gain.setTargetAtTime(o.tel?.004+.022*(o.tvol==null?.5:o.tvol):0,t,.04);
 /* dışarıda rüzgâr; içeride boğukluk, gövde uğultusu ve yankı */
-L.w.g.gain.setTargetAtTime(ic?.012:.07+.03*Math.sin(t*.37)*Math.sin(t*.9),t,.4);S.in.frequency.setTargetAtTime(ic?(o.inside=='sur'?1250:1500):16000,t,.12);S.alt.gain.setTargetAtTime(ic?5:0,t,.2);S.rvg.gain.setTargetAtTime(ic?.3:0,t,.15);S.ic.gain.setTargetAtTime(ic?1:.18,t,.15);};
+L.w.g.gain.setTargetAtTime(ic?.012:.07+.03*Math.sin(t*.37)*Math.sin(t*.9),t,.4);S.in.frequency.setTargetAtTime(ic?(o.inside=='sur'?2900:3300):16000,t,.12);S.alt.gain.setTargetAtTime(ic?3:0,t,.2);S.rvg.gain.setTargetAtTime(ic?.3:0,t,.15);S.ic.gain.setTargetAtTime(ic?1:.18,t,.15);};
 /* tek seferlik sesler: süzgeçli gürültü vuruşu ve sönen ton */
 function nb(f,q,d,g,at,dest){var c=S.ctx,t=c.currentTime+(at||0),n=c.createBufferSource(),b=filt('bandpass',f,q),a=c.createGain();n.buffer=S.nz;a.gain.setValueAtTime(Math.max(.001,g),t);a.gain.exponentialRampToValueAtTime(.0008,t+d*5);n.connect(b);b.connect(a);a.connect(dest||S.ic);n.start(t,Math.random()*1.5);n.stop(t+d*5+.02);}
 function pg(f,d,g,at,dest,tip){var c=S.ctx,t=c.currentTime+(at||0),o=c.createOscillator(),a=c.createGain();if(tip)o.type=tip;o.frequency.setValueAtTime(f,t);a.gain.setValueAtTime(.0001,t);a.gain.exponentialRampToValueAtTime(Math.max(.001,g),t+.002);a.gain.exponentialRampToValueAtTime(.0008,t+d*5);o.connect(a);a.connect(dest||S.ic);o.start(t);o.stop(t+d*5+.02);}

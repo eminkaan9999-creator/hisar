@@ -313,8 +313,8 @@
 }
 .yt-balon.on {
   border-color: transparent;
-  background: var(--mavi);
-  color: var(--koyu);
+  background: var(--mavi-dolu);
+  color: #fff;
 }
 .yt-pin {
   position: absolute;
@@ -437,10 +437,8 @@
   gap: var(--b3);
   width: 100%;
   min-height: 56px;
-  padding: var(--b2) var(--b3);
-  border: 1px solid var(--cizgi-2);
-  border-radius: var(--kose-2);
-  background: var(--yuzey-2);
+  padding: var(--b2) var(--b1);
+  border-radius: var(--kose-1);
   color: var(--yazi);
   text-align: left;
 }
@@ -489,7 +487,7 @@
   color: var(--yazi-3);
 }
 .hiz-tab.hiz-asim {
-  border-color: var(--kirmizi-dolu);
+  padding-inline: var(--b3);
   background: var(--kirmizi-zemin);
 }
 .hiz-asim .hiz-alt {

@@ -450,6 +450,7 @@ function gostergeYaz(n, bitti, total) {
   }
   bantYaz(n, bitti);
   hatYaz(total);
+  noktaListYaz();
 }
 // İzlenen konvoyun yayını 5 dakikadır gelmiyor mu
 function yayinKesik() {
@@ -494,6 +495,7 @@ function bantYaz(n, bitti) {
   yaz($('ybKm'), buyuk);
   yaz($('ybAd'), ad_.trim());
   yaz($('ybSaat'), saat);
+  yaz($('ybAlt'), n === last() ? 'varış' : 'geçiş'); // saat yoksa görünmez (31)
   const u = $('yolBant').querySelector('.yol-bant-ik use'),
     h = '#i-' + simge;
   if (u.getAttribute('href') !== h) u.setAttribute('href', h);
@@ -588,6 +590,39 @@ function hatYaz(total) {
       );
     }
   }
+}
+/* Güzergahın noktaları, alt alta (v257; yaprak açılınca): geçilenin saati, sıradaki ve sonrakilerin tahmini saati, yola çıkmadan çıkıştan
+   uzaklığı. Kapalı yaprakta yazılmaz; açılınca 120 çağırır */
+function noktaListYaz() {
+  const el = $('noktaList');
+  if (!el || document.body.classList.contains('panel-kucuk')) return;
+  if (!R.length || ORD.length < 2) return htmlYaz(el, '');
+  const kesik = yayinKesik(),
+    yolda = prog > 0 || watchId != null || !!CS.izle,
+    sira = nextIdx();
+  htmlYaz(
+    el,
+    ORD.map((pi, k) => {
+      const bur = st(k) === 'bur' && yolda,
+        gec = gecilen.has(k) && !bur;
+      let t = '';
+      if (gec) t = noktaSaati(k);
+      else if (bur) t = kesik ? hm(CS.taban.t) : 'şimdi';
+      else if (!yolda) t = k ? km(WPD[k]) : '';
+      else if (!kesik) t = '~' + hm(eta(k));
+      return (
+        '<div class="nk' +
+        (gec ? ' g' : bur || (yolda && k === sira) ? ' s' : '') +
+        '" role="listitem"><span class="kes"><small>' +
+        esc(kod(k)) +
+        '</small>' +
+        esc(ad(k)) +
+        '</span><b>' +
+        esc(t) +
+        '</b></div>'
+      );
+    }).join('')
+  );
 }
 let HAVAN = null;
 // Güzergâh noktalarının anlık havası (şeritte gösterilir; şerit havası gizliyken istenmez)

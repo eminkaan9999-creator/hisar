@@ -4,32 +4,40 @@
 :root{
   color-scheme:dark;
   /* Yüzey katmanları: koyudan açığa. Derinlik = ton farkı + 1px çizgi */
-  --zemin:#0a1220; /* uygulama zemini, kuyu */
-  --yuzey-1:#0e1a2e; /* panel, pencere, çekmece */
-  --yuzey-2:#13233b; /* kart, satır */
-  --yuzey-3:#1a2940; /* düğme, simge kutusu, basılı satır */
-  --yuzey-4:#243656; /* seçili bölüm, ray */
-  --cizgi:#1e2f4a; /* ince ayırıcı */
-  --cizgi-2:#2d4263; /* belirgin kenar */
-  --cizgi-3:#56708f; /* girdi kenarı (3:1) */
+  --zemin:#0b111a; /* uygulama zemini, kuyu */
+  --yuzey-1:#121a26; /* panel, pencere, çekmece */
+  --yuzey-2:#182130; /* kart, satır */
+  --yuzey-3:#1f2939; /* arama kutusu, simge kutusu, basılı satır */
+  --yuzey-4:#2c384a; /* seçili bölüm, ray */
+  --dolgu:#263244; /* ikincil düğme */
+  --bolum:#3a475a; /* bölümlü seçicide seçili parça */
+  --anahtar-z:#46546a; /* kapalı anahtar */
+  --alinti:rgba(0,0,0,.24); /* balondaki alıntı */
+  --cizgi:#212c3b; /* ince ayırıcı */
+  --cizgi-2:#313e51; /* belirgin kenar */
+  --cizgi-3:#62748a; /* girdi kenarı (3:1) */
   /* Yazı */
-  --yazi:#eaf0f7; /* birincil */
-  --yazi-2:#b7c4d4; /* ikincil */
-  --yazi-3:#8ea0b6; /* etiket, yer tutucu */
-  --yazi-soluk:#5d6f87; /* yalnız devre dışı ve süs */
+  --yazi:#f0f4f8; /* birincil */
+  --yazi-2:#bac5d1; /* ikincil */
+  --yazi-3:#91a0b1; /* etiket, yer tutucu */
+  --yazi-soluk:#5f6f82; /* yalnız devre dışı ve süs */
   --koyu:#07111f; /* parlak dolgu üstü yazı */
-  /* Vurgu (turkuaz): eylem, seçim, odak */
-  --vurgu:#3cc4b5; --vurgu-acik:#6fdccf; --vurgu-koyu:#134a47; --vurgu-zemin:rgba(60,196,181,.16);
+  /* Vurgu (turkuaz): tek renk. --vurgu simge ve seçim çizgisi, --vurgu-acik yazı, --ana üstüne beyaz yazılan dolu düğme */
+  --vurgu:#45c6b8; --vurgu-acik:#66d6c9; --vurgu-koyu:#12403d; --vurgu-zemin:rgba(69,198,184,.15);
+  --ana:#0f857c;
   /* Komuta (altın) ve durum renkleri: metin tonu + %16 zemin */
   --altin:#d4b06a;    --altin-zemin:rgba(212,176,106,.16);
   --yesil:#4ccb7e;    --yesil-zemin:rgba(76,203,126,.16);     --yesil-dolu:#22a05a;
   --kehribar:#f5a54a; --kehribar-zemin:rgba(245,165,74,.16);
   --kirmizi:#f5878b;  --kirmizi-zemin:rgba(245,135,139,.16); --kirmizi-dolu:#d13b41;
+  --mavi-dolu:#2471ea; /* kendi konumum: haritadaki nokta, yol çizgisindeki araç, "Konumuma git" */
   --mavi:#7db3ea;     --mavi-zemin:rgba(125,179,234,.16);
   --perde:rgba(4,9,18,.62);
   --bildirim:#2c4163; /* kısa bildirim (toast) zemini, yazısı beyaz */
-  --kaynak-z:rgba(10,18,32,.55); /* haritanın kaynak yazısı zemini */
-  --panel-ort:rgba(14,26,46,.994); /* --yuzey-1; çizim haritayı örten geniş şeritler bir tık saydamdır (31 .gezinme) */
+  --panel-ort:rgba(18,26,38,.994); /* --yuzey-1; çizim haritayı örten geniş şeritler bir tık saydamdır (31 .gezinme) */
+  --cam:rgba(18,26,38,.95); /* harita üstündeki denetimler */
+  /* Sürüş bandı: rengi yalnız durumu söyler (yolda, izlerken, molada, konum kesik); iki görünümde de aynı (31) */
+  --bant-yol:linear-gradient(165deg,#0d857b,#075f58); --bant-izle:linear-gradient(165deg,#2467bd,#184a8c); --bant-mola:linear-gradient(165deg,#a9660f,#7c4806); --bant-kesik:linear-gradient(165deg,#4b596a,#323d4a);
   /* Dolu rozet renkleri (beyaz simge üstünde 3:1): menü kutularının ve sayfalarının simgeleri (30-cati) */
   --g-intikal:#2e9d5b; --g-konvoy:#1f8a80; --g-harita:#2f74d0; --g-konum:#c27a1d; --g-kisi:#4a63c9; --g-form:#8a6d2f; --g-rapor:#3a7ca5; --g-ayar:#5f6f86; --g-mor:#7b5cd6;
   /* Harita işaretleri: yoldaki tabelaların renkleri, iki görünümde de aynı (40 .isr) */
@@ -43,11 +51,12 @@
   --b1:4px; --b2:8px; --b3:12px; --b4:16px; --b5:20px; --b6:24px; --b8:32px;
   --kenar:16px; /* sayfa ve pencere yan boşluğu */
   /* Köşe */
-  --kose-0:6px; --kose-1:10px; --kose-2:14px; --kose-3:22px; --kose-tam:999px;
+  --kose-0:8px; --kose-1:14px; --kose-2:18px; --kose-3:26px; --kose-tam:999px;
   /* Gölge: yalnız harita üstünde yüzen küçük öğelerde */
   --golge-1:0 1px 2px rgba(0,0,0,.4);
-  --golge-2:0 2px 8px rgba(0,0,0,.42);
-  --golge-3:0 10px 28px rgba(0,0,0,.5);
+  --golge-2:0 1px 2px rgba(0,0,0,.36),0 4px 14px rgba(0,0,0,.38);
+  --golge-3:0 10px 30px rgba(0,0,0,.5);
+  --golge-yaprak:0 -10px 34px rgba(0,0,0,.42);
   /* Ölçüler */
   --dokun:44px; --ustbaslik-y:56px; --gezinme-y:60px; --pencere-en:560px; --cekmece-en:320px;
   /* Güvenli alan */
@@ -82,10 +91,10 @@ button{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulati
 :focus-visible{outline:2px solid var(--vurgu-acik);outline-offset:2px}
 
 /* ── Simge ── */
-.ik{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.ik-16{width:16px;height:16px;stroke-width:2.4}
+.ik{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.ik-16{width:16px;height:16px;stroke-width:2.1}
 .ik-20{width:20px;height:20px}
-.ik-32{width:32px;height:32px;stroke-width:1.75}
+.ik-32{width:32px;height:32px;stroke-width:1.6}
 .ik.dolgulu{fill:currentColor}
 
 /* ── Ton sınıfları ── */
@@ -97,11 +106,11 @@ button{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulati
 .komuta{--ton:var(--altin);--ton-z:var(--altin-zemin)}
 
 /* ── Yazı ── */
-.baslik-0{font-size:var(--y32);font-weight:800;line-height:1.1;letter-spacing:-.01em}
-.baslik-1{font-size:var(--y24);font-weight:700;line-height:1.2;letter-spacing:-.01em}
-.baslik-2{font-size:var(--y20);font-weight:700;line-height:1.25}
+.baslik-0{font-size:var(--y32);font-weight:700;line-height:1.1;letter-spacing:-.022em}
+.baslik-1{font-size:var(--y24);font-weight:700;line-height:1.2;letter-spacing:-.018em}
+.baslik-2{font-size:var(--y20);font-weight:650;line-height:1.25;letter-spacing:-.012em}
 .baslik-3{font-size:var(--y17);font-weight:600;line-height:1.3}
-.ustyazi{font-size:var(--y12);font-weight:700;line-height:1.3;letter-spacing:.07em;text-transform:uppercase;color:var(--yazi-3)}
+.ustyazi{font-size:var(--y13);font-weight:600;line-height:1.3;color:var(--yazi-3)}
 .aciklama{font-size:var(--y15);line-height:1.45;color:var(--yazi-2)}
 .dipnot{font-size:var(--y13);line-height:1.4;color:var(--yazi-3)}
 .aciklama b,.dipnot b{font-weight:600;color:var(--yazi)}

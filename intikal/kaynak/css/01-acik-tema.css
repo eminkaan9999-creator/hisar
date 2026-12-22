@@ -2,20 +2,25 @@
    (125 temaUygula; Tümü → Ayarlar → Görünüm). Yalnız renk değişkenleri değişir; ölçü ve yerleşim ortaktır. */
 :root[data-tema="acik"]{
   color-scheme:light;
-  --zemin:#f1f4f8;
+  --zemin:#f3f5f8;
   --yuzey-1:#ffffff;
-  --yuzey-2:#f6f8fb;
-  --yuzey-3:#edf1f6;
-  --yuzey-4:#d9e3ee;
-  --cizgi:#e4e9f0;
-  --cizgi-2:#d2dae4;
-  --cizgi-3:#8393a8;
-  --yazi:#121b27;
-  --yazi-2:#3c4a5c;
-  --yazi-3:#596980;
+  --yuzey-2:#f7f9fb;
+  --yuzey-3:#eff2f6;
+  --yuzey-4:#e0e6ed;
+  --dolgu:#e9edf2;
+  --bolum:#ffffff;
+  --anahtar-z:#c3ccd6;
+  --alinti:rgba(15,23,34,.06);
+  --cizgi:#e7ebf0;
+  --cizgi-2:#d7dee6;
+  --cizgi-3:#8393a5;
+  --yazi:#0f1722;
+  --yazi-2:#435060;
+  --yazi-3:#5c6a7b;
   --yazi-soluk:#97a4b5;
   --koyu:#ffffff;
-  --vurgu:#0b7c74; --vurgu-acik:#08655e; --vurgu-koyu:#c3e6e2; --vurgu-zemin:rgba(11,124,116,.13);
+  --vurgu:#0b7c74; --vurgu-acik:#08655e; --vurgu-koyu:#c9e8e4; --vurgu-zemin:rgba(11,124,116,.11);
+  --ana:#0b7c74;
   --altin:#80590c;    --altin-zemin:rgba(190,140,40,.17);
   --yesil:#137a3f;    --yesil-zemin:rgba(19,122,63,.12);     --yesil-dolu:#1b8a4b;
   --kehribar:#a85205; --kehribar-zemin:rgba(200,110,20,.14);
@@ -23,13 +28,13 @@
   --mavi:#1a62bd;     --mavi-zemin:rgba(26,98,189,.11);
   --perde:rgba(20,28,40,.45);
   --bildirim:#25313f;
-  --kaynak-z:rgba(255,255,255,.7);
   --panel-ort:rgba(255,255,255,.994);
-  --golge-1:0 1px 2px rgba(52,64,84,.24);
-  --golge-2:0 2px 10px rgba(52,64,84,.28);
-  --golge-3:0 10px 30px rgba(52,64,84,.3);
+  --cam:rgba(255,255,255,.95);
+  --golge-1:0 1px 2px rgba(16,24,40,.16);
+  --golge-2:0 1px 2px rgba(16,24,40,.1),0 4px 14px rgba(16,24,40,.16);
+  --golge-3:0 10px 30px rgba(16,24,40,.24);
+  --golge-yaprak:0 -1px 0 rgba(16,24,40,.04),0 -6px 26px rgba(16,24,40,.13);
 }
-:root[data-tema="acik"] #fBildir{background:#f08c1a;color:#fff}
 :root[data-tema="acik"] .ana-is>.rozet,:root[data-tema="acik"] .rozet{color:#fff}
 :root[data-tema="acik"] .hud-hiz.asim,:root[data-tema="acik"] .ana-hiz.hizli{background:#fdeaea;color:#8f1218}
 :root[data-tema="acik"] :is(.isaret-ad,.arac-plaka){background:rgba(255,255,255,.96);box-shadow:0 1px 4px rgba(40,55,80,.4);color:#121b27}

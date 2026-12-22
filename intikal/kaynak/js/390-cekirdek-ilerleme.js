@@ -79,16 +79,16 @@ function navPad() {
   if (!document.body.classList.contains('nav')) return { ust: 0, alt: 0 };
   return { ust: NAVP.ust, alt: NAVP.alt };
 }
-/* Haritaya sığdırma payı (fitBounds; tl: sol-üst, br: sağ-alt, px): haritanın her yönde en az %30'u (en az 80 px) açık kalır.
-   Pay haritadan büyük olursa Leaflet sığdırmayı hesaplayamaz ve en yakın düzeye (19) gider: güzergah yerine boş harita görünür */
+/* Haritaya sığdırma payı (fitBounds; tl: sol-üst, br: sağ-alt, px): haritanın her yönde en az 80 px'i açık kalır (navPad en az 120 px'i
+   görünür sayar: güzergah tam açık yaprağın altında kalmaz). Pay haritadan büyük olursa Leaflet sığdırmayı hesaplayamaz ve en yakın
+   düzeye (19) gider: güzergah yerine boş harita görünür */
 function sigPay(tl, br) {
   try {
     const sz = map.getSize();
     [sz.x, sz.y].forEach((boy, i) => {
-      const pay = tl[i] + br[i],
-        kal = Math.max(80, boy * 0.3);
-      if (pay > 0 && boy - pay < kal) {
-        const k = Math.max(0, boy - kal) / pay;
+      const pay = tl[i] + br[i];
+      if (pay > 0 && boy - pay < 80) {
+        const k = Math.max(0, boy - 80) / pay;
         tl[i] = Math.floor(tl[i] * k);
         br[i] = Math.floor(br[i] * k);
       }
@@ -294,8 +294,8 @@ function render(fit) {
   // #durum'a başka alanlar da doğrudan yazdığı için önbellekli yaz() yerine asıl metin karşılaştırılır
   if ($('durum').textContent !== d) $('durum').textContent = d;
   if ($('alt').textContent !== a) $('alt').textContent = a;
-  // yolda sıradaki nokta üstteki bantta, varış saati alttaki süre satırındadır: satır yalnız başka bir şey söylerken görünür (31)
-  sinifYaz($('alt'), 'bantta', a.startsWith('Sıradaki'));
+  durumSatirYaz(); // satır yalnız başka yerde yazmayan bir şey söylerken görünür (130)
+  anaGuzYaz(); // alttaki güzergah satırı (560)
   noktaDugme();
   bildirimDugme();
   gostergeYaz(n, bitti, total);

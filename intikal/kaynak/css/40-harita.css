@@ -6,18 +6,28 @@
 .hrt-harita .leaflet-control-attribution {
   max-width: calc(100vw - 72px);
   margin: 0;
-  padding: 1px 6px;
+  padding: 0;
   overflow: hidden;
-  border-radius: 0 0 var(--kose-0) 0;
-  background: var(--kaynak-z);
-  color: var(--yazi-3);
+  background: none;
+  color: #263242;
   font: 500 10px/16px var(--yazi-ailesi);
   text-overflow: ellipsis;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 3px #fff,
+    0 0 4px #fff;
   white-space: nowrap;
 }
 .hrt-harita .leaflet-control-attribution a {
-  color: var(--yazi-2);
+  color: inherit;
   text-decoration: none;
+}
+/* uydu ve gece haritası (030 S.koyu) */
+.koyu > .hrt-harita .leaflet-control-attribution {
+  color: rgba(255, 255, 255, 0.88);
+  text-shadow:
+    0 0 2px rgba(0, 0, 0, 0.9),
+    0 1px 3px rgba(0, 0, 0, 0.8);
 }
 .hrt-harita .leaflet-control-zoom {
   margin: var(--b2) var(--b2) 0 0;
@@ -139,8 +149,8 @@ body.gg .hrt-gl {
   width: 42px;
   height: 42px;
   border-width: 3px;
-  background: var(--vurgu);
-  color: var(--koyu);
+  background: var(--ana);
+  color: #fff;
 }
 /* ok (.dn) gidiş yönüne döner: yönü çekirdek ve navigasyon döngüsü yazar; navigasyonda her kare yazıldığı için geçiş yok */
 .arac-isaret.hrt-arac > i > .ik {
@@ -149,7 +159,7 @@ body.gg .hrt-gl {
   transition: transform var(--sure-3) var(--egri);
 }
 .arac-isaret.hrt-arac.hrt-izle > i {
-  background: var(--mavi);
+  background: var(--mavi-dolu);
 }
 body.navG .arac-isaret.hrt-arac > i > .ik {
   transition: none;
@@ -229,10 +239,10 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   left: -10px;
   width: 20px;
   height: 20px;
-  border: 3px solid var(--yazi);
+  border: 3px solid #fff;
   border-radius: 50%;
-  background: var(--mavi);
-  box-shadow: var(--golge-2);
+  background: var(--mavi-dolu);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
 }
 .hrt-gps > b {
   position: absolute;
@@ -241,7 +251,7 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   display: none;
   width: 28px;
   height: 40px;
-  background: var(--mavi);
+  background: var(--mavi-dolu);
   opacity: 0.35;
   clip-path: polygon(50% 100%, 0 0, 100% 0);
   transform: rotate(var(--yon, 0deg));
@@ -457,13 +467,13 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   width: 100%;
   height: auto;
   aspect-ratio: 72 / 52;
-  border-radius: 14px;
-  box-shadow: 0 0 0 1px var(--cizgi-2);
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--cizgi);
 }
 .hrt-tur.secili > .hrt-resim {
   box-shadow:
     0 0 0 2px var(--yuzey-1),
-    0 0 0 5px var(--vurgu);
+    0 0 0 4.5px var(--vurgu);
 }
 .hrt-tur.secili > .satir-ad {
   color: var(--vurgu-acik);

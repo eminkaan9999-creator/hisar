@@ -49,17 +49,30 @@ güzergâh koridorunu ve bulunduğu yeri ayrıntılı (13–14. kademe) indirir 
 iPhone'da ≈200 önbellek, ≈30 bin parça açılışı yavaşlatıyordu; v248-v250'de parçalar tek depoya alındı; fazlası telefonlardan bir kez silinir, `haritaFazlaSil`).
 Kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar ve iPhone açılışını yavaşlatır.
 
-## Ana ekran, arama ve "Tümü" (v248)
+## Ana ekran, arama ve "Tümü" (v248, yeni tasarım v257)
 
-Düzen Google Maps / Yandex gibidir (`css/31-harita-ekrani.css`, `js/560`): harita bütün ekranı kaplar; üstte her zaman arama çubuğu
-(`#araAc` "Nereye gidiyorsunuz?", `#araMik` sesli komut, `#araHesap`) ve yakındaki yer çipleri (`#anaCip`), altta tek panel. Kullanıcı
-yandan açılan menüyü ve iç içe sayfaları ("ona gir, buna gir, geri çek") istemedi: geri getirilmez, yeni ekran da böyle kurulmaz.
+Düzen Google Maps / Yandex gibidir (`css/31-harita-ekrani.css`, `js/560`): harita bütün ekranı kaplar, üstü boştur; altta tek yaprak
+durur. Kullanıcı yandan açılan menüyü ve iç içe sayfaları ("ona gir, buna gir, geri çek") istemedi: geri getirilmez, yeni ekran da
+böyle kurulmaz. v257'de ana ekran baştan tasarlandı (kullanıcı: "iç tasarım, ana ekran hâlâ hoşuma gitmiyor"): üstte arama çubuğu ve
+çipler, altta durum satırı, hava kutusu, tam boy yeşil düğme, haritada ayrı ayrı yuvarlaklar vardı; hepsi aynı anda dikkat istiyordu.
 
-- **Alt düğmeler** (`#altNav`): "Yola çık" (`#anaYol`, bu telefonda süren işi durdurur: intikal, konvoydaki araç, canlı konum; yalnız
-  konvoy izleniyorsa "İzlemeyi bırak"; hiçbiri yoksa güzergah hazırsa başlatır, değilse `yolaCik` seçeneklerini açar), Konvoy, Bilgi
-  notu, Mesajlar, Tümü. Üstündeki panel (`js/120`) küçük başlar, yukarı çekince ayrıntılar açılır; boyu `it_kucuk`ta durur.
-- **Yolda** (`body.takipte`, `.komutan`): arama çubuğunun yerini sürüş bandı alır (`js/100` `bantYaz`: sıradaki noktaya kalan yol, adı,
-  saati; altında yol çubuğu), alttaki "Yola çık"ın yanına kalan süre, yol ve varış gelir, sağda "Yolda bildir" düğmesi açılır.
+- **Yaprak** iki parçadır, aynı renkte bitişik durur: `.panel` (tutamak, arama satırı, açılınca ayrıntılar) ve `#altNav`. Küçük
+  başlar (`js/120`, boyu `it_kucuk`ta durur); tutamağa, güzergah satırına dokununca ya da yukarı çekince açılır.
+  - Arama satırı (`#araCubuk`): `#araAc` "Nereye gidiyorsunuz?" ve hesap (`#araHesap`). `#araMik` görünmez: sesli komut yüzen düğmededir.
+  - Güzergah satırı (`js/560` `anaGuzYaz`): solda `#anaGuz` "Çıkış → Varış", altında yol ve süre; canlı konumda, konvoydaki araçta ve biten
+    intikalde onların adı. Sağında `#anaYol` "Yola çık": bu telefonda süren işi durdurur (intikal, konvoydaki araç, canlı konum), yalnız konvoy
+    izleniyorsa "İzlemeyi bırak"; hiçbiri yoksa güzergah hazırsa başlatır, değilse `yolaCik` seçeneklerini açar.
+  - Dört iş (`.ana-dort`): Konvoy, Bilgi notu, Mesajlar, Tümü.
+  - Açılınca: yakındaki yer çipleri (`#anaCip`), güzergah noktaları (`js/100` `noktaListYaz`: geçilenin saati, sıradakilerin tahmini saati),
+    hız sınırı, hava. Yapraktaki satırlar kutusuzdur, ince çizgiyle ayrılır. Yolda ayrıca "Geçildi" ve "Mola ver" yan yana durur.
+- **Haritanın üstünde** yalnız: sağ üstte tek kutuda harita düğmeleri (`#navFab`), solda boşta hava (`#havaCip`, 240 `havaCipYaz`; yaprak
+  açılınca kalkar, ayrıntısı yapraktadır), sağ altta ses düğmesi, yolda sol altta hız.
+- **Yolda** (`body.takipte`, `.komutan`): üstte sürüş bandı açılır (`js/100` `bantYaz`: sıradaki noktaya kalan yol, adı, saati; altında ince
+  yol çizgisi), yapraktan arama satırı kalkar, güzergahın yerini kalan süre, yol ve varış alır; düğme kutusuna "Yolda bildir" gelir.
+- **Renk yalnız durumu söyler**: `--ana` (dolu düğme, beyaz yazı) eylem; bandın rengi durum (`--bant-yol`, izlerken `--bant-izle`, molada
+  `--bant-mola`, konum kesik `--bant-kesik`); kırmızı durdurma ve tehlike. Süs için renk, kenarlık ya da kutu eklenmez.
+- **Durum satırı** (`js/130` `durumSatirYaz`) yalnız başka yerde yazmayan bir şey varken görünür: güzergah dışı, konum zayıf. "GPS iyi",
+  "noktadayız" gibi her şey yolunda yazıları konmaz.
 - **"Tümü"** (`html/100-menu.html`, `#cekmece`): bütün özellikler alttan açılan tek yaprakta, gruplu simge ızgarası; sayfa ve geri
   düğmesi yoktur. ✕, Esc, geri tuşu, perde ve aşağı çekmek (`js/260`) kapatır. v256'dan beri dört gruptur (Yola çıkış, Konvoy ve konum,
   Belgeler, Hesap ve ayarlar; kullanıcının isteği: "kalabalık olmasın"). Haritada, alttaki düğmelerde ya da "Harita türü" ve "Ses"
@@ -71,9 +84,10 @@ yandan açılan menüyü ve iç içe sayfaları ("ona gir, buna gir, geri çek")
   ızgarası (`.liste.simge-izgara`, "Yolda bildir") ya da satırın sağında küçük seçim kutusudur (`select.girdi.dar`, "Yönetim"); seyrek
   doldurulanlar kapalı `.acilir` içindedir (araca katılırken görev, komutan, telefon; bilgi notu biçiminin bölümleri). Aynı ayar tek yerde
   durur: harita araçları (yer simgeleri, MGRS ızgarası, ölçme, çevrimdışı harita) "Harita türü"nde, sesli uyarı ve hız "Ses"te, gece
-  karartması "Görünüm"de. Kısa bildirim yazısı (`toast`) açılan pencereyi (`toastUste`, 000) ve haritadaki düğmeleri örtmez: panelin durum satırında çıkar.
+  karartması "Görünüm"de. Kısa bildirim yazısı (`toast`) açılan pencereyi (`toastUste`, 000), haritadaki düğmeleri ve yaprağı örtmez: üstte, düğme
+  kutusunun solunda çıkar (v257).
   Olmayan şey yazılmaz ("radar yok", "ışık yok" kutusu gibi); aynı bilgi bir ekranda bir kez yazılır: yolda sıradaki nokta üstteki bantta, kalan
-  yol ve varış alttaki süre satırında, hız göstergededir, panelde tekrarlanmaz (hız, `harita-dar`da gösterge gizlenince panele geçer).
+  yol ve varış alttaki süre satırında, hız göstergededir, panelde tekrarlanmaz (hız, `hiz-dar`da gösterge gizlenince panele geçer).
 - **Konum kesilince** (v256, `body.kesik`, `js/100` `bantYaz`): izlenen konvoydan 5 dakikadır konum gelmiyorsa bunu yalnız üstteki bant yazar
   ("Konum yok · Son konum 21.30 · 15 dk önce"). Komutan kartı, hız, kalan süre, varış ve "Yolda" havası gizlenir; yol çubuğunda ve bilgi notunun
   fotoğrafında "şimdi" yerine son konumun saati yazılır, sonraki saatler uydurulmaz. Uyarı şeridi (`.ana-uyari`: sessiz kalan öbür araçlar)
@@ -84,19 +98,22 @@ yandan açılan menüyü ve iç içe sayfaları ("ona gir, buna gir, geri çek")
   gelir. Seçilen yer haritada iğneyle gösterilir (`js/470` `yerOdakla`), kartın ana düğmesi "Buraya yola çık"tır.
 - **Harita bakılan yerde kalır** (`js/280` `haritaGez`): kullanıcı haritayı kaydırınca ya da bir yer/araç gösterilince harita kendi
   konumuna geri sıçramaz; "Konumuma git" (mavi: izliyor) takibi açar, araç giderken 25 sn dokunulmazsa kendiliğinden açılır. Yolda bu
-  düğme yalnız harita kaydırılınca (dolu mavi) görünür; "Yola çık" takibi her zaman açar (v256). Haritayı başka yere götüren kod önce
+  düğme yalnız harita kaydırılınca (düğme kutusunun altında, dolu mavi) görünür; "Yola çık" takibi her zaman açar (v256). Haritayı başka yere götüren kod önce
   `haritaGez()` çağırır.
 - **Yüzen ses düğmesi** (`#fAsist`, `js/765`, durumu `js/770` `asDurumYaz`): dokununca dinler, basılı tutunca konuşma, sürükleyince
-  yakın kenara oturur (`it_kure`). Uygulamanın ana renginde dolu, yuvarlak, 62 px'tir (v256): v253'te öbür harita düğmelerine benzetilince
-  kullanıcı onu bulamadı ("yüzen widget ne oldu"). Dinlerken ve konuşurken yeşil. Parıltılı küre geri getirilmez. Harita ekranında hep
-  görünür: yeri `--kp`, `--ka`, `--kyan` sayılarından çıkar (31), panel açılınca panelin üstüne çekilir, sağdaki sütuna ve hız göstergesine
-  binmez.
+  yakın kenara oturur (`it_kure`). Uygulamanın ana renginde dolu, yuvarlak, 58 px'tir: v253'te öbür harita düğmelerine benzetilince
+  kullanıcı onu bulamadı ("yüzen widget ne oldu"). Dinlerken ve konuşurken yeşil. Parıltılı küre geri getirilmez. İlk yeri sağ altta, yaprağın
+  hemen üstüdür (`.ilk`; hız solda durur); sürüklenen düğmenin yeri `--kp`, `--ka`, `--kyan`, `--kust` sayılarından çıkar (31), yaprak açılınca
+  üstüne çekilir, düğme kutusuna ve hız göstergesine binmez.
 - **Görünüm** (`js/125`, `css/01-acik-tema.css`): gündüz açık, gün batınca koyu; `it_tema` ile sabitlenir. Renk yalnız değişkenlerden
   gelir; ekrana sabit renk yazılmaz, yeni ekran iki görünümde de denenir. İlk çizimden önce `sablon.html` son görünümü uygular.
-- **Ölçülen yerler** (`js/370`): `--hh` üst kabın alt kenarı, `--ph` panelin üst kenarından ekran altına; yüzen her şey bunlara göre
-  durur. Gövdeye değil, yalnız kullanan öğelere yazılır (`OLCU_KIM`): değişkeni kullanan yeni öğe oraya eklenir. `body.harita-dar`: panel açılınca haritada yer kalmadı, yalnız "Konumuma git" ve yüzen ses düğmesi görünür.
-  Yolda üstteki bant ve kartlar büyüyünce sağdaki sütun sığmıyorsa önce harita türü (`harita-kisa`), sonra pusula (`harita-az`) çekilir:
-  yüzen düğmeler üst üste binmez (v253). Yatayda bantlar (`.bant`, `.ana-uyari`) yalnız haritanın üstündedir; panel sağ sütundur (`--yan`).
+- **Ölçülen yerler** (`js/370`): `--hh` üst kabın alt kenarı, `--ph` yaprağın üst kenarından ekran altına, `--fb` düğme kutusunun alt kenarı;
+  yüzen her şey bunlara göre durur. Gövdeye değil, yalnız kullanan öğelere yazılır (`OLCU_KIM`): değişkeni kullanan yeni öğe oraya eklenir.
+  Yüzen düğmeler üst üste binmez: yaprak açılınca haritada yer kalmadıysa (`body.harita-dar`) kutuda yalnız "Konumuma git", üstteki
+  bantlarla birlikte daha da daraldıysa (`hiz-dar`) hız göstergesi çekilir, hız yapraktan okunur; yolda üstteki kartlar büyüyüp kutunun
+  altında yer kalmayınca (`harita-kisa`) ses düğmesi kutunun soluna geçer. Üstte açılan her bant (uyarı, yeni sürüm, ölçme şeridi) boyunu
+  `--bant-ust`a yazar (`js/440`; sonradan kurulan bant `bantIzle(öğe)` ile eklenir), düğme kutusu onun altından başlar.
+  Yatayda bantlar (`.bant`, `.ana-uyari`) yalnız haritanın üstündedir; panel sağ sütundur (`--yan`).
 - **iPhone'da ekranın altı** (v253, `css/00`, `js/005` `EKRAN`): ana ekrana eklenen uygulamada iOS ilk açılışta sayfaya üst şerit kadar kısa
   bir ekran verebiliyor, altta boş şerit kalıyordu (kullanıcının beş ekran görüntüsünde de 59 px). Bağımsız açılan uygulamada kök
   `100vh`'dir, ana ekran ona göre dizilir; sayfa kaydırılabilir kalırsa `kisa-ekran` sınıfı eski boyu geri verir. Gerçek iPhone'da

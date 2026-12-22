@@ -287,9 +287,9 @@ function nbMadde1(V, st0) {
     ' intikale başlanmıştır.'
   );
 }
-/* Bilgi notunun başlığı (OLAY): nereden nereye. P: yürüyüş sırasıyla noktalar. "Çıkış – Varış İntikali"; aynı yere dönen güzergahta en
-   uzak durak araya yazılır ("A – C – A İntikali"). Adlar noktaAdi'ndan (050): başlıkta koordinat ya da "Seçilen nokta" çıkmaz. */
-function intikalAdi(P) {
+/* Güzergahın uçları, yürüyüş sırasıyla (P: noktalar): [çıkış, varış]; başladığı yere dönen güzergahta araya en uzak durak girer. Adlar
+   noktaAdi'ndan (050): başlıkta ve ana ekranda koordinat ya da "Seçilen nokta" çıkmaz. */
+function intikalUclar(P) {
   const ayni = (x, y) => x.toLocaleLowerCase('tr') === y.toLocaleLowerCase('tr');
   P = (P || []).filter(Boolean);
   const a = P.length ? noktaAdi(P[0]) : '',
@@ -301,9 +301,14 @@ function intikalAdi(P) {
         d = hav([+P[0][4], +P[0][5]], [+p[4], +p[5]]);
       if (n && !ayni(n, a) && (!en || d > en.d)) en = { d, n };
     });
-    return en ? a + ' – ' + en.n + ' – ' + b + ' İntikali' : a + ' İntikali';
+    return en ? [a, en.n, b] : [a];
   }
-  return a && b ? a + ' – ' + b + ' İntikali' : (a || b ? (a || b) + ' ' : '') + 'İntikali';
+  return [a, b].filter(Boolean);
+}
+// Bilgi notunun başlığı (OLAY): nereden nereye. "Çıkış – Varış İntikali", aynı yere dönen güzergahta "A – C – A İntikali"
+function intikalAdi(P) {
+  const U = intikalUclar(P);
+  return (U.length ? U.join(' – ') + ' ' : '') + 'İntikali';
 }
 // Açık güzergahın adı, o anki yöne göre
 function rotaAdi() {

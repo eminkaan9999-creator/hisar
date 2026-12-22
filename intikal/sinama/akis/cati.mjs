@@ -392,7 +392,11 @@ try {
     await p.waitForSelector(SECICI.cekmece);
     await cekmeceKapat(A);
     await anaEkran(A);
-    // üstteki arama çubuğu (v248): yazı aramayı, mikrofon sesli komutu, harf hesabı açar; çip yakındaki yerleri
+    // yapraktaki arama satırı (v257): yazı aramayı, harf hesabı açar; haritanın üstünde arama çubuğu yoktur
+    dogrula(
+      await p.evaluate(() => !!document.querySelector('#panel #araAc') && !document.querySelector('#ustKap #araAc')),
+      'arama satırı yaprakta olmalı'
+    );
     await p.click('#araAc');
     await p.waitForSelector('#ovAra.open');
     await anaEkran(A);
@@ -400,9 +404,29 @@ try {
     await p.click('#araHesap');
     await p.waitForSelector('#ovProfil.open');
     await anaEkran(A);
+    // güzergah satırı: nereden nereye, yol ve süre; dokununca yaprak açılır, içinde noktalar ve yakındaki yer çipleri vardır (v257)
+    const guz = async () => (await p.textContent('#agAd')).trim() + ' | ' + (await p.textContent('#agAlt')).trim();
+    await bekle(async () => /^Çınarlı → Güneşli \| [\d,.]+ km · /.test(await guz()), {
+      zamanAsimi: 5000,
+      aciklama: 'güzergah satırında çıkış, varış, yol ve süre yazmalı'
+    });
+    dogrula(!(await p.isVisible('#noktaList')) && !(await p.isVisible('#anaCip')), 'küçük yaprakta ayrıntı görünmemeli');
+    await p.locator('#anaGuz').tap();
+    await p.waitForFunction(() => !document.body.classList.contains('panel-kucuk'));
+    const noktalar = await p.evaluate(() =>
+      [...document.querySelectorAll('#noktaList .nk')].map(
+        e => e.querySelector('.kes').textContent + ' ' + e.querySelector('b').textContent.trim()
+      )
+    );
+    dogrula(
+      noktalar.length === 4 && noktalar[0].trim() === 'YÇNÇınarlı' && /^YKN-1Akpınar [\d,.]+ km$/.test(noktalar[1]),
+      'yapraktaki noktalar: ' + JSON.stringify(noktalar)
+    );
     await p.click('#anaCip .cip >> nth=0');
     await p.waitForSelector('#ovKat.open');
     await anaEkran(A);
+    await p.locator('#tutamak').tap();
+    await p.waitForFunction(() => document.body.classList.contains('panel-kucuk'));
     hataYok(A);
   });
 
@@ -535,7 +559,7 @@ try {
     dogrula((await A.depoOku('it_kucuk')) === 1, 'küçük boy kaydedilmedi');
     dogrula((await p.getAttribute('#tutamak', 'aria-expanded')) === 'false', 'tutamak aria-expanded=false olmalı');
     await resim(A, 'ana', 'panel-kucuk');
-    await p.locator('#durum').tap(); // küçükken durum satırına dokunmak açar
+    await p.locator('#anaGuz').tap(); // küçükken güzergah satırına dokunmak açar (v257)
     await govdeDegil('panel-kucuk');
     dogrula((await A.depoOku('it_kucuk')) === 0, 'olağan boy kaydedilmedi');
     // panel yeni boyuna kayarak oturur (≤260 ms): tutamağın yeri kayma bitince ölçülür
@@ -792,7 +816,7 @@ try {
       R.sunucu = surum + 2;
       R.eski = surum + 1;
       await T.yenile();
-      await T.page.locator('#durum').tap();
+      await T.page.locator('#anaGuz').tap();
       birak();
       await T.page.waitForSelector('#ysHazir.acik', { timeout: 20000 });
       R.tut = null;
@@ -807,7 +831,7 @@ try {
       R.sunucu = surum + 3;
       R.eski = surum + 2;
       await T.yenile();
-      await T.page.locator('#durum').tap();
+      await T.page.locator('#anaGuz').tap();
       birak();
       await T.page.waitForSelector('#ysHazir.acik', { timeout: 20000 });
       R.tut = null;
@@ -968,7 +992,7 @@ try {
           sorun.push('harita ekranı kaplamıyor: ' + [hr.left, hr.top, hr.right, hr.bottom].map(Math.round).join(','));
         if (!yatay && Math.abs(pan.bottom - nav.top) > 1)
           sorun.push('panel ile alt düğmeler arası: ' + Math.round(nav.top - pan.bottom) + ' px');
-        // yüzen öğeler arama çubuğuna ve panele binmez
+        // yüzen öğeler sürüş bandına ve yaprağa binmez
         const ust_ = r('#ustKap'),
           alt_ = yatay ? H : pan.top;
         for (const s of ['#fKatman', '#fOrtala', '#fAsist', '#navHiz']) {
@@ -1007,7 +1031,7 @@ try {
                 ')'
             );
         };
-        for (const s of ['#araAc', '#araMik', '#araHesap', '#anaYol', '#anaMenu', '#fKatman', '#fOrtala', '#fAsist']) {
+        for (const s of ['#araAc', '#araHesap', '#anaGuz', '#anaYol', '#anaMenu', '#fKatman', '#fOrtala', '#fAsist', '#havaCip']) {
           const e = document.querySelector(s);
           if (!e || !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
           const k = e.getBoundingClientRect();

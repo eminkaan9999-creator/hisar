@@ -128,7 +128,7 @@ function hzcSimge(x, sinif) {
   const ll = PTS[pi] ? [PTS[pi][4], PTS[pi][5]] : null;
   return havaIk(havaSimge(x, havaGeceMi(ll, x.ts), false), sinif);
 }
-// Ana ekrandaki "Yolda" satırı: ilk riskli nokta, yoksa varış noktasının havası
+// Yapraktaki yol havası satırı: ilk riskli nokta (risk etikette), yoksa varış noktasının havası (v257: varış saati süre satırındadır, yazılmaz)
 function hzcCiz() {
   havaIskelet();
   const el = $('hvYol');
@@ -140,17 +140,14 @@ function hzcCiz() {
     return;
   }
   const r = L.find(x => x.risk),
-    s = r || L[L.length - 1],
-    yer = hm(s.ts) + ' ' + ad(s.k) + ' ' + havaDerece(s.t);
+    s = r || L[L.length - 1];
   htmlYaz(
     el,
-    '<span class="etiket ' +
-      (r ? 'uyari' : 'bilgi') +
-      '">Yolda</span>' +
-      hzcSimge(s, 'hava-yol-ik') +
+    hzcSimge(s, 'hava-yol-ik') +
       '<span class="hava-yol-m kes">' +
-      (r ? '<b>' + esc(yer) + '</b> · ' + esc(r.risk) : 'Hava uygun · Varış ' + esc(yer)) +
+      (r ? esc(ad(s.k) + ' · ' + hm(s.ts)) : 'Yolda hava uygun · varışta ' + havaDerece(s.t)) +
       '</span>' +
+      (r ? '<span class="etiket uyari">' + esc(r.risk) + '</span>' : '') +
       ik('ileri', 'satir-ok')
   );
   gizle(el, false);

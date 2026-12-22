@@ -622,29 +622,29 @@ try {
   await adim('yüzen küre: dokununca dinler, sürükleyince kenara oturur ve yeri hatırlanır, basılı tutunca konuşma', async () => {
     const yer = () => p.locator('#fAsist').boundingBox();
     const k0 = await yer();
-    dogrula(k0.width >= 56 && k0.x < GEN / 2, 'küre başta solda durmalı: ' + JSON.stringify(k0));
+    dogrula(k0.width >= 56 && k0.x > GEN / 2, 'küre başta sağda durmalı (v257): ' + JSON.stringify(k0));
     // dokun: asistan açılır ve dinler
     await p.click('#fAsist');
     await p.waitForSelector('#asPanel.open');
     await dinlemeBekle(A);
     await pencereKapat(A, 'asPanel');
     await p.waitForFunction(() => !window.__ses.dinleyen);
-    // sürükle: parmağı izler, bırakınca sağ kenara oturur; dinleme başlamaz
+    // sürükle: parmağı izler, bırakınca sol kenara oturur; dinleme başlamaz
     const x = Math.round(k0.x + k0.width / 2),
       y = Math.round(k0.y + k0.height / 2);
-    await dokunSurukle(A, [x, y], [GEN - 90, y - 160], { sure: 260 });
-    await bekle(async () => (await yer()).x > GEN / 2, { aciklama: 'küre sağ kenara oturmadı' });
+    await dokunSurukle(A, [x, y], [90, Math.max(150, y - 160)], { sure: 260 });
+    await bekle(async () => (await yer()).x < GEN / 2, { aciklama: 'küre sol kenara oturmadı' });
     await p.waitForFunction(() => !document.getElementById('fAsist').getAnimations().length);
     const k1 = await yer(),
       kayit = await depo(A, 'it_kure');
-    dogrula(Math.abs(GEN - (k1.x + k1.width) - 12) <= 2, 'küre sağ kenarda değil: ' + JSON.stringify(k1));
-    dogrula(kayit && kayit.sol === 0 && kayit.y > 0.08 && kayit.y < 0.85, 'yeri kaydedilmedi: ' + JSON.stringify(kayit));
+    dogrula(Math.abs(k1.x - 12) <= 2, 'küre sol kenarda değil: ' + JSON.stringify(k1));
+    dogrula(kayit && kayit.sol === 1 && kayit.y > 0.08 && kayit.y < 0.85, 'yeri kaydedilmedi: ' + JSON.stringify(kayit));
     dogrula(!(await p.evaluate(() => !!window.__ses.dinleyen)) && !(await p.$('#asPanel.open')), 'sürüklemek dinlemeyi başlatmamalı');
     await A.yenile();
     await gozcuKur(A);
     const k2 = await yer();
     dogrula(Math.abs(k2.x - k1.x) <= 2 && Math.abs(k2.y - k1.y) <= 3, 'yeniden açılınca yeri hatırlanmadı: ' + JSON.stringify([k1, k2]));
-    await ekran(A, 'ses-kuresi-sagda');
+    await ekran(A, 'ses-kuresi-solda');
     // basılı tut: konuşurken dinler, bırakınca biter
     const c = await A.context.newCDPSession(p),
       nokta = [{ x: Math.round(k2.x + 30), y: Math.round(k2.y + 30), id: 1 }];

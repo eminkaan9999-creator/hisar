@@ -448,7 +448,19 @@ function havaYaz() {
     else delete oz.dataset.is;
   }
   if (el.dataset.metin !== metin) el.dataset.metin = metin;
+  havaCipYaz();
   if (pencereAcikMi('ovHava')) havaAyrintiYaz();
+}
+// Haritanın sol üstündeki küçük hava düğmesi (v257; yola çıkmadan görünür, 31): simge ve derece. İki saatten eski bilgi yazılmaz
+function havaCipYaz() {
+  const b = $('havaCip'),
+    h = HAVA && HAVA.l && HAVA.l[0],
+    var_ = !!h && h.t != null && Date.now() - HAVA.t < 2 * 3600e3;
+  gizle(b, !var_);
+  if (!var_) return;
+  htmlYaz(b, havaIk(havaSimge(h, havaGeceMi(HAVA.ll, Date.now()), true)) + '<span>' + esc(havaDerece(h.t)) + '</span>');
+  const ad = 'Hava: ' + (h.desc || WMO[h.c] || '') + ' ' + havaDerece(h.t);
+  if (b.getAttribute('aria-label') !== ad) b.setAttribute('aria-label', ad);
 }
 // Elle yağış seçenekleri: [kayıt değeri, düğme adı]
 const YAGIS_SEC = [

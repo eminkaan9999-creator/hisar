@@ -203,7 +203,9 @@ function sigdirmaKaydi() {
         r = kutu(el);
       if (yatay(r)) alt = Math.max(alt, m.bottom - (r.top - kayma(el)));
     }
-    return { ust: Math.round(Math.min(ust, m.height / 2)), alt: Math.round(Math.min(alt, m.height / 2)), h: m.height, w: m.width };
+    // ölçüm (370) gibi: haritada en az 120 px kalmış sayılır
+    ust = Math.min(ust, m.height / 2);
+    return { ust: Math.round(ust), alt: Math.round(Math.min(alt, m.height - ust - 120)), h: m.height, w: m.width };
   };
   window.__ortu = ortu;
   window.__sig = [];
@@ -627,7 +629,8 @@ const BOLUMLER = {
 
       // izin hiç sorulmamış ilk açılış: telefon sormadan önce bir kez "Birazdan telefon soracak" açıklaması çıkar; açıklama açıkken
       // konum istenmez, "Tamam"la istenir ve GPS kipi kurulur; açıklama bir daha çıkmaz (v243)
-      const H = await o.telefon('H-ilk-izin', { hesap: o.hesapA, konumIzni: 'sor', konum: c.L[0] });
+      // (sürücünün telefonu: komutanınki az önceki intikali kendiliğinden izlemeye geçer, GPS kipi kapanır)
+      const H = await o.telefon('H-ilk-izin', { hesap: o.hesapS, konumIzni: 'sor', konum: c.L[0] });
       const hDurum = () =>
         H.page.evaluate(() => ({
           on: document.getElementById('ovKonumOn') ? document.getElementById('ovKonumOn').classList.contains('open') : false,
@@ -1219,8 +1222,14 @@ const BOLUMLER = {
       );
       await cek(W, 'izle', 'hedef');
       o.not('kişi izleme linkiyle açılan telefonda haritanın üstünde kişinin kartı');
-      await C2.page.click('#canliSerit [data-is=dur]');
-      await bekle(() => C2.page.evaluate(() => !document.getElementById('canliSerit')), { aciklama: 'şeritteki Durdur çalışmadı' });
+      // durumu güzergah satırı yazar, durdurma tek yerdedir: ana düğme (v257; önceden haritanın üstündeki şeritte de vardı)
+      dogrula(
+        /^Canlı konum açık/.test(await C2.page.textContent('#agAd')) && /Konumunuz gidiyor/.test(await C2.page.textContent('#agAlt')),
+        'güzergah satırı canlı konumu yazmalı: ' + (await C2.page.textContent('#anaGuz'))
+      );
+      await C2.page.click('#anaYol');
+      dogrula(/Canlı konum durdurulsun mu/.test(await onayYanit(C2, true)), 'durdurma sorusu');
+      await bekle(() => C2.page.evaluate(() => !document.getElementById('canliSerit')), { aciklama: 'ana düğme canlı konumu durdurmadı' });
       await o.sunucu.bekle(() => (satirIcerik(o, 'v' + o.hesapS.c) || {}).ayril === true, { aciklama: 'ayrılış yazılmadı' });
     }
   },
@@ -1692,14 +1701,18 @@ const BOLUMLER = {
       await surus(L, c, { dan: 5000, a: 5300 });
       await cek(L, 'ana', 'uzun-ad');
       await cek(L, 'ana', 'yatay', [[844, 390]]);
+      // yol çizgisinde ad yazmaz (v257): adlar yaprağın nokta listesinde, taşmadan
+      dogrula(!(await L.page.locator('#hatDur b').first().isVisible()), 'sürüş bandındaki çizgide nokta adı yazmamalı');
+      if (await L.page.evaluate(() => document.body.classList.contains('panel-kucuk'))) await L.page.click('#tutamak');
+      await bekle(() => L.page.isVisible('#noktaList .nk'), { aciklama: 'yaprakta nokta listesi yok' });
       const tasma = await L.page.evaluate(() => {
-        const hat = document.getElementById('hat').getBoundingClientRect();
-        return [...document.querySelectorAll('#hatDur b')]
+        const pan = document.getElementById('panel').getBoundingClientRect();
+        return [...document.querySelectorAll('#noktaList .nk, #noktaList .nk>*')]
           .map(b => b.getBoundingClientRect())
-          .filter(r => r.left < hat.left - 1 || r.right > hat.right + 1).length;
+          .filter(r => r.left < pan.left || r.right > pan.right).length;
       });
-      dogrula(tasma === 0, 'hattaki nokta adı ekrandan taşıyor (' + tasma + ')');
-      o.not('40 harflik nokta adları hatta taşmadı (yalnız ilk/son ad), yatay ekranda görüntü alındı');
+      dogrula(tasma === 0, 'listedeki nokta adı yapraktan taşıyor (' + tasma + ')');
+      o.not('40 harflik nokta adları listede taşmadı, yatay ekranda görüntü alındı');
     }
   },
 
@@ -1909,14 +1922,14 @@ const BOLUMLER = {
           }
           return { S, son, g, z: H.getZoom(), sz: { x: sz.x, y: sz.y }, alan, bilgi: document.getElementById('rInfo').textContent };
         });
-      /* Açılış görünümü: (1) her sığdırmada pay = o anki örtüşme + 20 px (ya da pay haritanın en az %30'unu açık bırakacak kadar
+      /* Açılış görünümü: (1) her sığdırmada pay = o anki örtüşme + 20 px (ya da pay haritanın en az 80 px'ini açık bırakacak kadar
          kısılmış), harita boyunu aşmaz; (2) yakınlık 6–11; (3) son görünümde güzergah haritanın görünen kısmında ve sıkı
          (yarım düzey yakın sığmazdı); (4) güzergah kaynağı beklenen. */
       const denetle = async (t, ad, kaynak, { acilis = true } = {}) => {
         const d = await oku(t);
         dogrula(!d.yok && d.S.length, ad + ': güzergah haritaya sığdırılmadı');
         for (const k of acilis ? d.S : d.S.slice(-1)) {
-          const kal = Math.max(80, 0.3 * k.sz.y),
+          const kal = 80,
             pay = k.ortu.ust + k.ortu.alt + 40,
             kalan = k.sz.y - k.tl[1] - k.br[1];
           const bilgi = ' ' + JSON.stringify({ tl: k.tl, br: k.br, sz: k.sz, ortu: k.ortu, z: k.z });
@@ -1979,7 +1992,7 @@ const BOLUMLER = {
         await yolDenemesi(t);
         await denetle(t, 'yanıtsız yol servisi ' + w + '×' + y, 'düz');
         if (w === 360) {
-          // büyük panel: "Tümünü göster" ile aynı sığdırma (render('hepsi')); pay kısılsa da güzergah görünür kalır
+          // büyük panel: "Tümünü göster" ile aynı sığdırma (render('hepsi')); güzergah görünür kalır
           await t.page.focus('#tutamak');
           await t.page.keyboard.press('ArrowUp');
           await ilerlet(t, 1200);

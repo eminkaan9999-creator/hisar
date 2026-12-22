@@ -29,6 +29,7 @@ function olcKart() {
     olcCiz();
   };
   b.querySelector('#olcX').onclick = olcBitir;
+  bantIzle(b); // haritadaki düğmeler şeridin altına iner (440)
   return (OLC.kart = b);
 }
 // Noktaları, çizgiyi, ara toplam etiketlerini ve kartı yeniler

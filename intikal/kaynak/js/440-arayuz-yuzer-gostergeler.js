@@ -130,10 +130,11 @@ const yuzerUygula = (e, i) => {
     addEventListener('resize', yeniden);
   }
 })();
-// Açık bant (.bant.acik: bilgi notu, planlar, hızlı konvoy, yeni sürüm; konvoy uyarı yuvası .ana-uyari) haritanın üst kısmını örter: örtülen boy #mapw'ye
-// --bant-ust olarak yazılır, harita üstü katmanlar (anlık konum şeridi, yakınlaştırma, yüzer düğmeler) bandın altından başlar.
+// Açık bant (.bant.acik: bilgi notu, planlar, hızlı konvoy, yeni sürüm; konvoy uyarı yuvası .ana-uyari; ölçme şeridi, 500) haritanın üst kısmını
+// örter: örtülen boy #mapw'ye --bant-ust olarak yazılır, harita üstü katmanlar (anlık konum şeridi, düğme kutusu) bandın altından başlar.
 // Bant açılıp kapanınca boyu 0 ↔ h olur: gözlemci yalnız bu değişimlerde çalışır. Kayarak giriş (transform) ölçümü bozmasın
 // diye offsetTop kullanılır.
+let bantIzle = () => {}; // sonradan kurulan bandı da izletir
 (() => {
   const mw = $('mapw'),
     B = [...document.querySelectorAll('.bant,.ana-uyari')];
@@ -152,6 +153,10 @@ const yuzerUygula = (e, i) => {
   try {
     const ro = new ResizeObserver(olc);
     B.forEach(b => ro.observe(b));
+    bantIzle = b => {
+      B.push(b);
+      ro.observe(b);
+    };
   } catch (_) {}
 })();
 // Haritadan yer seçilirken (varış, durak ekleme ve sürükleme, plan noktası, ölçme) harita bütün ekrandır: arama çubuğu, panel ve ana işler çekilir

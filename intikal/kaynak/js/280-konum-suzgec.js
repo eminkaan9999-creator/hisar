@@ -171,7 +171,7 @@ function gpsHizYaz(v) {
   const hv = $('nhV'),
     bi = $('navHiz').querySelector('small');
   if (hv.textContent !== v) hv.textContent = v;
-  if (bi.textContent !== 'KM/SA') bi.textContent = 'KM/SA';
+  if (bi.textContent !== 'km/sa') bi.textContent = 'km/sa';
   hizHalka(parseInt(v) || 0, 0);
 }
 // Konum bir süre gelmezse (giderken 10 sn, dururken 30 sn) son hız ekranda kalmaz: "–" yazılır, yeni konumla hız geri gelir.

@@ -1170,8 +1170,8 @@ async function hava(o) {
   await kapaliBekle(H, 'ovHvz');
   await p.waitForSelector('#hvYol:not([hidden])');
   dogrula(
-    /Yolda/.test(await p.textContent('#hvYol')) && /Hava uygun · Varış \d\d\.\d\d/.test(await p.textContent('#hvYol')),
-    '"Yolda" satırı: ' + (await p.textContent('#hvYol'))
+    /^Yolda hava uygun · varışta -?\d+°C$/.test((await p.textContent('#hvYol')).trim()),
+    'yol havası satırı: ' + (await p.textContent('#hvYol'))
   );
   // kar riski: 31 dakika sonra (tahmin 30 dakikada bir yenilenir) güzergahta kar
   dis.hava = { sicaklik: -2, kod: 73, yagis: 0.8, kar: 1.2, gorus: 800, ruzgar: 12 };

@@ -154,13 +154,13 @@
   width: 11px;
   height: 6px;
   margin-top: -3px;
-  border: solid var(--koyu);
+  border: solid #fff;
   border-width: 0 0 2.5px 2.5px;
   transform: rotate(-45deg) scale(0);
 }
 .satir[aria-checked='true'] > .tik {
-  border-color: var(--vurgu);
-  background: var(--vurgu);
+  border-color: var(--ana);
+  background: var(--ana);
 }
 .satir[aria-checked='true'] > .tik::after {
   transform: rotate(-45deg);

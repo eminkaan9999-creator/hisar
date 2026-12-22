@@ -626,6 +626,7 @@ function stilKur(ad) {
   } catch (_) {}
   try {
     $('mapw').style.setProperty('--gz', S.zemin);
+    sinifYaz($('mapw'), 'koyu', !!S.koyu); // haritanın kaynak yazısının rengi (40)
   } catch (_) {}
   if (S.vk) {
     const k = map.getContainer();
@@ -949,7 +950,7 @@ function etiketAyikla() {
           const r = e.getBoundingClientRect();
           if (r.width > 0 && r.height > 0) yer.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
         };
-      ['navFab', 'navHiz', 'gpsSerit', 'fPusula', 'bOrtala'].forEach(id => engel($(id)));
+      ['navFab', 'navHiz', 'gpsSerit', 'havaCip', 'fAsist'].forEach(id => engel($(id)));
       document.querySelectorAll('.leaflet-marker-pane .hrt-arac>i').forEach(engel);
       const W = innerWidth;
       /* hesap */

@@ -303,6 +303,16 @@ function aracIzin() {
   if (gi && gi.durum === 'duzeltme') return ['uyari', 'kalem', 'Düzeltme istendi' + (gi.not ? ': ' + gi.not : ''), 'Başvuruyu düzelt'];
   return ['tehlike', 'yasak', 'Hareket izni yok', 'İzinli intikal oluştur'];
 }
+// Bu telefon konvoya araç olarak konumunu gönderebiliyor mu
+const aracKonumVar = () => !!AR.ft && Date.now() - AR.ft < 60000;
+const aracGidiyor = () => aracKonumVar() && navigator.onLine !== false && Date.now() - AR.gitT < 60000;
+// Bunun kısa yazısı (araç kartı; plakayla: ana düğmenin yanındaki satır, 560 anaGuzYaz)
+function aracYazi(plaka) {
+  if (!aracKonumVar()) return 'konum aranıyor…';
+  if (!aracGidiyor()) return plaka ? 'Bağlantı yok' : 'bağlantı yok, konum gönderilemiyor';
+  const p = plaka && (store.get('it_arac') || {}).plaka;
+  return (p ? p + ' · ' : '') + 'konum gidiyor';
+}
 // Ana ekrandaki araç kartı: katılmadan önce "aracımı seç", katıldıktan sonra plaka, gönderim durumu, izin ve eylemler
 function aracKart() {
   anaYolYaz(); // ana ekranın ilk düğmesi araç konvoydayken "Durdur" olur (560)
@@ -321,8 +331,7 @@ function aracKart() {
     return;
   }
   const [iTon, iIk, iMetin, iDugme] = aracIzin(),
-    konumVar = !!AR.ft && Date.now() - AR.ft < 60000,
-    gonderiyor = konumVar && navigator.onLine !== false && Date.now() - AR.gitT < 60000,
+    gonderiyor = aracGidiyor(),
     izinSatiri = '<p class="sira dipnot ton-yazi ' + iTon + '">' + ik(iIk, 'ik-16') + '<span>' + esc(iMetin) + '</span></p>';
   sinifYaz(el, 'gor', !on || iTon !== 'olumlu' || !gonderiyor); // küçük panelde de görünür: katılma çağrısı ya da sorun
   let h;
@@ -335,7 +344,7 @@ function aracKart() {
       '</span><h3 class="kart-ad"><span class="kes-2">' +
       esc(a.plaka || 'Araç') +
       '</span><small>Konvoydasınız · ' +
-      (gonderiyor ? 'konum gönderiliyor' : konumVar ? 'bağlantı yok, konum gönderilemiyor' : 'konum aranıyor…') +
+      aracYazi() +
       '</small></h3><button type="button" class="dugme-ik" id="arcDuzenle" data-is="duzenle" aria-label="Araç bilgisini düzenle">' +
       ik('kalem') +
       '</button></header>' +

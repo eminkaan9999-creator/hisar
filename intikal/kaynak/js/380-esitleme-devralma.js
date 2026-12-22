@@ -78,8 +78,9 @@ async function odKontrol() {
   } catch (_) {}
 }
 setInterval(odKontrol, 15000);
-// Nokta düğmesinin içi: üst satır (yanında tahmini saat; dar ekranda saat değil yazı kısalır), nokta adı ve eylem.
-// Nokta adı <strong> içindedir (güzergâh sınaması "#bNokta strong" okur)
+// Nokta düğmesinin içi: üst satır (yanında tahmini saat; dar ekranda saat değil yazı kısalır), nokta adı ve eylem. Noktaya yaklaşınca ve
+// molada bütünü görünür; öbür zamanlarda düğme kısadır ("YKN-1 Geçildi", 97): adı ve saati üstteki bantta ve nokta listesinde yazar.
+// Nokta adı <strong> içindedir (güzergâh sınaması "#bNokta strong" okur); ad_ dizi ise [kod, ad]
 function noktaIc(ust, ad_, ikon, eylem, saat) {
   return (
     '<span class="tkp-nokta"><small class="tkp-nokta-ust"><span class="kes">' +
@@ -87,7 +88,7 @@ function noktaIc(ust, ad_, ikon, eylem, saat) {
     '</span>' +
     (saat ? '<span class="tkp-nokta-saat"> · ~' + esc(saat) + '</span>' : '') +
     '</small><strong class="tkp-nokta-ad kes">' +
-    esc(ad_) +
+    (Array.isArray(ad_) ? esc(ad_[0]) + '<span class="tkp-nokta-yer"> ' + esc(ad_[1]) + '</span>' : esc(ad_)) +
     '</strong></span><span class="tkp-nokta-eylem">' +
     ik(ikon) +
     esc(eylem) +
@@ -129,7 +130,7 @@ function noktaDugme() {
     const e = eta(h.k);
     if (e && isFinite(e)) saat = hm(e);
   } catch (_) {}
-  htmlYaz(b, noktaIc('Sıradaki kontrol noktası', kod(h.k) + ' ' + ad(h.k), son ? 'bayrak' : 'onay', son ? 'Varıldı' : 'Geçildi', saat));
+  htmlYaz(b, noktaIc('Sıradaki kontrol noktası', [kod(h.k), ad(h.k)], son ? 'bayrak' : 'onay', son ? 'Varıldı' : 'Geçildi', saat));
 }
 // Nokta düğmesine basış: moladaysa mola biter; değilse sıradaki nokta geçildi (son noktada varıldı) olarak yazılır
 async function noktaBas() {

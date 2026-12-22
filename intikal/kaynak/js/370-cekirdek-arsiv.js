@@ -34,14 +34,18 @@ function arsivUygula() {
   const a = arsivMi();
   sinifYaz(document.body, 'arsiv', a);
   rotaKatmanUygula();
-  anaYolYaz(); // biten intikalde ana düğme yeniden "Yola çık" seçeneklerini açar (560)
-  if (!a) return;
+  if (!a) {
+    anaYolYaz();
+    return;
+  }
   const yol = noktaAdi(PTS[0]) + ' → ' + noktaAdi(PTS[PTS.length - 1]);
   try {
     const z = intikalOzet(),
       el = $('akOz'),
       kk = $('arsivKart'),
-      eski = Date.now() - z.bit > 12 * 3600e3 && !window.__akAc;
+      gun = Date.now() - z.bit > 12 * 3600e3,
+      eski = gun && !window.__akAc;
+    CS.arsivEski = gun;
     if (kk) {
       sinifYaz(kk, 'akKucuk', eski);
       yaz($('akBas'), eski ? 'Yeni intikale hazır' : 'İntikal tamamlandı');
@@ -71,11 +75,9 @@ function arsivUygula() {
   try {
     // "Planlar'a kaydedildi" yalnız güzergah gerçekten kaydedilince (bitenRotaKaydet; hesapsız/çevrimdışı telefonda kaydedilmez)
     const kayitli = store.get('it_bitenPlan') === arsivAnah();
-    yaz(
-      $('arsivAlt'),
-      yol + ' intikali tamamlandı' + (kayitli ? " ve Planlar'a kaydedildi" : '') + '. Harita anlık konumunuzu gösteriyor.'
-    );
+    yaz($('arsivAlt'), yol + (kayitli ? " · Planlar'a kaydedildi" : ''));
   } catch (_) {}
+  anaYolYaz(); // biten intikalde ana düğme yeniden "Yola çık" seçeneklerini açar, yanında "İntikal tamamlandı" yazar (560)
 }
 /* v231: biten intikalin güzergahı (çizgi, durak iğneleri, araç işareti) haritadan kalkar; harita yalnız anlık konumu gösterir.
    Yeni intikal başlayınca, "Dönüş" ya da eski intikal açılınca ya da güzergah düzenlenirken yeniden çizilir. */
@@ -199,17 +201,18 @@ setInterval(() => {
 // ===== Navigasyon teması: haritanın görünen kısmını ölç, hız/varış göstergelerini güncelle =====
 /* Harita kutusunun (#mapw, v248'den beri tam ekran) üstünü ve altını örten şeritler (px): üst kap ile panel ve alt düğmeler. Yatay
    düzende panel yanda durur, yatayda örtüşmeyen öğe sayılmaz.
-   Ölçüm ayrıca üç CSS değişkeni yazar (olcuYaz; yüzen her şey bunlara göre durur: 31-harita-ekrani.css, 45-yerler.css, 510):
-   --hh üst kabın (#ustKap: arama çubuğu ve çipler ya da sürüş bandı) alt kenarı, --ph panelin (gizliyse alt çubuğun; yol tarifinde onun alt katmanının) üst kenarından ekranın altına, --pp yalnız panelinki (px, pencereye göre).
+   Ölçüm ayrıca CSS değişkenleri yazar (olcuYaz; yüzen her şey bunlara göre durur: 31-harita-ekrani.css, 45-yerler.css, 510):
+   --hh üst kabın (#ustKap: boşta durum çubuğu, yolda sürüş bandı) alt kenarı, --ph panelin (gizliyse alt çubuğun; yol tarifinde onun alt katmanının) üst kenarından ekranın altına, --pp yalnız panelinki, --fb sağ üstteki düğme kutusunun alt kenarı (px, pencereye göre).
    Bunlar haritaya sığdırma payı DEĞİLDİR: harita kutusu tam ekran değilken başlığı da sayarlar (pay için navPad). */
 const NAVP = { ust: 0, alt: 0, alan: '', t: 0 };
 /* Ölçülen değişkenler gövdeye değil, yalnız onları kullanan öğelere yazılır (küçük bir stil sayfasının kurallarıyla: sonradan eklenen öğe
    de alır). Gövdeye yazılınca her değişiklikte sayfanın tamamının (≈900 öğe) stili yeniden hesaplanıyordu: açılışta dört kez, sonra panel
    her boy değiştirdiğinde (v248). Değişkeni kullanan yeni CSS kuralının öğesi buraya eklenir. */
 const OLCU_KIM = {
-  '--hh': '.ana-ust,.bant,.ana-uyari,.panel,.ses-kure',
+  '--hh': '.ana-ust,.bant,.ana-uyari,.panel,.ses-kure,.toast',
   '--ph': '.ana-alt,.leaflet-top.leaflet-left,.toast,.ses-kure',
   '--pp': '.yt-alt',
+  '--fb': '.ses-kure',
   '--yt-alt-y': '.bant,.ana-uyari'
 };
 const OLCU = (() => {
@@ -260,6 +263,7 @@ try {
         ps = sinir($('panel')),
         as = sinir($('altNav')),
         ys = sinir($('ytAlt')), // yol tarifinin alt katmanı panelin üstüne çıkabilir
+        fb = sinir($('navFab')),
         m = ($('mapw') || $('map')).getBoundingClientRect(),
         bant = parseFloat($('mapw').style.getPropertyValue('--bant-ust')) || 0,
         yuva = $('anaYuvaUst').offsetHeight,
@@ -269,6 +273,7 @@ try {
       olcuYaz('--hh', Math.round(hs ? hs.bottom : 0) + 'px');
       olcuYaz('--pp', pp + 'px');
       olcuYaz('--ph', Math.max(pp, ys ? Math.round(ih - ys.top) : 0) + 'px');
+      if (fb) olcuYaz('--fb', Math.round(fb.bottom) + 'px');
       if (!m.height) return;
       // yalnız harita kutusuyla yatayda örtüşen öğe haritayı örter
       const kutu = r => (r && r.left < m.right - 1 && r.right > m.left + 1 ? r : null);
@@ -293,18 +298,18 @@ try {
       NAVP.alt = alt;
       // panel açılınca haritada yer azaldıysa yüzen düğmelerin yalnız gerekli olanları kalır (31: body.harita-dar)
       const bos = m.height - (h ? h.bottom - m.top : 0) - (p || an ? alt : 0),
-        // üstteki bant ve kartlardan sonra düğmelere kalan (pusula + sağdaki sütun: dört düğme 304, üç düğme 244 px)
+        // üstteki bant ve kartlardan sonra hız göstergesine, düğme kutusuna ve altındaki ses düğmesine kalan yer
         kalan = m.height - alt - Math.max(h ? h.bottom - m.top : 0, bant) - (yuva ? yuva + 8 : 0);
       sinifYaz(document.body, 'harita-dar', bos < 262);
-      sinifYaz(document.body, 'harita-kisa', kalan < 314);
-      sinifYaz(document.body, 'harita-az', kalan < 254);
+      sinifYaz(document.body, 'hiz-dar', kalan < 116); // hız göstergesine de yer yok: hız yaprakta yazar (30)
+      sinifYaz(document.body, 'harita-kisa', kalan < (fb ? fb.bottom - fb.top : 0) + 100); // ses düğmesi kutunun soluna geçer
     } catch (_) {}
   };
   navOlc = ol;
   try {
     const ro = new ResizeObserver(ol);
     /* kenarlık kutusu: iPhone'un alt/üst güvenli payı açılıştan sonra gelirse içerik boyu değişmez, dolgu değişir */
-    ['mapw', 'panel', 'ustKap', 'altNav', 'ytAlt', 'anaYuvaUst'].forEach(id => $(id) && ro.observe($(id), { box: 'border-box' }));
+    ['mapw', 'panel', 'ustKap', 'altNav', 'ytAlt', 'anaYuvaUst', 'navFab'].forEach(id => $(id) && ro.observe($(id), { box: 'border-box' }));
   } catch (_) {}
   addEventListener('resize', ol);
   setTimeout(ol, 300);
@@ -329,7 +334,7 @@ try {
          kural, 280 gpsHizEski); yeni konumla hız geri gelir */
       const eski = watchId != null && (!lastFixT || Date.now() - lastFixT > ((speed || 0) > 0 ? 10000 : 30000));
       yazi($('nhV'), eski ? '–' : String(isFinite(v) ? (v < 3 ? 0 : v) : 0));
-      yazi($('navHiz').querySelector('small'), watchId != null ? 'KM/SA' : 'KONVOY');
+      yazi($('navHiz').querySelector('small'), watchId != null ? 'km/sa' : 'konvoy');
       hizHalka(eski ? 0 : v, hzSinir());
       const tot = CUM[CUM.length - 1],
         kal = kalanYol(tot);

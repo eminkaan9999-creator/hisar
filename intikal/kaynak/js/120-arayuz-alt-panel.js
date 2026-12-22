@@ -1,9 +1,9 @@
 // ---- Alt panel: üç boy (küçük · olağan · büyük) ----
-// Gövde sınıfı: panel-kucuk / (yok) / panel-buyuk. Tutamaktan ya da durum satırından yukarı/aşağı çekilir: sürüklerken panel
-// yalnız transform ile parmağı izler (--panel-y), bırakınca yeni boyuna kayarak oturur (≤220 ms). Tutamağa dokunmak ya da
-// Enter/Boşluk küçük ↔ olağan arasında geçer; küçükken durum satırına dokunmak paneli açar. Küçük boy hatırlanır (it_kucuk).
-// Yatay telefonda panel yan sütundur: boy sınıfları konmaz, içeriğin hepsi görünür.
-const PANEL = { kucult: () => {} }; // yola çıkınca harita öne gelsin (390 startStop)
+// Gövde sınıfı: panel-kucuk / (yok) / panel-buyuk. Tutamaktan, arama satırından, durum satırından ve alttaki güzergah satırından
+// (yolda kalan süre) yukarı/aşağı çekilir: sürüklerken panel yalnız transform ile parmağı izler (--panel-y), bırakınca yeni boyuna
+// kayarak oturur (≤220 ms). Tutamağa, güzergah satırına (560) ve kalan süreye dokunmak ya da Enter/Boşluk küçük ↔ olağan arasında
+// geçer. Küçük boy hatırlanır (it_kucuk). Yatay telefonda panel yan sütundur: boy sınıfları konmaz, içeriğin hepsi görünür.
+const PANEL = { kucult: () => {}, degis: () => {} }; // kucult: yola çıkınca harita öne gelsin (390 startStop); degis: 560 anaGuzTikla
 (() => {
   const P = $('panel'),
     T = $('tutamak'),
@@ -37,7 +37,10 @@ const PANEL = { kucult: () => {} }; // yola çıkınca harita öne gelsin (390 s
       if (k === 'k') {
         const ic = P.querySelector('.panel-icerik');
         if (ic) ic.scrollTop = 0;
-      }
+      } else
+        try {
+          noktaListYaz(); // kapalı yaprakta yazılmaz (100)
+        } catch (_) {}
     }
     const fark = Math.round(ust0 - P.getBoundingClientRect().top);
     if (Math.abs(fark) > 1 && !yatay.matches) {
@@ -56,6 +59,7 @@ const PANEL = { kucult: () => {} }; // yola çıkınca harita öne gelsin (390 s
       }, 340);
   };
   const degis = () => kur(boy() === 'k' ? 'o' : 'k');
+  PANEL.degis = degis;
   PANEL.kucult = () => boy() !== 'k' && kur('k');
   // ---- sürükleme ----
   let iz = null,
@@ -108,16 +112,25 @@ const PANEL = { kucult: () => {} }; // yola çıkınca harita öne gelsin (390 s
     }
     kur(yon > 0 ? (k === 'b' ? 'o' : 'k') : yon < 0 ? (k === 'k' ? 'o' : 'b') : k);
   };
-  [T, D].forEach(el => {
+  [T, D, $('araCubuk'), $('anaGuz'), $('navEta')].forEach(el => {
     el.addEventListener('pointerdown', bas);
     el.addEventListener('pointermove', hareket);
     el.addEventListener('pointerup', birak);
     el.addEventListener('pointercancel', birak);
+    // sürükleme biterken gelen dokunuş düğmenin işini (arama, hesap) başlatmasın
+    el.addEventListener(
+      'click',
+      e => {
+        if (Date.now() - sonSurukle > 400) return;
+        e.stopPropagation();
+        e.preventDefault();
+      },
+      true
+    );
   });
   // ---- dokunma ve klavye ----
-  T.addEventListener('click', () => {
-    if (Date.now() - sonSurukle > 400) degis();
-  });
+  T.addEventListener('click', degis);
+  $('navEta').addEventListener('click', degis);
   T.addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -129,7 +142,7 @@ const PANEL = { kucult: () => {} }; // yola çıkınca harita öne gelsin (390 s
     }
   });
   D.addEventListener('click', e => {
-    if (Date.now() - sonSurukle > 400 && boy() === 'k' && !e.target.closest('button,a,.gpsDur')) kur('o');
+    if (boy() === 'k' && !e.target.closest('button,a,.gpsDur')) kur('o');
   });
   yaz(store.get('it_kucuk') === 0 ? 'o' : 'k'); // açılışta harita görünsün: panel küçük (kullanıcı büyüttüyse öyle kalır)
   try {

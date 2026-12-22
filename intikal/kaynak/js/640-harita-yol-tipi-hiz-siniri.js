@@ -110,13 +110,13 @@ function hizCiz() {
   const as = sp > h.v + 3,
     v = Math.round(+h.v) || '–';
   const ad = h.kaynak === 'konvoy' ? 'Konvoy hız sınırı' : 'Hız sınırı · ' + h.yol;
-  const alt = as ? 'Hızınız ' + sp + ' km/sa · yavaşlayın' : h.sinif + (KRL.yol && KRL.yol.ad ? ' · ' + KRL.yol.ad : '');
+  const alt = as ? sp + ' km/sa · yavaşlayın' : h.sinif + (KRL.yol && KRL.yol.ad ? ' · ' + KRL.yol.ad : '');
   htmlYaz(
     el,
     '<button type="button" class="hiz-tab' +
       (as ? ' hiz-asim' : '') +
       '" data-is="hizSinif" aria-label="' +
-      esc(ad + ': ' + v + ' km/sa. ' + alt + '. Araç sınıfını değiştir') +
+      esc(ad + ': ' + v + ' km/sa. ' + (as ? 'Hızınız ' : '') + alt + '. Araç sınıfını değiştir') +
       '"><span class="hiz-levha"><b>' +
       v +
       '</b></span><span class="hiz-govde"><span class="hiz-ad kes">' +

@@ -462,9 +462,11 @@ function izciTeklifGoster() {
     el.setAttribute('role', 'status');
     el.innerHTML =
       ik('konum') +
-      '<div><b>Telefon kilitliyken de konumunuz gitsin</b><span class="izle-teklif-alt"></span><div class="izle-teklif-eylem">' +
+      '<div><b>Telefon kilitliyken de konumunuz gitsin</b><span class="izle-teklif-alt"></span></div>' +
       '<button type="button" class="dugme kucuk ana" data-is="kur">Kur</button>' +
-      '<button type="button" class="dugme kucuk sessiz" data-is="sonra">Sonra</button></div></div>';
+      '<button type="button" class="dugme-ik" data-is="sonra">' +
+      ik('kapat', 'ik-20') +
+      '<span class="gorunmez">Sonra</span></button>';
     el.addEventListener('click', izciTeklifTik);
     ($('anaYuvaPanel') || $('anaYuvaUst') || document.body).append(el);
   }

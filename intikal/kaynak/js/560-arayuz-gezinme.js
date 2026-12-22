@@ -1,13 +1,14 @@
-// ===== Gezinme: ana işler, arama çubuğu ve "Tümü" yaprağı =====
-/* Google Maps / Yandex düzeni (v248): harita bütün ekranı kaplar. Üstte her zaman arama çubuğu ve yakındaki yer çipleri, altta tek
-   panel: ana düğme (Yola çık / Durdur) ve dört iş (Konvoy, Bilgi notu, Mesajlar, Tümü). "Tümü" bütün özellikleri alttan açılan
-   tek yaprakta, gruplu simge ızgarasıyla gösterir: iç içe sayfa ve geri düğmesi yoktur; aşağı çekince kapanır. Yandan açılan menü
-   kaldırıldı, geri getirilmez. Yolda arama çubuğunun yerini sürüş bandı alır (100 bantYaz).
+// ===== Gezinme: alt yaprak, ana işler, arama ve "Tümü" =====
+/* Google Maps / Yandex düzeni (v248, ana ekran v257'de baştan kuruldu): harita bütün ekranı kaplar, üstü boştur. Altta tek yaprak: arama
+   satırı, güzergah ("Çıkış → Varış", #anaGuz) ve yanında ana düğme (Yola çık / Durdur), altında dört iş (Konvoy, Bilgi notu, Mesajlar,
+   Tümü). Yolda arama satırı kalkar, üstte sürüş bandı açılır (100 bantYaz), güzergahın yerini kalan süre alır. "Tümü" bütün özellikleri
+   alttan açılan tek yaprakta, gruplu simge ızgarasıyla gösterir: iç içe sayfa ve geri düğmesi yoktur; aşağı çekince kapanır. Yandan
+   açılan menü kaldırıldı, geri getirilmez.
    Yapraktaki her satır (100-menu.html) gerçek düğmedir (#bX) ve işini sahibi alan bağlar. Bu dosyada: satır adları (MENU_AD), özellik
    araması, satır görünürlüğü, yaprağın açılıp kapanması, hesap satırı, "Yola çık" ve "Konvoyu izle" işleri, alt düğmeler (#altNav),
-   arama çubuğu. Satırın durum etiketi menuDurum('bX', …), sayı rozeti rozetYaz('bX', n) ile yazılır (005). Satırı gizlemek için
-   sahibi hidden kullanır. Ana ekranda ya da başka bir pencerede zaten duran özellik (yer arama, harita türü, konvoyu izleme, sesli komut,
-   gece görüşü…) menu-ek sınıfını taşır (v256): ızgarada yer kaplamaz, yalnız aramada çıkar. */
+   arama satırı. Satırın durum etiketi menuDurum('bX', …), sayı rozeti rozetYaz('bX', n) ile yazılır (005). Satırı gizlemek için
+   sahibi hidden kullanır. Ana ekranda ya da başka bir pencerede zaten duran özellik (yer arama, konvoyu izleme, sesli komut, gece
+   görüşü…) menu-ek sınıfını taşır (v256): ızgarada yer kaplamaz, yalnız aramada çıkar. */
 
 // Menü satırlarının adları (tek kaynak: başka ekranlar satır adını buradan okur)
 const MENU_AD = {
@@ -438,10 +439,12 @@ function cekmeceKapat() {
   $('bAsistan').onclick = () => asistanBaslat();
   $('bYerAra').onclick = () => sekmeAra();
   $('bKatman').onclick = () => katmanAc();
-  /* arama çubuğu: yazı yer (ve özellik) araması, mikrofon sesli komut, harf hesap */
+  /* arama satırı: yazı yer (ve özellik) araması, harf hesap; sesli komut yüzen düğmededir (765) */
   $('araAc').onclick = $('fAra').onclick = () => sekmeAra();
   $('araMik').onclick = () => asistanBaslat();
   $('araHesap').onclick = () => menuHesapAc();
+  $('havaCip').onclick = () => havaAyrintiAc();
+  $('anaGuz').onclick = () => anaGuzTikla();
 })();
 
 // ---- "Yola çık" seçenekleri ve "Konvoyu izle" ----
@@ -739,6 +742,51 @@ function anaYolYaz() {
     if (AR.L.length) aracOzetCiz(); // paneldeki araç sayısına bu telefon da girer: yola çıkınca ve durunca hemen değişir (480)
     if (watchId == null && !CS.izle && $('hvYol')) gizle($('hvYol'), true); // "Yolda" havası da biter (790)
   } catch (_) {}
+  anaGuzYaz();
+}
+/* Ana düğmenin yanındaki satır (v257): yola çıkmadan nereden nereye gidileceği, yolu ve süresi; güzergah yoksa ne yapılacağı; canlı konumda ve
+   konvoydaki araçta paylaşımın durumu; biten intikalde intikalin bittiği. Yolda yerini kalan süre alır (31). Uzun adlar küçülüp iki satıra
+   iner (.uzun). İşlev bildirimi: sahipler (390 render, 370 arsivUygula, 392) açılışta 560'tan önce çağırabilir */
+function anaGuzYaz() {
+  const b = $('anaGuz');
+  if (!b) return;
+  let ust = 'Hazır güzergah yok',
+    alt = 'Varış yerini arayın';
+  try {
+    const d = $('anaYol').dataset.durum,
+      yol = PTS && ORD.length > 1 ? intikalUclar(ORD.map(i => PTS[i])).join(' → ') : '';
+    if (d === 'canli') {
+      ust = 'Canlı konum açık';
+      alt = canliYazi();
+    } else if (d === 'arac') {
+      ust = 'Konvoydasınız';
+      alt = aracYazi(true);
+    } else if (arsivMi()) {
+      ust = CS.arsivEski ? 'Yeni intikale hazır' : 'İntikal tamamlandı';
+      alt = (CS.arsivEski ? 'Son: ' : '') + yol;
+    } else if (yol) {
+      ust = yol;
+      if (!R.length) alt = 'Güzergah hazırlanıyor…';
+      else {
+        const top = CUM[CUM.length - 1],
+          kal = kalanYol(top),
+          uzak = cikisUzak();
+        if (CS.izle) alt = km(top);
+        else if (varisVar()) alt = 'Varıldı';
+        else if (uzak) alt = 'Çıkış ' + uzak;
+        else alt = (kal < top - 500 ? 'Kalan ' : '') + km(kal) + ' · ' + sureY(kal / ortHiz());
+      }
+    }
+  } catch (_) {}
+  yaz($('agAd'), ust);
+  yaz($('agAlt'), alt);
+  sinifYaz(b, 'uzun', ust.length > 19);
+}
+// Satıra dokunmak: biten intikalde kartını, güzergah yokken aramayı, öbür durumlarda yaprağı (ayrıntılar, noktalar) açar ya da kapatır
+function anaGuzTikla() {
+  if (arsivMi()) akGoster(!document.body.classList.contains('akGoster'));
+  else if (anaYolDurum() === 'sec') sekmeAra();
+  else PANEL.degis();
 }
 async function anaYolTikla() {
   const d = anaYolDurum();

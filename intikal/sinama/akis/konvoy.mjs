@@ -564,7 +564,7 @@ async function aracBolumu(dunya, tarayici) {
       v.ayril === false,
     'araç satırı: ' + JSON.stringify(v).slice(0, 260)
   );
-  await B.page.waitForFunction(() => /konum gönderiliyor/.test(document.getElementById('arcKart').textContent), null, { timeout: 15000 });
+  await B.page.waitForFunction(() => /konum gidiyor/.test(document.getElementById('arcKart').textContent), null, { timeout: 15000 });
   dogrula((await B.depoOku('it_rol')) === 'arac' && (await B.depoOku('it_arac')).plaka === PLAKA_B, 'araç bilgisi telefonda saklanmalı');
   await kartGoster(B);
   await ekran(B, 'arac-kart');
@@ -653,7 +653,7 @@ async function kdBolumu(dunya, tarayici) {
   const D = await telefonKur(dunya, tarayici, 'D', KISILER.muhabere, { konum: yolda(600), saat: -11 * 60000 });
   await D.adresAc(T.davet);
   await aracOlarakKatil(D, { plaka: PLAKA_D, gorev: 'Sürücü' });
-  await D.page.waitForFunction(() => /konum gönderiliyor/.test(document.getElementById('arcKart').textContent), null, { timeout: 15000 });
+  await D.page.waitForFunction(() => /konum gidiyor/.test(document.getElementById('arcKart').textContent), null, { timeout: 15000 });
   await kartGoster(D);
   await ekran(D, 'arac-kart-uzun');
   await tasmaYok(D, '#arcKart', 'araç kartı (uzun plaka)');
@@ -867,7 +867,7 @@ async function ihlalBolumu(dunya) {
   await ekran(B, 'ihlal-cekimsiz');
   // çekim gelir: bekleyen kayıt kendiliğinden gider
   await cekim(B, true);
-  await B.page.waitForFunction(() => /Konvoydasınız · konum gönderiliyor/.test(document.getElementById('arcKart').textContent), null, {
+  await B.page.waitForFunction(() => /Konvoydasınız · konum gidiyor/.test(document.getElementById('arcKart').textContent), null, {
     timeout: 20000
   });
   await sunucu.bekle(() => ihlaller(dunya).find(k => k.id === ilk.id && k.bitti), {
@@ -1338,7 +1338,7 @@ async function duzBolumu(dunya, tarayici) {
   const E = await telefonKur(dunya, tarayici, 'E', KISILER.bolukKomutani, { konum: bas, saat: 0, dis: { osrm: 'kes' } });
   await E.adresAc(T.davet);
   await aracOlarakKatil(E, { plaka: PLAKA_E, gorev: 'Araç komutanı' });
-  await E.page.waitForFunction(() => /konum gönderiliyor/.test(document.getElementById('arcKart').textContent), null, { timeout: 15000 });
+  await E.page.waitForFunction(() => /konum gidiyor/.test(document.getElementById('arcKart').textContent), null, { timeout: 15000 });
   // eşik ayarlanırken telefon yol verisi olmadığını söyler
   await menuSec(E, 'bDuzenle');
   await E.page.waitForSelector('#ovDz.open');

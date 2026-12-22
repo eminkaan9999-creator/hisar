@@ -432,6 +432,9 @@ try {
   });
 
   await adim('takip: haritayı sürükleyince bırakılır, "Araca dön" geri getirir', async () => {
+    // yaprak açıkken haritada sürüklenecek yer dardır: küçültülür
+    if (!(await p.evaluate(() => document.body.classList.contains('panel-kucuk')))) await p.click('#tutamak');
+    await p.waitForFunction(() => document.body.classList.contains('panel-kucuk') && !document.querySelector('#panel.panel-gec'));
     const yol = await suruklemeYolu(A);
     dogrula(yol, 'haritada sürüklenecek boş yer yok');
     await dokunSurukle(A, yol[0], yol[1], { adim: 8, sure: 300 });
@@ -448,6 +451,7 @@ try {
     await uyu(2500);
     const arac = await kutu(A, '.hrt-arac');
     await konumDogrula(A, ekranda(arac), 'Araca dön sonrası araç ekranda değil: ' + JSON.stringify(arac));
+    await panelAc(A); // sonraki adımlar açık yaprağa bakar
   });
 
   let sonKonum = null;

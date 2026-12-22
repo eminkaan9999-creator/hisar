@@ -139,46 +139,37 @@ function canliDurdur(baskasi) {
   canliSerit();
   toast(baskasi ? 'Canlı konum paylaşımı diğer cihazınıza geçti; bu telefonda durdu' : 'Canlı konum paylaşımı durdu');
 }
-// Menü durumu ve harita üstündeki "Canlı konum açık" şeridi (#anaYuvaUst içinde .serit)
+// Paylaşılan konumun durumu: alt yaprakta "Canlı konum açık"ın altında yazar (560 anaGuzYaz)
+function canliYazi() {
+  if (!CK.ll) return 'Konum alınıyor…';
+  const yas = CK.t ? Math.round((Date.now() - CK.t) / 1000) : 0;
+  return (yas < 30 ? 'Konumunuz gidiyor' : 'Konum ' + yas + ' sn önce') + (CK.acc ? ' · ±' + Math.round(CK.acc) + ' m' : '');
+}
+// Menü durumu, ana düğme ("Durdur") ve yaprakta izleme linkini gönderme satırı (#canliSerit; v257'ye dek haritanın üstünde şeritti)
 function canliSerit() {
   const on = CK.w != null;
   menuDurum('bCanli', on);
-  anaYolYaz(); // ana ekranın ilk düğmesi paylaşım sürerken "Durdur" olur (560)
+  anaYolYaz(); // ana düğme paylaşım sürerken "Durdur" olur, yanında paylaşımın durumu yazar (560)
   let el = $('canliSerit');
   if (!on) {
     if (el) el.remove();
     return;
   }
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'canliSerit';
-    el.className = 'serit olumlu izle-canli';
-    el.setAttribute('role', 'status');
-    el.innerHTML =
-      '<i class="nokta olumlu canli"></i><span class="izle-canli-yazi"><b class="kes">Canlı konum açık</b><small class="kes"></small></span>' +
-      '<button type="button" class="dugme-ik" data-is="link" aria-label="İzleme linkini paylaş">' +
-      ik('baglanti') +
-      '</button><button type="button" class="dugme kucuk" data-is="dur">Durdur</button>';
-    el.addEventListener('click', e => {
-      const b = e.target.closest('[data-is]');
-      if (!b) return;
-      if (b.dataset.is === 'dur') canliDurdur();
-      else {
-        const k = kimBilgi();
-        izlemeLinkiPaylas(k.c, adKisa(k.ad), '');
-      }
-    });
-    ($('anaYuvaUst') || document.body).append(el);
-  }
-  const yas = CK.t ? Math.round((Date.now() - CK.t) / 1000) : null;
-  yaz(
-    el.querySelector('small'),
-    CK.ll
-      ? (yas < 30 ? 'Konum güncel' : 'Konum ' + yas + ' sn önce') +
-          (CK.acc ? ' · ±' + Math.round(CK.acc) + ' m' : '') +
-          ' · uygulamayı açık tutun'
-      : 'Konum alınıyor…'
-  );
+  if (el) return;
+  el = document.createElement('button');
+  el.type = 'button';
+  el.id = 'canliSerit';
+  el.className = 'satir izle-canli';
+  el.innerHTML =
+    '<span class="satir-ik">' +
+    ik('baglanti') +
+    '</span><span class="satir-govde"><span class="satir-ad">İzleme linkini gönder</span><span class="satir-alt">Linki açan sizi haritada görür</span></span>' +
+    ik('ileri', 'satir-ok');
+  el.onclick = () => {
+    const k = kimBilgi();
+    izlemeLinkiPaylas(k.c, adKisa(k.ad), '');
+  };
+  ($('anaYuvaPanel') || document.body).prepend(el);
 }
 $('bCanli').onclick = () => {
   try {

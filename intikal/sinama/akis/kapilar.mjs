@@ -67,7 +67,7 @@ const PERSONEL_SECENEK = [
 // izin yok)
 const GRUPLAR = [
   ['yol', 'Yola çıkış', ['bHizli', 'bDuzenle', 'bYonDegis', 'bGorev', 'bAracKatil', 'bYt', 'bFit', 'bYolBildir']],
-  ['konvoy', 'Konvoy ve konum', ['bHm', 'bHz', 'bAracDavet', 'bCanli', 'bKonumBildir', 'bIzci']],
+  ['konvoy', 'Konvoy ve konum', ['bHm', 'bHz', 'bAracDavet', 'bCanli', 'bKonumBildir', 'bIzci', 'bKatman']],
   ['belge', 'Belgeler', ['bForm', 'bKural', 'bRapor', 'bTk']],
   ['ayar', 'Hesap ve ayarlar', ['bIzl', 'bYon', 'bSesSec', 'bGorunum', 'bGuvMod', 'bSarj', 'bAyar', 'bBildM']]
 ];
@@ -77,7 +77,6 @@ const YALNIZ_ARAMADA = [
   'bYerAra',
   'bAsistan',
   'bKonvoyIzle',
-  'bKatman',
   'bPoi',
   'bOlc',
   'bFollow',
@@ -595,7 +594,7 @@ try {
     await p.click('#bKonvoyIzle');
     await p.waitForSelector('#ovKd.open');
     await anaEkran(A);
-    // üstteki arama çubuğu: yer aranırken özellik de bulunur ve açılır
+    // yapraktaki arama satırı: yer aranırken özellik de bulunur ve açılır
     await p.click('#araAc');
     await p.waitForSelector('#ovAra.open');
     dogrula(

@@ -84,6 +84,7 @@ function gpsDurum() {
   if (!el) return;
   if (watchId == null) {
     gizle(el, true);
+    durumSatirYaz();
     return;
   }
   gizle(el, false);
@@ -106,6 +107,7 @@ function gpsDurum() {
   }
   if (el.textContent !== t) el.textContent = t;
   if (el.className !== 'gpsDur ' + c) el.className = 'gpsDur ' + c;
+  durumSatirYaz();
   /* kaba konumdayken dokunulabilir: düğme gibi duyurulur */
   if (kaba !== (el.getAttribute('role') === 'button')) {
     if (kaba) {
@@ -116,6 +118,18 @@ function gpsDurum() {
       el.removeAttribute('tabindex');
     }
   }
+}
+/* Yapraktaki durum satırı (v257) yalnız başka yerde yazmayan bir şey varken görünür: araç güzergahın dışında ya da konum aranıyor, zayıf,
+   kesik. Geçilen ve sıradaki nokta sürüş bandında, güzergah ve kalan süre alttaki satırdadır (#durum ve #alt betikler için yazılır) */
+function durumSatirYaz() {
+  const g = $('gpsDur'),
+    el = g && g.parentNode;
+  if (!el) return;
+  const dis = !!offRoute && (watchId != null || !!CS.izle) && !yolMola(),
+    gps = !g.hidden && /\b[sk]\b/.test(g.className);
+  sinifYaz(el, 'var', dis || gps);
+  sinifYaz(el, 'dis', dis);
+  sinifYaz(el, 'yalin', gps && !dis);
 }
 /* GPS durumuna tek dinleyici: kaba konumdaysa yardım penceresini açar */
 (() => {

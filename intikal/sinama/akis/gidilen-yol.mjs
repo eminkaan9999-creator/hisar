@@ -8,11 +8,13 @@
 //   kilitli-durus  "Yola çık"tan önce yakıta gidip gelinmiş, YKN'nin 310 m önünde 10 dk durulmuş, iz seyrek: saatler yine doğru
 //   kilitli-varis  bütün yol kilitli, uygulama park ettikten 45 dk sonra açılıyor: varış saati park edilen an, yol ve fark yine işlenir
 //   elle      elle düzeltilen saat, iz sonradan gelince değişmez; tahmini yazılmış öbür saatler düzelir
+//   eski-saat eski sürümün planlanan çizgideki ilerlemeden "kesin" yazdığı yanlış geçiş saatleri izden düzelir (yolda güncellenen telefon)
 //   cekimsiz  sunucuya ulaşılamazken: konvoya haber çekim gelince bir kez gider, komutanın bu arada eklediği durak ezilmez
 //   yakit     yoldan 1,5 km içerideki tesise girip dönmek: güzergaha, nota dokunulmaz
 //   geri      iki kavşak arasında otoyol, sonra eski yol: yalnız aradaki nokta otoyolda kalır, sonraki asıl yerine döner
 //   servis    yol servisi yanıt vermiyor: "ROTA DIŞI" uyarısı eskisi gibi; servis gelince güzergah uyarlanır
 //   izleyen   konvoyu izleyen telefon yeni güzergahı, notu ve raporu görür
+//   bicim     iki noktalı güzergah (hızlı konvoy), araç yol servisinin önermediği yoldan gidip dönüyor: izleyen telefon da o yolu çizer
 //   bilerek   çıkmaz sapağın ucundaki durak (birlik, tesis) başka yoldan gidilince de yerinde kalır
 //   acilis    uygulama yolda kapanıp açılır: gidilen yol ve saatler durur; sonraki intikal eski yoldan gidince noktalar asıl yerine döner
 //   mola      molada uygulama kapanıp açılır ya da telefon kilitlenir: araç kalkınca mola kendiliğinden biter, sonraki geçişler yazılır
@@ -508,6 +510,40 @@ await bolum(
 );
 
 await bolum(
+  'eski-saat',
+  async kur => {
+    const d = await kur(),
+      t = await d.ac('eski-saat'),
+      c = OTO_YOL;
+    await intikalBaslat(t);
+    await ilerlet(t, 20000);
+    const r = await surus(t, c, { dan: 0, a: 64000, hiz: 33, adimSn: 15 }),
+      P = await noktalar(t),
+      gercek = k => hizaAni(c, r.iz, yer(P[k]));
+    for (const k of [1, 2]) yakinSaat(await olay(t, k), gercek(k), 45, 'YKN-' + k);
+    // YKN-2'nin yanlış saati YKN-1'in gerçek saatinden de önce
+    const adres = t.page.url(),
+      t0 = r.iz[0].t;
+    dogrula(gercek(1) - t0 > 600000, 'YKN-1 çıkışa çok yakın');
+    await t.page.goto(new URL('version.json', adres).href);
+    await t.page.evaluate(t0 => {
+      const o = JSON.parse(localStorage.getItem('it_s_G'));
+      o.e.forEach(e => (e.ts = e.k ? t0 + 200123 + e.k * 90000 : e.ts));
+      localStorage.setItem('it_s_G', JSON.stringify(o));
+    }, t0);
+    await t.page.goto(adres);
+    await bekle(() => t.page.evaluate(() => localStorage.getItem('it_takip') === '1' && sapmaYolVar()), {
+      aciklama: 'açılışta takip sürmedi'
+    });
+    await surus(t, c, { dan: 64495, a: 68000, hiz: 33, adimSn: 15 });
+    for (const k of [1, 2]) yakinSaat(await olay(t, k), gercek(k), 45, 'düzeltilen YKN-' + k);
+    dogrula(!(await olaylar(t)).some(e => e.yk), 'saatler tahmini yazılmış: ' + JSON.stringify(await olaylar(t)));
+    hatasiz(t);
+  },
+  'eski sürümün yanlış yazdığı geçiş saatleri izden düzelir'
+);
+
+await bolum(
   'cekimsiz',
   async kur => {
     const d = await kur(),
@@ -649,6 +685,93 @@ await bolum(
     hatasiz(Z);
   },
   'izleyen telefonda yeni güzergah, geçişler, not, rapor ve kalan yol'
+);
+
+await bolum(
+  'bicim',
+  async kur => {
+    const d = await kur({ noktalar: [ESKI_YOL[0], ESKI_YOL[4]] }),
+      t = await d.ac('yuruten'),
+      gidis = surusCizgisi([DOGU, BATI]),
+      donus = surusCizgisi([BATI, DOGU]),
+      // telefondaki çizginin eski yolun verilen boylamlarına uzaklığı (m) ve boyu (km)
+      cizgi = (x, B) =>
+        x.page.evaluate(
+          ([e, B]) => ({
+            off: Math.max(...B.map(b => project([e, b]).off)),
+            km: parseFloat(/: ([\d.,]+) km/.exec(document.getElementById('rInfo').textContent)[1].replace(',', '.'))
+          }),
+          [ESKI_ENLEM, B]
+        ),
+      sunucuda = () => {
+        const r = d.sunucu.satirlar(d.kurulum.kimlik.kanal, 'g');
+        return ((satirCoz(d.kurulum, r[r.length - 1].veri).n || {}).gy || {}).Y || '';
+      };
+    dogrula((await cizgi(t, [34.1])).off > 5000, 'başta yol servisinin yolu (otoyol) çizilmeliydi');
+    let Z = null;
+    /** Aracı sürer; izleyen telefonun çizgisi B boylamlarında eski yoldan geçip yürütenle aynı boya gelene dek bekler */
+    const surIzle = async (c, m0, m1, B, ne) => {
+      await surus(t, c, { dan: m0, a: m1, hiz: 28, adimSn: 15 });
+      dogrula(await uyarlandi(t), ne + ': yürüten telefonda güzergah uyarlanmadı');
+      await uyu(1500);
+      await d.saatEsle(t);
+      Z = Z || (await d.ac('izleyen', { profil: KISILER.bolukKomutani, konum: null, saat: await sayfaSaati(t), depo: { it_izle: null } }));
+      let m = m1,
+        z = null;
+      await bekle(
+        async () => {
+          await ilerlet(t, 10000);
+          const q = yolNoktasi(c, (m += 280));
+          await t.konumAyarla(q.ll[0], q.ll[1], { hiz: 28, yon: q.yon });
+          await d.saatEsle(t);
+          await ilerlet(Z, 10000);
+          z = await cizgi(Z, B);
+          return z.off < 60 && Math.abs(z.km - (await cizgi(t, B)).km) < 2;
+        },
+        { zamanAsimi: 60000 }
+      ).catch(e => {
+        throw new Error(
+          ne + ': izleyen telefonun çizgisi gidilen yolda değil: ' + JSON.stringify(z) + ' · ' + sunucuda() + ' · ' + e.message
+        );
+      });
+      return m;
+    };
+    await intikalBaslat(t);
+    await ilerlet(t, 20000);
+    const m = await surIzle(gidis, 0, 36000, [34.4, 34.25, 34.1, 33.9], 'gidiş');
+    await surIzle(gidis, m, 88000, [34.4, 34.1, 33.9, 33.6, 33.45], 'yolun sonu');
+    dogrula(sunucuda().length < 1500, 'yolun biçimi çok uzun yazıldı: ' + sunucuda().length);
+    // izleyen telefon yeniden açılınca da aynı yol
+    await Z.yenile();
+    await ilerlet(Z, 6000);
+    dogrula((await cizgi(Z, [34.1, 33.6])).off < 60, 'yeniden açılan izleyen telefon başka yol çizdi');
+    await surus(t, gidis, { dan: 93000, a: gidis.top, hiz: 28, adimSn: 15 });
+    await bekleyis(t, BATI, { dk: 4, adimSn: 15 });
+    await bekle(() => olay(t, 1, 'var'), { aciklama: 'varış yazılmadı' });
+    // varıştan sonra duran aracın takibi kendiliğinden kapanır
+    await bekle(
+      async () => {
+        await ilerlet(t, 15000);
+        return t.page.evaluate(() => localStorage.getItem('it_takip') === '0');
+      },
+      { zamanAsimi: 30000, aciklama: 'varıştan sonra takip kapanmadı' }
+    );
+    // dönüş: önceki gidişin biçimi silinir, dönülen yol yeniden yazılır
+    await t.page.evaluate(() => yonSec('D'));
+    await intikalBaslat(t);
+    await bekle(
+      async () => {
+        await ilerlet(t, 3000);
+        return !sunucuda();
+      },
+      { zamanAsimi: 20000, aciklama: 'dönüşte önceki gidişin biçimi silinmedi' }
+    );
+    await surIzle(donus, 0, 50000, [33.4, 33.6, 33.8], 'dönüş');
+    dogrula((await kayit(Z)).yon === 'D', 'izleyen telefon dönüş yönüne geçmedi');
+    hatasiz(t);
+    hatasiz(Z);
+  },
+  'iki noktalı güzergahta izleyen telefon da aracın gittiği yolu çizer; dönüşte önceki gidişin biçimi kalmaz'
 );
 
 await bolum(

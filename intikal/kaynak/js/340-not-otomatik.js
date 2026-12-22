@@ -396,6 +396,7 @@ function nbUygula(m) {
   store.set('it_cfg', CFG);
   NB.yerel = CFG.n;
   nbTazele();
+  setTimeout(syBicimGeldi, 0); // aracın gittiği yolun biçimi değiştiyse (393)
 }
 // Bekleyen not bilgisini sunucudaki güzergâh satırına yazar: önce uzaktakini okuyup birleştirir, yazdıktan sonra doğrular
 async function nbGonder() {

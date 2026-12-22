@@ -154,6 +154,7 @@ function gzKayitGecerli(o) {
 // Uzaktaki notu alır: bekleyen yerel not değişikliğiyle birleştirme kararı bilgi notu alanınındır (nbUzakGeldi, R3-15)
 function nAl(n) {
   CFG.n = n;
+  setTimeout(syBicimGeldi, 0); // aracın gittiği yolun biçimi değiştiyse (393)
   NB.kirli = false;
   try {
     nbUzakGeldi();

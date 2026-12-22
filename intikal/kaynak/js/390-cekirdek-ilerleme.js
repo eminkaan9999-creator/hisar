@@ -746,6 +746,7 @@ async function startStop(sec) {
   store.set('it_takip', 1);
   ILK = true;
   Object.assign(SY, { t: 0, sonra: 0, hata: 0, yan: 0, uz: 0 });
+  if (!acilis && !gecilen.size) syBicimSil(); // yeni intikal (dönüş de): çizgi noktaların arasındaki olağan yola döner (393)
   CS.sessizIlk = 0;
   CS.ilkAday = 0;
   CS.onceki = null;

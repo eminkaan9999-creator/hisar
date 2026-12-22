@@ -83,7 +83,8 @@ yandan açılan menüyü ve iç içe sayfaları ("ona gir, buna gir, geri çek")
 - **iPhone'da ekranın altı** (v253, `css/00`, `js/005` `EKRAN`): ana ekrana eklenen uygulamada iOS ilk açılışta sayfaya üst şerit kadar kısa
   bir ekran verebiliyor, altta boş şerit kalıyordu (kullanıcının beş ekran görüntüsünde de 59 px). Bağımsız açılan uygulamada kök
   `100vh`'dir, ana ekran ona göre dizilir; sayfa kaydırılabilir kalırsa `kisa-ekran` sınıfı eski boyu geri verir. Gerçek iPhone'da
-  denenemedi: açılış ölçümünün `bos` alanı (`js/985`; `[açılışta, 2,5 sn sonra]` px, tarayıcıda −1) düzelip düzelmediğini gösterir.
+  düzeldiği 2026-12-22'de açılış ölçümünün `bos` alanından görüldü (`js/985`; `[açılışta, 2,5 sn sonra]` px, tarayıcıda −1): `[59, 0]`,
+  sonraki açılışta `[0, 0]`.
 - `.gezinme` zemini %99,4 opaktır (`--panel-ort`): tam opak olunca Chromium, örttüğü kadarını çizim haritanın üst kenarından siliyordu.
 
 Gizli eski düğmeler (Gidiş/Dönüş `#yG/#yD`, `#gpsSerit`, `#bStart`, `#bIzle`, `#bMesaj`, `#msjSerit`, arşiv kartının seyrek düğmeleri)
@@ -247,7 +248,10 @@ yola taşı" düğmesi kalktı). Kod `js/393`, ayrıntısı dosyanın başında.
   basıldıysa ondan sonraki ilk ayrılış: önceki yakıt turu sayılmaz), geçiş = noktanın hizasından geçilen an, varış = varışın ya da park edilen
   yerin 300 m içine girilen an. Hareket için planlanan yolda olmak gerekmez. Ara 3 dakikadan uzunsa ya da araç o yolu o sürede gidemezse saat
   tahminidir (`yk`, 390 `arasiKesin`); iz sonradan gelirse düzeltilir (`sySaatler`; takip kapanmadan önce ize son bir kez bakılır). Dururken
-  iz yazılmaz: uzun süren kısa parça oranlanmaz, duruş parçanın başındadır (`syGecisSaati`). **Elle yazılan saat değişmez** (olayda `el: 1`).
+  iz yazılmaz: uzun süren kısa parça oranlanmaz, duruş parçanın başındadır (`syGecisSaati`). Kesin yazılmış geçiş saati de, iz o an noktadan
+  3 km'den uzakta olunduğunu gösteriyorsa düzeltilir (v255, `syYanlisSaat`): v253'e dek geçişler, başka yoldan gidilirken de planlanan
+  çizgideki ilerlemeden yazılıyordu (590 km'lik benzetimde 39 dk yanlış). **Elle yazılan saat değişmez** (olayda `el: 1`; "Geçildi" düğmesi de
+  yazar; v254'ten önce elle yazılan saat tam dakikadır).
 - **Telefon açılınca** (10 dakikadan uzun kilitliydi; `syBosluk`): önce arka plan izi okunur, güzergah gidilen yola uyarlanır, geçişler ve
   varış ondan sonra yazılır (`syIzBekle`, `syDonusBak`; en çok 1 dk). İlk konum kaba ya da yanlış olabilir: karar, kesin bir konum gelene
   dek ertelenir. Uygulama ancak park ettikten sonra açılsa da yol farkı ve varış saati doğrudur.
@@ -272,6 +276,11 @@ yola taşı" düğmesi kalktı). Kod `js/393`, ayrıntısı dosyanın başında.
   (340) eski ve yeni yerleri karıştırmasın; 20.000 harften uzun yazıyı öbür telefonlar almaz. Eski sürümler `gy`ye bakmaz, noktaları olağan
   güzergah değişikliği gibi alır. Yolun çizgisi sunucuya gitmez (satır sınırı 60.000 harf): izleyen telefon bacakları kendisi hesaplar
   (yeni noktada `bearings`, `syYonu`). Yürüten telefonda çizgi `it_gyB`dedir.
+- **Yolun biçimi** (v255, `gy.Y`): noktalar seyrekse (iki noktalı hızlı konvoy) izleyen telefonun hesapladığı yol aracın gittiği yol olmayabilir;
+  çizgi başka yoldan geçiyor, arkadaki araçlara boşuna "rota dışı" deniyordu. Yürüten telefon, öbür telefonların çizeceği yolu kendi
+  çizgisiyle karşılaştırır (`syBicimBul`; güzergah her değiştiğinde bir kez, en çok 4 istek) ve ayrı giden bölümlere, bir de 50 km'den uzun
+  aralara, geçirilecek yer yazar: `Y: '{"<bacağın uçları>": [[enlem, boylam, yön], …]}'`. Bacak o yerlerden istenir (050 `bacakGetir`; önbellek
+  anahtarı `bacakYolAnah`). Yeni intikalde ve dönüşte silinir (`syBicimSil`).
 - **Rota dışı uyarısı** (530) uyarlama olabilecekken bekler; yol alınamazsa eskisi gibi gider. Konvoydaki öbür araçların uyarısı değişmedi.
 - "Geride kaldı" kalktı: planlanan yolun metresi ile başka yoldaki aracın metresini karşılaştırıyordu, öndeki noktayı geride gösteriyordu.
 - Sınama: `gidilen-yol.mjs` (uydurma yol ağı; `guvenli` bölümü telefondaki gerçek yol ağıyla). Gerçek yol servisine istek gitmez.

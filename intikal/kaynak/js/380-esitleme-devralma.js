@@ -189,6 +189,7 @@ async function noktaBas() {
     if (watchId != null) CS.varisT = Date.now();
   } else {
     logEv(h.k, 'gec', now);
+    EV.filter(e => e.k === h.k && e.t === 'gec').forEach(e => (e.el = 1)); // elle yazıldı: izden düzeltilmez (393)
     prog = Math.max(prog, WPD[h.k] + yakinM() + 1);
   }
   maddeTazele();

@@ -280,7 +280,7 @@ async function uzakIsle(txt, sunucuT) {
   } catch (e) {
     return;
   }
-  if (!o) return;
+  if (!o || typeof o.p !== 'number') return; // yeri olmayan satır ana yayın değildir
   const st = +sunucuT || 0;
   if (st) o._st = st;
   if (o.sb > (CS.sbGor || 0)) CS.sbGor = o.sb;
@@ -330,8 +330,11 @@ async function uzakIsle(txt, sunucuT) {
   const once = new Set(EV.map(e => e.k + e.t));
   let pp = o.p;
   CS.yanYol = false;
+  CS.rotaD = null;
+  CS.kenar = 0;
+  let r_ = null;
   if (o.ll) {
-    const r = projeSurekli(o.ll, o.p);
+    const r = (r_ = projeSurekli(o.ll, o.p));
     CS.yanYol = r.off > 150;
     if (r.off < 3000 && Math.abs(r.d - o.p) < 20000) pp = Math.max(o.p, r.d);
   }
@@ -357,7 +360,6 @@ async function uzakIsle(txt, sunucuT) {
   }
   CS.uzakKK = o.kk != null ? { d: o.kk, va: o.va, p: pp, t: Date.now() } : null;
   lastFix = o.ll;
-  if (o.ll) izEkle(o.ll);
   lastFixT = o.t;
   let sp_ = o.sp;
   {
@@ -369,8 +371,10 @@ async function uzakIsle(txt, sunucuT) {
   }
   speed = sp_;
   offRoute = false;
+  if (r_) rotaYeriYaz(r_, 20);
   // al: yayının bu telefonda alındığı an (tahmini ilerleme gönderenin saatinden bağımsız yürür)
   CS.taban = { p: pp, t: o.t, sp: sp_, al: alT };
+  if (o.ll) izYaz(); // geçilen yol: yola oturtulmuş yeriyle (100)
   let yeni = null;
   EV.forEach(e => {
     if (!once.has(e.k + e.t) && (Array.isArray(o.it) ? true : itEkle(e))) yeni = e;
@@ -470,8 +474,17 @@ function izlemeBaslat(sessiz) {
    noktanın kendisinde durur (v220'de bölgedeki nokta atlanıp tahmin noktayı geçiyor, ekranda "Sıradaki" geride kalıyordu) */
 setInterval(() => {
   const b = CS.taban;
-  if (!CS.izle || watchId != null || !b || !(b.sp > 1.5) || document.hidden || (lastFix && Date.now() - (lastFixT || 0) < 15000)) return;
-  if (CS.yanYol) return; // araç güzergahın çizildiği yolda değil: son bildirdiği yerde kalır
+  if (!CS.izle || watchId != null || !b || !(b.sp > 1.5) || document.hidden) return;
+  // araç güzergahın çizildiği yolda değil: ilerleme uydurulmaz, araç yalnız altındaki yol boyunca en çok 330 m kayar (026)
+  if (!rotaYolunda()) {
+    const y = YO.on && !haritaOrtulu() && yolYeri();
+    if (y) {
+      busGit(y.ll, 1800);
+      izUcu(y.ll, y.ara);
+    }
+    return;
+  }
+  if (lastFix && Date.now() - (lastFixT || 0) < 15000) return;
   const dt = (Date.now() - (b.al || b.t)) / 1000;
   if (dt < 1 || dt > 300) return;
   const Y = yakinM(),

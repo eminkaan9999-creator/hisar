@@ -33,7 +33,6 @@ const MENU_AD = {
   bOlc: 'Mesafe ölç',
   bIndir: 'Çevrimdışı harita',
   bGG: 'Gece görüşü',
-  bRadarYenile: 'Radar ve ışıkları yenile',
   bSurukle: 'Durak sürükle',
   bSes: 'Sesli uyarılar',
   bYonT: 'Sesli yön tarifi',
@@ -82,7 +81,6 @@ const MENU_ARA = {
   bOlc: 'cetvel uzaklık mesafe',
   bIndir: 'indir çevrimdışı internetsiz harita',
   bGG: 'karanlık gece kipi',
-  bRadarYenile: 'radar kamera trafik ışığı',
   bSurukle: 'durak taşı sürükle',
   bSes: 'ses uyarı sesli',
   bYonT: 'sesli yön tarifi yönlendirme',
@@ -585,7 +583,7 @@ async function konvoyOtoIzle() {
   try {
     const s = await sbSatirOku();
     const o = s ? await coz(s.veri) : null;
-    if (!o) return;
+    if (!o || typeof o.p !== 'number') return; // okunamadı ya da ana yayın değil (090 uzakIsle ile aynı)
     const yas = Date.now() + (CS.saatFark || 0) - (s.t || 0);
     if (izliyor()) {
       if (!store.get('it_izleOto')) return;

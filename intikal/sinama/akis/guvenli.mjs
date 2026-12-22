@@ -299,7 +299,7 @@ try {
       hava: gor(document.getElementById('hava')),
       /* v238: yol tarifi güvenli modda telefonda hesaplanır: bYt görünür; sunucu aracısı isteyenler gizli */
       ytGor: !document.getElementById('bYt').classList.contains('menu-gizli'),
-      menu: ['bPoi', 'bRadarYenile'].filter(id => {
+      menu: ['bPoi'].filter(id => {
         const e = document.getElementById(id);
         return e && !e.classList.contains('menu-gizli');
       }),

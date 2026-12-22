@@ -265,6 +265,7 @@ function msjListeKur() {
     idler = new Set(S.map(m => m.id));
   const B = (MS.bekleyen || []).filter(m => !idler.has(m.id) && m.kim && m.kim.c === benC);
   MS.L = B.length ? S.concat(B) : S.slice();
+  isrBildOku(); // yolda bildirilenler haritada (110)
 }
 // Yerel geçmişin başından daha eski bir sayfa satırı sunucudan ister (kullanıcı "daha eski mesajlar" deyince); geldiyse true
 async function msjEskiYukle() {

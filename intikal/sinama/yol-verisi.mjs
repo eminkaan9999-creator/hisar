@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Bulunulan yolun tipi ve adı haritanın kendi verisinden doğru okunuyor mu (uygulama: kaynak/js/025). Tarayıcı açmaz, <1 sn.
+// Bulunulan yolun tipi ve adı haritanın kendi verisinden doğru okunuyor mu (uygulama: kaynak/js/025); konum doğru yola oturuyor mu (026).
+// Tarayıcı açmaz, <1 sn.
 //   node sinama/yol-verisi.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -103,6 +104,148 @@ if (fs.existsSync(P)) {
   });
   esit('gerçek parça: Boğaziçi Köprüsü', (await oku(Z, [41.0455, 29.0345])).tip, 'motorway');
   esit('gerçek parça: Atatürk Bulvarı', (await oku(Z, [39.9208, 32.8541])).ad, 'Atatürk Bulvarı');
+}
+// ── konumu yola oturtma (026) ──
+const kaynak = f => fs.readFileSync(path.join(KOK, 'kaynak/js', f), 'utf8'),
+  parca = (f, kalip) => kalip.exec(kaynak(f))[0];
+const oturtKur = yollar => {
+  const F = async u => {
+    const [, x, y] = /13\/(\d+)\/(\d+)\.pbf$/.exec(u);
+    return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array(yolParcasi(+x, +y, yollar)).buffer };
+  };
+  return new Function(
+    'fetch',
+    'TR_TABAN',
+    parca('000-cekirdek-temel.js', /const hav = [\s\S]*?\n\};/) +
+      parca('040-harita-navigasyon.js', /const aciFark = .*\n/) +
+      parca('480-konvoy-arac-katilma.js', /function aracYon\([\s\S]*?\n\}/) +
+      KOD +
+      kaynak('026-harita-yola-otur.js') +
+      '\nreturn { yolVerisiAl, yolaOtur, yolOnu, yolOnuBul, cizgiSade, YO, hav };'
+  )(F, 'harita-tr/');
+};
+/* Sürüş: L noktalarından (metre: [doğu, kuzey]) saniyede bir konum; dönen: her konumun oturduğu yerin [doğu, kuzey] metresi (oturmadıysa null) */
+const E0 = 39.05,
+  B0 = 35.02,
+  MB = 111320 * Math.cos((E0 * Math.PI) / 180),
+  yer = ([d, k]) => [E0 + k / 111320, B0 + d / MB],
+  metre = ll => ll && [Math.round((ll[1] - B0) * MB), Math.round((ll[0] - E0) * 111320)];
+const surusOtur = async (Y, L, sp, ek = {}) => {
+  const S = [];
+  let t = 1e12;
+  for (const p of L) {
+    const ll = yer(p);
+    for (const a of [-1, 0, 1]) await Y.yolVerisiAl(yer([p[0] + a * 900, p[1]]));
+    const o = Y.yolaOtur(ll, { sp, acc: 8, t: (t += 1000), ...ek });
+    S.push(metre(o && o.ll));
+  }
+  return S;
+};
+const sira = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+{
+  // bölünmüş yol (yakalar 24 m arayla: kuzeydeki batıya, güneydeki doğuya), üstünden geçen yol, sağa ayrılan kavşak kolu, yanda servis yolu
+  const yollar = [
+    { sinif: 'trunk', tek: 1, hat: [yer([2500, 24]), yer([-2500, 24])] },
+    { sinif: 'trunk', tek: 1, hat: [yer([-2500, 0]), yer([400, 0]), yer([2500, 0])] },
+    { sinif: 'secondary', hat: [yer([150, -800]), yer([150, 800])] },
+    { sinif: 'trunk', tek: 1, kol: 1, hat: [yer([400, 0]), yer([500, -15]), yer([600, -60]), yer([650, -200])] },
+    { sinif: 'service', hat: [yer([-2500, -14]), yer([300, -14])] }
+  ];
+  let Y = oturtKur(yollar),
+    S = await surusOtur(
+      Y,
+      sira(40, i => [-600 + i * 22, 10 + (i % 2 ? 5 : -5)]),
+      22
+    );
+  esit(
+    'bölünmüş yolda doğuya: kendi yakası (GPS iki yakanın ortasında)',
+    S.slice(2).every(p => p && Math.abs(p[1]) <= 1),
+    true
+  );
+  Y = oturtKur(yollar);
+  S = await surusOtur(
+    Y,
+    sira(40, i => [600 - i * 22, 12 + (i % 2 ? 5 : -5)]),
+    22
+  );
+  esit(
+    'batıya: öbür yaka',
+    S.slice(2).every(p => p && Math.abs(p[1] - 24) <= 1),
+    true
+  );
+  Y = oturtKur(yollar);
+  S = await surusOtur(
+    Y,
+    sira(12, i => [-400 + i * 22, -11]),
+    22
+  );
+  esit(
+    'hızlı giderken yandaki servis yolu değil ana yol',
+    S.slice(2).every(p => p && Math.abs(p[1]) <= 1),
+    true
+  );
+  Y = oturtKur(yollar);
+  S = await surusOtur(
+    Y,
+    sira(10, i => [60 + i * 22, 9]),
+    22
+  );
+  esit(
+    'üstünden geçen yola sıçramaz',
+    S.slice(2).every(p => p && Math.abs(p[1]) <= 1),
+    true
+  );
+  // kavşak kolu: kol yoldan ayrıldıkça araç kola geçer
+  const kol = [[380, 0], [420, -3], [460, -9], [500, -15], [540, -33], [575, -49], [600, -60], [620, -116], [635, -158], [646, -190]]; // prettier-ignore
+  Y = oturtKur(yollar);
+  S = await surusOtur(Y, sira(8, i => [200 + i * 22, 2]).concat(kol), 14);
+  esit('kavşak kolunu tanır', S.slice(-3), [[620, -116], [635, -158], [646, -190]]); // prettier-ignore
+  // yakında yol yok; yürüyen; duran
+  Y = oturtKur(yollar);
+  S = await surusOtur(
+    Y,
+    sira(5, i => [-300 + i * 20, 120]),
+    20
+  );
+  esit(
+    'yakında yol yok: konum olduğu gibi',
+    S.every(p => p === null),
+    true
+  );
+  Y = oturtKur(yollar);
+  S = await surusOtur(
+    Y,
+    sira(6, i => [-300 + i, 8]),
+    1.2
+  );
+  esit(
+    'yürüyen kişi yola çekilmez',
+    S.every(p => p === null),
+    true
+  );
+  Y = oturtKur(yollar);
+  await surusOtur(
+    Y,
+    sira(6, i => [-300 + i * 22, 6]),
+    22
+  );
+  const son = metre(Y.YO.o.ll);
+  esit('duran araç GPS oynadıkça yer değiştirmez', await surusOtur(Y, [[-185, 9], [-196, -8], [-190, 12]], 0), [son, son, son]); // prettier-ignore
+  // yolun önü: karenin kenarını geçer, köşeleri izler
+  Y = oturtKur(yollar);
+  await surusOtur(
+    Y,
+    sira(6, i => [-1500 + i * 22, 3]),
+    22
+  );
+  for (let d = -1500; d < 1500; d += 500) await Y.yolVerisiAl(yer([d, 0]));
+  const on = Y.yolOnu(Y.YO.o, 2500);
+  esit('yolun önü 2,5 km izlenir (birden çok kare)', on.C.at(-1) >= 2490 && on.P.every(p => Math.abs(metre(p)[1]) <= 1), true);
+  const r = Y.yolOnuBul(on, yer([-390, 9]));
+  esit('önümüzdeki bir yerin kalan yolu', Math.abs(r.d - 1000) < 5 && Math.round(r.off) === 9, true);
+  // çizgi seyreltme: düz yolda uçlar kalır, viraj ve duruş kalır
+  const cz = sira(50, i => [...yer([i * 100, i < 25 ? 0 : (i - 24) * 100]), i * 5000]);
+  esit('çizgi seyreltme', Y.cizgiSade(cz, 4).length, 3);
 }
 if (hata) process.exit(1);
 console.log('yol verisi tamam · ' + n + ' denetim');

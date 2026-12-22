@@ -194,9 +194,14 @@ function gpsFix(p) {
   GM.ham = p.coords.hamHiz || 0; // telefonun bildirdiği hız (doğrulanmadan; giderken açılan uygulamada ilk 10 sn GM.sp 0'dır, 392)
   GM.dog = Math.round(p.coords.accuracy || 0);
   yolKaydiEkle(ll, t, p.coords.accuracy, sp);
+  // mavi nokta giderken altındaki yola oturur (026); kayıtlar ve gönderilenler telefonun bildirdiği konumdandır
+  const yo = yolaOtur(ll, { sp, yon: p.coords.heading, acc: p.coords.accuracy, t }),
+    yer = yo ? yo.ll : ll,
+    yon_ = yo && yo.yon != null ? yo.yon : GM.yon;
   try {
-    dogrulukGoster(ll, GM.dog);
+    dogrulukGoster(yer, GM.dog);
   } catch (_) {}
+  isrUyar(ll, sp, AR.w != null); // önündeki radar ve yolda bildirilenler (110)
   /* son konum saklanır: sonraki açılışta harita doğrudan buradan başlar */
   try {
     if (!GM.kayT || Date.now() - GM.kayT > 8000) {
@@ -224,21 +229,21 @@ function gpsFix(p) {
   /* başka yere bakılırken, pencere ya da yol tarifi açıkken harita kendiliğinden ortalanmaz */
   const serbest = !GM.gez && !pencereUst() && !document.body.classList.contains('ytAcik');
   if (!GM.m) {
-    gpsIsaret(ll, false);
-    gpsGorunum(yonlu, GM.yon);
+    gpsIsaret(yer, false);
+    gpsGorunum(yonlu, yon_);
     /* açılışta son bilinen konum gösteriliyorduysa harita zaten yerinde: yalnız ekran dışına çıktıysa kaydırılır */
     if (GM.geri) {
       GM.geri = 0;
       try {
-        if (serbest && !navGorunur(ll)) navOrtala(ll);
+        if (serbest && !navGorunur(yer)) navOrtala(yer);
       } catch (_) {}
     } else if (serbest)
       try {
-        navOrtala(ll, Math.max(map.getZoom(), 14));
+        navOrtala(yer, Math.max(map.getZoom(), 14));
       } catch (_) {}
   } else {
-    GM.m.setLatLng(ll);
-    gpsGorunum(yonlu, GM.yon);
+    GM.m.setLatLng(yer);
+    gpsGorunum(yonlu, yon_);
   }
   sinifYaz(document.body, 'gpsMod', true);
   try {
@@ -246,7 +251,7 @@ function gpsFix(p) {
   } catch (_) {}
   clearTimeout(GM.hizT);
   GM.hizT = setTimeout(gpsHizEski, sp > 0 ? 10000 : 30000);
-  if (serbest && !navGorunur(ll)) navOrtala(ll);
+  if (serbest && !navGorunur(yer)) navOrtala(yer);
   konumDugmeYaz();
   if (Date.now() - GM.adT > 60000) {
     GM.adT = Date.now();

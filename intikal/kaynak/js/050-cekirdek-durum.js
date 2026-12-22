@@ -334,7 +334,6 @@ function rotaArkadaTamamla() {
         try {
           render(butun ? 'hepsi' : false);
         } catch (_) {}
-        if (r.src === 'yol') osmGetir(false);
         if (pencereAcikMi('ovNot')) {
           notYaz(); // açık bilgi notunun yolu ve görseli de yenilensin
           gorselHazirla();
@@ -513,6 +512,7 @@ function intikalSifirla(yonler) {
     offRoute = false;
     try {
       TR.l = [];
+      TR.ara = [];
       TR.y = null;
     } catch (_) {}
     ETL.y = null;
@@ -605,7 +605,7 @@ function setupYon(sabit) {
   RC.cizgi = '';
   RC.ikon = [];
   RC.hat = '';
-  if (!R.length) [lyCase, lyGolge].forEach(l => l.setLatLngs(R)); // doluysa render zaten çizer
+  if (!R.length) [lyCase, lyGolge, lyUcC, lyUc].forEach(l => l.setLatLngs(R)); // doluysa render zaten çizer
   if (RC.ilk !== 1 && !sabit) render('hepsi'); // açılışta ilkDuzen (730) panel son hâlini alınca bir kez çizer
 }
 /* Noktanın durumu: 'gec' geçildi, 'bur' konvoy burada, 'sir' ileride. Sonraki bir nokta geçilmişse öncekiler de

@@ -864,9 +864,6 @@ async function dzKaydet(P, sec) {
   hzcSifirla();
   KC.t = 0;
   KC.d = null;
-  OSM.ham = null;
-  OSM.y = null;
-  osmGetir(false);
   yayinla(true);
   if (sec.uzak && pencereAcikMi('ovDz')) {
     // düzenleyici açıkken başka telefondan gelen değişiklik: liste yenilenir, kaydedilmemiş taslak bırakılır

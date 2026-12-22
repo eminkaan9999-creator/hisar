@@ -154,12 +154,14 @@ function render(fit) {
   prog = Math.max(0, Math.min(prog, total));
   const i = idxAt(prog),
     here = pointAt(prog);
-  const ck = i + '|' + Math.round(prog / 200) + '|' + TR.l.length + '|' + KC.t;
+  const pos = aracGor(); // çizili yolda ya da altındaki yolda (026)
+  const ck = [i, Math.round(prog / 200), Math.floor(TR.l.length / 8), KC.t, rotaYolunda() ? 1 : 0].join('|');
   if (ck !== RC.cizgi || fit) {
     RC.cizgi = ck;
-    const [pa, re] = cizgiler(i, here);
+    const [pa, re] = cizgiler(i, pos);
+    RC.uc = TR.l.length;
     {
-      const tum = pa.concat(re);
+      const tum = [pa, re]; // iki ayrı çizgi: arada boşluk varsa (yol tarifi eskidi) tarladan çizgi geçmez
       lyCase.setLatLngs(tum);
       lyGolge.setLatLngs(tum);
     }
@@ -170,7 +172,7 @@ function render(fit) {
     lyRemC.setLatLngs(re);
     lyRemG.setLatLngs(re);
   }
-  const pos = lastFix || here;
+  izUcu(pos);
   if (prog > 0 || lastFix) {
     busGit(pos);
     if (!map.hasLayer(bus) && !RC.rotaGizli) bus.addTo(map);
@@ -190,8 +192,10 @@ function render(fit) {
         dl = (b2[1] - a[1]) * Math.cos((a[0] * Math.PI) / 180),
         dn = b2[0] - a[0];
       if (dl || dn) {
-        // güzergahın yolunda değilse aracın kendi gidiş yönü
-        const aci = watchId != null && (offRoute || CS.yanYol) && NV.gpsYon != null ? NV.gpsYon : (Math.atan2(dl, dn) * 180) / Math.PI;
+        // güzergahın yolunda değilse altındaki yolun, o da yoksa aracın kendi gidiş yönü
+        const y = rotaYolunda() ? null : yolYeri(),
+          kendi = y && y.yon != null ? y.yon : rotaYolunda() ? null : YO.yon != null ? YO.yon : NV.gpsYon,
+          aci = kendi != null ? kendi : (Math.atan2(dl, dn) * 180) / Math.PI;
         CS.aci = aci;
         let el = null;
         try {
@@ -281,10 +285,7 @@ function render(fit) {
   noktaDugme();
   bildirimDugme();
   gostergeYaz(n, bitti, total);
-  if (typeof OSM !== 'undefined') {
-    if (OSM.ham && OSM.y !== yon) osmKonumla();
-    yolBilgiYaz();
-  }
+  yolBilgiYaz();
 }
 /* Tarih-saat grubunu (DTG) zamana çevirir. İki yazım da okunur: "171600 C ARA 26" ve bilgi notunun canlı
    üreticisinin (dtgNot) yazdığı "171600 ARA C 26" (R2-29) */
@@ -434,6 +435,8 @@ function onFix(p) {
      eşiği kilometrelerdir (uyarı ve ilerleme). GPS oynamasına pay bırakılır; yola dönünce yarı eşikte biter */
   const yanEsik = Math.max(120, 2 * Math.min(100, p.coords.accuracy || 20));
   CS.yanYol = r.off > (CS.yanYol ? yanEsik / 2 : yanEsik);
+  rotaYeriYaz(r, p.coords.accuracy);
+  yolaOtur(ll, { sp: speed, yon: p.coords.heading, acc: p.coords.accuracy, t: lastFixT, arac: 1 });
   // kaba konum (400 m'den kötü) ilerlemeyi ileri atmaz (R2-32)
   if (!molada && (p.coords.accuracy || 0) <= 400 && r.off < 40000 && r.d > prog - 2000 && r.d - prog <= ileriMax) {
     if (!ILK || ilkEslesme(r)) {
@@ -450,7 +453,7 @@ function onFix(p) {
   // varış için bitiş çevresinde duruş anı (R2-11)
   if (CUM[CUM.length - 1] - prog < yakinM() && speed != null && speed < 1.5) CS.durT = CS.durT || lastFixT;
   else CS.durT = 0;
-  if (!molada) izEkle(ll);
+  if (!molada) izYaz();
   setTimeout(gpsDurum, 0);
   try {
     sesKontrol();
@@ -468,6 +471,7 @@ function onFix(p) {
     CS.onceki = { p: prog, t: lastFixT || Date.now() };
     store.set('it_son_' + yon, { p: CS.onceki.p, t: CS.onceki.t, iid: intikalKimlik() });
   }
+  isrUyar(ll, speed, true); // önündeki radar ve yolda bildirilenler (110)
   render(false);
   yayinla(false);
   takipBitisDenetle();

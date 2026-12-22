@@ -185,16 +185,15 @@ const harita = T =>
 const kurulum = kurulumUret({ noktalar: NOKTALAR });
 const dunya = await dunyaKur({ kurulum, uygulama: { port: KAPI } });
 const { sunucu } = dunya;
-/* Paneldeki yol bilgisi için güzergâh üstüne uydurma ışık, radar ve yerler (sunucunun 0,1°'lik bölge önbelleğine; araç sınamada
-   en çok ikinci noktanın 4 km ötesine gider, hepsi onun ilerisinde kalır). Uzun adlar çip taşmasını dener. */
-const OSM_TOHUM = { karo: {}, poi: {} };
+/* Paneldeki yol bilgisi için güzergâh üstüne uydurma ışık, radar (işaret dosyası) ve yerler (sunucunun 0,1°'lik bölge önbelleği); araç
+   sınamada en çok ikinci noktanın 4 km ötesine gider, hepsi onun ilerisinde kalır. Uzun adlar çip taşmasını dener. */
+const ISARET = { isik: [boyunca(D1 + 5200)], radar: [[...boyunca(D1 + 6000), 90]] };
+const OSM_TOHUM = { poi: {} };
 const osmEkle = (tur, m, ...veri) => {
   const ll = boyunca(m),
     k = Math.floor(ll[0] * 10) + '_' + Math.floor(ll[1] * 10);
   (OSM_TOHUM[tur][k] = OSM_TOHUM[tur][k] || []).push([...ll, ...veri]);
 };
-osmEkle('karo', D1 + 5200, 'i', '');
-osmEkle('karo', D1 + 6000, 'r', '90');
 osmEkle('poi', D1 + 5600, 'fuel', 'Akpınar Kavşağı Akaryakıt ve Dinlenme Tesisi', 'Sahte Petrol', '', '24/7', '', '');
 osmEkle('poi', D1 + 7000, 'rest_area', 'Yeşiltepe Dinlenme Alanı', '', '', '', '', '');
 osmEkle('poi', D1 + 8000, 'restaurant', 'Uzun Adlı Sahte Lokanta ve Kebap Salonu', '', 'turkish', '', '', '');
@@ -223,8 +222,13 @@ try {
   const basla = boyunca(D1 - 200); /* ikinci noktanın 200 m gerisi */
   const A = await telefon('A', {
     hesap,
+    isaret: ISARET,
     konum: null,
-    depo: { it_konumIzin: 1, it_sonGM: { ll: [basla[0], basla[1] + 0.004], t: Date.now() - 600000, z: 14, ad: '' } }
+    depo: {
+      it_konumIzin: 1,
+      it_sonGM: { ll: [basla[0], basla[1] + 0.004], t: Date.now() - 600000, z: 14, ad: '' },
+      it_ycn: { k: 'sec', p: [P0[4], P0[5]] } // çıkış bilerek seçilmiş: uzun duruşta "Buradan mı çıkıyorsunuz?" sorulmaz (392)
+    }
   });
   const p = A.page;
 

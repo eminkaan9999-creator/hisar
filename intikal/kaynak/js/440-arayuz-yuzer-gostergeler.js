@@ -147,6 +147,7 @@ const yuzerUygula = (e, i) => {
     if (mw.style.getPropertyValue('--bant-ust') === v) return;
     if (v) mw.style.setProperty('--bant-ust', v);
     else mw.style.removeProperty('--bant-ust');
+    navOlc();
   };
   try {
     const ro = new ResizeObserver(olc);

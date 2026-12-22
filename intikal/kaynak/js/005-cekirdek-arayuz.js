@@ -393,6 +393,32 @@ document.addEventListener('keydown', e => {
   document.addEventListener('touchend', bitir);
   document.addEventListener('touchcancel', bitir);
 })();
+/* iPhone ana ekran uygulamasında kök 100vh'dir (00-temel.css): iOS görünen alanı buna büyütür ve alttaki boş şerit kalkar. Büyütmediyse
+   (sayfa kaydırılabilir kaldı) kök eski boyuna döner; uygulama öne gelince bir kez daha denenir. EKRAN: 985 ölçümü (px, 0 = tam ekran) */
+const EKRAN = { ilk: null, son: null };
+(() => {
+  if (!navigator.standalone && !matchMedia('(display-mode: standalone)').matches) return;
+  const kok = document.documentElement,
+    eksik = () => (innerHeight > innerWidth ? Math.round(screen.height - innerHeight) : 0);
+  let zt = 0;
+  const bak = () => {
+    clearTimeout(zt);
+    zt = setTimeout(() => {
+      EKRAN.son = eksik();
+      if (kok.scrollHeight <= innerHeight + 2) return;
+      kok.classList.add('kisa-ekran');
+      scrollTo(0, 0);
+    }, 2500);
+  };
+  EKRAN.ilk = eksik();
+  bak();
+  addEventListener('resize', bak);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !kok.classList.contains('kisa-ekran')) return;
+    kok.classList.remove('kisa-ekran');
+    bak();
+  });
+})();
 // Ekran klavyesi: klavyenin görünür alanın altında kapladığı yükseklik kökte --klavye (px) olarak yazılır; pencereler alt
 // boşluğu buna göre bırakır (20-pencere.css). Yakınlaştırma klavye sayılmaz; 48 px'ten küçük farklar (adres çubuğu) yok sayılır.
 (() => {

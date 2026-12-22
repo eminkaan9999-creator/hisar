@@ -7,7 +7,7 @@
   left: calc(22px + (100% - 44px) * var(--x, 0));
 }
 .tkp-arac {
-  left: clamp(27px, calc(22px + (100% - 44px) * var(--x, 0)), calc(100% - 27px));
+  left: clamp(38px, calc(22px + (100% - 44px) * var(--x, 0)), calc(100% - 38px));
 }
 .tkp-durak.siradaki {
   border-color: var(--vurgu);

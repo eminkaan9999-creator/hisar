@@ -50,12 +50,14 @@ function busGit(ll, ani) {
 }
 // iki GPS arasında otobüsü hızına göre yol üzerinde ilerlet (sadece görüntü)
 setInterval(() => {
-  if (watchId == null || !lastFixT || offRoute || CS.yanYol || yolMola() || !(speed > 2) || document.hidden || NV.acik || haritaOrtulu())
-    return;
+  if (watchId == null || !lastFixT || yolMola() || !(speed > 2) || document.hidden || NV.acik || haritaOrtulu()) return;
   const dt = (Date.now() - lastFixT) / 1000;
   if (dt < 1 || dt > 12) return;
-  const p = Math.min(prog + speed * dt, prog + 250);
-  busGit(pointAt(p), 1000);
+  if (rotaYolunda()) busGit(pointAt(Math.min(prog + speed * dt, prog + 250)), 1000);
+  else {
+    const y = YO.on && yolYeri(); // başka yolda: altındaki yol boyunca (026)
+    if (y) busGit(y.ll, 1000);
+  }
 }, 1000);
 // GPS izlemesini baştan kurar (uzun süre konum gelmediğinde ya da uygulama öne geldiğinde)
 function gpsYenidenBaslat() {

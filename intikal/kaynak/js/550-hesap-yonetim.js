@@ -7,7 +7,6 @@ const YON_OGE = [
   ['bIndir', 'Haritayı çevrimdışı indir'],
   ['bYt', 'Yol tarifi'],
   ['bPoi', 'Haritadaki yerler (süzgeç)'],
-  ['bRadarYenile', 'Radar ve ışıkları yenile'],
   ['bDuzenle', 'Güzergah ve araçlar'],
   ['bRapor', 'İntikal raporu (PDF)'],
   ['bAyar', 'Bilgi notu biçimi'],

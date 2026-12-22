@@ -122,6 +122,7 @@ const NV = {
   d: null,
   ll: null,
   gpsYon: null,
+  yolYon: null,
   sonFix: null,
   sonFixLL: null,
   sonKare: 0,
@@ -186,11 +187,11 @@ function navYakinlik() {
   if (a === b || (NV.zHedef !== a && NV.zHedef !== b)) NV.zHedef = f(kh);
   return NV.zHedef;
 }
-/* gösterilen konum: güzergahın yolundayken güzergaha oturtulur ve iki GPS arası hızla ilerletilir (kesintisiz kayma); başka yoldayken ya da
-   dışındayken GPS yumuşatılır (390 CS.yanYol) */
+/* gösterilen konum: güzergahın yolundayken güzergaha, başka yoldayken altındaki yola oturtulur (026) ve iki GPS arası hızla yol boyunca
+   ilerletilir (kesintisiz kayma); yakında yol yoksa GPS yumuşatılır */
 function navKonum(dt) {
   const an = Date.now();
-  if (!offRoute && !CS.yanYol && R.length > 1) {
+  if (rotaYolunda()) {
     let h = prog;
     const yas = (an - (lastFixT || 0)) / 1000;
     if (speed > 2 && yas >= 0 && yas < 12 && !yolMola()) h = Math.min(prog + speed * yas, prog + 250);
@@ -202,7 +203,10 @@ function navKonum(dt) {
     return NV.ll;
   }
   NV.d = null;
-  const ll = lastFix || pointAt(prog);
+  const g = aracGor(),
+    y = yolYeri(),
+    ll = y ? y.ll : g;
+  NV.yolYon = y ? y.yon : null;
   if (!NV.ll || hav(NV.ll, ll) > 400) NV.ll = ll.slice();
   else if (speed > 1.5 || hav(NV.ll, ll) >= 10) {
     const k = 1 - Math.exp(-dt / 0.6);
@@ -210,10 +214,11 @@ function navKonum(dt) {
   }
   return NV.ll;
 }
-/* gidiş yönü: güzergah üzerindeyken güzergahın o noktadaki yönü (15 m geri – 60 m ileri), dışındayken son GPS konumlarının yönü */
+/* gidiş yönü: güzergah üzerindeyken güzergahın o noktadaki yönü (15 m geri – 60 m ileri), dışındayken altındaki yolun, o da yoksa son GPS
+   konumlarının yönü */
 function navYon() {
   try {
-    if (!offRoute && NV.d != null) {
+    if (NV.d != null) {
       const top = CUM[CUM.length - 1],
         a = pointAt(Math.max(0, NV.d - 15)),
         b = pointAt(Math.min(top, NV.d + 60)),
@@ -222,7 +227,7 @@ function navYon() {
       if (x || y) return ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
     }
   } catch (_) {}
-  return NV.gpsYon;
+  return NV.yolYon != null ? NV.yolYon : NV.gpsYon;
 }
 // Dönüş merkezi P iken ekranın köşelerini de dolduracak çizim/karo alanı
 function donKapsam(P) {
@@ -648,6 +653,8 @@ const lyGolge = L.polyline([], { color: '#000', weight: 9, opacity: 0.16, lineJo
 const lyCase = L.polyline([], { color: '#fff', weight: 7.5, opacity: 0.95, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(
   map
 );
+// geçilen yolun ucunun kenarı; renkli çizgilerin altında durur, çizgide beyaz boğum olmaz
+const lyUcC = L.polyline([], { ...lyCase.options }).addTo(map);
 const lyRemG = L.polyline([], { opacity: 0, interactive: false });
 const lyRem = L.polyline([], {
   color: hrtRenk('--kirmizi-dolu', '#d13b41'),
@@ -668,6 +675,8 @@ const lyPas = L.polyline([], {
   interactive: false
 }).addTo(map);
 const lyAkis = L.polyline([], { opacity: 0, interactive: false });
+// geçilen yolun ucu: çizgilerin son çiziminden aracın şimdiki yerine kadar (390 render; birkaç nokta, her konumda yenilenir)
+const lyUc = L.polyline([], { ...lyPas.options }).addTo(map);
 /* Konvoy aracı: tasarım sisteminin araç işareti (büyük, dolu). .dn = dönen ok (çekirdeğin render'ı ve navigasyon döngüsü yönü buna yazar;
    daire ve gölgesi dönmez); uzaktan izlerken mavi. sol: eski imza için durur (araç artık yandan çizilmiyor). */
 // u: aracın üstten görünüşü (620 aracUst; tip bilinmiyorsa '' → ok)

@@ -27,7 +27,7 @@ const HIK = {
     return b && typeof b === 'object' && !Array.isArray(b) ? b : {};
   })(),
   L: [],
-  yuk: false,
+  yuk: null,
   okundu: false,
   hata: false,
   sonT: '',
@@ -378,10 +378,12 @@ window.addEventListener('online', () => {
 });
 
 // ----- komutan ekranı: hız ihlalleri listesi ve kanıt -----
-// Kayıtları okur: ilk okumada, pencere açılınca ve 10 dakikada bir tamamı; arada yalnız son okumadan sonra değişenler
-async function hzOku(tam) {
-  if (HIK.yuk) return HIK.L;
-  HIK.yuk = true;
+// Kayıtları okur. Süren okuma varsa onun sonucu beklenir: "Yeniden dene" arkadaki okumaya denk gelince liste "yükleniyor"da kalmasın
+function hzOku(tam) {
+  return (HIK.yuk = HIK.yuk || hzOkuYap(tam).finally(() => (HIK.yuk = null)));
+}
+// İlk okumada, pencere açılınca ve 10 dakikada bir tamamı; arada yalnız son okumadan sonra değişenler
+async function hzOkuYap(tam) {
   try {
     const k = await pushKimlik();
     if (!k) return HIK.L;
@@ -421,8 +423,6 @@ async function hzOku(tam) {
   } catch (_) {
     HIK.hata = true;
     return HIK.L;
-  } finally {
-    HIK.yuk = false;
   }
 }
 // Kanıt maddeleri (bilgi notunun OLAY ÖZETİ bölümü; metin eski sürümlerle birebir aynı kalmalı)

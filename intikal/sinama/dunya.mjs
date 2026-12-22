@@ -220,6 +220,8 @@ let _telefonNo = 0;
  * @param {object}  [sec.baglam]         browser.newContext'e eklenecek seçenekler
  * @param {boolean} [sec.bagimsiz]       true: ana ekrana eklenmiş uygulama gibi açılır (navigator.standalone = true; iPhone'un ana ekran kipi)
  * @param {object}  [sec.dis]            bu telefona özel üçüncü taraf sahte ayarları (bkz. sahte-sunucu.mjs → bagla)
+ * @param {object|'gercek'} [sec.isaret] haritadaki ışık, radar ve karakollar (isaretDosyasi biçiminde); varsayılan: hiçbiri (gerçek bir radar
+ *                                       sınamanın ortasında uyarı vermesin) · 'gercek': uygulamanın kendi dosyası
  */
 export async function telefonAc(browser, sunucu, sec = {}) {
   const s = { ad: 'telefon' + ++_telefonNo, kurulumYolu: sec.kurulum ? 'link' : 'yok', konum: [39.7079, 34.4588], konumIzni: true, konumKipi: 'sahte', serviceWorkers: 'block', vektorHarita: false, guvenliMod: false, diyalog: 'kabul', ac: true, linkEki: '', ...sec };
@@ -232,6 +234,10 @@ export async function telefonAc(browser, sunucu, sec = {}) {
   });
   context.setDefaultTimeout(15000);
   const bag = await sunucu.bagla(context, { ad: s.ad, uygulama: s.url, dis: s.dis || {} });
+  if (s.isaret !== 'gercek') {
+    const isaret = isaretDosyasi(s.isaret);
+    await context.route('**/harita-tr/isaret-*.json.gz', r => r.fulfill({ contentType: 'application/gzip', body: isaret }));
+  }
   /* setOffline yalnız tarayıcının ağını keser: sahte sunucunun tarayıcı içinde yakaladığı istekler (Supabase, üçüncü taraf, kısa link)
      yine yanıtlanırdı. Çevrimdışıyken bağlamdaki bütün istekler "bağlantı yok" hatasıyla kesilir (sonra kurulan yakalama önce çalışır;
      hizmet işçisinin önbellekten verdiği yanıtlar etkilenmez). */
@@ -1070,6 +1076,8 @@ export async function panelAc(telefon) {
     await p.evaluate(() => document.getElementById('tutamak').click());
     await p.waitForTimeout(450);
   }
+  // kayma bitsin: yavaş makinede sonraki dokunuş, yerinden oynayan panele denk gelmesin
+  await p.waitForFunction(() => !document.querySelector('#panel.panel-gec, #panel.panel-sur'));
 }
 /** İntikali durdurur: ana ekranda "Durdur", sonra onay kutusunda "Durdur". */
 export async function intikalDurdur(telefon) {
@@ -1136,10 +1144,27 @@ export async function izlemeDurumu(telefon) {
 }
 
 /**
+ * Haritadaki işaretlerin dosyasını üretir (uygulama: 110 isrYukle, `harita-tr/isaret-….json.gz` ile aynı biçim).
+ *   telefonAc(…, { isaret: { isik: [[39.9, 32.8]], radar: [[39.91, 32.81, 90]], karakol: [[39.92, 32.82, 'Sahte Karakolu']] } })
+ * @param {{isik?: number[][], radar?: number[][], karakol?: any[][]}} [L]  radar: [enlem, boylam, sınır (0 = bilinmiyor)]
+ */
+export function isaretDosyasi({ isik = [], radar = [], karakol = [] } = {}) {
+  const k = {};
+  [isik, radar, karakol].forEach((L, i) =>
+    L.forEach(([e, b, ...ek]) => {
+      const ke = Math.floor(e * 10), kb = Math.floor(b * 10),
+        H = (k[ke + '_' + kb] = k[ke + '_' + kb] || [[], [], []]);
+      H[i].push(Math.round((e - ke / 10) * 1e5), Math.round((b - kb / 10) * 1e5), ...(i ? [ek[0] || (i === 1 ? 0 : 'Karakol')] : []));
+    })
+  );
+  return zlib.gzipSync(Buffer.from(JSON.stringify({ v: 1, k })));
+}
+
+/**
  * Harita parçası (MVT) üretir: sınamada yolun tipini, adını ve yerleşim alanını belirlemek için (uygulama: 025 yolVerisiAl).
  *   await tel.page.route('**\/harita-tr/13/**', r => { const [, x, y] = /13\/(\d+)\/(\d+)/.exec(r.request().url());
  *     r.fulfill({ body: yolParcasi(+x, +y, [{ sinif: 'trunk', tek: 1, ad: 'Sahte Yol', hat: [[39.9, 32.8], [39.95, 32.9]] }]) }); });
- * @param {{sinif: string, tek?: number, ad?: string, hat: number[][]}[]} yollar  hat: [[enlem, boylam], …]
+ * @param {{sinif: string, tek?: number, kol?: number, ad?: string, hat: number[][]}[]} yollar  hat: [[enlem, boylam], …]; tek: yalnız hattın yönünde gidilir, kol: kavşak kolu
  * @param {number[][][]} [alanlar]  yerleşim alanları: [[enlem, boylam], …] (kapalı çokgen)
  */
 export function yolParcasi(x, y, yollar, alanlar = []) {
@@ -1190,7 +1215,7 @@ export function yolParcasi(x, y, yollar, alanlar = []) {
   return Buffer.concat([
     katman('water', []),
     katman('landuse', alanlar.map(a => ({ e: { class: 'residential' }, tur: 3, g: cizim(a, true) }))),
-    katman('transportation', yollar.map(o => ({ e: { class: o.sinif, ...(o.tek ? { oneway: 1 } : {}) }, tur: 2, g: cizim(o.hat) }))),
+    katman('transportation', yollar.map(o => ({ e: { class: o.sinif, ...(o.tek ? { oneway: 1 } : {}), ...(o.kol ? { ramp: 1 } : {}) }, tur: 2, g: cizim(o.hat) }))),
     katman(
       'transportation_name',
       yollar.filter(o => o.ad).map(o => ({ e: { class: o.sinif, name: o.ad }, tur: 2, g: cizim(o.hat) }))

@@ -35,7 +35,7 @@ const POI_GRUP = [
   ['Yol ve araç', ['fuel', 'services', 'rest_area', 'charging_station', 'car_repair', 'tyres']],
   ['Yeme ve içme', ['restaurant', 'fast_food', 'cafe', 'food_court', 'bakery']],
   ['Konaklama', ['hotel', 'motel', 'guest_house']],
-  ['Sağlık ve güvenlik', ['hospital', 'clinic', 'pharmacy', 'police']],
+  ['Sağlık', ['hospital', 'clinic', 'pharmacy']], // karakollar hep görünür (110)
   ['Alışveriş ve diğer', ['mall', 'supermarket', 'atm', 'bank', 'toilets', 'place_of_worship']]
 ];
 const POI_TURLER = POI_GRUP.flatMap(g => g[1]);
@@ -273,7 +273,7 @@ function poiCiz() {
     liste.sort((x, y) => (POI_TUR[x.tur] || POI_TUR.yer)[3] - (POI_TUR[y.tur] || POI_TUR.yer)[3]);
     for (const p of liste) {
       const t = POI_TUR[p.tur];
-      if (!t || t[3] > sev) continue;
+      if (!t || t[3] > sev || p.tur === 'police') continue; // karakolları 110 çizer
       if (POI.filtre && !POI.filtre.includes(p.tur)) continue;
       if (!a.b.contains(p.ll)) continue;
       try {
@@ -397,7 +397,7 @@ function poiDetay(p) {
   gizle($('pdGit'), gitYok);
   gizle($('pdDurak'), durakYok);
   gizle($('pdYol'), yolYok);
-  gizle($('pdAlt'), durakYok && yolYok && gitYok);
+  gizle($('pdAlt'), p.yalin || (durakYok && yolYok && gitYok)); // radar ve bildirilen (110) bir hedef değildir
   $('pdYol').href = 'geo:' + (+p.ll[0]).toFixed(6) + ',' + (+p.ll[1]).toFixed(6);
   pencereAc('ovPoi');
   yerBasaAl('ovPoi');

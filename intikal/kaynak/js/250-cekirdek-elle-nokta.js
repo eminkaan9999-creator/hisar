@@ -63,7 +63,7 @@ async function yolaTasi() {
       const g = j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
       if (g.length) en = gzrEnYakin(g, o);
     } catch (_) {}
-    if (!en && KC.geo && KC.geo.length) en = gzrEnYakin(KC.geo, o);
+    if (!en && KC.geo) en = gzrEnYakin(KC.geo.P, o);
   } finally {
     if (b) {
       b.disabled = false;

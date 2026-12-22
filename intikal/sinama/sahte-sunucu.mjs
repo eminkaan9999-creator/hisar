@@ -95,6 +95,21 @@ function profilTemizle(p) {
 
 // ─────────────────────────────────────────── SahteSunucu ───────────────────────────────────────────
 
+/** [[boylam, enlem], …] → Google "polyline" (5 ondalık) */
+function cizgiKodla(L) {
+  let o = '', a = 0, b = 0;
+  const y = n => {
+    for (n = n < 0 ? ~(n << 1) : n << 1; n >= 32; n >>= 5) o += String.fromCharCode((32 | (n & 31)) + 63);
+    o += String.fromCharCode(n + 63);
+  };
+  for (const [bo, en] of L) {
+    const e = Math.round(en * 1e5), l = Math.round(bo * 1e5);
+    y(e - a); y(l - b);
+    a = e; b = l;
+  }
+  return o;
+}
+
 export class SahteSunucu {
   /**
    * @param {object} [secenekler]
@@ -1527,7 +1542,8 @@ export class DisDunya {
     };
   }
 
-  /** iki (ya da daha çok) nokta arasında düz çizgi; her 2 km'de bir ara nokta */
+  /** iki (ya da daha çok) nokta arasında düz çizgi; her 2 km'de bir ara nokta. Gerçek servis gibi: overview=false → çizgi yok,
+      geometries=polyline → sıkıştırılmış çizgi */
   _osrm(url) {
     const m = /\/route\/v1\/[a-z]+\/([^/?]+)/.exec(url.pathname);
     const N = m ? decodeURIComponent(m[1]).split(';').map(x => x.split(',').map(Number)).filter(x => x.length >= 2 && x.every(isFinite)).map(([lon, lat]) => [lat, lon]) : [];
@@ -1558,9 +1574,10 @@ export class DisDunya {
         steps: adimli ? [adim('depart', d, g, 0, aci, N[i]), adim('arrive', 0, [g[g.length - 1], g[g.length - 1]], aci, 0, N[i + 1])] : []
       });
     }
+    const cizgi = url.searchParams.get('overview') === 'false' ? {} : { geometry: url.searchParams.get('geometries') === 'polyline' ? cizgiKodla(coords) : { type: 'LineString', coordinates: coords } };
     return {
       code: 'Ok',
-      routes: [{ geometry: { type: 'LineString', coordinates: coords }, legs, distance: +toplam.toFixed(1), duration: +(toplam / this.yolHizi).toFixed(1), weight_name: 'routability', weight: +(toplam / this.yolHizi).toFixed(1) }],
+      routes: [{ ...cizgi, legs, distance: +toplam.toFixed(1), duration: +(toplam / this.yolHizi).toFixed(1), weight_name: 'routability', weight: +(toplam / this.yolHizi).toFixed(1) }],
       waypoints: N.map(p => ({ hint: '', distance: 0, name: 'Sahte Yol', location: [p[1], p[0]] }))
     };
   }

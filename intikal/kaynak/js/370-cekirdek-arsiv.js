@@ -87,7 +87,7 @@ function rotaKatmanUygula() {
     } catch (_) {}
     if (gizli === RC.rotaGizli) return;
     RC.rotaGizli = gizli;
-    const kat = [lyGolge, lyCase, lyRem, lyPas].concat(typeof pins !== 'undefined' ? pins : []);
+    const kat = [lyGolge, lyCase, lyRem, lyPas, lyUcC, lyUc].concat(typeof pins !== 'undefined' ? pins : []);
     kat.forEach(l => {
       if (gizli) {
         if (map.hasLayer(l)) map.removeLayer(l);
@@ -261,6 +261,8 @@ try {
         as = sinir($('altNav')),
         ys = sinir($('ytAlt')), // yol tarifinin alt katmanı panelin üstüne çıkabilir
         m = ($('mapw') || $('map')).getBoundingClientRect(),
+        bant = parseFloat($('mapw').style.getPropertyValue('--bant-ust')) || 0,
+        yuva = $('anaYuvaUst').offsetHeight,
         ih = innerHeight; // bütün okumalar yazmadan önce: araya giren her okuma yerleşimi yeniden hesaplatır
       // --hh / --ph (yukarıdaki açıklama): harita kutusundan bağımsız, pencereye göre
       const pp = Math.max(0, Math.round(ps ? ih - ps.top : as ? ih - as.top : 0));
@@ -290,14 +292,19 @@ try {
       NAVP.ust = ust;
       NAVP.alt = alt;
       // panel açılınca haritada yer azaldıysa yüzen düğmelerin yalnız gerekli olanı kalır (31: body.harita-dar)
-      sinifYaz(document.body, 'harita-dar', m.height - (h ? h.bottom - m.top : 0) - (p || an ? alt : 0) < 262);
+      const bos = m.height - (h ? h.bottom - m.top : 0) - (p || an ? alt : 0),
+        // üstteki bant ve kartlardan sonra düğmelere kalan (pusula + sağdaki sütun: dört düğme 304, üç düğme 244 px)
+        kalan = m.height - alt - Math.max(h ? h.bottom - m.top : 0, bant) - (yuva ? yuva + 8 : 0);
+      sinifYaz(document.body, 'harita-dar', bos < 262);
+      sinifYaz(document.body, 'harita-kisa', kalan < 314);
+      sinifYaz(document.body, 'harita-az', kalan < 254);
     } catch (_) {}
   };
   navOlc = ol;
   try {
     const ro = new ResizeObserver(ol);
     /* kenarlık kutusu: iPhone'un alt/üst güvenli payı açılıştan sonra gelirse içerik boyu değişmez, dolgu değişir */
-    ['mapw', 'panel', 'ustKap', 'altNav', 'ytAlt'].forEach(id => $(id) && ro.observe($(id), { box: 'border-box' }));
+    ['mapw', 'panel', 'ustKap', 'altNav', 'ytAlt', 'anaYuvaUst'].forEach(id => $(id) && ro.observe($(id), { box: 'border-box' }));
   } catch (_) {}
   addEventListener('resize', ol);
   setTimeout(ol, 300);

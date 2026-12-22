@@ -4,7 +4,7 @@
    bulunur. Önceden normal modda konum bunun için dakikada bir adres servisine gidiyordu; güvenli modda yalnız ekranda çizili yollara
    bakılıyordu ve harita örtülünce son yolun sınırı geçerli kalıyordu. */
 const YV_SINIF = { motorway: 3, trunk: 1, primary: 1, secondary: 1, tertiary: 1, minor: 0, service: 0 }; // 640 YOL_AD sırası
-const YV = new Map(); // 'x/y' → { t: istek anı, K: çözülen parça | null, is: süren okuma | null }; son üç kare durur
+const YV = new Map(); // 'x/y' → { t: istek anı, K: çözülen parça | null, is: süren okuma | null }; son sekiz kare durur
 
 /* Harita parçasındaki (MVT) istenen katmanları çözer: { katman: [{ e: özellikler, H: hatlar [[x, y, x, y…], …] }] }; x ve y karenin
    içindeki yerdir (0–1) */
@@ -116,7 +116,8 @@ function yvAyikla(b) {
       if (!(tip in YV_SINIF)) return [];
       // tek yönlü ana yol: bölünmüş yolun bir yakası
       const bolunmus = +f.e.oneway && /^(trunk|primary)$/.test(tip);
-      return hat(f, { tip, i: bolunmus ? 2 : YV_SINIF[tip] });
+      // ty: tek yönlü yolda çizimin yönü (1 aynı, -1 ters), iki yönlü yolda 0; kol: kavşak kolu (026)
+      return hat(f, { tip, i: bolunmus ? 2 : YV_SINIF[tip], ty: Math.sign(+f.e.oneway || 0), kol: f.e.ramp ? 1 : 0 });
     }),
     ad: (C.transportation_name || []).flatMap(f => {
       const ad = f.e['name:tr'] || f.e.name || f.e.ref;
@@ -137,7 +138,7 @@ async function yolVerisiAl(ll) {
   o = { t: Date.now(), K: null, is: null };
   YV.delete(ad);
   YV.set(ad, o);
-  while (YV.size > 3) YV.delete(YV.keys().next().value);
+  while (YV.size > 8) YV.delete(YV.keys().next().value);
   o.is = (async () => {
     const ac = new AbortController(),
       z = setTimeout(() => ac.abort(), 10000);
@@ -153,6 +154,8 @@ async function yolVerisiAl(ll) {
   })();
   return o.is;
 }
+// Konumun karesi okunmuş mu
+const yvHazir = ll => !!(YV.get(yvKare(ll).map(Math.floor).join('/')) || {}).K;
 /* Konumun yolu (karesi bellekteyse; değilse null): { i: yol tipi (640 YOL_AD; 35 m içinde yol yoksa -1), tip, ad }. En yakın yolun en
    çok 15 m ötesinde daha üst bir yol varsa o alınır: anayolun yanındaki servis yolunun 50 sınırı anayoldaki araca yazılmasın. Cadde
    yerleşim alanının içindeyse "Yerleşim yeri içi"dir. */

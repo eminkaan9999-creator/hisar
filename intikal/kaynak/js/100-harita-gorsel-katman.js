@@ -58,8 +58,12 @@ function ortHiz() {
   let v = genel && son ? son * 0.6 + genel * 0.4 : son || genel || (speed != null && speed > 12 ? speed : 22.2);
   return Math.min(25, Math.max(18, v));
 }
-// Gerçek iz (geçilen yol) ve gerçek kalan yol çizgisi
-const TR = { y: null, l: [] };
+/* Gerçek iz (geçilen yol). l: [enlem, boylam, zaman] noktaları (üç öğeden uzun nokta yazılmaz: eski sürüm ve Leaflet okuyamaz); ara: son
+   yazılan noktadan beri geçilen köşeler, d ve t: son konumun güzergahtaki yeri ve zamanı, ust: izin seyreltileceği nokta sayısı */
+const TR = { y: null, l: [], ara: [], d: null, t: 0, ust: 3000 };
+/* Noktanın imi zamanın son basamağındadır (ms): 1 viraj köşesi (150 m'den yakın da olsa durur), 2 yola oturtulmuş, 3 ikisi, 0 ham */
+const izIm = p => ((p[2] || 0) % 10 < 4 ? (p[2] || 0) % 10 : 0),
+  izNokta = (ll, t, im) => [+(+ll[0]).toFixed(5), +(+ll[1]).toFixed(5), Math.floor((t || 0) / 10) * 10 + im];
 // İz noktalarını zamana göre sıralar; birbirine çok yakın ya da kısa aralıklı noktaları ayıklar
 function izDuzenle(L_) {
   const A = L_.filter(p => p && isFinite(p[0]) && isFinite(p[1])).sort((a, b) => (a[2] || 0) - (b[2] || 0)),
@@ -67,7 +71,7 @@ function izDuzenle(L_) {
   for (const p of A) {
     const s_ = O[O.length - 1];
     if (s_ && (p[2] || 0) === (s_[2] || 0) && hav(s_, p) < 50) continue;
-    if (s_ && hav(s_, p) < 150 && (p[2] || 0) - (s_[2] || 0) < 5 * 60000) continue;
+    if (s_ && !(izIm(p) & 1) && hav(s_, p) < 150 && (p[2] || 0) - (s_[2] || 0) < 5 * 60000) continue;
     O.push(p);
   }
   return O;
@@ -77,94 +81,225 @@ function izYukle() {
   if (TR.y === yon) return;
   TR.y = yon;
   TR.l = izDuzenle(store.get('it_iz_' + yon) || []);
+  TR.ara = [];
+  TR.d = null;
 }
-// Başka telefondan gelen iz noktalarını kendi izine katar ve saklar
+/* Uzun iz seyreltilir (son 300 nokta dışında): çizgi 6 m'den, saat 30 sn'den çok değişmeyecekse aradaki nokta atılır; virajlar ve duruşlar
+   kalır. Önceden ikide biri atılıyordu: eski kısım virajlarda yoldan ayrılıyordu */
+function izSinirla() {
+  if (TR.l.length <= TR.ust) return;
+  const n = TR.l.length - 300;
+  TR.l = cizgiSade(TR.l.slice(0, n), 6, 30).concat(TR.l.slice(n));
+  if (TR.l.length > 6000) TR.l = TR.l.filter((x, j) => j % 2 === 0 || j > TR.l.length - 500);
+  TR.ust = Math.max(3000, TR.l.length + 500);
+}
+// Başka kaynaktan (arka plan kaydı) gelen iz noktalarını kendi izine katar ve saklar; canlı konumların kapladığı süreye nokta girmez
 function izBirlestir(P) {
   izYukle();
-  TR.l = izDuzenle(TR.l.concat(P.map(p => [+(+p[0]).toFixed(5), +(+p[1]).toFixed(5), p[2]])));
-  if (TR.l.length > 4000) TR.l = TR.l.filter((x, j) => j % 2 === 0 || j > TR.l.length - 500);
+  const T = TR.l.map(p => p[2] || 0),
+    dolu = t => {
+      let a = 0,
+        b = T.length;
+      while (a < b) {
+        const m = (a + b) >> 1;
+        if (T[m] <= t) a = m + 1;
+        else b = m;
+      }
+      return a > 0 && a < T.length && T[a] - T[a - 1] < 60000;
+    };
+  TR.l = izDuzenle(TR.l.concat(P.filter(p => !dolu(p[2])).map(p => izNokta(p, p[2], 0))));
+  izSinirla();
   store.set('it_iz_' + yon, TR.l);
   RC.cizgi = '';
+  izOturtSonra();
 }
-// Yeni konumu ize ekler (150 m'den yakınsa eklemez; her 5 noktada bir saklar)
-function izEkle(ll) {
+// q'nun a–b doğrusuna uzaklığı (m)
+function izSapma(q, a, b) {
+  const kx = 111320 * Math.cos((a[0] * Math.PI) / 180),
+    bx = (b[1] - a[1]) * kx,
+    by = (b[0] - a[0]) * 111320,
+    qx = (q[1] - a[1]) * kx,
+    qy = (q[0] - a[0]) * 111320,
+    u = bx * bx + by * by,
+    t = u ? Math.max(0, Math.min(1, (qx * bx + qy * by) / u)) : 0;
+  return Math.hypot(qx - t * bx, qy - t * by);
+}
+/* Konumu ize ekler: 150 m'de bir; yoldaysa (yolda) aradaki köşeler çizgiden 3 m'den çok ayrılacaksa onlar da yazılır (virajda çizgi
+   yoldan çıkmaz). Her 5 noktada bir saklanır */
+function izEkle(ll, t, yolda) {
   if (!ll || !isFinite(ll[0])) return;
   izYukle();
+  const p = izNokta(ll, t || lastFixT || Date.now(), yolda ? 2 : 0),
+    s_ = TR.l[TR.l.length - 1],
+    d = s_ ? hav(s_, p) : Infinity,
+    yaz_ = q => {
+      TR.l.push(q);
+      if (TR.l.length % 5 === 0) store.set('it_iz_' + yon, TR.l);
+    };
+  if (yolda && s_ && d < 3000 && TR.ara.some(q => izSapma(q, s_, p) > 3)) {
+    const q = TR.ara[TR.ara.length - 1];
+    TR.ara = [];
+    yaz_(izNokta(q, q[2], 3));
+    izEkle(ll, t, yolda);
+  } else if (d < 150) {
+    if (yolda) TR.ara.push(p);
+  } else {
+    TR.ara = [];
+    yaz_(p);
+  }
+  izSinirla();
+}
+/* Son konumu ize yazar: aracın haritada göründüğü yer (026) ve önceki konumla arasında geçilen yol köşeleri (güzergahın ya da altındaki
+   yolun) */
+function izYaz() {
+  if (!lastFix) return;
+  const t = lastFixT || Date.now(),
+    t0 = t > TR.t && t - TR.t < 120000 ? TR.t : t,
+    ll = aracGor(),
+    rota = rotaYolunda(),
+    K = !rota ? (YO.o ? YO.ara : []) : TR.d != null && prog > TR.d && prog - TR.d < 3000 ? R.slice(idxAt(TR.d) + 1, idxAt(prog) + 1) : [];
+  K.forEach((p, i) => izEkle(p, t0 + ((t - t0) * (i + 1)) / (K.length + 1), 1));
+  izEkle(ll, t, rota || !!YO.o);
+  TR.d = rota ? prog : null;
+  TR.t = t;
+  izOturtSonra();
+}
+/* İzin yakından bakılan kısmını yola oturtur: telefon kilitliyken kaydedilen ve izlenen konvoydan gelen noktalar ham GPS'tir ve seyrektir;
+   aralarına yolun kendi köşeleri eklenir */
+let izOtT = 0;
+function izOturtSonra() {
+  if (!izOtT)
+    izOtT = setTimeout(() => {
+      izOtT = 0;
+      izOturt().catch(() => {});
+    }, 1200);
+}
+async function izOturt() {
+  if (document.hidden || haritaOrtulu() || map.getZoom() < 14) return;
+  const B = map.getBounds().pad(0.15),
+    ham = p => !(izIm(p) & 2) && B.contains([p[0], p[1]]),
+    K = new Map(),
+    y = TR.y;
+  TR.l.forEach(p => ham(p) && K.set(yvKare(p).map(Math.floor).join('/'), p));
+  if (!K.size || K.size > 6) return;
+  await Promise.all([...K.values()].map(yolVerisiAl));
+  if (TR.y !== y) return;
   const L_ = TR.l,
-    s_ = L_[L_.length - 1];
-  if (s_ && hav(s_, ll) < 150) return;
-  if (s_ && hav(s_, ll) > 30000) {
-    /* büyük sıçrama: çizgiyi kopar */
-  }
-  L_.push([+ll[0].toFixed(5), +ll[1].toFixed(5), lastFixT || Date.now()]);
-  if (L_.length > 4000) TR.l = L_.filter((x, j) => j % 2 === 0 || j > L_.length - 500);
-  if (L_.length % 5 === 0) store.set('it_iz_' + yon, TR.l);
-}
-// Şehir içinde kalan nokta: iz noktaya 12 km'den fazla yaklaşmamış olsa bile, otobüs noktayı geride bıraktıysa geçildi say
-function izdenGecis() {
-  if (watchId == null || !lastFix || yolMola() || !R.length) return;
-  izYukle();
-  const son = R[R.length - 1];
-  for (let k = 1; k < last(); k++) {
-    if (gecilen.has(k)) continue;
-    const pk = pointAt(WPD[k]),
-      pd = [+PTS[ORD[k]][4], +PTS[ORD[k]][5]];
-    let bd = 1e12,
-      bt = null;
-    TR.l.forEach(t => {
-      const d = Math.min(hav(t, pk), hav(t, pd));
-      if (d < bd) {
-        bd = d;
-        bt = t[2];
-      }
-    });
-    const pn = k + 1 <= last() ? [+PTS[ORD[k + 1]][4], +PTS[ORD[k + 1]][5]] : son,
-      ileri = hav(lastFix, pn) < Math.min(hav(pd, pn), hav(pk, pn)) - 3000;
-    if ((bd < 12000 && hav(lastFix, son) < Math.min(hav(pk, son), hav(pd, son)) - 4000) || (bd < 25000 && ileri)) {
-      for (let x = 1; x <= k; x++)
-        if (!gecilen.has(x)) {
-          gecilen.add(x);
-          logEv(x, 'gec', x === k && bt ? bt : lastFixT || Date.now());
-        }
-      prog = Math.max(prog, WPD[k] + YAKIN + 1);
-      saveProg();
-      render(false);
-      yayinla(true);
+    O = [],
+    kom = (i, j) => (L_[j] && hav(L_[i], L_[j]) < 2000 ? L_[j] : L_[i]),
+    otur = (i, on) => {
+      const a = kom(i, i - 1),
+        b = kom(i, i + 1);
+      return yolOturt(L_[i], { yon: hav(a, b) > 20 ? aracYon(a, b) : null, sp: 10, acc: 12, on });
+    };
+  let o = null; // bir önceki noktanın oturduğu yer
+  L_.forEach((p, i) => {
+    if (!ham(p)) {
+      O.push(p);
+      o = null;
+      return;
     }
-    break;
-  }
+    const once = i ? o || otur(i - 1) : null;
+    o = otur(i, once);
+    if (o && once) {
+      const m = hav(once.ll, o.ll),
+        Y = m > 30 && m < 900 ? yolOnu(once, m * 1.5 + 80) : null,
+        b = Y && yolOnuBul(Y, o.ll);
+      if (b && b.off < 10) {
+        const V = cizgiSade([once.ll, ...Y.P.slice(1, b.i + 1), o.ll], 3).slice(1, -1),
+          t0 = L_[i - 1][2];
+        V.forEach((v, j) => O.push(izNokta(v, t0 + ((p[2] - t0) * (j + 1)) / (V.length + 1), 3)));
+      }
+    }
+    O.push(izNokta(o ? o.ll : p, p[2], izIm(p) | 2));
+  });
+  TR.l = O;
+  store.set('it_iz_' + yon, TR.l);
+  RC.cizgi = '';
+  render(false);
 }
-// Geçilen yol (gerçek iz) ve kalan yol (canlı yol tarifi ya da güzergâh) çizgilerinin noktaları
-function cizgiler(i, here) {
+map.on('moveend', izOturtSonra);
+/* Çizilecek iz: uygulama kapalıyken kalan boşluğun iki ucu da güzergahın yolundaysa arası güzergahtan doldurulur (tarladan düz çizgi
+   geçmez) */
+function izDolu() {
+  const O = [];
+  TR.l.forEach((p, i) => {
+    const a = TR.l[i - 1],
+      m = a ? hav(a, p) : 0;
+    if (m > 1000 && ROUTE.src !== 'düz') {
+      const x = project(a),
+        y = project(p);
+      if (x.off < 200 && y.off < 200 && y.d > x.d && y.d - x.d < 3 * m) R.slice(idxAt(x.d) + 1, idxAt(y.d) + 1).forEach(q => O.push(q));
+    }
+    O.push(p);
+  });
+  return O;
+}
+/* Geçilen yol (gerçek iz) ve kalan yol çizgilerinin noktaları; bp: aracın haritadaki yeri (026 aracGor). Araç güzergahın yolunda değilse
+   kalan yol, bulunduğu yoldan yol tarifidir; o yoksa güzergahın kalanı araca bağlanmadan çizilir (tarladan düz çizgi geçmez) */
+function cizgiler(i, bp) {
   izYukle();
-  const bp = lastFix || here;
-  let pa, re;
+  const rota = rotaYolunda();
+  let pa,
+    re = rota ? [bp].concat(R.slice(i + 1)) : [pointAt(prog)].concat(R.slice(i + 1));
   if (TR.l.length >= 2) {
     const r0 = project(TR.l[0]);
-    pa = R.slice(0, idxAt(r0.d) + 1).concat(TR.l, [bp]);
-  } else pa = R.slice(0, i + 1).concat([here]);
-  if (KC.geo && KC.geo.length > 1 && Date.now() - KC.t < 20 * 60000) {
-    let bj = 0,
-      bd = 1e12;
-    for (let j = 0; j < KC.geo.length; j++) {
-      const d = hav(bp, KC.geo[j]);
-      if (d < bd) {
-        bd = d;
-        bj = j;
-      }
-    }
-    re = bd < 3000 ? [bp].concat(KC.geo.slice(bj + 1)) : [here].concat(R.slice(i + 1));
-  } else re = [bp].concat(R.slice(i + 1));
+    pa = (r0.off < 500 ? R.slice(0, idxAt(r0.d) + 1) : []).concat(izDolu(), TR.ara, [bp]);
+  } else pa = R.slice(0, i + 1).concat([pointAt(prog)]);
+  if (!rota && KC.geo && Date.now() - KC.t < 20 * 60000) {
+    const b = kalanYerBul(bp);
+    if (b.off < 3000) re = (b.off < 80 ? [bp] : []).concat(KC.geo.P.slice(b.i + 1));
+  }
   return [pa, re];
+}
+// Geçilen yolun ucu: çizgilerin son çiziminden (RC.uc) aracın şimdiki yerine; birkaç nokta olduğu için her konumda yenilenir
+function izUcu(bp, ara) {
+  const u =
+    TR.l.length < 2
+      ? []
+      : TR.l
+          .slice(Math.max(0, (RC.uc || 0) - 1))
+          .concat(
+            TR.ara,
+            ara || (rotaYolunda() && TR.d != null && prog > TR.d && prog - TR.d < 5000 ? R.slice(idxAt(TR.d) + 1, idxAt(prog) + 1) : []),
+            [bp]
+          );
+  lyUcC.setLatLngs(u);
+  lyUc.setLatLngs(u);
 }
 // Canlı kalan yol: bulunulan konumdan varış noktasına gerçek karayolu mesafesi (Google ile aynı mantık)
 // Başarısızlıkta 1 dk'dan başlayıp 10 dk'ya kadar uzayan bekleme (R3-19: hata hâlinde 20 sn'de bir yeniden istenmez)
-const KC = { d: null, dur: null, p0: 0, t: 0, yuk: false, dene: 0, sonraT: 0 };
-// Kalan yolu ve süreyi yol tarifi sunucusundan alır (3 dk'da bir; hata olursa geri çekilerek)
+// geo: araç güzergahın yolunda değilken kalan yolun çizgisi { P: noktalar, C: baştan uzaklıkları }
+const KC = { d: null, dur: null, p0: 0, t: 0, yuk: false, dene: 0, sonraT: 0, geo: null };
+// Yol tarifinin sıkıştırılmış çizgisi (Google "polyline", 5 ondalık) → [[enlem, boylam], …]
+function cizgiCoz(s) {
+  const P = [];
+  let i = 0,
+    a = 0,
+    o = 0;
+  const al = () => {
+    let v = 0,
+      k = 0,
+      b;
+    do {
+      b = s.charCodeAt(i++) - 63;
+      v |= (b & 31) << k;
+      k += 5;
+    } while (b >= 32);
+    return v & 1 ? ~(v >> 1) : v >> 1;
+  };
+  while (i < s.length) P.push([(a += al()) / 1e5, (o += al()) / 1e5]);
+  return P;
+}
+// Yerin, kalan yolun çizgisindeki karşılığı (026 yolOnuBul); çizgi yoksa off: Infinity
+const kalanYerBul = ll => (KC.geo ? yolOnuBul(KC.geo, ll) : { d: 0, off: Infinity, i: 0 });
+/* Kalan yolu ve süreyi yol tarifi sunucusundan alır (3 dk'da bir; hata olursa geri çekilerek). Araç güzergahın da son tarifin de yolunda
+   değilse 45 sn'de bir ve çizgisiyle birlikte: kalan yol onun gittiği yoldan çizilir */
 async function kalanCanliGetir() {
   /* güvenli modda yol servisine konum gitmez (001): kalan yol güzergâh üzerinden hesaplanır */
   if (GUV || KC.yuk || !lastFix || !R.length) return;
-  if (Date.now() - KC.t < 180000 || Date.now() < KC.sonraT || navigator.onLine === false) return;
+  const cizgi = !rotaYolunda() && kalanYerBul(lastFix).off > 60;
+  if (Date.now() - KC.t < (cizgi ? 45000 : 180000) || Date.now() < KC.sonraT || navigator.onLine === false) return;
   KC.yuk = true;
   let ok = false;
   const ac = new AbortController(),
@@ -178,8 +313,8 @@ async function kalanCanliGetir() {
       if (/kulu/i.test(String(q[2] || ''))) continue;
       ara += ';' + +q[5] + ',' + +q[4];
     }
-    const r = await fetch(
-      'https://router.project-osrm.org/route/v1/driving/' +
+    const adres =
+        'https://router.project-osrm.org/route/v1/driving/' +
         lastFix[1] +
         ',' +
         lastFix[0] +
@@ -188,18 +323,24 @@ async function kalanCanliGetir() {
         b[1] +
         ',' +
         b[0] +
-        '?overview=simplified&geometries=geojson',
-      { signal: ac.signal }
-    );
+        '?overview=' +
+        (cizgi ? 'full&geometries=polyline' : 'false'),
+      // gidiş yönü de verilir: bölünmüş yolda karşı yakadan başlayıp ilk kavşaktan dönen (kilometrelerce uzun) tarif gelmesin
+      yonlu = speed > 4 && YO.yon != null ? '&bearings=' + (Math.round(YO.yon) % 360) + ',60;' + ara.replace(/[^;]/g, '') : '';
+    let r = await fetch(adres + yonlu, { signal: ac.signal });
+    if (yonlu && r.status === 400) r = await fetch(adres, { signal: ac.signal });
     const j = r.ok ? await r.json() : {};
     if (j.routes && j.routes[0]) {
       ok = true;
       KC.d = j.routes[0].distance;
       KC.dur = j.routes[0].duration;
-      try {
-        KC.geo = j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
-      } catch (_) {
-        KC.geo = null;
+      const g = j.routes[0].geometry;
+      if (cizgi) {
+        const P = g ? cizgiSade(typeof g === 'string' ? cizgiCoz(g) : g.coordinates.map(c => [c[1], c[0]]), 4) : [],
+          C = [0];
+        for (let i = 1; i < P.length; i++) C.push(C[i - 1] + hav(P[i - 1], P[i]));
+        KC.geo = P.length > 1 ? { P, C } : null;
+        RC.cizgi = '';
       }
       KC.p0 = prog;
       KC.t = Date.now();
@@ -406,7 +547,7 @@ function hatYaz(total) {
   if (W <= 0 || !total) return;
   const px = k => 22 + (W * WPD[k]) / total;
   const S = [];
-  let son = -99;
+  let sag = -99; // son yazılan saatin sağ kenarı
   ORD.forEach((pi, k) => {
     const s = st(k);
     let t = '',
@@ -419,12 +560,18 @@ function hatYaz(total) {
       c = 'v';
     } else if (prog > 0 || watchId != null || CS.izle) t = '~' + hm(eta(k));
     if (!t) return;
-    const x = px(k);
-    if (x - son < 34 && k !== last()) return;
-    if (k === last() && x - son < 34) S.pop();
-    son = x;
-    // uçtaki saatler şeridin kenarına yaslanır (kırpılmasın)
-    S.push([(x - 22) / W, (c + (k ? (k === last() ? ' son' : '') : ' ilk')).trim(), t]);
+    /* uçtaki saatler şeridin kenarına yaslanır (31): kırpılmaz. Öncekine değen saat biraz sağa kayar; yine sığmazsa yazılmaz, ama
+       bulunulan noktanınki ("şimdi") ve varışınki öncekinin yerini alır */
+    const en = t.length * 6.7;
+    let sol = !k ? 12 : k === last() ? HAT.w - 12 - en : px(k) - en / 2;
+    const kay = sag + 5 - sol;
+    if (kay > 0) {
+      if (k === last() || (kay > 18 && c === 'v')) S.pop();
+      else if (kay > 18) return;
+      else sol += kay;
+    }
+    sag = sol + en;
+    S.push([(sol + en / 2 - 22) / W, (c + (k ? (k === last() ? ' son' : '') : ' ilk')).trim(), t]);
   });
   const anah = S.map(a => a[0].toFixed(4) + a[1] + a[2]).join('|');
   if (anah !== RC.saat) {

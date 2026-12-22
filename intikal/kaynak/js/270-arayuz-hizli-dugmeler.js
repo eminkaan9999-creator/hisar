@@ -22,7 +22,8 @@ const BD_TUR = [
   ['🌫️', 'Görüş kötü'],
   ['🧊', 'Yol buzlu'],
   ['🐑', 'Yolda hayvan'],
-  ['✅', 'Sorun yok, devam']
+  ['✅', 'Sorun yok, devam'],
+  ['📸', 'Radar var']
 ];
 // sec: seçili tür · oturum: pencerenin kaçıncı açılışı · aralik/sonrakiT: sıradakileri yeniden deneme beklemesi
 const BD = { sec: -1, gonderiyor: false, oturum: 0, aralik: 0, sonrakiT: 0 };

@@ -257,50 +257,136 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   background: var(--yazi-soluk);
 }
 
-/* ── Radar ve trafik ışığı ── */
-.hrt-radar,
-.hrt-isik {
+/* ── Trafik ışığı, radar, karakol ve yolda bildirilenler (110) ──
+   Yoldaki tabelaların renkleri (--t-…); harita türü ve görünüm değişse de aynı kalır, beyaz kenar koyu haritada da seçilir. Dokunma alanı
+   ::before ile 44 px. .isr-uzak: yakınlık < 11, .isr-yakin: ≥ 14,5 */
+.isr {
   position: relative;
   width: 0;
   height: 0;
 }
-.hrt-radar > i,
-.hrt-isik > i {
+.isr > * {
   position: absolute;
-  display: grid;
-  place-items: center;
 }
-.hrt-radar > i {
+.isr:not(.isr-isik)::before {
+  position: absolute;
+  inset: -22px;
+  border-radius: 50%;
+  content: '';
+}
+.isr-isik > svg {
+  top: -11px;
+  left: -5px;
+  width: 10px;
+  height: 22px;
+}
+.isr-yakin .isr-isik > svg {
+  top: -15px;
+  left: -6.75px;
+  width: 13.5px;
+  height: 30px;
+}
+.isr-polis > svg {
+  top: -15px;
+  left: -13.5px;
+  width: 27px;
+  height: 30px;
+}
+.isr > b {
+  display: grid;
   top: -13px;
   left: -13px;
   width: 26px;
   height: 26px;
-  border: 2px solid var(--yazi);
-  border-radius: var(--kose-0);
-  background: var(--kirmizi-dolu);
-  box-shadow: var(--golge-1);
-  color: var(--yazi);
-}
-.hrt-radar .ik {
-  width: 16px;
-  height: 16px;
-}
-.hrt-kucuk .hrt-radar > i {
-  transform: scale(0.7);
-}
-.hrt-isik > i {
-  top: -10px;
-  left: -10px;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--cizgi-3);
   border-radius: 50%;
-  background: var(--yuzey-1);
-  color: var(--kehribar);
+  box-shadow:
+    0 0 0 1.5px var(--t-zemin),
+    0 2px 5px 1px rgba(0, 0, 0, 0.35);
+  place-items: center;
 }
-.hrt-isik .ik {
-  width: 13px;
-  height: 13px;
+.isr-yakin .isr > b {
+  top: -15px;
+  left: -15px;
+  width: 30px;
+  height: 30px;
+}
+.isr-radar > b {
+  border: 3.5px solid var(--t-kirmizi);
+  background: var(--t-zemin);
+  color: var(--t-yazi);
+  font: 700 11px/1 var(--yazi-ailesi);
+  letter-spacing: -0.4px;
+}
+.isr-yakin .isr-radar > b {
+  font-size: 13px;
+}
+.isr-radar > b > .ik {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.4;
+}
+.isr-radar > i {
+  display: none;
+  top: 5px;
+  left: 6px;
+  width: 17px;
+  height: 15px;
+  border: 1.5px solid var(--t-zemin);
+  border-radius: 5px;
+  background: var(--t-yazi);
+  color: var(--t-zemin);
+  place-items: center;
+}
+.isr-yakin .isr-radar > i {
+  display: grid;
+}
+.isr-radar > i > .ik {
+  width: 10px;
+  height: 10px;
+  stroke-width: 2.8;
+}
+.isr-uzak .isr-radar > b {
+  font-size: 0;
+  transform: scale(0.55);
+}
+.isr-bild > b {
+  background: var(--t-turuncu);
+  color: var(--t-zemin);
+}
+.isr-bild > b.tehlike {
+  background: var(--t-kirmizi);
+}
+.isr-bild > b.bilgi {
+  background: var(--t-mavi);
+}
+.isr-bild > b > .ik {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2.2;
+}
+/* karakolun adı ve bildirimin yaşı: açık zeminli küçük etiket (koyu haritada da okunur) */
+.isr > span {
+  top: 18px;
+  left: 0;
+  display: none;
+  overflow: hidden;
+  width: max-content;
+  max-width: 124px;
+  padding: 1px 5px 2px;
+  border-radius: 6px;
+  background: var(--t-etiket);
+  color: var(--t-yazi);
+  font: 600 11px/1.2 var(--yazi-ailesi);
+  text-align: center;
+  transform: translateX(-50%);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.isr-yakin .isr-polis > span {
+  display: -webkit-box;
+}
+.leaflet-container:not(.isr-uzak) .isr-bild > span {
+  display: block;
 }
 
 /* ── Güzergah şeridindeki tahmini saatler ve hava (konum --x: 0–1) ── */
@@ -368,4 +454,15 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
 }
 
 /* Mesajdaki konum haritada (486): beyaz çerçeveli kırmızı nokta */
-.kb-isaret>i{display:block;width:28px;height:28px;box-sizing:border-box;border:3px solid #fff;border-radius:50%;background:var(--kirmizi-dolu);box-shadow:0 0 0 2px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.4)}
+.kb-isaret > i {
+  display: block;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--kirmizi-dolu);
+  box-shadow:
+    0 0 0 2px rgba(0, 0, 0, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+}

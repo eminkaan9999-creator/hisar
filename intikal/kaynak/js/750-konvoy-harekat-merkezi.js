@@ -406,17 +406,20 @@ function hxGuncelle() {
         (r.kopuk ? '' : ' · ' + (o.sp > 0.7 ? Math.round(o.sp * 3.6) : 0)) +
         '</b></div>';
       let m = HM.mk.get(id);
+      const yo = (m && m._yo) || { hd: yon },
+        yer = o.ana ? aracGor() : aracYolda(o, yo, hxGuncelle, HM.map); // giderken yolun üstünde (026)
       if (!m) {
-        m = L.marker(o.ll, {
+        m = L.marker(yer, {
           icon: L.divIcon({ className: '', iconSize: [0, 0], html: h }),
           zIndexOffset: o.ana ? 1000 : 0,
           keyboard: false
         });
         m._h = h;
+        m._yo = yo;
         HM.mk.set(id, m);
         m.addTo(HM.ly);
       } else {
-        m.setLatLng(o.ll);
+        m.setLatLng(yer);
         if (m._h !== h) {
           m.setIcon(L.divIcon({ className: '', iconSize: [0, 0], html: h }));
           m._h = h;

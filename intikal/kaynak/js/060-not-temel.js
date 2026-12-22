@@ -537,6 +537,7 @@ function nbIlerlemeSifirla() {
     lastFixT = null;
     try {
       TR.l = [];
+      TR.ara = [];
       TR.y = null;
     } catch (_) {}
   } catch (_) {}

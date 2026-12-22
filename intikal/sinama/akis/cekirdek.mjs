@@ -1776,12 +1776,21 @@ const BOLUMLER = {
         await A.konumAyarla(yer.ll[0], yer.ll[1], { hiz: 0 });
         await ilerlet(A, 1500);
       };
+      // "Konumuma git": basılırken panel boy değiştiriyorsa (yavaş makinede geç gelen satır) yerleşim durunca yeniden basılır
+      const ortala = async () => {
+        for (let i = 0; i < 4; i++) {
+          const once = await aracOlc(A, GPS_SEC);
+          await A.page.click('#fOrtala');
+          await ilerlet(A, 1500);
+          const son = await aracOlc(A, GPS_SEC);
+          if (son.ust === once.ust && son.alt === once.alt) return;
+        }
+      };
       for (const [w, y] of BOY) {
         await boyut(w, y);
         await yeniKonum();
         await denetle('GPS ' + w + '×' + y, GPS_SEC, 0.5, false, null);
-        await A.page.click('#fOrtala');
-        await ilerlet(A, 1500);
+        await ortala();
         await denetle('GPS ortala ' + w + '×' + y, GPS_SEC, 0.5, true, 'gps-' + w);
       }
       await boyut(390, 844);

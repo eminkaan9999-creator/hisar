@@ -41,7 +41,7 @@ tanımlanmış olmalı), üst düzey `function` bildirimleri satır içi `onclic
 Yayınlanan site deponun bütün dosyalarıdır (yalnız `intikal/` değil). GitHub Pages'te site en çok 1 GB olabilir, aylık
 trafik ≈100 GB'tır; aşılırsa GitHub siteyi sunmayabilir: yeni telefonlar uygulamayı açamaz, güncelleme gelmez. 2026-12-19'da
 arazi verisi (`harita-tr/dem`, ≈69 MB) eklenince site ≈952 MB oldu, bunun ≈823 MB'ı `harita-tr/`: 950 MB çizgisinin
-üstündedir. 2026-12-19 v238 ile çevrimdışı arama dizini (`harita-tr/ara/dizin.json.gz`, ≈3,4 MB), yol ağı (`harita-tr/yol/ag.bin.gz`, ≈18,7 MB; telefonda gzip açılır) ve yazı okuma (`lib/ocr`, ≈12,5 MB) eklendi: site ≈990 MB. **Yeni veri eklenmez;** ilk iş büyük veriyi küçültmek ya da başka yere taşımaktır. Harita, arazi ya da başka
+üstündedir. 2026-12-19 v238 ile çevrimdışı arama dizini (`harita-tr/ara/dizin.json.gz`, ≈3,4 MB), yol ağı (`harita-tr/yol/ag.bin.gz`, ≈18,7 MB; telefonda gzip açılır) ve yazı okuma (`lib/ocr`, ≈12,5 MB) eklendi: site ≈990 MB. v253'te yalnız ışık, radar ve karakol listesi (`harita-tr/isaret-2612.json.gz`, ≈50 KB) eklendi. **Yeni veri eklenmez;** ilk iş büyük veriyi küçültmek ya da başka yere taşımaktır. Harita, arazi ya da başka
 büyük veri eklemeden önce ve sonra `node sinama/yayin-oncesi.mjs --boyut` çalıştırın. Denetim siteyi yayındaki `main` ile
 (önce `git fetch`) karşılaştırır: 950 MB'yi aşan sitede siteyi büyüten sürüm geçmez; büyütmeyen sürüm (yalnız kod) geçer,
 sonda uyarı yazılır. Güvenli modda her telefon kurulumdan sonra kendiliğinden Türkiye genelini 10. kademeye kadar (≈49 MB),
@@ -71,12 +71,19 @@ yandan açılan menüyü ve iç içe sayfaları ("ona gir, buna gir, geri çek")
 - **Harita bakılan yerde kalır** (`js/280` `haritaGez`): kullanıcı haritayı kaydırınca ya da bir yer/araç gösterilince harita kendi
   konumuna geri sıçramaz; "Konumuma git" (mavi: izliyor) takibi açar, araç giderken 25 sn dokunulmazsa kendiliğinden açılır. Haritayı
   başka yere götüren kod önce `haritaGez()` çağırır.
-- **Yüzen ses küresi** (`#fAsist`, `js/765`, durumu `js/770` `asDurumYaz`): dokununca dinler, basılı tutunca konuşma, sürükleyince
-  yakın kenara oturur (`it_kure`).
+- **Yüzen ses düğmesi** (`#fAsist`, `js/765`, durumu `js/770` `asDurumYaz`): dokununca dinler, basılı tutunca konuşma, sürükleyince
+  yakın kenara oturur (`it_kure`). Görünüşü öbür harita düğmeleriyle aynıdır (v253, kullanıcının isteği): aynı yüzey, gölge ve çizgi
+  simge; dinlerken yeşil. Parıltılı küre geri getirilmez.
 - **Görünüm** (`js/125`, `css/01-acik-tema.css`): gündüz açık, gün batınca koyu; `it_tema` ile sabitlenir. Renk yalnız değişkenlerden
   gelir; ekrana sabit renk yazılmaz, yeni ekran iki görünümde de denenir. İlk çizimden önce `sablon.html` son görünümü uygular.
 - **Ölçülen yerler** (`js/370`): `--hh` üst kabın alt kenarı, `--ph` panelin üst kenarından ekran altına; yüzen her şey bunlara göre
-  durur. Gövdeye değil, yalnız kullanan öğelere yazılır (`OLCU_KIM`): değişkeni kullanan yeni öğe oraya eklenir. `body.harita-dar`: panel açılınca haritada yer kalmadı, yalnız "Konumuma git" görünür. Yatayda panel sağ sütundur (`--yan`).
+  durur. Gövdeye değil, yalnız kullanan öğelere yazılır (`OLCU_KIM`): değişkeni kullanan yeni öğe oraya eklenir. `body.harita-dar`: panel açılınca haritada yer kalmadı, yalnız "Konumuma git" görünür.
+  Yolda üstteki bant ve kartlar büyüyünce sağdaki sütun sığmıyorsa önce harita türü (`harita-kisa`), sonra pusula (`harita-az`) çekilir:
+  yüzen düğmeler üst üste binmez (v253). Yatayda bantlar (`.bant`, `.ana-uyari`) yalnız haritanın üstündedir; panel sağ sütundur (`--yan`).
+- **iPhone'da ekranın altı** (v253, `css/00`, `js/005` `EKRAN`): ana ekrana eklenen uygulamada iOS ilk açılışta sayfaya üst şerit kadar kısa
+  bir ekran verebiliyor, altta boş şerit kalıyordu (kullanıcının beş ekran görüntüsünde de 59 px). Bağımsız açılan uygulamada kök
+  `100vh`'dir, ana ekran ona göre dizilir; sayfa kaydırılabilir kalırsa `kisa-ekran` sınıfı eski boyu geri verir. Gerçek iPhone'da
+  denenemedi: açılış ölçümünün `bos` alanı (`js/985`; `[açılışta, 2,5 sn sonra]` px, tarayıcıda −1) düzelip düzelmediğini gösterir.
 - `.gezinme` zemini %99,4 opaktır (`--panel-ort`): tam opak olunca Chromium, örttüğü kadarını çizim haritanın üst kenarından siliyordu.
 
 Gizli eski düğmeler (Gidiş/Dönüş `#yG/#yD`, `#gpsSerit`, `#bStart`, `#bIzle`, `#bMesaj`, `#msjSerit`, arşiv kartının seyrek düğmeleri)
@@ -202,9 +209,18 @@ yanıtta saatler önceki konumu verebilir (300 `benimKonum` 30 sn'den eskiyi alm
 
 ## Aracın yeri ve konvoy yayını (v248)
 
-- Araç haritada, notta ve Harekât Merkezi'nde bildirdiği yerdedir (`js/050` `aracYeri`). Güzergahın çizildiği yolda gidiyorsa çizgiye
-  oturtulur; 120 m'den uzaksa (`CS.yanYol`, 390) kendi yolunda görünür ve izleyende tahminle ilerletilmez. `offRoute` ayrıdır: uyarı ve
-  ilerleme içindir, eşiği kilometrelerdir.
+- **Görüntü ile kayıt ayrıdır.** Kayıt, yayın, MGRS, yol özeti, hız ve saatler aracın bildirdiği yerdendir (`js/050` `aracYeri`).
+  Ekranda araç, konum noktası, gidiş yönü ve geçilen yol yoldan çıkmaz (v253, kullanıcının isteği; `js/026`): `aracGor()` güzergahın
+  yolundaysa çizgideki yeri, 120 m'den uzaksa (`CS.yanYol`, 390) altındaki yola oturtulmuş yeri verir; öbür araçlar için `aracYolda`.
+  Çizen kod `aracGor()`, kaydeden kod `aracYeri()` kullanır. Yol, haritanın kendi verisinden okunur (025): yakınlık, gidiş yönü (bölünmüş
+  yolda doğru yaka) ve az önce gidilen yol birlikte puanlanır; yakında yol yoksa (kışla, arazi) konum olduğu gibi kalır; duran araç
+  yerinde durur, yürüyen kişi yola çekilmez. Karesi inmemiş yol konum başına bir kez beklenir (`YO.bekler`): beklenen iş hazır verilip
+  yeniden sorulursa yol olmayan yerde uygulama donar. `offRoute` ayrıdır: uyarı ve ilerleme içindir, eşiği kilometrelerdir.
+- **Geçilen yol** (`js/100` `TR`, `it_iz_<yön>`): nokta `[enlem, boylam, zaman]`, üç öğelidir (dördüncüsü Leaflet'i bozar). Zamanın son
+  basamağı işarettir (`izIm`: 1 viraj köşesi, 2 yola oturtulmuş, 3 ikisi, 0 ham); zamanı okuyan için fark 10 ms'nin altındadır. Virajların
+  köşeleri yolun kendisinden eklenir; eski sürümün kaydı ve arka plan konumları sonradan oturtulur (`izOturt`).
+- Kalan yol isteği (`kalanCanliGetir`) giderken yolun doğru yakasından başlasın diye gidiş yönünü de bildirir (`bearings`); servis
+  tanımazsa bir kez yönsüz ister.
 - Konvoydaki aracın güzergahtaki yeri `projeKonvoy` ile bulunur (aynı yoldan dönen güzergahta konvoyun ilerlemesine yakın olan yer).
 - Yayının yaşı sunucu zamanındandır (`js/090` `alT`); GPS'i kesilen araç ve canlı konum, son konumun saatini ve hız 0 yazar (480, 330).
 - Takip durdurulunca `son: 1` yayını mutlaka gider (`js/080` `yayinSon`): gitmezse başka telefonda "başka telefon yürütüyor" sorulur.
@@ -216,6 +232,24 @@ yanıtta saatler önceki konumu verebilir (300 `benimKonum` 30 sn'den eskiyi alm
   ekranda çizili olmasına bağlı değildir (uydu, şarj ekranı, arka plan) ve konum adres servisine gitmez. Yakında yol yoksa son yol en
   çok 300 m ve 90 sn geçerlidir; anayolun yanındaki servis yolunda anayol esas alınır: yanlış ihlal komutana gider. Sınama:
   `sinama/yol-verisi.mjs`; akışta yol belirlemek için `dunya.mjs` `yolParcasi`.
+
+## Işık, radar, karakol ve yolda bildirilenler (v253)
+
+`js/110`: haritada Google Maps / Yandex gibi kendiliğinden görünür; düğme, ayar ve yenileme satırı yoktur (kullanıcı koşul istemiyor).
+Önceden yalnız planlanan yolun kenarındakiler sunucudan istenirdi: güvenli modda, internetsizken ve başka yoldan gidince hiçbiri yoktu.
+
+- **Liste** `harita-tr/isaret-2612.json.gz` (≈50 KB, bütün Türkiye): `{v, k: {'<⌊enlem·10⌋>_<⌊boylam·10⌋>': [ışık [e, b, …], radar [e, b, sınır, …],
+  karakol [e, b, ad, …]]}}`; e, b bölgenin köşesinden 0,00001°, sınır 0 = bilinmiyor. Kaynak OpenStreetMap (2026-12-14) ve telefondaki arama
+  dizininin karakolları: 5.976 ışıklı kavşak, 722 sabit radar (354'ünün sınırı belli), 963 karakol. Açık veride radarlar eksiktir; anlık polis
+  kontrolünün açık kaynağı yoktur, konvoydakiler "Yolda bildir" ile yazar. Hizmet işçisi dosyayı hep saklar ve adresteki `?…`ı atar:
+  **liste yenilenirse dosyanın adı da değişir** (`isaret-<yıl><ay>`) ve eskisi silinir.
+- **Sunucuya ışık ve radar için istek gitmez**; konum hiçbir yere yazılmaz. (Sunucudaki `osm` işlevinin bu türleri eski sürümler içindir.)
+- **Yolda bildirilenler** konvoy mesajlarından okunur (`isrBildOku`; `ISR_BILD`: tür → görünme süresi, simge, ton, ad, söz) ve süresi
+  dolunca kalkar. Yeni tür `js/270` `BD_TUR`a eklenince buraya da yazılır.
+- **Uyarı** (`isrUyar`): güzergahtayken güzergah boyunca, başka yolda önümüzdeki yol (026 `yolOnu`) boyunca; karşı yakadaki, yan yoldaki ve
+  geçilen radar söylenmez, aynı radar bir kez söylenir. Söz yaklaşırken önceden üretilir (`sesHazirla`).
+- Yakınlaştırmaya göre çizilir (radar 9, karakol 11,5, ışık 13,5; güzergahtakiler daha erken): harita ağırlaşmaz.
+- Sınama: `isaret.mjs`; `telefonAc` `isaret` seçeneği (varsayılan boş liste; `{isik, radar, karakol}` sahte; `'gercek'` uygulamanın dosyası).
 
 ## Araç simgeleri (v245)
 

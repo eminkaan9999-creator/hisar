@@ -566,6 +566,13 @@ function aracTik(M) {
   Object.values(AR.M).forEach(aracIsaretYaz);
   aracDetay(M.o);
 }
+// yakınlaşınca ya da kaydırınca görünen araçlar yola oturur
+map.on('moveend', () => {
+  AR.L.forEach(o => {
+    const M = AR.M[o.c];
+    if (M && M.yoH !== o.ll) aracKay(o, M, aracYolda(o, M, aracCiz));
+  });
+});
 map.on('zoomend', () => {
   if (AR.L.length) aracYayil();
 });
@@ -629,10 +636,10 @@ function aracCiz() {
     } else {
       if (!AR.ly.hasLayer(M.m)) AR.ly.addLayer(M.m);
       if (M.son && hav(M.son, o.ll) > 15) M.hd = aracYon(M.son, o.ll);
-      aracKay(o, M, o.ll);
       M.son = o.ll;
     }
     if (typeof o.hd === 'number' && o.hd >= 0) M.hd = o.hd;
+    aracKay(o, M, aracYolda(o, M, aracCiz)); // giderken altındaki yolda (026)
     M.hareket = o.sp > 0.7 && !eski;
     M.o = o;
     aracIsaretYaz(M);

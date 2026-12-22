@@ -1,9 +1,10 @@
-// ===== Yüzen ses küresi (v248) =====
+// ===== Yüzen ses düğmesi (v248; v253'te öbür harita düğmelerinin görünüşünde) =====
 /* Harita ekranında duran yuvarlak sesli komut düğmesi (#fAsist). Dokun: bir kez dinler (dinlerken dokununca biter). Basılı tut: konuş,
    bırakınca gönderir. Sürükle: parmağı izler, bırakılınca yakın kenara oturur; yeri hatırlanır (it_kure: {sol, y}, y ekran boyunun
    oranı). Durumu (dinliyor, düşünüyor, konuşuyor) 770 asDurumYaz sınıfla yazar; hareketler CSS'tedir, boşta hiçbir şey canlanmaz. */
 function kureKur(b, dinleniyorMu, baslat, bitir) {
-  b.innerHTML = '<i class="k1"></i><i class="k2"></i><i class="k3"></i><i class="k4"></i>';
+  // k1 dinlerken açılan halka, k2 düşünürken dönen yay, k3 ses çizgileri
+  b.innerHTML = ik('mikrofon') + '<i class="k1"></i><i class="k2"></i><span class="k3"><i></i><i></i><i></i><i></i></span>';
   const yer = () => {
     const k = store.get('it_kure') || {},
       var_ = k.y >= 0.08 && k.y <= 0.85;

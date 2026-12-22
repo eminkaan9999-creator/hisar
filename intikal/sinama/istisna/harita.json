@@ -1,5 +1,7 @@
 {
-  "kaldirilan": {},
+  "kaldirilan": {
+    "bRadarYenile": "v253: ışık, radar ve karakollar artık sunucudan bölge bölge değil, telefondaki tek listeden (harita-tr/isaret-….json.gz) okunur; yenilenecek bir şey kalmadığı için \"Işık ve radarları yenile\" satırı kaldırıldı (kullanıcı: işaretler kendiliğinden görünsün)"
+  },
   "degisen": {
     "indKapat": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); pencere kapatma düğmesi (.p-kapat[data-kapat]), öğe yine düğme",
     "indRota": "type=\"button\" eklendi; liste satırı (.satir) oldu, öğe yine düğme, onclick aynı",

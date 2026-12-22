@@ -77,7 +77,9 @@ function asistanAnla(ham) {
     [/kaza/, 'Kaza var'],
     [/(ariza|bozul|arizalan|motor stop|lastik patla|patlak)/, 'Araç arızası'],
     [/(yol\w* kapal|kapali yol|yol kapan|kapanmis)/, 'Yol kapalı'],
-    [/(saglik|ambulans|yarali|doktor|sihhiye|hasta\b|tibbi)/, 'Sağlık desteği gerekli']
+    [/(saglik|ambulans|yarali|doktor|sihhiye|hasta\b|tibbi)/, 'Sağlık desteği gerekli'],
+    [/(polis|jandarma|trafik ekibi)\w*( \w+)? (kontrol|cevirme|uygulama)|cevirme var/, 'Jandarma/polis kontrolü'],
+    [/\bradar\w* var|\bradar\w* (bildir|haber)/, 'Radar var']
   ];
   const soru = /\s(mi|mu|mı|mü)(\s|$)/.test(s) && !/(bildir|haber ver|rapor)/.test(s);
   const bildirFiil = !soru && /(bildir|haber ver|rapor|ilet|var\b|oldu|lazim|gerek|yasandi|acil|kapali|arizali|arizalandi|bozuldu)/.test(s);

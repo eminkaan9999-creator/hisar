@@ -175,7 +175,6 @@ async function basla() {
   // güvenli modda yol telefonda hesaplanır (yol ağı ilk kezse ≈19 MB iner): açılışın kendi işleri bitsin
   if (GUV) setTimeout(rotaArkadaTamamla, 4000);
   else boyamaSonra(rotaArkadaTamamla);
-  if (ROUTE.src !== 'düz') setTimeout(() => osmGetir(false), 1500);
   setTimeout(async () => {
     try {
       nbGoc();

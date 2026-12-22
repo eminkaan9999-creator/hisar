@@ -242,7 +242,6 @@ const YETKI_OGELER = [
   'bIndir',
   'bYt',
   'bPoi',
-  'bRadarYenile',
   'bDuzenle',
   'bRapor',
   'bAyar',
@@ -905,7 +904,7 @@ const SENARYOLAR = {
       dogrula(!(await p.evaluate(() => document.getElementById('bYon').hidden)), 'kurucuda Yönetim görünmeli');
       await menuSec(K, MENU.yonetim);
       await p.waitForSelector(Y.pencere + '.open');
-      dogrula((await p.locator('#yonListe .yon-oge').count()) === 16, 'görünürlük listesinde 16 öğe olmalı');
+      dogrula((await p.locator('#yonListe .yon-oge').count()) === 15, 'görünürlük listesinde 15 öğe olmalı');
       await ekran(K, 'yon-gor');
       await p.click(Y.oge('bRapor') + ' [data-d=kurucu]');
       await p.click(Y.oge('bAyar') + ' [data-d=yetkili]');

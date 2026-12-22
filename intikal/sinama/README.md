@@ -9,7 +9,7 @@ Arka ucu (Supabase uç işlevleri + PostgREST) ve üçüncü taraf servisleri **
 | `dunya.mjs` | `dunyaKur`, `telefonAc`, `Telefon` ve arayüzü süren akış yardımcıları (aşağıdaki liste) |
 | `ornek.sinama.mjs` | Beş uçtan uca örnek (a–e); kendi sınamanız için kalıp |
 | `soylenis.mjs` | Sesli okunan yazının söylenişi (sayı, saat, plaka, kısaltma) ve birimlere bölünmesi; tarayıcısız, <1 sn |
-| `yol-verisi.mjs` | Bulunulan yolun tipi ve adının haritanın kendi verisinden okunması (hız sınırı); tarayıcısız, <1 sn |
+| `yol-verisi.mjs` | Bulunulan yolun tipi ve adının haritanın kendi verisinden okunması (hız sınırı), konumun doğru yola oturması (yaka, kavşak kolu); tarayıcısız, <1 sn |
 | `cikti/` | Ekran görüntüleri (üretilir; depoya eklemeyin) |
 | `yayin-oncesi.mjs` | Yayın öncesi denetim: derleme, betik, sözleşme, söyleniş, ses dosyalarının adresi, site boyutu (GitHub Pages 1 GB), örnekler; `--tum` bütün akışlar, `--boyut` yalnız boyut |
 
@@ -99,7 +99,7 @@ Kurallar:
 | `kurulumUret({ birlik, noktalar, kanalli = true, iletisim })` → `{ cfg, kimlik: { jeton, kanal }, kisa: { id, anahtar, kod, dosya }, tamKod }` | sınama kurulumu (`it_cfg`), kanal/jeton, kısa link; `kanalli: false` → paylaşımsız |
 | `kurulumTanit(sunucu, kurulum)` | kısa link dosyası, ana kanal ve `kur`'un vereceği kodu sunucuya tanıtır (`dunyaKur` çağırır) |
 | `tarayiciAc(secenekler?)` → `Browser` | başsız Chromium |
-| `telefonAc(browser, sunucu, { url, ad, kurulum, kurulumYolu: 'link'\|'yerel'\|'yok', linkEki, hesap, depo, konum, konumIzni, konumKipi, serviceWorkers, vektorHarita, diyalog, ac, baglam, bagimsiz, dis })` → `Telefon` | mobil bağlam + sayfa; sahte sunucuya bağlar; konum benzetimi; hata toplar; uygulama hazır olana dek bekler |
+| `telefonAc(browser, sunucu, { url, ad, kurulum, kurulumYolu: 'link'\|'yerel'\|'yok', linkEki, hesap, depo, konum, konumIzni, konumKipi, serviceWorkers, vektorHarita, diyalog, ac, baglam, bagimsiz, dis, isaret })` → `Telefon` | mobil bağlam + sayfa; sahte sunucuya bağlar; konum benzetimi; hata toplar; uygulama hazır olana dek bekler; `isaret`: haritadaki ışık, radar, karakol listesi (varsayılan boş; `{ isik, radar, karakol }` sahte, `'gercek'` uygulamanın dosyası) |
 | `hazirHesap(sunucu, kurulum, { profil, kurucu, yetkili, sifreDogrulama })` → `{ c, ad, oturum, profil, depo }` | hesabı sunucuya doğrudan ekler; `telefonAc(..., { hesap })` ile oturum açık başlar |
 | `menuSec(telefon, id, { yol = 'kimlik', zorla = false })` | menü öğesini düğme kimliğiyle (`#bKd` …) tetikler; görünmüyorsa doğrudan `click()`; `yol: 'cekmece'` → v220 çekmecesinden |
 | `pencereKapat(telefon, id?)` · `anaEkran(telefon)` | açık pencereyi kendi kapatma düğmesiyle kapatır · hepsini kapatıp haritaya döner |

@@ -717,21 +717,21 @@ async function suzgecBolumu(dunya, A) {
   await anaEkran(A);
   await menuSec(A, 'bPoi');
   await p.waitForSelector('#ovPoiF.open');
-  dogrula((await p.locator('#pfIc input[data-k]').count()) === 24, 'süzgeçte 24 tür olmalı');
+  dogrula((await p.locator('#pfIc input[data-k]').count()) === 23, 'süzgeçte 23 tür olmalı');
   dogrula(await p.isChecked('#pfGoster'), '"göster" başta işaretli olmalı');
-  dogrula(/24 \/ 24 tür/.test(await metin(A, '#pfSayi')), 'sayım yanlış: ' + (await metin(A, '#pfSayi')));
+  dogrula(/23 \/ 23 tür/.test(await metin(A, '#pfSayi')), 'sayım yanlış: ' + (await metin(A, '#pfSayi')));
   await resim(A, 'suzgec', 'ilk');
   await tasmaYok(A, '#ovPoiF .sheet', 'süzgeç');
   // iki türü kaldır → Uygula
   await p.locator('#pfIc label', { has: p.locator('input[data-k="restaurant"]') }).click();
   await p.locator('#pfIc label', { has: p.locator('input[data-k="cafe"]') }).click();
-  dogrula(/22 \/ 24 tür/.test(await metin(A, '#pfSayi')), 'sayım güncellenmedi');
+  dogrula(/21 \/ 23 tür/.test(await metin(A, '#pfSayi')), 'sayım güncellenmedi');
   await p.click('#pfUygula');
   await p.waitForFunction(() => !document.querySelector('#ovPoiF.open'));
-  await toastBekle(A, /22 yer türü gösteriliyor/);
+  await toastBekle(A, /21 yer türü gösteriliyor/);
   let f = await A.depoOku('it_poiFiltre');
   dogrula(
-    Array.isArray(f) && f.length === 22 && !f.includes('restaurant') && !f.includes('cafe'),
+    Array.isArray(f) && f.length === 21 && !f.includes('restaurant') && !f.includes('cafe'),
     'süzgeç kaydı yanlış: ' + JSON.stringify(f)
   );
   dogrula((await A.depoOku('it_poiGoster')) === 1, 'it_poiGoster 1 olmalı');
@@ -748,7 +748,7 @@ async function suzgecBolumu(dunya, A) {
   await p.locator('#ovPoiF [data-kapat]', { hasText: 'Vazgeç' }).click();
   await p.waitForFunction(() => !document.querySelector('#ovPoiF.open'));
   f = await A.depoOku('it_poiFiltre');
-  dogrula(f.includes('fuel') && f.length === 22, 'Vazgeç kaydı değiştirdi');
+  dogrula(f.includes('fuel') && f.length === 21, 'Vazgeç kaydı değiştirdi');
   // gösterimi kapat: türler pasif, simge kalmaz
   await menuSec(A, 'bPoi');
   await p.waitForSelector('#ovPoiF.open');
@@ -764,7 +764,7 @@ async function suzgecBolumu(dunya, A) {
   await p.waitForSelector('#ovPoiF.open');
   await p.locator('label', { has: p.locator('#pfGoster') }).click();
   await p.click('#pfHepsi');
-  dogrula(/24 \/ 24 tür/.test(await metin(A, '#pfSayi')), '"Tümünü seç" hepsini seçmedi');
+  dogrula(/23 \/ 23 tür/.test(await metin(A, '#pfSayi')), '"Tümünü seç" hepsini seçmedi');
   await p.click('#pfUygula');
   await toastBekle(A, /Bütün yer türleri gösteriliyor/);
   dogrula(

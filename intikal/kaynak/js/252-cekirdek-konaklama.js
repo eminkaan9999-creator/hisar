@@ -48,6 +48,15 @@ function yolaDevam() {
   const m = konaklama();
   return m ? Math.max(Date.now(), konakKalkis(m)) : Date.now();
 }
+// Süren konaklama ya da en çok ms önce biteni (planlanan kalkışı geçmiş ama bitmemişte kalkıştan sayılır); yoksa null
+function konakSon(ms) {
+  const an = Date.now();
+  let s = null;
+  EV.forEach(e => {
+    if (e.t === 'mx' && e.kon && an < (e.bit || konakKalkis(e)) + ms) s = e;
+  });
+  return s;
+}
 // Konaklayan konvoyun telefonları uyur: planlanan kalkıştan yarım saat sonrasına dek konum gelmemesi beklenen şeydir
 function konakUykusu() {
   const m = konaklama();

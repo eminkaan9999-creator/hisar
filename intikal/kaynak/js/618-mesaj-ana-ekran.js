@@ -31,7 +31,7 @@ function msjSerit() {
           '" data-th="' +
           esc(th) +
           '"><span class="sayi">' +
-          hm(m.t) +
+          listeZamani(m.t) +
           '</span>' +
           (th ? ik('kilit', 'ik-16') : '') +
           '<b class="kes">' +
@@ -65,11 +65,16 @@ function kmtCevapYaz() {
   while (i >= 0 && !msjBenim(L_[i], benC)) i--;
   let t = '';
   if (i >= 0) {
-    const Y = L_.slice(i + 1),
-      y = Y[Y.length - 1];
-    t = Y.length
-      ? 'Son mesajınıza ' + Y.length + ' yanıt · ' + msjKimAd(y, benC) + ': ' + onizleMetni(y).slice(0, 80)
-      : 'Son mesajınız ' + hm(L_[i].t) + ' · yanıt bekleniyor';
+    // yanıt: bu mesaja yazılmış olan (alıntılı); başka konuda yazılan mesaj "yanıt" sayılmaz
+    const S = L_.slice(i + 1),
+      Y = S.filter(m => m.yt && m.yt.id === L_[i].id),
+      y = (Y.length ? Y : S).slice(-1)[0];
+    t = y
+      ? (Y.length ? 'Son mesajınıza ' + Y.length + ' yanıt · ' : 'Son mesajınızdan sonra ' + S.length + ' mesaj · ') +
+        msjKimAd(y, benC) +
+        ': ' +
+        onizleMetni(y).slice(0, 80)
+      : 'Son mesajınız ' + listeZamani(L_[i].t) + ' · yanıt bekleniyor';
   }
   yaz($('kmtCevap'), t);
 }
@@ -336,7 +341,7 @@ function msjAcil(m) {
 }
 
 // ---- komutan mesajı kutusu: araçtaki telefona gelen komutan mesajı; "Tamam" komutana "Anlaşıldı" yanıtı gönderir ----
-/* Kutu açılsın mı: araç kipinde, doğrulanmış komutandan, yarım saatten yeni ve Mesajlar kapalıyken. Konvoya giden bilgi notu
+/* Kutu açılsın mı: araç kipinde, doğrulanmış komutandan, yarım saatten yeni (gece konaklanırken gelen sabah da: 170 msjTaze) ve Mesajlar kapalıyken. Konvoya giden bilgi notu
    ("Komutanım Müsaadenizle; … OLAY", 365) üst makama yazılmış rapordur, emir değil: "Anlaşıldı" kutusu açılmaz, önizlemede görünür */
 function kutuUygun(m) {
   return (
@@ -349,7 +354,7 @@ function kutuUygun(m) {
     !gonderenSuphe(m) &&
     gonderenKomutan(m) &&
     (watchId != null || !!aracRol()) &&
-    Date.now() - m.t < 30 * 60000 &&
+    msjTaze(m, 30 * 60000) &&
     !pencereAcikMi('ovMsj')
   );
 }
@@ -359,7 +364,10 @@ function kutuGoster(m) {
     th = msjTh(m, benC);
   MS.kutuM = m;
   yaz($('msjSaat'), th ? 'Size özel komutan mesajı' : 'Komutan mesajı');
-  yaz($('msjKutuAlt'), 'Saat ' + hm(m.t) + (th ? ' · yalnız size' : ' · konvoya'));
+  yaz(
+    $('msjKutuAlt'),
+    (gunFarki(m.t, Date.now()) ? listeZamani(m.t) + ' saat ' : 'Saat ') + hm(m.t) + (th ? ' · yalnız size' : ' · konvoya')
+  );
   yaz($('msjKim'), msjKimAd(m, benC));
   yaz($('msjTxt'), m.txt || (m.ses ? 'Sesli mesaj (' + sesSure(m.sn) + ')' : m.foto ? 'Fotoğraf gönderdi' : ''));
   yaz($('msjYanitB'), m.txt ? 'Yanıt yaz' : 'Mesajı aç');
@@ -386,7 +394,8 @@ $('msjTamam').addEventListener('click', async () => {
   if (/^L/.test(m.id)) mesajCevap('Anlaşıldı', m);
   const yt = MSJ_ID.test(m.id) ? { id: m.id, ad: (m.kim && m.kim.ad) || '' } : null;
   if (yt && !th) yt.oz = onizleMetni(m).slice(0, 90);
-  if (await msjKuyruga({ tur: 'metin', txt: 'Anlaşıldı', kime: th, yt })) toast('Yanıt gönderildi: Anlaşıldı');
+  const id = await msjKuyruga({ tur: 'metin', txt: 'Anlaşıldı', kime: th, yt });
+  if (id) toast((await kuyrukGitti(id, 8000)) ? 'Yanıt gönderildi: Anlaşıldı' : 'Bağlantı gelince gönderilecek: Anlaşıldı');
 });
 $('msjYanitB').addEventListener('click', () => {
   const m = MS.kutuM;

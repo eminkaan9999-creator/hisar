@@ -68,6 +68,12 @@ function hsBasaAl(id) {
 function hesapYenidenGiris(ileti) {
   const h = store.get('it_hesap');
   if (!h || !h.c) return hesapAc();
+  if (ileti && store.get('it_oturum')) {
+    // oturum geçerli, yalnız bu işe yetkisi yok (540 hesapIstek 403): şifre sorulmaz, nedeni söylenir
+    toast(ileti);
+    hesapDurumKontrol(true);
+    return;
+  }
   CS.oturumSoruldu = 1;
   hsModAyarla('giris');
   $('hsAd').value = hesapGirisAdi(h);
@@ -455,6 +461,12 @@ async function hesapGonder(islem, ad, girisAd, profil, yenidenAd, km) {
       return hsGirisHatasi('Hesabın şifreli anahtarı açılamadı; yeniden deneyin.');
     }
   }
+  // oturumu düşmüş telefonda başka biri giriyor: öncekinin okundu bilgisi, taslağı, paylaşımı yeni hesaba geçmez (v259)
+  const h0 = store.get('it_hesap');
+  if (h0 && h0.c && h0.c !== j.c) {
+    await paylasimBitir(true);
+    hesapYerelSil();
+  }
   if (yeniAn) store.set('it_ecdh', yeniAn);
   AK.k = null;
   for (const x in OZ) delete OZ[x];
@@ -498,9 +510,12 @@ function hesapAcildi() {
   try {
     MS.L = [];
     msjSerit();
-    izleyenBildir();
+    // mesajlar, hesabın sunucudaki okundu bilgisi alındıktan sonra okunur: okunmuş emir yeniden "yeni" görünmesin (190 msjOkuIc)
+    MS.girisP = Promise.race([izleyenBildir(), new Promise(r => setTimeout(r, 6000))]).catch(() => {});
     msjOku();
     if (pencereAcikMi('ovMsj')) kisiYenile();
+    kbMenuYaz(); // konum bildiriminin kişisi hesabındır (486)
+    aboneBagla(); // bildirimler hemen yeni hesaba
   } catch (_) {}
   try {
     if (store.get('it_izle') && !CS.izle && watchId == null) izlemeBaslat(true);
@@ -559,16 +574,58 @@ async function hsKurYokla(elle) {
   hsKurPlanla();
 }
 
-// Hesaptan çıkar: onay alır, yereldeki hesap kayıtlarını siler ve hesap penceresini açar
+/* Bu telefondaki konum paylaşımını bitirir: intikal, konvoydaki araç, canlı konum (v259). Paylaşım hesabındır: hesap silinince intikal adsız
+   yayına devam ediyor, zorunlu giriş penceresi "Durdur"u örttüğü için durdurulamıyordu. Son satırlar ("ayrıldı", son yayın, "bitti" iletisi)
+   hesabın adı ve koduyla yazılmaya başlar. bekle: onlar ve yazılmış mesajlar gidene dek beklenir (en çok 5 sn; çekim yoksa beklenmez) */
+async function paylasimBitir(bekle) {
+  let is = null;
+  try {
+    if (AR.w != null) {
+      konumBirak(AR.w);
+      AR.w = null;
+      store.set('it_aracAktif', 0);
+      is = aracGonder(true);
+    }
+    if (CK.w != null) canliDurdur();
+    if (watchId != null) startStop();
+    kbBak();
+  } catch (_) {}
+  const kalan = () => (MS.bekleyen || []).some(m => !m.hata);
+  if (!bekle || navigator.onLine === false || !(is || KNB.p || kalan())) return;
+  toast('Çıkış yapılıyor…');
+  const son = Date.now() + 5000;
+  await Promise.race([
+    (async () => {
+      await Promise.all([is, KNB.p]);
+      while (kalan() && Date.now() < son) {
+        await kuyrukIsle();
+        if (kalan()) await new Promise(r => setTimeout(r, 500));
+      }
+    })().catch(() => {}),
+    new Promise(r => setTimeout(r, 5000))
+  ]);
+  KNB.p = null;
+}
+// Hesaptan çıkar: onay alır, süren paylaşımı bitirir, yereldeki hesap kayıtlarını siler ve hesap penceresini açar
 async function hesapCikis() {
   const h = store.get('it_hesap');
   if (!h || !h.c) return hesapAc();
+  const suren =
+    watchId != null
+      ? 'Süren intikalin takibi durur. '
+      : AR.w != null
+        ? 'Konvoya konum gönderimi durur. '
+        : CK.w != null
+          ? 'Canlı konum paylaşımı durur. '
+          : '';
   const evet = await onay(
     'Hesaptan çıkılsın mı?',
-    adDuzelt(h.ad) + ' hesabından çıkılacak. Yeniden girmek için ad soyadınız ve şifreniz gerekir.',
-    { evet: 'Çıkış yap' }
+    suren + adDuzelt(h.ad) + ' hesabından çıkılacak. Yeniden girmek için ad soyadınız ve şifreniz gerekir.',
+    { evet: 'Çıkış yap', tehlike: !!suren }
   );
   if (!evet || !hesapAyni(h.c)) return;
+  await paylasimBitir(true);
+  if (!hesapAyni(h.c)) return;
   hesapYerelSil();
   pencereKapat('ovIzl');
   pencereKapat('ovProfil');
@@ -578,17 +635,10 @@ async function hesapCikis() {
 }
 // Yereldeki hesap, oturum ve anahtar kayıtlarını ve bellekteki sohbet anahtarlarını siler
 function hesapYerelSil() {
-  // konum paylaşımı bu hesabındır: son satır ("ayrıldı") hesabın kodu silinmeden yazılmaya başlar, sonra izleme bırakılır
-  try {
-    if (AR.w != null) {
-      konumBirak(AR.w);
-      AR.w = null;
-      store.set('it_aracAktif', 0);
-      aracGonder(true);
-    }
-    if (CK.w != null) canliDurdur();
-  } catch (_) {}
-  ['it_og', 'it_taslak', 'it_msjGiz', 'it_gorev'].forEach(k => store.del(k));
+  paylasimBitir(); // durdurma eşzamanlıdır: hesabın adı ve kodu silinmeden biter
+  formBirak(true); // yarım form taslakları bu hesabındır (650)
+  Object.assign(KNB, { soruldu: false, tur: null, bekleyen: '', kon: 0, sonLL: null, sonT: 0, p: null });
+  ['it_og', 'it_taslak', 'it_msjGiz', 'it_gorev', 'it_kbPay'].forEach(k => store.del(k));
   IZ.kurT = IZ.magT = 0;
   IZ.pen = null;
   store.set('it_hesap', null);
@@ -603,10 +653,20 @@ function hesapYerelSil() {
   try {
     MS.L = [];
     store.set('it_msjGor', null);
+    /* telefondaki mesaj geçmişi de bu hesabındır: kalırsa sonra giren kişi kendisine yazılmış eski özel mesajları hiç göremiyordu
+       (sunucudan yalnız o geçmişin bittiği yere dek okunuyor) */
+    MS.eskiBitti = false;
+    MS.adBakildi = 0;
+    MS.sunucuL = [];
+    store.del('it_msjSayfa');
+    MS.temizP = pushKimlik()
+      .then(k => k && depoTemizle(k.kanal + MSJ_EK))
+      .catch(() => {});
     msjSerit();
   } catch (_) {}
   yetkiUygula();
   hesapMenuGuncelle();
+  kbMenuYaz();
 }
 // Menüdeki hesap öğelerinin durumunu yazar: eksik profil uyarısı ve karar bekleyen başvuru sayısı
 function hesapMenuGuncelle() {
@@ -635,25 +695,34 @@ async function izleyenBildir() {
     try {
       pub = (await anahtarCifti()).pub;
     } catch (_) {}
-    let og = typeof ogBenim === 'function' ? ogBenim() : undefined;
-    if (og && Object.keys(og).length) {
-      const eski = await satirOku('w' + k.c);
-      if (eski && eski.og) og = hsOgBirlestir(og, eski.og);
-    }
-    if (!hesapAyni(h.c)) return; // bu arada çıkış yapıldı
-    const pf = (store.get('it_hesap') || {}).profil || {};
-    await satirYaz('w' + k.c, {
+    /* sunucudaki okundu bilgisi her yazmadan önce okunur ve birleştirilir: yeniden girişte ya da hesap ikinci telefonda açılınca boş harita onun
+       üstüne yazılıyor, komutan "Okundu"yu yeniden "Ulaştı" görüyordu (v259). Okunamadıysa yazılmaz, bir dakika sonra yeniden denenir */
+    const eski = await satirOkuT('w' + k.c);
+    if (!eski || !hesapAyni(h.c)) return; // okunamadı ya da bu arada çıkış yapıldı
+    if (eski.o && eski.o.t && eski.o.t === izleyenBildir.t && Math.abs(Date.now() - eski.o.t) < 5 * 60000) saatFarkYaz(eski.t, eski.o.t);
+    const og0 = ogBenim(),
+      og = hsOgBirlestir(og0, eski.o && eski.o.og);
+    if (JSON.stringify(og) !== JSON.stringify(hsOgBirlestir(og0))) store.set('it_og', og);
+    const pf = (store.get('it_hesap') || {}).profil || {},
+      t = Date.now();
+    const oldu = await satirYaz('w' + k.c, {
       ad: k.ad || '',
       c: k.c,
       cz: k.cz,
       rol: CS.izle ? 'k' : 'v',
       pub,
-      t: Date.now(),
+      t,
       bl: pf.bl || undefined,
       tk: pf.tk || undefined,
       gr: pf.gorev || undefined,
       og
     });
+    if (oldu) izleyenBildir.t = t;
+    if (oldu && !(Date.now() - CS.saatFarkT < 5 * 60000)) {
+      // oturumun (ya da uzun aranın) ilk yazması: telefonun saati hemen ölçülür
+      const y = await satirOkuT('w' + k.c);
+      if (y && y.o && y.o.t === t) saatFarkYaz(y.t, t);
+    }
   } finally {
     izleyenBildir.surer = 0;
     if (izleyenBildir.tekrar) izleyenBildir(); // bekleyen çağrı en güncel veriyle yazılır

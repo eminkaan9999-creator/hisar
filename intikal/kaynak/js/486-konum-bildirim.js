@@ -10,8 +10,11 @@
    düğmesini kurar (615), önizleme ve sesli okuma MGRS'yi ve koordinatı atar (konumMesajKisa).
    Gönderim mesaj kuyruğundandır (190 msjKuyruga): bağlantı yoksa bekler, gelince sırayla gider. Yeni ilçe: en yakın ilçe merkezi
    değişince, yenisi öncekinden en az 2 km daha yakınsa (sınırda gidip gelirken bildirim yağmasın) ve son bildirimden 3 dk geçtiyse.
-   Durum her 10 sn'de ve uygulamaya dönünce okunur (kbBak); sayfa yenilenince süren paylaşım için "başladı" yeniden gitmez (it_kbPay). */
-const KNB = { tur: null, bekleyen: '', soruldu: false, sonLL: null, sonT: 0, yazT: 0, m: null, mZ: 0 };
+   Durum her 10 sn'de, uygulamaya dönünce ve paylaşım durdurulduğu an okunur (kbBak); sayfa yenilenince süren paylaşım için "başladı"
+   yeniden gitmez (it_kbPay). v259: "Durdur"a basıp telefonu hemen kilitleyenin, varınca telefonu cebine koyanın "bitti"si gitmiyordu;
+   süren paylaşımın son yeri ve saati it_kbPay'de durur, paylaşım uygulama kapalıyken bittiyse "bitti" ilk açılışta o yer ve saatle gider.
+   Konaklama (252): başlayınca ve sabah yola çıkınca birer ileti; gece boyunca paylaşım bitmiş sayılmaz. */
+const KNB = { tur: null, bekleyen: '', soruldu: false, sonLL: null, sonT: 0, yazT: 0, kon: 0, p: null, m: null, mZ: 0 };
 const KNB_ESIK = 2000,
   KNB_ARALIK = 3 * 60000;
 
@@ -43,20 +46,32 @@ function konumYerYazi(y) {
   if (!y) return 'yer adı bulunamadı';
   return y.d < 3000 ? y.ad : y.ad + ' yakını (' + Math.max(1, Math.round(y.d / 1000)) + ' km)';
 }
-// İleti metni (tur: 'basladi' | 'konum' | 'bitti')
-function konumMetni(tur, ll, y) {
-  const bas = tur === 'basladi' ? 'Konum paylaşımı başladı' : tur === 'bitti' ? 'Konum paylaşımı bitti' : 'Konumum';
+// İletinin başlığı. konak: konaklama başladı · devam: konaklamadan yola çıkıldı
+const KB_BAS = {
+  basladi: 'Konum paylaşımı başladı',
+  konum: 'Konumum',
+  bitti: 'Konum paylaşımı bitti',
+  konak: 'Konaklama',
+  devam: 'Yola çıkıldı'
+};
+// "saat 22.50"; başka günse "21 Aralık saat 22.50"
+function konumSaati(t) {
+  return (gunFarki(t) ? new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ' ' : '') + 'saat ' + hm(t);
+}
+// İleti metni. tur: KB_BAS'taki ad · t: yerin saati (yoksa şimdi) · ek: yerden sonra gelen söz
+function konumMetni(tur, ll, y, t, ek) {
   let mg = '';
   try {
     mg = mgrsDen(+ll[0], +ll[1], 5);
   } catch (_) {}
   return (
     '📍 ' +
-    bas +
+    (KB_BAS[tur] || KB_BAS.konum) +
     ': ' +
     konumYerYazi(y === undefined ? ilceYakin(ll) : y) +
-    ' · saat ' +
-    hm(Date.now()) +
+    (ek ? ' · ' + ek : '') +
+    ' · ' +
+    konumSaati(t || Date.now()) +
     (mg ? ' · MGRS ' + mg : '') +
     ' · konum ' +
     (+ll[0]).toFixed(5) +
@@ -173,27 +188,26 @@ function kbTur() {
   } catch (_) {}
   return null;
 }
-// Süren paylaşımın son konumu (2 dakikadan eskiyse null)
+// Süren paylaşımın son konumu ve saati: {ll, t} (2 dakikadan eskiyse null)
+function kbKonumT() {
+  const al = (var_, ll, t) => (var_ != null && ll && t && Date.now() - t < 120000 ? { ll: [+ll[0], +ll[1]], t } : null);
+  try {
+    return al(watchId, lastFix, lastFixT) || al(AR.w, AR.ll, AR.ft) || al(CK.w, CK.ll, CK.t);
+  } catch (_) {
+    return null;
+  }
+}
 function kbKonum() {
-  const taze = t => !!t && Date.now() - t < 120000;
-  try {
-    if (watchId != null && lastFix && taze(lastFixT)) return [+lastFix[0], +lastFix[1]];
-  } catch (_) {}
-  try {
-    if (AR.w != null && AR.ll && taze(AR.ft)) return [+AR.ll[0], +AR.ll[1]];
-  } catch (_) {}
-  try {
-    if (CK.w != null && CK.ll && taze(CK.t)) return [+CK.ll[0], +CK.ll[1]];
-  } catch (_) {}
-  return null;
+  const s = kbKonumT();
+  return s && s.ll;
 }
 // Bu hesabın son bildirilen yeri: {ad, la, lo, il, t} ya da null
 function kbSon() {
   const s = store.get('it_kbSon');
   return s && typeof s === 'object' && s.hc === (kimBilgi() || {}).c && isFinite(s.la) && isFinite(s.lo) ? s : null;
 }
-// Yer iletisini kuyruğa koyar (bağlantı yoksa bekler); konuldıysa true
-async function kbGonder(tur, ll, y) {
+// Yer iletisini kuyruğa koyar (bağlantı yoksa bekler); konulduysa true. t, ek: konumMetni
+async function kbGonder(tur, ll, y, t, ek) {
   const k = kbKime();
   if (!k || !k.c || !ll || !hesapVar()) return false;
   if (y === undefined) y = ilceYakin(ll);
@@ -203,23 +217,68 @@ async function kbGonder(tur, ll, y) {
   kbKisiTut(k.c);
   let ok = false;
   try {
-    ok = await msjKuyruga({ tur: 'metin', txt: konumMetni(tur, ll, y), kime: k.c });
+    ok = await msjKuyruga({ tur: 'metin', txt: konumMetni(tur, ll, y, t, ek), kime: k.c });
   } catch (_) {}
-  if (ok) toast('📍 Konumunuz bildirildi: ' + k.ad);
+  if (ok) kuyrukGitti(ok, 8000).then(g => toast((g ? '📍 Konumunuz bildirildi: ' : '📍 Bağlantı gelince bildirilecek: ') + k.ad));
   else {
     KNB.hataT = Date.now();
     if (tur === 'basladi' && KNB.tur) KNB.bekleyen = tur;
     if (y && eski) store.set('it_kbSon', eski);
     else if (y) store.del('it_kbSon');
   }
-  return ok;
+  return !!ok;
 }
-// Paylaşım başladı (bu oturumda): yenilenen sayfada süren paylaşım sayılmaz; kişi seçilmediyse bir kez sorulur
-function kbBasladi() {
+// Paylaşımın kaydı (it_kbPay): {tur, t: son görülen an, hc, ll, ft: son yer ve saati, kon: haberi verilen konaklama}; başka hesabınsa null
+function kbPay() {
   const p = store.get('it_kbPay');
-  if (KNB.tur || (p && Date.now() - (+p.t || 0) < 12 * 3600e3)) return;
+  return p && typeof p === 'object' && (!p.hc || p.hc === (kimBilgi() || {}).c) ? p : null;
+}
+function kbPayYaz(tur) {
+  KNB.yazT = Date.now();
+  store.set('it_kbPay', { tur, t: Date.now(), hc: kimBilgi().c, ll: KNB.sonLL, ft: KNB.sonT, kon: KNB.kon });
+}
+// "Bitti" iletisi: paylaşımın son yeri ve onun saati (bir günden eskiyse gitmez). Söz KNB.p'dedir: çıkışta beklenir (180 paylasimBitir)
+function kbBitir(ll, t) {
+  store.del('it_kbPay');
+  Object.assign(KNB, { tur: null, bekleyen: '', yazT: 0, kon: 0 });
+  const k = kbKime();
+  if (k && k.c && Array.isArray(ll) && Date.now() - (+t || 0) < 24 * 3600e3) KNB.p = kbGonder('bitti', ll, undefined, +t);
+}
+/* Paylaşım başladı (bu oturumda). Yenilenen sayfada süren paylaşım yeni sayılmaz: intikalde başlangıç damgası kayıttan eskidir (390: "Yola
+   çık" damgayı yeniler, açılışta sürdürme eskisini korur), öbürlerinde kayıt 12 saatten yenidir. Kişi seçilmediyse bir kez sorulur */
+function kbBasladi(tur) {
+  const p = kbPay();
+  if (p && (tur === 'intikal' ? (+CS.basT || 0) <= (+p.t || 0) : Date.now() - (+p.t || 0) < 12 * 3600e3)) {
+    KNB.kon = +p.kon || 0;
+    if (!KNB.sonLL && Array.isArray(p.ll)) {
+      KNB.sonLL = p.ll;
+      KNB.sonT = +p.ft || 0;
+    }
+    return;
+  }
+  if (p) kbBitir(p.ll, p.ft);
   KNB.bekleyen = 'basladi';
   if (!kbKime()) kbSor();
+}
+/* İntikalin konaklaması: başlayınca kalkış saatiyle, bitince hareket saatiyle birer ileti. Geç yazılan konaklama (gece kendiliğinden:
+   kalkışı yoktur) gece yarısı haber vermez, yalnız sabahki hareket bildirilir. İleti gittiyse true */
+function kbKonakBak() {
+  const m = konaklama();
+  if (m) {
+    if (KNB.kon === m.ts) return false;
+    KNB.kon = m.ts;
+    kbPayYaz('intikal');
+    if (!m.kalk || !m.ll) return false;
+    kbGonder('konak', m.ll, undefined, m.ts, 'kalkış ' + (gunFarki(m.kalk, m.ts) ? konumSaati(m.kalk).replace('saat ', '') : hm(m.kalk)));
+    return true;
+  }
+  if (!(KNB.kon > 0)) return false;
+  const e = EV.find(x => x.t === 'mx' && x.ts === KNB.kon && x.bit);
+  KNB.kon = 0;
+  kbPayYaz('intikal');
+  if (!e || !e.ll) return false;
+  kbGonder('devam', e.ll, undefined, e.bit);
+  return true;
 }
 // Yeni ilçeye girildiyse bildirir
 function kbIlceBak(ll) {
@@ -234,22 +293,20 @@ function kbIlceBak(ll) {
   if (ilceSkor(ll, s) - ilceSkor(ll, y) < KNB_ESIK) return;
   kbGonder('konum', ll, y);
 }
-// Durum okuma: paylaşım başladı / sürüyor / bitti; yeni ilçe
-function kbBak() {
+// Durum okuma: paylaşım başladı / sürüyor / bitti; konaklama; yeni ilçe. gizli: uygulama arkaya alınıyor, kayıt hemen yazılır
+function kbBak(gizli) {
   try {
     const tur = kbTur(),
-      ll = kbKonum();
-    if (ll) {
-      KNB.sonLL = ll;
-      KNB.sonT = Date.now();
-    }
+      s = kbKonumT(),
+      ll = s && s.ll;
     if (tur) {
-      if (!KNB.tur) kbBasladi();
-      KNB.tur = tur;
-      if (Date.now() - KNB.yazT > 60000) {
-        KNB.yazT = Date.now();
-        store.set('it_kbPay', { tur, t: Date.now() });
+      if (!KNB.tur) kbBasladi(tur);
+      if (s) {
+        KNB.sonLL = ll;
+        KNB.sonT = s.t;
       }
+      KNB.tur = tur;
+      if (gizli === true || Date.now() - KNB.yazT > 60000) kbPayYaz(tur);
       const k = kbKime();
       if (!k || !k.c || !ll || Date.now() - (KNB.hataT || 0) < KNB_ARALIK) return;
       if (KNB.bekleyen) {
@@ -258,45 +315,40 @@ function kbBak() {
         kbGonder(b, ll);
         return;
       }
+      if (tur === 'intikal' && kbKonakBak()) return;
       kbIlceBak(ll);
     } else if (KNB.tur) {
-      // paylaşım bitti: son konumla "bitti" iletisi (son konum 10 dakikadan eskiyse gönderilmez)
-      KNB.tur = null;
-      KNB.bekleyen = '';
-      KNB.yazT = 0;
-      store.del('it_kbPay');
-      const k = kbKime();
-      if (k && k.c && KNB.sonLL && Date.now() - KNB.sonT < 10 * 60000) kbGonder('bitti', KNB.sonLL);
-    } else if (store.get('it_kbPay') && performance.now() > 120000) store.del('it_kbPay'); // açılışta sürdürülmeyen eski paylaşım
+      const b = KNB.bekleyen;
+      if (b === 'basladi') {
+        // "başladı" daha gitmeden bitti (konum hiç gelmedi): "bitti" de gitmez
+        Object.assign(KNB, { tur: null, bekleyen: '', yazT: 0, kon: 0 });
+        store.del('it_kbPay');
+      } else kbBitir(KNB.sonLL, KNB.sonT);
+    } else if (performance.now() > 30000 && hesapVar() && store.get('it_kbPay')) {
+      // uygulama kapalıyken bitmiş paylaşım (açılışta sürdürülmedi)
+      const p = kbPay();
+      if (p) kbBitir(p.ll, p.ft);
+      else store.del('it_kbPay');
+    }
   } catch (_) {}
 }
 setInterval(kbBak, 10000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') setTimeout(kbBak, 1500);
+  else kbBak(true);
 });
+window.addEventListener('pagehide', () => kbBak(true));
 
 // ---- "📍 Konumumu gönder" (Mesajlar'daki hızlı yanıt): açık konuşmaya, onaylı ----
-// Bu telefonun şimdiki konumu: süren paylaşımdan ya da haritanın GPS kipinden; yoksa bir kez sorulur (15 sn)
-function konumumuAl() {
+/* Bu telefonun şimdiki konumu: süren paylaşımdan ya da haritanın GPS kipinden; yoksa bir kez sorulur (en çok 15 sn). Eski konum alınmaz
+   (v259; iPhone ilk yanıtta saatler önceki yeri verebiliyor: 140 km ötedeki yer "şimdi" diye gidiyordu) */
+async function konumumuAl() {
   const p = kbKonum();
-  if (p) return Promise.resolve(p);
-  try {
-    if (GM.ll && Date.now() - GM.t < 120000) return Promise.resolve([+GM.ll[0], +GM.ll[1]]);
-  } catch (_) {}
-  return new Promise(res => {
-    try {
-      navigator.geolocation.getCurrentPosition(
-        q => res([q.coords.latitude, q.coords.longitude]),
-        e => {
-          if (e && e.code === 1) konumIzinYok(); // izin yok: nasıl açılacağı yazılır (302)
-          res(null);
-        },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
-      );
-    } catch (_) {
-      res(null);
-    }
-  });
+  if (p) return p;
+  if (GM.ll && Date.now() - GM.t < 120000) return [+GM.ll[0], +GM.ll[1]];
+  const s = await benimKonum(15000, 60);
+  if (!s && konumKapaliMi()) konumIzinYok(); // izin yok: nasıl açılacağı yazılır (302)
+  return s && s.ll;
 }
 async function konumumuGonder() {
   const th = MS.th;
@@ -313,8 +365,8 @@ async function konumumuGonder() {
     if (!konumKapaliMi()) toast('Konum alınamadı: açık alana çıkıp yeniden deneyin');
     return;
   }
-  if (MS.th !== th) return;
-  thGonder(konumMetni('konum', ll));
+  // konum beklenirken konuşmadan çıkılmış olabilir: ileti yine sorulan kişiye gider
+  thGonder(konumMetni('konum', ll), th);
 }
 
 // ---- alan: konum iletisini haritada göster ----

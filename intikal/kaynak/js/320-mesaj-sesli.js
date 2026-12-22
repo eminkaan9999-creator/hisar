@@ -235,6 +235,7 @@ async function sesKayitBasla() {
       return;
     }
   }
+  const th = MS.th;
   let akis;
   try {
     akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -242,10 +243,12 @@ async function sesKayitBasla() {
     toast('Mikrofon izni verilmedi. Telefonun ayarlarından bu uygulamaya mikrofon izni verin.');
     return;
   }
-  if (KY.r) {
+  // mikrofon açılırken konuşmadan çıkıldıysa kayıt başlamaz: özel sesli mesaj görünmeden sürüp 90 sn sonra bütün konvoya gidiyordu (v259)
+  if (KY.r || MS.th !== th || !pencereAcikMi('ovMsj')) {
     akis.getTracks().forEach(t => t.stop());
     return;
   }
+  KY.th = th || '';
   const B = ekButce(!!MS.th),
     hiz = B.genis ? 32000 : 16000;
   KY.mime =
@@ -346,7 +349,7 @@ function sesKayitBitir(gonder) {
   cancelAnimationFrame(KY.kare);
   clearTimeout(KY.bitirZ);
   const sn = Math.min(90, Math.round((Date.now() - KY.t0) / 1000)),
-    th = MS.th || '';
+    th = KY.th; // kaydın başladığı konuşma
   r.onstop = async () => {
     const parca = KY.parca,
       mime = (r.mimeType || KY.mime || 'audio/mp4').split(';')[0];

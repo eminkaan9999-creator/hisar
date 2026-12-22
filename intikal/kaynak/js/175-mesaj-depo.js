@@ -80,11 +80,18 @@ async function depoSatirYaz(kanal, L_) {
   });
   const n = await depoIs('satir', 'readonly', s => s.count(depoAralik(kanal)));
   if (n > DEPO_SINIR + 100) {
-    const H = (await depoSatirlar(kanal)).sort((a, b) => a.t - b.t);
+    const H = (await depoSatirlar(kanal)).sort((a, b) => a.t - b.t),
+      ilk = H[H.length - DEPO_SINIR];
     await depoSatirSil(
       kanal,
       H.slice(0, H.length - DEPO_SINIR).map(x => x.ek)
     );
+    // atılanlar istenirse sunucudan yeniden gelsin: "daha eski mesajlar" kalanların en eskisinden başlar (190 msjGordu)
+    const G = store.get('it_msjSayfa');
+    if (G && ilk && String(G.k).startsWith(kanal + '|')) {
+      delete G.son;
+      store.set('it_msjSayfa', Object.assign(G, { a: ilk.ham || new Date(ilk.t).toISOString() }));
+    }
   }
 }
 // Verilen eklere ait satırları siler

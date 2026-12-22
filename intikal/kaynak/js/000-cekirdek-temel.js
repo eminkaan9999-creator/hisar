@@ -352,7 +352,7 @@ const agAra = (sik, seyrek) => () => (Date.now() - AG.dokT > 120000 && !surenIs(
    Eski konum: iPhone, izleme açılınca önce son bildiği (dakikalar, saatler önceki) konumu verir. Dururken o konum sayılmaz, tazesi beklenir:
    yoksa kalkan araç haritada durduğu yerde kalır. Yaş, telefon saatinin sapmasına göre ölçülür (KNM.fark: görülen en küçük yaş).
    KNM.kurT: izlemenin son kurulduğu an (130 bekçisi, konumu daha gelmemiş izlemeyi erken yeniden kurmaz: GPS baştan başlar). */
-const KNM = { L: new Map(), no: 0, w: null, capa: null, dinlen: false, zt: 0, bos: 0, fark: Infinity, kurT: 0 },
+const KNM = { L: new Map(), no: 0, w: null, capa: null, dinlen: false, zt: 0, bos: 0, fark: Infinity, kurT: 0, sap: 0, onceki: null },
   KN_DUR = 120000,
   KN_ARA = 15000,
   KN_SEC = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
@@ -382,8 +382,28 @@ function knEski(p) {
   KNM.fark = Math.min(KNM.fark, yas);
   return yas - KNM.fark > 8000;
 }
+/* 30 sn'den eski konum hiçbir işe verilmez (v259): iPhone, izleme açılınca önce saatler önceki yeri verebiliyor; "Konumumu gönder", canlı
+   konum ve araca katılma onu "şimdi" diye gönderiyordu. Telefonun saati sapmışsa her konum eski görünür: art arda iki ayrı konumun yaşı
+   aynıysa (3 sn) sapma sayılır (KNM.sap), sonrakiler olduğu gibi alınır */
+function knBayat(p) {
+  const yas = Date.now() - (p.timestamp || Date.now()),
+    o = KNM.onceki;
+  if (yas < 30000) {
+    KNM.sap = 0;
+    KNM.onceki = null;
+    return false;
+  }
+  if (KNM.sap && Math.abs(yas - KNM.sap) < 10000) return false;
+  KNM.onceki = { yas, t: p.timestamp };
+  if (o && p.timestamp !== o.t && Math.abs(yas - o.yas) < 3000) {
+    KNM.sap = yas;
+    return false;
+  }
+  return true;
+}
 // Gelen konum: yerinde duruyor mu bakılır, sonra bütün işlere dağıtılır
 function knGeldi(p) {
+  if (knBayat(p)) return;
   try {
     const ll = [p.coords.latitude, p.coords.longitude],
       acc = p.coords.accuracy || 50,

@@ -143,9 +143,20 @@ async function izciBagla() {
     IZ.bg = 0;
   }
 }
+/* Kurulumun (ortak) kimliğiyle gelen iz bu telefonun mu? Dünkü yürütücünün telefonunda kurulmuş olabilir: o varış yerindeyken bugünkü intikalin
+   bütün noktaları "geçildi" oluyor, varış yazılıyordu (v259). Kişisel kimliğe bir kez konum geldiyse hiç kullanılmaz; gelmediyse iz, bu
+   telefonun son konumlarından biriyle örtüşmelidir (3 dk, 1 km) */
+function izciBenim(o, ek) {
+  if (!o || (izAnahtarMi(ek) && izciGeldiMi(ek))) return false;
+  izYukle();
+  const P = (Array.isArray(o.iz) ? o.iz : []).concat(o.lat != null ? [[o.lat, o.lon, new Date(o.t).getTime()]] : []),
+    B = TR.l.slice(-40);
+  if (lastFix && lastFixT) B.push([lastFix[0], lastFix[1], lastFixT]);
+  return P.some(p => B.some(b => Math.abs(b[2] - p[2]) < 3 * 60000 && hav(b, p) < 1000));
+}
 /* Arka plan konumunu okur: iz birleştirilir; takip telefonunun kendi konumu bayatsa konum takibe verilir, izleyen telefonda
-   canlı yayın gelmiyorsa konvoyun yeri buradan güncellenir. Kurulumun kimliği her zaman okunur; takip telefonunda hesabın kendi
-   kimliği, izleyen telefonda yayındaki kişisel anahtar (ia) da okunur ve ikisinden yeni olan konum kullanılır. */
+   canlı yayın gelmiyorsa konvoyun yeri buradan güncellenir. Takip telefonunda hesabın kendi kimliği, izleyen telefonda yayındaki kişisel
+   anahtar (ia) okunur; kurulumun kimliği yalnız o yokken (izciBenim) kullanılır, sunucunun ölçtüğü hava yine ondan gelir. */
 async function izciOku() {
   let ok = 1; // iz okundu (ya da okunacak iz yok); 0: çekim yok
   try {
@@ -158,12 +169,14 @@ async function izciOku() {
       J = await Promise.all(A.map(a => izciGetir(a, son)));
     ok = J.every(Boolean);
     if (J[0] && J[0].lat != null) izciBagla();
+    const ortak = watchId != null ? izciBenim(J[0], ek) : !izAnahtarMi(ek);
     let j = null,
       ja = '',
       tj = 0;
     J.forEach((x, i) => {
       if (!x) return;
       if (x.hava) havaSunucu(x.hava);
+      if (!i && !ortak) return;
       const tx = x.lat != null ? new Date(x.t).getTime() : 0;
       if (tx > tj) {
         tj = tx;
@@ -218,18 +231,19 @@ async function izciOku() {
   }
 }
 /* Okuma aralığı (R3-09): takip telefonunda kendi konumu tazeyken 5 dk, bayatsa 15 sn; izleyen telefonda canlı yayın geliyorsa
-   5 dk, gelmiyorsa arka plan konumu son 10 dakikada geldiyse 15 sn, gelmediyse 60 sn */
+   5 dk, gelmiyorsa arka plan konumu son 10 dakikada geldiyse 15 sn, gelmediyse 60 sn. Konvoy konaklarken (252) 5 dk */
 function izciAralik() {
   const an = Date.now();
+  if (konakUykusu()) return 5 * 60000;
   if (watchId != null) return !lastFixT || an - lastFixT > 30000 ? 15000 : 5 * 60000;
   if (CS.yayinAlT && an - CS.yayinAlT < 90000) return 5 * 60000;
   return IZ.t && an - IZ.t < 10 * 60000 ? 15000 : 60000;
 }
-/* Takip sürerken arka plan izi nereden okunur: intikal başlangıcının yarım saat öncesinden (en çok 24 saat), izin eksiksiz olduğu bölüm
-   atlanarak (uygulama yolda her açıldığında bütün iz yeniden inmesin) */
+/* Takip sürerken arka plan izi nereden okunur: intikal başlangıcının yarım saat öncesinden (en çok 72 saat: konaklamalı intikal), izin
+   eksiksiz olduğu bölüm atlanarak (uygulama yolda her açıldığında bütün iz yeniden inmesin) */
 function izciBas() {
   const an = Date.now(),
-    t0 = Math.max(an - 24 * 3600e3, (+CS.basT || +store.get('it_basT') || an) - 30 * 60000);
+    t0 = Math.max(an - 72 * 3600e3, (+CS.basT || +store.get('it_basT') || an) - 30 * 60000);
   izYukle();
   const L_ = TR.l.filter(p => p[2] >= t0);
   if (!L_.length || L_[0][2] - t0 > 40 * 60000) return t0;
@@ -537,10 +551,21 @@ function izArkaKat(o) {
   const K = izArkaKonum(o);
   return K ? Object.assign({}, o, { ll: [K.lat, K.lon], t: K.t, sp: K.sp || 0, acc: K.acc, hd: null, dur0: 0, _ia: 1 }) : o;
 }
-// Araç listesi: satırlar arka plan konumlarıyla birleşir; 6 saat sınırı ikisinin yenisinden ölçülür
+/* Listede kalan en eski konumun anı: 6 saat öncesi. Konvoy konaklarken (252) telefonlar uyur; araçlar planlanan kalkıştan 3 saat sonrasına dek
+   listede durur ki sabah eksik araç fark edilsin */
+function izArkaSinir() {
+  const s = Date.now() - 6 * 3600e3,
+    k = konakSon(3 * 3600e3);
+  return k ? Math.min(s, k.ts - 3600e3) : s;
+}
+/* Araç listesi: satırlar arka plan konumlarıyla birleşir; süre sınırı ikisinin yenisinden ölçülür. Bu intikal kurulmadan (iid; planı yoksa
+   hareketinden 2 saat) önce yazılmış satır önceki intikalindir: sabah gelen araçlar öğleden sonraki konvoyda "konum yok" diye
+   görünüyordu (v259) */
 function izArkaListe(H) {
-  const an = Date.now();
-  return (H || []).map(izArkaKat).filter(o => an - o.t < 6 * 3600e3);
+  const s = izArkaSinir(),
+    c = EV.find(e => e.k === 0 && e.t === 'gec'),
+    ilk = gzIid() ? gzIid() - 60000 : c ? c.ts - 2 * 3600e3 : 0;
+  return (H || []).map(izArkaKat).filter(o => o.t > s && (o.t > ilk || o.tur === 'kisi' || o.tur === 'bagimsiz'));
 }
 // Okuma aralığı: konum satırdan yeni ve tazeyse 30 sn; eski ya da satırdan geride 2 dk; hiç konum yoksa 3 dk; hata 1 dk
 function izArkaAralik(K, o) {
@@ -557,10 +582,10 @@ function izArkaOku(H) {
     .filter(o => {
       if (!izAnahtarMi(o.ia) || an - (+o.t || 0) <= IZ_BAYAT) return false;
       const K = IA.K[o.ia];
-      // ilk okuma bir günlük satıra dek; sonra satırın ya da arka planın son 6 saatte konumu olmalı
+      // ilk okuma bir günlük satıra dek; sonra satırın ya da arka planın konumu listede kalacak kadar yeni olmalı
       if (!K) return an - (+o.t || 0) < 24 * 3600e3;
       if (K.yuk || an - K.okT < izArkaAralik(K, o)) return false;
-      return an - Math.max(+o.t || 0, K.t || 0) < 6 * 3600e3;
+      return Math.max(+o.t || 0, K.t || 0) > izArkaSinir();
     })
     .sort((a, b) => ((IA.K[a.ia] || {}).okT || 0) - ((IA.K[b.ia] || {}).okT || 0));
   aday.slice(0, Math.max(0, 3 - IA.yuk)).forEach(o => izArkaGetir(o.ia));

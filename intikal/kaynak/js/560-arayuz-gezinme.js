@@ -551,7 +551,7 @@ async function konvoyuIzle() {
     const s = await sbSatirOku();
     const o = s ? await coz(s.veri) : null;
     if (!o || kendiYayinimMi(o) || konvoyVarmis(o)) return;
-    if (Date.now() + (CS.saatFark || 0) - (s.t || 0) > KONVOY_CANLI_MS) return;
+    if (Date.now() + saatFarki() - (s.t || 0) > KONVOY_CANLI_MS) return;
     // okuma sürerken takip başlamış ya da izleme açılmış olabilir
     if (izlemeAcilabilir()) izlemeBaslat(true);
   } catch (_) {}
@@ -600,13 +600,17 @@ async function konvoyOtoIzle() {
     const s = await sbSatirOku();
     const o = s ? await coz(s.veri) : null;
     if (!o || typeof o.p !== 'number') return; // okunamadı ya da ana yayın değil (090 uzakIsle ile aynı)
-    const yas = Date.now() + (CS.saatFark || 0) - (s.t || 0);
+    const yas = Date.now() + saatFarki() - (s.t || 0);
     if (izliyor()) {
       if (!store.get('it_izleOto')) return;
       if (kendiYayinimMi(o) || (yas > 6 * 3600e3 && !konvoyKonakta(o)) || (konvoyVarmis(o) && yas > 30 * 60000)) izlemeDurdur();
       return;
     }
-    if (kendiYayinimMi(o) || (yas > KONVOY_OTO_MS && !konvoyKonakta(o)) || konvoyVarmis(o)) return;
+    if (kendiYayinimMi(o) || (yas > KONVOY_OTO_MS && !konvoyKonakta(o)) || konvoyVarmis(o)) {
+      // telefonun saati daha ölçülmediyse (170 saatFarki) yaş yanlış olabilir: birazdan bir kez daha bakılır
+      if (!CS.saatFarkT && !konvoyOtoIzle.tekrar && yas > KONVOY_OTO_MS) konvoyOtoIzle.tekrar = setTimeout(konvoyOtoIzle, 6000);
+      return;
+    }
     if (o.sb && o.sb === store.get('it_izleBirak')) return;
     // okuma sürerken takip başlamış, araç ya da canlı konum, pencere ya da menü açılmış olabilir
     if (!konvoyOtoUygun() || konvoyOtoBekle()) return;

@@ -119,7 +119,7 @@ async function yonKaydet() {
     store.set('it_ayar', Object.assign({}, store.get('it_ayar') || {}, { gor }));
     yetkiUygula();
     pencereKapat('ovYon');
-    toast('Kaydedildi · tüm telefonlarda birkaç saniye içinde uygulanır');
+    toast('Kaydedildi · öbür telefonlara birkaç dakika içinde ulaşır');
   } else if (j && j.oturum === 0) hesapYenidenGiris(j.hata);
   else toast((j && j.hata) || 'Bağlantı kurulamadı; kaydedilmedi');
 }

@@ -188,7 +188,7 @@ async function cikisBaskaYurutuyor(oto) {
     if (s === undefined) return undefined;
     const o = s ? await coz(s.veri) : null;
     if (!o || kendiYayinimMi(o)) return null;
-    const yas = Date.now() + (CS.saatFark || 0) - (s.t || 0),
+    const yas = Date.now() + saatFarki() - (s.t || 0),
       gecti = Array.isArray(o.g) && o.g.length;
     if (oto && gecti && (s.t || 0) > (CFG.pv || 0) && yas < 12 * 3600e3) return { o, s };
     if (konvoyVarmis(o) || o.son) return null;

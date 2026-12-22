@@ -137,13 +137,20 @@ function canliDurdur(baskasi) {
   store.del('it_canli');
   if (!baskasi) canliGonder(true);
   canliSerit();
+  kbBak(); // "Konum paylaşımı bitti" iletisi beklemeden (486)
   toast(baskasi ? 'Canlı konum paylaşımı diğer cihazınıza geçti; bu telefonda durdu' : 'Canlı konum paylaşımı durdu');
 }
-// Paylaşılan konumun durumu: alt yaprakta "Canlı konum açık"ın altında yazar (560 anaGuzYaz)
+// Paylaşılan konumun durumu: alt yaprakta "Canlı konum açık"ın altında yazar (560 anaGuzYaz). "Gidiyor" yalnız gerçekten gidiyorken (v259)
 function canliYazi() {
   if (!CK.ll) return 'Konum alınıyor…';
-  const yas = CK.t ? Math.round((Date.now() - CK.t) / 1000) : 0;
-  return (yas < 30 ? 'Konumunuz gidiyor' : 'Konum ' + yas + ' sn önce') + (CK.acc ? ' · ±' + Math.round(CK.acc) + ' m' : '');
+  const an = Date.now(),
+    yas = CK.t ? Math.round((an - CK.t) / 1000) : 0;
+  if (navigator.onLine === false || (an - CK.basT > 60000 && an - CK.gitT > 60000))
+    return 'Bağlantı yok' + (CK.gitT ? ' · son gönderim ' + saatGun(CK.gitT) : '');
+  return (
+    (yas < 30 ? 'Konumunuz gidiyor' : 'Konum ' + (yas < 90 ? yas + ' sn' : sureYaz(yas * 1000)) + ' önce') +
+    (CK.acc ? ' · ±' + Math.round(CK.acc) + ' m' : '')
+  );
 }
 // Menü durumu, ana düğme ("Durdur") ve yaprakta izleme linkini gönderme satırı (#canliSerit; v257'ye dek haritanın üstünde şeritti)
 function canliSerit() {

@@ -87,6 +87,18 @@ function msjSatirlariAl(dk, X, H) {
   }
   return H;
 }
+/* Mesajın saati (v259). Yazanın telefon saati yanlışsa (2 dakikadan çok) sunucuya yazıldığı an geçerlidir; yoksa saati ileri telefondan yazılan
+   mesaj saatlerce en altta duruyor, ondan sonra yazılan emir okunmadan "okundu" sayılıyordu. sz: sunucu zamanı · ot: okundu bilgisinde
+   kullanılan, bütün telefonlarda aynı olan zaman · t: bu telefonun saatiyle (saatinin sapması yeni ölçülmüşse bir kez düzeltilir) */
+function msjSaat(m, sz) {
+  if (!(sz > 0)) return;
+  const uzak = (a, b) => Math.abs(a - b) > 2 * 60000;
+  if (!m.sz) m.ot = uzak(sz, m.t) ? sz : m.t;
+  m.sz = sz;
+  if (!CS.saatFarkT || Math.abs(Date.now() - CS.saatFarkT) > 90000 || m.st) return;
+  m.st = 1;
+  if (uzak(sz - CS.saatFark, m.t)) m.t = sz - CS.saatFark;
+}
 const MSJ_COZ = new Map(); // ek → {veri, ben, s}: aynı satırı her yoklamada yeniden çözmemek için
 // Bir mesaj satırını çözer ve doğrular: {m} mesaj, {pin} sabitleme, null (başkasına özel, bozuk ya da gösterilmeyen)
 async function msjSatirCoz(x, benC) {
@@ -132,32 +144,49 @@ async function msjOkuIc() {
     MS.kuyrukBen = benC;
     kuyrukYukle();
   }
+  if (MS.temizP) {
+    await MS.temizP; // hesap değişti: önceki hesabın geçmişi siliniyor (180 hesapYerelSil)
+    MS.temizP = null;
+  }
   const bas = Date.now(); // bundan önce yazıldığı kesinleşen mesaj, sunucuda duruyorsa bu okumada gelir
   const X = await msjSayfa(dk, null);
   MS.cevrimdisi = !X;
   if (!X && MS.t && MS.sunucuBen === benC) return msjEkranGuncelle(); // bağlantı yok: eldeki liste kalır
   const sunucu = msjSatirlariAl(dk, X, new Map());
   // yerel geçmiş: sunucunun 80'lik penceresinden eski satırlar buradan gelir; pencere içinde olup sunucuda olmayan silinmiştir
-  const D = await depoSatirlar(dk);
+  const D = await depoSatirlar(dk),
+    ara = new Map(); // önceki okumalardan kalan boşluğun satırları
   let eski = D;
   if (X) {
     const dolu = X.length >= 80,
-      zT = [...sunucu.values()].map(x => x.t),
-      tMin = dolu && zT.length ? Math.min(...zT) : -Infinity,
-      dMax = D.reduce((a, d) => Math.max(a, d.t), 0);
-    // telefon uzun süre kapalı kaldıysa aradaki satırlar geriye doğru sayfalanır (en çok 4 sayfa; yalnız boşluk varsa)
-    if (dolu && dMax && tMin > dMax) {
-      let alt = [...sunucu.values()].find(x => x.t === tMin);
-      for (let s = 0; s < 4 && alt; s++) {
-        const Y = await msjSayfa(dk, alt.ham);
-        if (!Y || !Y.length) break;
-        const once = sunucu.size;
-        msjSatirlariAl(dk, Y, sunucu);
-        const yMin = Math.min(...Y.map(y => Date.parse(y.t) || 0));
-        if (Y.length < 80 || yMin <= dMax || sunucu.size === once) break;
-        alt = [...sunucu.values()].find(x => x.t === yMin);
-      }
+      G = msjGordu(dk, benC, D);
+    // telefon uzun süre kapalı kaldıysa aradaki satırlar geriye doğru sayfalanır (yalnız boşluk varsa; bir okumada en çok 25 sayfa)
+    let kal = 25,
+      en = msjSonSatir(X),
+      hepsi = !dolu; // sunucudaki ilk satıra dek okundu
+    while (!hepsi && G.u && en.t > G.u && kal-- > 0) {
+      const Y = await msjSayfa(dk, en.ham);
+      if (!Y) break;
+      msjSatirlariAl(dk, Y, sunucu);
+      if (Y.length) en = msjSonSatir(Y);
+      hepsi = Y.length < 80;
     }
+    if (hepsi) {
+      G.son = 1;
+      delete G.b;
+    } else if (G.u && en.t > G.u) G.b = { ust: en.ham, alt: (G.b && G.b.alt) || G.u }; // yetişilemedi: kalanı sonraki okumalarda
+    while (G.b && en.t <= G.u && kal-- > 0) {
+      const Y = await msjSayfa(dk, G.b.ust);
+      if (!Y) break;
+      msjSatirlariAl(dk, Y, ara);
+      const y = Y.length < 80 ? null : msjSonSatir(Y);
+      if (!y || y.t <= G.b.alt) delete G.b;
+      else G.b.ust = y.ham;
+    }
+    if (!G.a && en) G.a = en.ham;
+    G.u = Math.max(G.u || 0, ...[...sunucu.values()].map(x => x.t));
+    msjGorduYaz(G);
+    MS.eskiBitti = !!G.son;
     const pMin = dolu ? Math.min(...[...sunucu.values()].map(x => x.t)) : -Infinity;
     const silinen = D.filter(d => d.t > pMin && !sunucu.has(d.ek)).map(d => d.ek);
     // herkesten silinen eski mesaj: 80'lik pencerenin gerisindeki yerel satırlar oturumda bir kez sunucudaki adlarla karşılaştırılır
@@ -174,25 +203,26 @@ async function msjOkuIc() {
       depoSatirSil(dk, silinen);
       silinen.forEach(e => MSJ_COZ.delete(e));
     }
-    if (!dolu) MS.eskiBitti = true;
+    eski = eski.filter(d => !ara.has(d.ek));
   }
   // çöz, sınıfla; yalnız bu telefonu ilgilendiren satırlar saklanır (başkalarının özel yazışması depoya girmez)
   const L_ = [],
     PN = [],
     saklanacak = [],
     dV = new Map(D.map(d => [d.ek, d.veri]));
-  for (const x of [...sunucu.values(), ...eski]) {
+  for (const x of [...sunucu.values(), ...ara.values(), ...eski]) {
     const s = await msjSatirCoz(x, benC);
     if (!s) continue;
+    msjSaat(s.pin || s.m, x.t);
     if (s.pin) {
       const o = s.pin;
       if (!o.to || o.to.c === benC || (o.kim && o.kim.c === benC)) PN.push(o);
     } else L_.push(s.m);
-    if (sunucu.has(x.ek) && dV.get(x.ek) !== x.veri) saklanacak.push(x);
+    if ((sunucu.has(x.ek) || ara.has(x.ek)) && dV.get(x.ek) !== x.veri) saklanacak.push(x);
   }
-  if (saklanacak.length) depoSatirYaz(dk, saklanacak);
-  if (MSJ_COZ.size > sunucu.size + eski.length + 200) {
-    const gecerli = new Set([...sunucu.keys(), ...eski.map(d => d.ek)]);
+  if (saklanacak.length) await depoSatirYaz(dk, saklanacak);
+  if (MSJ_COZ.size > sunucu.size + ara.size + eski.length + 200) {
+    const gecerli = new Set([...sunucu.keys(), ...ara.keys(), ...eski.map(d => d.ek)]);
     for (const e of [...MSJ_COZ.keys()]) if (!gecerli.has(e)) MSJ_COZ.delete(e);
   }
   // çok eski sürümlerden kalan tek komutan mesajı ve cevabı da akışta görünsün (10 dakikada bir okunur: her yoklamada iki istek daha
@@ -224,16 +254,23 @@ async function msjOkuIc() {
   }
   for (const [id, t] of MS.silinen) if (simdi - t > 60000) MS.silinen.delete(id);
   const g = msjGizli();
-  const T = L_.filter(m => m.t > g.t && !g.ids.includes(m.id) && !MS.silinen.has(m.id)).sort((a, b) => a.t - b.t);
+  const T = L_.filter(m => (m.sz || m.t) > g.t && !g.ids.includes(m.id) && !MS.silinen.has(m.id)).sort((a, b) => a.t - b.t);
   MS.sunucuL = T;
   MS.sunucuBen = benC;
   MS.pinL = PN.sort((a, b) => a.t - b.t);
   MS.t = Date.now();
   msjListeKur();
-  // ilk kez: yarım saatten eski mesajlar görülmüş sayılır
+  // ilk kez: hesabın okundu bilgisi bilinen konuşmada ona göre, bilinmeyende yarım saatten eski mesajlar görülmüş sayılır
   let gor = msjGorulen();
   if (!gor) {
-    gor = T.filter(m => Date.now() - m.t > 30 * 60000).map(m => m.id);
+    if (MS.girisP) await MS.girisP;
+    MS.girisP = null;
+    if (kimBilgi().c !== benC) return;
+    const og = ogBenim();
+    gor = T.filter(m => {
+      const son = +og[msjTh(m, benC)] || 0;
+      return son ? (m.ot || m.t) <= son : Date.now() - m.t > 30 * 60000;
+    }).map(m => m.id);
     store.set('it_msjGor', gor);
   }
   const gS = new Set(gor);
@@ -251,7 +288,7 @@ async function msjOkuIc() {
     // komutanın emri, aynı okumada ardından gelen yanıtların altında kalmasın: henüz gösterilmemiş emir önce duyurulur
     const G = CS.kutuGor || (CS.kutuGor = new Set()),
       son = yeni.filter(m => !G.has(m.id) && kutuUygun(m)).pop() || yeni[yeni.length - 1];
-    if (son && CS.msjGoster !== son.id && Date.now() - son.t < 6 * 3600e3) {
+    if (son && CS.msjGoster !== son.id && msjTaze(son, 6 * 3600e3)) {
       G.add(son.id);
       msjAcil(son);
     }
@@ -267,29 +304,61 @@ function msjListeKur() {
   MS.L = B.length ? S.concat(B) : S.slice();
   isrBildOku(); // yolda bildirilenler haritada (110)
 }
-// Yerel geçmişin başından daha eski bir sayfa satırı sunucudan ister (kullanıcı "daha eski mesajlar" deyince); geldiyse true
-async function msjEskiYukle() {
+/* Sunucudan hangi satırlar okundu (it_msjSayfa; kanal ve hesap başına, v259): u: en yeni okunan (ms) · a: geriye doğru en son okunan (sunucunun
+   zaman metni) · b: {ust, alt} aradaki okunmamış boşluk · son: 1 = başına dek okundu. Yalnız bu telefonu ilgilendiren satırlar saklandığı için
+   saklananlara bakmak yetmiyordu: başkalarının özel yazışması 80 satırı doldurunca "Daha eski mesajlar" hep aynı sayfayı istiyor, telefon günlerce
+   kapalı kalınca aradaki emirler hiç gelmiyordu */
+function msjGordu(dk, benC, D) {
+  const k = dk + '|' + benC,
+    s = store.get('it_msjSayfa');
+  if (s && s.k === k) return Object.assign({}, s);
+  // ilk kez (eski sürümün geçmişi): en yeni saklanandan; geriye doğru en baştan okunur, eski sürümde arada kaybolanlar da gelsin
+  return { k, u: D.reduce((a, d) => Math.max(a, d.t), 0), a: '' };
+}
+function msjGorduYaz(G) {
+  if (JSON.stringify(G) !== JSON.stringify(store.get('it_msjSayfa'))) store.set('it_msjSayfa', G);
+}
+// Sayfanın (en yeniden geriye sıralı) son satırının zamanı
+function msjSonSatir(Y) {
+  const ham = Y.length ? String(Y[Y.length - 1].t || '') : '';
+  return { ham, t: Date.parse(ham) || 0 };
+}
+/* th konuşmasının daha eski satırlarını sunucudan ister (kullanıcı "daha eski mesajlar" deyince). Bu konuşmadan mesaj çıkmayan sayfalar
+   geçilir (bir dokunuşta en çok 8 sayfa). Sunucuya ulaşılamadıysa false */
+async function msjEskiYukle(th) {
   const k = await pushKimlik();
-  if (!k || MS.eskiBitti) return false;
-  const dk = k.kanal + MSJ_EK,
-    D = await depoSatirlar(dk);
-  if (!D.length) return false;
-  const enEski = D.reduce((a, d) => (d.t < a.t ? d : a), D[0]);
-  const Y = await msjSayfa(dk, enEski.ham || new Date(enEski.t).toISOString());
-  if (!Y) {
-    toast('Daha eski mesajlar alınamadı, bağlantıyı kontrol edin');
-    return false;
-  }
-  if (Y.length < 80) MS.eskiBitti = true;
-  if (!Y.length) return false;
-  const H = msjSatirlariAl(dk, Y, new Map()),
-    benC = kimBilgi().c,
-    sak = [];
-  for (const x of H.values()) if (await msjSatirCoz(x, benC)) sak.push(x);
-  await depoSatirYaz(dk, sak);
+  if (!k || MS.eskiBitti) return true;
   if (MS.yuk) await MS.yukP;
-  await msjOku();
-  return true;
+  const dk = k.kanal + MSJ_EK,
+    benC = kimBilgi().c,
+    D = await depoSatirlar(dk),
+    var_ = new Set(D.map(d => d.ek)),
+    G = msjGordu(dk, benC, D),
+    sak = [];
+  let bulundu = false,
+    oldu = true;
+  for (let s = 0; s < 8 && G.a && !bulundu && !G.son; s++) {
+    const Y = await msjSayfa(dk, G.a);
+    if (!Y) {
+      oldu = false;
+      break;
+    }
+    for (const x of msjSatirlariAl(dk, Y, new Map()).values()) {
+      const m = await msjSatirCoz(x, benC);
+      if (!m || var_.has(x.ek)) continue;
+      sak.push(x);
+      if (m.m && msjTh(m.m, benC) === th) bulundu = true;
+    }
+    if (Y.length) G.a = msjSonSatir(Y).ham;
+    if (Y.length < 80) G.son = 1;
+  }
+  if (kimBilgi().c !== benC) return true; // bu arada hesap değişti
+  if (sak.length) await depoSatirYaz(dk, sak);
+  const S = msjGordu(dk, benC, []); // bu arada yoklama yazmış olabilir: yalnız geriye doğru okunan yer değişir
+  msjGorduYaz(Object.assign(S.u ? S : G, { a: G.a }, G.son ? { son: 1 } : {}));
+  MS.eskiBitti = !!G.son;
+  if (sak.length || G.son) await msjOku();
+  return oldu;
 }
 
 // ---- konuşmalar ----
@@ -434,7 +503,7 @@ function ogIsaretle(th) {
   const benC = kimBilgi().c,
     L_ = thMesajlari(th).filter(m => !m.bekliyor && !msjBenim(m, benC));
   if (!L_.length) return;
-  const t = L_[L_.length - 1].t,
+  const t = Math.max(...L_.slice(-20).map(m => m.ot || m.t)),
     o = ogBenim();
   if ((+o[th] || 0) >= t) return;
   o[th] = t;
@@ -474,17 +543,18 @@ function tikDurum(m) {
   if (m.bekliyor) return m.hata ? -1 : 0;
   const benC = kimBilgi().c;
   if (!MSJ_ID.test(m.id || '')) return 1;
+  const t = m.ot || m.t;
   if (m.to && m.to.c) {
     const x = kendi(MS.og, m.to.c);
     if (!x) return 1;
-    if (x.og && (+x.og[benC] || 0) >= m.t) return 3;
-    return x.st > m.t + 2000 ? 2 : 1;
+    if (x.og && (+x.og[benC] || 0) >= t) return 3;
+    return x.st > t + 2000 ? 2 : 1;
   }
   const U = ogUyeler();
   if (!U.length) return 1;
-  const ok = U.filter(([c, x]) => (+x.og[''] || 0) >= m.t).length;
+  const ok = U.filter(([c, x]) => (+x.og[''] || 0) >= t).length;
   if (ok === U.length) return 3;
-  return U.some(([c, x]) => x.st > m.t + 2000) || ok ? 2 : 1;
+  return U.some(([c, x]) => x.st > t + 2000) || ok ? 2 : 1;
 }
 
 // ---- yoklama (arka planda da: yeni mesaj sesli okunur, rozet ve önizleme güncellenir) ----

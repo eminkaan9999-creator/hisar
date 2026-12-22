@@ -238,6 +238,7 @@ async function aracBirak() {
   store.set('it_aracAktif', 0);
   store.set('it_ayrilBekle', 1);
   aracKart();
+  kbBak(); // "Konum paylaşımı bitti" iletisi (486)
   toast(
     (await ayrilisGonder())
       ? 'Konvoydan ayrıldınız; konum gönderimi durdu'

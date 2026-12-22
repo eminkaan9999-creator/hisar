@@ -49,6 +49,8 @@ async function hesapDurumKontrol(sessiz) {
   if (j.birlik && Array.isArray(j.birlik.bolukler)) store.set('it_birlik', j.birlik);
   if (j.ayar && typeof j.ayar === 'object') store.set('it_ayar', j.ayar);
   if (j.onay === 'red') {
+    await paylasimBitir(true); // "bitti" iletisi ve son yayın hesap silinmeden gitsin (180)
+    if (!hesapAyni(h0.c)) return;
     HS_RED = adDuzelt(h.ad);
     hesapYerelSil();
     return hesapAc();
@@ -124,10 +126,14 @@ async function kurucuBasvuruKontrol() {
   if (!h || !h.c || !(h.kurucu || h.yetkili) || !o || !(CFG && CFG.c)) return;
   const j = await hesapIstek({ islem: 'liste', c: h.c, oturum: o });
   if (!hesapAyni(h.c) || !j || !Array.isArray(j.L)) return;
-  const n = j.L.filter(x => x && x.onay === 'bekliyor' && hsYonetir(x)).length;
+  const n = j.L.filter(x => x && x.onay === 'bekliyor' && hsYonetir(x)).length,
+    degisti = n !== HS_BEKLEYEN;
   HS_BEKLEYEN = n;
   hesapMenuGuncelle();
-  if (pencereAcikMi('ovIzl')) izlSekmeRozet();
+  if (pencereAcikMi('ovIzl')) {
+    izlSekmeRozet();
+    if (degisti) hesapListesi(); // açık listede de görünsün
+  }
   if (n > (CS.sonBasvuru || 0)) {
     toast(n + ' hesap başvurusu onay bekliyor');
     try {

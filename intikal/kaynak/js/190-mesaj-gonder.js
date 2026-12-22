@@ -188,7 +188,7 @@ async function kuyrukYukle() {
   msjListeKur();
   msjEkranGuncelle();
 }
-// Mesajlar ekranından yazılanı bekleyenlere ekler ve göndermeyi başlatır; eklendiyse true
+// Mesajlar ekranından yazılanı bekleyenlere ekler ve göndermeyi başlatır; eklendiyse kimliği, eklenemediyse false
 // x: {tur: 'metin'|'foto'|'ses', txt, kime, yt, durl, sn}
 async function msjKuyruga(x) {
   const kim = kimSor();
@@ -235,7 +235,17 @@ async function msjKuyruga(x) {
   msjListeKur();
   msjEkranGuncelle();
   kuyrukIsle();
-  return true;
+  return o.id;
+}
+// Kuyruğa giren ileti gerçekten gitti mi: gidince true; ms içinde gitmediyse, bağlantı yoksa ya da geri çevrildiyse false ("gönderildi"
+// yalnız gidince denir, v259)
+async function kuyrukGitti(id, ms) {
+  for (const son = Date.now() + ms; ;) {
+    const m = (MS.bekleyen || []).find(x => x.id === id);
+    if (!m) return true;
+    if (m.hata || navigator.onLine === false || Date.now() > son) return false;
+    await new Promise(r => setTimeout(r, 200));
+  }
 }
 // Bekleyenleri sırayla gönderir (aynı anda tek iş; bağlantı yoksa sıradakiyle durur, sonra yeniden denenir)
 function kuyrukIsle() {
@@ -311,6 +321,7 @@ async function kuyrukGonder(x) {
     else Object.assign(ek, { ses: x.rid, sn: x.sn });
   }
   if (x.yt) ek.yt = x.yt;
+  if (Date.now() - x.t > 2 * 60000) ek.yz = x.t; // bağlantı yokken yazılmıştı: "00.53’te yazıldı"
   const r = await msjYolla({ id: x.id, t: Date.now(), txt: x.txt || '', kime: x.kime, kim, ek: Object.keys(ek).length ? ek : null });
   return bitir(r, hedef);
 }
@@ -474,7 +485,8 @@ async function msjTemizle() {
       if (m.foto || m.ses) satirSil('r' + (m.foto || m.ses));
     }
   }
-  store.set('it_msjGiz', { ids: [], t: Date.now() });
+  // sınır, okunan en yeni satırın sunucudaki saatidir: telefonun saati ileriyse sonraki emirler de gizleniyordu (v259)
+  store.set('it_msjGiz', { ids: [], t: Math.max(msjGizli().t, ...(MS.sunucuL || []).map(m => m.sz || 0)) || Date.now() });
   store.set('it_msjLog', []);
   if (k) depoTemizle(k.kanal + MSJ_EK);
   MS.sunucuL = [];

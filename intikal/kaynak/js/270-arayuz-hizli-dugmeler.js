@@ -70,7 +70,7 @@ function bdDurumCiz() {
   gizle($('bdIzgara'), !h);
   gizle($('bdAlt'), !h);
   if (!h) yaz($('bdSecilen'), 'Bildirim için giriş gerekli');
-  const Q = (store.get('it_bdQ') || []).filter(q => q && Date.now() - q.t <= 6 * 3600e3);
+  const Q = bdBenim().filter(q => Date.now() - q.t <= 6 * 3600e3);
   gizle($('bdBekleyen'), !Q.length);
   yaz($('bdBekSayi'), Q.length + ' bildirim gönderilmeyi bekliyor.');
 }
@@ -97,24 +97,22 @@ function bdTikla(e) {
   BD.sec = no;
   bdSecimCiz();
 }
-// Giden metin: simge, TÜR – bildiren · saat, sıradaki noktaya uzaklık, konum (630 bu biçimi okur)
-function bdMetin(x) {
+/* Bildirenin kendi yeri, yalnız tazeyse (2 dk; yoksa null): telefon kilitliyken kalan eski konum haritada "az önce" görünüyor, güzergahtan
+   uzaktaki telefon "YKN-1 noktasına 4 km kala" yazıyordu (v259) */
+function bdYer() {
+  try {
+    return kbKonum() || (GM.ll && Date.now() - GM.t < 120000 && GM.ll) || null;
+  } catch (_) {
+    return null;
+  }
+}
+// Giden metin: simge, TÜR – bildiren · saat, sıradaki noktaya uzaklık, konum (630 bu biçimi okur). bz: bildirenin yeri (yoksa yazılmaz)
+function bdMetin(x, bz) {
   let yer = '';
   try {
-    // araç telefonu konvoyun değil kendi yerini yazar
-    const r = watchId == null && AR.w != null && AR.ll ? projeKonvoy(AR.ll) : null,
-      d = r ? r.d : prog,
-      n = r ? (r.off < 5000 ? WPD.findIndex(w => w > d + 200) : -1) : nextIdx();
-    if (n >= 0) yer = ' · ' + kod(n) + ' ' + ad(n) + ' noktasına ' + Math.max(0, Math.round((WPD[n] - d) / 1000)) + ' km kala';
-  } catch (_) {}
-  let bz = null;
-  try {
-    bz =
-      (watchId != null && lastFix) ||
-      (AR.w != null && AR.ll) ||
-      (CK.w != null && CK.ll) ||
-      (GM.ll && Date.now() - GM.t < 120000 && GM.ll) ||
-      null;
+    const r = bz ? projeKonvoy(bz) : null,
+      n = r && r.off < 5000 ? WPD.findIndex(w => w > r.d + 200) : -1;
+    if (n >= 0) yer = ' · ' + kod(n) + ' ' + ad(n) + ' noktasına ' + Math.max(0, Math.round((WPD[n] - r.d) / 1000)) + ' km kala';
   } catch (_) {}
   const ll = bz ? ' · konum ' + (+bz[0]).toFixed(4) + ', ' + (+bz[1]).toFixed(4) : '';
   let pl = '';
@@ -132,22 +130,28 @@ async function bdGonder(no, dogrudan) {
     toast('Bildirim için hesabınızla giriş yapın');
     return false;
   }
-  const met = bdMetin(x),
-    q = { met, t: Date.now(), id: yeniId() },
-    oturum = BD.oturum;
+  const oturum = BD.oturum,
+    b = $('bdGonder');
   const kapat = () => {
     if (!dogrudan && oturum === BD.oturum) pencereKapat('ovBildir');
   };
+  const bekle = acik => {
+    if (dogrudan) return;
+    BD.gonderiyor = acik;
+    sinifYaz(b, 'yukleniyor', acik);
+    if (acik) b.disabled = true;
+    else bdSecimCiz();
+  };
+  bekle(true);
+  // konum izni verilmiş ama taze konum yoksa kısa süre beklenir
+  const bz = bdYer() || (store.get('it_konumIzin') ? ((await benimKonum(4000, 100)) || {}).ll : null),
+    met = bdMetin(x, bz),
+    q = { met, t: Date.now(), id: yeniId(), hc: kimBilgi().c };
   if (navigator.onLine === false) {
     bdKuyruk(met, x[1], q);
+    bekle(false);
     kapat();
     return false;
-  }
-  const b = $('bdGonder');
-  if (!dogrudan) {
-    BD.gonderiyor = true;
-    sinifYaz(b, 'yukleniyor', true);
-    b.disabled = true;
   }
   let bitti = false,
     sirada = false;
@@ -168,11 +172,7 @@ async function bdGonder(no, dogrudan) {
   bitti = true;
   clearTimeout(t1);
   clearTimeout(t2);
-  if (!dogrudan) {
-    BD.gonderiyor = false;
-    sinifYaz(b, 'yukleniyor', false);
-    bdSecimCiz();
-  }
+  bekle(false);
   if (ok) {
     if (sirada) bdKuyrukSil(q);
     toast('Bildirildi: ' + x[1]);
@@ -194,6 +194,11 @@ function bdKuyruk(met, ad_, q) {
   toast('“' + ad_ + '” bildirimi sıraya alındı; bağlantı gelince gönderilecek');
   if (pencereAcikMi('ovBildir')) bdDurumCiz();
 }
+// Bu hesabın sıradaki bildirimleri: telefondan çıkan kişininkiler yeni girenin adıyla gitmez (hc; eski kayıtta yok)
+function bdBenim() {
+  const c = kimBilgi().c;
+  return (store.get('it_bdQ') || []).filter(q => q && (!q.hc || q.hc === c));
+}
 // Geç de olsa gönderilen bildirimin sıradaki kopyasını siler
 function bdKuyrukSil(q) {
   const Q = store.get('it_bdQ') || [];
@@ -205,8 +210,8 @@ function bdKuyrukSil(q) {
 // hemen: "Şimdi dene" (aralık beklenmez; telefon bağlantısızsa denenmez; gönderildi/gönderilemedi kişiye söylenir)
 async function bdKuyrukGonder(hemen) {
   if (bdKuyrukGonder.yuk || (!hemen && Date.now() < BD.sonrakiT)) return;
-  const Q = store.get('it_bdQ') || [];
-  if (!Q.length) return;
+  const Q = bdBenim();
+  if (!Q.length || !hesapVar()) return;
   if (hemen && navigator.onLine === false) {
     toast('Bağlantı yok; bildirimler bağlantı gelince gönderilecek');
     return;
@@ -215,11 +220,13 @@ async function bdKuyrukGonder(hemen) {
   const sil = new Set(),
     key = q => q.t + '|' + q.met;
   let giden = 0,
+    gec = 0,
     hata = false;
   try {
     for (const q of Q) {
-      if (!q || Date.now() - q.t > 6 * 3600e3) {
-        if (q) sil.add(key(q));
+      if (Date.now() - q.t > 6 * 3600e3) {
+        sil.add(key(q));
+        gec++;
         continue;
       }
       let ok = false;
@@ -242,7 +249,8 @@ async function bdKuyrukGonder(hemen) {
       BD.aralik = 0;
       BD.sonrakiT = 0;
     }
-    if (giden && !kalan.length) toast('Bekleyen bildirimler gönderildi');
+    if (gec) toast(gec + ' bildirim 6 saatten uzun süre bağlantı olmadığı için gönderilmedi');
+    else if (giden && !bdBenim().length) toast('Bekleyen bildirimler gönderildi');
     else if (hata && hemen) toast('Gönderilemedi; bağlantı gelince yeniden denenecek'); // "Şimdi dene" sessiz kalmasın
   } finally {
     bdKuyrukGonder.yuk = 0;

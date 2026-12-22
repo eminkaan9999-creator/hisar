@@ -134,6 +134,7 @@ function balonHTML(m, benC, onceki) {
     '<time>' +
     hm(m.t) +
     '</time>' +
+    (m.yz ? '<span class="balon-yz">' + (gunFarki(m.yz, m.t) ? gunEtiket(m.yz) + ' ' : '') + saatEk(m.yz) + ' yazıldı</span>' : '') +
     (ben ? tikHTML(d) : '') +
     (m.bekliyor && m.hata ? '<span class="msj-hata-yazi">Gönderilemedi · dokunun</span>' : '') +
     '</span>';
@@ -207,7 +208,10 @@ function konusmaCiz(zorla) {
   const benC = kimBilgi().c,
     L_ = thMesajlari(th);
   let i0 = KN.th === th && KN.basId ? L_.findIndex(m => m.id === KN.basId) : -1;
-  const yapi = [th, MS.araQ, MS.okAyr ? MS.okAyr.id : '', (pinOf(th) || {}).pin || '', MS.eskiBitti ? 1 : 0].join('|');
+  // gün de yapıdandır: gece yarısından sonra "Bugün" ayracı iki kez çıkmasın
+  const yapi = [th, MS.araQ, MS.okAyr ? MS.okAyr.id : '', (pinOf(th) || {}).pin || '', MS.eskiBitti ? 1 : 0, gunAnahtar(Date.now())].join(
+    '|'
+  );
   let tam = zorla || KN.th !== th || KN.yapi !== yapi || i0 < 0;
   if (!tam) {
     const G = L_.slice(i0);
@@ -366,15 +370,17 @@ async function eskiGoster(b) {
   }
   // telefondakiler bitti: sunucudan bir sayfa daha (yapı değişebilir: baştan çizilir)
   if (b) b.classList.add('yukleniyor');
-  const n0 = L_.length;
-  await msjEskiYukle();
+  const n0 = L_.length,
+    geldi = await msjEskiYukle(th);
   if (MS.th !== th) return;
   const L2 = thMesajlari(th);
   if (L2.length === n0)
     toast(
-      MS.eskiBitti
-        ? 'Bu konuşmada daha eski mesaj yok'
-        : 'Bu sayfada bu konuşmanın eski mesajı yok; daha geriye bakmak için yeniden dokunun'
+      !geldi
+        ? 'Daha eski mesajlar alınamadı, bağlantıyı kontrol edin'
+        : MS.eskiBitti
+          ? 'Bu konuşmada daha eski mesaj yok'
+          : 'Buraya kadar bu konuşmanın eski mesajı yok; daha geriye bakmak için yeniden dokunun'
     );
   KN.n = L2.length - L2.findIndex(m => m.id === KN.basId) + 100;
   KN.altta = false;
@@ -820,19 +826,20 @@ function yazmaGuncelle() {
   gizle($('msjGirissiz'), hesap);
   gizle($('msjHizli'), !hesap || kayit || v || !!MS.yt || document.activeElement === g);
 }
-// Yazılanı (ya da hızlı yanıtı) gönderir; bağlantı yoksa bekleyenlere girer, gelince gider
-async function thGonder(metin) {
+// Yazılanı (ya da hızlı yanıtı) gönderir; bağlantı yoksa bekleyenlere girer, gelince gider. kime: verilmezse açık konuşma
+async function thGonder(metin, kime) {
   const g = $('msjGir'),
     hizli = typeof metin === 'string',
     t = String(hizli ? metin : g.value)
       .trim()
-      .slice(0, 2000);
-  if (!t || MS.th == null) return false;
-  const th = MS.th,
-    yt = MS.yt ? Object.assign({}, MS.yt) : null;
+      .slice(0, 2000),
+    th = kime === undefined ? MS.th : kime;
+  if (!t || th == null) return false;
+  if (MS.th !== th) return !!(await msjKuyruga({ tur: 'metin', txt: t, kime: th })); // konuşmadan çıkılmış: ekrana dokunulmaz
+  const yt = MS.yt ? Object.assign({}, MS.yt) : null;
   if (!hizli) g.value = '';
   yanitKapat();
-  const ok = await msjKuyruga({ tur: 'metin', txt: t, kime: th, yt });
+  const ok = !!(await msjKuyruga({ tur: 'metin', txt: t, kime: th, yt }));
   if (!ok) {
     if (!hizli && MS.th === th && !g.value) g.value = t;
     if (yt && MS.th === th) MS.yt = yt;
@@ -869,7 +876,12 @@ async function thFoto(dosya) {
     toast('Fotoğraf çok büyük, gönderilemedi');
     return;
   }
-  if (MS.th !== th) return;
+  // hazırlanırken konuşmadan çıkıldıysa seçildiği konuşmaya yine gider (önceden sessizce atılıyordu)
+  if (MS.th !== th) {
+    if (await msjKuyruga({ tur: 'foto', durl, txt: '', kime: th }))
+      toast('Fotoğraf gönderiliyor: ' + (th ? kisiBilgi(th).ad : 'Konvoy – herkes'));
+    return;
+  }
   const g = $('msjGir'),
     txt = g.value.trim().slice(0, 2000),
     yt = MS.yt ? Object.assign({}, MS.yt) : null;

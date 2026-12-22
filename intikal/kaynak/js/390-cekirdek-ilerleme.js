@@ -373,7 +373,10 @@ function ilkEslesme(r) {
   prog = yeniP;
   saveProg();
   setTimeout(() => yayinla(true), 300);
-  if (!CS.sessizIlk && !varisVar()) {
+  // mola ya da konaklama az önce bitti: "konvoy hareket etti" haberi gitti, "takip başladı" yeni bir intikal gibi okunuyordu (v259)
+  const an = Date.now(),
+    kalkti = EV.some(e => e.t === 'mx' && e.bit && an - e.bit < (e.kon ? 3 * 3600e3 : 15 * 60000));
+  if (!CS.sessizIlk && !kalkti && !varisVar()) {
     const lp = [...gecilen].sort((x, y) => y - x)[0];
     bildirimGonder('İntikal takibi başladı.' + (lp != null ? ' Son geçilen nokta: ' + kod(lp) + '.' : ''), 3);
   }
@@ -667,6 +670,7 @@ async function startStop(sec) {
     $('gps').className = 'dot';
     ekranAcikTut();
     oneriTazele();
+    kbBak(); // "Konum paylaşımı bitti" iletisi hemen: telefon bundan sonra kilitlenebilir (486)
     /* panel hemen takip dışı hâline döner: son hız ("HIZ 93 km/sa") ve "Geçildi" / "Mola ver" düğmeleri kalmaz (R5 C1.8).
        Açılışta (basla) durdurulduysa basla zaten baştan çizer */
     speed = null;

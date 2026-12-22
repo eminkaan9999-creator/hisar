@@ -396,8 +396,17 @@ function formOzet() {
     Object.keys(FD.foto).map(i => (FD.foto[i] || '').length)
   ]);
 }
-// Bellekteki formu boşaltır (çıkışta, gönderilince)
-function formBirak() {
+/* Bellekteki formu boşaltır (gönderilince, hesap değişince). cikis: hesap kapanıyor; yarım form bu hesabın koduyla telefonda kalır, sonra giren
+   başkası onu görmez, sahibi yeniden girince bulur */
+function formBirak(cikis) {
+  if (cikis) {
+    formSakla(true);
+    const T = store.get('it_formTaslak') || {},
+      hc = formHesap();
+    let d = 0;
+    for (const k in T) if (hc && T[k] && typeof T[k] === 'object' && T[k].hc == null) d = T[k].hc = hc;
+    if (d) store.set('it_formTaslak', T);
+  }
   clearTimeout(FD.zs);
   FD.f = null;
   FD.eski = null;
@@ -467,8 +476,7 @@ async function formAc(fid) {
 }
 // Birden çok şablon varken doldurulacak formu seçtirir (yarım kalanlar işaretli)
 function formSecimCiz(L_) {
-  const ov = $('ovForm'),
-    T = store.get('it_formTaslak') || {};
+  const ov = $('ovForm');
   formBaslik(ov, 'Kontrol formu', 'Doldurulacak formu seçin');
   gizle(ov.querySelector('.form-ust'), true);
   pencereKur('ovForm', {
@@ -486,7 +494,7 @@ function formSecimCiz(L_) {
           '</span><span class="satir-alt kes-2">' +
           esc(f.ad) +
           '</span></span>' +
-          (T[f.id] ? '<span class="etiket uyari">Taslak</span>' : '') +
+          (formTaslakOku(f.id) ? '<span class="etiket uyari">Taslak</span>' : '') +
           ik('ileri', 'satir-ok') +
           '</button>'
       ).join('') +

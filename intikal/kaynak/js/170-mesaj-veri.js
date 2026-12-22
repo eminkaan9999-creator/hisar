@@ -2,6 +2,7 @@
 // Sunucudaki satır biçimleri v220 ile birebir aynıdır (eski ve yeni sürümler aynı sohbette birlikte çalışır):
 //   c<id>  mesaj  {id, t, kim:{ad,c,cz,pub}, rol, txt}; özel mesajda txt yerine to:{c,ad,rol,pub} + oz:{iv,ct} (ECDH → AES-GCM)
 //          ekler: foto (r satırı) · ses + sn (r satırı) · kf (form) · yt:{id,ad,oz?} (alıntılı yanıt) · sabitleme {pin: id|'-'}
+//          yz: bağlantı yokken yazılıp sonradan giden mesajın yazıldığı an (v259; eski sürümler okumaz)
 //   r<id>  ek     {img, ad, kim:{c}} ya da özel {oz, to:{c,pub}, kim:{c,pub}, ad}
 //   m, a   çok eski sürümlerin tek komutan mesajı ve cevabı
 // Silme: satır, yazanın silme anahtarının özetiyle (silh) yazılır; silerken anahtarın kendisi gönderilir.
@@ -72,18 +73,46 @@ async function satirYaz(ek, obj, ekstra) {
 }
 // Tek bir satırı okuyup çözer; yoksa ya da okunamazsa null
 async function satirOku(ek) {
+  const s = await satirOkuT(ek);
+  return s && s.o;
+}
+/* İleti duyurulacak kadar yeni mi (sure, ms). Konaklamada gece gelen emir sabah da duyurulur (252): süre konaklamanın başından sayılır.
+   22.15'te gelen emir 06.45'te ne bildiriliyor ne de kutusu açılıyordu (v259) */
+function msjTaze(m, sure) {
+  if (Date.now() - m.t < sure) return true;
+  const k = konakSon(3 * 3600e3);
+  return !!k && m.t > k.ts;
+}
+// Satırı sunucu zamanıyla okur: {o, t}; satır yoksa (ya da çözülemiyorsa) o null. Sunucuya ulaşılamadıysa null
+async function satirOkuT(ek) {
   try {
     const k = await pushKimlik();
     if (!k) return null;
-    const r = await msjIstek(SB + '/rest/v1/konum?select=veri&kanal=eq.' + encodeURIComponent(k.kanal + MSJ_EK + ek), {
-      headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
-      cache: 'no-store'
-    });
-    const L_ = await r.json();
-    return Array.isArray(L_) && L_[0] ? await coz(L_[0].veri) : null;
-  } catch (e) {
+    const r = await msjIstek(SB + '/rest/v1/konum?select=veri,t&kanal=eq.' + encodeURIComponent(k.kanal + MSJ_EK + ek), {
+        headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
+        cache: 'no-store'
+      }),
+      L_ = r.ok ? await r.json() : null;
+    if (!Array.isArray(L_)) return null;
+    let o = null;
+    try {
+      if (L_[0]) o = await coz(L_[0].veri);
+    } catch (_) {}
+    return { o, t: L_[0] ? Date.parse(L_[0].t) || 0 : 0 };
+  } catch (_) {
     return null;
   }
+}
+/* Telefonun saati yanlışsa (v259): sunucunun saatiyle fark (sunucu − telefon, ms), bu telefonun kendi yazdığı satır geri okununca ölçülür
+   (ana yayın: 090 uzakIsle · izleyen kaydı: 180 izleyenBildir, dakikada bir). Ölçüm 10 dakikadan eskiyse 0 sayılır: saat düzeltilmiş olabilir.
+   Saati 15 dakika ileri telefonda konvoy "15 dk önce" görünüyor, "Temizle" sonraki 15 dakikanın emirlerini gizliyordu */
+function saatFarkYaz(sunucu, telefon) {
+  if (!(sunucu > 0 && telefon > 0)) return;
+  CS.saatFark = sunucu - telefon;
+  CS.saatFarkT = Date.now();
+}
+function saatFarki() {
+  return CS.saatFarkT && Math.abs(Date.now() - CS.saatFarkT) < 10 * 60000 ? CS.saatFark : 0;
 }
 // Silme isteği (yazanın anahtarıyla); sunucu satırı sildiyse true
 async function satirSil(ek) {
@@ -251,6 +280,7 @@ function msjNormal(o) {
   const t = +o.t;
   if (!isFinite(t) || t <= 0) return null;
   const m = { id: o.id, t, rol: o.rol === 'k' || o.rol === 'a' || o.rol === 'v' ? o.rol : '', kim: kisiNormal(o.kim) };
+  if (+o.yz > 0 && +o.yz < t) m.yz = +o.yz; // internetsiz yazılmış: yazıldığı an (190 kuyrukGonder)
   if (typeof o.txt === 'string') m.txt = o.txt.slice(0, 4000);
   if (o.to) {
     const to = kisiNormal(o.to);

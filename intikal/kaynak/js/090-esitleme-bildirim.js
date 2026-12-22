@@ -115,7 +115,7 @@ async function pushGonder(metin, keep) {
       method: 'POST',
       keepalive: !!keep,
       headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-      body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, baslik: 'HİSAR İntikal Takip', metin })
+      body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, baslik: 'HİSAR İntikal Takip', metin, haric: (kimBilgi() || {}).c })
     });
   } catch (e) {}
 }
@@ -268,8 +268,23 @@ function devredilsinMi(o) {
   if (!baskaCihaz || !(o.sb > b0 || (o.sb === b0 && o.cid > cihazKimlik()))) return false;
   /* tazelik: sunucu zamanı varsa ona, yoksa (eski yol) gönderenin saatine bakılır. Sunucu zamanı bu telefonun saatiyle,
      kendi satırından ölçülen farkla (CS.saatFark) karşılaştırılır: saati ileri olan telefon da devralmayı görür (R3-06) */
-  const yas = o._st ? Date.now() + (CS.saatFark || 0) - o._st : Date.now() - o.t;
+  const yas = o._st ? Date.now() + saatFarki() - o._st : Date.now() - o.t;
   return yas < 10 * 60000;
+}
+/* İzlenen konvoyun yeni olayları duyurulur (v259): son 10 dakikanınkiler sırayla hepsi (hareket ve mola dahil); daha eskilerin, bu oturumda
+   aynı intikalin yayını zaten işlenmişse yalnız sonuncusu. Önceden bir yayındaki olayların yalnız sonuncusu söyleniyor, ilk olay (hareket)
+   hiç söylenmiyordu */
+function olayDuyur(Y, o) {
+  const once = CS.duyuruSb === o.sb,
+    an = Date.now() + saatFarki(),
+    ani = e => (e.t === 'mx' && e.bit) || e.ts;
+  CS.duyuruSb = o.sb;
+  const S = Y.filter(e => (e.t === 'var' || e.t === 'gec' || e.t === 'mx') && !(e.t === 'mx' && e.kon && e.oto && !e.bit)).sort(
+      (a, b) => ani(a) - ani(b)
+    ),
+    T = S.filter(e => an - ani(e) < 10 * 60000);
+  const L_ = T.length ? T.slice(-3) : once ? S.slice(-1) : [];
+  if (L_.length) bildir(L_.map(evCumle).join(' '));
 }
 /* Kanaldan gelen canlı durumu işler. Takip telefonunda yalnız devralma denetlenir; izleyen telefonda ilerleme, olaylar ve
    maddeler alınır. Sıra ve yineleme denetimi sunucu zamanıyla yapılır: saati geri olan yeni yayıncı da işlenir (R3-06/07). */
@@ -285,7 +300,7 @@ async function uzakIsle(txt, sunucuT) {
   if (st) o._st = st;
   if (o.sb > (CS.sbGor || 0)) CS.sbGor = o.sb;
   // kendi satırı: yazım anındaki telefon saati (o.t) ile satırın sunucu zamanı arasındaki fark (ağ gecikmesi kadar pay)
-  if (st && +o.t && kendiYayinimMi(o)) CS.saatFark = st - o.t;
+  if (st && Math.abs(Date.now() - o.t) < 5 * 60000 && kendiYayinimMi(o)) saatFarkYaz(st, +o.t);
   if (watchId != null) {
     // başlatırken kanal okunurken karar verilmez: damga henüz düzeltilmemiş olabilir (basTTazele)
     if (CS.basTOkunuyor) return;
@@ -320,7 +335,7 @@ async function uzakIsle(txt, sunucuT) {
   anaAracOku(o.av);
   if (st) CS.uzakST = Math.max(CS.uzakST || 0, st);
   // yayının yaşı sunucu zamanından: uygulama açılınca okunan eski satır "az önce" sayılmaz, konvoy tahminle ilerletilmez (v248)
-  const alT = st ? Math.min(Date.now(), st - (CS.saatFark || 0)) : Date.now();
+  const alT = st ? Math.min(Date.now(), st - saatFarki()) : Date.now();
   CS.yayinAlT = alT;
   CS.yayinGelT = Date.now(); // bu telefona yeni yayın geldi (yaşı ne olursa olsun yayıncı susmuş değil: 380 odKontrol)
   if (o.y !== yon) {
@@ -377,12 +392,9 @@ async function uzakIsle(txt, sunucuT) {
   // al: yayının bu telefonda alındığı an (tahmini ilerleme gönderenin saatinden bağımsız yürür)
   CS.taban = { p: pp, t: o.t, sp: sp_, al: alT };
   if (o.ll) izYaz(); // geçilen yol: yola oturtulmuş yeriyle (100)
-  let yeni = null;
-  EV.forEach(e => {
-    if (!once.has(olayAdi(e)) && (Array.isArray(o.it) || e.t === 'mx' ? true : itEkle(e))) yeni = e;
-  });
+  const yeni = EV.filter(e => !once.has(olayAdi(e)) && (Array.isArray(o.it) || e.t === 'mx' ? true : itEkle(e)));
   saveProg();
-  if (yeni && once.size) bildir(evCumle(yeni));
+  olayDuyur(yeni, o);
   if (GM.w != null && !gpsAktifOlmali()) gpsDurdur(); // konvoy canlı: haritanın GPS kipi beklenmeden kapanır (280)
   $('gps').className = 'dot izle';
   render(false);
@@ -509,9 +521,15 @@ function kmtYaz() {
   sinifYaz(el, 'izle-son', true);
   sinifYaz($('kmtMadde'), 'izle-madde', true);
   if (b && b.t) {
-    const dk = Math.round((Date.now() - (b.al || b.t)) / 60000);
-    yaz(el, 'Son konum: saat ' + hm(b.t) + (dk >= 1 ? ' (' + sureYaz(dk * 60000) + ' önce)' : ' (az önce)'));
-    sinifYaz(el, 'izle-eski', dk >= 15);
+    const dk = Math.round((Date.now() - (b.al || b.t)) / 60000),
+      uyku = konakUykusu(); // konaklayan konvoyun telefonları uyur: eski konum uyarı değildir (252)
+    yaz(
+      el,
+      'Son konum: ' +
+        (gunFarki(b.t) ? saatGun(b.t) : 'saat ' + hm(b.t)) +
+        (dk < 1 ? ' (az önce)' : uyku ? '' : ' (' + sureYaz(dk * 60000) + ' önce)')
+    );
+    sinifYaz(el, 'izle-eski', dk >= 15 && !uyku);
   } else {
     yaz(el, 'Konvoydan konum bekleniyor…');
     sinifYaz(el, 'izle-eski', false);

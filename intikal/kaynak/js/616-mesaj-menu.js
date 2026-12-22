@@ -105,8 +105,8 @@ async function msjBilgi(m) {
       '</div>';
   } else {
     const U = ogUyeler(),
-      ok = U.filter(([c, x]) => (+x.og[''] || 0) >= m.t),
-      ok2 = U.filter(([c, x]) => (+x.og[''] || 0) < m.t);
+      ok = U.filter(([c, x]) => (+x.og[''] || 0) >= (m.ot || m.t)),
+      ok2 = U.filter(([c, x]) => (+x.og[''] || 0) < (m.ot || m.t));
     h +=
       '<h3 class="bolum-bas">Okuyanlar · ' +
       ok.length +

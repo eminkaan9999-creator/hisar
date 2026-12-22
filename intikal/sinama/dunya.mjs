@@ -344,9 +344,12 @@ function sahteKonumBetigi(ilk) {
       });
     } catch (_) {}
   }
+  // yas (ms): telefonun önbellekten verdiği eski konum; saati, konumun verildiği ana göre sabittir (her istekte aynı eski konum döner)
+  const saatle = k => (k && k.yas && !k.ts ? Object.assign(k, { ts: Date.now() - k.yas }) : k);
+  saatle(D.konum);
   const konumNesnesi = k => ({
     coords: { latitude: k.enlem, longitude: k.boylam, accuracy: k.dogruluk == null ? 8 : k.dogruluk, altitude: null, altitudeAccuracy: null, heading: k.yon == null ? null : k.yon, speed: k.hiz == null ? null : k.hiz },
-    timestamp: Date.now() - (k.yas || 0) // yas (ms): telefonun verdiği eski (önbellekteki) konum
+    timestamp: k.ts || Date.now()
   });
   const hataNesnesi = kod => ({ code: kod, message: '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
   const cagir = (f, v) => { try { f && f(v); } catch (e) { setTimeout(() => { throw e; }, 0); } };
@@ -379,7 +382,7 @@ function sahteKonumBetigi(ilk) {
   try { Object.defineProperty(Navigator.prototype, 'geolocation', { configurable: true, get: () => G }); } catch (_) {}
   try { Object.defineProperty(navigator, 'geolocation', { configurable: true, get: () => G }); } catch (_) {}
   D.ayarla = k => {
-    D.konum = k;
+    D.konum = saatle(k);
     D.hata = null;
     try { localStorage.setItem(ANAHTAR, JSON.stringify(k)); } catch (_) {}
     const p = konumNesnesi(k);

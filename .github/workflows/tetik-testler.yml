@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        t: [_wk_tani.js]
+        t: [_wk_tani2.js]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,4 +43,4 @@ jobs:
           rc=0
           TARAYICI=webkit timeout 900 node "tetik/test/${{ matrix.t }}" > /tmp/t.log 2>&1 || rc=$?
           echo "SONUC ${{ matrix.t }} çıkış=$rc :: $(grep -E 'geçti' /tmp/t.log | tail -1)"
-          cut -c1-1500 /tmp/t.log | head -300
+          grep -n -E "TANI|✗|Error" /tmp/t.log | cut -c1-1600 | head -60 || true

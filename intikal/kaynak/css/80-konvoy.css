@@ -218,6 +218,11 @@
   stroke-width: 3.5;
   stroke-opacity: 1;
 }
+/* tekrar oynatılırken haritanın kaynak yazısı üst köşededir: alttaki oynatma paneli onu yarım örtüyordu */
+body.tkAcik .hrt-harita .leaflet-bottom {
+  top: calc(var(--ga-ust, 0px) + 8px);
+  bottom: auto;
+}
 /* tekrar oynatılırken canlı araç işaretleri (480) gizlenir: haritada yalnız oynatılan iz ve araç görünür */
 body.tkAcik .arac-yay {
   visibility: hidden;

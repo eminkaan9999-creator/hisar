@@ -94,5 +94,5 @@ const olc = () => { const o = [], tasan = [], cakisan = [];
     check(!errs.length, 'Sayfa hatası yok', errs);
     await ctx.close();
   }
-  await browser.close(); srv.close(); finish('rapor_testi');
-})();
+  await browser.close(); srv.close(); process.exit(finish('rapor_testi') ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

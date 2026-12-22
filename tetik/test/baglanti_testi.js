@@ -76,7 +76,7 @@ const statusText = page => page.evaluate(() => document.getElementById('srcStatu
     const banner = await page.evaluate(() => { const b = document.getElementById('linkBanner'); return b.hidden ? '' : b.textContent; });
     const chip = await page.evaluate(() => document.getElementById('sessConn').textContent);
     check(/koptu/.test(banner) && /kaybolmayacak/.test(banner), 'Oturum ekranında kopma uyarısı: "ölçümler kaybolmayacak"', banner);
-    check(/BAĞLANIYOR/.test(chip), 'Oturum başlığında "BAĞLANIYOR"', chip);
+    check(/Bağlanıyor/.test(chip), 'Oturum başlığında "Bağlanıyor"', chip);
     await sleep(1700);
     await fake(page, () => { window.__fake.inRange = true; });
     const back = await waitFor(page, () => window.__hisar.ble.st === 'bagli', 8000);

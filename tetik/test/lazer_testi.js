@@ -118,7 +118,9 @@ const cm = d => Math.tan(d * Math.PI / 180) * 2500;          // derece → cm (2
   check(/Lazer 7\/8 atışta görüldü: toplam 51 puan/.test(oz), 'Oturum özeti: lazer 7/8 atışta görüldü, toplam 51 puan', oz.slice(0, 260));
 
   section('Gürültülü görüntü, güneşte soluk nokta');
-  await H(() => { window.__cam.gurultu = 3; }); await sleep(2500);
+  // Gürültü birden açılınca eşik ona yaklaşık 1 sn'de uyar (o arada birkaç karede aday çıkar; gerçek kamerada gürültü birden
+  // açılmaz). Denetim uyumdan sonraki son 2 sn'ye bakar: 3,5 sn beklenir (2,5 sn'de uyumun sonu pencereye girip testi ara sıra bozuyordu).
+  await H(() => { window.__cam.gurultu = 3; }); await sleep(3500);
   const yanlis = await H(() => { const K = window.__hisar.LZ.kare, t = K.length ? K[K.length - 1].t : 0; return { n: K.filter(f => f.t > t - 2000).length, nokta: K.filter(f => f.d && f.t > t - 2000).length }; });
   check(yanlis.n > 40 && yanlis.nokta === 0, `Kamera gürültüsünde (kanal başına σ=3) ${yanlis.n} karede yanlış nokta yok`, yanlis);
   r = await vurus([3, -2], { zayif: true });

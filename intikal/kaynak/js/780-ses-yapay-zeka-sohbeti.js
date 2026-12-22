@@ -307,6 +307,11 @@ async function asYakinYerel(kat) {
   } catch (_) {}
   return asKonus(metin + ' Yol tarifi açılıyor.', 6, { penceresiz: true });
 }
+// Kayda geçen iş (geçiş, mola) mesajdaki gibi geri sayımla yapılır: yanlış anlaşıldıysa "İptal"
+function asOnceSay(is, k, ham) {
+  asKonus(is + '. Vazgeçmek için İptal düğmesine dokunun.', 0);
+  asBekleBaslat(is, 5, () => asistanYap(Object.assign({}, k, { onayli: true }), ham));
+}
 // Tanınan komutu yapar ve sonucu söyler
 async function asistanYap(k, ham) {
   const yok = 'Aktif bir intikal yok.';
@@ -369,6 +374,7 @@ async function asistanYap(k, ham) {
     case 'molaVer': {
       if (watchId == null) return asKonus('Mola vermek için intikal takibinin açık olması gerekir.');
       if (yolMola()) return asKonus('Zaten moladasınız.');
+      if (!k.onayli) return asOnceSay('Mola başlatılacak', k, ham);
       await asOnaysiz(yolMolaBaslat);
       return asKonus(yolMola() ? 'Mola başlatıldı, saat ' + hm(yolMola().ts) + '. Bilgi notuna eklendi.' : 'Mola başlatılamadı.');
     }
@@ -645,6 +651,7 @@ async function asistanYap(k, ham) {
       const h = noktaHedef();
       if (!h) return asKonus('İşaretlenecek kontrol noktası kalmadı.');
       const ad_ = kod(h.k) + ' ' + ad(h.k);
+      if (!k.onayli) return asOnceSay(ad_ + ' geçildi yazılacak', k, ham);
       await asOnaysiz(noktaBas);
       return asKonus(
         gecilen.has(h.k)
@@ -680,7 +687,7 @@ async function asistanYap(k, ham) {
       if (!g.length) return asKonus('Geride kalan araç yok, konvoy toplu ilerliyor.');
       try {
         const x = g[0];
-        if (x.o.ll) navOrtala(x.o.ll, 12);
+        if (x.o.ll) aracHaritadaGoster(x.o.ll);
       } catch (_) {}
       return asKonus(
         g
@@ -721,9 +728,7 @@ async function asistanYap(k, ham) {
       const o = asAracBul(k.hedef);
       if (!o) return asKonus(k.hedef + ' bulunamadı. Plakayı ya da araç komutanının adını söyleyin.');
       if (!o.ll) return asKonus((o.plaka || o.ad) + ' için konum yok.');
-      try {
-        navOrtala(o.ll, 13);
-      } catch (_) {}
+      aracHaritadaGoster(o.ll);
       const g = asGoreli(o),
         yas = o.t ? Date.now() - o.t : 0;
       let t = (o.plaka || o.ad) + ' ';
@@ -762,6 +767,7 @@ async function asistanYap(k, ham) {
       const b = asBenLL();
       if (!b) return asKonus(kapali + 'Konumunuz henüz alınamadı.');
       try {
+        haritaGez();
         map.fitBounds([b, y.ll], { padding: [60, 60] });
       } catch (_) {}
       return asKonus(
@@ -824,11 +830,15 @@ function asDevamPlanla() {
   }, 350);
   return true;
 }
+// Telefon konuşma tanımayı bu uygulamaya hiç açmıyor (iPhone'da ana ekrana eklenen uygulama): bir ay yeniden denenmez, küre yazma alanını açar
+function asSrYok() {
+  return Date.now() - (+store.get('it_srYok') || 0) < 30 * 864e5;
+}
 // Mikrofonu açıp bir cümle dinler. op.bas: basılı tutarak konuşma · op.devam: sohbet kipinde ek dinleme · op.onay: evet/hayır
 function asistanBaslat(op) {
   op = op && op.type ? {} : op || {};
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
+  if (!SR || asSrYok()) {
     asPanelAc();
     $('asGirdi').focus();
     return;
@@ -863,11 +873,12 @@ function asistanBaslat(op) {
   let son = '',
     sonAlt = [],
     izinYok = false,
+    hizmetYok = false,
     agYok = false;
   AS.dinle = true;
   asDurumYaz();
   try {
-    if (navigator.vibrate) navigator.vibrate(15);
+    titret(15);
   } catch (_) {}
   r.onresult = e => {
     let t = '';
@@ -880,7 +891,8 @@ function asistanBaslat(op) {
     if (son && !r._iptal) asGeciciYaz(son);
   };
   r.onerror = e => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') izinYok = true;
+    if (e.error === 'service-not-allowed' && KUR_IOS && BAGIMSIZ) hizmetYok = true;
+    else if (e.error === 'not-allowed' || e.error === 'service-not-allowed') izinYok = true;
     else if (e.error === 'network') agYok = true;
   };
   r.onend = () => {
@@ -892,6 +904,19 @@ function asistanBaslat(op) {
     if (r._bitti) return;
     r._bitti = true;
     if (r._iptal) return asGeciciBitir('');
+    if (hizmetYok) {
+      store.set('it_srYok', Date.now());
+      asGeciciBitir('');
+      return asKonus(
+        'iPhone, ana ekrandaki uygulamada sesli komutu açmıyor. Yazma alanına dokunup klavyedeki mikrofonla söyleyin; yazıya çevrilir.',
+        0,
+        {
+          tur: 'hata',
+          baslik: 'Klavyenin mikrofonunu kullanın',
+          sessiz: true
+        }
+      );
+    }
     if (izinYok) {
       asGeciciBitir('');
       return asKonus(

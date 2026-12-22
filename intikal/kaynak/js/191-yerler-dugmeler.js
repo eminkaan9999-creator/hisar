@@ -8,13 +8,10 @@ $('fBildir').onclick = bildirAc;
 // arama penceresi
 $('mAra').addEventListener('input', araGirdi);
 $('mAra').addEventListener('keydown', araTus);
-// güvenli modda (001) telefondaki yer dizininde aranır (515); aranan yer dışarıya gönderilmez
-if (GUV) $('mAra').placeholder = 'Yer, köy, mahalle ya da kontrol noktası';
 $('araTemizle').onclick = araTemizle;
 $('mAraSon').addEventListener('click', araTikla);
 $('ovAra').addEventListener('pencere:acildi', araAcildi);
 $('ovAra').addEventListener('pencere:kapandi', araKapandi);
-$('araYt').onclick = () => ytAc();
 
 // kategori penceresi
 $('katSek').addEventListener('click', katSekme);
@@ -24,6 +21,7 @@ $('ovKat').addEventListener('pencere:kapandi', katKapandi);
 // yer ayrıntısı
 $('pdYol').addEventListener('click', poiYolTarifi);
 $('pdDurak').onclick = poiDurak;
+$('pdGit').onclick = poiGit;
 $('pdMola').onclick = poiMola;
 
 // haritadaki yerler süzgeci

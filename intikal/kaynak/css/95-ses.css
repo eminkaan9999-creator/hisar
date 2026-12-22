@@ -88,34 +88,74 @@
 }
 
 /* ── Ses seçimi penceresi ── */
-.ses-ipucu {
-  margin: var(--b2) var(--b1) 0;
-}
-.ses-ayar {
-  margin-top: var(--b2);
-}
-.ses-ayar + .ses-ayar {
-  margin-top: var(--b4);
-}
-.ses-ayar-bas {
+.ses-kartlar {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--b2);
-  padding: 0 var(--b1);
-  font-size: var(--y17);
-  font-weight: 600;
 }
-.ses-ayar-deger {
-  color: var(--yazi-2);
-  font-size: var(--y15);
-  font-weight: 500;
-}
-.ses-ayar-uc {
+/* kart: soldaki geniş alan sesi seçer, sağdaki düğme dinletir */
+.ses-kart {
   display: flex;
-  justify-content: space-between;
-  padding: 0 var(--b1);
+  align-items: center;
+  gap: var(--b2);
+  padding-right: var(--b3);
+  border: 1px solid var(--cizgi-2);
+  border-radius: var(--kose-2);
+  background: var(--yuzey-2);
 }
-.ses-sifirla {
-  margin-top: var(--b4);
+.ses-kart-sec {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  gap: var(--b3);
+  min-width: 0;
+  min-height: 76px;
+  padding: var(--b2) 0 var(--b2) var(--b4);
+  color: var(--yazi);
+  font-size: var(--y20);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+}
+.ses-kart .satir-ik {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.ses-kart .satir-ik > .ik {
+  width: 24px;
+  height: 24px;
+}
+.ses-kart .dugme-ik {
+  border-radius: 50%;
+}
+.ses-kart.secili {
+  border-color: var(--vurgu);
+  background: var(--vurgu-zemin);
+  box-shadow: inset 0 0 0 1px var(--vurgu);
+}
+.ses-kart.secili .satir-ik {
+  background: var(--vurgu);
+  color: var(--koyu);
+}
+.ses-kart.secili .satir-alt {
+  color: var(--yazi-2);
+}
+.ses-kart.yok .ses-kart-sec {
+  opacity: 0.5;
+}
+.ses-kart.caliyor .dugme-ik {
+  border-color: transparent;
+  background: var(--vurgu);
+  color: var(--koyu);
+}
+.ses-hiz > button {
+  min-height: var(--dokun);
+}
+.ses-hiz > [aria-checked='true'] {
+  background: var(--yuzey-4);
+  color: var(--yazi);
+}
+.ses-kunye {
+  margin: var(--b4) var(--b1) 0;
 }

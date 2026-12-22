@@ -292,7 +292,7 @@ async function sesKayitBasla() {
     KY.an = null;
   }
   try {
-    navigator.vibrate && navigator.vibrate(20);
+    titret(20);
   } catch (_) {}
   clearTimeout(KY.bitirZ);
   KY.bitirZ = setTimeout(() => {

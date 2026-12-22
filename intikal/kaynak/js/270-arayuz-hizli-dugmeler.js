@@ -102,8 +102,11 @@ function bdTikla(e) {
 function bdMetin(x) {
   let yer = '';
   try {
-    const n = nextIdx();
-    if (n >= 0) yer = ' · ' + kod(n) + ' ' + ad(n) + ' noktasına ' + Math.max(0, Math.round((WPD[n] - prog) / 1000)) + ' km kala';
+    // araç telefonu konvoyun değil kendi yerini yazar
+    const r = watchId == null && AR.w != null && AR.ll ? projeKonvoy(AR.ll) : null,
+      d = r ? r.d : prog,
+      n = r ? (r.off < 5000 ? WPD.findIndex(w => w > d + 200) : -1) : nextIdx();
+    if (n >= 0) yer = ' · ' + kod(n) + ' ' + ad(n) + ' noktasına ' + Math.max(0, Math.round((WPD[n] - d) / 1000)) + ' km kala';
   } catch (_) {}
   let bz = null;
   try {
@@ -131,7 +134,7 @@ async function bdGonder(no, dogrudan) {
     return false;
   }
   const met = bdMetin(x),
-    q = { met, t: Date.now() },
+    q = { met, t: Date.now(), id: yeniId() },
     oturum = BD.oturum;
   const kapat = () => {
     if (!dogrudan && oturum === BD.oturum) pencereKapat('ovBildir');
@@ -161,7 +164,7 @@ async function bdGonder(no, dogrudan) {
   }, 20000);
   let ok = false;
   try {
-    ok = await msjGonder(met, '');
+    ok = await msjGonder(met, '', q.id);
   } catch (_) {}
   bitti = true;
   clearTimeout(t1);
@@ -222,7 +225,7 @@ async function bdKuyrukGonder(hemen) {
       }
       let ok = false;
       try {
-        ok = await msjGonder(q.met + (Date.now() - q.t > 60000 ? ' (gecikmeli iletildi)' : ''), '');
+        ok = await msjGonder(q.met + (Date.now() - q.t > 60000 ? ' (gecikmeli iletildi)' : ''), '', q.id);
       } catch (_) {}
       if (!ok) {
         hata = true;

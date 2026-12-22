@@ -648,9 +648,11 @@ const BOLUMLER = {
       const hBek = s1.iz.find(x => x.m > 150).t,
         sBek = s2.iz.find(x => x.m - 6000 > 150).t;
       dogrula(Y && Y.b.ad === 'Kocapınar' && Y.s.ad === 'Tepeören', 'kayıt başı ve sonu: ' + JSON.stringify(Y && [Y.b, Y.s]));
-      dogrula(Y.h && Math.abs(Y.h.t - hBek) < 2000, 'hareket anı: ' + JSON.stringify(Y.h) + ' beklenen ' + hBek);
+      // yerinde duran telefon konumu 15 sn'de bir alır (000 KNM, v248): kalkış en çok o kadar (ve sınamanın bir adımı) geç görülür
+      const PAY = 26000;
+      dogrula(Y.h && Math.abs(Y.h.t - hBek) < PAY, 'hareket anı: ' + JSON.stringify(Y.h) + ' beklenen ' + hBek);
       dogrula(
-        Y.d.length === 1 && Math.abs(Y.d[0].t - varis) <= 15000 && Math.abs(Y.d[0].s - sBek) < 2000,
+        Y.d.length === 1 && Math.abs(Y.d[0].t - varis) <= 15000 && Math.abs(Y.d[0].s - sBek) < PAY,
         'duraklama: ' + JSON.stringify(Y.d) + ' varış ' + varis + ' kalkış ' + sBek
       );
       dogrula(Math.abs(Y.m - C.top) / C.top < 0.03, 'yol: ' + Math.round(Y.m));

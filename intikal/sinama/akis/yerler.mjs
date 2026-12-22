@@ -31,7 +31,9 @@ import {
   anaEkran,
   konumYurut,
   intikalBaslat,
-  intikalDurdur
+  intikalDurdur,
+  mesafe,
+  yolParcasi
 } from '../dunya.mjs';
 
 const arg = process.argv.slice(2);
@@ -292,7 +294,8 @@ const haritaNokta = (t, ox, oy) =>
   t.page.evaluate(
     ([ox, oy]) => {
       const m = document.getElementById('map').getBoundingClientRect(),
-        alt = Math.min(m.bottom, document.getElementById('panel').getBoundingClientRect().top);
+        pr = document.getElementById('panel').getBoundingClientRect(),
+        alt = pr.height ? Math.min(m.bottom, pr.top) : m.bottom; // haritadan yer seçilirken panel gizlidir (v248)
       const bos = (x, y) => {
         const e = document.elementFromPoint(x, y);
         return e && e.closest('#map') && !e.closest('.leaflet-control-container, .leaflet-marker-icon, .leaflet-interactive');
@@ -583,8 +586,8 @@ async function kategoriHatalari(dunya, B) {
   await pencereKapat(B, 'ovKat');
 }
 
-// Kurucu "Yol tarifi"ni ve "Güzergah ve araçlar"ı yetkililere ayırınca sürücüde (B) bu alanın düğmeleri o işlere ikinci
-// kapı olmamalı: yer ayrıntısında "Durak ekle"/"Yol tarifi", Ara penceresinde "Yol tarifi al" gizlenir; ayar kalkınca geri gelir
+// Kurucu "Yol tarifi"ni ve "Güzergahı düzenle"yi yetkililere ayırınca sürücüde (B) bu alanın düğmeleri o işlere ikinci kapı
+// olmamalı: yer ayrıntısında "Durak ekle" ve "Yol tarifi" gizlenir; ayar kalkınca geri gelir
 async function yetkiKapilari(B) {
   const p = B.page;
   const ayrinti = async () => {
@@ -593,7 +596,7 @@ async function yetkiKapilari(B) {
     await p.locator('#katListe .satir', { hasText: 'Örnek Enerji' }).click();
     await p.waitForSelector('#ovPoi.open');
   };
-  const gizli = () => p.evaluate(() => ['pdDurak', 'pdYol', 'pdAlt'].map(i => document.getElementById(i).hidden));
+  const gizli = () => p.evaluate(() => ['pdDurak', 'pdYol'].map(i => document.getElementById(i).hidden));
   // açıkken: "Durak ekle" yeri güzergah düzenleyicisine taslak nokta olarak ekler
   await ayrinti();
   dogrula(
@@ -621,24 +624,17 @@ async function yetkiKapilari(B) {
     'sürücüde menü öğeleri gizlenmedi'
   );
   await ayrinti();
-  dogrula((await gizli()).every(Boolean), 'gizli işe ikinci kapı (pdDurak, pdYol, pdAlt): ' + JSON.stringify(await gizli()));
+  dogrula((await gizli()).every(Boolean), 'gizli işe ikinci kapı (pdDurak, pdYol): ' + JSON.stringify(await gizli()));
+  dogrula(!(await gorunur(B, '#pdGit')), '"Buraya yola çık" (hızlı konvoy) yalnız komutana çıkmalı');
   await resim(B, 'yer-ayrinti', 'yetkisiz');
   await tasmaYok(B, '#ovPoi .sheet', 'yer ayrıntısı (yetkisiz)');
   await anaEkran(B);
-  await p.evaluate(() => document.getElementById('bYerAra').click()); // Menü → Yer ara (v242)
-  await p.waitForSelector('#ovAra.open');
-  dogrula(!(await gorunur(B, '#araYt')), 'Ara penceresinde "Yol tarifi al" gizlenmedi');
-  await pencereKapat(B, 'ovAra');
   // ayar kalkınca düğmeler geri gelir
   await p.evaluate(e => {
     if (e == null) localStorage.removeItem('it_ayar');
     else localStorage.setItem('it_ayar', e);
     yetkiUygula();
   }, eski);
-  await p.evaluate(() => document.getElementById('bYerAra').click()); // Menü → Yer ara (v242)
-  await p.waitForSelector('#ovAra.open');
-  dogrula(await gorunur(B, '#araYt'), 'ayar kalkınca "Yol tarifi al" geri gelmedi');
-  await pencereKapat(B, 'ovAra');
   await ayrinti();
   dogrula(
     (await gizli()).every(g => !g),
@@ -804,7 +800,7 @@ async function ytKonumsuz(dunya, B) {
   await p.waitForSelector('#ovAra.open');
   dogrula((await metin(B, '#araBaslik')) === 'Varış noktası', 'seçim kipinde başlık "Varış noktası" olmalı');
   dogrula(
-    await p.evaluate(() => document.getElementById('mKat').hidden && document.getElementById('araAlt').hidden),
+    await p.evaluate(() => document.getElementById('mKat').hidden),
     'seçim kipinde çipler ve alt düğme gizli olmalı'
   );
   await p.waitForFunction(() => /Konumunuz/.test(document.getElementById('mAraSon').textContent));
@@ -919,7 +915,8 @@ async function yolTarifiBolumu(dunya, A, B) {
   });
   await ustusteYok(A, '#ytNav', 'yönlendirme şeridi');
   dogrula((await metin(A, '#ytNavTal')) === 'Sağa dönün', 'ilk manevra "Sağa dönün" olmalı: ' + (await metin(A, '#ytNavTal')));
-  dogrula((await izleyen()) === izleyen0 + 1, 'yönlendirme kendi konum izlemesini açmadı');
+  // bütün işler telefonun tek konum izlemesini paylaşır (v248): ikinci izleme açılmaz
+  dogrula((await izleyen()) === 1, 'yönlendirme sırasında tek konum izlemesi olmalı: ' + (await izleyen()));
   await p.evaluate(() => {
     window.__ytTal = [];
     window.__ytYazim = 0;
@@ -946,7 +943,7 @@ async function yolTarifiBolumu(dunya, A, B) {
   dogrula(tal.L.join('|') === 'Sağa dönün|Sola dönün|Varış noktasına ulaştınız', 'manevralar sırayla değişmedi: ' + tal.L.join(' | '));
   dogrula(tal.n <= tal.L.length + 2, 'manevra yazısı değişmeden de yazıldı (' + tal.n + ' yazım)');
   await p.waitForFunction(() => !document.getElementById('ytUst').hidden && document.getElementById('ytNav').hidden);
-  dogrula((await izleyen()) === izleyen0, 'varışta yönlendirmenin konum izlemesi kapanmadı');
+  dogrula((await izleyen()) <= Math.max(1, izleyen0), 'varışta fazladan konum izlemesi kaldı: ' + (await izleyen()));
   await resim(A, 'yol-tarifi', 'varis', { toast: true });
   // varıştan sonra yol tarifi özeti açık kalır; kullanıcı kapatır (alt çubuk yol tarifinde gizli)
   await p.click('#ytKapat2');
@@ -973,7 +970,7 @@ async function yolTarifiBolumu(dunya, A, B) {
   }));
   dogrula(!temiz.pin && temiz.ust && temiz.alt && temiz.nav, 'kapatınca temizlenmedi: ' + JSON.stringify(temiz));
   await p.waitForFunction(() => !(history.state && history.state.hk), null, { timeout: 5000 });
-  dogrula((await izleyen()) === izleyen0, 'kapatınca konum izlemesi sürüyor');
+  dogrula((await izleyen()) <= Math.max(1, izleyen0), 'kapatınca fazladan konum izlemesi kaldı: ' + (await izleyen()));
   n0 = osrm().length;
   await uyu(3000);
   dogrula(osrm().length === n0, 'kapandıktan sonra yol isteği sürüyor');
@@ -1200,28 +1197,29 @@ async function hizBolumu(dunya, A) {
   const { sunucu } = dunya;
   const p = A.page;
   await anaEkran(A);
-  const YOL = { type: 'trunk', name: 'Sahte Devlet Yolu', mahalle: false };
+  const nereden = yolda(0.05),
+    nereye = yolda(0.6);
+  // yolun tipi haritanın kendi verisinden (025): 700 m ana yol, sonra sokak. Adres servisine konum gitmemeli
+  const oran = 700 / mesafe(nereden, nereye),
+    ek_ = [nereden[0] + (nereye[0] - nereden[0]) * oran, nereden[1] + (nereye[1] - nereden[1]) * oran],
+    parca = '**/harita-tr/13/**';
+  await p.route(parca, r => {
+    const [, x, y] = /13\/(\d+)\/(\d+)/.exec(r.request().url());
+    return r.fulfill({
+      body: yolParcasi(+x, +y, [
+        { sinif: 'trunk', tek: 1, ad: 'Sahte Devlet Yolu', hat: [nereden, ek_] },
+        { sinif: 'minor', ad: 'Okul Sokağı', hat: [ek_, nereye] }
+      ])
+    });
+  });
+  await A.yenile(); // önceki bölümlerde okunan gerçek parça bellekte kalmasın
+  await anaEkran(A);
   let ters = 0;
   sunucu.dis.ayar.yer = url => {
-    if (/\/reverse/.test(url.pathname) && url.searchParams.get('extratags') && url.searchParams.get('zoom') === '17') {
-      ters++;
-      return {
-        durum: 200,
-        tur: 'application/json',
-        govde: JSON.stringify({
-          category: 'highway',
-          type: YOL.type,
-          name: YOL.name,
-          address: { road: YOL.name, ...(YOL.mahalle ? { neighbourhood: 'Okul Mahallesi' } : {}) },
-          extratags: {}
-        })
-      };
-    }
+    if (/\/reverse/.test(url.pathname) && url.searchParams.get('extratags')) ters++;
     return yerYanit(sunucu, url);
   };
   await intikalBaslat(A);
-  const nereden = yolda(0.05),
-    nereye = yolda(0.6);
   let r = await konumYurut(A, {
     dan: nereden,
     a: nereye,
@@ -1232,13 +1230,9 @@ async function hizBolumu(dunya, A) {
   });
   dogrula(r.kosul, 'hız sınırı göstergesi konvoyun sınırıyla (80) görünmedi: ' + (await metin(A, '#hizTab')));
   dogrula(/Konvoy hız sınırı/.test(await metin(A, '#hizTab')), 'kaynak "Konvoy hız sınırı" yazmalı');
-  dogrula(ters >= 1, 'yol tipi sorulmadı');
   await resim(A, 'ana', 'hiz-konvoy');
   await tasmaYok(A, '#panel', 'bilgi paneli (hız göstergesi)');
-  // yol tipi değişir (yerleşim yeri): sınır 50, hız 79 km/sa → aşım
-  YOL.type = 'residential';
-  YOL.name = 'Okul Sokağı';
-  YOL.mahalle = true;
+  // sokağa girer (yerleşim yeri): sınır 50, hız 79 km/sa → aşım
   r = await konumYurut(A, {
     dan: r.konum,
     a: nereye,
@@ -1268,6 +1262,8 @@ async function hizBolumu(dunya, A) {
   // takip bitince gösterge kalkar
   await intikalDurdur(A);
   await p.waitForFunction(() => document.getElementById('hizTab').hidden, null, { timeout: 15000 });
+  dogrula(!ters, 'yol tipi için adres servisine konum gitmemeli');
+  await p.unroute(parca);
   sunucu.dis.ayar.yer = 'sahte';
 }
 

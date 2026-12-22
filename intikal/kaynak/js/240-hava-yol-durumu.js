@@ -97,7 +97,7 @@ function havaCumle(h) {
 }
 // Havası sorulan yerler: bulunulan yer + geçilmemiş ilk üç kontrol noktası
 function havaYerleri() {
-  const here = lastFix && !offRoute ? lastFix : pointAt(prog);
+  const here = aracYeri();
   const cy = (() => {
     let b = 0,
       bd = 1e12;
@@ -121,6 +121,8 @@ function havaYerleri() {
   return L;
 }
 // Havayı alır (en çok 4,5 dakikada bir; 8 km'den fazla yer değişince dakikada bir); zorla: beklemeden
+// Nota ve görsele bu kadar eski hava yazılmaz (ana ekran 15 dakikadan sonra "Güncel değil" der)
+const HAVA_NOT_ESKI = 3 * 3600e3;
 async function havaGetir(zorla) {
   if (!R.length) return; /* güvenli modda (001) hava, konum göndermeden Türkiye geneli tablodan gelir (235) */
   const yer = havaYerleri();
@@ -209,19 +211,19 @@ async function metarEkle(ll) {
         MET.ll = ll.slice();
       }
     } else
-    try {
-      const r = await fetch(SB + '/functions/v1/hava?lat=' + ll[0].toFixed(3) + '&lon=' + ll[1].toFixed(3), {
-        headers: { apikey: SBK, Authorization: 'Bearer ' + SBK }
-      });
-      if (r.ok) {
-        const j = await r.json();
-        if (j && j.ist) {
-          MET.m = j;
-          MET.t = Date.now();
-          MET.ll = ll.slice();
+      try {
+        const r = await fetch(SB + '/functions/v1/hava?lat=' + ll[0].toFixed(3) + '&lon=' + ll[1].toFixed(3), {
+          headers: { apikey: SBK, Authorization: 'Bearer ' + SBK }
+        });
+        if (r.ok) {
+          const j = await r.json();
+          if (j && j.ist) {
+            MET.m = j;
+            MET.t = Date.now();
+            MET.ll = ll.slice();
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
   }
   const m = MET.m;
   if (!m || !m.ist) return;
@@ -320,6 +322,13 @@ function havaGeceMi(ll, t) {
   }
 }
 // Ekrandaki hava simgesinin adı; burasi: bulunulan yer (elle seçilen yağış yalnız ona uygulanır)
+// Renkli hava simgesi (html/006 h-…): simge adı havaSimge'den; renkli karşılığı yoksa çizgi simge
+const HAVA_RENK = ['gunes', 'ay', 'gunes-bulut', 'bulut', 'yagmur', 'kar', 'firtina', 'sis'];
+function havaIk(ad, sinif) {
+  return HAVA_RENK.includes(ad)
+    ? '<svg class="hava-renk' + (sinif ? ' ' + sinif : '') + '" viewBox="0 0 48 48" aria-hidden="true"><use href="#h-' + ad + '"/></svg>'
+    : ik(ad, sinif);
+}
 function havaSimge(h, gece, burasi) {
   const c = h.c;
   if (burasi && yagisElle() === 'Karlı') return 'kar';
@@ -414,7 +423,7 @@ function havaYaz() {
       '<span class="satir-ik ' +
       (gk || yd !== 'Normal' ? 'uyari' : 'bilgi') +
       '">' +
-      ik(havaSimge(h, havaGeceMi(HAVA.ll, Date.now()), true)) +
+      havaIk(havaSimge(h, havaGeceMi(HAVA.ll, Date.now()), true)) +
       '</span><span class="satir-govde"><span class="satir-ad">' +
       esc(bas) +
       '</span><span class="satir-alt"><span' +
@@ -497,7 +506,7 @@ function havaAyrintiYaz() {
       '"><div class="kart-bas"><span class="satir-ik ' +
       (ton || 'bilgi') +
       '">' +
-      ik(havaSimge(h, gece, true)) +
+      havaIk(havaSimge(h, gece, true)) +
       '</span><h3 class="kart-ad">' +
       esc((h.desc || WMO[h.c] || '–') + ' ' + havaDerece(h.t)) +
       '<small>' +
@@ -543,7 +552,7 @@ function havaAyrintiYaz() {
             .map(
               p =>
                 '<div class="satir sikisik"><span class="satir-ik">' +
-                ik(havaSimge(p, gece, false)) +
+                havaIk(havaSimge(p, gece, false)) +
                 '</span><span class="satir-govde"><span class="satir-ad kes">' +
                 esc(p.ad) +
                 '</span><span class="satir-alt">' +

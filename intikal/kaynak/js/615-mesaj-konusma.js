@@ -545,7 +545,7 @@ $('msjAkis').addEventListener('pointerdown', e => {
     BS.uzun = true;
     MS.uzunT = Date.now();
     try {
-      navigator.vibrate && navigator.vibrate(15);
+      titret(15);
     } catch (_) {}
     const m = balonMesaj(b);
     if (m) msjMenu(m);

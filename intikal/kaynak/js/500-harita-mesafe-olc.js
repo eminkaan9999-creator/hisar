@@ -77,6 +77,7 @@ function olcBasla() {
   if (!map.hasLayer(OLC.ly)) OLC.ly.addTo(map);
   document.body.append(olcKart());
   geriEkle('olc', olcBitir);
+  haritaSecYaz();
   olcCiz();
 }
 // Ölçmeyi bitirir: çizim silinir, şerit sökülür
@@ -86,6 +87,7 @@ function olcBitir() {
   OLC.P = [];
   OLC.ly.clearLayers();
   if (OLC.kart) OLC.kart.remove();
+  haritaSecYaz();
   geriSil('olc');
 }
 map.on('click', e => {

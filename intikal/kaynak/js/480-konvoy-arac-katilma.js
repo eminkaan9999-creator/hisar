@@ -180,6 +180,8 @@ async function aracBasla() {
     return;
   }
   if (AR.w != null) return;
+  // canlı konum açıksa paylaşım araca geçer: ikisi aynı satıra yazıyordu, telefon listede bir araç bir kişi oluyordu (v248)
+  if (CK.w != null) canliAracaGec();
   try {
     AR.w = konumIzle(
       p => {
@@ -193,15 +195,12 @@ async function aracBasla() {
         try {
           if (aracSapmaIzliyor()) sapmaKontrol(AR.ll, AR.sp, 'arac');
         } catch (_) {}
-        if (Date.now() - AR.son > 10000) aracGonder();
+        if (Date.now() - AR.son > (AR.sp > 1.5 ? 12000 : 25000)) aracGonder();
       },
-      () => {},
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
+      () => {}
     );
   } catch (_) {}
-  try {
-    wake = await navigator.wakeLock.request('screen');
-  } catch (_) {}
+  ekranAcikTut();
   store.set('it_aracAktif', 1);
   store.set('it_ayrilBekle', 0); // yeniden katılan araç için bekleyen "ayrıldı" satırı artık gönderilmez
   if (!CS.izle) izlemeBaslat(true);
@@ -226,7 +225,7 @@ async function aracBirak() {
   )
     return;
   try {
-    navigator.geolocation.clearWatch(AR.w);
+    konumBirak(AR.w);
   } catch (_) {}
   AR.w = null;
   try {
@@ -267,7 +266,9 @@ async function aracGonder(ayril) {
     }
   } /* duruş başlangıcı: izleyen mola süresini doğru görsün */
   const a = store.get('it_arac') || {},
-    k = kimBilgi();
+    k = kimBilgi(),
+    an = Date.now(),
+    yas = AR.ft ? an - AR.ft : 0; // GPS kesildiyse son konum yeniymiş gibi yazılmaz: komutan "yolda, az önce" görmesin (v248)
   const ok = await satirYaz('v' + k.c, {
     c: k.c,
     ad: k.ad || '',
@@ -280,10 +281,10 @@ async function aracGonder(ayril) {
     kom: a.kom || '',
     tel: a.tel || '',
     ll: AR.ll || null,
-    sp: AR.sp,
+    sp: yas > 30000 ? 0 : AR.sp,
     acc: AR.acc,
     hd: AR.hd == null ? null : AR.hd,
-    t: Date.now(),
+    t: yas > 60000 && !ayril ? AR.ft : an,
     dur0: AR.dur0 || 0,
     ayril: !!ayril,
     yk: ayril ? undefined : ykOzetGuvenli(),
@@ -319,9 +320,10 @@ function aracKart() {
     return;
   }
   const [iTon, iIk, iMetin, iDugme] = aracIzin(),
-    gonderiyor = navigator.onLine !== false && Date.now() - AR.gitT < 60000,
-    konumVar = AR.ft && Date.now() - AR.ft < 60000,
+    konumVar = !!AR.ft && Date.now() - AR.ft < 60000,
+    gonderiyor = konumVar && navigator.onLine !== false && Date.now() - AR.gitT < 60000,
     izinSatiri = '<p class="sira dipnot ton-yazi ' + iTon + '">' + ik(iIk, 'ik-16') + '<span>' + esc(iMetin) + '</span></p>';
+  sinifYaz(el, 'gor', !on || iTon !== 'olumlu' || !gonderiyor); // küçük panelde de görünür: katılma çağrısı ya da sorun
   let h;
   if (on)
     h =
@@ -427,7 +429,7 @@ function aracKay(o, M, hedef) {
   const bas = M.m.getLatLng(),
     b0 = [bas.lat, bas.lng];
   if (M.anim) cancelAnimationFrame(M.anim);
-  if (hav(b0, hedef) < 2 || hav(b0, hedef) > 3000 || document.hidden) {
+  if (hav(b0, hedef) < 2 || hav(b0, hedef) > 3000 || document.hidden || haritaOrtulu()) {
     M.m.setLatLng(hedef);
     M.anim = 0;
     return;
@@ -466,7 +468,7 @@ function aracIsaretKur(M) {
   M.arkaEl = el.querySelector('.arac-arka');
   return el;
 }
-// İşareti aracın son durumuna getirir: yön oku (yürürken) ya da tip simgesi, soluk (bayat), alarm (rota dışı / kopuk),
+// İşareti aracın son durumuna getirir: üstten görünüşü (tipi belliyse), yoksa yön oku (yürürken) ya da tip simgesi, soluk (bayat), alarm (rota dışı / kopuk),
 // seçili, sınırı aşan hız rozeti, kilit (konum arka plandan: telefon kilitli). Yalnız değişen öznitelik yazılır.
 function aracIsaretYaz(M) {
   const o = M.o,
@@ -474,13 +476,16 @@ function aracIsaretYaz(M) {
   if (!o || !el) return;
   const eski = (Date.now() - o.t) / 60000 > 5,
     yuru = M.hareket && M.hd != null,
-    simge = yuru ? 'yon' : aracTipIk(o.tip, o.tur);
+    u = o.tur === 'kisi' ? '' : aracUst(o.tip), // tipi belli araç üstten görünüşüyle, son yönüne dönük
+    simge = u ? 'u-' + u : 'i-' + (yuru ? 'yon' : aracTipIk(o.tip, o.tur));
   if (M.simge !== simge) {
     M.simge = simge;
-    M.use.setAttribute('href', '#i-' + simge);
-    sinifYaz(M.svg, 'arac-tip-ik', !yuru);
+    M.use.setAttribute('href', '#' + simge);
+    M.svg.setAttribute('viewBox', u ? '0 0 40 72' : '0 0 24 24');
+    sinifYaz(el, 'kusb', !!u);
+    sinifYaz(M.svg, 'arac-tip-ik', !u && !yuru);
   }
-  const yon = yuru ? Math.round(M.hd) : null;
+  const yon = u ? Math.round(M.hd || 0) : yuru ? Math.round(M.hd) : null;
   if (M.yon !== yon) {
     M.yon = yon;
     if (yon == null) el.style.removeProperty('--yon');
@@ -597,7 +602,7 @@ function aracCiz() {
       off = 1e12;
     o._d = null;
     try {
-      const r_ = project(o.ll);
+      const r_ = projeKonvoy(o.ll);
       off = r_.off;
       if (r_.off < 20000) {
         o._d = r_.d;
@@ -697,12 +702,11 @@ function aracOzetCiz() {
   htmlYaz(el, h + '</div>');
   gizle(el, false);
 }
-setInterval(() => {
-  if (!document.hidden) araclarOku();
-}, 10000);
+// konumunu gönderen telefonda iki yayında bir (≈24 sn): sürücünün ekranı için yeter, verici ve pil dinlenir
+agIsi(() => (watchId != null || AR.w != null ? 22000 : agAra(15000, 45000)()), araclarOku);
 setTimeout(araclarOku, 5000);
 setInterval(() => {
-  if (AR.w != null && Date.now() - AR.son > 10000) aracGonder();
+  if (AR.w != null && Date.now() - AR.son > 25000) aracGonder();
   aracKart();
 }, 10000);
 // Çekim gidince araç kartı hemen "gönderilemiyor" der; çekim gelince konum beklemeden gönderilir

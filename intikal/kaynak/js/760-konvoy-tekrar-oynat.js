@@ -129,6 +129,7 @@ function tkAc() {
     follow = false;
     menuDurum('bFollow', false);
     gizle($('bOrtala'), true);
+    haritaGez(); // kendi konumumuz da haritayı çekmesin (280)
     map.fitBounds(L.latLngBounds(P.map(p => [p[0], p[1]])), { padding: [60, 60] });
     TK.t1 = setTimeout(() => {
       try {

@@ -1,12 +1,12 @@
 // ===== Yüzer göstergeler: basılı tut → sürükle (yeri hatırlanır) =====
-// Hız göstergesi, varış göstergeleri, konum şeridi ve harita düğmeleri haritanın üstünde istenen yere taşınabilir.
+// Hız göstergesi ve konum şeridi haritanın üstünde istenen yere taşınabilir (harita düğmeleri ve varış bilgisi yerindedir).
 // Kayma yalnız translate ile (--w-x / --w-y, .ana-tasindi); gösterge haritanın kutusu içinde tutulur: panel büyüyüp harita
 // küçülünce gösterge görünür kalır, panel küçülünce kullanıcının bıraktığı yere döner (kayıtlı yer değişmez).
-// it_wPos: { v: 2, <kimlik>: [x, y] }. Eski (v220) kayıtlar tam ekran haritaya göreydi: okunmaz.
-const YUZER = { id: ['navHiz', 'navEta', 'gpsSerit', 'navFab'], P: { v: 2 } };
+// it_wPos: { v: 3, <kimlik>: [x, y] }. Eski kayıtlar başka yerleşime göreydi: okunmaz.
+const YUZER = { id: ['navHiz', 'gpsSerit'], P: { v: 3 } };
 (() => {
   const k = store.get('it_wPos');
-  if (k && k.v === 2) YUZER.P = k;
+  if (k && k.v === 3) YUZER.P = k;
 })();
 // Kayıtlı yeri haritanın kutusuna sığdırarak uygular (ölçülemiyorsa, ör. gizliyken, olduğu gibi)
 const yuzerUygula = (e, i) => {
@@ -58,7 +58,7 @@ const yuzerUygula = (e, i) => {
         yut = true;
         e.classList.add('ana-surukle');
         try {
-          if (navigator.vibrate) navigator.vibrate(15);
+          titret(15);
         } catch (_) {}
         try {
           e.setPointerCapture(pid);
@@ -153,10 +153,30 @@ const yuzerUygula = (e, i) => {
     B.forEach(b => ro.observe(b));
   } catch (_) {}
 })();
+// Haritadan yer seçilirken (varış, durak ekleme ve sürükleme, plan noktası, ölçme) harita bütün ekrandır: arama çubuğu, panel ve ana işler çekilir
+// (31: body.haritaSec), yönerge üstte durur. Kipi açıp kapatanlar çağırır (350, 140, 500)
+function haritaSecYaz() {
+  sinifYaz(document.body, 'haritaSec', !!(HZ.hm || DZ.sec || DZ.surukle || PL.ekle || OLC.on));
+}
 // Göstergeleri varsayılan yerlerine alır (menü: "Gösterge yerlerini sıfırla")
 function wSifirla() {
-  YUZER.P = { v: 2 };
+  YUZER.P = { v: 3 };
   store.set('it_wPos', YUZER.P);
   YUZER.id.forEach(i => yuzerUygula($(i), i));
   toast('Göstergeler varsayılan yerine alındı');
+}
+/* Hız halkası (v248): dolusu hız (tam 140 km/sa); sınıra 5 km/sa kala sarı, sınır 3 km/sa aşılınca kırmızı. Yanındaki levha geçerli
+   sınırdır (490 hzSinir); sınır 0 ise (yalnız haritaya bakılıyor) levha ve renk yoktur */
+function hizHalka(v, sinir) {
+  const e = $('navHiz'),
+    o = (Math.max(0, Math.min(140, +v || 0)) / 140).toFixed(3),
+    s = Math.round(+sinir) || 0;
+  if (e._hz !== o) {
+    e._hz = o;
+    e.style.setProperty('--hz', o);
+  }
+  sinifYaz(e, 'hizli', s > 0 && v > s + 3);
+  sinifYaz(e, 'yakin', s > 0 && v > s - 5 && v <= s + 3);
+  yaz($('nhS'), s || '');
+  gizle($('nhS'), !s);
 }

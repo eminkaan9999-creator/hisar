@@ -88,8 +88,9 @@ function durumYuku(tam, ek) {
   }
   return Object.assign(o, ek || {});
 }
-/* Durumu canlı yayınlar (Supabase satırı + ntfy). 8 sn'den sık gitmez; süren gönderim bitmeden yenisi başlamaz, arada gelen
-   istek gönderim bitince bir kez yapılır. Sunucu "çok sık" (429) derse 5 dakika seyrek gönderilir (R2-31, R3-10). */
+/* Durumu canlı yayınlar (Supabase satırı + ntfy). Giderken 12 sn'de, dururken 25 sn'de birden sık gitmez (izleyen telefon aradaki yeri
+   hızla ilerletir); geçiş, mola, varış beklemez (hemen). Süren gönderim bitmeden yenisi başlamaz, arada gelen istek gönderim bitince bir
+   kez yapılır. Sunucu "çok sık" (429) derse 5 dakika seyrek gönderilir (R2-31, R3-10). */
 async function yayinla(hemen) {
   if (!(CFG && CFG.c) || watchId == null) return;
   // elle başlatılan takipte ilk yayın, kanaldaki son yayın okunup başlangıç damgası düzeltilene dek bekler (090 basTTazele)
@@ -97,11 +98,12 @@ async function yayinla(hemen) {
     await CS.basTOku;
     if (watchId == null) return;
   }
+  if (CS.devralBak && !(await devralGec())) return; // başka telefon yürütüyorsa önce sorulur (392)
   if (CS.yayinSuruyor) {
     CS.yayinBekle = hemen ? 2 : CS.yayinBekle || 1;
     return;
   }
-  const ara = Date.now() < CS.bekle ? Math.max(60000, CS.aralik || 60000) : 8000;
+  const ara = Date.now() < CS.bekle ? Math.max(60000, CS.aralik || 60000) : speed > 1.5 ? 12000 : 25000;
   if (!hemen && Date.now() - CS.son < ara) {
     // kısıtlamaya takılan son durum kaybolmasın: aralık dolunca bir kez daha yayınla (araç durunca telefon yeni konum göndermeyebilir)
     if (!CS.yayT)
@@ -120,6 +122,7 @@ async function yayinla(hemen) {
   }
   CS.son = Date.now();
   CS.yayinSuruyor = 1;
+  agTik(true); // verici zaten uyandı: vakti yaklaşan okumalar da şimdi
   try {
     const yuk = durumYuku(hemen),
       body = await sifrele(yuk);
@@ -131,6 +134,26 @@ async function yayinla(hemen) {
     CS.yayinBekle = 0;
     if (b && watchId != null) setTimeout(() => yayinla(b === 2), 300);
   }
+}
+/* Takip durdurulurken (390 startStop) son konum ve ilerleme bir kez daha gider: yayın aralığı dolmamış olabilir, izleyen telefon geride
+   kalmasın. Takibi başka telefon devraldıysa (CS.devir) gitmez: onun yayınının üstüne yazılmaz */
+function yayinSon() {
+  try {
+    if (!(CFG && CFG.c) || watchId == null || CS.devir || CS.devralBak || CS.basTOkunuyor) return;
+    clearTimeout(CS.yayT);
+    CS.yayT = 0;
+    const yuk = durumYuku(true, { sp: 0, son: 1 }), // son: takip durduruldu (392) · hız 0: izleyen telefon konvoyu tahminle ilerletmesin (090)
+      k = CFG.c.k;
+    CS.son = Date.now();
+    /* az önce yayın gittiyse de gider: "son" gitmezse durdurulmuş intikal başka telefonda yürüyor görünür, "Yola çık" orada boşuna "başka
+       telefon yürütüyor" diye sorardı (v248). Süren yayın varsa onun üstüne yazılsın diye bitmesi beklenir */
+    (async () => {
+      const b = await sifrele(yuk);
+      for (let i = 0; CS.yayinSuruyor && i < 40; i++) await new Promise(r => setTimeout(r, 250));
+      // bu arada yeniden başlatıldıysa ya da başka kuruluma geçildiyse (hızlı konvoy: onun kanalı) yazılmaz
+      if (watchId == null && CFG && CFG.c && CFG.c.k === k) await Promise.all([sbKonumGonder(b, true), ntfyGonder(b, yuk)]);
+    })().catch(() => {});
+  } catch (_) {}
 }
 // Güvenli modda (sablon.html ve 001: window.GUV) bildirim aracısına (ntfy) istek gitmez; yayın, izleme ve telefon bildirimi
 // kendi sunucumuzdan sürer

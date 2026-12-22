@@ -36,6 +36,12 @@ const store = {
     } catch (e) {}
   }
 };
+// Telefonu titreştirir. Sayfaya hiç dokunulmadıysa tarayıcı zaten izin vermez (konsola hata yazar): istenmez
+function titret(d) {
+  try {
+    if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(d);
+  } catch (_) {}
+}
 const YAKIN = 1500;
 const hav = (a, b) => {
   const R = 6371000,
@@ -292,13 +298,151 @@ function hizSeyrek(S, ll, t, acc, ham) {
   }
   return (S.v = v);
 }
-/* Konum izleme: her konum önce hız doğrulamadan geçer. siki: intikal yokken (beklenen yolculuk yok) eşikler iki kat; yonF: intikal takibinde güzergahın yönü;
-   H0: verilirse o doğrulama durumu sürdürülür (GPS yeniden başlatılınca hız sıfırdan doğrulanmasın) */
-function konumIzle(tamam, hata, sec, siki, yonF, H0) {
-  const H = H0 || hizDurum(siki, yonF);
-  /* konum gelince ya da "izin yok" (kod 1) dönünce haritadaki "Konum kapalı" uyarısı güncellenir (302) */
-  return navigator.geolocation.watchPosition(
-    p => {
+/* ===== Ağ işleri birlikte (v248) =====
+   Telefonun hücresel vericisi her istekten sonra ~10 sn uyanık kalır; ayrı ayrı zamanlanan yoklamalar (mesaj, araçlar, güzergah, ana
+   satır…) onu hiç uyutmuyordu. Düzenli okumalar tek saatten yürür: birinin vakti gelince, süresinin dörtte üçünü doldurmuş ötekiler de o
+   an yapılır; kendi yayınımız giderken de (080). Telefon 2 dakikadır elde değilse ve süren iş yoksa aralıklar uzar (agAra). */
+const AG = { L: [], dokT: Date.now() };
+// ara: ms ya da o anki aralığı veren işlev (0: şu an yapılmaz)
+function agIsi(ara, f) {
+  AG.L.push({ ara, f, t: Date.now() });
+}
+function agTik(birlikte) {
+  if (document.hidden) return;
+  const an = Date.now(),
+    L = AG.L.map(i => [i, typeof i.ara === 'function' ? i.ara() : i.ara]).filter(x => x[1] > 0);
+  AG.L.forEach(i => i.t > an && (i.t = 0)); // telefonun saati geri alındı: okumalar o kadar süre durmasın
+  if (birlikte !== true && !L.some(([i, a]) => an - i.t >= a - 400)) return;
+  L.forEach(([i, a]) => {
+    if (an - i.t < a * 0.75) return;
+    i.t = an;
+    try {
+      i.f();
+    } catch (_) {}
+  });
+}
+setInterval(() => agTik(), 1000);
+// Bu telefonda süren iş var mı (intikal, izleme, araç, canlı konum, açık Harekât Merkezi)
+function surenIs() {
+  try {
+    return watchId != null || !!CS.izle || AR.w != null || CK.w != null || document.body.classList.contains('hxAcik');
+  } catch (_) {
+    return true;
+  }
+}
+const agAra = (sik, seyrek) => () => (Date.now() - AG.dokT > 120000 && !surenIs() ? seyrek : sik);
+['pointerdown', 'keydown'].forEach(o =>
+  document.addEventListener(
+    o,
+    () => {
+      const an = Date.now(),
+        ara = an - AG.dokT;
+      AG.dokT = an;
+      if (ara > 60000) agTik(true); // uzun aradan sonra ele alındı: bekleyen okumalar hemen
+      if (KNM.dinlen && ara > 8000) knTek();
+    },
+    { capture: true, passive: true }
+  )
+);
+/* ===== Konum: tek kaynak, dururken seyrek (v248) =====
+   Konum donanımı, ekrandan sonra en çok şarj harcayan parçadır. İntikal, hız ihlali, GPS kipi, araç, canlı konum… hepsi tek bir telefon
+   izlemesini (watchPosition) paylaşır. Telefon KN_DUR süredir yerinde duruyorsa izleme bırakılır ve KN_ARA'da bir kısa süre açılıp tek
+   taze konum alınır; yer değişince, hız görülünce ya da yeni bir iş konum isteyince sürekli izleme hemen geri gelir. Aralık, uygulamanın
+   "konum kesildi" sınırlarının (30–40 sn) altındadır: duran araç da güncel görünür.
+   Eski konum: iPhone, izleme açılınca önce son bildiği (dakikalar, saatler önceki) konumu verir. Dururken o konum sayılmaz, tazesi beklenir:
+   yoksa kalkan araç haritada durduğu yerde kalır. Yaş, telefon saatinin sapmasına göre ölçülür (KNM.fark: görülen en küçük yaş).
+   KNM.kurT: izlemenin son kurulduğu an (130 bekçisi, konumu daha gelmemiş izlemeyi erken yeniden kurmaz: GPS baştan başlar). */
+const KNM = { L: new Map(), no: 0, w: null, capa: null, dinlen: false, zt: 0, bos: 0, fark: Infinity, kurT: 0 },
+  KN_DUR = 120000,
+  KN_ARA = 15000,
+  KN_SEC = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
+// Telefonun izlemesini (yeniden) kurar: kuran işe ve ötekilere hemen taze konum gelir
+function knKur() {
+  clearTimeout(KNM.zt);
+  KNM.dinlen = false;
+  KNM.kurT = Date.now();
+  KNM.fark = Infinity;
+  if (KNM.w != null)
+    try {
+      navigator.geolocation.clearWatch(KNM.w);
+    } catch (_) {}
+  KNM.w = navigator.geolocation.watchPosition(knGeldi, knHata, KN_SEC);
+}
+function knBirak() {
+  clearTimeout(KNM.zt);
+  if (KNM.w != null)
+    try {
+      navigator.geolocation.clearWatch(KNM.w);
+    } catch (_) {}
+  KNM.w = null;
+}
+// Telefonun önbellekten verdiği eski konum mu
+function knEski(p) {
+  const yas = Date.now() - (p.timestamp || Date.now());
+  KNM.fark = Math.min(KNM.fark, yas);
+  return yas - KNM.fark > 8000;
+}
+// Gelen konum: yerinde duruyor mu bakılır, sonra bütün işlere dağıtılır
+function knGeldi(p) {
+  try {
+    const ll = [p.coords.latitude, p.coords.longitude],
+      acc = p.coords.accuracy || 50,
+      an = Date.now(),
+      c = KNM.capa;
+    KNM.bos = 0;
+    if (knEski(p))
+      KNM.capa = null; // eski konumla "yerinde duruyor" denmez
+    else if (!c || p.coords.speed > 1.5 || hav(c.ll, ll) > Math.max(35, Math.min(acc, 120) * 1.3)) {
+      KNM.capa = { ll, t: an };
+      if (KNM.dinlen) knKur();
+    } else if (!KNM.dinlen && KNM.w != null && an - c.t > KN_DUR) {
+      KNM.dinlen = true;
+      knBirak();
+    }
+    if (KNM.dinlen) knSonraki();
+  } catch (_) {}
+  [...KNM.L.values()].forEach(i => i.iyi(p));
+}
+function knHata(e) {
+  if (KNM.dinlen) {
+    /* dururken tek istek yanıtsız kaldı: iki kez üst üste olursa sürekli izlemeye dönülür */
+    if (++KNM.bos >= 2 || (e && e.code === 1)) knKur();
+    else knSonraki();
+    if (!(e && e.code === 1)) return;
+  }
+  [...KNM.L.values()].forEach(i => i.kotu(e));
+}
+// Dururken: KN_ARA sonra tek taze konum (ekrana dokununca beklemeden)
+function knSonraki() {
+  clearTimeout(KNM.zt);
+  KNM.zt = setTimeout(knTek, KN_ARA);
+}
+function knTek() {
+  if (!KNM.dinlen || !KNM.L.size) return;
+  if (document.hidden) return knSonraki();
+  clearTimeout(KNM.zt);
+  knBirak();
+  const bitir = (f, v) => {
+    if (!KNM.dinlen) return; // bu arada sürekli izlemeye geçildi
+    knBirak();
+    f(v);
+  };
+  KNM.w = navigator.geolocation.watchPosition(
+    p => !knEski(p) && bitir(knGeldi, p),
+    e => bitir(knHata, e),
+    KN_SEC
+  );
+  KNM.zt = setTimeout(() => bitir(knHata, { code: 3 }), 12000);
+}
+/* Konum izleme: her konum önce hız doğrulamadan geçer. siki: intikal yokken (beklenen yolculuk yok) eşikler iki kat; yonF: intikal takibinde
+   güzergahın yönü; H0: verilirse o doğrulama durumu sürdürülür (GPS yeniden başlatılınca hız sıfırdan doğrulanmasın). Dönen numara
+   konumBirak'a verilir. */
+function konumIzle(tamam, hata, siki, yonF, H0) {
+  const H = H0 || hizDurum(siki, yonF),
+    no = ++KNM.no;
+  KNM.L.set(no, {
+    iyi: p => {
+      /* konum gelince ya da "izin yok" (kod 1) dönünce haritadaki "Konum kapalı" uyarısı güncellenir (302) */
       try {
         if (konumKapaliMi()) konumKapaliYaz(false);
       } catch (_) {}
@@ -308,14 +452,23 @@ function konumIzle(tamam, hata, sec, siki, yonF, H0) {
       } catch (_) {}
       tamam(q);
     },
-    e => {
+    kotu: e => {
       try {
         if (e && e.code === 1) konumKapaliYaz(true);
       } catch (_) {}
       if (hata) hata(e);
-    },
-    sec
-  );
+    }
+  });
+  KNM.capa = null;
+  knKur();
+  return no;
+}
+// Konum izlemeyi bırakır; başka iş kalmadıysa telefonun izlemesi de durur
+function konumBirak(no) {
+  if (no == null || !KNM.L.delete(no) || KNM.L.size) return;
+  knBirak();
+  KNM.dinlen = false;
+  KNM.capa = null;
 }
 const rotaYonF = () => {
   try {
@@ -339,10 +492,16 @@ const dtg = t => {
   return p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + ' C ' + AY[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2);
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-// Kısa bildirim: ekranın üstünde metnin uzunluğuna göre 2,6–7 sn görünür; yenisi eskisinin yerini alır.
+// Kısa bildirim: metnin uzunluğuna göre 2,6–7 sn görünür; yenisi eskisinin yerini alır. Haritada panelin üstünde, pencere ya da
+// "Tümü" açıkken ekranın üstünde çıkar (alttaki düğmeleri örtmesin).
 function toast(t) {
   const e = $('toast');
   if (!e) return;
+  let ust = false;
+  try {
+    ust = !!pencereUst() || $('cekmece').classList.contains('acik');
+  } catch (_) {}
+  e.classList.toggle('altta', !ust);
   e.textContent = t;
   e.classList.add('acik');
   clearTimeout(e._t);

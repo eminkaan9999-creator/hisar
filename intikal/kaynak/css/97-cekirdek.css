@@ -6,6 +6,9 @@
 .tkp-arac {
   left: calc(22px + (100% - 44px) * var(--x, 0));
 }
+.tkp-arac {
+  left: clamp(27px, calc(22px + (100% - 44px) * var(--x, 0)), calc(100% - 27px));
+}
 .tkp-durak.siradaki {
   border-color: var(--vurgu);
 }
@@ -170,6 +173,20 @@
 
 /* Paneldeki arka plan takibi önerisi ("Telefon kilitliyken de konumunuz gitsin" · Kur · Sonra; .bildiri kartı): başlık, alt
    satır ve düğmeler alt alta */
+/* kilitliyken konum: adımların açıklaması ve biten adım */
+.iz-adim > li > span {
+  display: block;
+  font-size: var(--y13);
+  color: var(--yazi-3);
+}
+.iz-adim > li > .dugme {
+  margin-top: var(--b2);
+}
+.adimlar > li.tamam::before {
+  content: '✓';
+  background: var(--yesil-dolu);
+  color: #fff;
+}
 .izle-teklif b {
   display: block;
 }

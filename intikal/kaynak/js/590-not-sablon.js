@@ -133,7 +133,7 @@ function notMetniSb() {
       ic = sbIc(x, G);
       /* varış yazıldıysa kapanış cümlesi "devam edilmektedir" kalmaz (R2-17; biten intikal ekranındaki metinle aynı) */
       if (EV.some(e => e.t === 'var' && e.k === last())) ic = ic.replace(/intikale devam edilmektedir\./, 'intikal tamamlanmıştır.');
-      const h = HAVA && HAVA.l[0];
+      const h = HAVA && Date.now() - HAVA.t < HAVA_NOT_ESKI && HAVA.l[0]; // saatler önceki hava güncelmiş gibi yazılmaz
       if (!h) {
         if (ic) ek(ic);
         return;

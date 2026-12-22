@@ -2,16 +2,20 @@
 // Gövde sınıfı: panel-kucuk / (yok) / panel-buyuk. Tutamaktan ya da durum satırından yukarı/aşağı çekilir: sürüklerken panel
 // yalnız transform ile parmağı izler (--panel-y), bırakınca yeni boyuna kayarak oturur (≤220 ms). Tutamağa dokunmak ya da
 // Enter/Boşluk küçük ↔ olağan arasında geçer; küçükken durum satırına dokunmak paneli açar. Küçük boy hatırlanır (it_kucuk).
+// Yatay telefonda panel yan sütundur: boy sınıfları konmaz, içeriğin hepsi görünür.
+const PANEL = { kucult: () => {} }; // yola çıkınca harita öne gelsin (390 startStop)
 (() => {
   const P = $('panel'),
     T = $('tutamak'),
     D = P.querySelector('.panel-durum'),
     B = document.body,
     yatay = matchMedia('(orientation: landscape) and (max-height: 540px)');
-  const boy = () => (B.classList.contains('panel-kucuk') ? 'k' : B.classList.contains('panel-buyuk') ? 'b' : 'o');
+  let suan = 'o';
+  const boy = () => suan;
   const yaz = k => {
-    B.classList.toggle('panel-kucuk', k === 'k');
-    B.classList.toggle('panel-buyuk', k === 'b');
+    suan = k;
+    B.classList.toggle('panel-kucuk', k === 'k' && !yatay.matches);
+    B.classList.toggle('panel-buyuk', k === 'b' && !yatay.matches);
     T.setAttribute('aria-expanded', String(k !== 'k'));
     T.setAttribute('aria-label', k === 'k' ? 'Paneli aç' : 'Paneli küçült');
   };
@@ -42,16 +46,17 @@
       P.getBoundingClientRect(); // başlangıç yeri uygulansın
       P.classList.add('panel-gec');
       P.style.setProperty('--panel-y', '0px');
-      gecT = setTimeout(gecBitir, 260);
+      gecT = setTimeout(gecBitir, 360);
     }
     if (k !== eski)
       setTimeout(() => {
         try {
           haritaBoyut();
         } catch (_) {}
-      }, 240);
+      }, 340);
   };
   const degis = () => kur(boy() === 'k' ? 'o' : 'k');
+  PANEL.kucult = () => boy() !== 'k' && kur('k');
   // ---- sürükleme ----
   let iz = null,
     kare = 0;
@@ -126,5 +131,8 @@
   D.addEventListener('click', e => {
     if (Date.now() - sonSurukle > 400 && boy() === 'k' && !e.target.closest('button,a,.gpsDur')) kur('o');
   });
-  yaz(store.get('it_kucuk') === 1 ? 'k' : 'o');
+  yaz(store.get('it_kucuk') === 0 ? 'o' : 'k'); // açılışta harita görünsün: panel küçük (kullanıcı büyüttüyse öyle kalır)
+  try {
+    yatay.addEventListener('change', () => yaz(suan));
+  } catch (_) {}
 })();

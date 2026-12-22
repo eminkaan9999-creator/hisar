@@ -80,6 +80,18 @@ function komutanMesaj() {
   if (g && !g.closest('[hidden]')) g.focus();
 }
 $('bMesaj').addEventListener('click', () => komutanMesaj());
+/* Bildirime dokunuldu (sw.js notificationclick): ilgili ekran açılır; yeni ileti tek konuşmadaysa doğrudan o konuşma. Kapalı
+   uygulama "#bildirim=…" adresiyle açılır, adres hemen temizlenir (730). */
+async function bildirimdenAc(konu) {
+  if (!(CFG && CFG.c) || !hesapVar()) return;
+  if (konu === 'hesap') return izlAc();
+  if (konu === 'form') return formListeAc();
+  if (konu !== 'mesaj') return;
+  await msjAc();
+  if (!pencereAcikMi('ovMsj') || MS.th != null) return;
+  const Y = sohbetler().filter(s => s.okunmamis);
+  if (Y.length === 1) konusmaAc(Y[0].th);
+}
 
 // ---- yüzen mesaj düğmesi: alt sekme çubuğu görünmezken Mesajlar'a ulaşmak için; sürüklenir, yeri hatırlanır ----
 // Düğme kurulum varken, açık pencere yokken ve alt sekme çubuğu (#altNav) görünmezken çıkar. Yol tarifinde (body.ytAcik) çubuk
@@ -192,7 +204,7 @@ function fabKur() {
     store.set('it_fab', { x: Math.round(x), y: Math.round(r.top) });
     fabYer();
     try {
-      navigator.vibrate && navigator.vibrate(8);
+      titret(8);
     } catch (_) {}
   });
   f.addEventListener('pointercancel', () => {
@@ -302,7 +314,7 @@ function msjAcil(m) {
   if (kutuUygun(m)) kutuGoster(m);
   else msjOnizleGoster(m);
   try {
-    navigator.vibrate && navigator.vibrate([300, 100, 300]);
+    titret([300, 100, 300]);
   } catch (_) {}
   if (m.kf && /HAREKET İZNİ VERİLDİ|GÖREV BAŞVURUSUNDA DÜZELTME/.test(m.txt || '')) return;
   const ad_ = adDuzelt(m.kim && m.kim.ad),
@@ -311,7 +323,13 @@ function msjAcil(m) {
     (kom ? 'Komutan mesajı' : 'Mesaj') +
       (ad_ ? ', ' + ad_ : '') +
       '. ' +
-      (m.txt ? msjSesKisa(konumMesajLL(m.txt) ? konumMesajKisa(m.txt).replace(/^📍 /, '') : m.txt) : m.ses ? 'Sesli mesaj gönderdi.' : m.foto ? 'Fotoğraf gönderdi.' : ''),
+      (m.txt
+        ? msjSesKisa(konumMesajLL(m.txt) ? konumMesajKisa(m.txt).replace(/^📍 /, '') : m.txt)
+        : m.ses
+          ? 'Sesli mesaj gönderdi.'
+          : m.foto
+            ? 'Fotoğraf gönderdi.'
+            : ''),
     'msj' + m.id,
     720
   );
@@ -326,6 +344,7 @@ function kutuUygun(m) {
     !m.bekliyor &&
     !m.kf &&
     !bilgiNotuMu(m.txt) &&
+    !(m.yt && m.txt === 'Anlaşıldı') && // kutunun kendi yanıtı emir değildir: yeniden kutu açmaz
     !msjBenim(m, kimBilgi().c) &&
     !gonderenSuphe(m) &&
     gonderenKomutan(m) &&
@@ -347,7 +366,7 @@ function kutuGoster(m) {
   gizle($('msjOnizle'), true);
   pencereAc('msjKutu');
   try {
-    navigator.vibrate && navigator.vibrate([300, 100, 300, 100, 300]);
+    titret([300, 100, 300, 100, 300]);
   } catch (_) {}
 }
 // Eski sürüm komutanına cevap ("a" satırı; eski sürümler komutan ekranında bunu gösterir)

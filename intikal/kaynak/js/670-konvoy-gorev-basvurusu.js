@@ -686,11 +686,15 @@ async function gorevFotoAl(inp) {
       return;
     }
     gorevDurum('Fotoğraflar hazırlanıyor…');
+    let bozuk = 0;
     for (const f of F) {
       try {
         GD.ek.push(await fotoKucult(f, 1280, 0.6));
-      } catch (_) {}
+      } catch (_) {
+        bozuk++;
+      }
     }
+    if (bozuk) toast(bozuk + ' fotoğraf okunamadı, eklenmedi');
   } else {
     gorevDurum('Belge taranıyor…');
     try {
@@ -888,7 +892,7 @@ async function gorevDurumYokla() {
     toast('Hareket izni verildi');
     soyle('Hareket izni verildi. İyi yolculuklar.');
     try {
-      navigator.vibrate && navigator.vibrate([200, 100, 200]);
+      titret([200, 100, 200]);
     } catch (_) {}
   } else {
     toast('Başvuruda düzeltme istendi' + (g.not ? ': ' + g.not : ''));
@@ -901,6 +905,7 @@ function izinsizKontrol() {
   try {
     if (typeof AR === 'undefined' || AR.w == null) return;
     if (gorevIzin()) return;
+    if (CFG && CFG.n && CFG.n.hz && (store.get('it_arac') || {}).tur !== 'bagimsiz') return; // hızlı konvoy (420): izin beklenmez
     const sp = (AR.sp || 0) * 3.6;
     if (sp < 12) {
       IZS.t0 = 0;
@@ -984,9 +989,7 @@ function imzaVeri(cv) {
 }
 
 // Arka plan: bekleyen başvuru 30 sn'de bir (görünürken) yoklanır; izinsiz hareket 10 sn'de bir denetlenir
-setInterval(() => {
-  if (!document.hidden) gorevDurumYokla();
-}, 30000);
+agIsi(() => ((store.get('it_gorev') || {}).durum === 'bekliyor' ? 30000 : 0), gorevDurumYokla);
 setTimeout(gorevDurumYokla, 8000);
 setInterval(izinsizKontrol, 10000);
 // Menüdeki "İzinli intikal oluştur" öğesi

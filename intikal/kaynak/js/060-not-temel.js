@@ -902,23 +902,46 @@ $('notDuz').addEventListener('toggle', () => {
   if ($('notDuz').open) mCiz();
   else if (MD.acik) maddeKapat();
 });
+/* Uyarı sesleri (v248): ses motoru yalnız ses çalarken çalışır. Boşta çalışan motor telefonun ses donanımını açık tutar; intikal
+   boyunca boşuna şarj harcıyordu. S: [[frekans, başlangıç (sn), süre (sn)]…], ses: 0–1, tur: dalga biçimi */
+const SESM = { z: 0 };
+async function sesCal(S, ses, tur) {
+  if (!actx) return;
+  try {
+    clearTimeout(SESM.z);
+    if (actx.state !== 'running') await Promise.race([actx.resume(), new Promise(r => setTimeout(r, 800))]);
+    const t0 = actx.currentTime + 0.02;
+    let son = 0;
+    S.forEach(([f, b, s]) => {
+      const o = actx.createOscillator(),
+        g = actx.createGain();
+      if (tur) o.type = tur;
+      o.frequency.value = f;
+      g.gain.value = ses;
+      o.connect(g).connect(actx.destination);
+      o.start(t0 + b);
+      o.stop(t0 + b + s);
+      son = Math.max(son, b + s);
+    });
+    sesUyut(son * 1000 + 700);
+  } catch (_) {}
+}
+// Ses motorunu ms sonra durdurur (sıradaki ses onu yeniden çalıştırır)
+function sesUyut(ms) {
+  clearTimeout(SESM.z);
+  SESM.z = setTimeout(() => {
+    try {
+      if (actx && actx.state === 'running') actx.suspend().catch(() => {});
+    } catch (_) {}
+  }, ms);
+}
 // "Not hazır" bandını gösterir (olay cümlesiyle), not düğmesini işaretler, titreşir ve kısa ses çalar
 function bildir(t) {
   yaz($('bnTxt'), t);
   $('banner').classList.add('acik');
   $('bNot').classList.add('yeni');
-  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-  try {
-    if (actx) {
-      const o = actx.createOscillator(),
-        g = actx.createGain();
-      o.frequency.value = 880;
-      g.gain.value = 0.15;
-      o.connect(g).connect(actx.destination);
-      o.start();
-      o.stop(actx.currentTime + 0.35);
-    }
-  } catch (e) {}
+  titret([200, 100, 200]);
+  sesCal([[880, 0, 0.35]], 0.15);
 }
 // "Not hazır" bandını kapatır
 function bantKapat() {

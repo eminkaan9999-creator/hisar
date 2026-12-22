@@ -35,20 +35,11 @@ function havaDegerlendir(h) {
 }
 // Uyarı sireni (ses izni alınmışsa)
 function sirenCal() {
-  try {
-    if (!actx) return;
-    const t0 = actx.currentTime;
-    for (let i = 0; i < 6; i++) {
-      const o = actx.createOscillator(),
-        g = actx.createGain();
-      o.type = 'square';
-      o.frequency.setValueAtTime(i % 2 ? 620 : 940, t0 + i * 0.32);
-      g.gain.value = 0.09;
-      o.connect(g).connect(actx.destination);
-      o.start(t0 + i * 0.32);
-      o.stop(t0 + i * 0.32 + 0.3);
-    }
-  } catch (e) {}
+  sesCal(
+    [0, 1, 2, 3, 4, 5].map(i => [i % 2 ? 620 : 940, i * 0.32, 0.3]),
+    0.09,
+    'square'
+  );
 }
 // Ana ekrandaki uyarı şeridini yazar (yalnız değişince); tur: 2 durdur, 1 dikkat/ileride, 0 gizli
 function durSeritYaz(tur, baslik, metin) {
@@ -111,7 +102,7 @@ function durKontrol() {
         soyle('Dikkat. Hava koşulları düzeldi. Komutan onayıyla intikale devam edilebilir.');
       }
       DUR.anah = '';
-      if (e.sev === 1) soyle('Dikkat. ' + e.L.join(', ') + '. Hızınızı düşürün, takip mesafesini artırın.', 'hvDikkat', 30);
+      if (e.sev === 1) soyle('Dikkat. ' + e.L.join(', ') + '. Yavaşlayın, takip mesafesini artırın.', 'hvDikkat', 30);
       const ia = ileri.join('|');
       if (ia && ia !== DUR.ahead)
         soyle('Dikkat. İleride elverişsiz hava var. ' + ileri[0].replace(/^[A-ZÇĞİÖŞÜ0-9-]+\s/, ''), 'hvIleri', 30);
@@ -190,7 +181,7 @@ function durGoster(e, ileri, elle) {
     DUR.yanitsizGitti = 0;
   }
   try {
-    navigator.vibrate && navigator.vibrate([400, 150, 400, 150, 800]);
+    titret([400, 150, 400, 150, 800]);
   } catch (_) {}
   sirenCal();
   if (e.sev === 2)
@@ -287,7 +278,7 @@ function komutanDurUyar(m) {
     if (!/^(⛔ DURDURMA|⚠️ .*yanıt yok)/.test(m.txt || '')) return;
     sirenCal();
     try {
-      navigator.vibrate && navigator.vibrate([500, 150, 500, 150, 900]);
+      titret([500, 150, 500, 150, 900]);
     } catch (_) {}
     const pl = (/– ([^·]+) ·/.exec(m.txt) || /^⚠️ ([^:]+):/.exec(m.txt) || [])[1] || 'Bir araç';
     setTimeout(

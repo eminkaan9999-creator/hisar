@@ -8,7 +8,7 @@
    - "Güzergahı düzenle"de "YÇN bulunduğum yer olsun", yeni planda "Bulunduğum yerden başla".
    Başlarken konum yoksa ya da kabaysa plandaki çıkışla başlanır; iyi konum gelince yeniden bakılır (CS.cikisBak, onFix). Hareketi
    yazılmış, başka telefonun yürüttüğü ya da bu kullanıcının düzenleyemediği güzergahın çıkışına dokunulmaz. */
-const CIKIS = { yakin: 50, sormadan: 5000, varis: 3000, kaba: 200, is: 0, hazir: 0, bekler: 0 }; // m · is: taşınıyor · hazir: "Yola çık" sürüyor · bekler: konum bekleniyor
+const CIKIS = { yakin: 50, sormadan: 5000, varis: 3000, kaba: 200, is: 0, hazir: 0, bekler: 0 }; // m · is: taşınıyor · hazir: "Yola çık" sürüyor · bekler: konum bekleniyor (yazı: ana düğmede o yazar)
 // Güzergahın çıkışı bu telefondan hâlâ değiştirilebilir mi
 function cikisDegisir() {
   try {
@@ -130,17 +130,78 @@ async function cikisUygula(k, elle) {
     return false;
   return cikisDegisir() ? cikisTasi(k.ll, c.geride, null, adP) : false;
 }
-// Bu intikali başka bir telefon mu yürütüyor (varmamış; son 30 dakikada, hareketi yazılmışsa son 3 saatte yayını var): devralınırken
-// çıkış değişmez
+// Bu intikali başka bir telefon mu yürütüyor (varmamış, durdurulmamış; son 30 dakikada, hareketi yazılmışsa son 3 saatte yayını var):
+// {o: yayını, s: sunucu satırı}, yoksa null; çekim yoksa ya da kanal 4 sn'de okunamadıysa undefined
 async function cikisBaskaYurutuyor() {
   try {
-    const s = await Promise.race([sbSatirOku(), new Promise(r => setTimeout(r, 4000, null))]),
-      o = s ? await coz(s.veri) : null;
-    if (!o || kendiYayinimMi(o) || konvoyVarmis(o)) return false;
-    return Date.now() + (CS.saatFark || 0) - (s.t || 0) < (Array.isArray(o.g) && o.g.length ? 180 : 30) * 60000;
+    if (!(CFG && CFG.c)) return null;
+    if (navigator.onLine === false) return undefined;
+    const s = await Promise.race([sbSatirOku(), new Promise(r => setTimeout(r, 4000))]);
+    if (s === undefined) return undefined;
+    const o = s ? await coz(s.veri) : null;
+    if (!o || kendiYayinimMi(o) || konvoyVarmis(o) || o.son) return null;
+    return Date.now() + (CS.saatFark || 0) - (s.t || 0) < (Array.isArray(o.g) && o.g.length ? 180 : 30) * 60000 ? { o, s } : null;
   } catch (_) {
-    return false;
+    return null;
   }
+}
+/* Yoldaki konvoy, başka telefonda "Yola çık"a basılınca sormadan yürütenin elinden alınmaz (v248; önceden takibi 12 sn içinde
+   kapanıyordu). Alınırsa ilerlemesi, geçiş saatleri ve not maddeleri de bu telefona geçer. 'yok' | 'al' | 'vazgec' */
+const devralOnay = b =>
+  onay(
+    'Konvoyu başka telefon yürütüyor',
+    (b.o.sad || 'Başka bir telefon') +
+      ' bu intikali yürütüyor (son konum saat ' +
+      hm(b.s.t || b.o.t) +
+      '). Takibi bu telefona alırsanız onunki kapanır; ilerleme ve bilgi notu bu telefondan sürer.',
+    { evet: 'Bu telefona al', tehlike: true }
+  );
+async function devralSor() {
+  CS.devralBak = 0;
+  const b = await cikisBaskaYurutuyor();
+  if (b === undefined) CS.devralBak = 1; // kanal okunamadı: ilk yayından önce bakılır (devralGec)
+  if (!b) return 'yok';
+  if (!(await devralOnay(b))) return 'vazgec';
+  await uzakIsle(b.s.veri, b.s.t);
+  return 'al';
+}
+/* Takip, kanal okunamadan başladıysa (çekim yok) ilk yayından önce bakılır (080 yayinla). Konvoyu başka telefon yürütüyorsa sorulur;
+   yanıtlanana dek yayın gitmez, onun takibi kapanmaz. "Vazgeç": bu telefon durur ve o konvoyu izler. true: yayın gidebilir */
+async function devralGec() {
+  if (CIKIS.devSoru) return false;
+  CIKIS.devSoru = 1;
+  try {
+    const b = await cikisBaskaYurutuyor();
+    if (b === undefined || watchId == null) return false;
+    if (!b || (await devralOnay(b))) {
+      CS.devralBak = 0;
+      if (b && b.o.sb >= (CS.basT || 0)) store.set('it_basT', (CS.basT = b.o.sb + 1));
+      return watchId != null;
+    }
+    CS.devralBak = 0;
+    if (watchId != null) {
+      CS.devir = 1; // son konum yazılmaz: kanal öbür telefonundur
+      await startStop();
+      CS.devir = 0;
+    }
+    izlemeBaslat(true);
+    return false;
+  } finally {
+    CIKIS.devSoru = 0;
+  }
+}
+// Yeni güzergah (hızlı konvoy, plan) yoldaki konvoyunkinin yerine geçecekse sorulur. true: devam
+async function yeniKonvoySor() {
+  const b = await cikisBaskaYurutuyor();
+  return (
+    !b ||
+    onay(
+      'Yolda bir konvoy var',
+      (b.o.sad || 'Başka bir telefon') +
+        ' şu an bir intikali yürütüyor. Yenisi başlarsa güzergah bütün telefonlarda değişir, onun takibi kapanır ve ilerlemesi silinir.',
+      { evet: 'Yine de başlat', tehlike: true }
+    )
+  );
 }
 // "Yola çık"tan hemen önce: çıkış bulunulan yere alınır. Konum yoksa ya da çıkış ±60 m'den kaba bir konumla taşınacaksa en çok
 // 5 sn daha iyisi beklenir; iyi konum gelmezse plandaki çıkışla başlanır, ilk iyi konumda bakılır

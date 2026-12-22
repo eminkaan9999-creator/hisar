@@ -43,34 +43,50 @@ büyük veri eklemeden önce ve sonra `node sinama/yayin-oncesi.mjs --boyut` ça
 (önce `git fetch`) karşılaştırır: 950 MB'yi aşan sitede siteyi büyüten sürüm geçmez; büyütmeyen sürüm (yalnız kod) geçer,
 sonda uyarı yazılır. Güvenli modda her telefon kurulumdan sonra kendiliğinden Türkiye genelini 10. kademeye kadar (≈49 MB),
 güzergâh koridorunu ve bulunduğu yeri ayrıntılı (13–14. kademe) indirir (v242; önceden bütün Türkiye 12. kademeye kadar, ≈240 MB:
-iPhone'da ≈200 önbellek, ≈30 bin parça açılışı ≈10 sn yavaşlatıyordu; fazlası telefonlardan bir kez silinir, `haritaFazlaSil`).
+iPhone'da ≈200 önbellek, ≈30 bin parça açılışı yavaşlatıyordu; v248'de parçalar tek depoya alındı; fazlası telefonlardan bir kez silinir, `haritaFazlaSil`).
 Kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar ve iPhone açılışını yavaşlatır.
 
-## Ana ekran ve menü düzeni (v246)
+## Ana ekran, arama ve "Tümü" (v248)
 
-Ana ekranda yalnız durum satırı, harita (hız, varış, "konumum") ve dört büyük düğme vardır (`html/010-ana-ekran.html` `#altNav`,
-`js/560` `anaYolYaz`/`anaYolTikla`); başlıkta "Menü" (`#anaMenu`). İlk düğme bu telefonda süren işi durdurur: intikal ("Durdur",
-onaylı `startStop`), konvoydaki araç (`aracBirak`, kendisi sorar), canlı konum ("Durdur", onaylı `canliDurdur`); yalnız konvoy
-izleniyorsa "İzlemeyi bırak". Hiçbiri yoksa "Yola çık": güzergah hazırsa intikali başlatır, değilse (biten intikalde de)
-`yolaCik` seçeneklerini açar. Öbürleri "Konvoyu izle" (`konvoyuIzle`), "Bilgi notu", "Mesajlar". Kalkan düğmeler (Gidiş/Dönüş
-`#yG/#yD`, `#fAsist`, `#fKatman`, `#fBildir`, `#gpsSerit`, `#bStart`, `#bIzle`, `#bMesaj`, `#msjSerit`, arşiv kartının seyrek
-düğmeleri, yakınlaştırma) belgede durur, yalnız CSS ile gizlidir (`30-cati.css` "Sade ana ekran"): betikler onlara bağlıdır,
-durum sınıfları (`#bStart.stop`, `#bIzle.on`) güncel kalır. Durum değişince sahipleri `anaYolYaz()` çağırır (390, 090, 370,
-480, 330). Ana ekrana yeni düğme eklenmez.
+Düzen Google Maps / Yandex gibidir (`css/31-harita-ekrani.css`, `js/560`): harita bütün ekranı kaplar; üstte her zaman arama çubuğu
+(`#araAc` "Nereye gidiyorsunuz?", `#araMik` sesli komut, `#araHesap`) ve yakındaki yer çipleri (`#anaCip`), altta tek panel. Kullanıcı
+yandan açılan menüyü ve iç içe sayfaları ("ona gir, buna gir, geri çek") istemedi: geri getirilmez, yeni ekran da böyle kurulmaz.
 
-Menü tek ekrana sığan on büyük kutudur (`html/100-menu.html` `#menuKutu`, `css/30-cati.css`, `js/560`); uzun liste kullanıcıya
-"veri tabanı gibi" geldiği için v246'da kalktı, geri getirilmez. Yolda bildir ve Sesli asistan kutuları işi doğrudan açar; öbürleri
-(Yeni intikal, Konvoy, Harita, Konumum, Kişiler, Formlar, Raporlar, Ayarlar) aynı yerde kısa bir sayfa açar (`.menu-grup`:
-kutunun `data-sayfa`sı = sayfanın `data-grup`u; `menuSayfa`). Sayfada tek satır varsa kutu onun işini doğrudan yapar, satırı kalmayan
-sayfanın kutusu görünmez. "‹ Menü", geri tuşu ve Esc kutulara döndürür; menü her açılışta kutularla başlar. Arama başlıktaki
-büyüteçtedir. Sayfadaki sayı rozetleri kutuda toplanır; konum paylaşılırken Konumum kutusu "Paylaşılıyor" der.
-Satır eklerken: uygun sayfaya konur, `.satir-alt`ta ne işe yaradığı bir satırla yazılır, `MENU_AD`/`MENU_ARA`ya eklenir. Yeni kutu
-açılmadan önce 360×640 ekranda kutuların kaydırmadan sığdığına bakın (`cati.mjs` `gorunum` denetler). Satır kimlikleri eskisiyle
-aynıdır; `#bKd` menüde görünmez (yerini Konvoyu izle aldı), kimliği durur. Role göre yer değiştiren yalnız Bilgi notu biçimidir
-(`MENU_KOMUTAN`): komutan olmayanda Gelişmiş'te. Güzergah hazır değilken ana düğme role göre kısa seçimi açar (`yolaCik`,
-`YOLA_CIK`): komutan hızlı konvoy, güzergah, araç ekle, bu telefon bir araçta, izinli intikal; öbürleri bu telefon bir araçta,
-izinli intikal; tek seçenek kalırsa iş doğrudan açılır. "Konvoyu izle" Konvoy durumunu açar; uzaktan izlemeyi yalnız başka bir
-telefon intikali şu an yürütüyorsa (ana satır son 30 dakikada başka cihazdan yazılmış) kendiliğinden başlatır.
+- **Alt düğmeler** (`#altNav`): "Yola çık" (`#anaYol`, bu telefonda süren işi durdurur: intikal, konvoydaki araç, canlı konum; yalnız
+  konvoy izleniyorsa "İzlemeyi bırak"; hiçbiri yoksa güzergah hazırsa başlatır, değilse `yolaCik` seçeneklerini açar), Konvoy, Bilgi
+  notu, Mesajlar, Tümü. Üstündeki panel (`js/120`) küçük başlar, yukarı çekince ayrıntılar açılır; boyu `it_kucuk`ta durur.
+- **Yolda** (`body.takipte`, `.komutan`): arama çubuğunun yerini sürüş bandı alır (`js/100` `bantYaz`: sıradaki noktaya kalan yol, adı,
+  saati; altında yol çubuğu), alttaki "Yola çık"ın yanına kalan süre, yol ve varış gelir, sağda "Yolda bildir" düğmesi açılır.
+- **"Tümü"** (`html/100-menu.html`, `#cekmece`): bütün özellikler alttan açılan tek yaprakta, gruplu simge ızgarası; sayfa ve geri
+  düğmesi yoktur. ✕, Esc, geri tuşu, perde ve aşağı çekmek (`js/260`) kapatır. Yeni özellik uygun gruba `.satir` olarak eklenir;
+  `.satir-alt`ta ne işe yaradığı yazılır (aramada görünür), `MENU_AD` (kısa ad, iki satırı geçmez) ve `MENU_ARA`ya (eş anlamlılar)
+  yazılır. Role göre yer değiştiren yalnız Bilgi notu biçimidir (`MENU_KOMUTAN`). `#bKd` görünmez, kimliği durur.
+- **Arama** (`js/520`, dizin `js/514`): yazılana uyan kategori, uygulama özelliği (`ozellikAra`) ve yerler tek listede. Telefondaki
+  dizin (213 bin yer) ayrı işçide açılır; kelimelerin hepsi adda, türde, ilçede ya da ilde geçmeli ("opet kızılcahamam", "devlet
+  hastanesi ankara"), yazım yanlışı hoş görülür, koordinat ve MGRS (dilimsiz de) yazılabilir (`koordOku`). İl adı `js/484` `ilceTam`dan
+  gelir. Seçilen yer haritada iğneyle gösterilir (`js/470` `yerOdakla`), kartın ana düğmesi "Buraya yola çık"tır.
+- **Harita bakılan yerde kalır** (`js/280` `haritaGez`): kullanıcı haritayı kaydırınca ya da bir yer/araç gösterilince harita kendi
+  konumuna geri sıçramaz; "Konumuma git" (mavi: izliyor) takibi açar, araç giderken 25 sn dokunulmazsa kendiliğinden açılır. Haritayı
+  başka yere götüren kod önce `haritaGez()` çağırır.
+- **Yüzen ses küresi** (`#fAsist`, `js/765`, durumu `js/770` `asDurumYaz`): dokununca dinler, basılı tutunca konuşma, sürükleyince
+  yakın kenara oturur (`it_kure`).
+- **Görünüm** (`js/125`, `css/01-acik-tema.css`): gündüz açık, gün batınca koyu; `it_tema` ile sabitlenir. Renk yalnız değişkenlerden
+  gelir; ekrana sabit renk yazılmaz, yeni ekran iki görünümde de denenir. İlk çizimden önce `sablon.html` son görünümü uygular.
+- **Ölçülen yerler** (`js/370`): `--hh` üst kabın alt kenarı, `--ph` panelin üst kenarından ekran altına; yüzen her şey bunlara göre
+  durur. Gövdeye değil, yalnız kullanan öğelere yazılır (`OLCU_KIM`): değişkeni kullanan yeni öğe oraya eklenir. `body.harita-dar`: panel açılınca haritada yer kalmadı, yalnız "Konumuma git" görünür. Yatayda panel sağ sütundur (`--yan`).
+- `.gezinme` zemini %99,4 opaktır (`--panel-ort`): tam opak olunca Chromium, örttüğü kadarını çizim haritanın üst kenarından siliyordu.
+
+Gizli eski düğmeler (Gidiş/Dönüş `#yG/#yD`, `#gpsSerit`, `#bStart`, `#bIzle`, `#bMesaj`, `#msjSerit`, arşiv kartının seyrek düğmeleri)
+belgede durur (`30-cati.css`): betikler onlara bağlıdır, durum sınıfları (`#bStart.stop`, `#bIzle.on`) güncel kalır. Durum değişince
+sahipleri `anaYolYaz()` çağırır (390, 090, 370, 480, 330). `yolaCik` seçenekleri (`YOLA_CIK`): komutan hızlı konvoy, güzergah, araç
+ekle, araca katıl, izinli intikal; öbürleri araca katıl, izinli intikal; tek seçenek kalırsa iş doğrudan açılır. "Konvoy" Konvoy
+durumunu açar; uzaktan izlemeyi yalnız başka bir telefon intikali şu an yürütüyorsa (ana satır son 30 dakikada başka cihazdan
+yazılmış) kendiliğinden başlatır; izleme açılınca harita ilk yayında konvoya gelir.
+
+**Türkçe harita** (`js/022`): kendi haritamız yalnız Türkiye'yi kapsar; komşu ülke, deniz ve yurt dışı şehir adları `YAD_HAM`
+listesinden Türkçe yazılır. Uydu görüntüsünün üstündeki yollar ve adlar da kendi haritamızdandır (`vkUyduStil`, gece stilinden);
+Esri'nin İngilizce yazı katmanı istenmez. Çizim harita açılamayan telefonda uydu karosu (`uyduK`) ve tuvale yazılan adlar (`yadKatman`)
+kullanılır. Harekât Merkezi haritasının altlığı da kendi haritamızdır (`js/750` `hxAltlikKur`).
 
 **Komutan telefonu konvoyu kendiliğinden izler** (v244, `js/560` `konvoyOtoIzle`): kurucu, onay yetkilisi ya da subay/astsubay
 (`menuKomutanMi`) telefonu boştayken (kendi intikali, araç, canlı konum, izleme, biten intikal görünümü, açık pencere ya da menü
@@ -117,7 +133,14 @@ telefonu, başka telefonun süren intikalinde açılışta izleme kipine geçer 
   beklenir, pencere nasıl kapanırsa kapansın konum o an istenir (`it_konumOn`: bir daha gösterilmez). Kullanıcının başlattığı işler
   (Yola çık, canlı konum…) bekletilmez. Sınamada bu durum `konumIzni: 'sor'` ile kurulur; varsayılan telefonlarda çıkmaz.
 
-## Bilgi notu görseli (v244)
+## Bilgi notu görseli (v244, yeni tasarım v248)
+
+Tasarım (v248): 1080 px geniş, telefon ekranına tam sığacak boyda (≈1080×2340: WhatsApp'ta tam ekranda büyütmeden okunur; yeni bölüm
+eklerken boyu artırmayın). Sıra: başlık (birlik, Türkiye üzerinde güzergâh, `rotaAdi`, yön, tarih), harita (araç üstten görünüşüyle ve
+gidiş yönüne dönük, konvoydaki öbür araçlar plakasıyla), durum kartı ve yol çubuğu, dört gösterge, yolun yükseltisi (`gorselYukselti`:
+`harita-tr/dem` 8. kademe, `js/505` `rakimAl`), saatli nokta listesi, hava ve araçlar. Veri `gorselVeri`'de toplanır, çizim ayrı
+işlevlerdedir. Ortak çizim araçları `js/068` (`tvCiz`: belgedeki SVG simgesini tuvale çizer; dış resim yok). Dosya JPEG'dir (≈0,5 MB;
+PNG'de 1,8 MB'tı).
 
 `js/070` `gorselHazirla`: paylaşılan görsel haritada seçili türle çizilir (`gorselTur`: Uydu, Harita, Gece; "oto" saate göre).
 Uydu: Esri görüntüsü ve yolları (güvenli modda `uydu` aracısı); yer adları karodan değil telefondaki listeden Türkçe yazılır (v247:
@@ -134,10 +157,19 @@ güzergahta en uzak durak araya yazılır). Yalnız planda "İntikalin konusu" y
 konvoyda ad sorulmaz. Güzergah üstündeki telefonda "Başka olay" da bu başlıkla açılır (`js/365` `rotaOlayi`).
 
 Güvenli mod herkeste açıktır ve **uydu açıkken çizim harita yüklü değildir** (`VK.m` boş): `yerelYerAdi` o zaman hiç ad vermez. Yer
-adı isteyen kod bu yüzden `js/484` `yerAdiYerel` (ilçe merkezinin 4 km içinde ilçe, yoksa yüklü harita, yoksa arama dizini `js/515`
+adı isteyen kod bu yüzden `js/484` `yerAdiYerel` (ilçe merkezinin 4 km içinde ilçe, yoksa yüklü harita, yoksa arama dizini `js/514`
 `yaYakinYer`, yoksa en yakın ilçe) ya da eşzamanlı `ilceAdi` kullanır. Yer arayan her kutu ve sesli asistan (`asYerBul`; "en yakın hastane":
 `asYakinYerel`) güvenli modda telefondaki dizini kullanır (`yaAra`, `yaYakinTur`); "adres araması kapalı" denmez. Noktanın adı ekranda `noktaAdi`/`ad(k)` ile yazılır (`js/050`): telefonun koyduğu
 genel ad ("Konum 39.6…", "Seçilen nokta", "Nokta 3") yerine en yakın ilçe görünür. Sınama: `guvenli.mjs` 11.
+
+## Telefonda yol hesabı (v248)
+
+`js/515` `yaYol(P, {ham, secenek})`: yolu `harita-tr/yol/ag.bin.gz` ağından telefonun içinde hesaplar (yanıt OSRM biçiminde). Güvenli
+modda yol tarifi (510), intikalin güzergahı (`js/050` `bacakGetir`, açılıştan 4 sn sonra; önceden noktalar arası düz çizgiydi: kalan yol,
+varış ve rota dışı ölçümü yanlıştı), plan (420) ve "noktayı yola taşı" (250) bunu kullanır; normal modda yalnız internetsiz yol tarifi.
+Ağ açıkken ≈60 MB bellek tutar: hesap işçide yapılır, 90 sn boş kalan işçi kapanır; sayfada `yaAgKur` çağrılmaz. İşçide koşan işlevler
+(`yaAgKur` … `yaYolHesap`) kendilerinden başka yalnız `hav` ve `yonDer`'i kullanır. Yol sınıfı hızları (`hz`) normal modun servisine
+yakındır: iki modda aynı yol çıksın.
 
 ## Çıkış noktası (YÇN) bulunulan yerdir (v247)
 
@@ -145,11 +177,30 @@ Kullanıcı kuralı: YÇN, intikale başlanan yerdir. `js/392`: hazır güzergah
 `cikisHazirla`) güzergahın ilk noktası bulunulan yere taşınır ve bütün telefonlara gider. 5 km'den yakında sorulmaz, uzakta bir kez
 sorulur; bulunulan yer varış noktasıysa dönüş yönü açılır; araç güzergahta gidiyorsa (geç basıldı) çıkış değişmez; başka telefonun
 yürüttüğü ya da kullanıcının düzenleyemediği güzergaha dokunulmaz. Konum yoksa ilk iyi konumda bakılır (`CS.cikisBak`, `onFix`).
+"Yola çık" önce güzergahın sunucudaki son hâlini alır (v248, 150 `gzTaze`; en çok 3 sn); hareket yazılmadan başka telefondan güzergah
+gelirse çıkışa yeniden bakılır: yoksa uygulama açılır açılmaz basılınca YÇN başka telefonun bıraktığı yerde kalıyordu.
 Elle: notta "YÇN burası olsun" (`#notYcn`), "Güzergahı düzenle"de "YÇN bulunduğum yer olsun" (`#dzBasB`), planda "Bulunduğum yerden
 başla". Dünden yarım kalan intikal sessizce sürdürülmez, sorulur (`yarimEski`).
 Nokta haritada, notta ve raporda kendi koordinatında çizilir (050 `noktaYeri`; yola oturtulmuş yeri değil) ve güzergah çizgisi
 çıkışın kendisinden başlar (`rotaBirlestir`). Konum isteyen yer telefonun eski (önbellek) konumunu kabul etmemelidir: iPhone ilk
 yanıtta saatler önceki konumu verebilir (300 `benimKonum` 30 sn'den eskiyi almaz). Sınama: `cikis.mjs`.
+
+## Aracın yeri ve konvoy yayını (v248)
+
+- Araç haritada, notta ve Harekât Merkezi'nde bildirdiği yerdedir (`js/050` `aracYeri`). Güzergahın çizildiği yolda gidiyorsa çizgiye
+  oturtulur; 120 m'den uzaksa (`CS.yanYol`, 390) kendi yolunda görünür ve izleyende tahminle ilerletilmez. `offRoute` ayrıdır: uyarı ve
+  ilerleme içindir, eşiği kilometrelerdir.
+- Konvoydaki aracın güzergahtaki yeri `projeKonvoy` ile bulunur (aynı yoldan dönen güzergahta konvoyun ilerlemesine yakın olan yer).
+- Yayının yaşı sunucu zamanındandır (`js/090` `alT`); GPS'i kesilen araç ve canlı konum, son konumun saatini ve hız 0 yazar (480, 330).
+- Takip durdurulunca `son: 1` yayını mutlaka gider (`js/080` `yayinSon`): gitmezse başka telefonda "başka telefon yürütüyor" sorulur.
+  Kanal okunamadan başlayan takip, ilk yayından önce bakar ve sorar (`js/392` `devralGec`); `sbSatirOku` okuyamayınca `undefined` döner.
+- Komutan telefonu biten intikalin görünümündeyken de yeni intikali (dönüşü) kendiliğinden izler; varmış intikal için izleme açılmaz.
+  Biten intikalde "Yola çık"ın ilk seçeneği dönüştür.
+- Hızlı konvoy güzergahının notunda `hz: 1` vardır: araçları "izinsiz hareket" sayılmaz (670).
+- Yolun tipi (hız sınırı) ve adı `js/025` ile haritanın kendi verisinden okunur (`harita-tr/13`; `yolVerisiAl` → `yolBak`): haritanın
+  ekranda çizili olmasına bağlı değildir (uydu, şarj ekranı, arka plan) ve konum adres servisine gitmez. Yakında yol yoksa son yol en
+  çok 300 m ve 90 sn geçerlidir; anayolun yanındaki servis yolunda anayol esas alınır: yanlış ihlal komutana gider. Sınama:
+  `sinama/yol-verisi.mjs`; akışta yol belirlemek için `dunya.mjs` `yolParcasi`.
 
 ## Araç simgeleri (v245)
 
@@ -161,6 +212,63 @@ bilinmeyen araç genel araç (kamyon) alır. `aracSinif` (bilinmeyen = otobüs) 
 bilinmiyorsa konvoy simgesi. Plan ve bilgi notu araç tipini kendiliğinden doldurmaz ("Seçilmedi"; metinde "plakalı araç");
 hızlı konvoyda araç tipi sorulur (`#hzTip`).
 Yeni simge `html/005-ikonlar.html`'e elle eklenir (üretici betik depoda yok).
+
+**Üstten görünüş (v248):** haritadaki işaret, üst hattaki araç, Harekât Merkezi ve bilgi notu görseli aracı üstten, gidiş yönüne dönük
+çizer (`html/006-arac-ust.html` `#u-…`, 40×72, burun yukarı; sınıf → çizim: `js/620` `ARAC_UST`/`aracUst`). Çizimi olmayan ya da
+bilinmeyen tip çizgi simgeyle kalır. Elle yazılan tip adı `TIP_IPUCU` ile tanınır (yalnız simge; hız sınıfını değiştirmez). Aynı
+dosyada renkli hava simgeleri de vardır (`#h-…`, `js/240` `havaIk`).
+
+## Şarj ve hız (v248)
+
+- **Ağ saati** (`js/000` `agIsi`, `agTik`, `agAra`): düzenli okumalar (mesaj, araçlar, güzergâh, ana satır, hız sınırı, görev) tek
+  saatten birlikte yürür, böylece telefonun vericisi uyuyabilir. Yeni düzenli istek `setInterval` ile değil `agIsi` ile kurulur.
+  Aralıklar: mesaj ve araçlar 15 sn (telefon 2 dk elde değilse ve süren iş yoksa 45 sn; kendi konumunu gönderen telefonda araçlar 22 sn),
+  ana satır izlerken 9 sn; yayın giderken 12 sn, dururken 25 sn.
+- **Tek konum kaynağı** (`js/000` `konumIzle`/`konumBirak`, `KNM`): bütün işler tek `watchPosition`'ı paylaşır; 2 dakika yerinde duran
+  telefonda izleme bırakılıp 15 sn'de bir konum istenir, hareket görülünce geri gelir. `watchPosition`/`clearWatch` doğrudan çağrılmaz.
+- **Örtülü harita çizilmez** (`js/040` `haritaOrtulu`): pencere, menü ya da şarj ekranı haritayı kapatınca kare döngüsü durur. Giderken
+  çizim harita en çok 2 kat çözünürlükle çizilir (`vkCozunurluk`).
+- **Şarj tasarruf ekranı** (`js/795`, `html/015`, `css/98`): paylaşım sürerken 5 dakika dokunulmayan telefonda harita kapanır, siyah
+  ekranda hız, sıradaki nokta, varış ve kalan kalır; dokununca harita döner. Konum gönderimi sürer. Bir dakika içinde kapatılırsa bir
+  sonraki 15, sonra 45 dakikada gelir. Elle: Tümü → Şarj tasarrufu.
+- **Süs animasyonları** sonsuz dönmez (en çok 4 tekrar); yalnız alarm sürekli yanıp söner.
+- **Harita parçaları tek depoda** (`js/460` `hdIs`, `sw.js` `trGetir`): IndexedDB `hisar-harita` → `karo`, anahtar `z/x/y` ya da
+  `dem/z/x/y`. Önceden her bölge ayrı önbellekti; iPhone sayfayı açarken önbelleklerin hepsine baktığı için gezilen her yer açılışı
+  yavaşlatıyordu (63 önbellekle 0,46 sn, 226 önbellekle 1,06 sn). Eski önbellekler boştayken taşınıp silinir (`haritaGoc`,
+  `it_trDepo`). Yeni özellikte çok sayıda `caches.open` adı üretmeyin.
+- **Açılış**: `basla` (`js/730`) boyunca harita bir kez, `ilkDuzen`de çizilir (`RC.ilk === 1`). Açılışta ölçüm (genişlik, yer) okuyan ve
+  gövdeye değişken/sınıf yazan işler art arda dizilmez: her okuma sayfayı yeniden dizdirir. Kapalı "Tümü" yaprağı uyur
+  (`.cekmece.uyku`, `js/560`). Telefon çizim haritayı bir kez çizdiyse WebGL denemesi yapılmaz (`it_cizim`).
+
+## Sesli okuma: uygulamanın kendi sesi (v248)
+
+Uyarıları, yol tarifini ve asistanı üç sesten biri okur (`it_sesTur`: `kadin` varsayılan, ölçümde en anlaşılır · `erkek` · `telefon`;
+eskiden telefon sesi seçmiş kullanıcıda `it_sesAdi` ile `telefon`). Pencere: Menü → Ses seçimi (`html/350` `#ovSesSec`, `js/660`): üç kart, hız, aç/kapa;
+gelişmiş ayar eklenmez.
+
+- **Tek giriş**: `soyle(metin, anahtar, dk)` (uyarı), `sesOku(metin, bit)` (hemen; asistan), `sesKes()`, `sesHazirla(metin)` (birazdan
+  söylenecek söz önceden üretilir). Sıra ve yedek mantığı `js/160`. **Uyarı sessiz kalmaz**: ses dosyaları inmemişse, motor 4,5 sn'de
+  yetişmezse ya da ses bağlamı açılamazsa aynı sözü telefonun sesi okur.
+- **Söyleniş** `js/158` `konusmaMetni`: sayı, saat, plaka, rütbe, kısaltma söze çevrilir; iki ses de aynı metni okur, motorda metin
+  düzeltmesi yoktur. Yeni kısaltma buraya eklenir, `sinama/soylenis.mjs`'e örneği yazılır.
+- **Birimler** `js/160` `sozBol`: söz cümlelere, kalıp söz ek yerinden bölünür ("300 metre sonra | sağa dönün | Cumhuriyet Caddesi").
+  Sık geçen birimler (uzaklık, manevra, hız uyarısı, sabit uyarılar) paketle **hazır ses** olarak iner: motor açılmadan, gecikmesiz
+  çalınır. Sabit bir uyarı metni değişir ya da eklenirse `ses-modeli/kaynak/hazir-sozler.mjs`'e de yazılır; yazılmazsa bozulmaz, motor
+  üretir (ilk seferinde birkaç saniye geç). Okunacak cümle kısa kalmasın, "hız…" ile başlamasın: model tek başına "Hızınız 104",
+  "Yavaşlayın" gibi sözleri anlaşılmaz okuyor ("Şimdiki hız 104", "Yavaşlayın, bu ihlal kayda geçiyor" net).
+- **Model**: Pocket TTS Türkçe (WiteTech / Kyutai, CC-BY-4.0; sentetik `male_1`, `female_2`), ONNX Runtime Web 1.23.2, tek iş parçacığı.
+  Dosyalar siteye konmaz: `ses-modeli/` klasörü deponun ayrı bir işlemesindedir, telefon `SES_TABAN`'dan (`js/162`, işleme sha'sı
+  sabit) bir kez indirir. Liste `js/161-ses-paket.js` **üretilir**. Dosyalar değişince: yeni işleme → sha `SES_TABAN`'a →
+  `node ses-modeli/kaynak/denetle.mjs intikal/kaynak/js`; eski işleme silinmez (eski sürümler oradan indirir). Üretimi:
+  `ses-modeli/OKUBENI.md`.
+- **Depo**: IndexedDB `hisar-ses` → `dosya` (parçalar, anahtar sha256), `soz` (hazır sözler + son 200 söz, en çok 15 MB; gelen mesajın
+  sesi saklanmaz). CacheStorage kullanılmaz.
+- **Motor** (`js/163`) Blob ile modül işçisidir, ≈175 MB bellek tutar: 3 dk boş kalınca ve arka planda kapanır. Yüklenirken uygulama
+  iki kez kapanırsa (`it_sesKur`) bir hafta telefonun sesi kullanılır (`it_sesAra`). `SES_AYAR` (tohum, gürültü, süzgeç) değişirse
+  hazır sözler de yeniden üretilir.
+- **Çalıcı** (`js/164`): parçalar akarken çalınır; ses bağlamı yalnız konuşurken çalışır. iPhone: bağlam ilk dokunuşta açılır, konuşurken
+  `audioSession` "playback" olur (sessiz tuşunda da duyulur), biter bitmez "auto".
+- Sınama: `node sinama/soylenis.mjs` (<1 sn) · `node sinama/akis/ses.mjs` (sahte küçük motorla gerçek indirme, denetim, saklama, çalma).
 
 ## Bozulmaması gereken sözleşmeler (sahadaki eski sürümler bunlara bağlı)
 
@@ -184,6 +292,9 @@ Sunucu işlevlerinin kaynağı bu depoda değil, Supabase'tedir. Değiştirmeden
   zaten kayıtlı, başarı sayılır); tabloyu okuyamaz, değiştiremez, silemez. Bildirim yalnız `bildir` işlevine
   `{kanal, jeton, abone: 1, endpoint, c}` ile eşlenmiş (`dogrulandi`) aboneliklere gider. Bu eşleme (`aboneBagla`)
   kaldırılırsa telefonlar bildirim almaz.
+- **Bildirime dokunma (v248):** sunucu yalnız başlık ve metin iletir; `sw.js` `bildirimKonu` konuyu onlardan çıkarır (mesaj, hesap, form),
+  açık sayfaya `{bildirim: konu}` gönderir ya da kapalı uygulamayı `#bildirim=…` ile açar, ekranı `js/618` `bildirimdenAc` açar. Bildirim
+  başlığını ya da metnini değiştirirken `bildirimKonu`'yu da değiştirin (sınama: `mesaj.mjs` `bildirim`).
 - **Rütbesiz giriş:** hesap rütbeyle açılmışsa ("Tnk.Tğm.Ad Soyad") ve `giris`te yazılan ad bulunamazsa sunucu, adı yazılan ad
   soyadla (önünde boşluk ya da nokta) biten tek hesap varsa `{yeniden: ad_k}` döner (aranan en az 5 harf); istemci aynı şifreyle o
   adla bir kez yeniden dener (anahtarlar kayıttaki addan türer, `hesapTuret`). `hesap` işlevi bunu yapar; istemci (v243) `kur`
@@ -207,7 +318,9 @@ Gerçek sunucuya sınama isteği gönderilmez.
 ## Geri dönüş
 
 Yayındaki sürüm bozulursa: son sağlam işlemedeki (commit) `kaynak/` içeriğini geri getirin, `surum.json`'da `v`'yi
-yayındakinden BÜYÜK bir sayıya çekin (telefonlar yalnız daha büyük sürüme geçer), derleyip `main`'e gönderin.
+yayındakinden BÜYÜK bir sayıya çekin (telefonlar yalnız daha büyük sürüme geçer), derleyip `main`'e gönderin. v248'den öncesine
+dönerken `sw.js` ve `js/460` bugünkü hâliyle kalır: harita parçaları IndexedDB deposundadır (`hisar-harita`), eski hizmet işçisi orayı
+okumaz ve çevrimdışı harita boş kalır.
 
 ## Yayından sonra denetim
 

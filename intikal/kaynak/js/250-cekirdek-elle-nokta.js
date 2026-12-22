@@ -43,22 +43,23 @@ async function yolaTasi() {
     b.classList.add('yukleniyor');
   }
   try {
-    // bulunduğumuz yerden varışa giden yol; alınamazsa (güvenli modda istenmez: 001) son hesaplanan yol (KC.geo)
+    // bulunduğumuz yerden varışa giden yol (güvenli modda telefonda hesaplanır: 515); alınamazsa son hesaplanan yol (KC.geo)
     try {
-      if (GUV) throw 0;
       const son = R[R.length - 1];
-      const j = await gzrGetir(
-        'https://router.project-osrm.org/route/v1/driving/' +
-          lastFix[1] +
-          ',' +
-          lastFix[0] +
-          ';' +
-          son[1] +
-          ',' +
-          son[0] +
-          '?overview=full&geometries=geojson',
-        10000
-      );
+      const j = GUV
+        ? await yaYol([lastFix, son])
+        : await gzrGetir(
+            'https://router.project-osrm.org/route/v1/driving/' +
+              lastFix[1] +
+              ',' +
+              lastFix[0] +
+              ';' +
+              son[1] +
+              ',' +
+              son[0] +
+              '?overview=full&geometries=geojson',
+            10000
+          );
       const g = j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
       if (g.length) en = gzrEnYakin(g, o);
     } catch (_) {}

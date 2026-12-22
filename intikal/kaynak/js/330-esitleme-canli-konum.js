@@ -1,5 +1,5 @@
 // ===== Canlı konum paylaşımı (yaya ya da araç, Google canlı konum gibi) =====
-const CK = { w: null, ll: null, sp: null, acc: null, son: 0, t: 0, basT: 0 };
+const CK = { w: null, ll: null, sp: null, acc: null, son: 0, t: 0, basT: 0, gitT: 0, basliyor: 0 }; // gitT: son başarılı gönderim · basliyor: diğer cihaza bakılıyor
 // Paylaşımda görünen kısa ad
 function adKisa(ad) {
   ad = adDuzelt(ad || '');
@@ -9,14 +9,16 @@ function adKisa(ad) {
    Yazmadan önce satıra bakılır: aynı hesabın başka cihazı paylaşımı bu cihazdan sonra başlattıysa bu telefon bırakır
    (yazdıktan sonra bakılsa her zaman kendi yazdığını görürdü; iki cihaz aynı satıra sırayla yazıp haritada zıplardı) */
 async function canliGonder(ayril) {
-  if (!CK.ll && !ayril) return;
+  if ((!CK.ll && !ayril) || AR.w != null) return; // satır artık aracındır (480)
   CK.son = Date.now();
   if (!ayril && (await canliBaskaCihaz(true))) {
     if (CK.w != null) canliDurdur(true);
     return;
   }
-  const k = kimBilgi();
-  await satirYaz('v' + k.c, {
+  const k = kimBilgi(),
+    an = Date.now(),
+    yas = CK.t ? an - CK.t : 0; // GPS kesildiyse son konum yeniymiş gibi yazılmaz
+  const ok = await satirYaz('v' + k.c, {
     c: k.c,
     ad: k.ad || '',
     plaka: adKisa(k.ad),
@@ -28,15 +30,16 @@ async function canliGonder(ayril) {
     kom: k.ad || '',
     tel: '',
     ll: CK.ll || null,
-    sp: CK.sp,
+    sp: yas > 30000 ? 0 : CK.sp,
     acc: CK.acc,
-    t: Date.now(),
+    t: yas > 60000 && !ayril ? CK.t : an,
     ayril: !!ayril,
     cid: cihazKimlik(),
     bas: CK.basT,
     yk: ayril ? undefined : ykOzetGuvenli(),
     ia: await izciKisiAnahtar()
   });
+  if (ok) CK.gitT = Date.now();
 }
 /* Aynı hesabın başka bir cihazı son 2 dakikada canlı konum yazmış mı (R3-24). sonra: yalnız bu cihazdan SONRA başlamış
    paylaşım sayılır (iki cihaz birbirini durdurmasın; son başlatan kazanır) */
@@ -64,16 +67,26 @@ async function canliBasla(sessiz) {
     canliSerit();
     return;
   }
-  if (await canliBaskaCihaz()) {
-    if (sessiz) return;
-    if (
-      !(await onay('Canlı konum diğer cihazınızda açık', 'Paylaşım bu telefona alınsın mı? Diğer cihaz paylaşımı kendiliğinden bırakır.', {
-        evet: 'Bu telefona al'
-      }))
-    )
-      return;
-    if (CK.w != null) return;
+  if (CK.basliyor) return; // yavaş hatta ikinci dokunuş ikinci (durdurulamayan) paylaşım açmasın
+  CK.basliyor = 1;
+  try {
+    if (await canliBaskaCihaz()) {
+      if (sessiz) return;
+      if (
+        !(await onay(
+          'Canlı konum diğer cihazınızda açık',
+          'Paylaşım bu telefona alınsın mı? Diğer cihaz paylaşımı kendiliğinden bırakır.',
+          {
+            evet: 'Bu telefona al'
+          }
+        ))
+      )
+        return;
+    }
+  } finally {
+    CK.basliyor = 0;
   }
+  if (CK.w != null || AR.w != null) return;
   try {
     CK.w = konumIzle(
       p => {
@@ -83,7 +96,7 @@ async function canliBasla(sessiz) {
         CK.acc = p.coords.accuracy;
         CK.t = Date.now();
         yolKaydiEkle(CK.ll, p.timestamp || Date.now(), p.coords.accuracy, p.coords.speed);
-        if (Date.now() - CK.son > 10000) canliGonder();
+        if (Date.now() - CK.son > (CK.sp > 1.5 ? 12000 : 25000)) canliGonder();
         canliSerit();
       },
       e => {
@@ -93,7 +106,6 @@ async function canliBasla(sessiz) {
           konumIzinYok();
         }
       },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
       1
     );
   } catch (_) {
@@ -106,10 +118,19 @@ async function canliBasla(sessiz) {
   canliSerit();
   if (!sessiz) toast('Canlı konumunuz paylaşılıyor');
 }
+// Araca katılınca (480 aracBasla) canlı konum paylaşımı sessizce kapanır: aynı satıra araç yazar, "ayrıldı" yazılmaz
+function canliAracaGec() {
+  try {
+    konumBirak(CK.w);
+  } catch (_) {}
+  CK.w = null;
+  store.del('it_canli');
+  canliSerit();
+}
 // Canlı konum paylaşımını durdurur (baskasi: paylaşım hesabın başka cihazına geçti)
 function canliDurdur(baskasi) {
   try {
-    navigator.geolocation.clearWatch(CK.w);
+    konumBirak(CK.w);
   } catch (_) {}
   CK.w = null;
   ekranAcikTut();
@@ -168,7 +189,7 @@ $('bCanli').onclick = () => {
 };
 setInterval(() => {
   if (CK.w == null) return;
-  if (Date.now() - CK.son > 10000) canliGonder();
+  if (Date.now() - CK.son > 25000) canliGonder();
   canliSerit();
 }, 10000);
 document.addEventListener('visibilitychange', () => {

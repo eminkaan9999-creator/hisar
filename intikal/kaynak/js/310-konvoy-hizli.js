@@ -197,7 +197,8 @@ async function hzKonumAl() {
   if (k.dog >= 800) hizliUyari('uyari', 'Konum ±' + (k.dog / 1000).toFixed(1) + ' km sapmalı.', 'Kesin konumu açın', 'kaba');
 }
 // Hızlı konvoy penceresini açar (süren intikal varsa önce durdurulması sorulur)
-async function hizliAc() {
+// v: varış yeri önceden belliyse {ad, ll} (aranan yerin kartından)
+async function hizliAc(v) {
   if (watchId != null) {
     if (
       !(await onay(
@@ -211,7 +212,7 @@ async function hizliAc() {
   }
   if (!kimSor(false)) return;
   hizliKur();
-  HZ.var = null;
+  HZ.var = v && Array.isArray(v.ll) ? { ll: v.ll.slice(0, 2), ad: String(v.ad || 'Nokta').slice(0, 40) } : null;
   HZ.ara = [];
   HZ.araMod = false;
   hzAramaTemizle();
@@ -290,6 +291,7 @@ async function hizliBasla() {
   }
   hizliBekle(true);
   try {
+    if (!(await yeniKonvoySor())) return hizliBekle(false);
     if (!HZ.cikis) {
       hizliUyari('bilgi', 'Konum alınıyor…');
       HZ.cikis = await hzKonum();

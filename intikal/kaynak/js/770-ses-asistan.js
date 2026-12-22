@@ -90,7 +90,7 @@ function asistanAnla(ham) {
     )
   )
     return { tip: 'molaBit' };
-  if (/mola/.test(s)) return { tip: 'molaVer' };
+  if (/^mola$|mola\w*\s*(ver|basla|yap)\w*/.test(s) && !AS_SORU.test(s) && !/verme|yapma|yok/.test(s)) return { tip: 'molaVer' };
   if (/(hastane|acil servis|saglik ocagi|devlet hastanesi)/.test(s)) return { tip: 'yer', kat: 'Hastane' };
   if (/(benzin|akaryakit|yakit|mazot|motorin|dizel|petrol|istasyon|pompa)/.test(s)) return { tip: 'yer', kat: 'Benzinlik' };
   if (/eczane/.test(s)) return { tip: 'yer', kat: 'Eczane' };
@@ -213,10 +213,12 @@ function asEkSil(t) {
   else if (son.length > 5 && /(ya|ye)$/.test(son)) w[w.length - 1] = w[w.length - 1].slice(0, -2);
   return w.join(' ');
 }
+// Soru sözleri: "hangi noktaları geçtik", "mola yerine ne kadar kaldı" bir iş yaptırmaz
+const AS_SORU = /(^|\s)(mi|mu|ne|nerede|nerde|nereye|hangi\w*|kac\w*|nasil|kim\w*|niye|neden)(\s|$)/;
 const AS_DUR = /^(hemen|simdi|lutfen|bir|acil|acilen|bana|sen|bu|su|o)$/;
 // Ek komutları tanır (öneri, hatırlatma, bilgi notu, özet, mesaj, geçiş, harita, yol tarifi…); tanımazsa null
 function asAnla2(ham, s) {
-  const soru = /\s(mi|mu)(\s|$)/.test(s + ' ');
+  const soru = AS_SORU.test(s);
   /* öneri */
   if (/(ne oneri\w*|oneri\w* (var|ne)|ne yapmali\w*|tavsiye)/.test(s)) return { tip: 'oneri' };
   /* hatırlatıcıyı iptal et */
@@ -357,7 +359,7 @@ function asBenzer(a, b) {
   a = asSade(a);
   b = asSade(b);
   if (!a || !b) return 0;
-  if (b.includes(a)) return 1;
+  if ((' ' + b + ' ').includes(' ' + a + ' ')) return 1; // sözcük olarak: "Ali", "Halil"in içinde sayılmaz
   const A = a.split(' '),
     B = b.split(' ');
   let p = 0;
@@ -420,7 +422,7 @@ function asAracBul(hedef) {
 function asGoreli(o) {
   try {
     if (!R.length || !o.ll) return null;
-    const x = project(o.ll);
+    const x = projeKonvoy(o.ll);
     if (x.off > 5000) return null;
     return x.d - prog;
   } catch (_) {
@@ -609,12 +611,16 @@ function asDurumYaz() {
       htmlYaz(e, x[1]);
     }
   }
-  for (const id of ['fAsist', 'asMik']) {
-    const b = $(id);
-    if (!b) continue;
-    sinifYaz(b, 'on', d === 'dinliyor');
-    sinifYaz(b, 'ana', d === 'dinliyor');
-    b.setAttribute('aria-pressed', d === 'dinliyor' ? 'true' : 'false');
+  const m = $('asMik'),
+    k = $('fAsist');
+  if (m) {
+    sinifYaz(m, 'on', d === 'dinliyor');
+    sinifYaz(m, 'ana', d === 'dinliyor');
+    m.setAttribute('aria-pressed', d === 'dinliyor' ? 'true' : 'false');
+  }
+  if (k) {
+    for (const x_ of ['dinliyor', 'dusunuyor', 'konusuyor']) sinifYaz(k, x_, d === x_);
+    k.setAttribute('aria-pressed', d === 'dinliyor' ? 'true' : 'false');
   }
   const gn = $('asGonder');
   if (gn) {
@@ -871,7 +877,7 @@ function asHatirlatKontrol() {
       asBildir(t, 8);
     } catch (_) {}
     try {
-      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      titret([200, 100, 200]);
     } catch (_) {}
     try {
       if ('Notification' in window && Notification.permission === 'granted' && document.hidden)
@@ -964,11 +970,7 @@ function onerHesap() {
           alt: 'Haritada göster',
           m: ad_ + ' ' + k + ' km geride',
           is: () => {
-            try {
-              navOrtala(o.ll, 13);
-            } catch (_) {
-              map.setView(o.ll, 13);
-            }
+            aracHaritadaGoster(o.ll);
           }
         });
       }
@@ -988,9 +990,7 @@ function onerHesap() {
           alt: 'Geçişe hazırlanın',
           m: ad_ + ' · geçişe hazırlanın',
           is: () => {
-            try {
-              navOrtala(noktaYeri(n), 14);
-            } catch (_) {}
+            aracHaritadaGoster(noktaYeri(n));
           }
         });
       }
@@ -1105,7 +1105,7 @@ setTimeout(() => {
   } catch (_) {}
 }, 6000);
 
-/* ===== Harita üstündeki asistan düğmesi ===== */
+/* ===== Yüzen ses küresi ve pencerenin mikrofonu ===== */
 // Dokun = bir kez dinle (dinlerken dokununca biter); basılı tut = bas-konuş, bırakınca gönderir
 function asBasKonusBagla(b) {
   let bt = null,
@@ -1143,23 +1143,22 @@ function asBasKonusBagla(b) {
     asistanBaslat();
   });
 }
-// Asistan düğmesini harita üstündeki düğme sütununa koyar (çatı düğmeyi hazır verdiyse onu kullanır)
+// Yüzen ses küresini kurar (görünümü ve sürüklemesi: 765)
 function asDugmeKur() {
-  let b = $('fAsist');
-  if (!b) {
-    const f = $('navFab') || $('mapw');
-    if (!f) return;
-    b = document.createElement('button');
-    b.id = 'fAsist';
-    b.type = 'button';
-    b.className = 'yuzen';
-    if (f.id === 'navFab') f.prepend(b);
-    else f.appendChild(b);
-  }
-  b.setAttribute('aria-label', 'Asistan');
+  const b = $('fAsist');
+  if (!b) return;
   b.setAttribute('aria-pressed', 'false');
-  b.innerHTML = ik(window.SpeechRecognition || window.webkitSpeechRecognition ? 'mikrofon' : 'robot');
+  kureKur(
+    b,
+    () => AS.dinle || !(window.SpeechRecognition || window.webkitSpeechRecognition),
+    bas => asistanBaslat(bas ? { bas: true } : undefined),
+    () => {
+      if (AS.dinle && AS.bas && AS.r)
+        try {
+          AS.r.stop();
+        } catch (_) {}
+    }
+  );
   b.hidden = false;
-  asBasKonusBagla(b);
 }
 asDugmeKur();

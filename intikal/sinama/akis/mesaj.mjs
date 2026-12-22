@@ -1189,16 +1189,23 @@ const SENARYOLAR = {
       for (const [w, h] of BOYUTLAR) {
         await B.page.setViewportSize({ width: w, height: h });
         await kare(B);
-        const cak = await B.page.evaluate(() => {
-          const f = document.getElementById('msjFab').getBoundingClientRect();
-          return [...document.querySelectorAll('.yuzen, .serit, .hud-hiz, .leaflet-control')]
-            .filter(e => e.id !== 'msjFab' && e.getClientRects().length && !e.closest('[hidden], #msjOnizle, #msjSerit, .ov'))
-            .filter(e => {
-              const r = e.getBoundingClientRect();
-              return f.left < r.right && f.right > r.left && f.top < r.bottom && f.bottom > r.top;
-            })
-            .map(e => e.id || e.className);
-        });
+        const cakisan = () =>
+          B.page.evaluate(() => {
+            const f = document.getElementById('msjFab').getBoundingClientRect();
+            return [...document.querySelectorAll('.yuzen, .serit, .hud-hiz, .leaflet-control')]
+              .filter(e => e.id !== 'msjFab' && e.getClientRects().length && !e.closest('[hidden], #msjOnizle, #msjSerit, .ov'))
+              .filter(e => {
+                const r = e.getBoundingClientRect();
+                return f.left < r.right && f.right > r.left && f.top < r.bottom && f.bottom > r.top;
+              })
+              .map(e => e.id || e.className);
+          });
+        // yerleşim oturunca düğme yeniden yer bulur (370: 200 ms)
+        let cak = await cakisan();
+        for (let i = 0; i < 10 && cak.length; i++) {
+          await B.page.waitForTimeout(150);
+          cak = await cakisan();
+        }
         dogrula(!cak.length, w + '×' + h + ': yüzen düğme başka öğenin üstüne binmemeli: ' + cak.join(', '));
       }
       await B.page.setViewportSize({ width: 390, height: 844 });
@@ -1610,6 +1617,53 @@ const SENARYOLAR = {
       dogrula(y > 60, 'çok satırlı yazı alanı büyümeli: ' + y);
       await A.page.evaluate(() => document.documentElement.style.removeProperty('--klavye'));
       await A.page.setViewportSize({ width: 390, height: 844 });
+    }
+  },
+
+  bildirim: {
+    aciklama: 'Bildirime dokununca ilgili ekran açılır: yeni ileti tek konuşmadaysa o konuşma; kapalı uygulama da oraya açılır',
+    async kos({ dunya, telefon, tarayici }) {
+      const { sunucu, kurulum } = dunya;
+      const A = await telefon('A', {
+        kurulum,
+        kurulumYolu: 'yerel',
+        serviceWorkers: 'allow',
+        hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true })
+      });
+      const B = await telefon('B', { kurulum, kurulumYolu: 'yerel', hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.surucu }) });
+      const sw = A.context.serviceWorkers()[0] || (await A.context.waitForEvent('serviceworker', { timeout: 20000 }));
+      // sunucu yalnız başlıkla metni iletir: konu onlardan anlaşılır
+      const konu = await sw.evaluate(() =>
+        [
+          ['', 'Yeni mesaj (Konvoy)'],
+          ['', 'Size özel sesli mesaj'],
+          ['', '📍 Bir KİŞİ konumunu gönderdi'],
+          ['HİSAR – Yeni hesap başvurusu', 'x'],
+          ['HİSAR – Hareket izni', 'x'],
+          ['HİSAR İntikal Takip', 'YKN-1 geçildi']
+        ].map(x => bildirimKonu(...x))
+      );
+      dogrula(konu.join('|') === 'mesaj|mesaj|mesaj|hesap|form|', 'bildirim konuları: ' + konu.join('|'));
+      await sohbetAc(B, '');
+      await mesajGonder(B, 'Bildirimden açılacak ileti');
+      const dokun = k =>
+        sw.evaluate(k => {
+          const e = new ExtendableEvent('notificationclick');
+          e.notification = { close() {}, data: { url: self.registration.scope, konu: k } };
+          self.dispatchEvent(e);
+        }, k);
+      await dokun('mesaj');
+      await bekle(async () => /Bildirimden açılacak ileti/.test(await metin(A, '#msjAkis')), {
+        ...UZUN,
+        aciklama: 'dokununca yeni iletinin konuşması açılmalı'
+      });
+      await dokun('hesap');
+      await bekle(async () => (await A.acikPencereler()).includes('ovIzl'), { aciklama: 'başvuru bildirimi Hesaplar penceresini açmalı' });
+      const Z = await A.context.newPage();
+      await Z.goto(dunya.url + '#bildirim=mesaj');
+      await Z.locator('#ovMsj.open').waitFor(PW_UZUN);
+      dogrula(!/bildirim/.test(Z.url()), 'adres temizlenmeli: ' + Z.url());
+      await Z.close();
     }
   },
 

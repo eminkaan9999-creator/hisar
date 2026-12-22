@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // sinama/akis/arka-plan.mjs — arka plan konumunun (Traccar Client) uçtan uca sınaması; sahte sunucuyla, gerçek sunucuya istek gitmez.
 //   kisi     canlı konum paylaşan kişinin telefonu: panelde öneri kartı ("Telefon kilitliyken de konumunuz gitsin" · Kur ·
-//            Sonra); konum satırında (v<kod>) kişinin okuma anahtarı (ia); "Kur" Traccar'ı kişinin kendi kimliğiyle açar, Traccar
-//            yoksa 2 sn sonra Google Play açılır; yola çıkınca kart kalkar, paylaşım yeniden başlayınca çıkar; "Sonra" → 3 gün
+//            Sonra); konum satırında (v<kod>) kişinin okuma anahtarı (ia); "Kur" adım adım pencereyi açar (v248), penceredeki
+//            "Traccar'ı ayarla" Traccar'ı kişinin kendi kimliğiyle açar, Traccar yoksa 2 sn sonra Google Play açılır; yola çıkınca kart kalkar, paylaşım yeniden başlayınca çıkar; "Sonra" → 3 gün
 //            sorulmaz (uygulama yeniden açılınca da)
 //   komutan  satırı 15 dk bayat kişinin arka plan konumu komutan telefonunda: Konvoy durumu ("Son konum (arka plan): saat …"),
 //            haritadaki işaret (kilit, açıklama), ayrıntı ("Son konum" arka plan konumunun yaşı); "konum gelmiyor" uyarısı
 //            çıkmaz; satırı taze kişide arka plan notu yok
-//   gelince  kişinin kimliğine konum gelince öneri kalkar, "Arka plan konumu açık" bildirimi, menüde "Açık"; paylaşım yeniden
+//   gelince  kişinin kimliğine konum gelince öneri kalkar, "Kilitliyken konum açıldı" bildirimi, menüde "Açık"; paylaşım yeniden
 //            başlayınca öneri çıkmaz
 //   bosluk   uygulama arka plandayken gelen konumlar geri dönünce yol kaydına (yolKaydiEkle) zaman sırasıyla verilir (doğruluk,
 //            hız null); aynı nokta iki kez verilmez; kısa ayrılışta sunucu okunmaz; paylaşım kapalıyken (GPS kipi) de dolar
@@ -65,7 +65,7 @@ const satirIcerik = (sunucu, K, ek = '') => {
   const s = sunucu.satir(K.kimlik.kanal, ek);
   return s ? satirCoz(K, s.veri) : null;
 };
-/** Paneldeki öneri kartı (#izTeklif): yazıları ve "Kur" bağlantısı; yoksa null. */
+/** Paneldeki öneri kartı (#izTeklif): yazıları; yoksa null. */
 const oneri = t =>
   t.page.evaluate(() => {
     const el = document.getElementById('izTeklif');
@@ -77,13 +77,12 @@ const oneri = t =>
       alt: y('.izle-teklif-alt'),
       sonra: y('[data-is="sonra"]'),
       kur: y('[data-is="kur"]'),
-      href: q('[data-is="kur"]') ? q('[data-is="kur"]').getAttribute('href') : '',
       panelde: !!el.closest('#anaYuvaPanel'),
       gorunur: el.getClientRects().length > 0
     };
   });
 const menuEtiketi = (t, id) => t.page.evaluate(i => (document.querySelector('#' + i + ' [data-durum]') || {}).textContent || '', id);
-/* "Kur" ve mağaza: başsız tarayıcıda Traccar yok; Traccar bağlantısına gidilmez ve window.open bir şey açmaz, ikisi de kaydedilir.
+/* "Traccar'ı ayarla" ve mağaza: başsız tarayıcıda Traccar yok; Traccar bağlantısına gidilmez ve window.open bir şey açmaz, ikisi de kaydedilir.
    Uygulamanın kendi dinleyicisi (şeridin üstünde) yine çalışır: yalnız varsayılan gidiş durdurulur. */
 const acilanlariYakala = t =>
   t.page.evaluate(() => {
@@ -157,19 +156,34 @@ async function main() {
       );
       dogrula(
         o.baslik === 'Telefon kilitliyken de konumunuz gitsin' &&
-          o.alt === 'Ücretsiz Traccar uygulamasıyla, bir kez' &&
+          o.alt === 'Bir kez kurulur, iki dakika sürer' &&
           o.sonra === 'Sonra' &&
           o.kur === 'Kur' &&
           o.panelde,
         'öneri kartı: ' + JSON.stringify(o)
       );
-      const u = new URL(o.href);
+      // "Kur": adım adım pencere; dört adım, hiçbiri bitmemiş; "Traccar'ı ayarla" kişinin kimliğiyle
+      await P.page.click('#izTeklif [data-is="kur"]');
+      await P.page.waitForSelector('#ovIzci.open');
+      const pen = await P.page.evaluate(() => ({
+        adim: document.querySelectorAll('#izAdim > li').length,
+        tamam: document.querySelectorAll('#izAdim > li.tamam').length,
+        durum: document.getElementById('izciDur').textContent,
+        magaza: [...document.querySelectorAll('.izle-magaza')].filter(a => a.getClientRects().length).map(a => a.href),
+        href: document.getElementById('izOto').getAttribute('href')
+      }));
+      dogrula(
+        pen.adim === 4 && pen.tamam === 0 && /Henüz konum gelmedi/.test(pen.durum) && pen.magaza.length === 1 && pen.magaza[0] === MAGAZA_ANDROID,
+        'adım adım pencere: ' + JSON.stringify(pen)
+      );
+      await P.ekranGoruntusu(path.join(EKRAN, 'pencere.png'));
+      const u = new URL(pen.href);
       dogrula(
         u.protocol === 'org.traccar.client:' &&
           u.searchParams.get('id') === idP &&
           /\/functions\/v1\/izci$/.test(u.searchParams.get('url') || '') &&
-          u.searchParams.get('interval') === '10',
-        '"Kur" bağlantısı kişinin kimliğiyle değil: ' + o.href
+          u.searchParams.get('distance') === '150',
+        '"Traccar\'ı ayarla" bağlantısı kişinin kimliğiyle değil: ' + pen.href
       );
       const v = await sunucu.bekle(
         () => {
@@ -180,11 +194,11 @@ async function main() {
       );
       dogrula(v.ia === S_.iaP, 'satırdaki okuma anahtarı kişinin kimliğinin sha256’sı değil: ' + v.ia);
       await P.ekranGoruntusu(path.join(EKRAN, 'oneri.png'));
-      yaz('   · öneri kartı çıktı; satırda okuma anahtarı (ia) var; "Kur" bağlantısında kişinin kimliği: ' + idP);
+      yaz('   · öneri kartı çıktı; satırda okuma anahtarı (ia) var; "Kur" adım adım pencereyi açtı; bağlantıda kişinin kimliği: ' + idP);
 
-      // "Kur": Traccar bağlantısı açılır; sayfa 2 sn sonra hâlâ öndeyse (Traccar yüklü değil) telefonun mağazası
+      // "Traccar'ı ayarla": Traccar bağlantısı açılır; sayfa 2 sn sonra hâlâ öndeyse (Traccar yüklü değil) telefonun mağazası
       await acilanlariYakala(P);
-      await P.page.click('#izTeklif [data-is="kur"]');
+      await P.page.click('#izOto');
       const A = await bekle(
         async () => {
           const L = await acilanlar(P);
@@ -192,10 +206,13 @@ async function main() {
         },
         { aciklama: 'Traccar açılamayınca mağaza açılmadı', zamanAsimi: 10000 }
       );
-      dogrula(A[0] === o.href && A[1] === MAGAZA_ANDROID && A.length === 2, 'açılanlar: ' + JSON.stringify(A));
-      const o2 = await oneri(P);
-      dogrula(o2 && o2.alt === "Traccar'da sürekli izlemeyi açın", '"Kur"dan sonra kartın alt satırı: ' + JSON.stringify(o2));
-      yaz('   · "Kur": önce Traccar bağlantısı, 2 sn sonra Google Play; kart "Traccar\'da sürekli izlemeyi açın" diyor');
+      dogrula(A[0] === pen.href && A[1] === MAGAZA_ANDROID && A.length === 2, 'açılanlar: ' + JSON.stringify(A));
+      dogrula(
+        (await P.page.locator('#izAdim > li.tamam').count()) === 2 && /bekleniyor/.test(await P.page.textContent('#izciDur')),
+        'ayarlayınca ilk iki adım biter, "Konum bekleniyor" yazar'
+      );
+      await pencereKapat(P, 'ovIzci');
+      yaz('   · "Traccar\'ı ayarla": önce Traccar bağlantısı, 2 sn sonra Google Play; pencerede ilk iki adım tamam, "Konum bekleniyor"');
 
       // "Sonra" (ikinci kişi): kart kalkar, 3 gün sorulmaz; uygulama yeniden açılınca paylaşım sürer, öneri ve sunucu sorusu yok
       const hS = hazirHesap(sunucu, K, { profil: KISILER.nisanci });
@@ -364,7 +381,7 @@ async function main() {
         },
         { aciklama: 'kişinin kimliğine konum gelince öneri kalkmadı', zamanAsimi: 30000 }
       );
-      await toastBekle(P, /^Arka plan konumu açık/);
+      await toastBekle(P, /^Kilitliyken konum açıldı/);
       dogrula((await menuEtiketi(P, 'bIzci')) === 'Açık', 'menüde arka plan takibi "Açık" değil: ' + (await menuEtiketi(P, 'bIzci')));
       const k = (await P.depoOku('it_izci')) || {};
       dogrula(k.g && k.g[iaP] > 0, 'konumun geldiği kaydedilmedi: ' + JSON.stringify(k));
@@ -377,7 +394,7 @@ async function main() {
       await sakinlestir(P, 8000);
       dogrula(!(await oneri(P)), 'konum geldikten sonra paylaşım yeniden başlayınca öneri çıktı');
       dogrula(!izciOkumalari(sunucu, P, iaP, i0).length, 'konum geldikten sonra öneri için sunucuya soruldu');
-      yaz('   · konum gelince öneri kalktı, "Arka plan konumu açık" bildirimi, menüde "Açık"; yeniden paylaşımda öneri yok');
+      yaz('   · konum gelince öneri kalktı, "Kilitliyken konum açıldı" bildirimi, menüde "Açık"; yeniden paylaşımda öneri yok');
     },
 
     async bosluk() {

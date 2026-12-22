@@ -25,6 +25,7 @@ function depoAc() {
       };
       r.onsuccess = () => {
         DEPO.db = r.result;
+        DEPO.db.onclose = () => (DEPO.db = DEPO.acP = null); // iPhone arka planda bağlantıyı düşürebilir
         DEPO.db.onversionchange = () => {
           try {
             DEPO.db.close();
@@ -42,6 +43,15 @@ function depoAc() {
 }
 // Depoda tek işlem: fn(objectStore) bir istek döndürürse sonucu, işlem bitince döner (hata → null)
 async function depoIs(ad, kip, fn) {
+  let r = await depoIsBir(ad, kip, fn);
+  if (r === undefined) {
+    // bağlantı düşmüş: bir kez yeniden açılıp denenir
+    DEPO.db = DEPO.acP = null;
+    r = await depoIsBir(ad, kip, fn);
+  }
+  return r === undefined ? null : r;
+}
+async function depoIsBir(ad, kip, fn) {
   const db = await depoAc();
   if (!db) return null;
   return new Promise(ok => {
@@ -49,11 +59,11 @@ async function depoIs(ad, kip, fn) {
     try {
       const tx = db.transaction(ad, kip),
         r = fn(tx.objectStore(ad));
-      if (r) r.onsuccess = () => (sonuc = r.result);
+      if (r) r.onsuccess = () => (sonuc = r.result === undefined ? null : r.result); // undefined: yalnız "işlem yapılamadı"
       tx.oncomplete = () => ok(sonuc);
-      tx.onerror = tx.onabort = () => ok(null);
+      tx.onerror = tx.onabort = () => ok(undefined);
     } catch (_) {
-      ok(null);
+      ok(undefined);
     }
   });
 }
@@ -90,7 +100,8 @@ async function depoTemizle(kanal) {
 }
 // Gönderilmeyi bekleyen mesajlar (bu kanalın, eklenme sırasıyla)
 async function kuyrukOku(kanal) {
-  const L_ = DEPO.yok || !(await depoAc()) ? DEPO.bellek.slice() : (await depoIs('kuyruk', 'readonly', s => s.getAll())) || [];
+  const D = DEPO.yok || !(await depoAc()) ? [] : (await depoIs('kuyruk', 'readonly', s => s.getAll())) || [],
+    L_ = D.filter(x => x && !DEPO.bellek.some(b => b.id === x.id)).concat(DEPO.bellek);
   return L_.filter(x => x && x.kanal === kanal).sort((a, b) => a.sira - b.sira);
 }
 // Bekleyen mesajı ekler ya da günceller
@@ -99,7 +110,8 @@ async function kuyrukYaz(o) {
     DEPO.bellek = DEPO.bellek.filter(x => x.id !== o.id).concat([o]);
     return;
   }
-  await depoIs('kuyruk', 'readwrite', s => s.put(o));
+  // yazılamadıysa (yer yok, depo yanıt vermiyor) bellekte bekler: mesaj sessizce kaybolmasın
+  if ((await depoIs('kuyruk', 'readwrite', s => s.put(o))) == null) DEPO.bellek = DEPO.bellek.filter(x => x.id !== o.id).concat([o]);
 }
 // Bekleyen mesajı kaldırır (gitti ya da kullanıcı sildi)
 async function kuyrukSil(id) {

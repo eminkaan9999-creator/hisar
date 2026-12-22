@@ -24,6 +24,9 @@
   margin-right: var(--b1);
 }
 
+/* Konvoy durumu ve nokta bilgisinin alt düğmeleri: uzun ad sarmasın */
+:is(#ovKd,#ovNokta) .p-alt>.dugme{flex:1 1 auto;white-space:nowrap}
+
 /* ── Hızlı konvoy: güzergâh listesi, çıkış ayrıntısı, bildirideki düğme ── */
 .kon-icerik {
   display: contents;

@@ -37,6 +37,8 @@ import {
   kurulumTanit,
   tarayiciAc,
   telefonAc,
+  sarjdanCik,
+  panelAc,
   hazirHesap,
   bekle,
   dogrula,
@@ -162,6 +164,7 @@ async function takipBaslat(t) {
     },
     { zamanAsimi: 20000, aciklama: t.ad + ': intikal başlamadı' }
   );
+  await panelAc(t);
 }
 /** İntikali durdurur: ana ekranda "Durdur", onay sorusunda "Durdur". */
 async function takipDurdur(t) {
@@ -887,7 +890,7 @@ async function plan(o) {
   await ekran(o, A, 'plan-liste-bos');
 
   // planlar okunamazsa: uyarı ve yeniden deneme
-  const ar = o.sunucu.ariza({ tur: 'rest', ad: 'konum', kez: 1, kes: true });
+  const ar = o.sunucu.ariza({ tur: 'rest', ad: 'konum', kez: 50, kes: true }); // araya giren öbür okumalar arızayı tüketmesin
   await p.click('#plGeriDz');
   await pencereBekle(A, 'ovDz');
   await p.click('#dzPlanB');
@@ -1170,6 +1173,7 @@ async function hava(o) {
   // kar riski: 31 dakika sonra (tahmin 30 dakikada bir yenilenir) güzergahta kar
   dis.hava = { sicaklik: -2, kod: 73, yagis: 0.8, kar: 1.2, gorus: 800, ruzgar: 12 };
   await p.clock.fastForward('31:00');
+  await sarjdanCik(H); // 5 dakika dokunulmayınca siyah şarj ekranı açılır (v248)
   await p.waitForFunction(() => /Kar riski/.test(document.getElementById('hvYol').textContent), null, { timeout: 20000 });
   await ekran(o, H, 'hava-yolda-risk');
   await p.click('#hvYol');
@@ -1235,7 +1239,10 @@ async function dur(o) {
   dis.hava = { sicaklik: 4, kod: 45, yagis: 0, kar: 0, gorus: 150, ruzgar: 10 };
   const D = await o.telefon('dur', K, { profil: KISILER.kurucu, kurucu: true, saat: true });
   // hava zamanlayıcısının bir sonraki turu: 5 dakika ileri (hava en çok 4,5 dakikada bir alınır)
-  const havaTuru = () => D.page.clock.fastForward('05:00');
+  const havaTuru = async () => {
+    await D.page.clock.fastForward('05:00');
+    await sarjdanCik(D); // 5 dakika dokunulmayan telefonda şarj ekranı açılır
+  };
   const p = D.page;
   try {
     // intikal yokken yalnız şerit

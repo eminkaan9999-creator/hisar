@@ -1,49 +1,22 @@
-// ===== Ses seçimi penceresi: okuyan ses, ses tonu, okuma hızı, deneme · telefonun erkek sesi =====
+// ===== Ses seçimi penceresi: okuyan ses (erkek, kadın, telefonun sesi), konuşma hızı, sesli uyarılar =====
+// Karta dokunmak sesi seçer ve bir örnek okur; ▶ yalnız dinletir, seçimi değiştirmez.
+const SSEC = { kur: false, dinle: '', no: 0, z: 0 };
+const SES_ORNEK = '300 metre sonra sağa dönün.';
+const SES_AD = { erkek: 'Erkek sesi', kadin: 'Kadın sesi', telefon: 'Telefonun sesi' };
 
-// Tek seferlik göç (v156): eski otomatik ses seçimi temizlenir; işaret kalır ki geri dönüşte yinelenmesin
-try {
-  if (!localStorage.getItem('it_sesOto156')) {
-    localStorage.removeItem('it_sesAdi');
-    localStorage.removeItem('it_sesTon');
-    localStorage.setItem('it_sesOto156', '1');
-  }
-} catch (_) {}
-
-const SSEC = { kur: false, dene: false, no: 0 };
-const SES_ORNEK = '300 metre sonra sağa dönün';
-
-// Telefonda yüklü Türkçe sesler (kadın sesi "Yelda" listelenmez)
-function sesListesi() {
-  try {
-    return speechSynthesis.getVoices().filter(x => /^tr/i.test(x.lang) && !/yelda/i.test(x.name));
-  } catch (_) {
-    return [];
-  }
-}
-// Okumada kullanılacak telefon sesi: Ses seçiminde seçilen, yoksa adından erkek olduğu anlaşılan Türkçe ses
-function erkekSes() {
-  let V;
-  try {
-    V = speechSynthesis.getVoices().filter(x => /^tr/i.test(x.lang));
-  } catch (_) {
-    return null;
-  }
-  const sec = store.get('it_sesAdi');
-  if (sec) {
-    const v = V.find(x => x.name === sec);
-    if (v) return v;
-  }
-  return (
-    V.find(
-      x => /cem|erkek|male|kerem|ahmet|mehmet|tolga|emre/i.test(x.name + ' ' + (x.voiceURI || '')) && !/female|kadın|yelda/i.test(x.name)
-    ) || null
-  );
-}
-// Menü: Ses seçimi penceresini açar (içerik ilk açılışta kurulur)
+// Menü: Ses seçimi penceresini açar
 function sesSecAc() {
   sesSecKur();
   sesSecCiz();
   pencereAc('ovSesSec');
+  // kullanıcı bekliyor: eksik parçalar hemen iner; indiyse motor hazırlanır. Veri tasarrufunda ya da telefonun sesi seçiliyken ancak
+  // bir ses dinlenince ya da seçilince iner
+  SPK.acele = !sesTasarruf() && sesTuru() !== 'telefon';
+  sesPaketBak().then(var_ => {
+    sesSecCiz();
+    if (var_) sesMotorIsit();
+    if (!SPK.tam && SPK.acele && sesInsinMi(true)) sesIndir(true);
+  });
 }
 // Pencerenin olaylarını bir kez bağlar
 function sesSecKur() {
@@ -51,151 +24,143 @@ function sesSecKur() {
   SSEC.kur = true;
   const ov = $('ovSesSec');
   ov.addEventListener('click', e => {
-    const b = e.target.closest('[data-is="sesSec"]');
-    if (b) sesSecKaydet(b.dataset.ad || '');
+    const b = e.target.closest('button'),
+      k = b && b.closest('.ses-kart');
+    if (k && b.dataset.is === 'sesTur') sesTurSec(k.dataset.tur);
+    else if (k && b.dataset.is === 'sesDinle') sesDinle(k.dataset.tur);
+    else if (b && b.dataset.hiz) sesHizSec(+b.dataset.hiz);
   });
   $('ssAcik').addEventListener('change', e => sesAcKapat(e.target.checked));
-  for (const id of ['ssTon', 'ssHiz']) {
-    $(id).addEventListener('input', sesAyarGirdi);
-    $(id).addEventListener('change', () => sesDene(true));
-  }
-  $('ssDene').addEventListener('click', () => sesDene());
-  $('ssSifirla').addEventListener('click', sesAyarSifirla);
-  // Telefon sesleri bazı tarayıcılarda geç yüklenir: pencere açıkken gelen liste yeniden çizilir
+  // telefonun sesleri bazı tarayıcılarda geç yüklenir
+  const ciz = () => sesSecCiz();
   ov.addEventListener('pencere:acildi', () => {
     try {
-      speechSynthesis.addEventListener('voiceschanged', sesSecCiz);
+      speechSynthesis.addEventListener('voiceschanged', ciz);
     } catch (_) {}
   });
   ov.addEventListener('pencere:kapandi', () => {
     try {
-      speechSynthesis.removeEventListener('voiceschanged', sesSecCiz);
+      speechSynthesis.removeEventListener('voiceschanged', ciz);
     } catch (_) {}
-    if (SSEC.dene) sesKes();
+    SPK.acele = false;
+    SSEC.no++;
+    if (SSEC.dinle) sesKes();
+    SSEC.dinle = '';
   });
 }
-// Doğal sesin durumuna göre "Otomatik" satırının açıklaması
-function sesOtoAciklama() {
-  if (store.get('it_psKapali')) return 'Telefonun erkek sesi';
-  if (!psOlur()) return 'Bu telefon uygulamanın erkek sesini saklayamıyor (iOS 26 ve üzeri gerekir); telefonun kendi sesi kullanılır';
-  if (PS.hazir) return 'Uygulamanın erkek sesi hazır: telefonda kayıtlı, bütün konuşmalar bu sesle okunur';
-  if (PS.yuk) return 'Erkek sesi hazırlanıyor…';
-  if (PS.hata) return 'Erkek sesi şu an indirilemedi; telefonun sesi kullanılıyor';
-  return 'Uygulamanın erkek sesi (önerilen) · ilk konuşmada bir kez iner (yaklaşık 60 MB), sonra telefonda kalır';
-}
-// Ses listesini ve ayarları çizer (liste yalnız değiştiyse yeniden yazılır)
-function sesSecCiz() {
-  const sec = store.get('it_sesAdi') || '',
-    L = sesListesi(),
-    destek = 'speechSynthesis' in window;
-  const satir = (ad, baslik, alt) =>
-    '<button type="button" class="satir' +
-    (ad === sec ? ' secili' : '') +
-    '" role="option" aria-selected="' +
-    (ad === sec) +
-    '" data-is="sesSec" data-ad="' +
-    esc(ad) +
-    '"><span class="satir-govde"><span class="satir-ad kes">' +
-    esc(baslik) +
-    '</span><span class="satir-alt">' +
-    esc(alt) +
-    '</span></span>' +
-    (ad === sec ? ik('onay', 'ton-yazi vurgu') : '') +
-    '</button>';
-  let h = satir('', 'Otomatik', sesOtoAciklama());
-  h += L.map(v => satir(v.name, v.name, v.localService ? 'Telefonda yüklü' : 'İnternet gerekir')).join('');
-  if (sec && L.length && !L.some(v => v.name === sec)) h += satir(sec, sec, 'Bu telefonda bulunamadı; otomatik ses kullanılır');
-  if (!destek)
-    h +=
-      '<div class="satir"><span class="satir-govde"><span class="satir-alt">Bu tarayıcı telefon seslerini desteklemiyor.</span></span></div>';
-  else if (!L.length)
-    h += '<div class="satir"><span class="satir-govde"><span class="satir-alt">Telefonda yüklü Türkçe ses bulunamadı.</span></span></div>';
-  htmlYaz($('ssListe'), h);
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  gizle($('ssIpucu'), !(ios && destek && !L.some(v => /cem/i.test(v.name))));
-  sesDurumYaz();
-  sesAyarCiz();
-}
-// Pencere açıksa yeniden çizer (doğal ses indirme durumu değişince)
-function sesSecYenile() {
-  if (SSEC.kur && pencereAcikMi('ovSesSec')) sesSecCiz();
-}
-// Ton ve hız kaydırıcılarını kayıtlı değerlerle eşitler
-function sesAyarCiz() {
-  const ton = sesTonu(),
-    hiz = sesHizi();
-  kaydiriciYaz($('ssTon'), ton == null ? 1 : ton);
-  kaydiriciYaz($('ssHiz'), hiz);
-  yaz(
-    $('ssTonD'),
-    ton == null
-      ? 'Otomatik'
-      : ton < 0.75
-        ? 'Kalın'
-        : ton < 0.95
-          ? 'Biraz kalın'
-          : ton <= 1.05
-            ? 'Orta'
-            : ton <= 1.25
-              ? 'Biraz ince'
-              : 'İnce'
-  );
-  yaz($('ssHizD'), hiz < 0.85 ? 'Yavaş' : hiz < 0.95 ? 'Biraz yavaş' : hiz <= 1.05 ? 'Normal' : hiz <= 1.15 ? 'Biraz hızlı' : 'Hızlı');
-  gizle($('ssSifirla'), ton == null && store.get('it_konusmaHiz') == null);
-}
-// Kaydırıcının değerini ve dolgu oranını (--oran) yazar
-function kaydiriciYaz(g, v) {
-  if (+g.value !== v) g.value = v;
-  g.style.setProperty('--oran', ((v - +g.min) / (+g.max - +g.min)).toFixed(3));
-}
-// Kaydırıcı oynatılırken değeri hemen kaydeder
-function sesAyarGirdi(e) {
-  const g = e.target,
-    v = Math.round(+g.value * 100) / 100;
-  if (g.id === 'ssTon') store.set('it_sesTon', v);
-  else if (Math.abs(v - 1) < 0.001) store.del('it_konusmaHiz');
-  else store.set('it_konusmaHiz', v);
-  sesAyarCiz();
-}
-// Ses tonu ve hızını varsayılana döndürür
-function sesAyarSifirla() {
-  store.del('it_sesTon');
-  store.del('it_konusmaHiz');
-  sesAyarCiz();
-  toast('Ses tonu ve okuma hızı varsayılana döndü');
-  sesDene(true);
-}
-// Okuyan sesi kaydeder ('' = otomatik) ve örnek cümleyi okur
-function sesSecKaydet(ad) {
-  if (ad) store.set('it_sesAdi', ad);
-  else store.del('it_sesAdi');
-  sesSecCiz();
-  sesDene(true);
-}
-// Örnek cümleyi seçili sesle okur; okurken düğme "Durdur" olur (yeniden: okuyorsa baştan başlatır)
-function sesDene(yeniden) {
-  if (SSEC.dene && !yeniden) {
-    sesKes();
-    return;
+// Kartın altındaki kısa durum
+function sesKartDurum(tur) {
+  if (tur === 'telefon') {
+    const v = telefonSesi('telefon');
+    return 'speechSynthesis' in window ? (v ? v.name : 'Telefonda yüklü Türkçe ses') : 'Bu tarayıcıda yok';
   }
-  const no = ++SSEC.no;
-  SSEC.dene = true;
-  sesDeneYaz();
-  if (!store.get('it_sesAdi') && !PS.hazir) setTimeout(psYukle, 1500);
-  sesOku(SES_ORNEK, () => {
-    if (no !== SSEC.no) return;
-    SSEC.dene = false;
-    sesDeneYaz();
+  if (!sesOlur()) return 'Bu telefonda çalışmıyor';
+  if (SPK.hazir) return 'Hazır · internetsiz çalışır';
+  if (!SPK.bakildi) return 'Doğal ses';
+  if (SPK.neden === 'yer') return 'Telefonda yer yok';
+  if (navigator.onLine === false) return 'İnternet bekleniyor';
+  if (sesTuru() === 'telefon' && !SPK.surer) return 'Doğal ses';
+  return sesTasarruf() ? 'Veri tasarrufu açık, bekliyor' : 'Hazırlanıyor %' + sesYuzde();
+}
+// Kartları, hızı ve anahtarı kayıtlı duruma göre yazar
+function sesSecCiz() {
+  const etkin = sesOlur() ? sesTuru() : 'telefon',
+    hiz = sesHizi();
+  document.querySelectorAll('#ssKartlar .ses-kart').forEach(k => {
+    const tur = k.dataset.tur,
+      sec = tur === etkin,
+      caliyor = SSEC.dinle === tur,
+      yok = tur !== 'telefon' && !sesOlur(),
+      s = k.querySelector('[data-is="sesTur"]'),
+      d = k.querySelector('[data-is="sesDinle"]');
+    sinifYaz(k, 'secili', sec);
+    sinifYaz(k, 'yok', yok);
+    sinifYaz(k, 'caliyor', caliyor);
+    s.setAttribute('aria-checked', sec ? 'true' : 'false');
+    s.disabled = yok;
+    d.disabled = yok;
+    yaz(k.querySelector('[data-durum]'), sesKartDurum(tur));
+    htmlYaz(d, ik(caliyor ? 'durdur' : 'oynat', 'dolgulu'));
+    d.setAttribute('aria-pressed', caliyor ? 'true' : 'false');
   });
+  // eski kayıttaki ara değerler (ör. 0,8) en yakın seçenekte görünür
+  document.querySelectorAll('#ssHiz button').forEach(b => {
+    const v = +b.dataset.hiz;
+    b.setAttribute('aria-checked', (hiz < 0.95 ? v < 1 : hiz > 1.05 ? v > 1 : v === 1) ? 'true' : 'false');
+  });
+  sesDurumYaz();
+  sesSecDurum();
 }
-// "Sesi dene" düğmesinin yazısı ve simgesi
-function sesDeneYaz() {
-  const b = $('ssDene');
-  htmlYaz(b, SSEC.dene ? ik('durdur') + '<span>Durdur</span>' : ik('oynat') + '<span>Sesi dene</span>');
-  b.setAttribute('aria-pressed', SSEC.dene ? 'true' : 'false');
+// Menüdeki Ses seçimi satırında okuyan ses yazar
+function sesSecDurum() {
+  menuDurum('bSesSec', { erkek: 'Erkek', kadin: 'Kadın', telefon: 'Telefon' }[sesOlur() ? sesTuru() : 'telefon']);
 }
-// Menü: Ses seçimi
+// İndirme sürerken yüzdeyi yeniler (pencere açıksa, en çok 4 kez/sn)
+function sesSecYenile() {
+  if (SSEC.z || !SSEC.kur || !pencereAcikMi('ovSesSec')) return;
+  SSEC.z = setTimeout(() => {
+    SSEC.z = 0;
+    sesSecCiz();
+  }, 250);
+}
+// Okuyan sesi seçer, kaydeder ve örnek okur
+function sesTurSec(tur) {
+  if (tur !== sesTuru()) {
+    store.set('it_sesTur', tur);
+  }
+  sesSecCiz();
+  sesDinle(tur, true);
+}
+// Konuşma hızını seçer ve örnek okur
+function sesHizSec(v) {
+  if (v === 1) store.del('it_konusmaHiz');
+  else store.set('it_konusmaHiz', v);
+  sesSecCiz();
+  sesDinle(sesOlur() ? sesTuru() : 'telefon', true);
+}
+// Örnek cümleyi o sesle okur; okurken yeniden dokunulursa susar (yeniden: susmaz, baştan okur)
+async function sesDinle(tur, yeniden) {
+  const ayni = SSEC.dinle === tur,
+    no = ++SSEC.no;
+  if (SSEC.dinle) {
+    SSEC.dinle = '';
+    sesKes();
+    if (ayni && !yeniden) return sesSecCiz();
+  }
+  SSEC.dinle = tur;
+  sesAc();
+  if (tur !== 'telefon') sesKilidiAc(true); /* dokunuş sürerken: iPhone sesi yoksa açmaz */
+  sesSecCiz();
+  // ses daha inmediyse iner. Seçim yapıldıysa o arada telefonun sesi okur; yalnız dinlemek için ▶'e basıldıysa örnek inince (birkaç MB)
+  // okunur, gecikirse vazgeçilir: başka ses bu ses diye dinletilmez
+  if (tur !== 'telefon' && !(await sesPaketBak()) && !(await sozVar(SES_ORNEK, tur))) {
+    SPK.acele = true;
+    if (sesInsinMi(true)) sesIndir(true);
+    if (!yeniden && no === SSEC.no) {
+      toast(SES_AD[tur] + ' hazırlanıyor, inince okunacak');
+      const son = Date.now() + 25000;
+      while (no === SSEC.no && !(await sozVar(SES_ORNEK, tur))) {
+        if (Date.now() > son) {
+          SSEC.dinle = '';
+          return sesSecCiz();
+        }
+        await new Promise(r => setTimeout(r, 400));
+      }
+    }
+  }
+  if (no !== SSEC.no) return;
+  sesOku(
+    SES_ORNEK,
+    () => {
+      if (no !== SSEC.no) return;
+      SSEC.dinle = '';
+      sesSecCiz();
+    },
+    { tur, sabir: 15000 }
+  );
+}
 $('bSesSec').addEventListener('click', sesSecAc);
+sesSecDurum();
 // Menü: intikal güzergahı için sesli yön tarifi; ses kapalıysa önce açar (yoksa tarif sessiz kalır)
 $('bYonT').addEventListener('click', () => {
   if (!SES.acik && R.length) {

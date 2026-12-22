@@ -1,26 +1,25 @@
-// ===== Çekmece: sola çekerek kapatma =====
-// (Pencerelerin ortak davranışı 005-cekirdek-arayuz.js içindedir; çekmecenin açılıp kapanması 560-arayuz-gezinme.js içindedir.)
-// Çekmece ya da perde üzerinde sola çekilen parmağı çekmece izler (yalnız transform: --menu-x). 80 px'ten fazla çekilince ya da
-// hızlı fırlatılınca kapanır, azsa yerine döner. Dikey kaydırma (menü listesi) tarayıcıda kalır: çekmece touch-action: pan-y.
+// ===== "Tümü" yaprağı: aşağı çekerek kapatma =====
+// (Pencerelerin ortak davranışı 005-cekirdek-arayuz.js içindedir; yaprağın açılıp kapanması 560-arayuz-gezinme.js içindedir.)
+// Tutamaktan, başlıktan ya da listenin en başındayken listeden aşağı çekilen yaprak parmağı izler (yalnız transform: --menu-y).
+// 110 px'ten fazla çekilince ya da hızlı fırlatılınca kapanır, azsa yerine döner. Liste kayarken kaydırma tarayıcıdadır.
 (() => {
-  const C = $('cekmece');
+  const C = $('cekmece'),
+    G = $('ovMenu');
   let iz = null,
     kare = 0;
   const ciz = () => {
     kare = 0;
-    if (iz && iz.yatay) C.style.setProperty('--menu-x', iz.dx + 'px');
+    if (iz && iz.cek) C.style.setProperty('--menu-y', iz.dy + 'px');
   };
-  // Kısa bir çekişin ardından tarayıcının o hareketten üretebileceği tıklama yutulur (bir menü satırını açmasın). Yalnız
-  // çekmece ya da perde üzerindeki ilk tıklama ve yalnız yeni bir dokunuş başlamadan önce: ardından gelen dokunuş engellenmez.
+  // Çekişin ardından tarayıcının üretebileceği tıklama yutulur (bir özelliği açmasın): yalnız yeni bir dokunuş başlamadan önceki ilk tıklama
   const tiklamaYut = () => {
-    const P = $('cekPerde');
     const bitir = () => {
       window.removeEventListener('click', yut, true);
       window.removeEventListener('pointerdown', bitir, true);
       clearTimeout(sure);
     };
     const yut = e => {
-      if (C.contains(e.target) || P.contains(e.target)) {
+      if (C.contains(e.target)) {
         e.stopPropagation();
         e.preventDefault();
       }
@@ -30,63 +29,95 @@
     window.addEventListener('pointerdown', bitir, true);
     const sure = setTimeout(bitir, 400);
   };
+  const birak = (dy, hiz, iptal) => {
+    C.classList.remove('sur');
+    C.style.removeProperty('--menu-y');
+    if (!iptal && (dy > 110 || (dy > 24 && hiz > 0.5))) cekmeceKapat();
+  };
+  // tutamak ve başlık: parmak doğrudan yaprağı tutar
   const bas = e => {
-    if (iz || e.pointerType === 'mouse' || !C.classList.contains('acik')) return;
-    // kaydırıcı (Gelişmiş → deneme konumu) yatay çekişi kendisi kullanır: sola çekilince çekmece kapanmasın
-    if (e.target.closest && e.target.closest('input[type=range]')) return;
-    iz = {
-      id: e.pointerId,
-      el: e.currentTarget,
-      x0: e.clientX,
-      y0: e.clientY,
-      son: e.clientX,
-      sonT: e.timeStamp,
-      hiz: 0,
-      dx: 0,
-      yatay: false
-    };
+    if (iz || !C.classList.contains('acik') || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('input,button')) return;
+    iz = { id: e.pointerId, el: e.currentTarget, y0: e.clientY, son: e.clientY, sonT: e.timeStamp, hiz: 0, dy: 0, cek: false };
   };
   const hareket = e => {
     if (!iz || e.pointerId !== iz.id) return;
-    const dx = e.clientX - iz.x0,
-      dy = e.clientY - iz.y0;
-    if (!iz.yatay) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      // dikey kaydırma ya da sağa çekme çekmecenin işi değil
-      if (dx > 0 || Math.abs(dx) <= Math.abs(dy)) {
-        iz = null;
-        return;
-      }
-      iz.yatay = true;
+    const dy = e.clientY - iz.y0;
+    if (!iz.cek) {
+      if (Math.abs(dy) < 6) return;
+      iz.cek = true;
       try {
         iz.el.setPointerCapture(e.pointerId);
       } catch (_) {}
       C.classList.add('sur');
     }
     const dt = e.timeStamp - iz.sonT;
-    if (dt > 0) iz.hiz = (e.clientX - iz.son) / dt;
-    iz.son = e.clientX;
+    if (dt > 0) iz.hiz = (e.clientY - iz.son) / dt;
+    iz.son = e.clientY;
     iz.sonT = e.timeStamp;
-    iz.dx = Math.min(0, Math.round(dx));
+    iz.dy = Math.max(0, Math.round(dy));
     if (!kare) kare = requestAnimationFrame(ciz);
   };
-  const birak = e => {
+  const bitir = e => {
     if (!iz || e.pointerId !== iz.id) return;
     const s = iz;
     iz = null;
     if (kare) cancelAnimationFrame(kare);
     kare = 0;
-    if (!s.yatay) return;
+    if (!s.cek) return;
     tiklamaYut();
-    // sınıf ve değişken aynı anda kalkar: çekmece bulunduğu yerden kapanır ya da yerine döner (geçiş .cekmece'nin kendisinde)
-    C.classList.remove('sur');
-    C.style.removeProperty('--menu-x');
-    if (e.type === 'pointerup' && (s.dx < -80 || (s.dx < -24 && s.hiz < -0.5))) cekmeceKapat();
+    birak(s.dy, s.hiz, e.type !== 'pointerup');
   };
-  [C, $('cekPerde')].forEach(el => {
+  [$('menuTutac'), C.querySelector('.cekmece-bas')].forEach(el => {
     el.addEventListener('pointerdown', bas);
     el.addEventListener('pointermove', hareket);
-    el.addEventListener('pointerup', birak);
-    el.addEventListener('pointercancel', birak);
+    el.addEventListener('pointerup', bitir);
+    el.addEventListener('pointercancel', bitir);
   });
+  // liste en baştayken aşağı çekiş de yaprağı indirir (dokunma olayları: kaydırmayı tarayıcıdan geri almak gerekir)
+  let d = null;
+  G.addEventListener(
+    'touchstart',
+    e => {
+      const t = e.touches[0];
+      d =
+        e.touches.length === 1 && G.scrollTop <= 0 && !e.target.closest('input[type=range]')
+          ? { y0: t.clientY, x0: t.clientX, son: t.clientY, sonT: e.timeStamp, hiz: 0, dy: 0, cek: false }
+          : null;
+    },
+    { passive: true }
+  );
+  G.addEventListener(
+    'touchmove',
+    e => {
+      if (!d) return;
+      const t = e.touches[0],
+        dy = t.clientY - d.y0;
+      if (!d.cek) {
+        if (Math.abs(dy) < 6 && Math.abs(t.clientX - d.x0) < 6) return;
+        if (dy <= 0 || Math.abs(t.clientX - d.x0) > dy || G.scrollTop > 0) {
+          d = null;
+          return;
+        }
+        d.cek = true;
+        C.classList.add('sur');
+      }
+      if (e.cancelable) e.preventDefault();
+      const dt = e.timeStamp - d.sonT;
+      if (dt > 0) d.hiz = (t.clientY - d.son) / dt;
+      d.son = t.clientY;
+      d.sonT = e.timeStamp;
+      d.dy = Math.max(0, Math.round(dy));
+      C.style.setProperty('--menu-y', d.dy + 'px');
+    },
+    { passive: false }
+  );
+  const son = e => {
+    const s = d;
+    d = null;
+    if (!s || !s.cek) return;
+    tiklamaYut();
+    birak(s.dy, s.hiz, e.type === 'touchcancel');
+  };
+  G.addEventListener('touchend', son);
+  G.addEventListener('touchcancel', son);
 })();

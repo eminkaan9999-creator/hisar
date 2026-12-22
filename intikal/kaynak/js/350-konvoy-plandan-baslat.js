@@ -9,7 +9,7 @@ async function plBaslat(p) {
     toast('Planda en az 2 nokta olmalı');
     return;
   }
-  if (!kimSor(false)) return;
+  if (!kimSor(false) || !(await yeniKonvoySor())) return;
   if (
     !(await onay(
       '"' + String(p.ad || 'Konvoy').replace(/^⚡\s*/, '') + '" rotasıyla intikal başlatılsın mı?',
@@ -34,6 +34,7 @@ function hzHaritaSec(tur) {
   pencereKapat('ovHizli');
   yaz($('hzBantT'), tur === 'ara' ? 'Haritaya dokunun: ara durak' : 'Haritaya dokunun: varış noktası');
   sinifYaz($('hzBant'), 'acik', true);
+  haritaSecYaz();
   geriEkle('hzHarita', hzHaritaVazgec);
   try {
     if (map.getZoom() < 8) map.setZoom(8);
@@ -44,6 +45,7 @@ function hzHaritaBitir() {
   HZ.hm = null;
   geriSil('hzHarita');
   sinifYaz($('hzBant'), 'acik', false);
+  haritaSecYaz();
 }
 // Haritadan seçimden vazgeçer ve pencereye döner
 function hzHaritaVazgec() {

@@ -222,10 +222,8 @@ function izciZamanla(ms) {
   }, ms);
 }
 izciZamanla(6000);
-// takip sürerken başka telefonun devralıp almadığını görmek için kanal okunur
-setInterval(() => {
-  if (!document.hidden && watchId != null) sbKonumOku();
-}, 20000);
+// ana satır: izlerken konvoyun yayını; takip sürerken başka telefonun devralıp almadığı
+agIsi(() => (watchId != null ? 25000 : CS.izle ? 9000 : 0), sbKonumOku);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') {
     izciGizlendi();
@@ -242,7 +240,7 @@ const izciBaglanti = id =>
   encodeURIComponent(IZCI_URL) +
   '&id=' +
   encodeURIComponent(id) +
-  '&interval=10&distance=50&accuracy=high&buffer=true';
+  '&interval=20&distance=150&accuracy=high&buffer=true'; // 150 m'de bir: haritada yeterli, telefonun şarjını az yer (v248)
 /* Pencerede gösterilen kimlik: hesabın kendi kimliği (hesap yoksa kurulumunki). İntikali yürüten telefonda kurulumun kimliğiyle
    kurulmuş Traccar konum gönderiyorsa (son 24 saatte; kişisel kimliğe hiç gelmemiş) o gösterilir: çalışan kurulum bozulmasın */
 async function izciPencereKimlik() {
@@ -254,7 +252,7 @@ async function izciPencereKimlik() {
   if (watchId != null && !izciGeldiMi(k.anahtar) && E && E.t && Date.now() - E.t < 24 * 3600e3) return z;
   return k;
 }
-// "Arka plan takibi" penceresini açar: kimlik, sunucu adresi ve Traccar'ı kendiliğinden ayarlayan bağlantı yazılır
+// "Kilitliyken konum" penceresini açar: indirme, tek dokunuşla ayarlama ve izlemeyi açma adımları; konum gelince yeşil yazar
 async function izciAc() {
   const g = await izciPencereKimlik();
   if (!g) {
@@ -262,6 +260,9 @@ async function izciAc() {
     return;
   }
   const kisisel = !!(IZ.kisi && g.anahtar === IZ.kisi.anahtar);
+  // başka hesapta basılmış "indir" ve "ayarla" bu hesabın adımı değildir
+  if (IZ.penId && IZ.penId !== g.id) IZ.kurT = IZ.magT = 0;
+  IZ.penId = g.id;
   IZ.pen = g.anahtar;
   yaz($('izId'), g.id);
   yaz($('izUrl'), IZCI_URL);
@@ -280,22 +281,57 @@ function izciDurYaz() {
   const el = $('izciDur'),
     K = IZ.pen && IA.K[IZ.pen];
   if (!el) return;
+  const dk = K && K.t ? Math.max(0, Math.round((Date.now() - K.t) / 60000)) : -1,
+    iyi = dk >= 0 && dk < 24 * 60,
+    geldi = izciGeldiMi(IZ.pen); // daha önce çalışmış: yanıt gelmeden "dört adımı yapın" denmez
   yaz(
     el,
-    K && K.t
-      ? 'Arka plan konumu: saat ' + hm(K.t) + ' (' + Math.max(0, Math.round((Date.now() - K.t) / 60000)) + ' dk önce)'
-      : 'Arka plan konumu henüz gelmedi.'
+    dk < 0
+      ? geldi && !(K && K.bos)
+        ? K && K.hata
+          ? 'Bağlantı yok; son konum okunamadı.'
+          : 'Son konum okunuyor…'
+        : IZ.kurT
+          ? 'Konum bekleniyor. Traccar açıkken biraz yürüyün ya da bir dakika bekleyin.'
+          : 'Henüz konum gelmedi. Aşağıdaki dört adımı yapın.'
+      : (iyi ? 'Çalışıyor. ' : 'Bir süredir konum gelmiyor; Traccar’da izleme açık mı bakın. ') +
+          'Son konum saat ' +
+          hm(K.t) +
+          ' (' +
+          kdOnce(K.t) +
+          ')'
   );
+  const kutu = $('izDurum');
+  sinifYaz(kutu, 'olumlu', iyi);
+  sinifYaz(kutu, 'bilgi', !iyi);
+  // biten adımlar işaretlenir: konum geldiyse hepsi; değilse dokunulanlar
+  const n = iyi || (geldi && dk < 0 && !(K && K.bos)) ? 4 : IZ.kurT ? 2 : IZ.magT ? 1 : 0;
+  [...$('izAdim').children].forEach((li, i) => sinifYaz(li, 'tamam', i < n));
 }
+// Pencere açıkken konum gelip gelmediğine 8 sn'de bir bakılır
+agIsi(
+  () => (IZ.pen && pencereAcikMi('ovIzci') ? 8000 : 0),
+  async () => {
+    if (!(IA.K[IZ.pen] || {}).yuk) await izciGetir(IZ.pen, Date.now());
+    izciDurYaz();
+  }
+);
+['izMagIos', 'izMagAnd'].forEach(id =>
+  $(id).addEventListener('click', () => {
+    IZ.magT = Date.now();
+    izciDurYaz();
+  })
+);
 // "Traccar'ı otomatik ayarla" Traccar'ı açamazsa (yüklü değil) mağaza sayfası açılır
 $('izOto').addEventListener('click', () => {
   IZ.kurT = Date.now();
+  izciDurYaz();
   izciMagazaYedek();
 });
 
 /* ---- Kurulum önerisi: konum paylaşımı (canlı konum, araç ya da intikal takibi) başlayınca, hesabın kimliğine hiç arka plan
    konumu gelmemişse panelin üstünde (#anaYuvaPanel; haritayı örtmez) kart çıkar; taşıt yoldayken çıkmaz, yola çıkınca kalkar.
-   "Kur" Traccar'ı bu kimlikle ayarlar, "Sonra" 3 gün sonra yeniden sorar. Kimliğe ilk konum gelince öneri bir daha çıkmaz,
+   "Kur" adım adım pencereyi (izciAc) açar, "Sonra" 3 gün sonra yeniden sorar. Kimliğe ilk konum gelince öneri bir daha çıkmaz,
    menüde "Açık" yazar. Kalıcı kayıt it_izci: {g: {anahtar: ilk konumun görüldüğü an}, s: "Sonra" denince yeniden sorulacağı
    an, y: yol kaydına en son verilen arka plan noktasının anı} ---- */
 function izciKayit() {
@@ -320,9 +356,9 @@ function izciGeldi(a) {
   const oneriVardi = !!$('izTeklif');
   izciTeklifKapat();
   izciMenu();
-  if (oneriVardi || IZ.kurT) toast('Arka plan konumu açık: telefon kilitliyken de konumunuz gidiyor');
+  if (oneriVardi || IZ.kurT) toast('Kilitliyken konum açıldı: ekran kapalıyken de konumunuz gidiyor');
 }
-// Menüdeki "Arka plan takibi" satırının durumu
+// "Tümü"ndeki "Kilitliyken konum" özelliğinin durumu
 function izciMenu() {
   const z = IZ.kisi;
   menuDurum('bIzci', z && izciGeldiMi(z.anahtar) ? true : null);
@@ -404,19 +440,18 @@ function izciTeklifGoster() {
     el.innerHTML =
       ik('konum') +
       '<div><b>Telefon kilitliyken de konumunuz gitsin</b><span class="izle-teklif-alt"></span><div class="izle-teklif-eylem">' +
-      '<a class="dugme kucuk ana" data-is="kur" href="#">Kur</a>' +
+      '<button type="button" class="dugme kucuk ana" data-is="kur">Kur</button>' +
       '<button type="button" class="dugme kucuk sessiz" data-is="sonra">Sonra</button></div></div>';
     el.addEventListener('click', izciTeklifTik);
     ($('anaYuvaPanel') || $('anaYuvaUst') || document.body).append(el);
   }
-  el.querySelector('[data-is="kur"]').href = izciBaglanti(z.id);
-  yaz(el.querySelector('.izle-teklif-alt'), IZ.kurT ? "Traccar'da sürekli izlemeyi açın" : 'Ücretsiz Traccar uygulamasıyla, bir kez');
+  yaz(el.querySelector('.izle-teklif-alt'), IZ.kurT ? "Traccar'da izlemeyi açın" : 'Bir kez kurulur, iki dakika sürer');
 }
 function izciTeklifKapat() {
   const el = $('izTeklif');
   if (el) el.remove();
 }
-// Öneri kartındaki dokunuşlar: "Kur" bağlantısı (href) Traccar'ı kendisi açar
+// Öneri kartındaki dokunuşlar
 function izciTeklifTik(e) {
   const b = e.target.closest('[data-is]');
   if (!b) return;
@@ -427,9 +462,7 @@ function izciTeklifTik(e) {
     izciTeklifKapat();
     return;
   }
-  IZ.kurT = Date.now();
-  izciTeklifGoster();
-  izciMagazaYedek();
+  izciAc();
 }
 // Traccar'ı açan bağlantıdan 2 sn sonra sayfa hâlâ öndeyse Traccar yüklü değildir: telefonun mağazasında Traccar açılır
 function izciMagazaYedek() {
@@ -637,7 +670,7 @@ $('izUrlK').onclick = () => kopya($('izUrl').textContent);
    penceresini kapatırsa yeniden açılmaz; menüdeki hesap satırından açılır (mesaj alanı İstek 5) */
 function hesapIlk() {
   clearTimeout(CS.hesapIlkT);
-  if (!(CFG && CFG.c)) return;
+  if (!(CFG && CFG.c) || iosKurulum()) return;
   const h = store.get('it_hesap'),
     hesapsiz = !h || !h.c;
   if (hesapsiz ? CS.hesapSoruldu : store.get('it_oturum') || CS.oturumSoruldu) return;
@@ -655,7 +688,6 @@ setTimeout(hesapIlk, 1500);
 document.addEventListener('pencere:kapandi', () => setTimeout(hesapIlk, 400));
 // Komutan (uzaktan izleme) kipini kapatır
 function izlemeDurdur() {
-  clearInterval(CS.sbPoll);
   document.body.classList.remove('komutan');
   gizle($('kmt'), true);
   $('bMenu').before($('bIzle'));

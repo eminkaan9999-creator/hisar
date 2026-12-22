@@ -1,0 +1,132 @@
+// ===== Şarj tasarruf ekranı (v248) =====
+/* Paylaşım sürerken (intikal, araç, canlı konum) telefon kilitlenmesin diye ekran hep açıktır; en çok şarjı ekran ve üstündeki harita
+   harcar. Telefona bir süre dokunulmayınca harita kapanır, yerine siyah ekranda hız, sıradaki nokta, varış ve kalan yol gelir: OLED
+   ekranda siyah nokta ışık yakmaz, harita çizilmez; konum gitmeye devam eder. Herhangi bir yere dokununca harita döner.
+   Kendiliğinden açılır (kullanıcıya ayar ve tembih bırakmaz). Bir dakika içinde kapatılırsa kullanıcı haritaya bakıyordur: bekleme uzar
+   (5 dk → 15 → 45). Pencere, menü, yol tarifi ya da ölçüm açıkken açılmaz; üstüne bir pencere gelirse (mesaj, uyarı) kendisi çekilir. */
+const SRJ_BEKLE = [5 * 60000, 15 * 60000, 45 * 60000];
+const SRJ = { acik: false, t: 0, bekle: SRJ_BEKLE[0], kay: 0, odak: null };
+const sarjUygun = () => {
+  try {
+    const B = document.body.classList;
+    return (
+      (watchId != null || AR.w != null || CK.w != null) &&
+      !document.hidden &&
+      !pencereUst() &&
+      !$('cekmece').classList.contains('acik') &&
+      !B.contains('ytAcik') &&
+      !B.contains('arsiv') &&
+      !OLC.on &&
+      !DZ.surukle &&
+      !DZ.sec &&
+      !HZ.hm
+    );
+  } catch (_) {
+    return false;
+  }
+};
+function sarjAc() {
+  if (SRJ.acik) return;
+  SRJ.acik = true;
+  SRJ.t = Date.now();
+  SRJ.odak = document.activeElement;
+  sarjYaz();
+  gizle($('sarjE'), false);
+  sinifYaz(document.body, 'sarjda', true);
+  geriEkle('sarj', () => sarjKapat(true));
+  try {
+    $('sarjAc').focus({ preventScroll: true });
+  } catch (_) {}
+}
+// elle: kullanıcı dokundu. Yeni açılan ekran hemen kapatıldıysa harita isteniyordur: bir sonraki daha geç gelir
+function sarjKapat(elle) {
+  if (!SRJ.acik) return;
+  if (elle && Date.now() - SRJ.t < 60000) SRJ.bekle = SRJ_BEKLE[Math.min(SRJ_BEKLE.length - 1, SRJ_BEKLE.indexOf(SRJ.bekle) + 1)];
+  SRJ.acik = false;
+  AG.dokT = Date.now();
+  gizle($('sarjE'), true);
+  sinifYaz(document.body, 'sarjda', false);
+  geriSil('sarj');
+  try {
+    if (SRJ.odak && SRJ.odak.focus) SRJ.odak.focus({ preventScroll: true });
+  } catch (_) {}
+  try {
+    navUyandir();
+    render(false);
+  } catch (_) {}
+}
+// Ekrandaki bilgiler: hız ve varış göstergelerinin (370 hudYaz) son değerleri, sıradaki nokta, konumun gidip gitmediği
+function sarjYaz() {
+  const an = Date.now(),
+    takip = watchId != null;
+  yaz($('sarjSaat'), hm(an));
+  let hiz = '0',
+    n = -1,
+    yas = 0;
+  try {
+    const sp = AR.w != null ? AR.sp : CK.w != null ? CK.sp : 0;
+    hiz = takip ? $('nhV').textContent : String(sp > 0.8 ? Math.round(sp * 3.6) : 0);
+    yas = an - (takip ? lastFixT || an : (AR.w != null ? AR.ft : CK.t) || an);
+    n = takip ? nextIdx() : -1;
+  } catch (_) {}
+  yaz($('sarjHiz'), hiz);
+  let mola = null;
+  try {
+    mola = takip && yolMola();
+  } catch (_) {}
+  gizle($('sarjSira'), !(n >= 0 || mola));
+  if (mola) {
+    yaz($('sarjSira').firstElementChild, 'Moladasınız');
+    yaz($('sarjSiraAd'), Math.max(1, Math.round((an - mola.ts) / 60000)) + ' dakika');
+    yaz($('sarjSiraAlt'), '');
+  } else if (n >= 0) {
+    const e = eta(n);
+    yaz($('sarjSira').firstElementChild, 'Sıradaki');
+    yaz($('sarjSiraAd'), (kod(n) + ' ' + ad(n)).trim());
+    yaz($('sarjSiraAlt'), km(Math.max(0, WPD[n] - prog)) + (e && isFinite(e) ? ' · ~' + hm(e) : ''));
+  }
+  gizle($('sarjSon'), !takip);
+  if (takip) {
+    yaz($('sarjVaris'), $('neVar').textContent);
+    yaz($('sarjKalan'), $('neKm').textContent);
+  }
+  // sunucuya gerçekten gidiyor mu: son başarılı gönderim (takip 090, araç 480, canlı konum 330) 90 sn'den eskiyse gitmiyor
+  let git = 0;
+  try {
+    git = takip ? CS.sbSon || 0 : AR.w != null ? AR.gitT || 0 : CK.gitT || 0;
+  } catch (_) {}
+  const gitmez = !!(CFG && CFG.c) && an - Math.max(git, SRJ.t - 30000) > 90000,
+    kesik = yas > 60000 || gitmez || navigator.onLine === false;
+  sinifYaz($('sarjNokta'), 'kesik', kesik);
+  yaz(
+    $('sarjNot'),
+    navigator.onLine === false
+      ? 'Bağlantı yok; konum bağlantı gelince gidecek'
+      : yas > 60000
+        ? 'GPS sinyali yok · ' + Math.round(yas / 60000) + ' dk'
+        : gitmez
+          ? 'Konum sunucuya gönderilemiyor; kendiliğinden yeniden deneniyor'
+          : 'Konumunuz gönderiliyor. Ekran şarj için karartıldı.'
+  );
+  // aynı noktalar saatlerce yanmasın: yazılar dakikada bir birkaç piksel kayar
+  const d = Math.floor(an / 60000) % 8;
+  if (d !== SRJ.kay) {
+    SRJ.kay = d;
+    $('sarjIc').style.transform = 'translate(' + [0, 6, 10, 6, 0, -6, -10, -6][d] + 'px,' + [-10, -6, 0, 6, 10, 6, 0, -6][d] + 'px)';
+  }
+}
+setInterval(() => {
+  if (document.hidden) return;
+  if (SRJ.acik) {
+    if (sarjUygun()) sarjYaz();
+    else sarjKapat();
+  } else if (Date.now() - AG.dokT > SRJ.bekle && sarjUygun()) sarjAc();
+}, 2000);
+$('sarjE').addEventListener('click', () => sarjKapat(true));
+document.addEventListener('pencere:acildi', () => sarjKapat());
+document.addEventListener('keydown', e => e.key === 'Escape' && SRJ.acik && sarjKapat(true));
+// Menü → Ayarlar → Şarj tasarruf ekranı: beklemeden açar
+$('bSarj').onclick = () => {
+  if (sarjUygun()) sarjAc();
+  else toast('Şarj tasarruf ekranı intikal, araç ya da canlı konum paylaşımı sürerken açılır');
+};

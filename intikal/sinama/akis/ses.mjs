@@ -1,15 +1,20 @@
 #!/usr/bin/env node
-// "ses" alanının uçtan uca sınaması: sesli uyarılar (aç/kapa, kontrol noktasına yaklaşınca okuma), Ses seçimi penceresi,
-// sesli asistan (yazılı ve sesli komutlar, geri sayım, hatırlatıcı, onay sorusu) ve yapay zekâ sohbeti (sahte sunucuyla).
+// "ses" alanının uçtan uca sınaması: sesli uyarılar (aç/kapa, kontrol noktasına yaklaşınca okuma), uygulamanın kendi sesi (indirme,
+// erkek/kadın, saklanan söz, kesme, yedek), Ses seçimi penceresi, sesli asistan (yazılı ve sesli komutlar, geri sayım, hatırlatıcı,
+// onay sorusu) ve yapay zekâ sohbeti (sahte sunucuyla).
 // Konuşma (speechSynthesis), konuşma tanıma (SpeechRecognition) ve ses bağlamı (AudioContext) sahtedir; çağrılar kaydedilir.
+// Gerçek ses modeli kullanılmaz: yerine birkaç satırlık sahte motor (SAHTE_MOTOR) konur, ama yol gerçektir – dosyalar SES_TABAN'dan
+// istenir, sha256 denetlenir, IndexedDB'ye yazılır, Blob ile modül işçisi olarak açılır, akarken çalınır.
 //
 //   node derle.mjs && node sinama/akis/ses.mjs                     390×844, ekranlar sinama/akis/cikti/ses/ altına
 //   node sinama/akis/ses.mjs --boyut=360x640 --ekran=<klasör>       başka ekran boyu ve ekran görüntüsü klasörü
 //   --kapi=8900 (uygulama sunucusunun kapısı; verilmezse 8900)
 // Çıkış kodu: 0 geçti · 1 doğrulama tutmadı ya da beklenmeyen hata.
 
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import {
   dunyaKur,
   kurulumUret,
@@ -18,6 +23,7 @@ import {
   hazirHesap,
   menuSec,
   pencereKapat,
+  dokunSurukle,
   intikalBaslat,
   konumYurut,
   satirCoz,
@@ -50,12 +56,109 @@ const noktalar = ilkKm => [
 ];
 const GUZERGAH_ADLARI = ['Çınarlı', 'Akpınar', 'Yeşiltepe', 'Güneşli'];
 
+// ─────────────────────────── uygulamanın sesi: sahte motor ve küçük paket ───────────────────────────
+/* Gerçek motorun ileti düzeni (ses-modeli/kaynak/motor.mjs): her birim için üç parça 'ses' (24 kHz ton), sonra bitiş. Sözün içindeki
+   sözcükler davranışı seçer: "yavaşça" 7 sn sonra üretir, "bozukluk" hata verir, "upuzun" 40 parça üretir. */
+const SAHTE_MOTOR = `
+const bekle = ms => new Promise(r => setTimeout(r, ms));
+const kesik = new Set();
+let sira = Promise.resolve();
+const ton = f => Float32Array.from({ length: 4800 }, (_, i) => 0.3 * Math.sin(i * f));
+self.onmessage = ({ data: x }) => {
+  if (x.is === 'kur') return self.postMessage({ kuruldu: 1 });
+  if (x.is === 'kes') return kesik.add(x.id);
+  if (x.is !== 'soyle') return;
+  sira = sira.then(async () => {
+    for (let b = 0; b < x.birim.length; b++) {
+      const m = x.birim[b];
+      if (/bozukluk/.test(m)) return self.postMessage({ id: x.id, hata: 'sınama hatası' });
+      if (/yavaşça/.test(m)) await bekle(7000);
+      for (let k = 0; k < (/upuzun/.test(m) ? 40 : 3); k++) {
+        if (kesik.has(x.id)) return self.postMessage({ id: x.id, hata: 'kesildi' });
+        const pcm = ton(x.ses === 'male_1' ? 0.03 : 0.06);
+        self.postMessage({ id: x.id, b, pcm }, [pcm.buffer]);
+        await bekle(20);
+      }
+      self.postMessage({ id: x.id, b, son: 1, tam: 1 });
+    }
+    self.postMessage({ id: x.id, bitti: 1 });
+  });
+};`;
+// hazır sözler dosyası (162 sesHazirAc), gzip: [başlık boyu][başlık: [[metin, örnek]…]][µ-yasası ses]; ses 0,5 sn'lik ton
+const hazirDosya = (metinler, adim) => {
+  const ton = Buffer.from(
+      Array.from({ length: 12000 }, (_, i) => (Math.sin(i * adim) < 0 ? 0x80 : 0) | Math.round(100 * Math.abs(Math.sin(i * adim)) ** 0.2))
+    ),
+    bas = Buffer.from(JSON.stringify(metinler.map(m => [m, ton.length]))),
+    boy = Buffer.alloc(4);
+  boy.writeUInt32LE(bas.length);
+  return gzipSync(Buffer.concat([boy, bas, ...metinler.map(() => ton)]), { level: 0 });
+};
+const HAZIR_SOZ = [', üç yüz metre sonra,', ', sağa dönün.', ', güzergaha geri dönüldü.'];
+const PAKET_DOSYA = {
+  'motor.mjs': Buffer.from(SAHTE_MOTOR),
+  'parca/hazir-erkek.bin': hazirDosya(HAZIR_SOZ, 0.03),
+  'parca/a.bin': Buffer.alloc(200000, 7),
+  'parca/b.bin': Buffer.alloc(100000, 9),
+  'parca/hazir-kadin.bin': hazirDosya(HAZIR_SOZ, 0.06)
+};
+const PAKET = {
+  surum: 'sinama01',
+  boy: Object.values(PAKET_DOSYA).reduce((a, b) => a + b.length, 0),
+  dosya: Object.entries(PAKET_DOSYA).map(([ad, b]) => [ad, b.length, createHash('sha256').update(b).digest('hex')]),
+  hazir: { erkek: 1, kadin: 4 },
+  ic: {}
+};
+/* ses paketinin sunucusu: kip 'yok' (404) · 'kes' (bağlantı kopuk) · 'bozuk' (b.bin'in içi değişik) · 'var' */
+const PAKET_SUNUCU = { kip: 'yok', istek: [] };
+const paketYanit = url => {
+  const ad = (/^\/eminkaan9999-creator\/hisar\/[^/]+\/ses-modeli\/(.+)$/.exec(url.pathname) || [])[1];
+  PAKET_SUNUCU.istek.push(ad || url.href);
+  const b = PAKET_DOSYA[ad];
+  if (PAKET_SUNUCU.kip === 'kes') return null;
+  if (PAKET_SUNUCU.kip === 'yok' || !b) return { durum: 404, tur: 'text/plain', govde: '404: Not Found' };
+  return {
+    durum: 200,
+    tur: 'text/plain; charset=utf-8',
+    govde: PAKET_SUNUCU.kip === 'bozuk' && ad === 'parca/b.bin' ? Buffer.alloc(b.length, 8) : b
+  };
+};
+
 /**
  * Sayfada, uygulamadan önce çalışır: konuşma, konuşma tanıma ve ses bağlamı yerine denetlenebilir sahteler koyar.
- * window.__ses: okunan (konuşma kaydı), dinleme (açılan tanımalar), ses (ses bağlamı çağrıları), konus/duyur/sustur/hata (tanımayı sürer).
+ * window.__ses: okunan (konuşma kaydı), dinleme (açılan tanımalar), ses (ses bağlamı çağrıları), konus/duyur/sustur/hata (tanımayı sürer),
+ * calan (uygulamanın sesinin çalınan parçaları), motor (ses motoruna giden iletiler), baglam (ses bağlamları; bozuk/donuk: arıza).
  */
-function sahteSes() {
-  const K = (window.__ses = { okunan: [], dinleme: [], ses: [], dinleyen: null, sure: 200, harf: 6 });
+function sahteSes(paket) {
+  const K = (window.__ses = {
+    okunan: [],
+    dinleme: [],
+    ses: [],
+    dinleyen: null,
+    sure: 200,
+    harf: 6,
+    calan: [],
+    motor: [],
+    baglam: [],
+    ariza: ''
+  });
+  window.__sesPaket = paket;
+  // ses motoruna giden iletiler
+  const Isci = window.Worker;
+  window.Worker = class extends Isci {
+    constructor(...a) {
+      super(...a);
+      K.motor.push({ is: 'ac' });
+    }
+    postMessage(m, ...a) {
+      if (m && m.is) K.motor.push({ is: m.is, birim: m.birim, ses: m.ses, id: m.id, hazirlik: m.hazirlik, zaman: Date.now() });
+      return super.postMessage(m, ...a);
+    }
+    terminate() {
+      K.motor.push({ is: 'kapat' });
+      return super.terminate();
+    }
+  };
   // ---- konuşma ----
   const SESLER = [
     { name: 'Google Türkçe', lang: 'tr-TR', voiceURI: 'Google Türkçe', localService: false, default: false },
@@ -191,21 +294,78 @@ function sahteSes() {
   };
   K.sustur = () => (K.dinleyen ? (K.dinleyen.__son('no-speech'), true) : false);
   K.hata = kod => (K.dinleyen ? (K.dinleyen.__son(kod), true) : false);
-  // ---- ses bağlamı (bip sesleri) ----
-  function SesBaglami() {
-    K.ses.push('baglam');
-    this.state = 'running';
-    this.currentTime = 0;
-    this.destination = {};
+  // ---- ses bağlamı (bip sesleri ve uygulamanın sesi): saati yalnız çalışırken ilerler ----
+  class SesBaglami {
+    constructor() {
+      K.ses.push('baglam');
+      K.baglam.push(this);
+      this.state = 'suspended';
+      this.sampleRate = 48000;
+      this.destination = {};
+      this._t = 0;
+      this._b = 0;
+      if (!navigator.audioSession) navigator.audioSession = { type: 'auto' };
+    }
+    get currentTime() {
+      return this._t + (this.state === 'running' && K.ariza !== 'donuk' ? (performance.now() - this._b) / 1000 : 0);
+    }
+    resume() {
+      if (K.ariza === 'bozuk') return new Promise(() => {});
+      if (this.state === 'suspended') {
+        this._b = performance.now();
+        this.state = 'running';
+      }
+      return Promise.resolve();
+    }
+    suspend() {
+      this._t = this.currentTime;
+      this.state = 'suspended';
+      return Promise.resolve();
+    }
+    close() {
+      this.state = 'closed';
+      return Promise.resolve();
+    }
+    createOscillator() {
+      K.ses.push('osilator');
+      return { frequency: { value: 0 }, connect: x => x, start: () => K.ses.push('cal'), stop: () => {} };
+    }
+    createGain() {
+      return { gain: { value: 1, setTargetAtTime() {} }, connect: x => x, disconnect() {} };
+    }
+    createBuffer(k, n, hz) {
+      return new AudioBuffer({ numberOfChannels: k, length: n, sampleRate: hz });
+    }
+    createBufferSource() {
+      const c = this;
+      return {
+        buffer: null,
+        connect: x => x,
+        disconnect() {},
+        start(t) {
+          if (this.buffer.length < 100) return; /* kilit açma */
+          const v = this.buffer.getChannelData(0);
+          let gecis = 0;
+          for (let i = 1; i < v.length; i++) if (v[i - 1] < 0 !== v[i] < 0) gecis++;
+          this.k = {
+            t,
+            sure: this.buffer.duration,
+            hz: Math.round(gecis / 2 / this.buffer.duration),
+            durdu: false,
+            zaman: Date.now(),
+            baglam: K.baglam.indexOf(c),
+            oturum: navigator.audioSession.type
+          };
+          K.calan.push(this.k);
+          this.z = setTimeout(() => this.onended && this.onended(), Math.max(0, t + this.buffer.duration - c.currentTime) * 1000);
+        },
+        stop() {
+          if (this.k) this.k.durdu = true;
+          clearTimeout(this.z);
+        }
+      };
+    }
   }
-  SesBaglami.prototype.createOscillator = function () {
-    K.ses.push('osilator');
-    const o = { frequency: { value: 0 }, connect: x => x, start: () => K.ses.push('cal'), stop: () => {} };
-    return o;
-  };
-  SesBaglami.prototype.createGain = () => ({ gain: { value: 1 }, connect: x => x });
-  SesBaglami.prototype.resume = () => Promise.resolve();
-  SesBaglami.prototype.close = () => Promise.resolve();
   window.AudioContext = window.webkitAudioContext = SesBaglami;
 }
 
@@ -249,6 +409,58 @@ async function okunduBekle(T, rx, { sonra = 0, zamanAsimi = 10000, aciklama = ''
   return son;
 }
 const okunanSay = async T => (await okunanlar(T)).length;
+// uygulamanın sesi: çalınan parçalar, motora giden işler, ses kartlarının görünümü
+const calanlar = T => T.page.evaluate(() => window.__ses.calan.map(x => ({ ...x })));
+const uretilen = T => T.page.evaluate(() => window.__ses.motor.filter(m => m.is === 'soyle').map(m => ({ ...m })));
+const kartlar = T =>
+  T.page.$$eval('#ssKartlar .ses-kart', L =>
+    L.map(k => ({
+      tur: k.dataset.tur,
+      ad: k.querySelector('.satir-ad').textContent,
+      durum: k.querySelector('[data-durum]').textContent,
+      secili: k.classList.contains('secili') && k.querySelector('[role=radio]').getAttribute('aria-checked') === 'true',
+      caliyor: k.classList.contains('caliyor')
+    }))
+  );
+const seciliKart = async T =>
+  (await kartlar(T))
+    .filter(k => k.secili)
+    .map(k => k.tur)
+    .join();
+// telefonda saklanan söz sayısı
+const sozSay = T =>
+  T.page.evaluate(
+    () =>
+      new Promise((c, r) => {
+        const q = indexedDB.open('hisar-ses');
+        q.onerror = () => r(q.error);
+        q.onsuccess = () => {
+          const k = q.result.transaction('soz').objectStore('soz').count();
+          k.onsuccess = () => {
+            q.result.close();
+            c(k.result);
+          };
+        };
+      })
+  );
+const susBekle = T => T.page.waitForFunction(() => !window.sesSuruyor(), null, { timeout: 15000 });
+// uygulamanın okuma işlevi (asistan ve "dinle" kullanır): bitiş işlevi çağrılınca kaç kez çağrıldığını döndürür
+const okut = (T, metin, sec) =>
+  T.page.evaluate(
+    ([m, x]) =>
+      new Promise(r => {
+        let n = 0;
+        window.sesOku(
+          m,
+          () => {
+            n++;
+            setTimeout(() => r(n), 50);
+          },
+          x
+        );
+      }),
+    [metin, sec]
+  );
 const toastBekle = (T, rx, zamanAsimi = 8000) =>
   T.page.waitForFunction(([k, b]) => window.__toastlar.some(t => new RegExp(k, b).test(t)), [rx.source, rx.flags], { timeout: zamanAsimi });
 const depo = (T, k) => T.depoOku(k);
@@ -297,14 +509,13 @@ async function sesliSoyle(T, metin, alt = []) {
   await yeniTur(T);
   dogrula(await T.page.evaluate(([m, a]) => window.__ses.konus(m, a), [metin, alt]), 'tanıma dinlemiyordu: ' + metin);
 }
-// dinleme göstergesi: asistan düğmesi (gizli de olsa durum sınıflarını taşır) ve dinleyen tanıma
+// dinleme göstergesi: yüzen ses küresi (v248; pencere üstünü örtse de durum sınıflarını taşır) ve dinleyen tanıma
 const animasyon = T =>
   T.page.evaluate(() => {
     const b = document.getElementById('fAsist');
     return {
       ad: window.__ses.dinleyen ? 'nabiz' : 'none',
-      on: b.classList.contains('on'),
-      ana: b.classList.contains('ana'),
+      on: b.classList.contains('dinliyor'),
       basili: b.getAttribute('aria-pressed')
     };
   });
@@ -360,9 +571,17 @@ const telefonlar = [];
 let kod = 0;
 const baglam = { viewport: { width: GEN, height: YUK } };
 async function telefon(ad, sec) {
-  const T = await telefonAc(tarayici, sunucu, { url: dunya.url, ad, kurulumYolu: 'yerel', ac: false, baglam, ...sec });
+  const T = await telefonAc(tarayici, sunucu, {
+    url: dunya.url,
+    ad,
+    kurulumYolu: 'yerel',
+    ac: false,
+    baglam,
+    dis: { kutuphane: paketYanit },
+    ...sec
+  });
   telefonlar.push(T);
-  await T.context.addInitScript(sahteSes);
+  await T.context.addInitScript(sahteSes, PAKET);
   await T.git('');
   await gozcuKur(T);
   return T;
@@ -380,7 +599,7 @@ try {
   const A = await telefon('A', { kurulum, hesap });
   const p = A.page;
 
-  await adim('açılış: sahteler yerinde, asistan menüde (haritada düğme yok)', async () => {
+  await adim('açılış: sahteler yerinde, ses küresi haritada, asistan "Tümü"nde', async () => {
     dogrula(
       await p.evaluate(() => window.speechSynthesis === window.__ses.SS && typeof window.soyle === 'function'),
       'sahte konuşma yerleşmedi'
@@ -394,10 +613,47 @@ try {
         ad: s && s.querySelector('.satir-ad') ? s.querySelector('.satir-ad').textContent.trim() : ''
       };
     });
-    dogrula(!d.haritada && d.menude && d.ad === 'Sesli asistan', 'asistan girişi menüde olmalı, haritada düğme olmamalı: ' + JSON.stringify(d));
+    dogrula(d.haritada && d.menude && d.ad === 'Sesli asistan', 'ses küresi haritada, asistan "Tümü"nde olmalı: ' + JSON.stringify(d));
     const an = await animasyon(A);
-    dogrula(an.ad === 'none' && !an.on && an.basili === 'false', 'dinlemiyorken düğme sakin olmalı: ' + JSON.stringify(an));
+    dogrula(an.ad === 'none' && !an.on && an.basili === 'false', 'dinlemiyorken küre sakin olmalı: ' + JSON.stringify(an));
     await ekran(A, 'ana-ekran-asistan-dugmesi');
+  });
+
+  await adim('yüzen küre: dokununca dinler, sürükleyince kenara oturur ve yeri hatırlanır, basılı tutunca konuşma', async () => {
+    const yer = () => p.locator('#fAsist').boundingBox();
+    const k0 = await yer();
+    dogrula(k0.width >= 56 && k0.x < GEN / 2, 'küre başta solda durmalı: ' + JSON.stringify(k0));
+    // dokun: asistan açılır ve dinler
+    await p.click('#fAsist');
+    await p.waitForSelector('#asPanel.open');
+    await dinlemeBekle(A);
+    await pencereKapat(A, 'asPanel');
+    await p.waitForFunction(() => !window.__ses.dinleyen);
+    // sürükle: parmağı izler, bırakınca sağ kenara oturur; dinleme başlamaz
+    const x = Math.round(k0.x + k0.width / 2),
+      y = Math.round(k0.y + k0.height / 2);
+    await dokunSurukle(A, [x, y], [GEN - 90, y - 160], { sure: 260 });
+    await bekle(async () => (await yer()).x > GEN / 2, { aciklama: 'küre sağ kenara oturmadı' });
+    await p.waitForFunction(() => !document.getElementById('fAsist').getAnimations().length);
+    const k1 = await yer(),
+      kayit = await depo(A, 'it_kure');
+    dogrula(Math.abs(GEN - (k1.x + k1.width) - 12) <= 2, 'küre sağ kenarda değil: ' + JSON.stringify(k1));
+    dogrula(kayit && kayit.sol === 0 && kayit.y > 0.08 && kayit.y < 0.85, 'yeri kaydedilmedi: ' + JSON.stringify(kayit));
+    dogrula(!(await p.evaluate(() => !!window.__ses.dinleyen)) && !(await p.$('#asPanel.open')), 'sürüklemek dinlemeyi başlatmamalı');
+    await A.yenile();
+    await gozcuKur(A);
+    const k2 = await yer();
+    dogrula(Math.abs(k2.x - k1.x) <= 2 && Math.abs(k2.y - k1.y) <= 3, 'yeniden açılınca yeri hatırlanmadı: ' + JSON.stringify([k1, k2]));
+    await ekran(A, 'ses-kuresi-sagda');
+    // basılı tut: konuşurken dinler, bırakınca biter
+    const c = await A.context.newCDPSession(p),
+      nokta = [{ x: Math.round(k2.x + 30), y: Math.round(k2.y + 30), id: 1 }];
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: nokta });
+    await dinlemeBekle(A);
+    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await p.waitForFunction(() => !window.__ses.dinleyen, null, { timeout: 5000 });
+    await c.detach();
+    await pencereKapat(A, 'asPanel').catch(() => {});
   });
 
   await adim('sesli uyarılar: menüden kapat / aç (kayıt + menü durumu + okuma)', async () => {
@@ -427,97 +683,296 @@ try {
     await toastBekle(A, /^Sesli uyarılar açıldı$/);
   });
 
-  await adim('ses seçimi: liste, ses seç, ton/hız, dene, kaydet, yeniden aç, varsayılana dön', async () => {
+  await adim('ses seçimi: üç kart, varsayılan kadın; ses dosyaları yokken telefonun sesi okur (seçilen cinsiyette)', async () => {
     await menuSec(A, 'bSesSec');
     await p.waitForSelector('#ovSesSec.open');
-    const satirlar = () =>
-      p.$$eval('#ssListe [role=option]', L =>
-        L.map(b => ({
-          ad: b.querySelector('.satir-ad').textContent,
-          secili: b.getAttribute('aria-selected'),
-          sinif: b.classList.contains('secili')
-        }))
-      );
-    let L = await satirlar();
+    let K = await kartlar(A);
+    dogrula(K.map(k => k.ad).join('|') === 'Kadın sesi|Erkek sesi|Telefonun sesi', 'üç ses kartı olmalı: ' + JSON.stringify(K));
     dogrula(
-      L.map(x => x.ad).join('|') === 'Otomatik|Google Türkçe|Cem',
-      'ses listesi (Yelda ve İngilizce ses listelenmez): ' + JSON.stringify(L)
+      (await seciliKart(A)) === 'kadin' && (await depo(A, 'it_sesTur')) == null,
+      'varsayılan kadın sesi olmalı: ' + JSON.stringify(K)
     );
-    dogrula(L[0].secili === 'true' && L[0].sinif && L.filter(x => x.secili === 'true').length === 1, 'başta Otomatik seçili olmalı');
     dogrula(await p.isChecked('#ssAcik'), 'sesli uyarılar anahtarı açık olmalı');
-    await dokunmaDenetle(A, ['#ssListe [role=option]', '#ssDene', '#ovSesSec .p-kapat']);
-    await ekran(A, 'ses-secimi-varsayilan');
+    dogrula((await p.textContent('#bSesSec [data-durum]')) === 'Kadın', 'menü satırında okuyan ses yazmalı');
+    await dokunmaDenetle(A, ['.ses-kart-sec', '.ses-kart [data-is=sesDinle]', '#ssHiz button', '#ovSesSec .p-kapat']);
+    await bekle(async () => PAKET_SUNUCU.istek.length > 0, { aciklama: 'ses dosyaları istenmedi' });
+    await p.waitForFunction(() => /^Hazırlanıyor %\d+$/.test(document.querySelector('.ses-kart[data-tur=kadin] [data-durum]').textContent));
+    await ekran(A, 'ses-secimi-hazirlaniyor');
 
     let n = await okunanSay(A);
-    await p.click('#ssListe [role=option]:has-text("Cem")');
-    await bekle(async () => (await depo(A, 'it_sesAdi')) === 'Cem', { aciklama: 'seçilen ses kaydedilmedi' });
-    let o = await okunduBekle(A, /^300 metre sonra sağa dönün$/, { sonra: n });
-    dogrula(o.ses === 'Cem', 'örnek cümle seçilen sesle okunmalı: ' + JSON.stringify(o));
-    L = await satirlar();
-    dogrula(L[2].secili === 'true' && L[2].sinif && L[0].secili === 'false', 'Cem seçili görünmeli: ' + JSON.stringify(L));
-
+    await p.evaluate(() => window.soyle('Dikkat, rota dışına çıkıldı'));
+    let o = await okunduBekle(A, /^Dikkat, rota dışına çıkıldı$/, { sonra: n });
+    dogrula(o.ses === 'Yelda', 'kadın seçiliyken telefonun kadın sesi okumalı: ' + JSON.stringify(o));
+    // hazır olmayan sesin ▶'i: açıklar, telefonun sesini o ses gibi okutmaz
     n = await okunanSay(A);
-    await p.fill('#ssTon', '1.2');
-    await bekle(async () => (await depo(A, 'it_sesTon')) === 1.2, { aciklama: 'ses tonu kaydedilmedi' });
-    o = await okunduBekle(A, /^300 metre/, { sonra: n });
-    dogrula(o.ton === 1.2, 'yeni tonla okunmalı: ' + JSON.stringify(o));
-    n = await okunanSay(A);
-    await p.fill('#ssHiz', '0.8');
-    await bekle(async () => (await depo(A, 'it_konusmaHiz')) === 0.8, { aciklama: 'okuma hızı kaydedilmedi' });
-    o = await okunduBekle(A, /^300 metre/, { sonra: n });
-    dogrula(o.hiz === 0.8 && o.ton === 1.2 && o.ses === 'Cem', 'yeni hızla okunmalı: ' + JSON.stringify(o));
-    dogrula((await p.textContent('#ssTonD')).trim() !== '' && (await p.textContent('#ssHizD')).trim() !== '', 'ayar değerleri yazılmalı');
-    dogrula(await p.isVisible('#ssSifirla'), 'Varsayılana dön görünmeli');
-    dogrula((await depo(A, 'it_sesHiz')) == null, 'mesajların sesli oynatma hızına (it_sesHiz) dokunulmamalı');
-
-    // Sesi dene: okurken düğme "Durdur" olur, bitince eski hâline döner
-    await p.evaluate(() => (window.__ses.harf = 60)); /* okuma uzun sürsün */
-    await p.waitForSelector('#ssDene[aria-pressed=false]');
-    n = await okunanSay(A);
-    await p.click('#ssDene');
-    await p.waitForFunction(
-      () =>
-        document.getElementById('ssDene').getAttribute('aria-pressed') === 'true' &&
-        /Durdur/.test(document.getElementById('ssDene').textContent)
+    await p.click('.ses-kart[data-tur=erkek] [data-is=sesDinle]');
+    await toastBekle(A, /^Erkek sesi hazırlanıyor/);
+    dogrula((await okunanSay(A)) === n && (await seciliKart(A)) === 'kadin', '▶ seçimi değiştirmemeli, başka sesle okumamalı');
+    // erkek seçilince: kaydolur, hazır olana dek telefonun erkek sesi okur
+    await p.click('.ses-kart[data-tur=erkek] .ses-kart-sec');
+    o = await okunduBekle(A, /^üç yüz metre sonra sağa dönün\.$/, { sonra: n });
+    dogrula(
+      o.ses === 'Cem' && (await depo(A, 'it_sesTur')) === 'erkek',
+      'erkek seçiliyken telefonun erkek sesi okumalı: ' + JSON.stringify(o)
     );
-    await ekran(A, 'ses-secimi-secili');
-    await p.click('#ssDene'); /* ikinci dokunuş susturur */
-    await p.waitForFunction(
-      () =>
-        document.getElementById('ssDene').getAttribute('aria-pressed') === 'false' &&
-        /Sesi dene/.test(document.getElementById('ssDene').textContent)
-    );
-    await p.evaluate(() => (window.__ses.harf = 6));
-
+    await susBekle(A);
+    dogrula((await uretilen(A)).length === 0 && (await calanlar(A)).length === 0, 'dosyalar inmeden motor açılmamalı');
+    dogrula(PAKET_SUNUCU.istek.length <= 4, 'dosya sunucuda yokken her uyarıda yeniden istenmemeli: ' + PAKET_SUNUCU.istek.length);
+    await p.click('.ses-kart[data-tur=kadin] .ses-kart-sec');
+    await bekle(async () => (await depo(A, 'it_sesTur')) === 'kadin', { aciklama: 'kadın sesi kaydedilmedi' });
+    await susBekle(A);
+    await p.click('.ses-kart[data-tur=erkek] .ses-kart-sec'); // sonraki adımlar erkek sesle başlar
+    await bekle(async () => (await depo(A, 'it_sesTur')) === 'erkek', { aciklama: 'erkek sesi kaydedilmedi' });
+    await susBekle(A);
     await pencereKapat(A, 'ovSesSec');
+  });
+
+  await adim('ses dosyaları: önce hazır sözler; bozuk parça kullanılmaz, kaldığı yerden sürer; inince uygulamanın sesi okur', async () => {
+    PAKET_SUNUCU.kip = 'bozuk';
+    PAKET_SUNUCU.istek.length = 0;
+    await menuSec(A, 'bSesSec');
+    await bekle(() => PAKET_SUNUCU.istek.includes('parca/b.bin'), { aciklama: 'parçalar istenmedi' });
+    await p.waitForTimeout(300);
+    dogrula(
+      PAKET_SUNUCU.istek.join() === 'parca/hazir-erkek.bin,parca/hazir-kadin.bin,motor.mjs,parca/a.bin,parca/b.bin',
+      'önce hazır sözler inmeli (pencere açıkken iki sesinki de): ' + PAKET_SUNUCU.istek
+    );
+    const K = await kartlar(A);
+    dogrula(/^Hazırlanıyor %7\d$/.test(K[0].durum), 'bozuk parça sayılmamalı, inen parçalar kalmalı: ' + K[0].durum);
+    // model daha inmeden: hazır söz uygulamanın sesiyle (iki ses de dinlenebilir), öbürleri telefonun sesiyle
+    let n = await okunanSay(A);
+    await p.click('.ses-kart[data-tur=erkek] [data-is=sesDinle]');
+    await bekle(async () => (await calanlar(A)).length > 0, { aciklama: 'hazır söz çalınmadı' });
+    await susBekle(A);
+    await p.evaluate(() => window.soyle('Güzergaha geri dönüldü'));
+    await susBekle(A);
+    let C = await calanlar(A);
+    dogrula(
+      C.length === 3 && C.every(x => Math.abs(x.hz - 115) < 12) && (await okunanSay(A)) === n,
+      'hazır sözler çalınmalı ("üç yüz metre sonra" + "sağa dönün" ayrı birim): ' + JSON.stringify(C)
+    );
+    await p.click('.ses-kart[data-tur=kadin] [data-is=sesDinle]');
+    await bekle(async () => (await calanlar(A)).slice(3).filter(x => Math.abs(x.hz - 229) < 12).length === 2, {
+      aciklama: 'öbür sesin örneği model inmeden dinlenemedi'
+    });
+    await susBekle(A);
+    await p.evaluate(() => window.soyle('Yeşiltepe kontrol noktası geçildi'));
+    await okunduBekle(A, /^Yeşiltepe kontrol noktası geçildi$/, { sonra: n });
+    dogrula((await uretilen(A)).length === 0, 'model inmeden motor açılmamalı');
+    await susBekle(A);
+    await pencereKapat(A, 'ovSesSec');
+
+    PAKET_SUNUCU.kip = 'var';
+    PAKET_SUNUCU.istek.length = 0;
+    await menuSec(A, 'bSesSec');
+    await p.waitForFunction(() => /^Hazır ·/.test(document.querySelector('.ses-kart[data-tur=erkek] [data-durum]').textContent));
+    dogrula(PAKET_SUNUCU.istek.join() === 'parca/b.bin', 'yalnız eksik parça inmeli: ' + PAKET_SUNUCU.istek);
+    dogrula(
+      !(await p.evaluate(() => caches.keys())).some(x => /ses|kitaplik/.test(x)),
+      'ses dosyaları için önbellek adı üretilmemeli (tek depo: IndexedDB)'
+    );
+    await ekran(A, 'ses-secimi-hazir');
+
+    // hazır olmayan söz: motor üretir, akarken çalınır
+    n = await okunanSay(A);
+    const c0 = (await calanlar(A)).length,
+      s0 = await sozSay(A);
+    dogrula((await okut(A, 'Deneme cümlesi')) === 1, 'bitiş bir kez bildirilmeli');
+    let U = await uretilen(A);
+    dogrula(U.length === 1 && U[0].ses === 'male_1' && U[0].birim.join() === ', deneme cümlesi.', 'motora giden söz: ' + JSON.stringify(U));
+    C = (await calanlar(A)).slice(c0);
+    const sure = C.reduce((a, x) => a + x.sure, 0);
+    dogrula(C.length >= 2 && sure > 0.55 && sure < 0.65, 'üç parça (0,6 sn) çalınmalı: ' + JSON.stringify(C));
+    for (let i = 1; i < C.length; i++)
+      dogrula(
+        Math.abs(C[i].t - C[i - 1].t - C[i - 1].sure) < 0.0002,
+        'parçalar boşluksuz dizilmeli: ' + JSON.stringify(C.slice(i - 1, i + 1))
+      );
+    dogrula(C[0].oturum === 'playback', 'iPhone sessizdeyken de duyulmalı (oynatma oturumu)');
+    dogrula((await okunanSay(A)) === n, 'uygulamanın sesi okurken telefonun sesi okumamalı');
+    // boşta: ses bağlamı durur, oturum geri verilir (şarj, mikrofon)
+    await p.waitForFunction(() => window.__ses.baglam.every(b => b.state !== 'running') && navigator.audioSession.type === 'auto', null, {
+      timeout: 5000
+    });
+
+    // aynı söz ikinci kez: üretilmez, saklanandan çalınır
+    await bekle(async () => (await sozSay(A)) === s0 + 1, { aciklama: 'söz saklanmadı' });
+    await okut(A, 'Deneme cümlesi');
+    U = await uretilen(A);
+    dogrula(
+      U.length === 1 && (await calanlar(A)).length > c0 + C.length,
+      'aynı söz yeniden üretilmemeli, yine çalınmalı: ' + JSON.stringify(U)
+    );
+  });
+
+  await adim('kadın sesi: seçilince okur, yeniden açılışta sürer; dosyalar yeniden inmez', async () => {
+    await p.click('.ses-kart[data-tur=kadin] .ses-kart-sec');
+    await p.waitForSelector('.ses-kart.caliyor[data-tur=kadin]');
+    dogrula((await seciliKart(A)) === 'kadin' && (await depo(A, 'it_sesTur')) === 'kadin', 'kadın sesi seçili ve kayıtlı olmalı');
+    await ekran(A, 'ses-secimi-kadin');
+    await susBekle(A);
+    await okut(A, 'Deneme cümlesi');
+    dogrula((await uretilen(A)).pop().ses === 'female_2', 'kadın sesiyle üretilmeli (erkek sesin sakladığı söz kullanılmaz)');
+    await p.waitForTimeout(300);
+    PAKET_SUNUCU.istek.length = 0;
+    await A.yenile();
+    await gozcuKur(A);
+    await menuSec(A, 'bSesSec');
+    await p.waitForFunction(() => /^Hazır ·/.test(document.querySelector('.ses-kart[data-tur=kadin] [data-durum]').textContent));
+    dogrula(
+      (await seciliKart(A)) === 'kadin' && (await p.textContent('#bSesSec [data-durum]')) === 'Kadın',
+      'yeniden açılışta kadın sesi sürmeli'
+    );
+    dogrula(PAKET_SUNUCU.istek.length === 0, 'inmiş dosyalar yeniden istenmemeli: ' + PAKET_SUNUCU.istek);
+    // saklanan söz yeniden açılışta da üretilmeden çalınır
+    await okut(A, 'Deneme cümlesi');
+    dogrula((await calanlar(A)).length > 0 && (await uretilen(A)).length === 0, 'saklanan söz yeniden üretilmeden çalınmalı');
+  });
+
+  await adim('konuşma hızı: seçilir, kaydolur, uygulamanın sesine de telefonun sesine de uygulanır', async () => {
+    await p.click('#ssHiz button:has-text("Yavaş")');
+    await bekle(async () => (await depo(A, 'it_konusmaHiz')) === 0.85, { aciklama: 'hız kaydedilmedi' });
+    await susBekle(A);
+    let C = await calanlar(A);
+    const n = C.length,
+      sure = L => L.reduce((a, x) => a + x.sure, 0);
+    await okut(A, 'Deneme cümlesi', { tur: 'kadin' });
+    C = (await calanlar(A)).slice(n);
+    dogrula(sure(C) > 0.66 && sure(C) < 0.78, 'yavaş okuma daha uzun sürmeli (0,6 / 0,85 ≈ 0,71 sn): ' + sure(C));
+    dogrula(
+      C.filter(x => x.sure > 0.2).every(x => Math.abs(x.hz - 229) < 12),
+      'hız sesi inceltmemeli/kalınlaştırmamalı (ton ≈229 Hz): ' + JSON.stringify(C.map(x => x.hz))
+    );
+    dogrula((await p.getAttribute('#ssHiz button:has-text("Yavaş")', 'aria-checked')) === 'true', 'Yavaş seçili görünmeli');
+    const k = await okunanSay(A);
+    await p.click('.ses-kart[data-tur=telefon] [data-is=sesDinle]');
+    const o = await okunduBekle(A, /^üç yüz metre/, { sonra: k });
+    dogrula(o.hiz === 0.85 && o.ses === '', 'telefonun kendi varsayılan sesi, seçilen hızla: ' + JSON.stringify(o));
+    dogrula((await seciliKart(A)) === 'kadin', '▶ seçimi değiştirmemeli');
+    await susBekle(A);
+    dogrula((await depo(A, 'it_sesHiz')) == null, 'mesajların oynatma hızına (it_sesHiz) dokunulmamalı');
+    await p.click('#ssHiz button:has-text("Normal")');
+    await bekle(async () => (await depo(A, 'it_konusmaHiz')) == null, { aciklama: 'Normal hız kaydı silmeli' });
+    await susBekle(A);
+    await pencereKapat(A, 'ovSesSec');
+    dogrula(await p.evaluate(() => window.__ses.sesDinleyiciSayisi() === 0), 'pencere kapanınca ses listesi dinleyicisi kaldırılmalı');
+  });
+
+  await adim('uygulamanın sesi: cümle cümle okur, sesKes keser, bitiş bir kez bildirilir, ardındaki söz okunur', async () => {
+    let n = (await calanlar(A)).length;
+    dogrula((await okut(A, 'Birinci cümle. İkinci cümle! Üçüncü cümle.')) === 1, 'okuma bitince bir kez bildirilmeli');
+    let C = (await calanlar(A)).slice(n);
+    const son = (await uretilen(A)).pop();
+    dogrula(son.birim.length === 3 && C.length >= 6, 'üç cümle ayrı birim olmalı: ' + JSON.stringify(son.birim));
+    // kes: ses durur, motor bırakır, bitiş bildirilir, kuyruktakiler okunmaz
+    n = (await calanlar(A)).length;
+    await p.evaluate(() => {
+      window.__bit = [];
+      window.sesOku('Bu upuzun bir cümledir.', () => window.__bit.push('uzun'));
+      window.soyle('Sıradaki uyarı');
+    });
+    await bekle(async () => (await calanlar(A)).length > n + 2, { aciklama: 'uzun söz çalmaya başlamadı' });
+    dogrula(await p.evaluate(() => window.sesSuruyor()), 'okurken sesSuruyor doğru olmalı');
+    await p.evaluate(() => window.sesKes());
+    dogrula(await p.evaluate(() => !window.sesSuruyor() && window.__bit.join() === 'uzun'), 'kesince okuma biter ve bir kez bildirilir');
+    const k = (await calanlar(A)).length;
+    await p.waitForTimeout(500);
+    C = await calanlar(A);
+    dogrula(C.length <= k + 1 && C[k - 1].durdu, 'kesilen söz çalmayı sürdürmemeli');
+    dogrula(await p.evaluate(() => window.__ses.motor.some(m => m.is === 'kes')), 'motora kesildiği bildirilmeli');
+    dogrula(
+      await p.evaluate(() => window.__ses.baglam.every(b => b.state !== 'running')),
+      'kesilince ses bağlamı hemen bırakılmalı (mikrofon)'
+    );
+    dogrula((await okut(A, 'Kesildikten sonra')) === 1, 'kesildikten sonra yeni söz okunmalı');
+    // uyarı ile asistanın sözü karışmaz: sesOku öncekini keser, uyarılar sırayla okunur
+    n = (await uretilen(A)).length;
+    await p.evaluate(() => {
+      window.soyle('Uyarı bir');
+      window.soyle('Uyarı iki');
+    });
+    await bekle(async () => (await uretilen(A)).length >= n + 2, { aciklama: 'iki uyarı da okunmadı' });
+    await susBekle(A);
+    dogrula(
+      (await uretilen(A))
+        .slice(n)
+        .map(u => u.birim.join())
+        .join('|') === ', uyarı bir.|, uyarı iki.',
+      'uyarılar sırayla okunmalı'
+    );
+  });
+
+  await adim('uyarı sessiz kalmaz: motor hatası, geç kalan motor, açılmayan ses bağlamı → telefonun sesi', async () => {
+    let n = await okunanSay(A);
+    dogrula((await okut(A, 'Motorda bozukluk')) === 1, 'hatada da bitiş bildirilmeli');
+    let o = await okunduBekle(A, /^Motorda bozukluk$|^motorda bozukluk\.$/, { sonra: n });
+    dogrula(o.ses === 'Yelda', 'motor üretemezse telefonun kadın sesi okumalı: ' + JSON.stringify(o));
+    n = await okunanSay(A);
+    const t0 = Date.now();
+    await p.evaluate(() => window.soyle('Yavaşça gelen uyarı'));
+    o = await okunduBekle(A, /^Yavaşça gelen uyarı$/, { sonra: n });
+    const gecen = o.zaman - t0;
+    dogrula(gecen > 3500 && gecen < 5500, 'geç kalan motor en çok 4,5 sn beklenmeli: ' + gecen);
+    await susBekle(A);
+    // arkada tamamlanan söz saklanır: ikinci kez hemen çalınır
+    await p.waitForTimeout(3500);
+    n = (await calanlar(A)).length;
+    await okut(A, 'Yavaşça gelen uyarı');
+    dogrula((await calanlar(A)).length > n, 'geç üretilen söz saklanmalı, sonra uygulamanın sesiyle okunmalı');
+    // manevra hazır, yol adı yetişmiyor: manevra hemen uygulamanın sesiyle, kalanı telefonun sesiyle okunur
+    n = await okunanSay(A);
+    const c1 = (await calanlar(A)).length;
+    await p.evaluate(() => window.soyle('Sağa dönün, yavaşça gelen sokak'));
+    await bekle(async () => (await calanlar(A)).length > c1, { zamanAsimi: 1500, aciklama: 'hazır manevra beklemeden okunmalı' });
+    await okunduBekle(A, /^yavaşça gelen sokak\.$/, { sonra: n });
+    await susBekle(A);
+    // iki kez geç kalan telefonda yeni söz motoru beklemez: telefonun sesi okur, söz arkada hazırlanır
+    n = await okunanSay(A);
+    const s1 = await sozSay(A),
+      t1 = Date.now();
+    await p.evaluate(() => window.soyle('Yeni bir uyarı'));
+    o = await okunduBekle(A, /^Yeni bir uyarı$/, { sonra: n });
+    dogrula(o.zaman - t1 < 1500, 'yavaş telefonda söz bekletilmemeli: ' + (o.zaman - t1));
+    await bekle(async () => (await sozSay(A)) > s1, { aciklama: 'söz arkada hazırlanmadı' });
+    await susBekle(A);
+    await okut(A, 'Motor yetişti'); /* yetişince yeniden motora güvenilir */
+    for (const ariza of ['bozuk', 'donuk']) {
+      n = await okunanSay(A);
+      await p.evaluate(a => {
+        window.__ses.ariza = a;
+        window.__ses.baglam.forEach(b => (b.state = 'suspended'));
+      }, ariza);
+      await p.evaluate(() => window.soyle('Dikkat, rota dışına çıkıldı'));
+      await okunduBekle(A, /^Dikkat, rota dışına çıkıldı$/, { sonra: n, aciklama: 'ses bağlamı ' + ariza + ': telefonun sesi okumadı' });
+      await susBekle(A);
+      await p.evaluate(() => (window.__ses.ariza = ''));
+    }
+    // dokunuşla toparlanır
+    await p.evaluate(() => document.body.click());
+    n = (await calanlar(A)).length;
+    await okut(A, 'Dikkat, rota dışına çıkıldı');
+    dogrula((await calanlar(A)).length > n, 'dokunuştan sonra uygulamanın sesi geri gelmeli');
+  });
+
+  await adim('gelen mesajın sesi saklanmaz; telefonun sesi seçilince uygulamanın sesi kullanılmaz', async () => {
+    const once = await sozSay(A);
+    let n = (await uretilen(A)).length;
+    await p.evaluate(() => window.soyle('Mesaj, Murat. Akşam görüşürüz', 'msjdeneme', 720));
+    await bekle(async () => (await uretilen(A)).length > n);
+    await susBekle(A);
+    await p.waitForTimeout(200);
+    dogrula((await sozSay(A)) === once, 'mesajın sesi telefonda saklanmamalı');
     await menuSec(A, 'bSesSec');
     await p.waitForSelector('#ovSesSec.open');
-    L = await satirlar();
-    dogrula(L[2].secili === 'true', 'yeniden açınca seçili ses görünmeli');
-    dogrula((await p.inputValue('#ssTon')) === '1.2' && (await p.inputValue('#ssHiz')) === '0.8', 'yeniden açınca ayarlar yerinde olmalı');
-
-    await p.click('#ssSifirla');
-    await bekle(async () => (await depo(A, 'it_sesTon')) == null && (await depo(A, 'it_konusmaHiz')) == null, {
-      aciklama: 'varsayılana dönmedi'
-    });
-    await toastBekle(A, /varsayılana döndü/);
-    dogrula(!(await p.isVisible('#ssSifirla')), 'varsayılandayken düğme gizlenmeli');
-
-    // Otomatik: doğal erkek sesi indirilmek istenir; sınamada ağ kitaplığı kesilir → telefonun sesiyle devam edilir
-    n = await okunanSay(A);
-    await p.click('#ssListe [role=option]:has-text("Otomatik")');
-    await bekle(async () => (await depo(A, 'it_sesAdi')) == null, { aciklama: 'Otomatik seçilince kayıt silinmeli' });
-    o = await okunduBekle(A, /^300 metre/, { sonra: n });
-    dogrula(o.ses === 'Cem', 'Otomatik: adı erkek olan telefon sesi (Cem) kullanılmalı: ' + JSON.stringify(o));
-    await sunucu.bekle(() => sunucu.istekBul(k => k.telefon === 'A' && k.tur === 'dis' && /vits-web/.test(k.yol) && k.kesildi).length, {
-      aciklama: 'doğal ses kitaplığı istenmedi'
-    });
-    await p.waitForFunction(() => /indirilemedi/.test(document.getElementById('ovSesSec').textContent));
-    await ekran(A, 'ses-secimi-dogal-ses-yok');
-    await p.waitForSelector('#ssDene[aria-pressed=false]'); /* örnek cümle bitsin: okurken dokunuş susturur */
-    n = await okunanSay(A);
-    await p.click('#ssDene');
-    await okunduBekle(A, /^300 metre/, { sonra: n, aciklama: 'doğal ses yokken telefonun sesiyle okunmalı' });
+    await p.click('.ses-kart[data-tur=telefon] .ses-kart-sec');
+    await bekle(async () => (await depo(A, 'it_sesTur')) === 'telefon', { aciklama: 'telefonun sesi kaydedilmedi' });
+    dogrula((await seciliKart(A)) === 'telefon', 'Telefonun sesi seçili görünmeli');
+    await susBekle(A);
+    n = (await uretilen(A)).length;
+    const k = await okunanSay(A);
+    await p.evaluate(() => window.soyle('Güzergaha geri dönüldü'));
+    await okunduBekle(A, /^Güzergaha geri dönüldü$/, { sonra: k });
+    dogrula((await uretilen(A)).length === n, 'telefonun sesi seçiliyken motor kullanılmamalı');
 
     await p.click('#ovSesSec .anahtar');
     await bekle(async () => (await depo(A, 'it_ses')) === 0, { aciklama: 'pencereden kapatılamadı' });
@@ -526,7 +981,6 @@ try {
     await p.click('#ovSesSec .anahtar');
     await bekle(async () => (await depo(A, 'it_ses')) === 1, { aciklama: 'pencereden açılamadı' });
     await pencereKapat(A, 'ovSesSec');
-    dogrula(await p.evaluate(() => window.__ses.sesDinleyiciSayisi() === 0), 'pencere kapanınca ses listesi dinleyicisi kaldırılmalı');
   });
 
   await adim('intikal: kontrol noktasına 5 km kala bir kez sesli uyarı (sahte konum)', async () => {
@@ -542,15 +996,15 @@ try {
       hiz: 45,
       adim: 1000,
       sure: 15000,
-      kadar: async () => (await okunanlar(A)).slice(n).find(o => /kontrol noktasına 5 kilometre kaldı/.test(o.t))
+      kadar: async () => (await okunanlar(A)).slice(n).find(o => /kontrol noktasına beş kilometre kaldı/.test(o.t))
     });
     dogrula(
-      r.kosul && /^Akpınar kontrol noktasına 5 kilometre kaldı$/.test(r.kosul.t),
+      r.kosul && /^Akpınar kontrol noktasına beş kilometre kaldı$/.test(r.kosul.t),
       '5 km uyarısı okunmadı: ' + JSON.stringify(r.kosul)
     );
     son = r.konum;
     await konumYurut(A, { dan: son, a: guneyde(5350), hiz: 45, adim: 1000, sure: 3000 });
-    const say = (await okunanlar(A)).slice(n).filter(o => /5 kilometre kaldı/.test(o.t)).length;
+    const say = (await okunanlar(A)).slice(n).filter(o => /beş kilometre kaldı/.test(o.t)).length;
     dogrula(say === 1, '5 km uyarısı bir kez okunmalı (okunan: ' + say + ')');
   });
 
@@ -559,7 +1013,7 @@ try {
     await p.waitForSelector('#asPanel.open');
     await dinlemeBekle(A);
     const an = await animasyon(A);
-    dogrula(an.ad === 'nabiz' && an.on && an.ana && an.basili === 'true', 'dinlerken düğme nabız atmalı: ' + JSON.stringify(an));
+    dogrula(an.ad === 'nabiz' && an.on && an.basili === 'true', 'dinlerken küre nefes almalı: ' + JSON.stringify(an));
     dogrula((await p.textContent('#asDurumEt')).includes('Dinliyor'), 'durum etiketi Dinliyor olmalı');
     dogrula(await p.isVisible('#asBos'), 'ilk açılışta boş durum görünmeli');
     await ekran(A, 'asistan-dinliyor');
@@ -578,7 +1032,9 @@ try {
     const n = await okunanSay(A);
     await sesliSoyle(A, 'sıradaki nokta');
     const c = await cevap(A, /^Sıradaki nokta YKN-1 Akpınar\. .* kaldı, tahmini varış saat \d\d\.\d\d\.$/);
-    await okunduBekle(A, /^Sıradaki nokta Ye Ka Ne 1 Akpınar\. .* kilometre kaldı/, { sonra: n }); /* okunurken kısaltmalar açılır */
+    await okunduBekle(A, /^Sıradaki nokta Yeke ne bir Akpınar\. .* kilometre kaldı/, {
+      sonra: n
+    }); /* okunurken kısaltma ve sayılar açılır */
     dogrula(await p.$('#asAkis .balon.giden:has-text("sıradaki nokta")'), 'söylenen söz balon olarak yazılmalı');
     await A.page.waitForFunction(() => window.__ses.dinleme.length >= 3 && !!window.__ses.dinleyen); /* ikinci dinleme */
     await ekran(A, 'asistan-cevap');
@@ -1018,23 +1474,38 @@ try {
 
   // ───── ikinci telefon: kanalsız kurulum, hesap yok, sesli uyarılar kapalı başlar ─────
   const kurulumB = kurulumUret({ noktalar: noktalar(1250), kanalli: false });
-  /* bozuk kayıtlar: v220'de ton değeri pencereye kaçışsız yazılıyordu (R3b-17) */
+  /* eski ve bozuk kayıtlar: eskiden telefon seslerinden birini seçmiş (it_sesAdi) kullanıcı; hız kaydı sayı değil (R3b-17) */
   const B = await telefon('B', {
     kurulum: kurulumB,
-    depo: { it_ses: 0, it_sesTon: '"><img src=x onerror="window.xssTon=1">', it_konusmaHiz: 'hızlı' }
+    depo: { it_ses: 0, it_sesAdi: 'Cem', it_sesOto156: 1, it_sesTon: '"><img src=x onerror="window.xssTon=1">', it_konusmaHiz: 'hızlı' }
   });
   const q = B.page;
 
-  await adim('B: kayıtlı ses ayarı bozuksa pencere varsayılanı gösterir, kayıttaki HTML çalışmaz (R3b-17)', async () => {
+  await adim('B: eskiden telefon sesi seçmiş kullanıcıda o ses korunur; bozuk kayıt varsayılanı gösterir, HTML çalışmaz', async () => {
+    PAKET_SUNUCU.istek.length = 0;
     await menuSec(B, 'bSesSec');
     await q.waitForSelector('#ovSesSec.open');
-    dogrula((await q.inputValue('#ssTon')) === '1' && (await q.textContent('#ssTonD')) === 'Otomatik', 'bozuk ton varsayılan görünmeli');
-    dogrula((await q.inputValue('#ssHiz')) === '1' && (await q.textContent('#ssHizD')) === 'Normal', 'bozuk hız varsayılan görünmeli');
+    dogrula((await seciliKart(B)) === 'telefon', 'eski seçim (Cem) Telefonun sesi olarak görünmeli');
+    dogrula((await kartlar(B))[2].durum === 'Cem', 'kartta eski seçilen sesin adı yazmalı');
+    dogrula((await q.getAttribute('#ssHiz button:has-text("Normal")', 'aria-checked')) === 'true', 'bozuk hız Normal görünmeli');
     dogrula((await q.$$('#ovSesSec img')).length === 0 && !(await q.evaluate(() => window.xssTon)), 'kayıttaki HTML çalışmamalı');
-    await q.click('#ssSifirla');
-    await bekle(async () => (await depo(B, 'it_sesTon')) == null && (await depo(B, 'it_konusmaHiz')) == null, {
-      aciklama: 'bozuk kayıtlar silinmedi'
-    });
+    const n = await okunanSay(B);
+    await q.click('.ses-kart[data-tur=telefon] [data-is=sesDinle]');
+    const o = await okunduBekle(B, /^üç yüz metre/, { sonra: n });
+    dogrula(o.ses === 'Cem' && o.hiz === 1 && o.ton === 1, 'eski seçilen sesle, doğal tonla okunmalı: ' + JSON.stringify(o));
+    await susBekle(B);
+    // telefonun sesini kullanan boşuna indirmez; öbür sesin örneğini dinlemek isterse yalnız hazır sözler iner
+    dogrula(
+      PAKET_SUNUCU.istek.length === 0 && (await kartlar(B))[0].durum === 'Doğal ses',
+      'telefonun sesi seçiliyken ses dosyaları inmemeli: ' + PAKET_SUNUCU.istek
+    );
+    await q.click('.ses-kart[data-tur=erkek] [data-is=sesDinle]');
+    await bekle(async () => (await calanlar(B)).length === 2, { aciklama: 'erkek sesinin örneği inince okunmadı' });
+    dogrula(
+      PAKET_SUNUCU.istek.length === 2 && PAKET_SUNUCU.istek.every(x => /hazir-/.test(x)) && (await seciliKart(B)) === 'telefon',
+      'dinlemek modeli indirmemeli, seçimi değiştirmemeli: ' + PAKET_SUNUCU.istek
+    );
+    await susBekle(B);
     await pencereKapat(B, 'ovSesSec');
   });
 
@@ -1053,9 +1524,9 @@ try {
       hiz: 45,
       adim: 1000,
       sure: 8000,
-      kadar: async () => (await okunanlar(B)).find(o => /kontrol noktasına 1 kilometre kaldı/.test(o.t))
+      kadar: async () => (await okunanlar(B)).find(o => /kontrol noktasına bir kilometre kaldı/.test(o.t))
     });
-    dogrula(r.kosul && /^Akpınar kontrol noktasına 1 kilometre kaldı$/.test(r.kosul.t), '1 km uyarısı okunmadı');
+    dogrula(r.kosul && /^Akpınar kontrol noktasına bir kilometre kaldı$/.test(r.kosul.t), '1 km uyarısı okunmadı');
   });
 
   await adim('B: hesap yokken mesaj ve yapay zekâ cevapları yönlendirir, istek gitmez', async () => {
@@ -1100,6 +1571,34 @@ try {
   });
 
   // ───── dördüncü telefon: hesaplı, yapay zekâ durumu henüz sorulmamış ─────
+  await adim('E: veri tasarrufunda ses dosyaları kendiliğinden inmez; ▶ yalnız hazır sözleri indirir, inince okur', async () => {
+    const E = await telefon('E', { kurulum, hesap: hesapM });
+    const r = E.page;
+    await r.evaluate(() =>
+      Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true, effectiveType: '4g' } })
+    );
+    PAKET_SUNUCU.istek.length = 0;
+    await r.evaluate(() => window.sesIndirBak());
+    await menuSec(E, 'bSesSec');
+    await r.waitForFunction(() =>
+      /^Veri tasarrufu açık/.test(document.querySelector('.ses-kart[data-tur=erkek] [data-durum]').textContent)
+    );
+    await r.waitForTimeout(300);
+    dogrula(PAKET_SUNUCU.istek.length === 0, 'pencere açılınca bile inmemeli: ' + PAKET_SUNUCU.istek);
+    await r.click('.ses-kart[data-tur=erkek] [data-is=sesDinle]');
+    await toastBekle(E, /^Erkek sesi hazırlanıyor/);
+    await bekle(async () => (await calanlar(E)).length === 2, { aciklama: 'dinlenmek istenen ses inince okunmadı' });
+    dogrula(
+      (await calanlar(E)).every(x => Math.abs(x.hz - 115) < 12) && (await seciliKart(E)) === 'kadin',
+      '▶ o sesin örneğini okumalı, seçimi değiştirmemeli'
+    );
+    dogrula(
+      PAKET_SUNUCU.istek.length === 2 && PAKET_SUNUCU.istek.every(x => /hazir-/.test(x)),
+      'veri tasarrufunda model inmemeli: ' + PAKET_SUNUCU.istek
+    );
+    await E.kapat();
+  });
+
   await adim('D: yapay zekâ durum sorgusu sunucu hatası verirse hata gösterilir, "yapay zekâ yok" diye saklanmaz', async () => {
     sunucu.asistan.var = true;
     const D = await telefon('D', { kurulum, hesap: hesapM });

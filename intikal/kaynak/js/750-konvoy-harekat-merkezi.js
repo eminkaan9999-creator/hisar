@@ -2,7 +2,53 @@
 // Pencere #hxOv (tam). Güncelleme yalnız pencere açıkken 3 sn'de bir (pencere:acildi'da başlar, pencere:kapandi'da durur).
 // Açıkken gövdede hxAcik sınıfı durur (sürüm/açılış denetimi okur).
 
-const HM = { map: null, ly: null, mk: new Map(), iv: null, rota: null, wk: false, S: [], secili: '', elle: false, bt: 0 };
+const HM = { map: null, ly: null, mk: new Map(), iv: null, rota: null, wk: false, S: [], secili: '', elle: false, bt: 0, gl: null };
+/* Altlık (v248): çizim haritamız (güvenli modda kendi parçalarımız, normal modda OpenFreeMap; yazılar Türkçe). Leaflet'in altındaki çizim harita onunla birlikte kayar, pencere
+   kapanınca kaldırılır (telefonun çizim belleği geri verilir). Çizim harita açılamazsa güzergâh ve araçlar düz zeminde kalır. */
+async function hxAltlikKur() {
+  if (HM.gl || !vkVarMi() || (!GUV && vkSorunlu())) return;
+  try {
+    await vkYukle();
+    if (HM.gl || !pencereAcikMi('hxOv')) return;
+    const kap = document.createElement('div');
+    kap.className = 'hm-gl';
+    $('hxMap').before(kap);
+    const c = HM.map.getCenter();
+    HM.gl = new maplibregl.Map({
+      container: kap,
+      center: [c.lng, c.lat],
+      zoom: Math.max(0, HM.map.getZoom() - 1),
+      interactive: false,
+      attributionControl: false,
+      fadeDuration: 150,
+      trackResize: false,
+      refreshExpiredTiles: false,
+      validateStyle: false,
+      transformRequest: trIstek,
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2)
+    });
+    HM.gl.on('error', () => {}); // eksik parça: o yer düz zemin kalır
+    vkStilKur(HM.gl, document.documentElement.dataset.tema === 'acik' ? 'gunduz' : 'gece');
+    hxAltlikEs();
+  } catch (_) {
+    hxAltlikKaldir();
+  }
+}
+function hxAltlikEs() {
+  if (!HM.gl) return;
+  try {
+    const c = HM.map.getCenter();
+    HM.gl.jumpTo({ center: [c.lng, c.lat], zoom: Math.max(0, HM.map.getZoom() - 1) });
+  } catch (_) {}
+}
+function hxAltlikKaldir() {
+  try {
+    if (HM.gl) HM.gl.remove();
+  } catch (_) {}
+  HM.gl = null;
+  const k = document.querySelector('.hm-gl');
+  if (k) k.remove();
+}
 const HM_TON = { yolda: 'olumlu', var: 'bilgi', mola: 'uyari', ariza: 'tehlike', kopuk: 'tehlike', dur: '' };
 // Panodaki araç satırları (konvoy durumu alanının hesaplarıyla: ana araç + katılan araçlar)
 function hxAraclar() {
@@ -84,17 +130,23 @@ function hxAcildi() {
   document.body.classList.add('hxAcik');
   if (!HM.map) {
     HM.map = L.map('hxMap', { zoomControl: false, attributionControl: false, zoomSnap: 0.5 });
-    /* güvenli modda dış harita yok (001): koyu zemin üzerinde güzergâh ve araçlar */
-    if (!GUV) {
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 19,
-        maxNativeZoom: 16
-      }).addTo(HM.map);
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 19,
-        maxNativeZoom: 16
-      }).addTo(HM.map);
-    }
+    /* çizim harita kullanılamayan telefonda normal modda yazısız gri zemin (hazır yazı katmanı İngilizce) */
+    if (!GUV && (!vkVarMi() || vkSorunlu()))
+      L.tileLayer(
+        ESRI +
+          'Canvas/World_' +
+          (document.documentElement.dataset.tema === 'acik' ? 'Light' : 'Dark') +
+          '_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+        { maxZoom: 19, maxNativeZoom: 16 }
+      ).addTo(HM.map);
+    HM.map.on('move zoomend', hxAltlikEs);
+    HM.map.on('zoomanim', e => {
+      if (HM.gl) HM.gl.easeTo({ center: [e.center.lng, e.center.lat], zoom: Math.max(0, e.zoom - 1), duration: 230 });
+    });
+    HM.map.on('resize', () => {
+      if (HM.gl) HM.gl.resize();
+      hxAltlikEs();
+    });
     HM.ly = L.layerGroup().addTo(HM.map);
     HM.map.on('zoomend', hxEtiketDuzen);
     HM.map.on('dragstart', () => (HM.elle = true));
@@ -144,9 +196,11 @@ function hxAcildi() {
   hxGuncelle();
   hxSigdir();
   hxEtiketDuzen();
+  hxAltlikKur();
   addEventListener('resize', hxBoyut);
   [60, 450].forEach(t =>
     setTimeout(() => {
+      if (!pencereAcikMi('hxOv')) return; // hemen kapatıldı: gizli haritayı sığdırmak yakınlığını bozar
       try {
         HM.map.invalidateSize();
         hxSigdir();
@@ -223,6 +277,7 @@ function hxSigdir() {
 // Kapanınca: güncelleme durur, tam ekrandan çıkılır, takip için gerekmiyorsa ekran kilidi bırakılır
 function hxKapat() {
   document.body.classList.remove('hxAcik');
+  hxAltlikKaldir();
   clearInterval(HM.iv);
   HM.iv = null;
   removeEventListener('resize', hxBoyut);
@@ -335,13 +390,17 @@ function hxGuncelle() {
       if (!o.ll) return;
       const id = hxKimlik(o);
       gor.add(id);
+      const u = o.ana ? aracUst(kendiTip()) : o.tur === 'kisi' ? '' : aracUst(o.tip),
+        yon = o.ana ? CS.aci : (AR.M[o.c] || {}).hd;
       const h =
         '<div class="arac-isaret hm-arac' +
         (o.ana ? ' komuta' : '') +
+        (u ? ' ustten kusb' : '') +
         (r.kopuk ? ' eski' : r.d[0] === 'ariza' ? ' alarm' : '') +
         (HM.secili === id ? ' secili' : '') +
+        (u ? '" style="--yon:' + Math.round(yon || 0) + 'deg' : '') +
         '"><i>' +
-        ik(o.ana ? anaAracIk() : aracTipIk(o.tip, o.tur)) +
+        (u ? aracUstSvg(u) : ik(o.ana ? anaAracIk() : aracTipIk(o.tip, o.tur))) +
         '</i><b class="arac-plaka">' +
         esc(hxKisa(o.plaka || 'Araç')) +
         (r.kopuk ? '' : ' · ' + (o.sp > 0.7 ? Math.round(o.sp * 3.6) : 0)) +

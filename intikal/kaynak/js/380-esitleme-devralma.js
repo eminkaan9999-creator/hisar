@@ -61,7 +61,8 @@ async function odKontrol() {
     else if (!(AR.sp >= 3)) OD.hizT = 0;
     if (!OD.hizT || an - OD.hizT < 90000) return;
     if (!CS.yayinAlT || !gecilen.has(0) || varisVar()) return;
-    if (an - CS.yayinAlT < 3 * 60000) return;
+    // yayının yaşı sunucu saatindendir: saati ileri olan telefon süren yayını eski sanıp takibi almasın, yeni yayın da 3 dk gelmemiş olmalı
+    if (an - Math.max(CS.yayinAlT, CS.yayinGelT || 0) < 3 * 60000) return;
     const r = projeSurekli(AR.ll, prog);
     if (r.off > 3000 || r.d < prog + 1500) return;
     OD.hizT = 0;

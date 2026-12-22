@@ -37,7 +37,8 @@ async function gzGonder(o) {
     const k = await pushKimlik();
     if (!k) return false;
     const veri = await sifrele(o || { pv: CFG.pv, pts: PTS, n: CFG.n || null });
-    const r = await fetch(SB + '/functions/v1/konum', {
+    // 15 sn'de kesilir: zayıf çekimde "Oluştur ve başlat" dakikalarca bekliyordu; kayıt "bekliyor" kalır, sonra yeniden gönderilir
+    const r = await msjIstek(SB + '/functions/v1/konum', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
       body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, veri, ek: GZ_EK })
@@ -255,6 +256,8 @@ async function gzUygula(o) {
       arsivUygula();
     } catch (_) {}
   nbTazele();
+  // yola yeni çıkılmış, hareket yazılmamışken güzergah değişti: YÇN ilk iyi konumda yine bulunulan yere alınır (392 cikisBekle)
+  if (watchId != null && !gecilen.size) CS.cikisBak = 1;
   toast(yeni ? 'Yeni intikal güzergahı yüklendi' : 'Güzergah başka telefonda değiştirildi; yeni hâli yüklendi');
   return 1;
 }
@@ -263,7 +266,7 @@ async function gzOkuYap() {
   try {
     const k = await pushKimlik();
     if (!k) return 0;
-    const r = await fetch(SB + '/rest/v1/konum?select=veri&kanal=eq.' + k.kanal + GZ_EK, {
+    const r = await msjIstek(SB + '/rest/v1/konum?select=veri&kanal=eq.' + k.kanal + GZ_EK, {
       headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
       cache: 'no-store'
     });
@@ -309,9 +312,21 @@ function gzOku() {
     });
   return GZ.sonraki;
 }
-setInterval(() => {
-  if (!document.hidden && (watchId != null || CS.izle || GZ.bekleyen || gzBekliyor())) gzOku();
-}, 30000);
+agIsi(() => (watchId != null || CS.izle || GZ.bekleyen || gzBekliyor() ? 30000 : 0), gzOku);
+/* "Yola çık"tan önce (390) güzergahın son hâli alınır: uygulama yeni açıldıysa ya da telefon uzun süre açık durduysa başka telefonda
+   kurulan intikal, taşınan çıkış daha inmemiş olabilir; eski güzergahla başlanınca YÇN yanlış yerde kalıyordu (v248). Zayıf çekimde
+   en çok 3 sn beklenir */
+async function gzTaze() {
+  if (!(CFG && CFG.c) || navigator.onLine === false || Date.now() - GZ.okunduT < 60000) return;
+  CIKIS.bekler = 'Hazırlanıyor…';
+  anaYolYaz();
+  try {
+    await Promise.race([gzOku(), new Promise(r => setTimeout(r, 3000))]);
+  } finally {
+    CIKIS.bekler = 0;
+    anaYolYaz();
+  }
+}
 setTimeout(() => {
   if (Date.now() - GZ.okunduT > 10000) gzOku();
 }, 4000);

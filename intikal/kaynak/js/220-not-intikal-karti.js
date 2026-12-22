@@ -392,7 +392,7 @@ async function intikalKartiAc() {
   $('kartInd').disabled = false;
   $('kartPay').disabled = false;
   try {
-    navigator.vibrate && navigator.vibrate(30);
+    titret(30);
   } catch (_) {}
 }
 $('bKart').onclick = intikalKartiAc;

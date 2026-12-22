@@ -34,7 +34,7 @@ function konumIzinAdimlar() {
   const ua = navigator.userAgent || '',
     site = esc(location.hostname || 'bu site');
   const sistem =
-    '<b>Ayarlar</b> &gt; <b>Gizlilik ve Güvenlik</b> &gt; <b>Konum Servisleri</b>: en üstteki düğme açık olsun; aynı listede <b>S</b> harfindeki <b>Safari Web Siteleri</b>\'ne girip <b>Uygulamayı Kullanırken</b>\'i seçin, <b>Kesin Konum</b>\'u açın.';
+    "<b>Ayarlar</b> &gt; <b>Gizlilik ve Güvenlik</b> &gt; <b>Konum Servisleri</b>: en üstteki düğme açık olsun; aynı listede <b>S</b> harfindeki <b>Safari Web Siteleri</b>'ne girip <b>Uygulamayı Kullanırken</b>'i seçin, <b>Kesin Konum</b>'u açın.";
   /* iPhone'da ana ekrana eklenen uygulama: iOS 26'dan beri bazı iPhone'lar bu uygulamalara konumu sormadan reddediyor (Safari'de
      çalışır; silip yeniden eklemek düzeltmiyor). Web uygulaması Ayarlar'ı açamaz. Bilinen çare "Konum ve Gizliliği Sıfırla"
      (veri silmez, izinleri yeniden sordurur); olmazsa HİSAR Safari'de kullanılır (depo ayrıdır: hesapla girilir). */
@@ -48,7 +48,7 @@ function konumIzinAdimlar() {
       "<li>O da olmazsa HİSAR'ı Safari'de kullanın: <b>Adresi kopyala</b>'ya dokunun, Safari'yi açıp adres çubuğuna yapıştırın; konum sorulunca <b>İzin Ver</b>" +
       (hesapVar()
         ? ', sonra <b>Giriş yap</b>: ad soyadınız ve şifrenizle hesabınız, kurulumunuz ve mesajlarınız gelir.'
-        : ', sonra size gönderilen kurulum bağlantısını Safari\'de açın.') +
+        : ", sonra size gönderilen kurulum bağlantısını Safari'de açın.") +
       '<br><button type="button" class="dugme kucuk" data-is="adresKopyala">' +
       ik('kopyala') +
       'Adresi kopyala</button></li>' +
@@ -57,7 +57,7 @@ function konumIzinAdimlar() {
   if (KUR_IOS)
     return (
       '<ol class="adimlar">' +
-      '<li>Sayfayı yenileyin; konum sorulursa <b>İzin Ver</b>\'e dokunun.</li>' +
+      "<li>Sayfayı yenileyin; konum sorulursa <b>İzin Ver</b>'e dokunun.</li>" +
       '<li>Sormazsa: ' +
       sistem +
       '</li>' +
@@ -97,7 +97,7 @@ function konumIzinYardim() {
     govde:
       '<div class="yigin">' +
       (KUR_IOS && BAGIMSIZ
-        ? '<p class="aciklama">HİSAR bu telefonda konumunuzu alamıyor. iPhone\'un yeni sürümlerinde ana ekrana eklenen uygulamalara konum verilmeyebiliyor (Safari\'de çalışır). Ana ekrandaki web uygulaması Ayarlar\'ı kendisi açamaz; şöyle açılır:</p>'
+        ? "<p class=\"aciklama\">HİSAR bu telefonda konumunuzu alamıyor. iPhone'un yeni sürümlerinde ana ekrana eklenen uygulamalara konum verilmeyebiliyor (Safari'de çalışır). Ana ekrandaki web uygulaması Ayarlar'ı kendisi açamaz; şöyle açılır:</p>"
         : '<p class="aciklama">HİSAR bu telefonda konumunuzu alamıyor: telefonun konumu ya da bu uygulamanın konum izni kapalı. Şöyle açılır:</p>') +
       konumIzinAdimlar() +
       '<p class="dipnot">' +
@@ -126,9 +126,9 @@ async function konumAdresKopyala() {
   const a = konumUygulamaAdresi();
   try {
     await navigator.clipboard.writeText(a);
-    toast('Adres kopyalandı: Safari\'yi açıp adres çubuğuna yapıştırın');
+    toast("Adres kopyalandı: Safari'yi açıp adres çubuğuna yapıştırın");
   } catch (_) {
-    toast('Safari\'de şu adresi açın: ' + a);
+    toast("Safari'de şu adresi açın: " + a);
   }
 }
 // Konumu bir kez ister: gelirse uyarı kalkar ve GPS kipi yeniden kurulur; izin yine yoksa adımlar ekranda kalır
@@ -169,6 +169,7 @@ function konumYenidenDene(b) {
    daha gösterilmemesi içindir. Kullanıcının başlattığı işler (Yola çık, canlı konum, "konumum") konumu kendileri ister: bekletilmez. */
 function konumIzinHazir(durum) {
   if (durum === 'granted' || durum === 'denied') return true;
+  if (iosKurulum() && !hesapVar()) return false; // iPhone'un tarayıcısında kurulum: izin ana ekrana eklenen uygulamada sorulur
   try {
     if (store.get('it_konumIzin') || store.get('it_konumOn')) return true;
     if (pencereAcikMi('ovKonumOn')) return false;

@@ -21,7 +21,7 @@ function busGit(ll, ani) {
   cancelAnimationFrame(BA.af);
   clearTimeout(BA.zt);
   BA.af = 0;
-  let dogrudan = d > 20000 || document.hidden;
+  let dogrudan = d > 20000 || document.hidden || haritaOrtulu();
   if (!dogrudan)
     try {
       const a = map.latLngToContainerPoint(BA.from),
@@ -50,7 +50,8 @@ function busGit(ll, ani) {
 }
 // iki GPS arasında otobüsü hızına göre yol üzerinde ilerlet (sadece görüntü)
 setInterval(() => {
-  if (watchId == null || !lastFixT || offRoute || yolMola() || !(speed > 2) || document.hidden || NV.acik) return;
+  if (watchId == null || !lastFixT || offRoute || CS.yanYol || yolMola() || !(speed > 2) || document.hidden || NV.acik || haritaOrtulu())
+    return;
   const dt = (Date.now() - lastFixT) / 1000;
   if (dt < 1 || dt > 12) return;
   const p = Math.min(prog + speed * dt, prog + 250);
@@ -60,31 +61,20 @@ setInterval(() => {
 function gpsYenidenBaslat() {
   if (watchId == null) return;
   try {
-    navigator.geolocation.clearWatch(watchId);
+    konumBirak(watchId);
   } catch (e) {}
   if (!HZT) HZT = hizDurum(0, rotaYonF);
-  watchId = konumIzle(onFix, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }, 0, rotaYonF, HZT);
-  try {
-    navigator.geolocation.getCurrentPosition(
-      p => onFix(hizTek(HZT, p)),
-      () => {},
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
-    );
-  } catch (e) {}
+  watchId = konumIzle(onFix, onErr, 0, rotaYonF, HZT);
 }
 setInterval(() => {
   if (watchId == null || document.hidden) return;
-  if (!lastFixT || Date.now() - lastFixT > 40000) {
-    gpsYenidenBaslat();
-  }
+  // izleme yeni kurulduysa beklenir: her kuruşta GPS baştan başlar (kapalı yerde, yeni açılmış telefonda ilk konum 40 sn'yi bulabilir)
+  if ((!lastFixT || Date.now() - lastFixT > 40000) && Date.now() - KNM.kurT > 40000) gpsYenidenBaslat();
   gpsDurum();
 }, 10000);
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || watchId == null) return;
-  gpsYenidenBaslat();
-  try {
-    if (!wake || wake.released) wake = await navigator.wakeLock.request('screen');
-  } catch (e) {}
+// ekran kilidini 390 (ekranAcikTut) yeniden ister: burada da istenince kilitlerden biri sahipsiz kalıyor, iş bitince ekran kapanmıyordu
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && watchId != null) gpsYenidenBaslat();
 });
 // Paneldeki GPS durumu: aranıyor / sinyal yok / doğruluk; kaba konumda dokunulunca nedenini anlatan pencere açılır
 function gpsDurum() {

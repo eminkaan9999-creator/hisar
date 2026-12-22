@@ -1509,9 +1509,9 @@ export class DisDunya {
     if (h === 'nominatim.openstreetmap.org' || h === 'photon.komoot.io') return 'yer';
     if (/overpass/.test(h) || (h === 'maps.mail.ru' && /overpass/.test(url.pathname))) return 'overpass';
     if (h === 'ntfy.sh') return 'ntfy';
-    // isteğe bağlı, ağdan yüklenen kitaplıklar: doğal ses (vits-web / Piper) ve PDF raporu (jsPDF). Varsayılan: kesilir (çevrimdışı gibi);
-    // uygulama ikisinde de yedeğe düşer. Yerel bir kopyayla yanıtlamak için: sunucu.dis.ayar.kutuphane = url => ({ durum: 200, tur: 'application/javascript', govde })
-    if (h === 'cdn.jsdelivr.net' || h === 'cdnjs.cloudflare.com' || h === 'huggingface.co' || /\.huggingface\.co$/.test(h)) return 'kutuphane';
+    // uygulamanın kendi sesinin dosyaları (ses modeli paketi, 162 SES_TABAN). Varsayılan: kesilir (çevrimdışı gibi); uygulama telefonun
+    // sesine düşer. Yanıtlamak için: sunucu.dis.ayar.kutuphane = url => ({ durum: 200, tur: 'text/plain', govde })
+    if (h === 'raw.githubusercontent.com') return 'kutuphane';
     return null;
   }
 

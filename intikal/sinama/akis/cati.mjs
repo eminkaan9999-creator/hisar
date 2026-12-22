@@ -23,11 +23,14 @@ import {
   cekmeceAc,
   cekmeceKapat,
   menuSec,
-  menuSayfaAc,
+  intikalBaslat,
+  intikalDurdur,
   dokunSurukle
 } from '../dunya.mjs';
 import { orta, sayfaOku, kanalYamasi, belgeMi } from './cati-yardimci.mjs';
 
+// Belgenin açıldığı adres (uygulama ?v= damgasını açılışta adresten siler)
+const acilisAdresi = T => T.page.evaluate(() => performance.getEntriesByType('navigation')[0].name);
 const arg = ad => {
   const a = process.argv.find(x => x.startsWith('--' + ad + '='));
   return a ? a.slice(ad.length + 3) : null;
@@ -95,7 +98,7 @@ async function bolum(ad, f) {
 
 // Ana telefon: kayıtlı kurulum + açık oturum (kurucu)
 const hesapA = hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true });
-const A = await telefonAc(tarayici, sunucu, { url, ad: 'A', kurulum, kurulumYolu: 'yerel', hesap: hesapA, ac: false });
+const A = await telefonAc(tarayici, sunucu, { url, ad: 'A', kurulum, kurulumYolu: 'yerel', hesap: hesapA, ac: false, depo: { it_kucuk: null } });
 const vjA = surumIstegi(A);
 vjA.catch(() => {}); // bölüm seçilmezse beklenmez
 await A.git('');
@@ -250,48 +253,21 @@ try {
     }
   });
 
-  // ───────────── çekmece (menü) ─────────────
+  // ───────────── "Tümü" yaprağı (gruplar ve kapanma yolları: kapilar.mjs) ─────────────
   await bolum('menu', async () => {
     const p = A.page;
     await anaEkran(A);
     await p.click(SECICI.altSekme('menu'));
     await p.waitForSelector(SECICI.cekmece);
-    dogrula((await p.getAttribute(SECICI.altSekme('menu'), 'aria-expanded')) === 'true', 'Menü düğmesi aria-expanded=true olmalı');
+    dogrula((await p.getAttribute(SECICI.altSekme('menu'), 'aria-expanded')) === 'true', '"Tümü" düğmesi aria-expanded=true olmalı');
     dogrula(await acikMi(A, '#cekPerde.acik'), 'perde açılmadı');
-    // v242: dört ana düğme sekme değil; çekmece açıkken hiçbiri işaretli değildir
-    dogrula((await etkinSekme(A)) === '', 'çekmece açıkken ana düğme işaretlenmemeli: ' + (await etkinSekme(A)));
-    // v246: menü tek ekrana sığan kutulardır; satırlar kutuların sayfalarındadır (ayrıntı: kapilar.mjs)
-    const kutular = await p.evaluate(() =>
-      [...document.querySelectorAll('#menuKutu .menu-kutu')].filter(b => b.getClientRects().length).map(b => b.querySelector('.satir-ad').textContent)
-    );
-    dogrula(
-      kutular.join() === 'Yeni intikal,Konvoy,Harita,Konumum,Yolda bildir,Sesli asistan,Kişiler,Formlar,Raporlar,Ayarlar',
-      'menü kutuları: ' + kutular.join()
-    );
+    dogrula((await etkinSekme(A)) === 'menu', 'yaprak açıkken "Tümü" işaretli olmalı: ' + (await etkinSekme(A)));
     dogrula(!(await p.evaluate(() => document.getElementById('menuGelismis').open)), 'Gelişmiş kapalı başlamalı');
     const ad = await p.textContent('#ckHesAd');
     dogrula(/Kemal/.test(ad) && /AYDIN/.test(ad), 'hesap satırında ad yok: ' + ad);
     dogrula((await p.textContent('#ckHesRol')).trim() === 'Kurucu', 'hesap satırında rol yanlış');
+    dogrula(await p.locator('#bYon').isVisible(), "kurucu Yönetim'i görmeli");
     await resim(A, 'menu', 'acik');
-    // kutular ve her sayfadaki satırlar: adı var, en az 44 px, gerçek düğme
-    const kusurlu = secici =>
-      p.evaluate(
-        s =>
-          [...document.querySelectorAll(s)]
-            .filter(b => b.getClientRects().length && !b.closest('details:not([open])'))
-            .filter(b => !b.querySelector('.satir-ad').textContent.trim() || b.getBoundingClientRect().height < 44 || b.type !== 'button')
-            .map(b => b.id || b.dataset.sayfa),
-        secici
-      );
-    const kusur = await kusurlu('#menuKutu .menu-kutu');
-    for (const sayfa of ['yol', 'konvoy', 'harita', 'konum', 'kisi', 'form', 'rapor', 'ayar']) {
-      await menuSayfaAc(A, sayfa);
-      kusur.push(...(await kusurlu('.menu-grup.acik .satir')));
-      if (sayfa === 'kisi') dogrula(await p.locator('#bYon').isVisible(), "kurucu Yönetim'i görmeli");
-    }
-    dogrula(!kusur.length, 'adı boş, 44 px\'ten alçak ya da type="button" olmayan öğe: ' + kusur.join(','));
-    await p.click('#mGeri');
-    await p.click('#mAraB');
     // arama: büyük/küçük harf ve Türkçe harf katlanır
     await p.fill('#ckAra', 'gece gorusu');
     await p.waitForFunction(
@@ -324,14 +300,13 @@ try {
       (await p.inputValue('#ckAra')) === '' && (await p.locator('#ovMenu .menu-elendi').count()) === 0,
       'çekmece yeniden açılınca arama sıfırlanmalı'
     );
-    // kapatma yolları: ✕ (odak menü sekmesine döner), perde, Esc, sola kaydırma
+    // kapatma yolları: ✕ (odak "Tümü" düğmesine döner), yatay ekranda perde, Esc
     await p.locator('#mKapat').focus();
     await cekmeceKapat(A);
     dogrula(
       (await p.evaluate(() => document.activeElement && document.activeElement.dataset.k)) === 'menu',
-      'kapatınca odak menü sekmesine dönmeli'
+      'kapatınca odak "Tümü" düğmesine dönmeli'
     );
-    // telefonda menü tam ekrandır; perde yatay ekranda görünür
     const g = p.viewportSize();
     await p.setViewportSize({ width: 844, height: 390 });
     await cekmeceAc(A);
@@ -342,32 +317,15 @@ try {
     await p.keyboard.press('Escape');
     await p.waitForFunction(() => !document.querySelector('#cekmece.acik'));
     await cekmeceAc(A);
-    // uzun sayfada (alçak ekranda Harita) dikey çekiş listeyi kaydırır, menü açık kalır, satır açılmaz
-    await p.setViewportSize({ width: 390, height: 520 });
-    await menuSayfaAc(A, 'harita');
+    // dikey çekiş listeyi kaydırır, yaprak açık kalır, özellik açılmaz
     const liste = await p.locator('#ovMenu').boundingBox();
     const lx = Math.round(liste.x + liste.width / 2);
     await dokunSurukle(A, [lx, Math.round(liste.y + liste.height - 60)], [lx + 6, Math.round(liste.y + 80)], { sure: 300 });
     await p.waitForFunction(() => document.getElementById('ovMenu').scrollTop > 0);
-    dogrula(await acikMi(A, SECICI.cekmece), 'dikey çekiş çekmeceyi kapatmamalı');
-    dogrula(!(await A.acikPencereler()).length, 'dikey çekiş bir satırı açmamalı');
-    // sola çekiş listedeki bir satırın üstünde başlar: önceden tarayıcı bu çekişi alıyordu, çekmece kapanmıyordu
-    const x = Math.round(g.width * 0.6);
-    const y = await p.evaluate(() => {
-      const L = document.getElementById('ovMenu').getBoundingClientRect();
-      // kapalı bölümdeki satırın da kutusu ölçülebilir (Chromium): yalnız açık bölümlerdeki satırlar
-      const s = [...document.querySelectorAll('#ovMenu .satir')]
-        .filter(e => e.getClientRects().length && !e.closest('details:not([open])'))
-        .map(e => e.getBoundingClientRect())
-        .find(r => r.height && r.top >= L.top && r.bottom <= L.bottom);
-      return s ? Math.round(s.top + s.height / 2) : -1;
-    });
-    const bas = y > 0 && (await p.evaluate(([x, y]) => !!document.elementFromPoint(x, y).closest('#ovMenu .satir'), [x, y]));
-    dogrula(bas, 'sola çekiş bir menü satırının üstünde başlamalı');
-    await dokunSurukle(A, [x, y], [20, y], { sure: 160 });
-    await p.waitForFunction(() => !document.querySelector('#cekmece.acik'));
-    await p.setViewportSize(g);
-    dogrula((await etkinSekme(A)) === '', 'çekmece kapanınca ana düğme işaretlenmemeli: ' + (await etkinSekme(A)));
+    dogrula(await acikMi(A, SECICI.cekmece), 'dikey çekiş yaprağı kapatmamalı');
+    dogrula(!(await A.acikPencereler()).length, 'dikey çekiş bir özelliği açmamalı');
+    await cekmeceKapat(A);
+    dogrula((await etkinSekme(A)) === '', 'yaprak kapanınca düğme işaretlenmemeli: ' + (await etkinSekme(A)));
     // menüden seçilen öğe çekmeceyi kapatıp kendi işini açar
     await menuSec(A, 'bKural', { yol: 'cekmece' });
     await p.waitForSelector('#ovKural.open');
@@ -384,15 +342,15 @@ try {
     hataYok(A);
   });
 
-  // ───────────── ana ekranın dört büyük düğmesi (v242) ─────────────
+  // ───────────── alttaki panelin düğmeleri (v248) ─────────────
   await bolum('sekmeler', async () => {
     const p = A.page;
     await anaEkran(A);
     const adlar = await p.evaluate(() => [...document.querySelectorAll('#altNav .anB')].map(b => [b.dataset.k, b.querySelector('span').textContent.trim()]));
     dogrula(
-      JSON.stringify(adlar.map(x => x[0])) === '["yol","izle","not","msj"]' &&
+      JSON.stringify(adlar.map(x => x[0])) === '["yol","izle","not","msj","menu"]' &&
         ['Yola çık', 'İzlemeyi bırak', 'Durdur'].includes(adlar[0][1]) &&
-        adlar.slice(1).map(x => x[1]).join(',') === 'Konvoyu izle,Bilgi notu,Mesajlar',
+        adlar.slice(1).map(x => x[1]).join(',') === 'Konvoy,Bilgi notu,Mesajlar,Tümü',
       'ana düğmeler: ' + JSON.stringify(adlar)
     );
     dogrula((await etkinSekme(A)) === '', 'başta hiçbir ana düğme işaretli olmamalı');
@@ -414,10 +372,21 @@ try {
     await p.click(SECICI.altSekme('izle'));
     await p.waitForSelector('#ovKd.open');
     await anaEkran(A);
-    // başlıktaki Menü düğmesi çekmeceyi açar
+    // "Tümü" yaprağı açar
     await p.click(SECICI.altSekme('menu'));
     await p.waitForSelector(SECICI.cekmece);
     await cekmeceKapat(A);
+    await anaEkran(A);
+    // üstteki arama çubuğu (v248): yazı aramayı, mikrofon sesli komutu, harf hesabı açar; çip yakındaki yerleri
+    await p.click('#araAc');
+    await p.waitForSelector('#ovAra.open');
+    await anaEkran(A);
+    dogrula((await p.textContent('#araHarf')).trim() === 'K', 'hesap düğmesinde adın harfi olmalı');
+    await p.click('#araHesap');
+    await p.waitForSelector('#ovProfil.open');
+    await anaEkran(A);
+    await p.click('#anaCip .cip >> nth=0');
+    await p.waitForSelector('#ovKat.open');
     await anaEkran(A);
     hataYok(A);
   });
@@ -530,8 +499,13 @@ try {
     await anaEkran(A);
     const govde = s => p.waitForFunction(s => document.body.classList.contains(s), s);
     const govdeDegil = s => p.waitForFunction(s => !document.body.classList.contains(s), s);
+    await govde('panel-kucuk'); // v248: harita görünsün diye panel küçük başlar
+    await p.locator('#tutamak').tap();
+    await govdeDegil('panel-kucuk');
+    await p.waitForFunction(() => !document.getElementById('panel').classList.contains('panel-gec'));
     await p.locator('#tutamak').tap();
     await govde('panel-kucuk');
+    await p.waitForFunction(() => !document.getElementById('panel').classList.contains('panel-gec'));
     dogrula((await A.depoOku('it_kucuk')) === 1, 'küçük boy kaydedilmedi');
     dogrula((await p.getAttribute('#tutamak', 'aria-expanded')) === 'false', 'tutamak aria-expanded=false olmalı');
     await resim(A, 'ana', 'panel-kucuk');
@@ -564,8 +538,10 @@ try {
   await bolum('gostergeler', async () => {
     const p = A.page;
     await anaEkran(A);
+    await intikalBaslat(A, { panelKucuk: true }); // hız göstergesi yalnız yolda görünür (v248)
+    await p.waitForFunction(() => document.body.classList.contains('hareket'));
     const id = await p.evaluate(() =>
-      ['navHiz', 'navEta', 'gpsSerit', 'navFab'].find(i => {
+      ['navHiz', 'gpsSerit'].find(i => {
         const e = document.getElementById(i);
         return e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
       })
@@ -576,17 +552,19 @@ try {
     await dokunSurukle(A, [x, y], [m.x + m.width / 2, m.y + m.height / 2], { basili: 520, sure: 300 });
     await p.waitForFunction(i => document.getElementById(i).classList.contains('ana-tasindi'), id);
     const w = await A.depoOku('it_wPos');
-    dogrula(w && w.v === 2 && Array.isArray(w[id]), 'gösterge yeri kaydedilmedi: ' + JSON.stringify(w));
+    dogrula(w && w.v === 3 && Array.isArray(w[id]), 'gösterge yeri kaydedilmedi: ' + JSON.stringify(w));
     await resim(A, 'ana', 'gosterge-tasindi');
     await A.yenile();
     await p.waitForFunction(i => document.getElementById(i).classList.contains('ana-tasindi'), id);
     await menuSec(A, 'bWSifirla', { yol: 'cekmece' });
     await p.waitForFunction(i => !document.getElementById(i).classList.contains('ana-tasindi'), id);
     await toastBekle(A, /varsayılan/);
+    await anaEkran(A);
+    await intikalDurdur(A);
     hataYok(A);
   });
 
-  // v242: Gidiş / Dönüş başlıktan menüye taşındı (Menü → İntikal → Gidiş / Dönüş); satır yönü değiştirir, etiketi yönü gösterir
+  // v242: Gidiş / Dönüş başlıktan menüye taşındı ("Tümü" → Gidiş / Dönüş); özellik yönü değiştirir, etiketi yönü gösterir
   await bolum('gidis-donus', async () => {
     const p = A.page;
     await anaEkran(A);
@@ -685,7 +663,8 @@ try {
       await T.git('');
       await T.yenilenmeBekle(async () => {}, { zamanAsimi: 25000 });
       await surumYazi(surum + 1);
-      dogrula(/[?&]v=/.test(T.page.url()), 'yenileme ?v= ile olmalı');
+      dogrula(/[?&]v=/.test(await acilisAdresi(T)), 'yenileme ?v= ile olmalı');
+      dogrula(!/[?&]v=/.test(T.page.url()), 'damga adreste kalmamalı (v248)');
       const onb = await T.page.evaluate(async () => {
         const c = await caches.open('hisar-app-v1');
         const r = await c.match(new URL('index.html', location.href).href);
@@ -698,7 +677,7 @@ try {
       R.sunucu = surum + 2;
       R.eski = surum + 1;
       await T.yenile();
-      await T.page.locator('#hBirlik').tap();
+      await T.page.locator('#durum').tap();
       birak();
       await T.page.waitForSelector('#ysHazir.acik', { timeout: 20000 });
       R.tut = null;
@@ -713,7 +692,7 @@ try {
       R.sunucu = surum + 3;
       R.eski = surum + 2;
       await T.yenile();
-      await T.page.locator('#hBirlik').tap();
+      await T.page.locator('#durum').tap();
       birak();
       await T.page.waitForSelector('#ysHazir.acik', { timeout: 20000 });
       R.tut = null;
@@ -760,7 +739,7 @@ try {
       await T.page.waitForFunction(o => performance.timeOrigin !== o && window.__hazir === 1 && !document.getElementById('bekci'), t0, {
         timeout: 25000
       });
-      dogrula(/[?&]v=/.test(T.page.url()), 'onarım ?v= ile yeniden açmalı');
+      dogrula(/[?&]v=/.test(await acilisAdresi(T)), 'onarım ?v= ile yeniden açmalı');
       dogrula((await T.page.evaluate(() => sessionStorage.getItem('it_onarSay'))) === '1', 'onarım sayacı yazılmadı');
       const onb = await T.page.evaluate(async () => {
         const r = await (await caches.open('hisar-app-v1')).match(new URL('index.html', location.href).href);
@@ -828,15 +807,22 @@ try {
           if (k.height < 44 || k.width < 44)
             sorun.push('küçük dokunma hedefi: sekme ' + b.dataset.k + ' ' + Math.round(k.width) + '×' + Math.round(k.height));
         });
-        // panel açıkken harita ile panelin arasında boşluk ya da üst üste binme olmamalı (yatay düzende panel yanda)
+        // harita bütün ekranı kaplar (yatayda panelin soluna dek); panel alt düğmelerin üstüne bitişiktir
         const pan = r('#panel'),
-          hr = r('#mapw');
-        // panel haritanın altına köşe yarıçapı kadar (--kose-3) biner; arada boşluk kalmamalı
-        const bin = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kose-3')) || 0;
-        if (pan && hr && !matchMedia('(orientation:landscape) and (max-height:540px)').matches && Math.abs(pan.top - (hr.bottom - bin)) > 1)
-          sorun.push('harita ile panel arası: ' + Math.round(pan.top - hr.bottom) + ' px (beklenen -' + bin + ')');
+          hr = r('#mapw'),
+          yatay = matchMedia('(orientation:landscape) and (max-height:540px)').matches;
+        if (hr.top > 0 || hr.bottom < H || hr.left > 0 || (yatay ? Math.abs(hr.right - pan.left) > 1 : hr.right < W))
+          sorun.push('harita ekranı kaplamıyor: ' + [hr.left, hr.top, hr.right, hr.bottom].map(Math.round).join(','));
+        if (!yatay && Math.abs(pan.bottom - nav.top) > 1) sorun.push('panel ile alt düğmeler arası: ' + Math.round(nav.top - pan.bottom) + ' px');
+        // yüzen öğeler arama çubuğuna ve panele binmez
+        const ust_ = r('#ustKap'),
+          alt_ = yatay ? H : pan.top;
+        for (const s of ['#fKatman', '#fOrtala', '#fAsist', '#navHiz']) {
+          const k = r(s);
+          if (k && (k.top < ust_.bottom - 1 || k.bottom > alt_ + 1)) sorun.push('üst üste biniyor: ' + s + ' ' + Math.round(k.top) + '–' + Math.round(k.bottom));
+        }
         const harita = r('#mapw');
-        if (!harita || harita.height < 120 || harita.width < 120)
+        if (!harita || alt_ - ust_.bottom < 160 || harita.width < 240)
           sorun.push('harita alanı çok küçük: ' + (harita ? Math.round(harita.width) + '×' + Math.round(harita.height) : 'yok'));
         const ust = r('.ust');
         if (!ust || ust.top < -1) sorun.push('üst başlık ekranda değil');
@@ -866,28 +852,16 @@ try {
                 ')'
             );
         };
-        for (const s of ['#bStart', '#bIzle', '#yG', '#yD', '#tutamak', '#fKatman', '#fOrtala', '#fBildir']) {
+        for (const s of ['#araAc', '#araMik', '#araHesap', '#anaYol', '#anaMenu', '#fKatman', '#fOrtala', '#fAsist']) {
           const e = document.querySelector(s);
           if (!e || !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
           const k = e.getBoundingClientRect();
           if (k.right > W + 1 || k.bottom > H + 1 || k.left < -1) sorun.push('ekrandan taşan: ' + s);
           else hedef(s, e);
         }
-        // eylem düğmelerinin yazısı hiçbir genişlikte kesilmez; sığmazsa sözcük sınırında iki satıra iner
-        document.querySelectorAll('.panel-eylem>.dugme>span').forEach(sp => {
-          if (!sp.getClientRects().length) return;
-          if (sp.scrollWidth > sp.clientWidth + 1) sorun.push('düğme yazısı kesiliyor: ' + sp.parentNode.id);
-          const t = sp.firstChild;
-          if (!t || t.nodeType !== 3) return;
-          let i = 0;
-          for (const s of t.data.split(' ')) {
-            const r = document.createRange();
-            r.setStart(t, i);
-            r.setEnd(t, i + s.length);
-            i += s.length + 1;
-            if (new Set([...r.getClientRects()].map(q => Math.round(q.top))).size > 1)
-              sorun.push('düğme yazısı sözcük ortasından bölünüyor: ' + sp.parentNode.id + ' “' + s + '”');
-          }
+        // alttaki düğmelerin yazısı hiçbir genişlikte kesilmez
+        document.querySelectorAll('#altNav .anB>span').forEach(sp => {
+          if (sp.getClientRects().length && sp.scrollWidth > sp.clientWidth + 1) sorun.push('düğme yazısı kesiliyor: ' + sp.textContent);
         });
         document
           .querySelectorAll('.ana-ust .gosterge-sayi, .panel-gost .gosterge-sayi, .panel-gost .gosterge-ad, .ust-hat .ust-hat-ad, #ckHesAd')
@@ -918,6 +892,12 @@ try {
         }
         return ad.size;
       }, kat);
+    // yüzen öğeler panelin yeni yerine göre kayarak oturur (ölçüm bir sonraki karede yapılır)
+    const oturdu = async () => {
+      await p.waitForFunction(() => !document.getElementById('panel').classList.contains('panel-gec'));
+      await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+      await p.waitForFunction(() => !document.getElementById('fAsist').getAnimations().length);
+    };
     const denetle = async ad => {
       const d = await duzen();
       for (const u of d.uyari) uyarilar.push(ad + ': ' + u);
@@ -935,25 +915,29 @@ try {
           !document.getElementById('panel').classList.contains('panel-gec') &&
           getComputedStyle(document.getElementById('cekmece')).visibility === 'hidden'
       );
+      await oturdu();
       await denetle(w + '×' + h);
       await resim(A, 'ana', ad);
       await cekmeceAc(A);
       const kusur = await p.evaluate(() => {
         const c = document.getElementById('cekmece').getBoundingClientRect();
-        const k = [...document.querySelectorAll('#ovMenu .satir, #ovMenu .menu-kutu')]
-          .filter(b => b.getClientRects().length && b.getBoundingClientRect().height < 44)
-          .map(b => b.id || b.dataset.sayfa);
-        const m = document.getElementById('ovMenu');
-        if (m.scrollHeight > m.clientHeight + 1) k.push('kutular sığmıyor ' + m.scrollHeight + ' > ' + m.clientHeight);
-        if (c.right > innerWidth + 1 || c.width < 240) k.push('çekmece genişliği ' + Math.round(c.width));
+        const k = [...document.querySelectorAll('#ovMenu .satir')]
+          .filter(b => b.getClientRects().length && !b.closest('details:not([open])'))
+          .filter(b => {
+            const r = b.getBoundingClientRect(),
+              a = b.querySelector('.satir-ad');
+            return r.height < 44 || r.width < 44 || a.scrollWidth > a.clientWidth + 1 || r.right > innerWidth + 1;
+          })
+          .map(b => b.id);
+        if (c.right > innerWidth + 1 || c.width < 320 || c.bottom < innerHeight - 1) k.push('yaprağın yeri ' + Math.round(c.width) + ' ' + Math.round(c.bottom));
         return k;
       });
-      dogrula(!kusur.length, w + '×' + h + ' çekmece: ' + kusur.join(','));
+      dogrula(!kusur.length, w + '×' + h + ' "Tümü": ' + kusur.join(','));
       await resim(A, 'menu', ad);
       await cekmeceKapat(A);
       if (w !== 844) {
         dogrula((await buyukYazi(1.3)) >= 5, 'yazı boyu değişkenleri bulunamadı');
-        await p.waitForFunction(() => !document.getElementById('panel').classList.contains('panel-gec'));
+        await oturdu();
         await denetle(w + '×' + h + ' büyük yazı');
         await resim(A, 'ana', 'buyukyazi');
         await cekmeceAc(A);

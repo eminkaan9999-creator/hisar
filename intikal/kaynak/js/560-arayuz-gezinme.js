@@ -1,51 +1,52 @@
-// ===== Gezinme: menü (kutular ve sayfalar) + ana ekranın dört iş düğmesi =====
-// Menü (100-menu.html) sabit işaretlemedir: her satır gerçek düğmedir (#bX) ve işini sahibi alan bağlar.
-// Bu dosyada: satır adları (MENU_AD), kutular ve sayfaları, menüde arama, satır görünürlüğü, menünün açılıp kapanması, hesap
-// satırı, "Yola çık" ve "Konvoyu izle" işleri, ana ekranın dört iş düğmesi (#altNav) ve başlıktaki Menü düğmesi. Satırın durum
-// etiketi menuDurum('bX', …), sayı rozeti rozetYaz('bX', n) ile yazılır (005). Satırı gizlemek için sahibi hidden kullanır.
-/* Sade ana ekran (v242): ana ekranda yalnız dört büyük iş düğmesi (Yola çık/Durdur, Konvoyu izle, Bilgi notu, Mesajlar) ve
-   başlıkta Menü vardır. Menü (v246) tek ekrana sığan büyük kutulardır (#menuKutu). Kutu ya bir işi doğrudan açar (Yolda bildir,
-   Sesli asistan) ya da kısa bir sayfa açar (.menu-grup, data-sayfa = data-grup); sayfada tek satır varsa kutu o satırın işini
-   yapar, satırı kalmayan sayfanın kutusu görünmez. Sayfadan "‹ Menü", telefonun geri tuşu ya da Esc kutulara döndürür. Arama
-   başlıktaki büyüteçtedir: yazınca bütün sayfaların uyan satırları listelenir. */
+// ===== Gezinme: ana işler, arama çubuğu ve "Tümü" yaprağı =====
+/* Google Maps / Yandex düzeni (v248): harita bütün ekranı kaplar. Üstte her zaman arama çubuğu ve yakındaki yer çipleri, altta tek
+   panel: ana düğme (Yola çık / Durdur) ve dört iş (Konvoy, Bilgi notu, Mesajlar, Tümü). "Tümü" bütün özellikleri alttan açılan
+   tek yaprakta, gruplu simge ızgarasıyla gösterir: iç içe sayfa ve geri düğmesi yoktur; aşağı çekince kapanır. Yandan açılan menü
+   kaldırıldı, geri getirilmez. Yolda arama çubuğunun yerini sürüş bandı alır (100 bantYaz).
+   Yapraktaki her satır (100-menu.html) gerçek düğmedir (#bX) ve işini sahibi alan bağlar. Bu dosyada: satır adları (MENU_AD), özellik
+   araması, satır görünürlüğü, yaprağın açılıp kapanması, hesap satırı, "Yola çık" ve "Konvoyu izle" işleri, alt düğmeler (#altNav),
+   arama çubuğu. Satırın durum etiketi menuDurum('bX', …), sayı rozeti rozetYaz('bX', n) ile yazılır (005). Satırı gizlemek için
+   sahibi hidden kullanır. */
 
 // Menü satırlarının adları (tek kaynak: başka ekranlar satır adını buradan okur)
 const MENU_AD = {
   bKonvoyIzle: 'Konvoyu izle',
-  bGorev: 'İzinli intikal oluştur',
+  bGorev: 'İzinli intikal',
   bHizli: 'Hızlı konvoy',
   bDuzenle: 'Güzergahı düzenle',
   bPlan: 'Planlar ve araçlar',
   bRapor: 'İntikal raporu',
   bKart: 'İntikal kartı',
-  bTk: 'İntikali tekrar oynat',
-  bSonInt: 'Son intikal özeti',
+  bTk: 'Tekrar oynat',
+  bSonInt: 'Son intikal',
   bKural: 'Emniyet kuralları',
   bKd: 'Konvoy durumu',
   bHm: 'Harekât Merkezi',
   bHz: 'Hız ihlalleri',
   bForm: 'Kontrol formları',
   bAracDavet: 'Araç ekle',
-  bAracKatil: 'Bu telefon bir araçta',
+  bAracKatil: 'Araca katıl',
   bYt: 'Yol tarifi',
-  bFit: 'Tüm güzergahı göster',
+  bFit: 'Bütün güzergah',
   bFollow: 'Aracı takip et',
-  bPoi: 'Güzergah üstü yerler',
+  bPoi: 'Yoldaki yerler',
   bOlc: 'Mesafe ölç',
   bIndir: 'Çevrimdışı harita',
   bGG: 'Gece görüşü',
   bRadarYenile: 'Radar ve ışıkları yenile',
   bSurukle: 'Durak sürükle',
   bSes: 'Sesli uyarılar',
-  bYonT: 'Güzergahta sesli yön tarifi',
+  bYonT: 'Sesli yön tarifi',
   bSesSec: 'Ses seçimi',
   bProfil: 'Profilim',
-  bIzl: 'Hesaplar ve izleyenler',
-  bCanli: 'Canlı konumumu paylaş',
+  bIzl: 'Hesaplar',
+  bCanli: 'Canlı konum',
   bKonumBildir: 'Konum bildirimi',
-  bIzci: 'Arka plan takibi',
+  bIzci: 'Kilitliyken konum',
   bBildM: 'Bildirimler',
   bYon: 'Yönetim',
+  bSarj: 'Şarj tasarrufu',
+  bGorunum: 'Görünüm',
   bGuvMod: 'Güvenli mod',
   bAyar: 'Bilgi notu biçimi',
   bWSifirla: 'Gösterge yerlerini sıfırla',
@@ -59,25 +60,25 @@ const MENU_AD = {
 // Aramada adla birlikte bakılan eski adlar ve eş anlamlılar (eski sürümü bilen kullanıcı da bulsun)
 const MENU_ARA = {
   bKonvoyIzle: 'uzaktan izle konvoy durumu araçlar liste nerede takip',
-  bGorev: 'görev izin başvuru intikal oluştur hareket izni yeni intikal',
+  bGorev: 'görev izin başvuru izinli intikal oluştur hareket izni yeni intikal',
   bHizli: 'izinsiz konvoy hızlı başlat yeni konvoy yeni intikal yola çık',
   bDuzenle: 'güzergah ve planlar rota durak nokta değiştir yeni intikal',
   bPlan: 'plan dönüş sonraki araçlar',
   bRapor: 'pdf rapor çıktı',
   bKart: 'paylaşım görseli kart fotoğraf',
-  bTk: 'tekrar oynat izle geçmiş',
-  bSonInt: 'arşiv özet bitti son intikal',
+  bTk: 'intikali tekrar oynat izle geçmiş',
+  bSonInt: 'arşiv özet bitti son intikal özeti',
   bKural: 'emniyet ve hız kuralları sınır yönerge',
   bKd: 'araçlar konvoy durumu liste',
   bHm: 'harekat merkezi komuta ekran',
   bHz: 'hız aşımı ihlal',
   bForm: 'emniyet formları form 110 ek-4 kontrol formu',
   bAracDavet: 'araç davet et davet linki bağlantı',
-  bAracKatil: 'araca katıl araç rolü sürücü',
+  bAracKatil: 'bu telefon bir araçta araç rolü sürücü konvoya katıl',
   bYt: 'navigasyon rota yol tarifi',
-  bFit: 'sığdır bütün güzergah',
+  bFit: 'sığdır tüm güzergahı göster',
   bFollow: 'aracı takip et otobüsü izle ortala',
-  bPoi: 'haritadaki yerler benzinlik mola tesis yer',
+  bPoi: 'güzergah üstü haritadaki yerler benzinlik mola tesis yer',
   bOlc: 'cetvel uzaklık mesafe',
   bIndir: 'indir çevrimdışı internetsiz harita',
   bGG: 'karanlık gece kipi',
@@ -87,12 +88,14 @@ const MENU_ARA = {
   bYonT: 'sesli yön tarifi yönlendirme',
   bSesSec: 'ses seçimi seslendirme yol tarifi sesi sesli okuma erkek kadın',
   bProfil: 'profil rütbe birlik görev',
-  bIzl: 'hesap hesaplar izleyenler oturum çıkış',
+  bIzl: 'hesap hesaplar ve izleyenler oturum çıkış kişiler',
   bCanli: 'canlı konum paylaş yaya araç',
   bKonumBildir: 'konum bildirimi kime bildirilsin komutan ilçe yer konumum nerede haber ver',
-  bIzci: 'arka plan konumu izci takip',
+  bIzci: 'arka plan takibi konumu izci takip traccar kilit ekran kapalı',
   bBildM: 'bildirim uyarı',
   bYon: 'yönetici yetki onay',
+  bSarj: 'şarj pil batarya tasarruf ekranı karartma siyah ekran',
+  bGorunum: 'görünüm tema açık koyu gündüz gece renk beyaz siyah',
   bGuvMod: 'güvenli mod normal mod gizlilik konum firma uydu hava adres arama yol tarifi harita kaynağı',
   bAyar: 'bilgi notu biçim şablon ayar ayarları kişiler kurulum',
   bWSifirla: 'gösterge yerleri sıfırla düzen',
@@ -140,8 +143,7 @@ const menuKatla = s =>
   String(s || '')
     .toLocaleLowerCase('tr')
     .replace(/[çğıöşüâîû]/g, c => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' })[c]);
-// sayfa: açık sayfa (data-grup; '' = kutular)
-const MENU = { odak: null, bekle: 0, sayfa: '' };
+const MENU = { odak: null, bekle: 0 };
 const menuSekme = () => $('anaMenu');
 
 // adlar bir kez yazılır (satırın son çocuğu her zaman bir öğedir, metin düğümü değil)
@@ -191,34 +193,23 @@ const menuKurallar = () => {
   } catch (_) {}
   sinifYaz($('bYonDegis'), 'menu-gizli', !rota);
   menuDurum('bYonDegis', yon === 'D' ? 'Dönüş' : 'Gidiş');
-  // konum paylaşılırken Konumum kutusu da söyler
-  let canli = false;
-  try {
-    canli = CK.w != null;
-  } catch (_) {}
-  menuDurum($('menuKutu').querySelector('[data-sayfa="konum"]'), canli ? 'Paylaşılıyor' : null, 'olumlu');
 };
 // Satır bu telefonda var mı (yetki ve durum; aramadan bağımsız)
 const menuSatirVar = s => !s.hidden && !s.classList.contains('menu-gizli');
-const menuGrup = ad => [...$('ovMenu').querySelectorAll('.menu-grup')].find(g => g.dataset.grup === ad);
 const menuDuzen = () => {
   const C = $('cekmece'),
-    K = $('menuKutu'),
     ham = $('ckAra').value.trim(),
     kelime = ham ? menuKatla(ham).split(/\s+/) : [];
   menuKurallar();
   sinifYaz(C, 'ariyor', kelime.length > 0);
-  // satır (ya da doğrudan iş kutusu) aranana uyuyor mu; uymayan elenir
-  const uyar = s => {
-    menuEskiDurum(s);
-    if (s._ara == null) s._ara = menuKatla((MENU_AD[s.id] || s.textContent) + ' ' + (MENU_ARA[s.id] || ''));
-    const u = kelime.every(k => s._ara.includes(k));
-    sinifYaz(s, 'menu-elendi', !u);
-    return u && menuSatirVar(s);
-  };
   let bulunan = 0;
   C.querySelectorAll('.menu-grup').forEach(g => {
-    const n = [...g.querySelectorAll('.satir')].filter(uyar).length;
+    const n = [...g.querySelectorAll('.satir')].filter(s => {
+      menuEskiDurum(s);
+      const u = menuUyar(s, kelime);
+      sinifYaz(s, 'menu-elendi', !u);
+      return u && menuSatirVar(s);
+    }).length;
     sinifYaz(g, 'menu-gizli', !n);
     bulunan += n;
   });
@@ -229,43 +220,55 @@ const menuDuzen = () => {
   sinifYaz(gel, 'menu-elendi', !(gelUyar || gelSatir));
   if (gelUyar) sinifYaz(gel.closest('.menu-grup'), 'menu-gizli', false);
   if (kelime.length && (gelUyar || gelSatir) && !gel.open) gel.open = true;
-  // kutular
-  let kutu = 0,
-    is = 0;
-  K.querySelectorAll('.menu-kutu').forEach(k => {
-    if (!k.dataset.sayfa) {
-      const u = uyar(k);
-      if (u) is++;
-      if (menuSatirVar(k)) kutu++;
-      return;
-    }
-    const S = [...menuGrup(k.dataset.sayfa).querySelectorAll('.satir')].filter(menuSatirVar);
-    // sayfada tek iş varsa kutu onu doğrudan açar
-    k._tek = S.length === 1 ? S[0] : null;
-    sinifYaz(k, 'menu-gizli', !S.length);
-    if (S.length) kutu++;
-    // sayfadaki sayı rozetleri (onay bekleyen hesap, görülmemiş hız ihlali) kutuda da görünür
-    rozetYaz(
-      k,
-      S.reduce((t, s) => t + (parseInt((s.querySelector('.rozet') || {}).textContent, 10) || 0), 0)
-    );
-  });
-  bulunan += is;
-  // arama sürerken yalnız uyan iş kutuları (Yolda bildir, Sesli asistan) kalır; kutu sayısı tekse sonuncu (Ayarlar) satırı doldurur
-  sinifYaz(K, 'bos', kelime.length > 0 && !is);
-  sinifYaz(K, 'tek', kutu % 2 === 1);
   const bos = C.querySelector('.menu-bos'),
     sonucYok = kelime.length > 0 && !bulunan && !gelUyar;
-  if (sonucYok) yaz(bos.querySelector('.menu-bos-yazi'), '“' + ham + '” menüde yok. Bir yer arıyorsanız haritada arayın.');
+  if (sonucYok) yaz(bos.querySelector('.menu-bos-yazi'), '“' + ham + '” diye bir özellik yok. Bir yer arıyorsanız haritada arayın.');
   gizle(bos, !sonucYok);
 };
+// Satır aranan kelimelerin hepsine uyuyor mu (adı ve eş anlamlıları)
+function menuUyar(s, kelime) {
+  if (s._ara == null) s._ara = menuKatla((MENU_AD[s.id] || s.textContent) + ' ' + (MENU_ARA[s.id] || ''));
+  return kelime.every(k => s._ara.includes(k));
+}
+// Üstteki yer aramasında yazılana uyan özellikler (520 araCiz): [{id, ad, alt, simge}], en çok dört. Yazılan her söz, özelliğin adında ya
+// da eş anlamlılarında bir kelimenin başı olmalı; en az üç harf
+const OZELLIK_EK = [
+  {
+    id: 'bNot',
+    ad: 'Bilgi notu',
+    alt: 'Notu ve görseli hazırla, gönder',
+    simge: 'belge',
+    ara: 'bilgi notu rapor durum görsel whatsapp gönder'
+  },
+  { id: 'anMesaj', ad: 'Mesajlar', alt: 'Konvoya ya da bir kişiye yaz', simge: 'mesaj', ara: 'mesajlar mesaj yaz sohbet konuş gönder' }
+];
+function ozellikAra(q) {
+  const kelime = menuKatla(String(q || '').trim())
+    .split(/\s+/)
+    .filter(Boolean);
+  if (kelime.join('').length < 3) return [];
+  try {
+    menuKurallar();
+  } catch (_) {}
+  const uyar = t => kelime.every(k => (' ' + t).includes(' ' + k)),
+    ad = o => menuKatla(o.ad).startsWith(kelime.join(' '));
+  return OZELLIK_EK.filter(o => uyar(menuKatla(o.ara)))
+    .concat(
+      [...$('ovMenu').querySelectorAll('.menu-grup .satir')]
+        .filter(s => s.id && menuSatirVar(s) && menuUyar(s, kelime) && uyar(s._ara))
+        .map(s => ({
+          id: s.id,
+          ad: MENU_AD[s.id] || '',
+          alt: (s.querySelector('.satir-alt') || {}).textContent || '',
+          simge: (s.querySelector('use').getAttribute('href') || '').slice(3)
+        }))
+    )
+    .sort((a, b) => ad(b) - ad(a))
+    .slice(0, 4);
+}
 // Çekmece açıkken bir satırın hidden'ı değişirse (yetki, durum) gruplar yeniden düzenlenir
 const menuGozcu = new MutationObserver(kayitlar => {
-  if (
-    MENU.bekle ||
-    !kayitlar.some(k => k.target.classList && (k.target.classList.contains('satir') || k.target.classList.contains('menu-kutu')))
-  )
-    return;
+  if (MENU.bekle || !kayitlar.some(k => k.target.classList && k.target.classList.contains('satir'))) return;
   MENU.bekle = requestAnimationFrame(() => {
     MENU.bekle = 0;
     menuDuzen();
@@ -295,15 +298,14 @@ const menuHesapYaz = () => {
   }
   yaz($('ckHesAd'), ad);
   yaz($('ckHesRol'), alt);
-  yaz(
-    $('ckHesHarf'),
-    giris
-      ? String(p.adi || h.ad || '')
-          .trim()
-          .charAt(0)
-          .toLocaleUpperCase('tr')
-      : ''
-  );
+  const harf = giris
+    ? String(p.adi || h.ad || '')
+        .trim()
+        .charAt(0)
+        .toLocaleUpperCase('tr')
+    : '';
+  yaz($('ckHesHarf'), harf);
+  yaz($('araHarf'), harf);
 };
 // Hesap satırına dokunma: onaylı hesapta profil, değilse hesap girişi/durumu
 const menuHesapAc = () => {
@@ -317,41 +319,6 @@ const simOran = () => {
   s.style.setProperty('--oran', String(ara > 0 ? (+s.value - +s.min) / ara : 0));
 };
 
-// Menünün bir sayfasını açar ('' = kutular): başlıkta sayfanın adı ve "‹ Menü"; geri tuşu da kutulara döndürür
-function menuSayfa(ad) {
-  const C = $('cekmece'),
-    g = ad ? menuGrup(ad) : null,
-    onceki = MENU.sayfa;
-  MENU.sayfa = g ? ad : '';
-  C.querySelectorAll('.menu-grup').forEach(x => sinifYaz(x, 'acik', x === g));
-  sinifYaz(C, 'sayfada', !!g);
-  yaz($('mBaslik'), g ? g.getAttribute('aria-label') : 'Menü');
-  gizle($('mGeri'), !g);
-  gizle($('mAraB'), !!g);
-  $('menuGelismis').open = false;
-  $('ovMenu').scrollTop = 0;
-  if (g) geriEkle('menuSayfa', () => menuSayfa(''));
-  else geriSil('menuSayfa');
-  // klavye ve ekran okuyucu: sayfada geri düğmesi, dönünce açan kutu odakta
-  if (!C.classList.contains('acik') || ad === onceki) return;
-  const o = g ? $('mGeri') : $('menuKutu').querySelector('[data-sayfa="' + onceki + '"]');
-  try {
-    if (o) o.focus({ preventScroll: true });
-  } catch (_) {}
-}
-// Menüde arama kutusunu açar ya da kapatır (kapanınca yazı silinir, kutular geri gelir)
-function menuAraAc(ac) {
-  const a = $('ckAra');
-  gizle(a.closest('.menu-ara'), !ac);
-  $('mAraB').setAttribute('aria-expanded', String(!!ac));
-  if (ac) {
-    a.focus();
-    return;
-  }
-  if (!a.value) return;
-  a.value = '';
-  menuDuzen();
-}
 function cekmeceAc() {
   const C = $('cekmece');
   if (!C || C.classList.contains('acik')) return;
@@ -359,14 +326,17 @@ function cekmeceAc() {
   document.querySelectorAll('.ov.open').forEach(ov => {
     if (!ov.hasAttribute('data-kalici')) pencereKapat(ov);
   });
-  // menü her açılışta kutularla ve aramasız başlar
+  // yaprak her açılışta baştan ve aramasız başlar
   $('ckAra').value = '';
-  menuAraAc(false);
-  menuSayfa('');
+  $('menuGelismis').open = false;
   menuHesapYaz();
   menuDuzen();
   simOran();
   MENU.odak = document.activeElement;
+  clearTimeout(MENU.uyku);
+  C.classList.remove('uyku');
+  $('ovMenu').scrollTop = 0; // okuma, kapalı hâlini de kurar: açılış kayarak gelir
+  void C.offsetHeight;
   C.classList.add('acik');
   $('cekPerde').classList.add('acik');
   geriEkle('cekmece', cekmeceKapat);
@@ -380,9 +350,10 @@ function cekmeceKapat() {
   const C = $('cekmece');
   if (!C || !C.classList.contains('acik')) return;
   C.classList.remove('acik', 'sur');
-  C.style.removeProperty('--menu-x');
+  C.style.removeProperty('--menu-y');
   $('cekPerde').classList.remove('acik');
-  geriSil('menuSayfa');
+  clearTimeout(MENU.uyku);
+  MENU.uyku = setTimeout(() => C.classList.add('uyku'), 600); // kayma bitince uyur
   geriSil('cekmece');
   menuGozcu.disconnect();
   konvoyOtoErtelenen(); // menü açıkken ertelenen kendiliğinden izleme (aşağıda)
@@ -401,32 +372,23 @@ function cekmeceKapat() {
 }
 (() => {
   const C = $('cekmece');
-  // kutu: sayfasını açar (tek işi varsa onu yapar). Satıra ya da iş kutusuna dokunulunca menü önce kapanır (yakalama evresi),
-  // sonra sahibi kendi işini yapar
+  // özelliğe dokunulunca yaprak önce kapanır (yakalama evresi), sonra sahibi kendi işini yapar
   C.addEventListener(
     'click',
     e => {
-      const s = e.target.closest && e.target.closest('.menu-kutu,.satir');
-      if (!s || !C.contains(s)) return;
-      const sayfa = s.dataset.sayfa;
-      if (sayfa && !s._tek) {
-        menuSayfa(sayfa);
-        return;
-      }
-      cekmeceKapat();
-      if (sayfa) s._tek.click();
+      const s = e.target.closest && e.target.closest('.satir');
+      if (s && C.contains(s)) cekmeceKapat();
     },
     true
   );
-  $('mGeri').addEventListener('click', () => menuSayfa(''));
-  $('mAraB').addEventListener('click', () => menuAraAc($('mAraB').getAttribute('aria-expanded') !== 'true'));
+  $('mKapat').addEventListener('click', () => cekmeceKapat());
   $('ckHes').addEventListener('click', menuHesapAc);
   $('cekPerde').addEventListener('click', () => cekmeceKapat());
   $('ckAra').addEventListener('input', menuDuzen);
   $('ckAra').addEventListener('keydown', e => {
     if (e.key === 'Enter') e.target.blur();
   });
-  // aranan menüde yoksa: Ara penceresinde yer olarak aranır
+  // aranan özellik yoksa: Ara penceresinde yer olarak aranır
   C.querySelector('.menu-yer-ara-dugme').addEventListener('click', () => {
     const q = $('ckAra').value.trim();
     cekmeceKapat();
@@ -437,14 +399,15 @@ function cekmeceKapat() {
       m.dispatchEvent(new Event('input', { bubbles: true }));
     }
   });
-  // Esc: üstte pencere yoksa (onu 005 kapatır) aramayı, sayfayı, sonra menüyü kapatır
+  // Esc: üstte pencere yoksa (onu 005 kapatır) önce aramayı temizler, sonra yaprağı kapatır
   document.addEventListener(
     'keydown',
     e => {
       if (e.key !== 'Escape' || !C.classList.contains('acik') || pencereUst()) return;
-      if ($('mAraB').getAttribute('aria-expanded') === 'true') menuAraAc(false);
-      else if (MENU.sayfa) menuSayfa('');
-      else cekmeceKapat();
+      if ($('ckAra').value) {
+        $('ckAra').value = '';
+        menuDuzen();
+      } else cekmeceKapat();
     },
     true
   );
@@ -472,10 +435,10 @@ function cekmeceKapat() {
   $('bAsistan').onclick = () => asistanBaslat();
   $('bYerAra').onclick = () => sekmeAra();
   $('bKatman').onclick = () => katmanAc();
-  $('anaMenu').addEventListener('click', () => {
-    if ($('cekmece').classList.contains('acik')) cekmeceKapat();
-    else cekmeceAc();
-  });
+  /* arama çubuğu: yazı yer (ve özellik) araması, mikrofon sesli komut, harf hesap */
+  $('araAc').onclick = $('fAra').onclick = () => sekmeAra();
+  $('araMik').onclick = () => asistanBaslat();
+  $('araHesap').onclick = () => menuHesapAc();
 })();
 
 // ---- "Yola çık" seçenekleri ve "Konvoyu izle" ----
@@ -509,11 +472,19 @@ function yolaCik() {
     menuKurallar(); // çekmece açıkken durum değişmiş olabilir (ör. takip başladı)
   } catch (_) {}
   const S = yolaCikSecenek();
+  // biten intikalin ardından en olası iş geri dönmektir (v248; önceden yön yalnız "Tümü"nden değişiyordu)
+  if (arsivMi() && PTS.length > 1)
+    S.unshift([
+      'donus',
+      'rota',
+      noktaAdi(PTS[ORD[last()]]) + ' → ' + noktaAdi(PTS[ORD[0]]),
+      yon === 'G' ? 'Dönüşü başlat' : 'Gidişi başlat'
+    ]);
   if (!S.length) {
     toast('Şu an başlatılacak bir iş yok');
     return;
   }
-  if (S.length === 1) {
+  if (S.length === 1 && S[0][0] !== 'donus') {
     $(S[0][0]).click();
     return;
   }
@@ -527,6 +498,11 @@ function yolaCik() {
       const b = e.target.closest && e.target.closest('[data-satir]');
       if (!b) return;
       pencereKapat(ov);
+      if (b.dataset.satir === 'donus') {
+        yonSec(yon === 'G' ? 'D' : 'G');
+        startStop({ elle: 1 });
+        return;
+      }
       const s = $(b.dataset.satir);
       if (s) s.click();
     });
@@ -535,13 +511,13 @@ function yolaCik() {
     govde:
       '<div class="liste">' +
       S.map(
-        ([id, simge, aciklama]) =>
+        ([id, simge, aciklama, adi]) =>
           '<button type="button" class="satir" data-satir="' +
           id +
           '"><span class="satir-ik">' +
           ik(simge) +
           '</span><span class="satir-govde"><span class="satir-ad">' +
-          esc(MENU_AD[id]) +
+          esc(adi || MENU_AD[id]) +
           '</span><span class="satir-alt">' +
           esc(aciklama) +
           '</span></span>' +
@@ -555,24 +531,24 @@ function yolaCik() {
 /* "Konvoyu izle": Konvoy durumu hemen açılır. Uzaktan izleme (ana ekrandaki "Uzaktan izle" ile aynı yol) yalnız başka bir telefon
    intikali şu an yürütüyorsa kendiliğinden açılır: kanalın ana satırı son KONVOY_CANLI_MS içinde başka bir cihazdan yazılmış
    olmalı. Kimse yürütmüyorsa izleme açılmaz; sonradan intikali kendisi başlatacak telefonda "İntikali başlat" gizlenmez. Takip
-   hiç durdurulmaz, hesap penceresi açılmaz; biten intikalin görünümünde (ana ekranda "Uzaktan izle" yokken) izleme açılmaz. */
+   hiç durdurulmaz, hesap penceresi açılmaz. Biten intikalin görünümü engel değildir (v248: dönüş yolu izlenemiyordu), ama varmış
+   intikal için izleme açılmaz: biten intikalin kartı yerinde kalır. */
 const KONVOY_CANLI_MS = 30 * 60000;
-const izlemeAcilabilir = () => watchId == null && !CS.izle && !CS.es && !!(CFG && CFG.c) && hesapVar() && !arsivMi();
+const izlemeAcilabilir = () => watchId == null && !CS.izle && !CS.es && !!(CFG && CFG.c) && hesapVar();
 async function konvoyuIzle() {
   kdAc();
   try {
     if (!izlemeAcilabilir()) return;
     const s = await sbSatirOku();
     const o = s ? await coz(s.veri) : null;
-    if (!o || kendiYayinimMi(o)) return;
+    if (!o || kendiYayinimMi(o) || konvoyVarmis(o)) return;
     if (Date.now() + (CS.saatFark || 0) - (s.t || 0) > KONVOY_CANLI_MS) return;
     // okuma sürerken takip başlamış ya da izleme açılmış olabilir
     if (izlemeAcilabilir()) izlemeBaslat(true);
   } catch (_) {}
 }
 /* Komutan telefonu yoldaki konvoyu kendiliğinden izler (v244). Kurucu, onay yetkilisi ya da subay/astsubay (menuKomutanMi)
-   telefonu boştayken (kendi intikali, araç paylaşımı, canlı konumu, izlemesi ve biten intikal görünümü yokken) kanalın ana
-   satırını okur: açılış bitince (730 basla), uygulama öne gelince ve açıkken 2 dakikada bir. Satır son KONVOY_OTO_MS içinde
+   telefonu boştayken (kendi intikali, araç paylaşımı, canlı konumu ve izlemesi yokken) kanalın ana satırını okur: açılış bitince (730 basla), uygulama öne gelince ve açıkken 2 dakikada bir. Satır son KONVOY_OTO_MS içinde
    başka bir cihazdan yazılmışsa ve intikal varmamışsa izleme sessizce açılır ("Konvoyu izle"nin yolu, it_izleOto = intikalin
    başlangıç damgası). Yürüyen intikalin telefonu ekran açıkken en geç yarım dakikada bir yazar (080); süre, kısa süre arka
    plana alınan telefonu da kapsar. Kendiliğinden açılan izleme, intikal varıp 30 dakika sessiz kalınca, 6 saat hiç yayın
@@ -675,11 +651,10 @@ const sekmeAra = () => {
   try {
     $('mKat').scrollLeft = 0;
   } catch (_) {}
-  setTimeout(() => {
-    try {
-      if (pencereAcikMi('ovAra')) $('mAra').focus();
-    } catch (_) {}
-  }, 250);
+  /* odak dokunuşun içinde verilir: iPhone klavyeyi yalnız o zaman açar (beklemeyle verilince açmıyordu) */
+  try {
+    $('mAra').focus({ preventScroll: true });
+  } catch (_) {}
 };
 // Harita sekmesi: açık bir şey varsa kapatır; yoksa aracı (konum yoksa bütün güzergahı) gösterir
 const sekmeHarita = acikti => {
@@ -746,11 +721,14 @@ function anaYolYaz() {
   try {
     const d = anaYolDurum(),
       dur = d === 'durdur' || d === 'arac' || d === 'canli';
-    let bekler = false; // "Yola çık"a basıldı, YÇN için konum bekleniyor (392; açılışta CIKIS henüz tanımlı olmayabilir)
+    let bekler = 0; // "Yola çık"a basıldı: güzergahın son hâli (yazı) ya da YÇN için konum bekleniyor (150, 392; açılışta CIKIS henüz yok)
     try {
-      bekler = !!CIKIS.bekler;
+      bekler = CIKIS.bekler;
     } catch (_) {}
-    yaz(b.querySelector('span'), bekler ? 'Konum alınıyor…' : dur ? 'Durdur' : d === 'birak' ? 'İzlemeyi bırak' : 'Yola çık');
+    yaz(
+      b.querySelector('span'),
+      bekler ? (typeof bekler === 'string' ? bekler : 'Konum alınıyor…') : dur ? 'Durdur' : d === 'birak' ? 'İzlemeyi bırak' : 'Yola çık'
+    );
     sinifYaz(b, 'stop', dur);
     sinifYaz(b, 'birak', d === 'birak');
     b.dataset.durum = d;
@@ -773,7 +751,7 @@ async function anaYolTikla() {
     if (!(await onay('Canlı konum durdurulsun mu?', 'Konumunuz artık paylaşılmaz.', { evet: 'Durdur', tehlike: true }))) return;
     if (CK.w != null) canliDurdur();
   } else if (d === 'birak') $('bIzle').click();
-  else if (d === 'basla') startStop();
+  else if (d === 'basla') startStop({ elle: 1 });
   else yolaCik();
   anaYolYaz();
 }
@@ -781,6 +759,8 @@ async function anaYolTikla() {
 function gezinmeKur() {
   sekmeIsaretle();
   anaYolYaz();
+  menuHesapYaz();
+  katCipler($('anaCip'), '');
 }
 /* ===== Güvenli mod satırı (001): durum, açıklama ve geçiş. Mod sayfanın başındaki betikte okunduğu için geçişte uygulama yeniden açılır ===== */
 menuDurum('bGuvMod', GUV);

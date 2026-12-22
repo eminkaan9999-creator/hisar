@@ -137,7 +137,7 @@ function izdenGecis() {
 // Geçilen yol (gerçek iz) ve kalan yol (canlı yol tarifi ya da güzergâh) çizgilerinin noktaları
 function cizgiler(i, here) {
   izYukle();
-  const bp = lastFix && !offRoute ? lastFix : here;
+  const bp = lastFix || here;
   let pa, re;
   if (TR.l.length >= 2) {
     const r0 = project(TR.l[0]);
@@ -248,7 +248,9 @@ function etaHam(k) {
   return Date.now() + (hedef / ortHiz()) * 1000;
 }
 // Paneldeki göstergeler (sıradaki nokta, kalan yol, hız), varış saati, yaklaşma uyarısı ve şerit saatleri
+let bantYol = null; // sıradaki noktaya kalan yol (m): gostergeYaz hesaplar, sürüş bandı gösterir
 function gostergeYaz(n, bitti, total) {
+  bantYol = null;
   const kb = $('kBacak'),
     genislik = w => {
       if (kb._w !== w) {
@@ -279,14 +281,15 @@ function gostergeYaz(n, bitti, total) {
     }
   }
   if (n >= 0 && !bitti) {
-    const pdn = [+PTS[ORD[n]][4], +PTS[ORD[n]][5]],
-      dn =
-        lastFix && watchId != null
-          ? hav(lastFix, pdn) * 1.15
-          : lastFix && CS.izle && CS.taban
-            ? Math.max(0, hav(lastFix, pdn) * 1.15 - Math.max(0, prog - CS.taban.p))
-            : Math.max(0, WPD[n] - prog);
-    /* izleyen de yayıncıyla aynı hesabı kullansın */ const [v, o] = kmSay(Math.min(dn, kalanYol(total)));
+    /* Kalan yol güzergah üzerinden okunur (v248; önceden kuş uçuşu × 1,15 idi: Konvoy durumu 42 km derken bant 31 km yazıyordu). Rota
+       dışında ya da yol verisi yokken kuş uçuşu × 1,15; yol hiçbir zaman kuş uçuşundan kısa yazılmaz (nokta geride kaldıysa oraya
+       uzaklık). İzleyen yayıncıyla aynı hesabı kullanır: son yayından beri kendiliğinden ilerletilen yol kuş uçuşundan düşülür */
+    const pdn = noktaYeri(n),
+      izler = watchId == null && CS.izle && CS.taban,
+      kus = lastFix && (watchId != null || izler) ? Math.max(0, hav(lastFix, pdn) - (izler ? Math.max(0, prog - CS.taban.p) : 0)) : 0,
+      yolda_ = Math.max(0, WPD[n] - prog);
+    bantYol = Math.min(kus && (offRoute || ROUTE.src === 'düz') ? kus * 1.15 : Math.max(yolda_, kus), kalanYol(total));
+    const [v, o] = kmSay(bantYol);
     sayac($('kSonraki'), v, ' km', o);
     const p0 = WPD[n - 1] || 0,
       bl = WPD[n] - p0;
@@ -334,13 +337,55 @@ function gostergeYaz(n, bitti, total) {
   if (yk && CS.yakinK !== n) {
     CS.yakinK = n;
     try {
-      navigator.vibrate && navigator.vibrate([120, 80, 120]);
+      titret([120, 80, 120]);
     } catch (e) {}
     toast(kod(n) + ' ' + ad(n) + ' noktasına 2 km kaldı');
   }
+  bantYaz(n, bitti);
   hatYaz(total);
 }
-// Şerit genişliği gözlemciden okunur: her çizimde düzen hesaplatılmaz (zorunlu yerleşim yok)
+// İzlenen konvoyun yayını 5 dakikadır gelmiyor mu
+function yayinKesik() {
+  return watchId == null && !!CS.izle && !!CS.taban && Date.now() - CS.taban.t > 5 * 60000;
+}
+/* Sürüş bandı (v248; yolda ve izlerken üstte): sıradaki noktaya kalan yol, adı ve tahmini saati; molada, varışta ve nokta geride
+   kaldığında durumu yazar. n: sıradaki nokta (-2: geride kaldı, -1: yok) */
+function bantYaz(n, bitti) {
+  const m = !bitti && yolMola();
+  let buyuk = '–',
+    ad_ = '',
+    saat = '',
+    simge = 'bayrak';
+  if (bitti) {
+    buyuk = 'Varıldı';
+    ad_ = kod(last()) + ' ' + ad(last());
+    simge = 'damali-bayrak';
+  } else if (m) {
+    buyuk = 'Molada';
+    ad_ = 'Başlangıç ' + hm(m.ts);
+    simge = 'kahve';
+  } else if (yayinKesik()) {
+    // kalan yol ve varış saati uydurulmaz, son konumun saati yazılır
+    buyuk = 'Konum yok';
+    ad_ = 'Son konum ' + hm(CS.taban.t) + ' · ' + onceYaz(CS.taban.t);
+    simge = 'uyari';
+  } else if (n >= 0) {
+    if (bantYol != null) buyuk = bantYol < 950 ? Math.max(0, Math.round(bantYol / 50) * 50) + ' m' : km(bantYol);
+    ad_ = kod(n) + ' ' + ad(n);
+    const e = eta(n);
+    if (e && isFinite(e)) saat = '~' + hm(e);
+  } else if (n === -2) buyuk = 'Geride kaldı';
+  if (offRoute && !m && !bitti) simge = 'uyari';
+  sinifYaz(document.body, 'molada', !!m);
+  yaz($('ybKm'), buyuk);
+  yaz($('ybAd'), ad_.trim());
+  yaz($('ybSaat'), saat);
+  const u = $('yolBant').querySelector('.yol-bant-ik use'),
+    h = '#i-' + simge;
+  if (u.getAttribute('href') !== h) u.setAttribute('href', h);
+}
+// Şerit genişliği gözlemciden okunur: her çizimde düzen hesaplatılmaz (zorunlu yerleşim yok). Şerit gizliyken w 0'dır; görününce
+// gözlemci bildirir ve saatler o an yazılır
 const HAT = { w: 0, son: 0 };
 try {
   new ResizeObserver(e => {
@@ -356,7 +401,7 @@ try {
 // Güzergâh şeridinin saatleri: geçilenlerin geçiş saati, bulunulan nokta ve sonrakilerin tahmini varışı; konum --x oranıyla (CSS)
 function hatYaz(total) {
   HAT.son = total;
-  if (!HAT.w) HAT.w = $('hat').clientWidth;
+  if (!HAT.w && !window.ResizeObserver) HAT.w = $('hat').clientWidth;
   const W = HAT.w - 44;
   if (W <= 0 || !total) return;
   const px = k => 22 + (W * WPD[k]) / total;
@@ -378,7 +423,8 @@ function hatYaz(total) {
     if (x - son < 34 && k !== last()) return;
     if (k === last() && x - son < 34) S.pop();
     son = x;
-    S.push([(x - 22) / W, c, t]);
+    // uçtaki saatler şeridin kenarına yaslanır (kırpılmasın)
+    S.push([(x - 22) / W, (c + (k ? (k === last() ? ' son' : '') : ' ilk')).trim(), t]);
   });
   const anah = S.map(a => a[0].toFixed(4) + a[1] + a[2]).join('|');
   if (anah !== RC.saat) {
@@ -461,7 +507,7 @@ function gecisEfekt(k) {
   a.classList.remove('on');
   requestAnimationFrame(() => requestAnimationFrame(() => a.classList.add('on')));
   try {
-    navigator.vibrate && navigator.vibrate([60, 40, 60, 40, 160]);
+    titret([60, 40, 60, 40, 160]);
   } catch (e) {}
   GSK.l.push(k);
   clearTimeout(GSK.t);
@@ -471,19 +517,10 @@ function gecisEfekt(k) {
     const s = l[l.length - 1];
     soyle(l.length === 1 ? ad(s) + ' kontrol noktası geçildi' : l.length + ' kontrol noktası geçildi. Son nokta ' + ad(s), 'gec' + s, 600);
   }, 1200);
-  try {
-    if (actx) {
-      [660, 880, 1320].forEach((f, i) => {
-        const o = actx.createOscillator(),
-          g = actx.createGain();
-        o.frequency.value = f;
-        g.gain.value = 0.12;
-        o.connect(g).connect(actx.destination);
-        o.start(actx.currentTime + i * 0.12);
-        o.stop(actx.currentTime + i * 0.12 + 0.14);
-      });
-    }
-  } catch (e) {}
+  sesCal(
+    [660, 880, 1320].map((f, i) => [f, i * 0.12, 0.14]),
+    0.12
+  );
   clearTimeout(CS.gecT);
   CS.gecT = setTimeout(() => a.classList.remove('on'), 2500);
 }

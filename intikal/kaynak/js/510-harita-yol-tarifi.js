@@ -190,7 +190,11 @@ function ytUstOlc() {
     if (u && !u.hidden) t = Math.max(t, Math.round(u.getBoundingClientRect().bottom - ust));
   });
   const v = t + 'px';
-  if (m.style.getPropertyValue('--yt-ust') !== v) m.style.setProperty('--yt-ust', v);
+  if (m.style.getPropertyValue('--yt-ust') !== v) {
+    m.style.setProperty('--yt-ust', v);
+    // "Notu aç" bandı (20-pencere.css) şeridin altında dursun: şeridin pencereye göre alt kenarı
+    olcuYaz('--yt-alt-y', (t ? Math.round(ust + t) : 0) + 'px');
+  }
 }
 try {
   const ro = new ResizeObserver(ytUstOlc);
@@ -395,16 +399,16 @@ async function ytHesapla() {
   try {
     if (yerel) {
       ytDurum('hesap', 'Yol telefonda hesaplanıyor…');
-      j = await yaYol(P);
+      j = await yaYol(P, { secenek: 1 });
     } else {
-    const r = await fetch(
-      'https://router.project-osrm.org/route/v1/driving/' +
-        P.map(p => (+p[1]).toFixed(5) + ',' + (+p[0]).toFixed(5)).join(';') +
-        '?overview=full&geometries=geojson&steps=true' +
-        (P.length === 2 ? '&alternatives=3' : ''),
-      { signal: ac.signal }
-    );
-    j = await r.json();
+      const r = await fetch(
+        'https://router.project-osrm.org/route/v1/driving/' +
+          P.map(p => (+p[1]).toFixed(5) + ',' + (+p[0]).toFixed(5)).join(';') +
+          '?overview=full&geometries=geojson&steps=true' +
+          (P.length === 2 ? '&alternatives=3' : ''),
+        { signal: ac.signal }
+      );
+      j = await r.json();
     }
   } catch (_) {
     j = null;
@@ -498,7 +502,7 @@ function ytSigdir(g) {
     let ust = Math.max(0, u.bottom - mr.top) + 24,
       alt = Math.max(0, mr.bottom - a.top) + 24;
     if (mr.height - ust - alt < 96) ust = alt = 24;
-    map.fitBounds(L.latLngBounds(g), { paddingTopLeft: [24, ust], paddingBottomRight: [24, alt], maxZoom: 16 });
+    map.fitBounds(L.latLngBounds(g), { paddingTopLeft: [24, ust], paddingBottomRight: [70, alt], maxZoom: 16 });
   } catch (_) {}
 }
 // Seçenek yollardan birini seçer
@@ -704,6 +708,7 @@ function ytNavBasla(sessiz) {
     gizle($('ytUst'), true);
     gizle($('ytAlt'), true);
     gizle($('ytNav'), false);
+    document.body.classList.add('ytYolda');
     follow = true;
     gizle($('bOrtala'), true);
     ytUyanik();
@@ -722,7 +727,7 @@ function ytNavDur() {
   clearTimeout(YT.izT);
   if (YT.w != null) {
     try {
-      navigator.geolocation.clearWatch(YT.w);
+      konumBirak(YT.w);
     } catch (_) {}
     YT.w = null;
   }
@@ -740,6 +745,7 @@ function ytNavDur() {
     YT.ben = null;
   }
   gizle($('ytNav'), true);
+  document.body.classList.remove('ytYolda');
   geriSil('ytNav');
   if (YT.acik) {
     follow = false;
@@ -773,8 +779,7 @@ function ytIzle() {
         YT.son = { ll: [p.coords.latitude, p.coords.longitude], sp: p.coords.speed, t: Date.now() };
         ytNavGun(YT.son.ll, YT.son.sp);
       },
-      () => {},
-      { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }
+      () => {}
     );
   } catch (_) {}
 }
@@ -786,7 +791,7 @@ function ytYokla() {
   if (watchId != null) {
     if (YT.w != null) {
       try {
-        navigator.geolocation.clearWatch(YT.w);
+        konumBirak(YT.w);
       } catch (_) {}
       YT.w = null;
     }
@@ -853,7 +858,7 @@ function ytNavGun(ll, sp) {
       map.setView(ll, Math.max(map.getZoom(), 15), { animate: true });
     } catch (_) {}
   if (bd > 120) {
-    if (++YT.sapma >= 3 && Date.now() - YT.sonHesap > 20000 && navigator.onLine !== false) {
+    if (++YT.sapma >= 3 && Date.now() - YT.sonHesap > 20000) {
       YT.sapma = 0;
       YT.sonHesap = Date.now();
       soyle('Rotadan çıktınız, yeniden hesaplanıyor');
@@ -882,6 +887,11 @@ function ytNavGun(ll, sp) {
   const hz = Math.max(8, sp || s.d / s.s);
   yaz($('ytNavKalan'), kmYaz(kalan) + ' kaldı · varış ' + hm(Date.now() + (kalan / hz) * 1000));
   const anah = String(ai);
+  // dönüş sözü (yol adıyla) yaklaşırken önceden üretilir: zamanı gelince hemen söylenir (160 sesHazirla)
+  if (mes < 1500 && mes > 120 && !varisAdim && !YT.soylendi[anah + 'h']) {
+    YT.soylendi[anah + 'h'] = 1;
+    sesHazirla(m.e + (m.yol ? ', ' + m.yol : '')).catch(() => {});
+  }
   if (mes < 600 && mes > 250 && !YT.soylendi[anah + 'u']) {
     YT.soylendi[anah + 'u'] = 1;
     soyle(Math.round(mes / 10) * 10 + ' metre sonra ' + (varisAdim ? 'varış noktası' : m.e));

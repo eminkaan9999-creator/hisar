@@ -119,6 +119,15 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim().then(temizle)));
 
+// Dokununca açılacak ekran: sunucu yalnız başlıkla metni iletir, konu onlardan anlaşılır ('' : yalnız uygulama öne gelir)
+const bildirimKonu = (baslik, metin) =>
+  /^(Yeni (sesli )?(mesaj|fotoğraf)|Size özel )|konumunu gönderdi$/.test(metin)
+    ? 'mesaj'
+    : /hesap başvurusu/i.test(baslik)
+      ? 'hesap'
+      : /Hareket izni|Kontrol formu/.test(baslik)
+        ? 'form'
+        : '';
 // Bildirim (R4-11): yükte etiket varsa aynı konudaki bildirim öncekinin yerine geçer (ses/titreşim korunur), yoksa her bildirim
 // ayrı kalır (v220 gibi); yükte kapsam içi adres varsa tıklayınca o ekran açılır
 self.addEventListener('push', e => {
@@ -135,7 +144,8 @@ self.addEventListener('push', e => {
       if (u.startsWith(KAPSAM)) url = u;
     }
   } catch (_) {}
-  const etiket = typeof d.etiket === 'string' && d.etiket ? 'hisar-' + d.etiket.slice(0, 60) : '';
+  const etiket = typeof d.etiket === 'string' && d.etiket ? 'hisar-' + d.etiket.slice(0, 60) : '',
+    konu = bildirimKonu(String(d.baslik || ''), String(d.metin || ''));
   e.waitUntil(
     self.registration.showNotification(
       d.baslik || 'HİSAR İntikal Takip',
@@ -144,17 +154,18 @@ self.addEventListener('push', e => {
           body: d.metin || '',
           icon: 'icon-192.png',
           badge: 'icon-192.png',
-          data: { url }
+          data: { url, konu }
         },
         etiket ? { tag: etiket, renotify: true } : { tag: 'intikal-' + Date.now() }
       )
     )
   );
 });
-// Bildirime dokunma: açık uygulama penceresi öne alınır ve bildirimin adresine götürülür; pencere yoksa adres açılır
+// Bildirime dokunma: açık uygulama penceresi öne alınır ve ilgili ekranı açar (618 bildirimdenAc); pencere yoksa adres açılır
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || KAPSAM;
+  const url = (e.notification.data && e.notification.data.url) || KAPSAM,
+    konu = (e.notification.data && e.notification.data.konu) || '';
   e.waitUntil(
     (async () => {
       const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -162,10 +173,11 @@ self.addEventListener('notificationclick', e => {
         if (!c.url.startsWith(KAPSAM)) continue;
         try {
           if (url !== KAPSAM && c.navigate) await c.navigate(url);
+          else if (konu) c.postMessage({ bildirim: konu });
         } catch (_) {}
         return c.focus();
       }
-      return self.clients.openWindow(url);
+      return self.clients.openWindow(konu && url === KAPSAM ? KAPSAM + '#bildirim=' + konu : url);
     })()
   );
 });
@@ -198,7 +210,9 @@ async function sayfaGetir(e, u) {
     .then(c => c.match(ANAH))
     .catch(() => null)
     .then(h => ((olc.onb = Date.now() - t0), h));
-  const guncelle = /[?&]v=/.test(u);
+  /* ana ekrana ?v= adresiyle eklenmiş simge her açılışta aynı eski damgayı getirir: 10 dakikadan eskiyse olağan açılıştır, ağ beklenmez */
+  const vm = /[?&]v=(\d{13})\b/.exec(u),
+    guncelle = /[?&]v=/.test(u) && !(vm && Date.now() - vm[1] > 600000);
   let ag = null;
   /* v242: ağdan gelen geçerli sayfa önbelleğe yazılmasını beklemeden verilir, yazma arkada sürer. iPhone'da önbellek soğuk açılışta
      saniyelerce yanıt vermeyebiliyor; ağ yarışçısı da önbelleğe yazmayı beklediği için açılış ikisini birden bekliyordu (sahada ≈10 sn) */
@@ -259,7 +273,9 @@ async function sayfaGetir(e, u) {
   } catch (__) {}
   isaret('yok');
   return new Response(
-    '<meta charset=utf-8><meta name=viewport content="width=device-width"><body style="background:#080e1a;color:#e6eefb;font:16px system-ui;padding:28px"><p>Bağlantı yok. Biraz sonra tekrar deneyin.</p><p><a style="color:#8fd3ff" href="./?v=' + Date.now() + '">Yeniden dene</a></p>',
+    '<meta charset=utf-8><meta name=viewport content="width=device-width"><body style="background:#080e1a;color:#e6eefb;font:16px system-ui;padding:28px"><p>Bağlantı yok. Biraz sonra tekrar deneyin.</p><p><a style="color:#8fd3ff" href="./?v=' +
+      Date.now() +
+      '">Yeniden dene</a></p>',
     { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
   );
 }
@@ -324,6 +340,13 @@ self.addEventListener('message', e => {
   if (e.data && e.data.tur === 'acilisSor' && e.ports && e.ports[0]) {
     try {
       e.ports[0].postMessage(SON_ACILIS);
+    } catch (_) {}
+    return;
+  }
+  // sayfa, eski harita önbelleklerini depoya taşımadan önce sorar (460 haritaGoc): bu işçi depoyu okur
+  if (e.data && e.data.tur === 'depoSor' && e.ports && e.ports[0]) {
+    try {
+      e.ports[0].postMessage(1);
     } catch (_) {}
     return;
   }
@@ -672,9 +695,53 @@ async function vkGetir(e, u) {
   }
 }
 
-// ---- Güvenli mod: Türkiye haritası uygulamanın kendi sitesinde (harita-tr/). Bir kez iner, hiç silinmez (budama yok); parçalar küçük önbelleklere bölünür ----
+// ---- Güvenli mod: Türkiye haritası uygulamanın kendi sitesinde (harita-tr/). Bir kez iner, hiç silinmez (budama yok) ----
+/* v248: parçalar tek bir IndexedDB deposunda durur ('hisar-harita' → 'karo', anahtar 'z/x/y' ya da 'dem/z/x/y', değer ham bayt). Önceden
+   16×16'lık her bölge ayrı önbellekti (hisar-tr-z-x-y); telefon gezdikçe çoğalıyordu ve iPhone, sayfayı verirken önbelleklerin hepsine
+   bakıyor: 63 önbellekle 0,46 sn olan açılış 226 önbellekle 1,06 sn oldu (acilis_olcum). Eski önbellekler sayfa boştayken depoya taşınıp
+   silinir (460 haritaGoc); taşınana dek yedek olarak okunur. Yazı tipi, simge ve paket bilgisi hisar-tr-sabit'te kalır. */
 const TR = 'hisar-tr-',
   TRS = TR + 'sabit';
+let hdP = null;
+const hdAc = () =>
+  hdP ||
+  (hdP = new Promise((coz, red) => {
+    const r = indexedDB.open('hisar-harita', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('karo');
+    r.onsuccess = () => {
+      const d = r.result;
+      d.onclose = () => (hdP = null);
+      d.onversionchange = () => {
+        d.close();
+        hdP = null;
+      };
+      coz(d);
+    };
+    r.onerror = () => red(r.error);
+    setTimeout(red, 4000, new Error('depo açılmadı')); /* iPhone'da depo ara sıra hiç yanıt vermez: harita ağdan sürer */
+  }).catch(e => {
+    hdP = null;
+    throw e;
+  }));
+// Depoda bir işlem; iPhone arka planda bağlantıyı düşürebilir: bir kez yeniden açılıp denenir
+async function hdIs(kip, f, yeniden) {
+  try {
+    const d = await hdAc();
+    return await new Promise((coz, red) => {
+      const t = d.transaction('karo', kip),
+        r = f(t.objectStore('karo'));
+      t.oncomplete = () => coz(r.result);
+      t.onabort = t.onerror = () => red(t.error);
+    });
+  } catch (e) {
+    if (yeniden || (e && e.name === 'QuotaExceededError')) throw e;
+    hdP = null;
+    return hdIs(kip, f, true);
+  }
+}
+const hdYanit = (b, yol) =>
+  new Response(b, { status: 200, headers: { 'Content-Type': yol.endsWith('.webp') ? 'image/webp' : 'application/x-protobuf' } });
+const hdAnah = yol => yol.replace(/\.(pbf|webp)$/, '');
 async function trGetir(e, u) {
   const yol = u.slice((KAPSAM + 'harita-tr/').length).split('?')[0];
   if (yol === 'ozet.json' || yol === 'liste.txt') {
@@ -706,9 +773,14 @@ async function trGetir(e, u) {
   const ad = m ? (+m[1] <= 8 ? TR + dm + m[1] : TR + dm + m[1] + '-' + (+m[2] >> 4) + '-' + (+m[3] >> 4)) : TRS,
     anah = KAPSAM + 'harita-tr/' + yol;
   let hit = null;
+  if (m)
+    try {
+      const b = await Promise.race([hdIs('readonly', d => d.get(hdAnah(yol))), bekle(5000)]); // depo yanıt vermezse ağdan
+      if (b) return hdYanit(b, yol);
+    } catch (_) {}
   try {
     hit = await caches.match(anah, { cacheName: ad });
-  } catch (_) {}
+  } catch (_) {} // yoksa boş önbellek oluşturmaz
   if (hit) return hit;
   try {
     const res = await Promise.race([
@@ -720,10 +792,16 @@ async function trGetir(e, u) {
     if (res && res.ok) {
       const k = res.clone();
       e.waitUntil(
-        caches
-          .open(ad)
-          .then(c => c.put(anah, k))
-          .catch(() => {})
+        // depo açılamıyorsa (bozuk ya da kapalı IndexedDB) eski düzendeki önbelleğe yazılır: harita çevrimdışı yine açılır
+        (m
+          ? k.arrayBuffer().then(b =>
+              hdIs('readwrite', d => d.put(b, hdAnah(yol))).catch(h => {
+                if (h && h.name === 'QuotaExceededError') throw h;
+                return caches.open(ad).then(c => c.put(anah, hdYanit(b, yol)));
+              })
+            )
+          : caches.open(ad).then(c => c.put(anah, k))
+        ).catch(() => {})
       );
     } else if (res && res.status === 404 && m)
       return new Response(new Uint8Array(0), { status: 200, headers: { 'Content-Type': 'application/x-protobuf' } }); // denizde/sınır dışında parça yok: boş parça
@@ -733,32 +811,10 @@ async function trGetir(e, u) {
   }
 }
 
-// ---- Sürümlü kitaplık dosyaları (erkek sesi için Piper kitaplığı vb.): bir kez iner, sonra önbellekten gelir (çevrimdışıyken de; v223) ----
-const CDN = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/|cdnjs\.cloudflare\.com\/ajax\/libs\/)/,
-  CDN_CACHE = 'hisar-kitaplik-v1';
-async function cdnGetir(e, u) {
-  let c = null,
-    hit = null;
-  try {
-    c = await caches.open(CDN_CACHE);
-    hit = await c.match(u);
-  } catch (_) {}
-  if (hit) return hit;
-  const res = await fetch(e.request);
-  try {
-    if (res && res.ok && res.type !== 'opaque' && c) c.put(u, res.clone()).catch(() => {});
-  } catch (_) {}
-  return res;
-}
-
 self.addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET') return;
   const u = r.url;
-  if (CDN.test(u)) {
-    e.respondWith(cdnGetir(e, u));
-    return;
-  }
   if (karoMu(u)) {
     e.respondWith(karoGetir(e, u));
     return;
@@ -781,4 +837,4 @@ self.addEventListener('fetch', e => {
     return;
   }
 });
-// sürüm: 247
+// sürüm: 248

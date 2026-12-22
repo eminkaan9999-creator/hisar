@@ -39,7 +39,7 @@ function kdSatir(o) {
   let pr = null;
   try {
     if (o.tur !== 'bagimsiz' && o.tur !== 'kisi' && R.length) {
-      const x = project(o.ll);
+      const x = projeKonvoy(o.ll);
       if (x.off < 5000) pr = x;
     }
   } catch (_) {}
@@ -71,8 +71,7 @@ function kdAna() {
     if (!R.length) return null;
     const tot = CUM[CUM.length - 1];
     if (watchId != null) return { ana: 1, ben: 1, ll: lastFix || pointAt(prog), sp: speed || 0, t: Date.now(), plaka: kendiPlaka() };
-    if (CS.izle && CS.taban && CS.taban.t)
-      return { ana: 1, ll: pointAt(prog), sp: CS.taban.sp || 0, t: CS.taban.t, plaka: kendiPlaka(), tot };
+    if (CS.izle && CS.taban && CS.taban.t) return { ana: 1, ll: aracYeri(), sp: CS.taban.sp || 0, t: CS.taban.t, plaka: kendiPlaka(), tot };
   } catch (_) {}
   return null;
 }
@@ -335,7 +334,7 @@ function kdUyar(anah, simge, metin) {
   clearTimeout(KD.uyT);
   KD.uyT = setTimeout(() => gizle(el, true), 60000);
   try {
-    navigator.vibrate && navigator.vibrate(120);
+    titret(120);
   } catch (_) {}
   try {
     if (document.hidden && window.Notification && Notification.permission === 'granted' && navigator.serviceWorker)

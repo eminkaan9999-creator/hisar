@@ -55,6 +55,7 @@ function hedefKartCiz() {
     HDF.ilk = false;
     try {
       follow = false;
+      haritaGez(); // harita kendi konumumuza geri dönmesin
       map.setView(o.ll, Math.max(map.getZoom(), 13));
     } catch (_) {}
   }
@@ -104,6 +105,7 @@ function hedefKartTikla(e) {
   } else if (b.dataset.is === 'git' && o) {
     try {
       follow = false;
+      haritaGez();
       map.setView(o.ll, Math.max(map.getZoom(), 14));
     } catch (_) {}
   } else if (b.dataset.is === 'kapat') {

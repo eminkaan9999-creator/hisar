@@ -42,7 +42,8 @@ import {
   konumYurut,
   mesafe,
   gorunenAd,
-  istekOzeti
+  istekOzeti,
+  panelAc
 } from '../dunya.mjs';
 import {
   KONVOY,
@@ -316,9 +317,17 @@ async function hiznotBolumu() {
       Buffer.from(r.eski[i], 'utf8').equals(Buffer.from(BEKLENEN[i], 'utf8')),
       'v220 kaynağı beklenen metni vermedi (kayıt ' + (i + 1) + '): ' + fark(r.eski[i], BEKLENEN[i])
     );
+    // tek ayrık (v248): uyarı verilmeden açılan kayıtta (uy: []) "uyarı verildi" yazılmaz, sonraki maddeler bir eksilir
+    let bek = BEKLENEN[i];
+    if (Array.isArray(KAYITLAR[i].uy) && !KAYITLAR[i].uy.length) {
+      const no = +/\n(\d+)\. Sürücüye sesli uyarı verildi\./.exec(bek)[1];
+      bek = bek
+        .replace(/\n\d+\. Sürücüye sesli uyarı verildi\./, '')
+        .replace(/(^|\n)(\d+)\. /g, (m, b, n) => (+n > no ? b + (n - 1) + '. ' : m));
+    }
     dogrula(
-      Buffer.from(r.yeni[i], 'utf8').equals(Buffer.from(BEKLENEN[i], 'utf8')),
-      'bilgi notu v220 ile bayt bayt aynı değil (kayıt ' + (i + 1) + '): ' + fark(r.yeni[i], BEKLENEN[i])
+      Buffer.from(r.yeni[i], 'utf8').equals(Buffer.from(bek, 'utf8')),
+      'bilgi notu v220 ile bayt bayt aynı değil (kayıt ' + (i + 1) + '): ' + fark(r.yeni[i], bek)
     );
   });
 }
@@ -455,7 +464,7 @@ async function hizliBolumu(dunya) {
   // bilgi notunun başlığı nereden nereye olduğudur; seçilen araç tipi nota ve üst hattaki simgeye geçer
   dogrula(g.n.oG === 'Çınarlı – Yeşiltepe İntikali' && !g.n.konu, 'notun başlığı: ' + JSON.stringify([g.n.oG, g.n.konu]));
   dogrula(g.n.arac.length === 1 && g.n.arac[0].tip === 'Transit', 'notun aracı: ' + JSON.stringify(g.n.arac));
-  await p.waitForFunction(() => document.querySelector('#hatBus use').getAttribute('href') === '#i-panelvan');
+  await p.waitForFunction(() => document.querySelector('#hatBus use').getAttribute('href') === '#u-panelvan');
   dogrula((await A.depoOku('it_takip')) === 1, 'takip başlamalı');
   // araçlar için katılma linki ve izleme linki
   const once = (await A.paylasilanlar()).length;
@@ -575,6 +584,7 @@ async function aracBolumu(dunya, tarayici) {
   await A.page.waitForFunction(() => /2 araç/.test((document.getElementById('kdAcB') || {}).textContent || ''), null, { timeout: 30000 });
   await A.page.waitForSelector('.leaflet-marker-pane .arac-isaret .arac-plaka:text-is("' + PLAKA_B + '")', { timeout: 15000 });
   await anaEkran(A);
+  await panelAc(A); // yola çıkınca panel küçülür (v248)
   await panelGoster(A, KONVOY.arac.ozet);
   await ekran(A, 'ana-ozet');
   // konvoy durumu: B'nin satırı (düzenlenen komutanla)
@@ -696,14 +706,20 @@ async function kdBolumu(dunya, tarayici) {
   // yenilemede satırlar yeniden kurulmaz; yalnız içeriği değişen satıra yazılır (C yürür → C'nin satırı değişir)
   await A.page.evaluate(() => {
     const L = document.getElementById('kdListe');
-    window.__kd = { satirlar: [...L.children], ilk: [...L.children].map(x => x.innerHTML), degisen: new Set(), liste: 0 };
-    new MutationObserver(M =>
+    // son: satırın son içeriği; bos: içeriği değişmeden yazılan satırlar (süre yazısı "az önce" → "1 dk önce" gerçek değişikliktir)
+    const K = (window.__kd = { satirlar: [...L.children], son: new Map([...L.children].map(x => [x, x.innerHTML])), degisen: new Set(), bos: new Set(), liste: 0 });
+    new MutationObserver(M => {
+      const D = new Set();
       M.forEach(m => {
-        if (m.target === L) window.__kd.liste++;
+        if (m.target === L) K.liste++;
         const s = (m.target.nodeType === 1 ? m.target : m.target.parentElement).closest('#kdListe > [data-arac]');
-        if (s) window.__kd.degisen.add(s.dataset.arac);
-      })
-    ).observe(L, { childList: true, subtree: true, characterData: true, attributes: true });
+        if (s) D.add(s);
+      });
+      D.forEach(s => {
+        (K.son.get(s) === s.innerHTML ? K.bos : K.degisen).add(s.dataset.arac);
+        K.son.set(s, s.innerHTML);
+      });
+    }).observe(L, { childList: true, subtree: true, characterData: true, attributes: true });
   });
   const okuma0 = sunucu.istekSay({ telefon: 'A', ad: 'konum', islem: 'oku', ek: 'v*' });
   await konumYurut(C, { dan: yolda(300), a: AKPINAR, hiz: 12, adim: 1000, sure: 12000 });
@@ -727,7 +743,7 @@ async function kdBolumu(dunya, tarayici) {
       ayni: simdi.length === K.satirlar.length && simdi.every((x, i) => x === K.satirlar[i]),
       liste: K.liste,
       degisen: [...K.degisen],
-      degismeyenDokunulan: simdi.filter((x, i) => x.innerHTML === K.ilk[i] && K.degisen.has(x.dataset.arac)).map(x => x.dataset.arac)
+      degismeyenDokunulan: [...K.bos]
     };
   });
   dogrula(r.ayni && r.liste === 0, 'yenilemede satırlar yeniden kurulmamalı: ' + JSON.stringify(r));
@@ -743,8 +759,8 @@ async function ihlalBolumu(dunya) {
     { sunucu } = dunya,
     sofor = hesapAl(dunya, KISILER.surucu);
   // geçerli sınır = konvoy sınırı (80) ile yolun yol tipine göre yasal sınırının küçüğü (640 hizSiniri); yol tipi
-  // bilinmiyorsa konvoy sınırı. Uyarı, kayıt ve paneldeki hız göstergesi aynı sınırı söyler. Yol tipi sınırını 640 sürüş
-  // sırasında ters adres sorgusuyla bulur: bilinmiyorsa (yol tipi bağlı değilse) geçerli sınır 80 olmalı
+  // bilinmiyorsa konvoy sınırı. Uyarı, kayıt ve paneldeki hız göstergesi aynı sınırı söyler. Yol tipini 640 sürüş sırasında
+  // haritanın verisinden bulur (025): bilinmiyorsa geçerli sınır 80 olmalı
   const gs = await B.page.evaluate(() => {
     const h = hizSiniri();
     return { s: [hzSinir({ v: 50 }), hzSinir({ v: 120 }), hzSinir({ v: 0 }), hzSinir(null), hzSinir()], yol: h && h.v > 0 ? h.v : null };
@@ -1026,6 +1042,11 @@ async function rotaBolumu(dunya) {
       (await t.page.evaluate(() => sapmaYolVar() && !sapmaOlculur())) === true,
       t.ad + ': yol verisi var ama intikal hareket etmeden rota dışı ölçülmemeli'
     );
+  // B önceki bölümde hızlı gidiyordu: önce durur (otomatik devralma, 90 sn'dir hızlı giden araca bakar; sayacı sıfırlansın)
+  for (let k = 0; k < 4; k++) {
+    await B.page.clock.fastForward(8000);
+    await B.konumAyarla(T.Bkonum[0], T.Bkonum[1], { hiz: 0 });
+  }
   const s = surucu(B, T.Bkonum);
   // ileti sunucuya ulaştıysa saat daha ileri sarılmaz (kısa süren bildirim görünür kalsın)
   const iletiBekle = re => sunucu.bekle(() => ileti(dunya, re), { zamanAsimi: 1500 }).catch(() => null);
@@ -1095,9 +1116,12 @@ async function rotaBolumu(dunya) {
     timeout: 30000
   });
   T.Bkonum = s.onceki;
+  const kim = async t => t.ad + ' takip ' + (await t.depoOku('it_takip')) + ' basT ' + (await t.depoOku('it_basT')) + ' cid ' + (await t.depoOku('it_cid')),
+    satir = coz(dunya, '') || {};
   dogrula(
     (await A.depoOku('it_takip')) === 1 && (await B.depoOku('it_takip')) !== 1,
-    'konvoy takibi ana araçta kalmalı (7 m/sn sürüşte devralma olmamalı)'
+    'konvoy takibi ana araçta kalmalı (7 m/sn sürüşte devralma olmamalı): ' +
+      [await kim(A), await kim(B), await kim(T.C), 'satır sb ' + satir.sb + ' cid ' + satir.cid + ' ' + satir.sad + ' son ' + satir.son].join(' | ')
   );
 }
 

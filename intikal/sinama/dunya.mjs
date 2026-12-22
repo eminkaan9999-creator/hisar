@@ -256,6 +256,9 @@ export async function telefonAc(browser, sunucu, sec = {}) {
   // konum bildirimi (v242, 486): paylaşım başlayınca "Konumunuz kime bildirilsin?" bir kez sorulur; sınamalarda "kimseye" seçili
   // başlar (araya pencere girmesin). Soruyu ve bildirimi sınamak için: depo: { it_kbKime: null }
   if (!('it_kbKime' in depo)) depo.it_kbKime = { c: '' };
+  // alttaki panel (v248) uygulamada küçük başlar; sınamalarda olağan boydadır (içindeki düğme ve bilgiler sınanır). Uygulamadaki
+  // başlangıcı sınamak için: depo: { it_kucuk: null }
+  if (!('it_kucuk' in depo)) depo.it_kucuk = 0;
   if (s.kurulum && s.kurulumYolu === 'yerel') depo.it_cfg = s.kurulum.cfg;
   if (s.hesap) Object.assign(depo, s.hesap.depo);
   await context.addInitScript(tohum => {
@@ -412,7 +415,15 @@ export class Telefon {
   }
   /** Sayfayı yeniler (aynı yerel depoyla) ve hazır olmasını bekler. */
   async yenile() {
-    await this.page.reload({ waitUntil: 'domcontentloaded' });
+    // kapanan pencerenin geri aldığı geçmiş adımı yenilemeyi kesebilir (yavaş makinede): yeniden denenir
+    for (let i = 0; ; i++)
+      try {
+        await this.page.reload({ waitUntil: 'domcontentloaded' });
+        break;
+      } catch (e) {
+        if (i > 2 || !/ERR_ABORTED/.test(e.message)) throw e;
+        await this.page.waitForTimeout(300);
+      }
     await uygulamaHazir(this);
     return this;
   }
@@ -522,7 +533,7 @@ export async function uygulamaHazir(telefon, { zamanAsimi = 20000 } = {}) {
 // Arayüz yeniden yazılınca yalnız burası ve aşağıdaki adımlar uyarlanır; sahte sunucu ve örnekler aynı kalır.
 
 export const SECICI = {
-  // ana ekranın dört büyük düğmesi (v242): yol (Yola çık / Durdur / İzlemeyi bırak) | izle | not | msj; 'menu' başlıktaki Menü düğmesidir
+  // alttaki panelin düğmeleri (v248): yol (Yola çık / Durdur / İzlemeyi bırak) | izle | not | msj | menu ("Tümü")
   altSekme: k => (k === 'menu' ? '#anaMenu' : '#altNav .anB[data-k=' + k + ']'),
   cekmece: '#cekmece.acik',
   cekmeceOge: id => '#cekmece #' + id, // yeni çekmecede menü düğmelerinin kendisi çekmecenin içindedir
@@ -538,9 +549,8 @@ export const SECICI = {
   ana: { baslat: '#anaYol', izle: '#bIzle', durum: '#durum', birlik: '#hBirlik', menu: '#anaMenu' }
 };
 
-/** Menü düğmelerinin kimlikleri (menüdeki öğeler bunlara bağlıdır). Menü (v246) kutulardır; satırlar kutuların sayfalarındadır
- *  (.menu-grup). Yolda bildir ve Sesli asistan kutunun kendisidir. `konvoyDurumu` (bKd) menüde görünmez: yerini "Konvoyu izle"
- *  aldı, kimliği doğrudan tetiklemek için durur. */
+/** Özelliklerin kimlikleri. Hepsi "Tümü" yaprağındadır (v248): alttan açılan tek yaprak, gruplu simge ızgarası (.menu-grup).
+ *  `konvoyDurumu` (bKd) görünmez: yerini "Konvoyu izle" aldı, kimliği doğrudan tetiklemek için durur. */
 export const MENU = {
   konvoyuIzle: 'bKonvoyIzle', yonDegis: 'bYonDegis', yoldaBildir: 'bYolBildir', asistan: 'bAsistan', yerAra: 'bYerAra', haritaTuru: 'bKatman',
   izinliIntikal: 'bGorev', hizliKonvoy: 'bHizli', guzergah: 'bDuzenle', konvoyDurumu: 'bKd', harekatMerkezi: 'bHm', hizIhlalleri: 'bHz', canliKonum: 'bCanli',
@@ -597,9 +607,19 @@ export async function pencereKapat(telefon, id) {
   await p.waitForFunction(i => !document.getElementById(i).classList.contains('open'), hedef);
   return true;
 }
+/** Paylaşım sürerken 5 dakika dokunulmayan telefonda (sahte saatle ileri sarılınca da) siyah şarj ekranı açılır (v248): kullanıcı önce
+ *  ekrana dokunur. Ekran açık değilse bir şey yapmaz. */
+export async function sarjdanCik(telefon) {
+  const p = telefon.page;
+  if (!(await p.locator('#sarjE:visible').count())) return false;
+  await p.click('#sarjAc');
+  await p.waitForSelector('#sarjE', { state: 'hidden' });
+  return true;
+}
 /** Ana ekrana (haritaya) döner: açık çekmeceyi ve pencereleri kullanıcının yapacağı gibi kapatır. */
 export async function anaEkran(telefon) {
   const p = telefon.page;
+  await sarjdanCik(telefon);
   await p.evaluate(CEKMECE_KAPAT);
   for (let i = 0; i < 6 && (await pencereKapat(telefon)); i++);
   await p.waitForFunction(() => !document.querySelector('.ov.open') && !document.querySelector('#cekmece.acik'));
@@ -612,10 +632,11 @@ export async function anaEkran(telefon) {
  *   · görünmüyorsa doğrudan `click()` ile tetiklenir (v220'de de çekmece öğeleri aynı şeyi yapar: asıl düğmeler kapalı menüde durur).
  *     Tetiklemeden önce, çekmecenin açılırken yaptığı gibi açık çekmece ve pencereler kapatılır.
  * Düğme `hidden`/`disabled` ise (öğe o kullanıcıya ya da o duruma kapalı) hata verir; yine de tetiklemek için `{ zorla: true }`.
- * `{ yol: 'cekmece' }`: menü üzerinden, kullanıcının yaptığı gibi (Menü → kutu → satır; satır Gelişmiş'teyse o bölüm de açılır).
+ * `{ yol: 'cekmece' }`: "Tümü" yaprağından, kullanıcının yaptığı gibi (Tümü → özellik; Gelişmiş'teyse o bölüm de açılır).
  *   Görünüme bağlıdır.
  */
 export async function menuSec(telefon, id, { yol = 'kimlik', zorla = false } = {}) {
+  await sarjdanCik(telefon);
   if (yol === 'cekmece') return cekmecedenSec(telefon, id, { zorla });
   const p = telefon.page, dugme = p.locator('#' + id);
   if (!(await dugme.count())) throw new Error('menuSec: sayfada böyle bir menü düğmesi yok: #' + id);
@@ -635,30 +656,26 @@ export async function menuSec(telefon, id, { yol = 'kimlik', zorla = false } = {
     e.click();
   });
 }
-/** Çekmeceyi başlıktaki "Menü" düğmesiyle açar; açılmasını ve kayarak girişin bitmesini bekler. */
+/** "Tümü" yaprağını alttaki panelden açar; açılmasını ve kayarak girişin bitmesini bekler. */
 export async function cekmeceAc(telefon) {
   const p = telefon.page;
+  await sarjdanCik(telefon);
   if (!(await p.locator(SECICI.cekmece).count())) await p.locator(SECICI.altSekme('menu')).click();
   await p.waitForSelector(SECICI.cekmece);
-  // kayarak girişin bitmesi de beklenir: ölçüm ve ekran görüntüsü çekmecenin son yerinde alınsın
+  // kayarak girişin bitmesi de beklenir: ölçüm ve ekran görüntüsü yaprağın son yerinde alınsın
   await p.waitForFunction(() => !document.getElementById('cekmece').getAnimations().length);
 }
-/** Menünün bir sayfasını açar: Menü → kutu (sayfa: 'yol' | 'konvoy' | 'harita' | 'konum' | 'kisi' | 'form' | 'rapor' | 'ayar'). */
-export async function menuSayfaAc(telefon, sayfa) {
-  const p = telefon.page;
+/** "Tümü" yaprağını açar ve bir grubu görünür yere kaydırır ('yol' | 'konvoy' | 'harita' | 'konum' | 'kisi' | 'form' | 'rapor' | 'ayar'). */
+export async function menuSayfaAc(telefon, grup) {
   await cekmeceAc(telefon);
-  if (await p.locator('#mGeri:visible').count()) await p.locator('#mGeri').click();
-  await p.locator('#menuKutu [data-sayfa="' + sayfa + '"]').click();
-  await p.waitForSelector('#cekmece .menu-grup.acik[data-grup="' + sayfa + '"]');
+  await telefon.page.locator('#cekmece .menu-grup[data-grup="' + grup + '"]').evaluate(e => e.scrollIntoView({ block: 'start' }));
 }
-/** Menüde arar: başlıktaki büyüteçle kutuyu açar, sözcüğü yazar. */
+/** "Tümü" yaprağında özellik arar (arama kutusu hep görünür). */
 export async function menudeAra(telefon, soz) {
-  const p = telefon.page;
   await cekmeceAc(telefon);
-  if (!(await p.locator('#ckAra').isVisible())) await p.locator('#mAraB').click();
-  await p.fill('#ckAra', soz);
+  await telefon.page.fill('#ckAra', soz);
 }
-/** Çekmece kayarak kapanır (≤220 ms): kapanış bitene dek altındaki öğeler dokunma almaz. */
+/** Yaprak kayarak kapanır: kapanış bitene dek altındaki öğeler dokunma almaz. */
 const cekmeceKapandi = p =>
   p.waitForFunction(() => {
     const c = document.getElementById('cekmece');
@@ -670,7 +687,7 @@ export async function cekmeceKapat(telefon) {
   if (await p.locator(SECICI.cekmece).count()) await p.locator('#mKapat').click();
   await cekmeceKapandi(p);
 }
-/** Menü üzerinden öğe seçer (Menü → kutu → satır), kullanıcının yaptığı gibi. Gizli öğe: bkz. menuSec. */
+/** "Tümü" yaprağından özellik seçer, kullanıcının yaptığı gibi. Gizli öğe: bkz. menuSec. */
 async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
   const p = telefon.page;
   await cekmeceAc(telefon);
@@ -678,15 +695,9 @@ async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
   if (!(await oge.count())) throw new Error('menuSec: menüde böyle bir öğe yok: ' + id);
   const d = await oge.evaluate(o => ({
     gizli: o.hidden || o.classList.contains('menu-gizli') || !!o.closest('.menu-gizli'),
-    sayfa: (o.closest('.menu-grup') || { dataset: {} }).dataset.grup || '',
     kapali: !!o.closest('#menuGelismis:not([open])')
   }));
   if (d.gizli && !zorla) throw new Error('menuSec: öğe bu durumda menüde gizli: ' + id);
-  if (d.sayfa) {
-    await p.locator('#menuKutu [data-sayfa="' + d.sayfa + '"]').click();
-    // sayfada tek iş varsa kutu onu doğrudan açar (menü kapanır): satıra ayrıca dokunulmaz
-    if (!(await p.evaluate(() => document.getElementById('cekmece').classList.contains('acik')))) return cekmeceKapandi(p);
-  }
   if (d.kapali) {
     const ozet = p.locator('#menuGelismis > summary');
     await ozet.scrollIntoViewIfNeeded();
@@ -1015,6 +1026,7 @@ export { mesajlarAc, sohbetAc, mesajGonder, mesajBekle } from './akis/mesaj-yard
 /** "Uzaktan izle" kipindeyse çıkar: izlerken ana ekranın ilk düğmesi "İzlemeyi bırak"tır (v242). */
 export async function izlemedenCik(telefon) {
   const p = telefon.page;
+  await sarjdanCik(telefon);
   if (await p.locator(SECICI.ana.izle + '.on').count()) {
     await p.waitForSelector(SECICI.ana.baslat + '.birak');
     await p.click(SECICI.ana.baslat);
@@ -1024,22 +1036,42 @@ export async function izlemedenCik(telefon) {
 /**
  * İntikali başlatır (ana ekranda "Yola çık"; güzergah hazır olmalı). Konum izni ve (kanallı kurulumda) onaylı hesap gerekir.
  * Telefon plandaki çıkıştan 5 km'den uzakta duruyorsa sorulur (v247): "Hayır, plandaki yer" denir (yol ortasında başlayan sınamalar).
+ * Konvoyu başka telefon yürütüyorsa sorulur (v248): "Bu telefona al" denir, sorunun metni `telefon.sonDevral`dadır.
  */
-export async function intikalBaslat(telefon) {
+export async function intikalBaslat(telefon, { panelKucuk = false } = {}) {
   const p = telefon.page;
   await izlemedenCik(telefon);
+  const panelAcikti = await p.evaluate(() => !document.body.classList.contains('panel-kucuk'));
+  telefon.sonDevral = null;
   await p.click(SECICI.ana.baslat);
   await bekle(
     async () => {
-      if ((await p.locator('#ovOnay.open').count()) && /Buradan mı çıkıyorsunuz/.test(await p.textContent('#onT'))) await p.click('#onH');
+      if (await p.locator('#ovOnay.open').count()) {
+        const b = await p.textContent('#onT');
+        if (/Buradan mı çıkıyorsunuz/.test(b)) await p.click('#onH');
+        else if (!telefon.sonDevral && /başka telefon yürütüyor/.test(b)) {
+          telefon.sonDevral = await p.textContent('#onP');
+          await p.click('#onE');
+        }
+      }
       return p.evaluate(() => localStorage.getItem('it_takip') === '1' && document.getElementById('bStart').classList.contains('stop'));
     },
     { aciklama: telefon.ad + ': intikal başlamadı', zamanAsimi: 20000 }
   );
+  if (panelAcikti && !panelKucuk) await panelAc(telefon);
+}
+/** Alttaki paneli olağan boya açar (yola çıkınca harita görünsün diye küçülür: v248). */
+export async function panelAc(telefon) {
+  const p = telefon.page;
+  for (let i = 0; i < 5 && (await p.evaluate(() => document.body.classList.contains('panel-kucuk'))); i++) {
+    await p.evaluate(() => document.getElementById('tutamak').click());
+    await p.waitForTimeout(450);
+  }
 }
 /** İntikali durdurur: ana ekranda "Durdur", sonra onay kutusunda "Durdur". */
 export async function intikalDurdur(telefon) {
   const p = telefon.page;
+  await sarjdanCik(telefon);
   await p.click(SECICI.ana.baslat);
   await p.waitForSelector(HSEC.onay.pencere + '.open');
   await p.click(HSEC.onay.evet);
@@ -1098,4 +1130,67 @@ export async function izlemeDurumu(telefon) {
     const m = sec => { const e = document.querySelector(sec); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
     return { izliyor: document.body.classList.contains('komutan'), sonKonum: m(I.sonKonum), hiz: m(I.hiz), varisSaati: m(I.varisSaati), kalan: m(I.kalan), sure: m(I.sure) };
   }, IZL);
+}
+
+/**
+ * Harita parçası (MVT) üretir: sınamada yolun tipini, adını ve yerleşim alanını belirlemek için (uygulama: 025 yolVerisiAl).
+ *   await tel.page.route('**\/harita-tr/13/**', r => { const [, x, y] = /13\/(\d+)\/(\d+)/.exec(r.request().url());
+ *     r.fulfill({ body: yolParcasi(+x, +y, [{ sinif: 'trunk', tek: 1, ad: 'Sahte Yol', hat: [[39.9, 32.8], [39.95, 32.9]] }]) }); });
+ * @param {{sinif: string, tek?: number, ad?: string, hat: number[][]}[]} yollar  hat: [[enlem, boylam], …]
+ * @param {number[][][]} [alanlar]  yerleşim alanları: [[enlem, boylam], …] (kapalı çokgen)
+ */
+export function yolParcasi(x, y, yollar, alanlar = []) {
+  const sayi = n => {
+      const L = [];
+      for (; n > 127; n = Math.floor(n / 128)) L.push((n % 128) | 128);
+      return Buffer.from([...L, n]);
+    },
+    alan = (no, b) => Buffer.concat([sayi(no * 8 + 2), sayi(b.length), b]),
+    say = (no, n) => Buffer.concat([sayi(no * 8), sayi(n)]),
+    zz = n => sayi(n < 0 ? -2 * n - 1 : 2 * n),
+    yer = ([e, b]) => {
+      const s = Math.sin((e * Math.PI) / 180);
+      return [
+        Math.round((((b + 180) / 360) * 8192 - x) * 4096),
+        Math.round(((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 8192 - y) * 4096)
+      ];
+    },
+    cizim = (hat, kapali) => {
+      const P = hat.map(yer),
+        L = [sayi(9), zz(P[0][0]), zz(P[0][1]), sayi((P.length - 1) * 8 + 2)];
+      for (let i = 1; i < P.length; i++) L.push(zz(P[i][0] - P[i - 1][0]), zz(P[i][1] - P[i - 1][1]));
+      if (kapali) L.push(sayi(15));
+      return Buffer.concat(L);
+    };
+  const katman = (ad, L) => {
+    const K = [],
+      V = [],
+      no = (A, v) => (A.includes(v) ? A.indexOf(v) : A.push(v) - 1);
+    const F = L.map(({ e, tur, g }) =>
+      alan(
+        2,
+        Buffer.concat([alan(2, Buffer.concat(Object.entries(e).flatMap(([k, v]) => [sayi(no(K, k)), sayi(no(V, v))]))), say(3, tur), alan(4, g)])
+      )
+    );
+    return alan(
+      3,
+      Buffer.concat([
+        say(15, 2),
+        alan(1, Buffer.from(ad)),
+        ...F,
+        ...K.map(k => alan(3, Buffer.from(k))),
+        ...V.map(v => alan(4, typeof v === 'number' ? say(5, v) : alan(1, Buffer.from(v)))),
+        say(5, 4096)
+      ])
+    );
+  };
+  return Buffer.concat([
+    katman('water', []),
+    katman('landuse', alanlar.map(a => ({ e: { class: 'residential' }, tur: 3, g: cizim(a, true) }))),
+    katman('transportation', yollar.map(o => ({ e: { class: o.sinif, ...(o.tek ? { oneway: 1 } : {}) }, tur: 2, g: cizim(o.hat) }))),
+    katman(
+      'transportation_name',
+      yollar.filter(o => o.ad).map(o => ({ e: { class: o.sinif, name: o.ad }, tur: 2, g: cizim(o.hat) }))
+    )
+  ]);
 }

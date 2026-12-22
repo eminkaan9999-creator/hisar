@@ -19,7 +19,21 @@ const PL = {
 };
 const PL_EK = () => MSJ_EK + 'p';
 // Araç tipi kısa listesi (bilgi notu, Planlar ve araçlar); ayrıntılı aramalı liste 620 ARAC_TIPLER. Eski kayıtlardaki değerler korunur.
-const TIPLER = ['Otobüs', 'Midibüs', 'Minibüs', 'Transit', 'Panelvan', 'Kamyonet', 'Pikap', 'Kamyon', 'Askeri araç', 'Arazi aracı', 'Ambulans', 'Binek', 'Diğer'];
+const TIPLER = [
+  'Otobüs',
+  'Midibüs',
+  'Minibüs',
+  'Transit',
+  'Panelvan',
+  'Kamyonet',
+  'Pikap',
+  'Kamyon',
+  'Askeri araç',
+  'Arazi aracı',
+  'Ambulans',
+  'Binek',
+  'Diğer'
+];
 // Boş plan (kimlik: zaman + rastgele iki harf)
 function plYeni() {
   return {
@@ -169,13 +183,7 @@ async function plSil(p) {
 // Bugünkü güzergahı ve (bu intikal için yazılmış) araç bilgilerini plana çevirir
 function plBugunden() {
   const p = plYeni();
-  p.ad =
-    noktaAdi(PTS[0]) +
-    ' → ' +
-    noktaAdi(PTS[PTS.length - 1]) +
-    ' (' +
-    new Date().toLocaleDateString('tr-TR') +
-    ')';
+  p.ad = noktaAdi(PTS[0]) + ' → ' + noktaAdi(PTS[PTS.length - 1]) + ' (' + new Date().toLocaleDateString('tr-TR') + ')';
   p.n = PTS.map(x => ({ ad: x[2] || '', ll: [+x[4], +x[5]] }));
   const V = N(),
     araclar = [];

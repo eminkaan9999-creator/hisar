@@ -102,7 +102,7 @@ async function osmEski(zorla) {
   }
   OSM.yukleniyor = false;
   if (!ok) {
-    OSM.durum = 'Radar verisi alınamadı (menüden yenileyin)';
+    OSM.durum = 'Radar verisi alınamadı (Tümü → Gelişmiş’ten yenileyin)';
     yolBilgiYaz();
     return;
   }
@@ -298,6 +298,7 @@ function yolBilgiYaz() {
     t = '<div class="cipler hrt-yol">' + t + '</div>';
   }
   t += not;
+  sinifYaz(el, 'radarli', !!r && watchId != null && r.d - prog < 2000); // küçük panelde yalnız yaklaşan radar görünür
   if (t !== el.dataset.h) {
     el.dataset.h = t;
     el.innerHTML = t;
@@ -308,21 +309,11 @@ function yolBilgiYaz() {
     if (m < 700 && m > 0 && !OSM.uyari[k]) {
       OSM.uyari[k] = 1;
       try {
-        navigator.vibrate && navigator.vibrate([200, 100, 200]);
+        titret([200, 100, 200]);
       } catch (e) {}
       toast('Radar ' + Math.round(m / 10) * 10 + ' m ileride' + (r.m ? ' · hız sınırı ' + r.m : ''));
-      soyle('Dikkat, radar ileride' + (r.m ? ', hız sınırı ' + r.m : ''));
-      try {
-        if (actx) {
-          const o = actx.createOscillator(),
-            g = actx.createGain();
-          o.frequency.value = 1200;
-          g.gain.value = 0.12;
-          o.connect(g).connect(actx.destination);
-          o.start();
-          o.stop(actx.currentTime + 0.2);
-        }
-      } catch (e) {}
+      soyle('Dikkat, radar ileride' + (r.m ? ', azami hız ' + r.m : ''));
+      sesCal([[1200, 0, 0.2]], 0.12);
     }
   }
 }

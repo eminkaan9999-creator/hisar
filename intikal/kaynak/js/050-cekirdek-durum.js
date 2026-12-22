@@ -232,28 +232,29 @@ function bacakAnah(a, b) {
   return 'it_rb_' + a[0].toFixed(4) + ',' + a[1].toFixed(4) + ';' + b[0].toFixed(4) + ',' + b[1].toFixed(4);
 }
 // Bacağın karayolu geometrisini önbellekten ya da OSRM'den alır; alınamazsa düz çizgi döner. Güvenli modda (001, window.GUV)
-// yol servisine istek gitmez: önbellekte yoksa düz çizgi
+// yol servisine istek gitmez: yol telefonda, kendi yol ağımızdan hesaplanır (515, v248)
 async function bacakGetir(a, b) {
   const k = bacakAnah(a, b),
     c = store.get(k);
   if (c && c.length > 1) return { g: c, ok: 1 };
-  if (window.GUV) return { g: duzBacak(a, b).concat([b]), ok: 0 };
   const ac = new AbortController(),
     to = setTimeout(() => ac.abort(), 9000);
   try {
-    const r = await fetch(
-      'https://router.project-osrm.org/route/v1/driving/' +
-        a[1] +
-        ',' +
-        a[0] +
-        ';' +
-        b[1] +
-        ',' +
-        b[0] +
-        '?overview=full&geometries=geojson',
-      { signal: ac.signal }
-    );
-    const j = await r.json();
+    const r = window.GUV
+      ? null
+      : await fetch(
+          'https://router.project-osrm.org/route/v1/driving/' +
+            a[1] +
+            ',' +
+            a[0] +
+            ';' +
+            b[1] +
+            ',' +
+            b[0] +
+            '?overview=full&geometries=geojson',
+          { signal: ac.signal }
+        );
+    const j = r ? await r.json() : await yaYol([a, b], { ham: 1 });
     const g = j.routes[0].geometry.coordinates.map(c => [+c[1].toFixed(5), +c[0].toFixed(5)]);
     const uz = j.routes[0].distance,
       kus = hav(a, b);
@@ -305,9 +306,9 @@ function rotaBirlestir(P, S) {
 }
 // Yol verisinin yeniden denenmesi: 1 dakikadan başlayıp 10 dakikaya uzayan aralıkla, yalnız sayfa görünürken (R2-23)
 const RY = { t: 0, ara: 60000, yuk: 0 };
-// Eksik yol verisini arka planda tamamlar; geometri değişirse ilerleme yeni geometriye taşınır (R2-23). Güvenli modda denenmez
+// Eksik yol verisini arka planda tamamlar; geometri değişirse ilerleme yeni geometriye taşınır (R2-23)
 function rotaArkadaTamamla() {
-  if (!ROUTE || ROUTE.src === 'yol' || RY.yuk || window.GUV) return;
+  if (!ROUTE || ROUTE.src === 'yol' || RY.yuk) return;
   const imza = JSON.stringify(rotaNoktalari());
   RY.yuk = 1;
   getRoute()
@@ -318,6 +319,12 @@ function rotaArkadaTamamla() {
         const eskiLL = R.length ? pointAt(prog) : null,
           eskiTop = CUM[CUM.length - 1] || 0,
           tutarli = prog >= gecilenAlt() - 1;
+        // güzergahın bütünü görünüyorsa yeni çizgiyle yine bütünü sığdırılır; değilse harita bakılan yerde kalır
+        let butun = false;
+        try {
+          const b = L.latLngBounds(R);
+          butun = !NV.acik && map.getBounds().contains(b) && map.getBoundsZoom(b) - map.getZoom() < 1.6;
+        } catch (_) {}
         ROUTE = r;
         RC.hat = '';
         RC.ikon = [];
@@ -325,16 +332,22 @@ function rotaArkadaTamamla() {
         setupYon();
         if (eskiLL) progTasi(eskiLL, eskiTop ? CUM[CUM.length - 1] / eskiTop : 1, tutarli);
         try {
-          render(true);
+          render(butun ? 'hepsi' : false);
         } catch (_) {}
         if (r.src === 'yol') osmGetir(false);
+        if (pencereAcikMi('ovNot')) {
+          notYaz(); // açık bilgi notunun yolu ve görseli de yenilensin
+          gorselHazirla();
+        }
       }
       RY.ara = r.src === 'yol' ? 60000 : Math.min(600000, RY.ara * 2);
     })
     .catch(() => {})
     .finally(() => {
       RY.yuk = 0;
-      rotaYenidenKur();
+      // hesap sürerken güzergah değiştiyse (YÇN bulunulan yere taşındı) yenisi beklemeden hesaplanır
+      if (JSON.stringify(rotaNoktalari()) !== imza) setTimeout(rotaArkadaTamamla, 200);
+      else rotaYenidenKur();
     });
 }
 // Yol verisi eksikse bir sonraki denemeyi kurar (tek zamanlayıcı)
@@ -394,7 +407,7 @@ function project(ll, from, to) {
 /* Süreklilikli izdüşüm (R2-01): güzergah kendine yaklaşıyorsa (kapalı ya da aynı yoldan dönen güzergah) en yakın
    uzaklığın 50 m içindeki kollardan ref'e (mevcut ilerleme) en yakın kol seçilir; o koldaki en yakın nokta döner.
    Böylece çıkışta duran araç bitiş parçasına, gidişteki araç dönüş bacağına oturmaz. */
-function projeSurekli(ll, ref, from, to) {
+function projeSurekli(ll, ref, from, to, geri = 2000) {
   const cos = Math.cos((ll[0] * Math.PI) / 180),
     K = 111320,
     px = ll[1] * cos * K,
@@ -421,13 +434,19 @@ function projeSurekli(ll, ref, from, to) {
   if (best.off > 4950) return best;
   let sec = null;
   for (let j = 0; j < A.length; j += 2)
-    if (A[j] <= best.off + 50 && A[j + 1] >= ref - 2000 && (!sec || Math.abs(A[j + 1] - ref) < Math.abs(sec.d - ref)))
+    if (A[j] <= best.off + 50 && A[j + 1] >= ref - geri && (!sec || Math.abs(A[j + 1] - ref) < Math.abs(sec.d - ref)))
       sec = { off: A[j], d: A[j + 1] };
   if (!sec) return best;
   // seçilen kolda (±1 km) en küçük sapmalı nokta: parça uçlarına kırpılan adaylar ilerlemeyi geride bırakmasın
   for (let j = 0; j < A.length; j += 2) if (Math.abs(A[j + 1] - sec.d) < 1000 && A[j] < sec.off) sec = { off: A[j], d: A[j + 1] };
   return sec;
 }
+// Konvoydaki bir aracın güzergahtaki yeri: aynı yoldan dönen güzergahta iki yer de yakındır, konvoyun ilerlemesine (prog) yakın olan
+// seçilir (v248; önceden dönüşte hemen arkadaki araç "17,8 km geride" görünüyordu)
+const projeKonvoy = ll => projeSurekli(ll, prog, 0, null, Infinity);
+// Aracın haritadaki yeri: bildirdiği konum; yoksa (izlerken iki yayın arası) güzergahtaki ilerlemesi. Rota dışındaki araç da gerçek
+// yerinde görünür (v248; önceden son bilinen güzergah noktasında bekletiliyordu)
+const aracYeri = () => lastFix || pointAt(prog);
 // Güzergah metresinden geometri indeksini bulur (ikili arama)
 function idxAt(d) {
   let lo = 0,
@@ -556,9 +575,11 @@ function setupYon() {
   } catch (e) {}
   /* yeni iğneler haritaya eklendi: biten intikalde gizleme yeniden uygulanır (370) */
   RC.rotaGizli = undefined;
+  RC.kurulur = 1;
   try {
     rotaKatmanUygula();
   } catch (e) {}
+  RC.kurulur = 0;
   try {
     VK.adK = '';
     vkAdlar();
@@ -583,9 +604,8 @@ function setupYon() {
   RC.cizgi = '';
   RC.ikon = [];
   RC.hat = '';
-  lyCase.setLatLngs(R);
-  lyGolge.setLatLngs(R);
-  render('hepsi');
+  if (!R.length) [lyCase, lyGolge].forEach(l => l.setLatLngs(R)); // doluysa render zaten çizer
+  if (RC.ilk !== 1) render('hepsi'); // açılışta ilkDuzen (730) panel son hâlini alınca bir kez çizer
 }
 /* Noktanın durumu: 'gec' geçildi, 'bur' konvoy burada, 'sir' ileride. Sonraki bir nokta geçilmişse öncekiler de
    geçilmiş sayılır (elle "geçildi" denince başlangıç noktası "sıradaki" görünmesin) */

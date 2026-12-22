@@ -13,6 +13,7 @@
 @keyframes pencere-tam{from{opacity:0;transform:translateY(16px)}}
 @keyframes pencere-orta{from{opacity:0;transform:scale(.94)}}
 @keyframes yukaridan{from{opacity:0;transform:translateY(-8px)}}
+@keyframes asagidan{from{opacity:0;transform:translateY(10px)}}
 
 /* ── Pencere parçaları ── */
 .p-bas{position:relative;display:flex;align-items:center;flex:none;gap:var(--b1);min-height:60px;padding:16px 6px 4px var(--kenar)}
@@ -35,6 +36,8 @@
 /* ── Tür: tam ekran sayfa ── */
 .ov[data-tur=tam]{padding-top:0}
 .ov[data-tur=tam]>.sheet{max-width:none;height:100%;padding-top:var(--ga-ust);border:0;border-radius:0;animation-name:pencere-tam}
+/* iPhone'da saat ve pil yazısı hep beyazdır: açık görünümde tam ekran pencerenin o şeridi koyu kalır */
+[data-tema=acik] .ov[data-tur=tam]>.sheet{background-image:linear-gradient(#17212e,#17212e);background-repeat:no-repeat;background-size:100% var(--ga-ust)}
 .ov[data-tur=tam] .p-bas{min-height:var(--ustbaslik-y);padding-top:4px;border-bottom:1px solid var(--cizgi)}
 .ov[data-tur=tam] .p-bas::before,.ov[data-tur=orta] .p-bas::before{content:none}
 .ov[data-tur=tam] .p-sabit,.ov[data-tur=tam] .p-govde{padding-top:var(--b3)}
@@ -47,7 +50,7 @@
 .ov[data-tur=orta] .p-alt{padding:0 var(--b5) var(--b5);border:0}
 /* ── Kritik uyarı ── */
 .ov.kritik{z-index:var(--z-kritik)}
-.ov.kritik>.sheet{--yuzey-3:#4b161d;--yuzey-4:#5e1d26;--cizgi:#5e1d26;--cizgi-2:#7c2832;--yazi-2:#f1d6d8;--yazi-3:#d6a3a8;--vurgu-acik:#fff;--kirmizi:#fff;--kirmizi-zemin:var(--kirmizi-dolu);border-color:var(--kirmizi-dolu);background:#360e15}
+.ov.kritik>.sheet{--yazi:#fff;color:#fff;--yuzey-3:#4b161d;--yuzey-4:#5e1d26;--cizgi:#5e1d26;--cizgi-2:#7c2832;--yazi-2:#f1d6d8;--yazi-3:#d6a3a8;--vurgu-acik:#fff;--kirmizi:#fff;--kirmizi-zemin:var(--kirmizi-dolu);border-color:var(--kirmizi-dolu);background:#360e15}
 
 /* ── Sol çekmece ve perdesi (.acik; sürüklerken .sur) ── */
 .perde{position:fixed;z-index:var(--z-cekmece);inset:0;background:var(--perde);opacity:0;pointer-events:none;transition:opacity var(--sure-2) linear}
@@ -56,6 +59,8 @@
 .cekmece{position:fixed;z-index:calc(var(--z-cekmece) + 1);top:0;bottom:0;left:0;display:flex;flex-direction:column;width:min(var(--cekmece-en),100% - 56px);padding:var(--ga-ust) 0 var(--ga-alt) var(--ga-sol);border-right:1px solid var(--cizgi-2);background:var(--yuzey-1);visibility:hidden;transform:translateX(-100%);transition:transform var(--sure-3) var(--egri),visibility 0s var(--sure-3);contain:layout paint}
 .cekmece.acik{visibility:visible;transform:none;transition-delay:0s}
 .cekmece.sur{visibility:visible;transition:none}
+/* kapalıyken uyur (560 cekmeceAc/cekmeceKapat): ≈280 öğesi açılışta ve her stil hesabında boşuna dizilmesin */
+.cekmece.uyku{display:none}
 .cekmece-bas{display:flex;align-items:center;flex:none;gap:var(--b2);min-height:var(--ustbaslik-y);padding:0 6px 0 var(--b2)}
 .cekmece-ust{display:flex;flex-direction:column;flex:none;gap:var(--b2);padding:0 var(--b3) var(--b3)}
 .cekmece-govde{flex:1 1 auto;min-height:0;padding:0 var(--b3) var(--b4);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
@@ -64,11 +69,12 @@
 .cekmece-alt{flex:none;padding:var(--b3) var(--kenar);border-top:1px solid var(--cizgi);font-size:var(--y12);color:var(--yazi-3)}
 
 /* ── Toast (.acik ya da satır içi display ile görünür) ── */
-.toast{position:fixed;z-index:var(--z-toast);top:var(--toast-ust,calc(var(--ga-ust) + var(--b2)));right:var(--b3);left:var(--b3);display:none;align-items:center;justify-content:center;gap:var(--b2);max-width:420px;min-height:48px;margin-inline:auto;padding:var(--b3) var(--b4);border:1px solid var(--cizgi-3);border-radius:var(--kose-2);background:var(--yuzey-4);box-shadow:inset 3px 0 0 var(--ton,transparent),var(--golge-3);color:var(--yazi);font-size:var(--y15);font-weight:600;line-height:1.35;text-align:center;pointer-events:none;animation:yukaridan var(--sure-2) var(--egri)}
+.toast{position:fixed;z-index:var(--z-toast);top:var(--toast-ust,calc(var(--ga-ust) + var(--b2)));right:var(--b3);left:var(--b3);display:none;align-items:center;justify-content:center;gap:var(--b2);max-width:420px;min-height:48px;margin-inline:auto;padding:var(--b3) var(--b4);border-radius:var(--kose-2);background:var(--bildirim);box-shadow:inset 3px 0 0 var(--ton,transparent),var(--golge-3);color:#fff;font-size:var(--y15);font-weight:600;line-height:1.35;text-align:center;pointer-events:none;animation:yukaridan var(--sure-2) var(--egri)}
 .toast.acik{display:flex}
+.toast.altta{top:auto;bottom:calc(var(--ph,var(--ga-alt)) + 14px);animation-name:asagidan}
 .toast>.ik{width:20px;height:20px;color:var(--ton,var(--yazi-2))}
 
 /* ── Üst bant ── */
-.bant{position:fixed;z-index:var(--z-bant);top:calc(var(--ga-ust) + var(--ustbaslik-y) + var(--b2));right:var(--b3);left:var(--b3);display:none;max-width:var(--pencere-en);margin-inline:auto;padding:var(--b3) var(--b4);border:1px solid var(--cizgi-3);border-radius:var(--kose-2);background:var(--yuzey-3);box-shadow:inset 3px 0 0 var(--ton,var(--vurgu)),var(--golge-3);color:var(--yazi);font-size:var(--y15);line-height:1.4;animation:yukaridan var(--sure-2) var(--egri)}
+.bant{position:fixed;z-index:var(--z-bant);top:max(var(--ga-ust) + 70px,var(--hh,0px) + 8px,var(--yt-alt-y,0px) + 8px);right:var(--b3);left:var(--b3);display:none;max-width:var(--pencere-en);margin-inline:auto;padding:var(--b3) var(--b4);border:1px solid var(--cizgi-3);border-radius:var(--kose-2);background:var(--yuzey-3);box-shadow:inset 3px 0 0 var(--ton,var(--vurgu)),var(--golge-3);color:var(--yazi);font-size:var(--y15);line-height:1.4;animation:yukaridan var(--sure-2) var(--egri)}
 .bant.acik{display:block}
 .bant>.eylemler{margin-top:var(--b3)}

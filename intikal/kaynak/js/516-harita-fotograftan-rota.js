@@ -77,7 +77,14 @@ async function frIsle(dosya) {
     const r = await w.recognize(cv);
     metin = (r && r.data && r.data.text) || '';
   } catch (e) {
-    htmlYaz(g, araBos('uyari', 'Yazı okunamadı', 'Fotoğraf açılamadı ya da yazı okuyucu yüklenemedi. Tekrar deneyin; ilk kullanımda internet gerekir.'));
+    htmlYaz(
+      g,
+      araBos(
+        'uyari',
+        'Yazı okunamadı',
+        'Fotoğraf açılamadı ya da yazı okuyucu yüklenemedi. Tekrar deneyin; ilk kullanımda internet gerekir.'
+      )
+    );
     return;
   }
   durum('Yer adları aranıyor…');
@@ -98,7 +105,10 @@ function frAdaylar(metin) {
           .replace(/\b[A-ZÇĞİÖŞÜ]{2,4}[- ]?\d+[A-Z]?\b/g, ' ') /* YKN-1, KN3, D400 */
           .replace(/\d+([.,:]\d+)*\s*(km|kilometre|m|dk|sa|saat)?\b/gi, ' ')
           .replace(/[^A-Za-zÇĞİÖŞÜçğıöşüÂâÎîÛû' ]/g, ' ')
-          .replace(/\b(kavşağı|kavsagi|kavşak|kontrol|noktası|noktasi|mola|yeri|istikameti|istikamet|yolu|çıkışı|girişi|il|ilçe|köyü|koyu|merkezi|merkez|kışla|kislasi|kışlası|tabur|tugay|bölük)\b/gi, ' ')
+          .replace(
+            /\b(kavşağı|kavsagi|kavşak|kontrol|noktası|noktasi|mola|yeri|istikameti|istikamet|yolu|çıkışı|girişi|il|ilçe|köyü|koyu|merkezi|merkez|kışla|kislasi|kışlası|tabur|tugay|bölük)\b/gi,
+            ' '
+          )
           .replace(/\s+/g, ' ')
           .trim();
         if (t.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, '').length >= 3) A.push({ ham: p.trim(), t });
@@ -128,11 +138,12 @@ function frFark(a, b) {
 async function frEslestir(metin) {
   const D = await yaDizin(),
     ada = new Map();
-  D.forEach(r => {
-    let a = ada.get(r.k);
-    if (!a) ada.set(r.k, (a = []));
-    a.push(r);
-  });
+  for (let i = 0; i < D.n; i++) {
+    const k = yaSade(D, i),
+      a = ada.get(k);
+    if (a) a.push(i);
+    else ada.set(k, [i]);
+  }
   let onc = haritaMerkez() || [39, 35];
   const turP = t => (t[0] === 'y' ? +t[1] : 5),
     S = [];
@@ -142,7 +153,10 @@ async function frEslestir(metin) {
       tahmin = false;
     if (!ad) {
       /* kelimelerden biri (uzundan kısaya) tam eşleşiyor mu */
-      const kel = k.split(' ').filter(x => x.length >= 3).sort((x, y) => y.length - x.length);
+      const kel = k
+        .split(' ')
+        .filter(x => x.length >= 3)
+        .sort((x, y) => y.length - x.length);
       for (const x of kel) if ((ad = ada.get(x))) break;
     }
     if (!ad && k.length >= 5) {
@@ -165,11 +179,15 @@ async function frEslestir(metin) {
     }
     const cos = Math.cos((onc[0] * Math.PI) / 180);
     const r = ad
-      .slice()
-      .sort((x, y) => ((x.la - onc[0]) ** 2 + ((x.lo - onc[1]) * cos) ** 2) * (1 + turP(x.tur) * 0.15) - ((y.la - onc[0]) ** 2 + ((y.lo - onc[1]) * cos) ** 2) * (1 + turP(y.tur) * 0.15))[0];
+      .map(i => yaKayit(D, i))
+      .sort(
+        (x, y) =>
+          ((x.la - onc[0]) ** 2 + ((x.lo - onc[1]) * cos) ** 2) * (1 + turP(x.tur) * 0.15) -
+          ((y.la - onc[0]) ** 2 + ((y.lo - onc[1]) * cos) ** 2) * (1 + turP(y.tur) * 0.15)
+      )[0];
     onc = [r.la, r.lo];
     const tur = YA_TUR[r.tur] || r.tur;
-    S.push({ ham: a.ham, tahmin, sec: true, bulunan: { ll: [r.la, r.lo], ad: r.ad, alt: tur + (r.yk ? ' · ' + r.yk + ' yakını' : '') } });
+    S.push({ ham: a.ham, tahmin, sec: true, bulunan: { ll: [r.la, r.lo], ad: r.ad, alt: tur + ' · ' + ilceTam([r.la, r.lo]) } });
   }
   /* art arda aynı yer tek */
   return S.filter((x, i) => !x.bulunan || !S[i - 1] || !S[i - 1].bulunan || S[i - 1].bulunan.ad !== x.bulunan.ad);
@@ -181,7 +199,11 @@ function frCiz(ov, L_, metin) {
   if (!B.length) {
     htmlYaz(
       g,
-      araBos('ara', 'Yer adı bulunamadı', 'Fotoğrafta okunabilir yer adı bulunamadı. Yazının net, düz ve iyi ışıkta çekildiğinden emin olun.') +
+      araBos(
+        'ara',
+        'Yer adı bulunamadı',
+        'Fotoğrafta okunabilir yer adı bulunamadı. Yazının net, düz ve iyi ışıkta çekildiğinden emin olun.'
+      ) +
         (metin.trim() ? '<details class="fr-ham"><summary>Okunan yazı</summary><pre>' + esc(metin.slice(0, 2000)) + '</pre></details>' : '')
     );
     return;
@@ -202,7 +224,9 @@ function frCiz(ov, L_, metin) {
           ' · okunan: “' +
           esc(x.ham.slice(0, 40)) +
           '”</span></span></label>'
-        : '<div class="satir fr-satir bulunamadi"><span class="satir-govde"><span class="satir-alt">Bulunamadı: “' + esc(x.ham.slice(0, 50)) + '”</span></span></div>'
+        : '<div class="satir fr-satir bulunamadi"><span class="satir-govde"><span class="satir-alt">Bulunamadı: “' +
+          esc(x.ham.slice(0, 50)) +
+          '”</span></span></div>'
     ).join('') +
     '</div>';
   htmlYaz(g, h);

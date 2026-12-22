@@ -158,6 +158,15 @@ function navKosul() {
     return false;
   }
 }
+/* Harita görünmüyor mu (menü, pencere ya da şarj tasarruf ekranı üstünde): araç ve harita kaydırılmaz, kare çizilmez (v248; önceden altta
+   saniyede 15–30 kare çizilmeye devam ediyordu). Örten kapanınca döngü 400 ms içinde kaldığı yerden sürer. */
+function haritaOrtulu() {
+  try {
+    return SRJ.acik || !!pencereUst() || $('cekmece').classList.contains('acik');
+  } catch (_) {
+    return false;
+  }
+}
 /* aracın ekranda durduğu yer: görünen harita alanının (üst bant ile alt panel arası) alt bölümü; kuzey yukarıyken ortası */
 function navCapa() {
   const an = performance.now();
@@ -177,10 +186,11 @@ function navYakinlik() {
   if (a === b || (NV.zHedef !== a && NV.zHedef !== b)) NV.zHedef = f(kh);
   return NV.zHedef;
 }
-/* gösterilen konum: güzergah üzerindeyken güzergaha oturtulur ve iki GPS arası hızla ilerletilir (kesintisiz kayma); dışındayken GPS yumuşatılır */
+/* gösterilen konum: güzergahın yolundayken güzergaha oturtulur ve iki GPS arası hızla ilerletilir (kesintisiz kayma); başka yoldayken ya da
+   dışındayken GPS yumuşatılır (390 CS.yanYol) */
 function navKonum(dt) {
   const an = Date.now();
-  if (!offRoute && R.length > 1) {
+  if (!offRoute && !CS.yanYol && R.length > 1) {
     let h = prog;
     const yas = (an - (lastFixT || 0)) / 1000;
     if (speed > 2 && yas >= 0 && yas < 12 && !yolMola()) h = Math.min(prog + speed * yas, prog + 250);
@@ -313,6 +323,7 @@ function navBitir() {
    rahatlar); hiçbir şey kıpırdamıyorsa birkaç kare sonra durur, yeni konum ya da dokunuşta navUyanmali() yeniden başlatır. */
 function navKare() {
   NV.af = 0;
+  if (NV.acik && haritaOrtulu()) return;
   const simdi = performance.now();
   if (simdi - (NV.sonKare || 0) < NV.aralik - 5) {
     navSonraki();
@@ -496,6 +507,7 @@ function navSonraki() {
 }
 /* Uyuyan navigasyon döngüsü yeniden başlamalı mı: kip değişimi, yeni konum, hareket, dokunuş, çapa ya da yön farkı */
 function navUyanmali() {
+  if (haritaOrtulu()) return false;
   const k = navKosul();
   if (k !== NV.acik) return true;
   if (!NV.acik) return !!DON.aci && !(NV.dondur && !follow);
@@ -510,6 +522,25 @@ function navUyanmali() {
   if (performance.now() > NV.zT && Date.now() - NV.zElleT > 30000 && Math.abs(navYakinlik() - map.getZoom()) >= 0.5) return true;
   return NV.d != null && !offRoute && Math.abs(prog - NV.d) > 12;
 }
+/* Giderken çizim harita en çok 2 kat çözünürlükle çizilir (iPhone'da 3 yerine: GPU'nun boyadığı nokta yarıdan aza iner, kayan haritada
+   fark görülmez); durunca tam çözünürlüğe döner. Geçişte 4 sn beklenir: dur-kalkta gidip gelmez. */
+function vkCozunurluk() {
+  const m = VK.m,
+    tam = Math.min(window.devicePixelRatio || 1, 3);
+  if (!m || !m.setPixelRatio || tam <= 2) return;
+  const r = NV.acik && speed > 3 ? 2 : tam;
+  if (m._hisarPr == null) m._hisarPr = tam;
+  if (m._hisarPr === r) {
+    NV.prT = 0;
+    return;
+  }
+  if (!NV.prT) NV.prT = Date.now();
+  else if (Date.now() - NV.prT > 4000) {
+    NV.prT = 0;
+    m._hisarPr = r;
+    m.setPixelRatio(r);
+  }
+}
 /* döngüyü hemen uyandırır (dokunuş, pusula, takibe dönüş) */
 function navUyandir() {
   NV.sakin = 0;
@@ -518,6 +549,8 @@ function navUyandir() {
 }
 setInterval(() => {
   try {
+    vkCozunurluk();
+    if (watchId == null && !NV.acik && !DON.aci) return; // intikal yokken yapacak iş yok
     if (!NV.af && navUyanmali()) navUyandir();
     /* yanlışlıkla kaydırılan harita: araç hareket halindeyse ve 25 sn dokunulmadıysa takibe kendiliğinden döner
        (bir pencere ya da yol tarifi açıkken dönmez: kullanıcı haritada seçenek inceliyordur) */
@@ -637,7 +670,16 @@ const lyPas = L.polyline([], {
 const lyAkis = L.polyline([], { opacity: 0, interactive: false });
 /* Konvoy aracı: tasarım sisteminin araç işareti (büyük, dolu). .dn = dönen ok (çekirdeğin render'ı ve navigasyon döngüsü yönü buna yazar;
    daire ve gölgesi dönmez); uzaktan izlerken mavi. sol: eski imza için durur (araç artık yandan çizilmiyor). */
-const busHtml = (sol, izle) => '<div class="arac-isaret hrt-arac' + (izle ? ' hrt-izle' : '') + '"><i>' + ik('yon', 'dn') + '</i></div>';
+// u: aracın üstten görünüşü (620 aracUst; tip bilinmiyorsa '' → ok)
+const busHtml = (sol, izle, u) =>
+  '<div class="arac-isaret hrt-arac' +
+  (izle ? ' hrt-izle' : '') +
+  (u ? ' ustten' : '') +
+  '"><i>' +
+  (u ? '' : ik('yon', 'dn')) +
+  '</i>' +
+  (u ? aracUstSvg(u, 'dn') : '') +
+  '</div>';
 const busIcon = L.divIcon({ className: '', html: busHtml(false, false), iconSize: [0, 0] });
 let busYon = '';
 const bus = L.marker([0, 0], { icon: busIcon, zIndexOffset: 1000, donYok: true, keyboard: false });

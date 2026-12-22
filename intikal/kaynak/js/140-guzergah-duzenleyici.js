@@ -991,6 +991,7 @@ function gzrBantTazele() {
   else if (DZ.surukle) m = 'Durak sürükleme açık: durağı parmağınızla taşıyın, bırakınca kaydedilir.';
   yaz($('plBantT'), m);
   sinifYaz(b, 'acik', !!m);
+  haritaSecYaz();
 }
 // Haritaya dokunarak durak ekleme kipini açar (düzenleyici kapanır; "Bitir" ile listeye dönülür)
 function dzHaritaAc() {
@@ -1000,6 +1001,7 @@ function dzHaritaAc() {
     DZ.pv = CFG.pv;
   }
   DZ.sec = true;
+  rotaKatmanUygula();
   DZ.secSay = 0;
   pencereKapat('ovDz');
   geriEkle('dzHarita', dzHaritaBitir);
@@ -1023,6 +1025,7 @@ async function dzHaritadanEkle(ll) {
 // İğne sürükleme kipini açar/kapatır (acik verilmezse tersine çevirir)
 function dzSurukleDegis(acik) {
   DZ.surukle = acik == null ? !DZ.surukle : !!acik;
+  rotaKatmanUygula();
   menuDurum('bSurukle', DZ.surukle);
   menuDurum('dzSurB', DZ.surukle);
   pins.forEach(m => {
@@ -1124,6 +1127,10 @@ map.on('contextmenu', async e => {
 });
 // Nokta bilgisi penceresinden: bu konumu güzergaha durak olarak ekler
 async function dzBurayaDurak(ll) {
+  if (!hesapVar() || !yerKapiAcik('bDuzenle')) {
+    toast('Güzergahı değiştirme yetkiniz yok');
+    return;
+  }
   if (!(await onay('Buraya durak ekle', 'Bu konum güzergaha yeni kontrol noktası olarak eklensin mi?', { evet: 'Durak ekle' }))) return;
   const ad = (await yerAdi(ll, 12, ['town', 'city', 'county', 'village'])) || 'Yeni nokta';
   const n = await gzrAdSor('Yeni durak', 'Durak güzergaha en uygun sıraya eklenir ve kaydedilir.', ad, 'Ekle ve kaydet');

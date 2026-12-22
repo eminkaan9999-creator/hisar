@@ -1,6 +1,6 @@
 // ===== Yol tipi ve hız sınırı göstergesi (#hizTab), araç sınıfı (#ovHizS), emniyet kuralları (#ovKural), sürüş süresi =====
-// Geçerli sınır: araç sınıfının o yol tipindeki sınırı (yoldaki levha daha düşükse o), konvoyun hız sınırı (HIK.lim) daha
-// düşükse o. Yol tipi haritadan (Nominatim) tahmin edilir. Kural dosyası kurucunun yüklediği üçüncü taraf verisidir:
+// Geçerli sınır: araç sınıfının o yol tipindeki sınırı, konvoyun hız sınırı (HIK.lim) daha düşükse o. Yol tipi telefondaki harita
+// verisinden bulunur (025; konum hiçbir yere gönderilmez). Kural dosyası kurucunun yüklediği üçüncü taraf verisidir:
 // içindeki her yazı esc() ile, her sayı sayıya çevrilerek yazılır.
 
 // Karayolları Trafik Yönetmeliği genel sınırları: [yerleşim yeri içi, bölünmemiş yol, bölünmüş yol, otoyol]
@@ -50,132 +50,33 @@ function benimSinif() {
   if (sn === 'binek' || sn === 'hafif') return 'Otomobil';
   return 'Minibüs/Otobüs';
 }
-// Bulunulan yolun tipini haritadan öğrenir (400 m'de ya da 5 dk'da bir; en sık 45 sn'de bir; 10 sn zaman aşımı)
+/* Bulunulan yolun tipini kendi haritamızın verisinden öğrenir (025): en sık 5 sn'de bir, araç 60 m'den az yer değiştirdiyse 30 sn'de
+   bir. Yakında yol yoksa ya da parça okunamadıysa son yol 300 m boyunca geçerli kalır: kışla yolunun 50 sınırı anayolda sürüp komutana
+   yanlış ihlal gönderiyordu (v248). */
 async function yolTipiGuncelle(ll) {
-  if (GUV) return yolTipiYerel(ll); /* güvenli mod (001): adres servisine konum gitmez; yol tipi kendi haritamızdan */
-  if (!ll || navigator.onLine === false) return;
-  if (KRL.yolLL && hav(KRL.yolLL, ll) < 400 && Date.now() - KRL.yolT < 5 * 60000) return;
-  if (Date.now() - KRL.yolT < 45000) return;
-  KRL.yolT = Date.now();
-  KRL.yolLL = ll.slice();
-  const ac = new AbortController(),
-    zt = setTimeout(() => ac.abort(), 10000);
-  try {
-    const r = await fetch(
-      'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&extratags=1&addressdetails=1&accept-language=tr&lat=' +
-        (+ll[0]).toFixed(5) +
-        '&lon=' +
-        (+ll[1]).toFixed(5),
-      { signal: ac.signal }
-    );
-    const j = await r.json();
-    const tip = j.category === 'highway' || j.class === 'highway' ? String(j.type || '') : '';
-    const e = j.extratags || {},
-      a = j.address || {};
-    let i = 1;
-    if (/^motorway/.test(tip)) i = 3;
-    else if (/^trunk/.test(tip) || (/^primary/.test(tip) && e.oneway === 'yes')) i = 2;
-    else if (
-      /residential|living_street|service|pedestrian/.test(tip) ||
-      (/tertiary|secondary|unclassified/.test(tip) && (a.neighbourhood || a.quarter || a.suburb))
-    )
-      i = 0;
-    const ms = parseInt(e.maxspeed, 10);
-    KRL.yol = {
-      i,
-      ad: String(j.name || a.road || '').slice(0, 60),
-      tip,
-      ms: isFinite(ms) && ms >= 5 && ms <= 200 ? ms : null,
-      t: Date.now()
-    };
-    hizCiz();
-  } catch (_) {
-  } finally {
-    clearTimeout(zt);
-  }
-}
-/* Güvenli modda yol tipi kendi haritamızdan bulunur (OpenMapTiles "transportation" katmanı, ekrandaki çizim haritanın aracın çevresinde
-   çizdiği yollar; adres servisine hiçbir şey gitmez): otoyol → Otoyol; ana yol (trunk) ya da tek yönlü birincil yol → Bölünmüş yol;
-   ara yol ve servis yolu → Yerleşim yeri içi; kalanı Bölünmemiş yol. En sık 5 sn'de bir; araç 60 m'den az yer değiştirdiyse 30 sn'de bir.
-   Çizim harita kapalıysa, araç ekranda değilse ya da 35 m içinde yol yoksa son bulunan kalır. */
-let YOL_KAT = null;
-function yolTipiYerel(ll) {
-  const m = VK.m;
-  if (!ll || !m || !VK.acik || !VK.hazir || Date.now() - KRL.yolT < 5000) return;
-  if (KRL.yolLL && hav(KRL.yolLL, ll) < 60 && Date.now() - KRL.yolT < 30000) return;
-  let en = null;
-  try {
-    if (!YOL_KAT || YOL_KAT.m !== m || YOL_KAT.s !== VK.stil)
-      YOL_KAT = {
-        m,
-        s: VK.stil,
-        L: m
-          .getStyle()
-          .layers.filter(l => l['source-layer'] === 'transportation' && l.type === 'line')
-          .map(l => l.id)
-      };
-    const n = m.project([+ll[1], +ll[0]]),
-      c = m.getCanvas(),
-      w = c.clientWidth,
-      h = c.clientHeight;
-    if (!YOL_KAT.L.length || !(n.x >= 0 && n.y >= 0 && n.x <= w && n.y <= h)) return;
-    const F = m.queryRenderedFeatures(
-        [
-          [n.x - 40, n.y - 40],
-          [n.x + 40, n.y + 40]
-        ],
-        { layers: YOL_KAT.L }
-      ),
-      cos = Math.cos((ll[0] * Math.PI) / 180),
-      K = 111320,
-      px = ll[1] * cos * K,
-      py = ll[0] * K;
-    for (const f of F) {
-      const g = f.geometry,
-        sinif = f.properties && f.properties.class;
-      if (!g || !sinif || /rail|transit|ferry|path|track|aerialway|pier|bridge/.test(sinif)) continue;
-      const hatlar = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
-      for (const hat of hatlar)
-        for (let i = 0; i + 1 < hat.length; i++) {
-          const ax = hat[i][0] * cos * K,
-            ay = hat[i][1] * K,
-            dx = hat[i + 1][0] * cos * K - ax,
-            dy = hat[i + 1][1] * K - ay,
-            L2 = dx * dx + dy * dy,
-            t = L2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)) : 0,
-            d = Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-          if (!en || d < en.d) en = { d, p: f.properties };
-        }
-    }
-  } catch (_) {
-    return;
-  }
-  KRL.yolT = Date.now();
-  KRL.yolLL = ll.slice();
-  if (!en || en.d > 35) return;
-  const sinif = String(en.p.class),
-    i =
-      sinif === 'motorway'
-        ? 3
-        : sinif === 'trunk' || (sinif === 'primary' && +en.p.oneway === 1)
-          ? 2
-          : /^(minor|service)$/.test(sinif)
-            ? 0
-            : 1;
-  KRL.yol = { i, ad: '', tip: sinif, ms: null, t: Date.now() };
-  hizCiz();
+  const t = Date.now();
+  if (!ll || t - KRL.yolT < 5000 || (KRL.yolLL && hav(KRL.yolLL, ll) < 60 && t - KRL.yolT < 30000)) return;
+  KRL.yolT = t;
+  const yer = (KRL.yolLL = [+ll[0], +ll[1]]);
+  await yolVerisiAl(yer);
+  if (KRL.yolLL !== yer) return; /* bu arada yeni konum geldi */
+  const y = yolBak(yer);
+  if (y && y.i >= 0) KRL.yol = { ...y, t, ll: yer };
+  else if (KRL.yol && hav(KRL.yol.ll, yer) > 300) KRL.yol = null;
+  if (!document.hidden) hizCiz();
 }
 // Geçerli hız sınırı: {v, sinif, yol, kaynak: 'yol' | 'konvoy', tablo (sınıfın o yoldaki sınırı)}; bilinmiyorsa null
 function hizSiniri() {
   const T = hizTablo(),
     s = benimSinif(),
     row = T[s];
+  /* 90 sn'dir yenilenmeyen yol tipi (konum gelmiyor) kullanılmaz: o sürede yalnız konvoy sınırı geçerlidir */
+  const yol = KRL.yol && Date.now() - KRL.yol.t < 90000 ? KRL.yol : null;
   let v = null,
     tablo = null,
     kaynak = '';
-  if (KRL.yol && Array.isArray(row)) {
-    tablo = +row[KRL.yol.i];
-    v = KRL.yol.ms && (!isFinite(tablo) || KRL.yol.ms < tablo) ? KRL.yol.ms : tablo;
+  if (yol && Array.isArray(row)) {
+    v = tablo = +row[yol.i];
     kaynak = 'yol';
   }
   try {
@@ -185,7 +86,7 @@ function hizSiniri() {
     }
   } catch (_) {}
   if (!(v > 0)) return null;
-  return { v, sinif: s, yol: KRL.yol ? YOL_AD[KRL.yol.i] : '', kaynak, tablo };
+  return { v, sinif: s, yol: yol ? YOL_AD[yol.i] : '', kaynak, tablo };
 }
 // Takip ya da araç katılımı sürüyor mu (gösterge ve sürüş süresi yalnız o zaman)
 function hizAktifMi() {
@@ -313,7 +214,7 @@ function hizSinifSec() {
   yerBasaAl(ov);
 }
 // Sürüş süresini sayar (devamlı ve son 24 saat), sınıra yaklaşınca ve aşınca uyarır; gece intikalini hatırlatır;
-// ekran açıkken yol tipini günceller. 10 sn'de bir çalışır.
+// yol tipini günceller. 10 sn'de bir çalışır.
 function kuralTick() {
   try {
     if (!hizAktifMi()) {
@@ -324,10 +225,8 @@ function kuralTick() {
       ll = tk ? lastFix : AR.ll,
       sp = ((tk ? speed : AR.sp) || 0) * 3.6;
     if (!ll) return;
-    if (!document.hidden) {
-      yolTipiGuncelle(ll);
-      hizCiz();
-    }
+    yolTipiGuncelle(ll).catch(() => {});
+    if (!document.hidden) hizCiz();
     const pl = kendiPlaka();
     const k = kurallar(),
       S = KRL.surus,

@@ -395,12 +395,15 @@ function plOnizle() {
       }).addTo(PL.ly)
     );
   } catch (_) {}
-  if (p.n.length < 2 || GUV) return; /* güvenli modda yol servisine istek gitmez (001): plan düz çizgilerle görünür */
+  if (p.n.length < 2) return;
   const ks = p.n.map(x => (+x.ll[1]).toFixed(5) + ',' + (+x.ll[0]).toFixed(5)).join(';');
   PL.osrm = ks;
   PL.osrmZ = setTimeout(async () => {
     try {
-      const j = await gzrGetir('https://router.project-osrm.org/route/v1/driving/' + ks + '?overview=simplified&geometries=geojson', 10000);
+      // güvenli modda yol servisine istek gitmez (001): yol telefonda hesaplanır (515)
+      const j = GUV
+        ? await yaYol(p.n.map(x => x.ll))
+        : await gzrGetir('https://router.project-osrm.org/route/v1/driving/' + ks + '?overview=simplified&geometries=geojson', 10000);
       const rt = j && j.routes && j.routes[0];
       if (PL.osrm !== ks || !PL.ly || !rt || !rt.geometry || !Array.isArray(rt.geometry.coordinates)) return;
       const renk = getComputedStyle(document.documentElement).getPropertyValue('--altin').trim();
@@ -435,7 +438,7 @@ async function plUygula(p, sessiz) {
       (konvoyCanli() ? 'Kanalda süren bir intikal var: yeni plan onu izleyenlerin ekranını da değiştirir. ' : '') +
         'Güzergah ' +
         p.n.length +
-        ' noktaya, araç ve personel bilgileri bu plana göre değişir; gidiş ve dönüş ilerlemesi sıfırlanır. Bugünkü intikalin raporunu önce Menü → Raporlar → İntikal raporu ile kaydedin.',
+        ' noktaya, araç ve personel bilgileri bu plana göre değişir; gidiş ve dönüş ilerlemesi sıfırlanır. Bugünkü intikalin raporunu önce Tümü → İntikal raporu ile kaydedin.',
       { evet: 'Uygula' }
     ))
   )
@@ -474,6 +477,7 @@ async function plUygula(p, sessiz) {
       P
     );
   }
+  if (p.hz) n.hz = 1; // hızlı konvoy izin beklemeden kurulur: araçları "izinsiz hareket" sayılmaz (670)
   CFG.n = n;
   CFG.p = P;
   CFG.po = {};

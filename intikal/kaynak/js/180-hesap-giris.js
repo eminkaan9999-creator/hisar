@@ -376,7 +376,7 @@ async function hesapIslem(islem, yenidenAd, km) {
 // Giriş / başvurunun ağ kısmı; ardından yapılacak bir iş (yeniden deneme) varsa onu döndürür
 async function hesapGonder(islem, ad, girisAd, profil, yenidenAd, km) {
   const kayit = islem === 'kayit';
-  // ad rütbesiyle yazıldı ("Uzm.Çvş. Ad SOYAD", uygulamanın gösterdiği gibi) ama hesap rütbesiz adla açılmış: rütbesi atılıp yeniden denenir
+  // ad rütbesiyle yazıldı ("Uzm.Çvş. Murat DEMİR", uygulamanın gösterdiği gibi) ama hesap rütbesiz adla açılmış: rütbesi atılıp yeniden denenir
   const rutbesiz = j => {
     const y = ad.replace(/^(?:[A-Za-zÇĞİÖŞÜçğıöşü]+\.\s*)+/, '').trim();
     return !kayit && !yenidenAd && y && y !== ad && /hesap bulunamadı/i.test((j && j.hata) || '') ? y : '';
@@ -506,8 +506,9 @@ function hesapAcildi() {
     if (store.get('it_izle') && !CS.izle && watchId == null) izlemeBaslat(true);
     if (aracRol() && store.get('it_aracAktif')) aracBasla();
   } catch (_) {}
-  izleyenPlanla();
+  izleyenPlanla(60000);
   basvuruPlanla(4000);
+  izciKisiKimlik().then(izciMenu, () => {}); // "Kilitliyken konum" durumu bu hesabındır (230)
   setTimeout(profilEksikKontrol, 800);
 }
 
@@ -577,6 +578,19 @@ async function hesapCikis() {
 }
 // Yereldeki hesap, oturum ve anahtar kayıtlarını ve bellekteki sohbet anahtarlarını siler
 function hesapYerelSil() {
+  // konum paylaşımı bu hesabındır: son satır ("ayrıldı") hesabın kodu silinmeden yazılmaya başlar, sonra izleme bırakılır
+  try {
+    if (AR.w != null) {
+      konumBirak(AR.w);
+      AR.w = null;
+      store.set('it_aracAktif', 0);
+      aracGonder(true);
+    }
+    if (CK.w != null) canliDurdur();
+  } catch (_) {}
+  ['it_og', 'it_taslak', 'it_msjGiz', 'it_gorev'].forEach(k => store.del(k));
+  IZ.kurT = IZ.magT = 0;
+  IZ.pen = null;
   store.set('it_hesap', null);
   store.set('it_ecdh', null);
   store.set('it_oturum', null);
@@ -599,6 +613,9 @@ function hesapMenuGuncelle() {
   const h = store.get('it_hesap');
   menuDurum('bProfil', h && h.c && hesapVar() && !h.profil ? 'Eksik' : null, 'uyari');
   rozetYaz('bIzl', h && h.c && (h.kurucu || h.yetkili) ? HS_BEKLEYEN : 0);
+  try {
+    menuHesapYaz(); // üst çubuktaki hesap harfi (560): giriş ve çıkışta hemen değişsin
+  } catch (_) {}
 }
 // Mesaj ekranında göndereni "Ad (cihaz · KOD)" biçiminde yazar
 const kimYaz = k =>
@@ -658,17 +675,15 @@ function hsOgBirlestir(a, b) {
     .forEach(([k, t]) => (y[k] = t));
   return y;
 }
-// İzleyen kaydını dakikada bir yeniler (uygulama arka plandayken yazmaz)
+// İzleyen kaydı: ilki ms sonra, sonra dakikada bir (telefon elde değilken 2 dakikada bir; "çevrimiçi" sınırı 3 dakika) öbür
+// okumalarla birlikte yenilenir; uygulama arka plandayken yazılmaz
 function izleyenPlanla(ms) {
   clearTimeout(HS_IZ);
-  HS_IZ = setTimeout(
-    () => {
-      if (CFG && CFG.c && !document.hidden) izleyenBildir();
-      izleyenPlanla();
-    },
-    ms != null ? ms : 60000
-  );
+  HS_IZ = setTimeout(() => {
+    if (CFG && CFG.c && !document.hidden) izleyenBildir();
+  }, ms);
 }
+agIsi(agAra(60000, 120000), () => CFG && CFG.c && izleyenBildir());
 // Gerçek adlı izleyen hesaplar
 async function izleyenler() {
   return (await izleyenlerHam()).filter(o => gercekAd(o.ad));

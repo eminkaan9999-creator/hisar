@@ -392,13 +392,57 @@ function poiDetay(p) {
   // "Durak ekle" yol tarifi açıkken ona, değilse güzergah düzenleyicisine ekler; menüde gizli işe kapı olmaz
   const durakYok = !document.body.classList.contains('ytAcik') && !yerKapiAcik('bDuzenle'),
     yolYok = !yerKapiAcik('bYt');
+  // hızlı konvoy güzergahı herkes için değiştirir: "Yola çık" seçeneklerindeki gibi yalnız komutana (560 YOLA_CIK)
+  const gitYok = watchId != null || !menuSatirAcik('bHizli') || !menuKomutanMi();
+  gizle($('pdGit'), gitYok);
   gizle($('pdDurak'), durakYok);
   gizle($('pdYol'), yolYok);
-  gizle($('pdAlt'), durakYok && yolYok);
+  gizle($('pdAlt'), durakYok && yolYok && gitYok);
   $('pdYol').href = 'geo:' + (+p.ll[0]).toFixed(6) + ',' + (+p.ll[1]).toFixed(6);
   pencereAc('ovPoi');
   yerBasaAl('ovPoi');
 }
+/* Açık yer kartının yerini haritada gösterir (v248): kırmızı iğne konur, harita iğne kartın üstünde kalan alanın ortasına gelecek
+   kadar kayar. Kart kapanınca iğne kalkar */
+function yerOdakla(ll) {
+  try {
+    // yolda ve konvoy izlenirken: harita araçtan ayrılır (kuzeye döner), kart kapanınca araca geri döner
+    if ((watchId != null || CS.izle) && follow) {
+      POI.takip = 1;
+      follow = false;
+    }
+    haritaGez();
+    document.body.classList.add('yerAcik');
+    const z = Math.max(map.getZoom(), 14),
+      sh = $('ovPoi').querySelector('.sheet'),
+      kart = sh && innerHeight > innerWidth ? sh.offsetHeight : 0 /* yatayda kart sağ sütundadır */,
+      kap = map.getSize().y,
+      orta = (NAVP.ust + (kap - Math.max(kart, NAVP.alt))) / 2;
+    map.setView(map.unproject(map.project(ll, z).add([0, kap / 2 - orta]), z), z);
+    if (!POI.igne)
+      POI.igne = L.marker(ll, {
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 2000,
+        icon: L.divIcon({
+          className: 'yer-igne',
+          iconSize: [0, 0],
+          html: '<svg viewBox="0 0 40 52"><path d="M20 1C9.5 1 1 9.3 1 19.6 1 33 20 51 20 51s19-18 19-31.4C39 9.3 30.5 1 20 1z" fill="#d8323a" stroke="#fff" stroke-width="2"/><circle cx="20" cy="19.5" r="7" fill="#fff"/></svg>'
+        })
+      });
+    POI.igne.setLatLng(ll);
+    if (!map.hasLayer(POI.igne)) POI.igne.addTo(map);
+  } catch (_) {}
+}
+document.addEventListener('pencere:kapandi', e => {
+  if (!e.target || e.target.id !== 'ovPoi') return;
+  document.body.classList.remove('yerAcik');
+  if (POI.igne && map.hasLayer(POI.igne)) map.removeLayer(POI.igne);
+  if (POI.takip) {
+    POI.takip = 0;
+    if ((watchId != null || CS.izle) && !document.body.classList.contains('ytAcik')) ortala();
+  }
+});
 // Ayrıntısı açık yerin adı
 function poiAkAd() {
   const p = POI.ak;
@@ -411,6 +455,13 @@ function poiYolTarifi(e) {
   if (!p) return;
   pencereKapat('ovPoi');
   ytAc({ ad: poiAkAd(), ll: p.ll.slice() });
+}
+// "Buraya yola çık": açık yer varış olacak şekilde hızlı konvoy
+function poiGit() {
+  const p = POI.ak;
+  if (!p) return;
+  pencereKapat('ovPoi');
+  hizliAc({ ad: poiAkAd(), ll: p.ll.slice() });
 }
 // "Durak ekle": yol tarifi açıkken ona durak, değilse güzergah düzenleyicisinde taslak nokta
 function poiDurak() {

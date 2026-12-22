@@ -26,6 +26,11 @@ function msjHedef(c) {
   const h = kendi(MS.kisi, c);
   if (h && pubNormal(h.pub)) return h;
   const k = kisiBilgi(c);
+  if (!k.pub) {
+    // kişi listesi henüz okunamadı (çevrimdışı açılış): bu kişiyle çözülebilmiş son özel mesajdaki anahtar kullanılır
+    const m = MS.L.filter(x => x.ozel && ((x.kim && x.kim.c === c && x.kim.pub) || (x.to && x.to.c === c && x.to.pub))).pop();
+    if (m) k.pub = m.kim.c === c ? m.kim.pub : m.to.pub;
+  }
   if (!k.pub) return h || null;
   const y = Object.assign({}, h || {}, { c, ad: (h && h.ad) || k.ad, pub: k.pub, rol: (h && h.rol) || k.rol || '' });
   MS.kisi[c] = y;
@@ -87,8 +92,9 @@ function msjHataMetni(r) {
 }
 
 // ---- doğrudan gönderim (başka alanların kullandığı) ----
-// Metin mesajı gönderir; kime: '' konvoy, '<kod>' kişiye özel. Gönderildiyse true.
-async function msjGonder(txt, kime) {
+// Metin mesajı gönderir; kime: '' konvoy, '<kod>' kişiye özel. Gönderildiyse true. id: yeniden denenen iletinin kimliği (yanıtı
+// yolda kaybolmuş ileti ikinci kez yazılmaz)
+async function msjGonder(txt, kime, id) {
   txt = String(txt || '')
     .trim()
     .slice(0, 2000);
@@ -99,7 +105,7 @@ async function msjGonder(txt, kime) {
     return false;
   }
   const kc = kime !== undefined && kime !== null ? kime : ($('msjKime') && $('msjKime').value) || '';
-  const r = await msjYolla({ id: yeniId(), t: Date.now(), txt, kime: kc, kim });
+  const r = await msjYolla({ id: id || yeniId(), t: Date.now(), txt, kime: kc, kim });
   if (!r.ok) {
     toast(r.hata === 'alici' && !r.hedef ? 'Alıcı bulunamadı; listeyi yenileyip tekrar deneyin' : msjHataMetni(r));
     return false;

@@ -8,7 +8,7 @@ const KAT = [
   ['yakit', 'Benzinlik', ['fuel'], 'Akaryakıt'],
   ['lokanta', 'Restoran', ['restaurant', 'fast_food', 'food_court']],
   ['otel', 'Otel', ['hotel', 'motel', 'guest_house']],
-  ['otopark', 'Dinlenme', ['services', 'rest_area']],
+  ['kahve', 'Dinlenme', ['services', 'rest_area'], 'Mola yeri'],
   ['kahve', 'Kafe', ['cafe', 'bakery']],
   ['market', 'Market', ['supermarket']],
   ['market', 'AVM', ['mall']],
@@ -21,6 +21,19 @@ const KAT = [
   ['tamir', 'Tamir', ['car_repair', 'tyres']],
   ['simsek', 'Şarj', ['charging_station']]
 ];
+/* Güvenli modda ve internet yokken kategoriler telefondaki dizinden (515) bulunur; dizinde karşılığı olmayan kategori çipi çıkmaz.
+   Kategori adı → [dizindeki türler, yerler tablosundaki tür (470 POI_TUR)] */
+const KAT_DIZIN = {
+  Benzinlik: [['akaryakıt'], 'fuel'],
+  Restoran: [['lokanta'], 'restaurant'],
+  Otel: [['otel'], 'hotel'],
+  Dinlenme: [['dinlenme'], 'services'],
+  Market: [['market'], 'supermarket'],
+  Hastane: [['hastane', 'sağlık'], 'hospital'],
+  Eczane: [['eczane'], 'pharmacy'],
+  Cami: [['cami'], 'place_of_worship'],
+  Polis: [['karakol'], 'police']
+};
 // Kategorinin ekranda görünen adı
 const katAd = k => k[3] || k[1];
 // Boş liste yazısında kullanılan ad ("kayıtlı … bulunamadı"); kısaltmalar büyük harfle kalır
@@ -44,13 +57,28 @@ function haritaMerkez() {
     return null;
   }
 }
+// Çiplerin sırası: yolda en çok arananlar önde
+const KAT_SIRA = ['Benzinlik', 'Dinlenme', 'Hastane', 'Restoran', 'Eczane', 'Otel', 'Market', 'Polis', 'Cami'];
 // Kategori çiplerini kaba bir kez çizer; dokunuş kaptaki tek dinleyiciyle katAc'a gider
 function katCipler(el, kaynak) {
   if (!el || el.dataset.kuruldu) return;
   el.dataset.kuruldu = '1';
-  el.innerHTML = KAT.map(
-    (k, i) => '<button type="button" class="cip" data-is="kat" data-no="' + i + '">' + ik(k[0]) + esc(katAd(k)) + '</button>'
-  ).join('');
+  const sira = k => KAT_SIRA.indexOf(k[1]) + 1 || 99;
+  el.innerHTML = KAT.map((k, i) => [k, i])
+    .filter(([k]) => !GUV || KAT_DIZIN[k[1]])
+    .sort((a, b) => sira(a[0]) - sira(b[0]))
+    .map(
+      ([k, i]) =>
+        '<button type="button" class="cip" data-is="kat" data-no="' +
+        i +
+        '" style="--cip:var(--k-' +
+        k[0] +
+        ',var(--vurgu))">' +
+        ik(k[0]) +
+        esc(katAd(k)) +
+        '</button>'
+    )
+    .join('');
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-is="kat"]');
     if (b) katAc(+b.dataset.no, kaynak);
@@ -59,6 +87,7 @@ function katCipler(el, kaynak) {
 
 // ---------------------------------------------------------------- yer arama ----------------------------------------------------------------
 // sira: son başlatılan aramanın numarası · ac: süren isteğin iptali · L: listedeki kayıtlar · secim: seçim kipinde geri çağrı
+const ARA_YER = 'Yer, adres ya da özellik ara';
 const ARA = { sira: 0, zm: 0, ac: null, q: '', L: [], secim: null, gcAcik: false, son: null };
 // Yer türü adları (Photon/Nominatim'in osm_value/type değerleri)
 const ARA_TUR = {
@@ -231,7 +260,7 @@ async function araUzak(q, no) {
   if (hata && !L_) return { hata };
   return { L: (L_ || []).filter(x => isFinite(x.ll[0]) && isFinite(x.ll[1])) };
 }
-// Yazarken: temizle düğmesi; arama 350 ms ara verince
+// Yazarken: temizle düğmesi; arama telefondaki dizinde hemen (120 ms), internette 350 ms ara verince
 function araGirdi() {
   const q = $('mAra').value;
   gizle($('araTemizle'), !q);
@@ -240,7 +269,7 @@ function araGirdi() {
     araYap('');
     return;
   }
-  ARA.zm = setTimeout(() => araYap(q.trim()), 350);
+  ARA.zm = setTimeout(() => araYap(q.trim()), GUV ? 120 : 350);
 }
 // Klavyenin "Ara" tuşu: beklemeden arar ve klavyeyi kapatır (sonuçlar görünsün)
 function araTus(e) {
@@ -266,7 +295,12 @@ async function araYap(q, hemen) {
     if (ARA.ac) ARA.ac.abort();
   } catch (_) {}
   ARA.ac = null;
-  const yerel = araYerel(q);
+  const kr = koordOku(q),
+    yerel = kr ? [Object.assign(kr, { tur: 'yer', ik: 'hedef' })] : araYerel(q);
+  if (kr) {
+    araCiz({ q, yerel, durum: '' });
+    return;
+  }
   if (q.length < 2) {
     araCiz({ q, yerel, durum: q ? 'kisa' : 'bos' });
     return;
@@ -300,7 +334,7 @@ function araSatir(x, i) {
         ? 'kamyon'
         : x.tur === 'son'
           ? 'gecmis'
-          : 'konum';
+          : x.ik || 'konum';
   const ton = x.ben ? ' vurgu' : x.tur === 'kn' ? (x.gc ? ' olumlu' : ' vurgu') : x.tur === 'arac' ? ' bilgi' : '';
   const bz = yerKonumum(),
     uz = bz && x.ll && !x.ben && !x.gc ? kmYaz(hav(bz, x.ll)) : '';
@@ -309,6 +343,7 @@ function araSatir(x, i) {
     i +
     '"><span class="satir-ik' +
     ton +
+    (x.renk ? '" style="--ton:var(' + x.renk + ')' : '') +
     '">' +
     ik(ik_) +
     '</span><span class="satir-govde"><span class="satir-ad kes-2">' +
@@ -331,6 +366,58 @@ function araBos(ikon, baslik, metin, dugme) {
     metin +
     '</span>' +
     (dugme || '') +
+    '</div>'
+  );
+}
+// Yazılana uyan yer türü ("benzinlik", "hast…"): dokununca o türün yakındaki ve güzergah üstündeki yerleri açılır (katAc)
+function araKategori(q) {
+  if (ARA.secim) return '';
+  const k = araKucuk(q).trim();
+  if (k.length < 3) return '';
+  const T = yaEsTur(k, true) || [];
+  const i = KAT.findIndex(
+    x =>
+      (!GUV || KAT_DIZIN[x[1]]) &&
+      (araKucuk(katAd(x)).startsWith(k) || araKucuk(x[1]).startsWith(k) || (KAT_DIZIN[x[1]] && T.includes(KAT_DIZIN[x[1]][0][0])))
+  );
+  if (i < 0) return '';
+  const x = KAT[i];
+  return (
+    '<div class="liste ara-ozellik"><button type="button" class="satir" data-is="kat" data-no="' +
+    i +
+    '"><span class="satir-ik" style="--ton:var(--k-' +
+    x[0] +
+    ',var(--vurgu))">' +
+    ik(x[0]) +
+    '</span><span class="satir-govde"><span class="satir-ad">' +
+    esc(katAd(x)) +
+    '</span><span class="satir-alt kes">Yakındakiler' +
+    (katRotaVar() ? ' ve güzergah üstündekiler' : '') +
+    '</span></span>' +
+    ik('ileri', 'satir-ok') +
+    '</button></div>'
+  );
+}
+// Yazılana uyan uygulama özellikleri (560 ozellikAra): dokununca o iş açılır
+function araOzellik(q) {
+  const O = ARA.secim ? [] : ozellikAra(q);
+  if (!O.length) return '';
+  return (
+    '<div class="liste ara-ozellik">' +
+    O.map(
+      o =>
+        '<button type="button" class="satir" data-is="ozellik" data-id="' +
+        o.id +
+        '"><span class="satir-ik vurgu">' +
+        ik(o.simge) +
+        '</span><span class="satir-govde"><span class="satir-ad">' +
+        esc(o.ad) +
+        '</span><span class="satir-alt kes">' +
+        esc(o.alt) +
+        '</span></span>' +
+        ik('ileri', 'satir-ok') +
+        '</button>'
+    ).join('') +
     '</div>'
   );
 }
@@ -369,15 +456,23 @@ function araCiz(d) {
     }
     if (!h)
       h = GUV
-        ? araBos('ara', 'Yer arayın', 'İl, ilçe, köy, mahalle, mezra, tepe, akaryakıt, hastane, karakol… Arama telefonun içinde yapılır, hiçbir yere gönderilmez.')
+        ? araBos(
+            'ara',
+            'Yer arayın',
+            'İl, ilçe, köy, mahalle, mezra, tepe, akaryakıt, hastane, karakol… Arama telefonun içinde yapılır, hiçbir yere gönderilmez.'
+          )
         : araBos('ara', 'Yer arayın', 'Kontrol noktası, il, ilçe, köy, adres ya da işletme adı yazın.');
   } else {
-    const hepsi = d.yerel.concat(d.uzak || []);
+    const hepsi = d.yerel.concat(d.uzak || []),
+      oz = araKategori(d.q) + araOzellik(d.q);
+    h += oz;
     if (hepsi.length) h += liste(hepsi);
     if (d.durum === 'kisa') {
-      if (!hepsi.length) h += araBos('ara', 'Biraz daha yazın', 'İnternette aramak için en az iki harf gerekir.');
+      if (!hepsi.length) h += araBos('ara', 'Biraz daha yazın', 'Aramak için en az iki harf gerekir.');
     } else if (d.durum === 'yukleniyor') {
-      h += hepsi.length ? '<p class="ara-bekle dipnot"><span class="donen"></span>İnternette aranıyor…</p>' : araBos('', 'Aranıyor…', '');
+      h += hepsi.length
+        ? '<p class="ara-bekle dipnot"><span class="donen"></span>' + (GUV ? 'Aranıyor…' : 'İnternette aranıyor…') + '</p>'
+        : araBos('', 'Aranıyor…', '');
       durum = 'Aranıyor';
     } else if (d.durum === 'cevrimdisi') {
       h += hepsi.length
@@ -400,7 +495,7 @@ function araCiz(d) {
           '</div></div></div>'
         : araBos('hata', 'Arama yapılamadı', 'Bağlantıyı denetleyip yeniden deneyin.', yeniden);
       durum = 'Arama yapılamadı';
-    } else if (!hepsi.length) {
+    } else if (!hepsi.length && !oz) {
       h += araBos('ara', 'Sonuç bulunamadı', '“' + esc(d.q.slice(0, 60)) + '” için sonuç yok. Farklı yazmayı deneyin.');
       durum = 'Sonuç bulunamadı';
     }
@@ -423,6 +518,22 @@ function araTikla(e) {
     araCiz(ARA.son || { q: '', yerel: araYerel(''), durum: 'bos' });
     return;
   }
+  if (is === 'kat') {
+    $('mAra').value = '';
+    ARA.q = '';
+    ARA.son = null;
+    katAc(+b.dataset.no, '');
+    return;
+  }
+  if (is === 'ozellik') {
+    const s = $(b.dataset.id);
+    $('mAra').value = '';
+    ARA.q = '';
+    ARA.son = null;
+    pencereKapat('ovAra');
+    if (s) s.click();
+    return;
+  }
   if (is !== 'sec') return;
   const x = ARA.L[+b.dataset.no];
   if (!x) return;
@@ -438,15 +549,14 @@ function araTikla(e) {
     sec(x.ben ? { ben: 1, ad: 'Konumunuz' } : { ad: x.ad, ll: x.ll.slice() });
     return;
   }
-  try {
-    map.setView(x.ll, Math.max(map.getZoom(), 15));
-  } catch (_) {}
   poiDetay({ ll: x.ll.slice(), tur: 'yer', ad: x.ad, alt: x.alt });
+  yerOdakla(x.ll);
 }
 // Pencere açılınca: çipler (ilk açılışta), kutudaki yazıya göre liste; kurucu yol tarifini gizlediyse "Yol tarifi al" da yok
 function araAcildi() {
   katCipler($('mKat'), '');
-  if (!ARA.secim) gizle($('araAlt'), !yerKapiAcik('bYt'));
+  // dizin yazmaya başlamadan hazır olsun (açılış kayması bitince)
+  if (GUV && !YA.dizin) setTimeout(() => yaDizin().catch(() => {}), 350);
   const q = $('mAra').value.trim();
   gizle($('araTemizle'), !$('mAra').value);
   araYap(q, !q);
@@ -463,8 +573,8 @@ function araKapandi() {
   const sec = ARA.secim;
   ARA.secim = null;
   yaz($('araBaslik'), 'Ara');
+  $('mAra').placeholder = ARA_YER;
   gizle($('mKat'), false);
-  gizle($('araAlt'), false);
   if (sec) {
     $('mAra').value = '';
     ARA.q = '';
@@ -481,12 +591,10 @@ function araSec(baslik, sec, vazgec) {
   sec.vazgec = vazgec || null;
   ARA.secim = sec;
   yaz($('araBaslik'), baslik);
+  $('mAra').placeholder = baslik;
   gizle($('mKat'), true);
-  gizle($('araAlt'), true);
   pencereAc('ovAra');
-  setTimeout(() => {
-    if (pencereAcikMi('ovAra') && ARA.secim === sec) $('mAra').focus();
-  }, 250);
+  $('mAra').focus({ preventScroll: true }); // dokunuşun içinde: iPhone'da klavye açılsın
 }
 
 // ---------------------------------------------------------------- kategori penceresi ----------------------------------------------------------------
@@ -512,7 +620,7 @@ function katKarolar(ref) {
 // Kategori penceresini açar; çevredeki karoların eksiğini sunucudan ister (bekleyen varsa 15 sn sonra yeniden)
 async function katAc(i, kaynak) {
   const k = KAT[i];
-  if (!k || GUV) return; /* güvenli modda (001) yakındaki yerler sunucunun harita aracısından istenmez; çipler de gizlidir (99) */
+  if (!k) return;
   const no = ++KS.no;
   clearTimeout(KS.t);
   const yeni = KS.i !== i || !pencereAcikMi('ovKat'); // yeni tür ya da ilk açılış: liste başa alınır
@@ -526,6 +634,23 @@ async function katAc(i, kaynak) {
   pencereAc('ovKat');
   if (yeni) yerBasaAl('ovKat');
   katCiz();
+  /* güvenli modda (001) ve internet yokken: telefondaki dizin (515); aranan tür ve konum hiçbir yere gönderilmez */
+  KS.dizin = null;
+  if ((GUV || navigator.onLine === false) && KAT_DIZIN[k[1]]) {
+    let L_ = null;
+    try {
+      L_ = await yaTurListe(KAT_DIZIN[k[1]][0], KAT_DIZIN[k[1]][1], KS.ref);
+    } catch (_) {}
+    if (no !== KS.no) return;
+    // normal modda dizin telefona inmemişse telefonda saklı yerlere bakılır (aşağısı)
+    if (L_ || GUV) {
+      KS.dizin = L_ || [];
+      KS.hata = !L_;
+      KS.yuk = false;
+      katCiz();
+      return;
+    }
+  }
   try {
     await POI.ilk;
   } catch (_) {}
@@ -574,14 +699,17 @@ function katVeri() {
     gor.add(kk);
     L_.push(p);
   };
-  POI.L.forEach(p => {
-    if (k[2].includes(p.tur)) ekle(p);
-  });
-  katKarolar(ref).forEach(q =>
-    (POI.v[q] || []).forEach(n => {
-      if (k[2].includes(n[2])) ekle(poiNesne(n));
-    })
-  );
+  if (KS.dizin) KS.dizin.forEach(ekle);
+  else {
+    POI.L.forEach(p => {
+      if (k[2].includes(p.tur)) ekle(p);
+    });
+    katKarolar(ref).forEach(q =>
+      (POI.v[q] || []).forEach(n => {
+        if (k[2].includes(n[2])) ekle(poiNesne(n));
+      })
+    );
+  }
   L_.forEach(p => {
     if (p.d == null) {
       try {
@@ -705,10 +833,8 @@ function katTikla(e) {
     const p = KS.L[+b.dataset.no];
     if (!p) return;
     pencereKapat('ovKat');
-    try {
-      map.setView(p.ll, Math.max(map.getZoom(), 15));
-    } catch (_) {}
     poiDetay(p);
+    yerOdakla(p.ll);
   }
 }
 // Sıralama sekmesi (Güzergahta ileride / Yakınımda)

@@ -11,7 +11,7 @@ function benimKonum(sure) {
       if (bitti) return;
       bitti = true;
       try {
-        navigator.geolocation.clearWatch(w);
+        konumBirak(w);
       } catch (_) {}
       if (!en && GM.ll && Date.now() - GM.t < 60000) en = { ll: GM.ll, dog: GM.dog || 0 };
       res(en);
@@ -26,8 +26,7 @@ function benimKonum(sure) {
         },
         e => {
           if (e && e.code === 1) son(); // izin yok: beklenmez
-        },
-        { enableHighAccuracy: true, maximumAge: 0, timeout: sure }
+        }
       );
     } catch (_) {
       son();

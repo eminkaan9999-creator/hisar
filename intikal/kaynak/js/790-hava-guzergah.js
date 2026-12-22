@@ -126,7 +126,7 @@ function hzcHesap() {
 function hzcSimge(x, sinif) {
   const pi = ORD[x.k];
   const ll = PTS[pi] ? [PTS[pi][4], PTS[pi][5]] : null;
-  return ik(havaSimge(x, havaGeceMi(ll, x.ts), false), sinif);
+  return havaIk(havaSimge(x, havaGeceMi(ll, x.ts), false), sinif);
 }
 // Ana ekrandaki "Yolda" satırı: ilk riskli nokta, yoksa varış noktasının havası
 function hzcCiz() {

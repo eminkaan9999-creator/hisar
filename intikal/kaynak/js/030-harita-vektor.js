@@ -35,9 +35,12 @@ function donTersVek(x, y) {
     n = Math.sin(a);
   return [x * c - y * n, x * n + y * c];
 } /* ekran yön → kapsayıcı yön */
+// Bu telefon çizim haritayı çizebiliyor mu (WebGL). Daha önce çizdiyse (it_cizim) denenmez: deneme bağlamı açılışı yavaşlatır; artık
+// çizemiyorsa haritayı açma hatası onu geri alır (vkVazgec)
 function vkVarMi() {
   if (VK.yok) return false;
   if (VK.dst != null) return VK.dst;
+  if (store.get('it_cizim') === 1) return (VK.dst = true);
   let ok = false;
   try {
     const c = document.createElement('canvas'),
@@ -70,7 +73,12 @@ function vkYukle() {
   return VK.p;
 }
 /* güvenli modda stil dosyalarının kendi sitemizi gösteren kopyaları (harita/*_g.json; sürümleri sw.js'teki önbellek listesiyle aynı) */
-const vkStilU = ad => (GUV ? 'harita/' + ad + '_g.json?v=7' : 'harita/' + ad + '.json?v=' + VKS);
+const vkStilU = ad => {
+  const d = ad === 'uydu' ? 'gece' : ad; // uydunun yolları ve yazıları gece stilinden türetilir (022)
+  return GUV ? 'harita/' + d + '_g.json?v=7' : 'harita/' + d + '.json?v=' + VKS;
+};
+// Haritaya stil kurar: dosya yüklenir, 022 vkStilDuzelt onu tamamlar (uydu görüntüsü, yurt dışındaki Türkçe adlar)
+const vkStilKur = (m, ad, fark) => m.setStyle(vkStilU(ad), { diff: !!fark, transformStyle: (_, s) => vkStilDuzelt(s, ad) });
 /* güvenli mod: stildeki sahte kök (hisar.yerel) bu uygulamanın harita-tr/ klasörüne çevrilir (001 TR_TABAN) */
 /* Pakette yalnız Latin yazı aralıkları vardır. Sınırın öbür yanından Arapça, Gürcüce tek harf taşıyan parçada o aralığın yazı dosyası
    bulunamayınca MapLibre parçanın tamamını (yollarıyla) sessizce boş sayıyordu: sınır illeri ve bazı il merkezleri 10–12. kademede
@@ -140,7 +148,7 @@ function vkAc(ad) {
           VK.stil = ad;
           VK.hata = 0;
           VK.tamam = 0;
-          VK.m.setStyle(vkStilU(ad), { diff: true });
+          vkStilKur(VK.m, ad, true);
           VK.adK = '';
           VK.adD = 0;
           VK.adT = setTimeout(vkAdlar, 80);
@@ -205,9 +213,14 @@ function vkAraKur() {
     const S = STIL[HRT.anah],
       Y = S && STIL[S.yedek];
     if (!S || !S.vk || !S.K) return;
+    // yazısız katmanlar: hazır yazı katmanları yakın ülkeleri İngilizce yazar
+    const K =
+      HRT.anah === 'uydu'
+        ? S.K.slice(0, 2)
+        : [ESRI + 'Canvas/World_' + (S.koyu ? 'Dark' : 'Light') + '_Gray_Base/MapServer/tile/{z}/{y}/{x}'];
     const o = { updateWhenIdle: false, updateWhenZooming: false, keepBuffer: 1, maxZoom: 19, maxNativeZoom: (Y && Y.maxN) || 18 };
     VK.ara = L.layerGroup(
-      S.K.map((u, i) => L.tileLayer(u, Object.assign({}, o, { zIndex: 2 + i, attribution: i ? '' : (Y && Y.atf) || '' })))
+      K.map((u, i) => L.tileLayer(u, Object.assign({}, o, { zIndex: 2 + i, attribution: i ? '' : (Y && Y.atf) || '' })))
     ).addTo(map);
   } catch (_) {}
 }
@@ -233,14 +246,25 @@ function vkKapat() {
 }
 /* vektör harita kullanılamıyor: karo haritasına dön (kalici: bu cihazda WebGL yok / bağlam açılmıyor) */
 function vkVazgec(kalici, iz, baglanti) {
+  if (kalici) {
+    VK.yok = true;
+    store.del('it_cizim');
+  }
   /* güvenli modda dış (karo) haritaya geçilmez: kendi haritası 20 sn sonra yeniden kurulur (bağlantı yoksa bağlantı gelince, aşağıdaki 'online') */
   if (GUV) {
+    /* uydunun karo hâli de kendi sunucumuzdan gelir: çizim harita açılamazsa ona geçilir (telefon hiç çizemiyorsa her türde: stilEtkin) */
+    if (kalici || (HRT.anah === 'uydu' && !baglanti)) {
+      if (!kalici) HRT.yedek.uydu = 'uyduK';
+      stilKur(HRT.ad);
+      return;
+    }
     try {
       clearTimeout(VK.bek);
       clearTimeout(VK.guvT);
       if (!kalici)
         VK.guvT = setTimeout(() => {
           try {
+            if (VK.m && VK.m.loaded()) return; // bu arada düzeldi: çizilmiş harita silinip yeniden kurulmaz
             if (VK.acik && navigator.onLine !== false) vkYeniden();
           } catch (_) {}
         }, 20000);
@@ -248,7 +272,6 @@ function vkVazgec(kalici, iz, baglanti) {
     return;
   }
   try {
-    if (kalici) VK.yok = true;
     clearTimeout(VK.bek);
     if (baglanti) HRT.netYokT = Date.now();
     /* bağlantı varken açılamadıysa (kaynak engelli/kapalı) 20 dakika boyunca her açılışta yeniden denenip bekletilmez */
@@ -278,7 +301,8 @@ setInterval(() => {
       VK.bekT = 0;
       return;
     }
-    if (!m.areTilesLoaded()) {
+    /* uydu görüntüsü yavaş inebilir: yalnız kendi parçalarımıza bakılır */
+    if (!(VK.stil === 'uydu' ? m.isSourceLoaded('openmaptiles') : m.areTilesLoaded())) {
       if (!VK.bekT) VK.bekT = Date.now();
       else if (Date.now() - VK.bekT > 10000) {
         VK.bekT = 0;
@@ -329,7 +353,6 @@ function vkOlustur(ad) {
   try {
     m = new maplibregl.Map({
       container: 'gl',
-      style: vkStilU(ad),
       center: [c.lng, c.lat],
       zoom: Math.max(0, map.getZoom() - 1),
       bearing: DON.aci || 0,
@@ -358,7 +381,8 @@ function vkOlustur(ad) {
     try {
       const u = String((e && e.error && e.error.url) || '');
       /* ayrıntı katmanı (binalar, kapı numaraları, yerler; z14) yalnız yerleşim yerlerinde vardır: eksik parça hata sayılmaz */
-      if (e && (e.sourceId === 'ayrinti' || e.sourceId === 'arazi')) return; /* arazi gölgesi (yükselti) eksikse harita yine çizilir */
+      /* arazi gölgesi ya da uydu görüntüsü eksikse harita yine çizilir (yollar ve yazılar kendi haritamızdan) */
+      if (e && ['ayrinti', 'arazi', 'uydu', 'uydu2'].includes(e.sourceId)) return;
       if (e && e.tile) {
         VK.hata++;
         VK.hataS = (VK.hataS || 0) + 1;
@@ -393,6 +417,7 @@ function vkOlustur(ad) {
   });
   m.on('idle', () => {
     window.__kY = 0;
+    if (VK.tamam && store.get('it_cizim') !== 1) store.set('it_cizim', 1);
     VK.hazir = true;
     if (VK.ara && VK.tamam) vkAraKaldir();
   });
@@ -416,6 +441,7 @@ function vkOlustur(ad) {
     VK.son = null;
     vkEsle();
   });
+  vkStilKur(m, ad);
 }
 // Çizim haritayı (bağlam kaybı ya da boyut değişiminden sonra) yeniden kurar
 function vkYeniden() {
@@ -526,10 +552,12 @@ function vkSorunlu() {
 function stilEtkin(ad) {
   /* güvenli modda yalnız kendi çizim haritamız var (uydu ve karo yedekleri dış firmalardan gelir) */
   /* güvenli modda karo yedekleri dış firmalardan gelir: kullanılmaz; uydu ise kendi sunucumuz aracılığıyla gelir (020) */
-  if (GUV) return ad === 'uydu' ? 'uydu' : STIL[ad] && STIL[ad].vk ? ad : 'harita';
+  /* çizim yapılamayan telefonda (WebGL yok; iPhone'un Kilitleme Modu) her tür yerine uydu karoları: harita boş kalmaz */
+  if (GUV && !vkVarMi()) return 'uyduK';
+  if (GUV) return ad === 'uydu' ? HRT.yedek.uydu || 'uydu' : STIL[ad] && STIL[ad].vk ? ad : 'harita';
   let k = HRT.yedek[ad] || ad;
   if (STIL[k] && STIL[k].vk && (!vkVarMi() || vkSorunlu())) k = STIL[k].yedek;
-  return STIL[k] ? k : 'uydu';
+  return STIL[k] ? k : 'uyduK';
 }
 // Harita türünü uygular: karo katmanları ya da çizim harita, zemin rengi ve kaynak yazısı
 function stilKur(ad) {
@@ -587,8 +615,9 @@ function stilKur(ad) {
     );
   } catch (_) {}
   S.K.forEach((u, i) => {
-    const o = Object.assign({}, ort, { maxNativeZoom: S.maxN, zIndex: i ? 4 + i : 2, attribution: i ? '' : S.atf }),
-      l = L.tileLayer(u, o);
+    const o = Object.assign({}, ort, { maxNativeZoom: S.maxN, zIndex: i ? 4 + i : 2, attribution: i ? '' : S.atf });
+    if (S.yazi && i === 2) o.minZoom = 11; // uzaktan hazır yazılar İngilizce: yerine 022 yadKatman
+    const l = L.tileLayer(u, o);
     if (i === 0)
       l.on('loading', () => {
         window.__kY = Date.now();
@@ -617,6 +646,7 @@ function stilKur(ad) {
       altKat.push(k.addTo(map));
     }
   });
+  if (S.yazi) altKat.push(yadKatman().addTo(map));
   map.getContainer().style.setProperty('--hz', S.zemin);
   ALTG = ad;
   katmanYaz();
@@ -667,7 +697,10 @@ addEventListener('online', () => {
     HRT.netYokT = 0;
     /* güvenli mod: bağlantı yokken kurulamayan kendi haritası bağlantı gelince yeniden kurulur */
     if (GUV) {
-      if (VK.acik && (!VK.m || !VK.tamam)) vkYeniden();
+      if (HRT.yedek.uydu) {
+        HRT.yedek = {}; // uydu bir kez karo yedeğine düştüyse bağlantı gelince kendi yazılarımızla yeniden kurulur
+        stilKur(HRT.ad);
+      } else if (VK.acik && (!VK.m || !VK.tamam)) vkYeniden();
       return;
     }
     if (Object.keys(HRT.yedek).length || (STIL[HRT.ad] && STIL[HRT.ad].vk && !VK.acik)) {
@@ -710,6 +743,7 @@ function altlikSec(a) {
 function altlikSecElle(a) {
   if (a !== 'oto' && !['uydu', 'harita', 'gece'].includes(a)) return null;
   store.set('it_altlikElle', Date.now());
+  if (GUV) HRT.yedek = {}; // elle seçilince uydu yeniden kendi yazılarımızla denenir
   if (a === 'harita' || a === 'uydu') store.set('it_gunduz', a);
   altlikSec(a);
   return store.get('it_altlik');
@@ -885,7 +919,7 @@ function etiketAyikla() {
           const r = e.getBoundingClientRect();
           if (r.width > 0 && r.height > 0) yer.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
         };
-      ['navFab', 'navHiz', 'navEta', 'gpsSerit', 'fPusula', 'bOrtala'].forEach(id => engel($(id)));
+      ['navFab', 'navHiz', 'gpsSerit', 'fPusula', 'bOrtala'].forEach(id => engel($(id)));
       document.querySelectorAll('.leaflet-marker-pane .hrt-arac>i').forEach(engel);
       const W = innerWidth;
       /* hesap */

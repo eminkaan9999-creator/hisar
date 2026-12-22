@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Yayın öncesi denetim: main'e göndermeden önce çalıştırın; geçmezse göndermeyin (CLAUDE.md "Sürüm çıkarmak").
 //
-//   node sinama/yayin-oncesi.mjs           → derleme, betik ve sözleşme denetimi, site boyutu, beş uçtan uca örnek (≈2 dk)
+//   node sinama/yayin-oncesi.mjs           → derleme, betik, sözleşme ve söyleniş denetimi, site boyutu, beş uçtan uca örnek (≈2 dk)
 //   node sinama/yayin-oncesi.mjs --tum     → ayrıca sinama/akis/ altındaki bütün akış sınamaları (≈25 dk)
 //   node sinama/yayin-oncesi.mjs --boyut   → yalnız site boyutu (büyük veri, ör. harita eklemeden önce ve sonra)
 //
@@ -114,6 +114,11 @@ else {
   kos('derleme denetimi (index.html kaynakla aynı)', process.execPath, ['derle.mjs', '--denetle']);
   kos('betik denetimi', process.execPath, ['sinama/denet.mjs']);
   kos('sözleşme denetimi', process.execPath, ['sinama/sozlesme.mjs']);
+  kos('söyleniş sınaması', process.execPath, ['sinama/soylenis.mjs']);
+  kos('yol verisi sınaması', process.execPath, ['sinama/yol-verisi.mjs']);
+  // uygulamanın kendi sesi: dosyaların işlemesi yazılmamışsa ses hiç inmez, hep telefonun sesi okur (162 SES_TABAN)
+  const taban = (/const SES_TABAN = '([^']+)'/.exec(fs.readFileSync(path.join(INTIKAL, 'kaynak/js/162-ses-depo.js'), 'utf8')) || [])[1];
+  kaydet('ses dosyalarının adresi', /\/[0-9a-f]{40}\/ses-modeli\/$/.test(taban || ''), taban || 'SES_TABAN bulunamadı');
   boyutDenetle();
   kos('uçtan uca örnekler', process.execPath, ['sinama/ornek.sinama.mjs']);
   if (TUM) {

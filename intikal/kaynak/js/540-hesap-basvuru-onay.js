@@ -11,7 +11,11 @@ async function hesapIstek(govde) {
       body: JSON.stringify(Object.assign({ kanal: k.kanal, jeton: k.jeton }, govde))
     });
     const j = await r.json().catch(() => ({ hata: 'Sunucu yanıt vermedi; biraz sonra yeniden deneyin.' }));
-    if (j && j.oturum === 0 && govde.oturum && store.get('it_oturum') === govde.oturum && hesapAyni(govde.c)) store.set('it_oturum', null);
+    if (j && j.oturum === 0 && govde.oturum && store.get('it_oturum') === govde.oturum && hesapAyni(govde.c)) {
+      // sunucu, onay yetkisi geri alınmış kişinin yönetici isteğini de böyle reddeder (403): oturumu geçerlidir, şifre sorulmaz
+      if (r.status === 403) hesapDenetimPlanla(500);
+      else store.set('it_oturum', null);
+    }
     return j;
   } catch (_) {
     return null;
@@ -86,14 +90,17 @@ function hesapYokGeldi(h) {
   toast('Hesabınız sunucuda bulunamadı; yeniden giriş yapın ya da başvurun');
   hesapAc();
 }
-// Hesap durumunun sonraki denetimini planlar: onay beklerken sık (giderek seyrelir), onaylı hesapta 90 sn'de bir
+// Hesap durumunun sonraki denetimini planlar: onay beklerken sık (giderek seyrelir); onaylı hesapta 90 sn'de bir, öbür
+// okumalarla birlikte (000 agIsi)
 function hesapDenetimPlanla(ms) {
   clearTimeout(HS_DZ);
+  HS_DZ = null;
   let sure = ms;
   if (sure == null) {
     const h = store.get('it_hesap'),
       g = HS_BEK_T0 ? Date.now() - HS_BEK_T0 : 0;
-    sure = h && h.onay === 'bekliyor' ? (g < 3 * 60000 ? 20000 : g < 15 * 60000 ? 60000 : 3 * 60000) : 90000;
+    if (!(h && h.onay === 'bekliyor')) return;
+    sure = g < 3 * 60000 ? 20000 : g < 15 * 60000 ? 60000 : 3 * 60000;
   }
   const z = setTimeout(async () => {
     const h = store.get('it_hesap');
@@ -122,24 +129,25 @@ async function kurucuBasvuruKontrol() {
   hesapMenuGuncelle();
   if (pencereAcikMi('ovIzl')) izlSekmeRozet();
   if (n > (CS.sonBasvuru || 0)) {
-    toast(n + ' hesap başvurusu onay bekliyor (Menü → Kişiler)');
+    toast(n + ' hesap başvurusu onay bekliyor (Tümü → Hesaplar)');
     try {
       soyle(n + ' hesap başvurusu onay bekliyor');
     } catch (_) {}
   }
   CS.sonBasvuru = n;
 }
-// Başvuru denetimini dakikada bir planlar (uygulama arka plandayken denetlemez)
+// Başvuru denetimi: ilki ms sonra, sonra dakikada bir (telefon elde değilken 2 dakikada bir) öbür okumalarla birlikte
 function basvuruPlanla(ms) {
   clearTimeout(HS_BZ);
-  HS_BZ = setTimeout(
-    async () => {
-      if (!document.hidden) await kurucuBasvuruKontrol();
-      basvuruPlanla();
-    },
-    ms != null ? ms : 60000
-  );
+  HS_BZ = setTimeout(() => {
+    if (!document.hidden) kurucuBasvuruKontrol();
+  }, ms);
 }
+agIsi(agAra(60000, 120000), kurucuBasvuruKontrol);
+agIsi(agAra(90000, 240000), () => {
+  const h = store.get('it_hesap');
+  if (!HS_DZ && h && h.c && h.onay !== 'bekliyor' && CFG && CFG.c) hesapDurumKontrol(true);
+});
 
 // Hesaplar ve izleyenler penceresini açar: bu telefondaki hesap, (yöneticiye) hesap listesi ve izleyen hesaplar
 async function izlAc() {

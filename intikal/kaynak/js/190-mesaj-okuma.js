@@ -61,6 +61,23 @@ async function msjSayfa(dk, alt) {
     return null;
   }
 }
+// Sunucudaki mesaj satırlarının yalnız adları (en yeni 1000; ≈40 KB): {ad: Set, alt: bu zamandan yenisi eksiksiz}; okunamazsa null
+async function msjAdlar(dk) {
+  try {
+    const r = await msjIstek(SB + '/rest/v1/konum?select=kanal,t&kanal=like.' + dk + 'c*&order=t.desc&limit=1000', {
+      headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
+      cache: 'no-store'
+    });
+    const J = r.ok ? await r.json() : null;
+    if (!Array.isArray(J)) return null;
+    return {
+      ad: new Set(J.map(x => String(x.kanal).slice(dk.length))),
+      alt: J.length < 1000 ? -Infinity : Math.min(...J.map(x => Date.parse(x.t) || 0))
+    };
+  } catch (_) {
+    return null;
+  }
+}
 // Sunucu satırlarını {ek, veri, t, ham} biçimine çevirip haritaya ekler
 function msjSatirlariAl(dk, X, H) {
   for (const x of X || []) {
@@ -143,7 +160,16 @@ async function msjOkuIc() {
     }
     const pMin = dolu ? Math.min(...[...sunucu.values()].map(x => x.t)) : -Infinity;
     const silinen = D.filter(d => d.t > pMin && !sunucu.has(d.ek)).map(d => d.ek);
-    eski = D.filter(d => d.t <= pMin && !sunucu.has(d.ek));
+    // herkesten silinen eski mesaj: 80'lik pencerenin gerisindeki yerel satırlar oturumda bir kez sunucudaki adlarla karşılaştırılır
+    if (dolu && !MS.adBakildi) {
+      const A = await msjAdlar(dk);
+      if (A) {
+        MS.adBakildi = 1;
+        silinen.push(...D.filter(d => d.t <= pMin && d.t > A.alt && !A.ad.has(d.ek)).map(d => d.ek));
+      }
+    }
+    const gitti = new Set(silinen);
+    eski = D.filter(d => d.t <= pMin && !sunucu.has(d.ek) && !gitti.has(d.ek));
     if (silinen.length) {
       depoSatirSil(dk, silinen);
       silinen.forEach(e => MSJ_COZ.delete(e));
@@ -169,8 +195,10 @@ async function msjOkuIc() {
     const gecerli = new Set([...sunucu.keys(), ...eski.map(d => d.ek)]);
     for (const e of [...MSJ_COZ.keys()]) if (!gecerli.has(e)) MSJ_COZ.delete(e);
   }
-  // çok eski sürümlerden kalan tek komutan mesajı ve cevabı da akışta görünsün
-  if (X) {
+  // çok eski sürümlerden kalan tek komutan mesajı ve cevabı da akışta görünsün (10 dakikada bir okunur: her yoklamada iki istek daha
+  // gidiyordu, v248)
+  if (X && Date.now() - (MS.eskiSatirT || 0) > 10 * 60000) {
+    MS.eskiSatirT = Date.now();
     const E = [];
     try {
       const m = await satirOku('m');
@@ -220,8 +248,13 @@ async function msjOkuIc() {
   } catch (_) {}
   msjEkranGuncelle();
   if (!pencereAcikMi('ovMsj')) {
-    const son = yeni[yeni.length - 1];
-    if (son && CS.msjGoster !== son.id && Date.now() - son.t < 6 * 3600e3) msjAcil(son);
+    // komutanın emri, aynı okumada ardından gelen yanıtların altında kalmasın: henüz gösterilmemiş emir önce duyurulur
+    const G = CS.kutuGor || (CS.kutuGor = new Set()),
+      son = yeni.filter(m => !G.has(m.id) && kutuUygun(m)).pop() || yeni[yeni.length - 1];
+    if (son && CS.msjGoster !== son.id && Date.now() - son.t < 6 * 3600e3) {
+      G.add(son.id);
+      msjAcil(son);
+    }
   }
   if (X) kuyrukIsle();
 }
@@ -456,9 +489,7 @@ function tikDurum(m) {
 // ---- yoklama (arka planda da: yeni mesaj sesli okunur, rozet ve önizleme güncellenir) ----
 MS.yeniGiden = new Map(); // id → gönderim zamanı (okuma sürerken gönderilenler)
 MS.silinen = new Map(); // id → silinme zamanı (okuma sürerken silinenler)
-setInterval(() => {
-  if (!document.hidden && CFG && CFG.c) msjOku();
-}, 12000);
+agIsi(agAra(15000, 45000), () => CFG && CFG.c && msjOku());
 setTimeout(() => {
   if (CFG && CFG.c) msjOku();
 }, 4000);

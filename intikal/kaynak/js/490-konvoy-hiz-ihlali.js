@@ -88,11 +88,11 @@ function hzWatch() {
   if (a && HIK.w == null) {
     hzLimitOku();
     try {
-      HIK.w = konumIzle(hzFix, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+      HIK.w = konumIzle(hzFix);
     } catch (_) {}
   } else if (!a && HIK.w != null) {
     try {
-      navigator.geolocation.clearWatch(HIK.w);
+      konumBirak(HIK.w);
     } catch (_) {}
     HIK.w = null;
     if (HIK.ac) hzBitir();
@@ -114,6 +114,7 @@ function hzFix(p) {
   if (acc > 40) return;
   const v = g != null ? g : d;
   if (v == null) return;
+  yolTipiGuncelle(ll).catch(() => {}); /* sınır, bulunulan yolunkidir (640; en sık 5 sn'de bir bakar) */
   hzDegerlendir(x, v);
 }
 // bir zaman aralığında konumlar arası mesafe ÷ süre (GPS hız sensöründen bağımsız)
@@ -152,7 +153,7 @@ function hzDegerlendir(x, v) {
       HIK.uyT = now;
       HIK.uyN++;
       try {
-        soyle('Dikkat. Hız sınırı ' + lim + '. Hızınız ' + Math.round(v) + '. Hızınızı düşürün. Bu ihlal kayda geçiyor.');
+        soyle('Dikkat. Hız sınırı ' + lim + '. Şimdiki hız ' + Math.round(v) + '. Yavaşlayın, bu ihlal kayda geçiyor.');
       } catch (_) {}
       toast('Hız sınırı ' + lim + ' km/sa · hızınız ' + Math.round(v) + ' km/sa · kayda geçiyor');
       if (HIK.ac) HIK.ac.uy.push(now);
@@ -356,12 +357,14 @@ setInterval(() => {
     hzWatch();
   } catch (_) {}
 }, 5000);
-setInterval(() => {
-  try {
+// sınır 5 dakikada bir okunur; gönderilmeyi bekleyen ihlal varken 30 sn'de bir denenir
+agIsi(
+  () => (HIK.kuyruk.length ? 30000 : HIK.w != null || pencereAcikMi('ovHz') ? 5 * 60000 : 0),
+  () => {
     hzLimitOku();
     hzKuyrukGonder();
-  } catch (_) {}
-}, 30000);
+  }
+);
 setTimeout(() => {
   try {
     hzWatch();
@@ -474,14 +477,16 @@ function hzKanit(A) {
       ')' +
       (A.bitti ? '' : ' · DEVAM EDİYOR')
   );
-  S.push(
-    A.uy && A.uy.length
-      ? 'Sürücü sesli uyarıldı: ' +
-          A.uy.map(hzSaat).join(', ') +
-          (A.uy.length > 1 ? ' (' + A.uy.length + ' kez)' : '') +
-          '; uyarıya rağmen hız düşürülmedi.'
-      : 'Sürücüye sesli uyarı verildi.'
-  );
+  // uyarı verilmeden açılan kayıtta "uyarı verildi" yazılmaz; uyarı saatlerini tutmayan eski kayıtlarda yazar
+  if (!A.uy || A.uy.length)
+    S.push(
+      A.uy && A.uy.length
+        ? 'Sürücü sesli uyarıldı: ' +
+            A.uy.map(hzSaat).join(', ') +
+            (A.uy.length > 1 ? ' (' + A.uy.length + ' kez)' : '') +
+            '; uyarıya rağmen hız düşürülmedi.'
+        : 'Sürücüye sesli uyarı verildi.'
+    );
   return S;
 }
 // Kayıttan bilgi notu metni (paylaşılan belge; eski sürümlerle birebir aynı dizgi)

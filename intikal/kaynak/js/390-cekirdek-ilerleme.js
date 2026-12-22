@@ -16,7 +16,8 @@ function hizaZamani(hedefP) {
   return null;
 }
 /* Varış koşulu (R2-11): canlı takipte bitişe 300 m'den yakın olmak, ya da bitiş çevresinde (yakinM) uç noktaya çok yakın
-   konum / 60 sn duruş gerekir. Yol verisi yoksa (düz/kısmi) bitiş parçası gerçek yolu göstermediği için eski geniş koşul kalır.
+   konum / 60 sn duruş gerekir. Yol verisi yoksa (düz/kısmi) bitiş parçası gerçek yolu göstermediği için eski geniş koşul kalır, ama
+   araç bitişe 3 km'den yakın olmalıdır (v248: 6,5 km kala varış yazılıyordu).
    Hareket kaydı (YÇN geçildi) olmadan varış yazılmaz (R2-27). */
 function varisKosulu() {
   const tot = CUM[CUM.length - 1],
@@ -24,7 +25,7 @@ function varisKosulu() {
     Y = yakinM();
   if (watchId == null) return Math.abs(kal) < Y;
   if (!gecilen.has(0)) return false;
-  if (ROUTE.src !== 'yol') return kal < Y;
+  if (ROUTE.src !== 'yol') return kal < Y && (!lastFix || hav(lastFix, R[R.length - 1]) < 3000);
   if (kal < Math.min(300, Y)) return true;
   if (kal >= Y) return false;
   if (lastFix && hav(lastFix, R[R.length - 1]) < Math.max(200, 2 * (CS.acc || 50))) return true;
@@ -169,7 +170,7 @@ function render(fit) {
     lyRemC.setLatLngs(re);
     lyRemG.setLatLngs(re);
   }
-  const pos = lastFix && !offRoute ? lastFix : here;
+  const pos = lastFix || here;
   if (prog > 0 || lastFix) {
     busGit(pos);
     if (!map.hasLayer(bus) && !RC.rotaGizli) bus.addTo(map);
@@ -177,10 +178,11 @@ function render(fit) {
   {
     const j = Math.min(R.length - 2, i + 3),
       sol = R[j + 1][1] < R[Math.max(0, i - 3)][1],
-      by = CS.izle ? 'i' : '';
+      u = aracUst(kendiTip()), // konvoyun aracı bilgi notundaki tipiyle, üstten görünüşüyle (620)
+      by = (CS.izle ? 'i' : '') + u;
     if (by !== busYon) {
       busYon = by;
-      bus.setIcon(L.divIcon({ className: '', html: busHtml(sol, CS.izle), iconSize: [0, 0] }));
+      bus.setIcon(L.divIcon({ className: '', html: busHtml(sol, CS.izle, u), iconSize: [0, 0] }));
     }
     {
       const a = pointAt(Math.max(0, prog - 200)),
@@ -188,7 +190,8 @@ function render(fit) {
         dl = (b2[1] - a[1]) * Math.cos((a[0] * Math.PI) / 180),
         dn = b2[0] - a[0];
       if (dl || dn) {
-        const aci = (Math.atan2(dl, dn) * 180) / Math.PI;
+        // güzergahın yolunda değilse aracın kendi gidiş yönü
+        const aci = watchId != null && (offRoute || CS.yanYol) && NV.gpsYon != null ? NV.gpsYon : (Math.atan2(dl, dn) * 180) / Math.PI;
         CS.aci = aci;
         let el = null;
         try {
@@ -204,12 +207,18 @@ function render(fit) {
       hb = $('hatBus');
     sinifYaz(hd, 'tkp-dolu', true);
     sinifYaz(hb, 'tkp-arac', true);
-    // hattaki araç simgesi ana konvoyun tipinden (530 kendiTip; Transit, kamyonet…); tip bilinmiyorsa genel araç
-    const hi = (t => (t ? aracTipIk(t) : 'kamyon'))(kendiTip());
+    // hattaki araç ana konvoyun tipinden (530 kendiTip): tipi belliyse yolda üstten görünüşü (620 aracUst), değilse genel araç simgesi
+    const ht = kendiTip(),
+      hu = aracUst(ht),
+      hi = hu ? 'u-' + hu : 'i-' + (ht ? aracTipIk(ht) : 'kamyon');
     if (hb.dataset.ik !== hi) {
       hb.dataset.ik = hi;
+      sinifYaz(hb, 'kusb', !!hu);
       const u = hb.querySelector('use');
-      if (u) u.setAttribute('href', '#i-' + hi);
+      if (u) {
+        u.setAttribute('href', '#' + hi);
+        u.parentNode.setAttribute('viewBox', hu ? '0 0 40 72' : '0 0 24 24');
+      }
     }
     if (hd.style.getPropertyValue('--oran') !== oran) hd.style.setProperty('--oran', oran);
     if (hb.style.getPropertyValue('--x') !== oran) hb.style.setProperty('--x', oran);
@@ -421,6 +430,10 @@ function onFix(p) {
   const ileriMax = ILK ? 1e9 : Math.max(5000, dt * 45);
   const molada = !!yolMola();
   offRoute = !molada && r.off > tol;
+  /* Araç güzergahın çizildiği yolda değil mi: öyleyse haritada güzergaha oturtulmaz, GPS konumunda görünür. offRoute'tan ayrıdır: onun
+     eşiği kilometrelerdir (uyarı ve ilerleme). GPS oynamasına pay bırakılır; yola dönünce yarı eşikte biter */
+  const yanEsik = Math.max(120, 2 * Math.min(100, p.coords.accuracy || 20));
+  CS.yanYol = r.off > (CS.yanYol ? yanEsik / 2 : yanEsik);
   // kaba konum (400 m'den kötü) ilerlemeyi ileri atmaz (R2-32)
   if (!molada && (p.coords.accuracy || 0) <= 400 && r.off < 40000 && r.d > prog - 2000 && r.d - prog <= ileriMax) {
     if (!ILK || ilkEslesme(r)) {
@@ -583,8 +596,8 @@ function oneriTazele() {
     if (typeof onerCiz === 'function') onerCiz();
   } catch (_) {}
 }
-// İntikal takibini başlatır ya da durdurur (düğme, açılışta sürdürme, devralma)
-async function startStop() {
+// İntikal takibini başlatır ya da durdurur (düğme, açılışta sürdürme, devralma). sec.elle: kullanıcı "Yola çık"a bastı
+async function startStop(sec) {
   if (CFG && CFG.c && !hesapVar() && watchId == null) {
     hesapAc();
     toast('Önce hesabınızla giriş yapın');
@@ -599,12 +612,16 @@ async function startStop() {
   }
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    sesUyut(1500);
   } catch (e) {}
   sesAc();
   if (watchId != null) {
-    navigator.geolocation.clearWatch(watchId);
+    yayinSon();
+    konumBirak(watchId);
     watchId = null;
     CS.varisT = 0;
+    CS.devralBak = 0;
+    CS.yanYol = false;
     store.set('it_takip', 0);
     baslatDugmeYaz(false);
     $('gps').className = 'dot';
@@ -628,6 +645,17 @@ async function startStop() {
   if (!navigator.geolocation) {
     toast('Bu cihazda konum yok');
     return;
+  }
+  // önce güzergahın son hâli (150): aşağıdaki sorular ve YÇN ona göredir
+  if (sec && sec.elle) {
+    if (CIKIS.hazir) return;
+    CIKIS.hazir = 1;
+    try {
+      await gzTaze();
+    } finally {
+      CIKIS.hazir = 0;
+    }
+    if (watchId != null) return;
   }
   // biten intikalin üstüne aynı güzergahta yeni intikal: önceki ilerleme temizlenmeden başlatılırsa hiçbir şey işlemez (R2-08)
   if (!acilis && (varisVar() || arsivMi())) {
@@ -663,12 +691,14 @@ async function startStop() {
     $('simOn').checked = false;
     simToggle();
   }
-  // YÇN bulunulan yerdir: hazır güzergahın çıkışı başka yerdeyse önce buraya alınır (392)
+  // yoldaki konvoy sorulmadan başkasından alınmaz; YÇN bulunulan yerdir: hazır güzergahın çıkışı başka yerdeyse önce buraya alınır (392)
   if (!acilis) {
     if (CIKIS.hazir) return; // konum beklenirken ikinci dokunuş
     CIKIS.hazir = 1;
     try {
-      await cikisHazirla();
+      const d = sec && sec.elle ? await devralSor() : 'yok';
+      if (d === 'vazgec') return;
+      if (d === 'yok') await cikisHazirla();
     } catch (_) {
     } finally {
       CIKIS.hazir = 0;
@@ -676,7 +706,7 @@ async function startStop() {
     if (watchId != null) return;
   }
   HZT = hizDurum(0, rotaYonF);
-  watchId = konumIzle(onFix, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }, 0, rotaYonF, HZT);
+  watchId = konumIzle(onFix, onErr, 0, rotaYonF, HZT);
   /* başlangıç damgası, görülen en büyük damgadan büyük tutulur ve ilk yayından önce kanaldaki son yayına göre düzeltilir
      (090 basTTazele): saati geri olan ya da kanalı hiç izlememiş telefon da devralabilir (R3-06). Açılışta sürdürülen takip
      eski damgasını korur: uygulama kapalıyken başka telefon devraldıysa takibi geri almaz, ilk okumada bırakır */
@@ -697,6 +727,7 @@ async function startStop() {
   baslatDugmeYaz(true);
   ekranAcikTut();
   oneriTazele();
+  if (!acilis) PANEL.kucult();
 }
 /* Ekranı açık tutar (tek sahip): takip, canlı konum ya da araç paylaşımı sürerken kilit istenir; hiçbiri yoksa
    bırakılır. Sayfa öne gelince yeniden istenir (R2-21: iki dinleyici aynı anda istediğinde kilit sahipsiz kalıyordu) */

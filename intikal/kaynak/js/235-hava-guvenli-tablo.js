@@ -21,7 +21,12 @@ async function havaTablo() {
   if (!HTR.yuk)
     HTR.yuk = (async () => {
       try {
-        const r = await fetch(SB + '/functions/v1/havatr', { headers: { apikey: SBK, Authorization: 'Bearer ' + SBK } });
+        const ac = new AbortController(),
+          zt = setTimeout(() => ac.abort(), 15000),
+          r = await fetch(SB + '/functions/v1/havatr', {
+            headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
+            signal: ac.signal
+          }).finally(() => clearTimeout(zt));
         if (r.ok) {
           const j = await r.json();
           if (j && j.p && j.c) {

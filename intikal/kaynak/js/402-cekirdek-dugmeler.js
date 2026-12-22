@@ -1,5 +1,5 @@
 // ===== İntikal düğmeleri: başlat/durdur, mola, bildirim, uzaktan izleme, sıfırlama, gidiş/dönüş =====
-$('bStart').onclick = startStop;
+$('bStart').onclick = () => startStop({ elle: 1 });
 $('bMolaVer').onclick = yolMolaBaslat;
 $('bBildirim').onclick = () => bildirimAc();
 $('bBildM').onclick = () => bildirimAc();

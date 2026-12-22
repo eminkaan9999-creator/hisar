@@ -71,18 +71,26 @@ function kbKime() {
   const v = store.get('it_kbKime');
   if (!v || typeof v !== 'object') return null;
   if (v.hc && v.hc !== (kimBilgi() || {}).c) return null;
-  return { c: typeof v.c === 'string' && /^[0-9a-z]{6,10}$/.test(v.c) ? v.c : '', ad: typeof v.ad === 'string' ? v.ad : '' };
+  return {
+    c: typeof v.c === 'string' && /^[0-9a-z]{6,10}$/.test(v.c) ? v.c : '',
+    ad: typeof v.ad === 'string' ? v.ad : '',
+    pub: v.pub
+  };
 }
-// Seçilen kişi mesaj kişilerinde kalsın (kisiYenile eski izleyen kaydını atmasın)
+// Seçilen kişi mesaj kişilerinde kalsın (kisiYenile eski izleyen kaydını atmasın). Açık anahtarı seçimle birlikte saklanır: çekim
+// yokken açılan uygulamada kişi listesi boştur, bildirim yine kuyruğa girer
 function kbKisiTut(c) {
   if (!c) return;
   try {
     (MS.rehberSec = MS.rehberSec || new Set()).add(c);
-    const k = MS.rehber && MS.rehber[c];
-    if (k && k.pub) {
-      MS.kisi = MS.kisi || {};
-      MS.kisi[c] = MS.kisi[c] || { c, ad: k.ad, pub: k.pub, rol: k.rol || '' };
-    }
+    MS.kisi = MS.kisi || {};
+    const s = store.get('it_kbKime') || {},
+      k = (MS.rehber && MS.rehber[c]) || {},
+      pub = k.pub || (MS.kisi[c] || {}).pub || (s.c === c ? s.pub : '');
+    if (!pub) return;
+    if (!MS.kisi[c] || !MS.kisi[c].pub)
+      MS.kisi[c] = Object.assign({ c, ad: k.ad || s.ad || '', rol: k.rol || '' }, MS.kisi[c] || {}, { pub });
+    if (s.c === c && JSON.stringify(s.pub) !== JSON.stringify(pub)) store.set('it_kbKime', Object.assign(s, { pub }));
   } catch (_) {}
 }
 // Seçimi yazar (c '' = kimseye); paylaşım sürüyorsa yeni kişiye hemen yer bildirilir
@@ -124,7 +132,7 @@ function kbRehberBas() {
     '<div>Konumunuzu paylaşırken seçtiğiniz kişiye bildirim gider: başlayınca, her yeni ilçede ve bitince. Bildirimde yer yazmaz; ' +
     'yerinizi yalnız o kişi uygulamada görür.' +
     (k && k.c ? '<br><b>Şu an: ' + esc(k.ad) + '</b>' : '') +
-    '</div></div><div class="liste"><button type="button" class="satir" data-c=""><span class="avatar" aria-hidden="true">' +
+    '</div></div><div class="liste ub-3"><button type="button" class="satir" data-c=""><span class="avatar" aria-hidden="true">' +
     ik('kapat') +
     '</span><span class="satir-govde"><span class="satir-ad">Kimseye bildirme</span><span class="satir-alt">Konumunuz kimseye bildirilmez</span></span>' +
     (k && !k.c ? ik('onay', 'satir-ok') : '') +
@@ -190,11 +198,21 @@ async function kbGonder(tur, ll, y) {
   const k = kbKime();
   if (!k || !k.c || !ll || !hesapVar()) return false;
   if (y === undefined) y = ilceYakin(ll);
-  // önce yazılır: aynı ilçe için ikinci ileti çıkmasın
+  // önce yazılır: aynı ilçe için ikinci ileti çıkmasın. Kuyruğa giremezse geri alınır, 3 dakika sonra yeniden denenir
+  const eski = store.get('it_kbSon');
   if (y) store.set('it_kbSon', { hc: kimBilgi().c, ad: y.ad, la: y.la, lo: y.lo, il: !!y.il, t: Date.now() });
   kbKisiTut(k.c);
-  const ok = await msjKuyruga({ tur: 'metin', txt: konumMetni(tur, ll, y), kime: k.c });
+  let ok = false;
+  try {
+    ok = await msjKuyruga({ tur: 'metin', txt: konumMetni(tur, ll, y), kime: k.c });
+  } catch (_) {}
   if (ok) toast('📍 Konumunuz bildirildi: ' + k.ad);
+  else {
+    KNB.hataT = Date.now();
+    if (tur === 'basladi' && KNB.tur) KNB.bekleyen = tur;
+    if (y && eski) store.set('it_kbSon', eski);
+    else if (y) store.del('it_kbSon');
+  }
   return ok;
 }
 // Paylaşım başladı (bu oturumda): yenilenen sayfada süren paylaşım sayılmaz; kişi seçilmediyse bir kez sorulur
@@ -234,7 +252,7 @@ function kbBak() {
         store.set('it_kbPay', { tur, t: Date.now() });
       }
       const k = kbKime();
-      if (!k || !k.c || !ll) return;
+      if (!k || !k.c || !ll || Date.now() - (KNB.hataT || 0) < KNB_ARALIK) return;
       if (KNB.bekleyen) {
         const b = KNB.bekleyen;
         KNB.bekleyen = '';

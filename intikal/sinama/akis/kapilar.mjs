@@ -1,17 +1,17 @@
-// sinama/akis/kapilar.mjs — menünün kutuları ve sayfaları, "Yola çık" ve "Konvoyu izle" (sahte sunucuyla, çok telefonlu):
-//   Kutular        menü (v246) tek ekrana sığan on kutudur; kutu ya işi doğrudan açar (Yolda bildir, Sesli asistan) ya da kısa bir
-//                  sayfa açar. Sayfada tek iş varsa kutu onu doğrudan açar. "‹ Menü", geri tuşu ve Esc kutulara döndürür.
+// sinama/akis/kapilar.mjs — "Tümü" yaprağı, "Yola çık" ve "Konvoyu izle" (sahte sunucuyla, çok telefonlu):
+//   Tümü           (v248) bütün özellikler alttan açılan tek yaprakta, gruplu simge ızgarasıyla: iç içe sayfa ve geri düğmesi yoktur.
+//                  ✕, Esc, telefonun geri tuşu, perde ve aşağı çekmek kapatır; özelliğe dokununca yaprak kapanır, iş açılır.
 //   "Yola çık"     güzergah hazır değilken ana düğmenin açtığı seçenekler, role göre (komutan: Hızlı konvoy, Güzergahı düzenle, Araç
-//                  ekle, Bu telefon bir araçta (v244), İzinli intikal; personel: Bu telefon bir araçta, İzinli intikal); kullanıcıya
+//                  ekle, Araca katıl (v244), İzinli intikal; personel: Araca katıl, İzinli intikal); kullanıcıya
 //                  kapalı satır seçenek olmaz; tek seçenek kalınca iş doğrudan açılır.
 //   "Konvoyu izle" Konvoy durumu açılır; başka bir telefon intikali şu an yürütüyorsa, intikal yürütmeyen, hesabı olan telefonda
 //                  uzaktan izleme kendiliğinden başlar (takip durdurulmaz, hesap penceresi açılmaz); kimse yürütmüyorsa izleme
 //                  açılmaz ("İntikali başlat" gizlenmez). Pencerenin altında komutana Harekât Merkezi (yetkiliye Hız ihlalleri).
-//   Arama          başlıktaki büyüteç: her satır adıyla ve eski sözcüklerle bulunur.
+//   Arama          yaprağın üstündeki kutu: her özellik adıyla ve eski sözcüklerle bulunur; üstteki yer aramasında da çıkar.
 //   Komutan telefonu (kurucu, onay yetkilisi, subay) başka telefonun yürüttüğü intikali açılışta kendiliğinden izler (v244);
 //   sürücüde açılmaz; elle bırakılan izleme aynı intikal için yeniden açılmaz (oto-izle).
 // Koş: node sinama/akis/kapilar.mjs
-//   --bolum=kurucu,arama   yalnız bu bölümler          --ekran=<klasör>   ekran görüntülerinin yeri (varsayılan: sinama/cikti/kapilar)
+//   --bolum=tumu,kurucu,arama   yalnız bu bölümler          --ekran=<klasör>   ekran görüntülerinin yeri (varsayılan: sinama/cikti/kapilar)
 // Ekran görüntüsü adı: <ekran>-<durum>-<genişlik>.png. Sabit bekleme yok: her adım bir koşulu bekler; yalnız "olmamalı"
 // denetimleri kısa bir süre izler.
 import fs from 'node:fs';
@@ -27,8 +27,8 @@ import {
   cekmeceAc,
   cekmeceKapat,
   menuSec,
-  menuSayfaAc,
   menudeAra,
+  dokunSurukle,
   izlemeDurumu,
   izlemedenCik,
   intikalBaslat,
@@ -56,37 +56,25 @@ const KOMUTAN_SECENEK = [
   ['bHizli', 'Hızlı konvoy', 'Şimdi yeni güzergahla başla'],
   ['bDuzenle', 'Güzergahı düzenle', 'Bugünkü güzergah ve kayıtlı planlar'],
   ['bAracDavet', 'Araç ekle', 'Davet linki gönder'],
-  ['bAracKatil', 'Bu telefon bir araçta', 'Konvoyda araç olarak görünün'],
-  ['bGorev', 'İzinli intikal oluştur', 'Göreve çıkış başvurusu']
+  ['bAracKatil', 'Araca katıl', 'Konvoyda araç olarak görünün'],
+  ['bGorev', 'İzinli intikal', 'Göreve çıkış başvurusu']
 ];
 const PERSONEL_SECENEK = [
-  ['bAracKatil', 'Bu telefon bir araçta', 'Araca katıl; izin yoksa başvuru kendiliğinden açılır'],
-  ['bGorev', 'İzinli intikal oluştur', 'Göreve çıkış başvurusu']
+  ['bAracKatil', 'Araca katıl', 'Araca katıl; izin yoksa başvuru kendiliğinden açılır'],
+  ['bGorev', 'İzinli intikal', 'Göreve çıkış başvurusu']
 ];
-// Menünün kutuları, sırasıyla: [sayfa ya da işin kimliği, ad]
-const KUTULAR = [
-  ['yol', 'Yeni intikal'],
-  ['konvoy', 'Konvoy'],
-  ['harita', 'Harita'],
-  ['konum', 'Konumum'],
-  ['bYolBildir', 'Yolda bildir'],
-  ['bAsistan', 'Sesli asistan'],
-  ['kisi', 'Kişiler'],
-  ['form', 'Formlar'],
-  ['rapor', 'Raporlar'],
-  ['ayar', 'Ayarlar']
+// Yapraktaki gruplar ve kurucunun gördüğü özellikler, sırasıyla (Bildirimler yalnız bildirim açık değilken görünür: sınama telefonunda
+// izin yok)
+const GRUPLAR = [
+  ['yol', 'Yola çıkış', ['bHizli', 'bDuzenle', 'bYonDegis', 'bGorev', 'bYolBildir', 'bAsistan']],
+  ['konvoy', 'Konvoy', ['bKonvoyIzle', 'bHm', 'bHz', 'bAracDavet', 'bAracKatil']],
+  ['harita', 'Harita', ['bYerAra', 'bKatman', 'bYt', 'bOlc', 'bPoi', 'bFit', 'bFollow', 'bGG', 'bIndir']],
+  ['konum', 'Konumum', ['bCanli', 'bKonumBildir', 'bIzci']],
+  ['kisi', 'Kişiler', ['bIzl', 'bYon']],
+  ['form', 'Formlar ve kurallar', ['bForm', 'bKural']],
+  ['rapor', 'Raporlar', ['bRapor', 'bKart', 'bTk']],
+  ['ayar', 'Ayarlar', ['bSes', 'bYonT', 'bSesSec', 'bBildM', 'bSarj', 'bGorunum', 'bGuvMod', 'bAyar']]
 ];
-// Kurucunun gördüğü sayfalar (Bildirimler satırı yalnız bildirim açık değilken görünür: sınama telefonunda izin yok)
-const SAYFALAR = {
-  yol: ['bHizli', 'bDuzenle', 'bYonDegis', 'bGorev'],
-  konvoy: ['bKonvoyIzle', 'bHm', 'bHz', 'bAracDavet', 'bAracKatil'],
-  harita: ['bYerAra', 'bKatman', 'bYt', 'bOlc', 'bPoi', 'bFit', 'bFollow', 'bGG', 'bIndir'],
-  konum: ['bCanli', 'bKonumBildir', 'bIzci'],
-  kisi: ['bIzl', 'bYon'],
-  form: ['bForm', 'bKural'],
-  rapor: ['bRapor', 'bKart', 'bTk'],
-  ayar: ['bSes', 'bYonT', 'bSesSec', 'bBildM', 'bGuvMod', 'bAyar']
-};
 
 // ───────────── yardımcılar ─────────────
 const resim = (T, ekran, durum) => T.ekranGoruntusu(path.join(EKRAN, ekran + '-' + durum + '-' + T.page.viewportSize().width + '.png'));
@@ -117,21 +105,28 @@ async function olmamali(kosul, ileti, sure = 1500) {
   } while (Date.now() < son);
 }
 const metinOku = (T, secici) => T.page.evaluate(s => (document.querySelector(s) || {}).textContent || '', secici);
-// Menüde o an görünen satırlar, yukarıdan aşağı (kapalı Gelişmiş'teki, gizli ve aramayla elenen hariç; kapalı <details> içeriği
-// tarayıcıda yine kutu üretir, bu yüzden ayrıca bakılır)
-const gorunenSatirlar = T =>
-  T.page.evaluate(() =>
-    [...document.querySelectorAll('#ovMenu .satir')]
-      .filter(b => b.getClientRects().length && !b.closest('details:not([open])'))
-      .map(b => b.id)
+// Yaprakta o an görünen özellikler, yukarıdan aşağı (kapalı Gelişmiş'teki, gizli ve aramayla elenen hariç; kapalı <details> içeriği
+// tarayıcıda yine kutu üretir, bu yüzden ayrıca bakılır). grup: yalnız o grubunkiler
+const gorunenSatirlar = (T, grup) =>
+  T.page.evaluate(
+    g =>
+      [...document.querySelectorAll('#ovMenu ' + (g ? '.menu-grup[data-grup="' + g + '"] ' : '') + '.satir')]
+        .filter(b => b.id !== 'ckHes' && b.getClientRects().length && !b.closest('details:not([open])'))
+        .map(b => b.id),
+    grup || ''
   );
-// Görünen kutular: [sayfa ya da kimlik, ad]
-const gorunenKutular = T =>
+// Görünen gruplar: [ad, başlık]
+const gorunenGruplar = T =>
   T.page.evaluate(() =>
-    [...document.querySelectorAll('#menuKutu .menu-kutu')]
-      .filter(b => b.getClientRects().length)
-      .map(b => [b.dataset.sayfa || b.id, b.querySelector('.satir-ad').textContent])
+    [...document.querySelectorAll('#ovMenu .menu-grup')]
+      .filter(g => g.getClientRects().length)
+      .map(g => [g.dataset.grup, g.querySelector('.bolum-bas').textContent])
   );
+const yaprakKapali = T =>
+  T.page.waitForFunction(() => {
+    const c = document.getElementById('cekmece');
+    return !c.classList.contains('acik') && getComputedStyle(c).visibility === 'hidden';
+  });
 // "Yola çık" seçim penceresindeki seçenekler
 const secenekler = T =>
   T.page.evaluate(() =>
@@ -184,60 +179,66 @@ const telefon = (ad, sec = {}) =>
 const A = await telefon('A', { hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true }) });
 
 try {
-  // ───────────── kutular: tek ekran, sayfalar, geri dönüş yolları ─────────────
-  await bolum('kutular', async () => {
+  // ───────────── "Tümü" yaprağı: tek yerde, gruplu; iç içe sayfa yok; kapanma yolları ─────────────
+  await bolum('tumu', async () => {
     const p = A.page;
     await anaEkran(A);
+    dogrula((await metinOku(A, '#anaMenu span')) === 'Tümü', 'alttaki son düğme "Tümü" olmalı');
     await cekmeceAc(A);
-    const k = await gorunenKutular(A);
-    dogrula(JSON.stringify(k) === JSON.stringify(KUTULAR), 'menünün kutuları: ' + JSON.stringify(k));
-    dogrula(!(await gorunenSatirlar(A)).length, 'ilk ekranda yalnız kutular olmalı: ' + (await gorunenSatirlar(A)).join(','));
-    const boy = await p.evaluate(() => {
-      const g = document.getElementById('ovMenu');
-      return [g.scrollHeight, g.clientHeight];
-    });
-    dogrula(boy[0] <= boy[1] + 1, 'kutular kaydırmadan sığmalı: ' + boy.join(' > '));
-    await resim(A, 'menu', 'kutular');
-    for (const [sayfa, satirlar] of Object.entries(SAYFALAR)) {
-      await menuSayfaAc(A, sayfa);
-      const g = await gorunenSatirlar(A);
-      dogrula(JSON.stringify(g) === JSON.stringify(satirlar), sayfa + ' sayfası: ' + g.join(','));
-      const ad = KUTULAR.find(x => x[0] === sayfa)[1];
-      dogrula((await metinOku(A, '#mBaslik')) === ad, 'sayfanın başlığı: ' + (await metinOku(A, '#mBaslik')));
-      const bos = await p.evaluate(() =>
-        [...document.querySelectorAll('.menu-grup.acik .satir')]
-          .filter(b => b.getClientRects().length && !b.closest('details') && !b.querySelector('.satir-alt').textContent.trim())
-          .map(b => b.id)
-      );
-      dogrula(!bos.length, 'ne işe yaradığı yazılmamış satır: ' + bos.join(','));
-      await resim(A, 'menu', sayfa);
+    const g = await gorunenGruplar(A);
+    dogrula(JSON.stringify(g) === JSON.stringify(GRUPLAR.map(x => [x[0], x[1]])), 'gruplar: ' + JSON.stringify(g));
+    for (const [grup, , L] of GRUPLAR) {
+      const s = await gorunenSatirlar(A, grup);
+      dogrula(JSON.stringify(s) === JSON.stringify(L), grup + ' grubu: ' + s.join(','));
     }
-    // sayfadan dönüş: "‹ Menü", telefonun geri tuşu, Esc; menü açık kalır, bir kez daha Esc menüyü kapatır
-    const kutularda = () => p.waitForFunction(() => document.getElementById('mBaslik').textContent === 'Menü' && !!document.querySelector('#cekmece.acik'));
-    await menuSayfaAc(A, 'harita');
-    await p.click('#mGeri');
-    await kutularda();
-    await menuSayfaAc(A, 'harita');
-    await p.goBack();
-    await kutularda();
-    await menuSayfaAc(A, 'ayar');
-    await p.keyboard.press('Escape');
-    await kutularda();
-    await p.keyboard.press('Escape');
-    await p.waitForFunction(() => !document.querySelector('#cekmece.acik'));
-    // sayfada kapatılan menü yeniden kutularla açılır
-    await menuSayfaAc(A, 'rapor');
+    // her özellik: simgesi, adı, en az 44 px, gerçek düğme; ad taşmaz; ne işe yaradığı aramada görünmek üzere yazılı
+    const kusur = await p.evaluate(() =>
+      [...document.querySelectorAll('#ovMenu .menu-grup .satir')]
+        .filter(b => b.getClientRects().length && !b.closest('details'))
+        .filter(b => {
+          const r = b.getBoundingClientRect(),
+            a = b.querySelector('.satir-ad');
+          return (
+            r.height < 44 || r.width < 44 || b.type !== 'button' || !b.querySelector('use') || !a.textContent.trim() || a.scrollWidth > a.clientWidth + 1 || !b.querySelector('.satir-alt').textContent.trim()
+          );
+        })
+        .map(b => b.id)
+    );
+    dogrula(!kusur.length, 'kusurlu özellik (boy, ad, simge ya da açıklama): ' + kusur.join(','));
+    // ilk ekranda en çok kullanılanlar kaydırmadan görünür
+    const ilk = await p.evaluate(() => {
+      const L = document.getElementById('ovMenu').getBoundingClientRect();
+      return ['bHizli', 'bDuzenle', 'bYolBildir', 'bAsistan', 'bKonvoyIzle', 'bHm'].filter(i => document.getElementById(i).getBoundingClientRect().bottom > L.bottom);
+    });
+    dogrula(!ilk.length, 'kaydırmadan görünmesi gerekenler aşağıda kaldı: ' + ilk.join(','));
+    dogrula(!(await p.locator('#mGeri, #menuKutu').count()), 'iç içe sayfa kalmamalı');
+    await resim(A, 'tumu', 'acik');
+    // kapanma yolları: ✕, telefonun geri tuşu, Esc, perde, aşağı çekmek
     await cekmeceKapat(A);
     await cekmeceAc(A);
-    dogrula(JSON.stringify(await gorunenKutular(A)) === JSON.stringify(KUTULAR), 'menü yeniden kutularla açılmalı');
-    // iş kutusu işini doğrudan açar
+    await p.goBack();
+    await yaprakKapali(A);
+    await cekmeceAc(A);
+    await p.keyboard.press('Escape');
+    await yaprakKapali(A);
+    await cekmeceAc(A);
+    await p.mouse.click(195, 20);
+    await yaprakKapali(A);
+    await cekmeceAc(A);
+    const tt = await p.locator('#menuTutac').boundingBox();
+    await dokunSurukle(A, [195, Math.round(tt.y + tt.height / 2)], [195, Math.round(tt.y + 320)], { sure: 200 });
+    await yaprakKapali(A);
+    // kısa çekiş kapatmaz: yaprak yerine döner
+    await cekmeceAc(A);
+    await dokunSurukle(A, [195, Math.round(tt.y + tt.height / 2)], [195, Math.round(tt.y + 40)], { sure: 400 });
+    await olmamali(async () => !(await acikMi(A, '#cekmece.acik')), 'kısa çekiş yaprağı kapatmamalı', 600);
+    // özelliğe dokununca yaprak kapanır, iş açılır; geri tuşu ana ekrana döndürür (yaprağa değil)
     await p.click('#bYolBildir');
     await p.waitForSelector('#ovBildir.open');
-    dogrula(!(await acikMi(A, '#cekmece.acik')), 'iş kutusu menüyü kapatmalı');
-    // canlı konum paylaşılırken Konumum kutusu söyler; paylaşılmıyorken etiket yok
-    await anaEkran(A);
-    await cekmeceAc(A);
-    dogrula(!(await acikMi(A, '#menuKutu [data-sayfa="konum"] [data-durum]:not([hidden])')), 'paylaşım yokken Konumum kutusunda etiket olmamalı');
+    dogrula(!(await acikMi(A, '#cekmece.acik')), 'özelliğe dokununca yaprak kapanmalı');
+    await p.goBack();
+    await p.waitForFunction(() => !document.querySelector('.ov.open'));
+    dogrula(!(await acikMi(A, '#cekmece.acik')), 'geri tuşu ana ekrana dönmeli');
     await anaEkran(A);
     hataYok(A);
   });
@@ -325,10 +326,10 @@ try {
   await bolum('subay', async () => {
     const S = await telefon('S', { hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.bolukKomutani }) });
     try {
-      await menuSayfaAc(S, 'konvoy');
+      await cekmeceAc(S);
       dogrula((await ayarYeri(S)) === 'ayarlar', "subayda Bilgi notu biçimi Ayarlar'da olmalı");
-      const g = await gorunenSatirlar(S);
-      dogrula(g.includes('bHm') && !g.includes('bHz'), 'subayın Konvoy sayfası (hız ihlalleri yalnız yetkiliye): ' + g.join(','));
+      const g = await gorunenSatirlar(S, 'konvoy');
+      dogrula(g.includes('bHm') && !g.includes('bHz'), 'subayın Konvoy grubu (hız ihlalleri yalnız yetkiliye): ' + g.join(','));
       await cekmeceKapat(S);
       const L = await yolaCikAc(S);
       dogrula(JSON.stringify(L) === JSON.stringify(KOMUTAN_SECENEK), 'subayın seçenekleri: ' + JSON.stringify(L));
@@ -350,14 +351,14 @@ try {
     try {
       const p = D.page;
       await cekmeceAc(D);
-      const k = await gorunenKutular(D);
-      dogrula(JSON.stringify(k) === JSON.stringify(KUTULAR), 'sürücüde de aynı kutular olmalı: ' + JSON.stringify(k));
+      const k = await gorunenGruplar(D);
+      dogrula(k.length === GRUPLAR.length, 'sürücüde de aynı gruplar olmalı: ' + JSON.stringify(k));
+      const sg = await gorunenSatirlar(D);
+      dogrula(!sg.includes('bYon') && !sg.includes('bHz') && !sg.includes('bAyar'), 'sürücüde yetkili işleri görünmemeli: ' + sg.join(','));
       dogrula((await ayarYeri(D)) === 'gelismis', "sürücüde Bilgi notu biçimi Gelişmiş'e inmeli");
-      await resim(D, 'menu', 'surucu');
-      // sayfada tek iş varsa kutu onu doğrudan açar (sürücüde Kişiler: yalnız Hesaplar ve izleyenler)
-      await p.click('#menuKutu [data-sayfa="kisi"]');
+      await resim(D, 'tumu', 'surucu');
+      await menuSec(D, 'bIzl', { yol: 'cekmece' });
       await p.waitForSelector('#ovIzl.open');
-      dogrula(!(await acikMi(D, '#cekmece.acik')), 'tek işli kutu menüyü kapatmalı');
       const L = await yolaCikAc(D);
       dogrula(JSON.stringify(L) === JSON.stringify(PERSONEL_SECENEK), 'sürücünün seçenekleri: ' + JSON.stringify(L));
       await resim(D, 'yolacik', 'surucu');
@@ -376,19 +377,19 @@ try {
     }
   });
 
-  // ───────────── tek seçenek: kurucu "Bu telefon bir araçta"yı yetkililere ayırmış → sürücüde iş doğrudan açılır ─────────────
+  // ───────────── tek seçenek: kurucu "Araca katıl"ı yetkililere ayırmış → sürücüde iş doğrudan açılır ─────────────
   await bolum('tek-secenek', async () => {
     const gor = { bAracKatil: 'yetkili' };
     sunucu.ayarYaz(kanal, { gor });
     const T = await telefon('T', { hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.surucu }), depo: { it_ayar: { gor } } });
     try {
       const p = T.page;
-      await menuSayfaAc(T, 'konvoy');
+      await cekmeceAc(T);
       dogrula(
         await p.evaluate(() => document.getElementById('bAracKatil').hidden),
-        'Yönetim ayarıyla "Bu telefon bir araçta" gizli olmalı'
+        'Yönetim ayarıyla "Araca katıl" gizli olmalı'
       );
-      dogrula(!(await gorunenSatirlar(T)).includes('bAracKatil'), 'gizli satır sayfada görünmemeli');
+      dogrula(!(await gorunenSatirlar(T)).includes('bAracKatil'), 'gizli özellik yaprakta görünmemeli');
       await anaEkran(T);
       await p.evaluate(() => window.yolaCik());
       await p.waitForSelector('#ovGorev.open');
@@ -474,12 +475,12 @@ try {
     }
   });
 
-  // ───────────── arama: her satır adıyla ve eski sözcüklerle bulunur; kutulara dönünce arama kapanır ─────────────
+  // ───────────── arama: her özellik adıyla ve eski sözcüklerle bulunur; üstteki yer aramasında da çıkar ─────────────
   await bolum('arama', async () => {
     const p = A.page;
     await anaEkran(A);
     await cekmeceAc(A);
-    dogrula(!(await p.locator('#ckAra').isVisible()), 'arama kutusu kapalı başlamalı (büyüteçle açılır)');
+    dogrula(await p.locator('#ckAra').isVisible(), 'arama kutusu hep görünmeli');
     const gorunur = id =>
       p.waitForFunction(
         i => {
@@ -489,7 +490,7 @@ try {
         id,
         { timeout: 5000 }
       );
-    for (const id of [...Object.values(SAYFALAR).flat(), 'bYolBildir', 'bAsistan']) {
+    for (const id of GRUPLAR.flatMap(x => x[2])) {
       await menudeAra(A, await metinOku(A, '#' + id + ' .satir-ad'));
       await gorunur(id);
     }
@@ -508,14 +509,27 @@ try {
       await gorunur(id);
     }
     await resim(A, 'menu', 'ara');
-    // Esc önce aramayı kapatır; kutular geri gelir
+    // aramada ne işe yaradığı da yazılır; Esc önce aramayı temizler, bütün özellikler geri gelir
+    dogrula(await p.locator('#bYolBildir .satir-alt').isVisible(), 'aramada açıklama görünmeli');
     await p.keyboard.press('Escape');
-    dogrula(JSON.stringify(await gorunenKutular(A)) === JSON.stringify(KUTULAR), 'arama kapanınca kutular geri gelmeli');
-    // bulunan satır kendi işini açar
+    dogrula((await p.inputValue('#ckAra')) === '' && (await gorunenGruplar(A)).length === GRUPLAR.length, 'Esc aramayı temizlemeli, gruplar geri gelmeli');
+    dogrula(await acikMi(A, '#cekmece.acik'), 'Esc önce yalnız aramayı temizlemeli');
+    // bulunan özellik kendi işini açar
     await menudeAra(A, 'konvoy durumu');
     await gorunur('bKonvoyIzle');
     await p.click('#bKonvoyIzle');
     await p.waitForSelector('#ovKd.open');
+    await anaEkran(A);
+    // üstteki arama çubuğu: yer aranırken özellik de bulunur ve açılır
+    await p.click('#araAc');
+    await p.waitForSelector('#ovAra.open');
+    dogrula(await p.evaluate(() => document.activeElement && document.activeElement.id === 'mAra'), 'arama çubuğuna dokununca yazı kutusu odaklanmalı');
+    await p.fill('#mAra', 'mesafe ölç');
+    await p.waitForSelector('#mAraSon [data-is="ozellik"][data-id="bOlc"]');
+    await p.fill('#mAra', 'yolda bildir');
+    await p.click('#mAraSon [data-is="ozellik"][data-id="bYolBildir"]');
+    await p.waitForSelector('#ovBildir.open');
+    dogrula(!(await acikMi(A, '#ovAra.open')), 'özellik açılınca arama kapanmalı');
     await anaEkran(A);
     hataYok(A);
   });

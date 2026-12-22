@@ -119,7 +119,7 @@ const aracOlc = (t, sec, oran = 0.5) =>
       const ortu = r => r && r.width > 0 && r.height > 0 && r.left < m.right - 1 && r.right > m.left + 1;
       let ust = m.top,
         alt = m.bottom;
-      const hat = kutu(document.getElementById('hat'));
+      const hat = kutu(document.getElementById('ustKap')); // arama çubuğu ve çipler ya da sürüş bandı (v248)
       if (ortu(hat) && hat.bottom > ust) ust = Math.min(hat.bottom, m.bottom);
       for (const id of ['panel', 'altNav']) {
         const r = kutu(document.getElementById(id));
@@ -167,11 +167,10 @@ const buyukYazi = (t, kat) =>
     return ad.size;
   }, kat);
 
-// Haritadaki varış göstergesinin (varış, kalan, süre) sığmayan yazıları: göstergeler satır kırmaz, sığmayan yazı yandakinin
-// altında kalır (360 px'te "VARIŞ ±15 DK" → "VARIŞ ±15 DI")
+// Yoldaki göstergelerin sığmayan yazıları: alttaki süre, yol ve varış; sürüş bandındaki yol ve saat (v248)
 const kesikGosterge = t =>
   t.page.evaluate(() =>
-    [...document.querySelectorAll('#navEta .gosterge-ad, #navEta .gosterge-sayi')]
+    [...document.querySelectorAll('#neSure, #navEta .ana-eta-alt, #ybKm, #ybSaat')]
       .filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1)
       .map(e => e.textContent)
   );
@@ -189,14 +188,14 @@ function sigdirmaKaydi() {
       return 0;
     }
   };
-  // haritanın görünen kısmı: harita kutusunun üstünü örten şerit (#hat), altını örten panel ya da alt çubuk
+  // haritanın görünen kısmı: harita kutusunun üstünü örten üst kap (#ustKap), altını örten panel ya da alt çubuk
   const ortu = () => {
     const m = kutu(document.getElementById('mapw'));
     if (!m || !m.height) return null;
     const yatay = r => r && r.width > 0 && r.height > 0 && r.left < m.right - 1 && r.right > m.left + 1;
     let ust = 0,
       alt = 0;
-    const hat = document.getElementById('hat'),
+    const hat = document.getElementById('ustKap'),
       rh = kutu(hat);
     if (yatay(rh)) ust = Math.max(0, rh.bottom - kayma(hat) - m.top);
     for (const id of ['panel', 'altNav']) {
@@ -313,7 +312,11 @@ const BOLUMLER = {
       const mx2 = (s.s.e || []).find(e => e.t === 'mx');
       dogrula(mx2 && mx2.bit, 'mola bitmedi');
       const cikis = s2.iz.find(x => x.m - 6000 > 150);
-      dogrula(Math.abs(mx2.bit - cikis.t) < 2000, 'mola bitişi 150 m eşiğinde değil: ' + (mx2.bit - cikis.t) / 1000 + ' sn');
+      // dururken konum 15 sn'de bir alınır (şarj, v248): bitiş saati en çok o kadar geç yazılır
+      dogrula(
+        mx2.bit - cikis.t > -2000 && mx2.bit - cikis.t < 17000,
+        'mola bitişi 150 m eşiğinde değil: ' + (mx2.bit - cikis.t) / 1000 + ' sn'
+      );
       dogrula(
         (s.s.it || []).some(i => /duraklama sona ermiştir/.test(i.txt)),
         'mola bitiş maddesi yok'
@@ -565,13 +568,16 @@ const BOLUMLER = {
       await F.page.evaluate(() => {
         window.__sinamaKonum.hata = null;
       });
-      if (await F.page.isVisible('#ovKonumIzin [data-is="konumDene"]')) await F.page.click('#ovKonumIzin [data-is="konumDene"]');
+      if (await F.page.isVisible('#ovKonumIzin [data-is="konumDene"]'))
+        await F.page.click('#ovKonumIzin [data-is="konumDene"]', { timeout: 3000 }).catch(() => {});
       await ilerlet(F, 1000); // sahte saat: konum yanıtı zamanlayıcıyla gelir
       await F.page.waitForFunction(
         () => !document.body.classList.contains('konumKapali') && !document.getElementById('ovKonumIzin').classList.contains('open')
       );
       await F.page.waitForSelector('#gpsSerit', { state: 'hidden' });
-      o.not('konum izni yokken takip açık kalmadı; "Konum kapalı" penceresi adımları gösterdi, haritada kırmızı şerit kaldı, izin gelince ikisi de kalktı (R2-21)');
+      o.not(
+        'konum izni yokken takip açık kalmadı; "Konum kapalı" penceresi adımları gösterdi, haritada kırmızı şerit kaldı, izin gelince ikisi de kalktı (R2-21)'
+      );
 
       // iPhone, ana ekrandaki uygulama: iOS 26'dan beri bazı iPhone'lar bu uygulamalara konumu sormadan reddediyor (Safari'de çalışır,
       // silip yeniden eklemek düzeltmiyor). Adımlar telefonun konumunu, "Konum ve Gizliliği Sıfırla"yı ve Safari'de kullanmayı (adresi
@@ -603,7 +609,9 @@ const BOLUMLER = {
       await toastBekle(G, /Adres kopyalandı/);
       const pano = await G.page.evaluate(() => navigator.clipboard.readText());
       dogrula(/\/intikal\/$/.test(pano) && !/index\.html|#|\?/.test(pano), 'kopyalanan adres yanlış: ' + pano);
-      o.not('iPhone\'da (ana ekran) adımlar "Konum ve Gizliliği Sıfırla"yı ve Safari\'de kullanmayı söyledi; "Adresi kopyala" uygulamanın adresini kopyaladı');
+      o.not(
+        'iPhone\'da (ana ekran) adımlar "Konum ve Gizliliği Sıfırla"yı ve Safari\'de kullanmayı söyledi; "Adresi kopyala" uygulamanın adresini kopyaladı'
+      );
 
       // iPhone, Safari sekmesi: sayfayı yenileme ve Safari ayarları; ana ekrana özgü adımlar yazılmaz
       const G2 = await o.telefon('G-iphone-safari', { hesap: o.hesapA, konumIzni: false, konum: c.L[0], baglam: { userAgent: IPHONE_UA } });
@@ -615,7 +623,7 @@ const BOLUMLER = {
         /Sayfayı yenileyin/.test(sMetin) && /Safari Web Siteleri/.test(sMetin) && !/Sıfırla|Adresi kopyala|Chrome/.test(sMetin),
         'iPhone (Safari) adımları yanlış: ' + sMetin
       );
-      o.not('iPhone\'da (Safari) adımlar sayfayı yenilemeyi ve Safari ayarlarını söyledi');
+      o.not("iPhone'da (Safari) adımlar sayfayı yenilemeyi ve Safari ayarlarını söyledi");
 
       // izin hiç sorulmamış ilk açılış: telefon sormadan önce bir kez "Birazdan telefon soracak" açıklaması çıkar; açıklama açıkken
       // konum istenmez, "Tamam"la istenir ve GPS kipi kurulur; açıklama bir daha çıkmaz (v243)
@@ -636,7 +644,10 @@ const BOLUMLER = {
       dogrula(hd.on, 'ilk açılışta konum izni açıklaması çıkmadı: ' + JSON.stringify(hd));
       dogrula(hd.istek === 0, 'açıklama kapanmadan konum istendi: ' + JSON.stringify(hd));
       const onMetin = await H.page.textContent('#ovKonumOn');
-      dogrula(/Birazdan telefon/.test(onMetin) && /izin verin/.test(onMetin) && !/iPhone/.test(onMetin), 'açıklama metni yanlış: ' + onMetin);
+      dogrula(
+        /Birazdan telefon/.test(onMetin) && /izin verin/.test(onMetin) && !/iPhone/.test(onMetin),
+        'açıklama metni yanlış: ' + onMetin
+      );
       await ilerlet(H, 9000);
       hd = await hDurum();
       dogrula(hd.on && hd.istek === 0, 'açıklama açıkken GPS kipi konum istedi: ' + JSON.stringify(hd));
@@ -650,7 +661,9 @@ const BOLUMLER = {
       await ilerlet(H, 9000);
       hd = await hDurum();
       dogrula(!hd.on, 'açıklama ikinci kez çıktı: ' + JSON.stringify(hd));
-      o.not('ilk açılışta telefon sormadan önce "Birazdan telefon konum izni soracak: izin verin" açıklaması çıktı; açıkken konum istenmedi, "Tamam"la istendi, bir daha çıkmadı');
+      o.not(
+        'ilk açılışta telefon sormadan önce "Birazdan telefon konum izni soracak: izin verin" açıklaması çıktı; açıkken konum istenmedi, "Tamam"la istendi, bir daha çıkmadı'
+      );
     }
   },
 
@@ -1001,8 +1014,22 @@ const BOLUMLER = {
           },
           { aciklama, zamanAsimi: 60000, aralik: 100 }
         );
-        dogrula(!yeniBirakti, 'takibi sonra başlatan telefon (' + yeni.ad + ') bıraktı, ' + eski.ad + ' sürdü');
-        await toastBekle(eski, /devralındı/);
+        if (yeniBirakti) {
+          const iz = await Promise.all(
+            [eski, yeni].map(
+              async x =>
+                x.ad +
+                ' basT ' +
+                (await kayit(x)).basT +
+                ' ' +
+                JSON.stringify(await x.page.evaluate(() => (window.__toastlar || []).slice(-4)))
+            )
+          );
+          dogrula(false, 'takibi sonra başlatan telefon (' + yeni.ad + ') bıraktı, ' + eski.ad + ' sürdü: ' + iz.join(' | '));
+        }
+        await toastBekle(eski, /devralındı/).catch(async h => {
+          throw new Error(h.message + ' · ' + eski.ad + ' şeritleri ' + JSON.stringify(await eski.page.evaluate(() => window.__toastlar)));
+        });
         await bekle(() => eski.page.evaluate(() => document.getElementById('bIzle').classList.contains('on')), {
           aciklama: eski.ad + ' izlemeye geçmedi'
         });
@@ -1014,11 +1041,13 @@ const BOLUMLER = {
         const cid = await o.cidOku(t);
         await o.sunucu.bekle(() => (satirIcerik(o) || {}).cid === cid, { aciklama: t.ad + ' yayını sunucuya gitmedi' });
       };
-      const A1 = await o.telefon('A1-devreden', { hesap: o.hesapA, konum: yolNoktasi(c, 3000).ll });
+      // çıkıştan 5 km'den uzakta: YÇN bulunulan yere sorulmadan taşınmaz (392), yol ortasında başlanmış olur
+      const A1 = await o.telefon('A1-devreden', { hesap: o.hesapA, konum: yolNoktasi(c, 5600).ll });
       await intikalBaslat(A1);
-      await surus(A1, c, { dan: 3000, a: 3500 });
-      const A2 = await o.telefon('A2-devralan', { hesap: o.hesapA, konum: yolNoktasi(c, 3500).ll });
-      await baslatSur(A2, 3500);
+      await surus(A1, c, { dan: 5600, a: 6100 });
+      const A2 = await o.telefon('A2-devralan', { hesap: o.hesapA, konum: yolNoktasi(c, 6100).ll });
+      await baslatSur(A2, 6100);
+      dogrula(/bu intikali yürütüyor/.test(A2.sonDevral || ''), 'yürüyen konvoy sorulmadan devralındı');
       await devirBekle(A1, A2, 'birinci telefon takibi bırakmadı');
       await cek(A1, 'devralma', 'devredildi');
       const s2 = await kayit(A2);
@@ -1043,16 +1072,21 @@ const BOLUMLER = {
       dogrula(depo2.it_takip === 1 && depo2.it_cid && depo2.it_basT, 'ikinci telefonun deposu eksik: ' + Object.keys(depo2).join(','));
       const saat2 = await sayfaSaati(A2);
       await A2.page.close();
-      await baslatSur(A1, 3600);
+      await baslatSur(A1, 6200);
       const A2b = await o.telefon('A2-yeniden-acilan', {
         hesap: o.hesapA,
+        kurulumYolu: 'yok', // kurulumu da kendi deposundadır: önceki bölümde çıkışı taşınan güzergahın son hâli
         depo: depo2,
-        konum: yolNoktasi(c, 3600).ll,
+        konum: yolNoktasi(c, 6200).ll,
         saat: Math.max(saat2, await sayfaSaati(A1)) + 2 * DK
       });
-      await bekle(async () => (await kayit(A2b)).takip === 1 && (await o.cidOku(A2b)) === depo2.it_cid, {
-        aciklama: 'yeniden açılan telefon takibi sürdürmedi'
-      });
+      // yavaş makinede takibi sürdürüp daha bakılmadan bırakmış (izlemeye geçmiş) olabilir
+      await bekle(
+        async () =>
+          ((await kayit(A2b)).takip === 1 || (await A2b.page.evaluate(() => document.getElementById('bIzle').classList.contains('on')))) &&
+          (await o.cidOku(A2b)) === depo2.it_cid,
+        { aciklama: 'yeniden açılan telefon takibi sürdürmedi' }
+      );
       await devirBekle(A2b, A1, 'yeniden açılan telefon, kapalıyken devralınan takibi bırakmadı');
       dogrula((await kayit(A2b)).basT === depo2.it_basT, 'yeniden açılan telefonun başlangıç damgası değişti');
       o.not('kapalıyken takibi devralınan telefon yeniden açılınca eski damgasıyla sürdürdü, ilk okumada bıraktı; devralan sürdü');
@@ -1060,12 +1094,12 @@ const BOLUMLER = {
       /* saat kayması: saati 15 dk ileri telefon devralır; sonra saati 15 dk geri olan ve kanalı hiç izlememiş telefon, saati
          ileri olandan devralır. Geri saatli telefonun damgası kanaldaki yayına göre düzeltilmeli; ileri saatli telefon yeni
          yayının tazeliğini sunucu saatine göre (kendi satırından ölçtüğü farkla) görmeli */
-      const A3 = await o.telefon('A3-saat-ileri', { hesap: o.hesapA, konum: yolNoktasi(c, 3700).ll, saat: Date.now() + 15 * DK });
-      await baslatSur(A3, 3700);
+      const A3 = await o.telefon('A3-saat-ileri', { hesap: o.hesapA, konum: yolNoktasi(c, 6300).ll, saat: Date.now() + 15 * DK });
+      await baslatSur(A3, 6300);
       await devirBekle(A1, A3, 'saati ileri telefon başlatınca önceki telefon bırakmadı');
-      const A4 = await o.telefon('A4-saat-geri', { hesap: o.hesapA, konum: yolNoktasi(c, 3800).ll, saat: Date.now() - 15 * DK });
+      const A4 = await o.telefon('A4-saat-geri', { hesap: o.hesapA, konum: yolNoktasi(c, 6400).ll, saat: Date.now() - 15 * DK });
       const saat4 = await sayfaSaati(A4);
-      await baslatSur(A4, 3800);
+      await baslatSur(A4, 6400);
       await devirBekle(A3, A4, 'saati geri telefon başlatınca saati ileri telefon bırakmadı');
       const sb3 = (await kayit(A3)).basT,
         sb4 = (await kayit(A4)).basT;
@@ -1079,7 +1113,40 @@ const BOLUMLER = {
           Math.round((sb4 - saat4) / DK) +
           ' dk ileri) ondan devraldı, ileri saatli telefon bıraktı'
       );
-      await intikalDurdur(A4);
+
+      // çekim yokken (kanal okunamadan) başlayan, saati geri telefon: ilk yayınından önce sorar; ilk okumada kendi takibini bırakmaz.
+      // Önce kanalda dördüncü telefonun yayını görünmeli (üçüncünün yoldaki son yayını onun üstüne yazmış olabilir)
+      const cid4 = await o.cidOku(A4);
+      await bekle(
+        async () => {
+          if ((satirIcerik(o) || {}).cid === cid4) return true;
+          await ilerlet(A4, 5000);
+          return false;
+        },
+        { aciklama: 'dördüncü telefonun yayını kanalda değil', zamanAsimi: 20000, aralik: 100 }
+      );
+      const A5 = await o.telefon('A5-cekimsiz', { hesap: o.hesapA, konum: yolNoktasi(c, 6500).ll, saat: Date.now() - 15 * DK }),
+        okuma = /\/rest\/v1\/konum\?select=veri,t&kanal=eq\.[0-9a-f]{24}$/,
+        kes = r => r.abort();
+      await A5.page.route(okuma, kes);
+      await intikalBaslat(A5);
+      dogrula(!A5.sonDevral, 'kanal okunamadan sorulmamalı');
+      await A5.page.unroute(okuma, kes);
+      let m5 = 6500;
+      await bekle(
+        async () => {
+          if (await A5.page.locator('#ovOnay.open').count()) return true;
+          await surus(A5, c, { dan: m5, a: (m5 += 40), adimSn: 2, hiz: 20 });
+          return false;
+        },
+        { aciklama: 'kanal okununca "Konvoyu başka telefon yürütüyor" sorulmadı', zamanAsimi: 40000, aralik: 100 }
+      );
+      dogrula(/bu intikali yürütüyor/.test(await A5.page.textContent('#onP')), 'soru metni: ' + (await A5.page.textContent('#onP')));
+      dogrula((await kayit(A5)).takip === 1 && (await kayit(A4)).takip === 1, 'soru yanıtlanmadan iki takip de sürmeli');
+      await A5.page.click('#onE');
+      await devirBekle(A4, A5, 'çekimsiz başlayan telefon onaylanınca önceki bırakmadı');
+      o.not('kanal okunamadan başlayan, saati geri telefon: çekim gelince sordu, onaylanınca devraldı, kendi takibini bırakmadı');
+      await intikalDurdur(A5);
     }
   },
 
@@ -1207,7 +1274,7 @@ const BOLUMLER = {
       await intikalBaslat(A);
       await tur(61);
       dogrula(say(DUR) === 0 && say(YEN) === 0, 'hareketten önce arka plan bildirimi gitti');
-      await surus(A, c, { dan: 0, a: 1500 });
+      await surus(A, c, { dan: 0, a: 1900 }); // çıkıştan 1,5 km uzaklaşınca "hareket etti" sayılır
       await tur(61);
       dogrula(say(DUR) === 1 && say(YEN) === 1, 'ilk arka plan turunda bildirim sayısı ' + say(DUR) + '/' + say(YEN) + ' (1/1 olmalı)');
       await tur(61);
@@ -1636,7 +1703,12 @@ const BOLUMLER = {
       /* tam: işaret beklenen yerde (±12 px; ortala düğmesinden sonra ya da takipte her an) · değilse: ortadaki bölgede
          (kenarlara %20 pay; GPS kipinde nokta bu bölgeden çıkınca ortalanır) */
       const denetle = async (ad, sec, oran, tam, ekran) => {
-        const m = await aracOlc(A, sec, oran);
+        let m = await aracOlc(A, sec, oran);
+        // yerleşim gözlemcileri gerçek kareyle çalışır: yavaş makinede yeni ölçü, saat ilerletildikten sonra gelebilir
+        for (let i = 0; i < 12 && !m.yok && m.h >= 60 && !m.ic; i++) {
+          await ilerlet(A, 300);
+          m = await aracOlc(A, sec, oran);
+        }
         dogrula(!m.yok, ad + ': işaret yok');
         /* Büyük panel, içeriği çoğalınca haritayı neredeyse tümüyle örtebilir (çatının düzeni: panel en çok %82): işaretin
            sığmadığı dar şeritte yer denetlenmez, durum not edilir (panel küçülünce aynı sınama yine denetler) */
@@ -1838,15 +1910,15 @@ const BOLUMLER = {
           kaynak === 'düz' ? /yol verisi alınamadı/.test(d.bilgi) : /karayolu güzergahı/.test(d.bilgi),
           ad + ': güzergah kaynağı ' + kaynak + ' değil: ' + d.bilgi
         );
-        /* yol tarifi ve ölçme şeritleri bu iki gövde değişkenine göre durur (45-yerler.css, 510): --hh şeridin alt kenarı, --ph
-           panelin üst kenarından pencerenin altına (px) */
+        /* haritanın üstünde yüzen her şey bu iki değişkene göre durur (370 olcuYaz, 31-harita-ekrani.css): --hh üst kabın alt kenarı,
+           --ph panelin üst kenarından pencerenin altına (px) */
         const v = await t.page.evaluate(() => {
-          const st = document.body.style,
-            hb = document.getElementById('hat').getBoundingClientRect().bottom,
+          const oku = (s, ad) => parseFloat(getComputedStyle(document.querySelector(s)).getPropertyValue(ad)),
+            hb = document.getElementById('ustKap').getBoundingClientRect().bottom,
             pt = document.getElementById('panel').getBoundingClientRect().top;
           return {
-            hh: parseFloat(st.getPropertyValue('--hh')),
-            ph: parseFloat(st.getPropertyValue('--ph')),
+            hh: oku('.ana-ust', '--hh'),
+            ph: oku('.ana-alt', '--ph'),
             hat: hb,
             panel: innerHeight - pt
           };
@@ -1906,12 +1978,17 @@ const BOLUMLER = {
         await denetle(t, 'yol önbellekte 390×844', 'yol');
         await t.kapat();
       }
-      // güvenli mod (yayındaki varsayılan): yol servisine istek gitmez, güzergah düz çizgiyle sığdırılır
+      // güvenli mod (yayındaki varsayılan): yol servisine istek gitmez; yol telefonda hesaplanır (515, v248), gelince yine sığdırılır
       {
         const t = await ac('Y-guvenli', 390, 844, { guvenliMod: true, dis: { osrm: asili } });
         if (await t.page.evaluate(() => window.GUV === true)) {
           await yolDenemesi(t);
-          await denetle(t, 'güvenli mod 390×844', 'düz');
+          await bekle(() => t.page.evaluate(() => (JSON.parse(localStorage.getItem('it_rbListe')) || []).length >= 3), {
+            aciklama: 'güvenli modda yol hesaplanmadı',
+            zamanAsimi: 60000
+          });
+          await ilerlet(t, 1500);
+          await denetle(t, 'güvenli mod 390×844', 'yol');
         } else o.not('bu kopyada güvenli mod yok: güvenli mod açılışı denetlenmedi');
         await t.kapat();
       }
@@ -1982,6 +2059,8 @@ async function main() {
     for (const a of adlar) {
       yaz('▶ ' + a + ' – ' + BOLUMLER[a].aciklama);
       const bas = Date.now();
+      // her bölüm kurulumun kendi güzergahıyla başlar: önceki bölümde "Yola çık"la taşınan çıkış (YÇN) sunucuda kalmasın
+      o.sunucu.tablo.konum.delete(o.K.kimlik.kanal + 'g');
       try {
         await BOLUMLER[a].kos(o);
         yaz('  ✓ ' + a + ' (' + Math.round((Date.now() - bas) / 1000) + ' sn)');

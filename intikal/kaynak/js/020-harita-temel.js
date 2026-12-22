@@ -59,7 +59,8 @@ if (GUV) ALTLIK.uydu = ['i', 't', 'p'].map(k => 'https://tigavkeugtybmdtgzfhi.su
      karolar küçük olduğu için hızlı; anahtar ya da üyelik gerekmez. Leaflet haritasının altında durur ve her karede ona eşlenir;
      güzergah, işaretler ve dokunma Leaflet'te kalır.
    · WebGL yoksa, kütüphane inmezse ya da çevrimdışıyken karo eksikse kendiliğinden karo (görüntü) haritasına dönülür; bağlantı gelince geri alınır.
-   · Uydu: karo görüntüsü. Önizleme (iki kademe yukarının karoları) + yüksek çözünürlüklü ekranda keskin görüntü (v219). */
+   · Uydu: v248'den beri görüntü de çizim haritanın içinde; yollar ve yazılar kendi haritamızdan (Türkçe). Çizim harita yoksa karo
+     görüntüsü: önizleme (iki kademe yukarının karoları) + yüksek çözünürlüklü ekranda keskin görüntü (v219). */
 const RETINA = (window.devicePixelRatio || 1) >= 1.5;
 /* kaynak yazısı tek satıra sığsın diye kısa (dar ekranda haritanın üst satırını aşmaz) */
 /* güvenli modda harita kendi sitemizden gelir (OpenStreetMap verisi, OpenMapTiles şeması): kaynak yazısında OpenFreeMap anılmaz */
@@ -84,14 +85,18 @@ const STIL = {
   haritaE: { K: [KAYNAK[0].u], koyu: false, zemin: '#e9e6df', atf: '© Esri', maxN: 18, yedek: 'haritaO' },
   haritaO: { K: [KAYNAK[1].u], koyu: false, zemin: '#f2efe9', atf: '© OpenStreetMap', maxN: 19 },
   geceE: { K: ALTLIK.gece, koyu: true, zemin: '#1c1f22', atf: '© Esri', maxN: 16 },
-  uydu: { K: ALTLIK.uydu, koyu: true, zemin: '#18211c', atf: '© Esri', maxN: 18, keskin: true },
+  /* uydu (v248): görüntü + kendi yollarımız ve Türkçe yazılarımız (022 vkUyduStil) */
+  uydu: { vk: 'uydu', K: ALTLIK.uydu, koyu: true, zemin: '#18211c', atf: '© Esri · ' + VK_ATF, yedek: 'uyduK' },
+  /* çizim harita kullanılamayan telefonda uydu karoları: uzaktan Türkçe yazılar (022 yadKatman), yakından hazır yazı katmanı */
+  uyduK: { K: ALTLIK.uydu, koyu: true, zemin: '#18211c', atf: '© Esri', maxN: 18, keskin: true, yazi: true },
   /* vektör stiller: K = çevrimdışı indirmede ve yedekte kullanılan karo kaynağı */
   harita: { vk: 'gunduz', K: [KAYNAK[0].u], koyu: false, zemin: '#f3f1ec', atf: VK_ATF, yedek: 'haritaE', net: 'haritaC' },
   gece: { vk: 'gece', K: ALTLIK.gece, koyu: true, zemin: '#1d232b', atf: VK_ATF, yedek: 'geceE', net: 'geceC' }
 };
 const HRT = { ad: '', anah: '', yedek: {}, hata: 0, tamam: 0, keskinYok: false, yukT: 0, yavas: 0, atf: '', netNo: 0, netYokT: 0 };
 try {
-  if (GUV || sessionStorage.getItem('it_keskinYok') || (navigator.connection && navigator.connection.saveData)) HRT.keskinYok = true; /* güvenli mod: sunucu kotası için çift çekim yok */
+  if (GUV || sessionStorage.getItem('it_keskinYok') || (navigator.connection && navigator.connection.saveData))
+    HRT.keskinYok = true; /* güvenli mod: sunucu kotası için çift çekim yok */
 } catch (_) {}
 let altKat = [],
   ilkKat = null;

@@ -11,7 +11,10 @@
   function sil() { if (a && a.parentNode) a.parentNode.removeChild(a); a = null; }
   function git() { if (!a || gitti) return; gitti = 1; a.className += ' git'; setTimeout(sil, 200); }
   window.__acKapat = git;
-  if (tekrar || /[?&]v=/.test(location.search)) { sil(); return; }
+  var yeni = /[?&]v=/.test(location.search);
+  /* damga adreste kalmasın: ana ekrana bu adresle eklenen simge her açılışta "güncelleme" sayılıp ağı bekliyordu */
+  if (yeni) try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+  if (tekrar || yeni) { sil(); return; }
   a.addEventListener('click', git);
   /* son emniyet: uygulama hiç hazır olamazsa da görsel takılı kalmaz (bekçi 9. saniyede durumu ayrıca söyler) */
   setTimeout(git, 12000);

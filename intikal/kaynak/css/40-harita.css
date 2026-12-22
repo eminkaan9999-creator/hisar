@@ -9,7 +9,7 @@
   padding: 1px 6px;
   overflow: hidden;
   border-radius: 0 0 var(--kose-0) 0;
-  background: var(--perde);
+  background: var(--kaynak-z);
   color: var(--yazi-3);
   font: 500 10px/16px var(--yazi-ailesi);
   text-overflow: ellipsis;
@@ -91,7 +91,7 @@
 }
 body.gg .hrt-kap,
 body.gg .hrt-kap:not(.vk) > .hrt-harita {
-  background: var(--koyu);
+  background: #05080d;
 }
 body.gg .hrt-harita .leaflet-tile-pane {
   opacity: 0.72;
@@ -155,6 +155,67 @@ body.navG .arac-isaret.hrt-arac > i > .ik {
   transition: none;
 }
 
+/* ── Aracın üstten görünüşü (v248; html/006): tipi belli araç daire yerine kendisi çizilir ve gidiş yönüne döner ── */
+.arac-ust {
+  display: block;
+  fill: #000;
+  stroke: none;
+}
+.arac-isaret.kusb > i {
+  top: -24px;
+  left: -13px;
+  width: 26px;
+  height: 47px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.arac-isaret.kusb > i > svg {
+  width: 26px;
+  height: 47px;
+  fill: #000;
+  stroke: none;
+  transform: rotate(var(--yon, 0deg));
+}
+.arac-isaret.kusb > .arac-plaka {
+  top: 27px;
+}
+.arac-isaret.kusb.secili > i::before {
+  content: '';
+  position: absolute;
+  inset: -3px -14px;
+  border: 3px solid var(--vurgu);
+  border-radius: 50%;
+}
+.arac-isaret.kusb.alarm > i::after {
+  inset: 0 -11px;
+}
+/* bu telefonun izlediği konvoy: açık bir halkanın içinde, daha büyük */
+.arac-isaret.hrt-arac.ustten > i {
+  top: -30px;
+  left: -30px;
+  width: 60px;
+  height: 60px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: rgba(60, 196, 181, 0.3);
+}
+.arac-isaret.hrt-arac.hrt-izle.ustten > i {
+  background: rgba(47, 116, 208, 0.28);
+}
+.arac-isaret.hrt-arac > .arac-ust {
+  position: absolute;
+  top: -27px;
+  left: -15px;
+  width: 30px;
+  height: 54px;
+  transition: transform var(--sure-3) var(--egri);
+}
+body.navG .arac-isaret.hrt-arac > .arac-ust {
+  transition: none;
+}
+
 /* ── Kendi konumum (intikal yokken GPS kipi) ── */
 .hrt-gps {
   position: relative;
@@ -185,6 +246,9 @@ body.navG .arac-isaret.hrt-arac > i > .ik {
   clip-path: polygon(50% 100%, 0 0, 100% 0);
   transform: rotate(var(--yon, 0deg));
   transform-origin: 50% 100%;
+}
+.hrt-gps.hrt-ustte {
+  visibility: hidden;
 }
 .hrt-gps.hrt-yonlu > b {
   display: block;

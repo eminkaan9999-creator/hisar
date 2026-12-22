@@ -165,7 +165,9 @@ async function basla() {
   ROUTE = rotaHizli();
   setupYon();
   boyamaSonra(() => havaGetir(true));
-  boyamaSonra(rotaArkadaTamamla);
+  // güvenli modda yol telefonda hesaplanır (yol ağı ilk kezse ≈19 MB iner): açılışın kendi işleri bitsin
+  if (GUV) setTimeout(rotaArkadaTamamla, 4000);
+  else boyamaSonra(rotaArkadaTamamla);
   if (ROUTE.src !== 'düz') setTimeout(() => osmGetir(false), 1500);
   setTimeout(async () => {
     try {
@@ -179,15 +181,19 @@ async function basla() {
       } else if (NB.kirli) nbGonder();
     } catch (_) {}
   }, 3000);
-  if (store.get('it_takip') === 1 && watchId == null) startStop();
-  else if (store.get('it_izle') === 1 || (LINKLE && store.get('it_izle') == null)) izlemeBaslat(true);
-  ilkDuzen();
-  RC.ilk = 0;
+  try {
+    if (store.get('it_takip') === 1 && watchId == null) startStop();
+    else if (store.get('it_izle') === 1 || (LINKLE && store.get('it_izle') == null)) izlemeBaslat(true);
+  } finally {
+    ilkDuzen();
+    RC.ilk = 0;
+  }
   setTimeout(konvoyOtoIzle, 4000); // komutan telefonu yoldaki konvoyu kendiliğinden izler (560)
 }
 /* Ana ekran ilk karede son hâliyle gelir: arşiv görünümü, gece haritası, son konum, hız/varış göstergesi, kartlar ve alt gezinme
    burada hemen kurulur. Ağ gerektirenler arka planda kendi sırasıyla sürer. */
 function ilkDuzen() {
+  temaUygula(); // açık / koyu görünüm (125)
   const d = f => {
     try {
       f();
@@ -257,6 +263,12 @@ function acilisBitir() {
 }
 (async () => {
   let yenileniyor = false;
+  // kapalı uygulama bildirime dokunularak açıldı
+  const bildirim = (/^#bildirim=([a-z]+)$/.exec(location.hash) || [])[1];
+  if (bildirim) {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    setTimeout(() => bildirimdenAc(bildirim), 600);
+  }
   try {
     const yuklendi = await kisaLinkYukle();
     // telefondaki kurulumun yeni bağlantısı kabul edildi: soneki (.izle-/.arac) olan bağlantı yeniden açılışta işlenir

@@ -1,5 +1,5 @@
 /* HİSAR İntikal · tasarım sistemi · 00-temel · Kılavuz: TASARIM.md
-   Yalnız koyu tema · iOS Safari 15+ / Chrome 100+ */
+   Koyu tema; açık tema: 01-acik-tema.css · iOS Safari 15+ / Chrome 100+ */
 
 :root{
   color-scheme:dark;
@@ -22,13 +22,18 @@
   --vurgu:#3cc4b5; --vurgu-acik:#6fdccf; --vurgu-koyu:#134a47; --vurgu-zemin:rgba(60,196,181,.16);
   /* Komuta (altın) ve durum renkleri: metin tonu + %16 zemin */
   --altin:#d4b06a;    --altin-zemin:rgba(212,176,106,.16);
-  --yesil:#4ccb7e;    --yesil-zemin:rgba(76,203,126,.16);
+  --yesil:#4ccb7e;    --yesil-zemin:rgba(76,203,126,.16);     --yesil-dolu:#22a05a;
   --kehribar:#f5a54a; --kehribar-zemin:rgba(245,165,74,.16);
   --kirmizi:#f5878b;  --kirmizi-zemin:rgba(245,135,139,.16); --kirmizi-dolu:#d13b41;
   --mavi:#7db3ea;     --mavi-zemin:rgba(125,179,234,.16);
   --perde:rgba(4,9,18,.62);
+  --bildirim:#2c4163; /* kısa bildirim (toast) zemini, yazısı beyaz */
+  --kaynak-z:rgba(10,18,32,.55); /* haritanın kaynak yazısı zemini */
+  --panel-ort:rgba(14,26,46,.994); /* --yuzey-1; çizim haritayı örten geniş şeritler bir tık saydamdır (31 .gezinme) */
   /* Dolu rozet renkleri (beyaz simge üstünde 3:1): menü kutularının ve sayfalarının simgeleri (30-cati) */
   --g-intikal:#2e9d5b; --g-konvoy:#1f8a80; --g-harita:#2f74d0; --g-konum:#c27a1d; --g-kisi:#4a63c9; --g-form:#8a6d2f; --g-rapor:#3a7ca5; --g-ayar:#5f6f86; --g-mor:#7b5cd6;
+  /* Yakındaki yer çiplerinin simge renkleri (520 katCipler) */
+  --k-yakit:#e8710a; --k-lokanta:#d9561e; --k-otel:#8f5bd6; --k-otopark:#2f74d0; --k-kahve:#a86a2c; --k-market:#2f74d0; --k-hastane:#d8323a; --k-eczane:#1f9d55; --k-cami:#1f8a80; --k-kalkan:#3c64c8;
   /* Yazı ölçeği */
   --yazi-ailesi:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Segoe UI",sans-serif;
   --y12:12px; --y13:13px; --y15:15px; --y17:17px; --y20:20px; --y24:24px; --y32:32px; --y44:44px;
@@ -47,8 +52,8 @@
   --ga-ust:env(safe-area-inset-top,0px); --ga-alt:env(safe-area-inset-bottom,0px);
   --ga-sol:env(safe-area-inset-left,0px); --ga-sag:env(safe-area-inset-right,0px);
   /* Hareket: yalnız transform ve opacity */
-  --sure-1:120ms; --sure-2:180ms; --sure-3:220ms;
-  --egri:cubic-bezier(.2,.8,.2,1);
+  --sure-1:120ms; --sure-2:200ms; --sure-3:320ms;
+  --egri:cubic-bezier(.32,.72,0,1); /* iPhone'un yaprak hareketi */
   /* Katman sırası. Pencere: --z-pencere + --kat (betik verir) */
   --z-harita-ustu:900; --z-panel:910; --z-gezinme:920; --z-bant:930; --z-cekmece:940;
   --z-pencere:1000; --z-kritik:1800; --z-toast:1900; --z-acilis:2000;

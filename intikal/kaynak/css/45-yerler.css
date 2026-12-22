@@ -15,10 +15,10 @@
 .ara-bekle>.donen{width:16px;height:16px;border-width:2px}
 .ara-not{margin-bottom:var(--b3)}
 
-/* ───────────── Üst şeritler: yol tarifi noktaları, yönlendirme, mesafe ölçme ───────────── */
-/* başlığı ve güzergah şeridini (--hh: şeridin alt kenarı, çekirdek yazar) tam örter; haritadaki düğmelere binmez */
-.yt-ust,.yt-nav,.olc-bant{position:fixed;z-index:var(--z-gezinme);top:0;right:0;left:0;display:flex;flex-direction:column;justify-content:center;min-height:var(--hh,0px);padding:calc(var(--ga-ust) + var(--b2)) max(var(--b2),var(--ga-sag)) var(--b2) max(var(--b2),var(--ga-sol));border-bottom:1px solid var(--cizgi-2);background:var(--yuzey-1);animation:yukaridan var(--sure-2) var(--egri)}
-.yt-nav,.olc-bant{padding-inline:max(var(--b3),var(--ga-sol)) max(var(--b3),var(--ga-sag));box-shadow:var(--golge-2)}
+/* ───────────── Üst kartlar: yol tarifi noktaları, yönlendirme, mesafe ölçme (arama çubuğunun yerinde yüzer) ───────────── */
+.yt-ust,.yt-nav,.olc-bant{position:fixed;z-index:var(--z-gezinme);top:calc(var(--ga-ust) + 8px);right:max(12px,var(--ga-sag));left:max(12px,var(--ga-sol));display:flex;flex-direction:column;justify-content:center;padding:var(--b2) var(--b1);border-radius:20px;background:var(--yuzey-1);box-shadow:var(--golge-2);animation:yukaridan var(--sure-2) var(--egri)}
+.yt-nav,.olc-bant{padding:var(--b3)}
+.yt-nav{border-radius:18px;background:#0f7a45;color:#fff}
 .yt-ust-ic,.yt-nav-ic,.olc-bant-ic{width:100%;max-width:var(--pencere-en);margin-inline:auto}
 
 /* ───────────── Yol tarifi: üst katman (başlangıç, duraklar, varış) ───────────── */
@@ -30,14 +30,14 @@
 .yt-nokta-ik.bas{color:var(--mavi)}
 .yt-nokta-ik.son{color:var(--kirmizi)}
 .yt-nokta-ik>b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--yuzey-4);color:var(--yazi);font-size:var(--y12);font-weight:700;font-variant-numeric:tabular-nums}
-.yt-alan{display:flex;align-items:center;flex:1 1 0;min-width:0;min-height:var(--dokun);padding:0 var(--b3);border:1px solid var(--cizgi-3);border-radius:var(--kose-1);background:var(--zemin);color:var(--yazi);font-size:var(--y15);font-weight:500;line-height:1.25;text-align:left}
-.yt-alan:active{background:var(--yuzey-3)}
+.yt-alan{display:flex;align-items:center;flex:1 1 0;min-width:0;min-height:var(--dokun);padding:0 var(--b3);border-radius:12px;background:var(--yuzey-3);color:var(--yazi);font-size:var(--y15);font-weight:500;line-height:1.25;text-align:left}
+.yt-alan:active{background:var(--yuzey-4)}
 .yt-alan.bos{color:var(--yazi-3)}
 .yt-yan{display:flex;flex-direction:column;flex:none;gap:var(--b1)}
 
 /* ───────────── Yol tarifi: alt katman (özet, seçenekler, eylemler) ───────────── */
-/* bilgi paneli gizlenmez; alt katman en az onun boyu (--ph: panelin üst kenarından ekran altına, çekirdek yazar) kadar yüksektir */
-.yt-alt{position:fixed;z-index:var(--z-gezinme);right:0;bottom:0;left:0;display:flex;flex-direction:column;min-height:max(46%,var(--ph,0px));max-height:62%;padding:0 var(--ga-sag) var(--ga-alt) var(--ga-sol);border-top:1px solid var(--cizgi-2);border-radius:var(--kose-3) var(--kose-3) 0 0;background:var(--yuzey-1);animation:pencere-alt var(--sure-3) var(--egri)}
+/* bilgi paneli gizlenmez; alt katman en az onun boyu (--pp: panelin üst kenarından ekran altına, çekirdek yazar) kadar yüksektir */
+.yt-alt{position:fixed;z-index:var(--z-gezinme);right:0;bottom:0;left:0;display:flex;flex-direction:column;min-height:var(--pp,0px);max-height:62%;padding:0 var(--ga-sag) var(--ga-alt) var(--ga-sol);border-radius:24px 24px 0 0;background:var(--yuzey-1);box-shadow:0 -6px 24px rgba(0,0,0,.22);animation:pencere-alt var(--sure-3) var(--egri)}
 .yt-alt-bas,.yt-alt-govde{width:100%;max-width:var(--pencere-en);margin-inline:auto}
 .yt-alt-bas{display:flex;align-items:center;flex:none;gap:var(--b1);min-height:52px;padding:var(--b2) 6px 0 var(--kenar)}
 .yt-alt-baslik{flex:1 1 0;min-width:0;font-size:var(--y17);font-weight:700;line-height:1.25}
@@ -49,13 +49,13 @@
 
 /* ───────────── Yol tarifi: yönlendirme şeridi (üst katmanın yerinde) ───────────── */
 .yt-nav-ic{display:flex;align-items:center;gap:var(--b3)}
-.yt-nav-ik{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:var(--kose-1);background:var(--mavi);color:var(--koyu)}
+.yt-nav-ik{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.2)}
 .yt-nav-ik>.ik{width:32px;height:32px;stroke-width:2.4}
 .yt-nav-metin{display:flex;flex-direction:column;flex:1 1 0;gap:1px;min-width:0}
 .yt-nav-mesafe{font-size:var(--y24);font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
 .yt-nav-talimat{font-size:var(--y17);font-weight:600;line-height:1.25}
-.yt-nav-yol,.yt-nav-kalan{font-size:var(--y13);line-height:1.3;color:var(--yazi-3)}
-.yt-nav-kalan{color:var(--yazi-2);font-variant-numeric:tabular-nums}
+.yt-nav-yol,.yt-nav-kalan{font-size:var(--y13);line-height:1.3;color:rgba(255,255,255,.88)}
+.yt-nav-kalan{font-weight:600;font-variant-numeric:tabular-nums}
 
 /* ───────────── Yol tarifi: harita işaretleri (kök 0×0) ───────────── */
 .yt-balon{position:absolute;bottom:6px;left:0;padding:var(--b1) var(--b2);border:1px solid var(--cizgi-3);border-radius:var(--kose-1);background:var(--yuzey-2);color:var(--yazi-2);font-size:var(--y13);font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:var(--golge-2);transform:translateX(-50%)}
@@ -88,7 +88,7 @@
 /* ───────────── Hız sınırı göstergesi (panelde) ve kurallar ───────────── */
 .hiz-tab{display:flex;align-items:center;gap:var(--b3);width:100%;min-height:56px;padding:var(--b2) var(--b3);border:1px solid var(--cizgi-2);border-radius:var(--kose-2);background:var(--yuzey-2);color:var(--yazi);text-align:left}
 .hiz-tab:active{background:var(--yuzey-3)}
-.hiz-levha{display:grid;place-items:center;flex:none;width:44px;height:44px;border:4px solid var(--kirmizi-dolu);border-radius:50%;background:var(--yazi);color:var(--koyu)}
+.hiz-levha{display:grid;place-items:center;flex:none;width:44px;height:44px;border:4px solid #d8232a;border-radius:50%;background:#fff;color:#111}
 .hiz-levha>b{font-size:var(--y17);font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .hiz-govde{display:flex;flex-direction:column;flex:1 1 0;gap:2px;min-width:0}
 .hiz-ad{font-size:var(--y15);font-weight:600;line-height:1.25}
@@ -101,8 +101,9 @@
 
 /* ───────────── Yatay telefon: alt katman sağ sütunda (bilgi panelinin yerinde), üst katman sol sütunda ───────────── */
 @media (orientation:landscape) and (max-height:540px){
-  .yt-ust{right:min(380px,44%);min-height:0}
-  .yt-alt{top:0;left:auto;width:min(380px,44%);min-height:0;max-height:none;padding-top:var(--ga-ust);border-top:0;border-left:1px solid var(--cizgi-2);border-radius:0;animation:none}
+  .yt-ust,.yt-nav,.olc-bant{right:calc(var(--yan) + 12px)}
+  .yt-alt{top:0;left:auto;width:var(--yan);min-height:0;max-height:none;padding-top:var(--ga-ust);padding-left:0;border-radius:0;box-shadow:-4px 0 20px rgba(0,0,0,.2);animation:none}
+  .yt-alt .eylemler>.dugme>.ik{display:none}
 }
 /* v235: nokta bilgisi (MGRS, UTM), anlık konum MGRS'i, ölçüm şeridinde yön ve alan */
 .nk-mgrs{display:flex;align-items:center;gap:var(--b2);padding:var(--b3);margin-bottom:var(--b2);border:1px solid var(--cizgi-2);border-radius:var(--r2,12px);background:var(--yuzey-2)}

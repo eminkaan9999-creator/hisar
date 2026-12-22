@@ -29,8 +29,7 @@ function utmDen(lat, lon, zonZorla) {
       ((3 * e2) / 8 + (3 * e2 * e2) / 32 + (45 * e2 ** 3) / 1024) * Math.sin(2 * p) +
       ((15 * e2 * e2) / 256 + (45 * e2 ** 3) / 1024) * Math.sin(4 * p) -
       ((35 * e2 ** 3) / 3072) * Math.sin(6 * p));
-  const E =
-    k0 * N * (A + ((1 - T + C) * A ** 3) / 6 + ((5 - 18 * T + T * T + 72 * C - 58 * ep2) * A ** 5) / 120) + 500000;
+  const E = k0 * N * (A + ((1 - T + C) * A ** 3) / 6 + ((5 - 18 * T + T * T + 72 * C - 58 * ep2) * A ** 5) / 120) + 500000;
   let Nn =
     k0 *
     (M +
@@ -71,7 +70,8 @@ function utmTers(zon, E, N, kuzey) {
         ((5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * D ** 4) / 24 +
         ((61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * D ** 6) / 720);
   const lon =
-    lon0 + (D - ((1 + 2 * T1 + C1) * D ** 3) / 6 + ((5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * D ** 5) / 120) / Math.cos(p1);
+    lon0 +
+    (D - ((1 + 2 * T1 + C1) * D ** 3) / 6 + ((5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * D ** 5) / 120) / Math.cos(p1);
   return [(lat * 180) / Math.PI, (lon * 180) / Math.PI];
 }
 // 100 km kare harfleri (MGRS, WGS84 / AA düzeni)
@@ -89,8 +89,12 @@ function mgrsDen(lat, lon, hane) {
   const u = utmDen(lat, lon),
     h = hane || 5,
     b = MG_BANT[Math.min(19, Math.floor((lat + 80) / 8))];
-  const e = String(Math.floor(u.E % 100000)).padStart(5, '0').slice(0, h),
-    n = String(Math.floor(u.N % 100000)).padStart(5, '0').slice(0, h);
+  const e = String(Math.floor(u.E % 100000))
+      .padStart(5, '0')
+      .slice(0, h),
+    n = String(Math.floor(u.N % 100000))
+      .padStart(5, '0')
+      .slice(0, h);
   return u.zon + b + ' ' + mgrsKare(u.zon, u.E, u.N) + ' ' + e + ' ' + n;
 }
 // UTM yazımı: "38S 512345 D 4123456 K"
@@ -119,7 +123,7 @@ function yonDer(a, b) {
 // Yön yazımı: "045° · 800 ‰ · KD"
 function yonYaz(d) {
   const ad = ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'][Math.round(d / 45) % 8];
-  return String(Math.round(d) % 360).padStart(3, '0') + '° · ' + Math.round((d * 6400) / 360) % 6400 + ' ‰ · ' + ad;
+  return String(Math.round(d) % 360).padStart(3, '0') + '° · ' + (Math.round((d * 6400) / 360) % 6400) + ' ‰ · ' + ad;
 }
 // Küre üstünde çokgen alanı (m²)
 function alanM2(P) {
@@ -147,7 +151,9 @@ function noktaAc(ll) {
     '</span><span class="nk-d">' +
     esc(d) +
     '</span>' +
-    (kop ? '<button type="button" class="dugme-ik" data-kop="' + esc(d) + '" aria-label="' + ad + ' kopyala">' + ik('kopyala') + '</button>' : '') +
+    (kop
+      ? '<button type="button" class="dugme-ik" data-kop="' + esc(d) + '" aria-label="' + ad + ' kopyala">' + ik('kopyala') + '</button>'
+      : '') +
     '</div>';
   let govde =
     '<div class="nk-mgrs"><small>MGRS</small><b>' +
@@ -157,6 +163,7 @@ function noktaAc(ll) {
     '" aria-label="MGRS kopyala">' +
     ik('kopyala') +
     '</button></div>' +
+    satir('Yer', konumYerYazi(ilceYakin(ll)), false) +
     satir('UTM', utmYaz(la, lo), true) +
     satir('Enlem, boylam', la.toFixed(6) + ', ' + lo.toFixed(6), true) +
     satir('Derece', dmsYaz(la, true) + ' ' + dmsYaz(lo, false), false) +
@@ -170,12 +177,11 @@ function noktaAc(ll) {
     sinif: 'nokta-bilgi',
     baslik: 'Nokta bilgisi',
     govde,
+    // ana düğme yol tarifi (Google Maps gibi); durak yalnız güzergahı değiştirebilen kişiye (470 yerKapiAcik)
     alt:
-      '<button type="button" class="dugme" id="nkDurak">' +
-      ik('bayrak') +
-      'Durak ekle</button><button type="button" class="dugme ana" id="nkOlc">' +
-      ik('cetvel') +
-      'Buradan ölç</button>'
+      '<button type="button" class="dugme" id="nkOlc">Ölç</button>' +
+      (hesapVar() && yerKapiAcik('bDuzenle') ? '<button type="button" class="dugme" id="nkDurak">Durak ekle</button>' : '') +
+      (yerKapiAcik('bYt') ? '<button type="button" class="dugme ana" id="nkYol">' + ik('navigasyon') + 'Yol tarifi</button>' : '')
   });
   ov.onclick = async e => {
     const k = e.target.closest('[data-kop]');
@@ -193,6 +199,9 @@ function noktaAc(ll) {
       olcBasla();
       OLC.P = [ll.slice(0, 2)];
       olcCiz();
+    } else if (e.target.closest('#nkYol')) {
+      const y = ilceYakin(ll);
+      ytAc({ ll: ll.slice(0, 2), ad: (y && (y.d < 3000 ? y.ad : y.ad + ' yakını')) || 'Seçilen yer' });
     } else if (e.target.closest('#nkDurak')) {
       pencereKapat(ov);
       dzBurayaDurak(ll);
@@ -209,18 +218,23 @@ function noktaAc(ll) {
 /* v236: rakım kendi sitemizdeki yükselti verisinden (harita-tr/dem, 10. kademe ≈ 120 m çözünürlük; istek konum taşımaz,
    parça önbellekte kalır) */
 const RK = {};
-async function rakimAl(ll) {
+async function rakimAl(ll, kademe) {
   try {
-    const z = 10,
+    const z = kademe || 10,
       n = 2 ** z,
       fx = ((ll[1] + 180) / 360) * n,
       r = (ll[0] * Math.PI) / 180,
       fy = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n,
       x = Math.floor(fx),
       y = Math.floor(fy),
-      k = x + '/' + y;
-    if (!RK[k]) {
-      const res = await fetch(TR_TABAN + 'dem/' + z + '/' + k + '.webp');
+      k = z + '/' + x + '/' + y;
+    // gelmeyen parça bir dakika yeniden istenmez (güzergahın 150 noktası aynı parçayı sorar)
+    if (RK[k] && RK[k].yok && Date.now() - RK[k].yok < 60000) return null;
+    if (!RK[k] || RK[k].yok) {
+      RK[k] = { yok: Date.now() };
+      const ac = new AbortController(),
+        zt = setTimeout(() => ac.abort(), 6000),
+        res = await fetch(TR_TABAN + 'dem/' + k + '.webp', { signal: ac.signal }).finally(() => clearTimeout(zt));
       if (!res.ok) return null;
       const bm = await createImageBitmap(await res.blob()),
         cv = document.createElement('canvas');
@@ -270,14 +284,15 @@ function izgaraKur() {
 function izgaraCiz() {
   const cv = MG.cv;
   if (!cv) return;
+  // kapalıyken ölçüm yapılmaz: harita her kaydığında çağrılır, okuma yerleşimi yeniden hesaplatırdı
+  if (!MG.izgara) {
+    if (cv.style.display !== 'none') cv.style.display = 'none';
+    return;
+  }
   const c = map.getContainer(),
     w = c.clientWidth,
     h = c.clientHeight,
     dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (!MG.izgara) {
-    cv.style.display = 'none';
-    return;
-  }
   cv.style.display = '';
   cv.style.opacity = 1;
   if (cv.width !== w * dpr || cv.height !== h * dpr) {
@@ -315,7 +330,8 @@ function izgaraCiz() {
     g.fillStyle = renk + '1)';
     g.fillText(t, x, y);
   };
-  const no = v => (ar === 1000 ? String(Math.floor(v / 1000) % 100).padStart(2, '0') : ar === 10000 ? String(Math.floor(v / 10000) % 10) + '0' : '');
+  const no = v =>
+    ar === 1000 ? String(Math.floor(v / 1000) % 100).padStart(2, '0') : ar === 10000 ? String(Math.floor(v / 10000) % 10) + '0' : '';
   for (let zon = z0; zon <= z1; zon++) {
     const L0 = (zon - 1) * 6 - 180,
       L1 = L0 + 6,
@@ -471,8 +487,8 @@ function aracEkle(ov) {
     '</span><span class="satir-govde"><span class="satir-ad">Askerî ızgara (MGRS)</span><span class="satir-alt">100 km · 10 km · 1 km çizgileri; konumun MGRS koordinatı</span></span><span class="etiket" id="kIzgaraD"></span></button>' +
     '<button type="button" class="satir" id="kOlc"><span class="satir-ik">' +
     ik('cetvel') +
-    '</span><span class="satir-govde"><span class="satir-ad">Mesafe, yön ve alan ölç</span><span class="satir-alt">Haritaya dokunarak; yön derece ve milyem</span></span></button>' +
-    '<div class="dipnot">İpucu: haritada bir yere basılı tutun → o noktanın MGRS, UTM ve enlem/boylamı, size uzaklığı ve yönü.</div></div>';
+    '</span><span class="satir-govde"><span class="satir-ad">Mesafe, yön ve alan ölç</span><span class="satir-alt">Haritaya dokunarak; yön derece ve milyem</span></span></button></div>' +
+    '<p class="dipnot">Haritada bir yere basılı tutunca o noktanın MGRS, UTM ve enlem, boylamı ile size uzaklığı ve yönü çıkar.</p>';
   g.appendChild(d);
   d.querySelector('#kIzgara').onclick = () => izgaraAcKapa();
   d.querySelector('#kOlc').onclick = () => {

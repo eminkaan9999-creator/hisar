@@ -8,8 +8,10 @@ Arka ucu (Supabase uç işlevleri + PostgREST) ve üçüncü taraf servisleri **
 | `sahte-sunucu.mjs` | `SahteSunucu`: tablolar, 8 uç işlev, PostgREST, üçüncü taraf sahteleri (`sunucu.dis`), istek kaydı, `bagla(context)` |
 | `dunya.mjs` | `dunyaKur`, `telefonAc`, `Telefon` ve arayüzü süren akış yardımcıları (aşağıdaki liste) |
 | `ornek.sinama.mjs` | Beş uçtan uca örnek (a–e); kendi sınamanız için kalıp |
+| `soylenis.mjs` | Sesli okunan yazının söylenişi (sayı, saat, plaka, kısaltma) ve birimlere bölünmesi; tarayıcısız, <1 sn |
+| `yol-verisi.mjs` | Bulunulan yolun tipi ve adının haritanın kendi verisinden okunması (hız sınırı); tarayıcısız, <1 sn |
 | `cikti/` | Ekran görüntüleri (üretilir; depoya eklemeyin) |
-| `yayin-oncesi.mjs` | Yayın öncesi denetim: derleme, betik, sözleşme, site boyutu (GitHub Pages 1 GB), örnekler; `--tum` bütün akışlar, `--boyut` yalnız boyut |
+| `yayin-oncesi.mjs` | Yayın öncesi denetim: derleme, betik, sözleşme, söyleniş, ses dosyalarının adresi, site boyutu (GitHub Pages 1 GB), örnekler; `--tum` bütün akışlar, `--boyut` yalnız boyut |
 
 Bağımlılık: Node 22 + `playwright` (1.63 ile denendi; yerel `node_modules` yoksa `NODE_PATH`'teki kurulum kullanılır).
 Tarayıcı indirmeyin (`playwright install` yok): kurulu Chromium kullanılır.
@@ -122,6 +124,8 @@ Kurallar:
 | `satirCoz(kurulum, veri)` · `mesafe([e,b], [e,b])` · `istekOzeti(kayit)` | şifreli satırı çözer (doğrulama için) · metre · tek satır özet |
 | `SECICI` · `MENU` · `KISILER` · `ORNEK_NOKTALAR` · `gorunenAd(p)` · `girisAdi(p)` | seçiciler · menü düğmesi kimlikleri · örnek personel · örnek güzergah · ad biçimleri |
 
+`depo` varsayılanları: `it_kbKime` ("kimseye") ve `it_kucuk: 0` (alttaki panel olağan boyda: içindekiler sınanır; uygulamada küçük başlar, onu sınamak için `null` verin).
+
 `konumIzni`: `true` (varsayılan; izin verilmiş) · `false` (istekler "izin yok" hatası alır, izin kaydı "denied") · `'sor'` (izin hiç sorulmamış ilk açılış: izin kaydı "prompt", ilk konum isteği "İzin Ver" sayılır; istek sayısı `window.__sinamaKonum.istek`).
 `bagimsiz: true`: ana ekrana eklenmiş uygulama gibi açılır (`navigator.standalone`); iPhone kullanıcı ajanıyla birlikte iPhone'un ana ekran kipini sınar.
 
@@ -142,7 +146,7 @@ Kurallar:
 - Açılış: `window.__hazir === 1` ve `#acilis` öğesinin kalkması.
 - Menü düğmeleri (`MENU`): `#bKonvoyIzle #bGorev #bHizli #bDuzenle #bKd #bHm #bHz #bCanli #bRapor #bAyar #bProfil #bIzl #bBildM #bYon #bAracDavet #bAracKatil #bIzci`.
   `menuSec` düğmeyi kimliğiyle bulur; görünürse tıklar, değilse `click()` ile tetikler (çekmece/menü nasıl görünürse görünsün). Düğmenin `hidden` olması "bu kullanıcıya kapalı" sayılır.
-  Menü (v246) kutulardır (`#menuKutu .menu-kutu[data-sayfa]`); satırlar kutuların sayfalarındadır (`.menu-grup[data-grup]`), `#bKd` görünmez.
+  Hepsi "Tümü" yaprağındadır (v248, `#cekmece`): gruplu simge ızgarası (`.menu-grup[data-grup] .satir`), iç içe sayfa yoktur; `#bKd` görünmez.
   "Yola çık" seçimi `#ovYolaCik [data-satir]`, "Konvoyu izle" → `#ovKd` (sınaması: `akis/kapilar.mjs`).
 - Hesap: `#ovHesap #hsAd #hsSifre #hsSifre2 #hsGiris #hsKayit #hsDur #hsBekle #hsBekleMetin #hsDurumB #hsKodVar #hsRutbe #hsSinif #hsAdi #hsSoyadi #hsBl #hsTk #hsGorev` · `#kur #kurKod #kurBtn` · `#ovIzl #hsListe #kimDegis`.
 - Mesaj: `#ovMsj #msjSohbetler #msjKonusV #msjAkis #msjGir #msjGonder #msjGeri #msjYeniB #ovYeniS #ysAra #ysL`.
@@ -156,12 +160,13 @@ Kurallar:
 |---|---|
 | hepsi (pencere bekleme), `Telefon.acikPencereler` | "pencere açık" = `.ov` öğesinde `open` sınıfı (`#ovKd.open` …) |
 | `pencereKapat`, `anaEkran` | kapatma düğmesi: yeni pencere sözleşmesindeki `.p-kapat` / `[data-kapat]`, yoksa v220'nin `.psX`, `.mx`, `[aria-label=Kapat]` düğmeleri; görünür düğme yoksa uygulamanın `pencereKapat(id)` işlevi. "En üstteki pencere" = en büyük `--kat` (yoksa DOM sırasında son `.ov.open`). Çekmece: `#cekmece.acik`; kapatmak için sırayla `#ckKapat` → çekmece içindeki `[data-kapat]` → `window.cekmeceKapat()` → `#cekPerde` |
-| `menuSec(..., { yol: 'cekmece' })`, `cekmeceAc`, `menuSayfaAc`, `menudeAra` | başlıktaki Menü düğmesi `#anaMenu` (v242); kutu `#menuKutu [data-sayfa=…]` → sayfa `.menu-grup.acik[data-grup=…]` → satır; Gelişmiş `#menuGelismis > summary`; arama `#mAraB` → `#ckAra`; sayfadan dönüş `#mGeri` (v246). Varsayılan yol bunlara bağlı değildir; yalnız tetiklemeden önce (varsa) açık çekmeceyi yukarıdaki sırayla, açık pencereleri `open` sınıfını kaldırarak kapatır |
+| `menuSec(..., { yol: 'cekmece' })`, `cekmeceAc`, `menuSayfaAc`, `menudeAra` | alttaki "Tümü" düğmesi `#anaMenu` (v248) → yaprak `#cekmece.acik` → özellik; `menuSayfaAc` grubu görünür yere kaydırır; Gelişmiş `#menuGelismis > summary`; arama `#ckAra` (hep görünür). Varsayılan yol bunlara bağlı değildir; yalnız tetiklemeden önce (varsa) açık yaprağı yukarıdaki sırayla, açık pencereleri `open` sınıfını kaldırarak kapatır |
 | `mesajlarAc` | ana ekranın "Mesajlar" düğmesi `#altNav .anB[data-k=msj]` |
 | `hesapOlustur`, `girisYap` | sekmeler `#hsSek button[data-k=giris\|kayit]`; seçim kutularının değerleri görünen metinlerdir (`'Yzb.'`, `"1'inci Bölük"`, `'Sürücü'`); birlik listesi yüklendi işareti: `#hsBl` içinde birden çok `option`; sonuç: `#hsDur` metni "…" ile bitiyorsa sürüyor, pencere kapandıysa açıldı |
 | `hesapKarari`, `basvuruOnayla` | satırlar `#hsListe .hsS` **ad metniyle** süzülür; düğmeler `.hsB button[data-k=<karar>]`, onaylı satırda önce `.hsYon`; "Yükleniyor" metni |
 | `sohbetAc`, `mesajGonder`, `mesajBekle` | sohbet satırları `#msjSohbetler .hmS[data-th]`, rehber satırları `#ysL .hmS[data-c]` (ikisi de **ad metniyle**); balonlar `#msjAkis .bal`, kendi balonu `.bal.ben` (**mesaj metniyle**); `#msjKonusV[hidden]` |
-| `intikalBaslat`, `intikalDurdur`, `izlemedenCik` | ana ekranın ilk büyük düğmesi `#anaYol` (v242: "Yola çık" / "Durdur" (onay kutusu `#onE`) / "İzlemeyi bırak", sınıfları `.stop` `.birak`); durum için gizli `#bStart.stop` ve `#bIzle.on` sınıfları |
+| `sarjdanCik` | siyah şarj ekranı `#sarjE` (v248; paylaşım sürerken 5 dk dokunulmayınca, sahte saatle ileri sarınca da açılır): yardımcılar önce ona dokunur |
+| `intikalBaslat`, `intikalDurdur`, `izlemedenCik` | alttaki panelin ana düğmesi `#anaYol` (v242: "Yola çık" / "Durdur" (onay kutusu `#onE`) / "İzlemeyi bırak", sınıfları `.stop` `.birak`); durum için gizli `#bStart.stop` ve `#bIzle.on` sınıfları |
 | `hizliKonvoyKur` | arama sonuçları `#hzNereyeK .yrS` (**yer adıyla**); `#hzNrAd` metni "Bulunduğum yer"den farklı olunca çıkış yeri hazır; güzergah hazır işareti pencere metnindeki bayrak simgesi; uygulamanın sayfayı kendisinin yenilemesi |
 | `aracOlarakKatil` | seçim değerleri `'Sürücü'`, `'konvoy'`; kayıttan sonra (hareket izni yoksa) `#ovGorev` penceresinin açılması |
 | `konvoydaAracBekle` | satırlar `#kdIc .kdS` (**plaka/ad metniyle**) |
@@ -198,7 +203,7 @@ Başka alanların ekranları sizin kopyanızda henüz eski işaretlemededir; onl
 | `functions/v1/osm` | `karo`, `poi`, `isle` | varsayılan: boş karolar, ilk istekte hazır; `osm.ornek`, `osm.gecikmeli` |
 | `functions/v1/izci` | `oku`, `bagla`, `konum` | arka plan konumu; `izciKonumYaz`, `izciHavaAyarla` |
 | `rest/v1/<tablo>` | `oku`, `ekle`, `guncelle`, `sil` | `select/order/limit/offset`, `eq neq gt gte lt lte like ilike in is not.`; yalnız `konum` okunur, `push_abone` eklenir (gerçekteki satır düzeyi güvenlik gibi) |
-| üçüncü taraf | karo (256×256 ızgara PNG; `'1x1'` seçilebilir), vektör karo (504), OSRM (düz çizgi), Open-Meteo (sabit hava), Nominatim/Photon (12 şehirlik sözlük), Overpass (boş), ntfy (saklar; `poll` verir) | isteğe bağlı ağ kitaplıkları (doğal ses, jsPDF) bilerek kesilir (`kesildi`); tanınmayan her sunucu engellenir (`engellendi`) |
+| üçüncü taraf | karo (256×256 ızgara PNG; `'1x1'` seçilebilir), vektör karo (504), OSRM (düz çizgi), Open-Meteo (sabit hava), Nominatim/Photon (12 şehirlik sözlük), Overpass (boş), ntfy (saklar; `poll` verir) | ses modeli dosyaları (raw.githubusercontent.com) bilerek kesilir (`kesildi`); `dis.kutuphane` ile yanıt verilebilir; tanınmayan her sunucu engellenir (`engellendi`) |
 
 Uygulama kökeninde yalnız iki şeye dokunulur: `k/<kimlik>.txt` kısa link dosyası sahte kurulumla yanıtlanır ve belgedeki ana kanal sabiti sınama kanalına çevrilir (bellekte; dosyalar değişmez).
 
@@ -238,6 +243,6 @@ Uygulama kökeninde yalnız iki şeye dokunulur: `k/<kimlik>.txt` kısa link dos
 - **Web Push yok**: başsız tarayıcıda abonelik kurulamaz; `sunucu.bildirimler` her gönderim girişimini kaydeder. Alıcıları görmek için `sunucu.aboneEkle()` ya da `dunyaKur({ otoAbone: true })`.
 - **Paylaş penceresi**: `navigator.share` yakalanır (`telefon.paylasilanLink()`); gerçek paylaşım penceresi açılmaz.
 - **Hizmet işçisi kapalı** (`serviceWorkers: 'block'`): çevrimdışı önbellek/güncelleme akışları sınanmaz. Vektör harita kapalıdır (karo haritası; `vektorHarita: true` ile denenir).
-- **Sadeleştirmeler**: asistan yanıt üslubu ayıklanmaz (yankı); `izci` hava tehlikesini kendisi çıkarmaz (`izciHavaAyarla` ile verilir); `osm` karoları ilk istekte hazırdır; `hava` sabittir. Doğal ses ve PDF kitaplıkları yüklenmez (uygulama yedeğe düşer).
-- Kısa link dosyası istekleri (`k/<kimlik>.txt`) istek kaydına yazılmaz. Doğrudan `menuSec` yolu, çekmecenin kendi ek gizleme kurallarını (ör. intikal sürerken "Bu telefon bir araçta") uygulamaz.
+- **Sadeleştirmeler**: asistan yanıt üslubu ayıklanmaz (yankı); `izci` hava tehlikesini kendisi çıkarmaz (`izciHavaAyarla` ile verilir); `osm` karoları ilk istekte hazırdır; `hava` sabittir. Gerçek ses modeli yüklenmez: öbür sınamalarda telefonun sesi okur, `akis/ses.mjs` küçük bir sahte paket ve motorla bütün yolu dener.
+- Kısa link dosyası istekleri (`k/<kimlik>.txt`) istek kaydına yazılmaz. Doğrudan `menuSec` yolu, çekmecenin kendi ek gizleme kurallarını (ör. intikal sürerken "Araca katıl") uygulamaz.
 - Sahte sunucu gerçek kaynaklarla karşılaştırılarak yazılmış bağımsız bir uygulamadır; gerçek sunucu değişirse elle eşitlenmesi gerekir.

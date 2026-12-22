@@ -165,6 +165,7 @@ function aracSinif(tip, yok = 'otobus') {
   const t = String(tip || '').toLocaleLowerCase('tr');
   const x = ARAC_TIPLER.find(a => a[1].toLocaleLowerCase('tr') === t);
   if (x) return x[0];
+  if (/zırhlı personel/.test(t)) return 'zpt';
   if (/personel|yaya|kişi|kisi/.test(t)) return 'kisi';
   if (/otob|midib|minib/.test(t)) return 'otobus';
   if (/transit|panelvan/.test(t)) return 'panelvan';
@@ -175,6 +176,23 @@ function aracSinif(tip, yok = 'otobus') {
   if (/binek|pikap/.test(t)) return 'binek';
   return yok;
 }
+// Listede olmayan, elle yazılmış tip adından görünüş sınıfı (yalnız simge için; hız sınırı sınıfını değiştirmez). İlk uyan geçerlidir
+const TIP_IPUCU = [
+  [/çekici|lowbed|dorse|tır|taşıyıcı/, 'cekici'],
+  [/tanker|arazöz/, 'tanker'],
+  [/kurtarıcı/, 'kurtarici'],
+  [/kirpi|k[ou]bra|ejder|vuran|amazon|hızır|zırhlı/, 'ttza'],
+  [/zma|zpt|acv|m-?113/, 'zpt'],
+  [/tank|leopard|altay|m-?60|m-?48|sabra/, 'tank'],
+  [/land|defender|cip|jeep|jip|4x4/, 'hafif'],
+  [/unimog/, 'unimog'],
+  [/sprinter|ducato|master|transporter|crafter|boxer|jumper|vivaro|trafic|custom/, 'panelvan'],
+  [/npr|nlr|canter|h-?100|daily/, 'kamyonet'],
+  [/ranger|d-?max|l200|hilux|navara|amarok/, 'pikap'],
+  [/doblo|caddy|kangoo|berlingo|partner|combo|courier|connect/, 'panelvan'],
+  [/fatih|cargo|bmc|iveco/, 'kamyon'],
+  [/otomobil|araba|egea|clio|megane|corolla|passat|taksi|suv/, 'binek']
+];
 // Görünüş sınıfı (simge ve siluet): aracSinif'tan farkı, bilinmeyen tip '' döner (genel araç çizilir, otobüs değil) ve
 // binek sınıfı pikap (Ranger, Hilux…) ile hafif ticariye (Doblo…) ayrılır. s: sınıf biliniyorsa (tip listesi) o
 function aracGorSinif(tip, s) {
@@ -184,6 +202,7 @@ function aracGorSinif(tip, s) {
     if (/pikap|ranger|d-?max|l200|hilux|navara|amarok/.test(t)) return 'pikap';
     if (/doblo|ticari|caddy|kangoo|berlingo|partner|combo|courier/.test(t)) return 'panelvan';
   }
+  if (!s) for (const [re, c] of TIP_IPUCU) if (re.test(t)) return c;
   return s;
 }
 // Siluet renkleri (aracSVG çizimlerinde)
@@ -444,6 +463,37 @@ function aracIk(sinif) {
     }[sinif] || 'kamyon'
   );
 }
+/* Aracın üstten görünüşü (v248; html/006 #u-…, burun yukarı): haritada gidiş yönüne dönen işaret ve paylaşılan görsel. Tip yazılmamış ya da
+   bilinmiyorsa '' döner: işaret eski ok/simge kalır */
+const ARAC_UST = {
+  panelvan: 'panelvan',
+  otobus: 'otobus',
+  kamyon: 'kamyon',
+  topceker: 'kamyon',
+  unimog: 'kamyon',
+  tanker: 'kamyon',
+  cekici: 'kamyon',
+  kurtarici: 'kamyon',
+  kamyonet: 'kamyonet',
+  pikap: 'pikap',
+  hafif: 'arazi',
+  binek: 'araba',
+  ambulans: 'ambulans',
+  tank: 'tank',
+  zpt: 'tank',
+  topcu: 'tank',
+  ttza: 'zirhli'
+};
+function aracUst(tip) {
+  try {
+    return ARAC_UST[aracGorSinif(tip)] || '';
+  } catch (_) {
+    return ''; // açılışta tip listesi henüz kurulmadı
+  }
+}
+// Üstten görünüşün SVG'si; ek: ek sınıf
+const aracUstSvg = (u, ek) =>
+  '<svg class="arac-ust' + (ek ? ' ' + ek : '') + '" viewBox="0 0 40 72" aria-hidden="true"><use href="#u-' + u + '"/></svg>';
 // Bir aracın simgesi: yaya için insan, tipi yazılmamışsa ya da bilinmiyorsa genel araç, yoksa tipinin sınıfı
 function aracTipIk(tip, tur) {
   return tur === 'kisi' ? 'yaya' : aracIk(aracGorSinif(tip));
@@ -711,6 +761,8 @@ function aracHaritadaGoster(ll) {
     follow = false;
     menuDurum('bFollow', false);
     gizle($('bOrtala'), false);
+    haritaGez();
+    NV.dondur = true; // yoldaysak 25 sn dokunulmayınca harita kendi aracımıza döner (040)
     map.setView(ll, Math.max(map.getZoom(), 14));
   } catch (_) {}
 }

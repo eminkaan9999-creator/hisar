@@ -94,14 +94,16 @@ function rotaKatmanUygula() {
       } else if (!map.hasLayer(l)) l.addTo(map);
     });
     if (gizli && map.hasLayer(bus)) map.removeLayer(bus);
-    if (!gizli)
+    if (!gizli && !RC.kurulur)
+      /* setupYon sonunda bir kez çizer */
       try {
         RC.cizgi = '';
         render(false);
       } catch (_) {}
   } catch (_) {}
 }
-setInterval(rotaKatmanUygula, 700);
+setInterval(rotaKatmanUygula, 2000);
+['pencere:acildi', 'pencere:kapandi'].forEach(o => document.addEventListener(o, rotaKatmanUygula));
 // Arşiv işaretini kaldırır, ana ekranı intikal görünümüne döndürür
 function arsivKaldir() {
   store.del('it_arsiv');
@@ -195,12 +197,31 @@ setInterval(() => {
 }, 5 * 60000);
 
 // ===== Navigasyon teması: haritanın görünen kısmını ölç, hız/varış göstergelerini güncelle =====
-/* Harita kutusunun (#mapw) üstünü ve altını örten şeritler (px). Ana ekran yığılı düzende: başlık → hat → harita → panel →
-   alt gezinme; panel harita kutusunun alt kenarına biner. Yatay düzende panel yanda durur, yatayda örtüşmeyen öğe sayılmaz.
-   Ölçüm ayrıca gövdeye iki değişken yazar (yol tarifi ve ölçme şeritleri bunlara göre durur: 45-yerler.css, 510):
-   --hh şeridin (#hat) alt kenarı, --ph panelin (gizliyse alt çubuğun) üst kenarından ekranın altına (px, pencereye göre).
+/* Harita kutusunun (#mapw, v248'den beri tam ekran) üstünü ve altını örten şeritler (px): üst kap ile panel ve alt düğmeler. Yatay
+   düzende panel yanda durur, yatayda örtüşmeyen öğe sayılmaz.
+   Ölçüm ayrıca üç CSS değişkeni yazar (olcuYaz; yüzen her şey bunlara göre durur: 31-harita-ekrani.css, 45-yerler.css, 510):
+   --hh üst kabın (#ustKap: arama çubuğu ve çipler ya da sürüş bandı) alt kenarı, --ph panelin (gizliyse alt çubuğun; yol tarifinde onun alt katmanının) üst kenarından ekranın altına, --pp yalnız panelinki (px, pencereye göre).
    Bunlar haritaya sığdırma payı DEĞİLDİR: harita kutusu tam ekran değilken başlığı da sayarlar (pay için navPad). */
-const NAVP = { ust: 0, alt: 0 };
+const NAVP = { ust: 0, alt: 0, alan: '', t: 0 };
+/* Ölçülen değişkenler gövdeye değil, yalnız onları kullanan öğelere yazılır (küçük bir stil sayfasının kurallarıyla: sonradan eklenen öğe
+   de alır). Gövdeye yazılınca her değişiklikte sayfanın tamamının (≈900 öğe) stili yeniden hesaplanıyordu: açılışta dört kez, sonra panel
+   her boy değiştirdiğinde (v248). Değişkeni kullanan yeni CSS kuralının öğesi buraya eklenir. */
+const OLCU_KIM = {
+  '--hh': '.ana-ust,.bant,.panel',
+  '--ph': '.ana-alt,.leaflet-top.leaflet-left,.toast,.ses-kure',
+  '--pp': '.yt-alt',
+  '--yt-alt-y': '.bant'
+};
+const OLCU = (() => {
+  const s = document.createElement('style'),
+    K = Object.keys(OLCU_KIM);
+  s.textContent = K.map(k => OLCU_KIM[k] + '{}').join('');
+  document.head.appendChild(s);
+  return Object.fromEntries(K.map((k, i) => [k, s.sheet.cssRules[i].style]));
+})();
+const olcuYaz = (ad, v) => {
+  if (OLCU[ad].getPropertyValue(ad) !== v) OLCU[ad].setProperty(ad, v);
+};
 let hudYaz = () => {},
   navOlc = () => {};
 // Harita kabının boyutu değişince Leaflet'e bildirir
@@ -235,15 +256,17 @@ try {
         } catch (_) {}
         return { top: r.top - ty, bottom: r.bottom - ty, left: r.left, right: r.right };
       };
-      const hs = sinir($('hat')),
+      const hs = sinir($('ustKap')),
         ps = sinir($('panel')),
-        as = sinir($('altNav'));
+        as = sinir($('altNav')),
+        ys = sinir($('ytAlt')), // yol tarifinin alt katmanı panelin üstüne çıkabilir
+        m = ($('mapw') || $('map')).getBoundingClientRect(),
+        ih = innerHeight; // bütün okumalar yazmadan önce: araya giren her okuma yerleşimi yeniden hesaplatır
       // --hh / --ph (yukarıdaki açıklama): harita kutusundan bağımsız, pencereye göre
-      const st = document.body.style,
-        yaz = (ad, v) => st.getPropertyValue(ad) !== v && st.setProperty(ad, v);
-      yaz('--hh', Math.round(hs ? hs.bottom : 0) + 'px');
-      yaz('--ph', Math.max(0, Math.round(ps ? innerHeight - ps.top : as ? innerHeight - as.top : 0)) + 'px');
-      const m = ($('mapw') || $('map')).getBoundingClientRect();
+      const pp = Math.max(0, Math.round(ps ? ih - ps.top : as ? ih - as.top : 0));
+      olcuYaz('--hh', Math.round(hs ? hs.bottom : 0) + 'px');
+      olcuYaz('--pp', pp + 'px');
+      olcuYaz('--ph', Math.max(pp, ys ? Math.round(ih - ys.top) : 0) + 'px');
       if (!m.height) return;
       // yalnız harita kutusuyla yatayda örtüşen öğe haritayı örter
       const kutu = r => (r && r.left < m.right - 1 && r.right > m.left + 1 ? r : null);
@@ -253,16 +276,28 @@ try {
       let ust = h ? h.bottom - m.top : 0,
         alt = Math.max(p ? m.bottom - p.top : 0, an ? m.bottom - an.top : 0);
       ust = Math.round(Math.min(Math.max(0, ust), m.height / 2));
-      alt = Math.round(Math.min(Math.max(0, alt), m.height / 2));
+      alt = Math.round(Math.min(Math.max(0, alt), Math.max(0, m.height - ust - 120))); // haritada en az 120 px kalmış sayılır
+      const alan = [ust, alt, m.width, m.height].join();
+      if (alan !== NAVP.alan) {
+        NAVP.alan = alan;
+        clearTimeout(NAVP.t);
+        // görünen alan değişti: mavi nokta örtülü kalmasın, yüzen mesaj düğmesi yeni yerleşime uysun (haritaBoyut 80 ms'de işlenir)
+        NAVP.t = setTimeout(() => {
+          gpsGorunurTut();
+          if (!$('msjFab').hidden) fabYer();
+        }, 200);
+      }
       NAVP.ust = ust;
       NAVP.alt = alt;
+      // panel açılınca haritada yer azaldıysa yüzen düğmelerin yalnız gerekli olanı kalır (31: body.harita-dar)
+      sinifYaz(document.body, 'harita-dar', m.height - (h ? h.bottom - m.top : 0) - (p || an ? alt : 0) < 262);
     } catch (_) {}
   };
   navOlc = ol;
   try {
     const ro = new ResizeObserver(ol);
-    ['mapw', 'panel', 'hat', 'altNav'].forEach(id => $(id) && ro.observe($(id)));
-    ro.observe(document.querySelector('header'));
+    /* kenarlık kutusu: iPhone'un alt/üst güvenli payı açılıştan sonra gelirse içerik boyu değişmez, dolgu değişir */
+    ['mapw', 'panel', 'ustKap', 'altNav', 'ytAlt'].forEach(id => $(id) && ro.observe($(id), { box: 'border-box' }));
   } catch (_) {}
   addEventListener('resize', ol);
   setTimeout(ol, 300);
@@ -274,25 +309,34 @@ try {
     try {
       const akt = watchId != null || (CS.izle && typeof konvoyCanli === 'function' && konvoyCanli());
       sinifYaz(document.body, 'hareket', !!(akt && R.length));
-      if (!akt) return;
       const v = Math.max(0, Math.round((speed || 0) * 3.6));
+      // bir buçuk dakikadır duruyor (ışıkta beklemek değil): küçük panelde "Mola ver" çıkar
+      CS.durB = watchId != null && v < 3 ? CS.durB || Date.now() : 0;
+      sinifYaz(document.body, 'duruyor', !!CS.durB && Date.now() - CS.durB > 90000);
+      if (!akt) return;
       /* takipte konum kesilince son hız ekranda kalmaz: giderken 10 sn, dururken 30 sn konum gelmezse "–" (GPS kipindeki
          kural, 280 gpsHizEski); yeni konumla hız geri gelir */
       const eski = watchId != null && (!lastFixT || Date.now() - lastFixT > ((speed || 0) > 0 ? 10000 : 30000));
       yazi($('nhV'), eski ? '–' : String(isFinite(v) ? (v < 3 ? 0 : v) : 0));
       yazi($('navHiz').querySelector('small'), watchId != null ? 'KM/SA' : 'KONVOY');
-      sinifYaz($('navHiz'), 'hizli', !eski && v > 90);
+      hizHalka(eski ? 0 : v, hzSinir());
       const tot = CUM[CUM.length - 1],
         kal = kalanYol(tot);
       yazi($('neKm'), kal >= 10000 ? Math.round(kal / 1000) + ' km' : (kal / 1000).toFixed(1) + ' km');
       const e = eta(last());
-      if (e && isFinite(e)) {
+      if (yayinKesik() && !varisVar()) {
+        // izlenen konvoydan konum gelmiyor: hız ve varış saati tahmin edilmez
+        yazi($('nhV'), '–');
+        yazi($('neVar'), '–');
+        yazi($('neSure'), 'konum yok');
+        bantYaz(-1, false);
+      } else if (e && isFinite(e)) {
         const d = new Date(e);
         yazi($('neVar'), String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0'));
         /* belirsizlik payı v220'deki gibi birimsiz ("VARIŞ ±15"): " dk" ile 360 px'lik ekranda gösterge adı kesiliyordu */
         try {
           const pm = watchId != null ? etaPay(last()) : 0;
-          yazi($('neVar').nextElementSibling, pm ? 'Varış ±' + pm : 'Varış');
+          yazi($('nePay'), pm ? '±' + pm : '');
         } catch (_) {}
         const dk = Math.max(0, Math.round((e - Date.now()) / 60000));
         yazi($('neSure'), dk >= 60 ? Math.floor(dk / 60) + ' sa ' + (dk % 60) + ' dk' : dk + ' dk');

@@ -13,6 +13,7 @@ $('fKatman').onclick = katmanAc;
 function takipYaz() {
   menuDurum('bFollow', !!follow);
   gizle($('bOrtala'), !!follow);
+  konumDugmeYaz();
 }
 // "Araca dön": takibi açar, navigasyon görünümüne (intikalde) ya da aracın konumuna döner
 $('bOrtala').onclick = () => {
@@ -33,13 +34,13 @@ $('bOrtala').onclick = () => {
   takipYaz();
   elle = 0;
   try {
-    const q = lastFix && !offRoute ? lastFix : pointAt(prog);
-    navOrtala(q, Math.max(map.getZoom(), 11));
+    navOrtala(aracYeri(), Math.max(map.getZoom(), 11));
   } catch (e) {}
   render(false);
 };
 // "Tüm güzergahı göster": takibi bırakır, bütün güzergâhı sığdırır
 $('bFit').onclick = () => {
+  haritaGez();
   follow = false;
   takipYaz();
   render('hepsi');

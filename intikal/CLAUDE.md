@@ -448,6 +448,10 @@ işçisi orayı okumaz ve çevrimdışı harita boş kalır.
 ## Yayından sonra denetim
 
 `main`'e gönderdikten sonra GitHub'ın "pages build and deployment" işinin gönderilen işlemeyi kurduğunu doğrulayın:
-`gh api "repos/eminkaan9999-creator/hisar/actions/runs?per_page=1" --jq '.workflow_runs[0].head_sha'` gönderilen
-işlemeyle aynı olmalı. GitHub ara sıra bir önceki işlemeyi yeniden kurar (v226 gönderildiğinde v225'i kurdu); o zaman
-sayfa eski sürümde kalır ve `main`'e yeni bir işleme gelene dek güncellenmez.
+`gh api "repos/eminkaan9999-creator/hisar/actions/runs?per_page=20" --jq '[.workflow_runs[] | select(.name=="pages build and deployment")][0].head_sha'`
+gönderilen işlemeyle aynı olmalı (depodaki öbür uygulamaların işleri de listededir; ada göre süzün).
+
+GitHub ara sıra işi bir önceki işlemenin adıyla açar (v226 ve v255 gönderildiğinde oldu). İş `main`'in yeni içeriğini alsa bile (derleme
+günlüğünde alınan sha doğrudur) dağıtım eski işlemenin kimliğiyle (`pages_build_version`) yazılır; o kimlikle bir dağıtım zaten vardır, sayfa
+eski sürümde kalabilir ve `main`'e yeni bir işleme gelene dek güncellenmez. İş "başarılı" görünse de yetmez: `main`'e gerçek bir işleme daha
+gönderin (boş işleme değil) ve işin yeni sha ile kurulduğunu görün.

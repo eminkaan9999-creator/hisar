@@ -20,14 +20,14 @@ concurrency:
   group: tetik-testler-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # DENEME (yalnız bu dalda, elle başlatılır): bütün tarayıcı testleri WebKit'te bir kez çalıştırılır; hangileri geçiyor?
+  # DENEME (yalnız bu dalda, elle başlatılır): WebKit'te kalan testler, hata dökümüyle
   webkit-tarama:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        parca: [1, 2, 3]
+        t: [akilli_hedef_testi.js, cams3_testi.js]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,17 +37,11 @@ jobs:
         run: |
           npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
           npx playwright install --with-deps webkit
-      - name: Bütün tarayıcı testleri (WebKit), parça ${{ matrix.parca }}
+      - name: ${{ matrix.t }} (WebKit)
         run: |
-          OUT="$(mktemp -d)"
-          g++ -std=c++17 -O2 -I tetik/sensor/HisarSensor tetik/sensor/test/akis_testi.cpp -o "$OUT/akis_testi" && "$OUT/akis_testi" "$OUT" | tail -1 || true
           python3 tetik/build.py >/dev/null
-          n=0
-          for t in teshis_testi.js nisan_dogruluk_testi.js montaj_testi.js dayaniklilik_testi.js analiz_testi.js ses_testi.js bul_testi.js saat_testi.js kaldirma_testi.js ekran_testi.js arayuz_testi.js hesap_testi.js tema_testi.js uygulama_guncelleme_testi.js protokol_testi.js baglanti_testi.js mikrofon_testi.js alistirma_testi.js lazer_testi.js iphone_komut_testi.js kamera_testi.js hedef_testi.js uyari_testi.js grafik_testi.js menu_testi.js rapor_testi.js akilli_hedef_testi.js komut_testi.js birlesik_testi.js cams3_testi.js ota_testi.js kopru_testi.js; do
-            n=$((n+1)); [ $((n % 3 + 1)) -eq ${{ matrix.parca }} ] || continue
-            echo "== $t"
-            s=$(date +%s)
-            AKIS_DIR="$OUT" TARAYICI=webkit timeout 900 node "tetik/test/$t" > "$OUT/$t.log" 2>&1; rc=$?
-            echo "SONUC $t çıkış=$rc süre=$(( $(date +%s) - s )) sn :: $(grep -E 'geçti' "$OUT/$t.log" | tail -1)"
-            grep -E "✗|Error|error:" "$OUT/$t.log" | cut -c1-700 | head -25
-          done
+          rc=0
+          TARAYICI=webkit timeout 900 node "tetik/test/${{ matrix.t }}" > /tmp/t.log 2>&1 || rc=$?
+          echo "SONUC ${{ matrix.t }} çıkış=$rc :: $(grep -E 'geçti' /tmp/t.log | tail -1)"
+          grep -n -E "✗|Error|error:|Exception|at " /tmp/t.log | cut -c1-1500 | head -80 || true
+          echo "--- son satırlar"; tail -30 /tmp/t.log | cut -c1-600

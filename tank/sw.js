@@ -1,8 +1,8 @@
 /* Hisar Tank Simülatörü: çevrimdışı çalışma.
    Kurulurken simülatörün bütün dosyalarını saklar. Sayfa her açılışta önce ağdan istenir (yeni sürüm hemen gelir, eski
    kopya kalmaz); yalnız ağ yokken saklanan açılır. Sürüm numaralı dosyalar bir kez indirilir, sonra saklanandan gelir. */
-var V=44,AD='ht-sim-'+V,S='surus/',
-ON=[S+'index.html','manifest.webmanifest','icon-192.png','favicon-32.png','apple-touch-icon.png'].concat(['yazi.css','three.min.js','model.js','dunya.js','ses.js','kokpit.js','surus.js','egitim.js','mahal.js','ic_surucu.bin','ic_kule.bin'].map(function(f){return S+f+'?v='+V;}));
+var V=45,AD='ht-sim-'+V,S='surus/',HF=/[?&]h=1/.test(self.location.search)?'_h':'',/* telefon kaydı (sw.js?h=1) bölmelerin hafif paketini saklar */
+ON=[S+'index.html','manifest.webmanifest','icon-192.png','favicon-32.png','apple-touch-icon.png'].concat(['yazi.css','three.min.js','model.js','dunya.js','ses.js','kokpit.js','surus.js','egitim.js','mahal.js','ic_surucu'+HF+'.bin','ic_kule'+HF+'.bin'].map(function(f){return S+f+'?v='+V;}));
 self.addEventListener('install',function(e){e.waitUntil(caches.open(AD).then(function(c){/* sürüm numarasız dosyalar (sayfa, simgeler) tarayıcının ara belleğinden değil ağdan alınır: eski sayfa saklanmasın */return Promise.all(ON.map(function(u){return c.add(u.indexOf('?v=')<0?new Request(u,{cache:'reload'}):u).catch(function(){});}));}).then(function(){return self.skipWaiting();}));});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(n){return n.indexOf('ht-sim-')==0&&n!=AD;}).map(function(n){return caches.delete(n);}));}).then(function(){return self.clients.claim();}));});
 function sakla(ad,x){if(x&&x.ok&&x.type=='basic'){var k=x.clone();caches.open(AD).then(function(c){return c.put(ad,k);}).catch(function(){});}return x;}

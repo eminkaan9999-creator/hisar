@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        t: [akilli_hedef_testi.js, cams3_testi.js]
+        t: [_wk_tani.js]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,5 +43,4 @@ jobs:
           rc=0
           TARAYICI=webkit timeout 900 node "tetik/test/${{ matrix.t }}" > /tmp/t.log 2>&1 || rc=$?
           echo "SONUC ${{ matrix.t }} çıkış=$rc :: $(grep -E 'geçti' /tmp/t.log | tail -1)"
-          grep -n -E "✗|Error|error:|Exception|at " /tmp/t.log | cut -c1-1500 | head -80 || true
-          echo "--- son satırlar"; tail -30 /tmp/t.log | cut -c1-600
+          cut -c1-1500 /tmp/t.log | head -300

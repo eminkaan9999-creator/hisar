@@ -6,9 +6,9 @@ $('surumYazi').textContent = 'Sürüm ' + SURUM;
 // Sözleşme: surumBak() sunucudaki sürüme bakar (en çok 30 sn'de bir), yeniSurumHazir(y) yeni sürümü indirir, yenile() uygulamayı
 // yeniden açar. Yeni sayfa önce indirilir, doğrulanır (sürüm dizgisi, sayfanın tamamı) ve uygulamanın önbelleğine yazılır;
 // ancak ondan sonra "hazır" sayılır (R4-08). Hazır sürüm: uygulama öne yeni geldiyse ve kullanıcı henüz dokunmadıysa hemen,
-// arka planda en az 30 sn kalıp dönüldüyse sessizce uygulanır; aksi hâlde "Yeni sürüm hazır" bandı çıkar. Kullanıcı bir işin
-// ortasındaysa (açık pencere, yazı, menü) ya da araç hızla ilerliyorsa beklenir. İndirme başarısızsa 15 sn → 5 dk artan
-// aralıkla yeniden denenir.
+// arka planda en az 30 sn kalıp dönüldüyse ya da telefon 2 dakikadır elde değilse ve süren iş yoksa sessizce uygulanır; aksi hâlde
+// "Yeni sürüm hazır" bandı çıkar. Kullanıcı bir işin ortasındaysa (açık pencere, yazı, menü) ya da araç hızla ilerliyorsa beklenir.
+// İndirme başarısızsa 15 sn → 5 dk artan aralıkla yeniden denenir.
 const GUNCEL = { yeni: 0, hazir: 0, sonra: 0, suruyor: null, deneme: 0, denemeT: 0, sonBakis: 0, gizT: 0, gorT: Date.now(), dokunus: 0 };
 const guncelSayfa = () => new URL('index.html', location.href).href;
 // Sunucudaki sürüm (bağlantı yoksa 0)
@@ -66,11 +66,15 @@ const ysBant = () => $('ysHazir');
 const surumUygula = () => {
   if (!(GUNCEL.hazir > SURUM) || document.hidden) return;
   if (guncelMesgul()) return;
-  if (Date.now() - GUNCEL.gorT < 20000 && GUNCEL.dokunus < GUNCEL.gorT) {
+  const an = Date.now(),
+    ertelendi = GUNCEL.sonra >= GUNCEL.hazir,
+    /* v250: banda bakılmayan telefonda eski sürüm saatlerce açık kalıyordu (surumBak dakikada bir buraya gelir) */
+    bosta = !ertelendi && !surenIs() && an - Math.max(AG.dokT, GUNCEL.gorT) > 120000;
+  if (bosta || (an - GUNCEL.gorT < 20000 && GUNCEL.dokunus < GUNCEL.gorT)) {
     yenile();
     return;
   }
-  if (GUNCEL.sonra < GUNCEL.hazir) sinifYaz(ysBant(), 'acik', true);
+  if (!ertelendi) sinifYaz(ysBant(), 'acik', true);
 };
 function yeniSurumHazir(y) {
   if (!(y > SURUM)) return;

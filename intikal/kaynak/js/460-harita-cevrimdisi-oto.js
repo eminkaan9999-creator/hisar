@@ -158,9 +158,10 @@ function otoIsler() {
   });
   return I;
 }
-/* ---- Kendi Türkiye haritamızın deposu (v248; hizmet işçisiyle ortak: sw.js trGetir) ----
-   Parçalar tek bir IndexedDB deposundadır: 'hisar-harita' → 'karo', anahtar 'z/x/y' (yükselti 'dem/z/x/y'), değer ham bayt. Önceden her
-   bölge ayrı önbellekti; iPhone sayfayı açarken önbelleklerin hepsine baktığı için gezilen her yer açılışı yavaşlatıyordu. */
+/* ---- Harita parçalarının deposu (hizmet işçisiyle ortak: sw.js) ----
+   Parçalar tek bir IndexedDB deposundadır: 'hisar-harita' → 'karo', değer ham bayt. Anahtar: kendi haritamız 'z/x/y', yükselti
+   'dem/z/x/y' (v248); yabancı parça (uydu, sokak, vektör; v250) '<bölge>|<parça>'. Önceden her bölge ayrı önbellekti; iPhone
+   önbelleklerin hepsini okumadan hiçbirine yanıt vermediği için gezilen her yer açılışı yavaşlatıyordu. */
 let hdP = null;
 function hdAc() {
   return (
@@ -201,60 +202,76 @@ async function hdIs(kip, f, yeniden) {
     return hdIs(kip, f, true);
   }
 }
-// Kendi haritamızın parçasının depodaki anahtarı; parça değilse (yazı tipi, simge, paket bilgisi, yabancı karo) ''
+// Parçanın depodaki anahtarı; depoda durmayan dosya için (yazı tipi, simge, paket bilgisi) ''. sw.js karoAnah, vParca aynısını üretir
 function hdAnah(u) {
-  if (!u.startsWith(TR_TABAN)) return '';
-  const m = /^((?:dem\/)?\d+\/\d+\/\d+)\.(?:pbf|webp)$/.exec(u.slice(TR_TABAN.length).split('?')[0]);
-  return m ? m[1] : '';
+  if (u.startsWith(TR_TABAN)) {
+    const m = /^((?:dem\/)?\d+\/\d+\/\d+)\.(?:pbf|webp)$/.exec(u.slice(TR_TABAN.length).split('?')[0]);
+    return m ? m[1] : '';
+  }
+  // eski düzenin vektör önbelleğindeki sürümsüz adres (hisar-v1-z-x-y)
+  const v = /^https:\/\/tiles\.openfreemap\.org\/k\/((\d+)\/(\d+)\/(\d+))$/.exec(u);
+  if (v) return 'hisar-v1-' + (+v[2] <= 8 ? v[2] : v[2] + '-' + (+v[3] >> 4) + '-' + (+v[4] >> 4)) + '|' + v[1];
+  const m = /\/services\/(.+?)\/MapServer\/tile\/(\d+\/\d+\/\d+)/.exec(u) || /\/\/(tile\.openstreetmap\.org)\/(\d+\/\d+\/\d+)/.exec(u);
+  return karoParca(u) + '|' + (m ? m[1] + '/' + m[2] : u);
 }
-// Sayfayı denetleyen hizmet işçisi depoyu okuyabiliyor mu (v248 ve sonrası; eskisi yalnız önbelleğe bakar)
-function swDepoVar() {
+// Depoda a ile b arasında anahtar var mı (b yoksa a'nın kendisi)
+const hdVar = async (a, b) => (await hdIs('readonly', d => d.getKey(b ? IDBKeyRange.bound(a, b) : a))) != null;
+// Sayfayı denetleyen hizmet işçisinin okuyabildiği depo: 0 işçi yok ya da eski, 1 yalnız kendi haritamız (v248), 2 yabancı parçalar da (v250)
+function swDepo() {
   return new Promise(coz => {
     const c = navigator.serviceWorker && navigator.serviceWorker.controller;
-    if (!c) return coz(false);
+    if (!c) return coz(0);
     const k = new MessageChannel();
-    k.port1.onmessage = () => coz(true);
-    setTimeout(coz, 1500, false);
+    k.port1.onmessage = e => coz(+e.data || 0);
+    setTimeout(coz, 1500, 0);
     try {
       c.postMessage({ tur: 'depoSor' }, [k.port2]);
     } catch (_) {
-      coz(false);
+      coz(0);
     }
   });
 }
-/* Eski düzenin önbellekleri (hisar-tr-z…, hisar-tr-dem-z…) boştayken depoya taşınır ve silinir: internetten yeniden inmez. Yarıda
-   kalırsa sonraki turda kalan önbelleklerden sürer; hepsi bitince it_trDepo yazılır. Hizmet işçisi eskiyse (sw.js daha inmedi)
-   taşınmaz: o depoyu okumaz, çevrimdışı harita boş kalırdı. */
+/* Eski düzenin önbellekleri (hisar-tr-z…, hisar-tr-dem-z…, hisar-k2-…, hisar-v1-z…, hisar-karo-v1) boştayken depoya taşınır ve silinir:
+   internetten yeniden inmez. Yarıda kalırsa sonraki turda kalan önbelleklerden sürer; hepsi bitince it_depoTam ve depoya '_goc' yazılır
+   (işçi artık önbelleklere bakmaz). Hizmet işçisi eskiyse (yeni sw.js daha inmedi) taşınmaz: o depoyu okumaz, çevrimdışı harita boş
+   kalırdı. Yer kalmadıysa yabancı parçalar taşınmadan silinir (yeniden inebilir). */
 async function haritaGoc() {
-  if (store.get('it_trDepo') || !window.caches || !window.indexedDB || !(await swDepoVar())) return;
-  for (const ad of await caches.keys()) {
-    if (!/^hisar-tr-(dem-)?\d/.test(ad)) continue;
+  if (store.get('it_depoTam') || !window.caches || !window.indexedDB || (await swDepo()) < 2) return;
+  const L_ = (await caches.keys()).filter(ad => /^hisar-(tr-(dem-)?\d|k2-|v1-\d|karo-v1$)/.test(ad));
+  // önce yabancılar: yer sıkışıksa kendi haritamıza yer açılır
+  for (const ad of L_.sort((a, b) => a.startsWith('hisar-tr-') - b.startsWith('hisar-tr-'))) {
     const c = await caches.open(ad),
       L = await c.keys();
     for (let i = 0; i < L.length; i += 24) {
+      while (window.__kY && Date.now() - window.__kY < 8000) await otoUyku(400); /* ekrandaki harita yüklenirken beklenir */
       if (document.hidden) return;
       await otoBos();
-      const P = [];
-      for (const r of L.slice(i, i + 24)) {
-        const a = hdAnah(r.url),
-          y = a && (await c.match(r));
-        if (y) P.push([a, await y.arrayBuffer()]);
-      }
-      if (P.length)
+      const P = await Promise.all(
+        L.slice(i, i + 24).map(async r => {
+          const a = hdAnah(r.url),
+            y = a && (await c.match(r));
+          return y ? [a, await y.arrayBuffer()] : null;
+        })
+      );
+      try {
         await hdIs('readwrite', d => {
           let r = null;
-          P.forEach(([a, b]) => (r = d.put(b, a)));
+          P.forEach(x => x && (r = d.put(x[1], x[0])));
           return r;
         });
+      } catch (e) {
+        if (ad.startsWith('hisar-tr-') || !e || e.name !== 'QuotaExceededError') throw e;
+        break;
+      }
     }
     await caches.delete(ad);
   }
-  store.set('it_trDepo', Date.now());
+  await hdIs('readwrite', d => d.put(2, '_goc'));
+  store.set('it_depoTam', Date.now());
 }
-/* Yabancı harita parçaları (normal mod) küçük önbelleklere bölünür: açılışta yalnız ekrandaki bölgenin önbelleği açılır (tek dev önbellek
-   açılışı yavaşlatıyordu) */
+/* Yabancı parçanın bölgesi (yakınlık ve 8×8 karo bloğu; adı, eski düzendeki önbelleğin adıdır): kullanım günü ve budama bölge bölgedir (sw.js
+   parca). Kendi haritamızda eski önbelleğin adı; yazı tipi, simge ve paket bilgisi "sabit" */
 function karoParca(u) {
-  /* kendi haritamız: eski düzenin adı (depoya taşınana dek yedek); yazı tipi, simge ve paket bilgisi "sabit" */
   if (u.startsWith(TR_TABAN)) {
     const t = hdAnah(u).split('/'),
       dem = t[0] === 'dem' ? t.shift() + '-' : '';
@@ -277,48 +294,22 @@ function karoParca(u) {
   }
   return z <= 7 ? 'hisar-k2-' + z : 'hisar-k2-' + z + '-' + (x >> 3) + '-' + (y >> 3);
 }
-// Eski tek parça karo önbelleğini siler (hizmet işçisine de haber verir)
-async function eskiKaroSil() {
-  try {
-    if (!window.caches || !(await caches.has('hisar-karo-v1'))) return;
-    await caches.delete('hisar-karo-v1');
-    try {
-      navigator.serviceWorker.controller && navigator.serviceWorker.controller.postMessage('eskiKaroSilindi');
-    } catch (_) {}
-  } catch (_) {}
-}
-/* açık önbellekler (aynı tur içinde her parça için yeniden açılmaz) */
-const OTO_ACIK = new Map();
-// Bir bölmenin önbelleği (açıksa yeniden açılmaz)
-function otoOnbellek(ad) {
-  let c = OTO_ACIK.get(ad);
-  if (!c) {
-    c = caches.open(ad);
-    OTO_ACIK.set(ad, c);
-  }
-  return c;
-}
 // Parça telefonda var mı (varsa ağdan yeniden istenmez)
 async function otoVar(u) {
   const a = hdAnah(u);
   if (a)
     try {
-      if ((await hdIs('readonly', d => d.getKey(a))) != null) return true;
+      if (await hdVar(a)) return true;
+      if (store.get('it_depoTam')) return false;
     } catch (_) {} // depo açılamadı: parça önbellekte olabilir
-  if (a)
-    try {
-      // taşınmamış eski önbellek, depo açılamayınca ya da henüz yenilenmemiş hizmet işçisinin yazdığı (olmayan önbellek boş açılmaz)
-      return !!(await caches.match(u, { cacheName: karoParca(u) }));
-    } catch (_) {
-      return false;
-    }
   try {
-    return !!(await (await otoOnbellek(karoParca(u))).match(u));
+    // sabit dosya; ya da taşınmamış eski önbellekteki, depo açılamayınca veya eski hizmet işçisinin yazdığı parça (olmayan önbellek boş açılmaz)
+    return !!(await caches.match(u, { cacheName: karoParca(u) }));
   } catch (_) {
     return false;
   }
 }
-// Parçayı önbelleğe yazar (hizmet işçisi denetliyorsa yazma onundur). Yer kalmadıysa false döner
+// Parçayı telefona yazar (hizmet işçisi denetliyorsa yazma onundur). Yer kalmadıysa false döner
 async function karoKoy(u, r) {
   try {
     if (window.caches && !(navigator.serviceWorker && navigator.serviceWorker.controller)) {
@@ -326,10 +317,7 @@ async function karoKoy(u, r) {
       if (a) {
         const b = await r.arrayBuffer();
         await hdIs('readwrite', d => d.put(b, a));
-      } else {
-        const c = await otoOnbellek(karoParca(u));
-        await c.put(u, r.clone());
-      }
+      } else await (await caches.open(karoParca(u))).put(u, r.clone());
     }
     return true;
   } catch (e) {
@@ -474,17 +462,12 @@ async function otoIndir() {
   if (!window.caches || Date.now() < OTO.bekT) return;
   OTO.calisiyor = true;
   OTO.durak = '';
-  OTO_ACIK.clear();
   try {
     /* yer kalmadıysa yer açılana kadar ağ harcanmaz */
     if (OTO.dolu) {
       if ((await otoBosYer()) < 50e6) return;
       OTO.dolu = false;
     }
-    try {
-      await haritaFazlaSil();
-    } catch (_) {}
-    if (!store.get('it_k2Ilk')) store.set('it_k2Ilk', Date.now());
     const I = otoIsler(),
       a0 = I[0].a,
       son = store.get('it_otoIndir') || {};
@@ -501,13 +484,12 @@ async function otoIndir() {
       store.set('it_otoIs', T_);
       store.set('it_otoIndir', {});
     }
-    /* telefon depolamayı boşalttıysa (önbellek yok) kayıtlar da sıfırlanır: her şey yeniden iner */
+    /* telefon depolamayı boşalttıysa (yabancı parça hiç yok) kayıtlar da sıfırlanır: her şey yeniden iner */
     try {
       if (
         Object.keys(T_).length &&
-        !(await caches.has('hisar-k2-5')) &&
-        !(await caches.has('hisar-k2-6')) &&
-        !(await caches.has('hisar-karo-v1'))
+        !(await hdVar('hisar-k2-', 'hisar-k2-\uffff')) &&
+        !(await caches.keys()).some(ad => /^hisar-(k2-|karo-v1$)/.test(ad))
       ) {
         T_ = {};
         store.set('it_otoIs', T_);
@@ -518,8 +500,6 @@ async function otoIndir() {
         return !!r && Date.now() - r.t < 30 * 864e5;
       },
       kalan = I.filter(j => !taze(j));
-    /* eski tek parça önbellek: yeni düzende temel işler bitince ya da 3 gün geçince silinir */
-    if (I.filter(j => j.a === a0 && j.tur !== 't11').every(taze) || Date.now() - store.get('it_k2Ilk') > 3 * 864e5) eskiKaroSil();
     /* bulunduğum yer: 2 km'den fazla yer değiştirince yeniden iner; araç hızlı giderken yalnız 11–13, yavaşlayınca 14–15 de */
     let cevreU = [],
       cevreZ = 15;
@@ -613,10 +593,7 @@ async function otoIndir() {
     if (!dur) {
       const T2 = store.get('it_otoIs') || {};
       OTO.bitti = otoIsler().every(j => !!T2[j.id]);
-      if (OTO.bitti) {
-        OTO.is = '';
-        eskiKaroSil();
-      }
+      if (OTO.bitti) OTO.is = '';
     }
     otoEksikSay();
   } catch (_) {
@@ -694,28 +671,41 @@ async function haritaFazlaSil() {
     } catch (_) {}
   store.set('it_trSil242', { t: Date.now(), n });
 }
+/* Telefondaki harita parçalarının düzeni: güvenli modda yabancı harita bir kez silinir, eski sürümlerin fazlası silinir, kalan önbellekler tek
+   depoya taşınır. Bağlantı gerekmez; aynı anda bir kez yürür */
+let duzenP = null;
+function haritaDuzen() {
+  return (
+    duzenP ||
+    (duzenP = (async () => {
+      if (!window.caches || document.hidden || IND.calisiyor) return;
+      if (GUV && !store.get('it_eskiSil224')) {
+        for (const ad of await caches.keys()) if (/^hisar-(k2-|karo-v1|v1-)/.test(ad)) await caches.delete(ad);
+        try {
+          await hdIs('readwrite', d => d.delete(IDBKeyRange.bound('hisar-', 'hisar-\uffff')));
+        } catch (_) {}
+        store.set('it_eskiSil224', 1);
+      }
+      await haritaFazlaSil();
+      await haritaGoc();
+    })()
+      .catch(() => {})
+      .finally(() => {
+        duzenP = null;
+      }))
+  );
+}
 async function otoIndirG() {
   if (OTO.calisiyor || !navigator.onLine || document.hidden || !window.caches || Date.now() < OTO.bekT) return;
   OTO.calisiyor = true;
   OTO.durak = '';
-  OTO_ACIK.clear();
   try {
     if (OTO.dolu) {
       if ((await otoBosYer()) < 50e6) return;
       OTO.dolu = false;
     }
-    if (!store.get('it_eskiSil224')) {
-      try {
-        for (const ad of await caches.keys()) if (/^hisar-(k2-|karo-v1|v1-)/.test(ad)) await caches.delete(ad);
-      } catch (_) {}
-      store.set('it_eskiSil224', 1);
-    }
     const oz = await (await fetch(TR_TABAN + 'ozet.json', { cache: 'no-cache' })).json(),
       surum = String(oz.surum || oz.karo || 1);
-    try {
-      await haritaFazlaSil();
-      await haritaGoc();
-    } catch (_) {}
     let K = store.get('it_trInd') || {};
     /* v242: liste 10. kademede biter (sıra işareti o3): eski yarım kayıt baştan başlar (inmiş parçalar telefondan hızla geçilir). Eski
        sürümde biten kayıt (12. kademeye kadar) bitmiş sayılır */
@@ -874,9 +864,10 @@ function otoYaz() {
   if (!IND.calisiyor) menuDurum('bIndir', etiket, ton === 'bilgi' ? '' : ton);
 }
 /* tetikler: açılıştan sonra (ekran boşalınca), 5 dakikada bir, uygulama öne gelince ve bağlantı dönünce */
-setTimeout(() => otoBos().then(otoIndir), 12000);
-setInterval(otoIndir, 5 * 60000);
+const otoTur = () => Promise.race([haritaDuzen(), otoUyku(180000)]).then(otoIndir); /* düzenleme takılırsa indirme yine başlar */
+setTimeout(() => otoBos().then(otoTur), 12000);
+setInterval(otoTur, 5 * 60000);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) setTimeout(otoIndir, 4000);
+  if (!document.hidden) setTimeout(otoTur, 4000);
 });
-addEventListener('online', () => setTimeout(otoIndir, 4000));
+addEventListener('online', () => setTimeout(otoTur, 4000));

@@ -98,7 +98,15 @@ async function bolum(ad, f) {
 
 // Ana telefon: kayıtlı kurulum + açık oturum (kurucu)
 const hesapA = hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true });
-const A = await telefonAc(tarayici, sunucu, { url, ad: 'A', kurulum, kurulumYolu: 'yerel', hesap: hesapA, ac: false, depo: { it_kucuk: null } });
+const A = await telefonAc(tarayici, sunucu, {
+  url,
+  ad: 'A',
+  kurulum,
+  kurulumYolu: 'yerel',
+  hesap: hesapA,
+  ac: false,
+  depo: { it_kucuk: null }
+});
 const vjA = surumIstegi(A);
 vjA.catch(() => {}); // bölüm seçilmezse beklenmez
 await A.git('');
@@ -282,7 +290,9 @@ try {
         document.getElementById('bGG').classList.contains('menu-elendi')
     );
     await p.fill('#ckAra', 'simulasyon');
-    await p.waitForFunction(() => document.getElementById('menuGelismis').open && document.getElementById('simOn').getClientRects().length > 0);
+    await p.waitForFunction(
+      () => document.getElementById('menuGelismis').open && document.getElementById('simOn').getClientRects().length > 0
+    );
     await p.fill('#ckAra', 'qzxv');
     await p.waitForFunction(() => {
       const b = document.querySelector('#cekmece .menu-bos');
@@ -346,11 +356,16 @@ try {
   await bolum('sekmeler', async () => {
     const p = A.page;
     await anaEkran(A);
-    const adlar = await p.evaluate(() => [...document.querySelectorAll('#altNav .anB')].map(b => [b.dataset.k, b.querySelector('span').textContent.trim()]));
+    const adlar = await p.evaluate(() =>
+      [...document.querySelectorAll('#altNav .anB')].map(b => [b.dataset.k, b.querySelector('span').textContent.trim()])
+    );
     dogrula(
       JSON.stringify(adlar.map(x => x[0])) === '["yol","izle","not","msj","menu"]' &&
         ['Yola çık', 'İzlemeyi bırak', 'Durdur'].includes(adlar[0][1]) &&
-        adlar.slice(1).map(x => x[1]).join(',') === 'Konvoy,Bilgi notu,Mesajlar,Tümü',
+        adlar
+          .slice(1)
+          .map(x => x[1])
+          .join(',') === 'Konvoy,Bilgi notu,Mesajlar,Tümü',
       'ana düğmeler: ' + JSON.stringify(adlar)
     );
     dogrula((await etkinSekme(A)) === '', 'başta hiçbir ana düğme işaretli olmamalı');
@@ -634,7 +649,7 @@ try {
       ad: 'U',
       kurulum,
       kurulumYolu: 'yerel',
-      hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.nisanci }),
+      hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.nisanci, kurucu: true }),
       ac: false
     });
     try {
@@ -715,6 +730,29 @@ try {
       R.kes = true;
       await menuSec(T, 'bGuncel', { yol: 'cekmece' });
       await toastBekle(T, /ulaşılamadı/);
+      R.kes = false;
+      // 6) banda bakılmadı, telefon 2 dakikadır elde değil: süren intikal bölünmez; iş bitince yeni sürüm kendiliğinden açılır (v250)
+      await T.context.clock.install();
+      R.tut = new Promise(r => (birak = r));
+      R.sunucu = surum + 4;
+      R.eski = surum + 3;
+      await T.yenile();
+      await intikalBaslat(T);
+      birak();
+      await T.page.waitForSelector('#ysHazir.acik', { timeout: 20000 });
+      R.tut = null;
+      // kurulu saatte performance.timeOrigin yenilemede değişmez: yenilenme, yazan sürümden anlaşılır
+      const ileri = async ms => {
+        const istek = surumIstegi(T);
+        await T.context.clock.fastForward(ms);
+        await istek;
+      };
+      await ileri(185000);
+      await T.page.waitForTimeout(1500);
+      dogrula((await T.page.textContent('#surumYazi')) === 'Sürüm ' + (surum + 3), 'süren intikal yeni sürüm için bölünmemeli');
+      await intikalDurdur(T);
+      await ileri(185000);
+      await surumYazi(surum + 4);
       hataYok(T);
     } finally {
       await T.kapat();
@@ -824,13 +862,15 @@ try {
           yatay = matchMedia('(orientation:landscape) and (max-height:540px)').matches;
         if (hr.top > 0 || hr.bottom < H || hr.left > 0 || (yatay ? Math.abs(hr.right - pan.left) > 1 : hr.right < W))
           sorun.push('harita ekranı kaplamıyor: ' + [hr.left, hr.top, hr.right, hr.bottom].map(Math.round).join(','));
-        if (!yatay && Math.abs(pan.bottom - nav.top) > 1) sorun.push('panel ile alt düğmeler arası: ' + Math.round(nav.top - pan.bottom) + ' px');
+        if (!yatay && Math.abs(pan.bottom - nav.top) > 1)
+          sorun.push('panel ile alt düğmeler arası: ' + Math.round(nav.top - pan.bottom) + ' px');
         // yüzen öğeler arama çubuğuna ve panele binmez
         const ust_ = r('#ustKap'),
           alt_ = yatay ? H : pan.top;
         for (const s of ['#fKatman', '#fOrtala', '#fAsist', '#navHiz']) {
           const k = r(s);
-          if (k && (k.top < ust_.bottom - 1 || k.bottom > alt_ + 1)) sorun.push('üst üste biniyor: ' + s + ' ' + Math.round(k.top) + '–' + Math.round(k.bottom));
+          if (k && (k.top < ust_.bottom - 1 || k.bottom > alt_ + 1))
+            sorun.push('üst üste biniyor: ' + s + ' ' + Math.round(k.top) + '–' + Math.round(k.bottom));
         }
         const harita = r('#mapw');
         if (!harita || alt_ - ust_.bottom < 160 || harita.width < 240)
@@ -940,7 +980,8 @@ try {
             return r.height < 44 || r.width < 44 || a.scrollWidth > a.clientWidth + 1 || r.right > innerWidth + 1;
           })
           .map(b => b.id);
-        if (c.right > innerWidth + 1 || c.width < 320 || c.bottom < innerHeight - 1) k.push('yaprağın yeri ' + Math.round(c.width) + ' ' + Math.round(c.bottom));
+        if (c.right > innerWidth + 1 || c.width < 320 || c.bottom < innerHeight - 1)
+          k.push('yaprağın yeri ' + Math.round(c.width) + ' ' + Math.round(c.bottom));
         return k;
       });
       dogrula(!kusur.length, w + '×' + h + ' "Tümü": ' + kusur.join(','));

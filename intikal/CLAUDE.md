@@ -31,7 +31,9 @@ tanımlanmış olmalı), üst düzey `function` bildirimleri satır içi `onclic
    uçtan uca örnek). Menüyü, gezinmeyi ya da birden çok alanı değiştiren sürümde `--tum` ile bütün akış sınamaları da
    (≈25 dk). **Geçmeyen sürüm `main`'e gönderilmez.** Göndermeden hemen önce `main`'i çekip üstüne birleştirin (başka
    oturumlar da gönderiyor olabilir) ve denetimi birleşmiş hâlde yeniden çalıştırın.
-4. `main` dalına girince telefonlar kendiliğinden güncellenir (aşağıya bakın). Kullanıcıdan bir şey istenmez.
+4. `main` dalına girince telefonlar kendiliğinden güncellenir (`js/730`): uygulama öne gelince ve dakikada bir bakar, yeni sayfayı indirip
+   doğrular. Kullanıcı daha dokunmadıysa, uygulama 30 sn arkada kaldıysa ya da telefon 2 dakikadır elde değilse ve süren iş yoksa (v250)
+   sormadan geçer; aksi hâlde "Yeni sürüm hazır" bandı çıkar. Süren intikal bölünmez. Kullanıcıdan bir şey istenmez.
 
 ## Boyut ve trafik sınırı (GitHub Pages)
 
@@ -43,7 +45,7 @@ büyük veri eklemeden önce ve sonra `node sinama/yayin-oncesi.mjs --boyut` ça
 (önce `git fetch`) karşılaştırır: 950 MB'yi aşan sitede siteyi büyüten sürüm geçmez; büyütmeyen sürüm (yalnız kod) geçer,
 sonda uyarı yazılır. Güvenli modda her telefon kurulumdan sonra kendiliğinden Türkiye genelini 10. kademeye kadar (≈49 MB),
 güzergâh koridorunu ve bulunduğu yeri ayrıntılı (13–14. kademe) indirir (v242; önceden bütün Türkiye 12. kademeye kadar, ≈240 MB:
-iPhone'da ≈200 önbellek, ≈30 bin parça açılışı yavaşlatıyordu; v248'de parçalar tek depoya alındı; fazlası telefonlardan bir kez silinir, `haritaFazlaSil`).
+iPhone'da ≈200 önbellek, ≈30 bin parça açılışı yavaşlatıyordu; v248-v250'de parçalar tek depoya alındı; fazlası telefonlardan bir kez silinir, `haritaFazlaSil`).
 Kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar ve iPhone açılışını yavaşlatır.
 
 ## Ana ekran, arama ve "Tümü" (v248)
@@ -241,10 +243,15 @@ dosyada renkli hava simgeleri de vardır (`#h-…`, `js/240` `havaIk`).
   ekranda hız, sıradaki nokta, varış ve kalan kalır; dokununca harita döner. Konum gönderimi sürer. Bir dakika içinde kapatılırsa bir
   sonraki 15, sonra 45 dakikada gelir. Elle: Tümü → Şarj tasarrufu.
 - **Süs animasyonları** sonsuz dönmez (en çok 4 tekrar); yalnız alarm sürekli yanıp söner.
-- **Harita parçaları tek depoda** (`js/460` `hdIs`, `sw.js` `trGetir`): IndexedDB `hisar-harita` → `karo`, anahtar `z/x/y` ya da
-  `dem/z/x/y`. Önceden her bölge ayrı önbellekti; iPhone sayfayı açarken önbelleklerin hepsine baktığı için gezilen her yer açılışı
-  yavaşlatıyordu (63 önbellekle 0,46 sn, 226 önbellekle 1,06 sn). Eski önbellekler boştayken taşınıp silinir (`haritaGoc`,
-  `it_trDepo`). Yeni özellikte çok sayıda `caches.open` adı üretmeyin.
+- **Harita parçaları tek depoda** (v248 kendi haritamız, v250 hepsi; `sw.js` ve `js/460` aynı düzeni kullanır, biri değişirse öbürü de):
+  IndexedDB `hisar-harita` → `karo`, değer ham bayt. Anahtar: kendi haritamız `z/x/y`, `dem/z/x/y`; yabancı parça (uydu, sokak, vektör)
+  `<bölge>|<parça>` (`hisar-k2-14-612-388|World_Imagery/14/3106/4901`, `hisar-v1-12-38-24|12/610/385`; bölge = eski düzendeki önbelleğin
+  adı). `_kul` bölgelerin son kullanım günü (budama: `kBuda`, `vBuda`), `_goc` = 2 eski önbellekler taşındı. Önceden her bölge ayrı
+  önbellekti; iPhone, önbelleklerin hepsini okumadan hiçbirine yanıt vermiyor: 49 önbellekle 4 ms olan ilk yanıt 280 önbellekle 7-9 sn
+  (`acilis_olcum` `onb`, `onbMs`, `harita`). Eskiler boştayken taşınıp silinir (`haritaGoc`; bitince `it_depoTam`). **Yeni özellikte
+  `caches.open` ile yeni ad üretilmez.** Sınama: `depo.mjs`.
+- **Hiçbir dosya tek kaynağı beklemez** (v250, `sw.js` `yaris`): telefondaki kopya 400 ms'de yanıt vermezse ağ da başlar, önce gelen verilir;
+  önbellek bir kez geç kaldıysa sonraki dosyalar hiç beklemez (`onbUykuda`). Çizim kitaplığı sayfa okunurken iner (`sablon.html` preload).
 - **Açılış**: `basla` (`js/730`) boyunca harita bir kez, `ilkDuzen`de çizilir (`RC.ilk === 1`). Açılışta ölçüm (genişlik, yer) okuyan ve
   gövdeye değişken/sınıf yazan işler art arda dizilmez: her okuma sayfayı yeniden dizdirir. Kapalı "Tümü" yaprağı uyur
   (`.cekmece.uyku`, `js/560`). Telefon çizim haritayı bir kez çizdiyse WebGL denemesi yapılmaz (`it_cizim`).
@@ -327,9 +334,9 @@ Gerçek sunucuya sınama isteği gönderilmez.
 ## Geri dönüş
 
 Yayındaki sürüm bozulursa: son sağlam işlemedeki (commit) `kaynak/` içeriğini geri getirin, `surum.json`'da `v`'yi
-yayındakinden BÜYÜK bir sayıya çekin (telefonlar yalnız daha büyük sürüme geçer), derleyip `main`'e gönderin. v248'den öncesine
-dönerken `sw.js` ve `js/460` bugünkü hâliyle kalır: harita parçaları IndexedDB deposundadır (`hisar-harita`), eski hizmet işçisi orayı
-okumaz ve çevrimdışı harita boş kalır.
+yayındakinden BÜYÜK bir sayıya çekin (telefonlar yalnız daha büyük sürüme geçer), derleyip `main`'e gönderin. v250'den öncesine
+dönerken `sw.js` ve `js/460` bugünkü hâliyle kalır: harita parçalarının hepsi IndexedDB deposundadır (`hisar-harita`), eski hizmet
+işçisi orayı okumaz ve çevrimdışı harita boş kalır.
 
 ## Yayından sonra denetim
 

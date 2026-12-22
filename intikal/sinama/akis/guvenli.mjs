@@ -370,17 +370,33 @@ try {
     );
   };
   let r = await ara('opet kızılcahamam');
-  yaz('arama: iki kelime (ad ve ilçe)', r.length && /^Opet/i.test(r[0][1]) && /Akaryakıt · Kızılcahamam, Ankara/.test(r[0][2]), JSON.stringify(r[0]));
+  yaz(
+    'arama: iki kelime (ad ve ilçe)',
+    r.length && /^Opet/i.test(r[0][1]) && /Akaryakıt · Kızılcahamam, Ankara/.test(r[0][2]),
+    JSON.stringify(r[0])
+  );
   r = await ara('devlet hastanesi ankara');
   yaz('arama: tür ve il', r.length >= 5 && r.every(x => /Ankara/.test(x[2])), JSON.stringify(r.slice(0, 3)));
   r = await ara('kizilcahmam');
   yaz('arama: yazım yanlışı hoş görülür', r.length && r[0][1] === 'Kızılcahamam' && r[0][2] === 'İlçe · Ankara', JSON.stringify(r[0]));
   r = await ara('benzinlik');
-  yaz('arama: tür adı → kategori satırı ve en yakınlar', r.length > 3 && r[0][0] === 'kat' && r[1][0] === 'sec' && /^Akaryakıt/.test(r[1][2]), JSON.stringify(r.slice(0, 2)));
+  yaz(
+    'arama: tür adı → kategori satırı ve en yakınlar',
+    r.length > 3 && r[0][0] === 'kat' && r[1][0] === 'sec' && /^Akaryakıt/.test(r[1][2]),
+    JSON.stringify(r.slice(0, 2))
+  );
   r = await ara('36S VK 87650 19200');
-  yaz('arama: MGRS koordinatı', r.length === 1 && r[0][1] === '36S VK 87650 19200' && /^39\.92281, 32\.85549 · Ankara$/.test(r[0][2]), JSON.stringify(r[0]));
+  yaz(
+    'arama: MGRS koordinatı',
+    r.length === 1 && r[0][1] === '36S VK 87650 19200' && /^39\.92281, 32\.85549 · Ankara$/.test(r[0][2]),
+    JSON.stringify(r[0])
+  );
   r = await ara('39,92077 32,85411');
-  yaz('arama: enlem ve boylam (virgüllü)', r.length === 1 && r[0][1] === '39.92077, 32.85411' && /36S VK 87532 18973/.test(r[0][2]), JSON.stringify(r[0]));
+  yaz(
+    'arama: enlem ve boylam (virgüllü)',
+    r.length === 1 && r[0][1] === '39.92077, 32.85411' && /36S VK 87532 18973/.test(r[0][2]),
+    JSON.stringify(r[0])
+  );
   await A.page.keyboard.press('Escape');
 
   // ───────────── 4. asistan ─────────────
@@ -450,12 +466,12 @@ try {
     hd = await haritaDeposu(A);
   yaz(
     'çevrimdışı: ' + (KUCUK ? 'paketin tamamı' : 'güzergâh, ardından Türkiye paketi') + ' kendi sitesinden indi, tek depoda duruyor',
-    !!bitti && ob.includes('hisar-tr-sabit') && hd.length > 50 && hd.every(k => /^(dem\/)?\d+\/\d+\/\d+$/.test(k)),
+    !!bitti && ob.includes('hisar-tr-sabit') && hd.length > 50 && hd.every(k => /^((dem\/)?\d+\/\d+\/\d+|_(goc|kul))$/.test(k)),
     JSON.stringify({ bitti, parca: hd.length, ob: ob.filter(x => /^hisar-tr/.test(x)) })
   );
   yaz(
     'çevrimdışı: depoyu okuyan hizmet işçisi yokken eski sürümün önbellekleri taşınmaz (8. bölümde işçiyle taşınır)',
-    ob.includes(TR_GEREKLI.ob) && !(+(await depoHam(A, 'it_trDepo')) > 0),
+    ob.includes(TR_GEREKLI.ob) && !(+(await depoHam(A, 'it_depoTam')) > 0),
     JSON.stringify({ ob: ob.filter(x => /^hisar-tr/.test(x)), gerekli: hd.includes(TR_GEREKLI.parca) })
   );
   yaz(
@@ -579,11 +595,12 @@ try {
       n: depo.length,
       gerekli: depo.includes(TR_GEREKLI.parca),
       ctl: await sayfa(B, () => !!(navigator.serviceWorker && navigator.serviceWorker.controller)),
-      eski: (await onbellekler(B)).filter(x => /^hisar-tr-(dem-)?\d/.test(x))
+      eski: (await onbellekler(B)).filter(x => /^hisar-(tr-(dem-)?\d|k2-|v1-\d|karo-v1)/.test(x)),
+      yabanci: depo.filter(x => x.startsWith('hisar-')).length
     };
     yaz(
       'hizmet işçisi: parçalar tek depoya yazıldı, eski sürümün bölge önbellekleri depoya taşındı ve kapandı',
-      !!tamam && sw.ctl && sw.n > 50 && sw.gerekli && !sw.eski.length,
+      !!tamam && sw.ctl && sw.n > 50 && sw.gerekli && !sw.eski.length && !sw.yabanci && +(await depoHam(B, 'it_depoTam')) > 0,
       JSON.stringify(sw)
     );
     await B.context.setOffline(true);

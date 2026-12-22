@@ -7,7 +7,10 @@
 .ov.open{display:flex}
 .ov::before{content:"";position:absolute;inset:0;background:var(--perde);animation:belir var(--sure-2) linear}
 /* .ov sabit + inset:0 → %100 = görünen ekran (100dvh) */
-.sheet{position:relative;display:flex;flex-direction:column;width:100%;max-width:var(--pencere-en);max-height:100%;padding:0 var(--ga-sag) var(--ga-alt) var(--ga-sol);border:0;border-radius:var(--kose-3) var(--kose-3) 0 0;background:var(--yuzey-1);overflow:hidden;transition:transform var(--sure-2) var(--egri);animation:pencere-alt var(--sure-3) var(--egri)}
+.sheet{position:relative;display:flex;flex-direction:column;width:100%;max-width:var(--pencere-en);max-height:100%;padding:0 var(--ga-sag) var(--ga-alt) var(--ga-sol);border:0;border-radius:var(--kose-3) var(--kose-3) 0 0;background:var(--yuzey-1);overflow:hidden;transition:transform var(--sure-2) var(--egri);box-shadow:var(--golge-yaprak);animation:pencere-alt var(--sure-3) var(--egri)}
+/* yaprağın üst kenarında iki yana sönen altın çizgi (v259): alttan açılan her yaprakta aynı (31 .panel, .menu-cekmece) */
+.sheet::before,.menu-cekmece::before{content:"";position:absolute;z-index:2;top:0;right:22%;left:22%;height:1px;background:var(--cizgi-isik);pointer-events:none}
+.ov[data-tur=tam]>.sheet::before{content:none}
 .sheet.don{transition:transform var(--sure-2) var(--egri)}
 @keyframes pencere-alt{from{transform:translateY(100%)}}
 @keyframes pencere-tam{from{opacity:0;transform:translateY(16px)}}
@@ -25,7 +28,7 @@
 .p-geri{margin-left:-10px}
 .p-geri:active,.p-kapat:active{opacity:.6}
 /* kapatma: küçük yuvarlak zeminde ince çarpı */
-.p-kapat>.ik,#mKapat>.ik{width:30px;height:30px;padding:7px;border-radius:50%;background:var(--yuzey-3);stroke-width:2.6}
+.p-kapat>.ik,#mKapat>.ik{width:32px;height:32px;padding:8px;border-radius:50%;background:var(--kutu);box-shadow:var(--kutu-golge);stroke-width:2.4}
 /* .p-sabit: başlık altında kaymayan şerit */
 .p-sabit{display:flex;flex-direction:column;flex:none;gap:var(--b2);padding:0 var(--kenar) var(--b2)}
 .p-govde{flex:1 1 auto;min-height:0;padding:var(--b2) var(--kenar) var(--b5);overflow-y:auto;overscroll-behavior:contain}
@@ -39,7 +42,7 @@
 .ov[data-tur=tam]{padding-top:0}
 .ov[data-tur=tam]>.sheet{max-width:none;height:100%;padding-top:var(--ga-ust);border:0;border-radius:0;animation-name:pencere-tam}
 /* iPhone'da saat ve pil yazısı hep beyazdır: açık görünümde tam ekran pencerenin o şeridi koyu kalır */
-[data-tema=acik] .ov[data-tur=tam]>.sheet{background-image:linear-gradient(#17212e,#17212e);background-repeat:no-repeat;background-size:100% var(--ga-ust)}
+[data-tema=acik] .ov[data-tur=tam]>.sheet{background-image:linear-gradient(#16201a,#16201a);background-repeat:no-repeat;background-size:100% var(--ga-ust)}
 .ov[data-tur=tam] .p-bas{min-height:var(--ustbaslik-y);padding-top:4px;border-bottom:1px solid var(--cizgi)}
 .ov[data-tur=tam] .p-bas::before,.ov[data-tur=orta] .p-bas::before{content:none}
 .ov[data-tur=tam] .p-sabit,.ov[data-tur=tam] .p-govde{padding-top:var(--b3)}
@@ -52,7 +55,7 @@
 .ov[data-tur=orta] .p-alt{padding:0 var(--b5) var(--b5);border:0}
 /* ── Kritik uyarı ── */
 .ov.kritik{z-index:var(--z-kritik)}
-.ov.kritik>.sheet{--yazi:#fff;color:#fff;--yuzey-3:#4b161d;--yuzey-4:#5e1d26;--cizgi:#5e1d26;--cizgi-2:#7c2832;--yazi-2:#f1d6d8;--yazi-3:#d6a3a8;--vurgu-acik:#fff;--kirmizi:#fff;--kirmizi-zemin:var(--kirmizi-dolu);--dolgu:#5e1d26;box-shadow:inset 0 0 0 1px var(--kirmizi-dolu);background:#360e15}
+.ov.kritik>.sheet{--yazi:#fff;color:#fff;--yuzey-3:#4b161d;--yuzey-4:#5e1d26;--cizgi:#5e1d26;--cizgi-2:#7c2832;--yazi-2:#f1d6d8;--yazi-3:#d6a3a8;--vurgu-acik:#fff;--kirmizi:#fff;--kirmizi-zemin:var(--kirmizi-dolu);--dolgu:#5e1d26;--kutu:#5e1d26;--kutu-golge:none;box-shadow:inset 0 0 0 1px var(--kirmizi-dolu);background:#360e15}
 
 /* ── Sol çekmece ve perdesi (.acik; sürüklerken .sur) ── */
 .perde{position:fixed;z-index:var(--z-cekmece);inset:0;background:var(--perde);opacity:0;pointer-events:none;transition:opacity var(--sure-2) linear}

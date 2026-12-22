@@ -76,14 +76,14 @@ function sarjYaz() {
   } catch (_) {}
   gizle($('sarjSira'), !(n >= 0 || mola));
   if (mola) {
-    yaz($('sarjSira').firstElementChild, 'Moladasınız');
-    yaz($('sarjSiraAd'), Math.max(1, Math.round((an - mola.ts) / 60000)) + ' dakika');
+    yaz($('sarjSira').firstElementChild, mola.kon ? 'Konaklama' : 'Moladasınız');
+    yaz($('sarjSiraAd'), mola.kon && mola.kalk ? konakYazi(mola) : sureSoz(an - mola.ts));
     yaz($('sarjSiraAlt'), '');
   } else if (n >= 0) {
     const e = eta(n);
     yaz($('sarjSira').firstElementChild, 'Sıradaki');
     yaz($('sarjSiraAd'), (kod(n) + ' ' + ad(n)).trim());
-    yaz($('sarjSiraAlt'), km(Math.max(0, WPD[n] - prog)) + (e && isFinite(e) ? ' · ~' + hm(e) : ''));
+    yaz($('sarjSiraAlt'), km(Math.max(0, WPD[n] - prog)) + (e && isFinite(e) ? ' · ~' + saatGun(e) : ''));
   }
   gizle($('sarjSon'), !takip);
   if (takip) {

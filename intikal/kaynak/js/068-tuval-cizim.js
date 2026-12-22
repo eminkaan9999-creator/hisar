@@ -199,6 +199,24 @@ function tvTurkiye(g, x, y, w, L_, renk) {
   return (42.2 - 35.8) * k; // haritanın yüksekliği
 }
 // Renkli hava resmi: ad = havaSimge'nin (240) verdiği simge adı; orta noktası (x, y), boyu s
+/* Eş yükselti çizgileri: sürüş bandındaki doku (css --kontur, 400×170) bilgi notu ve intikal kartında da aynıdır. Alan kırpılarak doldurulur */
+function tvKontur(g, x, y, w, h, renk, saydam, ters) {
+  const m = /path d='([^']+)'/.exec(getComputedStyle(document.documentElement).getPropertyValue('--kontur'));
+  if (!m) return;
+  const o = Math.max(w / 400, h / 170);
+  g.save();
+  g.beginPath();
+  g.rect(x, y, w, h);
+  g.clip();
+  g.translate(x + (w - 400 * o) / 2, y + (h - 170 * o) / 2);
+  g.scale(o, o);
+  if (ters) g.transform(1, 0, 0, -1, 0, 170); // alt alta döşenince çizgiler ek yerinde sürsün
+  g.globalAlpha = saydam;
+  g.strokeStyle = renk;
+  g.lineWidth = 1;
+  g.stroke(new Path2D(m[1]));
+  g.restore();
+}
 function tvHava(g, ad, x, y, s) {
-  if (!tvCiz(g, 'h-' + ad, x, y, s)) tvCiz(g, 'i-' + ad, x, y, s * 0.6, { renk: '#c6d2e0' });
+  if (!tvCiz(g, 'h-' + ad, x, y, s)) tvCiz(g, 'i-' + ad, x, y, s * 0.6, { renk: '#d2d0c0' });
 }

@@ -245,7 +245,7 @@ function kuralTick() {
       if (!S.dur0) S.dur0 = now;
       if (now - S.dur0 > 15 * 60000 || (molada && now - S.dur0 > 10 * 60000)) {
         S.dev = 0;
-        S.uy = {};
+        S.uy = { t: S.uy.t }; // 24 saatin toplamı molayla sıfırlanmaz, uyarısı da: aynı ileti her moladan sonra yeniden gidiyordu
       }
     }
     S.top = S.top.filter(x => now - x[0] < 24 * 3600e3);
@@ -256,6 +256,7 @@ function kuralTick() {
         top = S.top.reduce((a, x) => a + x[1], 0) / 60,
         D = +k.surus.devamliDk || 270,
         T = +k.surus.toplamDk || 540;
+      if (top < T - 60) S.uy.t = 0;
       if (dev > D - 30 && !S.uy.d1) {
         S.uy.d1 = 1;
         yaz_ = true;

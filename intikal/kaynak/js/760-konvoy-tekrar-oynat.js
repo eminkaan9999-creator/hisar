@@ -69,11 +69,15 @@ function tkVeri() {
   for (let i = 0; i < P.length; i++) {
     if (i) {
       const g = P[i][2] - P[i - 1][2];
-      t += g > 10 * 60000 ? 2 * 60000 : g;
+      t += tkDurus(P[i - 1], P[i]) ? 2 * 60000 : g;
     }
     v.push(t);
   }
   return { P, v };
+}
+// İki kayıt arasında duruldu mu: 10 dakikadan uzun ve 2 km'den kısa ara. Telefon kilitliyken yol alınan uzun ara mola değildir
+function tkDurus(a, b) {
+  return b[2] - a[2] > 10 * 60000 && hav(a, b) < 2000;
 }
 // İntikali tekrar oynatır: haritada iz ve araç işareti, altta oynatma paneli (zaman, hız, yol; oynat/duraklat, hız seçimi,
 // zaman kaydırıcısı). Android geri tuşu paneli kapatır.
@@ -226,7 +230,7 @@ function tkOyna(o) {
   };
   TK.raf = requestAnimationFrame(ad);
 }
-// Sanal zamandaki an: kayıt sırası (i), iki kayıt arası oran (u), konum, gerçek zaman, mola mı, mola süresi, hız (km/sa)
+// Sanal zamandaki an: kayıt sırası (i), iki kayıt arası oran (u), konum, gerçek zaman, mola mı, konaklama mı, mola süresi, hız (km/sa)
 function tkAn(vt) {
   const v = TK.v,
     P = TK.P;
@@ -241,13 +245,14 @@ function tkAn(vt) {
     a = P[lo],
     b = P[hi];
   const gercek = P[hi][2] - P[lo][2],
-    mola = gercek > 10 * 60000;
+    mola = tkDurus(a, b);
   return {
     i: lo,
     u,
     ll: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u],
     ts: a[2] + (b[2] - a[2]) * u,
     mola,
+    kon: mola && EV.some(e => e.t === 'mx' && e.kon && e.ts < b[2] && (e.bit || Date.now()) > a[2]),
     mDk: Math.round(gercek / 60000),
     sp: mola ? 0 : gercek > 0 ? (hav(a, b) / (gercek / 1000)) * 3.6 : 0
   };
@@ -281,9 +286,10 @@ function tkCiz(atla) {
   }
   yaz($('tkSaat'), hm(s.ts));
   yaz($('tkTarih'), new Date(s.ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }));
-  yaz($('tkHzA'), s.mola ? 'Mola' : 'Hız');
-  yaz($('tkHzV'), s.mola ? s.mDk : s.sp > 0 && s.sp < 160 ? Math.round(s.sp) : 0);
-  yaz($('tkHzB'), s.mola ? 'dk' : 'km/sa');
+  const saat = s.mola && s.mDk >= 100;
+  yaz($('tkHzA'), s.kon ? 'Konaklama' : s.mola ? 'Mola' : 'Hız');
+  yaz($('tkHzV'), s.mola ? (saat ? Math.round(s.mDk / 60) : s.mDk) : s.sp > 0 && s.sp < 160 ? Math.round(s.sp) : 0);
+  yaz($('tkHzB'), s.mola ? (saat ? 'saat' : 'dk') : 'km/sa');
   sinifYaz($('tkHzK'), 'uyari', s.mola);
   yaz($('tkKmV'), Math.round((TK.kum[s.i] + hav(P[s.i], s.ll)) / 1000));
   const sl = $('tkSl'),

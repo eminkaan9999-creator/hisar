@@ -546,8 +546,7 @@ function intikalSifirla(yonler) {
   AM.l = null;
   AM.t = 0;
   AM.hz = 0;
-  AM.cikT = 0;
-  AM.sonT = 0;
+  molaIziSil();
   try {
     KC.t = 0;
     KC.d = null;

@@ -677,15 +677,20 @@ setInterval(() => {
 const lyGolge = L.polyline([], { color: '#000', weight: 9, opacity: 0.16, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(
   map
 );
-const lyCase = L.polyline([], { color: '#fff', weight: 7.5, opacity: 0.95, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(
-  map
-);
+const lyCase = L.polyline([], {
+  color: hrtRenk('--yol-kenar', '#fff'),
+  weight: 8,
+  opacity: 0.95,
+  lineJoin: 'round',
+  lineCap: 'round',
+  interactive: false
+}).addTo(map);
 // geçilen yolun ucunun kenarı; renkli çizgilerin altında durur, çizgide beyaz boğum olmaz
 const lyUcC = L.polyline([], { ...lyCase.options }).addTo(map);
 const lyRemG = L.polyline([], { opacity: 0, interactive: false });
 const lyRem = L.polyline([], {
-  color: hrtRenk('--kirmizi-dolu', '#d13b41'),
-  weight: 4.5,
+  color: hrtRenk('--yol', '#2f7df6'),
+  weight: 5,
   opacity: 1,
   lineJoin: 'round',
   lineCap: 'round',
@@ -694,8 +699,8 @@ const lyRem = L.polyline([], {
 const lyRemC = L.polyline([], { opacity: 0, interactive: false });
 const lyPasG = L.polyline([], { opacity: 0, interactive: false });
 const lyPas = L.polyline([], {
-  color: hrtRenk('--yesil', '#4ccb7e'),
-  weight: 4.5,
+  color: hrtRenk('--yol-gec', '#4ccb7e'),
+  weight: 5,
   opacity: 1,
   lineJoin: 'round',
   lineCap: 'round',

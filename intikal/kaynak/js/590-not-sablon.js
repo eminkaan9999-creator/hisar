@@ -82,6 +82,15 @@ function sbNdenAl() {
     if (x) x.g = n[k] || '';
   });
 }
+/* Kapanış cümlesi ("Gerekli intikal emniyet tedbirleri alınmış olup intikale devam edilmektedir.") o anki duruma uyar: varınca (R2-17), molada,
+   konaklarken ve yola çıkılmadan "devam edilmektedir" kalmaz (v259) */
+function notKapanis(t, st0) {
+  const D = /intikale devam edilmektedir\./;
+  if (EV.some(e => e.t === 'var' && e.k === last())) return t.replace(D, 'intikal tamamlanmıştır.');
+  const m = yolMola();
+  if (m && !molaSahte(m, st0)) return t.replace(D, (m.kon ? 'konaklama' : m.oto ? 'duraklama' : 'mola') + ' devam etmektedir.');
+  return st0 ? t : t.replace(/m([ıiuü])ş olup intikale devam edilmektedir\./, 'm$1şt$1r.');
+}
 function notMetniSb() {
   nbGoc();
   maddeTazele();
@@ -118,16 +127,17 @@ function notMetniSb() {
             .replace(/\{saat\}/g, st0 ? saatEk(st0.ts) : '....');
       if (!m1.trim()) m1 = ozetIlk(st0);
       let t = (bs ? bs + ';\n' : '') + '1. ' + m1;
+      let once = st0 && st0.ts;
       siraliIT().forEach((it, i) => {
-        t += '\n\n' + (i + 2) + '. ' + it.txt;
+        t += '\n\n' + (i + 2) + '. ' + maddeGunlu(it, once);
+        once = it.ts;
       });
       ek(t);
       return;
     }
     if (x.tip === 'hava') {
       ic = sbIc(x, G);
-      /* varış yazıldıysa kapanış cümlesi "devam edilmektedir" kalmaz (R2-17; biten intikal ekranındaki metinle aynı) */
-      if (EV.some(e => e.t === 'var' && e.k === last())) ic = ic.replace(/intikale devam edilmektedir\./, 'intikal tamamlanmıştır.');
+      ic = notKapanis(ic, st0);
       const h = HAVA && Date.now() - HAVA.t < HAVA_NOT_ESKI && HAVA.l[0]; // saatler önceki hava güncelmiş gibi yazılmaz
       if (!h) {
         if (ic) ek(ic);

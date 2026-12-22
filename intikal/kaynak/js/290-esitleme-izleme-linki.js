@@ -63,10 +63,9 @@ function hedefKartCiz() {
     dur = !o
       ? 'Araç konumu bekleniyor…'
       : (o._kopuk
-          ? Math.round(yas) + ' dk konum yok'
+          ? sureYaz(Date.now() - o.t) + ' konum yok'
           : (o.sp > 0.5 ? Math.round(o.sp * 3.6) + ' km/sa' : 'duruyor') +
-            (o._ia ? ' · arka plan, saat ' + hm(o.t) : yas >= 1 ? ' · ' + Math.round(yas) + ' dk önce' : ' · canlı')) +
-        (o && o._rel ? ' · ' + o._rel : '');
+            (o._ia ? ' · arka plan, saat ' + hm(o.t) : yas >= 1 ? ' · ' + kdOnce(o.t) : ' · canlı')) + (o && o._rel ? ' · ' + o._rel : '');
   sinifYaz(el, 'olumlu', !!o && !o._kopuk);
   sinifYaz(el, 'uyari', !!o && !!o._kopuk);
   htmlYaz(

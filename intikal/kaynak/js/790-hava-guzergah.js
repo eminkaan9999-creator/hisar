@@ -145,7 +145,7 @@ function hzcCiz() {
     el,
     hzcSimge(s, 'hava-yol-ik') +
       '<span class="hava-yol-m kes">' +
-      (r ? esc(ad(s.k) + ' · ' + hm(s.ts)) : 'Yolda hava uygun · varışta ' + havaDerece(s.t)) +
+      (r ? esc(ad(s.k) + ' · ' + saatGun(s.ts)) : 'Yolda hava uygun · varışta ' + havaDerece(s.t)) +
       '</span>' +
       (r ? '<span class="etiket uyari">' + esc(r.risk) + '</span>' : '') +
       ik('ileri', 'satir-ok')
@@ -183,7 +183,7 @@ function hzcListe() {
               '</span>' +
               (x.risk ? '<span><span class="etiket uyari">' + esc(x.risk) + '</span></span>' : '') +
               '</span><span class="satir-yan"><b class="hava-saat">' +
-              hm(x.ts) +
+              saatGun(x.ts) +
               '</b><span>' +
               havaDerece(x.t) +
               '</span></span></div>'

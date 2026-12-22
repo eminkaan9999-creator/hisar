@@ -40,7 +40,13 @@ function saatEk(ts) {
 function nm2(k) {
   return kod(k) + ' (' + ad(k) + ')';
 }
+/* Olayın adı (izleyen telefon "bu olay yeni mi" diye bakar). Geçiş ve varış noktasıyla bellidir; aynı noktadan önce birkaç mola olabilir:
+   mola başlangıcıyla ayırt edilir, bitişi ve konaklamaya dönmesi ayrı olaydır */
+function olayAdi(e) {
+  return e.k + e.t + (e.t === 'mx' ? ':' + e.ts + (e.bit ? 'b' : '') + (e.kon ? 'k' : '') : '');
+}
 function evCumle(e) {
+  if (e.t === 'mx') return e.bit ? molaBitCumle(e) : molaBasCumle(e); // 380
   const z = 'saat ' + saatEk(e.ts);
   if (e.t === 'var') {
     if (e.k === last()) return nm2(e.k) + ' ' + z + ' giriş yapılmış olup intikal tamamlanmıştır.';
@@ -562,6 +568,25 @@ function tnAyar(v) {
 function siraliIT() {
   return IT.slice().sort((a, b) => a.ts - b.ts);
 }
+/* Maddenin nottaki yazısı. Önceki maddeden (once: onun saati) başka bir gündeyse başına o gün yazılır: "23 Aralık 2026 günü YKN-3 …
+   geçilmiştir."; geceyi yolda geçiren intikalde "saat 08.05" hangi günün belli değildi. Tarihi kullanıcı yazdıysa eklenmez */
+function maddeGunlu(it, once) {
+  const t = String(it.txt || ''),
+    g = gunUzun(it.ts);
+  if (!once || !gunFarki(it.ts, once) || t.includes(g)) return t;
+  if (/^saat /i.test(t)) return g + ' günü s' + t.slice(1);
+  return g + (/^m\d+$/.test(it.id) ? ': ' : ' günü ') + t; // m…: elle eklenen madde (cümlesi büyük harfle başlar)
+}
+// Nottaki bir maddenin başındaki günü ayırır (404: yapıştırılan not): { t: günsüz yazı, g: günün başı (ms) ya da 0 }
+function maddeGunAyir(t) {
+  const m = /^(\d{1,2}) (\p{L}+) (\d{4})( günü|:) /u.exec(t);
+  if (!m) return { t, g: 0 };
+  for (let a = 0; a < 12; a++) {
+    const d = new Date(+m[3], a, +m[1]);
+    if (gunUzun(d) === m[1] + ' ' + m[2] + ' ' + m[3]) return { t: t.slice(m[0].length).replace(/^saat /, 'Saat '), g: d.getTime() };
+  }
+  return { t, g: 0 };
+}
 // Olay özetinin 1. maddesi elle yazılmamışsa: hareket saati ya da hazırlık cümlesi
 function ozetIlk(st0) {
   try {
@@ -581,21 +606,25 @@ function notMetni() {
 function molaSahte(e, st0) {
   return e.t === 'mx' && !!e.oto && (!st0 || e.ts < st0.ts);
 }
-// Mola olaylarından "mola verildi / sona erdi" maddeleri; silinen mola maddesi yeniden eklenmez (R2-15)
+// Mola olaylarından "mola verildi / sona erdi" maddeleri; silinen mola maddesi yeniden eklenmez (R2-15), elle düzeltilmemişse metni olayla
+// değişir (mola bitti, konaklama oldu, kalkış saati ya da yerin adı değişti)
 function molaMaddeleri() {
   let d = 0;
   const st0 = EV.find(e => e.k === 0 && e.t === 'gec');
   EV.forEach(e => {
     if (e.t !== 'mx' || e.notta || molaSahte(e, st0)) return;
-    const ayni = (t, ts) => IT.some(it => it.id === t + e.ts || (!it.key && /mola/i.test(it.txt) && it.txt.includes(hm(ts))));
-    if (!SIL.includes('mb' + e.ts) && !ayni('mb', e.ts)) {
-      IT.push({ id: 'mb' + e.ts, ts: e.ts, key: '', txt: molaBasCumle(e) });
+    const yaz_ = (t, ts, txt) => {
+      const it = IT.find(x => x.id === t + e.ts);
+      if (it) {
+        if (it.el || (it.txt === txt && it.ts === ts)) return;
+        it.txt = txt;
+        it.ts = ts;
+      } else if (SIL.includes(t + e.ts) || IT.some(x => !x.key && /mola|konakla/i.test(x.txt) && x.txt.includes(hm(ts)))) return;
+      else IT.push({ id: t + e.ts, ts, key: '', txt });
       d = 1;
-    }
-    if (e.bit && !SIL.includes('me' + e.ts) && !ayni('me', e.bit)) {
-      IT.push({ id: 'me' + e.ts, ts: e.bit, key: '', txt: molaBitCumle(e) });
-      d = 1;
-    }
+    };
+    yaz_('mb', e.ts, molaBasCumle(e));
+    if (e.bit) yaz_('me', e.bit, molaBitCumle(e));
   });
   return d;
 }
@@ -629,23 +658,28 @@ function maddeTazele() {
   if (syMadde()) d = 1; // planlanandan başka yoldan gidildi (393)
   if (d) saveProg();
 }
-// Bir noktanın bilinen saati: önce elle yazılmış maddelerde "KOD ... saat SS.DD", sonra olay kaydı, YÇN için olay tarihi
+// Bir noktanın bilinen saati "SS.DD"; bilinmiyorsa ''
 function noktaSaati(k) {
+  const t = noktaAni(k);
+  return t ? hm(t) : '';
+}
+// Bir noktanın bilinen saati (ms; 0: bilinmiyor): önce elle yazılmış maddelerde "KOD ... saat SS.DD", sonra olay kaydı, YÇN için olay tarihi
+function noktaAni(k) {
   const kd = kod(k);
   for (const it of IT) {
     if (it.key) continue;
     const re = new RegExp(kd.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&') + '(?![0-9])[^.]*?saat (\\d\\d)\\.(\\d\\d)');
     const m = re.exec(it.txt);
-    if (m) return m[1] + '.' + m[2];
+    if (m) return new Date(it.ts).setHours(+m[1], +m[2], 0, 0);
   }
   const e = EV.filter(x => x.k === k && x.t !== 'mx').sort((p, q) => p.ts - q.ts);
-  if (e.length && !(k === 0 && e[0].t === 'gec')) return hm(e[e.length - 1].ts);
+  if (e.length && !(k === 0 && e[0].t === 'gec')) return e[e.length - 1].ts;
   if (k === 0) {
     const t0 = dtgCoz(yon === 'G' ? N().tG : N().tD);
-    if (t0) return hm(t0);
-    if (e.length) return hm(e[0].ts);
+    if (t0) return +t0;
+    if (e.length) return e[0].ts;
   }
-  return '';
+  return 0;
 }
 const saatInput = ts => {
   const d = new Date(ts);
@@ -664,7 +698,12 @@ function boyutla(t) {
 // Maddenin kaynağı ve tonu: otomatik, tahmini saatli (R2-13), elle düzeltilmiş, elle eklenmiş, mola
 function maddeTur(it) {
   if (it.id === 'gy') return [it.el ? 'elle düzeltildi' : 'otomatik', '']; // yol değişti (393)
-  if (!it.key) return /^m[be]\d/.test(it.id) ? [it.el ? 'mola · elle düzeltildi' : 'mola', ''] : ['elle eklendi', ''];
+  const mo = /^m[be](\d+)$/.exec(it.id);
+  if (mo && !it.key) {
+    const m = EV.find(e => e.t === 'mx' && e.ts === +mo[1]);
+    return [(m && m.kon ? 'konaklama' : 'mola') + (it.el ? ' · elle düzeltildi' : ''), ''];
+  }
+  if (!it.key) return ['elle eklendi', ''];
   if (it.el) return ['elle düzeltildi', ''];
   const e = EV.find(x => x.k + x.t === it.key);
   return e && e.yk ? ['tahmini saat', 'uyari'] : ['otomatik', ''];
@@ -948,10 +987,19 @@ function sesUyut(ms) {
     } catch (_) {}
   }, ms);
 }
-// "Not hazır" bandını gösterir (olay cümlesiyle), not düğmesini işaretler, titreşir ve kısa ses çalar
+/* "Not hazır" bandını gösterir (olay cümlesiyle), not düğmesini işaretler, titreşir ve kısa ses çalar. Bant 2 dakika göründükten sonra
+   kendiliğinden kapanır (v259): dokunulmayan telefonda sabaha dek haritanın üstünde duruyordu. "Bilgi notu"ndaki işaret kalır; telefon
+   cebe girdiyse süre, ekran açılınca baştan sayılır */
+const BANT = { z: 0 };
+function bantSay() {
+  clearTimeout(BANT.z);
+  if (!document.hidden && $('banner').classList.contains('acik')) BANT.z = setTimeout(() => !document.hidden && bantKapat(), 120000);
+}
+document.addEventListener('visibilitychange', bantSay);
 function bildir(t) {
   yaz($('bnTxt'), t);
   $('banner').classList.add('acik');
+  bantSay();
   $('bNot').classList.add('yeni');
   titret([200, 100, 200]);
   sesCal([[880, 0, 0.35]], 0.15);

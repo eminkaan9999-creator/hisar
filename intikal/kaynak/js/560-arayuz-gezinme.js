@@ -572,6 +572,11 @@ const konvoyOtoUygun = () => {
   }
 };
 const konvoyVarmis = o => !!o && Array.isArray(o.e) && o.e.some(e => e && e.t === 'var');
+// Konaklayan konvoyun telefonları uyur, yayın gelmez: planlanan kalkıştan 3 saat sonrasına dek intikal sürüyor sayılır (252)
+const konvoyKonakta = o => {
+  const m = !!o && Array.isArray(o.e) && o.e.find(e => e && e.t === 'mx' && e.kon && !e.bit);
+  return !!m && Date.now() < konakKalkis(m) + 3 * 3600e3;
+};
 const konvoyOtoBekle = () => {
   const C = $('cekmece');
   if (!document.querySelector('.ov.open') && !(C && C.classList.contains('acik'))) return false;
@@ -595,10 +600,10 @@ async function konvoyOtoIzle() {
     const yas = Date.now() + (CS.saatFark || 0) - (s.t || 0);
     if (izliyor()) {
       if (!store.get('it_izleOto')) return;
-      if (kendiYayinimMi(o) || yas > 6 * 3600e3 || (konvoyVarmis(o) && yas > 30 * 60000)) izlemeDurdur();
+      if (kendiYayinimMi(o) || (yas > 6 * 3600e3 && !konvoyKonakta(o)) || (konvoyVarmis(o) && yas > 30 * 60000)) izlemeDurdur();
       return;
     }
-    if (kendiYayinimMi(o) || yas > KONVOY_OTO_MS || konvoyVarmis(o)) return;
+    if (kendiYayinimMi(o) || (yas > KONVOY_OTO_MS && !konvoyKonakta(o)) || konvoyVarmis(o)) return;
     if (o.sb && o.sb === store.get('it_izleBirak')) return;
     // okuma sürerken takip başlamış, araç ya da canlı konum, pencere ya da menü açılmış olabilir
     if (!konvoyOtoUygun() || konvoyOtoBekle()) return;

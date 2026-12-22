@@ -80,9 +80,13 @@
   padding: var(--b3);
 }
 .yt-nav {
-  border-radius: 18px;
-  background: #0f7a45;
-  color: #fff;
+  border-radius: 24px;
+  background: var(--bant-yol);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 250, 235, 0.1),
+    inset 0 1px 0 rgba(255, 250, 235, 0.2),
+    0 10px 28px rgba(8, 18, 10, 0.38);
+  color: #fffdf6;
 }
 .yt-ust-ic,
 .yt-nav-ic,
@@ -152,7 +156,8 @@
   min-height: var(--dokun);
   padding: 0 var(--b3);
   border-radius: 12px;
-  background: var(--yuzey-3);
+  background: var(--kuyu);
+  box-shadow: var(--kuyu-golge);
   color: var(--yazi);
   font-size: var(--y15);
   font-weight: 500;
@@ -185,9 +190,9 @@
   min-height: var(--pp, 0px);
   max-height: 62%;
   padding: 0 var(--ga-sag) var(--ga-alt) var(--ga-sol);
-  border-radius: 24px 24px 0 0;
+  border-radius: var(--kose-3) var(--kose-3) 0 0;
   background: var(--yuzey-1);
-  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--golge-yaprak);
   animation: pencere-alt var(--sure-3) var(--egri);
 }
 .yt-alt-bas,
@@ -253,7 +258,8 @@
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 250, 235, 0.14);
+  color: #f0d794;
 }
 .yt-nav-ik > .ik {
   width: 32px;
@@ -625,7 +631,7 @@
   height: 22px;
   border-radius: 50%;
   border: 3px solid var(--cizgi-2);
-  border-top-color: var(--vurgu, #2fbfa5);
+  border-top-color: var(--vurgu);
   animation: don 0.9s linear infinite;
   flex: none;
 }
@@ -636,7 +642,7 @@
   width: 22px;
   height: 22px;
   margin: 2px var(--b3) 0 var(--b1, 4px);
-  accent-color: var(--vurgu, #2fbfa5);
+  accent-color: var(--vurgu);
   flex: none;
 }
 .fr-satir.bulunamadi {

@@ -633,8 +633,9 @@ function aracCiz() {
       kdDurTakip(o);
     } catch (_) {}
     // rota dışı: iletiyle aynı kural (yol verisi var, intikal hareket etmiş ve bitmemiş; 530 sapmaOlculur)
-    o._dis = o.tur !== 'bagimsiz' && o.tur !== 'kisi' && !!sapEsik() && off > sapEsik() && sapmaOlculur();
-    o._kopuk = yas > 10;
+    const kon = aracKonakta(o); // konvoy konaklıyor (252)
+    o._dis = o.tur !== 'bagimsiz' && o.tur !== 'kisi' && !!sapEsik() && off > sapEsik() && sapmaOlculur() && !kon;
+    o._kopuk = yas > 10 && !kon;
     const key = o.c;
     gor.add(key);
     let M = AR.M[key];
@@ -702,7 +703,7 @@ function aracOzetCiz() {
       '</span><span class="satir-govde"><span class="satir-ad kes">' +
       esc(o.plaka || 'Araç') +
       '</span><span class="satir-alt">' +
-      (o._kopuk ? Math.round((Date.now() - o.t) / 60000) + ' dakikadır konum yok' : ar ? 'Arıza ya da kaza bildirdi' : 'Rota dışında') +
+      (o._kopuk ? sureDir(Date.now() - o.t) + ' konum yok' : ar ? 'Arıza ya da kaza bildirdi' : 'Rota dışında') +
       '</span></span></div>';
   });
   kop.slice(0, 2).forEach(k => {

@@ -5,7 +5,15 @@ function raporVeri() {
     st = EV.find(e => e.k === 0 && e.t === 'gec');
   const t0 = dtgCoz(G ? n.tG : n.tD) || (st && st.ts);
   const vr = EV.find(e => e.k === last() && e.t === 'var');
-  const ml = EV.filter(e => e.t === 'mx').map(e => ({ yer: molaYerKisa(e), bas: e.ts, bit: e.bit }));
+  // intikalin sonu: varış; varışı yazılmadan biten intikalde son olay, sürende şimdi (açık kalan mola oraya dek sayılır)
+  const son_ = arsivMi() ? sonOlay() : 0,
+    bitis = (vr && vr.ts) || son_ || Date.now();
+  const ml = EV.filter(e => e.t === 'mx' && !molaSahte(e, st)).map(e => ({
+    yer: molaYerKisa(e),
+    bas: e.ts,
+    bit: e.bit || (vr || son_ ? bitis : null),
+    kon: !!e.kon
+  }));
   IT.filter(it => !it.key && /molası verilmiştir/.test(it.txt) && !ml.some(m => Math.abs(m.bas - it.ts) < 120000)).forEach(it => {
     const s_ = IT.find(x => !x.key && /molas?ı? sona ermiştir/i.test(x.txt) && x.ts > it.ts);
     ml.push({
@@ -34,23 +42,31 @@ function raporVeri() {
       i = j + 1;
     }
   }
-  // hareket süresi: başlangıçtan bu yana geçen süre − (kayıtlı molalar ∪ GPS duruşları)
-  const ara = ml
-    .map(m => [m.bas, m.bit || Date.now()])
-    .concat(dur.map(x => [x.bas, x.bit]))
-    .sort((a, b) => a[0] - b[0]);
-  let durT = 0,
-    son = 0;
-  for (const [a, b] of ara) {
-    const a2 = Math.max(a, son);
-    if (b > a2) durT += b - a2;
-    son = Math.max(son, b);
-  }
+  // yolda geçmeyen süreler: kayıtlı molalar, konaklamalar ve GPS duruşları (üst üste binebilir)
+  const ara = ml.map(m => [m.bas, m.bit || bitis]).concat(dur.map(x => [x.bas, x.bit]));
   const noktalar = ORD.map((pi, k) => {
-    const bas = k === 0 && !!t0 && (!!st || gecilen.size > 0 || prog > 0);
-    return { kod: kod(k), ad: ad(k), saat: bas ? hm(t0) : noktaSaati(k), gec: gecilen.has(k) || bas };
+    const bas = k === 0 && !!t0 && (!!st || gecilen.size > 0 || prog > 0),
+      an = bas ? t0 : noktaAni(k);
+    // geceyi yolda geçiren intikalde ertesi günün saatlerinde gün de yazar
+    return { kod: kod(k), ad: ad(k), saat: an ? saatTarih(an, t0 || an) : '', gec: gecilen.has(k) || bas };
   });
-  return { G, t0, vr: vr && vr.ts, ml, izKm, top: CUM[CUM.length - 1], noktalar, kal: kalanYol(CUM[CUM.length - 1]), durT };
+  return { G, t0, vr: vr && vr.ts, bitis, ml, izKm, top: CUM[CUM.length - 1], noktalar, kal: kalanYol(CUM[CUM.length - 1]), ara };
+}
+// Zaman aralıklarının [bas, bit] içinde kapladığı süre (ms); üst üste binen yer bir kez sayılır
+function araToplam(A, bas, bit) {
+  let t = 0,
+    son = bas;
+  A.slice()
+    .sort((x, y) => x[0] - y[0])
+    .forEach(([a, b]) => {
+      a = Math.max(a, son);
+      b = Math.min(b, bit);
+      if (b > a) {
+        t += b - a;
+        son = b;
+      }
+    });
+  return t;
 }
 function sureYaz(ms) {
   const dk = Math.round(ms / 60000);
@@ -59,41 +75,61 @@ function sureYaz(ms) {
 // rapor ve arşiv özeti aynı hesabı kullanır
 function intikalOzet(v) {
   v = v || raporVeri();
-  let sonO = 0;
-  try {
-    if (typeof arsivMi === 'function' && arsivMi())
-      EV.forEach(e => {
-        if (e.ts > sonO) sonO = e.ts;
-      });
-  } catch (_) {}
-  const bit = v.vr || sonO || Date.now(),
-    mt = v.ml.reduce((a, m) => a + ((m.bit || Date.now()) - m.bas), 0);
+  const bit = v.bitis,
+    sure = v.t0 ? bit - v.t0 : 0,
+    top_ = L_ => L_.reduce((a, m) => a + Math.max(0, Math.min(m.bit || bit, bit) - m.bas), 0),
+    ML = v.ml.filter(m => !m.kon),
+    KL = v.ml.filter(m => m.kon), // konaklamalar molalardan ayrı yazılır (252)
+    mt = top_(ML),
+    kt = top_(KL);
   let gk = 0;
   gecilen.forEach(k => {
     if (WPD[k] > gk) gk = WPD[k];
   });
   const gid = Math.max(prog > 1000 ? prog : v.izKm, gk);
-  let oh = 0;
-  /* çok günlü intikalde gece konaklamaları sürüşten sayılmaz: 3 saatten uzun olaysız aralar çıkarılır */
-  let surus = 0;
-  try {
-    const ts = EV.filter(e => e.ts && (e.t === 'gec' || e.t === 'var'))
-      .map(e => e.ts)
-      .concat(v.t0 ? [v.t0] : [])
-      .filter(t => t <= bit)
-      .sort((a, b) => a - b);
-    for (let i = 1; i < ts.length; i++) {
-      const d = ts[i] - ts[i - 1];
-      if (d < 3 * 3600e3) surus += d;
-    }
-  } catch (_) {}
-  const cokGun = v.t0 && bit - v.t0 > 20 * 3600e3 && surus > 3600e3,
-    net = cokGun ? Math.max(surus - mt, surus * 0.5) : bit - (v.t0 || bit) - Math.max(mt, v.durT);
+  let oh = 0,
+    ara = v.ara;
+  /* 20 saatten uzun intikalde kaydı olmayan gece de sürüş sayılmaz: iki geçiş arasındaki 3 saatten uzun ara, içinde konaklama yazılı değilse
+     çıkarılır (geriye bir saatten az sürüş kalıyorsa noktalar seyrektir, çıkarılmaz) */
+  const uzun = sure > 20 * 3600e3;
+  if (uzun) {
+    const ts = EV.filter(e => e.t === 'gec' || e.t === 'var')
+        .map(e => e.ts)
+        .concat(v.t0)
+        .filter(t => t && t <= bit)
+        .sort((a, b) => a - b),
+      B = ts
+        .slice(1)
+        .map((b, i) => [ts[i], b])
+        .filter(([a, b]) => b - a >= 3 * 3600e3 && !KL.some(m => m.bas < b && (m.bit || bit) > a)),
+      A = ara.concat(B);
+    if (sure - araToplam(A, v.t0, bit) > 3600e3) ara = A;
+  }
+  // yolda geçen süre
+  const surus = v.t0 ? Math.max(0, sure - araToplam(ara, v.t0, bit)) : 0;
   if (v.t0 && gid > 5000) {
-    const x = Math.round(gid / 1000 / Math.max(0.1, net / 3600e3));
+    const x = Math.round(gid / 1000 / Math.max(0.1, surus / 3600e3));
     if (x >= 5 && x <= 130) oh = x;
   }
-  return { bit, sure: v.t0 ? bit - v.t0 : 0, mt, mlN: v.ml.length, gid, oh, surus: cokGun ? surus : 0 };
+  // surus: yalnız geceyi yolda geçiren intikalde (geçen süre orada bir şey söylemez)
+  return { bit, sure, mt, mlN: ML.length, kt, knN: KL.length, KL, gid, oh, surus: uzun || KL.length ? surus : 0 };
+}
+// Belge sayfasının başlığı: koyu yeşil zemin, eş yükselti çizgileri, altında altın çizgi (rapor ve ek sayfaları)
+function raporBaslik(g, W, h, bas, alt, F) {
+  const z = g.createLinearGradient(0, 0, W, h);
+  z.addColorStop(0, '#0f2418');
+  z.addColorStop(1, '#1f4a35');
+  g.fillStyle = z;
+  g.fillRect(0, 0, W, h);
+  tvKontur(g, 0, 0, W, h, '#f3dda0', 0.16);
+  g.fillStyle = '#dcb964';
+  g.fillRect(0, h, W, 5);
+  g.fillStyle = '#fdf6e0';
+  g.font = '800 44px ' + F;
+  g.fillText(bas, 60, h / 2 - 6);
+  g.fillStyle = '#e0cf9f';
+  g.font = '600 25px ' + F;
+  g.fillText(alt, 60, h / 2 + 40);
 }
 function raporCiz() {
   const v = raporVeri(),
@@ -106,53 +142,44 @@ function raporCiz() {
   const F = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
   g.fillStyle = '#fff';
   g.fillRect(0, 0, W, H);
-  g.fillStyle = '#0a111d';
-  g.fillRect(0, 0, W, 170);
-  g.fillStyle = '#fff';
-  g.font = '800 46px ' + F;
-  g.fillText('İNTİKAL RAPORU', 60, 80);
-  g.fillStyle = '#9fc3d1';
-  g.font = '600 26px ' + F;
-  g.fillText([(CFG && CFG.u) || '', v.G ? 'Gidiş' : 'Dönüş', new Date().toLocaleDateString('tr-TR')].filter(Boolean).join(' · '), 60, 128);
-  const hmG = t => {
-    const d = new Date(t),
-      b = new Date();
-    return (
-      hm(t) +
-      (d.toDateString() === b.toDateString() ? '' : ' (' + d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' }) + ')')
-    );
-  };
+  raporBaslik(
+    g,
+    W,
+    170,
+    'İNTİKAL RAPORU',
+    [(CFG && CFG.u) || '', v.G ? 'Gidiş' : 'Dönüş', new Date().toLocaleDateString('tr-TR')].filter(Boolean).join(' · '),
+    F
+  );
   const sigdir = (t, w) => {
     if (g.measureText(t).width <= w) return t;
     while (t.length > 4 && g.measureText(t + '…').width > w) t = t.slice(0, -1);
     return t + '…';
   };
-  g.fillStyle = '#12234b';
-  g.font = '700 30px ' + F;
-  let Y = 230;
+  let Y = 236;
   const sat = (a, b) => {
-    g.fillStyle = '#4a5366';
+    g.fillStyle = '#5f6250';
     g.font = '600 26px ' + F;
     g.fillText(a, 60, Y);
-    g.fillStyle = '#12234b';
+    g.fillStyle = '#1b2013';
     g.font = '700 28px ' + F;
     g.fillText(b, 420, Y);
     Y += 46;
   };
   const oz = intikalOzet(v),
     bit = oz.bit;
-  sat('Kalkış', v.t0 ? hmG(v.t0) : '–');
-  sat('Varış', v.vr ? hmG(v.vr) : 'Devam ediyor (rapor saati ' + hm(Date.now()) + ')');
+  sat('Kalkış', v.t0 ? saatTarih(v.t0) : '–');
+  sat('Varış', v.vr ? saatTarih(v.vr) : 'Devam ediyor (rapor saati ' + hm(Date.now()) + ')');
   sat('Geçen süre', v.t0 ? sureYaz(bit - v.t0) : '–');
-  const mt = oz.mt;
-  sat('Mola', v.ml.length + ' mola · toplam ' + sureYaz(mt));
+  if (oz.surus) sat('Yolda geçen süre', sureYaz(oz.surus));
+  sat('Mola', oz.mlN + ' mola' + (oz.mlN ? ' · toplam ' + sureYaz(oz.mt) : ''));
+  if (oz.knN) sat('Konaklama', sigdir(oz.knN > 1 ? oz.knN + ' konaklama · toplam ' : oz.KL[0].yer + ' · ', 420) + sureYaz(oz.kt));
   const gid = oz.gid;
   sat('Gidilen yol', gid > 1000 ? Math.round(gid / 1000) + ' km' : '–');
   sat('Kalan yol', v.vr ? '–' : Math.round(v.kal / 1000) + ' km');
   syRapor().forEach(r => sat(r[0], r[1])); // planlanandan başka yoldan gidildiyse iki yolun uzunluğu ve farkı (393)
   if (oz.oh) sat('Ortalama hız (yolda)', oz.oh + ' km/sa');
   Y += 10;
-  g.fillStyle = '#12234b';
+  g.fillStyle = '#24523a';
   g.font = '800 30px ' + F;
   g.fillText('Kontrol noktaları', 60, Y);
   Y += 20;
@@ -160,33 +187,37 @@ function raporCiz() {
     fs = rh < 40 ? 22 : 26;
   v.noktalar.forEach((p, i) => {
     const y = Y + 28 + i * rh;
-    g.fillStyle = i % 2 ? '#f3f5f9' : '#fff';
+    g.fillStyle = i % 2 ? '#f6f3ea' : '#fff';
     g.fillRect(60, y - rh + 14, W - 120, rh);
-    g.fillStyle = p.gec ? '#1e8a42' : '#8a93a6';
+    g.fillStyle = p.gec ? '#1f7a4c' : '#8a8d7a';
     g.beginPath();
     g.arc(84, y - 8, rh < 40 ? 7 : 9, 0, 7);
     g.fill();
-    g.fillStyle = '#12234b';
+    g.fillStyle = '#1b2013';
     g.font = '700 ' + fs + 'px ' + F;
     g.fillText(p.kod, 108, y);
     g.font = '600 ' + fs + 'px ' + F;
     g.fillText(sigdir(p.ad, W - 460), 260, y);
     g.textAlign = 'right';
-    g.fillStyle = p.gec ? '#1e8a42' : '#8a93a6';
+    g.fillStyle = p.gec ? '#1f7a4c' : '#8a8d7a';
     g.fillText(p.gec ? p.saat || '✓' : '—', W - 80, y);
     g.textAlign = 'left';
   });
   Y += 28 + v.noktalar.length * rh + 20;
   if (v.ml.length) {
-    g.fillStyle = '#12234b';
+    g.fillStyle = '#24523a';
     g.font = '800 30px ' + F;
-    g.fillText('Molalar', 60, Y);
+    g.fillText(!oz.knN ? 'Molalar' : oz.mlN ? 'Molalar ve konaklama' : 'Konaklama', 60, Y);
     Y += 44;
     v.ml.forEach((m, i) => {
       g.font = '600 26px ' + F;
-      g.fillStyle = '#4a5366';
-      const zs = hm(m.bas) + ' – ' + (m.bit ? hm(m.bit) : 'devam ediyor') + (m.bit ? '  (' + sureYaz(m.bit - m.bas) + ')' : '');
-      g.fillText(sigdir(i + 1 + '. ' + m.yer, W - 140 - g.measureText(': ' + zs).width) + ': ' + zs, 60, Y);
+      g.fillStyle = '#3f4233';
+      const zs =
+        (m.kon && oz.mlN ? ' (konaklama): ' : ': ') +
+        saatTarih(m.bas, v.t0 || m.bas) +
+        ' – ' +
+        (m.bit ? saatTarih(m.bit, m.bas) + '  (' + sureYaz(m.bit - m.bas) + ')' : 'devam ediyor');
+      g.fillText(sigdir(i + 1 + '. ' + m.yer, W - 140 - g.measureText(zs).width) + zs, 60, Y);
       Y += 40;
     });
     Y += 10;
@@ -197,7 +228,7 @@ function raporCiz() {
     mw = W - 120,
     mh = H - Y - 90;
   if (mh > 200 && (R.length || TR.l.length)) {
-    g.fillStyle = '#eef1f6';
+    g.fillStyle = '#f4f1e7';
     g.fillRect(mx, my, mw, mh);
     const all = R.concat(TR.l);
     let a0 = 1e9,
@@ -224,15 +255,15 @@ function raporCiz() {
       });
       g.stroke();
     };
-    cz(R, '#c9ced8', 6);
+    cz(R, '#cbc6b3', 6);
     const i0 = idxAt(prog);
-    cz(R.slice(0, i0 + 1), '#7fc99a', 6);
-    if (TR.l.length > 1) cz(TR.l, '#1e8a42', 5);
+    cz(R.slice(0, i0 + 1), '#8fcbab', 6);
+    if (TR.l.length > 1) cz(TR.l, '#1f7a4c', 5);
     const etk = [];
     ORD.forEach((pi, k) => {
       const [x, y] = pr(noktaYeri(k));
-      g.fillStyle = gecilen.has(k) || (v.noktalar[k] && v.noktalar[k].gec) ? '#1e8a42' : '#fff';
-      g.strokeStyle = '#12234b';
+      g.fillStyle = gecilen.has(k) || (v.noktalar[k] && v.noktalar[k].gec) ? '#1f7a4c' : '#fff';
+      g.strokeStyle = '#1b2013';
       g.lineWidth = 3;
       g.beginPath();
       g.arc(x, y, 9, 0, 7);
@@ -240,15 +271,20 @@ function raporCiz() {
       g.stroke();
       if (etk.some(([a, b]) => Math.abs(a - x) < 110 && Math.abs(b - y) < 26)) return;
       etk.push([x, y]);
-      g.fillStyle = '#12234b';
+      g.fillStyle = '#1b2013';
       g.font = '700 20px ' + F;
       const et = ad(k),
         ew = g.measureText(et).width,
         tas = x + 12 + ew > mx + mw - 6;
-      g.fillText(et, tas ? mx + mw - 6 - ew : x + 12, tas ? y + 32 : y - 10);
+      const ex = tas ? mx + mw - 6 - ew : x + 12,
+        ey = tas ? y + 32 : y - 10;
+      g.lineWidth = 7;
+      g.strokeStyle = '#f4f1e7'; // yazı çizginin üstüne gelirse okunsun
+      g.strokeText(et, ex, ey);
+      g.fillText(et, ex, ey);
     });
   }
-  g.fillStyle = '#8a93a6';
+  g.fillStyle = '#8a8d7a';
   g.font = '500 20px ' + F;
   g.fillText('HİSAR – Yapay Zekâ Destekli İntikal Takip Sistemi · Rapor saati ' + hm(Date.now()), 60, H - 40);
   return cv;
@@ -307,23 +343,19 @@ function raporNotSayfalari() {
     const g = cv.getContext('2d');
     g.fillStyle = '#fff';
     g.fillRect(0, 0, W, H);
-    g.fillStyle = '#0a111d';
-    g.fillRect(0, 0, W, 150);
-    g.fillStyle = '#fff';
-    g.font = '800 40px ' + F;
-    g.fillText('BİLGİ NOTU (SON HÂLİ)', 60, 75);
-    g.fillStyle = '#9fc3d1';
-    g.font = '600 24px ' + F;
-    g.fillText(
+    raporBaslik(
+      g,
+      W,
+      150,
+      'BİLGİ NOTU (SON HÂLİ)',
       'Rapor saati ' +
         hm(Date.now()) +
         ' · ' +
         new Date().toLocaleDateString('tr-TR') +
         (sat.length > kap ? ' · sayfa ' + (i / kap + 1) + '/' + Math.ceil(sat.length / kap) : ''),
-      60,
-      118
+      F
     );
-    g.fillStyle = '#12234b';
+    g.fillStyle = '#1b2013';
     sat.slice(i, i + kap).forEach((l, j) => {
       const kalin =
         /^(Komutanım,|OLAY;|OLAY YERİ;|OLAY ÖZETİ;|Konvoy Beyanı;|Hava Durumu;|Konvoy Komutanı;|Araç Komutanı;|\d+'\S+ Araç Komutanı;|Arz ederim\.)/.test(
@@ -332,7 +364,7 @@ function raporNotSayfalari() {
       g.font = (kalin ? '800 ' : '500 ') + '25px ' + F;
       g.fillText(l, 70, ust + j * satH);
     });
-    g.fillStyle = '#8a93a6';
+    g.fillStyle = '#8a8d7a';
     g.font = '500 20px ' + F;
     g.fillText('HİSAR – Yapay Zekâ Destekli İntikal Takip Sistemi', 60, H - 50);
     sayfalar.push(cv);

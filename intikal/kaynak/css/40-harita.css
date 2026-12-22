@@ -9,7 +9,7 @@
   padding: 0;
   overflow: hidden;
   background: none;
-  color: #263242;
+  color: #2a3024;
   font: 500 10px/16px var(--yazi-ailesi);
   text-overflow: ellipsis;
   text-shadow:
@@ -101,7 +101,7 @@
 }
 body.gg .hrt-kap,
 body.gg .hrt-kap:not(.vk) > .hrt-harita {
-  background: #05080d;
+  background: #060806;
 }
 body.gg .hrt-harita .leaflet-tile-pane {
   opacity: 0.72;
@@ -149,7 +149,7 @@ body.gg .hrt-gl {
   width: 42px;
   height: 42px;
   border-width: 3px;
-  background: var(--ana);
+  background: var(--arac);
   color: #fff;
 }
 /* ok (.dn) gidiş yönüne döner: yönü çekirdek ve navigasyon döngüsü yazar; navigasyonda her kare yazıldığı için geçiş yok */
@@ -209,7 +209,7 @@ body.navG .arac-isaret.hrt-arac > i > .ik {
   height: 60px;
   border: 2px solid rgba(255, 255, 255, 0.9);
   border-radius: 50%;
-  background: rgba(60, 196, 181, 0.3);
+  background: rgba(31, 106, 72, 0.4);
 }
 .arac-isaret.hrt-arac.hrt-izle.ustten > i {
   background: rgba(47, 116, 208, 0.28);

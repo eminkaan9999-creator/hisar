@@ -30,7 +30,7 @@ function temaUygula() {
 function gorunumAc() {
   const S_ = [
       ['', 'gun-batimi', 'Otomatik', 'Gündüz açık, gün batınca koyu'],
-      ['acik', 'gunes', 'Açık', 'Beyaz zemin, gündüz kolay okunur'],
+      ['acik', 'gunes', 'Açık', 'Açık zemin, gündüz kolay okunur'],
       ['koyu', 'ay', 'Koyu', 'Karanlıkta göz almaz']
     ],
     su = store.get('it_tema') || '';

@@ -347,9 +347,14 @@ function kalanYol(total) {
   if (KC.d != null && Date.now() - KC.t < 20 * 60000) return Math.max(0, KC.d - (prog - KC.p0));
   return Math.max(0, total - prog);
 }
-// k noktasına tahmini varış zamanı (düzeltilmiş)
+/* k noktasına tahmini varış zamanı. Sürüş süresi konaklamada planlanan kalkıştan sayılır, yoldaki konaklama noktalarının gecesi eklenir (252
+   konakliVaris): önceden mola sürdükçe varış saati ileri kayıyor, geceyi yolda geçiren konvoya "bugün 23.40" yazılıyordu */
 function eta(k) {
   if (watchId == null && CS.izle && CS.uzakKK && CS.uzakKK.va && k === last() && Date.now() - CS.uzakKK.t < 30 * 60000) return CS.uzakKK.va;
+  return konakliVaris(k, etaKalan);
+}
+// k noktasına kalan sürüş (ms), öğrenilen sapmayla düzeltilmiş (450); bekleme ve konaklama girmez
+function etaKalan(k) {
   const h = etaHam(k);
   try {
     return etaDuzelt(h);
@@ -357,7 +362,7 @@ function eta(k) {
     return h;
   }
 }
-// k noktasına ham varış tahmini: canlı yol tarifinin süresi ya da ortalama hız
+// k noktasına kalan sürüşün ham tahmini (ms): canlı yol tarifinin süresi ya da ortalama hız
 function etaHam(k) {
   const total = CUM[CUM.length - 1],
     kal = Math.max(1, total - prog),
@@ -365,9 +370,9 @@ function etaHam(k) {
   if (KC.d != null && KC.dur && Date.now() - KC.t < 20 * 60000) {
     const kalGercek = kalanYol(total),
       kalSure = KC.dur * 1.1 * (kalGercek / Math.max(1, KC.d));
-    return Date.now() + kalSure * (hedef / kal) * 1000;
+    return kalSure * (hedef / kal) * 1000;
   }
-  return Date.now() + (hedef / ortHiz()) * 1000;
+  return (hedef / ortHiz()) * 1000;
 }
 // Paneldeki göstergeler (sıradaki nokta, kalan yol, hız), varış saati, yaklaşma uyarısı ve şerit saatleri
 let bantYol = null; // sıradaki noktaya kalan yol (m): gostergeYaz hesaplar, sürüş bandı gösterir
@@ -427,7 +432,7 @@ function gostergeYaz(n, bitti, total) {
     $('alt').textContent +=
       ($('alt').textContent ? ' · ' : '') +
       'Varış ~' +
-      hm(eta(last())) +
+      saatGun(eta(last())) +
       (() => {
         try {
           const pm = watchId != null ? etaPay(last()) : 0;
@@ -452,18 +457,21 @@ function gostergeYaz(n, bitti, total) {
   hatYaz(total);
   noktaListYaz();
 }
-// İzlenen konvoyun yayını 5 dakikadır gelmiyor mu
+// İzlenen konvoyun yayını 5 dakikadır gelmiyor mu. Konaklayan konvoyun telefonları uyur: kalkış saatine dek kesik sayılmaz (252)
 function yayinKesik() {
-  return watchId == null && !!CS.izle && !!CS.taban && Date.now() - CS.taban.t > 5 * 60000;
+  return watchId == null && !!CS.izle && !!CS.taban && Date.now() - CS.taban.t > 5 * 60000 && !konakUykusu();
 }
 /* Sürüş bandı (v248; yolda ve izlerken üstte): sıradaki noktaya kalan yol, adı ve tahmini saati; molada ve varışta durumu yazar.
    n: sıradaki nokta (-1: yok). "Geride kaldı" kalktı (v254): iki ayrı yolun uzunluğunu karşılaştırıyor, öndeki noktayı geride
    gösteriyordu; başka yola girilince güzergah o yola uyarlanır, geçilen noktanın saati kendiliğinden yazılır (393) */
 function bantYaz(n, bitti) {
-  const m = !bitti && yolMola();
+  const kopuk = !bitti && yayinKesik(),
+    m0 = !bitti && yolMola(),
+    m = m0 && !(m0.kon && kopuk) ? m0 : null; // kalkış saati geçti, konum da gelmiyor: "Konaklama" değil "Konum yok" yazar
   let buyuk = '–',
     ad_ = '',
     saat = '',
+    alt = n === last() ? 'varış' : 'geçiş',
     simge = 'bayrak',
     kesik = false;
   if (bitti) {
@@ -471,20 +479,24 @@ function bantYaz(n, bitti) {
     ad_ = kod(last()) + ' ' + ad(last());
     simge = 'damali-bayrak';
   } else if (m) {
-    buyuk = 'Molada';
-    ad_ = 'Başlangıç ' + hm(m.ts);
-    simge = 'kahve';
-  } else if (yayinKesik()) {
+    buyuk = m.kon ? 'Konaklama' : 'Molada';
+    ad_ = (m.kon ? konakYazi(m) : 'Başlangıç ' + saatGun(m.ts)) + (m.ilce ? ' · ' + m.ilce : ''); // panelde yinelenmez (97)
+    simge = m.kon ? 'otel' : 'kahve';
+  } else if (kopuk) {
     // kalan yol ve varış saati uydurulmaz, son konumun saati yazılır
     kesik = true;
     buyuk = 'Konum yok';
-    ad_ = 'Son konum ' + hm(CS.taban.t) + ' · ' + onceYaz(CS.taban.t);
+    ad_ = 'Son konum ' + saatGun(CS.taban.t) + ' · ' + onceYaz(CS.taban.t);
     simge = 'uyari';
   } else if (n >= 0) {
     if (bantYol != null) buyuk = bantYol < 950 ? Math.max(0, Math.round(bantYol / 50) * 50) + ' m' : km(bantYol);
     ad_ = kod(n) + ' ' + ad(n);
     const e = eta(n);
-    if (e && isFinite(e)) saat = '~' + hm(e);
+    if (e && isFinite(e)) {
+      saat = '~' + hm(e);
+      const g = gunAdi(e);
+      if (g) alt = g + ' ' + alt; // "yarın varış"
+    }
   }
   if (offRoute && !m && !bitti) simge = 'uyari';
   sinifYaz(document.body, 'molada', !!m);
@@ -495,7 +507,7 @@ function bantYaz(n, bitti) {
   yaz($('ybKm'), buyuk);
   yaz($('ybAd'), ad_.trim());
   yaz($('ybSaat'), saat);
-  yaz($('ybAlt'), n === last() ? 'varış' : 'geçiş'); // saat yoksa görünmez (31)
+  yaz($('ybAlt'), alt); // saat yoksa görünmez (31)
   const u = $('yolBant').querySelector('.yol-bant-ik use'),
     h = '#i-' + simge;
   if (u.getAttribute('href') !== h) u.setAttribute('href', h);
@@ -535,7 +547,7 @@ function hatYaz(total) {
     } else if (s === 'bur') {
       t = kesik ? hm(CS.taban.t) : 'şimdi';
       c = 'v';
-    } else if (!kesik && (prog > 0 || watchId != null || CS.izle)) t = '~' + hm(eta(k));
+    } else if (!kesik && (prog > 0 || watchId != null || CS.izle)) t = '~' + (k === last() ? saatGun : hm)(eta(k)); // yer dar: gün yalnız varışta
     if (!t) return;
     /* uçtaki saatler şeridin kenarına yaslanır (31): kırpılmaz. Öncekine değen saat biraz sağa kayar; yine sığmazsa yazılmaz, ama
        bulunulan noktanınki ("şimdi") ve varışınki öncekinin yerini alır */
@@ -606,10 +618,11 @@ function noktaListYaz() {
       const bur = st(k) === 'bur' && yolda,
         gec = gecilen.has(k) && !bur;
       let t = '';
-      if (gec) t = noktaSaati(k);
-      else if (bur) t = kesik ? hm(CS.taban.t) : 'şimdi';
+      const an = gec ? noktaAni(k) : 0;
+      if (gec) t = an ? saatGun(an) : '';
+      else if (bur) t = kesik ? saatGun(CS.taban.t) : 'şimdi';
       else if (!yolda) t = k ? km(WPD[k]) : '';
-      else if (!kesik) t = '~' + hm(eta(k));
+      else if (!kesik) t = '~' + saatGun(eta(k));
       return (
         '<div class="nk' +
         (gec ? ' g' : bur || (yolda && k === sira) ? ' s' : '') +

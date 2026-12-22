@@ -33,7 +33,22 @@ function gecGuvenli(k) {
 /* 2) Otomatik mola: güzergaha yakın, 15 dk+ aynı yerde → mola başlar; hareketle kendiliğinden biter. Hareket yazılmadan
    (çıkış noktasında bekleyiş) ve varıştan sonra mola algılanmaz (R2-06, R2-05). Kendiliğinden algılanan duruş nötr
    "duraklama" diye yazılır (R2-26) */
-const AM = { l: null, t: 0, hz: 0, cikT: 0, sonT: 0 };
+// yol: mola yerinden uzaklaşırken geçilen konumlar (252 molaIzTut); sonL, sonT: molada gelen son konum
+const AM = { l: null, t: 0, hz: 0, cikT: 0, sonT: 0, sonL: null, yol: [] };
+// Mola yerinden ayrılışın izini boşaltır (yeni mola, yeni yön, yeni intikal); t: son konumun saati
+function molaIziSil(t) {
+  AM.cikT = 0;
+  AM.sonT = t || 0;
+  AM.sonL = null;
+  AM.yol = [];
+}
+/* Araç gidiyor mu: doğrulanmış hız ya da son iki konum arasında alınan yol (m/sn). Konumlar 20 sn'den seyrek gelince (şarj tasarrufu, zayıf
+   sinyal) doğrulanmış hız hep 0'dır (000 hizDogrula): mola, araç kilometrelerce gitse de bitmiyordu (v259) */
+function molaHizi(ll, t, sp, acc) {
+  const d = AM.sonL ? hav(AM.sonL, ll) : 0,
+    dt = (t - AM.sonT) / 1000;
+  return d > Math.max(100, acc * 2) && dt >= 3 && dt < 600 ? Math.max(sp, Math.min(45, d / dt)) : sp;
+}
 // Her konumda otomatik mola başlangıç/bitiş denetimi
 function akilliMola(ll, p) {
   const ym = yolMola();
@@ -46,6 +61,7 @@ function akilliMola(ll, p) {
   if (ym) {
     const ref = ym.ll || AM.l;
     if (!ref || syIzBekle()) return;
+    konakOto(); // geceyi aynı yerde geçirdi: mola değil konaklama (252)
     const uz = hav(ref, ll);
     /* bitiş saati: mola yerinden 150 m'den fazla uzaklaşılan an (R2-26). Uzun aradan sonraki ilk konumda (telefon kilitliydi, uygulama
        kapalıydı) izden okunur (393); iz yoksa aradaki yol ÷ hızla geriye doğru tahmin edilir */
@@ -54,24 +70,18 @@ function akilliMola(ll, p) {
         const son = AM.sonT || ym.ts;
         AM.cikT = now - son > 60000 ? syKalkti(ref, son) || Math.max(son, now - ((uz - 150) / Math.max(8, sp)) * 1000) : now;
       }
-    } else AM.cikT = 0;
+      molaIzTut(ll, now);
+    } else {
+      AM.cikT = 0;
+      AM.yol = [];
+    }
+    const hiz = molaHizi(ll, now, sp, acc);
     AM.sonT = now;
-    if (uz > Math.max(500, acc * 2) && sp > 4) {
+    AM.sonL = ll.slice();
+    if (molaAyrildi(ym, uz, acc, hiz, ll, now)) {
       AM.hz++;
       if (AM.hz >= 2) {
-        ym.bit = Math.max(ym.ts, Math.round(AM.cikT || now));
-        IT.push({ id: 'me' + ym.ts, ts: ym.bit, key: '', txt: molaBitCumle(ym) });
-        AM.l = null;
-        AM.hz = 0;
-        AM.cikT = 0;
-        saveProg();
-        setTimeout(() => yayinla(true), 300);
-        bildirimGonder(
-          ym.oto
-            ? 'Duraklama saat ' + saatEk(ym.bit) + ' sona erdi, konvoy hareket etti.'
-            : 'Mola saat ' + saatEk(ym.bit) + ' tamamlandı, konvoy hareket etti.',
-          4
-        );
+        molaBitir(ym, AM.cikT || now);
         notHazirGoster();
         render(false);
         try {
@@ -89,38 +99,21 @@ function akilliMola(ll, p) {
     return;
   }
   if (now - AM.t < 15 * 60000) return; /* 15 dk+ aynı yerde duran araç mola vermiş sayılır */
-  let n = -1;
-  for (let k = 1; k < ORD.length; k++)
-    if (!gecilen.has(k)) {
-      n = k;
-      break;
-    }
-  if (n < 0) return;
+  if (!noktaHedef()) return;
   if (EV.some(e => e.t === 'mx' && e.bit && now - e.bit < 3 * 60000)) return;
-  const e = { k: n, t: 'mx', ts: AM.t, ll: AM.l.slice(), oto: 1 };
-  {
-    let yk = -1,
-      yd = 1e12;
-    ORD.forEach((pi, k) => {
-      const d = Math.abs(WPD[k] - prog);
-      if (d < yd) {
-        yd = d;
-        yk = k;
-      }
-    });
-    if (yd < 3000 && yk >= 0) e.yer = kod(yk) + ' (' + ad(yk) + (bir(yk) ? ' – ' + bir(yk) : '') + ')';
-  }
+  const e = { k: 0, t: 'mx', ts: AM.t, ll: AM.l.slice(), oto: 1 };
+  if (konakNoktasi(molaYeriYaz(e, prog, noktaHedef().k))) e.kon = 1; // güzergahta "burada konaklanacak" işaretli nokta (252)
   EV.push(e);
   CS.sonMola = e;
-  AM.cikT = 0;
-  AM.sonT = now;
+  molaIziSil(now);
   IT.push({ id: 'mb' + e.ts, ts: e.ts, key: '', txt: molaBasCumle(e) });
   saveProg();
   setTimeout(() => yayinla(true), 300);
   try {
     ilceBul(e);
   } catch (_) {}
-  bildirimGonder('Konvoy saat ' + saatEk(e.ts) + ' ' + yolMolaCumle(e) + ' duraklama yapmıştır.', 4);
+  bildirimGonder('Konvoy saat ' + saatEk(e.ts) + ' ' + yolMolaCumle(e) + (e.kon ? ' konaklamaya geçmiştir.' : ' duraklama yapmıştır.'), 4);
+  if (e.kon) ekranAcikTut();
   notHazirGoster();
   render(false);
   try {
@@ -152,19 +145,15 @@ function etlSapma() {
         : (S[S.length / 2 - 1] + S[S.length / 2]) / 2; /* ortanca: tek bir uzun mola/aksilik tahmini bozmasın */
   return Math.max(-0.2, Math.min(0.25, med));
 }
-// Ham varış tahminini öğrenilmiş sapmayla düzeltir
+// Ham sürüş süresini (ms) öğrenilmiş sapmayla düzeltir
 function etaDuzelt(ham) {
   etlYukle();
-  const now = Date.now(),
-    kal = ham - now;
-  if (!(kal > 0)) return ham;
-  const b = etlSapma();
-  return b ? now + kal * (1 + b * 0.7) : ham;
+  return ham > 0 ? ham * (1 + etlSapma() * 0.7) : ham;
 }
 // Varış tahmininin güven aralığı (dakika, 5'in katı)
 function etaPay(k) {
   etlYukle();
-  const kal = eta(k) - Date.now();
+  const kal = etaKalan(k);
   if (!(kal > 0)) return 0;
   const H = ETL.h.slice(-6).map(x => Math.max(-0.4, Math.min(0.6, x)));
   let s = 0.1;
@@ -176,7 +165,7 @@ function etaPay(k) {
 }
 // Sıradaki nokta için 15 dk'dan uzak tahmini kaydeder (geçişte sapma ölçülsün)
 function etlIzle() {
-  if (watchId == null || !R.length) return;
+  if (watchId == null || !R.length || konaklama()) return;
   etlYukle();
   let n = -1;
   for (let k = 1; k < ORD.length; k++)
@@ -186,9 +175,9 @@ function etlIzle() {
     }
   if (n < 0) return;
   if (!ETL.p[n]) {
-    const e = etaHam(n);
-    if (e && isFinite(e) && e - Date.now() > 15 * 60000) {
-      ETL.p[n] = { at: Date.now(), eta: e };
+    const s = etaHam(n);
+    if (isFinite(s) && s > 15 * 60000) {
+      ETL.p[n] = { at: Date.now(), eta: Date.now() + s };
       etlKaydet();
     }
   }
@@ -204,7 +193,8 @@ function etlGecis(k, ts) {
     etlKaydet();
     return;
   }
-  ETL.h.push(Math.max(-0.5, Math.min(1.5, (ts - p.eta) / ufuk)));
+  // arada konaklandıysa o süre tahminin şaşması değildir (252)
+  ETL.h.push(Math.max(-0.5, Math.min(1.5, (ts - konakPayi(p.at, ts) - p.eta) / ufuk)));
   ETL.h = ETL.h.slice(-10);
   etlKaydet();
 }

@@ -3,41 +3,53 @@
 
 :root{
   color-scheme:dark;
-  /* Yüzey katmanları: koyudan açığa. Derinlik = ton farkı + 1px çizgi */
-  --zemin:#0b111a; /* uygulama zemini, kuyu */
-  --yuzey-1:#121a26; /* panel, pencere, çekmece */
-  --yuzey-2:#182130; /* kart, satır */
-  --yuzey-3:#1f2939; /* arama kutusu, simge kutusu, basılı satır */
-  --yuzey-4:#2c384a; /* seçili bölüm, ray */
-  --dolgu:#263244; /* ikincil düğme */
-  --bolum:#3a475a; /* bölümlü seçicide seçili parça */
-  --anahtar-z:#46546a; /* kapalı anahtar */
-  --alinti:rgba(0,0,0,.24); /* balondaki alıntı */
-  --cizgi:#212c3b; /* ince ayırıcı */
-  --cizgi-2:#313e51; /* belirgin kenar */
-  --cizgi-3:#62748a; /* girdi kenarı (3:1) */
+  /* Kimlik (v259): uygulamanın simgesindeki koyu yeşil ve altın. Koyu görünümde yüzeyler siyaha yakın yeşil, vurgu altındır; açık görünümde
+     (01) yüzeyler fildişi, vurgu koyu yeşil, altın ayrıntıdadır. Derinlik = ton farkı + üstten vuran ince ışık (--isik) */
+  --zemin:#070a07; /* uygulama zemini, kuyu */
+  --yuzey-1:#0f130e; /* panel, pencere, çekmece */
+  --yuzey-2:#161b14; /* kart, satır */
+  --yuzey-3:#1d231a; /* arama kutusu, simge kutusu, basılı satır */
+  --yuzey-4:#2c3428; /* seçili bölüm, ray */
+  --dolgu:#242b21; /* ikincil düğme */
+  --bolum:#39432f; /* bölümlü seçicide seçili parça */
+  --anahtar-z:#454e3f; /* kapalı anahtar */
+  --alinti:rgba(0,0,0,.26); /* balondaki alıntı */
+  --cizgi:#222a1e; /* ince ayırıcı */
+  --cizgi-2:#343e2e; /* belirgin kenar */
+  --cizgi-3:#6e7a65; /* girdi kenarı (3:1) */
   /* Yazı */
-  --yazi:#f0f4f8; /* birincil */
-  --yazi-2:#bac5d1; /* ikincil */
-  --yazi-3:#91a0b1; /* etiket, yer tutucu */
-  --yazi-soluk:#5f6f82; /* yalnız devre dışı ve süs */
-  --koyu:#07111f; /* parlak dolgu üstü yazı */
-  /* Vurgu (turkuaz): tek renk. --vurgu simge ve seçim çizgisi, --vurgu-acik yazı, --ana üstüne beyaz yazılan dolu düğme */
-  --vurgu:#45c6b8; --vurgu-acik:#66d6c9; --vurgu-koyu:#12403d; --vurgu-zemin:rgba(69,198,184,.15);
-  --ana:#0f857c;
-  /* Komuta (altın) ve durum renkleri: metin tonu + %16 zemin */
-  --altin:#d4b06a;    --altin-zemin:rgba(212,176,106,.16);
-  --yesil:#4ccb7e;    --yesil-zemin:rgba(76,203,126,.16);     --yesil-dolu:#22a05a;
-  --kehribar:#f5a54a; --kehribar-zemin:rgba(245,165,74,.16);
-  --kirmizi:#f5878b;  --kirmizi-zemin:rgba(245,135,139,.16); --kirmizi-dolu:#d13b41;
-  --mavi-dolu:#2471ea; /* kendi konumum: haritadaki nokta, yol çizgisindeki araç, "Konumuma git" */
-  --mavi:#7db3ea;     --mavi-zemin:rgba(125,179,234,.16);
-  --perde:rgba(4,9,18,.62);
-  --bildirim:#2c4163; /* kısa bildirim (toast) zemini, yazısı beyaz */
-  --panel-ort:rgba(18,26,38,.994); /* --yuzey-1; çizim haritayı örten geniş şeritler bir tık saydamdır (31 .gezinme) */
-  --cam:rgba(18,26,38,.95); /* harita üstündeki denetimler */
+  --yazi:#f7f4ea; /* birincil */
+  --yazi-2:#cbcaba; /* ikincil */
+  --yazi-3:#9ca08d; /* etiket, yer tutucu */
+  --yazi-soluk:#666c5d; /* yalnız devre dışı ve süs */
+  --koyu:#17180d; /* parlak dolgu üstü yazı */
+  /* Vurgu: tek renk. --vurgu simge ve seçim çizgisi, --vurgu-acik yazı; --ana düz, --ana-dolgu ışıklı dolu düğme, --ana-yazi üstündeki yazı */
+  --vurgu:#d9b662; --vurgu-acik:#ecd291; --vurgu-koyu:#3a3215; --vurgu-zemin:rgba(217,182,98,.14);
+  --ana:#d9b662; --ana-dolgu:linear-gradient(180deg,#eed699 0%,#dcb964 48%,#c9a04b 100%); --ana-yazi:#1c1705; --ana-golge:inset 0 1px 0 rgba(255,250,232,.6),0 1px 2px rgba(0,0,0,.4);
+  /* Altın: komuta tonu ve iki görünümde de aynı kalan ayrıntılar (ses düğmesi, hesap, sürüş bandının dolan kısmı) */
+  --tehlike-dolgu:linear-gradient(180deg,#e0605a 0%,#cb3d3b 48%,#a92b2d 100%);
+  --anahtar-a:#b8923f; --balon:#1f3d2d; --arac:#1f6a48;
+  --altin:#dcbb6c;    --altin-zemin:rgba(220,187,108,.16); --altin-dolgu:linear-gradient(160deg,#f5e0ab 0%,#dcb964 48%,#b98f39 100%); --altin-yazi:#1c1705;
+  /* Durum renkleri: metin tonu + zemin */
+  --yesil:#5fcd8b;    --yesil-zemin:rgba(95,205,139,.15);     --yesil-dolu:#22935a;
+  --kehribar:#ffa055; --kehribar-zemin:rgba(255,160,85,.15);
+  --kirmizi:#ff8f8a;  --kirmizi-zemin:rgba(255,143,138,.15); --kirmizi-dolu:#cf3b3b;
+  --yol:#3a86ff; --yol-kenar:#0d2c5e; --yol-gec:#46b580; /* haritadaki güzergah: kalan, kenarı, geçilen. Altın denendi: haritanın sarı otoyollarına karışıyor */
+  --mavi-dolu:#2471ea; /* kendi konumum: haritadaki nokta, "Konumuma git" */
+  --mavi:#8abaf0;     --mavi-zemin:rgba(138,186,240,.15);
+  --perde:rgba(3,6,3,.66);
+  --bildirim:#2b3427; /* kısa bildirim (toast) zemini, yazısı beyaz */
+  --panel-ort:rgba(15,19,14,.994); /* --yuzey-1; çizim haritayı örten geniş şeritler bir tık saydamdır (31 .gezinme) */
+  --cam:rgba(15,19,14,.94); /* harita üstündeki denetimler */
+  /* Işık: yüzeyin üst kenarında ince parlama; kutu: simge kutusu ve ikincil düğme; kuyu: arama ve girdi (içeri çökük) */
+  --isik:inset 0 1px 0 rgba(255,248,225,.07);
+  --kutu:linear-gradient(180deg,#262d22,#1a2018); --kutu-golge:inset 0 1px 0 rgba(255,248,225,.08),0 1px 2px rgba(0,0,0,.36);
+  --kuyu:#0a0d09; --kuyu-golge:inset 0 0 0 1px #262e22,inset 0 1px 3px rgba(0,0,0,.5);
+  --cizgi-isik:linear-gradient(90deg,rgba(236,210,145,0),rgba(236,210,145,.55) 50%,rgba(236,210,145,0)); /* yaprağın üst kenarı */
   /* Sürüş bandı: rengi yalnız durumu söyler (yolda, izlerken, molada, konum kesik); iki görünümde de aynı (31) */
-  --bant-yol:linear-gradient(165deg,#0d857b,#075f58); --bant-izle:linear-gradient(165deg,#2467bd,#184a8c); --bant-mola:linear-gradient(165deg,#a9660f,#7c4806); --bant-kesik:linear-gradient(165deg,#4b596a,#323d4a);
+  --bant-yol:linear-gradient(160deg,#2b6d4d,#184631 58%,#113424); --bant-izle:linear-gradient(160deg,#33649f,#1e4371 58%,#163458); --bant-mola:linear-gradient(160deg,#94611f,#694411 58%,#50330b); --bant-kesik:linear-gradient(160deg,#5a6055,#3e443a 58%,#2f342c);
+  /* eş yükselti çizgileri: sürüş bandı, açılış ve belge başlıklarının dokusu */
+  --kontur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 170' preserveAspectRatio='xMidYMid slice'%3E%3Cpath d='M145 114Q160 110 168 111Q175 112 182 114Q190 117 195 121Q200 125 202 128Q204 130 206 135Q208 140 208 145Q208 150 207 152Q206 155 203 158Q200 160 195 161Q190 162 185 162Q180 161 172 159Q165 156 159 153Q153 150 145 145Q138 140 136 138Q133 135 132 132Q132 130 132 128Q133 125 135 122Q136 120 141 117L145 114M85 134Q95 135 97 137Q98 140 96 142Q94 145 92 146Q90 146 88 146Q85 146 82 145Q80 143 80 140Q80 138 82 136L85 134M365 70Q375 72 378 73Q380 75 382 78Q383 80 384 85Q384 90 382 94Q380 98 377 101Q373 105 369 108Q365 110 360 111Q355 111 352 111Q350 110 348 108Q345 106 343 103Q340 100 339 95Q338 90 338 88Q338 85 340 82Q341 80 344 78Q346 75 351 73Q355 71 360 71L365 70M140 100Q155 99 162 100Q170 101 178 102Q185 104 192 107Q200 110 205 114Q210 118 213 121Q216 125 219 130Q222 135 224 142Q227 150 226 155Q226 160 224 165Q221 170 218 172Q215 175 210 177Q205 178 195 178Q185 178 165 171Q146 165 138 164Q130 163 112 166Q95 170 88 170Q80 169 75 167Q70 165 67 163Q64 160 62 158Q60 155 58 150Q56 145 57 140Q57 135 58 131Q60 127 62 124Q65 121 69 118Q73 115 79 113Q85 111 112 105L140 100M164 190Q140 185 135 185Q130 185 115 187Q100 190 90 189Q80 188 75 187Q70 185 65 182Q60 178 55 172Q49 165 47 158Q45 150 45 142Q45 135 47 128Q50 120 52 116Q55 112 60 107Q65 102 72 98Q80 94 88 91Q95 89 105 88Q115 87 128 87Q140 88 162 92Q185 95 195 98Q205 101 212 105Q220 110 227 120Q234 130 237 138Q241 145 244 152Q247 160 247 168Q247 175 245 180Q242 185 240 188L238 190M345 64Q365 62 372 63Q380 64 385 67Q389 70 392 75Q395 80 396 85Q396 90 395 95Q394 100 392 102Q391 105 385 111Q380 116 375 120Q370 123 365 124Q360 125 358 125Q355 125 350 123Q345 121 340 116Q335 110 332 105Q330 100 327 92Q325 85 325 80Q326 75 328 72Q330 70 337 67L345 64M111 -20Q98 0 95 8Q92 15 91 20Q90 25 89 30Q89 35 90 40Q92 45 96 50Q99 55 110 62Q120 69 130 73Q140 78 155 81Q170 85 192 88Q215 91 220 93Q225 95 228 98Q230 101 238 115Q246 130 253 141Q260 151 268 159Q275 166 285 173Q295 179 302 180Q310 182 315 182Q320 182 325 181Q330 180 332 179Q335 178 340 175Q345 172 348 168Q350 165 351 162Q352 160 352 158Q352 155 350 150Q348 145 342 135Q335 126 325 108Q315 90 306 78Q297 65 297 62Q297 60 300 58Q303 55 309 54Q315 54 342 54Q370 55 379 58Q388 60 392 62Q396 65 400 70Q404 75 412 92L420 110M-20 8Q10 12 22 17Q35 22 45 29Q55 36 59 40Q63 45 64 48Q65 50 66 55Q66 60 65 65Q64 70 53 90Q43 110 40 118Q37 125 36 130Q35 135 35 145Q34 155 37 172L40 190M159 -20Q150 -14 145 -10Q140 -6 134 2Q128 10 125 15Q123 20 122 25Q121 30 122 38Q123 45 125 50Q128 55 130 58Q132 60 139 64Q145 69 155 72Q165 76 178 77Q190 79 200 78Q210 76 218 73Q226 70 231 65Q236 60 240 50Q244 40 245 35Q246 30 246 25Q246 20 244 12Q242 5 236 -2Q231 -10 225 -15L218 -20M293 -20Q286 -5 285 0Q284 5 285 10Q285 15 288 20Q292 25 298 29Q305 33 320 39Q335 44 342 46Q350 47 362 48Q375 50 382 52Q390 54 398 59Q405 64 412 72L420 80M-20 45Q0 48 8 52Q15 55 21 60Q28 65 29 68Q31 70 33 75Q35 80 35 88Q35 95 31 112Q27 130 24 150Q22 170 20 175Q19 180 15 185L11 190M255 80Q265 77 272 77Q280 78 288 81Q295 84 302 91Q310 97 316 106Q321 115 325 125Q328 135 328 140Q328 145 327 148Q326 150 324 152Q322 155 318 157Q315 159 308 160Q300 160 292 158Q285 156 278 152Q270 147 265 141Q260 136 255 128Q250 120 249 115Q247 110 246 105Q246 100 246 95Q247 90 248 87Q250 84 252 82L255 80M313 -20Q307 -5 307 0Q307 5 308 10Q310 15 315 20Q319 25 325 28Q330 32 338 35Q345 38 362 41Q380 44 388 47Q395 49 400 52Q405 55 412 61L420 68M-20 63Q-5 66 2 70Q10 74 14 80Q18 85 20 92Q21 100 21 110Q20 120 18 132Q16 145 13 154Q10 163 8 167Q5 171 2 173Q0 176 -5 178Q-10 181 -15 182L-20 183M180 -11Q195 -10 202 -7Q210 -4 213 -2Q215 0 219 5Q222 10 224 18Q226 25 226 30Q226 35 224 40Q223 45 220 50Q217 55 215 58Q212 60 206 64Q200 67 195 68Q190 70 185 70Q180 70 172 69Q165 67 157 64Q150 60 145 55Q140 50 139 48Q138 45 137 40Q136 35 138 28Q140 20 145 12Q150 5 157 0Q165 -6 172 -8L180 -11M270 90Q280 89 285 90Q290 92 295 95Q300 98 306 104Q311 110 314 118Q318 125 318 130Q318 135 318 138Q317 140 315 142Q314 145 309 147Q305 149 300 149Q295 150 288 147Q280 144 274 140Q269 135 265 130Q262 125 260 120Q258 115 257 110Q257 105 258 102Q258 100 260 98Q261 95 266 92L270 90M330 -20Q325 -10 324 -5Q323 0 324 5Q325 10 328 15Q332 20 335 22Q339 25 344 28Q350 31 372 37Q395 43 402 46Q409 50 414 54L420 58M-20 78Q-5 83 -1 86Q4 90 6 95Q9 100 10 108Q10 115 9 128Q7 140 3 148Q0 155 -5 160Q-10 164 -15 166L-20 168M175 4Q190 3 195 5Q200 7 204 11Q208 15 210 20Q211 25 211 30Q211 35 208 42Q205 49 200 53Q195 57 190 58Q185 60 180 60Q175 60 168 58Q161 55 158 52Q155 50 153 45Q150 40 150 35Q150 30 152 25Q154 20 160 14Q165 9 170 7L175 4M275 99Q280 98 285 99Q290 100 294 103Q298 105 301 109Q305 113 307 116Q308 120 309 125Q310 130 309 132Q308 135 304 138Q300 140 298 141Q295 141 290 139Q285 138 280 135Q275 131 273 128Q270 125 268 120Q266 115 266 112Q266 110 268 106Q270 103 272 101L275 99M346 -20Q340 -10 339 -5Q338 0 339 5Q340 10 343 13Q345 16 352 20Q359 25 379 31Q400 38 410 43L420 48M-20 93Q-10 98 -8 101Q-5 104 -4 107Q-3 110 -2 115Q-1 120 -2 125Q-3 130 -4 135Q-6 140 -8 143Q-10 146 -15 149L-20 152M180 20Q185 20 188 21Q190 22 192 26Q194 30 194 32Q194 35 193 38Q192 40 189 42Q186 45 183 46Q180 46 178 46Q175 46 172 44Q170 43 168 39Q166 35 168 30Q170 25 175 22L180 20M285 109Q290 111 292 112Q295 114 297 117Q298 120 299 122Q299 125 297 127Q295 130 292 130Q290 130 286 127Q282 125 280 122Q278 120 278 118Q278 115 279 113Q280 111 282 110L285 109M420 24Q412 10 408 5Q404 0 398 -5Q392 -10 386 -12Q382 -15 376 -16Q370 -17 367 -16Q363 -15 360 -12Q357 -10 355 -8Q354 -5 354 -2Q353 0 355 5Q357 10 360 12Q362 15 366 17Q370 20 388 25Q405 31 410 32Q415 32 418 32L420 31' fill='none' stroke='%23f3dda0' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
   /* Dolu rozet renkleri (beyaz simge üstünde 3:1): menü kutularının ve sayfalarının simgeleri (30-cati) */
   --g-intikal:#2e9d5b; --g-konvoy:#1f8a80; --g-harita:#2f74d0; --g-konum:#c27a1d; --g-kisi:#4a63c9; --g-form:#8a6d2f; --g-rapor:#3a7ca5; --g-ayar:#5f6f86; --g-mor:#7b5cd6;
   /* Harita işaretleri: yoldaki tabelaların renkleri, iki görünümde de aynı (40 .isr) */
@@ -51,7 +63,7 @@
   --b1:4px; --b2:8px; --b3:12px; --b4:16px; --b5:20px; --b6:24px; --b8:32px;
   --kenar:16px; /* sayfa ve pencere yan boşluğu */
   /* Köşe */
-  --kose-0:8px; --kose-1:14px; --kose-2:18px; --kose-3:26px; --kose-tam:999px;
+  --kose-0:9px; --kose-1:15px; --kose-2:20px; --kose-3:28px; --kose-tam:999px;
   /* Gölge: yalnız harita üstünde yüzen küçük öğelerde */
   --golge-1:0 1px 2px rgba(0,0,0,.4);
   --golge-2:0 1px 2px rgba(0,0,0,.36),0 4px 14px rgba(0,0,0,.38);

@@ -93,11 +93,14 @@ function notMetnindenEsitle(metin) {
   let son = dtgCoz(yon === 'G' ? N().tG : N().tD) || (st0 && st0.ts) || Date.now() - 12 * 3600e3;
   M.filter(m => m.n >= 2).forEach((m, j) => {
     let ts = null;
+    const a = maddeGunAyir(m.t); // "23 Aralık 2026 günü …": gün maddenin saatine geçer, yazısından çıkar (not yazılırken yeniden eklenir)
+    m.t = a.t;
+    if (a.g > son) son = a.g;
     const s = /saat\s+(\d\d)[.:](\d\d)/i.exec(m.t) || /(\d\d)\.(\d\d)/.exec(m.t);
     if (s) {
       const d = new Date(son);
       d.setHours(+s[1], +s[2], 0, 0);
-      if (son - d.getTime() > 12 * 3600e3) d.setDate(d.getDate() + 1);
+      if (!a.g && son - d.getTime() > 12 * 3600e3) d.setDate(d.getDate() + 1);
       ts = d.getTime();
     }
     if (ts == null || ts < son) ts = son + 60000;

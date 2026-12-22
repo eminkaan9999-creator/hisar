@@ -474,10 +474,10 @@ function poiDurak() {
     dzEkleTaslak(p.ll.slice(), poiAkAd());
   }
 }
-// "Burada mola ver"
+// "Burada mola ver": mola mı konaklama mı sorulur (252); süren molada konaklama ya da kalkış saati
 function poiMola() {
   pencereKapat('ovPoi');
-  yolMolaBaslat();
+  molaSor();
 }
 // Sıradaki önemli yerler (yol şeridi için)
 function poiSiradaki(tur) {

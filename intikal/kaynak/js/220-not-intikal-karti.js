@@ -25,28 +25,16 @@ async function intikalKartiCiz() {
   const g = cv.getContext('2d');
   const F = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Inter",sans-serif';
   const bg = g.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#050b14');
-  bg.addColorStop(0.45, '#081a17');
-  bg.addColorStop(1, '#04080f');
+  bg.addColorStop(0, '#0f2418');
+  bg.addColorStop(0.45, '#183a29');
+  bg.addColorStop(1, '#080c07');
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
   /* topoğrafik çizgiler */
-  g.save();
-  g.lineWidth = 1.4;
-  for (let k = 0; k < 26; k++) {
-    g.strokeStyle = 'rgba(120,200,170,' + (0.035 + 0.02 * (k % 3)) + ')';
-    g.beginPath();
-    const y0 = 80 + k * 72;
-    for (let x = -20; x <= W + 20; x += 12) {
-      const y = y0 + Math.sin(x / 170 + k * 0.9) * 26 + Math.sin(x / 63 + k * 1.7) * 9;
-      x < 0 ? g.moveTo(x, y) : g.lineTo(x, y);
-    }
-    g.stroke();
-  }
-  g.restore();
+  for (let k = 0; k < 5; k++) tvKontur(g, 0, k * 459, W, 459, '#f3dda0', 0.1, k % 2);
   const rg = g.createRadialGradient(W / 2, 880, 40, W / 2, 880, 620);
-  rg.addColorStop(0, 'rgba(45,212,191,.20)');
-  rg.addColorStop(1, 'rgba(45,212,191,0)');
+  rg.addColorStop(0, 'rgba(220,185,100,.16)');
+  rg.addColorStop(1, 'rgba(220,185,100,0)');
   g.fillStyle = rg;
   g.fillRect(0, 0, W, H);
   /* başlık */
@@ -55,7 +43,7 @@ async function intikalKartiCiz() {
     ly = 96;
   if (l1) g.drawImage(l1, W / 2 - ls - 34, ly, ls, ls);
   if (l2) g.drawImage(l2, W / 2 + 34, ly, ls, ls);
-  g.strokeStyle = 'rgba(227,179,65,.75)';
+  g.strokeStyle = 'rgba(224,189,110,.75)';
   g.lineWidth = 3;
   g.beginPath();
   g.moveTo(W / 2, ly + 12);
@@ -63,12 +51,12 @@ async function intikalKartiCiz() {
   g.stroke();
   g.textAlign = 'center';
   const tg = g.createLinearGradient(0, 330, 0, 410);
-  tg.addColorStop(0, '#ffffff');
-  tg.addColorStop(1, '#8fe8dc');
+  tg.addColorStop(0, '#fdf6e0');
+  tg.addColorStop(1, '#dcb964');
   g.fillStyle = tg;
   g.font = '800 92px ' + F;
   g.fillText('HİSAR İNTİKAL', W / 2, 400);
-  g.fillStyle = '#e3b341';
+  g.fillStyle = '#cfcdb9';
   g.font = '700 27px ' + F;
   g.fillText('Y A P A Y   Z E K Â   D E S T E K L İ   İ N T İ K A L   T A K İ P', W / 2, 452);
   let bitti = false;
@@ -78,14 +66,14 @@ async function intikalKartiCiz() {
   const pill = bitti ? '✓  İNTİKAL TAMAMLANDI' : '●  İNTİKAL DEVAM EDİYOR';
   g.font = '800 30px ' + F;
   const pw = g.measureText(pill).width + 64;
-  g.fillStyle = bitti ? 'rgba(57,224,122,.16)' : 'rgba(227,179,65,.14)';
-  g.strokeStyle = bitti ? 'rgba(57,224,122,.7)' : 'rgba(227,179,65,.7)';
+  g.fillStyle = bitti ? 'rgba(70,181,128,.18)' : 'rgba(224,189,110,.14)';
+  g.strokeStyle = bitti ? 'rgba(111,214,163,.7)' : 'rgba(224,189,110,.7)';
   g.lineWidth = 2;
   g.beginPath();
   g.roundRect(W / 2 - pw / 2, 490, pw, 60, 30);
   g.fill();
   g.stroke();
-  g.fillStyle = bitti ? '#9dffc4' : '#f3d27a';
+  g.fillStyle = bitti ? '#b9f2d3' : '#ecd291';
   g.fillText(pill, W / 2, 531);
   /* rota */
   const bx = 110,
@@ -135,11 +123,10 @@ async function intikalKartiCiz() {
       const q0 = xy(Pg[0]),
         q1 = xy(Pg[Pg.length - 1]),
         gr = g.createLinearGradient(q0[0], q0[1], q1[0], q1[1]);
-      gr.addColorStop(0, '#39e07a');
-      gr.addColorStop(0.55, '#2dd4bf');
-      gr.addColorStop(1, '#e3b341');
+      gr.addColorStop(0, '#46b580');
+      gr.addColorStop(1, '#ecd291');
       g.save();
-      g.shadowColor = 'rgba(45,212,191,.9)';
+      g.shadowColor = 'rgba(224,189,110,.7)';
       g.shadowBlur = 34;
       yol(Pg);
       g.strokeStyle = gr;
@@ -157,10 +144,10 @@ async function intikalKartiCiz() {
           ok = gecilen.has(k) || bitti;
         g.beginPath();
         g.arc(q[0], q[1], 9, 0, 7);
-        g.fillStyle = ok ? '#2dd4bf' : '#0b1622';
+        g.fillStyle = ok ? '#dcb964' : '#10190f';
         g.fill();
         g.lineWidth = 3;
-        g.strokeStyle = ok ? '#d9fff7' : 'rgba(255,255,255,.45)';
+        g.strokeStyle = ok ? '#fdf6e0' : 'rgba(255,255,255,.45)';
         g.stroke();
       } catch (_) {}
     }
@@ -187,10 +174,10 @@ async function intikalKartiCiz() {
       g.fill();
       return q;
     };
-    const q0 = uc(R[0], '#39e07a', 15),
-      q1 = uc(R[R.length - 1], '#e3b341', 17);
+    const q0 = uc(R[0], '#6fd6a3', 15),
+      q1 = uc(R[R.length - 1], '#e0bd6e', 17);
     g.font = '700 26px ' + F;
-    g.fillStyle = '#cfe9df';
+    g.fillStyle = '#ddd9c6';
     const et = (q, t, alt) => {
       g.textAlign = q[0] < W / 2 ? 'left' : 'right';
       g.fillText(t, q[0] + (q[0] < W / 2 ? -14 : 14), q[1] + (alt ? 52 : -30));
@@ -221,7 +208,7 @@ async function intikalKartiCiz() {
     z = intikalOzet();
   } catch (_) {}
   const t0 = z.sure > 0 ? z.bit - z.sure : Date.now();
-  g.fillStyle = '#8fa3b8';
+  g.fillStyle = '#b3b6a2';
   g.font = '600 28px ' + F;
   g.fillText(
     new Date(t0).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) +
@@ -247,11 +234,11 @@ async function intikalKartiCiz() {
   } catch (_) {}
   const K = [
     [km.toLocaleString('tr-TR'), 'km', 'TOPLAM YOL'],
-    [z.sure > 0 ? sY(z.sure) : '–', '', 'SÜRE'],
+    z.surus ? [sY(z.surus), '', 'SÜRÜŞ SÜRESİ'] : [z.sure > 0 ? sY(z.sure) : '–', '', 'SÜRE'],
     [z.oh ? String(z.oh) : '–', z.oh ? 'km/sa' : '', 'ORT. HIZ'],
     [String(bitti ? WPD.length : gecilen.size), '/ ' + WPD.length, 'KONTROL NOKTASI'],
     [String(arac), '', 'ARAÇ'],
-    [String(z.mlN || 0), '', 'MOLA']
+    z.knN ? [(z.mlN || 0) + ' + ' + z.knN, '', 'MOLA + KONAKLAMA'] : [String(z.mlN || 0), '', 'MOLA']
   ];
   const cw = 300,
     ch = 176,
@@ -260,13 +247,13 @@ async function intikalKartiCiz() {
     const x = gx + (i % 3) * (cw + 24),
       y = 1410 + Math.floor(i / 3) * (ch + 24);
     g.fillStyle = 'rgba(255,255,255,.045)';
-    g.strokeStyle = 'rgba(143,232,220,.16)';
+    g.strokeStyle = 'rgba(224,189,110,.2)';
     g.lineWidth = 2;
     g.beginPath();
     g.roundRect(x, y, cw, ch, 24);
     g.fill();
     g.stroke();
-    g.fillStyle = i === 0 ? '#e3b341' : '#2dd4bf';
+    g.fillStyle = '#dcb964';
     g.fillRect(x + cw / 2 - 22, y + 18, 44, 4);
     let f2 = 60;
     // değer + birim genişliği, çizimdeki yazı tipleriyle ölçülür (önceden küçülen boy ölçüme yansımıyordu: "SÜRE" sola kayıyordu)
@@ -292,11 +279,11 @@ async function intikalKartiCiz() {
     if (k[1]) {
       const w0 = g.measureText(k[0]).width;
       g.font = '700 ' + Math.round(f2 * 0.45) + 'px ' + F;
-      g.fillStyle = '#9fb0c6';
+      g.fillStyle = '#b9b9a6';
       g.fillText(k[1], vx + w0 + 12, y + 102);
     }
     g.textAlign = 'center';
-    g.fillStyle = '#8a9bb0';
+    g.fillStyle = '#a1a591';
     g.font = '700 22px ' + F;
     g.fillText(k[2], x + cw / 2, y + 146);
   });
@@ -307,10 +294,10 @@ async function intikalKartiCiz() {
   g.moveTo(140, 1810);
   g.lineTo(W - 140, 1810);
   g.stroke();
-  g.fillStyle = '#e3b341';
+  g.fillStyle = '#e0bd6e';
   g.font = '800 30px ' + F;
   g.fillText('HİSAR İntikal', W / 2, 1858);
-  g.fillStyle = '#6f8196';
+  g.fillStyle = '#8a8e7b';
   g.font = '600 22px ' + F;
   g.fillText(String((CFG && CFG.u) || 'Emniyetli intikal · Tam kontrol').slice(0, 70), W / 2, 1894);
   return cv;

@@ -17,18 +17,20 @@
 body:is(.takipte,.komutan) .ust{padding-top:max(var(--ga-ust) + 4px,8px)}
 .ust>*{pointer-events:auto}
 /* telefonun saat ve pil satırı harita üstünde okunsun (yalnız o satır haritanın üstündeyse) */
-.ust::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:calc(var(--ga-ust)*1.6);background:linear-gradient(rgba(14,24,38,.44),rgba(14,24,38,.4) 18%,rgba(14,24,38,.31) 36%,rgba(14,24,38,.19) 54%,rgba(14,24,38,.08) 74%,rgba(14,24,38,.02) 90%,rgba(14,24,38,0));pointer-events:none}
+.ust::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:calc(var(--ga-ust)*1.6);background:linear-gradient(rgba(10,16,9,.46),rgba(10,16,9,.42) 18%,rgba(10,16,9,.32) 36%,rgba(10,16,9,.2) 54%,rgba(10,16,9,.08) 74%,rgba(10,16,9,.02) 90%,rgba(10,16,9,0));pointer-events:none}
 .ust-eski{display:none!important}
 
 /* sürüş bandı: sıradaki noktaya kalan yol, adı, saati; altında yolun neresinde olunduğu */
-.yol-bant{display:none;padding:13px 16px 5px;border-radius:22px;background:var(--bant,var(--bant-yol));box-shadow:0 8px 26px rgba(6,26,30,.34);color:#fff;overflow:hidden}
+.yol-bant{position:relative;display:none;padding:13px 16px 5px;border-radius:24px;background:var(--bant,var(--bant-yol));box-shadow:inset 0 0 0 1px rgba(255,250,235,.1),inset 0 1px 0 rgba(255,250,235,.2),0 10px 28px rgba(8,18,10,.38);color:#fffdf6;overflow:hidden}
+.yol-bant::before{content:"";position:absolute;inset:0;background:var(--kontur) center/cover no-repeat;opacity:.13;pointer-events:none}
+.yol-bant>*{position:relative}
 body:is(.takipte,.komutan) .yol-bant{display:block}
-body.komutan{--bant:var(--bant-izle);--bant-ic:#1c559f}
-body.molada{--bant:var(--bant-mola);--bant-ic:#87500b}
-body.kesik{--bant:var(--bant-kesik);--bant-ic:#3a4654}
+body.komutan{--bant:var(--bant-izle);--bant-ic:#224a7b}
+body.molada{--bant:var(--bant-mola);--bant-ic:#6f4812}
+body.kesik{--bant:var(--bant-kesik);--bant-ic:#444a40}
 .yol-bant-ust{display:flex;align-items:center;gap:12px}
 .yol-bant-ik{display:grid;place-items:center;flex:none;width:36px;height:40px}
-.yol-bant-ik>.ik{width:34px;height:34px;stroke-width:1.8}
+.yol-bant-ik>.ik{width:34px;height:34px;stroke-width:1.8;color:#f0d794}
 .yol-bant-govde{display:flex;flex-direction:column;flex:1 1 0;gap:1px;min-width:0}
 .yol-bant-govde>b{font-size:28px;font-weight:700;line-height:1.08;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
 .yol-bant-govde>span{font-size:16px;font-weight:500;line-height:1.3;color:rgba(255,255,255,.95)}
@@ -36,7 +38,7 @@ body.kesik{--bant:var(--bant-kesik);--bant-ic:#3a4654}
 body.kesik .yol-bant-govde>span{font-size:var(--y15)}
 .yol-bant-saat{display:flex;flex-direction:column;align-items:flex-end;flex:none;text-align:right}
 .yol-bant-saat>b{font-size:20px;font-weight:650;line-height:1.2;letter-spacing:-.015em;font-variant-numeric:tabular-nums}
-.yol-bant-saat>small{font-size:var(--y13);line-height:1.3;color:rgba(255,255,255,.82)}
+.yol-bant-saat>small{font-size:var(--y13);line-height:1.3;color:rgba(255,253,246,.8)}
 .yol-bant-saat>b:empty+small{display:none}
 /* yol çizgisi: geçilen kısım dolu, noktalar halka, araç mavi nokta. Saatler yaprak açılınca listededir (#noktaList) */
 .yol-bant .ust-hat{height:28px;margin:4px -16px 0;padding:0;border:0;background:none}
@@ -46,11 +48,11 @@ body.kesik .yol-bant-govde>span{font-size:var(--y15)}
 .ana-alt{top:auto;bottom:calc(max(var(--ph,0px),var(--ga-alt)) + 26px);align-items:flex-end}
 .ana-ust-sol{max-width:calc(100% - 60px)}
 /* harita düğmeleri tek kutuda, aralarında ince çizgi */
-.ana-fab{flex-flow:column;gap:1px;max-height:none;margin-left:auto;border-radius:16px;background:var(--cizgi);box-shadow:var(--golge-2);overflow:hidden;pointer-events:auto}
+.ana-fab{flex-flow:column;gap:1px;max-height:none;margin-left:auto;border-radius:17px;background:var(--cizgi);box-shadow:var(--golge-2);overflow:hidden;pointer-events:auto}
 .ana-fab>*{order:0!important}
-.ana-fab>.yuzen{width:46px;height:46px;border-radius:0;background:var(--yuzey-1);box-shadow:none;color:var(--yazi-2)}
+.ana-fab>.yuzen{width:47px;height:47px;border-radius:0;background:var(--yuzey-1);box-shadow:none;color:var(--yazi-2)}
 .ana-fab>.yuzen:active{transform:none;background:var(--yuzey-3)}
-.ana-fab>.yuzen>.ik{width:22px;height:22px}
+.ana-fab>.yuzen>.ik{width:22px;height:22px;stroke-width:1.7}
 #fBildir>.ik{color:var(--kehribar)}
 /* harita konumu izlerken mavi (280 konumDugmeYaz) */
 #fOrtala.bagli{color:var(--mavi)}
@@ -88,17 +90,18 @@ body.haritaSec .bant{top:calc(var(--ga-ust) + 10px)}
 
 /* ── Alt yaprak ── */
 .panel{position:absolute;right:0;bottom:calc(var(--gezinme-y) + var(--ga-alt));left:0;gap:0;max-height:min(60%,calc(100% - var(--gezinme-y) - var(--ga-alt) - var(--hh,60px) - 170px));margin:0;padding:0 max(var(--kenar),var(--ga-sag)) 0 max(var(--kenar),var(--ga-sol));border:0;border-radius:var(--kose-3) var(--kose-3) 0 0;background:var(--yuzey-1);box-shadow:var(--golge-yaprak)}
+.panel::before,body.tkAcik .gezinme::before{content:"";position:absolute;z-index:2;top:0;right:22%;left:22%;height:1px;background:var(--cizgi-isik);pointer-events:none}
 .bilgi-panel>.tutac{height:20px;margin-bottom:0}
 /* yaprak buralardan da çekilir (120) */
 .ara-cubuk,.ana-guz,.ana-eta{touch-action:none}
 /* arama satırı: tek arama yeri; sağında hesap */
-.ara-cubuk{display:flex;align-items:center;flex:none;height:50px;margin-bottom:12px;padding-right:3px;border-radius:16px;background:var(--yuzey-3)}
+.ara-cubuk{display:flex;align-items:center;flex:none;height:52px;margin-bottom:12px;padding-right:4px;border-radius:17px;background:var(--kuyu);box-shadow:var(--kuyu-golge)}
 .ara-ac{display:flex;align-items:center;flex:1 1 auto;gap:11px;min-width:0;height:100%;padding:0 8px 0 15px;border-radius:16px;color:var(--yazi-3);font-size:var(--y17);letter-spacing:-.01em;text-align:left}
-.ara-ac>.ik{width:21px;height:21px;stroke-width:2.1;color:var(--yazi-2)}
+.ara-ac>.ik{width:21px;height:21px;stroke-width:2;color:var(--vurgu)}
 .ara-ac:active{opacity:.6}
 .ara-mik{display:none!important}
 .ara-hesap{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%}
-.ara-hesap>.avatar{width:34px;height:34px;background:var(--ana);color:#fff;font-size:14px;font-weight:600}
+.ara-hesap>.avatar{width:36px;height:36px;background:var(--altin-dolgu);box-shadow:inset 0 1px 0 rgba(255,250,232,.6);color:var(--altin-yazi);font-size:14px;font-weight:700}
 .ara-hesap>.avatar:empty::before{content:"?"}
 .ara-hesap:active{opacity:.7}
 body:is(.takipte,.komutan,.tkAcik,.ytAcik) .ara-cubuk{display:none}
@@ -150,20 +153,20 @@ body.hareket .ana-isler{padding-top:4px}
 /* dört iş */
 .ana-dort{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:none;gap:9px}
 .ana-is{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:0;border:0;background:none;color:var(--yazi-2);font-size:12.5px;font-weight:500;line-height:15px;letter-spacing:-.005em;text-align:center}
-.ana-is-ik{display:grid;place-items:center;width:100%;height:50px;border-radius:16px;background:var(--yuzey-3);transition:background var(--sure-2) linear}
-.ana-is-ik>.ik{width:24px;height:24px;stroke-width:1.75;color:var(--vurgu)}
+.ana-is-ik{display:grid;place-items:center;width:100%;height:50px;border-radius:17px;background:var(--kutu);box-shadow:var(--kutu-golge)}
+.ana-is-ik>.ik{width:24px;height:24px;stroke-width:1.65;color:var(--vurgu)}
 .ana-is:active>.ana-is-ik{background:var(--yuzey-4)}
 .ana-is.on>.ana-is-ik{background:var(--vurgu-zemin)}
 .ana-is.on{color:var(--vurgu-acik)}
 .ana-is>.sekme-nokta{top:-3px;right:-2px;left:auto;background:var(--kirmizi-dolu);box-shadow:0 0 0 2.5px var(--yuzey-1)}
 .ana-is>.rozet{position:absolute;top:-5px;right:-4px;box-shadow:0 0 0 2.5px var(--yuzey-1)}
 /* ana düğme: "Yola çık"; süren işte sakin kırmızı "Durdur", izlerken sade "İzlemeyi bırak" */
-.ana-yol{flex:none;flex-direction:row;justify-content:center;gap:8px;max-width:58%;height:50px;padding:0 20px 0 17px;border-radius:16px;background:var(--ana);color:#fff;font-size:var(--y17);font-weight:650;line-height:1.15;letter-spacing:-.012em;transition:transform var(--sure-1) var(--egri)}
+.ana-yol{flex:none;flex-direction:row;justify-content:center;gap:8px;max-width:58%;height:50px;padding:0 21px 0 18px;border-radius:17px;background:var(--ana-dolgu);box-shadow:var(--ana-golge);color:var(--ana-yazi);font-size:var(--y17);font-weight:650;line-height:1.15;letter-spacing:-.012em;transition:transform var(--sure-1) var(--egri)}
 .ana-yol>.ik{width:19px;height:19px;stroke-width:2}
 .ana-yol:active{transform:scale(.97)}
 .ana-dur-ik,.ana-yol:is(.stop,.birak)>.ana-yol-ik{display:none}
-.ana-yol.stop{padding:0 20px;background:linear-gradient(var(--kirmizi-zemin),var(--kirmizi-zemin)) var(--yuzey-1);color:var(--kirmizi)}
-.ana-yol.birak{padding:0 16px;background:var(--dolgu);color:var(--yazi);font-size:var(--y15);font-weight:600}
+.ana-yol.stop{padding:0 20px;background:linear-gradient(var(--kirmizi-zemin),var(--kirmizi-zemin)) var(--yuzey-1);box-shadow:inset 0 0 0 1px var(--kirmizi-zemin);color:var(--kirmizi)}
+.ana-yol.birak{padding:0 16px;background:var(--kutu);box-shadow:var(--kutu-golge);color:var(--yazi);font-size:var(--y15);font-weight:600}
 /* yolda: solda kalan süre, yol ve varış; sağda Durdur */
 .ana-eta{display:none}
 body.hareket .ana-guz{display:none}
@@ -190,10 +193,10 @@ body.hareket .ana-eta{display:flex;flex-direction:column;justify-content:center;
 .nk>.kes{flex:1 1 0}
 .nk>.kes>small{margin-right:6px;font-size:var(--y13);color:var(--yazi-3)}
 .nk>b{flex:none;font-weight:500;color:var(--yazi-3);font-variant-numeric:tabular-nums}
-.nk.g::before{background:var(--ana)}
-.nk.g::after{border-color:var(--ana);background:var(--ana)}
+.nk.g::before{background:var(--vurgu)}
+.nk.g::after{border-color:var(--vurgu);background:var(--vurgu)}
 .nk.s{color:var(--yazi);font-weight:600}
-.nk.s::after{border-color:var(--ana)}
+.nk.s::after{border-color:var(--vurgu)}
 .nk.s>b{font-weight:600;color:var(--vurgu-acik)}
 
 /* ── Bütün özellikler: alttan açılan tek yaprak, sade simge ızgarası ── */
@@ -204,12 +207,13 @@ body.hareket .ana-eta{display:flex;flex-direction:column;justify-content:center;
 .menu-tutac{display:grid;place-items:center;flex:none;height:22px;cursor:grab;touch-action:none}
 .menu-tutac>i{width:36px;height:5px;border-radius:3px;background:var(--yuzey-4)}
 .menu-cekmece>.cekmece-bas{gap:4px;min-height:0;padding:0 8px 12px 16px;touch-action:none}
-.menu-ara{flex:1 1 auto;border-color:transparent;border-radius:16px;background:var(--yuzey-3)}
+.menu-ara{flex:1 1 auto;border-color:transparent;border-radius:17px;background:var(--kuyu)}
+.menu-ara:not(:focus-within){box-shadow:var(--kuyu-golge)}
 .menu-ara>.girdi{font-size:var(--y17)}
 .menu-govde{padding:0 12px 24px}
 .menu-gizli,.menu-elendi,.menu-cekmece:not(.ariyor) .menu-ek{display:none!important}
-.menu-hesap{width:100%;min-height:62px;margin-bottom:18px;border:0;border-radius:var(--kose-2);background:var(--yuzey-3)}
-.menu-hesap>.avatar{background:var(--ana);color:#fff}
+.menu-hesap{width:100%;min-height:62px;margin-bottom:18px;border:0;border-radius:var(--kose-2);background:var(--kutu);box-shadow:var(--kutu-golge)}
+.menu-hesap>.avatar{background:var(--altin-dolgu);color:var(--altin-yazi)}
 .menu-hesap>.avatar:empty::before{content:"?"}
 .menu-cekmece.ariyor .menu-hesap{display:none}
 .menu-grup{margin-bottom:14px}
@@ -217,7 +221,7 @@ body.hareket .ana-eta{display:flex;flex-direction:column;justify-content:center;
 .menu-cekmece:not(.ariyor) .menu-grup>.liste{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border:0;border-radius:0;background:none;overflow:visible}
 .menu-cekmece:not(.ariyor) .menu-grup>.liste>.satir{position:relative;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0;min-height:88px;padding:4px 2px;border:0;border-radius:18px;background:none;text-align:center}
 .menu-cekmece:not(.ariyor) .menu-grup>.liste>.satir:active>.ik{background:var(--yuzey-4)}
-.menu-grup>.liste>.satir>.ik{flex:none;width:58px;height:54px;padding:14px 16px;border-radius:18px;background:var(--yuzey-3);color:var(--vurgu);stroke-width:1.7}
+.menu-grup>.liste>.satir>.ik{flex:none;width:58px;height:54px;padding:14px 16px;border-radius:18px;background:var(--kutu);box-shadow:var(--kutu-golge);color:var(--vurgu);stroke-width:1.65}
 .menu-cekmece:not(.ariyor) .menu-grup>.liste>.satir>.satir-govde{flex:none;width:100%}
 .menu-cekmece:not(.ariyor) .menu-grup .satir-ad{font-size:12.5px;font-weight:500;line-height:1.22;overflow-wrap:break-word}
 .menu-cekmece:not(.ariyor) .menu-grup>.liste .satir-alt{display:none}
@@ -245,7 +249,7 @@ body.hareket .ana-eta{display:flex;flex-direction:column;justify-content:center;
    düşünürken kenarında yay döner. */
 /* Yeri birkaç sayıdan çıkar, durumlar yalnız bu sayıları değiştirir: --kp düğmenin altındaki yaprağın boyu, --ka yaprakla arası, --kyan ekranın
    kenarından uzaklık, --kust çıkabileceği en yukarı yer. Yaprak açılınca onun üstüne çekilir; sağdaki düğme kutusuna ve hız göstergesine binmez. */
-.ses-kure{--kp:var(--ph,200px);--ka:16px;--kyan:max(12px,var(--ga-sag));--kust:calc(var(--fb,120px) + 12px);position:absolute;z-index:calc(var(--z-panel) - 2);top:min(max(var(--kust),var(--kure-y)),calc(100% - var(--kp) - var(--ka) - 58px));right:var(--kyan);display:grid;place-items:center;width:58px;height:58px;padding:0;border-radius:50%;background:linear-gradient(160deg,#17978c,#086961);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 6px 18px rgba(6,50,48,.38),0 1px 3px rgba(0,0,0,.24);color:#fff;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .32s var(--egri),opacity var(--sure-2)}
+.ses-kure{--kp:var(--ph,200px);--ka:16px;--kyan:max(12px,var(--ga-sag));--kust:calc(var(--fb,120px) + 12px);position:absolute;z-index:calc(var(--z-panel) - 2);top:min(max(var(--kust),var(--kure-y)),calc(100% - var(--kp) - var(--ka) - 58px));right:var(--kyan);display:grid;place-items:center;width:58px;height:58px;padding:0;border:2px solid transparent;border-radius:50%;background:radial-gradient(circle at 50% 22%,#3b6a4e,#1c3d2b 62%,#132c1f) padding-box,var(--altin-dolgu) border-box;box-shadow:0 7px 20px rgba(8,18,10,.42),0 1px 3px rgba(0,0,0,.3);color:#f2dca4;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .32s var(--egri),opacity var(--sure-2)}
 .ses-kure[hidden]{display:none}
 /* kullanıcı yerini değiştirmediyse: sağda, yaprağın hemen üstünde */
 .ses-kure.ilk{top:auto;bottom:calc(var(--kp) + var(--ka));transition:transform .32s var(--egri),opacity var(--sure-2),bottom .32s var(--egri)}
@@ -262,9 +266,9 @@ body.harita-dar :is(#fAra,#fKatman,#fBildir,.ana-pusula),body.hiz-dar .ana-hiz{d
 .ses-kure>*{grid-area:1/1;pointer-events:none}
 .ses-kure>.ik{width:27px;height:27px;stroke-width:1.9;transition:opacity var(--sure-2) linear}
 /* dinlerken dışa açılan halka */
-.ses-kure>.k1{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 3px #17978c;opacity:0}
+.ses-kure>.k1{position:absolute;inset:-2px;border-radius:50%;box-shadow:0 0 0 3px #dcb964;opacity:0}
 /* düşünürken kenarda dönen yay */
-.ses-kure>.k2{position:absolute;inset:-4px;border:3px solid transparent;border-top-color:var(--vurgu);border-right-color:var(--vurgu);border-radius:50%;opacity:0}
+.ses-kure>.k2{position:absolute;inset:-6px;border:3px solid transparent;border-top-color:#f0d794;border-right-color:#f0d794;border-radius:50%;opacity:0}
 /* ses çizgileri */
 .ses-kure>.k3{display:flex;align-items:center;gap:3px;height:24px;opacity:0}
 .ses-kure>.k3>i{width:3.5px;height:100%;border-radius:2px;background:currentColor;transform:scaleY(.35)}
@@ -321,8 +325,8 @@ body:is(.ytAcik:not(.ytYolda),.tkAcik,.sarjda,.panel-buyuk) .ses-kure{display:no
 
 /* ── Yer kartı: en büyük düğme yola çıkmak ── */
 .pd-alt{display:grid;grid-template-columns:1fr 1fr;border-top:0;padding-top:0}
-.pd-git{grid-column:1/-1;background:var(--ana);color:#fff}
-.pd-git>.ik{color:#fff}
+.pd-git{grid-column:1/-1;background:var(--ana-dolgu);box-shadow:var(--ana-golge);color:var(--ana-yazi)}
+.pd-git>.ik{color:inherit}
 .ara-ozellik{margin-bottom:var(--b3)}
 /* yer kartı haritayı karartmaz: iğne ve çevresi görünür (Google Maps gibi) */
 #ovPoi::before{background:none}
@@ -332,7 +336,8 @@ body:is(.ytAcik:not(.ytYolda),.tkAcik,.sarjda,.panel-buyuk) .ses-kure{display:no
 
 /* ── Arama sayfası: üstte tek satır (geri, kutu) ── */
 #ovAra .ara-bas{gap:2px;min-height:64px;padding:8px calc(14px + var(--ga-sag)) 8px calc(12px + var(--ga-sol));border-bottom:0}
-#ovAra .ara-bas>.girdi-kap{flex:1 1 auto;border-color:transparent;border-radius:16px;background:var(--yuzey-3)}
+#ovAra .ara-bas>.girdi-kap{flex:1 1 auto;border-color:transparent;border-radius:17px;background:var(--kuyu)}
+#ovAra .ara-bas>.girdi-kap:not(:focus-within){box-shadow:var(--kuyu-golge)}
 #ovAra .ara-bas>.girdi-kap:focus-within{border-color:var(--vurgu)}
 #ovAra .p-sabit{padding-top:0;padding-bottom:var(--b2)}
 #ovAra .p-govde{padding-top:0}

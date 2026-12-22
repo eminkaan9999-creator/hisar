@@ -252,7 +252,7 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
     g.fillStyle = '#e9e5dd';
     g.fillRect(0, 0, mw, mh);
   }
-  // güzergâh: gölge, beyaz kenar, kalan kırmızı, geçilen yeşil (ana haritadaki gibi); kalan yolda gidiş yönü okları
+  // güzergâh: gölge, koyu kenar, kalan mavi, geçilen yeşil (ana haritadaki gibi, css --yol…); kalan yolda gidiş yönü okları
   const i = idxAt(prog),
     here = pointAt(prog),
     kalan = [here].concat(R.slice(i + 1)),
@@ -272,11 +272,11 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
   g.shadowColor = 'rgba(0,0,0,.55)';
   g.shadowBlur = 16;
   g.shadowOffsetY = 4;
-  cizgi(R, '#fff', 19);
+  cizgi(R, '#0d2c5e', 19);
   g.shadowColor = 'transparent';
   g.shadowBlur = g.shadowOffsetY = 0;
-  cizgi(kalan, '#d9363e', 12);
-  if (prog > 0) cizgi(gec, '#22a05a', 12);
+  cizgi(kalan, '#3a86ff', 12);
+  if (prog > 0) cizgi(gec, '#46b580', 12);
   gorselOklar(g, kalan.map(pr));
   // yazılar üst üste binmesin: yerleşen her kutu (araç, nokta, yazı) burada tutulur
   const kutu = [];
@@ -315,10 +315,10 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
     const son = k === last();
     g.beginPath();
     g.arc(p.x, p.y, p.s === 'bur' || son ? 18 : 14, 0, 7);
-    g.fillStyle = p.s === 'gec' ? '#22a05a' : p.s === 'bur' ? '#ffc94a' : son ? '#d9363e' : '#fff';
+    g.fillStyle = p.s === 'gec' ? '#46b580' : p.s === 'bur' ? '#ffc94a' : son ? '#d9363e' : '#fff';
     g.fill();
     g.lineWidth = 6;
-    g.strokeStyle = p.s === 'gec' || son ? '#fff' : '#101a28';
+    g.strokeStyle = p.s === 'gec' || son ? '#fff' : '#12170f';
     g.stroke();
   });
   // nokta yazıları: önce varış, çıkış, sıradaki ve bulunulan; sonra öbürleri sırayla. Sığmayan yalnız koduyla, o da sığmazsa yazısız
@@ -346,7 +346,7 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
         by = Math.max(r.y, Math.min(p.y, r.y + r.h));
       g.lineCap = 'round';
       [
-        ['#101a28', 7],
+        ['#12170f', 7],
         ['#fff', 3]
       ].forEach(([c, w]) => {
         g.strokeStyle = c;
@@ -360,15 +360,15 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
     g.shadowColor = 'rgba(0,0,0,.45)';
     g.shadowBlur = 12;
     g.shadowOffsetY = 3;
-    tvKutu(g, r.x, r.y, r.w, r.h, 14, '#0f1928');
+    tvKutu(g, r.x, r.y, r.w, r.h, 14, '#10150e');
     g.shadowColor = 'transparent';
     g.shadowBlur = g.shadowOffsetY = 0;
     tvKutu(g, r.x, r.y, r.w, r.h, 14, null, 'rgba(255,255,255,.24)');
     let x = r.x + (w1 ? 6 : 14);
     if (w1) {
-      tvKutu(g, x, r.y + 6, w1, r.h - 12, 9, p.s === 'gec' ? '#1f8f50' : p.s === 'bur' ? '#ffc94a' : k === last() ? '#c5303a' : '#33445c');
+      tvKutu(g, x, r.y + 6, w1, r.h - 12, 9, p.s === 'gec' ? '#1f8f50' : p.s === 'bur' ? '#ffc94a' : k === last() ? '#c5303a' : '#3a4532');
       g.font = F1;
-      g.fillStyle = p.s === 'bur' ? '#1b2330' : '#fff';
+      g.fillStyle = p.s === 'bur' ? '#1c1705' : '#fff';
       g.fillText(kd, x + 12, r.y + r.h / 2 + 1);
       x += w1 + 11;
     }
@@ -390,7 +390,7 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
       r = yerlestir(x, y, g.measureText(t).width + 26, 42);
     if (!r) return;
     tvKutu(g, r.x, r.y, r.w, r.h, 9, '#fff', '#1f6fd6');
-    g.fillStyle = '#14202f';
+    g.fillStyle = '#171c12';
     g.fillText(t, r.x + 13, r.y + r.h / 2 + 1);
   });
   // harita inmediyse ya da yazısızsa (uydu karoları) yer adları telefondaki listelerden: ülkeler, il ve ilçe merkezleri, yurt dışındaki
@@ -432,7 +432,7 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
           g.fill();
         }
         g.lineWidth = 7;
-        g.strokeStyle = adsiz ? 'rgba(8,13,20,.88)' : 'rgba(255,255,255,.92)';
+        g.strokeStyle = adsiz ? 'rgba(10,14,8,.88)' : 'rgba(255,255,255,.92)';
         g.strokeText(x.ad, r.x + 4, r.y + h / 2);
         g.fillStyle = adsiz ? (x.deniz ? '#b5d8fb' : '#fff') : x.deniz ? '#3f6fae' : x.il ? '#20242b' : '#3b4048';
         g.fillText(x.ad, r.x + 4, r.y + h / 2);
@@ -503,7 +503,7 @@ function gorselAracIsaret(g, x, y, r, ust, yon, simge, renk, hale) {
   g.strokeStyle = renk;
   g.stroke();
   if (!(ust && tvCiz(g, 'u-' + ust, x, y, r * 1.62, { don: yon || 0 })))
-    tvCiz(g, 'i-' + (simge || 'konvoy'), x, y, r * 1.15, { renk: '#14202f', kal: 2.2 });
+    tvCiz(g, 'i-' + (simge || 'konvoy'), x, y, r * 1.15, { renk: '#171c12', kal: 2.2 });
   g.restore();
 }
 // Konvoydaki öbür araçlar (480): konumu son 15 dakikada gelenler {ll, yon, u, ik, plaka}
@@ -570,7 +570,7 @@ function gorselVeri() {
     molada = bitti ? null : dene(() => yolMola(), null),
     yola = prog > 0 || gecilen.size > 0,
     // izlenen konvoydan konum gelmiyor: "şimdi" yerine son konumun saati yazılır; hız ve varış saati uydurulmaz
-    sonK = !bitti && yayinKesik() ? hm(CS.taban.t) : '';
+    sonK = !bitti && yayinKesik() ? saatTarih(CS.taban.t) : '';
   let n = -1;
   for (let k = 1; k < ORD.length; k++)
     if (!gecilen.has(k)) {
@@ -588,14 +588,24 @@ function gorselVeri() {
       prog: bitti ? top : prog,
       baslik: rotaAdi() || 'İntikal durumu',
       ton: bitti ? 'bitti' : molada ? 'mola' : yola ? 'yol' : 'hazir',
+      kon: !!(molada && molada.kon),
       durum: bitti
         ? 'İntikal tamamlandı'
         : molada
-          ? 'Molada'
+          ? molada.kon
+            ? 'Konaklama'
+            : 'Molada'
           : d2 === 'Hareket edildi'
             ? 'Yola çıkıldı'
             : d1 + (d2 ? ' ' + d2.toLocaleLowerCase('tr-TR') : ''),
-      durumEk: molada ? 'Mola başlangıcı ' + hm(molada.ts) : bitti && bitT ? 'Saat ' + hm(bitT) : sonK && 'Son konum ' + sonK,
+      // gün, kalıcı belgede tarihle yazar ("23 Ara 08.00"); ekrandaki "yarın" ertesi gün okununca yanıltır
+      durumEk: molada
+        ? molada.kon && molada.kalk
+          ? 'Kalkış ' + saatTarih(molada.kalk)
+          : (molada.kon ? 'Başlangıç ' : 'Mola başlangıcı ') + saatTarih(molada.ts)
+        : bitti && bitT
+          ? 'Saat ' + hm(bitT)
+          : sonK && 'Son konum ' + sonK,
       yer: ll ? gorselYerYazi(ll) : '',
       mgrs: ll ? dene(() => mgrsDen(+ll[0], +ll[1], 5), '') : ''
     };
@@ -609,7 +619,7 @@ function gorselVeri() {
     const o = dene(() => intikalOzet(), {});
     V.G = [
       ['bayrak', 'Varış', bitT ? hm(bitT) : '–'],
-      ['sure', 'Toplam süre', o.sure > 60000 ? sureYaz(o.sure) : '–'],
+      o.surus ? ['sure', 'Yolda geçen süre', sureYaz(o.surus)] : ['sure', 'Toplam süre', o.sure > 60000 ? sureYaz(o.sure) : '–'],
       ['rota', 'Yol', km(top)],
       ['hiz', 'Ortalama hız', o.oh ? o.oh + ' km/sa' : '–']
     ];
@@ -618,13 +628,15 @@ function gorselVeri() {
       plan = dene(() => dtgZaman(yon === 'G' ? N().tG : N().tD), 0);
     V.G = yola
       ? [
-          ['bayrak', 'Tahmini varış', va ? hm(va) : '–'],
-          ['sure', 'Kalan süre', va ? sureYaz(Math.max(0, va - Date.now())) : '–'],
+          ['bayrak', 'Tahmini varış', va ? saatTarih(va) : '–'],
+          ['sure', 'Kalan süre', va ? sureYaz(Math.max(0, kalanSurus())) : '–'],
           ['rota', 'Kalan yol', km(kal)],
           ['hiz', 'Hız', hiz != null ? hiz + ' km/sa' : '–']
         ]
       : [
-          plan ? ['saat', 'Planlı hareket', hm(plan)] : ['saat', 'Şimdi çıkılsa', hm(Date.now() + (top / ortHiz()) * 1000) + ' varış'],
+          plan
+            ? ['saat', 'Planlı hareket', saatTarih(plan)]
+            : ['saat', 'Şimdi çıkılsa', saatTarih(Date.now() + (top / ortHiz()) * 1000) + ' varış'],
           ['sure', 'Yol süresi', '~' + sureYaz((top / ortHiz()) * 1000)],
           ['rota', 'Yol', km(top)],
           ['konum', 'Nokta', String(ORD.length)]
@@ -641,7 +653,7 @@ function gorselVeri() {
   });
   V.N = ORD.map((_, k) => {
     const s = bitti ? 'gec' : st(k),
-      z = noktaSaati(k);
+      z = noktaAni(k);
     return {
       k,
       s,
@@ -649,7 +661,7 @@ function gorselVeri() {
       ad: ad(k),
       d: WPD[k],
       mola: mola(k),
-      saat: s === 'bur' ? sonK || 'şimdi' : s === 'gec' ? z : yola && !sonK ? '~' + hm(eta(k)) : '',
+      saat: s === 'bur' ? sonK || 'şimdi' : s === 'gec' ? (z ? saatTarih(z, +an) : '') : yola && !sonK ? '~' + saatTarih(eta(k), +an) : '',
       hava: s === 'gec' ? null : HV[k] || null
     };
   });
@@ -681,17 +693,17 @@ function gorselVeri() {
   return V;
 }
 const GR = {
-  zemin: '#0d1622',
-  kart: '#152132',
-  kenar: '#263750',
-  yazi: '#ffffff',
-  yazi2: '#c6d2e0',
-  yazi3: '#8fa1b8',
-  altin: '#dcb56c',
-  bitti: '#2fbf71',
-  yol: '#2fbf71',
-  mola: '#ffb938',
-  hazir: '#5aa9ff'
+  zemin: '#0c110b',
+  kart: '#161c14',
+  kenar: '#2e3829',
+  yazi: '#fdfaf0',
+  yazi2: '#d2d0c0',
+  yazi3: '#a1a591',
+  altin: '#e0bd6e',
+  bitti: '#46b580',
+  yol: '#46b580',
+  mola: '#ffb04d',
+  hazir: '#6aa8ff'
 };
 // Görseli çizer. alt: inen harita altlığı ({cv, F, adsiz}); verilmezse harita yerine düz zemin ve il/ilçe adları. yk: yükselti (gorselYukselti).
 // Boy, telefon ekranına (1080 × ≈2340) tam sığacak kadar tutulur: büyütmeden okunur
@@ -743,10 +755,11 @@ function gorselBaslik(g, V, W, M) {
   }
   const H = 212 + S.length * 64,
     z = g.createLinearGradient(0, 0, 0, H);
-  z.addColorStop(0, '#0a121e');
-  z.addColorStop(1, '#13233a');
+  z.addColorStop(0, '#0f2418');
+  z.addColorStop(1, '#1f4a35');
   g.fillStyle = z;
   g.fillRect(0, 0, W, H);
+  tvKontur(g, 0, 0, W, H, '#f3dda0', 0.13);
   tvTurkiye(g, W - M - 350, 12, 350, V.top ? R : null);
   tvYaz(g, 'HİSAR', M, 66, { b: 42, k: 800, r: GR.altin, a: 7 });
   tvYaz(g, (CFG && CFG.u) || 'İntikal durumu', M, 106, { b: 27, k: 700, r: GR.yazi2, w: 580, en: 22 });
@@ -755,7 +768,7 @@ function gorselBaslik(g, V, W, M) {
   g.font = '800 22px ' + TV.F;
   const yw = g.measureText(yn).width + 32,
     dy = H - 24;
-  tvKutu(g, M, dy - 29, yw, 40, 20, 'rgba(220,181,108,.14)', 'rgba(220,181,108,.6)');
+  tvKutu(g, M, dy - 29, yw, 40, 20, 'rgba(224,189,110,.14)', 'rgba(224,189,110,.6)');
   tvYaz(g, yn, M + 16, dy - 1, { b: 22, k: 800, r: GR.altin });
   tvYaz(
     g,
@@ -792,8 +805,8 @@ function gorselDurum(g, V, x, y, w) {
   g.beginPath();
   g.arc(cx, cy, 40, 0, 7);
   g.fill();
-  tvCiz(g, 'i-' + { bitti: 'damali-bayrak', mola: 'kahve', yol: 'navigasyon', hazir: 'onay' }[V.ton], cx, cy, 44, {
-    renk: '#0d1622',
+  tvCiz(g, 'i-' + (V.kon ? 'otel' : { bitti: 'damali-bayrak', mola: 'kahve', yol: 'navigasyon', hazir: 'onay' }[V.ton]), cx, cy, 44, {
+    renk: '#0c110b',
     kal: 2.4
   });
   const tx = x + 128,
@@ -809,15 +822,15 @@ function gorselDurum(g, V, x, y, w) {
     yh = 38,
     o = Math.max(0, Math.min(1, V.prog / Math.max(1, V.top))),
     px = yx + yw * o;
-  tvKutu(g, yx - 14, yy, yw + 28, yh, yh / 2, '#2c3a4e');
+  tvKutu(g, yx - 14, yy, yw + 28, yh, yh / 2, '#343e2e');
   if (o > 0) {
     g.save();
     g.beginPath();
     tvKose(g, yx - 14, yy, yw + 28, yh, yh / 2);
     g.clip();
     const z2 = g.createLinearGradient(yx, 0, px, 0);
-    z2.addColorStop(0, '#1b7f47');
-    z2.addColorStop(1, '#2fbf71');
+    z2.addColorStop(0, '#1f6a48');
+    z2.addColorStop(1, '#46b580');
     g.fillStyle = z2;
     g.fillRect(yx - 14, yy, px - yx + (o < 1 ? 14 : 28), yh);
     g.restore();
@@ -839,7 +852,7 @@ function gorselDurum(g, V, x, y, w) {
     g.fillStyle = p.s === 'gec' ? '#eafff2' : p.s === 'bur' ? '#ffc94a' : '#fff';
     g.fill();
     g.lineWidth = uc ? 6 : 4;
-    g.strokeStyle = p.s === 'gec' ? '#1b7f47' : p.k === V.N.length - 1 ? '#d9363e' : '#0d1622';
+    g.strokeStyle = p.s === 'gec' ? '#1f6a48' : p.k === V.N.length - 1 ? '#d9363e' : '#0c110b';
     g.stroke();
   });
   // araç yolun üstünde, gidiş yönüne (sağa) dönük
@@ -917,8 +930,8 @@ function gorselYukseltiCiz(g, V, yk, x, y, w) {
     yk.h.forEach((m, i) => (i ? g.lineTo(px(i), py(m)) : g.moveTo(px(0), py(m))));
   };
   [
-    [ax, ox, '47,191,113', '#46d98a'],
-    [ox, ax + aw, '90,169,255', '#7dbbff']
+    [ax, ox, '70,181,128', '#6fd6a3'],
+    [ox, ax + aw, '224,189,110', '#ecd291']
   ].forEach(([a, b, r, c]) => {
     if (b - a < 1) return;
     g.save();
@@ -974,10 +987,10 @@ function gorselYukseltiCiz(g, V, yk, x, y, w) {
     const tw = g.measureText(t).width + 24,
       tx = Math.max(ax, Math.min(ax + aw - tw, ix - tw / 2)),
       ty = iy - 52 < y + 50 ? iy + 16 : iy - 52;
-    tvKutu(g, tx, ty, tw, 36, 10, 'rgba(10,17,28,.88)');
+    tvKutu(g, tx, ty, tw, 36, 10, 'rgba(12,17,11,.88)');
     tvYaz(g, t, tx + 12, ty + 27, { b: 24, k: 800 });
   };
-  if (!V.yola || V.bitti || Math.abs(px(iE) - ox) > 130) isaret(px(iE), yk.en, '#dcb56c', V.yola && !V.bitti ? '' : yaz_(yk.en));
+  if (!V.yola || V.bitti || Math.abs(px(iE) - ox) > 130) isaret(px(iE), yk.en, '#e0bd6e', V.yola && !V.bitti ? '' : yaz_(yk.en));
   if (V.yola && !V.bitti) isaret(ox, om, '#1f6fd6', 'Şimdi ' + yaz_(om));
   return y + h;
 }
@@ -997,10 +1010,10 @@ function gorselNoktalar(g, V, x, y, w) {
       bx = x + s * cw + 24,
       cy = y + 14 + r * rh + rh / 2,
       nx = bx + zw + 28,
-      renk = p.s === 'gec' ? '#2fbf71' : p.s === 'bur' ? '#ffc94a' : '#52657f';
+      renk = p.s === 'gec' ? '#46b580' : p.s === 'bur' ? '#ffc94a' : '#6a745f';
     // noktaları birleştiren çizgi
     if (r < sat - 1 && i < V.N.length - 1) {
-      g.strokeStyle = V.N[i + 1].s === 'gec' ? '#2fbf71' : '#3a4c66';
+      g.strokeStyle = V.N[i + 1].s === 'gec' ? '#46b580' : '#3f4938';
       g.lineWidth = 6;
       g.beginPath();
       g.moveTo(nx, cy);
@@ -1076,7 +1089,7 @@ function gorselHavaArac(g, V, x, y, w) {
     g.beginPath();
     tvKose(g, ax + 1, y + 1, bw - 2, h - 2, 25);
     g.clip();
-    g.fillStyle = '#2c3a4e';
+    g.fillStyle = '#343e2e';
     g.fillRect(ax, yy - 36, bw, 72);
     g.strokeStyle = 'rgba(255,255,255,.35)';
     g.lineWidth = 3;

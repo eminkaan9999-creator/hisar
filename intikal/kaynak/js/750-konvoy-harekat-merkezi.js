@@ -80,7 +80,8 @@ function hxOlaylar() {
       if (!isFinite(e.k) || e.k < 0 || e.k >= WPD.length) return;
       if (e.t === 'gec') O.push({ ts: e.ts, ik: 'onay', ton: 'olumlu', tx: kod(e.k) + ' ' + ad(e.k) + ' geçildi', c: 'g' });
       else if (e.t === 'var') O.push({ ts: e.ts, ik: 'damali-bayrak', ton: 'olumlu', tx: ad(e.k) + ' – varıldı', c: 'g' });
-      else if (e.t === 'mx') O.push({ ts: e.ts, ik: 'kahve', ton: 'uyari', tx: 'Mola · ' + molaYerKisa(e), c: 'm' });
+      else if (e.t === 'mx')
+        O.push({ ts: e.ts, ik: e.kon ? 'otel' : 'kahve', ton: 'uyari', tx: (e.kon ? 'Konaklama · ' : 'Mola · ') + molaYerKisa(e), c: 'm' });
     });
   } catch (_) {}
   try {
@@ -350,7 +351,7 @@ function hxGuncelle() {
   } catch (_) {}
   yaz($('hxK'), kal == null || !isFinite(kal) ? '–' : kal >= 100 ? String(Math.round(kal)) : kal.toFixed(1).replace('.', ','));
   gizle($('hxK').nextElementSibling, kal == null || !isFinite(kal));
-  yaz($('hxV'), kal != null && kal <= 0.3 ? 'Varıldı' : va ? hm(va) : '–');
+  yaz($('hxV'), kal != null && kal <= 0.3 ? 'Varıldı' : va ? saatGun(va) : '–');
   htmlYaz(
     $('hxListe'),
     S.length
@@ -376,7 +377,7 @@ function hxGuncelle() {
               '</span><span class="satir-govde"><span class="satir-ad kes">' +
               esc(o.plaka || 'Araç') +
               '</span><span class="satir-alt">' +
-              esc([r.sir, o.ben ? 'şimdi' : o._ia ? 'arka plan, saat ' + hm(o.t) : kdOnce(o.t)].filter(Boolean).join(' · ')) +
+              esc([r.not, r.sir, o.ben ? 'şimdi' : o._ia ? 'arka plan, saat ' + hm(o.t) : kdOnce(o.t)].filter(Boolean).join(' · ')) +
               '</span></span><span class="satir-yan"><span class="sayi">' +
               hz +
               ' km/sa</span><span class="etiket' +

@@ -646,7 +646,7 @@ function aracDetayCiz() {
       (o._dis || o._kopuk
         ? '<span class="sira sarmali">' +
           (o._dis ? '<span class="etiket tehlike">Rota dışında</span>' : '') +
-          (o._kopuk ? '<span class="etiket tehlike">' + Math.round(yas) + ' dk konum yok</span>' : '') +
+          (o._kopuk ? '<span class="etiket tehlike">' + sureYaz(Date.now() - o.t) + ' konum yok</span>' : '') +
           '</span>'
         : '') +
       '</div></div>' +

@@ -86,11 +86,15 @@ function asistanAnla(ham) {
   for (const [r, et] of BT) {
     if (r.test(s) && (bildirFiil || /komutan/.test(s)) && !/(hastane|en yakin|nerede)/.test(s)) return { tip: 'bildir', etiket: et };
   }
-  if (
-    /mola\w*\s*(bitti|bitir|sona|tamam|bit\b|son\b)|(yola|harekete|intikale)\s*devam|devam ediyoruz|hareket ediyoruz|yola cikiyoruz|moladan cik/.test(
-      s
-    )
-  )
+  // konaklama (252): "burada konaklayacağız", "geceyi burada geçireceğiz, sabah altıda çıkacağız"; sürerken yalnız kalkış saati de söylenir
+  const kalk = AS_SORU.test(s) ? 0 : asKalkis(s, Date.now()),
+    bitis = /(mola|konakla)\w*\s*(bitti|bitir|sona|tamam|bit\b|son\b)/.test(s);
+  if (!bitis && !AS_SORU.test(s) && AS_KONAK.test(s) && !/konaklamaya?[cm]a|yok\b|iptal|vazgec|verme|yapma/.test(s))
+    return { tip: 'konakla', kalk };
+  // söylenen saat şimdiyse ("saat yedide yola çıkıyoruz") yola devam edilmiştir
+  if (kalk && kalk - Date.now() < 22.5 * 3600e3 && /kalkis|cikis|cikaca|cikari|cikiyor|hareket ed|devam ed/.test(s))
+    return { tip: 'kalkis', kalk };
+  if (bitis || /(yola|harekete|intikale)\s*devam|devam ediyoruz|hareket ediyoruz|yola cikiyoruz|moladan cik/.test(s))
     return { tip: 'molaBit' };
   if (/^mola$|mola\w*\s*(ver|basla|yap)\w*/.test(s) && !AS_SORU.test(s) && !/verme|yapma|yok/.test(s)) return { tip: 'molaVer' };
   if (/(hastane|acil servis|saglik ocagi|devlet hastanesi)/.test(s)) return { tip: 'yer', kat: 'Hastane' };
@@ -181,6 +185,48 @@ function asSayi(t) {
   for (const a of ['onbes', 'yirmi', 'otuz', 'kirk', 'elli', 'on'])
     if (t.startsWith(a) && AS_SAYI[t.slice(a.length)] != null) return AS_SAYI[a] + AS_SAYI[t.slice(a.length)];
   return null;
+}
+const AS_KONAK = /konakla|gecele(y|m)|gece\w* burada|burada (bu )?(gece\w*|sabahla\w*|yatac\w*|yatiyor\w*|uyuyac\w*)|sabaha kadar bura/;
+/* Sözdeki kalkış saati (ms; yoksa 0): "sabah altıda", "yarın sekiz buçukta", "kalkış 06:30", "akşam dokuzda". s: asSade metni. Süre ("iki
+   saat sonra", "on dakika") kalkış saati değildir. En az 3 saat sonrası alınır; "iki gece" günü ileri atar */
+function asKalkis(s, an) {
+  if (!/(^| )(sabah|sabahleyin|aksam|gece|ogle\w*|yarin|saat|kalkis\w*)( |$)/.test(s)) return 0;
+  const K = s.split(' '),
+    soy = w => w.replace(/(da|de|ta|te|ya|ye)$/, ''),
+    sayi = w => (/^\d+$/.test(w) ? +w : AS_SAYI[w] != null ? AS_SAYI[w] : AS_SAYI[soy(w)]);
+  let sa = -1,
+    dk = 0,
+    gece = 0;
+  for (let i = 0; i < K.length; i++) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(K[i]);
+    let x = m ? +m[1] : sayi(K[i]),
+      n = i + 1,
+      d = m ? +m[2] : 0;
+    if (x == null || x > 23) continue;
+    if (!m && x >= 10 && x % 10 === 0 && sayi(K[n]) < 10 && !/^\d/.test(K[n])) x += sayi(K[n++]); // "on bir", "yirmi iki"
+    if (/^bucuk/.test(K[n] || '')) d = K[n++] ? 30 : 0;
+    else if (!m && /^[0-5]\d$/.test(K[n] || '')) d = +K[n++];
+    const son = K[n] || '';
+    if (/^gece/.test(son)) {
+      gece = x;
+      continue;
+    }
+    if (
+      /^(dakika|dk|kilometre|km|metre|arac\w*|kisi\w*|gun\w*)$/.test(son) ||
+      (son === 'saat' && /^(sonra|icinde|var)/.test(K[n + 1] || ''))
+    )
+      continue;
+    sa = x;
+    dk = d;
+  }
+  if (sa < 0 || dk > 59) return 0;
+  if (sa < 12 && (/aksam|ogleden sonra/.test(s) || (/(^| )gece( |$)/.test(s) && sa > 7 && !/sabah/.test(s)))) sa += 12;
+  const d = new Date(an);
+  d.setHours(sa, dk, 0, 0);
+  if (/(^| )yarin( |$)/.test(s) && new Date(an).getHours() > 3) d.setDate(d.getDate() + 1);
+  while (d.getTime() < an + (/kalkis|cikis|saat/.test(s) ? 60000 : 3 * 3600e3)) d.setDate(d.getDate() + 1);
+  if (gece > 1 && gece < 8) d.setDate(d.getDate() + gece - 1);
+  return d.getTime();
 }
 /* özgün metinden (Türkçe harfli) parça al: katlanmış metindeki konumlar özgünle aynı uzunlukta */
 function asOzgun(ham, s, bas, son) {
@@ -1020,7 +1066,7 @@ function onerHesap() {
           ad: sa + ' saattir mola verilmedi',
           alt: 'Mola önerilir · başlatmak için dokunun',
           m: sa + ' saattir mola verilmedi · mola önerilir',
-          is: () => yolMolaBaslat()
+          is: molaSor
         });
       }
     }

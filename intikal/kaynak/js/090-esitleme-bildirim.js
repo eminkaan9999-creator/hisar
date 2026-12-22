@@ -327,7 +327,7 @@ async function uzakIsle(txt, sunucuT) {
     store.set('it_yon', yon);
     setupYon();
   }
-  const once = new Set(EV.map(e => e.k + e.t));
+  const once = new Set(EV.map(olayAdi));
   let pp = o.p;
   CS.yanYol = false;
   CS.rotaD = null;
@@ -348,7 +348,7 @@ async function uzakIsle(txt, sunucuT) {
       o.sp = speed;
     }
     o.g = [...new Set([...(o.g || []), ...gecilen])];
-    const ek = EV.filter(e => !(o.e || []).some(x => x.k === e.k && x.t === e.t));
+    const ek = EV.filter(e => !(o.e || []).some(x => x.k === e.k && x.t === e.t && (e.t !== 'mx' || x.ts === e.ts)));
     o.e = (o.e || []).concat(ek);
   }
   prog = pp;
@@ -378,7 +378,7 @@ async function uzakIsle(txt, sunucuT) {
   if (o.ll) izYaz(); // geçilen yol: yola oturtulmuş yeriyle (100)
   let yeni = null;
   EV.forEach(e => {
-    if (!once.has(e.k + e.t) && (Array.isArray(o.it) ? true : itEkle(e))) yeni = e;
+    if (!once.has(olayAdi(e)) && (Array.isArray(o.it) || e.t === 'mx' ? true : itEkle(e))) yeni = e;
   });
   saveProg();
   if (yeni && once.size) bildir(evCumle(yeni));
@@ -390,7 +390,7 @@ async function uzakIsle(txt, sunucuT) {
     if (follow) navOrtala(lastFix || pointAt(prog), Math.max(map.getZoom(), 12));
   }
   kmtYaz();
-  $('alt').textContent = ($('alt').textContent.split(' · ')[0] || '') + (o.va ? ' · Varış ~' + hm(o.va) : '') + ' · Canlı: ' + hm(o.t);
+  $('alt').textContent = ($('alt').textContent.split(' · ')[0] || '') + (o.va ? ' · Varış ~' + saatGun(o.va) : '') + ' · Canlı: ' + hm(o.t);
 }
 // "Uzaktan izle" düğmesinin yazısı ve görünümü
 function izleDugmeYaz(acik) {
@@ -509,7 +509,7 @@ function kmtYaz() {
   sinifYaz($('kmtMadde'), 'izle-madde', true);
   if (b && b.t) {
     const dk = Math.round((Date.now() - (b.al || b.t)) / 60000);
-    yaz(el, 'Son konum: saat ' + hm(b.t) + (dk >= 1 ? ' (' + dk + ' dk önce)' : ' (az önce)'));
+    yaz(el, 'Son konum: saat ' + hm(b.t) + (dk >= 1 ? ' (' + sureYaz(dk * 60000) + ' önce)' : ' (az önce)'));
     sinifYaz(el, 'izle-eski', dk >= 15);
   } else {
     yaz(el, 'Konvoydan konum bekleniyor…');

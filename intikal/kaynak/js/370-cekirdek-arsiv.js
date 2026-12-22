@@ -67,7 +67,8 @@ function arsivUygula() {
         kutu(sureKisa(z.surus || z.sure), z.surus ? 'Sürüş süresi' : 'Toplam süre') +
           kutu(z.gid > 1000 ? Math.round(z.gid / 1000) + ' km' : '–', 'Gidilen yol') +
           kutu(z.oh ? z.oh + ' km/sa' : '–', 'Ortalama hız') +
-          (z.mlN ? kutu(z.mlN + ' mola', z.mt > 60000 ? sureKisa(z.mt) : 'Mola') : '')
+          (z.mlN ? kutu(z.mlN + ' mola', z.mt > 60000 ? sureKisa(z.mt) : 'Mola') : '') +
+          (z.knN ? kutu(sureKisa(z.kt), z.knN > 1 ? z.knN + ' konaklama' : 'Konaklama') : '')
       );
       gizle(el, false);
     } else gizle(el, true);
@@ -341,14 +342,13 @@ try {
       yazi($('neKm'), kal >= 10000 ? Math.round(kal / 1000) + ' km' : (kal / 1000).toFixed(1) + ' km');
       const e = eta(last());
       if (e && isFinite(e)) {
-        const d = new Date(e);
-        yazi($('neVar'), String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0'));
+        yazi($('neVar'), saatGun(e)); // "yarın 10.40"
         /* belirsizlik payı v220'deki gibi birimsiz ("VARIŞ ±15"): " dk" ile 360 px'lik ekranda gösterge adı kesiliyordu */
         try {
           const pm = watchId != null ? etaPay(last()) : 0;
           yazi($('nePay'), pm ? '±' + pm : '');
         } catch (_) {}
-        const dk = Math.max(0, Math.round((e - Date.now()) / 60000));
+        const dk = Math.max(0, Math.round(kalanSurus() / 60000)); // sürüş süresi: gece ve bekleyiş girmez (252)
         yazi($('neSure'), dk >= 60 ? Math.floor(dk / 60) + ' sa ' + (dk % 60) + ' dk' : dk + ' dk');
       }
     } catch (_) {}

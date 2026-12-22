@@ -1396,6 +1396,7 @@ function syIzGeldi(ok) {
   try {
     if (SY.bek) syKalkisBak(1);
     sySaatler();
+    if (ok) konakIzden(); // geceyi yolda geçirdi, mola yazılmadı: konaklama izden yazılır (252)
     SY.don = 1;
     syDonusBak();
   } catch (_) {}
@@ -1459,7 +1460,7 @@ function syHaber(g) {
       (f ? ' (' + f + ')' : '') +
       '. Kalan yol ' +
       km(kalanYol(CUM[CUM.length - 1])) +
-      (v && isFinite(v) ? ', tahminî varış ' + hm(v) : '') +
+      (v && isFinite(v) ? ', tahminî varış ' + saatTarih(v) : '') +
       '.',
     '',
     H.id,

@@ -35,7 +35,8 @@ function kdArizada(o) {
 // Bir aracın satırı: durum [kod, metin], sıradaki nokta, duruş süresi, sinyal kopukluğu (harekât merkezi de kullanır)
 function kdSatir(o) {
   const yas = Date.now() - o.t,
-    r = { o, kopuk: yas > 10 * 60000, durMs: KD.dur[o.c] && o.sp <= 1.5 ? Math.max(0, o.t - KD.dur[o.c].t0) : 0 };
+    kon = aracKonakta(o), // konvoy konaklıyor (252)
+    r = { o, kopuk: yas > 10 * 60000 && !kon, durMs: KD.dur[o.c] && o.sp <= 1.5 ? Math.max(0, o.t - KD.dur[o.c].t0) : 0 };
   let pr = null;
   try {
     if (o.tur !== 'bagimsiz' && o.tur !== 'kisi' && R.length) {
@@ -47,7 +48,8 @@ function kdSatir(o) {
   if (r.kopuk) r.d = ['kopuk', 'Sinyal yok'];
   else if (pr && tot - pr.d < YAKIN) r.d = ['var', 'Varıldı'];
   else if ((x => x && (Date.now() - x < 30 * 60000 || !(o.sp > 1.5)))(kdAriza(o.c))) r.d = ['ariza', 'Arıza'];
-  else if (r.durMs >= 3 * 60000) r.d = ['mola', (o._dis ? 'Duruyor · ' : 'Mola · ') + Math.round(r.durMs / 60000) + ' dk'];
+  else if (kon && (o.sp <= 1.5 || yas > 10 * 60000)) r.d = ['mola', 'Konaklama'];
+  else if (r.durMs >= 3 * 60000) r.d = ['mola', (o._dis ? 'Duruyor · ' : 'Mola · ') + sureYaz(r.durMs)];
   else if (o.tur === 'kisi') r.d = [o.sp > 0.7 ? 'yolda' : 'dur', o.sp > 0.7 ? 'Yürüyor' : 'Duruyor'];
   else r.d = [o.sp > 1.5 ? 'yolda' : 'dur', o.sp > 1.5 ? 'Yolda' : 'Duruyor'];
   if (pr && r.d[0] !== 'var') {
@@ -60,7 +62,8 @@ function kdSatir(o) {
     if (k >= 0) {
       const kal = WPD[k] - pr.d,
         v = o.sp > 3 ? Math.max(o.sp, 11) : 16.7;
-      r.sir = kod(k) + ' ' + ad(k) + ' · ' + km(kal) + (r.kopuk || r.d[0] === 'mola' ? '' : ' · ~' + hm(Date.now() + (kal / v) * 1000));
+      r.sir =
+        kod(k) + ' ' + ad(k) + ' · ' + km(kal) + (r.kopuk || r.d[0] === 'mola' ? '' : ' · ~' + saatGun(Date.now() + (kal / v) * 1000));
     }
   } else if (o.tur === 'bagimsiz' && o.varis) r.sir = '→ ' + o.varis;
   return r;
@@ -79,16 +82,18 @@ function kdAna() {
 // Ana konvoyun satırı (durum, sıradaki nokta)
 function kdAnaSatir(a) {
   const tot = CUM[CUM.length - 1],
-    r = { o: a, kopuk: !a.ben && Date.now() - a.t > 10 * 60000 };
+    m = yolMola(),
+    r = { o: a, kopuk: !a.ben && Date.now() - a.t > 10 * 60000 && !konakUykusu() };
   if (r.kopuk) r.d = ['kopuk', 'Sinyal yok'];
   else if (prog > 0 && tot - prog < YAKIN) r.d = ['var', 'Varıldı'];
-  else if (typeof yolMola === 'function' && yolMola()) r.d = ['mola', 'Mola'];
+  else if (m) r.d = ['mola', m.kon ? 'Konaklama' : 'Mola'];
   else r.d = [a.sp > 1.5 ? 'yolda' : 'dur', a.sp > 1.5 ? 'Yolda' : 'Duruyor'];
+  if (m && m.kon && r.d[0] === 'mola') r.not = konakYazi(m); // "Kalkış yarın 08.00"
   try {
     const n = nextIdx();
     if (n >= 0 && r.d[0] !== 'var') {
       const e = eta(n);
-      r.sir = kod(n) + ' ' + ad(n) + ' · ' + km(Math.max(0, WPD[n] - prog)) + (e && isFinite(e) && !r.kopuk ? ' · ~' + hm(e) : '');
+      r.sir = kod(n) + ' ' + ad(n) + ' · ' + km(Math.max(0, WPD[n] - prog)) + (e && isFinite(e) && !r.kopuk ? ' · ~' + saatGun(e) : '');
     }
   } catch (_) {}
   return r;
@@ -158,6 +163,7 @@ function kdSatirHtml(r) {
     esc(r.d[1]) +
     '</span></span>' +
     (kim || hiz ? '<span class="satir-alt">' + birimBagla([kim, hiz].filter(Boolean).join(' · ')) + '</span>' : '') +
+    (r.not ? '<span class="satir-alt">' + birimBagla(r.not) + '</span>' : '') +
     (r.sir ? '<span class="satir-alt">Sıradaki: ' + birimBagla(r.sir) + '</span>' : '') +
     '<span class="satir-alt' +
     (r.kopuk ? ' ton-yazi tehlike' : '') +
@@ -351,22 +357,18 @@ function kdKontrol() {
     if (AR.w != null || arsivMi()) return;
     (AR.L || []).forEach(o => {
       const yas = Date.now() - o.t;
-      if (yas > 10 * 60000 && yas < 2 * 3600e3)
-        kdUyar(o.c + ':k:' + o.t, '📡', (o.plaka || 'Araç') + ' – ' + Math.round(yas / 60000) + ' dakikadır konum gelmiyor.');
+      if (yas > 10 * 60000 && yas < 2 * 3600e3 && !aracKonakta(o))
+        kdUyar(o.c + ':k:' + o.t, '📡', (o.plaka || 'Araç') + ' – ' + sureDir(yas) + ' konum gelmiyor.');
       const d = KD.dur[o.c];
       if (o._dis && d && o.sp <= 1.5 && o.t - d.t0 >= 15 * 60000 && yas < 10 * 60000)
-        kdUyar(
-          o.c + ':d:' + d.t0,
-          '🛑',
-          (o.plaka || 'Araç') + ' güzergah dışında ' + Math.round((o.t - d.t0) / 60000) + ' dakikadır duruyor.'
-        );
+        kdUyar(o.c + ':d:' + d.t0, '🛑', (o.plaka || 'Araç') + ' güzergah dışında ' + sureDir(o.t - d.t0) + ' duruyor.');
     });
     // ekranda bunu üstteki bant yazar ("Konum yok · Son konum …", 100): ayrıca şerit çıkmaz, yalnız uygulama arkadayken bildirilir
     if (document.hidden && CS.izle && watchId == null && CS.taban && CS.taban.t) {
       const yas = Date.now() - CS.taban.t,
         tot = R.length ? CUM[CUM.length - 1] : 0;
-      if (yas > 10 * 60000 && yas < 2 * 3600e3 && !(prog > 0 && tot - prog < YAKIN))
-        kdUyar('ana:k:' + CS.taban.t, '📡', 'Ana konvoydan ' + Math.round(yas / 60000) + ' dakikadır konum gelmiyor.');
+      if (yas > 10 * 60000 && yas < 2 * 3600e3 && !(prog > 0 && tot - prog < YAKIN) && !konakUykusu())
+        kdUyar('ana:k:' + CS.taban.t, '📡', 'Ana konvoydan ' + sureDir(yas) + ' konum gelmiyor.');
     }
   } catch (_) {}
 }

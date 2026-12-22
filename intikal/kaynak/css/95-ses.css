@@ -69,7 +69,7 @@
 
 /* dinlerken dolgulu ikon düğmesinde simge beyaz kalsın (bileşende 'on' rengi 'ana' rengini ezer) */
 .as-bas.on.ana {
-  color: #fff;
+  color: var(--ana-yazi);
 }
 
 /* Panelin üstündeki öneri satırı */
@@ -135,8 +135,8 @@
   box-shadow: inset 0 0 0 1px var(--vurgu);
 }
 .ses-kart.secili .satir-ik {
-  background: var(--ana);
-  color: #fff;
+  background: var(--ana-dolgu);
+  color: var(--ana-yazi);
 }
 .ses-kart.secili .satir-alt {
   color: var(--yazi-2);
@@ -146,8 +146,8 @@
 }
 .ses-kart.caliyor .dugme-ik {
   border-color: transparent;
-  background: var(--ana);
-  color: #fff;
+  background: var(--ana-dolgu);
+  color: var(--ana-yazi);
 }
 .ses-hiz > button {
   min-height: var(--dokun);

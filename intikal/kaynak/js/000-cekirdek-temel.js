@@ -485,6 +485,52 @@ const hm = t => {
   const d = new Date(t);
   return String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0');
 };
+/* Günüyle saat (v259): intikal geceyi yolda geçirebilir (252 konaklama). Bugünün saati yalnız "10.40"tır; başka günse gün de yazılır, yoksa
+   yarınki varış bugünkü saat sanılıyordu. Ekranda "yarın 10.40" / "dün 22.15" (saatGun); sonra da okunacak belgelerde (not görseli, rapor)
+   "23 Ara 10.40" (saatTarih): "yarın" orada yanıltır. an: karşılaştırılan an (yoksa şimdi) */
+function gunFarki(t, an) {
+  const g = x => {
+    const d = new Date(x);
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5;
+  };
+  return Math.round(g(t) - g(an == null ? Date.now() : an));
+}
+function gunAdi(t, an) {
+  const f = gunFarki(t, an);
+  return f === 0 ? '' : f === 1 ? 'yarın' : f === -1 ? 'dün' : new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+}
+function saatGun(t, an) {
+  const g = gunAdi(t, an);
+  return (g ? g + ' ' : '') + hm(t);
+}
+function saatTarih(t, an) {
+  return (gunFarki(t, an) ? new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) + ' ' : '') + hm(t);
+}
+// "23 Aralık 2026" (bilgi notu)
+function gunUzun(t) {
+  return new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+// "1 saat 35 dakika" (bilgi notu ve sesli yanıt)
+function sureSoz(ms) {
+  const d = Math.max(1, Math.round(ms / 60000)),
+    s = Math.floor(d / 60),
+    k = d % 60;
+  return (s ? s + ' saat' : '') + (s && k ? ' ' : '') + (k ? k + ' dakika' : '');
+}
+// Söylenecek saat (asistan): "saat 10.40", "yarın saat 10.40", "24 Aralık saat 10.40"
+function saatSoz(t) {
+  const f = gunFarki(t);
+  return (
+    (!f ? '' : Math.abs(f) === 1 ? gunAdi(t) + ' ' : new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ' ') +
+    'saat ' +
+    hm(t)
+  );
+}
+// "1 saat 35 dakikadır", "9 saattir"
+function sureDir(ms) {
+  const s = sureSoz(ms);
+  return s + (s.endsWith('saat') ? 'tir' : 'dır');
+}
 const AY = ['OCA', 'ŞUB', 'MAR', 'NİS', 'MAY', 'HAZ', 'TEM', 'AĞU', 'EYL', 'EKİ', 'KAS', 'ARA'];
 const dtg = t => {
   const d = new Date(t),

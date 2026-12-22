@@ -289,7 +289,8 @@ function render(fit) {
   }
   let a = '';
   if (n >= 0 && !bitti) a = 'Sıradaki: ' + kod(n) + ' ' + ad(n);
-  if (yolMola()) a = 'Moladasınız · ' + yolMolaYer(yolMola());
+  const m_ = yolMola();
+  if (m_) a = m_.kon ? 'Konaklama · ' + konakYazi(m_) : 'Moladasınız · ' + (m_.ilce || yolMolaYer(m_));
   else if (offRoute) a = 'Güzergah dışındasınız';
   // #durum'a başka alanlar da doğrudan yazdığı için önbellekli yaz() yerine asıl metin karşılaştırılır
   if ($('durum').textContent !== d) $('durum').textContent = d;
@@ -593,20 +594,19 @@ function baslatDugmeYaz(acik) {
    takip kendiliğinden başlamaz */
 function takipSurdurulsunMu() {
   if (varisVar()) return false;
-  const son = Math.max(store.get('it_basT') || 0, (store.get('it_sonFix') || {}).t || 0, ...EV.map(e => +e.ts || 0));
+  const son = Math.max(store.get('it_basT') || 0, (store.get('it_sonFix') || {}).t || 0, sonOlay());
   return Date.now() - son < 12 * 3600e3;
+}
+/* Son olayın anı. Konaklama (252) kalkışına dek sürer: geceyi yolda geçiren intikal "yarım kalmış" sayılmaz, sabah kendiliğinden sürer */
+function sonOlay() {
+  const m = konaklama();
+  return Math.max(0, m ? Math.min(Date.now(), konakKalkis(m)) : 0, ...EV.map(e => Math.max(+e.ts || 0, +e.bit || 0)));
 }
 /* Yarım kalmış eski intikal (v247): hareketi yazılmış, varmamış ve 6 saattir hiçbir izi olmayan intikalin son kaydı (ms); değilse 0.
    "Yola çık" onu sessizce sürdürmez, sorar: yoksa dünkü çıkış (YÇN) bugünkü intikalde kalıyordu */
 function yarimEski() {
   if (!gecilen.size || varisVar()) return 0;
-  const son = Math.max(
-    store.get('it_basT') || 0,
-    (store.get('it_sonFix') || {}).t || 0,
-    lastFixT || 0,
-    CS.yayinT || 0,
-    ...EV.map(e => +e.ts || 0)
-  );
+  const son = Math.max(store.get('it_basT') || 0, (store.get('it_sonFix') || {}).t || 0, lastFixT || 0, CS.yayinT || 0, sonOlay());
   return son && Date.now() - son > 6 * 3600e3 ? son : 0;
 }
 // Aynı güzergahta yeni intikal: önceki ilerleme silinir, ekran ve not baştan kurulur
@@ -772,7 +772,9 @@ async function startStop(sec) {
 /* Ekranı açık tutar (tek sahip): takip, canlı konum ya da araç paylaşımı sürerken kilit istenir; hiçbiri yoksa
    bırakılır. Sayfa öne gelince yeniden istenir (R2-21: iki dinleyici aynı anda istediğinde kilit sahipsiz kalıyordu) */
 async function ekranAcikTut() {
-  const gerek = watchId != null || (typeof CK !== 'undefined' && CK.w != null) || (typeof AR !== 'undefined' && AR.w != null);
+  // konaklamada ekran açık tutulmaz: telefon geceyi şarj harcamadan geçirir (252)
+  const gerek =
+    (watchId != null && !konaklama()) || (typeof CK !== 'undefined' && CK.w != null) || (typeof AR !== 'undefined' && AR.w != null);
   try {
     if (!gerek) {
       if (wake) {

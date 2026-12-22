@@ -110,10 +110,20 @@ function noktaDugme() {
     return;
   }
   if (ym) {
-    gizle(mv, true);
+    // ikinci düğme: molada "Konakla" (süren mola konaklama olur), konaklamada kalkış saati (252)
+    gizle(mv, false);
     gizle(b, false);
     sinifYaz(b, 'tkp-mola', true);
-    htmlYaz(b, noktaIc('Moladasınız', yolMolaYer(ym), 'kahve', 'Mola bitti'));
+    htmlYaz(mv, ik(ym.kon ? 'saat' : 'otel') + '<span>' + (ym.kon ? 'Kalkış saati' : 'Konakla') + '</span>');
+    htmlYaz(
+      b,
+      noktaIc(
+        ym.kon ? 'Konaklama · ' + konakYazi(ym) : 'Moladasınız',
+        ym.ilce || yolMolaYer(ym),
+        'oynat',
+        ym.kon ? 'Yola devam' : 'Mola bitti'
+      )
+    );
     return;
   }
   if (!h) {
@@ -124,6 +134,7 @@ function noktaDugme() {
   gizle(mv, false);
   gizle(b, false);
   sinifYaz(b, 'tkp-mola', false);
+  htmlYaz(mv, ik('kahve') + '<span>Mola ver</span>');
   const son = h.k === last();
   let saat = '';
   try {
@@ -136,20 +147,20 @@ function noktaDugme() {
 async function noktaBas() {
   const ym = yolMola();
   if (ym) {
-    const now = Date.now();
-    if (!(await onay('Mola bitişi', 'Mola bitişi ve hareket saati ' + hm(now) + ' olarak yazılsın mı?', { evet: 'Saati yaz' }))) return;
+    // araç mola yerinden çoktan ayrıldıysa hareket saati o andır (450 AM.cikT), düğmeye basılan an değil
+    const now = Date.now(),
+      ts = AM.cikT > ym.ts && AM.cikT < now ? AM.cikT : now,
+      ad_ = ym.kon ? 'Konaklama' : 'Mola';
+    if (!(await onay(ad_ + ' bitişi', ad_ + ' bitişi ve hareket saati ' + saatGun(ts) + ' olarak yazılsın mı?', { evet: 'Saati yaz' })))
+      return;
     // onay beklenirken mola kendiliğinden bitmiş olabilir: ikinci "mola sona ermiştir" maddesi yazılmaz (R2-15)
     if (ym.bit) {
       noktaDugme();
       return;
     }
-    ym.bit = now;
-    IT.push({ id: 'me' + ym.ts, ts: now, key: '', txt: molaBitCumle(ym) });
-    saveProg();
-    setTimeout(() => yayinla(true), 300);
-    bildirimGonder('Mola saat ' + saatEk(now) + ' tamamlandı, konvoy hareket etti.', 4);
+    molaBitir(ym, ts);
     sinifYaz($('bNot'), 'yeni', true);
-    toast('Mola sonu bilgi notuna eklendi');
+    toast(ad_ + ' sonu bilgi notuna eklendi');
     render(false);
     noktaDugme();
     return;
@@ -210,81 +221,87 @@ function yolMolaYer(e) {
   const k = e.k;
   return (k > 0 ? ad(k - 1) + ' – ' : '') + ad(k) + ' arası';
 }
-// "Mola ver": yolda mola başlatır (saat şimdi), izleyenlere bildirir, bilgi notuna madde ekler, mola tedbirlerini gösterir
-async function yolMolaBaslat() {
-  if (yolMola()) return;
-  const now = Date.now();
-  let n = -1;
-  for (let k = 1; k < ORD.length; k++)
-    if (!gecilen.has(k)) {
-      n = k;
-      break;
-    }
-  if (n < 0) return;
-  if (!(await onay('Mola', 'Mola başlangıcı saat ' + hm(now) + ' olarak yazılsın mı?', { evet: 'Saati yaz' }))) return;
-  if (yolMola()) return;
+/* Mola başlatır (saat şimdi): kayıt, izleyenlere haber, bilgi notu maddesi, mola tedbirleri. Pencere (252 molaSor), "Durduk" (570) ve sesli
+   komut çağırır; ayrıca onay sorulmaz. sec: konaklamada { kon: 1, kalk: planlanan kalkış } */
+async function yolMolaBaslat(sec) {
+  if (yolMola() || !noktaHedef()) return;
+  const now = Date.now(),
+    kon = !!(sec && sec.kon);
   setTimeout(() => {
     try {
       const k = kurallar();
       if (k && k.mola) kuralGoster('Molada alınacak tedbirler', k.mola);
     } catch (_) {}
   }, 800);
-  const e = { k: n, t: 'mx', ts: now };
+  const e = { k: 0, t: 'mx', ts: now };
   if (lastFix) e.ll = lastFix.slice();
+  if (kon) e.kon = 1;
+  if (kon && sec.kalk) e.kalk = sec.kalk;
+  molaYeriYaz(e, prog, noktaHedef().k);
   CS.sonMola = e;
-  {
-    let yk = -1,
-      yd = 1e12;
-    ORD.forEach((pi, k) => {
-      const d = Math.abs(WPD[k] - prog);
-      if (d < yd) {
-        yd = d;
-        yk = k;
-      }
-    });
-    if (yd < 3000 && yk >= 0) {
-      e.yer = kod(yk) + ' (' + ad(yk) + (bir(yk) ? ' – ' + bir(yk) : '') + ')';
-    }
-  }
+  molaIziSil(now);
   EV.push(e);
   IT.push({ id: 'mb' + now, ts: now, key: '', txt: molaBasCumle(e) });
   saveProg();
   setTimeout(() => yayinla(true), 300);
-  bildirimGonder('Konvoy saat ' + saatEk(now) + ' ' + yolMolaCumle(e) + ' mola vermiştir.', 4);
+  bildirimGonder(
+    'Konvoy saat ' +
+      saatEk(now) +
+      ' ' +
+      yolMolaCumle(e) +
+      (kon ? ' konaklamaya geçmiştir.' + (e.kalk ? ' Kalkış ' + gunluSaat(e.kalk, now) + '.' : '') : ' mola vermiştir.'),
+    4
+  );
   ilceBul(e);
   sinifYaz($('bNot'), 'yeni', true);
-  toast('Mola bilgi notuna eklendi');
+  toast((kon ? 'Konaklama' : 'Mola') + ' bilgi notuna eklendi');
+  if (kon) ekranAcikTut();
   render(false);
   noktaDugme();
 }
-// Mola yerinin kısa adı (ilçe ya da iki nokta arası)
+// Mola yerinin kısa adı: ilçe, yanındaki nokta ya da iki nokta arası
 function molaYerKisa(e) {
-  return e.ilce || ad(e.k - 1) + ' – ' + ad(e.k) + ' arası';
+  return e.ilce || yolMolaYer(e);
 }
+// "Gölbaşı mevkiinde" / "A – B arasında" (son: 'ki' → "mevkiindeki")
+const molaYerde = (e, son) => (e.ilce ? e.ilce + ' mevkiinde' : yolMolaCumle(e)) + (son || '');
 /* Mola başlangıç maddesi. Elle verilen mola "yemek ve ihtiyaç molası"dır; kendiliğinden algılanan 15 dakikalık duruşun nedeni
-   bilinmediği için (kaza kuyruğu, yol kontrolü, arıza…) nötr "duraklama" yazılır (R2-26) */
+   bilinmediği için (kaza kuyruğu, yol kontrolü, arıza…) nötr "duraklama" yazılır (R2-26). Sonraki hareketin sözü yalnız mola sürerken
+   yazar: intikal devam ettikten sonra "devam ettiğinde bilgi verilecektir" kalmaz (v259) */
 function molaBasCumle(e) {
   return (
     'Saat ' +
     saatEk(e.ts) +
     ' ' +
-    (e.ilce ? e.ilce + ' mevkiinde' : yolMolaCumle(e)) +
-    (e.oto ? ' duraklama yapılmıştır.' : ' yemek ve ihtiyaç molası verilmiştir.') +
-    ' İntikal devam ettiğinde bilgi verilecektir.'
+    molaYerde(e) +
+    (e.kon
+      ? ' konaklama maksadıyla intikale ara verilmiştir.'
+      : e.oto
+        ? ' duraklama yapılmıştır.'
+        : ' yemek ve ihtiyaç molası verilmiştir.') +
+    (e.bit
+      ? ''
+      : e.kon && e.kalk
+        ? ' ' + ilkBuyuk(gunluSaat(e.kalk, e.ts)) + ' intikale devam edilecektir.'
+        : ' İntikal devam ettiğinde bilgi verilecektir.')
   );
 }
 // Mola bitiş maddesi (süre ve yeniden hareket saati)
 function molaBitCumle(e) {
-  const dk = e.bit && e.ts ? Math.max(1, Math.round((e.bit - e.ts) / 60000)) : 0;
   return (
-    molaYerKisa(e) +
-    (dk ? ' ' + dk + ' dakika süren' : '') +
-    (e.oto ? ' duraklama' : ' mola') +
+    (e.kon
+      ? molaYerde(e, 'ki') + ' konaklama'
+      : molaYerde(e) + (e.bit && e.ts ? ' ' + sureSoz(e.bit - e.ts) + ' süren' : '') + (e.oto ? ' duraklama' : ' mola')) +
     ' sona ermiştir. Saat ' +
     saatEk(e.bit) +
     ' intikale tekrar başlanmıştır.'
   );
 }
+// "23 Aralık 2026 günü saat 08.00’de"; an ile aynı günse "saat 08.00’de"
+function gunluSaat(t, an) {
+  return (gunFarki(t, an) ? gunUzun(t) + ' günü ' : '') + 'saat ' + saatEk(t);
+}
+const ilkBuyuk = s => s.charAt(0).toLocaleUpperCase('tr') + s.slice(1);
 // Mola yerinin ilçe adını bulur (10 sn zaman aşımı) ve elle düzeltilmemiş mola maddelerini günceller. Güvenli modda (001; adres
 // servisine istek gitmez), bağlantı yokken ve servis yanıt vermeyince ilçe telefondaki listeden bulunur (484)
 async function ilceBul(e) {
@@ -304,12 +321,10 @@ async function ilceBul(e) {
     const ad_ = a.town || a.city || a.county || a.municipality || a.village || ilceAdi(e.ll, 25000);
     if (!ad_) return;
     e.ilce = ad_.replace(/ (İlçesi|Merkez)$/, '');
-    const it = IT.find(x => x.id === 'mb' + e.ts);
-    if (it && !it.el) it.txt = molaBasCumle(e);
-    const it2 = IT.find(x => x.id === 'me' + e.ts);
-    if (it2 && !it2.el) it2.txt = molaBitCumle(e);
+    maddeTazele(); // maddelerdeki yer adı da değişir (060)
     saveProg();
     notYaz();
+    noktaDugme();
   } catch (_) {
   } finally {
     clearTimeout(to);

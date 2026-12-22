@@ -210,7 +210,7 @@ async function izciOku() {
       render(false);
       kmtYaz();
       const el = $('kmtSon');
-      if (el) yaz(el, 'Son konum (arka plan): saat ' + hm(t) + ' (' + Math.max(0, Math.round((Date.now() - t) / 60000)) + ' dk önce)');
+      if (el) yaz(el, 'Son konum (arka plan): saat ' + hm(t) + ' (' + kdOnce(t) + ')');
     }
   } catch (e) {
   } finally {

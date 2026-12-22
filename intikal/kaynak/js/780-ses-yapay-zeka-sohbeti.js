@@ -8,6 +8,8 @@ const AS_YZ_ONAY = new Set([
   'kisiMesaj',
   'bildir',
   'molaVer',
+  'konakla',
+  'kalkis',
   'molaBit',
   'gecildi',
   'notGonder',
@@ -55,10 +57,11 @@ function yzBaglam() {
   try {
     if (asIntikalVar()) {
       const n = nextIdx();
-      b.intikal = { kalan_km: Math.round((WPD[WPD.length - 1] - prog) / 1000), tahmini_varis: hm(eta(ORD.length - 1)) };
-      if (n >= 0) b.intikal.siradaki = { kalan_km: Math.round((WPD[n] - prog) / 1000), saat: hm(eta(n)) };
+      b.intikal = { kalan_km: Math.round((WPD[WPD.length - 1] - prog) / 1000), tahmini_varis: saatGun(eta(ORD.length - 1)) };
+      if (n >= 0) b.intikal.siradaki = { kalan_km: Math.round((WPD[n] - prog) / 1000), saat: saatGun(eta(n)) };
       const ym = yolMola();
-      if (ym) b.intikal.mola_dk = Math.round((Date.now() - ym.ts) / 60000);
+      if (ym && ym.kon) b.intikal.konaklama = konakYazi(ym);
+      else if (ym) b.intikal.mola_dk = Math.round((Date.now() - ym.ts) / 60000);
     } else b.intikal = 'aktif intikal yok';
   } catch (_) {}
   try {
@@ -118,8 +121,12 @@ function asIsAdi(k) {
       return 'Komutana ve konvoya “' + k.etiket + '” bildirimi gönder';
     case 'molaVer':
       return 'Mola başlat';
+    case 'konakla':
+      return 'Konaklamayı başlat' + (k.kalk ? ', kalkış ' + saatGun(k.kalk) : '');
+    case 'kalkis':
+      return 'Kalkış saatini yaz: ' + saatGun(k.kalk);
     case 'molaBit':
-      return 'Molayı bitir, yola devam et';
+      return (konaklama() ? 'Konaklamayı' : 'Molayı') + ' bitir, yola devam et';
     case 'gecildi':
       return 'Sıradaki kontrol noktasını geçildi işaretle';
     case 'notGonder':
@@ -322,27 +329,25 @@ async function asistanYap(k, ham) {
       const n = nextIdx();
       if (n < 0) return asKonus('Geçilecek kontrol noktası kalmadı.');
       const km = Math.max(0, WPD[n] - prog);
-      return asKonus('Sıradaki nokta ' + kod(n) + ' ' + ad(n) + '. ' + asKm(km) + ' kaldı, tahmini varış saat ' + hm(eta(n)) + '.');
+      return asKonus('Sıradaki nokta ' + kod(n) + ' ' + ad(n) + '. ' + asKm(km) + ' kaldı, tahmini varış ' + saatSoz(eta(n)) + '.');
     }
     case 'kalan': {
       if (!asIntikalVar()) return asKonus(yok);
       const km = Math.max(0, WPD[last()] - prog);
-      return asKonus(ad(last()) + ' varış noktasına ' + asKm(km) + ' yol kaldı. Tahmini varış saat ' + hm(eta(last())) + '.');
+      return asKonus(ad(last()) + ' varış noktasına ' + asKm(km) + ' yol kaldı. Tahmini varış ' + saatSoz(eta(last())) + '.');
     }
     case 'varis': {
       if (!asIntikalVar()) return asKonus(yok);
-      const kal = eta(last()) - Date.now(),
-        sa = Math.floor(kal / 3600e3),
-        dk = Math.round((kal % 3600e3) / 60000);
+      const e = eta(last()),
+        m = konaklama();
+      // konaklarken kalan süre yola çıkıştan sayılır (252)
       return asKonus(
-        'Tahmini varış saat ' +
-          hm(eta(last())) +
-          '. Yaklaşık ' +
-          (sa ? sa + ' saat ' : '') +
-          (dk || !sa ? dk + ' dakika' : '') +
-          ' sonra ' +
-          ad(last()) +
-          '.'
+        'Tahmini varış ' +
+          saatSoz(e) +
+          '. ' +
+          (m
+            ? 'Yola çıkınca yaklaşık ' + sureSoz(kalanSurus()) + ' sürer.'
+            : 'Yaklaşık ' + sureSoz(e - Date.now()) + ' sonra ' + ad(last()) + '.')
       );
     }
     case 'hiz': {
@@ -355,8 +360,8 @@ async function asistanYap(k, ham) {
       const r = (HZC.L || []).find(x => x.risk);
       if (r)
         t +=
-          ' Yolda dikkat: saat ' +
-          hm(r.ts) +
+          ' Yolda dikkat: ' +
+          saatSoz(r.ts) +
           ' civarı ' +
           ad(r.k) +
           ' bölgesinde ' +
@@ -375,13 +380,40 @@ async function asistanYap(k, ham) {
       if (watchId == null) return asKonus('Mola vermek için intikal takibinin açık olması gerekir.');
       if (yolMola()) return asKonus('Zaten moladasınız.');
       if (!k.onayli) return asOnceSay('Mola başlatılacak', k, ham);
-      await asOnaysiz(yolMolaBaslat);
+      await yolMolaBaslat();
       return asKonus(yolMola() ? 'Mola başlatıldı, saat ' + hm(yolMola().ts) + '. Bilgi notuna eklendi.' : 'Mola başlatılamadı.');
     }
+    /* konaklama (252): mola yokken başlar, süren mola konaklamaya döner; kalkış söylenmediyse her zamanki saat yazılır */
+    case 'kalkis':
+      if (!konaklama()) return asYZ(ham);
+    // falls through
+    case 'konakla': {
+      if (watchId == null) return asKonus('Konaklama için intikal takibinin açık olması gerekir.');
+      const m = yolMola(),
+        kon = !!(m && m.kon);
+      if (kon && !k.kalk) return asKonus('Konaklama sürüyor' + (m.kalk ? ', kalkış ' + saatSoz(m.kalk) : '') + '.');
+      if (!m && !noktaHedef()) return asKonus('İntikalin varış noktasındasınız; konaklama yazılmadı.');
+      const kalk = k.kalk || konakOneri(Date.now());
+      if (!k.onayli)
+        return asOnceSay(
+          kon ? 'Kalkış ' + saatSoz(kalk) + ' yazılacak' : 'Konaklama başlatılacak, kalkış ' + saatSoz(kalk),
+          Object.assign({}, k, { kalk }),
+          ham
+        );
+      if (m) konakYaz(m, kalk, 1);
+      else await yolMolaBaslat({ kon: 1, kalk });
+      if (!konaklama()) return asKonus('Konaklama başlatılamadı.');
+      store.set('it_konSaat', hm(kalk));
+      return asKonus(
+        (kon ? 'Kalkış ' : 'Konaklama yazıldı, kalkış ') + saatSoz(kalk) + (kon ? ' olarak değişti.' : '. Bilgi notuna eklendi.')
+      );
+    }
     case 'molaBit': {
-      if (!yolMola()) return asKonus('Şu an molada değilsiniz.');
+      const m = yolMola();
+      if (!m) return asKonus('Şu an molada değilsiniz.');
       await asOnaysiz(noktaBas);
-      return asKonus(yolMola() ? 'Mola bitirilemedi.' : 'Mola sona erdi, saat ' + hm(Date.now()) + '. İyi yolculuklar.');
+      const ad_ = m.kon ? 'Konaklama' : 'Mola';
+      return asKonus(!m.bit ? ad_ + ' bitirilemedi.' : ad_ + ' sona erdi, ' + saatSoz(m.bit) + '. İyi yolculuklar.');
     }
     case 'mesaj': {
       if (!hesapVar()) return asKonus('Mesaj için hesabınızla giriş yapın.');
@@ -442,7 +474,7 @@ async function asistanYap(k, ham) {
       try {
         kdAc();
       } catch (_) {}
-      const kayip = L.filter(o => o.t && Date.now() - o.t > 10 * 60000).length;
+      const kayip = L.filter(o => o.t && Date.now() - o.t > 10 * 60000 && !aracKonakta(o)).length;
       return asKonus(
         'Konvoyda ' +
           (L.length + (asIntikalVar() ? 1 : 0)) +
@@ -561,8 +593,10 @@ async function asistanYap(k, ham) {
         return asKonus('Özet hazırlanamadı.');
       }
       const km_ = z.gid > 1000 ? Math.round(z.gid / 1000) + ' kilometre yol' : 'henüz yol kaydı yok',
-        ml = z.mlN ? z.mlN + ' mola, toplam ' + gunKalan(z.mt).replace('sa', 'saat').replace('dk', 'dakika') : 'mola verilmedi';
-      if (k.alt === 'mola') return asKonus(z.mlN ? 'Bugüne kadar ' + ml + '.' : 'Henüz mola verilmedi.');
+        ml =
+          (z.mlN ? z.mlN + ' mola, toplam ' + sureSoz(z.mt) : z.knN ? 'mola yok' : 'mola verilmedi') +
+          (z.knN ? ', konaklama ' + sureSoz(z.kt) : '');
+      if (k.alt === 'mola') return asKonus(z.mlN || z.knN ? 'Bugüne kadar ' + ml + '.' : 'Henüz mola verilmedi.');
       if (k.alt === 'km') return asKonus(z.gid > 1000 ? 'Şu ana kadar ' + km_ + ' yapıldı.' : 'Henüz yol kaydı yok.');
       let t = 'Günlük özet: ' + km_ + ', ' + ml + (z.oh ? ', ortalama hız saatte ' + z.oh + ' kilometre' : '') + '.';
       try {
@@ -576,14 +610,14 @@ async function asistanYap(k, ham) {
               ad(n) +
               ', ' +
               asKm(Math.max(0, WPD[n] - prog)) +
-              '. Tahmini varış saat ' +
-              hm(eta(last())) +
+              '. Tahmini varış ' +
+              saatSoz(eta(last())) +
               '.';
         }
       } catch (_) {}
       try {
         const L_ = AR.L || [],
-          kp = L_.filter(o => o.t && Date.now() - o.t > 10 * 60000).length;
+          kp = L_.filter(o => o.t && Date.now() - o.t > 10 * 60000 && !aracKonakta(o)).length;
         if (L_.length) t += ' Konvoyda ' + L_.length + ' araç izleniyor' + (kp ? ', ' + kp + ' araçtan konum gelmiyor.' : '.');
       } catch (_) {}
       return asKonus(t);
@@ -647,7 +681,8 @@ async function asistanYap(k, ham) {
     }
     case 'gecildi': {
       if (watchId == null) return asKonus('Geçiş için intikal takibinin açık olması gerekir.');
-      if (yolMola()) return asKonus('Şu an moladasınız. Önce “mola bitti” deyin.');
+      if (yolMola())
+        return asKonus(konaklama() ? 'Konaklama sürüyor. Önce “yola devam” deyin.' : 'Şu an moladasınız. Önce “mola bitti” deyin.');
       const h = noktaHedef();
       if (!h) return asKonus('İşaretlenecek kontrol noktası kalmadı.');
       const ad_ = kod(h.k) + ' ' + ad(h.k);
@@ -740,7 +775,8 @@ async function asistanYap(k, ham) {
             : g < 0
               ? Math.round(-g / 1000) + ' kilometre geride'
               : Math.round(g / 1000) + ' kilometre ileride';
-      if (yas > 10 * 60000) t += ', ancak ' + Math.round(yas / 60000) + ' dakikadır konum gelmiyor';
+      if (yas > 10 * 60000 && aracKonakta(o)) t += ', konaklıyor';
+      else if (yas > 10 * 60000) t += ', ancak ' + sureDir(yas) + ' konum gelmiyor';
       else if (o.sp != null) t += ', hızı saatte ' + Math.round(o.sp * 3.6) + ' kilometre';
       return asKonus(t + '.');
     }
@@ -783,7 +819,7 @@ async function asistanYap(k, ham) {
       return asKonus(
         'Şunları söyleyebilirsiniz: sıradaki nokta, ne zaman varırız, ' +
           'hava nasıl, ' +
-          'mola ver, özet ver, kim geride kaldı, konvoya mesaj, isimle mesaj, son mesajları oku, bilgi notunu oku, on dakika sonra hatırlat, ' +
+          'mola ver, burada konaklayacağız, özet ver, kim geride kaldı, konvoya mesaj, isimle mesaj, son mesajları oku, bilgi notunu oku, on dakika sonra hatırlat, ' +
           'en yakın hastane, bir yere yol tarifi, geçildi işaretle.'
       );
     default:

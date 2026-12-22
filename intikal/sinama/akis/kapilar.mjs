@@ -72,19 +72,7 @@ const GRUPLAR = [
   ['ayar', 'Hesap ve ayarlar', ['bIzl', 'bYon', 'bSesSec', 'bGorunum', 'bGuvMod', 'bSarj', 'bAyar', 'bBildM']]
 ];
 // Haritada, alttaki düğmelerde ya da "Harita türü" ve "Ses" pencerelerinde zaten duranlar: yaprakta yalnız arayınca çıkar
-const YALNIZ_ARAMADA = [
-  'bYonT',
-  'bYerAra',
-  'bAsistan',
-  'bKonvoyIzle',
-  'bPoi',
-  'bOlc',
-  'bFollow',
-  'bIndir',
-  'bKart',
-  'bSes',
-  'bGG'
-];
+const YALNIZ_ARAMADA = ['bYonT', 'bYerAra', 'bAsistan', 'bKonvoyIzle', 'bPoi', 'bOlc', 'bFollow', 'bIndir', 'bKart', 'bSes', 'bGG'];
 
 // ───────────── yardımcılar ─────────────
 const resim = (T, ekran, durum) => T.ekranGoruntusu(path.join(EKRAN, ekran + '-' + durum + '-' + T.page.viewportSize().width + '.png'));

@@ -258,8 +258,10 @@ dosyada renkli hava simgeleri de vardır (`#h-…`, `js/240` `havaIk`).
   yanıtın gövdesi bir daha okunamaz, sürüm önbellekten yeniden okunur.
 - **İşçinin güncellemesi hiçbir şeyi beklemez** (v251, `sw.js` `install`/`activate`): çalışan işçi varken kurulum hemen biter, sayfa ve dosyalar
   arkada yenilenir (`statikAl`); kuruluma, etkinleşmeye ya da açılışta açık tutulan olaya önbellek/ağ bekleyen iş konmaz: tarayıcı bunlar
-  bitmeden sayfayı açmayabiliyor, süren olayı olan eski işçi yerini yenisine bırakmıyor. Yalnız ilk kurulum her şeyi bekler. Açılış süresi
-  ölçen sınamada işçiye `evaluate` yapılmaz: Chromium o zaman işçiyi her açılışta baştan kurar. Sınama: `depo.mjs` `kurulum`.
+  bitmeden sayfayı açmayabiliyor, süren olayı olan eski işçi yerini yenisine bırakmıyor. Ölçülen (Chromium 158, önbelleği 12 sn yanıt vermeyen
+  telefon benzetimi): kurulumu uzun süren v250 işçisi sonraki her açılışta baştan kuruldu, sayfa 13,8 sn bekledi; v251'de 0,5 sn. Yalnız ilk
+  kurulum her şeyi bekler. Açılış süresi ölçen sınamada işçiye `evaluate` yapılmaz: işçi o zaman da her açılışta baştan kuruluyor. Sınama:
+  `depo.mjs` `kurulum`.
 - **Depo hatası** isteğin kendisinden okunur (`t.onerror = e => red(e.target.error)`): iPhone "yer kalmadı"yı orada bildirir, işlemin kendi
   hatası o an boştur. Yer yokken telefondaki kopya, yenisi yazılmadan silinmez.
 - **Açılış**: `basla` (`js/730`) boyunca harita bir kez, `ilkDuzen`de çizilir (`RC.ilk === 1`). Açılışta ölçüm (genişlik, yer) okuyan ve

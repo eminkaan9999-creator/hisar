@@ -16,6 +16,10 @@ import android.location.LocationListener;
 import android.location.LocationManager;
 import android.content.pm.PackageInfo;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -72,7 +76,7 @@ public class MainActivity extends Activity {
     PermissionRequest kameraIstek;   // lazer hedef: sayfanın kamera isteği, Android izni gelince yanıtlanır
     /** Açık olan ekran (saatteki Başla/Dur düğmesi SaatAlici üzerinden buraya gelir). */
     static java.lang.ref.WeakReference<MainActivity> son = new java.lang.ref.WeakReference<>(null);
-    static final int BG = Color.rgb(10, 14, 15);
+    static final int BG = Color.rgb(0, 0, 0);   // sayfanın karanlık zemini (Yalın görünüm, sürüm 46)
 
     WebView web;
     FrameLayout root;
@@ -109,6 +113,9 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
+        // Unit CamS3: sayfa (https://appassets…) kameranın http://192.168.4.1 adresinden görüntü okur. Sayfanın kendisi APK'dan gelir;
+        // şifresiz adreslerden yalnız kameranınki açıktır (res/xml/ag_guvenligi.xml).
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setSupportMultipleWindows(false);
         s.setTextZoom(100);
         s.setUserAgentString(s.getUserAgentString() + " HisarTetikAndroid/" + versionName());
@@ -233,6 +240,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (Build.VERSION.SDK_INT >= 33 && backCb != null) getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCb);
         if (ble != null) ble.close();
+        wifiSec(false);
         if (tts != null) { try { tts.shutdown(); } catch (Exception ignored) { } tts = null; }
         if (web != null) { root.removeView(web); web.destroy(); web = null; }
         super.onDestroy();
@@ -511,6 +519,47 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ------------------------------------------------------------------ Unit CamS3: internetsiz Wi-Fi
+    // Kameranın Wi-Fi ağında internet yoktur. Android böyle bir ağa bağlıyken uygulamaların trafiğini mobil veriye yollar ve
+    // 192.168.4.1'e ulaşılamaz. Kamera kullanılırken uygulama (yalnız bu uygulama) Wi-Fi ağına bağlanır; bırakılınca eski hâline döner.
+    private ConnectivityManager.NetworkCallback wifiCb;
+
+    void wifiSec(boolean ac) {
+        final ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (cm == null) return;
+        try {
+            if (!ac) {
+                if (wifiCb != null) {
+                    try { cm.unregisterNetworkCallback(wifiCb); } catch (Exception ignored) { }
+                    wifiCb = null;
+                }
+                cm.bindProcessToNetwork(null);
+                return;
+            }
+            if (wifiCb != null) return;
+            NetworkRequest req = new NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                    .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build();
+            wifiCb = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network n) {
+                    try { cm.bindProcessToNetwork(n); Log.i(TAG, "wifi: uygulama Wi-Fi ağına bağlandı"); }
+                    catch (Exception e) { Log.w(TAG, "wifi: " + e); }
+                }
+
+                @Override
+                public void onLost(Network n) {
+                    try { cm.bindProcessToNetwork(null); } catch (Exception ignored) { }
+                }
+            };
+            cm.requestNetwork(req, wifiCb);
+        } catch (Exception e) {
+            Log.w(TAG, "wifi isteği: " + e);
+            wifiCb = null;
+        }
+    }
+
     // ------------------------------------------------------------------ sayfadan çağrılan yerel işlevler
     void say(String text) {
         if (text == null || text.trim().isEmpty()) return;
@@ -567,6 +616,10 @@ public class MainActivity extends Activity {
         /** Akıllı saat: bildirim izni (Android 13+); sonuç window.__hisarSaatIzin(true|false). */
         @JavascriptInterface
         public void saatIzin() { ui.post(() -> saatIzinIste()); }
+
+        /** Unit CamS3: kameranın internetsiz Wi-Fi ağından görüntü alabilmek için uygulamayı Wi-Fi'ye bağlar (false: bırakır). */
+        @JavascriptInterface
+        public void wifiBagla(boolean ac) { ui.post(() -> wifiSec(ac)); }
 
         /** Metni telefonun seslendirmesiyle söyler (Türkçe ses varsa Türkçe). */
         @JavascriptInterface

@@ -45,6 +45,9 @@ async function waitFor(page, fn, ms, arg) { const t0 = Date.now(); while (Date.n
     dene('uzak: kağıt 300 px', S(1.01)); dene('çok uzak: kağıt 150 px', S(0.5)); dene('yakın: kağıt 1000 px', S(3.4));
     dene('bulanık 3 px', S(1.5), 3); dene('gürültü ±25', S(1.2), 1, 25); dene('yandan ışık, gölge', S(1.5), 0, 8, 1);
     dene('25° yandan', [[-170, -300], [180, -250], [-170, 300], [180, 250]], 1, 5); dene('5° dönük', [[-210, -290], [205, -309], [-190, 302], [225, 283]], 1, 5); dene('karenin köşesinde', S(1.2, 600, 200));
+    // sürüm 46: kamera (ya da kağıt) baş aşağı ya da yan dursa da bulunur; köşeler kağıdın kendi sırasıyla döner (CamS3 küçük bir küp)
+    const D = (k, tur) => { const a = 105 * k, b = 148 * k; return tur === 180 ? [[a, b], [-a, b], [a, -b], [-a, -b]] : tur === 90 ? [[b, -a], [b, a], [-b, -a], [-b, a]] : [[-b, a], [-b, -a], [b, a], [b, -a]]; };
+    dene('baş aşağı (180°)', D(1.5, 180), 1, 5); dene('sağa yatık (90°)', D(1.6, 90), 1, 5); dene('sola yatık (270°)', D(1.6, 270), 1, 5); dene('baş aşağı ve uzak', D(0.9, 180), 1, 8);
     return out; });
   for (const z of zor) check(z.e != null && z.e < 3, `${z.ad}: bulundu, hata ${z.e} piksel`, z);
   const yok = await H(() => { const h = window.__hisar, c = document.createElement('canvas'); c.width = 1920; c.height = 1080; const x = c.getContext('2d'); x.fillStyle = '#ddd'; x.fillRect(0, 0, 1920, 1080);
@@ -146,5 +149,5 @@ async function waitFor(page, fn, ms, arg) { const t0 = Date.now(); while (Date.n
   check(!h0.hz && h0.tip === 'halka' && h0.D === 50 && !h0.akh, 'Halkalı hedefe dönünce akıllı hedef silindi, çap 50 cm', h0);
 
   check(!errs.length, 'Sayfa hatası yok', errs);
-  await browser.close(); srv.close(); finish('Akıllı hedef testi');
-})();
+  await browser.close(); srv.close(); process.exit(finish('Akıllı hedef testi') ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

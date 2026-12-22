@@ -2,8 +2,8 @@ import UIKit
 
 /// Uygulama bilgisi ve küçük yardımcılar.
 enum App {
-    /// Zemin rengi (sayfanın --bg rengi): #252525
-    static let bg = UIColor(red: 0x14 / 255.0, green: 0x26 / 255.0, blue: 0x3d / 255.0, alpha: 1)   // Hisar 360 laciverti
+    /// Zemin rengi (sayfanın karanlık temadaki --bg rengi): siyah (Yalın görünüm, sürüm 46)
+    static let bg = UIColor(red: 0, green: 0, blue: 0, alpha: 1)
 
     /// Sürüm: sayfanın VER değeri (CI'da), ör. VER 8 → "8.0", kod 800 (Android ile aynı düzen)
     static var versionName: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?" }

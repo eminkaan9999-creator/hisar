@@ -161,7 +161,7 @@ const DRILLS = [
     await page.click('#drMore'); await sleep(150);
     const all = await page.evaluate(() => ({ n: document.querySelectorAll('#drillList [data-drill]').length, more: document.getElementById('drMore').textContent }));
     await page.click('#drMore'); await sleep(100);
-    check(all.n === 17 && /11 alıştırma/.test(all.more), '"Diğer antrenmanlar" açılınca 17 alıştırmanın hepsi görünüyor (hiçbiri silinmedi)', all);
+    check(all.n === 18 && /12 alıştırma/.test(all.more), '"Diğer antrenmanlar" açılınca 18 alıştırmanın hepsi görünüyor (sürüm 46: Sesli Komutlu Hedef eklendi; hiçbiri silinmedi)', all);
     check(JSON.stringify(L.lessons) === JSON.stringify(['HİSAR TETİK Tanıtımı', 'Temel Nişancılık', 'İleri Nişancılık']) && JSON.stringify(L.nav) === JSON.stringify(['Merkez', 'Eğitim', 'Analiz', 'Cihazlar', 'Menü']), 'Dersler (3) ve alt menü: Merkez, Eğitim, Analiz, Cihazlar, Menü', { l: L.lessons, nav: L.nav });
     const ch = await page.evaluate(() => { const c = window.__hisar.todayChallenge(); return { drill: c.drill, goal: c.goal, ad: c.ad, name: window.__hisar.DR.find(d => d.id === c.drill).ad }; });
     check(L.ch.includes(ch.name) && L.ch.includes(ch.goal) && ch.ad === undefined, 'Günün Görevi satırında alıştırmanın adı ve hedefi (özel ad yok)', { row: L.ch, ch });

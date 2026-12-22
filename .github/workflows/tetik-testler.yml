@@ -1,7 +1,7 @@
 # HİSAR TETİK: bütün testler, her push ve Pull Request'te.
 # Sensör yazılımının masaüstü testi (g++), Android sayfa güncellemesi (PageStore, JDK) ve 18 tarayıcı testi
 # (Playwright + sahte sensör, sahte kamera, sahte yerel köprü). Gerçek donanım testi değildir.
-# Bir şey yayınlamaz; yalnız okur.
+# Ayrıca Android uygulamasının derlenip derlenmediği denetlenir (yalnız derleme). Bir şey yayınlamaz; yalnız okur.
 name: Tetik testler
 on:
   workflow_dispatch:
@@ -38,3 +38,17 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Bütün testler (tetik/test/hepsi.sh)
         run: bash tetik/test/hepsi.sh
+
+  # Android uygulamasının yerel kodu (Java, manifest, kaynaklar) derleniyor mu. Yalnız denetim: APK hiçbir yere yüklenmez
+  # (yayın tetik-apk.yml ile, yalnız main'den). Böylece yerel koddaki bir hata main'e girmeden görülür.
+  android-derleme:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: APK derle (yalnız denetim, yayınlanmaz)
+        run: bash tetik/android/build.sh

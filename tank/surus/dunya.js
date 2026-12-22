@@ -93,22 +93,6 @@ f.replace('#include <color_fragment>','#include <color_fragment>\nfloat q1=n3(vO
 .replace('#include <roughnessmap_fragment>','float roughnessFactor=vMt>2.5&&vMt<3.5?.12:(vMt>3.5&&vMt<4.5?.5:roughness);');},{uD:uD,uS:uS});
 function part(k,ox,oy,oz){var g=new T.BufferGeometry(),a;for(a in A)g.setAttribute(a,A[a]);g.setIndex(ix[k]);var m=new T.Mesh(g,mat);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;m.position.set(-ox,-oy,-oz);var G=new T.Group();G.position.set(ox,oy,oz);G.add(m);return G;}
 R.hull=part(0,0,0,0);R.turret=part(1,0,0,0);R.gun=part(2,0,1.5,1.92);R.cup=part(3,M.cup[0],M.cup[1],2.4);R.root.add(R.hull);R.root.add(R.turret);R.turret.add(R.gun);R.turret.add(R.cup);
-/* ek ayrıntılar: namlu ısı kılıfı kelepçeleri, motor üstü panjurları, kule yanında yedek paletler (aynı malzeme, tek örgü) */
-(function(){function L(r,g,b){return [Math.pow(r/255,2.2)*1.25,Math.pow(g/255,2.2)*1.25,Math.pow(b/255,2.2)*1.25];}
-var OD=L(45,48,31),O2=L(38,41,26),KY=L(14,15,12),ME=L(48,48,46),CL=L(40,37,33),RB=L(22,22,20),E=new T.Euler(),MX=new T.Matrix4();
-function Y(){this.p=[];this.n=[];this.c=[];this.m=[];}
-Y.prototype.g=function(G,x,y,z,cl,mt,rx,ry,rz){if(G.index){var G2=G.toNonIndexed();G.dispose();G=G2;}MX.makeRotationFromEuler(E.set(rx||0,ry||0,rz||0)).setPosition(x,y,z);G.applyMatrix4(MX);var P=G.attributes.position,Q=G.attributes.normal,i;for(i=0;i<P.count;i++){this.p.push(P.getX(i),P.getY(i),P.getZ(i));this.n.push(Q.getX(i),Q.getY(i),Q.getZ(i));this.c.push(cl[0],cl[1],cl[2]);this.m.push(mt||0);}G.dispose();return this;};
-Y.prototype.k=function(a,b,c,x,y,z,cl,mt,rx,ry,rz){return this.g(new T.BoxGeometry(a,b,c),x,y,z,cl,mt,rx,ry,rz);};
-Y.prototype.s=function(r,h,x,y,z,cl,mt,rx,ry,rz,n){return this.g(new T.CylinderGeometry(r,r,h,n||14),x,y,z,cl,mt,rx,ry,rz);};
-Y.prototype.ek=function(G,o){var g=new T.BufferGeometry(),n=this.m.length;if(!n)return;g.setAttribute('position',new T.BufferAttribute(new Float32Array(this.p),3));g.setAttribute('normal',new T.BufferAttribute(new Float32Array(this.n),3));g.setAttribute('color',new T.BufferAttribute(new Float32Array(this.c),3));g.setAttribute('aM',new T.BufferAttribute(new Float32Array(this.m),1));g.setAttribute('aW',new T.BufferAttribute(new Float32Array(n*3),3));var m=new T.Mesh(g,mat);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;m.position.set(-o[0],-o[1],-o[2]);G.add(m);};
-var h=new Y(),t=new Y(),gn=new Y(),i,j;
-/* namlu: ısı kılıfının kelepçeleri ve ağız bileziği */
-[2.72,2.98,4.62,4.92,5.22,5.52].forEach(function(y){var r=y>5.3?.147:.1365;gn.s(r,.04,0,y,1.93,O2);gn.k(.03,.05,.022,0,y,1.93+r+.006,ME,4);});gn.s(.152,.06,0,5.99,1.93,O2);
-/* motor üstü: panjurlu kapaklar (kule arkasındaki sepetin altında ve gerisinde) */
-for(i=0;i<2;i++)[-1,1].forEach(function(s){var cx=s*.52,cy=-2.36-i*.6;h.k(.92,.54,.012,cx,cy,1.576,O2);for(j=0;j<8;j++)h.k(.86,.042,.01,cx,cy-.224+j*.064,1.588,KY,0,.5);[-1,1].forEach(function(q){h.k(.92,.028,.022,cx,cy+q*.27,1.585,OD);h.k(.028,.54,.022,cx+q*.46,cy,1.585,OD);});});
-/* kule yanları: yedek palet baklaları ve tutma çubuğu */
-[-1,1].forEach(function(s){[[-.98,1.435],[-1.15,1.42],[-1.32,1.4]].forEach(function(q){t.k(.045,.15,.2,s*q[1],q[0],2.02,CL,4);t.k(.02,.11,.07,s*(q[1]+.03),q[0],2.07,RB,1);t.k(.02,.11,.07,s*(q[1]+.03),q[0],1.97,RB,1);});t.k(.02,.56,.025,s*1.455,-1.15,2.02,O2,0,0,0,s*.1);});
-h.ek(R.hull.children[0].parent,[0,0,0]);t.ek(R.turret,[0,0,0]);gn.ek(R.gun,[0,1.5,1.92]);})();
 /* flama: kule arkasında, dalgalanır */
 var fg=new T.PlaneGeometry(.75,.46,10,4),fm=mal(new T.MeshLambertMaterial({color:0x033a12,side:T.DoubleSide}),'.35',function(v){return 'uniform float uTm;\n'+v.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat fk=position.x+.375;transformed.z+=sin(fk*9.-uTm*8.)*.09*fk*1.6;transformed.y-=fk*fk*.12;');});
 var pole=new T.Mesh(new T.CylinderGeometry(.013,.013,1.5,6),new T.MeshStandardMaterial({color:0x333333}));pole.rotation.x=Math.PI/2;pole.position.set(-.62,-.85,3.1);var fl=new T.Mesh(fg,fm);fl.rotation.set(Math.PI/2,0,-2.4);fl.position.set(-.9,-1.12,3.6);R.turret.add(pole);R.turret.add(fl);

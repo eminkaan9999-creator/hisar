@@ -36,8 +36,8 @@ function tex(c,rep,srgb){var t=new T.CanvasTexture(c);if(rep)t.wrapS=t.wrapT=T.R
 
 /* ---- arazi ---- */
 D.arazi=function(scene){var xs=[],ys=[],i,j,x,s;function add(a,from,to,st){for(var q=from;q<to-1e-6;q+=st)a.push(q);}
-var out=[];x=110;s=4;while(x<2200){out.push(x);s*=1.17;x+=s;}out.push(2300);for(i=out.length-1;i>=0;i--)xs.push(-out[i]);add(xs,-108,-24,3);add(xs,-24,24,1);add(xs,24,109,3);xs=xs.concat(out);
-out=[];x=94;s=4;while(x<900){out.push(x);s*=1.25;x+=s;}for(i=out.length-1;i>=0;i--)ys.push(-out[i]);add(ys,-90,186,2);add(ys,186,193,.2);add(ys,193,260,2);add(ys,260,264,.15);add(ys,264,930,2);add(ys,932,1000,5);add(ys,1000,2300,8);x=2300;s=10;while(x<5200){ys.push(x);s*=1.12;x+=s;}
+var out=[];x=110;s=4;while(x<2200){out.push(x);s*=1.17;x+=s;}out.push(2300);for(i=out.length-1;i>=0;i--)xs.push(-out[i]);/* telefonda arazi daha seyrek örülür (üçgen sayısı yaklaşık yüzde 45 azalır); engel bölgeleri sık kalır */ var tl=D.tel;add(xs,-108,-24,tl?5:3);add(xs,-24,24,tl?1.5:1);add(xs,24,109,tl?5:3);xs=xs.concat(out);
+out=[];x=94;s=4;while(x<900){out.push(x);s*=1.25;x+=s;}for(i=out.length-1;i>=0;i--)ys.push(-out[i]);add(ys,-90,186,tl?3:2);add(ys,186,193,.2);add(ys,193,260,tl?3:2);add(ys,260,264,.15);add(ys,264,930,tl?3:2);add(ys,932,1000,5);add(ys,1000,2300,8);x=2300;s=10;while(x<5200){ys.push(x);s*=1.12;x+=s;}
 var nx=xs.length,ny=ys.length,n=nx*ny,P=new Float32Array(n*3),C=new Float32Array(n*3),U=new Float32Array(n*2),I=new Uint32Array((nx-1)*(ny-1)*6),q=0,k=0,y,z,r,v,a,g=new T.BufferGeometry(),soil=[.43,.31,.19],straw=[.47,.38,.21],olive=[.27,.27,.14],road=[.52,.40,.265],c;
 for(j=0;j<ny;j++)for(i=0;i<nx;i++){x=xs[i];y=ys[j];z=H(x,y);P[q*3]=x;P[q*3+1]=y;P[q*3+2]=z;U[q*2]=x/5;U[q*2+1]=y/5;r=rd(x,y);v=ss(.42,.68,fb(x/75+2,y/75));a=ss(.5,.72,fb(x/24+8,y/24+3));
 c=[0,1,2].map(function(e){return soil[e]+(straw[e]-soil[e])*v;}).map(function(e,ii){return e+(olive[ii]-e)*a*.75;});var w=1-ss(2.6,6,r+(vn(x/3,y/3)-.5)*2);c=c.map(function(e,ii){return e+(road[ii]-e)*w*.85;});if(y>440&&y<504&&P[q*3+2]<D.suZ+.25&&Math.abs(x)<60)c=[.17,.125,.08];if(y>186.8&&y<191.6&&r<8)c=[.27,.18,.1];if(y>260.9&&y<264.5&&r<6.4)c=[.42,.41,.38];

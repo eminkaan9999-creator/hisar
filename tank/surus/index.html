@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
-<link rel="stylesheet" href="yazi.css?v=44">
+<link rel="stylesheet" href="yazi.css?v=45">
 <style>
 :root{--bg:#0b0f0d;--pn:rgba(13,17,15,.82);--ln:rgba(214,210,190,.24);--ink:#ece9db;--mu:#a6ab9c;--au:#e0aa12;--tq:#a9c9b4;--ok:#6fcf8a;--bad:#ff6b57;--pl:#111513;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -149,6 +149,31 @@ button{border-radius:5px}.go{color:#14130c;border-radius:5px}.kg{background:#111
 #em{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(118px + var(--sab));display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(96vw,470px);padding:8px;background:var(--pn);border:1px solid var(--ln);border-radius:6px;z-index:3}#em[hidden],body:not(.kule) #em,body.ng #em,body.mahal #em{display:none}#em b{grid-column:1/-1;font-size:13px;color:var(--au)}#em button{min-height:44px;font-size:14px;padding:0 4px}@media (min-width:701px){#em{bottom:calc(66px + var(--sab))}}#cvs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(120px + var(--sab));width:min(92vw,400px);padding:14px;background:var(--pn);border:1px solid var(--au);border-radius:8px;z-index:6;display:grid;grid-template-columns:1fr 1fr;gap:8px}#cvs[hidden]{display:none}#cvs p{grid-column:1/-1;margin:0;font-size:14px;line-height:1.35;color:var(--ink)}#cvs p b{display:block;font-size:16px;margin-bottom:3px;color:var(--au)}#cvs button{min-height:46px}#an button:last-child{grid-column:auto;min-height:72px}#an .rol{border-left:7px solid var(--au);min-height:84px}#an .rol b{font-size:23px}#a-b{grid-column:1/-1;margin:0!important;color:var(--mu)!important;font-size:13px!important}
 
 @media (orientation:landscape) and (max-height:520px){#an .rol{min-height:54px}#an .rol b{font-size:19px}#a-b{display:none}}
+@media (pointer:coarse){#yer.dar [data-r]:not([aria-pressed="true"]){display:none}#yer.dar [data-r][aria-pressed="true"]::after{content:" ▾";color:var(--au)}#yer:not(.dar) [data-r][aria-pressed="true"]::after{content:" ▴";color:var(--au)}}
+
+/* v45: sürücü yeri, dokunmatik ekran: yön kolu, fren, gaz ve hız kolu hep elin altında; bakış düğmeleri üstlerinde tek sıra */
+#hk{display:none;position:relative;width:60px;height:118px;border-radius:8px;border:1px solid var(--ln);background:var(--pn);touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none}
+#hk i{position:absolute;left:15px;top:14px;bottom:28px;width:6px;border-radius:3px;background:#050607;box-shadow:inset 0 0 0 1px #3d4649}
+#hk b{position:absolute;left:31px;width:24px;text-align:center;font-size:13px;font-weight:700;color:var(--mu);line-height:18px;margin-top:-9px;pointer-events:none}#hk b.s{color:var(--au);font-size:15px}
+#hk u{position:absolute;left:5px;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d2cfbf 55%,#8a8778);box-shadow:0 2px 5px rgba(0,0,0,.65);pointer-events:none;transition:top .08s}
+#hk em{position:absolute;left:0;right:0;bottom:5px;text-align:center;font-style:normal;font-size:11px;color:var(--mu);pointer-events:none}
+@media (max-width:899px),(hover:none),(pointer:coarse){
+body.kok #alt,body.kok.yakin #alt{display:grid;grid-template-columns:minmax(0,1fr) 58px 58px 60px;gap:6px;align-items:end}
+body.kok #kol,body.kok.yakin #kol{display:block;max-width:none;height:112px}
+body.kok #ped{display:contents}body.kok #ped>div{height:112px;flex:none}
+body.kok #hk{display:block;height:160px}
+body.kok #bk,body.kok.yakin #bk{display:flex;left:calc(10px + var(--sal));right:calc(76px + var(--sar));bottom:calc(128px + var(--sab));gap:5px;justify-content:flex-start}
+body.kok #bk button{flex:0 1 auto;min-height:40px;padding:0 10px;font-size:12.5px;white-space:nowrap}
+#bk [data-b=vit],#bk [data-b=arka]{display:none}
+body.kok:not(.yk) #msj{bottom:calc(182px + var(--sab))}
+}
+@media (orientation:landscape) and (max-height:520px){
+body.kok #alt,body.kok.yakin #alt{grid-template-columns:210px minmax(0,1fr) 58px 58px 60px}
+body.kok #fr{grid-column:3}body.kok #gz{grid-column:4}body.kok #hk{grid-column:5;height:140px}
+body.kok #kol,body.kok.yakin #kol,body.kok #ped>div{height:96px}
+body.kok #bk,body.kok.yakin #bk{bottom:calc(112px + var(--sab));right:auto;max-width:60vw}
+body.kok:not(.yk) #msj{bottom:calc(164px + var(--sab))}
+}
 </style>
 </head>
 <body>
@@ -168,9 +193,9 @@ button{border-radius:5px}.go{color:#14130c;border-radius:5px}.kg{background:#111
 <div id="sisp" hidden><h3>Sis havanları <span id="s-n">12 / 12</span></h3><div class="tup"><div id="s-l"></div><div id="s-r"></div></div><button id="s-em" type="button" aria-pressed="false">Emniyet kapalı tutuyor</button><div class="r"><button type="button" data-s="l">Sol</button><button type="button" data-s="r">Sağ</button><button type="button" data-s="h">Hepsi</button></div><button type="button" id="s-dol">Yeniden doldur</button></div>
 <div id="egp" hidden><h3>Eğitmen paneli</h3><p>Arıza ver, sürücünün tepkisini ölç.</p><div class="g" id="e-ar"></div><h4>Hava</h4><div class="g" id="e-hv"></div><h4>Not</h4><div class="g"><button type="button" id="e-ht">Hata yaz</button><button type="button" id="e-dr">Duraklat</button></div></div>
 <div id="ipu" hidden></div><div id="mh" hidden><div id="mh-t"><button type="button" data-m="sur">Sürücü bölmesi</button><button type="button" data-m="kule">Kule içi</button></div><button type="button" id="mh-q">10 soruluk sınav</button></div>
-<div id="alt"><div id="kol" role="slider" aria-label="Yön kolu" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><svg viewBox="0 0 230 118" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="km" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d676c"/><stop offset=".5" stop-color="#2c3337"/><stop offset="1" stop-color="#12171a"/></linearGradient></defs><path d="M22 96a130 130 0 0 1 186 0" fill="none" stroke="#33434f" stroke-width="3"/><g id="kg"><rect x="108" y="54" width="14" height="60" rx="4" fill="url(#km)"/><rect x="36" y="42" width="158" height="16" rx="8" fill="url(#km)"/><rect x="26" y="34" width="46" height="32" rx="12" fill="#14181a" stroke="#4b565c"/><rect x="158" y="34" width="46" height="32" rx="12" fill="#14181a" stroke="#4b565c"/></g><text x="115" y="20" text-anchor="middle" fill="#9fb0be" font-size="12">◂ yön ▸</text></svg></div>
+<div id="alt"><div id="kol" role="slider" aria-label="Yön kolu" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><svg viewBox="0 0 230 118" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="km" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d676c"/><stop offset=".5" stop-color="#2c3337"/><stop offset="1" stop-color="#12171a"/></linearGradient></defs><path d="M22 96a130 130 0 0 1 186 0" fill="none" stroke="#33434f" stroke-width="3"/><g id="kg"><rect x="108" y="54" width="14" height="60" rx="4" fill="url(#km)"/><rect x="36" y="42" width="158" height="16" rx="8" fill="url(#km)"/><rect x="26" y="34" width="46" height="32" rx="12" fill="#14181a" stroke="#4b565c"/><rect x="158" y="34" width="46" height="32" rx="12" fill="#14181a" stroke="#4b565c"/></g><text id="kol-y" x="115" y="20" text-anchor="middle" fill="#d9d6c6" font-size="13" font-weight="600">◂ yön ▸</text></svg></div>
 <div id="ort"><div id="lam" aria-label="Uyarı lambaları"><i id="l-yag">Yağ</i><i id="l-isi">Hararet</i><i id="l-sar">Şarj</i><i id="l-fren">Fren</i><i id="l-pal">Palet</i></div><canvas id="gos"></canvas><div id="vit" role="group" aria-label="Hız kolu"></div></div>
-<div id="ped"><div id="fr" role="slider" aria-label="Fren"><i></i><b>Fren</b></div><div id="gz" role="slider" aria-label="Gaz"><i></i><b>Gaz</b></div></div></div>
+<div id="ped"><div id="fr" role="slider" aria-label="Fren"><i></i><b>Fren</b></div><div id="gz" role="slider" aria-label="Gaz"><i></i><b>Gaz</b></div></div><div id="hk" role="slider" aria-label="Hız kolu" aria-valuetext="P"><i></i><b data-g="P">P</b><b data-g="N">N</b><b data-g="L">L</b><b data-g="H">H</b><b data-g="R">R</b><u id="hk-t"></u><em>Hız</em></div></div>
 </div>
 <div id="ana" hidden><header><img src="../icon-192.png" alt="Tabur arması"><div><h1>Hisar Tank<br>Simülatörü</h1><p>M60A3 mürettebat simülatörü</p></div></header>
 <button type="button" id="a-g" hidden><span><b>Yeni sürüm hazır</b><small id="a-n"></small></span><i>Güncelle</i></button>
@@ -180,12 +205,12 @@ button{border-radius:5px}.go{color:#14130c;border-radius:5px}.kg{background:#111
 <div class="ort" id="son" hidden><div><h1 id="o-b"></h1><div class="st" id="o-y"></div><p id="o-s"></p><ol id="o-l"></ol><button class="go" id="o-t" type="button">Yeniden sür</button><button id="o-m" type="button">Seçim ekranı</button></div></div>
 <div class="lev" id="rap" hidden><div class="kg" id="r-k"></div></div>
 <div class="lev" id="kar" hidden><div class="kg" id="k-k"></div></div>
-<div class="lev" id="aya" hidden><div class="kg"><h2>Ayarlar</h2><div id="ay-y"></div><div class="alt"><button type="button" id="ay-s">Ses: açık</button><button type="button" id="ay-c" hidden>Çevirerek bakış: kapalı</button><button type="button" class="go" id="ay-k">Tamam</button></div></div></div>
+<div class="lev" id="aya" hidden><div class="kg"><h2>Ayarlar</h2><div id="ay-y"></div><p id="ay-h" role="status" style="margin:12px 0 0;color:var(--mu);font-size:13px;line-height:1.4"></p><div class="alt"><button type="button" id="ay-s">Ses: açık</button><button type="button" id="ay-c" hidden>Çevirerek bakış: kapalı</button><button type="button" id="ay-a">Ayrıntı: tam</button><button type="button" class="go" id="ay-k">Tamam</button></div></div></div>
 <div class="lev" id="kol3" hidden><div class="kg"><h2>Kol ve direksiyon ayarı</h2><p id="kl-d"></p><p id="kl-m" role="status" style="font-size:19px;color:#d4b06a;min-height:56px"></p><div class="alt"><button type="button" class="go" id="kl-b">Ayarı başlat</button><button type="button" id="kl-v">Varsayılan</button><button type="button" id="kl-k">Kapat</button></div></div></div>
 <div class="lev" id="tus" hidden><div class="kg"><h2>Kumandalar</h2><table><thead><tr><th>İşlem</th><th>Klavye</th><th>Oyun kolu</th></tr></thead><tbody id="t-b"></tbody></table><p>Fareyle sürükleyince etrafa bakılır, dış görüşte tekerlek uzaklığı değiştirir. Bir kumandaya dokununca adı görünür; anahtar, düğme ve kollar dokunarak ya da sürükleyerek kullanılır.</p><div class="alt"><button type="button" class="go" data-kapat>Tamam</button></div></div></div>
 <div class="lev" id="drk" hidden><div class="kg"><h2>Sürüş duraklatıldı</h2><p>Devam etmek için sürüşe dön.</p><div class="alt"><button type="button" class="go" id="dk-d">Sürüşe dön</button><button type="button" id="dk-k">Kumandalar</button><button type="button" id="dk-c">Sürüşten çık</button></div></div></div>
 <div id="yuk"><b id="y-t">Arazi ve tank hazırlanıyor</b><em><i id="y-i"></i></em></div>
-<script src="three.min.js?v=44"></script><script src="model.js?v=44"></script><script src="dunya.js?v=44"></script><script src="ses.js?v=44"></script><script src="kokpit.js?v=44"></script><script src="surus.js?v=44"></script>
-<script>if('serviceWorker' in navigator&&(location.protocol=='https:'||window.__swDene))window.addEventListener('load',function(){navigator.serviceWorker.register('../sw.js').catch(function(){});});</script>
+<script src="three.min.js?v=45"></script><script src="model.js?v=45"></script><script src="dunya.js?v=45"></script><script src="ses.js?v=45"></script><script src="kokpit.js?v=45"></script><script src="surus.js?v=45"></script>
+<script>if('serviceWorker' in navigator&&(location.protocol=='https:'||window.__swDene))window.addEventListener('load',function(){navigator.serviceWorker.register('../sw.js'+(function(){try{var a=JSON.parse(localStorage.getItem('tankatis.ayr'));if(a=='tam')return '';if(a=='hafif')return '?h=1';}catch(e){}return matchMedia('(pointer:coarse)').matches?'?h=1':'';})()).catch(function(){});});</script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 // alanları; ekranda İngilizce kalmaması; sürüm 28'de kaydedilmiş oturum ve ayarların yeni sürümde aynen durması.
 // Sahte sensörle çalışır; gerçek donanım testi değildir.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8822;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 // sürüm 28 uygulamasının sahte sensörle kaydettiği gerçek depo (2 oturum, sol el, profil adı)
@@ -31,7 +31,7 @@ const kucukYazi = () => { const o = [];
   return o; };
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
 
   section('Telefon (390×844): açılış görünümü, alt menü, Menü\'deki 7 ana menü');
   {

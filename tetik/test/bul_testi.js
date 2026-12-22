@@ -2,7 +2,7 @@
 // buradan uzaklık ve yön, harita karoları ve "Haritalar'da aç", sıcak-soğuk (sinyal gücü ve yaklaşıyor/uzaklaşıyor),
 // bulana kadar öttür (3 sn'de bir "Sensörü bul" komutu, "Buldum" ve sayfadan çıkınca durur), kayıt kapalıyken konum alınmaması.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8814;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 // sahte konum: window.__geo değiştikçe telefon "yürür"; istek sayısı sayılır; window.open yakalanır
@@ -17,7 +17,7 @@ async function waitFor(page, fn, ms, arg) { const t0 = Date.now(); while (Date.n
 const move = (lat, lon, n, e) => ({ lat: lat + n / 111320, lon: lon + e / (111320 * Math.cos(lat * Math.PI / 180)) });
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const r = await openApp(browser, { port: PORT, init: [FAKE, GEO] });
   const { page, errs, ctx } = r;
   let tiles = 0; await ctx.route('**/tile.openstreetmap.org/**', rt => { tiles++; rt.fulfill({ contentType: 'image/png', body: PNG }); });

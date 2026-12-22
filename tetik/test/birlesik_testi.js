@@ -3,7 +3,7 @@
 // kartı ve tabloda İsabet sütunu; lazersiz oturumda bunların çıkmaması; akıllı hedefte nişan noktasının şeklin ortası olması;
 // sahte sensör + sahte kamerayla gerçek akışta aynı sayıların çıkması. Gerçek kamera ve lazer testi değildir.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8835;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 const CAM = fs.readFileSync(path.join(__dirname, 'sahte_kamera.js'), 'utf8');
@@ -22,7 +22,7 @@ function oturum(id, atislar, ek) {
 }
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { ctx, page, errs } = await openApp(browser, { port: PORT });
   await page.addScriptTag({ content: 'window.__oturum=' + oturum.toString() });
   const H = (fn, a) => page.evaluate(fn, a);

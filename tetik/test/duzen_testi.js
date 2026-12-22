@@ -8,7 +8,7 @@
 //  4) Dokunma tepkisi: basılı düğme soluklaşır, bırakınca eski hâline döner; kapalı düğme değişmez.
 //  5) Açılış ekranı: kısa ekranda (yatay tutulan telefon) düğmeler sıkışmaz, yazılar üst üste binmez; sayfa kayar.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, TARAYICI, fs, path, sleep } = require('./ortak');
 const PORT = 8840;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 const V28 = JSON.parse(fs.readFileSync(path.join(__dirname, 'veri', 'v28_kayit.json'), 'utf8'));
@@ -60,7 +60,7 @@ async function guvenliAc(browser, tema) {
 }
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const depo = tema => Object.assign({}, V28.depo, { [TEMA_K]: tema });
 
   section('1) Kenar hizası: başlık ve gruplar aynı kenarda');
@@ -201,5 +201,5 @@ async function guvenliAc(browser, tema) {
   }
 
   await browser.close(); srv.close();
-  process.exit(finish('Düzen testi') ? 1 : 0);
+  process.exit(finish('Düzen testi' + (TARAYICI === 'webkit' ? ' (WebKit)' : '')) ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

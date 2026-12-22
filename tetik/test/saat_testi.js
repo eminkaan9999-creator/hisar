@@ -3,7 +3,7 @@
 // seri bitince özet (ortalama, iyi atış sayısı, en sık hata, Başla düğmesi), hızlı alıştırmada atış başına bildirim
 // gitmemesi, kapatınca bildirimlerin silinmesi ve hiçbir şey gitmemesi.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep, ROOT } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep, ROOT } = require('./ortak');
 const { execFileSync } = require('child_process');
 const PORT = 8816;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
@@ -16,7 +16,7 @@ const temizle = page => page.evaluate(() => { const l = window.__nativeLog; for 
 
 (async () => {
   execFileSync('python3', [path.join(ROOT, 'tetik', 'build.py'), '--apk']);
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { page, errs, ctx } = await openApp(browser, { port: PORT, url: PAGE_URL, init: [FAKE, NATIVE] });
   await page.route('https://eminkaan9999-creator.github.io/**', rt => rt.fulfill({ status: 404, body: '' }));
   const H = (fn, a) => page.evaluate(fn, a);

@@ -4,7 +4,7 @@
 // Kapsam: ekran aşağı/yukarı, ileri/arka, yandan takma, yanlış elle ayar, yön testi yok, testten sonra farklı takma,
 // gerçek atışta ters yön uyarısı, Başla'daki montaj sorusu, sensör testi sihirbazı.
 'use strict';
-const { serve, check, section, finish, openApp, chromium } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici } = require('./ortak');
 const PORT = 8795;
 
 function pageSide(scn) {
@@ -96,7 +96,7 @@ async function run(browser, scn) {
 }
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
 
   section('Yön testi ile: bantla eğri takılmış sensör, her yönde doğru ölçüm');
   for (const scn of [

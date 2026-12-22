@@ -4,7 +4,7 @@
 // ama bipten sonra gelen atış sayılıyor mu; ayar kapalıyken çalmıyor mu; Ses testi düğmesi; eski ayarda kısık kalan
 // sensör sesinin bir kez en yükseğe alınması; sensör bağlanınca telefonun karşılama sözü (bir kez, ayarla değişir).
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8812;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 // konuşmayı dinle: speechSynthesis.speak yerine söylenenleri kaydet (sessiz kilit açma " " sayılmaz)
@@ -22,7 +22,7 @@ const tones = page => page.evaluate(() => window.__fake.writes.filter(b => b[0] 
 const hz = (list, f) => list.filter(t => t[0] === f).length;
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
 
   section('Bağlanınca: karşılama sözü ve (eski ayarda) sensör sesi en yükseğe');
   {

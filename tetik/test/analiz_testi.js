@@ -3,7 +3,7 @@
 // grup çapı (atışların yarısı) ve merkez kayması; Türkçe sayı ekleri (%24'ü, %30'unda, %100'ü); boş dönem;
 // uzun dönemde hafta hafta; dokununca değer göstergesi; sayfada hata ve "NaN/undefined" yok.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, sleep } = require('./ortak');
 const PORT = 8813;
 
 // Sayfada: verilen günlere bilinen atışlarla oturum ekler. spec: [{ago, n, sc, tr, ho, h, r, drill}]
@@ -31,7 +31,7 @@ const READ = () => ({
 });
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { ctx, page, errs } = await openApp(browser, { port: PORT });
   const H = (fn, a) => page.evaluate(fn, a);
   const show = async per => { await H(per => { const h = window.__hisar; h.showView('alistirma'); h.showView('gecmis'); const b = document.querySelector(`#perSeg [data-per="${per}"]`); if (b) b.click(); }, per); await sleep(250); return H(READ); };

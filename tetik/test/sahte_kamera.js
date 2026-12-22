@@ -51,7 +51,9 @@
   }
   C.akhH = () => window.__hisar.akhHom([[0, 0], [210, 0], [0, 297], [210, 297]], C.akhKose);
   C.akhMm = mm => window.__hisar.akhUyg(C.akhH(), mm);                                            // kağıttaki yer (mm) → merkeze göre piksel
-  const md = navigator.mediaDevices;
+  // MediaDevices.prototype değiştirilir, navigator.mediaDevices nesnesinin kendisi değil: WebKit'te nesneye yazılan özellik çöp
+  // toplamadan sonra kaybolabiliyor (nesne yeniden üretiliyor); o zaman gerçek kamera istenir ve "Invalid constraint" döner.
+  const md = (window.MediaDevices && window.MediaDevices.prototype) || navigator.mediaDevices;
   md.getUserMedia = async c => {
     C.lastC = c; await new Promise(r => setTimeout(r, 30));
     if (C.denied) throw new DOMException('Permission denied', 'NotAllowedError');

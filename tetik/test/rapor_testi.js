@@ -2,7 +2,7 @@
 // taşmıyor ve birbirinin üstüne binmiyor; paylaşılan raporda Değerlendirme kartı (oturum geneli hata, gözlem, tetik
 // zamanlaması, sıradaki alıştırma, ölçüm notları); bulgu yoksa kart yok; ekrandaki gözlem kartları eskisi gibi.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, sleep } = require('./ortak');
 const PORT = 8798;
 
 // 8 gün, günde bir oturum; her oturumda 10 atış, hatalar saat 7 yönünde, son atışlarda titreme artıyor
@@ -31,7 +31,7 @@ const olc = () => { const o = [], tasan = [], cakisan = [];
   return { o, tasan, cakisan }; };
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   for (const w of [360, 390]) {
     section(`Grafik yazıları (${w} px telefon)`);
     const { ctx, page, errs } = await openApp(browser, { port: PORT, viewport: { width: w, height: 800 } });

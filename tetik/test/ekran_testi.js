@@ -2,7 +2,7 @@
 // Her ekranda: sayfa hatası yok, ekranda "undefined / NaN / null / [object Object]" yazısı yok, hiçbir öge ekrandan taşmıyor,
 // her ⓘ açıklaması açılıyor ve dolu, her alıştırma, her hata sayfası, her ders, oturum sekmeleri ve açılış ekranı çalışıyor.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, sleep } = require('./ortak');
 const PORT = 8800;
 
 // ekran denetimi: kötü kelimeler ve yatay taşma (yatay kaydırılan kapsayıcıların içi hariç)
@@ -61,7 +61,7 @@ async function crawl(browser, vp) {
 }
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   for (const vp of [{ width: 360, height: 640 }, { width: 430, height: 932 }]) {
     section(`Telefon ${vp.width}×${vp.height}`);
     const r = await crawl(browser, vp);

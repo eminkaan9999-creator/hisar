@@ -6,7 +6,7 @@
 // listesi, DRILL ayarları, neden sayfası, gruplar ve atıcılar; geçmiş, süzme, inceleme ve silme;
 // sayfayı yeniden açınca kalıcılık; 360 px genişlikte taşma.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8787;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 
@@ -69,7 +69,7 @@ const DRILLS = [
 ];
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
 
   section('17 alıştırma, sensörden gelen atışlarla (aynı anda 17 sayfa)');
   {

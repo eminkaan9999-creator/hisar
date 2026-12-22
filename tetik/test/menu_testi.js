@@ -1,11 +1,11 @@
 // Menü testi (sürüm 39): Eğitim listesinde alıştırmaların amacı, hatana göre önerilen alıştırma (Eğitim ve Kontrol Merkezi),
 // Ayarlar listesinin okunurluğu (büyük harf yok, açıklama satırın altında ve kesilmeden), Gelişmiş ayarlarda tekrar yok.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, sleep } = require('./ortak');
 const PORT = 8803;
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { page, errs } = await openApp(browser, { port: PORT });
   section('Eğitim listesi');
   await page.evaluate(() => window.__hisar.showView('alistirma')); await sleep(200);

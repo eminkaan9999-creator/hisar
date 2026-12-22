@@ -7,12 +7,14 @@
 //   GET /api/v1/control?var=..&val=..   ayar değiştirme
 // Hepsinde Access-Control-Allow-Origin: * (fabrika yazılımındaki gibi). Kareler testten verilir (tarayıcıda çizilmiş JPEG'ler):
 // taban kare ve belli zaman aralıklarında gösterilecek "lazer noktalı" kareler. Gerçek kameradaki gibi aynı anda tek akış.
+// akisYok = true: akış isteğine yanıt başlığı gider, gövde hiç veri vermeden kesilir. iPhone'un tarayıcı motorunun (WebKit)
+// bu akışı fetch'e okutmamasının taklidi: uygulama kareleri tek tek (/api/v1/capture) almaya geçmeli. tekKare: verilen tek kare sayısı.
 'use strict';
 const http = require('http');
 const SINIR = '123456789000000000000987654321';
 
 function cams3({ port, fps = 12, host = '127.0.0.1', gecikme = 100 } = {}) {
-  const C = { port, fps, gecikme, taban: null, noktalar: [], istek: [], kontrol: [], ayar: { framesize: 8, quality: 16, vflip: 1, hmirror: 1 }, akis: 0, kare: 0, kapali: false, uzunlukYok: false, soketler: new Set(), akislar: new Set() };
+  const C = { port, fps, gecikme, taban: null, noktalar: [], istek: [], kontrol: [], ayar: { framesize: 8, quality: 16, vflip: 1, hmirror: 1 }, akis: 0, kare: 0, tekKare: 0, kapali: false, uzunlukYok: false, akisYok: false, soketler: new Set(), akislar: new Set() };
   const cors = { 'Access-Control-Allow-Origin': '*' };
   // şimdiki kare: zamanı gelen nokta karesi varsa o, yoksa taban. Gerçek kameradaki gibi görüntü 'gecikme' ms geriden gelir
   // (çekim, JPEG sıkıştırma, Wi-Fi): t anında gönderilen kare t − gecikme anını gösterir.
@@ -24,6 +26,7 @@ function cams3({ port, fps = 12, host = '127.0.0.1', gecikme = 100 } = {}) {
     if (C.kapali) { q.socket.destroy(); return; }
     if (u.pathname === '/api/v1/stream') {
       r.writeHead(200, Object.assign({ 'Content-Type': 'multipart/x-mixed-replace;boundary=' + SINIR, 'Connection': 'close' }, cors));
+      if (C.akisYok) { r.flushHeaders(); setTimeout(() => q.socket.destroy(), 40); return; }
       C.akis++; let ilk = true; const a = { r };
       const yaz = () => { const j = C.simdi(); if (!j || r.destroyed) return;
         const bas = (ilk ? '' : '\r\n--' + SINIR + '\r\n') + 'Content-Type: image/jpeg\r\n' + (C.uzunlukYok ? '' : 'Content-Length: ' + j.length + '\r\n') + '\r\n';
@@ -35,7 +38,7 @@ function cams3({ port, fps = 12, host = '127.0.0.1', gecikme = 100 } = {}) {
       const bitir = () => { clearInterval(a.t); C.akislar.delete(a); }; r.on('close', bitir); q.on('close', bitir);
       return;
     }
-    if (u.pathname === '/api/v1/capture') { const j = C.simdi(); if (!j) { r.writeHead(501, cors); r.end(); return; } r.writeHead(200, Object.assign({ 'Content-Type': 'image/jpeg', 'Content-Length': j.length }, cors)); r.end(j); return; }
+    if (u.pathname === '/api/v1/capture') { const j = C.simdi(); if (!j) { r.writeHead(501, cors); r.end(); return; } C.tekKare++; r.writeHead(200, Object.assign({ 'Content-Type': 'image/jpeg', 'Content-Length': j.length }, cors)); r.end(j); return; }
     if (u.pathname === '/api/v1/status') { r.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors)); r.end(JSON.stringify(C.ayar)); return; }
     if (u.pathname === '/api/v1/control') { const v = u.searchParams.get('var'), val = u.searchParams.get('val');
       if (!v || val == null) { r.writeHead(404, cors); r.end(); return; } C.ayar[v] = +val; C.kontrol.push([v, +val]); r.writeHead(200, cors); r.end(); return; }

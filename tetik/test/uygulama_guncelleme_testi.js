@@ -2,7 +2,7 @@
 //  iPhone ve yeni Android uygulaması sayfayı internetten kendisi indirir (HisarNative.update), APK/IPA yeniden kurulmaz;
 //  eski Android uygulaması ya da yerel kodu "apkMin"den eski olan Android uygulaması yeni APK indirmeyi önerir.
 'use strict';
-const { serve, check, section, finish, sleep, openApp, chromium } = require('./ortak');
+const { serve, check, section, finish, sleep, openApp, tarayici } = require('./ortak');
 const PORT = 8792;
 
 const fake = (info, vj) => `
@@ -26,7 +26,7 @@ async function scenario(browser, info, vj) {
 const IND = /Yeni sürümü indir|YENİ SÜRÜMÜ İNDİR/;
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const VER = await (async () => { const { ctx, page } = await openApp(browser, { port: PORT }); const v = await page.evaluate(() => +document.body.innerHTML.match(/const VER=(\d+)/)[1]); await ctx.close(); return v; })();
   const yeniAndroid = { platform: 'android', versionName: VER + '.0', versionCode: VER * 100, selfUpdate: true };
 

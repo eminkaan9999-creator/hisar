@@ -24,6 +24,10 @@ function anlikMetinYap(ol, yr, tr_, mad) {
     '\n\nArz ederim.'
   );
 }
+// Satır başındaki sıra numarası: "1. …", "2) …" ("14.20" saattir) · sırasını sayıyla yazan sözler: "2. Takım", "1. araçta", "3. günde"
+const ANLIK_NO = /^(\d+)[.)](?!\d)\s*(.*)$/,
+  ANLIK_SIRA =
+    /^(takım|bölü[kğ]|tabur|tugay|alay|tümen|kolordu|ordu|tim|manga|kısım|kısm|grup|ara[çc]|gün|nokta|kilometre|(?:tk|bl|tb|tug|km|mknz)(?![a-zçğıöşü]))/;
 // Anlık notun metni (kutulardan)
 function anlikMetin() {
   const ol = $('nyOlay').value.trim(),
@@ -33,10 +37,11 @@ function anlikMetin() {
     .value.split('\n')
     .map(x => x.trim())
     .filter(Boolean);
-  // elle konan sıra numaraları atılır (yenisi yazılır): yalnız bütün satırlar 1, 2, 3… diye numaralıysa. "14.20 sularında…" ve
-  // "2. Takım aracında…" satırının başı sayı diye siliniyordu (v259)
-  if (mad.length > 1 && mad.every((x, i) => new RegExp('^' + (i + 1) + '[.)](?!\\d)').test(x)))
-    mad = mad.map(x => x.replace(/^\d+[.)]\s*/, ''));
+  // elle konan sıra numaraları atılır (yenisi yazılır): numaralı satırlar 1'den başlayıp artıyorsa. "14.20 sularında…", "2. Takım aracında…"
+  // ve "1. Bölük…" satırının başı sayı diye siliniyordu (v259)
+  const no = mad.map(x => ANLIK_NO.exec(x)).filter(Boolean);
+  if (no.length && +no[0][1] === 1 && no.every((m, i) => (!i || +m[1] > +no[i - 1][1]) && !ANLIK_SIRA.test(m[2].toLocaleLowerCase('tr'))))
+    mad = mad.map(x => x.replace(ANLIK_NO, '$2'));
   return anlikMetinYap(ol, yr, tr_, mad);
 }
 // Yazılanları taslağa kaydeder (pencere kapansa da uygulama yenilense de kaybolmaz); yol kaydından kendiliğinden yazılanlar taslağa girmez

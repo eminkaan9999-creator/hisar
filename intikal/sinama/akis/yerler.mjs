@@ -799,10 +799,7 @@ async function ytKonumsuz(dunya, B) {
   await menuSec(B, 'bYt');
   await p.waitForSelector('#ovAra.open');
   dogrula((await metin(B, '#araBaslik')) === 'Varış noktası', 'seçim kipinde başlık "Varış noktası" olmalı');
-  dogrula(
-    await p.evaluate(() => document.getElementById('mKat').hidden),
-    'seçim kipinde çipler ve alt düğme gizli olmalı'
-  );
+  dogrula(await p.evaluate(() => document.getElementById('mKat').hidden), 'seçim kipinde çipler ve alt düğme gizli olmalı');
   await p.waitForFunction(() => /Konumunuz/.test(document.getElementById('mAraSon').textContent));
   await resim(B, 'yol-tarifi', 'varis-sec');
   await p.fill('#mAra', 'Yeşil');
@@ -907,7 +904,7 @@ async function yolTarifiBolumu(dunya, A, B) {
   await p.waitForSelector('#ytOzet .yt-sure');
 
   // yönlendirme: şerit üst katmanın yerinde, haritadaki düğmelere binmez; konum ilerledikçe sıradaki manevra değişir;
-  // varışta planlamaya dönülür
+  // varışta yol tarifi kapanır (v259; "5 dk · Başla" görünümü geri geliyordu)
   await p.click('#ytOzet [data-is="basla"]');
   await p.waitForFunction(() => {
     const n = document.getElementById('ytNav');
@@ -940,14 +937,17 @@ async function yolTarifiBolumu(dunya, A, B) {
   dogrula(yurut.kosul, 'varışta yönlendirme bitmedi');
   await toastBekle(A, /Varış noktasına ulaştınız/);
   const tal = await p.evaluate(() => ({ L: window.__ytTal, n: window.__ytYazim }));
-  dogrula(tal.L.join('|') === 'Sağa dönün|Sola dönün|Varış noktasına ulaştınız', 'manevralar sırayla değişmedi: ' + tal.L.join(' | '));
+  // "ulaştınız" yalnız varınca söylenir; giderken şeritte varış noktası ve ona kalan yol yazar (v259)
+  dogrula(tal.L.join('|') === 'Sağa dönün|Sola dönün|Varış noktası', 'manevralar sırayla değişmedi: ' + tal.L.join(' | '));
   dogrula(tal.n <= tal.L.length + 2, 'manevra yazısı değişmeden de yazıldı (' + tal.n + ' yazım)');
-  await p.waitForFunction(() => !document.getElementById('ytUst').hidden && document.getElementById('ytNav').hidden);
+  await p.waitForFunction(
+    () =>
+      !document.body.classList.contains('ytAcik') &&
+      ['ytUst', 'ytAlt', 'ytNav'].every(i => document.getElementById(i).hidden) &&
+      !document.querySelector('.yt-pin, .yt-balon, .yt-ben')
+  );
   dogrula((await izleyen()) <= Math.max(1, izleyen0), 'varışta fazladan konum izlemesi kaldı: ' + (await izleyen()));
   await resim(A, 'yol-tarifi', 'varis', { toast: true });
-  // varıştan sonra yol tarifi özeti açık kalır; kullanıcı kapatır (alt çubuk yol tarifinde gizli)
-  await p.click('#ytKapat2');
-  await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
 
   // yönlendirme → Bitir → kapat: katmanlar, izleme ve geçmiş kaydı temizlenir
   await kategoriAc(A, 'Hastane');

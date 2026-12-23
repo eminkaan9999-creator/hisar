@@ -496,6 +496,9 @@ const BOLUMLER = {
     async kos(o) {
       const c = cizgi(KISA_NOKTALAR),
         T = Date.now();
+      /* önceki bölümün telefonu bu kanalda sonradan başka bir takip başlatmıştı: satır dururken açılan telefon, takibin devralındığını görür ve
+         sürdürmez (v259, 090 acilisOku; devralma bölümü sınar) */
+      o.sunucu.tablo.konum.delete(o.K.kimlik.kanal);
       const gecmis = {
         p: 5000,
         g: [0, 1],
@@ -1387,18 +1390,16 @@ const BOLUMLER = {
       const K6 = kurulumUret({ noktalar: KISA_NOKTALAR, birlik: 'Sınama Taburu' });
       kurulumTanit(o.sunucu, K6);
       const c = cizgi(KISA_NOKTALAR),
-        k6 = 'hisar-' + K6.kimlik.jeton.slice(0, 24);
-      const T = await o.telefon('T-izci-takip', {
-        kurulum: K6,
-        hesap: hazirHesap(o.sunucu, K6, { profil: KISILER.kurucu, kurucu: true }),
-        konum: c.L[0]
-      });
+        hs = hazirHesap(o.sunucu, K6, { profil: KISILER.kurucu, kurucu: true }),
+        ortak6 = 'hisar-' + K6.kimlik.jeton.slice(0, 24),
+        k6 = ortak6 + '-' + hs.c; // hesabın kendi kimliği
+      const T = await o.telefon('T-izci-takip', { kurulum: K6, hesap: hs, konum: c.L[0] });
       await intikalBaslat(T);
       await surus(T, c, { dan: 0, a: 2000 });
       await T.konumHatasi(3);
-      const izYaz = async (m, dk) => {
+      const izYaz = async (m, dk, kimlik = k6) => {
         const ll = yolNoktasi(c, m).ll;
-        o.sunucu.izciKonumYaz(k6, { lat: ll[0], lon: ll[1], hiz: 20, zaman: (await sayfaSaati(T)) + dk * DK });
+        o.sunucu.izciKonumYaz(kimlik, { lat: ll[0], lon: ll[1], hiz: 20, zaman: (await sayfaSaati(T)) + dk * DK });
       };
       // bir arka plan okuması daha tamamlanana dek saati ilerletir (okuma aralığı: kendi konumu tazeyken 5 dk, 30 sn'dir yoksa 15 sn)
       const okumaSay = () => o.sunucu.istekSay({ telefon: T.ad, ad: 'izci', islem: 'oku' });
@@ -1419,6 +1420,12 @@ const BOLUMLER = {
       await izciOkundu();
       await izciOkundu();
       dogrula((await kayit(T)).s.p < 2500, 'saati ileride arka plan konumu takibe girdi: p ' + (await kayit(T)).s.p);
+      /* kurulumun ortak kimliği başka bir telefonda da kurulu olabilir (dünkü yürütücü): bu telefonun gittiği yerlerle örtüşmeyen konum
+         takibe girmez (v259, 230 izciBenim) */
+      await izYaz(4000, -0.1, ortak6);
+      await izciOkundu();
+      await izciOkundu();
+      dogrula((await kayit(T)).s.p < 2500, 'başka telefonun arka plan konumu takibe girdi: p ' + (await kayit(T)).s.p);
       // konum 30 sn'den uzun kesik: hız göstergesi son hızı göstermez, "–" yazar (370 hudYaz; GPS kipindeki kural)
       const hizYazi = () => T.page.evaluate(() => document.getElementById('nhV').textContent);
       dogrula((await hizYazi()) === '–', 'konum kesikken hız göstergesi "–" değil: ' + (await hizYazi()));

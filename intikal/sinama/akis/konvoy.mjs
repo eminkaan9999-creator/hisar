@@ -254,10 +254,10 @@ const v220Not = (t, kayit) =>
   t.page.evaluate(({ kaynak, k }) => new Function('k', kaynak + '\nreturn hzNot(k);')(k), { kaynak: V220_KAYNAK, k: kayit });
 // Menü düğmesi bu telefonda gizli mi
 const gizliMi = (t, id) => t.page.locator('#' + id).evaluate(e => e.hidden || !!e.closest('[hidden]'));
-// Açık görev/izin formu varsa kapatır (araç bilgisi kaydedilince hareket izni yoksa uygulama açar)
-async function gorevKapat(t) {
-  await t.page.waitForSelector('#ovGorev.open', { timeout: 6000 }).catch(() => {});
-  if (await t.page.locator('#ovGorev.open').count()) await pencereKapat(t, 'ovGorev');
+// Hızlı konvoyda hareket izni beklenmez: araca katılınca izin formu da açılmaz (v259; form 0,9 sn sonra açılıyordu)
+async function gorevAcilmaz(t) {
+  await new Promise(r => setTimeout(r, 1500));
+  dogrula(!(await t.page.locator('#ovGorev.open').count()), 'hızlı konvoyda hareket izni formu açılmamalı');
 }
 
 // Sayfa isteklerinden konvoy (v*) ve hız ihlali (h*) okumalarını bozmak için: '' olağan, 'hata' 503, 'gecikme' 3 sn sonra olağan
@@ -322,7 +322,8 @@ async function hiznotBolumu() {
       'v220 kaynağı beklenen metni vermedi (kayıt ' + (i + 1) + '): ' + fark(r.eski[i], BEKLENEN[i])
     );
     // tek ayrık (v248): uyarı verilmeden açılan kayıtta (uy: []) "uyarı verildi" yazılmaz, sonraki maddeler bir eksilir
-    let bek = BEKLENEN[i];
+    // ikinci ayrık (v259): günlerdir ölçümü gelmeyen açık kayıt "sürüyor" sayılmaz (telefonun uygulaması kapanmıştır)
+    let bek = BEKLENEN[i].replace(' · DEVAM EDİYOR', '');
     if (Array.isArray(KAYITLAR[i].uy) && !KAYITLAR[i].uy.length) {
       const no = +/\n(\d+)\. Sürücüye sesli uyarı verildi\./.exec(bek)[1];
       bek = bek
@@ -551,7 +552,7 @@ async function aracBolumu(dunya, tarayici) {
   const n0 = sunucu.istekSay(suz);
   await B.page.click(R.kaydet);
   await sunucu.bekle(() => sunucu.istekSay(suz) > n0, { aciklama: 'araç satırı yazılmadı' });
-  await gorevKapat(B);
+  await gorevAcilmaz(B);
   await B.page.waitForSelector(R.ayril);
   const v = coz(dunya, 'v' + sofor.c);
   dogrula(
@@ -585,7 +586,7 @@ async function aracBolumu(dunya, tarayici) {
   await toastBekle(B, /Araç bilgisi kaydedildi/);
   await sunucu.bekle(() => (coz(dunya, 'v' + sofor.c) || {}).kom === KOM_B, { aciklama: 'düzenlenen araç bilgisi sunucuya yazılmadı' });
   dogrula(coz(dunya, 'v' + sofor.c).tel === TEL_B && coz(dunya, 'v' + sofor.c).plaka === PLAKA_B, 'düzenlenen satır');
-  await gorevKapat(B);
+  await gorevAcilmaz(B);
   // ana araçta (A): konvoy özeti, haritadaki işaret
   await A.page.waitForFunction(() => /2 araç/.test((document.getElementById('kdAcB') || {}).textContent || ''), null, { timeout: 30000 });
   await A.page.waitForSelector('.leaflet-marker-pane .arac-isaret .arac-plaka:text-is("' + PLAKA_B + '")', { timeout: 15000 });
@@ -707,10 +708,10 @@ async function kdBolumu(dunya, tarayici) {
     sD = await sat('06 MHB 117');
   dogrula(/\d\.\d km ileride/.test(sB) && sB.includes(KOM_B), 'önde giden B: ' + sB);
   dogrula(/0\.\d km geride/.test(sC) && sC.includes(KOM_C), 'geride kalan C: ' + sC);
-  dogrula(/Sinyal yok/.test(sD) && /Son konum: 1\d dk önce/.test(sD), 'sessiz D: ' + sD);
+  dogrula(/Konum yok/.test(sD) && /Son konum: 1\d dk önce/.test(sD), 'sessiz D: ' + sD);
   dogrula(
-    await A.page.locator('#kdIc [data-arac] .etiket.tehlike', { hasText: 'Sinyal yok' }).count(),
-    'sinyal yok etiketi tehlike tonunda'
+    await A.page.locator('#kdIc [data-arac] .etiket.tehlike', { hasText: 'Konum yok' }).count(),
+    '"Konum yok" etiketi tehlike tonunda'
   );
   const ozet = await metin(A, '#kdOzet');
   dogrula(/^4 ?Araç/.test(ozet) && /1 ?Sorunlu/.test(ozet), 'özet: ' + ozet);

@@ -816,7 +816,8 @@ const BOLUMLER = {
         son: (document.querySelector('#ovAracD [data-is="sonNot"]') || {}).textContent || '',
         hazirla: (document.querySelector('#ovAracD .p-alt [data-is="not"]') || {}).textContent || ''
       }));
-      const n2Saat = await W.page.evaluate(t => saatEk(t).split('’')[0], n2.t);
+      // telefonların sahte saatleri birbirinden ayrı ilerler: beklenen, notun komutanın saatiyle zamanıdır (190 msjSaat)
+      const n2Saat = await W.page.evaluate(c => saatEk(kisiSonNot(c).t).split('’')[0], o.hesapS.c);
       dogrula(ay.son.includes(olay2) && ay.son.includes('Gönderdiği bilgi notu · saat ' + n2Saat), 'ayrıntıda son not: ' + ay.son);
       dogrula(ay.hazirla.trim() === 'Bilgi notu hazırla', 'not hazırla düğmesi: ' + ay.hazirla);
       await tasmaYok(W, '#ovAracD .sheet', 'kişi ayrıntısı');

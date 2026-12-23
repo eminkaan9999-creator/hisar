@@ -455,9 +455,9 @@ function ytCiz(sigdir) {
   YT.ly.clearLayers();
   const R_ = YT.R,
     s = R_[YT.sec];
-  const mavi = ytRenk('--mavi', '#4b8dff'),
-    zemin = ytRenk('--zemin', '#0b1220'),
-    soluk = ytRenk('--yazi-3', '#8ea0b6');
+  const mavi = ytRenk('--mavi', '#8abaf0'),
+    zemin = ytRenk('--zemin', '#070a07'),
+    soluk = ytRenk('--yazi-3', '#9ca08d');
   R_.forEach((rt, i) => {
     if (i === YT.sec) return;
     const l = L.polyline(rt.g, { color: soluk, weight: 6, opacity: 0.8 });

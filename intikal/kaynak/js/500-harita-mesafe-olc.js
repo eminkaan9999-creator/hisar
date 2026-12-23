@@ -35,8 +35,8 @@ function olcKart() {
 // Noktaları, çizgiyi, ara toplam etiketlerini ve kartı yeniler
 function olcCiz() {
   OLC.ly.clearLayers();
-  const renk = ytRenk('--kehribar', '#f2b33d'),
-    kenar = ytRenk('--yazi', '#e9eef5'),
+  const renk = ytRenk('--kehribar', '#ffa055'),
+    kenar = ytRenk('--yazi', '#f7f4ea'),
     n = OLC.P.length;
   if (n > 1) L.polyline(OLC.P, { color: renk, weight: 4, dashArray: '8 8', interactive: false }).addTo(OLC.ly);
   let top = 0;

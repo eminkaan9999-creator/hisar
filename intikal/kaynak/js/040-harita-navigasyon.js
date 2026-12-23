@@ -671,14 +671,14 @@ setInterval(() => {
     } catch (_) {}
   };
 })();
-/* v219: güzergah Google Haritalar'daki gibi tek, kalın ve düz çizgi: beyaz kenarlı; kalan yol kırmızı, geçilen yol yeşil (renkler tasarım
-   değişkenlerinden; çizgiler tuvale çizildiği için CSS sınıfı alamaz). Boş çizgiler (lyRemG, lyRemC, lyPasG, lyAkis) haritaya eklenmez;
+/* v219: güzergah Google Haritalar'daki gibi tek, kalın ve düz çizgi: koyu kenarlı; kalan yol mavi, geçilen yol yeşil (v259; renkler tasarım
+   değişkenlerinden: --yol, --yol-kenar, --yol-gec; çizgiler tuvale çizildiği için CSS sınıfı alamaz). Boş çizgiler (lyRemG, lyRemC, lyPasG, lyAkis) haritaya eklenmez;
    çekirdeğin render'ı onlara da yazdığı için ad olarak durur. */
 const lyGolge = L.polyline([], { color: '#000', weight: 9, opacity: 0.16, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(
   map
 );
 const lyCase = L.polyline([], {
-  color: hrtRenk('--yol-kenar', '#fff'),
+  color: hrtRenk('--yol-kenar', '#0d2c5e'),
   weight: 8,
   opacity: 0.95,
   lineJoin: 'round',
@@ -689,7 +689,7 @@ const lyCase = L.polyline([], {
 const lyUcC = L.polyline([], { ...lyCase.options }).addTo(map);
 const lyRemG = L.polyline([], { opacity: 0, interactive: false });
 const lyRem = L.polyline([], {
-  color: hrtRenk('--yol', '#2f7df6'),
+  color: hrtRenk('--yol', '#3a86ff'),
   weight: 5,
   opacity: 1,
   lineJoin: 'round',
@@ -699,7 +699,7 @@ const lyRem = L.polyline([], {
 const lyRemC = L.polyline([], { opacity: 0, interactive: false });
 const lyPasG = L.polyline([], { opacity: 0, interactive: false });
 const lyPas = L.polyline([], {
-  color: hrtRenk('--yol-gec', '#4ccb7e'),
+  color: hrtRenk('--yol-gec', '#46b580'),
   weight: 5,
   opacity: 1,
   lineJoin: 'round',

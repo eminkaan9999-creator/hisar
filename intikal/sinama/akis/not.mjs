@@ -73,6 +73,34 @@ const OLAY_ORTA = [gec(0, 150), gec(1, 118, { yk: 1 }), mola(2, 75, 40)];
 const OLAY_BITTI = [gec(0, 240), gec(1, 205), mola(2, 170, 140), gec(2, 135), { k: 3, t: 'var', ts: T0 - 60 * DK }];
 const R2_17 = s => (s == null ? s : s.replace('intikale devam edilmektedir.', 'intikal tamamlanmıştır.'));
 const R2_17_ALANLAR = { not: R2_17, paylasNot: R2_17, oto: R2_17, paylasOto: R2_17 };
+/**
+ * v259'da bilerek değişenler, bütün senaryolarda: "İntikalin konusu" yazılmamış notun OLAY satırı boş kalmaz (rotanın adı yazar); biten molanın
+ * sözünde "devam ettiğinde bilgi verilecektir" kalmaz, bitişinde yer "mevkiinde" diye yazılır.
+ */
+const V259 = s =>
+  s == null
+    ? s
+    : s
+        .replace(/OLAY([:;])\n\n/, 'OLAY$1\nÇınarlı – Güneşli İntikali\n')
+        .replace(' İntikal devam ettiğinde bilgi verilecektir.', '')
+        .replace(/ (\S+) (\d+ dakika süren mola)/, ' $1 mevkiinde $2');
+/** Özet (v259): konaklama alanları eklendi; yürümeyen ve varmamış intikal şimdide değil son olayında biter (durdu: [kaç dk önce, ortalama hız]) */
+const OZET259 = (s, durdu) => {
+  const o = JSON.parse(s),
+    bit = durdu ? T0 - durdu[0] * DK : o.bit;
+  return JSON.stringify({
+    bit,
+    sure: o.sure - (o.bit - bit),
+    mt: o.mt,
+    mlN: o.mlN,
+    kt: 0,
+    knN: 0,
+    KL: [],
+    gid: o.gid,
+    oh: durdu ? durdu[1] : o.oh,
+    surus: o.surus
+  });
+};
 
 /**
  * Biçim senaryoları. depo(K, TOP): K = kurulum nesnesi (it_cfg), TOP = güzergâhın uzunluğu (m).
@@ -80,11 +108,19 @@ const R2_17_ALANLAR = { not: R2_17, paylasNot: R2_17, oto: R2_17, paylasOto: R2_
  */
 // v244: durum görseli seçili harita türüyle (gerçek harita, bütün noktaların adları) yeniden tasarlandı; v220 çizimiyle karşılaştırılmaz
 const TUVAL_YENI = /^gorsel$/;
+// v259: raporun ve kartın renkleri ile başlığı yeni temada; içerikleri metin sınamalarındadır, burada yalnız boyutları karşılaştırılır
+const TUVAL_RENK = /^(rapor|raporNot\d+|kart)$/;
 const SENARYOLAR = [
-  { ad: 'yeni', aciklama: 'yeni başlamış (yalnız hareket)', depo: K => ({ it_cfg: K, it_s_G: { p: 1700, g: [0], e: [gec(0, 12)] } }) },
+  {
+    ad: 'yeni',
+    aciklama: 'yeni başlamış (yalnız hareket)',
+    durdu: [12, 0],
+    depo: K => ({ it_cfg: K, it_s_G: { p: 1700, g: [0], e: [gec(0, 12)] } })
+  },
   {
     ad: 'orta',
     aciklama: 'ortasında (geçiş, tahmini saat, mola; yeni biçim bilgiler; Tamamlayıcı Not-1)',
+    durdu: [40, 42],
     depo: K => ({ it_cfg: { ...K, n: kopya(BILGI) }, it_s_G: { p: 52000, g: [0, 1], e: kopya(OLAY_ORTA) }, it_tn2_G: 1 })
   },
   {
@@ -98,6 +134,7 @@ const SENARYOLAR = [
   {
     ad: 'donus',
     aciklama: 'dönüş yönü (Tamamlayıcı Not-2)',
+    durdu: [70, 0],
     depo: K => ({
       it_cfg: { ...K, n: kopya(BILGI) },
       it_yon: 'D',
@@ -108,6 +145,7 @@ const SENARYOLAR = [
   {
     ad: 'elle',
     aciklama: 'elle düzeltilmiş, elle eklenmiş ve silinmiş madde',
+    durdu: [80, 77],
     depo: K => ({
       it_cfg: { ...K, n: kopya(BILGI) },
       it_s_G: {
@@ -131,6 +169,7 @@ const SENARYOLAR = [
   {
     ad: 'bos-sablon',
     aciklama: 'boş şablon (bölümsüz biçim: yalnız açılış ve kapanış)',
+    durdu: [40, 42],
     hava: false,
     depo: K => ({
       it_cfg: { ...K, n: kopya(BILGI), sb: { ac: 'Komutanım,', kapanis: 'Arz ederim.', tG: '', tD: '', bl: [] } },
@@ -140,6 +179,7 @@ const SENARYOLAR = [
   {
     ad: 'bos-not',
     aciklama: 'tamamen boş biçim (not metni boş)',
+    durdu: [12, 0],
     hava: false,
     fark: { paylasNot: v => (v === '' ? null : v) }, // v220 boş metni paylaşırdı; artık düğme kapalı, paylaşım olmaz
     depo: K => ({
@@ -150,6 +190,7 @@ const SENARYOLAR = [
   {
     ad: 'bos-bilgi',
     aciklama: 'bilgileri yazılmamış not (boş yerler)',
+    durdu: [12, 0],
     depo: K => ({ it_cfg: { ...K, n: {} }, it_s_G: { p: 1700, g: [0], e: [gec(0, 12)] } })
   },
   {
@@ -445,6 +486,10 @@ async function bicim(o) {
         continue;
       }
       dogrula(!f.boyut, sn.ad + ' · ' + k + ': boyut farklı ' + f.boyut);
+      if (TUVAL_RENK.test(k)) {
+        tuvalSonuc.push(k + ' yeni temada (v259), yalnız boyutu karşılaştırılır');
+        continue;
+      }
       if (sn.tuvalFark && sn.tuvalFark.test(k)) {
         tuvalSonuc.push(k + ' beklenen fark (' + f.farkli + ' piksel)');
         continue;
@@ -459,7 +504,8 @@ async function bicim(o) {
     const [ma, mb] = await Promise.all([metinCiktilari(A), metinCiktilari(B)]);
     const metinSonuc = [];
     for (const k of Object.keys(ma)) {
-      const beklenen = sn.fark && sn.fark[k] ? sn.fark[k](ma[k]) : ma[k];
+      const v259 = k === 'ozet' ? s => OZET259(s, sn.durdu) : R2_17_ALANLAR[k] ? V259 : s => s;
+      const beklenen = v259(sn.fark && sn.fark[k] ? sn.fark[k](ma[k]) : ma[k]);
       dogrula(beklenen === mb[k], sn.ad + ' · ' + k + ' farklı: ' + farkYeri(beklenen, mb[k]));
       metinSonuc.push(k + (beklenen !== ma[k] ? '(beklenen fark)' : ''));
     }

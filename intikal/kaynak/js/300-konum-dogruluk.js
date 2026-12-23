@@ -70,7 +70,7 @@ function dogrulukGoster(ll, d) {
   try {
     if (d > 40) {
       if (!GM.c) {
-        const renk = hrtRenk('--mavi', '#7db3ea');
+        const renk = hrtRenk('--mavi', '#8abaf0');
         GM.c = L.circle(ll, {
           radius: d,
           color: renk,

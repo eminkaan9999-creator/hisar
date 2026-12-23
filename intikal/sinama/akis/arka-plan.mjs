@@ -299,7 +299,7 @@ async function main() {
         },
         { aciklama: 'Konvoy durumunda kişinin arka plan konumu görünmedi', zamanAsimi: 30000 }
       );
-      dogrula(!/Sinyal yok/.test(sP) && /dk önce/.test(sP), 'arka plan konumu 4 dk önceyken satır: ' + sP);
+      dogrula(!/Konum yok|Sinyal yok/.test(sP) && /dk önce/.test(sP), 'arka plan konumu 4 dk önceyken satır: ' + sP);
       const sS = await bekle(() => satir(secS).catch(() => ''), { aciklama: 'satırı taze kişi listede yok' });
       dogrula(/Son konum: az önce/.test(sS) && !/arka plan/.test(sS), 'satırı taze kişinin satırı: ' + sS);
       await W.ekranGoruntusu(path.join(EKRAN, 'konvoy-durumu.png'));

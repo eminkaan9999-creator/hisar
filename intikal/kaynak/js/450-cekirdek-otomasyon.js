@@ -54,14 +54,15 @@ function molaHizi(ll, t, sp, acc) {
 }
 /* "Mola ver"e araç daha durmadan basıldı mı (true: sürüyor, mola başlamadı sayılır). Mola yeri aracın durduğu yerdir: v258'de basılan yerden
    500 m uzaklaşınca mola saniyeler içinde kendiliğinden bitiyor, tesiste geçen yarım saat ayrıca "duraklama" yazılıyordu. Bir dakika
-   durunca (kırmızı ışık değil) yeri yazılır; 10 dakikada ya da 5 km içinde durmadıysa beklenmez */
+   durunca (kırmızı ışık değil) yeri yazılır; 10 dakikada ya da 5 km içinde (konaklamada üç katı) durmadıysa beklenmez */
 function molaGiris(m, ll, t, sp, acc) {
   if (!AM.gir) return false;
   const h = molaHizi(ll, t, sp, acc),
     uz = m.ll ? hav(m.ll, ll) : 0;
   AM.girT = h < 1.5 ? AM.girT || t : 0;
-  const durdu = AM.girT && t - AM.girT >= 60000;
-  if (!durdu && t - m.ts < 600000 && uz < 5000) {
+  const durdu = AM.girT && t - AM.girT >= 60000,
+    kat = m.kon ? 3 : 1;
+  if (!durdu && t - m.ts < 600000 * kat && uz < 5000 * kat) {
     AM.sonT = t;
     AM.sonL = ll.slice();
     return true;

@@ -257,7 +257,8 @@ async function yolMolaBaslat(sec) {
   molaYeriYaz(e, prog, noktaHedef().k);
   CS.sonMola = e;
   molaIziSil(lastFixT || now);
-  AM.gir = 1; // araç daha durmamış olabilir (450 molaGiris)
+  // araç daha durmamış olabilir (450 molaGiris); bir dakikadır burada duruyorsa mola yeri burasıdır
+  AM.gir = AM.l && lastFix && hav(AM.l, lastFix) < 150 && (lastFixT || now) - AM.t >= 60000 ? 0 : 1;
   AM.sonL = lastFix ? lastFix.slice() : null;
   EV.push(e);
   IT.push({ id: 'mb' + now, ts: now, key: '', txt: molaBasCumle(e) });

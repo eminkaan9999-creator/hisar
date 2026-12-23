@@ -180,13 +180,14 @@ export async function aracOlarakKatil(
   if (tel) await p.fill(A.tel, tel);
   const suz = { telefon: telefon.ad, ad: 'konum', islem: 'yaz', ek: /^v[0-9a-z]{6}$/ };
   const once = S.istekSay(suz);
-  const gorevAcilacak = !((await telefon.depoOku('it_gorev')) || {}).durum; // hareket izni yoksa uygulama görev formunu açar
+  const basvuru = ((await telefon.depoOku('it_gorev')) || {}).durum;
   await p.click(A.kaydet);
   const k = await S.bekle(() => S.istekBul(suz)[once], {
     aciklama: telefon.ad + ': araç satırı sunucuya yazılmadı (konum alınabiliyor mu?)'
   });
   dogrula(k.durum === 200, telefon.ad + ': araç satırı reddedildi: ' + JSON.stringify(k.yanit));
-  if (gorevAcilacak) {
+  // hareket izni yoksa uygulama görev formunu açar; hızlı konvoyda izin beklenmez, form da açılmaz (v259, 670 izinGerekmez)
+  if (!basvuru && !(await p.evaluate(() => typeof izinGerekmez === 'function' && izinGerekmez()))) {
     await p.waitForSelector(A.gorevPenceresi + '.open');
     await pencereKapat(telefon, A.gorevPenceresi.slice(1));
   }

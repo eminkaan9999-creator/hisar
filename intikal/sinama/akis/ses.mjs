@@ -1055,25 +1055,27 @@ try {
     await p.waitForFunction(() => !document.getElementById('asPanel').classList.contains('open'), null, { timeout: 12000 });
   });
 
-  await adim('mola: düğmeyle onay sorulur; sesli komutla sorulmaz (asOnaysiz)', async () => {
+  await adim('mola: düğme "Mola ver" penceresini açar; sesli komutla pencere de onay da çıkmaz (asOnaysiz)', async () => {
     await p.waitForSelector('#bMolaVer:not([hidden])');
     const once = await p.evaluate(() => window.__onaySay);
     await p.click('#bMolaVer');
-    await p.waitForSelector('#ovOnay.open');
-    dogrula((await p.evaluate(() => window.__onaySay)) === once + 1, 'düğmeyle mola onay sormalı');
-    await p.click('#onH');
-    dogrula(!(await p.evaluate(() => !!window.yolMola())), 'Hayır deyince mola başlamamalı');
+    await p.waitForSelector('#ovMola.open');
+    await pencereKapat(A, 'ovMola');
+    dogrula(!(await p.evaluate(() => !!window.yolMola())), 'pencere kapatılınca mola başlamamalı');
     const n = await okunanSay(A);
     await sesliSoyle(A, 'mola ver');
     await cevap(A, /^Mola başlatıldı, saat \d\d\.\d\d\. Bilgi notuna eklendi\.$/);
     dogrula(await p.evaluate(() => !!window.yolMola()), 'sesli komutla mola başlamalı');
-    dogrula((await p.evaluate(() => window.__onaySay)) === once + 1, 'sesli komutta onay kutusu açılmamalı');
+    dogrula(
+      (await p.evaluate(() => window.__onaySay)) === once && !(await p.$('#ovMola.open')),
+      'sesli komutta onay kutusu ya da pencere açılmamalı'
+    );
     await okunduBekle(A, /^Mola başlatıldı/, { sonra: n });
     await p.waitForFunction(() => !document.getElementById('asPanel').classList.contains('open'), null, { timeout: 12000 });
     await sesliSoyle(A, 'mola bitti');
     await cevap(A, /^Mola sona erdi, saat \d\d\.\d\d\. İyi yolculuklar\.$/);
     dogrula(!(await p.evaluate(() => !!window.yolMola())), 'sesli komutla mola bitmeli');
-    dogrula((await p.evaluate(() => window.__onaySay)) === once + 1, 'mola bitişinde de onay kutusu açılmamalı');
+    dogrula((await p.evaluate(() => window.__onaySay)) === once, 'mola bitişinde de onay kutusu açılmamalı');
   });
 
   await adim('sesli konvoya mesaj: geri sayım, süre dolunca gönderilir', async () => {

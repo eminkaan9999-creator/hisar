@@ -597,7 +597,7 @@ async function esitleme(o) {
   await bekle(async () => JSON.stringify(await depoP(B)) === JSON.stringify(PA), { zamanAsimi: 20000, aciklama: 'B güzergahı almadı' });
   adim('ikinci telefon açılışta güncel güzergahı aldı');
 
-  // B düzenleyicide kaydedilmemiş değişiklik yaparken A yeni durak ekler: B'nin listesi yenilenir, taslağı uygulanmaz
+  // B düzenleyicide kaydedilmemiş değişiklik yaparken A yeni durak ekler: B'nin listesi yenilenir, yazdığı yeni listeye taşınır (v259)
   await duzenleyiciAc(B);
   await B.page.fill('#dzListe .gzr-ad[data-i="2"]', 'Yeşiltepe Girişi');
   await duzenleyiciAc(A);
@@ -612,16 +612,27 @@ async function esitleme(o) {
   await donus(B);
   await toastBekle(B, /^Güzergah başka telefonda değiştirildi; yeni hâli yüklendi$/, ts);
   await B.page.waitForSelector('#dzTaslak:not([hidden])');
+  const bildiri = await B.page.textContent('#dzTaslak'),
+    tasinan = adlar(PA2).map(a => (a === 'Yeşiltepe' ? 'Yeşiltepe Girişi' : a));
   dogrula(
-    /başka telefonda değiştirildi/.test(await B.page.textContent('#dzTaslak')) && /uygulanmadı/.test(await B.page.textContent('#dzTaslak')),
-    'açık düzenleyicide uzak değişiklik bildirilmeli'
+    /başka telefonda değiştirildi/.test(bildiri) && /yeni listeye taşındı/.test(bildiri),
+    'açık düzenleyicide uzak değişiklik bildirilmeli: ' + bildiri
   );
-  dogrula(JSON.stringify(await listeAdlari(B)) === JSON.stringify(adlar(PA2)), 'B listesi yeni güzergahı göstermeli');
-  dogrula(JSON.stringify(await depoP(B)) === JSON.stringify(PA2), 'B yerel kaydı A ile aynı olmalı');
+  dogrula(
+    adlar(PA2).includes('Yeşiltepe') && JSON.stringify(await listeAdlari(B)) === JSON.stringify(tasinan),
+    'B listesi yeni güzergahı ve kendi yazdığını göstermeli: ' + (await listeAdlari(B))
+  );
+  dogrula(JSON.stringify(await depoP(B)) === JSON.stringify(PA2), 'B yerel kaydı, kaydedilene dek A ile aynı olmalı');
   await ekran(o, B, 'duzen-uzak-degisti');
-  await B.page.click('#mKapatDz');
   await anaEkran(A);
-  adim('açık düzenleyiciye gelen uzak değişiklik: liste yenilendi, taslak uygulanmadı');
+  ts = await toastSay(B);
+  await B.page.click('#dzKaydet');
+  await toastBekle(B, /^Güzergah güncellendi: 5 nokta · bütün telefonlara gönderildi$/, ts);
+  const PB = await depoP(B);
+  dogrula(JSON.stringify(adlar(PB)) === JSON.stringify(tasinan), 'iki telefonun değişikliği de kalmalı: ' + adlar(PB));
+  await donus(A);
+  await bekle(async () => JSON.stringify(await depoP(A)) === JSON.stringify(PB), { aciklama: 'A, B’nin değişikliğini almadı' });
+  adim('açık düzenleyiciye gelen uzak değişiklik: liste yenilendi, yazılan ad yeni listeye taşındı, iki değişiklik de kaydedildi');
 
   // bozuk kayıtlar (R3b-09): hiçbiri B'deki güzergahı silmez ya da değiştirmez; B sunucuya yazmaz
   const gecerli = o.sunucu.satir(K.kimlik.kanal, 'g').veri;
@@ -652,10 +663,10 @@ async function esitleme(o) {
         n: null
       })
     ],
-    ['sürüm yazı', satirSifrele(K, { pv: 'yeni', pts: PA2, n: null })],
-    ['ileri tarihli sürüm', satirSifrele(K, { pv: simdi + 10 * 864e5, pts: PA2.slice(0, 2), n: null })],
+    ['sürüm yazı', satirSifrele(K, { pv: 'yeni', pts: PB, n: null })],
+    ['ileri tarihli sürüm', satirSifrele(K, { pv: simdi + 10 * 864e5, pts: PB.slice(0, 2), n: null })],
     ['nokta dizisi yok', satirSifrele(K, { pv: simdi + 1000, pts: 'YÇN;YBN', n: null })],
-    ['not bozuk', satirSifrele(K, { pv: simdi + 1000, pts: PA2, n: { __proto__: null, ['constructor']: { x: 1 } } })]
+    ['not bozuk', satirSifrele(K, { pv: simdi + 1000, pts: PB, n: { __proto__: null, ['constructor']: { x: 1 } } })]
   ];
   const yazimB = () => o.sunucu.istekSay({ telefon: B.ad, ad: 'konum', islem: 'yaz', ek: 'g' });
   const yb0 = yazimB();
@@ -665,7 +676,7 @@ async function esitleme(o) {
     await B.page.evaluate(() => geriBitti());
     await B.yenile();
     await toastBekle(B, /^Sunucudaki güzergah kaydı okunamadı; bu telefondaki güzergah korunuyor\.$/, 0, 25000);
-    dogrula(JSON.stringify(await depoP(B)) === JSON.stringify(PA2), 'bozuk kayıt (' + ad + ') güzergahı değiştirmemeli');
+    dogrula(JSON.stringify(await depoP(B)) === JSON.stringify(PB), 'bozuk kayıt (' + ad + ') güzergahı değiştirmemeli');
     dogrula((await B.page.$$('.leaflet-marker-icon')).length > 0, 'bozuk kayıttan sonra harita işaretleri durmalı (' + ad + ')');
   }
   dogrula(yazimB() === yb0, 'bozuk kayıt gören telefon sunucuya güzergah yazmamalı');
@@ -679,7 +690,7 @@ async function esitleme(o) {
   await A.page.click('#dzListe [data-is="dzSil"][data-i="1"]');
   ts = await toastSay(A);
   await A.page.click('#dzKaydet');
-  await toastBekle(A, /^Güzergah bu telefonda güncellendi; bağlantı gelince diğer telefonlara gönderilecek$/, ts);
+  await toastBekle(A, /^Güzergah güncellendi: 4 nokta · bağlantı gelince öbür telefonlara gönderilecek$/, ts);
   const cfgA = await A.depoOku('it_cfg');
   dogrula((await A.depoOku('it_gzBekle')) === cfgA.pv, 'gönderilemeyen değişiklik bekleyen olarak işaretlenmeli');
   dogrula(gSatir(o.sunucu, K).pv < cfgA.pv, 'çevrimdışıyken sunucu değişmemeli');
@@ -695,6 +706,31 @@ async function esitleme(o) {
     aciklama: 'B çevrimdışı yapılan değişikliği almadı'
   });
   adim('çevrimdışı düzenleme: bekleyen işaretlendi, bağlantı gelince gönderildi, ikinci telefon aldı');
+
+  // iki telefonda aynı anda (v259): A internetsizken bir durağın adını, B öbürününkini değiştirir; bağlantı gelince ikisi de kalır
+  await cevrimdisi(A, true);
+  await duzenleyiciAc(A);
+  await A.page.fill('#dzListe .gzr-ad[data-i="1"]', 'A’nın yazdığı ad');
+  ts = await toastSay(A);
+  await A.page.click('#dzKaydet');
+  await toastBekle(A, /bağlantı gelince öbür telefonlara gönderilecek$/, ts);
+  await duzenleyiciAc(B);
+  await B.page.fill('#dzListe .gzr-ad[data-i="2"]', 'B’nin yazdığı ad');
+  ts = await toastSay(B);
+  await B.page.click('#dzKaydet');
+  await toastBekle(B, /bütün telefonlara gönderildi$/, ts);
+  ts = await toastSay(A);
+  await cevrimdisi(A, false);
+  await toastBekle(A, /^Güzergah başka telefonda da değişmişti; iki değişiklik birleştirildi$/, ts, 25000);
+  await bekle(async () => !(await A.depoOku('it_gzBekle')), { zamanAsimi: 20000, aciklama: 'birleşen güzergah gönderilmedi' });
+  await donus(B);
+  await bekle(async () => JSON.stringify(await depoP(B)) === JSON.stringify(await depoP(A)), { aciklama: 'B birleşen güzergahı almadı' });
+  const birlesen = adlar(gSatir(o.sunucu, K).pts);
+  dogrula(
+    birlesen.length === 4 && birlesen[1] === 'A’nın yazdığı ad' && birlesen[2] === 'B’nin yazdığı ad',
+    'iki telefonun aynı anda yaptığı değişiklikler birleşmeli: ' + birlesen
+  );
+  adim('iki telefonda aynı anda yapılan değişiklikler birleşti (biri internetsizken)');
 
   // özel karakterli ad: her yerde yazı olarak görünür
   const KOTU = 'Kale<img src=x onerror="window.__xss=1">';

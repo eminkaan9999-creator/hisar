@@ -320,10 +320,10 @@ function molaAyrildi(e, uz, acc, sp, ll, t, p0 = prog) {
     kal = hav(ll, bitis),
     yak = hav(e.ll || AM.l || ll, bitis) - kal;
   if (uz > acc * 2 && yak > 300 && (kal < 300 || (kal < 1500 && yak > 500 && (!erken || geceyiGecirdi(e.ts, t))))) return true;
-  if (!(sp > 4)) return false;
-  const r = projeSurekli(ll, prog),
-    ileri = r.off < 1000 ? r.d - p0 : 0;
-  return uz > (erken ? 25000 : 8000) || (uz > (erken ? 10000 : 2000) && ileri > (erken ? 8000 : 1500));
+  if (!(sp > 4) || uz <= (erken ? 10000 : 2000)) return false;
+  if (uz > (erken ? 25000 : 8000)) return true;
+  const r = projeArac(ll, prog);
+  return r.off < 1000 && r.d - p0 > (erken ? 8000 : 1500);
 }
 /* Biten molanın hareket saati. Mola yerinin 150 m çevresinden son çıkış (AM.cikT) yetmez: "Konaklama"ya otelin önünde basılıp araç 900 m
    ilerideki otoparka çekilince ya da takibi orada duran telefon devralınca konaklama akşamdan bitmiş, bütün gece sürüş sayılıyordu. Ayrılana

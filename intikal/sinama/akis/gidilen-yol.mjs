@@ -69,10 +69,12 @@ async function kur({ noktalar = ESKI_YOL, konum = DOGU, depo, guvenliMod, n } = 
   const hesaplar = {};
   // sunucunun saati öndeki telefonun sahte saatini izler: izleyen telefon yayını "bir saat önce" sanmasın
   const an0 = dunya.sunucu._an.bind(dunya.sunucu);
-  let ileri = 0;
-  dunya.sunucu._an = () => an0() + ileri;
-  const saatEsle = async t => (ileri = Math.max(ileri, (await sayfaSaati(t)) - Date.now()));
+  let ileri = null;
+  dunya.sunucu._an = () => an0() + (ileri || 0);
+  const ilerlesin = f => (ileri = ileri === null ? f : Math.max(ileri, f)), // sabit günlü denemenin günü geçmişte de olabilir
+    saatEsle = async t => ilerlesin((await sayfaSaati(t)) - Date.now());
   const ac = async (ad, sec = {}) => {
+    ilerlesin((sec.saat || Date.now()) - Date.now());
     const p = sec.profil || KISILER.kurucu;
     hesaplar[p.soyadi] =
       hesaplar[p.soyadi] || hazirHesap(dunya.sunucu, kurulum, { profil: p, kurucu: !sec.profil, yetkili: !!sec.yetkili });
@@ -184,6 +186,14 @@ async function otoyolSurusu(d, t, c, sira) {
         const gercek = (c.top - m) / 1000,
           goster = await kalanKm(t);
         dogrula(Math.abs(goster - gercek) < 2, 'kalan yol ' + goster + ' km gösteriliyor, gerçekte ' + gercek.toFixed(1) + ' km');
+        // varış saati de gidilen yolun ve aracın hızındandır (planlanan yolunki değil)
+        const dk = ((await t.page.evaluate(() => eta(4))) - (await sayfaSaati(t))) / 60000,
+          gercekDk = (gercek * 1000) / 33 / 60;
+        dogrula(
+          Math.abs(dk / gercekDk - 1) < 0.25,
+          'varışa ' + dk.toFixed(0) + ' dk gösteriliyor, bu hızla ' + gercekDk.toFixed(0) + ' dk'
+        );
+        console.log('   · ' + goster + ' km kala varışa ' + dk.toFixed(0) + ' dk (aracın hızıyla ' + gercekDk.toFixed(0) + ' dk)');
         kalanBakildi = 1;
       }
       return false;

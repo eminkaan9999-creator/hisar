@@ -52,17 +52,27 @@ function izlenenGecis() {
   }
 }
 /* Moladan kalkış: koşul yürüten telefondakiyle aynıdır (252 molaAyrildi, iki konum üst üste), saat izdendir. Konvoyun yeri (prog) daha
-   ilerletilmeden çağrılır; konaklamada ileri gidilen yol mola yerinden ölçülür */
+   ilerletilmeden çağrılır; konaklamada ileri gidilen yol mola yerinden ölçülür. İki konum izde de aranır: araç çoktan yoldayken açılan
+   uygulama, ilk okumada hız daha bilinmediği için 5 dakika "Konaklama" yazıyordu */
 function izlenenMola(ll, t, sp, acc) {
   const m = yolMola(),
     yer = m && (m.ll || lastFix);
-  if (!yer || !molaAyrildi(m, hav(yer, ll), acc || 30, sp, ll, t, projeSurekli(yer, prog).d)) CS.gorAy = 0;
-  else if (!CS.gorAy) CS.gorAy = t;
-  else if (t > CS.gorAy) {
-    CS.gorAy = 0;
-    CS.gorMola = { ts: m.ts, bit: Math.max(m.ts + 60000, syKalkti(yer, m.ts) || t) };
-    gorMolaYaz();
-  }
+  if (!yer) return (CS.gorAy = 0);
+  const p0 = projeSurekli(yer, prog).d,
+    ayrildi = (q, z, s, a) => molaAyrildi(m, hav(yer, q), a, s, q, z, p0),
+    once = CS.gorAy;
+  CS.gorAy = ayrildi(ll, t, sp, acc || 30) ? once || t : 0;
+  let n = 0;
+  const izde = TR.l.some((p, i) => {
+    const o = TR.l[i - 1];
+    if (!o || o[2] <= m.ts) return false;
+    n = ayrildi(p, p[2], hav(o, p) / Math.max(1, (p[2] - o[2]) / 1000), 50) ? n + 1 : 0;
+    return n > 1;
+  });
+  if (!izde && !(once && CS.gorAy && t > once)) return;
+  CS.gorAy = 0;
+  CS.gorMola = { ts: m.ts, bit: Math.max(m.ts + 60000, syKalkti(yer, m.ts) || t) };
+  gorMolaYaz();
 }
 // Görülen kalkış, yayından gelen mola kaydına yazılır (yaz: 0 ise kaldırılır: yürütenin kendi kaydı gelince olay yine duyurulsun)
 function gorMolaYaz(yaz = 1) {

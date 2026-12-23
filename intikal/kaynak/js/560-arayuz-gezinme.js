@@ -570,7 +570,7 @@ async function konvoyuIzle() {
    başlangıç damgası). Yürüyen intikalin telefonu ekran açıkken en geç yarım dakikada bir yazar (080); süre, kısa süre arka
    plana alınan telefonu da kapsar. Daha uzun süredir kilitliyse arka plan konumuna bakılır (230 izciYas; v260: sürücü telefonu kilitleyip yola
    devam ettiyse sonradan açılan komutan telefonu konvoyu hiç göstermiyordu). Kendiliğinden açılan izleme, intikal varıp 30 dakika sessiz kalınca, 6 saat hiç yayın
-   gelmeyince (arka plan konumu gelen kilitli telefonda 12 saat) ya da son yayın bu telefonunsa kendiliğinden kapanır; elle açılan izlemeye dokunulmaz. Kullanıcı izlemeyi kendisi bıraktıysa
+   gelmeyince (arka plan konumu gelen kilitli telefonda 12 saat, konaklamada daha uzun: 230 izciEnCok) ya da son yayın bu telefonunsa kendiliğinden kapanır; elle açılan izlemeye dokunulmaz. Kullanıcı izlemeyi kendisi bıraktıysa
    (402 bIzle: it_izleBirak = o intikalin damgası) aynı intikal için yeniden açılmaz; yeni intikal (yeni damga) yine açılır.
    Pencere ya da menü açıkken izleme açılmaz (açık bilgi notu ya da form altından değişmesin): kapanınca yeniden bakılır.
    Okuma başarısızsa hiçbir şey değişmez. */
@@ -585,8 +585,9 @@ const konvoyOtoUygun = () => {
 };
 const konvoyVarmis = o => !!o && Array.isArray(o.e) && o.e.some(e => e && e.t === 'var');
 // Konaklayan konvoyun telefonları uyur, yayın gelmez: planlanan kalkıştan 3 saat sonrasına dek intikal sürüyor sayılır (252)
+const konvoyKonagi = o => (!!o && Array.isArray(o.e) && o.e.find(e => e && e.t === 'mx' && e.kon && !e.bit)) || null;
 const konvoyKonakta = o => {
-  const m = !!o && Array.isArray(o.e) && o.e.find(e => e && e.t === 'mx' && e.kon && !e.bit);
+  const m = konvoyKonagi(o);
   return !!m && Date.now() < konakKalkis(m) + 3 * 3600e3;
 };
 // Araç kalkmadan durdurulmuş intikal (deneme): yoldaki konvoy değildir, izlenmez (v260)
@@ -614,9 +615,10 @@ async function konvoyOtoIzle() {
     let yas = Date.now() + saatFarki() - (s.t || 0);
     if (izliyor()) {
       if (!store.get('it_izleOto')) return;
-      const enCok = (izYas(IZ.t) < 3600e3 ? 12 : 6) * 3600e3;
-      if (kendiYayinimMi(o) || (yas > enCok && !konvoyKonakta(o)) || (konvoyVarmis(o) && yas > 30 * 60000) || konvoyVazgecti(o))
-        izlemeDurdur();
+      // yürütenin telefonu kilitliyse yayının değil arka plan konumunun yaşı: açarken bakılanla aynı ölçü (230 izciYas)
+      const sustu = yas > 6 * 3600e3 && !konvoyKonakta(o) && (await izciYas(o, yas)) > 6 * 3600e3;
+      if (!izliyor() || !store.get('it_izleOto')) return;
+      if (kendiYayinimMi(o) || sustu || (konvoyVarmis(o) && yas > 30 * 60000) || konvoyVazgecti(o)) izlemeDurdur();
       return;
     }
     const biten = kendiYayinimMi(o) || konvoyVarmis(o) || !!o.son || (!!o.sb && o.sb === store.get('it_izleBirak'));

@@ -297,7 +297,7 @@ function hxDurumYaz(S) {
     m && m.kon && !kes
       ? ik('otel') + '<span>' + esc(konakYazi(m)) + '</span>'
       : kes && !yerTaze()
-        ? '<i class="nokta tehlike"></i>Konum yok · son ' + saatGun(CS.taban.t)
+        ? (takipDurdu() ? 'Durduruldu' : '<i class="nokta tehlike"></i>Konum yok') + ' · son ' + saatGun(CS.taban.t)
         : canli
           ? '<i class="nokta olumlu canli"></i>Canlı'
           : ''

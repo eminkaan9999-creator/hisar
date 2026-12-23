@@ -2,7 +2,7 @@
 /* Takibi yolda durdurulmuş, canlı yayını da olmayan intikalin bilinen son anı; sürüyorsa, bittiyse ya da başlamadıysa 0. v258'de
    durdurulan intikalin süresi işlemeye devam ediyor, 5 saat sonra "Tahmini varış 13.49" yazıyordu */
 function durduT() {
-  if (watchId != null || konvoyCanli() || !gecilen.size || nbBitti()) return 0;
+  if (watchId != null || (konvoyCanli() && !takipDurdu()) || !gecilen.size || nbBitti()) return 0;
   const p = TR.l[TR.l.length - 1];
   return Math.max(nbSonOlay(EV), lastFixT || 0, (p && p[2]) || 0);
 }

@@ -427,9 +427,9 @@ async function uzakIsle(txt, sunucuT, al) {
     setupYon();
   }
   gorMolaYaz(0); // görülen kalkış, yürütenin yazdığının duyurusunu susturmasın (380)
-  // yürüten uygulamayı yeni açtı, konumu daha yok: konvoyun bilinen yeri durur
+  // yürüten uygulamayı yeni açtı, konumu daha yok: konvoyun bilinen (ya da iki yayın arasında tahminle yürüyen: lastFix yok) yeri durur
   const once = new Set(EV.map(olayAdi)),
-    eski = arkaYeni() || (!o.ll && !!lastFix && !!CS.taban && CS.duyuruSb === o.sb);
+    eski = arkaYeni() || (!o.ll && !!CS.taban && CS.duyuruSb === o.sb);
   let pp = o.p;
   if (!eski) {
     CS.yanYol = false;
@@ -632,15 +632,16 @@ function kmtYaz() {
   if (b && b.t) {
     const dk = Math.round((Date.now() - (b.al || b.t)) / 60000),
       uyku = konakUykusu() || gorVaris(), // konaklayan ya da varmış konvoyun telefonları uyur: eski konum uyarı değildir (252, 380)
-      durur = !uyku && dk >= 5 && uzakDurur(); // araç duruyor, arka plan konumu da uyuyor (230)
+      durdu = takipDurdu(), // yürüten takibi durdurdu (100)
+      durur = !uyku && !durdu && dk >= 5 && uzakDurur(); // araç duruyor, arka plan konumu da uyuyor (230)
     yaz(
       el,
-      (durur ? 'Araç duruyor. ' : '') +
+      (durdu ? 'Takip durduruldu. ' : durur ? 'Araç duruyor. ' : '') +
         'Son konum: ' +
         (gunFarki(b.t) ? saatGun(b.t) : 'saat ' + hm(b.t)) +
         (dk < 1 ? ' (az önce)' : uyku ? '' : ' (' + sureYaz(dk * 60000) + ' önce)')
     );
-    sinifYaz(el, 'izle-eski', dk >= 15 && !uyku && !durur);
+    sinifYaz(el, 'izle-eski', dk >= 15 && !uyku && !durur && !durdu);
   } else {
     yaz(el, 'Konvoydan konum bekleniyor…');
     sinifYaz(el, 'izle-eski', false);

@@ -128,6 +128,7 @@ export class SahteSunucu {
     /** ad denetiminde reddedilen yer tutucu sözcükler (gerçek sunucu bunlara ek olarak küfür/hakaret sözcüklerini de reddeder) */
     this.yasakAdlar = new Set(['test', 'deneme', 'admin', 'asd', 'asdf', 'asdasd', 'qwe', 'qwerty', 'xxx', 'abc', 'yok', 'bilinmiyor', 'misafir', 'anonim', 'kullanici', 'kullanıcı', 'isimsiz', 'adsiz', 'adsız', 'lol']);
     this.dis = new DisDunya(secenekler.dis);
+    this.dis.saat = () => this._an(); // ntfy iletisi de sunucunun saatiyle damgalanır
     this._dinleyiciler = new Set();
     this._baglantiNo = 0;
     this.sifirla();
@@ -1459,6 +1460,7 @@ export const ORNEK_YERLER = [
 export class DisDunya {
   constructor(ayar = {}) {
     this._ilkAyar = ayar || {};
+    this.saat = Date.now;
     this.sifirla();
   }
   sifirla() {
@@ -1667,7 +1669,8 @@ export class DisDunya {
     const parca = url.pathname.split('/').filter(Boolean);
     const konu = parca[0] || '';
     if ((istek.yontem || 'GET') === 'POST' || (istek.yontem || 'GET') === 'PUT') {
-      const ileti = { id: rastgele(12), time: Math.floor(Date.now() / 1000), expires: Math.floor(Date.now() / 1000) + 43200, event: 'message', topic: konu, message: istek.govde == null ? '' : String(istek.govde) };
+      const an = Math.floor(this.saat() / 1000);
+      const ileti = { id: rastgele(12), time: an, expires: an + 43200, event: 'message', topic: konu, message: istek.govde == null ? '' : String(istek.govde) };
       const bas = istek.basliklar || {};
       if (bas.title) ileti.title = bas.title;
       if (bas.priority) ileti.priority = +bas.priority || 3;
@@ -1677,7 +1680,7 @@ export class DisDunya {
       return { durum: 200, tur: 'application/json', govde: JSON.stringify(ileti), sinif };
     }
     if (parca[1] === 'sse')
-      return { durum: 200, tur: 'text/event-stream', govde: 'retry: 3600000\n\nevent: open\ndata: ' + JSON.stringify({ id: rastgele(12), time: Math.floor(Date.now() / 1000), event: 'open', topic: konu }) + '\n\n', sinif };
+      return { durum: 200, tur: 'text/event-stream', govde: 'retry: 3600000\n\nevent: open\ndata: ' + JSON.stringify({ id: rastgele(12), time: Math.floor(this.saat() / 1000), event: 'open', topic: konu }) + '\n\n', sinif };
     const L = this.ntfy.get(konu) || [];
     return { durum: 200, tur: 'application/x-ndjson; charset=utf-8', govde: L.map(x => JSON.stringify(x)).join('\n') + (L.length ? '\n' : ''), sinif };
   }

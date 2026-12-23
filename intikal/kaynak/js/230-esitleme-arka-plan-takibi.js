@@ -219,16 +219,8 @@ async function izciOncesi(a) {
   const gerek = izciKayit().b !== b && syOncesiGerek(b);
   if (gerek == null) return; // daha konum yok
   if (gerek) {
-    const P = [];
-    for (let s = b - 4 * 3600e3, n = 0; n < 8; n++) {
-      const j = await izciGetir(a, s);
-      if (!j || !Array.isArray(j.iz)) return; // çekim yok: sonraki okumada yeniden bakılır
-      P.push(...j.iz);
-      const t = j.iz.length < 800 ? b : j.iz.reduce((x, p) => Math.max(x, p[2]), s);
-      if (t >= b || t <= s) break;
-      s = t;
-    }
-    if (syBasT() !== b) return;
+    const P = await izciAra(a, b - 4 * 3600e3, b);
+    if (!P || syBasT() !== b) return; // çekim yoksa sonraki okumada yeniden bakılır
     const Q = syOnceki(P, b);
     if (Q.length) izBirlestir(Q);
   }
@@ -237,6 +229,30 @@ async function izciOncesi(a) {
   if (o.b === b) return;
   o.b = b;
   store.set('it_izci', o);
+}
+// a anahtarının bas–bit arasındaki izi, sayfa sayfa (sunucu bir okumada en çok 800 nokta verir); çekim yoksa null
+async function izciAra(a, bas, bit) {
+  const P = [];
+  for (let s = bas, n = 0; n < 12; n++) {
+    const j = await izciGetir(a, s);
+    if (!j || !Array.isArray(j.iz)) return null;
+    P.push(...j.iz);
+    const t = j.iz.length < 800 ? bit : j.iz.reduce((x, p) => Math.max(x, p[2]), s);
+    if (t >= bit || t <= s) break;
+    s = t;
+  }
+  return P;
+}
+/* Takip başka telefondan (yayını o) alınıyor (392): onun telefonu kilitliyken gidilen yol yalnız onun arka plan izindedir; ize katılır, hareket ve
+   geçiş saatleri ondan yazılır (v260: üç saat önce geçilen noktalar devralma saatiyle yazılıyordu). En çok 5 sn beklenir */
+async function izciDevral(o) {
+  if (!izAnahtarMi(o.ia) || !(+o.sb > 0)) return;
+  const y = yon,
+    an = Date.now(),
+    is = izciAra(o.ia, Math.max(+o.sb - 10 * 60000, an - 72 * 3600e3), an).then(P => {
+      if (P && P.length && yon === y) izBirlestir(P.filter(p => p[2] <= Date.now() + 60000));
+    });
+  await Promise.race([is, new Promise(r => setTimeout(r, 5000))]);
 }
 // Arka plan konumunu okur. Süren okuma varsa onun sonucu beklenir; eskiyse (telefon kilitlenirken yarım kaldı) yenisi başlar
 function izciOku() {
@@ -261,8 +277,10 @@ async function izciOkuIc() {
     const ek = watchId != null ? await izciKisiAnahtar() : CS.izle ? CS.uzakIa : '',
       A = [z.anahtar];
     if (izAnahtarMi(ek) && ek !== z.anahtar && izciSira(ek)) A.push(ek);
-    // izlerken konvoyun izi intikalin başından: yürütenin önceki yolculuğu "geçilen yol" diye çizilmez
-    const son = watchId != null ? IZ.son || izciBas() : Math.max(IZ.son || bas - 6 * 3600e3, (CS.sbGor || 0) - 10 * 60000),
+    // izlerken konvoyun izi intikalin başından (en çok 72 saat: dün yola çıkan, geceyi yolda geçiren konvoyun izi 6 saat öncesinden alınıyordu):
+    // yürütenin önceki yolculuğu "geçilen yol" diye çizilmez
+    const son =
+        watchId != null ? IZ.son || izciBas() : Math.max(IZ.son || bas - (CS.sbGor ? 72 : 6) * 3600e3, (CS.sbGor || 0) - 10 * 60000),
       J = await Promise.all(A.map(a => izciGetir(a, son)));
     ok = J.every(Boolean);
     if (J[0] && J[0].lat != null) izciBagla();
@@ -338,15 +356,21 @@ function izUyur(o) {
   return !!K && K.t > 0 && izUyku(o.t, o.sp) && hav([K.lat, K.lon], o.ll) < 300;
 }
 /* Yayını (o) kesilen konvoydan en son kaç ms önce haber alındığı: yürütenin telefonu kilitliyse arka plan konumunun yaşı; araç yolda duruyorsa
-   ondan da gelmez, 0 sayılır. yas: yayının yaşı. Araç daha kalkmadıysa, yayın 12 saatten eskiyse, bu telefondakinden başka bir intikalinse ya da
-   anahtarı yoksa yayının yaşıdır. En çok 4 sn beklenir (v260) */
+   ondan da gelmez, 0 sayılır. yas: yayının yaşı. Araç daha kalkmadıysa, yayın çok eskiyse (izciEnCok), bu telefondakinden başka bir intikalinse
+   ya da anahtarı yoksa yayının yaşıdır. En çok 4 sn beklenir (v260) */
 async function izciYas(o, yas) {
-  if (yas < 5 * 60000 || yas > 12 * 3600e3 || !izAnahtarMi(o.ia) || (+o.iid && gzIid() && +o.iid !== gzIid())) return yas;
+  if (yas < 5 * 60000 || yas > izciEnCok(o) || !izAnahtarMi(o.ia) || (+o.iid && gzIid() && +o.iid !== gzIid())) return yas;
   await Promise.race([izciGetir(o.ia, Date.now()), new Promise(r => setTimeout(r, 4000))]);
   const K = IA.K[o.ia];
   if (!K || !(K.t > 0)) return yas;
   const kalkti = (Array.isArray(o.g) && o.g.length > 0) || (Array.isArray(o.ll) && hav([K.lat, K.lon], o.ll) > 1500);
   return kalkti ? Math.min(yas, izUyku(K.t, K.sp) ? 0 : Math.max(0, izYas(K.t))) : yas;
+}
+/* Yayını (o) gelmeyen konvoy arka plan konumundan en çok ne kadar izlenir: 12 saat; konaklıyorsa planlanan kalkıştan sonra 12 saat, gecesi
+   ileride planlıysa (252) 24: sürücü sabah da kilidi açmayabilir */
+function izciEnCok(o) {
+  const m = konvoyKonagi(o);
+  return m ? 12 * 3600e3 + Math.max(0, konakKalkis(m) - o.t) : (ORD.some((_, k) => konakNoktasi(k)) ? 24 : 12) * 3600e3;
 }
 // İzlenen konvoyun aracı duruyor mu: yeri arka plandan geldi ya da yürütenin telefonu kilitli, arka plan konumu da son yerinde kaldı (başka yerde
 // kaldıysa ya da iz boşsa Traccar kapanmıştır: aracın durduğu bilinmez; iz daha okunmadıysa durduğu varsayılır)
@@ -374,9 +398,9 @@ function izciIzlenen(ll, t, sp, acc) {
   speed = sp;
   if (!CS.baskaYol) {
     const p = g ? top : CS.taban ? CS.taban.p : prog,
-      r = projeSurekli(ll, p);
+      r = projeArac(ll, p);
     CS.yanYol = r.off > 150;
-    // p'nin gerisi alınmaz: gidip aynı yoldan dönen güzergahta dönüşteki araç gidiş koluna oturuyor, ilerleme dönüş boyunca geri gidiyordu
+    // p'nin gerisi alınmaz: gidip aynı yoldan dönen güzergahta ilerleme dönüş boyunca geri gidiyordu
     kabul = !!g || (r.off < 3000 ? r.d > p - 500 : r.off < 40000 && r.d > prog);
     prog = g ? r.d : kabul ? Math.max(p, r.d) : p;
     rotaYeriYaz(r, acc);

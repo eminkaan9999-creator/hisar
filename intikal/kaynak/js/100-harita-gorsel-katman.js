@@ -584,7 +584,12 @@ function gostergeYaz(n, bitti, total) {
 // Güzergahı bu telefona inmemiş konvoyda (090 uzakYer) da kalan yol ve saatler uydurulmaz; yeri tazeyse (yerTaze) "Konum yok" yazılmaz
 function yayinKesik() {
   if (watchId != null || !CS.izle || !CS.taban) return false;
-  return !!CS.baskaYol || (tabanYas() > 5 * 60000 && !konakUykusu() && !gorVaris() && !uzakDurur());
+  return !!CS.baskaYol || takipDurdu() || (tabanYas() > 5 * 60000 && !konakUykusu() && !gorVaris() && !uzakDurur());
+}
+/* İzlenen intikali yürüten "Durdur"a bastı (080 yayinSon): konum gelmemesi arıza değildir, "Konum yok" yerine "Durduruldu" yazar; kalan yol ve
+   varış saati beklenmeden kalkar (v260). Varışı yazılan ya da konaklayan konvoyda değil */
+function takipDurdu() {
+  return watchId == null && !!CS.izle && !!CS.uzakSon && !varisVar() && !gorVaris() && !konakUykusu();
 }
 // İzlenen konvoyun son konumunun yaşı, bu telefonun saatiyle (yürütenin saati yanlış olabilir)
 const tabanYas = () => Date.now() - (CS.taban.al || CS.taban.t);
@@ -613,9 +618,9 @@ function bantYaz(n, bitti) {
   } else if (kopuk) {
     // kalan yol ve varış saati uydurulmaz, son konumun saati yazılır
     kesik = true;
-    buyuk = yerTaze() ? 'Yolda' : 'Konum yok';
+    buyuk = yerTaze() ? 'Yolda' : takipDurdu() ? 'Durduruldu' : 'Konum yok';
     ad_ = 'Son konum ' + saatGun(CS.taban.t) + ' · ' + onceYaz(CS.taban.t);
-    simge = yerTaze() ? 'konvoy' : 'uyari';
+    simge = yerTaze() ? 'konvoy' : takipDurdu() ? 'durdur' : 'uyari';
   } else if (n >= 0) {
     if (bantYol != null) buyuk = bantYol < 950 ? Math.max(0, Math.round(bantYol / 50) * 50) + ' m' : km(bantYol);
     ad_ = kod(n) + ' ' + ad(n);

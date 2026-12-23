@@ -336,8 +336,8 @@ try {
 
   await adim('işarete dokunma: kontrol noktası "geçildi" sorusunu açar, Vazgeç bir şey değiştirmez', async () => {
     /* noktanın işareti (.mk: ad etiketi, adın kendisi ya da nokta) haritanın görünen kutusundaysa ve dokunuş ona varıyorsa (üstünde
-       başka öğe yok, dokunmayı geçirmiyor) oraya dokunulur */
-    const hedef = await p.evaluate(() => {
+       başka öğe yok, dokunmayı geçirmiyor) oraya dokunulur; harita yerine oturana dek beklenir */
+    const bak = () => {
       const m = document.getElementById('mapw').getBoundingClientRect();
       for (const ad of ['Akpınar', 'Çınarlı']) {
         const mk = [...document.querySelectorAll('#map .leaflet-marker-pane .mk')].find(x => x.textContent.includes(ad));
@@ -352,8 +352,18 @@ try {
         }
       }
       return null;
-    });
-    dogrula(hedef, 'dokunulacak kontrol noktası haritada görünmüyor');
+    };
+    let once = '';
+    const hedef = await bekle(
+      async () => {
+        const h = await p.evaluate(bak),
+          yer = JSON.stringify(h),
+          durdu = yer === once;
+        once = yer;
+        return h && durdu ? h : null;
+      },
+      { aciklama: 'dokunulacak kontrol noktası haritada görünmüyor', aralik: 250 }
+    );
     await p.mouse.click(hedef.x, hedef.y);
     await p.waitForSelector('#ovOnay.open');
     const soru = await p.evaluate(() => document.getElementById('onP').textContent);

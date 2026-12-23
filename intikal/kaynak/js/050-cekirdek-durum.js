@@ -535,6 +535,15 @@ function projeSurekli(ll, ref, from, to, geri = 2000) {
   for (let j = 0; j < A.length; j += 2) if (Math.abs(A[j + 1] - sec.d) < 1000 && A[j] < sec.off) sec = { off: A[j], d: A[j + 1] };
   return sec;
 }
+/* Aracın, ilerlemesine (p) göre yeri. Yan yoldaki noktaya girip aynı yoldan dönen güzergahta iki kol üst üstedir; projeSurekli p'ye yakın olanı,
+   dönüşün başında da gidiş kolunu seçer: arka plandan izlenen araç komutanın ekranında kavşağa dek yerinde sayıyordu (v260). Dönülecek yere
+   (yakinM kadar) varılmış ve 150 m'den çok geri gelinmişse araç dönüş kolundadır */
+function projeArac(ll, p) {
+  const r = projeSurekli(ll, p);
+  if (r.d > p - 150) return r;
+  const x = projeSurekli(ll, 2 * p - r.d, 0, null, p - r.d);
+  return x.d > p && x.off < r.off + 60 && (x.d + r.d) / 2 < p + yakinM() ? x : r;
+}
 // Konvoydaki bir aracın güzergahtaki yeri: aynı yoldan dönen güzergahta iki yer de yakındır, konvoyun ilerlemesine (prog) yakın olan
 // seçilir (v248; önceden dönüşte hemen arkadaki araç "17,8 km geride" görünüyordu)
 const projeKonvoy = ll => projeSurekli(ll, prog, 0, null, Infinity);

@@ -4,6 +4,8 @@
 //            değişir, "Yola devam" bitirir
 //   gece     akşam konaklama, yemeğe gidip dönüş (bitmez), telefon gece boyu kilitli, sabah kalkış: saatler günüyle, not ve rapor doğru;
 //            komutanın telefonu haber alır, gece "Konum yok" demez, kalkış saati geçip yarım saat konum gelmezse der
+//   gecikme  akşam kilitlenen telefonla sabah yola devam edilir (yazılan ve planlanan konaklamada): komutanın ekranında gece, varışa gecikme
+//            diye eklenmez, "Konaklama" yazısı araç kalkınca gider; telefon öğlene dek kilitli kalsa da izleme sürer
 //   izden    molaya hiç basılmamış, uygulama kapalıyken gecelenmiş: konaklama arka plan izinden yazılır, gece sürüş sayılmaz
 //   planli   güzergahta "Konaklama" yeri seçilir: varış ertesi güne kayar, öbür telefonlara gider; oraya varıp duran konvoy konaklamaya geçer
 //   plan     "Tümü" → "Konaklamalı mola" (v260): aramada çıkar; güzergahın noktası ya da aranan yer ve kalkış saati, değiştirme, kaldırma;
@@ -73,11 +75,13 @@ async function kur(noktalar = N, n) {
   const kurulum = kurulumUret({ noktalar, iletisim: n }),
     dunya = await dunyaKur({ kurulum }),
     an0 = dunya.sunucu._an.bind(dunya.sunucu);
-  // sunucunun saati öndeki telefonun sahte saatini izler
-  let ileri = 0;
-  dunya.sunucu._an = () => an0() + ileri;
-  const saatEsle = async t => (ileri = Math.max(ileri, (await sayfaSaati(t)) - Date.now()));
+  // sunucunun saati öndeki telefonun sahte saatini izler (denemelerin günü bugünden önce de olabilir)
+  let ileri = null;
+  dunya.sunucu._an = () => an0() + (ileri || 0);
+  const ilerlesin = f => (ileri = ileri === null ? f : Math.max(ileri, f)),
+    saatEsle = async t => ilerlesin((await sayfaSaati(t)) - Date.now());
   const ac = async (ad, sec = {}) => {
+    ilerlesin((sec.saat || AKSAM) - Date.now());
     const p = sec.profil || KISILER.kurucu,
       hesap = sec.hesap || hazirHesap(dunya.sunucu, kurulum, { profil: p, kurucu: !sec.profil });
     const t = await saatliTelefon(tarayici, dunya.sunucu, {
@@ -988,6 +992,81 @@ await bolum(
     hatasiz(Z);
   },
   'akşam konaklama, yemeğe gidip dönüş, kilitli gece, sabah kalkış; komutanın telefonu, not ve rapor'
+);
+
+await bolum(
+  'gecikme',
+  async kur => {
+    for (const planli of [false, true]) {
+      const d = await kur(planli ? N.map(p => (p[2] === 'Ilıca' ? [...p.slice(0, 6), 2] : p)) : N, planli ? { ks: '08.00' } : undefined),
+        t = await d.ac('yürüten'),
+        KILIT = 66000,
+        YER = planli ? C.D[2] : KILIT, // gecelenen yer (m)
+        kalkis = an('23T08:00'),
+        iz = (m, hiz, zaman) => {
+          const q = yolNoktasi(C, m).ll;
+          d.sunucu.izciKonumYaz('hisar-' + d.kurulum.kimlik.jeton.slice(0, 24) + '-' + t.hesapKodu, {
+            lat: q[0],
+            lon: q[1],
+            hiz,
+            dogruluk: 10,
+            zaman
+          });
+        },
+        varis = x => x.page.evaluate(() => eta(3));
+      await intikalBaslat(t);
+      await surus(t, C, { dan: 0, a: KILIT, hiz: 24, adimSn: 60, kadar: async m => (await d.saatEsle(t), iz(m, 24, await sayfaSaati(t))) });
+      if (!planli) await molaPencere(t, 'kon');
+      await ilerlet(t, 20000);
+      await d.saatEsle(t);
+      const yazilan = await varis(t),
+        t0 = await sayfaSaati(t);
+      await gizli(t, true);
+      await new Promise(r => setTimeout(r, 500)); // kilitlenirken giden son yayın
+      hatasiz(t);
+      await t.page.close(); // kilitli iPhone'da sayfa donar
+      // gecelenen yere dek ve sabah 8'den sonra yolda; gece araçla birlikte Traccar da uyur
+      for (let m = KILIT; m < YER; m += 480) iz(m, 24, t0 + ((m - KILIT) / 24) * 1000);
+      for (let dk = 0; dk < 5; dk++) iz(YER, 0, t0 + ((YER - KILIT) / 24) * 1000 + dk * 60000);
+      for (let sn = 0; sn <= 600; sn += 20) iz(YER + sn * 24, 24, kalkis + sn * 1000);
+      const Z = await d.ac('komutan', { profil: KISILER.bolukKomutani, konum: null, saat: kalkis + 610e3, depo: { it_izle: null } });
+      await bekle(
+        async () => {
+          await ilerlet(Z, 2000);
+          return Z.page.evaluate(() => document.body.classList.contains('komutan') && durumYuku(true).p);
+        },
+        { zamanAsimi: 30000, aciklama: 'komutanın telefonu izlemeye geçmedi' }
+      );
+      await ilerlet(Z, 20000);
+      const gorulen = await varis(Z),
+        b = await bant(Z),
+        p = await Z.page.evaluate(() => durumYuku(true).p),
+        ne = (planli ? 'planlı gece' : 'konaklama') + ': yürütenin yazdığı varış ' + gunSaat(yazilan) + ', komutanda ' + gunSaat(gorulen);
+      dogrula(Math.abs(p - YER - 14400) < 1500, 'araç yerinde değil: ' + p);
+      dogrula(Math.abs(gorulen - yazilan) < 15 * 60000, ne);
+      dogrula(/^\d+ km \| /.test(b), 'araç on dakikadır yolda, komutanda: ' + b); // "Konaklama · Kalkış 08.00" değil
+      console.log('   · ' + ne + '; ' + b);
+      // yürütenin telefonu öğlene dek kilitli kalır (yayını 17 saatlik), araç yavaş ilerler: komutanda izleme kapanmaz
+      const v = (C.top - 9000 - YER - 14400) / (200 * 60);
+      for (let sn = 20; sn <= 200 * 60; sn += 20) iz(YER + 14400 + sn * v, v, kalkis + (600 + sn) * 1000);
+      await anaGit(Z, kalkis + 210 * 60000 + 5000);
+      await d.saatEsle(Z);
+      for (let i = 0; i < 4; i++) {
+        await ilerlet(Z, 65000);
+        await new Promise(r => setTimeout(r, 400));
+      }
+      const o = await Z.page.evaluate(() => [
+        document.body.classList.contains('komutan'),
+        document.body.classList.contains('kesik'),
+        durumYuku(true).p
+      ]);
+      dogrula(o[0] && !o[1], 'öğleyin komutanda izleme kapandı ya da konum yok: ' + o);
+      dogrula(Math.abs(o[2] - (C.top - 9000)) < 1500, 'öğleyin araç yerinde değil: ' + o[2] + ' / ' + (C.top - 9000));
+      hatasiz(Z);
+      if (!planli) await d.kapat();
+    }
+  },
+  'telefonu akşam kilitlenen konvoy sabah yola devam edince gece, varışa gecikme diye eklenmez'
 );
 
 await bolum(

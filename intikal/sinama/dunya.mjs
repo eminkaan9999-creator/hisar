@@ -1053,7 +1053,7 @@ export async function izlemedenCik(telefon) {
  * Telefon plandaki çıkıştan 5 km'den uzakta duruyorsa sorulur (v247): "Hayır, plandaki yer" denir (yol ortasında başlayan sınamalar).
  * Konvoyu başka telefon yürütüyorsa sorulur (v248): "Bu telefona al" denir, sorunun metni `telefon.sonDevral`dadır.
  */
-export async function intikalBaslat(telefon, { panelKucuk = false } = {}) {
+export async function intikalBaslat(telefon, { panelKucuk = false, yeni = false } = {}) {
   const p = telefon.page;
   await izlemedenCik(telefon);
   const panelAcikti = await p.evaluate(() => !document.body.classList.contains('panel-kucuk'));
@@ -1064,6 +1064,7 @@ export async function intikalBaslat(telefon, { panelKucuk = false } = {}) {
       if (await p.locator('#ovOnay.open').count()) {
         const b = await p.textContent('#onT');
         if (/Buradan mı çıkıyorsunuz/.test(b)) await p.click('#onH');
+        else if (yeni && /Önceki intikal yarım kalmış/.test(b)) await p.click('#onE');
         else if (!telefon.sonDevral && /başka telefon yürütüyor/.test(b)) {
           telefon.sonDevral = await p.textContent('#onP');
           await p.click('#onE');

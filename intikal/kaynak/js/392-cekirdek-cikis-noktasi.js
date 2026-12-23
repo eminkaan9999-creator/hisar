@@ -220,6 +220,7 @@ async function devralSor() {
   if (baskaIntikal(b.o)) return (await yeniKonvoyOnay(b)) ? 'yok' : 'vazgec';
   if (!(await devralOnay(b))) return 'vazgec';
   await uzakIsle(b.s.veri, b.s.t, 1);
+  await izciDevral(b.o);
   return 'al';
 }
 // Yoldaki konvoyun intikali bu telefondakinden başka mı (kimlikleri bilinen iki ayrı intikal, 150)

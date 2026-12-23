@@ -423,7 +423,13 @@ function asYolBitti() {
     return ad(last()) + ' noktasına varıldı' + (v ? ', ' + saatSoz(v) : '') + '.';
   }
   if (yerTaze()) return 'Konvoy yolda; güzergahı bu telefona daha gelmedi.';
-  return yayinKesik() ? 'Konvoydan ' + sureDir(Date.now() - CS.taban.t) + ' konum gelmiyor; son konum ' + saatSoz(CS.taban.t) + '.' : '';
+  if (!yayinKesik()) return '';
+  return (
+    (takipDurdu() ? 'İntikal takibi durduruldu' : 'Konvoydan ' + sureDir(Date.now() - CS.taban.t) + ' konum gelmiyor') +
+    '; son konum ' +
+    saatSoz(CS.taban.t) +
+    '.'
+  );
 }
 /* Mola ve kalkış sorusunun yanıtı ("mola bitti mi", "ne zaman yola çıkıyoruz", "mola yerine ne kadar kaldı"); yer: önce sıradaki mola yeri;
    kon: konaklama soruldu ("gece nerede kalacağız") */

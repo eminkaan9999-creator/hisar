@@ -9,6 +9,7 @@ Arka ucu (Supabase uç işlevleri + PostgREST) ve üçüncü taraf servisleri **
 | `dunya.mjs` | `dunyaKur`, `telefonAc`, `Telefon` ve arayüzü süren akış yardımcıları (aşağıdaki liste) |
 | `ornek.sinama.mjs` | Beş uçtan uca örnek (a–e); kendi sınamanız için kalıp |
 | `soylenis.mjs` | Sesli okunan yazının söylenişi (sayı, saat, plaka, kısaltma) ve birimlere bölünmesi; tarayıcısız, <1 sn |
+| `hiz.mjs` | Hız doğrulama: duran telefonda uydurma hız çıkmaz, kalkan araçta gösterge ilk 30-60 metrede açılır; tarayıcısız, ≈1 sn (`--ayrinti` ölçülen sayıları basar) |
 | `yol-verisi.mjs` | Bulunulan yolun tipi ve adının haritanın kendi verisinden okunması (hız sınırı), konumun doğru yola oturması (yaka, kavşak kolu); tarayıcısız, <1 sn |
 | `yol-agi.mjs` | Telefondaki yol ağı (515): uydurma kavşaklarda ve bilinen yollarda dönüş listeleri, rastgele yollar; tarayıcısız, ≈5 sn. `--liste [süzgeç]` listeleri basar |
 | `cikti/` | Ekran görüntüleri (üretilir; depoya eklemeyin) |

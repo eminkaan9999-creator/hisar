@@ -824,7 +824,7 @@ async function startStop(sec) {
     }
     if (watchId != null) return;
   }
-  HZT = hizDurum(0, rotaYonF);
+  HZT = hizSurdur(GM.H, 0, rotaYonF);
   watchId = konumIzle(onFix, onErr, 0, rotaYonF, HZT);
   /* başlangıç damgası, görülen en büyük damgadan büyük tutulur ve ilk yayından önce kanaldaki son yayına göre düzeltilir
      (090 basTTazele): saati geri olan ya da kanalı hiç izlememiş telefon da devralabilir (R3-06). Açılışta sürdürülen takip

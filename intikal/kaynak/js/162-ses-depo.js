@@ -10,7 +10,7 @@
 //   hazır sözleri (Ses seçimi penceresi açıkken modelden önce: hemen dinlenebilsin).
 // · İndirme sessizdir: açılıştan sonra, uygulama öndeyken, parça parça (≈3 MB). Yarıda kalırsa kaldığı parçadan sürer. Telefonda yer
 //   yoksa ya da indirilemezse telefonun kendi sesi okur; kullanıcıya soru sorulmaz.
-const SES_TABAN = 'https://raw.githubusercontent.com/eminkaan9999-creator/hisar/1adcf0f6438237c9cb18a0b7a6adfd50a310f5af/ses-modeli/';
+const SES_TABAN = 'https://raw.githubusercontent.com/eminkaan9999-creator/hisar/c3d64a45e3ff1ab9547275172b1a237cee272885/ses-modeli/';
 // hazir: motor ve model tam; tam: hazır sözler de (iki ses) tam
 const SPK = {
   hazir: false,
@@ -72,8 +72,10 @@ async function sesDepoIs(ad, kip, f, yeniden) {
 }
 const onaltilik = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 
-// Hazır sözler dosyasıysa hangi sesin ('erkek' | 'kadin'), değilse ''
-const sesHazirTur = x => Object.keys(SES_PAKET.hazir || {}).find(t => SES_PAKET.dosya[SES_PAKET.hazir[t]] === x) || '';
+// Hazır sözler dosyasıysa hangi sesin ('erkek' | 'kadin'), değilse ''. Bir sesin birden çok dosyası olabilir (v263): sonradan eklenen
+// sözler ayrı dosyadır, paketin sürümü değişmez, telefon yalnız yeni dosyayı indirir
+const sesHazirTur = x =>
+  Object.keys(SES_PAKET.hazir || {}).find(t => [].concat(SES_PAKET.hazir[t]).some(i => SES_PAKET.dosya[i] === x)) || '';
 // Depodaki anahtarı: sha256. Hazır sözler paket sürümüne bağlıdır (sozAnahtar): paket değişince o dosya aynı kalsa da yeniden açılır
 const sesDosyaAnah = x => (sesHazirTur(x) ? x[2] + '|' + SES_PAKET.surum : x[2]);
 // Dosyanın iniş sırası: dinlenmek istenen sesin, seçili sesin hazır sözleri; model; öbür sesin hazır sözleri

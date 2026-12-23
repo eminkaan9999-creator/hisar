@@ -1,10 +1,10 @@
-// ===== Uygulamanın sesi · inecek dosyalar (ÜRETİLİR: ses-modeli/kaynak/paketle.mjs; elle düzenlemeyin) =====
+// ===== Uygulamanın sesi · inecek dosyalar (ÜRETİLİR: ses-modeli/kaynak/paketle.mjs, hazir-ek.mjs; elle düzenlemeyin) =====
 // Ses modeli: Pocket TTS Türkçe (WiteTech / Kyutai, CC-BY-4.0). dosya: [adres (SES_TABAN'a göre), boy, sha256]; ic: açılmış dosya → [boy, parçaları];
-// hazir: sık geçen sözlerin ses dosyaları (dosya'daki sırası).
+// hazir: sık geçen sözlerin ses dosyaları (dosya'daki sırası; sonradan eklenenler varsa dizi).
 // Sınama kendi küçük paketini window.__sesPaket ile verir.
 const SES_PAKET = window.__sesPaket || {
   surum: '1a3c4b73',
-  boy: 83677760,
+  boy: 89543356,
   dosya: [
     ['motor.mjs', 76129, 'a3b104ca7f4b04584b44482b6925d402d8dc84cca40619f28d1e16a8fbc38f38'],
     ['parca/model-json.bin', 13738, '9c37344bd07246d359f95a9f52cd91daf9598e8fb4f3dcaed9232ae27da092a4'],
@@ -37,9 +37,11 @@ const SES_PAKET = window.__sesPaket || {
     ['parca/ana-agirlik-11.bin', 3563337, '019515567ed45ab91480ddb76810a2532f93943ba32f231dc802d563aca76945'],
     ['parca/ana-agirlik-12.bin', 73173, 'd1d995d619179fc3c7d22f78da6b0c24c5c1770c51b555c5e67291f6f7bf5a90'],
     ['parca/hazir-erkek.bin', 5876454, '3e8ab5aa5f6115e83527aadd165312ae12801917e49be39f0da3b22977b60a25'],
-    ['parca/hazir-kadin.bin', 5470507, '33617b8945c0fc9ab33005dfdc5b7fd21efc85b677c41ad924f52dd222324590']
+    ['parca/hazir-kadin.bin', 5470507, '33617b8945c0fc9ab33005dfdc5b7fd21efc85b677c41ad924f52dd222324590'],
+    ['parca/hazir-erkek-2.bin', 3020425, '0af9e638bbfa78c3a875d089ed60c59e543a57dc3c1a00ea80bf14e3b5d66406'],
+    ['parca/hazir-kadin-2.bin', 2845171, '45c9bca83a537b1389d1de42ff9b2504dce403d7143e2657d5b495cbda15f0bf']
   ],
-  hazir: { erkek: 30, kadin: 31 },
+  hazir: { erkek: [30, 32], kadin: [31, 33] },
   ic: {
     'model.json': [42652, [1]],
     'male_1.f32': [258048, [2]],

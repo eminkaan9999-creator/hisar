@@ -165,11 +165,31 @@ const BIRIM = [
   ['Dikkat, radar ileride, azami hız 90', [', dikkat, radar ileride.', ', azami hız doksan.']],
   ['İleride HGS geçişi var', [', ileride he ge se geçişi var.']],
   ['O-5 üzerinde 12 km devam edin', [', o beş üzerinde on iki kilometre devam edin.']],
-  ['2 km sonra 12 numaralı çıkıştan çıkın. Tepeören yönü', [', iki kilometre sonra on iki numaralı çıkıştan çıkın.', ', tepeören yönü.']],
   [
-    '300 metre sonra sağa dönün, ardından 12 kilometre düz devam edin.',
-    [', üç yüz metre sonra,', ', sağa dönün, ardından on iki kilometre düz devam edin.']
+    '2 km sonra 12 numaralı çıkıştan çıkın. Tepeören yönü',
+    [', iki kilometre sonra,', ', on iki numaralı çıkıştan çıkın.', ', tepeören yönü.']
   ],
+  // yönlendirmenin sözleri (512): uzaklık, dönüş ve "ardından …" ayrı birimdir, hepsi hazır gelir; yol adı arada üretilir
+  ['300 metre sonra sağa dönün, ardından sola dönün', [', üç yüz metre sonra,', ', sağa dönün.', ', ardından sola dönün.']],
+  [
+    '1,5 kilometre sonra soldan bağlantı yoluna girin. Çınarlı Bulvarı yönü, ardından göbekte 1. çıkıştan çıkın',
+    [
+      ', bir buçuk kilometre sonra,',
+      ', soldan bağlantı yoluna girin.',
+      ', çınarlı Bulvarı yönü.',
+      ', ardından göbekte birinci çıkıştan çıkın.'
+    ]
+  ],
+  ['D400 üzerinde 45 kilometre devam edin', [', de dört yüz üzerinde kırk beş kilometre devam edin.']],
+  ['Varışa 5 kilometre kaldı', [', varışa beş kilometre kaldı.']],
+  // kameralar (110): tür ve sınır ayrı
+  [
+    'Dikkat, ileride ortalama hız koridoru başlıyor, azami hız 90',
+    [', dikkat, ileride ortalama hız koridoru başlıyor.', ', azami hız doksan.']
+  ],
+  ['Dikkat, ileride gezici radar noktası var, azami hız 82', [', dikkat, ileride gezici radar noktası var.', ', azami hız seksen iki.']],
+  ['Dikkat, ileride kırmızı ışık kamerası var', [', dikkat, ileride kırmızı ışık kamerası var.']],
+  ['Koridordaki ortalama hızınız 96, azami hız 90', [', koridordaki ortalama hızınız doksan altı.', ', azami hız doksan.']],
   ['Yavaşlayın, takip mesafesini artırın.', [', yavaşlayın, takip mesafesini artırın.']]
 ];
 

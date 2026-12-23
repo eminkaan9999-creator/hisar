@@ -547,7 +547,7 @@ güzergahın kendi tarifidir; ikisi aynı işlevlerle yazar ve söyler. Kod `js/
   yaprakta yalnız sorunu yazar (izin yok, konum gitmiyor: `.arcKart .katilan`, 480). Bilgi notunun haber bandı (`#banner`) giderken 20
   saniyede kalkar (060 `bantSay`), dururken 2 dakikada; dururken açılıp araç yola koyulduysa da 20 saniye sayılır (v262).
 - iPhone kilitliyken uygulama çalışmaz: sesli tarif yalnız ekran açıkken vardır (şarj ekranı dahil).
-- Sınama: `yonlendirme.mjs` (`gidis, donus, kacan, saklanan, mola, tarif, tarifkacan, baska, izleyen, arac, sarj, ekran, guvenli, servissiz, yaka, birim`; `guvenli`
+- Sınama: `yonlendirme.mjs` (`gidis, donus, kacan, saklanan, mola, tarif, kalkis, tarifkacan, baska, izleyen, arac, sarj, ekran, guvenli, servissiz, yaka, birim`; `guvenli`
   telefondaki gerçek yol ağıyla, `servissiz` normal modda susan yol servisiyle, `tarif` ve `tarifkacan` "Yol tarifi" ekranıyla).
 
 ## Işık, kamera, karakol ve yolda bildirilenler (v253, türler v261)
@@ -768,6 +768,9 @@ dosyada renkli hava simgeleri de vardır (`#h-…`, `js/240` `havaIk`).
   ana satır izlerken 9 sn; yayın giderken 12 sn, dururken 25 sn.
 - **Tek konum kaynağı** (`js/000` `konumIzle`/`konumBirak`, `KNM`): bütün işler tek `watchPosition`'ı paylaşır; 2 dakika yerinde duran
   telefonda izleme bırakılıp 15 sn'de bir konum istenir, hareket görülünce geri gelir. `watchPosition`/`clearWatch` doğrudan çağrılmaz.
+- **Hız** her konumda doğrulanır (`js/000` `hizDogrula`): duran telefonda konum gezinse, telefon hız uydursa da gösterge 0'dır. Kalkışta ≈25-35 m
+  sonra açılır (`hizKalkis`, v263; önceden 80-240 m boyunca 0 yazıyordu); "Yola çık" haritanın bildiği duruşla başlar (`hizSurdur`). Kuralı
+  değiştirince `node sinama/hiz.mjs` (duran telefon, açılışta kayan konum, kalkış): kalkışı erken gösteren kural duranı bozmamalı.
 - **Örtülü harita çizilmez** (`js/040` `haritaOrtulu`): pencere, menü ya da şarj ekranı haritayı kapatınca kare döngüsü durur. Giderken
   çizim harita en çok 2 kat çözünürlükle çizilir (`vkCozunurluk`).
 - **Şarj tasarruf ekranı** (`js/795`, `html/015`, `css/98`): paylaşım sürerken 5 dakika dokunulmayan telefonda harita kapanır, siyah
@@ -812,16 +815,18 @@ gelişmiş ayar eklenmez.
   düzeltmesi yoktur. Yeni kısaltma buraya eklenir, `sinama/soylenis.mjs`'e örneği yazılır. Kurallar ülkenin bütün yol ve yer adlarında (185 bin) tarandı
   (v262): unvanlar ("Şht. Uzm. Çvş."), noktasız kısaltmalar, Roma rakamı, sıra sayısı ("25/1. Sokak"), söylenemeyen kısaltmanın harf harf okunması. Yol ve yer adı
   söz içine `soyYolAdi` ile konur: adda sayıdan sonraki nokta hep sıra sayısıdır.
-- **Birimler** `js/160` `sozBol`: söz cümlelere, kalıp söz ek yerinden bölünür ("300 metre sonra | sağa dönün | Cumhuriyet Caddesi").
-  Sık geçen birimler (uzaklık, manevra, hız uyarısı, sabit uyarılar) paketle **hazır ses** olarak iner: motor açılmadan, gecikmesiz
-  çalınır. Sabit bir uyarı metni değişir ya da eklenirse `ses-modeli/kaynak/hazir-sozler.mjs`'e de yazılır; yazılmazsa bozulmaz, motor
-  üretir (ilk seferinde birkaç saniye geç). Okunacak cümle kısa kalmasın, "hız…" ile başlamasın: model tek başına "Hızınız 104",
+- **Birimler** `js/160` `sozBol`: söz cümlelere, kalıp söz ek yerinden bölünür ("300 metre sonra | sağa dönün | ardından sola dönün").
+  Sık geçen birimler (uzaklık, manevra, kamera ve hız uyarısı, sabit uyarılar) paketle **hazır ses** olarak iner: motor açılmadan, gecikmesiz
+  çalınır; her biri birkaç kez üretilip konuşma tanımayla dinletildi, en anlaşılırı seçildi. Yönlendirme ve kamera sözleri v263'te eklendi (gerçek
+  yollarda söylenen sözlerin %42'si hazırdı, şimdi %75'i; kalanı yol adları). Sabit bir uyarı metni değişir ya da eklenirse
+  `ses-modeli/kaynak/hazir-sozler.mjs`'e de yazılır; yazılmazsa bozulmaz, motor üretir (ilk seferinde birkaç saniye geç). Okunacak cümle kısa kalmasın, "hız…" ile başlamasın: model tek başına "Hızınız 104",
   "Yavaşlayın" gibi sözleri anlaşılmaz okuyor ("Şimdiki hız 104", "Yavaşlayın, bu ihlal kayda geçiyor" net).
 - **Model**: Pocket TTS Türkçe (WiteTech / Kyutai, CC-BY-4.0; sentetik `male_1`, `female_2`), ONNX Runtime Web 1.23.2, tek iş parçacığı.
   Dosyalar siteye konmaz: `ses-modeli/` klasörü deponun ayrı bir işlemesindedir, telefon `SES_TABAN`'dan (`js/162`, işleme sha'sı
   sabit) bir kez indirir. Liste `js/161-ses-paket.js` **üretilir**. Dosyalar değişince: yeni işleme → sha `SES_TABAN`'a →
-  `node ses-modeli/kaynak/denetle.mjs intikal/kaynak/js`; eski işleme silinmez (eski sürümler oradan indirir). Üretimi:
-  `ses-modeli/OKUBENI.md`.
+  `node ses-modeli/kaynak/denetle.mjs intikal/kaynak/js`; eski işleme silinmez (eski sürümler oradan indirir). Yalnız hazır söz
+  ekleniyorsa `hazir-ek.mjs`: sözler ayrı dosyaya yazılır (`SES_PAKET.hazir` bir sesin dosyalarının dizisidir), paketin sürümü değişmez,
+  telefon yalnız onu (≈3 MB) indirir. Üretimi: `ses-modeli/OKUBENI.md`.
 - **Depo**: IndexedDB `hisar-ses` → `dosya` (parçalar, anahtar sha256), `soz` (hazır sözler + son 200 söz, en çok 15 MB; gelen mesajın
   sesi saklanmaz). CacheStorage kullanılmaz.
 - **Motor** (`js/163`) Blob ile modül işçisidir, ≈175 MB bellek tutar: 3 dk boş kalınca ve arka planda kapanır. Yüklenirken uygulama

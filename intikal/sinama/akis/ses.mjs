@@ -111,12 +111,24 @@ const PAKET = {
   hazir: { erkek: 1, kadin: 4 },
   ic: {}
 };
+/* Sonradan eklenen hazır sözler (v263): paketin sürümü aynı kalır, her sese bir dosya daha gelir */
+const EK_SOZ = [', sekiz yüz metre sonra,', ', soldan bağlantı yoluna girin.', ', ardından ana yola katılın.'];
+const EK_DOSYA = {
+  'parca/hazir-erkek-2.bin': hazirDosya(EK_SOZ, 0.03),
+  'parca/hazir-kadin-2.bin': hazirDosya(EK_SOZ, 0.06)
+};
+const PAKET_EK = {
+  ...PAKET,
+  boy: PAKET.boy + Object.values(EK_DOSYA).reduce((a, b) => a + b.length, 0),
+  dosya: [...PAKET.dosya, ...Object.entries(EK_DOSYA).map(([ad, b]) => [ad, b.length, createHash('sha256').update(b).digest('hex')])],
+  hazir: { erkek: [1, 5], kadin: [4, 6] }
+};
 /* ses paketinin sunucusu: kip 'yok' (404) · 'kes' (bağlantı kopuk) · 'bozuk' (b.bin'in içi değişik) · 'var' */
 const PAKET_SUNUCU = { kip: 'yok', istek: [] };
 const paketYanit = url => {
   const ad = (/^\/eminkaan9999-creator\/hisar\/[^/]+\/ses-modeli\/(.+)$/.exec(url.pathname) || [])[1];
   PAKET_SUNUCU.istek.push(ad || url.href);
-  const b = PAKET_DOSYA[ad];
+  const b = PAKET_DOSYA[ad] || EK_DOSYA[ad];
   if (PAKET_SUNUCU.kip === 'kes') return null;
   if (PAKET_SUNUCU.kip === 'yok' || !b) return { durum: 404, tur: 'text/plain', govde: '404: Not Found' };
   return {
@@ -850,6 +862,39 @@ try {
     await okut(A, 'Deneme cümlesi');
     dogrula((await calanlar(A)).length > 0 && (await uretilen(A)).length === 0, 'saklanan söz yeniden üretilmeden çalınmalı');
   });
+
+  await adim(
+    'sonradan eklenen hazır sözler: yalnız yeni dosyalar iner, eskiler ve üretilenler durur; dönüş beklemeden okunur',
+    async () => {
+      const s0 = await sozSay(A);
+      PAKET_SUNUCU.istek.length = 0;
+      await A.context.addInitScript(x => (window.__sesPaket = x), PAKET_EK); // uygulamanın yeni sürümü
+      await A.yenile();
+      await gozcuKur(A);
+      await menuSec(A, 'bSesSec');
+      await bekle(async () => (await sozSay(A)) === s0 + 2 * EK_SOZ.length, { aciklama: 'yeni sözler depoya yazılmadı' });
+      dogrula(
+        PAKET_SUNUCU.istek.join() === 'parca/hazir-kadin-2.bin,parca/hazir-erkek-2.bin',
+        'yalnız yeni hazır sözler inmeli, önce seçili sesinki: ' + PAKET_SUNUCU.istek
+      );
+      await p.waitForFunction(() => /^Hazır ·/.test(document.querySelector('.ses-kart[data-tur=kadin] [data-durum]').textContent));
+      const n = await okunanSay(A);
+      await okut(A, '800 metre sonra soldan bağlantı yoluna girin, ardından ana yola katılın');
+      await okut(A, 'Güzergaha geri dönüldü');
+      await okut(A, 'Deneme cümlesi');
+      dogrula(
+        (await uretilen(A)).length === 0 && (await okunanSay(A)) === n && (await calanlar(A)).length >= 5,
+        'yeni, eski ve önceden üretilmiş söz motor açılmadan çalınmalı: ' + JSON.stringify(await uretilen(A))
+      );
+      // yeniden açılışta bir daha inmez
+      PAKET_SUNUCU.istek.length = 0;
+      await A.yenile();
+      await gozcuKur(A);
+      await menuSec(A, 'bSesSec');
+      await p.waitForFunction(() => /^Hazır ·/.test(document.querySelector('.ses-kart[data-tur=kadin] [data-durum]').textContent));
+      dogrula(PAKET_SUNUCU.istek.length === 0, 'inmiş ek dosyalar yeniden istenmemeli: ' + PAKET_SUNUCU.istek);
+    }
+  );
 
   await adim('konuşma hızı: seçilir, kaydolur, uygulamanın sesine de telefonun sesine de uygulanır', async () => {
     await p.click('#ssHiz button:has-text("Yavaş")');

@@ -1,4 +1,4 @@
 {
-  "v": 262,
-  "not": "\"Yol tarifi\" de artık yoldaki gibi: harita gidiş yönüne döner, sıradaki dönüş yazılır ve söylenir, yalnız o yolun radarı haber verilir, kalan süre ve varış altta durur. Yol ve yer adları doğru okunur (\"25/1. Sokak\", \"Şht. Uzm. Çvş.\"). Aynı tarif arka arkaya yinelenmez. Yol servisi yanıt vermese de yol ve tarif telefonda hesaplanır."
+  "v": 263,
+  "not": "Dönüşler (\"sekiz yüz metre sonra\", \"ardından sola dönün\"), kamera, gişe ve HGS uyarıları artık önceden seçilmiş net sesle, beklemeden söylenir. Araç kalkınca hız göstergesi hemen açılır."
 }

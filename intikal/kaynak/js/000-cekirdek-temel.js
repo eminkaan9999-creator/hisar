@@ -57,7 +57,9 @@ const hav = (a, b) => {
    · Duran telefon: durduğu yerde gözlenen konum oynamasının çok ötesine (en az 25–45 m; az önce yoldaysa 15 m) uzaklaşmadıkça hız 0'dır.
    · Hareket halindeyken konum ilerlemiyorsa (telefon hız uyduruyorsa) hız yine 0'dır.
    · Telefon hız vermiyorsa hız konumdaki ilerlemeden hesaplanır (aynı koşullarla).
-   Sonuç: yerinde duran telefonda hız göstergesi 0 kalır; kalkışta hız birkaç saniye (15–30 m) gecikmeyle görünür. */
+   · Telefonun bildirdiği hız da konumun aldığı yol da aynı şeyi söylüyorsa (hizKalkis) o kadar uzaklaşma beklenmez (v263).
+   Sonuç: yerinde duran telefonda hız göstergesi 0 kalır; kalkışta hız ≈5 sn (≈30 m) sonra görünür. v262'ye dek gösterge kalkıştan sonra
+   intikalde 80–130, haritada 130–240 m boyunca 0 yazıyordu. */
 const SAC_ADIM = 10;
 function hizDurum(siki, yonF) {
   return { L: [], git: false, cap: null, gitT: 0, durS: 0, adayS: 0, ilerYok: 0, siki: siki ? 1 : 0, yonF: yonF || null };
@@ -65,6 +67,12 @@ function hizDurum(siki, yonF) {
 function hizCapa(ll, acc) {
   return { ll: ll.slice(), acc: Math.max(5, acc), n: 1, sac: 0 };
 } /* durulan yer: konum ortalaması, ortalama belirsizlik, örnek sayısı, gözlenen en büyük oynama (m) */
+// Yeni takip, telefonun süren takibinin (G) bildiğiyle başlar (v263): durduğu yer, gidiyorsa hızı baştan öğrenilmez. "Yola çık"a basar basmaz
+// kalkan araçta gösterge geç açılıyor, giderken basılınca birkaç saniye 0 yazıyordu. G eskiyse ilk konumda kendiliğinden sıfırlanır (hizDogrula)
+function hizSurdur(G, siki, yonF) {
+  const H = hizDurum(siki, yonF);
+  return G && G.L.length ? { ...G, L: [...G.L], cap: G.cap && { ...G.cap }, siki: H.siki, yonF: H.yonF } : H;
+}
 function hizIlerleme(L, i0, ll) {
   /* i0'dan şimdiye kadarki adımların kaçta kaçı net gidiş yönünde */
   const a = L[i0].ll,
@@ -83,6 +91,43 @@ function hizIlerleme(L, i0, ll) {
     if (dx * nx + dy * ny > 0) p++;
   }
   return n < 2 ? 1 : p / n;
+}
+/* Kalkış hemen belli mi (v263): telefon en az 2 sn yerinde durmuş, sonra son 3 adımda (siki: 4) bildirdiği hız en az 15 km/sa, her adımda
+   alınan yol o hızla tutarlı, konum net, gidiş tek yöne ve durulan yerde gözlenen oynamanın dışına. Hız bir anda sıçradıysa (araç öyle
+   hızlanmaz) ya da öncesinde durduğu bilinmiyorsa sayılmaz: uygulama açılırken, kapalı alandan çıkarken konum birkaç saniyede yerine kayar. */
+function hizKalkis(H) {
+  const L = H.L,
+    son = L[L.length - 1];
+  let s = son,
+    n = H.siki ? 4 : 3,
+    yol = 0,
+    bas = null,
+    dur = 0;
+  for (let i = L.length - 2; i >= 0; i--) {
+    const r = L[i],
+      dt = (s.t - r.t) / 1000,
+      d = hav(r.ll, s.ll);
+    if (dt < 0.5) continue;
+    if (r.acc > 20 || (s.v - r.v) / dt > 4.5) return false;
+    if (n) {
+      const b = s.v * dt;
+      if (!(s.v >= 4) || s.acc > 20 || dt > 6 || Math.abs(d - b) > 0.5 * b + 2) return false;
+      yol += d;
+      if (!--n) bas = r;
+    }
+    if (bas) {
+      if (r.v >= 1) {
+        if (dur) return false;
+      } else if (!dur) dur = r.t;
+      else if (d > 6) return false;
+      else if (dur - r.t >= 2000) {
+        const D = hav(bas.ll, son.ll);
+        return D >= Math.max(15, bas.acc + son.acc) && D >= 0.8 * yol && hav(H.cap.ll, son.ll) >= 1.2 * bas.sac + 10;
+      }
+    }
+    s = r;
+  }
+  return false;
 }
 function hizDogrula(H, p) {
   const c = p.coords,
@@ -125,7 +170,8 @@ function hizDogrula(H, p) {
       H.adayS = 0;
     }
   } /* konum sıçraması (cihaz hız vermiyorsa 250 km/sa üstü): baştan */
-  if (!(L.length && L[L.length - 1].t === t && L[L.length - 1].ll[0] === ll[0] && L[L.length - 1].ll[1] === ll[1])) L.push({ t, ll, acc });
+  if (!(L.length && L[L.length - 1].t === t && L[L.length - 1].ll[0] === ll[0] && L[L.length - 1].ll[1] === ll[1]))
+    L.push({ t, ll, acc, v: ham, sac: H.cap ? H.cap.sac : 0 });
   while (L.length > 40 || (L.length > 1 && t - L[0].t > 20000)) L.shift();
   if (!H.cap) H.cap = hizCapa(ll, acc);
   else if (!H.git && H.cap.acc >= 40 && acc <= 0.4 * H.cap.acc) {
@@ -187,7 +233,7 @@ function hizDogrula(H, p) {
       kanit = Dc >= R && (i3 < 0 || Dc > hav(C.ll, L[i3].ll) + 1);
     }
     H.adayS = kanit ? H.adayS + 1 : 0;
-    if (H.adayS >= (H.siki ? 4 : 3)) {
+    if (H.adayS >= (H.siki ? 4 : 3) || hizKalkis(H)) {
       H.git = true;
       H.durS = 0;
       H.ilerYok = 0;

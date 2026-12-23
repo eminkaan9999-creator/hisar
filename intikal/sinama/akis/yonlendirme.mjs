@@ -15,6 +15,7 @@
 //   ekran      küçük ekran, yatay, iPhone: satırlar kesilmez, düğmelerin üstüne binmez
 //   guvenli    güvenli mod, gerçek şehir yolları: dönüşler telefondaki yol ağından (515); kaçırılan dönüşten sonraki yol da telefonda
 //              hesaplanır, yol servisine istek gitmez
+//   kalkis     kalkan araçta hız göstergesi hemen açılır, giderken basılan "Yola çık"ta 0'a düşmez (js/000 hizKalkis, hizSurdur)
 //   servissiz  normal modda dış yol servisi yanıt vermiyor: yol ağı telefondaysa güzergahın yolu, dönüşleri, kaçırılan dönüşten sonraki yol ve
 //              "Yol tarifi" ondan hesaplanır; servis her bacakta yeniden beklenmez
 //   birim      yol tarifi yanıtlarından dönüş listesi (U dönüşü, art arda dönüş, göbek, ayrım, kendi üstünden geçen yol)
@@ -26,6 +27,7 @@ import {
   hazirHesap,
   kurulumUret,
   intikalBaslat,
+  intikalDurdur,
   panelAc,
   sarjdanCik,
   bekle,
@@ -517,6 +519,53 @@ await bolum(
     hatasiz(t);
   },
   'intikal yokken de aynı dönüşler, aynı sözler; harita gidiş yönünde, yalnız yolun radarı'
+);
+
+await bolum(
+  'kalkis',
+  async dunya => {
+    const d = await dunya();
+    for (const [ad, basla] of [
+      ['yol tarifi', async t => tarifBasla(t, VARIS)],
+      ['intikal', async t => intikalBaslat(t, { yeni: true })]
+    ]) {
+      const t = await d.ac(ad, { profil: ad === 'intikal' ? null : KISILER.surucu });
+      const konum = async (m, hiz) => {
+        const n = yolNoktasi(GIDIS, m);
+        await t.konumAyarla(n.ll[0], n.ll[1], { hiz, yon: hiz ? n.yon : null, dogruluk: 6 });
+        await ilerlet(t, 1000);
+      };
+      for (let sn = 0; sn < 4; sn++) await konum(0, 0); // telefon açık, araç daha yerinde
+      await basla(t);
+      let m = 0,
+        ilk = null;
+      for (let sn = 0; sn < 30 && ilk == null; sn++) {
+        const v = Math.min(12, 2 * sn); // basılır basılmaz kalkıp hızlanan araç, saniyede bir konum
+        await konum(m, v);
+        if (parseInt(await t.page.textContent('#nhV')) >= 10) ilk = m;
+        m += v;
+      }
+      dogrula(ilk != null && ilk < 60, ad + ': hız göstergesi kalkıştan 60 m sonra açılmış olmalı: ' + ilk + ' m');
+      if (ad === 'intikal') {
+        // araç giderken "Durdur", sonra yeniden "Yola çık": gösterge 0'a düşmez
+        const gor = [];
+        await intikalDurdur(t);
+        for (let sn = 0; sn < 25; sn++) await konum((m += 12), 12);
+        gor.push(parseInt(await t.page.textContent('#nhV')));
+        await intikalBaslat(t, { yeni: true });
+        for (let sn = 0; sn < 4; sn++) {
+          await konum((m += 12), 12);
+          gor.push(parseInt(await t.page.textContent('#nhV')));
+        }
+        dogrula(
+          gor.every(v => v > 35 && v < 50),
+          'giderken basılan "Yola çık"ta gösterge: ' + gor.join(', ')
+        );
+      }
+      hatasiz(t);
+    }
+  },
+  'kalkan araçta hız göstergesi hemen açılır (yol tarifi, intikal)'
 );
 
 await bolum(

@@ -67,19 +67,25 @@ async function sesYurut() {
   }
 }
 /* Sözü birimlere böler: [{ m: motora verilen metin, harf, es: ardından boşluk (sn), ayri }]. Birim ayrı üretilir ve ayrı saklanır:
-   yinelenen cümle bir kez üretilir. "Üç yüz metre sonra | sağa dönün" ek yerinden de bölünür: parçaları paketle hazır gelir (162),
-   her ikilisi beklemeden söylenir. Birim küçük harfle ve virgülle başlatılır: model ilk sözcüğü yoksa yutabiliyor.
+   yinelenen cümle bir kez üretilir. "Üç yüz metre sonra | sağa dönün | ardından sola dönün" ek yerlerinden de bölünür: parçaları paketle
+   hazır gelir (162), her bileşimi beklemeden söylenir. Birim küçük harfle ve virgülle başlatılır: model ilk sözcüğü yoksa yutabiliyor.
    Kısa söz ardındakiyle tek solukta daha anlaşılır okunur: "Dikkat" + cümle ve manevra + yol adı tek birimdir; ayri: ayrılmış hâli
    (birim saklı değilse kullanılır, sozBirim). */
 function sozBol(t) {
   const L = [],
     ekle = (m, es, ayri) => L.push({ m, es, ayri }),
-    ek = /^(.*? metre sonra|dikkat, radar ileride),? (.+)$/i,
-    manevra = /^(.{0,30}?(?:dönün|devam edin|dönüşü yapın|çıkın|girin|katılın)), (?!ardından )(.+)$/i;
+    ek = /^(.*? (?:kilo)?metre sonra|dikkat, (?:radar ileride|ileride .+? (?:başlıyor|var))|koridordaki ortalama hızınız [^,]+),? (.+)$/i,
+    manevra = /^(.{0,30}?(?:dönün|devam edin|dönüşü yapın|çıkın|girin|katılın|kalın)), (?!ardından )(.+)$/i,
+    ardi = /^(.+?), (ardından .+)$/i;
   for (let c of t.match(/[^.!?:]+[.!?:]*/g) || []) {
     c = c.trim();
     if (!/\p{L}/u.test(c)) continue;
     for (let e; (e = ek.exec(c)); c = e[2]) ekle(e[1] + (/sonra$/i.test(e[1]) ? ',' : '.'), /sonra$/i.test(e[1]) ? 0.1 : 0.18);
+    const a = ardi.exec(c);
+    if (a) {
+      ekle(a[1] + '.', 0.12);
+      c = a[2];
+    }
     // çok uzun cümle virgülden, yoksa sözcük arasından bölünür (motorun sınırı)
     while (c.length > 130) {
       let i = c.lastIndexOf(', ', 120);

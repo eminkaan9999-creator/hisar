@@ -384,6 +384,27 @@ await bolum(
       hatasiz(t);
       await d.kapat();
     }
+    // hep kaba konum veren telefonda gerçek yer en çok 12 sn bekletilir
+    const d = await kur(),
+      t = await d.ac('kaba'),
+      c = OTO_YOL;
+    await intikalBaslat(t);
+    await surus(t, c, { dan: 0, a: 6000, hiz: 30, adimSn: 20 });
+    await gizli(t, true);
+    await t.konumHatasi(3);
+    await t.page.clock.fastForward(10 * 60000);
+    await d.saatEsle(t);
+    await t.konumHatasi(null);
+    let q;
+    for (let i = 0; i < 6; i++) {
+      q = yolNoktasi(c, 24000 + i * 90);
+      await t.konumAyarla(q.ll[0], q.ll[1], { hiz: 30, yon: q.yon, dogruluk: 65 });
+      if (!i) await gizli(t, false);
+      await ilerlet(t, 3000);
+    }
+    const uz = Math.round(mesafe(await t.page.evaluate(() => durumYuku(true).ll), q.ll));
+    dogrula(uz < 100, 'hep kaba konum veren telefonda araç ' + uz + ' m geride kaldı');
+    hatasiz(t);
   },
   'duran araçta açılan telefonun yanlış ilk konumu ne hareket ne geçiş yazdırır, bildirim göndermez'
 );

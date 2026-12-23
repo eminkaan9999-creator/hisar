@@ -428,7 +428,7 @@ function uzakKalanVar() {
   if (watchId != null || !CS.izle || !CS.uzakKK) return false;
   if (Date.now() - CS.uzakKK.al < 30 * 60000 || konakUykusu()) return true;
   const g = uzakGece();
-  return g > 0 && prog < WPD[g];
+  return g > 0 && prog < WPD[g] + yakinM();
 }
 // Yayıncının varışa eklediği planlı gecelerden, yayınladığı yerin ilerisindeki sonuncu (nokta sırası); yoksa 0
 function uzakGece() {
@@ -450,23 +450,34 @@ function eta(k) {
   const v = uzakVaris();
   if (v && k === last()) return v;
   const t = konakliVaris(k, etaKalan);
+  if (!v) return t;
+  const s = konakliVaris(last(), etaKalan),
+    an = Date.now();
   // geceden sonraki noktalar da yürütenin hesabından: girilmemiş kalkış saatini her telefon kendi alışkanlığından tahmin eder (252 konakOneri)
-  return v && (konaklama() || konakPlanlari().some(i => i < k)) ? t + v - konakliVaris(last(), etaKalan) : t;
+  if (konaklama() || konakPlanlari().some(i => i < k)) return t + v - s;
+  // aradaki noktalar da: iki telefonun tahmini az farklıyken son YKN'nin saati varıştan sonraya düşüyordu (v260)
+  return !konakPlani() && v > an && s > an ? an + ((t - an) * (v - an)) / (s - an) : t;
 }
 /* İzlerken yürütenin yazdığı varış; geçersizse 0. Telefonu kilitliyse konvoyun yeri arka plandan gelir (230), yazdığı saat ise kilitlendiği andan
    kalır: arada geçen süre, alınan yolun olağan süresinden ne kadar uzunsa varış o kadar gecikir (v260: kilitli telefonla yarım saat durulsa da
-   varış aynı yazıyordu). Gece gecikme değildir: süren konaklamada süre kalkış saatinden sayılır; önümüzde planlı gece varsa ertesi günün kalkışı
-   bellidir, varış o yere dek değişmez */
+   varış aynı yazıyordu). Mola sürdükçe de kayar: donmuştu, kalan süre araç dururken azalıyordu. Gece gecikme değildir: konaklamada (akşam yemeğe
+   de gidilir) varış, girilen kalkış saati geçtikçe gecikir; önümüzde planlı gece varsa ertesi günün kalkışı bellidir, o yere dek değişmez */
 function uzakVaris() {
   const b = CS.taban,
     u = CS.uzakKK;
   if (!uzakKalanVar() || !u.va) return 0;
   const g = uzakGece();
   if (g) return prog < WPD[g] + yakinM() ? u.va : 0;
-  if (!b || !b.en || b.al <= u.al || konakUykusu()) return u.va;
-  const m = EV.find(e => e.t === 'mx' && e.kon && e.ts <= u.al && (!e.bit || e.bit > u.al)),
+  const kon = konaklama();
+  if (kon) {
+    if (kon === CS.gorKon && u.va < konakKalkis(kon)) return 0; // izden görülen gece (380), yürütenin hesabında yoktu
+    return u.va + (kon.kalk ? Math.max(0, Date.now() - Math.max(u.al, kon.kalk)) : 0);
+  }
+  const durur = uzakDurur() || !!yolMola();
+  if (!b || (!durur && !(b.en && b.al > u.al))) return u.va;
+  const m = EV.find(e => e.t === 'mx' && e.kon && e.ts <= u.al && e.bit > u.al),
     bas = m ? Math.max(u.al, konakKalkis(m)) : u.al;
-  return u.va + (uzakDurur() ? Date.now() : b.al) - bas - yolSuresi(u.p, b.p) * 1000; // duran aracın Traccar'ı uyur: süre yine işler
+  return u.va + (durur ? Date.now() : b.al) - bas - yolSuresi(u.p, b.p) * 1000; // duran aracın Traccar'ı uyur: süre yine işler
 }
 // k noktasına kalan sürüş (ms), öğrenilen sapmayla düzeltilmiş (450); bekleme ve konaklama girmez
 function etaKalan(k) {

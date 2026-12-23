@@ -219,7 +219,8 @@ async function main() {
     let ileri = 0,
       iz = 0,
       yuruten = null,
-      kilitli = false;
+      kilitli = false,
+      donuk = false;
     sunucu._an = () => an0.call(sunucu) + ileri;
     const metre = s => {
         let i = 1;
@@ -297,15 +298,22 @@ async function main() {
         await D.git(5);
         await yuruten.page.evaluate(() => document.getElementById('anaYol').click());
       },
-      async kilitle() {
+      // don: sayfa hiç yaşamaz (iPhone); yoksa saati geride kalarak arada yayın yapar
+      async kilitle(don) {
         await gizli(yuruten, true);
         await yuruten.konumHatasi(2);
         kilitli = true;
+        if (!don) return;
+        await ilerlet(yuruten, 1000);
+        await yuruten.page.clock.pauseAt((await sayfaSaati(yuruten)) + 1000);
+        donuk = true;
       },
       async kilitAc(t = yuruten) {
         await gizli(t, false);
         if (t === yuruten) kilitli = false;
         await t.page.clock.fastForward(Math.max(0, await kalan(t)));
+        if (donuk && t === yuruten) await t.page.clock.resume();
+        donuk = donuk && t !== yuruten;
       },
       // telefon arkada kalan uygulamayı kapatmıştı: sayfa şimdiki saatte baştan yüklenir
       async yenidenYukle() {
@@ -1136,7 +1144,7 @@ async function main() {
             [KALK, c.D[1]],
             [KALK + 360, c.top]
           ],
-          s => s > DUR + 360 && s < KALK
+          s => s > DUR + 30 && s < KALK // kilitlenmeden önce uyur: kilitliyken gelen konum yoktur
         );
       try {
         const n0 = sunucu.bildirimler.length,
@@ -1150,13 +1158,21 @@ async function main() {
         await T.page.click('#molaTur [data-tur="mola"]');
         await T.page.click('#molaBasla');
         await D.git(DUR + 60);
-        await D.kilitle();
+        await D.kilitle(true);
         await D.git(DUR + 180, 15);
         const m = await D.ekran(A);
         dogrula(m.mola && !m.kesik && m.fark < 150, 'molada kilitlenen telefon komutanda: ' + JSON.stringify(m));
         await D.git(KALK - 90, 30); // Traccar da çeyrek saati aşkın süredir uyuyor
         const u = await D.ekran(A);
         dogrula(u.mola && !u.kesik && u.fark < 150, 'molada uzun süre kilitli telefon komutanda: ' + JSON.stringify(u));
+        // mola sürdükçe varış da ara noktaların saati de kayar, sıraları bozulmaz
+        const dk = s => (([, a, b]) => a * 60 + +b)(/(\d\d)\.(\d\d)/.exec(s)),
+          kayan = dk(u.varis) - dk(m.varis),
+          S = u.liste.slice(2).map(dk);
+        dogrula(
+          Math.abs(kayan - (KALK - 90 - DUR - 180) / 60) < 2 && S.every((x, i) => !i || x >= S[i - 1]) && S.at(-1) === dk(u.varis),
+          'molada varış ' + m.varis + ' → ' + u.varis + ', noktalar: ' + JSON.stringify(u.liste)
+        );
         await konvoyDurumuAc(A);
         const kd = (await metin(A, '#kdIc')).replace(/\s+/g, ' ');
         dogrula(!/Konum yok/i.test(kd), 'moladaki ana araç konvoy listesinde susmuş görünüyor: ' + kd);
@@ -1182,6 +1198,7 @@ async function main() {
           .filter(q => /mola/i.test(q));
         dogrula(L.filter(q => q.includes(b[1])).length === 1, 'molanın bittiği haberi: ' + JSON.stringify(L));
         dogrula(biten((await D.ekran(A)).not)[1] === b[1], 'komutanın notundaki saat değişti');
+        yaz('   · mola sürerken varış ' + m.varis + ' → ' + u.varis);
         yaz('   · mola komutanda kilitliyken bitti (' + b[1] + ', gerçekte ' + hm(D.an(KALK)) + '); haber: ' + JSON.stringify(L));
       } finally {
         D.kapat();
@@ -1785,11 +1802,14 @@ async function main() {
         continue;
       }
       yaz('▶ ' + a);
-      const bas = Date.now();
+      const bas = Date.now(),
+        n0 = telefonlar.length;
       try {
         await bolumler[a]();
         gecen.add(a);
         yaz('  ✓ ' + a + ' (' + Math.round((Date.now() - bas) / 1000) + ' sn)');
+        // sonraki bölümlerin kullanmadığı sayfalar kapanır (açık kalanlar denemeyi yavaşlatıyordu)
+        for (const t of telefonlar.slice(n0)) if (!Object.values(S_).includes(t)) await t.page.close().catch(() => {});
       } catch (e) {
         kod = 1;
         yaz('  ✗ ' + a + ': ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e));

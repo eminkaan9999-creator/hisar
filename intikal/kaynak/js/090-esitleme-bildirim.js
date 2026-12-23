@@ -61,6 +61,8 @@ async function sbKonumOku() {
   try {
     const s = await sbSatirOku();
     if (s) await uzakIsle(s.veri, s.t);
+    // kanalda hiç yayın yok: ortak arka plan kimliğinden gelen yer gösterilir, intikal sayılmaz (230 izciOkuIc)
+    else if (s === null && CS.izle && !CS.izleOk) CS.izleOk = CS.baskaYol = 1;
   } catch (e) {}
 }
 /* Elle başlatılan takip, ilk yayınından önce kanaldaki son yayını bir kez okur (390 startStop). Orada başka bir cihaz, bu
@@ -501,7 +503,9 @@ async function uzakIsle(txt, sunucuT, al) {
   if (yolMola()) speed = CS.taban.sp = 0;
   const bit = bitisAn();
   if (bit) izKes(bit); // varıştan sonra gidilen yol intikalin değildir (380)
-  const yeni = EV.filter(e => !once.has(olayAdi(e)) && (Array.isArray(o.it) || e.t === 'mx' ? true : itEkle(e)));
+  // görülen konaklama ve kalkış (380) duyurulmaz: yürüten yazınca bir kez duyurulur
+  const gor = e => e === CS.gorKon || (!!CS.gorMola && e === CS.gorMola.e),
+    yeni = EV.filter(e => !gor(e) && !once.has(olayAdi(e)) && (Array.isArray(o.it) || e.t === 'mx' ? true : itEkle(e)));
   saveProg();
   olayDuyur(yeni, o);
   if (GM.w != null && !gpsAktifOlmali()) gpsDurdur(); // konvoy canlı: haritanın GPS kipi beklenmeden kapanır (280)

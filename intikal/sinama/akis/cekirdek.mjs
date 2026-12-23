@@ -1431,7 +1431,13 @@ const BOLUMLER = {
         },
         { aciklama: 'izleyen telefon arka plan konumunu göstermedi', zamanAsimi: 40000 }
       );
-      o.not('yayın yokken izleyen telefon arka plan (Traccar) konumunu gösterdi');
+      // yola çıkan yok: yalnız aracın yeri gösterilir, geçiş ve geçilen yol yazılmaz (v260)
+      const bos = await Z.page.evaluate(() => {
+        const { p, g } = durumYuku(true);
+        return { p, g, iz: JSON.parse(localStorage.getItem('it_iz_G') || '[]').length };
+      });
+      dogrula(bos.p < 100 && !bos.g.length && !bos.iz, 'yayın yokken gelen konum intikal sayıldı: ' + JSON.stringify(bos));
+      o.not('yayın yokken izleyen telefon arka plan (Traccar) konumunu gösterdi; intikal saymadı');
 
       /* takip telefonu (kendi kanalı): kendi GPS'i susunca arka plan konumu takibe girer; saati ileride konum girmez (R3-17).
          (Kendi son konumundan eski arka plan konumu zaten alınmaz.) GPS'in susması konum zaman aşımıyla benzetilir: sahte konum,

@@ -834,6 +834,8 @@ async function startStop(sec) {
     IZ.son = IZ.okT = 0; // izlenen konvoyun izinden kalmış olabilir
     // izlerken yalnız görüntüde geçilmiş sayılan nokta (380) olayıyla birlikte yeniden yazılır: takip devralınınca notta eksik kalıyordu (v260)
     gecilen = new Set([...gecilen].filter(k => EV.some(e => e.k === k && e.t !== 'mx')));
+    if (EV.includes(CS.gorKon)) maddeTazele(); // izden görülen konaklama artık bu telefonun kaydıdır
+    CS.gorKon = null;
   }
   izciSimdi(1500); // geç basıldıysa çıkıştan buraya gelinen yol arka plan izinden (230 izciOncesi)
   store.set('it_takip', 1);

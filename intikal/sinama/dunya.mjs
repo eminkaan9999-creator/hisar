@@ -1057,10 +1057,18 @@ export async function intikalBaslat(telefon, { panelKucuk = false, yeni = false 
   const p = telefon.page;
   await izlemedenCik(telefon);
   const panelAcikti = await p.evaluate(() => !document.body.classList.contains('panel-kucuk'));
+  const birakilan = () => p.evaluate(() => localStorage.getItem('it_izleBirak'));
+  let birak0 = await birakilan();
   telefon.sonDevral = null;
   await p.click(SECICI.ana.baslat);
   await bekle(
     async () => {
+      // tam basılırken komutan telefonunda izleme kendiliğinden açıldıysa (560) düğme "İzlemeyi bırak"tı: kullanıcı bir daha basar
+      const b1 = await birakilan();
+      if (b1 !== birak0) {
+        birak0 = b1;
+        await p.click(SECICI.ana.baslat);
+      }
       if (await p.locator('#ovOnay.open').count()) {
         const b = await p.textContent('#onT');
         if (/Buradan mı çıkıyorsunuz/.test(b)) await p.click('#onH');

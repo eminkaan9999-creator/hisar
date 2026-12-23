@@ -1155,6 +1155,50 @@ try {
     await p.waitForFunction(() => !document.getElementById('asPanel').classList.contains('open'), null, { timeout: 12000 });
   });
 
+  /* Söz → komut (v259): soru, olumsuz ve "sonra" bir iş yaptırmaz ("molayı bitirme" molayı bitiriyor, "yaklaşık kaçta varırız" haritayı
+     yakınlaştırıyordu); sorulan yer yolun sonu değilse onun uzaklığı söylenir */
+  await adim('sözlerin anlaşılması: sorular, olumsuz sözler, yer adları', async () => {
+    const ANLA = {
+      kalan: [
+        'ne kadar kaldı',
+        'yaklaşık kaç kilometre kaldı',
+        'geriye kalan yol ne kadar',
+        'varış noktası nerede',
+        'varışa kaç kilometre'
+      ],
+      varis: ['yaklaşık kaçta varırız', 'ne zaman varacağımızı söyler misin', 'nereye gidiyoruz'],
+      sonraki: ['sıradaki nokta nerede', 'yaklaşan nokta hangisi', 'noktayı geçtik mi', 'noktayı geçmedik'],
+      molaSoru: ['mola bitti mi', 'mola verelim mi', 'ne zaman yola çıkıyoruz', 'yola devam ediyor muyuz', 'mola yerine ne kadar kaldı'],
+      molaVer: ['mola veriyoruz', 'mola ver'],
+      molaBit: ['mola bitti', 'yola devam ediyoruz'],
+      olmaz: ['molayı bitirme', 'mola vermeyelim', 'kaza yok', 'yol kapalı değil', 'konvoya mesaj gönderme', 'bilgi notunu gönderme'],
+      sonraya: ['ılgazı geçtikten sonra mola verelim'],
+      konakla: ['burada konaklayacağız', 'geceyi burada geçireceğiz, sabah altıda çıkacağız'],
+      gecildi: ['Akpınarı geçtik'],
+      bildir: ['kaza var', 'radar var', 'jandarma kontrolü var'],
+      yer: ['en yakın benzinlik', 'en yakın karakol nerede', 'yakında lokanta var mı', 'dinlenme tesisi nerede'],
+      yolTarifi: ['beni Polatlıya götür', 'Çorumdan Yozgata yol tarifi', 'buradan Yozgat’a yol tarifi'],
+      uzaklik: ['Ankara’ya kaç kilometre kaldı', 'Çorum Yozgat arası kaç kilometre'],
+      ytBitir: ['navigasyon kapat', 'yol tarifini kapat'],
+      brifing: ['ortalama hızımız kaç', 'kaç kilometre gittik', 'işler nasıl gidiyor'],
+      hava: ['hava durumunu söyler misin', 'yol kapalı mı'],
+      yardim: ['asistan yardım et'],
+      aracNerede: ['06 ABC 123 nerede']
+    };
+    const yanlis = await p.evaluate(
+      A_ => Object.entries(A_).flatMap(([tip, L]) => L.map(s => [s, tip, asistanAnla(s)]).filter(([, t, k]) => (k && k.tip) !== t)),
+      ANLA
+    );
+    dogrula(!yanlis.length, 'yanlış anlaşılan sözler: ' + JSON.stringify(yanlis));
+    const ek = await p.evaluate(() =>
+      ['beni Polatlı’ya götür', 'Ankara’ya kaç kilometre kaldı', 'en yakın karakol nerede'].map(s => {
+        const k = asistanAnla(s);
+        return k.hedef || k.kat;
+      })
+    );
+    dogrula(JSON.stringify(ek) === '["Polatlı","Ankara","Polis"]', 'sözdeki yer: ' + JSON.stringify(ek));
+  });
+
   await adim('yazılı komutlar: her v220 komut türünden bir örnek', async () => {
     await mikrofonAc(A);
     await p.click('#asGirdi'); /* yazmayı seçen kullanıcı: mikrofon kapanır */

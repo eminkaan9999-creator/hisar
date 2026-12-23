@@ -950,7 +950,7 @@ async function ihlalBolumu(dunya) {
   await new Promise(z => setTimeout(z, 1500));
   dogrula(
     sonBil().length === 1 &&
-      new RegExp('sona erdi · \\d+ (?:dk(?: \\d+ sn)?|sn) · en yüksek 10\\d km/s \\(sınır ' + LIM + '\\) · \\d+\\.\\d km$').test(
+      new RegExp('sona erdi · \\d+ (?:dk(?: \\d+ sn)?|sn) · en yüksek 10\\d km/s \\(sınır ' + LIM + '\\) · \\d+,\\d km$').test(
         sonBil()[0].metin
       ),
     '"sona erdi" bildirimi: ' +

@@ -149,7 +149,7 @@ function asIsAdi(k) {
     case 'hava':
       return 'Hava durumu';
     case 'yer':
-      return 'En yakın ' + String(k.kat || '').toLocaleLowerCase('tr-TR');
+      return 'En yakın ' + asKatAd(k.kat || '');
     case 'konvoy':
       return 'Konvoy durumu';
     case 'oneri':
@@ -303,16 +303,20 @@ async function asRehberdeBul(hedef) {
 }
 /* Güvenli modda (001) "en yakın hastane / benzinlik / eczane": konum dışarıya gitmez, telefondaki yer dizininden bulunur (515) ve oraya
    yol tarifi açılır (yol da telefonda hesaplanır) */
-const AS_DIZIN_TUR = { Hastane: 'hastane', Benzinlik: 'akaryakıt', Eczane: 'eczane' };
+// Kategorinin söylenişi: "benzinlik", "karakol"
+function asKatAd(kat) {
+  const k = KAT.find(x => x[1] === kat);
+  return kat === 'Benzinlik' || !k ? kat.toLocaleLowerCase('tr-TR') : katTekil(k);
+}
 async function asYakinYerel(kat) {
-  const ad_ = kat.toLocaleLowerCase('tr-TR'),
+  const ad_ = asKatAd(kat),
     ll = await asBenLL();
   if (!asTurGecerli()) return;
   if (!ll) return asKonus('Konumunuz henüz alınamadı.');
   asKonus('En yakın ' + ad_ + ' aranıyor…', 0, { ara: true });
   let y = null;
   try {
-    y = await yaYakinTur(ll, AS_DIZIN_TUR[kat]);
+    y = await yaYakinTur(ll, KAT_DIZIN[kat][0][0]);
   } catch (_) {
     if (asTurGecerli()) return asKonus('Yer listesi indirilemedi. Bağlantınızı kontrol edip yeniden sorun.');
   }
@@ -599,21 +603,15 @@ async function asistanYap(k, ham) {
       const i = KAT.findIndex(x => x[1] === k.kat);
       if (i < 0) return asKonus('Bulunamadı.');
       KS.sek = 'yakin';
-      asKonus('En yakın ' + k.kat.toLocaleLowerCase('tr-TR') + ' aranıyor…', 0, { ara: true });
+      asKonus('En yakın ' + asKatAd(k.kat) + ' aranıyor…', 0, { ara: true });
       await katAc(i, '');
       if (!asTurGecerli()) return;
       asKapat(); /* liste penceresi görünsün; cevap sesli turda okunur */
       const L_ = katVeri().sort((a, b) => a.uz - b.uz);
       const p = L_[0];
-      if (!p) return asKonus('Yakında kayıtlı ' + k.kat.toLocaleLowerCase('tr-TR') + ' bulunamadı.', null, { penceresiz: true });
+      if (!p) return asKonus('Yakında kayıtlı ' + asKatAd(k.kat) + ' bulunamadı.', null, { penceresiz: true });
       return asKonus(
-        'En yakın ' +
-          k.kat.toLocaleLowerCase('tr-TR') +
-          ': ' +
-          (p.ad || p.marka || k.kat) +
-          ', ' +
-          asKm(p.uz) +
-          ' uzakta. Listeyi ekranda açtım.',
+        'En yakın ' + asKatAd(k.kat) + ': ' + (p.ad || p.marka || k.kat) + ', ' + asKm(p.uz) + ' uzakta. Listeyi ekranda açtım.',
         null,
         { penceresiz: true }
       );
@@ -947,13 +945,14 @@ async function asistanYap(k, ham) {
       /* kurucu "Yol tarifi"ni bu hesaba kapattıysa (550) asistan da açmaz; yalnız uzaklığı söyler */
       if (!yerKapiAcik('bYt')) return asistanYap({ tip: 'uzaklik', hedef: k.hedef, ytKapali: true }, ham);
       asKonus(k.hedef + ' aranıyor…', 0, { ara: true });
-      const y = await asYerBul(k.hedef);
+      const iki = await asIkiYer(k.hedef),
+        y = iki ? iki[1] : await asYerBul(k.hedef);
       if (!y) return asKonus(k.hedef + ' bulunamadı.');
       asKapat();
       try {
-        ytAc({ ad: y.ad, ll: y.ll });
+        ytAc({ ad: y.ad, ll: y.ll, bas: iki && iki[0] });
       } catch (_) {}
-      const b = await asBenLL();
+      const b = iki ? iki[0].ll : await asBenLL();
       return asKonus(y.ad + ' için yol tarifi hesaplanıyor.' + (b ? ' Kuş uçuşu ' + asKm(hav(b, y.ll)) + '.' : ''), 6, {
         penceresiz: true
       });
@@ -973,6 +972,8 @@ async function asistanYap(k, ham) {
             '.'
         );
       asKonus(k.hedef + ' aranıyor…', 0, { ara: true });
+      const iki = await asIkiYer(k.hedef);
+      if (iki) return asKonus(kapali + iki[0].ad + ' – ' + iki[1].ad + ' arası kuş uçuşu ' + asKm(hav(iki[0].ll, iki[1].ll)) + '.');
       const y = await asYerBul(k.hedef);
       if (!y) return k.kal && asIntikalVar() ? asistanYap({ tip: 'kalan' }, ham) : asKonus(kapali + k.hedef + ' bulunamadı.');
       const b = await asBenLL();

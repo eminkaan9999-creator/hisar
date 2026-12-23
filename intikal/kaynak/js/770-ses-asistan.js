@@ -123,6 +123,21 @@ function asistanAnla(ham) {
   if (/(hastane|acil servis|saglik ocagi|devlet hastanesi)/.test(s)) return { tip: 'yer', kat: 'Hastane' };
   if (/(benzin|akaryakit|yakit|mazot|motorin|dizel|petrol|istasyon|pompa)/.test(s)) return { tip: 'yer', kat: 'Benzinlik' };
   if (/eczane/.test(s)) return { tip: 'yer', kat: 'Eczane' };
+  // aramadaki öbür türler de sorulur (v259): "en yakın karakol nerede", "yakında lokanta var mı"; güzergahtaki noktanın adı değilse
+  if (
+    /(^| )(en yakin\w*|yakin(da\w*|lar\w*)?|civar\w*|etraf\w*|nerede|nerde|var mi|bul|ara|lazim|ariyoru[zm])( |$)/.test(s) &&
+    !/nokta|ykn|gec(ti|il)|mesaj|yol tarif/.test(s)
+  ) {
+    const y = [
+      [/(^| )(karakol|jandarma|emniyet mudurlu|polis (merkez|karakol|nokta))\w*/, 'Polis'],
+      [/(^| )(lokanta|restoran|restorant|yemek y(e|iy))\w*/, 'Restoran'],
+      [/(^| )(otel|pansiyon)\w*/, 'Otel'],
+      [/(^| )(dinlenme (tesis|yer)|mola yer|tesis)\w*/, 'Dinlenme'],
+      [/(^| )(market|bakkal)\w*/, 'Market'],
+      [/(^| )(cami|mescit)\w*/, 'Cami']
+    ].find(x => x[0].test(s));
+    if (y) return { tip: 'yer', kat: y[1] };
+  }
   /* "hava durumu nasıl" / "yol durumu ne" konvoy sorusu değildir (aşağıda hava) */
   if (
     !/\bhava\b|yol durumu/.test(s) &&
@@ -130,7 +145,7 @@ function asistanAnla(ham) {
   )
     return { tip: 'konvoy' };
   if (
-    /(ne zaman|saat kac\w*|kacta|ne vakit)\s*.*(var\w*|ulas\w*|gel\w*)|(varis|ulasis)\w*\s*(saat\w*|ne zaman|kac)|tahmini varis|ne zaman varir/.test(
+    /(ne zaman|saat kac\w*|kacta|ne vakit)\s*.*(var\w*|ulas\w*|gel\w*)|(varis|ulasis)\w*\s*(saat\w*|ne zaman|kac(?! (km|kilometre)))|tahmini varis|ne zaman varir/.test(
       s
     )
   )
@@ -142,7 +157,9 @@ function asistanAnla(ham) {
   )
     return { tip: 'sonraki' };
   if (
-    /(ne kadar|kac (km|kilometre)|kalan|mesafe)\s*.*(kal\w*|yol\w*|var\b|mesafe)|kalan yol|ne kadar yol|daha ne kadar|kac km kaldi/.test(s)
+    /(ne kadar|kac (km|kilometre)|kalan|mesafe)\s*.*(kal\w*|yol\w*|var\b|mesafe)|kalan yol|ne kadar yol|daha ne kadar|kac km kaldi|(varis|hedef)\w* (ne kadar|kac (km|kilometre))$/.test(
+      s
+    )
   )
     return { tip: 'kalan' };
   if (/(hiz\w*|kacla|kac ile|ne kadar hizli|sur\w* kac)/.test(s) && !/hizli konvoy/.test(s)) return { tip: 'hiz' };
@@ -494,10 +511,11 @@ function asCekirdek(ham, s) {
     )
   )
     return { tip: 'sonraki' };
+  if (/(^| )nereye (gid|git|var)\w*/.test(s)) return { tip: 'varis' };
   // varış saati
   m =
     /(ne zaman|saat kac\w*|kacta|ne vakit|kac gibi)\s.*(var(ir|ac|is|dik|abil|iyor|ma)|ulas|orada)/.exec(s) ||
-    /(varis|ulasis)\w*\s*(saat\w*|vakt\w*|ne zaman|kac)|tahmini varis|(yol|varis|intikal)\w* (ne kadar|kac saat|kac dakika) (sur|zaman)/.exec(
+    /(varis|ulasis)\w*\s*(saat\w*|vakt\w*|ne zaman|kac(?! (km|kilometre)))|tahmini varis|(yol|varis|intikal)\w* (ne kadar|kac saat|kac dakika) (sur|zaman)/.exec(
       s
     );
   if (m) {
@@ -623,8 +641,9 @@ function asAnla2(ham, s) {
   if (/(navigasyon\w*|yol tarif\w*|rota\w*|tarif\w*) (kapat|iptal|bitir|durdur|sil)|navigasyondan cik/.test(s)) return { tip: 'ytBitir' };
   {
     let m =
-      /^(.+?) (?:icin )?(yol tarif\w*|nasil gide\w*|nasil gid\w*|rota\w* (olustur|ciz|hesapla)\w*|git\b|gidelim|navigasyon)/.exec(s) ||
-      /^(?:yol tarifi|navigasyon|rota) (.+?)(?: (?:icin|a|e))?$/.exec(s);
+      /^(.+?) (?:icin )?(yol tarif\w*|nasil gide\w*|nasil gid\w*|rota\w* (olustur|ciz|hesapla)\w*|git\b|gidelim|gotur\w*|gitmek isti\w*|navigasyon)/.exec(
+        s
+      ) || /^(?:yol tarifi|navigasyon|rota) (.+?)(?: (?:icin|a|e))?$/.exec(s);
     if (
       m &&
       !/(hastane|benzin|akaryakit|eczane|en yakin)/.test(m[1]) &&
@@ -634,12 +653,12 @@ function asAnla2(ham, s) {
     ) {
       const h = asEkSil(
         asOzgun(ham, s, s.indexOf(m[1]), s.indexOf(m[1]) + m[1].length)
-          .replace(/(^| )(bana|lütfen|en kısa|hadi|haydi|şimdi|artık)(?= |$)/gi, '')
+          .replace(/(^| )(bana|beni|bizi|bize|buradan|lütfen|en kısa|hadi|haydi|şimdi|artık)(?= |$)/gi, '')
           .trim()
       );
       if (h.length >= 2) return { tip: 'yolTarifi', hedef: h };
     }
-    m = /^(.+?) (ne kadar uzak\w*|kac (km|kilometre) (uzak\w*|var|mesafe\w*)|uzaklig\w*|mesafe\w*)/.exec(s);
+    m = /^(.+?) (ne kadar uzak\w*|kac (km|kilometre)( (uzak\w*|var|mesafe\w*|ceker|tutar)|$)|uzaklig\w*|mesafe\w*)/.exec(s);
     if (m && !/(sirada|sonraki|kontrol|varis|hastane|benzin|eczane|en yakin)/.test(m[1])) {
       const h = asEkSil(
         asOzgun(ham, s, 0, m[1].length)
@@ -652,7 +671,11 @@ function asAnla2(ham, s) {
   /* "[araç/kişi] nerede" */
   {
     const m = /^(.+?) (nerede|nerde|ne tarafta|hangi noktada)/.exec(s);
-    if (m && !/(hastane|benzin|akaryakit|eczane|en yakin|konvoy|kim\b|araclar)/.test(m[1]))
+    if (
+      m &&
+      !/(hastane|benzin|akaryakit|eczane|en yakin|konvoy|kim\b|araclar)/.test(m[1]) &&
+      !/(^| )(karakol|jandarma|lokanta|restoran|otel|pansiyon|dinlenme|tesis|market|bakkal|cami|mescit|yemek)/.test(m[1])
+    )
       return { tip: 'aracNerede', hedef: asOzgun(ham, s, 0, m[1].length) };
   }
   return null;
@@ -746,6 +769,19 @@ function asEkliIlce(q) {
   if (!s || var_(s)) return '';
   const m = ['ya', 'ye', 'na', 'ne', 'a', 'e'].filter(e => s.endsWith(e)).map(e => var_(s.slice(0, -e.length)));
   return m.find(Boolean) || '';
+}
+/* "Çorum'dan Yozgat'a yol tarifi", "Çorum Yozgat arası kaç kilometre": iki yer (ikisi de bulunduysa [{ad, ll}, {ad, ll}], değilse null). İlki il
+   ya da ilçe adıdır: "Dereden köyü" tek yerdir (v259) */
+async function asIkiYer(h) {
+  const t = String(h || '')
+      .replace(/['’]/g, ' ')
+      .trim(),
+    m = /^(.+?)\s?[dt][ae]n\s+(\S.*)$/i.exec(t) || /^(.+?)(?:\s+(?:ile|ve))?\s+(\S+)\s+aras\S*$/i.exec(t),
+    ad_ = m && m[1].toLocaleLowerCase('tr-TR'),
+    a = m && ilceListe().find(x => x.ad.toLocaleLowerCase('tr-TR') === ad_),
+    A = a && (await asYerBul(a.ad)),
+    B = A && (await asYerBul(m[2]));
+  return B ? [A, B] : null;
 }
 async function asYerBul(q, ikinci) {
   const L_ = yerYerel(q);

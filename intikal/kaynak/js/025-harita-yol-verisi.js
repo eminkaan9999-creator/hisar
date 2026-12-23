@@ -120,7 +120,7 @@ function yvAyikla(b) {
       return hat(f, { tip, i: bolunmus ? 2 : YV_SINIF[tip], ty: Math.sign(+f.e.oneway || 0), kol: f.e.ramp ? 1 : 0 });
     }),
     ad: (C.transportation_name || []).flatMap(f => {
-      const ad = f.e['name:tr'] || f.e.name || f.e.ref;
+      const ad = f.e['name:tr'] || f.e.name || yolNo(f.e.ref);
       return ad ? hat(f, { ad: String(ad).slice(0, 60) }) : [];
     }),
     alan: (C.landuse || []).filter(f => /^(residential|suburb|quarter|neighbourhood)$/.test(f.e.class || '')).map(f => f.H)

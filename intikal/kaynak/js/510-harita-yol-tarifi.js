@@ -49,6 +49,13 @@ const YT_YON = {
   straight: 'düz',
   uturn: 'U dönüşü'
 };
+// Yol numarası tek yazılışla ("D 795;D785" → "D795"): aynı yol özette iki kez yazılıyordu (v259)
+function yolNo(ref) {
+  return String(ref || '')
+    .split(';')[0]
+    .trim()
+    .replace(/^([A-ZÇĞİÖŞÜ]+)[\s.-]+(?=\d)/, '$1');
+}
 // Bir adımın Türkçe talimatı, simgesi ve yol adı (OSRM adımı; _durak: ara durağa varış)
 function ytMan(st) {
   st = st || {};
@@ -57,7 +64,7 @@ function ytMan(st) {
     t = m.type || '',
     yon = YT_YON[md] || '';
   const Yon = yon ? yon[0].toLocaleUpperCase('tr') + yon.slice(1) : '';
-  const ref = String(st.ref || '').split(';')[0],
+  const ref = yolNo(st.ref),
     name = String(st.name || '');
   const yol = (ref ? ref + (name ? ' (' + name + ')' : '') : name).slice(0, 80);
   let e;
@@ -125,8 +132,9 @@ function ytAc(hedef) {
   } catch (_) {}
   if (hedef && hedef.ll) {
     if (YT.nav) ytNavDur();
+    const b = hedef.bas && hedef.bas.ll; // başka bir yerden (asistan: "Çorum'dan Yozgat'a yol tarifi")
     YT.n = [
-      { ad: 'Konumunuz', ben: 1 },
+      b ? { ad: yerAdKisa(hedef.bas.ad) || 'Başlangıç', ll: [+b[0], +b[1]] } : { ad: 'Konumunuz', ben: 1 },
       { ad: yerAdKisa(hedef.ad) || 'Varış noktası', ll: [+hedef.ll[0], +hedef.ll[1]] }
     ];
     YT.hepsi = false;
@@ -359,7 +367,7 @@ function ytYolNesne(rt) {
       ...new Set(
         st
           .filter(s => s.distance > 8000)
-          .map(s => String(s.ref || '').split(';')[0] || s.name)
+          .map(s => yolNo(s.ref) || s.name)
           .filter(Boolean)
       )
     ]

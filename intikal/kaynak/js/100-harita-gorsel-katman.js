@@ -416,10 +416,20 @@ async function kalanCanliGetir() {
 setInterval(() => {
   if ((watchId != null || CS.izle) && !document.hidden) kalanCanliGetir();
 }, 20000);
-// Yayıncının bildirdiği kalan yol ve varış saati geçerli mi: yarım saattir yenilenmediyse kullanılmaz; konaklayan konvoyun telefonu uyur,
-// bildirdiği varış kalkışa dek geçerlidir (v259: izleyenin kendi varsayılan kalkış saatiyle değişiyordu)
+// Yayıncının bildirdiği kalan yol ve varış saati geçerli mi: yarım saatten eski yayınınki kullanılmaz; konaklayan konvoyun telefonu uyur,
+// bildirdiği varış kalkışa dek geçerlidir (v259: izleyenin kendi varsayılan kalkış saatiyle değişiyordu). Planlanan geceye dek de (uzakGece)
 function uzakKalanVar() {
-  return watchId == null && !!CS.izle && !!CS.uzakKK && (Date.now() - CS.uzakKK.t < 30 * 60000 || konakUykusu());
+  if (watchId != null || !CS.izle || !CS.uzakKK) return false;
+  if (Date.now() - CS.uzakKK.al < 30 * 60000 || konakUykusu()) return true;
+  const g = uzakGece();
+  return g > 0 && prog < WPD[g];
+}
+// Yayıncının varışa eklediği planlı gecelerden, yayınladığı yerin ilerisindeki sonuncu (nokta sırası); yoksa 0
+function uzakGece() {
+  const u = CS.uzakKK,
+    m = konaklama(),
+    b = Math.max(u.al, m ? konakKalkis(m) : 0);
+  return ORD.reduce((s, _, k) => (konakNoktasi(k) && WPD[k] > u.p && !konaklandi(k, b + yolSuresi(u.p, WPD[k]) * 1000) ? k : s), 0);
 }
 // Kalan yol (m): uzaktan izlerken yayıncının bildirdiği, yoksa canlı yol tarifi, o da yoksa güzergâh
 function kalanYol(total) {
@@ -431,17 +441,26 @@ function kalanYol(total) {
    konakliVaris): önceden mola sürdükçe varış saati ileri kayıyor, geceyi yolda geçiren konvoya "bugün 23.40" yazılıyordu */
 function eta(k) {
   if (k === last() && gorVaris()) return gorVaris(); // izlerken varıldı (380)
-  if (k === last() && uzakKalanVar() && CS.uzakKK.va) return CS.uzakKK.va + uzakKayma();
-  return konakliVaris(k, etaKalan);
+  const v = uzakVaris();
+  if (v && k === last()) return v;
+  const t = konakliVaris(k, etaKalan);
+  // geceden sonraki noktalar da yürütenin hesabından: girilmemiş kalkış saatini her telefon kendi alışkanlığından tahmin eder (252 konakOneri)
+  return v && (konaklama() || konakPlanlari().some(i => i < k)) ? t + v - konakliVaris(last(), etaKalan) : t;
 }
-/* Yürütenin telefonu kilitliyken konvoyun yeri arka plandan gelir (230), yazdığı varış saati ise kilitlendiği andan kalır: arada geçen süre,
-   alınan yolun olağan süresinden ne kadar uzunsa varış o kadar gecikir (v260: kilitli telefonla yarım saat durulsa da varış aynı yazıyordu) */
-function uzakKayma() {
+/* İzlerken yürütenin yazdığı varış; geçersizse 0. Telefonu kilitliyse konvoyun yeri arka plandan gelir (230), yazdığı saat ise kilitlendiği andan
+   kalır: arada geçen süre, alınan yolun olağan süresinden ne kadar uzunsa varış o kadar gecikir (v260: kilitli telefonla yarım saat durulsa da
+   varış aynı yazıyordu). Gece gecikme değildir: süren konaklamada süre kalkış saatinden sayılır; önümüzde planlı gece varsa ertesi günün kalkışı
+   bellidir, varış o yere dek değişmez */
+function uzakVaris() {
   const b = CS.taban,
     u = CS.uzakKK;
-  return b && b.en && b.al > u.al && !konakUykusu()
-    ? (uzakDurur() ? Date.now() : b.al) - u.al - yolSuresi(u.p, b.p) * 1000 // duran aracın Traccar'ı uyur: süre yine işler
-    : 0;
+  if (!uzakKalanVar() || !u.va) return 0;
+  const g = uzakGece();
+  if (g) return prog < WPD[g] + yakinM() ? u.va : 0;
+  if (!b || !b.en || b.al <= u.al || konakUykusu()) return u.va;
+  const m = EV.find(e => e.t === 'mx' && e.kon && e.ts <= u.al && (!e.bit || e.bit > u.al)),
+    bas = m ? Math.max(u.al, konakKalkis(m)) : u.al;
+  return u.va + (uzakDurur() ? Date.now() : b.al) - bas - yolSuresi(u.p, b.p) * 1000; // duran aracın Traccar'ı uyur: süre yine işler
 }
 // k noktasına kalan sürüş (ms), öğrenilen sapmayla düzeltilmiş (450); bekleme ve konaklama girmez
 function etaKalan(k) {
@@ -534,7 +553,7 @@ function gostergeYaz(n, bitti, total) {
   }
   // yaklaşma
   const b = $('bNokta'),
-    yk = !yolMola() && n >= 0 && !bitti && watchId != null && WPD[n] - prog < 2000;
+    yk = !yolMola() && n >= 0 && !bitti && watchId != null && WPD[n] - prog < 2000 && !syIzBekle();
   b.classList.toggle('yakin', yk);
   if (yk && CS.yakinK !== n) {
     CS.yakinK = n;
@@ -551,9 +570,11 @@ function gostergeYaz(n, bitti, total) {
 // Güzergahı bu telefona inmemiş konvoyda (090 uzakYer) da kalan yol ve saatler uydurulmaz; yeri tazeyse (yerTaze) "Konum yok" yazılmaz
 function yayinKesik() {
   if (watchId != null || !CS.izle || !CS.taban) return false;
-  return !!CS.baskaYol || (Date.now() - CS.taban.t > 5 * 60000 && !konakUykusu() && !gorVaris() && !uzakDurur());
+  return !!CS.baskaYol || (tabanYas() > 5 * 60000 && !konakUykusu() && !gorVaris() && !uzakDurur());
 }
-const yerTaze = () => !!CS.baskaYol && !!CS.taban && (Date.now() - CS.taban.t < 5 * 60000 || uzakDurur());
+// İzlenen konvoyun son konumunun yaşı, bu telefonun saatiyle (yürütenin saati yanlış olabilir)
+const tabanYas = () => Date.now() - (CS.taban.al || CS.taban.t);
+const yerTaze = () => !!CS.baskaYol && !!CS.taban && (tabanYas() < 5 * 60000 || uzakDurur());
 /* Sürüş bandı (v248; yolda ve izlerken üstte): sıradaki noktaya kalan yol, adı ve tahmini saati; molada ve varışta durumu yazar.
    n: sıradaki nokta (-1: yok). "Geride kaldı" kalktı (v254): iki ayrı yolun uzunluğunu karşılaştırıyor, öndeki noktayı geride
    gösteriyordu; başka yola girilince güzergah o yola uyarlanır, geçilen noktanın saati kendiliğinden yazılır (393) */

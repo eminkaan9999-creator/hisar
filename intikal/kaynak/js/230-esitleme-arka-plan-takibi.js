@@ -14,10 +14,10 @@ async function izciKimlik() {
   return { id, anahtar: hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id))) };
 }
 // kisi: bu telefondaki hesabın kimliği; etkin: konum paylaşımı sürüyor mu (öneri için); kurT: "Kur"a basıldığı an; t: arka plandan gelen son
-// konumun anı (takipte bu telefonun, izlerken konvoyun); ben: takipte bu telefonunki { t, ll }; is, isT: süren okuma ve başladığı an; b:
-// çıkıştan öncesine bakılmış intikalin başlangıcı (izciOncesi); ortak: ortakB'de başlayan intikalde kurulumun kimliğindeki izin konvoyunkiyle son
-// buluştuğu yer (izciBenim)
-const IZ = { son: 0, t: 0, ben: null, is: null, isT: 0, b: 0, ortak: null, ortakB: 0, kisi: null, etkin: false, kurT: 0 };
+// konumun anı (takipte bu telefonun, izlerken konvoyun), yer: orası; ben: takipte bu telefonunki { t, ll }; okT: bu takipte ya da izlemede izin
+// okunduğu an; is, isT: süren okuma ve başladığı an; b: çıkıştan öncesine bakılmış intikalin başlangıcı (izciOncesi); ortak: ortakB'de başlayan
+// intikalde kurulumun kimliğindeki izin konvoyunkiyle son buluştuğu yer (izciBenim)
+const IZ = { son: 0, t: 0, yer: null, okT: 0, is: null, isT: 0, b: 0, ortak: null, ortakB: 0, kisi: null, etkin: false, kurT: 0 };
 // Bu telefondaki hesabın kendi arka plan kimliği ve okuma anahtarı (hesap yoksa null)
 async function izciKisiKimlik() {
   const h = kimBilgi();
@@ -180,12 +180,35 @@ function izciBenim(o, ek) {
   }
   return yakin(IZ.ortak);
 }
-/* Telefon kilitliyken de konumu gidiyor mu: bu telefonun arka plan konumu son 2 saatte geldi. Uzun süre yerinde duran telefonda Traccar uyur:
-   son konumu (en çok bir gün önce) telefonun şimdiki yerindeyse o da çalışıyor sayılır. Gidiyorsa kilitlenince konvoya "konum duraklatıldı"
-   denmez (390) */
+// Arka plan konumunun yaşı. Onun saati (t) doğrudur, bu telefonunki yanlış olabilir (170 saatFarki)
+function izYas(t) {
+  return Date.now() + saatFarki() - t;
+}
+/* Bu telefonun arka plandan bilinen son yeri { t, ll }. Kayıtta da durur (it_izci.k): iPhone, arkada kalan uygulamayı kapatıp her açılışta
+   baştan yüklüyor; iki saniye bakılıp kilitlenince de bilinsin */
+function izciBen(b) {
+  if (b !== undefined) {
+    IZ.ben = b;
+    const o = izciKayit(),
+      k = b && [b.t, +b.ll[0].toFixed(5), +b.ll[1].toFixed(5)];
+    if (k ? !o.k || Math.abs(k[0] - o.k[0]) > 60000 : o.k) {
+      o.k = k || undefined;
+      store.set('it_izci', o);
+    }
+  } else if (IZ.ben === undefined) {
+    const k = izciKayit().k;
+    IZ.ben = Array.isArray(k) && k.every(Number.isFinite) ? { t: k[0], ll: [k[1], k[2]] } : null;
+  }
+  return IZ.ben;
+}
+/* Telefon kilitliyken de konumu gidiyor mu: bu telefonun arka plan konumu son çeyrek saatte geldi (giderken Traccar en çok 3 dakikada bir yazar,
+   buradan 5 dakikada bir okunur). Uzun süre yerinde duran telefonda Traccar uyur: son konumu (en çok bir gün önce) telefonun şimdiki
+   yerindeyse o da çalışıyor sayılır. Uygulama az önce açıldı, daha okunmadıysa bilinmez: son bir günde geldiyse çalışıyor sayılır. Gidiyorsa
+   kilitlenince konvoya "konum duraklatıldı" denmez (390) */
 function izciCalisiyor() {
-  const yas = IZ.ben ? Date.now() - IZ.ben.t : Infinity;
-  return yas < 2 * 3600e3 || (yas < 24 * 3600e3 && !!lastFix && hav(IZ.ben.ll, lastFix) < 500);
+  const b = izciBen(),
+    yas = b ? izYas(b.t) : Infinity;
+  return yas < 15 * 60000 || (yas < 24 * 3600e3 && (!IZ.okT || (!!lastFix && hav(b.ll, lastFix) < 500)));
 }
 /* "Yola çık"a araç çıkıştan ayrıldıktan sonra basıldıysa oraya dek gidilen yol yalnız arka plan izindedir: intikal başına bir kez, basılan
    andan 4 saat öncesine dek okunur ve bu intikale ait kısmı (393 syOnceki) ize katılır; hareket saati ondan yazılır (v260). it_izci.b:
@@ -230,18 +253,21 @@ async function izciOkuIc() {
   const bas = Date.now();
   let ok = 1; // iz okundu (ya da okunacak iz yok); 0: çekim yok
   try {
+    // izleme yeni açıldı: konvoyun izinin kimden okunacağını ilk yayın bildirir (090 uzakYas). Önceki izlemeninki ya da ortak kimlikteki başka
+    // telefonun yolu konvoyun geçilen yolu oluyordu
+    if (watchId == null && !CS.izleOk) return;
     const z = await izciKimlik();
     if (!z) return;
     const ek = watchId != null ? await izciKisiAnahtar() : CS.izle ? CS.uzakIa : '',
       A = [z.anahtar];
     if (izAnahtarMi(ek) && ek !== z.anahtar && izciSira(ek)) A.push(ek);
     // izlerken konvoyun izi intikalin başından: yürütenin önceki yolculuğu "geçilen yol" diye çizilmez
-    const son = IZ.son || (watchId != null ? izciBas() : Math.max(bas - 6 * 3600e3, (CS.sbGor || 0) - 10 * 60000)),
+    const son = watchId != null ? IZ.son || izciBas() : Math.max(IZ.son || bas - 6 * 3600e3, (CS.sbGor || 0) - 10 * 60000),
       J = await Promise.all(A.map(a => izciGetir(a, son)));
     ok = J.every(Boolean);
     if (J[0] && J[0].lat != null) izciBagla();
     // izleyen: yürütenin kişisel kimliğine hiç konum gelmediyse (Traccar'ı eski, ortak kimlikle kurulu) ortak iz konvoyunkiyle örtüşünce alınır
-    const ortak = watchId != null ? izciBenim(J[0], ek) : !izAnahtarMi(ek) || (!!(IA.K[ek] && IA.K[ek].bos) && izciBenim(J[0], ''));
+    const ortak = watchId != null ? izciBenim(J[0], ek) : (!izAnahtarMi(ek) || !!(IA.K[ek] && IA.K[ek].bos)) && izciBenim(J[0], '');
     let j = null,
       ja = '',
       tj = 0;
@@ -257,9 +283,13 @@ async function izciOkuIc() {
       }
     });
     izciDurYaz();
-    if (!j) return;
+    if (ok) IZ.okT = bas;
+    if (!j) {
+      if (watchId != null && ok) izciBen(null); // iz yok ya da başkasının
+      return;
+    }
     if (watchId != null) {
-      IZ.ben = { t: tj, ll: [j.lat, j.lon] };
+      izciBen({ t: tj, ll: [j.lat, j.lon] });
       await izciOncesi(ja);
     }
     /* sunucu bir okumada en çok 800 nokta verir (≈1,5 saatlik yol): telefon saatlerce kilitli kaldıysa kalan sayfalar da hemen okunur;
@@ -268,19 +298,23 @@ async function izciOkuIc() {
       // saati ileride (Traccar telefonunun saati yanlış) nokta alınmaz: IZ.son ileri kayıp sonraki noktaları dışarıda bırakmasın
       const yeni = L_.filter(p => p[2] > IZ.son && p[2] <= Date.now() + 60000);
       if (yeni.length) {
-        izBirlestir(yeni);
+        // varıştan (380) ya da "Durdur"dan sonra gidilen yol intikalin değildir
+        const bit = watchId == null && !CS.baskaYol ? bitisAn() || (CS.uzakSon ? CS.satAlT + saatFarki() : 0) : 0;
+        izBirlestir(bit ? yeni.filter(p => p[2] <= bit) : yeni);
         IZ.son = yeni.reduce((t, p) => Math.max(t, p[2]), IZ.son);
       }
       if (!yeni.length || L_.length < 800 || s > 10) break;
       const y = await izciGetir(ja, IZ.son);
       L_ = y && y.iz;
     }
-    if (j.lat == null) return;
+    if (j.lat == null || (watchId == null && CS.uzakSon)) return;
     const t = tj;
     IZ.t = t;
+    IZ.yer = [j.lat, j.lon];
     const izHiz = hizSeyrek(IZH, [j.lat, j.lon], t, j.dogruluk, j.hiz); /* izleyicinin bildirdiği hız, ancak konum da yol aldıysa geçerli */
     const esik = watchId == null && (CS.uzakArka || (CS.taban && CS.taban.en)) ? 1000 : 30000; // yürütenin telefonu kilitli: yeri buradan gelir
-    if (lastFixT && t - lastFixT <= esik) return;
+    // izleyende son yer yayındansa onun saati yürütenin telefonundandır, yanlış olabilir: yayının sunucudaki anıyla karşılaştırılır (aşağıda)
+    if (lastFixT && (watchId != null || (CS.taban && CS.taban.en)) && t - lastFixT <= esik) return;
     if (watchId != null) {
       /* takibe yalnız zamanı makul konum girer (R3-17): saati ileride ya da 10 dk'dan eski konum, takibin saatini bozar
          (kendi GPS'inin sonraki konumları "geçmişten" gelmiş ve imkânsız sıçrama sayılıp reddedilir); durum satırında görünür */
@@ -304,26 +338,32 @@ function izUyur(o) {
   return !!K && K.t > 0 && izUyku(o.t, o.sp) && hav([K.lat, K.lon], o.ll) < 300;
 }
 /* Yayını (o) kesilen konvoydan en son kaç ms önce haber alındığı: yürütenin telefonu kilitliyse arka plan konumunun yaşı; araç yolda duruyorsa
-   ondan da gelmez, 0 sayılır. yas: yayının yaşı. Araç daha kalkmadıysa, yayın 6 saatten eskiyse, bu telefondakinden başka bir intikalinse ya da
+   ondan da gelmez, 0 sayılır. yas: yayının yaşı. Araç daha kalkmadıysa, yayın 12 saatten eskiyse, bu telefondakinden başka bir intikalinse ya da
    anahtarı yoksa yayının yaşıdır. En çok 4 sn beklenir (v260) */
 async function izciYas(o, yas) {
-  if (yas < 5 * 60000 || yas > 6 * 3600e3 || !izAnahtarMi(o.ia) || (+o.iid && gzIid() && +o.iid !== gzIid())) return yas;
+  if (yas < 5 * 60000 || yas > 12 * 3600e3 || !izAnahtarMi(o.ia) || (+o.iid && gzIid() && +o.iid !== gzIid())) return yas;
   await Promise.race([izciGetir(o.ia, Date.now()), new Promise(r => setTimeout(r, 4000))]);
   const K = IA.K[o.ia];
   if (!K || !(K.t > 0)) return yas;
   const kalkti = (Array.isArray(o.g) && o.g.length > 0) || (Array.isArray(o.ll) && hav([K.lat, K.lon], o.ll) > 1500);
-  return kalkti ? Math.min(yas, izUyku(K.t, K.sp) ? 0 : Math.max(0, Date.now() - K.t)) : yas;
+  return kalkti ? Math.min(yas, izUyku(K.t, K.sp) ? 0 : Math.max(0, izYas(K.t))) : yas;
 }
-// İzlenen konvoyun aracı duruyor mu: yeri arka plandan geldi ya da yürütenin kilitli telefonunun arka plan konumu çalışıyor (uzakArka)
+// İzlenen konvoyun aracı duruyor mu: yeri arka plandan geldi ya da yürütenin telefonu kilitli, arka plan konumu da son yerinde kaldı (başka yerde
+// kaldıysa ya da iz boşsa Traccar kapanmıştır: aracın durduğu bilinmez; iz daha okunmadıysa durduğu varsayılır)
 function uzakDurur() {
   const b = CS.taban;
-  return watchId == null && !!CS.izle && !!b && (!!b.en || !!CS.uzakArka) && izUyku(b.t, speed);
+  if (watchId != null || !CS.izle || !b || !izUyku(b.al || b.t, speed)) return false;
+  return !!b.en || (!!CS.uzakArka && (IZ.yer ? !!lastFix && hav(IZ.yer, lastFix) < 300 : !IZ.okT));
 }
 /* İzlenen konvoyun yeri, yürütenin arka plan konumundan (telefonu kilitli). İlerleme iki konum arasında tahminle yürüdüğünden (090) yeni konum
    onu geri de alabilir; geride kalan noktalar geçilmiş, biten mola bitmiş görünür (380). Vardıktan sonra gidilen yol izlenmez (gorAyrildi) */
 function izciIzlenen(ll, t, sp, acc) {
+  // varışı yazılmış intikalin aracı başka yere gidiyor
+  const bit = CS.baskaYol ? 0 : bitisAn();
+  if (bit && hav(ll, R[R.length - 1]) > Math.max(1500, yakinM())) return izKes(bit);
   const g = CS.baskaYol ? null : gorAyrildi(ll),
     top = CUM[CUM.length - 1];
+  let kabul = !CS.baskaYol;
   if (g) {
     ll = g.ll;
     t = g.t;
@@ -336,14 +376,16 @@ function izciIzlenen(ll, t, sp, acc) {
     const p = g ? top : CS.taban ? CS.taban.p : prog,
       r = projeSurekli(ll, p);
     CS.yanYol = r.off > 150;
-    if (g || (r.off < 3000 ? r.d > p - 500 : r.off < 40000 && r.d > prog)) prog = r.d;
+    // p'nin gerisi alınmaz: gidip aynı yoldan dönen güzergahta dönüşteki araç gidiş koluna oturuyor, ilerleme dönüş boyunca geri gidiyordu
+    kabul = !!g || (r.off < 3000 ? r.d > p - 500 : r.off < 40000 && r.d > prog);
+    prog = g ? r.d : kabul ? Math.max(p, r.d) : p;
     rotaYeriYaz(r, acc);
     if (r.off < 3000) {
       izlenenGecis();
       izlenenVaris();
     }
   }
-  CS.taban = { p: prog, t, sp: CS.baskaYol ? 0 : sp, al: Math.min(Date.now(), t - saatFarki()), en: 60 };
+  CS.taban = { p: prog, t, sp: kabul ? sp : 0, al: Math.min(Date.now(), t - saatFarki()), en: 60 };
   RC.cizgi = '';
   render(false);
   izleGit();
@@ -355,11 +397,16 @@ function izciIzlenen(ll, t, sp, acc) {
    araç komutanın ekranında 5 dakikaya dek "0 km/sa" ile donup kalıyordu */
 function izciAralik() {
   const an = Date.now();
-  if (gorVaris() || (konakUykusu() && !CS.gorAy)) return 5 * 60000; // CS.gorAy: kalkış ikinci konumu bekliyor (380)
+  if (watchId == null && !CS.izleOk) return 0; // ilk yayın bekleniyor (izciOkuIc)
+  if (gorVaris() || (watchId == null && !CS.baskaYol && varisVar()) || (konakUykusu() && !CS.gorAy)) return 5 * 60000; // CS.gorAy: kalkış ikinci konumu bekliyor (380)
   // "Yola çık"tan öncesine daha bakılmadıysa (izciOncesi) konum tazeyken de sık okunur
-  if (watchId != null) return !lastFixT || an - lastFixT > 30000 || (IZ.b !== syBasT() && izciCalisiyor()) ? 15000 : 5 * 60000;
-  if (!CS.uzakArka && CS.yayinAlT && an - CS.yayinAlT < 45000) return 5 * 60000;
-  return IZ.t && an - IZ.t < 10 * 60000 ? 15000 : 60000;
+  if (watchId != null) {
+    if (!lastFixT || an - lastFixT > 30000 || (IZ.b !== syBasT() && izciCalisiyor())) return 15000;
+    // araç, arka planda bilinen son yerinden ayrıldı: Traccar uyandı mı kapandı mı, kilitlenmeden bilinsin
+    return izciBen() && izYas(izciBen().t) < 24 * 3600e3 && !izciCalisiyor() ? 60000 : 5 * 60000;
+  }
+  if (CS.uzakSon || (!CS.uzakArka && CS.yayinAlT && an - CS.yayinAlT < 45000)) return 5 * 60000;
+  return IZ.t && izYas(IZ.t) < 10 * 60000 ? 15000 : 60000;
 }
 /* Takip sürerken arka plan izi nereden okunur: intikal başlangıcının yarım saat öncesinden (en çok 72 saat: konaklamalı intikal), izin
    eksiksiz olduğu bölüm atlanarak (uygulama yolda her açıldığında bütün iz yeniden inmesin) */
@@ -856,6 +903,15 @@ function hesapIlk() {
 }
 setTimeout(hesapIlk, 1500);
 document.addEventListener('pencere:kapandi', () => setTimeout(hesapIlk, 400));
+// Yeni izleme, öncekinin (ya da bu telefonun kendi takibinin) kalıntısıyla başlamaz: ilk yayın yeniden işlenir, iz baştan okunur
+function izlemeTemiz() {
+  Object.assign(CS, { izleOk: 0, uzakIa: '', uzakArka: false, uzakSon: false, uzakKim: '', yerKim: '', gorKim: '', arkaSb: 0 });
+  CS.taban = CS.uzakKK = CS.gorMola = CS.gorAn = null;
+  CS.gorAy = CS.gorVar = CS.gorTazeT = 0;
+  CS.yayinT = CS.satAlT = CS.yerAlT = CS.yayinAlT = CS.yayinGelT = 0;
+  IZ.son = IZ.t = IZ.okT = 0;
+  IZ.yer = null;
+}
 // Komutan (uzaktan izleme) kipini kapatır
 function izlemeDurdur() {
   document.body.classList.remove('komutan');

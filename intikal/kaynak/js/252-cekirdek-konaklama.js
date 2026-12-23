@@ -36,8 +36,10 @@ function konakPlanSaat() {
   const m = /^([01]\d|2[0-3])\.([0-5]\d)$/.exec((CFG && CFG.n && CFG.n.ks) || '');
   return m && ORD.some((_, k) => konakNoktasi(k)) ? [+m[1], +m[2]] : null;
 }
-// Güzergahta gece kalınacak, daha geçilmemiş ve gecesi geçirilmemiş noktalar (sıraları); konakPlani: ilki, yoksa 0
-const konakPlanlari = () => ORD.map((_, k) => k).filter(k => konakNoktasi(k) && !gecilen.has(k) && !konaklandi(k));
+// Güzergahta gece kalınacak, daha geçilmemiş ve gecesi geçirilmemiş noktalar (sıraları); konakPlani: ilki, yoksa 0. Varış saatine eklenen
+// geceler de bunlardır (konakliVaris): ekranda görünmeyen, kaldırılamayan bir gece sayılmaz
+const konakPlanlari = () =>
+  ORD.map((_, k) => k).filter(k => konakNoktasi(k) && !gecilen.has(k) && !konaklandi(k, yolaDevam() + etaKalan(k)));
 const konakPlani = () => konakPlanlari()[0] || 0;
 // Bu konum, planlanan gecenin yeri mi (5 km çevresi): orada mola penceresi Konaklama seçili açılır, planda girilen saat geçerlidir
 const konakYerinde = ll => !!ll && ORD.some((_, k) => konakNoktasi(k) && !konaklandi(k) && hav(ll, noktaYeri(k)) < 5000);
@@ -124,21 +126,26 @@ function konakliVaris(k, sure) {
 }
 // Varışa kalan sürüş (ms): konaklama ve kalkışı bekleyiş girmez
 function kalanSurus() {
-  const gece = ORD.some((_, i) => konakNoktasi(i) && !gecilen.has(i) && !konaklandi(i, yolaDevam() + etaKalan(i)));
-  return gece ? etaKalan(last()) : eta(last()) - yolaDevam();
+  return konaklama() || konakPlani() ? etaKalan(last()) : eta(last()) - Date.now();
 }
 /* i noktasında planlanan gece geçirildi mi (t: i'ye varış anı; yoksa şimdi): 30 km çevresinde konaklanmış ya da konvoy i'ye varmadan
    işaretsiz bir yerde yatmış ve i'ye kalkıştan sonraki 6 saat içinde varıyor. Önceden 6 km beride yatan konvoyun varışına bir gece daha
-   ekleniyordu. Hareketten önce çıkışta geçirilen gece, yolda planlananın yerine geçmez */
+   ekleniyordu. Hareketten önce çıkışta geçirilen gece, yolda planlananın yerine geçmez. Her konaklama planlanan bir gecenin yerine geçer: gece
+   kalınacak iki yer 30 km'den yakınsa birinde yatınca öbürü de geçirilmiş sayılıyordu */
 function konaklandi(i, t) {
-  const K = ORD.map((_, k) => k).filter(k => konakNoktasi(k));
-  return EV.some(e => {
-    if (e.t !== 'mx' || !e.kon || molaCikista(e)) return false;
-    const yakin = k => !!e.ll && hav(e.ll, noktaYeri(k)) < 30000;
-    if (yakin(i)) return true;
-    if (K.some(yakin) || (t || Date.now()) - (e.bit || konakKalkis(e)) > 6 * 3600e3) return false;
-    return i === K.find(k => !EV.some(g => g.k === k && g.t === 'gec' && g.ts < e.ts));
-  });
+  const K = ORD.map((_, k) => k).filter(k => konakNoktasi(k)),
+    olan = new Set();
+  if (!K.length) return false;
+  EV.filter(e => e.t === 'mx' && e.kon && !molaCikista(e))
+    .sort((a, b) => a.ts - b.ts)
+    .forEach(e => {
+      const uz = k => (e.ll ? hav(e.ll, noktaYeri(k)) : Infinity),
+        Y = K.filter(k => uz(k) < 30000);
+      if (Y.length) return olan.add(Y.filter(k => !olan.has(k)).sort((a, b) => uz(a) - uz(b))[0]);
+      const s = K.find(k => !olan.has(k) && !EV.some(g => g.k === k && g.t === 'gec' && g.ts < e.ts));
+      if (s === i && (t || Date.now()) - (e.bit || konakKalkis(e)) <= 6 * 3600e3) olan.add(s);
+    });
+  return olan.has(i);
 }
 // Konaklamanın kısa yazısı (bant, düğme, konvoy durumu): "Kalkış yarın 08.00"; geciktiyse "Kalkış 08.00 · 35 dk geçti"
 function konakYazi(m) {
@@ -150,8 +157,31 @@ function konakYazi(m) {
 function konakPayi(a, b) {
   return EV.reduce((t, e) => (e.t === 'mx' && e.kon ? t + Math.max(0, Math.min(b, e.bit || Date.now()) - Math.max(a, e.ts)) : t), 0);
 }
-// Güzergahta "burada konaklanacak" diye işaretlenmiş nokta mı
-const konakNoktasi = k => k > 0 && k < last() && +(PTS[ORD[k]] || [])[6] === 2;
+/* Güzergahta "burada konaklanacak" diye işaretlenmiş nokta mı. Biten intikalin gecesi dönüşe kalmaz (v260: aynı gece yeniden sayılıyor, varış
+   ertesi güne yazılıyordu): öbür yönün varışından önce konmuş işaret geçersizdir (konakEski), dönüş başlayınca güzergahtan da kalkar */
+const konakNoktasi = k => k > 0 && k < last() && +(PTS[ORD[k]] || [])[6] === 2 && !konakEski();
+// Gece kalınacak yerlerin güzergaha son konduğu an (140 dzKaydet: CFG.n.kz); yoksa intikalin kurulduğu an
+const konakKondu = () => Math.max(+(CFG.n && CFG.n.kz) || 0, gzIid());
+const KE = { a: '', v: false }; // öbür yönün kaydı her sorulduğunda okunmasın
+function konakEski() {
+  const a = [yon, CFG.pv, konakKondu()].join();
+  if (KE.a !== a) {
+    const s = store.get('it_s_' + (yon === 'G' ? 'D' : 'G'));
+    KE.a = a;
+    KE.v = !!s && Array.isArray(s.e) && s.e.some(e => e && e.t === 'var' && e.ts > konakKondu());
+  }
+  return KE.v;
+}
+/* Yeni intikal başlarken (390) biten intikalin geceleri güzergahtan kalkar: işaretler, kalkış saati, pencerenin eklediği yerler. bitti: aynı
+   yönde biten intikal yeniden başlıyor, o geceler onun varışından önce konmuş */
+function konakPlanSil(bitti) {
+  const v = bitti && EV.find(e => e.t === 'var' && e.k === last());
+  if (!PTS.some(p => +p[6] === 2) || !(konakEski() || (v && v.ts > konakKondu()))) return;
+  const P = dzKopya().filter((p, i) => !i || i === PTS.length - 1 || !(+PTS[i][6] === 2 && konakEkleri().some(y => konakEs(p, y))));
+  P.forEach(p => +p[6] === 2 && (p[6] = 0));
+  if (P.length !== PTS.length) dzKodla(P);
+  dzKaydet(P, { n: { ks: '', ky: '' }, sessiz: 1, sabit: 1 }).catch(() => {});
+}
 
 // ---- Kayıt ----
 /* Mola yerinin adı: 1,5 km içindeki güzergah noktasınınki, yoksa ilçe. v258'de hep ilçe yazılıyordu: "YKN-2 Ilıca"da durulurken not başka

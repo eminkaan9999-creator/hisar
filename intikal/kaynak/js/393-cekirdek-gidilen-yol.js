@@ -303,6 +303,8 @@ function syGiderken(L_, t0) {
 /* Çıkıştan "Yola çık"a (b) basılan yere dek gidilen yol izde eksik mi: arka plan izinden bir kez alınır (230 izciOncesi). Daha konum
    yoksa null */
 function syOncesiGerek(b) {
+  // takip yolda devralındı: hareket saatini önceki yürüten yazdı, bu telefon belki öncü araçtaydı
+  if (EV.some(e => e.k === 0 && e.t === 'gec' && e.ts < b - 60000)) return false;
   izYukle();
   const p = TR.l.find(p => p[2] > b - 60000);
   return p ? hav(p, noktaYeri(0)) >= Math.min(300, yakinM()) && !syGiderken(TR.l, b) : null;
@@ -473,6 +475,13 @@ function syVarisSaati(I) {
     return null;
   }
 }
+/* Bitişin çevresindeki yer (ll) bitiş mi: araç güzergahın bitişten uzak bir yerinin üstündeyse (bitişin yanından geçen otoyol; çıkışı birkaç km
+   ileride) daha varmamıştır */
+function syBitiste(ll) {
+  const top = CUM[CUM.length - 1],
+    r = projeSurekli(ll, top, 0, null, yakinM());
+  return top - r.d < yakinM() || r.off > 60;
+}
 /* Bitişe varılıp sonra araçla başka yere gidilmiş mi (telefon ikisinde de kilitliydi; v260): izde, yolun yarısından sonra bitişin 300 m
    çevresinde 3 dakikadan (iğneden uzaktaki otoparkta: yakinM çevresinde 10 dakikadan) uzun kalınan ilk sefer { ts, yk: varış saati, cik: orada
    görülen son an }; yoksa null */
@@ -489,7 +498,7 @@ function syIzdeVaris() {
     ])
       for (let i = 1, m = 0, b = 0; i < I.length; i++) {
         m += hav(I[i - 1], I[i]);
-        if (hav(I[i], son) < Y) b = b || (m > yari ? i : 0);
+        if (hav(I[i], son) < Y && syBitiste(I[i])) b = b || (m > yari ? i : 0);
         else if (b && I[i][2] - I[b][2] > sure) {
           // orada kalınan süre, çıkılan ana dek: dururken iz yazılmaz
           const a = I[i - 1],
@@ -509,11 +518,7 @@ function syGecmisVaris() {
     g = varisVar() || hav(lastFix, son) < Math.max(1500, yakinM()) ? null : syIzdeVaris();
   if (!g) return false;
   SY.bek = SY.don = 0;
-  izKes(g.cik);
-  prog = CUM[CUM.length - 1];
-  lastFix = son.slice();
-  lastFixT = g.cik;
-  speed = 0;
+  bitiseKoy(g.cik);
   for (let i = 0; i < k; i++)
     if (!gecilen.has(i)) {
       gecilen.add(i);
@@ -1282,7 +1287,11 @@ function syUygula(S, C, sNow, arac, tNow, tAyr, hz) {
   for (let i = 0; i < n; i++) {
     const a = yon === 'G' ? i : n - 1 - i,
       c = cizgiSade(syDilim(S, C, Y[a].s, Y[a + 1].s), 4).map(sy5),
-      v = (hz && Y[a + 1].s - sNow > 1000 && hizDilim(hz, top - sNow, Math.max(0, Y[a].s - sNow), Y[a + 1].s - sNow)) || V0[i] || null;
+      ilk = Y[a].s - sNow,
+      v =
+        (hz && Y[a + 1].s - sNow > 1000 && hizDilim(hz, top - sNow, Math.max(0, ilk), Y[a + 1].s - sNow, Math.max(0, -ilk))) ||
+        V0[i] ||
+        null;
     B.L.push(yon === 'G' ? c : c.reverse());
     B.V.push(v && yon !== 'G' && v !== V0[i] ? v.reverse() : v);
     B.K.push(bacakAnah([+P[i][4], +P[i][5]], [+P[i + 1][4], +P[i + 1][5]]));

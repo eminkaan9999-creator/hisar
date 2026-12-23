@@ -992,7 +992,7 @@ function maddeEkle() {
 }
 // Saati konumdan tahmin edilmiş otomatik maddeler için uyarı (R2-13: nota kesin saat gibi girmeden önce gözden geçirilsin)
 function notTahminYaz() {
-  const n = IT.filter(it => it.key && !it.el && (EV.find(x => x.k + x.t === it.key) || {}).yk).length;
+  const n = siraliIT().filter(it => maddeTur(it)[0] === 'tahmini saat').length;
   gizle($('notTahmin'), !n);
   if (n)
     yaz(

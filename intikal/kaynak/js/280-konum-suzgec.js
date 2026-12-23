@@ -49,7 +49,7 @@ function konvoyCanli() {
   try {
     if (!CS.izle) return false;
     if (varisVar()) return false;
-    const t = Math.max(CS.yayinT || 0, (CS.taban && CS.taban.t) || 0);
+    const t = Math.max(CS.satAlT || 0, (CS.taban && (CS.taban.al || CS.taban.t)) || 0);
     return !!t && (Date.now() - t < 30 * 60000 || !!konakUykusu() || uzakDurur());
   } catch (_) {
     return false;

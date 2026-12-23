@@ -264,11 +264,15 @@ function yolHizlari(rt) {
   for (let i = 0; i < n; i++) V.push(+(top / n / (sure((top * (i + 1)) / n) - sure((top * i) / n))).toFixed(1));
   return V;
 }
-// Eşit parçalı V hızlarıyla gidilen top metrelik yolun a–b arasının hızları
-function hizDilim(V, top, a, b) {
+/* Eşit parçalı V hızlarıyla gidilen top metrelik yolun a–b arasının hızları. once: bacağın a'dan önceki, gidilmiş yolu (m): hızı kalanın
+   ortalamasıdır; yazılmazsa önümüzdeki hızlar bütün bacağa yayılıyor, varış onlarca dakika şaşıyordu (100 yolSuresi) */
+function hizDilim(V, top, a, b, once = 0) {
   const u = top / V.length,
-    uz = i => Math.min(b, u * (i + 1)) - Math.max(a, u * i);
-  return yolHizlari({ legs: [{ steps: V.map((h, i) => ({ distance: uz(i), duration: uz(i) / h })) }] });
+    uz = i => Math.min(b, u * (i + 1)) - Math.max(a, u * i),
+    A = V.map((h, i) => ({ distance: uz(i), duration: uz(i) / h })).filter(s => s.distance > 0);
+  if (once > 0)
+    A.unshift({ distance: once, duration: (once * A.reduce((t, s) => t + s.duration, 0)) / A.reduce((t, s) => t + s.distance, 0) });
+  return yolHizlari({ legs: [{ steps: A }] });
 }
 // Bacakların hızları önbellekteki yolların yanında durur: { "<bacakYolAnah>": [m/sn, …] }; yolu silinen bacağınki de silinir
 function bacakHizYaz(k, V) {

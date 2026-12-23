@@ -60,8 +60,10 @@ const molaBeklenir = (m, t) => !!AM.gir && t - m.ts < 600000 * (m.kon ? 3 : 1);
 function molaGiris(m, ll, t, sp, acc) {
   if (!AM.gir) return false;
   const h = molaHizi(ll, t, sp, acc),
-    uz = m.ll ? hav(m.ll, ll) : 0;
-  AM.girT = h < 1.5 ? AM.girT || t : 0;
+    uz = m.ll ? hav(m.ll, ll) : 0,
+    // son konumdan beri yer değiştiyse arada durulmamıştır: durup kilitlenen telefon yolda açılınca mola oraya yazılıyor, sürüyordu (v260)
+    gitti = !!AM.sonL && hav(AM.sonL, ll) > Math.max(150, acc * 2);
+  AM.girT = h < 1.5 && !gitti ? AM.girT || t : 0;
   const durdu = AM.girT && t - AM.girT >= 60000,
     kat = m.kon ? 3 : 1;
   if (!durdu && molaBeklenir(m, t) && uz < 5000 * kat) {

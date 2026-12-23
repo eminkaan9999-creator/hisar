@@ -22,6 +22,12 @@
 //   varis    yürütenin telefonu kilitliyken araç varır (v260): komutanın ekranında "Varıldı" yazar, varış saati ilerlemez, park edilince arka plan
 //            konumu kesilse de "Konum yok" denmez; komutanın notunda kilitliyken geçilen noktalar ve varış yazar. Kilit açılınca aynı saatler
 //            kayda geçer, geçiş bildirimi varıştan önce gider
+//   duran    kilitli telefonun aracı yolda 40 dakika durur, Traccar da uyur (v260): komutanda "Konum yok" yazmaz, uyarı çıkmaz, araç yerindedir;
+//            konvoydaki öbür araç da "Mola · …" görünür; uygulamasını o sırada açan komutanda izleme kendiliğinden açılır; araç kalkınca yürür
+//   molada   mola verilip telefon kilitlenir, araç öyle yola çıkar (v260): komutanın ekranında ve notunda mola gerçek kalkış saatiyle biter;
+//            kilit açılınca aynı saat kayda geçer, haberi bir kez gider
+//   ozel     kilitliyken varılır, sonra araçla başka yere gidilir (v260): komutanda araç bitişte kalır (uygulamayı sonradan açanda da); yürüten
+//            uygulamayı orada açınca varış gerçek saatiyle yazılır, takip kapanır, güzergah o yola uyarlanmaz
 //
 //   node derle.mjs && node sinama/akis/arka-plan.mjs   [--kapi=<n>] [--ekran=<klasör>]
 // Çıkış kodu: 0 geçti · 1 en az bir denetim tutmadı ya da beklenmeyen hata.
@@ -43,11 +49,12 @@ import {
   dogrula,
   izlemeDurumu,
   intikalBaslat,
+  panelAc,
   pencereKapat,
   mesafe
 } from '../dunya.mjs';
 import { KISA_NOKTALAR, cizgi, yolNoktasi, saatliTelefon, ilerlet, sayfaSaati, surus, kayit, toastBekle } from './cekirdek-yardimci.mjs';
-import { konvoyDurumuAc, metin } from './konvoy-yardimci.mjs';
+import { aracOlarakKatil, konvoyDurumuAc, metin } from './konvoy-yardimci.mjs';
 
 const BURASI = path.dirname(fileURLToPath(import.meta.url));
 const arg = ad => {
@@ -148,6 +155,122 @@ async function main() {
     return t;
   };
   const S_ = {}; // bölümler arası: telefonlar, kimlikler
+  /* Kilitli telefon denemelerinin ortak düzeni (v260). P: yolculuk [[sn, metre], …], aralar düz hızla; yolun sonundan ötesi intikalden sonra
+     gidilen başka yoldur (kuzeye). uyur(sn): Traccar o an uyuyor. Kilitli telefonun sayfası yaşamaz (iPhone). Sunucunun saati telefonları izler;
+     telefonların saati yolculuğunkinden geri kalmaz. Bölüm `kapat` ile biter */
+  const kilitliYol = (no, P, uyur = () => false) => {
+    const K_ = kurulumUret({ noktalar: KISA_NOKTALAR, birlik: 'Sınama Taburu' });
+    kurulumTanit(sunucu, K_);
+    const S0 = Date.now() + 5000,
+      an0 = sunucu._an,
+      izleyen = [],
+      izler = []; // [Traccar kimliği, yürütenin kaç m gerisinde]
+    let ileri = 0,
+      iz = 0,
+      yuruten = null,
+      kilitli = false;
+    sunucu._an = () => an0.call(sunucu) + ileri;
+    const metre = s => {
+        let i = 1;
+        while (i < P.length - 1 && P[i][0] < s) i++;
+        const [a, m] = P[i - 1],
+          [b, n] = P[i];
+        return m + (n - m) * Math.max(0, Math.min(1, (s - a) / (b - a)));
+      },
+      hiz = s => metre(s + 0.5) - metre(s - 0.5),
+      yer = (s, geri = 0) => {
+        const m = Math.max(0, metre(s) - geri),
+          l = yolNoktasi(c, m).ll;
+        return m > c.top ? [l[0] + (m - c.top) / 111195, l[1]] : l;
+      },
+      esle = async t => {
+        const kal = S0 + D.s * 1000 - (await sayfaSaati(t));
+        if (kal > 0) await ilerlet(t, kal);
+      };
+    const D = {
+      K: K_,
+      s: 0,
+      metre,
+      yer,
+      an: s => S0 + s * 1000,
+      hesap: (kisi, sec = {}) => hazirHesap(sunucu, K_, { profil: KISILER[kisi], ...sec }),
+      izEkle: (h, geri = 0) => izler.push([kisiKimligi(K_, h), geri]),
+      // yürüten telefon (kurucu); arka plan konumu çalışır
+      async yurutenAc() {
+        const h = D.hesap('kurucu', { kurucu: true });
+        D.izEkle(h);
+        yuruten = await telefon('T' + no + '-yuruten', { kurulum: K_, hesap: h, konum: yer(0), saat: S0 });
+        return yuruten;
+      },
+      // izleyen telefon: izle doğruysa izleme açık (link), değilse boşta (izleme kendiliğinden açılmalı)
+      async izleyenAc(ad, h, izle) {
+        const t = await telefon(ad + no + '-izleyen', {
+          kurulum: K_,
+          kurulumYolu: izle ? 'link' : 'yerel',
+          hesap: h,
+          konum: null,
+          saat: S0 + D.s * 1000
+        });
+        izleyen.push(t);
+        return t;
+      },
+      async git(bit, adim = 5) {
+        while (D.s < bit) {
+          D.s = Math.min(bit, D.s + adim);
+          for (; iz <= D.s; iz += 21)
+            if (!uyur(iz))
+              for (const [kimlik, geri] of izler) {
+                const l = yer(iz, geri);
+                sunucu.izciKonumYaz(kimlik, { lat: l[0], lon: l[1], hiz: hiz(iz), dogruluk: 10, zaman: S0 + iz * 1000 });
+              }
+          if (yuruten && !kilitli) {
+            const l = yer(D.s);
+            await yuruten.konumAyarla(l[0], l[1], { hiz: hiz(D.s), dogruluk: 6 });
+            await esle(yuruten);
+          }
+          for (const t of izleyen) await esle(t);
+          ileri = Math.max(ileri, S0 + D.s * 1000 - Date.now());
+          await new Promise(r => setTimeout(r, 80));
+        }
+      },
+      async yolaCik() {
+        await D.git(5);
+        await yuruten.page.evaluate(() => document.getElementById('anaYol').click());
+      },
+      async kilitle() {
+        await gizli(yuruten, true);
+        await yuruten.konumHatasi(2);
+        kilitli = true;
+      },
+      async kilitAc() {
+        await gizli(yuruten, false);
+        kilitli = false;
+        await yuruten.page.clock.fastForward(Math.max(0, S0 + D.s * 1000 - (await sayfaSaati(yuruten))));
+      },
+      // izleyen telefonun ekranı: aracın gerçek yerine uzaklığı (m; s: şimdi), bant, varış, liste, not
+      async ekran(t, s = D.s) {
+        const x = await t.page.evaluate(() => {
+          document.body.classList.remove('panel-kucuk');
+          noktaListYaz();
+          const y = i => document.getElementById(i).innerText.replace(/\s+/g, ' ').trim();
+          return {
+            izliyor: document.body.classList.contains('komutan'),
+            kesik: document.body.classList.contains('kesik'),
+            ll: (kdAna() || {}).ll,
+            mola: !!yolMola(),
+            bant: y('ybKm') + ' ' + y('ybAd'),
+            varis: y('neVar'),
+            son: y('kmtSon'),
+            liste: [...document.querySelectorAll('#noktaList .nk')].map(x => x.innerText.replace(/\s+/g, ' ').trim()),
+            not: window.notMetni()
+          };
+        });
+        return { ...x, fark: x.ll ? Math.round(mesafe(x.ll, yer(s))) : null };
+      },
+      kapat: () => (sunucu._an = an0)
+    };
+    return D;
+  };
   const bolumler = {
     async kisi() {
       const hP = hazirHesap(sunucu, K, { profil: KISILER.surucu });
@@ -858,6 +981,195 @@ async function main() {
         yaz('   · kilit açılınca aynı saatle yazıldı; bildirimler: ' + JSON.stringify(B));
       } finally {
         sunucu._an = an0;
+      }
+    },
+
+    async duran() {
+      const DUR = 140,
+        KALK = DUR + 2400,
+        D = kilitliYol(
+          7,
+          [
+            [20, 0],
+            [DUR, 2640],
+            [KALK, 2640],
+            [KALK + 400, 11440]
+          ],
+          s => s > DUR + 120 && s < KALK
+        );
+      try {
+        await D.yurutenAc();
+        const hZ = D.hesap('bolukKomutani'),
+          hV = D.hesap('surucu'),
+          A = await D.izleyenAc('A', hZ, true),
+          V = await telefon('V7-arac', { kurulum: D.K, hesap: hV, konum: D.yer(0), saat: D.an(0) });
+        await aracOlarakKatil(V, { plaka: '06 ABC 123', tip: 'Transit' });
+        D.izEkle(hV, 250);
+        await V.kapat(); // öbür aracın telefonu da kilitli
+        await D.yolaCik();
+        await D.git(60);
+        await D.kilitle();
+        const dogru = (ne, x) =>
+          dogrula(x.izliyor && !x.kesik && x.fark < 150 && /^Araç duruyor\. Son konum: saat /.test(x.son), ne + ': ' + JSON.stringify(x));
+        await D.git(DUR + 480, 20);
+        dogru('6 dakikadır arka plan konumu gelmeyen, duran araç', await D.ekran(A));
+        // uygulamasını şimdi açan komutan: yayın 9 dakikadır eski, izleme yine kendiliğinden açılır
+        const B = await D.izleyenAc('B', hZ, false),
+          b = await bekle(
+            async () => {
+              await D.git(D.s + 2);
+              const x = await D.ekran(B);
+              return x.izliyor && x.fark < 150 ? x : null;
+            },
+            { aciklama: 'telefonu 9 dakikadır kilitli yürüten: komutanda izleme açılmadı', zamanAsimi: 20000, aralik: 100 }
+          );
+        await D.git(DUR + 2100, 30);
+        const a = await D.ekran(A);
+        dogru('33 dakikadır arka plan konumu gelmeyen, duran araç', a);
+        dogru('sonradan açılan telefonda 33 dakikadır duran araç', await D.ekran(B));
+        await konvoyDurumuAc(A);
+        const sV = await bekle(
+          () =>
+            A.page
+              .locator('#kdIc [data-arac="' + hV.c + '"]')
+              .first()
+              .innerText({ timeout: 1000 })
+              .then(x => x.replace(/\s+/g, ' ').trim())
+              .catch(() => ''),
+          { aciklama: 'Konvoy durumunda öbür araç yok' }
+        );
+        dogrula(/Mola · 3\d dk/.test(sV), 'duran öbür aracın satırı: ' + sV);
+        const uy = Object.keys((await A.depoOku('it_kdUy')) || {}).filter(k => k.startsWith(hV.c + ':'));
+        dogrula(!uy.length, 'duran öbür araç için uyarı verildi: ' + uy);
+        await pencereKapat(A, 'ovKd');
+        yaz('   · "' + a.son + '"; öbür araç: ' + sV + '; sonradan açılan telefon: "' + b.bant + '"');
+        // araç kalkar: ilk konumla birlikte komutanda da yürür
+        await D.git(KALK + 150, 15);
+        for (const t of [A, B]) {
+          const x = await D.ekran(t);
+          dogrula(!x.kesik && x.fark < 900, 'araç kalktıktan 2,5 dk sonra ' + t.ad + ': ' + JSON.stringify(x));
+        }
+      } finally {
+        D.kapat();
+      }
+    },
+
+    async molada() {
+      const DUR = Math.round(20 + c.D[1] / 22),
+        KALK = DUR + 1500,
+        D = kilitliYol(
+          8,
+          [
+            [20, 0],
+            [DUR, c.D[1]],
+            [KALK, c.D[1]],
+            [KALK + 360, c.top]
+          ],
+          s => s > DUR + 360 && s < KALK
+        );
+      try {
+        const n0 = sunucu.bildirimler.length,
+          T = await D.yurutenAc(),
+          A = await D.izleyenAc('A', D.hesap('bolukKomutani'), true);
+        await D.yolaCik();
+        await D.git(DUR + 40);
+        await panelAc(T);
+        await T.page.click('#bMolaVer');
+        await T.page.waitForSelector('#ovMola.open');
+        await T.page.click('#molaTur [data-tur="mola"]');
+        await T.page.click('#molaBasla');
+        await D.git(DUR + 60);
+        await D.kilitle();
+        await D.git(DUR + 180, 15);
+        const m = await D.ekran(A);
+        dogrula(m.mola && !m.kesik && m.fark < 150, 'molada kilitlenen telefon komutanda: ' + JSON.stringify(m));
+        await D.git(KALK + 120, 15);
+        const yakin = t => [-20000, 0, 20000, 40000].map(f => hm(t + f)),
+          biten = x => /mola sona ermiştir\. Saat (\d\d\.\d\d)/.exec(x),
+          x = await D.ekran(A),
+          b = biten(x.not);
+        dogrula(!x.mola && !x.kesik && x.fark < 900, 'molada kilitli araç kalktıktan 2 dk sonra komutanda: ' + JSON.stringify(x));
+        dogrula(b && yakin(D.an(KALK)).includes(b[1]), 'komutanın notunda molanın bitişi (gerçekte ' + hm(D.an(KALK)) + '):\n' + x.not);
+        await D.kilitAc();
+        const e = await bekle(async () => (await D.git(D.s + 5), ((await kayit(T)).s.e || []).find(q => q.t === 'mx' && q.bit)), {
+          aciklama: 'kilit açılınca mola bitmedi',
+          zamanAsimi: 40000,
+          aralik: 100
+        });
+        dogrula(hm(e.bit) === b[1], 'yürütenin yazdığı kalkış ' + hm(e.bit) + ', komutanda görünen ' + b[1]);
+        await D.git(D.s + 20);
+        const L = sunucu.bildirimler
+          .slice(n0)
+          .map(q => q.metin || '')
+          .filter(q => /mola/i.test(q));
+        dogrula(L.filter(q => q.includes(b[1])).length === 1, 'molanın bittiği haberi: ' + JSON.stringify(L));
+        dogrula(biten((await D.ekran(A)).not)[1] === b[1], 'komutanın notundaki saat değişti');
+        yaz('   · mola komutanda kilitliyken bitti (' + b[1] + ', gerçekte ' + hm(D.an(KALK)) + '); haber: ' + JSON.stringify(L));
+      } finally {
+        D.kapat();
+      }
+    },
+
+    async ozel() {
+      const VAR = Math.round(20 + c.top / 25),
+        OZEL = VAR + 900,
+        D = kilitliYol(
+          9,
+          [
+            [20, 0],
+            [VAR, c.top],
+            [OZEL, c.top],
+            [OZEL + 400, c.top + 8000]
+          ],
+          s => s > VAR + 360 && s < OZEL
+        );
+      try {
+        const T = await D.yurutenAc(),
+          hZ = D.hesap('bolukKomutani'),
+          A = await D.izleyenAc('A', hZ, true),
+          saat = [-20000, 0, 20000].map(f => hm(D.an(VAR - 12) + f)); // bitişe 300 m kala
+        await D.yolaCik();
+        await D.git(60);
+        await D.kilitle();
+        await D.git(OZEL + 420, 30);
+        // araç 8 km ötede; komutanda bitişte durur
+        const vardi = (ne, x) =>
+          dogrula(
+            x.izliyor && !x.kesik && /^Varıldı/.test(x.bant) && x.fark < 300 && saat.includes(x.varis),
+            ne + ' (varış ' + saat[1] + '): ' + JSON.stringify(x)
+          );
+        const a = await D.ekran(A, VAR + 60);
+        vardi('vardıktan sonra başka yere giden araç komutanda', a);
+        const B = await D.izleyenAc('B', hZ, false),
+          b = await bekle(
+            async () => {
+              await D.git(D.s + 2);
+              const x = await D.ekran(B, VAR + 60);
+              return x.izliyor && /^Varıldı \S/.test(x.bant) && /\d/.test(x.varis) ? x : null;
+            },
+            { aciklama: 'araç başka yere gittikten sonra açılan telefonda varış görünmüyor', zamanAsimi: 20000, aralik: 100 }
+          );
+        vardi('sonradan açılan telefonda', b);
+        yaz('   · araç 8 km ötede; komutanda "' + a.bant + '" ' + a.varis + ', sonradan açılan telefonda ' + b.varis);
+
+        await D.kilitAc();
+        const e = await bekle(async () => (await D.git(D.s + 5), ((await kayit(T)).s.e || []).find(q => q.t === 'var')), {
+          aciklama: 'uygulama başka yerde açılınca varış yazılmadı',
+          zamanAsimi: 40000,
+          aralik: 100
+        });
+        dogrula(hm(e.ts) === a.varis && !e.yk, 'yürütenin yazdığı varış ' + hm(e.ts) + ', komutanda görünen ' + a.varis);
+        await D.git(D.s + 30);
+        const suren = await T.page.evaluate(() => document.body.classList.contains('takipte')),
+          sonIz = ((await T.depoOku('it_iz_G')) || []).pop(),
+          g = satirIcerik(sunucu, D.K, 'g');
+        dogrula(!suren, 'varışı geçmişte kalan intikalin takibi sürüyor');
+        dogrula(sonIz && mesafe(sonIz, D.yer(VAR + 60)) < 500, 'başka yere gidilen yol geçilen yola yazıldı: ' + JSON.stringify(sonIz));
+        dogrula(!(g && g.n && g.n.gy), 'güzergah başka yere gidilen yola uyarlandı');
+        vardi('kilit açıldıktan sonra komutanda', await D.ekran(A, VAR + 60));
+        yaz('   · uygulama 8 km ötede açıldı: varış ' + hm(e.ts) + ' yazıldı, takip kapandı');
+      } finally {
+        D.kapat();
       }
     },
 

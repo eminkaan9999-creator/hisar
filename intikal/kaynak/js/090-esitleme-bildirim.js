@@ -288,7 +288,8 @@ function devredilsinMi(o) {
   /* tazelik: sunucu zamanı varsa ona, yoksa (eski yol) gönderenin saatine bakılır. Sunucu zamanı bu telefonun saatiyle,
      kendi satırından ölçülen farkla (CS.saatFark) karşılaştırılır: saati ileri olan telefon da devralmayı görür (R3-06) */
   const yas = o._st ? Date.now() + saatFarki() - o._st : Date.now() - o.t;
-  return yas < 10 * 60000 || konvoyKonakta(o); // geceyi konaklamada geçiren yayın sabah eskidir, intikal yine onundur
+  // telefonu kilitli, konumu arka plandan giden (ar) ya da geceyi konaklamada geçiren yayın eskidir, intikal yine onundur
+  return yas < (o.ar ? 6 * 3600e3 : 10 * 60000) || konvoyKonakta(o);
 }
 // Takibi bırakır, devralan telefonu izler
 async function takibiDevret(o) {
@@ -320,7 +321,7 @@ function olayDuyur(Y, o) {
 /* Yayının yaşı, sunucu zamanından: uygulama açılınca okunan eski satır "az önce" sayılmaz, konvoy tahminle ilerletilmez (v248). Yayıncının
    GPS'i kesildiyse (kt yayından 2 dakikadan eski) yaş, konumun yaşıdır: "Duruyor · az önce" değil "Konum yok" yazar (v259). Eski sürüm kt
    göndermez: aynı yer 5 dakikadır gelen yayın donmuş sayılır, yalnız yedek kaynak için (380). satAlT: yayının, yerAlT: içindeki konumun bu
-   telefonun saatiyle anı.
+   telefonun saatiyle anı (kt 0: yürüten uygulamayı yeni açtı, konumu daha yok; bilinen yer durur).
    Dönüş: [kt: kesilen GPS'in son konum anı, yoksa 0; al: konumun bu telefonun saatiyle anı] */
 function uzakYas(o, st) {
   CS.uzakIa = typeof o.ia === 'string' ? o.ia : ''; // yayıncının arka plan konumu okuma anahtarı (230 izciOku)
@@ -337,10 +338,11 @@ function uzakYas(o, st) {
   CS.yayinT = o.t;
   CS.yayinGelT = Date.now(); // bu telefona yeni yayın geldi (yaşı ne olursa olsun yayıncı susmuş değil: 380 odKontrol)
   CS.satAlT = st ? Math.min(Date.now(), st - saatFarki()) : Date.now();
-  CS.yerAlT = CS.satAlT - (+o.kt > 0 ? Math.max(0, o.t - o.kt) : 0);
+  CS.yerAlT = o.kt === 0 ? 0 : CS.satAlT - (+o.kt > 0 ? Math.max(0, o.t - o.kt) : 0);
   CS.yayinAlT = CS.satAlT - (kt ? o.t - kt : 0);
-  // izleme yeni açıldı, yürütenin telefonu çoktan kilitliydi: yeri, sıradaki okuma beklenmeden arka plandan alınır (230)
-  if (CS.arkaSb !== o.sb && izAnahtarMi(CS.uzakIa) && Date.now() - CS.yerAlT > 45000) {
+  // izleme yeni açıldı ya da intikal yeni: konvoyun izi (yürütenin telefonu çoktan kilitliyse yeri de), sıradaki okuma beklenmeden alınır (230)
+  if (!CS.izleOk || CS.arkaSb !== o.sb) {
+    CS.izleOk = 1;
     CS.arkaSb = o.sb;
     izciSimdi(IZ.is ? 1500 : 100);
   }
@@ -376,8 +378,10 @@ function izleGit() {
   if (follow) navOrtala(lastFix || pointAt(prog), Math.max(map.getZoom(), 12));
 }
 /* Kanaldan gelen canlı durumu işler. Takip telefonunda yalnız devralma denetlenir; izleyen telefonda ilerleme, olaylar ve
-   maddeler alınır. Sıra ve yineleme denetimi sunucu zamanıyla yapılır: saati geri olan yeni yayıncı da işlenir (R3-06/07). */
-async function uzakIsle(txt, sunucuT) {
+   maddeler alınır. Sıra ve yineleme denetimi sunucu zamanıyla yapılır: saati geri olan yeni yayıncı da işlenir (R3-06/07).
+   al: takip bu telefona alınıyor (392 devralSor). Okuma sürerken takip ya da izleme kapandıysa yayın işlenmez (v260): yürütenin telefonu
+   varışı yazıp takibi kapatıyor, o sırada okunmakta olan kendi eski yayını yazılan varışı ve geçiş saatlerini siliyordu */
+async function uzakIsle(txt, sunucuT, al) {
   let o;
   try {
     o = await coz(txt);
@@ -402,13 +406,14 @@ async function uzakIsle(txt, sunucuT) {
     } catch (_) {}
     return;
   }
+  if (!CS.izle && !al) return;
   // aynı yayın iki kanaldan (Supabase + ntfy) gelebilir; sunucuya göre daha eski yayın işlenmez
   const kim = (o.sc || '') + '|' + (o.cid || '') + '|' + o.t;
   if (kim === CS.uzakKim) return;
   if (st && CS.uzakST && st < CS.uzakST - 1000) return;
   if (!st && o.t <= (CS.uzakT || 0) && (o.sc || '') === (CS.uzakSc || '')) return;
   const uyar = await gzYayinUyar(o);
-  if (watchId != null) return;
+  if (watchId != null || (!CS.izle && !al)) return;
   if (!uyar) return uzakYer(o, st, kim); // yüklü güzergah bu yayının intikalinin değil (150)
   if (CS.baskaYol || o.y !== yon) CS.taban = null; // önceki yeri başka çizginin metresiyle ölçülmüştü
   CS.baskaYol = 0;
@@ -422,8 +427,9 @@ async function uzakIsle(txt, sunucuT) {
     setupYon();
   }
   gorMolaYaz(0); // görülen kalkış, yürütenin yazdığının duyurusunu susturmasın (380)
+  // yürüten uygulamayı yeni açtı, konumu daha yok: konvoyun bilinen yeri durur
   const once = new Set(EV.map(olayAdi)),
-    eski = arkaYeni();
+    eski = arkaYeni() || (!o.ll && !!lastFix && !!CS.taban && CS.duyuruSb === o.sb);
   let pp = o.p;
   if (!eski) {
     CS.yanYol = false;
@@ -456,7 +462,10 @@ async function uzakIsle(txt, sunucuT) {
   const hrk = L_ => (L_ || []).find(e => e.k === 0 && e.t === 'gec'),
     h0 = hrk(EV),
     h1 = hrk(o.e);
-  if (h0 && (!h1 || h1.ts - h0.ts > 600000)) izSifirla();
+  if (h0 && (!h1 || h1.ts - h0.ts > 600000)) {
+    izSifirla();
+    IZ.son = 0; // yeni intikalin izi başından okunur (230)
+  }
   if (!eski) prog = pp;
   gecilen = new Set(o.g);
   EV = o.e || [];
@@ -488,6 +497,8 @@ async function uzakIsle(txt, sunucuT) {
     CS.taban = { p: pp, t: kt_, sp: sp_, al: alT };
     if (o.ll) izYaz(); // geçilen yol: yola oturtulmuş yeriyle (100)
   }
+  const bit = bitisAn();
+  if (bit) izKes(bit); // varıştan sonra gidilen yol intikalin değildir (380)
   const yeni = EV.filter(e => !once.has(olayAdi(e)) && (Array.isArray(o.it) || e.t === 'mx' ? true : itEkle(e)));
   saveProg();
   olayDuyur(yeni, o);
@@ -521,6 +532,7 @@ function izlemeBaslat(sessiz) {
     return;
   }
   if (watchId != null) startStop();
+  if (!CS.izle) izlemeTemiz(); // 230
   if (arsivMi()) {
     store.del('it_arsiv'); // yeni intikal izleniyor: biten intikalin kartı kalkar
     arsivUygula();

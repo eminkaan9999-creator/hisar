@@ -570,7 +570,7 @@ async function konvoyuIzle() {
    başlangıç damgası). Yürüyen intikalin telefonu ekran açıkken en geç yarım dakikada bir yazar (080); süre, kısa süre arka
    plana alınan telefonu da kapsar. Daha uzun süredir kilitliyse arka plan konumuna bakılır (230 izciYas; v260: sürücü telefonu kilitleyip yola
    devam ettiyse sonradan açılan komutan telefonu konvoyu hiç göstermiyordu). Kendiliğinden açılan izleme, intikal varıp 30 dakika sessiz kalınca, 6 saat hiç yayın
-   gelmeyince ya da son yayın bu telefonunsa kendiliğinden kapanır; elle açılan izlemeye dokunulmaz. Kullanıcı izlemeyi kendisi bıraktıysa
+   gelmeyince (arka plan konumu gelen kilitli telefonda 12 saat) ya da son yayın bu telefonunsa kendiliğinden kapanır; elle açılan izlemeye dokunulmaz. Kullanıcı izlemeyi kendisi bıraktıysa
    (402 bIzle: it_izleBirak = o intikalin damgası) aynı intikal için yeniden açılmaz; yeni intikal (yeni damga) yine açılır.
    Pencere ya da menü açıkken izleme açılmaz (açık bilgi notu ya da form altından değişmesin): kapanınca yeniden bakılır.
    Okuma başarısızsa hiçbir şey değişmez. */
@@ -614,7 +614,8 @@ async function konvoyOtoIzle() {
     let yas = Date.now() + saatFarki() - (s.t || 0);
     if (izliyor()) {
       if (!store.get('it_izleOto')) return;
-      if (kendiYayinimMi(o) || (yas > 6 * 3600e3 && !konvoyKonakta(o)) || (konvoyVarmis(o) && yas > 30 * 60000) || konvoyVazgecti(o))
+      const enCok = (izYas(IZ.t) < 3600e3 ? 12 : 6) * 3600e3;
+      if (kendiYayinimMi(o) || (yas > enCok && !konvoyKonakta(o)) || (konvoyVarmis(o) && yas > 30 * 60000) || konvoyVazgecti(o))
         izlemeDurdur();
       return;
     }

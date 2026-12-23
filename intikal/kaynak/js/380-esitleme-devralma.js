@@ -89,6 +89,22 @@ function gorAyrildi(ll) {
   izKes(g.cik);
   return { ll: son.slice(), t: g.cik };
 }
+/* Varışı yazılmış intikalin bittiği an: aracın varıştan sonra bitişte görüldüğü son an. Sonrası intikalin değildir (sürücü araçla evine,
+   alışverişe gider): komutanda izlenmez, çizilmez; yürütenin izine ve son yayınına girmez (v260). Varış yazılmadıysa 0 */
+function bitisAn() {
+  const e = EV.find(x => x.t === 'var' && x.k === last()),
+    son = R[R.length - 1];
+  if (!e || !son) return 0;
+  const Y = Math.max(1500, yakinM());
+  let t = e.ts;
+  izYukle();
+  for (const p of TR.l) {
+    if (p[2] < e.ts) continue;
+    if (hav(p, son) > Y) return t;
+    t = p[2];
+  }
+  return lastFixT > t && lastFix && hav(lastFix, son) <= Y ? lastFixT : t;
+}
 // İzlenen konvoyun görülen ama daha yazılmamış varışı (ms); yoksa 0
 function gorVaris() {
   return watchId == null && CS.izle && !CS.baskaYol && CS.gorVar && !varisVar() ? CS.gorVar : 0;
@@ -97,11 +113,17 @@ function gorVaris() {
 function gorMadde() {
   if (watchId != null || !CS.izle || CS.baskaYol) return [];
   const E = Object.entries(CS.gorAn || {}).map(([k, g]) => ({ k: +k, t: 'gec', ts: g.ts })),
-    v = gorVaris();
+    v = gorVaris(),
+    g = CS.gorMola,
+    m = g && EV.find(x => x.t === 'mx' && x.ts === g.ts),
+    b = m && 'me' + m.ts;
   if (v) E.push({ k: last(), t: 'var', ts: v });
-  return E.filter(
+  const L_ = E.filter(
     e => e.k > 0 && !SIL.includes(e.k + e.t) && !IT.some(i => i.key === e.k + e.t) && !EV.some(x => x.k === e.k && x.t === e.t)
   ).map(e => ({ id: 'a' + e.k + e.t + e.ts, ts: e.ts, txt: evCumle(e), key: e.k + e.t }));
+  if (b && m.bit && !m.notta && molaNotta(m, hareketK()) && !SIL.includes(b) && !IT.some(i => i.id === b))
+    L_.push({ id: b, ts: m.bit, key: '', txt: molaBitCumle(m) });
+  return L_;
 }
 /* Yedek kaynak (R2-30): izlenen yayın 3 dakikadır gelmiyorsa ya da yayıncının konumu donmuşsa (GPS'i kesik, 090 anaDonuk), konvoya araç
    olarak katılmış telefonların konumu görüntüyü sürdürür. Adaylar: güzergaha 3 km içinde, son 2 dakikada konum vermiş konvoy araçları (duranlar
@@ -114,7 +136,7 @@ function yedekKaynak() {
   const an = Date.now();
   if (!gecilen.has(0) || varisVar() || yolMola()) return;
   if (CS.yayinAlT && an - CS.yayinAlT < 3 * 60000 && !CS.anaDonuk) return;
-  if (an - IZ.t < 3 * 60000 || uzakDurur()) return; // ana aracın yeri arka plan konumundan geliyor ya da araç duruyor (230)
+  if (izYas(IZ.t) < 3 * 60000 || uzakDurur()) return; // ana aracın yeri arka plan konumundan geliyor ya da araç duruyor (230)
   const b = CS.taban || {},
     sinir = 15000 + 35 * Math.max(0, (an - (b.al || an)) / 1000);
   const A = [];
@@ -170,7 +192,7 @@ async function odKontrol() {
     if (!CS.yayinAlT || !gecilen.has(0) || varisVar() || gorVaris()) return;
     // yayının yaşı sunucu saatindendir: saati ileri olan telefon süren yayını eski sanıp takibi almasın, yeni yayın da 3 dk gelmemiş olmalı
     // IZ.t: telefonu kilitli, arka plan konumu geliyor; araç duruyorsa o da uyur (230 uzakDurur)
-    if (an - Math.max(CS.yayinAlT, CS.yayinGelT || 0, IZ.t) < 3 * 60000 || uzakDurur()) return;
+    if (an - Math.max(CS.yayinAlT, CS.yayinGelT || 0) < 3 * 60000 || izYas(IZ.t) < 3 * 60000 || uzakDurur()) return;
     const r = projeSurekli(AR.ll, prog),
       m = yolMola();
     if (r.off > 3000 || r.d < prog + 1500 || OD.soru) return;

@@ -590,9 +590,19 @@ function takipBitisDenetle() {
   }
   if (!SY.izIs || ge > 12 * 60000) takipBitir();
 }
+// Aracı bitişe koyar: t'den sonra gittiği yer intikalin değildir (varıştan sonra araçla başka yere gidildi, telefon kilitliydi)
+function bitiseKoy(t) {
+  izKes(t);
+  prog = CUM[CUM.length - 1];
+  lastFix = R[R.length - 1].slice();
+  lastFixT = t;
+  speed = 0;
+}
 // Varıştan sonra takibi kapatır ve intikali arşive alır
 function takipBitir() {
   CS.varisT = 0;
+  const t = lastFix && hav(lastFix, R[R.length - 1]) > Math.max(1500, yakinM()) ? bitisAn() : 0;
+  if (t) bitiseKoy(t);
   try {
     yayinla(true);
   } catch (_) {}
@@ -820,7 +830,7 @@ async function startStop(sec) {
   setTimeout(gpsDurum, 100);
   if (CS.es || CS.izle) izlemeDurdur();
   if (!acilis) {
-    IZ.son = 0; // izlenen konvoyun izinden kalmış olabilir
+    IZ.son = IZ.okT = 0; // izlenen konvoyun izinden kalmış olabilir
     // izlerken yalnız görüntüde geçilmiş sayılan nokta (380) olayıyla birlikte yeniden yazılır: takip devralınınca notta eksik kalıyordu (v260)
     gecilen = new Set([...gecilen].filter(k => EV.some(e => e.k === k && e.t !== 'mx')));
   }
@@ -880,9 +890,12 @@ async function ekranAcikTut() {
   }
 }
 /* Takip telefonu arka plana alınınca: son durum tam yükle (maddeler dahil), şifreli yayınlanır; konum duracaksa (hız 0 yazılır) intikal
-   sürerken izleyenlere en çok 10 dakikada bir haber verilir. Arka plan konumu çalışıyorsa (230) konum kesilmez: "duraklatıldı" denmez, hız
-   olduğu gibi gider, izleyen telefon yeri hemen oradan okur (ar). v259'da her kilitlenişte konvoya yanlış bildirim gidiyordu */
+   sürerken izleyenlere en çok 10 dakikada bir haber verilir (molada verilmez). Arka plan konumu çalışıyorsa (230) konum kesilmez:
+   "duraklatıldı" denmez, hız olduğu gibi gider, izleyen telefon yeri hemen oradan okur (ar). v259'da her kilitlenişte konvoya yanlış bildirim
+   gidiyordu. Uygulama az önce açıldıysa (konum daha gelmedi) ya da intikali kimin yürüttüğüne daha bakılmadıysa (080 yayinla) eski durum
+   yayınlanmaz: araç komutanda geri sıçrıyor, süren konvoy sorulmadan devralınıyordu */
 function arkaPlanBildir() {
+  if (CS.basTOkunuyor || CS.devralBak || !lastFixT) return;
   const arka = izciCalisiyor(),
     yuk = durumYuku(true, arka ? { ar: 1 } : { sp: 0 });
   sifrele(yuk)
@@ -890,7 +903,7 @@ function arkaPlanBildir() {
     .catch(() => {});
   CS.gizliBild = 0;
   // varıştan sonra, hareketten önce ve 10 dakikada birden sık bildirim yok (R2-22, R2-05)
-  if (arka || !gecilen.has(0) || varisVar() || Date.now() - (CS.gizliBildT || 0) < 10 * 60000) return;
+  if (arka || yolMola() || !gecilen.has(0) || varisVar() || Date.now() - (CS.gizliBildT || 0) < 10 * 60000) return;
   CS.gizliBildT = Date.now();
   CS.gizliBild = 1;
   const lp = [...gecilen].sort((x, y) => y - x)[0],
@@ -918,7 +931,7 @@ function arkaPlanBildir() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') ekranAcikTut();
-  if (watchId == null || !(CFG && CFG.c) || yolMola()) return;
+  if (watchId == null || !(CFG && CFG.c)) return;
   if (document.visibilityState === 'hidden') {
     arkaPlanBildir();
     CS.gizli = Date.now();

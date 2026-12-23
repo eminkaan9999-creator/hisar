@@ -410,10 +410,15 @@ function plOnizle() {
   PL.osrm = ks;
   PL.osrmZ = setTimeout(async () => {
     try {
-      // güvenli modda yol servisine istek gitmez (001): yol telefonda hesaplanır (515)
-      const j = GUV
-        ? await yaYol(p.n.map(x => x.ll))
-        : await gzrGetir('https://router.project-osrm.org/route/v1/driving/' + ks + '?overview=simplified&geometries=geojson', 10000);
+      // güvenli modda yol servisine istek gitmez (001): yol telefonda hesaplanır (515); servis yanıt vermeyince de öyle (v262)
+      let j = null;
+      if (await yolServisVar())
+        try {
+          j = await gzrGetir('https://router.project-osrm.org/route/v1/driving/' + ks + '?overview=simplified&geometries=geojson', 10000);
+        } catch (e) {
+          yolServisSustu(e);
+        }
+      if (yaGerek(j) && (GUV || (await syAgVar()))) j = await yaYol(p.n.map(x => x.ll));
       const rt = j && j.routes && j.routes[0];
       if (PL.osrm !== ks || !PL.ly || !rt || !rt.geometry || !Array.isArray(rt.geometry.coordinates)) return;
       const renk = getComputedStyle(document.documentElement).getPropertyValue('--altin').trim();

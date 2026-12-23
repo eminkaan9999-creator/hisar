@@ -398,7 +398,8 @@ function yaYon(A, x, uc, m, ek) {
 }
 /* Noktaya en yakın yollar, en yakın önce: [{e: kenar, o: kenarın neresi (0–1), d: uzaklık m}]. Bölünmüş yolda karşı yön daha yakın
    olabilir: en yakından pay metre daha uzağa kadar bütün yollar adaydır. h: aracın gidiş yönü (derece; bilinmiyorsa null): yalnız o yöne
-   giden yollar ve yönleri (y: 1 kenarın ileri yönü, -1 geri yönü) döner; araç karşı yakaya oturmaz, olduğu yerde geri dönmez */
+   giden yollar ve yönleri (y: 1 kenarın ileri yönü, -1 geri yönü) döner; araç karşı yakaya oturmaz, olduğu yerde geri dönmez. Bir yolun
+   üstündeyse ondan 10 m'den fazla yandaki aday değildir (v262): sapağa giren araç, az önce ayrıldığı yolda sayılıp ona göre tarif veriliyordu */
 function yaKenarYakin(A, ll, pay, h) {
   const { N, E, ke, dn, kl, kb, tur, kd, kk, ku } = A,
     la = ll[0] * 1e5,
@@ -473,11 +474,10 @@ function yaKenarYakin(A, ll, pay, h) {
     if (d < en) en = d;
     B.push({ e, o: top ? eY / top : 0, d, y });
   }
-  return en > 30000
-    ? []
-    : B.filter(x => x.d <= en + pay)
-        .sort((a, b) => a.d - b.d)
-        .slice(0, 40);
+  if (en > 30000) return [];
+  B.sort((a, b) => a.d - b.d);
+  const yol = h != null && B.length ? B[0].d : 1e9;
+  return B.filter(x => x.d <= (yol < 20 ? yol + 10 : en + pay)).slice(0, 40);
 }
 /* Dönüşün süresi (sn). f: açı (derece, sağ +): sağa 90° ≈3, sola 90° ≈9 (karşıdan geleni bekler), geri dönüş ≈12; ağır araçlar için yol
    servisininkinden biraz büyük. Yol, birkaç saniye için ara sokaklara sapıp çıkmaz */
@@ -1439,6 +1439,11 @@ function yaIsciHazir() {
       throw e;
     });
   return YI.hazir;
+}
+// Yol servisinin yanıtı (j) boş mu: yol telefondaki ağdan hesaplanmalı. Normal modda ağ önceden indiyse kullanılır (460 yolAgiIndir): servise
+// ulaşılamadığı anda, zayıf çekimde 12 MB indirmek öbür işleri tıkardı
+function yaGerek(j) {
+  return !(j && Array.isArray(j.routes) && j.routes.length);
 }
 // Noktalar arası yol (OSRM yanıtı biçiminde: { routes: [...] }); bulunamazsa { routes: [] }; ağ indirilemezse hata verir
 async function yaYol(P, sec) {

@@ -96,8 +96,8 @@ body:not(.takipte):not(.komutan) #fAra,body:not(.takipte) #fBildir,body.takipte 
 body:is(.takipte,.komutan,.tkAcik,.ytAcik,.yerAcik,.haritaSec) .ana-hava,body:not(.panel-kucuk):not(.arsiv) .ana-hava{display:none}
 /* haritanın kaynak yazısı yaprağın hemen üstünde, solda */
 .ana-harita .leaflet-top.leaflet-left{top:auto;bottom:calc(var(--ph,0px) + 5px);left:max(14px,var(--ga-sol))}
-/* yolda değilken hız göstergesi yalnız hareket edince görünür */
-body.gpsMod:not(.hareket) .ana-hiz:not(.yuruyor){display:none}
+/* yolda değilken hız göstergesi yalnız araç hareket edince (280 gpsHizYaz), yol tarifi yürürken hep görünür */
+body.gpsMod:not(.hareket,.ytYolda) .ana-hiz:not(.yuruyor){display:none}
 
 /* kısa bildirim ne haritadaki düğmeleri ne yaprağı örter: üstte, düğme kutusunun solunda çıkar (v257; önceden yaprağın üst satırına biniyordu) */
 body:not(.tkAcik,.ytAcik,.haritaSec,.yerAcik) .toast.altta{top:calc(max(var(--hh,0px),var(--ga-ust)) + 6px);right:auto;bottom:auto;max-width:min(400px,calc(100% - 80px));min-height:46px;margin-inline:0;animation-name:yukaridan;text-align:left}

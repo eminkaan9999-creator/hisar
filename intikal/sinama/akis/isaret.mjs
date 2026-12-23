@@ -237,12 +237,13 @@ await bolum(
 );
 
 /* Kameraların türü. Yol doğuya gider (90°), araç otobüs. Metreler: 2000 karşı yönün radarı (y: 270), 3000 kırmızı ışık kamerası, 5000-11000 hız
-   koridoru (90: bölünmemiş yolun otomobil sınırı, otobüse 80), 13000 gezici radar, 15500 HGS geçişi, 18000 adı olan gişe, 20000 sınıf sınırları
+   koridoru (90: bölünmemiş yolun otomobil sınırı, otobüse 80), 8500 koridorun içinde sınırı yüksek yazılmış radar, 13000 gezici radar, 15500 HGS geçişi, 18000 adı olan gişe, 20000 sınıf sınırları
    yazılı radar (otobüs 70) */
 const TURLER = {
   kamera: [
     { ll: yer(2000, EN, 8), tur: 0, m: 50, y: 270 },
     { ll: yer(3000, EN, -8), tur: 4, y: 90 },
+    { ll: yer(8500, EN, -8), tur: 0, m: [110, 90, 90, 90, 90], y: 90 },
     { ll: yer(13000, EN, -8), tur: 5 },
     { ll: yer(15500, EN, 4), tur: 6, y: 90 },
     { ll: yer(16800, EN, -20), tur: 7, ad: 'Rampa Gişeleri', y: 90, pay: 12 }, // yandaki bağlantı yolunun gişesi: söylenmez
@@ -329,6 +330,7 @@ await bolum(
       [
         /^Kırmızı ışık kamerası \d+ m ileride$/,
         /^Ortalama hız koridoru \d+ m ileride · hız sınırı 80$/,
+        /^Radar \d+ m ileride · hız sınırı 80$/, // koridorun sınırı radarınkinden (90) düşük
         /^Gezici radar noktası \d+ m ileride$/,
         /^HGS geçişi \d+ m ileride$/,
         /^Ilıca Gişeleri \d+ m ileride$/,
@@ -342,6 +344,7 @@ await bolum(
         /^Dikkat, ileride kırmızı ışık kamerası var$/,
         /^Dikkat, ileride ortalama hız koridoru başlıyor, azami hız seksen$/,
         /^Koridordaki ortalama hızınız .*, azami hız seksen$/, // sınır aşıldıkça iki dakikada bir
+        /^Dikkat, radar ileride, azami hız seksen$/,
         /^Koridordaki ortalama hızınız .*, azami hız seksen$/,
         /^Hız koridoru bitti$/,
         /^Dikkat, ileride gezici radar noktası var$/,

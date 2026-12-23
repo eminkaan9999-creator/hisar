@@ -655,7 +655,7 @@ function syIzGerek() {
 }
 
 // ---- Yol isteği ----
-// Telefondaki yol ağı daha önce indi mi (normal modda bunun için 13 MB indirilmez)
+// Telefondaki yol ağı daha önce indi mi (460 yolAgiIndir boştayken indirir; yol sorulduğu anda 12 MB indirilmez)
 async function syAgVar() {
   try {
     return !!(await caches.match(new URL(TR_TABAN + YA_DOSYA, location.href).href, { ignoreSearch: true }));
@@ -675,7 +675,7 @@ async function syYolIste(P, s) {
     const g = ygCizgi(y);
     return s.kisa || (g && g.length > 1) ? { g, d: y.distance, s: y.duration, v: yolHizlari(y), m: s.kisa ? null : ygOku(y) } : null;
   };
-  if (!GUV && navigator.onLine !== false) {
+  if (navigator.onLine !== false && (s.agsiz ? !GUV : await yolServisVar())) {
     const yaz_ = (h, g) => (h == null || !isFinite(h) ? '' : (Math.round(h) % 360) + ',' + g),
       hv = s.hv || [],
       yon_ = [yaz_(s.hd, 60)].concat(
@@ -692,7 +692,7 @@ async function syYolIste(P, s) {
         const o = al(await gzrGetir(u + y, 15000));
         if (o) return o;
       } catch (e) {
-        if (!/yanıt 4/.test(String(e))) break; // bu yönde yol yok (400): yönsüz denenir; bağlantı yoksa denenmez
+        if (yolServisSustu(e)) break; // o yönde yol yoksa yönsüz denenir; bağlantı yoksa, servis susuyorsa denenmez
       }
   }
   if (!GUV && (s.agsiz || !(await syAgVar()))) return null;

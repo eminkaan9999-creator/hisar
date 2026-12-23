@@ -1,7 +1,7 @@
 /* ===== Yolda yönlendirme (v261) =====
    İntikali yürüten ve konvoya araç olarak katılmış telefonda sıradaki dönüş: üst bantta oku, uzaklığı ve yolun adı (100 bantYaz), yaklaşınca
-   sesle, haritada dönüşün üstünde beyaz ok. Kullanıcı bir şey açmaz: "Yol tarifi" (510) başka bir yere gitmek içindir, buradaki güzergahın
-   kendi tarifidir.
+   sesle, haritada dönüşün üstünde beyaz ok. Kullanıcı bir şey açmaz. "Yol tarifi" (510) başka bir yere gitmek içindir; oku, sözü ve sesi
+   buradakinin aynısıdır (v262).
    Dönüşler yol tarifinin yanıtından gelir (servisten ya da telefondaki yol ağından, 515) ve bacağın çizgisinin yanında saklanır (050 it_rbM).
    Güzergahın çizgisi araç başka yola girince yeniden kurulur (393): bu yüzden dönüşler metreyle değil yerleri ve yönleriyle tutulur, eldeki
    çizgiye oturtulur; çizgi oradan o yöne gitmiyorsa o dönüş söylenmez. Araç çizgide değilse buradan varışa istenen yolun (100 KC)
@@ -44,10 +44,17 @@ const ygYonu = f => {
     y = f > 0 ? 'r' : 'l';
   return m < 20 ? 's' : m < 45 ? 'h' + y : m < 125 ? y : m < 160 ? 'k' + y : 'u';
 };
-// Adımın yolu: "D400 · Atatürk Caddesi"
+// Adımın yolu: "D400 · Atatürk Caddesi". Açık verideki eksik yazılış tamamlanır: "Atatürk Cadde" → "Atatürk Caddesi" ("1. Cadde", "Orta Cadde",
+// "Mavi Bulvar" olduğu gibi)
 function ygYolAdi(st) {
   const r = yolNo(st.ref),
-    n = String(st.name || '').trim();
+    n = String(st.name || '')
+      .trim()
+      .replace(/(\p{L}{2,}) (Cadde|Bulvar)$/u, (t, o, c) =>
+        /^(Ana|Orta|Ulu|Yeni|Eski|Büyük|Küçük|Uzun|Yüksek|Mavi|Yeşil|Asmalı|Tavanlı)$/.test(o)
+          ? t
+          : o + (c === 'Cadde' ? ' Caddesi' : ' Bulvarı')
+      );
   return (r && n && !n.includes(r) ? r + ' · ' + n : n || r).slice(0, 60);
 }
 // Tabeladaki yerler ("D715: Konya, Karaman(Batı); Adana") → "Konya, Karaman (Batı)"
@@ -140,15 +147,22 @@ function ygTarif(t, y, n) {
   if (t === 'v' && y && y !== 's') return { ik: ok, e: YG_DON[y].replace('dönün', 'devam edin') };
   return { ik: ok, e: YG_DON[y] || YG_DON.s };
 }
-const ygKucuk = s => s[0].toLocaleLowerCase('tr') + s.slice(1);
-// Dönüşten sonraki yol: "D400 · Konya yönü". Yolun adında zaten geçen yer yinelenmez ("Konya Kuzey Kavşağı · Konya (Kuzey)")
-function ygYolu(m) {
+// Cümle içinde küçük başlar; "K141 numaralı çıkıştan" kısaltmasıyla kalır ("ke yüz kırk bir" okunur)
+const ygKucuk = s => (/^\p{Lu}\d/u.test(s) ? s : s[0].toLocaleLowerCase('tr') + s.slice(1));
+// Dönüşten sonraki yol: "D400 · Konya yönü". Yolun adında zaten geçen yer yinelenmez ("Konya Kuzey Kavşağı · Konya (Kuzey)").
+// soz: okunuşu. Tabela yazıyorsa numaralı yolun adı okunmaz, sürücü tabelaya bakar: "D330, Yeşilova ve Fethiye yönü"
+function ygYolu(m, soz) {
   const S = s =>
       String(s || '')
         .toLocaleLowerCase('tr')
         .match(/[\p{L}\d]+/gu) || [],
-    Y = S(m.yol);
-  return [m.yol, m.yer && !S(m.yer).every(s => Y.includes(s)) && m.yer + ' yönü'].filter(Boolean).join(' · ');
+    Y = S(m.yol),
+    yer = m.yer && !S(m.yer).every(s => Y.includes(s)) && m.yer + ' yönü',
+    L = soz ? soyYolAdi(m.yol).split(' · ') : [m.yol];
+  if (soz && yer) return [L[0], soyYolAdi(yer).replace(', ', ' ve ')].filter(Boolean).join(', ');
+  return L.concat(yer || [])
+    .filter(Boolean)
+    .join(soz ? ', ' : ' · ');
 }
 
 /* ---- Dönüşleri çizgiye oturtma ---- */
@@ -412,6 +426,11 @@ function ygSira() {
     if (!b.ar && (offRoute || CS.yanYol || YG.dis)) return null;
     L_ = ygRota();
   }
+  const g = ygSec(L_, p, uzak);
+  return !g || (G === R && !ygBilinir(p, g.m.d)) ? null : { ...g, G, C, v: b.v, t: b.t };
+}
+// L_ dönüşlerinden p metresinden sonra geleni; uzak: yola daha çıkılmadıysa yola uzaklık
+function ygSec(L_, p, uzak) {
   let i = 0,
     yol = '',
     once = 0;
@@ -421,10 +440,10 @@ function ygSira() {
       if (!L_[i].sus) once = L_[i].d;
     }
   const m = L_[i];
-  if (!m || (G === R && !ygBilinir(p, m.d))) return null;
+  if (!m) return null;
   let s = null;
   for (let j = i + 1; j < L_.length && !s; j++) if (!L_[j].sus) s = L_[j];
-  return { u: Math.max(0, m.d - p) + uzak, m, s, yol, once: p - once, G, C, v: b.v, t: b.t };
+  return { u: Math.max(0, m.d - p) + uzak, m, s, yol, once: p - once };
 }
 // Dönüşe kalan yolun yazısı
 const ygMesafe = u => (u < 25 ? 'Şimdi' : u < 95 ? Math.round(u / 10) * 10 + ' m' : u < 950 ? Math.round(u / 50) * 50 + ' m' : kmYaz(u));
@@ -442,42 +461,46 @@ function ygSoyle(t) {
   return soyle(t);
 }
 /* Dönüşü zamanında söyler: hızlı yolda 2 km ve 800 m, kent dışında 1 km ve 400 m, kentte 250 m kala; bir de dönüşün dibinde (≈6 sn önce).
-   Her uyarı dönüş başına bir kez. Uzun düz yolda dönüşten sonra "D400 üzerinde 45 kilometre devam edin" denir. */
-function ygSes(g) {
-  if (!SES.acik || YT.nav) return;
+   Her uyarı dönüş başına bir kez; araç hızlanınca uyarının yeri öne gelir, 20 sn önce söylenen o zaman yinelenmez. Uzun düz yolda dönüşten sonra
+   "D400 üzerinde 45 kilometre devam edin" denir. D: söylenenlerin kaydı { S, no, gec, bas } (intikal YG, yol tarifi 510 YT.ses). */
+function ygSes(g, D) {
+  if (!SES.acik) return;
   const { u, m, s, v } = g,
-    S = (YG.S[m.no] = YG.S[m.no] || {}),
+    S = (D.S[m.no] = D.S[m.no] || {}),
     hizli = v > 19,
     U = hizli ? [2000, 800] : v > 12 ? [1000, 400] : [0, 250],
     dip = Math.max(45, Math.min(220, v * 6.5)),
-    yolu = ygYolu(m),
+    yolu = ygYolu(m, 1),
     ardi = s && s.t !== 'e' && s.d - m.d < (hizli ? 500 : 200) ? ', ardından ' + ygKucuk(s.e) : '',
-    soz = (once, ad_) => (once ? once + ' sonra ' + ygKucuk(m.e) : m.e) + (ad_ && yolu ? '. ' + yolu.replace(/ · /g, ', ') : '');
+    // S.ad: yolun adı en son ne zaman söylendi
+    gecen = Date.now() - (S.ad || 0),
+    soz = (once, ad_) => (once ? once + ' sonra ' + ygKucuk(m.e) : m.e) + (ad_ && yolu ? '. ' + yolu : '');
   // aynı dönüş listede kaldıkça sözler yinelenmez; yeni dönüşte uzun düz yol
-  if (YG.no !== m.no) {
-    delete YG.S[YG.no];
-    YG.no = m.no;
-    YG.gec = YG.bas || u > 5000 ? { t: Date.now(), bas: YG.bas } : null;
-    YG.bas = 0;
+  if (D.no !== m.no) {
+    delete D.S[D.no];
+    D.no = m.no;
+    D.gec = D.bas || u > 5000 ? { t: Date.now(), bas: D.bas } : null;
+    D.bas = 0;
     // ilk uyarının sözü (yolun adıyla) şimdiden üretilir (160): zamanı gelince üretilseydi geç kalırdı
     if (m.t !== 'e' && !m.az && u > (U[0] || U[1]) + 100) sesHazirla(soz(ygMesafeSoz(U[0] || U[1]), 1)).catch(() => {});
   }
-  if (YG.gec && (YG.gec.bas || g.once > 150 || Date.now() - YG.gec.t > 15000)) {
-    const bas = YG.gec.bas;
-    YG.gec = null;
-    if (u > 5000) return ygSoyle((g.yol ? g.yol.split(' · ')[0] + ' üzerinde ' : '') + ygMesafeSoz(u) + ' devam edin');
+  if (D.gec && (D.gec.bas || g.once > 150 || Date.now() - D.gec.t > 15000)) {
+    const bas = D.gec.bas;
+    D.gec = null;
+    if (u > 5000) return ygSoyle((g.yol ? soyYolAdi(g.yol.split(' · ')[0]) + ' üzerinde ' : '') + ygMesafeSoz(u) + ' devam edin');
     if (bas && m.t === 'b' && !m.az) {
       // yola nereden çıkılacağı araç daha yerindeyken söylenir; bir dakikadan sonra kalkarsa yolun başında bir kez daha
       S.a = S.b = 1;
-      S.T = Date.now();
+      S.T = S.ad = Date.now();
       return ygSoyle(soz('', 1) + ardi);
     }
     if (bas && u > U[1] * 1.1 && !m.az) {
       S.a = 1;
+      S.ad = Date.now();
       return ygSoyle(soz(ygMesafeSoz(u), 1));
     }
   }
-  // varışı ygGun söyler; burada yalnız hangi yanda olduğu
+  // varışı ygGun (yol tarifinde ytNavGun) söyler; burada yalnız hangi yanda olduğu, durakta kaçıncı durak olduğu
   if (m.t === 'e') {
     if (u <= 450 && !S.c && m.e !== 'Varış noktası') ygSoyle(soz(ygMesafeSoz(Math.max(50, u)), 0));
     if (u <= 450) S.c = 1;
@@ -486,17 +509,19 @@ function ygSes(g) {
   if (u <= dip) {
     if (S.c || (S.T && (v < 1.5 || Date.now() - S.T < 60000))) return;
     S.a = S.b = S.c = 1;
-    return ygSoyle(soz('', !S.ad) + ardi);
+    return ygSoyle(soz('', gecen > 90000) + ardi);
   }
   if (m.az) return;
   if (u <= U[1] && u > dip + 60 && !S.b) {
+    if (gecen < 20000) return;
     S.a = S.b = 1;
+    S.ad = Date.now();
     ygSoyle(soz(ygMesafeSoz(u), 1) + ardi);
-    S.ad = 1;
     // dönüşün dibinde söylenecek söz önceden üretilir (160)
     sesHazirla(soz('', 0) + ardi).catch(() => {});
   } else if (U[0] && u <= U[0] && u > U[0] * 0.6 && !S.a) {
     S.a = 1;
+    S.ad = Date.now();
     ygSoyle(soz(ygMesafeSoz(u), 1));
   }
 }
@@ -554,10 +579,24 @@ function ygYakinlik() {
 function simgeYaz(use, ad_) {
   if (use.getAttribute('href') !== '#i-' + ad_) use.setAttribute('href', '#i-' + ad_);
 }
+// Sıradaki dönüşü satırına yazar (kap: .yb-yon; üst bantta ve yol tarifinde, 510). e: tarifin yerine geçen söz
+function ygYaz(kap, g, e) {
+  const q = x => kap.querySelector(x),
+    yol = ygYolu(g.m),
+    // hemen ardından gelen dönüş: "Sonra ↰"
+    s = g.s && g.u < 3000 && g.s.d - g.m.d < (g.v > 19 ? 600 : 300) ? g.s : null;
+  simgeYaz(q('.yb-ok use'), g.m.ik);
+  yaz(q('.yb-tarif > b'), ygMesafe(g.u));
+  yaz(q('.yb-tarif > span'), e || g.m.e);
+  yaz(q('.yb-tarif > small'), yol);
+  gizle(q('.yb-tarif > small'), !yol);
+  gizle(q('.yb-sonra'), !s);
+  if (s) simgeYaz(q('.yb-sonra use'), s.ik);
+}
 /* Üst bandın dönüş satırı; her çizimde (100 bantYaz), konvoydaki araçta her konumda (480). Sıradaki nokta altında tek satırdır */
 function ygGun() {
-  // başka bir yere yol tarifi yürürken (510) sıradaki dönüş onunkidir: intikalinki söylenmez, haritada da yaklaşılmaz
-  const g = (YG.g = YT.nav ? null : ygSira());
+  // başka bir yere yol tarifi yürürken sıradaki dönüş onunkidir (YG.g'yi 510 ytNavGun yazar): intikalinki yazılmaz, söylenmez
+  const g = YT.nav ? null : (YG.g = ygSira());
   sinifYaz($('yolBant'), 'yonlu', !!g);
   gizle($('ybYon'), !g);
   if (watchId == null && AR.w == null && !YG.bas) {
@@ -574,22 +613,14 @@ function ygGun() {
     if (CS.varisT && !YT.nav) ygSoyle('Varış noktasına ulaştınız');
   }
   try {
-    ygOkCiz(document.body.classList.contains('ytAcik') ? null : g);
+    ygOkCiz(YT.acik && !YT.nav ? null : YG.g);
   } catch (_) {}
   if (!g) return;
-  simgeYaz($('ybOk').querySelector('use'), g.m.ik);
-  yaz($('ybDon'), ygMesafe(g.u));
-  yaz($('ybTarif'), g.m.e);
-  yaz($('ybYol'), ygYolu(g.m));
-  gizle($('ybYol'), !$('ybYol').textContent);
-  // hemen ardından gelen dönüş: "Sonra ↰"
-  const s = g.s && g.u < 3000 && g.s.d - g.m.d < (g.v > 19 ? 600 : 300) ? g.s : null;
-  gizle($('ybSonra'), !s);
-  if (s) simgeYaz($('ybSonra').querySelector('use'), s.ik);
+  ygYaz($('ybYon'), g);
   if (g.t !== YG.fixT && !ILK) {
     YG.fixT = g.t;
     try {
-      ygSes(g);
+      ygSes(g, YG);
     } catch (_) {}
   }
 }

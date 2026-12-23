@@ -166,20 +166,20 @@ const NV = {
   sakin: 0
 };
 const aciFark = (a, b) => ((b - a + 540) % 360) - 180;
-// Navigasyon görünümü açılmalı mı: intikal takibi açık, araç izleniyor, güzergâh var ve uygulama önde
+/* Haritanın peşinden gittiği hareket: intikalin takibi ya da, takip yokken, başka bir yere yürüyen yol tarifi (v262, 510 YT.kim).
+   { v: hız (m/sn), t: konumun anı, ll: konum, G, C: üzerinde gidilen çizgi (üzerinde değilse G yok), p: çizgideki yeri, yon: çizgide değilken
+   gidiş yönü, im: işareti } */
+const navKim = () =>
+  watchId == null && YT.nav && YT.kim
+    ? YT.kim
+    : { v: speed || 0, t: lastFixT || 0, ll: lastFix, G: rotaYolunda() ? R : null, C: CUM, p: prog, im: bus };
+// Navigasyon görünümü açılmalı mı: araç izleniyor, uygulama önde; intikal takibi ve güzergâh var ya da yol tarifi yürüyor
 function navKosul() {
   try {
-    return (
-      watchId != null &&
-      follow &&
-      !CS.izle &&
-      !document.hidden &&
-      R.length > 1 &&
-      (prog > 0 || !!lastFix) &&
-      document.body.classList.contains('nav') &&
-      !document.body.classList.contains('arsiv') &&
-      !document.body.classList.contains('gpsMod')
-    );
+    const B = document.body.classList;
+    if (!follow || document.hidden || !B.contains('nav')) return false;
+    if (watchId == null) return YT.nav && !!YT.kim;
+    return !CS.izle && R.length > 1 && (prog > 0 || !!lastFix) && !B.contains('arsiv') && !B.contains('gpsMod');
   } catch (_) {
     return false;
   }
@@ -205,7 +205,7 @@ function navCapa() {
 }
 // Hıza göre hedef yakınlık (yavaşta yakın, hızlıda uzak); eşikte gidip gelmesin diye ±3 km/sa pay
 function navYakinlik() {
-  const kh = (speed || 0) * 3.6,
+  const kh = navKim().v * 3.6,
     f = v => (v < 8 ? 17 : v < 30 ? 16.5 : v < 60 ? 16 : v < 90 ? 15.5 : 15),
     a = f(kh - 3),
     b = f(kh + 3);
@@ -215,25 +215,25 @@ function navYakinlik() {
 /* gösterilen konum: güzergahın yolundayken güzergaha, başka yoldayken altındaki yola oturtulur (026) ve iki GPS arası hızla yol boyunca
    ilerletilir (kesintisiz kayma); yakında yol yoksa GPS yumuşatılır */
 function navKonum(dt) {
-  const an = Date.now();
-  if (rotaYolunda()) {
-    let h = prog;
-    const yas = (an - (lastFixT || 0)) / 1000;
-    if (speed > 2 && yas >= 0 && yas < 12 && !yolMola()) h = Math.min(prog + speed * yas, prog + 250);
-    h = Math.max(0, Math.min(h, CUM[CUM.length - 1]));
+  const k_ = navKim();
+  if (k_.G) {
+    let h = k_.p;
+    const yas = (Date.now() - k_.t) / 1000;
+    if (k_.v > 2 && yas >= 0 && yas < 12 && !yolMola()) h = Math.min(h + k_.v * yas, h + 250);
+    h = Math.max(0, Math.min(h, k_.C[k_.C.length - 1]));
     /* dururken birkaç metrelik GPS oynaması haritayı kıpırdatmaz */
     if (NV.d == null || Math.abs(h - NV.d) > 400) NV.d = h;
-    else if (speed > 1.5 || Math.abs(h - NV.d) >= 12) NV.d += (h - NV.d) * (1 - Math.exp(-dt / 0.45));
-    NV.ll = pointAt(NV.d);
+    else if (k_.v > 1.5 || Math.abs(h - NV.d) >= 12) NV.d += (h - NV.d) * (1 - Math.exp(-dt / 0.45));
+    NV.ll = syYer(k_.G, k_.C, NV.d);
     return NV.ll;
   }
   NV.d = null;
-  const g = aracGor(),
-    y = yolYeri(),
-    ll = y ? y.ll : g;
-  NV.yolYon = y ? y.yon : null;
+  const yt = k_.im !== bus,
+    y = yt ? null : yolYeri(),
+    ll = y ? y.ll : yt ? k_.ll : aracGor();
+  NV.yolYon = y ? y.yon : yt ? k_.yon : null;
   if (!NV.ll || hav(NV.ll, ll) > 400) NV.ll = ll.slice();
-  else if (speed > 1.5 || hav(NV.ll, ll) >= 10) {
+  else if (k_.v > 1.5 || hav(NV.ll, ll) >= 10) {
     const k = 1 - Math.exp(-dt / 0.6);
     NV.ll = [NV.ll[0] + (ll[0] - NV.ll[0]) * k, NV.ll[1] + (ll[1] - NV.ll[1]) * k];
   }
@@ -243,10 +243,10 @@ function navKonum(dt) {
    konumlarının yönü */
 function navYon() {
   try {
-    if (NV.d != null) {
-      const top = CUM[CUM.length - 1],
-        a = pointAt(Math.max(0, NV.d - 15)),
-        b = pointAt(Math.min(top, NV.d + 60)),
+    const { G, C } = navKim();
+    if (NV.d != null && G) {
+      const a = syYer(G, C, Math.max(0, NV.d - 15)),
+        b = syYer(G, C, Math.min(C[C.length - 1], NV.d + 60)),
         y = b[0] - a[0],
         x = (b[1] - a[1]) * Math.cos((a[0] * Math.PI) / 180);
       if (x || y) return ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
@@ -319,6 +319,8 @@ function navPusula() {
 // Navigasyon görünümüne geçer (uzak görünümdeyse sokak yakınlığına uçar)
 function navBasla() {
   NV.acik = true;
+  NV.im = navKim().im;
+  NV.sonLpk = null;
   NV.P = Object.assign({}, navCapa());
   NV.d = null;
   NV.ll = null;
@@ -346,7 +348,7 @@ function navBitir() {
   NV.acik = false;
   document.body.classList.remove('navG');
   try {
-    if (NV.ll) BA.cur = NV.ll.slice();
+    if (NV.ll && NV.im === bus) BA.cur = NV.ll.slice();
   } catch (_) {}
 }
 /* Navigasyon karesi: aracı ve haritayı yerine koyar. Hareket halinde saniyede ~30 kare (kayma akıcı kalır, işlemci ve GPU yarı yarıya
@@ -365,19 +367,21 @@ function navKare() {
     oynadi = false,
     hizli = false;
   try {
-    const kosul = navKosul();
+    const kosul = navKosul(),
+      kim = navKim(),
+      im = kim.im;
+    if (NV.acik && (!kosul || im !== NV.im)) navBitir();
     if (kosul && !NV.acik) navBasla();
-    else if (!kosul && NV.acik) navBitir();
     const mesgul = NV.dokun > 0 || map._animatingZoom || Date.now() < NV.gecis;
     /* GPS'ten gidiş yönü (güzergah dışındayken kullanılır) */
-    if (lastFix && lastFix !== NV.sonFix) {
-      NV.sonFix = lastFix;
-      if (!NV.sonFixLL) NV.sonFixLL = lastFix.slice();
-      else if (hav(NV.sonFixLL, lastFix) > 15) {
+    if (kim.ll && kim.ll !== NV.sonFix) {
+      NV.sonFix = kim.ll;
+      if (!NV.sonFixLL) NV.sonFixLL = kim.ll.slice();
+      else if (hav(NV.sonFixLL, kim.ll) > 15) {
         const a = NV.sonFixLL,
-          b = lastFix;
+          b = kim.ll;
         NV.gpsYon = ((Math.atan2((b[1] - a[1]) * Math.cos((a[0] * Math.PI) / 180), b[0] - a[0]) * 180) / Math.PI + 360) % 360;
-        NV.sonFixLL = lastFix.slice();
+        NV.sonFixLL = kim.ll.slice();
       }
     }
     let ll = null,
@@ -430,11 +434,11 @@ function navKare() {
         donUygula(DON.aci, P);
         degisti = true;
       }
-      if (!map.hasLayer(bus)) bus.addTo(map);
+      if (!map.hasLayer(im)) im.addTo(map);
       const Lll = L.latLng(ll),
         lpk = map.latLngToLayerPoint(Lll);
       try {
-        const ok_ = bus._icon && bus._icon.querySelector('.dn'),
+        const ok_ = im._icon && im._icon.querySelector('.dn'),
           ya = NV.yon && DON.aci ? DON.aci : navYon();
         if (ok_ && ya != null) {
           const tr = 'rotate(' + ya.toFixed(1) + 'deg)';
@@ -443,20 +447,20 @@ function navKare() {
       } catch (_) {}
       /* araç işareti kesirli konumla konur (yuvarlanırsa harita kayarken yarım piksel titrer) */
       try {
-        const ic = bus._icon,
+        const ic = im._icon,
           o = NV.sonLpk;
         if (!o || Math.abs(o.x - lpk.x) > 0.05 || Math.abs(o.y - lpk.y) > 0.05 || !ic) {
           NV.sonLpk = lpk;
           oynadi = true;
           if (ic) {
-            bus._latlng = Lll;
+            im._latlng = Lll;
             L.DomUtil.setPosition(ic, lpk);
-            bus._zIndex = Math.round(lpk.y) + (bus.options.zIndexOffset || 0);
-            bus._resetZIndex();
-          } else bus.setLatLng(Lll);
+            im._zIndex = Math.round(lpk.y) + (im.options.zIndexOffset || 0);
+            im._resetZIndex();
+          } else im.setLatLng(Lll);
         }
       } catch (_) {
-        bus.setLatLng(Lll);
+        im.setLatLng(Lll);
       }
       if (!mesgul) {
         const pn = map._getMapPanePos(),
@@ -506,12 +510,12 @@ function navKare() {
     let aralik = 33;
     if (NV.acik && ll && !mesgul && !hizli && Date.now() - NV.dokunT > 1500) {
       const mpp = (40075016.686 * Math.cos((ll[0] * Math.PI) / 180)) / 2 ** (map.getZoom() + 8);
-      if ((speed || 0) / mpp < 15) aralik = 66;
+      if (kim.v / mpp < 15) aralik = 66;
     }
     NV.aralik = aralik;
     /* kıpırdayan bir şey yoksa (araç duruyor, harita yerinde) döngü birkaç kare sonra uyur */
     if (NV.acik) {
-      if (oynadi || mesgul || speed > 1.5 || NV.zAday != null) NV.sakin = 0;
+      if (oynadi || mesgul || kim.v > 1.5 || NV.zAday != null) NV.sakin = 0;
       else NV.sakin++;
       if (NV.sakin > 3) surdur = false;
     }
@@ -538,10 +542,11 @@ function navSonraki() {
 /* Uyuyan navigasyon döngüsü yeniden başlamalı mı: kip değişimi, yeni konum, hareket, dokunuş, çapa ya da yön farkı */
 function navUyanmali() {
   if (haritaOrtulu()) return false;
-  const k = navKosul();
+  const k = navKosul(),
+    kim = navKim();
   if (k !== NV.acik) return true;
   if (!NV.acik) return !!DON.aci && !(NV.dondur && !follow);
-  if (speed > 1.5 || NV.dokun > 0 || Date.now() - NV.dokunT < 1500 || lastFix !== NV.sonFix) return true;
+  if (kim.v > 1.5 || NV.dokun > 0 || Date.now() - NV.dokunT < 1500 || kim.ll !== NV.sonFix || kim.im !== NV.im) return true;
   const hc = navCapa();
   if (!NV.P || Math.abs(hc.x - NV.P.x) > 0.5 || Math.abs(hc.y - NV.P.y) > 0.5) return true;
   if (NV.yon) {
@@ -550,7 +555,7 @@ function navUyanmali() {
   }
   if (NV.zAday != null) return true;
   if (performance.now() > NV.zT && Date.now() - NV.zElleT > 30000 && Math.abs(navYakinlik() - map.getZoom()) >= 0.5) return true;
-  return NV.d != null && !offRoute && Math.abs(prog - NV.d) > 12;
+  return NV.d != null && !!kim.G && (kim.im !== bus || !offRoute) && Math.abs(kim.p - NV.d) > 12;
 }
 /* Giderken çizim harita en çok 2 kat çözünürlükle çizilir (iPhone'da 3 yerine: GPU'nun boyadığı nokta yarıdan aza iner, kayan haritada
    fark görülmez); durunca tam çözünürlüğe döner. Geçişte 4 sn beklenir: dur-kalkta gidip gelmez. */
@@ -558,7 +563,7 @@ function vkCozunurluk() {
   const m = VK.m,
     tam = Math.min(window.devicePixelRatio || 1, 3);
   if (!m || !m.setPixelRatio || tam <= 2) return;
-  const r = NV.acik && speed > 3 ? 2 : tam;
+  const r = NV.acik && navKim().v > 3 ? 2 : tam;
   if (m._hisarPr == null) m._hisarPr = tam;
   if (m._hisarPr === r) {
     NV.prT = 0;
@@ -582,22 +587,21 @@ setInterval(() => {
     vkCozunurluk();
     konumDugmeYaz();
     izleTakip(); // izlenen araç hep görünür (280)
-    if (watchId == null && !NV.acik && !DON.aci) return; // intikal yokken yapacak iş yok
+    if (watchId == null && !YT.nav && !NV.acik && !DON.aci) return; // yolda değilken yapacak iş yok
     if (!NV.af && navUyanmali()) navUyandir();
     /* yanlışlıkla kaydırılan harita: araç hareket halindeyse ve 25 sn dokunulmadıysa takibe kendiliğinden döner
-       (bir pencere ya da yol tarifi açıkken dönmez: kullanıcı haritada seçenek inceliyordur) */
+       (bir pencere ya da yol tarifinin seçenekleri açıkken dönmez: kullanıcı haritada seçenek inceliyordur) */
     if (follow) NV.kapT = 0;
     else if (!NV.kapT) NV.kapT = Date.now();
     if (
       !follow &&
       NV.dondur &&
-      watchId != null &&
-      !CS.izle &&
-      speed > 2.8 &&
+      (watchId != null ? !CS.izle : YT.nav) &&
+      navKim().v > 2.8 &&
       Date.now() - NV.kapT > 25000 &&
       Date.now() - NV.dokunT > 25000 &&
       !document.querySelector('.ov.open') &&
-      !document.body.classList.contains('ytAcik')
+      (YT.nav || !YT.acik)
     ) {
       const b = $('bOrtala');
       if (b && !b.hidden) b.click();

@@ -1053,7 +1053,7 @@ try {
   await adim('asistan sesli: sıradaki nokta → okunur, sohbet kipinde yeniden dinler, sessizlikte kapanır', async () => {
     const n = await okunanSay(A);
     await sesliSoyle(A, 'sıradaki nokta');
-    const c = await cevap(A, /^Sıradaki nokta YKN-1 Akpınar\. .* kaldı, tahmini varış saat \d\d\.\d\d\.$/);
+    const c = await cevap(A, /^Sıradaki nokta YKN-1 Akpınar\. .* kaldı, tahmini varış (yarın )?saat \d\d\.\d\d\.$/);
     await okunduBekle(A, /^Sıradaki nokta Yeke ne bir Akpınar\. .* kilometre kaldı/, {
       sonra: n
     }); /* okunurken kısaltma ve sayılar açılır */
@@ -1069,7 +1069,7 @@ try {
   await adim('menüden açılan asistan: "ne zaman varırız" sorusu cevaplanır', async () => {
     await sesliSoyle(A, 'ne zaman varırız');
     const d0 = await p.evaluate(() => window.__ses.dinleme.length);
-    await cevap(A, /^Tahmini varış saat \d\d\.\d\d\./);
+    await cevap(A, /^Tahmini varış (yarın )?saat \d\d\.\d\d\./);
     /* cevap okunduktan sonra sohbet kipinde yeniden dinler; sessizlik ancak o zaman paneli kapatır (okunurken verilen sessizliği
        dinleyen olmadığı için kimse duymaz) */
     await p.waitForFunction(n => window.__ses.dinleme.length > n && !!window.__ses.dinleyen, d0, { timeout: 15000 });
@@ -1132,7 +1132,7 @@ try {
   await adim('hatırlatıcı: sesle kur, sesle iptal, listeden sil (onay), zamanı gelince oku', async () => {
     if (!(await panelAcik(A))) await mikrofonAc(A);
     await sesliSoyle(A, '10 dakika sonra hatırlat yakıt al');
-    await cevap(A, /^Tamam, saat \d\d\.\d\d için hatırlatma kuruldu: yakıt al\.$/);
+    await cevap(A, /^Tamam, (yarın )?saat \d\d\.\d\d için hatırlatma kuruldu: yakıt al\.$/);
     await p.waitForFunction(() => !document.getElementById('asPanel').classList.contains('open') || !window.__ses.dinleyen, null, {
       timeout: 8000
     });
@@ -1345,7 +1345,7 @@ try {
     await p.waitForFunction(() => !window.__ses.dinleyen);
     const n = await okunanSay(A);
     const KOMUT = [
-      ['ne kadar yol kaldı', /^Güneşli varış noktasına .* yol kaldı\. Tahmini varış saat \d\d\.\d\d\.$/],
+      ['ne kadar yol kaldı', /^Güneşli varış noktasına .* yol kaldı\. Tahmini varış (yarın )?saat \d\d\.\d\d\.$/],
       ['hızım kaç', /^Hızınız saatte \d+ kilometre\.$/],
       ['hava nasıl', /^((Bulunduğunuz|\S+ çıkış) yerinde? .*|Hava bilgisi henüz alınamadı\.)$/], // konum yokken alınan hava çıkışındır (v259)
       ['ne önerirsin', /^(Önerim: .*|Şu an için bir önerim yok, her şey yolunda görünüyor\.)$/],
@@ -1498,7 +1498,7 @@ try {
     await yazGonder(A, 'şimdi nereye doğru gidiyoruz acaba');
     const c = await cevap(A, /^Hemen bakıyorum\.$/);
     dogrula(c.kim === 'Yapay zekâ' && /İşlem: Sıradaki nokta/.test(c.alt), 'işlem notu görünmeli: ' + JSON.stringify(c));
-    await cevap(A, /^Sıradaki nokta \S+ \S+\. .* kaldı, tahmini varış saat \d\d\.\d\d\.$/); /* önerilen işlem ardından yapılır */
+    await cevap(A, /^Sıradaki nokta \S+ \S+\. .* kaldı, tahmini varış (yarın )?saat \d\d\.\d\d\.$/); /* önerilen işlem ardından yapılır */
   });
 
   await adim('yapay zekâ: yan etkili komut onay ister (Vazgeç → yapılmaz, Evet → yapılır)', async () => {

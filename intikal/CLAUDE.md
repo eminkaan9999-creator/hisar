@@ -88,7 +88,9 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   - Açılınca: yakındaki yer çipleri (`#anaCip`; yolda yolumdaki yerler `#yolYer`), güzergah noktaları (`js/100` `noktaListYaz`: geçilenin saati,
     sıradakilerin tahmini saati), hız sınırı, hava. Yapraktaki satırlar kutusuzdur, ince çizgiyle ayrılır. Yolda ayrıca "Geçildi" ve "Mola ver" yan
     yana durur.
-- **Haritanın üstünde** yalnız: sağ üstte tek kutuda harita düğmeleri (`#navFab`), sağ altta ses düğmesi, yolda sol altta hız.
+- **Haritanın üstünde** yalnız: sağ üstte tek kutuda harita düğmeleri (`#navFab`), sağ altta ses düğmesi, yolda sol altta hız (yolda değilken araç 10
+  km/sa'yı geçince, yol tarifi yürürken hep: 280 `gpsHizYaz`, 31 `.yuruyor`). Haritanın kaynak yazısı harita gidiş yönüne dönükken de ekranda kalır (v262:
+  40 `.leaflet-control-container` haritanın boyundadır; küçükken yazı ekranın dışına dönüyordu).
 - **Yolda** (`body.takipte`, `.komutan`): üstte sürüş bandı açılır (`js/100` `bantYaz`: sıradaki dönüş ve sıradaki nokta; altında ince
   yol çizgisi), arama satırı kalkar, güzergahın yerini kalan süre, yol ve varış alır; düğme kutusuna "Yolda bildir" gelir.
 - **Renk durumu söyler**: `--ana-dolgu` (dolu düğme, yazısı `--ana-yazi`) eylem; bandın rengi durum (`--bant-yol`, izlerken
@@ -385,8 +387,9 @@ Kullanıcının sözü: "güzergah dışı benzinlik beni ilgilendirmiyor, sadec
 
 `js/515` `yaYol(P, {ham, secenek})`: yolu `YA_DOSYA` ağından (`harita-tr/yol/ag-2612.bin.gz`) telefonun içinde hesaplar (yanıt OSRM biçiminde). Güvenli
 modda yol tarifi (510), intikalin güzergahı (`js/050` `bacakGetir`, açılıştan 4 sn sonra; önceden noktalar arası düz çizgiydi: kalan yol,
-varış ve rota dışı ölçümü yanlıştı), plan (420) ve gidilen yol (393) bunu kullanır; normal modda yalnız internetsiz yol tarifi ve servis
-yanıt vermeyince gidilen yol (ağ telefona inmişse).
+varış ve rota dışı ölçümü yanlıştı), plan (420) ve gidilen yol (393) bunu kullanır; normal modda bağlantı yokken ya da dış servis yanıt vermeyince
+(v262; önceden güzergah düz çizgi kalıyor, tarif hiç çıkmıyordu). Bir kez susan servis 5 dakika yeniden beklenmez (050 `yolServisVar`, `RY.sus`). Ağ
+telefona inmemişse yol sorulduğu anda indirilmez.
 `yon: [yön|null, …]` (v254): noktanın gidiş yönü; yol o yöne giden yakadan başlar, bulunulan yolda geri dönülmez.
 Ağ açıkken ≈60 MB bellek tutar: hesap işçide yapılır, 90 sn boş kalan işçi kapanır; sayfada `yaAgKur` çağrılmaz. İşçide koşan işlevler
 (`yaAgKur` … `yaYolHesap`) kendilerinden başka yalnız `hav` ve `yonDer`'i kullanır; yenisi `YA_ISCI` listesine de yazılır. Yol sınıfı hızları
@@ -394,7 +397,7 @@ Ağ açıkken ≈60 MB bellek tutar: hesap işçide yapılır, 90 sn boş kalan 
 
 Ağ (v261; OpenStreetMap 14.12.2026): otoyoldan adlı sokağa kadar yollar, bağlantı yolları, göbekler, tek yönler, dönüş yasakları, ad, yol
 numarası, tabela ve çıkış numarası. Kapalı yollar (`access=no/private`) yoktur. Hizmet işçisi dosyayı hep saklar: **içeriği değişen dosyanın adı
-da değişir** (`YA_DOSYA`), eskisi telefondan bir kez silinir (`js/460` `yolAgiEskiSil`). Güvenli modda ağ kendiliğinden iner (`yolAgiIndir`).
+da değişir** (`YA_DOSYA`), eskisi telefondan bir kez silinir (`js/460` `yolAgiEskiSil`). Ağ iki modda da haritadan sonra kendiliğinden iner (`yolAgiIndir`; normal modda v262).
 `yaManevra` dönüşleri OSRM'nin adım türleriyle üretir, `js/512` okur: yol kendiliğinden sürüyorsa (viraj, ad değişimi) bir şey denmez; bölünmüş
 yolun iki yakasını, adacığı ya da kısa bağlantıyı tek hamlede geçen dönüş tek dönüştür. Kuralı ya da dosyayı değiştirince `node sinama/yol-agi.mjs`
 (uydurma kavşaklar, bilinen yolların tam dönüş listeleri, rastgele yollar; yayın öncesi denetimin içindedir); listeler bilerek değiştiyse `--liste`
@@ -509,12 +512,12 @@ yola taşı" düğmesi kalktı). Kod `js/393`, ayrıntısı dosyanın başında.
 - Sınama: `gidilen-yol.mjs` (uydurma yol ağı; `guvenli` bölümü telefondaki gerçek yol ağıyla, `konak` planlanan gece). Gerçek yol servisine istek
   gitmez.
 
-## Yolda yönlendirme (v261)
+## Yolda yönlendirme (v261, yol tarifi v262)
 
 Kullanıcının isteği: "yola nereden çıkacağız, güzergahı nereden takip edeceğiz, yönlendirme yok, maps gibi". İntikali yürüten telefonda ve konvoya
 araç olarak katılmış telefonlarda sıradaki dönüş kendiliğinden gösterilir ve söylenir; düğme, ayar yoktur. Katılan araçta öndeki konvoya değil kendi
 yerine göredir (`ygBen`), yoldan ayrılınca kalkar; yalnız izleyen telefonda tarif yoktur. "Yol tarifi" (`js/510`) başka bir yere gitmek içindir, bu
-güzergahın kendi tarifidir. Kod `js/512`, kuralları dosyanın başında.
+güzergahın kendi tarifidir; ikisi aynı işlevlerle yazar ve söyler. Kod `js/512`, kuralları dosyanın başında.
 
 - **Görünüş**: sürüş bandının üst satırı (`#ybYon`: ok, uzaklık, "Sağa dönün", yolun adı ve tabeladaki yer; hemen ardından gelen dönüş "Sonra ↰");
   altında sıradaki nokta tek satır. Haritada dönüşün üstünde beyaz ok (`ygOkCiz`), yaklaşınca harita kavşağı gösterecek kadar yaklaşır
@@ -533,13 +536,19 @@ güzergahın kendi tarifidir. Kod `js/512`, kuralları dosyanın başında.
   güvenli modda gerekmez.
 - **Ses** (`ygSes`): hızlı yolda 2 km ve 800 m, kent dışında 1 km ve 400 m, kentte 250 m kala, bir de dönüşün dibinde; dönüş başına birer kez. Uzun düz
   yolda "D400 üzerinde 45 kilometre devam edin". Yola nereden çıkılacağı araç daha yerindeyken söylenir; bir dakikadan sonra kalkarsa yolun başında bir
-  kez daha. Dönüş yakınken ya da az önce tarif söylendiyse öbür uyarılar bekler (160 `sesKontrol`).
+  kez daha. Dönüş yakınken ya da az önce tarif söylendiyse öbür uyarılar bekler (160 `sesKontrol`). Araç hızlanınca uyarının yeri öne gelir: yolun adı
+  20 saniye içinde yinelenmez (v262). Tabela varsa numaralı yolun adı okunmaz ("D330, Yeşilova ve Fethiye yönü"); ekranda ikisi de yazar (`ygYolu`).
+- **"Yol tarifi"** (v262; önceden kendi kaba tarifi vardı, harita dönmüyor, radar söylenmiyordu): dönüş listesi `ytListe`, sıradaki dönüş `ygSec`, satır
+  `ygYaz`, söz `ygSes(g, D)` (`D`: söylenenlerin kaydı; intikalde `YG`, yol tarifinde `YT.ses`). `YT.nav` sürerken sıradaki dönüş (`YG.g`) onunkidir.
+  Sürüş kamerası da ortaktır: intikal yokken 040 `navKim` yol tarifinin aracını (`YT.kim`) izler. Yaprağın yerinde `#ytSur` durur: yaklaşan radar, kalan
+  süre, yol, varış ve "Bitir". Yoldan çıkınca buradan, gidiş yönüyle yeniden hesaplanır; o sırada eski dönüş yazılmaz, söylenmez. Yoldan uzak varışa
+  eklenen düz çizgi (515 `bag`) kalan yola katılmaz.
 - **Konvoydaki aracın sürücüsü** de bu ekranla gider: hız göstergesi kendi hızıdır (370 `hudYaz`; önceden öndeki konvoyunkiydi), kartı küçük
   yaprakta yalnız sorunu yazar (izin yok, konum gitmiyor: `.arcKart .katilan`, 480). Bilgi notunun haber bandı (`#banner`) giderken 20
-  saniyede kalkar (060 `bantSay`), dururken 2 dakikada.
+  saniyede kalkar (060 `bantSay`), dururken 2 dakikada; dururken açılıp araç yola koyulduysa da 20 saniye sayılır (v262).
 - iPhone kilitliyken uygulama çalışmaz: sesli tarif yalnız ekran açıkken vardır (şarj ekranı dahil).
-- Sınama: `yonlendirme.mjs` (`gidis, donus, kacan, saklanan, mola, baska, izleyen, arac, sarj, ekran, guvenli, yaka, birim`; `guvenli` telefondaki gerçek
-  yol ağıyla).
+- Sınama: `yonlendirme.mjs` (`gidis, donus, kacan, saklanan, mola, tarif, tarifkacan, baska, izleyen, arac, sarj, ekran, guvenli, servissiz, yaka, birim`; `guvenli`
+  telefondaki gerçek yol ağıyla, `servissiz` normal modda susan yol servisiyle, `tarif` ve `tarifkacan` "Yol tarifi" ekranıyla).
 
 ## Işık, kamera, karakol ve yolda bildirilenler (v253, türler v261)
 
@@ -550,7 +559,9 @@ güzergahın kendi tarifidir. Kod `js/512`, kuralları dosyanın başında.
   radar, hız koridorunun başı ve sonu, ortalama hız, kırmızı ışık, gezici radar, HGS geçişi, gişe. Haritadaki yazı, kart, panel çipi ve ses hep türün
   kendi adını söyler. Koridorda (`isrKoridor`) ortalama hız yazar, sınırı aşınca söylenir; koridorun sonu ayrıca söylenmez. Koridorda duran araçta süre işler. Sınır bu telefonun araç
   sınıfına göredir (`isrSinir`; dosyanın `s` listesi).
-- **Yalnız yolumdakiler** (v261): intikal kendi yolunda yürürken yalnız o yolun kameraları, ışıkları ve gişeleri çizilir.
+- **Yalnız yolumdakiler** (v261): intikal kendi yolunda yürürken yalnız o yolun kameraları, ışıkları ve gişeleri çizilir. Yol `isrYol`dan gelir: yürüyen yol
+  tarifininki, yoksa intikalin güzergahı (v262); yazı panelde `#yolBilgi`, yol tarifinde `#ytYol`dur. Koridorun içindeki radarda koridorun sınırı daha
+  düşükse o yazılır ve söylenir (`isrSinirOnde`).
 - **Liste** `harita-tr/isaret-2612b.json.gz` (≈64 KB, bütün Türkiye): `{v, k: {'<⌊enlem·10⌋>_<⌊boylam·10⌋>': [ışık [e, b, …], kamera [e, b, tür, sınır,
   yön, ad, yol, …], karakol [e, b, ad, …]]}, a: adlar, s: sınıf sınırları, h: koridorlar [baş e, b, son e, b, boy]}`; e, b bölgenin köşesinden
   0,00001°. Sınır 0 = bilinmiyor, eksi = `s` sırası; yön: çektiği aracın gidiş yönü, −1 bilinmiyor, 360'ın katı eklenmişse o kadar metrelik dar pay
@@ -707,7 +718,7 @@ gereken kurallar:
 
 **Yol tarifi** (510, 515): varınca kendiliğinden kapanır, sözleri de kesilir (`sesNoktaSil`); iki yer arası ("Çorum'dan Yozgat'a") `ytAc({…, bas: {ad, ll}})`.
 Yol ancak yol alınıp sonuna gelinince biter: başlanan yere dönen yolda, durağa girilip yol yeniden hesaplanırken "ulaştınız" denmez. Yol, telefonun
-bilinen konumlarının en yenisinden başlar (`ytBenKonum`).
+bilinen konumlarının en yenisinden başlar (`ytBenKonum`). Dönüşleri, sesi, kamerası: yukarıda "Yolda yönlendirme".
 
 **Sesli yardımcı** (770, 780)
 - Soru ("mola bitti mi"), olumsuz söz ("molayı bitirme", "kaza yok") ve sonraya bırakılan iş ("Ilgaz'ı geçtikten sonra…", "saat sekizde mola
@@ -798,7 +809,9 @@ gelişmiş ayar eklenmez.
   söylenecek söz önceden üretilir). Sıra ve yedek mantığı `js/160`. **Uyarı sessiz kalmaz**: ses dosyaları inmemişse, motor 4,5 sn'de
   yetişmezse ya da ses bağlamı açılamazsa aynı sözü telefonun sesi okur.
 - **Söyleniş** `js/158` `konusmaMetni`: sayı, saat, plaka, rütbe, kısaltma söze çevrilir; iki ses de aynı metni okur, motorda metin
-  düzeltmesi yoktur. Yeni kısaltma buraya eklenir, `sinama/soylenis.mjs`'e örneği yazılır.
+  düzeltmesi yoktur. Yeni kısaltma buraya eklenir, `sinama/soylenis.mjs`'e örneği yazılır. Kurallar ülkenin bütün yol ve yer adlarında (185 bin) tarandı
+  (v262): unvanlar ("Şht. Uzm. Çvş."), noktasız kısaltmalar, Roma rakamı, sıra sayısı ("25/1. Sokak"), söylenemeyen kısaltmanın harf harf okunması. Yol ve yer adı
+  söz içine `soyYolAdi` ile konur: adda sayıdan sonraki nokta hep sıra sayısıdır.
 - **Birimler** `js/160` `sozBol`: söz cümlelere, kalıp söz ek yerinden bölünür ("300 metre sonra | sağa dönün | Cumhuriyet Caddesi").
   Sık geçen birimler (uzaklık, manevra, hız uyarısı, sabit uyarılar) paketle **hazır ses** olarak iner: motor açılmadan, gecikmesiz
   çalınır. Sabit bir uyarı metni değişir ya da eklenirse `ses-modeli/kaynak/hazir-sozler.mjs`'e de yazılır; yazılmazsa bozulmaz, motor

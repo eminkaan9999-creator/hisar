@@ -3,6 +3,13 @@
    Leaflet'in kendi sınıfları (.leaflet-…) burada koyu temaya uyarlanır; uygulamanın başka haritaları da aynı görünümü alır. */
 
 /* ── Leaflet denetimleri: kaynak yazısı ve yakınlaştırma ── */
+/* harita gidiş yönüne dönerken bu kap ters yöne çevrilir (040 donUygula): kutusu haritanınki olmazsa kaynak yazısı ekranın dışında kalıyordu (v262) */
+.hrt-harita .leaflet-control-container {
+  position: absolute;
+  z-index: 800;
+  inset: 0;
+  pointer-events: none;
+}
 .hrt-harita .leaflet-control-attribution {
   max-width: calc(100vw - 72px);
   margin: 0;

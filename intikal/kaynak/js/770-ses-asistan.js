@@ -570,7 +570,7 @@ function asYolCevap(no, ll) {
     L_ = ISR.bild
       .filter(x => +x.no === no)
       .concat(kam ? (ll ? ISR.kamT : ISR.kam).filter(x => x.tur !== 2 && kam(x)) : [])
-      .map(x => ({ x, m: ll ? hav(ll, x.ll) : x.d == null ? -1 : x.d - prog }))
+      .map(x => ({ x, m: ll ? hav(ll, x.ll) : x.d == null ? -1 : x.d - isrYol().a }))
       .filter(y => y.m > 0 && y.m < (ll ? 50000 : Infinity))
       .sort((a, b) => a.m - b.m),
     ad_ = { 9: 'yoğun trafik', 10: 'kaza', 11: 'yol çalışması', 12: 'kapalı yol', 13: 'polis kontrolü' }[no];

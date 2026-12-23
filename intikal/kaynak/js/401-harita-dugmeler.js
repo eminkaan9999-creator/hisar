@@ -20,7 +20,7 @@ $('bOrtala').onclick = () => {
   NV.dondur = false;
   NV.zElleT = 0;
   NV.zT = 0;
-  if (watchId != null && !CS.izle) {
+  if (watchId != null ? !CS.izle : YT.nav) {
     if (NV.acik) navBitir();
     follow = true;
     takipYaz();

@@ -104,8 +104,17 @@ const YER_D = yerDosyalari(YERLER);
 let yerAriza = '';
 const yerVer = ad => (yerAriza && /^b\//.test(ad) ? null : YER_D[ad]);
 
-// Sahte yol tarifi (OSRM): her bacak düz çizgi; adımlar: yola çık, 1/3'te sağa, 2/3'te sola dön, var. İki noktalı istekte
-// seçenek olarak ikinci (daha uzun, ortası kaydırılmış) bir yol da verilir.
+// Sahte yol tarifi (OSRM): her bacağın üçte biri düz gider, sağa döner, kısa bir sokağın sonunda sola dönüp varır. İki noktalı istekte seçenek
+// olarak ikinci (sokağı daha uzun) bir yol da verilir. Dönüşler çizgide gerçekten vardır: uygulama çizgiye uymayan dönüşü yazmaz (512)
+const dirsek = (a, b, yana) => {
+  const k = Math.cos((a[0] * Math.PI) / 180),
+    dx = (b[1] - a[1]) * k,
+    dy = b[0] - a[0],
+    h = Math.hypot(dx, dy) || 1,
+    p = [a[0] + dy / 3, a[1] + (b[1] - a[1]) / 3],
+    y = Math.min(yana, mesafe(a, b) / 4) / 111320;
+  return [a, p, [p[0] - (dx / h) * y, p[1] + ((dy / h) * y) / k], b];
+};
 const hav = (a, b) => {
   const r = Math.PI / 180,
     dLa = (b[0] - a[0]) * r,
@@ -119,54 +128,42 @@ function osrmAdimli(url) {
     .split(';')
     .map(x => x.split(',').map(Number))
     .map(([lon, lat]) => [lat, lon]);
-  const yolKur = kay => {
+  const yolKur = yana => {
     const legs = [],
       tum = [];
     let toplam = 0;
     for (let i = 0; i < N.length - 1; i++) {
-      const a = N[i],
-        b = N[i + 1],
-        orta = [(a[0] + b[0]) / 2 + kay, (a[1] + b[1]) / 2 + kay];
-      const g = [];
-      for (const [p, q] of [
-        [a, orta],
-        [orta, b]
-      ])
-        for (let k = 0; k < 12; k++) g.push([p[0] + ((q[0] - p[0]) * k) / 12, p[1] + ((q[1] - p[1]) * k) / 12]);
-      g.push(b);
-      const kum = [0];
-      for (let k = 1; k < g.length; k++) kum.push(kum[k - 1] + hav(g[k - 1], g[k]));
-      const d = kum[kum.length - 1];
-      const nokta = o =>
-        g[
-          Math.min(
-            g.length - 1,
-            kum.findIndex(x => x >= d * o)
-          )
-        ];
-      const parca = (o1, o2) => g.filter((_, k) => kum[k] >= d * o1 - 1 && kum[k] <= d * o2 + 1).map(p => [p[1], p[0]]);
-      const adim = (tur, yon, o1, o2) => ({
-        distance: +(d * (o2 - o1)).toFixed(1),
-        duration: +((d * (o2 - o1)) / 15).toFixed(1),
+      const Q = dirsek(N[i], N[i + 1], yana),
+        // köşeler arası 12 parça
+        P = [0, 1, 2].map(k => Array.from({ length: 13 }, (_, n) => [0, 1].map(e => Q[k][e] + ((Q[k + 1][e] - Q[k][e]) * n) / 12))),
+        U = [0, 1, 2].map(k => mesafe(Q[k], Q[k + 1])),
+        yon = [0, 1, 2].map(k => {
+          const c = Math.cos((Q[k][0] * Math.PI) / 180);
+          return Math.round((Math.atan2((Q[k + 1][1] - Q[k][1]) * c, Q[k + 1][0] - Q[k][0]) * 180) / Math.PI + 360) % 360;
+        }),
+        d = U[0] + U[1] + U[2];
+      const adim = (tur, yan, k) => ({
+        distance: +(U[k] || 0).toFixed(1),
+        duration: +((U[k] || 0) / 15).toFixed(1),
         name: 'Sahte Bulvarı',
         ref: '',
         mode: 'driving',
-        geometry: { type: 'LineString', coordinates: o2 > o1 ? parca(o1, o2) : [[nokta(o1)[1], nokta(o1)[0]]] },
+        geometry: { type: 'LineString', coordinates: (P[k] || [Q[3]]).map(p => [p[1], p[0]]) },
         maneuver: {
           type: tur,
-          ...(yon ? { modifier: yon } : {}),
-          location: [nokta(o1)[1], nokta(o1)[0]],
-          bearing_before: 0,
-          bearing_after: 0
+          ...(yan ? { modifier: yan } : {}),
+          location: [Q[k][1], Q[k][0]],
+          bearing_before: k ? yon[k - 1] : 0,
+          bearing_after: k < 3 ? yon[k] : 0
         }
       });
       legs.push({
         distance: +d.toFixed(1),
         duration: +(d / 15).toFixed(1),
         summary: 'Sahte Bulvarı',
-        steps: [adim('depart', '', 0, 1 / 3), adim('turn', 'right', 1 / 3, 2 / 3), adim('turn', 'left', 2 / 3, 1), adim('arrive', '', 1, 1)]
+        steps: [adim('depart', '', 0), adim('turn', 'right', 1), adim('turn', 'left', 2), adim('arrive', '', 3)]
       });
-      tum.push(...(i ? g.slice(1) : g));
+      tum.push(...P.flatMap((L, k) => (i || k ? L.slice(1) : L)));
       toplam += d;
     }
     return {
@@ -178,8 +175,8 @@ function osrmAdimli(url) {
       weight: +(toplam / 15).toFixed(1)
     };
   };
-  const routes = [yolKur(0)];
-  if (N.length === 2 && url.searchParams.get('alternatives')) routes.push(yolKur(0.004));
+  const routes = [yolKur(160)];
+  if (N.length === 2 && url.searchParams.get('alternatives')) routes.push(yolKur(400));
   return {
     durum: 200,
     tur: 'application/json; charset=utf-8',
@@ -722,7 +719,7 @@ async function kategoriBolumu(dunya, A, B) {
     L.map(x => [...x.querySelectorAll('.satir-ad, .satir-alt')].map(e => e.textContent).join(' / '))
   );
   dogrula(yolda.length === 2, 'yalnız yolumuzdaki iki istasyon çıkmalı: ' + yolda.join(' | '));
-  dogrula(/^Örnek Enerji \/ \d+ m ileride · solda · varış.\d\d\.\d\d \/ /.test(yolda[0]), 'ilk istasyon yanlış: ' + yolda[0]);
+  dogrula(/^Örnek Enerji \/ \d+ m ileride · solda · varış.(yarın.)?\d\d\.\d\d \/ /.test(yolda[0]), 'ilk istasyon yanlış: ' + yolda[0]);
   dogrula(yolda[1].startsWith(UZUN_AKARYAKIT + ' / 1,3 km ileride · sağda · varış'), 'ikinci istasyon yanlış: ' + yolda[1]);
   dogrula((await metin(A, '#katBas')) === 'AkaryakıtYolunuzda · 2 yer', 'başlıkta tür ve sayı yok: ' + (await metin(A, '#katBas')));
   await resim(A, 'kategori', 'akaryakit');
@@ -756,7 +753,7 @@ async function kategoriBolumu(dunya, A, B) {
   dogrula(!(await p.$('#ovKat.open')), 'yer seçilince kategori penceresi kapanmalı');
   const ic = await metin(A, '#pdIc');
   dogrula(/Pzt-Cum 08\.00-17\.00; Cmt kapalı/.test(ic), 'çalışma saatleri Türkçe değil: ' + ic);
-  dogrula(/İleride/.test(ic) && /Yoldan/.test(ic) && /Varış\d\d\.\d\d/.test(ic), 'güzergaha göre konum yok: ' + ic);
+  dogrula(/İleride/.test(ic) && /Yoldan/.test(ic) && /Varış(yarın.)?\d\d\.\d\d/.test(ic), 'güzergaha göre konum yok: ' + ic);
   const tel = await p.evaluate(() => ({
     gizli: document.getElementById('pdTel').hidden,
     href: document.getElementById('pdTel').getAttribute('href')
@@ -1103,10 +1100,7 @@ async function yolTarifiBolumu(dunya, A, B) {
   await p.click('#ytAdim summary');
   await p.waitForFunction(() => document.querySelectorAll('#ytAdimIc .satir').length === 4);
   const adimlar = await p.$$eval('#ytAdimIc .satir-ad', L => L.map(x => x.textContent));
-  dogrula(
-    adimlar.join('|') === 'Yola çıkın, Sahte Bulvarı üzerinden|Sağa dönün|Sola dönün|Varış noktasına ulaştınız',
-    'adımlar yanlış: ' + adimlar.join(' | ')
-  );
+  dogrula(adimlar.join('|') === 'Yola çıkın|Sağa dönün|Sola dönün|Varış noktası', 'adımlar yanlış: ' + adimlar.join(' | '));
   await resim(A, 'yol-tarifi', 'adimlar');
   await p.click('#ytAdim summary');
   // değiştir: sıra ters döner, yol yeniden hesaplanır
@@ -1150,6 +1144,7 @@ async function yolTarifiBolumu(dunya, A, B) {
     return !n.hidden && document.getElementById('ytUst').hidden && document.getElementById('ytAlt').hidden;
   });
   await ustusteYok(A, '#ytNav', 'yönlendirme şeridi');
+  await ustusteYok(A, '#ytSur', 'kalan yol ve varış şeridi');
   dogrula((await metin(A, '#ytNavTal')) === 'Sağa dönün', 'ilk manevra "Sağa dönün" olmalı: ' + (await metin(A, '#ytNavTal')));
   // bütün işler telefonun tek konum izlemesini paylaşır (v248): ikinci izleme açılmaz
   dogrula((await izleyen()) === 1, 'yönlendirme sırasında tek konum izlemesi olmalı: ' + (await izleyen()));
@@ -1165,14 +1160,18 @@ async function yolTarifiBolumu(dunya, A, B) {
   });
   await resim(A, 'yol-tarifi', 'yonlendirme');
   await tasmaYok(A, '#ytNav', 'yönlendirme kartı');
-  const yurut = await konumYurut(A, {
-    dan: BAS,
-    a: F1,
-    hiz: 40,
-    adim: 500,
-    sure: 60000,
-    kadar: () => p.evaluate(() => document.getElementById('ytNav').hidden)
-  });
+  await tasmaYok(A, '#ytSur', 'kalan yol ve varış şeridi');
+  const Q = dirsek(BAS, F1, 160);
+  let yurut = null;
+  for (let k = 0; k < 3; k++)
+    yurut = await konumYurut(A, {
+      dan: Q[k],
+      a: Q[k + 1],
+      hiz: 40,
+      adim: 500,
+      sure: k < 2 ? 20000 : 60000,
+      kadar: k < 2 ? null : () => p.evaluate(() => document.getElementById('ytNav').hidden)
+    });
   dogrula(yurut.kosul, 'varışta yönlendirme bitmedi');
   await toastBekle(A, /Varış noktasına ulaştınız/);
   const tal = await p.evaluate(() => ({ L: window.__ytTal, n: window.__ytYazim }));
@@ -1182,7 +1181,7 @@ async function yolTarifiBolumu(dunya, A, B) {
   await p.waitForFunction(
     () =>
       !document.body.classList.contains('ytAcik') &&
-      ['ytUst', 'ytAlt', 'ytNav'].every(i => document.getElementById(i).hidden) &&
+      ['ytUst', 'ytAlt', 'ytNav', 'ytSur'].every(i => document.getElementById(i).hidden) &&
       !document.querySelector('.yt-pin, .yt-balon, .yt-ben')
   );
   dogrula((await izleyen()) <= Math.max(1, izleyen0), 'varışta fazladan konum izlemesi kaldı: ' + (await izleyen()));
@@ -1196,7 +1195,7 @@ async function yolTarifiBolumu(dunya, A, B) {
   await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
   await p.click('#ytOzet [data-is="basla"]');
   await p.waitForFunction(() => !document.getElementById('ytNav').hidden);
-  await dokunmaAlani(A, '#ytNav', 'yönlendirme kartı');
+  await dokunmaAlani(A, '#ytSur', 'kalan yol ve varış şeridi');
   await p.click('#ytBitir');
   await p.waitForFunction(() => document.getElementById('ytNav').hidden && !document.getElementById('ytAlt').hidden);
   await p.click('#ytKapat2');
@@ -1205,7 +1204,7 @@ async function yolTarifiBolumu(dunya, A, B) {
     pin: document.querySelectorAll('.yt-pin, .yt-balon, .yt-ben').length,
     ust: document.getElementById('ytUst').hidden,
     alt: document.getElementById('ytAlt').hidden,
-    nav: document.getElementById('ytNav').hidden
+    nav: document.getElementById('ytNav').hidden && document.getElementById('ytSur').hidden
   }));
   dogrula(!temiz.pin && temiz.ust && temiz.alt && temiz.nav, 'kapatınca temizlenmedi: ' + JSON.stringify(temiz));
   await p.waitForFunction(() => !(history.state && history.state.hk), null, { timeout: 5000 });
@@ -1284,7 +1283,7 @@ async function yolSonuBolumu(dunya, A) {
   await A.konumAyarla(...doguda(0), { hiz: 0 });
   await uyu(1500);
   dogrula(await yoldaMi(), 'başladığı yere dönen yol tarifi başlar başlamaz bitti');
-  dogrula(/^[56](,\d)? km kaldı/.test(await kalan()), 'dönüşlü yolun kalanı: ' + (await kalan()));
+  dogrula(/^[56](,\d)? km·varış (yarın )?\d\d\.\d\d$/.test(await kalan()), 'dönüşlü yolun kalanı: ' + (await kalan()));
   await p.evaluate(() => ytKapat());
   await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
   // 2) durak yolun 150 m içinde, araç durağın hizasına 15 m kala yoldan çıkar; yol servisi geç yanıt verir
@@ -1309,7 +1308,7 @@ async function yolSonuBolumu(dunya, A) {
   gec = 0;
   await A.konumAyarla(...doguda(650), { hiz: 10, yon: 90 });
   await uyu(600);
-  dogrula((await yoldaMi()) && /^5(,\d)? km kaldı/.test(await kalan()), 'duraktan sonra yolun kalanı sürmeli: ' + (await kalan()));
+  dogrula((await yoldaMi()) && /^5(,\d)? km·varış/.test(await kalan()), 'duraktan sonra yolun kalanı sürmeli: ' + (await kalan()));
   await p.evaluate(() => ytKapat());
   await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
 }

@@ -748,10 +748,15 @@ async function yolAgiEskiSil() {
   for (const r of await c.keys()) if (/\/harita-tr\/yol\/ag/.test(r.url) && !r.url.includes(YA_DOSYA) && (await c.delete(r))) n++;
   store.set('it_yolSil261', { t: Date.now(), n });
 }
+// Yol ağı bu telefona inmiş mi (kayıttan; önbellek beklenmez: iPhone'da uyanırken saniyeler sürebilir)
+function yolAgiIndi() {
+  return store.get('it_yolAg') === YA_DOSYA;
+}
 /* Yol ağı (≈12 MB) yola çıkılmadan telefonda olsun: güvenli modda yol da dönüşler de onunla bulunur, bağlantı yokken de çıkılabilir. Normal
-   modda yalnız eskisi inmiş telefona iner. Hizmet işçisi saklar */
+   modda da iner (v262; önceden yalnız eskisi inmiş telefona): yol servisi yanıt vermeyince ve bağlantı yokken yol, tarif ondan hesaplanır.
+   Hizmet işçisi saklar */
 async function yolAgiIndir() {
-  if (store.get('it_yolAg') === YA_DOSYA || (!GUV && !(store.get('it_yolSil261') || {}).n)) return;
+  if (yolAgiIndi()) return;
   if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return;
   try {
     if (!(await syAgVar())) {
@@ -760,6 +765,9 @@ async function yolAgiIndir() {
       await r.arrayBuffer();
     }
     store.set('it_yolAg', YA_DOSYA);
+    // servis yanıt vermediği için düz çizgi kalan bacaklar varsa artık telefonda hesaplanır
+    RY.ara = 60000;
+    rotaArkadaTamamla();
   } catch (_) {}
 }
 /* Telefondaki harita parçalarının düzeni: güvenli modda yabancı harita bir kez silinir, eski sürümlerin fazlası silinir, kalan önbellekler tek

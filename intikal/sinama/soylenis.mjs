@@ -12,7 +12,9 @@ const K = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'kaynak'
 const oku = f => fs.readFileSync(path.join(K, f), 'utf8');
 const bolucu = /\nfunction sozBol\([\s\S]*?\n\}\n/.exec(oku('160-ses-uyari.js'));
 if (!bolucu) throw new Error('160 içinde sozBol bulunamadı');
-const { konusmaMetni, sozBol } = new Function(oku('158-ses-soylenis.js') + bolucu[0] + '\nreturn { konusmaMetni, sozBol };')();
+const { konusmaMetni, sozBol, soyYolAdi } = new Function(
+  oku('158-ses-soylenis.js') + bolucu[0] + '\nreturn { konusmaMetni, sozBol, soyYolAdi };'
+)();
 
 if (process.argv[2]) {
   const m = konusmaMetni(process.argv.slice(2).join(' '));
@@ -66,8 +68,38 @@ const ORNEK = [
   ['2. çıkıştan çıkın', 'ikinci çıkıştan çıkın'],
   ['3. durağa ulaştınız', 'üçüncü durağa ulaştınız'],
   ['1254. Sok.', 'bin iki yüz elli dördüncü Sokak'],
-  // cümle sonundaki sayı sıra sayısı değildir
+  ['25/1. Sokak', 'yirmi beş bölü birinci Sokak'],
+  ['100 metre sonra sağa dönün, 1254/3 Sokak', 'yüz metre sonra sağa dönün, bin iki yüz elli dört bölü üç Sokak'],
+  // cümle sonundaki sayı sıra sayısı değildir, saat de
   ['Hız sınırı 90. Hızınız 104. Hızınızı düşürün.', 'Hız sınırı doksan. Hızınız yüz dört. Hızınızı düşürün.'],
+  ['Varış 14.20. Konvoy duruyor', 'Varış on dört yirmi. Konvoy duruyor'],
+  ['Kalkış 06.30. Araç hazır', 'Kalkış sıfır altı otuz. Araç hazır'],
+  // yol adları (telefondaki yol ağının 119 bin adı okunup düzeltildi, v262)
+  ['75. Yıl Caddesi', 'yetmiş beşinci Yıl Caddesi'],
+  ['100. YIL BLV.', 'yüzüncü Yıl Bulvarı'],
+  ['15 Temmuz Şehitler Köprüsü', 'on beş Temmuz Şehitler Köprüsü'],
+  ['1. Ara Sokak', 'birinci Ara Sokak'],
+  ['Adliye 1.Sk', 'Adliye birinci Sokak'],
+  ['287 sk.', 'iki yüz seksen yedi Sokak'],
+  ['C311. Sokak', 'ce üç yüz on birinci Sokak'],
+  ['5.San. Caddesi', 'beşinci Sanayi Caddesi'],
+  ['II. Beyazıt Köprüsü', 'ikinci Beyazıt Köprüsü'],
+  ['V. Cadde', 'beşinci Cadde'],
+  ['Bolu III Tüneli', 'Bolu üç Tüneli'],
+  ['Prof. Dr. Ali Kaya Cd', 'Profesör Doktor Ali Kaya Caddesi'],
+  ['Şht. Uzm. Çvş. Can Kaya Sokağı', 'Şehit Uzman Çavuş Can Kaya Sokağı'],
+  ['Şht.J.Er Can Kaya Cad.', 'Şehit je Er Can Kaya Caddesi'],
+  ['Şh. Üst. Çvş. Can Kaya Sk.', 'Şehit Üstçavuş Can Kaya Sokak'],
+  ['M.T.A. Sokak', 'me te a Sokak'],
+  ['Dudullu O. S. B. Kavşağı', 'Dudullu o se be Kavşağı'],
+  ['İBB Köprüsü', 'i be be Köprüsü'],
+  ['DSİ Sokak', 'de se i Sokak'],
+  ['TOKİ Caddesi', 'Toki Caddesi'],
+  ['KARS yönü', 'Kars yönü'],
+  ['TNK.TĞM. CAN KAYA', 'Tank Teğmen Can Kaya'],
+  ['G Blok', 'ge Blok'],
+  ['Mng Kargo', 'me ne ge Kargo'],
+  ['30 san. bekleyin', 'otuz saniye bekleyin'],
   // plaka, yol, telefon
   ['06 DNM 245', 'sıfır altı de ne me iki yüz kırk beş'],
   ['06 TNK 042 plakalı araç', 'sıfır altı te ne ke sıfır kırk iki plakalı araç'],
@@ -105,6 +137,13 @@ const ORNEK = [
   ['', ''],
   [null, ''],
   ['…', '']
+];
+// yolun adı söz içinde (soyYolAdi)
+const YOL = [
+  ['2. Gül Sokak', 'ikinci Gül Sokak'],
+  ['Toptancılar 12. Yeni Sokak', 'Toptancılar on ikinci Yeni Sokak'],
+  ['Akpınar - Kocapınar Yolu', 'Akpınar Kocapınar Yolu'],
+  ['D400 · Atatürk Caddesi', 'de dört yüz, Atatürk Caddesi']
 ];
 // birimler: [söz, [motora verilen metinler]]
 const BIRIM = [
@@ -146,6 +185,7 @@ for (const [y, b] of ORNEK) {
   if (/[^\p{L}\s.,!?:]/u.test(s)) bak(y + ' (yalnız harf ve noktalama kalmalı)', s, '—');
   bak(y + ' (ikinci kez)', konusmaMetni(s), s); /* kendi çıktısını değiştirmez: iki kez geçen söz bozulmaz */
 }
+for (const [y, b] of YOL) bak(y + ' (yol adı)', konusmaMetni(soyYolAdi(y)), b);
 for (const [y, b] of BIRIM)
   bak(
     y,
@@ -176,5 +216,7 @@ bak(
     .toLocaleLowerCase('tr'),
   uzun.replace(/[.,]/g, '').toLocaleLowerCase('tr')
 );
-console.log((kalan ? kalan + ' örnek tutmadı' : 'söyleniş tamam') + ' · ' + (ORNEK.length + BIRIM.length + AYRI.length + 2) + ' örnek');
+console.log(
+  (kalan ? kalan + ' örnek tutmadı' : 'söyleniş tamam') + ' · ' + (ORNEK.length + YOL.length + BIRIM.length + AYRI.length + 2) + ' örnek'
+);
 process.exit(kalan ? 1 : 0);

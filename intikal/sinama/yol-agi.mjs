@@ -52,7 +52,7 @@ const LISTE = [
   ]
     .join(' ')
     .split(' '),
-  G = new Function('hav', 'yonDer', LISTE.map(al).join('\n') + '\nreturn { ygOku, ygCizgi, ygListe, ygYolu, ygYerlestir };')(
+  G = new Function('hav', 'yonDer', LISTE.map(al).join('\n') + '\nreturn { ygOku, ygCizgi, ygListe, ygYolu, ygYerlestir, ygYolAdi };')(
     F.hav,
     F.yonDer
   );
@@ -66,6 +66,14 @@ const donusler = r => {
   return { L, dusen: H.length - G.ygYerlestir(P, C, H).length };
 };
 const yazi = m => m.e + (G.ygYolu(m) ? ' [' + G.ygYolu(m) + ']' : '');
+// Açık verideki eksik yazılış tamamlanır, kendi adı öyle olan olduğu gibi kalır
+esit(
+  'yolun adı',
+  ['Karataş Cadde', 'Dereköy Bulvar', 'Ilıca Caddesi', 'Orta Cadde', 'Mavi Bulvar', '12. Cadde', 'Cadde'].map(ad =>
+    G.ygYolAdi({ name: ad, ref: '' })
+  ),
+  ['Karataş Caddesi', 'Dereköy Bulvarı', 'Ilıca Caddesi', 'Orta Cadde', 'Mavi Bulvar', '12. Cadde', 'Cadde']
+);
 
 /* ---------- uydurma ağ ----------
    Yol: { s: sınıf, ad, no, yer: tabela, bag: bağlantı, gob: göbek, tek: çizildiği yönde tek yön, cik: çıkış numarası, p: [[doğu m, kuzey m]…] }.
@@ -295,6 +303,19 @@ const DEVLET = { s: 2, ad: 'Sahte Devlet Yolu', no: 'D999' },
   esit('otoyolda düz giderken çıkış söylenmez', git(A, [-2500, 0], [2500, 0]).S, []);
 }
 {
+  // ayrımda yanlış kola giren araç: 15 m yanındaki, az önce ayrıldığı yolda sayılmaz; girdiği kolun yolu verilir (v262)
+  const A = uydurma([
+      { ...DEVLET, tek: 1, p: [[-2000, 0], [0, 0], [2500, 0], [4000, 0]] }, // prettier-ignore
+      { s: 4, bag: 1, tek: 1, p: [[0, 0], [100, -15], [800, -15], [1000, -200]] }, // prettier-ignore
+      { s: 4, ad: 'Pazar Caddesi', p: [[1000, -200], [1500, -200], [2500, -200], [2500, 0]] } // prettier-ignore
+    ]),
+    kol = git(A, [400, -13], [3500, 0], { yon: [90, null] });
+  esit('yanlış kola giren aracın yolu o koldan başlar', kol.S, ['Yolun sonunda sağa dönün [D999 · Sahte Devlet Yolu]']);
+  dogru('yol girilen kolun uzunluğundadır', kol.r.distance > 3300 && kol.r.distance < 3700, kol.r.distance);
+  esit('yolunda giden araç, yandaki kolda sayılmaz', git(A, [400, -3], [3500, 0], { yon: [90, null] }).S, []);
+  esit('iki yolun arasında kalan konum hızlı yoldadır', git(A, [400, -9], [3500, 0], { yon: [90, null] }).S, []);
+}
+{
   const kay = ad =>
     uydurma([
       { ...okul, p: [[0, -600], [0, 0]] }, // prettier-ignore
@@ -518,9 +539,9 @@ const YOLLAR = [
       'Sola dönün [Gürsel Sok.]',
       'Yolun sonunda sağa dönün [D010 · Samsun-Ordu yolu]',
       'Yol ayrımında solda kalın [D010 · Samsun-Ordu yolu]',
-      'Göbekte 2. çıkıştan çıkın [Şehit Yalçın Yamaner Bulvar]',
-      'Göbekte 2. çıkıştan çıkın [Şehit Yalçın Yamaner Bulvar]',
-      'Göbekte 2. çıkıştan çıkın [Şehit Yalçın Yamaner Bulvar]',
+      'Göbekte 2. çıkıştan çıkın [Şehit Yalçın Yamaner Bulvarı]',
+      'Göbekte 2. çıkıştan çıkın [Şehit Yalçın Yamaner Bulvarı]',
+      'Göbekte 2. çıkıştan çıkın [Şehit Yalçın Yamaner Bulvarı]',
       'Yol ayrımında sağda kalın [D010 · Atatürk Bulvarı]'
     ]
   ],

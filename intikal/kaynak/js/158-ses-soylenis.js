@@ -28,7 +28,10 @@ const SOY = {
   // kontrol noktası kodları (harfleri birleşik okunur)
   kod: { YKN: 'Yeke ne', YÇN: 'Yeçe ne', YBN: 'Yebe ne' },
   // sesli harfi olduğu hâlde harf harf okunanlar (sesli harfi olmayan kısaltmalar zaten harf harf okunur; "AFAD", "TEM" sözcük gibi)
-  harfHarf: new Set(['AÜB', 'AVM', 'OSB', 'ODTÜ', 'İETT', 'ABD', 'AB', 'ID', 'IP', 'USB']),
+  harfHarf: new Set(['AÜB', 'ODTÜ', 'İETT', 'İTÜ', 'EAH', 'AB', 'ID', 'IP', 'USB']),
+  // kısa kısaltma söylenemiyorsa ("MTA", "İBB", "AVM") harf harf okunur: sözcük bu iki ünsüzden başkasıyla başlamaz, bitmez
+  bas: /^(?:[AEIİOÖUÜÂÎÛ]|[^AEIİOÖUÜÂÎÛ][AEIİOÖUÜÂÎÛ]|[BDFGKPT]R|[BFGKPS]L|S[KMNPT])/,
+  son: /(?:[AEIİOÖUÜÂÎÛ].?|[LNRSŞ][ÇKPTJ]|[LR][FMSŞV]|NS|RN|RZ|[FHVY][KTH]|Y[LMNR]|KS|KT|PT|LL|MB)$/,
   kural: null
 };
 // Türkçe küçük harf
@@ -81,6 +84,8 @@ function soyEk(soz, ek) {
   }
   return /dört$/.test(soz) && /^[aeıioöuü]/.test(ek) ? soz.slice(0, -1) + 'd' + ek : soz + ek;
 }
+// Romen rakamı: "IV" → 4
+const soyRomen = s => [...s].reduce((t, h, i, L) => t + (h === 'I' && /[VX]/.test(L[i + 1] || '') ? -1 : { I: 1, V: 5, X: 10 }[h]), 0);
 // Harf harf: "DNM" → "de ne me"
 const soyHarf = s =>
   [...s.toLocaleUpperCase('tr-TR')]
@@ -94,7 +99,8 @@ const soySaat = (s, d) => soySayi(s) + ' ' + soySayi(d);
 // Büyük harfle yazılmış sözcük: kısaltmaysa harf harf ("GPS"), değilse sıradan yazım ("AKPINAR" → "Akpınar")
 function soyBuyuk(w, ek) {
   if (SOY.kod[w]) return soyHarfEk(SOY.kod[w], ek);
-  if (SOY.harfHarf.has(w) || !/[AEIİOÖUÜÂÎÛ]/.test(w)) return soyHarfEk(soyHarf(w), ek);
+  if (SOY.harfHarf.has(w) || !/[AEIİOÖUÜÂÎÛ]/.test(w) || (w.length < 5 && !(SOY.bas.test(w) && SOY.son.test(w))))
+    return soyHarfEk(soyHarf(w), ek);
   return w.charAt(0) + soyKucuk(w.slice(1) + (ek || ''));
 }
 // Kurallar: [desen, karşılık, bayrak]; yazılış sırasıyla uygulanır, ilk okumada bir kez derlenir. Desenin önüne "sözcük başı"
@@ -104,7 +110,7 @@ function soyKurallar() {
     EK = "(?:'(\\p{L}+))?",
     SAYI = '(\\d{1,3}(?:\\.\\d{3})+(?:,\\d+)?|\\d+(?:[.,]\\d+)?)',
     SS = '([01]\\d|2[0-3])[.:]([0-5]\\d)',
-    RUTBE = '(?=(?:Kd\\.\\s*)?(?:Asteğm|Atğm|Tğm|Ütğm|Yzb|Bnb|Yb|Alb|Tuğg|Tümg|Korg|Org|Astsb|Uzm|Onb|Çvş)\\.)',
+    RUTBE = '(?=(?:Kd\\.\\s*)?(?:Asteğm|Atğm|Tğm|Ütğm|Yzb|Bnb|Yb|Alb|Tuğg|Tümg|Korg|Org|Asts?b|Uzm|Onb|[BÜ]?çvş)\\.)',
     HIZ = 'km\\s*\\/\\s*(?:saat|sa|s|h)|kmh',
     // birim: desen → söz (uzun olan önce)
     BIRIM = [
@@ -125,10 +131,17 @@ function soyKurallar() {
       ['tl|₺', 'lira']
     ],
     BIRIMLER = '(?:' + BIRIM.map(b => b[0]).join('|') + '|kilometre|metre|dakika|saat|araç|kişi)' + SON,
-    // "2. çıkış", "3. durağa", "1254. Sok.": sayıdan sonraki nokta sıra sayısıdır
-    SIRALI =
-      '(?:çıkış|dura[kğ]|soka[kğ]|sok\\.|sk\\.|cadde|cad\\.|cd\\.|bulvar|bölü[kğ]|tabur|tugay|alay|tümen|kolordu|ordu|takım|manga|mevzi|' +
-      'kilometre|km|kat|sıra|nokta|ara[çc]|konvoy|grup|gün|saat|kez|kademe|kısım|bölge|şube|sayfa|madde|sefer|viyadük|tünel|köprü)',
+    // "2. çıkış", "3. durağa", "75. Yıl Caddesi", "1254. Sok.": sayıdan sonraki nokta sıra sayısıdır (büyük harfle yazılmışı da)
+    SIRALI = (
+      '(?:çıkış|dura[kğ]|soka[kğ]|(?:sok|sk|cad|cd)' +
+      SON +
+      '|cadde|yol|küme|bulvar|bölü[kğ]|tabur|tugay|alay|tümen|kolordu|ordu|takım|manga|mevzi|kilometre|km|kat|sıra|nokta|ara[çc]|konvoy|grup|gün|' +
+      'saat|kez|kademe|kısım|bölge|şube|sayfa|madde|sefer|viyadük|tünel|köprü|yıl|etap|çıkmaz|geçi[tdş]|aralı[kğ]|ara' +
+      SON +
+      '|çevre|sanayi|san\\.|blok|kordon)'
+    )
+      .replace(/ı/g, '[ıI]')
+      .replace(/i/g, '[iİ]'),
     duz = o => Object.entries(o);
   const L = [
     // adres, koordinat, MGRS, tarih-saat grubu (121600 ARA C 26), tarih, telefon numarası
@@ -179,12 +192,39 @@ function soyKurallar() {
       'J': 'Jandarma ',
       'Ks': '',
       'Hv\\.\\s*S(?:av|vn)': 'Hava Savunma '
-    }).map(([k, v]) => [k + '\\.\\s*' + RUTBE, () => v]),
+    }).map(([k, v]) => [k + '\\.\\s*' + RUTBE, () => v, 'i']),
+    // yol, okul, hastane adlarındaki unvanlar ("Şht. Uzm. Çvş. …", "Ord. Prof. Dr. …"); noktası unutulmuş olabilir ("!": nokta şart)
+    ...duz({
+      '[ŞS]ht': 'Şehit ',
+      '![ŞS]h': 'Şehit ',
+      'Ord(?=\\.\\s*Prof)': 'Ordinaryüs ',
+      'Pro?f': 'Profesör ',
+      'Doç': 'Doçent ',
+      'Dr': 'Doktor ',
+      '!Op(?=\\.\\s*Do?k?t?o?r)': 'Operatör ',
+      '!Av': 'Avukat ',
+      'Hz': 'Hazreti ',
+      'St': 'Sen ',
+      'Öğrt?|Öğt': 'Öğretmen ',
+      '!Müh': 'Mühendis ',
+      'Plt': 'Pilot ',
+      '!Jan': 'Jandarma ',
+      'Uzm|Uz(?=\\.\\s*Çvş)': 'Uzman ',
+      'Pls': 'Polis ',
+      'Pyd': 'Piyade ',
+      'Kdz': 'Karadeniz ',
+      '!Eğt': 'Eğitim ',
+      '!Arşt?': 'Araştırma ',
+      'Ast\\.?\\s*Sb|Asts?b': 'Astsubay ',
+      'Mrşl': 'Mareşal ',
+      '!Gn': 'General ',
+      '!Yrd': 'Yardımcı ',
+      '!Bl(?=\\.\\s*Kom)': 'Bölük '
+    }).map(([k, v]) => ['(?:' + k.replace('!', '') + ')(?:\\.' + (k[0] === '!' ? '' : '|' + SON) + ')\\s*(?=\\p{L})', () => v, 'i']),
     ...duz({
       'Tnk\\.\\s*': 'Tank ',
       'Dvl\\.\\s*Me\\.': 'Devlet Memuru',
       'Astsb\\.\\s*': 'Astsubay ',
-      'Uzm\\.\\s*(?=(?:Çvş|Onb)\\.)': 'Uzman ',
       'Kd\\.\\s*(?=\\p{Lu})': 'Kıdemli ',
       '(?:Tb\\.\\s*)K\\.\\s?lığı': 'Tabur Komutanlığı',
       '(?:Bl\\.\\s*)K\\.\\s?lığı': 'Bölük Komutanlığı',
@@ -196,13 +236,10 @@ function soyKurallar() {
       'Tb\\.\\s*K\\.': 'Tabur Komutanı',
       'Bl\\.\\s*K\\.': 'Bölük Komutanı',
       'Tk\\.\\s*K\\.': 'Takım Komutanı',
-      'Dr\\.\\s*': 'Doktor ',
       'No\\s?[.:]\\s*(?=\\d)': 'numara ',
       'vb\\.': 've benzeri',
       'vs\\.': 'vesaire',
-      'örn\\.': 'örneğin',
-      '(?:Blv|Bul)\\.': 'Bulvarı',
-      '(?:Mah|Mh)\\.': 'Mahallesi'
+      'örn\\.': 'örneğin'
     }).map(([k, v]) => [k, () => v]),
     ...duz({
       'Asteğm|Atğm': 'Asteğmen',
@@ -210,20 +247,56 @@ function soyKurallar() {
       'Tğm': 'Teğmen',
       'Yzb': 'Yüzbaşı',
       'Bnb': 'Binbaşı',
-      'Yb': 'Yarbay',
+      'Yb|Yrb': 'Yarbay',
       'Alb': 'Albay',
       'Tuğg': 'Tuğgeneral',
       'Tümg': 'Tümgeneral',
       'Korg': 'Korgeneral',
       'Org': 'Orgeneral',
-      'Üçvş': 'Üstçavuş',
-      'Bçvş': 'Başçavuş',
+      'Üçvş|Üst?\\.\\s*Çvş': 'Üstçavuş',
+      'Bçvş|B(?:a?ş)?\\.\\s*Çvş': 'Başçavuş',
       'Çvş': 'Çavuş',
       'Onb': 'Onbaşı'
-    }).map(([k, v]) => ['(?:' + k + ')\\.(?=(\\p{L})?)', h => v + (h ? ' ' : '')]),
-    ['(\\d+)\\.\\s?(?=' + SIRALI + ')', n => soySira(n) + ' ', 'i'],
-    ['(?:Cad|Cd)\\.', () => 'Caddesi'],
-    ['(?:Sok|Sk)\\.', () => 'Sokak'],
+    }).map(([k, v]) => ['(?:' + k + ')\\.(?=(\\p{L})?)', h => v + (h ? ' ' : ''), 'i']),
+    ['Çvş' + SON, () => 'Çavuş', 'i'],
+    ['Yzb' + SON, () => 'Yüzbaşı', 'i'],
+    ['(\\d+)\\/(\\d+)\\.\\s*(?=' + SIRALI + ')', (a, b) => soySayi(a) + ' bölü ' + soySira(b) + ' ', 'i'], // 25/1. Sokak
+    ['([a-zçğıöşü])\\s?-?\\s?(\\d+)\\.\\s*(?=' + SIRALI + ')', (h, n) => soyHarf(h) + ' ' + soySira(n) + ' ', 'i'], // C311. Sokak
+    ['(\\d+[.,:]\\s?)?(\\d+)\\s?\\.\\s*(?=' + SIRALI + ')', (o, n) => (o ? o + n + '. ' : soySira(n) + ' '), 'i'], // "14.20. Konvoy durdu" saattir
+    // "II. Abdülhamit Caddesi", "V. Cadde", "Sanayi III"
+    ['(X{0,3}(?:VI{1,3}|I[VX]|I{2,3}))\\.\\s*(?=\\p{L})', r => soySira(soyRomen(r)) + ' '],
+    ['([IVX])\\.\\s*(?=(?:Cad|Sok|Bulvar|Bölge|Etap|Çevre))', r => soySira(soyRomen(r)) + ' '],
+    ['(VI{1,3}|I[VX]|I{2,3})' + SON, r => soySayi(soyRomen(r))],
+    ['(\\d+)\\s?san' + SON + '\\.?', n => soySayi(n) + ' saniye', 'i'],
+    // adres kısaltmaları, noktasız da
+    ...duz({
+      'Cad|Cd': 'Caddesi',
+      'Sok|Sk': 'Sokak',
+      'Bulv|Blv|Bul(?=\\.)': 'Bulvarı',
+      'Mah|Mh': 'Mahallesi',
+      'Çk|Çkm': 'Çıkmazı',
+      'Kvş': 'Kavşağı',
+      'Şb': 'Şubesi',
+      'Koop': 'Kooperatifi',
+      'Apt': 'Apartmanı',
+      'Hst|Hast(?=\\.)': 'Hastanesi',
+      'Üniv(?=\\.)|Univ|[ÜU]nv': 'Üniversitesi',
+      'Mrk': 'Merkezi',
+      'Bşk': 'Başkanlığı',
+      'Bld': 'Belediyesi',
+      'Gç': 'Geçidi',
+      'Ykş': 'Yokuşu',
+      'Fbr': 'Fabrikası',
+      'San(?=\\.)': 'Sanayi',
+      'Md(?=\\.)': 'Müdürlüğü',
+      'Ptt': 'pe te te'
+    }).map(([k, v]) => ['(?:' + k + ')(?:\\.|' + SON + ')(?=(\\p{L})?)', h => v + (h ? ' ' : ''), 'i']),
+    ['No\\.\\s?lu' + SON, () => 'nolu', 'i'],
+    // "M.T.A. Sokak", "T.C.", "O. S. B.", "A.v.m"
+    [
+      '(\\p{Lu}(?:\\.\\s?\\p{Lu}|\\.\\p{Ll})+)(?:\\.|' + SON + ')' + EK,
+      (s, ek) => soyHarfEk(soyHarf(s.replace(/[^\p{L}]/gu, '')), ek) + ' '
+    ],
     // yüzde, aralık, birimli sayı ("4.2 km": nokta burada ondalık ayırıcıdır), tek başına birim
     ['%\\s?' + SAYI + '\\s?-\\s?%?' + SAYI + EK, (a, b, ek) => 'yüzde ' + soyOndalik(a) + ' ile ' + soyEk(soyOndalik(b), ek)],
     ['%\\s?' + SAYI + EK, (n, ek) => 'yüzde ' + soyEk(soyOndalik(n), ek)],
@@ -254,10 +327,18 @@ function soyKurallar() {
     ['[-−]' + SAYI + EK, (n, ek) => 'eksi ' + soyEk(soyOndalik(n), ek)],
     [SAYI + EK, (n, ek) => soyEk(soyOndalik(n), ek)],
     ['(\\p{Lu}{2,})' + EK + SON, soyBuyuk],
-    ['(\\p{Lu})\\.\\s?(?=\\p{Lu}\\p{Ll})', h => soyHarf(h) + ' '] /* adın baş harfi: cümle bitmiş sayılmasın */
+    ['(?!(?:By|My|Gym|Sky)' + SON + ')([B-DF-HJ-NP-TV-ZÇĞŞ][b-df-hj-np-tv-zçğş]{1,4})' + EK + SON, (s, ek) => soyHarfEk(soyHarf(s), ek)], // "Mng Kargo", "Lpg": sesli harfi yok
+    ['(\\p{Lu})\\.\\s?(?=\\p{Lu}\\p{Ll})', h => soyHarf(h) + ' '] /* adın baş harfi: cümle bitmiş sayılmasın */,
+    ['([B-DF-HJ-NP-TV-ZÇĞŞ])' + EK + SON, (h, ek) => soyHarfEk(soyHarf(h), ek)] // "B Blok", "D/G"
   ];
   return L.map(([d, f, b]) => [new RegExp('(^|[^\\p{L}\\p{N}])(?:' + d + ')', 'gu' + (b || '')), f]);
 }
+// Yolun, yerin adı söz içinde: "2. Gül Sokak" → "ikinci Gül Sokak" (cümlede sayıdan sonraki nokta cümlenin sonu olabilir, adda olamaz),
+// "Burdur - Karamanlı Yolu" arada durmadan okunur
+const soyYolAdi = ad =>
+  String(ad || '')
+    .replace(/(^|[\s,(])(\d{1,4})\.\s*(?=\p{L})/gu, (_, b, n) => b + soySira(n) + ' ')
+    .replace(/(\p{L})\s+[-–]\s+(?=\p{L})/gu, '$1 ');
 // Yazı → okunacak söz (yalnız harf, boşluk ve . , ! ? :)
 function konusmaMetni(t) {
   if (!SOY.kural) SOY.kural = soyKurallar();

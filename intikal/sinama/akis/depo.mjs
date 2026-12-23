@@ -12,7 +12,7 @@
 //   · dolu     telefonda yer yokken taşıma eski önbellekleri silmez, harita onlardan okunur; yer açılınca taşınır (güvenli modda orada
 //              kullanılmayan yabancı parçalar silinip kendi haritamıza yer açılır)
 //   · yolagi   yol ağının dosyası değişince telefondaki eskisi bir kez silinir, yenisi kendiliğinden iner (haritası çoktan inmiş telefonda da)
-//              ve bağlantı yokken okunur; normal modda yalnız eskisi olan telefona iner
+//              ve bağlantı yokken okunur; normal moddaki telefona da iner (v262)
 //   · kurulum  hizmet işçisinin güncellemesi hiçbir şeyi beklemez: dosyaları geç inen telefonda yeni işçi hemen denetimi alır, açılış onu
 //              beklemez; dosyalar arkada yenilenir, eksik kalan sonraki açılışta tamamlanır
 //   · bozuk    IndexedDB hiç açılamıyorsa parçalar eski düzendeki önbellekte saklanır, çevrimdışı harita yine açılır
@@ -788,7 +788,7 @@ const BOLUM = {
     const N = await ac({ tohum: [baska], depo: { it_depoTam: 1, it_trInd: inmis } });
     await sayfa(N, () => window.__tohum);
     await tur(N);
-    const n1 = await dosyalar(N);
+    const n1 = await bekleDosya(N, 'baska.gz,' + yeni);
     await sayfa(N, async () => {
       localStorage.removeItem('it_yolSil261');
       await (await caches.open('hisar-tr-sabit')).put(new URL('harita-tr/yol/ag.bin.gz', location.href).href, new Response('eski ağ'));
@@ -796,8 +796,8 @@ const BOLUM = {
     await tur(N);
     const n2 = await bekleDosya(N, 'baska.gz,' + yeni);
     yaz(
-      'yol ağı, normal mod: yalnız eskisi inmiş telefona yenisi iner',
-      n1 === 'baska.gz' && n2 === 'baska.gz,' + yeni,
+      'yol ağı, normal mod: orada da kendiliğinden iner (yol servisi yanıt vermeyince gerekir), eskisi silinir',
+      n1 === 'baska.gz,' + yeni && n2 === n1,
       JSON.stringify({ n1, n2 })
     );
     await N.kapat();

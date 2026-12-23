@@ -410,6 +410,28 @@ const BOLUMLER = {
     }
   },
 
+  bant: {
+    aciklama: 'ağır ağır çıkarken açılan "intikal başladı" bandı, araç hızlanınca haritanın üstünden kalkar',
+    async kos(o) {
+      const K = kurulumUret({ noktalar: KISA_NOKTALAR, birlik: 'Sınama Taburu' }); // kendi kanalı: öbür bölümlerin intikaline karışmaz
+      kurulumTanit(o.sunucu, K);
+      const c = cizgi(KISA_NOKTALAR),
+        hs = hazirHesap(o.sunucu, K, { profil: KISILER.kurucu, kurucu: true }),
+        T = await o.telefon('B-bant', { kurulum: K, hesap: hs, konum: c.L[0] }),
+        acik = () => T.page.evaluate(() => document.getElementById('banner').classList.contains('acik'));
+      await ilerlet(T, 3000);
+      await intikalBaslat(T);
+      await bekleyis(T, c.L[0], { dk: 1, adimSn: 10 });
+      // kavşağa ağır ağır yanaşırken hareket yazılır, bant açılır
+      const y = await surus(T, c, { dan: 0, a: 3000, hiz: 3.5, adimSn: 4, kadar: acik });
+      dogrula(await acik(), 'çıkışta "intikal başladı" bandı açılmadı');
+      await surus(T, c, { dan: y.m + 15, a: y.m + 500, hiz: 15, adimSn: 2 });
+      dogrula(!(await acik()), 'araç yarım dakikadır yolda, bant hâlâ haritanın üstünde');
+      o.not('bant araç yola koyulunca kalktı');
+      await intikalDurdur(T);
+      await T.kapat();
+    }
+  },
   sifirla: {
     aciklama: 'sonraki nokta geçilince öncekiler geçilmiş sayılır · takipte yön değişmez · sıfırlama onayı · biten intikalin üstüne yenisi',
     async kos(o) {
@@ -986,7 +1008,17 @@ const BOLUMLER = {
       await cek(B, 'izleme', 'komutan');
       // sürerken mola verilir: komutanda son hızı sürmez, araç tahminle yürütülmez
       const yavas = async () => (await ilerlet(B, 3000), !/^[1-9]\d/.test(await B.page.textContent('#nhV')));
-      await surus(A, c, { dan: 2400, a: 4000, adimSn: 4, kadar: async m => m >= 2800 && (m >= 3100 || !(await yavas())) });
+      // (yayın 12, okuma 9 saniyede bir: komutanın saati araçla birlikte ilerler)
+      await surus(A, c, {
+        dan: 2400,
+        a: 4000,
+        hiz: 15,
+        adimSn: 3,
+        kadar: async m => {
+          const y = await yavas();
+          return m >= 2800 && (m >= 3100 || !y);
+        }
+      });
       dogrula(!(await yavas()), 'giden aracın hızı komutanda: ' + (await B.page.textContent('#nhV')));
       const molaYeri = await A.page.evaluate(() => durumYuku(true).ll);
       await panelAc(A);

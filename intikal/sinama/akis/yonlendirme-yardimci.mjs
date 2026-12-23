@@ -474,12 +474,31 @@ export const bantOku = t =>
       sozler: window.__sozler || []
     };
   });
+/** "Yol tarifi" ekranının (510) dönüş satırı, alt şeridi, haritanın dönüş açısı ve o ana dek okunan sözler */
+export const tarifOku = t =>
+  t.page.evaluate(() => {
+    const y = id => document.getElementById(id).textContent.trim(),
+      ikon = s => (document.querySelector(s + ' use') || document.createElement('i')).getAttribute('href') || '',
+      cip = document.querySelector('#ytYol.radarli .cip');
+    return {
+      var: !document.getElementById('ytNav').hidden,
+      ok: ikon('#ytNavYon .yb-ok').replace('#i-', ''),
+      don: y('ytNavMes'),
+      tarif: y('ytNavTal'),
+      yol: y('ytNavYol'),
+      sure: y('ytNavSure'),
+      kalan: y('ytNavKalan'),
+      cip: cip ? cip.textContent.trim() : '',
+      aci: parseFloat(document.getElementById('map').style.getPropertyValue('--don')) || 0,
+      sozler: window.__sozler || []
+    };
+  });
 /** c yolunda dan → a metreleri arasında sürer. Dönüşe `yakin` metreden uzakken konumlar seyrektir (ilk uyarı hızlı yolda 2 km, kentte 250 m kala).
- *  her(m, bant): her konumdan sonra; true dönerse durur */
+ *  her(m, bant): her konumdan sonra; true dönerse durur. oku: ekrandan okunan (bantOku ya da tarifOku) */
 export async function gez(
   t,
   c,
-  { dan = 0, a = Infinity, hiz = m => surusHizi(c, m), seyrek = 18, yakin = 2300, her = null, saatEsle = null } = {}
+  { dan = 0, a = Infinity, hiz = m => surusHizi(c, m), seyrek = 18, yakin = 2300, her = null, saatEsle = null, oku = bantOku } = {}
 ) {
   let m = dan;
   const son = Math.min(a, c.top);
@@ -494,7 +513,7 @@ export async function gez(
       v = m >= c.top ? 0 : hiz(m);
     await t.konumAyarla(n.ll[0], n.ll[1], { hiz: v, yon: n.yon, dogruluk: 6 });
     await ilerlet(t, 400);
-    const b = await bantOku(t);
+    const b = await oku(t);
     if ((her && (await her(m, b))) || m >= son) return m;
     const uzak = Math.min(...c.A.filter(x => x.m > m).map(x => x.m - m), son - m),
       sn = uzak > v * seyrek + yakin ? seyrek : 4;

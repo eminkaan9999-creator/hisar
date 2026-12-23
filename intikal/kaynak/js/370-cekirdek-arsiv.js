@@ -263,6 +263,8 @@ try {
         ps = sinir($('panel')),
         as = sinir($('altNav')),
         ys = sinir($('ytAlt')), // yol tarifinin alt katmanı panelin üstüne çıkabilir
+        yn = sinir($('ytNav')), // yönlendirme şeridi üst kaptan uzundur
+        yr = sinir($('ytSur')), // yönlendirmede panelin yerinde duran alt şerit
         fb = sinir($('navFab')),
         m = ($('mapw') || $('map')).getBoundingClientRect(),
         bant = parseFloat($('mapw').style.getPropertyValue('--bant-ust')) || 0,
@@ -274,16 +276,19 @@ try {
       const pp = Math.max(0, Math.round(ps ? ih - ps.top : as ? ih - as.top : 0));
       olcuYaz('--hh', Math.round(hs ? hs.bottom : 0) + 'px');
       olcuYaz('--pp', pp + 'px');
-      olcuYaz('--ph', Math.max(pp, ys ? Math.round(ih - ys.top) : 0) + 'px');
+      olcuYaz('--ph', Math.max(pp, ys ? Math.round(ih - ys.top) : 0, yr ? Math.round(ih - yr.top) : 0) + 'px');
       if (fb) olcuYaz('--fb', Math.round(fb.bottom) + 'px');
       if (!m.height) return;
       // yalnız harita kutusuyla yatayda örtüşen öğe haritayı örter
       const kutu = r => (r && r.left < m.right - 1 && r.right > m.left + 1 ? r : null);
       const h = kutu(hs),
         p = kutu(ps),
-        an = kutu(as);
-      let ust = h ? h.bottom - m.top : 0,
-        alt = Math.max(p ? m.bottom - p.top : 0, an ? m.bottom - an.top : 0);
+        an = kutu(as),
+        n = kutu(yn),
+        r = kutu(yr),
+        tepe = Math.max(h ? h.bottom - m.top : 0, n ? n.bottom - m.top : 0);
+      let ust = tepe,
+        alt = Math.max(p ? m.bottom - p.top : 0, an ? m.bottom - an.top : 0, r ? m.bottom - r.top : 0);
       ust = Math.round(Math.min(Math.max(0, ust), m.height / 2));
       alt = Math.round(Math.min(Math.max(0, alt), Math.max(0, m.height - ust - 120))); // haritada en az 120 px kalmış sayılır
       const alan = [ust, alt, m.width, m.height].join();
@@ -299,9 +304,9 @@ try {
       NAVP.ust = ust;
       NAVP.alt = alt;
       // panel açılınca haritada yer azaldıysa yüzen düğmelerin yalnız gerekli olanları kalır (31: body.harita-dar)
-      const bos = m.height - (h ? h.bottom - m.top : 0) - (p || an ? alt : 0),
+      const bos = m.height - tepe - (p || an || r ? alt : 0),
         // üstteki bant ve kartlardan sonra hız göstergesine, düğme kutusuna ve altındaki ses düğmesine kalan yer
-        kalan = m.height - alt - Math.max(h ? h.bottom - m.top : 0, bant) - (yuva ? yuva + 8 : 0);
+        kalan = m.height - alt - Math.max(tepe, bant) - (yuva ? yuva + 8 : 0);
       sinifYaz(document.body, 'harita-dar', bos < 262);
       sinifYaz(document.body, 'hiz-dar', kalan < 116); // hız göstergesine de yer yok: hız yaprakta yazar (30)
       sinifYaz(document.body, 'harita-kisa', kalan < (fb ? fb.bottom - fb.top : 0) + 100); // ses düğmesi kutunun soluna geçer
@@ -312,7 +317,9 @@ try {
   try {
     const ro = new ResizeObserver(ol);
     /* kenarlık kutusu: iPhone'un alt/üst güvenli payı açılıştan sonra gelirse içerik boyu değişmez, dolgu değişir */
-    ['mapw', 'panel', 'ustKap', 'altNav', 'ytAlt', 'anaYuvaUst', 'navFab'].forEach(id => $(id) && ro.observe($(id), { box: 'border-box' }));
+    ['mapw', 'panel', 'ustKap', 'altNav', 'ytAlt', 'ytNav', 'ytSur', 'anaYuvaUst', 'navFab'].forEach(
+      id => $(id) && ro.observe($(id), { box: 'border-box' })
+    );
   } catch (_) {}
   addEventListener('resize', ol);
   setTimeout(ol, 300);

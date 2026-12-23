@@ -336,8 +336,9 @@ async function bacakTamamla() {
   }
 }
 // Bacağın karayolu geometrisini önbellekten ya da OSRM'den alır; alınamazsa eldeki, o da yoksa düz çizgi döner. Güvenli modda (001,
-// window.GUV) yol servisine istek gitmez: yol telefonda, kendi yol ağımızdan hesaplanır (515, v248). Yol gidiş sırasıyla istenir, güzergahın
-// nokta sırasıyla saklanır; dönüşleri aynı yanıttan gelir (512)
+// window.GUV) yol servisine istek gitmez: yol telefonda, kendi yol ağımızdan hesaplanır (515, v248). Normal modda servis yanıt vermeyince de
+// öyle (v262): düz çizgi kalıyor, tarif de çıkmıyordu. Yol gidiş sırasıyla istenir, güzergahın nokta sırasıyla saklanır; dönüşleri aynı
+// yanıttan gelir (512)
 async function bacakGetir(a, b, i, yeniden) {
   const e0 = bacakEldeki(a, b, i);
   if (e0 && !e0.eks && !yeniden) return e0;
@@ -347,21 +348,29 @@ async function bacakGetir(a, b, i, yeniden) {
     // bölünmüş yolda öbür yakaya oturan noktaya bacak ilk kavşaktan dönüp gelir: bilinen gidiş yönü de verilir
     S = [[a[0], a[1], noktaYonu(a, i)], ...V, [b[0], b[1], noktaYonu(b, i + 1)]],
     Q = (ters ? S.reverse() : S).map(p => [p[0], p[1], p[2] == null ? null : (p[2] + (ters ? 180 : 0)) % 360]);
-  const ac = new AbortController(),
-    to = setTimeout(() => ac.abort(), 12000);
+  const servis = await yolServisVar(),
+    ac = new AbortController(),
+    to = setTimeout(() => ac.abort(), yolAgiIndi() ? 8000 : 12000);
   try {
     const u =
       'https://router.project-osrm.org/route/v1/driving/' +
       Q.map(p => p[1] + ',' + p[0]).join(';') +
       '?overview=full&geometries=polyline&steps=true';
-    let r = null;
-    if (!window.GUV) {
-      if (Q.some(p => p[2] != null))
-        r = await fetch(u + '&bearings=' + Q.map(p => (p[2] == null ? '' : p[2] + ',45')).join(';'), { signal: ac.signal });
-      if (!r || r.status === 400) r = await fetch(u, { signal: ac.signal });
-    }
-    const j = r ? await r.json() : await yaYol(Q, { ham: 1, yon: Q.map((p, x) => (x && x < Q.length - 1 ? p[2] : null)) }),
-      y = j.routes[0],
+    let j = null;
+    if (servis)
+      try {
+        let r = null;
+        if (Q.some(p => p[2] != null))
+          r = await fetch(u + '&bearings=' + Q.map(p => (p[2] == null ? '' : p[2] + ',45')).join(';'), { signal: ac.signal });
+        if (!r || r.status === 400) r = await fetch(u, { signal: ac.signal });
+        if (!r.ok && r.status !== 400) throw 0;
+        j = await r.json();
+      } catch (_) {
+        RY.sus = Date.now();
+      }
+    if (yaGerek(j) && (!servis || (await syAgVar())))
+      j = await yaYol(Q, { ham: 1, yon: Q.map((p, x) => (x && x < Q.length - 1 ? p[2] : null)) });
+    const y = j.routes[0],
       g = ygCizgi(y),
       kus = Q.slice(1).reduce((o, p) => [o[0] + hav(o[1], p), p], [0, Q[0]])[0],
       H = yolHizlari(y);
@@ -506,7 +515,18 @@ function rotaBirlestir(P, S) {
 }
 // Yol verisinin yeniden denenmesi: 1 dakikadan başlayıp 10 dakikaya uzayan aralıkla, yalnız sayfa görünürken (R2-23). den: eksiği
 // tamamlanmak istenen bacak → deneme anı, M: bacakların dönüşleri (it_rbM)
-const RY = { t: 0, ara: 60000, yuk: 0, den: new Map(), M: null };
+const RY = { t: 0, ara: 60000, yuk: 0, den: new Map(), M: null, sus: 0 };
+/* Yol dış servise sorulur mu: güvenli modda hayır. Normal modda bir kez yanıt vermediyse (RY.sus) ve yol telefonda da hesaplanabiliyorsa (yol ağı
+   inmiş) 5 dakika sorulmaz: yoksa her bacakta, her yeni hesapta baştan bekleniyor */
+async function yolServisVar() {
+  return !GUV && !(Date.now() - RY.sus < 300000 && (await syAgVar()));
+}
+// İstek hatası (140 gzrGetir) servisin sustuğunu mu gösterir; 400 "o yönde yol yok" yanıtıdır
+function yolServisSustu(e) {
+  if (/yanıt 400/.test(String(e))) return false;
+  RY.sus = Date.now();
+  return true;
+}
 // Güzergahın yolu tam mı: bütün bacaklar yoldan geliyor ve aracın gittiği yolun son biçimine göre (393)
 const rotaTam = () => ROUTE.src === 'yol' && ROUTE.Y === syBicim();
 /* Güzergahın yeni hesaplanan yolu (r) eldekinin yerine konur, ilerleme yeni çizgiye taşınır (R2-23). Çizgi aynıysa yalnız hızları ve dönüşleri
@@ -577,6 +597,7 @@ function rotaYenidenKur() {
 }
 addEventListener('online', () => {
   RY.ara = 60000;
+  RY.sus = 0;
   setTimeout(rotaArkadaTamamla, 3000);
 });
 // hızlı: önbellekte olan bacaklar yol, olmayanlar düz – ağ beklenmez

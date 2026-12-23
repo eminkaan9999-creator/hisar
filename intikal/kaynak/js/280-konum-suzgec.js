@@ -39,7 +39,8 @@ function konumDugmeYaz() {
   const b = $('fOrtala'),
     yolda = watchId != null || haritaKonvoyda(),
     ad = yolda ? 'Araca dön' : 'Konumuma git';
-  sinifYaz(b, 'bagli', yolda ? follow : !GM.gez && !!GM.ll);
+  // yol tarifi yürürken de harita aracın peşindedir (040 navKim)
+  sinifYaz(b, 'bagli', yolda || document.body.classList.contains('ytYolda') ? follow : !GM.gez && !!GM.ll);
   if (b.getAttribute('aria-label') !== ad) b.setAttribute('aria-label', ad);
 }
 try {
@@ -176,10 +177,12 @@ function gpsGorunum(yonlu, yon) {
     e.style.setProperty('--yon', y);
   }
 }
-// GPS kipinde hız göstergesine yazar (yalnız değişince); "–" konumun gelmediğini gösterir
+// GPS kipinde hız göstergesine yazar (yalnız değişince); "–" konumun gelmediğini gösterir. Gösterge araç hızında görünür (31 .yuruyor): yürüyende
+// ve yerinde duranda haritayı kaplamaz
 function gpsHizYaz(v) {
   const hv = $('nhV'),
     bi = $('navHiz').querySelector('small');
+  sinifYaz($('navHiz'), 'yuruyor', parseInt(v) >= 10);
   if (hv.textContent !== v) hv.textContent = v;
   if (bi.textContent !== 'km/sa') bi.textContent = 'km/sa';
   hizHalka(parseInt(v) || 0, 0);
@@ -236,7 +239,7 @@ function gpsFix(p) {
   try {
     dogrulukGoster(yer, GM.dog);
   } catch (_) {}
-  isrUyar(ll, sp, AR.w != null); // önündeki radar ve yolda bildirilenler (110)
+  isrUyar(ll, sp, AR.w != null || YT.nav); // önündeki radar ve yolda bildirilenler (110)
   /* son konum saklanır: sonraki açılışta harita doğrudan buradan başlar */
   try {
     if (!GM.kayT || Date.now() - GM.kayT > 8000) {
@@ -454,10 +457,7 @@ setTimeout(gpsKontrol, 1500);
 $('fOrtala').onclick = () => {
   if (watchId == null && !haritaKonvoyda()) {
     gmGez(false);
-    if (YT.nav) {
-      follow = true; // yol tarifinde yönlendirme: harita yeniden aracı izler (510)
-      takipYaz();
-    }
+    if (YT.nav) return void $('bOrtala').click(); // yol tarifinde yönlendirme: harita yeniden aracı izler (510)
     if (GM.ll) {
       navOrtala(GM.ll, Math.max(map.getZoom(), 15));
       return;

@@ -607,7 +607,7 @@ async function asistanYap(k, ham) {
       ytKapat();
       return asKonus('Yol tarifi kapatıldı.', 3);
     case 'yolSoru': {
-      if (R.length > 1 && !varisVar() && (watchId != null || CS.izle) && isrYolda()) return asKonus(asYolCevap(k.no));
+      if ((YT.nav || (R.length > 1 && !varisVar() && (watchId != null || CS.izle))) && isrYolda()) return asKonus(asYolCevap(k.no));
       const ll = CS.izle && watchId == null ? asKonvoyLL() : await asBenLL();
       return ll ? asKonus(asYolCevap(k.no, ll)) : asKonumYok();
     }

@@ -357,7 +357,7 @@ const ustusteOlan = (t, kok) =>
   t.page.evaluate(sec => {
     const k = document.querySelector(sec).getBoundingClientRect(),
       H = [];
-    for (const el of document.querySelectorAll('#navFab > button, #gpsSerit, #navEta, #navHiz, #bOrtala, #mapw .leaflet-control-zoom')) {
+    for (const el of document.querySelectorAll('#navFab > button, #gpsSerit, #navEta, #navHiz, #tutamak, .anB, #fAsist')) {
       const c = getComputedStyle(el);
       if (el.closest('[hidden]') || c.display === 'none' || c.visibility === 'hidden' || c.opacity === '0') continue;
       const r = el.getBoundingClientRect();
@@ -1286,27 +1286,41 @@ async function yolSonuBolumu(dunya, A) {
   dogrula(/^[56](,\d)? km·varış (yarın )?\d\d\.\d\d$/.test(await kalan()), 'dönüşlü yolun kalanı: ' + (await kalan()));
   await p.evaluate(() => ytKapat());
   await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
-  // 2) durak yolun 150 m içinde, araç durağın hizasına 15 m kala yoldan çıkar; yol servisi geç yanıt verir
-  await baslat(doguda(6000), doguda(600, 150));
+  /* 2) durak yolun 110 m içinde: tesise girerken yol boşuna yeniden hesaplanmaz, tarif bitmez (v264; önceden "Rotadan çıktınız" deniyordu).
+     Duraktan sonra yoldan çıkılınca istenen yeni yolda uğranan durak yoktur; yol servisi geç yanıt verirken de tarif bitmez */
+  await baslat(doguda(6000), doguda(600, 110));
   dogrula(await yoldaMi(), 'yol tarifi başlamadı');
+  const ilk = osrmYol();
   for (const m of [100, 200, 300, 400, 500, 585]) {
     await A.konumAyarla(...doguda(m), { hiz: 14, yon: 90 });
     await uyu(300);
   }
-  gec = 4000;
-  for (const i of [50, 100, 150]) {
+  for (const i of [40, 80, 110]) {
     await A.konumAyarla(...doguda(585, i), { hiz: 5, yon: 180 });
     await uyu(400);
   }
   for (let i = 0; i < 6; i++) {
-    await A.konumAyarla(...doguda(585, 150), { hiz: 0 });
+    await A.konumAyarla(...doguda(585, 110), { hiz: 0 });
     await uyu(500);
     dogrula(await yoldaMi(), 'durağa girince yol tarifi bitti (' + (await A.toast()) + ')');
   }
-  await bekle(() => osrmYol().split(';').length === 2, { zamanAsimi: 15000, aciklama: 'geçilen durak yeni yolda duruyor' });
-  await uyu(gec + 500);
+  dogrula(osrmYol() === ilk, 'durağa girerken yol yeniden hesaplanmamalı: ' + ilk + ' → ' + osrmYol());
+  gec = 4000;
+  let g = 110;
+  await bekle(
+    async () => {
+      await A.konumAyarla(...doguda(585, (g += 24)), { hiz: 20, yon: 180 });
+      dogrula(await yoldaMi(), 'yoldan çıkınca yol tarifi bitti (' + (await A.toast()) + ')');
+      return osrmYol().split(';').length === 2;
+    },
+    { zamanAsimi: 40000, aralik: 1100, aciklama: 'geçilen durak yeni yolda duruyor' }
+  );
+  for (let i = 0; i < 8; i++) {
+    await uyu(gec / 8 + 80);
+    dogrula(await yoldaMi(), 'yeni yol beklenirken yol tarifi bitti (' + (await A.toast()) + ')');
+  }
   gec = 0;
-  await A.konumAyarla(...doguda(650), { hiz: 10, yon: 90 });
+  await A.konumAyarla(...doguda(650, g), { hiz: 10, yon: 90 });
   await uyu(600);
   dogrula((await yoldaMi()) && /^5(,\d)? km·varış/.test(await kalan()), 'duraktan sonra yolun kalanı sürmeli: ' + (await kalan()));
   await p.evaluate(() => ytKapat());

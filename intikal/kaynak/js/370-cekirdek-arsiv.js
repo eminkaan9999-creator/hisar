@@ -203,7 +203,8 @@ setInterval(() => {
    örtmez, sayılmaz.
    Ölçüm ayrıca iki CSS değişkeni yazar (olcuYaz; haritanın üstündeki her şey bunlara göre durur: 31, 32):
    --hh üstteki parçanın alt kenarı (#ustKap: boşta başlık ve arama, yolda sürüş bandı; yol tarifinde #ytUst, #ytNav), --ph alttaki parçaların (ayrıntılar, çubuk,
-   güzergah satırı ve dört iş; yol tarifinde #ytAlt, #ytSur) üst kenarından ekranın altına (px, pencereye göre). */
+   güzergah satırı ve dört iş; yol tarifinde #ytAlt, #ytSur; tekrar oynatmada #tkPanel, 760; açık yer kartı #poiKart, 470) üst kenarından ekranın
+   altına (px, pencereye göre). */
 const NAVP = { ust: 0, alt: 0, alan: '', t: 0 };
 /* Ölçülen değişkenler gövdeye değil, yalnız onları kullanan öğelere yazılır (küçük bir stil sayfasının kurallarıyla: sonradan eklenen öğe
    de alır). Gövdeye yazılınca her değişiklikte sayfanın tamamının (≈900 öğe) stili yeniden hesaplanıyordu: açılışta dört kez, sonra panel
@@ -251,10 +252,11 @@ try {
         return r.height && r.width ? r : null;
       };
       const U = ['ustKap', 'ytNav', 'ytUst'].map(sinir).filter(Boolean),
-        A = ['panel', 'hrtCubuk', 'altNav', 'ytAlt', 'ytSur', 'ytYol'].map(sinir).filter(Boolean),
+        A = ['panel', 'hrtCubuk', 'altNav', 'ytAlt', 'ytSur', 'ytYol', 'tkPanel', 'poiKart'].map(sinir).filter(Boolean),
         m = ($('mapw') || $('map')).getBoundingClientRect(),
         bant = parseFloat($('mapw').style.getPropertyValue('--bant-ust')) || 0,
         yuva = $('anaYuvaUst').offsetHeight,
+        oniz = $('msjOnizle').offsetHeight, // gelen mesajın şeridi (618)
         /* ekranın alt kenarı kökten okunur, innerHeight'tan değil: iPhone'da ikisi bir süre ayrı olabilir (31 .ana-ekran). Bütün okumalar yazmadan
            önce: araya giren her okuma yerleşimi yeniden hesaplatır */
         ih = $('app').getBoundingClientRect().bottom || innerHeight;
@@ -280,16 +282,28 @@ try {
       NAVP.ust = ust;
       NAVP.alt = alt;
       // üstteki bant ve kartlarla alttaki parçalar arasında ses düğmesine yer kalmadıysa gizlenir: kartın altından ucu görünüyordu (31)
-      sinifYaz(document.body, 'kure-dar', m.height - alt - Math.max(tepe, bant) - (yuva ? yuva + 8 : 0) < 82);
+      sinifYaz(document.body, 'kure-dar', m.height - alt - Math.max(tepe + oniz, bant) - (yuva ? yuva + 8 : 0) < 82);
     } catch (_) {}
   };
   navOlc = ol;
   try {
     const ro = new ResizeObserver(ol);
     /* kenarlık kutusu: iPhone'un alt/üst güvenli payı açılıştan sonra gelirse içerik boyu değişmez, dolgu değişir */
-    ['mapw', 'panel', 'hrtCubuk', 'ustKap', 'altNav', 'ytUst', 'ytAlt', 'ytNav', 'ytSur', 'ytYol', 'anaYuvaUst'].forEach(
-      id => $(id) && ro.observe($(id), { box: 'border-box' })
-    );
+    [
+      'mapw',
+      'panel',
+      'hrtCubuk',
+      'ustKap',
+      'altNav',
+      'ytUst',
+      'ytAlt',
+      'ytNav',
+      'ytSur',
+      'ytYol',
+      'poiKart',
+      'msjOnizle',
+      'anaYuvaUst'
+    ].forEach(id => $(id) && ro.observe($(id), { box: 'border-box' }));
   } catch (_) {}
   addEventListener('resize', ol);
   setTimeout(ol, 300);

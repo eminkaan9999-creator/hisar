@@ -426,9 +426,9 @@ function konumGoster(ll, ad_, alt) {
       interactive: false,
       zIndexOffset: 900
     }).addTo(map);
-    map.setView(ll, Math.max(map.getZoom(), 14));
   } catch (_) {}
   poiDetay({ ll: ll.slice(), tur: 'yer', ad: ad_ || 'Gönderilen konum', alt: alt || 'Konum iletisi' });
+  yerOdakla(ll); // yer, kartın üstünde kalan haritanın ortasına gelir (v264; ekranın ortasına konunca kartın arkasında kalabiliyordu)
 }
 // Konum iletisi (m) için ayrıntı: gönderen adı ve saat
 function konumMesajGoster(m) {

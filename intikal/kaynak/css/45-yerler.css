@@ -319,6 +319,10 @@ body.yolYerVar .ara-cipler > [data-yol] {
   position: absolute;
   inset: -8px -4px;
 }
+.yt-balon.alta {
+  top: 6px;
+  bottom: auto;
+}
 .yt-balon.on {
   border-color: transparent;
   background: var(--mavi-dolu);
@@ -525,6 +529,26 @@ body.ytYolda .hrt-gps {
   .yt-nav,
   .olc-bant {
     right: var(--yan);
+  }
+  .olc-bant-ic {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--b1) var(--b4);
+    max-width: none;
+  }
+  .olc-bant .kart-bas {
+    flex: 1 1 0;
+    margin: 0;
+  }
+  .olc-bant .eylemler > .dugme {
+    flex: none;
+    padding-inline: var(--b4);
+  }
+  .olc-ek {
+    order: 1;
+    flex: 1 0 100%;
+    margin: 0;
   }
   .yt-alt {
     top: 0;

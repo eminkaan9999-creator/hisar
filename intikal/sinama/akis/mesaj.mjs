@@ -26,6 +26,7 @@ import {
   gorunenAd,
   pencereKapat,
   anaEkran,
+  haritaAc,
   intikalBaslat,
   dokunSurukle,
   menuSec,
@@ -338,7 +339,6 @@ const SENARYOLAR = {
       await K.page.click('#msjSohbetler [data-is=giris]');
       await K.page.waitForSelector('#ovHesap.open');
       await anaEkran(K);
-      dogrula(await gizli(K, '#msjFab'), 'kurulumsuz: yüzen mesaj düğmesi görünmemeli');
       dogrula(await gizli(K, '#msjSerit'), 'kurulumsuz: mesaj şeridi görünmemeli');
 
       // kurulumlu ama hesapsız: hesap alanı giriş penceresini 4 sn'de bir kendisi açar (açık pencereleri kapatarak). Kullanıcı
@@ -732,8 +732,26 @@ const SENARYOLAR = {
       await A.page.click('#msjOnizle .msj-onizle-ac');
       await A.page.waitForSelector('#ovPoi.open', PW_UZUN);
       dogrula(await A.page.locator('.kb-isaret').count(), 'A: haritada konum işareti yok');
+      // kart açıkken ayrıntılar çekilir, yer haritanın görünen kısmındadır (v264: kartın ve ayrıntıların arkasında kalıyordu)
+      const yeri = () =>
+        A.page.evaluate(() => {
+          const k = s => document.querySelector(s).getBoundingClientRect(),
+            i = k('.kb-isaret');
+          return {
+            yer: Math.round(i.top + i.height / 2),
+            ust: Math.round(k('#ustKap').bottom),
+            kart: Math.round(k('#poiKart').top),
+            panel: Math.round(k('#panel').height)
+          };
+        });
+      let y1 = null;
+      await bekle(async () => ((y1 = await yeri()), !y1.panel && Math.abs(y1.yer - (y1.ust + y1.kart) / 2) < 40), {
+        zamanAsimi: 5000,
+        aciklama: 'gösterilen yer, kartın üstünde görünen haritanın ortasında olmalı'
+      }).catch(e => dogrula(false, e.message + ' ' + JSON.stringify(y1)));
       await ekran(A, 'konum-haritada');
       await pencereKapat(A, 'ovPoi');
+      dogrula((await yeri()).panel > 100, 'kart kapanınca ayrıntılar geri gelmeli');
 
       // yeni ilçe: son bildirilen yer başka ilçede ve 3 dakikadan eski → "Konumum: <yeni ilçe>" kendiliğinden gider
       once = sunucu.istekSay(MSJ_YAZ(B));
@@ -1165,90 +1183,73 @@ const SENARYOLAR = {
     }
   },
 
-  fab: {
+  serit: {
     aciklama:
-      'Yüzen mesaj düğmesi: yol tarifinde gizli (yaprağın üstüne binmesin), önizleme yine çıkar; alt sekme çubuğu görünmezken: rozet, önizleme yanında, çakışmasız yer, sürükle-bırak, yer hatırlanır',
+      'Yeni mesaj şeridi: üstteki parçanın altına boydan boya yapışık durur (ana ekran, harita, yol tarifi; dik ve yatay), rozetler; ✕ kapatır, dokununca konuşma açılır',
     async kos(o) {
       const A = await hesapli(o, 'A', A_P, { kurucu: true });
       const B = await hesapli(o, 'B', B_P);
       await kayitBekle(o, A);
       await kayitBekle(o, B);
-      dogrula(await gizli(B, '#msjFab'), 'alt sekme çubuğu görünürken yüzen düğme gizli');
-      // yol tarifi: alt sekme çubuğu gizlenir, yüzen düğme de gizli kalır (yol tarifi yaprağının üstüne biniyordu: orkestratör isteği)
-      await B.page.evaluate(() => document.body.classList.add('ytAcik'));
-      await kare(B);
-      dogrula(await gizli(B, '#altNav'), 'yol tarifinde alt sekme çubuğu gizli');
+      const serit = () => B.page.waitForSelector('#msjOnizle:not([hidden])', PW_UZUN),
+        // yüzen kart değildir (v264): iki yan kenara ve üstteki parçaya değer, köşesi ve gölgesi yoktur
+        yapisik = async (ne, boyutlar) => {
+          for (const [w, h] of boyutlar) {
+            await B.page.setViewportSize({ width: w, height: h });
+            await kare(B);
+            await kare(B);
+            const d = await B.page.evaluate(() => {
+              const s = document.getElementById('msjOnizle'),
+                r = s.getBoundingClientRect(),
+                c = getComputedStyle(s),
+                kutu = i => document.getElementById(i).getBoundingClientRect(),
+                pan = kutu('panel'),
+                yan = innerWidth > innerHeight && pan.height ? pan.left : innerWidth;
+              return {
+                ust: Math.round(r.top - Math.max(kutu('ustKap').bottom, kutu('ytUst').bottom)),
+                sol: Math.round(r.left),
+                sag: Math.round(yan - r.right),
+                boy: Math.round(r.height),
+                sade: parseFloat(c.borderTopLeftRadius) === 0 && c.boxShadow === 'none',
+                kesik: [...s.querySelectorAll('.satir-ad, .dugme-ik')].some(e => e.getBoundingClientRect().right > r.right + 1)
+              };
+            });
+            dogrula(
+              Math.abs(d.ust) <= 1 && !d.sol && Math.abs(d.sag) <= 1 && d.boy < 90 && d.sade && !d.kesik,
+              ne + ' ' + w + '×' + h + ': şerit üstteki parçaya yapışık değil: ' + JSON.stringify(d)
+            );
+          }
+          await B.page.setViewportSize({ width: 390, height: 844 });
+        };
+      await anaEkran(B);
       await mesajGonder(A, 'Yeşiltepe çıkışında sağdan devam.');
-      await B.page.waitForSelector('#msjOnizle:not([hidden])', PW_UZUN);
-      dogrula(await gizli(B, '#msjFab'), 'yol tarifinde yüzen düğme görünmemeli');
-      dogrula(!(await B.page.locator('#msjOnizle.msj-fab-yaninda').count()), 'yol tarifinde önizleme kendi yerinde durmalı');
-      await ekran(B, 'ana-yt-onizleme', BOYUTLAR, { toast: true });
+      await serit();
+      await yapisik('ana ekran', BOYUTLAR);
+      dogrula((await metin(B, '#anMsjR')) === '1' && (await metin(B, '#msjYeni')) === '1', 'rozetler 1 olmalı');
+      await ekran(B, 'ana-onizleme', BOYUTLAR, { toast: true });
       await B.page.click('#msjOnizle [data-is=kapat]');
-      await olmamali(async () => !(await gizli(B, '#msjFab')), 1500, 'yol tarifinde yüzen düğme görünmemeli');
-      await B.page.evaluate(() => document.body.classList.remove('ytAcik'));
-      // alt sekme çubuğunu gizleyen başka bir kip (sınamada benzetilir): düğme çıkar
-      const sekmesiz = () =>
-        B.page.evaluate(() => {
-          document.getElementById('altNav').style.display = 'none';
-          document.body.classList.add('sinamaSekmesiz'); // gövde sınıfı değişince düğmenin görünürlüğü yeniden hesaplanır
-        });
-      await sekmesiz();
-      await B.page.waitForSelector('#msjFab:not([hidden])');
+      dogrula(await gizli(B, '#msjOnizle'), '✕ şeridi kapatmalı');
+      dogrula(!(await B.page.locator('#ovMsj.open').count()), "✕ Mesajlar'ı açmamalı");
+      // harita ekranında ve yatayda (sağ sütunun üstüne binmez)
+      await haritaAc(B);
       await mesajGonder(A, 'Hız 70, aralık 50 metre.');
-      await bekle(async () => (await metin(B, '#msjFab .rozet')) === '2', { ...UZUN, aciklama: 'yüzen düğme rozeti 2' });
-      dogrula((await metin(B, '#anMsjR')) === '2', 'sekme rozeti 2');
-      dogrula((await metin(B, '#msjYeni')) === '2', 'şerit rozeti 2');
-      await B.page.waitForSelector('#msjOnizle.msj-fab-yaninda:not([hidden])', PW_UZUN);
-      await ekran(B, 'ana-fab-onizleme', BOYUTLAR, { toast: true });
+      await serit();
+      await yapisik('harita', [...BOYUTLAR, [844, 390]]);
+      dogrula((await metin(B, '#anMsjR')) === '2' && (await metin(B, '#msjYeni')) === '2', 'rozetler 2 olmalı');
+      await ekran(B, 'harita-onizleme', BOYUTLAR, { toast: true });
       await B.page.click('#msjOnizle [data-is=kapat]');
-      await ekran(B, 'ana-fab');
-      // kaydedilmiş yer yokken düğme haritadaki öbür yüzen öğelerin (Yolda bildir, katman, hız göstergesi…) üstüne binmez
-      for (const [w, h] of BOYUTLAR) {
-        await B.page.setViewportSize({ width: w, height: h });
-        await kare(B);
-        const cakisan = () =>
-          B.page.evaluate(() => {
-            const f = document.getElementById('msjFab').getBoundingClientRect();
-            return [...document.querySelectorAll('.yuzen, .serit, .hud-hiz, .leaflet-control')]
-              .filter(e => e.id !== 'msjFab' && e.getClientRects().length && !e.closest('[hidden], #msjOnizle, #msjSerit, .ov'))
-              .filter(e => {
-                const r = e.getBoundingClientRect();
-                return f.left < r.right && f.right > r.left && f.top < r.bottom && f.bottom > r.top;
-              })
-              .map(e => e.id || e.className);
-          });
-        // yerleşim oturunca düğme yeniden yer bulur (370: 200 ms)
-        let cak = await cakisan();
-        for (let i = 0; i < 10 && cak.length; i++) {
-          await B.page.waitForTimeout(150);
-          cak = await cakisan();
-        }
-        dogrula(!cak.length, w + '×' + h + ': yüzen düğme başka öğenin üstüne binmemeli: ' + cak.join(', '));
-      }
-      await B.page.setViewportSize({ width: 390, height: 844 });
-      await kare(B);
-      // sürükle → sola yaslanır, yer saklanır
-      const k0 = await B.page.locator('#msjFab').boundingBox();
-      await dokunSurukle(B, [k0.x + k0.width / 2, k0.y + k0.height / 2], [70, 300], { adim: 14, sure: 350 });
-      const yer = await bekle(async () => B.depoOku('it_fab'), { aciklama: 'yer yerel depoya yazılmalı' });
-      const k1 = await B.page.locator('#msjFab').boundingBox();
-      dogrula(k1.x < 40 && Math.abs(k1.y + k1.height / 2 - 300) < 60, 'düğme bırakılan yere (sola yaslı) gelmeli: ' + JSON.stringify(k1));
-      dogrula(!(await B.page.locator('#ovMsj.open').count()), "sürüklemek Mesajlar'ı açmamalı");
-      // yeniden açılış: yer hatırlanır
-      await B.yenile();
-      await sekmesiz();
-      await B.page.waitForSelector('#msjFab:not([hidden])');
-      const k2 = await B.page.locator('#msjFab').boundingBox();
-      dogrula(Math.abs(k2.x - k1.x) < 3 && Math.abs(k2.y - k1.y) < 3, 'yer hatırlanmalı: ' + JSON.stringify({ k1, k2, yer }));
-      // dokun → Mesajlar; açıkken düğme gizli
-      await B.page.click('#msjFab');
+      // yol tarifinde alt sekmeler gizlenir, şerit yine üstte çıkar; dokununca konuşma açılır
+      await B.page.evaluate(() => ytAc({ ad: 'Örnek tesis', ll: [39.2, 35.2] }));
+      await B.page.waitForFunction(() => document.body.classList.contains('ytAcik'));
+      dogrula(await gizli(B, '#altNav'), 'yol tarifinde alt sekme çubuğu gizli');
+      await mesajGonder(A, 'Girişte bekleyin.');
+      await serit();
+      await yapisik('yol tarifi', BOYUTLAR);
+      await ekran(B, 'yt-onizleme', BOYUTLAR, { toast: true });
+      await B.page.click('#msjOnizle .msj-onizle-ac');
       await B.page.waitForSelector('#ovMsj.open');
-      await B.page.waitForSelector('#msjFab', { state: 'hidden' });
-      await pencereKapat(B, 'ovMsj');
-      await B.page.waitForSelector('#msjFab:not([hidden])');
-      // yol tarifi açılınca (kaydedilmiş yer olsa da) düğme gizlenir
-      await B.page.evaluate(() => document.body.classList.add('ytAcik'));
-      await B.page.waitForSelector('#msjFab', { state: 'hidden' });
+      await B.page.waitForFunction(() => /Girişte bekleyin/.test(document.getElementById('ovMsj').textContent));
+      dogrula(await gizli(B, '#msjOnizle'), 'konuşma açılınca şerit kalkmalı');
     }
   },
 

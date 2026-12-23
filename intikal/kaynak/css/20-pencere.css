@@ -57,14 +57,13 @@
 /* kapalıyken uyur (560 cekmeceAc/cekmeceKapat): ≈280 öğesi açılışta ve her stil hesabında boşuna dizilmesin */
 .cekmece.uyku{display:none}
 .cekmece-bas{display:flex;align-items:center;flex:none;gap:var(--b2);min-height:var(--ustbaslik-y);padding:0 6px 0 var(--b2)}
-.cekmece-ust{display:flex;flex-direction:column;flex:none;gap:var(--b2);padding:0 var(--b3) var(--b3)}
 .cekmece-govde{flex:1 1 auto;min-height:0;padding:0 var(--b3) var(--b4);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 /* pencere ve çekmece açılınca odak kutunun kendisine taşınır (ekran okuyucu için); kutunun çevresinde halka çıkmasın */
 .sheet:focus,.cekmece:focus{outline:none}
 .cekmece-alt{flex:none;padding:var(--b3) var(--kenar);border-top:1px solid var(--cizgi);font-size:var(--y12);color:var(--yazi-3)}
 
-/* ── Kısa bildirim (.acik) ── ekranın üst kenarına yapışık şerit; pencere yokken üst parçanın altında (.altta, yeri 31'de) */
-.toast{position:fixed;z-index:var(--z-toast);top:0;right:0;left:0;display:none;align-items:center;gap:10px;min-height:44px;padding:calc(var(--ga-ust) + 10px) max(16px,var(--ga-sag)) 10px max(16px,var(--ga-sol));background:var(--bildirim);color:#fff;font-size:var(--y15);font-weight:550;line-height:1.35;pointer-events:none}
+/* ── Kısa bildirim (.acik) ── üstteki parçanın hemen altında şerit: haritada .altta (yeri 31'de), açık sayfada başlığın altında (--tu, --ts: 000 toastYer) */
+.toast{position:fixed;z-index:var(--z-toast);top:var(--tu,0px);right:0;left:var(--ts,0px);display:none;align-items:center;gap:10px;min-height:44px;padding:calc(10px + max(0px,var(--ga-ust) - var(--tu,0px))) max(16px,var(--ga-sag)) 10px max(16px,var(--ga-sol) - var(--ts,0px));background:var(--bildirim);color:#fff;font-size:var(--y15);font-weight:550;line-height:1.35;pointer-events:none}
 .toast.acik{display:flex}
 .toast>.ik{width:20px;height:20px;color:var(--ton,var(--yazi-2))}
 

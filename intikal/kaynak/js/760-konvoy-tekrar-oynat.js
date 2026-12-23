@@ -18,6 +18,7 @@ const TK = {
   kum: [],
   hd: null,
   izT: 0,
+  kayT: 0,
   t1: 0,
   t2: 0,
   takip0: false,
@@ -104,7 +105,7 @@ function tkAc() {
   TK.son = 0;
   TK.pat = {};
   TK.hd = null;
-  TK.izT = 0;
+  TK.izT = TK.kayT = 0;
   TK.kum = [0]; // geçilen yol (m)
   for (let i = 1; i < P.length; i++) TK.kum.push(TK.kum[i - 1] + tkYol(P[i - 1], P[i]));
   try {
@@ -131,19 +132,6 @@ function tkAc() {
     zIndexOffset: 2000,
     interactive: false
   }).addTo(TK.ly);
-  try {
-    // oynatılırken harita canlı aracı izlemez; "Araca dön" de saklanır (oynatılan aracı izleyen kaydırmayla çekişmesin)
-    follow = false;
-    menuDurum('bFollow', false);
-    gizle($('bOrtala'), true);
-    haritaGez(); // kendi konumumuz da haritayı çekmesin (280)
-    map.fitBounds(L.latLngBounds(P.map(p => [p[0], p[1]])), { padding: [60, 60] });
-    TK.t1 = setTimeout(() => {
-      try {
-        if (TK.on) map.flyTo(TK.mk.getLatLng(), Math.max(map.getZoom(), 10), { duration: 1.4 });
-      } catch (_) {}
-    }, 1300);
-  } catch (_) {}
   tkPanelKur();
   tkOyna(false);
   $('tkSl').value = 0;
@@ -152,6 +140,18 @@ function tkAc() {
   document.body.classList.add('tkAcik');
   geriEkle('tekrar', tkKapat);
   tkCiz(true);
+  try {
+    // oynatılırken harita canlı aracı izlemez; "Araca dön" de saklanır (oynatılan aracı izleyen kaydırmayla çekişmesin)
+    follow = false;
+    menuDurum('bFollow', false);
+    gizle($('bOrtala'), true);
+    haritaGez(); // kendi konumumuz da haritayı çekmesin (280)
+    navOlc(); // görünen alan, panel açıkken ölçülür: iz panelin altında kalmasın (370)
+    navSigdir(L.latLngBounds(P.map(p => [p[0], p[1]])));
+    TK.t1 = setTimeout(() => {
+      if (TK.on) navOrtala(TK.mk.getLatLng(), Math.max(map.getZoom(), 10));
+    }, 1300);
+  } catch (_) {}
   TK.t2 = setTimeout(() => {
     if (TK.on) tkOyna(true);
   }, 2800);
@@ -281,11 +281,10 @@ function tkCiz(atla) {
     TK.iz.setLatLngs(yol);
     TK.parla.setLatLngs(yol);
   }
-  if (TK.oyn || atla) {
-    try {
-      const sb = map.getBounds().pad(-0.2);
-      if (!sb.contains(s.ll)) map.panTo(s.ll, { animate: !atla, duration: 0.6 });
-    } catch (_) {}
+  // araç görünen alanın kenarına gelince harita ardından gider; hızlı oynatmada ekrandan çıktıysa beklemez
+  if ((TK.oyn || atla) && !navGorunur(s.ll) && (atla || now - TK.kayT > (map.getBounds().contains(s.ll) ? 900 : 250))) {
+    TK.kayT = now;
+    navOrtala(s.ll, null, atla);
   }
   yaz($('tkSaat'), hm(s.ts));
   yaz($('tkTarih'), new Date(s.ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }));

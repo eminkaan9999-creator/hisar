@@ -8,9 +8,10 @@
 //              radarı söylenir, varınca kapanır
 //   tarifkacan yol tarifinde sapak kaçırılınca buradan, gidiş yönüyle yeni yol; o arada eski dönüşler yazılmaz, söylenmez
 //   baska      başka bir yere yol tarifi yürürken intikalin oku, sözü ve yaklaşması yoktur; tarif kapanınca kaldığı yerden sürer
-//   izleyen    izleyen telefonda dönüş yazmaz, söylenmez: orada konvoyun sıradaki noktası durur
-//   arac       konvoya araç olarak katılmış telefonda dönüşler öndeki konvoya değil kendi aracının yerine göre yazılır ve söylenir; yoldan
-//              ayrılınca kalkar
+//   izleyen    izleyen telefonda dönüş yazmaz, söylenmez: orada konvoyun sıradaki noktası durur. İzlerken "Yol tarifi" ile kendi yoluna çıkanda
+//              hız kendisinindir, önündeki radar söylenir (v264)
+//   arac       konvoya araç olarak katılmış telefonda dönüşler ve radar öndeki konvoya değil kendi aracının yerine göre yazılır ve söylenir;
+//              yoldan ayrılınca kalkar
 //   sarj       kararan ekranda büyük ok; dönüşe yaklaşınca harita kendiliğinden gelir, dönüşten sonra yine kararır
 //   ekran      küçük ekran, yatay, iPhone: satırlar kesilmez, düğmelerin üstüne binmez
 //   guvenli    güvenli mod, gerçek şehir yolları: dönüşler telefondaki yol ağından (515); kaçırılan dönüşten sonraki yol da telefonda
@@ -18,7 +19,7 @@
 //   kalkis     kalkan araçta hız göstergesi hemen açılır, giderken basılan "Yola çık"ta 0'a düşmez (js/000 hizKalkis, hizSurdur)
 //   servissiz  normal modda dış yol servisi yanıt vermiyor: yol ağı telefondaysa güzergahın yolu, dönüşleri, kaçırılan dönüşten sonraki yol ve
 //              "Yol tarifi" ondan hesaplanır; servis her bacakta yeniden beklenmez
-//   birim      yol tarifi yanıtlarından dönüş listesi (U dönüşü, art arda dönüş, göbek, ayrım, kendi üstünden geçen yol)
+//   birim      yol tarifi yanıtlarından dönüş listesi (U dönüşü, art arda dönüş, göbek, ayrım, kendi üstünden geçen yol); hıza göre yakınlık
 // Yol ağı uydurmadır (yonlendirme-yardimci.mjs). Koş: node sinama/akis/yonlendirme.mjs [--bolum=gidis,kacan]
 import fs from 'node:fs';
 import {
@@ -675,9 +676,10 @@ await bolum(
     await gez(t, c, { a: 700, saatEsle: d.saatEsle });
     const k = await d.ac('komutan', {
       profil: KISILER.bolukKomutani,
-      konum: [39.9, 34.9],
+      konum: KISLA,
       depo: { it_izle: 1 },
-      saat: await sayfaSaati(t)
+      saat: await sayfaSaati(t),
+      telefon: { isaret: { radar: [[CADDE, 34.4945, 50]] } } // çıkıştan 530 m sonra
     });
     await bekle(
       async () => {
@@ -689,10 +691,34 @@ await bolum(
     await gez(t, c, { dan: 700, a: 1500, saatEsle: d.saatEsle, her: () => ilerlet(k, 4000) });
     const b = await bantOku(k);
     dogrula(!b.var, 'izleyen telefonda dönüş yazmamalı: ' + b.tarif);
-    dogrula(!b.sozler.some(s => /dönün|çıkıştan|devam edin/.test(s)), 'izleyen telefonda tarif söylenmemeli: ' + b.sozler);
+    dogrula(!b.sozler.some(s => /dönün|çıkıştan|devam edin|radar/i.test(s)), 'izleyen telefonda tarif söylenmemeli: ' + b.sozler);
+    // komutan izlerken kendi yoluna çıkıyor ("Yol tarifi"): hız göstergesi konvoyun değil onun hızıdır, önündeki radar ona söylenir
+    await tarifBasla(k, VARIS);
+    let r = null;
+    const H = [];
+    await gez(k, c, {
+      a: 640,
+      hiz: () => 8,
+      saatEsle: d.saatEsle,
+      oku: tarifOku,
+      her: async (m, x) => {
+        if (r == null && x.sozler.some(s => /radar/i.test(s))) r = m;
+        if (m > 160) H.push(parseInt(await k.page.textContent('#nhV'))); // konumlar 4 sn arayla: gösterge 130 m'de açılır
+      }
+    });
+    dogrula(H.length > 10 && H.every(v => v >= 27 && v <= 31), 'kendi yoluna giden komutanın hızı 29 olmalı: ' + H.join(' '));
+    const S = (await tarifOku(k)).sozler.slice(b.sozler.length);
+    dogrula(
+      r != null && r < 330 && S.filter(s => /radar/i.test(s)).length === 1,
+      'önündeki radar bir kez söylenmeli (' + r + ' m): ' + JSON.stringify(S)
+    );
+    dogrula(
+      S.some(s => /sola dönün\. Kocapınar Caddesi$/.test(s)),
+      'yol tarifi söylenmeli: ' + JSON.stringify(S)
+    );
     hatasiz(k);
   },
-  'izleyen telefonda yalnız sıradaki nokta'
+  'izleyen telefonda yalnız sıradaki nokta; kendi yoluna çıkınca kendi hızı, kendi radarı'
 );
 
 await bolum(
@@ -704,9 +730,11 @@ await bolum(
     await intikalBaslat(t, { panelKucuk: true });
     await gez(t, c, { a: yer(c, 'roundabout') + 400, saatEsle: d.saatEsle });
     const an = await sayfaSaati(t),
+      radar = yer(c, 'turn') + 700, // konvoy çoktan geçti, bu aracın önünde
       k = await d.ac('arac', {
         profil: KISILER.nisanci,
         saat: an,
+        telefon: { isaret: { radar: [[...yolNoktasi(c, radar).ll, 50]] } },
         depo: {
           it_arac: { plaka: '34 XYZ 456', tip: 'Binek', kom: '', tel: '', gorev: 'Sürücü', tur: 'konvoy', varis: '' },
           it_rol: 'arac',
@@ -724,7 +752,19 @@ await bolum(
       },
       { zamanAsimi: 30000, aciklama: 'araç konvoyu izlemedi' }
     );
-    await gez(k, c, { a: son, saatEsle: d.saatEsle, her: D.her });
+    let r = null;
+    await gez(k, c, {
+      a: son,
+      saatEsle: d.saatEsle,
+      her: (m, b) => {
+        D.her(m, b);
+        if (r == null && b.sozler.some(s => /radar/i.test(s))) r = m;
+      }
+    });
+    dogrula(
+      r != null && radar - r > 150 && radar - r < 520 && (await bantOku(k)).sozler.filter(s => /radar/i.test(s)).length === 1,
+      'aracın önündeki radar bir kez, yaklaşınca söylenmeli: ' + (r == null ? 'söylenmedi' : Math.round(radar - r) + ' m kala')
+    );
     bantDenetle(D, [
       ['yn-sol | Yola çıkınca sola dönün | Kocapınar Caddesi', yer(c, 'depart')],
       ['yn-sag | Sağa dönün | Dereköy Yolu', yer(c, 'turn')],
@@ -768,7 +808,7 @@ await bolum(
     );
     hatasiz(k);
   },
-  'konvoydaki araçta kendi yerine göre'
+  'konvoydaki araçta dönüşler, hız ve radar kendi yerine göre'
 );
 
 await bolum(
@@ -1281,6 +1321,16 @@ await bolum(
       ],
       'göbek ve yoldan uzak başlangıç'
     );
+    // sürerken haritanın yakınlık kademesi (040 navKademe; 0 kent içi, 1 yol, 2 hızlı yol): hız oynayınca, araç durunca değişmez
+    const kademe = await t.page.evaluate(
+      L => L.map(H => H.reduce((K, h) => [...K, navKademe(h, K.length ? K[K.length - 1] : null)], []).join('')),
+      [
+        [0, 30, 55, 12, 0, 62, 48, 5],
+        [45, 70, 66, 50, 41, 3, 0, 45, 30],
+        [120, 96, 81, 78, 99, 101, 84, 0, 92, 35]
+      ]
+    );
+    dogrula(kademe.join() === '00000000,011111110,2221122220', 'hıza göre yakınlık kademeleri: ' + kademe);
     // sözlerin okunuşu
     const soz = await t.page.evaluate(() => [380, 95, 720, 1200, 2400, 14300].map(u => konusmaMetni(ygMesafeSoz(u) + ' sonra sağa dönün')));
     ayni(

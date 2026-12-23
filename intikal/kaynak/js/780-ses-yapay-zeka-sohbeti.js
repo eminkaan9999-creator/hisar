@@ -1107,7 +1107,8 @@ async function asistanYap(k, ham) {
       if (!b) return asKonumYok(kapali);
       try {
         haritaGez();
-        map.fitBounds([b, y.ll], { padding: [60, 60] });
+        navOlc();
+        navSigdir(L.latLngBounds([b, y.ll]));
       } catch (_) {}
       return asKonus(
         kapali +

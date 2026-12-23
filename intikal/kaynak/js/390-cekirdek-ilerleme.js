@@ -116,6 +116,11 @@ function sigPay(tl, br) {
   } catch (_) {}
   return { paddingTopLeft: tl, paddingBottomRight: br };
 }
+// Bu yerlerin hepsini haritanın görünen kısmına sığdırır (B: L.latLngBounds, ek: fitBounds seçenekleri)
+function navSigdir(B, ek) {
+  const NP = navPad();
+  map.fitBounds(B, Object.assign(sigPay([60, NP.ust + 40], [60, NP.alt + 40]), ek));
+}
 // Nokta haritanın görünen kısmının ortasındaki bölgede mi (kenarlara %20 pay)
 function navGorunur(ll) {
   try {
@@ -129,16 +134,17 @@ function navGorunur(ll) {
     return true;
   }
 }
-// Noktayı haritanın görünen kısmının ortasına getirir (z verilirse o yakınlıkta). Uzaktaki yere kaydırmadan gidilir: kayarken yolun bütün
-// parçaları isteniyor, varılan yerin haritası geç çiziliyordu
-function navOrtala(ll, z) {
+// Noktayı haritanın görünen kısmının ortasına getirir (z verilirse o yakınlıkta; hemen: kaydırmadan). Uzaktaki yere kaydırmadan gidilir:
+// kayarken yolun bütün parçaları isteniyor, varılan yerin haritası geç çiziliyordu
+function navOrtala(ll, z, hemen) {
   try {
     const NP = navPad(),
       sz = map.getSize(),
       dy = sz.y / 2 - (NP.ust + (sz.y - NP.alt)) / 2;
     const zz = z == null ? map.getZoom() : z;
     const c = map.unproject(map.project(L.latLng(ll), zz).add([0, dy]), zz);
-    if (map.project(c, zz).distanceTo(map.project(map.getCenter(), zz)) > 3 * Math.max(sz.x, sz.y)) map.setView(c, zz, { animate: false });
+    if (hemen || map.project(c, zz).distanceTo(map.project(map.getCenter(), zz)) > 3 * Math.max(sz.x, sz.y))
+      map.setView(c, zz, { animate: false });
     else if (z == null) map.panTo(c, { animate: true, duration: 0.8 });
     else map.setView(c, zz, { animate: true });
   } catch (_) {
@@ -291,7 +297,7 @@ function render(fit) {
       b = L.latLngBounds([here, here]);
     if (n >= 0) b.extend([+PTS[ORD[n]][4], +PTS[ORD[n]][5]]);
     if (lastFix) b.extend(lastFix);
-    map.fitBounds(b, Object.assign(sigPay([60, NP.ust + 40], [60, NP.alt + 40]), { maxZoom: 11 }));
+    navSigdir(b, { maxZoom: 11 });
   } else if (
     !NV.acik &&
     follow &&

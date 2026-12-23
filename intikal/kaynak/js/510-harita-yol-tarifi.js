@@ -413,6 +413,34 @@ async function ytHesapla() {
   return true;
 }
 // Yolları, süre balonlarını ve noktaları çizer (giderken yalnız gidilen yolu); istenirse haritayı üst ve alt katmanın arasına sığdırır
+// Seçenek yolların süresi haritada nerede yazar: [yer, sınıf]. Her yolunki, öbürlerinden en çok ayrıldığı yerdedir; yine de yakın düşen iki
+// yazının güneydeki noktanın altına iner, üçüncüsü yazılmaz (süreler listede de vardır). Önceden ikisi üst üste biniyordu
+function ytSureYeri(R) {
+  if (R.length < 2) return R.map(r => [r.g[Math.floor(r.g.length * 0.45)], '']);
+  const S = R.map(r => r.g.filter((_, k) => k % Math.ceil(r.g.length / 80) === 0)),
+    yakin = hav(R[0].g[0], R[0].g[R[0].g.length - 1]) / 5,
+    Y = S.map((g, i) => {
+      let en = -1,
+        yer = g[0];
+      g.forEach((p, k) => {
+        let u = Infinity;
+        S.forEach((h, j) => j !== i && h.forEach(q => (u = Math.min(u, hav(p, q)))));
+        if (Math.min(k, g.length - 1 - k) < g.length / 8) u /= 4; // uçlarda iğneler var
+        if (u > en) {
+          en = u;
+          yer = p;
+        }
+      });
+      return [yer, ''];
+    });
+  Y.forEach((a, i) => {
+    const b = Y.slice(0, i).filter(x => x[0] && hav(x[0], a[0]) < yakin);
+    if (b.length > 1) a[0] = null;
+    else if (b.length && b[0][1] === 'alta') a[1] = '';
+    else if (b.length) (a[0][0] < b[0][0][0] ? a : b[0])[1] = 'alta';
+  });
+  return Y;
+}
 function ytCiz(sigdir) {
   YT.ly.clearLayers();
   poiCiz(); // bu yolun üstündeki yerler (470)
@@ -432,14 +460,15 @@ function ytCiz(sigdir) {
     YT.ly.addLayer(L.polyline(s.g, { color: zemin, weight: 10, opacity: 0.9, interactive: false }));
     YT.ly.addLayer(L.polyline(s.g, { color: mavi, weight: 6, opacity: 1, interactive: false }));
   }
+  const yer = YT.nav ? [] : ytSureYeri(R_);
   R_.forEach((rt, i) => {
-    const m = !YT.nav && rt.g[Math.floor(rt.g.length * (i === 0 ? 0.45 : 0.6))];
+    const [m, alta] = yer[i] || [];
     if (!m) return;
     const mk = L.marker(m, {
       icon: L.divIcon({
         className: '',
         iconSize: [0, 0],
-        html: '<div class="yt-balon' + (i === YT.sec ? ' on' : '') + '">' + sureY(rt.s) + '</div>'
+        html: '<div class="yt-balon' + (i === YT.sec ? ' on' : '') + (alta && ' alta') + '">' + sureY(rt.s) + '</div>'
       }),
       zIndexOffset: i === YT.sec ? 1200 : 1100,
       keyboard: false

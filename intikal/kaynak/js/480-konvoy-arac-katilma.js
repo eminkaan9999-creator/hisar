@@ -673,7 +673,7 @@ function aracTik(M) {
   if (M.grup && map.getZoom() < 17) {
     const B = L.latLngBounds(M.grup.map(k => AR.M[k] && AR.M[k].m.getLatLng()).filter(Boolean));
     haritaGez();
-    map.fitBounds(B, { padding: [70, 70], maxZoom: 17 });
+    navSigdir(B, { maxZoom: 17 });
     return;
   }
   AR.sec = M.c;

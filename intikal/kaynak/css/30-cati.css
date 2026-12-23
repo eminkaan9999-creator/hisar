@@ -36,12 +36,12 @@ body.ytAcik:not(.ytYolda) :is(.sekme,.hrt-cubuk),body.ytYolda .gezinme .ana-sira
 body.tkAcik .hrt-cubuk{display:none}
 
 /* Geçiş bildirimi (kontrol noktası geçildi): üst parçanın altında kısa süre görünen şerit (yeri 31'de) */
-.ana-gecis{position:fixed;z-index:var(--z-bant);display:none;align-items:center;gap:10px;padding:10px 16px;background:var(--yuzey-1);font-size:16px;font-weight:600;line-height:1.3;pointer-events:none}
+.ana-gecis{position:fixed;z-index:var(--z-bant);display:none;align-items:center;gap:10px;padding:10px max(16px,var(--ga-sag)) 10px max(16px,var(--ga-sol));background:var(--yuzey-1);font-size:16px;font-weight:600;line-height:1.3;pointer-events:none}
 .ana-gecis>.ik{flex:none;width:24px;height:24px;color:var(--yesil)}
 .ana-gecis.on{display:flex}
 
 /* Uyarı yuvası (konvoy: konum gelmeyen araç) ve sürüm bandı */
-.ana-uyari{position:fixed;z-index:var(--z-bant);display:flex;align-items:center;gap:var(--b2);padding:6px 6px 6px 16px;background:linear-gradient(var(--kehribar-zemin),var(--kehribar-zemin)) var(--yuzey-1);color:var(--yazi);font-size:var(--y15);line-height:1.4}
+.ana-uyari{position:fixed;z-index:var(--z-bant);display:flex;align-items:center;gap:var(--b2);padding:6px max(6px,var(--ga-sag)) 6px max(16px,var(--ga-sol));background:linear-gradient(var(--kehribar-zemin),var(--kehribar-zemin)) var(--yuzey-1);color:var(--yazi);font-size:var(--y15);line-height:1.4}
 .ana-uyari>span{flex:1 1 0;min-width:0;overflow-wrap:break-word}
 .ana-uyari>button{flex:none;min-height:var(--dokun);padding:0 var(--b3);font-weight:600;color:var(--vurgu-acik)}
 .ana-surum>b{font-weight:600}

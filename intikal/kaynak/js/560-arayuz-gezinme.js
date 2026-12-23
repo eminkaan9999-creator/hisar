@@ -341,7 +341,7 @@ function cekmeceAc() {
   C.classList.remove('uyku');
   C.classList.add('acik');
   $('ovMenu').scrollTop = 0;
-  toastUste();
+  toastTasi(true);
   $('cekPerde').classList.add('acik');
   geriEkle('cekmece', cekmeceKapat);
   menuGozcu.observe($('ovMenu'), { attributes: true, attributeFilter: ['hidden'], subtree: true });
@@ -356,6 +356,7 @@ function cekmeceKapat() {
   C.classList.remove('acik');
   C.classList.add('uyku'); // kapalıyken öğeleri dizilmez (20)
   $('cekPerde').classList.remove('acik');
+  toastTasi(false);
   geriSil('cekmece');
   menuGozcu.disconnect();
   konvoyOtoErtelenen(); // menü açıkken ertelenen kendiliğinden izleme (aşağıda)
@@ -744,9 +745,11 @@ function anaYolDurum() {
 function anaYolYaz() {
   const b = $('anaYol');
   if (!b) return;
+  let degisti = false;
   try {
     const d = anaYolDurum(),
       dur = d === 'durdur' || d === 'arac' || d === 'canli';
+    degisti = b.dataset.durum !== d;
     let bekler = 0; // "Yola çık"a basıldı: güzergahın son hâli (yazı) ya da YÇN için konum bekleniyor (150, 392; açılışta CIKIS henüz yok)
     try {
       bekler = CIKIS.bekler;
@@ -765,6 +768,7 @@ function anaYolYaz() {
   anaGuzYaz();
   try {
     evYaz(); // ana ekran mı, harita mı (562)
+    if (degisti) hudYaz(); // hız ve kalan süre bantla birlikte gelir ve gider: bir saniye sonra yer değiştirmesinler (370)
   } catch (_) {}
 }
 /* Ana düğmenin yanındaki satır (v257): yola çıkmadan nereden nereye gidileceği, yolu ve süresi; güzergah yoksa ne yapılacağı; canlı konumda ve

@@ -86,6 +86,7 @@
 
 /* Yeni mesaj önizlemesi: üst parçanın altında boydan boya şerit */
 .msj-onizle{position:fixed;z-index:calc(var(--z-bant) + 1);top:var(--hh,0px);right:0;left:0;display:flex;align-items:center;gap:var(--b1);padding:2px max(6px,var(--ga-sag)) 2px max(8px,var(--ga-sol));border-radius:0}
+@media (orientation:landscape) and (max-height:540px){.msj-onizle{right:var(--yan)}body:not(.haritaSec) .msj-onizle{--ga-sag:0px}}
 .msj-onizle-ac{display:flex;align-items:center;flex:1 1 0;gap:var(--b3);min-width:0;padding:var(--b2);text-align:left}
 .msj-onizle-ac .satir-ad>.ik{display:inline-block;vertical-align:-3px}
 

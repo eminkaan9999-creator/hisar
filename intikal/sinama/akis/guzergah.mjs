@@ -1168,11 +1168,7 @@ async function hava(o) {
   dis.ayar.hava = 'kes';
   const H = await o.telefon('hava', K, { profil: KISILER.kurucu, kurucu: true, saat: true });
   const p = H.page;
-  await panelAc(H); // hava kutusu ana ekranda değil, harita ekranının yaprağındadır
-  await p.evaluate(() => {
-    document.body.classList.remove('panel-kucuk');
-    document.body.classList.add('panel-buyuk'); // görüntü için paneli büyüt (gün ışığı satırı büyük panelde görünür)
-  });
+  await panelAc(H); // hava kutusu ana ekranda değil, harita ekranının ayrıntılarındadır
   try {
     await p.waitForFunction(() => /Hava durumu alınamadı/.test(document.querySelector('#hava .hava-ozet').textContent), null, {
       timeout: 30000
@@ -1276,7 +1272,7 @@ async function hava(o) {
 
   // güzergahta hava: intikal sürerken, varış saatine göre
   await takipBaslat(H);
-  await p.evaluate(() => document.body.classList.add('panel-buyuk'));
+  await panelAc(H); // yola çıkınca kapanır
   await p.click('#hava .hava-ozet');
   await pencereBekle(H, 'ovHava');
   await p.click('#hvAy [data-is="hzc"]');
@@ -1900,11 +1896,7 @@ async function gunisik(o) {
   let G;
   try {
     G = await o.telefon('gunisik', K, { profil: KISILER.kurucu, kurucu: true, saat: t0 });
-    await haritaAc(G); // hava kutusu ana ekranda değil, harita ekranının yaprağındadır
-    await G.page.evaluate(() => {
-      document.body.classList.remove('panel-kucuk');
-      document.body.classList.add('panel-buyuk'); // gün ışığı satırı büyük panelde görünür
-    });
+    await panelAc(G); // hava kutusu ana ekranda değil, harita ekranının ayrıntılarındadır
     await G.page.waitForFunction(() => /Hava durumu alınıyor/.test(document.getElementById('hava').textContent), null, { timeout: 10000 });
     await ekran(o, G, 'hava-yukleniyor');
   } finally {
@@ -1919,7 +1911,7 @@ async function gunisik(o) {
   await ekran(o, G, 'gunisik-gunduz');
   // intikal başlayınca: varış (tahmini) gün batımından sonra → uyarı; dakikalık zamanlayıcı satırı yeniler
   await takipBaslat(G);
-  await p.evaluate(() => document.body.classList.add('panel-buyuk'));
+  await panelAc(G);
   await p.clock.fastForward('01:05');
   await p.waitForFunction(() => /Varış karanlıkta olacak/.test(document.getElementById('gunIsik').textContent), null, { timeout: 20000 });
   dogrula(!!(await p.$('#gunIsik .hava-gun.uyari')), 'karanlıkta varış uyarı biçiminde gösterilmeli');

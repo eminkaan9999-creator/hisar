@@ -643,16 +643,11 @@ const dtg = t => {
   return p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + ' C ' + AY[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2);
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-// Kısa bildirim: metnin uzunluğuna göre 2,6–7 sn görünür; yenisi eskisinin yerini alır. Üst parçanın altında, pencere ya da
-// "Tümü" açıkken ekranın en üstünde boydan boya şerittir (alttaki düğmeleri örtmez).
+// Kısa bildirim: metnin uzunluğuna göre 2,6–7 sn görünür; yenisi eskisinin yerini alır. Hep üstteki parçanın hemen altında boydan boya şerittir.
 function toast(t) {
   const e = $('toast');
   if (!e) return;
-  let ust = false;
-  try {
-    ust = !!pencereUst() || $('cekmece').classList.contains('acik');
-  } catch (_) {}
-  e.classList.toggle('altta', !ust);
+  toastYer(e);
   e.textContent = t;
   e._b = Date.now();
   e.classList.add('acik');
@@ -665,12 +660,26 @@ function toast(t) {
     Math.min(7000, Math.max(2600, String(t).length * 55))
   );
 }
-// Pencere ya da "Tümü" açılınca (005, 560) alttaki kısa bildirim yazıları örtmez: yeni çıktıysa üste geçer, okunduysa kalkar
-function toastUste() {
+// Kısa bildirimin yeri: haritada ve ana ekranda üst parçanın (.altta, 31), bütün ekranı kaplayan sayfada ve "Tümü"nde başlığın altıdır (başlığı ve
+// ✕'i örtmez); alta yapışık küçük pencerede ekranın üst kenarı
+function toastYer(e) {
+  let p = null;
+  try {
+    p = pencereUst() || ($('cekmece').classList.contains('acik') ? $('cekmece') : null);
+  } catch (_) {}
+  e.classList.toggle('altta', !p);
+  if (!p) return;
+  const b = p.querySelector('.cekmece-bas,.p-bas'),
+    k = (p.querySelector('.sheet') || p).getBoundingClientRect(),
+    dolu = b && k.top < 2;
+  e.style.setProperty('--tu', (dolu ? Math.round(b.getBoundingClientRect().bottom) : 0) + 'px');
+  e.style.setProperty('--ts', (dolu ? Math.round(k.left) : 0) + 'px');
+}
+// Pencere ya da "Tümü" açılıp kapanınca (005, 560) görünen kısa bildirim yeni üst parçanın altına geçer; açılırken okunmuşu kalkar
+function toastTasi(acildi) {
   const e = $('toast');
-  if (!e || !e.classList.contains('altta')) return;
-  e.classList.remove('altta');
-  if (Date.now() - e._b < 1500) return;
+  if (!e || !e.classList.contains('acik')) return;
+  if (!acildi || !e.classList.contains('altta') || Date.now() - e._b < 1500) return toastYer(e);
   clearTimeout(e._t);
   e.classList.remove('acik');
   e.textContent = '';

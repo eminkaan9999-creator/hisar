@@ -76,8 +76,14 @@ body.kesik .yol-bant-govde>span{font-size:var(--y15)}
 
 /* yer kartı açıkken haritada yalnız iğne ve kart kalır (470 yerOdakla); kart alttaki parçaların hepsini örter */
 body.yerAcik .ses-kure{visibility:hidden}
+body.yerAcik .panel{display:none}
 /* haritadan yer seçilirken (varış, durak, ölçme) harita bütün ekrandır; yönerge üstte durur (440 haritaSecYaz) */
 body.haritaSec :is(.panel,.gezinme,.hrt-cubuk,.yol-bant,.ses-kure){display:none!important}
+/* yönerge tek satırdır: solda yazı, sağda düğmesi */
+:is(#hzBant,#plBant).acik{display:flex;align-items:center;gap:var(--b3)}
+:is(#hzBant,#plBant)>span{flex:1 1 0;min-width:0}
+:is(#hzBant,#plBant)>.eylemler{flex:none;margin:0}
+:is(#hzBant,#plBant)>.eylemler>.dugme{flex:none;padding-inline:var(--b4)}
 
 /* ── Harita çubuğu: hep aynı yerde; düğmelerin sırası sağdan sabittir, biri görünmeyince soldakiler değil yalnız onun yeri boşalır ── */
 .hrt-cubuk{position:absolute;z-index:var(--z-panel);right:0;bottom:calc(var(--gezinme-y) + var(--ga-alt));left:0;display:flex;align-items:stretch;height:var(--cubuk);padding:0 var(--ga-sag) 0 var(--ga-sol);border-top:1px solid var(--cizgi);background:var(--panel-ort)}
@@ -96,6 +102,8 @@ body:is(.takipte,.komutan,.ytYolda) #fOrtala:not(.bagli){background:var(--mavi-d
 body:not(.takipte):not(.komutan) #fAra,body:not(.takipte) #fBildir,body:is(.takipte,.ytYolda) #fKatman{display:none}
 body.komutan #fKatman{width:48px;margin-right:0;padding:0}
 body.komutan #fKatman>span{display:none}
+/* yukarı, aşağı çekince de açılıp kapananlar (120): telefon çekişi kaydırma sanıp yarıda kesmesin */
+.cubuk-ac,.ana-guz,.ana-eta,.panel-durum{touch-action:none}
 /* ayrıntıları açan düğme: en sağda; açıkken ok aşağı bakar */
 .cubuk-ac{width:auto;gap:3px;padding:0 13px 0 12px;border-left:1px solid var(--cizgi);color:var(--yazi)}
 .cubuk-ac>.ik{width:20px;height:20px;stroke-width:2.1;color:var(--vurgu)}
@@ -311,8 +319,10 @@ body:is(.ytAcik:not(.ytYolda),.tkAcik,.sarjda) .ses-kure,body.kure-dar .ses-kure
 
 /* ── Yatay telefon: harita solda, öbür parçalar sağ sütunda ── */
 @media (orientation:landscape) and (max-height:540px){
-  :root{--yan:min(360px,42%);--cubuk:44px;--dort-y:calc(48px + max(0px,6px - var(--ga-alt)));--gezinme-y:calc(var(--dort-y) + 52px)}
+  :root{--yan:min(360px,42%);--cubuk:45px;--dort-y:calc(48px + max(0px,6px - var(--ga-alt)));--gezinme-y:calc(var(--dort-y) + 52px)}
   .ana-harita,.ust,.toast.altta,.bant,.ana-uyari,.ana-gecis{right:var(--yan)}
+  /* haritadan yer seçerken sağ sütun yoktur, harita bütün ekrandır */
+  body.haritaSec{--yan:0px}
   .yol-bant .ust-hat{display:none}
   .yol-bant{padding-bottom:10px}
   .hrt-cubuk,.gezinme{right:0;left:auto;width:var(--yan);border-left:1px solid var(--cizgi)}
@@ -322,12 +332,12 @@ body:is(.ytAcik:not(.ytYolda),.tkAcik,.sarjda) .ses-kure,body.kure-dar .ses-kure
   .ana-sira{height:52px;padding-left:14px}
   .ana-is-ik{height:23px}
   .ana-is-ik>.ik{width:22px;height:22px}
-  .ana-yol{height:40px;padding:0 12px;font-size:15px}
+  .ana-yol{padding:0 12px;font-size:15px}
   .ana-yol>.ik{display:none}
   .ana-eta-alt{font-size:13px;letter-spacing:-.01em}
   .ses-kure:not(.sol){--kyan:calc(var(--yan) + 12px)}
   /* güvenli yan pay yalnız ekran kenarındaki tarafta */
-  .ana-harita,.ust,.yt-ust,.yt-nav,.olc-bant,.toast.altta,.bant,.ana-uyari,.ana-gecis{--ga-sag:0px}
+  body:not(.haritaSec) :is(.ana-harita,.ust,.yt-ust,.yt-nav,.olc-bant,.toast.altta,.bant,.ana-uyari,.ana-gecis){--ga-sag:0px}
   .panel,.gezinme,.hrt-cubuk,.yt-alt,#ovPoi>.sheet{--ga-sol:0px}
   /* yer kartı sağ sütunda açılır: iğne ve çevresi solda görünür */
   #ovPoi>.sheet{width:var(--yan);max-width:none;height:100%;max-height:none;margin:0 0 0 auto;border-radius:0}

@@ -158,7 +158,7 @@ async function dokun(T, secici) {
 const sayfaDurum = T =>
   T.page.evaluate(() => ({
     govde: document.body.className,
-    ortala: !document.getElementById('bOrtala').hidden,
+    ortala: !document.getElementById('fOrtala').classList.contains('bagli'), // düğme hep yerindedir, harita bırakılınca dolar (v264)
     takip: document.getElementById('bFollow').getAttribute('aria-pressed'),
     pusula: !document.getElementById('fPusula').hidden
   }));
@@ -425,41 +425,35 @@ try {
     const d = await sayfaDurum(A);
     dogrula(d.pusula && d.takip === 'true' && !d.ortala, 'sürüşte durum: ' + JSON.stringify(d));
     await ekran(A, 'ana', 'surus');
-    /* panel açıkken haritada yer kalmaz, pusula gizlidir (body.harita-dar); yola çıkınca panel küçülür (sınama yeniden açmıştı) */
-    const once = await A.depoOku('it_yonYukari'),
-      dar = await p.evaluate(() => document.body.classList.contains('harita-dar'));
-    if (dar) await p.click('#tutamak');
-    await p.waitForFunction(() => document.getElementById('fPusula').offsetWidth && !document.querySelector('#panel.panel-gec'));
+    const once = await A.depoOku('it_yonYukari');
     await dokun(A, '#fPusula');
     await bekle(async () => (await toastlar(A)).some(t => /Gidiş yönü yukarı|Kuzey yukarı/.test(t)), { aciklama: 'pusula bildirimi yok' });
     const sonra = await A.depoOku('it_yonYukari');
     /* kayıt yoksa "gidiş yönü yukarı" sayılır (0: kuzey yukarı) */
     dogrula((once !== 0) !== (sonra !== 0), 'pusula yön tercihini değiştirmedi: ' + once + ' → ' + sonra);
-    if (dar) await panelAc(A);
     yaz('  60 konum, son konum ' + hedef.join(', ') + ' · ok ' + ok_);
   });
 
   await adim('takip: haritayı sürükleyince bırakılır, "Araca dön" geri getirir', async () => {
-    // yaprak açıkken haritada sürüklenecek yer dardır: küçültülür
-    if (!(await p.evaluate(() => document.body.classList.contains('panel-kucuk')))) await p.click('#tutamak');
-    await p.waitForFunction(() => document.body.classList.contains('panel-kucuk') && !document.querySelector('#panel.panel-gec'));
+    // ayrıntılar açıkken haritada sürüklenecek yer dardır: kapatılır (yatayda sağ sütundadır, hep açık)
+    if (GEN < YUK && !(await p.evaluate(() => document.body.classList.contains('panel-kucuk')))) await p.click('#tutamak');
     const yol = await suruklemeYolu(A);
     dogrula(yol, 'haritada sürüklenecek boş yer yok');
     await dokunSurukle(A, yol[0], yol[1], { adim: 8, sure: 300 });
-    await bekle(async () => (await sayfaDurum(A)).ortala && (await p.isVisible('#fOrtala')), { aciklama: '"Araca dön" görünmedi' });
+    await bekle(async () => (await sayfaDurum(A)).ortala, { aciklama: '"Araca dön" dolmadı' });
     dogrula((await p.getAttribute('#fOrtala', 'aria-label')) === 'Araca dön' && (await p.isHidden('#bOrtala')), 'tek dönüş düğmesi olmalı');
     let d = await sayfaDurum(A);
     dogrula(d.takip === 'false', 'sürükleyince takip kapanmadı: ' + JSON.stringify(d));
     await ekran(A, 'ana', 'takip-birakildi');
     await dokun(A, '#fOrtala');
-    await bekle(async () => !(await sayfaDurum(A)).ortala && (await p.isHidden('#fOrtala')), { aciklama: '"Araca dön" gizlenmedi' });
+    await bekle(async () => !(await sayfaDurum(A)).ortala, { aciklama: '"Araca dön" sadeleşmedi' });
     d = await sayfaDurum(A);
     dogrula(d.takip === 'true', 'Araca dön takibi açmadı: ' + JSON.stringify(d));
     await A.konumAyarla(...boyunca(D1 + 600), { dogruluk: 6, hiz: 20, yon: YON });
     await uyu(2500);
     const arac = await kutu(A, '.hrt-arac');
     await konumDogrula(A, ekranda(arac), 'Araca dön sonrası araç ekranda değil: ' + JSON.stringify(arac));
-    await panelAc(A); // sonraki adımlar açık yaprağa bakar
+    await panelAc(A); // sonraki adımlar açık ayrıntılara bakar
   });
 
   let sonKonum = null;
@@ -560,9 +554,7 @@ try {
         };
       });
     const yb = await olc();
-    yaz(
-      '  yol bilgisi: ' + yb.n + ' öğe, çipler ' + yb.satir + ' satır, olağan panelde görünen ' + yb.gorunen + ' · ' + yb.metin.join(' | ')
-    );
+    yaz('  yol bilgisi: ' + yb.n + ' öğe, çipler ' + yb.satir + ' satır, görünen ' + yb.gorunen + ' · ' + yb.metin.join(' | '));
     dogrula(
       !yb.simgesiz && !yb.bitisik && !yb.tasan && !yb.emoji && !yb.ortulen.length && !yb.kesik.length,
       'yol bilgisi: ' + JSON.stringify(yb)
@@ -576,35 +568,14 @@ try {
       '"Yolumda" satırları: ' + yb.metin.join(' | ')
     );
     await ekran(A, 'ana', 'yol-bilgisi');
-    /* panel büyütülünce (tutamaktan yukarı çekilir; yatayda panel yandadır, boyu değişmez) yol bilgisi görünür alanda, düğmelerin altında değil */
-    if (GEN > YUK) return;
-    await p.waitForFunction(() => !document.getElementById('panel').classList.contains('panel-gec'));
-    const t0 = await kutu(A, '#tutamak');
-    await dokunSurukle(A, [t0.x, t0.y], [t0.x, t0.y - 170]);
-    await p.waitForFunction(
-      () => document.body.classList.contains('panel-buyuk') && !document.getElementById('panel').classList.contains('panel-gec'),
-      null,
-      { timeout: 5000 }
-    );
-    const yb2 = await olc();
-    /* kısa ekranda (360×640) büyük panelin üstünü durum, hız sınırı, göstergeler ve nokta/mola düğmeleri doldurur: yol bilgisi
-       orada kaydırınca görünür (aşağıdaki denetim); 700 px ve üstünde kaydırmadan en az ikisi görünmeli */
-    dogrula((YUK < 700 || yb2.gorunen >= Math.min(yb2.n, 2)) && !yb2.ortulen.length, 'büyük panelde yol bilgisi: ' + JSON.stringify(yb2));
-    await ekran(A, 'ana', 'yol-bilgisi-buyuk-panel');
-    /* panel içeriği kaydırılınca satırların sonu görünür ve hiçbiri düğmelerin altında kalmaz */
+    /* ayrıntılar uzunsa kaydırılır: satırların sonu görünür, hiçbiri çubuğun altında kalmaz (v264: ayrıntıların tek boyu vardır) */
     await p.evaluate(() => document.getElementById('yolYer').scrollIntoView({ block: 'end' }));
     await uyu(300);
-    const yb3 = await olc();
-    yaz('  büyük panelde görünen: ' + yb2.gorunen + '/' + yb2.n + ', içerik kaydırılınca ' + yb3.gorunen + '/' + yb3.n);
-    dogrula(yb3.gorunen >= Math.min(yb3.n, 3) && !yb3.ortulen.length, 'kaydırınca yol bilgisi: ' + JSON.stringify(yb3));
+    const yb2 = await olc();
+    yaz('  görünen: ' + yb.gorunen + '/' + yb.n + ', içerik kaydırılınca ' + yb2.gorunen + '/' + yb2.n);
+    dogrula(yb2.gorunen >= Math.min(yb2.n, 3) && !yb2.ortulen.length, 'kaydırınca yol bilgisi: ' + JSON.stringify(yb2));
     await ekran(A, 'ana', 'yol-bilgisi-kaydirildi');
-    const t1 = await kutu(A, '#tutamak');
-    await dokunSurukle(A, [t1.x, t1.y], [t1.x, t1.y + 170]);
-    await p.waitForFunction(
-      () => !document.body.classList.contains('panel-buyuk') && !document.getElementById('panel').classList.contains('panel-gec'),
-      null,
-      { timeout: 5000 }
-    );
+    await p.evaluate(() => (document.querySelector('.panel-icerik').scrollTop = 0));
   });
 
   await adim('açılış (intikal varken): yeniden açılınca araç ve güzergâh görünür', async () => {

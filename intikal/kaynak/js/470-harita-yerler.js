@@ -409,6 +409,10 @@ function poiDetay(p) {
   $('pdYol').href = 'geo:' + (+p.ll[0]).toFixed(6) + ',' + (+p.ll[1]).toFixed(6);
   pencereAc('ovPoi');
   yerBasaAl('ovPoi');
+  document.body.classList.add('yerAcik'); // haritada yalnız kart kalır: ayrıntılar ve ses düğmesi çekilir (31)
+  navOlc();
+  // haritadaki simgesine dokunuldu, kart onu örttü: yeri kartın üstüne alınır (yolda ve izlerken harita araçtan ayrılmaz)
+  if (watchId == null && !CS.izle && map.latLngToContainerPoint(p.ll).y > map.getSize().y - NAVP.alt - 12) yerOdakla(p.ll);
 }
 /* Açık yer kartının yerini haritada gösterir (v248): kırmızı iğne konur, harita iğne kartın üstünde kalan alanın ortasına gelecek
    kadar kayar. Kart kapanınca iğne kalkar */
@@ -420,13 +424,11 @@ function yerOdakla(ll) {
       follow = false;
     }
     haritaGez();
-    document.body.classList.add('yerAcik');
     evYaz(); // ana ekran çekilir; iğnenin yeri tam ekran haritaya göre hesaplanır (562)
+    navOlc(); // alttaki parça artık karttır (370)
     const z = Math.max(map.getZoom(), 14),
-      sh = $('ovPoi').querySelector('.sheet'),
-      kart = sh && innerHeight > innerWidth ? sh.offsetHeight : 0 /* yatayda kart sağ sütundadır */,
       kap = map.getSize().y,
-      orta = (NAVP.ust + (kap - Math.max(kart, NAVP.alt))) / 2;
+      orta = (NAVP.ust + kap - NAVP.alt) / 2;
     map.setView(map.unproject(map.project(ll, z).add([0, kap / 2 - orta]), z), z);
     if (!POI.igne)
       POI.igne = L.marker(ll, {

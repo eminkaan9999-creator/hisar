@@ -410,7 +410,10 @@ async function hizliBolumu(dunya) {
   await p.click(H.haritaVaris);
   await p.waitForSelector(H.bant + '.bant.acik');
   dogrula(!(await p.locator(H.pencere + '.open').count()), 'haritadan seçerken pencere kapalı olmalı');
-  dogrula(!(await p.isVisible('#msjFab')), 'haritadan seçerken harita boş durmalı: yüzen mesaj düğmesi çıktı');
+  const kalan = await p.evaluate(() =>
+    ['panel', 'hrtCubuk', 'altNav', 'fAsist', 'yolBant'].filter(i => document.getElementById(i).getClientRects().length)
+  );
+  dogrula(!kalan.length, 'haritadan seçerken harita boş durmalı: ' + kalan.join(', '));
   dogrula(/varış noktası/.test(await metin(A, H.bant)), 'bant metni');
   await ekran(A, 'hizli-harita-bant');
   await geri(A);
@@ -1423,15 +1426,16 @@ async function tekrarBolumu(dunya) {
   });
   const n0 = await aracSayisi(A);
   await intikalDurdur(A);
-  await panelAc(A); // intikal bitince ana ekran gelir, yaprak harita açılınca görünür
+  await panelAc(A); // intikal bitince ana ekran gelir, ayrıntılar harita ekranındadır
   const n1 = await aracSayisi(A);
   dogrula(n0 > 1 && n1 === n0 - 1, 'intikal durunca paneldeki araç sayısı: ' + n0 + ' → ' + n1);
   const kapali = await kareSay(A, 1500, DONGU);
-  const ortala0 = await p.locator('#bOrtala').isHidden();
+  const ortala = () => p.evaluate(() => document.getElementById('bOrtala').hidden),
+    ortala0 = await ortala();
   await menuSec(A, 'bTk');
   await p.waitForSelector(K.panel + ':not([hidden])');
   dogrula(await p.evaluate(() => document.body.classList.contains('tkAcik')), 'oynatırken gövdede tkAcik');
-  dogrula(await p.locator('#bOrtala').isHidden(), 'oynatırken "Araca dön" saklı');
+  dogrula((await ortala()) && !(await p.isVisible('#hrtCubuk')), 'oynatırken harita çubuğu ve "Araca dön" saklı');
   // canlı araç işaretleri oynatma boyunca gizli (haritada yalnız oynatılan iz ve araç). Uzak yakınlaştırmada üst üste
   // binen işaretler tek işarette toplanır (480 aracYayil: diğerleri [hidden]); sayılan, toplanmamış olanların görüneni
   const canli = () =>
@@ -1481,6 +1485,23 @@ async function tekrarBolumu(dunya) {
     };
   }, K.panel);
   dogrula(yazi.acik, 'haritanın kaynak yazısı oynatma panelinin altında: ' + JSON.stringify(yazi));
+  // oynatılan araç da panelin altında kalmaz: harita ardından gelir
+  for (const x of [0, 250, 500, 750, 1000]) {
+    await p.locator(K.kaydirici).fill(String(x));
+    const y = await p.evaluate(panel => {
+      const a = document.querySelector('.leaflet-marker-pane .arac-isaret.komuta').getBoundingClientRect(),
+        b = document.querySelector(panel).getBoundingClientRect(),
+        u = document.getElementById('ustKap').getBoundingClientRect(),
+        o = [a.left + a.width / 2, a.top + a.height / 2].map(Math.round);
+      return {
+        arac: o,
+        ust: Math.round(u.bottom),
+        panel: Math.round(b.top),
+        acik: o[1] > u.bottom && o[1] < b.top && o[0] > 0 && o[0] < innerWidth
+      };
+    }, K.panel);
+    dogrula(y.acik, 'oynatılan araç görünen haritada olmalı (' + x + '): ' + JSON.stringify(y));
+  }
   await oynaBuradan('0');
   const oynarken = await kareSay(A, 1500, DONGU);
   // duraklat: çubuk başa alınır (oynuyorsa ~2,5 sn daha sürer); oynatma bitmişse ilk dokunuş yeniden başlatır, ikincisi
@@ -1529,7 +1550,7 @@ async function tekrarBolumu(dunya) {
   );
   const c1 = await canli();
   dogrula(c1.gorunen >= 1, 'kapanınca canlı araç işaretleri geri gelmeli: ' + JSON.stringify(c1));
-  dogrula((await p.locator('#bOrtala').isHidden()) === ortala0, 'kapanınca "Araca dön" eski hâline dönmeli');
+  dogrula((await ortala()) === ortala0 && (await p.isVisible('#hrtCubuk')), 'kapanınca harita çubuğu ve "Araca dön" eski hâline dönmeli');
   const sonra = await kareSay(A, 1500, DONGU);
   dogrula(sonra === 0, 'kapanınca kare döngüsü durmalı (' + sonra + ')');
 }

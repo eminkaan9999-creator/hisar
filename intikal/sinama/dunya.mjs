@@ -277,8 +277,8 @@ export async function telefonAc(browser, sunucu, sec = {}) {
   // "Hangi araçtasınız?" (v252, 531): notta birden çok araç varsa yola çıkınca bir kez sorulur; sınamalarda sorulmaz. Soruyu sınamak için:
   // depo: { it_aracimSor: null }
   if (!('it_aracimSor' in depo)) depo.it_aracimSor = '*';
-  // alttaki panel (v248) uygulamada küçük başlar; sınamalarda olağan boydadır (içindeki düğme ve bilgiler sınanır). Uygulamadaki
-  // başlangıcı sınamak için: depo: { it_kucuk: null }
+  // ayrıntılar (v248, 120) uygulamada kapalı başlar; sınamalarda açıktır (içindeki düğme ve bilgiler sınanır). Uygulamadaki başlangıcı
+  // sınamak için: depo: { it_kucuk: null }
   if (!('it_kucuk' in depo)) depo.it_kucuk = 0;
   if (s.kurulum && s.kurulumYolu === 'yerel') depo.it_cfg = s.kurulum.cfg;
   if (s.hesap) Object.assign(depo, s.hesap.depo);
@@ -650,7 +650,7 @@ export async function anaEkran(telefon) {
   // tam ekran açılmış haritadan (boştayken) ana ekrana (v261); yatayda ve biten intikalin görünümünde dönülecek ekran yoktur
   if (await p.evaluate(() => document.body.classList.contains('evh') && !document.body.classList.contains('akGoster') && !!document.getElementById('evDon').offsetParent)) {
     await p.evaluate(() => document.getElementById('evDon').click());
-    await p.waitForFunction(() => document.body.classList.contains('ev') && !document.body.classList.contains('ev-gec'));
+    await p.waitForFunction(() => document.body.classList.contains('ev'));
   }
 }
 /**
@@ -661,7 +661,7 @@ export async function haritaAc(telefon) {
   const p = telefon.page;
   if (!(await p.evaluate(() => document.body.classList.contains('ev')))) return;
   await p.evaluate(() => document.getElementById('evAc').click());
-  await p.waitForFunction(() => document.body.classList.contains('evh') && !document.body.classList.contains('ev-gec'));
+  await p.waitForFunction(() => document.body.classList.contains('evh'));
 }
 /**
  * Menüden bir öğe seçer. `id`: menü düğmesinin kimliği (MENU içindekilerden biri: 'bKd', 'bHizli' …).
@@ -1111,16 +1111,18 @@ export async function intikalBaslat(telefon, { panelKucuk = false, yeni = false 
   );
   if (panelAcikti && !panelKucuk) await panelAc(telefon);
 }
-/** Alttaki paneli olağan boya açar (yola çıkınca harita görünsün diye küçülür: v248). */
+/** Harita ekranının ayrıntılarını açar (yola çıkınca harita görünsün diye kapanır: v248). */
 export async function panelAc(telefon) {
-  const p = telefon.page;
-  await haritaAc(telefon); // ana ekranda yaprak yoktur
-  for (let i = 0; i < 5 && (await p.evaluate(() => document.body.classList.contains('panel-kucuk'))); i++) {
-    await p.evaluate(() => document.getElementById('tutamak').click());
-    await p.waitForTimeout(450);
-  }
-  // kayma bitsin: yavaş makinede sonraki dokunuş, yerinden oynayan panele denk gelmesin
-  await p.waitForFunction(() => !document.querySelector('#panel.panel-gec, #panel.panel-sur'));
+  const p = telefon.page,
+    ac = () =>
+      p.evaluate(() => {
+        const kapali = () => document.body.classList.contains('panel-kucuk');
+        if (kapali()) document.getElementById('tutamak').click();
+        return !kapali();
+      });
+  await haritaAc(telefon); // ana ekranda ayrıntı yoktur
+  // çekişten sonraki 0,4 saniyede gelen dokunuş bilerek yutulur (120)
+  for (let i = 0; i < 10 && !(await ac()); i++) await p.waitForTimeout(100);
 }
 /** İntikali durdurur: ana ekranda "Durdur", sonra onay kutusunda "Durdur". */
 export async function intikalDurdur(telefon) {

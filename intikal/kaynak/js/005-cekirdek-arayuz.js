@@ -258,7 +258,7 @@ function pencereDurum(ov) {
     if (!y.length) PENCERE.kat = 0;
   }
   sinifYaz(document.documentElement, 'pencere-acik', y.length > 0);
-  if (acik) toastUste();
+  toastTasi(acik);
   ov.dispatchEvent(new CustomEvent(acik ? 'pencere:acildi' : 'pencere:kapandi', { bubbles: true }));
 }
 const pencereGozcu = new MutationObserver(kayitlar => {

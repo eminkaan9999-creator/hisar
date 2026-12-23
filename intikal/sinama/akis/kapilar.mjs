@@ -1,6 +1,6 @@
-// sinama/akis/kapilar.mjs — "Tümü" yaprağı, "Yola çık" ve "Konvoyu izle" (sahte sunucuyla, çok telefonlu):
-//   Tümü           (v248) bütün özellikler alttan açılan tek yaprakta, gruplu simge ızgarasıyla: iç içe sayfa ve geri düğmesi yoktur.
-//                  ✕, Esc, telefonun geri tuşu, perde ve aşağı çekmek kapatır; özelliğe dokununca yaprak kapanır, iş açılır.
+// sinama/akis/kapilar.mjs — "Tümü" sayfası, "Yola çık" ve "Konvoyu izle" (sahte sunucuyla, çok telefonlu):
+//   Tümü           (v248) bütün özellikler tek sayfada, gruplu simge ızgarasıyla: iç içe sayfa ve geri düğmesi yoktur. v264: bütün ekranı
+//                  kaplar, yerinde açılır. ✕, Esc ve telefonun geri tuşu kapatır; özelliğe dokununca sayfa kapanır, iş açılır.
 //   "Yola çık"     güzergah hazır değilken ana düğmenin açtığı seçenekler, role göre (komutan: Hızlı konvoy, Güzergahı düzenle, Araç
 //                  ekle, Araca katıl (v244), İzinli intikal; personel: Araca katıl, İzinli intikal); kullanıcıya
 //                  kapalı satır seçenek olmaz; tek seçenek kalınca iş doğrudan açılır.
@@ -223,7 +223,16 @@ try {
     dogrula(!fazla.length, 'yalnız aramada çıkması gerekenler yaprakta görünüyor: ' + fazla.join(','));
     dogrula(!(await p.locator('#mGeri, #menuKutu').count()), 'iç içe sayfa kalmamalı');
     await resim(A, 'tumu', 'acik');
-    // kapanma yolları: ✕, telefonun geri tuşu, Esc, perde, aşağı çekmek
+    // bütün ekranı kaplar: arkasında haritanın ya da ana ekranın kenarı görünmez (v264)
+    const kap = await p.evaluate(() => {
+      const r = document.getElementById('cekmece').getBoundingClientRect();
+      return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom].map(Math.round);
+    });
+    dogrula(
+      kap.every(x => x <= 0),
+      '"Tümü" bütün ekranı kaplamalı, kenarlarda kalan: ' + kap.join(', ')
+    );
+    // kapanma yolları: ✕, telefonun geri tuşu, Esc
     await cekmeceKapat(A);
     await cekmeceAc(A);
     await p.goBack();
@@ -231,21 +240,11 @@ try {
     await cekmeceAc(A);
     await p.keyboard.press('Escape');
     await yaprakKapali(A);
+    // özelliğe dokununca sayfa kapanır, iş açılır; geri tuşu ana ekrana döndürür (sayfaya değil)
     await cekmeceAc(A);
-    await p.mouse.click(195, 20);
-    await yaprakKapali(A);
-    await cekmeceAc(A);
-    const tt = await p.locator('#menuTutac').boundingBox();
-    await dokunSurukle(A, [195, Math.round(tt.y + tt.height / 2)], [195, Math.round(tt.y + 320)], { sure: 200 });
-    await yaprakKapali(A);
-    // kısa çekiş kapatmaz: yaprak yerine döner
-    await cekmeceAc(A);
-    await dokunSurukle(A, [195, Math.round(tt.y + tt.height / 2)], [195, Math.round(tt.y + 40)], { sure: 400 });
-    await olmamali(async () => !(await acikMi(A, '#cekmece.acik')), 'kısa çekiş yaprağı kapatmamalı', 600);
-    // özelliğe dokununca yaprak kapanır, iş açılır; geri tuşu ana ekrana döndürür (yaprağa değil)
     await p.click('#bYolBildir');
     await p.waitForSelector('#ovBildir.open');
-    dogrula(!(await acikMi(A, '#cekmece.acik')), 'özelliğe dokununca yaprak kapanmalı');
+    dogrula(!(await acikMi(A, '#cekmece.acik')), 'özelliğe dokununca sayfa kapanmalı');
     await p.goBack();
     await p.waitForFunction(() => !document.querySelector('.ov.open'));
     dogrula(!(await acikMi(A, '#cekmece.acik')), 'geri tuşu ana ekrana dönmeli');
@@ -464,13 +463,14 @@ try {
             alt = document.getElementById('panel').getBoundingClientRect().top;
           return x > 0 && x < innerWidth && y > ust && y < alt ? '' : 'araç ekranın dışında: ' + [x, y, ust, alt].map(Math.round);
         });
-      const gorunur = t => K.page.locator('#fOrtala').evaluate((e, v) => (getComputedStyle(e).visibility === 'visible') === v, t);
+      // düğme hep yerindedir; harita aracı izlerken sade (.bagli), kaydırılınca doludur (v264)
+      const izler = v => K.page.waitForFunction(v => document.getElementById('fOrtala').classList.contains('bagli') === v, v);
       for (let i = 0; i < 12; i++) {
         const s = await aracNerede();
         dogrula(!s, 'izleme açılınca harita konvoyda kalmalı (' + i / 2 + ' sn): ' + s);
         await K.page.waitForTimeout(500);
       }
-      dogrula(await gorunur(false), 'harita aracı izlerken "Araca dön" görünmemeli');
+      await izler(true);
       // kaydırılan harita bakılan yerde kalır; "Araca dön" araca getirir
       const orta = await K.page.evaluate(() => {
         const u = document.getElementById('ustKap').getBoundingClientRect().bottom,
@@ -478,11 +478,11 @@ try {
         return Math.round(u + (a - u) * 0.3);
       });
       await dokunSurukle(K, [330, orta], [30, orta], { sure: 250 });
-      await K.page.waitForFunction(() => getComputedStyle(document.getElementById('fOrtala')).visibility === 'visible');
+      await izler(false);
       await K.page.waitForTimeout(2500);
       dogrula(!!(await aracNerede()), 'kaydırılan harita kendiliğinden araca sıçramamalı');
       await K.page.locator('#fOrtala').tap();
-      await K.page.waitForFunction(() => getComputedStyle(document.getElementById('fOrtala')).visibility === 'hidden');
+      await izler(true);
       await K.page.waitForTimeout(1200);
       const donunce = await aracNerede();
       dogrula(!donunce, '"Araca dön" haritayı araca getirmeli: ' + donunce);

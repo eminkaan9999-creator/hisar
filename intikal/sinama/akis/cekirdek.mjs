@@ -1891,19 +1891,16 @@ const BOLUMLER = {
         sonuc.push(ad + ' ' + m.dx + '/' + m.dy);
         if (ekran) await A.ekranGoruntusu(path.join(EKRAN, 'harita-' + ekran + '.png'));
       };
-      // panel boyu: tutamaktan klavyeyle (aşağı: küçült, yukarı: büyüt)
+      // ayrıntılar: düğmesinden klavyeyle (aşağı: kapat, yukarı: aç)
       const panel = async tus => {
         await A.page.focus('#tutamak');
         await A.page.keyboard.press(tus);
         await ilerlet(A, 1200);
       };
-      const panelDurum = () =>
-        A.page.evaluate(() =>
-          document.body.classList.contains('panel-kucuk') ? 'k' : document.body.classList.contains('panel-buyuk') ? 'b' : 'o'
-        );
+      const panelDurum = () => A.page.evaluate(() => (document.body.classList.contains('panel-kucuk') ? 'kapali' : 'acik'));
 
       // ── GPS kipi (takip yok): mavi nokta ──
-      await haritaAc(A); // ana ekranda harita düğmeleri ve yaprak yoktur (v261)
+      await haritaAc(A); // ana ekranda harita çubuğu yoktur (v261)
       await bekle(() => A.page.evaluate(() => !!document.querySelector('.gpsNok:not(.eski), .hrt-gps:not(.hrt-eski)')), {
         aciklama: 'GPS kipinde mavi nokta çıkmadı',
         zamanAsimi: 20000
@@ -1953,16 +1950,13 @@ const BOLUMLER = {
       }
       await boyut(390, 844);
       for (const [tus, d] of [
-        ['ArrowDown', 'k'],
-        ['ArrowUp', 'o'],
-        ['ArrowUp', 'b'],
-        ['ArrowDown', 'o']
+        ['ArrowDown', 'kapali'],
+        ['ArrowUp', 'acik']
       ]) {
         await panel(tus);
-        dogrula((await panelDurum()) === d, 'panel boyu ' + d + ' olmadı');
-        if (d === 'o') continue;
+        dogrula((await panelDurum()) === d, 'ayrıntılar ' + d + ' olmadı');
         await yeniKonum();
-        await denetle('GPS panel ' + d, GPS_SEC, 0.5, false, 'gps-panel-' + (d === 'k' ? 'kucuk' : 'buyuk') + '-390');
+        await denetle('GPS ayrıntılar ' + d, GPS_SEC, 0.5, false, 'gps-ayrinti-' + d + '-390');
       }
       for (const [w, y] of BOY.slice(0, 2)) {
         await boyut(w, y);
@@ -1991,16 +1985,13 @@ const BOLUMLER = {
       }
       await boyut(390, 844);
       for (const [tus, d] of [
-        ['ArrowDown', 'k'],
-        ['ArrowUp', 'o'],
-        ['ArrowUp', 'b'],
-        ['ArrowDown', 'o']
+        ['ArrowDown', 'kapali'],
+        ['ArrowUp', 'acik']
       ]) {
         await panel(tus);
-        dogrula((await panelDurum()) === d, 'panel boyu ' + d + ' olmadı');
-        if (d === 'o') continue;
+        dogrula((await panelDurum()) === d, 'ayrıntılar ' + d + ' olmadı');
         await sur(150);
-        await denetle('takip panel ' + d, ARAC_SEC, 0.6, true, 'takip-panel-' + (d === 'k' ? 'kucuk' : 'buyuk') + '-390');
+        await denetle('takip ayrıntılar ' + d, ARAC_SEC, 0.6, true, 'takip-ayrinti-' + d + '-390');
       }
       for (const [w, y] of BOY.slice(0, 2)) {
         await boyut(w, y);
@@ -2083,17 +2074,20 @@ const BOLUMLER = {
           kaynak === 'düz' ? /yol verisi alınamadı/.test(d.bilgi) : /karayolu güzergahı/.test(d.bilgi),
           ad + ': güzergah kaynağı ' + kaynak + ' değil: ' + d.bilgi
         );
-        /* haritanın üstünde yüzen her şey bu iki değişkene göre durur (370 olcuYaz, 31-harita-ekrani.css): --hh üst kabın alt kenarı,
-           --ph panelin üst kenarından pencerenin altına (px) */
+        /* haritanın üstündeki her şey bu iki değişkene göre durur (370 olcuYaz, 31-harita-ekrani.css): --hh üst kabın alt kenarı, --ph alttaki
+           parçaların (ayrıntılar, çubuk, güzergah satırı ve dört iş; yatayda sağ sütundaki sayılmaz) üst kenarından ekranın altına (px) */
         const v = await t.page.evaluate(() => {
           const oku = (s, ad) => parseFloat(getComputedStyle(document.querySelector(s)).getPropertyValue(ad)),
             hb = document.getElementById('ustKap').getBoundingClientRect().bottom,
-            pt = document.getElementById('panel').getBoundingClientRect().top;
+            m = document.getElementById('mapw').getBoundingClientRect(),
+            alt = ['panel', 'hrtCubuk', 'altNav']
+              .map(i => document.getElementById(i).getBoundingClientRect())
+              .filter(r => r.width && r.height && r.left < m.right - 1 && r.right > m.left + 1);
           return {
             hh: oku('.ana-ust', '--hh'),
-            ph: oku('.ana-alt', '--ph'),
+            ph: oku('.ana-harita', '--ph'),
             hat: hb,
-            panel: innerHeight - pt
+            panel: innerHeight - Math.min(innerHeight, ...alt.map(r => r.top))
           };
         });
         dogrula(
@@ -2117,28 +2111,26 @@ const BOLUMLER = {
         await yolDenemesi(t);
         await denetle(t, 'yanıtsız yol servisi ' + w + '×' + y, 'düz');
         if (w === 360) {
-          // büyük panel: "Tümünü göster" ile aynı sığdırma (render('hepsi')); güzergah görünür kalır
+          // ayrıntılar açık: "Tümünü göster" ile aynı sığdırma (render('hepsi')); güzergah görünür kalır
           await haritaAc(t);
           await denetle(t, 'açılan harita 360×640', 'düz', { acilis: false });
-          for (let i = 0; i < 2; i++) {
-            await t.page.focus('#tutamak');
-            await t.page.keyboard.press('ArrowUp');
-            await ilerlet(t, 1200);
-          }
-          dogrula(await t.page.evaluate(() => document.body.classList.contains('panel-buyuk')), 'panel büyümedi');
+          await t.page.focus('#tutamak');
+          await t.page.keyboard.press('ArrowUp');
+          await ilerlet(t, 1200);
+          dogrula(await t.page.evaluate(() => !document.body.classList.contains('panel-kucuk')), 'ayrıntılar açılmadı');
           await t.page.evaluate(() => render('hepsi'));
           await ilerlet(t, 1500);
-          await denetle(t, 'büyük panel 360×640', 'düz', { acilis: false });
-          await t.ekranGoruntusu(path.join(EKRAN, 'yakinlik-buyuk-panel-360.png'));
+          await denetle(t, 'ayrıntılar açık 360×640', 'düz', { acilis: false });
+          await t.ekranGoruntusu(path.join(EKRAN, 'yakinlik-ayrinti-360.png'));
         } else await t.ekranGoruntusu(path.join(EKRAN, 'yakinlik-duz-' + w + '.png'));
         await t.kapat();
       }
-      // yol servisi yok (çevrimdışı açılış gibi: istek hemen düşer), küçük panel hatırlanmış
+      // yol servisi yok (çevrimdışı açılış gibi: istek hemen düşer), ayrıntıların kapalı olduğu hatırlanmış
       {
         const t = await ac('Y-yok', 360, 640, { dis: { osrm: 'kes' }, depo: { it_kucuk: 1 } });
         await yolDenemesi(t);
-        dogrula(await t.page.evaluate(() => document.body.classList.contains('panel-kucuk')), 'küçük panel hatırlanmadı');
-        await denetle(t, 'yol servisi yok, küçük panel 360×640', 'düz');
+        dogrula(await t.page.evaluate(() => document.body.classList.contains('panel-kucuk')), 'ayrıntıların kapalı olduğu hatırlanmadı');
+        await denetle(t, 'yol servisi yok, ayrıntılar kapalı 360×640', 'düz');
         await t.kapat();
       }
       // yol verisi önbellekte: ilk açılışta gelir, sonraki açılışta yol servisi yanıt vermese de karayolu güzergahı sığdırılır

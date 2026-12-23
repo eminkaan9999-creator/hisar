@@ -179,8 +179,8 @@ async function cikisUygula(k, elle, oto) {
   }
   return cikisDegisir() && (!oto || watchId == null) ? cikisTasi(k, c.geride, null, adP, oto, !elle && !oto) : false;
 }
-// Bu intikali başka bir telefon mu yürütüyor (varmamış, durdurulmamış; son 30 dakikada, hareketi yazılmışsa son 3 saatte yayını var;
-// konaklıyorsa planlanan kalkıştan 3 saat sonrasına dek):
+// Bu intikali başka bir telefon mu yürütüyor (varmamış, durdurulmamış; son 30 dakikada, hareketi yazılmışsa ya da telefonu kilitli olup arka
+// plandan konumu geliyorsa (230 izciYas) son 3 saatte yayını var; konaklıyorsa planlanan kalkıştan 3 saat sonrasına dek):
 // {o: yayını, s: sunucu satırı}, yoksa null; çekim yoksa ya da kanal 4 sn'de okunamadıysa undefined. oto: güzergahın bu hâliyle yola
 // çıkılıp son 12 saatte bitirilmiş intikal de sayılır (notundaki YÇN kendiliğinden değişmesin)
 async function cikisBaskaYurutuyor(oto) {
@@ -195,7 +195,8 @@ async function cikisBaskaYurutuyor(oto) {
       gecti = Array.isArray(o.g) && o.g.length;
     if (oto && gecti && (s.t || 0) > (CFG.pv || 0) && yas < 12 * 3600e3) return { o, s };
     if (konvoyVarmis(o) || o.son) return null;
-    return yas < (gecti ? 180 : 30) * 60000 || konvoyKonakta(o) ? { o, s } : null;
+    const suru = yas < (gecti ? 180 : 30) * 60000 || konvoyKonakta(o) || (yas < 180 * 60000 && (await izciYas(o, yas)) < 30 * 60000);
+    return suru ? { o, s } : null;
   } catch (_) {
     return null;
   }

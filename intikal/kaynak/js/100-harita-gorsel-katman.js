@@ -75,7 +75,7 @@ function yolSuresi(a, b) {
    yazılıyordu */
 function ortHiz(d) {
   const now = Date.now(),
-    ev0 = EV.find(e => e.k === 0 && e.t === 'gec'),
+    ev0 = hareketK(),
     t0 = (ev0 && ev0.ts) || dtgZaman(yon === 'G' ? N().tG : N().tD),
     sur = t0 && prog > 0 ? (now - t0 - molaSuresi(t0, now)) / 1000 : 0,
     v = sur > 0 ? prog / sur : 0,
@@ -170,6 +170,14 @@ function izBirlestir(P) {
   store.set('it_iz_' + yon, TR.l);
   RC.cizgi = '';
   izOturtSonra();
+}
+// İzin t'den sonrasını atar (varıştan sonra araçla başka yere gidildi, 380 ve 393)
+function izKes(t) {
+  izYukle();
+  if (!TR.l.some(p => p[2] > t)) return;
+  TR.l = TR.l.filter(p => p[2] <= t);
+  store.set('it_iz_' + yon, TR.l);
+  RC.cizgi = '';
 }
 // q'nun a–b doğrusuna uzaklığı (m)
 function izSapma(q, a, b) {
@@ -422,6 +430,7 @@ function kalanYol(total) {
 /* k noktasına tahmini varış zamanı. Sürüş süresi konaklamada planlanan kalkıştan sayılır, yoldaki konaklama noktalarının gecesi eklenir (252
    konakliVaris): önceden mola sürdükçe varış saati ileri kayıyor, geceyi yolda geçiren konvoya "bugün 23.40" yazılıyordu */
 function eta(k) {
+  if (k === last() && gorVaris()) return gorVaris(); // izlerken varıldı (380)
   if (k === last() && uzakKalanVar() && CS.uzakKK.va) return CS.uzakKK.va + uzakKayma();
   return konakliVaris(k, etaKalan);
 }
@@ -430,7 +439,9 @@ function eta(k) {
 function uzakKayma() {
   const b = CS.taban,
     u = CS.uzakKK;
-  return b && b.en && b.al > u.al && !konakUykusu() ? b.al - u.al - yolSuresi(u.p, b.p) * 1000 : 0;
+  return b && b.en && b.al > u.al && !konakUykusu()
+    ? (uzakDurur() ? Date.now() : b.al) - u.al - yolSuresi(u.p, b.p) * 1000 // duran aracın Traccar'ı uyur: süre yine işler
+    : 0;
 }
 // k noktasına kalan sürüş (ms), öğrenilen sapmayla düzeltilmiş (450); bekleme ve konaklama girmez
 function etaKalan(k) {
@@ -536,12 +547,13 @@ function gostergeYaz(n, bitti, total) {
   hatYaz(total);
   noktaListYaz();
 }
-// İzlenen konvoyun yayını 5 dakikadır gelmiyor mu. Konaklayan konvoyun telefonları uyur: kalkış saatine dek kesik sayılmaz (252). Güzergahı bu
-// telefona inmemiş konvoyda (090 uzakYer) da kalan yol ve saatler uydurulmaz; yeri tazeyse (yerTaze) "Konum yok" yazılmaz
+// İzlenen konvoyun yayını 5 dakikadır gelmiyor mu. Konaklayan, varan ve duran konvoyun telefonları uyur: kesik sayılmaz (252, 380, 230).
+// Güzergahı bu telefona inmemiş konvoyda (090 uzakYer) da kalan yol ve saatler uydurulmaz; yeri tazeyse (yerTaze) "Konum yok" yazılmaz
 function yayinKesik() {
-  return watchId == null && !!CS.izle && !!CS.taban && (!!CS.baskaYol || (Date.now() - CS.taban.t > 5 * 60000 && !konakUykusu()));
+  if (watchId != null || !CS.izle || !CS.taban) return false;
+  return !!CS.baskaYol || (Date.now() - CS.taban.t > 5 * 60000 && !konakUykusu() && !gorVaris() && !uzakDurur());
 }
-const yerTaze = () => !!CS.baskaYol && !!CS.taban && Date.now() - CS.taban.t < 5 * 60000;
+const yerTaze = () => !!CS.baskaYol && !!CS.taban && (Date.now() - CS.taban.t < 5 * 60000 || uzakDurur());
 /* Sürüş bandı (v248; yolda ve izlerken üstte): sıradaki noktaya kalan yol, adı ve tahmini saati; molada ve varışta durumu yazar.
    n: sıradaki nokta (-1: yok). "Geride kaldı" kalktı (v254): iki ayrı yolun uzunluğunu karşılaştırıyor, öndeki noktayı geride
    gösteriyordu; başka yola girilince güzergah o yola uyarlanır, geçilen noktanın saati kendiliğinden yazılır (393) */
@@ -625,7 +637,7 @@ function hatYaz(total) {
     const s = st(k);
     let t = '',
       c = '';
-    if (gecilen.has(k)) {
+    if (gecilen.has(k) || (k === last() && gorVaris())) {
       t = noktaSaati(k);
       c = 'g';
     } else if (s === 'bur' && (noktadaMi(k) || !yolda)) {
@@ -700,10 +712,11 @@ function noktaListYaz() {
   htmlYaz(
     el,
     ORD.map((pi, k) => {
-      const bur = noktadaMi(k) && yolda,
-        gec = gecilen.has(k) && !bur;
+      const vardi = k === last() && !!gorVaris(), // izlerken görülen varış (380)
+        bur = noktadaMi(k) && yolda && !vardi,
+        gec = (gecilen.has(k) || vardi) && !bur;
       let t = '';
-      const an = gec ? noktaAni(k) || (CS.gorAn && watchId == null && CS.gorAn[k]) : 0; // gorAn: izlerken izden okunan (380)
+      const an = gec ? noktaAni(k) : 0;
       if (gec) t = an ? saatGun(an) : '';
       else if (bur) t = kesik ? saatGun(CS.taban.t) : !k && kalk ? saatGun(kalk) : 'şimdi';
       else if (!yolda) t = k ? km(WPD[k]) : '';

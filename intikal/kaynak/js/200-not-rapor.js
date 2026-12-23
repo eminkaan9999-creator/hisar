@@ -9,14 +9,14 @@ function durduT() {
 function raporVeri() {
   const n = N(),
     G = yon === 'G',
-    st = EV.find(e => e.k === 0 && e.t === 'gec');
+    st = hareketK();
   // hareket saati kayıttandır; notta elle yazılan "olay tarihi" yalnız kayıt yoksa (v259: rapor, yazılan tarihe göre süre ve hız veriyordu)
   const t0 = (st && st.ts) || dtgCoz(G ? n.tG : n.tD);
-  const vr = EV.find(e => e.k === last() && e.t === 'var');
+  const vr = varisAni();
   /* intikalin sonu: varış; varışı yazılmadan bitende son olay, durdurulanda ve izlenen konvoydan konum gelmeyince son konum (v259: konum
      kesikken ortalama hız dakika dakika düşüyordu), sürende şimdi (açık kalan mola oraya dek sayılır) */
   const son_ = arsivMi() ? sonOlay() : durduT() || (yayinKesik() ? CS.taban.t : 0),
-    bitis = (vr && vr.ts) || son_ || Date.now();
+    bitis = vr || son_ || Date.now();
   const ml = EV.filter(e => e.t === 'mx' && !molaSahte(e, st)).map(e => ({
     yer: molaYerKisa(e),
     bas: e.ts,
@@ -69,7 +69,7 @@ function raporVeri() {
     // varış "geçilen" sayılmaz, olayı vardır: raporda "—" görünüyordu (v259)
     return { kod: kod(k), ad: ad(k), saat, gec: gecilen.has(k) || bas || (k === last() && !!vr) };
   });
-  return { G, t0, vr: vr && vr.ts, bitis, ml, izKm, top: CUM[CUM.length - 1], noktalar, kal: kalanYol(CUM[CUM.length - 1]), ara };
+  return { G, t0, vr, bitis, ml, izKm, top: CUM[CUM.length - 1], noktalar, kal: kalanYol(CUM[CUM.length - 1]), ara };
 }
 // Zaman aralıklarının [bas, bit] içinde kapladığı süre (ms); üst üste binen yer bir kez sayılır
 function araToplam(A, bas, bit) {

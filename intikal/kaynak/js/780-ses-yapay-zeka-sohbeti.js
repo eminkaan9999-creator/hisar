@@ -394,9 +394,9 @@ function asNoktaBul(ad_) {
 }
 // Kalan yol, varış ve sıradaki nokta sorusuna yolun söyleyemeyeceği an: varıldı ya da konvoydan konum gelmiyor; yoksa boş
 function asYolBitti() {
-  if (varisVar()) {
-    const v = EV.find(e => e.k === last() && e.t === 'var');
-    return ad(last()) + ' noktasına varıldı' + (v && v.ts ? ', ' + saatSoz(v.ts) : '') + '.';
+  if (varisVar() || gorVaris()) {
+    const v = varisAni();
+    return ad(last()) + ' noktasına varıldı' + (v ? ', ' + saatSoz(v) : '') + '.';
   }
   if (yerTaze()) return 'Konvoy yolda; güzergahı bu telefona daha gelmedi.';
   return yayinKesik() ? 'Konvoydan ' + sureDir(Date.now() - CS.taban.t) + ' konum gelmiyor; son konum ' + saatSoz(CS.taban.t) + '.' : '';
@@ -694,7 +694,7 @@ async function asistanYap(k, ham) {
       try {
         kdAc();
       } catch (_) {}
-      const kayip = L.filter(o => o.t && Date.now() - o.t > 10 * 60000 && !aracKonakta(o)).length;
+      const kayip = L.filter(o => o.t && aracSustu(o)).length;
       return asKonus(
         'Konvoyda ' +
           (L.length + (asIntikalVar() ? 1 : 0)) +
@@ -840,7 +840,7 @@ async function asistanYap(k, ham) {
       } catch (_) {}
       try {
         const L_ = AR.L || [],
-          kp = L_.filter(o => o.t && Date.now() - o.t > 10 * 60000 && !aracKonakta(o)).length;
+          kp = L_.filter(o => o.t && aracSustu(o)).length;
         if (L_.length) t += ' Konvoyda ' + L_.length + ' araç izleniyor' + (kp ? ', ' + kp + ' araçtan konum gelmiyor.' : '.');
       } catch (_) {}
       return asKonus(t);
@@ -943,7 +943,7 @@ async function asistanYap(k, ham) {
       const L_ = ((typeof AR !== 'undefined' && AR.L) || []).filter(o => o.tur !== 'bagimsiz' && o.tur !== 'kisi');
       if (!L_.length) return asKonus('Takip edilen araç yok.');
       if (konakUykusu() && L_.every(aracKonakta)) return asKonus('Konvoy konaklamada.');
-      const g = L_.map(o => ({ o, g: asGoreli(o), kp: o.t && Date.now() - o.t > 10 * 60000 && !aracKonakta(o) }))
+      const g = L_.map(o => ({ o, g: asGoreli(o), kp: o.t && aracSustu(o) }))
         .filter(x => x.kp || (x.g != null && x.g < -2000))
         .sort((a, b) => (a.g || 0) - (b.g || 0));
       if (!g.length) return asKonus('Geride kalan araç yok, konvoy toplu ilerliyor.');
@@ -1009,7 +1009,9 @@ async function asistanYap(k, ham) {
               ? Math.round(-g / 1000) + ' kilometre geride'
               : Math.round(g / 1000) + ' kilometre ileride';
       if (yas > 10 * 60000 && aracKonakta(o)) t += ', konaklıyor';
-      else if (yas > 10 * 60000) t += ', ancak ' + sureDir(yas) + ' konum gelmiyor';
+      else if (o.t && aracSustu(o)) t += ', ancak ' + sureDir(yas) + ' konum gelmiyor';
+      else if (o._var) t += ', varış noktasında';
+      else if (yas > 10 * 60000) t += ', duruyor';
       else if (o.sp != null) t += ', hızı saatte ' + Math.round(o.sp * 3.6) + ' kilometre';
       return asKonus(t + '.');
     }

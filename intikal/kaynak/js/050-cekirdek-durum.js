@@ -716,7 +716,7 @@ function nextIdx() {
    "buradayız" görünür); bant, şarj ekranı, listeler ve asistan bunu kullanır: v258'de bant noktaya 1,5 km kala bir sonrakini yazıyor, son
    1,5 km'de boş kalıyordu */
 function onNokta() {
-  if (varisVar()) return -1;
+  if (varisVar() || gorVaris()) return -1;
   for (let k = 1; k < WPD.length; k++) if (st(k) !== 'gec' && (WPD[k] > prog || k === last())) return k;
   return -1;
 }

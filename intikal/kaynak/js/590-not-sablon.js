@@ -96,7 +96,7 @@ function notMetniSb() {
   maddeTazele();
   const sb = sablon(),
     G = yon === 'G',
-    st0 = EV.find(e => e.k === 0 && e.t === 'gec'),
+    st0 = hareketK(),
     tn = tnAl(),
     V = nbV(),
     oto = nbOto(V),

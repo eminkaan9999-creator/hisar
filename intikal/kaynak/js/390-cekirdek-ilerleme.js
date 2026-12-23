@@ -299,7 +299,7 @@ function render(fit) {
     navOrtala(pos);
   const c = curIdx(),
     n = nextIdx(),
-    bitti = varisVar();
+    bitti = varisVar() || !!gorVaris();
   let d;
   if (bitti) d = 'Bitiş noktasına ulaşıldı: ' + kod(last()) + ' ' + ad(last());
   else if (c >= 0) d = kod(c) + ' ' + ad(c) + (c === 0 && cikisUzak() ? ' · ' + cikisUzak() : ' – noktadayız');

@@ -19,6 +19,9 @@
 //            gitmez; bu arada geçilen nokta komutanda saatiyle geçilmiş görünür, kilit açılınca yürütende de aynı saatle yazılır; duran araç
 //            yolda ilerletilmez
 //   gecbas   "Yola çık"a araç 700 m gittikten sonra basılır (v260): hareket saati basılan değil, arka plan izinde çıkıştan ayrılınan andır
+//   varis    yürütenin telefonu kilitliyken araç varır (v260): komutanın ekranında "Varıldı" yazar, varış saati ilerlemez, park edilince arka plan
+//            konumu kesilse de "Konum yok" denmez; komutanın notunda kilitliyken geçilen noktalar ve varış yazar. Kilit açılınca aynı saatler
+//            kayda geçer, geçiş bildirimi varıştan önce gider
 //
 //   node derle.mjs && node sinama/akis/arka-plan.mjs   [--kapi=<n>] [--ekran=<klasör>]
 // Çıkış kodu: 0 geçti · 1 en az bir denetim tutmadı ya da beklenmeyen hata.
@@ -733,6 +736,126 @@ async function main() {
         const y1 = B.filter(x => /YKN-1/.test(x));
         dogrula(y1.length === 1 && y1[0].includes(hm(e.ts)), 'YKN-1 bildirimi (kayıtta ' + hm(e.ts) + '): ' + JSON.stringify(B));
         yaz('   · duran araç yerinde; kilit açılınca YKN-1 ' + hm(e.ts) + ' yazıldı; bildirimler: ' + JSON.stringify(B));
+      } finally {
+        sunucu._an = an0;
+      }
+    },
+
+    async varis() {
+      const K6 = kurulumUret({ noktalar: KISA_NOKTALAR, birlik: 'Sınama Taburu' });
+      kurulumTanit(sunucu, K6);
+      const hT = hazirHesap(sunucu, K6, { profil: KISILER.kurucu, kurucu: true }),
+        hZ = hazirHesap(sunucu, K6, { profil: KISILER.bolukKomutani }),
+        S0 = Date.now() + 5000,
+        HIZ = 25,
+        KILIT = 60, // sn: 1 km gidilmiş
+        VAR = 20 + c.top / HIZ,
+        metre = s => Math.max(0, Math.min(c.top, (s - 20) * HIZ)),
+        hiz = s => (s > 20 && s < VAR ? HIZ : 0),
+        yerde = s => yolNoktasi(c, metre(s)).ll,
+        an = m => S0 + (20 + m / HIZ) * 1000;
+      let iz = 0;
+      const izYaz = s => {
+        // park edildikten 6 dakika sonra Traccar uyur
+        for (; iz <= s; iz += 21) {
+          const l = yerde(iz);
+          if (iz < VAR + 360)
+            sunucu.izciKonumYaz(kisiKimligi(K6, hT), { lat: l[0], lon: l[1], hiz: hiz(iz), dogruluk: 10, zaman: S0 + iz * 1000 });
+        }
+      };
+      const an0 = sunucu._an;
+      let ileri = 0;
+      sunucu._an = () => an0.call(sunucu) + ileri;
+      try {
+        const n0 = sunucu.bildirimler.length,
+          T = await telefon('T6-yuruten', { kurulum: K6, hesap: hT, konum: yerde(0), saat: S0 }),
+          Z = await telefon('Z6-izleyen', { kurulum: K6, kurulumYolu: 'link', hesap: hZ, konum: null, saat: S0 });
+        let s = 0,
+          kilitli = false;
+        const git = async (bit, adim = 5) => {
+          for (; s < bit;) {
+            s += adim;
+            izYaz(s);
+            const l = yerde(s);
+            if (!kilitli) {
+              await T.konumAyarla(l[0], l[1], { hiz: hiz(s), dogruluk: 6 });
+              await ilerlet(T, adim * 1000);
+            }
+            await ilerlet(Z, adim * 1000);
+            ileri = Math.max(ileri, (await sayfaSaati(Z)) - Date.now());
+            await new Promise(r => setTimeout(r, 80));
+          }
+        };
+        const ekranda = () =>
+          Z.page.evaluate(() => {
+            document.body.classList.remove('panel-kucuk');
+            noktaListYaz();
+            const y = i => document.getElementById(i).innerText.replace(/\s+/g, ' ').trim();
+            return {
+              bant: y('ybKm') + ' ' + y('ybAd'),
+              varis: y('neVar'),
+              kesik: document.body.classList.contains('kesik'),
+              liste: [...document.querySelectorAll('#noktaList .nk')].map(x => x.innerText.replace(/\s+/g, ' ').trim()),
+              not: window.notMetni()
+            };
+          });
+        await git(5);
+        await T.page.evaluate(() => document.getElementById('anaYol').click());
+        await git(KILIT);
+        await gizli(T, true);
+        await T.konumHatasi(2);
+        kilitli = true;
+        const k0 = s;
+        await git(VAR + 60, 15);
+        // 1. dakikada, 5. dakikada ve arka plan konumu 8 dakikadır kesikken aynı ekran
+        const yakin = (x, t) => [-20000, 0, 20000].some(f => x.endsWith(hm(t + f))),
+          son = an(c.top - 300);
+        const E = [];
+        for (const bit of [0, 240, 840]) {
+          await git(VAR + 60 + bit, 30);
+          const d = await bekle(
+            async () => {
+              const x = await ekranda();
+              return /^Varıldı/.test(x.bant) ? x : (await ilerlet(Z, 2000), null);
+            },
+            { aciklama: 'araç vardı, komutanda "Varıldı" yazmıyor: ' + JSON.stringify(await ekranda()), zamanAsimi: 8000, aralik: 200 }
+          );
+          E.push(d);
+          dogrula(
+            !d.kesik && yakin(d.varis, son),
+            'varıştan ' + (60 + bit) + ' sn sonra komutanda varış ' + d.varis + ', gerçekte ' + hm(son)
+          );
+          dogrula(
+            yakin(d.liste[1], an(c.D[1])) && yakin(d.liste[2], an(c.D[2])) && yakin(d.liste[3], son),
+            'komutanın nokta listesi: ' + JSON.stringify(d.liste)
+          );
+        }
+        dogrula(E[1].varis === E[2].varis, 'varış saati ilerledi: ' + E.map(x => x.varis).join(' → '));
+        const saat = /saat (\d\d\.\d\d)/,
+          madde = E[1].not.split('\n').filter(x => /^\d+\. YKN|^\d+\. YBN/.test(x));
+        dogrula(
+          madde.length === 3 &&
+            /YBN \(.+ giriş yapılmış olup intikal tamamlanmıştır\.$/.test(madde[2]) &&
+            yakin(saat.exec(madde[2])[1], son),
+          'komutanın notunda kilitliyken geçilen noktalar ve varış yok:\n' + E[1].not
+        );
+        yaz('   · kilitliyken varıldı; komutanda "' + E[2].bant + '", varış ' + E[2].varis + '; not: ' + madde[2]);
+
+        await gizli(T, false);
+        kilitli = false;
+        await T.page.clock.fastForward((s - k0) * 1000);
+        const e = await bekle(async () => (await git(s + 5), ((await kayit(T)).s.e || []).find(x => x.k === 3 && x.t === 'var')), {
+          aciklama: 'kilit açılınca varış yazılmadı',
+          zamanAsimi: 40000,
+          aralik: 100
+        });
+        dogrula(hm(e.ts) === E[2].varis, 'yürütenin yazdığı varış ' + hm(e.ts) + ', komutanda görünen ' + E[2].varis);
+        await git(s + 10);
+        const B = sunucu.bildirimler.slice(n0).map(b => b.metin || ''),
+          g = B.findIndex(x => /YKN-2/.test(x)),
+          v = B.findIndex(x => /İntikal tamamlandı/.test(x));
+        dogrula(g >= 0 && v > g, 'geçiş bildirimi varıştan sonra gitti: ' + JSON.stringify(B));
+        yaz('   · kilit açılınca aynı saatle yazıldı; bildirimler: ' + JSON.stringify(B));
       } finally {
         sunucu._an = an0;
       }

@@ -64,7 +64,9 @@ function konakOneri(t) {
 }
 // t'de biten yürüyüşün başladığı an: hareket ya da son konaklamanın bitişi; hareket edilmediyse şimdi
 function yuruyusBasi(t) {
-  const B = EV.map(e => (e.t === 'mx' ? (e.kon && e.bit) || 0 : e.k === 0 && e.t === 'gec' ? e.ts : 0)).filter(x => x && x < t);
+  const B = EV.map(e => (e.t === 'mx' && e.kon && e.bit) || 0)
+    .concat((hareketK() || {}).ts || 0)
+    .filter(x => x && x < t);
   return B.length ? Math.max(...B) : Math.min(t, Date.now());
 }
 // Kalkış saati sonraki konaklamada önerilir; akşam kalkışı (gece yürüyüşü) sonraki gecenin önerisi olmaz
@@ -265,8 +267,9 @@ function molaOnceSil(bayat) {
    15 km/sa'i bulmadıkça mola bitmiyor, ilerleme donuyordu (v259). Konaklamada yemeğe, yakıta gidip dönmek ayrılış değildir:
    güzergahta ileri gidilmesi ya da iyice uzaklaşılması beklenir; planlanan kalkışa çok varken sınır daha geniştir. Bitişe az kala konaklanmışsa
    gidilecek o kadar yol yoktur: bitişe varılması (sabah olduysa 1,5 km yaklaşılması) yeter, araç orada duruyor da olabilir. Hareket saati
-   molaCikis'tedir, uzaklaşırken geçilen yol da ize eklenir (molaIzTut) */
-function molaAyrildi(e, uz, acc, sp, ll, t) {
+   molaCikis'tedir, uzaklaşırken geçilen yol da ize eklenir (molaIzTut). p0: mola yerinin güzergahtaki metresi (izleyen telefonda ilerleme
+   aracın yeriyle yürür, 380) */
+function molaAyrildi(e, uz, acc, sp, ll, t, p0 = prog) {
   if (!e.kon) return uz > Math.max(500, acc * 2) && (sp > 4 || (acc <= 100 && uz > 1000));
   const erken = konakKalkis(e) - t > 90 * 60000,
     bitis = R[R.length - 1],
@@ -275,7 +278,7 @@ function molaAyrildi(e, uz, acc, sp, ll, t) {
   if (uz > acc * 2 && yak > 300 && (kal < 300 || (kal < 1500 && yak > 500 && (!erken || geceyiGecirdi(e.ts, t))))) return true;
   if (!(sp > 4)) return false;
   const r = projeSurekli(ll, prog),
-    ileri = r.off < 1000 ? r.d - prog : 0;
+    ileri = r.off < 1000 ? r.d - p0 : 0;
   return uz > (erken ? 25000 : 8000) || (uz > (erken ? 10000 : 2000) && ileri > (erken ? 8000 : 1500));
 }
 /* Biten molanın hareket saati. Mola yerinin 150 m çevresinden son çıkış (AM.cikT) yetmez: "Konaklama"ya otelin önünde basılıp araç 900 m
@@ -531,7 +534,7 @@ function konakDurum() {
   return m ? (m.kalk ? saatGun(m.kalk) : 'Sürüyor') : k ? ad(k) : null;
 }
 // Bu telefonda güzergaha gece yazılabilir mi: güzergah var, bitmemiş, kullanıcı düzenleyebiliyor
-const konakPlanlanir = () => PTS.length > 1 && WPD.length > 1 && !varisVar() && !arsivMi() && !$('bDuzenle').hidden;
+const konakPlanlanir = () => PTS.length > 1 && WPD.length > 1 && !varisVar() && !gorVaris() && !arsivMi() && !$('bDuzenle').hidden;
 // x: asistanın söylenenden doldurduğu { yer: { ad, ll } | null, s: 'SS.DD' } (780 asKonakPlan)
 function konakPlanAc(x) {
   const olur = konakPlanlanir(),

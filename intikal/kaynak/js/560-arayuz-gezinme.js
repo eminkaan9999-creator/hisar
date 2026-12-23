@@ -547,7 +547,7 @@ function yolaCik() {
 }
 /* "Konvoyu izle": Konvoy durumu hemen açılır. Uzaktan izleme (ana ekrandaki "Uzaktan izle" ile aynı yol) yalnız başka bir telefon
    intikali şu an yürütüyorsa kendiliğinden açılır: kanalın ana satırı son KONVOY_CANLI_MS içinde başka bir cihazdan yazılmış
-   olmalı. Kimse yürütmüyorsa izleme açılmaz; sonradan intikali kendisi başlatacak telefonda "İntikali başlat" gizlenmez. Takip
+   olmalı (o telefon kilitliyse arka plan konumu da yeter, 230 izciYas). Kimse yürütmüyorsa izleme açılmaz; sonradan intikali kendisi başlatacak telefonda "İntikali başlat" gizlenmez. Takip
    hiç durdurulmaz, hesap penceresi açılmaz. Biten intikalin görünümü engel değildir (v248: dönüş yolu izlenemiyordu), ama varmış
    intikal için izleme açılmaz: biten intikalin kartı yerinde kalır. */
 const KONVOY_CANLI_MS = 30 * 60000;
@@ -559,7 +559,7 @@ async function konvoyuIzle() {
     const s = await sbSatirOku();
     const o = s ? await coz(s.veri) : null;
     if (!o || kendiYayinimMi(o) || konvoyVarmis(o)) return;
-    if (Date.now() + saatFarki() - (s.t || 0) > KONVOY_CANLI_MS) return;
+    if ((await izciYas(o, Date.now() + saatFarki() - (s.t || 0))) > KONVOY_CANLI_MS) return;
     // okuma sürerken takip başlamış ya da izleme açılmış olabilir
     if (izlemeAcilabilir()) izlemeBaslat(true);
   } catch (_) {}
@@ -568,7 +568,8 @@ async function konvoyuIzle() {
    telefonu boştayken (kendi intikali, araç paylaşımı, canlı konumu ve izlemesi yokken) kanalın ana satırını okur: açılış bitince (730 basla), uygulama öne gelince ve açıkken 2 dakikada bir. Satır son KONVOY_OTO_MS içinde
    başka bir cihazdan yazılmışsa ve intikal varmamışsa izleme sessizce açılır ("Konvoyu izle"nin yolu, it_izleOto = intikalin
    başlangıç damgası). Yürüyen intikalin telefonu ekran açıkken en geç yarım dakikada bir yazar (080); süre, kısa süre arka
-   plana alınan telefonu da kapsar. Kendiliğinden açılan izleme, intikal varıp 30 dakika sessiz kalınca, 6 saat hiç yayın
+   plana alınan telefonu da kapsar. Daha uzun süredir kilitliyse arka plan konumuna bakılır (230 izciYas; v260: sürücü telefonu kilitleyip yola
+   devam ettiyse sonradan açılan komutan telefonu konvoyu hiç göstermiyordu). Kendiliğinden açılan izleme, intikal varıp 30 dakika sessiz kalınca, 6 saat hiç yayın
    gelmeyince ya da son yayın bu telefonunsa kendiliğinden kapanır; elle açılan izlemeye dokunulmaz. Kullanıcı izlemeyi kendisi bıraktıysa
    (402 bIzle: it_izleBirak = o intikalin damgası) aynı intikal için yeniden açılmaz; yeni intikal (yeni damga) yine açılır.
    Pencere ya da menü açıkken izleme açılmaz (açık bilgi notu ya da form altından değişmesin): kapanınca yeniden bakılır.
@@ -610,13 +611,15 @@ async function konvoyOtoIzle() {
     const s = await sbSatirOku();
     const o = s ? await coz(s.veri) : null;
     if (!o || typeof o.p !== 'number') return; // okunamadı ya da ana yayın değil (090 uzakIsle ile aynı)
-    const yas = Date.now() + saatFarki() - (s.t || 0);
+    let yas = Date.now() + saatFarki() - (s.t || 0);
     if (izliyor()) {
       if (!store.get('it_izleOto')) return;
       if (kendiYayinimMi(o) || (yas > 6 * 3600e3 && !konvoyKonakta(o)) || (konvoyVarmis(o) && yas > 30 * 60000) || konvoyVazgecti(o))
         izlemeDurdur();
       return;
     }
+    const biten = kendiYayinimMi(o) || konvoyVarmis(o) || !!o.son || (!!o.sb && o.sb === store.get('it_izleBirak'));
+    if (!biten && yas > KONVOY_OTO_MS && (await izciYas(o, yas)) < KONVOY_CANLI_MS) yas = 0;
     if (kendiYayinimMi(o) || (yas > KONVOY_OTO_MS && !konvoyKonakta(o)) || konvoyVarmis(o) || konvoyVazgecti(o)) {
       // telefonun saati daha ölçülmediyse (170 saatFarki) yaş yanlış olabilir: birazdan bir kez daha bakılır
       if (!CS.saatFarkT && !konvoyOtoIzle.tekrar && yas > KONVOY_OTO_MS) konvoyOtoIzle.tekrar = setTimeout(konvoyOtoIzle, 6000);

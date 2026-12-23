@@ -569,8 +569,8 @@ function gorselVeri() {
         return y;
       }
     },
-    vr = EV.find(e => e.k === last() && e.t === 'var'),
-    bitT = bitti ? (vr ? vr.ts : dene(() => nbSonOlay(EV), 0)) : 0,
+    vr = varisAni(),
+    bitT = bitti ? vr || dene(() => nbSonOlay(EV), 0) : 0,
     an = new Date(bitT || Date.now()),
     molada = bitti ? null : dene(() => yolMola(), null),
     yola = prog > 0 || gecilen.size > 0,
@@ -625,7 +625,7 @@ function gorselVeri() {
   if (bitti) {
     const o = dene(() => intikalOzet(), {});
     V.G = [
-      ['bayrak', 'Varış', vr ? hm(vr.ts) : '–'], // varışı yazılmadıysa son geçişin saati "varış" diye yazılmaz (v259)
+      ['bayrak', 'Varış', vr ? hm(vr) : '–'], // varışı yazılmadıysa son geçişin saati "varış" diye yazılmaz (v259)
       o.surus ? ['sure', 'Yolda geçen süre', sureYaz(o.surus)] : ['sure', 'Toplam süre', o.sure > 60000 ? sureYaz(o.sure) : '–'],
       ['rota', 'Yol', km(top)],
       ['hiz', 'Ortalama hız', o.oh ? o.oh + ' km/sa' : '–']

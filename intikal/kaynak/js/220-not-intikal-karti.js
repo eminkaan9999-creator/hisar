@@ -61,7 +61,7 @@ async function intikalKartiCiz() {
   g.fillText('Y A P A Y   Z E K Â   D E S T E K L İ   İ N T İ K A L   T A K İ P', W / 2, 452);
   let bitti = false;
   try {
-    bitti = arsivMi() || EV.some(e => e.k === last() && e.t === 'var');
+    bitti = arsivMi() || varisAni() > 0;
   } catch (_) {}
   const pill = bitti
     ? '✓  İNTİKAL TAMAMLANDI'

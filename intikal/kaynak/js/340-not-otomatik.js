@@ -52,7 +52,7 @@ function notOtoDoldur(zorla) {
     const yazili = nbS(yon === 'G' ? N().tG : N().tD); // "Bilgi notu biçimi"nde elle yazıldıysa o
     let ts = Date.now();
     try {
-      const st0 = EV.find(e => e.k === 0 && e.t === 'gec');
+      const st0 = hareketK();
       if (st0) ts = st0.ts;
     } catch (_) {}
     m = m.replace(/\n\nOLAY ÖZETİ:/, '\n\nOLAY TARİHİ:\n' + (yazili || dtgNot(ts)) + '\n\nOLAY ÖZETİ:');

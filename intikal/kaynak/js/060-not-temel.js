@@ -96,6 +96,7 @@ function logEv(k, t, ts, yk) {
   }
   if (t === 'var' && k !== last()) return;
   if (t === 'var') {
+    gecPushGonder(); // bekleyen geçişler varıştan önce gider (v260: telefon açılınca hepsi birden yazılıyor, önce "tamamlandı" geliyordu)
     bildirimGonder(kod(k) + ' (' + ad(k) + ') saat ' + z + ' giriş yapıldı. İntikal tamamlandı.', 5);
     return;
   }
@@ -106,17 +107,19 @@ const GPK = { l: [], t: 0 };
 function gecPushKuyruk(k, z) {
   GPK.l.push({ k, z });
   clearTimeout(GPK.t);
-  GPK.t = setTimeout(() => {
-    const l = GPK.l.splice(0);
-    if (!l.length) return;
-    const s = l[l.length - 1];
-    bildirimGonder(
-      l.length === 1
-        ? kod(s.k) + ' (' + ad(s.k) + ') saat ' + s.z + ' geçildi.'
-        : l.map(x => kod(x.k)).join(', ') + ' geçildi. Son nokta ' + ad(s.k) + ', saat ' + s.z + '.',
-      4
-    );
-  }, 1500);
+  GPK.t = setTimeout(gecPushGonder, 1500);
+}
+function gecPushGonder() {
+  clearTimeout(GPK.t);
+  const l = GPK.l.splice(0);
+  if (!l.length) return;
+  const s = l[l.length - 1];
+  bildirimGonder(
+    l.length === 1
+      ? kod(s.k) + ' (' + ad(s.k) + ') saat ' + s.z + ' geçildi.'
+      : l.map(x => kod(x.k)).join(', ') + ' geçildi. Son nokta ' + ad(s.k) + ', saat ' + s.z + '.',
+    4
+  );
 }
 function N() {
   const n = (CFG && CFG.n) || {};
@@ -180,6 +183,7 @@ function nbBitti() {
     return (
       gecilen.has(last()) ||
       EV.some(e => e.t === 'var' && e.k === last()) ||
+      !!gorVaris() ||
       // varışı yazılmadan durdurulan; takip ya da canlı yayın sürüyorsa varış beklenir (son 1,5 km'de "tamamlandı" yazıyordu, v259)
       (watchId == null && !konvoyCanli() && prog > 0 && tot - prog < yakinM()) ||
       (typeof arsivMi === 'function' && arsivMi())
@@ -233,7 +237,7 @@ function nbKatilan() {
     an = 'it_kat_' + yon,
     s = store.get(an),
     yolda = gecilen.has(0),
-    t0 = (EV.find(e => e.k === 0 && e.t === 'gec') || {}).ts || 0,
+    t0 = (hareketK() || {}).ts || 0,
     bu = s && s.i === gzIid() && Math.abs((s.t || 0) - t0) < 2 * 3600e3,
     L_ = yolda && bu && Array.isArray(s.l) ? s.l : [],
     eski = nbJ(L_);
@@ -590,9 +594,9 @@ function tnAyar(v) {
   store.set('it_tn2_' + yon, Math.max(0, v));
   notYaz();
 }
-// Maddeler saat sırasıyla
+// Maddeler saat sırasıyla; izlerken, yürütenin daha yazamadığı geçişler ve varış da (380 gorMadde)
 function siraliIT() {
-  return IT.slice().sort((a, b) => a.ts - b.ts);
+  return IT.concat(gorMadde()).sort((a, b) => a.ts - b.ts);
 }
 /* Maddenin nottaki yazısı. Önceki maddeden (once: onun saati) başka bir gündeyse başına o gün yazılır: "23 Aralık 2026 günü YKN-3 …
    geçilmiştir."; geceyi yolda geçiren intikalde "saat 08.05" hangi günün belli değildi. Tarihi kullanıcı yazdıysa eklenmez */
@@ -635,11 +639,14 @@ function molaSahte(e, st0) {
   if (st0) return e.ts < st0.ts;
   return !!e.oto || !e.ll || !R.length || hav(e.ll, noktaYeri(0)) < yakinM();
 }
-const molaCikista = e =>
-  molaSahte(
-    e,
-    EV.find(x => x.k === 0 && x.t === 'gec')
-  );
+const molaCikista = e => molaSahte(e, hareketK());
+/* Hareketin kaydı; izlerken yürüten daha yazamadıysa (telefonu "Yola çık"a basınca kilitlendi) izden okunan { k, t, ts, yk } (380). İkisi de
+   yoksa undefined */
+function hareketK() {
+  const e = EV.find(x => x.k === 0 && x.t === 'gec'),
+    g = !e && gorGecis(0);
+  return e || (g ? { k: 0, t: 'gec', ts: g.ts, yk: g.yk } : undefined);
+}
 // Nota yazılır mı: çıkışta elle verilen, araç yola çıkana dek yazar ("… konaklanmaktadır; saat 08.00’de intikale başlanacaktır")
 function molaNotta(e, st0) {
   return !molaSahte(e, st0) || (!st0 && !e.oto);
@@ -648,7 +655,7 @@ function molaNotta(e, st0) {
 // değişir (mola bitti, konaklama oldu, kalkış saati ya da yerin adı değişti)
 function molaMaddeleri() {
   let d = 0;
-  const st0 = EV.find(e => e.k === 0 && e.t === 'gec');
+  const st0 = hareketK();
   EV.forEach(e => {
     if (e.t !== 'mx' || e.notta || !molaNotta(e, st0)) return;
     const yaz_ = (t, ts, txt) => {
@@ -682,7 +689,7 @@ function molaMaddeleri() {
 function maddeTazele() {
   let d = molaMaddeleri();
   {
-    const st0 = EV.find(e => e.k === 0 && e.t === 'gec'),
+    const st0 = hareketK(),
       sahte = new Set();
     EV.forEach(e => {
       if (e.t === 'mx' && !molaNotta(e, st0)) sahte.add('mb' + e.ts).add('me' + e.ts);
@@ -726,7 +733,14 @@ function noktaAni(k) {
     if (m) return new Date(it.ts).setHours(+m[1], +m[2], 0, 0);
   }
   if (e.length) return e[k === 0 ? 0 : e.length - 1].ts;
-  return k === 0 ? +(dtgCoz(yon === 'G' ? N().tG : N().tD) || 0) : 0;
+  if (k === last()) return gorVaris();
+  const g = gorGecis(k); // izlerken izden okunan (380)
+  return g ? g.ts : k ? 0 : +(dtgCoz(yon === 'G' ? N().tG : N().tD) || 0);
+}
+// Varışın anı (ms): yazılan kayıt, izlerken daha yazılmadıysa görülen; yoksa 0
+function varisAni() {
+  const e = EV.find(x => x.k === last() && x.t === 'var');
+  return e ? e.ts : gorVaris();
 }
 const saatInput = ts => {
   const d = new Date(ts);
@@ -752,8 +766,8 @@ function maddeTur(it) {
   }
   if (!it.key) return ['elle eklendi', ''];
   if (it.el) return ['elle düzeltildi', ''];
-  const e = EV.find(x => x.k + x.t === it.key);
-  return e && e.yk ? ['tahmini saat', 'uyari'] : ['otomatik', ''];
+  const e = EV.find(x => x.k + x.t === it.key) || (/^\d+gec$/.test(it.key) && gorGecis(parseInt(it.key))) || {};
+  return e.yk ? ['tahmini saat', 'uyari'] : ['otomatik', ''];
 }
 // Tek maddenin satırı: kapalıyken metin ve saat, açıkken saat kutusu, metin kutusu, Sil ve Tamam
 function maddeSatir(it, i, cokGun) {
@@ -820,7 +834,7 @@ function mCiz() {
   const S = siraliIT();
   let cokGun = false;
   try {
-    const st0 = EV.find(e => e.k === 0 && e.t === 'gec'),
+    const st0 = hareketK(),
       T = S.map(x => x.ts).concat(st0 ? [st0.ts] : []),
       g = t => new Date(t).toDateString();
     cokGun = T.some(t => g(t) !== g(T[0]));

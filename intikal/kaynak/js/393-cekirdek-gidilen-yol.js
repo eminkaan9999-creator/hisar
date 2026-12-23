@@ -269,8 +269,8 @@ function syAyikla(H) {
   for (; son >= 0; son = O[son]) L_.push(H[son]);
   return L_.reverse();
 }
-// "Yola çık"a basılan an
-const syBasT = () => +CS.basT || +store.get('it_basT') || 0;
+// "Yola çık"a basılan an; izlerken yürütenin yayınındaki (bu telefonun kendi eski intikalininki değil)
+const syBasT = () => (watchId == null && CS.izle ? CS.sbGor || 0 : +CS.basT || +store.get('it_basT') || 0);
 /* "Yola çık"a (t0) giderken basıldıysa hareketin başladığı iz noktası { i, z }: geriye doğru ilk rastlanan, çıkışın yanındaki nokta (150 m
    çevresinde görüldüyse o: hareket saati oradan çıkılan andır) ya da çıkışın yakınındaki (yakinM) 5 dakikadan uzun duruş. z: o duruştan
    kalkılan an (çıkışta 0). Basıldığında duruyorduysa, araç başka yerden geldiyse ya da iz çıkışa uzanmıyorsa null */
@@ -319,7 +319,7 @@ function syIz() {
   izYukle();
   const bas = noktaYeri(0),
     Y = Math.min(300, yakinM()),
-    k0 = EV.find(e => e.k === 0 && e.t === 'gec'),
+    k0 = hareketK(),
     H = TR.l.filter(p => p[2] > 0);
   let t0 = syBasT();
   if (lastFix && lastFixT && (!H.length || lastFixT > H[H.length - 1][2])) H.push([lastFix[0], lastFix[1], lastFixT]);
@@ -386,6 +386,7 @@ function syKalkisSaati(I) {
 }
 // Yol kaydı (285) bu çıkıştan başlıyor ve "Yola çık"a dek durulmamışsa onun hareket saati { ts, yk: 0 }; değilse null
 function syKayittanKalkis() {
+  if (watchId == null && CS.izle) return null; // kayıt bu telefonundur, izlenen konvoyun değil
   const t = ykAyrildi(noktaYeri(0), 1500, syBasT());
   return t ? { ts: t, yk: 0 } : null;
 }
@@ -471,6 +472,57 @@ function syVarisSaati(I) {
   } catch (_) {
     return null;
   }
+}
+/* Bitişe varılıp sonra araçla başka yere gidilmiş mi (telefon ikisinde de kilitliydi; v260): izde, yolun yarısından sonra bitişin 300 m
+   çevresinde 3 dakikadan (iğneden uzaktaki otoparkta: yakinM çevresinde 10 dakikadan) uzun kalınan ilk sefer { ts, yk: varış saati, cik: orada
+   görülen son an }; yoksa null */
+function syIzdeVaris() {
+  try {
+    const son = R[R.length - 1],
+      yari = CUM[CUM.length - 1] / 2;
+    izYukle();
+    if (!TR.l.some(p => hav(p, son) < yakinM())) return null;
+    const I = syIz();
+    for (const [Y, sure] of [
+      [300, 180000],
+      [yakinM(), 600000]
+    ])
+      for (let i = 1, m = 0, b = 0; i < I.length; i++) {
+        m += hav(I[i - 1], I[i]);
+        if (hav(I[i], son) < Y) b = b || (m > yari ? i : 0);
+        else if (b && I[i][2] - I[b][2] > sure) {
+          // orada kalınan süre, çıkılan ana dek: dururken iz yazılmaz
+          const a = I[i - 1],
+            g = syVarisSaati(I.slice(0, i).concat([[a[0], a[1], I[i][2]]]));
+          return { ts: g ? g.ts : I[b][2], yk: g ? g.yk : 0, cik: a[2] };
+        } else b = 0;
+      }
+  } catch (_) {}
+  return null;
+}
+/* Telefon kilitliyken bitişe varılmış, sonra araçla başka yere gidilmiş (sürücü evine; uygulama orada açıldı): intikal bitişte, izdeki saatte
+   bitmiştir (v260). Önceden varış hiç yazılmıyor, güzergah o başka yola uyarlanıyor, kalan yol ona göre sürüyordu. Gidilen öbür yol güzergaha,
+   ize, rapora girmez; takip hemen kapanır. true: kapandı */
+function syGecmisVaris() {
+  const son = R[R.length - 1],
+    k = last(),
+    g = varisVar() || hav(lastFix, son) < Math.max(1500, yakinM()) ? null : syIzdeVaris();
+  if (!g) return false;
+  SY.bek = SY.don = 0;
+  izKes(g.cik);
+  prog = CUM[CUM.length - 1];
+  lastFix = son.slice();
+  lastFixT = g.cik;
+  speed = 0;
+  for (let i = 0; i < k; i++)
+    if (!gecilen.has(i)) {
+      gecilen.add(i);
+      const x = sySaat(i) || gecisZamani(i, prog, g.ts);
+      logEv(i, 'gec', Math.min(x.ts, g.ts), x.yk);
+    }
+  varisYaz(g);
+  takipBitir();
+  return true;
 }
 // Varış anı { ts, yk }: izden; şimdi varıldıysa son konumun (varışın yakınında durulduysa duruşun başladığı) an
 const syVaris = () => syVarisSaati() || { ts: CS.durT && CUM[CUM.length - 1] - prog >= 300 ? CS.durT : lastFixT || Date.now(), yk: 0 };
@@ -692,7 +744,7 @@ function syKayit() {
   return g && typeof g === 'object' && !Array.isArray(g) ? g : null;
 }
 // Bu intikalin hareket saati; hareket yazılmadıysa 0
-const syHareket = () => +(EV.find(e => e.k === 0 && e.t === 'gec') || {}).ts || 0;
+const syHareket = () => +(hareketK() || {}).ts || 0;
 // Bu yönün kaydı { m, y, t, k }; planlanan yoldan ayrılınmadıysa ya da kayıt önceki intikalden kaldıysa (hareketten önce) null
 function syYon() {
   const g = syKayit(),
@@ -1450,7 +1502,7 @@ function syAyrilmis(I) {
 /* İz geldi: araç güzergahın dışındaysa (syBakis) ya da şimdi güzergahta, varışın dibinde olduğu hâlde başka yoldan gelmişse uyarlanır. Telefon
    yeni açıldıysa ilk konum kaba ya da yanlış olabilir: kesinleşene dek sonraki konumda yeniden bakılır, geçişler de bekler */
 function syDonusBak() {
-  if (SY.yuk || !lastFix) return;
+  if (SY.yuk || !lastFix || syGecmisVaris()) return;
   const I = syIz(),
     kesin = (CS.acc || 0) <= 100 && syTutarli(I);
   if (!kesin && syIzBekle()) return;

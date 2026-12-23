@@ -577,7 +577,7 @@ function aracIsaretYaz(M) {
   const o = M.o,
     el = M.el;
   if (!o || !el) return;
-  const eski = (Date.now() - o.t) / 60000 > 5,
+  const eski = (Date.now() - o.t) / 60000 > 5 && !izUyur(o),
     yuru = M.hareket && M.hd != null,
     u = o.tur === 'kisi' ? '' : aracUst(o.tip), // tipi belli araç üstten görünüşüyle, son yönüne dönük
     simge = u ? 'u-' + u : 'i-' + (yuru ? 'yon' : aracTipIk(o.tip, o.tur));
@@ -729,6 +729,10 @@ function konvoyUzunluk() {
   }
   return { uz, n: V.length, bas: V[V.length - 1].ad, son: V[0].ad, kop };
 }
+// Araçtan 10 dakikadır konum gelmiyor mu ("Konum yok"). Konaklayan (252), varan ve duran (230) aracın telefonu uyur: susmuş sayılmaz
+function aracSustu(o) {
+  return Date.now() - o.t > 10 * 60000 && !aracKonakta(o) && !o._var && !izUyur(o);
+}
 // Araçların güzergaha göre durumunu hesaplar, haritadaki işaretleri ve ana ekrandaki konvoy özetini günceller
 function aracCiz() {
   try {
@@ -761,7 +765,7 @@ function aracCiz() {
     const kon = aracKonakta(o); // konvoy konaklıyor (252)
     o._dis = o.tur !== 'bagimsiz' && o.tur !== 'kisi' && !!sapEsik() && off > sapEsik() && sapmaOlculur() && !kon;
     o._var = off < 5000 && aracVardi(o, o._d);
-    o._kopuk = yas > 10 && !kon && !o._var;
+    o._kopuk = aracSustu(o);
     const key = o.c;
     gor.add(key);
     let M = AR.M[key];

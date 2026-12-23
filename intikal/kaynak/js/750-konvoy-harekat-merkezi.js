@@ -289,7 +289,7 @@ function hxDurakCiz() {
 // Haritanın köşesindeki durum: "Canlı" yalnız konum gelirken; kesilince son konumun saati, konaklamada kalkış saati; gösterecek bir şey yoksa
 // görünmez. v258'de hep "Canlı" yazıyordu
 function hxDurumYaz(S) {
-  const m = !varisVar() && yolMola(),
+  const m = !varisVar() && !gorVaris() && yolMola(),
     kes = yayinKesik(),
     canli = S.some(r => !r.kopuk && r.d[0] !== 'var' && Date.now() - r.o.t < 5 * 60000);
   htmlYaz(
@@ -433,7 +433,7 @@ function hxGuncelle() {
   try {
     // konum kesikken kalan yol ve varış saati uydurulmaz: 25 dakika susan konvoya geçmiş bir varış saati yazılıyordu (v259)
     if (R.length && !yayinKesik()) {
-      kal = varisVar() ? 0 : Math.max(0, CUM[CUM.length - 1] - prog) / 1000;
+      kal = varisVar() || gorVaris() ? 0 : Math.max(0, CUM[CUM.length - 1] - prog) / 1000;
       const e = eta(last());
       // yolda konvoy yokken "şimdi çıkılsa" saati varış diye yazılmaz (v259)
       if (e && isFinite(e) && kal > 0.3 && (watchId != null || konvoyCanli())) va = e;

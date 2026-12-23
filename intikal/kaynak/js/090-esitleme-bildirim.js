@@ -339,6 +339,11 @@ function uzakYas(o, st) {
   CS.satAlT = st ? Math.min(Date.now(), st - saatFarki()) : Date.now();
   CS.yerAlT = CS.satAlT - (+o.kt > 0 ? Math.max(0, o.t - o.kt) : 0);
   CS.yayinAlT = CS.satAlT - (kt ? o.t - kt : 0);
+  // izleme yeni açıldı, yürütenin telefonu çoktan kilitliydi: yeri, sıradaki okuma beklenmeden arka plandan alınır (230)
+  if (CS.arkaSb !== o.sb && izAnahtarMi(CS.uzakIa) && Date.now() - CS.yerAlT > 45000) {
+    CS.arkaSb = o.sb;
+    izciSimdi(IZ.is ? 1500 : 100);
+  }
   return [kt, CS.yayinAlT];
 }
 /* Konvoyun haritadaki yeri arka plandan (230 izciIzlenen) ve yayındaki konumdan yeni mi: kilitli telefonun sayfası yaşıyorsa (Android) yayını eski
@@ -416,6 +421,7 @@ async function uzakIsle(txt, sunucuT) {
     store.set('it_yon', yon);
     setupYon();
   }
+  gorMolaYaz(0); // görülen kalkış, yürütenin yazdığının duyurusunu susturmasın (380)
   const once = new Set(EV.map(olayAdi)),
     eski = arkaYeni();
   let pp = o.p;
@@ -453,7 +459,6 @@ async function uzakIsle(txt, sunucuT) {
   if (h0 && (!h1 || h1.ts - h0.ts > 600000)) izSifirla();
   if (!eski) prog = pp;
   gecilen = new Set(o.g);
-  CS.gorAn = null;
   EV = o.e || [];
   if (Array.isArray(o.it)) {
     IT = o.it;
@@ -462,8 +467,11 @@ async function uzakIsle(txt, sunucuT) {
   }
   CS.uzakKK = o.kk != null ? { d: o.kk, va: o.va, p: pp, t: Date.now(), al: CS.satAlT } : null;
   offRoute = false;
-  if (eski) izlenenGecis();
-  else {
+  if (eski) {
+    gorYayin(o);
+    izlenenGecis();
+    izlenenVaris();
+  } else {
     const kt_ = kt || o.t,
       b0 = CS.taban;
     lastFix = o.ll;
@@ -474,6 +482,7 @@ async function uzakIsle(txt, sunucuT) {
       if (v > 1 && v < 40) sp_ = v;
     }
     speed = sp_;
+    gorYayin(o, 1);
     if (r_) rotaYeriYaz(r_, 20);
     // al: yayının bu telefonda alındığı an (tahmini ilerleme gönderenin saatinden bağımsız yürür)
     CS.taban = { p: pp, t: kt_, sp: sp_, al: alT };
@@ -610,21 +619,21 @@ function kmtYaz() {
   sinifYaz($('kmtMadde'), 'izle-madde', true);
   if (b && b.t) {
     const dk = Math.round((Date.now() - (b.al || b.t)) / 60000),
-      uyku = konakUykusu(); // konaklayan konvoyun telefonları uyur: eski konum uyarı değildir (252)
+      uyku = konakUykusu() || gorVaris(), // konaklayan ya da varmış konvoyun telefonları uyur: eski konum uyarı değildir (252, 380)
+      durur = !uyku && dk >= 5 && uzakDurur(); // araç duruyor, arka plan konumu da uyuyor (230)
     yaz(
       el,
-      'Son konum: ' +
+      (durur ? 'Araç duruyor. ' : '') +
+        'Son konum: ' +
         (gunFarki(b.t) ? saatGun(b.t) : 'saat ' + hm(b.t)) +
         (dk < 1 ? ' (az önce)' : uyku ? '' : ' (' + sureYaz(dk * 60000) + ' önce)')
     );
-    sinifYaz(el, 'izle-eski', dk >= 15 && !uyku);
+    sinifYaz(el, 'izle-eski', dk >= 15 && !uyku && !durur);
   } else {
     yaz(el, 'Konvoydan konum bekleniyor…');
     sinifYaz(el, 'izle-eski', false);
   }
-  const s = IT.slice()
-    .sort((x, y) => x.ts - y.ts)
-    .pop();
+  const s = siraliIT().pop();
   yaz($('kmtMadde'), s ? 'Son madde: ' + s.txt : '');
 }
 setInterval(() => {

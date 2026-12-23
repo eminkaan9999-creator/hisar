@@ -148,6 +148,8 @@ function asIsAdi(k) {
       return 'Hız';
     case 'hava':
       return 'Hava durumu';
+    case 'yolSoru':
+      return 'Yolda bildirilenler';
     case 'yer':
       return 'En yakın ' + asKatAd(k.kat || '');
     case 'konvoy':
@@ -486,6 +488,11 @@ async function asistanYap(k, ham) {
       if (!YT.acik) return asKonus('Açık yol tarifi yok.', 3);
       ytKapat();
       return asKonus('Yol tarifi kapatıldı.', 3);
+    case 'yolSoru': {
+      if (R.length > 1 && !varisVar() && (watchId != null || CS.izle) && isrYolda()) return asKonus(asYolCevap(k.no));
+      const ll = CS.izle && watchId == null ? asKonvoyLL() : await asBenLL();
+      return ll ? asKonus(asYolCevap(k.no, ll)) : asKonumYok();
+    }
     case 'hava': {
       if (!HAVA || !HAVA.l || !HAVA.l[0]) return asKonus('Hava bilgisi henüz alınamadı.');
       /* yerin adı: izleyende konvoyun, konumu bilinmeyen telefonda çıkış noktasının havasıdır; saatler önceki bilgi saatiyle söylenir (v259) */

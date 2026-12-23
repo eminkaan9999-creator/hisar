@@ -251,7 +251,7 @@ async function yolMolaBaslat(sec) {
   }, 800);
   const e = { k: 0, t: 'mx', ts: now };
   if (lastFix) e.ll = lastFix.slice();
-  e.ilce = e.ll && ilceAdi(e.ll, 25000); // bildirimde ve notta aynı yer adı yazsın (bildirim nokta adını, not ilçeyi yazıyordu)
+  e.ilce = e.ll && molaAdi(e.ll); // bildirimde ve notta aynı yer adı yazsın (bildirim nokta adını, not ilçeyi yazıyordu)
   if (kon) e.kon = 1;
   if (kon && sec.kalk) e.kalk = sec.kalk;
   molaYeriYaz(e, prog, noktaHedef().k);
@@ -325,7 +325,7 @@ const ilkBuyuk = s => s.charAt(0).toLocaleUpperCase('tr') + s.slice(1);
 // Mola yerinin ilçe adını bulur (10 sn zaman aşımı) ve elle düzeltilmemiş mola maddelerini günceller. Güvenli modda (001; adres
 // servisine istek gitmez), bağlantı yokken ve servis yanıt vermeyince ilçe telefondaki listeden bulunur (484)
 async function ilceBul(e) {
-  if (!e.ll) return;
+  if (!e.ll || molaNoktaAdi(e.ll)) return; // güzergah noktasındaki molada yer, noktanın adıdır (252)
   const ac = new AbortController(),
     to = setTimeout(() => ac.abort(), 10000);
   try {

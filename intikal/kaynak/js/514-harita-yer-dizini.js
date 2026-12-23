@@ -356,51 +356,51 @@ async function yaAra(q, kok) {
     if (s < 3 || soz.length > 3) ekle(i, s);
     p = D.k.indexOf(soz, z);
   }
-  // birkaç kelime: her biri adda, türde, ilçede ya da ilde
-  if (W.length > 1 && S.length < 12) {
-    const T = W.map(w => ({
-      w,
-      tur: new Set((yaEsTur(w) || []).map(t => D.turler.indexOf(t))),
-      yk: new Set(D.ykler.map((y, j) => (y && araKucuk(y).startsWith(w) ? j : -1)).filter(j => j > 0)),
-      il: w.length > 2 ? ilceListe().filter(x => x.il && (araKucuk(x.ad).startsWith(w) || araKucuk(x.ad) === YA_KISA[w])) : []
-    }));
-    for (let i = 0; i < D.n; i++) {
-      const s = yaSade(D, i);
-      let u = 3,
-        kendi = 0,
-        il = null,
-        ok = true;
-      for (const t of T) {
-        const j = s.indexOf(t.w);
-        if (j >= 0) {
-          kendi++;
-          if (j && s[j - 1] !== ' ') u += 1;
-        } else if (t.tur.has(D.tur[i])) {
-          kendi++;
-          u += 0.5;
-        } else if (t.yk.has(D.yk[i])) u += 0.7;
-        else if (t.il.length) {
-          (il = il || []).push(t);
-          u += 1;
-        } else {
-          ok = false;
-          break;
-        }
-      }
-      if (!ok || !kendi) continue;
-      // "Mardin Nusaybin": ilin ya da ilçenin kendisi, adında iki söz de geçen itfaiyeden önce (v259)
-      if (turP[D.tur[i]] < 3 && W.includes(s)) u = 2.9;
-      if (il) {
-        const la = D.la[i] / 1e5,
-          lo = D.lo[i] / 1e5;
-        // önce kabaca: il merkezine 2,4 dereceden uzak yer o ilde olamaz
-        if (!il.every(t => t.il.some(x => Math.abs(x.la - la) < 2.4 && Math.abs(x.lo - lo) < 2.4))) continue;
-        const y = ilceYakin([la, lo]);
-        if (!y || !il.every(t => t.il.some(x => x.pk === y.pk))) continue;
-      }
-      ekle(i, u);
+  // birkaç kelime: her biri adda, türde, ilçede ya da ilde. uyum: i. kaydın sırası (küçük olan önce), uymuyorsa 0
+  const T =
+    W.length > 1
+      ? W.map(w => ({
+          w,
+          tur: new Set((yaEsTur(w) || []).map(t => D.turler.indexOf(t))),
+          yk: new Set(D.ykler.map((y, j) => (y && araKucuk(y).startsWith(w) ? j : -1)).filter(j => j > 0)),
+          il: w.length > 2 ? ilceListe().filter(x => x.il && (araKucuk(x.ad).startsWith(w) || araKucuk(x.ad) === YA_KISA[w])) : []
+        }))
+      : [];
+  const uyum = i => {
+    const s = yaSade(D, i);
+    let u = 3,
+      kendi = 0,
+      il = null;
+    for (const t of T) {
+      const j = s.indexOf(t.w);
+      if (j >= 0) {
+        kendi++;
+        if (j && s[j - 1] !== ' ') u += 1;
+      } else if (t.tur.has(D.tur[i])) {
+        kendi++;
+        u += 0.5;
+      } else if (t.yk.has(D.yk[i])) u += 0.7;
+      else if (t.il.length) {
+        (il = il || []).push(t);
+        u += 1;
+      } else return 0;
     }
-  }
+    if (!kendi) return 0;
+    if (il) {
+      const la = D.la[i] / 1e5,
+        lo = D.lo[i] / 1e5;
+      // önce kabaca: il merkezine 2,4 dereceden uzak yer o ilde olamaz
+      if (!il.every(t => t.il.some(x => Math.abs(x.la - la) < 2.4 && Math.abs(x.lo - lo) < 2.4))) return 0;
+      const y = ilceYakin([la, lo]);
+      if (!y || !il.every(t => t.il.some(x => x.pk === y.pk))) return 0;
+    }
+    return u;
+  };
+  if (T.length && S.length < 12)
+    for (let i = 0; i < D.n; i++) {
+      const u = uyum(i);
+      if (u) ekle(i, u);
+    }
   // adı tam bu olan yerler (yalnız: süzgeç) verilen sırayla eklenir
   const tamAd = (ad_, s, yalniz) => {
     const a = '\n' + ad_ + '\n';
@@ -411,6 +411,11 @@ async function yaAra(q, kok) {
       ekle(i, s);
     }
   };
+  // il ve ilçe birlikte ("Balıkesir Edremit", "Edremit Balıkesir"): ilçenin kendisi, adı bu sözlerle başlayan okuldan önce (v259)
+  if (T.length && T.length < 5)
+    W.forEach((_, a) => {
+      for (let b = a + 1; b <= W.length; b++) if (b - a < W.length) tamAd(W.slice(a, b).join(' '), 0.5, i => turP[D.tur[i]] < 3 && uyum(i));
+    });
   // kısa söylenen il: şehrin kendisi en üstte
   if (YA_KISA[soz]) tamAd(YA_KISA[soz], -1);
   // ek almış il, ilçe ("mersinde"): adı böyle başlayan köylerden önce

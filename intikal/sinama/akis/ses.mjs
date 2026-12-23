@@ -1175,13 +1175,14 @@ try {
       sonraya: ['ılgazı geçtikten sonra mola verelim'],
       konakla: ['burada konaklayacağız', 'geceyi burada geçireceğiz, sabah altıda çıkacağız'],
       gecildi: ['Akpınarı geçtik'],
-      bildir: ['kaza var', 'radar var', 'jandarma kontrolü var'],
+      bildir: ['kaza var', 'radar var', 'jandarma kontrolü var', 'yol çalışması var', 'trafik çok yoğun'],
+      yolSoru: ['kaza var mı', 'yol kapalı mı', 'ileride radar var mı', 'polis kontrolü nerede', 'trafik nasıl'],
       yer: ['en yakın benzinlik', 'en yakın karakol nerede', 'yakında lokanta var mı', 'dinlenme tesisi nerede'],
       yolTarifi: ['beni Polatlıya götür', 'Çorumdan Yozgata yol tarifi', 'buradan Yozgat’a yol tarifi'],
-      uzaklik: ['Ankara’ya kaç kilometre kaldı', 'Çorum Yozgat arası kaç kilometre'],
+      uzaklik: ['Ankara’ya kaç kilometre kaldı', 'Çorum Yozgat arası kaç kilometre', 'Kazan’a ne kadar yol var'],
       ytBitir: ['navigasyon kapat', 'yol tarifini kapat'],
       brifing: ['ortalama hızımız kaç', 'kaç kilometre gittik', 'işler nasıl gidiyor'],
-      hava: ['hava durumunu söyler misin', 'yol kapalı mı'],
+      hava: ['hava durumunu söyler misin', 'yol durumu nasıl'],
       yardim: ['asistan yardım et'],
       aracNerede: ['06 ABC 123 nerede']
     };

@@ -158,12 +158,14 @@ function raporCiz() {
   const F = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
   g.fillStyle = '#fff';
   g.fillRect(0, 0, W, H);
+  const oz = intikalOzet(v),
+    bit = oz.bit;
   raporBaslik(
     g,
     W,
     170,
     'İNTİKAL RAPORU',
-    [(CFG && CFG.u) || '', v.G ? 'Gidiş' : 'Dönüş', new Date(v.t0 || Date.now()).toLocaleDateString('tr-TR')].filter(Boolean).join(' · '),
+    [(CFG && CFG.u) || '', v.G ? 'Gidiş' : 'Dönüş', v.t0 ? gunAraligi(v.t0, bit) : gunUzun(Date.now())].filter(Boolean).join(' · '),
     F
   );
   const sigdir = (t, w) => {
@@ -181,8 +183,6 @@ function raporCiz() {
     g.fillText(b, 420, Y);
     Y += 46;
   };
-  const oz = intikalOzet(v),
-    bit = oz.bit;
   const cok = v.t0 && gunFarki(bit, v.t0), // geceyi yolda geçiren intikalde ikisi de tarihiyle
     tarihli = t => saatTarih(t, cok ? 0 : Date.now());
   sat('Kalkış', v.t0 ? tarihli(v.t0) : '–');
@@ -201,7 +201,7 @@ function raporCiz() {
   );
   sat('Geçen süre', v.t0 ? sureYaz(oz.sure) : '–');
   if (oz.surus) sat('Yolda geçen süre', sureYaz(oz.surus));
-  sat('Mola', oz.mlN + ' mola' + (oz.mlN ? ' · toplam ' + sureYaz(oz.mt) : ''));
+  sat('Mola', oz.mlN ? oz.mlN + ' mola · toplam ' + sureYaz(oz.mt) : 'Yok');
   if (oz.knN) sat('Konaklama', sigdir(oz.knN > 1 ? oz.knN + ' konaklama · toplam ' : oz.KL[0].yer + ' · ', 420) + sureYaz(oz.kt));
   const gid = oz.gid;
   sat('Gidilen yol', gid > 1000 ? Math.round(gid / 1000) + ' km' : '–');

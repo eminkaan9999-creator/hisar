@@ -129,7 +129,7 @@ function hxAc() {
   const ov = formPencereKur({
     id: 'hxOv',
     tur: 'tam',
-    baslik: 'Harekât merkezi',
+    baslik: 'Harekât Merkezi',
     dinle: {
       click: hxTik,
       'pencere:acildi': hxAcildi,
@@ -139,7 +139,7 @@ function hxAc() {
   if (!$('hxMap')) {
     const h = ov.querySelector('.p-baslik');
     h._yz = undefined;
-    h.innerHTML = 'Harekât merkezi<small id="hxTarih"></small>';
+    h.innerHTML = 'Harekât Merkezi<small id="hxTarih"></small>';
     ov.querySelector('.p-kapat').insertAdjacentHTML('beforebegin', '<div class="p-ek"><b class="hm-saat sayi" id="hxSaat">--:--</b></div>');
     pencereKur('hxOv', {
       govde:
@@ -565,7 +565,7 @@ function hxGuncelle() {
       p.id = 'hxOner';
       p.className = 'yuzen hm-oner';
       p.hidden = true;
-      p.innerHTML = ik('ekran') + 'Harekât merkezi';
+      p.innerHTML = ik('ekran') + 'Harekât Merkezi';
       p.onclick = () => {
         gizle(p, true);
         hxAc();

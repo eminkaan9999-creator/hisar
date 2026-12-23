@@ -104,6 +104,21 @@ function konakPayi(a, b) {
 const konakNoktasi = k => k > 0 && k < last() && +(PTS[ORD[k]] || [])[6] === 2;
 
 // ---- Kayıt ----
+/* Mola yerinin adı: 1,5 km içindeki güzergah noktasınınki, yoksa ilçe. v258'de hep ilçe yazılıyordu: "YKN-2 Ilıca"da durulurken not başka
+   bir yerin adını veriyordu */
+function molaNoktaAdi(ll) {
+  let a = '',
+    ed = 1500;
+  WPD.forEach((_, k) => {
+    const d = hav(ll, noktaYeri(k));
+    if (d < ed) {
+      ed = d;
+      a = ad(k);
+    }
+  });
+  return a;
+}
+const molaAdi = ll => molaNoktaAdi(ll) || ilceAdi(ll, 25000);
 // Mola kaydına sırasını (sonraki nokta) ve 3 km içindeki güzergah noktasının adını yazar; d: mola yerinin güzergahtaki metresi
 function molaYeriYaz(e, d, sonraki) {
   let yk = -1,
@@ -254,7 +269,7 @@ function konakIzden() {
       }
       continue;
     }
-    const y = { k: 0, t: 'mx', ts: p[2], ll: [p[0], p[1]], oto: 1, kon: 1 };
+    const y = { k: 0, t: 'mx', ts: p[2], ll: [p[0], p[1]], oto: 1, kon: 1, ilce: molaAdi(p) };
     molaYeriYaz(y, projeSurekli(p, prog).d);
     if (q) y.bit = cik;
     else {

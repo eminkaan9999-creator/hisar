@@ -1027,7 +1027,7 @@ async function olcBolumu(dunya, A) {
   await p.mouse.click(x1, y1);
   await p.waitForFunction(() => /İkinci noktaya dokunun/.test(document.getElementById('olcT').textContent));
   await p.mouse.click(x2, y2);
-  await p.waitForFunction(() => /^\d+(,\d)? (m|km)2 nokta/.test(document.getElementById('olcT').textContent));
+  await p.waitForFunction(() => /^\d+(,\d{1,2})? (m|km)2 nokta/.test(document.getElementById('olcT').textContent));
   dogrula((await p.locator('.olc-etiket').count()) === 1, 'ara toplam etiketi yok');
   await resim(A, 'olc', 'iki-nokta');
   await tasmaYok(A, '#olcBant', 'ölçme kartı');

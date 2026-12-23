@@ -118,10 +118,12 @@ function isrGuzergah() {
         const a = R[i][0] + (da * j) / n,
           o = R[i][1] + (db * j) / n,
           q = Q.get(no(a, o));
-        if (!q) Q.set(no(a, o), [i, i]);
-        else if (CUM[i] - CUM[q[q.length - 1]] < 500) q[q.length - 1] = i;
+        if (!q) {
+          Q.set(no(a, o), [i, i]);
+          // bölge sınırından giden yolda, sınırın öbür yanında kalan işaret de bulunur (v259)
+          for (const s of [-0.002, 0.002]) for (const t of [-0.002, 0.002]) B.add(karoK(a + s, o + t));
+        } else if (CUM[i] - CUM[q[q.length - 1]] < 500) q[q.length - 1] = i;
         else q.push(i, i);
-        B.add(karoK(a, o));
       }
     }
     // işaretin güzergahtaki yerleri: en çok esik metre uzağından her geçiş için bir yer; yaka: yalnız gidilen yakadaysa

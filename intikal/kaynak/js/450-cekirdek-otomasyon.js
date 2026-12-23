@@ -74,7 +74,7 @@ function molaGiris(m, ll, t, sp, acc) {
     m.ll = ll.slice();
     delete m.yer;
     molaYeriYaz(m, prog, (noktaHedef() || {}).k);
-    m.ilce = ilceAdi(ll, 25000);
+    m.ilce = molaAdi(ll);
     maddeTazele();
     ilceBul(m);
   }
@@ -140,7 +140,7 @@ function akilliMola(ll, p) {
   }
   if (!noktaHedef()) return;
   if (EV.some(e => e.t === 'mx' && e.bit && now - e.bit < 3 * 60000)) return;
-  const e = { k: 0, t: 'mx', ts: AM.t, ll: AM.l.slice(), oto: 1, ilce: ilceAdi(AM.l, 25000) };
+  const e = { k: 0, t: 'mx', ts: AM.t, ll: AM.l.slice(), oto: 1, ilce: molaAdi(AM.l) };
   if (konakNoktasi(molaYeriYaz(e, prog, noktaHedef().k))) e.kon = 1; // güzergahta "burada konaklanacak" işaretli nokta (252)
   EV.push(e);
   CS.sonMola = e;

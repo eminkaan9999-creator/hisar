@@ -379,6 +379,19 @@ try {
   yaz('arama: tür ve il', r.length >= 5 && r.every(x => /Ankara/.test(x[2])), JSON.stringify(r.slice(0, 3)));
   r = await ara('kizilcahmam');
   yaz('arama: yazım yanlışı hoş görülür', r.length && r[0][1] === 'Kızılcahamam' && r[0][2] === 'İlçe · Ankara', JSON.stringify(r[0]));
+  // ilçenin kendisi, adı "Balıkesir Edremit…" diye başlayan yerlerden önce; öbür ildeki Edremit değil (v259)
+  r = await ara('balıkesir edremit');
+  const r2 = await ara('edremit van');
+  yaz(
+    'arama: il ve ilçe birlikte yazılınca ilçe en üstte',
+    r.length > 3 &&
+      r[0][1] === 'Edremit' &&
+      r[0][2] === 'İlçe · Balıkesir' &&
+      r2.length &&
+      r2[0][1] === 'Edremit' &&
+      r2[0][2] === 'İlçe · Van',
+    JSON.stringify([r.slice(0, 2), r2.slice(0, 2)])
+  );
   r = await ara('benzinlik');
   yaz(
     'arama: tür adı → kategori satırı ve en yakınlar',

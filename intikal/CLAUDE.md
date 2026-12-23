@@ -69,8 +69,8 @@ böyle kurulmaz. v257'de ana ekran baştan tasarlandı (kullanıcı: "iç tasar�
   açılınca kalkar, ayrıntısı yapraktadır), sağ altta ses düğmesi, yolda sol altta hız.
 - **Yolda** (`body.takipte`, `.komutan`): üstte sürüş bandı açılır (`js/100` `bantYaz`: sıradaki noktaya kalan yol, adı, saati; altında ince
   yol çizgisi), yapraktan arama satırı kalkar, güzergahın yerini kalan süre, yol ve varış alır; düğme kutusuna "Yolda bildir" gelir.
-- **Renk yalnız durumu söyler**: `--ana` (dolu düğme, beyaz yazı) eylem; bandın rengi durum (`--bant-yol`, izlerken `--bant-izle`, molada
-  `--bant-mola`, konum kesik `--bant-kesik`); kırmızı durdurma ve tehlike. Süs için renk, kenarlık ya da kutu eklenmez.
+- **Renk yalnız durumu söyler**: `--ana-dolgu` (dolu düğme, yazısı `--ana-yazi`) eylem; bandın rengi durum (`--bant-yol`, izlerken
+  `--bant-izle`, molada `--bant-mola`, konum kesik `--bant-kesik`); kırmızı durdurma ve tehlike. Süs için renk, kenarlık ya da kutu eklenmez.
 - **Durum satırı** (`js/130` `durumSatirYaz`) yalnız başka yerde yazmayan bir şey varken görünür: güzergah dışı, konum zayıf. "GPS iyi",
   "noktadayız" gibi her şey yolunda yazıları konmaz.
 - **"Tümü"** (`html/100-menu.html`, `#cekmece`): bütün özellikler alttan açılan tek yaprakta, gruplu simge ızgarası; sayfa ve geri
@@ -95,18 +95,22 @@ böyle kurulmaz. v257'de ana ekran baştan tasarlandı (kullanıcı: "iç tasar�
 - **Arama** (`js/520`, dizin `js/514`): yazılana uyan kategori, uygulama özelliği (`ozellikAra`) ve yerler tek listede. Telefondaki
   dizin (213 bin yer) ayrı işçide açılır; kelimelerin hepsi adda, türde, ilçede ya da ilde geçmeli ("opet kızılcahamam", "devlet
   hastanesi ankara"), yazım yanlışı hoş görülür, koordinat ve MGRS (dilimsiz de) yazılabilir (`koordOku`). İl adı `js/484` `ilceTam`dan
-  gelir. Seçilen yer haritada iğneyle gösterilir (`js/470` `yerOdakla`), kartın ana düğmesi "Buraya yola çık"tır.
+  gelir. Seçilen yer haritada iğneyle gösterilir (`js/470` `yerOdakla`), kartın ana düğmesi "Buraya yola çık"tır. Sonuç satırları ve
+  kategori çipleri tek renktir (v259). İl ve ilçe birlikte yazılınca ("balıkesir edremit") ilçenin kendisi en üsttedir (514 `uyum`, `tamAd`);
+  tür kodları 514 `YA_TUR`: `y1` şehir, `y2` ilçe, `y3` köy, `y4`/`y5` mahalle, `y6` mezra, `y7` mevki.
 - **Harita bakılan yerde kalır** (`js/280` `haritaGez`): kullanıcı haritayı kaydırınca ya da bir yer/araç gösterilince harita kendi
   konumuna geri sıçramaz; "Konumuma git" (mavi: izliyor) takibi açar, araç giderken 25 sn dokunulmazsa kendiliğinden açılır. Yolda bu
   düğme yalnız harita kaydırılınca (düğme kutusunun altında, dolu mavi) görünür; "Yola çık" takibi her zaman açar (v256). Haritayı başka yere götüren kod önce
   `haritaGez()` çağırır.
 - **Yüzen ses düğmesi** (`#fAsist`, `js/765`, durumu `js/770` `asDurumYaz`): dokununca dinler, basılı tutunca konuşma, sürükleyince
-  yakın kenara oturur (`it_kure`). Uygulamanın ana renginde dolu, yuvarlak, 58 px'tir: v253'te öbür harita düğmelerine benzetilince
-  kullanıcı onu bulamadı ("yüzen widget ne oldu"). Dinlerken ve konuşurken yeşil. Parıltılı küre geri getirilmez. İlk yeri sağ altta, yaprağın
+  yakın kenara oturur (`it_kure`). Koyu yeşil zeminde altın halka ve altın simge, yuvarlak, 58 px'tir (v259; iki görünümde aynı): v253'te öbür
+  harita düğmelerine benzetilince kullanıcı onu bulamadı ("yüzen widget ne oldu"). Dinlerken halka dışa açılır, düşünürken kenarında yay döner,
+  konuşurken ses çizgileri oynar. Parıltılı küre geri getirilmez. İlk yeri sağ altta, yaprağın
   hemen üstüdür (`.ilk`; hız solda durur); sürüklenen düğmenin yeri `--kp`, `--ka`, `--kyan`, `--kust` sayılarından çıkar (31), yaprak açılınca
   üstüne çekilir, düğme kutusuna ve hız göstergesine binmez.
 - **Görünüm** (`js/125`, `css/01-acik-tema.css`): gündüz açık, gün batınca koyu; `it_tema` ile sabitlenir. Renk yalnız değişkenlerden
-  gelir; ekrana sabit renk yazılmaz, yeni ekran iki görünümde de denenir. İlk çizimden önce `sablon.html` son görünümü uygular.
+  gelir; ekrana sabit renk yazılmaz, yeni ekran iki görünümde de denenir. İlk çizimden önce `sablon.html` son görünümü uygular. Renkler: aşağıda
+  "Görsel kimlik".
 - **Ölçülen yerler** (`js/370`): `--hh` üst kabın alt kenarı, `--ph` yaprağın üst kenarından ekran altına, `--fb` düğme kutusunun alt kenarı;
   yüzen her şey bunlara göre durur. Gövdeye değil, yalnız kullanan öğelere yazılır (`OLCU_KIM`): değişkeni kullanan yeni öğe oraya eklenir.
   Yüzen düğmeler üst üste binmez: yaprak açılınca haritada yer kalmadıysa (`body.harita-dar`) kutuda yalnız "Konumuma git", üstteki
@@ -127,6 +131,23 @@ sahipleri `anaYolYaz()` çağırır (390, 090, 370, 480, 330). `yolaCik` seçene
 ekle, araca katıl, izinli intikal; öbürleri araca katıl, izinli intikal; tek seçenek kalırsa iş doğrudan açılır. "Konvoy" Konvoy
 durumunu açar; uzaktan izlemeyi yalnız başka bir telefon intikali şu an yürütüyorsa (ana satır son 30 dakikada başka cihazdan
 yazılmış) kendiliğinden başlatır; izleme açılınca harita ilk yayında konvoya gelir.
+
+## Görsel kimlik (v259)
+
+Kullanıcının isteği: "premium bir görsele, temaya çevir". Kimlik uygulamanın simgesinden gelir: koyu yeşil, altın, fildişi. Koyu görünümde (`css/00`)
+yüzeyler siyaha yakın yeşil, vurgu altındır; açık görünümde (`css/01`) yüzeyler fildişi, vurgu koyu yeşil, altın yalnız ayrıntıdadır.
+
+- Derinlik süsle değil ton farkı ve üstten vuran ince ışıkla verilir: `--isik` (yüzeyin üst kenarı), `--kutu`/`--kutu-golge` (simge kutusu, ikincil
+  düğme), `--kuyu`/`--kuyu-golge` (arama kutusu, girdi), `--cizgi-isik` (yaprağın üst kenarı). Dolu düğme `--ana-dolgu`, `--ana-yazi`,
+  `--ana-golge`; tehlike `--tehlike-dolgu`. Köşeler `--kose-0…3`.
+- Haritada güzergah her yerde aynı renktedir: kalan yol `--yol`, kenarı `--yol-kenar`, geçilen `--yol-gec` (ana harita, bilgi notu görseli, intikal
+  kartı, rapor, Harekât Merkezi `.hm-rota`). Altın çizgi denendi: haritanın sarı otoyollarına karışıyor. Tabela renkleri (`--t-…`) değişmez.
+- Eş yükselti çizgileri (`--kontur`) sürüş bandının, açılış ekranının ve belgelerin (bilgi notu görseli, kart, rapor) ortak dokusudur; tuvalde aynı
+  desen `js/068` `tvKontur` ile çizilir.
+- iPhone açılış resimleri (`acilis/*.jpg`) ve `manifest.webmanifest` aynı renktedir; kimlik rengi değişirse onlar da yenilenir.
+- Harekât Merkezi haritasında plakalar ve nokta adları üst üste binmez (`js/750` `hxEtiketDuzen`; öncelik: seçili araç, ana araç, öbür araçlar,
+  sıradaki nokta, varış, çıkış; binen ad gizlenir, yakınlaşınca görünür, hepsi listede yazar). Araçlar daha okunmadıysa "araç yok" denmez.
+- Sayılar Türkçe yazılır: ondalık virgülle (`js/000` `ondalik`, `km`; `js/510` `kmYaz`), saatler 24 saatlik; koordinatta nokta kalır.
 
 **Türkçe harita** (`js/022`): iki modda da harita uygulamanın kendi haritasıdır (`harita-tr/`; v256: normal modda dış haritadan alınan
 Türkiye'de İngilizce adlar, eksik parçada boş harita çıkabiliyordu). Kendi haritamız yalnız Türkiye'yi kapsar; komşu ülke, deniz ve yurt dışı
@@ -197,7 +218,8 @@ telefonu, başka telefonun süren intikalinde açılışta izleme kipine geçer 
   iPhone'lar bu uygulamalara konumu sormadan reddediyor (Safari'de çalışır, silip yeniden eklemek düzeltmiyor). Pencere orada
   telefonun konumunu, "Konum ve Gizliliği Sıfırla"yı (veri silmez) ve "Adresi kopyala" ile Safari'de kullanmayı (hesapla giriş)
   yazar; Safari sekmesinde sayfayı yenileme ve Safari ayarlarını (v243). Konum isteyen yeni kod `konumIzle`'yi (000) kullanmalı; doğrudan
-  `getCurrentPosition` kullanan yer, kod 1'de `konumIzinYok()` çağırmalıdır.
+  `getCurrentPosition` kullanan yer, kod 1'de `konumIzinYok()` çağırmalıdır (kendi kartında "Konumu aç" düğmesi olan yol tarifi yalnız
+  `konumKapaliYaz(true)`: kartın üstüne pencere açılmaz; konum gelince yol kendiliğinden hesaplanır, v259).
 - **İlk konum isteğinden önce açıklama** (v243, `js/302` `konumIzinHazir`): haritanın GPS kipi (280 `gpsKontrol`) konumu
   kendiliğinden ilk kez istemeden önce, bu telefonda konum hiç alınmamışsa (`it_konumIzin` yok) ve izin kaydı "verildi"/"reddedildi"
   demiyorsa bir kez "Birazdan telefon soracak: İzin Ver'e dokunun" penceresi (`#ovKonumOn`) çıkar; başka pencere ya da menü açıkken
@@ -365,8 +387,108 @@ yola taşı" düğmesi kalktı). Kod `js/393`, ayrıntısı dosyanın başında.
   dolunca kalkar. Yeni tür `js/270` `BD_TUR`a eklenince buraya da yazılır.
 - **Uyarı** (`isrUyar`): güzergahtayken güzergah boyunca, başka yolda önümüzdeki yol (026 `yolOnu`) boyunca; karşı yakadaki, yan yoldaki ve
   geçilen radar söylenmez, aynı radar bir kez söylenir. Söz yaklaşırken önceden üretilir (`sesHazirla`).
+- **Hangi yakanın radarı** (v259, `isrBuYaka`): radar gidiş yönünün en çok 12 m solunda ya da 30 m sağındaysa bizimdir. 722 radarda ölçülen
+  uzaklık: kendi yolu %50/75/90/95 = 1,5/4,3/7,1/9,3 m; bölünmüş yolun karşı yakası %10/25/50/75/90 = 10,4/13/16,4/21,5/26,9 m.
+- Listenin 0,1°'lik bölgeleri yolun tam sınırından geçebilir: güzergahın her noktası için 0,002° çevresindeki bölgelere de bakılır (`isrGuzergah`).
+- Sesli yardımcı "ileride radar var mı", "kaza var mı", "yol kapalı mı" sorusunu bu listeden yanıtlar (770 `AS_YOLDA`, `asYolCevap`); önceden hava
+  durumunu okuyordu.
 - Yakınlaştırmaya göre çizilir (radar 9, karakol 11,5, ışık 13,5; güzergahtakiler daha erken): harita ağırlaşmaz.
 - Sınama: `isaret.mjs`; `telefonAc` `isaret` seçeneği (varsayılan boş liste; `{isik, radar, karakol}` sahte; `'gercek'` uygulamanın dosyası).
+
+## Konaklamalı mola (v259)
+
+Kullanıcının isteği. Kod `js/252` (kuralları dosyanın başında); pencere `#ovMola` ("Mola ver" → Mola ya da Konaklama, kalkış günü ve saati).
+
+- Kayıt olağan mola kaydıdır: `EV` `{k, t: 'mx', ts, ll, yer, ilce, oto, bit}`; üstüne `kon: 1` ve kullanıcının girdiği `kalk` (planlanan kalkış, ms)
+  gelir. Eski sürümler uzun bir mola olarak okur. Güzergah noktasında 7. alan (`p[6]`): 1 mola, 2 gece kalınacak yer ("Güzergahı düzenle" ve planda
+  "Konaklama" satırı); ilk ve son noktada geçersizdir (050 `mola`).
+- Başlar: düğme, süren molada "Konakla", asistan ("burada konaklayacağız, sabah altıda çıkacağız"), işaretli noktada mola verilince pencere Konaklama
+  seçili açılır. Hiçbirine basılmasa da 4 saati geçen ve en az 2 saati 22.00–06.00 arasına düşen duruş konaklamadır (`geceyiGecirdi`; `konakOto`,
+  telefon kilitliydiyse izden `konakIzden`). Kendiliğinden yazılanda konvoya bildirim gitmez.
+- **Kalkış saati uydurulmaz**: girilmediyse ekranda ve notta yazmaz, yalnız varış tahmini varsayılan saatten (`konakOneri`; son kullanılan
+  `it_konSaat`, ilk seferinde 08.00) hesaplanır. Varış saatleri kalkıştan sayılır (`yolaDevam`), bekleyiş kalan sürüşe girmez (`kalanSurus`).
+- Biter: araç gerçekten yola çıkınca (`molaAyrildi`; akşam yemeğe, yakıta gidip dönmek bitirmez).
+- Konaklayan telefon uyur: kalkıştan yarım saat sonrasına dek konum gelmemesi beklenir (`konakUykusu`): "Konum yok", "sinyal yok", "rota dışı"
+  denmez, ekran açık tutulmaz; güzergahtan birkaç km içerideki otel de olağandır (`aracKonakta`, 30 km). 24 saatlik sürüş toplamı sıfırlanmaz.
+- Yazılış: ekranda göreli gün ("Kalkış yarın 08.00"), belgede tarih; notta yeni günün ilk maddesi tarihle başlar. Kart ve rapor, gece yarısını geçen
+  intikalde iki günü de yazar (000 `gunAraligi`). Raporda konaklama kendi satırındadır, molaya eklenmez.
+- **Mola yerinin adı** 1,5 km içindeki güzergah noktasınınkidir, yoksa ilçe (`molaAdi`).
+- Sınama: `konaklama.mjs` (`soz, pencere, planli, gece, izden, seyrek`).
+
+## Mantık kuralları (v259)
+
+Kullanıcının isteği: "bütün mantık hatalarını güncelle". Altı alan tek tek tarandı, her hata eski sürümde gösterilip yenisinde sınandı. Bozulmaması
+gereken kurallar:
+
+**Varış ve bitiş** (390)
+- Varış, bitişe 300 m kala ya da bitiş çevresinde 5 dakika durunca yazılır (`varisKosulu`; 1 dakikayken kırmızı ışıkta "varış" yazılıyordu). Bitişe
+  varmadan yazılan varışta `uz` vardır: araç sonra bitişe sürerse saat düzeltilir (`varisDuzelt`), çeyrek saat içinde "Yola çık" denirse geri alınır
+  (`varisGeriAl`). Varışı yazan her yol `varisYaz`dan geçer: açık mola önce kapanır.
+- Biten intikalin görünümü (arşiv) yalnız varış **yazılınca** açılır; son 1,5 km'de ya da öndeki aracın yeriyle bitmiş sayılmaz (370).
+- Yarım kalan intikal: 6 saattir izi yoksa ya da telefon yeniden çıkıştaysa sürdürmeden önce sorulur (`yarimEski`).
+- Açılışta süren takip, ilk yayından önce kanala bakar (`acilisOku`): intikali başkası devraldıysa bu telefon onun üstüne yazmaz.
+- Rapor ve kart: konum kesikken ya da durdurulmuşken intikalin sonu şimdi değil son konumdur (`durduT`, `raporVeri`).
+
+**Mola** (380, 450, 252)
+- "Mola ver"e araç giderken basılırsa mola, araç durunca başlar (`AM.gir`). Çıkıştan önce verilen mola da araç kalkınca biter.
+- Ayrılış hızdan değil uzaklaşmadan anlaşılır (`molaAyrildi`): konumlar 20 sn'den seyrekse doğrulanmış hız hep 0'dır (000 `hizDogrula`).
+
+**Tahminler** (100, 393)
+- `ortHiz(d)`: yakın kısım son yarım saatin hızıyla, gerisi intikalin ortalamasıyla; yavaş giden konvoyun varışı erken yazılmaz.
+- 1,5 km kala "ulaşıldı", "şimdi" yazılmaz (070 `noktaOnde`); varışı yazılmamış intikalde son geçiş "varış" diye yazılmaz.
+
+**Güzergah eşitleme** (150, 140)
+- İki intikalin sırası sürümden değil kimliğinden (`n.iid`: kurulduğu an) bellidir. Sonradan kurulan plan, süren, izlenen ya da az önce biten intikalin
+  yerine geçmez (`gzMesgul`): bekler, "Yola çık"ın ilk seçeneği olur, basılınca yüklenir (`gzBekleyenAl`).
+- Aynı güzergahı iki telefon değiştirdiyse son gelen öbürünü silmez, iki değişiklik birleşir (`gzBirlestir`; dayanak `it_gzTaban`).
+- Geçiş kayıtları noktayla birlikte taşınır (`gzEsle`): ad değişince saat başka noktaya yazılmaz.
+
+**Araçlar ve izleme** (080, 090, 480, 630)
+- Yayında `t` gönderme, `kt` konumun alındığı andır; yaş `kt`den ölçülür. GPS'i 5 dakikadır susan araçta "Duruyor" değil "Konum yok" yazar.
+- **Telefon saatleri yanlış olabilir**: sunucu saatiyle fark (170 `saatFarki`) ölçülür; araç satırı gönderenin saatini `yt` ile taşır, `aracSaat` bu telefonun
+  saatine çevirir. Mesajda da öyle (`msjSaat`; `yz` = bağlantı yokken yazıldığı an, balonda "… yazıldı").
+- Konvoya katılan araç uygulama kapansa da sürer, varınca, konvoydan ayrılınca ya da uzun süre konum gitmeyince kendiliğinden biter
+  (480 `aracSurdur`, `aracVarisBak`, `aracAyril`); konvoya geri dönerse sormadan yeniden katılır (`aracDonusBak`).
+- Notta ve görselde plakalar o an görünenler değil, bu intikale katılanlardır (060 `nbKatilan`, `it_kat_<yön>`).
+- Kişisel arka plan kimliğine bir kez konum geldiyse kurulumun ortak kimliği hiç okunmaz (230 `izciBenim`): iki kişinin yolu karışıyordu.
+- Bu telefonun hızı ve yeri `benimHareket()` ile sorulur (531): izleyen telefonda `speed` ve `lastFix` ana konvoyundur.
+
+**Bilgi notu** (060, 340, 360, 390, 404)
+- İzlenen intikalin maddelerini yürüten telefon yazar; izleyende madde eklenmez, düzeltilmez.
+- Elle düzeltilmiş maddenin saati değişirse yazıdaki saat de değişir. Elle yazılan olay tarihi ve düzeltilmiş metin yeni intikale taşınmaz.
+- Satır başındaki sayı ancak satırlar 1'den başlayıp artıyorsa sıra numarasıdır ("2. Takım", "14.20" silinmez).
+
+**Mesaj, form, görev** (175, 190, 650, 670)
+- Uygulamanın kendi gönderdiği her haber (form, izin, başvuru, konum bildirimi) çekim yokken sıraya girer ve yazıldığı saatle gider (`haberGonder`,
+  `formIletisi`: 1 gitti, 2 bekliyor, 0 olmadı); gitmeden "gönderildi" denmez.
+- Yarım form kişiye ve güne bağlıdır: dünkü işaret ve imza bugüne, önceki sürücününki yenisine geçmez. Kayıtta formun o günkü maddeleri durur (`bl`).
+- Konvoydaki aracın bilgisi, yarınki görev için yapılan başvuruyla değişmez; bugünkü izin `it_gorevOnceki`de kalır. Hızlı konvoyda (`n.hz`) hareket
+  izni beklenmez, kışladan bağımsız görevde beklenir (`izinGerekmez`).
+- Mesajların neresine dek okunduğu kanal ve hesap başına tutulur (`it_msjSayfa`): gece gelen emir sabah bildirilir.
+
+**Hesap ve paylaşım** (180, 330, 486)
+- Paylaşım hesabındır: çıkışta, hesap silinince ya da başka biri girince intikal, araç ve canlı konum biter (`paylasimBitir`); öncekinin taslağı ve
+  okundu bilgisi yeni hesaba geçmez. 12 saattir konum gitmeyen paylaşım açılışta kendiliğinden sürdürülmez.
+- "Başladı" haberi takip gerçekten açılıp ilk konum gelince gider (310 `hizliHaber`).
+
+**Hız ve sürüş süresi** (490, 640)
+- Süren ihlal telefonda da durur (`it_hzAcik`), uygulama kapanırsa son ölçümünde kapanır; aynı araçta iki telefon varsa kaydı biri tutar.
+- Verilen mola sürüş sayılmaz, dünkü süre bugüne eklenmez, kilitliyken gidilen yol sayılır (`surusSay`).
+
+**Hava** (240, 570, 790): havanın yeri ve saati yazılandır; eski havanın uyarısı kalmaz, durdurulan intikalin sonraki noktaları için uyarı verilmez.
+
+**Yol tarifi** (510, 515): varınca kendiliğinden kapanır, sözleri de kesilir (`sesNoktaSil`); iki yer arası ("Çorum'dan Yozgat'a") `ytAc({…, bas: {ad, ll}})`.
+
+**Sesli yardımcı** (770, 780)
+- Soru ("mola bitti mi"), olumsuz söz ("molayı bitirme", "kaza yok") ve sonraya bırakılan iş ("Ilgaz'ı geçtikten sonra…") hiçbir iş yaptırmaz
+  (`asSoruMu`, `asOlumsuzMu`). Yeni komut eklenince `ses.mjs` "sözlerin anlaşılması" listesine örnek yazılır.
+- Sorulan yer varış değilse o yerin uzaklığı söylenir. `asBenLL` bu telefonun, `asKonvoyLL` konvoyun yeridir; konum yoksa `asKonumYok`.
+
+Yeni kayıtlar: `it_konSaat`, `it_gzTaban`, `it_kat_<yön>`, `it_aracSon`, `it_aracBas`, `it_aracDonus`, `it_canliBit`, `it_canliSon`, `it_gorevOnceki`,
+`it_hzAcik`, `it_msjSayfa`, `it_plTaslaklar` (birden çok yarım plan; en yenisi eskisi gibi `it_plTaslak`ta).
+
+Sınamalarda: sahte saatli telefonda zaman atlatılırken sahte sunucunun saati de ilerletilir (`konaklama.mjs` `saatEsle`); araç satırında hesap kodu
+(`c`) zorunludur.
 
 ## Araç simgeleri (v245)
 

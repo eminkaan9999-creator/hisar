@@ -77,12 +77,14 @@ function asistanAnla(ham) {
     return { tip: 'mesaj', metin: x };
   }
   const BT = [
-    [/kaza/, 'Kaza var'],
+    [AS_YOLDA[10], 'Kaza var'],
     [/(ariza|bozul|arizalan|motor stop|lastik patla|patlak)/, 'Araç arızası'],
     [/(yol\w* kapal|kapali yol|yol kapan|kapanmis)/, 'Yol kapalı'],
     [/(saglik|ambulans|yarali|doktor|sihhiye|hasta\b|tibbi)/, 'Sağlık desteği gerekli'],
     [/(polis|jandarma|trafik ekibi)\w*( \w+)? (kontrol|cevirme|uygulama)|cevirme var/, 'Jandarma/polis kontrolü'],
-    [/\bradar\w* var|\bradar\w* (bildir|haber)/, 'Radar var']
+    [/\bradar\w* var|\bradar\w* (bildir|haber)/, 'Radar var'],
+    [AS_YOLDA[11], 'Yol çalışması'],
+    [/(yogun|sikis\w*) trafik|trafik\w* (cok )?(yogun|sikis|var\b)/, 'Trafik yoğun']
   ];
   // "yol kapalı değil", "kaza yok", "kaza bildirme": bildirilecek bir şey yoktur
   const soru = /\sm[iu](y[iu]\w*|s[iu]n\w*|d[iu]r)?(\s|$)/.test(s) && !/(bildir|haber ver|rapor)/.test(s),
@@ -92,11 +94,18 @@ function asistanAnla(ham) {
         s
       );
   const bildirFiil =
-    !soru && !yokmus && /(bildir|haber ver|rapor|ilet|var\b|oldu|lazim|gerek|yasandi|acil|kapali|arizali|arizalandi|bozuldu)/.test(s);
+    !soru &&
+    !yokmus &&
+    /(bildir|haber ver|rapor|ilet|var\b|oldu|lazim|gerek|yasandi|acil|kapali|yogun|sikis|arizali|arizalandi|bozuldu)/.test(s);
   for (const [r, et] of BT) {
     if (!r.test(s) || /(hastane|en yakin|nerede)/.test(s)) continue;
     if (yokmus) return { tip: 'olmaz', ne: 'bildir' };
     if (bildirFiil || (!soru && /komutan/.test(s))) return { tip: 'bildir', etiket: et };
+  }
+  // "ileride radar var mı", "kaza var mı", "yol kapalı mı": yolda bildirilenlerden söylenir (v259: havayı okuyordu)
+  if (!/(bildir|haber ver|rapor|ilet)/.test(s) && (asSoruMu(s) || /^(ileride(ki)? |yakin(da)?(ki)? )?radar(lar)?$/.test(s))) {
+    const no = Object.keys(AS_YOLDA).find(x => AS_YOLDA[x].test(s));
+    if (no) return { tip: 'yolSoru', no: +no };
   }
   // konaklama (252): "burada konaklayacağız", "geceyi burada geçireceğiz, sabah altıda çıkacağız"; sürerken yalnız kalkış saati de söylenir
   const sorulan = asSoruMu(s),
@@ -429,6 +438,45 @@ const AS_SORU =
 function asSoruMu(s) {
   return AS_SORU.test(s.replace(/(\w+[aeiu]r) m[iu]s[iu]n\w*/g, '$1'));
 }
+/* Yolda bildirilenlerin sözleri (ISR_BILD sırası, 110). "kaza" ayrı sözcüktür: "Kazan'a ne kadar yol var" kaza bildirimi oluyordu (v259) */
+const AS_YOLDA = {
+  18: /\bradar/,
+  10: /\bkaza(yi|ya|da|dan|si|lar\w*)?\b/,
+  12: /\byol\w* (da |de )?(kapal|kapan)|\bkapali yol/,
+  13: /(polis|jandarma|trafik ekibi)\w*( \w+)? (kontrol|cevirme|uygulama)|\bcevirme/,
+  11: /\byol\w* (yapim )?calisma/,
+  9: /\btrafik\w* (var|yogun|sikis|nasil|nerede|ne durumda|acik)|(yogun|sikis\w*) trafik/
+};
+/* Yolda bildirilenler ve radar için söylenecek cümle. Güzergahta giderken önümüzdekiler (ll verilmez), değilse ll'nin 50 km çevresi */
+function asYolCevap(no, ll) {
+  const radar = no === 18,
+    L_ = ISR.bild
+      .filter(x => +x.no === no)
+      .concat(radar ? (ll ? ISR.radarT : ISR.radar) : [])
+      .map(x => ({ x, m: ll ? hav(ll, x.ll) : x.d == null ? -1 : x.d - prog }))
+      .filter(y => y.m > 0 && y.m < (ll ? 50000 : Infinity))
+      .sort((a, b) => a.m - b.m),
+    ad_ = { 9: 'yoğun trafik', 10: 'kaza', 11: 'yol çalışması', 12: 'kapalı yol', 13: 'polis kontrolü' }[no];
+  if (!L_.length)
+    return radar
+      ? (ll ? 'Yakında' : 'Önünüzde') + ' bilinen sabit radar yok.'
+      : (ll ? 'Yakında' : 'Önünüzde') + ' bildirilmiş ' + ad_ + ' yok.';
+  const { x, m } = L_[0],
+    uz = asKm(m) + (ll ? ' uzakta' : ' ileride');
+  return x.t
+    ? uz +
+        ' ' +
+        (radar ? 'radar' : ad_) +
+        ' bildirildi, ' +
+        isrYas(x.t)
+          .replace(/\bsa\b/, 'saat')
+          .replace(/\bdk\b/, 'dakika') +
+        '.'
+    : (L_.length > 1 && !ll ? 'Önünüzde ' + L_.length + ' radar var, ilki ' : 'En yakın radar ') +
+        uz +
+        (x.m ? ', hız sınırı ' + x.m : '') +
+        '.';
+}
 /* Sözün rx'e uyan yerinden sonrası olumsuz mu: "molayı bitirme", "yola devam etmiyoruz". Önceki söz sayılmaz ("acele etme, mola ver"); adlar
    da ("konaklama bitti") */
 const AS_OLUMSUZ =
@@ -674,7 +722,8 @@ function asAnla2(ham, s) {
     if (
       m &&
       !/(hastane|benzin|akaryakit|eczane|en yakin|konvoy|kim\b|araclar)/.test(m[1]) &&
-      !/(^| )(karakol|jandarma|lokanta|restoran|otel|pansiyon|dinlenme|tesis|market|bakkal|cami|mescit|yemek)/.test(m[1])
+      !/(^| )(karakol|jandarma|lokanta|restoran|otel|pansiyon|dinlenme|tesis|market|bakkal|cami|mescit|yemek)/.test(m[1]) &&
+      !Object.values(AS_YOLDA).some(r => r.test(s))
     )
       return { tip: 'aracNerede', hedef: asOzgun(ham, s, 0, m[1].length) };
   }

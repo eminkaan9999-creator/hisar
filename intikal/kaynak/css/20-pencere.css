@@ -55,7 +55,7 @@
 .ov[data-tur=orta] .p-alt{padding:0 var(--b5) var(--b5);border:0}
 /* ── Kritik uyarı ── */
 .ov.kritik{z-index:var(--z-kritik)}
-.ov.kritik>.sheet{--yazi:#fff;color:#fff;--yuzey-3:#4b161d;--yuzey-4:#5e1d26;--cizgi:#5e1d26;--cizgi-2:#7c2832;--yazi-2:#f1d6d8;--yazi-3:#d6a3a8;--vurgu-acik:#fff;--kirmizi:#fff;--kirmizi-zemin:var(--kirmizi-dolu);--dolgu:#5e1d26;--kutu:#5e1d26;--kutu-golge:none;box-shadow:inset 0 0 0 1px var(--kirmizi-dolu);background:#360e15}
+.ov.kritik>.sheet{--yazi:#fff;color:#fff;--yuzey-3:#4b161d;--yuzey-4:#5e1d26;--cizgi:#5e1d26;--cizgi-2:#7c2832;--yazi-2:#f1d6d8;--yazi-3:#d6a3a8;--vurgu-acik:#fff;--kirmizi:#fff;--kirmizi-zemin:var(--kirmizi-dolu);--kutu:#5e1d26;--kutu-golge:none;box-shadow:inset 0 0 0 1px var(--kirmizi-dolu);background:#360e15}
 
 /* ── Sol çekmece ve perdesi (.acik; sürüklerken .sur) ── */
 .perde{position:fixed;z-index:var(--z-cekmece);inset:0;background:var(--perde);opacity:0;pointer-events:none;transition:opacity var(--sure-2) linear}

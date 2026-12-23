@@ -182,7 +182,14 @@ await bolum(
   'radar',
   async () => {
     const isaret = {
-      radar: [[...yer(3000, EN, 9), 90], [...yer(3015, EN, -9), 90], yer(4000, YAN)],
+      // 5 km'deki karşı yakanındır (bölünmüş yolda solda, 20 m ötede), 7 km'deki bizim yakanın geniş banketindedir (sağda 24 m)
+      radar: [
+        [...yer(3000, EN, 9), 90],
+        [...yer(3015, EN, -9), 90],
+        yer(4000, YAN),
+        [...yer(5000, EN, 20), 70],
+        [...yer(7000, EN, -24), 110]
+      ],
       isik: [yer(3600), yer(3610, EN, 14), yer(9000)]
     };
     const d = await kur({ A: { konum: yer(0), isaret } }, { saat: Date.now() });
@@ -190,6 +197,15 @@ await bolum(
       p = A.page;
     await intikalBaslat(A);
     await surus(A, ANA, { dan: 0, a: 1300, hiz: 22, adimSn: 5 });
+    // sesli yardımcı "ileride radar var mı", "kaza var mı" (770 asYolCevap)
+    const soz = await p.evaluate(() => [asYolCevap(18), asYolCevap(10), asYolCevap(18, [39.7, 34.51]), asYolCevap(18, [41, 40])]);
+    dogrula(
+      /^Önünüzde 2 radar var, ilki 1,\d kilometre ileride, hız sınırı 90\.$/.test(soz[0]) &&
+        soz[1] === 'Önünüzde bildirilmiş kaza yok.' &&
+        /^En yakın radar \d,\d kilometre uzakta, hız sınırı 90\.$/.test(soz[2]) &&
+        soz[3] === 'Yakında bilinen sabit radar yok.',
+      'sesli yardımcının cevapları: ' + JSON.stringify(soz)
+    );
     await p.waitForFunction(() => /Radar/.test(document.getElementById('yolBilgi').textContent), null, { timeout: 15000 });
     const once = await p.textContent('#yolBilgi');
     dogrula(/sınır 90/.test(once), 'panelde radarın sınırı yok: ' + once);
@@ -200,10 +216,14 @@ await bolum(
     dogrula(B.length === 1 && /^Radar \d+0 m ileride · hız sınırı 90$/.test(B[0]), 'radar uyarısı bir kez olmalı: ' + JSON.stringify(B));
     const m = +/(\d+) m/.exec(B[0])[1];
     dogrula(m >= 350 && m <= 600, 'uyarı uzaklığı: ' + m);
-    await bekle(async () => !/Radar/.test(await p.textContent('#yolBilgi')), { aciklama: 'geçilen radar panelde kaldı' });
+    await bekle(async () => !/hız sınırı 90|sınır 90/.test(await p.textContent('#yolBilgi')), { aciklama: 'geçilen radar panelde kaldı' });
+    // karşı yakanın radarı söylenmez (v259)
+    await surus(A, ANA, { dan: 3510, a: 7100, hiz: 22, adimSn: 5 });
+    const S = (await bildirimler(A, /Radar/)).slice(1);
+    dogrula(S.length === 1 && /hız sınırı 110$/.test(S[0]), 'yalnız bizim yakanın radarı söylenmeli: ' + JSON.stringify(S));
     dogrula(!A.hatalar().length, 'hata: ' + A.hatalar());
   },
-  'güzergahtaki radar bir kez söylendi (iki yakadaki bir sayıldı), geçilince kalktı'
+  'güzergahtaki radar bir kez söylendi, geçilince kalktı; karşı yakanınki söylenmedi'
 );
 
 await bolum(

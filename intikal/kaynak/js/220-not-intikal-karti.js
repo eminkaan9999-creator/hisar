@@ -218,13 +218,7 @@ async function intikalKartiCiz() {
   const t0 = z.sure > 0 ? z.bit - z.sure : Date.now();
   g.fillStyle = '#b3b6a2';
   g.font = '600 28px ' + F;
-  g.fillText(
-    new Date(t0).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) +
-      '  ·  ' +
-      (yon === 'G' ? 'Gidiş' : 'Dönüş'),
-    W / 2,
-    1350
-  );
+  g.fillText(gunAraligi(t0, z.sure > 0 ? z.bit : 0) + '  ·  ' + (yon === 'G' ? 'Gidiş' : 'Dönüş'), W / 2, 1350);
   /* istatistikler */
   const tot = CUM[CUM.length - 1] || 0,
     km = z.gid > 1000 ? Math.round(z.gid / 1000) : Math.round(tot / 1000);

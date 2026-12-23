@@ -532,6 +532,15 @@ function saatTarih(t, an) {
 function gunUzun(t) {
   return new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
 }
+// Belgenin tarihi: "22 Aralık 2026"; geceyi yolda geçiren intikalde iki günü de: "22-23 Aralık 2026", "31 Aralık 2026 - 1 Ocak 2027"
+function gunAraligi(a, b) {
+  if (!b || !gunFarki(b, a)) return gunUzun(a);
+  const [x, y] = [a, b].map(t => new Date(t)),
+    yil = x.getFullYear() === y.getFullYear();
+  return yil && x.getMonth() === y.getMonth()
+    ? x.getDate() + '-' + gunUzun(b)
+    : (yil ? x.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) : gunUzun(a)) + ' - ' + gunUzun(b);
+}
 // "1 saat 35 dakika" (bilgi notu ve sesli yanıt)
 function sureSoz(ms) {
   const d = Math.max(1, Math.round(ms / 60000)),

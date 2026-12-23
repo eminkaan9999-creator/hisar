@@ -119,11 +119,17 @@ böyle kurulmaz. v257'de ana ekran baştan tasarlandı (kullanıcı: "iç tasar�
   gizlenir. Üstte açılan her bant (uyarı, yeni sürüm, ölçme şeridi) boyunu
   `--bant-ust`a yazar (`js/440`; sonradan kurulan bant `bantIzle(öğe)` ile eklenir), düğme kutusu onun altından başlar.
   Yatayda bantlar (`.bant`, `.ana-uyari`) yalnız haritanın üstündedir; panel sağ sütundur (`--yan`).
-- **iPhone'da ekranın altı** (v253, `css/00`, `js/005` `EKRAN`): ana ekrana eklenen uygulamada iOS ilk açılışta sayfaya üst şerit kadar kısa
-  bir ekran verebiliyor, altta boş şerit kalıyordu (kullanıcının beş ekran görüntüsünde de 59 px). Bağımsız açılan uygulamada kök
-  `100vh`'dir, ana ekran ona göre dizilir; sayfa kaydırılabilir kalırsa `kisa-ekran` sınıfı eski boyu geri verir. Gerçek iPhone'da
-  düzeldiği 2026-12-22'de açılış ölçümünün `bos` alanından görüldü (`js/985`; `[açılışta, 2,5 sn sonra]` px, tarayıcıda −1): `[59, 0]`,
-  sonraki açılışta `[0, 0]`.
+- **iPhone'da ekranın altı** (v253, v260; `css/00`, `css/31` `.ana-ekran`, `js/005` `EKRAN`): ana ekrana eklenen uygulamayı iOS her soğuk açılışta
+  üst şerit kadar (59 px) kısa açar. Kök `100vh` yapılınca (v253) görünen alan (`innerHeight`) ve `position:fixed` öğeler tam boya çıkar, **sayfaya
+  bağlı `position:absolute` öğelerin ölçü aldığı kutu kısa kalır**. v253-v259'da bu yüzden yaprağın iki parçası (`.panel` absolute, `#altNav`
+  fixed) ayrı ekranlara göre diziliyordu: aradan 59 px harita görünüyor, hız göstergesi ve ses düğmesi yukarıda kalıp sürüş bandına biniyordu.
+  "Düzeldi" denmişti, çünkü yalnız `innerHeight` ölçülmüştü; kullanıcının ekran görüntüsünde bozuktu.
+  - Ana ekranın kökü `.ana-ekran` artık `position:fixed`dir: içindeki her şey ona göre dizilir. Sayfa düzeyinde (kökün dışında) `position:absolute`
+    öğe konmaz; ekranın alt kenarı `innerHeight`tan değil `#app`ten okunur (370).
+  - Benzetimi: `body{position:relative;height:calc(100% - 59px)!important}` + `--ga-ust:59px; --ga-alt:34px`. Sınama: `cati.mjs iphone`. Ana ekrana
+    dokunan her değişiklik bununla da denenir; olağan tarayıcı boyu bu durumu göstermez.
+  - Açılış ölçümünün `bos` alanı (`js/985`, tarayıcıda −1): `[açılışta altta boş kalan, 2,5 sn sonra, yaprağın iki parçasının arası, kökün altı]` px.
+    Doğrusu `[59 ya da 0, 0, 0, 0]`.
 - `.gezinme` zemini %99,4 opaktır (`--panel-ort`): tam opak olunca Chromium, örttüğü kadarını çizim haritanın üst kenarından siliyordu.
 
 Gizli eski düğmeler (Gidiş/Dönüş `#yG/#yD`, `#gpsSerit`, `#bStart`, `#bIzle`, `#bMesaj`, `#msjSerit`, arşiv kartının seyrek düğmeleri)

@@ -420,6 +420,12 @@ const EKRAN = { ilk: null, son: null };
     bak();
   });
 })();
+// Yaprağın iki parçasının (#panel, #altNav) arası ve kökün altında kalan yer (px; 985 ölçümü): ikisi de 0 olmalı (31 .ana-ekran)
+function yaprakAra() {
+  const p = $('panel').getBoundingClientRect(),
+    n = $('altNav').getBoundingClientRect();
+  return [p.height && n.height ? Math.round(n.top - p.bottom) : -1, Math.round(screen.height - $('app').getBoundingClientRect().bottom)];
+}
 // Ekran klavyesi: klavyenin görünür alanın altında kapladığı yükseklik kökte --klavye (px) olarak yazılır; pencereler alt
 // boşluğu buna göre bırakır (20-pencere.css). Yakınlaştırma klavye sayılmaz; 48 px'ten küçük farklar (adres çubuğu) yok sayılır.
 (() => {

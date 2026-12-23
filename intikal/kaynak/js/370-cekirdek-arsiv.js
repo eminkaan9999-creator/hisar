@@ -264,7 +264,9 @@ try {
         m = ($('mapw') || $('map')).getBoundingClientRect(),
         bant = parseFloat($('mapw').style.getPropertyValue('--bant-ust')) || 0,
         yuva = $('anaYuvaUst').offsetHeight,
-        ih = innerHeight; // bütün okumalar yazmadan önce: araya giren her okuma yerleşimi yeniden hesaplatır
+        /* ekranın alt kenarı kökten okunur, innerHeight'tan değil: iPhone'da ikisi bir süre ayrı olabilir (31 .ana-ekran). Bütün okumalar yazmadan
+           önce: araya giren her okuma yerleşimi yeniden hesaplatır */
+        ih = $('app').getBoundingClientRect().bottom || innerHeight;
       // --hh / --ph (yukarıdaki açıklama): harita kutusundan bağımsız, pencereye göre
       const pp = Math.max(0, Math.round(ps ? ih - ps.top : as ? ih - as.top : 0));
       olcuYaz('--hh', Math.round(hs ? hs.bottom : 0) + 'px');

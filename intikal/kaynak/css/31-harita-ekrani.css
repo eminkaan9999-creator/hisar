@@ -9,7 +9,10 @@
    düğme kutusunun alt kenarı. */
 /* satırların altında ekranın kenarına en az 10 px kalır (alt çizgisi olmayan telefonda da) */
 :root{--gezinme-y:calc(149px + max(2px,10px - var(--ga-alt)))}
-.ana-ekran{position:absolute;inset:0;display:block;height:auto;padding:0;overflow:hidden;background:var(--yuzey-2)}
+/* Kök sabittir (fixed): iPhone ana ekran uygulamasını durum çubuğu kadar kısa açıp sonra büyütünce (00) sabit öğeler tam ekrana, sayfaya bağlı
+   (absolute) olanlar kısa ekrana göre diziliyordu; yaprağın üst parçası 59 px yukarıda kalıyor, iki parçanın arasından harita görünüyor, ses
+   düğmesi sürüş bandının üstüne biniyordu (v253-v259, kullanıcının ekran görüntüsü). Ana ekranda her şey bu kökün içinde ve aynı kutuya göre durur */
+.ana-ekran{position:fixed;inset:0;display:block;height:auto;padding:0;overflow:hidden;background:var(--yuzey-2)}
 .ana-harita{position:absolute;inset:0;container:ana-harita/size}
 
 /* ── Üst: boşta yalnız durum çubuğunun gölgesi, yolda sürüş bandı ── */

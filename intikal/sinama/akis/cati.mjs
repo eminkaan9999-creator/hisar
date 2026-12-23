@@ -1,5 +1,5 @@
 // sinama/akis/cati.mjs — çatı alanının kalıcı sınaması (ana ekran, çekmece, sekmeler, pencere ve geri yığını, onay, bildirim,
-// kurulum, sürüm güncelleme, açılış bekçisi, görünüm). Koş: node sinama/akis/cati.mjs
+// kurulum, sürüm güncelleme, açılış bekçisi, görünüm, iPhone'un kısa açtığı ekran). Koş: node sinama/akis/cati.mjs
 //   --bolum=menu,geri   yalnız bu bölümler          --ekran=<klasör>   ekran görüntülerinin yeri (varsayılan: sinama/cikti/cati)
 // Ekran görüntüsü adı: <ekran>-<durum>-<genişlik>.png. Sabit bekleme yok: her adım bir koşulu bekler. Bekçi bölümü uygulamanın
 // kendi 9 sn'lik sınırını beklediği için ~25 sn sürer.
@@ -110,6 +110,42 @@ const A = await telefonAc(tarayici, sunucu, {
 const vjA = surumIstegi(A);
 vjA.catch(() => {}); // bölüm seçilmezse beklenmez
 await A.git('');
+
+// Haritadaki düğmeler birbirine, üstteki banda ve panele binmez (v256)
+const binen = () =>
+  A.page.evaluate(() => {
+    const K = ['#ustKap', '#panel', '#fAsist', '#navHiz', '#fPusula', '#fAra', '#fKatman', '#fBildir', '#fOrtala', '#bOrtala']
+      .map(s => [s, document.querySelector(s)])
+      .filter(([, e]) => e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
+      .map(([s, e]) => [s, e.getBoundingClientRect()]);
+    const L = [];
+    K.forEach(([a, r], i) =>
+      K.slice(i + 1).forEach(([b, q]) => {
+        if (r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1) L.push(a + ' ↔ ' + b);
+      })
+    );
+    return L;
+  });
+// Düğmeler yeni yerlerine kayarak oturur: ölçmeden ve sürüklemeden önce durulmaları beklenir
+const durulsun = () =>
+  A.page.waitForFunction(
+    () => {
+      const y = ['fAsist', 'navHiz', 'navFab', 'panel'].map(i => {
+          const r = document.getElementById(i).getBoundingClientRect();
+          return r.left + ',' + r.top;
+        }),
+        ayni = window._yer === y.join();
+      window._yer = y.join();
+      return ayni;
+    },
+    null,
+    { polling: 200 }
+  );
+const ustUste = async ne => {
+  await durulsun();
+  const L = await binen();
+  dogrula(!L.length, ne + ' düğmeler üst üste: ' + L.join(', '));
+};
 
 try {
   // ───────────── kurulum ─────────────
@@ -620,41 +656,6 @@ try {
         };
       });
     const bir = t => t.bant === 1 && t.sure === 1 && !t.satir && t.hiz === 1;
-    // haritadaki düğmeler birbirine, üstteki banda ve panele binmez (v256)
-    const binen = () =>
-      p.evaluate(() => {
-        const K = ['#ustKap', '#panel', '#fAsist', '#navHiz', '#fPusula', '#fAra', '#fKatman', '#fBildir', '#fOrtala', '#bOrtala']
-          .map(s => [s, document.querySelector(s)])
-          .filter(([, e]) => e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden')
-          .map(([s, e]) => [s, e.getBoundingClientRect()]);
-        const L = [];
-        K.forEach(([a, r], i) =>
-          K.slice(i + 1).forEach(([b, q]) => {
-            if (r.left < q.right - 1 && r.right > q.left + 1 && r.top < q.bottom - 1 && r.bottom > q.top + 1) L.push(a + ' ↔ ' + b);
-          })
-        );
-        return L;
-      });
-    // düğmeler yeni yerlerine kayarak oturur: ölçmeden ve sürüklemeden önce durulmaları beklenir
-    const durulsun = () =>
-      p.waitForFunction(
-        () => {
-          const y = ['fAsist', 'navHiz', 'navFab', 'panel'].map(i => {
-              const r = document.getElementById(i).getBoundingClientRect();
-              return r.left + ',' + r.top;
-            }),
-            ayni = window._yer === y.join();
-          window._yer = y.join();
-          return ayni;
-        },
-        null,
-        { polling: 200 }
-      );
-    const ustUste = async ne => {
-      await durulsun();
-      const L = await binen();
-      dogrula(!L.length, ne + ' düğmeler üst üste: ' + L.join(', '));
-    };
     const surukle = async () => {
       const y = await p.evaluate(() => {
         const u = document.getElementById('ustKap').getBoundingClientRect().bottom,
@@ -1126,6 +1127,50 @@ try {
         await buyukYazi(1);
       }
     }
+    await p.setViewportSize({ width: 390, height: 844 });
+    hataYok(A);
+  });
+  // ───────────── iPhone'un kısa açtığı ekran ─────────────
+  /* Ana ekrana eklenmiş uygulamada iOS sayfayı durum çubuğu kadar (59 px) kısa açıp sonra büyütüyor: sabit (fixed) öğeler tam ekrana, sayfaya
+     bağlı (absolute) olanlar kısa ekrana göre diziliyordu. v253-v259'da kullanıcının telefonunda her açılışta yaprak ikiye bölünüyor, arasından
+     harita görünüyor, ses düğmesi sürüş bandına biniyordu. Burada sayfa 59 px kısa tutulur; ana ekran bundan etkilenmemelidir */
+  await bolum('iphone', async () => {
+    const p = A.page;
+    await p.setViewportSize({ width: 393, height: 852 });
+    await anaEkran(A);
+    const stil = await p.addStyleTag({
+      content: ':root{--ga-ust:59px;--ga-alt:34px}body{position:relative;height:calc(100% - 59px)!important}'
+    });
+    const bak = async ad => {
+      await p.waitForFunction(() => !document.getElementById('panel').classList.contains('panel-gec'));
+      await ustUste('iPhone, ' + ad);
+      const d = await p.evaluate(() => {
+        const r = i => document.getElementById(i).getBoundingClientRect();
+        return {
+          ara: yaprakAra()[0],
+          kok: innerHeight - r('app').bottom,
+          alt: innerHeight - r('altNav').bottom,
+          harita: innerHeight - r('map').bottom
+        };
+      });
+      dogrula(!d.ara && !d.kok && !d.alt && !d.harita, 'iPhone, ' + ad + ': yaprak bölünüyor ya da ekran dolmuyor ' + JSON.stringify(d));
+      await resim(A, 'iphone', ad.replace(' ', '-'));
+    };
+    const boy = async kucuk => {
+      if ((await p.evaluate(() => document.body.classList.contains('panel-kucuk'))) !== kucuk) await p.locator('#tutamak').tap();
+      await p.waitForFunction(k => document.body.classList.contains('panel-kucuk') === k, kucuk);
+    };
+    await boy(true);
+    await bak('boşta');
+    await boy(false);
+    await bak('boşta açık');
+    await intikalBaslat(A, { panelKucuk: true });
+    await p.waitForFunction(() => document.body.classList.contains('hareket'));
+    await bak('yolda');
+    await boy(false);
+    await bak('yolda açık');
+    await intikalDurdur(A);
+    await stil.evaluate(s => s.remove());
     await p.setViewportSize({ width: 390, height: 844 });
     hataYok(A);
   });

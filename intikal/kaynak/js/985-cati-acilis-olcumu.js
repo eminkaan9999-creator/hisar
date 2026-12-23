@@ -54,7 +54,8 @@ setTimeout(() => {
           ag: (navigator.connection && navigator.connection.effectiveType) || '',
           kay: (sw && typeof sw.kay === 'string' && sw.kay.slice(0, 8)) || '',
           onbMs: sw && isFinite(sw.onb) ? Math.round(sw.onb) : -1,
-          bos: EKRAN.ilk == null ? -1 : [EKRAN.ilk, EKRAN.son] // ekranın altında boş kalan (px): açılışta ve sonra (005)
+          /* ekranın altında boş kalan (px): açılışta ve sonra (005); yaprağın iki parçasının arası ve kökün altı (ikisi de 0 olmalı: 31 .ana-ekran) */
+          bos: EKRAN.ilk == null ? -1 : [EKRAN.ilk, EKRAN.son, ...yaprakAra()]
         };
         fetch(SB + '/rest/v1/acilis_olcum', {
           method: 'POST',

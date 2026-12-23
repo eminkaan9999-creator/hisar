@@ -127,6 +127,8 @@ async function canliBasla(sessiz) {
     return;
   }
   CK.basT = Date.now();
+  // süre, paylaşımı kullanıcı açtığında baştan sayılır: ilk konum gitmeden kapanan uygulama yeniden açılınca paylaşım sürsün
+  if (!sessiz) store.set('it_canliSon', CK.basT);
   store.del('it_canliBit');
   store.set('it_canli', 1);
   ekranAcikTut();

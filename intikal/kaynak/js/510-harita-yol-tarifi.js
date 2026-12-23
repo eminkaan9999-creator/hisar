@@ -316,8 +316,8 @@ function ytGecilenAt() {
   const s = YT.R[YT.sec];
   let gec = 0;
   (s ? s.st : []).forEach((st, i) => {
-    if (!st._durak || YT.adimKum[i] > YT.yer + 30) return;
-    st._durak = 0;
+    if (!st._durak || st._gec || YT.adimKum[i] > YT.yer + 30) return;
+    st._gec = 1;
     gec++;
   });
   YT.n.splice(0, 1 + gec, { ad: 'Konumunuz', ben: 1 });
@@ -982,7 +982,7 @@ function ytNavGun(ll, sp) {
     soyle(m.e + (m.yol ? ', ' + m.yol : ''));
   }
   const yakin = hav(ll, g[g.length - 1]) < 60; // başka yoldan gelindiyse; bölünmüş yolun karşı yakasından geçerken varılmış sayılmaz
-  if ((son && mes < varM) || (yakin && (kalan < 400 || (sp != null && sp < 1.5)))) {
+  if ((son && mes < varM) || (yakin && (kalan < 400 || (sp != null && sp < 1.5 && kum > 500)))) {
     soyle('Varış noktasına ulaştınız');
     toast('Varış noktasına ulaştınız');
     ytKapat(); // planlama görünümü "5 dk / 2.9 km · Başla" ile geri geliyordu

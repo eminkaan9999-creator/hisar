@@ -72,12 +72,16 @@ const depoAralik = kanal => IDBKeyRange.bound(kanal + '|', kanal + '|\uffff');
 async function depoSatirlar(kanal) {
   return (await depoIs('satir', 'readonly', s => s.getAll(depoAralik(kanal)))) || [];
 }
-// Satırları ekler/günceller; sınır aşılırsa en eskileri atar
+/* Satırları ekler/günceller; sınır aşılırsa en eskileri atar. Dönüş: '' yazıldı · null yazılamadı (yer yok, depo yanıt vermiyor) · kalanların en
+   eskisinin zaman metni: eskiler atıldı */
 async function depoSatirYaz(kanal, L_) {
-  if (!L_.length) return;
-  await depoIs('satir', 'readwrite', s => {
-    for (const x of L_) s.put({ a: kanal + '|' + x.ek, kanal, ek: x.ek, veri: x.veri, t: x.t, ham: x.ham || '' });
+  if (!L_.length) return '';
+  const y = await depoIs('satir', 'readwrite', s => {
+    let r;
+    for (const x of L_) r = s.put({ a: kanal + '|' + x.ek, kanal, ek: x.ek, veri: x.veri, t: x.t, ham: x.ham || '' });
+    return r;
   });
+  if (y == null) return DEPO.yok ? '' : null;
   const n = await depoIs('satir', 'readonly', s => s.count(depoAralik(kanal)));
   if (n > DEPO_SINIR + 100) {
     const H = (await depoSatirlar(kanal)).sort((a, b) => a.t - b.t),
@@ -87,12 +91,15 @@ async function depoSatirYaz(kanal, L_) {
       H.slice(0, H.length - DEPO_SINIR).map(x => x.ek)
     );
     // atılanlar istenirse sunucudan yeniden gelsin: "daha eski mesajlar" kalanların en eskisinden başlar (190 msjGordu)
-    const G = store.get('it_msjSayfa');
-    if (G && ilk && String(G.k).startsWith(kanal + '|')) {
+    const G = store.get('it_msjSayfa'),
+      a = ilk.ham || new Date(ilk.t).toISOString();
+    if (G && String(G.k).startsWith(kanal + '|')) {
       delete G.son;
-      store.set('it_msjSayfa', Object.assign(G, { a: ilk.ham || new Date(ilk.t).toISOString() }));
+      store.set('it_msjSayfa', Object.assign(G, { a }));
     }
+    return a;
   }
+  return '';
 }
 // Verilen eklere ait satırları siler
 async function depoSatirSil(kanal, ekler) {

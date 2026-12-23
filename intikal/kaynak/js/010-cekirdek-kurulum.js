@@ -65,7 +65,10 @@ const kurulumKimlik = c => {
 };
 // Kurulumu telefona yazar. iz: işlendi sayılan bağlantı; izle: ilk açılışta konvoy izlensin (kısa bağlantının varsayılanı)
 const kurulumUygula = (c, iz, izle) => {
-  if (CFG && kurulumKimlik(CFG) !== kurulumKimlik(c)) store.set('it_cfgOnceki', CFG);
+  if (CFG && kurulumKimlik(CFG) !== kurulumKimlik(c)) {
+    store.set('it_cfgOnceki', CFG);
+    store.del('it_gzYeni'); // önceki kurulumda bekleyen intikal (150)
+  }
   CFG = c;
   store.set('it_cfg', CFG);
   if (iz) store.set('it_kodham', iz);

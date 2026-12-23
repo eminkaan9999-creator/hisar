@@ -359,17 +359,21 @@ async function kalanCanliGetir() {
 setInterval(() => {
   if ((watchId != null || CS.izle) && !document.hidden) kalanCanliGetir();
 }, 20000);
+// Yayıncının bildirdiği kalan yol ve varış saati geçerli mi: yarım saattir yenilenmediyse kullanılmaz; konaklayan konvoyun telefonu uyur,
+// bildirdiği varış kalkışa dek geçerlidir (v259: izleyenin kendi varsayılan kalkış saatiyle değişiyordu)
+function uzakKalanVar() {
+  return watchId == null && !!CS.izle && !!CS.uzakKK && (Date.now() - CS.uzakKK.t < 30 * 60000 || konakUykusu());
+}
 // Kalan yol (m): uzaktan izlerken yayıncının bildirdiği, yoksa canlı yol tarifi, o da yoksa güzergâh
 function kalanYol(total) {
-  if (watchId == null && CS.izle && CS.uzakKK && Date.now() - CS.uzakKK.t < 30 * 60000)
-    return Math.max(0, CS.uzakKK.d - (prog - CS.uzakKK.p));
+  if (uzakKalanVar()) return Math.max(0, CS.uzakKK.d - (prog - CS.uzakKK.p));
   if (KC.d != null && Date.now() - KC.t < 20 * 60000) return Math.max(0, KC.d - (prog - KC.p0));
   return Math.max(0, total - prog);
 }
 /* k noktasına tahmini varış zamanı. Sürüş süresi konaklamada planlanan kalkıştan sayılır, yoldaki konaklama noktalarının gecesi eklenir (252
    konakliVaris): önceden mola sürdükçe varış saati ileri kayıyor, geceyi yolda geçiren konvoya "bugün 23.40" yazılıyordu */
 function eta(k) {
-  if (watchId == null && CS.izle && CS.uzakKK && CS.uzakKK.va && k === last() && Date.now() - CS.uzakKK.t < 30 * 60000) return CS.uzakKK.va;
+  if (k === last() && uzakKalanVar() && CS.uzakKK.va) return CS.uzakKK.va;
   return konakliVaris(k, etaKalan);
 }
 // k noktasına kalan sürüş (ms), öğrenilen sapmayla düzeltilmiş (450); bekleme ve konaklama girmez
@@ -476,10 +480,12 @@ function gostergeYaz(n, bitti, total) {
   hatYaz(total);
   noktaListYaz();
 }
-// İzlenen konvoyun yayını 5 dakikadır gelmiyor mu. Konaklayan konvoyun telefonları uyur: kalkış saatine dek kesik sayılmaz (252)
+// İzlenen konvoyun yayını 5 dakikadır gelmiyor mu. Konaklayan konvoyun telefonları uyur: kalkış saatine dek kesik sayılmaz (252). Güzergahı bu
+// telefona inmemiş konvoyda (090 uzakYer) da kalan yol ve saatler uydurulmaz; yeri tazeyse (yerTaze) "Konum yok" yazılmaz
 function yayinKesik() {
-  return watchId == null && !!CS.izle && !!CS.taban && Date.now() - CS.taban.t > 5 * 60000 && !konakUykusu();
+  return watchId == null && !!CS.izle && !!CS.taban && (!!CS.baskaYol || (Date.now() - CS.taban.t > 5 * 60000 && !konakUykusu()));
 }
+const yerTaze = () => !!CS.baskaYol && !!CS.taban && Date.now() - CS.taban.t < 5 * 60000;
 /* Sürüş bandı (v248; yolda ve izlerken üstte): sıradaki noktaya kalan yol, adı ve tahmini saati; molada ve varışta durumu yazar.
    n: sıradaki nokta (-1: yok). "Geride kaldı" kalktı (v254): iki ayrı yolun uzunluğunu karşılaştırıyor, öndeki noktayı geride
    gösteriyordu; başka yola girilince güzergah o yola uyarlanır, geçilen noktanın saati kendiliğinden yazılır (393) */
@@ -504,9 +510,9 @@ function bantYaz(n, bitti) {
   } else if (kopuk) {
     // kalan yol ve varış saati uydurulmaz, son konumun saati yazılır
     kesik = true;
-    buyuk = 'Konum yok';
+    buyuk = yerTaze() ? 'Yolda' : 'Konum yok';
     ad_ = 'Son konum ' + saatGun(CS.taban.t) + ' · ' + onceYaz(CS.taban.t);
-    simge = 'uyari';
+    simge = yerTaze() ? 'konvoy' : 'uyari';
   } else if (n >= 0) {
     if (bantYol != null) buyuk = bantYol < 950 ? Math.max(0, Math.round(bantYol / 50) * 50) + ' m' : km(bantYol);
     ad_ = kod(n) + ' ' + ad(n);
@@ -519,6 +525,7 @@ function bantYaz(n, bitti) {
   }
   if (offRoute && !m && !bitti) simge = 'uyari';
   sinifYaz(document.body, 'molada', !!m);
+  sinifYaz(document.body, 'yer-taze', kesik && yerTaze());
   if (kesik !== document.body.classList.contains('kesik')) {
     sinifYaz(document.body, 'kesik', kesik); // panel aynısını yinelemez (30)
     if (HAT.son) hatYaz(HAT.son);
@@ -630,7 +637,7 @@ function noktaListYaz() {
   if (!el || document.body.classList.contains('panel-kucuk')) return;
   if (!R.length || ORD.length < 2) return htmlYaz(el, '');
   const kesik = yayinKesik(),
-    yolda = prog > 0 || watchId != null || !!CS.izle,
+    yolda = !CS.baskaYol && (prog > 0 || watchId != null || !!CS.izle),
     sira = onNokta();
   htmlYaz(
     el,

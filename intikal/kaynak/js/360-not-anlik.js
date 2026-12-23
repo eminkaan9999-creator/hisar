@@ -37,10 +37,16 @@ function anlikMetin() {
     .value.split('\n')
     .map(x => x.trim())
     .filter(Boolean);
-  // elle konan sıra numaraları atılır (yenisi yazılır): numaralı satırlar 1'den başlayıp artıyorsa. "14.20 sularında…", "2. Takım aracında…"
-  // ve "1. Bölük…" satırının başı sayı diye siliniyordu (v259)
-  const no = mad.map(x => ANLIK_NO.exec(x)).filter(Boolean);
-  if (no.length && +no[0][1] === 1 && no.every((m, i) => (!i || +m[1] > +no[i - 1][1]) && !ANLIK_SIRA.test(m[2].toLocaleLowerCase('tr'))))
+  /* Elle konan sıra numaraları atılır (yenisi yazılır): her satır kendi sırasını taşıyorsa metin yazıldığı gibi çıkar; yalnız bazı satırlar
+     numaralıysa 1'den başlayıp artmalı ve sıra sayısı olmamalıdır. "14.20 sularında…" ve "2. Takım aracında…" satırının başı sayı diye
+     siliniyordu (v259) */
+  const L_ = mad.map(x => ANLIK_NO.exec(x)),
+    no = L_.filter(Boolean);
+  if (
+    no.length &&
+    (L_.every((m, i) => m && +m[1] === i + 1) ||
+      (+no[0][1] === 1 && no.every((m, i) => (!i || +m[1] > +no[i - 1][1]) && !ANLIK_SIRA.test(m[2].toLocaleLowerCase('tr')))))
+  )
     mad = mad.map(x => x.replace(ANLIK_NO, '$2'));
   return anlikMetinYap(ol, yr, tr_, mad);
 }

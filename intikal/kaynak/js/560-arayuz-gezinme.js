@@ -488,7 +488,7 @@ function yolaCik() {
       yon === 'G' ? 'Dönüşü başlat' : 'Gidişi başlat'
     ]);
   // sonradan kurulan intikal bekliyor (150): biten intikalin yerine o yüklenip başlar
-  if (GZ.bekleyen) S.unshift(['bekleyen', 'rota', GZ.bekAd, 'Yeni intikali başlat']);
+  if (GZ.bekleyen) S.unshift(['bekleyen', 'rota', gzBekAd(), 'Yeni intikali başlat']);
   if (!S.length) {
     toast('Şu an başlatılacak bir iş yok');
     return;
@@ -775,7 +775,7 @@ function anaGuzYaz() {
       ust = 'Konvoydasınız';
       alt = aracYazi(true);
     } else if (arsivMi()) {
-      const b = GZ.bekleyen && GZ.bekAd;
+      const b = gzBekAd();
       ust = b || (CS.arsivEski ? 'Yeni intikale hazır' : 'İntikal tamamlandı');
       alt = b ? 'Yeni intikal hazır' : (CS.arsivEski ? 'Son: ' : '') + yol;
     } else if (yol) {

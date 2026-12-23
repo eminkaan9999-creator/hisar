@@ -6,7 +6,10 @@
 // GZ.bekleyen: sonradan kurulan intikalin sürümü; bu telefonda süren, izlenen ya da az önce biten intikal varken yüklenmez (gzMesgul).
 /* İki intikalin sırası kimliklerinden (n.iid: kurulduğu an) bellidir (v259): süren intikalde yapılan güzergah değişikliğinin sürümü, bu arada
    kurulan yarınki planınkini geçiyor, plan sunucudan ve bütün telefonlardan siliniyordu. Aynı güzergahı iki telefon değiştirdiyse son gelen
-   öbürünü silmez, iki değişiklik birleşir (gzBirlestir). */
+   öbürünü silmez, iki değişiklik birleşir (gzBirlestir).
+   Satır, yoldaki intikal varken sonrakinin planı yazıldıysa yoldakinin kaydını da taşır (onc: { pv, pts, n }): başka telefonda yolda yapılan
+   değişiklik yürütene oradan gider (gzOncGonder), yeni plan yüklü telefon izlediği konvoyun güzergahını oradan alır (gzYayinUyar). Eski sürümler
+   bu alana bakmaz. */
 const GZ_EK = typeof DENEME !== 'undefined' && DENEME ? 'dng' : 'g';
 const GZ = {
   gorulen: 0,
@@ -16,8 +19,9 @@ const GZ = {
   al: 0, // bekleyen intikal şimdi yüklensin ("Yola çık"a basıldı ya da konvoyu o güzergahla yürüyor)
   benim: [], // bu telefonda üretilen sürümler
   bekleyen: 0,
-  bekIid: 0, // bekleyen intikalin kimliği ve "nereden → nereye"si ("Yola çık" seçeneklerinde yazılır, 560)
-  bekAd: '',
+  bekIid: 0, // bekleyen intikalin kimliği ve kaydı { pv, pts, n } (it_gzYeni): çekim yokken de yüklenebilsin
+  bekKayit: null,
+  onc: null, // satırdaki onc
   uyarilan: 0,
   bozukUyari: 0,
   okuyor: null,
@@ -26,9 +30,9 @@ const GZ = {
   yenidenT: 0
 };
 
-// Yerel değişikliğin sürümü: telefon saati, şimdiki sürüm ve görülen en büyük sürümden büyük
+// Yerel değişikliğin sürümü: telefon saati (yanlışsa sunucununkine göre), şimdiki sürüm ve görülen en büyük sürümden büyük
 function gzSurum() {
-  const v = Math.max(Date.now(), (+(CFG && CFG.pv) || 0) + 1, GZ.gorulen + 1);
+  const v = Math.max(Date.now() + saatFarki(), (+(CFG && CFG.pv) || 0) + 1, GZ.gorulen + 1);
   GZ.benim = GZ.benim.slice(-20).concat(v);
   return v;
 }
@@ -68,7 +72,7 @@ async function gzGonder(o) {
   try {
     const k = await pushKimlik();
     if (!k) return false;
-    const veri = await sifrele(o || { pv: CFG.pv, pts: PTS, n: CFG.n || null });
+    const veri = await sifrele(o || gzOncEkle({ pv: CFG.pv, pts: PTS, n: CFG.n || null }, GZ.onc));
     // 15 sn'de kesilir: zayıf çekimde "Oluştur ve başlat" dakikalarca bekliyordu; kayıt "bekliyor" kalır, sonra yeniden gönderilir
     const r = await msjIstek(SB + '/functions/v1/konum', {
       method: 'POST',
@@ -84,8 +88,7 @@ async function gzGonder(o) {
 // true: gönderildi · false: gönderilemedi · null: paylaşımsız kurulum (gönderilecek yer yok)
 async function gzYay() {
   const pv = CFG.pv;
-  // sunucuda sonradan kurulan intikal bekliyor: süren intikalin değişikliği onun üstüne yazılmaz
-  if (!(CFG && CFG.c) || GZ.bekleyen) {
+  if (!(CFG && CFG.c)) {
     gzBekleYaz(0);
     return null;
   }
@@ -94,11 +97,26 @@ async function gzYay() {
   // süren okuma önce biter: başka telefonda da değişmişse iki değişiklik birleşir (gzCatisma), öbürü ezilmez
   if (GZ.okuyor) {
     await GZ.okuyor.catch(() => {});
-    if (CFG.pv !== pv || GZ.bekleyen || !gzBekliyor()) return true;
+    if (CFG.pv !== pv || !gzBekliyor()) return true;
   }
-  const ok = await gzGonder();
-  if (ok && GZ.bekle === pv) gzBekleYaz(0);
+  // sunucuda sonradan kurulan intikal bekliyor: süren intikalin değişikliği onun üstüne yazılmaz, satırına eklenir
+  const ok = await (GZ.bekleyen ? gzOncGonder() : gzGonder());
+  if (ok !== false && GZ.bekle === pv) gzBekleYaz(0);
   return ok;
+}
+// Satıra (o) yoldaki intikalin kaydını ekler: daha önce kurulmuş, son üç günün intikaliyse ve satır sınırına (şifrelenince 60.000 harf) sığıyorsa
+function gzOncEkle(o, onc) {
+  if (!onc || gzIid(onc.n || {}) >= gzIid(o.n || {}) || Date.now() - onc.pv > 72 * 3600e3) return o;
+  const b = Object.assign({}, o, { onc });
+  return JSON.stringify(b).length < 36000 ? b : o;
+}
+/* Süren intikalin güzergahını ve notunu, bekleyen intikalin satırına ekleyerek gönderir (plan bu arada değişmiş olabilir: önce okunur).
+   true: gitti · false: gidemedi · null: satıra sığmıyor */
+async function gzOncGonder() {
+  if (!(await gzOku())) return false;
+  if (!GZ.bekKayit) return gzGonder();
+  const o = gzOncEkle(GZ.bekKayit, gzKendi());
+  return o.onc ? gzGonder(o) : null;
 }
 // Bekleyen değişikliği yeniden gönderir (en çok 30 sn'de bir)
 function gzYenidenGonder() {
@@ -240,13 +258,33 @@ function gzBirlestir(B, M, T) {
   });
   return L_.length > 1 ? dzKodla(L_) : null;
 }
-// Bekleyen intikali yazar ya da kaldırır (o: sunucudaki kayıt; verilmezse yok)
+// Bekleyen intikali yazar ya da kaldırır (o: kaydı; verilmezse yok). Kayıt telefonda da durur (it_gzYeni)
 function gzBekleyenYaz(o) {
-  const once = GZ.bekleyen;
-  GZ.bekleyen = o ? o.pv : 0;
-  GZ.bekIid = o ? gzIid(o.n || {}) : 0;
-  GZ.bekAd = o ? intikalUclar(o.pts).join(' → ') : '';
-  if (!!once !== !!GZ.bekleyen) anaYolYaz();
+  const once = GZ.bekKayit,
+    b = o ? { pv: o.pv, pts: o.pts, n: o.n || null } : null;
+  GZ.bekKayit = b;
+  GZ.bekleyen = b ? b.pv : 0;
+  GZ.bekIid = b ? gzIid(b.n || {}) : 0;
+  if (JSON.stringify(once) !== JSON.stringify(b)) {
+    if (b) store.set('it_gzYeni', b);
+    else store.del('it_gzYeni');
+  }
+  if (!!once !== !!b) anaYolYaz();
+}
+// Bekleyen intikalin "nereden → nereye"si ("Yola çık" seçeneklerinde ve biten intikalin satırında yazılır, 560)
+const gzBekAd = () => (GZ.bekKayit ? intikalUclar(GZ.bekKayit.pts).join(' → ') : '');
+// Uygulama kapanıp açıldıysa bekleyen intikal unutulmaz
+{
+  const b = store.get('it_gzYeni');
+  if (b && CFG && CFG.c && gzKayitGecerli(b) && gzIid(b.n || {}) > gzIid())
+    Object.assign(GZ, { bekKayit: b, bekleyen: b.pv, bekIid: gzIid(b.n || {}) });
+  else if (b) store.del('it_gzYeni');
+}
+/* Satırda bu telefondaki intikalin kendi kaydı (o) ya da daha eski bir plan duruyor. Bekleyen plan ondan yeniyse sunucuya konur (planı daha
+   görmemiş bir telefon üstüne yazmıştır ya da plan çekim yokken yapılmıştır), intikalin kaydı onc'ta durur */
+function gzBekleyenKoru(o) {
+  if (!GZ.bekKayit || GZ.bekIid <= gzIid(o.n || {})) return gzBekleyenYaz();
+  gzGonder(gzOncEkle(GZ.bekKayit, { pv: o.pv, pts: o.pts, n: o.n || null }));
 }
 /* Sunucuda sonradan kurulan intikal varken bu telefon onu yüklemez: intikali yürütüyor (R2-04), yoldaki konvoyu izliyor ya da az önce biten
    (yarım kalan) intikalin geçiş saatleri, notu ve raporu daha burada (v259: varıştan saniyeler sonra siliniyordu, izleyen telefonda yoldaki
@@ -259,8 +297,8 @@ function gzMesgul() {
   if (!gecilen.size) return false;
   return varisVar() ? Date.now() - sonOlay() < 3 * 3600e3 : !yarimEski();
 }
-/* "Yola çık"a basıldı, sunucuda sonradan kurulan intikal bekliyor: o yüklenir (en çok 6 sn). Bu telefonda yarım kalan intikal varsa hangisinin
-   süreceği sorulur */
+/* "Yola çık"a basıldı, sunucuda sonradan kurulan intikal bekliyor: o yüklenir (son hâli en çok 6 sn beklenir; çekim yoksa telefondaki kaydı).
+   Bu telefonda yarım kalan intikal varsa hangisinin süreceği sorulur. 'yeni' · 'eski' (yarım kalan sürsün) · '' (yüklenemedi) */
 async function gzBekleyenAl() {
   if (
     gecilen.size &&
@@ -271,38 +309,59 @@ async function gzBekleyenAl() {
       { evet: 'Yeni intikal', hayir: 'Yarım kalanı sürdür' }
     ))
   )
-    return;
+    return 'eski';
   GZ.al = 1;
   CIKIS.bekler = 'Hazırlanıyor…';
   anaYolYaz();
   try {
     await Promise.race([gzOku(), new Promise(r => setTimeout(r, 6000))]);
+    await gzBekleyenYukle();
   } finally {
     GZ.al = 0;
     CIKIS.bekler = 0;
     anaYolYaz();
   }
+  return GZ.bekleyen ? '' : 'yeni';
 }
+// Satır okunamadı: bekleyen intikal telefondaki kaydından yüklenir
+async function gzBekleyenYukle() {
+  const b = GZ.bekKayit;
+  if (b && watchId == null) await gzUygula({ pv: b.pv, pts: b.pts.map(gzNoktaTemiz), n: nbKopya(b.n) });
+}
+// Yüklü intikalin satırdaki biçimiyle kaydı
+const gzKendi = () => ({ pv: +CFG.pv || 1, pts: PTS.map(p => p.slice(0, 7)), n: CFG.n ? nbKopya(CFG.n) : null });
+// Doğrulanmış, noktaları temizlenmiş kayıt; geçersizse null
+const gzTemizKayit = o => (gzKayitGecerli(o) ? { pv: o.pv, pts: kodDuzelt(o.pts.map(gzNoktaTemiz)), n: o.n || null } : null);
+// Süren intikalin başka yerden gelen kaydı (yayında gz, satırda onc) bu telefondakinden yeni mi: güzergahı ya da notu
+const gzKayitYeni = g => g.pv > (+CFG.pv || 0) || (g.pv === CFG.pv && ((g.n && g.n.nv) || 0) > ((CFG.n && CFG.n.nv) || 0));
 /* Canlı yayın (o) bu telefonda yüklü intikalin mi (090 uzakIsle). Konvoy sonradan kurulan intikali yürütüyorsa onun güzergahı alınır; daha önce
-   kurulanı yürütüyorsa (yarınki plan bu telefona inmiş) güzergahı yayınla gelir (080 durumYuku). O güzergah alınana dek yayının geçişleri
-   buradaki noktalara yazılmaz */
+   kurulanı yürütüyorsa (yarınki plan bu telefona inmiş) güzergahı yayınla (gz, 080 durumYuku) ya da planın satırında (onc) gelir. O güzergah
+   alınana dek yayının geçişleri buradaki noktalara yazılmaz (false: 090 uzakYer). Biten, durdurulan ya da 6 saattir susan intikalin yayını
+   buradaki planın yerine geçmez; planda ya da notunda gönderilmemiş değişiklik varken de geçmez */
 async function gzYayinUyar(o) {
   const ben = gzIid(),
     // eski sürümün yayınında kimlik yoktur: bekleyen plan kurulduktan sonra başlayan takip onundur
-    id = o.iid != null ? +o.iid || 0 : GZ.bekleyen && +o.sb > GZ.bekIid ? GZ.bekIid : ben;
-  if (id === ben) return true;
-  if (id > ben) {
+    id = o.iid != null ? +o.iid || 0 : GZ.bekleyen && +o.sb > GZ.bekIid ? GZ.bekIid : ben,
+    g = [gzTemizKayit(o.gz), GZ.onc].filter(x => x && gzIid(x.n || {}) === id).sort((a, b) => b.pv - a.pv)[0];
+  if (id === ben) {
+    // yürüten telefon güzergahı değiştirmiş: okuma sırası beklenmez, geçişler yanlış noktalara yazılmasın
+    if (g && gzKayitYeni(g)) await gzUygula(g, true);
+    else if (+o.gpv > CFG.pv && !GZ.bekleyen && Date.now() - GZ.okunduT > 8000) await gzOku();
+  } else if (id > ben) {
     GZ.al = 1;
     try {
       await gzOku();
+      if (gzIid() !== id && GZ.bekIid === id) await gzBekleyenYukle();
     } finally {
       GZ.al = 0;
     }
-  } else if (gzKayitGecerli(o.gz) && gzIid(o.gz.n || {}) === id) {
-    o.gz.pts = kodDuzelt(o.gz.pts.map(gzNoktaTemiz));
-    await gzUygula(o.gz, true);
-  }
+  } else if (g && gzYayinSurer(o) && !gzBekliyor() && !NB.kirli) await gzUygula(g, true);
   return gzIid() === id;
+}
+// Yayının intikali sürüyor mu: varmamış, durdurulmamış; son yayını 6 saatten yeni ya da konvoy konaklıyor
+function gzYayinSurer(o) {
+  const yas = o._st ? Date.now() + saatFarki() - o._st : Date.now() - o.t;
+  return !o.son && !konvoyVarmis(o) && (yas < 6 * 3600e3 || konvoyKonakta(o));
 }
 // Yolda, sunucudaki güzergah satırında sonradan kurulan intikal dururken yayına eklenen güzergah ve not (080)
 function gzYayina() {
@@ -331,16 +390,17 @@ async function gzCatisma(o) {
   return true;
 }
 // Geçerli kaydı uygular: aynı sürümde yalnız not, yeni sürümde güzergah (+ not); 1 döner. yayin: yoldaki konvoyun kendi güzergahı
-// (gzYayinUyar): bu telefondakinden önce kurulmuş olsa da yüklenir
+// (gzYayinUyar, onc): bu telefondakinden önce kurulmuş olsa da yüklenir; satırda bekleyen plana dokunulmaz
 async function gzUygula(o, yayin) {
   const nVar = !!o.n,
     benNv = (CFG.n && CFG.n.nv) || 0,
     benIid = gzIid(),
     oIid = nVar ? gzIid(o.n) : 0,
     // kimliği olmayan güzergah (kurulum dosyasındaki, eski sürümünki) kimliği olandan öncedir
-    farkli = !!yayin || (!!oIid && oIid !== benIid);
+    farkli = oIid !== benIid && (!!yayin || !!oIid);
   if (farkli && oIid < benIid && !yayin) {
     // sunucuda bir önceki intikalin güzergahı duruyor (yürüten telefon sonradan değiştirmiş): bu telefondaki yeni intikal yeniden gönderilir
+    GZ.onc = { pv: o.pv, pts: o.pts, n: o.n };
     if (o.pv > CFG.pv) {
       nbPvAta(gzSurum());
       store.set('it_cfg', CFG);
@@ -354,7 +414,7 @@ async function gzUygula(o, yayin) {
     ustun = baskaninki && !!GZ.oto && o.pv > GZ.oto;
   if (baskaninki && !GZ.oto && GZ.taban && o.pv > GZ.taban.pv && oIid === benIid && (await gzCatisma(o))) return 1;
   if (CFG.pv && o.pv <= CFG.pv && !ustun && !farkli) {
-    gzBekleyenYaz();
+    if (!yayin) gzBekleyenKoru(o);
     if (o.pv === CFG.pv) {
       if (gzBekliyor()) gzBekleYaz(0);
       /* güzergah aynı: notun doldurulan bilgileri başka telefonda yazılmış olabilir */
@@ -383,7 +443,13 @@ async function gzUygula(o, yayin) {
   const yeni = farkli || (!oIid && uclar) || (!benIid && uclar);
   // ikisinin de kimliği yoksa (kurulumdan gelen güzergah) uçları yoldaki konvoyun telefonu değiştirmiştir: izleyen hemen alır
   if (yeni && !yayin && gzMesgul() && (oIid || benIid || watchId != null || !CS.izle)) {
+    // burada daha yeni bir plan bekliyor (çekim yokken yapıldı, 420): sunucudakinin yerine o gönderilir
+    if (GZ.bekIid > oIid) {
+      gzBekleyenKoru(gzKendi());
+      return 1;
+    }
     gzBekleyenYaz(o);
+    gzYenidenGonder();
     if (GZ.uyarilan !== (oIid || o.pv)) {
       GZ.uyarilan = oIid || o.pv;
       toast(
@@ -394,11 +460,15 @@ async function gzUygula(o, yayin) {
     }
     return 1;
   }
-  gzBekleyenYaz();
+  if (yayin) {
+    // buradaki yeni plan, yoldaki konvoyun intikali yüklenince bekler
+    if (farkli && benIid > oIid) gzBekleyenYaz(gzKendi());
+  } else if (yeni) gzBekleyenYaz();
+  else gzBekleyenKoru(o);
   if (gzBekliyor()) {
     const oto = GZ.oto;
     gzBekleYaz(0);
-    if (!oto) toast('Güzergah başka telefonda değiştirildi; bu telefonda gönderilemeyen değişiklik uygulanmadı');
+    if (!oto && !yeni) toast('Güzergah başka telefonda değiştirildi; bu telefonda gönderilemeyen değişiklik uygulanmadı');
   }
   const adAyni = (p, i) => [0, 1, 2, 3, 6].every(j => String(p[j] == null ? '' : p[j]) === String(PTS[i][j] == null ? '' : PTS[i][j])),
     // değişen noktalar; tek değişen, aynı adla biraz ötelenen uçsa (YÇN'si telefonla gelen intikal: 392 cikisOto) bildirilmez
@@ -455,7 +525,7 @@ async function gzUygula(o, yayin) {
   if (yolda) syBildir('Araç başka yoldan gidiyor; güzergah o yola göre güncellendi');
   else if (!sessiz)
     toast(
-      yayin
+      yayin && yeni
         ? 'Yoldaki konvoyun güzergahı yüklendi'
         : yeni
           ? 'Yeni intikal güzergahı yüklendi'
@@ -493,7 +563,13 @@ async function gzOkuYap() {
     }
     o.pts = kodDuzelt(o.pts.map(gzNoktaTemiz));
     GZ.gorulen = Math.max(GZ.gorulen, o.pv);
-    return await gzUygula(o);
+    GZ.onc = gzTemizKayit(o.onc);
+    await gzUygula(o);
+    // yoldaki intikal başka telefonda değiştirildi, satırda yarınki plan duruyor
+    const g = GZ.onc;
+    if (g) GZ.gorulen = Math.max(GZ.gorulen, g.pv);
+    if (g && gzIid(g.n || {}) === gzIid() && gzKayitYeni(g)) await gzUygula(g, true);
+    return 1;
   } catch (e) {
     return 0;
   }

@@ -169,7 +169,8 @@ async function izciOku() {
       J = await Promise.all(A.map(a => izciGetir(a, son)));
     ok = J.every(Boolean);
     if (J[0] && J[0].lat != null) izciBagla();
-    const ortak = watchId != null ? izciBenim(J[0], ek) : !izAnahtarMi(ek);
+    // izleyen: yürütenin kişisel kimliğine hiç konum gelmediyse (Traccar'ı eski, ortak kimlikle kurulu) ortak iz konvoyunkiyle örtüşünce alınır
+    const ortak = watchId != null ? izciBenim(J[0], ek) : !izAnahtarMi(ek) || (!!(IA.K[ek] && IA.K[ek].bos) && izciBenim(J[0], ''));
     let j = null,
       ja = '',
       tj = 0;
@@ -217,8 +218,8 @@ async function izciOku() {
       lastFixT = t;
       speed = izHiz;
       const r_ = projeSurekli(lastFix, prog);
-      if (r_.off < 40000 && r_.d > prog) prog = r_.d;
-      CS.taban = { p: prog, t, sp: izHiz, al: Date.now() };
+      if (!CS.baskaYol && r_.off < 40000 && r_.d > prog) prog = r_.d;
+      CS.taban = { p: prog, t, sp: CS.baskaYol ? 0 : izHiz, al: Date.now() };
       RC.cizgi = '';
       render(false);
       kmtYaz();
@@ -564,7 +565,8 @@ function izArkaSinir() {
 function izArkaListe(H) {
   const s = izArkaSinir(),
     c = EV.find(e => e.k === 0 && e.t === 'gec'),
-    ilk = gzIid() ? gzIid() - 60000 : c ? c.ts - 2 * 3600e3 : 0;
+    // saati ileri bir telefonda kurulmuş intikalin kimliği gelecektedir: araçların hepsi listeden düşmesin
+    ilk = gzIid() && gzIid() < Date.now() ? gzIid() - 60000 : c ? c.ts - 2 * 3600e3 : 0;
   return (H || []).map(izArkaKat).filter(o => o.t > s && (o.t > ilk || o.tur === 'kisi' || o.tur === 'bagimsiz'));
 }
 // Okuma aralığı: konum satırdan yeni ve tazeyse 30 sn; eski ya da satırdan geride 2 dk; hiç konum yoksa 3 dk; hata 1 dk
@@ -746,6 +748,7 @@ function izlemeDurdur() {
     CS.es = null;
   }
   CS.izle = false;
+  CS.baskaYol = 0;
   store.set('it_izle', 0);
   store.del('it_izleOto');
   izleDugmeYaz(false);

@@ -87,7 +87,7 @@ function kdAnaSatir(a) {
     m = yolMola(),
     // üstteki bantla aynı sınır ve söz (100); yürüten telefonun kendi GPS'i kesildiyse o da "Duruyor" değil "Konum yok" yazar
     r = { o: a, kopuk: !varisVar() && (a.ben ? !m && Date.now() - a.t > 5 * 60000 : yayinKesik()) };
-  if (r.kopuk) r.d = ['kopuk', 'Konum yok'];
+  if (r.kopuk) r.d = yerTaze() ? ['yolda', 'Yolda'] : ['kopuk', 'Konum yok'];
   else if (varisVar() || (gecilen.has(0) && tot - prog < 300)) r.d = ['var', 'Varıldı'];
   else if (m) r.d = ['mola', m.kon ? 'Konaklama' : 'Mola'];
   else r.d = [a.sp > 1.5 ? 'yolda' : 'dur', a.sp > 1.5 ? 'Yolda' : 'Duruyor'];

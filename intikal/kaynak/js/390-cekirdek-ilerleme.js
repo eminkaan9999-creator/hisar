@@ -734,16 +734,18 @@ async function startStop(sec) {
     return;
   }
   // önce güzergahın son hâli (150): aşağıdaki sorular ve YÇN ona göredir
+  let hangisi = 'yok'; // bekleyen yeni intikal ('yeni') ya da yarım kalan ('eski')
   if (sec && sec.elle) {
     if (CIKIS.hazir) return;
     CIKIS.hazir = 1;
     try {
       await gzTaze();
-      if (GZ.bekleyen && !sec.bu) await gzBekleyenAl(); // sec.bu: yeni intikal beklerken bu intikalin dönüşü seçildi (560 yolaCik)
+      if (GZ.bekleyen && !sec.bu) hangisi = await gzBekleyenAl(); // sec.bu: yeni intikal beklerken bu intikalin dönüşü seçildi (560 yolaCik)
     } finally {
       CIKIS.hazir = 0;
     }
     if (watchId != null) return;
+    if (!hangisi) return toast('Yeni intikalin güzergahı yüklenemedi. Yeniden "Yola çık"a basın.');
   }
   if (!acilis) varisGeriAl();
   // biten intikalin üstüne aynı güzergahta yeni intikal: önceki ilerleme temizlenmeden başlatılırsa hiçbir şey işlemez (R2-08)
@@ -758,7 +760,7 @@ async function startStop(sec) {
       return;
     if (watchId != null) return;
     intikalYeniden();
-  } else if (!acilis && yarimEski()) {
+  } else if (!acilis && hangisi !== 'eski' && yarimEski()) {
     const t = new Date(yarimEski());
     if (
       await onay(

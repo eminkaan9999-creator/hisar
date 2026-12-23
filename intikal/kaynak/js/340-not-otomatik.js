@@ -409,10 +409,20 @@ function nbUygula(m) {
 }
 // Bekleyen not bilgisini sunucudaki güzergâh satırına yazar: önce uzaktakini okuyup birleştirir, yazdıktan sonra doğrular
 async function nbGonder() {
-  // sunucuda sonradan kurulan intikal bekliyor (150): süren intikalin notu onun üstüne yazılmaz
-  if (NB.gonderiyor || !NB.kirli || !(CFG && CFG.c) || !CFG.n || GZ.bekleyen) return;
+  if (NB.gonderiyor || !NB.kirli || !(CFG && CFG.c) || !CFG.n) return;
   NB.gonderiyor = true;
+  const bitti = giden => {
+    NB.taban = nbKopya(giden);
+    if (nbJ(CFG.n) !== nbJ(giden)) return nbGonderPlanla(1800);
+    NB.kirli = NB.bekleyen = NB.zorla = false;
+    store.del('it_nbKirli');
+  };
   try {
+    // sunucuda sonradan kurulan intikal bekliyor (150): süren intikalin notu onun üstüne yazılmaz, satırına eklenir
+    if (GZ.bekleyen) {
+      const giden = nbKopya(CFG.n);
+      return (await gzOncGonder()) === false ? nbYenidenDene() : bitti(giden);
+    }
     let u = await nbUzakOku();
     const yeniUzak = () => !!(u && u.pv && (!CFG.pv || u.pv > CFG.pv || (gzIid() && gzIid(u.n || {}) > gzIid())));
     if (yeniUzak()) {
@@ -435,13 +445,7 @@ async function nbGonder() {
     store.set('it_cfg', CFG);
     const giden = nbKopya(CFG.n);
     if (!(await gzGonder())) return nbYenidenDene();
-    if (nbJ(CFG.n) === nbJ(giden)) {
-      NB.kirli = false;
-      NB.bekleyen = false;
-      NB.zorla = false;
-      store.del('it_nbKirli');
-    } else nbGonderPlanla(1800);
-    NB.taban = nbKopya(giden);
+    bitti(giden);
     clearTimeout(NB.zD);
     NB.zD = setTimeout(() => nbDogrula(taban, giden), 3000);
   } catch (_) {

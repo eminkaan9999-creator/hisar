@@ -554,7 +554,7 @@ async function formBaslat(f, eski) {
       // eski formun tarihi ve saati bugünkü denetimin değildir: yeniden kendiliğinden yazılır
       if (eski) (f.alanlar || []).forEach(a => (a.oto === 'tarih' || a.oto === 'saat') && delete FD.a[a.k]);
       const ft = await formOnbOku('form-' + formId10(f.id));
-      if (ft) for (const i of Object.keys(ft)) if (formResim(ft[i])) FD.foto[i] = ft[i];
+      if (ft) for (const i of Object.keys(ft)) if (formResim(ft[i]) && (!T.fotoN || T.fotoN.includes(i))) FD.foto[i] = ft[i];
       FD.oz = formOzet();
       FD.dt = eski ? Date.now() : +T.t || Date.now();
     }
@@ -1091,7 +1091,8 @@ function formSakla(hemen) {
   if (!f) return;
   const oz = formOzet(),
     T = store.get('it_formTaslak') || {};
-  if (!oz && FD.eski) return; // boş açılan forma bir şey yazılmadı: eski yarım form durur
+  const o = T[f.id];
+  if (!oz && (FD.eski || (o && o.hc != null && o.hc !== FD.hc))) return; // boş açılan forma bir şey yazılmadı: eski yarım form durur
   if (oz !== FD.oz) {
     FD.oz = oz;
     FD.dt = Date.now();
@@ -1108,6 +1109,7 @@ function formSakla(hemen) {
       talOk: FD.talOk,
       im: FD.im,
       fotoId: FD.fotoId,
+      fotoN: Object.keys(FD.foto),
       gid: FD.gid,
       hc: FD.hc,
       t: FD.dt

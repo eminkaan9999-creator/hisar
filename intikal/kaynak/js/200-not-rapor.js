@@ -194,7 +194,7 @@ function raporCiz() {
       : !v.t0
         ? 'Hareket edilmedi'
         : durdu
-          ? 'Takip durduruldu (son konum ' + tarihli(durdu) + ')'
+          ? (CS.izle && !CS.uzakSon ? 'Konum gelmiyor' : 'Takip durduruldu') + ' (son konum ' + tarihli(durdu) + ')'
           : arsivMi()
             ? '–'
             : 'Devam ediyor (rapor saati ' + hm(Date.now()) + ')'

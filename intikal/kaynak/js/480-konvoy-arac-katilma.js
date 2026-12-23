@@ -179,8 +179,8 @@ function aracKaydet() {
 async function aracSurdur() {
   const uygun = () => AR.w == null && watchId == null && aracRol() && !!store.get('it_aracAktif') && !!store.get('it_arac');
   if (!uygun() || aracSurdur.surer) return;
-  const son = store.get('it_aracSon') || 0,
-    bas = store.get('it_aracBas') || 0,
+  const bas = store.get('it_aracBas') || 0,
+    son = Math.max(store.get('it_aracSon') || 0, bas), // az önce katılıp daha konum gönderememiş araç konvoydan düşmesin
     kon = !!konakSon(3 * 3600e3),
     vardi = E => (E || []).some(e => e && e.t === 'var' && e.ts > bas);
   let surer = kon || Date.now() - son < 12 * 3600e3,

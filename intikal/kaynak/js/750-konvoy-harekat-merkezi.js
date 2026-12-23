@@ -295,7 +295,7 @@ function hxDurumYaz(S) {
     $('hxDurum'),
     m && m.kon && !kes
       ? ik('otel') + '<span>' + esc(konakYazi(m)) + '</span>'
-      : kes
+      : kes && !yerTaze()
         ? '<i class="nokta tehlike"></i>Konum yok · son ' + saatGun(CS.taban.t)
         : canli
           ? '<i class="nokta olumlu canli"></i>Canlı'

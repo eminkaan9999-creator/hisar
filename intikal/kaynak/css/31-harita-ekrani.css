@@ -27,7 +27,7 @@ body:is(.takipte,.komutan) .ust{padding-top:max(var(--ga-ust) + 4px,8px)}
 body:is(.takipte,.komutan) .yol-bant{display:block}
 body.komutan{--bant:var(--bant-izle);--bant-ic:#224a7b}
 body.molada{--bant:var(--bant-mola);--bant-ic:#6f4812}
-body.kesik{--bant:var(--bant-kesik);--bant-ic:#444a40}
+body.kesik:not(.yer-taze){--bant:var(--bant-kesik);--bant-ic:#444a40}
 .yol-bant-ust{display:flex;align-items:center;gap:12px}
 .yol-bant-ik{display:grid;place-items:center;flex:none;width:36px;height:40px}
 .yol-bant-ik>.ik{width:34px;height:34px;stroke-width:1.8;color:#f0d794}

@@ -163,9 +163,9 @@ function noktaDugme() {
 async function noktaBas() {
   const ym = yolMola();
   if (ym) {
-    // araç mola yerinden çoktan ayrıldıysa hareket saati o andır (450 AM.cikT), düğmeye basılan an değil
+    // araç mola yerinden çoktan ayrıldıysa hareket saati o andır (252 molaCikis), düğmeye basılan an değil
     const now = Date.now(),
-      ts = AM.cikT > ym.ts && AM.cikT < now ? AM.cikT : now,
+      ts = AM.cikT > ym.ts && AM.cikT < now ? molaCikis(ym) : now,
       ad_ = ym.kon ? 'Konaklama' : 'Mola';
     if (!(await onay(ad_ + ' bitişi', ad_ + ' bitişi ve hareket saati ' + saatGun(ts) + ' olarak yazılsın mı?', { evet: 'Saati yaz' })))
       return;

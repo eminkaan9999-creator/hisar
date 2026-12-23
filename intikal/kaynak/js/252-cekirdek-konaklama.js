@@ -5,7 +5,8 @@
      işaretli nokta (150: p[6] = 2). Hiçbirine basılmasa da gece saatlerinde 4 saati geçen duruş konaklamadır (konakOto); telefon
      kilitliydiyse izden yazılır (konakIzden).
    - Varış saatleri kalkıştan sayılır (yolaDevam); bekleme, kalan sürüş süresine girmez.
-   - Biter: araç gerçekten yola çıkınca (molaAyrildi). Akşam yemeğe ya da yakıta gidip dönmek konaklamayı bitirmez.
+   - Biter: araç gerçekten yola çıkınca (molaAyrildi). Akşam yemeğe ya da yakıta gidip dönmek konaklamayı bitirmez; araç yazılan yerin biraz
+     ilerisine park etmişse kalkış, orada durmayı bıraktığı andır (molaCikis).
    - Sürerken konum gelmemesi beklenen şeydir (telefonlar uyur): izleyende "Konum yok" denmez (100 yayinKesik), ekran açık tutulmaz (390). */
 const GECE_MS = 4 * 3600e3; // bu kadar süren ve 2 saati 22.00–06.00 arasına düşen duruş konaklamadır
 
@@ -29,15 +30,29 @@ function geceSuresi(a, b) {
   return t;
 }
 const geceyiGecirdi = (a, b) => b - a >= GECE_MS && geceSuresi(a, b) >= 2 * 3600e3;
-/* Kalkış girilmemişse varsayılan: 3 saatten sonraki ilk sabah, en son kullanılan saatte (ilk seferinde 08.00); sabah başlayan konaklamada
-   (gece yürüyüşü) akşam 20.00 */
+/* t'de başlayan konaklamanın girilmemiş kalkışı: ertesi sabah, en son kullanılan sabah saatinde (ilk seferinde 08.00). Gece yarısından sonra
+   varılmış ve o saate 3 saat kalmamışsa aynı sabah 08.00. Geceyi yürüyüp sabah duran konvoyda akşam 20.00 */
 function konakOneri(t) {
   const d = new Date(t),
     s = d.getHours(),
-    v = /^(\d\d)\.(\d\d)$/.exec((s >= 5 && s < 13 ? '20.00' : store.get('it_konSaat')) || '08.00') || ['', '08', '00'];
-  d.setHours(+v[1], +v[2], 0, 0);
-  while (d.getTime() < t + 3 * 3600e3) d.setDate(d.getDate() + 1);
+    v = /^(0[4-9]|1[0-2])\.(\d\d)$/.exec(store.get('it_konSaat') || '') || ['', 8, 0];
+  if (s >= 5 && s < 13 && geceSuresi(yuruyusBasi(t), t) >= 2 * 3600e3) d.setHours(20, 0, 0, 0);
+  else {
+    d.setHours(+v[1], +v[2], 0, 0);
+    if (s >= 5) d.setDate(d.getDate() + 1);
+    else if (d.getTime() < t + 3 * 3600e3) d.setHours(8, 0, 0, 0);
+  }
   return d.getTime();
+}
+// t'de biten yürüyüşün başladığı an: hareket ya da son konaklamanın bitişi; hareket edilmediyse şimdi
+function yuruyusBasi(t) {
+  const B = EV.map(e => (e.t === 'mx' ? (e.kon && e.bit) || 0 : e.k === 0 && e.t === 'gec' ? e.ts : 0)).filter(x => x && x < t);
+  return B.length ? Math.max(...B) : Math.min(t, Date.now());
+}
+// Kalkış saati sonraki konaklamada önerilir; akşam kalkışı (gece yürüyüşü) sonraki gecenin önerisi olmaz
+function konakSaatSakla(kalk) {
+  const s = new Date(kalk).getHours();
+  if (s >= 4 && s < 13) store.set('it_konSaat', hm(kalk));
 }
 // Konaklamadan kalkış anı: girilen, yoksa varsayılan
 function konakKalkis(m) {
@@ -74,8 +89,9 @@ function konakliVaris(k, sure) {
   let t = yolaDevam(),
     g = 0;
   for (let i = 1; i < k; i++) {
-    if (!konakNoktasi(i) || gecilen.has(i) || konaklandi(i)) continue;
+    if (!konakNoktasi(i) || gecilen.has(i)) continue;
     const s = sure(i);
+    if (konaklandi(i, t + s - g)) continue;
     t = konakOneri(t + s - g);
     g = s;
   }
@@ -83,12 +99,21 @@ function konakliVaris(k, sure) {
 }
 // Varışa kalan sürüş (ms): konaklama ve kalkışı bekleyiş girmez
 function kalanSurus() {
-  const gece = ORD.some((_, i) => konakNoktasi(i) && !gecilen.has(i) && !konaklandi(i));
+  const gece = ORD.some((_, i) => konakNoktasi(i) && !gecilen.has(i) && !konaklandi(i, yolaDevam() + etaKalan(i)));
   return gece ? etaKalan(last()) : eta(last()) - yolaDevam();
 }
-// i noktasının 5 km çevresinde konaklama kaydı var mı
-function konaklandi(i) {
-  return EV.some(e => e.t === 'mx' && e.kon && e.ll && hav(e.ll, noktaYeri(i)) < 5000);
+/* i noktasında planlanan gece geçirildi mi (t: i'ye varış anı; yoksa şimdi): 30 km çevresinde konaklanmış ya da konvoy i'ye varmadan
+   işaretsiz bir yerde yatmış ve i'ye kalkıştan sonraki 6 saat içinde varıyor. Önceden 6 km beride yatan konvoyun varışına bir gece daha
+   ekleniyordu */
+function konaklandi(i, t) {
+  const K = ORD.map((_, k) => k).filter(k => konakNoktasi(k));
+  return EV.some(e => {
+    if (e.t !== 'mx' || !e.kon) return false;
+    const yakin = k => !!e.ll && hav(e.ll, noktaYeri(k)) < 30000;
+    if (yakin(i)) return true;
+    if (K.some(yakin) || (t || Date.now()) - (e.bit || konakKalkis(e)) > 6 * 3600e3) return false;
+    return i === K.find(k => !EV.some(g => g.k === k && g.t === 'gec' && g.ts < e.ts));
+  });
 }
 // Konaklamanın kısa yazısı (bant, düğme, konvoy durumu): "Kalkış yarın 08.00"; geciktiyse "Kalkış 08.00 · 35 dk geçti"
 function konakYazi(m) {
@@ -157,6 +182,7 @@ function konakYaz(e, kalk, haber) {
 // Süren molanın kaydını kapatır (ts: hareket saati): olay, izin uzaklaşırken geçen bölümü, not maddesi
 function molaKapat(e, ts) {
   e.bit = Math.max(e.ts, Math.round(ts));
+  if (geceyiGecirdi(e.ts, e.bit)) e.kon = 1; // konakOto, araç uzaklaştıktan sonra açılan uygulamada çevirmez
   AM.l = null;
   AM.hz = 0;
   AM.cikT = 0;
@@ -170,8 +196,9 @@ function varisYaz(v) {
   const m = yolMola();
   let ts = v.ts;
   if (m) {
-    if (AM.cikT > ts) ts = AM.cikT;
-    molaKapat(m, AM.cikT || ts);
+    const cik = AM.cikT && molaCikis(m);
+    if (cik > ts) ts = cik;
+    molaKapat(m, cik || ts);
   }
   logEv(last(), 'var', ts, v.yk);
   // bitişe varmadan yazıldı (5 dk duruş ya da son 1,5 km'de "Durdur"): sonra bitişe gidilirse saati düzelir (390 varisDuzelt, varisGeriAl)
@@ -196,15 +223,51 @@ function molaBitir(e, ts) {
 }
 /* Araç mola yerinden ayrıldı mı (iki konum üst üste sorulur). Molada 500 m yeter; ağır giden araçta (kuyruk, kar, yol çalışması) 1 km: hız
    15 km/sa'i bulmadıkça mola bitmiyor, ilerleme donuyordu (v259). Konaklamada yemeğe, yakıta gidip dönmek ayrılış değildir:
-   güzergahta ileri gidilmesi ya da iyice uzaklaşılması beklenir; planlanan kalkışa çok varken sınır daha geniştir. Hareket saati yine de 150 m
-   çevresinden son çıkılan andır, uzaklaşırken geçilen yol da ize eklenir (molaIzTut) */
+   güzergahta ileri gidilmesi ya da iyice uzaklaşılması beklenir; planlanan kalkışa çok varken sınır daha geniştir. Bitişe az kala konaklanmışsa
+   gidilecek o kadar yol yoktur: bitişe varılması (sabah olduysa 1,5 km yaklaşılması) yeter, araç orada duruyor da olabilir. Hareket saati
+   molaCikis'tedir, uzaklaşırken geçilen yol da ize eklenir (molaIzTut) */
 function molaAyrildi(e, uz, acc, sp, ll, t) {
   if (!e.kon) return uz > Math.max(500, acc * 2) && (sp > 4 || (acc <= 100 && uz > 1000));
-  if (!(sp > 4)) return false;
   const erken = konakKalkis(e) - t > 90 * 60000,
-    r = projeSurekli(ll, prog),
+    bitis = R[R.length - 1],
+    kal = hav(ll, bitis),
+    yak = hav(e.ll || AM.l || ll, bitis) - kal;
+  if (uz > acc * 2 && yak > 300 && (kal < 300 || (kal < 1500 && yak > 500 && (!erken || geceyiGecirdi(e.ts, t))))) return true;
+  if (!(sp > 4)) return false;
+  const r = projeSurekli(ll, prog),
     ileri = r.off < 1000 ? r.d - prog : 0;
   return uz > (erken ? 25000 : 8000) || (uz > (erken ? 10000 : 2000) && ileri > (erken ? 8000 : 1500));
+}
+/* Biten molanın hareket saati. Mola yerinin 150 m çevresinden son çıkış (AM.cikT) yetmez: "Konaklama"ya otelin önünde basılıp araç 900 m
+   ilerideki otoparka çekilince ya da takibi orada duran telefon devralınca konaklama akşamdan bitmiş, bütün gece sürüş sayılıyordu. Ayrılana
+   dek izde görülen son uzun duruşun (konaklamada yarım saat, molada 3 dakika) bittiği andır; hâlâ orada duruluyorsa şimdi */
+function molaCikis(e) {
+  const an = Date.now(),
+    P = TR.l
+      .filter(p => p[2] > AM.cikT)
+      .concat(AM.yol)
+      .sort((a, b) => a[2] - b[2]);
+  let cik = AM.cikT;
+  for (let i = 0, j; i < P.length; i = j + 1) {
+    if (molaAyrildi(e, hav(e.ll || AM.l || P[i], P[i]), 50, 5, P[i], P[i][2])) break;
+    j = i;
+    while (j + 1 < P.length && hav(P[i], P[j + 1]) < 300) j++;
+    // kümenin en uzun süre kalınan noktası durulan yerdir; oradan son çıkış
+    const sonra = n => (P[n + 1] ? P[n + 1][2] : an);
+    let n = i;
+    for (let m = i; m <= j; m++) if (sonra(m) - P[m][2] > sonra(n) - P[n][2]) n = m;
+    for (let m = j; m > n; m--)
+      if (hav(P[m], P[n]) < 150) {
+        n = m;
+        break;
+      }
+    const q = P[n + 1],
+      ts = q ? Math.max(P[n][2], Math.round(q[2] - (hav(P[n], q) / syHiz(q, P[n + 2])) * 1000)) : an;
+    if (ts - P[i][2] <= (e.kon ? 30 : 3) * 60000) continue;
+    cik = ts;
+    AM.yol = AM.yol.filter(p => p[2] <= P[i][2] || p[2] >= ts); // dururken oynayan konumlar yol değildir
+  }
+  return cik;
 }
 /* Mola yerinden uzaklaşırken geçilen yol: molada ize yazılmaz (100 izYaz), ama uzaklaşma ayrılış çıkarsa bu bölüm izde eksik kalmasın.
    Geri dönülürse atılır */
@@ -224,19 +287,24 @@ function molaIzKat() {
   TR.d = null;
   RC.cizgi = '';
 }
-/* Geceyi aynı yerde geçirdiği hâlde yalnız "mola" yazılmış ya da kendiliğinden algılanmış duruş konaklamadır. Kalkış saati uydurulmaz:
+/* Geceyi aynı yerde geçirdiği hâlde yalnız "mola" yazılmış ya da kendiliğinden algılanmış duruş konaklamadır. Aracın hâlâ orada olduğu taze
+   konumdan bilinmelidir: akşam verilen yarım saatlik mola, uygulama gece yarısı yolda açılınca konaklama oluyordu. Kalkış saati uydurulmaz:
    kullanıcı girmediyse ekranda ve notta yazmaz, varış tahmini varsayılan saatten hesaplanır */
 function konakOto() {
   try {
-    const m = yolMola();
-    if (!m || m.kon || watchId == null || varisVar() || !geceyiGecirdi(m.ts, Date.now())) return;
+    const m = yolMola(),
+      an = Date.now(),
+      yer = m && (m.ll || AM.l);
+    if (!m || m.kon || watchId == null || varisVar() || !geceyiGecirdi(m.ts, an)) return;
+    if (!yer || !lastFix || an - lastFixT > 15 * 60000 || hav(yer, lastFix) > 500) return;
     konakYaz(m, 0);
   } catch (_) {}
 }
 setInterval(konakOto, 60000);
 /* Mola hiç yazılmamış ama geceyi bir yerde geçirmiş (varınca telefon cebe konmuş, uygulama kapanmış): konaklama izden yazılır. Yoksa gece
    sürüş sayılıyor; ortalama hız, sürüş süresi ve sonraki saatler yanlış çıkıyordu. Uzun aradan sonra arka plan izi okununca bakılır (393
-   syIzGeldi). İki konumun arası 5 km'den uzaksa nerede kalındığı bilinmez, bir şey yazılmaz */
+   syIzGeldi). İki konumun arası 5 km'den uzaksa nerede kalındığı bilinmez, bir şey yazılmaz. O geceye denk gelen kısa duruş kaydı (akşam
+   yazılan mola) aynı yerdeyse geceye uzar; başka yerdeyse (lokanta) konaklama ondan dönünce başlar */
 function konakIzden() {
   if (watchId == null || !R.length || !gecilen.has(0) || varisVar()) return;
   const I = syIz(),
@@ -258,26 +326,36 @@ function konakIzden() {
     const yer = I[i];
     for (let n = i - 1, y = i; n >= 0 && I[y][2] - I[n][2] < 3 * 3600e3; n--) if (hav(yer, I[n]) < 500) i = y = n;
     for (let n = j + 1; n < I.length && I[n][2] - I[j][2] < 3 * 3600e3; n++) if (hav(yer, I[n]) < 500) j = n;
-    const p = I[i],
-      q = I[j + 1],
-      cik = kalkti(j);
-    const e = EV.find(x => x.t === 'mx' && x.ts < cik && (x.bit || an) > p[2]);
-    if (e) {
-      if (!e.kon && geceyiGecirdi(e.ts, e.bit || an)) {
-        e.kon = 1;
-        d = 1;
-      }
+    const q = I[j + 1],
+      cik = kalkti(j),
+      B = EV.filter(x => x.t === 'mx' && x.ts < cik && (x.bit || an) > I[i][2]),
+      uzun = B.find(x => x.kon || !x.bit || geceyiGecirdi(x.ts, x.bit));
+    if (uzun) {
+      if (!uzun.kon && geceyiGecirdi(uzun.ts, uzun.bit || an)) d = uzun.kon = 1;
       continue;
     }
-    const y = { k: 0, t: 'mx', ts: p[2], ll: [p[0], p[1]], oto: 1, kon: 1, ilce: molaAdi(p) };
-    molaYeriYaz(y, projeSurekli(p, prog).d);
+    const don = Math.max(0, ...B.filter(x => !x.ll || hav(x.ll, yer) > 500).map(x => x.bit)),
+      p = I.slice(i, j + 1).find(x => x[2] >= don && hav(x, yer) < 500);
+    if (!p || !geceyiGecirdi(p[2], cik)) continue;
+    let y = B.find(x => x.ts >= don && geceyiGecirdi(x.ts, cik));
+    // geceye uzayan ya da onun içinde kalan (sabah yazılmış) kısa kayıtlar ve notun onlardan yazılmış maddeleri kalkar
+    B.filter(x => x.ts >= don).forEach(x => {
+      if (x !== y) EV.splice(EV.indexOf(x), 1);
+      IT = IT.filter(m => m.el || (m.id !== 'me' + x.ts && (x === y || m.id !== 'mb' + x.ts)));
+    });
+    if (y) y.kon = 1;
+    else {
+      y = { k: 0, t: 'mx', ts: p[2], ll: [p[0], p[1]], oto: 1, kon: 1, ilce: molaAdi(p) };
+      molaYeriYaz(y, projeSurekli(p, prog).d);
+      EV.push(y);
+      ilceBul(y);
+    }
     if (q) y.bit = cik;
     else {
+      delete y.bit;
       CS.sonMola = y;
       molaIziSil(an);
     }
-    EV.push(y);
-    ilceBul(y);
     d = 1;
   }
   if (!d) return;
@@ -378,7 +456,7 @@ async function molaBasla() {
     kalk = kon ? molaKalkisOku() : 0,
     m = yolMola();
   pencereKapat('ovMola');
-  if (kalk) store.set('it_konSaat', hm(kalk));
+  if (kalk) konakSaatSakla(kalk);
   if (!m) return yolMolaBaslat(kalk ? { kon: 1, kalk } : null);
   if (!kon) return;
   const yeni = !m.kon;

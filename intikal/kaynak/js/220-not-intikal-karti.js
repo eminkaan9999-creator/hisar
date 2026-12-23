@@ -68,7 +68,9 @@ async function intikalKartiCiz() {
     : !gecilen.size
       ? '●  HAREKETE HAZIR'
       : durduT()
-        ? '■  TAKİP DURDURULDU'
+        ? CS.izle && !CS.uzakSon
+          ? '■  KONUM GELMİYOR'
+          : '■  TAKİP DURDURULDU'
         : konakUykusu()
           ? '●  KONAKLAMADA'
           : '●  İNTİKAL DEVAM EDİYOR';

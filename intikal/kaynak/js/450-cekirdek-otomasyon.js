@@ -94,10 +94,10 @@ function akilliMola(ll, p) {
     if (syIzBekle() || molaGiris(ym, ll, now, sp, acc)) return;
     const ref = ym.ll || AM.l;
     if (!ref) return;
-    konakOto(); // geceyi aynı yerde geçirdi: mola değil konaklama (252)
     const uz = hav(ref, ll);
-    /* bitiş saati: mola yerinden 150 m'den fazla uzaklaşılan an (R2-26). Uzun aradan sonraki ilk konumda (telefon kilitliydi, uygulama
-       kapalıydı) izden okunur (393); iz yoksa aradaki yol ÷ hızla geriye doğru tahmin edilir */
+    if (uz < 500) konakOto(); // geceyi aynı yerde geçirdi: mola değil konaklama (252)
+    /* bitiş saati: mola yerinden 150 m'den fazla uzaklaşılan an (R2-26; biraz ileride durulduysa 252 molaCikis). Uzun aradan sonraki ilk
+       konumda (telefon kilitliydi, uygulama kapalıydı) izden okunur (393); iz yoksa aradaki yol ÷ hızla geriye doğru tahmin edilir */
     if (uz > Math.max(150, acc)) {
       if (!AM.cikT) {
         const son = AM.sonT || ym.ts;
@@ -114,7 +114,7 @@ function akilliMola(ll, p) {
     if (molaAyrildi(ym, uz, acc, hiz, ll, now)) {
       AM.hz++;
       if (AM.hz >= 2) {
-        molaBitir(ym, AM.cikT || now);
+        molaBitir(ym, AM.cikT ? molaCikis(ym) : now);
         notHazirGoster();
         render(false);
         try {
@@ -141,7 +141,8 @@ function akilliMola(ll, p) {
   if (!noktaHedef()) return;
   if (EV.some(e => e.t === 'mx' && e.bit && now - e.bit < 3 * 60000)) return;
   const e = { k: 0, t: 'mx', ts: AM.t, ll: AM.l.slice(), oto: 1, ilce: molaAdi(AM.l) };
-  if (konakNoktasi(molaYeriYaz(e, prog, noktaHedef().k))) e.kon = 1; // güzergahta "burada konaklanacak" işaretli nokta (252)
+  const yk = molaYeriYaz(e, prog, noktaHedef().k);
+  if (konakNoktasi(yk) && !konaklandi(yk, now)) e.kon = 1; // güzergahta "burada konaklanacak" işaretli nokta (252)
   EV.push(e);
   CS.sonMola = e;
   molaIziSil(now);

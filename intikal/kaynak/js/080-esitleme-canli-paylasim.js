@@ -48,8 +48,8 @@ function cihazKimlik() {
 /* Takip telefonunun yayın yükü (biçim v220 ile ortak: {y,p,g,e,it,sil,kk,va,ll,sp,t,sc,sad,sb}; yeni alanlar: cid, ia: hesabın
    arka plan konumu okuma anahtarı, 230).
    kt: konumun alındığı an (t yayının anıdır; GPS'i kesilen telefonda eski konum "az önce" görünmesin, v259)
-   iid: intikalin kimliği, gz: güzergahı ve notu (yalnız sunucudaki güzergah satırında yarınki plan dururken): başka intikalin geçişleri
-   izleyenin yüklü güzergahına yazılmasın (150 gzYayinUyar).
+   iid: intikalin kimliği, gpv: güzergahının sürümü, gz: güzergahı ve notu (yalnız sunucudaki güzergah satırında yarınki plan dururken): başka
+   intikalin geçişleri izleyenin yüklü güzergahına yazılmasın (150 gzYayinUyar).
    Not maddeleri (it/sil) uzun intikalde büyür: yalnız değiştiğinde, dakikada bir ya da tam yük istenince eklenir (R2-31).
    Eski izleyiciler it alanı olmayan iletide maddelerini korur; olaylar (e) her iletide gider (eski izleyici e'siz iletide olayları siler). */
 function durumYuku(tam, ek) {
@@ -82,6 +82,7 @@ function durumYuku(tam, ek) {
     sb: CS.basT || store.get('it_basT') || 0,
     cid: cihazKimlik(),
     iid: gzIid(),
+    gpv: +CFG.pv || 0,
     ia: izciKisiA(),
     av: aracimYayin() // bu telefonun aracı: izleyenler aynı aracı görsün (531)
   };

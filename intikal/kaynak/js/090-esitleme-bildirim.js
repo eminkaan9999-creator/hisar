@@ -317,6 +317,51 @@ function olayDuyur(Y, o) {
   const L_ = T.length ? T.slice(-3) : once ? S.slice(-1) : [];
   if (L_.length) bildir(L_.map(evCumle).join(' '));
 }
+/* Yayının yaşı, sunucu zamanından: uygulama açılınca okunan eski satır "az önce" sayılmaz, konvoy tahminle ilerletilmez (v248). Yayıncının
+   GPS'i kesildiyse (kt yayından 2 dakikadan eski) yaş, konumun yaşıdır: "Duruyor · az önce" değil "Konum yok" yazar (v259). Eski sürüm kt
+   göndermez: aynı yer 5 dakikadır gelen yayın donmuş sayılır, yalnız yedek kaynak için (380).
+   Dönüş: [kt: kesilen GPS'in son konum anı, yoksa 0; al: konumun bu telefonun saatiyle anı] */
+function uzakYas(o, st) {
+  CS.uzakIa = typeof o.ia === 'string' ? o.ia : ''; // yayıncının arka plan konumu okuma anahtarı (230 izciOku)
+  anaAracOku(o.av);
+  if (st) CS.uzakST = Math.max(CS.uzakST || 0, st);
+  const kt = +o.kt > 0 && o.t - o.kt > 2 * 60000 ? +o.kt : 0,
+    yer = JSON.stringify(o.ll);
+  if (yer !== CS.anaYer) {
+    CS.anaYer = yer;
+    CS.anaYerT = Date.now();
+  }
+  CS.anaDonuk = !!kt || (o.kt == null && Date.now() - CS.anaYerT > 5 * 60000);
+  CS.yayinT = o.t;
+  CS.yayinGelT = Date.now(); // bu telefona yeni yayın geldi (yaşı ne olursa olsun yayıncı susmuş değil: 380 odKontrol)
+  CS.yayinAlT = (st ? Math.min(Date.now(), st - saatFarki()) : Date.now()) - (kt ? o.t - kt : 0);
+  return [kt, CS.yayinAlT];
+}
+/* Yüklü güzergah bu yayının intikalinin değil ve onunki daha alınamadı (150 gzYayinUyar): geçişleri, kalan yolu ve varışı yazılmaz ama konvoyun
+   yeri yine gösterilir (v259: yarınki plan bu telefona inmişse, yürütenin telefonu da kilitliyse araç haritada hiç yoktu) */
+function uzakYer(o, st, kim) {
+  if (!o.ll || !gzYayinSurer(o) || kim === CS.yerKim) return;
+  CS.yerKim = kim;
+  const [kt, al] = uzakYas(o, st);
+  CS.baskaYol = 1;
+  CS.yanYol = true; // çizginin değil altındaki yolun üstünde çizilir (026)
+  CS.rotaD = null;
+  lastFix = o.ll;
+  lastFixT = kt || o.t;
+  speed = kt ? 0 : o.sp;
+  CS.taban = { p: prog, t: lastFixT, sp: 0, al };
+  if (GM.w != null && !gpsAktifOlmali()) gpsDurdur();
+  $('gps').className = 'dot izle';
+  render(false);
+  izleGit();
+  kmtYaz();
+}
+// İzleme açılınca harita ilk yayında konvoya gelir
+function izleGit() {
+  if (!CS.izleIlk || document.hidden) return;
+  CS.izleIlk = 0;
+  if (follow) navOrtala(lastFix || pointAt(prog), Math.max(map.getZoom(), 12));
+}
 /* Kanaldan gelen canlı durumu işler. Takip telefonunda yalnız devralma denetlenir; izleyen telefonda ilerleme, olaylar ve
    maddeler alınır. Sıra ve yineleme denetimi sunucu zamanıyla yapılır: saati geri olan yeni yayıncı da işlenir (R3-06/07). */
 async function uzakIsle(txt, sunucuT) {
@@ -349,26 +394,14 @@ async function uzakIsle(txt, sunucuT) {
   if (kim === CS.uzakKim) return;
   if (st && CS.uzakST && st < CS.uzakST - 1000) return;
   if (!st && o.t <= (CS.uzakT || 0) && (o.sc || '') === (CS.uzakSc || '')) return;
-  if (!(await gzYayinUyar(o)) || watchId != null) return; // yüklü güzergah bu yayının intikalinin değil (150)
+  const uyar = await gzYayinUyar(o);
+  if (watchId != null) return;
+  if (!uyar) return uzakYer(o, st, kim); // yüklü güzergah bu yayının intikalinin değil (150)
+  CS.baskaYol = 0;
   CS.uzakKim = kim;
   CS.uzakT = o.t; /* aynı satırı her okumada yeniden işleme: tahmini ilerleme geri sıçramasın */
   CS.uzakSc = o.sc || '';
-  CS.uzakIa = typeof o.ia === 'string' ? o.ia : ''; // yayıncının arka plan konumu okuma anahtarı (230 izciOku)
-  anaAracOku(o.av);
-  if (st) CS.uzakST = Math.max(CS.uzakST || 0, st);
-  /* yayının yaşı sunucu zamanından: uygulama açılınca okunan eski satır "az önce" sayılmaz, konvoy tahminle ilerletilmez (v248). Yayıncının
-     GPS'i kesildiyse (kt yayından 2 dakikadan eski) yaş, konumun yaşıdır: "Duruyor · az önce" değil "Konum yok" yazar (v259). Eski sürüm kt
-     göndermez: aynı yer 5 dakikadır gelen yayın donmuş sayılır, yalnız yedek kaynak için (380) */
-  const kt = +o.kt > 0 && o.t - o.kt > 2 * 60000 ? +o.kt : 0,
-    yer = JSON.stringify(o.ll);
-  if (yer !== CS.anaYer) {
-    CS.anaYer = yer;
-    CS.anaYerT = Date.now();
-  }
-  CS.anaDonuk = !!kt || (o.kt == null && Date.now() - CS.anaYerT > 5 * 60000);
-  const alT = (st ? Math.min(Date.now(), st - saatFarki()) : Date.now()) - (kt ? o.t - kt : 0);
-  CS.yayinAlT = alT;
-  CS.yayinGelT = Date.now(); // bu telefona yeni yayın geldi (yaşı ne olursa olsun yayıncı susmuş değil: 380 odKontrol)
+  const [kt, alT] = uzakYas(o, st);
   if (o.y !== yon) {
     yon = o.y;
     store.set('it_yon', yon);
@@ -386,7 +419,6 @@ async function uzakIsle(txt, sunucuT) {
     // gidilen yola uyarlanmış güzergahta (393) yayıncının çizgisi birkaç km farklı uzunlukta olabilir: aracın yeri bu telefonun çizgisinden
     if (r.off < 3000 && Math.abs(r.d - o.p) < 20000) pp = r.off < 400 && syYon() ? r.d : Math.max(o.p, r.d);
   }
-  CS.yayinT = o.t;
   CS.yayinSp = o.sp || 0;
   CS.uzakSon = !!o.son; // takip durduruldu: bu son yayındır (080 yayinSon)
   CS.anaP = { p: o.p, a: arsivAnah() }; // yayıncının kendi ilerlemesi: tahminle ya da yedek kaynakla ilerletilen prog değil (370)
@@ -442,10 +474,7 @@ async function uzakIsle(txt, sunucuT) {
   if (arsivMi() && !varisVar() && o.sp > 2 && !kt && Date.now() - alT < 3 * 60000 && CUM[CUM.length - 1] - o.p > yakinM() + 500)
     arsivKaldir();
   render(false);
-  if (CS.izleIlk && !document.hidden) {
-    CS.izleIlk = 0;
-    if (follow) navOrtala(lastFix || pointAt(prog), Math.max(map.getZoom(), 12));
-  }
+  izleGit();
   kmtYaz();
   $('alt').textContent = ($('alt').textContent.split(' · ')[0] || '') + (o.va ? ' · Varış ~' + saatGun(o.va) : '') + ' · Canlı: ' + hm(kt_);
 }

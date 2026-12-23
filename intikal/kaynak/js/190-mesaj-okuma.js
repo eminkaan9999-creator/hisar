@@ -155,11 +155,11 @@ async function msjOkuIc() {
   const sunucu = msjSatirlariAl(dk, X, new Map());
   // yerel geçmiş: sunucunun 80'lik penceresinden eski satırlar buradan gelir; pencere içinde olup sunucuda olmayan silinmiştir
   const D = await depoSatirlar(dk),
-    ara = new Map(); // önceki okumalardan kalan boşluğun satırları
+    ara = new Map(), // önceki okumalardan kalan boşluğun satırları
+    G = X && msjGordu(dk, benC, D);
   let eski = D;
   if (X) {
-    const dolu = X.length >= 80,
-      G = msjGordu(dk, benC, D);
+    const dolu = X.length >= 80;
     // telefon uzun süre kapalı kaldıysa aradaki satırlar geriye doğru sayfalanır (yalnız boşluk varsa; bir okumada en çok 25 sayfa)
     let kal = 25,
       en = msjSonSatir(X),
@@ -185,8 +185,6 @@ async function msjOkuIc() {
     }
     if (!G.a && en) G.a = en.ham;
     G.u = Math.max(G.u || 0, ...[...sunucu.values()].map(x => x.t));
-    msjGorduYaz(G);
-    MS.eskiBitti = !!G.son;
     const pMin = dolu ? Math.min(...[...sunucu.values()].map(x => x.t)) : -Infinity;
     const silinen = D.filter(d => d.t > pMin && !sunucu.has(d.ek)).map(d => d.ek);
     // herkesten silinen eski mesaj: 80'lik pencerenin gerisindeki yerel satırlar oturumda bir kez sunucudaki adlarla karşılaştırılır
@@ -220,7 +218,18 @@ async function msjOkuIc() {
     } else L_.push(s.m);
     if ((sunucu.has(x.ek) || ara.has(x.ek)) && dV.get(x.ek) !== x.veri) saklanacak.push(x);
   }
-  if (saklanacak.length) await depoSatirYaz(dk, saklanacak);
+  /* Nereye dek okunduğu ancak satırlar depoya yazıldıktan sonra kaydedilir (v259): önce yazılıyordu, bu sırada uygulama kapanınca ya da yeni
+     sürüme geçince aradaki mesajlar bir daha hiç gelmiyordu */
+  if (kimBilgi().c !== benC) return; // bu arada hesap değişti
+  const kes = await depoSatirYaz(dk, saklanacak);
+  if (G) {
+    if (kes) {
+      G.a = kes;
+      delete G.son;
+    }
+    if (kes != null) msjGorduYaz(G);
+    MS.eskiBitti = !!G.son;
+  }
   if (MSJ_COZ.size > sunucu.size + ara.size + eski.length + 200) {
     const gecerli = new Set([...sunucu.keys(), ...ara.keys(), ...eski.map(d => d.ek)]);
     for (const e of [...MSJ_COZ.keys()]) if (!gecerli.has(e)) MSJ_COZ.delete(e);

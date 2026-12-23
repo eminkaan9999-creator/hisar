@@ -441,9 +441,11 @@ async function plUygula(p, sessiz) {
     toast('Planda en az iki nokta olmalı');
     return;
   }
+  // yoldaki konvoyun güzergahı, geçişleri ve notu değişmez: plan, o intikal bitince yüklenir (150 gzMesgul)
+  let b = sessiz ? null : await cikisBaskaYurutuyor();
+  if (b === undefined && konvoyCanli() && !CS.baskaYol) b = { o: { iid: gzIid() } }; // çekim yok, ama yoldaki konvoy bu telefonda izleniyordu
+  const yolda = b && gzIid() === (+b.o.iid || 0) ? gzKendi() : null;
   if (!sessiz) {
-    // yoldaki konvoyun güzergahı, geçişleri ve notu değişmez: plan, o intikal bitince yüklenir (150 gzMesgul)
-    const b = await cikisBaskaYurutuyor();
     if (
       !(await onay(
         '"' + p.ad + '" uygulansın mı?',
@@ -458,12 +460,6 @@ async function plUygula(p, sessiz) {
     )
       return;
   }
-  store.del('it_arsiv');
-  setTimeout(() => {
-    try {
-      arsivUygula();
-    } catch (_) {}
-  }, 500);
   const P = plPts(p.n);
   dzKodla(P);
   const t = plToplam(p);
@@ -493,6 +489,24 @@ async function plUygula(p, sessiz) {
     );
   }
   if (p.hz) n.hz = 1; // hızlı konvoy izin beklemeden kurulur: araçları "izinsiz hareket" sayılmaz (670)
+  /* bu telefon o konvoyu izliyor: izleme bölünmez, plan burada da bekler (v259: yarınki plan yüklenince izlenen konvoy ekrandan kalkıyor,
+     yürütenin telefonu kilitliyse geri gelmiyordu) */
+  if (yolda && CS.izle) {
+    const pv = gzSurum();
+    n.iid = n.nv = pv;
+    gzBekleyenYaz({ pv, pts: P, n });
+    GZ.uyarilan = pv;
+    if (pencereAcikMi('ovPlan')) pencereKapat('ovPlan');
+    // gidemediyse sonraki okumada kendiliğinden gönderilir (150 gzBekleyenKoru)
+    const ok = await gzGonder(gzOncEkle(GZ.bekKayit, yolda));
+    return toast('Plan hazır: ' + (ok ? '' : 'bağlantı gelince gönderilecek, ') + 'yoldaki intikal bitince telefonlara yüklenecek');
+  }
+  store.del('it_arsiv');
+  setTimeout(() => {
+    try {
+      arsivUygula();
+    } catch (_) {}
+  }, 500);
   CFG.n = n;
   CFG.p = P;
   CFG.po = {};
@@ -512,7 +526,7 @@ async function plUygula(p, sessiz) {
   syBirak();
   /* gönderilemezse bekleyen olarak işaretli kalır: yenilenen uygulama bağlantı gelince yeniden gönderir */
   gzBekleYaz(CFG.pv);
-  if (await gzGonder({ pv: CFG.pv, pts: P, n })) gzBekleYaz(0);
+  if (await gzGonder(gzOncEkle({ pv: CFG.pv, pts: P, n }, yolda))) gzBekleYaz(0);
   toast(sessiz ? 'Konvoy hazırlanıyor…' : 'Plan uygulandı, uygulama yenileniyor…');
   if (pencereAcikMi('ovPlan')) pencereKapat('ovPlan');
   setTimeout(() => yenile(), 900);

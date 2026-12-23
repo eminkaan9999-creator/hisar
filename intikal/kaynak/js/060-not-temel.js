@@ -646,7 +646,15 @@ function molaMaddeleri() {
         it.ts = ts;
       } else if (
         SIL.includes(t + e.ts) ||
-        IT.some(x => !x.key && x.id !== 'mb' + e.ts && x.id !== 'me' + e.ts && /mola|konakla/i.test(x.txt) && x.txt.includes(hm(ts)))
+        IT.some(
+          x =>
+            !x.key &&
+            x.id !== 'mb' + e.ts &&
+            x.id !== 'me' + e.ts &&
+            !(x.id || '').startsWith(t === 'mb' ? 'me' : 'mb') && // önceki molanın bitişi aynı dakikadaysa yenisinin başlangıcı değildir
+            /mola|konakla/i.test(x.txt) &&
+            x.txt.includes(hm(ts))
+        )
       )
         return; // aynı molayı kullanıcı kendi yazmış
       else IT.push({ id: t + e.ts, ts, key: '', txt });

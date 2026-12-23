@@ -69,7 +69,7 @@ function tkVeri() {
   for (let i = 0; i < P.length; i++) {
     if (i) {
       const g = P[i][2] - P[i - 1][2];
-      t += tkDurus(P[i - 1], P[i]) ? 2 * 60000 : g;
+      t += tkDurus(P[i - 1], P[i]) ? 2 * 60000 : g > 10 * 60000 ? Math.min(g, (hav(P[i - 1], P[i]) / 11) * 1000 + 2 * 60000) : g;
     }
     v.push(t);
   }

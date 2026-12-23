@@ -2,7 +2,7 @@
 // Çizim haritanın (MapLibre; telefonların hemen hepsinde) sınaması: kendi parçaları gelmezken çizim bırakılmaz ve gelince sayfa yenilenmeden
 // dolar; yakınlaşıp uzaklaşırken harita ekranın tamamını örter (v226-v255'te her seferinde yana kayıp kararıyordu); telefon çizim belleğini geri
 // alınca harita yeniden kurulur; uydu görüntüsü gelmeyince alttaki kendi haritamız görünür; "Yola çık" haritayı uzaklaştırmaz; normal modda dış
-// kaynağa yalnız yurt dışına bakılırken gidilir.
+// kaynağa yalnız yurt dışına bakılırken gidilir; yolumuz varken haritanın kendi akaryakıt, hastane yazıları çizilmez.
 //
 //   node derle.mjs && node sinama/akis/cizim.mjs [--kapi=8841]      ekranlar sinama/akis/cikti/cizim/ altına
 // Çıkış kodu: 0 geçti · 1 doğrulama tutmadı ya da beklenmeyen hata.
@@ -16,6 +16,7 @@ import {
   telefonAc,
   hazirHesap,
   intikalBaslat,
+  intikalDurdur,
   haritaAc,
   bekle,
   dogrula,
@@ -267,11 +268,60 @@ try {
       }
       return document.body.className;
     });
+    // haritanın kendi yer yazıları: önce akaryakıt, hastane … katmanları, sonra lokanta, dükkân … katmanları
+    await Y.page.evaluate(() => {
+      const M = maplibregl.Map.prototype,
+        f = M.jumpTo;
+      M.jumpTo = function (...a) {
+        window.__cizim = this;
+        return f.apply(this, a);
+      };
+    });
+    const yazilar = () =>
+      Y.page.evaluate(() => {
+        const m = window.__cizim;
+        // stildeki bütün yer yazısı katmanları (13. ve 14. kademenin parçaları ayrı katmandadır)
+        return (m ? m.getStyle().layers : [])
+          .filter(l => l['source-layer'] === 'poi')
+          .map(l =>
+            (l.layout || {}).visibility === 'none'
+              ? 'gizli'
+              : /\["!",\["in",\["get","class"\],\["literal",\["fuel","hospital"/.test(JSON.stringify(l.filter))
+                ? 'süzülü'
+                : 'hepsi'
+          )
+          .join();
+      });
     await intikalBaslat(Y);
     await uyu(3000);
     const g = await Y.page.evaluate(() => window.__zoom);
     dogrula(!g.length, '"Yola çık" haritayı bütün güzergaha uzaklaştırdı: ' + g.join(', ') + ' (' + z + ')');
     await ekran(Y, 'ana', 'yola-cik');
+    // araç yürürken harita yürür; yazılar o sırada kalkar
+    const n = ORNEK_NOKTALAR[0].slice(4, 6);
+    let i = 0;
+    await bekle(
+      async () => {
+        await Y.konumAyarla(n[0], n[1] - ++i * 0.0003, { hiz: 20, yon: 270, dogruluk: 6 });
+        return (await yazilar()) === 'süzülü,süzülü,gizli,gizli';
+      },
+      { zamanAsimi: 25000, aciklama: 'giderken haritanın kendi akaryakıt, lokanta yazıları kalkmadı' }
+    ).catch(async e => {
+      throw new Error(e.message + ' (' + (await yazilar()) + ')');
+    });
+    await intikalDurdur(Y);
+    await haritaAc(Y);
+    await bekle(
+      async () => {
+        await Y.page.evaluate(() => haritaGez());
+        await Y.page.mouse.move(180, 330);
+        await Y.page.mouse.wheel(0, i++ % 2 ? 60 : -60);
+        return (await yazilar()) === 'süzülü,süzülü,hepsi,hepsi';
+      },
+      { zamanAsimi: 25000, aciklama: 'durunca yalnız akaryakıt, hastane … gizli kalmalıydı' }
+    ).catch(async e => {
+      throw new Error(e.message + ' (' + (await yazilar()) + ')');
+    });
     await Y.kapat();
   });
 

@@ -151,9 +151,13 @@ function vkAc(ad) {
     })
     .catch(() => vkVazgec(false));
 }
-/* Kontrol noktalarının adları zaten işaretin yanında yazıyor: haritanın aynı addaki yerleşim yazısı gizlenir, üst üste iki ad çıkmaz */
+/* Haritanın kendi yazılarından kalkanlar. Kontrol noktalarının adları zaten işaretin yanında yazıyor: haritanın aynı addaki yerleşim yazısı
+   gizlenir, üst üste iki ad çıkmaz. Önümüzde yolumuz varken haritanın akaryakıt, hastane, eczane, karakol yazıları da gizlenir: yolumuzdakileri
+   uygulama markasıyla çizer (470, 110), yol dışındakiler istenmiyor (v261; yakından bakınca yan yoldaki istasyonlar yazıyordu). Giderken lokanta,
+   dükkân, durak yazıları da kalkar; cami, okul gibi yön bulduranlar durur */
+const VK_YOL = ['!', ['in', ['get', 'class'], ['literal', ['fuel', 'hospital', 'police', 'pharmacy']]]];
 const VK_YER = ['label_city', 'label_city_capital', 'label_town', 'label_village', 'label_other'].flatMap(id => [id, id + '_ay']); // _ay: 14. kademe
-// Kontrol noktası adlarıyla aynı yerleşim yazılarını çizim haritada gizler
+// Bu yazıları çizim haritada gizler (nokta adları, güzergah ya da yolda olma durumu değişince yeniden)
 function vkAdlar() {
   const m = VK.m;
   if (!m) return;
@@ -173,24 +177,23 @@ function vkAdlar() {
         if (a && !A.includes(a)) A.push(a);
       });
     } catch (_) {}
-    const anah = VK.stil + '|' + A.join('|');
+    const yol = (VK.yol = poiYol()),
+      anah = [VK.stil, yol, ...A].join('|');
     if (anah === VK.adK) return;
     VK.adK = anah;
-    if (!VK.suz) {
-      VK.suz = {};
-      VK_YER.forEach(id => {
-        try {
-          if (m.getLayer(id)) VK.suz[id] = m.getFilter(id) || true;
-        } catch (_) {}
-      });
-    }
-    VK_YER.forEach(id => {
-      const f = VK.suz[id];
-      if (!f) return;
-      const yok = ['!', ['in', ['coalesce', ['get', 'name:tr'], ['get', 'name:latin'], ['get', 'name']], ['literal', A]]];
+    if (!VK.suz) VK.suz = {};
+    const suz = (id, yok) => {
       try {
-        m.setFilter(id, A.length ? (f === true ? yok : ['all', f, yok]) : f === true ? null : f);
+        if (!m.getLayer(id)) return;
+        const f = (VK.suz[id] = VK.suz[id] || m.getFilter(id) || true);
+        m.setFilter(id, yok ? (f === true ? yok : ['all', f, yok]) : f === true ? null : f);
       } catch (_) {}
+    };
+    const ad_ = A.length && ['!', ['in', ['coalesce', ['get', 'name:tr'], ['get', 'name:latin'], ['get', 'name']], ['literal', A]]];
+    VK_YER.forEach(id => suz(id, ad_));
+    ['', '_ay'].forEach(e => {
+      suz('poi_onemli' + e, yol && VK_YOL);
+      if (m.getLayer('poi' + e)) m.setLayoutProperty('poi' + e, 'visibility', yol > 1 ? 'none' : 'visible');
     });
   } catch (_) {}
 }

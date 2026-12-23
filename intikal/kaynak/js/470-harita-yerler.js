@@ -246,10 +246,18 @@ function poiAlan() {
     return null;
   }
 }
+// Bu telefon yolda mı: intikal, konvoydaki araç ya da yol tarifi yürüyor
+function poiYolda() {
+  return watchId != null || AR.w != null || !!YT.nav;
+}
 /* O yakınlıkta görünen en düşük önem (0: hiçbiri). Giderken ekran sade kalır: yalnız istasyon, tesis ve hastane; öbürleri "Yolumda"
    satırlarından ve aramadan */
 function poiSeviye(z) {
-  return z < 11 ? 0 : z < 14.5 || watchId != null || AR.w != null || YT.nav ? 1 : z < 15.5 ? 2 : 3;
+  return z < 11 ? 0 : z < 14.5 || poiYolda() ? 1 : z < 15.5 ? 2 : 3;
+}
+// Haritanın kendi yer yazıları (030 vkAdlar): 0 hepsi yazar, 1 yolumuz var, 2 o yolda gidiyoruz
+function poiYol() {
+  return !yolum() ? 0 : poiYolda() ? 2 : 1;
 }
 // Yol yokken: haritanın ortasının çevresindeki yerler (harita bir ekran boyu kayınca ya da yakınlık basamağı değişince yeniden)
 async function poiCevre() {
@@ -324,6 +332,7 @@ function poiCiz() {
       POI.m.delete(kk);
     }
   if (a && a.z >= 12.5) isrAdlar(a.z);
+  if (VK.m && VK.yol !== poiYol()) vkAdlar();
 }
 // Mesafeyi gösterge biçimine çevirir: "12.4<small>km</small>"
 function poiMesafe(m) {

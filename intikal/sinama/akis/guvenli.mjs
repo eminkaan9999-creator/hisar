@@ -396,9 +396,9 @@ try {
   );
   r = await ara('benzinlik');
   yaz(
-    'arama: tür adı → kategori satırı ve en yakınlar',
-    r.length > 3 && r[0][0] === 'kat' && r[1][0] === 'sec' && /^Akaryakıt/.test(r[1][2]),
-    JSON.stringify(r.slice(0, 2))
+    'arama: tür adı → yalnız yolumuzdakiler, varış saatiyle (v261)',
+    r.length > 1 && r.every(x => x[0] === 'sec' && /varış\s\d\d\.\d\d/.test(x[2])),
+    JSON.stringify(r.slice(0, 3))
   );
   r = await ara('36S VK 87650 19200');
   yaz(

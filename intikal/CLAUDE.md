@@ -367,6 +367,8 @@ Kullanıcının sözü: "güzergah dışı benzinlik beni ilgilendirmiyor, sadec
   'düz'`) yol değildir. Yol biliniyorsa haritadaki yer simgeleri, kategori pencereleri, yapraktaki satırlar ve sesli yardımcı yalnız yolun üstündekileri
   verir: türe göre en çok `YOL_YAN` metre (akaryakıt ve lokanta 250 m, dinlenme tesisi 400 m, karakol 1 km, hastane 3 km). Karşı yakadaki (`yon`) ve
   geçilmiş olan çıkmaz; otoyolda yan yoldaki istasyon yazılmaz, yalnız otoyoldan girilen tesisler sayılır (`oto`, `yolOtoMu`).
+  Haritanın kendi akaryakıt, hastane, eczane ve karakol yazıları da o zaman çizilmez (yol dışındakiler oradan görünüyordu); giderken lokanta, dükkân,
+  durak yazıları da kalkar (030 `vkAdlar`; 13. ve 14. kademenin katmanları ayrıdır: `poi…`, `poi…_ay`). Cami, okul gibi yön bulduranlar durur.
 - **Görünüş**: açılan yaprakta "Yolumda" (`#yolYer`: sıradaki akaryakıt, mola yeri, lokanta, hastane; markası, varış saati, kalan yol). Kategori penceresi
   "Yolunuzda · 29 yer"; hiç yoksa "Yolunuzda yok" ve "Yakındakilere bak". Güzergah yokken "Yakınınızda". Pencere yol hesaplanmadan açıldıysa yol gelince
   kendiliğinden yolunkine döner (`katTazele`). Telefonda olmayan bölge varsa liste "yalnız telefonda kayıtlı yerler" der (`.eksik`): eksik liste tam

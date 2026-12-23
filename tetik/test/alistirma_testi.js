@@ -155,7 +155,7 @@ const DRILLS = [
       drills: Array.from(document.querySelectorAll('#drillList [data-drill]')).map(e => e.querySelector('.ln').firstChild.textContent),   // sürüm 39: altında amacı yazar
       lessons: Array.from(document.querySelectorAll('#drillList [data-lesson]')).map(e => e.querySelector('.ln').textContent), ch: document.getElementById('chRow').textContent,
       nav: Array.from(document.querySelectorAll('.nav button')).filter(b => getComputedStyle(b).display !== 'none').map(b => b.innerText.trim()) }));
-    check(JSON.stringify(L.secs) === JSON.stringify(['Günün Görevi', 'Antrenmanlar', 'Dersler']), 'Bölümler: GÜNÜN GÖREVİ, ANTRENMANLAR, DERSLER', L.secs);
+    check(JSON.stringify(L.secs) === JSON.stringify(['Günün Görevi', 'Takım', 'Antrenmanlar', 'Dersler']), 'Bölümler: GÜNÜN GÖREVİ, TAKIM, ANTRENMANLAR, DERSLER', L.secs);
     check(JSON.stringify(L.drills) === JSON.stringify(['Serbest Antrenman', 'Değerlendirme Testi', 'Atış Zamanlayıcısı', 'Par Ölçer', 'Ritmik Antrenman', 'Kılıf Çekiş Analizi']),
       'Ana listede sık kullanılan 6 antrenman; diğerleri kapalı "Diğer antrenmanlar" satırında', L.drills);
     await page.click('#drMore'); await sleep(150);

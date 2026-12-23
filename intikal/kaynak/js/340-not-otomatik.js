@@ -435,6 +435,7 @@ async function nbGonder() {
     }
     if (u === 0) return nbYenidenDene();
     if (!NB.kirli) return;
+    if (u && u.n && u.pv < CFG.pv && gzBekliyor()) gzNotKat(u.n); // güzergahın değişikliği de buradan gidecek (150)
     let taban = NB.taban;
     if (u && u.n && u.pv === CFG.pv) {
       if (!NB.zorla && nbJ(u.n) !== nbJ(CFG.n)) nbUygula(nbBirlestir(NB.taban, CFG.n, u.n));

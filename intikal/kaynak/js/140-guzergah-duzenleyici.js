@@ -22,10 +22,12 @@ function dzKodla(P) {
   });
   return P;
 }
-// Güncel güzergahın düzenlenebilir kopyası (her nokta eski sırasını _id olarak taşır)
+// Güncel güzergahın düzenlenebilir kopyası (her nokta eski sırasını _id olarak taşır). Biten intikalin gecesi yenisine taşınmaz (252)
 function dzKopya() {
+  const eski = konakEski() || konakBitti();
   return PTS.map((p, i) => {
     const q = p.slice();
+    if (eski && +q[6] === 2) q[6] = 0;
     q._id = i;
     return q;
   });
@@ -91,6 +93,11 @@ function gzrKonakYaz(sel, L) {
       A.map((x, i) => '<option value="' + (i + 1) + '">' + esc(x.kod + ' ' + (x.ad || '')) + '</option>').join('')
   );
   sel.value = String(1 + A.findIndex(x => x.kon));
+}
+// "Konaklama" satırında i. nokta seçildi (0: Yok): satırda yazan ilk gece oraya geçer, güzergahta ikinci bir gece varsa o durur
+function gzrKonakSec(P, i) {
+  const ilk = P.findIndex((p, j) => j && +p[6] === 2);
+  P.forEach((p, j) => (p[6] = i && j === i ? 2 : +p[6] === 2 && (!i || j === ilk) ? 0 : p[6]));
 }
 // Listeye tutamaktan sürükleyerek sıralama bağlar: sürüklerken yalnız transform değişir, sayfa kaymaz (tutamakta touch-action:none);
 // pencere gövdesinin kenarına gelince liste kendiliğinden kayar; bırakınca tasi(eski, yeni) bir kez çağrılır. Ok tuşları da taşır.
@@ -907,9 +914,11 @@ async function dzKaydet(P, sec) {
     const ni = eskiYeni[+pi];
     if (ni >= 0 && !P[ni]._yeniKonum) po[ni] = CFG.po[pi];
   });
+  const gece = !sec.uzak && P.some(p => +p[6] === 2 && +((p._id != null && PTS[p._id]) || [])[6] !== 2);
   PTS = P.map(p => p.slice(0, 7));
   CFG.p = PTS;
   if (sec.n) Object.assign((CFG.n = CFG.n || {}), sec.n);
+  if (!sec.uzak) konakKayitTazele(gece); // 252
   try {
     nbTuret(CFG.n);
   } catch (_) {}
@@ -948,6 +957,7 @@ async function dzKaydet(P, sec) {
   DZ.taslak = taslak || (acik ? dzKopya() : null);
   DZ.kirli = !!taslak;
   DZ.pv = CFG.pv;
+  konakPlanYenile(); // 252
   if (acik) {
     dzListe();
     dzBildiri(
@@ -960,7 +970,7 @@ async function dzKaydet(P, sec) {
       false
     );
   }
-  if (sec.sessiz) gzYay().catch(() => {});
+  if (sec.sessiz) gzYay(1).catch(() => {});
   else if (!sec.uzak) {
     const pv = CFG.pv,
       ok = await gzYay();
@@ -1174,7 +1184,7 @@ $('dzListe').addEventListener('input', e => {
 });
 $('dzKonak').addEventListener('change', e => {
   if (!DZ.taslak) return;
-  DZ.taslak.forEach((p, i) => (p[6] = i && i === +e.target.value ? 2 : +p[6] === 2 ? 0 : p[6]));
+  gzrKonakSec(DZ.taslak, +e.target.value);
   DZ.kirli = true;
 });
 $('dzListe').addEventListener('keydown', e => {

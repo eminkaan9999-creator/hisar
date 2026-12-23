@@ -422,7 +422,7 @@ function plOnizle() {
         Object.assign({ weight: 4, opacity: 0.9, dashArray: '8 6', interactive: false }, renk ? { color: renk } : {})
       ).addTo(PL.ly);
       const km_ = Math.round(rt.distance / 1000),
-        dk = Math.round(Math.max(rt.duration * YOL_PAY, rt.distance / EN_HIZ) / 60); // ana ekrandaki süreyle aynı (100 yolSuresi)
+        dk = Math.round(tarifSuresi(rt) / 60);
       PL.km = '~' + km_ + ' km · ~' + (dk >= 60 ? Math.floor(dk / 60) + ' sa ' : '') + (dk % 60) + ' dk';
       p.km = km_;
       yaz($('plKm'), PL.km);
@@ -776,9 +776,11 @@ $('plIc').addEventListener('change', e => {
   const t = e.target;
   if (t.tagName !== 'SELECT' || !PL.ak) return;
   if (t.id === 'plKonak') {
+    // satırda yazan ilk gece seçilen yere geçer; planda ikinci bir gece varsa durur (140 gzrKonakSec)
+    const ilk = PL.ak.n.findIndex((x, i) => i && x.m === 2);
     PL.ak.n.forEach((x, i) => {
       if (i && i === +t.value) x.m = 2;
-      else if (x.m === 2) delete x.m;
+      else if (x.m === 2 && (!+t.value || i === ilk)) delete x.m;
     });
     PL.kirli = true;
     return;

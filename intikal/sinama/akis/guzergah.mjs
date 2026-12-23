@@ -7,6 +7,7 @@
 //                                             haritada basılı tutarak ekleme, intikal sürerken onay
 //   node sinama/akis/guzergah.mjs esitleme    iki telefon: eşitleme, açık düzenleyiciye gelen değişiklik, bozuk kayıtlar (R3b-09),
 //                                             çevrimdışı düzenleme ve bağlantı gelince gönderme, özel karakterli ad
+//   node sinama/akis/guzergah.mjs notkat      çekim dışında değişen güzergah, bu arada öbür telefonda doldurulan notu silmez (v260)
 //   node sinama/akis/guzergah.mjs gecis       sürüm geçişi: v220'nin yazdığı güzergah ve planı yeni sürüm okur, yeninin yazdığını v220 okur
 //   node sinama/akis/guzergah.mjs plan        planlar: bugünkü güzergahtan plan, araç ve personel, arama, önizleme, kaydetme, dönüş planı,
 //                                             kaydedilmemiş plan, uygulama (yenilenme) ve silme
@@ -20,7 +21,7 @@
 //   node sinama/akis/guzergah.mjs iki         bugünkü intikal yoldayken yarınki plan yapılır (v259): iki intikal birbirinin yerine geçmez
 //   node sinama/akis/guzergah.mjs gunisik     gün ışığı: gündüz batım saati ve kalan süre; intikalde varış karanlığa kalınca uyarı
 //   node sinama/akis/guzergah.mjs sure        yolun kendi hızı (v260): dağ yolunda varış geç, ana ekran ve plan aynı süreyi yazar; önceden saklanan
-//                                             yolun hızı bir kez sorulur
+//                                             yolun hızı bir kez sorulur; otoyolda da konvoy hızı, yola çıkınca varış öne gelmez
 //   node sinama/akis/guzergah.mjs otuz        30 duraklı güzergah: açılış süresi, uzun listede kendiliğinden kayan sürükleme, paylaşımsız kayıt
 //   seçenekler: --v220=<içinde intikal/index.html olan v220 kökü> (ya da HISAR_V220)   --kok=<sınanan kök>
 //               --ekran=<ekran görüntüsü klasörü> (varsayılan sinama/akis/cikti/guzergah/ekran)   --gor (tarayıcıyı görünür aç)
@@ -763,6 +764,80 @@ function v220Koku() {
   for (let d = BURASI, i = 0; i < 8; i++, d = path.dirname(d)) adaylar.push(path.join(d, 'v220', 'hisar'));
   for (const a of adaylar) if (a && fs.existsSync(path.join(a, 'intikal', 'index.html'))) return path.resolve(a);
   return null;
+}
+
+/* Çekim dışındaki telefon güzergahı değiştirirken bilgi notu öbür telefonda dolduruluyor (v260): bağlanan telefon eski notunu yazmaz. Önce yalnız
+   not, sonra güzergah da not da iki telefonda değişmiştir */
+async function notkat(o) {
+  const K = o.kurulumYeni(undefined, {
+      oto: 2,
+      konu: '',
+      per: { sb: '', asb: '', uzm: '', er: '', top: '' },
+      arac: [{ plaka: '06 SNM 101', tip: 'arazi aracı', kom: 'Ütğm. Deneme ÜÇ', tel: '' }],
+      nv: 1
+    }),
+    A = await o.telefon('notkat-A', K, { profil: KISILER.kurucu, kurucu: true });
+  const durakAdi = async (t, i, ad) => {
+      await duzenleyiciAc(t);
+      await t.page.fill('#dzListe .gzr-ad[data-i="' + i + '"]', ad);
+      const ts = await toastSay(t);
+      await t.page.click('#dzKaydet');
+      await toastBekle(t, /öbür telefonlara gönderilecek$|bütün telefonlara gönderildi$/, ts);
+      await anaEkran(t);
+    },
+    notYaz = async (t, sec, v) => {
+      await t.page.evaluate(() => notAc());
+      await pencereBekle(t, 'ovNot');
+      if (!(await t.page.isVisible('#nbIc'))) await t.page.click('#nbBas');
+      await t.page.fill(sec, v);
+      await t.page.evaluate(() => document.activeElement.blur());
+      await anaEkran(t);
+    },
+    ozet = n => [((n || {}).per || {}).sb || '-', (((n || {}).arac || [])[0] || {}).tel || '-'].join(' '),
+    sunucuda = () => {
+      const g = gSatir(o.sunucu, K);
+      return g ? adlar(g.pts).slice(1, 3).join('|') + ' ' + ozet(g.n) : '';
+    };
+  await durakAdi(A, 2, 'Durak iki');
+  const B = await o.telefon('notkat-B', K, { profil: KISILER.bolukKomutani, yetkili: true });
+  await bekle(async () => adlar(await depoP(B))[2] === 'Durak iki', { zamanAsimi: 20000, aciklama: 'B güzergahı almadı' });
+  for (const [i, sb, tel] of [
+    [1, '5', '-'],
+    [2, '6', '0500 000 00 07']
+  ]) {
+    await cevrimdisi(A, true);
+    await durakAdi(A, 1, 'Durak A' + i);
+    if (i === 2) {
+      await notYaz(A, '#nbTel0', tel);
+      await durakAdi(B, 2, 'Durak B2');
+    }
+    await notYaz(B, '#nbP_sb', sb);
+    await bekle(() => sunucuda().endsWith(' ' + sb + ' -'), { zamanAsimi: 20000, aciklama: 'B notu göndermedi: ' + sunucuda() });
+    await cevrimdisi(A, false);
+    const son = 'Durak A' + i + '|Durak ' + (i === 1 ? 'iki' : 'B2') + ' ' + sb + ' ' + tel;
+    try {
+      await bekle(() => sunucuda() === son, { zamanAsimi: 25000 });
+    } catch (_) {
+      throw new Error('sunucuda "' + son + '" olmalı, "' + sunucuda() + '" var');
+    }
+    for (const t of [A, B]) {
+      await donus(t);
+      const ben = async () =>
+        adlar(await depoP(t))
+          .slice(1, 3)
+          .join('|') +
+        ' ' +
+        ozet((await t.depoOku('it_cfg')).n);
+      try {
+        await bekle(async () => (await ben()) === son, { zamanAsimi: 20000 });
+      } catch (_) {
+        throw new Error(t.ad + ' telefonunda "' + son + '" olmalı, "' + (await ben()) + '" var');
+      }
+    }
+  }
+  adim('internetsiz telefon güzergahı değiştirirken öbür telefonda doldurulan not bağlanınca silinmedi; ikisi de değişince birleşti');
+  await o.kapat(A);
+  await o.kapat(B);
 }
 
 async function gecis(o) {
@@ -1857,13 +1932,14 @@ async function sure(o) {
       return (+m[1] || 0) * 60 + (+m[2] || 0);
     },
     yakin = (a, b, pay) => Math.abs(a - b) <= pay;
+  let hizlar = [24, 11];
   dis.ayar.osrm = async url => {
     const y = dis._osrm(url);
     for (const r of y.routes || []) {
       r.duration = 0;
       r.legs.forEach((l, i) => {
         const p = y.waypoints[i].location;
-        l.duration = l.distance / (mesafe([p[1], p[0]], [+hizli[4], +hizli[5]]) < 3000 ? 24 : 11);
+        l.duration = l.distance / (mesafe([p[1], p[0]], [+hizli[4], +hizli[5]]) < 3000 ? hizlar[0] : hizlar[1]);
         r.duration += l.duration;
       });
     }
@@ -1910,6 +1986,49 @@ async function sure(o) {
     );
     adim('önceden saklanan yolun süresi de açılışta kendiliğinden düzeldi');
     await o.kapat(A);
+
+    // otoyolda tarif 120 km/sa ister, konvoy 80 sayılır: köy yolunun yavaşlığı otoyolda kapatılmış sayılmaz; yola çıkınca varış öne gelmez
+    hizlar = [33, 7];
+    const K2 = o.kurulumYeni(),
+      B = await o.telefon('sure-oto', K2, { profil: KISILER.kurucu, kurucu: true, konum: [+hizli[4], +hizli[5]] }),
+      ana2 = async () => (await B.page.textContent('#anaGuz')).replace(/\s+/g, ' '),
+      olmali2 = uz.reduce((t, d, i) => t + d / (i ? 7 / 1.1 : 22.2), 0) / 60;
+    await bekle(async () => yakin(dk(await ana2()), olmali2, 3), { zamanAsimi: 20000, aciklama: 'karışık yolun süresi: ' + olmali2 });
+    await duzenleyiciAc(B);
+    await B.page.click('#dzPlanB');
+    await pencereBekle(B, 'ovPlan');
+    await B.page.click('[data-is="plAkKay"]');
+    await B.page.waitForFunction(() => /^~\d+ km · ~/.test(document.getElementById('plKm').textContent), null, { timeout: 20000 });
+    const pl2 = dk(await B.page.textContent('#plKm'));
+    dogrula(yakin(pl2, olmali2, 3), 'karışık yolda plan ana ekranla aynı olmalı: ' + pl2 + ' / ' + Math.round(olmali2));
+    await anaEkran(B);
+    const c = N[0],
+      e = N[1],
+      f = 3000 / mesafe(c, e),
+      yolIste2 = () => o.sunucu.istekBul(k => /project-osrm/.test(k.ad + k.yol)).length,
+      once2 = yolIste2();
+    await takipBaslat(B);
+    for (let i = 1; i <= 6; i++) {
+      await B.konumAyarla(c[0] + ((e[0] - c[0]) * f * i) / 6, c[1] + ((e[1] - c[1]) * f * i) / 6, { hiz: 20 });
+      await B.page.waitForTimeout(1200);
+    }
+    await bekle(() => yolIste2() > once2, { zamanAsimi: 30000, aciklama: 'kalan yolun tarifi istenmedi' });
+    await B.page.waitForTimeout(1500);
+    const kal = await B.page.evaluate(() => (eta(3) - Date.now()) / 60000),
+      kalOlmali = olmali2 - 3000 / 22.2 / 60;
+    dogrula(kal > kalOlmali - 4, 'yolda kalan süre plandakinden kısa olmamalı: ' + Math.round(kal) + ' / ' + Math.round(kalOlmali));
+    adim(
+      'otoyol ve köy yolu: ana ekran ' +
+        dk(await ana2()) +
+        ', plan ' +
+        pl2 +
+        ', yolda kalan ' +
+        Math.round(kal) +
+        ' dk (olması gereken ' +
+        Math.round(kalOlmali) +
+        ')'
+    );
+    await o.kapat(B);
   } finally {
     dis.ayar.osrm = 'sahte';
   }
@@ -1994,6 +2113,7 @@ async function otuz(o) {
 const BOLUMLER = {
   duzen: { aciklama: 'düzenleyici: arama, ekleme, ad, silme, sıralama, kaydetme, taslak, haritadan seçme, onay', kos: duzen },
   esitleme: { aciklama: 'iki telefon: eşitleme, uzak değişiklik, bozuk kayıt, çevrimdışı, özel karakter', kos: esitleme },
+  notkat: { aciklama: 'bir telefon çekim dışında güzergahı değiştirir, öbürü bilgi notunu doldurur (v260)', kos: notkat },
   gecis: { aciklama: 'sürüm geçişi: v220 ↔ yeni (güzergah ve plan)', kos: gecis },
   plan: { aciklama: 'planlar: oluştur, kaydet, dönüş, taslak, haritadan, uygula, sil', kos: plan },
   hava: { aciklama: 'hava kutusu, ayrıntı, elle yağış, gün ışığı, güzergahta hava', kos: hava },
@@ -2025,8 +2145,8 @@ async function main() {
     tasma: [],
     ekranlar: [],
     /** Her bölüm kendi kanalını kullanır (bölümler birbirinin güzergahını değiştirmez). */
-    kurulumYeni(noktalar = ORNEK_NOKTALAR) {
-      const K = kurulumUret({ birlik: 'Sınama Taburu', noktalar });
+    kurulumYeni(noktalar = ORNEK_NOKTALAR, iletisim) {
+      const K = kurulumUret({ birlik: 'Sınama Taburu', noktalar, iletisim });
       kurulumTanit(dunya.sunucu, K);
       return K;
     },

@@ -85,8 +85,9 @@ async function gzGonder(o) {
   }
 }
 // Bu telefonda yapılan değişikliği gönderir; gönderilemezse bekleyen olarak işaretlenir (bağlantı gelince yeniden denenir).
-// true: gönderildi · false: gönderilemedi · null: paylaşımsız kurulum (gönderilecek yer yok)
-async function gzYay() {
+// true: gönderildi · false: gönderilemedi · null: paylaşımsız kurulum (gönderilecek yer yok). oku: değişiklik kendiliğinden yapıldı,
+// kaydedilmeden önce sunucudaki son hâli okunmadı (gzSonHal)
+async function gzYay(oku) {
   const pv = CFG.pv;
   if (!(CFG && CFG.c)) {
     gzBekleYaz(0);
@@ -94,9 +95,9 @@ async function gzYay() {
   }
   gzBekleYaz(pv);
   GZ.yenidenT = Date.now();
-  // süren okuma önce biter: başka telefonda da değişmişse iki değişiklik birleşir (gzCatisma), öbürü ezilmez
-  if (GZ.okuyor) {
-    await GZ.okuyor.catch(() => {});
+  // önce sunucudaki son hâl okunur: başka telefonda da değişmişse iki değişiklik birleşir (gzCatisma, gzNotKat), öbürü ezilmez
+  if (GZ.okuyor || (oku && Date.now() - GZ.okunduT > 5000)) {
+    await (GZ.okuyor || Promise.race([gzOku(), new Promise(r => setTimeout(r, 5000))])).catch(() => {});
     if (CFG.pv !== pv || !gzBekliyor()) return true;
   }
   // sunucuda sonradan kurulan intikal bekliyor: süren intikalin değişikliği onun üstüne yazılmaz, satırına eklenir
@@ -201,6 +202,23 @@ function nAl(n) {
     nbUzakGeldi();
   } catch (_) {}
   if (!NB.kirli) store.del('it_nbKirli');
+}
+/* Bu telefondaki güzergah gönderilmeyi bekliyor: sunucudaki notta (n) bu arada başka telefonda doldurulan yerler buradakiyle birleşir (v260).
+   Çekim yokken güzergahı değiştiren telefon bağlanınca eski notunu da yazıyor, o bilgiler bütün telefonlardan siliniyordu. Gecenin yeri ve
+   kalkış saati (252) güzergahla gider, notun sürümünü (nv) ilerletmez: sonra konan gece geçerlidir */
+function gzNotKat(n) {
+  const b = CFG.n,
+    t = NB.taban;
+  if (!n || !b || gzIid(n) !== gzIid()) return;
+  const g = (+n.kz || 0) > (+b.kz || 0) ? n : b,
+    gece = { ks: g.ks, kz: g.kz, ky: [...new Set([b.ky, n.ky].join(';').split(';'))].filter(Boolean).join(';') };
+  if (!NB.zorla && (n.nv || 0) > ((t && t.nv) || 0)) {
+    NB.taban = nbKopya(n);
+    nbUygula(nbBirlestir(t, b, n));
+    if (NB.kirli) store.set('it_nbKirli', { taban: NB.taban });
+  }
+  Object.keys(gece).forEach(k => (gece[k] ? (CFG.n[k] = gece[k]) : delete CFG.n[k]));
+  store.set('it_cfg', CFG);
 }
 // Noktanın yerleri: bulunduğu yer ve gidilen yola alınmışsa (393) plandaki yeri
 const gzYerler = p => [[+p[4], +p[5]], syAsil(p).ll];
@@ -382,7 +400,7 @@ async function gzCatisma(o) {
   L_.forEach(p => delete p._id);
   const P = gzEsle(L_, PTS.map(gzYerler));
   P.forEach((p, i) => L_[i]._yeniKonum && (p._yeniKonum = 1));
-  if (o.n && (o.n.nv || 0) > ((CFG.n && CFG.n.nv) || 0) && !nbYaziyor()) nAl(o.n);
+  gzNotKat(o.n);
   gzBekleYaz(0);
   GZ.taban = { pv: o.pv, p: o.pts.map(p => p.slice(0, 7)) };
   await dzKaydet(P, { sessiz: 1, sabit: 1, birles: 1 });
@@ -427,7 +445,13 @@ async function gzUygula(o, yayin) {
         store.set('it_cfg', CFG);
         nbTazele();
       }
-    } else gzYenidenGonder();
+    } else {
+      if (gzBekliyor()) {
+        gzNotKat(o.n);
+        konakKayitTazele();
+      }
+      gzYenidenGonder();
+    }
     return 1;
   }
   /* başka intikal mi? (başka telefonda plan / hızlı konvoy kuruldu ya da güzergahın uçları değişti) */
@@ -482,6 +506,7 @@ async function gzUygula(o, yayin) {
   if (fark && !fark.length) {
     /* noktalar aynı, yalnız sürüm ilerlemiş: haritayı baştan çizmeye gerek yok */
     if (nVar && (o.n.nv || 0) >= benNv && !nbYaziyor()) nAl(o.n);
+    else if (nVar && CFG.n) ['ks', 'ky', 'kz'].forEach(k => (CFG.n[k] = o.n[k] || '')); // gecenin kalkış saati değişmiş olabilir (252)
     nbPvAta(o.pv);
     nbGoc();
     try {
@@ -489,6 +514,8 @@ async function gzUygula(o, yayin) {
     } catch (_) {}
     store.set('it_cfg', CFG);
     nbTazele();
+    render(false);
+    konakPlanYenile();
     return 1;
   }
   if (nVar) nAl(o.n);

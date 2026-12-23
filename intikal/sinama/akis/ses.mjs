@@ -1268,7 +1268,10 @@ try {
         'geceyi yolda geçireceğiz'
       ].map(s => asistanAnla(s).yer || '')
     );
-    dogrula(isYeri.join() === 'Ilgaz,Ilgaz,Ilgaz,Ilgaz,Ilgaz,YKN-2,YKN-2,sıradaki nokta,,,,', 'mola ve konaklama yeri: ' + isYeri.join());
+    dogrula(
+      isYeri.join() === 'Ilgaz,Ilgaz,Ilgaz,Ilgaz,Ilgaz,YKN-2,YKN-2,sıradaki nokta,Ilgaz,,,',
+      'mola ve konaklama yeri: ' + isYeri.join()
+    );
     /* bildirimin konusu: olumsuz parça ("yaralı yok"), "ama önemli değil" ve ricalar ("çağırır mısın") haberi düşürmez. Bunların hepsine
        "Tamam, bildirim göndermiyorum" deniyor, kaza haberi konvoya gitmiyordu (v259) */
     const OLAY = {

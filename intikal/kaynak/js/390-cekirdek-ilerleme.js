@@ -686,6 +686,7 @@ function intikalYeniden() {
     if (CFG.sb) CFG.sb[tk] = '';
     nbDegisti();
   }
+  konakPlanSil(1); // biten intikalin gecesi yeniden sayılmaz (252)
   intikalSifirla([yon]);
   // biten notun elle düzeltilmiş metni ve "Tamamlayıcı Not" sırası yeni intikale taşınmaz (v259)
   nbKutuSifirla();
@@ -850,6 +851,7 @@ async function startStop(sec) {
     AM.t = sonK.d[2];
   }
   if (!acilis && !gecilen.size) {
+    konakPlanSil(); // gidişin gecesi dönüşe kalmaz (252)
     syBicimSil(); // yeni intikal (dönüş de): çizgi noktaların arasındaki olağan yola döner (393)
     sesNoktaSil(); // aynı gün ikinci intikalde noktalar yeniden söylenir (160)
   }

@@ -128,23 +128,44 @@ function asistanAnla(ham) {
     bitis = /(mola|konakla)\w*\s*(bitti|bitir|sona|tamam|bit\b|son\b)/.test(s),
     // "yola devam ediyoruz", "hareket ettik": iş şimdi yapılmıştır
     devam = /(yola|harekete|intikale)\s*devam|devam ediyoruz|hareket (ediyoruz|ettik)|yola (cikiyoruz|ciktik)|moladan cik/.test(s);
-  const kalinan = !bitis && !sorulan && !AS_KONAK.test(s) ? asKalinan(ham, s) : ''; // "gece Ilıca'da kalacağız"
-  if (!bitis && !sorulan && (kalinan || AS_KONAK.test(s))) {
+  const yatacak = AS_YATACAK.test(s),
+    kalinan = !bitis && !sorulan && !yatacak && !AS_KONAK.test(s) ? asKalinan(ham, s) : ''; // "gece Ilıca'da kalacağız"
+  if (!bitis && !sorulan && !yatacak && (kalinan || AS_KONAK.test(s))) {
+    // "konaklayacağımız yeri söyle": planlanan gece sorulur
+    if (goster && !kalk) return { tip: 'molaSoru', yer: true, kon: true };
     /* "burada konaklamıyoruz", "gece burada kalmayacağız", "konaklamayı kaldır": konaklama başlamaz, varsa planı kalkar. Başka işin olumsuzu
-       ("acele etmeyin", "altıdan önce çıkmayacağız") sayılmaz. "gece burada konakladık, yola devam ediyoruz" konaklamayı bitirir */
-    const burada = /(^| )(burada|surada|sabaha kadar)( |$)/.test(s),
-      yer = kalinan || asIsYeri(ham, s, AS_KONAK),
-      EK = '(m[ae](y[aei][cln]\\w*|yiz|d[iu]\\w*|dan|den|z\\w*|sin\\w*)|m[iu]yor\\w*)( |$)',
+       ("acele etmeyin", "altıdan önce çıkmayacağız") sayılmaz; iptalin olumsuzu ("konaklamayı iptal etmeyin", "planı silme") hiçbir şeyi
+       değiştirmez. "gece burada konakladık, yola devam ediyoruz" konaklamayı bitirir */
+    const burada =
+        /(^| )(burada(y[iu][zm])?|surada|sabaha kadar)(?! degil)( |$)|konaklama yer\w*(deyiz|dayiz| vardik| geldik| ulastik)( |$)/.test(s),
+      yer = kalinan || asIsYeri(ham, s, AS_KONAK, 1),
+      EK = '(m[ae](y[aei][cln]\\w*|yiz|d[iu]\\w*|d[ae]n(?! sonra)|z\\w*|sin\\w*)|m[iu]yor\\w*)( |$)',
+      koru = new RegExp(
+        'konaklama\\w* (\\w+ ){0,3}(iptal (et|ed[ie]l|ol)|sil(in)?|kaldir(il)?|cikar|unut|degistir|boz|planla|belirle|sec|ekle|yaz|ver|baslat)(m[ae]( |$)|' +
+          EK +
+          ')|vazgec' +
+          EK
+      ).test(s),
       olumsuz =
         new RegExp('(konakla|gecele)' + EK).test(s) ||
-        /konaklama\w* ((plan|yer|mola)\w* )?(yok|iptal|istem|yapm|sil|kaldir)|vazgec/.test(s) ||
-        (!/(konakla|gecele)(?!m)/.test(s) && new RegExp('(gecir|sabahla|yat|kal|dur|uyu)' + EK).test(s));
+        /konaklama\w* ((plan|yer|mola)\w* )?(yok|istem|yapm)|konaklama\w* (\w+ ){0,3}(iptal|sil|kaldir|cikar)|vazgec/.test(s) ||
+        (!/(konakla|gecele)(?!m)/.test(s) && new RegExp('(gecir|sabahla|yat|kal|dur|uyu)' + EK).test(s)),
+      gece = asGeceSay(s) > 1 ? asGeceSay(s) : undefined;
+    if (koru) return { tip: 'olmaz', ne: 'koru' };
     if (!olumsuz && (kalk || !devam || !/(konakladik|geceledik|gecirdik|konaklama\w* yaptik)/.test(s))) {
       // "yarın Ilgaz'da konaklayacağız", "Ilgaz'a varınca konaklayacağız", "konaklama planla": daha konaklanmıyor, gece planlanır (780
       // asKonakPlan)
-      const planla = /(^| )(planla|belirle|sec|ayarla|isaretle|degistir)\w*( |$)|konaklama yer|(^| )(orada|sirada\w*|sonraki)( |$)/.test(s);
-      if (!burada && (planla || asSonraMi(s, AS_KONAK))) return { tip: 'sonraya', kon: 1, kalk, yer };
-      return { tip: 'konakla', kalk, yer, burada };
+      const planla =
+          /(^| )(planla|belirle|sec|ayarla|isaretle|degistir)\w*( |$)|konaklama yer|(^| )(orada|sirada\w*|sonraki|varip|ulasip)( |$)/.test(
+            s
+          ),
+        // "konaklıyoruz", "konaklamalı mola ver": konaklama şimdidir (gelecek zaman gibi beklenmez)
+        simdi =
+          /(konakl|gecel|kal|yat|uyu)[iu]yor|konaklama(ya|li|yi)? (mola\w* )?(ver|baslat|basla|gec|yaz)(in|iz|tik|dik|iyoruz)?( |$)/.test(
+            s
+          );
+      if (!burada && (planla || asSonraMi(s, kalinan ? AS_KALIN : AS_KONAK))) return { tip: 'sonraya', kon: 1, kalk, yer, gece };
+      return { tip: 'konakla', kalk, yer, burada, gece, simdi };
     }
     if (olumsuz && !devam) return { tip: 'olmaz', ne: 'konak', yer, burada };
   }
@@ -154,7 +175,7 @@ function asistanAnla(ham) {
   /* Mola ve kalkış: yalnız açık ve şimdiki söz iş yapar. "mola bitti mi" (soru, asCekirdek), "molayı bitirme" (olumsuz), "on dakika sonra
      hareket ediyoruz", "Ilgaz'ı geçtikten sonra mola verelim" (sonraya) saatleri yazmaz (v259) */
   const YOLA = /(yola|harekete|intikale)\s*devam|devam et|devam ed|hareket et|hareket ed|yola cik|moladan cik/,
-    MOLA = /^mola$|mola\w*\s*(ver|basla|yap)\w*/;
+    MOLA = /^mola$|mola\w*\s*(ver|basla|yap)\w*|molaya gec\w*/;
   if (!sorulan && (bitis || YOLA.test(s) || MOLA.test(s))) {
     const ver = !bitis && MOLA.test(s) && !(devam && /mola\w*\s*(ver|yap)[dt]i/.test(s));
     if (asOlumsuzMu(s, bitis ? /(mola|konakla)/ : ver ? /mola/ : YOLA) || /mola\w* (yok|iptal|istemi\w*)/.test(s))
@@ -174,7 +195,7 @@ function asistanAnla(ham) {
     const y = [
       [/(^| )(karakol|jandarma|emniyet mudurlu|polis (merkez|karakol|nokta))\w*/, 'Polis'],
       [/(^| )(lokanta|restoran|restorant|yemek y(e|iy))\w*/, 'Restoran'],
-      [/(^| )(otel|pansiyon)\w*/, 'Otel'],
+      [/(^| )(otel|pansiyon)\w*|\b(konaklayacak|kalacak|yatacak)( bir| uygun)* yer/, 'Otel'],
       [/(^| )(dinlenme (tesis|yer)|mola yer|tesis)\w*/, 'Dinlenme'],
       [/(^| )(market|bakkal)\w*/, 'Market'],
       [/(^| )(cami|mescit)\w*/, 'Cami']
@@ -264,19 +285,35 @@ const AS_SAYI = {
 };
 const AS_SIRA = ['birinci', 'ikinci', 'ucuncu', 'dorduncu', 'besinci', 'altinci', 'yedinci', 'sekizinci', 'dokuzuncu', 'onuncu'];
 const AS_KONAK =
-  /konakl(a|iyor)|gecele(y|m)|gece\w* burada|burada (bu )?(gece\w*|sabahla\w*|yatac\w*|yatiyor\w*|uyuyac\w*)|sabaha kadar bura/;
+    /konakl(a|iyor)|gecele(y|m)|gece\w* burada|aksam\w* burada (kal(m|ac|iyor)|yat)|burada (bu )?(gece\w*|sabahla\w*|yatac\w*|yatiyor\w*|uyuyac\w*)|sabaha kadar bura/,
+  // "Ilgaz'da kalacağız", "geceyi Ilgaz'da geçiriyoruz": konaklama yalnız konvoyun kendisi içindir ("bir araç Ilgaz'da kalacak" değildir)
+  AS_KALIN =
+    /\b((kal|gecir|yat|uyu|sabahla)(y|m[ae]y)?((aca|ece)[gk]i[mz]|[ae]l[iu]m)|(kal|gecir|yat|uyu|sabahl)m?[iu]yoru[mz]|(kal|yat)i?caz|(kal|yat|uyu|gecir)m[ae](k|m[iu]z) (ist|gerek|lazim|zorunda)\w*)\b/,
+  // "kalacak yer yok", "konaklayacak yer bul": yer aranıyordur
+  AS_YATACAK = /\b(konaklayacak|kalacak|yatacak|geceleyecek)( bir| uygun)* (yer|otel|tesis|misafirhane|pansiyon)/;
+// "iki gece", "3 gece": kaç gece (2-7; söylenmediyse 1)
+function asGeceSay(s) {
+  const m = /(\S+ )?\b(\w+) gece(yi|lik|ligine)?( |$)/.exec(s),
+    n = m && m[1] !== 'ykn ' ? +m[2] || AS_SAYI[m[2]] : 0;
+  return n > 1 && n < 8 ? n : 1;
+}
 /* Sözdeki kalkış saati (ms; yoksa 0): "sabah altıda", "yarın sekiz buçukta", "kalkış 06:30", "akşam dokuzda". s: asSade metni. Süre ("iki
-   saat sonra", "on dakika") ve olmuş işin saati ("saat 3'te mola verdik") kalkış saati değildir. "Akşam", "gece" ve "öğleden sonra" yalnız
-   önünde durduğu saati değiştirir ("bu akşam buradayız, sabah altıda çıkacağız"). En az 3 saat sonrası alınır; "iki gece" günü ileri atar */
+   saat sonra", "on dakika") ve olmuş işin saati ("saat 3'te mola verdik") kalkış saati değildir. Konaklama sözünde saat ancak kalkışın yanında
+   ("yedide çıkacağız", "kalkış yedi") ya da "sabah" ile söylendiyse kalkıştır: "akşam sekizde Ilgaz'da konaklayacağız" kalkışı 20.00
+   yazıyordu; "sabah altıda çıkıp akşam Ilgaz'da konaklayacağız" oradan kalkış değildir (v260). "Akşam", "gece" ve "öğleden sonra" yalnız
+   önünde durduğu saati değiştirir ("bu akşam buradayız, sabah altıda çıkacağız"). "İki gece" günü ileri atar */
 function asKalkis(s, an) {
-  if (!/(^| )(sabah|sabahleyin|aksam|gece|ogle\w*|yarin|saat|kalkis\w*)( |$)/.test(s) || /(^| )(kala|ceyrek)( |$)/.test(s)) return 0;
+  const kon = Math.min(...[AS_KONAK, AS_KALIN].map(r => s.search(r)).map(i => (i < 0 ? Infinity : i))),
+    burada = /(^| )(burada|surada)/.test(s);
+  if (
+    (kon === Infinity && !/(^| )(sabah|sabahleyin|aksam|gece|ogle\w*|yarin|saat|kalkis\w*)( |$)/.test(s)) ||
+    /(^| )(kala|ceyrek)( |$)/.test(s)
+  )
+    return 0;
   const K = s.split(' '),
     soy = w => w.replace(/(da|de|ta|te|ya|ye)$/, ''),
-    sayi = w => (/^\d+$/.test(w) ? +w : AS_SAYI[w] != null ? AS_SAYI[w] : AS_SAYI[soy(w)]);
-  let sa = -1,
-    dk = 0,
-    gece = 0,
-    gun = '';
+    sayi = w => (/^\d+$/.test(w) ? +w : AS_SAYI[w] != null ? AS_SAYI[w] : AS_SAYI[soy(w)]),
+    A = []; // sözdeki saatler { sa, dk, gun, p: kalkışa yakınlığı }
   for (let i = 0; i < K.length; i++) {
     const m = /^(\d{1,2}):(\d{2})$/.exec(K[i]);
     let x = m ? +m[1] : sayi(K[i]),
@@ -291,11 +328,8 @@ function asKalkis(s, an) {
       if (d % 10 === 0 && sayi(K[n] || '') < 10 && !/^\d/.test(K[n])) d += sayi(K[n++]);
     }
     const son = K[n] || '';
-    if (/^gece/.test(son)) {
-      gece = x;
-      continue;
-    }
     if (
+      /^gece/.test(son) ||
       /^(dakika|dk|kilometre|km|metre|arac\w*|kisi\w*|gun\w*)$/.test(son) ||
       (son === 'saat' && /^(sonra|icinde|var|mola|dinlen|durdu|bekle)/.test(K[n + 1] || '')) ||
       /^((de|da|te|ta) )?((burada|buraya|mola) )?(verdi|yapti|durdu|konakladi|geceledi|geldi|vardi|ulasti|girdi|yatti)/.test(
@@ -303,21 +337,43 @@ function asKalkis(s, an) {
       )
     )
       continue;
-    sa = x;
-    dk = d;
-    gun =
-      (/(^| )(aksam\w*|gece|ogle|oglen|ogleyin|ogleden sonra|ikindi\w*)( ustu| dogru| vakti)?( saat)?$/.exec(K.slice(0, i).join(' ')) ||
-        [])[2] || '';
+    const on = K.slice(0, i).join(' '),
+      kalan = K.slice(n).join(' '),
+      yola =
+        /^(?:(?!konak|gece|kal[aidm]|yat|uyu|sabah|var|ulas|gel|gir|mola|yemek|kahvalt)\S+ ){0,4}?(cik|hareket|devam|ayril|yola|kalk)/.exec(
+          kalan
+        ),
+      once = on.length < kon && kon < Infinity && !burada && !/uzere|sekilde/.test(kalan);
+    A.push({
+      sa: x,
+      dk: d,
+      gun: (/(^| )(aksam\w*|gece|ogle|oglen|ogleyin|ogleden sonra|ikindi\w*)( ustu| dogru| vakti)?( saat)?$/.exec(on) || [])[2] || '',
+      p: once
+        ? 0
+        : /(^| )(kalkis|cikis|hareket)\w*( saat\w*)?( yarin| sabah| aksam| saat| da| de)*$/.test(on)
+          ? 4
+          : yola
+            ? yola[1] === 'kalk'
+              ? 2 // "altıda kalkıp yedide çıkacağız"
+              : 3
+            : /(^| )(sabah|sabahleyin)( saat)?$/.test(on) || kon === Infinity
+              ? 1
+              : 0
+    });
     i = n - 1;
   }
-  if (sa < 0 && gece > 1 && gece < 8) return konakOneri(an) + (gece - 1) * 86400e3; // "iki gece buradayız": saat söylenmedi
-  if (sa < 0 || dk > 59) return 0;
+  const en = Math.max(0, ...A.map(x => Math.min(x.p, 3))),
+    sec = en ? A.filter(x => Math.min(x.p, 3) === en).pop() : null;
+  if (!sec || sec.dk > 59) return 0;
+  const { dk, gun } = sec,
+    gece = asGeceSay(s);
+  let sa = sec.sa;
   if (sa < 12 && gun && (gun === 'gece' ? sa > 7 : !/^ogle(n|yin)?$/.test(gun) || sa < 7)) sa += 12;
   const d = new Date(an);
   d.setHours(sa, dk, 0, 0);
   if (/(^| )yarin( |$)/.test(s) && new Date(an).getHours() > 3) d.setDate(d.getDate() + 1);
   while (d.getTime() < an + (/kalkis|cikis|saat|sabah|aksam|ogle|yarin/.test(s) ? 60000 : 3 * 3600e3)) d.setDate(d.getDate() + 1);
-  if (gece > 1 && gece < 8) d.setDate(d.getDate() + gece - 1);
+  if (gece > 1) d.setDate(d.getDate() + gece - 1);
   return d.getTime();
 }
 /* Hatırlatma sözünü çözer: { tip, dk, abs, metin }. Süre: "1 saat 30 dakika sonra", "yarım saat", "iki buçuk saat"; saat: "saat 3'te",
@@ -549,37 +605,153 @@ function asSonraMi(s, rx) {
     (!!m && (AS_SAYI[m[1]] != null || /^(\d+|bucuk)$/.test(m[1])) && AS_GELECEK.test(s.slice(i)))
   );
 }
-/* Molanın ya da konaklamanın yapılacağı, adı söylenen yer ("Ilgaz'da konaklayacağız" → "Ilgaz"); "burada" denmişse, iş oluyorsa ("Ilgaz'da
-   mola veriyoruz") ya da yer söylenmemişse ''. Buradan uzaktaysa iş şimdi başlamaz (780 asUzakYer) */
-function asIsYeri(ham, s, rx) {
+const AS_ZAMAN =
+    /^(bu|o|ayni|ertesi|yarin|bugun|gece(yi|ye|si|leyin|lik|ligine)?|aksam(a|i|ki|leyin|ustu)?|sabah(a|i|leyin)?|ogle(n|yin|den)?|ikindi\w*|simdi|artik|hemen|saat\w*|sonra|once|dogru|gibi|civarinda|sularinda|bucuk\w*|mola\w*|olarak|biz|hep\w*|birlikte|beraber|konvoy\w*|komutanim|lutfen|insallah|yine|tekrar)$/,
+  // yerin türü (ekleriyle), kendinden önceki kelimeyle ad olan yerler ("Ilgaz Dağı") ve "-da" alan ama yer olmayanlar ("trafikte kalacağız")
+  AS_YER_TUR =
+    /^((?:ilce|merkez|mevki|koy|kasaba|sehir|sehr|misafirhane|otel|hotel|pansiyon|garnizon|kisla|tesis|yurt|kamp|arazi|(?:ordu|ogretmen|polis|konuk|misafir)?ev)(?:ler)?(?:s?[iu])?)(?:n?d[ae]|t[ae]|n?[ae]|y[ae])?(?:ki)?$/,
+  AS_YER_BURUN = /^(dag|gecid|gol|yayla|tepe|kavsag|kopru|baraj|bel|bogaz|vadi|orman|park)s?[iu]$/,
+  AS_YER_DEGIL =
+    /^(ora|bura|sura|yer(in?)?|yol|trafik|kuyruk|karanlik|acik|kar|camur|yagmur|soguk|gunes|geri|ileri|ara|yan|ust|alt|son|zor|dar|arac|araba|mahsur|hava|guzergah|rota|plan|not|liste|rapor|intikal|harita)$/;
+let AS_ILCE = null;
+// Sade kelime bir ilçenin adı mı
+function asIlceMi(w) {
+  if (!AS_ILCE) AS_ILCE = new Set(ilceListe().map(x => asSade(x.ad)));
+  return AS_ILCE.has(w);
+}
+// Sözün sade kelimeleri (W) ve yazıldığı gibi hâlleri (O)
+function asKelime(ham, s) {
+  const W = s.split(' '),
+    O = String(ham)
+      .split(/[^\p{L}\p{N}:]+/u)
+      .filter(Boolean);
+  return { W, O: O.length === W.length ? O : W };
+}
+/* Kelimelerin a–b arasında, eki olan ("Ilgaz'a", "Ilgaz'da"), ilçe ya da güzergah noktası olan son yer: "Ilgaz'a gidip orada konaklayacağız".
+   de: yalnız "Ilgaz'da" */
+function asBilinenYer(ham, s, a, b, de) {
+  const { W, O } = asKelime(ham, s),
+    ek = de ? '(n?d[ae]|t[ae])$' : '(y?[ae]|n?d[ae]|t[ae])$';
+  for (let i = Math.min(b, W.length) - 1; i >= a; i--) {
+    const k = new RegExp('^' + ek).test(W[i + 1] || '') ? W[i] : (new RegExp('^(\\w{3,}?)' + ek).exec(W[i]) || [])[1],
+      ad_ = k && O[i].slice(0, k.length);
+    if (k && k.length > 2 && !AS_ZAMAN.test(k) && !AS_YER_DEGIL.test(k) && (asIlceMi(k) || asNoktaBul(ad_) > 0)) return ad_;
+  }
+  return '';
+}
+/* Kelimelerin a–b arasındaki bölümünün sonunda söylenen yer: "Ilgaz", "YKN-2", "sıradaki nokta"; yoksa ''. Zaman ("bu gece", "akşam yedide"), gece
+   sayısı ("bir gece"), varış ("varıp") ve yerin türü ("Ilgaz'daki otelde", "Kastamonu Öğretmenevi'nde") ad değildir; yalnız türü söylendiyse o
+   döner ("otel"). kip: 'e' "Ilgaz'a konaklama ekle", "Ilgaz'ı konaklama yeri yap"; 'k' "konaklamayı Ilgaz'a al"; 'y' "konaklama yeri Ilgaz olsun" (ek
+   aranmaz) */
+function asYerAyir(ham, s, a, b, kip) {
+  const { W, O } = asKelime(ham, s),
+    EK = /^(n?d[ae]|t[ae])(ki)?$/, // kesme işaretinden sonraki ek ayrı kelimedir: "ilgaz da"
+    say = w => /^\d{1,2}(:\d\d)?$/.test(w) || AS_SAYI[w] != null || AS_SAYI[w.replace(/(da|de|ta|te|ya|ye)$/, '')] != null,
+    ozgun = (i, uz) => O[i].slice(0, uz);
+  let n = b,
+    varis = false;
+  const atla = () => {
+    for (; n > a; n--) {
+      const w = W[n - 1],
+        o = n - 2 >= a ? W[n - 2] : '';
+      if (/^(n?d[ae]|t[ae]|y?[ae])$/.test(w) && say(o) && W[n - 3] !== 'ykn')
+        n--; // "8'de"
+      else if (!AS_ZAMAN.test(w) && !(say(w) && o !== 'ykn')) break;
+    }
+  };
+  atla();
+  if (n > a && /^(var|ulas|gel|gir|git|gid)(ip|up|inca|ince|[dt][iu]\w*)$/.test(W[n - 1])) {
+    n--;
+    varis = true;
+    atla();
+  }
+  const w1 = W[n - 1] || '';
+  let ek = n - 1 > a && (EK.test(w1) || ((varis || kip) && /^y?[ae]$/.test(w1)) || (kip && /^[yn]?[iu]$/.test(w1)));
+  if (ek) n--;
+  if (n <= a) return '';
+  let w = W[n - 1];
+  if (/^ykn\d+$/.test(w) || (W[n - 2] === 'ykn' && /^\d+$/.test(w))) return 'YKN-' + /\d+/.exec(w)[0];
+  if (/^(nokta|ykn)/.test(w)) {
+    let j = n - 2;
+    if (W[j] === 'kontrol') j--;
+    const nolu = /^(numarali|nolu|no)$/.test(W[j] || '');
+    if (nolu) j--;
+    const x = j >= a ? W[j] : '',
+      no = AS_SIRA.indexOf(x) + 1 || +x || (nolu && AS_SAYI[x]);
+    return no ? 'YKN-' + no : /^(sirada\w*|sonraki|ilk)$/.test(x) ? 'sıradaki nokta' : '';
+  }
+  const t = AS_YER_TUR.exec(w);
+  if (t) {
+    const tur = ozgun(n - 1, t[1].length);
+    n--;
+    if (n > a && (/^ev/.test(w) ? /^(ordu|ogretmen|polis|konuk|misafir)$/ : /^tesis/.test(w) ? /^dinlenme$/ : /^$/).test(W[n - 1])) n--;
+    atla();
+    if (n - 1 > a && EK.test(W[n - 1])) n--;
+    if (n <= a) return tur;
+    w = W[n - 1];
+    const k = !asIlceMi(w) && /^(\w{3,})(d[ae]|t[ae])(ki)?$/.exec(w); // "ilgazdaki otelde"
+    if (k) w = k[1];
+  } else if (!ek && kip !== 'y' && !(kip === 'k' && asIlceMi(w))) {
+    // ek ada bitişik: "ilgazda", "ilgaza varınca", "ılgaz dağında"
+    let k = (varis ? /^(\w{3,}?)(y?[ae])$/ : /^(\w{3,})(d[ae]|t[ae])$/).exec(w);
+    if (!k && kip) {
+      k = /^(\w{3,}?)(y?[aeiu])$/.exec(w); // "ilgaza konaklama ekle"
+      if (k && !asIlceMi(k[1]) && !(asNoktaBul(ozgun(n - 1, k[1].length)) > 0)) k = null;
+    }
+    if (k && k[1] === 'ora') return asBilinenYer(ham, s, a, n - 1);
+    if (k) w = k[1];
+    else {
+      // "Ilgaz'da yemek yiyip konaklayacağız", "Ilgaz'a geçip dinlenip konaklayacağız"
+      let j = n - 1;
+      while (j > a && !(EK.test(W[j]) && !say(W[j - 1]) && !AS_ZAMAN.test(W[j - 1]))) j--;
+      return j > a ? asYerAyir(ham, s, a, j + 1) : /(ip|up)$/.test(w) ? asBilinenYer(ham, s, a, n - 1) : '';
+    }
+    if (/n$/.test(w) && (AS_YER_BURUN.test(w.slice(0, -1)) || (!asIlceMi(w) && asIlceMi(w.slice(0, -1))))) w = w.slice(0, -1);
+    if (AS_YER_DEGIL.test(w)) return '';
+  }
+  if (say(w) || w.length < 2 || /^(ora|bura|sura|yer|yaki)$/.test(w)) return '';
+  const on = AS_YER_BURUN.test(w) && n - 2 >= a && !AS_ZAMAN.test(W[n - 2]) && !say(W[n - 2]);
+  return (on ? ozgun(n - 2) + ' ' : '') + ozgun(n - 1, w.length);
+}
+/* Molanın ya da konaklamanın yapılacağı, adı söylenen yer ("Ilgaz'da konaklayacağız" → "Ilgaz"); "burada" denmişse ya da yer söylenmemişse ''.
+   Olmakta olan iş için ("Ilgaz'da mola veriyoruz") de '' döner; hep verilirse (konaklama: "bu gece Ilgaz'da konaklıyoruz") yer o zaman da
+   alınır. Buradan uzaktaysa iş şimdi başlamaz (780) */
+function asIsYeri(ham, s, rx, hep) {
   const i = s.search(rx),
-    son = s.slice(i);
-  if (i < 1 || /(^| )(burada|surada)( |$)/.test(s) || !(AS_GELECEK.test(son) || AS_YAP.test(son))) return '';
-  // araya giren zaman ve yerin türü yer adı değildir: "Ilgaz'da bu gece", "Ilgaz ilçesinde", "Ilgaz'daki otelde"
-  const on = s
-      .slice(0, i)
-      .replace(/(^| )(bu )?(gece|aksam|yarin|mola)\w*(?= )/g, '')
-      .replace(
-        /(\w)( d[ae] ?ki)? (ilce|merkez|mevki|koyu|kasaba|sehir|misafirhane|ordu ?evi|otel|pansiyon|garnizon|kisla)\w*( n?d[ae])?(?= )/g,
-        '$1 de'
-      ),
-    no = +(/(?:^| )ykn ?(\d+) \w+ $|(?:^| )(\d+)(?: (?:numarali|nolu))? (?:kontrol )?nokta\w* $/.exec(on) || []).slice(1).find(Boolean),
-    sira = AS_SIRA.findIndex(x => new RegExp('(^| )' + x + ' (kontrol )?nokta\\w* $').test(on)) + 1;
-  if (no || sira) return 'YKN-' + (no || sira);
-  if (/(^| )(sirada\w*|sonraki|ilk) (kontrol )?nokta\w* $/.test(on)) return 'sıradaki nokta';
-  const m = /^(?:.* )?(\w{3,}?)(?: ?(?:da|de|ta|te)| ?(?:ya|ye|a|e) (?:varinca|ulasinca|gelince|girince)| (?:ya|ye|a|e)) $/.exec(on);
-  if (!m || AS_SAYI[m[1]] != null || /^(ora|nokta)$/.test(m[1])) return '';
-  const b = s.lastIndexOf(' ' + m[1], i) + 1;
-  return asOzgun(ham, s, b, b + m[1].length).replace(/['’].*$/, '');
+    son = s.slice(Math.max(i, 0));
+  if (i < 0 || /(^| )(burada|surada)(?! degil)( |$)/.test(s) || !(hep || AS_GELECEK.test(son) || AS_YAP.test(son))) return '';
+  const W = s.split(' '),
+    v = s.slice(0, i).split(' ').length - 1,
+    y = asYerAyir(ham, s, 0, v, AS_YAP.test(son) ? 'e' : '');
+  if (y || !hep) return y;
+  // devrik söz: "konaklayacağız Ilgaz'da, sabah altıda çıkacağız", "kalacağız bu gece Ilgaz'da"
+  if (!/^konaklama/.test(W[v])) {
+    let n = v + 1;
+    while (AS_ZAMAN.test(W[n] || '')) n++;
+    return asBilinenYer(ham, s, n, n + 1, 1);
+  }
+  // "konaklamayı Ilgaz'da yapacağız", "konaklama yeri Ilgaz olsun"
+  const yeri = /^yer/.test(W[v + 1] || ''),
+    a = v + (yeri ? 2 : 1),
+    j = W.findIndex(
+      (w, n) =>
+        n >= a &&
+        /^(yap|ver|sec|yaz|ekle|planla|belirle|ayarla|isaretle|degistir|kaldir|sil|iptal|al|tasi|koy|olsun|olaca\w*|olmali\w*|olur|var|yok)(in|iniz|elim|alim|aca\w*|ece\w*|iyor\w*|il\w*|mak|mek)?$/.test(
+          w
+        )
+    );
+  return asYerAyir(ham, s, a, j < 0 ? W.length : j, yeri ? 'y' : 'k');
 }
 const AS_YAP = /(^| )(planla\w*|ekle\w*|ver|yap|koy|yaz|belirle|ayarla|sec|isaretle|olsun)( |$)/;
 /* "gece Ilıca'da kalacağız", "geceyi Ilıca'da geçireceğiz", "Ilıca'da yatacağız": "konaklama" denmeden söylenen yer; yoksa ''. "Geceyi yolda
-   geçireceğiz" konaklama değildir. Geceden söz edilmediyse ("Ilıca'da kalmayacağız") yer güzergahın noktası olmalıdır: "trafikte kalacağız" */
+   geçireceğiz", "yarım saat Ilıca'da kalacağız" konaklama değildir. Geceden söz edilmediyse ("Ilıca'da kalmayacağız") yer güzergahın noktası
+   olmalıdır */
 function asKalinan(ham, s) {
-  const y = asIsYeri(ham, s, /\b(kal|gecir|yat|uyu|sabahla)(y|m[ae]y)?[ae]c\w*/);
-  if (!y || /^yol/i.test(y)) return '';
-  return /(^| )(gece\w*|aksam\w*|yarin|sabah\w*|misafirhane\w*|ordu ?evi\w*|otel\w*|pansiyon\w*)( |$)|\b(yat|uyu|sabahla)/.test(s) ||
-    asNoktaBul(y) > 0
+  if (/\b(\d+|yarim|bucuk|bir|iki|uc|dort|bes|alti|yedi|sekiz|on|yirmi|otuz|kirk) (saat|dakika|dk)( |$)|\bbiraz\b/.test(s)) return '';
+  const y = asIsYeri(ham, s, AS_KALIN, 1);
+  return y &&
+    (/(^| )(gece\w*|aksam\w*|yarin|sabah\w*|misafirhane\w*|\w*evi\w*|otel\w*|pansiyon\w*)( |$)|\b(yat|uyu|sabahl)/.test(s) ||
+      asNoktaBul(y) > 0)
     ? y
     : '';
 }
@@ -628,7 +800,7 @@ function asCekirdek(ham, s) {
     (/gecilen/.test(s) || (/(^| )gec(tik|tim|ildi|mis)\w*/.test(s) && soru) || /(^| )gecmedi/.test(s))
   )
     return { tip: 'sonraki', gec: 1 };
-  const kon = /(^| )(konakla\w*|gece\w* (\w+ ){0,3}(kal|gecir|yat|uyu|sabahla)(y|m[ae]y)?[ae]c\w*)/.test(s), // "gece nerede kalacağız"
+  const kon = !AS_YATACAK.test(s) && /(^| )(konakla\w*|gece\w* (\w+ ){0,3}(kal|gecir|yat|uyu|sabahla)(y|m[ae]y)?[ae]c\w*)/.test(s), // "gece nerede kalacağız"
     mola = kon || /(^| )mola\w*/.test(s);
   if (soru && mola && /(kac (mola|kez|defa|kere)|toplam mola|mola\w* (toplam )?(ne kadar|kac \w+) (surdu|surmus|verdi|yapti))/.test(s))
     return { tip: 'brifing', alt: 'mola' };
@@ -758,7 +930,7 @@ function asAnla2(ham, s) {
     }
   }
   /* geçildi */
-  if (!soru && /\b(gecildi|gectik|gecti olarak)\b|\bgecis\w* (yap|isaretle|kaydet|yaz)/.test(s))
+  if (!soru && /\b(gecildi|gectik|gecti olarak)\b|\bgecis\w* (yap|isaretle|kaydet|yaz)/.test(s) && !/(konaklama\w*|molaya) gec/.test(s))
     // söylenen ad ya da sıra ("üçüncü noktayı geçtik") sıradaki noktanınkiyle karşılaştırılır: "yakıtı geçtik" sıradaki YKN'yi geçildi
     // yazıyordu (v259)
     return {

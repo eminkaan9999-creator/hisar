@@ -68,6 +68,12 @@ function yolSuresi(a, b) {
     };
   return b > a ? sure(b) - sure(Math.max(0, a)) : 0;
 }
+// Yol tarifinin konvoyla süresi (sn), bacak bacak: plan önizlemesi (420) ana ekrandakiyle aynı süreyi yazar
+const tarifSuresi = rt =>
+  (rt.legs && rt.legs.length ? rt.legs : [rt]).reduce((t, l) => {
+    const V = yolHizlari({ legs: [l], distance: l.distance, duration: l.duration }) || [0];
+    return t + V.reduce((s, h) => s + l.distance / V.length / (h > 0 ? Math.min(EN_HIZ, h / YOL_PAY) : EN_HIZ), 0);
+  }, 0);
 /* Önümüzdeki d metrenin tahmini ortalama hızı (m/sn; d yoksa kalan yolun). Yakın kısım (son yarım saatte alınan yol kadar) o yarım saatin
    hızıyla, gerisi yolun kendi hızıyla (yolSuresi) ve konvoyun temposuyla gidilir. Tempo: şimdiye dek geçen süre, o yolun olağan süresinin kaç
    katı; ilk kilometrelerin şehir trafiği yüzlerce kilometrelik tahmini bozmasın diye 60 km'lik olağan yolla (araç o hıza hiç çıkmadıysa
@@ -477,9 +483,17 @@ function etaHam(k) {
     kal = Math.max(1, total - prog),
     hedef = Math.max(0, WPD[k] - prog);
   if (KC.d != null && KC.dur && Date.now() - KC.t < 20 * 60000) {
+    /* tarifin süresi otomobilindir: konvoy 80 km/sa'ten (araç bu intikalde daha hızlı gidebildiyse o hızdan) hızlı sayılmaz; yola çıkınca
+       varış, plandakinden yarım saat erken yazılıyordu (v260) */
     const kalGercek = kalanYol(total),
-      kalSure = KC.dur * YOL_PAY * (kalGercek / Math.max(1, KC.d));
-    return kalSure * (hedef / kal) * 1000;
+      ust = izUstHiz() < 99 ? Math.max(EN_HIZ, izUstHiz()) : EN_HIZ,
+      kalSure = Math.max(
+        KC.dur * YOL_PAY * (kalGercek / Math.max(1, KC.d)),
+        kalGercek / ust,
+        ust === EN_HIZ && rotaYolunda() ? yolSuresi(prog, total) : 0
+      );
+    // aradaki noktaya kalan payı yolun kendi hızlarından: köy yolu otoyoldan uzun sürer
+    return kalSure * (hedef ? yolSuresi(prog, WPD[k]) / Math.max(1, yolSuresi(prog, total)) || hedef / kal : 0) * 1000;
   }
   return hedef ? (hedef / ortHiz(hedef)) * 1000 : 0;
 }
@@ -729,6 +743,13 @@ function noktaListYaz() {
   const kesik = yayinKesik(),
     yolda = !CS.baskaYol && (prog > 0 || watchId != null || !!CS.izle),
     kalk = cikisKalkis(), // çıkışta konaklanıyor (252)
+    kon = !kalk && konaklama(),
+    plan = konakPlanlari(),
+    // gecenin kalkışı: daha gidilmediyse plandaki, konaklanıyorsa girilen; geçirilmiş gecenin saati yazılmaz
+    geceSaat = k =>
+      plan.includes(k)
+        ? (konakPlanSaat() && CFG.n.ks) || ''
+        : (kon && kon.kalk && kon.ll && hav(kon.ll, noktaYeri(k)) < 30000 && konaklandi(k) && saatGun(kon.kalk)) || '',
     sira = onNokta();
   htmlYaz(
     el,
@@ -752,7 +773,7 @@ function noktaListYaz() {
         '</span><b>' +
         esc(t) +
         '</b>' +
-        (konakNoktasi(k) ? '<i>Konaklama' + (!gec && konakPlanSaat() ? ' · kalkış ' + esc(CFG.n.ks) : '') + '</i>' : '') +
+        (konakNoktasi(k) ? '<i>Konaklama' + (geceSaat(k) && ' · kalkış ' + esc(geceSaat(k))) + '</i>' : '') +
         '</div>'
       );
     }).join('')

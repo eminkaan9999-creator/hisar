@@ -9,6 +9,9 @@
 //   plan     "Tümü" → "Konaklamalı mola" (v260): aramada çıkar; güzergahın noktası ya da aranan yer ve kalkış saati, değiştirme, kaldırma;
 //            yolda mola penceresi, oradan önümüzdeki yerler; planlanan yerde durunca saatiyle başlar; biten intikalde ve yetkisizde
 //   plansoz  sesli yardımcı: ileride kalınacak yer söylenince ("Ilıca'da konaklayacağız, sabah altı buçukta çıkacağız") gece planlanır
+//   sozyol   yolda söylenenler: giderken "konaklayacağız" konaklamayı başlatmaz, planlı gecenin saati söylenir, "iki gece buradayız" günü sorar
+//   ikitel   iki telefon aynı güzergaha gece planlar: açık pencere öbürünün değişikliğini gösterir, son seçilen geçerlidir, iki gece olmaz
+//   donusgece gidişte planlanan gece dönüşe ve yeniden başlayan intikale kalmaz; varıştan sonra dönüş için planlanan durur
 //   seyrek   20 saniyeden seyrek konum gelen telefonda da mola araç kalkınca biter
 //   otopark  "Konaklama"ya otelin önünde basılıp araç 900 m ileriye park edilir: kalkış, sabah oradan kalkılan andır
 //   bitis    bitişe 7 km kala konaklanır, kalkıştan önce yola çıkılıp bitişte durulur: konaklama biter, varış yazılır
@@ -158,6 +161,40 @@ async function molaPencere(t, tur) {
   await t.page.click('#molaBasla');
   await t.page.waitForSelector('#ovMola:not(.open)', { state: 'attached' });
 }
+const oku = t => t.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // uygulamaya dönülmüş gibi: güzergah sunucudan okunur
+/** Alt paneldeki nokta listesinin satırları */
+const noktalar = async t => {
+  await panelAc(t);
+  return t.page.$$eval('#noktaList .nk', L => L.map(x => x.innerText.replace(/\s+/g, ' ').trim()).join('|'));
+};
+/** "Tümü" → "Konaklamalı mola" penceresi */
+const planAc = async t => {
+  await sarjdanCik(t);
+  await menuSec(t, 'bKonak');
+  await t.page.waitForSelector('#ovKonak.open');
+};
+const planBas = async (t, is) => {
+  await t.page.click('#ovKonak [data-is="' + is + '"]');
+  await t.page.waitForSelector('#ovKonak:not(.open)', { state: 'attached' });
+};
+const planSec = (t, ad) => t.page.locator('#konListe .satir', { hasText: ad }).click();
+const planAra = async (t, ad) => {
+  await t.page.click('#konListe [data-is="ara"]');
+  await t.page.waitForSelector('#ovAra.open');
+  await t.page.fill('#mAra', ad);
+  await t.page.locator('#mAraSon .satir', { hasText: ad }).first().click();
+  await t.page.waitForSelector('#ovAra:not(.open)', { state: 'attached' });
+};
+/** Planda seçili yer ve kalkış saati: 'Ilıca 06:30' */
+const planSecili = t =>
+  t.page.evaluate(() =>
+    document.querySelector('#ovKonak.open')
+      ? [...document.querySelectorAll('#konListe [aria-checked="true"] .satir-ad')].map(x => x.textContent).join('|') +
+        ' ' +
+        (document.getElementById('konSaat') || {}).value
+      : '(pencere kapalı)'
+  );
+const KUYUBASI = { ad: 'Kuyubaşı', il: 'Karasu', ilce: 'Merkez', tur: 'village', ll: [39.72, 33.45] };
 const molaYaz = L => JSON.stringify(L.map(e => [gunSaat(e.ts), e.bit ? gunSaat(e.bit) : 'sürüyor', e.kon ? 'konaklama' : 'mola']));
 
 async function bolum(ad, is, ozet) {
@@ -194,7 +231,7 @@ await bolum(
       ['22T19:00', 'burada konaklayacağız, sabah altı kırk beşte çıkacağız', 'konakla', '23T06:45'],
       ['22T19:00', 'burada konaklayacağız, akşam dokuzda çıkacağız', 'konakla', '22T21:00'],
       ['22T19:00', 'burada konaklayacağız, sabah yediye çeyrek kala çıkacağız', 'konakla', ''],
-      ['22T19:00', 'iki gece buradayız', 'konakla', '24T08:00'],
+      ['22T19:00', 'iki gece buradayız', 'konakla', ''],
       ['22T19:00', 'iki gece burada konaklayacağız sabah yedide çıkacağız', 'konakla', '24T07:00'],
       ['22T19:00', 'sabah altı buçukta çıkacağız', 'kalkis', '23T06:30'],
       ['22T19:00', 'yarın sekizde yola çıkacağız', 'kalkis', '23T08:00'],
@@ -225,8 +262,87 @@ await bolum(
         olmadi.push('"' + soz + '" → ' + r.tip + (r.kalk ? ' ' + gunSaat(r.kalk) : '') + ' (beklenen ' + tip + ' ' + kalk + ')');
     }
     dogrula(!olmadi.length, 'yanlış anlaşılan sözler:\n  ' + olmadi.join('\n  '));
+    /* Yer, saat ve gece sayısı (v260). G: geceye yer söylendi (konakla ya da planı olan sonraya); K: konakla; S: sonraya; O: olmaz;
+       -: konaklama sözü değil. Yanında yalnız yazılanlara bakılır: yer, kalk, burada, gece, ne ('koru': plan duruyor, 'konak': kalkacak) */
+    const OGLE = '22T14:00',
+      GECE = '22T19:00',
+      Y = [
+        // hangi saat kalkıştır, hangisi varış
+        [GECE, 'burada konaklayacağız, sabah altıda kalkıp yedide çıkacağız', 'K', { kalk: '23T07:00' }],
+        [GECE, 'burada konaklayacağız, sabah yedide kahvaltı sekizde çıkış', 'K', { kalk: '23T08:00' }],
+        [GECE, 'akşam dokuzda burada konaklamaya geçtik', 'K', { kalk: '' }],
+        [OGLE, 'akşam sekizde Ilgaz’da konaklayacağız', 'G', { yer: 'Ilgaz', kalk: '' }],
+        [OGLE, 'akşam sekizde Ilgaz’a varıp konaklayacağız, sabah altıda çıkacağız', 'G', { yer: 'Ilgaz', kalk: '23T06:00' }],
+        [OGLE, 'sabah altıda çıkıp akşam Ilgaz’da konaklayacağız', 'G', { yer: 'Ilgaz', kalk: '' }],
+        [OGLE, 'Ilgaz’da konaklayıp sabah altıda çıkacağız', 'G', { yer: 'Ilgaz', kalk: '23T06:00' }],
+        [GECE, 'iki gece buradayız', 'K', { burada: true, gece: 2, kalk: '' }],
+        [GECE, 'iki gece burada konaklayacağız sabah yedide çıkacağız', 'K', { burada: true, gece: 2, kalk: '24T07:00' }],
+        [OGLE, 'iki gece Ilgaz’da konaklayacağız, sabah yedide çıkacağız', 'G', { yer: 'Ilgaz', gece: 2, kalk: '24T07:00' }],
+        // yer: ilçe, il, otel ve misafirhane, dağ, noktanın numarası; araya giren sözler ad değildir
+        [OGLE, 'bu akşam otelde kalacağız', 'G', { yer: 'otel' }],
+        [OGLE, 'yarın gece misafirhanede kalacağız', 'S', { yer: 'misafirhane' }],
+        [OGLE, 'Kastamonu Öğretmenevi’nde konaklayacağız', 'G', { yer: 'Kastamonu' }],
+        [OGLE, 'Ilgaz Dağı’nda konaklayacağız', 'G', { yer: 'Ilgaz Dağı' }],
+        [OGLE, 'konaklamayı Ilgaz’da yapacağız', 'G', { yer: 'Ilgaz' }],
+        [OGLE, 'konaklama yeri Ilgaz olsun', 'G', { yer: 'Ilgaz' }],
+        [OGLE, 'konaklama yerimiz Ilgaz', 'G', { yer: 'Ilgaz' }],
+        [OGLE, 'Ilgaz’a konaklama ekle', 'G', { yer: 'Ilgaz' }],
+        [OGLE, 'Ilgaz’da bir otelde konaklayacağız', 'G', { yer: 'Ilgaz' }],
+        [OGLE, 'Ilgaz’da yemek yiyip konaklayacağız', 'G', { yer: 'Ilgaz' }],
+        [OGLE, 'Ilgaz’a gidip orada konaklayacağız', 'G', { yer: 'Ilgaz' }],
+        [OGLE, 'kalacağız bu gece Ilgaz’da', 'G', { yer: 'Ilgaz' }],
+        [OGLE, 'bu gece Ilgaz’da kalmamız gerekiyor', 'G', { yer: 'Ilgaz' }],
+        [OGLE, 'burada değil Ilgaz’da konaklayacağız', 'G', { yer: 'Ilgaz', burada: false }],
+        [OGLE, 'ılgazda konaklayacağız', 'G', { yer: 'ılgaz' }],
+        [OGLE, 'Ilıca’da yatacağız', 'G', { yer: 'Ilıca' }],
+        [OGLE, 'üçüncü kontrol noktasında konaklayacağız', 'G', { yer: 'YKN-3' }],
+        [OGLE, '2 numaralı noktada konaklayacağız', 'G', { yer: 'YKN-2' }],
+        [OGLE, 'konaklayacağız, sabah altıda Ilgaz’a hareket edeceğiz', 'K', { yer: '', kalk: '23T06:00' }],
+        [OGLE, 'Kastamonu’ya giderken konaklayacağız', 'K', { yer: '' }],
+        [OGLE, 'konaklama yeri belirle', 'S', { yer: '' }],
+        // konaklama değil
+        [OGLE, 'akşam trafikte kalacağız', '-', {}],
+        [OGLE, 'geceyi yolda geçireceğiz', '-', {}],
+        [OGLE, 'Ilıca’da kalacak yer yok', '-', {}],
+        [OGLE, 'bir araç Ilıca’da kalacak', '-', {}],
+        [OGLE, 'yarım saat Ilıca’da kalacağız', '-', {}],
+        [OGLE, 'konaklama yerini göster', '-', {}],
+        // vazgeçilen ve korunan plan
+        [OGLE, 'konaklamayı iptal etmeyin', 'O', { ne: 'koru' }],
+        [OGLE, 'konaklama planını silme', 'O', { ne: 'koru' }],
+        [OGLE, 'konaklamaktan vazgeçmedik', 'O', { ne: 'koru' }],
+        [OGLE, 'konaklamayı iptal et', 'O', { ne: 'konak', yer: '' }],
+        [OGLE, 'konaklamaktan vazgeçtik', 'O', { ne: 'konak' }],
+        [OGLE, 'Ilgaz’daki konaklamayı iptal et', 'O', { ne: 'konak', yer: 'Ilgaz' }],
+        [OGLE, 'Ilıca’da kalmayacağız', 'O', { ne: 'konak', yer: 'Ilıca' }],
+        [GECE, 'gece burada kalmayacağız', 'O', { ne: 'konak', burada: true }],
+        [GECE, 'burada konaklayacağız, acele etmeyin', 'K', { burada: true }]
+      ],
+      ters = [];
+    for (const [an, soz, tur, bek] of Y) {
+      await t.page.clock.setSystemTime(Date.parse('2026-12-' + an + ':00+03:00'));
+      const r = await t.page.evaluate(s => asistanAnla(s) || {}, soz),
+        oldu = {
+          G: r.tip === 'konakla' || (r.tip === 'sonraya' && r.kon),
+          K: r.tip === 'konakla',
+          S: r.tip === 'sonraya',
+          O: r.tip === 'olmaz'
+        },
+        konak = ['konakla', 'sonraya', 'kalkis', 'olmaz', 'molaBit'].includes(r.tip),
+        ayni = Object.entries(bek).every(([a, b]) =>
+          a === 'kalk'
+            ? (r.kalk || 0) === (b ? Date.parse('2026-12-' + b + ':00+03:00') : 0)
+            : typeof b === 'boolean'
+              ? !!r[a] === b
+              : (r[a] || '') === b
+        );
+      if (!(tur === '-' ? !konak : oldu[tur]) || !ayni)
+        ters.push('"' + soz + '" → ' + JSON.stringify(r) + ' (beklenen ' + tur + ' ' + JSON.stringify(bek) + ')');
+    }
+    dogrula(!ters.length, 'yeri, saati ya da kararı yanlış anlaşılan sözler:\n  ' + ters.join('\n  '));
+    hatasiz(t);
   },
-  'konaklama, kalkış ve bitiş sözleri; soru ve olumsuz söz komut değil'
+  'konaklama, kalkış ve bitiş sözleri; yer, saat ve gece sayısı; soru ve olumsuz söz komut değil'
 );
 
 await bolum(
@@ -487,7 +603,9 @@ await bolum(
     y = await soyle(t, 'gece nerede kalacağız');
     dogrula(y === 'Gece Dereköy noktasında konaklanacak, kalkış saat 06.30.', 'planlanan gece söylenmeli: ' + y);
     y = await soyle(t, 'bu gece Ilıca’da kalmayacağız');
-    dogrula(/konaklama yazmıyorum/.test(y), 'başka yerin planı kalkmamalı: ' + y);
+    dogrula(/^Gece Dereköy noktasında konaklanacak; değiştirmedim\./.test(y), 'başka yerin planı kalkmamalı: ' + y);
+    y = await soyle(t, 'konaklamayı iptal etmeyin');
+    dogrula(y === 'Tamam, değiştirmiyorum.', '“iptal etmeyin” planı kaldırmamalı: ' + y);
     y = await soyle(t, 'konaklamayı kaldır');
     dogrula(y === 'Konaklama planı kaldırıldı.', 'söylenince plan kalkmalı: ' + y);
     await planGitti(d, 'Kocapınar Dereköy Ilıca Tepeören -');
@@ -574,6 +692,165 @@ await bolum(
     hatasiz(t);
   },
   'iki gece planlı güzergah: biri değişince öbürü durur; dönüş yönünde plan'
+);
+
+await bolum(
+  'sozyol',
+  async kur => {
+    const d = await kur(
+        N.map((p, i) => [...p.slice(0, 6), i === 2 ? 2 : 0]),
+        { ks: '06.30' }
+      ),
+      t = await d.ac('sozyol'),
+      p = t.page,
+      kapat = async () => {
+        await pencereKapat(t, 'ovKonak');
+        dogrula(!(await mola(t)).length, 'giderken söylenen konaklama şimdi başlamamalı: ' + molaYaz(await mola(t)));
+      };
+    d.sunucu.dis.yerler.push(KUYUBASI);
+    await intikalBaslat(t);
+    await surus(t, C, { dan: 0, a: 20000, hiz: 24, adimSn: 30 });
+    let y = await soyle(t, 'sabah beşte çıkacağız');
+    dogrula(y === 'Konaklama planlandı: Ilıca, kalkış saat 05.00.', 'yolda söylenen kalkış planlı gecenindir: ' + y);
+    await planGitti(d, 'Kocapınar Dereköy Ilıca* Tepeören 05.00');
+    // araç gidiyor, yer söylenmedi: gece kalınacak yer sorulur
+    await surus(t, C, { dan: 20000, a: 30000, hiz: 24, adimSn: 5, kadar: m => m >= 24000 }); // son konumda da 24 m/sn
+    y = await soyle(t, 'konaklayacağız');
+    dogrula(y === 'Gece kalınacak yeri seçin.' && (await planSecili(t)) === 'Ilıca 05:00', 'giderken: ' + y + ' ' + (await planSecili(t)));
+    await kapat();
+    // güzergahta olmayan köy aranıp seçili gelir
+    y = await soyle(t, 'Kuyubaşı köyünde konaklayacağız');
+    dogrula(
+      y === 'Yeri ve kalkış saatini kontrol edip kaydedin.' && (await planSecili(t)) === 'Kuyubaşı 05:00',
+      'söylenen köy: ' + y + ' ' + (await planSecili(t))
+    );
+    await kapat();
+    // yol kenarında duruldu: gün ve saat pencerede seçilir
+    const yer = yolNoktasi(C, 24000).ll;
+    await bekleyis(t, yer, { dk: 2 });
+    y = await soyle(t, 'iki gece buradayız');
+    await p.waitForSelector('#ovMola.open');
+    const g = await p.evaluate(() =>
+      [document.getElementById('molaGun').selectedIndex, document.getElementById('molaSaat').value].join(' ')
+    );
+    dogrula(y === 'Kalkış gününü ve saatini kontrol edip kaydedin.' && g === '2 05:00', 'iki gece: ' + y + ' ' + g);
+    await p.click('#molaBasla');
+    await p.waitForSelector('#ovMola:not(.open)', { state: 'attached' });
+    const L = await mola(t);
+    dogrula(L.length === 1 && L[0].kon === 1 && gunSaat(L[0].kalk) === '24 Ara 05:00', 'iki gecelik konaklama: ' + JSON.stringify(L));
+    y = await soyle(t, 'konaklamayı iptal et');
+    dogrula(y === 'Konaklama sürüyor. Bitirmek için “yola devam” deyin.', 'süren konaklama: ' + y);
+    y = await soyle(t, 'konaklamayı bitirmeyin');
+    dogrula(!(await mola(t))[0].bit, '“bitirmeyin” konaklamayı bitirmemeli: ' + y);
+    hatasiz(t);
+  },
+  'yolda söylenen gece: giderken başlamaz, planlı gecenin saati değişir, köy aranır, "iki gece" günü sorar'
+);
+
+await bolum(
+  'ikitel',
+  async kur => {
+    const d = await kur(),
+      saat = Date.parse('2026-12-22T14:00:00+03:00'),
+      A = await d.ac('birinci', { saat }),
+      B = await d.ac('ikinci', { profil: KISILER.bolukKomutani, konum: null, saat });
+    d.sunucu.dis.yerler.push(KUYUBASI);
+    // A'nın penceresi açıkken B plan yapar: dokunulmamış pencereye B'nin yeri ve saati gelir
+    await planAc(A);
+    dogrula((await planSecili(A)) === ' 08:00', 'plan yokken: ' + (await planSecili(A)));
+    await planAc(B);
+    await planSec(B, 'Dereköy');
+    await B.page.fill('#konSaat', '05:30');
+    await planBas(B, 'kaydet');
+    await planGitti(d, 'Kocapınar Dereköy* Ilıca Tepeören 05.30');
+    await oku(A);
+    await bekle(async () => (await planSecili(A)) === 'Dereköy 05:30', { aciklama: 'öbür telefonun planı: ' + (await planSecili(A)) });
+    // A başka yer seçti, bu arada B güzergaha yeni bir yer ekleyip geceyi oraya aldı: A'nın seçimi doğru noktaya yazılır, tek gece kalır
+    await planSec(A, 'Ilıca');
+    await planAc(B);
+    await planAra(B, 'Kuyubaşı');
+    await planBas(B, 'kaydet');
+    await planGitti(d, 'Kocapınar Dereköy Kuyubaşı* Ilıca Tepeören 05.30');
+    await planBas(A, 'kaydet');
+    await planGitti(d, 'Kocapınar Dereköy Ilıca* Tepeören 05.30');
+    // yalnız kalkış saati değişir: öbür telefonun açık ekranında da değişir
+    await oku(B);
+    await bekle(async () => /Ilıca [^|]*Konaklama · kalkış 05\.30/.test(await noktalar(B)), {
+      aciklama: 'B listesi: ' + (await noktalar(B))
+    });
+    await planAc(A);
+    await A.page.fill('#konSaat', '10:00');
+    await planBas(A, 'kaydet');
+    await planGitti(d, 'Kocapınar Dereköy Ilıca* Tepeören 10.00');
+    await oku(B);
+    await bekle(async () => /Ilıca [^|]*Konaklama · kalkış 10\.00/.test(await noktalar(B)), {
+      aciklama: 'B listesi: ' + (await noktalar(B))
+    });
+    // düzenleyicide "Yok": gece ve kalkış saati kalkar
+    await menuSec(A, 'bDuzenle');
+    await A.page.waitForSelector('#ovDz.open');
+    dogrula((await A.page.$eval('#dzKonak', e => e.selectedOptions[0].textContent)).includes('Ilıca'), 'düzenleyicide gece seçili gelmeli');
+    await A.page.selectOption('#dzKonak', '0');
+    await A.page.click('#dzKaydet');
+    await planGitti(d, 'Kocapınar Dereköy Ilıca Tepeören -');
+    hatasiz(A);
+    hatasiz(B);
+  },
+  'iki telefonda gece planı: açık pencere yenilenir, son seçilen yer geçerlidir, saat öbür ekranda da değişir'
+);
+
+await bolum(
+  'donusgece',
+  async kur => {
+    const NG = NK.map((p, i) => [...p.slice(0, 6), i === 1 ? 2 : 0]),
+      bitis = [NK[2][4], NK[2][5]],
+      alt = x => yazi(x, 'agAlt');
+    let d = await kur(NG, { ks: '06.30' });
+    const t = await d.ac('donusgece', { saat: an('22T09:00') });
+    dogrula(/ · 1 gece$/.test(await alt(t)), 'gidişte gece planlı: ' + (await alt(t)));
+    // geceye kalınmadan varılır; "Dönüşü başlat" dönüşe gece taşımaz
+    await intikalBaslat(t);
+    await surus(t, CK, { dan: 0, a: CK.top, hiz: 24, adimSn: 30 });
+    await bekleyis(t, bitis, { dk: 12, adimSn: 60 });
+    const S = (await kayit(t)).s;
+    dogrula(
+      S.e.some(e => e.t === 'var'),
+      'varış yazılmalı: ' + JSON.stringify(S.e)
+    );
+    await sarjdanCik(t);
+    if ((await t.depoOku('it_takip')) === 1) await intikalDurdur(t);
+    await t.page.evaluate(() => yolaCik());
+    await t.page.click('#ovYolaCik [data-satir="donus"]');
+    await planGitti(d, 'Kocapınar Dereköy Tepeören -');
+    dogrula((await kayit(t)).yon === 'D' && !/gece/.test(await alt(t)), 'dönüşte gece yazmamalı: ' + (await alt(t)));
+    hatasiz(t);
+    await d.kapat();
+    // varıştan sonra dönüş yönü açılıp gece planlandı: dönüş başlayınca durur
+    d = await kur(NG, { ks: '06.30' });
+    const sec = { saat: (await sayfaSaati(t)) + SAAT, konum: bitis, depo: { it_s_G: S } },
+      Y = await d.ac('donusplan', sec);
+    await menuSec(Y, 'bYonDegis');
+    await bekle(async () => !/gece/.test(await alt(Y)), { aciklama: 'gidişin gecesi dönüşte görünmemeli: ' + (await alt(Y)) });
+    await planAc(Y);
+    await planSec(Y, 'Dereköy');
+    await Y.page.fill('#konSaat', '05:00');
+    await planBas(Y, 'kaydet');
+    await planGitti(d, 'Kocapınar Dereköy* Tepeören 05.00');
+    dogrula(/ · 1 gece$/.test(await alt(Y)), 'dönüşün gecesi: ' + (await alt(Y)));
+    await intikalBaslat(Y);
+    await bekleyis(Y, bitis, { dk: 1 });
+    await planGitti(d, 'Kocapınar Dereköy* Tepeören 05.00');
+    dogrula(/gece/.test(await alt(Y)) || /Konaklama/.test(await noktalar(Y)), 'dönüşün gecesi yola çıkınca durmalı: ' + (await alt(Y)));
+    hatasiz(Y);
+    await d.kapat();
+    // aynı yönde yeniden başlayan intikal
+    d = await kur(NG, { ks: '06.30' });
+    const Z = await d.ac('yeniden', { ...sec, konum: [NK[0][4], NK[0][5]] });
+    await Z.page.evaluate(() => intikalYeniden());
+    await planGitti(d, 'Kocapınar Dereköy Tepeören -');
+    hatasiz(Z);
+  },
+  'gidişin gecesi dönüşe ve yeniden başlayan intikale kalmaz; varıştan sonra planlanan durur'
 );
 
 await bolum(
@@ -1047,8 +1324,8 @@ await bolum(
   'yayın kesilince izleyendeki varış değişmez; raporda "Konum gelmiyor" yazar'
 );
 
-// Notun yalnız olay özeti
-const ozet = async t => (await notMetni(t)).split('OLAY ÖZETİ;\n')[1].split('\n\nHava')[0];
+// Notun yalnız olay özeti (hava satırı, hava daha gelmediyse yoktur)
+const ozet = async t => (await notMetni(t)).split('OLAY ÖZETİ;\n')[1].split(/\n\n(?:Hava|Gerekli) /)[0];
 // Notun görselindeki durum ve çıkış noktasının saati; raporun molaları
 const belgeler = t =>
   t.page.evaluate(() => {

@@ -162,6 +162,8 @@ function konakPayi(a, b) {
 const konakNoktasi = k => k > 0 && k < last() && +(PTS[ORD[k]] || [])[6] === 2 && !konakEski();
 // Gece kalınacak yerlerin güzergaha son konduğu an (140 dzKaydet: CFG.n.kz); yoksa intikalin kurulduğu an
 const konakKondu = () => Math.max(+(CFG.n && CFG.n.kz) || 0, gzIid());
+// Bu yönde biten intikalin gecesi: yeni bir gece seçilince ya da aynı yönde yeniden çıkılınca geri gelmez
+const konakBitti = () => EV.some(e => e.t === 'var' && e.k === last() && e.ts > konakKondu());
 const KE = { a: '', v: false }; // öbür yönün kaydı her sorulduğunda okunmasın
 function konakEski() {
   const a = [yon, CFG.pv, konakKondu()].join();
@@ -172,11 +174,23 @@ function konakEski() {
   }
   return KE.v;
 }
+/* Güzergah bu telefonda değişti (140 dzKaydet). kondu: gece kalınacak yer konuldu, ne zaman konduğu da yazılır. Gecesi kalkan yer pencerenin
+   eklediklerinden (ky) sayılmaz; hiç gece kalmadıysa kalkış saati de silinir */
+function konakKayitTazele(kondu) {
+  const n = CFG.n || (kondu ? (CFG.n = {}) : null),
+    G = PTS.filter(p => +p[6] === 2);
+  if (!n) return;
+  if (kondu) n.kz = Date.now();
+  if (n.ky)
+    n.ky = konakEkleri()
+      .filter(y => G.some(p => konakEs(p, y)))
+      .join(';');
+  if (n.ks && !G.length) n.ks = '';
+}
 /* Yeni intikal başlarken (390) biten intikalin geceleri güzergahtan kalkar: işaretler, kalkış saati, pencerenin eklediği yerler. bitti: aynı
    yönde biten intikal yeniden başlıyor, o geceler onun varışından önce konmuş */
 function konakPlanSil(bitti) {
-  const v = bitti && EV.find(e => e.t === 'var' && e.k === last());
-  if (!PTS.some(p => +p[6] === 2) || !(konakEski() || (v && v.ts > konakKondu()))) return;
+  if (!PTS.some(p => +p[6] === 2) || !(konakEski() || (bitti && konakBitti()))) return;
   const P = dzKopya().filter((p, i) => !i || i === PTS.length - 1 || !(+PTS[i][6] === 2 && konakEkleri().some(y => konakEs(p, y))));
   P.forEach(p => +p[6] === 2 && (p[6] = 0));
   if (P.length !== PTS.length) dzKodla(P);
@@ -444,9 +458,10 @@ function konakIzden() {
 }
 
 // ---- "Mola ver" penceresi: Mola ya da Konaklama (kalkış günü ve saatiyle) ----
-/* kip: 'yeni' (mola başlar), 'cevir' (süren mola konaklama olur), 'kalkis' (konaklamanın kalkış saati) · kon: Konaklama seçili açılır */
+/* kip: 'yeni' (mola başlar), 'cevir' (süren mola konaklama olur), 'kalkis' (konaklamanın kalkış saati) · kon: Konaklama seçili açılır · gece: kaç
+   gece kalınacak (asistan: "iki gece buradayız"); kalkış günü ona göre gelir */
 const MOLA = { kip: '', tur: 'mola' };
-function molaSor(kon) {
+function molaSor(kon, gece) {
   if (watchId == null) return;
   const m = yolMola();
   MOLA.kip = !m ? 'yeni' : m.kon ? 'kalkis' : 'cevir';
@@ -488,9 +503,13 @@ function molaSor(kon) {
     });
     $('molaBasla').onclick = molaBasla;
   }
-  const t = new Date(m ? konakKalkis(m) : konakOneri(Date.now())),
+  const t = new Date(m ? (gece > 1 ? konakOneri(m.ts) : konakKalkis(m)) : konakOneri(Date.now())),
     gun = x => x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(),
     G = [];
+  if (gece > 1) {
+    if (m && m.kalk) t.setHours(new Date(m.kalk).getHours(), new Date(m.kalk).getMinutes());
+    t.setDate(t.getDate() + gece - 1);
+  }
   for (let i = 0; i < 8; i++) {
     const x = new Date();
     x.setDate(x.getDate() + i);
@@ -516,7 +535,8 @@ function molaCiz() {
     .querySelectorAll('[data-tur]')
     .forEach(b => b.setAttribute('aria-checked', String(b.dataset.tur === MOLA.tur)));
   gizle($('molaKalkis'), !kon);
-  gizle($('molaPlan'), !kon || MOLA.kip !== 'yeni' || !konakPlanlanir());
+  gizle($('molaPlan'), !kon || !konakPlanlanir());
+  yaz($('molaPlan').firstChild, MOLA.kip === 'kalkis' ? 'Sonraki gecenin yeri' : 'Gece başka bir yerde kalınacak');
   yaz(
     $('molaBasla'),
     MOLA.kip === 'kalkis' ? 'Kaydet' : MOLA.kip === 'cevir' ? 'Konaklamayı başlat' : (kon ? 'Konaklamayı' : 'Molayı') + ' başlat'
@@ -550,7 +570,8 @@ async function molaBasla() {
    Yoldaki telefonda mola penceresini açar (Konaklama seçili). Öbür zamanlarda gecenin planıdır: önümüzdeki noktalardan biri ya da aranıp
    güzergaha eklenen bir yer ve kalkış saati. Biten intikalin güzergahına işlenmez (raporunda olmayan bir konaklama yazardı): orada ve
    güzergah yokken yola çıkış seçenekleri açılır (560 yolaCik) */
-const KP = { k: 0, yer: null, pv: 0 }; // seçilen nokta (sırası) ya da aranan yer {ad, ll}; pv: listenin çizildiği güzergah sürümü
+// k: seçili nokta (sırası), sec: kullanıcının dokunduğu nokta (güzergah değişirse yeni sırası ondan bulunur) · yer: aranan yer {ad, ll} · s: ilk saat
+const KP = { k: 0, sec: null, yer: null, s: '' };
 // Gece kalınabilecek noktalar: önümüzde kalan ara noktalar
 const konakAday = () => ORD.map((_, k) => k).filter(k => k > 0 && k < last() && !gecilen.has(k) && WPD[k] > prog);
 function konakAc() {
@@ -586,13 +607,31 @@ function konakPlanAc(x) {
     ov.addEventListener('click', konakPlanTik);
   }
   KP.k = konakPlani();
-  KP.yer = null;
+  KP.sec = KP.yer = null;
   if (olur) {
-    $('konSaat').value = ((x && x.s) || (s && CFG.n.ks) || store.get('it_konSaat') || '08.00').replace('.', ':');
+    KP.s = $('konSaat').value = ((x && x.s) || (s && CFG.n.ks) || store.get('it_konSaat') || '08.00').replace('.', ':');
     konakPlanCiz();
   }
   pencereAc(ov);
   if (olur && x && x.yer) konakPlanYer(x.yer);
+  if (olur) gzSonHal(); // başka telefonda gece planlanmış olabilir (konakPlanYenile)
+}
+/* Pencere açıkken güzergah değişti (140 dzKaydet; başka telefonda durak eklendi ya da gece planlandı): dokunulan nokta yeni listede bulunur;
+   daha dokunulmadıysa plandaki yer ve saat gelir */
+function konakPlanYenile() {
+  if (!pencereAcikMi('ovKonak') || !$('konListe')) return;
+  KP.k = KP.sec ? konakBul(KP.sec) : konakPlani();
+  if (konakPlanSaat() && $('konSaat').value === KP.s) KP.s = $('konSaat').value = CFG.n.ks.replace('.', ':');
+  konakPlanCiz();
+}
+// p noktasının bugünkü sırası (300 m içinde, adı aynı olan önce); önümüzde yoksa 0
+function konakBul(p) {
+  const uz = k => Math.min(...gzYerler(PTS[ORD[k]]).flatMap(a => gzYerler(p).map(b => hav(a, b)))),
+    A = konakAday()
+      .map(k => [k, uz(k), PTS[ORD[k]][2] === p[2] ? 0 : 1])
+      .filter(x => x[1] < 300)
+      .sort((a, b) => a[2] - b[2] || a[1] - b[1]);
+  return A.length ? A[0][0] : 0;
 }
 // Yer satırları: noktanın kodu, yolu ve süresi (yolda varış saati); aranan yer seçiliyse o da listededir
 function konakPlanCiz() {
@@ -616,7 +655,6 @@ function konakPlanCiz() {
       '</button>',
     A = konakAday(),
     B = konakPlanlari().slice(1); // güzergahta ikinci bir gece de işaretliyse satırında yazar
-  KP.pv = CFG.pv;
   htmlYaz(
     $('konListe'),
     A.map(k => {
@@ -648,6 +686,7 @@ function konakPlanTik(e) {
   const is = b.dataset.is;
   if (is === 'nokta') {
     KP.k = +b.dataset.no;
+    KP.sec = PTS[ORD[KP.k]].slice(0, 7);
     KP.yer = null;
     konakPlanCiz();
   } else if (is === 'ara') araSec('Gece kalınacak yer', konakPlanYer);
@@ -667,19 +706,17 @@ async function konakPlanYer(x) {
   if (yakin === 0 || yakin === last()) return toast(ad_ + ' güzergahın ' + (yakin ? 'varış' : 'çıkış') + ' noktası; arada bir yer seçin');
   if (yakin && !konakAday().includes(yakin)) return toast(ad_ + ' geçildi; önünüzdeki bir yeri seçin');
   KP.k = yakin || 0;
+  KP.sec = yakin ? PTS[ORD[yakin]].slice(0, 7) : null;
   KP.yer = yakin ? null : { ad: ad_, ll };
   if (pencereAcikMi('ovKonak')) konakPlanCiz();
 }
+// Seçilen yerde zaten bir gece planlıysa yalnız onun kalkışı değişir (ya da o kalkar); öbür gece durur
 function konakPlanKaydet(kaldir) {
-  if (KP.pv !== CFG.pv && !KP.yer && !kaldir) {
-    KP.k = 0;
-    konakPlanCiz();
-    return toast('Güzergah bu arada değişti; yeri yeniden seçin');
-  }
-  const s = ($('konSaat').value || '08:00').replace(':', '.');
+  const s = ($('konSaat').value || '08:00').replace(':', '.'),
+    planli = !KP.yer && konakPlanlari().includes(KP.k) ? KP.k : undefined;
   pencereKapat('ovKonak');
-  if (kaldir) return konakPlanYaz();
-  if (KP.yer || KP.k !== konakPlani() || !CFG.n || CFG.n.ks !== s) return konakPlanYaz(KP, s);
+  if (kaldir) return konakPlanYaz(null, '', planli);
+  if (!planli || !CFG.n || CFG.n.ks !== s) return konakPlanYaz(KP.yer ? { yer: KP.yer } : { k: KP.k }, s, planli);
 }
 // Güzergaha bu pencerenin eklediği yerler (CFG.n.ky: 'enlem,boylam', birden çoksa ';' ile); konakEs: p noktası y yeri mi
 const konakEkleri = () =>
@@ -690,8 +727,25 @@ const konakEs = (p, y) => hav(syAsil(p).ll, y.split(',').map(Number)) < 30;
 /* Planı güzergaha yazar. x: { k: önümüzdeki nokta } ya da { yer: { ad, ll } }: güzergaha eklenecek yer; x yoksa plan kalkar. s: kalkış
    'SS.DD' (boş: söylenmedi). k0: yeri değişen ya da kalkan gece (verilmezse sıradaki): düz noktaya döner, bu pencere eklemişse güzergahtan
    çıkar. Güzergahta birden çok gece işaretliyse öbürleri, geçirilmiş gecenin işareti de, durur. Yoldayken yeni yer, aracın önünde kalan
-   bölüme eklenir */
-function konakPlanYaz(x, s, k0 = konakPlani()) {
+   bölüme eklenir. Önce güzergahın sunucudaki son hâli alınır: iki telefon ayrı yer seçince iki gece planlanıyordu; şimdi son seçilen geçerlidir.
+   true: yazıldı */
+async function konakPlanYaz(x, s, k0) {
+  const pv = CFG.pv,
+    id = gzIid(),
+    N1 = x && !x.yer ? PTS[ORD[x.k]].slice(0, 7) : null,
+    N0 = k0 ? PTS[ORD[k0]].slice(0, 7) : null;
+  await gzSonHal();
+  if (CFG.pv !== pv) {
+    const k = N1 ? konakBul(N1) : 0;
+    if (gzIid() !== id || !konakPlanlanir() || (N1 && !k)) {
+      toast('Güzergah bu arada başka telefonda değişti; yeri yeniden seçin');
+      return false;
+    }
+    if (N1) x = { k };
+    if (N0) k0 = konakBul(N0);
+  }
+  k0 = k0 && konakPlanlari().includes(k0) ? k0 : N0 && !x ? 0 : konakPlani();
+  if (!x && !k0) return true; // başka telefonda kaldırılmış
   const P = dzKopya(),
     geri = ORD.slice(0, Math.max(1, onNokta())).map(i => P[i]), // aracın arkasında kalan noktalar
     eski = k0 ? P[ORD[k0]] : null,
@@ -709,8 +763,8 @@ function konakPlanYaz(x, s, k0 = konakPlani()) {
   }
   if (P.length !== PTS.length || (x && x.yer)) dzKodla(P);
   if (q && s) konakSaatSakla(new Date().setHours(...s.split('.').map(Number), 0, 0));
-  return dzGuncelKaydet(P, {
-    n: { ks: (q ? s : konakPlanlari().length > 1 && CFG.n.ks) || '', ky: Y.join(';') },
+  return dzKaydet(P, {
+    n: { ks: (q ? s : konakPlanlari().length > 1 && CFG.n.ks) || '', ky: Y.join(';'), ...(q && { kz: Date.now() }) },
     yazi: q ? 'Konaklama: ' + (x.yer ? q[2] : ad(x.k)) + (s ? ', kalkış ' + s : '') : 'Konaklama kaldırıldı: ' + ad(k0)
   });
 }

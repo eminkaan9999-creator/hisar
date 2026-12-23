@@ -1039,7 +1039,7 @@ function sySart(b, A, AC, V, D, h, G) {
     en = null;
   for (let k = 1; k < last(); k++) {
     if (WPD[k] <= r0 || WPD[k] >= b.r1 || st(k) === 'gec' || V.some(v => v.k === k)) continue;
-    const gece = konakNoktasi(k) && !konaklandi(k);
+    const gece = konakNoktasi(k) && !konaklandi(k, yolaDevam() + etaKalan(k));
     if (!gece && syTasinan(PTS[ORD[k]].slice(4, 6))) continue;
     const s = gece || sySapak(D, WPD[k]) >= sapak;
     if (!s && !uzar) continue;

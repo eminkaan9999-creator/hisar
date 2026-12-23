@@ -351,25 +351,49 @@ function asUzakYer(yer) {
   if (n > 0) return asNoktayaKalan(n) > 3000 ? ad(n) : '';
   return x && ben && hav(ben, [x.la, x.lo]) > 15000 ? x.ad : '';
 }
+/* Söylenen konaklama burada mı başlıyor (true), ilerideki gece mi: "burada" dendiyse, söylenen yer yakındaysa (olmakta olan iş için 30 km),
+   araç dururken yer söylenmediyse ya da olan iş anlatılıyorsa ("konaklıyoruz") burasıdır. Araç giderken söylenen "konaklayacağız" geceyi
+   anlatır: önceden ilk kırmızı ışıkta konaklama başlıyordu. Bilinmeyen yer ("misafirhanede kalacağız") akşam burası, gündüz ilerisidir */
+function asKonakBurada(k, surer) {
+  if (k.burada) return true;
+  const gider = benimHareket().sp > 4,
+    n = k.yer ? asNoktaBul(k.yer) : -1,
+    x = k.yer && n < 0 && ilceListe().find(i => asSade(i.ad) === asSade(k.yer)),
+    ben = lastFix || aracYeri(),
+    uz = n > 0 ? asNoktayaKalan(n) : x && ben ? hav(ben, [x.la, x.lo]) : null,
+    sa = new Date().getHours();
+  if (!k.yer) return !!(surer || k.simdi || !gider);
+  if (uz != null) return uz < (k.simdi ? 30000 : n > 0 || gider ? 3000 : 15000);
+  return !!k.simdi || (!gider && (sa >= 18 || sa < 5));
+}
 /* Konaklama söylendi ama burada başlamıyor (yola çıkılmadı, söylenen yer ileride, "yarın Ilgaz'da konaklayacağız"): gece planlanır (252).
-   Güzergahın noktası geri sayımla yazılır; başka yer plan penceresinde seçili gelir, yer söylenmediyse orada seçilir. Planlanamıyorsa 0 */
-function asKonakPlan(k, ham) {
+   Güzergahın noktası geri sayımla yazılır; başka yer plan penceresinde seçili gelir, yer söylenmediyse orada seçilir. no: noktanın sırası biliniyorsa.
+   Planlanamıyorsa 0 */
+function asKonakPlan(k, ham, no) {
   if (!konakPlanlanir()) return 0;
-  const n = k.yer ? asNoktaBul(k.yer) : -1,
+  const n = no || (k.yer ? asNoktaBul(k.yer) : -1),
     s = k.kalk ? hm(k.kalk) : konakPlanSaat() ? CFG.n.ks : '',
-    soz = ': ' + (n > 0 ? ad(n) : '') + (s ? ', kalkış saat ' + s : '') + '.';
+    soz = ': ' + (n > 0 ? ad(n) : '') + (s ? ', kalkış saat ' + s : '') + '.',
+    // plan yalnız saati tutar; birden çok gecede kalkış günü konaklama başlarken seçilir
+    gun = k.gece ? ' Kalkış gününü konaklama başlarken seçin.' : '';
   if (n === last()) return asKonus(ad(n) + ' varış noktası, intikal orada biter; konaklama yazılmadı.');
   if (konakAday().includes(n)) {
     if (!k.onayli) return asOnceSay('Konaklama planlanacak' + soz.slice(0, -1), k, ham) || 1;
     // orada zaten bir gece planlıysa yalnız kalkışı değişir
     return konakPlanYaz({ k: n }, s, konakPlanlari().includes(n) ? n : undefined).then(ok =>
-      asKonus(ok ? 'Konaklama planlandı' + soz : 'Konaklama planlanamadı; güzergah az önce değişti.')
+      asKonus(ok ? 'Konaklama planlandı' + soz + gun : 'Konaklama planlanamadı; güzergah az önce değişti.')
     );
   }
-  const i = k.yer && ilceListe().find(x => asSade(x.ad) === asSade(k.yer));
+  return asKonakSec(k.yer, s, gun);
+}
+// Plan penceresini söylenen yer seçili açar: ilçe, yoksa aramada bulunan yer ("Kuyubaşı köyünde konaklayacağız"); türü söylenen ("otelde") aranmaz
+async function asKonakSec(yer, s, gun) {
+  const i = yer && ilceListe().find(x => asSade(x.ad) === asSade(yer)),
+    y = i ? { ad: i.ad, ll: [i.la, i.lo] } : yer && !AS_YER_TUR.test(asSade(yer)) ? await asYerBul(yer) : null;
+  if (!asTurGecerli()) return;
   asKapat();
-  konakPlanAc({ yer: i ? { ad: i.ad, ll: [i.la, i.lo] } : null, s });
-  return asKonus(i ? 'Yeri ve kalkış saatini kontrol edip kaydedin.' : 'Gece kalınacak yeri seçin.', 5, { penceresiz: true });
+  konakPlanAc({ yer: y, s });
+  return asKonus((y ? 'Yeri ve kalkış saatini kontrol edip kaydedin.' : 'Gece kalınacak yeri seçin.') + gun, 5, { penceresiz: true });
 }
 // Sonraya bırakılan mola ve konaklama: o zaman ne söyleneceği
 const asSonraSoz = (kon, yer) =>
@@ -507,14 +531,20 @@ async function asistanYap(k, ham) {
         !asIntikalVar() && !konakPlani() && !(k.kon && WPD.length > 1) ? yok : varisVar() ? asYolBitti() : asMolaDurum(k.yer, k.kon)
       );
     case 'olmaz': {
+      if (k.ne === 'koru') return asKonus('Tamam, değiştirmiyorum.', 3); // "konaklamayı iptal etmeyin"
       const m = (k.ne === 'mola' || k.ne === 'konak') && asIntikalVar() && yolMola(),
+        G = k.ne === 'konak' && konakPlanlanir() ? konakPlanlari() : [],
         n = k.yer ? asNoktaBul(k.yer) : k.burada && !konakYerinde(lastFix) ? 0 : konakPlani();
+      if (k.ne === 'konak' && m && m.kon && !(k.yer && G.includes(n)))
+        return asKonus('Konaklama sürüyor. Bitirmek için “yola devam” deyin.');
       // "konaklamayı iptal et", "Ilıca'da kalmayacağız": planlanan gece güzergahtan kalkar (252)
-      if (k.ne === 'konak' && !m && konakPlanlanir() && konakPlanlari().includes(n)) {
+      if (G.includes(n)) {
         if (!k.onayli) return asOnceSay('Konaklama planı kaldırılacak: ' + ad(n), k, ham);
         const ok = await konakPlanYaz(null, '', n);
         return asKonus(ok ? 'Konaklama planı kaldırıldı.' : 'Konaklama planı kaldırılamadı; güzergah az önce değişti.');
       }
+      if (G.length && k.yer)
+        return asKonus('Gece ' + ad(G[0]) + ' noktasında konaklanacak; değiştirmedim. Kaldırmak için “konaklamayı kaldır” deyin.');
       return asKonus(
         'Tamam, ' +
           (m
@@ -527,7 +557,7 @@ async function asistanYap(k, ham) {
     }
     case 'sonraya': {
       const m = asIntikalVar() && yolMola(),
-        p = k.kon && !m && asKonakPlan(k, ham);
+        p = k.kon && !(m && m.kon && !k.yer) && asKonakPlan(k, ham);
       if (p) return p;
       return asKonus(
         m && m.kon
@@ -535,7 +565,7 @@ async function asistanYap(k, ham) {
           : m
             ? asMolaDurum()
             : k.mola || k.kon
-              ? asSonraSoz(k.kon)
+              ? asSonraSoz(k.kon, k.yer)
               : watchId == null && !CS.izle
                 ? 'Hareket edince ana ekrandaki “Yola çık” düğmesine dokunun.'
                 : 'Şu an molada değilsiniz.'
@@ -595,17 +625,18 @@ async function asistanYap(k, ham) {
       await yolMolaBaslat();
       return asKonus(yolMola() ? 'Mola başlatıldı, saat ' + hm(yolMola().ts) + '. Bilgi notuna eklendi.' : 'Mola başlatılamadı.');
     }
-    /* konaklama (252): mola yokken başlar, süren mola konaklamaya döner; söylenmeyen kalkış saati uydurulmaz */
+    /* konaklama (252): mola yokken başlar, süren mola konaklamaya döner; söylenmeyen kalkış saati uydurulmaz. Yoldayken yalnız kalkış saati
+       söylendiyse planlanan gecenin kalkışıdır */
     case 'kalkis':
-      if (!konaklama()) return asYZ(ham);
+      if (!konaklama()) return (syHareket() && konakPlani() && asKonakPlan(k, ham, konakPlani())) || asYZ(ham);
     // falls through
     case 'konakla': {
       const m = yolMola(),
         kon = !!(m && m.kon),
-        uzak = m ? '' : asUzakYer(k.yer),
-        p = (uzak || (watchId == null && !m && !k.burada)) && asKonakPlan(k, ham);
+        burada = k.tip === 'kalkis' || (asKonakBurada(k, kon) && (watchId != null || !!m || k.burada)),
+        p = !burada && asKonakPlan(k, ham);
       if (p) return p;
-      if (kon && !k.kalk) return asKonus('Konaklama sürüyor' + (m.kalk ? ', kalkış ' + saatSoz(m.kalk) : '') + '.');
+      if (kon && burada && !k.kalk && !k.gece) return asKonus('Konaklama sürüyor' + (m.kalk ? ', kalkış ' + saatSoz(m.kalk) : '') + '.');
       if (watchId == null)
         return asKonus(
           CS.izle
@@ -615,7 +646,13 @@ async function asistanYap(k, ham) {
             : 'Konaklama için intikal takibinin açık olması gerekir.'
         );
       if (!m && !noktaHedef()) return asKonus('İntikalin varış noktasındasınız; konaklama yazılmadı.');
-      if (uzak) return asKonus(asSonraSoz(1, uzak));
+      if (!burada) return asKonus(asSonraSoz(1, asUzakYer(k.yer) || k.yer));
+      // "iki gece buradayız": gün ve saat pencerede seçilir
+      if (k.gece && !k.kalk) {
+        asKapat();
+        molaSor(1, k.gece);
+        return asKonus('Kalkış gününü ve saatini kontrol edip kaydedin.', 5, { penceresiz: true });
+      }
       const kalk = k.kalk || (konakYerinde(lastFix) && konakPlanSaat() ? konakOneri(Date.now()) : 0),
         soz = kalk ? saatSoz(kalk) : '';
       if (!k.onayli) return asOnceSay(kon ? 'Kalkış ' + soz + ' yazılacak' : 'Konaklama başlatılacak' + (soz && ', kalkış ' + soz), k, ham);

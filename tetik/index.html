@@ -5265,7 +5265,7 @@ function tkSira(pid){ const T=tkAktif(); if(!T||!T.sira.includes(pid)) return;
   if(!S.profiles.some(p=>p.id===pid)){ T.sira=T.sira.filter(x=>x!==pid); saveMeta(); refreshPage(); toast("Bu atıcı silinmiş; sıradan çıkarıldı."); return; }
   profSec(pid); saveMeta();
   openDrill(T.drill,{id:T.id,pid});
-  if(S.sound!=="kapali") speak("Sıradaki atıcı: "+tkAd(T,pid)+".");
+  if(S.sound==="skor"||S.sound==="tam") speak("Sıradaki atıcı: "+tkAd(T,pid)+".");   // "Kapalı" ve "Bip" seçiliyken konuşulmaz
 }
 function tkKaydet(s){ const k=cur.tk, T=k&&tkBul(k.id); if(!T||T.bitti||whoOf(s)!==k.pid) return;
   const v=validShots(s); if(!v.length) return;

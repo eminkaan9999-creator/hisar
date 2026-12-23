@@ -19,8 +19,8 @@ ortalamasından çıkıyordu; "bugünkü atış"ın sonucu ve komutana gidecek b
    "Karıştır" sırayı rastgele dizer. En az iki atıcı gerekir. Son seçim hatırlanır.
 2. **Sıra listesi.** Kim attı, kim sırada, kim bekliyor; ana düğme "Sıradaki: <ad>". Bir ada dokununca o atıcının
    sırası açılır (sıra atlanabilir); atmış birine dokununca "Yeniden atsın" sorulur.
-3. **Atıcının sırası.** Başlamadan önceki ekranda atıcının adı büyük yazılır ve (ses açıksa) "Sıradaki atıcı: …" diye
-   duyurulur. Uygulama o atıcıyı kendiliğinden seçer: oturum onun adına, onun eliyle (sağ/sol) kaydedilir. Atış sayısı
+3. **Atıcının sırası.** Başlamadan önceki ekranda atıcının adı büyük yazılır ve (ses ayarı "Skoru söyle" ya da
+   "Skor ve hata" ise) "Sıradaki atıcı: …" diye duyurulur. Uygulama o atıcıyı kendiliğinden seçer: oturum onun adına, onun eliyle (sağ/sol) kaydedilir. Atış sayısı
    dolunca oturum kendiliğinden biter. Alt çubuktaki düğme "Sıradaki: <ad>" olur; son atıcıdan sonra "Takım sonucu".
    Kuru tetik güvenlik uyarısı her sırada (silah el değiştirirken) yeniden çıkar; adı örtmesin diye aşağıda durur.
 4. **Takım sonucu.** Takım ortalaması (bütün atışların ortalaması), atıcı ve atış sayısı, en sık görülen hata ve
@@ -86,7 +86,7 @@ Tur sürerken uygulama kapanıp açılsa da kaldığı yerden devam eder (Merkez
 
 ## 5. Testler
 
-- **Yeni:** `tetik/test/takim_testi.js` (137 denetim, beş akış aynı anda; sahte sensör ve deneme kaynağı). Dokunuşlar
+- **Yeni:** `tetik/test/takim_testi.js` (138 denetim, beş akış aynı anda; sahte sensör ve deneme kaynağı). Dokunuşlar
   gerçek düğmelere yapılır. Kapsam: kurulum; üç atıcılı tur ve sayfa yenileme; Değerlendirme Testi (10 atış); sıra
   atlama, yeniden atış, geri tuşu, takım dışı alıştırma, silinen atıcı, süren oturum koruması; sonuç ve sıralama;
   bilgi notunun biçimi ve tarih-saat grubu (İstanbul C, UTC Z, New York R/Q); olay yerinin hatırlanması; yedekle

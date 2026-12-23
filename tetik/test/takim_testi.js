@@ -405,7 +405,7 @@ async function yurut(d, fn) { try { await fn(d.ok); } catch (e) { d.ok(false, 'A
   /* 4) Sıra dışı durumlar */
   const siradisi = ok => (async () => {
     const { ctx, page: P, errs } = await openApp(browser, { port: PORT, init: [FAKE, SPY], tz: 'America/New_York' });
-    await P.evaluate(KUR, { kisi: KISI().slice(0, 3), grup: [], prof: 'pa', el: 'L' });      // telefonun sahibi: solak Mehmet Kaya
+    await P.evaluate(KUR, { kisi: KISI().slice(0, 3), grup: [], prof: 'pa', el: 'L', ek: { sound: 'bip' } });      // telefonun sahibi: solak Mehmet Kaya; ses ayarı "Bip"
     ok(await bagla(P), 'Sahte sensör bağlandı');
     await P.evaluate(() => window.__hisar.showView('alistirma')); await P.click('#tkRow'); await sleep(250);
     let K = await P.evaluate(KURULUM);
@@ -417,6 +417,7 @@ async function yurut(d, fn) { try { await fn(d.ok); } catch (e) { d.ok(false, 'A
     await P.click('#pgBody [data-tk="pb"]'); await sleep(350);
     let O = await P.evaluate(ON);
     ok(O.gorunur && O.ad === 'Ali Demir' && O.ust === 'Takım atışı · Tüm atıcılar · 3/3 · 5 atış' && O.prof === 'pb' && O.el === 'R' && O.tk === 'pb', 'Listeden adına dokunulan atıcının sırası açılıyor (sıra atlanabiliyor)', O);
+    ok(!(await P.evaluate(() => window.__said.some(x => /Sıradaki atıcı/.test(x)))), 'Ses ayarı "Bip" iken sıradaki atıcı sesle söylenmiyor');
     // geri: atmadan listeye dönülür, sırası açılan atıcı atlanmaz
     await P.click('#sessBack'); await sleep(300);
     L = await P.evaluate(LISTE);

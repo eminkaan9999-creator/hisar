@@ -150,9 +150,9 @@ function hxAc() {
         '<div class="gosterge kucuk"><span class="gosterge-ad">Kalan</span><span class="gosterge-sayi"><span id="hxK">–</span><small>km</small></span></div>' +
         '<div class="gosterge kucuk"><span class="gosterge-ad">Varış</span><span class="gosterge-sayi" id="hxV">–</span></div>' +
         '</div><div class="harita-kap hm-harita"><div class="harita" id="hxMap" role="region" aria-label="Konvoy haritası"></div>' +
-        '<div class="harita-ust-sol"><div class="serit" id="hxDurum" hidden></div><div class="serit uyari" id="hxRotaYok" hidden>' +
+        '<div class="harita-dip"><div class="serit uyari" id="hxRotaYok" hidden>' +
         ik('rota') +
-        'Güzergah yüklenmedi</div></div><div class="harita-ust-sag"><button type="button" class="yuzen" data-is="sigdir" aria-label="Haritayı sığdır">' +
+        'Güzergah yüklenmedi</div><div class="serit" id="hxDurum" hidden></div></div><div class="harita-kose"><button type="button" class="kose-dugme" data-is="sigdir" aria-label="Haritayı sığdır">' +
         ik('sigdir') +
         '</button></div></div>' +
         '<section class="hm-araclar" aria-labelledby="hxListeB"><h3 class="bolum-bas" id="hxListeB">Araçlar</h3><div id="hxListe"></div></section>' +
@@ -572,7 +572,7 @@ function hxGuncelle() {
       p = document.createElement('button');
       p.type = 'button';
       p.id = 'hxOner';
-      p.className = 'yuzen hm-oner';
+      p.className = 'hm-oner';
       p.hidden = true;
       p.innerHTML = ik('ekran') + 'Harekât Merkezi';
       p.onclick = () => {

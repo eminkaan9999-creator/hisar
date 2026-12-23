@@ -1,11 +1,11 @@
 // ===== Ana ekran (v261) =====
 /* Telefonda süren bir iş yokken (intikal, konvoydaki araç, izleme) ana ekran durur (body.ev; görünüşü css/32): selam, hava, hesap, arama,
-   güzergah kartı ("Yola çık") ve sekiz kutu. Karttaki harita ana haritanın penceresidir: dokununca tam ekran açılır (body.evh), "geri" ana
+   haritanın penceresi, güzergah ("Yola çık") ve sekiz iş. Pencere ana haritanın kendisidir: dokununca tam ekran açılır (body.evh), "geri" ana
    ekrana döner. Yola çıkınca, izlerken, yol tarifinde ve haritada yer gösterilirken ana ekran kendiliğinden çekilir, iş bitince döner.
    Yatayda ana ekran yoktur: harita solda, yaprak sağda durur (31). Durumu tek yer (evYaz) yazar; gövdedeki sınıflardan ve anaYolDurum'dan (560)
    çıkar: yeni bir ekran açan alan ayrıca bir şey çağırmaz. */
 // harita: 0 ana ekran, 1 harita karttan açıldı, 2 haritada bir yer gösteriliyor (280 haritaGez)
-const ANAE = { harita: 0, ozel: false, gecT: 0 };
+const ANAE = { harita: 0, ozel: false };
 const evYatay = matchMedia('(orientation: landscape) and (max-height: 540px)');
 // haritanın bütün ekranı istediği durumlar: yol tarifi, tekrar oynatma, haritadan yer seçme, yer kartı
 const EV_OZEL = ['ytAcik', 'tkAcik', 'haritaSec', 'yerAcik'];
@@ -28,15 +28,9 @@ function evYaz() {
     ev = bosta && !ozel && !acik,
     evh = bosta && !ozel && !ev;
   if (ev === B.contains('ev') && evh === B.contains('evh')) return;
-  // pencere büyüyerek açılır, küçülerek kapanır; uygulama açılırken ilk kare son hâliyle gelir
-  const gec = RC.ilk === 0 && !document.hidden && B.contains('ev') !== ev,
-    yola = !bosta && (d === 'durdur' || d === 'arac') && RC.ilk === 0;
-  clearTimeout(ANAE.gecT);
-  sinifYaz(document.body, 'ev-gec', gec);
-  if (gec) $('mapw').getBoundingClientRect(); // başlangıç yeri uygulansın
+  const yola = !bosta && (d === 'durdur' || d === 'arac') && RC.ilk === 0;
   sinifYaz(document.body, 'ev', ev);
   sinifYaz(document.body, 'evh', evh);
-  if (gec) ANAE.gecT = setTimeout(() => sinifYaz(document.body, 'ev-gec', false), 420);
   if (ev) {
     evSelamYaz();
     evIsYaz();

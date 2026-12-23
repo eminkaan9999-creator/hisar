@@ -14,27 +14,27 @@
 /* Yolda iki iş yan yana: sıradaki nokta "Geçildi", "Mola ver"; molada "Mola bitti" ve "Konakla", konaklamada "Yola devam" ve "Kalkış
    saati". Noktaya yaklaşınca nokta düğmesi tek başına bir satırdır, adı ve saatiyle; öbür zamanlarda kısadır: ad, saat ve kalkış üstteki
    bantta ve hemen altındaki nokta listesinde yazar */
-.yol-isler {
+/* aralık düğmelerindir: düğme yokken satır yer kaplamaz (31 .panel-icerik) */
+.panel-icerik > .yol-isler {
   display: flex;
   flex-wrap: wrap;
   flex: none;
-  gap: 8px;
-  margin-bottom: 0;
+  gap: 0 8px;
+  margin: 0;
 }
 .yol-isler > .dugme {
   flex: 1 1 0;
   min-width: 0;
-  margin-bottom: 12px;
+  margin: 12px 0;
   padding-inline: 12px;
   font-size: var(--y15);
 }
 .yol-isler > .nokBtn.yakin:not(.tkp-mola) {
   flex-basis: 100%;
   min-height: 58px;
-  margin-bottom: 4px;
 }
-.yol-isler > .nokBtn.yakin:not(.tkp-mola):not(:has(+ .molaVer:not([hidden]))) {
-  margin-bottom: 12px;
+.yol-isler > .nokBtn.yakin:not(.tkp-mola) + .molaVer:not([hidden]) {
+  margin-top: 0;
 }
 .nokBtn:not(.yakin):not(.tkp-mola) .tkp-nokta {
   flex: none;
@@ -163,21 +163,6 @@
 }
 .izle-hedef-ad:disabled {
   cursor: default;
-}
-
-/* Kısa haritada (harita kutusu 280 px'ten kısa, cati'nin kap sorgusu) sağdaki yüzen düğme sütunu yukarı dek uzanır:
-   üst yuvadaki şerit ve kart, cati'nin .ana-ust-sol kuralındaki gibi o sütunun genişliği kadar yer bırakır (düğmeleri
-   örtmesin). Kartta yer açmak için düğmeler sıklaşır, süs olan araç simgesi gizlenir. */
-@container ana-harita (max-height: 279px) {
-  .izle-hedef {
-    margin-right: calc(var(--dokun) + var(--b1) + var(--b2));
-  }
-  .izle-hedef > .kart-bas {
-    gap: var(--b1);
-  }
-  .izle-hedef-ad > .satir-ik {
-    display: none;
-  }
 }
 
 /* Arka plan takibi penceresi: kopyalanacak kimlik ve adres */

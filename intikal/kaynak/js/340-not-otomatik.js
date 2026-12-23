@@ -124,7 +124,7 @@ Object.assign(NOT_DUGME, {
   nyOtoPaylas: async () => {
     if ((await notMetinPaylas($('nyOtoMetin').value)) && navigator.share && !$('nyGorsel').hidden) {
       toast('Şimdi görseli gönderin');
-      $('nyOtoGorsel').scrollIntoView({ block: 'center', behavior: 'smooth' });
+      $('nyOtoGorsel').scrollIntoView({ block: 'center' });
     }
   },
   nyOtoGorsel: () => sadeceGorsel(),
@@ -716,7 +716,7 @@ function nbAc(odak) {
   nbOzet();
   nbForm();
   if (odak) {
-    $('nbKart').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    $('nbKart').scrollIntoView({ block: 'start' });
     const bos = [...$('nbIc').querySelectorAll('input:not([readonly]):not([data-konu])')].find(x => !x.value);
     if (bos) bos.focus({ preventScroll: true });
   }

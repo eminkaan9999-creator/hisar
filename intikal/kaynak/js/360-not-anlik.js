@@ -135,7 +135,7 @@ Object.assign(NOT_DUGME, {
     gizle($('nyCikti'), false);
     anlikTaslakYaz();
     anlikKonvoyaGonder(); // not uygulama içinden de gider (365)
-    requestAnimationFrame(() => $('nyCikti').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    requestAnimationFrame(() => $('nyCikti').scrollIntoView({ block: 'start' }));
   },
   nyKopya: async () => {
     try {

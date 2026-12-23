@@ -571,7 +571,7 @@ const ygYakin = () => !!YG.g && YG.g.u < Math.max(300, Math.min(900, YG.g.v * 32
 // Dönüşe yaklaşınca harita kavşağı gösterecek kadar yaklaşır (040 navYakinlik)
 function ygYakinlik() {
   const g = YG.g;
-  return !g || g.m.sus || g.m.t === 'k' ? 0 : g.u < 180 ? 17 : g.u < 400 && g.v > 16 ? 16.5 : 0;
+  return g && !g.m.sus && g.m.t !== 'k' && g.u < (g.v > 16 ? 400 : 180) ? NAV_YAKIN[0] : 0;
 }
 
 /* ---- Bant ---- */

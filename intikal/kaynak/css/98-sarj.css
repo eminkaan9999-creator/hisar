@@ -18,13 +18,16 @@ body.sarjda > .uygulama {
 body.sarjda > .msj-onizle {
   z-index: var(--z-kritik);
   top: auto;
-  bottom: calc(var(--ga-alt) + var(--b4));
+  bottom: 0;
+  padding-bottom: calc(var(--ga-alt) + 2px);
 }
-/* kısa bildirim de en altta: panel ölçüsüne göre konunca (31) hız sayısının üstüne biniyordu */
+/* kısa bildirim de ekranın altında: hız sayısının üstüne binmesin */
 body.sarjda .toast.altta {
   top: auto;
-  right: var(--b3);
-  bottom: calc(var(--ga-alt) + var(--b4));
+  right: 0;
+  bottom: 0;
+  padding-top: 10px;
+  padding-bottom: calc(var(--ga-alt) + 10px);
 }
 .srj-ic {
   display: flex;

@@ -615,8 +615,8 @@ const dtg = t => {
   return p(d.getDate()) + p(d.getHours()) + p(d.getMinutes()) + ' C ' + AY[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2);
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-// Kısa bildirim: metnin uzunluğuna göre 2,6–7 sn görünür; yenisi eskisinin yerini alır. Haritada panelin üstünde, pencere ya da
-// "Tümü" açıkken ekranın üstünde çıkar (alttaki düğmeleri örtmesin).
+// Kısa bildirim: metnin uzunluğuna göre 2,6–7 sn görünür; yenisi eskisinin yerini alır. Üst parçanın altında, pencere ya da
+// "Tümü" açıkken ekranın en üstünde boydan boya şerittir (alttaki düğmeleri örtmez).
 function toast(t) {
   const e = $('toast');
   if (!e) return;

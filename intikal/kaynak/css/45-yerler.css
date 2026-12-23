@@ -76,42 +76,33 @@ body.yolYerVar .ara-cipler > [data-yol] {
   margin-bottom: var(--b3);
 }
 
-/* ───────────── Üst kartlar: yol tarifi noktaları, yönlendirme, mesafe ölçme (arama çubuğunun yerinde yüzer) ───────────── */
+/* ───────────── Üst parçalar: yol tarifi noktaları, yönlendirme, mesafe ölçme (ekranın üst kenarına yapışık, boydan boya) ───────────── */
 .yt-ust,
 .yt-nav,
 .olc-bant {
   position: fixed;
   z-index: var(--z-gezinme);
-  top: calc(var(--ga-ust) + 8px);
-  right: max(12px, var(--ga-sag));
-  left: max(12px, var(--ga-sol));
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: var(--b2) var(--b1);
-  border-radius: 20px;
-  background: var(--yuzey-1);
-  box-shadow: var(--golge-2);
-  animation: yukaridan var(--sure-2) var(--egri);
+  top: 0;
+  right: 0;
+  left: 0;
+  padding: calc(max(var(--ga-ust), 4px) + 6px) max(6px, var(--ga-sag)) 10px max(2px, var(--ga-sol));
+  background: var(--ust-zemin);
 }
-.yt-nav,
 .olc-bant {
-  padding: var(--b3);
+  padding: calc(var(--ga-ust) + 10px) max(16px, var(--ga-sag)) 12px max(16px, var(--ga-sol));
+  border-bottom: 1px solid var(--cizgi);
+  background: var(--yuzey-1);
 }
 .yt-nav {
-  border-radius: 24px;
+  padding: calc(max(var(--ga-ust) - 2px, 4px) + 8px) max(16px, var(--ga-sag)) 12px max(16px, var(--ga-sol));
   background: var(--bant-yol);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 250, 235, 0.1),
-    inset 0 1px 0 rgba(255, 250, 235, 0.2),
-    0 10px 28px rgba(8, 18, 10, 0.38);
   color: #fffdf6;
 }
 .yt-ust-ic,
 .yt-nav-ic,
 .olc-bant-ic {
   width: 100%;
-  max-width: var(--pencere-en);
+  max-width: 720px;
   margin-inline: auto;
 }
 
@@ -127,7 +118,7 @@ body.yolYerVar .ara-cipler > [data-yol] {
   flex: 1 1 0;
   gap: var(--b1);
   min-width: 0;
-  max-height: calc(50vh - var(--ga-ust));
+  max-height: calc(46vh - var(--ga-ust));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -143,17 +134,20 @@ body.yolYerVar .ara-cipler > [data-yol] {
   flex: none;
   width: 24px;
   height: 24px;
-  color: var(--yazi-3);
+  color: #b3c1d8;
 }
 .yt-nokta-ik > .ik {
   width: 20px;
   height: 20px;
 }
 .yt-nokta-ik.bas {
-  color: var(--mavi);
+  color: #8abaf0;
 }
 .yt-nokta-ik.son {
-  color: var(--kirmizi);
+  color: #ff8f8a;
+}
+.yt-ust .dugme-ik {
+  color: #fff;
 }
 .yt-nokta-ik > b {
   display: grid;
@@ -161,8 +155,8 @@ body.yolYerVar .ara-cipler > [data-yol] {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--yuzey-4);
-  color: var(--yazi);
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
   font-size: var(--y12);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -174,20 +168,19 @@ body.yolYerVar .ara-cipler > [data-yol] {
   min-width: 0;
   min-height: var(--dokun);
   padding: 0 var(--b3);
-  border-radius: 12px;
-  background: var(--kuyu);
-  box-shadow: var(--kuyu-golge);
-  color: var(--yazi);
+  border-radius: 10px;
+  background: #fff;
+  color: #121a28;
   font-size: var(--y15);
   font-weight: 500;
   line-height: 1.25;
   text-align: left;
 }
 .yt-alan:active {
-  background: var(--yuzey-4);
+  opacity: 0.75;
 }
 .yt-alan.bos {
-  color: var(--yazi-3);
+  color: #5d6879;
 }
 .yt-yan {
   display: flex;
@@ -197,7 +190,7 @@ body.yolYerVar .ara-cipler > [data-yol] {
 }
 
 /* ───────────── Yol tarifi: alt katman (özet, seçenekler, eylemler) ───────────── */
-/* bilgi paneli gizlenmez; alt katman en az onun boyu (--pp: panelin üst kenarından ekran altına, çekirdek yazar) kadar yüksektir */
+/* ekranın altına yapışıktır; alttaki parçaların (çubuk, güzergah satırı, dört iş) hepsini örter */
 .yt-alt {
   position: fixed;
   z-index: var(--z-gezinme);
@@ -206,13 +199,11 @@ body.yolYerVar .ara-cipler > [data-yol] {
   left: 0;
   display: flex;
   flex-direction: column;
-  min-height: var(--pp, 0px);
-  max-height: 62%;
+  min-height: calc(var(--gezinme-y) + var(--ga-alt) + var(--cubuk));
+  max-height: 58%;
   padding: 0 var(--ga-sag) var(--ga-alt) var(--ga-sol);
-  border-radius: var(--kose-3) var(--kose-3) 0 0;
-  background: var(--yuzey-1);
-  box-shadow: var(--golge-yaprak);
-  animation: pencere-alt var(--sure-3) var(--egri);
+  border-top: 1px solid var(--cizgi);
+  background: var(--panel-ort);
 }
 .yt-alt-bas,
 .yt-alt-govde {
@@ -226,7 +217,7 @@ body.yolYerVar .ara-cipler > [data-yol] {
   flex: none;
   gap: var(--b1);
   min-height: 52px;
-  padding: var(--b2) 6px 0 var(--kenar);
+  padding: 4px 6px 0 var(--kenar);
 }
 .yt-alt-baslik {
   flex: 1 1 0;
@@ -264,24 +255,25 @@ body.yolYerVar .ara-cipler > [data-yol] {
   margin-top: var(--b2);
 }
 
-/* ───────────── Yol tarifi yürürken: üstte sıradaki dönüş (satırı sürüş bandınınkidir, 31 .yb-yon; dokusu da), altta intikaldeki gibi kalan süre,
-   yol, varış ve "Bitir". Bilgi paneli o sırada görünmez ───────────── */
+/* ───────────── Yol tarifi yürürken: üstte sıradaki dönüş (satırı sürüş bandınınkidir, 31 .yb-yon; dokusu da). Altta güzergah satırının yerinde
+   kalan süre, yol, varış ve "Bitir" durur: çubuk ve dört iş intikaldeki yerindedir ───────────── */
 .yt-nav::before {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: inherit;
   background: var(--kontur) center/cover no-repeat;
   opacity: 0.13;
   pointer-events: none;
 }
-body.ytYolda .panel {
-  display: none;
-}
 .yt-sur {
-  gap: 10px;
+  bottom: calc(var(--dort-y) + var(--ga-alt));
+  height: 60px;
   min-height: 0;
-  padding: 14px max(var(--kenar), var(--ga-sag)) calc(var(--ga-alt) + 14px) max(var(--kenar), var(--ga-sol));
+  padding: 0;
+}
+.yt-sur > .ana-sira {
+  height: 100%;
+  border-top: 0;
 }
 .yt-sur .ana-eta {
   display: flex;
@@ -289,9 +281,17 @@ body.ytYolda .panel {
   justify-content: center;
   flex: 1 1 0;
   min-width: 0;
-  padding-left: 2px;
 }
-/* yaklaşan kamera, gişe, bildirilen: küçük yapraktaki gibi yalnız ilki (110 yolBilgiYaz) */
+/* yaklaşan kamera, gişe, bildirilen: çubuğun üstünde, ayrıntıların küçük hâlindeki gibi yalnız ilki (110 yolBilgiYaz) */
+.yt-sur-yol {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--gezinme-y) + var(--ga-alt) + var(--cubuk) - 1px);
+  left: 0;
+  padding: 10px max(var(--kenar), var(--ga-sag)) 10px max(var(--kenar), var(--ga-sol));
+  border-top: 1px solid var(--cizgi);
+  background: var(--panel-ort);
+}
 .yt-sur-yol:not(.radarli),
 .yt-sur-yol .cip:not(:first-child) {
   display: none;
@@ -519,12 +519,12 @@ body.ytYolda .hrt-gps {
   color: var(--yazi-3);
 }
 
-/* ───────────── Yatay telefon: alt katman sağ sütunda (bilgi panelinin yerinde), üst katman sol sütunda ───────────── */
+/* ───────────── Yatay telefon: alt katman sağ sütunda, üst katman haritanın üstünde ───────────── */
 @media (orientation: landscape) and (max-height: 540px) {
   .yt-ust,
   .yt-nav,
   .olc-bant {
-    right: calc(var(--yan) + 12px);
+    right: var(--yan);
   }
   .yt-alt {
     top: 0;
@@ -534,26 +534,41 @@ body.ytYolda .hrt-gps {
     max-height: none;
     padding-top: var(--ga-ust);
     padding-left: 0;
-    border-radius: 0;
-    box-shadow: -4px 0 20px rgba(0, 0, 0, 0.2);
-    animation: none;
+    border-top: 0;
+    border-left: 1px solid var(--cizgi);
   }
   .yt-alt .eylemler > .dugme > .ik {
     display: none;
   }
-  /* yönlendirmede dar sütun yeter: harita genişler */
+  /* yönlendirmede dar sütun yeter: harita genişler; sütunun altında yalnız hız ve harita düğmeleri durur */
   body.ytYolda {
-    --yan: calc(190px + var(--ga-sag));
+    --yan: calc(196px + var(--ga-sag));
+  }
+  body.ytYolda .gezinme {
+    display: none;
+  }
+  body.ytYolda .hrt-cubuk {
+    bottom: 0;
+    height: calc(var(--cubuk) + var(--ga-alt));
+    padding-bottom: var(--ga-alt);
   }
   .yt-sur {
-    padding: calc(var(--ga-ust) + 16px) max(14px, var(--ga-sag)) calc(var(--ga-alt) + 14px) 14px;
+    bottom: calc(var(--cubuk) + var(--ga-alt));
+    height: auto;
+    padding: calc(var(--ga-ust) + 12px) max(14px, var(--ga-sag)) 12px 14px;
   }
-  .yt-sur .ana-sira {
+  .yt-sur-yol {
+    position: static;
+    padding: 0 0 10px;
+    border: 0;
+  }
+  .yt-sur > .ana-sira {
     flex: 1 1 auto;
     flex-direction: column;
     align-items: stretch;
     justify-content: space-between;
     height: auto;
+    padding: 0;
   }
   .yt-sur .ana-eta {
     flex: none;
@@ -597,7 +612,7 @@ body.ytYolda .hrt-gps {
   align-items: center;
   gap: var(--b2);
   padding: var(--b2) 0;
-  border-bottom: 1px solid var(--cizgi-1, var(--cizgi-2));
+  border-bottom: 1px solid var(--cizgi-2);
 }
 .nk-satir:last-child {
   border-bottom: 0;

@@ -1,5 +1,5 @@
 // ===== Mesafe ölçme: haritaya dokunarak noktalar eklenir; toplam uzunluk üst şeritte (#olcBant) =====
-// Şerit, yol tarifinin üst katmanı gibi başlığı ve güzergah şeridini örter; haritadaki düğmelere binmez.
+// Ölçerken harita bütün ekrandır, şerit ekranın üst kenarına yapışıktır (440 haritaSecYaz).
 // on: ölçüm açık · P: noktalar · ly: çizim · kart: sayfaya takılıp sökülen şerit (ilk ölçümde kurulur)
 const OLC = { on: false, P: [], ly: L.layerGroup(), kart: null };
 // Ölçü yazımı: 850 m · 2.35 km · 41.2 km

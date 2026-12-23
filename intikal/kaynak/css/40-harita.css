@@ -2,7 +2,7 @@
    Önekler: hrt- (harita kabı, işaretler, katman seçici) · isaret- (kontrol noktası yazısının yeri) · cvd- (çevrimdışı harita penceresi).
    Leaflet'in kendi sınıfları (.leaflet-…) burada koyu temaya uyarlanır; uygulamanın başka haritaları da aynı görünümü alır. */
 
-/* ── Leaflet denetimleri: kaynak yazısı ve yakınlaştırma ── */
+/* ── Haritanın kaynak yazısı ── */
 /* harita gidiş yönüne dönerken bu kap ters yöne çevrilir (040 donUygula): kutusu haritanınki olmazsa kaynak yazısı ekranın dışında kalıyordu (v262) */
 .hrt-harita .leaflet-control-container {
   position: absolute;
@@ -36,32 +36,7 @@
     0 0 2px rgba(0, 0, 0, 0.9),
     0 1px 3px rgba(0, 0, 0, 0.8);
 }
-.hrt-harita .leaflet-control-zoom {
-  margin: var(--b2) var(--b2) 0 0;
-  overflow: hidden;
-  border: 1px solid var(--cizgi-2);
-  border-radius: var(--kose-1);
-  box-shadow: var(--golge-2);
-}
-.hrt-harita .leaflet-control-zoom a,
-.hrt-harita .leaflet-control-zoom a:hover,
-.hrt-harita .leaflet-control-zoom a:focus {
-  width: 40px;
-  height: 40px;
-  border-bottom-color: var(--cizgi-2);
-  background: var(--yuzey-1);
-  color: var(--yazi);
-  font: 600 22px/38px var(--yazi-ailesi);
-}
-.hrt-harita .leaflet-control-zoom a:active {
-  background: var(--yuzey-3);
-}
-.hrt-harita .leaflet-control-zoom a.leaflet-disabled {
-  background: var(--yuzey-1);
-  color: var(--yazi-soluk);
-}
-
-/* ── Leaflet ipucu ve baloncuğu (işaret yazısı görünümünde) ── */
+/* ── Leaflet ipucu (işaret yazısı görünümünde) ── */
 .leaflet-container .leaflet-tooltip {
   padding: 3px 6px;
   border: 0;
@@ -82,23 +57,6 @@
 }
 .leaflet-container .leaflet-tooltip-right::before {
   border-right-color: var(--zemin);
-}
-.leaflet-container .leaflet-popup-content-wrapper,
-.leaflet-container .leaflet-popup-tip {
-  background: var(--yuzey-2);
-  box-shadow: var(--golge-3);
-  color: var(--yazi);
-}
-.leaflet-container .leaflet-popup-content-wrapper {
-  border: 1px solid var(--cizgi-2);
-  border-radius: var(--kose-2);
-}
-.leaflet-container .leaflet-popup-content {
-  margin: var(--b3) var(--b4);
-  font: 500 var(--y15) / 1.4 var(--yazi-ailesi);
-}
-.leaflet-container a.leaflet-popup-close-button {
-  color: var(--yazi-3);
 }
 
 /* ── Gece görüşü: harita değişmez, yalnız kısılır (filter yok; karo katmanı ve çizim harita siyah zeminde saydamlaşır) ── */
@@ -522,11 +480,6 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
 }
 
 /* ── Zayıf GPS şeridi ── */
-/* sağ üst köşe yakınlaştırma düğmelerinin, navigasyonda pusulanın, kısa haritada yüzer düğme sütununundur: şerit de çatının
-   sol üst sütunu (.ana-ust-sol) gibi o sütun kadar yer bırakır, kapatma düğmesi hiçbir düğmenin altında kalmaz */
-.hrt-kaba {
-  max-width: calc(100% - var(--dokun) - var(--b1) - var(--b2));
-}
 .hrt-kaba-yazi {
   flex: 1 1 0;
   min-width: 0;

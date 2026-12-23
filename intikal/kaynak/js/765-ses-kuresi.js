@@ -1,7 +1,7 @@
 // ===== Yüzen ses düğmesi (v248; görünüşü v256'da uygulamanın kendi renginde, dolu) =====
 /* Harita ekranında duran yuvarlak sesli komut düğmesi (#fAsist). Dokun: bir kez dinler (dinlerken dokununca biter). Basılı tut: konuş,
    bırakınca gönderir. Sürükle: parmağı izler, bırakılınca yakın kenara oturur; yeri hatırlanır (it_kure: {sol, y}, y ekran boyunun
-   oranı). Ana ekranda (562) kartın köşesinde sabittir, sürüklenmez. Durumu (dinliyor, düşünüyor, konuşuyor) 770 asDurumYaz sınıfla yazar;
+   oranı). Ana ekranda (562) haritanın sağ alt köşesinde durur, sürüklenmez. Durumu (dinliyor, düşünüyor, konuşuyor) 770 asDurumYaz sınıfla yazar;
    hareketler CSS'tedir, boşta hiçbir şey canlanmaz. */
 function kureKur(b, dinleniyorMu, baslat, bitir) {
   // k1 dinlerken açılan halka, k2 düşünürken dönen yay, k3 ses çizgileri

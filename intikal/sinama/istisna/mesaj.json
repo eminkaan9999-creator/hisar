@@ -1,5 +1,7 @@
 {
- "kaldirilan": {},
+ "kaldirilan": {
+  "msjFab": "v264: haritanın üstünde yüzen mesaj düğmesi kalktı; Mesajlar her ekranda alttaki dört işin içinde, yol tarifi yürürken de"
+ },
  "degisen": {
   "msjTamam": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
   "msjSonra": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",

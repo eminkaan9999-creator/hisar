@@ -1,8 +1,8 @@
 // ===== Yol tarifi: başlangıç/durak/varış (#ytUst), özet ve seçenekler (#ytAlt), adım adım sesli yönlendirme (#ytNav) =====
-// Yol servisten ya da telefondaki yol ağından (515) alınır; dönüşlerin oku, sözü ve sesi intikaldeki yönlendirmeninkidir (512). Planlamada
-// (body.ytAcik) üst ve alt katman haritanın üstüne biner; alt katman en az bilgi paneli kadar yüksektir (çekirdeğin --ph değişkeni), panel
-// gizlenmez. Yönlendirmede (YT.nav, body.ytYolda) ikisi gizlenir: üst katmanın yerinde sıradaki manevra şeridi (#ytNav), altta kalan süre, yol
-// ve varış (#ytSur) görünür. Ekrana yazım yaz/htmlYaz ile, yalnız değer değişince.
+// Yol servisten ya da telefondaki yol ağından (515) alınır; dönüşlerin oku, sözü ve sesi intikaldeki yönlendirmeninkidir (512). Planlarken
+// (body.ytAcik) üst parça ekranın üst kenarına, alt parça alt kenarına yapışıktır; alttaki harita çubuğunu ve sekmeleri örter. Yönlendirmede
+// (YT.nav, body.ytYolda) üstte sıradaki dönüşün bandı (#ytNav), güzergah satırının yerinde kalan süre, yol ve varış (#ytSur) durur; harita çubuğu
+// ve sekmeler yerinde kalır. Ekrana yazım yaz/htmlYaz ile, yalnız değer değişince.
 
 // n: noktalar ({ad, ll} ya da {ben:1} = telefonun konumu) · R: bulunan yollar · sec: seçili yol · ly: yollar · lp: noktalar
 // durum: '' (sonuç) | eksik | hesap | konum | cevrimdisi | hata | yok · sira/ac: süren hesabın numarası ve iptali
@@ -142,30 +142,6 @@ function ytKapat() {
   } else if (YT.takip != null) follow = YT.takip;
   YT.takip = null;
 }
-// Yol tarifi şeritlerinin (noktalar #ytUst, yönlendirme #ytNav) haritaya taşan boyu: 3+ noktada ya da uzun talimatta
-// başlık ve güzergah şeridinden uzun olurlar. Harita üstü katmanlar onun altından başlasın diye #mapw'ye --yt-ust olarak
-// yazılır (30-cati.css); şeritler gizliyken 0
-function ytUstOlc() {
-  const m = $('mapw');
-  if (!m) return;
-  const ust = m.getBoundingClientRect().top;
-  let t = 0;
-  ['ytUst', 'ytNav'].forEach(id => {
-    const u = $(id);
-    if (u && !u.hidden) t = Math.max(t, Math.round(u.getBoundingClientRect().bottom - ust));
-  });
-  const v = t + 'px';
-  if (m.style.getPropertyValue('--yt-ust') !== v) {
-    m.style.setProperty('--yt-ust', v);
-    // "Notu aç" bandı (20-pencere.css) şeridin altında dursun: şeridin pencereye göre alt kenarı
-    olcuYaz('--yt-alt-y', (t ? Math.round(ust + t) : 0) + 'px');
-  }
-}
-try {
-  const ro = new ResizeObserver(ytUstOlc);
-  ro.observe($('ytUst'));
-  ro.observe($('ytNav'));
-} catch (_) {}
 // Üst katmandaki noktalar (dörtten çok noktada ara duraklar tek satırda toplanır)
 function ytUstCiz() {
   const N = YT.n,

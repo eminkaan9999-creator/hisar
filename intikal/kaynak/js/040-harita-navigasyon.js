@@ -158,6 +158,8 @@ const NV = {
   zT: 0,
   zAday: null,
   zAdayT: 0,
+  kademe: null, // haritanın durduğu yakınlık kademesi (navKademe)
+  kademeYeni: 0,
   af: 0,
   capa: null,
   capaT: 0,
@@ -203,14 +205,20 @@ function navCapa() {
     h = Math.max(120, sz.y - NP.ust - NP.alt);
   return (NV.capa = { x: Math.round(sz.x / 2), y: Math.round(NP.ust + h * (NV.yon ? 0.6 : 0.5)) });
 }
-// Hıza göre hedef yakınlık (yavaşta yakın, hızlıda uzak); eşikte gidip gelmesin diye ±3 km/sa pay
+/* Hıza göre haritanın yakınlığı: kent içi, yol, hızlı yol. Çıkış ve iniş eşikleri ayrıdır, duran araçta kademe değişmez: ışıkta durup kalkarken,
+   trafikte hız oynarken harita yakınlaşıp uzaklaşmasın (v264; önceden beş kademe, 3 km/sa pay vardı). kh: km/sa, k: şimdiki kademe (yoksa null) */
+const NAV_YAKIN = [16.5, 15.5, 15],
+  NAV_CIK = [65, 100],
+  NAV_IN = [40, 80];
+function navKademe(kh, k) {
+  if (k == null) return kh < 50 ? 0 : kh < 90 ? 1 : 2;
+  while (k < 2 && kh > NAV_CIK[k]) k++;
+  while (k > 0 && kh > 5 && kh < NAV_IN[k - 1]) k--;
+  return k;
+}
 function navYakinlik() {
-  const kh = navKim().v * 3.6,
-    f = v => (v < 8 ? 17 : v < 30 ? 16.5 : v < 60 ? 16 : v < 90 ? 15.5 : 15),
-    a = f(kh - 3),
-    b = f(kh + 3);
-  if (a === b || (NV.zHedef !== a && NV.zHedef !== b)) NV.zHedef = f(kh);
-  return Math.max(NV.zHedef, ygYakinlik()); // dönüşe yaklaşırken kavşak (512)
+  NV.kademeYeni = navKademe(navKim().v * 3.6, NV.kademe);
+  return Math.max(NAV_YAKIN[NV.kademeYeni], ygYakinlik()); // dönüşe yaklaşırken kavşak (512)
 }
 /* gösterilen konum: güzergahın yolundayken güzergaha, başka yoldayken altındaki yola oturtulur (026) ve iki GPS arası hızla yol boyunca
    ilerletilir (kesintisiz kayma); yakında yol yoksa GPS yumuşatılır */
@@ -324,7 +332,7 @@ function navBasla() {
   NV.P = Object.assign({}, navCapa());
   NV.d = null;
   NV.ll = null;
-  NV.zAday = null;
+  NV.zAday = NV.kademe = null;
   NV.zT = 0;
   NV.dondur = false;
   NV.kay = 0;
@@ -339,6 +347,7 @@ function navBasla() {
         c = map.unproject(map.project(L.latLng(ll), h).add([sz.x / 2 - NV.P.x, sz.y / 2 - NV.P.y]), h);
       NV.gecis = Date.now() + 1500;
       NV.zT = performance.now() + 9000;
+      NV.kademe = NV.kademeYeni;
       map.flyTo(c, h, { duration: 1.2 });
     }
   } catch (_) {}
@@ -486,7 +495,7 @@ function navKare() {
           degisti = false;
           oynadi = true;
         }
-        /* yakınlık: hıza göre; elle yakınlaştırıldıysa 30 sn dokunulmaz */
+        /* yakınlık: yeni kademe 10 saniye sürerse, kavşağa yaklaşırken ve yola çıkışta hemen; elle yakınlaştırıldıysa 30 sn dokunulmaz */
         if (simdi > NV.zT && Date.now() - NV.zElleT > 30000) {
           const h = navYakinlik(),
             z = map.getZoom();
@@ -494,13 +503,17 @@ function navKare() {
             if (NV.zAday !== h) {
               NV.zAday = h;
               NV.zAdayT = simdi;
-            } else if (simdi - NV.zAdayT > 4000) {
+            } else if (simdi - NV.zAdayT > (NV.kademe == null || h === ygYakinlik() ? 3000 : 10000)) {
               NV.zT = simdi + 8000;
               NV.zAday = null;
+              NV.kademe = NV.kademeYeni;
               NV.gecis = Date.now() + 320;
               map.setZoomAround(L.latLng(ll), h, { animate: true });
             }
-          } else NV.zAday = null;
+          } else {
+            NV.zAday = null;
+            if (NV.kademe == null) NV.kademe = NV.kademeYeni;
+          }
         }
       }
     }

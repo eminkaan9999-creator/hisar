@@ -1,152 +1,71 @@
-// ---- Alt panel: üç boy (küçük · olağan · büyük) ----
-// Gövde sınıfı: panel-kucuk / (yok) / panel-buyuk. Tutamaktan, arama satırından, durum satırından ve alttaki güzergah satırından
-// (yolda kalan süre) yukarı/aşağı çekilir: sürüklerken panel yalnız transform ile parmağı izler (--panel-y), bırakınca yeni boyuna
-// kayarak oturur (≤220 ms). Tutamağa, güzergah satırına (560) ve kalan süreye dokunmak ya da Enter/Boşluk küçük ↔ olağan arasında
-// geçer. Küçük boy hatırlanır (it_kucuk). Yatay telefonda panel yan sütundur: boy sınıfları konmaz, içeriğin hepsi görünür.
+// ---- Ayrıntılar: çubuktaki "Ayrıntı" düğmesi açar, kapatır ----
+// Harita ekranında (31) iki hâli vardır: kapalı (gövdede panel-kucuk: yalnız o an gereken satır) ve açık. Çubuğun üstünde yerinde açılır; çubuk,
+// düğme ve alttaki parçalar yerinden oynamaz, hiçbir şey kaymaz, parmağı izlemez (v264, kullanıcının isteği). Güzergah satırına (560) ve
+// yolda kalan süreye dokunmak ya da onları yukarı/aşağı çekmek de aynı işi görür. Son hâli hatırlanır (it_kucuk). Yatay telefonda ayrıntılar
+// sağ sütundur, hep açıktır.
 const PANEL = { kucult: () => {}, degis: () => {} }; // kucult: yola çıkınca harita öne gelsin (390 startStop); degis: 560 anaGuzTikla
 (() => {
   const P = $('panel'),
     T = $('tutamak'),
     D = P.querySelector('.panel-durum'),
-    B = document.body,
     yatay = matchMedia('(orientation: landscape) and (max-height: 540px)');
-  let suan = 'o';
-  const boy = () => suan;
-  const yaz = k => {
-    suan = k;
-    B.classList.toggle('panel-kucuk', k === 'k' && !yatay.matches);
-    B.classList.toggle('panel-buyuk', k === 'b' && !yatay.matches);
-    T.setAttribute('aria-expanded', String(k !== 'k'));
-    T.setAttribute('aria-label', k === 'k' ? 'Paneli aç' : 'Paneli küçült');
+  let acik = store.get('it_kucuk') === 0; // açılışta harita görünsün: kapalı (kullanıcı açık bıraktıysa öyle kalır)
+  const yaz = () => {
+    sinifYaz(document.body, 'panel-kucuk', !acik && !yatay.matches);
+    T.setAttribute('aria-expanded', String(acik));
+    T.setAttribute('aria-label', acik ? 'Ayrıntıları kapat' : 'Ayrıntıları aç');
   };
-  let gecT = 0,
-    sonSurukle = 0;
-  const gecBitir = () => {
-    P.classList.remove('panel-sur', 'panel-gec');
-    P.style.removeProperty('--panel-y');
-  };
-  // Yeni boya geçer. Panelin ekrandaki yeri (sürükleme payıyla) ölçülür, düzen değişir, panel eski yerinden yenisine kayar.
-  const kur = k => {
-    const eski = boy(),
-      ust0 = P.getBoundingClientRect().top;
-    clearTimeout(gecT);
-    gecBitir();
-    if (k !== eski) {
-      yaz(k);
-      store.set('it_kucuk', k === 'k' ? 1 : 0);
-      if (k === 'k') {
-        const ic = P.querySelector('.panel-icerik');
-        if (ic) ic.scrollTop = 0;
-      } else
-        try {
-          noktaListYaz(); // kapalı yaprakta yazılmaz (100, 470)
-          yolYerYaz();
-        } catch (_) {}
-    }
-    const fark = Math.round(ust0 - P.getBoundingClientRect().top);
-    if (Math.abs(fark) > 1 && !yatay.matches) {
-      P.style.setProperty('--panel-y', fark + 'px');
-      P.classList.add('panel-sur');
-      P.getBoundingClientRect(); // başlangıç yeri uygulansın
-      P.classList.add('panel-gec');
-      P.style.setProperty('--panel-y', '0px');
-      gecT = setTimeout(gecBitir, 360);
-    }
-    if (k !== eski)
-      setTimeout(() => {
-        try {
-          haritaBoyut();
-        } catch (_) {}
-      }, 340);
-  };
-  const degis = () => kur(boy() === 'k' ? 'o' : 'k');
-  PANEL.degis = degis;
-  PANEL.kucult = () => boy() !== 'k' && kur('k');
-  // ---- sürükleme ----
-  let iz = null,
-    kare = 0;
-  const ciz = () => {
-    kare = 0;
-    if (iz && iz.surukle) P.style.setProperty('--panel-y', iz.dy + 'px');
-  };
-  const bas = e => {
-    if (iz || yatay.matches || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    iz = { id: e.pointerId, el: e.currentTarget, y0: e.clientY, son: e.clientY, sonT: e.timeStamp, hiz: 0, dy: 0, surukle: false };
-  };
-  const hareket = e => {
-    if (!iz || e.pointerId !== iz.id) return;
-    const dy = e.clientY - iz.y0;
-    if (!iz.surukle) {
-      if (Math.abs(dy) < 6) return;
-      iz.surukle = true;
+  const kur = a => {
+    if (a === acik) return;
+    acik = a;
+    yaz();
+    store.set('it_kucuk', a ? 0 : 1);
+    if (a)
       try {
-        iz.el.setPointerCapture(e.pointerId);
+        noktaListYaz(); // kapalıyken yazılmaz (100, 470)
+        yolYerYaz();
       } catch (_) {}
-      clearTimeout(gecT);
-      P.classList.remove('panel-gec');
-      P.classList.add('panel-sur');
-    }
-    const dt = e.timeStamp - iz.sonT;
-    if (dt > 0) iz.hiz = (e.clientY - iz.son) / dt;
-    iz.son = e.clientY;
-    iz.sonT = e.timeStamp;
-    // gidilecek boy yoksa (küçükken aşağı, büyükken yukarı) panel dirençle, üçte bir oranında izler
-    const k = boy(),
-      dirend = (dy > 0 && k === 'k') || (dy < 0 && k === 'b');
-    iz.dy = Math.round(Math.max(-220, Math.min(220, dirend ? dy / 3 : dy)));
-    if (!kare) kare = requestAnimationFrame(ciz);
+    else P.querySelector('.panel-icerik').scrollTop = 0;
   };
-  const birak = e => {
-    if (!iz || e.pointerId !== iz.id) return;
-    const s = iz;
-    iz = null;
-    if (kare) cancelAnimationFrame(kare);
-    kare = 0;
-    if (!s.surukle) return;
-    sonSurukle = Date.now();
-    const dy = e.clientY - s.y0,
-      k = boy();
-    let yon = 0;
-    if (e.type === 'pointerup') {
-      if (dy > 40 || (dy > 12 && s.hiz > 0.5)) yon = 1;
-      else if (dy < -40 || (dy < -12 && s.hiz < -0.5)) yon = -1;
-    }
-    kur(yon > 0 ? (k === 'b' ? 'o' : 'k') : yon < 0 ? (k === 'k' ? 'o' : 'b') : k);
-  };
-  [T, D, $('araCubuk'), $('anaGuz'), $('navEta')].forEach(el => {
-    el.addEventListener('pointerdown', bas);
-    el.addEventListener('pointermove', hareket);
-    el.addEventListener('pointerup', birak);
-    el.addEventListener('pointercancel', birak);
-    // sürükleme biterken gelen dokunuş düğmenin işini (arama, hesap) başlatmasın
+  PANEL.degis = () => kur(!acik);
+  PANEL.kucult = () => kur(false);
+  // yukarı çekince açılır, aşağı çekince kapanır; çekişin ardından gelen dokunuş düğmenin kendi işini başlatmaz
+  let iz = null,
+    yut = 0;
+  [T, D, $('anaGuz'), $('navEta')].forEach(el => {
+    el.addEventListener('pointerdown', e => {
+      iz = yatay.matches || document.body.classList.contains('ev') ? null : { id: e.pointerId, y: e.clientY };
+    });
+    el.addEventListener('pointerup', e => {
+      const dy = iz && iz.id === e.pointerId ? e.clientY - iz.y : 0;
+      iz = null;
+      if (Math.abs(dy) < 30) return;
+      yut = Date.now();
+      kur(dy < 0);
+    });
+    el.addEventListener('pointercancel', () => (iz = null));
     el.addEventListener(
       'click',
       e => {
-        if (Date.now() - sonSurukle > 400) return;
+        if (Date.now() - yut > 400) return;
         e.stopPropagation();
         e.preventDefault();
       },
       true
     );
   });
-  // ---- dokunma ve klavye ----
-  T.addEventListener('click', degis);
-  $('navEta').addEventListener('click', degis);
+  T.addEventListener('click', PANEL.degis);
+  $('navEta').addEventListener('click', PANEL.degis);
   T.addEventListener('keydown', e => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      degis();
-    } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      e.preventDefault();
-      const k = boy();
-      kur(e.key === 'ArrowUp' ? (k === 'k' ? 'o' : 'b') : k === 'b' ? 'o' : 'k');
-    }
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    kur(e.key === 'ArrowUp');
   });
   D.addEventListener('click', e => {
-    if (boy() === 'k' && !e.target.closest('button,a,.gpsDur')) kur('o');
+    if (!acik && !e.target.closest('button,a,.gpsDur')) kur(true);
   });
-  yaz(store.get('it_kucuk') === 0 ? 'o' : 'k'); // açılışta harita görünsün: panel küçük (kullanıcı büyüttüyse öyle kalır)
+  yaz();
   try {
-    yatay.addEventListener('change', () => yaz(suan));
+    yatay.addEventListener('change', yaz);
   } catch (_) {}
 })();

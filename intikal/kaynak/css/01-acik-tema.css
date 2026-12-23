@@ -19,7 +19,7 @@
   --yazi-soluk:#9aa6b7;
   --koyu:#ffffff;
   --vurgu:#1f4a85; --vurgu-acik:#173a6b; --vurgu-zemin:rgba(31,74,133,.1);
-  --ana:#1a3763; --ana-dolgu:linear-gradient(180deg,#264d82 0%,#193560 48%,#13284a 100%); --ana-yazi:#ffffff; --ana-golge:inset 0 1px 0 rgba(255,255,255,.2),0 1px 2px rgba(15,27,48,.3);
+  --ana:#1a3763; --ana-dolgu:#1a3763; --ana-yazi:#ffffff;
   --anahtar-a:#1f4a85; --balon:#dfe9f8;
   --altin:#7d580d;    --altin-zemin:rgba(196,150,52,.2);
   --yesil:#157a45;    --yesil-zemin:rgba(21,122,69,.12);     --yesil-dolu:#1c8350;
@@ -29,16 +29,11 @@
   --perde:rgba(10,18,34,.5);
   --bildirim:#1b2c49;
   --panel-ort:rgba(255,255,255,.994);
-  --cam:rgba(255,255,255,.95);
-  --isik:inset 0 1px 0 #fff;
-  --kutu:linear-gradient(180deg,#ffffff,#edf1f8); --kutu-golge:inset 0 0 0 1px rgba(28,52,92,.1),0 1px 2px rgba(28,52,92,.1);
+  --kutu:#f2f5fa; --kutu-golge:inset 0 0 0 1px #d9e1ed;
   --kuyu:#f1f4f9; --kuyu-golge:inset 0 0 0 1px #dfe6f0;
-  --cizgi-isik:linear-gradient(90deg,rgba(190,148,58,0),rgba(190,148,58,.75) 50%,rgba(190,148,58,0));
   --golge-1:0 1px 2px rgba(16,32,60,.18);
   --golge-2:0 0 0 .5px rgba(16,32,60,.12),0 1px 2px rgba(16,32,60,.12),0 5px 16px rgba(16,32,60,.18);
   --golge-3:0 12px 34px rgba(16,32,60,.28);
-  --golge-yaprak:0 -8px 30px rgba(16,32,60,.18);
 }
 :root[data-tema="acik"] .ana-is>.rozet,:root[data-tema="acik"] .rozet{color:#fff}
-:root[data-tema="acik"] .hud-hiz.asim,:root[data-tema="acik"] .ana-hiz.hizli{background:#fdeaea;color:#8f1218}
 :root[data-tema="acik"] :is(.isaret-ad,.arac-plaka){background:rgba(255,255,255,.97);box-shadow:0 1px 4px rgba(16,32,60,.4);color:#0f1b30}

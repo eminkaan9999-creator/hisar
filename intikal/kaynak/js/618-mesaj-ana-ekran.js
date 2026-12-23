@@ -1,4 +1,4 @@
-// ===== Mesajlaşma · ana ekran: mesaj şeridi (#msjSerit), komutan kartı (#kmt), yüzen mesaj düğmesi (#msjFab) ve önizleme
+// ===== Mesajlaşma · ana ekran: mesaj şeridi (#msjSerit), komutan kartı (#kmt), yeni mesaj şeridi (#msjOnizle)
 // (#msjOnizle), yeni mesaj uyarısı, komutan mesajı kutusu (#msjKutu) =====
 
 // ---- mesaj şeridi: okunmamış mesaj varsa ya da son 24 saatte mesaj geldiyse son üç konuşma ----
@@ -98,136 +98,8 @@ async function bildirimdenAc(konu) {
   if (Y.length === 1) konusmaAc(Y[0].th);
 }
 
-// ---- yüzen mesaj düğmesi: alt sekme çubuğu görünmezken Mesajlar'a ulaşmak için; sürüklenir, yeri hatırlanır ----
-// Düğme kurulum varken, açık pencere yokken ve alt sekme çubuğu (#altNav) görünmezken çıkar. Yol tarifinde (body.ytAcik) ve haritadan yer
-// seçerken (body.haritaSec) çubuk gizlidir ama düğme de gizli kalır: yol tarifi yaprağının, seçilecek yerin üstüne biniyordu.
-function msjFabGorunur() {
-  if (!(CFG && CFG.c) || PENCERE.yigin.length || document.body.matches('.ytAcik,.haritaSec')) return false;
-  const s = $('altNav');
-  return !s || !s.getClientRects().length;
-}
-function msjFabGuncelle() {
-  const f = $('msjFab');
-  if (!f) return;
-  const once = f.hidden;
-  gizle(f, !msjFabGorunur());
-  if (once && !f.hidden) fabYer();
-  msjOnizleYer();
-}
-// Kaydedilmiş yer yokken: haritanın üstündeki öbür yüzen öğelerle (düğme, şerit, gösterge, harita denetimleri, bilgi paneli, yol tarifi
-// panelleri) çakışmayan, ekran yüksekliğinin %40'ına en yakın yer; önce sağ kenar, sonra sol kenar. Yer yoksa null.
-function fabBosYer(f) {
-  const h = $('mapw') || document.querySelector('.harita-kap'),
-    r0 = f.getBoundingClientRect(),
-    b = r0.width,
-    ara = 2;
-  if (!h || !b) return null;
-  const hr = h.getBoundingClientRect(),
-    engel = [...document.querySelectorAll('.yuzen, .serit, .hud, .hud-hiz, .bilgi-panel, .leaflet-control, #ytUst, #ytAlt')]
-      .filter(e => {
-        if (e === f || e.hidden || !e.getClientRects().length || e.closest('[hidden], [aria-hidden="true"], .ov, #msjOnizle, #msjSerit'))
-          return false;
-        const s = getComputedStyle(e);
-        return e.id === 'fOrtala' || (s.visibility !== 'hidden' && +s.opacity > 0); // konum düğmesi görünmezken de yeri doludur (280)
-      })
-      .map(e => e.getBoundingClientRect()),
-    ust = Math.max(hr.top, 0) + ara,
-    alt = Math.min(hr.bottom, innerHeight) - b - ara,
-    hedef = innerHeight * 0.4,
-    // adaylar: hedef yükseklik, haritanın iki ucu ve her engelin hemen altı/üstü (dar aralıklar da bulunur)
-    ys = [hedef, ust, alt, ...engel.flatMap(r => [r.bottom + ara, r.top - ara - b])]
-      .filter(y => y >= ust && y <= alt)
-      .sort((a, c) => Math.abs(a - hedef) - Math.abs(c - hedef));
-  // sağ aday CSS'teki varsayılan sağ kenar boşluğunu (güvenli alan dâhil) kullanır; sol aday onun aynası
-  for (const x of [r0.left, innerWidth - r0.right])
-    for (const y of ys)
-      if (!engel.some(r => x < r.right + ara && x + b > r.left - ara && y < r.bottom + ara && y + b > r.top - ara)) return { x, y };
-  return null;
-}
-// Kaydedilen yeri ekrana sığdırarak uygular; kayıt yoksa (ve düğme görünürse) çakışmayan varsayılan yeri bulur
-function fabYer() {
-  const f = $('msjFab'),
-    p = store.get('it_fab');
-  if (!p || !isFinite(p.x) || !isFinite(p.y)) {
-    f.classList.remove('msj-fab-yer');
-    const v = !f.hidden && fabBosYer(f);
-    if (v) {
-      f.style.setProperty('--fab-x', v.x + 'px');
-      f.style.setProperty('--fab-y', v.y + 'px');
-      f.classList.add('msj-fab-yer');
-    }
-    return;
-  }
-  f.style.setProperty('--fab-x', Math.max(6, Math.min(+p.x, innerWidth - 62)) + 'px');
-  f.style.setProperty('--fab-y', Math.max(6, Math.min(+p.y, innerHeight - 62)) + 'px');
-  f.classList.add('msj-fab-yer');
-}
-// Yüzen düğmeyi kurar: sürükleme, kenara yaslanma, yerin saklanması, dokununca Mesajlar (bir kez kurulur)
-function fabKur() {
-  const f = $('msjFab');
-  if (!f || f.dataset.kuruldu) return;
-  f.dataset.kuruldu = '1';
-  fabYer();
-  addEventListener('resize', () => {
-    fabYer();
-    msjOnizleYer();
-  });
-  let d = null;
-  f.addEventListener('pointerdown', e => {
-    const r = f.getBoundingClientRect();
-    d = { x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, oyn: false };
-    try {
-      f.setPointerCapture(e.pointerId);
-    } catch (_) {}
-  });
-  f.addEventListener('pointermove', e => {
-    if (!d) return;
-    if (!d.oyn && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return;
-    if (!d.oyn) {
-      d.oyn = true;
-      f.classList.add('msj-surukle');
-      gizle($('msjOnizle'), true);
-    }
-    f.style.setProperty('--fab-x', Math.max(6, Math.min(e.clientX - d.dx, innerWidth - 62)) + 'px');
-    f.style.setProperty('--fab-y', Math.max(6, Math.min(e.clientY - d.dy, innerHeight - 62)) + 'px');
-    f.classList.add('msj-fab-yer');
-  });
-  f.addEventListener('pointerup', () => {
-    if (!d) return;
-    const oyn = d.oyn;
-    d = null;
-    f.classList.remove('msj-surukle');
-    if (!oyn) {
-      gizle($('msjOnizle'), true);
-      msjAc();
-      return;
-    }
-    // bırakılınca yakın kenara yaslanır; yer saklanır
-    const r = f.getBoundingClientRect(),
-      x = r.left + r.width / 2 < innerWidth / 2 ? 8 : innerWidth - r.width - 8;
-    store.set('it_fab', { x: Math.round(x), y: Math.round(r.top) });
-    fabYer();
-    try {
-      titret(8);
-    } catch (_) {}
-  });
-  f.addEventListener('pointercancel', () => {
-    d = null;
-    f.classList.remove('msj-surukle');
-    fabYer();
-  });
-  f.addEventListener('contextmenu', e => e.preventDefault());
-  // görünürlük: yol tarifi açılıp kapanınca ve pencere açılıp kapanınca
-  try {
-    new MutationObserver(msjFabGuncelle).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  } catch (_) {}
-  document.addEventListener('pencere:acildi', msjFabGuncelle);
-  document.addEventListener('pencere:kapandi', msjFabGuncelle);
-  msjFabGuncelle();
-}
-
-// ---- yeni mesaj önizlemesi: Mesajlar kapalıyken gelen mesaj kısa süre görünür ----
-// Önizleme kartını gösterir (dokununca konuşma açılır; 8 sn sonra kendiliğinden kapanır)
+// ---- yeni mesaj önizlemesi: Mesajlar kapalıyken gelen mesaj, üst parçanın altında kısa süre görünen şerittir ----
+// Şeridi gösterir (dokununca konuşma açılır; 8 sn sonra ya da bir pencere açılınca kapanır)
 function msjOnizleGoster(m) {
   const o = $('msjOnizle');
   if (!o || PENCERE.yigin.length) return;
@@ -256,31 +128,10 @@ function msjOnizleGoster(m) {
       '</button>'
   );
   gizle(o, false);
-  msjOnizleYer();
   clearTimeout(MS.onizZ);
   MS.onizZ = setTimeout(() => gizle(o, true), 8000);
 }
-// Önizleme yüzen düğme görünürken onun yanında, değilse alt sekme çubuğunun üstünde durur
-function msjOnizleYer() {
-  const o = $('msjOnizle'),
-    f = $('msjFab');
-  if (!o || o.hidden) return;
-  if (PENCERE.yigin.length) {
-    gizle(o, true);
-    return;
-  }
-  const yan = f && !f.hidden,
-    r = yan && f.getBoundingClientRect(),
-    sag = yan && r.left + r.width / 2 > innerWidth / 2;
-  sinifYaz(o, 'msj-fab-yaninda', yan);
-  sinifYaz(o, 'msj-fab-sag', yan && sag);
-  sinifYaz(o, 'msj-fab-sol', yan && !sag);
-  if (yan) {
-    // kart düğmenin hizasında, düğmeyi örtmeden onun yanında durur
-    o.style.setProperty('--fab-y', Math.max(8, r.top) + 'px');
-    o.style.setProperty('--oniz-ara', (sag ? innerWidth - r.left : r.right) + 8 + 'px');
-  }
-}
+document.addEventListener('pencere:acildi', () => gizle($('msjOnizle'), true));
 $('msjOnizle').addEventListener('click', e => {
   const o = $('msjOnizle');
   gizle(o, true);
@@ -412,4 +263,3 @@ $('msjSonra').addEventListener('click', () => {
 function mesajKontrol() {
   return msjOku();
 }
-fabKur();

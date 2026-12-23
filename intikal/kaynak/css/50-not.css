@@ -27,7 +27,7 @@ body.arsiv .not-canli,body:not(.arsiv) .not-arsiv{display:none}
 .not-sb-ad>small{overflow:hidden;color:var(--yazi-3);font-size:var(--y13);font-weight:400;text-overflow:ellipsis;white-space:nowrap}
 .not-sb[open] .not-sb-ad>small{display:none}
 /* İntikal raporu: önizleme sayfaları; yazdırırken her sayfa ayrı kâğıt */
-.rapor-sayfa{margin:0;border:1px solid var(--cizgi);border-radius:var(--kose-1);background:var(--yuzey-2);box-shadow:var(--golge-2);overflow:hidden}
+.rapor-sayfa{margin:0;border:1px solid var(--cizgi);border-radius:var(--kose-1);background:var(--yuzey-2);overflow:hidden}
 .rapor-sayfa>img{display:block;width:100%;height:auto}
 .rapor-baski{display:none}
 @media print{
@@ -36,4 +36,4 @@ body.arsiv .not-canli,body:not(.arsiv) .not-arsiv{display:none}
   .rapor-baski>img:last-child{break-after:auto}
 }
 /* İntikal kartı */
-.kart-gorsel{display:block;width:100%;max-width:420px;height:auto;margin-inline:auto;border-radius:var(--kose-2);box-shadow:var(--golge-2)}
+.kart-gorsel{display:block;width:100%;max-width:420px;height:auto;margin-inline:auto;border-radius:var(--kose-2)}

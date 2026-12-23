@@ -950,16 +950,16 @@ function etiketAyikla() {
         });
       });
       if (K.length < 2 && !(K.length === 1 && K[0].el.className.match(/isaret-(ust|alt|gizli)|\bsol\b/))) return;
-      /* engeller: harita üstündeki düğme ve göstergeler, konvoy aracı */
+      /* engeller: haritanın üstünde duran ses düğmesi ve konum şeridi, konvoy aracı */
       const yer = [],
         engel = e => {
           if (!e || e.hidden) return;
           const r = e.getBoundingClientRect();
           if (r.width > 0 && r.height > 0) yer.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
         };
-      ['navFab', 'navHiz', 'gpsSerit', 'havaCip', 'fAsist'].forEach(id => engel($(id)));
+      ['gpsSerit', 'fAsist'].forEach(id => engel($(id)));
       document.querySelectorAll('.leaflet-marker-pane .hrt-arac>i').forEach(engel);
-      // ana ekranda harita yalnız kartın penceresinde görünür (562): adlar onun içinde kalır, açma simgesinin altına girmez
+      // ana ekranda harita yalnız penceresinde görünür (562): adlar onun içinde kalır, açma simgesinin altına girmez
       const kart = document.body.classList.contains('ev') ? $('evAc').getBoundingClientRect() : null;
       if (kart) engel($('evAc').firstElementChild);
       /* hesap */

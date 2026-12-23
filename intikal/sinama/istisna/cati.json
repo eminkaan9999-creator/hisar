@@ -4,7 +4,8 @@
   "bYolaCik": "v246: menü kutulu; \"Yola çık\" seçenekleri Yeni intikal ve Konvoy sayfalarında satır olarak durur. yolaCik() işlevi ana düğme için aynen duruyor",
   "yolaCikAlt": "v246: kalkan \"Yola çık\" kapısının alt yazısı",
   "konvoyIzleAlt": "v246: Konvoyu izle satırının alt yazısı artık sabit; Harekât Merkezi ve Hız ihlalleri aynı sayfada ayrı satır",
-  "menuKonvoy": "v246: kapalı \"Tüm konvoy işleri\" bölümü kalktı; satırları (kimlikleri aynı) Yeni intikal ve Konvoy sayfalarında"
+  "menuKonvoy": "v246: kapalı \"Tüm konvoy işleri\" bölümü kalktı; satırları (kimlikleri aynı) Yeni intikal ve Konvoy sayfalarında",
+  "bWSifirla": "v264: haritanın üstünde sürüklenen gösterge kalmadı (her şey yerinde sabit); sıfırlanacak yer yok"
  },
  "degisen": {
   "akDonus": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
@@ -55,7 +56,6 @@
   "bStart": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
   "bSurukle": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
   "bTk": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
-  "bWSifirla": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
   "bYon": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
   "bYonT": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
   "bYt": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
@@ -69,6 +69,7 @@
   "onE": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
   "onH": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
   "ovMenu": "Etiket aynı (div). Rolü değişti: eski görünmez döşeme menüsü (.ov) değil, çekmecenin kaydırılan gövdesi (.cekmece-govde); \"open\" sınıfı almaz, $('ovMenu').classList.remove('open') satırları zararsız ve gereksizdir",
+  "tutamak": "v264: div → button. Yaprağın sürüklenen tutamağı değil, harita çubuğunun sağındaki \"Ayrıntı\" düğmesi: dokununca ayrıntıları açar kapatır; kimliği ve görevi aynı",
   "panel": "div → section (aria-label=\"Bilgi paneli\"): ekran okuyucuda bölge olarak bildirilir; kimlik, sınıf ve içerik sözleşmesi aynı",
   "yD": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
   "yG": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı"

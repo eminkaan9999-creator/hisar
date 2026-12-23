@@ -4,7 +4,8 @@
 :root{
   color-scheme:dark;
   /* Kimlik (v261): lacivert, altın, porselen beyazı (Hisar 360 ailesi). Koyu görünümde yüzeyler siyaha yakın lacivert, vurgu altındır; açık
-     görünümde (01) yüzeyler beyaz ve açık gri mavi, vurgu lacivert, altın ayrıntıdadır. Derinlik = ton farkı + üstten vuran ince ışık (--isik) */
+     görünümde (01) yüzeyler beyaz ve açık gri mavi, vurgu lacivert, altın ayrıntıdadır. Yüzeyler düzdür (v264): gölge, ışık ve
+     degrade süsü yoktur, parçalar ince çizgi ve ton farkıyla ayrılır */
   --zemin:#070b13; /* uygulama zemini, kuyu */
   --yuzey-1:#0f1625; /* panel, pencere, çekmece */
   --yuzey-2:#162032; /* kart, satır */
@@ -22,11 +23,11 @@
   --yazi-3:#96a3b8; /* etiket, yer tutucu */
   --yazi-soluk:#5f6c82; /* yalnız devre dışı ve süs */
   --koyu:#10151f; /* parlak dolgu üstü yazı */
-  /* Vurgu: tek renk. --vurgu simge ve seçim çizgisi, --vurgu-acik yazı; --ana düz, --ana-dolgu ışıklı dolu düğme, --ana-yazi üstündeki yazı */
+  /* Vurgu: tek renk. --vurgu simge ve seçim çizgisi, --vurgu-acik yazı; --ana, --ana-dolgu dolu düğme, --ana-yazi üstündeki yazı */
   --vurgu:#d9b662; --vurgu-acik:#ecd291; --vurgu-zemin:rgba(217,182,98,.14);
-  --ana:#d9b662; --ana-dolgu:linear-gradient(180deg,#eed699 0%,#dcb964 48%,#c9a04b 100%); --ana-yazi:#1c1705; --ana-golge:inset 0 1px 0 rgba(255,250,232,.6),0 1px 2px rgba(0,0,0,.4);
+  --ana:#d9b662; --ana-dolgu:#d9b662; --ana-yazi:#1c1705;
   /* Altın: komuta tonu ve iki görünümde de aynı kalan ayrıntılar (ses düğmesi, hesap, sürüş bandının dolan kısmı) */
-  --tehlike-dolgu:linear-gradient(180deg,#e0605a 0%,#cb3d3b 48%,#a92b2d 100%);
+  --tehlike-dolgu:#c43a3a;
   --anahtar-a:#b8923f; --balon:#1d3a63; --arac:#1f6a48;
   --altin:#dcbb6c;    --altin-zemin:rgba(220,187,108,.16); --altin-dolgu:linear-gradient(160deg,#f5e0ab 0%,#dcb964 48%,#b98f39 100%); --altin-yazi:#1c1705;
   /* Durum renkleri: metin tonu + zemin */
@@ -39,12 +40,10 @@
   --perde:rgba(3,6,13,.66);
   --bildirim:#26354f; /* kısa bildirim (toast) zemini, yazısı beyaz */
   --panel-ort:rgba(15,22,37,.994); /* --yuzey-1; çizim haritayı örten geniş şeritler bir tık saydamdır (31 .gezinme) */
-  --cam:rgba(15,22,37,.94); /* harita üstündeki denetimler */
-  /* Işık: yüzeyin üst kenarında ince parlama; kutu: simge kutusu ve ikincil düğme; kuyu: arama ve girdi (içeri çökük) */
-  --isik:inset 0 1px 0 rgba(225,236,255,.08);
-  --kutu:linear-gradient(180deg,#25334c,#1a2538); --kutu-golge:inset 0 1px 0 rgba(225,236,255,.09),0 1px 2px rgba(0,0,0,.36);
-  --kuyu:#0a101c; --kuyu-golge:inset 0 0 0 1px #253148,inset 0 1px 3px rgba(0,0,0,.5);
-  --cizgi-isik:linear-gradient(90deg,rgba(236,210,145,0),rgba(236,210,145,.55) 50%,rgba(236,210,145,0)); /* yaprağın üst kenarı */
+  --ust-zemin:linear-gradient(180deg,#1c3a68,#12264a); /* üst parçanın ve sayfa başlıklarının laciverti; iki görünümde aynı: telefonun saat ve pil yazısı hep beyazdır */
+  /* kutu: simge kutusu ve ikincil düğme; kuyu: arama ve girdi. Kenarları ince çizgidir */
+  --kutu:#1f2b41; --kutu-golge:inset 0 0 0 1px #2d3b57;
+  --kuyu:#0a101c; --kuyu-golge:inset 0 0 0 1px #253148;
   /* Sürüş bandı: rengi yalnız durumu söyler (yolda, izlerken, molada, konum kesik); iki görünümde de aynı (31) */
   --bant-yol:linear-gradient(160deg,#2a5085,#162d52 58%,#0e1d38); --bant-izle:linear-gradient(160deg,#1f7c74,#125650 58%,#0c3f3b); --bant-mola:linear-gradient(160deg,#94611f,#694411 58%,#50330b); --bant-kesik:linear-gradient(160deg,#5a6055,#3e443a 58%,#2f342c);
   /* eş yükselti çizgileri: sürüş bandı, açılış ve belge başlıklarının dokusu */
@@ -58,14 +57,13 @@
   --b1:4px; --b2:8px; --b3:12px; --b4:16px; --b5:20px; --b6:24px; --b8:32px;
   --kenar:16px; /* sayfa ve pencere yan boşluğu */
   /* Köşe */
-  --kose-0:9px; --kose-1:15px; --kose-2:20px; --kose-3:28px; --kose-tam:999px;
-  /* Gölge: yalnız harita üstünde yüzen küçük öğelerde */
+  --kose-0:9px; --kose-1:15px; --kose-2:20px; --kose-tam:999px;
+  /* Gölge: haritadaki işaretler ve ses düğmesi (haritanın her renginde seçilsinler) */
   --golge-1:0 1px 2px rgba(0,0,0,.4);
   --golge-2:0 1px 2px rgba(0,0,0,.36),0 4px 14px rgba(0,0,0,.38);
   --golge-3:0 10px 30px rgba(0,0,0,.5);
-  --golge-yaprak:0 -10px 34px rgba(0,0,0,.42);
   /* Ölçüler */
-  --dokun:44px; --ustbaslik-y:56px; --gezinme-y:60px; --pencere-en:560px; --cekmece-en:320px;
+  --dokun:44px; --ustbaslik-y:56px; --gezinme-y:60px; --pencere-en:560px;
   /* Güvenli alan */
   --ga-ust:env(safe-area-inset-top,0px); --ga-alt:env(safe-area-inset-bottom,0px);
   --ga-sol:env(safe-area-inset-left,0px); --ga-sag:env(safe-area-inset-right,0px);

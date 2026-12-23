@@ -216,7 +216,6 @@ function ilkDuzen() {
   d(ggUygula);
   d(sonFixGeriYukle);
   d(yetkiUygula);
-  d(fabKur);
   d(aracKart);
   d(gunIsikGuncel);
   d(hedefKartCiz);

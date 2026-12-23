@@ -51,7 +51,6 @@ const MENU_AD = {
   bGorunum: 'Görünüm',
   bGuvMod: 'Güvenli mod',
   bAyar: 'Bilgi notu biçimi',
-  bWSifirla: 'Gösterge yerlerini sıfırla',
   bGuncel: 'Uygulamayı güncelle',
   bYonDegis: 'Gidiş / Dönüş',
   bYolBildir: 'Yolda bildir',
@@ -100,7 +99,6 @@ const MENU_ARA = {
   bGorunum: 'görünüm tema açık koyu gündüz gece renk beyaz siyah',
   bGuvMod: 'güvenli mod normal mod gizlilik konum firma uydu hava adres arama yol tarifi harita kaynağı',
   bAyar: 'bilgi notu biçim şablon ayar ayarları kişiler kurulum',
-  bWSifirla: 'gösterge yerleri sıfırla düzen',
   bGuncel: 'güncelleme sürüm yenile',
   bYonDegis: 'gidiş dönüş yön değiştir geri',
   bYolBildir: 'bildir olay kaza tehlike uyarı yol durumu',
@@ -341,11 +339,9 @@ function cekmeceAc() {
   menuDuzen();
   simOran();
   MENU.odak = document.activeElement;
-  clearTimeout(MENU.uyku);
   C.classList.remove('uyku');
-  $('ovMenu').scrollTop = 0; // okuma, kapalı hâlini de kurar: açılış kayarak gelir
-  void C.offsetHeight;
   C.classList.add('acik');
+  $('ovMenu').scrollTop = 0;
   toastUste();
   $('cekPerde').classList.add('acik');
   geriEkle('cekmece', cekmeceKapat);
@@ -358,11 +354,9 @@ function cekmeceAc() {
 function cekmeceKapat() {
   const C = $('cekmece');
   if (!C || !C.classList.contains('acik')) return;
-  C.classList.remove('acik', 'sur');
-  C.style.removeProperty('--menu-y');
+  C.classList.remove('acik');
+  C.classList.add('uyku'); // kapalıyken öğeleri dizilmez (20)
   $('cekPerde').classList.remove('acik');
-  clearTimeout(MENU.uyku);
-  MENU.uyku = setTimeout(() => C.classList.add('uyku'), 600); // kayma bitince uyur
   geriSil('cekmece');
   menuGozcu.disconnect();
   konvoyOtoErtelenen(); // menü açıkken ertelenen kendiliğinden izleme (aşağıda)

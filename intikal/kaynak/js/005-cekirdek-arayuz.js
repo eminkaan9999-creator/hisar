@@ -353,56 +353,25 @@ document.addEventListener('keydown', e => {
   const ov = pencereUst();
   if (ov && !ov.hasAttribute('data-kalici')) pencereKapat(ov);
 });
-// alttan açılan pencereyi başlığından aşağı çekerek kapatma
+// alttan açılan pencere, başlığından aşağı çekilince kapanır (parmağı izlemez, kaymaz)
 (() => {
-  let sh = null,
-    ov = null,
-    y0 = 0,
-    dy = 0;
+  let ov = null,
+    y0 = 0;
   document.addEventListener(
     'touchstart',
     e => {
-      const t = e.target;
-      if (!t || !t.closest) return;
-      const bas = t.closest('.p-bas');
-      if (!bas || t.closest('button,input,select,textarea,a')) return;
-      const o = bas.closest('.ov');
-      if (!o || !o.classList.contains('open') || o.hasAttribute('data-kalici') || (o.dataset.tur && o.dataset.tur !== 'alt')) return;
-      ov = o;
-      sh = bas.closest('.sheet');
+      const bas = e.target.closest && e.target.closest('.p-bas'),
+        o = bas && !e.target.closest('button,input,select,textarea,a') && bas.closest('.ov.open');
+      ov = o && !o.hasAttribute('data-kalici') && (o.dataset.tur || 'alt') === 'alt' ? o : null;
       y0 = e.touches[0].clientY;
-      dy = 0;
     },
     { passive: true }
   );
-  document.addEventListener(
-    'touchmove',
-    e => {
-      if (!sh) return;
-      dy = Math.max(0, e.touches[0].clientY - y0);
-      if (dy > 6) {
-        sh.style.transition = 'none';
-        sh.style.transform = 'translateY(' + dy + 'px)';
-      }
-    },
-    { passive: true }
-  );
-  const bitir = () => {
-    if (!sh) return;
-    const s = sh,
-      o = ov;
-    sh = ov = null;
-    s.style.transition = '';
-    if (dy > 110) {
-      s.style.transform = 'translateY(100%)';
-      setTimeout(() => {
-        pencereKapat(o);
-        s.style.transform = '';
-      }, 180);
-    } else s.style.transform = '';
-  };
-  document.addEventListener('touchend', bitir);
-  document.addEventListener('touchcancel', bitir);
+  document.addEventListener('touchend', e => {
+    if (ov && e.changedTouches[0].clientY - y0 > 90) pencereKapat(ov);
+    ov = null;
+  });
+  document.addEventListener('touchcancel', () => (ov = null));
 })();
 /* iPhone ana ekran uygulamasında kök 100vh'dir (00-temel.css): iOS görünen alanı buna büyütür ve alttaki boş şerit kalkar. Büyütmediyse
    (sayfa kaydırılabilir kaldı) kök eski boyuna döner; uygulama öne gelince bir kez daha denenir. EKRAN: 985 ölçümü (px, 0 = tam ekran) */
@@ -430,13 +399,13 @@ const EKRAN = { ilk: null, son: null };
     bak();
   });
 })();
-// Yaprağın iki parçasının (#panel, #altNav) arası ve kökün altında kalan yer (px; 985 ölçümü): ikisi de 0 olmalı (31 .ana-ekran)
+// Harita çubuğu ile (ana ekranda ayrıntı satırıyla) alttaki parçanın arası ve kökün altında kalan yer (px; 985 ölçümü): ikisi de 0 olmalı (31
+// .ana-ekran)
 function yaprakAra() {
-  const p = $('panel').getBoundingClientRect(),
+  const c = $('hrtCubuk').offsetParent ? $('hrtCubuk') : $('panel').offsetParent && $('panel'),
     n = $('altNav').getBoundingClientRect();
-  // ana ekranda yaprağın boyu 0 olabilir (söyleyecek bir şeyi yok), yeri yine kartın içindedir
   return [
-    n.height && $('panel').offsetParent ? Math.round(n.top - p.bottom) : -1,
+    n.height && c ? Math.max(0, Math.round(n.top - c.getBoundingClientRect().bottom)) : -1,
     Math.round(screen.height - $('app').getBoundingClientRect().bottom)
   ];
 }

@@ -1,4 +1,4 @@
-<div class="ana-gecis" id="gecAnim" aria-hidden="true"><div class="kart hud ana-gecis-kart"><svg class="ik ik-32" aria-hidden="true"><use href="#i-onay-daire"/></svg><span id="gecYazi"></span></div></div>
+<div class="ana-gecis" id="gecAnim" aria-hidden="true"><svg class="ik" aria-hidden="true"><use href="#i-onay-daire"/></svg><span id="gecYazi"></span></div>
 <div class="uygulama ana-ekran" id="app">
   <header class="ustbaslik ust" id="ustKap">
     <div class="ev-bas" id="evBas">
@@ -22,38 +22,18 @@
     </div>
     <div class="ust-eski" hidden><div class="ust-birlik" id="hBirlik"></div><div class="bolumlu ust-yon" role="group" aria-label="Güzergah yönü"><button type="button" id="yG" class="on">Gidiş</button><button type="button" id="yD">Dönüş</button></div></div>
   </header>
-  <i class="ev-golge" aria-hidden="true"></i>
   <div class="harita-kap ana-harita" id="mapw">
     <div class="ana-gl" id="gl"></div>
     <div class="harita" id="map"></div>
     <div class="ana-ust">
       <div class="ana-yuva" id="anaYuvaUst"></div>
-      <div class="ana-ust-sira">
-        <div class="ana-ust-sol">
-          <div class="serit ana-gps" id="gpsSerit"><svg class="ik" aria-hidden="true"><use href="#i-konum"/></svg><span class="ana-gps-yazi"><small>Anlık konum</small><span class="kes" id="gpsYer">Konum alınıyor…</span></span></div>
-        </div>
-        <div class="ana-ust-sag">
-          <div class="ana-fab" id="navFab">
-            <button type="button" class="yuzen ana-pusula" id="fPusula" aria-label="Pusula: kuzey yukarı ya da gidiş yönü yukarı" hidden><svg class="ik" aria-hidden="true"><use href="#i-pusula"/></svg></button>
-            <button type="button" class="yuzen" id="fKatman" aria-label="Harita türü"><svg class="ik" aria-hidden="true"><use href="#i-katmanlar"/></svg></button>
-            <button type="button" class="yuzen" id="fAra" aria-label="Yer ara"><svg class="ik" aria-hidden="true"><use href="#i-ara"/></svg></button>
-            <button type="button" class="yuzen" id="fBildir" aria-label="Yolda bildir: kaza, arıza, tehlike"><svg class="ik" aria-hidden="true"><use href="#i-uyari"/></svg></button>
-            <button type="button" class="yuzen" id="fOrtala" aria-label="Konumuma git"><svg class="ik" aria-hidden="true"><use href="#i-konumum"/></svg></button>
-          </div>
-          <div class="bolumlu altlik ana-altlik" id="altlik" role="group" aria-label="Harita altlığı" hidden><button type="button" data-a="uydu">Uydu</button><button type="button" data-a="harita">Harita</button><button type="button" data-a="gece">Gece</button><button type="button" data-a="oto">Oto</button></div>
-        </div>
-      </div>
+      <div class="serit ana-gps" id="gpsSerit"><svg class="ik" aria-hidden="true"><use href="#i-konum"/></svg><span class="ana-gps-yazi"><small>Anlık konum</small><span class="kes" id="gpsYer">Konum alınıyor…</span></span></div>
     </div>
+    <div class="bolumlu altlik ana-altlik" id="altlik" role="group" aria-label="Harita altlığı" hidden><button type="button" data-a="uydu">Uydu</button><button type="button" data-a="harita">Harita</button><button type="button" data-a="gece">Gece</button><button type="button" data-a="oto">Oto</button></div>
     <button type="button" class="ev-ac" id="evAc" aria-label="Haritayı aç"><svg class="ik" aria-hidden="true"><use href="#i-sigdir"/></svg></button>
-    <div class="ana-alt">
-      <div class="ana-alt-sol">
-        <div class="hud-hiz ana-hiz" id="navHiz"><b id="nhV">0</b><small>km/sa</small><i class="ana-levha" id="nhS" hidden></i></div>
-      </div>
-      <button type="button" class="yuzen genis ortala ana-ortala" id="bOrtala" hidden><svg class="ik" aria-hidden="true"><use href="#i-navigasyon"/></svg><span>Araca dön</span></button>
-    </div>
+    <button type="button" class="ana-ortala" id="bOrtala" hidden><svg class="ik" aria-hidden="true"><use href="#i-navigasyon"/></svg><span>Araca dön</span></button>
   </div>
   <section class="bilgi-panel panel" id="panel" aria-label="İntikal bilgisi">
-    <div class="tutac panel-tutac" id="tutamak" role="button" tabindex="0" aria-label="Paneli büyüt ya da küçült" aria-expanded="true"><i></i></div>
     <div class="panel-durum">
       <div class="dot" id="gps"></div>
       <div class="panel-durum-yazi"><div class="panel-durum-ad" id="durum">Kurulum bekleniyor</div><div class="panel-durum-alt" id="alt"></div></div>
@@ -109,6 +89,17 @@
       <button type="button" class="dugme buyuk panel-izle" id="bIzle"><svg class="ik" aria-hidden="true"><use href="#i-goz"/></svg><span>Uzaktan izle</span></button><button type="button" id="bMenu" hidden>Menü</button>
     </div>
   </section>
+  <div class="hrt-cubuk" id="hrtCubuk">
+    <div class="ana-hiz" id="navHiz"><b id="nhV">0</b><small>km/sa</small><i class="ana-levha" id="nhS" hidden></i></div>
+    <div class="ana-fab" id="navFab">
+      <button type="button" class="cubuk-dugme ana-pusula" id="fPusula" aria-label="Pusula: kuzey yukarı ya da gidiş yönü yukarı" hidden><svg class="ik" aria-hidden="true"><use href="#i-pusula"/></svg></button>
+      <button type="button" class="cubuk-dugme" id="fKatman" aria-label="Harita türü"><svg class="ik" aria-hidden="true"><use href="#i-katmanlar"/></svg><span>Harita türü</span></button>
+      <button type="button" class="cubuk-dugme" id="fAra" aria-label="Yer ara"><svg class="ik" aria-hidden="true"><use href="#i-ara"/></svg></button>
+      <button type="button" class="cubuk-dugme" id="fBildir" aria-label="Yolda bildir: kaza, arıza, tehlike"><svg class="ik" aria-hidden="true"><use href="#i-uyari"/></svg></button>
+      <button type="button" class="cubuk-dugme" id="fOrtala" aria-label="Konumuma git"><svg class="ik" aria-hidden="true"><use href="#i-konumum"/></svg></button>
+    </div>
+    <button type="button" class="cubuk-dugme cubuk-ac" id="tutamak" aria-controls="panel" aria-expanded="false"><span>Ayrıntı</span><svg class="ik" aria-hidden="true"><use href="#i-yukari"/></svg></button>
+  </div>
   <nav class="gezinme sekme ana-isler" id="altNav" aria-label="Ana işler">
     <div class="ana-sira">
       <button type="button" class="ana-guz" id="anaGuz"><b><span class="kes" id="agAd"></span><svg class="ik" aria-hidden="true"><use href="#i-ileri"/></svg></b><small class="kes" id="agAlt"></small></button>

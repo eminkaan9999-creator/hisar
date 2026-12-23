@@ -301,11 +301,10 @@ function msjEkranGuncelle() {
   msjSerit();
   kmtCevapYaz();
 }
-// Görünen her yerin okunmamış rozeti: alt sekme, yüzen düğme, ana ekran şeridi
+// Görünen her yerin okunmamış rozeti: alttaki Mesajlar, ana ekran şeridi
 function msjRozet(n) {
   n = +n || 0;
   rozetYaz('anMesaj', n);
-  rozetYaz('msjFab', n);
   const y = $('msjYeni');
   if (y) {
     rozetYaz(y.parentNode, n);

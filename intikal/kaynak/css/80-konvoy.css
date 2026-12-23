@@ -75,7 +75,6 @@
 }
 .arac-yay {
   transform: translateX(var(--arac-kay, 0px));
-  transition: transform var(--sure-3) var(--egri);
 }
 .arac-hiz,
 .arac-grup {
@@ -188,19 +187,18 @@
   padding-inline: var(--b2);
 }
 
-/* ── Tekrar oynat: alt gezinmenin üstünde yüzen panel, haritadaki rota / parıltı / geçilen iz ── */
+/* ── Tekrar oynat: harita çubuğunun yerinde, alttaki parçaya yapışık panel; haritadaki rota / parıltı / geçilen iz ── */
 .oynat-panel {
   position: fixed;
-  z-index: var(--z-bant);
-  right: max(var(--b3), var(--ga-sag));
-  bottom: calc(var(--gezinme-y) + var(--ga-alt) + var(--b3));
-  left: max(var(--b3), var(--ga-sol));
+  z-index: var(--z-panel);
+  right: 0;
+  bottom: calc(var(--gezinme-y) + var(--ga-alt));
+  left: 0;
   display: flex;
   flex-direction: column;
   gap: var(--b2);
-  max-width: var(--pencere-en);
-  margin-inline: auto;
-  padding: var(--b3);
+  padding: 10px max(16px, var(--ga-sag)) 12px max(16px, var(--ga-sol));
+  border-width: 1px 0 0;
 }
 .oynat-rota {
   stroke: var(--yazi-3);
@@ -217,11 +215,6 @@
   stroke: var(--vurgu-acik);
   stroke-width: 3.5;
   stroke-opacity: 1;
-}
-/* tekrar oynatılırken haritanın kaynak yazısı üst köşededir: alttaki oynatma paneli onu yarım örtüyordu */
-body.tkAcik .ana-harita .leaflet-top.leaflet-left {
-  top: calc(var(--ga-ust, 0px) + 8px);
-  bottom: auto;
 }
 /* tekrar oynatılırken canlı araç işaretleri (480) gizlenir: haritada yalnız oynatılan iz ve araç görünür */
 body.tkAcik .arac-yay {

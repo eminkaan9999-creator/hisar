@@ -185,7 +185,7 @@ function gpsHizYaz(v) {
   sinifYaz($('navHiz'), 'yuruyor', parseInt(v) >= 10);
   if (hv.textContent !== v) hv.textContent = v;
   if (bi.textContent !== 'km/sa') bi.textContent = 'km/sa';
-  hizHalka(parseInt(v) || 0, 0);
+  hizRenk(parseInt(v) || 0, 0);
 }
 // Konum bir süre gelmezse (giderken 10 sn, dururken 30 sn) son hız ekranda kalmaz: "–" yazılır, yeni konumla hız geri gelir.
 // İntikalde hız göstergesini çekirdek yazar (370 hudYaz); ona dokunulmaz.

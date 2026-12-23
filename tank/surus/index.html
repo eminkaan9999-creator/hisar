@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
-<link rel="stylesheet" href="yazi.css?v=45">
+<link rel="stylesheet" href="yazi.css?v=46">
 <style>
 :root{--bg:#0b0f0d;--pn:rgba(13,17,15,.82);--ln:rgba(214,210,190,.24);--ink:#ece9db;--mu:#a6ab9c;--au:#e0aa12;--tq:#a9c9b4;--ok:#6fcf8a;--bad:#ff6b57;--pl:#111513;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -174,6 +174,13 @@ body.kok #kol,body.kok.yakin #kol,body.kok #ped>div{height:96px}
 body.kok #bk,body.kok.yakin #bk{bottom:calc(112px + var(--sab));right:auto;max-width:60vw}
 body.kok:not(.yk) #msj{bottom:calc(164px + var(--sab))}
 }
+
+/* v46: kule koltuklarında ekrandaki tutamak */
+#tp{display:none;position:fixed;left:calc(10px + var(--sal));bottom:calc(120px + var(--sab));width:112px;height:112px;border-radius:8px;border:1px solid var(--ln);background:var(--pn);touch-action:none;z-index:2;user-select:none;-webkit-user-select:none}
+#tp::before{content:"";position:absolute;left:50%;top:10px;bottom:26px;width:1px;background:#3d4649}#tp::after{content:"";position:absolute;top:47px;left:10px;right:10px;height:1px;background:#3d4649}
+#tp i{position:absolute;left:50%;top:47px;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#454b4e,#15191b 70%);border:1px solid #5a6468;box-shadow:0 2px 5px rgba(0,0,0,.6);pointer-events:none}
+#tp b{position:absolute;left:0;right:0;bottom:5px;text-align:center;font-size:11px;font-weight:600;color:var(--mu);pointer-events:none}
+@media (max-width:899px),(hover:none),(pointer:coarse){body.kule #tp:not([hidden]){display:block}body.kule.ng #tp,body.kule.mahal #tp{display:none!important}}
 </style>
 </head>
 <body>
@@ -187,6 +194,7 @@ body.kok:not(.yk) #msj{bottom:calc(164px + var(--sab))}
 <svg id="kp-s" viewBox="0 0 220 310" role="img" aria-label="Hız kolu kapısı"><path class="yv" d="M70 50V260M70 50H150M70 120H150M70 190H150"/><path class="yi" d="M70 50V260M70 50H150M70 120H150M70 190H150"/><circle class="hd" data-g="N" cx="28" cy="50" r="24"/><circle class="hd" data-g="P" cx="194" cy="50" r="24"/><circle class="hd" data-g="L" cx="194" cy="120" r="24"/><circle class="hd" data-g="H" cx="194" cy="190" r="24"/><circle class="hd" data-g="R" cx="28" cy="260" r="24"/><text data-g="N" x="28" y="61">N</text><text data-g="P" x="194" y="61">P</text><text data-g="L" x="194" y="131">L</text><text data-g="H" x="194" y="201">H</text><text data-g="R" x="28" y="271">R</text><g id="kp-t"><circle r="25" class="tg"/><circle r="17" class="tk"/></g></svg>
 <p id="kp-b"></p><div class="kf"><button type="button" id="kp-f" aria-pressed="false">Fren pedalı</button><div class="kg2"><span>Fren basıncı <b id="kp-p">0 psi</b></span><em><i id="kp-i"></i><u></u></em></div></div></div>
 <div id="cvs" hidden role="dialog" aria-label="Çevirerek bakış"><p><b>Telefonu çevirerek etrafa bak</b>Tankın içindeymiş gibi: telefonu hangi yöne tutarsan oraya bakarsın.</p><button type="button" class="go" id="cv-a">Aç</button><button type="button" id="cv-k">Şimdi değil</button></div><button type="button" id="uzk" hidden>Uzaklaş</button><div id="em" hidden role="group" aria-label="Sürücüye emir"><b>İç konuşma: sürücüye emir</b><button type="button" data-e="ileri">İleri</button><button type="button" data-e="dur">Dur</button><button type="button" data-e="geri">Geri</button><button type="button" data-e="sola">Sola</button><button type="button" data-e="saga">Sağa</button><button type="button" data-e="yavasla">Yavaşla</button><button type="button" data-e="hizlan">Hızlan</button><button type="button" data-e="kapat">Kapat</button></div><div id="kb" role="group" aria-label="Bakış"><span id="kb-d" role="status"></span></div>
+<div id="tp" role="slider" aria-label="Tutamak: kuleyi döndür, topu yükselt" hidden><i></i><b>Tutamak</b></div>
 <div id="ng" hidden><div class="nm"></div><i class="nh"></i><i class="nv"></i><div class="nt"><b id="ng-a"></b><span id="ng-m"></span></div><div class="nb"><button type="button" id="ng-z">Görüş alanı</button><button type="button" id="ng-l">Mesafe ölç</button><button type="button" id="ng-c">Gözü çek</button></div></div>
 <div id="msj" role="status"></div><div id="hlk" hidden aria-hidden="true"></div>
 <div id="yan"><button id="aku" type="button" aria-pressed="false">Kontak</button><button id="mars" type="button">Marş</button><button id="far" type="button" aria-pressed="false">Far</button><button id="kul" type="button" aria-pressed="false">Kule izle</button><button id="sis" type="button" aria-pressed="false">Sis</button></div>
@@ -210,7 +218,7 @@ body.kok:not(.yk) #msj{bottom:calc(164px + var(--sab))}
 <div class="lev" id="tus" hidden><div class="kg"><h2>Kumandalar</h2><table><thead><tr><th>İşlem</th><th>Klavye</th><th>Oyun kolu</th></tr></thead><tbody id="t-b"></tbody></table><p>Fareyle sürükleyince etrafa bakılır, dış görüşte tekerlek uzaklığı değiştirir. Bir kumandaya dokununca adı görünür; anahtar, düğme ve kollar dokunarak ya da sürükleyerek kullanılır.</p><div class="alt"><button type="button" class="go" data-kapat>Tamam</button></div></div></div>
 <div class="lev" id="drk" hidden><div class="kg"><h2>Sürüş duraklatıldı</h2><p>Devam etmek için sürüşe dön.</p><div class="alt"><button type="button" class="go" id="dk-d">Sürüşe dön</button><button type="button" id="dk-k">Kumandalar</button><button type="button" id="dk-c">Sürüşten çık</button></div></div></div>
 <div id="yuk"><b id="y-t">Arazi ve tank hazırlanıyor</b><em><i id="y-i"></i></em></div>
-<script src="three.min.js?v=45"></script><script src="model.js?v=45"></script><script src="dunya.js?v=45"></script><script src="ses.js?v=45"></script><script src="kokpit.js?v=45"></script><script src="surus.js?v=45"></script>
+<script src="three.min.js?v=46"></script><script src="model.js?v=46"></script><script src="dunya.js?v=46"></script><script src="ses.js?v=46"></script><script src="kokpit.js?v=46"></script><script src="surus.js?v=46"></script>
 <script>if('serviceWorker' in navigator&&(location.protocol=='https:'||window.__swDene))window.addEventListener('load',function(){navigator.serviceWorker.register('../sw.js'+(function(){try{var a=JSON.parse(localStorage.getItem('tankatis.ayr'));if(a=='tam')return '';if(a=='hafif')return '?h=1';}catch(e){}return matchMedia('(pointer:coarse)').matches?'?h=1':'';})()).catch(function(){});});</script>
 </body>
 </html>

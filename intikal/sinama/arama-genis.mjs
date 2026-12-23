@@ -30,7 +30,7 @@ const YERLER = [
   { ll: [38.46, 27.11], tur: 'supermarket', marka: 'Migros', ad: 'Karataş', ilce: KARSIYAKA },
   { ll: [38.462, 27.115], tur: 'supermarket', marka: 'BİM', ilce: KARSIYAKA },
   { ll: [38.47, 27.22], tur: 'hospital', ad: 'Karataş Eğitim ve Araştırma Hastanesi', ilce: BORNOVA },
-  { ll: [38.465, 27.215], tur: 'fuel', marka: 'Opet', ad: 'Tepeören Akaryakıt', ilce: BORNOVA },
+  { ll: [38.465, 27.215], tur: 'fuel', marka: 'Opet', ad: 'Tepeören Akaryakıt', ilce: BORNOVA, tel: '+902320000000', saat: '24/7' },
   { ll: [38.468, 27.21], tur: 'sokak', et: 'Sokak', ad: 'Zeytin Sokak', ilce: BORNOVA },
   { ll: [38.93, 27.83], tur: 'mall', et: 'AVM', ad: 'Kalea AVM', ilce: AKHISAR },
   { ll: [38.469, 27.212], tur: 'sokak', et: 'Cadde', ad: 'Kocapınar Caddesi', ilce: BORNOVA },
@@ -199,6 +199,10 @@ export async function aramaGenis({ telefon, sunucu, resim }) {
   await p.locator('#mAraSon .liste:not(.ara-ozellik) .satir').first().click();
   await p.waitForSelector('#ovPoi.open');
   dogrula(/Opet · Tepeören Akaryakıt/.test(await metin('#pdBas')), 'yer kartında ad yok: ' + (await metin('#pdBas')));
+  dogrula(
+    (await p.getAttribute('#pdTel', 'href')) === 'tel:+902320000000' && /24 saat açık/.test(await metin('#pdIc')),
+    'yer kartında telefon ya da çalışma saati yok: ' + (await metin('#pdIc'))
+  );
   const son = (await G.depoOku('it_sonAra')) || [];
   dogrula(son[0] && son[0].ad === 'Opet · Tepeören Akaryakıt', 'son aramalara yazılmadı: ' + JSON.stringify(son[0]));
   await p.keyboard.press('Escape');

@@ -371,8 +371,10 @@ Kullanıcının sözü: "güzergah dışı benzinlik beni ilgilendirmiyor, sadec
   "Yolunuzda · 29 yer"; hiç yoksa "Yolunuzda yok" ve "Yakındakilere bak". Güzergah yokken "Yakınınızda". Pencere yol hesaplanmadan açıldıysa yol gelince
   kendiliğinden yolunkine döner (`katTazele`). Telefonda olmayan bölge varsa liste "yalnız telefonda kayıtlı yerler" der (`.eksik`): eksik liste tam
   sanılmaz.
-- **Arama kutusu** (520 `araYolumda`): yolda tür ya da marka yazılınca ("benzinlik", "en yakın hastane", "opet") yalnız yolumuzdakiler çıkar, "Yolunuzda"
-  başlığıyla ve gidiş sırasıyla; yolda yoksa "Yolunuzda yok, yakındakiler". Yer adı aranınca olağan aramadır.
+- **Arama kutusu** (520 `araYolumda`): yolda tür ya da marka yazılınca ("benzinlik", "en yakın hastane", "çorbacı", "opet") yalnız yolumuzdakiler çıkar,
+  "Yolunuzda" başlığıyla ve gidiş sırasıyla; yolda yoksa "Yolunuzda yok, yakındakiler". Kategorisi olmayan tür de böyledir (516 `yvTurSozu`: "oto yıkama");
+  bir türü söyleyen söz kategorinin tamamını getirmez ("jandarma" yazana polis çıkmaz, `ARA_DAR`). Başlığın yanındaki "Yakındakiler" çevredekilere geçirir
+  (yola çıkmadan bulunduğu yerde arayan için; başka söz yazılınca yine yolumuzdakiler). Yer adı aranınca olağan aramadır.
 - **Sesli yardımcı**: "en yakın hastane" yolda yolumuzdakini sesle söyler (yol tarifi açılmaz: süren intikalin tarifi bozulmasın), boşta yol tarifini açar.
   "Hastane" yalnız gerçek hastanedir (`hospital`), sağlık ocağı değil. Yolda uzaklık yol boyudur, yanına yoldan ne kadar içeride olduğu eklenir.
 - Sınama: `yerler.mjs kategori, suzgec, yolumda`.

@@ -90,7 +90,13 @@ const YERLER = [
   { ll: HAS, tur: 'hospital', ad: 'Çınarlı Devlet Hastanesi', saat: 'Mo-Fr 08:00-17:00; Sa off', tel: '+903125550202' },
   { ll: ECZ, tur: 'pharmacy', ad: 'Merkez Eczanesi' },
   { ll: yolda(0.03), tur: 'restaurant', ad: 'Yol Üstü Lokantası', saat: 'Mo-Su 07:00-22:00' },
-  { ll: yolda(0.012), tur: 'cafe', ad: XSS + 'Kafe' }
+  { ll: yolda(0.012), tur: 'cafe', ad: XSS + 'Kafe' },
+  // yoldayken aranan öbür türler: aynı kategoride iki tür, haritada simgesi olmayan tür ve marka; yakındaki ama yolda olmayan
+  { ll: yandan(0.044, 400), tur: 'police', et: 'Polis', ad: 'Çınarlı Polis Merkezi' },
+  { ll: yandan(0.048, 500), tur: 'police', et: 'Jandarma', ad: 'Çınarlı Jandarma Karakolu' },
+  { ll: yandan(0.046, 60), tur: 'yer', et: 'Oto yıkama', ad: 'Köpük Oto Yıkama' },
+  { ll: yandan(0.014, 900), tur: 'yer', et: 'Oto yıkama', ad: 'Sapa Oto Yıkama' },
+  { ll: yandan(0.055, -60), tur: 'yer', et: 'Kargo', marka: 'Hızlı Kargo' }
 ];
 const F1 = YERLER[0].ll.map(x => Math.round(x * 20000) / 20000); // dosyada yazıldığı kadar (0,00005°)
 // Yer dosyaları; yerAriza 'bolge' iken bölge dosyaları verilmez (yalnız B)
@@ -926,6 +932,34 @@ async function yolumdaBolumu(dunya, A) {
   await tasmaYok(A, '#ovAra .sheet', 'yolumuzdakileri arama');
   let S_ = await yolBas('örnek enerji', 'Yolunuzda');
   dogrula(S_.length === 1 && S_[0].startsWith('Örnek Enerji / '), 'marka yazılınca yolumuzdaki şubesi çıkmalı: ' + S_.join(' | '));
+  // kategorisi olmayan tür, kategorinin tek türü ve haritada simgesi olmayan marka da yalnız yolumuzdadır
+  for (const [soz, ad] of [
+    ['oto yıkama', 'Köpük Oto Yıkama'],
+    ['jandarma', 'Çınarlı Jandarma Karakolu'],
+    ['polis', 'Çınarlı Polis Merkezi'],
+    ['hızlı kargo', 'Hızlı Kargo']
+  ]) {
+    S_ = await yolBas(soz, 'Yolunuzda');
+    dogrula(S_.length === 1 && S_[0].startsWith(ad + ' / '), '"' + soz + '" yazılınca yalnız o çıkmalı: ' + S_.join(' | '));
+  }
+  // çevresinde arayan için başlığın yanından yakındakilere, oradan yine yolumuzdakilere geçilir; başka söz yazılınca yolumuz
+  const gec = async (yazi, bas) => {
+    await p.locator('#mAraSon [data-is="yakin"]', { hasText: yazi }).click();
+    await bekle(async () => (await metin(A, '#mAraSon h3')) === bas && !!(await p.$('#mAraSon .satir[data-is="sec"]')), {
+      zamanAsimi: 20000,
+      aciklama: '"' + yazi + '"e dokununca başlık "' + bas + '" olmalı'
+    });
+    return p.$$eval('#mAraSon .satir-ad', L => L.map(x => x.textContent));
+  };
+  await yolBas('oto yıkama', 'Yolunuzda');
+  await tasmaYok(A, '#ovAra .sheet', 'yolumuzdakiler başlığı');
+  S_ = await gec('Yakındakiler', 'Yakındakiler');
+  dogrula(S_.includes('Sapa Oto Yıkama') && S_.includes('Köpük Oto Yıkama'), 'yakındakiler: ' + S_.join(' | '));
+  S_ = await gec('Yolunuzdakiler', 'Yolunuzda');
+  dogrula(S_.join() === 'Köpük Oto Yıkama', 'yeniden yolumuzdakiler: ' + S_.join(' | '));
+  await gec('Yakındakiler', 'Yakındakiler');
+  S_ = await yolBas('karakol', 'Yolunuzda');
+  dogrula(S_.length === 2, '"karakol" yazılınca polis de jandarma da çıkmalı: ' + S_.join(' | '));
   for (const [soz, ad] of [
     ['otel', 'Uzak Otel'],
     ['uzak petrol', 'Uzak Petrol']

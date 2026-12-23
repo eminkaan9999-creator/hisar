@@ -380,10 +380,14 @@ function yaSonuc(D, i) {
   };
 }
 /* Aramada "yakın" neresidir: haritada başka bir yere bakılıyorsa orası, yoksa bu telefonun yeri. Ana ekrandaki kartta ve uzaktan bakılan
-   haritada bütün güzergah durur, onun ortası aranan yer değildir */
+   haritada bütün güzergah durur, onun ortası aranan yer değildir. Harita telefonu izliyorsa da telefonun yeridir: arama penceresi açıkken örtülü
+   harita yürümez, giden araç haritanın kaldığı yerden çıkar */
 function yaMerkez() {
-  const b = yerKonumum();
-  return b && (document.body.classList.contains('ev') || !(map.getZoom() > 9) || map.getBounds().contains(b)) ? b : haritaMerkez() || b;
+  const b = yerKonumum(),
+    izler = watchId != null ? follow : !GM.gez && !haritaKonvoyda();
+  return b && (izler || document.body.classList.contains('ev') || !(map.getZoom() > 9) || map.getBounds().contains(b))
+    ? b
+    : haritaMerkez() || b;
 }
 /* Arama (v261): yer verisi (516 yvAra) ile bu dizinin yerleşimleri, tepeleri, geçitleri tek sırada. Yer verisi okunamıyorsa (hiç inmemiş ve
    internet yok) yalnız bu dizinde aranır. bitti: yazma bitti ("Ara" tuşu), son söz de tam sayılır; dur(): arama artık gereksiz mi (yazı değişti).

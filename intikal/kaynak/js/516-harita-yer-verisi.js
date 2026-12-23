@@ -265,13 +265,14 @@ function yvSimge(K, i) {
     t = J.t[K.tur[i]][1];
   return t !== 'yer' && t !== 'sokak' ? (POI_TUR[t] || POI_TUR.yer)[0] : YV_SIMGE[(J.kod || [])[K.tur[i]]] || 'konum';
 }
-/* İstenen türler (yerler tablosundaki adlarıyla; boşsa sokaklar dışında hepsi): {s: tür sırası → 1, ulke: ülke listesinde aranır, bolge: bölgelerde aranır} */
-function yvTurler(J, turler) {
+/* İstenen türler (yerler tablosundaki adlarıyla; boşsa sokaklar dışında hepsi): {s: tür sırası → 1, bolge: bölge dosyalarında da aranır}.
+   et: verildiyse yalnız bu etiketler ("Jandarma"; tablodaki tek ad, police, polisi de kapsar) */
+function yvTurler(J, turler, et) {
   const T = turler && turler.length ? new Set(turler) : null,
     s = new Uint8Array(J.t.length);
   let bolge = false;
   J.t.forEach((t, i) => {
-    if (T ? !T.has(t[1]) : t[1] === 'sokak') return;
+    if ((T ? !T.has(t[1]) : t[1] === 'sokak') || (et && !et.has(t[0]))) return;
     s[i] = 1;
     if (t[3]) bolge = true;
   });
@@ -422,7 +423,8 @@ function yvIzler(A, la, lo, yon) {
   return R_;
 }
 /* Yol boyundaki yerler. G: [[enlem, boylam]…], C: yolun her noktasındaki toplam metre, a–b: aranan aralık (metre), turler: yerler
-   tablosundaki tür adları (boşsa hepsi), op.pay: yolun iki yanında en çok uzaklık (300 m), op.hepsi: karşı yakadakiler de.
+   tablosundaki tür adları (boşsa hepsi), op.pay: yolun iki yanında en çok uzaklık (300 m), op.hepsi: karşı yakadakiler de, op.et: yalnız bu
+   etiketler (yvTurler), op.marka: yalnız bu marka.
    Dönüş, yol sırasıyla: [{ll, ad, marka, tur, et, d (yol boyunca metre), off (yola uzaklık), yan (1 sağda, -1 solda), yon, oto, tel, saat}].
    Yol aynı yerden iki kez geçiyorsa yer her uyan geçişte ayrı satırdır (op.tek: yalnız ilki). Telefonda olmayan ve inemeyen bölge atlanır;
    sayısı sonucun eksik alanındadır */
@@ -433,13 +435,14 @@ async function yvYol(G, C, a, b, turler, op) {
   if (!G || G.length < 2 || !(b >= a)) return S;
   const [J, U] = await Promise.all([yvBas(), yvUlke()]),
     z = { t: performance.now() },
-    T = yvTurler(J, turler),
+    T = yvTurler(J, turler, op.et),
+    mar = op.marka ? J.m.indexOf(op.marka) : -1,
     A = yvKoridor(G, C, a, b, op.pay || 300);
   let bek = yvNefes(z);
   if (bek) await bek;
   const tara = async K => {
     for (let i = 0; i < K.n; i++) {
-      if (!T.s[K.tur[i]]) continue;
+      if (!T.s[K.tur[i]] || (mar >= 0 && K.mar[i] !== mar)) continue;
       const la = K.la[i] / YVR_BIR,
         lo = K.lo[i] / YVR_BIR;
       if (!A.Y.has(Math.floor(la / A.gy) * 65536 + Math.floor(lo / A.gx))) continue;
@@ -1062,6 +1065,33 @@ function yvYerde(X, d, ll) {
 // i. bölge yazılan yerin (yvYerler, cevre) içinde ya da yanında mı
 const yvBolgede = (J, i, y, cos) =>
   y.ic != null ? y.ic === J.b[i * 6] : y.il != null ? J.d[J.b[i * 6]][1] === y.il : yvBolgeUz(J, i, y.ll, cos) < y.en;
+/* Sözlerin bildirdiği türler (T: S'deki tür sözlerinin sıraları): {en: en iyi uyum (0–100), s: tür sırası → 1}. Türün adı ne kadar yazıldıysa o
+   kadar uyar: "hastane" Hastane'dir, Diş hastanesi değil */
+function yvTurUyan(J, S, T) {
+  const Q = J.A.t.map((L, i) => {
+      if (J.t[i][1] === 'sokak' || T.some(j => S[j].tq[i] < 50)) return 0;
+      const ad = L.filter(x => x[1] > 0.8),
+        k = ad.length ? ad.filter(x => T.some(j => yvUyum(S[j], x[0]))).length / ad.length : 0;
+      return Math.min(...T.map(j => S[j].tq[i])) * (k ? 0.6 + 0.4 * k : 1);
+    }),
+    en = Math.max(...Q);
+  return { en, s: Uint8Array.from(Q, q => (q > en - 16 ? 1 : 0)) };
+}
+/* Yazılan yalnız bir türün adıysa ("çorbacı", "jandarma", "oto yıkama") o tür: {turler: yerler tablosundaki adları, et: etiketleri}; yer adı ya da
+   başka söz de varsa null */
+async function yvTurSozu(q) {
+  const J = await yvBas(),
+    S = yvSorgu(q, true, J);
+  if (!S.length || S.some(s => J.A.yer.has(s.w))) return null;
+  S.forEach(s => yvSozEsle(J, s));
+  const { en, s } = yvTurUyan(
+      J,
+      S,
+      S.map((_, j) => j)
+    ),
+    L = en > 66 ? J.t.filter((_, i) => s[i]) : [];
+  return L.length ? { turler: [...new Set(L.map(t => t[1]))], et: new Set(L.map(t => t[0])) } : null;
+}
 /* Yalnız tür (ve yer) yazılmışsa ("benzinlik", "eczane manisa") o yere en yakınları bulur; değilse null. "Cadde" burada tür sayılmaz:
    caddenin adı aranır */
 async function yvTurAra(X) {
@@ -1071,17 +1101,9 @@ async function yvTurAra(X) {
       j => S[j].tq.some((q, t) => q >= 50 && J.t[t][1] !== 'sokak') && !(yer & (1 << j) && S.length > 1 && S[j].tq.every(q => q < 80))
     );
   if (!T.length || S.some((s, j) => !T.includes(j) && !(yer & (1 << j)))) return null;
-  // türün adı ne kadar yazıldıysa o kadar uyar: "hastane" Hastane'dir, Diş hastanesi değil
-  const Q = J.A.t.map((L, i) => {
-      if (J.t[i][1] === 'sokak' || T.some(j => S[j].tq[i] < 50)) return 0;
-      const ad = L.filter(x => x[1] > 0.8),
-        k = ad.length ? ad.filter(x => T.some(j => yvUyum(S[j], x[0]))).length / ad.length : 0;
-      return Math.min(...T.map(j => S[j].tq[i])) * (k ? 0.6 + 0.4 * k : 1);
-    }),
-    en = Math.max(...Q);
+  const { en, s } = yvTurUyan(J, S, T);
   if (en < 50) return null;
-  const s = Uint8Array.from(Q, q => (q > en - 16 ? 1 : 0)),
-    tb = T.reduce((a, j) => a | (1 << j), 0),
+  const tb = T.reduce((a, j) => a | (1 << j), 0),
     yy = Y.filter(y => y.q > 82 && !(y.bit & tb)),
     // birden çok yer yazılmışsa ("migros edremit balıkesir") hepsini karşılayan
     G = yy.length ? yy.slice(0, 4) : [null],

@@ -1063,7 +1063,8 @@ const BOLUMLER = {
         zamanAsimi: 30000
       });
       /* İzleme bırakılınca konvoyun ilerlemesi ekranda kalmaz (v261): "Kalan 8 km" ve araç, bırakılan yerde takılı kalıyordu; uygulama yeniden
-         açılınca da. Bilgi notu için kayıt durur; yeniden izlenince ilerleme geri gelir */
+         açılınca da. Bilgi notu için kayıt durur; yeniden izlenince ilerleme geri gelir. Bütün yol 10 km'dir: araç 2. kilometreden çıktı, YÇN
+         oraya geldi */
       const kart = () =>
           B.page.evaluate(() => ({
             alt: document.getElementById('agAlt').textContent,
@@ -1074,7 +1075,7 @@ const BOLUMLER = {
         birakilmis = async ne => {
           await ilerlet(B, 3000);
           const z = await kart();
-          dogrula(/^12 km · \d+ dk$/.test(z.alt) && !z.arac && z.p > 3000, ne + ': ' + JSON.stringify(z));
+          dogrula(/^10 km · \d+ dk$/.test(z.alt) && !z.arac && z.p > 1500, ne + ': ' + JSON.stringify(z));
         };
       dogrula(once.arac === 1, 'izlerken araç haritada olmalı: ' + JSON.stringify(once));
       await izlemedenCik(B);

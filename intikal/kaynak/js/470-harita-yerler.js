@@ -148,11 +148,12 @@ function yolum(kaynak) {
   return { G: R, C: CUM, a: yolMetre(), oto: yolOtoMu, im: [yon, R.length, Math.round(CUM[CUM.length - 1])].join('|') };
 }
 /* Yolun a metresinden sonraki yerler, gidiş sırasıyla. Otoyolun yanından geçen yoldaki istasyona otoyoldan, otoyol tesisine de o yoldan
-   girilmez. eksik: listesi telefonda olmayan (bağlantı yokken inemeyen) bölge sayısı */
-async function yolYerleri({ G, C, oto }, a, turler) {
+   girilmez. turler boşsa bütün türler; op: yalnız bir etiket ya da marka (516 yvYol). eksik: listesi telefonda olmayan (bağlantı yokken
+   inemeyen) bölge sayısı */
+async function yolYerleri({ G, C, oto }, a, turler, op) {
   const P = new Map();
-  turler.forEach(t => P.set(yolPay(t), (P.get(yolPay(t)) || []).concat(t)));
-  const A = await Promise.all([...P].map(([pay, T]) => yvYol(G, C, Math.max(0, a), C[C.length - 1], T, { pay }))),
+  (turler || ['']).forEach(t => P.set(yolPay(t), (P.get(yolPay(t)) || []).concat(t || [])));
+  const A = await Promise.all([...P].map(([pay, T]) => yvYol(G, C, Math.max(0, a), C[C.length - 1], T, Object.assign({ pay }, op)))),
     S = A.flat()
       .filter(p => {
         const o = p.oto == null || p.off > 400 ? null : oto(p.d);

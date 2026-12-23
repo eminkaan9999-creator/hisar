@@ -1093,14 +1093,18 @@ await bolum(
             zaman
           });
         };
+      const git = (dan, a) =>
+        surus(t, CK, { dan, a, hiz: 24, adimSn: 30, kadar: async m => (await d.saatEsle(t), iz(m, 24, await sayfaSaati(t))) });
       await intikalBaslat(t);
-      await surus(t, CK, {
-        dan: 0,
-        a: KILIT,
-        hiz: 24,
-        adimSn: 30,
-        kadar: async m => (await d.saatEsle(t), iz(m, 24, await sayfaSaati(t)))
-      });
+      if (planli) {
+        // yolda verilip biten kısa mola, on dakika sonra başlayan geceyi komutandan saklamaz
+        await git(0, 3000);
+        await molaPencere(t, 'mola');
+        await bekleyis(t, yolNoktasi(CK, 3000).ll, { dk: 6 });
+        await git(3000, KILIT);
+        const M = await mola(t);
+        dogrula(M.length === 1 && M[0].bit, 'yoldaki mola bitmedi: ' + molaYaz(M));
+      } else await git(0, KILIT);
       await ilerlet(t, 15000);
       await d.saatEsle(t);
       const yazilan = await t.page.evaluate(() => eta(2)),
@@ -1182,7 +1186,7 @@ await bolum(
         K = await mola(Z),
         son = await bak();
       dogrula(
-        S.length === 1 && K.length === 1 && K[0].ts === S[0].ts && K[0].bit === S[0].bit,
+        S.length === (planli ? 2 : 1) && JSON.stringify(K.map(e => [e.ts, e.bit])) === JSON.stringify(S.map(e => [e.ts, e.bit])),
         'sürücüde ' + molaYaz(S) + ', komutanda ' + molaYaz(K)
       );
       dogrula((son.not.match(/konaklama sona ermiştir/g) || []).length === 1, 'komutanın notu:\n' + son.not);

@@ -98,6 +98,7 @@ function izlenenKonak() {
   izYukle();
   let t = lastFixT;
   for (let i = TR.l.length - 1; i >= 0 && hav(TR.l[i], lastFix) < 500; i--) t = Math.min(t, TR.l[i][2]);
+  for (const m of EV) if (m.t === 'mx' && m.bit > t) t = m.bit; // yürütenin orada bitirdiği mola ayrı durur
   if (t < h.ts || an - t < 15 * 60000 || an - t > 24 * 3600e3) return;
   const e = { k: 0, t: 'mx', ts: t, ll: lastFix.slice(), oto: 1, kon: 1, ilce: molaAdi(lastFix) },
     k = molaYeriYaz(e, projeArac(lastFix, prog).d);
@@ -117,7 +118,7 @@ function gorKonYaz(o, taze) {
     b = CS.gorMola && g && CS.gorMola.ts === g.ts ? CS.gorMola.bit : 0;
   if (!g) return;
   EV = EV.filter(e => e !== g); // yedek kaynaktan gelen yayına bu telefonun olayları eklenir (090)
-  if (o.son || EV.some(e => e.t === 'mx' && (e.bit || an) > g.ts - 3600e3 && e.ts < (b || an))) return (CS.gorKon = null);
+  if (o.son || EV.some(e => e.t === 'mx' && (e.bit || an) > g.ts && e.ts < (b || an))) return (CS.gorKon = null);
   if (taze && !b && o.ll && hav(o.ll, g.ll) > 2000)
     CS.gorMola = { ts: g.ts, bit: Math.max(g.ts + 60000, syKalkti(g.ll, g.ts) || lastFixT) };
   EV.push(g);

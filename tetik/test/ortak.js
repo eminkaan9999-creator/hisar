@@ -37,8 +37,8 @@ function finish(name) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function openApp(browser, { port, url = '/tetik/', viewport = { width: 390, height: 844 }, init = [], storage = null, dsf = 1, keepSplash = false } = {}) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: dsf, serviceWorkers: 'block' });
+async function openApp(browser, { port, url = '/tetik/', viewport = { width: 390, height: 844 }, init = [], storage = null, dsf = 1, keepSplash = false, tz = undefined } = {}) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: dsf, serviceWorkers: 'block', timezoneId: tz });   // tz: saat dilimi (ör. Europe/Istanbul)
   for (const s of init) await ctx.addInitScript(s);
   if (storage) await ctx.addInitScript(st => { try { for (const [k, v] of Object.entries(st)) localStorage.setItem(k, v); } catch (e) {} }, storage);
   const page = await ctx.newPage();

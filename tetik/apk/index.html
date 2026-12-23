@@ -1029,6 +1029,31 @@ table.kars{table-layout:fixed}table.kars th,table.kars td{white-space:normal;ove
 
 /* en dar telefon (≤ 350 px). Katmanın sonunda durur ki yukarıdaki kuralları ezsin:
    kartta durum etiketi adın altına iner (ad bölünmez); üçlü seçimde ve ölçüm kutucuklarında yazıya pay kalır. */
+/* --- Takım atışı (sürüm 50) */
+.tk-ust{gap:12px}
+.pg.tk-ust>.note{padding:0}
+.tk-bas{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tk-bas b{font-size:22px;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
+.tk-bas small{font-size:15px;color:var(--muted)}
+.tk-il{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.tk-il i{display:block;height:100%;background:var(--acc-bg);border-radius:3px;transition:width .3s ease}
+.li .ln small.tk-sn{color:var(--acc)}
+.tk-et{display:block;font-size:14px;color:var(--muted);margin:10px 0 -8px;padding:0 16px}
+.tk-git{position:sticky;bottom:0;z-index:2;background:var(--bg);padding:10px max(var(--kenar),env(safe-area-inset-right,0px)) 10px max(var(--kenar),env(safe-area-inset-left,0px))}
+.tk-git+.pg{padding-top:2px}
+.tk-sayi{gap:24px}
+.tk-lb{margin:4px 0 8px}
+.tk-lb .lb-row.ilk .rk{color:var(--acc);font-weight:700}
+.tk-ad{display:flex;flex-direction:column;align-items:center;gap:2px;max-width:100%;margin-bottom:2px}
+.warnbox.tk{top:62%}
+.tk-ad small{font-size:14px;color:var(--muted)}
+.tk-ad b{font-size:28px;font-weight:700;line-height:1.15;letter-spacing:-.02em;overflow-wrap:anywhere}
+.tag.tk{color:var(--acc);background:var(--acc-soft);max-width:100%;white-space:normal;margin-left:0}
+.tk-alt{display:flex;justify-content:center;gap:24px;margin-top:6px}
+.tk-alt button{background:none;border:0;color:var(--acc);font:inherit;font-size:15px;min-height:44px;padding:0 6px}
+.s-bar .stopb.tkB{width:auto;min-width:min(200px,60%);max-width:100%;padding:0 18px}
+.s-bar .stopb.tkB span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tk-not{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;line-height:1.45;background:var(--bg);border-radius:12px;padding:14px;margin:12px 0;max-height:44vh;overflow:auto;-webkit-user-select:text;user-select:text}
 @media (max-width:350px){
   .k-kart>.k-satir{flex-wrap:wrap;row-gap:6px}
   .k-kart>.k-satir>.k-st{flex:1 1 calc(100% - 60px)}
@@ -1168,7 +1193,7 @@ table.kars{table-layout:fixed}table.kars th,table.kars td{white-space:normal;ove
    Kaynaklar: deneme (sanal atıcı), telefon hareket sensörü, BLE sensör
    (M5StickC Plus2 / HISAR-SENSOR ya da WitMotion WT901BLE).
    ===================================================================== */
-const VER=49;
+const VER=50;
 const $=id=>document.getElementById(id);
 const DEG=180/Math.PI, RAD=Math.PI/180;
 const SVC="0000ffe5-0000-1000-8000-00805f9a34fb";
@@ -1206,7 +1231,7 @@ const DEF={hand:"R",weapon:"pistol",weaponName:"",mode:"kuru",diff:"normal",unit
   mount:{sensor:{axis:"+y",B:null,invX:false,invY:false,yon:"ileri",yer:"alt"},phone:{axis:"+y",B:null,invX:false,invY:false,yon:"ileri",yer:"alt"}},
   bias:{},
   // MantisX düzeni: atıcı profilleri, gruplar, silahlar, eğitim programı, alıştırma ayarları
-  profiles:[{id:"p1",ad:"Atıcı"}],prof:"p1",groups:[],weapons:[],hiddenDrills:[],mainDrills:null,
+  profiles:[{id:"p1",ad:"Atıcı"}],prof:"p1",groups:[],takim:[],tkYer:"",tkDrill:"degerlendirme",tkAtis:10,weapons:[],hiddenDrills:[],mainDrills:null,
   sensorShotBeep:true,greet:true,greetText:"Merhaba komutanım",volFix:false,sarsintiSuz:true,sesTon:"kalin",sesHiz:"normal",sesAdi:"",sensorEkran:true,lazer:{on:false,cam:"",c:null,e:null,D:50,z:null,zD:0,zT:0,esik:16,kaynak:"silah",renk:"yesil",kip:"atis",sn:true,sure:250,tip:"halka",Dh:50,Hs:75,poly:null,ic:null,pcm:null,icm:null,c3:{adres:""}},yerKaydet:true,sonYer:null,saat:false,saatAtis:true,saatOzet:true,saatKomut:true,
   plan:{days:[],goal:50},dset:{},sesEsik:85,chDone:{}};
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -1236,7 +1261,12 @@ function pruneTraces(keep){
 function deleteSession(id){sessions=sessions.filter(s=>s.id!==id);lsDel(KEY+".s."+id);saveMeta();}
 function loadAll(){
   let meta=null; try{meta=JSON.parse(lsGet(KEY+".meta")||"null");}catch(e){}
-  if(meta){ merge(S,meta.settings||{}); if(S.weaponName&&SILAH_ESKI[S.weaponName]) S.weaponName=SILAH_ESKI[S.weaponName]; for(const id of (meta.ids||[])){ try{const s=JSON.parse(lsGet(KEY+".s."+id)); if(s&&Array.isArray(s.shots)) sessions.push(s);}catch(e){} } }
+  if(meta){ merge(S,meta.settings||{});
+    S.takim=(Array.isArray(S.takim)?S.takim:[]).filter(t=>t&&typeof t==="object"&&Array.isArray(t.sira)&&t.son&&typeof t.son==="object"); S.takim.forEach(t=>{ if(!t.adlar||typeof t.adlar!=="object") t.adlar={}; });
+    // yarıda kalan takım atışı: açılışta seçili atıcı son atan kişi değil, turdan önceki atıcıdır (tura dönülünce sıradaki yeniden seçilir);
+    // böylece arada yapılan takım dışı bir alıştırma başkasının adına kaydedilmez
+    { const T=S.takim.find(t=>!t.bitti); if(T&&T.onceki&&T.onceki!==S.prof&&Array.isArray(S.profiles)&&S.profiles.some(p=>p&&p.id===T.onceki)) profSec(T.onceki); }
+    if(S.weaponName&&SILAH_ESKI[S.weaponName]) S.weaponName=SILAH_ESKI[S.weaponName]; for(const id of (meta.ids||[])){ try{const s=JSON.parse(lsGet(KEY+".s."+id)); if(s&&Array.isArray(s.shots)) sessions.push(s);}catch(e){} } }
   else migrateV1();
   // önceki sürümlerde kaydedilmiş deneme oturumları: gerçek veriye karışmasın diye kaldırılır
   const demo=sessions.filter(isDemoSess);
@@ -2142,7 +2172,7 @@ function flashBanner(kind,text){const b=$("linkBanner");if(!b)return;b.className
 const DR=[
  {id:"kilif",g:"elit",ad:"Kılıf Çekiş Analizi",hedef:"Hızlı ve isabetli çekiş.",talimat:"Silah kılıfta ya da hazır pozisyonda beklesin. Bip sesiyle silahı çek, nişan al ve ateş et. Hareket başlama süresi ve ilk atış süresi ölçülür; her turdan sonra silahı kılıfa koy.",demo:"cue"},
  {id:"geritepme",g:"elit",ad:"Geri Tepme Ölçer",hedef:"Tepme kontrolü.",talimat:"Gerçek atış ya da CO2 ile çalış. Her atışta tepme şiddeti, namlu kalkışı ve nişana geri dönme (toparlanma) süresi ölçülür.",demo:"periodic"},
- {id:"serbest",g:"ant",ad:"Serbest Antrenman",hedef:"Keskin nişancılık.",talimat:"İstediğiniz hızda istediğiniz kadar atış yapın. Skorlarınızı ve takip ekranınızı gözden geçirin. Bu atış pratiğinde zaman sınırlaması yoktur.",demo:"periodic",limit:()=>dsetOf("serbest").shots||null},
+ {id:"serbest",g:"ant",ad:"Serbest Antrenman",hedef:"Keskin nişancılık.",talimat:"İstediğiniz hızda istediğiniz kadar atış yapın. Skorlarınızı ve takip ekranınızı gözden geçirin. Bu atış pratiğinde zaman sınırlaması yoktur.",demo:"periodic",limit:()=>tkLimit("serbest")||dsetOf("serbest").shots||null},
  {id:"safespace",g:"ant",ad:"Kaygısız Deneme",hedef:"Skor kaygısı olmadan deneme.",talimat:"Yeni bir tekniği, hızı ya da tutuşu dene. Aynı geri bildirimi alırsın ama bu atışlar skor istatistiklerine girmez; oturum Analiz'de görünür.",demo:"periodic",safe:true,limit:()=>dsetOf("safespace").shots||null},
  {id:"zamanlayici",g:"ant",ad:"Atış Zamanlayıcısı",hedef:"Hızlı ilk atış.",talimat:"Hazır ol. Rastgele bir anda bip sesi gelir. Bipten sonra mümkün olan en kısa sürede iyi bir atış yap. İlk atış süresi ve atışlar arası süre ölçülür; her turdan sonra yeni bip beklenir.",demo:"cue"},
  {id:"par",g:"ant",ad:"Par Ölçer",hedef:"Belirli sürede atış.",talimat:"İlk bipte başla. Par süresi dolunca ikinci bip çalar. Atışın ikinci bipten önce olursa başarılıdır. Par süresini Ayar düğmesinden ayarla.",demo:"cue"},
@@ -2193,18 +2223,21 @@ function newSession(drillId){
   const s={id:"s"+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36),v:2,tv:TESHIS_V,drill:d.id,date:Date.now(),dur:0,src:source,mode:S.mode,weapon:S.weapon,weaponName:S.weaponName,hand:S.hand,handMode:d.hand||"normal",diff:S.diff,notes:"",extra:{},shots:[],who:S.prof};
   if(d.safe) s.safe=true; return s;
 }
-function openDrill(id){
+function openDrill(id,tk){
   if(cur.run&&cur.run.active){toast("Önce süren oturumu durdur.");return;}
+  if(tk) cur.tk=tk; else tkCik();   // takım atışının sırası mı (tk), takım dışı bir alıştırma mı
   cur.sess=newSession(id); cur.review=false; cur.sel=-1; cur.run=null; cur.from=curView==="oturum"?"alistirma":curView;
   closePages(); showView("oturum"); setSub("skor"); renderSession(); saatHazir(id);
   if(S.mode==="kuru") warnBox("Silahının ve bütün şarjörlerinin boş olduğundan, güvenli bir ortamda kuru tetik yaptığından emin ol.");
 }
 function openReview(s){
   if(cur.run&&cur.run.active){toast("Önce süren oturumu durdur.");return;}
+  tkCik();
   cur.sess=s; cur.review=true; cur.sel=s.shots.length-1; cur.run=null; cur.from=curView==="oturum"?"gecmis":curView;
   closePages(); showView("oturum"); setSub("skor"); renderSession();
 }
 function warnBox(txt){ const w=$("warnbox"); $("warnTxt").textContent=txt; w.hidden=false; w.classList.remove("out"); clearTimeout(warnBox.t); clearTimeout(warnBox.t2);
+  w.classList.toggle("tk",!!cur.tk);   // takım sırasında uyarı, atıcının adını örtmesin diye aşağıda çıkar
   warnBox.t=setTimeout(()=>w.classList.add("out"),2600); warnBox.t2=setTimeout(()=>{w.hidden=true;w.classList.remove("out");},3300); }
 
 /* --- çalışma zamanı */
@@ -2445,7 +2478,10 @@ function startRun(){
   if(cur.review||(cur.sess&&cur.sess.shots.length&&!cur.run)){ const d=cur.sess.drill; cur.sess=newSession(d); cur.review=false; cur.sel=-1; }
   if(!sourceReady()){ notConnected(); return; }
   audioUnlock();
+  if(cur.tk&&S.prof!==cur.tk.pid&&S.profiles.some(p=>p.id===cur.tk.pid)) profSec(cur.tk.pid);   // takım sırası: oturum sıradaki atıcının adına kaydedilir
   const s=cur.sess; s.date=Date.now(); s.src=source; s.mode=S.mode; s.weapon=S.weapon; s.weaponName=S.weaponName; s.hand=S.hand; s.diff=S.diff; s.who=S.prof; s.dist=S.dist; s.par=S.par; lzOturum(s);
+  // takım sırası: oturum turun kimliğini (tk) ve turdan önce seçili olan atıcıyı (tko: telefonun sahibi) taşır
+  if(cur.tk){ const T=tkBul(cur.tk.id); s.tk=cur.tk.id; if(T&&T.onceki) s.tko=T.onceki; else delete s.tko; } else { delete s.tk; delete s.tko; }
   if(source==="sensor"||source==="phone"){ const mm=S.mount[source]; s.yt=!!(mm&&mm.B); } else delete s.yt;   // yön testi yapılmış mı (kanting sıfırı güvenilir mi)
   const d=DRM[s.drill]; const eng=ENG[s.drill]||{};
   const r={drill:d,eng,sess:s,t0:now(),timers:new Set(),active:true,cueT:null,cueType:null,st:{},msg:"",shotT:[]};
@@ -2479,6 +2515,7 @@ function finishRun(r,auto){
   s.extra=summarizeExtra(r);
   if(s.shots.length&&!isDemoSess(s)){ if(!sessions.includes(s)) sessions.unshift(s); saveSession(s); h360Kuyruk(s); }   // Hisar 360: girişliyse özet gider
   cur.run=null; cur.review=s.shots.length>0; $("btnStop").disabled=false;
+  tkKaydet(s);
   if(s.shots.length){ checkChallenge(s); saatOzet(s); setSub("ozet"); if(isDemoSess(s)) toast("Deneme oturumu: sanal atıcıyla yapıldı, geçmişe kaydedilmedi."); }
   else toast("Atış algılanmadı, oturum kaydedilmedi.");
   renderSession(); renderHome();
@@ -2495,7 +2532,7 @@ function summarizeExtra(r){
   for(const k of ["miss","ok","late","bad","low","krv","gyok"]) if(st[k]!=null) e[k]=st[k];
   return e;
 }
-$("btnStop").onclick=()=>{ if(cur.run&&cur.run.active) stopRun(false); else startGuard(); };
+$("btnStop").onclick=()=>{ if(cur.run&&cur.run.active) stopRun(false); else if(tkDugme()) tkSonraki(); else startGuard(); };
 $("btnNote").onclick=()=>openNotes(cur.sess);
 // masaüstünde deneme için: boşluk tuşu atışı elle işaretler
 function manualShot(){ const r=cur.run; if(!r||!r.active) return; if(source==="demo"&&sim) sim.fire(now()); else proc.markShot(proc.lastT); }
@@ -2728,6 +2765,7 @@ function renderMerkez(){
     <button class="k-satir k-kutu" id="mzProf"><span class="k-ikon">${K_IC.silah}</span><span class="k-st"><b>${esc(wName({weaponName:S.weaponName,weapon:S.weapon}))} · ${S.hand==="L"?"Sol el":"Sağ el"}</b><small>${esc(curProf().ad)} · ${esc(MODE_T[S.mode]||"")}</small></span><span class="k-chev">${K_IC.ileri}</span></button>
     <div class="k-tiles" id="mzTiles">${tl}</div>
     <div id="mzH3">${h360KartHtml()}</div>
+    ${tkKartHtml()}
     ${suzKapali?`<section class="k-kart k-yedek" aria-label="Atış algılama uyarısı"><span style="align-self:flex-start">${kRozet({tur:"uyari",metin:"Nişan dışı sarsıntılar da sayılıyor"})}</span><p class="k-not">Sürgüyü çekmek ya da silahı indirmek atış sayılabilir; skorlar ve hatalar bozulur.</p><button class="k-btn" id="mzSuz">Bu sarsıntıları sayma</button></section>`:""}
     <div class="k-ust">
     <section class="k-kart" aria-labelledby="mzHb"><span class="k-bas" id="mzHb">Hızlı başlat</span><span class="k-ad">${esc(DRM[dr].ad)}</span><p class="k-not">${son?"Son kullanılan alıştırma":"Önerilen ilk alıştırma"}${DRM[dr].hedef?" · "+esc(DRM[dr].hedef):""}</p>
@@ -2742,6 +2780,7 @@ function renderMerkez(){
     </div>
   </div>`;
   kBagla(el); $("mzTiles")._h=tl;
+  { const mt=$("mzTk"); if(mt) mt.onclick=()=>tkMerkezAc(); }
   el.querySelectorAll("[data-mzd]").forEach(b=>b.onclick=()=>{ if(cur.run&&cur.run.active){ toast("Önce süren oturumu durdur."); return; } openDrill(b.dataset.mzd); });
   $("mzProf").onclick=()=>kGit("ayarlar"); h360KartBagla($("mzH3"));
   const suz=$("mzSuz"); if(suz) suz.onclick=()=>{ S.sarsintiSuz=true; saveMeta(); toast("Nişan dışı sarsıntılar artık atış sayılmayacak."); renderMerkez(); };
@@ -2958,8 +2997,11 @@ function h360Ozet(s){
     causes:causeCounts(v).filter(([k])=>CAUSES[k]).slice(0,3).map(([k,n])=>({id:k,ad:CAUSES[k].ad,n})),
     systematic:sis?{id:sis.c,ad:CAUSES[sis.c].ad,saat:sis.saat,n:sis.n}:null,app_version:VER};
 }
-// gönderilecek oturum: sensör ya da telefon sensörüyle, deneme ve örnek değil, Kaygısız Deneme değil (skor baskısı olmasın)
-const h360Uygun=s=>!!s&&!s.sample&&!isDemoSess(s)&&(s.src==="sensor"||s.src==="phone")&&s.drill!=="safespace"&&validShots(s).length>0;
+// gönderilecek oturum: sensör ya da telefon sensörüyle, deneme ve örnek değil, Kaygısız Deneme değil (skor baskısı olmasın).
+// Takım atışında telefonun sahibinden başka bir atıcının oturumu da gitmez: özet, giriş yapan kişinin hesabına yazılır;
+// başkasının skoru onun kaydına karışmasın.
+const tkBaskasi=s=>!!(s&&s.tk&&s.tko&&whoOf(s)!==s.tko);
+const h360Uygun=s=>!!s&&!s.sample&&!isDemoSess(s)&&!tkBaskasi(s)&&(s.src==="sensor"||s.src==="phone")&&s.drill!=="safespace"&&validShots(s).length>0;
 function h360KuyrukOku(){ try{ const q=JSON.parse(localStorage.getItem(H360_Q)||"[]"); return Array.isArray(q)?q:[]; }catch(e){ return []; } }
 function h360KuyrukYaz(q){ try{ localStorage.setItem(H360_Q,JSON.stringify(q.slice(-300))); }catch(e){} }
 function h360Bekleyen(){ return h360.user?h360KuyrukOku().filter(x=>x.u===h360.user.id).length:0; }
@@ -3182,6 +3224,7 @@ function renderHome(){
   let h=`<div class="k-vh"><h1>Eğitim</h1></div>`;
   if(on) h+=`<div class="sec">Sana önerilen</div><div class="grp"><button class="li" id="oneriRow" data-oneri="${on.drill}"><span class="ln">${esc(on.ad)}<small>En sık hatan: ${esc(on.causeAd)} (son 30 günde ${on.n} atış)</small></span><span class="li-ok" aria-hidden="true"></span></button></div>`;
   h+=`<div class="sec">Günün Görevi</div><div class="grp"><button class="li" id="chRow"><span class="ln">${esc(DRM[ch.drill].ad)}<small>${esc(ch.goal)}</small></span><span class="badge">${done?"<b>✓ Tamam</b>":IC_24}</span></button></div>`;
+  { const TA=tkAktif(); h+=`<div class="sec">Takım</div><div class="grp"><button class="li" id="tkRow"><span class="ln">Takım atışı<small>${TA?`Sürüyor: ${esc(TA.ad)} · ${tkAtanlar(TA).length}/${TA.sira.length} atıcı attı`:"Tek telefonla sırayla atış, sıralama ve bilgi notu"}</small></span><span class="li-ok" aria-hidden="true"></span></button></div>`; }
   h+=`<div class="sec">Antrenmanlar<button class="ed" id="drEdit" aria-label="${ed?"Düzenlemeyi bitir":"Antrenman listesini düzenle"}">${ed?"Bitti":"Düzenle"}</button></div><div class="grp">`;
   if(ed) h+=`<p class="note">İşaretli alıştırmalar listede görünür; işaretsizler “Diğer antrenmanlar”da kalır.</p>`+DR.map(row).join("");
   else{ const rest=DR.filter(d=>!main.has(d.id)); h+=[...main].map(id=>DRM[id]).filter(Boolean).map(row).join("");
@@ -3194,6 +3237,7 @@ function renderHome(){
     if(cur.editDrills){ const set=mainSet(); if(set.has(id)) set.delete(id); else set.add(id); S.mainDrills=[...set].filter(x=>DRM[x]); saveMeta(); renderHome(); return; }
     openDrill(id); });
   $("chRow").onclick=()=>openDrill(ch.drill);
+  $("tkRow").onclick=()=>tkKur();
   const or=$("oneriRow"); if(or) or.onclick=()=>openDrill(or.dataset.oneri);
   $("drEdit").onclick=()=>{ cur.editDrills=!cur.editDrills; renderHome(); };
   const mo=$("drMore"); if(mo) mo.onclick=()=>{ cur.moreDrills=!cur.moreDrills; renderHome(); };
@@ -3213,6 +3257,7 @@ function setSub(sub){ if(sub==="liste") sub="ozet"; cur.sub=sub; document.queryS
   for(const k of ["ozet","skor","grafik","iz"]) $("sv-"+k).hidden=k!==sub; renderSub(); }
 document.querySelectorAll("#subTabs button").forEach(b=>b.onclick=()=>setSub(b.dataset.sub));
 $("sessBack").onclick=()=>{ if(cur.run&&cur.run.active){ askSheet("Oturumu bitir","Süren oturum durdurulsun mu? Yapılan atışlar kaydedilir.","Durdur",()=>stopRun(false)); return; }
+  if(cur.tk&&tkAktif()){ tkMerkezAc(); return; }   // takım atışında geri: sıra listesi
   showView(cur.from&&cur.from!=="oturum"?cur.from:"alistirma"); };
 $("sessConn").onclick=()=>{ if(!(cur.run&&cur.run.active)) openSettings("baglanti"); };
 $("sessInfo").onclick=()=>{const s=cur.sess;const d=DRM[s.drill];const saved=cur.review&&!s.sample&&sessions.includes(s)&&!(cur.run&&cur.run.active);
@@ -3234,22 +3279,24 @@ function renderSession(){
   const sb=$("btnStop");
   if(finishing){ sb.className="stopb"; }
   else if(run){ sb.className="stopb"; sb.querySelector("span").textContent="Dur"; }
-  else { sb.className="stopb goB"; sb.querySelector("span").textContent="Yeni oturum"; }
+  else { const tb=tkDugme(); sb.className="stopb goB"+(tb?" tkB":""); sb.querySelector("span").textContent=tb||"Yeni oturum"; }   // takım atışında: sıradaki atıcı
   $("nav").hidden=navHidden();
-  const tags=[]; if(isDemoSess(s)||(!rev&&source==="demo")) tags.push('<span class="tag demo">Deneme · kaydedilmez</span>'); if(s.safe) tags.push('<span class="tag safe">Kaygısız deneme · istatistiğe girmez</span>'); if(raw.on&&raw.sess===s) tags.push('<span class="tag rec">● Ham kayıt</span>');
-  $("sessTags").innerHTML=tags.join(" "); $("sessTags").hidden=!tags.length;
+  const tags=[]; { const ts=pre?"":tkSeritHtml(); if(ts) tags.push(ts); }
+  if(isDemoSess(s)||(!rev&&source==="demo")) tags.push('<span class="tag demo">Deneme · kaydedilmez</span>'); if(s.safe) tags.push('<span class="tag safe">Kaygısız deneme · istatistiğe girmez</span>'); if(raw.on&&raw.sess===s) tags.push('<span class="tag rec">● Ham kayıt</span>');
+  $("sessTags").innerHTML=tags.join(" ")+(tkDugme()?`<div class="tk-alt"><button id="tkTekrar">Yeniden atsın</button><button id="tkListeGit">Takım listesi</button></div>`:""); $("sessTags").hidden=!tags.length;
+  { const tt=$("tkTekrar"); if(tt){ tt.onclick=()=>startGuard(); $("tkListeGit").onclick=()=>tkMerkezAc(); } }
   renderPanel(); renderSub();
 }
 function renderPre(){
   const s=cur.sess, d=DRM[s.drill]; const w=weekStats(d.id); const ch=todayChallenge();
-  $("preStart").innerHTML=`<h2>${esc(d.ad)}</h2><div class="ins"><p>Hedef: ${esc(d.hedef)}</p><p>Talimatlar: ${esc(d.talimat)}</p>${ch.drill===d.id?`<p><b>Günün görevi:</b> ${esc(ch.goal)}.${ch.need&&!ch.need()?` <span class="warnt">${esc(ch.needTxt)}</span>`:""}</p>`:""}</div>
+  $("preStart").innerHTML=`${tkOnHtml()}<h2>${esc(d.ad)}</h2><div class="ins"><p>Hedef: ${esc(d.hedef)}</p><p>Talimatlar: ${esc(d.talimat)}</p>${ch.drill===d.id?`<p><b>Günün görevi:</b> ${esc(ch.goal)}.${ch.need&&!ch.need()?` <span class="warnt">${esc(ch.needTxt)}</span>`:""}</p>`:""}</div>
     <div class="wk"><div>Bu hafta${TROPHY}</div><div>Skor<b>${w?fx(w.avg,1):"–"}</b></div><div>Atış<b>${w?w.n:0}</b></div></div>
     <div class="sq"><button id="preDrill" aria-label="Alıştırma ayarları">${IC_GEAR}<span>Ayar</span></button><button id="preMode" aria-label="Atış tipi: ${esc(MODE_T[S.mode])}">${MODE_IC[S.mode]}<span>${esc(MODE_T[S.mode])}</span></button><button id="preHand" aria-label="Atış eli">${HAND_IC(S.hand)}<span>${S.hand==="R"?"Sağ":"Sol"}</span></button></div>
     <div class="wpn">${esc(S.weaponName||(S.weapon==="pistol"?"Tabanca":"Tüfek"))}</div>
     <div class="pre-go"><button class="go" id="btnStart">${IC_CROSS}<span>Başla</span></button></div>`;
   $("preDrill").onclick=()=>openDrillSettings(d.id);
   $("preMode").onclick=()=>openModeList();
-  $("preHand").onclick=()=>{ S.hand=S.hand==="R"?"L":"R"; saveMeta(); renderPre(); };
+  $("preHand").onclick=()=>{ S.hand=S.hand==="R"?"L":"R"; elYaz(); saveMeta(); renderPre(); };
   $("btnStart").onclick=()=>startGuard();
 }
 function renderPanel(){ const p=$("drillPanel"); if(!p) return; const r=cur.run; if(r&&r.active&&r.eng.panel){p.hidden=false;p.innerHTML=r.eng.panel(r);} else p.hidden=true;
@@ -3920,7 +3967,7 @@ function renderHistory(){
   $("hGroups").onclick=()=>openGroups(); $("hCompare").onclick=()=>openCompare();
   const t=Date.now();
   const list=sample?ss:sessions.filter(s=>!s.sample&&whoOf(s)===S.prof&&hMatch(s)&&(!hPer||s.date>=t-hPer*864e5));
-  $("sessList").innerHTML=list.length?list.map(s=>{const v=validShots(s);return `<button class="h-sess" data-id="${esc(s.id)}"><span class="sn">${esc(DRM[s.drill]?DRM[s.drill].ad:"Antrenman")} - ${v.length} Atış${s.sample?'<span class="tag">Örnek</span>':""}${s.safe?'<span class="tag safe">Kaygısız deneme</span>':""}</span><span class="sv">${v.length?fx(avgOf(v),1):"–"}</span><span class="sv">${s.dur?esc(s.dur)+"s":""}</span><span class="sd">${esc(dateShort(s.date))}</span><span class="sm">${esc(MODE_T[s.mode]||"")} · ${esc(wName(s))}${s.notes?" · 📝":""}</span></button>`;}).join(""):`<div class="empty">Bu dönemde oturum yok.</div>`;
+  $("sessList").innerHTML=list.length?list.map(s=>{const v=validShots(s);return `<button class="h-sess" data-id="${esc(s.id)}"><span class="sn">${esc(DRM[s.drill]?DRM[s.drill].ad:"Antrenman")} - ${v.length} Atış${s.sample?'<span class="tag">Örnek</span>':""}${s.safe?'<span class="tag safe">Kaygısız deneme</span>':""}${s.tk?'<span class="tag tk">Takım</span>':""}</span><span class="sv">${v.length?fx(avgOf(v),1):"–"}</span><span class="sv">${s.dur?esc(s.dur)+"s":""}</span><span class="sd">${esc(dateShort(s.date))}</span><span class="sm">${esc(MODE_T[s.mode]||"")} · ${esc(wName(s))}${s.notes?" · 📝":""}</span></button>`;}).join(""):`<div class="empty">Bu dönemde oturum yok.</div>`;
   $("sessList").querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>{const s=sessions.find(x=>x.id===b.dataset.id);if(s)openReview(s);});
 }
 $("hFilter").onclick=()=>openHistFilter();
@@ -4956,7 +5003,7 @@ function pgRoot(){
 }
 function bindRoot(root){
   bindSeg(root,"sWeapon",v=>{ if(S.weapon!==v){ S.weapon=v; if(S.weaponName&&!(S.weapons||[]).some(w=>w.ad===S.weaponName&&w.tip===v)) S.weaponName=""; } saveMeta(); renderSettings(); });
-  bindSeg(root,"sHand",v=>{S.hand=v;saveMeta();renderSettings();});
+  bindSeg(root,"sHand",v=>{S.hand=v;elYaz();saveMeta();renderSettings();});
   bindSeg(root,"sMode",v=>{ if(v==="more"){ openModeList(); return; } setMode(v); renderSettings(); });
   $("sPick").onclick=()=>openSetPage("silah");
   if($("sKart")) $("sKart").onclick=()=>openSilahKart(S.weaponName);
@@ -5123,14 +5170,14 @@ function bindProfil(root){
   const d=$("prDel"); if(d) d.onclick=()=>{ const box=$("prDelBox"); box.innerHTML=`<span style="align-self:center">Atıcı ve oturumları silinsin mi?</span><button class="btn danger" id="prYes">Evet, sil</button><button class="btn" id="prNo">Vazgeç</button>`;
     $("prNo").onclick=()=>refreshPage();
     $("prYes").onclick=()=>{ const id=S.prof; for(const s of sessions.filter(x=>!x.sample&&whoOf(x)===id)) lsDel(KEY+".s."+s.id); sessions=sessions.filter(x=>x.sample||whoOf(x)!==id);
-      S.profiles=S.profiles.filter(p=>p.id!==id); S.groups.forEach(g=>g.uyeler=g.uyeler.filter(u=>u!==id)); S.prof=S.profiles[0].id; saveMeta(); toast("Atıcı silindi."); popPage(); }; };
+      S.profiles=S.profiles.filter(p=>p.id!==id); S.groups.forEach(g=>g.uyeler=g.uyeler.filter(u=>u!==id)); S.prof=S.profiles[0].id; { const p0=curProf(); if(p0&&(p0.el==="L"||p0.el==="R")) S.hand=p0.el; } saveMeta(); toast("Atıcı silindi."); popPage(); }; };
 }
 function newProfile(ad){ const id="p"+Date.now().toString(36); S.profiles.push({id,ad:String(ad||"Atıcı "+(S.profiles.length+1)).slice(0,30)}); return id; }
 function openProfPick(){
   openSheet("Atıcı",`<div class="pick">${S.profiles.map(p=>`<button data-p="${p.id}" aria-pressed="${p.id===S.prof}">${esc(p.ad)}</button>`).join("")}</div>
     <div class="row" style="flex-wrap:nowrap"><input type="text" id="ppNew" maxlength="30" placeholder="Yeni atıcının adı"><button class="btn primary" id="ppAdd" style="flex:none">Ekle</button></div>`,
-    b=>{ b.querySelectorAll("[data-p]").forEach(x=>x.onclick=()=>{ S.prof=x.dataset.p; saveMeta(); closeSheet(); renderSettings(); toast(curProf().ad+" seçildi."); });
-      b.querySelector("#ppAdd").onclick=()=>{ const ad=b.querySelector("#ppNew").value.trim(); if(!ad){toast("Adını yaz.");return;} S.prof=newProfile(ad); saveMeta(); closeSheet(); renderSettings(); toast(ad+" eklendi ve seçildi."); }; });
+    b=>{ b.querySelectorAll("[data-p]").forEach(x=>x.onclick=()=>{ profSec(x.dataset.p); saveMeta(); closeSheet(); renderSettings(); toast(curProf().ad+" seçildi."); });
+      b.querySelector("#ppAdd").onclick=()=>{ const ad=b.querySelector("#ppNew").value.trim(); if(!ad){toast("Adını yaz.");return;} profSec(newProfile(ad)); saveMeta(); closeSheet(); renderSettings(); toast(ad+" eklendi ve seçildi."); }; });
 }
 
 /* --- GRUPLAR: aynı telefonda çalışan atıcıların sıralaması */
@@ -5141,6 +5188,7 @@ function groupsHtml(){
   h+=gs.length?`<div class="grp">`+gs.map(g=>`<button class="li" data-g="${g.id}"><span class="ln">${esc(g.ad)}<small>${g.uyeler.length} atıcı</small></span><span class="li-ok" aria-hidden="true"></span></button>`).join("")+`</div>`
     :`<div class="empty">Birlikte antrenman yaptığın atıcıları (timini, ekibini) bir gruba ekle; sıralamayı burada gör. Her atıcı Ayarlar'daki ▼ düğmesinden seçilir, oturumları ona kaydedilir.<button class="mx-btn red" id="grAdd2" style="max-width:260px">Grup oluştur</button></div>`;
   h+=`<div class="sec">Atıcılar</div><div class="grp" style="margin-bottom:24px">`+S.profiles.map(p=>{const st=profStats(p.id,null,30);return `<button class="li" data-p="${p.id}"><span class="ln">${esc(p.ad)}${p.id===S.prof?'<small style="color:var(--acc)">Seçili atıcı</small>':`<small>Seçmek için dokun</small>`}</span><span class="st"><span>Skor<b>${st.avg==null?"–":fx(st.avg,1)}</b></span><span>Atış<b>${st.n}</b></span></span></button>`;}).join("")+`</div>`;
+  { const g=tkGecmisHtml(); if(g) h=h.replace('<div class="grp" style="margin-bottom:24px">','<div class="grp">')+g.replace('<div class="grp">','<div class="grp" style="margin-bottom:24px">'); }
   return h;
 }
 function bindGroups(root){
@@ -5148,7 +5196,8 @@ function bindGroups(root){
     b.querySelector("#gOk").onclick=()=>{ const ad=b.querySelector("#gNew").value.trim(); if(!ad){toast("Grup adını yaz.");return;} const g={id:"g"+Date.now().toString(36),ad,uyeler:[S.prof]}; S.groups=(S.groups||[]).concat([g]); saveMeta(); closeSheet(); openGroup(g.id); }; });
   root.querySelector("#grAdd").onclick=add; const a2=root.querySelector("#grAdd2"); if(a2) a2.onclick=add;
   root.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>openGroup(b.dataset.g));
-  root.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ S.prof=b.dataset.p; saveMeta(); refreshPage(); toast(curProf().ad+" seçildi."); });
+  root.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ profSec(b.dataset.p); saveMeta(); refreshPage(); toast(curProf().ad+" seçildi."); });
+  root.querySelectorAll("[data-tks]").forEach(b=>b.onclick=()=>tkSonucAc(b.dataset.tks));
 }
 function openGroups(){ pushPage({back:"",title:"Gruplar",groups:true,render:()=>`<div id="groupList">${groupsHtml()}</div>`,bind:bindGroups}); }
 function renderGroups(){ const top=pages[pages.length-1]; if(top&&top.groups) refreshPage(); }
@@ -5161,18 +5210,203 @@ function openGroup(id){
       return `<div class="pg" style="padding-bottom:6px"><select id="gDrill">${DR.filter(d=>!d.safe).map(d=>`<option value="${d.id}" ${d.id===drill?"selected":""}>${esc(d.ad)}</option>`).join("")}</select>
         ${segHtml("gDays",[["7","7 gün"],["30","30 gün"],["0","Tümü"]],String(days))}</div>
         ${rows.map((r,i)=>`<div class="lb-row${r.p.id===S.prof?" me":""}"><span class="rk">${r.st.avg==null?"–":i+1}</span><span>${esc(r.p.ad)}<small style="display:block">${r.st.s} oturum · ${r.st.n} atış</small></span><span class="sc">${r.st.avg==null?"–":fx(r.st.avg,1)}</span><button class="lnk" data-rm="${r.p.id}" aria-label="${esc(r.p.ad)} gruptan çıkar">✕</button></div>`).join("")}
+        ${g.uyeler.filter(u=>S.profiles.some(p=>p.id===u)).length>=2?`<div class="pg" style="padding-bottom:0"><button class="mx-btn red" id="gTakim">${tkAktif()?"Süren takım atışına dön":"Takım atışı başlat"}</button></div>`:""}
+        ${tkGecmisHtml(g.id)}
         <div class="pg"><div class="row" style="flex-wrap:nowrap">${others.length?`<select id="gAddSel"><option value="">Atıcı ekle…</option>${others.map(p=>`<option value="${p.id}">${esc(p.ad)}</option>`).join("")}</select>`:""}<input type="text" id="gAddNew" maxlength="30" placeholder="Yeni atıcı adı"><button class="btn primary" id="gAdd" style="flex:none">Ekle</button></div>
-        <p class="note">Sıralama, seçili alıştırmadaki ortalama skora göre. Her atıcı kendi oturumunu Ayarlar'daki ▼ düğmesinden kendini seçerek yapar.</p>
+        <p class="note">Sıralama, seçili alıştırmadaki ortalama skora göre. Birlikte atarken “Takım atışı”nı kullanın: sırayı uygulama tutar, herkesin oturumu kendi adına kaydedilir. Tek başına çalışan atıcı kendini Ayarlar'daki ▼ düğmesinden seçer.</p>
         <div class="btn-row" id="gDelBox"><button class="btn danger" id="gDel">Grubu sil</button></div></div>`; },
     bind:b=>{ const g=(S.groups||[]).find(x=>x.id===id); if(!g) return;
       b.querySelector("#gDrill").onchange=e=>{drill=e.target.value;refreshPage();};
       bindSeg(b,"gDays",v=>{days=+v;refreshPage();});
+      { const gt=b.querySelector("#gTakim"); if(gt) gt.onclick=()=>tkKur(g.id); b.querySelectorAll("[data-tks]").forEach(x=>x.onclick=()=>tkSonucAc(x.dataset.tks)); }
       b.querySelectorAll("[data-rm]").forEach(x=>x.onclick=()=>{ g.uyeler=g.uyeler.filter(u=>u!==x.dataset.rm); saveMeta(); refreshPage(); });
       b.querySelector("#gAdd").onclick=()=>{ const sel=b.querySelector("#gAddSel"), nw=b.querySelector("#gAddNew").value.trim();
         if(nw){ g.uyeler.push(newProfile(nw)); } else if(sel&&sel.value){ g.uyeler.push(sel.value); } else { toast("Atıcı seç ya da yeni ad yaz."); return; } saveMeta(); refreshPage(); };
       b.querySelector("#gDel").onclick=()=>{ const box=b.querySelector("#gDelBox"); box.innerHTML=`<span style="align-self:center">Grup silinsin mi? (atıcılar ve oturumları kalır)</span><button class="btn danger" id="gYes">Evet, sil</button><button class="btn" id="gNo">Vazgeç</button>`;
         box.querySelector("#gNo").onclick=()=>refreshPage(); box.querySelector("#gYes").onclick=()=>{ S.groups=S.groups.filter(x=>x.id!==id); saveMeta(); popPage(); }; }; }});
 }
+
+/* --- TAKIM ATIŞI (sürüm 50): tek telefon ve tek sensörle bir grup sırayla atar. Uygulama sırayı tutar, her atıcının
+   oturumunu kendi adına kaydeder (Ayarlar'dan atıcı değiştirmek gerekmez), sonunda sıralamayı ve bilgi notunu verir.
+   S.takim: tur kayıtları, en yenisi başta. Bir tur: {id,t,grup,ad,drill,atis,mode,silah,sira:[atıcı],adlar:{atıcı:ad},
+   son:{atıcı:{sid,n,avg,en,hataK,t,demo}},bitti,bt,onceki}. Aynı anda tek tur sürer (bitti olmayan).
+   cur.tk: {id,pid}; ekrandaki oturum bir turun sırasıysa doludur. Tur sürerken sayfa yenilense de kaldığı yerden devam eder. */
+const TK_DR=["degerlendirme","serbest"], TK_ATIS=[5,10,15,20], TK_EN_COK=30;
+const TK_AY=["OCA","ŞUB","MAR","NİS","MAY","HAZ","TEM","AĞU","EYL","EKİ","KAS","ARA"];
+function tkListe(){ return Array.isArray(S.takim)?S.takim:(S.takim=[]); }
+function tkAktif(){ return tkListe().find(t=>t&&!t.bitti)||null; }
+function tkBul(id){ return tkListe().find(t=>t&&t.id===id)||null; }
+function tkAtis(T){ return T.drill==="degerlendirme"?10:T.atis; }
+function tkAd(T,pid){ const p=S.profiles.find(x=>x.id===pid); return p?p.ad:(T.adlar&&T.adlar[pid])||"Atıcı"; }
+function tkAtanlar(T){ return T.sira.filter(p=>T.son[p]); }
+// sıradaki: verilen atıcıdan sonra gelen, henüz atmamış ilk kişi (sona gelince baştakilere döner)
+function tkSiradaki(T,sonra){ const n=T.sira.length, i0=sonra?T.sira.indexOf(sonra)+1:0; for(let k=0;k<n;k++){ const p=T.sira[(i0+k)%n]; if(!T.son[p]) return p; } return null; }
+// ekranda gösterilecek sıradaki atıcı: sırası açılmış ama henüz atmamışsa o, yoksa ondan sonra gelen atmamış ilk kişi
+function tkSn(T){ const p=cur.tk&&cur.tk.id===T.id&&T.sira.includes(cur.tk.pid)?cur.tk.pid:null; return p&&!T.son[p]?p:tkSiradaki(T,p); }
+function tkLimit(drill){ const T=cur.tk&&tkBul(cur.tk.id); return T&&!T.bitti&&T.drill===drill?tkAtis(T):0; }
+function tkSirala(T){ return T.sira.map(p=>({pid:p,ad:tkAd(T,p),r:T.son[p]||null})).sort((a,b)=>(b.r?b.r.avg:-1)-(a.r?a.r.avg:-1)||(b.r?b.r.n:0)-(a.r?a.r.n:0)); }
+function tkOzet(T){ const rs=tkAtanlar(T).map(p=>T.son[p]), n=rs.reduce((a,r)=>a+r.n,0), top=rs.reduce((a,r)=>a+r.avg*r.n,0), h={};
+  for(const r of rs) for(const k in (r.hataK||{})) h[k]=(h[k]||0)+r.hataK[k];
+  const hk=Object.keys(h).filter(k=>CAUSES[k]).sort((a,b)=>h[b]-h[a])[0];
+  return {kisi:rs.length,atis:n,avg:n?top/n:null,hata:hk?{k:hk,ad:CAUSES[hk].ad,n:h[hk]}:null}; }
+// atıcının eli atıcıyla birlikte hatırlanır: takımda solak atıcıya geçince teşhis kendiliğinden ona göre yapılır
+function profSec(id){ const eski=curProf(); if(eski&&eski.el!=="L"&&eski.el!=="R") eski.el=S.hand==="L"?"L":"R";
+  S.prof=id; const p=curProf(); S.hand=p&&p.el==="L"?"L":"R"; if(p) p.el=S.hand; }
+function elYaz(){ const p=curProf(); if(p) p.el=S.hand==="L"?"L":"R"; }
+// takım turunun dışına çıkılınca (başka bir alıştırma, eski bir oturum) seçili atıcı turdan öncekine döner
+function tkCik(){ const k=cur.tk; cur.tk=null; const T=k&&tkBul(k.id); if(T&&!T.bitti&&T.onceki&&T.onceki!==S.prof&&S.profiles.some(p=>p.id===T.onceki)){ profSec(T.onceki); saveMeta(); } }
+function tkSira(pid){ const T=tkAktif(); if(!T||!T.sira.includes(pid)) return;
+  if(cur.run&&cur.run.active){ toast("Önce süren oturumu durdur."); return; }
+  if(!S.profiles.some(p=>p.id===pid)){ T.sira=T.sira.filter(x=>x!==pid); saveMeta(); refreshPage(); toast("Bu atıcı silinmiş; sıradan çıkarıldı."); return; }
+  profSec(pid); saveMeta();
+  openDrill(T.drill,{id:T.id,pid});
+  if(S.sound==="skor"||S.sound==="tam") speak("Sıradaki atıcı: "+tkAd(T,pid)+".");   // "Kapalı" ve "Bip" seçiliyken konuşulmaz
+}
+function tkKaydet(s){ const k=cur.tk, T=k&&tkBul(k.id); if(!T||T.bitti||whoOf(s)!==k.pid) return;
+  const v=validShots(s); if(!v.length) return;
+  const hk={}; for(const q of v) if(q.c&&q.c[0]&&CAUSES[q.c[0]]&&q.sc<85) hk[q.c[0]]=(hk[q.c[0]]||0)+1;
+  T.son[k.pid]={sid:s.id,n:v.length,avg:avgOf(v),en:Math.max(...v.map(q=>q.sc)),hataK:hk,t:Date.now(),demo:isDemoSess(s)};
+  T.adlar[k.pid]=tkAd(T,k.pid); if(MODE_T[s.mode]) T.mode=s.mode; T.silah=wName(s); saveMeta(); }
+// biten sıranın ardından alt çubuktaki düğmenin yazısı; takım turu yoksa ya da bu atıcı henüz atmadıysa boş
+function tkDugme(){ const k=cur.tk, T=k&&tkBul(k.id); if(!T||T.bitti||!T.son[k.pid]||!cur.sess||!cur.sess.shots.length||(cur.run&&cur.run.active)) return "";
+  const sn=tkSiradaki(T,k.pid); return sn?"Sıradaki: "+tkAd(T,sn):"Takım sonucu"; }
+function tkSonraki(){ const k=cur.tk, T=k&&tkBul(k.id); if(!T||T.bitti) return; const sn=tkSiradaki(T,k.pid); if(sn) tkSira(sn); else tkBitir(); }
+function tkSeritHtml(){ const k=cur.tk, T=k&&tkBul(k.id); if(!T||T.bitti) return "";
+  return `<span class="tag tk">Takım · ${esc(tkAd(T,k.pid))} · ${T.sira.indexOf(k.pid)+1}/${T.sira.length}</span>`; }
+// başlamadan önceki ekranda sıradaki atıcının adı büyük yazılır: telefonu tutan kimin sırası olduğunu görsün
+function tkOnHtml(){ const k=cur.tk, T=k&&tkBul(k.id); if(!T||T.bitti) return "";
+  return `<div class="tk-ad"><small>Takım atışı · ${esc(T.ad)} · ${T.sira.indexOf(k.pid)+1}/${T.sira.length} · ${tkAtis(T)} atış</small><b>${esc(tkAd(T,k.pid))}</b></div>`; }
+// yedek dosyasından gelen tur kaydı: yalnız bitmiş turlar, alanları tek tek denetlenerek alınır
+function tkTemiz(t){ try{ if(!t||!t.bitti||!/^\w{1,24}$/.test(String(t.id))||!Array.isArray(t.sira)||!t.son||typeof t.son!=="object") return null;
+    const yz=(x,n)=>String(x==null?"":x).slice(0,n), sy=x=>typeof x==="number"&&isFinite(x)?x:0;
+    const sira=t.sira.map(String).filter(u=>/^\w{1,24}$/.test(u)).slice(0,100), son={}, adlar={};
+    for(const u of sira){ adlar[u]=yz(t.adlar&&t.adlar[u]||"Atıcı",30); const r=t.son[u]; if(!r||typeof r!=="object"||!(sy(r.n)>0)) continue;
+      const hk={}; for(const k in (r.hataK&&typeof r.hataK==="object"?r.hataK:{})) if(CAUSES[k]&&sy(r.hataK[k])>0) hk[k]=Math.round(sy(r.hataK[k]));
+      son[u]={sid:yz(r.sid,40),n:Math.round(sy(r.n)),avg:clamp(sy(r.avg),0,100),en:clamp(sy(r.en),0,100),hataK:hk,t:sy(r.t),demo:!!r.demo}; }
+    if(!Object.keys(son).length) return null;
+    return {id:String(t.id),t:sy(t.t)||Date.now(),bt:sy(t.bt),grup:yz(t.grup,24),ad:yz(t.ad||"Takım",30),drill:TK_DR.includes(t.drill)?t.drill:"serbest",atis:TK_ATIS.includes(t.atis)?t.atis:10,
+      mode:MODE_T[t.mode]?t.mode:"kuru",silah:yz(t.silah||"Tabanca",40),sira,adlar,son,bitti:true}; }catch(e){ return null; } }
+function tkBitir(){ const T=tkAktif(); if(!T) return;
+  if(cur.run&&cur.run.active){ toast("Önce süren oturumu durdur."); return; }
+  const atan=tkAtanlar(T).length; cur.tk=null;
+  if(atan){ T.bitti=true; T.bt=Date.now(); T.sira.forEach(p=>{ T.adlar[p]=tkAd(T,p); });
+    const l=tkListe(); S.takim=l.filter(x=>!x.bitti).concat(l.filter(x=>x.bitti).sort((a,b)=>b.t-a.t).slice(0,TK_EN_COK)); }
+  else S.takim=tkListe().filter(x=>x!==T);
+  if(T.onceki&&S.profiles.some(p=>p.id===T.onceki)) profSec(T.onceki);
+  saveMeta();
+  { const gor=curView==="oturum"?"alistirma":curView; closePages(); showView(gor); }   // açık sayfalar kapanır, alttaki sekme yeniden görünür
+  renderHome(); renderMerkez();
+  if(atan) tkSonucAc(T.id); else toast("Takım atışından vazgeçildi."); }
+
+/* kurulum: takım, alıştırma, kişi başı atış, katılanlar ve sıra */
+function tkKur(grupId){
+  if(cur.run&&cur.run.active){ toast("Önce süren oturumu durdur."); return; }
+  if(tkAktif()){ tkMerkezAc(); return; }
+  const st={grup:grupId||null,drill:TK_DR.includes(S.tkDrill)?S.tkDrill:"degerlendirme",atis:TK_ATIS.includes(S.tkAtis)?S.tkAtis:10,sira:null,yok:new Set()};
+  const var_=u=>S.profiles.some(p=>p.id===u);
+  const gruplar=()=>{ const gs=(S.groups||[]).map(g=>({id:g.id,ad:g.ad,uyeler:g.uyeler.filter(var_)})).filter(g=>g.uyeler.length);
+    if(S.profiles.length>1||!gs.length) gs.push({id:"*",ad:"Tüm atıcılar",uyeler:S.profiles.map(p=>p.id)}); return gs; };
+  const sec=()=>{ const gs=gruplar(), g=gs.find(x=>x.id===st.grup)||gs[0];
+    if(st.grup!==g.id||!st.sira){ st.grup=g.id; st.sira=g.uyeler.slice(); st.yok=new Set(); }
+    st.sira=st.sira.filter(var_); for(const u of g.uyeler) if(!st.sira.includes(u)) st.sira.push(u);
+    return {gs,g}; };
+  pushPage({back:"",title:"Takım atışı",render:()=>{ const {gs,g}=sec(), kat=st.sira.filter(u=>!st.yok.has(u)).length; let no=0;
+      return `<div class="pg"><p class="note" style="margin:0">Tek telefon ve tek sensörle sırayla atış. Uygulama sırayı tutar, her atıcının oturumunu kendi adına kaydeder; sonunda sıralamayı ve bilgi notunu verir.</p>
+        ${gs.length>1?`<label class="tk-et" for="tkGrup">Takım</label><select id="tkGrup">${gs.map(x=>`<option value="${x.id}" ${x.id===g.id?"selected":""}>${esc(x.ad)} (${x.uyeler.length} atıcı)</option>`).join("")}</select>`:""}
+        <span class="tk-et">Alıştırma</span>${segHtml("tkDr",TK_DR.map(id=>[id,DRM[id].ad]),st.drill)}
+        <span class="tk-et">Kişi başı atış</span>${st.drill==="degerlendirme"?`<p class="note" id="tkOn" style="margin:0">Değerlendirme Testi 10 atıştır.</p>`:segHtml("tkAt",TK_ATIS.map(n=>[String(n),String(n)]),String(st.atis))}</div>
+        <div class="sec">Atıcılar ve sıra${st.sira.length>1?`<button class="ed" id="tkKar">Karıştır</button>`:""}</div>
+        <div class="grp">${st.sira.map(u=>{ const yok=st.yok.has(u); return `<button class="li" data-u="${u}" aria-pressed="${!yok}"><span class="ln">${yok?"":(++no)+". "}${esc(tkAd({adlar:{}},u))}${yok?"<small>Bu atışa katılmıyor</small>":""}</span><span class="sw"><input type="checkbox" class="chk" ${yok?"":"checked"} tabindex="-1" aria-hidden="true"></span></button>`; }).join("")}</div>
+        ${kat<2?`<div class="pg" style="padding-bottom:0"><p class="note warnt" id="tkAz" style="margin:0">Takım atışı için en az iki atıcı gerekir. Atıcıları “Grupları ve atıcıları düzenle”den ekle.</p></div>`:""}
+        <div class="tk-git"><button class="mx-btn red" id="tkBasla">Takım atışını başlat</button></div>
+        <div class="pg"><div class="btn-row"><button class="btn" id="tkDuzen">Grupları ve atıcıları düzenle</button></div></div>`; },
+    bind:b=>{ const {g}=sec();
+      const gr=b.querySelector("#tkGrup"); if(gr) gr.onchange=()=>{ st.grup=gr.value; st.sira=null; refreshPage(); };
+      bindSeg(b,"tkDr",v=>{ st.drill=v; refreshPage(); });
+      bindSeg(b,"tkAt",v=>{ st.atis=+v; });
+      const kr=b.querySelector("#tkKar"); if(kr) kr.onclick=()=>{ for(let i=st.sira.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [st.sira[i],st.sira[j]]=[st.sira[j],st.sira[i]]; } refreshPage(); };
+      b.querySelectorAll("[data-u]").forEach(x=>x.onclick=()=>{ const u=x.dataset.u; if(st.yok.has(u)) st.yok.delete(u); else st.yok.add(u); refreshPage(); });
+      b.querySelector("#tkDuzen").onclick=()=>openGroups();
+      b.querySelector("#tkBasla").onclick=()=>{ const sira=st.sira.filter(u=>!st.yok.has(u)&&var_(u)); if(sira.length<2){ toast("En az iki atıcı seç."); return; }
+        if(tkAktif()){ tkMerkezAc(); return; }
+        S.tkDrill=st.drill; S.tkAtis=st.atis;
+        const T={id:"t"+Date.now().toString(36),t:Date.now(),grup:g.id,ad:g.ad,drill:st.drill,atis:st.atis,mode:S.mode,silah:wName({weaponName:S.weaponName,weapon:S.weapon}),
+          sira,adlar:Object.fromEntries(sira.map(u=>[u,tkAd({adlar:{}},u)])),son:{},bitti:false,onceki:S.prof};
+        tkListe().unshift(T); saveMeta(); renderHome(); renderMerkez(); tkMerkezAc(); }; }});
+}
+
+/* tur sürerken: sıra listesi */
+function tkMerkezAc(){ if(cur.run&&cur.run.active){ toast("Önce süren oturumu durdur."); return; }
+  if(!tkAktif()){ tkKur(); return; }
+  if(curView==="oturum") showView("alistirma");
+  closePages(); pushPage({back:"",title:"Takım atışı",render:tkMerkezHtml,bind:tkMerkezBagla}); }
+function tkMerkezHtml(){ const T=tkAktif(); if(!T) return `<div class="empty">Süren takım atışı yok.</div>`;
+  const atan=tkAtanlar(T).length, n=T.sira.length, sn=tkSn(T), d=DRM[T.drill]||DRM.serbest;
+  return `<div class="pg tk-ust"><div class="tk-bas"><b>${esc(T.ad)}</b><small>${esc(d.ad)} · kişi başı ${tkAtis(T)} atış · ${esc(MODE_T[S.mode]||"")}</small></div>
+      <div class="tk-il" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${atan}" aria-label="Atan atıcı sayısı"><i style="width:${n?Math.round(100*atan/n):0}%"></i></div>
+      <p class="note" id="tkDurum" style="margin:0">${atan} / ${n} atıcı attı</p></div>
+    <div class="grp">${T.sira.map(p=>{ const r=T.son[p]; return `<button class="li" data-tk="${p}"><span class="ln">${esc(tkAd(T,p))}<small${p===sn?' class="tk-sn"':""}>${r?"Attı":p===sn?"Sıradaki":"Bekliyor"}</small></span>${r?`<span class="st"><span>Skor<b>${fx(r.avg,1)}</b></span><span>Atış<b>${r.n}</b></span></span>`:`<span class="li-ok" aria-hidden="true"></span>`}</button>`; }).join("")}</div>
+    <div class="tk-git"><button class="mx-btn red" id="tkGit">${sn?"Sıradaki: "+esc(tkAd(T,sn)):"Takım sonucunu göster"}</button></div>
+    <div class="pg">${sn?`<div class="btn-row" id="tkBitBox"><button class="btn" id="tkBit">${atan?"Kalanları beklemeden bitir":"Takım atışından vazgeç"}</button></div>`:""}
+      <p class="note">Telefonu ve silahı sıradaki atıcıya ver. Sırayı değiştirmek ya da bir atıcıya yeniden attırmak için adına dokun.</p></div>`; }
+function tkMerkezBagla(b){ const T=tkAktif(); if(!T) return;
+  const g=b.querySelector("#tkGit"); if(g) g.onclick=()=>{ const sn=tkSn(T); if(sn) tkSira(sn); else tkBitir(); };
+  const bt=b.querySelector("#tkBit"); if(bt) bt.onclick=()=>{ const kalan=T.sira.length-tkAtanlar(T).length; if(kalan===T.sira.length){ tkBitir(); return; }
+    const box=b.querySelector("#tkBitBox"); box.innerHTML=`<span style="align-self:center">${kalan} atıcı atmadı. Bitirilsin mi?</span><button class="btn danger" id="tkEvet">Evet, bitir</button><button class="btn" id="tkHayir">Vazgeç</button>`;
+    box.querySelector("#tkHayir").onclick=()=>refreshPage(); box.querySelector("#tkEvet").onclick=()=>tkBitir(); };
+  b.querySelectorAll("[data-tk]").forEach(x=>x.onclick=()=>{ const p=x.dataset.tk, r=T.son[p]; if(!r){ tkSira(p); return; }
+    askSheet(tkAd(T,p),`${fx(r.avg,1)} ortalama, ${r.n} atış. Yeniden atarsa yeni sonuç bunun yerine geçer.`,"Yeniden atsın",()=>tkSira(p)); }); }
+
+/* sonuç: sıralama, takım ortalaması, bilgi notu */
+function tkSonucAc(id){ pushPage({back:"",title:"Takım sonucu",render:()=>tkSonucHtml(id),bind:b=>tkSonucBagla(b,id)}); }
+function tkSonucHtml(id){ const T=tkBul(id); if(!T) return `<div class="empty">Kayıt bulunamadı.</div>`;
+  const o=tkOzet(T), rows=tkSirala(T), d=DRM[T.drill]||DRM.serbest; let no=0;
+  return `<div class="pg tk-ust"><div class="tk-bas"><b>${esc(T.ad)}</b><small>${esc(dateTxt(T.t))} · ${esc(d.ad)} · kişi başı ${tkAtis(T)} atış</small></div>
+      <div class="k-sayi tk-sayi"><div><b id="tkOrt">${o.avg==null?"–":fx(o.avg,1)}</b><span>takım ortalaması</span></div><div><b>${o.kisi}</b><span>atıcı</span></div><div><b>${o.atis}</b><span>atış</span></div></div>
+      ${o.hata?`<p class="note" style="margin:0">En sık görülen hata: <b>${esc(o.hata.ad)}</b> (${o.hata.n} atış)</p>`:""}
+      ${rows.some(r=>r.r&&r.r.demo)?`<p class="note" style="margin:0">Deneme kaynağıyla yapılan atışlar geçmişe kaydedilmez; yalnız bu sonuçta görünür.</p>`:""}</div>
+    <div class="tk-lb">${rows.map(r=>`<div class="lb-row${r.r&&!no?" ilk":""}"><span class="rk">${r.r?++no:"–"}</span><span>${esc(r.ad)}<small style="display:block">${r.r?`${r.r.n} atış · en iyi ${fx(r.r.en,0)}`:"Atmadı"}</small></span><span class="sc">${r.r?fx(r.r.avg,1):"–"}</span><span></span></div>`).join("")}</div>
+    <div class="tk-git"><button class="mx-btn red" id="tkNot">Bilgi notu hazırla</button></div>
+    <div class="pg"><div class="btn-row"><button class="btn" id="tkYeni">Aynı takımla yeniden</button></div>
+      <div class="btn-row" id="tkSilBox"><button class="btn danger" id="tkSil">Bu kaydı sil</button></div></div>`; }
+function tkSonucBagla(b,id){ const T=tkBul(id); if(!T) return;
+  b.querySelector("#tkNot").onclick=()=>tkNotAc(id);
+  b.querySelector("#tkYeni").onclick=()=>{ if(tkAktif()){ tkMerkezAc(); return; } S.tkDrill=T.drill; S.tkAtis=T.atis; popPage(); tkKur(T.grup); };
+  b.querySelector("#tkSil").onclick=()=>{ const box=b.querySelector("#tkSilBox"); box.innerHTML=`<span style="align-self:center">Bu takım sonucu silinsin mi? (atıcıların oturumları kalır)</span><button class="btn danger" id="tkSilE">Evet, sil</button><button class="btn" id="tkSilH">Vazgeç</button>`;
+    box.querySelector("#tkSilH").onclick=()=>refreshPage(); box.querySelector("#tkSilE").onclick=()=>{ S.takim=tkListe().filter(x=>x.id!==id); saveMeta(); popPage(); refreshPage(); toast("Takım sonucu silindi."); }; }; }
+// tarih-saat grubu: gün, saat, dakika, ay, saat dilimi harfi (Türkiye: C), yıl. Örnek: 121600 ARA C 26
+function tkDtg(t){ const d=new Date(t), p=n=>String(n).padStart(2,"0"), of=Math.round(-d.getTimezoneOffset()/60);
+  const harf=of===0?"Z":of>0?"ABCDEFGHIKLM"[of-1]:"NOPQRSTUVWXY"[-of-1];
+  return `${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())} ${TK_AY[d.getMonth()]} ${harf||"C"} ${p(d.getFullYear()%100)}`; }
+function tkNotMetni(T,yer){ const o=tkOzet(T), rows=tkSirala(T), d=DRM[T.drill]||DRM.serbest, atan=rows.filter(r=>r.r), atmayan=rows.filter(r=>!r.r);
+  const tur={kuru:"kuru tetik takım atışı",gercek:"gerçek atışlı takım atışı",co2:"CO2'li takım atışı"}[T.mode]||"takım atışı";
+  const m=[`Atışa ${T.grup==="*"?"":`“${T.ad}” grubundan `}${atan.length} personel katıldı. ${d.ad} alıştırmasında kişi başı ${tkAtis(T)} atış yapıldı (toplam ${o.atis} atış).`,
+    `Takım ortalaması ${o.avg==null?"–":fx(o.avg,1)} (100 üzerinden).`,
+    `Sıralama (ortalama skor):`+atan.map((r,i)=>`\n   (${i+1}) ${r.ad}: ${fx(r.r.avg,1)}`).join("")];
+  if(o.hata) m.push(`En sık görülen hata: ${o.hata.ad} (${o.hata.n} atış).`);
+  if(atmayan.length) m.push(`Atış yapmayan: ${atmayan.map(r=>r.ad).join(", ")}.`);
+  if(atan.some(r=>r.r.demo)) m.push(`DİKKAT: Bu sonuç uygulamanın deneme kaynağıyla (sanal atıcı) üretilmiştir; gerçek atış sonucu değildir.`);
+  return `Komutanım Müsaadenizle;\n\nOLAY: ${T.silah||"Tabanca"} ile ${tur} (Hisar Tetik)\nOLAY YERİ: ${yer||"…"}\nOLAY TARİHİ: ${tkDtg(T.t)}\nOLAY ÖZETİ:\n`+m.map((x,i)=>`${i+1}. ${x}`).join("\n")+`\n\nArz ederim.`; }
+async function metinKopyala(metin){ let ok=false; try{ await navigator.clipboard.writeText(metin); ok=true; }catch(e){}
+  if(!ok){ try{ const t=document.createElement("textarea"); t.value=metin; t.setAttribute("readonly",""); t.style.cssText="position:fixed;left:0;top:0;opacity:0"; document.body.appendChild(t); t.select(); ok=document.execCommand("copy"); t.remove(); }catch(e){} }
+  return ok; }
+function tkNotAc(id){ const T=tkBul(id); if(!T) return;
+  const paylasVar=!!(navigator.share||(APK&&window.HisarNative&&window.HisarNative.shareFile));
+  openSheet("Bilgi notu",`<label class="tk-et" for="tkYer" style="margin-top:0">Olay yeri</label><input type="text" id="tkYer" maxlength="120" value="${esc(S.tkYer||"")}" placeholder="Bir kez yaz, hatırlanır" autocomplete="off">
+    <pre class="tk-not" id="tkMetin"></pre>
+    <div class="btn-row"><button class="btn primary" id="tkKopya">Kopyala</button>${paylasVar?`<button class="btn" id="tkPaylas">Paylaş</button>`:""}</div>`,
+    b=>{ const y=b.querySelector("#tkYer"), m=b.querySelector("#tkMetin"), ciz=()=>{ m.textContent=tkNotMetni(T,y.value.trim()); }; ciz();
+      y.oninput=()=>{ S.tkYer=y.value.trim().slice(0,120); ciz(); };
+      b.querySelector("#tkKopya").onclick=async()=>{ saveMeta(); toast(await metinKopyala(m.textContent)?"Bilgi notu kopyalandı.":"Kopyalanamadı. Metne basılı tutup kopyala."); };
+      const pb=b.querySelector("#tkPaylas"); if(pb) pb.onclick=async()=>{ saveMeta(); const metin=m.textContent;
+        if(APK&&window.HisarNative&&window.HisarNative.shareFile){ try{ window.HisarNative.shareFile("takim-atisi-bilgi-notu.txt","text/plain",await blobToB64(new Blob([metin],{type:"text/plain"}))); return; }catch(e){} }
+        try{ await navigator.share({text:metin}); }catch(e){ if(!e||e.name!=="AbortError") toast(await metinKopyala(metin)?"Paylaşılamadı; bilgi notu kopyalandı.":"Paylaşılamadı."); } }; },
+    ()=>saveMeta()); }
+// Gruplar sayfasındaki geçmiş takım atışları (grup verilirse yalnız o grubunkiler)
+function tkGecmisHtml(grupId){ const l=tkListe().filter(t=>t.bitti&&(!grupId||t.grup===grupId)).slice(0,10); if(!l.length) return "";
+  return `<div class="sec">Takım atışları</div><div class="grp">${l.map(t=>{ const o=tkOzet(t); return `<button class="li" data-tks="${t.id}"><span class="ln">${esc(grupId?dateShort(t.t):t.ad)}<small>${grupId?"":esc(dateShort(t.t))+" · "}${esc((DRM[t.drill]||DRM.serbest).ad)} · ${o.kisi} atıcı</small></span><span class="st"><span>Ortalama<b>${o.avg==null?"–":fx(o.avg,1)}</b></span></span></button>`; }).join("")}</div>`; }
+function tkKartHtml(){ const T=tkAktif(); if(!T) return ""; const sn=tkSn(T);
+  return `<section class="k-kart" aria-label="Süren takım atışı"><span class="k-bas">Takım atışı sürüyor</span><span class="k-ad">${esc(T.ad)}</span><p class="k-not">${tkAtanlar(T).length} / ${T.sira.length} atıcı attı${sn?" · sıradaki "+esc(tkAd(T,sn)):""}</p><button class="k-btn ana" id="mzTk">Devam et</button></section>`; }
 
 /* --- Sensör bağlantısı */
 function pgBaglanti(){
@@ -5941,7 +6175,7 @@ function wizardThr(){
 function download(name,text,type){
   if(APK&&window.HisarNative&&window.HisarNative.saveFile){ try{ window.HisarNative.saveFile(name,type,text); return; }catch(e){} }
   try{const b=new Blob([text],{type});const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove();},800);}catch(e){toast("İndirme yapılamadı.");}}
-function exportJson(){S.sonYedek=Date.now();saveMeta();download("hisar-tetik-"+new Date().toISOString().slice(0,10)+".json",JSON.stringify({app:"hisar-tetik",v:2,exported:Date.now(),settings:Object.assign({},S,{sonYer:null}),sessions:sessions.filter(s=>!s.sample)}),"application/json");}
+function exportJson(){S.sonYedek=Date.now();saveMeta();download("hisar-tetik-"+new Date().toISOString().slice(0,10)+".json",JSON.stringify({app:"hisar-tetik",v:2,exported:Date.now(),settings:Object.assign({},S,{sonYer:null,tkYer:""}),sessions:sessions.filter(s=>!s.sample)}),"application/json");}
 function exportCsv(){const rows=[["tarih","alistirma","silah","atis_tipi","atis_no","zaman_sn","skor","tetik_derece","gezinme_derece","yon_saat","kanting_derece","tepki_sn","ara_sn","neden1","neden2","nisan_suresi_sn","tetik_zamani"]];
   for(const s of sessions.filter(x=>!x.sample).slice().reverse())for(const q of s.shots)rows.push([new Date(s.date).toLocaleString("sv-SE"),DRM[s.drill]?DRM[s.drill].ad:s.drill,s.weaponName||s.weapon,s.mode,q.n,(q.at/1000).toFixed(2),q.sc,q.tr,q.ho,q.h,q.ca,q.x.react!=null?(q.x.react/1000).toFixed(3):"",q.x.split!=null?(q.x.split/1000).toFixed(3):"",(q.c&&q.c[0]&&CAUSES[q.c[0]])?CAUSES[q.c[0]].ad:"",(q.c&&q.c[1]&&CAUSES[q.c[1]])?CAUSES[q.c[1]].ad:"",q.nt!=null?(q.nt/1000).toFixed(1):"",TSINIF_AD[tetikSinif(SPEED.has(s.drill)?null:dinamik(q))]||""]);
   download("hisar-tetik-atislar.csv","﻿"+rows.map(r=>r.map(v=>{const t=typeof v==="number"||/^-?\d+\.\d+$/.test(String(v))?String(v).replace(".",","):String(v);return /[",;\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;}).join(";")).join("\n"),"text/csv");}
@@ -5958,16 +6192,19 @@ function importJson(e){const f=e.target.files&&e.target.files[0];if(!f)return;co
     const known=new Set(S.profiles.map(p=>p.id)), uye=new Set(); let nP=0,nG=0;
     for(const g of dizi(js.groups)) for(const u of dizi(g&&g.uyeler)) uye.add(u);
     for(const p of dizi(js.profiles)){ if(!p||!/^p\w{1,20}$/.test(p.id)) continue; const ad=String(p.ad||"Atıcı").slice(0,30);
-      if(known.has(p.id)){ if(yeniKurulum){ const m=S.profiles.find(x=>x.id===p.id); if(m) m.ad=ad; } continue; }
-      if(yeniKurulum||uye.has(p.id)||j.sessions.some(x=>x&&(x.who||"p1")===p.id)){S.profiles.push({id:p.id,ad});known.add(p.id);nP++;} }
+      const el=p.el==="L"||p.el==="R"?{el:p.el}:{};
+      if(known.has(p.id)){ if(yeniKurulum){ const m=S.profiles.find(x=>x.id===p.id); if(m) Object.assign(m,{ad},el); } continue; }
+      if(yeniKurulum||uye.has(p.id)||j.sessions.some(x=>x&&(x.who||"p1")===p.id)){S.profiles.push(Object.assign({id:p.id,ad},el));known.add(p.id);nP++;} }
     S.groups=dizi(S.groups);
     for(const g of dizi(js.groups)){ if(!g||!/^\w{1,24}$/.test(String(g.id))||S.groups.some(x=>x.id===g.id)) continue;
       S.groups.push({id:g.id,ad:String(g.ad||"Grup").slice(0,30),uyeler:dizi(g.uyeler).filter(u=>known.has(u))}); nG++; }
+    for(const t0 of dizi(js.takim)){ const t=tkTemiz(t0); if(t&&!tkListe().some(x=>x.id===t.id)) tkListe().push(t); }   // bitmiş takım atışları
+    S.takim=tkListe().filter(x=>!x.bitti).concat(tkListe().filter(x=>x.bitti).sort((a,b)=>b.t-a.t).slice(0,TK_EN_COK));
     S.weapons=dizi(S.weapons);
     for(const w of dizi(js.weapons)){ if(!w||typeof w.ad!=="string"||!w.ad.trim()||S.weapons.some(x=>x.ad===w.ad)) continue; S.weapons.push({ad:w.ad.slice(0,30),tip:w.tip==="rifle"?"rifle":"pistol"}); }
     if(yeniKurulum){
       for(const k of YEDEK_AYAR){ const v=js[k]; if(typeof v===typeof DEF[k]&&(typeof v!=="number"||isFinite(v))&&(typeof v!=="string"||v.length<=60)) S[k]=v; }
-      S.hand=S.hand==="L"?"L":"R"; S.weapon=S.weapon==="rifle"?"rifle":"pistol"; if(!MODE_T[S.mode]) S.mode=DEF.mode;
+      S.hand=S.hand==="L"?"L":"R"; elYaz(); S.weapon=S.weapon==="rifle"?"rifle":"pistol"; if(!MODE_T[S.mode]) S.mode=DEF.mode;
       S.dist=clamp(S.dist,3,1000); S.par=clamp(S.par,0.5,10); S.ritim=clamp(S.ritim,0.6,5); S.ritimShots=clamp(Math.round(S.ritimShots),5,100); S.dayanik=clamp(Math.round(S.dayanik),5,200);
       if(js.plan&&typeof js.plan==="object") S.plan={days:dizi(js.plan.days).filter(d=>Number.isInteger(d)&&d>=0&&d<=6),goal:clamp(Math.round(+js.plan.goal||DEF.plan.goal),1,1000)};
       if(js.dset&&typeof js.dset==="object"&&!Array.isArray(js.dset)){ S.dset={}; for(const d of DR) if(js.dset[d.id]&&typeof js.dset[d.id]==="object") S.dset[d.id]=Object.assign({},js.dset[d.id]); }
@@ -6103,7 +6340,8 @@ window.__hisar={C3,c3Bagli,c3Secili,c3Adres,c3KareBul,c3Baglan,c3Kapat,c3Cevir,l
   sensorDisconnect, connectNow, autoConnect, lossPct, startSensor, decJerk, stopSources, flash, shareSession:(id,kind)=>shareSession(sessions.find(x=>x.id===id)||cur.sess,kind), buildReport:(s)=>buildReport(s||cur.sess),
   hideSplash, splashOpen, get pages(){return pages;}, popPage, openCause, openModeList, openDrillSettings, openGroup, openGroups, todayChallenge, CHALLENGES, streakInfo, setYon, manualShot, get curView(){return curView;},
   sensorTune, sensorShotBeep, sensorSoundTest, LZ, lzAc, lzKapat, lzHazir, lzAtis, lzSifirBasla, lzCm, lzC, lzK, hedefMetin, lzSensorLazer, lzDene, lzUc, lzUcMetin, lzSensorDurum, lzSure, lzOzet, SILAHLAR, silahBul, openSilahKart, sensorSonuc, trSesler, SCUE, SHOT_GOOD, SHOT_BAD, hdShot, hdYon, hdGrup, hdRing, sessizGuncelle, greetOnConnect, speak, renderSensorView, mainSet, get AN(){return AN;},
-  openBul, sonYerAl, konumAl, uzaklik, rssiYon, haritaUrl, get BUL(){return BUL;}, saatVar, saatDene, saatAtis, saatOzet, openSetPage};
+  openBul, sonYerAl, konumAl, uzaklik, rssiYon, haritaUrl, get BUL(){return BUL;}, saatVar, saatDene, saatAtis, saatOzet, openSetPage,
+  tkKur, tkAktif, tkBul, tkListe, tkSira, tkBitir, tkMerkezAc, tkSonucAc, tkNotAc, tkNotMetni, tkDtg, tkOzet, tkSirala, tkTemiz, tkSn, validShots, profSec, saveMeta};
 
 /* --- başlat */
 loadAll();

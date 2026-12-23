@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
 const kok = process.argv[2] || new URL('../../360', import.meta.url).pathname;
 const tara = (d) => readdirSync(d).sort().flatMap((a) => { const p = join(d, a); return statSync(p).isDirectory() ? tara(p) : [p]; });
-const l = tara(kok).map((p) => relative(kok, p)).filter((p) => !['sw.js', 'index.html', 'pdf/LICENSE.txt'].includes(p));
+const l = tara(kok).map((p) => relative(kok, p)).filter((p) => !['sw.js', 'index.html', 'pdf/LICENSE.txt', 'yazi/OFL.txt'].includes(p));
 const sw = join(kok, 'sw.js'), eski = readFileSync(sw, 'utf8'), AD = /const ONBELLEK = '[^']*';/, LISTE = /const DOSYALAR = \[.*?\];/;
 if (!AD.test(eski) || !LISTE.test(eski)) throw Error('sw.js biçimi değişmiş');
 const h = createHash('sha256').update(eski.replace(AD, '').replace(LISTE, ''));

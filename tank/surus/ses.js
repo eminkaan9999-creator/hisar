@@ -23,7 +23,11 @@ function palet(N,tohum){var r=rnd(tohum),n=SR,x=new Float32Array(n),k,i,q,a,t,f,
 for(k=0;k<N;k++){q=Math.round((k+(r()-.5)*.24)*n/N);a=.45+r()*.55;f=[500+r()*70,1150+r()*150,1880+r()*220,2700+r()*320];
 for(i=0;i<L;i++){t=i/SR;x[(q+i)%n]+=a*((r()*2-1)*Math.exp(-t/.0025)*.6+Math.sin(6.2832*f[0]*t)*Math.exp(-t/.011)*.5+Math.sin(6.2832*f[1]*t)*Math.exp(-t/.008)*.42+Math.sin(6.2832*f[2]*t)*Math.exp(-t/.005)*.3+Math.sin(6.2832*f[3]*t)*Math.exp(-t/.003)*.2+Math.sin(6.2832*86*t)*Math.exp(-t/.016)*.7);}}return norm(x);}
 /* döngüler yüklenirken hesaplanır; sürüş sırasında bekletmez */
-S.hazirla=function(){try{if(!HZ.e){HZ.e=RB.map(function(r,i){return motor(r,101+i*17);});HZ.t=[palet(11,31),palet(42,57)];}}catch(e){}};
+function hesapla(){if(!HZ.e){HZ.e=RB.map(function(r,i){return motor(r,101+i*17);});HZ.t=[palet(11,31),palet(42,57)];}}
+/* döngüler ayrı iş parçacığında hesaplanır: açılışta ana ekranı bekletmez. İş parçacığı açılamazsa eskisi gibi yerinde hesaplanır */
+S.hazirla=function(){if(HZ.e||HZ.w)return;try{var k='var SR='+SR+',RB='+JSON.stringify(RB)+';'+[rnd,norm,kat,suz,motor,palet].map(String).join(';')+';onmessage=function(){var e=RB.map(function(r,i){return motor(r,101+i*17);}),t=[palet(11,31),palet(42,57)];postMessage({e:e,t:t},e.concat(t).map(function(a){return a.buffer;}));};',u=URL.createObjectURL(new Blob([k],{type:'text/javascript'})),w=new Worker(u);HZ.w=w;
+w.onmessage=function(m){if(!HZ.e){HZ.e=m.data.e;HZ.t=m.data.t;}HZ.w=null;try{w.terminate();URL.revokeObjectURL(u);}catch(e){}};w.onerror=function(){HZ.w=null;try{w.terminate();}catch(e){}};w.postMessage(0);}catch(e){HZ.w=null;try{hesapla();}catch(x){}}};
+S.hazir=function(){return !!HZ.e;};
 function tampon(c,a){var b=c.createBuffer(1,a.length,SR);b.getChannelData(0).set(a);return b;}
 function noise(c,s){var b=c.createBuffer(1,c.sampleRate*s,c.sampleRate),d=b.getChannelData(0),i;for(i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b;}
 /* çelik gövde içi: kısa, tınılı yankı */
@@ -50,7 +54,7 @@ if(S.ctx&&S.ctx.state!='running'){p=S.ctx.resume();if(p&&p.catch)p.catch(functio
 S.wake=function(){var c=S.ctx,t=performance.now(),k=S.ck,old;if(c&&(c.state=='closed'||(k&&t-k.t>1200&&((k.r&&c.currentTime-k.c<.01)||(!k.r&&c.state!='running'))))){old=c;S.ctx=null;try{if(old.state!='closed')old.close();}catch(e){}}
 S.init();c=S.ctx;if(c&&(!S.ck||S.ck.x!=c||t-S.ck.t>1200))S.ck={x:c,t:t,c:c.currentTime,r:c.state=='running'};};
 S.set=function(on){S.on=on;if(on)S.wake();if(S.ctx)S.out.gain.setTargetAtTime(on?1:0,S.ctx.currentTime,.03);};
-function kur(c){var L={E:{sp:0,r:150,b:0,p:0,vn:0,st:0,el:0,tl:0},e:[],t:[],G:[]},m=S.mach,i,f;S.hazirla();
+function kur(c){var L={E:{sp:0,r:150,b:0,p:0,vn:0,st:0,el:0,tl:0},e:[],t:[],G:[]},m=S.mach,i,f;hesapla();
 /* motor: altı devir bandı çapraz geçişle; yük arttıkça ses açılır */
 L.ef=filt('lowpass',1200,.6);L.eg=kazanc(.3,m);L.ef.connect(L.eg);for(i=0;i<RB.length;i++)L.e.push(loop(tampon(c,HZ.e[i]),L.ef));
 /* küçük hoparlörde bas duyulmaz: bas, kırpılıp orta frekanslarda harmoniklerine çevrilerek de verilir */
@@ -72,7 +76,7 @@ L.w=hav('bandpass',420,.5,S.out);
 L.G=[L.eg,L.wg,L.dvg,L.fn.g,L.ft.g,L.em.g,L.tb,L.t[0].g,L.t[1].g,L.ru.g,L.q.g,L.sz.g,L.hg,L.dg.g,L.yk.g,L.pg,L.ph.g,L.sb.g,L.sh.g,L.e4.g,L.e12.g,L.vn.g,L.vh.g,L.th.g,L.w.g];return L;}
 function yum(E,k,h,dt,tc){E[k]+=(h-E[k])*Math.min(1,dt/tc);return E[k];}
 /* sürekli sesler. o: run, rpm 0-1, load 0-1, mrs, v m/sn, yaw, tv ve ev rad/sn, pmp, stab, elek, vant, tel, tvol, inside */
-S.tick=function(o){var c=S.ctx,L=S.L,t,i,E,dt,r,ld,x,w,v,tv,ev,ic,lr,u;if(!c||c.state!='running')return;t=c.currentTime;if(!L){try{L=S.L=kur(c);}catch(e){S.L=null;return;}}
+S.tick=function(o){var c=S.ctx,L=S.L,t,i,E,dt,r,ld,x,w,v,tv,ev,ic,lr,u;if(!c||c.state!='running')return;t=c.currentTime;if(!L){if(!HZ.e&&HZ.w)return;/* döngüler hesaplanıyor: bir iki kare sonra */try{L=S.L=kur(c);}catch(e){S.L=null;return;}}
 E=L.E;dt=Math.min(.12,Math.max(.001,t-(L.t0||t-.016)));L.t0=t;ic=!!o.inside;
 if(o.run&&!E.run){nb(170,.8,.1,.55,0,S.mach);nb(520,1,.05,.3,.02,S.mach);}if(!o.run&&E.run){pg(41,.11,.4,.75,S.mach);nb(140,.9,.08,.3,.8,S.mach);}E.run=o.run;
 yum(E,'sp',o.run?1:0,dt,o.run?.22:.6);r=yum(E,'r',o.run?725+o.rpm*1675:130,dt,o.run?.085:.5);ld=o.run?Math.max(0,Math.min(1,o.load||0)):0;

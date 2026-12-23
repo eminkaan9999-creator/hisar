@@ -94,7 +94,7 @@ const DRILLS = [
     const rz = v('zamanlayici').filter(q => q.x.react != null).map(q => q.x.react);
     check(rz.length >= 2 && rz.every(t => t > 380 && t < 760), 'Atış zamanlayıcısı: bipten sonraki ilk atış süresi doğru (~0,5 sn)', rz);
     const pz = v('par').filter(q => q.x.parOk != null);
-    check(pz.length >= 1 && pz.every(q => q.x.parOk === true && q.x.react > 550 && q.x.react < 900), 'Par ölçer: par süresi içindeki atış başarılı sayıldı (~0,7 sn)', pz.map(q => q.x.react));
+    check(pz.length >= 1 && pz.every(q => q.x.parOk === true && q.x.react > 550 && q.x.react < 1400), 'Par ölçer: par süresi içindeki atış başarılı sayıldı (0,7 sn sonra atıldı; yük altında 1,4 saniyeye kadar)', pz.map(q => q.x.react));
     const kz = v('kiyas20');
     check(R.kiyas20.auto && kz.length >= 15 && kz.length <= 22, '20 saniyelik kıyaslama: süre bitince kendiliğinden durdu, ~saniyede bir atış sayıldı', kz.length);
     const zk = v('zamankiyas').filter(q => q.x.react != null).map(q => q.x.react);

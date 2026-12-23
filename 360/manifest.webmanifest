@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "HİSAR 360 Spor",
+  "short_name": "360 Spor",
+  "description": "Spor sonuçları, standartlar ve PDF okuyucu. İnternetsiz çalışır.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f0f1ed",
+  "theme_color": "#f0f1ed",
+  "icons": [
+    { "src": "simge/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "simge/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "simge/512m.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

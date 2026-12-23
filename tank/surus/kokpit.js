@@ -86,7 +86,11 @@ FS='uniform sampler2D uN;uniform mat4 uM;uniform vec3 uCam,uL,uD,uSR,uP0,uP1,uW,
 'if(k>4.5&&k<5.5){if(vA.a<.2)o*=.25+.75*min(vK.w,1.);o+=c*vK.w*vec3(3.2,2.6,2.4)*(.55+.45*max(dot(n,V),0.));if(c.r>.85&&c.b<.1)o+=c*uYs*.5;}\n#ifdef ETIKET\no+=c*uYs*vec3(.35,.5,.2);\n#endif\no+=uSR*vS*(.35+.65*max(dot(n,V),0.));gl_FragColor=vec4(o,al);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}';
 
 /* ---- kurulum ---- */
-K.yukle=function(v,bit,hat,hf){var kal=2;K.hafif=!!hf;['surucu','kule'].forEach(function(ad){fetch('ic_'+ad+(hf?'_h':'')+'.bin?v='+v).then(function(r){if(!r.ok)throw new Error(r.status);return r.arrayBuffer();}).then(function(b){SET[ad=='kule'?'kule':'sur']=coz(b);if(!--kal)bit();}).catch(hat);});};
+K.yukle=function(v,bit,hat,hf){var kal=2,son=false;K.hafif=!!hf;
+/* paketler sayfa açılırken istenmiştir (index.html); buradaki istek yedektir. Yanıt 30 sn gelmezse ya da bozuksa iki kez daha denenir */
+function iste(ad,dene){var on=!dene&&window.__ic&&window.__ic.h===!!hf&&window.__ic.p[ad],p,ac=null,zt=0;if(on){p=on;window.__ic.p[ad]=null;}else{try{ac=new AbortController();}catch(e){}zt=setTimeout(function(){if(ac)ac.abort();},30000);p=fetch('ic_'+ad+(hf?'_h':'')+'.bin?v='+v,ac?{signal:ac.signal}:{}).then(function(r){if(!r.ok)throw new Error(r.status);return r.arrayBuffer();});}
+p.then(function(b){clearTimeout(zt);SET[ad=='kule'?'kule':'sur']=coz(b);if(!--kal)setTimeout(bit,0);}).catch(function(e){clearTimeout(zt);if(dene<2)setTimeout(function(){iste(ad,dene+1);},900*(dene+1));else if(!son){son=true;hat(e);}});}
+['surucu','kule'].forEach(function(ad){iste(ad,0);});};
 /* duran parçalar 0,7 m'lik küplere ayrılır; ekranda olmayan küp çizilmez */
 function dilimle(D,s0,n){var A=D.a0,I=D.I,sc=D.sc,mn=D.mn,q=.7,t=n/3,ka=new Uint8Array(t),M={},L=[],i,j,k,a,x,z,c,p=[0,0,0];for(i=0;i<t;i++){p[0]=p[1]=p[2]=0;for(j=0;j<3;j++){a=I[s0+i*3+j]*4;p[0]+=A[a];p[1]+=A[a+1];p[2]+=A[a+2];}k=Math.floor(p[0]/3*sc/q)*64+Math.floor(p[1]/3*sc/q)*8+Math.floor(p[2]/3*sc/q);if(M[k]==null){M[k]=L.length;L.push({n:0,o:0,b:[1e9,1e9,1e9,-1e9,-1e9,-1e9]});}ka[i]=M[k];L[M[k]].n++;}
 L.forEach(function(c){c.I=new Uint32Array(c.n*3);});for(i=0;i<t;i++){c=L[ka[i]];for(j=0;j<3;j++){a=I[s0+i*3+j];c.I[c.o++]=a;a*=4;for(x=0;x<3;x++){z=A[a+x]*sc+mn[x];if(z<c.b[x])c.b[x]=z;if(z>c.b[x+3])c.b[x+3]=z;}}}

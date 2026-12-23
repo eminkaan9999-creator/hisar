@@ -5,7 +5,7 @@ import * as D from './depo.js';
 import * as G from './gorsel.js';
 import { ornekVeri } from './ornek.js';
 
-const SURUM = '2.0';
+const SURUM = '2.1';
 const $ = (s, r = document) => r.querySelector(s);
 const sirala = new Intl.Collator('tr', { sensitivity: 'base', numeric: true });
 const V = { kisiler: [], belgeler: [], sonuc: new Map() }; // sonuc: kişi → sonuçlar (yeni → eski)
@@ -150,7 +150,7 @@ function ozetEkrani() {
   G.say(sayi, yuzde, { once: sonOzet?.yuzde ?? 0 });
   const radar = el('section', { class: 'radar', 'aria-label': olculen ? `Başarı yüzde ${Math.round(yuzde)}. Sonucu olan ${olculen} kişiden geçen ${gecen}. Toplam ${n} kişi.` : `Henüz sonuç yok. Toplam ${n} kişi.` },
     G.radar({ olculen: olculen / n, basari: yuzde / 100, isaretler: [...oz.values()].map((o) => o.genel).filter((d) => d === 'kaldi' || d === 'sinirda') }, sonOzet && { olculen: sonOzet.olculen, basari: sonOzet.yuzde / 100 }),
-    !sonOzet && !G.az() && el('div', { class: 'tarama', 'aria-hidden': 'true' }),
+    !sonOzet && !G.az() && el('div', { class: 'tarama', 'aria-hidden': 'true' }, el('i')),
     el('div', { class: 'radar-orta', 'aria-hidden': 'true' }, el('p', { class: 'dev-sayi' }, olculen ? [el('small', { metin: '%' }), sayi] : '–'), el('p', { class: 'radar-ad', metin: 'Başarı' }), el('p', { class: 'radar-alt', metin: olculen ? `${gecen} / ${olculen} kişi geçti` : 'Henüz sonuç yok' })));
   const lejant = el('p', { class: 'lejant radar-lejant', 'aria-hidden': 'true' }, el('span', { class: 'l-mavi', metin: `Sonucu olan ${olculen} / ${n}` }), el('span', { class: 'l-yesil', metin: `Geçen ${gecen} / ${olculen}` }));
   sonOzet = { yuzde, olculen: olculen / n };

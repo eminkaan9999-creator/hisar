@@ -1,5 +1,5 @@
 /* HİSAR 360 · hizmet çalışanı. Bütün dosyaları kurulumda bir kez indirir; sonra önbellekten verir, ağa çıkmaz. */
-const ONBELLEK = 'hisar360-spor-c9f471055e72';
+const ONBELLEK = 'hisar360-spor-ebfa26bcdbc3';
 const DOSYALAR = ["./","app.css","app.js","depo.js","figur.js","gorsel.js","hesap.js","manifest.webmanifest","okuyucu.js","ornek.js","pdf/pdf.mjs","pdf/pdf.worker.mjs","simge/180.png","simge/192.png","simge/512.png","simge/512m.png","simge/64.png","simge/arma.webp","standart/fydt-calculator.js","standart/sport-scoring.js","yazi/inter.woff2"];
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   const o = await caches.open(ONBELLEK);

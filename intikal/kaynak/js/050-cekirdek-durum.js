@@ -325,6 +325,7 @@ async function bacakTamamla() {
       RY.den.set(k, Date.now());
       if (!(await bacakGetir(P[i], P[i + 1], i)).eks) n++;
     }
+    if (n) await yakaDuzelt(P, gecerli);
     degisti = !gecerli();
     if (n && !degisti) rotaDegis(rotaHizli());
   } catch (_) {
@@ -337,14 +338,14 @@ async function bacakTamamla() {
 // Bacağın karayolu geometrisini önbellekten ya da OSRM'den alır; alınamazsa eldeki, o da yoksa düz çizgi döner. Güvenli modda (001,
 // window.GUV) yol servisine istek gitmez: yol telefonda, kendi yol ağımızdan hesaplanır (515, v248). Yol gidiş sırasıyla istenir, güzergahın
 // nokta sırasıyla saklanır; dönüşleri aynı yanıttan gelir (512)
-async function bacakGetir(a, b, i) {
+async function bacakGetir(a, b, i, yeniden) {
   const e0 = bacakEldeki(a, b, i);
-  if (e0 && !e0.eks) return e0;
+  if (e0 && !e0.eks && !yeniden) return e0;
   const k = bacakYolAnah(a, b),
     ters = yon === 'D',
     V = syAra(a, b), // aracın gittiği yolun ara yerleri (393): başka telefondaki çizgi de o yoldan geçer
-    // gidilen yola alınmış nokta (393): bölünmüş yolda öbür yakaya oturursa bacak ilk kavşağa gidip döner; gidiş yönü de verilir
-    S = [[a[0], a[1], syYonu(a)], ...V, [b[0], b[1], syYonu(b)]],
+    // bölünmüş yolda öbür yakaya oturan noktaya bacak ilk kavşaktan dönüp gelir: bilinen gidiş yönü de verilir
+    S = [[a[0], a[1], noktaYonu(a, i)], ...V, [b[0], b[1], noktaYonu(b, i + 1)]],
     Q = (ters ? S.reverse() : S).map(p => [p[0], p[1], p[2] == null ? null : (p[2] + (ters ? 180 : 0)) % 360]);
   const ac = new AbortController(),
     to = setTimeout(() => ac.abort(), 12000);
@@ -385,12 +386,91 @@ async function bacakGetir(a, b, i) {
       store.set('it_rbListe', Ls);
       bacakEkYaz(k, H, ygOku(y));
     } catch (_) {}
-    return { g, ok: 1, eks: 0 };
+    return { g, ok: 1, eks: 0, yeni: 1 };
   } catch (e) {
     return e0 || bacakYedek(a, b);
   } finally {
     clearTimeout(to);
   }
+}
+/* ---- Karşı yakaya düşen kontrol noktası (v261) ----
+   Bölünmüş yolda haritadan seçilen nokta çoğu zaman karşı yakaya yakındır. Yol servisi oraya ilerideki kavşaktan dönüp gelir, sonraki bacakta
+   geriye gidip yeniden döner: güzergah kilometrelerce uzuyor, tarif olmayan U dönüşlerini söylüyordu. Böyle bacak noktanın yanından iki kez
+   geçer; geçtiği yön it_yaka'ya yazılır (yakaAnah: 1–360) ve iki bacak o yönle yeniden istenir. Yol kısalmazsa eskisi kalır (0: bir daha
+   denenmez). Telefondaki yol ağı (515) iki yakaya da bakar: güvenli modda gerekmez. Durulacak nokta olduğu yakada kalır */
+// Yön, noktaya hangi noktadan gelinip hangisine gidildiğine bağlıdır: ters kurulan yeni güzergahta aynı noktanın öbür yakası doğrudur
+const yakaAnah = i =>
+  rotaNoktalari()
+    .slice(i - 1, i + 2)
+    .map(p => p[0].toFixed(4) + ',' + p[1].toFixed(4))
+    .join(';');
+// i. noktanın gidiş yönü (derece, plan yönünde): gidilen yola alındıysa (393) ya da karşı yakaya düştüyse bilinir; değilse null
+function noktaYonu(ll, i) {
+  const s = syYonu(ll);
+  return s != null || !(i > 0 && i < PTS.length - 1) ? s : (store.get('it_yaka') || {})[yakaAnah(i)] || null;
+}
+// Çizgi, ucunun (son: sonunun, değilse başının) yanından bir kez daha geçiyorsa oradaki yönü (1–360), geçmiyorsa 0
+function yakaGecis(g, son) {
+  const n = g.length - 1,
+    k = son ? g[n] : g[0],
+    kx = 111320 * Math.cos((k[0] * Math.PI) / 180);
+  let uz = 0; // uçtan en çok ne kadar uzaklaşıldı
+  for (let j = 0; j < n; j++) {
+    const i = son ? n - 1 - j : j,
+      ax = (g[i][1] - k[1]) * kx,
+      ay = (g[i][0] - k[0]) * 111320,
+      dx = (g[i + 1][1] - k[1]) * kx - ax,
+      dy = (g[i + 1][0] - k[0]) * 111320 - ay,
+      t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+    if (uz > 60 && Math.hypot(ax + t * dx, ay + t * dy) < 45) return Math.round(rotaAcisi(g[i], g[i + 1])) || 360;
+    uz = Math.max(uz, son ? Math.hypot(ax, ay) : Math.hypot(ax + dx, ay + dy));
+  }
+  return 0;
+}
+// Karşı yakaya düşen noktaların bacaklarını kendi yakasından yeniden ister; düzelen nokta sayısı döner
+async function yakaDuzelt(P, gecerli) {
+  if (window.GUV) return 0;
+  const boy = E => E.reduce((t, e) => t + e.g.reduce((s, p, i) => (i ? s + hav(e.g[i - 1], p) : 0), 0), 0),
+    yaz_ = (k, v) => {
+      const Y = store.get('it_yaka') || {};
+      delete Y[k];
+      if (v != null) Y[k] = v;
+      Object.keys(Y)
+        .slice(0, -60)
+        .forEach(x => delete Y[x]);
+      store.set('it_yaka', Y);
+    };
+  let n = 0;
+  for (let i = 1; i < P.length - 1 && gecerli(); i++) {
+    const U = [
+        [P[i - 1], P[i], i - 1],
+        [P[i], P[i + 1], i]
+      ],
+      k = yakaAnah(i);
+    if ((store.get('it_yaka') || {})[k] != null || +PTS[i][6] || syYonu(P[i]) != null || U.some(u => syBacak(...u))) continue;
+    const E = U.map(u => bacakEldeki(...u)),
+      y = E.every(e => e && !e.eks) && (yakaGecis(E[0].g, 1) || yakaGecis(E[1].g));
+    if (!y) continue;
+    const V = store.get('it_rbV') || {},
+      M = bacakDonusler(),
+      eski = U.map((u, x) => {
+        const a = bacakYolAnah(u[0], u[1]);
+        return [a, E[x].g, V[a], M[a]];
+      });
+    yaz_(k, y);
+    const S = [await bacakGetir(...U[0], 1), await bacakGetir(...U[1], 1)],
+      alindi = S.every(s => s.yeni);
+    if (alindi && boy(S) < boy(E) - 150) {
+      n++;
+      continue;
+    }
+    eski.forEach(([a, g, v, m]) => {
+      store.set(a, g);
+      bacakEkYaz(a, v, m);
+    });
+    yaz_(k, alindi ? 0 : null);
+  }
+  return n;
 }
 // Yolu alınamayan bacak: ara yerleri varsa eldeki olağan yolu, yoksa düz çizgi; yeniden istenir
 function bacakYedek(a, b) {
@@ -509,10 +589,12 @@ function rotaHizli() {
 }
 // Bütün bacakları (önbellek ya da OSRM) sırayla alıp güzergahı kurar
 async function getRoute() {
-  const P = rotaNoktalari();
-  const S = [];
+  const P = rotaNoktalari(),
+    imza = JSON.stringify(P) + yon,
+    S = [];
   for (let i = 0; i < P.length - 1; i++) S.push(await bacakGetir(P[i], P[i + 1], i));
-  return rotaBirlestir(P, S);
+  const n = await yakaDuzelt(P, () => JSON.stringify(rotaNoktalari()) + yon === imza);
+  return rotaBirlestir(P, n ? S.map((s, i) => bacakEldeki(P[i], P[i + 1], i) || s) : S);
 }
 // Konumu güzergahın [from, to) parçasına izdüşürür: en yakın parça ({off: sapma m, d: güzergah metresi})
 function project(ll, from, to) {

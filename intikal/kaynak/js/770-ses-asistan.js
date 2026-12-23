@@ -1734,9 +1734,10 @@ function onerHesap() {
         k: 'kr' + new Date().toDateString(),
         ik: 'ay',
         ton: 'bilgi',
-        ad: 'Varış gün batımından sonra (' + hm(o.bat) + ')',
-        alt: 'Farları kontrol edin',
-        m: 'Varış gün batımından sonra (' + hm(o.bat) + ') · farları kontrol edin',
+        // saat adın yanında yazınca varış saati sanılıyordu
+        ad: 'Varış karanlıkta olacak',
+        alt: 'Gün batımı ' + hm(o.bat) + ' · farları kontrol edin',
+        m: 'Varış karanlıkta olacak · gün batımı ' + hm(o.bat),
         is: () => {}
       });
   } catch (_) {}

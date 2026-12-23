@@ -1740,7 +1740,7 @@ try {
     await r.evaluate(() => window.onerCiz()); /* uygulama bunu açılıştan 6 sn sonra ve 20 sn'de bir kendisi yapar */
     await r.waitForSelector('#asOneri:not([hidden]) [data-is=oneriYap]');
     const t = await r.textContent('#asOneri');
-    dogrula(/^Varış gün batımından sonra \(17\.\d\d\)Farları kontrol edin$/.test(t.trim()), 'öneri metni: ' + t);
+    dogrula(/^Varış karanlıkta olacakGün batımı 17\.\d\d · farları kontrol edin$/.test(t.trim()), 'öneri metni: ' + t);
     await dokunmaDenetle(C, ['#asOneri [data-is=oneriYap]', '#asOneri [data-is=oneriKapat]']);
     await r.evaluate(() => document.getElementById('asOneri').scrollIntoView({ block: 'center' }));
     await ekran(C, 'ana-ekran-oneri');

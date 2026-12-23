@@ -50,10 +50,11 @@ function ygYolAdi(st) {
     n = String(st.name || '').trim();
   return (r && n && !n.includes(r) ? r + ' · ' + n : n || r).slice(0, 60);
 }
-// Tabeladaki yerler ("D715: Konya, Karaman; Adana") → "Konya, Karaman"
+// Tabeladaki yerler ("D715: Konya, Karaman(Batı); Adana") → "Konya, Karaman (Batı)"
 const ygYerAdi = s =>
   String(s || '')
     .replace(/^[^:]*:\s*/, '')
+    .replace(/([^\s(])\(/g, '$1 (')
     .split(/\s*[,;]\s*/)
     .filter(Boolean)
     .slice(0, 2)
@@ -140,8 +141,15 @@ function ygTarif(t, y, n) {
   return { ik: ok, e: YG_DON[y] || YG_DON.s };
 }
 const ygKucuk = s => s[0].toLocaleLowerCase('tr') + s.slice(1);
-// Dönüşten sonraki yol: "D400 · Konya yönü"
-const ygYolu = m => [m.yol, m.yer && m.yer + ' yönü'].filter(Boolean).join(' · ');
+// Dönüşten sonraki yol: "D400 · Konya yönü". Yolun adında zaten geçen yer yinelenmez ("Konya Kuzey Kavşağı · Konya (Kuzey)")
+function ygYolu(m) {
+  const S = s =>
+      String(s || '')
+        .toLocaleLowerCase('tr')
+        .match(/[\p{L}\d]+/gu) || [],
+    Y = S(m.yol);
+  return [m.yol, m.yer && !S(m.yer).every(s => Y.includes(s)) && m.yer + ' yönü'].filter(Boolean).join(' · ');
+}
 
 /* ---- Dönüşleri çizgiye oturtma ---- */
 const YG_PAY = 18; // dönüş çizgiye en çok bu kadar uzak olabilir (m): çizgi 4 m'ye kadar sadeleştirilir
@@ -189,28 +197,56 @@ function ygYerlestir(G, C, H, a = 0, b = Infinity) {
 }
 // Dönüşün çizgiden okunan yönü: d metresine gelirken gidilen yöne göre b derecesi
 const ygSap = (G, C, d, b) => ((b - ygAci(G, C, d - 35, d - 2) + 540) % 360) - 180;
+/* Kontrol noktası kavşağın biraz ötesine düştüyse çizgi oraya gidip döner; tarif "U dönüşü yapın, ardından sola dönün" oluyordu. Sürücü kavşaktan
+   doğrudan döner: ikisinin yerine kavşaktaki tek dönüş yazılır (düz geçiliyorsa hiçbiri). Durulacak noktaya (dur) gidilir */
+function ygUcGeri(G, C, O, dur) {
+  for (let i = O.length - 1; i >= 0; i--) {
+    const u = O[i],
+      j = u.ara ? O.findIndex((o, x) => x > i && !o.sus) : -1,
+      z = O[j];
+    if (!z || z.d - u.d > 250 || dur.some(m => Math.abs(m - u.d) < 60)) continue;
+    const gobek = z.t === 'o',
+      once = O.filter(o => o.d < u.d && !o.sus && Math.abs(o.d - (2 * u.d - z.d)) < (gobek ? 80 : 30)), // kavşaktan ilk geçişin tarifi
+      k = gobek && once[0] ? once[0].d : 2 * u.d - z.d;
+    if (k < 40 || hav(syYer(G, C, k), syYer(G, C, z.d)) > (gobek ? 80 : 25)) continue;
+    const f = ygSap(G, C, k, gobek ? ygAci(G, C, z.d + 60, z.d + 90) : ygAci(G, C, z.d + 2, z.d + 35)),
+      y = ygYonu(f),
+      t = Math.abs(f) < 35 ? 'i' : gobek ? 'o' : 'd';
+    O.splice(i, j - i + 1);
+    once.forEach(o => O.splice(O.indexOf(o), 1));
+    O.push({ ...z, d: k, t, y, ...ygTarif(t, y, 0), az: y === 's', sus: t === 'i', no: z.no + 'k' });
+    O.sort((a, b) => a.d - b.d);
+    i = Math.min(i, O.length);
+  }
+}
 /* Çizgideki dönüşler [{ d, t, y, ik, e, yol, yer, az, sus, no }]. az: yalnız dibinde söylenir; sus: yalnız yolun adı (söylenmez, yazılmaz).
    HL: havuzlar [{ H: gidiş sırasıyla dönüşler, a, b: çizginin hangi metreleri arasında }]; aynı dönüş iki havuzda olabilir. bag: çizginin
-   başına yoldan uzak bir yerden gelinecekse o yön (derece) */
-function ygListe(G, C, HL, bag) {
+   başına yoldan uzak bir yerden gelinecekse o yön (derece). dur: durulacak ara noktaların metreleri */
+function ygListe(G, C, HL, bag, dur = []) {
   if (!G || G.length < 2) return [];
   const top = C[C.length - 1],
     A = HL.flatMap(x => ygYerlestir(G, C, x.H, x.a, x.b)).sort((a, b) => a.d - b.d),
     O = [];
-  let var_ = null;
+  let var_ = null,
+    cikis = 0;
   A.forEach(({ d, h }) => {
-    let [, , , son, t, y, n] = h;
+    let [, , , son, t, y, n] = h,
+      ara = false;
     const isaretli = b => ygSap(G, C, d, b);
     if (t === 'e') {
       if (d > top - 3000) var_ = { d, y };
       return;
     }
     if (t === 'b') {
-      // çıkış noktası yoldan uzaktaysa yola ne yöne çıkılacağı söylenir; ara noktada geldiği yola dönülüyorsa U dönüşüdür
-      const ilk = d <= C[1] + 1;
+      /* çıkış noktası yoldan uzaktaysa yola ne yöne çıkılacağı söylenir. Ara noktada iki bacağın yanıtında da dönüş yazmaz (her bacak ayrı
+         istenir): nokta kavşaktaysa dönüş, yeni bacağın gittiği yönden okunur; aynı yolun virajı, az önce söylenen dönüşün devamı değilse */
+      const ilk = d <= C[1] + 1 && !cikis,
+        o = O[O.length - 1];
       y = son == null ? 's' : d > 20 ? ygYonu(isaretli(son)) : ilk && bag != null ? ygYonu(((son - bag + 540) % 360) - 180) : 's';
-      if (!ilk) t = y === 'u' ? 'd' : 'i';
+      if (!ilk) t = y === 'u' || (/^k?[rl]$/.test(y) && !(o && ((o.yol && o.yol === h[7]) || (!o.sus && d - o.d < 40)))) ? 'd' : 'i';
       else if (y === 's' && bag == null) t = 'i';
+      ara = !ilk && y === 'u';
+      cikis = 1;
     }
     if (t === 'o') y = ygYonu(isaretli(son != null ? son : ygAci(G, C, d + 60, d + 90)));
     if (t === 'v' && /^(s|hr|hl|)$/.test(y)) t = 'i';
@@ -225,9 +261,11 @@ function ygListe(G, C, HL, bag) {
       yer: h[8],
       az: t === 'k' || y === 's',
       sus: t === 'i',
+      ara,
       no: h[0] + ',' + h[1] + t + y
     });
   });
+  ygUcGeri(G, C, O, dur);
   // varış: yol tesise kadar gitmiyorsa çizginin son parçası hangi yana sapıyor
   const yan = var_ && top - var_.d > 20 ? ygYonu(ygSap(G, C, var_.d, ygAci(G, C, var_.d + 2, top))) : '';
   O.push({ d: top, t: 'e', y: '', ...ygTarif('e', yan || (var_ && var_.y) || '', 0), yol: '', yer: '', az: false, sus: false, no: 'e' });
@@ -250,6 +288,7 @@ const YG = {
   no: '',
   gec: null,
   bas: 1,
+  son: 0, // varış yazıldı, bitişin dibine gelinmedi (ygSonu)
   ok: null,
   okK: '',
   sozT: 0
@@ -280,7 +319,8 @@ function ygRota() {
   YG.B = H.filter(x => x.tam !== false)
     .map(x => [x.a, x.b])
     .sort((x, y) => x[0] - y[0]);
-  return (YG.L = H.length ? ygListe(R, CUM, H) : []);
+  const dur = ORD.map((_, k) => (k && k < last() && mola(k) ? WPD[k] : null)).filter(m => m != null);
+  return (YG.L = H.length ? ygListe(R, CUM, H, null, dur) : []);
 }
 // Güzergahın a–b metreleri arasındaki bütün dönüşler biliniyor mu: bilinmeyen bölümün ardındaki dönüş "sıradaki" diye söylenmez
 function ygBilinir(a, b) {
@@ -316,14 +356,32 @@ function ygSapma(off, acc) {
   if (off < es * 0.6) YG.dis = YG.disN = 0;
   else if (off > es && speed > 3 && ++YG.disN >= 3) YG.dis = 1;
 }
+/* Varış saati bitişe 300 m kala yazılır (390 bitisteMi); araç daha gidiyordur, aradaki dönüşler bitişin dibine dek tarif edilir. Az önce
+   yazılan varıştan sonra bitişe kalan yol (m); varılmadıysa, bitişe gelindiyse, varış eskiyse 0 */
+function ygSonu() {
+  if (watchId == null || !CS.varisT) return 0;
+  const e = EV.find(x => x.t === 'var' && x.k === last()),
+    kal = CUM[CUM.length - 1] - prog;
+  return e && Date.now() - e.ts < 10 * 60000 && kal > 25 && kal < 1600 ? kal : 0;
+}
 /* Tarif edilen aracın yeri { p: güzergahtaki metresi, v: hız (m/sn), t: konumun anı, ar }: intikali yürüten telefonda takibin, konvoya araç olarak
    katılmış telefonda (480) kendi aracının; önündeki konvoya değil kendi önündeki dönüşe bakar. Söylenecek yer yoksa null */
 function ygBen() {
-  if (watchId != null) return lastFix && !yolMola() && !varisVar() ? { p: prog, v: speed || 0, t: lastFixT } : null;
+  if (watchId != null) return lastFix && !yolMola() && (!varisVar() || ygSonu()) ? { p: prog, v: speed || 0, t: lastFixT } : null;
   const b = AR.w != null && benimHareket();
   if (!b || !b.taze) return null;
   const x = projeKonvoy(b.ll);
-  return x.off < (YG.g ? 90 : 60) && x.d < CUM[CUM.length - 1] - 100 ? { p: x.d, v: b.sp, t: b.t, ar: 1 } : null;
+  return x.off < (YG.g ? 90 : 60) && x.d < CUM[CUM.length - 1] - 100 && !ygTers(b, x.d) ? { p: x.d, v: b.sp, t: b.t, ar: 1 } : null;
+}
+/* Katılmış araç güzergahın yolunda ters yöne mi gidiyor (toplanma yerine geliyor, geri dönüyor): az önce geçtiği dönüş "sıradaki" sanılıyordu.
+   Dururken son bilinen yön geçerlidir; keskin virajda satır gidip gelmesin diye yazan tarif ikinci ters konumda kalkar */
+function ygTers(b, d) {
+  if (b.t !== YG.tersT && b.sp > 3 && AR.hd != null) {
+    const h = ygAci(R, CUM, Math.max(0, d - 15), d + 15);
+    YG.tersT = b.t;
+    YG.tersN = h != null && Math.abs(aciFark(AR.hd, h)) > 120 ? (YG.tersN || 0) + 1 : 0;
+  }
+  return YG.tersN > (YG.g ? 1 : 0);
 }
 /* Sıradaki dönüş: { u: kalan metre, m: dönüş, s: hemen ardından gelen dönüş, yol: üzerinde gidilen yol, once: son dönüşten beri gidilen metre, G,
    C, v, t }; tarif yoksa null (izlerken, molada, varışta, yol yeniden hesaplanırken) */
@@ -414,7 +472,7 @@ function ygSes(g) {
       return ygSoyle(soz(ygMesafeSoz(u), 1));
     }
   }
-  // varışı "varıldı" sözü (450) söyler; burada yalnız hangi yanda olduğu
+  // varışı ygGun söyler; burada yalnız hangi yanda olduğu
   if (m.t === 'e') {
     if (u <= 450 && !S.c && m.e !== 'Varış noktası') ygSoyle(soz(ygMesafeSoz(Math.max(50, u)), 0));
     if (u <= 450) S.c = 1;
@@ -501,7 +559,13 @@ function ygGun() {
     YG.bas = 1;
     YG.S = {};
     YG.no = '';
-    YG.dis = YG.disN = 0;
+    YG.dis = YG.disN = YG.son = 0;
+  }
+  // bitişin dibine gelindi
+  if (ygSonu()) YG.son = 1;
+  else if (YG.son && watchId != null) {
+    YG.son = 0;
+    if (CS.varisT && !YT.nav) ygSoyle('Varış noktasına ulaştınız');
   }
   try {
     ygOkCiz(g);

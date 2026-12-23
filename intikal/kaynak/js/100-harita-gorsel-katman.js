@@ -643,7 +643,8 @@ function bantYaz(n, bitti) {
     simge = 'bayrak',
     kesik = false;
   if (bitti) {
-    buyuk = 'Varıldı';
+    const son = ygSonu(); // varış yazıldı, araç bitişe daha gidiyor (512)
+    buyuk = son ? Math.max(50, Math.round(son / 50) * 50) + ' m' : 'Varıldı';
     ad_ = kod(last()) + ' ' + ad(last());
     simge = 'damali-bayrak';
   } else if (m) {

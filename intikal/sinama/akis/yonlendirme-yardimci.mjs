@@ -190,11 +190,11 @@ function oturt(ll, hd) {
     }
   return en;
 }
-// p'den q'ya en kısa süreli yolun kenarları: [{ a, e, p, q }] (uçlar yerin kendisi); hd: başlangıç yönü
-function yolBul(p, q, hd) {
+// p'den q'ya en kısa süreli yolun kenarları: [{ a, e, p, q }] (uçlar yerin kendisi); hd, hv: başlangıçtaki ve sondaki gidiş yönü
+function yolBul(p, q, hd, hv) {
   const A = [oturt(p, hd)].filter(Boolean),
-    B = oturt(q);
-  if (!A.length) return null;
+    B = oturt(q, hv);
+  if (!A.length || !B) return null;
   // yön verilmediyse iki yönlü yolda her iki yöne de çıkılabilir
   const ters = x => K[x.e.b].find(e => e.b === x.a);
   const bas = A.flatMap(x => {
@@ -332,8 +332,8 @@ function adimlar(L, varis) {
   return O;
 }
 /** İki yer arasındaki yol: { g: [[enlem, boylam], …], d: m, s: sn, A: adımlar }; yoksa null */
-export function yolu(p, q, hd = null) {
-  const y = yolBul(p, q, hd);
+export function yolu(p, q, hd = null, hv = null) {
+  const y = yolBul(p, q, hd, hv);
   if (!y) return null;
   const g = [y.L[0].p, ...y.L.map(x => x.q)],
     A = adimlar(y.L, q);
@@ -373,7 +373,7 @@ export function yolServisi(istekler = []) {
       H = (q.bearings || '').split(';').map(x => (x ? +x.split(',')[0] : null));
     istekler.push({ yol: N, q });
     const Y = [];
-    for (let i = 1; i < N.length; i++) Y.push(yolu(N[i - 1], N[i], H[i - 1]));
+    for (let i = 1; i < N.length; i++) Y.push(yolu(N[i - 1], N[i], H[i - 1], H[i]));
     if (Y.some(y => !y)) return { durum: 400, tur: 'application/json', govde: '{"code":"NoSegment"}' };
     const g = Y.flatMap((y, i) => (i ? y.g.slice(1) : y.g)),
       top = f => Y.reduce((t, y) => t + y[f], 0);

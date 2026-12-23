@@ -15,7 +15,7 @@
 // Yol ağı uydurmadır (yonlendirme-yardimci.mjs). Koş: node sinama/akis/yonlendirme.mjs [--bolum=gidis,kacan]
 import { dunyaKur, tarayiciAc, hazirHesap, kurulumUret, intikalBaslat, panelAc, bekle, dogrula, mesafe, KISILER } from '../dunya.mjs';
 import { saatliTelefon, ilerlet, sayfaSaati, bekleyis, yolNoktasi } from './cekirdek-yardimci.mjs';
-import { KISLA, VARIS, NOKTALAR, ANAYOL, yolServisi, surusYolu, sozTut, bantOku, gez } from './yonlendirme-yardimci.mjs';
+import { KISLA, VARIS, NOKTALAR, ANAYOL, OTOYOL, yolServisi, surusYolu, sozTut, bantOku, gez } from './yonlendirme-yardimci.mjs';
 
 const SECILEN = (process.argv.find(x => x.startsWith('--bolum=')) || '').slice(8).split(',').filter(Boolean);
 const tarayici = await tarayiciAc();
@@ -204,7 +204,8 @@ await bolum(
       [/sonra sağa dönün\. Tepeören Sokağı$/, T2, 250, 420],
       [/^Sağa dönün$/, T2, 15, 110],
       [/^Varışa bir kilometre kaldı$/, null],
-      [/sonra varış noktası sağda$/, c.top, 150, 460]
+      [/sonra varış noktası sağda$/, c.top, 150, 460],
+      [/^Varış noktasına ulaştınız$/, c.top, -5, 40]
     ]);
     dogrula(ok1 && ok2 === false, 'haritadaki ok dönüşe yaklaşınca görünmeli, uzaktayken görünmemeli: ' + [ok1, ok2]);
     hatasiz(t);
@@ -439,6 +440,22 @@ await bolum(
       () => document.getElementById('nhV').textContent + document.querySelector('#navHiz small').textContent
     );
     dogrula(/^4\dkm\/sa$/.test(hiz), 'gösterge öndeki konvoyun değil bu aracın hızı olmalı: ' + hiz);
+    // güzergahın yolunda geri dönen araca, geçtiği dönüşler yeniden tarif edilmez
+    const T = [];
+    for (let m = yer(c, 'turn') + 500; m > yer(c, 'turn') - 400; m -= 30) {
+      const a = yolNoktasi(c, m).ll,
+        o = yolNoktasi(c, m + 30).ll;
+      await k.konumAyarla(a[0], a[1], {
+        hiz: 12,
+        yon: ((Math.atan2((a[1] - o[1]) * Math.cos((a[0] * Math.PI) / 180), a[0] - o[0]) * 180) / Math.PI + 360) % 360
+      });
+      await ilerlet(k, 2500);
+      T.push([Math.round(m - yer(c, 'turn')), await bantOku(k)]);
+    }
+    dogrula(
+      T.every(x => !x[1].var) && T.at(-1)[1].sozler.length === T[0][1].sozler.length,
+      'geri dönen araçta tarif olmamalı: ' + JSON.stringify([T.filter(x => x[1].var).slice(0, 3), T.at(-1)[1].sozler.slice(-3)])
+    );
     hatasiz(k);
   },
   'konvoydaki araçta kendi yerine göre'
@@ -565,7 +582,7 @@ await bolum(
         ['yn-gobek-sol | Göbekte 2. çıkıştan çıkın | Yavuz Sultan Selim Bulvarı', 36.78859, 31.4086],
         ['yn-gobek-sag | Göbekte 1. çıkıştan çıkın | Kazım Karabekir Caddesi', 36.78245, 31.40722],
         ['yn-gobek-sol | Göbekte 3. çıkıştan çıkın | Kazım Karabekir Caddesi', 36.77931, 31.39936],
-        ['yn-gobek | Göbekte 2. çıkıştan çıkın | Side Caddesi', 36.77688, 31.39759],
+        ['yn-gobek-duz | Göbekte 2. çıkıştan çıkın | Side Caddesi', 36.77688, 31.39759],
         ['yn-hsag | Hafif sağa dönün | Side Caddesi', 36.77112, 31.39441],
         ['yn-sol | Yolun sonunda sola dönün | Side Caddesi', 36.76873, 31.39016],
         ['yn-ayrim-sag | Yol ayrımında sağda kalın | Side Caddesi', 36.7679, 31.38976]
@@ -580,7 +597,16 @@ await bolum(
       D = defter();
     await intikalBaslat(t, { panelKucuk: true });
     await gez(t, c, { yakin: 330, saatEsle: d.saatEsle, her: D.her });
-    bantDenetle(D, [...OLMALI.map((o, i) => [o[0], c.A[i].m]), ['damali-bayrak | Varış noktası solda | ', c.top]]);
+    // çıkış yolun 27 m kenarında; varış saati bitişe 300 m kala yazılır, son iki dönüş ondan sonradır
+    bantDenetle(D, [
+      ['yn-sol | Yola çıkınca sola dönün | Antalya Caddesi', 0],
+      ...OLMALI.map((o, i) => [o[0], c.A[i].m]),
+      ['damali-bayrak | Varış noktası solda | ', c.top]
+    ]);
+    dogrula(
+      D.S.filter(x => x.s === 'Varış noktasına ulaştınız').length === 1,
+      'bitişte bir kez "ulaştınız" denmeli: ' + JSON.stringify(D.S.slice(-4))
+    );
     // her dönüş, dibinde bir kez söylenir
     for (const [i, soz] of [
       [0, 'Yolun sonunda sola dönün'],
@@ -614,6 +640,57 @@ await bolum(
   'güvenli modda gerçek şehir yolunda: dönüşler telefonun kendi yol ağından, dışarı istek gitmez'
 );
 
+/* Bölünmüş yolda haritadan seçilen nokta karşı yakaya düşerse: yol servisi oraya sonraki çıkıştan dönüp geliyordu */
+await bolum(
+  'yaka',
+  async dunya => {
+    const K = [OTOYOL - 0.0001, 34.33], // batıya giden yakanın 29 m güneyi, doğuya giden yakanın 7 m kuzeyi
+      kur_ = im => [NOKTALAR[0], ['YKN-1', 'YKN-1', 'Akpınar', '', ...K, im], NOKTALAR[1]],
+      d = await dunya({ noktalar: kur_(0) }),
+      t = await d.ac('surucu'),
+      liste = () =>
+        t.page.evaluate(() =>
+          ygRota()
+            .filter(x => !x.sus)
+            .map(x => [Math.round(x.d), x.e, x.yol])
+        ),
+      U = L => L.filter(x => /U dönüşü/.test(x[1])).length,
+      A = await liste();
+    dogrula(
+      Math.abs(A.at(-1)[0] - GIDIS.top) < 60 &&
+        A.map(x => x[1]).join(' · ') ===
+          'Yola çıkınca sola dönün · Sağa dönün · Göbekte 3. çıkıştan çıkın · Sağdan bağlantı yoluna girin · Ana yola katılın · ' +
+            '12 numaralı çıkıştan çıkın · Yolun sonunda sola dönün · Sağa dönün · Varış noktası sağda',
+      'gidiş doğrudan yol kadar olmalı (' + Math.round(GIDIS.top) + ' m): ' + JSON.stringify(A)
+    );
+    const n = d.istek.length;
+    dogrula(n <= 5, 'iki bacak bir kez yeniden istenmeli: ' + n);
+    // dönüşte öbür yaka doğrudur: aynı kayıttan
+    await t.page.evaluate(() => setYon('D'));
+    await bekle(
+      async () => {
+        await ilerlet(t, 3000);
+        return (await liste()).length > 3;
+      },
+      { zamanAsimi: 30000, aciklama: 'dönüşün yolu gelmedi' }
+    );
+    const B = await liste();
+    dogrula(Math.abs(B.at(-1)[0] - DONUS.top) < 60 && !U(B), 'dönüş de (' + Math.round(DONUS.top) + ' m): ' + JSON.stringify(B));
+    await t.page.evaluate(() => setYon('G'));
+    await t.page.reload();
+    await ilerlet(t, 20000);
+    dogrula(Math.abs((await liste()).at(-1)[0] - GIDIS.top) < 60, 'yeniden açılınca da');
+    hatasiz(t);
+    // durulacak nokta seçilen yakada kalır
+    const d2 = await dunya({ noktalar: kur_(1) }),
+      t2 = await d2.ac('surucu'),
+      C = await t2.page.evaluate(() => ygRota().at(-1).d);
+    dogrula(C > GIDIS.top + 10000, 'mola yerine kendi yakasından gidilmeli: ' + Math.round(C));
+    await d2.kapat();
+  },
+  'karşı yakaya düşen kontrol noktası yolu uzatmaz'
+);
+
 await bolum(
   'birim',
   async dunya => {
@@ -638,7 +715,13 @@ await bolum(
                   bearing_after: ek.son != null ? ek.son : P[i + 1] ? aci(P[i], P[i + 1]) : 0
                 }
               }));
-            return ygListe(P, C, [{ H: ygOku({ legs: [{ steps }] }) }], sec.bag).map(x => [Math.round(x.d), x.ik, x.e, x.yol, x.sus]);
+            return ygListe(P, C, [{ H: ygOku({ legs: [{ steps }] }) }], sec.bag, sec.dur).map(x => [
+              Math.round(x.d),
+              x.ik,
+              x.e,
+              x.yol,
+              x.sus
+            ]);
           },
           [P, P.reduce((C, p, i) => (C.push(i ? C[i - 1] + mesafe(P[i - 1], p) : 0), C), []), A, sec]
         ),
@@ -695,6 +778,74 @@ await bolum(
         [3500, 'damali-bayrak', 'Varış noktası solda', '', false]
       ],
       'U dönüşü'
+    );
+    // kontrol noktası kavşakta: yanıtta dönüş yazmaz, yeni bacağın yönünden okunur; aynı yolun virajı dönüş değildir
+    for (const [yolu, sus] of [
+      ['Dereköy Yolu', false],
+      ['Ilıca Yolu', true]
+    ])
+      ayni(
+        await liste(
+          [e(0, 0), e(0, 1000), e(500, 1000)],
+          [
+            [0, 'depart', undefined, { ad: 'Ilıca Yolu' }],
+            [1, 'arrive', undefined],
+            [1, 'depart', undefined, { ad: yolu }],
+            [2, 'arrive', undefined]
+          ]
+        ),
+        [
+          [0, 'yn-duz', 'Düz devam edin', 'Ilıca Yolu', true],
+          [1000, 'yn-sag', 'Sağa dönün', yolu, sus],
+          [1500, 'damali-bayrak', 'Varış noktası', '', false]
+        ],
+        'kavşaktaki nokta, ' + yolu
+      );
+    // nokta kavşağın 60 m ötesinde: gidip dönülmez, kavşaktan dönülür; orada durulacaksa gidilir
+    for (const [dur, olmali] of [
+      [[], [[1000, 'yn-sag', 'Sağa dönün', 'Dereköy Yolu', false]]],
+      [
+        [1060],
+        [
+          [1060, 'yn-u', 'U dönüşü yapın', '', false],
+          [1120, 'yn-sol', 'Sola dönün', 'Dereköy Yolu', false]
+        ]
+      ]
+    ])
+      ayni(
+        (
+          await liste(
+            [e(0, 0), e(0, 1060), e(0, 1000), e(500, 1000)],
+            [
+              [0, 'depart', undefined],
+              [1, 'arrive', undefined],
+              [1, 'depart', undefined],
+              [2, 'turn', 'left', { ad: 'Dereköy Yolu' }],
+              [3, 'arrive', undefined]
+            ],
+            { dur }
+          )
+        ).filter(x => !x[4]),
+        [...olmali, [1620, 'damali-bayrak', 'Varış noktası', '', false]],
+        'kavşağın ötesindeki nokta, durulacak: ' + dur
+      );
+    // nokta yan sokağın 60 m içinde, yol düz geçiyor: dönüş yok
+    ayni(
+      (
+        await liste(
+          [e(0, 0), e(0, 1000), e(60, 1000), e(0, 1000), e(0, 2000)],
+          [
+            [0, 'depart', undefined, { no: 'D400' }],
+            [1, 'turn', 'right'],
+            [2, 'arrive', undefined],
+            [2, 'depart', undefined],
+            [3, 'turn', 'right', { no: 'D400' }],
+            [4, 'arrive', undefined]
+          ]
+        )
+      ).filter(x => !x[4]),
+      [[2120, 'damali-bayrak', 'Varış noktası', '', false]],
+      'yan sokaktaki nokta'
     );
     // göbekte çıkış sayısı bilinmiyorsa yönü söylenir; çıkış numarası sayı değilse de yazılır; yoldan uzak başlangıç
     ayni(

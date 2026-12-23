@@ -1926,10 +1926,10 @@ async function gunisik(o) {
   // asistanın önerisi de aynı koşulla çıkar (210 varisKaranlik)
   const oneri = await p.evaluate(() =>
     onerHesap()
-      .map(x => x.ad)
+      .map(x => x.ad + ': ' + x.alt)
       .join(' | ')
   );
-  dogrula(/Varış gün batımından sonra \(17\.\d\d\)/.test(oneri), 'asistan önerisi de karanlıkta varışı söylemeli: ' + oneri);
+  dogrula(/Varış karanlıkta olacak: Gün batımı 17\.\d\d/.test(oneri), 'asistan önerisi de karanlıkta varışı söylemeli: ' + oneri);
   await ekran(o, G, 'gunisik-karanlik');
   adim('gün ışığı: gündüz batım saati ve kalan süre (' + gunduz + '); intikalde varış karanlığa kalınca uyarı ve aynı asistan önerisi');
   await takipDurdur(G);

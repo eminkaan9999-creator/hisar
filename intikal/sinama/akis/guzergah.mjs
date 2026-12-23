@@ -43,6 +43,7 @@ import {
   telefonAc,
   sarjdanCik,
   panelAc,
+  haritaAc,
   hazirHesap,
   bekle,
   dogrula,
@@ -222,6 +223,7 @@ async function parmakSurukle(t, [x1, y1], [x2, y2], { adimSay = 12, sure = 360, 
 }
 /** Haritada (panel, düğme ve işaretlerin dışında) dokunulabilecek bir yer. */
 async function haritaNoktasi(t) {
+  await haritaAc(t); // ana ekrandaki harita penceresi düğmedir
   const p = await t.page.evaluate(() => {
     const m = document.getElementById('map'),
       r = m.getBoundingClientRect();
@@ -1166,6 +1168,7 @@ async function hava(o) {
   dis.ayar.hava = 'kes';
   const H = await o.telefon('hava', K, { profil: KISILER.kurucu, kurucu: true, saat: true });
   const p = H.page;
+  await panelAc(H); // hava kutusu ana ekranda değil, harita ekranının yaprağındadır
   await p.evaluate(() => {
     document.body.classList.remove('panel-kucuk');
     document.body.classList.add('panel-buyuk'); // görüntü için paneli büyüt (gün ışığı satırı büyük panelde görünür)
@@ -1883,6 +1886,7 @@ async function gunisik(o) {
   let G;
   try {
     G = await o.telefon('gunisik', K, { profil: KISILER.kurucu, kurucu: true, saat: t0 });
+    await haritaAc(G); // hava kutusu ana ekranda değil, harita ekranının yaprağındadır
     await G.page.evaluate(() => {
       document.body.classList.remove('panel-kucuk');
       document.body.classList.add('panel-buyuk'); // gün ışığı satırı büyük panelde görünür

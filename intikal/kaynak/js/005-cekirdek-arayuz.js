@@ -424,7 +424,11 @@ const EKRAN = { ilk: null, son: null };
 function yaprakAra() {
   const p = $('panel').getBoundingClientRect(),
     n = $('altNav').getBoundingClientRect();
-  return [p.height && n.height ? Math.round(n.top - p.bottom) : -1, Math.round(screen.height - $('app').getBoundingClientRect().bottom)];
+  // ana ekranda yaprağın boyu 0 olabilir (söyleyecek bir şeyi yok), yeri yine kartın içindedir
+  return [
+    n.height && $('panel').offsetParent ? Math.round(n.top - p.bottom) : -1,
+    Math.round(screen.height - $('app').getBoundingClientRect().bottom)
+  ];
 }
 // Ekran klavyesi: klavyenin görünür alanın altında kapladığı yükseklik kökte --klavye (px) olarak yazılır; pencereler alt
 // boşluğu buna göre bırakır (20-pencere.css). Yakınlaştırma klavye sayılmaz; 48 px'ten küçük farklar (adres çubuğu) yok sayılır.

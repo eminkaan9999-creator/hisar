@@ -137,11 +137,11 @@ function intikalOzet(v) {
   // surus: yalnız geceyi yolda geçiren intikalde (geçen süre orada bir şey söylemez)
   return { bit, sure, mt, mlN: ML.length, kt, knN: KL.length, KL, gid, oh, surus: uzun || KL.length ? surus : 0 };
 }
-// Belge sayfasının başlığı: koyu yeşil zemin, eş yükselti çizgileri, altında altın çizgi (rapor ve ek sayfaları)
+// Belge sayfasının başlığı: lacivert zemin, eş yükselti çizgileri, altında altın çizgi (rapor ve ek sayfaları)
 function raporBaslik(g, W, h, bas, alt, F) {
   const z = g.createLinearGradient(0, 0, W, h);
-  z.addColorStop(0, '#0f2418');
-  z.addColorStop(1, '#1f4a35');
+  z.addColorStop(0, '#0e1d38');
+  z.addColorStop(1, '#234675');
   g.fillStyle = z;
   g.fillRect(0, 0, W, h);
   tvKontur(g, 0, 0, W, h, '#f3dda0', 0.16);
@@ -182,10 +182,10 @@ function raporCiz() {
   };
   let Y = 236;
   const sat = (a, b) => {
-    g.fillStyle = '#5f6250';
+    g.fillStyle = '#566276';
     g.font = '600 26px ' + F;
     g.fillText(a, 60, Y);
-    g.fillStyle = '#1b2013';
+    g.fillStyle = '#121c2e';
     g.font = '700 28px ' + F;
     g.fillText(b, 420, Y);
     Y += 46;
@@ -216,7 +216,7 @@ function raporCiz() {
   syRapor().forEach(r => sat(r[0], r[1])); // planlanandan başka yoldan gidildiyse iki yolun uzunluğu ve farkı (393)
   if (oz.oh) sat('Ortalama hız (yolda)', oz.oh + ' km/sa');
   Y += 10;
-  g.fillStyle = '#24523a';
+  g.fillStyle = '#1f3f6e';
   g.font = '800 30px ' + F;
   g.fillText('Kontrol noktaları', 60, Y);
   Y += 20;
@@ -229,31 +229,31 @@ function raporCiz() {
   v.noktalar.forEach((p, i) => {
     const y = Y + 28 + (i % ss) * rh,
       x0 = Math.floor(i / ss) * kw;
-    g.fillStyle = (i % ss) % 2 ? '#f6f3ea' : '#fff';
+    g.fillStyle = (i % ss) % 2 ? '#f2f5fa' : '#fff';
     g.fillRect(60 + x0, y - rh + 14, kw, rh);
-    g.fillStyle = p.gec ? '#1f7a4c' : '#8a8d7a';
+    g.fillStyle = p.gec ? '#1f7a4c' : '#7d8899';
     g.beginPath();
     g.arc(84 + x0, y - 8, rh < 40 ? 7 : 9, 0, 7);
     g.fill();
-    g.fillStyle = '#1b2013';
+    g.fillStyle = '#121c2e';
     g.font = '700 ' + fs + 'px ' + F;
     g.fillText(p.kod, 108 + x0, y);
     g.font = '600 ' + fs + 'px ' + F;
     g.fillText(sigdir(p.ad, kw - (kol > 1 ? 330 : 340)), (kol > 1 ? 222 : 260) + x0, y);
     g.textAlign = 'right';
-    g.fillStyle = p.gec ? '#1f7a4c' : '#8a8d7a';
+    g.fillStyle = p.gec ? '#1f7a4c' : '#7d8899';
     g.fillText(p.gec ? p.saat || '✓' : '—', 40 + x0 + kw, y);
     g.textAlign = 'left';
   });
   Y += 28 + ss * rh + 20;
   if (v.ml.length) {
-    g.fillStyle = '#24523a';
+    g.fillStyle = '#1f3f6e';
     g.font = '800 30px ' + F;
     g.fillText(!oz.knN ? 'Molalar' : oz.mlN ? 'Molalar ve konaklama' : 'Konaklama', 60, Y);
     Y += 44;
     v.ml.forEach((m, i) => {
       g.font = '600 26px ' + F;
-      g.fillStyle = '#3f4233';
+      g.fillStyle = '#36435a';
       const zs =
         (m.kon && oz.mlN ? ' (konaklama): ' : ': ') +
         saatTarih(m.bas, v.t0 || m.bas) +
@@ -270,7 +270,7 @@ function raporCiz() {
     mw = W - 120,
     mh = H - Y - 90;
   if (mh > 200 && (R.length || TR.l.length)) {
-    g.fillStyle = '#f4f1e7';
+    g.fillStyle = '#f0f3f8';
     g.fillRect(mx, my, mw, mh);
     const all = R.concat(TR.l);
     let a0 = 1e9,
@@ -297,7 +297,7 @@ function raporCiz() {
       });
       g.stroke();
     };
-    cz(R, '#cbc6b3', 6);
+    cz(R, '#c3ccd9', 6);
     const i0 = idxAt(prog);
     cz(R.slice(0, i0 + 1), '#8fcbab', 6);
     if (TR.l.length > 1) cz(TR.l, '#1f7a4c', 5);
@@ -305,7 +305,7 @@ function raporCiz() {
     ORD.forEach((pi, k) => {
       const [x, y] = pr(noktaYeri(k));
       g.fillStyle = gecilen.has(k) || (v.noktalar[k] && v.noktalar[k].gec) ? '#1f7a4c' : '#fff';
-      g.strokeStyle = '#1b2013';
+      g.strokeStyle = '#121c2e';
       g.lineWidth = 3;
       g.beginPath();
       g.arc(x, y, 9, 0, 7);
@@ -313,7 +313,7 @@ function raporCiz() {
       g.stroke();
       if (etk.some(([a, b]) => Math.abs(a - x) < 110 && Math.abs(b - y) < 26)) return;
       etk.push([x, y]);
-      g.fillStyle = '#1b2013';
+      g.fillStyle = '#121c2e';
       g.font = '700 20px ' + F;
       const et = ad(k),
         ew = g.measureText(et).width,
@@ -321,12 +321,12 @@ function raporCiz() {
       const ex = tas ? mx + mw - 6 - ew : x + 12,
         ey = tas ? y + 32 : y - 10;
       g.lineWidth = 7;
-      g.strokeStyle = '#f4f1e7'; // yazı çizginin üstüne gelirse okunsun
+      g.strokeStyle = '#f0f3f8'; // yazı çizginin üstüne gelirse okunsun
       g.strokeText(et, ex, ey);
       g.fillText(et, ex, ey);
     });
   }
-  g.fillStyle = '#8a8d7a';
+  g.fillStyle = '#7d8899';
   g.font = '500 20px ' + F;
   g.fillText('HİSAR – Yapay Zekâ Destekli İntikal Takip Sistemi · Rapor saati ' + hm(Date.now()), 60, H - 40);
   return cv;
@@ -397,7 +397,7 @@ function raporNotSayfalari() {
         (sat.length > kap ? ' · sayfa ' + (i / kap + 1) + '/' + Math.ceil(sat.length / kap) : ''),
       F
     );
-    g.fillStyle = '#1b2013';
+    g.fillStyle = '#121c2e';
     sat.slice(i, i + kap).forEach((l, j) => {
       const kalin =
         /^(Komutanım,|OLAY;|OLAY YERİ;|OLAY ÖZETİ;|Konvoy Beyanı;|Hava Durumu;|Konvoy Komutanı;|Araç Komutanı;|\d+'\S+ Araç Komutanı;|Arz ederim\.)/.test(
@@ -406,7 +406,7 @@ function raporNotSayfalari() {
       g.font = (kalin ? '800 ' : '500 ') + '25px ' + F;
       g.fillText(l, 70, ust + j * satH);
     });
-    g.fillStyle = '#8a8d7a';
+    g.fillStyle = '#7d8899';
     g.font = '500 20px ' + F;
     g.fillText('HİSAR – Yapay Zekâ Destekli İntikal Takip Sistemi', 60, H - 50);
     sayfalar.push(cv);

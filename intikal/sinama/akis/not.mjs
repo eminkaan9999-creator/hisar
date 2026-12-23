@@ -85,7 +85,8 @@ const V259 = s =>
         .replace('\n(Tamamlayıcı Not-3)', '')
         .replace(' İntikal devam ettiğinde bilgi verilecektir.', '')
         .replace(/ (\S+) (\d+ dakika süren mola)/, ' $1 mevkiinde $2');
-/** Özet (v259): konaklama alanları eklendi; yürümeyen ve varmamış intikal şimdide değil son olayında biter (durdu: [kaç dk önce, ortalama hız]) */
+/** Özet (v259): gidilen yol metreyle karşılaştırılır (v261: yol sıkıştırılmış çizgiyle istenir, yuvarlaması milimetre altı fark verir); konaklama
+ * alanları eklendi; yürümeyen ve varmamış intikal şimdide değil son olayında biter (durdu: [kaç dk önce, ortalama hız]) */
 const OZET259 = (s, durdu) => {
   const o = JSON.parse(s),
     bit = durdu ? T0 - durdu[0] * DK : o.bit;
@@ -97,7 +98,7 @@ const OZET259 = (s, durdu) => {
     kt: 0,
     knN: 0,
     KL: [],
-    gid: o.gid,
+    gid: Math.floor(o.gid),
     oh: durdu ? durdu[1] : o.oh,
     surus: o.surus
   });
@@ -503,6 +504,7 @@ async function bicim(o) {
     }
     // giden metinler
     const [ma, mb] = await Promise.all([metinCiktilari(A), metinCiktilari(B)]);
+    mb.ozet = mb.ozet && mb.ozet.replace(/("gid":\d+)\.\d+/, '$1');
     const metinSonuc = [];
     for (const k of Object.keys(ma)) {
       const v259 = k === 'ozet' ? s => OZET259(s, sn.durdu) : R2_17_ALANLAR[k] ? V259 : s => s;

@@ -98,8 +98,14 @@ function dogrulukGoster(ll, d) {
   if (kaba && Date.now() - GM.kabaT > 40000 && !sessionStorage.getItem('it_kabaKapat')) {
     if (!b) b = kabaBantKur();
     yaz(b.querySelector('.hrt-kaba-yazi'), 'GPS zayıf · konum ±' + (d >= 1000 ? ondalik(d / 1000) + ' km' : d + ' m'));
-    gizle(b, false);
-  } else gizle(b, true);
+    kabaBantAc(true);
+  } else kabaBantAc(false);
+}
+function kabaBantAc(ac) {
+  const b = $('kabaBant');
+  if (!b || b.hidden !== ac) return;
+  gizle(b, !ac);
+  evSeritDegisti();
 }
 // Kaba konum şeridini harita üstü yuvasına bir kez kurar
 function kabaBantKur() {
@@ -119,7 +125,7 @@ function kabaBantKur() {
     try {
       sessionStorage.setItem('it_kabaKapat', '1');
     } catch (_) {}
-    gizle(b, true);
+    kabaBantAc(false);
   };
   return b;
 }

@@ -25,9 +25,9 @@ async function intikalKartiCiz() {
   const g = cv.getContext('2d');
   const F = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Inter",sans-serif';
   const bg = g.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#0f2418');
-  bg.addColorStop(0.45, '#183a29');
-  bg.addColorStop(1, '#080c07');
+  bg.addColorStop(0, '#0e1d38');
+  bg.addColorStop(0.45, '#1a3560');
+  bg.addColorStop(1, '#060b16');
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
   /* topoğrafik çizgiler */
@@ -56,7 +56,7 @@ async function intikalKartiCiz() {
   g.fillStyle = tg;
   g.font = '800 92px ' + F;
   g.fillText('HİSAR İNTİKAL', W / 2, 400);
-  g.fillStyle = '#cfcdb9';
+  g.fillStyle = '#c5cfdf';
   g.font = '700 27px ' + F;
   g.fillText('Y A P A Y   Z E K Â   D E S T E K L İ   İ N T İ K A L   T A K İ P', W / 2, 452);
   let bitti = false;
@@ -154,7 +154,7 @@ async function intikalKartiCiz() {
           ok = gecilen.has(k) || bitti;
         g.beginPath();
         g.arc(q[0], q[1], 9, 0, 7);
-        g.fillStyle = ok ? '#dcb964' : '#10190f';
+        g.fillStyle = ok ? '#dcb964' : '#0d1628';
         g.fill();
         g.lineWidth = 3;
         g.strokeStyle = ok ? '#fdf6e0' : 'rgba(255,255,255,.45)';
@@ -187,7 +187,7 @@ async function intikalKartiCiz() {
     const q0 = uc(R[0], '#6fd6a3', 15),
       q1 = uc(R[R.length - 1], '#e0bd6e', 17);
     g.font = '700 26px ' + F;
-    g.fillStyle = '#ddd9c6';
+    g.fillStyle = '#d3dbe8';
     const et = (q, t, alt) => {
       g.textAlign = q[0] < W / 2 ? 'left' : 'right';
       g.fillText(t, q[0] + (q[0] < W / 2 ? -14 : 14), q[1] + (alt ? 52 : -30));
@@ -218,7 +218,7 @@ async function intikalKartiCiz() {
     z = intikalOzet();
   } catch (_) {}
   const t0 = z.sure > 0 ? z.bit - z.sure : Date.now();
-  g.fillStyle = '#b3b6a2';
+  g.fillStyle = '#a9b5c8';
   g.font = '600 28px ' + F;
   g.fillText(gunAraligi(t0, z.sure > 0 ? z.bit : 0) + '  ·  ' + (yon === 'G' ? 'Gidiş' : 'Dönüş'), W / 2, 1350);
   /* istatistikler */
@@ -292,11 +292,11 @@ async function intikalKartiCiz() {
     if (k[1]) {
       const w0 = g.measureText(k[0]).width;
       g.font = '700 ' + Math.round(f2 * 0.45) + 'px ' + F;
-      g.fillStyle = '#b9b9a6';
+      g.fillStyle = '#b1bccd';
       g.fillText(k[1], vx + w0 + 12, y + 102);
     }
     g.textAlign = 'center';
-    g.fillStyle = '#a1a591';
+    g.fillStyle = '#98a5ba';
     g.font = '700 22px ' + F;
     g.fillText(k[2], x + cw / 2, y + 146);
   });
@@ -310,7 +310,7 @@ async function intikalKartiCiz() {
   g.fillStyle = '#e0bd6e';
   g.font = '800 30px ' + F;
   g.fillText('HİSAR İntikal', W / 2, 1858);
-  g.fillStyle = '#8a8e7b';
+  g.fillStyle = '#8190a8';
   g.font = '600 22px ' + F;
   g.fillText(String((CFG && CFG.u) || 'Emniyetli intikal · Tam kontrol').slice(0, 70), W / 2, 1894);
   return cv;

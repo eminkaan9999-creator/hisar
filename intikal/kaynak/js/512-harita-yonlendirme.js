@@ -1,6 +1,7 @@
 /* ===== Yolda yönlendirme (v261) =====
-   İntikali yürüten telefonda sıradaki dönüş: üst bantta oku, uzaklığı ve yolun adı (100 bantYaz), yaklaşınca sesle, haritada dönüşün üstünde
-   beyaz ok. Kullanıcı bir şey açmaz: "Yol tarifi" (510) başka bir yere gitmek içindir, buradaki güzergahın kendi tarifidir.
+   İntikali yürüten ve konvoya araç olarak katılmış telefonda sıradaki dönüş: üst bantta oku, uzaklığı ve yolun adı (100 bantYaz), yaklaşınca
+   sesle, haritada dönüşün üstünde beyaz ok. Kullanıcı bir şey açmaz: "Yol tarifi" (510) başka bir yere gitmek içindir, buradaki güzergahın
+   kendi tarifidir.
    Dönüşler yol tarifinin yanıtından gelir (servisten ya da telefondaki yol ağından, 515) ve bacağın çizgisinin yanında saklanır (050 it_rbM).
    Güzergahın çizgisi araç başka yola girince yeniden kurulur (393): bu yüzden dönüşler metreyle değil yerleri ve yönleriyle tutulur, eldeki
    çizgiye oturtulur; çizgi oradan o yöne gitmiyorsa o dönüş söylenmez. Araç çizgide değilse buradan varışa istenen yolun (100 KC)
@@ -315,16 +316,26 @@ function ygSapma(off, acc) {
   if (off < es * 0.6) YG.dis = YG.disN = 0;
   else if (off > es && speed > 3 && ++YG.disN >= 3) YG.dis = 1;
 }
+/* Tarif edilen aracın yeri { p: güzergahtaki metresi, v: hız (m/sn), t: konumun anı, ar }: intikali yürüten telefonda takibin, konvoya araç olarak
+   katılmış telefonda (480) kendi aracının; önündeki konvoya değil kendi önündeki dönüşe bakar. Söylenecek yer yoksa null */
+function ygBen() {
+  if (watchId != null) return lastFix && !yolMola() && !varisVar() ? { p: prog, v: speed || 0, t: lastFixT } : null;
+  const b = AR.w != null && benimHareket();
+  if (!b || !b.taze) return null;
+  const x = projeKonvoy(b.ll);
+  return x.off < (YG.g ? 90 : 60) && x.d < CUM[CUM.length - 1] - 100 ? { p: x.d, v: b.sp, t: b.t, ar: 1 } : null;
+}
 /* Sıradaki dönüş: { u: kalan metre, m: dönüş, s: hemen ardından gelen dönüş, yol: üzerinde gidilen yol, once: son dönüşten beri gidilen metre, G,
-   C }; tarif yoksa null (izlerken, molada, varışta, yol yeniden hesaplanırken) */
+   C, v, t }; tarif yoksa null (izlerken, molada, varışta, yol yeniden hesaplanırken) */
 function ygSira() {
-  if (watchId == null || !lastFix || R.length < 2 || yolMola() || varisVar()) return null;
+  const b = R.length > 1 && ygBen();
+  if (!b) return null;
   let L_ = null,
     G = R,
     C = CUM,
-    p = prog,
+    p = b.p,
     uzak = 0; // yola daha çıkılmadıysa yola uzaklık
-  if (!rotaYolunda() && KC.geo && KC.geo.M && Date.now() - KC.t < 20 * 60000) {
+  if (!b.ar && !rotaYolunda() && KC.geo && KC.geo.M && Date.now() - KC.t < 20 * 60000) {
     const k = kalanYerBul(lastFix);
     if (k.off < 80 || (KC.geo.bag > 25 && k.d < 5 && k.off < KC.geo.bag + 300)) {
       L_ = KC.geo.M;
@@ -335,7 +346,7 @@ function ygSira() {
     }
   }
   if (!L_) {
-    if (offRoute || CS.yanYol || YG.dis) return null;
+    if (!b.ar && (offRoute || CS.yanYol || YG.dis)) return null;
     L_ = ygRota();
   }
   let i = 0,
@@ -350,7 +361,7 @@ function ygSira() {
   if (!m || (G === R && !ygBilinir(p, m.d))) return null;
   let s = null;
   for (let j = i + 1; j < L_.length && !s; j++) if (!L_[j].sus) s = L_[j];
-  return { u: Math.max(0, m.d - p) + uzak, m, s, yol, once: p - once, G, C };
+  return { u: Math.max(0, m.d - p) + uzak, m, s, yol, once: p - once, G, C, v: b.v, t: b.t };
 }
 // Dönüşe kalan yolun yazısı
 const ygMesafe = u => (u < 25 ? 'Şimdi' : u < 95 ? Math.round(u / 10) * 10 + ' m' : u < 950 ? Math.round(u / 50) * 50 + ' m' : kmYaz(u));
@@ -371,8 +382,7 @@ function ygSoyle(t) {
    Her uyarı dönüş başına bir kez. Uzun düz yolda dönüşten sonra "D400 üzerinde 45 kilometre devam edin" denir. */
 function ygSes(g) {
   if (!SES.acik || YT.nav) return;
-  const v = speed || 0,
-    { u, m, s } = g,
+  const { u, m, s, v } = g,
     S = (YG.S[m.no] = YG.S[m.no] || {}),
     hizli = v > 19,
     U = hizli ? [2000, 800] : v > 12 ? [1000, 400] : [0, 250],
@@ -435,7 +445,7 @@ function ygOkCiz(g) {
   ygOkSil();
   const top = g.C[g.C.length - 1],
     // ok yakınlığa göre aynı boyda görünsün: 1 piksel kaç metre
-    px = (156543 * Math.cos((lastFix[0] * Math.PI) / 180)) / 2 ** z,
+    px = (156543 * Math.cos((g.G[0][0] * Math.PI) / 180)) / 2 ** z,
     boy = Math.max(25, Math.min(110, 34 * px)),
     P = syDilim(g.G, g.C, Math.max(0, g.m.d - boy), Math.min(top, g.m.d + boy)),
     uc = map.project(P[P.length - 1], z),
@@ -461,11 +471,11 @@ function ygOkCiz(g) {
   YG.okK = anah;
 }
 // Dönüşe yarım dakikadan az kaldı mı: şarj tasarruf ekranı haritayı örtmez (795)
-const ygYakin = () => watchId != null && !!YG.g && YG.g.u < Math.max(300, Math.min(1200, (speed || 0) * 32));
+const ygYakin = () => !!YG.g && YG.g.u < Math.max(300, Math.min(900, YG.g.v * 32));
 // Dönüşe yaklaşınca harita kavşağı gösterecek kadar yaklaşır (040 navYakinlik)
 function ygYakinlik() {
   const g = YG.g;
-  return !g || g.m.sus || g.m.t === 'k' ? 0 : g.u < 180 ? 17 : g.u < 400 && speed > 16 ? 16.5 : 0;
+  return !g || g.m.sus || g.m.t === 'k' ? 0 : g.u < 180 ? 17 : g.u < 400 && g.v > 16 ? 16.5 : 0;
 }
 
 /* ---- Bant ---- */
@@ -473,12 +483,12 @@ function ygYakinlik() {
 function simgeYaz(use, ad_) {
   if (use.getAttribute('href') !== '#i-' + ad_) use.setAttribute('href', '#i-' + ad_);
 }
-/* Üst bandın dönüş satırı; her çizimde (100 bantYaz). Dönen: dönüş yazıldı mı (öyleyse sıradaki nokta altında tek satırdır) */
+/* Üst bandın dönüş satırı; her çizimde (100 bantYaz), konvoydaki araçta her konumda (480). Sıradaki nokta altında tek satırdır */
 function ygGun() {
   const g = (YG.g = ygSira());
   sinifYaz($('yolBant'), 'yonlu', !!g);
   gizle($('ybYon'), !g);
-  if (watchId == null && !YG.bas) {
+  if (watchId == null && AR.w == null && !YG.bas) {
     // takip durdu: sonraki "Yola çık"ta ilk dönüş yeniden söylenir
     YG.bas = 1;
     YG.S = {};
@@ -488,21 +498,20 @@ function ygGun() {
   try {
     ygOkCiz(g);
   } catch (_) {}
-  if (!g) return false;
+  if (!g) return;
   simgeYaz($('ybOk').querySelector('use'), g.m.ik);
   yaz($('ybDon'), ygMesafe(g.u));
   yaz($('ybTarif'), g.m.e);
   yaz($('ybYol'), ygYolu(g.m));
   gizle($('ybYol'), !$('ybYol').textContent);
   // hemen ardından gelen dönüş: "Sonra ↰"
-  const s = g.s && g.u < 3000 && g.s.d - g.m.d < (speed > 19 ? 600 : 300) ? g.s : null;
+  const s = g.s && g.u < 3000 && g.s.d - g.m.d < (g.v > 19 ? 600 : 300) ? g.s : null;
   gizle($('ybSonra'), !s);
   if (s) simgeYaz($('ybSonra').querySelector('use'), s.ik);
-  if (lastFixT !== YG.fixT && !ILK) {
-    YG.fixT = lastFixT;
+  if (g.t !== YG.fixT && !ILK) {
+    YG.fixT = g.t;
     try {
       ygSes(g);
     } catch (_) {}
   }
-  return true;
 }

@@ -596,7 +596,13 @@ try {
   await M.kapat();
   const hesap = hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true });
   sunucu.asistan.var = true; /* sunucuda yapay zekâ var (uygulama bunu bir saat aklında tutar) */
-  const A = await telefon('A', { kurulum, hesap });
+  // yolun solunda bir istasyon, kenarında bir hastane; yoldan uzakta bir eczane (en yakın … soruları)
+  const yer = [
+    { ll: [guneyde(3000)[0], BOYLAM0 + 0.0005], tur: 'fuel', marka: 'Örnek Enerji' },
+    { ll: guneyde(4000), tur: 'hospital', ad: 'Sahte Devlet Hastanesi' },
+    { ll: [ENLEM0, BOYLAM0 + 0.1], tur: 'pharmacy', ad: 'Uzak Eczane' }
+  ];
+  const A = await telefon('A', { kurulum, hesap, yer });
   const p = A.page;
 
   await adim('açılış: sahteler yerinde, ses küresi haritada, asistan "Tümü"nde', async () => {
@@ -1235,6 +1241,7 @@ try {
         'kırmızı ışık kamerası var mı',
         'ileride HGS geçişi var mı',
         'gişeye ne kadar kaldı',
+        'radara kaç km var',
         'yakındaki kameralar',
         'polis kontrolü nerede',
         'trafik nasıl',
@@ -1336,7 +1343,11 @@ try {
       ['06 ABC 123 nerede', /^06 ABC 123 bulunamadı\./],
       ['yardım', /^Şunları söyleyebilirsiniz:/],
       ['merhaba', /^Yankı: merhaba$/] /* sohbet sözleri, varsa yapay zekâya gider */,
-      ['sıradaki nokta', /^Sıradaki nokta YKN-1 Akpınar\./]
+      ['sıradaki nokta', /^Sıradaki nokta YKN-1 Akpınar\./],
+      // yoldayken yolun üstündeki söylenir, pencere açılmaz (v261)
+      ['en yakın benzinlik', /^Yolunuzdaki ilk benzinlik: Örnek Enerji, .+ ileride, yolun solunda\.$/],
+      ['en yakın hastane', /^Yolunuzdaki en yakın hastane: Sahte Devlet Hastanesi, .+ ileride\.$/],
+      ['yakında eczane var mı', /^Kalan yolda kayıtlı eczane yok\. En yakın eczane: Uzak Eczane, kuş uçuşu .+ uzakta\.$/]
     ];
     for (const [metin, rx] of KOMUT) {
       await yazGonder(A, metin);
@@ -1368,8 +1379,7 @@ try {
     // pencere açan komutlar: asistan çekilir, açılan pencere görünür
     const pencereli = [
       ['konvoy durumu', 'ovKd'],
-      ['bilgi notunu hazırla', null],
-      ['en yakın benzinlik', null]
+      ['bilgi notunu hazırla', null]
     ];
     for (const [metin, id] of pencereli) {
       await yazGonder(A, metin);
@@ -1675,7 +1685,7 @@ try {
     dogrula((await q.textContent('#bSes [data-durum]')) === 'Kapalı', 'B kapalı başlamalı');
     await intikalBaslat(B);
     let son = guneyde(0);
-    let r = await konumYurut(B, { dan: son, a: guneyde(1250), hiz: 45, adim: 1000, sure: 3500 });
+    let r = await konumYurut(B, { dan: son, a: guneyde(1250), hiz: 22, adim: 1000, sure: 3500 });
     dogrula(!(await okunanlar(B)).some(o => /kilometre kaldı/.test(o.t)), 'ses kapalıyken okunmamalı');
     await menuSec(B, 'bSes');
     await bekle(async () => (await depo(B, 'it_ses')) === 1);
@@ -1683,9 +1693,9 @@ try {
     r = await konumYurut(B, {
       dan: son,
       a: guneyde(1250),
-      hiz: 45,
+      hiz: 22,
       adim: 1000,
-      sure: 8000,
+      sure: 14000, // ses açılınca önce sıradaki dönüş söylenir (512), uyarı ondan 6 sn sonra
       kadar: async () => (await okunanlar(B)).find(o => /kontrol noktasına bir kilometre kaldı/.test(o.t))
     });
     dogrula(r.kosul && /^Akpınar kontrol noktasına bir kilometre kaldı$/.test(r.kosul.t), '1 km uyarısı okunmadı');
@@ -1735,18 +1745,19 @@ try {
   // ───── dördüncü telefon: hesaplı, yapay zekâ durumu henüz sorulmamış ─────
   await adim('E: veri tasarrufunda ses dosyaları kendiliğinden inmez; ▶ yalnız hazır sözleri indirir, inince okur', async () => {
     const E = await telefon('E', { kurulum, hesap: hesapM });
-    const r = E.page;
+    const r = E.page,
+      // yalnız bu telefonun istekleri: öbür açık telefonlar o sırada kendi seslerini indirebilir
+      istekler = () => sunucu.istekBul({ telefon: 'E', islem: 'kutuphane' }).map(x => x.yol.replace(/.*\/ses-modeli\//, ''));
     await r.evaluate(() =>
       Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true, effectiveType: '4g' } })
     );
-    PAKET_SUNUCU.istek.length = 0;
     await r.evaluate(() => window.sesIndirBak());
     await menuSec(E, 'bSesSec');
     await r.waitForFunction(() =>
       /^Veri tasarrufu açık/.test(document.querySelector('.ses-kart[data-tur=erkek] [data-durum]').textContent)
     );
     await r.waitForTimeout(300);
-    dogrula(PAKET_SUNUCU.istek.length === 0, 'pencere açılınca bile inmemeli: ' + PAKET_SUNUCU.istek);
+    dogrula(!istekler().length, 'pencere açılınca bile inmemeli: ' + istekler());
     await r.click('.ses-kart[data-tur=erkek] [data-is=sesDinle]');
     await toastBekle(E, /^Erkek sesi hazırlanıyor/);
     await bekle(async () => (await calanlar(E)).length === 2, { aciklama: 'dinlenmek istenen ses inince okunmadı' });
@@ -1754,10 +1765,7 @@ try {
       (await calanlar(E)).every(x => Math.abs(x.hz - 115) < 12) && (await seciliKart(E)) === 'kadin',
       '▶ o sesin örneğini okumalı, seçimi değiştirmemeli'
     );
-    dogrula(
-      PAKET_SUNUCU.istek.length === 2 && PAKET_SUNUCU.istek.every(x => /hazir-/.test(x)),
-      'veri tasarrufunda model inmemeli: ' + PAKET_SUNUCU.istek
-    );
+    dogrula(istekler().length === 2 && istekler().every(x => /hazir-/.test(x)), 'veri tasarrufunda model inmemeli: ' + istekler());
     await E.kapat();
   });
 

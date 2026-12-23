@@ -1067,12 +1067,13 @@ function sesUyut(ms) {
   }, ms);
 }
 /* "Not hazır" bandını gösterir (olay cümlesiyle), not düğmesini işaretler, titreşir ve kısa ses çalar. Bant 2 dakika göründükten sonra
-   kendiliğinden kapanır (v259): dokunulmayan telefonda sabaha dek haritanın üstünde duruyordu. "Bilgi notu"ndaki işaret kalır; telefon
-   cebe girdiyse süre, ekran açılınca baştan sayılır */
+   kendiliğinden kapanır (v259): dokunulmayan telefonda sabaha dek haritanın üstünde duruyordu. Giderken 20 sn (v261): sıradaki dönüşün
+   haritasını örtmesin. "Bilgi notu"ndaki işaret kalır; telefon cebe girdiyse süre, ekran açılınca baştan sayılır */
 const BANT = { z: 0 };
 function bantSay() {
   clearTimeout(BANT.z);
-  if (!document.hidden && $('banner').classList.contains('acik')) BANT.z = setTimeout(() => !document.hidden && bantKapat(), 120000);
+  if (document.hidden || !$('banner').classList.contains('acik')) return;
+  BANT.z = setTimeout(() => !document.hidden && bantKapat(), benimHareket().sp > 4 ? 20000 : 120000);
 }
 document.addEventListener('visibilitychange', bantSay);
 function bildir(t) {

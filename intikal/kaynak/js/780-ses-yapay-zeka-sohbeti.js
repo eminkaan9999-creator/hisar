@@ -303,34 +303,56 @@ async function asRehberdeBul(hedef) {
   } catch (_) {}
   return h;
 }
-/* Güvenli modda (001) "en yakın hastane / benzinlik / eczane": konum dışarıya gitmez, telefondaki yer dizininden bulunur (515) ve oraya
-   yol tarifi açılır (yol da telefonda hesaplanır) */
+/* "En yakın hastane / benzinlik / eczane": yer listesi telefondadır (516), konum hiçbir yere gitmez. Önümüzde yol varsa o yolun üstündeki ilk
+   yer söylenir (v261, kullanıcının isteği), pencere açılmaz: harita sürücünün önünde kalır. Yol yoksa en yakına yol tarifi açılır */
 // Kategorinin söylenişi: "benzinlik", "karakol"
 function asKatAd(kat) {
   const k = KAT.find(x => x[1] === kat);
   return kat === 'Benzinlik' || !k ? kat.toLocaleLowerCase('tr-TR') : katTekil(k);
 }
 async function asYakinYerel(kat) {
-  const ad_ = asKatAd(kat),
+  const i = KAT.findIndex(x => x[1] === kat),
+    ad_ = asKatAd(kat),
+    acil = /Hastane|Polis/.test(kat),
     ll = await asBenLL();
-  if (!asTurGecerli()) return;
+  if (!asTurGecerli() || i < 0) return;
   if (!ll) return asKonumYok();
   asKonus('En yakın ' + ad_ + ' aranıyor…', 0, { ara: true });
-  let y = null;
+  let S = null,
+    y = null;
   try {
-    y = await yaYakinTur(ll, KAT_DIZIN[kat][0][0]);
+    // yolda değilken sorulan hastane, karakol güzergahtaki değil en yakındakidir
+    S = await katBul(i, YT.nav ? 'yt' : '', acil && watchId == null && AR.w == null && !YT.nav);
+    // yolda kuş uçuşu en yakını da bilinsin: yolun üstündeki çok uzaktaysa o da söylenir
+    y = !S.yol ? S.L[0] : !S.L.length || acil ? (await yvYakin(ll, KAT[i][2], 1))[0] : null;
   } catch (_) {
     if (asTurGecerli()) return asKonus('Yer listesi indirilemedi. Bağlantınızı kontrol edip yeniden sorun.');
   }
   if (!asTurGecerli()) return;
+  const yakini = y && 'En yakın ' + ad_ + ': ' + poiAd(y) + ', kuş uçuşu ' + asKm(y.uz) + ' uzakta.';
+  if (S.yol) {
+    const p = S.L[0];
+    if (!p) return asKonus('Kalan yolda kayıtlı ' + ad_ + ' yok. ' + (yakini || ''));
+    const m = Math.abs(p.d - S.bas);
+    // hizasındaysak "0 metre ileride" denmez
+    return asKonus(
+      (acil ? 'Yolunuzdaki en yakın ' : 'Yolunuzdaki ilk ') +
+        ad_ +
+        ': ' +
+        poiAd(p) +
+        ', ' +
+        (m < 30 ? 'hemen yanınızda' : asKm(m) + (p.d < S.bas ? ' geride' : ' ileride')) +
+        (p.off > 300 ? ', yoldan ' + asKm(p.off) + ' içeride.' : p.off < 15 ? '.' : p.yan < 0 ? ', yolun solunda.' : ', yolun sağında.') +
+        (yakini && y.uz < m / 2 ? ' ' + yakini : '')
+    );
+  }
   if (!y) return asKonus('Kayıtlı ' + ad_ + ' bulunamadı.');
-  const metin = 'En yakın ' + ad_ + ': ' + y.ad + ', kuş uçuşu ' + asKm(y.uz) + ' uzakta.';
-  if (!yerKapiAcik('bYt')) return asKonus(metin);
+  if (!yerKapiAcik('bYt')) return asKonus(yakini);
   asKapat();
   try {
-    ytAc({ ad: y.ad, ll: y.ll });
+    ytAc({ ad: poiAd(y), ll: y.ll });
   } catch (_) {}
-  return asKonus(metin + ' Yol tarifi açılıyor.', 6, { penceresiz: true });
+  return asKonus(yakini + ' Yol tarifi açılıyor.', 6, { penceresiz: true });
 }
 // Kayda geçen iş (geçiş, mola) mesajdaki gibi geri sayımla yapılır: yanlış anlaşıldıysa "İptal"
 function asOnceSay(is, k, ham) {
@@ -464,7 +486,6 @@ function asMolaDurum(yer, kon) {
 // Tanınan komutu yapar ve sonucu söyler
 async function asistanYap(k, ham) {
   const yok = 'Aktif bir intikal yok.';
-  if (GUV && k.tip === 'yer') return asYakinYerel(k.kat);
   switch (k.tip) {
     case 'sonraki': {
       if (!asIntikalVar()) return asKonus(yok);
@@ -713,23 +734,8 @@ async function asistanYap(k, ham) {
       asBekleBaslat('“' + k.etiket + '” bildirimi 5 saniye içinde gidecek', 5, gonder);
       return;
     }
-    case 'yer': {
-      const i = KAT.findIndex(x => x[1] === k.kat);
-      if (i < 0) return asKonus('Bulunamadı.');
-      KS.sek = 'yakin';
-      asKonus('En yakın ' + asKatAd(k.kat) + ' aranıyor…', 0, { ara: true });
-      await katAc(i, '');
-      if (!asTurGecerli()) return;
-      asKapat(); /* liste penceresi görünsün; cevap sesli turda okunur */
-      const L_ = katVeri().sort((a, b) => a.uz - b.uz);
-      const p = L_[0];
-      if (!p) return asKonus('Yakında kayıtlı ' + asKatAd(k.kat) + ' bulunamadı.', null, { penceresiz: true });
-      return asKonus(
-        'En yakın ' + asKatAd(k.kat) + ': ' + (p.ad || p.marka || k.kat) + ', ' + asKm(p.uz) + ' uzakta. Listeyi ekranda açtım.',
-        null,
-        { penceresiz: true }
-      );
-    }
+    case 'yer':
+      return asYakinYerel(k.kat);
     case 'konvoy': {
       const L = (typeof AR !== 'undefined' && AR.L) || [];
       if (!L.length && !asIntikalVar()) return asKonus('Takip edilen konvoy yok.');

@@ -1,6 +1,9 @@
-// ===== Güzergah üstü yerler: veri (sunucudaki OSM karoları), harita simgeleri, yer ayrıntısı (#ovPoi), süzgeç (#ovPoiF) =====
-// Veri 0,1°'lik karolardır; her kayıt [enlem, boylam, tür, ad, marka, mutfak, saat, telefon, cami]. Büyük olduğu için
-// localStorage yerine önbellekte (Cache API) saklanır. Dış kaynaktan gelen adlar esc() ile ve en çok 80 harf yazılır.
+/* ===== Yol üstündeki yerler: haritadaki simgeler, yapraktaki "Yolumda" satırları, yer ayrıntısı (#ovPoi), süzgeç (#ovPoiF) =====
+   v261 (kullanıcı: "güzergah dışı benzinlik beni ilgilendirmiyor, sadece yolumdakiler"): önümüzde yolumuz varken haritada, yaprakta, kategori
+   penceresinde (520) ve sesli yanıtta (780) yalnız o yolun üstündeki, gittiğimiz yandan girilebilen yerler çıkar; yol yokken yakındakiler.
+   Yerler sitedeki kendi listemizdendir (516): sunucuya ve haritacıya istek gitmez, "hazırlanıyor" diye beklenmez, konum hiçbir yere yazılmaz.
+   Bir yer: { ll, ad, marka, tur, et: türün tam adı, d: yoldaki yeri (m), off: yola uzaklığı, yan: 1 sağda / -1 solda, oto: otoyol tesisi, saat, tel };
+   adlar dış kaynaktandır, esc() ile ve en çok 80 harf yazılır. */
 
 // Yer türleri: [simge, ad, ton, önem]. Önem 1 uzaktan (yakınlık ≥11), 2 orta (≥13), 3 yakından (≥15) görünür.
 const POI_TUR = {
@@ -39,15 +42,16 @@ const POI_GRUP = [
   ['Alışveriş ve diğer', ['mall', 'supermarket', 'atm', 'bank', 'toilets', 'place_of_worship']]
 ];
 const POI_TURLER = POI_GRUP.flatMap(g => g[1]);
-// v: karolar · L: güzergah boyuncakiler (d: güzergahtaki yeri, off: yola uzaklığı) · m: haritadaki simgeler · ak: ayrıntısı açık yer
+// K: yolun imzası → o yolun yerleri, gidiş sırasıyla (son üç yol) · Y: yol yokken haritanın ortasının çevresi (yer: neresinin)
+// m: haritadaki simgeler · ak: ayrıntısı açık yer · hazir: açılış bitti
 const POI = {
-  v: {},
-  L: [],
+  K: new Map(),
+  Y: [],
+  yer: '',
+  hazir: false,
+  hataT: 0,
   ly: L.layerGroup(),
   m: new Map(),
-  ikon: {},
-  n: -1,
-  yuk: false,
   goster: store.get('it_poiGoster') !== 0,
   filtre: store.get('it_poiFiltre') || null,
   ak: null
@@ -62,7 +66,6 @@ function yerBasaAl(x) {
 // Menü satırı bu kişiye açık mı: kurucu "kim neyi görsün"de satırı gizlediyse (hidden, yetkiUygula yazar) bu alanın
 // düğmeleri o işe ikinci kapı olmaz. Satır yoksa açık sayılır.
 function yerKapiAcik(id) {
-  if (GUV && GUV_KAPALI.includes(id)) return false; /* güvenli modda kapalı (001) */
   const s = $(id);
   return !s || !s.hidden;
 }
@@ -75,174 +78,160 @@ function yerAdKisa(s) {
 function yerKonumum() {
   return (GM.ll && Date.now() - GM.t < 120000 && GM.ll) || benimHareket().ll;
 }
-// Karodaki ham kaydı yer nesnesine çevirir
-function poiNesne(n) {
-  return { ll: [+n[0], +n[1]], tur: n[2], ad: yerAdKisa(n[3]), marka: yerAdKisa(n[4]), mutfak: n[5], saat: n[6], tel: n[7], cami: n[8] };
-}
 // Çalışma saatlerini Türkçeleştirir (OSM: Mo-Fr 08:00-18:00; Sa off)
 function poiSaat(s) {
   const G = { Mo: 'Pzt', Tu: 'Sal', We: 'Çar', Th: 'Per', Fr: 'Cum', Sa: 'Cmt', Su: 'Paz', PH: 'Bayram', off: 'kapalı' };
   return String(s || '')
     .slice(0, 120)
+    .replace(/24\/7|\b00:00-(00:00|23:59|24:00)/g, '24 saat açık')
+    .replace(/^Mo-Su(,PH)? 24/, '24')
+    .replace(/\bMo-Su(,PH)?\b/g, 'Her gün')
     .replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH|off)\b/g, x => G[x])
-    .replace(/24\/7/g, '7 gün 24 saat');
+    .replace(/(\d\d):(\d\d)/g, '$1.$2')
+    .replace(/;(?! )/g, '; ');
 }
-// Büyük veri: localStorage yerine önbellek (Cache API)
-async function poiSakla() {
-  try {
-    const c = await caches.open('hisar-veri-v1');
-    await c.put('/hisar-poi.json', new Response(JSON.stringify(POI.v), { headers: { 'Content-Type': 'application/json' } }));
-  } catch (_) {}
+// Yoldaki yerin uzaklığı: "3,4 km ileride", hizasındaysak "yanınızda"
+function yolUzak(m) {
+  return Math.abs(m) < 30 ? 'yanınızda' : kmYaz(Math.abs(m)) + (m < 0 ? ' geride' : ' ileride');
 }
-// Telefonda saklanan karoları yükler (eski localStorage kaydı silinir)
-async function poiYukleYerel() {
-  try {
-    const c = await caches.open('hisar-veri-v1'),
-      r = await c.match('/hisar-poi.json');
-    if (r) {
-      const v = await r.json();
-      POI.v = Object.assign(v, POI.v);
-    }
-  } catch (_) {}
-  try {
-    localStorage.removeItem('it_poi1');
-  } catch (_) {}
+// Yerin yazılan adı: "Opet · Kocapınar"; adı da markası da bilinmiyorsa türü
+function poiAd(p) {
+  return yerAdKisa(p.ad || p.marka || p.et || (POI_TUR[p.tur] || POI_TUR.yer)[1]);
 }
-POI.ilk = poiYukleYerel();
-// Sunucuya karo isteği (osm işlevi); 30 sn'de yanıt gelmezse vazgeçilir
-async function poiIste(k, ll) {
-  if (GUV) return null; /* güvenli mod (001): yerler OpenStreetMap'ten (sunucu üzerinden) istenmez; telefonda saklı olanlar kullanılır */
-  const ac = new AbortController(),
-    zt = setTimeout(() => ac.abort(), 30000);
-  try {
-    const r = await fetch(SB + '/functions/v1/osm', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-      body: JSON.stringify({ k, ll, tur: 'poi' }),
-      signal: ac.signal
-    });
-    return await r.json();
-  } finally {
-    clearTimeout(zt);
+
+/* ---- Yolumuzdakiler ---- */
+/* Yoldan en çok bu kadar uzaktaki yer yolumuzdadır (m). Tesisin kendisi yolun içerisindedir; hastaneye, karakola gerekirse yoldan çıkılır */
+const YOL_YAN = { services: 400, rest_area: 400, hospital: 3000, clinic: 600, police: 1000 };
+const yolPay = tur => YOL_YAN[tur] || 250;
+// Bu telefonun yoldaki yeri (m): konvoydaki araçta (intikali başka telefon yürütürken) aracın kendisininki, değilse intikalin ilerlemesi
+function yolMetre() {
+  if (watchId == null && AR.w != null && AR.ll) {
+    const p = projeKonvoy(AR.ll);
+    if (p.off < 3000) return p.d;
   }
+  return prog;
 }
-// Çizginin imzası: güzergah ya da yönü değişince yerler yeni çizgiye göre yeniden sıralanır (v259)
-function poiImza() {
-  return [yon, R.length, Math.round(CUM[CUM.length - 1] || 0)].join('|');
+/* Önümüzde yolumuz var mı: güzergah çizilmiş ve bitmemiş. Noktalar arası düz çizgi yol değildir (yol daha alınmadı). Biten intikalde (arşiv) ve
+   planlanan güzergah bu telefondan uzaktaysa (yola çıkılmadı) yakındakiler gösterilir */
+function yolumVar() {
+  if (R.length < 2 || (ROUTE || {}).src === 'düz' || document.body.classList.contains('arsiv') || CUM[CUM.length - 1] - prog < 500)
+    return false;
+  const b = watchId == null && !CS.izle && yerKonumum();
+  return !b || project(b).off < 5000;
 }
-// Güzergah boyunca karoları getirir (eksikleri sunucudan) ve güzergaha yakın yerleri ayıklar
+// Güzergahın d metresinde gidilen yol otoyol mu (dönüşlerden, 512): 1, 0; dönüşleri bilinmeyen yerde null
+function yolOtoMu(d) {
+  let y = '';
+  for (const x of ygRota()) {
+    if (x.d > d) break;
+    if (x.yol) y = x.yol;
+  }
+  return !y || !ygBilinir(d, d + 1) ? null : /^O-\d|otoyol/i.test(y) ? 1 : 0;
+}
+/* Gidilecek yol: { G: çizgi, C: metreler, a: bulunduğumuz metre, oto(d): orada otoyolda mıyız, im: imza }; yoksa null. kaynak: 'yt' yol
+   tarifinin seçili yolu, 'g' güzergah; boşsa ekranda duran */
+function yolum(kaynak) {
+  if (kaynak ? kaynak === 'yt' : document.body.classList.contains('ytAcik')) {
+    const r = YT.R[YT.sec];
+    if (!r) return null;
+    if (!r.yol) {
+      const C = [0],
+        A = [];
+      for (let i = 1; i < r.g.length; i++) C.push(C[i - 1] + hav(r.g[i - 1], r.g[i]));
+      let m = 0;
+      r.st.forEach(x => A.push([(m += +x.distance || 0), /^O-\d|otoyol/i.test(yolNo(x.ref) + ' ' + (x.name || '')) ? 1 : 0]));
+      r.yol = { G: r.g, C, oto: d => (A.find(x => x[0] > d) || [0, null])[1], im: ['yt', r.g[0], r.g.length, Math.round(m)].join('|') };
+    }
+    return Object.assign({ a: YT.nav ? YT.yer || 0 : 0 }, r.yol);
+  }
+  if (!yolumVar()) return null;
+  return { G: R, C: CUM, a: yolMetre(), oto: yolOtoMu, im: [yon, R.length, Math.round(CUM[CUM.length - 1])].join('|') };
+}
+/* Yolun a metresinden sonraki yerler, gidiş sırasıyla. Otoyolun yanından geçen yoldaki istasyona otoyoldan, otoyol tesisine de o yoldan
+   girilmez. eksik: listesi telefonda olmayan (bağlantı yokken inemeyen) bölge sayısı */
+async function yolYerleri({ G, C, oto }, a, turler) {
+  const P = new Map();
+  turler.forEach(t => P.set(yolPay(t), (P.get(yolPay(t)) || []).concat(t)));
+  const A = await Promise.all([...P].map(([pay, T]) => yvYol(G, C, Math.max(0, a), C[C.length - 1], T, { pay }))),
+    S = A.flat()
+      .filter(p => {
+        const o = p.oto == null || p.off > 400 ? null : oto(p.d);
+        return o == null || o === +p.oto;
+      })
+      .sort((x, y) => x.d - y.d);
+  S.eksik = A.reduce((t, x) => t + (x.eksik || 0), 0);
+  return S;
+}
+// Yolumuzdaki yerleri alır; çizgi aynı kaldıkça bir kez (güzergah, yönü ya da yol tarifinin yolu değişince yeniden)
 async function poiGetir() {
-  await POI.ilk;
-  if (!ROUTE || !ROUTE.G || ROUTE.G.length < 2 || ROUTE.src === 'düz' || POI.yuk) return;
+  const y = POI.hazir && !POI.yuk && Date.now() - POI.hataT > 50000 && yolum(),
+    eski = y && POI.K.get(y.im);
+  if (!y || (eski && !eski.eksik)) return;
   POI.yuk = true;
-  if (POI.imza !== poiImza()) {
-    POI.imza = poiImza();
-    POI.n = -1;
-    POI.L = [];
-  }
   try {
-    const K = karoListe(),
-      eksik = K.filter(k => !POI.v[k]);
-    if (eksik.length && navigator.onLine !== false && !GUV) {
-      const ll = lastFix || pointAt(prog);
-      const j = await poiIste(eksik.slice(0, 400), [+ll[0], +ll[1]]);
-      if (j && j.v) {
-        Object.assign(POI.v, j.v);
-        poiSakla();
-      }
-      POI.bek = (j && j.bekleyen) || 0;
-    }
-    POI.hazir = K.filter(k => POI.v[k]).length;
-    POI.top = K.length;
-    const ham = [];
-    K.forEach(k => (POI.v[k] || []).forEach(n => ham.push(n)));
-    if (ham.length !== POI.n) {
-      POI.n = ham.length;
-      poiIsle(ham);
-    }
+    const L_ = await yolYerleri(y, y.a - 1000, POI_TURLER);
+    POI.K.set(y.im, L_);
+    if (POI.K.size > 3) POI.K.delete(POI.K.keys().next().value);
+    if (L_.eksik) POI.hataT = Date.now();
   } catch (_) {
-  } finally {
-    POI.yuk = false;
+    POI.hataT = Date.now(); // bağlantı yok, liste telefonda değil: bir dakika sonra yeniden
   }
-}
-// Güzergaha yakın yerleri sıralı listeye koyar (önemli türler 2,5 km'ye, diğerleri 900 m'ye kadar)
-function poiIsle(ham) {
-  const L_ = [];
-  for (const n of ham) {
-    const t = POI_TUR[n[2]];
-    if (!t) continue;
-    const r = project([n[0], n[1]]);
-    if (r.off > (t[3] === 1 ? 2500 : 900)) continue;
-    const p = poiNesne(n);
-    p.d = r.d;
-    p.off = r.off;
-    L_.push(p);
-  }
-  L_.sort((a, b) => a.d - b.d);
-  POI.L = L_;
+  POI.yuk = false;
   poiCiz();
-  yolBilgiYaz();
+  yolYerYaz();
+  katTazele();
 }
-// Haritada görünen karolar (çok genişse boş: o yakınlıkta yer simgesi çizilmez)
-function gorunurKarolar() {
-  let b;
-  try {
-    b = map.getBounds();
-  } catch (_) {
-    return [];
-  }
-  const K = [];
-  const s = Math.floor(b.getSouth() * 10),
-    n = Math.floor(b.getNorth() * 10),
-    w = Math.floor(b.getWest() * 10),
-    e = Math.floor(b.getEast() * 10);
-  if ((n - s + 1) * (e - w + 1) > 48) return [];
-  for (let a = s; a <= n; a++) for (let o = w; o <= e; o++) K.push(a + '_' + o);
-  return K;
+/* Yaprakta "Yolumda" (yolda): sıradaki akaryakıt, mola yeri, yemek ve hastane; adı, uzaklığı ve oraya varış saati. Dokununca o türün
+   yolumuzdaki bütün yerleri açılır (520 katAc) */
+const YOL_SATIR = [
+  ['Benzinlik', ['fuel']],
+  ['Dinlenme', ['services', 'rest_area']],
+  ['Restoran', ['restaurant', 'fast_food', 'food_court']],
+  ['Hastane', ['hospital']]
+];
+function yolYerYaz() {
+  const el = $('yolYer'),
+    yolda = watchId != null || AR.w != null;
+  if (!el || (yolda && document.body.classList.contains('panel-kucuk'))) return;
+  const y = yolda ? yolum('g') : null,
+    L_ = (y && POI.K.get(y.im)) || (y && poiGetir(), []),
+    S = YOL_SATIR.map(([k, T]) => [KAT.findIndex(x => x[1] === k), L_.find(p => T.includes(p.tur) && p.d > y.a + 200)]).filter(x => x[1]);
+  sinifYaz(document.body, 'yolYerVar', S.length > 0);
+  gizle(el, !S.length);
+  htmlYaz(
+    el,
+    S.length
+      ? '<h3 class="bolum-bas">Yolumda</h3><div class="liste yalin">' +
+          S.map(([i, p]) => {
+            const m = p.d - y.a;
+            return (
+              '<button type="button" class="satir sikisik" data-kat="' +
+              i +
+              '"><span class="satir-ik ' +
+              POI_TUR[p.tur][2] +
+              '">' +
+              ik(KAT[i][0]) +
+              '</span><span class="satir-govde"><span class="satir-ad kes">' +
+              esc(poiAd(p)) +
+              '</span><span class="satir-alt kes">' +
+              esc(katAd(KAT[i])) +
+              ' · ' +
+              saatGun(yolaDevam() + (m / ortHiz(m)) * 1000) +
+              '</span></span><span class="satir-deger">' +
+              kmYaz(m) +
+              '</span></button>'
+            );
+          }).join('') +
+          '</div>'
+      : ''
+  );
 }
-// Yakınlaştırılan bölgenin eksik karolarını ister; sunucu hazırlıyorsa 20 sn sonra yeniden
-async function poiGorunum() {
-  await POI.ilk;
-  let z, c;
-  try {
-    z = map.getZoom();
-    c = map.getCenter();
-  } catch (_) {
-    return;
-  }
-  if (GUV || z < 11 || POI.gyuk || navigator.onLine === false) return;
-  const eksik = gorunurKarolar().filter(k => !POI.v[k]);
-  if (!eksik.length) return;
-  POI.gyuk = true;
-  try {
-    const j = await poiIste(eksik, [c.lat, c.lng]);
-    if (j && j.v && Object.keys(j.v).length) {
-      Object.assign(POI.v, j.v);
-      poiSakla();
-      poiCiz();
-    }
-    POI.gbek = (j && j.bekleyen) || 0;
-    if (POI.gbek) {
-      clearTimeout(POI.gt);
-      POI.gt = setTimeout(poiGorunum, 20000);
-      if (!POI.gUyari) {
-        POI.gUyari = 1;
-        toast('Bu bölgenin yerleri yükleniyor…');
-      }
-    }
-  } catch (_) {
-  } finally {
-    POI.gyuk = false;
-  }
-}
-// Türün harita simgesi (tür başına bir kez kurulur; kök 0×0, simge noktanın ortasında)
-function poiIkon(tur) {
-  if (!POI.ikon[tur]) {
-    const t = POI_TUR[tur] || POI_TUR.yer;
-    POI.ikon[tur] = L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="yer-isaret ' + t[2] + '">' + ik(t[0]) + '</div>' });
-  }
-  return POI.ikon[tur];
-}
+$('yolYer').addEventListener('click', e => {
+  const b = e.target.closest('[data-kat]');
+  if (b) katAc(+b.dataset.kat, '');
+});
+
+/* ---- Haritadaki simgeler ---- */
 // Haritanın çizilecek alanı ve yakınlığı (döndürülmüş haritada görünen kutu)
 function poiAlan() {
   try {
@@ -256,49 +245,76 @@ function poiAlan() {
     return null;
   }
 }
-// Yer simgelerini çizer: yakınlığa göre önemli türler, ızgarayla seyreltilmiş, en çok 250; değişmeyen simgeye dokunulmaz
+/* O yakınlıkta görünen en düşük önem (0: hiçbiri). Giderken ekran sade kalır: yalnız istasyon, tesis ve hastane; öbürleri "Yolumda"
+   satırlarından ve aramadan */
+function poiSeviye(z) {
+  return z < 11 ? 0 : z < 14.5 || watchId != null || AR.w != null || YT.nav ? 1 : z < 15.5 ? 2 : 3;
+}
+// Yol yokken: haritanın ortasının çevresindeki yerler (harita bir ekran boyu kayınca ya da yakınlık basamağı değişince yeniden)
+async function poiCevre() {
+  const a = POI.hazir && POI.goster && !yolum() ? poiAlan() : null,
+    sev = a ? poiSeviye(a.z) : 0;
+  if (!sev || document.hidden) return;
+  const c = haritaMerkez(),
+    adim = 360 / 2 ** Math.floor(a.z),
+    yer = [Math.round(c[0] / adim), Math.round(c[1] / adim), sev].join('|');
+  if (yer === POI.yer) return;
+  POI.yer = yer;
+  try {
+    const L_ = await yvYakin(
+      c,
+      POI_TURLER.filter(t => POI_TUR[t][3] <= sev),
+      250
+    );
+    if (POI.yer !== yer) return;
+    POI.Y = L_;
+    poiCiz();
+  } catch (_) {
+    if (POI.yer === yer) POI.yer = '';
+  }
+}
+/* Yer simgelerini çizer: yakınlığa göre önemli türler, üst üste binmeyenler, en çok 200; değişmeyen simgeye dokunulmaz. Akaryakıtın markası,
+   tesisin ve hastanenin adı simgenin altına yazılır (başka yazıya binen ad gizlenir: 110 isrAdlar) */
 function poiCiz() {
-  const gor = new Set();
-  const a = POI.goster ? poiAlan() : null;
-  const sev = !a ? 0 : a.z >= 15 ? 3 : a.z >= 13 ? 2 : a.z >= 11 ? 1 : 0;
+  const gor = new Set(),
+    a = POI.goster ? poiAlan() : null,
+    sev = a ? poiSeviye(a.z) : 0;
   if (sev) {
     if (!map.hasLayer(POI.ly)) POI.ly.addTo(map);
-    const izgara = new Set(),
-      hucre = a.z >= 15 ? 34 : a.z >= 13 ? 48 : 64;
-    let liste = [];
-    const tek = new Set();
-    gorunurKarolar().forEach(k =>
-      (POI.v[k] || []).forEach(x => {
-        const kk = x[0] + ',' + x[1];
-        if (tek.has(kk)) return;
-        tek.add(kk);
-        liste.push(poiNesne(x));
-      })
-    );
-    if (a.z < 13 || !liste.length) liste = POI.L.filter(p => p.off < (POI_TUR[p.tur][3] === 1 ? 1500 : 400));
-    liste.sort((x, y) => (POI_TUR[x.tur] || POI_TUR.yer)[3] - (POI_TUR[y.tur] || POI_TUR.yer)[3]);
+    const konan = [], // çizilen simgelerin ekrandaki yerleri: simgeler birbirine binmez
+      ara = a.z < 13 ? 44 : 34,
+      onem = p => (POI_TUR[p.tur] || POI_TUR.yer)[3],
+      y = yolum(),
+      // yoldan uzaktaki hastane listede yazar, haritada yalnız yolun kenarındakiler durur
+      liste = y ? (POI.K.get(y.im) || []).filter(p => p.d > y.a - 300 && p.off < 1000) : POI.Y.slice();
+    liste.sort((x, y) => onem(x) - onem(y));
     for (const p of liste) {
-      const t = POI_TUR[p.tur];
-      if (!t || t[3] > sev || p.tur === 'police') continue; // karakolları 110 çizer
+      if (onem(p) > sev || p.tur === 'police' || !a.b.contains(p.ll)) continue; // karakolları 110 çizer
       if (POI.filtre && !POI.filtre.includes(p.tur)) continue;
-      if (!a.b.contains(p.ll)) continue;
-      try {
-        const pt = map.latLngToContainerPoint(p.ll),
-          hk = Math.floor(pt.x / hucre) + '_' + Math.floor(pt.y / hucre);
-        if (izgara.has(hk)) continue;
-        izgara.add(hk);
-      } catch (_) {}
+      const n = map.project(p.ll, a.z);
+      if (konan.some(k => Math.abs(k.x - n.x) < ara && Math.abs(k.y - n.y) < ara)) continue;
+      konan.push(n);
       const kk = p.ll[0] + ',' + p.ll[1] + ',' + p.tur;
       gor.add(kk);
       let m = POI.m.get(kk);
       if (!m) {
-        m = L.marker(p.ll, { icon: poiIkon(p.tur), zIndexOffset: 150, keyboard: false });
+        const t = POI_TUR[p.tur] || POI_TUR.yer,
+          ad_ = onem(p) === 1 ? esc((p.tur === 'fuel' && p.marka) || poiAd(p)) : '';
+        m = L.marker(p.ll, {
+          icon: L.divIcon({
+            className: '',
+            iconSize: [0, 0],
+            html: '<div class="yer-isaret ' + t[2] + '">' + ik(t[0]) + (ad_ ? '<span>' + ad_ + '</span>' : '') + '</div>'
+          }),
+          zIndexOffset: 150,
+          keyboard: false
+        });
         m.on('click', () => poiDetay(m._p));
         POI.m.set(kk, m);
         POI.ly.addLayer(m);
       }
       m._p = p;
-      if (gor.size >= 250) break;
+      if (gor.size >= 200) break;
     }
   }
   for (const [kk, m] of POI.m)
@@ -306,6 +322,7 @@ function poiCiz() {
       POI.ly.removeLayer(m);
       POI.m.delete(kk);
     }
+  if (a && a.z >= 12.5) isrAdlar(a.z);
 }
 // Mesafeyi gösterge biçimine çevirir: "12.4<small>km</small>"
 function poiMesafe(m) {
@@ -327,14 +344,11 @@ function poiDetay(p) {
     }
   }
   POI.ak = p;
-  const ad_ = yerAdKisa(p.ad || p.marka || t[1]);
-  const alt =
-    p.tur === 'yer'
-      ? yerAdKisa(p.alt || 'Aranan yer')
-      : [t[1], p.marka && p.ad && p.marka !== p.ad ? yerAdKisa(p.marka) : '', p.cami && p.tur !== 'place_of_worship' ? 'camisi var' : '']
-          .filter(Boolean)
-          .join(' · ');
-  htmlYaz($('pdBas'), esc(ad_) + '<small>' + esc(alt) + '</small>');
+  const ad_ = poiAd(p),
+    // ad markayı zaten taşır ("Opet · Kocapınar"); adı olmayan yerde başlık türüdür, altına yinelenmez
+    tur = yerAdKisa(p.et || t[1]),
+    alt = p.tur === 'yer' ? yerAdKisa(p.alt || p.et || 'Aranan yer') : tur === ad_ ? '' : tur;
+  htmlYaz($('pdBas'), esc(ad_) + (alt ? '<small>' + esc(alt) + '</small>' : ''));
   const gos = (ad, sayi) =>
     '<div class="gosterge kucuk"><span class="gosterge-ad">' + ad + '</span><b class="gosterge-sayi">' + sayi + '</b></div>';
   let g = '',
@@ -358,30 +372,7 @@ function poiDetay(p) {
     '</span><span class="satir-alt">' +
     etiket +
     '</span></span></div>';
-  const MT = {
-    turkish: 'Türk mutfağı',
-    kebab: 'Kebap',
-    pizza: 'Pizza',
-    burger: 'Burger',
-    chicken: 'Tavuk',
-    coffee_shop: 'Kahve',
-    regional: 'Yöresel',
-    fish: 'Balık',
-    pide: 'Pide',
-    lahmacun: 'Lahmacun',
-    doner: 'Döner',
-    soup: 'Çorba',
-    breakfast: 'Kahvaltı'
-  };
-  const mut = String(p.mutfak || '')
-    .split(';')
-    .map(x => MT[x.trim()] || x.trim())
-    .filter(Boolean)
-    .join(', ')
-    .slice(0, 80);
-  let s = '';
-  if (p.saat) s += sat('saat', poiSaat(p.saat), 'Çalışma saatleri');
-  if (mut) s += sat('lokanta', mut, 'Mutfak');
+  const s = p.saat ? sat('saat', poiSaat(p.saat), 'Çalışma saatleri') : '';
   htmlYaz($('pdIc'), (g ? '<div class="gostergeler">' + g + '</div>' : '') + not_ + (s ? '<div class="liste">' + s + '</div>' : ''));
   const tel = String(p.tel || '')
     .split(/[;,]/)[0]
@@ -403,6 +394,7 @@ function poiDetay(p) {
   gizle($('pdGit'), gitYok);
   gizle($('pdDurak'), durakYok);
   gizle($('pdYol'), yolYok);
+  sinifYaz($('pdYol'), 'ana', gitYok); // kartta tek dolu düğme: "Buraya yola çık", o yoksa "Yol tarifi"
   gizle($('pdAlt'), p.yalin || (durakYok && yolYok && gitYok)); // radar ve bildirilen (110) bir hedef değildir
   $('pdYol').href = 'geo:' + (+p.ll[0]).toFixed(6) + ',' + (+p.ll[1]).toFixed(6);
   pencereAc('ovPoi');
@@ -419,6 +411,7 @@ function yerOdakla(ll) {
     }
     haritaGez();
     document.body.classList.add('yerAcik');
+    evYaz(); // ana ekran çekilir; iğnenin yeri tam ekran haritaya göre hesaplanır (562)
     const z = Math.max(map.getZoom(), 14),
       sh = $('ovPoi').querySelector('.sheet'),
       kart = sh && innerHeight > innerWidth ? sh.offsetHeight : 0 /* yatayda kart sağ sütundadır */,
@@ -450,10 +443,7 @@ document.addEventListener('pencere:kapandi', e => {
   }
 });
 // Ayrıntısı açık yerin adı
-function poiAkAd() {
-  const p = POI.ak;
-  return p ? yerAdKisa(p.ad || p.marka || (POI_TUR[p.tur] || POI_TUR.yer)[1]) : '';
-}
+const poiAkAd = () => (POI.ak ? poiAd(POI.ak) : '');
 // "Yol tarifi": açık yere yol tarifi
 function poiYolTarifi(e) {
   if (e) e.preventDefault();
@@ -484,10 +474,6 @@ function poiDurak() {
 function poiMola() {
   pencereKapat('ovPoi');
   molaSor();
-}
-// Sıradaki önemli yerler (yol şeridi için)
-function poiSiradaki(tur) {
-  return POI.L.find(p => tur.includes(p.tur) && p.d > prog + 200);
 }
 // Süzgeç penceresinin içeriği (ilk açılışta bir kez kurulur)
 function poiFiltreKur() {
@@ -556,7 +542,7 @@ function poiFiltreKaydet() {
   POI.filtre = s_.length === POI_TURLER.length ? null : s_;
   store.set('it_poiFiltre', POI.filtre);
   poiCiz();
-  yolBilgiYaz();
+  poiCevre();
   pencereKapat('ovPoiF');
   toast(
     !POI.goster
@@ -580,11 +566,17 @@ try {
         POI.sonT = Date.now();
       } catch (_) {}
       poiCiz();
-      poiGorunum();
+      poiGetir();
+      poiCevre();
     }, 250);
   });
 } catch (_) {}
-setTimeout(poiGetir, 6000);
+// Yer listesine açılıştan 6 sn sonra bakılır: açılışı bekletmesin
+setTimeout(() => {
+  POI.hazir = true;
+  poiGetir();
+  poiCevre();
+}, 6000);
 setInterval(() => {
-  if (!document.hidden && ROUTE && ROUTE.G && (POI.n < 0 || POI.hazir < POI.top || POI.imza !== poiImza())) poiGetir();
+  if (!document.hidden) poiGetir();
 }, 60000);

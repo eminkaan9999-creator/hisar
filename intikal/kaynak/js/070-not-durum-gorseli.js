@@ -253,7 +253,7 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
   g.clip();
   if (alt && alt.cv) g.drawImage(alt.cv, 0, 0);
   else {
-    g.fillStyle = '#e9e5dd';
+    g.fillStyle = '#e6eaf0';
     g.fillRect(0, 0, mw, mh);
   }
   // güzergâh: gölge, koyu kenar, kalan mavi, geçilen yeşil (ana haritadaki gibi, css --yol…); kalan yolda gidiş yönü okları
@@ -322,7 +322,7 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
     g.fillStyle = p.s === 'gec' ? '#46b580' : p.s === 'bur' ? '#ffc94a' : son ? '#d9363e' : '#fff';
     g.fill();
     g.lineWidth = 6;
-    g.strokeStyle = p.s === 'gec' || son ? '#fff' : '#12170f';
+    g.strokeStyle = p.s === 'gec' || son ? '#fff' : '#0f1626';
     g.stroke();
   });
   // nokta yazıları: önce varış, çıkış, sıradaki ve bulunulan; sonra öbürleri sırayla. Sığmayan yalnız koduyla, o da sığmazsa yazısız
@@ -350,7 +350,7 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
         by = Math.max(r.y, Math.min(p.y, r.y + r.h));
       g.lineCap = 'round';
       [
-        ['#12170f', 7],
+        ['#0f1626', 7],
         ['#fff', 3]
       ].forEach(([c, w]) => {
         g.strokeStyle = c;
@@ -364,13 +364,13 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
     g.shadowColor = 'rgba(0,0,0,.45)';
     g.shadowBlur = 12;
     g.shadowOffsetY = 3;
-    tvKutu(g, r.x, r.y, r.w, r.h, 14, '#10150e');
+    tvKutu(g, r.x, r.y, r.w, r.h, 14, '#0f1626');
     g.shadowColor = 'transparent';
     g.shadowBlur = g.shadowOffsetY = 0;
     tvKutu(g, r.x, r.y, r.w, r.h, 14, null, 'rgba(255,255,255,.24)');
     let x = r.x + (w1 ? 6 : 14);
     if (w1) {
-      tvKutu(g, x, r.y + 6, w1, r.h - 12, 9, p.s === 'gec' ? '#1f8f50' : p.s === 'bur' ? '#ffc94a' : k === last() ? '#c5303a' : '#3a4532');
+      tvKutu(g, x, r.y + 6, w1, r.h - 12, 9, p.s === 'gec' ? '#1f8f50' : p.s === 'bur' ? '#ffc94a' : k === last() ? '#c5303a' : '#3a4a66');
       g.font = F1;
       g.fillStyle = p.s === 'bur' ? '#1c1705' : '#fff';
       g.fillText(kd, x + 12, r.y + r.h / 2 + 1);
@@ -394,7 +394,7 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
       r = yerlestir(x, y, g.measureText(t).width + 26, 42);
     if (!r) return;
     tvKutu(g, r.x, r.y, r.w, r.h, 9, '#fff', '#1f6fd6');
-    g.fillStyle = '#171c12';
+    g.fillStyle = '#111a2b';
     g.fillText(t, r.x + 13, r.y + r.h / 2 + 1);
   });
   // harita inmediyse ya da yazısızsa (uydu karoları) yer adları telefondaki listelerden: ülkeler, il ve ilçe merkezleri, yurt dışındaki
@@ -507,7 +507,7 @@ function gorselAracIsaret(g, x, y, r, ust, yon, simge, renk, hale) {
   g.strokeStyle = renk;
   g.stroke();
   if (!(ust && tvCiz(g, 'u-' + ust, x, y, r * 1.62, { don: yon || 0 })))
-    tvCiz(g, 'i-' + (simge || 'konvoy'), x, y, r * 1.15, { renk: '#171c12', kal: 2.2 });
+    tvCiz(g, 'i-' + (simge || 'konvoy'), x, y, r * 1.15, { renk: '#111a2b', kal: 2.2 });
   g.restore();
 }
 // Konvoydaki öbür araçlar (480): konumu son 15 dakikada gelenler {ll, yon, u, ik, plaka}
@@ -709,12 +709,12 @@ function gorselVeri() {
   return V;
 }
 const GR = {
-  zemin: '#0c110b',
-  kart: '#161c14',
-  kenar: '#2e3829',
-  yazi: '#fdfaf0',
-  yazi2: '#d2d0c0',
-  yazi3: '#a1a591',
+  zemin: '#0a101d',
+  kart: '#131c2e',
+  kenar: '#2a3852',
+  yazi: '#f8fafd',
+  yazi2: '#ccd5e3',
+  yazi3: '#98a5ba',
   altin: '#e0bd6e',
   bitti: '#46b580',
   yol: '#46b580',
@@ -771,8 +771,8 @@ function gorselBaslik(g, V, W, M) {
   }
   const H = 212 + S.length * 64,
     z = g.createLinearGradient(0, 0, 0, H);
-  z.addColorStop(0, '#0f2418');
-  z.addColorStop(1, '#1f4a35');
+  z.addColorStop(0, '#0e1d38');
+  z.addColorStop(1, '#234675');
   g.fillStyle = z;
   g.fillRect(0, 0, W, H);
   tvKontur(g, 0, 0, W, H, '#f3dda0', 0.13);
@@ -822,7 +822,7 @@ function gorselDurum(g, V, x, y, w) {
   g.arc(cx, cy, 40, 0, 7);
   g.fill();
   tvCiz(g, 'i-' + (V.kon ? 'otel' : { bitti: 'damali-bayrak', mola: 'kahve', yol: 'navigasyon', hazir: 'onay' }[V.ton]), cx, cy, 44, {
-    renk: '#0c110b',
+    renk: '#0a101d',
     kal: 2.4
   });
   const tx = x + 128,
@@ -868,7 +868,7 @@ function gorselDurum(g, V, x, y, w) {
     g.fillStyle = p.s === 'gec' ? '#eafff2' : p.s === 'bur' ? '#ffc94a' : '#fff';
     g.fill();
     g.lineWidth = uc ? 6 : 4;
-    g.strokeStyle = p.s === 'gec' ? '#1f6a48' : p.k === V.N.length - 1 ? '#d9363e' : '#0c110b';
+    g.strokeStyle = p.s === 'gec' ? '#1f6a48' : p.k === V.N.length - 1 ? '#d9363e' : '#0a101d';
     g.stroke();
   });
   // araç yolun üstünde, gidiş yönüne (sağa) dönük

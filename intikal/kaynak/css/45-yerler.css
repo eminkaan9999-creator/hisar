@@ -12,11 +12,12 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border: 2px solid var(--yazi);
   border-radius: 50%;
   background: var(--ton, var(--yuzey-4));
   color: var(--koyu);
-  box-shadow: var(--golge-1);
+  box-shadow:
+    0 0 0 1.5px var(--t-zemin),
+    0 2px 5px 1px rgba(0, 0, 0, 0.35);
 }
 .yer-isaret::before {
   content: '';
@@ -28,6 +29,24 @@
   width: 16px;
   height: 16px;
   stroke-width: 2.2;
+}
+/* adı (akaryakıtta markası) simgenin altında; görünmesi 40 .isr ile aynı kurala bağlı */
+.yer-isaret > span {
+  position: absolute;
+  top: 32px;
+  left: 50%;
+}
+/* yaprakta "Yolumda": sıradaki akaryakıt, mola yeri, yemek, hastane (470). Aynı türlerin çipi o sırada yinelenmez */
+.yol-yer > .liste {
+  gap: 0;
+}
+.yol-yer > .liste > .satir {
+  padding-inline: 2px;
+}
+body.panel-kucuk .yol-yer,
+body.komutan .yol-yer,
+body.yolYerVar .ara-cipler > [data-yol] {
+  display: none;
 }
 /* süzgeçteki "Tümünü seç/kaldır": dar ekranda sayım yazısı sarar, düğme bölünmez */
 .yer-hepsi {

@@ -42,7 +42,7 @@
 .ov[data-tur=tam]{padding-top:0}
 .ov[data-tur=tam]>.sheet{max-width:none;height:100%;padding-top:var(--ga-ust);border:0;border-radius:0;animation-name:pencere-tam}
 /* iPhone'da saat ve pil yazısı hep beyazdır: açık görünümde tam ekran pencerenin o şeridi koyu kalır */
-[data-tema=acik] .ov[data-tur=tam]>.sheet{background-image:linear-gradient(#16201a,#16201a);background-repeat:no-repeat;background-size:100% var(--ga-ust)}
+[data-tema=acik] .ov[data-tur=tam]>.sheet{background-image:linear-gradient(#10203c,#10203c);background-repeat:no-repeat;background-size:100% var(--ga-ust)}
 .ov[data-tur=tam] .p-bas{min-height:var(--ustbaslik-y);padding-top:4px;border-bottom:1px solid var(--cizgi)}
 .ov[data-tur=tam] .p-bas::before,.ov[data-tur=orta] .p-bas::before{content:none}
 .ov[data-tur=tam] .p-sabit,.ov[data-tur=tam] .p-govde{padding-top:var(--b3)}

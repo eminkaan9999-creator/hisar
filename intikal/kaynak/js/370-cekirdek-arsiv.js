@@ -90,7 +90,7 @@ function rotaKatmanUygula() {
     } catch (_) {}
     if (gizli === RC.rotaGizli) return;
     RC.rotaGizli = gizli;
-    const kat = [lyGolge, lyCase, lyRem, lyPas, lyUcC, lyUc].concat(typeof pins !== 'undefined' ? pins : []);
+    const kat = [lyGolge, lyCase, lyPasG, lyUcC, lyRem, lyPas, lyUc].concat(typeof pins !== 'undefined' ? pins : []);
     kat.forEach(l => {
       if (gizli) {
         if (map.hasLayer(l)) map.removeLayer(l);
@@ -206,8 +206,8 @@ const NAVP = { ust: 0, alt: 0, alan: '', t: 0 };
    de alır). Gövdeye yazılınca her değişiklikte sayfanın tamamının (≈900 öğe) stili yeniden hesaplanıyordu: açılışta dört kez, sonra panel
    her boy değiştirdiğinde (v248). Değişkeni kullanan yeni CSS kuralının öğesi buraya eklenir. */
 const OLCU_KIM = {
-  '--hh': '.ana-ust,.bant,.ana-uyari,.panel,.ses-kure,.toast',
-  '--ph': '.ana-alt,.leaflet-top.leaflet-left,.toast,.ses-kure',
+  '--hh': '.ana-harita,.ev-golge,.ana-ust,.bant,.ana-uyari,.panel,.ses-kure,.toast',
+  '--ph': '.ana-harita,.ana-alt,.leaflet-top.leaflet-left,.toast,.ses-kure',
   '--pp': '.yt-alt',
   '--fb': '.ses-kure',
   '--yt-alt-y': '.bant,.ana-uyari'
@@ -325,16 +325,20 @@ try {
         akt = watchId != null || (!kesik && CS.izle && typeof konvoyCanli === 'function' && konvoyCanli());
       sinifYaz(document.body, 'hareket', !!(akt && R.length));
       if (kesik && R.length && !(prog > 0 && CUM[CUM.length - 1] - prog < YAKIN)) bantYaz(-1, false);
-      const v = Math.max(0, Math.round((speed || 0) * 3.6));
+      // konvoydaki araçta gösterge kendi hızıdır (v261): sürücü öndeki konvoyun hızını kendi hızı sanıyordu
+      const ar = watchId == null && AR.w != null ? benimHareket() : null,
+        hz = ar ? ar.sp : speed || 0,
+        v = Math.max(0, Math.round(hz * 3.6));
       // bir buçuk dakikadır duruyor (ışıkta beklemek değil): küçük panelde "Mola ver" çıkar
       CS.durB = watchId != null && v < 3 ? CS.durB || Date.now() : 0;
       sinifYaz(document.body, 'duruyor', !!CS.durB && Date.now() - CS.durB > 90000);
       if (!akt) return;
       /* takipte konum kesilince son hız ekranda kalmaz: giderken 10 sn, dururken 30 sn konum gelmezse "–" (GPS kipindeki
          kural, 280 gpsHizEski); yeni konumla hız geri gelir */
-      const eski = watchId != null && (!lastFixT || Date.now() - lastFixT > ((speed || 0) > 0 ? 10000 : 30000));
+      const hzT = ar ? ar.t : watchId != null ? lastFixT : Date.now(),
+        eski = !hzT || Date.now() - hzT > (hz > 0 ? 10000 : 30000);
       yazi($('nhV'), eski ? '–' : String(isFinite(v) ? (v < 3 ? 0 : v) : 0));
-      yazi($('navHiz').querySelector('small'), watchId != null ? 'km/sa' : 'konvoy');
+      yazi($('navHiz').querySelector('small'), ar || watchId != null ? 'km/sa' : 'konvoy');
       hizHalka(eski ? 0 : v, hzSinir());
       const tot = CUM[CUM.length - 1],
         kal = kalanYol(tot);

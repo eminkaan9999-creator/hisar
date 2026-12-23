@@ -410,8 +410,9 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   height: 17px;
   stroke-width: 2.2;
 }
-/* karakolun adı ve bildirimin yaşı: açık zeminli küçük etiket (koyu haritada da okunur) */
-.isr > span {
+/* karakolun, kameranın ve yerin (45 .yer-isaret) adı, bildirimin yaşı: açık zeminli küçük etiket (koyu haritada da okunur) */
+.isr > span,
+.yer-isaret > span {
   top: 18px;
   left: 0;
   display: none;
@@ -429,7 +430,8 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   -webkit-line-clamp: 2;
 }
 .isr-yakin .isr-polis:not(.adsiz) > span,
-.isr-orta .isr-kam:not(.adsiz) > span:not(:empty) {
+.isr-orta .isr-kam:not(.adsiz) > span:not(:empty),
+.isr-orta .yer-isaret:not(.adsiz) > span {
   display: -webkit-box;
 }
 .leaflet-container:not(.isr-uzak) .isr-bild > span {
@@ -447,17 +449,13 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   vertical-align: -0.25em;
 }
 
-/* ── Panel: yol bilgisi (radar, ışık ve yer çipleri; yalnız yer çipine dokunulur) ── */
-/* Çipler eşit sütunlarda dizilir (telefonda iki, geniş ekranda daha çok): yatay kaydırmada sağdaki çip yarım görünüp gözden
-   kaçıyordu, doğal genişlikte ise dar ekranda her çip ayrı satıra düşüp yol bilgisi panelin görünen kısmından taşıyordu.
-   Sütuna sığmayan yazı "…" ile kısalır; yerin tam adı çipin ekran okuyucu etiketinde ve dokununca açılan ayrıntıdadır. */
+/* ── Panel: yol bilgisi (kamera, gişe, ışık ve bildirilenler; dokunulmaz). Yazı kısalmaz: sığmayan çip alt satıra geçer ── */
 .hrt-yol {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  flex-wrap: wrap;
   overflow-x: visible;
 }
 .hrt-yol > .cip {
-  min-width: 0;
+  max-width: 100%;
   padding: 0 var(--b2);
   font-size: var(--y13);
 }

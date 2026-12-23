@@ -15,6 +15,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { SahteSunucu, sha256hex, istekOzeti } from './sahte-sunucu.mjs';
+import { yerDosyalari } from './yer-dosyasi.mjs';
 
 export { SahteSunucu, sha256hex, istekOzeti };
 
@@ -222,6 +223,8 @@ let _telefonNo = 0;
  * @param {object}  [sec.dis]            bu telefona özel üçüncü taraf sahte ayarları (bkz. sahte-sunucu.mjs → bagla)
  * @param {object|'gercek'} [sec.isaret] haritadaki ışık, kamera ve karakollar (isaretDosyasi biçiminde); varsayılan: hiçbiri (gerçek bir radar
  *                                       sınamanın ortasında uyarı vermesin) · 'gercek': uygulamanın kendi dosyası
+ * @param {object[]|Function|'gercek'} [sec.yer]  yer listesi (yer-dosyasi.mjs: [{ ll, tur, marka, ad, yon, oto, … }]); varsayılan: hiç yer yok ·
+ *                                       işlev: dosya adı → içeriği (boş: 404) · 'gercek': uygulamanın kendi listesi (harita-tr/yer-…)
  */
 export async function telefonAc(browser, sunucu, sec = {}) {
   const s = { ad: 'telefon' + ++_telefonNo, kurulumYolu: sec.kurulum ? 'link' : 'yok', konum: [39.7079, 34.4588], konumIzni: true, konumKipi: 'sahte', serviceWorkers: 'block', vektorHarita: false, guvenliMod: false, diyalog: 'kabul', ac: true, linkEki: '', ...sec };
@@ -237,6 +240,14 @@ export async function telefonAc(browser, sunucu, sec = {}) {
   if (s.isaret !== 'gercek') {
     const isaret = isaretDosyasi(s.isaret);
     await context.route('**/harita-tr/isaret-*.json.gz', r => r.fulfill({ contentType: 'application/gzip', body: isaret }));
+  }
+  if (s.yer !== 'gercek') {
+    const D = typeof s.yer === 'function' ? null : yerDosyalari(s.yer);
+    await context.route('**/harita-tr/yer-*/**', r => {
+      const ad = r.request().url().replace(/^.*\/harita-tr\/yer-[^/]+\/|\?.*$/g, ''),
+        d = D ? D[ad] : s.yer(ad);
+      return r.fulfill(d ? { contentType: 'application/gzip', body: d } : { status: 404, body: 'yok' });
+    });
   }
   /* setOffline yalnız tarayıcının ağını keser: sahte sunucunun tarayıcı içinde yakaladığı istekler (Supabase, üçüncü taraf, kısa link)
      yine yanıtlanırdı. Çevrimdışıyken bağlamdaki bütün istekler "bağlantı yok" hatasıyla kesilir (sonra kurulan yakalama önce çalışır;
@@ -635,6 +646,21 @@ export async function anaEkran(telefon) {
   await p.evaluate(CEKMECE_KAPAT);
   for (let i = 0; i < 6 && (await pencereKapat(telefon)); i++);
   await p.waitForFunction(() => !document.querySelector('.ov.open') && !document.querySelector('#cekmece.acik'));
+  // tam ekran açılmış haritadan (boştayken) ana ekrana (v261); yatayda ve biten intikalin görünümünde dönülecek ekran yoktur
+  if (await p.evaluate(() => document.body.classList.contains('evh') && !document.body.classList.contains('akGoster') && !!document.getElementById('evDon').offsetParent)) {
+    await p.evaluate(() => document.getElementById('evDon').click());
+    await p.waitForFunction(() => document.body.classList.contains('ev') && !document.body.classList.contains('ev-gec'));
+  }
+}
+/**
+ * Boştaki telefonda ana ekrandaki haritayı tam ekran açar (v261): ana ekranda harita düğmeleri, yaprak ve yer çipleri görünmez. Harita zaten
+ * tam ekransa (yolda, izlerken, yatayda) bir şey yapmaz.
+ */
+export async function haritaAc(telefon) {
+  const p = telefon.page;
+  if (!(await p.evaluate(() => document.body.classList.contains('ev')))) return;
+  await p.evaluate(() => document.getElementById('evAc').click());
+  await p.waitForFunction(() => document.body.classList.contains('evh') && !document.body.classList.contains('ev-gec'));
 }
 /**
  * Menüden bir öğe seçer. `id`: menü düğmesinin kimliği (MENU içindekilerden biri: 'bKd', 'bHizli' …).
@@ -1087,6 +1113,7 @@ export async function intikalBaslat(telefon, { panelKucuk = false, yeni = false 
 /** Alttaki paneli olağan boya açar (yola çıkınca harita görünsün diye küçülür: v248). */
 export async function panelAc(telefon) {
   const p = telefon.page;
+  await haritaAc(telefon); // ana ekranda yaprak yoktur
   for (let i = 0; i < 5 && (await p.evaluate(() => document.body.classList.contains('panel-kucuk'))); i++) {
     await p.evaluate(() => document.getElementById('tutamak').click());
     await p.waitForTimeout(450);

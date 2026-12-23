@@ -39,7 +39,8 @@ const PANEL = { kucult: () => {}, degis: () => {} }; // kucult: yola çıkınca 
         if (ic) ic.scrollTop = 0;
       } else
         try {
-          noktaListYaz(); // kapalı yaprakta yazılmaz (100)
+          noktaListYaz(); // kapalı yaprakta yazılmaz (100, 470)
+          yolYerYaz();
         } catch (_) {}
     }
     const fark = Math.round(ust0 - P.getBoundingClientRect().top);

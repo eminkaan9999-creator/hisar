@@ -177,6 +177,7 @@ function ytKapat() {
   YT.ly.clearLayers();
   YT.lp.clearLayers();
   YT.R = [];
+  poiCiz(); // haritadaki yerler yeniden güzergahınkiler olur (470)
   geriSil('yolTarifi');
   if (ARA.secim && pencereAcikMi('ovAra')) pencereKapat('ovAra');
   if (YT.takip && watchId != null) {
@@ -462,10 +463,12 @@ async function ytHesapla() {
 // Yolları, süre balonlarını ve noktaları çizer; istenirse haritayı üst ve alt katmanın arasına sığdırır
 function ytCiz(sigdir) {
   YT.ly.clearLayers();
+  poiCiz(); // bu yolun üstündeki yerler (470)
+  poiGetir();
   const R_ = YT.R,
     s = R_[YT.sec];
   const mavi = ytRenk('--mavi', '#8abaf0'),
-    zemin = ytRenk('--zemin', '#070a07'),
+    zemin = ytRenk('--zemin', '#070b13'),
     soluk = ytRenk('--yazi-3', '#9ca08d');
   R_.forEach((rt, i) => {
     if (i === YT.sec) return;

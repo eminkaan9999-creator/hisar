@@ -57,29 +57,6 @@ const ISR_BILD = {
 };
 // Bir konumun 0,1° bölge anahtarı
 const karoK = (a, o) => Math.floor(a * 10) + '_' + Math.floor(o * 10);
-// Güzergâhın geçtiği bölgelerin anahtarları (sırasıyla, tekrarsız)
-function karoListe() {
-  const G = ROUTE.G,
-    K = [],
-    gor = new Set();
-  const ek = (a, o) => {
-    const k = karoK(a, o);
-    if (!gor.has(k)) {
-      gor.add(k);
-      K.push(k);
-    }
-  };
-  for (let i = 0; i < G.length; i++) {
-    ek(G[i][0], G[i][1]);
-    if (i + 1 < G.length) {
-      const da = G[i + 1][0] - G[i][0],
-        dob = G[i + 1][1] - G[i][1],
-        n = Math.ceil(Math.max(Math.abs(da), Math.abs(dob)) / 0.003);
-      for (let j = 1; j < n; j++) ek(G[i][0] + (da * j) / n, G[i][1] + (dob * j) / n);
-    }
-  }
-  return K;
-}
 // Listeyi açar (açılıştan 5 sn sonra); inemezse 1, 2, 4… en çok 10 dakika sonra yeniden dener
 async function isrYukle() {
   try {
@@ -380,13 +357,16 @@ function isrCiz() {
     }
   if (z >= 12.5) isrAdlar(z);
 }
-/* Yan yana duran kameraların adları birbirine biniyordu: başka bir simgeye ya da ada binen ad yazılmaz (yakınlaşınca görünür, dokununca kartında
-   yazar). Görünen ad harita kaydıkça yerini bırakmaz: işaretler konuluş sırasıyla bakılır */
+/* Yan yana duran kameraların ve yerlerin (470) adları birbirine biniyordu: başka bir simgeye ya da ada binen ad yazılmaz (yakınlaşınca görünür,
+   dokununca kartında yazar). Görünen ad harita kaydıkça yerini bırakmaz: işaretler konuluş sırasıyla bakılır */
 function isrAdlar(z) {
-  const M = [...ISR.m.values()].map(m => [map.project(m.getLatLng(), z), m.getElement() && m.getElement().firstElementChild]),
+  const M = [...ISR.m.values(), ...POI.m.values()].map(m => [
+      map.project(m.getLatLng(), z),
+      m.getElement() && m.getElement().firstElementChild
+    ]),
     K = M.map(([p]) => [p.x - 14, p.y - 14, p.x + 14, p.y + 14]);
   M.forEach(([p, e], i) => {
-    const s = e && e.matches(z < 14.5 ? '.isr-kam' : '.isr-kam,.isr-polis') && e.querySelector('span');
+    const s = e && e.matches(z < 14.5 ? '.isr-kam,.yer-isaret' : '.isr-kam,.isr-polis,.yer-isaret') && e.querySelector('span');
     if (!s || !s.textContent) return;
     const en = s.textContent.length * 6.4 + 10,
       w = Math.min(en, 124) / 2,
@@ -548,13 +528,12 @@ function isrKorYazi() {
   return 'Hız koridoru' + (h ? ' · ortalama ' + Math.round(h) : '') + (s ? ' · sınır ' + s : '') + ' · ' + isrMesafe(Math.max(0, x.uz - m));
 }
 const isrKorAsti = () => !!ISR.k && ISR.k.h > (isrSinir(ISR.k.x.b) || 999) + 1;
-// Paneldeki yol bilgisi: hız koridoru, bildirilen, sıradaki kamera ve gişe, 5 km içindeki ışıklar ve güzergâh üstündeki ilk yakıt / mola / yemek / hastane (dokununca ayrıntı)
+// Paneldeki yol bilgisi: hız koridoru, bildirilen, sıradaki kamera ve gişe, 5 km içindeki ışıklar; altında "Yolumda" satırları (470)
 function yolBilgiYaz() {
   const el = $('yolBilgi');
   if (!el) return;
   isrGuzergah();
-  const mesafe = isrMesafe;
-  /* çip yazısı: dar sütuna sığmazsa "…" ile kısalır; gizli ön ek ekran okuyucuya neyin yazıldığını söyler */
+  // gizli ön ek ekran okuyucuya neyin yazıldığını söyler
   const yazi = (gizli, gorunen) =>
     '<span class="hrt-yazi">' + (gizli ? '<span class="gorunmez">' + gizli + '</span>' : '') + gorunen + '</span>';
   const cip = (simge, gizli, gorunen, ton) =>
@@ -583,26 +562,6 @@ function yolBilgiYaz() {
       }
       if (n) t += cip('trafik-isigi', 'Trafik ışığı: ', n + ' ışık (5 km)');
     }
-    try {
-      [
-        [['fuel'], 'yakit', 'Yakıt'],
-        [['services', 'rest_area'], 'kahve', 'Mola yeri'],
-        [['restaurant', 'fast_food', 'food_court'], 'lokanta', 'Yemek'],
-        [['hospital'], 'hastane', 'Hastane']
-      ].forEach(([tr, simge, tur]) => {
-        const p = poiSiradaki(tr);
-        if (p)
-          t +=
-            '<button type="button" class="cip" data-poi="' +
-            POI.L.indexOf(p) +
-            '" aria-label="' +
-            esc(tur + ': ' + (p.ad || '') + ' ' + mesafe(p.d - prog)) +
-            '">' +
-            ik(simge) +
-            yazi('', mesafe(p.d - prog) + (p.ad ? ' · ' + esc(p.ad.slice(0, 40)) : '')) +
-            '</button>';
-      });
-    } catch (_) {}
   } else if (ISR.on) {
     // güzergahın dışında: yalnız önümüzdeki yolda görülen
     const { tur, x, m } = ISR.on;
@@ -615,11 +574,5 @@ function yolBilgiYaz() {
     el.dataset.h = t;
     el.innerHTML = t;
   }
+  yolYerYaz();
 }
-/* yol bilgisindeki yer çiplerine tek dinleyici (her çizimde yeniden bağlanmaz) */
-$('yolBilgi').addEventListener('click', e => {
-  const b = e.target.closest('[data-poi]');
-  if (!b) return;
-  const p = POI.L[+b.dataset.poi];
-  if (p) poiDetay(p);
-});

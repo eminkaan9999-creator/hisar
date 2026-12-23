@@ -1423,6 +1423,7 @@ async function tekrarBolumu(dunya) {
   });
   const n0 = await aracSayisi(A);
   await intikalDurdur(A);
+  await panelAc(A); // intikal bitince ana ekran gelir, yaprak harita açılınca görünür
   const n1 = await aracSayisi(A);
   dogrula(n0 > 1 && n1 === n0 - 1, 'intikal durunca paneldeki araç sayısı: ' + n0 + ' → ' + n1);
   const kapali = await kareSay(A, 1500, DONGU);

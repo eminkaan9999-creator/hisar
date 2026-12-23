@@ -81,7 +81,7 @@ const MENU_ARA = {
   bYt: 'navigasyon rota yol tarifi',
   bFit: 'sığdır tüm güzergahı göster',
   bFollow: 'aracı takip et otobüsü izle ortala',
-  bPoi: 'güzergah üstü haritadaki yerler benzinlik mola tesis yer',
+  bPoi: 'haritadaki yer simgeleri süzgeç göster gizle',
   bOlc: 'cetvel uzaklık mesafe',
   bIndir: 'indir çevrimdışı internetsiz harita',
   bGG: 'karanlık gece kipi',
@@ -182,8 +182,6 @@ const menuKurallar = () => {
   try {
     menuDurum('bKonak', konakDurum());
   } catch (_) {}
-  /* güvenli modda dış servis isteyen satırlar menüde yok (001) */
-  GUV_KAPALI.forEach(id => sinifYaz($(id), 'menu-gizli', GUV));
   /* kendiliğinden işleyenler sorunsuzken yer kaplamaz: bildirim yalnız açık değilken, profil yalnız eksikken görünür
      (hesap satırı zaten profile götürür) */
   let bildAcik = false;
@@ -772,6 +770,9 @@ function anaYolYaz() {
     if (watchId == null && !CS.izle && $('hvYol')) gizle($('hvYol'), true); // "Yolda" havası da biter (790)
   } catch (_) {}
   anaGuzYaz();
+  try {
+    evYaz(); // ana ekran mı, harita mı (562)
+  } catch (_) {}
 }
 /* Ana düğmenin yanındaki satır (v257): yola çıkmadan nereden nereye gidileceği, yolu ve süresi; güzergah yoksa ne yapılacağı; canlı konumda ve
    konvoydaki araçta paylaşımın durumu; biten intikalde intikalin bittiği. Yolda yerini kalan süre alır (31). Uzun adlar küçülüp iki satıra
@@ -820,7 +821,10 @@ function anaGuzYaz() {
 function anaGuzTikla() {
   if (arsivMi()) akGoster(!document.body.classList.contains('akGoster'));
   else if (anaYolDurum() === 'sec') sekmeAra();
-  else PANEL.degis();
+  else {
+    evHarita(1); // ana ekrandan: harita açılır, yaprağında noktalar ve ayrıntılar (562)
+    PANEL.degis();
+  }
 }
 async function anaYolTikla() {
   const d = anaYolDurum();
@@ -851,7 +855,6 @@ function gezinmeKur() {
 }
 /* ===== Güvenli mod satırı (001): durum, açıklama ve geçiş. Mod sayfanın başındaki betikte okunduğu için geçişte uygulama yeniden açılır ===== */
 menuDurum('bGuvMod', GUV);
-GUV_KAPALI.forEach(id => sinifYaz($(id), 'menu-gizli', GUV));
 yaz(
   $('guvModAlt'),
   GUV

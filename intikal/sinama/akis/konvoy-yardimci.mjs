@@ -4,7 +4,7 @@
 // işaretlemesiyle burada AYNI AD VE İMZAYLA yeniden yazıldı (README: "bir yardımcı bozulursa"); kimliklere ve data-* niteliklerine
 // tutunurlar. Birleştirmede dunya.mjs'e taşınmaları istenir. Ayrıca: Android geri tuşu, pencere/onay, taşma ve kare döngüsü
 // ölçümleri, v220 derlemesinden bilgi notu işlevlerini çıkarma.
-import { menuSec, MENU, bekle, dogrula, pencereKapat } from '../dunya.mjs';
+import { menuSec, MENU, bekle, dogrula, panelAc, pencereKapat } from '../dunya.mjs';
 
 /** Konvoy ekranlarının seçicileri (kimlik ve data-* nitelikleri). */
 export const KONVOY = {
@@ -130,7 +130,7 @@ export async function hizliKonvoyKur(telefon, { varis = 'Yeşiltepe', tip = '', 
 }
 
 /**
- * "Bu telefon bir araçta" penceresini açar: açık değilse araç kartındaki "Aracımı seç ve katıl" ya da düzenle düğmesiyle,
+ * "Bu telefon bir araçta" penceresini açar: açık değilse araç kartındaki "Seç ve katıl" ya da düzenle düğmesiyle,
  * kart yoksa menüden. Davet linkiyle açılan telefonda uygulama pencereyi birkaç saniye içinde kendisi de açar; ikisi yarışmaz.
  */
 export async function aracPenceresiAc(telefon) {
@@ -155,7 +155,7 @@ export async function aracDiger(telefon) {
 }
 
 /**
- * Konvoya araç olarak katılır: araç kartındaki "Aracımı seç ve katıl" (davet linkiyle açıldıysa) ya da Menü → "Bu telefon bir araçta".
+ * Konvoya araç olarak katılır: araç kartındaki "Seç ve katıl" (davet linkiyle açıldıysa) ya da Menü → "Bu telefon bir araçta".
  * Plakayı yazar, kaydeder; araç satırının sunucuya yazılmasını bekler. Ardından açılan görev/izin formunu kapatır.
  * @returns {Promise<object>} araç satırını yazan isteğin kaydı (ek: 'v<hesap kodu>')
  */
@@ -191,6 +191,7 @@ export async function aracOlarakKatil(
     await p.waitForSelector(A.gorevPenceresi + '.open');
     await pencereKapat(telefon, A.gorevPenceresi.slice(1));
   }
+  await panelAc(telefon); // kartın düğmeleri küçük yaprakta görünmez
   await p.waitForSelector(A.ayril); // araç kartı "konvoydasınız" durumuna geçti
   return k;
 }

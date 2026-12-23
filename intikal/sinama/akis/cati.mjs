@@ -23,6 +23,7 @@ import {
   cekmeceAc,
   cekmeceKapat,
   menuSec,
+  haritaAc,
   intikalBaslat,
   intikalDurdur,
   dokunSurukle
@@ -429,10 +430,7 @@ try {
     await cekmeceKapat(A);
     await anaEkran(A);
     // yapraktaki arama satırı (v257): yazı aramayı, harf hesabı açar; haritanın üstünde arama çubuğu yoktur
-    dogrula(
-      await p.evaluate(() => !!document.querySelector('#panel #araAc') && !document.querySelector('#ustKap #araAc')),
-      'arama satırı yaprakta olmalı'
-    );
+    // arama ana ekranın başlığındadır, harita açılınca üstte kalır (v261)
     await p.click('#araAc');
     await p.waitForSelector('#ovAra.open');
     await anaEkran(A);
@@ -440,15 +438,15 @@ try {
     await p.click('#araHesap');
     await p.waitForSelector('#ovProfil.open');
     await anaEkran(A);
-    // güzergah satırı: nereden nereye, yol ve süre; dokununca yaprak açılır, içinde noktalar ve yakındaki yer çipleri vardır (v257)
+    // güzergah satırı: nereden nereye, yol ve süre; dokununca harita yaprağıyla açılır, içinde noktalar ve yakındaki yer çipleri vardır (v257)
     const guz = async () => (await p.textContent('#agAd')).trim() + ' | ' + (await p.textContent('#agAlt')).trim();
     await bekle(async () => /^Çınarlı → Güneşli \| [\d,.]+ km · /.test(await guz()), {
       zamanAsimi: 5000,
       aciklama: 'güzergah satırında çıkış, varış, yol ve süre yazmalı'
     });
-    dogrula(!(await p.isVisible('#noktaList')) && !(await p.isVisible('#anaCip')), 'küçük yaprakta ayrıntı görünmemeli');
+    dogrula(!(await p.isVisible('#noktaList')) && !(await p.isVisible('#anaCip')), 'ana ekranda güzergahın ayrıntısı görünmemeli');
     await p.locator('#anaGuz').tap();
-    await p.waitForFunction(() => !document.body.classList.contains('panel-kucuk'));
+    await p.waitForFunction(() => document.body.classList.contains('evh') && !document.body.classList.contains('panel-kucuk'));
     const noktalar = await p.evaluate(() =>
       [...document.querySelectorAll('#noktaList .nk')].map(
         e => e.querySelector('.kes').textContent + ' ' + e.querySelector('b').textContent.trim()
@@ -460,9 +458,10 @@ try {
     );
     await p.click('#anaCip .cip >> nth=0');
     await p.waitForSelector('#ovKat.open');
-    await anaEkran(A);
+    await pencereKapat(A, 'ovKat');
     await p.locator('#tutamak').tap();
     await p.waitForFunction(() => document.body.classList.contains('panel-kucuk'));
+    await anaEkran(A);
     hataYok(A);
   });
 
@@ -579,10 +578,120 @@ try {
     await p.waitForFunction(() => !document.getElementById('toast').classList.contains('acik'), null, { timeout: 10000 });
   });
 
-  // ───────────── ana ekran: panel, göstergeler, yön ─────────────
+  // ───────────── ana ekran (v261) ─────────────
+  await bolum('ana', async () => {
+    const p = A.page,
+      sinif = s => p.evaluate(s => document.body.classList.contains(s), s),
+      govde = s => p.waitForFunction(s => document.body.classList.contains(s) && !document.body.classList.contains('ev-gec'), s),
+      kutular = t =>
+        t.page.evaluate(() =>
+          [...document.querySelectorAll('.ana-dort > button')].filter(b => b.offsetParent).map(b => b.innerText.trim())
+        );
+    await anaEkran(A);
+    await govde('ev');
+    // selam: rütbe selamın yanında, ad altında
+    const selam = await p.evaluate(() => [document.getElementById('evSelam').textContent, document.getElementById('evAd').textContent]);
+    dogrula(
+      /^(Günaydın|İyi günler|İyi akşamlar|İyi geceler), Tnk\.Yzb\.$/.test(selam[0]) && selam[1] === 'Kemal AYDIN',
+      'selam: ' + JSON.stringify(selam)
+    );
+    dogrula(
+      (await kutular(A)).join() === 'Konvoy,Bilgi notu,Mesajlar,Konaklama,Akaryakıt,Yol tarifi,Rapor,Tümü',
+      'ana ekranın kutuları: ' + (await kutular(A)).join()
+    );
+    // kutu kendi penceresini açar, kapanınca ana ekrana dönülür
+    for (const [is, pencere] of [
+      ['konak', 'ovKonak'],
+      ['yakit', 'ovKat'],
+      ['rapor', 'ovRapor']
+    ]) {
+      await p.locator('.ev-is[data-is=' + is + ']').tap();
+      await p.waitForSelector('#' + pencere + '.open');
+      await pencereKapat(A, pencere);
+      dogrula(await sinif('ev'), is + ' kapanınca ana ekranda olunmalı');
+    }
+    await gecmisBekle(A, 0);
+    // karttaki harita bütün güzergahı gösterir; dokununca tam ekran açılır, telefonun geri tuşu ana ekrana döndürür
+    const guzergahSigar = () =>
+      p.evaluate(() => {
+        const k = document.getElementById('evAc').getBoundingClientRect(),
+          c = k.width
+            ? k
+            : {
+                left: 0,
+                right: innerWidth,
+                top: document.getElementById('ustKap').getBoundingClientRect().bottom,
+                bottom: document.getElementById('panel').getBoundingClientRect().top
+              };
+        return [...document.querySelectorAll('.leaflet-marker-icon')]
+          .filter(e => /nokta|isaret|yk/.test(e.className))
+          .every(e => {
+            const r = e.getBoundingClientRect(),
+              x = r.left + r.width / 2,
+              y = r.top + r.height / 2;
+            return x >= c.left - 2 && x <= c.right + 2 && y >= c.top - 2 && y <= c.bottom + 2;
+          });
+      });
+    await bekle(guzergahSigar, { zamanAsimi: 5000, aciklama: 'karttaki haritada bütün noktalar görünmeli' });
+    dogrula(!(await p.isVisible('#navFab')) && !(await p.isVisible('#tutamak')), 'ana ekranda harita düğmesi ve yaprak görünmemeli');
+    await resim(A, 'ana', 'ev');
+    await p.locator('#evAc').tap();
+    await govde('evh');
+    dogrula(
+      (await p.isVisible('#fKatman')) && (await p.isVisible('#araAc')) && (await p.isVisible('#evDon')),
+      'açılan haritada düğmeler ve arama olmalı'
+    );
+    await bekle(guzergahSigar, { zamanAsimi: 5000, aciklama: 'açılan haritada bütün noktalar görünmeli' });
+    await resim(A, 'ana', 'ev-harita');
+    await gecmisBekle(A, 1);
+    await p.goBack();
+    await govde('ev');
+    await gecmisBekle(A, 0);
+    await p.locator('#evAc').tap();
+    await govde('evh');
+    await p.locator('#evDon').tap();
+    await govde('ev');
+    // haritada bir yer gösterilince ana ekran çekilir; yerin kartı kapanınca döner
+    await p.evaluate(() => {
+      poiDetay({ ll: [39.75, 32.9], tur: 'yer', ad: 'Sınama Yeri', alt: 'Mevki' });
+      yerOdakla([39.75, 32.9]);
+    });
+    await p.waitForFunction(() => document.body.classList.contains('yerAcik') && !document.body.classList.contains('ev'));
+    await p.click('#pdKapat');
+    await govde('ev');
+    // yola çıkınca sürüş ekranı gelir, durunca ana ekran geri döner
+    await intikalBaslat(A, { panelKucuk: true });
+    dogrula(!(await sinif('ev')) && !(await sinif('evh')) && (await p.isVisible('#yolBant')), 'yolda ana ekran kalkmalı');
+    await intikalDurdur(A);
+    await p.waitForFunction(() => document.body.classList.contains('ev') || document.body.classList.contains('evh'));
+    await anaEkran(A);
+    // sürücünün kutularında raporun yerini "Araca katıl" alır
+    const B = await telefonAc(tarayici, sunucu, {
+      url,
+      ad: 'B',
+      kurulum,
+      kurulumYolu: 'yerel',
+      hesap: hazirHesap(sunucu, kurulum, { profil: { ...KISILER.surucu, adi: 'Ali' } }),
+      depo: { it_kucuk: null }
+    });
+    try {
+      await B.page.waitForFunction(() => document.body.classList.contains('ev'));
+      await bekle(async () => (await kutular(B)).join() === 'Konvoy,Bilgi notu,Mesajlar,Konaklama,Araca katıl,Akaryakıt,Yol tarifi,Tümü', {
+        zamanAsimi: 5000,
+        aciklama: 'sürücünün kutuları: ' + (await kutular(B)).join()
+      });
+      hataYok(B);
+    } finally {
+      await B.kapat();
+    }
+    hataYok(A);
+  });
+
+  // ───────────── harita ekranı: panel, göstergeler, yön ─────────────
   await bolum('panel', async () => {
     const p = A.page;
     await anaEkran(A);
+    await haritaAc(A);
     const govde = s => p.waitForFunction(s => document.body.classList.contains(s), s);
     const govdeDegil = s => p.waitForFunction(s => !document.body.classList.contains(s), s);
     await govde('panel-kucuk'); // v248: harita görünsün diye panel küçük başlar
@@ -1083,6 +1192,38 @@ try {
       for (const u of d.uyari) uyarilar.push(ad + ': ' + u);
       dogrula(!d.sorun.length, ad + ': ' + d.sorun.join(' · '));
     };
+    // ana ekran (v261): başlık, kart ve sekiz kutu ekrana sığar, hiçbiri öbürüne binmez, yazıları kesilmez
+    const evDenetle = async ad => {
+      const L = await p.evaluate(() => {
+        const sorun = [],
+          r = s => document.querySelector(s).getBoundingClientRect(),
+          W = innerWidth,
+          H = innerHeight,
+          bas = r('#evBas'),
+          kart = r('#evAc'),
+          sira = r('.ana-sira'),
+          pan = r('#panel');
+        if (document.documentElement.scrollWidth > W + 1) sorun.push('yatay taşma');
+        if (kart.height < 110) sorun.push('kartın haritası ' + Math.round(kart.height) + ' px');
+        if (bas.bottom > kart.top) sorun.push('başlık karta biniyor');
+        if (Math.abs(kart.bottom - pan.top) > 1.5 || Math.abs(pan.bottom - sira.top) > 1.5)
+          sorun.push('kartın parçaları ayrı: ' + [kart.bottom, pan.top, pan.bottom, sira.top].map(Math.round));
+        const kure = r('#fAsist');
+        if (kure.width && (kure.top < kart.top || kure.bottom > kart.bottom || kure.right > kart.right))
+          sorun.push('ses düğmesi haritanın dışında');
+        for (const e of document.querySelectorAll('.ana-dort > button, #anaYol, #anaGuz, #araAc, #araHesap')) {
+          if (!e.offsetParent) continue;
+          const k = e.getBoundingClientRect(),
+            y = e.querySelector('span, b');
+          if (k.left < 0 || k.right > W || k.top < 0 || k.bottom > H) sorun.push('ekrandan taşan: ' + (e.id || e.dataset.is));
+          if (k.width < 44 || k.height < 44) sorun.push('küçük dokunma hedefi: ' + (e.id || e.dataset.is));
+          if (e.closest('.ana-dort') && y.scrollWidth > y.clientWidth + 1) sorun.push('kesilen yazı: ' + y.textContent);
+          if (e.closest('.ana-dort') && k.top < sira.bottom + 4) sorun.push('kutu karta biniyor: ' + y.textContent);
+        }
+        return sorun;
+      });
+      dogrula(!L.length, ad + ': ' + L.join(' · '));
+    };
     for (const [w, h, ad] of [
       [390, 844, 'olagan'],
       [360, 640, 'olagan'],
@@ -1090,6 +1231,18 @@ try {
     ]) {
       await p.setViewportSize({ width: w, height: h });
       await anaEkran(A);
+      if (w !== 844) {
+        await p.waitForFunction(() => document.body.classList.contains('ev') && !document.body.classList.contains('ev-gec'));
+        await oturdu();
+        await evDenetle(w + '×' + h + ' ana ekran');
+        await resim(A, 'ana', 'ev-' + ad);
+        await buyukYazi(1.3);
+        await oturdu();
+        await evDenetle(w + '×' + h + ' ana ekran, büyük yazı');
+        await resim(A, 'ana', 'ev-buyukyazi');
+        await buyukYazi(1);
+        await haritaAc(A);
+      }
       await p.waitForFunction(
         () =>
           !document.getElementById('panel').classList.contains('panel-gec') &&
@@ -1138,6 +1291,7 @@ try {
     const p = A.page;
     await p.setViewportSize({ width: 393, height: 852 });
     await anaEkran(A);
+    await p.waitForFunction(() => document.body.classList.contains('ev'));
     const stil = await p.addStyleTag({
       content: ':root{--ga-ust:59px;--ga-alt:34px}body{position:relative;height:calc(100% - 59px)!important}'
     });
@@ -1150,7 +1304,7 @@ try {
           ara: yaprakAra()[0],
           kok: innerHeight - r('app').bottom,
           alt: innerHeight - r('altNav').bottom,
-          harita: innerHeight - r('map').bottom
+          harita: innerHeight - r('mapw').bottom // #map yolda gidiş yönüne döner
         };
       });
       dogrula(!d.ara && !d.kok && !d.alt && !d.harita, 'iPhone, ' + ad + ': yaprak bölünüyor ya da ekran dolmuyor ' + JSON.stringify(d));
@@ -1160,6 +1314,8 @@ try {
       if ((await p.evaluate(() => document.body.classList.contains('panel-kucuk'))) !== kucuk) await p.locator('#tutamak').tap();
       await p.waitForFunction(k => document.body.classList.contains('panel-kucuk') === k, kucuk);
     };
+    await bak('ana ekran');
+    await haritaAc(A);
     await boy(true);
     await bak('boşta');
     await boy(false);

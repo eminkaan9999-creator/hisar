@@ -30,6 +30,7 @@ import {
   intikalDurdur,
   menuSayfaAc,
   anaEkran,
+  haritaAc,
   panelAc,
   pencereKapat,
   uygulamaSun
@@ -224,7 +225,8 @@ function sigdirmaKaydi() {
             sz = this.getSize(),
             k = {
               t: Date.now(),
-              hepsi: !(sec && sec.maxZoom),
+              kart: document.body.classList.contains('ev'), // ana ekrandaki kartta kenar payları başkadır (390 render)
+              hepsi: !(sec && sec.maxZoom) || document.body.classList.contains('ev'),
               tl: sec && sec.paddingTopLeft ? [...sec.paddingTopLeft] : [0, 0],
               br: sec && sec.paddingBottomRight ? [...sec.paddingBottomRight] : [0, 0],
               sz: { x: sz.x, y: sz.y },
@@ -1841,6 +1843,7 @@ const BOLUMLER = {
         );
 
       // ── GPS kipi (takip yok): mavi nokta ──
+      await haritaAc(A); // ana ekranda harita düğmeleri ve yaprak yoktur (v261)
       await bekle(() => A.page.evaluate(() => !!document.querySelector('.gpsNok:not(.eski), .hrt-gps:not(.hrt-eski)')), {
         aciklama: 'GPS kipinde mavi nokta çıkmadı',
         zamanAsimi: 20000
@@ -1998,7 +2001,7 @@ const BOLUMLER = {
           dogrula(kalan >= Math.min(kal, k.sz.y) - 2, ad + ': pay haritanın görünen kısmını bitiriyor' + bilgi);
           if (k.sz.y - pay >= kal)
             dogrula(
-              Math.abs(k.tl[1] - (k.ortu.ust + 20)) <= 2 && Math.abs(k.br[1] - (k.ortu.alt + 20)) <= 2,
+              Math.abs(k.tl[1] - (k.ortu.ust + (k.kart ? 34 : 20))) <= 2 && Math.abs(k.br[1] - (k.ortu.alt + (k.kart ? 26 : 20))) <= 2,
               ad + ': sığdırma payı o anki örtüşmeyle değil (ölçülmeden sığdırıldı)' + bilgi
             );
           dogrula(k.z >= 6 && k.z <= 11, ad + ': sığdırma yakınlığı 6–11 dışında' + bilgi);
@@ -2055,9 +2058,13 @@ const BOLUMLER = {
         await denetle(t, 'yanıtsız yol servisi ' + w + '×' + y, 'düz');
         if (w === 360) {
           // büyük panel: "Tümünü göster" ile aynı sığdırma (render('hepsi')); güzergah görünür kalır
-          await t.page.focus('#tutamak');
-          await t.page.keyboard.press('ArrowUp');
-          await ilerlet(t, 1200);
+          await haritaAc(t);
+          await denetle(t, 'açılan harita 360×640', 'düz', { acilis: false });
+          for (let i = 0; i < 2; i++) {
+            await t.page.focus('#tutamak');
+            await t.page.keyboard.press('ArrowUp');
+            await ilerlet(t, 1200);
+          }
           dogrula(await t.page.evaluate(() => document.body.classList.contains('panel-buyuk')), 'panel büyümedi');
           await t.page.evaluate(() => render('hepsi'));
           await ilerlet(t, 1500);

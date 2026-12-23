@@ -13,7 +13,7 @@ body.ytAcik .sekme{display:none}
 .ust-hat-ray::before{content:"";position:absolute;inset:0 auto 0 0;width:6px;background:#f0d794;opacity:var(--hat-bas,0)}
 .ust-hat-dolu{width:0;height:100%;background:linear-gradient(180deg,#f7e4b2,#dcb964)}
 .ust-hat-durak{position:absolute;inset:0;pointer-events:none}
-.ust-hat-durak>i{position:absolute;top:7px;width:10px;height:10px;margin-left:-5px;border:2px solid rgba(255,250,235,.82);border-radius:50%;background:var(--bant-ic,#1b4a35)}
+.ust-hat-durak>i{position:absolute;top:7px;width:10px;height:10px;margin-left:-5px;border:2px solid rgba(255,250,235,.82);border-radius:50%;background:var(--bant-ic,#14294a)}
 .ust-hat-durak>i:is(.gec,.bur){border-color:#f0d794;background:#f0d794}
 .ust-hat-durak>b,.ust-hat-saat{display:none}
 .ust-hat-arac{position:absolute;top:3px;left:22px;width:18px;height:18px;margin-left:-9px;border:3px solid #fff;border-radius:50%;background:var(--mavi-dolu);box-shadow:0 1px 4px rgba(0,0,0,.32)}
@@ -182,16 +182,16 @@ body.arsiv.akGoster .panel-icerik>:is(.ara-cipler,.hava){display:none}
 .ana-onay .p-govde>p{white-space:pre-line}
 
 /* ───────────── Açılış görseli (yalnız uygulama hazırlanırken) ───────────── */
-.acilis{position:fixed;z-index:var(--z-acilis);inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--b8);padding:calc(var(--ga-ust) + var(--b8)) var(--b6) calc(var(--ga-alt) + var(--b6));background:radial-gradient(ellipse 90% 60% at 50% 42%,#26402f 0%,#14231a 48%,#090e0a 100%);color:#f7f4ea;text-align:center;transition:opacity var(--sure-2) linear}
+.acilis{position:fixed;z-index:var(--z-acilis);inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--b8);padding:calc(var(--ga-ust) + var(--b8)) var(--b6) calc(var(--ga-alt) + var(--b6));background:radial-gradient(ellipse 90% 60% at 50% 42%,#223f6b 0%,#13274a 48%,#091426 100%);color:#f7f4ea;text-align:center;transition:opacity var(--sure-2) linear}
 .acilis::before{content:"";position:absolute;inset:0;background:var(--kontur) center/cover no-repeat;opacity:.16;pointer-events:none}
 .acilis.git{opacity:0;pointer-events:none}
 .acilis-amblem{position:relative;display:flex;align-items:center;justify-content:center;gap:var(--b6)}
 .acilis-tugay{width:72px;height:72px;object-fit:contain}
-.acilis-hisar{display:grid;place-items:center;width:152px;height:152px;border-radius:50%;background:linear-gradient(#10190f,#10190f) content-box,var(--altin-dolgu) border-box;padding:3px;box-shadow:0 0 0 11px rgba(220,185,100,.1),0 14px 44px rgba(0,0,0,.5)}
+.acilis-hisar{display:grid;place-items:center;width:152px;height:152px;border-radius:50%;background:linear-gradient(#0f1f3c,#0f1f3c) content-box,var(--altin-dolgu) border-box;padding:3px;box-shadow:0 0 0 11px rgba(220,185,100,.1),0 14px 44px rgba(0,0,0,.5)}
 .acilis-hisar>img{width:132px;height:132px;object-fit:contain}
 .acilis-yazi{display:flex;flex-direction:column;align-items:center;gap:var(--b2)}
 .acilis-ad{padding-left:.5em;font-size:var(--y44);font-weight:800;line-height:1;letter-spacing:.5em;color:#dcb964;background:linear-gradient(180deg,#faebc4,#dcb964 55%,#b98f39);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.acilis-alt{max-width:280px;font-size:var(--y13);font-weight:700;line-height:1.45;letter-spacing:.12em;text-transform:uppercase;color:#cfcdb9}
+.acilis-alt{max-width:280px;font-size:var(--y13);font-weight:700;line-height:1.45;letter-spacing:.12em;text-transform:uppercase;color:#c5cfdf}
 .acilis-gel{position:absolute;right:0;bottom:calc(var(--ga-alt) + var(--b5));left:0;font-size:var(--y12);line-height:1.4;color:#9ca08d}
 
 /* ───────────── Yatay telefon: sağ sütun dar (düzeni 31'de) ───────────── */

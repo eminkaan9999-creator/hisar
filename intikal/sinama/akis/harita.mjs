@@ -23,6 +23,7 @@ import {
   menuSec,
   pencereKapat,
   intikalBaslat,
+  haritaAc,
   panelAc,
   konumYurut,
   dokunSurukle,
@@ -185,20 +186,15 @@ const harita = T =>
 const kurulum = kurulumUret({ noktalar: NOKTALAR });
 const dunya = await dunyaKur({ kurulum, uygulama: { port: KAPI } });
 const { sunucu } = dunya;
-/* Paneldeki yol bilgisi için güzergâh üstüne uydurma ışık, radar (işaret dosyası) ve yerler (sunucunun 0,1°'lik bölge önbelleği); araç
-   sınamada en çok ikinci noktanın 4 km ötesine gider, hepsi onun ilerisinde kalır. Uzun adlar çip taşmasını dener. */
+/* Paneldeki yol bilgisi için güzergâh üstüne uydurma ışık, radar (işaret dosyası) ve yerler; araç sınamada en çok ikinci noktanın 4 km
+   ötesine gider, hepsi onun ilerisinde kalır */
 const ISARET = { isik: [boyunca(D1 + 5200)], radar: [[...boyunca(D1 + 6000), 90]] };
-const OSM_TOHUM = { poi: {} };
-const osmEkle = (tur, m, ...veri) => {
-  const ll = boyunca(m),
-    k = Math.floor(ll[0] * 10) + '_' + Math.floor(ll[1] * 10);
-  (OSM_TOHUM[tur][k] = OSM_TOHUM[tur][k] || []).push([...ll, ...veri]);
-};
-osmEkle('poi', D1 + 5600, 'fuel', 'Akpınar Kavşağı Akaryakıt ve Dinlenme Tesisi', 'Sahte Petrol', '', '24/7', '', '');
-osmEkle('poi', D1 + 7000, 'rest_area', 'Yeşiltepe Dinlenme Alanı', '', '', '', '', '');
-osmEkle('poi', D1 + 8000, 'restaurant', 'Uzun Adlı Sahte Lokanta ve Kebap Salonu', '', 'turkish', '', '', '');
-osmEkle('poi', D1 + 9000, 'hospital', 'Sahte Devlet Hastanesi', '', '', '', '', '');
-for (const tur in OSM_TOHUM) for (const k in OSM_TOHUM[tur]) sunucu.osmKaroYaz(tur, k, OSM_TOHUM[tur][k]);
+const YER = [
+  { ll: boyunca(D1 + 5600), tur: 'fuel', marka: 'Sahte Petrol', ad: 'Akpınar Kavşağı Akaryakıt ve Dinlenme Tesisi', saat: '24/7' },
+  { ll: boyunca(D1 + 7000), tur: 'rest_area', ad: 'Yeşiltepe Dinlenme Alanı' },
+  { ll: boyunca(D1 + 8000), tur: 'restaurant', ad: 'Uzun Adlı Sahte Lokanta ve Kebap Salonu' },
+  { ll: boyunca(D1 + 9000), tur: 'hospital', ad: 'Sahte Devlet Hastanesi' }
+];
 const tarayici = await tarayiciAc({ proxy: { server: 'http://127.0.0.1:8829', bypass: '127.0.0.1,localhost' } });
 const telefonlar = [];
 const bilinen = []; /* başka alanın düzeltmesini bekleyen, sınamayı durdurmayan sorunlar (sonda yazılır) */
@@ -223,6 +219,7 @@ try {
   const A = await telefon('A', {
     hesap,
     isaret: ISARET,
+    yer: YER,
     konum: null,
     depo: {
       it_konumIzin: 1,
@@ -335,6 +332,7 @@ try {
   });
 
   await adim('işarete dokunma: kontrol noktası "geçildi" sorusunu açar, Vazgeç bir şey değiştirmez', async () => {
+    await haritaAc(A);
     /* noktanın işareti (.mk: ad etiketi, adın kendisi ya da nokta) haritanın görünen kutusundaysa ve dokunuş ona varıyorsa (üstünde
        başka öğe yok, dokunmayı geçirmiyor) oraya dokunulur; harita yerine oturana dek beklenir */
     const bak = () => {
@@ -513,103 +511,101 @@ try {
     dogrula(n <= 30, 'dururken kare döngüsü uyumadı: 3 sn’de ' + n + ' kare isteği');
   });
 
-  await adim(
-    'panelde yol bilgisi: radar, ışık ve yer çipleri simgeli, aralıklı; sığmayınca alt satıra geçer, düğmelerin altına girmez',
-    async () => {
-      await p.waitForFunction(() => document.querySelectorAll('#yolBilgi .hrt-yol .cip').length >= 6, null, { timeout: 30000 });
-      /* geçiş bildirimi (çatının bandı) panelin tutamağını örter: kapatılır */
-      if (await p.locator('#bnKapat').isVisible()) await p.click('#bnKapat');
-      /* asistanın öneri kartı paneli doldurur, çıkıp çıkmaması günün saatine bağlıdır (ör. öğleden sonra "Varış gün batımından
-         sonra"): kapatılır, ölçüm her saatte aynı olur */
-      for (let i = 0; i < 3 && (await p.locator('#asOneri [data-is="oneriKapat"]').isVisible()); i++) {
-        await p.click('#asOneri [data-is="oneriKapat"]');
-        await uyu(150);
-      }
-      /* çipler: simge, aralık, taşma, kısalan yazı; görünenlerin üstünde başka öğe (panel düğmeleri) var mı */
-      const olc = () =>
-        p.evaluate(() => {
-          const k = document.querySelector('#yolBilgi .hrt-yol'),
-            kr = k.getBoundingClientRect(),
-            ic = document.querySelector('.panel-icerik').getBoundingClientRect(),
-            C = [...k.querySelectorAll('.cip')].map(c => {
-              const r = c.getBoundingClientRect(),
-                gor = r.top >= ic.top - 1 && r.bottom <= ic.bottom + 1,
-                e = gor ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
-              return {
-                x: r.left,
-                y: r.top,
-                r: r.right,
-                gor,
-                ortu: gor && !c.contains(e) ? (e && (e.id || e.className)) || '?' : '',
-                ik: !!c.querySelector('svg.ik use'),
-                kesik: (y => !!y && y.scrollWidth > y.clientWidth + 1)(c.querySelector('.hrt-yazi')),
-                t: c.textContent.trim()
-              };
-            });
-          let bitisik = 0;
-          for (let i = 1; i < C.length; i++) if (Math.abs(C[i].y - C[i - 1].y) < 2 && C[i].x - C[i - 1].r < 4) bitisik++;
-          return {
-            n: C.length,
-            satir: new Set(C.map(c => Math.round(c.y))).size,
-            gorunen: C.filter(c => c.gor).length,
-            simgesiz: C.filter(c => !c.ik).length,
-            tasan: C.filter(c => c.r > kr.right + 1 || c.x < kr.left - 1).length,
-            ortulen: C.filter(c => c.ortu).map(c => c.t + ' ← ' + c.ortu),
-            bitisik,
-            kesik: C.filter(c => c.kesik).map(c => c.t),
-            emoji: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(k.textContent),
-            metin: C.map(c => c.t)
-          };
-        });
-      const yb = await olc();
-      yaz(
-        '  yol bilgisi: ' +
-          yb.n +
-          ' çip, ' +
-          yb.satir +
-          ' satır, olağan panelde görünen ' +
-          yb.gorunen +
-          ', kısalan ' +
-          yb.kesik.length +
-          ' · ' +
-          yb.metin.join(' | ')
-      );
-      dogrula(!yb.simgesiz && !yb.bitisik && !yb.tasan && !yb.emoji && !yb.ortulen.length, 'yol bilgisi çipleri: ' + JSON.stringify(yb));
-      /* dikeyde iki sütun: her çip ayrı satıra düşmez; radar ve ışık yazısı kısalmaz (uzun yer adı kısalabilir) */
-      dogrula(GEN > YUK || (yb.satir >= 2 && yb.satir <= Math.ceil(yb.n / 2)), 'çip satırları: ' + JSON.stringify(yb));
-      dogrula(!yb.kesik.some(t => /radar|ışık/i.test(t)), 'radar ya da ışık yazısı kısaldı: ' + JSON.stringify(yb.kesik));
-      await ekran(A, 'ana', 'yol-bilgisi');
-      /* panel büyütülünce (tutamaktan yukarı çekilir; yatayda panel yandadır, boyu değişmez) yol bilgisi görünür alanda, düğmelerin altında değil */
-      if (GEN > YUK) return;
-      await p.waitForFunction(() => !document.getElementById('panel').classList.contains('panel-gec'));
-      const t0 = await kutu(A, '#tutamak');
-      await dokunSurukle(A, [t0.x, t0.y], [t0.x, t0.y - 170]);
-      await p.waitForFunction(
-        () => document.body.classList.contains('panel-buyuk') && !document.getElementById('panel').classList.contains('panel-gec'),
-        null,
-        { timeout: 5000 }
-      );
-      const yb2 = await olc();
-      /* kısa ekranda (360×640) büyük panelin üstünü durum, hız sınırı, göstergeler ve nokta/mola düğmeleri doldurur: yol bilgisi
-         orada kaydırınca görünür (aşağıdaki denetim); 700 px ve üstünde kaydırmadan en az iki çip görünmeli */
-      dogrula((YUK < 700 || yb2.gorunen >= Math.min(yb2.n, 2)) && !yb2.ortulen.length, 'büyük panelde yol bilgisi: ' + JSON.stringify(yb2));
-      await ekran(A, 'ana', 'yol-bilgisi-buyuk-panel');
-      /* panel içeriği kaydırılınca bütün çipler görünür ve hiçbiri düğmelerin altında kalmaz */
-      await p.evaluate(() => document.getElementById('yolBilgi').scrollIntoView({ block: 'nearest' }));
-      await uyu(300);
-      const yb3 = await olc();
-      yaz('  büyük panelde görünen çip: ' + yb2.gorunen + '/' + yb2.n + ', içerik kaydırılınca ' + yb3.gorunen + '/' + yb3.n);
-      dogrula(yb3.gorunen === yb3.n && !yb3.ortulen.length, 'kaydırınca yol bilgisi: ' + JSON.stringify(yb3));
-      await ekran(A, 'ana', 'yol-bilgisi-kaydirildi');
-      const t1 = await kutu(A, '#tutamak');
-      await dokunSurukle(A, [t1.x, t1.y], [t1.x, t1.y + 170]);
-      await p.waitForFunction(
-        () => !document.body.classList.contains('panel-buyuk') && !document.getElementById('panel').classList.contains('panel-gec'),
-        null,
-        { timeout: 5000 }
-      );
+  await adim('panelde yol bilgisi: radar ve ışık çipleri, "Yolumda" satırları; yazı kısalmaz, düğmelerin altına girmez', async () => {
+    await p.waitForFunction(() => document.querySelectorAll('#yolBilgi .cip').length >= 2, null, { timeout: 30000 });
+    await p.waitForFunction(() => document.querySelectorAll('#yolYer .satir').length >= 4, null, { timeout: 30000 });
+    /* geçiş bildirimi (çatının bandı) panelin tutamağını örter: kapatılır */
+    if (await p.locator('#bnKapat').isVisible()) await p.click('#bnKapat');
+    /* asistanın öneri kartı paneli doldurur, çıkıp çıkmaması günün saatine bağlıdır (ör. öğleden sonra "Varış gün batımından
+       sonra"): kapatılır, ölçüm her saatte aynı olur */
+    for (let i = 0; i < 3 && (await p.locator('#asOneri [data-is="oneriKapat"]').isVisible()); i++) {
+      await p.click('#asOneri [data-is="oneriKapat"]');
+      await uyu(150);
     }
-  );
+    /* çipler ve satırlar: simge, aralık, taşma, kısalan yazı; görünenlerin üstünde başka öğe (panel düğmeleri) var mı */
+    const olc = () =>
+      p.evaluate(() => {
+        const ic = document.querySelector('.panel-icerik').getBoundingClientRect(),
+          C = [...document.querySelectorAll('#yolBilgi .cip, #yolYer .satir')].map(c => {
+            const r = c.getBoundingClientRect(),
+              gor = r.top >= ic.top - 1 && r.bottom <= ic.bottom + 1,
+              e = gor ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+            return {
+              cip: c.classList.contains('cip'),
+              x: r.left,
+              y: r.top,
+              r: r.right,
+              gor,
+              ortu: gor && !c.contains(e) ? (e && (e.id || e.className)) || '?' : '',
+              ik: !!c.querySelector('svg.ik use'),
+              tasan: r.right > ic.right + 1 || r.left < ic.left - 1,
+              kesik: (y => !!y && y.scrollWidth > y.clientWidth + 1)(c.querySelector('.hrt-yazi, .satir-deger')),
+              t: c.textContent.trim()
+            };
+          }),
+          cip = C.filter(c => c.cip);
+        let bitisik = 0;
+        for (let i = 1; i < cip.length; i++) if (Math.abs(cip[i].y - cip[i - 1].y) < 2 && cip[i].x - cip[i - 1].r < 4) bitisik++;
+        return {
+          n: C.length,
+          satir: new Set(cip.map(c => Math.round(c.y))).size,
+          gorunen: C.filter(c => c.gor).length,
+          simgesiz: C.filter(c => !c.ik).length,
+          tasan: C.filter(c => c.tasan).length,
+          ortulen: C.filter(c => c.ortu).map(c => c.t + ' ← ' + c.ortu),
+          bitisik,
+          kesik: C.filter(c => c.kesik).map(c => c.t),
+          emoji: C.some(c => /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(c.t)),
+          metin: C.map(c => c.t)
+        };
+      });
+    const yb = await olc();
+    yaz(
+      '  yol bilgisi: ' + yb.n + ' öğe, çipler ' + yb.satir + ' satır, olağan panelde görünen ' + yb.gorunen + ' · ' + yb.metin.join(' | ')
+    );
+    dogrula(
+      !yb.simgesiz && !yb.bitisik && !yb.tasan && !yb.emoji && !yb.ortulen.length && !yb.kesik.length,
+      'yol bilgisi: ' + JSON.stringify(yb)
+    );
+    dogrula(
+      yb.metin.some(t => /^Radar [\d,]+ km · sınır 90$/.test(t)) && yb.metin.some(t => /ışık/.test(t)),
+      'çipler: ' + yb.metin.join(' | ')
+    );
+    dogrula(
+      ['Akaryakıt', 'Mola yeri', 'Restoran', 'Hastane'].every(a => yb.metin.some(t => t.includes(a))),
+      '"Yolumda" satırları: ' + yb.metin.join(' | ')
+    );
+    await ekran(A, 'ana', 'yol-bilgisi');
+    /* panel büyütülünce (tutamaktan yukarı çekilir; yatayda panel yandadır, boyu değişmez) yol bilgisi görünür alanda, düğmelerin altında değil */
+    if (GEN > YUK) return;
+    await p.waitForFunction(() => !document.getElementById('panel').classList.contains('panel-gec'));
+    const t0 = await kutu(A, '#tutamak');
+    await dokunSurukle(A, [t0.x, t0.y], [t0.x, t0.y - 170]);
+    await p.waitForFunction(
+      () => document.body.classList.contains('panel-buyuk') && !document.getElementById('panel').classList.contains('panel-gec'),
+      null,
+      { timeout: 5000 }
+    );
+    const yb2 = await olc();
+    /* kısa ekranda (360×640) büyük panelin üstünü durum, hız sınırı, göstergeler ve nokta/mola düğmeleri doldurur: yol bilgisi
+       orada kaydırınca görünür (aşağıdaki denetim); 700 px ve üstünde kaydırmadan en az ikisi görünmeli */
+    dogrula((YUK < 700 || yb2.gorunen >= Math.min(yb2.n, 2)) && !yb2.ortulen.length, 'büyük panelde yol bilgisi: ' + JSON.stringify(yb2));
+    await ekran(A, 'ana', 'yol-bilgisi-buyuk-panel');
+    /* panel içeriği kaydırılınca satırların sonu görünür ve hiçbiri düğmelerin altında kalmaz */
+    await p.evaluate(() => document.getElementById('yolYer').scrollIntoView({ block: 'end' }));
+    await uyu(300);
+    const yb3 = await olc();
+    yaz('  büyük panelde görünen: ' + yb2.gorunen + '/' + yb2.n + ', içerik kaydırılınca ' + yb3.gorunen + '/' + yb3.n);
+    dogrula(yb3.gorunen >= Math.min(yb3.n, 3) && !yb3.ortulen.length, 'kaydırınca yol bilgisi: ' + JSON.stringify(yb3));
+    await ekran(A, 'ana', 'yol-bilgisi-kaydirildi');
+    const t1 = await kutu(A, '#tutamak');
+    await dokunSurukle(A, [t1.x, t1.y], [t1.x, t1.y + 170]);
+    await p.waitForFunction(
+      () => !document.body.classList.contains('panel-buyuk') && !document.getElementById('panel').classList.contains('panel-gec'),
+      null,
+      { timeout: 5000 }
+    );
+  });
 
   await adim('açılış (intikal varken): yeniden açılınca araç ve güzergâh görünür', async () => {
     await A.yenile();

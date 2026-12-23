@@ -72,8 +72,6 @@ function setYon(y) {
   AM.hz = 0;
   molaIziSil();
   sesNoktaSil();
-  POI.n = -1; // yol üstündeki yerlerin uzaklığı gidişteki sıraya göre kalıyordu (v259)
-  POI.L = [];
   try {
     KC.t = 0;
     KC.d = null;

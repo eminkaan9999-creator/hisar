@@ -124,8 +124,8 @@ function asistanAnla(ham) {
       goster ||
       /^(ileride(ki)? |yakin(da)?(ki)? )?(radar|((hiz|kirmizi isik) )?kamera|hiz koridoru?|gise|hgs)(lar|ler)?i?$/.test(s))
   ) {
-    const no = Object.keys(AS_YOLDA).find(x => AS_YOLDA[x].test(s));
-    if (no) return { tip: 'yolSoru', no: +no };
+    const no = asYoldaNe(s);
+    if (no) return { tip: 'yolSoru', no };
   }
   // konaklama (252): "burada konaklayacağız", "geceyi burada geçireceğiz, sabah altıda çıkacağız"; sürerken yalnız kalkış saati de söylenir
   const sorulan = asSoruMu(s),
@@ -560,6 +560,8 @@ const AS_YOLDA = {
   11: /\byol\w* (yapim )?calisma/,
   9: /\btrafik\w* (var|yogun|sikis|nasil|nerede|ne durumda|acik)|(yogun|sikis\w*) trafik/
 };
+// Sözde geçen ilk türün numarası, yoksa 0
+const asYoldaNe = s => +Object.keys(AS_YOLDA).find(x => AS_YOLDA[x].test(s)) || 0;
 /* Yolda bildirilenler, kameralar ve gişeler için söylenecek cümle. Güzergahta giderken önümüzdekiler (ll verilmez), değilse ll'nin 50 km
    çevresi */
 function asYolCevap(no, ll) {
@@ -861,6 +863,9 @@ function asCekirdek(ham, s) {
       s
     );
   if (m) {
+    // "gişeye ne kadar kaldı", "radara kaç km var"
+    const no = asYoldaNe(s);
+    if (no > 17) return { tip: 'yolSoru', no };
     const h = asYerSozu(ham, s, m.index);
     if (/^konvo/.test(asSade(h))) return { tip: 'konvoyNerede' };
     return h ? { tip: 'uzaklik', hedef: h, kal: 1 } : { tip: 'kalan' };

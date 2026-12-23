@@ -1,6 +1,6 @@
 // ===== Konum kapalı: izin yokken haritada uyarı şeridi ve telefona göre "nasıl açılır" penceresi =====
 /* v242'de ana ekrandaki konum şeridi (#gpsSerit) gizlendi; telefon konum vermiyorsa (bu uygulamanın konum izni ya da telefonun
-   konumu kapalı) şerit yalnız bu durumda kırmızı görünür ("Konum kapalı · açmak için dokunun"). Dokununca telefonun kendi ayar
+   konumu kapalı) şerit yalnız bu durumda kırmızı görünür ("Konum kapalı · Açın"). Dokununca telefonun kendi ayar
    adlarıyla adımlar yazılır (iPhone / Android / bilgisayar); "Yeniden dene" konumu bir kez ister.
    Durum gövde sınıfıdır (body.konumKapali; erken çağrıda TDZ'ye düşmesin): konum isteği "izin yok" (hata kodu 1) dönünce ya da izin
    kaydı "reddedildi" deyince açılır (000 konumIzle, 280 gpsKontrol); konum gelince ya da izin kaydı değişince kalkar. İzin kaydının
@@ -13,8 +13,9 @@ function konumKapaliYaz(evet) {
   if (konumKapaliMi() === evet) return;
   sinifYaz(document.body, 'konumKapali', evet);
   try {
-    yaz($('gpsYer'), evet ? 'Konum kapalı · açmak için dokunun' : 'Konum alınıyor…');
+    yaz($('gpsYer'), evet ? 'Konum kapalı · Açın' : 'Konum alınıyor…');
   } catch (_) {}
+  evSeritDegisti();
   if (evet) return;
   if (pencereAcikMi('ovKonumIzin')) {
     pencereKapat('ovKonumIzin');

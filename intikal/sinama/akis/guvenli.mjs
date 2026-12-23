@@ -31,6 +31,7 @@ import {
   telefonAc,
   bekle,
   menuSec,
+  intikalDurdur,
   ORNEK_NOKTALAR,
   uygulamaKoku
 } from '../dunya.mjs';
@@ -140,6 +141,7 @@ async function ac({ sw = false, depo = {}, kur = kurulum, hesap } = {}) {
     guvenliMod: true,
     vektorHarita: true,
     serviceWorkers: sw ? 'allow' : 'block',
+    yer: 'gercek',
     depo,
     ac: false
   });
@@ -297,7 +299,7 @@ try {
     return {
       uydu: [...document.querySelectorAll('[data-a="uydu"]')].filter(gor).length,
       hava: gor(document.getElementById('hava')),
-      /* v238: yol tarifi güvenli modda telefonda hesaplanır: bYt görünür; sunucu aracısı isteyenler gizli */
+      /* v238: yol tarifi güvenli modda telefonda hesaplanır: bYt görünür */
       ytGor: !document.getElementById('bYt').classList.contains('menu-gizli'),
       menu: ['bPoi'].filter(id => {
         const e = document.getElementById(id);
@@ -310,8 +312,8 @@ try {
   yaz('uydu düğmesi (v238: kendi sunucumuz aracılığıyla) ana ekranda gizli altlık çubuğuna bağlı değil', true, JSON.stringify(g));
   yaz('hava kutusu görünür (v228: Türkiye geneli tablodan)', !!g.hava, JSON.stringify(g));
   yaz(
-    'menü: yakındaki yerler ve radar gizli, yol tarifi açık (telefonda hesaplanır)',
-    !g.menu.length && g.ytGor,
+    'menü: yer simgeleri ve yol tarifi açık (ikisi de telefondaki veriyle, v261)',
+    g.menu.length === 1 && g.ytGor,
     g.menu.join(',') + ' yt=' + g.ytGor
   );
   yaz('menü: "Güvenli mod" satırı "Açık"', g.guvSatir === 'Açık' && /firmaya gitmez/.test(g.guvAlt), JSON.stringify(g));
@@ -705,6 +707,7 @@ try {
     kurulumYolu: 'yerel',
     hesap: hazirHesap(sunucu, K3, { kurucu: true }),
     guvenliMod: true,
+    yer: 'gercek',
     konum: [39.64, 34.47],
     ac: false
   });
@@ -765,7 +768,37 @@ try {
     JSON.stringify([n.oG, n.oD])
   );
   yaz('hızlı konvoyda seçilen araç tipi nota geçer', n.arac.length === 1 && n.arac[0].tip === 'Transit', JSON.stringify(n.arac));
-  // yakındaki yer: telefondaki dizinden bulunur, oraya yol tarifi açılır; konum hiçbir yere gitmez
+  /* yakındaki yer telefondaki listeden bulunur, konum hiçbir yere gitmez (v261): yoldayken yolun üstündeki söylenir, haritanın önü kapanmaz;
+     yolda değilken oraya yol tarifi açılır */
+  await anaEkran(Z);
+  await sayfa(Z, () => {
+    asPanelAc();
+    document.querySelectorAll('#asAkis .balon').forEach(b => (b.dataset.eski = '1'));
+  });
+  await z.fill('#asGirdi', 'en yakın hastane');
+  await z.press('#asGirdi', 'Enter');
+  const yolda = await z
+    .waitForFunction(
+      () => {
+        for (const x of document.querySelectorAll('#asAkis .balon:not([data-eski]):not(.giden) .as-metin'))
+          if (/^(Yolunuzdaki en yakın hastane: .+ ileride|Kalan yolda kayıtlı hastane yok\. En yakın hastane: )/.test(x.textContent))
+            return x.textContent;
+        return null;
+      },
+      null,
+      { timeout: 30000 }
+    )
+    .then(
+      x => x.jsonValue(),
+      () => ''
+    );
+  yaz(
+    'asistan: yoldayken en yakın hastane yolun üstündekidir, yol tarifi açılmaz',
+    !!yolda && !(await sayfa(Z, () => document.body.classList.contains('ytAcik'))),
+    yolda || (await sayfa(Z, () => document.getElementById('asAkis').textContent.slice(-300)))
+  );
+  await sayfa(Z, () => asKapat());
+  await intikalDurdur(Z);
   await anaEkran(Z);
   await sayfa(Z, () => asPanelAc());
   await z.fill('#asGirdi', 'en yakın hastane');

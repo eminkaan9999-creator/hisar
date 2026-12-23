@@ -5,6 +5,8 @@
 //   saklanan   yol bir kez alındıysa servis kapalıyken ve uygulama yeniden açılınca da tarif sürer
 //   mola       molada ve park hâlinde tarif yok; kalkınca kaldığı yerden
 //   izleyen    izleyen telefonda dönüş yazmaz, söylenmez: orada konvoyun sıradaki noktası durur
+//   arac       konvoya araç olarak katılmış telefonda dönüşler öndeki konvoya değil kendi aracının yerine göre yazılır ve söylenir; yoldan
+//              ayrılınca kalkar
 //   sarj       kararan ekranda büyük ok; dönüşe yaklaşınca harita kendiliğinden gelir, dönüşten sonra yine kararır
 //   ekran      küçük ekran, yatay, iPhone: satırlar kesilmez, düğmelerin üstüne binmez
 //   birim      yol tarifi yanıtlarından dönüş listesi (U dönüşü, art arda dönüş, göbek, ayrım, kendi üstünden geçen yol)
@@ -378,6 +380,66 @@ await bolum(
     hatasiz(k);
   },
   'izleyen telefonda yalnız sıradaki nokta'
+);
+
+await bolum(
+  'arac',
+  async dunya => {
+    const d = await dunya(),
+      t = await d.ac('surucu'),
+      c = GIDIS;
+    await intikalBaslat(t, { panelKucuk: true });
+    await gez(t, c, { a: yer(c, 'roundabout') + 400, saatEsle: d.saatEsle });
+    const an = await sayfaSaati(t),
+      k = await d.ac('arac', {
+        profil: KISILER.nisanci,
+        saat: an,
+        depo: {
+          it_arac: { plaka: '34 XYZ 456', tip: 'Binek', kom: '', tel: '', gorev: 'Sürücü', tur: 'konvoy', varis: '' },
+          it_rol: 'arac',
+          it_aracAktif: 1,
+          it_aracBas: an - 60000,
+          it_aracSon: an - 60000
+        }
+      }),
+      D = defter(),
+      son = yer(c, 'roundabout') + 600;
+    await bekle(
+      async () => {
+        await ilerlet(k, 2000);
+        return k.page.evaluate(() => /Tepeören/.test(document.getElementById('ybAd').textContent));
+      },
+      { zamanAsimi: 30000, aciklama: 'araç konvoyu izlemedi' }
+    );
+    await gez(k, c, { a: son, saatEsle: d.saatEsle, her: D.her });
+    bantDenetle(D, [
+      ['yn-sol | Yola çıkınca sola dönün | Kocapınar Caddesi', yer(c, 'depart')],
+      ['yn-sag | Sağa dönün | Dereköy Yolu', yer(c, 'turn')],
+      ['yn-gobek-sol | Göbekte 3. çıkıştan çıkın | D400', yer(c, 'roundabout')],
+      ['yn-hsag | Sağdan bağlantı yoluna girin | Tepeören, Karataş yönü', yer(c, 'on ramp')]
+    ]);
+    dogrula(
+      D.S.some(x => x.s === 'Sağa dönün' && yer(c, 'turn') - x.m < 120 && x.m < yer(c, 'turn')),
+      'araçta dönüş, dönüşün dibinde söylenmeli: ' + JSON.stringify(D.S)
+    );
+    dogrula(
+      await k.page.evaluate(() => /Tepeören/.test(document.getElementById('ybAd').textContent)),
+      'altında konvoyun sıradaki noktası durmalı'
+    );
+    // yoldan 400 m ayrılınca güzergahın dönüşü yazmaz
+    const p = yolNoktasi(c, son).ll;
+    for (let i = 1; i <= 8; i++) {
+      await k.konumAyarla(p[0] + (i * 50) / 111320, p[1], { hiz: 12, yon: 0 });
+      await ilerlet(k, 4000);
+    }
+    dogrula(!(await bantOku(k)).var, 'yoldan ayrılan araçta dönüş yazmamalı');
+    const hiz = await k.page.evaluate(
+      () => document.getElementById('nhV').textContent + document.querySelector('#navHiz small').textContent
+    );
+    dogrula(/^4\dkm\/sa$/.test(hiz), 'gösterge öndeki konvoyun değil bu aracın hızı olmalı: ' + hiz);
+    hatasiz(k);
+  },
+  'konvoydaki araçta kendi yerine göre'
 );
 
 await bolum(

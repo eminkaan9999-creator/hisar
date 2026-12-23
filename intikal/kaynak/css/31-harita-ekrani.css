@@ -24,11 +24,11 @@ body:is(.takipte,.komutan) .ust{padding-top:max(var(--ga-ust) + 4px,8px)}
 .ust-eski{display:none!important}
 
 /* sürüş bandı: sıradaki noktaya kalan yol, adı, saati; altında yolun neresinde olunduğu */
-.yol-bant{position:relative;display:none;padding:13px 16px 5px;border-radius:24px;background:var(--bant,var(--bant-yol));box-shadow:inset 0 0 0 1px rgba(255,250,235,.1),inset 0 1px 0 rgba(255,250,235,.2),0 10px 28px rgba(8,18,10,.38);color:#fffdf6;overflow:hidden}
+.yol-bant{position:relative;display:none;padding:13px 16px 5px;border-radius:24px;background:var(--bant,var(--bant-yol));box-shadow:inset 0 0 0 1px rgba(255,250,235,.1),inset 0 1px 0 rgba(255,250,235,.2),0 10px 28px rgba(6,14,32,.38);color:#fffdf6;overflow:hidden}
 .yol-bant::before{content:"";position:absolute;inset:0;background:var(--kontur) center/cover no-repeat;opacity:.13;pointer-events:none}
 .yol-bant>*{position:relative}
 body:is(.takipte,.komutan) .yol-bant{display:block}
-body.komutan{--bant:var(--bant-izle);--bant-ic:#224a7b}
+body.komutan{--bant:var(--bant-izle);--bant-ic:#14605a}
 body.molada{--bant:var(--bant-mola);--bant-ic:#6f4812}
 body.kesik:not(.yer-taze){--bant:var(--bant-kesik);--bant-ic:#444a40}
 .yol-bant-ust{display:flex;align-items:center;gap:12px}
@@ -142,6 +142,10 @@ body:is(.takipte,.komutan,.tkAcik,.ytAcik) .ara-cubuk{display:none}
 /* küçük yaprakta yalnız o an gerekli düğmeler: noktaya yaklaşınca "Geçildi", molada "Mola bitti", yolda bir süre durunca "Mola ver",
    araç daha katılmadıysa ya da sorun varsa araç kartı (sınır, levhada zaten görünür) */
 body.panel-kucuk :is(.hizTab,.ara-cipler,.nk-liste,.nokBtn:not(.yakin):not(.tkp-mola),.arcKart:not(.gor)){display:none}
+/* konvoydaki aracın kartı küçük yaprakta yalnız sorunu yazar (izin yok, konum gitmiyor): sürücünün haritasını örtmesin (480) */
+body.panel-kucuk .arcKart .katilan{padding:10px 14px}
+body.panel-kucuk .arcKart .katilan>:is(.dugme,.eylemler),body.panel-kucuk .arcKart .katilan.gider>.kart-bas{display:none}
+body.panel-kucuk .arcKart .katilan.gider>.dipnot{margin:0;font-size:var(--y15)}
 body.panel-kucuk:not(.duruyor):not(.molada) .molaVer,body.panel-kucuk .yolBilgi :is(.cip:not(:first-child),.dipnot){display:none}
 body.panel-buyuk .panel{max-height:calc(100% - var(--gezinme-y) - var(--ga-alt) - var(--ga-ust) - 130px)}
 /* yol tarifinde arama satırının ve ana işlerin yerini yol tarifi katmanları alır (45): panel ekranın altına iner */
@@ -271,7 +275,7 @@ body.hareket .ana-eta{display:flex;flex-direction:column;justify-content:center;
    düşünürken kenarında yay döner. */
 /* Yeri birkaç sayıdan çıkar, durumlar yalnız bu sayıları değiştirir: --kp düğmenin altındaki yaprağın boyu, --ka yaprakla arası, --kyan ekranın
    kenarından uzaklık, --kust çıkabileceği en yukarı yer. Yaprak açılınca onun üstüne çekilir; sağdaki düğme kutusuna ve hız göstergesine binmez. */
-.ses-kure{--kp:var(--ph,200px);--ka:16px;--kyan:max(12px,var(--ga-sag));--kust:calc(var(--fb,120px) + 12px);position:absolute;z-index:calc(var(--z-panel) - 2);top:min(max(var(--kust),var(--kure-y)),calc(100% - var(--kp) - var(--ka) - 58px));right:var(--kyan);display:grid;place-items:center;width:58px;height:58px;padding:0;border:2px solid transparent;border-radius:50%;background:radial-gradient(circle at 50% 22%,#3b6a4e,#1c3d2b 62%,#132c1f) padding-box,var(--altin-dolgu) border-box;box-shadow:0 7px 20px rgba(8,18,10,.42),0 1px 3px rgba(0,0,0,.3);color:#f2dca4;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .32s var(--egri),opacity var(--sure-2)}
+.ses-kure{--kp:var(--ph,200px);--ka:16px;--kyan:max(12px,var(--ga-sag));--kust:calc(var(--fb,120px) + 12px);position:absolute;z-index:calc(var(--z-panel) - 2);top:min(max(var(--kust),var(--kure-y)),calc(100% - var(--kp) - var(--ka) - 58px));right:var(--kyan);display:grid;place-items:center;width:58px;height:58px;padding:0;border:2px solid transparent;border-radius:50%;background:radial-gradient(circle at 50% 22%,#2f5a94,#17305a 62%,#0e1f3d) padding-box,var(--altin-dolgu) border-box;box-shadow:0 7px 20px rgba(6,14,32,.42),0 1px 3px rgba(0,0,0,.3);color:#f2dca4;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .32s var(--egri),opacity var(--sure-2)}
 .ses-kure[hidden]{display:none}
 /* kullanıcı yerini değiştirmediyse: sağda, yaprağın hemen üstünde */
 .ses-kure.ilk{top:auto;bottom:calc(var(--kp) + var(--ka));transition:transform .32s var(--egri),opacity var(--sure-2),bottom .32s var(--egri)}

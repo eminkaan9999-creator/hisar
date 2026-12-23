@@ -79,7 +79,7 @@ function sarjYaz() {
     uyku = !!mola && konakUykusu();
   } catch (_) {}
   gizle($('sarjHiz').parentNode, !!mola || !/\d/.test(hiz)); // molada ve hız bilinmezken boş yere büyük bir çizgi durmasın
-  const g = mola || !takip ? null : YG.g;
+  const g = mola ? null : YG.g;
   gizle($('sarjYon'), !g);
   sinifYaz($('sarjIc'), 'yonlu', !!g);
   if (g) {

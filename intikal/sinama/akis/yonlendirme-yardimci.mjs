@@ -478,6 +478,12 @@ export const bantOku = t =>
 export async function gez(t, c, { dan = 0, a = Infinity, hiz = m => surusHizi(c, m), seyrek = 18, her = null, saatEsle = null } = {}) {
   let m = dan;
   const son = Math.min(a, c.top);
+  if (!m) {
+    // yola çıkılırken araç daha yerindedir: ilk konum takibi başlatır, tarif ondan sonraki konumla söylenir
+    const n = yolNoktasi(c, 0);
+    await t.konumAyarla(n.ll[0], n.ll[1], { hiz: 0, yon: n.yon, dogruluk: 6 });
+    await ilerlet(t, 3000);
+  }
   for (;;) {
     const n = yolNoktasi(c, m),
       v = m >= c.top ? 0 : hiz(m);

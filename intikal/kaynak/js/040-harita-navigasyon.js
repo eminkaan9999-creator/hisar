@@ -672,8 +672,7 @@ setInterval(() => {
   };
 })();
 /* v219: güzergah Google Haritalar'daki gibi tek, kalın ve düz çizgi: koyu kenarlı; kalan yol mavi, geçilen yol yeşil (v259; renkler tasarım
-   değişkenlerinden: --yol, --yol-kenar, --yol-gec; çizgiler tuvale çizildiği için CSS sınıfı alamaz). Boş çizgiler (lyRemG, lyRemC, lyPasG, lyAkis) haritaya eklenmez;
-   çekirdeğin render'ı onlara da yazdığı için ad olarak durur. */
+   değişkenlerinden: --yol, --yol-kenar, --yol-gec; çizgiler tuvale çizildiği için CSS sınıfı alamaz) */
 const lyGolge = L.polyline([], { color: '#000', weight: 9, opacity: 0.16, lineJoin: 'round', lineCap: 'round', interactive: false }).addTo(
   map
 );
@@ -685,9 +684,10 @@ const lyCase = L.polyline([], {
   lineCap: 'round',
   interactive: false
 }).addTo(map);
-// geçilen yolun ucunun kenarı; renkli çizgilerin altında durur, çizgide beyaz boğum olmaz
-const lyUcC = L.polyline([], { ...lyCase.options }).addTo(map);
-const lyRemG = L.polyline([], { opacity: 0, interactive: false });
+/* Geçilen yolun ve ucunun kenarı; renkli çizgilerin altında durur, çizgide beyaz boğum olmaz. Kalan yoldan incedir: şehir içinde gidip
+   gelinen sokaklarda kalın çizgiler birbirine giriyordu */
+const lyPasG = L.polyline([], { ...lyCase.options, weight: 6, opacity: 0.55 }).addTo(map);
+const lyUcC = L.polyline([], { ...lyPasG.options }).addTo(map);
 const lyRem = L.polyline([], {
   color: hrtRenk('--yol', '#3a86ff'),
   weight: 5,
@@ -696,17 +696,14 @@ const lyRem = L.polyline([], {
   lineCap: 'round',
   interactive: false
 }).addTo(map);
-const lyRemC = L.polyline([], { opacity: 0, interactive: false });
-const lyPasG = L.polyline([], { opacity: 0, interactive: false });
 const lyPas = L.polyline([], {
   color: hrtRenk('--yol-gec', '#46b580'),
-  weight: 5,
+  weight: 4,
   opacity: 1,
   lineJoin: 'round',
   lineCap: 'round',
   interactive: false
 }).addTo(map);
-const lyAkis = L.polyline([], { opacity: 0, interactive: false });
 // geçilen yolun ucu: çizgilerin son çiziminden aracın şimdiki yerine kadar (390 render; birkaç nokta, her konumda yenilenir)
 const lyUc = L.polyline([], { ...lyPas.options }).addTo(map);
 /* Konvoy aracı: tasarım sisteminin araç işareti (büyük, dolu). .dn = dönen ok (çekirdeğin render'ı ve navigasyon döngüsü yönü buna yazar;

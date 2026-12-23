@@ -25,9 +25,9 @@
    Onarma önce taze sayfayı indirip doğrular; inmeden hiçbir şeyi silmez, komşu uygulamalara dokunmaz. */
 (function () {
   var T0 = Date.now(), kutu = null, tur = '';
-  var CSS = '.acilis-bekci{position:fixed;z-index:calc(var(--z-acilis,2000) + 100);right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);left:16px;max-width:420px;margin:0 auto;padding:16px;border:1px solid var(--cizgi-3,#6e7a65);border-radius:var(--kose-2,14px);background:var(--yuzey-3,#1d231a);color:var(--yazi,#f7f4ea);font:400 15px/1.45 -apple-system,BlinkMacSystemFont,Roboto,"Segoe UI",sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.5)}' +
-    '.acilis-bekci b{display:block;margin-bottom:4px;font-size:17px}.acilis-bekci p{margin:0;color:var(--yazi-2,#cbcaba)}' +
-    '.acilis-bekci-eylem{display:flex;gap:8px;margin-top:12px}.acilis-bekci-eylem>button{flex:1 1 0;min-width:0;min-height:48px;padding:6px 12px;border:1px solid var(--cizgi-2,#343e2e);border-radius:var(--kose-1,10px);background:var(--yuzey-4,#2c3428);color:inherit;font-family:inherit;font-size:15px;font-weight:600;line-height:1.2;cursor:pointer}' +
+  var CSS = '.acilis-bekci{position:fixed;z-index:calc(var(--z-acilis,2000) + 100);right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);left:16px;max-width:420px;margin:0 auto;padding:16px;border:1px solid var(--cizgi-3,#6f7e97);border-radius:var(--kose-2,14px);background:var(--yuzey-3,#1d293e);color:var(--yazi,#f4f7fc);font:400 15px/1.45 -apple-system,BlinkMacSystemFont,Roboto,"Segoe UI",sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.5)}' +
+    '.acilis-bekci b{display:block;margin-bottom:4px;font-size:17px}.acilis-bekci p{margin:0;color:var(--yazi-2,#c5cfdf)}' +
+    '.acilis-bekci-eylem{display:flex;gap:8px;margin-top:12px}.acilis-bekci-eylem>button{flex:1 1 0;min-width:0;min-height:48px;padding:6px 12px;border:1px solid var(--cizgi-2,#32415a);border-radius:var(--kose-1,10px);background:var(--yuzey-4,#2b3a54);color:inherit;font-family:inherit;font-size:15px;font-weight:600;line-height:1.2;cursor:pointer}' +
     '.acilis-bekci-eylem>button.ana{border-color:transparent;background:var(--ana,#d9b662);color:var(--ana-yazi,#1c1705)}.acilis-bekci-eylem>button:disabled{opacity:.6}';
   function goster(yeni) {
     if (tur === yeni) return;

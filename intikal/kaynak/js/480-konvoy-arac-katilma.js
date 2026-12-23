@@ -229,6 +229,9 @@ async function aracBasla(ileti) {
         try {
           if (aracSapmaIzliyor()) sapmaKontrol(AR.ll, AR.sp, 'arac');
         } catch (_) {}
+        try {
+          ygGun(); // bu aracın önündeki dönüş (512)
+        } catch (_) {}
         if (Date.now() - AR.son > (AR.sp > 1.5 ? 12000 : 25000)) aracGonder();
       },
       () => {}
@@ -415,7 +418,8 @@ function aracKart() {
   let h;
   if (on)
     h =
-      '<section class="kart ' +
+      '<section class="kart katilan ' +
+      (gonderiyor ? 'gider ' : '') +
       (iTon === 'olumlu' ? (gonderiyor ? 'olumlu' : 'uyari') : iTon) +
       '"><header class="kart-bas"><span class="satir-ik">' +
       ik(aracTipIk(a.tip)) +
@@ -440,14 +444,15 @@ function aracKart() {
       '</span><h3 class="kart-ad">Aracınızı seçin<small>Bu telefon konvoya araç olarak katılacak; konumunuz konvoyda plakanızla görünür.</small></h3></header>' +
       izinSatiri +
       (iDugme ? '<button type="button" class="dugme kucuk tam ub-2" id="arcGorevB" data-is="gorev">' + iDugme + '</button>' : '') +
-      '<div class="eylemler dikey ub-3"><button type="button" class="dugme olumlu" id="arcKatil" data-is="katil">Aracımı seç ve katıl</button>' +
+      '<div class="eylemler dikey ub-3"><button type="button" class="dugme olumlu" id="arcKatil" data-is="katil">Seç ve katıl</button>' +
       '<button type="button" class="dugme sessiz kucuk" id="arcAna" data-is="ana">Hayır, bu telefon intikali yürütüyor</button></div></section>';
   htmlYaz(el, h);
 }
 // Araç kartındaki dokunuşlar (tek dinleyici)
 function aracKartTik(e) {
   const b = e.target.closest('[data-is]');
-  if (!b) return;
+  // küçük yaprakta kartın yalnız sorunu yazar (31): dokununca yaprak açılır, düğmeler oradadır
+  if (!b) return void (document.body.classList.contains('panel-kucuk') && PANEL.degis());
   const is = b.dataset.is;
   if (is === 'katil' || is === 'duzenle') aracSecAc();
   else if (is === 'ayril') aracBirak();

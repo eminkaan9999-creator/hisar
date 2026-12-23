@@ -14,7 +14,6 @@ $('ovAra').addEventListener('pencere:acildi', araAcildi);
 $('ovAra').addEventListener('pencere:kapandi', araKapandi);
 
 // kategori penceresi
-$('katSek').addEventListener('click', katSekme);
 $('katListe').addEventListener('click', katTikla);
 $('ovKat').addEventListener('pencere:kapandi', katKapandi);
 

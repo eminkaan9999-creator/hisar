@@ -12,7 +12,7 @@ const KAT = [
   ['kahve', 'Kafe', ['cafe', 'bakery']],
   ['market', 'Market', ['supermarket']],
   ['market', 'AVM', ['mall']],
-  ['hastane', 'Hastane', ['hospital', 'clinic']],
+  ['hastane', 'Hastane', ['hospital']], // sağlık ocağı girmez: gece kapalıdır, acil hastaya yaramaz
   ['eczane', 'Eczane', ['pharmacy']],
   ['cami', 'Cami', ['place_of_worship']],
   ['tuvalet', 'WC', ['toilets']],
@@ -21,8 +21,7 @@ const KAT = [
   ['tamir', 'Tamir', ['car_repair', 'tyres']],
   ['simsek', 'Şarj', ['charging_station']]
 ];
-/* Güvenli modda ve internet yokken kategoriler telefondaki dizinden (515) bulunur; dizinde karşılığı olmayan kategori çipi çıkmaz.
-   Kategori adı → [dizindeki türler, yerler tablosundaki tür (470 POI_TUR)] */
+// Yazılan sözün ("benzinlik", "hast…") hangi kategori olduğu: kategori adı → [arama dizinindeki türler (514), yerler tablosundaki tür (470)]
 const KAT_DIZIN = {
   Benzinlik: [['akaryakıt'], 'fuel'],
   Restoran: [['lokanta'], 'restaurant'],
@@ -65,9 +64,18 @@ function katCipler(el, kaynak) {
   el.dataset.kuruldu = '1';
   const sira = k => KAT_SIRA.indexOf(k[1]) + 1 || 99;
   el.innerHTML = KAT.map((k, i) => [k, i])
-    .filter(([k]) => !GUV || KAT_DIZIN[k[1]])
     .sort((a, b) => sira(a[0]) - sira(b[0]))
-    .map(([k, i]) => '<button type="button" class="cip" data-is="kat" data-no="' + i + '">' + ik(k[0]) + esc(katAd(k)) + '</button>')
+    .map(
+      ([k, i]) =>
+        '<button type="button" class="cip" data-is="kat" data-no="' +
+        i +
+        '"' +
+        (YOL_SATIR.some(x => x[0] === k[1]) ? ' data-yol' : '') +
+        '>' +
+        ik(k[0]) +
+        esc(katAd(k)) +
+        '</button>'
+    )
     .join('');
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-is="kat"]');
@@ -365,9 +373,7 @@ function araKategori(q) {
   if (k.length < 3) return '';
   const T = yaEsTur(k, true) || [];
   const i = KAT.findIndex(
-    x =>
-      (!GUV || KAT_DIZIN[x[1]]) &&
-      (araKucuk(katAd(x)).startsWith(k) || araKucuk(x[1]).startsWith(k) || (KAT_DIZIN[x[1]] && T.includes(KAT_DIZIN[x[1]][0][0])))
+    x => araKucuk(katAd(x)).startsWith(k) || araKucuk(x[1]).startsWith(k) || (KAT_DIZIN[x[1]] && T.includes(KAT_DIZIN[x[1]][0][0]))
   );
   if (i < 0) return '';
   const x = KAT[i];
@@ -378,8 +384,8 @@ function araKategori(q) {
     ik(x[0]) +
     '</span><span class="satir-govde"><span class="satir-ad">' +
     esc(katAd(x)) +
-    '</span><span class="satir-alt kes">Yakındakiler' +
-    (katRotaVar() ? ' ve güzergah üstündekiler' : '') +
+    '</span><span class="satir-alt kes">' +
+    (yolumVar() ? 'Yolunuzdakiler' : 'Yakındakiler') +
     '</span></span>' +
     ik('ileri', 'satir-ok') +
     '</button></div>'
@@ -585,9 +591,11 @@ function araSec(baslik, sec, vazgec) {
 }
 
 // ---------------------------------------------------------------- kategori penceresi ----------------------------------------------------------------
-// ref: aramanın merkezi · sek: 'ileri' (güzergahta ileride) | 'yakin' · kaynak: '' | 'yt' (yol tarifine durak) · no: son açılış
-const KS = { ref: null, i: 0, sek: 'ileri', kaynak: '', bek: 0, t: 0, yuk: false, hata: false, L: [], no: 0 };
-// Güzergah (intikal rotası) var mı: yoksa "Güzergahta ileride" anlamsızdır
+/* v261 (kullanıcı: "güzergah dışı benzinlik beni ilgilendirmiyor, sadece yolumdakiler"): önümüzde yol varsa liste yalnız o yolun üstündekilerdir,
+   gidiş sırasıyla; sekme, seçenek yoktur. Yol yokken en yakındakiler. Yer listesi 516'dadır: bütün Türkiye, iki modda da, sunucusuz */
+// kaynak: '' | 'yt' (yol tarifine durak) · yakin: "Yakındakilere bak"a basıldı · yol: liste yolun üstündekiler mi · bas: yolda bulunduğumuz metre
+const KS = { i: 0, kaynak: '', yakin: 0, yol: 0, bas: 0, yuk: false, hata: false, eksik: false, L: [], no: 0 };
+// Güzergah (intikal rotası) var mı
 function katRotaVar() {
   try {
     return R.length > 1;
@@ -595,136 +603,62 @@ function katRotaVar() {
     return false;
   }
 }
-// Arama merkezinin çevresindeki 3×3 karo (0,1°)
-function katKarolar(ref) {
-  const K = [];
-  if (!ref) return K;
-  const a = Math.floor(ref[0] * 10),
-    o = Math.floor(ref[1] * 10);
-  for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) K.push(a + x + '_' + (o + y));
-  return K;
+/* Kategorinin yerleri: { yol, bas, L, eksik }. Yolun üstündekiler gidiş sırasıyla; hastane ve karakolda az önce geçilenler de vardır, yakından
+   uzağa: acil durumda geri dönmek daha kısa olabilir. eksik: bir kısmı telefonda yok ve inemedi */
+async function katBul(i, kaynak, yakin) {
+  const T = KAT[i][2],
+    y = yakin ? null : yolum(kaynak || 'g');
+  if (!y) {
+    const ref = yerKonumum() || haritaMerkez(),
+      Y = ref ? await yvYakin(ref, T, 30) : [];
+    return { yol: 0, bas: 0, L: Y, eksik: Y.eksik > 0 };
+  }
+  const acil = /hospital|police/.test(T[0]),
+    L_ = await yolYerleri(y, acil ? y.a - 30000 : y.a, T);
+  if (acil) L_.sort((a, b) => Math.abs(a.d - y.a) - Math.abs(b.d - y.a));
+  return { yol: 1, bas: y.a, L: L_.slice(0, 150), eksik: L_.eksik > 0 }; // uzun yolda ilk 150'si
 }
-// Kategori penceresini açar; çevredeki karoların eksiğini sunucudan ister (bekleyen varsa 15 sn sonra yeniden)
-async function katAc(i, kaynak) {
-  const k = KAT[i];
-  if (!k) return;
-  const no = ++KS.no;
-  clearTimeout(KS.t);
-  const yeni = KS.i !== i || !pencereAcikMi('ovKat'); // yeni tür ya da ilk açılış: liste başa alınır
-  KS.i = i;
-  KS.kaynak = kaynak || '';
-  KS.ref = yerKonumum() || haritaMerkez();
-  KS.hata = false;
-  KS.bek = 0;
+/* Açık pencerede yakındakiler duruyorken güzergahın yolu belli olduysa (uygulama yeni açıldı, yol daha hesaplanıyordu) yerini yolumuzdakiler
+   alır; "Yakındakilere bak" denmişse kalır (470 poiGetir) */
+function katTazele() {
+  if (pencereAcikMi('ovKat') && !KS.yol && !KS.yakin && yolum(KS.kaynak || 'g')) katAc(KS.i, KS.kaynak);
+}
+// Kategori penceresini açar
+async function katAc(i, kaynak, yakin) {
+  if (!KAT[i]) return;
+  const no = ++KS.no,
+    yeni = KS.i !== i || !pencereAcikMi('ovKat'); // yeni tür ya da ilk açılış: liste başa alınır
+  Object.assign(KS, { i, kaynak: kaynak || '', yakin: yakin ? 1 : 0, hata: false, eksik: false, yuk: true, L: [] });
+  KS.yol = yakin || !yolum(KS.kaynak || 'g') ? 0 : 1;
   if (pencereAcikMi('ovAra')) pencereKapat('ovAra');
-  KS.yuk = true;
   pencereAc('ovKat');
   if (yeni) yerBasaAl('ovKat');
   katCiz();
-  /* güvenli modda (001) ve internet yokken: telefondaki dizin (515); aranan tür ve konum hiçbir yere gönderilmez */
-  KS.dizin = null;
-  if ((GUV || navigator.onLine === false) && KAT_DIZIN[k[1]]) {
-    let L_ = null;
-    try {
-      L_ = await yaTurListe(KAT_DIZIN[k[1]][0], KAT_DIZIN[k[1]][1], KS.ref);
-    } catch (_) {}
-    if (no !== KS.no) return;
-    // normal modda dizin telefona inmemişse telefonda saklı yerlere bakılır (aşağısı)
-    if (L_ || GUV) {
-      KS.dizin = L_ || [];
-      KS.hata = !L_;
-      KS.yuk = false;
-      katCiz();
-      return;
-    }
-  }
+  let S = null;
   try {
-    await POI.ilk;
+    S = await katBul(i, KS.kaynak, yakin);
   } catch (_) {}
   if (no !== KS.no) return;
-  const eksik = katKarolar(KS.ref).filter(q => !POI.v[q]);
-  if (eksik.length && navigator.onLine === false) KS.hata = true;
-  else if (eksik.length) {
-    const ac = new AbortController(),
-      zt = setTimeout(() => ac.abort(), 15000);
-    try {
-      const r = await fetch(SB + '/functions/v1/osm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-        body: JSON.stringify({ k: eksik, ll: KS.ref, tur: 'poi' }),
-        signal: ac.signal
-      });
-      const j = await r.json();
-      if (j && j.v) {
-        Object.assign(POI.v, j.v);
-        poiSakla();
-      }
-      KS.bek = (j && j.bekleyen) || 0;
-    } catch (_) {
-      KS.hata = true;
-    } finally {
-      clearTimeout(zt);
-    }
-    if (no !== KS.no) return;
-    if (KS.bek)
-      KS.t = setTimeout(() => {
-        if (pencereAcikMi('ovKat') && no === KS.no) katAc(KS.i, KS.kaynak);
-      }, 15000);
-  }
   KS.yuk = false;
+  KS.hata = !S || (S.eksik && !S.L.length);
+  if (S) Object.assign(KS, S);
   katCiz();
 }
-// Seçili kategorinin yerleri: güzergah boyunca bilinenler + çevre karolarındakiler (d/off güzergaha göre, uz merkeze uzaklık)
-function katVeri() {
-  const k = KAT[KS.i],
-    ref = KS.ref,
-    gor = new Set(),
-    L_ = [];
-  const ekle = p => {
-    const kk = p.ll[0] + ',' + p.ll[1];
-    if (gor.has(kk)) return;
-    gor.add(kk);
-    L_.push(p);
-  };
-  if (KS.dizin) KS.dizin.forEach(ekle);
-  else {
-    POI.L.forEach(p => {
-      if (k[2].includes(p.tur)) ekle(p);
-    });
-    katKarolar(ref).forEach(q =>
-      (POI.v[q] || []).forEach(n => {
-        if (k[2].includes(n[2])) ekle(poiNesne(n));
-      })
-    );
-  }
-  L_.forEach(p => {
-    if (p.d == null) {
-      try {
-        const r_ = project(p.ll);
-        p.d = r_.d;
-        p.off = r_.off;
-      } catch (_) {
-        p.d = 0;
-        p.off = 1e9;
-      }
-    }
-    p.uz = ref ? hav(ref, p.ll) : 0;
-  });
-  return L_;
-}
-// Bir kategori satırı
-function katSatir(p, i, sek) {
+// Bir kategori satırı: adı; altında yoldaki yeri, yolun hangi yanında olduğu ve varış saati ya da uzaklığı
+function katSatir(p, i) {
   const t = POI_TUR[p.tur] || POI_TUR.yer,
-    ileri = p.d - prog;
-  // "varış" ile saatin arası bölünmez boşluk: dar ekranda saat tek başına alt satıra düşmesin
-  const ust =
-    sek === 'ileri'
-      ? kmYaz(ileri) +
-        ' ileride' +
-        (p.off > 60 ? ' · yoldan ' + kmYaz(p.off) : ' · yol kenarında') +
-        (ileri > 500 ? ' · varış\u00a0' + saatGun(yolaDevam() + (ileri / ortHiz(ileri)) * 1000).replace(' ', '\u00a0') : '')
-      : kmYaz(p.uz) + ' uzakta';
-  const ek = [p.marka && p.ad && p.marka !== p.ad ? p.marka : '', p.saat ? poiSaat(p.saat) : ''].filter(Boolean).join(' · ');
+    m = p.d - KS.bas,
+    // "varış" ile saatin arası bölünmez boşluk: dar ekranda saat tek başına alt satıra düşmesin
+    ust = KS.yol
+      ? [
+          yolUzak(m),
+          p.off > 300 ? 'yoldan ' + kmYaz(p.off) : p.off < 15 ? '' : p.yan < 0 ? 'solda' : 'sağda',
+          m > 500 && !KS.kaynak ? 'varış\u00a0' + saatGun(yolaDevam() + (m / ortHiz(m)) * 1000).replace(' ', '\u00a0') : ''
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : kmYaz(p.uz) + ' uzakta',
+    ek = [p.et && p.et !== t[1] && p.et !== poiAd(p) ? p.et : '', p.saat ? poiSaat(p.saat) : ''].filter(Boolean).join(' · ');
   return (
     '<button type="button" class="satir" data-is="sec" data-no="' +
     i +
@@ -733,7 +667,7 @@ function katSatir(p, i, sek) {
     '">' +
     ik(t[0]) +
     '</span><span class="satir-govde"><span class="satir-ad kes-2">' +
-    esc(yerAdKisa(p.ad || p.marka || t[1])) +
+    esc(poiAd(p)) +
     '</span><span class="satir-alt">' +
     esc(ust) +
     '</span>' +
@@ -743,96 +677,59 @@ function katSatir(p, i, sek) {
     '</button>'
   );
 }
-// Kategori listesini çizer (sekme, başlık, boş/yükleniyor/hata durumları)
+// Kategori listesini çizer (başlık, boş/yükleniyor/hata durumları)
 function katCiz() {
   const k = KAT[KS.i],
-    rota = katRotaVar(),
-    sek = rota ? KS.sek : 'yakin';
-  gizle($('katSek'), !rota);
-  $('katSek')
-    .querySelectorAll('button')
-    .forEach(b => {
-      const on = b.dataset.s === sek;
-      sinifYaz(b, 'on', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
-  const L_ = katVeri();
-  const liste = (
-    sek === 'ileri'
-      ? L_.filter(p => p.off < (k[2].some(t => POI_TUR[t] && POI_TUR[t][3] === 1) ? 2500 : 1000) && p.d > prog + 100).sort(
-          (a, b) => a.d - b.d
-        )
-      : L_.slice().sort((a, b) => a.uz - b.uz)
-  ).slice(0, 30);
-  KS.L = liste;
-  const alt = KS.kaynak === 'yt' ? 'Yol tarifine durak ekleyin' : sek === 'ileri' ? 'Güzergahta ileride' : 'Yakınınızda';
-  htmlYaz($('katBas'), esc(katAd(k)) + '<small>' + alt + (liste.length ? ' · ' + liste.length + ' yer' : '') + '</small>');
-  const ad_ = esc(katTekil(k));
+    L_ = KS.L,
+    ad_ = esc(katTekil(k)),
+    alt = (KS.kaynak === 'yt' ? 'Yol tarifine durak · ' : '') + (KS.yol ? 'Yolunuzda' : 'Yakınınızda');
+  htmlYaz(
+    $('katBas'),
+    esc(katAd(k)) + '<small>' + alt + (L_.length ? ' · ' + (L_.length === 150 ? 'ilk ' : '') + L_.length + ' yer' : '') + '</small>'
+  );
   let h;
-  if (liste.length) {
-    // çevre karolarının bir kısmı alınamadıysa ya da hazırlanıyorsa liste eksik olabilir: kısa not
-    const not =
-      KS.hata || KS.bek
-        ? '<div class="bildiri uyari ara-not">' +
-          ik(navigator.onLine === false ? 'wifi-yok' : 'bilgi') +
-          '<div>' +
-          (KS.bek
-            ? 'Bu bölgenin verisi hazırlanıyor; liste kendiliğinden yenilenecek.'
-            : navigator.onLine === false
-              ? 'Bağlantı yok: yalnız telefonda kayıtlı yerler gösteriliyor.'
-              : 'Bu bölgenin bir kısmı alınamadı; telefonda kayıtlı yerler gösteriliyor.') +
-          '</div></div>'
-        : '';
-    h = not + '<div class="liste">' + liste.map((p, i) => katSatir(p, i, sek)).join('') + '</div>';
-  } else if (KS.yuk) h = araBos('', 'Yükleniyor', 'Bu bölgenin yerleri alınıyor…');
-  else if (KS.bek)
-    h = araBos('', 'Hazırlanıyor', 'Bu bölgenin verisi sunucuda hazırlanıyor; liste birkaç saniye içinde kendiliğinden yenilenecek.');
+  if (L_.length)
+    h =
+      '<div class="liste">' +
+      L_.map(katSatir).join('') +
+      '</div>' +
+      (KS.eksik ? '<p class="dipnot">Bağlantı yok: yalnız telefonda kayıtlı yerler.</p>' : '');
+  else if (KS.yuk) h = araBos('', 'Yükleniyor', 'Yerler alınıyor…');
   else if (KS.hata) {
     const yok = navigator.onLine === false;
     h = araBos(
       yok ? 'wifi-yok' : 'hata',
       yok ? 'Bağlantı yok' : 'Yerler alınamadı',
-      yok
-        ? 'Bu bölgenin yerleri telefonda kayıtlı değil. Bağlantı gelince yeniden deneyin.'
-        : 'Sunucu yanıt vermedi. Biraz sonra yeniden deneyin.',
+      yok ? 'Bu bölgenin yerleri telefonda kayıtlı değil. Bağlantı gelince yeniden deneyin.' : 'Biraz sonra yeniden deneyin.',
       '<button type="button" class="dugme" data-is="yeniden">' + ik('yenile') + 'Yeniden dene</button>'
     );
-  } else if (sek === 'ileri')
+  } else if (KS.yol)
     h = araBos(
       'yerler',
-      'Güzergahta ileride yok',
-      'Güzergah boyunca ileride kayıtlı ' + ad_ + ' bulunamadı.',
-      '<button type="button" class="dugme" data-is="yakin">Yakınımdakilere bak</button>'
+      'Yolunuzda yok',
+      'Kalan yolda kayıtlı ' + ad_ + ' bulunamadı.',
+      '<button type="button" class="dugme" data-is="yakin">Yakındakilere bak</button>'
     );
   else h = araBos('yerler', 'Yakında bulunamadı', 'Bu bölgede kayıtlı ' + ad_ + ' yok.');
   htmlYaz($('katListe'), h);
 }
-// Kategori listesine dokunuş: yer seçimi, yeniden deneme, "Yakınımda"ya geçiş
+// Kategori listesine dokunuş: yer seçimi, yeniden deneme, yakındakiler
 function katTikla(e) {
   const b = e.target.closest('[data-is]');
   if (!b) return;
   const is = b.dataset.is;
-  if (is === 'yeniden') katAc(KS.i, KS.kaynak);
-  else if (is === 'yakin') {
-    KS.sek = 'yakin';
-    katCiz();
-  } else if (is === 'sec') {
+  if (is === 'yeniden') katAc(KS.i, KS.kaynak, KS.yakin);
+  else if (is === 'yakin') katAc(KS.i, KS.kaynak, 1);
+  else if (is === 'sec') {
     const p = KS.L[+b.dataset.no];
     if (!p) return;
     pencereKapat('ovKat');
-    poiDetay(p);
+    // yol tarifinin yolundaki metre güzergahınki değildir: ayrıntı kendisi hesaplar
+    poiDetay(KS.kaynak ? Object.assign({}, p, { d: null, off: null }) : p);
     yerOdakla(p.ll);
   }
 }
-// Sıralama sekmesi (Güzergahta ileride / Yakınımda)
-function katSekme(e) {
-  const b = e.target.closest('button[data-s]');
-  if (!b || b.dataset.s === KS.sek) return;
-  KS.sek = b.dataset.s;
-  katCiz();
-}
-// Pencere kapanınca bekleyen yenileme durur, süren yükleme sonucu yazılmaz
+// Pencere kapanınca süren aramanın sonucu yazılmaz
 function katKapandi() {
-  clearTimeout(KS.t);
   KS.no++;
 }

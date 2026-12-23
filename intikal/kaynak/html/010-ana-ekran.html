@@ -1,6 +1,14 @@
 <div class="ana-gecis" id="gecAnim" aria-hidden="true"><div class="kart hud ana-gecis-kart"><svg class="ik ik-32" aria-hidden="true"><use href="#i-onay-daire"/></svg><span id="gecYazi"></span></div></div>
 <div class="uygulama ana-ekran" id="app">
   <header class="ustbaslik ust" id="ustKap">
+    <div class="ev-bas" id="evBas">
+      <div class="ev-selam"><span class="ev-kim"><small id="evSelam"></small><b class="kes" id="evAd"></b></span><button type="button" class="ana-hava" id="havaCip" aria-haspopup="dialog" hidden></button><button type="button" class="ara-hesap" id="araHesap" aria-label="Hesabım"><span class="avatar" id="araHarf"></span></button></div>
+      <div class="ara-cubuk" id="araCubuk">
+        <button type="button" class="ev-don" id="evDon" aria-label="Ana ekrana dön"><svg class="ik" aria-hidden="true"><use href="#i-geri"/></svg></button>
+        <button type="button" class="ara-ac" id="araAc"><svg class="ik" aria-hidden="true"><use href="#i-ara"/></svg><span class="kes">Nereye gidiyorsunuz?</span></button>
+        <button type="button" class="ara-mik" id="araMik" aria-label="Sesle ara ya da komut ver" hidden><svg class="ik" aria-hidden="true"><use href="#i-mikrofon"/></svg></button>
+      </div>
+    </div>
     <div class="yol-bant" id="yolBant">
       <div class="yb-yon" id="ybYon" hidden><span class="yb-ok" id="ybOk"><svg class="ik" aria-hidden="true"><use href="#i-yn-duz"/></svg></span><span class="yb-tarif"><b id="ybDon"></b><span class="kes-2" id="ybTarif"></span><small class="kes" id="ybYol"></small></span><span class="yb-sonra" id="ybSonra" hidden>Sonra<svg class="ik" aria-hidden="true"><use href="#i-yn-duz"/></svg></span></div>
       <div class="yol-bant-ust"><span class="yol-bant-ik"><svg class="ik" aria-hidden="true"><use href="#i-bayrak"/></svg></span><span class="yol-bant-govde"><b id="ybKm">–</b><span class="kes" id="ybAd"></span></span><span class="yol-bant-saat"><b id="ybSaat"></b><small id="ybAlt"></small></span></div>
@@ -14,6 +22,7 @@
     </div>
     <div class="ust-eski" hidden><div class="ust-birlik" id="hBirlik"></div><div class="bolumlu ust-yon" role="group" aria-label="Güzergah yönü"><button type="button" id="yG" class="on">Gidiş</button><button type="button" id="yD">Dönüş</button></div></div>
   </header>
+  <i class="ev-golge" aria-hidden="true"></i>
   <div class="harita-kap ana-harita" id="mapw">
     <div class="ana-gl" id="gl"></div>
     <div class="harita" id="map"></div>
@@ -22,7 +31,6 @@
       <div class="ana-ust-sira">
         <div class="ana-ust-sol">
           <div class="serit ana-gps" id="gpsSerit"><svg class="ik" aria-hidden="true"><use href="#i-konum"/></svg><span class="ana-gps-yazi"><small>Anlık konum</small><span class="kes" id="gpsYer">Konum alınıyor…</span></span></div>
-          <button type="button" class="ana-hava" id="havaCip" aria-haspopup="dialog" hidden></button>
         </div>
         <div class="ana-ust-sag">
           <div class="ana-fab" id="navFab">
@@ -36,6 +44,7 @@
         </div>
       </div>
     </div>
+    <button type="button" class="ev-ac" id="evAc" aria-label="Haritayı aç"><svg class="ik" aria-hidden="true"><use href="#i-sigdir"/></svg></button>
     <div class="ana-alt">
       <div class="ana-alt-sol">
         <div class="hud-hiz ana-hiz" id="navHiz"><b id="nhV">0</b><small>km/sa</small><i class="ana-levha" id="nhS" hidden></i></div>
@@ -45,11 +54,6 @@
   </div>
   <section class="bilgi-panel panel" id="panel" aria-label="İntikal bilgisi">
     <div class="tutac panel-tutac" id="tutamak" role="button" tabindex="0" aria-label="Paneli büyüt ya da küçült" aria-expanded="true"><i></i></div>
-    <div class="ara-cubuk" id="araCubuk">
-      <button type="button" class="ara-ac" id="araAc"><svg class="ik" aria-hidden="true"><use href="#i-ara"/></svg><span class="kes">Nereye gidiyorsunuz?</span></button>
-      <button type="button" class="ara-mik" id="araMik" aria-label="Sesle ara ya da komut ver" hidden><svg class="ik" aria-hidden="true"><use href="#i-mikrofon"/></svg></button>
-      <button type="button" class="ara-hesap" id="araHesap" aria-label="Hesabım"><span class="avatar" id="araHarf"></span></button>
-    </div>
     <div class="panel-durum">
       <div class="dot" id="gps"></div>
       <div class="panel-durum-yazi"><div class="panel-durum-ad" id="durum">Kurulum bekleniyor</div><div class="panel-durum-alt" id="alt"></div></div>
@@ -93,6 +97,7 @@
       <div id="arcKart" class="arcKart" hidden></div>
       <div id="arcListeAna" class="yolBilgi" hidden></div>
       <div id="yolBilgi" class="yolBilgi"></div>
+      <div id="yolYer" class="yol-yer" hidden></div>
       <div class="cipler ara-cipler" id="anaCip" role="group" aria-label="Yakındaki yerler"></div>
       <div id="noktaList" class="nk-liste" role="list" aria-label="Güzergah noktaları"></div>
       <div id="hizTab" class="hizTab" hidden></div>
@@ -114,6 +119,11 @@
       <button type="button" class="ana-is anB" data-k="izle" id="anaIzle"><i class="ana-is-ik"><svg class="ik" aria-hidden="true"><use href="#i-kamyon"/></svg></i><span>Konvoy</span></button>
       <button type="button" class="ana-is anB" data-k="not" id="bNot"><i class="ana-is-ik"><svg class="ik" aria-hidden="true"><use href="#i-belge"/></svg></i><span>Bilgi notu</span><i class="sekme-nokta"></i></button>
       <button type="button" class="ana-is anB" data-k="msj" id="anMesaj"><i class="ana-is-ik"><svg class="ik" aria-hidden="true"><use href="#i-mesaj"/></svg></i><span>Mesajlar</span><b class="rozet sekme-rozet" id="anMsjR"></b></button>
+      <button type="button" class="ana-is ev-is" data-is="konak"><i class="ana-is-ik"><svg class="ik" aria-hidden="true"><use href="#i-otel"/></svg></i><span>Konaklama</span></button>
+      <button type="button" class="ana-is ev-is" data-is="katil"><i class="ana-is-ik"><svg class="ik" aria-hidden="true"><use href="#i-panelvan"/></svg></i><span>Araca katıl</span></button>
+      <button type="button" class="ana-is ev-is" data-is="yakit"><i class="ana-is-ik"><svg class="ik" aria-hidden="true"><use href="#i-yakit"/></svg></i><span>Akaryakıt</span></button>
+      <button type="button" class="ana-is ev-is" data-is="yt"><i class="ana-is-ik"><svg class="ik" aria-hidden="true"><use href="#i-rota"/></svg></i><span>Yol tarifi</span></button>
+      <button type="button" class="ana-is ev-is" data-is="rapor"><i class="ana-is-ik"><svg class="ik" aria-hidden="true"><use href="#i-rapor"/></svg></i><span>Rapor</span></button>
       <button type="button" class="ana-is anB" data-k="menu" id="anaMenu" aria-controls="cekmece" aria-expanded="false"><i class="ana-is-ik"><svg class="ik" aria-hidden="true"><use href="#i-izgara"/></svg></i><span>Tümü</span></button>
     </div>
   </nav>

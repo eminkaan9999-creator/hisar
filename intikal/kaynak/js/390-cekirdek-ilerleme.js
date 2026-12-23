@@ -192,17 +192,11 @@ function render(fit) {
     RC.cizgi = ck;
     const [pa, re] = cizgiler(i, pos);
     RC.uc = TR.l.length;
-    {
-      const tum = [pa, re]; // iki ayrı çizgi: arada boşluk varsa (yol tarifi eskidi) tarladan çizgi geçmez
-      lyCase.setLatLngs(tum);
-      lyGolge.setLatLngs(tum);
-    }
+    lyCase.setLatLngs(re);
+    lyGolge.setLatLngs(re);
     lyPas.setLatLngs(pa);
-    lyAkis.setLatLngs(pa);
     lyPasG.setLatLngs(pa);
     lyRem.setLatLngs(re);
-    lyRemC.setLatLngs(re);
-    lyRemG.setLatLngs(re);
   }
   izUcu(pos);
   if (prog > 0 || lastFix) {
@@ -279,8 +273,13 @@ function render(fit) {
   if (fit) navOlc();
   const NP = navPad();
   if (fit === 'hepsi') {
-    const fo = sigPay([30, NP.ust + 20], [document.body.classList.contains('nav') ? 74 : 30, NP.alt + 20]);
-    if (RC.ilk) fo.animate = false;
+    // ana ekrandaki kartta (562) pencerenin kenarlarında nokta adlarına da yer kalır
+    const kart = document.body.classList.contains('ev'),
+      fo = kart
+        ? sigPay([64, NP.ust + 34 + evSerit()], [64, NP.alt + 26])
+        : sigPay([30, NP.ust + 20], [document.body.classList.contains('nav') ? 74 : 30, NP.alt + 20]);
+    if (RC.ilk || kart) fo.animate = false;
+    if (kart) fo.maxZoom = 14;
     map.fitBounds(L.latLngBounds(R), fo);
   } else if (fit) {
     const n = nextIdx(),

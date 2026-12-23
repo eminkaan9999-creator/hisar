@@ -4,6 +4,7 @@ const GM = { w: null, m: null, ll: null, t: 0, sp: 0, yon: null, elle: 0, gez: f
    arayınca ya da bir aracı gösterince bakılan yerde kalır (GM.gez); "Konumuma git" düğmesi takibi yeniden açar. Araç giderken 25 sn
    dokunulmazsa takip kendiliğinden açılır. */
 function haritaGez() {
+  if (document.body.classList.contains('ev')) evHarita(2); // ana ekrandaysak harita tam ekran açılır (562)
   GM.elle = Date.now();
   gmGez(true);
   // izlerken de: harita araçtan ayrılır, "Araca dön" çıkar (yoksa izleTakip onu hemen araca geri götürürdü)
@@ -14,6 +15,7 @@ function haritaGez() {
 }
 function gmGez(v) {
   GM.gez = v;
+  GM.rota = 0; // haritayı başka bir iş aldı: ana ekrandan açılan harita artık güzergahı sığdırmaz (562)
   konumDugmeYaz();
 }
 /* Uzaktan izlerken harita konvoyundur (v256): konvoyun yeri bir kez okunduysa telefonun kendi konumu haritayı oynatmaz. Önceden izleme
@@ -260,7 +262,7 @@ function gpsFix(p) {
   const yonlu = GM.yon != null && sp > 1.5;
   if (GM.gez && sp > 2.8 && Date.now() - GM.elle > 25000 && !pencereUst() && !TK.on) gmGez(false);
   /* başka yere bakılırken, pencere ya da yol tarifi açıkken harita kendiliğinden ortalanmaz */
-  const serbest = !GM.gez && !haritaKonvoyda() && !pencereUst() && !document.body.classList.contains('ytAcik');
+  const serbest = !GM.gez && !evRota() && !haritaKonvoyda() && !pencereUst() && !document.body.classList.contains('ytAcik');
   if (!GM.m) {
     gpsIsaret(yer, false);
     gpsGorunum(yonlu, yon_);
@@ -295,6 +297,7 @@ function gpsFix(p) {
 // Haritanın görünen kısmı değişince (telefon çevrildi, panel büyüdü: 370) mavi nokta örtülü kaldıysa sonraki konum beklenmeden ortalanır
 function gpsGorunurTut() {
   const B = document.body.classList;
+  if (evRota()) return evSig(); // ana ekrandaki kart: bütün güzergah pencerede kalır (562)
   if (!GM.m || GM.eski || GM.gez || !GM.ll || haritaKonvoyda() || !B.contains('gpsMod') || B.contains('ytAcik') || pencereUst()) return;
   if (!navGorunur(GM.ll)) navOrtala(GM.ll);
 }
@@ -372,6 +375,7 @@ function gmGeriYukle() {
     sinifYaz(document.body, 'gpsMod', true);
     gpsHizYaz('–'); /* canlı konum yok: hız bilinmiyor */
     if (s_.ad && !/alınıyor/.test(s_.ad)) yaz($('gpsYer'), s_.ad);
+    if (evRota()) return; // ana ekrandaki kartta güzergah durur (562)
     const z = Math.max(11, Math.min(18, +s_.z || 14)),
       NP = navPad(),
       sz = map.getSize(),

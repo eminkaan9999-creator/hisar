@@ -386,7 +386,7 @@ async function araYolumda(q) {
       ll: p.ll,
       ad: poiAd(p),
       alt: yolYerSoz(p, S.bas, 1),
-      uz: p.d < S.bas - 30 ? kmYaz(S.bas - p.d) + ' geride' : kmYaz(Math.max(0, p.d - S.bas)),
+      yolUz: p.d < S.bas - 30 ? kmYaz(S.bas - p.d) + ' geride' : kmYaz(Math.max(0, p.d - S.bas)),
       tur: 'yer',
       ik: (POI_TUR[p.tur] || POI_TUR.yer)[0],
       p
@@ -428,7 +428,7 @@ function araSatir(x, i) {
           : x.ik || 'konum';
   const ton = x.ben ? ' vurgu' : x.tur === 'kn' ? (x.gc ? ' olumlu' : ' vurgu') : x.tur === 'arac' ? ' bilgi' : '';
   const bz = yerKonumum(),
-    uz = x.uz || (bz && x.ll && !x.ben && !x.gc ? kmYaz(hav(bz, x.ll)) : '');
+    uz = x.yolUz || (bz && x.ll && !x.ben && !x.gc ? kmYaz(hav(bz, x.ll)) : '');
   return (
     '<button type="button" class="satir" data-is="sec" data-no="' +
     i +

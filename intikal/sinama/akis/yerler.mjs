@@ -931,7 +931,10 @@ async function yolumdaBolumu(dunya, A) {
     ['uzak petrol', 'Uzak Petrol']
   ]) {
     S_ = await yolBas(soz, 'Yolunuzda yok, yakındakiler');
-    dogrula(S_[0].startsWith(ad + ' / '), '"' + soz + '" yolda yokken yakındaki çıkmalı: ' + S_.join(' | '));
+    dogrula(
+      S_[0].startsWith(ad + ' / ') && / \/ [\d,.]+ k?m$/.test(S_[0]),
+      '"' + soz + '" yolda yokken yakındaki, uzaklığıyla çıkmalı: ' + S_.join(' | ')
+    );
   }
   // başka bir yer aranınca başlık yoktur; satıra dokununca yerin kartı açılır, son aramalara uzaklığı değil türü yazılır
   await p.fill('#mAra', 'çınarlı devlet');

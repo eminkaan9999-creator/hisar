@@ -329,7 +329,7 @@ body:is(.ytAcik:not(.ytYolda),.tkAcik,.sarjda,.panel-buyuk) .ses-kure,body.kure-
   .ana-isler,body.hareket .ana-isler{gap:10px;padding-top:8px}
   .ana-sira{height:46px}
   .ana-yol{height:46px;padding:0 16px}
-  .ana-yol>.ik,.ana-guz.uzun>small{display:none}
+  .ana-yol>.ik{display:none}
   .ana-is-ik{height:42px}
   .ana-is{gap:4px}
   .ana-alt{bottom:26px}

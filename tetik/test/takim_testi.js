@@ -106,7 +106,7 @@ async function yurut(d, fn) { try { await fn(d.ok); } catch (e) { d.ok(false, 'A
     const { ctx, page, errs } = await openApp(browser, { port: PORT });
     await page.evaluate(() => window.__hisar.showView('alistirma')); await sleep(200);
     let d = await page.evaluate(() => { const r = document.getElementById('tkRow'); return { var: !!r, yazi: r ? r.textContent.replace(/\s+/g, ' ') : '' }; });
-    ok(d.var && /Takım atışı/.test(d.yazi) && /Tek telefonla sırayla atış, sıralama ve bilgi notu/.test(d.yazi), 'Eğitim listesinde "Takım atışı" satırı var', d);
+    ok(d.var && /Takım atışı/.test(d.yazi) && /Tek telefonla sırayla atış ve sıralama/.test(d.yazi), 'Eğitim listesinde "Takım atışı" satırı var', d);
     await page.click('#tkRow'); await sleep(250);
     let K = await page.evaluate(KURULUM);
     ok(K.baslik === 'Takım atışı' && K.az && !K.grup && !K.kar && K.satir.length === 1, 'Tek atıcı varken kurulum açılıyor ve "en az iki atıcı gerekir" uyarısını gösteriyor', K);

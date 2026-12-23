@@ -69,7 +69,9 @@ export const RISK = Object.freeze([
   [{ puan: 10, ad: 'Artan risk' }, { puan: 0, ad: 'Yüksek risk' }, { puan: 0, ad: 'Çok yüksek risk' }]
 ]);
 
-/** Bir sonucun kararı. durum: gecti | kaldi | bilgi (sınırı olmayan branş ya da yaş). */
+/** Sınırın bu kadar üstüne kadar "sınırda" gösterilir; sonuç yine geçti sayılır. HİSAR 360'taki üç değer (spor-yeni/cekirdek.js). */
+export const SINIRDA_PAYI = Object.freeze({ pushups: 3, situps: 3, run_seconds: 20 });
+/** Bir sonucun kararı. durum: gecti | kaldi | bilgi (sınırı olmayan branş ya da yaş). sinirda: geçti ama sınırın hemen üstünde. */
 export function karar(k, v, yas, cins) {
   const b = brans(k);
   if (b.tur === 'olcu') { const r = risk(v, cins); return { durum: 'bilgi', metin: `VKİ ${ondalikYaz(yuvarla(r.vki, 1))}, ${r.ad.toLocaleLowerCase('tr')}`, puan: r.puan, puanAdi: 'risk puanı' }; }
@@ -78,7 +80,17 @@ export function karar(k, v, yas, cins) {
   const gecti = s.yon === 'max' ? v <= s.esik : v >= s.esik, fark = Math.abs(yuvarla(v - s.esik));
   const olcu = b.tur === 'sure' ? sureYaz(fark) : `${ondalikYaz(fark)}${b.birim === 'tekrar' || b.birim === 'isabet' ? '' : ' ' + b.birim}`;
   const metin = !fark ? 'tam sınırda' : s.yon === 'max' ? `${olcu} ${gecti ? 'erken' : 'geç'}` : `${olcu} ${gecti ? 'fazla' : 'eksik'}`;
-  return { durum: gecti ? 'gecti' : 'kaldi', metin, puan: p, puanAdi: 'FYDT puanı', ...s };
+  return { durum: gecti ? 'gecti' : 'kaldi', sinirda: gecti && fark < (SINIRDA_PAYI[k] || 0), metin, puan: p, puanAdi: 'FYDT puanı', ...s };
+}
+/** Ekranda gösterilen durum: gecti | sinirda | kaldi | bilgi. */
+export const goster = (r) => (r.sinirda ? 'sinirda' : r.durum);
+
+/** Kişinin EK-7 branşlarındaki son sonuçlarının özeti. genel: kaldi > sinirda > gecti; değerlendirilen sonuç yoksa yok. */
+export function kisiOzeti(son) {
+  const say = { gecti: 0, sinirda: 0, kaldi: 0 };
+  for (const b of BRANSLAR) { const s = b.ek7 && son[b.k]; if (s) { const d = goster(karar(b.k, s.deger, s.yas, s.cins)); if (d in say) say[d]++; } }
+  const n = say.gecti + say.sinirda + say.kaldi;
+  return { ...say, n, gecen: say.gecti + say.sinirda, genel: !n ? 'yok' : say.kaldi ? 'kaldi' : say.sinirda ? 'sinirda' : 'gecti' };
 }
 
 /** FYDT notu: risk puanı + mekik %20 + şınav %20 + koşu %40; 60 ve üstü geçer (fydt-total.js total ile aynı). son: branş → son sonuç. */

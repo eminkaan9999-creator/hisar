@@ -301,11 +301,14 @@ function kbKonakBak() {
     return true;
   }
   if (!(KNB.kon > 0)) return false;
-  const e = EV.find(x => x.t === 'mx' && x.ts === KNB.kon && x.bit);
+  const e = EV.find(x => x.t === 'mx' && x.ts === KNB.kon && x.bit),
+    h = EV.find(x => x.k === 0 && x.t === 'gec'),
+    cik = e && molaSahte(e, h);
+  if (cik && !h) return false; // çıkışta konaklandı: konaklama elle bitirilse de "Yola çıkıldı" hareket yazılınca, o saatle gider
   KNB.kon = 0;
   kbPayYaz('intikal');
   if (!e || !e.ll) return false;
-  kbGonder('devam', e.ll, undefined, e.bit);
+  kbGonder('devam', e.ll, undefined, cik ? h.ts : e.bit);
   return true;
 }
 // Yeni ilçeye girildiyse bildirir

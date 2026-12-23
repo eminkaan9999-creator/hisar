@@ -1,9 +1,10 @@
 // ===== Konaklamalı mola (v259): geceyi yolda geçiren konvoy =====
 /* Konaklama, olağan mola kaydıdır (EV 'mx'; 250, 380, 450); üstüne iki alan gelir: `kon: 1` ve kullanıcının girdiği planlanan kalkış `kalk`
    (ms). Eski sürümler onu uzun bir mola olarak okur.
-   - Başlar: "Mola ver" → Konaklama (molaSor), süren molada "Konakla", asistan ("burada konaklayacağız"), güzergahta "burada konaklanacak"
-     işaretli nokta (150: p[6] = 2). Hiçbirine basılmasa da gece saatlerinde 4 saati geçen duruş konaklamadır (konakOto); telefon
-     kilitliydiyse izden yazılır (konakIzden).
+   - Planlanır (v260): "Tümü" → "Konaklamalı mola" (konakPlanAc) ya da "Güzergahı düzenle": gece kalınacak nokta güzergahta işaretlidir
+     (p[6] = 2), girilen kalkış saati (CFG.n.ks) güzergahla gider. Pencerenin güzergaha eklediği yer (CFG.n.ky) plan kalkınca çıkar.
+   - Başlar: "Mola ver" → Konaklama (molaSor), süren molada "Konakla", asistan ("burada konaklayacağız"), işaretli noktada durulunca.
+     Hiçbirine basılmasa da gece saatlerinde 4 saati geçen duruş konaklamadır (konakOto); telefon kilitliydiyse izden yazılır (konakIzden).
    - Varış saatleri kalkıştan sayılır (yolaDevam); bekleme, kalan sürüş süresine girmez.
    - Biter: araç gerçekten yola çıkınca (molaAyrildi). Akşam yemeğe ya da yakıta gidip dönmek konaklamayı bitirmez; araç yazılan yerin biraz
      ilerisine park etmişse kalkış, orada durmayı bıraktığı andır (molaCikis).
@@ -30,12 +31,29 @@ function geceSuresi(a, b) {
   return t;
 }
 const geceyiGecirdi = (a, b) => b - a >= GECE_MS && geceSuresi(a, b) >= 2 * 3600e3;
-/* t'de başlayan konaklamanın girilmemiş kalkışı: ertesi sabah, en son kullanılan sabah saatinde (ilk seferinde 08.00). Gece yarısından sonra
-   varılmış ve o saate 3 saat kalmamışsa aynı sabah 08.00. Geceyi yürüyüp sabah duran konvoyda akşam 20.00 */
+// Planda girilen kalkış saati ([saat, dakika]); saat girilmediyse ya da güzergahta gece kalınacak yer yoksa null
+function konakPlanSaat() {
+  const m = /^([01]\d|2[0-3])\.([0-5]\d)$/.exec((CFG && CFG.n && CFG.n.ks) || '');
+  return m && ORD.some((_, k) => konakNoktasi(k)) ? [+m[1], +m[2]] : null;
+}
+// Güzergahta gece kalınacak, daha geçilmemiş ve gecesi geçirilmemiş noktalar (sıraları); konakPlani: ilki, yoksa 0
+const konakPlanlari = () => ORD.map((_, k) => k).filter(k => konakNoktasi(k) && !gecilen.has(k) && !konaklandi(k));
+const konakPlani = () => konakPlanlari()[0] || 0;
+// Bu konum, planlanan gecenin yeri mi (5 km çevresi): orada mola penceresi Konaklama seçili açılır, planda girilen saat geçerlidir
+const konakYerinde = ll => !!ll && ORD.some((_, k) => konakNoktasi(k) && !konaklandi(k) && hav(ll, noktaYeri(k)) < 5000);
+/* t'de başlayan konaklamanın girilmemiş kalkışı: planda saat girildiyse varıştan en az bir saat sonraki ilk o saat (geç varan konvoyun kalkışı
+   ertesi güne atılmaz). Yoksa ertesi sabah, en son kullanılan sabah saatinde (ilk seferinde 08.00). Gece yarısından sonra varılmış ve o saate
+   3 saat kalmamışsa aynı sabah 08.00. Geceyi yürüyüp sabah duran konvoyda akşam 20.00 */
 function konakOneri(t) {
   const d = new Date(t),
     s = d.getHours(),
+    p = konakPlanSaat(),
     v = /^(0[4-9]|1[0-2])\.(\d\d)$/.exec(store.get('it_konSaat') || '') || ['', 8, 0];
+  if (p) {
+    d.setHours(p[0], p[1], 0, 0);
+    while (d.getTime() < t + 3600e3) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
   if (s >= 5 && s < 13 && geceSuresi(yuruyusBasi(t), t) >= 2 * 3600e3) d.setHours(20, 0, 0, 0);
   else {
     d.setHours(+v[1], +v[2], 0, 0);
@@ -72,6 +90,11 @@ function konakSon(ms) {
   });
   return s;
 }
+// Çıkışta konaklanıyorsa (hareketten önce) girilen kalkış saati; yoksa ya da geçtiyse 0. YÇN'nin saati o zaman "şimdi" değil odur (v260)
+function cikisKalkis() {
+  const m = konaklama();
+  return m && m.kalk > Date.now() && molaCikista(m) ? m.kalk : 0;
+}
 // Konaklayan konvoyun telefonları uyur: planlanan kalkıştan yarım saat sonrasına dek konum gelmemesi beklenen şeydir
 function konakUykusu() {
   const m = konaklama();
@@ -104,11 +127,11 @@ function kalanSurus() {
 }
 /* i noktasında planlanan gece geçirildi mi (t: i'ye varış anı; yoksa şimdi): 30 km çevresinde konaklanmış ya da konvoy i'ye varmadan
    işaretsiz bir yerde yatmış ve i'ye kalkıştan sonraki 6 saat içinde varıyor. Önceden 6 km beride yatan konvoyun varışına bir gece daha
-   ekleniyordu */
+   ekleniyordu. Hareketten önce çıkışta geçirilen gece, yolda planlananın yerine geçmez */
 function konaklandi(i, t) {
   const K = ORD.map((_, k) => k).filter(k => konakNoktasi(k));
   return EV.some(e => {
-    if (e.t !== 'mx' || !e.kon) return false;
+    if (e.t !== 'mx' || !e.kon || molaCikista(e)) return false;
     const yakin = k => !!e.ll && hav(e.ll, noktaYeri(k)) < 30000;
     if (yakin(i)) return true;
     if (K.some(yakin) || (t || Date.now()) - (e.bit || konakKalkis(e)) > 6 * 3600e3) return false;
@@ -207,19 +230,36 @@ function varisYaz(v) {
   e.uz = 1;
   saveProg();
 }
-/* Süren molayı bitirir: kayıt, yayın, konvoya haber. ts: hareket saati */
-function molaBitir(e, ts) {
+/* Süren molayı bitirir: kayıt, yayın, konvoya haber. ts: hareket saati; elle: düğmeyle ya da sesle. Çıkışta, hareketten önce biten molada
+   "konvoy hareket etti" denmez; araç kalkınca kendiliğinden bittiyse haber de gitmez, "İntikal başladı" gider (060 logEv) */
+function molaBitir(e, ts, elle) {
+  const cik = molaCikista(e);
   molaKapat(e, ts);
   saveProg();
   setTimeout(() => yayinla(true), 300);
-  bildirimGonder(
-    (e.kon ? 'Konaklama saat ' : e.oto ? 'Duraklama saat ' : 'Mola saat ') +
-      saatEk(e.bit) +
-      (e.kon || e.oto ? ' sona erdi' : ' tamamlandı') +
-      ', konvoy hareket etti.',
-    4
-  );
+  if (!cik || elle)
+    bildirimGonder(
+      (e.kon ? 'Konaklama saat ' : e.oto ? 'Duraklama saat ' : 'Mola saat ') +
+        saatEk(e.bit) +
+        (e.kon || e.oto ? ' sona erdi' : ' tamamlandı') +
+        (cik ? '.' : ', konvoy hareket etti.'),
+      4
+    );
   ekranAcikTut();
+}
+/* Hareketi hiç yazılmamış intikalin molaları silinir (v260): akşam evde denenip durdurulan mola ve konaklama ertesi günkü intikalin notuna ve
+   raporuna giriyor, konvoy yola çıkmışken ilk kilometrelerde "Konaklama" yazıyordu. "Yola çık"ta (390) hepsi; bayat: takip kapalıyken
+   (açılışta, dakikada bir) yalnız kalkışının üstünden bir, molanın üstünden üç saat geçmişse. Elle düzeltilmiş madde kalır. true: silindi */
+function molaOnceSil(bayat) {
+  if (!EV.length || gecilen.size || EV.some(e => e.t !== 'mx')) return false;
+  const biter = e => (e.kon && !e.bit ? konakKalkis(e) + 3600e3 : (e.bit || e.ts) + 3 * 3600e3);
+  if (bayat && (watchId != null || CS.izle || store.get('it_takip') === 1 || EV.some(e => Date.now() < biter(e)))) return false;
+  IT = IT.filter(i => i.el || !EV.some(e => i.id === 'mb' + e.ts || i.id === 'me' + e.ts));
+  EV = [];
+  AM.l = null;
+  molaIziSil();
+  saveProg();
+  return true;
 }
 /* Araç mola yerinden ayrıldı mı (iki konum üst üste sorulur). Molada 500 m yeter; ağır giden araçta (kuyruk, kar, yol çalışması) 1 km: hız
    15 km/sa'i bulmadıkça mola bitmiyor, ilerleme donuyordu (v259). Konaklamada yemeğe, yakıta gidip dönmek ayrılış değildir:
@@ -300,7 +340,10 @@ function konakOto() {
     konakYaz(m, 0);
   } catch (_) {}
 }
-setInterval(konakOto, 60000);
+setInterval(() => {
+  konakOto();
+  if (molaOnceSil(1)) render(false);
+}, 60000);
 /* Mola hiç yazılmamış ama geceyi bir yerde geçirmiş (varınca telefon cebe konmuş, uygulama kapanmış): konaklama izden yazılır. Yoksa gece
    sürüş sayılıyor; ortalama hız, sürüş süresi ve sonraki saatler yanlış çıkıyordu. Uzun aradan sonra arka plan izi okununca bakılır (393
    syIzGeldi). İki konumun arası 5 km'den uzaksa nerede kalındığı bilinmez, bir şey yazılmaz. O geceye denk gelen kısa duruş kaydı (akşam
@@ -368,15 +411,13 @@ function konakIzden() {
 }
 
 // ---- "Mola ver" penceresi: Mola ya da Konaklama (kalkış günü ve saatiyle) ----
-/* kip: 'yeni' (mola başlar), 'cevir' (süren mola konaklama olur), 'kalkis' (konaklamanın kalkış saati) */
+/* kip: 'yeni' (mola başlar), 'cevir' (süren mola konaklama olur), 'kalkis' (konaklamanın kalkış saati) · kon: Konaklama seçili açılır */
 const MOLA = { kip: '', tur: 'mola' };
-function molaSor() {
+function molaSor(kon) {
   if (watchId == null) return;
-  const m = yolMola(),
-    // güzergahta "burada konaklanacak" işaretli noktanın yanında pencere Konaklama seçili açılır
-    plan = lastFix && ORD.some((_, k) => konakNoktasi(k) && !konaklandi(k) && hav(lastFix, noktaYeri(k)) < 5000);
+  const m = yolMola();
   MOLA.kip = !m ? 'yeni' : m.kon ? 'kalkis' : 'cevir';
-  MOLA.tur = m || plan ? 'kon' : 'mola';
+  MOLA.tur = m || kon === 1 || konakYerinde(lastFix) ? 'kon' : 'mola';
   const ov = pencereKur('ovMola', {
     tur: 'alt',
     sinif: 'mola-pen',
@@ -399,8 +440,13 @@ function molaSor() {
       sec('kon', 'otel', 'Konaklama', 'Gece burada kalınacak') +
       '</div><div class="mola-kalkis" id="molaKalkis"><div class="alan"><label class="alan-ad" for="molaGun">Kalkış günü</label>' +
       '<select class="girdi" id="molaGun"></select></div><div class="alan"><label class="alan-ad" for="molaSaat">Kalkış saati</label>' +
-      '<input type="time" class="girdi" id="molaSaat"></div></div></div>';
+      '<input type="time" class="girdi" id="molaSaat"></div></div>' +
+      '<button type="button" class="dugme sessiz tam ub-3" id="molaPlan"><span>Gece başka bir yerde kalınacak</span></button></div>';
     pencereKur('ovMola', { alt: '<button type="button" class="dugme ana buyuk tam" id="molaBasla"></button>' });
+    $('molaPlan').onclick = () => {
+      pencereKapat('ovMola');
+      konakPlanAc();
+    };
     $('molaTur').addEventListener('click', e => {
       const b = e.target.closest('[data-tur]');
       if (!b) return;
@@ -437,6 +483,7 @@ function molaCiz() {
     .querySelectorAll('[data-tur]')
     .forEach(b => b.setAttribute('aria-checked', String(b.dataset.tur === MOLA.tur)));
   gizle($('molaKalkis'), !kon);
+  gizle($('molaPlan'), !kon || MOLA.kip !== 'yeni' || !konakPlanlanir());
   yaz(
     $('molaBasla'),
     MOLA.kip === 'kalkis' ? 'Kaydet' : MOLA.kip === 'cevir' ? 'Konaklamayı başlat' : (kon ? 'Konaklamayı' : 'Molayı') + ' başlat'
@@ -463,4 +510,174 @@ async function molaBasla() {
   if (!yeni && m.kalk === kalk) return;
   konakYaz(m, kalk, 1);
   toast(yeni ? 'Konaklama bilgi notuna yazıldı' : 'Kalkış saati değişti: ' + saatGun(kalk));
+}
+
+// ---- "Konaklamalı mola" ("Tümü", arama; v260) ----
+/* Kullanıcı "konaklamalı mola da ekle" diye iki kez istedi: v259'da yalnız yolda, "Mola ver"in içindeydi, yola çıkmadan görünmüyordu.
+   Yoldaki telefonda mola penceresini açar (Konaklama seçili). Öbür zamanlarda gecenin planıdır: önümüzdeki noktalardan biri ya da aranıp
+   güzergaha eklenen bir yer ve kalkış saati. Biten intikalin güzergahına işlenmez (raporunda olmayan bir konaklama yazardı): orada ve
+   güzergah yokken yola çıkış seçenekleri açılır (560 yolaCik) */
+const KP = { k: 0, yer: null, pv: 0 }; // seçilen nokta (sırası) ya da aranan yer {ad, ll}; pv: listenin çizildiği güzergah sürümü
+// Gece kalınabilecek noktalar: önümüzde kalan ara noktalar
+const konakAday = () => ORD.map((_, k) => k).filter(k => k > 0 && k < last() && !gecilen.has(k) && WPD[k] > prog);
+function konakAc() {
+  if (watchId != null) molaSor(1);
+  else konakPlanAc();
+}
+// "Tümü"ndeki kutunun durum yazısı: süren konaklamanın kalkışı, planlanan yerin adı
+function konakDurum() {
+  const m = konaklama(),
+    k = konakPlani();
+  return m ? (m.kalk ? saatGun(m.kalk) : 'Sürüyor') : k ? ad(k) : null;
+}
+// Bu telefonda güzergaha gece yazılabilir mi: güzergah var, bitmemiş, kullanıcı düzenleyebiliyor
+const konakPlanlanir = () => PTS.length > 1 && WPD.length > 1 && !varisVar() && !arsivMi() && !$('bDuzenle').hidden;
+// x: asistanın söylenenden doldurduğu { yer: { ad, ll } | null, s: 'SS.DD' } (780 asKonakPlan)
+function konakPlanAc(x) {
+  const olur = konakPlanlanir(),
+    s = konakPlanSaat(),
+    ov = pencereKur('ovKonak', {
+      tur: 'alt',
+      baslik: 'Konaklamalı mola',
+      govde: olur
+        ? '<div class="bolum-bas"><h3>Gece nerede kalınacak?</h3></div><div class="liste" id="konListe" role="radiogroup" aria-label="Gece kalınacak yer"></div>' +
+          '<div class="liste ub-3"><label class="satir"><span class="satir-govde"><span class="satir-ad">Kalkış saati</span></span>' +
+          '<input type="time" class="girdi dar" id="konSaat"></label></div>'
+        : '<p class="aciklama">Yola çıkınca “Mola ver”e basıp Konaklama’yı seçin. Kalkış saati ve gece kalınan yer bilgi notuna yazılır, varış saatleri kalkıştan hesaplanır.</p>',
+      alt: olur
+        ? '<button type="button" class="dugme" data-is="kaldir" id="konKaldir">Kaldır</button><button type="button" class="dugme ana" data-is="kaydet" id="konKaydet">Kaydet</button>'
+        : '<button type="button" class="dugme ana buyuk tam" data-is="yola">Yola çık</button>'
+    });
+  if (!ov._kon) {
+    ov._kon = 1;
+    ov.addEventListener('click', konakPlanTik);
+  }
+  KP.k = konakPlani();
+  KP.yer = null;
+  if (olur) {
+    $('konSaat').value = ((x && x.s) || (s && CFG.n.ks) || store.get('it_konSaat') || '08.00').replace('.', ':');
+    konakPlanCiz();
+  }
+  pencereAc(ov);
+  if (olur && x && x.yer) konakPlanYer(x.yer);
+}
+// Yer satırları: noktanın kodu, yolu ve süresi (yolda varış saati); aranan yer seçiliyse o da listededir
+function konakPlanCiz() {
+  const yolda = prog > 0 || watchId != null || !!CS.izle,
+    satir = (is, simge, ad_, alt, secili, no) =>
+      '<button type="button" class="satir' +
+      (secili ? ' secili' : '') +
+      '" data-is="' +
+      is +
+      '"' +
+      (no ? ' data-no="' + no + '"' : '') +
+      (secili == null ? '' : ' role="radio" aria-checked="' + !!secili + '"') +
+      '><span class="satir-ik">' +
+      ik(simge) +
+      '</span><span class="satir-govde"><span class="satir-ad kes-2">' +
+      esc(ad_) +
+      '</span><span class="satir-alt kes-2">' +
+      esc(alt) +
+      '</span></span>' +
+      (secili ? ik('onay', 'satir-ok') : secili == null ? ik('ileri', 'satir-ok') : '') +
+      '</button>',
+    A = konakAday(),
+    B = konakPlanlari().slice(1); // güzergahta ikinci bir gece de işaretliyse satırında yazar
+  KP.pv = CFG.pv;
+  htmlYaz(
+    $('konListe'),
+    A.map(k => {
+      const d = WPD[k] - prog,
+        sure = etaKalan(k);
+      return satir(
+        'nokta',
+        'konum',
+        ad(k),
+        kod(k) +
+          ' · ' +
+          km(d) +
+          ' · ' +
+          (yolda ? 'varış ~' + saatGun(yolaDevam() + sure) : sureY(sure / 1000)) +
+          (B.includes(k) ? ' · konaklama' : ''),
+        !KP.yer && KP.k === k,
+        k
+      );
+    }).join('') +
+      (KP.yer ? satir('yer', 'konum', KP.yer.ad, 'Güzergaha eklenecek', true) : '') +
+      satir('ara', 'ara', A.length ? 'Başka bir yer' : 'Yer seçin', 'Köy, ilçe, misafirhane, otel', null)
+  );
+  $('konKaydet').disabled = !KP.yer && !KP.k;
+  gizle($('konKaldir'), !konakPlani());
+}
+function konakPlanTik(e) {
+  const b = e.target.closest('[data-is]');
+  if (!b) return;
+  const is = b.dataset.is;
+  if (is === 'nokta') {
+    KP.k = +b.dataset.no;
+    KP.yer = null;
+    konakPlanCiz();
+  } else if (is === 'ara') araSec('Gece kalınacak yer', konakPlanYer);
+  else if (is === 'kaydet') konakPlanKaydet();
+  else if (is === 'kaldir') konakPlanKaydet(1);
+  else if (is === 'yola') {
+    pencereKapat('ovKonak');
+    yolaCik();
+  }
+}
+// Aramada seçilen yer (520 araSec): güzergahın bir noktasıysa o nokta seçilir
+async function konakPlanYer(x) {
+  const ll = x.ben ? yerKonumum() : x.ll;
+  if (!ll) return toast('Konumunuz bilinmiyor');
+  const ad_ = x.ben ? (await yerAdi(ll, 12, ['town', 'city', 'county', 'village'])) || 'Gece kalınacak yer' : x.ad,
+    yakin = ORD.map((_, k) => k).find(k => hav(ll, noktaYeri(k)) < 1000);
+  if (yakin === 0 || yakin === last()) return toast(ad_ + ' güzergahın ' + (yakin ? 'varış' : 'çıkış') + ' noktası; arada bir yer seçin');
+  if (yakin && !konakAday().includes(yakin)) return toast(ad_ + ' geçildi; önünüzdeki bir yeri seçin');
+  KP.k = yakin || 0;
+  KP.yer = yakin ? null : { ad: ad_, ll };
+  if (pencereAcikMi('ovKonak')) konakPlanCiz();
+}
+function konakPlanKaydet(kaldir) {
+  if (KP.pv !== CFG.pv && !KP.yer && !kaldir) {
+    KP.k = 0;
+    konakPlanCiz();
+    return toast('Güzergah bu arada değişti; yeri yeniden seçin');
+  }
+  const s = ($('konSaat').value || '08:00').replace(':', '.');
+  pencereKapat('ovKonak');
+  if (kaldir) return konakPlanYaz();
+  if (KP.yer || KP.k !== konakPlani() || !CFG.n || CFG.n.ks !== s) return konakPlanYaz(KP, s);
+}
+// Güzergaha bu pencerenin eklediği yerler (CFG.n.ky: 'enlem,boylam', birden çoksa ';' ile); konakEs: p noktası y yeri mi
+const konakEkleri = () =>
+  String((CFG.n && CFG.n.ky) || '')
+    .split(';')
+    .filter(Boolean);
+const konakEs = (p, y) => hav(syAsil(p).ll, y.split(',').map(Number)) < 30;
+/* Planı güzergaha yazar. x: { k: önümüzdeki nokta } ya da { yer: { ad, ll } }: güzergaha eklenecek yer; x yoksa plan kalkar. s: kalkış
+   'SS.DD' (boş: söylenmedi). k0: yeri değişen ya da kalkan gece (verilmezse sıradaki): düz noktaya döner, bu pencere eklemişse güzergahtan
+   çıkar. Güzergahta birden çok gece işaretliyse öbürleri, geçirilmiş gecenin işareti de, durur. Yoldayken yeni yer, aracın önünde kalan
+   bölüme eklenir */
+function konakPlanYaz(x, s, k0 = konakPlani()) {
+  const P = dzKopya(),
+    geri = ORD.slice(0, Math.max(1, onNokta())).map(i => P[i]), // aracın arkasında kalan noktalar
+    eski = k0 ? P[ORD[k0]] : null,
+    q = x && (x.yer ? dzYeniNokta(x.yer.ll, x.yer.ad) : P[ORD[x.k]]);
+  if (eski) {
+    eski[6] = 0;
+    if (eski !== q && konakEkleri().some(y => konakEs(eski, y))) P.splice(P.indexOf(eski), 1);
+  }
+  const Y = konakEkleri().filter(y => P.some(p => konakEs(p, y)));
+  if (q) q[6] = 2;
+  if (q && x.yer) {
+    const i = P.indexOf(geri.filter(p => P.includes(p)).pop()); // en son geçilen
+    P.splice(yon === 'G' ? dzYer(P, x.yer.ll, i + 1) : dzYer(P, x.yer.ll, 1, i), 0, q);
+    Y.push(q[4] + ',' + q[5]);
+  }
+  if (P.length !== PTS.length || (x && x.yer)) dzKodla(P);
+  if (q && s) konakSaatSakla(new Date().setHours(...s.split('.').map(Number), 0, 0));
+  return dzGuncelKaydet(P, {
+    n: { ks: (q ? s : konakPlanlari().length > 1 && CFG.n.ks) || '', ky: Y.join(';') },
+    yazi: q ? 'Konaklama: ' + (x.yer ? q[2] : ad(x.k)) + (s ? ', kalkış ' + s : '') : 'Konaklama kaldırıldı: ' + ad(k0)
+  });
 }

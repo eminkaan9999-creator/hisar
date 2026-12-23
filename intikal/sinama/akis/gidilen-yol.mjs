@@ -16,6 +16,7 @@
 //   izleyen   konvoyu izleyen telefon yeni güzergahı, notu ve raporu görür
 //   bicim     iki noktalı güzergah (hızlı konvoy), araç yol servisinin önermediği yoldan gidip dönüyor: izleyen telefon da o yolu çizer
 //   bilerek   çıkmaz sapağın ucundaki durak (birlik, tesis) başka yoldan gidilince de yerinde kalır
+//   konak     gece kalınacak yer (v260) otoyola sapınca da yerinde kalır: kalan yol oradan geçer, varınca konaklama saatiyle başlar
 //   acilis    uygulama yolda kapanıp açılır: gidilen yol ve saatler durur; sonraki intikal eski yoldan gidince noktalar asıl yerine döner
 //   mola      molada uygulama kapanıp açılır ya da telefon kilitlenir: araç kalkınca mola kendiliğinden biter, sonraki geçişler yazılır
 //   guvenli   güvenli mod, gerçek yollar: yol servisine istek gitmez, güzergah telefondaki yol ağıyla uyarlanır; ilçe merkezlerinden geçen
@@ -60,8 +61,8 @@ const DOGU = [ESKI_ENLEM, 34.5],
 const kmOku = s => parseFloat(String(s).replace(',', '.'));
 
 /** Yeni dünya: kurucunun telefonu güzergahın başında; yol servisi uydurma ağdan yanıt verir */
-async function kur({ noktalar = ESKI_YOL, konum = DOGU, depo, guvenliMod } = {}) {
-  const kurulum = kurulumUret({ noktalar }),
+async function kur({ noktalar = ESKI_YOL, konum = DOGU, depo, guvenliMod, n } = {}) {
+  const kurulum = kurulumUret({ noktalar, iletisim: n }),
     dunya = await dunyaKur({ kurulum }),
     istek = [];
   dunya.sunucu.dis.ayar.osrm = agOsrm(istek);
@@ -811,6 +812,56 @@ await bolum(
     hatasiz(t);
   },
   'çıkmaz sapağın ucundaki durak yerinde kalır, kalan yol ondan geçer'
+);
+
+await bolum(
+  'konak',
+  async kur => {
+    const N = ESKI_YOL.map(p => p.slice()),
+      KONAK = [ESKI_ENLEM, N[3][5]];
+    N[3][6] = 2;
+    const d = await kur({ noktalar: N, n: { kk: 'Konvoy Komutanı', ks: '06.30' } }),
+      t = await d.ac('konak', { saat: Date.parse('2026-12-22T15:00:00+03:00') }),
+      // otoyolla gidip 33.7 kavşağından gece kalınacak ilçeye iner
+      c = surusCizgisi(agYolu(DOGU, [OTO_ENLEM, 33.7]).g.concat([[ESKI_ENLEM, 33.7], KONAK])),
+      sonra = mesafe(KONAK, BATI) / 1000;
+    await intikalBaslat(t);
+    await ilerlet(t, 20000);
+    let bakildi = 0;
+    await surus(t, c, {
+      dan: 0,
+      a: c.top,
+      hiz: 28,
+      adimSn: 15,
+      kadar: async m => {
+        if (m > 25000 && !bakildi && (await uyarlandi(t))) {
+          const P = await noktalar(t);
+          dogrula(otoyolda(P[1]) && otoyolda(P[2]), 'geçilecek noktalar otoyola gelmedi: ' + yer(P[1]) + ' · ' + yer(P[2]));
+          dogrula(
+            mesafe(yer(P[3]), KONAK) < 1 && P[3][2] === N[3][2] && +P[3][6] === 2,
+            'gece kalınacak yer yerinden oynadı: ' + JSON.stringify(P[3])
+          );
+          const gercek = (c.top - m) / 1000 + sonra,
+            goster = await kalanKm(t);
+          dogrula(
+            Math.abs(goster - gercek) < 2,
+            'kalan yol ' + goster + ' km gösteriliyor, gece kalınacak yerden geçen yol ' + gercek.toFixed(1) + ' km'
+          );
+          bakildi = 1;
+        }
+        return false;
+      }
+    });
+    dogrula(bakildi, 'güzergah uyarlanmadı');
+    await bekleyis(t, KONAK, { dk: 18, adimSn: 60 });
+    const M = (await olaylar(t)).filter(e => e.t === 'mx');
+    dogrula(
+      M.length === 1 && M[0].kon === 1 && /Karataş/.test(M[0].yer) && hm(M[0].kalk) === '06:30:00',
+      'gece kalınacak yerde konaklama başlamalı: ' + JSON.stringify(M)
+    );
+    hatasiz(t);
+  },
+  'gece kalınacak yer otoyoldan gidilince de yerinde kalır, kalan yol oradan geçer, varınca konaklama başlar'
 );
 
 await bolum(

@@ -5,11 +5,22 @@
    15 km + geçen süre × 35 m/sn ilerisi kabul edilir. İzleyicide olay ve saat yazılmaz; olaylar ana yayından beklenir. Hareketten önce, molada
    ve varıştan sonra bakılmaz. v258'de ana araç kırmızı ışıkta dururken bile yalnız giden araçlara bakılıyordu: 2,5 km öndeki tek araç konvoyu
    komutanın ekranında öne taşıyor, varışa gidince intikali "tamamlandı" yapıyordu. */
+// İzlerken: geride kalan noktalar geçilmiş görünür. Olay yazılmaz, onu yürüten telefon yazar; saati izden biliniyorsa listede görünür (100)
+function izlenenGecis() {
+  const Y = yakinM();
+  for (let k = 0; k < last(); k++)
+    if (!gecilen.has(k) && prog > WPD[k] + Y) {
+      gecilen.add(k);
+      const g = EV.some(e => e.k === 0 && e.t === 'gec') && sySaat(k);
+      if (g) (CS.gorAn = CS.gorAn || {})[k] = g.ts;
+    }
+}
 function yedekKaynak() {
   if (watchId != null || !CS.izle || typeof AR === 'undefined' || !AR.L || !AR.L.length || !R.length) return;
   const an = Date.now();
   if (!gecilen.has(0) || varisVar() || yolMola()) return;
   if (CS.yayinAlT && an - CS.yayinAlT < 3 * 60000 && !CS.anaDonuk) return;
+  if (an - IZ.t < 3 * 60000) return; // ana aracın yeri arka plan konumundan geliyor (230)
   const b = CS.taban || {},
     sinir = 15000 + 35 * Math.max(0, (an - (b.al || an)) / 1000);
   const A = [];
@@ -29,9 +40,7 @@ function yedekKaynak() {
   lastFixT = en.o.t;
   speed = en.o.sp;
   CS.taban = { p: en.d, t: en.o.t, sp: en.o.sp, al: an };
-  // görüntü: geride kalan noktalar geçilmiş gösterilir; olay yazılmaz
-  const Y = yakinM();
-  for (let k = 0; k < last(); k++) if (!gecilen.has(k) && prog > WPD[k] + Y) gecilen.add(k);
+  izlenenGecis();
   RC.cizgi = '';
   render(false);
   kmtYaz();
@@ -66,7 +75,7 @@ async function odKontrol() {
     if (!OD.hizT || an - OD.hizT < 90000) return;
     if (!CS.yayinAlT || !gecilen.has(0) || varisVar()) return;
     // yayının yaşı sunucu saatindendir: saati ileri olan telefon süren yayını eski sanıp takibi almasın, yeni yayın da 3 dk gelmemiş olmalı
-    if (an - Math.max(CS.yayinAlT, CS.yayinGelT || 0) < 3 * 60000) return;
+    if (an - Math.max(CS.yayinAlT, CS.yayinGelT || 0, IZ.t) < 3 * 60000) return; // IZ.t: telefonu kilitli, arka plan konumu geliyor (230)
     const r = projeSurekli(AR.ll, prog),
       m = yolMola();
     if (r.off > 3000 || r.d < prog + 1500 || OD.soru) return;
@@ -137,7 +146,7 @@ function noktaDugme() {
         ym.kon ? 'Konaklama · ' + konakYazi(ym) : 'Moladasınız',
         ym.ilce || yolMolaYer(ym),
         'oynat',
-        ym.kon ? 'Yola devam' : 'Mola bitti'
+        !ym.kon ? 'Mola bitti' : molaCikista(ym) ? 'Konaklama bitti' : 'Yola devam'
       )
     );
     return;
@@ -167,16 +176,26 @@ async function noktaBas() {
     const now = Date.now(),
       ts = AM.cikT > ym.ts && AM.cikT < now ? molaCikis(ym) : now,
       ad_ = ym.kon ? 'Konaklama' : 'Mola';
-    if (!(await onay(ad_ + ' bitişi', ad_ + ' bitişi ve hareket saati ' + saatGun(ts) + ' olarak yazılsın mı?', { evet: 'Saati yaz' })))
+    // çıkışta, hareketten önce: molanın bitmesi hareket değildir, hareket saati araç yola çıkınca yazılır (v260)
+    const cik = molaCikista(ym);
+    if (
+      !(await onay(
+        cik ? ad_ + ' bitsin mi?' : ad_ + ' bitişi',
+        cik
+          ? 'Hareket saati, araç yola çıkınca kendiliğinden yazılır.'
+          : ad_ + ' bitişi ve hareket saati ' + saatGun(ts) + ' olarak yazılsın mı?',
+        { evet: cik ? 'Bitir' : 'Saati yaz' }
+      ))
+    )
       return;
     // onay beklenirken mola kendiliğinden bitmiş olabilir: ikinci "mola sona ermiştir" maddesi yazılmaz (R2-15)
     if (ym.bit) {
       noktaDugme();
       return;
     }
-    molaBitir(ym, ts);
+    molaBitir(ym, ts, 1);
     sinifYaz($('bNot'), 'yeni', true);
-    toast(ad_ + ' sonu bilgi notuna eklendi');
+    toast(cik ? ad_ + ' bitti' : ad_ + ' sonu bilgi notuna eklendi');
     render(false);
     noktaDugme();
     return;
@@ -287,15 +306,28 @@ function molaYerKisa(e) {
 const molaYerde = (e, son) => (e.ilce ? e.ilce + ' mevkiinde' : yolMolaCumle(e)) + (son || '');
 /* Mola başlangıç maddesi. Elle verilen mola "yemek ve ihtiyaç molası"dır; kendiliğinden algılanan 15 dakikalık duruşun nedeni
    bilinmediği için (kaza kuyruğu, yol kontrolü, arıza…) nötr "duraklama" yazılır (R2-26). Sonraki hareketin sözü yalnız mola sürerken
-   yazar: intikal devam ettikten sonra "devam ettiğinde bilgi verilecektir" kalmaz (v259) */
+   yazar: intikal devam ettikten sonra "devam ettiğinde bilgi verilecektir" kalmaz (v259). Çıkışta, hareketten önce "intikale ara verilmiştir"
+   denmez: üstündeki madde "henüz intikale başlanmamıştır" der (v260) */
 function molaBasCumle(e) {
+  const cik = molaCikista(e);
+  if (cik && e.kon && !e.bit)
+    return (
+      'Saat ' +
+      saatEk(e.ts) +
+      'n itibaren ' +
+      molaYerde(e) +
+      ' konaklanmaktadır' +
+      (e.kalk ? '; ' + gunluSaat(e.kalk, e.ts) + ' intikale başlanacaktır.' : '.')
+    );
   return (
     'Saat ' +
     saatEk(e.ts) +
     ' ' +
     molaYerde(e) +
     (e.kon
-      ? ' konaklama maksadıyla intikale ara verilmiştir.'
+      ? cik
+        ? ' konaklamaya geçilmiştir.'
+        : ' konaklama maksadıyla intikale ara verilmiştir.'
       : e.oto
         ? ' duraklama yapılmıştır.'
         : ' yemek ve ihtiyaç molası verilmiştir.') +
@@ -303,19 +335,17 @@ function molaBasCumle(e) {
       ? ''
       : e.kon && e.kalk
         ? ' ' + ilkBuyuk(gunluSaat(e.kalk, e.ts)) + ' intikale devam edilecektir.'
-        : ' İntikal devam ettiğinde bilgi verilecektir.')
+        : ' İntikal ' + (cik ? 'başladığında' : 'devam ettiğinde') + ' bilgi verilecektir.')
   );
 }
-// Mola bitiş maddesi (süre ve yeniden hareket saati)
+// Mola bitiş maddesi (süre ve yeniden hareket saati; çıkışta, hareketten önce yalnız bittiği saat)
 function molaBitCumle(e) {
-  return (
-    (e.kon
-      ? molaYerde(e, 'ki') + ' konaklama'
-      : molaYerde(e) + (e.bit && e.ts ? ' ' + sureSoz(saatFark(e.ts, e.bit)) + ' süren' : '') + (e.oto ? ' duraklama' : ' mola')) +
-    ' sona ermiştir. Saat ' +
-    saatEk(e.bit) +
-    ' intikale tekrar başlanmıştır.'
-  );
+  const ne = e.kon
+    ? molaYerde(e, 'ki') + ' konaklama'
+    : molaYerde(e) + (e.bit && e.ts ? ' ' + sureSoz(saatFark(e.ts, e.bit)) + ' süren' : '') + (e.oto ? ' duraklama' : ' mola');
+  return molaCikista(e)
+    ? ne + ' saat ' + saatEk(e.bit) + ' sona ermiştir.'
+    : ne + ' sona ermiştir. Saat ' + saatEk(e.bit) + ' intikale tekrar başlanmıştır.';
 }
 // "23 Aralık 2026 günü saat 08.00’de"; an ile aynı günse "saat 08.00’de"
 function gunluSaat(t, an) {

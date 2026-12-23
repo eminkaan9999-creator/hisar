@@ -184,7 +184,7 @@ body.hareket .ana-eta{display:flex;flex-direction:column;justify-content:center;
 
 /* ── Güzergah noktaları (yaprak açılınca; 100 noktaListYaz): geçilenin saati, sıradakilerin tahmini saati ── */
 .nk-liste{position:relative;flex:none;padding:4px 0}
-.nk{position:relative;display:flex;align-items:baseline;gap:10px;min-height:38px;padding:8px 2px 8px 30px;font-size:var(--y15);line-height:22px;color:var(--yazi-2)}
+.nk{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;min-height:38px;padding:8px 2px 8px 30px;font-size:var(--y15);line-height:22px;color:var(--yazi-2)}
 .nk::before{content:"";position:absolute;top:0;bottom:0;left:9px;width:2px;background:var(--yuzey-4)}
 .nk:first-child::before{top:19px}
 .nk:last-child::before{bottom:calc(100% - 19px)}
@@ -192,6 +192,8 @@ body.hareket .ana-eta{display:flex;flex-direction:column;justify-content:center;
 .nk>.kes{flex:1 1 0}
 .nk>.kes>small{margin-right:6px;font-size:var(--y13);color:var(--yazi-3)}
 .nk>b{flex:none;font-weight:500;color:var(--yazi-3);font-variant-numeric:tabular-nums}
+/* gece kalınacak nokta: adın altında ikinci satır */
+.nk>i{flex:1 0 100%;font-size:var(--y13);font-style:normal;font-weight:400;line-height:18px;color:var(--yazi-3)}
 .nk.g::before{background:var(--vurgu)}
 .nk.g::after{border-color:var(--vurgu);background:var(--vurgu)}
 .nk.s{color:var(--yazi);font-weight:600}

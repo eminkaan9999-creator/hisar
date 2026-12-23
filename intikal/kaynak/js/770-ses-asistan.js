@@ -128,20 +128,25 @@ function asistanAnla(ham) {
     bitis = /(mola|konakla)\w*\s*(bitti|bitir|sona|tamam|bit\b|son\b)/.test(s),
     // "yola devam ediyoruz", "hareket ettik": iş şimdi yapılmıştır
     devam = /(yola|harekete|intikale)\s*devam|devam ediyoruz|hareket (ediyoruz|ettik)|yola (cikiyoruz|ciktik)|moladan cik/.test(s);
-  if (!bitis && !sorulan && AS_KONAK.test(s)) {
-    /* "burada konaklamıyoruz", "gece burada kalmayacağız", "konaklama istemiyoruz": konaklama başlamaz. Başka işin olumsuzu ("acele etmeyin",
-       "altıdan önce çıkmayacağız") sayılmaz. "gece burada konakladık, yola devam ediyoruz" konaklamayı bitirir */
-    const EK = '(m[ae](y[aei][cln]\\w*|yiz|d[iu]\\w*|dan|den|z\\w*|sin\\w*)|m[iu]yor\\w*)( |$)',
+  const kalinan = !bitis && !sorulan && !AS_KONAK.test(s) ? asKalinan(ham, s) : ''; // "gece Ilıca'da kalacağız"
+  if (!bitis && !sorulan && (kalinan || AS_KONAK.test(s))) {
+    /* "burada konaklamıyoruz", "gece burada kalmayacağız", "konaklamayı kaldır": konaklama başlamaz, varsa planı kalkar. Başka işin olumsuzu
+       ("acele etmeyin", "altıdan önce çıkmayacağız") sayılmaz. "gece burada konakladık, yola devam ediyoruz" konaklamayı bitirir */
+    const burada = /(^| )(burada|surada|sabaha kadar)( |$)/.test(s),
+      yer = kalinan || asIsYeri(ham, s, AS_KONAK),
+      EK = '(m[ae](y[aei][cln]\\w*|yiz|d[iu]\\w*|dan|den|z\\w*|sin\\w*)|m[iu]yor\\w*)( |$)',
       olumsuz =
         new RegExp('(konakla|gecele)' + EK).test(s) ||
-        /konaklama\w* (yok|iptal|istem|yapm)|vazgec/.test(s) ||
+        /konaklama\w* ((plan|yer|mola)\w* )?(yok|iptal|istem|yapm|sil|kaldir)|vazgec/.test(s) ||
         (!/(konakla|gecele)(?!m)/.test(s) && new RegExp('(gecir|sabahla|yat|kal|dur|uyu)' + EK).test(s));
     if (!olumsuz && (kalk || !devam || !/(konakladik|geceledik|gecirdik|konaklama\w* yaptik)/.test(s))) {
-      // "yarın Ilgaz'da konaklayacağız", "akşam sekizde konaklayacağız": daha konaklanmıyor
-      if (!/(^| )(burada|sabaha kadar)( |$)/.test(s) && asSonraMi(s, AS_KONAK)) return { tip: 'sonraya', kon: 1 };
-      return { tip: 'konakla', kalk, yer: asIsYeri(ham, s, AS_KONAK) };
+      // "yarın Ilgaz'da konaklayacağız", "Ilgaz'a varınca konaklayacağız", "konaklama planla": daha konaklanmıyor, gece planlanır (780
+      // asKonakPlan)
+      const planla = /(^| )(planla|belirle|sec|ayarla|isaretle|degistir)\w*( |$)|konaklama yer|(^| )(orada|sirada\w*|sonraki)( |$)/.test(s);
+      if (!burada && (planla || asSonraMi(s, AS_KONAK))) return { tip: 'sonraya', kon: 1, kalk, yer };
+      return { tip: 'konakla', kalk, yer, burada };
     }
-    if (olumsuz && !devam) return { tip: 'olmaz', ne: 'konak' };
+    if (olumsuz && !devam) return { tip: 'olmaz', ne: 'konak', yer, burada };
   }
   // söylenen saat şimdiyse ("saat yedide yola çıkıyoruz") yola devam edilmiştir
   if (kalk && kalk - Date.now() < 22.5 * 3600e3 && /kalkis|cikis|cikaca|cikari|cikiyor|hareket ed|devam ed/.test(s))
@@ -257,6 +262,7 @@ const AS_SAYI = {
   altmis: 60,
   doksan: 90
 };
+const AS_SIRA = ['birinci', 'ikinci', 'ucuncu', 'dorduncu', 'besinci', 'altinci', 'yedinci', 'sekizinci', 'dokuzuncu', 'onuncu'];
 const AS_KONAK =
   /konakl(a|iyor)|gecele(y|m)|gece\w* burada|burada (bu )?(gece\w*|sabahla\w*|yatac\w*|yatiyor\w*|uyuyac\w*)|sabaha kadar bura/;
 /* Sözdeki kalkış saati (ms; yoksa 0): "sabah altıda", "yarın sekiz buçukta", "kalkış 06:30", "akşam dokuzda". s: asSade metni. Süre ("iki
@@ -535,7 +541,7 @@ const AS_GELECEK = /\w(ece[gk]|aca[gk]|elim|alim)/;
 // "on dakika sonra mola", "Ilgaz'ı geçince mola verelim", "yarın yola çıkıyoruz": iş şimdi yapılmaz
 function asSonraMi(s, rx) {
   const i = s.search(rx),
-    on = s.slice(0, i > 0 ? i : 0),
+    on = s.slice(0, i > 0 ? i : 0).replace(/ykn ?\d+/g, 'ykn'),
     m = /(\w+) ?(?:da|de|ta|te) $/.exec(on); // "saat sekizde mola vereceğiz"
   return (
     /(^| )(sonra|birazdan|yarin|icinde|ileride)( |$)|\w(ince|inca|unca|unce)( |$)/.test(on) ||
@@ -547,10 +553,35 @@ function asSonraMi(s, rx) {
    mola veriyoruz") ya da yer söylenmemişse ''. Buradan uzaktaysa iş şimdi başlamaz (780 asUzakYer) */
 function asIsYeri(ham, s, rx) {
   const i = s.search(rx),
-    m = /^(?:.* )?(\w{3,}?) ?(?:da|de|ta|te)(?: (?:gece|mola|aksam|bu)\w*)* $/.exec(s.slice(0, Math.max(0, i)));
-  if (!m || /(^| )(burada|surada)( |$)/.test(s) || !AS_GELECEK.test(s.slice(i)) || AS_SAYI[m[1]] != null) return '';
+    son = s.slice(i);
+  if (i < 1 || /(^| )(burada|surada)( |$)/.test(s) || !(AS_GELECEK.test(son) || AS_YAP.test(son))) return '';
+  // araya giren zaman ve yerin türü yer adı değildir: "Ilgaz'da bu gece", "Ilgaz ilçesinde", "Ilgaz'daki otelde"
+  const on = s
+      .slice(0, i)
+      .replace(/(^| )(bu )?(gece|aksam|yarin|mola)\w*(?= )/g, '')
+      .replace(
+        /(\w)( d[ae] ?ki)? (ilce|merkez|mevki|koyu|kasaba|sehir|misafirhane|ordu ?evi|otel|pansiyon|garnizon|kisla)\w*( n?d[ae])?(?= )/g,
+        '$1 de'
+      ),
+    no = +(/(?:^| )ykn ?(\d+) \w+ $|(?:^| )(\d+)(?: (?:numarali|nolu))? (?:kontrol )?nokta\w* $/.exec(on) || []).slice(1).find(Boolean),
+    sira = AS_SIRA.findIndex(x => new RegExp('(^| )' + x + ' (kontrol )?nokta\\w* $').test(on)) + 1;
+  if (no || sira) return 'YKN-' + (no || sira);
+  if (/(^| )(sirada\w*|sonraki|ilk) (kontrol )?nokta\w* $/.test(on)) return 'sıradaki nokta';
+  const m = /^(?:.* )?(\w{3,}?)(?: ?(?:da|de|ta|te)| ?(?:ya|ye|a|e) (?:varinca|ulasinca|gelince|girince)| (?:ya|ye|a|e)) $/.exec(on);
+  if (!m || AS_SAYI[m[1]] != null || /^(ora|nokta)$/.test(m[1])) return '';
   const b = s.lastIndexOf(' ' + m[1], i) + 1;
   return asOzgun(ham, s, b, b + m[1].length).replace(/['’].*$/, '');
+}
+const AS_YAP = /(^| )(planla\w*|ekle\w*|ver|yap|koy|yaz|belirle|ayarla|sec|isaretle|olsun)( |$)/;
+/* "gece Ilıca'da kalacağız", "geceyi Ilıca'da geçireceğiz", "Ilıca'da yatacağız": "konaklama" denmeden söylenen yer; yoksa ''. "Geceyi yolda
+   geçireceğiz" konaklama değildir. Geceden söz edilmediyse ("Ilıca'da kalmayacağız") yer güzergahın noktası olmalıdır: "trafikte kalacağız" */
+function asKalinan(ham, s) {
+  const y = asIsYeri(ham, s, /\b(kal|gecir|yat|uyu|sabahla)(y|m[ae]y)?[ae]c\w*/);
+  if (!y || /^yol/i.test(y)) return '';
+  return /(^| )(gece\w*|aksam\w*|yarin|sabah\w*|misafirhane\w*|ordu ?evi\w*|otel\w*|pansiyon\w*)( |$)|\b(yat|uyu|sabahla)/.test(s) ||
+    asNoktaBul(y) > 0
+    ? y
+    : '';
 }
 const AS_DUR = /^(hemen|simdi|lutfen|bir|acil|acilen|bana|sen|bu|su|o)$/;
 /* Kişiye gidecek söz: "Ahmet'e yaz …", "Murat'a söyle ne zaman varırız". "varış saatini söyler misin", "sıradaki noktayı söyle bana" asistana
@@ -597,7 +628,8 @@ function asCekirdek(ham, s) {
     (/gecilen/.test(s) || (/(^| )gec(tik|tim|ildi|mis)\w*/.test(s) && soru) || /(^| )gecmedi/.test(s))
   )
     return { tip: 'sonraki', gec: 1 };
-  const mola = /(^| )(mola\w*|konakla\w*)/.test(s);
+  const kon = /(^| )(konakla\w*|gece\w* (\w+ ){0,3}(kal|gecir|yat|uyu|sabahla)(y|m[ae]y)?[ae]c\w*)/.test(s), // "gece nerede kalacağız"
+    mola = kon || /(^| )mola\w*/.test(s);
   if (soru && mola && /(kac (mola|kez|defa|kere)|toplam mola|mola\w* (toplam )?(ne kadar|kac \w+) (surdu|surmus|verdi|yapti))/.test(s))
     return { tip: 'brifing', alt: 'mola' };
   if (
@@ -607,10 +639,11 @@ function asCekirdek(ham, s) {
         s
       ))
   )
-    return { tip: 'molaSoru', yer: mola && /(yer|nokta|nerede|nerde|sonraki|siradaki|ne zaman (mola|konakla))/.test(s) };
+    return { tip: 'molaSoru', yer: mola && /(yer|nokta|nerede|nerde|sonraki|siradaki|ne zaman (mola|konakla))/.test(s), kon };
   if (!soru && /(^| )(gectik|gecildi)( |$)/.test(s)) return null;
-  // sıradaki nokta
+  // sıradaki nokta ("sıradaki noktada mola vereceğiz" soru değildir)
   if (
+    !mola &&
     /(sirada\w*|sonraki|gelecek|yaklasan|onumuzdeki)\s*(kontrol\w*|nokta\w*|ykn\w*|durak\w*|yer\w*)|(^| )(kontrol nokta\w*|noktaya|ykn\w*)\s.*(ne kadar|kac |kal|var( |$))|^nokta\w*( (ne|kac|hangi|nerede|nerde)\w*|$)/.test(
       s
     )
@@ -733,10 +766,7 @@ function asAnla2(ham, s) {
       no:
         +(/(?:^| )(?:ykn |nokta )?(\d+)(?: (?:numarali|nolu|no|inci|nci|uncu))?(?: (?:kontrol )?(?:nokta|ykn)|(?: [iu]| y[iu]| n[iu])? gec)/.exec(
           s
-        ) || [])[1] ||
-        ['birinci', 'ikinci', 'ucuncu', 'dorduncu', 'besinci', 'altinci', 'yedinci', 'sekizinci', 'dokuzuncu', 'onuncu'].findIndex(x =>
-          (' ' + s).includes(' ' + x + ' ')
-        ) + 1,
+        ) || [])[1] || AS_SIRA.findIndex(x => (' ' + s).includes(' ' + x + ' ')) + 1,
       ad: s
         .replace(
           /(^| )(gecildi|gectik|gecis\w*|gecti|olarak|isaretle\w*|yap\w*|kaydet\w*|yaz\w*|nokta\w*|kontrol\w*|ykn\w*|sirada\w*|\d+|bu\w*|su\w*|biz|simdi|az|once|artik|tamam|evet|lutfen|komutanim|yeni|hemen|bir|sonraki\w*|birinci|ikinci|ucuncu|dorduncu|besinci|altinci|yedinci|sekizinci|dokuzuncu|onuncu|numarali|nolu|no|inci|nci|uncu|n?d[ae]n|t[ae]n|de|da|i|u|yi|yu|ni|nu)(?= |$)/g,

@@ -615,8 +615,9 @@ function gorselVeri() {
       yer: ll ? gorselYerYazi(ll) : '',
       mgrs: ll ? dene(() => mgrsDen(+ll[0], +ll[1], 5), '') : ''
     };
+  const kalk = cikisKalkis(); // çıkışta konaklanıyor (252)
   if (!yola) {
-    V.durum = 'Harekete hazır';
+    if (!molada) V.durum = 'Harekete hazır';
     V.yer = gorselYerYazi(pointAt(0)) || V.yer;
   }
   const hiz = speed != null && !sonK ? Math.round(speed * 3.6) : null,
@@ -631,7 +632,7 @@ function gorselVeri() {
     ];
   } else {
     const va = yola && !sonK ? dene(() => eta(last()), 0) : 0,
-      plan = dene(() => dtgZaman(yon === 'G' ? N().tG : N().tD), 0);
+      plan = kalk || dene(() => dtgZaman(yon === 'G' ? N().tG : N().tD), 0);
     V.G = yola
       ? [
           ['bayrak', 'Tahmini varış', va ? saatTarih(va) : '–'],
@@ -669,7 +670,7 @@ function gorselVeri() {
       mola: konakNoktasi(k) ? 2 : mola(k),
       saat:
         s === 'bur' && !noktaOnde(k)
-          ? sonK || 'şimdi'
+          ? sonK || (!k && kalk ? saatTarih(kalk) : 'şimdi')
           : s === 'gec'
             ? z
               ? saatTarih(z, +an)

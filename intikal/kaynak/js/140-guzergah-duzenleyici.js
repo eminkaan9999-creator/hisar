@@ -253,11 +253,11 @@ function dzAc(not) {
   menuDurum('dzSurB', DZ.surukle);
   pencereAc('ovDz');
 }
-// Yeni noktanın en az sapma getiren sırası (iki komşu arasına eklenince yol en az uzar)
-function dzYer(P, ll) {
-  let bi = 1,
+// Yeni noktanın en az sapma getiren sırası (iki komşu arasına eklenince yol en az uzar). bas, son: bakılacak sıralar (verilmezse hepsi)
+function dzYer(P, ll, bas = 1, son = P.length - 1) {
+  let bi = bas,
     bm = 1e15;
-  for (let i = 1; i < P.length; i++) {
+  for (let i = bas; i <= son; i++) {
     const a = [+P[i - 1][4], +P[i - 1][5]],
       b = [+P[i][4], +P[i][5]];
     const m = hav(a, ll) + hav(ll, b) - hav(a, b);
@@ -845,25 +845,27 @@ function gzrKayitTasi(y, yeni, n1, S) {
   };
 }
 /* Elle yapılan değişikliği kaydeder (v259): önce güzergahın sunucudaki son hâli alınır; bu arada başka telefonda değiştiyse iki değişiklik
-   birleştirilir. Önceden son kaydeden, öbürünün eklediği durağı kimseye söylemeden siliyordu. P: yeni liste (_id: bugünkü listedeki sıra) */
-async function dzGuncelKaydet(P) {
+   birleştirilir. Önceden son kaydeden, öbürünün eklediği durağı kimseye söylemeden siliyordu. P: yeni liste (_id: bugünkü listedeki sıra);
+   sec: dzKaydet'e geçer */
+async function dzGuncelKaydet(P, sec) {
   const pv = CFG.pv,
     id = gzIid(),
     B = PTS.map(p => p.slice(0, 7));
   await gzSonHal();
-  if (CFG.pv === pv) return dzKaydet(P);
+  if (CFG.pv === pv) return dzKaydet(P, sec);
   const L_ = gzIid() === id ? gzBirlestir(B, P, gzEsle(PTS, B.map(gzYerler), B)) : null;
   if (!L_) {
     toast('Güzergah bu arada başka telefonda değişti; değişikliğiniz uygulanmadı');
     return false;
   }
   DZ.taslak = null;
-  return dzKaydet(L_, { birlesti: 1 });
+  return dzKaydet(L_, { ...sec, birlesti: 1 });
 }
 // Taslağı güzergah yapar: ilerleme kayıtlarını yeni sıraya taşır, haritayı yeniden çizer; bu telefonda yapıldıysa (uzak değilse)
 // bütün telefonlara gönderir. sec.uzak: başka telefondan gelen kaydın sürümü. sec.sessiz: gönderim beklenmez, bildirim yazılmaz (392).
 // sec.sabit: haritanın görünüşü değişmez. sec.yeni: başka telefonda kurulan yeni intikal. sec.prog: güzergah gidilen yola uyarlandı (393),
 // aracın yeni çizgideki yeri (m). sec.birles: başka telefonun değişikliğiyle birleştirildi (150); sec.birlesti: birleştirildiği yazılsın.
+// sec.n: güzergahla giden bilgiler (CFG.n) içinde değişecek alanlar (252). sec.yazi: "Güzergah güncellendi" yerine yazılacak bildirim.
 // P: her nokta bugünkü listedeki sırasını _id olarak taşır.
 async function dzKaydet(P, sec) {
   sec = sec || {};
@@ -907,6 +909,7 @@ async function dzKaydet(P, sec) {
   });
   PTS = P.map(p => p.slice(0, 7));
   CFG.p = PTS;
+  if (sec.n) Object.assign((CFG.n = CFG.n || {}), sec.n);
   try {
     nbTuret(CFG.n);
   } catch (_) {}
@@ -964,9 +967,7 @@ async function dzKaydet(P, sec) {
     // gönderilirken başka telefonun değişikliği geldiyse birleştirildiğini 150 yazdı
     if (CFG.pv === pv)
       toast(
-        (sec.birlesti ? 'Başka telefondaki değişiklikle birleştirildi: ' : 'Güzergah güncellendi: ') +
-          PTS.length +
-          ' nokta' +
+        (sec.yazi || (sec.birlesti ? 'Başka telefondaki değişiklikle birleştirildi: ' : 'Güzergah güncellendi: ') + PTS.length + ' nokta') +
           (ok === null ? '' : ok ? ' · bütün telefonlara gönderildi' : ' · bağlantı gelince öbür telefonlara gönderilecek')
       );
   }

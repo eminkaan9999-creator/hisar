@@ -1,6 +1,7 @@
 // ===== İntikal düğmeleri: başlat/durdur, mola, bildirim, uzaktan izleme, sıfırlama, gidiş/dönüş =====
 $('bStart').onclick = () => startStop({ elle: 1 });
 $('bMolaVer').onclick = molaSor; // Mola ya da Konaklama (252)
+$('bKonak').onclick = konakAc; // "Konaklamalı mola": yolda aynı pencere, yola çıkmadan gecenin planı (252)
 $('bBildirim').onclick = () => bildirimAc();
 $('bBildM').onclick = () => bildirimAc();
 /* elle bırakılan izleme o intikal için kendiliğinden yeniden açılmaz; elle açılan izleme kendiliğinden kapanmaz (560 konvoyOtoIzle) */

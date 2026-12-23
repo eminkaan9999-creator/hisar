@@ -422,7 +422,7 @@ function plOnizle() {
         Object.assign({ weight: 4, opacity: 0.9, dashArray: '8 6', interactive: false }, renk ? { color: renk } : {})
       ).addTo(PL.ly);
       const km_ = Math.round(rt.distance / 1000),
-        dk = Math.round((rt.duration * 1.1) / 60);
+        dk = Math.round(Math.max(rt.duration * YOL_PAY, rt.distance / EN_HIZ) / 60); // ana ekrandaki süreyle aynı (100 yolSuresi)
       PL.km = '~' + km_ + ' km · ~' + (dk >= 60 ? Math.floor(dk / 60) + ' sa ' : '') + (dk % 60) + ' dk';
       p.km = km_;
       yaz($('plKm'), PL.km);

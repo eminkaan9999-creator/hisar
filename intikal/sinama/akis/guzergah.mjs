@@ -19,6 +19,8 @@
 //                                             durak geçilmiş sayılmaz (R2-03); takipteyken gelen başka intikal ertelenir (R2-04)
 //   node sinama/akis/guzergah.mjs iki         bugünkü intikal yoldayken yarınki plan yapılır (v259): iki intikal birbirinin yerine geçmez
 //   node sinama/akis/guzergah.mjs gunisik     gün ışığı: gündüz batım saati ve kalan süre; intikalde varış karanlığa kalınca uyarı
+//   node sinama/akis/guzergah.mjs sure        yolun kendi hızı (v260): dağ yolunda varış geç, ana ekran ve plan aynı süreyi yazar; önceden saklanan
+//                                             yolun hızı bir kez sorulur
 //   node sinama/akis/guzergah.mjs otuz        30 duraklı güzergah: açılış süresi, uzun listede kendiliğinden kayan sürükleme, paylaşımsız kayıt
 //   seçenekler: --v220=<içinde intikal/index.html olan v220 kökü> (ya da HISAR_V220)   --kok=<sınanan kök>
 //               --ekran=<ekran görüntüsü klasörü> (varsayılan sinama/akis/cikti/guzergah/ekran)   --gor (tarayıcıyı görünür aç)
@@ -1841,7 +1843,79 @@ async function gunisik(o) {
   await o.kapat(G);
 }
 
-// ─────────────────────────────────────────── 10) 30 duraklı güzergah ───────────────────────────────────────────
+// ─────────────────────────────── 10) yolun kendi hızı (v260) ───────────────────────────────
+
+/* v259'a dek yola çıkmadan (güvenli modda yolda da) her yol 80 km/sa sayılıyordu: yavaş yolda ana ekran 1 sa 4 dk derken plan aynı yola
+   2 sa 13 dk yazıyordu */
+async function sure(o) {
+  const K = o.kurulumYeni(),
+    dis = o.sunucu.dis,
+    // ilk bacak hızlı yol (24 m/sn), gerisi dağ yolu (11 m/sn)
+    hizli = ORNEK_NOKTALAR[0],
+    dk = s => {
+      const m = /(?:(\d+) sa)? ?(?:(\d+) dk)?$/.exec(s.trim());
+      return (+m[1] || 0) * 60 + (+m[2] || 0);
+    },
+    yakin = (a, b, pay) => Math.abs(a - b) <= pay;
+  dis.ayar.osrm = async url => {
+    const y = dis._osrm(url);
+    for (const r of y.routes || []) {
+      r.duration = 0;
+      r.legs.forEach((l, i) => {
+        const p = y.waypoints[i].location;
+        l.duration = l.distance / (mesafe([p[1], p[0]], [+hizli[4], +hizli[5]]) < 3000 ? 24 : 11);
+        r.duration += l.duration;
+      });
+    }
+    return { durum: 200, tur: 'application/json; charset=utf-8', govde: JSON.stringify(y) };
+  };
+  try {
+    const A = await o.telefon('sure', K, { profil: KISILER.kurucu, kurucu: true, konum: [+hizli[4], +hizli[5]] }),
+      p = A.page,
+      ana = async () => (await p.textContent('#anaGuz')).replace(/\s+/g, ' ');
+    // konvoy payı %10: 24 m/sn 21,8; 11 m/sn 10 olur
+    const N = ORNEK_NOKTALAR.map(n => [+n[4], +n[5]]),
+      uz = N.slice(1).map((n, i) => mesafe(N[i], n)),
+      olmali = [0, 1, 2].map(k => uz.slice(0, k + 1).reduce((t, d, i) => t + d / (i ? 10 : 21.8), 0) / 60);
+    await bekle(async () => yakin(dk(await ana()), olmali[2], 3), {
+      zamanAsimi: 20000,
+      aciklama: 'ana ekranda yolun kendi süresi: ' + olmali[2]
+    });
+    const v = await p.evaluate(() => [1, 2, 3].map(k => Math.round((eta(k) - Date.now()) / 60000)));
+    dogrula(
+      v.every((x, i) => yakin(x, olmali[i], 3)),
+      'noktalara varış her bacağın kendi hızıyla olmalı: ' + v + ' / ' + olmali.map(Math.round)
+    );
+    adim('yola çıkmadan: ' + (await ana()) + '; noktalara ' + v.join(', ') + ' dk');
+
+    await duzenleyiciAc(A);
+    await p.click('#dzPlanB');
+    await pencereBekle(A, 'ovPlan');
+    await p.click('[data-is="plAkKay"]');
+    await p.waitForFunction(() => /^~\d+ km · ~/.test(document.getElementById('plKm').textContent), null, { timeout: 20000 });
+    const pl = dk(await p.textContent('#plKm'));
+    dogrula(yakin(pl, olmali[2], 3), 'plan aynı yola aynı süreyi yazmalı: ' + pl + ' / ' + Math.round(olmali[2]));
+    adim('plan da aynı süreyi yazıyor: ' + pl + ' dk');
+
+    // v259'dan kalan telefon: yol saklı, hızı yok → çizgi yeniden istenmez, hız arka planda bir kez sorulur
+    await p.evaluate(() => localStorage.removeItem('it_rbV'));
+    const yolIste = () => o.sunucu.istekBul(k => /project-osrm/.test(k.ad + k.yol)),
+      once = yolIste().length;
+    await A.yenilenmeBekle(() => p.evaluate(() => void setTimeout(() => location.reload(), 50)));
+    await bekle(async () => yakin(dk(await ana()), olmali[2], 3), { zamanAsimi: 20000, aciklama: 'eski kayıtlı yolun süresi düzelmeli' });
+    const istek = yolIste().slice(once);
+    dogrula(
+      istek.length === 3 && istek.every(k => /overview=false/.test(k.yol)),
+      'her bacağın hızı bir kez, çizgisiz sorulmalı: ' + istek.map(k => k.yol)
+    );
+    adim('önceden saklanan yolun süresi de açılışta kendiliğinden düzeldi');
+    await o.kapat(A);
+  } finally {
+    dis.ayar.osrm = 'sahte';
+  }
+}
+
+// ─────────────────────────────────────────── 11) 30 duraklı güzergah ───────────────────────────────────────────
 
 async function otuz(o) {
   // paylaşımsız kurulum (kanal yok): kayıt yalnız bu telefonda
@@ -1928,6 +2002,7 @@ const BOLUMLER = {
   takip: { aciklama: 'saat farkı (R3-07), takipte düzenleme (R2-03), takipte gelen intikal (R2-04)', kos: takip },
   iki: { aciklama: 'bugünkü intikal yoldayken yarınki plan: izleme, değişiklik, çekim yokken plan ve yola çıkış (v259)', kos: iki },
   gunisik: { aciklama: 'gün ışığı: gündüz batım saati, varış karanlığa kalınca uyarı', kos: gunisik },
+  sure: { aciklama: 'yolun kendi hızı: varış, ana ekran ve plan aynı; önceden saklanan yol (v260)', kos: sure },
   otuz: { aciklama: '30 duraklı güzergah: hız ve uzun liste', kos: otuz }
 };
 

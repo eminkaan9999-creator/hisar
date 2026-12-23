@@ -48,6 +48,7 @@ function cihazKimlik() {
 /* Takip telefonunun yayın yükü (biçim v220 ile ortak: {y,p,g,e,it,sil,kk,va,ll,sp,t,sc,sad,sb}; yeni alanlar: cid, ia: hesabın
    arka plan konumu okuma anahtarı, 230).
    kt: konumun alındığı an (t yayının anıdır; GPS'i kesilen telefonda eski konum "az önce" görünmesin, v259)
+   ar: telefon kilitli, konumu arka plandan gidiyor (230): izleyen telefon yeri oradan okur
    iid: intikalin kimliği, gpv: güzergahının sürümü, gz: güzergahı ve notu (yalnız sunucudaki güzergah satırında yarınki plan dururken): başka
    intikalin geçişleri izleyenin yüklü güzergahına yazılmasın (150 gzYayinUyar).
    Not maddeleri (it/sil) uzun intikalde büyür: yalnız değiştiğinde, dakikada bir ya da tam yük istenince eklenir (R2-31).
@@ -95,6 +96,8 @@ function durumYuku(tam, ek) {
     const gz = gzYayina();
     if (gz && JSON.stringify([o, gz]).length < 36000) o.gz = gz; // satır sınırı 60.000 harf (şifrelenince 4/3'ü olur)
   }
+  // Android'de kilitlenen sayfa bir süre daha yaşar: bekleyen yayın eski konumla gider (090 uzakIsle)
+  if (document.hidden && izciCalisiyor()) o.ar = 1;
   return Object.assign(o, ek || {});
 }
 /* Durumu canlı yayınlar (Supabase satırı + ntfy). Giderken 12 sn'de, dururken 25 sn'de birden sık gitmez (izleyen telefon aradaki yeri

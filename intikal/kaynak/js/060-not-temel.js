@@ -72,6 +72,7 @@ function logEv(k, t, ts, yk) {
   if (yk) e.yk = 1;
   EV.push(e);
   const yeni = itEkle(e);
+  if (k === 0) maddeTazele(); // hareketten önceki molanın maddeleri kalkar (molaSahte)
   saveProg();
   setTimeout(() => yayinla(true), 300);
   const z = saatEk(e.ts);
@@ -627,9 +628,21 @@ function notMetni() {
   nbGoc();
   return notMetniSb();
 }
-// Çıkış noktasında beklerken (hareketten önce) kendiliğinden başlamış mola: notta yer almaz (R2-06)
+/* Hareketten önceki mola ya da konaklama intikalin içinde değildir: rapora ve hareketten sonraki nota yazılmaz (R2-06, v260). Hareket (st0)
+   yazıldıysa ondan önce başlayandır; daha yazılmadıysa çıkışın yanında verilen (uzakta verildiyse araç yola çıkmış, hareketi bulunmamıştır) */
 function molaSahte(e, st0) {
-  return e.t === 'mx' && !!e.oto && (!st0 || e.ts < st0.ts);
+  if (e.t !== 'mx') return false;
+  if (st0) return e.ts < st0.ts;
+  return !!e.oto || !e.ll || !R.length || hav(e.ll, noktaYeri(0)) < yakinM();
+}
+const molaCikista = e =>
+  molaSahte(
+    e,
+    EV.find(x => x.k === 0 && x.t === 'gec')
+  );
+// Nota yazılır mı: çıkışta elle verilen, araç yola çıkana dek yazar ("… konaklanmaktadır; saat 08.00’de intikale başlanacaktır")
+function molaNotta(e, st0) {
+  return !molaSahte(e, st0) || (!st0 && !e.oto);
 }
 // Mola olaylarından "mola verildi / sona erdi" maddeleri; silinen mola maddesi yeniden eklenmez (R2-15), elle düzeltilmemişse metni olayla
 // değişir (mola bitti, konaklama oldu, kalkış saati ya da yerin adı değişti)
@@ -637,7 +650,7 @@ function molaMaddeleri() {
   let d = 0;
   const st0 = EV.find(e => e.k === 0 && e.t === 'gec');
   EV.forEach(e => {
-    if (e.t !== 'mx' || e.notta || molaSahte(e, st0)) return;
+    if (e.t !== 'mx' || e.notta || !molaNotta(e, st0)) return;
     const yaz_ = (t, ts, txt) => {
       const it = IT.find(x => x.id === t + e.ts);
       if (it) {
@@ -672,7 +685,7 @@ function maddeTazele() {
     const st0 = EV.find(e => e.k === 0 && e.t === 'gec'),
       sahte = new Set();
     EV.forEach(e => {
-      if (molaSahte(e, st0)) sahte.add('mb' + e.ts).add('me' + e.ts);
+      if (e.t === 'mx' && !molaNotta(e, st0)) sahte.add('mb' + e.ts).add('me' + e.ts);
     });
     const n0 = IT.length;
     IT = IT.filter(it => !(it.key && /var$/.test(it.key) && parseInt(it.key) !== last()) && !(sahte.has(it.id) && !it.el));

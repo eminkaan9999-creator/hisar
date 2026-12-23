@@ -10,8 +10,8 @@
      Yalnız iki durumda plan yoludur: araç ilk planın yoluna dönmüşse (syAsilYer) ya da en kısa yol dururken planın yolunu seçen araç
      (syPlanci: paralı yola girmeyen konvoy) çevre yoluna sapmışsa. Ara noktalar ASIL yerlerine en yakın yere konur (syYerlestir);
      300 m içindeyse asıl yerine ve adına döner. Uçlar, nokta sayısı ve molalar değişmez.
-   - Bilerek gidilen nokta (sySart: uzun çıkmaz sapağın ucu, başladığı yere dönen güzergahın durakları) yeni yolun da durağıdır; araç ondan
-     10 km uzaklaşınca bırakılır.
+   - Bilerek gidilen nokta (sySart: gece kalınacak yer, uzun çıkmaz sapağın ucu, başladığı yere dönen güzergahın durakları) yeni yolun da
+     durağıdır; araç ondan 10 km uzaklaşınca bırakılır.
    - Kalan yol (100 kalanCanliGetir) güzergahın kalanıdır; tarif servisine yalnız süre ve güzergahın dışındayken yol sorulur, varışa
      (syKalanIste): arabanın gösterdiğiyle aynı çıkar. Önceden her YKN ara duraktı: eski yolun kent merkezlerine girip çıkan bir yol
      hesaplanıyor, onlarca km fazla yazıyordu.
@@ -271,6 +271,48 @@ function syAyikla(H) {
 }
 // "Yola çık"a basılan an
 const syBasT = () => +CS.basT || +store.get('it_basT') || 0;
+/* "Yola çık"a (t0) giderken basıldıysa hareketin başladığı iz noktası { i, z }: geriye doğru ilk rastlanan, çıkışın yanındaki nokta (150 m
+   çevresinde görüldüyse o: hareket saati oradan çıkılan andır) ya da çıkışın yakınındaki (yakinM) 5 dakikadan uzun duruş. z: o duruştan
+   kalkılan an (çıkışta 0). Basıldığında duruyorduysa, araç başka yerden geldiyse ya da iz çıkışa uzanmıyorsa null */
+function syGiderken(L_, t0) {
+  const bas = noktaYeri(0),
+    Y = Math.min(300, yakinM());
+  let i = L_.findIndex(p => p[2] > t0),
+    yakin = 0;
+  if (i < 0) i = L_.length - 1;
+  for (; i > 0; i--) {
+    const a = L_[i - 1],
+      b = L_[i],
+      u = hav(a, b),
+      s = (b[2] - a[2]) / 1000,
+      d = hav(a, bas);
+    if (d < Y) {
+      let j = i - 1;
+      while (j > 0 && hav(L_[j], bas) >= 150 && hav(L_[j - 1], bas) < Y) j--;
+      return { i: hav(L_[j], bas) < 150 ? j : i - 1, z: 0 };
+    }
+    if (d > yakinM()) {
+      if (yakin) return null;
+      continue;
+    }
+    yakin = 1;
+    if (s > 300 && u < 2 * s) return b[2] > t0 ? null : { i: i - 1, z: Math.round(b[2] - (u / syHiz(b, L_[i + 1])) * 1000) };
+  }
+  return null;
+}
+/* Çıkıştan "Yola çık"a (b) basılan yere dek gidilen yol izde eksik mi: arka plan izinden bir kez alınır (230 izciOncesi). Daha konum
+   yoksa null */
+function syOncesiGerek(b) {
+  izYukle();
+  const p = TR.l.find(p => p[2] > b - 60000);
+  return p ? hav(p, noktaYeri(0)) >= Math.min(300, yakinM()) && !syGiderken(TR.l, b) : null;
+}
+// Arka plan izinin (P) "Yola çık"a (b) basılana dek bu intikale ait kısmı: çıkıştan ayrılıştan beri; önceki yolculuğun izi girmez
+function syOnceki(P, b) {
+  const L_ = syAyikla(izDuzenle(P)),
+    g = syGiderken(L_, b);
+  return g ? L_.slice(g.i).filter(p => p[2] <= b) : [];
+}
 /* Bu intikalin izi [enlem, boylam, zaman]: YÇN'den son ayrılıştan şimdiye. Daha önceki yolculuğun izi ve yanlış konumlar girmez.
    .yakin: iz çıkıştan başlıyor */
 function syIz() {
@@ -278,8 +320,8 @@ function syIz() {
   const bas = noktaYeri(0),
     Y = Math.min(300, yakinM()),
     k0 = EV.find(e => e.k === 0 && e.t === 'gec'),
-    t0 = syBasT(),
     H = TR.l.filter(p => p[2] > 0);
+  let t0 = syBasT();
   if (lastFix && lastFixT && (!H.length || lastFixT > H[H.length - 1][2])) H.push([lastFix[0], lastFix[1], lastFixT]);
   const L_ = syAyikla(H);
   let i0 = -1,
@@ -289,9 +331,22 @@ function syIz() {
   } else if (L_.length) {
     // hareket saati bilinmiyor. j: "Yola çık"a basıldığında bulunulan yer
     let j = 0;
-    while (j + 1 < L_.length && L_[j + 1][2] <= t0 + 60000) j++;
-    const u = L_[j][2] <= t0 + 60000 ? hav(L_[j], bas) : 0;
-    if (u < yakinM()) {
+    const ilerle = () => {
+      while (j + 1 < L_.length && L_[j + 1][2] <= t0 + 60000) j++;
+    };
+    ilerle();
+    // orada mola ya da konaklama verildiyse hareket, onun bittiği andan sonradır: akşam arabayla yemeğe gidip dönmek hareket değildir (v260)
+    const yer = L_[j],
+      orada = e => !e.ll || hav(e.ll, bas) < 300 || hav(e.ll, yer) < 300;
+    t0 = Math.max(t0, ...EV.map(e => (e.bit && molaSahte(e, k0) && orada(e) ? e.bit - 60000 : 0)));
+    ilerle();
+    const u = L_[j][2] <= t0 + 60000 ? hav(L_[j], bas) : 0,
+      g = u >= Y && t0 === syBasT() ? syGiderken(L_, t0) : null;
+    if (g) {
+      // araç çıkıştan ayrıldıktan sonra basıldı: hareket, basılan değil ayrılınan andır (v260)
+      i0 = g.i;
+      z = g.z;
+    } else if (u < yakinM()) {
       // çıkışta basıldı: ondan sonraki ilk ayrılış (önceki yakıt turu sayılmaz)
       const Yb = Math.max(Y, Math.min(yakinM(), u + 100));
       for (; j < L_.length; j++) {
@@ -324,11 +379,10 @@ function syKalkisSaati(I) {
   while (i < I.length && hav(I[i], bas) < Y) i++;
   if (i >= I.length) return null;
   const q = I[i],
-    d = hav(q, bas);
-  return {
-    ts: Math.round(Math.max(I[i - 1][2], q[2] - (Math.max(0, d - Y) / syHiz(q, I[i + 1])) * 1000)),
-    yk: d > 3000 ? 1 : 0
-  };
+    d = hav(q, bas),
+    ts = Math.round(Math.max(I[i - 1][2], q[2] - (Math.max(0, d - Y) / syHiz(q, I[i + 1])) * 1000));
+  // konumsuz geçen aradan sonra uzakta görüldüyse ayrıldığı an kestirimdir: kesin yazılınca iz gelse de düzelmiyordu (v260)
+  return { ts, yk: d > 3000 || (d > 1000 && ts - I[i - 1][2] > 180000) ? 1 : 0 };
 }
 // Yol kaydı (285) bu çıkıştan başlıyor ve "Yola çık"a dek durulmamışsa onun hareket saati { ts, yk: 0 }; değilse null
 function syKayittanKalkis() {
@@ -490,10 +544,10 @@ function sySaatler() {
 }
 /* Uzun süre konum gelmedi (telefon kilitliydi ya da uygulama kapalıydı; t: yeni konumun saati): arka plan izi hemen okunur. Geçişler ve
    varış, iz okunup güzergah gidilen yola uyarlanana dek (syDonusBak; en çok 1 dk) yazılmaz: saatleri ve komutana giden bildirim baştan
-   doğru olsun */
+   doğru olsun. Arka plan konumu çalışıyorsa 3 dakikalık arada da öyledir (v260: bildirimde 09.34, notta 09.33 yazıyordu) */
 function syBosluk(t) {
   const o = CS.oncekiFix ? CS.oncekiFix.t : +(store.get('it_sonFix') || {}).t;
-  if (!o || t - o < 600000 || varisVar()) return;
+  if (!o || t - o < (izciCalisiyor() ? 180000 : 600000) || varisVar()) return;
   SY.bosT = Date.now();
   SY.bek = 1;
   syIzOku();
@@ -527,9 +581,20 @@ function syKalkisBak(iz) {
   if (acc > 100 || d < Y + acc) return;
   if (!SY.uz) SY.uz = lastFixT;
   if ((!iz && lastFixT - SY.uz < 3000) || (!SY.yan && !syIz().yakin && !syKayittanKalkis())) return;
-  gecilen.add(0);
   const g = sySaat(0) || gecisZamani(0, prog, lastFixT);
+  if (g.yk && syIzGerek()) return;
+  gecilen.add(0);
   logEv(0, 'gec', g.ts, g.yk);
+}
+/* Hareket saati kestirilecek (telefon çıkışta kilitlenip yolda açıldı), oysa arka plan konumu çalışıyor: önce iz okunur, en çok 30 sn
+   beklenir. Konvoya "saat 08.56’da hareket edildi" gidip notta 08.47 yazıyordu (v260) */
+function syIzGerek() {
+  const an = Date.now();
+  if (SY.iz && !izciCalisiyor()) return false; // SY.iz yoksa uygulama yeni açıldı: çalışıp çalışmadığı ilk okumada belli olur
+  SY.kalT = SY.kalT || an;
+  if (SY.iz > SY.kalT - 5000 || an - SY.kalT > 30000) return false;
+  if (!(an - SY.izD < 3000)) syIzOku(); // çekim yokken saniyede bir istenmez
+  return true;
 }
 
 // ---- Yol isteği ----
@@ -552,7 +617,7 @@ async function syYolIste(P, s) {
     if (!y || !(y.distance >= 0)) return null;
     const c = y.geometry,
       g = !c ? null : typeof c === 'string' ? cizgiCoz(c) : (c.coordinates || []).map(q => [+(+q[1]).toFixed(5), +(+q[0]).toFixed(5)]);
-    return s.kisa || (g && g.length > 1) ? { g, d: y.distance, s: y.duration } : null;
+    return s.kisa || (g && g.length > 1) ? { g, d: y.distance, s: y.duration, v: yolHizlari(y) } : null;
   };
   if (!GUV && navigator.onLine !== false) {
     const yaz_ = (h, g) => (h == null || !isFinite(h) ? '' : (Math.round(h) % 360) + ',' + g),
@@ -614,6 +679,12 @@ function syBacak(a, b, i) {
   const k = bacakAnah(a, b),
     g = B.L[B.K[i] === k ? i : B.K.indexOf(k)];
   return Array.isArray(g) && g.length > 1 ? g : null;
+}
+// O bacağın yol hızları (050 yolHizlari); bilinmiyorsa null
+function syBacakHizi(a, b, i) {
+  const B = syBacak(a, b, i) && syB(),
+    k = bacakAnah(a, b);
+  return (B && B.V && B.V[B.K[i] === k ? i : B.K.indexOf(k)]) || null;
 }
 // Notta taşınan kayıt; yoksa null
 function syKayit() {
@@ -895,9 +966,10 @@ function syBirakildi(k, G) {
   return s.x;
 }
 /* Yeni yolun (A) güzergahtan ayrı gittiği b bölümünde bilerek gidilen nokta var mı, daha yanından geçilmemişler arasında (h: aracın hizası,
-   G: gidilen yol): uzun bir çıkmaz sapağın ucu ya da yeni yolun çok uzağında kalan ve oraya gitmenin yolu belirgin uzattığı yer (başladığı
-   yere dönen güzergahın durakları). Eski yolun ilçe merkezleri böyle değildir: plan yolu otoyoldan uzun olsa da otoyol onların 10-15 km
-   yanından geçer. Kendiliğinden yeni yola alınmış nokta da sayılmaz. Varsa yol ondan geçirilir { k, r, ll }; yoksa null */
+   G: gidilen yol): gece kalınacak yer (252; v259'da otoyola sapınca konaklama işareti de otoyola taşınıyor, kalan yol ve varış o ilçeye
+   uğramadan hesaplanıyordu), uzun bir çıkmaz sapağın ucu ya da yeni yolun çok uzağında kalan ve oraya gitmenin yolu belirgin uzattığı yer
+   (başladığı yere dönen güzergahın durakları). Eski yolun ilçe merkezleri böyle değildir: plan yolu otoyoldan uzun olsa da otoyol onların
+   10-15 km yanından geçer. Kendiliğinden yeni yola alınmış nokta da sayılmaz. Varsa yol ondan geçirilir { k, r, ll }; yoksa null */
 function sySart(b, A, AC, V, D, h, G) {
   let ilk = 1; // bırakıldı mı diye yalnız sıradakine bakılır: tur güzergahında sonraki duraktan önce uzaklaşılır
   const r0 = Math.max(b.r0, h),
@@ -909,8 +981,10 @@ function sySart(b, A, AC, V, D, h, G) {
   let Q = null,
     en = null;
   for (let k = 1; k < last(); k++) {
-    if (WPD[k] <= r0 || WPD[k] >= b.r1 || st(k) === 'gec' || V.some(v => v.k === k) || syTasinan(PTS[ORD[k]].slice(4, 6))) continue;
-    const s = sySapak(D, WPD[k]) >= sapak;
+    if (WPD[k] <= r0 || WPD[k] >= b.r1 || st(k) === 'gec' || V.some(v => v.k === k)) continue;
+    const gece = konakNoktasi(k) && !konaklandi(k);
+    if (!gece && syTasinan(PTS[ORD[k]].slice(4, 6))) continue;
+    const s = gece || sySapak(D, WPD[k]) >= sapak;
     if (!s && !uzar) continue;
     const ll = pointAt(WPD[k]),
       u = syUzak((Q = Q || syDilim(A, AC, b.a0, b.a1)), ll);
@@ -942,7 +1016,7 @@ async function syDogrudan(ll, hd, gid, D, kalan) {
               .map(b => sySart(b, y.g, AC, V, D, hz, gid.G))
               .filter(Boolean)
           : [];
-    if (!ek.length) return { A: y.g, d: y.d, s: y.s, AC, top, Z };
+    if (!ek.length) return { A: y.g, d: y.d, s: y.s, v: y.v, AC, top, Z };
     V = V.concat(ek).sort((a, b) => a.r - b.r);
   }
 }
@@ -1091,9 +1165,11 @@ function syYerlestir(S, C, sNow) {
 // ---- Uyarlama ----
 /* Yeni çizgiyi (S; C: baştan uzaklıklar; sNow: aracın çizgideki, arac: haritadaki yeri; tNow: o anın saati) uygular: ara noktalar
    yerleştirilir, bacaklar saklanır, güzergah değiştiyse bütün telefonlara gider, arkada kalan noktaların geçiş saati izden yazılır. tAyr:
-   planlanan yoldan ayrılış anı */
-function syUygula(S, C, sNow, arac, tNow, tAyr) {
+   planlanan yoldan ayrılış anı; hz: araçtan sonraki yolun hızları (yol planınkiyse yok: bacakların eski hızı kalır) */
+function syUygula(S, C, sNow, arac, tNow, tAyr, hz) {
   const n = last(),
+    V0 = ROUTE.V || [],
+    top = C[C.length - 1],
     Y = syYerlestir(S, C, sNow),
     P = dzKopya(),
     yer = {};
@@ -1150,10 +1226,13 @@ function syUygula(S, C, sNow, arac, tNow, tAyr) {
   } else delete g.P;
   B.K = [];
   B.L = [];
+  B.V = [];
   for (let i = 0; i < n; i++) {
     const a = yon === 'G' ? i : n - 1 - i,
-      c = cizgiSade(syDilim(S, C, Y[a].s, Y[a + 1].s), 4).map(sy5);
+      c = cizgiSade(syDilim(S, C, Y[a].s, Y[a + 1].s), 4).map(sy5),
+      v = (hz && Y[a + 1].s - sNow > 1000 && hizDilim(hz, top - sNow, Math.max(0, Y[a].s - sNow), Y[a + 1].s - sNow)) || V0[i] || null;
     B.L.push(yon === 'G' ? c : c.reverse());
+    B.V.push(v && yon !== 'G' && v !== V0[i] ? v.reverse() : v);
     B.K.push(bacakAnah([+P[i][4], +P[i][5]], [+P[i + 1][4], +P[i + 1][5]]));
   }
   kayitYaz('it_gyB', B);
@@ -1242,7 +1321,7 @@ async function syUyarla(tAyr, donmus) {
       await guncel;
       if (!gecerli()) return;
       if (C[C.length - 1] < 2.5 * rTop + 50000) {
-        syUygula(S, C, sNow, ll, tNow, tAyr);
+        syUygula(S, C, sNow, ll, tNow, tAyr, as || don ? null : h.v);
         tamam = 1;
       }
     }
@@ -1386,11 +1465,12 @@ function syDonusBak() {
   SY.bek = 0;
   updateFromProg();
 }
-// Arka plan izi okundu (230 izciOku; ok: 0 ise çekim yoktu): saatler izden düzeltilir, güzergaha yeniden bakılır
-function syIzGeldi(ok) {
+// Arka plan izi okundu (230 izciOku; ok: 0 ise çekim yoktu; bas: okumanın başladığı an): saatler izden düzeltilir, güzergaha yeniden bakılır
+function syIzGeldi(ok, bas) {
   const an = (SY.izD = Date.now());
-  if (ok) SY.iz = an;
+  if (ok) SY.iz = bas;
   if (watchId == null) return;
+  if (SY.bek && bas < SY.bosT - 30000) return setTimeout(syIzOku, 0); // telefon kilitlenmeden başlamış okuma: aradaki izi bilmez
   if (!ok && SY.bek && an - SY.bosT < 15000) {
     setTimeout(syIzOku, 3000); // geçişler izi bekliyor: yeniden denenir
     return;

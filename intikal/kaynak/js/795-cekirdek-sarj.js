@@ -70,10 +70,13 @@ function sarjYaz() {
     n = takip && !varisVar() ? onNokta() : -1;
   } catch (_) {}
   yaz($('sarjHiz'), hiz);
-  let mola = null;
+  let mola = null,
+    uyku = false; // konaklayan telefona konum gelmemesi beklenir (252): uyarı değildir
   try {
     mola = takip && yolMola();
+    uyku = !!mola && konakUykusu();
   } catch (_) {}
+  gizle($('sarjHiz').parentNode, !!mola || !/\d/.test(hiz)); // molada ve hız bilinmezken boş yere büyük bir çizgi durmasın
   gizle($('sarjSira'), !(n >= 0 || mola));
   if (mola) {
     yaz($('sarjSira').firstElementChild, mola.kon ? 'Konaklama' : 'Moladasınız');
@@ -96,17 +99,19 @@ function sarjYaz() {
     git = takip ? CS.sbSon || 0 : AR.w != null ? AR.gitT || 0 : CK.gitT || 0;
   } catch (_) {}
   const gitmez = !!(CFG && CFG.c) && an - Math.max(git, SRJ.t - 30000) > 90000,
-    kesik = yas > 60000 || gitmez || navigator.onLine === false;
+    kesik = !uyku && (yas > 60000 || gitmez || navigator.onLine === false);
   sinifYaz($('sarjNokta'), 'kesik', kesik);
   yaz(
     $('sarjNot'),
-    navigator.onLine === false
-      ? 'Bağlantı yok; konum bağlantı gelince gidecek'
-      : yas > 60000
-        ? 'GPS sinyali yok · ' + Math.round(yas / 60000) + ' dk'
-        : gitmez
-          ? 'Konum sunucuya gönderilemiyor; kendiliğinden yeniden deneniyor'
-          : 'Konumunuz gönderiliyor. Ekran şarj için karartıldı.'
+    uyku
+      ? 'Ekran şarj için karartıldı.'
+      : navigator.onLine === false
+        ? 'Bağlantı yok; konum bağlantı gelince gidecek'
+        : yas > 60000
+          ? 'GPS sinyali yok · ' + Math.round(yas / 60000) + ' dk'
+          : gitmez
+            ? 'Konum sunucuya gönderilemiyor; kendiliğinden yeniden deneniyor'
+            : 'Konumunuz gönderiliyor. Ekran şarj için karartıldı.'
   );
   // aynı noktalar saatlerce yanmasın: yazılar dakikada bir birkaç piksel kayar
   const d = Math.floor(an / 60000) % 8;

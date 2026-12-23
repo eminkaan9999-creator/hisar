@@ -108,7 +108,8 @@ function hxOlaylar() {
         const t = e.kon ? 'Konaklama' : 'Mola';
         var_.add('mb' + e.ts).add('me' + e.ts);
         O.push({ ts: e.ts, ik: e.kon ? 'otel' : 'kahve', ton: 'uyari', tx: t + ' · ' + molaYerKisa(e), c: 'm' });
-        if (e.bit) O.push({ ts: e.bit, ik: 'yon', ton: 'olumlu', tx: t + ' bitti, yola devam edildi', c: 'm' });
+        if (e.bit)
+          O.push({ ts: e.bit, ik: 'yon', ton: 'olumlu', tx: t + (molaCikista(e) ? ' bitti' : ' bitti, yola devam edildi'), c: 'm' });
       }
     });
   } catch (_) {}

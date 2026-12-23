@@ -319,10 +319,12 @@ function olayDuyur(Y, o) {
 }
 /* Yayının yaşı, sunucu zamanından: uygulama açılınca okunan eski satır "az önce" sayılmaz, konvoy tahminle ilerletilmez (v248). Yayıncının
    GPS'i kesildiyse (kt yayından 2 dakikadan eski) yaş, konumun yaşıdır: "Duruyor · az önce" değil "Konum yok" yazar (v259). Eski sürüm kt
-   göndermez: aynı yer 5 dakikadır gelen yayın donmuş sayılır, yalnız yedek kaynak için (380).
+   göndermez: aynı yer 5 dakikadır gelen yayın donmuş sayılır, yalnız yedek kaynak için (380). satAlT: yayının, yerAlT: içindeki konumun bu
+   telefonun saatiyle anı.
    Dönüş: [kt: kesilen GPS'in son konum anı, yoksa 0; al: konumun bu telefonun saatiyle anı] */
 function uzakYas(o, st) {
   CS.uzakIa = typeof o.ia === 'string' ? o.ia : ''; // yayıncının arka plan konumu okuma anahtarı (230 izciOku)
+  CS.uzakArka = !!o.ar; // yayıncının telefonu kilitlendi, konumu arka plandan geliyor (390 arkaPlanBildir)
   anaAracOku(o.av);
   if (st) CS.uzakST = Math.max(CS.uzakST || 0, st);
   const kt = +o.kt > 0 && o.t - o.kt > 2 * 60000 ? +o.kt : 0,
@@ -334,9 +336,14 @@ function uzakYas(o, st) {
   CS.anaDonuk = !!kt || (o.kt == null && Date.now() - CS.anaYerT > 5 * 60000);
   CS.yayinT = o.t;
   CS.yayinGelT = Date.now(); // bu telefona yeni yayın geldi (yaşı ne olursa olsun yayıncı susmuş değil: 380 odKontrol)
-  CS.yayinAlT = (st ? Math.min(Date.now(), st - saatFarki()) : Date.now()) - (kt ? o.t - kt : 0);
+  CS.satAlT = st ? Math.min(Date.now(), st - saatFarki()) : Date.now();
+  CS.yerAlT = CS.satAlT - (+o.kt > 0 ? Math.max(0, o.t - o.kt) : 0);
+  CS.yayinAlT = CS.satAlT - (kt ? o.t - kt : 0);
   return [kt, CS.yayinAlT];
 }
+/* Konvoyun haritadaki yeri arka plandan (230 izciIzlenen) ve yayındaki konumdan yeni mi: kilitli telefonun sayfası yaşıyorsa (Android) yayını eski
+   konumla sürer; araç ona geri götürülmez (v260) */
+const arkaYeni = () => !!(CS.taban && CS.taban.en) && CS.taban.al > CS.yerAlT + 1000;
 /* Yüklü güzergah bu yayının intikalinin değil ve onunki daha alınamadı (150 gzYayinUyar): geçişleri, kalan yolu ve varışı yazılmaz ama konvoyun
    yeri yine gösterilir (v259: yarınki plan bu telefona inmişse, yürütenin telefonu da kilitliyse araç haritada hiç yoktu) */
 function uzakYer(o, st, kim) {
@@ -344,6 +351,7 @@ function uzakYer(o, st, kim) {
   CS.yerKim = kim;
   const [kt, al] = uzakYas(o, st);
   CS.baskaYol = 1;
+  if (arkaYeni()) return;
   CS.yanYol = true; // çizginin değil altındaki yolun üstünde çizilir (026)
   CS.rotaD = null;
   lastFix = o.ll;
@@ -397,6 +405,7 @@ async function uzakIsle(txt, sunucuT) {
   const uyar = await gzYayinUyar(o);
   if (watchId != null) return;
   if (!uyar) return uzakYer(o, st, kim); // yüklü güzergah bu yayının intikalinin değil (150)
+  if (CS.baskaYol || o.y !== yon) CS.taban = null; // önceki yeri başka çizginin metresiyle ölçülmüştü
   CS.baskaYol = 0;
   CS.uzakKim = kim;
   CS.uzakT = o.t; /* aynı satırı her okumada yeniden işleme: tahmini ilerleme geri sıçramasın */
@@ -407,15 +416,18 @@ async function uzakIsle(txt, sunucuT) {
     store.set('it_yon', yon);
     setupYon();
   }
-  const once = new Set(EV.map(olayAdi));
+  const once = new Set(EV.map(olayAdi)),
+    eski = arkaYeni();
   let pp = o.p;
-  CS.yanYol = false;
-  CS.rotaD = null;
-  CS.kenar = 0;
+  if (!eski) {
+    CS.yanYol = false;
+    CS.rotaD = null;
+    CS.kenar = 0;
+  }
   let r_ = null;
   if (o.ll) {
     const r = (r_ = projeSurekli(o.ll, o.p));
-    CS.yanYol = r.off > 150;
+    if (!eski) CS.yanYol = r.off > 150;
     // gidilen yola uyarlanmış güzergahta (393) yayıncının çizgisi birkaç km farklı uzunlukta olabilir: aracın yeri bu telefonun çizgisinden
     if (r.off < 3000 && Math.abs(r.d - o.p) < 20000) pp = r.off < 400 && syYon() ? r.d : Math.max(o.p, r.d);
   }
@@ -439,32 +451,34 @@ async function uzakIsle(txt, sunucuT) {
     h0 = hrk(EV),
     h1 = hrk(o.e);
   if (h0 && (!h1 || h1.ts - h0.ts > 600000)) izSifirla();
-  prog = pp;
+  if (!eski) prog = pp;
   gecilen = new Set(o.g);
+  CS.gorAn = null;
   EV = o.e || [];
   if (Array.isArray(o.it)) {
     IT = o.it;
     SIL = o.sil || SIL;
     CS.itUzak = 1;
   }
-  CS.uzakKK = o.kk != null ? { d: o.kk, va: o.va, p: pp, t: Date.now() } : null;
-  const kt_ = kt || o.t;
-  lastFix = o.ll;
-  lastFixT = kt_;
-  let sp_ = kt ? 0 : o.sp;
-  {
-    const b0 = CS.taban;
+  CS.uzakKK = o.kk != null ? { d: o.kk, va: o.va, p: pp, t: Date.now(), al: CS.satAlT } : null;
+  offRoute = false;
+  if (eski) izlenenGecis();
+  else {
+    const kt_ = kt || o.t,
+      b0 = CS.taban;
+    lastFix = o.ll;
+    lastFixT = kt_;
+    let sp_ = kt ? 0 : o.sp;
     if (sp_ == null && b0 && kt_ > b0.t + 20000 && pp > b0.p) {
       const v = (pp - b0.p) / ((kt_ - b0.t) / 1000);
       if (v > 1 && v < 40) sp_ = v;
     }
+    speed = sp_;
+    if (r_) rotaYeriYaz(r_, 20);
+    // al: yayının bu telefonda alındığı an (tahmini ilerleme gönderenin saatinden bağımsız yürür)
+    CS.taban = { p: pp, t: kt_, sp: sp_, al: alT };
+    if (o.ll) izYaz(); // geçilen yol: yola oturtulmuş yeriyle (100)
   }
-  speed = sp_;
-  offRoute = false;
-  if (r_) rotaYeriYaz(r_, 20);
-  // al: yayının bu telefonda alındığı an (tahmini ilerleme gönderenin saatinden bağımsız yürür)
-  CS.taban = { p: pp, t: kt_, sp: sp_, al: alT };
-  if (o.ll) izYaz(); // geçilen yol: yola oturtulmuş yeriyle (100)
   const yeni = EV.filter(e => !once.has(olayAdi(e)) && (Array.isArray(o.it) || e.t === 'mx' ? true : itEkle(e)));
   saveProg();
   olayDuyur(yeni, o);
@@ -476,7 +490,8 @@ async function uzakIsle(txt, sunucuT) {
   render(false);
   izleGit();
   kmtYaz();
-  $('alt').textContent = ($('alt').textContent.split(' · ')[0] || '') + (o.va ? ' · Varış ~' + saatGun(o.va) : '') + ' · Canlı: ' + hm(kt_);
+  $('alt').textContent =
+    ($('alt').textContent.split(' · ')[0] || '') + (o.va ? ' · Varış ~' + saatGun(o.va) : '') + ' · Canlı: ' + hm(lastFixT);
 }
 // "Uzaktan izle" düğmesinin yazısı ve görünümü
 function izleDugmeYaz(acik) {
@@ -574,7 +589,7 @@ setInterval(() => {
   }
   if (lastFix && Date.now() - (lastFixT || 0) < 15000) return;
   const dt = (Date.now() - (b.al || b.t)) / 1000;
-  if (dt < 1 || dt > 300) return;
+  if (dt < 1 || dt > (b.en || 300)) return; // en: arka plan konumu (230) araç dururken de gelir; gelmiyorsa tahmin uzatılmaz
   const Y = yakinM(),
     n = WPD.findIndex((d, k) => k > 0 && st(k) !== 'gec'),
     tavan = n < 0 ? CUM[CUM.length - 1] : b.p > WPD[n] - Y ? WPD[n] - 50 : WPD[n] - Y - 50;

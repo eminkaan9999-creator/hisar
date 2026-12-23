@@ -1256,7 +1256,8 @@ export class SahteSunucu {
           return guvenli(() => route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', headers: { 'Cache-Control': 'no-store' }, body: this.kisaLinkler.get(kisa[1]) }));
         if (s.yama && this.anaKanal && istek.isNavigationRequest() && istek.method() === 'GET' && istek.resourceType() === 'document') {
           return guvenli(async () => {
-            const yanit = await route.fetch();
+            // boşta kapanan bağlantıya denk gelen istek (ECONNRESET) bir kez yinelenir
+            const yanit = await route.fetch().catch(e => (/ECONNRESET|socket hang up/.test(String(e && e.message)) ? route.fetch() : Promise.reject(e)));
             const tur = yanit.headers()['content-type'] || '';
             if (!/html/i.test(tur)) return route.fulfill({ response: yanit });
             const once = await yanit.text();

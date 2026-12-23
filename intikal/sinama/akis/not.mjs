@@ -848,16 +848,18 @@ async function akis(o) {
   await pencereKapat(A, 'kartOv');
   adim('intikal kartı hazırlandı ve paylaşıldı');
 
-  // m) sahte mola (R2-06): çıkışta beklerken başlamış otomatik mola notta yer almaz
+  // m) çıkışta verilen mola (R2-06, v260): araç yola çıkınca notta yer almaz; çıkmadan önce yalnız elle verilen yazar
   const r206 = await A.page.evaluate(() => {
-    const st0 = { ts: 1000 };
-    return [
-      molaSahte({ t: 'mx', oto: 1, ts: 500 }, st0),
-      molaSahte({ t: 'mx', oto: 1, ts: 1500 }, st0),
-      molaSahte({ t: 'mx', ts: 500 }, st0)
-    ];
+    const st0 = { ts: 1000 },
+      M = [
+        { t: 'mx', oto: 1, ts: 500 },
+        { t: 'mx', oto: 1, ts: 1500 },
+        { t: 'mx', ts: 500 },
+        { t: 'mx', ts: 1500 }
+      ];
+    return [M.map(e => molaNotta(e, st0)), M.slice(0, 3).map(e => molaNotta(e))];
   });
-  dogrula(r206.join() === 'true,false,false', 'R2-06 ayrımı: ' + r206);
+  dogrula(r206.join(' ; ') === 'false,true,false,true ; false,false,true', 'R2-06 ayrımı: ' + r206.join(' ; '));
   // n) tarih-saat grubu iki yazımla okunur (R2-29)
   const r229 = await A.page.evaluate(() => [dtgCoz('121600 ARA C 26'), dtgCoz('121600 C ARA 26'), dtgCoz('12.16')]);
   dogrula(

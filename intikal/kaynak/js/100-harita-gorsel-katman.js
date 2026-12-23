@@ -32,26 +32,65 @@ function molaSuresi(t0, now) {
   });
   return m;
 }
-/* d metrelik yolun tahmini ortalama hızı (m/sn; d yoksa kalan yolun). Yakın kısım (son yarım saatte alınan yol kadar) o yarım saatin
-   hızıyla, gerisi intikalin ortalamasıyla gidilir; ortalama, ilk kilometrelerin şehir trafiği yüzlerce kilometrelik tahmini bozmasın diye
-   60 km'lik olağan yolla (80 km/sa; araç o hıza hiç çıkmadıysa çıkabildiği hız, izUstHiz) harmanlanır. v258'de sonuç 65 km/sa'in altına hiç
-   inmiyordu: 40 km/sa giden konvoyun varışı bir saat erken yazılıyordu */
+/* Güzergahın olağan sürüş süresi: D[i] metreye T[i] saniyede gidilir. Her 10 km yolun kendi hızıyladır (yol tarifinden; 050 ROUTE.V), konvoy
+   payı %10; 80 km/sa'ten hızlı sayılmaz, bilinmeyen yer 80 km/sa'tir. v259'da bütün yollar 80 km/sa sayılıyordu: il yollarından geçen
+   güzergahta varış yarım saate yakın erken yazılıyordu */
+const YH = { W: null, D: [0], T: [0] },
+  EN_HIZ = 22.2,
+  YOL_PAY = 1.1;
+function yolSuresi(a, b) {
+  if (YH.W !== WPD) {
+    const V = (ROUTE && ROUTE.V) || [],
+      n = last();
+    YH.W = WPD;
+    YH.D = [0];
+    YH.T = [0];
+    for (let k = 0; k < n; k++) {
+      const u = WPD[k + 1] - WPD[k],
+        v = V[yon === 'G' ? k : n - 1 - k] || [0],
+        S = yon === 'G' ? v : v.slice().reverse();
+      if (!(u > 0)) continue;
+      for (const h of S) {
+        const m = u / S.length,
+          s = YH.T.length - 1;
+        YH.D.push(YH.D[s] + m);
+        YH.T.push(YH.T[s] + m / (h > 0 ? Math.min(EN_HIZ, h / YOL_PAY) : EN_HIZ));
+      }
+    }
+  }
+  const { D, T } = YH,
+    s = D.length - 1,
+    sure = x => {
+      if (x >= D[s]) return T[s] + (x - D[s]) / EN_HIZ;
+      let i = 1;
+      while (D[i] < x) i++;
+      return T[i - 1] + ((T[i] - T[i - 1]) * (x - D[i - 1])) / (D[i] - D[i - 1]);
+    };
+  return b > a ? sure(b) - sure(Math.max(0, a)) : 0;
+}
+/* Önümüzdeki d metrenin tahmini ortalama hızı (m/sn; d yoksa kalan yolun). Yakın kısım (son yarım saatte alınan yol kadar) o yarım saatin
+   hızıyla, gerisi yolun kendi hızıyla (yolSuresi) ve konvoyun temposuyla gidilir. Tempo: şimdiye dek geçen süre, o yolun olağan süresinin kaç
+   katı; ilk kilometrelerin şehir trafiği yüzlerce kilometrelik tahmini bozmasın diye 60 km'lik olağan yolla (araç o hıza hiç çıkmadıysa
+   çıkabildiği hızla, izUstHiz) harmanlanır. v258'de sonuç 65 km/sa'in altına hiç inmiyordu: 40 km/sa giden konvoyun varışı bir saat erken
+   yazılıyordu */
 function ortHiz(d) {
   const now = Date.now(),
     ev0 = EV.find(e => e.k === 0 && e.t === 'gec'),
     t0 = (ev0 && ev0.ts) || dtgZaman(yon === 'G' ? N().tG : N().tD),
     sur = t0 && prog > 0 ? (now - t0 - molaSuresi(t0, now)) / 1000 : 0,
     v = sur > 0 ? prog / sur : 0,
-    genel = v > 3 && v < 33 ? (prog + 60000) / (sur + 60000 / Math.min(22.2, izUstHiz() * 1.1)) : 22.2,
     Z = CS.hizIz || [],
     a = Z[0],
     b = Z[Z.length - 1],
     dt = b ? (b.t - a.t) / 1000 : 0,
     dp = b ? b.p - a.p : 0;
   if (!(d > 0)) d = R.length ? CUM[CUM.length - 1] - prog : 0;
-  if (!(d > 0)) return genel;
-  const yakin = dt > 480 && dp > 0 && dp / dt < 33 ? Math.min(d, dp) : 0;
-  return d / ((yakin && (yakin * dt) / dp) + (d - yakin) / genel);
+  if (!(d > 0)) return EN_HIZ;
+  const yakin = dt > 480 && dp > 0 && dp / dt < 33 ? Math.min(d, dp) : 0,
+    kalan = yolSuresi(prog + yakin, prog + d),
+    olagan = kalan ? (d - yakin) / kalan : EN_HIZ,
+    tempo = v > 3 && v < 33 ? (sur + 60000 / Math.min(olagan, izUstHiz() * 1.1)) / (yolSuresi(0, prog) + 60000 / olagan) : 1;
+  return d / ((yakin && (yakin * dt) / dp) + kalan * tempo);
 }
 /* Gerçek iz (geçilen yol). l: [enlem, boylam, zaman] noktaları (üç öğeden uzun nokta yazılmaz: eski sürüm ve Leaflet okuyamaz); ara: son
    yazılan noktadan beri geçilen köşeler, d ve t: son konumun güzergahtaki yeri ve zamanı, ust: izin seyreltileceği nokta sayısı */
@@ -169,15 +208,25 @@ function izEkle(ll, t, yolda) {
   izSinirla();
 }
 /* Son konumu ize yazar: aracın haritada göründüğü yer (026) ve önceki konumla arasında geçilen yol köşeleri (güzergahın ya da altındaki
-   yolun) */
+   yolun). İki dakikadan uzun konumsuz aranın (telefon kilitliydi) köşeleri yazılmaz: hepsi kilidin açıldığı anın saatini alıyor, sonradan
+   gelen arka plan izinin ardına düşüp geçilen yolu ileri geri uzatıyordu (v260); çizgide arayı izDolu doldurur */
 function izYaz() {
   if (!lastFix) return;
   const t = lastFixT || Date.now(),
-    t0 = t > TR.t && t - TR.t < 120000 ? TR.t : t,
+    gecen = t - TR.t,
     ll = aracGor(),
     rota = rotaYolunda(),
-    K = !rota ? (YO.o ? YO.ara : []) : TR.d != null && prog > TR.d && prog - TR.d < 3000 ? R.slice(idxAt(TR.d) + 1, idxAt(prog) + 1) : [];
-  K.forEach((p, i) => izEkle(p, t0 + ((t - t0) * (i + 1)) / (K.length + 1), 1));
+    K =
+      gecen < 0 || gecen > 120000
+        ? []
+        : !rota
+          ? YO.o
+            ? YO.ara
+            : []
+          : TR.d != null && prog > TR.d && prog - TR.d < 3000
+            ? R.slice(idxAt(TR.d) + 1, idxAt(prog) + 1)
+            : [];
+  K.forEach((p, i) => izEkle(p, TR.t + (gecen * (i + 1)) / (K.length + 1), 1));
   izEkle(ll, t, rota || !!YO.o);
   TR.d = rota ? prog : null;
   TR.t = t;
@@ -373,8 +422,15 @@ function kalanYol(total) {
 /* k noktasına tahmini varış zamanı. Sürüş süresi konaklamada planlanan kalkıştan sayılır, yoldaki konaklama noktalarının gecesi eklenir (252
    konakliVaris): önceden mola sürdükçe varış saati ileri kayıyor, geceyi yolda geçiren konvoya "bugün 23.40" yazılıyordu */
 function eta(k) {
-  if (k === last() && uzakKalanVar() && CS.uzakKK.va) return CS.uzakKK.va;
+  if (k === last() && uzakKalanVar() && CS.uzakKK.va) return CS.uzakKK.va + uzakKayma();
   return konakliVaris(k, etaKalan);
+}
+/* Yürütenin telefonu kilitliyken konvoyun yeri arka plandan gelir (230), yazdığı varış saati ise kilitlendiği andan kalır: arada geçen süre,
+   alınan yolun olağan süresinden ne kadar uzunsa varış o kadar gecikir (v260: kilitli telefonla yarım saat durulsa da varış aynı yazıyordu) */
+function uzakKayma() {
+  const b = CS.taban,
+    u = CS.uzakKK;
+  return b && b.en && b.al > u.al && !konakUykusu() ? b.al - u.al - yolSuresi(u.p, b.p) * 1000 : 0;
 }
 // k noktasına kalan sürüş (ms), öğrenilen sapmayla düzeltilmiş (450); bekleme ve konaklama girmez
 function etaKalan(k) {
@@ -392,7 +448,7 @@ function etaHam(k) {
     hedef = Math.max(0, WPD[k] - prog);
   if (KC.d != null && KC.dur && Date.now() - KC.t < 20 * 60000) {
     const kalGercek = kalanYol(total),
-      kalSure = KC.dur * 1.1 * (kalGercek / Math.max(1, KC.d));
+      kalSure = KC.dur * YOL_PAY * (kalGercek / Math.max(1, KC.d));
     return kalSure * (hedef / kal) * 1000;
   }
   return hedef ? (hedef / ortHiz(hedef)) * 1000 : 0;
@@ -561,6 +617,7 @@ function hatYaz(total) {
   if (W <= 0 || !total) return;
   const px = k => 22 + (W * WPD[k]) / total,
     yolda = watchId != null || !!CS.izle,
+    kalk = cikisKalkis(),
     kesik = yayinKesik();
   const S = [];
   let sag = -99; // son yazılan saatin sağ kenarı
@@ -572,7 +629,7 @@ function hatYaz(total) {
       t = noktaSaati(k);
       c = 'g';
     } else if (s === 'bur' && (noktadaMi(k) || !yolda)) {
-      t = kesik ? hm(CS.taban.t) : 'şimdi';
+      t = kesik ? hm(CS.taban.t) : !k && kalk ? hm(kalk) : 'şimdi';
       c = 'v';
     } else if (!kesik && (prog > 0 || watchId != null || CS.izle)) t = '~' + (k === last() ? saatGun : hm)(eta(k)); // yer dar: gün yalnız varışta
     if (!t) return;
@@ -638,6 +695,7 @@ function noktaListYaz() {
   if (!R.length || ORD.length < 2) return htmlYaz(el, '');
   const kesik = yayinKesik(),
     yolda = !CS.baskaYol && (prog > 0 || watchId != null || !!CS.izle),
+    kalk = cikisKalkis(), // çıkışta konaklanıyor (252)
     sira = onNokta();
   htmlYaz(
     el,
@@ -645,9 +703,9 @@ function noktaListYaz() {
       const bur = noktadaMi(k) && yolda,
         gec = gecilen.has(k) && !bur;
       let t = '';
-      const an = gec ? noktaAni(k) : 0;
+      const an = gec ? noktaAni(k) || (CS.gorAn && watchId == null && CS.gorAn[k]) : 0; // gorAn: izlerken izden okunan (380)
       if (gec) t = an ? saatGun(an) : '';
-      else if (bur) t = kesik ? saatGun(CS.taban.t) : 'şimdi';
+      else if (bur) t = kesik ? saatGun(CS.taban.t) : !k && kalk ? saatGun(kalk) : 'şimdi';
       else if (!yolda) t = k ? km(WPD[k]) : '';
       else if (!kesik) t = '~' + saatGun(eta(k));
       return (
@@ -655,12 +713,13 @@ function noktaListYaz() {
         (gec ? ' g' : bur || (yolda && k === sira) ? ' s' : '') +
         '" role="listitem"><span class="kes"><small>' +
         esc(kod(k)) +
-        (konakNoktasi(k) ? ' · konaklama' : '') +
         '</small>' +
         esc(ad(k)) +
         '</span><b>' +
         esc(t) +
-        '</b></div>'
+        '</b>' +
+        (konakNoktasi(k) ? '<i>Konaklama' + (!gec && konakPlanSaat() ? ' · kalkış ' + esc(CFG.n.ks) : '') + '</i>' : '') +
+        '</div>'
       );
     }).join('')
   );

@@ -63,9 +63,10 @@ function updateFromProg() {
     if (gecilen.has(k)) continue;
     if (prog > WPD[k] + Y) {
       if (!gecGuvenli(k)) break;
-      gecilen.add(k);
       // saat, noktanın 1,5 km ötesinde değil noktanın hizasından geçilen an olarak yazılır (R2-12)
       const g = watchId != null ? noktaGecisSaati(k, lastFixT || Date.now()) : { ts: Date.now(), yk: 0 };
+      if (!k && g.yk && syIzGerek()) break;
+      gecilen.add(k);
       logEv(k, 'gec', g.ts, g.yk);
     }
   }
@@ -348,11 +349,12 @@ function oncekiKonum() {
 /* Noktanın geçiş saatini önceki konumla şimdiki konum arasında doğrusal tahmin eder; yk: saat tahmini (3 dk'dan uzun aralık).
    Nokta son bilinen konumun gerisindeyse (orada geçilmiş ama yazılmamış: v220'nin atladığı ya da sonraki noktası elle geçilen
    nokta) geçiş o konumdan öncedir: "şimdi" yerine o konumun saati, tahmini olarak yazılır. Saat, sonraki bir noktanın yazılı
-   geçiş saatini aşmaz (v220'de "şimdi" yazılıyor, bilgi notunda saat sırası bozuluyordu). */
+   geçiş saatini aşmaz (v220'de "şimdi" yazılıyor, bilgi notunda saat sırası bozuluyordu); hareket saati, çıkıştan uzakta verilmiş molayı da. */
 function gecisZamani(k, simdiP, simdiT) {
   const o = CS.onceki || oncekiKonum(),
     hedef = WPD[k],
-    tavan = EV.reduce((m, e) => (e.k > k && (e.t === 'gec' || e.t === 'var') && e.ts < m ? e.ts : m), simdiT);
+    sonra = e => (e.t === 'mx' ? !k && !molaCikista(e) : e.k > k && (e.t === 'gec' || e.t === 'var')),
+    tavan = EV.reduce((m, e) => (sonra(e) && e.ts < m ? e.ts : m), simdiT);
   let g;
   if (!o) g = { ts: simdiT, yk: 1 };
   else if (simdiP <= o.p || hedef < o.p) g = { ts: Math.min(simdiT, o.t), yk: 1 };
@@ -390,6 +392,7 @@ function ilkEslesme(r) {
     }
   }
   prog = yeniP;
+  maddeTazele(); // hareket yazıldıysa ondan önceki molanın maddeleri kalkar (060 molaSahte)
   saveProg();
   setTimeout(() => yayinla(true), 300);
   // mola ya da konaklama az önce bitti: "konvoy hareket etti" haberi gitti, "takip başladı" yeni bir intikal gibi okunuyordu (v259)
@@ -471,7 +474,8 @@ function onFix(p) {
   const dt = kabulT ? Math.max(1, (lastFixT - kabulT) / 1000) : 3600;
   CS.sonFixT = lastFixT;
   const ileriMax = ILK ? 1e9 : Math.max(5000, dt * 45);
-  const molada = !!yolMola() && !AM.gir; // "Mola ver"e basılıp daha durulmadıysa ilerleme ve iz sürer (450 molaGiris)
+  const ym = yolMola(),
+    molada = !!ym && !molaBeklenir(ym, lastFixT); // "Mola ver"e basılıp daha durulmadıysa ilerleme ve iz sürer (450 molaGiris)
   offRoute = !molada && r.off > tol;
   /* Araç güzergahın çizildiği yolda değil mi: öyleyse haritada güzergaha oturtulmaz, GPS konumunda görünür. offRoute'tan ayrıdır: onun
      eşiği kilometrelerdir (uyarı ve ilerleme). GPS oynamasına pay bırakılır; yola dönünce yarı eşikte biter */
@@ -513,7 +517,12 @@ function onFix(p) {
   // ilk eşleşme doğrulanmadan yazılmaz: geçilen noktaların saati "Yola çık"a basılan an oluyordu (v259)
   if (!offRoute && !ILK) {
     CS.onceki = { p: prog, t: lastFixT || Date.now() };
-    store.set('it_son_' + yon, { p: CS.onceki.p, t: CS.onceki.t, iid: intikalKimlik(), d: AM.l ? [AM.l[0], AM.l[1], AM.t] : undefined });
+    store.set('it_son_' + yon, {
+      p: CS.onceki.p,
+      t: CS.onceki.t,
+      iid: intikalKimlik(),
+      d: AM.l && !AM.once ? [AM.l[0], AM.l[1], AM.t] : undefined
+    });
   }
   syBak(); // planlanandan başka yolda mı (393)
   isrUyar(ll, speed, true); // önündeki radar ve yolda bildirilenler (110)
@@ -789,7 +798,10 @@ async function startStop(sec) {
     try {
       const d = sec && sec.elle ? await devralSor() : 'yok';
       if (d === 'vazgec') return;
-      if (d === 'yok') await cikisHazirla();
+      if (d === 'yok') {
+        if (sec && sec.elle) molaOnceSil(); // önceki denemeden kalan mola (252)
+        await cikisHazirla();
+      }
     } catch (_) {
     } finally {
       CIKIS.hazir = 0;
@@ -807,6 +819,12 @@ async function startStop(sec) {
   CS.basTOku = acilis ? acilisOku() : basTTazele();
   setTimeout(gpsDurum, 100);
   if (CS.es || CS.izle) izlemeDurdur();
+  if (!acilis) {
+    IZ.son = 0; // izlenen konvoyun izinden kalmış olabilir
+    // izlerken yalnız görüntüde geçilmiş sayılan nokta (380) olayıyla birlikte yeniden yazılır: takip devralınınca notta eksik kalıyordu (v260)
+    gecilen = new Set([...gecilen].filter(k => EV.some(e => e.k === k && e.t !== 'mx')));
+  }
+  izciSimdi(1500); // geç basıldıysa çıkıştan buraya gelinen yol arka plan izinden (230 izciOncesi)
   store.set('it_takip', 1);
   // harita önceden kaydırılmış olsa da yola çıkınca aracı izler (v255'e dek "Araca dön"e basılana kadar bakılan yerde kalıyordu)
   follow = true;
@@ -814,7 +832,7 @@ async function startStop(sec) {
   elle = 0;
   takipYaz();
   ILK = true;
-  Object.assign(SY, { t: 0, sonra: 0, hata: 0, yan: 0, uz: 0 });
+  Object.assign(SY, { t: 0, sonra: 0, hata: 0, yan: 0, uz: 0, kalT: 0 });
   // süren duruşun başlangıcı uygulama kapanıp açılınca yitmez: mola geç yazılıyor ya da hiç yazılmıyordu (v259; 450 AM.l)
   const sonK = store.get('it_son_' + yon);
   if (sonK && sonK.d && sonK.iid === intikalKimlik() && Date.now() - sonK.t < 12 * 3600e3) {
@@ -861,16 +879,18 @@ async function ekranAcikTut() {
     ekranAcikTut.yuk = 0;
   }
 }
-// Takip telefonu arka plana alınınca: son durum şifreli yayınlanır; intikal sürerken izleyenlere en çok 10 dakikada bir haber verilir
+/* Takip telefonu arka plana alınınca: son durum tam yükle (maddeler dahil), şifreli yayınlanır; konum duracaksa (hız 0 yazılır) intikal
+   sürerken izleyenlere en çok 10 dakikada bir haber verilir. Arka plan konumu çalışıyorsa (230) konum kesilmez: "duraklatıldı" denmez, hız
+   olduğu gibi gider, izleyen telefon yeri hemen oradan okur (ar). v259'da her kilitlenişte konvoya yanlış bildirim gidiyordu */
 function arkaPlanBildir() {
-  // son durum tam yükle (maddeler dahil) yayınlanır; hız 0 yazılır (telefon artık konum göndermeyecek)
-  const yuk = durumYuku(true, { sp: 0 });
+  const arka = izciCalisiyor(),
+    yuk = durumYuku(true, arka ? { ar: 1 } : { sp: 0 });
   sifrele(yuk)
     .then(body => Promise.all([sbKonumGonder(body, true), ntfyGonder(body, yuk, true)]))
     .catch(() => {});
   CS.gizliBild = 0;
   // varıştan sonra, hareketten önce ve 10 dakikada birden sık bildirim yok (R2-22, R2-05)
-  if (!gecilen.has(0) || varisVar() || Date.now() - (CS.gizliBildT || 0) < 10 * 60000) return;
+  if (arka || !gecilen.has(0) || varisVar() || Date.now() - (CS.gizliBildT || 0) < 10 * 60000) return;
   CS.gizliBildT = Date.now();
   CS.gizliBild = 1;
   const lp = [...gecilen].sort((x, y) => y - x)[0],

@@ -17,6 +17,7 @@ const MENU_AD = {
   bHizli: 'Hızlı konvoy',
   bDuzenle: 'Güzergahı düzenle',
   bPlan: 'Planlar ve araçlar',
+  bKonak: 'Konaklamalı mola',
   bRapor: 'İntikal raporu',
   bKart: 'İntikal kartı',
   bTk: 'Tekrar oynat',
@@ -65,6 +66,7 @@ const MENU_ARA = {
   bHizli: 'izinsiz konvoy hızlı başlat yeni konvoy yeni intikal yola çık',
   bDuzenle: 'güzergah ve planlar rota durak nokta değiştir yeni intikal',
   bPlan: 'plan dönüş sonraki araçlar',
+  bKonak: 'mola ver konaklama konakla gece kal gecele yat uyu otel misafirhane öğretmenevi pansiyon kalkış saati',
   bRapor: 'pdf rapor çıktı',
   bKart: 'paylaşım görseli kart fotoğraf',
   bTk: 'intikali tekrar oynat izle geçmiş',
@@ -175,6 +177,11 @@ const menuKurallar = () => {
     izliyor = watchId != null;
   } catch (_) {}
   sinifYaz($('bAracKatil'), 'menu-gizli', izliyor);
+  /* Konaklamalı mola (252): intikali yürüten telefonda mola penceresi, öbürlerinde gecenin planı (güzergahı düzenleyebilen) */
+  sinifYaz($('bKonak'), 'menu-gizli', !izliyor && $('bDuzenle').hidden);
+  try {
+    menuDurum('bKonak', konakDurum());
+  } catch (_) {}
   /* güvenli modda dış servis isteyen satırlar menüde yok (001) */
   GUV_KAPALI.forEach(id => sinifYaz($(id), 'menu-gizli', GUV));
   /* kendiliğinden işleyenler sorunsuzken yer kaplamaz: bildirim yalnız açık değilken, profil yalnız eksikken görünür
@@ -581,6 +588,8 @@ const konvoyKonakta = o => {
   const m = !!o && Array.isArray(o.e) && o.e.find(e => e && e.t === 'mx' && e.kon && !e.bit);
   return !!m && Date.now() < konakKalkis(m) + 3 * 3600e3;
 };
+// Araç kalkmadan durdurulmuş intikal (deneme): yoldaki konvoy değildir, izlenmez (v260)
+const konvoyVazgecti = o => !!o.son && !(Array.isArray(o.e) && o.e.some(e => e && e.k === 0 && e.t === 'gec'));
 const konvoyOtoBekle = () => {
   const C = $('cekmece');
   if (!document.querySelector('.ov.open') && !(C && C.classList.contains('acik'))) return false;
@@ -604,10 +613,11 @@ async function konvoyOtoIzle() {
     const yas = Date.now() + saatFarki() - (s.t || 0);
     if (izliyor()) {
       if (!store.get('it_izleOto')) return;
-      if (kendiYayinimMi(o) || (yas > 6 * 3600e3 && !konvoyKonakta(o)) || (konvoyVarmis(o) && yas > 30 * 60000)) izlemeDurdur();
+      if (kendiYayinimMi(o) || (yas > 6 * 3600e3 && !konvoyKonakta(o)) || (konvoyVarmis(o) && yas > 30 * 60000) || konvoyVazgecti(o))
+        izlemeDurdur();
       return;
     }
-    if (kendiYayinimMi(o) || (yas > KONVOY_OTO_MS && !konvoyKonakta(o)) || konvoyVarmis(o)) {
+    if (kendiYayinimMi(o) || (yas > KONVOY_OTO_MS && !konvoyKonakta(o)) || konvoyVarmis(o) || konvoyVazgecti(o)) {
       // telefonun saati daha ölçülmediyse (170 saatFarki) yaş yanlış olabilir: birazdan bir kez daha bakılır
       if (!CS.saatFarkT && !konvoyOtoIzle.tekrar && yas > KONVOY_OTO_MS) konvoyOtoIzle.tekrar = setTimeout(konvoyOtoIzle, 6000);
       return;
@@ -784,14 +794,15 @@ function anaGuzYaz() {
       else {
         const top = CUM[CUM.length - 1],
           kal = kalanYol(top),
+          gece = konakPlanlari().length,
           uzak = cikisUzak();
         const m = yolMola();
         if (CS.izle) alt = km(top);
         else if (varisVar()) alt = 'Varıldı';
-        else if (m)
-          alt = m.kon ? 'Konaklama · ' + konakYazi(m) : 'Molada · ' + saatGun(m.ts); // durdurulmuş: "Yola çık" sürdürür
+        // durdurulmuş: "Yola çık" sürdürür. Çıkışta verilip durdurulan mola sürmez (252 molaOnceSil), konaklamanın kalkışı beklenir
+        else if (m && (!molaCikista(m) || konakUykusu())) alt = m.kon ? 'Konaklama · ' + konakYazi(m) : 'Molada · ' + saatGun(m.ts);
         else if (uzak) alt = 'Çıkış ' + uzak;
-        else alt = (kal < top - 500 ? 'Kalan ' : '') + km(kal) + ' · ' + sureY(kal / ortHiz(kal));
+        else alt = (kal < top - 500 ? 'Kalan ' : '') + km(kal) + ' · ' + sureY(kal / ortHiz(kal)) + (gece ? ' · ' + gece + ' gece' : '');
       }
     }
   } catch (_) {}

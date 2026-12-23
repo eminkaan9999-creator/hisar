@@ -23,8 +23,15 @@ function raporVeri() {
     bit: e.bit || (vr || arsivMi() ? bitis : null),
     kon: !!e.kon
   }));
-  IT.filter(it => !it.key && /molası verilmiştir/.test(it.txt) && !ml.some(m => Math.abs(m.bas - it.ts) < 120000)).forEach(it => {
-    const s_ = IT.find(x => !x.key && /molas?ı? sona ermiştir/i.test(x.txt) && x.ts > it.ts);
+  // elle yazılmış ya da yapıştırılan nottaki molalar; kaydı olan molanın maddesine bakılmaz (hareketten önceki, rapora girmez)
+  IT.filter(
+    it =>
+      !it.key &&
+      /molası verilmiştir/.test(it.txt) &&
+      !EV.some(e => e.t === 'mx' && it.id === 'mb' + e.ts) &&
+      !ml.some(m => Math.abs(m.bas - it.ts) < 120000)
+  ).forEach(it => {
+    const s_ = IT.find(x => !x.key && /molas?ı?( saat \S+)? sona ermiştir/i.test(x.txt) && x.ts > it.ts);
     ml.push({
       yer: (/Saat \S+ (.+?) (yemek|ihtiyaç|İhtiyaç|mola)/.exec(it.txt) || /^(\S+ \([^)]+\))/.exec(it.txt) || [])[1] || 'Mola',
       bas: it.ts,

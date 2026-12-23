@@ -185,7 +185,8 @@ inen harita iki modda aynıdır (`js/460` `otoIndirG`), normal modda bir de uydu
 (`menuKomutanMi`) telefonu boştayken (kendi intikali, araç, canlı konum, izleme, biten intikal görünümü, açık pencere ya da menü
 yokken) ana satırı açılıştan 4 sn sonra (730 `basla`), öne gelince ve 2 dakikada bir okur; satır son 5 dakikada başka cihazdan
 yazılmışsa ve intikal varmamışsa izleme sessizce açılır (`it_izleOto` = intikalin başlangıç damgası `sb`). Kendiliğinden açılan
-izleme varıştan 30 dk sonra, 6 saat yayın gelmeyince ya da son yayın bu telefonunsa kapanır. Kullanıcı izlemeyi bırakırsa (402
+izleme varıştan 30 dk sonra, 6 saat yayın gelmeyince ya da son yayın bu telefonunsa kapanır; hareket etmeden durdurulan deneme
+"yoldaki konvoy" sayılmaz, izlenmez (v260, `konvoyVazgecti`). Kullanıcı izlemeyi bırakırsa (402
 `bIzle`) `it_izleBirak` = o intikalin damgası: aynı intikal için yeniden açılmaz, yeni intikal yine açılır. Sınamalarda komutan
 telefonu, başka telefonun süren intikalinde açılışta izleme kipine geçer (`kapilar.mjs` `oto-izle`).
 
@@ -199,6 +200,17 @@ telefonu, başka telefonun süren intikalinde açılışta izleme kipine geçer 
 - Arka plan konumu (`js/230`, Traccar → `izci`): kişisel kimlik `'hisar-' + jeton.slice(0,24) + '-' + hesap kodu` (DENEME'de
   sonuna `-dn`). Kurulumun eski kimliği de okunur; sunucu hava bildirimi için yalnız onu bağlar. İzleyen telefon, 60 sn'den
   eski satırların konumunu `izci`'den okur. Uygulama, paylaşım başlayınca Traccar'ı tek dokunuşla kurmayı bir kez önerir.
+- **Yürütenin telefonu kilitlenince** (v260; gerçek kullanımda görüldü: araç komutanın ekranında 5 dakikaya dek "0 km/sa" ile donuyor, her
+  kilitlenişte konvoya yanlış yere "konum duraklatıldı" bildirimi gidiyordu):
+  - Arka plan konumu çalışıyorsa (230 `izciCalisiyor`: son 2 saatte konum geldi ya da telefon son konumunun yerinde duruyor) "duraklatıldı",
+    "yeniden başladı" bildirimi gitmez, hız 0 yazılmaz; yayın `ar: 1` taşır (390 `arkaPlanBildir`, 080 `durumYuku`).
+  - İzleyen telefon `ar` görünce (`CS.uzakArka`) yeri beklemeden arka plandan okur (15 sn'de bir; `izciIzlenen`). Olay yazmaz: geçilen noktayı
+    izdeki saatle yalnız gösterir (380 `izlenenGecis`, `CS.gorAn`); olayı ve bildirimi yürüten telefon, kilidi açılınca yazar. Yer arka plandan
+    geldikçe yedek kaynağa bakılmaz, takip devralınmaz.
+  - Android'de kilitli sayfa bir süre yaşar ve eski konumla yayın gönderir: haritadaki yerden eski konum aracı geri götürmez, yayının yalnız
+    olayları ve notu alınır (090 `arkaYeni`). Yürütenin yazdığı varış saati, araç durdukça bu telefonda kaydırılır (100 `uzakKayma`).
+  - Eski, ortak kimlikle kurulu Traccar'ın izi, konvoyla en son aynı anda bilinen yere göre alınır ya da alınmaz (230 `izciBenim`).
+  - Sınama: `arka-plan.mjs` `kilit`, `gecbas`, `ortak`.
 - Bilgi notu uygulama içinden konvoya mesaj olarak da gider (aynı metin bir kez); 2000 harften uzun not parçalara bölünür,
   komutanın telefonu birleştirir ve kişinin ayrıntısında "son bilgi notu" olarak gösterir.
 
@@ -340,7 +352,12 @@ yola taşı" düğmesi kalktı). Kod `js/393`, ayrıntısı dosyanın başında.
   3 km'den uzakta olunduğunu gösteriyorsa düzeltilir (v255, `syYanlisSaat`): v253'e dek geçişler, başka yoldan gidilirken de planlanan
   çizgideki ilerlemeden yazılıyordu (590 km'lik benzetimde 39 dk yanlış). **Elle yazılan saat değişmez** (olayda `el: 1`; "Geçildi" düğmesi de
   yazar; v254'ten önce elle yazılan saat tam dakikadır).
-- **Telefon açılınca** (10 dakikadan uzun kilitliydi; `syBosluk`): önce arka plan izi okunur, güzergah gidilen yola uyarlanır, geçişler ve
+- **"Yola çık"a geç basıldıysa** (v260; araç çıkıştan ayrılmıştı) hareket, basılan değil çıkıştan ayrılınan andır (`syGiderken`): basılana dek
+  gidilen yol arka plan izinden bir kez alınır (230 `izciOncesi`, 393 `syOnceki`; en çok 4 saat öncesi, önceki yolculuk girmez). Hareket saati
+  kestirilecekse, arka plan konumu çalışırken önce iz beklenir (`syIzGerek`, en çok 30 sn): bildirimde, notta ve raporda aynı saat yazar.
+- **Konumsuz geçen iki dakikadan uzun aranın** yol köşeleri ize yazılmaz (100 `izYaz`): hepsi kilidin açıldığı anın saatini alıyor, sonradan
+  gelen arka plan iziyle geçilen yol ileri geri gidiyordu.
+- **Telefon açılınca** (10 dakikadan uzun kilitliydi; arka plan konumu çalışıyorsa 3; `syBosluk`): önce arka plan izi okunur, güzergah gidilen yola uyarlanır, geçişler ve
   varış ondan sonra yazılır (`syIzBekle`, `syDonusBak`; en çok 1 dk). İlk konum kaba ya da yanlış olabilir: karar, kesin bir konum gelene
   dek ertelenir. Uygulama ancak park ettikten sonra açılsa da yol farkı ve varış saati doğrudur.
 - **Yanlış konum**: telefon açılınca gelen ilk konum bazen onlarca km ötededir (eski yer, Wi-Fi'den bulunan yer). İzden atılır (`syAyikla`:
@@ -352,7 +369,8 @@ yola taşı" düğmesi kalktı). Kod `js/393`, ayrıntısı dosyanın başında.
   tesis) 10 km'ye dek beklenir. Yeni çizgi = gidilen yol + buradan varışa doğrudan yol. Kalan yol yalnız iki durumda planınkidir: araç
   noktaların asıl yerlerinden geçen yola dönmüşse (`syAsilYer`) ya da en kısa yol dururken planın yolunu seçen araç çevre yoluna saptıysa
   (`syPlanci`). "Plan yolu uzunsa bilerek seçilmiştir" kuralı denendi, yanlış çıktı: ilçe merkezleri otoyolun 10-15 km yanındadır, güzergah
-  geri çevriliyordu. Durak sayılan nokta yalnız uzun çıkmaz sapağın ucu ya da başladığı yere dönen güzergahın uzak durağıdır (`sySart`).
+  geri çevriliyordu. Durak sayılan nokta yalnız uzun çıkmaz sapağın ucu, başladığı yere dönen güzergahın uzak durağı ya da planlanan gecenin
+  yeridir (`sySart`; v260: otoyola sapınca gece kalınacak ilçe otoyolun üstüne taşınıyor, kalan yol ve varış o ilçeye girmeden hesaplanıyordu).
 - **Başka telefonun değişikliği ezilmez**: uyarlamadan önce güzergahın sunucudaki son hâline bakılır (`syGuncel`); çekim yokken yapılan
   uyarlama `GZ.oto` ile işaretlenir (150; dayandığı sürüm), sunucuda ondan yeni kayıt varsa o alınır ve uyarlama onun üstüne yinelenir.
 - **Noktalar**: sayısı, sırası, uçları ve molaları değişmez; her ara nokta ASIL yerine en yakın yere konur (`syYerlestir`), 300 m içindeyse
@@ -371,7 +389,8 @@ yola taşı" düğmesi kalktı). Kod `js/393`, ayrıntısı dosyanın başında.
   anahtarı `bacakYolAnah`). Yeni intikalde ve dönüşte silinir (`syBicimSil`).
 - **Rota dışı uyarısı** (530) uyarlama olabilecekken bekler; yol alınamazsa eskisi gibi gider. Konvoydaki öbür araçların uyarısı değişmedi.
 - "Geride kaldı" kalktı: planlanan yolun metresi ile başka yoldaki aracın metresini karşılaştırıyordu, öndeki noktayı geride gösteriyordu.
-- Sınama: `gidilen-yol.mjs` (uydurma yol ağı; `guvenli` bölümü telefondaki gerçek yol ağıyla). Gerçek yol servisine istek gitmez.
+- Sınama: `gidilen-yol.mjs` (uydurma yol ağı; `guvenli` bölümü telefondaki gerçek yol ağıyla, `konak` planlanan gece). Gerçek yol servisine istek
+  gitmez.
 
 ## Işık, radar, karakol ve yolda bildirilenler (v253)
 
@@ -396,10 +415,27 @@ yola taşı" düğmesi kalktı). Kod `js/393`, ayrıntısı dosyanın başında.
 - Yakınlaştırmaya göre çizilir (radar 9, karakol 11,5, ışık 13,5; güzergahtakiler daha erken): harita ağırlaşmaz.
 - Sınama: `isaret.mjs`; `telefonAc` `isaret` seçeneği (varsayılan boş liste; `{isik, radar, karakol}` sahte; `'gercek'` uygulamanın dosyası).
 
-## Konaklamalı mola (v259)
+## Konaklamalı mola (v259, planlama v260)
 
 Kullanıcının isteği. Kod `js/252` (kuralları dosyanın başında); pencere `#ovMola` ("Mola ver" → Mola ya da Konaklama, kalkış günü ve saati).
 
+- **Gece önceden planlanır** (v260; kullanıcı ikinci kez istedi: yalnız yolda, "Mola ver"in içindeyken görünmüyordu). "Tümü" → "Konaklamalı mola"
+  (`#bKonak`, `konakAc`; aramada "gece", "otel", "konakla"): yolda mola penceresini Konaklama seçili açar, öbür zamanlarda planı (`#ovKonak`,
+  `konakPlanAc`): önümüzdeki noktalardan biri ya da aranan yer ve kalkış saati. Yazan tek yer `konakPlanYaz`dır (pencere ve asistan):
+  nokta `p[6] = 2` olur, saat `CFG.n.ks` ('SS.DD'), aranıp eklenen yer `CFG.n.ky` ('enlem,boylam'; birden çoksa ';' ile: plan kalkınca ya da
+  başka yere geçince güzergahtan çıkar). İki gece planlandıysa yalnız sıradaki ya da adı söylenen gece değişir, öbürü durur. Güzergahla bütün
+  telefonlara gider; eski sürümler `ks`, `ky`ye bakmaz. Ana satırda "149 km · 2 sa 43 dk · 1 gece", nokta listesinde "Konaklama · kalkış 06.30"
+  yazar. Biten intikalin güzergahına işlenmez, düzenleme yetkisi olmayan telefonda satır görünmez.
+- Planlanan yerde durunca (15 dk) ya da mola verilince plandaki saatle başlar. O saate bir saatten az kaldıysa ertesi gün sayılır
+  (`konakOneri`): geç varan konvoyun kalkışı ertesi güne atılmaz.
+- Asistan: "Ilgaz'da konaklayacağız, sabah altıda çıkacağız", "gece Ilgaz'da kalacağız", "Ilgaz'a varınca konaklayacağız", "YKN-2'de
+  konaklayacağız" araç orada değilse geceyi planlar (780 `asKonakPlan`: güzergahın noktası geri sayımla yazılır, başka yer pencerede seçili gelir);
+  "konaklamayı kaldır", "Ilgaz'da kalmayacağız" planı kaldırır (önceden konaklama başlatıyordu), "gece nerede kalacağız" planı söyler.
+- **Yola çıkmadan verilen mola ve konaklama** (v260): intikalin içinde sayılmaz. Araç kalkana dek notta "… konaklanmaktadır; … intikale
+  başlanacaktır" yazar, hareket yazılınca maddesi kalkar, rapora girmez (060 `molaSahte`, `molaCikista`, `molaNotta`); "tekrar başlanmıştır",
+  "yola devam" denmez, varış saatleri o kalkıştan sayılır (252 `cikisKalkis`). Önceki denemeden kalan mola yeni denemede silinir (`molaOnceSil`).
+  "Mola ver"e basılır basılmaz kilitlenen telefonda bekleyiş sabaha sarkmaz (450 `molaBeklenir`); çıkıştaki bekleyiş hareketten sonraki molaya
+  eklenmez (`AM.once`).
 - Kayıt olağan mola kaydıdır: `EV` `{k, t: 'mx', ts, ll, yer, ilce, oto, bit}`; üstüne `kon: 1` ve kullanıcının girdiği `kalk` (planlanan kalkış, ms)
   gelir. Eski sürümler uzun bir mola olarak okur. Güzergah noktasında 7. alan (`p[6]`): 1 mola, 2 gece kalınacak yer ("Güzergahı düzenle" ve planda
   "Konaklama" satırı); ilk ve son noktada geçersizdir (050 `mola`).
@@ -418,13 +454,13 @@ Kullanıcının isteği. Kod `js/252` (kuralları dosyanın başında); pencere 
   yeter. Hareket saati düğmeye basılan yerden değil, izdeki son uzun duruştan ayrılıştır (`molaCikis`): otele varınca aracı otoparka çekmek
   konaklamayı bitiriyor, bütün gece sürüş sayılıyordu.
 - Konaklayan telefon uyur: kalkıştan yarım saat sonrasına dek konum gelmemesi beklenir (`konakUykusu`): "Konum yok", "sinyal yok", "rota dışı"
-  denmez, ekran açık tutulmaz; güzergahtan birkaç km içerideki otel de olağandır (`aracKonakta`, 30 km). 24 saatlik sürüş toplamı sıfırlanmaz.
+  denmez, ekran açık tutulmaz, şarj ekranında uyarı ve hız yazmaz (795); güzergahtan birkaç km içerideki otel de olağandır (`aracKonakta`, 30 km). 24 saatlik sürüş toplamı sıfırlanmaz.
 - Yazılış: ekranda göreli gün ("Kalkış yarın 08.00"), belgede tarih; notta yeni günün ilk maddesi tarihle başlar. Kart ve rapor, gece yarısını geçen
   intikalde iki günü de yazar (000 `gunAraligi`). Raporda konaklama kendi satırındadır, molaya eklenmez.
 - **Mola yerinin adı** 1,5 km içindeki güzergah noktasınınkidir, yoksa ilçe (`molaAdi`).
 - İzleyen telefon varış tahminini yürütenin yazdığından alır (100 `uzakKalanVar`), kendi varsayılan saatinden hesaplamaz.
 - Tekrar oynatmada konumsuz geçen ara, o yolun gidileceği süreden uzun sürmez (760).
-- Sınama: `konaklama.mjs` (`soz, pencere, planli, gece, izden, seyrek, otopark, bitis, aksam, oneri, uzat, izleyen`).
+- Sınama: `konaklama.mjs` (`soz, pencere, plan, plansoz, planli, ikigece, cikista, dunku, gece, izden, seyrek, otopark, bitis, aksam, oneri, uzat, izleyen`).
 
 ## Mantık kuralları (v259)
 
@@ -445,7 +481,12 @@ gereken kurallar:
 - Ayrılış hızdan değil uzaklaşmadan anlaşılır (`molaAyrildi`): konumlar 20 sn'den seyrekse doğrulanmış hız hep 0'dır (000 `hizDogrula`).
 
 **Tahminler** (100, 393)
-- `ortHiz(d)`: yakın kısım son yarım saatin hızıyla, gerisi intikalin ortalamasıyla; yavaş giden konvoyun varışı erken yazılmaz.
+- **Yolun kendi hızı** (v260): süre, yol tarifinin hızlarından çıkar (`yolSuresi`; `ROUTE.V`: bacak başına 10 km'lik parçaların hızı, m/sn; konvoy
+  payı %10, en çok 80 km/sa). Önceden her yol 80 km/sa sayılıyordu: il yollarından geçen 190 km'nin varışı 26 dk erken yazılıyordu. Plan ve ana ekran
+  aynı süreyi yazar. Hızlar `it_rbV`de (`{"<bacakYolAnah>": [m/sn, …]}`), gidilen yolunki `it_gyB`de `V`dir; eski kayıtlı yolun hızı arkada bir
+  kez hesaplanır (`hizTamamla`), o zamana dek 80 sayılır. Sınama: `guzergah.mjs sure`.
+- `ortHiz(d)`: yakın kısım son yarım saatin hızıyla, gerisi yolun kendi hızıyla ve konvoyun temposuyla (şimdiye dek geçen süre, o yolun olağan
+  süresinin kaç katı); yavaş giden konvoyun varışı erken yazılmaz.
 - 1,5 km kala "ulaşıldı", "şimdi" yazılmaz (070 `noktaOnde`); varışı yazılmamış intikalde son geçiş "varış" diye yazılmaz.
 
 **Güzergah eşitleme** (150, 140)
@@ -515,7 +556,7 @@ bilinen konumlarının en yenisinden başlar (`ytBenKonum`).
 - "… geçtik" yalnız sıradaki noktayı yazar: başka bir yerin adı ya da başka bir noktanın sırası söylendiyse yazılmaz, sıradaki nokta söylenir (`gecildi`).
 
 Yeni kayıtlar: `it_konSaat`, `it_gzTaban`, `it_gzYeni`, `it_kat_<yön>`, `it_aracSon`, `it_aracBas`, `it_aracDonus`, `it_canliBit`, `it_canliSon`, `it_gorevOnceki`,
-`it_hzAcik`, `it_msjSayfa`, `it_plTaslaklar` (birden çok yarım plan; en yenisi eskisi gibi `it_plTaslak`ta).
+`it_hzAcik`, `it_msjSayfa`, `it_plTaslaklar` (birden çok yarım plan; en yenisi eskisi gibi `it_plTaslak`ta); v260: `it_rbV`.
 
 Sınama: iki intikal ve bekleyen plan `guzergah.mjs iki`, yarıda kesilen mesaj okuması `mesaj.mjs kesinti`, yarım form `gorev.mjs taslak`, yol tarifinin
 sonu `yerler.mjs yoltarifi`, konvoydaki araç `aracim.mjs` (`katilan, ileri`), eski arka plan kimliği `arka-plan.mjs ortak`.

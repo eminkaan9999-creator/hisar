@@ -34,8 +34,8 @@ function gecGuvenli(k) {
    (çıkış noktasında bekleyiş) ve varıştan sonra mola algılanmaz (R2-06, R2-05). Kendiliğinden algılanan duruş nötr
    "duraklama" diye yazılır (R2-26) */
 // yol: mola yerinden uzaklaşırken geçilen konumlar (252 molaIzTut); sonL, sonT: molada gelen son konum; gir: "Mola ver"e basıldı, araç
-// daha durmadı (girT: durmaya başladığı an)
-const AM = { l: null, t: 0, hz: 0, cikT: 0, sonT: 0, sonL: null, yol: [], gir: 0, girT: 0 };
+// daha durmadı (girT: durmaya başladığı an); once: durulan yer (l, t) hareketten önceki bekleyiştir
+const AM = { l: null, t: 0, once: false, hz: 0, cikT: 0, sonT: 0, sonL: null, yol: [], gir: 0, girT: 0 };
 // Mola yerinden ayrılışın izini boşaltır (yeni mola, yeni yön, yeni intikal); t: son konumun saati
 function molaIziSil(t) {
   AM.cikT = 0;
@@ -54,7 +54,9 @@ function molaHizi(ll, t, sp, acc) {
 }
 /* "Mola ver"e araç daha durmadan basıldı mı (true: sürüyor, mola başlamadı sayılır). Mola yeri aracın durduğu yerdir: v258'de basılan yerden
    500 m uzaklaşınca mola saniyeler içinde kendiliğinden bitiyor, tesiste geçen yarım saat ayrıca "duraklama" yazılıyordu. Bir dakika
-   durunca (kırmızı ışık değil) yeri yazılır; 10 dakikada ya da 5 km içinde (konaklamada üç katı) durmadıysa beklenmez */
+   durunca (kırmızı ışık değil) yeri yazılır; 10 dakikada ya da 5 km içinde (konaklamada üç katı) durmadıysa beklenmez. Basılır basılmaz
+   telefon kilitlendiyse bekleyiş sabaha sarkmaz (v260: akşam yemeğe gidiş, hareket saati yazılıyordu) */
+const molaBeklenir = (m, t) => !!AM.gir && t - m.ts < 600000 * (m.kon ? 3 : 1);
 function molaGiris(m, ll, t, sp, acc) {
   if (!AM.gir) return false;
   const h = molaHizi(ll, t, sp, acc),
@@ -62,7 +64,7 @@ function molaGiris(m, ll, t, sp, acc) {
   AM.girT = h < 1.5 ? AM.girT || t : 0;
   const durdu = AM.girT && t - AM.girT >= 60000,
     kat = m.kon ? 3 : 1;
-  if (!durdu && t - m.ts < 600000 * kat && uz < 5000 * kat) {
+  if (!durdu && molaBeklenir(m, t) && uz < 5000 * kat) {
     AM.sonT = t;
     AM.sonL = ll.slice();
     return true;
@@ -85,7 +87,7 @@ function akilliMola(ll, p) {
   const ym = yolMola();
   /* molada kapanıp açılan uygulama: ilk eşleşme (ILK) mola bitince yapılır; önce onu bekleseydi mola hiç bitmez, ilerleme donardı (v254).
      Hareket daha yazılmadan verilen mola da araç kalkınca biter (v259: bitmiyor, bütün yol "Molada" geçiyordu) */
-  if ((!ym && (ILK || !gecilen.has(0))) || !R.length || varisVar()) return;
+  if (!R.length || varisVar()) return;
   const now = p.timestamp || Date.now(),
     acc = p.coords.accuracy || 50,
     sp = speed == null ? 0 : speed,
@@ -124,14 +126,18 @@ function akilliMola(ll, p) {
     } else AM.hz = 0;
     return;
   }
-  if (tot - prog < yakinM() || offRoute) return;
+  // hareketten önce mola algılanmaz, yalnız durulan yer bilinir ("Mola ver", 380 yolMolaBaslat); o bekleyiş hareketten sonraya sayılmaz
+  const once = ILK || !gecilen.has(0);
+  if (!once && (tot - prog < yakinM() || offRoute)) return;
   const yar = Math.max(150, Math.min(400, acc * 1.5));
-  if (!AM.l || hav(AM.l, ll) > yar || sp > 2.5) {
+  if (!AM.l || hav(AM.l, ll) > yar || sp > 2.5 || (AM.once && !once)) {
     AM.l = ll.slice();
     AM.t = now;
+    AM.once = once;
     return;
   }
-  if (now - AM.t < 15 * 60000 || syIzBekle()) return; /* 15 dk+ aynı yerde duran araç mola vermiş sayılır (telefon kilitliydiyse önce iz) */
+  if (once || now - AM.t < 15 * 60000 || syIzBekle())
+    return; /* 15 dk+ aynı yerde duran araç mola vermiş sayılır (telefon kilitliydiyse önce iz) */
   // arka plan izi aracın bu arada başka yere gidip döndüğünü gösteriyorsa duruş, döndüğü andan sayılır
   const gez = TR.l.filter(q => q[2] > AM.t && hav(q, AM.l) > 500).pop();
   if (gez) {
@@ -142,7 +148,11 @@ function akilliMola(ll, p) {
   if (EV.some(e => e.t === 'mx' && e.bit && now - e.bit < 3 * 60000)) return;
   const e = { k: 0, t: 'mx', ts: AM.t, ll: AM.l.slice(), oto: 1, ilce: molaAdi(AM.l) };
   const yk = molaYeriYaz(e, prog, noktaHedef().k);
-  if (konakNoktasi(yk) && !konaklandi(yk, now)) e.kon = 1; // güzergahta "burada konaklanacak" işaretli nokta (252)
+  // güzergahta "burada konaklanacak" işaretli nokta (252)
+  if (konakNoktasi(yk) && !konaklandi(yk, now)) {
+    e.kon = 1;
+    if (konakPlanSaat()) e.kalk = konakOneri(e.ts);
+  }
   EV.push(e);
   CS.sonMola = e;
   molaIziSil(now);

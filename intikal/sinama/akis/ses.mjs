@@ -1171,7 +1171,14 @@ try {
       ],
       varis: ['yaklaşık kaçta varırız', 'ne zaman varacağımızı söyler misin', 'nereye gidiyoruz'],
       sonraki: ['sıradaki nokta nerede', 'yaklaşan nokta hangisi', 'noktayı geçtik mi', 'noktayı geçmedik'],
-      molaSoru: ['mola bitti mi', 'mola verelim mi', 'ne zaman yola çıkıyoruz', 'yola devam ediyor muyuz', 'mola yerine ne kadar kaldı'],
+      molaSoru: [
+        'mola bitti mi',
+        'mola verelim mi',
+        'ne zaman yola çıkıyoruz',
+        'yola devam ediyor muyuz',
+        'mola yerine ne kadar kaldı',
+        'gece nerede kalacağız'
+      ],
       molaVer: ['mola veriyoruz', 'mola ver'],
       molaBit: [
         'mola bitti',
@@ -1189,11 +1196,27 @@ try {
         'kaza oldu bildirmeyin',
         'burada konaklamıyoruz',
         'gece burada kalmayacağız',
+        'Yeşiltepe’de kalmayacağız',
+        'konaklamayı kaldır',
+        'konaklama planını sil',
         'konvoya mesaj gönderme',
         'bilgi notunu gönderme'
       ],
-      sonraya: ['ılgazı geçtikten sonra mola verelim', 'saat sekizde mola vereceğiz', 'yarın Ilgaz’da konaklayacağız'],
-      konakla: ['burada konaklayacağız', 'geceyi burada geçireceğiz, sabah altıda çıkacağız'],
+      sonraya: [
+        'ılgazı geçtikten sonra mola verelim',
+        'saat sekizde mola vereceğiz',
+        'yarın Ilgaz’da konaklayacağız',
+        'Ilgaz’a varınca konaklayacağız',
+        'Ilgaz’da konaklama planla'
+      ],
+      konakla: [
+        'burada konaklayacağız',
+        'geceyi burada geçireceğiz, sabah altıda çıkacağız',
+        'Ilgaz’da konaklayacağız, sabah altıda çıkacağız',
+        'gece Ilgaz’da kalacağız',
+        'Yeşiltepe’de kalacağız',
+        'geceyi Ilgaz’da geçireceğiz sabah yedide hareket edeceğiz'
+      ],
       gecildi: ['Akpınarı geçtik', 'sıradaki noktayı geçtik', 'noktayı geçtik komutanım', 'üçüncü noktayı geçtik'],
       bildir: ['kaza var', 'radar var', 'jandarma kontrolü var', 'yol çalışması var', 'trafik çok yoğun', 'yolda kaldık'],
       yolSoru: [
@@ -1210,6 +1233,7 @@ try {
       yolTarifi: ['beni Polatlıya götür', 'Çorumdan Yozgata yol tarifi', 'buradan Yozgat’a yol tarifi'],
       uzaklik: ['Ankara’ya kaç kilometre kaldı', 'Çorum Yozgat arası kaç kilometre', 'Kazan’a ne kadar yol var'],
       ytBitir: ['navigasyon kapat', 'yol tarifini kapat'],
+      bilinmiyor: ['trafikte kalacağız'],
       brifing: ['ortalama hızımız kaç', 'kaç kilometre gittik', 'işler nasıl gidiyor'],
       hava: ['hava durumunu söyler misin', 'yol durumu nasıl'],
       yardim: ['asistan yardım et'],
@@ -1227,6 +1251,24 @@ try {
       })
     );
     dogrula(JSON.stringify(ek) === '["Polatlı","Ankara","Polis"]', 'sözdeki yer: ' + JSON.stringify(ek));
+    // mola ve konaklama yeri: araya giren zaman ve yerin türü ad değildir; "burada" ve şimdiki söz uzaktaki bir yer değildir
+    const isYeri = await p.evaluate(() =>
+      [
+        'Ilgaz’da konaklayacağız',
+        'Ilgaz’a varınca konaklayacağız',
+        'Ilgaz ilçesinde konaklayacağız',
+        'bu gece Ilgaz’daki otelde kalacağız',
+        'Ilgaz’da konaklama planla',
+        'YKN-2’de konaklayacağız',
+        'ikinci noktada konaklayacağız',
+        'sıradaki noktada mola vereceğiz',
+        'Ilgaz’da konaklıyoruz',
+        'burada konaklayacağız',
+        'saat sekizde konaklayacağız',
+        'geceyi yolda geçireceğiz'
+      ].map(s => asistanAnla(s).yer || '')
+    );
+    dogrula(isYeri.join() === 'Ilgaz,Ilgaz,Ilgaz,Ilgaz,Ilgaz,YKN-2,YKN-2,sıradaki nokta,,,,', 'mola ve konaklama yeri: ' + isYeri.join());
     /* bildirimin konusu: olumsuz parça ("yaralı yok"), "ama önemli değil" ve ricalar ("çağırır mısın") haberi düşürmez. Bunların hepsine
        "Tamam, bildirim göndermiyorum" deniyor, kaza haberi konvoya gitmiyordu (v259) */
     const OLAY = {

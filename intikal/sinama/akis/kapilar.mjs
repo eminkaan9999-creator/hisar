@@ -66,8 +66,8 @@ const PERSONEL_SECENEK = [
 // Yapraktaki dört grup ve kurucunun gördüğü özellikler, sırasıyla (Bildirimler yalnız bildirim açık değilken görünür: sınama telefonunda
 // izin yok)
 const GRUPLAR = [
-  ['yol', 'Yola çıkış', ['bHizli', 'bDuzenle', 'bYonDegis', 'bGorev', 'bAracKatil', 'bYt', 'bFit', 'bYolBildir']],
-  ['konvoy', 'Konvoy ve konum', ['bHm', 'bHz', 'bAracDavet', 'bCanli', 'bKonumBildir', 'bIzci', 'bKatman']],
+  ['yol', 'Yola çıkış', ['bHizli', 'bDuzenle', 'bKonak', 'bYonDegis', 'bGorev', 'bAracKatil', 'bYt', 'bYolBildir']],
+  ['konvoy', 'Konvoy ve konum', ['bHm', 'bHz', 'bAracDavet', 'bCanli', 'bKonumBildir', 'bIzci', 'bKatman', 'bFit']],
   ['belge', 'Belgeler', ['bForm', 'bKural', 'bRapor', 'bTk']],
   ['ayar', 'Hesap ve ayarlar', ['bIzl', 'bYon', 'bSesSec', 'bGorunum', 'bGuvMod', 'bSarj', 'bAyar', 'bBildM']]
 ];
@@ -562,6 +562,8 @@ try {
       ['davet linki', 'bAracDavet'],
       ['araca katil', 'bAracKatil'],
       ['hareket izni', 'bGorev'],
+      ['mola ver', 'bKonak'],
+      ['gece konakla', 'bKonak'],
       ['kaza', 'bYolBildir']
     ]) {
       await menudeAra(A, soz);

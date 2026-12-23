@@ -351,8 +351,9 @@ function izUcu(bp, ara) {
 }
 // Canlı kalan yol: bulunulan konumdan varış noktasına gerçek karayolu mesafesi (Google ile aynı mantık)
 // Başarısızlıkta 1 dk'dan başlayıp 10 dk'ya kadar uzayan bekleme (R3-19: hata hâlinde 20 sn'de bir yeniden istenmez)
-// geo: araç güzergahın yolunda değilken kalan yolun çizgisi { P: noktalar, C: baştan uzaklıkları }
-const KC = { d: null, dur: null, p0: 0, t: 0, yuk: false, dene: 0, sonraT: 0, geo: null };
+// geo: araç güzergahın yolunda değilken buradan varışa giden yol { P: noktalar, C: baştan uzaklıkları, M: dönüşleri (512), bag: istenen yerin
+// yola uzaklığı }; yn, yt: yoldan çıktıktan sonra kaç kez, en son ne zaman istendi
+const KC = { d: null, dur: null, p0: 0, t: 0, yuk: false, dene: 0, sonraT: 0, geo: null, yn: 0, yt: 0 };
 // Yol tarifinin sıkıştırılmış çizgisi (Google "polyline", 5 ondalık) → [[enlem, boylam], …]
 function cizgiCoz(s) {
   const P = [];
@@ -376,14 +377,22 @@ function cizgiCoz(s) {
 // Yerin, kalan yolun çizgisindeki karşılığı (026 yolOnuBul); çizgi yoksa off: Infinity
 const kalanYerBul = ll => (KC.geo ? yolOnuBul(KC.geo, ll) : { d: 0, off: Infinity, i: 0 });
 /* Kalan süreyi yol tarifi sunucusundan alır (3 dk'da bir; hata olursa geri çekilerek); kalan yol güzergahın kendisindendir. Araç
-   güzergahın da son tarifin de yolunda değilse 45 sn'de bir, çizgisiyle birlikte: kalan yol onun gittiği yoldandır ve oradan çizilir. Tarif
-   varışa istenir, YKN'ler ara durak yazılmaz (v254, 393 syKalanIste): arabanın gösterdiği yolla aynı çıksın */
+   güzergahın da son tarifin de yolunda değilse çizgisi ve dönüşleriyle birlikte, hemen: kalan yol onun gittiği yoldandır, oradan çizilir ve
+   tarif oradan sürer (v261; önceden 45 sn'de bir). Tarif varışa istenir, YKN'ler ara durak yazılmaz (v254, 393 syKalanIste): arabanın gösterdiği
+   yolla aynı çıksın. Güvenli modda yol servisine konum gitmez (001): güzergahtayken kalan yol güzergah üzerinden hesaplanır, başka yoldayken
+   yolu telefon kendisi bulur */
 async function kalanCanliGetir() {
-  /* güvenli modda yol servisine konum gitmez (001): kalan yol güzergâh üzerinden hesaplanır */
-  if (GUV || KC.yuk || !lastFix || !R.length) return;
-  const cizgi = !rotaYolunda() && kalanYerBul(lastFix).off > 60;
-  if (Date.now() - KC.t < (cizgi ? 45000 : 180000) || Date.now() < KC.sonraT || navigator.onLine === false) return;
+  if (KC.yuk || !lastFix || !R.length) return;
+  const cizgi = !rotaYolunda() && kalanYerBul(lastFix).off > 60,
+    an = Date.now(),
+    bekle = watchId == null ? 45000 : [0, 12000, 20000, 30000, 45000][Math.min(4, KC.yn)];
+  if (cizgi ? an - KC.yt < bekle || (GUV && watchId == null) : GUV || an - KC.t < 180000 || navigator.onLine === false) return;
+  if (an < KC.sonraT) return;
   KC.yuk = true;
+  if (cizgi) {
+    KC.yt = an;
+    KC.yn++;
+  }
   const R0 = R,
     yer = lastFix.slice(0, 2);
   let y = null;
@@ -393,6 +402,7 @@ async function kalanCanliGetir() {
     if (R !== R0 || hav(lastFix, yer) > 2000) {
       // beklerken güzergah değişti ya da ilk konum yanlış çıktı: tarif eskidir, yeniden istenir
       KC.yuk = false;
+      KC.yt = 0;
       setTimeout(kalanCanliGetir, 3000);
       return;
     }
@@ -402,8 +412,13 @@ async function kalanCanliGetir() {
       KC.d = rota ? kal : y.d;
       KC.dur = rota ? (y.s * kal) / y.d : y.s;
       if (cizgi) {
-        const P = y.g ? cizgiSade(y.g, 4) : [];
-        KC.geo = P.length > 1 ? { P, C: syBoy(P) } : null;
+        const P = y.g ? cizgiSade(y.g, 4) : [],
+          C = syBoy(P),
+          bag = P.length ? hav(yer, P[0]) : 0;
+        KC.geo =
+          P.length > 1
+            ? { P, C, bag, M: y.m && y.m.length ? ygListe(P, C, [{ H: y.m }], bag > 25 ? rotaAcisi(yer, P[0]) : null) : null }
+            : null;
         RC.cizgi = '';
       }
       KC.p0 = prog;
@@ -415,9 +430,17 @@ async function kalanCanliGetir() {
   if (y) KC.dene = 0;
   else {
     KC.dene = Math.min(KC.dene + 1, 5);
-    KC.sonraT = Date.now() + Math.min(10 * 60000, 60000 * 2 ** (KC.dene - 1));
+    KC.sonraT = Date.now() + Math.min(10 * 60000, (cizgi ? 20000 : 60000) * 2 ** (KC.dene - 1));
   }
   KC.yuk = false;
+}
+// Her konumda (390): araç yoldan çıktıysa buradan varışa yol hemen istenir; güzergaha dönünce o yol bırakılır
+function kalanBak() {
+  if (KC.d == null) setTimeout(kalanCanliGetir, 500);
+  if (!rotaYolunda()) return void (CS.kenar || kalanCanliGetir());
+  if (!KC.geo) return;
+  Object.assign(KC, { geo: null, d: null, dur: null, t: 0, yn: 0, yt: 0 });
+  RC.cizgi = '';
 }
 setInterval(() => {
   if ((watchId != null || CS.izle) && !document.hidden) kalanCanliGetir();
@@ -643,6 +666,7 @@ function bantYaz(n, bitti) {
     }
   }
   if (offRoute && !m && !bitti) simge = 'uyari';
+  ygGun(); // sıradaki dönüş (512)
   sinifYaz(document.body, 'molada', !!m);
   sinifYaz(document.body, 'yer-taze', kesik && yerTaze());
   if (kesik !== document.body.classList.contains('kesik')) {
@@ -653,9 +677,7 @@ function bantYaz(n, bitti) {
   yaz($('ybAd'), ad_.trim());
   yaz($('ybSaat'), saat);
   yaz($('ybAlt'), alt); // saat yoksa görünmez (31)
-  const u = $('yolBant').querySelector('.yol-bant-ik use'),
-    h = '#i-' + simge;
-  if (u.getAttribute('href') !== h) u.setAttribute('href', h);
+  simgeYaz($('yolBant').querySelector('.yol-bant-ik use'), simge);
 }
 // Şerit genişliği gözlemciden okunur: her çizimde düzen hesaplatılmaz (zorunlu yerleşim yok). Şerit gizliyken w 0'dır; görününce
 // gözlemci bildirir ve saatler o an yazılır

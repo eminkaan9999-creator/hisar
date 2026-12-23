@@ -43,6 +43,24 @@ body.kesik .yol-bant-govde>span{font-size:var(--y15)}
 .yol-bant-saat>b{font-size:20px;font-weight:650;line-height:1.2;letter-spacing:-.015em;font-variant-numeric:tabular-nums}
 .yol-bant-saat>small{font-size:var(--y13);line-height:1.3;color:rgba(255,253,246,.8)}
 .yol-bant-saat>b:empty+small{display:none}
+/* sıradaki dönüş (512): büyük ok, uzaklık, yapılacak iş, yolun adı; sıradaki nokta altında tek satıra iner */
+.yb-yon{display:flex;align-items:center;gap:13px}
+.yb-ok{display:grid;place-items:center;flex:none;width:54px;height:60px;margin-left:-3px}
+.yb-ok>.ik{width:54px;height:54px;stroke-width:2.7;color:#fff}
+.yb-tarif{display:flex;flex-direction:column;flex:1 1 0;min-width:0}
+.yb-tarif>b{font-size:32px;font-weight:720;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.yb-tarif>span{font-size:18px;font-weight:600;line-height:1.22}
+.yb-tarif>small{font-size:15px;line-height:1.35;color:rgba(255,253,246,.86)}
+.yb-sonra{display:flex;flex-direction:column;align-items:center;align-self:center;flex:none;gap:1px;padding:6px 9px 5px;border-radius:13px;background:rgba(0,0,0,.2);font-size:var(--y13);font-weight:600;color:rgba(255,253,246,.88)}
+.yb-sonra>.ik{width:25px;height:25px;stroke-width:2.4;color:#fff}
+.yol-bant.yonlu .yol-bant-ust{gap:7px;margin-top:9px;padding-top:7px;border-top:1px solid rgba(255,250,235,.17)}
+.yol-bant.yonlu .yol-bant-ik{width:18px;height:20px}
+.yol-bant.yonlu .yol-bant-ik>.ik{width:17px;height:17px}
+.yol-bant.yonlu .yol-bant-govde{flex-direction:row;align-items:baseline;gap:8px}
+.yol-bant.yonlu .yol-bant-govde>b{order:2;flex:none;font-size:15px;font-weight:650;line-height:1.3;letter-spacing:0}
+.yol-bant.yonlu .yol-bant-govde>span{font-size:15px}
+.yol-bant.yonlu .yol-bant-saat>b{font-size:15px;line-height:1.3;letter-spacing:0}
+.yol-bant.yonlu .yol-bant-saat>small{display:none}
 /* yol çizgisi: geçilen kısım dolu, noktalar halka, araç mavi nokta. Saatler yaprak açılınca listededir (#noktaList) */
 .yol-bant .ust-hat{height:28px;margin:4px -16px 0;padding:0;border:0;background:none}
 

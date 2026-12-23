@@ -31,7 +31,7 @@ const store = {
   onbellekBosalt(haric) {
     try {
       Object.keys(localStorage)
-        .filter(x => x !== haric && /^it_(rb_|osm2_|r[0-9]_)/.test(x))
+        .filter(x => x !== haric && /^it_(rb_|rbM$|osm2_|r[0-9]_)/.test(x))
         .forEach(x => localStorage.removeItem(x));
     } catch (e) {}
   }

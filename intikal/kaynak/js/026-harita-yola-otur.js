@@ -215,6 +215,7 @@ function rotaYolunda() {
   return (
     !offRoute &&
     !CS.yanYol &&
+    !YG.dis &&
     !CS.kenar &&
     R.length > 1 &&
     (ROUTE || {}).src !== 'düz' &&
@@ -225,6 +226,7 @@ function rotaYolunda() {
 function rotaYeriYaz(r, acc) {
   CS.rotaD = r.d;
   CS.kenar = speed > 3 ? 0 : CS.kenar || r.off > Math.max(60, 2 * Math.min(60, acc || 20)) ? 1 : 0;
+  ygSapma(r.off, acc); // dönüş kaçtı mı (512)
 }
 /* Aracın haritada çizildiği yer: güzergahın yolundaysa çizgide, değilse yola oturtulmuş son konumu; yakında yol yoksa bildirdiği konum.
    Kayıtlarda ve gönderilenlerde aracYeri (050) kullanılır */

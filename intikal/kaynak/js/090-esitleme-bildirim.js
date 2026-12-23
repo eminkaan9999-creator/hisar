@@ -426,7 +426,9 @@ async function uzakIsle(txt, sunucuT, al) {
   if (o.y !== yon) {
     yon = o.y;
     store.set('it_yon', yon);
+    if (ROUTE) ROUTE = rotaHizli(); // dönüşün yolu ayrıdır (050 bacakYolAnah)
     setupYon();
+    setTimeout(rotaArkadaTamamla, 0);
   }
   gorMolaYaz(0); // görülen kalkış, yürütenin yazdığının duyurusunu susturmasın (380)
   // yürüten uygulamayı yeni açtı, konumu daha yok: konvoyun bilinen (ya da iki yayın arasında tahminle yürüyen: lastFix yok) yeri durur

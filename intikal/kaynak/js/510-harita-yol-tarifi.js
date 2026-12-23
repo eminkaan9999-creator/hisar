@@ -49,12 +49,12 @@ const YT_YON = {
   straight: 'düz',
   uturn: 'U dönüşü'
 };
-// Yol numarası tek yazılışla ("D 795;D785" → "D795"): aynı yol özette iki kez yazılıyordu (v259)
+// Yol numarası tek yazılışla ("D 795;D785" → "D795"): aynı yol özette iki kez yazılıyordu (v259). Otoyol tabeladaki gibi: "O-5"
 function yolNo(ref) {
   return String(ref || '')
     .split(';')[0]
     .trim()
-    .replace(/^([A-ZÇĞİÖŞÜ]+)[\s.-]+(?=\d)/, '$1');
+    .replace(/^([A-ZÇĞİÖŞÜ]+)[\s.-]*(?=\d)/, (_, h) => (h === 'O' ? 'O-' : h));
 }
 // Bir adımın Türkçe talimatı, simgesi ve yol adı (OSRM adımı; _durak: ara durağa varış)
 function ytMan(st) {

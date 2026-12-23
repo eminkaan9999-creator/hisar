@@ -3,9 +3,10 @@
    harcar. Telefona bir süre dokunulmayınca harita kapanır, yerine siyah ekranda hız, sıradaki nokta, varış ve kalan yol gelir: OLED
    ekranda siyah nokta ışık yakmaz, harita çizilmez; konum gitmeye devam eder. Herhangi bir yere dokununca harita döner.
    Kendiliğinden açılır (kullanıcıya ayar ve tembih bırakmaz). Bir dakika içinde kapatılırsa kullanıcı haritaya bakıyordur: bekleme uzar
-   (5 dk → 15 → 45). Pencere, menü, yol tarifi ya da ölçüm açıkken açılmaz; üstüne bir pencere gelirse (mesaj, uyarı) kendisi çekilir. */
+   (5 dk → 15 → 45). Pencere, menü, yol tarifi ya da ölçüm açıkken açılmaz; üstüne bir pencere gelirse (mesaj, uyarı) kendisi çekilir.
+   Sıradaki dönüş (512) burada da büyük okla yazar; dönüşe yaklaşınca harita kendiliğinden gelir, dönüşten sonra ekran yine kararır (v261). */
 const SRJ_BEKLE = [5 * 60000, 15 * 60000, 45 * 60000];
-const SRJ = { acik: false, t: 0, bekle: SRJ_BEKLE[0], kay: 0, odak: null };
+const SRJ = { acik: false, t: 0, bekle: SRJ_BEKLE[0], kay: 0, odak: null, don: 0 };
 const sarjUygun = () => {
   try {
     const B = document.body.classList;
@@ -19,7 +20,8 @@ const sarjUygun = () => {
       !OLC.on &&
       !DZ.surukle &&
       !DZ.sec &&
-      !HZ.hm
+      !HZ.hm &&
+      !ygYakin()
     );
   } catch (_) {
     return false;
@@ -77,7 +79,16 @@ function sarjYaz() {
     uyku = !!mola && konakUykusu();
   } catch (_) {}
   gizle($('sarjHiz').parentNode, !!mola || !/\d/.test(hiz)); // molada ve hız bilinmezken boş yere büyük bir çizgi durmasın
-  gizle($('sarjSira'), !(n >= 0 || mola));
+  const g = mola || !takip ? null : YG.g;
+  gizle($('sarjYon'), !g);
+  sinifYaz($('sarjIc'), 'yonlu', !!g);
+  if (g) {
+    simgeYaz($('sarjYon').querySelector('use'), g.m.ik);
+    yaz($('sarjDon'), ygMesafe(g.u));
+    yaz($('sarjTarif'), g.m.e);
+    yaz($('sarjYol'), ygYolu(g.m));
+  }
+  gizle($('sarjSira'), !!g || !(n >= 0 || mola));
   if (mola) {
     yaz($('sarjSira').firstElementChild, mola.kon ? 'Konaklama' : 'Moladasınız');
     yaz($('sarjSiraAd'), mola.kon && mola.kalk ? konakYazi(mola) : sureSoz(an - mola.ts));
@@ -123,9 +134,11 @@ function sarjYaz() {
 setInterval(() => {
   if (document.hidden) return;
   if (SRJ.acik) {
-    if (sarjUygun()) sarjYaz();
-    else sarjKapat();
-  } else if (Date.now() - AG.dokT > SRJ.bekle && sarjUygun()) sarjAc();
+    if (sarjUygun()) return sarjYaz();
+    const don = ygYakin();
+    sarjKapat();
+    SRJ.don = don ? AG.dokT : 0; // dönüş geçilince, telefona dokunulmadıysa beklemeden yine kararır
+  } else if (Date.now() - AG.dokT > (SRJ.don === AG.dokT ? 15000 : SRJ.bekle) && sarjUygun()) sarjAc();
 }, 2000);
 $('sarjE').addEventListener('click', () => sarjKapat(true));
 document.addEventListener('pencere:acildi', () => sarjKapat());

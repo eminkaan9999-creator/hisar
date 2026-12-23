@@ -663,7 +663,7 @@ async function syAgVar() {
     return false;
   }
 }
-/* P noktalarından geçen karayolu: { g: çizgi, d: m, s: sn }; alınamazsa null. s: { hd: aracın gidiş yönü (bölünmüş yolda karşı yakaya
+/* P noktalarından geçen karayolu: { g: çizgi, d: m, s: sn, v: hızları (050), m: dönüşleri (512) }; alınamazsa null. s: { hd: aracın gidiş yönü (bölünmüş yolda karşı yakaya
    oturan konum, yolu bir sonraki kavşağa gidip dönmüş gösterir: onlarca km fark), hv: ara noktaların, he: son noktanın gidiş yönü, kisa:
    çizgi istenmez, agsiz: servis yanıt vermezse telefondaki ağ kullanılmaz }. Güvenli modda istek gitmez, yol telefondaki ağdan
    hesaplanır (515) */
@@ -672,9 +672,8 @@ async function syYolIste(P, s) {
   const al = j => {
     const y = j && j.routes && j.routes[0];
     if (!y || !(y.distance >= 0)) return null;
-    const c = y.geometry,
-      g = !c ? null : typeof c === 'string' ? cizgiCoz(c) : (c.coordinates || []).map(q => [+(+q[1]).toFixed(5), +(+q[0]).toFixed(5)]);
-    return s.kisa || (g && g.length > 1) ? { g, d: y.distance, s: y.duration, v: yolHizlari(y) } : null;
+    const g = ygCizgi(y);
+    return s.kisa || (g && g.length > 1) ? { g, d: y.distance, s: y.duration, v: yolHizlari(y), m: s.kisa ? null : ygOku(y) } : null;
   };
   if (!GUV && navigator.onLine !== false) {
     const yaz_ = (h, g) => (h == null || !isFinite(h) ? '' : (Math.round(h) % 360) + ',' + g),
@@ -687,7 +686,7 @@ async function syYolIste(P, s) {
         'https://router.project-osrm.org/route/v1/driving/' +
         P.map(p => (+p[1]).toFixed(6) + ',' + (+p[0]).toFixed(6)).join(';') +
         '?overview=' +
-        (s.kisa ? 'false' : 'full&geometries=polyline');
+        (s.kisa ? 'false' : 'full&geometries=polyline&steps=true');
     for (const y of yon_.some(Boolean) ? ['&bearings=' + yon_.join(';'), ''] : [''])
       try {
         const o = al(await gzrGetir(u + y, 15000));
@@ -786,10 +785,10 @@ function syAsil(p) {
     ? { ll: yer, ad: ad0, ac: String(a[3] || '').slice(0, 400) }
     : { ll: yer, ad: p[2], ac: p[3] };
 }
-// Yeni yola alınmış noktada yolun yönü, yol servisinin yazımıyla ("85,45"); alınmamışsa ''
+// Yeni yola alınmış noktada yolun yönü (derece, plan yönünde); alınmamışsa null
 function syYonu(ll) {
   const a = syTasinan(ll);
-  return a && a[4] != null && isFinite(+a[4]) ? (((Math.round(+a[4]) % 360) + 360) % 360) + ',45' : '';
+  return a && a[4] != null && isFinite(+a[4]) ? ((Math.round(+a[4]) % 360) + 360) % 360 : null;
 }
 // Nottaki yol biçimi (gy.Y); yoksa ''
 const syBicim = () => String((syKayit() || {}).Y || '');
@@ -1051,8 +1050,9 @@ function sySart(b, A, AC, V, D, h, G) {
   }
   return en;
 }
-/* Buradan (ll) varışa giden yol: { A: çizgi, d: m, s: sn, AC, top, Z: güzergahın gid.r metresinden sonrasıyla ortak bölümleri }; alınamazsa
-   null. gid: gidilen yol (syGidilen). kalan: yalnız kalan yol soruluyor (kisa yeter: güzergahın kalanı da bu kadarsa bakılacak durak yok) */
+/* Buradan (ll) varışa giden yol: { A: çizgi, d: m, s: sn, m: dönüşleri, AC, top, Z: güzergahın gid.r metresinden sonrasıyla ortak bölümleri };
+   alınamazsa null. gid: gidilen yol (syGidilen). kalan: yalnız kalan yol soruluyor (kisa yeter: güzergahın kalanı da bu kadarsa bakılacak
+   durak yok) */
 async function syDogrudan(ll, hd, gid, D, kalan) {
   const rTop = D.C[D.C.length - 1],
     son = D.G[D.G.length - 1],
@@ -1060,9 +1060,9 @@ async function syDogrudan(ll, hd, gid, D, kalan) {
   let V = [],
     hz = 0;
   for (let t = 0; ; t++) {
-    const y = await syYolIste([ll].concat(V.map(v => v.ll)).concat([son]), { hd, agsiz: kalan });
+    const y = await syYolIste([ll].concat(V.map(v => v.ll)).concat([son]), { hd });
     if (!y || R !== D.G) return null;
-    if (kalan && rTop - r0 - y.d < 3000) return { A: y.g, d: y.d, s: y.s };
+    if (kalan && rTop - r0 - y.d < 3000) return { A: y.g, d: y.d, s: y.s, m: y.m };
     hz = hz || syHiza(D, ll, r0);
     const AC = syBoy(y.g),
       top = AC[AC.length - 1],
@@ -1073,7 +1073,7 @@ async function syDogrudan(ll, hd, gid, D, kalan) {
               .map(b => sySart(b, y.g, AC, V, D, hz, gid.G))
               .filter(Boolean)
           : [];
-    if (!ek.length) return { A: y.g, d: y.d, s: y.s, v: y.v, AC, top, Z };
+    if (!ek.length) return { A: y.g, d: y.d, s: y.s, v: y.v, m: y.m, AC, top, Z };
     V = V.concat(ek).sort((a, b) => a.r - b.r);
   }
 }
@@ -1105,7 +1105,8 @@ function syAsilYer(T) {
     const n = A.length - 1;
     for (let j = 0; j < n; j++) {
       const i = yon === 'G' ? n - 1 - j : j, // varıştan geriye: ilk eksik bacakta kalır
-        g = store.get(bacakAnah(A[i], A[i + 1]));
+        k = bacakAnah(A[i], A[i + 1]),
+        g = (yon === 'D' && store.get(k + '<')) || store.get(k);
       if (!Array.isArray(g) || g.length < 2) break;
       G = yon === 'G' ? g.concat(G) : g.slice().reverse().concat(G);
     }
@@ -1222,9 +1223,10 @@ function syYerlestir(S, C, sNow) {
 // ---- Uyarlama ----
 /* Yeni çizgiyi (S; C: baştan uzaklıklar; sNow: aracın çizgideki, arac: haritadaki yeri; tNow: o anın saati) uygular: ara noktalar
    yerleştirilir, bacaklar saklanır, güzergah değiştiyse bütün telefonlara gider, arkada kalan noktaların geçiş saati izden yazılır. tAyr:
-   planlanan yoldan ayrılış anı; hz: araçtan sonraki yolun hızları (yol planınkiyse yok: bacakların eski hızı kalır) */
-function syUygula(S, C, sNow, arac, tNow, tAyr, hz) {
-  const n = last(),
+   planlanan yoldan ayrılış anı; hz: araçtan sonraki yolun hızları (yol planınkiyse yok: bacakların eski hızı kalır); m: yeni tarifin dönüşleri */
+function syUygula(S, C, sNow, arac, tNow, tAyr, hz, m) {
+  const M = ygKalan(S, C, sNow, m, !!hz),
+    n = last(),
     V0 = ROUTE.V || [],
     top = C[C.length - 1],
     Y = syYerlestir(S, C, sNow),
@@ -1296,6 +1298,8 @@ function syUygula(S, C, sNow, arac, tNow, tAyr, hz) {
     B.V.push(v && yon !== 'G' && v !== V0[i] ? v.reverse() : v);
     B.K.push(bacakAnah([+P[i][4], +P[i][5]], [+P[i + 1][4], +P[i + 1][5]]));
   }
+  B.M = M; // araçtan sonraki dönüşler (512); s: o yerin çizgideki metresi
+  B.s = Math.round(sNow);
   kayitYaz('it_gyB', B);
   if (degisti) dzKaydet(P, { sessiz: 1, sabit: 1, prog: sNow });
   else {
@@ -1382,7 +1386,7 @@ async function syUyarla(tAyr, donmus) {
       await guncel;
       if (!gecerli()) return;
       if (C[C.length - 1] < 2.5 * rTop + 50000) {
-        syUygula(S, C, sNow, ll, tNow, tAyr, as || don ? null : h.v);
+        syUygula(S, C, sNow, ll, tNow, tAyr, as || don ? null : h.v, h && h.m);
         tamam = 1;
       }
     }
@@ -1772,6 +1776,7 @@ async function syViaBul(ll, hd) {
   for (let t = 0; ; t++) {
     const y = await syYolIste([ll].concat(V.map(v => v.ll)).concat([D.G[D.G.length - 1]]), { hd, hv: V.map(v => v.y), agsiz: 1 });
     if (!y || R !== D.G) return null;
+    if (!t) ygEkle(y);
     if (!t && p0 < 1500 && !SY.DG) SY.DG = { u: syUclar(), g: y.g };
     let ek = [];
     if (t < 3 && Math.abs(kal - y.d) > 0.03 * kal + 2000) {
@@ -1797,7 +1802,7 @@ async function syViaBul(ll, hd) {
 async function syKalanIste(ll, hd, cizgi) {
   if (cizgi || ROUTE.src !== 'yol') {
     const h = await syDogrudan(ll, hd, { G: [ll], r: prog }, syRota(), 1);
-    return h && { g: h.A, d: h.d, s: h.s };
+    return h && { g: h.A, d: h.d, s: h.s, m: h.m };
   }
   if (SY.viaR !== R) return syViaBul(ll, hd);
   const V = SY.via.filter(v => v.r > prog + 500);

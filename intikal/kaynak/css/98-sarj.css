@@ -1,24 +1,159 @@
 /* Şarj tasarruf ekranı (795): OLED ekranda siyah nokta yanmaz; yazılar sönük ve az, altındaki uygulama çizilmez */
-.srj{position:fixed;z-index:calc(var(--z-kritik) - 10);inset:0;display:grid;place-items:center;padding:calc(var(--ga-ust) + 16px) 24px calc(var(--ga-alt) + 16px);background:#000;color:#93978a;text-align:center;cursor:pointer}
-body.sarjda>.uygulama{visibility:hidden}
+.srj {
+  position: fixed;
+  z-index: calc(var(--z-kritik) - 10);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--ga-ust) + 16px) 24px calc(var(--ga-alt) + 16px);
+  background: #000;
+  color: #93978a;
+  text-align: center;
+  cursor: pointer;
+}
+body.sarjda > .uygulama {
+  visibility: hidden;
+}
 /* gelen mesajın önizlemesi siyah ekranın üstünde görünür (dokununca mesaj açılır, şarj ekranı kapanır) */
-body.sarjda>.msj-onizle{z-index:var(--z-kritik);top:auto;bottom:calc(var(--ga-alt) + var(--b4))}
+body.sarjda > .msj-onizle {
+  z-index: var(--z-kritik);
+  top: auto;
+  bottom: calc(var(--ga-alt) + var(--b4));
+}
 /* kısa bildirim de en altta: panel ölçüsüne göre konunca (31) hız sayısının üstüne biniyordu */
-body.sarjda .toast.altta{top:auto;right:var(--b3);bottom:calc(var(--ga-alt) + var(--b4))}
-.srj-ic{display:flex;flex-direction:column;align-items:center;gap:clamp(10px,3vh,26px);width:100%;max-width:420px}
-.srj small{display:block;font-size:var(--y13);font-weight:600;letter-spacing:.04em;color:#686c5f}
-.srj-saat{font-size:var(--y20);font-weight:600;font-variant-numeric:tabular-nums}
-.srj-hiz b{display:block;font-size:clamp(84px,24vh,148px);font-weight:700;line-height:.95;color:#e9e4d2;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
-.srj-sira b{display:block;margin-top:2px;font-size:var(--y24);color:#dcbb6c}
-.srj-sira span{font-size:var(--y17);font-variant-numeric:tabular-nums}
-.srj-son{display:flex;gap:36px}
-.srj-son b{font-size:var(--y24);font-weight:600;color:#bab9a8;font-variant-numeric:tabular-nums}
-.srj-not{display:flex;align-items:center;gap:var(--b2);font-size:var(--y13)}
-.srj-nokta{flex:none;width:8px;height:8px;border-radius:50%;background:#2e9d5b}
-.srj-nokta.kesik{background:#c9463f}
-.srj-ac{min-height:48px;padding:0 var(--b6);border:1px solid #353c2e;border-radius:var(--kose-tam);color:#bab9a8;font-size:var(--y17);font-weight:600}
-@media (max-height:500px){
-  .srj-ic{display:grid;grid-template-columns:1fr 1fr;align-items:center;max-width:720px}
-  .srj-not,.srj-saat{grid-column:1/-1;justify-self:center}
-  body.sarjda .toast.altta{bottom:4px;min-height:40px;padding-block:var(--b1)}
+body.sarjda .toast.altta {
+  top: auto;
+  right: var(--b3);
+  bottom: calc(var(--ga-alt) + var(--b4));
+}
+.srj-ic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 3vh, 26px);
+  width: 100%;
+  max-width: 420px;
+}
+.srj small {
+  display: block;
+  font-size: var(--y13);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #686c5f;
+}
+.srj-saat {
+  font-size: var(--y20);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.srj-hiz b {
+  display: block;
+  font-size: clamp(84px, 24vh, 148px);
+  font-weight: 700;
+  line-height: 0.95;
+  color: #e9e4d2;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+/* sıradaki dönüş (512): hız küçülür */
+.srj-yon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+.srj-yon .ik {
+  width: clamp(76px, 15vh, 112px);
+  height: clamp(76px, 15vh, 112px);
+  stroke-width: 2.5;
+  color: #e9e4d2;
+}
+.srj-yon b {
+  margin-top: 2px;
+  font-size: clamp(40px, 8vh, 58px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: #dcbb6c;
+  font-variant-numeric: tabular-nums;
+}
+.srj-yon span {
+  margin-top: 4px;
+  font-size: var(--y20);
+  font-weight: 600;
+  color: #d5d1bf;
+}
+.srj-yon small {
+  max-width: 100%;
+  margin-top: 2px;
+  font-size: var(--y17);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #93978a;
+}
+.srj-ic.yonlu .srj-hiz b {
+  font-size: clamp(48px, 10vh, 72px);
+}
+.srj-sira b {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--y24);
+  color: #dcbb6c;
+}
+.srj-sira span {
+  font-size: var(--y17);
+  font-variant-numeric: tabular-nums;
+}
+.srj-son {
+  display: flex;
+  gap: 36px;
+}
+.srj-son b {
+  font-size: var(--y24);
+  font-weight: 600;
+  color: #bab9a8;
+  font-variant-numeric: tabular-nums;
+}
+.srj-not {
+  display: flex;
+  align-items: center;
+  gap: var(--b2);
+  font-size: var(--y13);
+}
+.srj-nokta {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2e9d5b;
+}
+.srj-nokta.kesik {
+  background: #c9463f;
+}
+.srj-ac {
+  min-height: 48px;
+  padding: 0 var(--b6);
+  border: 1px solid #353c2e;
+  border-radius: var(--kose-tam);
+  color: #bab9a8;
+  font-size: var(--y17);
+  font-weight: 600;
+}
+@media (max-height: 500px) {
+  .srj-ic {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    max-width: 720px;
+  }
+  .srj-not,
+  .srj-saat {
+    grid-column: 1/-1;
+    justify-self: center;
+  }
+  body.sarjda .toast.altta {
+    bottom: 4px;
+    min-height: 40px;
+    padding-block: var(--b1);
+  }
 }

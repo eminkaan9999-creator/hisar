@@ -236,12 +236,14 @@ function rotaNoktalari() {
 function bacakAnah(a, b) {
   return 'it_rb_' + a[0].toFixed(4) + ',' + a[1].toFixed(4) + ';' + b[0].toFixed(4) + ',' + b[1].toFixed(4);
 }
-// Aracın gittiği yola göre ara yerlerden geçen bacağın (393 syAra) önbelleği ayrıdır
+/* Aracın gittiği yola göre ara yerlerden geçen bacağın (393 syAra) önbelleği ayrıdır. Dönüşün yolu da ('<', v261): bölünmüş yolun öbür
+   yakası, tek yönlü sokaklar, kavşağın öbür kolu; önceden dönüşte gidişin çizgisi tersten okunuyordu */
 const bacakYolAnah = (a, b) =>
   bacakAnah(a, b) +
   syAra(a, b)
     .map(v => '~' + syNo(v))
-    .join('');
+    .join('') +
+  (yon === 'D' ? '<' : '');
 // ---- Yolun kendi hızı (v260): varış tahmini bundan çıkar (100 yolSuresi) ----
 /* Yol tarifinin hızları (m/sn): 10 km'lik parçaların ortalaması, baştan sona; adım süresi yoksa bütün yol tek parçadır. Süre yoksa null */
 function yolHizlari(rt) {
@@ -274,68 +276,99 @@ function hizDilim(V, top, a, b, once = 0) {
     A.unshift({ distance: once, duration: (once * A.reduce((t, s) => t + s.duration, 0)) / A.reduce((t, s) => t + s.distance, 0) });
   return yolHizlari({ legs: [{ steps: A }] });
 }
-// Bacakların hızları önbellekteki yolların yanında durur: { "<bacakYolAnah>": [m/sn, …] }; yolu silinen bacağınki de silinir
-function bacakHizYaz(k, V) {
-  const H = store.get('it_rbV') || {},
-    L_ = new Set(store.get('it_rbListe') || []);
-  if (V) H[k] = V;
-  Object.keys(H).forEach(x => L_.has(x) || delete H[x]);
-  store.set('it_rbV', H);
+/* Bacakların hızları (it_rbV: { "<bacakYolAnah>": [m/sn, …] }) ve dönüşleri (it_rbM: gidiş sırasıyla, 512 ygOku) önbellekteki yolların yanında
+   durur; yolu silinen bacağınki de silinir */
+function bacakEkYaz(k, V, M) {
+  const L_ = new Set(store.get('it_rbListe') || []);
+  [
+    ['it_rbV', V],
+    ['it_rbM', M]
+  ].forEach(([anah, x]) => {
+    const H = store.get(anah) || {};
+    if (x) H[k] = x;
+    Object.keys(H).forEach(a => L_.has(a) || delete H[a]);
+    store.set(anah, H);
+  });
+  RY.M = null;
 }
-/* v260'tan önce saklanan bacakların hızı bilinmez: arka planda bir kez hesaplanır (yol ağı telefondaysa ondan, normal modda servisten).
-   O zamana dek 80 km/sa sayılır */
-async function hizTamamla() {
+// Bacakların dönüşleri; kaydı olmayan bacağınki bilinmez ([]: dönüş yok)
+const bacakDonusler = () => (RY.M = RY.M || store.get('it_rbM') || {});
+/* Bacağın eldeki yolu { g, ok, eks }; yoksa null. eks: bir yanı eksik (dönüşleri bilinmiyor ya da dönüş yönünde gidişin çizgisi duruyor):
+   tamı gelene dek bu kullanılır */
+function bacakEldeki(a, b, i) {
+  const s = syBacak(a, b, i), // süren intikalde gidilen yol (393)
+    k = bacakYolAnah(a, b),
+    var_ = g => Array.isArray(g) && g.length > 1;
+  if (s) return { g: s, ok: 1, eks: 0 };
+  let g = store.get(k);
+  if (var_(g)) return { g, ok: 1, eks: bacakDonusler()[k] ? 0 : 1 };
+  g = yon === 'D' && store.get(k.slice(0, -1));
+  return var_(g) ? { g, ok: 1, eks: 1 } : null;
+}
+/* Yolu tam olan güzergahta eksik kalanlar (v261'den önce saklanan bacağın hızı ve dönüşleri, dönüş yönünün kendi yolu) arka planda tamamlanır.
+   Güvenli modda yol ağı daha inmediyse yalnız yola çıkılınca indirilir. Alınamayan bacak 5 dakika sonra yeniden denenir */
+async function bacakTamamla() {
   const r = ROUTE,
-    P = rotaNoktalari();
-  if (RY.yuk || !r || !r.V || r.V.length !== P.length - 1 || r.V.every(Boolean) || (GUV && !(await syAgVar()))) return;
+    y0 = yon,
+    P = rotaNoktalari(),
+    gecerli = () => ROUTE === r && yon === y0;
+  if (RY.yuk || !r || !r.eks) return;
   RY.yuk = 1;
+  let n = 0,
+    degisti = false; // beklerken güzergah ya da yön değişti
   try {
-    for (let i = 0; i < r.V.length && ROUTE === r; i++) {
-      const a = P[i],
-        b = P[i + 1],
-        k = bacakYolAnah(a, b);
-      if (r.V[i] || syBacak(a, b, i) || RY.hiz.has(k)) continue;
-      RY.hiz.add(k);
-      const V = syAra(a, b),
-        y = await syYolIste([a, ...V, b], { hv: V.map(v => v[2]), kisa: 1 });
-      if (!y || !y.v) continue;
-      bacakHizYaz(k, y.v);
-      r.V[i] = y.v;
-      YH.W = null;
+    if (GUV && watchId == null && !(await syAgVar())) return;
+    for (let i = 0; i < P.length - 1 && gecerli(); i++) {
+      const k = bacakYolAnah(P[i], P[i + 1]),
+        e = bacakEldeki(P[i], P[i + 1], i);
+      if (!e || !e.eks || Date.now() - (RY.den.get(k) || 0) < 290000) continue;
+      RY.den.set(k, Date.now());
+      if (!(await bacakGetir(P[i], P[i + 1], i)).eks) n++;
     }
-    if (ROUTE === r) render(false);
+    degisti = !gecerli();
+    if (n && !degisti) rotaDegis(rotaHizli());
   } catch (_) {
   } finally {
     RY.yuk = 0;
-    if (ROUTE !== r) rotaArkadaTamamla();
+    if (degisti) rotaArkadaTamamla();
+    else rotaYenidenKur();
   }
 }
-// Bacağın karayolu geometrisini önbellekten ya da OSRM'den alır; alınamazsa düz çizgi döner. Güvenli modda (001, window.GUV)
-// yol servisine istek gitmez: yol telefonda, kendi yol ağımızdan hesaplanır (515, v248)
+// Bacağın karayolu geometrisini önbellekten ya da OSRM'den alır; alınamazsa eldeki, o da yoksa düz çizgi döner. Güvenli modda (001,
+// window.GUV) yol servisine istek gitmez: yol telefonda, kendi yol ağımızdan hesaplanır (515, v248). Yol gidiş sırasıyla istenir, güzergahın
+// nokta sırasıyla saklanır; dönüşleri aynı yanıttan gelir (512)
 async function bacakGetir(a, b, i) {
+  const e0 = bacakEldeki(a, b, i);
+  if (e0 && !e0.eks) return e0;
   const k = bacakYolAnah(a, b),
+    ters = yon === 'D',
     V = syAra(a, b), // aracın gittiği yolun ara yerleri (393): başka telefondaki çizgi de o yoldan geçer
-    c = syBacak(a, b, i) || store.get(k); // süren intikalde gidilen yol (393)
-  if (c && c.length > 1) return { g: c, ok: 1 };
+    // gidilen yola alınmış nokta (393): bölünmüş yolda öbür yakaya oturursa bacak ilk kavşağa gidip döner; gidiş yönü de verilir
+    S = [[a[0], a[1], syYonu(a)], ...V, [b[0], b[1], syYonu(b)]],
+    Q = (ters ? S.reverse() : S).map(p => [p[0], p[1], p[2] == null ? null : (p[2] + (ters ? 180 : 0)) % 360]);
   const ac = new AbortController(),
-    to = setTimeout(() => ac.abort(), 9000);
+    to = setTimeout(() => ac.abort(), 12000);
   try {
     const u =
-        'https://router.project-osrm.org/route/v1/driving/' +
-        [a, ...V, b].map(p => p[1] + ',' + p[0]).join(';') +
-        '?overview=full&geometries=geojson',
-      // gidilen yola alınmış nokta (393): bölünmüş yolda öbür yakaya oturursa bacak ilk kavşağa gidip döner; gidiş yönü de verilir
-      yonler = [syYonu(a), ...V.map(v => v[2] + ',45'), syYonu(b)];
+      'https://router.project-osrm.org/route/v1/driving/' +
+      Q.map(p => p[1] + ',' + p[0]).join(';') +
+      '?overview=full&geometries=polyline&steps=true';
     let r = null;
     if (!window.GUV) {
-      if (yonler.some(Boolean)) r = await fetch(u + '&bearings=' + yonler.join(';'), { signal: ac.signal });
+      if (Q.some(p => p[2] != null))
+        r = await fetch(u + '&bearings=' + Q.map(p => (p[2] == null ? '' : p[2] + ',45')).join(';'), { signal: ac.signal });
       if (!r || r.status === 400) r = await fetch(u, { signal: ac.signal });
     }
-    const j = r ? await r.json() : await yaYol([a, ...V, b], { ham: 1, yon: [null, ...V.map(v => v[2]), null] });
-    const g = j.routes[0].geometry.coordinates.map(c => [+c[1].toFixed(5), +c[0].toFixed(5)]);
-    const uz = j.routes[0].distance,
-      kus = V.concat([b]).reduce((o, p) => [o[0] + hav(o[1], p), p], [0, a])[0];
-    if (g.length < 2 || hav(g[0], a) > 5000 || hav(g[g.length - 1], b) > 5000 || uz > kus * 2.2 + 20000) throw 0;
+    const j = r ? await r.json() : await yaYol(Q, { ham: 1, yon: Q.map((p, x) => (x && x < Q.length - 1 ? p[2] : null)) }),
+      y = j.routes[0],
+      g = ygCizgi(y),
+      kus = Q.slice(1).reduce((o, p) => [o[0] + hav(o[1], p), p], [0, Q[0]])[0],
+      H = yolHizlari(y);
+    if (g.length < 2 || hav(g[0], Q[0]) > 5000 || hav(g[g.length - 1], Q[Q.length - 1]) > 5000 || y.distance > kus * 2.2 + 20000) throw 0;
+    if (ters) {
+      g.reverse();
+      if (H) H.reverse();
+    }
     try {
       store.set(k, g);
       // önbellek sınırı: etkin güzergahın bacakları hiç silinmez (31+ bacaklı güzergah da tam önbelleğe alınır)
@@ -350,11 +383,11 @@ async function bacakGetir(a, b, i) {
         if (aktif.has(Ls[i])) i++;
         else store.del(Ls.splice(i, 1)[0]);
       store.set('it_rbListe', Ls);
-      bacakHizYaz(k, yolHizlari(j.routes[0]));
+      bacakEkYaz(k, H, ygOku(y));
     } catch (_) {}
-    return { g, ok: 1 };
+    return { g, ok: 1, eks: 0 };
   } catch (e) {
-    return bacakYedek(a, b);
+    return e0 || bacakYedek(a, b);
   } finally {
     clearTimeout(to);
   }
@@ -389,17 +422,51 @@ function rotaBirlestir(P, S) {
   }
   const H = store.get('it_rbV') || {},
     V = S.map((s, i) => (s.ok && (syBacakHizi(P[i], P[i + 1], i) || H[bacakYolAnah(P[i], P[i + 1])])) || null);
-  return { G, J, V, src: duz ? (duz === S.length ? 'düz' : 'kısmi') : 'yol', Y: syBicim() };
+  return { G, J, V, src: duz ? (duz === S.length ? 'düz' : 'kısmi') : 'yol', Y: syBicim(), eks: S.filter(s => s.eks).length };
 }
-// Yol verisinin yeniden denenmesi: 1 dakikadan başlayıp 10 dakikaya uzayan aralıkla, yalnız sayfa görünürken (R2-23)
-const RY = { t: 0, ara: 60000, yuk: 0, hiz: new Set() };
+// Yol verisinin yeniden denenmesi: 1 dakikadan başlayıp 10 dakikaya uzayan aralıkla, yalnız sayfa görünürken (R2-23). den: eksiği
+// tamamlanmak istenen bacak → deneme anı, M: bacakların dönüşleri (it_rbM)
+const RY = { t: 0, ara: 60000, yuk: 0, den: new Map(), M: null };
 // Güzergahın yolu tam mı: bütün bacaklar yoldan geliyor ve aracın gittiği yolun son biçimine göre (393)
 const rotaTam = () => ROUTE.src === 'yol' && ROUTE.Y === syBicim();
-// Eksik yol verisini arka planda tamamlar; geometri değişirse ilerleme yeni geometriye taşınır (R2-23)
+/* Güzergahın yeni hesaplanan yolu (r) eldekinin yerine konur, ilerleme yeni çizgiye taşınır (R2-23). Çizgi aynıysa yalnız hızları ve dönüşleri
+   yenilenir */
+function rotaDegis(r) {
+  const G = ROUTE.G;
+  if (r.src === ROUTE.src && r.G.length === G.length && r.G.every((p, i) => p[0] === G[i][0] && p[1] === G[i][1])) {
+    Object.assign(ROUTE, { V: r.V, Y: r.Y, eks: r.eks });
+    YH.W = null;
+    YG.R = null;
+    return render(false);
+  }
+  const eskiLL = R.length ? pointAt(prog) : null,
+    eskiTop = CUM[CUM.length - 1] || 0,
+    tutarli = prog >= gecilenAlt() - 1;
+  // güzergahın bütünü görünüyorsa yeni çizgiyle yine bütünü sığdırılır; değilse harita bakılan yerde kalır
+  let butun = false;
+  try {
+    const b = L.latLngBounds(R);
+    butun = !NV.acik && map.getBounds().contains(b) && map.getBoundsZoom(b) - map.getZoom() < 1.6;
+  } catch (_) {}
+  ROUTE = r;
+  RC.hat = '';
+  RC.ikon = [];
+  RC.cizgi = '';
+  setupYon(true);
+  if (eskiLL) progTasi(eskiLL, eskiTop ? CUM[CUM.length - 1] / eskiTop : 1, tutarli);
+  try {
+    render(butun ? 'hepsi' : false);
+  } catch (_) {}
+  if (pencereAcikMi('ovNot')) {
+    notYaz(); // açık bilgi notunun yolu ve görseli de yenilensin
+    gorselHazirla();
+  }
+}
+// Eksik yol verisini arka planda tamamlar
 function rotaArkadaTamamla() {
   if (!ROUTE || RY.yuk) return;
-  if (rotaTam()) return void hizTamamla();
-  const imzaAl = () => JSON.stringify(rotaNoktalari()) + syBicim(),
+  if (rotaTam()) return void bacakTamamla();
+  const imzaAl = () => JSON.stringify(rotaNoktalari()) + syBicim() + yon,
     imza = imzaAl();
   RY.yuk = 1;
   getRoute()
@@ -410,30 +477,8 @@ function rotaArkadaTamamla() {
         r.src !== 'düz' &&
         imzaAl() === imza &&
         (ROUTE.src === 'yol' ? r.src === 'yol' : r.src !== ROUTE.src || r.G.length !== ROUTE.G.length)
-      ) {
-        const eskiLL = R.length ? pointAt(prog) : null,
-          eskiTop = CUM[CUM.length - 1] || 0,
-          tutarli = prog >= gecilenAlt() - 1;
-        // güzergahın bütünü görünüyorsa yeni çizgiyle yine bütünü sığdırılır; değilse harita bakılan yerde kalır
-        let butun = false;
-        try {
-          const b = L.latLngBounds(R);
-          butun = !NV.acik && map.getBounds().contains(b) && map.getBoundsZoom(b) - map.getZoom() < 1.6;
-        } catch (_) {}
-        ROUTE = r;
-        RC.hat = '';
-        RC.ikon = [];
-        RC.cizgi = '';
-        setupYon(true);
-        if (eskiLL) progTasi(eskiLL, eskiTop ? CUM[CUM.length - 1] / eskiTop : 1, tutarli);
-        try {
-          render(butun ? 'hepsi' : false);
-        } catch (_) {}
-        if (pencereAcikMi('ovNot')) {
-          notYaz(); // açık bilgi notunun yolu ve görseli de yenilensin
-          gorselHazirla();
-        }
-      }
+      )
+        rotaDegis(r);
       RY.ara = r.src === 'yol' ? 60000 : Math.min(600000, RY.ara * 2);
     })
     .catch(() => {})
@@ -444,11 +489,11 @@ function rotaArkadaTamamla() {
       else rotaYenidenKur();
     });
 }
-// Yol verisi eksikse bir sonraki denemeyi kurar (tek zamanlayıcı)
+// Yol verisi eksikse bir sonraki denemeyi kurar (tek zamanlayıcı); yolda bacakların dönüşleri de eksik kalmasın
 function rotaYenidenKur() {
   clearTimeout(RY.t);
-  if (!ROUTE || rotaTam()) return;
-  RY.t = setTimeout(() => (document.hidden ? rotaYenidenKur() : rotaArkadaTamamla()), RY.ara);
+  if (!ROUTE || (rotaTam() && !(ROUTE.eks && watchId != null))) return;
+  RY.t = setTimeout(() => (document.hidden ? rotaYenidenKur() : rotaArkadaTamamla()), rotaTam() ? 300000 : RY.ara);
 }
 addEventListener('online', () => {
   RY.ara = 60000;
@@ -459,10 +504,7 @@ function rotaHizli() {
   const P = rotaNoktalari();
   return rotaBirlestir(
     P,
-    P.slice(0, -1).map((a, i) => {
-      const c = syBacak(a, P[i + 1], i) || store.get(bacakYolAnah(a, P[i + 1])); // süren intikalde gidilen yol (393)
-      return c && c.length > 1 ? { g: c, ok: 1 } : bacakYedek(a, P[i + 1]);
-    })
+    P.slice(0, -1).map((a, i) => bacakEldeki(a, P[i + 1], i) || bacakYedek(a, P[i + 1]))
   );
 }
 // Bütün bacakları (önbellek ya da OSRM) sırayla alıp güzergahı kurar

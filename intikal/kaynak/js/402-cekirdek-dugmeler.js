@@ -78,7 +78,9 @@ function setYon(y) {
     KC.t = 0;
     KC.d = null;
   } catch (_) {}
+  if (ROUTE) ROUTE = rotaHizli(); // dönüşün yolu ayrıdır (050 bacakYolAnah)
   setupYon();
+  setTimeout(rotaArkadaTamamla, 0);
   try {
     nbKutuSifirla();
     if (nbEskiKontrol()) nbKirli();

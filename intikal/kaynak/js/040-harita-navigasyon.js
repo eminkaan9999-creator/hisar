@@ -210,7 +210,7 @@ function navYakinlik() {
     a = f(kh - 3),
     b = f(kh + 3);
   if (a === b || (NV.zHedef !== a && NV.zHedef !== b)) NV.zHedef = f(kh);
-  return NV.zHedef;
+  return Math.max(NV.zHedef, ygYakinlik()); // dönüşe yaklaşırken kavşak (512)
 }
 /* gösterilen konum: güzergahın yolundayken güzergaha, başka yoldayken altındaki yola oturtulur (026) ve iki GPS arası hızla yol boyunca
    ilerletilir (kesintisiz kayma); yakında yol yoksa GPS yumuşatılır */

@@ -505,7 +505,7 @@ function onFix(p) {
   try {
     sesKontrol();
   } catch (_) {}
-  if (KC.d == null) setTimeout(kalanCanliGetir, 500);
+  kalanBak();
   CS.canliFix = { acc: p.coords.accuracy || 999, hd: p.coords.heading, sp: p.coords.speed, off: r.off };
   try {
     syKalkis(); // çıkıştan ayrıldı mı (393)
@@ -866,6 +866,7 @@ async function startStop(sec) {
   CS.varisT = 0;
   CS.anaArac = null;
   aracimSor(); // hangi araçta olduğu bilinmiyorsa bir kez sorulur (531)
+  setTimeout(rotaArkadaTamamla, 1500); // yolun dönüşleri bilinmiyorsa alınır (050 bacakTamamla)
   baslatDugmeYaz(true);
   ekranAcikTut();
   oneriTazele();

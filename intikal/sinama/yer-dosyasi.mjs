@@ -252,7 +252,8 @@ export function yerDosyalari(yerler = [], yerlesimler = null) {
       v: 'sinama',
       t: T,
       m: J.m,
-      w: '',
+      // adlardaki sözler: bitişik yazılmış iki söz bunlara bakılarak ayrılır (516 yvAyir)
+      w: [...new Set(yerler.flatMap(p => (p.ad || '').split(' ')))].filter(x => /^\p{L}+$/u.test(x)).join('\n'),
       il,
       d: ILCE,
       b,

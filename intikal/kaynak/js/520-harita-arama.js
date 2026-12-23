@@ -181,7 +181,8 @@ function araYerel(q) {
 function araSonEkle(x) {
   if (!x || !x.ll || x.tur === 'kn' || x.tur === 'arac' || x.ben) return;
   const L_ = (store.get('it_sonAra') || []).filter(y => y && y.ad !== x.ad);
-  L_.unshift({ ll: [+x.ll[0], +x.ll[1]], ad: yerAdKisa(x.ad), alt: yerAdKisa(x.alt || ''), ik: '🕘' });
+  // yolumuzdaki yerin uzaklığı ve varış saati sonra geçerli değildir: türü yazılır
+  L_.unshift({ ll: [+x.ll[0], +x.ll[1]], ad: yerAdKisa(x.ad), alt: yerAdKisa((x.p ? x.p.et : x.alt) || ''), ik: '🕘' });
   store.set('it_sonAra', L_.slice(0, 6));
 }
 // Bir adresi 9 sn zaman aşımıyla okur; iptal edilirse ya da süre dolarsa hata fırlatır
@@ -312,7 +313,8 @@ async function araYap(q, hemen) {
     U = ag ? null : [], // internettekiler
     hata = false,
     gec = false,
-    cizildi = false;
+    cizildi = false,
+    Y = null; // yolumuzdakiler
   const ciz = () => {
     // yalnız benzeri bulunduysa internetteki de beklenir (en çok 1,5 sn)
     if (eski() || !L_ || (L_.zayif && !U && !gec)) return;
@@ -324,11 +326,19 @@ async function araYap(q, hemen) {
       yerel,
       uzak,
       zayif: !!L_.zayif && !yerel.length && !(U || []).length,
+      yol: Y ? 2 : 0,
       durum: !U ? 'yukleniyor' : agYok && (!GUV || L_.eksik || hata) ? 'cevrimdisi' : L_.eksik || (hata && (yok || GUV)) ? 'hata' : ''
     });
   };
   // ilk sonuçtan önce eski liste durur; çeyrek saniyede gelmediyse "Aranıyor…" yazılır
   setTimeout(() => cizildi || eski() || araCiz({ q, yerel, durum: 'yukleniyor' }), hemen ? 0 : 250);
+  Y = await araYolumda(q).catch(() => null);
+  if (eski()) return;
+  if (Y && Y.L.length) {
+    cizildi = true;
+    araCiz({ q, yerel, uzak: Y.L, yol: 1, durum: '' });
+    return;
+  }
   setTimeout(() => {
     gec = true;
     if (!cizildi) ciz();
@@ -352,6 +362,41 @@ async function araYap(q, hemen) {
   if (y.hata) hata = true;
   U = y.L || [];
   ciz();
+}
+/* Yolda "benzinlik", "en yakın hastane" ya da "opet" yazılınca yalnız yolumuzdakiler çıkar, gidiş sırasıyla (v261; kullanıcı: "güzergah dışı
+   benzinlik beni ilgilendirmiyor, sadece yolumdakiler beni ilgilendirir"). Kutuda tür ya da marka adından başka söz yoksa: {L: satırlar}; yolumuz
+   yoksa, yer adı ya da başka söz yazıldıysa ya da liste okunamadıysa null. Yolda o tür ya da marka yoksa liste boştur: yakındakiler çıkar */
+async function araYolumda(q) {
+  if (ARA.secim || !yolumVar()) return null;
+  const k = yaTurSoz(q),
+    i = araKatNo(k),
+    y = yolum('g');
+  if (!y || k.length < 2) return null;
+  let S;
+  if (i >= 0) S = await katBul(i, 'g');
+  else {
+    const m = await yvMarka(k);
+    if (!m) return null;
+    const T = POI.K.get(y.im) || (await yolYerleri(y, y.a, POI_TURLER));
+    S = { yol: 1, bas: y.a, L: T.filter(p => p.marka === m && p.d > y.a), eksik: T.eksik > 0 };
+  }
+  if (!S.yol || (!S.L.length && S.eksik)) return null;
+  return {
+    L: S.L.slice(0, 60).map(p => ({
+      ll: p.ll,
+      ad: poiAd(p),
+      alt: yolYerSoz(p, S.bas, 1),
+      uz: p.d < S.bas - 30 ? kmYaz(S.bas - p.d) + ' geride' : kmYaz(Math.max(0, p.d - S.bas)),
+      tur: 'yer',
+      ik: (POI_TUR[p.tur] || POI_TUR.yer)[0],
+      p
+    }))
+  };
+}
+// Yazılanın adı olduğu kategori (tam yazıldıysa: "benzinlik", "akaryakıt", "atm"); yoksa -1
+function araKatNo(k) {
+  const T = yaEsTur(k) || [];
+  return k ? KAT.findIndex(x => araKucuk(katAd(x)) === k || araKucuk(x[1]) === k || T.includes(KAT_DIZIN[x[1]])) : -1;
 }
 // Telefondaki sonuçlarla internettekiler tek listede: telefondakiler önce (yalnız benzerleri bulunduysa sonra), aynı yer bir kez
 function araKat(L_, U) {
@@ -383,7 +428,7 @@ function araSatir(x, i) {
           : x.ik || 'konum';
   const ton = x.ben ? ' vurgu' : x.tur === 'kn' ? (x.gc ? ' olumlu' : ' vurgu') : x.tur === 'arac' ? ' bilgi' : '';
   const bz = yerKonumum(),
-    uz = bz && x.ll && !x.ben && !x.gc ? kmYaz(hav(bz, x.ll)) : '';
+    uz = x.uz || (bz && x.ll && !x.ben && !x.gc ? kmYaz(hav(bz, x.ll)) : '');
   return (
     '<button type="button" class="satir" data-is="sec" data-no="' +
     i +
@@ -503,8 +548,10 @@ function araCiz(d) {
         : araBos('ara', 'Yer arayın', 'Kontrol noktası, il, ilçe, köy, adres ya da işletme adı yazın.');
   } else {
     const hepsi = d.yerel.concat(d.uzak || []),
-      oz = araKategori(d.q) + araOzellik(d.q);
+      // yolumuzdakiler listelendiyse aynı listeyi açan satır yinelenmez
+      oz = (d.yol === 1 ? '' : araKategori(d.q)) + araOzellik(d.q);
     h += oz;
+    if (d.yol && hepsi.length) h += '<h3 class="bolum-bas">' + (d.yol === 1 ? 'Yolunuzda' : 'Yolunuzda yok, yakındakiler') + '</h3>';
     // yazılan ilçede o marka yoksa ("bim susurluk") en yakındakiler gösterilir: istenen yer sanılmasın
     if (d.zayif && hepsi.length) h += '<h3 class="bolum-bas">Tam uyan yer yok, en yakın benzerleri</h3>';
     if (hepsi.length) h += liste(hepsi);
@@ -587,7 +634,7 @@ function araTikla(e) {
     sec(x.ben ? { ben: 1, ad: 'Konumunuz' } : { ad: x.ad, ll: x.ll.slice() });
     return;
   }
-  poiDetay({ ll: x.ll.slice(), tur: 'yer', ad: x.ad, alt: x.alt });
+  poiDetay(x.p || { ll: x.ll.slice(), tur: 'yer', ad: x.ad, alt: x.alt });
   yerOdakla(x.ll);
 }
 // Pencere açılınca: çipler (ilk açılışta), kutudaki yazıya göre liste; kurucu yol tarifini gizlediyse "Yol tarifi al" da yok
@@ -689,20 +736,22 @@ async function katAc(i, kaynak, yakin) {
   if (S) Object.assign(KS, S);
   katCiz();
 }
+// Yoldaki yerin hangi yanda ya da yoldan ne kadar içeride olduğu ve varış saati ("sağda · varış 14.20"); bas: bulunduğumuz metre
+function yolYerSoz(p, bas, varis) {
+  const m = p.d - bas;
+  return [
+    p.off > 300 ? 'yoldan ' + kmYaz(p.off) : p.off < 15 ? '' : p.yan < 0 ? 'solda' : 'sağda',
+    // "varış" ile saatin arası bölünmez boşluk: dar ekranda saat tek başına alt satıra düşmesin
+    m > 500 && varis ? 'varış\u00a0' + saatGun(yolaDevam() + (m / ortHiz(m)) * 1000).replace(' ', '\u00a0') : ''
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
 // Bir kategori satırı: adı; altında yoldaki yeri, yolun hangi yanında olduğu ve varış saati ya da uzaklığı
 function katSatir(p, i) {
   const t = POI_TUR[p.tur] || POI_TUR.yer,
     m = p.d - KS.bas,
-    // "varış" ile saatin arası bölünmez boşluk: dar ekranda saat tek başına alt satıra düşmesin
-    ust = KS.yol
-      ? [
-          yolUzak(m),
-          p.off > 300 ? 'yoldan ' + kmYaz(p.off) : p.off < 15 ? '' : p.yan < 0 ? 'solda' : 'sağda',
-          m > 500 && !KS.kaynak ? 'varış\u00a0' + saatGun(yolaDevam() + (m / ortHiz(m)) * 1000).replace(' ', '\u00a0') : ''
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : kmYaz(p.uz) + ' uzakta',
+    ust = KS.yol ? [yolUzak(m), yolYerSoz(p, KS.bas, !KS.kaynak)].filter(Boolean).join(' · ') : kmYaz(p.uz) + ' uzakta',
     ek = [p.et && p.et !== t[1] && p.et !== poiAd(p) ? p.et : '', p.saat ? poiSaat(p.saat) : ''].filter(Boolean).join(' · ');
   return (
     '<button type="button" class="satir" data-is="sec" data-no="' +

@@ -187,10 +187,11 @@ function render(fit) {
   const i = idxAt(prog),
     here = pointAt(prog);
   const pos = aracGor(); // çizili yolda ya da altındaki yolda (026)
-  const ck = [i, Math.round(prog / 200), Math.floor(TR.l.length / 8), KC.t, rotaYolunda() ? 1 : 0].join('|');
+  const eskiIz = izleEski(),
+    ck = [i, Math.round(prog / 200), Math.floor(TR.l.length / 8), KC.t, rotaYolunda() ? 1 : 0, eskiIz ? 1 : 0].join('|');
   if (ck !== RC.cizgi || fit) {
     RC.cizgi = ck;
-    const [pa, re] = cizgiler(i, pos);
+    const [pa, re] = eskiIz ? [[], R] : cizgiler(i, pos);
     RC.uc = TR.l.length;
     lyCase.setLatLngs(re);
     lyGolge.setLatLngs(re);
@@ -199,7 +200,11 @@ function render(fit) {
     lyRem.setLatLngs(re);
   }
   izUcu(pos);
-  if (prog > 0 || lastFix) {
+  if (eskiIz) {
+    lyUcC.setLatLngs([]);
+    lyUc.setLatLngs([]);
+    if (map.hasLayer(bus)) map.removeLayer(bus);
+  } else if (prog > 0 || lastFix) {
     busGit(pos);
     if (!map.hasLayer(bus) && !RC.rotaGizli) bus.addTo(map);
   }
@@ -830,6 +835,7 @@ async function startStop(sec) {
   CS.basTOku = acilis ? acilisOku() : basTTazele();
   setTimeout(gpsDurum, 100);
   if (CS.es || CS.izle) izlemeDurdur();
+  izleIzYaz(0);
   if (!acilis) {
     IZ.son = IZ.okT = 0; // izlenen konvoyun izinden kalmış olabilir
     // izlerken yalnız görüntüde geçilmiş sayılan nokta (380) olayıyla birlikte yeniden yazılır: takip devralınınca notta eksik kalıyordu (v260)

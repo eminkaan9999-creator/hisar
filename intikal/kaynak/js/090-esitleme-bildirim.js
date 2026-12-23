@@ -541,6 +541,7 @@ function izlemeBaslat(sessiz) {
   }
   if (watchId != null) startStop();
   if (!CS.izle) izlemeTemiz(); // 230
+  izleIzYaz(0);
   if (arsivMi()) {
     store.del('it_arsiv'); // yeni intikal izleniyor: biten intikalin kartı kalkar
     arsivUygula();

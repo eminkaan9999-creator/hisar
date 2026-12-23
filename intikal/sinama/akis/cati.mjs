@@ -651,14 +651,42 @@ try {
     await govde('evh');
     await p.locator('#evDon').tap();
     await govde('ev');
-    // haritada bir yer gösterilince ana ekran çekilir; yerin kartı kapanınca döner
+    // haritada bir yer gösterilince ana ekran çekilir; yerin kartı kapanınca döner (geri tuşuna bir kez basmak yeter)
+    for (const kapat of [() => p.click('#pdKapat'), () => p.goBack()]) {
+      await gecmisBekle(A, 0);
+      await p.evaluate(() => {
+        poiDetay({ ll: [39.75, 32.9], tur: 'yer', ad: 'Sınama Yeri', alt: 'Mevki' });
+        yerOdakla([39.75, 32.9]);
+      });
+      await p.waitForFunction(() => document.body.classList.contains('yerAcik') && !document.body.classList.contains('ev'));
+      await gecmisBekle(A, 2);
+      await kapat();
+      await govde('ev');
+      dogrula(!(await acikMi(A, '#ovPoi.open')), 'yer kartı kapanmalı');
+    }
+    // biten intikalin özeti de geri tuşuyla kapanır, uygulamadan çıkılmaz
+    await gecmisBekle(A, 0);
+    const cikis = async () => (await p.textContent('#agAd')).split(' → ')[0],
+      gidis = await cikis();
     await p.evaluate(() => {
-      poiDetay({ ll: [39.75, 32.9], tur: 'yer', ad: 'Sınama Yeri', alt: 'Mevki' });
-      yerOdakla([39.75, 32.9]);
+      localStorage.setItem('it_arsiv', JSON.stringify(arsivAnah()));
+      arsivUygula();
     });
-    await p.waitForFunction(() => document.body.classList.contains('yerAcik') && !document.body.classList.contains('ev'));
-    await p.click('#pdKapat');
+    await p.locator('#anaGuz').tap();
+    await govde('akGoster');
+    await gecmisBekle(A, 1);
+    await p.goBack();
     await govde('ev');
+    dogrula(!(await sinif('akGoster')) && belgeMi(p.url(), url), 'geri tuşu özeti kapatıp ana ekrana dönmeli');
+    // özetteki "Dönüşü aç" dönüş yolunu açar ve ana ekrana döndürür (v260'ta özet kalkıyor, ekran haritada kalıyordu)
+    await p.locator('#anaGuz').tap();
+    await govde('akGoster');
+    await p.locator('#akDonus').tap();
+    await govde('ev');
+    await gecmisBekle(A, 0);
+    dogrula(!(await sinif('akGoster')) && !(await sinif('arsiv')) && (await cikis()) !== gidis, 'dönüş yolu açılmalı: ' + (await cikis()));
+    await p.evaluate(() => setYon('G'));
+    await bekle(async () => (await cikis()) === gidis, { aciklama: 'gidiş yolu geri gelmeli' });
     // yola çıkınca sürüş ekranı gelir, durunca ana ekran geri döner
     await intikalBaslat(A, { panelKucuk: true });
     dogrula(!(await sinif('ev')) && !(await sinif('evh')) && (await p.isVisible('#yolBant')), 'yolda ana ekran kalkmalı');
@@ -685,6 +713,84 @@ try {
       await B.kapat();
     }
     hataYok(A);
+  });
+
+  // ───────────── uzun adlar: çıkış, varış, yol ve süre, soyadı görünür ─────────────
+  await bolum('uzun', async () => {
+    const kU = kurulumUret({
+      noktalar: [
+        ['YÇN', 'YBN', 'Kocapınar 7nci Topçu Alayı', '', 39.7, 34.5, 0],
+        ['YBN', 'YÇN', 'Tepeören Lojistik Destek Komutanlığı', '', 39.7, 34.2, 0]
+      ]
+    });
+    kurulumTanit(sunucu, kU);
+    const kisi = {
+      rutbe: 'Astsb.Kd.Bçvş.',
+      sinif: 'Ulş.',
+      adi: 'Abdurrahman Gazi',
+      soyadi: 'Karamanoğlu',
+      bl: 'Karargâh',
+      tk: '',
+      gorev: ''
+    };
+    for (const [w, h] of [
+      [320, 568],
+      [360, 640],
+      [393, 852]
+    ]) {
+      const U = await telefonAc(tarayici, sunucu, {
+        url,
+        ad: 'U' + w,
+        kurulum: kU,
+        kurulumYolu: 'yerel',
+        hesap: hazirHesap(sunucu, kU, { profil: { ...kisi, adi: kisi.adi + (w === 320 ? '' : ' ' + w) } }),
+        baglam: { viewport: { width: w, height: h } },
+        konum: [39.7, 34.5],
+        depo: { it_kucuk: null }
+      });
+      try {
+        const u = U.page;
+        const olc = () =>
+          u.evaluate(() => {
+            const kutu = e => e.getBoundingClientRect(),
+              tam = e => e.scrollWidth <= e.clientWidth + 1,
+              guz = kutu(document.getElementById('anaGuz')),
+              alt = kutu(document.getElementById('agAlt')),
+              [cik, var_] = document.getElementById('agAd').children,
+              [ad, soy] = document.getElementById('evAd').children,
+              kim = kutu(document.querySelector('.ev-kim'));
+            return {
+              alt: alt.height > 10 && alt.top >= kutu(var_).bottom - 1 && alt.bottom <= guz.bottom + 0.5,
+              satir: Math.round(kutu(var_).top - kutu(cik).top),
+              varis: var_.textContent,
+              cikis: tam(cik),
+              soy: tam(soy) && kutu(soy).right <= kim.right + 0.5 && soy.textContent,
+              // ad ya okunur ya da bütünüyle gizlenir
+              ad:
+                Math.abs(kutu(ad).top - kutu(soy).top) < 2
+                  ? kutu(ad).width > 40 && kutu(soy).left > kutu(ad).right
+                  : kutu(soy).left < kim.left + 1,
+              selam: Math.round(kutu(document.getElementById('evSelam')).height),
+              yan: document.documentElement.scrollWidth <= innerWidth
+            };
+          });
+        await u.waitForFunction(() => document.body.classList.contains('ev') && /km · /.test(document.getElementById('agAlt').textContent));
+        const z = await olc();
+        dogrula(
+          z.alt && z.satir > 14 && /^ → Tepeören/.test(z.varis) && z.cikis && z.soy === 'KARAMANOĞLU' && z.ad && z.selam < 24 && z.yan,
+          w + ' px, ana ekran: ' + JSON.stringify(z)
+        );
+        await resim(U, 'uzun', 'ev');
+        await u.locator('#evAc').tap();
+        await u.waitForFunction(() => document.body.classList.contains('evh') && !document.body.classList.contains('ev-gec'));
+        const y = await olc();
+        dogrula(y.alt && y.satir > 14 && y.yan, w + ' px, harita: ' + JSON.stringify(y));
+        await resim(U, 'uzun', 'harita');
+        hataYok(U);
+      } finally {
+        await U.kapat();
+      }
+    }
   });
 
   // ───────────── harita ekranı: panel, göstergeler, yön ─────────────

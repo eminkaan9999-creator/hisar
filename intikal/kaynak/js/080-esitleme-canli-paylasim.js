@@ -1,6 +1,16 @@
 // ---- Canlı paylaşım (şifreli) ----
 let ILK = false;
-const CS = { bekle: 0, aralik: 0, taban: null, key: null, son: 0, es: null, izle: false, uzakT: 0 };
+const CS = { bekle: 0, aralik: 0, taban: null, key: null, son: 0, es: null, izle: false, uzakT: 0, izleIz: store.get('it_izleIz') };
+/* Bırakılan izlemenin ilerlemesi (v261): konvoy gider, bu telefondaki kayıt yerinde durur. "Kalan 26 km" ve araç bırakılan yerde takılı
+   kalıyordu, uygulama yeniden açılınca da. O durumda ana satır bütün yolu yazar, haritada araç çizilmez; yeniden izlenince, bu telefon yola
+   çıkınca ya da ilerleme silinince kalkar */
+const izleEski = () => watchId == null && !CS.izle && !!CS.izleIz;
+function izleIzYaz(v) {
+  if (!!CS.izleIz === !!v) return;
+  CS.izleIz = v;
+  if (v) store.set('it_izleIz', 1);
+  else store.del('it_izleIz');
+}
 // Bayt dizisini base64'e çevirir; büyük veride (fotoğraf, ses) yığın taşmasın diye 32 KB'lık parçalarla (R3-01)
 function b64(u) {
   const a = u instanceof Uint8Array ? u : new Uint8Array(u);

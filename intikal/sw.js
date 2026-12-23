@@ -840,7 +840,7 @@ async function trGetir(e, u) {
     }
   }
   const m = /^(dem\/)?(\d+)\/(\d+)\/(\d+)\.(?:pbf|webp)$/.exec(yol);
-  /* büyük dosya (yol ağı 19 MB, arama dizini 3 MB): telefondaki kopya yavaş diye ağdan yeniden inmesin, uzun beklenir */
+  /* büyük dosya (yol ağı 13 MB, arama dizini 3 MB): telefondaki kopya yavaş diye ağdan yeniden inmesin, uzun beklenir */
   if (!m) return sabitGetir(e, new Request(eu, { credentials: 'same-origin' }), eu, TRS, /\.gz$/.test(yol) ? 12000 : 0);
   const anah = yol.replace(/\.\w+$/, ''),
     ad = TR + (m[1] ? 'dem-' : '') + (+m[2] <= 8 ? m[2] : m[2] + '-' + (+m[3] >> 4) + '-' + (+m[4] >> 4));
@@ -910,4 +910,4 @@ self.addEventListener('fetch', e => {
     return;
   }
 });
-// sürüm: 260
+// sürüm: 261

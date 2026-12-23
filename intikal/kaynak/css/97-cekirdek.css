@@ -231,6 +231,13 @@
   margin-left: -8px;
   color: var(--yazi-3);
 }
+/* dar telefonda yaprağın altında kesilmesin */
+@media (max-width: 350px) {
+  .izle-teklif > .ik,
+  .izle-teklif-alt {
+    display: none;
+  }
+}
 
 /* "Mola ver" penceresi (252): iki seçenek yan yana; konaklamada kalkış günü ve saati */
 .mola-turler,

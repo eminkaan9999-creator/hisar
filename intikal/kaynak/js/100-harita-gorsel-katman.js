@@ -662,6 +662,7 @@ function bantYaz(n, bitti) {
     ad_ = kod(n) + ' ' + ad(n);
     const e = eta(n);
     if (e && isFinite(e)) {
+      CS.bantN = n;
       saat = '~' + hm(e);
       const g = gunAdi(e);
       if (g) alt = g + ' ' + alt; // "yarın varış"
@@ -678,6 +679,7 @@ function bantYaz(n, bitti) {
   yaz($('ybKm'), buyuk);
   yaz($('ybAd'), ad_.trim());
   yaz($('ybSaat'), saat);
+  if (!saat) CS.bantN = null;
   yaz($('ybAlt'), alt); // saat yoksa görünmez (31)
   simgeYaz($('yolBant').querySelector('.yol-bant-ik use'), simge);
 }

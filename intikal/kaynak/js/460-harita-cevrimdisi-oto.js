@@ -657,7 +657,8 @@ async function otoIndirK(yakin) {
    inmemiş yakın parçanın yerine harita bir üst kademeyi büyütür. Yalnız pakette olan parçalar istenir (denizde/sınır dışında parça yok).
    Paket sürümü (ozet.json) değişince yeniden denetlenir; telefonda olan parça yeniden istenmez. Kayıtlar: it_trInd {s, i, o} ya da
    {s, bitti, t}; güzergâh it_trRota, bulunduğum yer it_trCevre. Eski yabancı harita önbellekleri bir kez silinir (it_eskiSil224; Normal
-   moddan Güvenli moda dönülünce yeniden: 560); eski sürümlerin indirdiği fazla ayrıntı da bir kez silinir (haritaFazlaSil, it_trSil242). */
+   moddan Güvenli moda dönülünce yeniden: 560); eski sürümlerin indirdiği fazla ayrıntı (haritaFazlaSil, it_trSil242) ve eski yol
+   ağı (yolAgiEskiSil) da bir kez silinir. */
 const TRL = { s: '', L: null, var: null };
 // Paketteki parçaların listesi (bir oturumda bir kez okunur; sürüm değişince yeniden)
 async function trListe(surum) {
@@ -738,6 +739,29 @@ async function haritaYabanciSil() {
   }
   store.set('it_yabSil256', Date.now());
 }
+/* v261: yol ağının dosyası değişti (515 YA_DOSYA: adında tarihi yazar). Telefondaki eskisi (19 MB) bir kez silinir: yeni sürüm onu okumaz.
+   n: silinen kopya sayısı; eskisi olan telefona yenisi kendiliğinden iner (yolAgiIndir) */
+async function yolAgiEskiSil() {
+  if (store.get('it_yolSil261')) return;
+  const c = await caches.open('hisar-tr-sabit');
+  let n = 0;
+  for (const r of await c.keys()) if (/\/harita-tr\/yol\/ag/.test(r.url) && !r.url.includes(YA_DOSYA) && (await c.delete(r))) n++;
+  store.set('it_yolSil261', { t: Date.now(), n });
+}
+/* Yol ağı (≈12 MB) yola çıkılmadan telefonda olsun: güvenli modda yol da dönüşler de onunla bulunur, bağlantı yokken de çıkılabilir. Normal
+   modda yalnız eskisi inmiş telefona iner. Hizmet işçisi saklar */
+async function yolAgiIndir() {
+  if (store.get('it_yolAg') === YA_DOSYA || (!GUV && !(store.get('it_yolSil261') || {}).n)) return;
+  if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+  try {
+    if (!(await syAgVar())) {
+      const r = await otoGetir(TR_TABAN + YA_DOSYA);
+      if (!r.ok) return;
+      await r.arrayBuffer();
+    }
+    store.set('it_yolAg', YA_DOSYA);
+  } catch (_) {}
+}
 /* Telefondaki harita parçalarının düzeni: güvenli modda yabancı harita bir kez silinir, eski sürümlerin fazlası silinir, kalan önbellekler tek
    depoya taşınır. Bağlantı gerekmez; aynı anda bir kez yürür */
 let duzenP = null;
@@ -754,6 +778,7 @@ function haritaDuzen() {
         store.set('it_eskiSil224', 1);
       }
       await haritaFazlaSil();
+      await yolAgiEskiSil();
       await haritaGoc();
       await haritaYabanciSil();
     })()
@@ -801,6 +826,7 @@ async function otoIndirG(yakin) {
     if ((K.bitti || yakin) && !rotaGerek && !cevreGerek && !yerGerek) {
       OTO.bitti = !!K.bitti;
       OTO.is = '';
+      if (!yakin) await yolAgiIndir();
       return;
     }
     OTO.bitti = false;
@@ -865,6 +891,7 @@ async function otoIndirG(yakin) {
         } else store.set('it_trInd', { s: surum, i: Math.max(b0, Math.min(r.ilkHata, r.i - 16)), o: 3 });
       }
     }
+    if (!yakin && !dur && !OTO.dolu) await yolAgiIndir();
     if (!dur && !OTO.dolu) {
       const T = store.get('it_trInd') || {};
       OTO.bitti = !!T.bitti && T.s === surum && (store.get('it_trRota') || {}).s === rs;

@@ -14,6 +14,8 @@ function arsivMi() {
 // Arşivdeki küçük kartın özetini açar/kapatır
 function akGoster(a) {
   document.body.classList.toggle('akGoster', a);
+  if (a) geriEkle('akGoster', () => akGoster(false));
+  else geriSil('akGoster');
   window.__akAc = a ? 1 : 0;
   try {
     arsivUygula();
@@ -35,6 +37,7 @@ function arsivUygula() {
   sinifYaz(document.body, 'arsiv', a);
   rotaKatmanUygula();
   if (!a) {
+    if (document.body.classList.contains('akGoster')) return akGoster(false);
     anaYolYaz();
     return;
   }
@@ -346,6 +349,7 @@ try {
       const e = eta(last());
       if (e && isFinite(e)) {
         yazi($('neVar'), saatGun(e)); // "yarın 10.40"
+        if (CS.bantN != null) yaz($('ybSaat'), '~' + hm(eta(CS.bantN))); // banttaki saat bununla birlikte ilerler
         /* belirsizlik payı v220'deki gibi birimsiz ("VARIŞ ±15"): " dk" ile 360 px'lik ekranda gösterge adı kesiliyordu */
         try {
           const pm = watchId != null ? etaPay(last()) : 0;

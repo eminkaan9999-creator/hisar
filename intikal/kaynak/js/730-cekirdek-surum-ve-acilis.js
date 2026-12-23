@@ -172,7 +172,7 @@ async function basla() {
   ROUTE = rotaHizli();
   setupYon();
   boyamaSonra(() => havaGetir(true));
-  // güvenli modda yol telefonda hesaplanır (yol ağı ilk kezse ≈19 MB iner): açılışın kendi işleri bitsin
+  // güvenli modda yol telefonda hesaplanır (yol ağı ilk kezse ≈13 MB iner): açılışın kendi işleri bitsin
   if (GUV) setTimeout(rotaArkadaTamamla, 4000);
   else boyamaSonra(rotaArkadaTamamla);
   setTimeout(async () => {

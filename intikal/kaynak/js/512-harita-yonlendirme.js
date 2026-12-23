@@ -183,14 +183,15 @@ function ygYerlestir(G, C, H, a = 0, b = Infinity) {
         t = u ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / u)) : 0,
         off = Math.hypot(ax + t * dx, ay + t * dy),
         d = C[i] + t * (C[i + 1] - C[i]);
-      if (off <= YG_PAY && !(en && off >= en.off - 0.5) && ygUyar(G, C, d, h)) en = { d, off, i };
+      if (off <= YG_PAY && d > x - 1 && !(en && off >= en.off - 0.5) && ygUyar(G, C, d, h)) en = { d, off, i };
     }
     return en;
   };
   H.forEach(h => {
-    const en = (h[9] != null && bul(h, h[9] - 2000, Math.min(b, h[9] + 2000))) || bul(h, a, b);
+    const en = (h[9] != null && bul(h, Math.max(a, h[9] - 2000), Math.min(b, h[9] + 2000))) || bul(h, a, b);
     if (!en) return;
     bas = en.i;
+    a = en.d; // sonraki dönüş bundan önce olamaz (halka çizen bağlantı yolu ayrıldığı yerin yanından yeniden geçer)
     O.push({ d: en.d, h });
   });
   return O;
@@ -367,7 +368,11 @@ function ygSonu() {
 /* Tarif edilen aracın yeri { p: güzergahtaki metresi, v: hız (m/sn), t: konumun anı, ar }: intikali yürüten telefonda takibin, konvoya araç olarak
    katılmış telefonda (480) kendi aracının; önündeki konvoya değil kendi önündeki dönüşe bakar. Söylenecek yer yoksa null */
 function ygBen() {
-  if (watchId != null) return lastFix && !yolMola() && (!varisVar() || ygSonu()) ? { p: prog, v: speed || 0, t: lastFixT } : null;
+  if (watchId != null) {
+    const m = yolMola();
+    // "Mola ver"e giderken basıldıysa durana dek tarif sürer (450 molaBeklenir): mola yerine de o yoldan gidiliyor
+    return lastFix && (!m || molaBeklenir(m, lastFixT)) && (!varisVar() || ygSonu()) ? { p: prog, v: speed || 0, t: lastFixT } : null;
+  }
   const b = AR.w != null && benimHareket();
   if (!b || !b.taze) return null;
   const x = projeKonvoy(b.ll);
@@ -551,7 +556,8 @@ function simgeYaz(use, ad_) {
 }
 /* Üst bandın dönüş satırı; her çizimde (100 bantYaz), konvoydaki araçta her konumda (480). Sıradaki nokta altında tek satırdır */
 function ygGun() {
-  const g = (YG.g = ygSira());
+  // başka bir yere yol tarifi yürürken (510) sıradaki dönüş onunkidir: intikalinki söylenmez, haritada da yaklaşılmaz
+  const g = (YG.g = YT.nav ? null : ygSira());
   sinifYaz($('yolBant'), 'yonlu', !!g);
   gizle($('ybYon'), !g);
   if (watchId == null && AR.w == null && !YG.bas) {
@@ -568,7 +574,7 @@ function ygGun() {
     if (CS.varisT && !YT.nav) ygSoyle('Varış noktasına ulaştınız');
   }
   try {
-    ygOkCiz(g);
+    ygOkCiz(document.body.classList.contains('ytAcik') ? null : g);
   } catch (_) {}
   if (!g) return;
   simgeYaz($('ybOk').querySelector('use'), g.m.ik);

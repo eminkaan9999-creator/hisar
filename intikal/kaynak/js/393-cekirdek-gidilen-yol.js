@@ -655,10 +655,10 @@ function syIzGerek() {
 }
 
 // ---- Yol isteği ----
-// Telefondaki yol ağı daha önce indi mi (normal modda bunun için 19 MB indirilmez)
+// Telefondaki yol ağı daha önce indi mi (normal modda bunun için 13 MB indirilmez)
 async function syAgVar() {
   try {
-    return !!(await caches.match(new URL(TR_TABAN + 'yol/ag.bin.gz', location.href).href, { ignoreSearch: true }));
+    return !!(await caches.match(new URL(TR_TABAN + YA_DOSYA, location.href).href, { ignoreSearch: true }));
   } catch (_) {
     return false;
   }

@@ -949,6 +949,7 @@ function izlemeTemiz() {
 }
 // Komutan (uzaktan izleme) kipini kapatır
 function izlemeDurdur() {
+  if (CS.izle && prog > 0 && !varisVar()) izleIzYaz(1);
   document.body.classList.remove('komutan');
   gizle($('kmt'), true);
   $('bMenu').before($('bIzle'));

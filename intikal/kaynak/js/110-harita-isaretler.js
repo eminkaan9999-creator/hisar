@@ -474,7 +474,12 @@ function isrKoridor(ll, sp, ses) {
   const o = ISR.kOnce,
     t = Date.now(),
     d = o ? hav(o.ll, ll) : 0;
-  if (o && d < 5 && t - o.t < 90000) return; // duran araçta süre işler, yer değişmez
+  if (o && d < 5) {
+    // duran araçta yer değişmez, süre işler: ortalama düşer
+    o.t = t;
+    if (ISR.k && ISR.k.h) ISR.k.h = (ISR.k.m / (t - ISR.k.t)) * 3600;
+    return;
+  }
   ISR.kOnce = { ll, t };
   // konumsuz uzun aradan sonra ortalama bilinmez
   if (!o || t - o.t > 90000 || d > 4000) return void (ISR.k = null);

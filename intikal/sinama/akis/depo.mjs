@@ -11,6 +11,8 @@
 //   · budama   depo dolunca en eski kullanılan bölgeler gider; Türkiye geneli (z≤10) ve bugün kullanılanlar kalır; yer yoksa yer açılıp yazılır
 //   · dolu     telefonda yer yokken taşıma eski önbellekleri silmez, harita onlardan okunur; yer açılınca taşınır (güvenli modda orada
 //              kullanılmayan yabancı parçalar silinip kendi haritamıza yer açılır)
+//   · yolagi   yol ağının dosyası değişince telefondaki eskisi bir kez silinir, yenisi kendiliğinden iner (haritası çoktan inmiş telefonda da)
+//              ve bağlantı yokken okunur; normal modda yalnız eskisi olan telefona iner
 //   · kurulum  hizmet işçisinin güncellemesi hiçbir şeyi beklemez: dosyaları geç inen telefonda yeni işçi hemen denetimi alır, açılış onu
 //              beklemez; dosyalar arkada yenilenir, eksik kalan sonraki açılışta tamamlanır
 //   · bozuk    IndexedDB hiç açılamıyorsa parçalar eski düzendeki önbellekte saklanır, çevrimdışı harita yine açılır
@@ -718,6 +720,87 @@ const BOLUM = {
       og.join(', ')
     );
     await G.kapat();
+  },
+
+  /* v261: yol ağının dosyası değişti. Haritası çoktan inmiş telefonda da eskisi silinir, yenisi iner */
+  async yolagi() {
+    const eski = { ad: 'hisar-tr-sabit', u: '^harita-tr/yol/ag.bin.gz', ic: 'eski ağ' },
+      baska = { ad: 'hisar-tr-sabit', u: '^harita-tr/baska.gz', ic: 'başka dosya' },
+      yeni = 'yol/' + fs.readdirSync(path.join(TR, 'yol')).find(a => a !== 'ag.bin.gz'),
+      oz = JSON.parse(fs.readFileSync(path.join(TR, 'ozet.json'), 'utf8')),
+      inmis = { s: String(oz.surum || oz.karo || 1), bitti: 1, t: 1 },
+      // indirme turu: uygulama bağlantı dönünce 4 sn sonra başlatır
+      tur = T => sayfa(T, () => haritaDuzen().then(() => dispatchEvent(new Event('online')))),
+      dosyalar = async T =>
+        (await sayfa(T, async () => (await (await caches.open('hisar-tr-sabit')).keys()).map(r => new URL(r.url).pathname)))
+          .map(a => a.split('/harita-tr/')[1])
+          .filter(a => /^yol|^baska/.test(a))
+          .sort()
+          .join(),
+      bekleDosya = (T, d) =>
+        bekle(async () => (await dosyalar(T)) === d, { zamanAsimi: 90000, aralik: 500 })
+          .catch(() => {})
+          .then(() => dosyalar(T));
+    const T = await ac({ guvenli: true, tohum: [eski, baska], depo: { it_eskiSil224: 1, it_trSil242: 1, it_trInd: inmis } });
+    await sayfa(T, () => window.__tohum);
+    await tur(T);
+    const d1 = await bekleDosya(T, 'baska.gz,' + yeni),
+      sil = await T.depoOku('it_yolSil261');
+    yaz(
+      'yol ağı: eski dosya bir kez silinir, yenisi kendiliğinden iner, başka dosyaya dokunulmaz',
+      d1 === 'baska.gz,' + yeni && (sil || {}).n === 1,
+      JSON.stringify({ d1, sil })
+    );
+    // güzergâhı ve çevresi de inmiş telefon (tur erken biter)
+    await bekle(() => T.depoOku('it_yolAg'), { zamanAsimi: 20000 }).catch(() => {});
+    await sayfa(
+      T,
+      async a => {
+        localStorage.removeItem('it_yolAg');
+        await (await caches.open('hisar-tr-sabit')).delete(new URL('harita-tr/' + a, location.href).href);
+      },
+      yeni
+    );
+    const bos = await dosyalar(T);
+    await tur(T);
+    const d2 = await bekleDosya(T, 'baska.gz,' + yeni);
+    yaz(
+      'yol ağı: indirilecek harita kalmamış telefona da iner',
+      bos === 'baska.gz' && d2 === 'baska.gz,' + yeni,
+      JSON.stringify({ bos, d2 })
+    );
+    await T.context.setOffline(true);
+    const boy = await sayfa(
+      T,
+      u =>
+        fetch(u)
+          .then(r => r.arrayBuffer())
+          .then(
+            b => b.byteLength,
+            () => 0
+          ),
+      dunya.url + 'harita-tr/' + yeni
+    );
+    yaz('yol ağı: bağlantı yokken telefondaki kopya eksiksiz okunur', boy === fs.statSync(path.join(TR, yeni)).size, String(boy));
+    await T.context.setOffline(false);
+    hatasiz(T, 'yol ağı');
+    await T.kapat();
+    const N = await ac({ tohum: [baska], depo: { it_depoTam: 1, it_trInd: inmis } });
+    await sayfa(N, () => window.__tohum);
+    await tur(N);
+    const n1 = await dosyalar(N);
+    await sayfa(N, async () => {
+      localStorage.removeItem('it_yolSil261');
+      await (await caches.open('hisar-tr-sabit')).put(new URL('harita-tr/yol/ag.bin.gz', location.href).href, new Response('eski ağ'));
+    });
+    await tur(N);
+    const n2 = await bekleDosya(N, 'baska.gz,' + yeni);
+    yaz(
+      'yol ağı, normal mod: yalnız eskisi inmiş telefona yenisi iner',
+      n1 === 'baska.gz' && n2 === 'baska.gz,' + yeni,
+      JSON.stringify({ n1, n2 })
+    );
+    await N.kapat();
   },
 
   /* v251: kurulum sayfanın ve 18 dosyanın inmesini, önbelleğin uyanmasını bekliyordu; o arada açılan uygulama da bekleyebiliyordu. İşçiye

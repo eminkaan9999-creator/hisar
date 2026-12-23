@@ -166,7 +166,7 @@ function yaGzAc(b) {
   return o.buffer;
 }
 // Adlardan tek metin (satır satır), sadeleştirilmişi ve her adın yeri. İşçide de koşar: dışarıdan hiçbir ad kullanmaz
-function yaMetin(A) {
+function yaAdMetni(A) {
   const n = A.length;
   const ad = '\n' + A.join('\n') + '\n',
     k = ad
@@ -239,7 +239,7 @@ function yaYerlesimAc(b) {
       D[i] = v * 10;
     }
   }
-  return Object.assign({ n, la, lo, tur, turler, yk, ykler, yp }, yaMetin(kod.decode(b.subarray(ad, ad + boy[3])).split('\n')));
+  return Object.assign({ n, la, lo, tur, turler, yk, ykler, yp }, yaAdMetni(kod.decode(b.subarray(ad, ad + boy[3])).split('\n')));
 }
 /* Kayıtları [ad, tür, enlem×1e5, boylam×1e5, yakın ilçe] aramaya hazır dizilere çevirir: adlar ve sadeleştirilmiş adlar tek metin
    (satır satır), konumlar sayı dizisi, tür ve ilçe sıra numarası. Latin dışı harfli kayıtlar (sınırın öbür yanındaki Arapça, Gürcüce adlı
@@ -274,7 +274,7 @@ function yaPaketle(K) {
     }
     yk[i] = y;
   }
-  return Object.assign({ n, la, lo, tur, turler, yk, ykler }, yaMetin(A));
+  return Object.assign({ n, la, lo, tur, turler, yk, ykler }, yaAdMetni(A));
 }
 // Dizin dosyasını (yerlesim.gz'nin açılmışı ya da sıkıştırılmış dizin.json) işçide dizilere çevirir; işçi açılamazsa null
 function yaIsci(b) {
@@ -294,7 +294,7 @@ function yaIsci(b) {
       u = URL.createObjectURL(
         new Blob(
           [
-            [yaMetin, yaPaketle, yaYerlesimAc, yaGzAc].join(';') +
+            [yaAdMetni, yaPaketle, yaYerlesimAc, yaGzAc].join(';') +
               ';onmessage=async e=>{try{const b=new Uint8Array(e.data),d=b[0]!==31||b[1]!==139?yaYerlesimAc(b):yaPaketle((await(typeof DecompressionStream==="undefined"?new Response(yaGzAc(b)):new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip")))).json()).k||[]);postMessage(d,[d.la.buffer,d.lo.buffer,d.tur.buffer,d.yk.buffer,d.adO.buffer,d.kO.buffer])}catch(_){postMessage(null)}}'
           ],
           { type: 'text/javascript' }
@@ -354,6 +354,12 @@ function yaEsTur(s, bas) {
   for (const [L_, T] of YA_ES) for (const x of L_.split(' ')) if (x === k || (bas && k.length > 2 && x.startsWith(k))) return T;
   return null;
 }
+// Tür sorulurken yazılan boş sözler atılır, sade harfe çevrilir: "En yakın benzinlik nerede" → "benzinlik"
+const yaTurSoz = q =>
+  araKucuk(q)
+    .split(/[^a-z0-9]+/)
+    .filter(w => w && !YA_BOS.has(w))
+    .join(' ');
 // Kaydın dosyada yazılı ilçesi (yerlesim.gz): {ad, pk}; bilinmiyorsa null
 const yaIlce = (D, i) => (D.yk[i] ? { ad: D.ykler[D.yk[i]], pk: D.yp[D.yk[i]] } : null);
 // Sonuç satırı: ad, "Akaryakıt · Kızılcahamam, Ankara", simge
@@ -400,7 +406,7 @@ async function yaAra(q, bitti, dur) {
 const YA_YER = {
   y1: [45, 'sehir il'],
   y2: [34, 'ilce kasaba belde'],
-  y3: [12, 'koy koyu'],
+  y3: [16, 'koy koyu'],
   y4: [12, 'mahalle mahallesi semt'],
   y5: [10, 'mahalle mahallesi'],
   y6: [5, 'mezra mezrasi'],
@@ -425,6 +431,8 @@ function yaCevre(X) {
       const A = new Set([ad]);
       for (let k = ad.length - 1; k > 3 && k > ad.lastIndexOf(' ') + 3; k--) if (YV_EK.test(ad.slice(k))) A.add(ad.slice(0, k));
       let bit = ((1 << b) - 1) ^ ((1 << a) - 1);
+      // sözler bir ilin, ilçenin tam adıysa uzaktaki aynı adlı mahalle istenmiyordur ("akhisar" Hatay'daki Akhisar Mahallesi değil)
+      const uzEn = Y.some(y => y.bit === bit && y.q === 100) ? 4e4 : Infinity;
       if (S[b] && YA_YERS.has(S[b].w)) bit |= 1 << b;
       const L = [];
       for (const x of A)
@@ -436,7 +444,7 @@ function yaCevre(X) {
             en = YER[D.tur[i]];
           const ll = [D.la[i] / 1e5, D.lo[i] / 1e5];
           // ilçenin kendisi yazılmışsa sınırıyla aranır, merkezinin çevresiyle değil
-          if (en && !(D.turler[D.tur[i]] === 'y2' && Y.some(y => y.ic != null && yvUzak(y.ll, ll, cos) < 1e4)))
+          if (en && yvUzak(c, ll, cos) < uzEn && !(D.turler[D.tur[i]] === 'y2' && Y.some(y => y.ic != null && yvUzak(y.ll, ll, cos) < 1e4)))
             L.push({ bit, ll, q: 76, en });
         }
       // yazılan il ya da ilçedekiler, yoksa bakılan yere en yakın 24'ü

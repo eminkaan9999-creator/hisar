@@ -454,19 +454,16 @@ await bolum(
     // güzergahı düzenleyemeyen kullanıcı: çıkış değişmez
     const d2 = await kur({});
     d2.kurulum.cfg.x = 1;
-    const S = await d2.ac('S', {
-      konum: BEN,
-      profil: KISILER.surucu,
-      kurucu: false,
-      depo: { it_ayar: { v: 1, gor: { bDuzenle: 'yetkili' } } }
-    });
+    // ayar sunucudan gelir: yalnız telefona yazılırsa ilk yanıt onu siler
+    const ayar = { v: 1, gor: { bDuzenle: 'yetkili' } };
+    d2.sunucu.ayarYaz(d2.kurulum.kimlik.kanal, ayar);
+    const S = await d2.ac('S', { konum: BEN, profil: KISILER.surucu, kurucu: false, depo: { it_ayar: ayar } });
     await anaEkran(S);
     await gpsBekle(S);
-    if (await S.page.evaluate(() => document.getElementById('bDuzenle').hidden)) {
-      await intikalBaslat(S);
-      await uyu(1200);
-      dogrula((await sapma(S, P0)) < 5, 'düzenleme yetkisi olmayan telefon çıkışı değiştirmemeli');
-    } else console.log('   · atlandı: bu düzende "Güzergahı düzenle" sürücüye açık kaldı');
+    dogrula(await S.page.evaluate(() => document.getElementById('bDuzenle').hidden), '"Güzergahı düzenle" sürücüde gizli olmalı');
+    await intikalBaslat(S);
+    await uyu(1200);
+    dogrula((await sapma(S, P0)) < 5, 'düzenleme yetkisi olmayan telefon çıkışı değiştirmemeli');
     await S.context.close();
   },
   'başka telefon yürütürken ve yetkisiz kullanıcıda çıkışa dokunulmaz'

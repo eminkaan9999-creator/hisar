@@ -32,6 +32,16 @@ const YERLER = [
   { ll: [38.47, 27.22], tur: 'hospital', ad: 'Karataş Eğitim ve Araştırma Hastanesi', ilce: BORNOVA },
   { ll: [38.465, 27.215], tur: 'fuel', marka: 'Opet', ad: 'Tepeören Akaryakıt', ilce: BORNOVA },
   { ll: [38.468, 27.21], tur: 'sokak', et: 'Sokak', ad: 'Zeytin Sokak', ilce: BORNOVA },
+  { ll: [38.93, 27.83], tur: 'mall', et: 'AVM', ad: 'Kalea AVM', ilce: AKHISAR },
+  { ll: [38.469, 27.212], tur: 'sokak', et: 'Cadde', ad: 'Kocapınar Caddesi', ilce: BORNOVA },
+  { ll: [38.464, 27.119], tur: 'sokak', et: 'Cadde', ad: 'Karataş Caddesi', ilce: KARSIYAKA },
+  { ll: [38.503, 27.702], et: 'Kamu kurumu', ad: 'Devlet Su İşleri Ilıca Tesisleri', ilce: TURGUTLU },
+  { ll: [38.916, 27.844], tur: 'restaurant', ad: 'Karataşlı Köftecisi', ilce: AKHISAR },
+  { ll: [38.504, 27.703], et: 'Cami', ad: 'Kara Taşlı Camii', ilce: TURGUTLU },
+  { ll: [39.09, 27.87], tur: 'sokak', et: 'Cadde', ad: 'Çınarlı Caddesi', ilce: AKHISAR },
+  { ll: [38.921, 27.841], et: 'WC', ad: 'WC · Çınarlı Caddesi', ilce: AKHISAR },
+  { ll: [38.926, 27.846], et: 'Kuruyemişçi', ad: 'Gökçe Vadi Kuruyemiş', ilce: AKHISAR },
+  { ll: [40.36, 29.02], et: 'Gezilecek yer', ad: 'Gökçe Vadi', ilce: GEMLIK, ulke: 1, onem: 120 },
   { ll: [40.43, 29.15], et: 'Kale', ad: 'Kuyubaşı Kalesi', ilce: GEMLIK, ulke: 1, onem: 250 }
 ];
 const YERLESIMLER = [
@@ -54,6 +64,7 @@ const SORGULAR = [
   ["bornova'daki opet", /^Opet · Tepeören Akaryakıt$/, /Bornova/],
   ['izmir opet', /^Opet · Tepeören Akaryakıt$/, /Bornova/],
   ['benzinlik', /^Opet · Kocapınar Petrol$/, /Akhisar/],
+  ['akaryakıt', /^Opet · Kocapınar Petrol$/, /Akhisar/], // yakındaki; adında "Akaryakıt" yazan değil
   ['benzinlik turgutlu', /^Petrol Ofisi · Ilıca Akaryakıt$/, /Turgutlu/],
   ['petrol ofisi', /^Petrol Ofisi · Ilıca Akaryakıt$/, /Turgutlu/],
   ['petrolofisi', /^Petrol Ofisi · Ilıca Akaryakıt$/, /Turgutlu/],
@@ -72,6 +83,8 @@ const SORGULAR = [
   ['ziraat', /^Ziraat Bankası · Akhisar Şubesi$/, /^Banka · Akhisar/],
   ['ziraatbankası', /^Ziraat Bankası · Akhisar Şubesi$/, /Akhisar/],
   ['zes', /^ZES$/, /^Şarj istasyonu/],
+  ['dsi', /^Devlet Su İşleri Ilıca Tesisleri$/, /Turgutlu/],
+  ['kalea', /^Kalea AVM$/, /Akhisar/], // Gemlik'teki kale değil
   // Türkçe harfsiz, yazım yanlışı, yarım söz
   ['kuyubasi eczanesi', /^Kuyubaşı Eczanesi$/, /Akhisar/],
   ['tepeoren ilkoklu', /^Tepeören İlkokulu$/, /^İlkokul · Akhisar/],
@@ -83,12 +96,16 @@ const SORGULAR = [
   ['zeytin sokak', /^Zeytin Sokak$/, /^Sokak · Akhisar, Manisa$/],
   ['zeytin sk bornova', /^Zeytin Sokak$/, /Bornova/],
   ['ılıca cd', /^Ilıca Caddesi$/, /^Cadde · Akhisar/],
+  ['karataşlı camii', /^Kara Taşlı Camii$/, /Turgutlu/], // adda iki söz; yakındaki köfteci değil
+  ['çınarlı caddesi', /^Çınarlı Caddesi$/, /^Cadde · Akhisar/], // yakındaki, adı bilinmediği için o caddeyle yazılan WC değil
+  ['ılıca bulvarı', /^Ilıca Caddesi$/, /^Cadde · Akhisar/], // böyle bir bulvar yok: aynı adlı cadde
   // yerleşim ve uzaktaki ünlü yer
   ['akhisar', /^Akhisar$/, /^İlçe · Manisa$/],
   ['akhisara', /^Akhisar$/, /^İlçe · Manisa$/],
   ['manisa', /^Manisa$/, /^Şehir$/],
   ['dereköy', /^Dereköy$/, /^Köy · Akhisar, Manisa$/],
   ['dereköy turgutlu', /^Dereköy$/, /^Köy · Turgutlu, Manisa$/],
+  ['gökçe vadi', /^Gökçe Vadi$/, /Gemlik/], // adını taşıyan yakındaki dükkan değil
   ['kuyubaşı kalesi', /^Kuyubaşı Kalesi$/, /^Kale · Gemlik, Bursa$/],
   // bir sözü hiçbir yerde olmayan: en benzeyeni
   ['opet kocapınar lastikçi', /^Opet · Kocapınar Petrol$/, /Akhisar/]
@@ -168,6 +185,9 @@ export async function aramaGenis({ telefon, sunucu, resim }) {
     /^Tam uyan yer yok, en yakın benzerleri/.test((await metin('#mAraSon')).trim()),
     'benzer yerlerin başlığı yok: ' + (await metin('#mAraSon')).slice(0, 160)
   );
+  // caddenin adı yer sayılmaz: Kocapınar Mahallesi'ndeki başka cadde listelenmez
+  const c = await yaz('kocapınar caddesi');
+  dogrula(c.L.length && c.L.every(x => /Kocapınar/.test(x[0])), 'aranan caddenin yerine başka cadde yazıldı: ' + yazili(c.L));
   const y = await yaz('qzxwvb');
   dogrula(!y.L.length && /Sonuç bulunamadı/.test(await metin('#mAraSon')), 'olmayan yer için sonuç yazıldı: ' + yazili(y.L));
   // koordinat bugünkü gibi

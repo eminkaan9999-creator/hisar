@@ -27,6 +27,15 @@ function yaz(el, metin) {
     el.textContent = metin;
   }
 }
+// Yazıyı iki parçada yazar (a + b tek yazı gibi okunur): yer yoksa parçalar css ile ayrı satıra geçer ya da ikincisi gizlenir
+function yazIki(el, a, b) {
+  if (!el || !b) return yaz(el, a);
+  if (el._yz === a + b) return;
+  yaz(el, a + b);
+  el.innerHTML = '<span></span><span></span>';
+  el.firstChild.textContent = a;
+  el.lastChild.textContent = b;
+}
 function htmlYaz(el, html) {
   if (!el) return false;
   html = html == null ? '' : String(html);
@@ -159,10 +168,11 @@ function geriPlanla(hemen) {
   }
   if (!GERI.bekleyen) GERI.bekleyen = setTimeout(geriEsitle, 0);
 }
-function geriEkle(ad, kapat) {
+// alta: açık olan pencerelerin altına girer (yer kartı açılınca arkasında haritanın da tam ekran olması, 562): geri önce kartı kapatır
+function geriEkle(ad, kapat, alta) {
   const i = GERI.yigin.findIndex(g => g.ad === ad);
   if (i >= 0) GERI.yigin.splice(i, 1);
-  GERI.yigin.push({ ad, kapat });
+  GERI.yigin[alta ? 'unshift' : 'push']({ ad, kapat });
   geriPlanla(true);
 }
 function geriSil(ad) {

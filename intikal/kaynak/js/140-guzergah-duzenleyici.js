@@ -596,16 +596,17 @@ async function yerBul(inp, hemen) {
     const H = Y.concat(araKat(D || [], U || []).filter(x => !Y.some(y => yerKucuk(y.ad) === yerKucuk(x.ad) && hav(y.ll, x.ll) < 500)));
     if (H.length) return yerCiz(d, H);
     if (!D || !U) return yerCiz(d, [], '', yerDurum('Aranıyor…', '', true));
-    if (hata) d.son = '';
+    if (hata || agYok) d.son = '';
     yerCiz(
       d,
       [],
       '',
-      !hata
-        ? yerDurum('Sonuç yok. Farklı yazmayı deneyin ya da yeri haritadan seçin.', 'ara')
-        : agYok
-          ? yerDurum('Bağlantı yok: arama yapılamadı.', 'wifi-yok')
-          : yerDurum('Arama yapılamadı. Bağlantıyı kontrol edip yeniden deneyin.', 'uyari')
+      // bağlantı yokken normal modda internete sorulamamıştır, güvenli modda telefonda olmayan bölge kalmış olabilir (hata)
+      agYok && (hata || !GUV)
+        ? yerDurum('Bağlantı yok: telefonda kayıtlı yerlerde bulunamadı.', 'wifi-yok')
+        : hata
+          ? yerDurum('Arama yapılamadı. Bağlantıyı kontrol edip yeniden deneyin.', 'uyari')
+          : yerDurum('Sonuç yok. Farklı yazmayı deneyin ya da yeri haritadan seçin.', 'ara')
     );
   };
   // ilk sonuçtan önce eski liste kısa bir süre durur

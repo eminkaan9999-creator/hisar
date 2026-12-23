@@ -26,6 +26,7 @@ import {
   satirCoz,
   ORNEK_NOKTALAR,
   izlemeDurumu,
+  izlemedenCik,
   intikalBaslat,
   intikalDurdur,
   menuSayfaAc,
@@ -1061,6 +1062,31 @@ const BOLUMLER = {
         aciklama: '"Durdur"dan sonra komutanda "Durduruldu" yazmadı',
         zamanAsimi: 30000
       });
+      /* İzleme bırakılınca konvoyun ilerlemesi ekranda kalmaz (v261): "Kalan 8 km" ve araç, bırakılan yerde takılı kalıyordu; uygulama yeniden
+         açılınca da. Bilgi notu için kayıt durur; yeniden izlenince ilerleme geri gelir */
+      const kart = () =>
+          B.page.evaluate(() => ({
+            alt: document.getElementById('agAlt').textContent,
+            arac: document.querySelectorAll('#map .hrt-arac').length,
+            p: durumYuku(true).p
+          })),
+        once = await kart(),
+        birakilmis = async ne => {
+          await ilerlet(B, 3000);
+          const z = await kart();
+          dogrula(/^12 km · \d+ dk$/.test(z.alt) && !z.arac && z.p > 3000, ne + ': ' + JSON.stringify(z));
+        };
+      dogrula(once.arac === 1, 'izlerken araç haritada olmalı: ' + JSON.stringify(once));
+      await izlemedenCik(B);
+      await birakilmis('izleme bırakılınca');
+      await B.yenile();
+      await birakilmis('bırakıldıktan sonra uygulama yeniden açılınca');
+      await B.page.evaluate(() => document.getElementById('bIzle').click());
+      await bekle(async () => (await ilerlet(B, 3000), (await kart()).arac === 1 && !(await B.depoOku('it_izleIz'))), {
+        aciklama: 'yeniden izleyince konvoyun yeri gelmedi',
+        zamanAsimi: 30000
+      });
+      o.not('izleme bırakılınca ana satır bütün yolu yazdı, araç kalktı; yeniden izleyince geldi');
     }
   },
 

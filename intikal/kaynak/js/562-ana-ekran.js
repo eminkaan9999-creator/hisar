@@ -85,7 +85,7 @@ function evHarita(ac) {
     GM.elle = Date.now();
     gmGez(true);
     GM.rota = ANAE.harita === 1;
-    geriEkle('evHarita', () => evHarita(0));
+    geriEkle('evHarita', () => evHarita(0), 1);
   } else geriSil('evHarita');
   evYaz();
   if (ANAE.harita === 1) evSig();
@@ -100,9 +100,10 @@ function evSelamYaz() {
     [, rutbe, ad] =
       h && h.c && p.rutbe && p.adi && p.soyadi
         ? [0, (p.sinif || '') + p.rutbe, trBas(p.adi) + ' ' + p.soyadi.toLocaleUpperCase('tr-TR')]
-        : tam.match(/^(\S*[a-zçğıöşü]{2}\.) ?([^.]+)$/) || [0, '', tam];
-  yaz($('evSelam'), rutbe ? selam + ', ' + rutbe : selam);
-  yaz($('evAd'), ad);
+        : tam.match(/^(\S*[a-zçğıöşü]{2}\.) ?([^.]+)$/) || [0, '', tam],
+    soy = ad.lastIndexOf(' ') + 1; // soyadının başı
+  yazIki($('evSelam'), selam, rutbe && ', ' + rutbe); // dar ekranda sığmayan rütbe gizlenir, selam iki satır olmaz (32)
+  yazIki($('evAd'), ad.slice(0, soy) || ad, soy > 0 && ad.slice(soy)); // sığmayan adın sonu kesilir, soyadı bütün kalır (32)
   sinifYaz($('evAd').parentNode, 'uzun', ad.length > 17);
 }
 /* Alttaki kutular: ilk üçü (Konvoy, Bilgi notu, Mesajlar) ve sonuncusu (Tümü) hep aynıdır; aradaki dördü kişinin işine göre sırayla, bu telefonda

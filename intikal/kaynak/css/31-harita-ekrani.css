@@ -172,6 +172,8 @@ body.hareket .ana-isler{padding-top:4px}
 /* uzun adlar iki satıra iner, kesilmez */
 .ana-guz.uzun>b{font-size:15.5px;line-height:1.22;letter-spacing:-.01em}
 .ana-guz.uzun>b>.kes{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;text-wrap:balance}
+.ana-guz.uzun>b>.kes:has(>span){display:flex;flex-wrap:wrap;column-gap:.28em}
+.ana-guz.uzun>b>.kes>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ana-guz.uzun>small{font-size:var(--y13)}
 .ana-guz.uzun>b>.ik{display:none}
 /* dört iş */

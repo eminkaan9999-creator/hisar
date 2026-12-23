@@ -548,11 +548,15 @@ await bolum(
     const Z = await d.ac('öbür', { profil: KISILER.bolukKomutani, konum: null, saat: await sayfaSaati(t) });
     await bekle(async () => /^23 Ara 0[78]:/.test(await varis(Z, 4)), { aciklama: 'öbür telefonda varış: ' + (await varis(Z, 4)) });
     // yetkisi yalnız izlemek olan telefonda kutu yoktur
-    const S = await d.ac('sürücü', { profil: KISILER.surucu, konum: null, depo: { it_ayar: { v: 1, gor: { bDuzenle: 'yetkili' } } } });
+    // (ayar sunucudan gelir: yalnız telefona yazılırsa ilk yanıt onu siler)
+    const ayar = { v: 1, gor: { bDuzenle: 'yetkili' } };
+    d.sunucu.ayarYaz(d.kurulum.kimlik.kanal, ayar);
+    const S = await d.ac('sürücü', { profil: KISILER.surucu, konum: null, depo: { it_ayar: ayar } });
     await S.page.click('#anaMenu');
     await S.page.waitForSelector('#cekmece.acik, #cekmece.open');
     dogrula(!(await S.page.isVisible('#bKonak')), 'güzergahı düzenleyemeyen telefonda kutu görünmemeli');
     await S.kapat();
+    d.sunucu.ayarYaz(d.kurulum.kimlik.kanal, { gor: {} });
     // yalnız saat değişince eklenen yer durur; plan kalkınca güzergahtan da çıkar
     await ac();
     await p.fill('#konSaat', '06:45');

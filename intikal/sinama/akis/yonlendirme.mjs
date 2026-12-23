@@ -3,7 +3,8 @@
 //   donus      dönüş yönünün kendi yolu istenir (gidişin tersi değildir), dönüşleri ona göredir
 //   kacan      bağlantı yolu kaçırılıyor: eski tarif susar, buradan yeni yol istenir, sonra güzergah da uyarlanır
 //   saklanan   yol bir kez alındıysa servis kapalıyken ve uygulama yeniden açılınca da tarif sürer
-//   mola       molada ve park hâlinde tarif yok; kalkınca kaldığı yerden
+//   mola       molada ve park hâlinde tarif yok; kalkınca kaldığı yerden. "Mola ver"e giderken basılınca araç durana dek tarif sürer
+//   baska      başka bir yere yol tarifi yürürken intikalin oku, sözü ve yaklaşması yoktur; tarif kapanınca kaldığı yerden sürer
 //   izleyen    izleyen telefonda dönüş yazmaz, söylenmez: orada konvoyun sıradaki noktası durur
 //   arac       konvoya araç olarak katılmış telefonda dönüşler öndeki konvoya değil kendi aracının yerine göre yazılır ve söylenir; yoldan
 //              ayrılınca kalkar
@@ -13,7 +14,19 @@
 //              hesaplanır, yol servisine istek gitmez
 //   birim      yol tarifi yanıtlarından dönüş listesi (U dönüşü, art arda dönüş, göbek, ayrım, kendi üstünden geçen yol)
 // Yol ağı uydurmadır (yonlendirme-yardimci.mjs). Koş: node sinama/akis/yonlendirme.mjs [--bolum=gidis,kacan]
-import { dunyaKur, tarayiciAc, hazirHesap, kurulumUret, intikalBaslat, panelAc, bekle, dogrula, mesafe, KISILER } from '../dunya.mjs';
+import {
+  dunyaKur,
+  tarayiciAc,
+  hazirHesap,
+  kurulumUret,
+  intikalBaslat,
+  panelAc,
+  sarjdanCik,
+  bekle,
+  dogrula,
+  mesafe,
+  KISILER
+} from '../dunya.mjs';
 import { saatliTelefon, ilerlet, sayfaSaati, bekleyis, yolNoktasi } from './cekirdek-yardimci.mjs';
 import { KISLA, VARIS, NOKTALAR, ANAYOL, OTOYOL, yolServisi, surusYolu, sozTut, bantOku, gez } from './yonlendirme-yardimci.mjs';
 
@@ -350,9 +363,89 @@ await bolum(
       D.S.some(x => x.s === 'Sağdan bağlantı yoluna girin'),
       'kalkınca söylenmeli: ' + JSON.stringify(D.S)
     );
+    // "Mola ver"e giderken basıldı: mola yerine de bu yoldan gidiliyor, araç durana dek tarif sürer
+    const katil = yer(c, 'merge'),
+      E = defter();
+    await gez(t, c, { dan: katil - 1500, a: katil - 1300, saatEsle: d.saatEsle });
+    await sarjdanCik(t); // molada uzun süre dokunulmadı, ekran kararmıştı (795)
+    await panelAc(t);
+    await t.page.click('#bMolaVer');
+    await t.page.waitForSelector('#ovMola.open');
+    await t.page.click('#molaBasla');
+    E.n = (await bantOku(t)).sozler.length;
+    await gez(t, c, { dan: katil - 1200, a: katil + 400, saatEsle: d.saatEsle, her: E.her });
+    dogrula(
+      E.B.some(b => /Ana yola katılın/.test(b.k)) && E.B.length > 1 && !E.bos.length,
+      'mola yerine giderken dönüş yazmalı: ' + JSON.stringify([E.B.map(b => b.k), E.bos])
+    );
+    dogrula(
+      E.S.some(x => /ana yola katılın/i.test(x.s)),
+      'mola yerine giderken dönüş söylenmeli: ' + JSON.stringify(E.S)
+    );
+    await bekleyis(t, yolNoktasi(c, katil + 400).ll, { dk: 3 });
+    dogrula(!(await bantOku(t)).var, 'durunca mola başlamalı, dönüş yazmamalı');
     hatasiz(t);
   },
-  'molada susar, kalkınca sürer'
+  'molada susar, kalkınca sürer; giderken basılınca durana dek sürer'
+);
+
+await bolum(
+  'baska',
+  async dunya => {
+    const d = await dunya(),
+      t = await d.ac('surucu'),
+      c = GIDIS,
+      donus = yer(c, 'turn'),
+      yakinlik = () => t.page.evaluate(() => ygYakinlik());
+    await intikalBaslat(t, { panelKucuk: true });
+    await gez(t, c, { a: donus - 500, saatEsle: d.saatEsle });
+    // dönüşün ilerisinde, dönülmeden gidilen yolun üstünde bir yer
+    const p = yolNoktasi(c, donus).ll,
+      q = yolNoktasi(c, donus - 300).ll;
+    await t.page.evaluate(ll => ytAc({ ad: 'Kuyubaşı', ll }), [p[0] + (p[0] - q[0]) * 3, p[1] + (p[1] - q[1]) * 3]);
+    await t.page.waitForSelector('#ytUst:not([hidden])');
+    await ilerlet(t, 6000);
+    await t.page.evaluate(() => ytNavBasla());
+    await t.page.waitForSelector('#ytNav:not([hidden])');
+    await ilerlet(t, 2000);
+    const n0 = (await bantOku(t)).sozler.length;
+    await okCizildi(t);
+    let ok = false,
+      z = 0;
+    await gez(t, c, {
+      dan: donus - 450,
+      a: donus - 60,
+      saatEsle: d.saatEsle,
+      her: async () => {
+        ok = (await okCizildi(t)) || ok;
+        z = Math.max(z, await yakinlik());
+      }
+    });
+    dogrula(!ok && !z, 'başka yere giderken intikalin oku çizilmemeli, haritası yaklaşmamalı: ' + JSON.stringify([ok, z]));
+    const s1 = (await bantOku(t)).sozler.slice(n0);
+    dogrula(!s1.some(s => /Dereköy|sağa dönün/i.test(s)), 'intikalin dönüşü söylenmemeli: ' + s1);
+    await t.page.evaluate(() => {
+      ytNavDur();
+      ytKapat();
+    });
+    const D = defter();
+    D.n = (await bantOku(t)).sozler.length;
+    await gez(t, c, {
+      dan: donus - 50,
+      a: yer(c, 'roundabout') + 300,
+      saatEsle: d.saatEsle,
+      her: async (m, b) => {
+        D.her(m, b);
+        ok = (await okCizildi(t)) || ok;
+      }
+    });
+    dogrula(
+      ok && D.S.some(x => /göbekte üçüncü çıkıştan çıkın/i.test(x.s)),
+      'tarif kapanınca intikalinki sürmeli: ' + JSON.stringify([ok, D.S, D.B.map(b => b.k)])
+    );
+    hatasiz(t);
+  },
+  'yol tarifi yürürken intikalin oku ve sözü yok'
 );
 
 await bolum(
@@ -495,6 +588,22 @@ await bolum(
       L.some(([m, k]) => m > yer(c, 'end of road') + 300 && k),
       'dönüşler bitince ekran yine kararmalı: ' + JSON.stringify(L.slice(-14))
     );
+    // telefon 8 dakika kilitli kalıp açılınca kullanıcı ekrana bakıyordur: harita durur, 5 dakika sonra kararır
+    const kilit = g =>
+      t.page.evaluate(g => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => g });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, g);
+    dogrula(await karanlik(), 'kilitlenirken ekran karanlık olmalı (deneme düzeni)');
+    await kilit(true);
+    await ilerlet(t, 8 * 60000);
+    await kilit(false);
+    for (let i = 0; i < 6; i++) {
+      dogrula(!(await karanlik()), 'kilit açıldıktan ' + i * 10 + ' sn sonra harita kararmamalı');
+      await ilerlet(t, 10000);
+    }
+    await ilerlet(t, 5 * 60000);
+    dogrula(await karanlik(), 'dokunulmayan ekran yine kararmalı');
     hatasiz(t);
   },
   'büyük ok, dönüşte harita'
@@ -579,6 +688,7 @@ await bolum(
       OLMALI = [
         ['yn-sol | Yolun sonunda sola dönün | Antalya Caddesi', 36.78705, 31.44114],
         ['yn-sol | Sola dönün | ', 36.79266, 31.41623],
+        ['yn-ayrim-sag | Yol ayrımında sağda kalın | Kemer Bulvarı', 36.78943, 31.41318],
         ['yn-gobek-sol | Göbekte 2. çıkıştan çıkın | Yavuz Sultan Selim Bulvarı', 36.78859, 31.4086],
         ['yn-gobek-sag | Göbekte 1. çıkıştan çıkın | Kazım Karabekir Caddesi', 36.78245, 31.40722],
         ['yn-gobek-sol | Göbekte 3. çıkıştan çıkın | Kazım Karabekir Caddesi', 36.77931, 31.39936],
@@ -611,11 +721,12 @@ await bolum(
     for (const [i, soz] of [
       [0, 'Yolun sonunda sola dönün'],
       [1, 'Sola dönün'],
-      [2, 'Göbekte ikinci çıkıştan çıkın'],
-      [4, 'Göbekte üçüncü çıkıştan çıkın']
+      [2, 'Yol ayrımında sağda kalın'],
+      [3, 'Göbekte ikinci çıkıştan çıkın'],
+      [5, 'Göbekte üçüncü çıkıştan çıkın']
     ]) {
-      // prettier-ignore
-      const n = D.S.filter(x => x.s === soz && x.m < c.A[i].m + 5 && x.m > c.A[i].m - 130).length;
+      // (yolun adı uzaktan söylenmediyse burada eklenir: çıkışın hemen ardındaki dönüşte ikisi de olur)
+      const n = D.S.filter(x => (x.s + '. ').startsWith(soz + '. ') && x.m < c.A[i].m + 5 && x.m > c.A[i].m - 130).length;
       dogrula(n === 1, '"' + soz + '" dönüşün dibinde ' + n + ' kez söylendi: ' + JSON.stringify(D.S));
     }
     hatasiz(t);
@@ -891,3 +1002,4 @@ await bolum(
 
 await tarayici.close();
 console.log(process.exitCode ? 'BAŞARISIZ' : 'TAMAM: ' + sonuclar.join(', '));
+process.exit(process.exitCode || 0);

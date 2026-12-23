@@ -116,6 +116,7 @@ else {
   kos('sözleşme denetimi', process.execPath, ['sinama/sozlesme.mjs']);
   kos('söyleniş sınaması', process.execPath, ['sinama/soylenis.mjs']);
   kos('yol verisi sınaması', process.execPath, ['sinama/yol-verisi.mjs']);
+  kos('yol ağı sınaması', process.execPath, ['sinama/yol-agi.mjs']);
   // uygulamanın kendi sesi: dosyaların işlemesi yazılmamışsa ses hiç inmez, hep telefonun sesi okur (162 SES_TABAN)
   const taban = (/const SES_TABAN = '([^']+)'/.exec(fs.readFileSync(path.join(INTIKAL, 'kaynak/js/162-ses-depo.js'), 'utf8')) || [])[1];
   kaydet('ses dosyalarının adresi', /\/[0-9a-f]{40}\/ses-modeli\/$/.test(taban || ''), taban || 'SES_TABAN bulunamadı');

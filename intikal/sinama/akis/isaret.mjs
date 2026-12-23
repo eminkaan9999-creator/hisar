@@ -31,7 +31,7 @@ import {
   mesafe,
   KISILER
 } from '../dunya.mjs';
-import { saatliTelefon, ilerlet, surus, cizgi } from './cekirdek-yardimci.mjs';
+import { saatliTelefon, ilerlet, surus, bekleyis, cizgi } from './cekirdek-yardimci.mjs';
 
 const arg = ad => {
   const a = process.argv.find(x => x.startsWith('--' + ad + '='));
@@ -297,7 +297,10 @@ await bolum(
     Y.koridorOnce = await yazi();
     await git(4310, 8000, 28); // 100 km/sa: sınır 80
     Y.koridor = await yazi();
-    await git(8140, 12000, 28);
+    await git(8140, 9500, 28);
+    await bekleyis(A, yer(9500), { dk: 2 }); // trafik durdu: süre işler, ortalama düşer, koridor bitmez
+    Y.koridorDurus = await yazi();
+    await git(9640, 12000, 28);
     Y.gezici = await yazi();
     await git(12140, 14500);
     Y.hgs = await yazi();
@@ -311,6 +314,10 @@ await bolum(
     dogrula(/Kırmızı ışık 1,[4-6] km/.test(Y.kirmizi), 'kırmızı ışık kamerası panelde: ' + Y.kirmizi);
     dogrula(/Hız koridoru \d+ m · sınır 80/.test(Y.koridorOnce), 'koridorun başı panelde: ' + Y.koridorOnce);
     dogrula(/Hız koridoru · ortalama (9[6-9]|10[0-4]) · sınır 80 · 3,[0-2] km/.test(Y.koridor), 'koridorda ortalama hız: ' + Y.koridor);
+    dogrula(
+      /Hız koridoru · ortalama (4[5-9]|5\d|6\d) · sınır 80 · 1,[5-7] km/.test(Y.koridorDurus),
+      'koridorda iki dakika durunca ortalama düşmeli: ' + Y.koridorDurus
+    );
     dogrula(!/koridor/i.test(Y.gezici) && /Gezici radar 1,[0-1] km|Gezici radar \d+ m/.test(Y.gezici), 'koridor bitince: ' + Y.gezici);
     dogrula(/HGS 1,[0-1] km|HGS \d+ m/.test(Y.hgs), 'HGS panelde: ' + Y.hgs);
     dogrula(/Ilıca Gişeleri 1,[0-1] km|Ilıca Gişeleri \d+ m/.test(Y.gise), 'gişe adıyla: ' + Y.gise);

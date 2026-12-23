@@ -6,7 +6,14 @@
    (5 dk → 15 → 45). Pencere, menü, yol tarifi ya da ölçüm açıkken açılmaz; üstüne bir pencere gelirse (mesaj, uyarı) kendisi çekilir.
    Sıradaki dönüş (512) burada da büyük okla yazar; dönüşe yaklaşınca harita kendiliğinden gelir, dönüşten sonra ekran yine kararır (v261). */
 const SRJ_BEKLE = [5 * 60000, 15 * 60000, 45 * 60000];
-const SRJ = { acik: false, t: 0, bekle: SRJ_BEKLE[0], kay: 0, odak: null, don: 0 };
+const SRJ = { acik: false, t: 0, bekle: SRJ_BEKLE[0], kay: 0, odak: null, don: 0, gor: 0 };
+// Kilit açılınca kullanıcı ekrana bakıyordur: harita görünür, bekleme baştan başlar (kilitli geçen süre dokunulmadı sayılıyor, harita 2 sn'de
+// kararıyordu)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  SRJ.gor = Date.now();
+  sarjKapat();
+});
 const sarjUygun = () => {
   try {
     const B = document.body.classList;
@@ -144,7 +151,7 @@ setInterval(() => {
     const don = ygYakin();
     sarjKapat();
     SRJ.don = don ? AG.dokT : 0; // dönüş geçilince, telefona dokunulmadıysa beklemeden yine kararır
-  } else if (Date.now() - AG.dokT > (SRJ.don === AG.dokT ? 15000 : SRJ.bekle) && sarjUygun()) sarjAc();
+  } else if (Date.now() - Math.max(AG.dokT, SRJ.gor) > (SRJ.don === AG.dokT ? 15000 : SRJ.bekle) && sarjUygun()) sarjAc();
 }, 2000);
 $('sarjE').addEventListener('click', () => sarjKapat(true));
 document.addEventListener('pencere:acildi', () => sarjKapat());

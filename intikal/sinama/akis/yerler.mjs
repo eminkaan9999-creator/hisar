@@ -901,6 +901,50 @@ async function yolumdaBolumu(dunya, A) {
   await p.waitForFunction(() => document.querySelectorAll('.yer-isaret').length > 0, null, { timeout: 20000 });
   const S = await simgeler();
   dogrula(!S.some(x => /Karşı|Otoyol|Uzak/.test(x)) && S.some(x => /Örnek|Sahte/.test(x)), 'haritadaki simgeler: ' + S.join(', '));
+  // arama kutusunda tür ya da marka yazılınca da yalnız yolumuzdakiler çıkar; yolda yoksa yakındakiler, öyle olduğu yazılır
+  await p.evaluate(() => document.getElementById('bYerAra').click());
+  await p.waitForSelector('#ovAra.open');
+  const yolBas = async (soz, bas) => {
+    await p.fill('#mAra', '');
+    await p.fill('#mAra', soz);
+    await bekle(async () => (await p.$$eval('#mAraSon h3', L => L.map(x => x.textContent).join())) === bas, {
+      zamanAsimi: 20000,
+      aciklama: '"' + soz + '" yazılınca başlık "' + bas + '" olmalı'
+    });
+    return p.$$eval('#mAraSon .satir[data-is="sec"]', L =>
+      L.map(x => ['.satir-ad', '.satir-alt', '.satir-deger'].map(c => (x.querySelector(c) || {}).textContent || '').join(' / '))
+    );
+  };
+  for (const soz of ['benzinlik', 'En yakın akaryakıt']) {
+    const S_ = await yolBas(soz, 'Yolunuzda');
+    dogrula(
+      S_.length === 2 && /^Örnek Enerji \/ solda.* \/ \d+ m$/.test(S_[0]) && S_[1].startsWith(UZUN_AKARYAKIT + ' / sağda · varış'),
+      '"' + soz + '" yazılınca yalnız yolumuzdakiler çıkmalı: ' + S_.join(' | ')
+    );
+  }
+  await resim(A, 'yolumda', 'arama');
+  await tasmaYok(A, '#ovAra .sheet', 'yolumuzdakileri arama');
+  let S_ = await yolBas('örnek enerji', 'Yolunuzda');
+  dogrula(S_.length === 1 && S_[0].startsWith('Örnek Enerji / '), 'marka yazılınca yolumuzdaki şubesi çıkmalı: ' + S_.join(' | '));
+  for (const [soz, ad] of [
+    ['otel', 'Uzak Otel'],
+    ['uzak petrol', 'Uzak Petrol']
+  ]) {
+    S_ = await yolBas(soz, 'Yolunuzda yok, yakındakiler');
+    dogrula(S_[0].startsWith(ad + ' / '), '"' + soz + '" yolda yokken yakındaki çıkmalı: ' + S_.join(' | '));
+  }
+  // başka bir yer aranınca başlık yoktur; satıra dokununca yerin kartı açılır, son aramalara uzaklığı değil türü yazılır
+  await p.fill('#mAra', 'çınarlı devlet');
+  await bekle(async () => /^Çınarlı Devlet Hastanesi/.test(await metin(A, '#mAraSon .satir[data-is="sec"]')), { zamanAsimi: 20000 });
+  dogrula(!(await p.$('#mAraSon h3')), 'yer adı aranınca "Yolunuzda" yazmamalı');
+  await yolBas('benzinlik', 'Yolunuzda');
+  await p.locator('#mAraSon .satir', { hasText: 'Örnek Enerji' }).click();
+  await p.waitForSelector('#ovPoi.open');
+  dogrula(/İleride/.test(await metin(A, '#pdIc')), 'yolumuzdaki yerin kartında yoldaki yeri yazmalı: ' + (await metin(A, '#pdIc')));
+  const sonA = (await A.depoOku('it_sonAra'))[0];
+  dogrula(sonA.ad === 'Örnek Enerji' && sonA.alt === 'Akaryakıt', 'son arama: ' + JSON.stringify(sonA));
+  await pencereKapat(A, 'ovPoi');
+  await panelAc(A);
   // istasyonu geçince sıradaki gelir; önümüzde lokanta kalmayınca satırı kalkar
   await konumYurut(A, { dan: BAS, a: yolda(0.032), hiz: 22, adim: 1000, sure: 60000 });
   await p.waitForFunction(() => /Sahte Petrol/.test(document.getElementById('yolYer').textContent), null, { timeout: 20000 });
@@ -936,7 +980,15 @@ async function yolumdaBolumu(dunya, A) {
   );
   dogrula(!/Karşı|Uzak/.test(await metin(E, '#katListe')), 'otoyolda liste: ' + (await metin(E, '#katListe')));
   sunucu.dis.ayar.osrm = 'sahte';
-  await A.konumAyarla(BAS[0], BAS[1]);
+  // başa döner; bir anda 800 m uzağa giden konuma telefon hemen inanmaz (280 fixIyiMi): sonraki bölüm oradan başlasın diye beklenir
+  await bekle(
+    async () => {
+      await A.konumAyarla(BAS[0], BAS[1]);
+      const k = await p.evaluate(() => yerKonumum());
+      return k && mesafe(k, BAS) < 30;
+    },
+    { zamanAsimi: 60000, aciklama: 'telefon başa dönmeli' }
+  );
 }
 
 // ── 4) yol tarifi ──

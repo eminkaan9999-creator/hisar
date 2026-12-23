@@ -805,6 +805,8 @@ function anaGuzYaz() {
           uzak = cikisUzak();
         const m = yolMola();
         if (CS.izle) alt = km(top);
+        else if (izleEski())
+          alt = km(top) + ' · ' + sureY(yolSuresi(0, top)); // bırakılan konvoyun ilerlemesi (080)
         else if (varisVar()) alt = 'Varıldı';
         // durdurulmuş: "Yola çık" sürdürür. Çıkışta verilip durdurulan mola sürmez (252 molaOnceSil), konaklamanın kalkışı beklenir
         else if (m && (!molaCikista(m) || konakUykusu())) alt = m.kon ? 'Konaklama · ' + konakYazi(m) : 'Molada · ' + saatGun(m.ts);
@@ -813,7 +815,9 @@ function anaGuzYaz() {
       }
     }
   } catch (_) {}
-  yaz($('agAd'), ust);
+  // uzun adlarda çıkış ve varış ayrı satırdadır: ikisi de görünür, sığmayanın sonu kesilir (31, 32)
+  const ok = ust.indexOf(' → ');
+  yazIki($('agAd'), ok > 0 ? ust.slice(0, ok) : ust, ok > 0 ? ust.slice(ok) : '');
   yaz($('agAlt'), alt);
   sinifYaz(b, 'uzun', ust.length > 19);
 }

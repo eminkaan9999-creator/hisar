@@ -730,6 +730,7 @@ function ilerlemeYenidenKur() {
 function intikalSifirla(yonler) {
   yonler.forEach(y => ['it_s_', 'it_iz_', 'it_son_', 'it_etl_', 'it_kat_'].forEach(a => store.del(a + y)));
   store.del('it_arsiv');
+  izleIzYaz(0);
   sySifirla(yonler);
   if (yonler.includes(yon)) {
     prog = 0;

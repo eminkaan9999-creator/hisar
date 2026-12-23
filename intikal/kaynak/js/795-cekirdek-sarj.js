@@ -99,6 +99,12 @@ function sarjYaz() {
     yaz($('sarjSiraAd'), (kod(n) + ' ' + ad(n)).trim());
     yaz($('sarjSiraAlt'), km(Math.max(0, WPD[n] - prog)) + (e && isFinite(e) ? ' · ~' + saatGun(e) : ''));
   }
+  // yaklaşılan kamera, gişe ve yolda bildirilen; hız koridorunda ortalama hız (110)
+  const o = takip && !mola && !ISR.k ? ISR.on : null;
+  gizle($('sarjKam'), !o && !(takip && ISR.k));
+  if (ISR.k) yaz($('sarjKam'), isrKorYazi());
+  else if (o) yaz($('sarjKam'), isrYazi(o, o.m));
+  sinifYaz($('sarjKam'), 'tehlike', isrKorAsti());
   gizle($('sarjSon'), !takip);
   if (takip) {
     yaz($('sarjVaris'), $('neVar').textContent);

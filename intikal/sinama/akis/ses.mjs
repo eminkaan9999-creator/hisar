@@ -1218,11 +1218,24 @@ try {
         'geceyi Ilgaz’da geçireceğiz sabah yedide hareket edeceğiz'
       ],
       gecildi: ['Akpınarı geçtik', 'sıradaki noktayı geçtik', 'noktayı geçtik komutanım', 'üçüncü noktayı geçtik'],
-      bildir: ['kaza var', 'radar var', 'jandarma kontrolü var', 'yol çalışması var', 'trafik çok yoğun', 'yolda kaldık'],
+      bildir: [
+        'kaza var',
+        'radar var',
+        'hız kamerası var',
+        'jandarma kontrolü var',
+        'yol çalışması var',
+        'trafik çok yoğun',
+        'yolda kaldık'
+      ],
       yolSoru: [
         'kaza var mı',
         'yol kapalı mı',
         'ileride radar var mı',
+        'hız koridoru var mı',
+        'kırmızı ışık kamerası var mı',
+        'ileride HGS geçişi var mı',
+        'gişeye ne kadar kaldı',
+        'yakındaki kameralar',
         'polis kontrolü nerede',
         'trafik nasıl',
         'kapalı yolları gösterir misin'

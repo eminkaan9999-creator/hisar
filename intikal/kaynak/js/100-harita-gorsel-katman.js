@@ -397,8 +397,9 @@ async function kalanCanliGetir() {
     yer = lastFix.slice(0, 2);
   let y = null;
   try {
-    // gidiş yönü de verilir: bölünmüş yolda karşı yakadan başlayıp ilk kavşaktan dönen (kilometrelerce uzun) tarif gelmesin
-    y = await syKalanIste(yer, speed > 4 && YO.yon != null ? YO.yon : null, cizgi);
+    // gidiş yönü de verilir: bölünmüş yolda karşı yakadan başlayıp ilk kavşaktan dönen (kilometrelerce uzun) tarif gelmesin. Seyrek konumda
+    // doğrulanmış hız 0'dır (000 hizDogrula), yön izden okunur (v261)
+    y = await syKalanIste(yer, syGidis(), cizgi);
     if (R !== R0 || hav(lastFix, yer) > 2000) {
       // beklerken güzergah değişti ya da ilk konum yanlış çıktı: tarif eskidir, yeniden istenir
       KC.yuk = false;

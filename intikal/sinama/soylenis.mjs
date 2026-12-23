@@ -124,6 +124,9 @@ const BIRIM = [
   ['450 metre sonra varış noktası', [', dört yüz elli metre sonra,', ', varış noktası.']],
   ['Göbekte 2. çıkıştan çıkın, Cumhuriyet Caddesi', [', göbekte ikinci çıkıştan çıkın, Cumhuriyet Caddesi.']],
   ['Dikkat, radar ileride, azami hız 90', [', dikkat, radar ileride.', ', azami hız doksan.']],
+  ['İleride HGS geçişi var', [', ileride he ge se geçişi var.']],
+  ['O-5 üzerinde 12 km devam edin', [', o beş üzerinde on iki kilometre devam edin.']],
+  ['2 km sonra 12 numaralı çıkıştan çıkın. Tepeören yönü', [', iki kilometre sonra on iki numaralı çıkıştan çıkın.', ', tepeören yönü.']],
   [
     '300 metre sonra sağa dönün, ardından 12 kilometre düz devam edin.',
     [', üç yüz metre sonra,', ', sağa dönün, ardından on iki kilometre düz devam edin.']

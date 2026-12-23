@@ -338,17 +338,17 @@ function sesNoktaSil() {
   CS.yakinK = -1; // "… noktasına 2 km kaldı" da (100)
 }
 // Her konumda çağrılır (çekirdek): sıradaki kontrol noktasına 5 km ve 1 km kala bir kez sesli uyarır. Uyarının sesi 2 km önceden
-// hazırlanır (yaklaşırken "geçildi" sözü de)
+// hazırlanır (yaklaşırken "geçildi" sözü de). Dönüşün sözü (512) önce gelir: bu, dönüşten ya da o sözden sonra söylenir
 function sesKontrol() {
-  if (watchId == null || yolMola()) return;
+  if (watchId == null || yolMola() || ygYakin() || Date.now() - YG.sozT < 6000) return;
   const n = (() => {
     for (let k = 1; k < ORD.length; k++) if (!gecilen.has(k)) return k;
     return -1;
   })();
   if (n < 0) return;
   const m = WPD[n] - prog,
-    soz = km => ad(n) + ' kontrol noktasına ' + km + ' kilometre kaldı';
-  if (m < 5200 && m > 4000) soyle(soz(5), 'y5' + n, 120);
+    soz = km => (n === last() ? 'Varışa ' : ad(n) + ' kontrol noktasına ') + km + ' kilometre kaldı';
+  if (m < 5200 && m > 4000) soyle(soz(m > 4500 ? 5 : 4), 'y5' + n, 120);
   else if (m < 1200 && m > 300) soyle(soz(1), 'y1' + n, 120);
   else if ((m < 7200 && m > 5200) || (m < 3200 && m > 1200)) {
     const km = m > 5200 ? 5 : 1;

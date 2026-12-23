@@ -1,17 +1,40 @@
-/* ===== Haritadaki işaretler: trafik ışıkları, sabit radarlar, karakollar ve yolda bildirilenler (v253) =====
+/* ===== Haritadaki işaretler: trafik ışıkları, kameralar, HGS geçişleri ve gişeler, karakollar, yolda bildirilenler (v253) =====
    Kullanıcının isteği: ışık, radar ve polis haritada Google Maps ve Yandex'teki gibi kendiliğinden görünsün. Önceden yalnız planlanan yolun
    120 m içindekiler çizilirdi ve sunucudan istenirdi: güvenli modda, internetsizken ve başka yoldan gidince hiçbiri görünmüyordu.
-   Bütün Türkiye'nin listesi artık uygulamanın kendi dosyasındadır (harita-tr/isaret-2612.json.gz, ≈50 KB; OpenStreetMap'ten): bir kez iner,
-   internetsiz de durur, konum hiçbir yere gitmez. Harita nereye bakıyorsa oradakiler çizilir. Yolda bildirilenler (270; polis kontrolü,
-   radar, kaza, yol çalışması…) konvoyun mesajlarından okunur ve süresi dolunca kalkar. Radara ve bildirilenlere yaklaşırken uyarılır:
-   güzergahta güzergah boyunca, başka yolda önümüzdeki yol (026) boyunca ölçülür. */
+   Bütün Türkiye'nin listesi artık uygulamanın kendi dosyasındadır (harita-tr/isaret-2612b.json.gz, ≈60 KB; OpenStreetMap'ten): bir kez iner,
+   internetsiz de durur, konum hiçbir yere gitmez. Yolda bildirilenler (270; polis kontrolü, radar, kaza, yol çalışması…) konvoyun
+   mesajlarından okunur ve süresi dolunca kalkar. Kameraya, gişeye ve bildirilenlere yaklaşırken uyarılır: güzergahta güzergah boyunca, başka
+   yolda önümüzdeki yol (026) boyunca ölçülür.
+   v261, kullanıcının isteği: "kameraların radar mı HGS mi ne olduğunu detaylandır, sesleri de ona göre ekle; güzergah dışındakiler beni
+   ilgilendirmiyor". Her kameranın türü (ISR_KAM) haritada, kartta ve seste kendi adıyla söylenir; hız koridorunda ortalama hız ölçülür
+   (isrKoridor); intikal kendi yolunda yürürken yalnız o yolun işaretleri çizilir. */
+/* Kamera türleri, listedeki numarasıyla: [kısa ad (haritada, panelde), kartın başlığı, açıklama, yaklaşınca söylenecek söz ('' = söylenmez), simge] */
+const ISR_KAM = [
+  ['Radar', 'Radar', 'Sabit hız kamerası', 'radar ileride', 'radar-kamera'],
+  ['Hız koridoru', 'Ortalama hız koridoru', 'Hız koridorunun başı', 'ileride ortalama hız koridoru başlıyor', 'koridor'],
+  ['Koridor sonu', 'Hız koridorunun sonu', 'Ortalama hız ölçümü burada biter', '', 'koridor'],
+  ['Ortalama hız', 'Ortalama hız kamerası', 'İki kamera arasındaki ortalama hızı ölçer', 'ileride ortalama hız kamerası var', 'koridor'],
+  ['Kırmızı ışık', 'Kırmızı ışık kamerası', 'Kırmızı ışıkta geçeni çeker', 'ileride kırmızı ışık kamerası var', 'trafik-isigi'],
+  ['Gezici radar', 'Gezici radar noktası', 'Radar burada her zaman durmaz', 'ileride gezici radar noktası var', 'radar-kamera'],
+  ['HGS', 'HGS geçişi', 'Durmadan geçilen ücretli geçiş', 'ileride HGS geçişi var', 'hgs'],
+  ['Gişe', 'Gişe', 'Ücretli geçiş (HGS)', 'ileride gişe var', 'gise']
+];
+// Hız ölçen kamera mı; ücretli geçiş mi
+const isrHizMi = x => x.tur < 4 || x.tur === 5,
+  isrUcretMi = x => x.tur > 5;
 const ISR = {
-  v: null, // 0,1°'lik bölge → [ışıklar [e, b, …], radarlar [e, b, sınır, …], karakollar [e, b, ad, …]]; e, b: bölgenin köşesinden 0,00001°
-  radarT: [], // bütün radarlar ve karakollar düz liste: {ll, m} ve {ll, ad}
+  /* 0,1°'lik bölge → [ışıklar [e, b, …], kameralar [e, b, tür, sınır, yön, ad, yol, …], karakollar [e, b, ad, …]]; e, b: bölgenin köşesinden
+     0,00001°. Sınır 0 = bilinmiyor, eksi = sınıflara göre (dosyanın s listesi); yön: çektiği aracın gidiş yönü (derece), −1 = bilinmiyor,
+     360'ın katı eklenmişse o kadar metrelik dar pay; ad, yol: dosyanın a listesindeki sıra */
+  v: null,
+  kamT: [], // bütün kameralar ve karakollar düz liste: {ll, tur, m, s, y, ad, yol, uz} ve {ll, ad}
   karT: [],
+  korT: [], // hız koridorları: {b, s: başındaki ve sonundaki kamera, uz: boyu (m)}
   imza: '', // güzergahtakiler bu güzergah için ayrıldı
   isik: [], // güzergahtakiler: {ll, d: güzergahtaki yeri (m)}
-  radar: [],
+  kam: [],
+  kar: [], // güzergahın yakınındaki karakollar
+  k: null, // içinde bulunulan koridor (isrKoridor)
   bild: [], // yolda bildirilenler: {id, ll, t, no, kim, d?}
   ly: L.layerGroup().addTo(map),
   m: new Map(),
@@ -60,12 +83,34 @@ function karoListe() {
 // Listeyi açar (açılıştan 5 sn sonra); inemezse 1, 2, 4… en çok 10 dakika sonra yeniden dener
 async function isrYukle() {
   try {
-    const { k } = JSON.parse(new TextDecoder().decode(await yaGz('isaret-2612.json.gz')));
+    const { k, a: A = [], s: S = [], h: H = [] } = JSON.parse(new TextDecoder().decode(await yaGz('isaret-2612b.json.gz'))),
+      Y = new Map();
     for (const z in k) {
       const [a, o] = isrKose(z),
         [, r = [], p = []] = k[z];
-      for (let i = 0; i < r.length; i += 3) ISR.radarT.push({ ll: [a + r[i] / 1e5, o + r[i + 1] / 1e5], m: r[i + 2] });
+      for (let i = 0; i < r.length; i += 7) {
+        const [e, b, tur, m, y, ad_, yol] = r.slice(i, i + 7),
+          x = {
+            ll: [a + e / 1e5, o + b / 1e5],
+            tur,
+            m: Math.max(0, m),
+            s: S[-m - 1],
+            y: y < 0 ? null : y % 360,
+            pay: Math.floor(y / 360) || 35, // yanında aynı yöne giden başka yol varsa dar (metre)
+            ad: A[ad_] || '',
+            yol: A[yol] || ''
+          };
+        ISR.kamT.push(x);
+        Y.set(Math.round(x.ll[0] * 1e5) + '_' + Math.round(x.ll[1] * 1e5), x);
+      }
       for (let i = 0; i < p.length; i += 3) ISR.karT.push({ ll: [a + p[i] / 1e5, o + p[i + 1] / 1e5], ad: p[i + 2] });
+    }
+    for (const [be, bb, se, sb, uz] of H) {
+      const b = Y.get(be + '_' + bb),
+        s = Y.get(se + '_' + sb);
+      if (!b || !s) continue;
+      b.uz = uz;
+      ISR.korT.push({ b, s, uz });
     }
     ISR.v = k;
     try {
@@ -89,21 +134,37 @@ function isrIsiklar(z) {
   }
   return L_;
 }
-/* Radar gidilen yakanın mı? a → b: yolun o parçası, gidiş yönünde; off: yola uzaklığı. Listedeki 722 radarın %95'i yolunun 10 m içindedir;
-   bölünmüş yolda karşı yakanın yolu ise solda, 10-27 m ötededir (telefondaki yol ağıyla ölçüldü). v258'e dek iki yanda 60 m içindeki her radar
-   söyleniyordu: karşı yakadaki de, yan yoldaki de */
-function isrBuYaka(ll, a, b, off) {
-  const sol = (b[1] - a[1]) * (ll[0] - a[0]) - (b[0] - a[0]) * (ll[1] - a[1]) > 0;
+/* Kameranın bu araca uyguladığı sınır (km/sa), 0 = bilinmiyor. Listede sınıf sınırları varsa [otomobil, otobüs, kamyon, kamyonet, minibüs]
+   onlardan; yalnız otomobilinki yazıyorsa o yol tipinin sınıf sınırıyla (640 SIVIL_HIZ) karşılaştırılır: 110'luk yolda otobüsünki 90'dır */
+function isrSinir(x) {
+  const t = (aracim() || {}).tip || '',
+    sn = aracSinif(t, ''),
+    k = /minib/i.test(t) ? 4 : sn === 'otobus' ? 1 : /^(kamyonet|panelvan|ambulans)$/.test(sn) ? 3 : !sn || /binek|hafif/.test(sn) ? 0 : 2;
+  if (x.s) return x.s[k] || x.s[0];
+  if (!x.m || !k) return x.m || 0;
+  const tip = SIVIL_HIZ.Otomobil.findIndex(h => h >= Math.min(x.m, 120)),
+    sinif = ['', 'Minibüs/Otobüs', 'Kamyon', sn === 'kamyonet' ? 'Kamyonet' : 'Panelvan', 'Minibüs/Otobüs'][k];
+  return Math.min(x.m, SIVIL_HIZ[sinif][tip]);
+}
+/* Kamera gidilen yakanın mı? a → b: yolun o parçası, gidiş yönünde; off: yola uzaklığı. Çektiği yön biliniyorsa ona bakılır. Bilinmiyorsa:
+   listedeki radarların %95'i yolunun 10 m içindedir; bölünmüş yolda karşı yakanın yolu ise solda, 10-27 m ötededir (telefondaki yol ağıyla
+   ölçüldü). v258'e dek iki yanda 60 m içindeki her radar söyleniyordu: karşı yakadaki de, yan yoldaki de. Gişeler bütün yola yayılır. Çıkış
+   rampasındaki gişe, yanından otoyolla geçene söylenmez: payı listede dardır */
+function isrBuYaka(x, a, b, off) {
+  if (x.y != null) return off <= x.pay && Math.abs(aciFark(x.y, aracYon(a, b))) < 60;
+  if (x.tur === 7) return off <= 60;
+  const sol = (b[1] - a[1]) * (x.ll[0] - a[0]) - (b[0] - a[0]) * (x.ll[1] - a[1]) > 0;
   return off <= (sol ? 12 : 30);
 }
-/* Güzergahın üstündeki ışık, radar ve bildirilenleri güzergahtaki yerleriyle ayırır (güzergah, yönü ya da bildirilenler değişince). Aynı
+/* Güzergahın üstündeki ışık, kamera ve bildirilenleri güzergahtaki yerleriyle ayırır (güzergah, yönü ya da bildirilenler değişince). Aynı
    yoldan dönen güzergahta işaret gidişte de dönüşte de sayılır */
 function isrGuzergah() {
   const imza = [yon, R.length, Math.round(CUM[CUM.length - 1] || 0), (ROUTE || {}).src, ISR.bild.map(b => b.id)].join('|');
   if (!ISR.v || ISR.imza === imza) return;
   ISR.imza = imza;
   ISR.isik = [];
-  ISR.radar = [];
+  ISR.kam = [];
+  ISR.kar = [];
   ISR.bild.forEach(b => (b.d = null));
   if (R.length > 1 && ROUTE.src !== 'düz') {
     // çizginin geçtiği 0,002°'lik kareler → oradaki parçalar [ilk, son, ilk, son…]
@@ -126,8 +187,8 @@ function isrGuzergah() {
         else q.push(i, i);
       }
     }
-    // işaretin güzergahtaki yerleri: en çok esik metre uzağından her geçiş için bir yer; yaka: yalnız gidilen yakadaysa
-    const yer = (ll, esik, yaka) => {
+    // işaretin güzergahtaki yerleri: en çok esik metre uzağından her geçiş için bir yer; kam: kameranın kendisi, yalnız gidilen yakadaysa
+    const yer = (ll, esik, kam) => {
       const A = [],
         D = [];
       for (let a = -1; a < 2; a++)
@@ -141,18 +202,21 @@ function isrGuzergah() {
         while (i + 1 < A.length && CUM[A[i + 1][0]] - CUM[s] < 500) s = Math.max(s, A[++i][1]);
         const r = project(ll, b, s + 1),
           n = Math.min(idxAt(r.d), R.length - 2);
-        if (r.off <= esik && (!yaka || isrBuYaka(ll, R[n], R[n + 1], r.off))) D.push(r.d);
+        if (r.off <= esik && (!kam || isrBuYaka(kam, R[n], R[n + 1], r.off))) D.push(r.d);
       }
       return D;
     };
     for (const z of B) for (const ll of isrIsiklar(z)) for (const d of yer(ll, 45)) ISR.isik.push({ ll, d });
-    for (const x of ISR.radarT) if (B.has(karoK(x.ll[0], x.ll[1]))) for (const d of yer(x.ll, 30, true)) ISR.radar.push({ ...x, d });
+    for (const x of ISR.kamT) if (B.has(karoK(...x.ll))) for (const d of yer(x.ll, 60, x)) ISR.kam.push({ ...x, d });
+    for (const x of ISR.karT) if (B.has(karoK(...x.ll)) && project(x.ll).off < 1000) ISR.kar.push(x);
     for (const b of ISR.bild) if (B.has(karoK(b.ll[0], b.ll[1]))) b.d = yer(b.ll, 80).find(d => d > prog - 200) ?? null;
-    // bir kavşağın ışıkları ve yan yana yazılmış radar tek sayılır
+    // bir kavşağın ışıkları ve yan yana yazılmış aynı tür kamera tek sayılır
     const tekle = (L_, aralik) =>
-      L_.sort((a, b) => a.d - b.d || (b.m || 0) - (a.m || 0)).filter((x, i) => !i || x.d - L_[i - 1].d > aralik);
+      L_.sort((a, b) => a.d - b.d || isrSinir(b) - isrSinir(a)).filter(
+        (x, i) => !L_.slice(Math.max(0, i - 6), i).some(y => y.tur === x.tur && x.d - y.d <= aralik)
+      );
     ISR.isik = tekle(ISR.isik, 60);
-    ISR.radar = tekle(ISR.radar, 100);
+    ISR.kam = tekle(ISR.kam, 100);
   }
   isrCizSonra(0);
 }
@@ -206,10 +270,26 @@ function isrBildOku() {
 }
 
 // ---- çizim ----
-// İşaretin resmi; ad ve yaş yalnız yakından görünür (css/40)
+/* İşaretin resmi; ad ve yaş yalnız yakından görünür (css/40). Hız ölçen kamera sınır levhasıdır (sınırı bilinmiyorsa içinde kamerası), köşesinde
+   türünün simgesi durur */
 function isrResim(tur, x) {
   if (tur === 'isik') return '<svg><use href="#t-isik"/></svg>';
-  if (tur === 'radar') return '<b>' + (x.m || ik('radar-kamera')) + '</b>' + (x.m ? '<i>' + ik('radar-kamera') + '</i>' : '');
+  if (tur === 'kam') {
+    const [ad_, , , , simge] = ISR_KAM[x.tur],
+      m = isrHizMi(x) ? isrSinir(x) : 0,
+      ici = x.tur === 6 ? 'HGS' : x.tur === 2 ? '' : m || ik(simge);
+    return (
+      '<b class="t' +
+      x.tur +
+      '">' +
+      ici +
+      '</b>' +
+      (m && x.tur !== 2 ? '<i>' + ik(simge) + '</i>' : '') +
+      '<span>' +
+      esc(isrUcretMi(x) && x.ad ? yerAdKisa(x.ad) : ici === ad_ ? '' : ad_) + // "HGS" levhasının altına bir daha "HGS" yazılmaz
+      '</span>'
+    );
+  }
   if (tur === 'polis')
     return '<svg><use href="#t-' + (/jandarma/i.test(x.ad) ? 'jandarma' : 'polis') + '"/></svg><span>' + esc(yerAdKisa(x.ad)) + '</span>';
   const [, simge, ton] = ISR_BILD[x.no];
@@ -218,17 +298,29 @@ function isrResim(tur, x) {
 // Dokununca açılan kart (470)
 function isrDetay(tur, x) {
   if (tur === 'polis') return poiDetay({ ll: x.ll, tur: 'police', ad: x.ad });
-  const b = tur === 'bild' && ISR_BILD[x.no];
+  const b = tur === 'bild' && ISR_BILD[x.no],
+    K = tur === 'kam' && ISR_KAM[x.tur],
+    m = K && isrHizMi(x) ? isrSinir(x) : 0;
   poiDetay({
     ll: x.ll,
     tur: 'yer',
     yalin: 1,
-    ad: b ? b[3] : 'Radar',
-    alt: b ? (x.kim ? x.kim + ' bildirdi · ' : '') + isrYas(x.t) : 'Sabit hız kamerası' + (x.m ? ' · sınır ' + x.m + ' km/sa' : '')
+    ad: b ? b[3] : (isrUcretMi(x) && x.ad) || K[1],
+    alt: b
+      ? (x.kim ? x.kim + ' bildirdi · ' : '') + isrYas(x.t)
+      : [
+          isrUcretMi(x) && x.ad ? K[1] + ' · ' + K[2].toLocaleLowerCase('tr').replace('hgs', 'HGS') : K[2],
+          x.uz && kmYaz(x.uz),
+          m && 'sınır ' + m + ' km/sa',
+          x.yol
+        ]
+          .filter(Boolean)
+          .join(' · ')
   });
 }
-/* Haritanın baktığı yerdeki işaretler: bildirilenler ve radarlar uzaktan da, karakollar ve ışıklar yaklaşınca; güzergahtakiler daha erken.
-   Üst üste binen işaretlerden önemlisi kalır (ölçü harita kaydıkça değişmez). Değişmeyen işarete dokunulmaz */
+/* Haritanın baktığı yerdeki işaretler: bildirilenler ve kameralar uzaktan da, karakollar ve ışıklar yaklaşınca; güzergahtakiler daha erken.
+   İntikal kendi yolunda yürürken yalnız o yoldakiler çizilir (v261, kullanıcının isteği: "sadece yolumdakiler"). Üst üste binen işaretlerden
+   önemlisi kalır (ölçü harita kaydıkça değişmez). Değişmeyen işarete dokunulmaz */
 function isrCiz() {
   const a = poiAlan();
   if (!a) return;
@@ -258,7 +350,7 @@ function isrCiz() {
         icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="isr isr-' + tur + '">' + isrResim(tur, x) + '</div>' }),
         interactive: dokun,
         keyboard: false,
-        zIndexOffset: { isik: 100, polis: 200, radar: 300, bild: 350 }[tur]
+        zIndexOffset: { isik: 100, polis: 200, kam: 300, bild: 350 }[tur]
       });
       if (dokun) m.on('click', () => isrDetay(tur, x));
       ISR.m.set(kk, m);
@@ -267,15 +359,17 @@ function isrCiz() {
     if (tur === 'bild' && m.getElement()) yaz(m.getElement().querySelector('span'), isrYas(x.t, 1));
   };
   sinifYaz(map.getContainer(), 'isr-uzak', z < 11);
+  sinifYaz(map.getContainer(), 'isr-orta', z >= 12.5);
   sinifYaz(map.getContainer(), 'isr-yakin', z >= 14.5);
   ISR.bild.forEach(x => koy('bild', x, 30));
   if (ISR.v) {
-    const uzak = z < 11 ? 16 : 26;
-    if (z >= 7) ISR.radar.forEach(x => koy('radar', x, uzak));
-    if (z >= 9) ISR.radarT.forEach(x => koy('radar', x, uzak));
-    if (z >= 11.5) ISR.karT.forEach(x => koy('polis', x, 28));
+    const uzak = z < 11 ? 16 : 26,
+      yalniz = (watchId != null || CS.izle) && isrYolda() && !!ISR.imza;
+    if (z >= 7) ISR.kam.forEach(x => koy('kam', x, uzak));
+    if (z >= 9 && !yalniz) ISR.kamT.forEach(x => koy('kam', x, uzak));
+    if (z >= 11.5) (yalniz ? ISR.kar : ISR.karT).forEach(x => koy('polis', x, 28));
     if (z >= 12) ISR.isik.forEach(x => koy('isik', x, 22));
-    if (z >= 13.5)
+    if (z >= 13.5 && !yalniz)
       for (let n = Math.floor(g * 10); n <= Math.floor(k * 10); n++)
         for (let o = Math.floor(d * 10); o <= Math.floor(u * 10); o++) isrIsiklar(n + '_' + o).forEach(ll => koy('isik', { ll }, 22));
   }
@@ -284,6 +378,23 @@ function isrCiz() {
       ISR.ly.removeLayer(m);
       ISR.m.delete(kk);
     }
+  if (z >= 12.5) isrAdlar(z);
+}
+/* Yan yana duran kameraların adları birbirine biniyordu: başka bir simgeye ya da ada binen ad yazılmaz (yakınlaşınca görünür, dokununca kartında
+   yazar). Görünen ad harita kaydıkça yerini bırakmaz: işaretler konuluş sırasıyla bakılır */
+function isrAdlar(z) {
+  const M = [...ISR.m.values()].map(m => [map.project(m.getLatLng(), z), m.getElement() && m.getElement().firstElementChild]),
+    K = M.map(([p]) => [p.x - 14, p.y - 14, p.x + 14, p.y + 14]);
+  M.forEach(([p, e], i) => {
+    const s = e && e.matches(z < 14.5 ? '.isr-kam' : '.isr-kam,.isr-polis') && e.querySelector('span');
+    if (!s || !s.textContent) return;
+    const en = s.textContent.length * 6.4 + 10,
+      w = Math.min(en, 124) / 2,
+      a = [p.x - w, p.y + 18, p.x + w, p.y + (en > 124 ? 48 : 34)],
+      biner = K.some((b, j) => j !== i && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]);
+    sinifYaz(e, 'adsiz', biner);
+    if (!biner) K.push(a);
+  });
 }
 // Art arda istekleri birleştirir (araç giderken harita sürekli kayar)
 function isrCizSonra(ms) {
@@ -304,14 +415,14 @@ setInterval(() => {
 // ---- yaklaşırken uyarı ve paneldeki yol bilgisi ----
 // Araç güzergahın yolunda mı (değilse güzergahtaki uzaklıklar yazılmaz)
 const isrYolda = () => R.length > 1 && !offRoute && !CS.yanYol;
-/* Aracın uz metre önündeki radar ve bildirilenler, yakından uzağa: [{tur, x, m: kalan yol}]. ll, sp: konum ve hız (m/sn); güzergahta giderken
+/* Aracın uz metre önündeki kamera ve bildirilenler, yakından uzağa: [{tur, x, m: kalan yol}]. ll, sp: konum ve hız (m/sn); güzergahta giderken
    güzergah boyunca, başka yolda oturulan yolun önü boyunca, yol verisi yoksa gidiş yönünde aranır */
 function isrOnde(ll, sp, uz) {
   const A = [],
     al = (tur, x, m) => m > 0 && m < uz && A.push({ tur, x, m }),
     sirala = () => A.sort((a, b) => a.m - b.m);
   if (watchId != null && isrYolda()) {
-    ISR.radar.forEach(x => al('radar', x, x.d - prog));
+    ISR.kam.forEach(x => al('kam', x, x.d - prog));
     ISR.bild.forEach(x => x.d != null && al('bild', x, x.d - prog));
     return sirala();
   }
@@ -328,69 +439,148 @@ function isrOnde(ll, sp, uz) {
     if (YO.o) {
       on = on || yolOnu(YO.o, uz);
       const r = yolOnuBul(on, x.ll);
-      if (r.off < 35) return tur !== 'radar' || isrBuYaka(x.ll, on.P[r.i], on.P[r.i + 1], r.off) ? al(tur, x, r.d) : 0;
+      if (r.off < 60) return (tur === 'kam' ? isrBuYaka(x, on.P[r.i], on.P[r.i + 1], r.off) : r.off < 35) ? al(tur, x, r.d) : 0;
       if (on.C[on.C.length - 1] > uz * 0.9) return; // önümüzdeki yol biliniyor, işaret onun üstünde değil
     }
-    if (f < 30 && h * Math.sin((f * Math.PI) / 180) < 60) al(tur, x, h);
+    if (f < 30 && h * Math.sin((f * Math.PI) / 180) < 60 && (x.y == null || Math.abs(aciFark(x.y, yn)) < 60)) al(tur, x, h);
   };
-  ISR.radarT.forEach(x => bak('radar', x));
+  ISR.kamT.forEach(x => bak('kam', x));
   ISR.bild.forEach(x => bak('bild', x));
   return sirala();
 }
-/* Yaklaşılan radarı ve bildirileni bir kez söyler (aynı yer 20 dk içinde yeniden söylenmez). Her konumda çağrılır (390 onFix, 280 gpsFix);
-   ses: intikali yürüten ya da konvoyda araç olan telefonda; yalnız haritaya bakan telefonda yazı çıkar */
+/* Yaklaşılan kamerayı, gişeyi ve bildirileni türüyle bir kez söyler (aynı yer 20 dk içinde yeniden söylenmez). Her konumda çağrılır (390
+   onFix, 280 gpsFix); ses: intikali yürüten ya da konvoyda araç olan telefonda; yalnız haritaya bakan telefonda yazı çıkar */
 function isrUyar(ll, sp, ses) {
   ISR.on = null;
-  if ((!ISR.v && !ISR.bild.length) || yolMola()) return;
+  if ((!ISR.v && !ISR.bild.length) || yolMola()) return void (ISR.k = ISR.kOnce = null);
   isrGuzergah();
-  const A = isrOnde(ll, sp, 2000),
+  isrKoridor(ll, sp, ses);
+  const A = isrOnde(ll, sp, 2000).filter(y => y.tur !== 'kam' || ISR_KAM[y.x.tur][3]),
     S = Date.now(),
     kk = x => x.id || x.ll.join(),
-    yakin = Math.max(500, Math.min(1000, sp * 25)),
+    // gişe daha erken söylenir: araç yavaşlayacak
+    yakin = y => (y.tur === 'kam' && isrUcretMi(y.x) ? Math.max(700, Math.min(1500, sp * 45)) : Math.max(500, Math.min(1000, sp * 25))),
     // kendi bildirdiği yer, bildirdikten hemen sonra ona söylenmez
-    o = A.find(({ x, m }) => m < yakin && S - Math.max(ISR.uyari.get(kk(x)) || 0, x.ben ? x.t : 0) > 20 * 60000);
+    o = A.find(y => y.m < yakin(y) && S - Math.max(ISR.uyari.get(kk(y.x)) || 0, y.x.ben ? y.x.t : 0) > 20 * 60000);
   ISR.on = A[0] || null;
-  const soz = y => 'Dikkat, ' + (y.tur === 'radar' ? 'radar ileride' + (y.x.m ? ', azami hız ' + y.x.m : '') : ISR_BILD[y.x.no][4]);
-  if (ses && A[0] && ISR.soz !== soz(A[0])) sesHazirla((ISR.soz = soz(A[0]))).catch(() => {}); // zamanı gelince gecikmesin
+  if (ses && A[0] && ISR.soz !== isrSoz(A[0])) sesHazirla((ISR.soz = isrSoz(A[0]))).catch(() => {}); // zamanı gelince gecikmesin
   if (!o || !(sp > 3)) return;
   // yanındaki aynı tür işaretler (yolun iki yakasındaki radar) ayrıca söylenmez
-  A.forEach(y => y.tur === o.tur && hav(y.x.ll, o.x.ll) < 300 && ISR.uyari.set(kk(y.x), S));
+  A.forEach(y => y.tur === o.tur && y.x.tur === o.x.tur && hav(y.x.ll, o.x.ll) < 300 && ISR.uyari.set(kk(y.x), S));
   const m = Math.max(10, Math.round(o.m / 10) * 10) + ' m ileride';
-  if (o.tur === 'radar') {
-    toast('Radar ' + m + (o.x.m ? ' · hız sınırı ' + o.x.m : ''));
+  if (o.tur === 'kam') {
+    const [, ad_] = ISR_KAM[o.x.tur],
+      h = isrHizMi(o.x) && isrSinir(o.x);
+    toast((isrUcretMi(o.x) && o.x.ad ? yerAdKisa(o.x.ad) : ad_) + ' ' + m + (h ? ' · hız sınırı ' + h : ''));
   } else {
     toast(ISR_BILD[o.x.no][3] + ' ' + m + ' · ' + isrYas(o.x.t) + ' bildirildi');
   }
+  if (ses) soyle(isrSoz(o));
+  if (o.tur === 'kam' && isrUcretMi(o.x)) return; // gişe tehlike değildir
   titret([200, 100, 200]);
-  if (ses) {
-    soyle(soz(o));
-    sesCal([[1200, 0, 0.2]], 0.12);
-  }
+  if (ses) sesCal([[1200, 0, 0.2]], 0.12);
 }
-// Paneldeki yol bilgisi: bildirilen, sıradaki radar, 5 km içindeki ışıklar ve güzergâh üstündeki ilk yakıt / mola / yemek / hastane (dokununca ayrıntı)
+// Yaklaşılan işaretin sözü: "Dikkat, radar ileride, azami hız 90", "İleride HGS geçişi var"
+function isrSoz({ tur, x }) {
+  if (tur !== 'kam') return 'Dikkat, ' + ISR_BILD[x.no][4];
+  const s = ISR_KAM[x.tur][3],
+    m = isrHizMi(x) && isrSinir(x);
+  if (isrUcretMi(x)) return (x.ad ? 'ileride ' + yerAdKisa(x.ad) : s).replace(/^i/, 'İ');
+  return 'Dikkat, ' + s + (m ? ', azami hız ' + m : '');
+}
+/* Ortalama hız koridoru: iki ucundaki kameralar plakayı okur, aradaki ortalama hıza bakılır. Baştaki kameranın önünden geçince alınan yol ve
+   süre tutulur (ISR.k: {x: koridor, t: geçiş anı, m: alınan yol, h: ortalama km/sa}); ortalama sınırı aşıyorsa söylenir, sondaki kamerada biter */
+function isrKoridor(ll, sp, ses) {
+  const o = ISR.kOnce,
+    t = Date.now(),
+    d = o ? hav(o.ll, ll) : 0;
+  if (o && d < 5 && t - o.t < 90000) return; // duran araçta süre işler, yer değişmez
+  ISR.kOnce = { ll, t };
+  // konumsuz uzun aradan sonra ortalama bilinmez
+  if (!o || t - o.t > 90000 || d > 4000) return void (ISR.k = null);
+  // bu iki konum arasında kameranın önünden geçilen yer (0–1); geçilmediyse −1
+  const c = Math.cos((ll[0] * Math.PI) / 180) * 111320,
+    dx = (ll[1] - o.ll[1]) * c,
+    dy = (ll[0] - o.ll[0]) * 111320,
+    gecti = x => {
+      const ax = (x.ll[1] - o.ll[1]) * c,
+        ay = (x.ll[0] - o.ll[0]) * 111320,
+        u = (ax * dx + ay * dy) / (dx * dx + dy * dy),
+        uzak = Math.abs(ax * dy - ay * dx) / d;
+      return u > 0 && u <= 1 && uzak < 35 + d * 0.05 && (x.y == null || Math.abs(aciFark(x.y, aracYon(o.ll, ll))) < 60) ? u : -1;
+    },
+    K = ISR.k;
+  if (K) {
+    const u = gecti(K.x.s);
+    if (u >= 0) {
+      ISR.k = null;
+      if (ses) soyle('Hız koridoru bitti');
+    } else if ((K.m += d) > K.x.uz * 1.3 + 1000)
+      ISR.k = null; // başka yola sapıldı
+    else {
+      K.h = K.m > 200 ? (K.m / (t - K.t)) * 3600 : null;
+      const s = isrSinir(K.x.b);
+      if (ses && s && K.h > s + 1 && sp * 3.6 > s)
+        soyle('Koridordaki ortalama hızınız ' + Math.round(K.h) + ', azami hız ' + s, 'koridor', 2);
+    }
+  }
+  if (!ISR.k)
+    for (const x of ISR.korT) {
+      const u = Math.abs(x.b.ll[0] - ll[0]) < 0.05 && Math.abs(x.b.ll[1] - ll[1]) < 0.06 ? gecti(x.b) : -1;
+      if (u >= 0) ISR.k = { x, t: o.t + (t - o.t) * u, m: d * (1 - u), h: null };
+    }
+}
+// İşaretin ekrandaki yazısı: "Radar 650 m · sınır 90" (panel, şarj ekranı 795)
+const isrMesafe = m => (m < 1000 ? Math.max(0, Math.round(m / 10) * 10) + ' m' : ondalik(m / 1000, m < 9950 ? 1 : 0) + ' km');
+function isrYazi({ tur, x }, m) {
+  const s = tur === 'kam' && isrHizMi(x) && isrSinir(x);
+  return (
+    (tur !== 'kam' ? ISR_BILD[x.no][3] : isrUcretMi(x) && x.ad ? yerAdKisa(x.ad) : ISR_KAM[x.tur][0]) +
+    ' ' +
+    isrMesafe(m) +
+    (s ? ' · sınır ' + s : '')
+  );
+}
+// Koridorun içindeyken: "Hız koridoru · ortalama 104 · sınır 110 · 3,2 km" (kalan)
+function isrKorYazi() {
+  const { x, m, h } = ISR.k,
+    s = isrSinir(x.b);
+  return 'Hız koridoru' + (h ? ' · ortalama ' + Math.round(h) : '') + (s ? ' · sınır ' + s : '') + ' · ' + isrMesafe(Math.max(0, x.uz - m));
+}
+const isrKorAsti = () => !!ISR.k && ISR.k.h > (isrSinir(ISR.k.x.b) || 999) + 1;
+// Paneldeki yol bilgisi: hız koridoru, bildirilen, sıradaki kamera ve gişe, 5 km içindeki ışıklar ve güzergâh üstündeki ilk yakıt / mola / yemek / hastane (dokununca ayrıntı)
 function yolBilgiYaz() {
   const el = $('yolBilgi');
   if (!el) return;
   isrGuzergah();
-  const mesafe = m => (m < 1000 ? Math.max(0, Math.round(m / 10) * 10) + ' m' : ondalik(m / 1000, m < 9950 ? 1 : 0) + ' km');
+  const mesafe = isrMesafe;
   /* çip yazısı: dar sütuna sığmazsa "…" ile kısalır; gizli ön ek ekran okuyucuya neyin yazıldığını söyler */
   const yazi = (gizli, gorunen) =>
     '<span class="hrt-yazi">' + (gizli ? '<span class="gorunmez">' + gizli + '</span>' : '') + gorunen + '</span>';
   const cip = (simge, gizli, gorunen, ton) =>
     '<span class="cip' + (ton ? ' ' + ton : '') + '">' + ik(simge) + yazi(gizli, gorunen) + '</span>';
-  const bCip = (b, m) => cip(ISR_BILD[b.no][1], '', ISR_BILD[b.no][3] + ' ' + mesafe(m), ISR_BILD[b.no][2]);
+  const bCip = (x, m) => cip(ISR_BILD[x.no][1], '', isrYazi({ tur: 'bild', x }, m), ISR_BILD[x.no][2]),
+    kCip = (x, m) => cip(ISR_KAM[x.tur][4], '', esc(isrYazi({ tur: 'kam', x }, m)), !isrUcretMi(x) && m < 1000 ? 'tehlike' : '');
   let t = '',
     yakin = false;
+  if (ISR.k) {
+    yakin = true;
+    t += cip('koridor', '', isrKorYazi(), isrKorAsti() ? 'tehlike' : 'uyari');
+  }
   if (isrYolda()) {
     const b = ISR.bild.filter(x => x.d != null && x.d > prog).sort((x, y) => x.d - y.d)[0];
     if (b) t += bCip(b, b.d - prog);
     yakin = !!b && b.d - prog < 2000;
     if (ISR.v) {
-      const r = ISR.radar.find(x => x.d > prog - 30),
+      const ilk = f => ISR.kam.find(x => x.d > prog - 30 && x.tur !== 2 && f(x)),
+        r = ilk(x => !isrUcretMi(x)),
+        g = ilk(isrUcretMi),
         n = ISR.isik.filter(x => x.d > prog - 20 && x.d < prog + 5000).length;
-      yakin = yakin || (!!r && r.d - prog < 2000);
       // olmayan yazılmaz ("radar yok", "ışık yok" kutuları boşuna yer tutuyordu: v256)
-      if (r) t += cip('radar-kamera', 'Radar ', mesafe(r.d - prog) + (r.m ? ' · sınır ' + r.m : ''), r.d - prog < 1000 ? 'tehlike' : '');
+      for (const x of [r, g && g.d - prog < 10000 && g].filter(Boolean).sort((a, b) => a.d - b.d)) {
+        yakin = yakin || x.d - prog < 2000;
+        t += kCip(x, x.d - prog);
+      }
       if (n) t += cip('trafik-isigi', 'Trafik ışığı: ', n + ' ışık (5 km)');
     }
     try {
@@ -417,7 +607,7 @@ function yolBilgiYaz() {
     // güzergahın dışında: yalnız önümüzdeki yolda görülen
     const { tur, x, m } = ISR.on;
     yakin = true;
-    t = tur === 'radar' ? cip('radar-kamera', 'Radar ', mesafe(m) + (x.m ? ' · sınır ' + x.m : ''), m < 1000 ? 'tehlike' : '') : bCip(x, m);
+    t += tur === 'kam' ? kCip(x, m) : bCip(x, m);
   }
   if (t) t = '<div class="cipler hrt-yol">' + t + '</div>';
   sinifYaz(el, 'radarli', yakin && watchId != null); // küçük panelde yalnız yaklaşan radar ve bildirilen görünür

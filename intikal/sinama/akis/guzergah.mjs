@@ -1938,8 +1938,10 @@ async function sure(o) {
     for (const r of y.routes || []) {
       r.duration = 0;
       r.legs.forEach((l, i) => {
-        const p = y.waypoints[i].location;
-        l.duration = l.distance / (mesafe([p[1], p[0]], [+hizli[4], +hizli[5]]) < 3000 ? hizlar[0] : hizlar[1]);
+        const p = y.waypoints[i].location,
+          h = mesafe([p[1], p[0]], [+hizli[4], +hizli[5]]) < 3000 ? hizlar[0] : hizlar[1];
+        l.duration = l.distance / h;
+        l.steps.forEach(s => (s.duration = s.distance / h)); // yol artık dönüşleriyle istenir (v261)
         r.duration += l.duration;
       });
     }
@@ -1973,16 +1975,16 @@ async function sure(o) {
     dogrula(yakin(pl, olmali[2], 3), 'plan aynı yola aynı süreyi yazmalı: ' + pl + ' / ' + Math.round(olmali[2]));
     adim('plan da aynı süreyi yazıyor: ' + pl + ' dk');
 
-    // v259'dan kalan telefon: yol saklı, hızı yok → çizgi yeniden istenmez, hız arka planda bir kez sorulur
-    await p.evaluate(() => localStorage.removeItem('it_rbV'));
+    // v259'dan kalan telefon: yol saklı, hızı ve dönüşleri (v261) yok → arka planda her bacak için bir kez sorulur
+    await p.evaluate(() => (localStorage.removeItem('it_rbV'), localStorage.removeItem('it_rbM')));
     const yolIste = () => o.sunucu.istekBul(k => /project-osrm/.test(k.ad + k.yol)),
       once = yolIste().length;
     await A.yenilenmeBekle(() => p.evaluate(() => void setTimeout(() => location.reload(), 50)));
     await bekle(async () => yakin(dk(await ana()), olmali[2], 3), { zamanAsimi: 20000, aciklama: 'eski kayıtlı yolun süresi düzelmeli' });
     const istek = yolIste().slice(once);
     dogrula(
-      istek.length === 3 && istek.every(k => /overview=false/.test(k.yol)),
-      'her bacağın hızı bir kez, çizgisiz sorulmalı: ' + istek.map(k => k.yol)
+      istek.length === 3 && istek.every(k => /steps=true/.test(k.yol)),
+      'her bacağın hızı ve dönüşleri bir kez sorulmalı: ' + istek.map(k => k.yol)
     );
     adim('önceden saklanan yolun süresi de açılışta kendiliğinden düzeldi');
     await o.kapat(A);

@@ -88,7 +88,7 @@ function asistanAnla(ham) {
       /(polis|jandarma|trafik ekibi)\w*( \w+)? (kontrol|cevirme|uygulama)|cevirme var|(polis|jandarma)\w* (var|gordu|duruyor|bekliyor|cevir|durdur)/,
       'Jandarma/polis kontrolü'
     ],
-    [/\bradar\w*( \w+)? (var|gordu|bildir|haber)/, 'Radar var'],
+    [/\b(radar|hiz kamera)\w*( \w+)? (var|gordu|bildir|haber)/, 'Radar var'],
     [AS_YOLDA[11], 'Yol çalışması'],
     [/(yogun|sikis\w*) trafik|trafik\w* (cok )?(yogun|sikis|var\b)/, 'Trafik yoğun']
   ];
@@ -118,7 +118,12 @@ function asistanAnla(ham) {
     if ((bildirme || kalan !== s) && BT.some(x => x[0].test(s))) return { tip: 'olmaz', ne: 'bildir' };
   }
   // "ileride radar var mı", "kaza var mı", "yol kapalı mı": yolda bildirilenlerden söylenir (v259: havayı okuyordu)
-  if (!/(bildir|haber ver|rapor|ilet)/.test(s) && (asSoruMu(s) || goster || /^(ileride(ki)? |yakin(da)?(ki)? )?radar(lar)?$/.test(s))) {
+  if (
+    !/(bildir|haber ver|rapor|ilet)/.test(s) &&
+    (asSoruMu(s) ||
+      goster ||
+      /^(ileride(ki)? |yakin(da)?(ki)? )?(radar|((hiz|kirmizi isik) )?kamera|hiz koridoru?|gise|hgs)(lar|ler)?i?$/.test(s))
+  ) {
     const no = Object.keys(AS_YOLDA).find(x => AS_YOLDA[x].test(s));
     if (no) return { tip: 'yolSoru', no: +no };
   }
@@ -543,28 +548,33 @@ const AS_SORU =
 function asSoruMu(s) {
   return AS_SORU.test(s.replace(/(\w+[aeiu]r) m[iu]s[iu]n\w*/g, '$1'));
 }
-/* Yolda bildirilenlerin sözleri (ISR_BILD sırası, 110). "kaza" ayrı sözcüktür: "Kazan'a ne kadar yol var" kaza bildirimi oluyordu (v259) */
+/* Yolda bildirilenlerin sözleri (ISR_BILD sırası, 110). "kaza" ayrı sözcüktür: "Kazan'a ne kadar yol var" kaza bildirimi oluyordu (v259).
+   18 hız ölçen kameralar; 104 kırmızı ışık kamerası ve 107 HGS, gişe yalnız sorulur (v261) */
 const AS_YOLDA = {
-  18: /\bradar/,
+  104: /kirmizi isik/,
+  107: /\bhgs|\bogs|\bgise|ucretli gecis/,
+  18: /\bradar|\bkoridor|^(?!.*kirmizi isik).*\bkamera/,
   10: /\bkaza(yi|ya|da|dan|si|li|lar\w*)?\b/,
   12: /\byol\w*( \w+){0,3} kapa(li|n)|\bkapali yol/,
   13: /(polis|jandarma|trafik ekibi)\w*( \w+)? (kontrol|cevirme|uygulama)|\bcevirme/,
   11: /\byol\w* (yapim )?calisma/,
   9: /\btrafik\w* (var|yogun|sikis|nasil|nerede|ne durumda|acik)|(yogun|sikis\w*) trafik/
 };
-/* Yolda bildirilenler ve radar için söylenecek cümle. Güzergahta giderken önümüzdekiler (ll verilmez), değilse ll'nin 50 km çevresi */
+/* Yolda bildirilenler, kameralar ve gişeler için söylenecek cümle. Güzergahta giderken önümüzdekiler (ll verilmez), değilse ll'nin 50 km
+   çevresi */
 function asYolCevap(no, ll) {
   const radar = no === 18,
+    kam = { 18: isrHizMi, 104: x => x.tur === 4, 107: isrUcretMi }[no],
     L_ = ISR.bild
       .filter(x => +x.no === no)
-      .concat(radar ? (ll ? ISR.radarT : ISR.radar) : [])
+      .concat(kam ? (ll ? ISR.kamT : ISR.kam).filter(x => x.tur !== 2 && kam(x)) : [])
       .map(x => ({ x, m: ll ? hav(ll, x.ll) : x.d == null ? -1 : x.d - prog }))
       .filter(y => y.m > 0 && y.m < (ll ? 50000 : Infinity))
       .sort((a, b) => a.m - b.m),
     ad_ = { 9: 'yoğun trafik', 10: 'kaza', 11: 'yol çalışması', 12: 'kapalı yol', 13: 'polis kontrolü' }[no];
   if (!L_.length)
-    return radar
-      ? (ll ? 'Yakında' : 'Önünüzde') + ' bilinen sabit radar yok.'
+    return kam
+      ? (ll ? 'Yakında' : 'Önünüzde') + ' bilinen ' + { 18: 'sabit radar', 104: 'kırmızı ışık kamerası', 107: 'gişe' }[no] + ' yok.'
       : (ll ? 'Yakında' : 'Önünüzde') + ' bildirilmiş ' + ad_ + ' yok.';
   const { x, m } = L_[0],
     uz = asKm(m) + (ll ? ' uzakta' : ' ileride');
@@ -577,9 +587,15 @@ function asYolCevap(no, ll) {
           .replace(/\bsa\b/, 'saat')
           .replace(/\bdk\b/, 'dakika') +
         '.'
-    : (L_.length > 1 && !ll ? 'Önünüzde ' + L_.length + ' radar var, ilki ' : 'En yakın radar ') +
+    : (L_.length > 1 && !ll
+        ? 'Önünüzde ' + L_.length + ' ' + { 18: 'hız kamerası', 104: 'kırmızı ışık kamerası', 107: 'ücretli geçiş' }[no] + ' var, ilki '
+        : 'En yakını ') +
         uz +
-        (x.m ? ', hız sınırı ' + x.m : '') +
+        ' ' +
+        (isrUcretMi(x) && x.ad
+          ? yerAdKisa(x.ad)
+          : ISR_KAM[x.tur][1].replace(/^\S+/, s => (/HGS/.test(s) ? s : s.toLocaleLowerCase('tr')))) +
+        (isrHizMi(x) && isrSinir(x) ? ', hız sınırı ' + isrSinir(x) : '') +
         '.';
 }
 /* Sözün rx'e uyan yerinden sonrası olumsuz mu: "molayı bitirme", "yola devam etmiyoruz". Önceki söz sayılmaz ("acele etme, mola ver"); adlar

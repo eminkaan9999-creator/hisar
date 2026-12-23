@@ -94,6 +94,15 @@ body.sarjda .toast.altta {
 .srj-ic.yonlu .srj-hiz b {
   font-size: clamp(48px, 10vh, 72px);
 }
+.srj-kam {
+  font-size: var(--y20);
+  font-weight: 600;
+  color: #d5d1bf;
+  font-variant-numeric: tabular-nums;
+}
+.srj-kam.tehlike {
+  color: #ef7d6b;
+}
 .srj-sira b {
   display: block;
   margin-top: 2px;

@@ -269,7 +269,7 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
 
 /* ── Trafik ışığı, radar, karakol ve yolda bildirilenler (110) ──
    Yoldaki tabelaların renkleri (--t-…); harita türü ve görünüm değişse de aynı kalır, beyaz kenar koyu haritada da seçilir. Dokunma alanı
-   ::before ile 44 px. .isr-uzak: yakınlık < 11, .isr-yakin: ≥ 14,5 */
+   ::before ile 44 px. .isr-uzak: yakınlık < 11, .isr-orta: ≥ 12,5, .isr-yakin: ≥ 14,5. Kamera türleri t0…t7: 110 ISR_KAM */
 .isr {
   position: relative;
   width: 0;
@@ -320,22 +320,58 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   width: 30px;
   height: 30px;
 }
-.isr-radar > b {
+.isr-kam > b {
   border: 3.5px solid var(--t-kirmizi);
   background: var(--t-zemin);
   color: var(--t-yazi);
   font: 700 11px/1 var(--yazi-ailesi);
   letter-spacing: -0.4px;
 }
-.isr-yakin .isr-radar > b {
+.isr-yakin .isr-kam > b {
   font-size: 13px;
 }
-.isr-radar > b > .ik {
+.isr-kam > b > .ik {
   width: 15px;
   height: 15px;
   stroke-width: 2.4;
 }
-.isr-radar > i {
+/* koridorun sonu: sınırın bittiğini gösteren levha gibi eğik çizgili */
+.isr-kam > b.t2 {
+  border-color: var(--t-yazi);
+  background: linear-gradient(135deg, var(--t-zemin) 44%, var(--t-yazi) 44% 56%, var(--t-zemin) 56%);
+}
+.isr-kam > b.t4 {
+  border-color: var(--t-zemin);
+  background: var(--t-kirmizi);
+  color: var(--t-zemin);
+}
+/* HGS ve gişe: mavi bilgi levhası */
+.isr-kam > b:is(.t6, .t7) {
+  top: -11px;
+  left: -17px;
+  width: 34px;
+  height: 22px;
+  border: 1.5px solid var(--t-zemin);
+  border-radius: 6px;
+  background: var(--t-mavi);
+  color: var(--t-zemin);
+  letter-spacing: 0.2px;
+}
+.isr-kam > b.t7 {
+  left: -12px;
+  width: 24px;
+}
+.isr-yakin .isr-kam > b:is(.t6, .t7) {
+  top: -13px;
+  left: -20px;
+  width: 40px;
+  height: 26px;
+}
+.isr-yakin .isr-kam > b.t7 {
+  left: -14px;
+  width: 28px;
+}
+.isr-kam > i {
   display: none;
   top: 5px;
   left: 6px;
@@ -347,15 +383,15 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   color: var(--t-zemin);
   place-items: center;
 }
-.isr-yakin .isr-radar > i {
+.isr-yakin .isr-kam > i {
   display: grid;
 }
-.isr-radar > i > .ik {
+.isr-kam > i > .ik {
   width: 10px;
   height: 10px;
   stroke-width: 2.8;
 }
-.isr-uzak .isr-radar > b {
+.isr-uzak .isr-kam > b {
   font-size: 0;
   transform: scale(0.55);
 }
@@ -392,7 +428,8 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.isr-yakin .isr-polis > span {
+.isr-yakin .isr-polis:not(.adsiz) > span,
+.isr-orta .isr-kam:not(.adsiz) > span:not(:empty) {
   display: -webkit-box;
 }
 .leaflet-container:not(.isr-uzak) .isr-bild > span {

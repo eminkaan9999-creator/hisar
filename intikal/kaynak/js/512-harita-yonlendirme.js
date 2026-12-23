@@ -236,7 +236,23 @@ function ygListe(G, C, HL, bag) {
 /* ---- Güzergahın dönüşleri ----
    R: listenin kurulduğu çizgi, L: dönüşler, B: dönüşleri bilinen bölümleri, ek: buradan varışa istenen tarif (393 syViaBul), S: söylenenler,
    dis: araç çizgiden ayrıldı (dönüşü kaçırdı, yandaki yola girdi), g: sıradaki dönüş (ygGun), ok: haritadaki ok */
-const YG = { R: null, L: [], B: [], ek: null, S: {}, dis: 0, disN: 0, g: null, fixT: 0, no: '', gec: null, bas: 1, ok: null, okK: '' };
+const YG = {
+  R: null,
+  L: [],
+  B: [],
+  ek: null,
+  S: {},
+  dis: 0,
+  disN: 0,
+  g: null,
+  fixT: 0,
+  no: '',
+  gec: null,
+  bas: 1,
+  ok: null,
+  okK: '',
+  sozT: 0
+};
 /* Güzergahın bilinen dönüşleri: [{ H: gidiş sırasıyla dönüşler, a, b: güzergahın bu metreleri arasındakiler; oradaki bütün dönüşler }] */
 function ygHavuz() {
   const P = rotaNoktalari(),
@@ -341,10 +357,16 @@ const ygMesafe = u => (u < 25 ? 'Şimdi' : u < 95 ? Math.round(u / 10) * 10 + ' 
 
 /* ---- Ses ---- */
 // "800 metre", "2 kilometre", "2 buçuk kilometre" (158 okur)
-const ygMesafeSoz = u =>
-  u < 950
+function ygMesafeSoz(u) {
+  return u < 950
     ? (u < 95 ? Math.round(u / 10) * 10 : Math.round(u / 50) * 50) + ' metre'
     : (u < 9500 ? String(Math.round(u / 500) / 2).replace('.', ',') : Math.round(u / 1000)) + ' kilometre';
+}
+// Tarifin sözü; saati tutulur: öbür sözler (160 sesKontrol) ardından gelir
+function ygSoyle(t) {
+  YG.sozT = Date.now();
+  return soyle(t);
+}
 /* Dönüşü zamanında söyler: hızlı yolda 2 km ve 800 m, kent dışında 1 km ve 400 m, kentte 250 m kala; bir de dönüşün dibinde (≈6 sn önce).
    Her uyarı dönüş başına bir kez. Uzun düz yolda dönüşten sonra "D400 üzerinde 45 kilometre devam edin" denir. */
 function ygSes(g) {
@@ -368,33 +390,33 @@ function ygSes(g) {
   if (YG.gec && (YG.gec.bas || g.once > 150 || Date.now() - YG.gec.t > 15000)) {
     const bas = YG.gec.bas;
     YG.gec = null;
-    if (u > 5000) return soyle((g.yol ? g.yol.split(' · ')[0] + ' üzerinde ' : '') + ygMesafeSoz(u) + ' devam edin');
+    if (u > 5000) return ygSoyle((g.yol ? g.yol.split(' · ')[0] + ' üzerinde ' : '') + ygMesafeSoz(u) + ' devam edin');
     if (bas && u > U[1] * 1.1 && !m.az) {
       S.a = 1;
-      return soyle(soz(ygMesafeSoz(u), 1));
+      return ygSoyle(soz(ygMesafeSoz(u), 1));
     }
   }
   // varışı "varıldı" sözü (450) söyler; burada yalnız hangi yanda olduğu
   if (m.t === 'e') {
-    if (u <= 450 && !S.c && m.e !== 'Varış noktası') soyle(soz(ygMesafeSoz(Math.max(50, u)), 0));
+    if (u <= 450 && !S.c && m.e !== 'Varış noktası') ygSoyle(soz(ygMesafeSoz(Math.max(50, u)), 0));
     if (u <= 450) S.c = 1;
     return;
   }
   if (u <= dip) {
     if (S.c) return;
     S.a = S.b = S.c = 1;
-    return soyle(soz('', !S.ad) + ardi);
+    return ygSoyle(soz('', !S.ad) + ardi);
   }
   if (m.az) return;
   if (u <= U[1] && u > dip + 60 && !S.b) {
     S.a = S.b = 1;
-    soyle(soz(ygMesafeSoz(u), 1) + ardi);
+    ygSoyle(soz(ygMesafeSoz(u), 1) + ardi);
     S.ad = 1;
     // dönüşün dibinde söylenecek söz önceden üretilir (160)
     sesHazirla(soz('', 0) + ardi).catch(() => {});
   } else if (U[0] && u <= U[0] && u > U[0] * 0.6 && !S.a) {
     S.a = 1;
-    soyle(soz(ygMesafeSoz(u), 1));
+    ygSoyle(soz(ygMesafeSoz(u), 1));
   }
 }
 

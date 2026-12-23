@@ -1,7 +1,10 @@
-// sinama/akis/isaret.mjs — haritadaki işaretler (110: ışık, radar, karakol, yolda bildirilenler) ve yola oturan araç (026) (v253):
+// sinama/akis/isaret.mjs — haritadaki işaretler (110: ışık, kamera, gişe, karakol, yolda bildirilenler) ve yola oturan araç (026) (v253):
 //   harita   güvenli modda, uygulamanın kendi dosyasıyla (harita-tr/isaret-….json.gz): büyük şehirde ışık, radar ve karakollar çizilir;
 //            dokununca kart; uzaklaşınca ışıklar kalkar; hiçbir sunucu isteği yok
 //   radar    güzergahtaki radar bir kez söylenir (uzaklık, sınır), panelde görünür; geçilince kalkar
+//   tur      her kameranın türü (v261): radar, hız koridoru, kırmızı ışık, gezici radar, HGS, gişe kendi adıyla yazılır ve söylenir; karşı yönün
+//            kamerası söylenmez; sınır aracın sınıfınadır; koridorda ortalama hız ölçülür
+//   yalniz   intikal kendi yolunda yürürken yalnız o yolun işaretleri çizilir; durdurulunca hepsi
 //   yan      başka yolda giderken (güzergah o yola uyarlanırken de, 393): önümüzdeki yolun radarı söylenir, yan yoldaki ve geçilen söylenmez
 //   bildir   bir telefonda "Yolda bildir" → öbür telefonun haritasında görünür, yaklaşınca söylenir; bildirene söylenmez; süresi dolan
 //            (kaza: 3 saat) çizilmez, dolmayan (yol çalışması: 24 saat) çizilir
@@ -90,7 +93,7 @@ async function kur(telefonlar, sec = {}) {
 const bildirimler = (t, kalip) => t.page.evaluate(k => [...new Set(window.__bil.filter(x => new RegExp(k).test(x)))], kalip.source);
 const isaretSay = t =>
   t.page.evaluate(() =>
-    Object.fromEntries(['isik', 'radar', 'polis', 'bild'].map(x => [x, document.querySelectorAll('#map .isr-' + x).length]))
+    Object.fromEntries(['isik', 'kam', 'polis', 'bild'].map(x => [x, document.querySelectorAll('#map .isr-' + x).length]))
   );
 const ANA = cizgi(NOKTALAR), // güzergah
   KOSUT = { ...ANA, L: ANA.L.map(([, b]) => [YAN, b]) }; // öbür yol, aynı boylamlar
@@ -103,7 +106,7 @@ const yoldanSapma = t =>
         return [r.left, r.top];
       },
       A = document.querySelector('#map .hrt-arac'),
-      L = [...document.querySelectorAll('#map .isr-radar')].map(yeri);
+      L = [...document.querySelectorAll('#map .isr-kam')].map(yeri);
     if (!A || L.length < 2) return null;
     // yan yana iki işaret (en yakın çift) 400 m'dir
     let px = Infinity,
@@ -171,7 +174,7 @@ await bolum(
       { zamanAsimi: 40000, aciklama: 'uzaklaşınca ışıklar kalkmadı' }
     );
     const u = await isaretSay(A);
-    dogrula(u.radar >= 1 && u.radar + u.polis <= 220, 'uzak görünüm: ' + JSON.stringify(u));
+    dogrula(u.kam >= 1 && u.kam + u.polis <= 220, 'uzak görünüm: ' + JSON.stringify(u));
     dogrula(!A.hatalar().length, 'hata: ' + A.hatalar());
     console.log('  yakın ' + JSON.stringify(n) + ' · uzak ' + JSON.stringify(u));
   },
@@ -200,9 +203,9 @@ await bolum(
     // sesli yardımcı "ileride radar var mı", "kaza var mı" (770 asYolCevap)
     const soz = await p.evaluate(() => [asYolCevap(18), asYolCevap(10), asYolCevap(18, [39.7, 34.51]), asYolCevap(18, [41, 40])]);
     dogrula(
-      /^Önünüzde 2 radar var, ilki 1,\d kilometre ileride, hız sınırı 90\.$/.test(soz[0]) &&
+      /^Önünüzde 2 hız kamerası var, ilki 1,\d kilometre ileride radar, hız sınırı 90\.$/.test(soz[0]) &&
         soz[1] === 'Önünüzde bildirilmiş kaza yok.' &&
-        /^En yakın radar \d,\d kilometre uzakta, hız sınırı 90\.$/.test(soz[2]) &&
+        /^En yakını \d,\d kilometre uzakta radar, hız sınırı 90\.$/.test(soz[2]) &&
         soz[3] === 'Yakında bilinen sabit radar yok.',
       'sesli yardımcının cevapları: ' + JSON.stringify(soz)
     );
@@ -224,6 +227,177 @@ await bolum(
     dogrula(!A.hatalar().length, 'hata: ' + A.hatalar());
   },
   'güzergahtaki radar bir kez söylendi, geçilince kalktı; karşı yakanınki söylenmedi'
+);
+
+/* Kameraların türü. Yol doğuya gider (90°), araç otobüs. Metreler: 2000 karşı yönün radarı (y: 270), 3000 kırmızı ışık kamerası, 5000-11000 hız
+   koridoru (90: bölünmemiş yolun otomobil sınırı, otobüse 80), 13000 gezici radar, 15500 HGS geçişi, 18000 adı olan gişe, 20000 sınıf sınırları
+   yazılı radar (otobüs 70) */
+const TURLER = {
+  kamera: [
+    { ll: yer(2000, EN, 8), tur: 0, m: 50, y: 270 },
+    { ll: yer(3000, EN, -8), tur: 4, y: 90 },
+    { ll: yer(13000, EN, -8), tur: 5 },
+    { ll: yer(15500, EN, 4), tur: 6, y: 90 },
+    { ll: yer(16800, EN, -20), tur: 7, ad: 'Rampa Gişeleri', y: 90, pay: 12 }, // yandaki bağlantı yolunun gişesi: söylenmez
+    { ll: yer(18000, EN, 30), tur: 7, ad: 'Ilıca Gişeleri', yol: 'O-5' },
+    { ll: yer(20000, EN, -8), tur: 0, m: [110, 70, 85, 95, 100], y: 90, yol: 'D400' }
+  ],
+  koridor: [[{ ll: yer(5000, EN, -6), m: 90, y: 90, yol: 'D400' }, { ll: yer(11000, EN, -6), m: 90, y: 90 }, 6000]]
+};
+const sozTut = () => {
+  window.__sozler = [];
+  const bos = () => {};
+  Object.defineProperty(window, 'speechSynthesis', {
+    configurable: true,
+    value: {
+      speak(u) {
+        if (u.text.trim()) window.__sozler.push(u.text);
+        setTimeout(() => u.onend && u.onend({}), 50);
+      },
+      cancel: bos,
+      resume: bos,
+      pause: bos,
+      addEventListener: bos,
+      removeEventListener: bos,
+      getVoices: () => [{ lang: 'tr-TR', name: 'Türkçe', default: true, localService: true }]
+    }
+  });
+};
+
+await bolum(
+  'tur',
+  async () => {
+    const d = await kur(
+      {
+        A: {
+          konum: yer(0),
+          isaret: TURLER,
+          onceBetik: sozTut,
+          depo: { it_sesTur: 'telefon', it_ses: 1, it_aracim: { im: '', i: -1, p: '', t: 'Otobüs' } }
+        }
+      },
+      { saat: Date.now() }
+    );
+    const [A] = d.T,
+      p = A.page,
+      yazi = async () => (await p.textContent('#yolBilgi')).replace(/\s+/g, ' ').trim(),
+      git = (dan, a, hiz = 22) => surus(A, ANA, { dan, a, hiz, adimSn: 5 }),
+      Y = {};
+    await intikalBaslat(A);
+    await git(0, 1500);
+    Y.kirmizi = await yazi();
+    await git(1610, 4200);
+    Y.koridorOnce = await yazi();
+    await git(4310, 8000, 28); // 100 km/sa: sınır 80
+    Y.koridor = await yazi();
+    await git(8140, 12000, 28);
+    Y.gezici = await yazi();
+    await git(12140, 14500);
+    Y.hgs = await yazi();
+    await git(14610, 17000);
+    Y.gise = await yazi();
+    await git(17110, 19300);
+    Y.sinif = await yazi();
+    await git(19410, 19800);
+    const B = await bildirimler(A, /m ileride/),
+      S = (await p.evaluate(() => window.__sozler)).filter(x => /kamera|radar|koridor|HGS|he ge se|gişe/i.test(x));
+    dogrula(/Kırmızı ışık 1,[4-6] km/.test(Y.kirmizi), 'kırmızı ışık kamerası panelde: ' + Y.kirmizi);
+    dogrula(/Hız koridoru \d+ m · sınır 80/.test(Y.koridorOnce), 'koridorun başı panelde: ' + Y.koridorOnce);
+    dogrula(/Hız koridoru · ortalama (9[6-9]|10[0-4]) · sınır 80 · 3,[0-2] km/.test(Y.koridor), 'koridorda ortalama hız: ' + Y.koridor);
+    dogrula(!/koridor/i.test(Y.gezici) && /Gezici radar 1,[0-1] km|Gezici radar \d+ m/.test(Y.gezici), 'koridor bitince: ' + Y.gezici);
+    dogrula(/HGS 1,[0-1] km|HGS \d+ m/.test(Y.hgs), 'HGS panelde: ' + Y.hgs);
+    dogrula(/Ilıca Gişeleri 1,[0-1] km|Ilıca Gişeleri \d+ m/.test(Y.gise), 'gişe adıyla: ' + Y.gise);
+    dogrula(/Radar \d+ m · sınır 70/.test(Y.sinif), 'sınır aracın sınıfına göre olmalı (otobüs): ' + Y.sinif);
+    const ayni = (a, b, ne) =>
+      dogrula(a.length === b.length && a.every((x, i) => b[i].test(x)), ne + ':\n' + a.join('\n') + '\nolmalı:\n' + b.join('\n'));
+    ayni(
+      B,
+      [
+        /^Kırmızı ışık kamerası \d+ m ileride$/,
+        /^Ortalama hız koridoru \d+ m ileride · hız sınırı 80$/,
+        /^Gezici radar noktası \d+ m ileride$/,
+        /^HGS geçişi \d+ m ileride$/,
+        /^Ilıca Gişeleri \d+ m ileride$/,
+        /^Radar \d+ m ileride · hız sınırı 70$/
+      ],
+      'bildirimler'
+    );
+    ayni(
+      S,
+      [
+        /^Dikkat, ileride kırmızı ışık kamerası var$/,
+        /^Dikkat, ileride ortalama hız koridoru başlıyor, azami hız seksen$/,
+        /^Koridordaki ortalama hızınız .*, azami hız seksen$/, // sınır aşıldıkça iki dakikada bir
+        /^Koridordaki ortalama hızınız .*, azami hız seksen$/,
+        /^Hız koridoru bitti$/,
+        /^Dikkat, ileride gezici radar noktası var$/,
+        /^İleride he ge se geçişi var$/,
+        /^İleride Ilıca Gişeleri$/,
+        /^Dikkat, radar ileride, azami hız yetmiş$/
+      ],
+      'sözler'
+    );
+    // haritada kendi adıyla ve kartında
+    for (const [m, ad] of [
+      [18000, 'Ilıca Gişeleri'],
+      [20000, 'Radar']
+    ]) {
+      await p.evaluate(ll => yerOdakla(ll), yer(m));
+      await p
+        .waitForFunction(a => [...document.querySelectorAll('#map .isr-kam > span')].some(e => e.textContent === a), ad, { timeout: 8000 })
+        .catch(() => {});
+      const H = await p.evaluate(() => [...document.querySelectorAll('#map .isr-kam > span')].map(e => e.textContent));
+      dogrula(H.includes(ad), 'haritadaki adlar (' + ad + '): ' + JSON.stringify(H));
+    }
+    await p.locator('#map .isr-kam', { hasText: 'Radar' }).last().dispatchEvent('click');
+    await p.waitForSelector('#ovPoi.open');
+    const k = (await p.textContent('#pdBas')).trim();
+    dogrula(/^RadarSabit hız kamerası · sınır 70 km\/sa · D400$/.test(k), 'kameranın kartı: ' + k);
+    await pencereKapat(A, 'ovPoi');
+    // sesli yardımcı: türüne göre
+    const soz = await p.evaluate(() => [asYolCevap(107, [39.7, 34.72]), asYolCevap(104, [39.7, 34.55]), asYolCevap(107)]);
+    dogrula(
+      /^En yakını (\d,\d kilometre|\d+ metre) uzakta (HGS geçişi|Ilıca Gişeleri)\.$/.test(soz[0]) &&
+        /^En yakını \d,\d kilometre uzakta kırmızı ışık kamerası\.$/.test(soz[1]) &&
+        soz[2] === 'Önünüzde bilinen gişe yok.',
+      'sesli yardımcı: ' + JSON.stringify(soz)
+    );
+    dogrula(!A.hatalar().length, 'hata: ' + A.hatalar());
+  },
+  'altı tür kamera kendi adıyla yazıldı ve söylendi; koridorda ortalama hız; karşı yönün kamerası söylenmedi'
+);
+
+await bolum(
+  'yalniz',
+  async () => {
+    const isaret = {
+      radar: [yer(1500), yer(1200, YAN), yer(2000, EN + 0.01)],
+      isik: [yer(700), yer(300, EN + 0.004)],
+      karakol: [
+        [...yer(1000, EN, 300), 'Yoldaki Karakol'],
+        [...yer(600, YAN), 'Uzak Karakol']
+      ]
+    };
+    const d = await kur({ A: { konum: yer(0), isaret } }, { saat: Date.now() });
+    const [A] = d.T,
+      say = () =>
+        A.page.evaluate(() => {
+          const g = { kam: [], polis: [], isik: [] };
+          for (const t in g) g[t] = document.querySelectorAll('#map .isr-' + t).length;
+          return [g.kam, g.polis, g.isik].join();
+        }),
+      yakin = () => A.page.evaluate(() => yerOdakla([39.708, 34.512])); // harita oraya gider, 14. kademeye yakınlaşır
+    await yakin();
+    await ilerlet(A, 2000);
+    dogrula((await say()) === '3,2,2', 'yola çıkmadan hepsi çizilmeli (kamera, karakol, ışık): ' + (await say()));
+    await intikalBaslat(A);
+    await surus(A, ANA, { dan: 0, a: 600, hiz: 20, adimSn: 5 });
+    await yakin();
+    await ilerlet(A, 2000);
+    dogrula((await say()) === '1,1,1', 'intikalde yalnız kendi yolundakiler çizilmeli: ' + (await say()));
+    dogrula(!A.hatalar().length, 'hata: ' + A.hatalar());
+  },
+  'intikalde yalnız gidilen yolun ışığı, kamerası ve karakolu çizildi'
 );
 
 await bolum(

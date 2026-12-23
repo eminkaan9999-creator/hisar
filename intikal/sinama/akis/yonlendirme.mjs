@@ -1,0 +1,599 @@
+// sinama/akis/yonlendirme.mjs — yolda dönüş dönüş yönlendirme (v261; js/512): intikali yürüten telefonda sıradaki dönüş, uzaklığı, yolu ve sesi
+//   gidis      kışladan varışa bütün dönüşler: bant, haritadaki ok, sözler doğru yerde ve bir kez
+//   donus      dönüş yönünün kendi yolu istenir (gidişin tersi değildir), dönüşleri ona göredir
+//   kacan      bağlantı yolu kaçırılıyor: eski tarif susar, buradan yeni yol istenir, sonra güzergah da uyarlanır
+//   saklanan   yol bir kez alındıysa servis kapalıyken ve uygulama yeniden açılınca da tarif sürer
+//   mola       molada ve park hâlinde tarif yok; kalkınca kaldığı yerden
+//   izleyen    izleyen telefonda dönüş yazmaz, söylenmez: orada konvoyun sıradaki noktası durur
+//   sarj       kararan ekranda büyük ok; dönüşe yaklaşınca harita kendiliğinden gelir, dönüşten sonra yine kararır
+//   ekran      küçük ekran, yatay, iPhone: satırlar kesilmez, düğmelerin üstüne binmez
+//   birim      yol tarifi yanıtlarından dönüş listesi (U dönüşü, art arda dönüş, göbek, ayrım, kendi üstünden geçen yol)
+// Yol ağı uydurmadır (yonlendirme-yardimci.mjs). Koş: node sinama/akis/yonlendirme.mjs [--bolum=gidis,kacan]
+import { dunyaKur, tarayiciAc, hazirHesap, kurulumUret, intikalBaslat, panelAc, bekle, dogrula, mesafe, KISILER } from '../dunya.mjs';
+import { saatliTelefon, ilerlet, sayfaSaati, bekleyis, yolNoktasi } from './cekirdek-yardimci.mjs';
+import { KISLA, VARIS, NOKTALAR, ANAYOL, yolServisi, surusYolu, sozTut, bantOku, gez } from './yonlendirme-yardimci.mjs';
+
+const SECILEN = (process.argv.find(x => x.startsWith('--bolum=')) || '').slice(8).split(',').filter(Boolean);
+const tarayici = await tarayiciAc();
+const sonuclar = [];
+
+/** Yeni dünya: yol servisi uydurma ağdan dönüşlü yanıt verir; istekler listeye yazılır */
+async function kur() {
+  const kurulum = kurulumUret({ noktalar: NOKTALAR }),
+    dunya = await dunyaKur({ kurulum }),
+    istek = [],
+    hesaplar = {};
+  dunya.sunucu.dis.ayar.osrm = yolServisi(istek);
+  // sunucunun saati sürücünün sahte saatini izler
+  const an0 = dunya.sunucu._an.bind(dunya.sunucu);
+  let ileri = 0;
+  dunya.sunucu._an = () => an0() + ileri;
+  const saatEsle = async t => (ileri = Math.max(ileri, (await sayfaSaati(t)) - Date.now()));
+  const ac = async (ad, sec = {}) => {
+    const p = sec.profil || KISILER.kurucu;
+    hesaplar[p.soyadi] =
+      hesaplar[p.soyadi] || hazirHesap(dunya.sunucu, kurulum, { profil: p, kurucu: !sec.profil, yetkili: !!sec.yetkili });
+    const t = await saatliTelefon(tarayici, dunya.sunucu, {
+      url: dunya.url,
+      ad,
+      kurulum,
+      kurulumYolu: 'yerel',
+      konum: sec.konum || KISLA,
+      hesap: hesaplar[p.soyadi],
+      depo: { it_izle: 0, it_sesTur: 'telefon', it_ses: 1, ...(sec.depo || {}) },
+      guvenliMod: false,
+      saat: sec.saat,
+      onceBetik: sozTut,
+      ...(sec.telefon || {})
+    });
+    await bekle(
+      async () => {
+        await ilerlet(t, 3000);
+        return t.page.evaluate(() => sapmaYolVar());
+      },
+      { zamanAsimi: 40000, aciklama: ad + ': güzergahın yol verisi gelmedi' }
+    );
+    return t;
+  };
+  return { ...dunya, kurulum, istek, ac, saatEsle };
+}
+const hatasiz = t => {
+  const h = t.hatalar().filter(x => !/reading '_fadeAnimated'/.test(x));
+  dogrula(!h.length, t.ad + ' sayfa hatası: ' + h.join(' | ').slice(0, 400));
+};
+async function bolum(ad, is, ozet) {
+  if (SECILEN.length && !SECILEN.includes(ad)) return;
+  const bas = Date.now();
+  let d = null;
+  try {
+    await is(async s => (d = await kur(s)));
+    sonuclar.push(ad);
+    console.log('✓ ' + ad + ': ' + ozet + ' (' + ((Date.now() - bas) / 1000).toFixed(1) + ' sn)');
+  } catch (e) {
+    console.log('BAŞARISIZ ' + ad + ': ' + (e && e.stack));
+    process.exitCode = 1;
+  } finally {
+    for (const c of tarayici.contexts()) await c.close().catch(() => {});
+    if (d) await d.kapat().catch(() => {});
+  }
+}
+
+/** Sürerken bandı ve sözleri yazan defter: B: banttaki dönüşler ve göründükleri metre, S: sözler ve söylendikleri metre, bos: dönüşsüz konum */
+function defter() {
+  const D = { B: [], S: [], bos: [], n: 0 };
+  D.her = (m, b) => {
+    for (; D.n < b.sozler.length; D.n++) if (!/hız sınırı|^dikkat/i.test(b.sozler[D.n])) D.S.push({ m, s: b.sozler[D.n] });
+    if (!b.var) return void D.bos.push(m);
+    const k = [b.ok, b.tarif, b.yol].join(' | '),
+      o = D.B[D.B.length - 1];
+    if (!o || o.k !== k) D.B.push({ k, m, son: m, don: [] });
+    D.B[D.B.length - 1].son = m;
+    D.B[D.B.length - 1].don.push([m, b.don]);
+  };
+  return D;
+}
+const metre = s => (s === 'Şimdi' ? 0 : parseFloat(s.replace(',', '.')) * (/km/.test(s) ? 1000 : 1));
+/** Defterdeki bant, beklenen dönüşlerle [bant, dönüşün metresi] aynı sırada mı; her dönüş geçilince sıradaki yazılmış, uzaklık doğru mu */
+function bantDenetle(D, OLMALI) {
+  dogrula(
+    D.B.map(b => b.k).join('\n') === OLMALI.map(o => o[0]).join('\n'),
+    'banttaki dönüşler:\n' + D.B.map(b => Math.round(b.m) + ' m: ' + b.k).join('\n') + '\nolmalı:\n' + OLMALI.map(o => o[0]).join('\n')
+  );
+  D.B.forEach((b, i) => {
+    const [, yer] = OLMALI[i];
+    dogrula(b.son < yer + 70, '"' + b.k + '" dönüş geçildikten sonra ' + Math.round(b.son - yer) + ' m daha yazdı');
+    for (const [m, s] of b.don) {
+      const g = yer - m;
+      dogrula(Math.abs(metre(s) - Math.max(0, g)) < Math.max(60, g * 0.06), b.k + ': ' + Math.round(g) + ' m kala "' + s + '" yazıyor');
+    }
+  });
+}
+/** Sözler beklenen sırada mı ve dönüşe beklenen uzaklıkta mı: [ifade, dönüşün metresi, en yakın, en uzak] */
+function sozDenetle(D, OLMALI) {
+  const L = D.S.map(x => x.s);
+  dogrula(
+    L.length === OLMALI.length && L.every((s, i) => OLMALI[i][0].test(s)),
+    'sözler:\n' + D.S.map(x => Math.round(x.m) + ' m: ' + x.s).join('\n') + '\nolmalı:\n' + OLMALI.map(o => o[0]).join('\n')
+  );
+  D.S.forEach((x, i) => {
+    const [r, yer, a, b] = OLMALI[i];
+    if (yer != null)
+      dogrula(yer - x.m >= a && yer - x.m <= b, r + ' dönüşe ' + Math.round(yer - x.m) + ' m kala söylendi (' + a + '–' + b + ')');
+  });
+}
+// Son sorudan beri haritada dönüş oku çizildi mi
+const okCizildi = t =>
+  t.page.evaluate(() => {
+    const n = window.__ok;
+    window.__ok = 0;
+    return n > 0;
+  });
+
+const GIDIS = surusYolu(KISLA, VARIS),
+  DONUS = surusYolu(VARIS, KISLA),
+  yer = (c, tur, n = 0) => c.A.filter(a => a.tur === tur)[n].m;
+
+await bolum(
+  'gidis',
+  async dunya => {
+    const d = await dunya(),
+      t = await d.ac('surucu'),
+      c = GIDIS,
+      D = defter();
+    dogrula(
+      d.istek.length === 1 && d.istek[0].q.steps === 'true' && d.istek[0].q.overview === 'full',
+      'yol, hızları ve dönüşleriyle bir kez istenmeli: ' + JSON.stringify(d.istek.map(i => i.q))
+    );
+    await intikalBaslat(t, { panelKucuk: true });
+    let ok1 = null,
+      ok2 = null;
+    await gez(t, c, {
+      saatEsle: d.saatEsle,
+      her: async (m, b) => {
+        D.her(m, b);
+        const kala = yer(c, 'turn') - m,
+          ok = await okCizildi(t);
+        if (kala > 60 && kala < 200) ok1 = ok1 || ok;
+        if (m > 4000 && m < 5500) ok2 = ok2 || ok;
+      }
+    });
+    bantDenetle(D, [
+      ['yn-sol | Yola çıkınca sola dönün | Kocapınar Caddesi', yer(c, 'depart')],
+      ['yn-sag | Sağa dönün | Dereköy Yolu', yer(c, 'turn')],
+      ['yn-gobek-sol | Göbekte 3. çıkıştan çıkın | D400', yer(c, 'roundabout')],
+      ['yn-hsag | Sağdan bağlantı yoluna girin | Tepeören, Karataş yönü', yer(c, 'on ramp')],
+      ['yn-katil-sol | Ana yola katılın | O-5 · Karataş Otoyolu', yer(c, 'merge')],
+      ['yn-cikis-sag | 12 numaralı çıkıştan çıkın | Tepeören yönü', yer(c, 'off ramp')],
+      ['yn-sol | Yolun sonunda sola dönün | Ilıca Yolu', yer(c, 'end of road')],
+      ['yn-sag | Sağa dönün | Tepeören Sokağı', yer(c, 'turn', 1)],
+      ['damali-bayrak | Varış noktası sağda | ', c.top]
+    ]);
+    const T1 = yer(c, 'turn'),
+      G = yer(c, 'roundabout'),
+      B = yer(c, 'on ramp'),
+      K = yer(c, 'merge'),
+      C = yer(c, 'off ramp'),
+      Y = yer(c, 'end of road'),
+      T2 = yer(c, 'turn', 1);
+    sozDenetle(D, [
+      [/^Yola çıkınca sola dönün\. Kocapınar Caddesi$/, yer(c, 'depart'), 0, 60],
+      [/metre sonra sağa dönün\. Dereköy Yolu$/, T1, 500, 1000],
+      [/metre sonra sağa dönün\. Dereköy Yolu$/, T1, 250, 420],
+      [/^Sağa dönün$/, T1, 15, 110],
+      [/sonra göbekte üçüncü çıkıştan çıkın\. de dört yüz$/, G, 650, 1010],
+      [/sonra göbekte üçüncü çıkıştan çıkın\. de dört yüz$/, G, 250, 420],
+      [/^Göbekte üçüncü çıkıştan çıkın$/, G, 15, 110],
+      [/devam edin$/, B, 5000, 6100],
+      [/^iki kilometre sonra sağdan bağlantı yoluna girin\. Tepeören, Karataş yönü$/, B, 1700, 2010],
+      [/metre sonra sağdan bağlantı yoluna girin\. Tepeören, Karataş yönü$/, B, 500, 820],
+      [/^Sağdan bağlantı yoluna girin$/, B, 15, 150],
+      [/^Ana yola katılın\. o beş, Karataş Otoyolu$/, K, 15, 110],
+      [/^o beş üzerinde on (iki|üç) kilometre devam edin$/, C, 11500, 12800],
+      [/^iki kilometre sonra on iki numaralı çıkıştan çıkın\. Tepeören yönü$/, C, 1600, 2010],
+      [/metre sonra on iki numaralı çıkıştan çıkın\. Tepeören yönü$/, C, 500, 820],
+      [/^on iki numaralı çıkıştan çıkın$/, C, 40, 200],
+      [/metre sonra yolun sonunda sola dönün\. Ilıca Yolu$/, Y, 500, 1000],
+      [/^Varışa dört kilometre kaldı$/, null], // dönüşün sözüyle aynı anda değil, ardından
+      [/metre sonra yolun sonunda sola dönün\. Ilıca Yolu$/, Y, 250, 420],
+      [/^Yolun sonunda sola dönün$/, Y, 15, 110],
+      [/sonra sağa dönün\. Tepeören Sokağı$/, T2, 650, 1010],
+      [/sonra sağa dönün\. Tepeören Sokağı$/, T2, 250, 420],
+      [/^Sağa dönün$/, T2, 15, 110],
+      [/^Varışa bir kilometre kaldı$/, null],
+      [/sonra varış noktası sağda$/, c.top, 150, 460]
+    ]);
+    dogrula(ok1 && ok2 === false, 'haritadaki ok dönüşe yaklaşınca görünmeli, uzaktayken görünmemeli: ' + [ok1, ok2]);
+    hatasiz(t);
+  },
+  'dokuz dönüş bantta, haritada ve seste doğru yerde'
+);
+
+await bolum(
+  'donus',
+  async dunya => {
+    const d = await dunya(),
+      t = await d.ac('surucu', { konum: VARIS, depo: { it_yon: 'D' } }),
+      c = DONUS,
+      D = defter(),
+      ilk = d.istek.find(i => mesafe(i.yol[0], VARIS) < 50);
+    dogrula(ilk && mesafe(ilk.yol[1], KISLA) < 50, 'dönüşün yolu varıştan çıkışa istenmeli: ' + JSON.stringify(d.istek.map(i => i.yol)));
+    await intikalBaslat(t, { panelKucuk: true });
+    await gez(t, c, { saatEsle: d.saatEsle, her: D.her });
+    bantDenetle(D, [
+      ['yn-sol | Yola çıkınca sola dönün | Tepeören Sokağı', yer(c, 'depart')],
+      ['yn-sol | Yolun sonunda sola dönün | Ilıca Yolu', yer(c, 'end of road')],
+      ['yn-sag | Sağdan bağlantı yoluna girin | Kocapınar yönü', yer(c, 'on ramp')],
+      ['yn-katil-sag | Ana yola katılın | O-5 · Karataş Otoyolu', yer(c, 'merge')],
+      ['yn-cikis-sag | 9 numaralı çıkıştan çıkın | Kocapınar yönü', yer(c, 'off ramp')],
+      ['yn-katil-sol | Ana yola katılın | D400', yer(c, 'merge', 1)],
+      ['yn-gobek-sag | Göbekte 1. çıkıştan çıkın | Dereköy Yolu', yer(c, 'roundabout')],
+      ['yn-sol | Yolun sonunda sola dönün | Kocapınar Caddesi', yer(c, 'end of road', 1)],
+      ['damali-bayrak | Varış noktası sağda | ', c.top]
+    ]);
+    hatasiz(t);
+  },
+  'dönüşte kendi yolunun dönüşleri'
+);
+
+await bolum(
+  'kacan',
+  async dunya => {
+    const d = await dunya(),
+      t = await d.ac('surucu'),
+      sapak = yer(GIDIS, 'on ramp'),
+      i = GIDIS.D.findIndex(m => m > sapak - 1),
+      // bağlantı yoluna girmeyip D400'den düz gidiyor
+      L = [...GIDIS.L.slice(0, i + 1), ...Array.from({ length: 60 }, (_, k) => [ANAYOL, 34.42 - 0.001 * (k + 1)])],
+      U = [0];
+    for (let k = 1; k < L.length; k++) U.push(U[k - 1] + mesafe(L[k - 1], L[k]));
+    const c = { L, D: U, top: U[U.length - 1], A: GIDIS.A.filter(a => a.m <= sapak + 1) },
+      D = defter();
+    await intikalBaslat(t, { panelKucuk: true });
+    const n0 = d.istek.length;
+    await gez(t, c, { dan: 6500, a: sapak + 3600, hiz: () => 21, saatEsle: d.saatEsle, her: D.her });
+    const yeni = d.istek.slice(n0).find(x => x.yol.length === 2 && mesafe(x.yol[0], [ANAYOL, 34.42]) < 900 && x.yol[0][1] < 34.419);
+    dogrula(
+      yeni && /^27\d,/.test(yeni.q.bearings || ''),
+      'dönüş kaçınca buradan, gidiş yönüyle yol istenmeli: ' + JSON.stringify(d.istek.slice(n0))
+    );
+    const B = D.B.at(-1),
+      ilk = D.B.find(b => /Yolun sonunda sola dönün \| Ilıca Yolu/.test(b.k));
+    dogrula(
+      ilk && B === ilk && ilk.m - sapak < 700,
+      'yeni yolun dönüşü yazılmalı: ' + D.B.map(b => Math.round(b.m - sapak) + ' m ' + b.k).join(' ; ')
+    );
+    dogrula(D.bos.filter(m => m > ilk.m).length <= 1, 'yeni tarif bir daha kaybolmamalı: ' + D.bos.map(m => Math.round(m - sapak)));
+    dogrula(
+      !D.S.some(x => x.m > sapak + 60 && /katılın|bağlantı/.test(x.s)),
+      'kaçırılan yolun tarifi söylenmemeli: ' + JSON.stringify(D.S)
+    );
+    dogrula(
+      D.S.some(x => x.m > sapak && /^de dört yüz üzerinde .* devam edin$/.test(x.s)),
+      'yeni yol söylenmeli: ' + JSON.stringify(D.S)
+    );
+    // araç 2 km sonra başka yolda sayılır, güzergah gidilen yola uyarlanır (393); tarif sürer
+    const P = await t.depoOku('it_gyB');
+    if (P) dogrula(Array.isArray(P.M) && P.M.some(h => h[7] === 'Ilıca Yolu'), 'uyarlanan güzergahın dönüşleri saklanmalı');
+    hatasiz(t);
+  },
+  'kaçırılan sapaktan sonra buradan yeni tarif'
+);
+
+await bolum(
+  'saklanan',
+  async dunya => {
+    const d = await dunya(),
+      t = await d.ac('surucu'),
+      c = GIDIS;
+    await intikalBaslat(t, { panelKucuk: true });
+    await gez(t, c, { a: 300, saatEsle: d.saatEsle });
+    d.sunucu.dis.ayar.osrm = 'kes';
+    await t.page.reload();
+    await bekle(
+      async () => {
+        await ilerlet(t, 1500);
+        const n = yolNoktasi(c, 400);
+        await t.konumAyarla(n.ll[0], n.ll[1], { hiz: 13, yon: n.yon, dogruluk: 6 });
+        return (await bantOku(t)).var;
+      },
+      { zamanAsimi: 30000, aciklama: 'yeniden açılınca tarif gelmedi' }
+    );
+    const D = defter();
+    await gez(t, c, { dan: 450, a: 2600, saatEsle: d.saatEsle, her: D.her });
+    dogrula(
+      D.B.map(b => b.k.split(' | ')[1]).join() === 'Sağa dönün,Göbekte 3. çıkıştan çıkın,Sağdan bağlantı yoluna girin',
+      'servis yokken saklanan dönüşler: ' + D.B.map(b => b.k).join(' ; ')
+    );
+    dogrula(
+      D.S.some(x => /^Göbekte üçüncü çıkıştan çıkın$/.test(x.s)),
+      'servis yokken de söylenmeli: ' + JSON.stringify(D.S)
+    );
+    hatasiz(t);
+  },
+  'servis kapalı, uygulama yeniden açılmış'
+);
+
+await bolum(
+  'mola',
+  async dunya => {
+    const d = await dunya(),
+      t = await d.ac('surucu'),
+      c = GIDIS,
+      dur = 3000;
+    await intikalBaslat(t);
+    await gez(t, c, { a: dur, saatEsle: d.saatEsle });
+    dogrula((await bantOku(t)).var, 'giderken dönüş yazmalı');
+    await t.konumAyarla(...yolNoktasi(c, dur).ll, { hiz: 0, yon: null, dogruluk: 6 });
+    await ilerlet(t, 20000);
+    await panelAc(t);
+    await t.page.click('#bMolaVer');
+    await t.page.waitForSelector('#ovMola.open');
+    await t.page.click('#molaBasla');
+    await bekleyis(t, yolNoktasi(c, dur).ll, { dk: 3 });
+    dogrula(!(await bantOku(t)).var, 'molada dönüş yazmamalı');
+    const n0 = (await bantOku(t)).sozler.length;
+    await bekleyis(t, yolNoktasi(c, dur).ll, { dk: 8 });
+    dogrula(!(await bantOku(t)).sozler.slice(n0).some(s => /dönün|girin|devam edin/.test(s)), 'molada tarif söylenmemeli');
+    const D = defter();
+    D.n = (await bantOku(t)).sozler.length;
+    await gez(t, c, { dan: dur, a: yer(c, 'on ramp') + 300, saatEsle: d.saatEsle, her: D.her });
+    dogrula(
+      D.B.some(b => /bağlantı yoluna girin/.test(b.k)),
+      'moladan kalkınca tarif gelmeli: ' + JSON.stringify(D.B.map(b => b.k))
+    );
+    dogrula(
+      D.S.some(x => x.s === 'Sağdan bağlantı yoluna girin'),
+      'kalkınca söylenmeli: ' + JSON.stringify(D.S)
+    );
+    hatasiz(t);
+  },
+  'molada susar, kalkınca sürer'
+);
+
+await bolum(
+  'izleyen',
+  async dunya => {
+    const d = await dunya(),
+      t = await d.ac('surucu'),
+      c = GIDIS;
+    await intikalBaslat(t, { panelKucuk: true });
+    await gez(t, c, { a: 700, saatEsle: d.saatEsle });
+    const k = await d.ac('komutan', {
+      profil: KISILER.bolukKomutani,
+      konum: [39.9, 34.9],
+      depo: { it_izle: 1 },
+      saat: await sayfaSaati(t)
+    });
+    await bekle(
+      async () => {
+        await ilerlet(k, 3000);
+        return k.page.evaluate(() => /Tepeören/.test(document.getElementById('ybAd').textContent));
+      },
+      { zamanAsimi: 30000, aciklama: 'komutan konvoyu izlemedi' }
+    );
+    await gez(t, c, { dan: 700, a: 1500, saatEsle: d.saatEsle, her: () => ilerlet(k, 4000) });
+    const b = await bantOku(k);
+    dogrula(!b.var, 'izleyen telefonda dönüş yazmamalı: ' + b.tarif);
+    dogrula(!b.sozler.some(s => /dönün|çıkıştan|devam edin/.test(s)), 'izleyen telefonda tarif söylenmemeli: ' + b.sozler);
+    hatasiz(k);
+  },
+  'izleyen telefonda yalnız sıradaki nokta'
+);
+
+await bolum(
+  'sarj',
+  async dunya => {
+    const d = await dunya(),
+      t = await d.ac('surucu'),
+      c = GIDIS,
+      cikis = yer(c, 'off ramp'),
+      karanlik = () => t.page.evaluate(() => document.body.classList.contains('sarjda')),
+      L = [];
+    await intikalBaslat(t, { panelKucuk: true });
+    await gez(t, c, {
+      dan: 10500,
+      a: yer(c, 'end of road') + 900,
+      seyrek: 15,
+      saatEsle: d.saatEsle,
+      her: async m => {
+        const k = await karanlik();
+        L.push([m, k]);
+        if (k && !L.yazi)
+          L.yazi = await t.page.evaluate(() =>
+            ['sarjDon', 'sarjTarif', 'sarjYol'].map(x => document.getElementById(x).textContent).join(' | ')
+          );
+      }
+    });
+    dogrula(/^\d+(,\d)? km \| 12 numaralı çıkıştan çıkın \| Tepeören yönü$/.test(L.yazi || ''), 'kararan ekranda dönüş yazmalı: ' + L.yazi);
+    const ara = (a, b) => L.filter(([m]) => m > cikis - a && m < cikis - b);
+    dogrula(
+      ara(700, -40).length > 3 && ara(700, -40).every(x => !x[1]),
+      'dönüşe yaklaşınca harita görünmeli: ' + JSON.stringify(ara(1500, -40))
+    );
+    dogrula(
+      L.some(([m, k]) => m > yer(c, 'end of road') + 300 && k),
+      'dönüşler bitince ekran yine kararmalı: ' + JSON.stringify(L.slice(-14))
+    );
+    hatasiz(t);
+  },
+  'büyük ok, dönüşte harita'
+);
+
+await bolum(
+  'ekran',
+  async dunya => {
+    const d = await dunya(),
+      c = GIDIS;
+    for (const [ad, en, boy, css] of [
+      ['320', 320, 568, ''],
+      ['360', 360, 640, ''],
+      ['iphone', 393, 852, 'body{position:relative;height:calc(100% - 59px)!important}:root{--ga-ust:59px;--ga-alt:34px}'],
+      ['yatay', 844, 390, '']
+    ]) {
+      const t = await d.ac(ad, { telefon: { ekran: { width: en, height: boy } } });
+      await t.page.setViewportSize({ width: en, height: boy });
+      if (css) await t.page.addStyleTag({ content: css });
+      await intikalBaslat(t, { panelKucuk: true });
+      for (const m of [30, 1500, 7600]) {
+        const n = yolNoktasi(c, m);
+        for (let k = 0; k < 3; k++) {
+          const q = yolNoktasi(c, m + k * 20);
+          await t.konumAyarla(q.ll[0], q.ll[1], { hiz: 10, yon: n.yon, dogruluk: 6 });
+          await ilerlet(t, 1900);
+        }
+        const o = await t.page.evaluate(() => {
+          const g = id => document.getElementById(id),
+            r = id => {
+              const x = g(id).getBoundingClientRect();
+              return [x.left, x.top, x.right, x.bottom].map(Math.round);
+            },
+            kesik = id => g(id).scrollWidth > g(id).clientWidth + 1 || g(id).scrollHeight > g(id).clientHeight + 2;
+          return {
+            var: g('yolBant').classList.contains('yonlu'),
+            kesik: ['ybDon', 'ybTarif', 'ybAd'].filter(kesik),
+            bant: r('yolBant'),
+            yon: r('ybYon'),
+            fab: r('navFab'),
+            en: innerWidth,
+            tarif: g('ybTarif').textContent
+          };
+        });
+        const yer_ = ad + ' ' + m + ' m: ' + JSON.stringify(o);
+        dogrula(o.var, 'dönüş yazmıyor · ' + yer_);
+        dogrula(!o.kesik.length, 'yazı sığmıyor · ' + yer_);
+        dogrula(o.yon[0] >= o.bant[0] && o.yon[2] <= o.bant[2] + 1 && o.bant[2] <= o.en, 'satır bandın dışına taşıyor · ' + yer_);
+        dogrula(o.fab[1] >= o.bant[3] - 1 || o.fab[0] >= o.bant[2] - 1, 'düğme kutusu bandın altında kalıyor · ' + yer_);
+      }
+      hatasiz(t);
+      await t.context.close();
+    }
+  },
+  'dört ekranda satırlar tam'
+);
+
+await bolum(
+  'birim',
+  async dunya => {
+    const d = await dunya(),
+      t = await d.ac('birim'),
+      // uydurma yanıt: köşeler arası düz çizgi, dönüşler [köşe no, tür, yön, ek]
+      liste = (P, A, sec = {}) =>
+        t.page.evaluate(
+          ([P, C, A, sec]) => {
+            const aci = (a, b) => (rotaAcisi(a, b) + 360) % 360,
+              steps = A.map(([i, type, modifier, ek = {}]) => ({
+                name: ek.ad || '',
+                ref: ek.no || '',
+                destinations: ek.yer,
+                exits: ek.cikis,
+                maneuver: {
+                  type,
+                  modifier,
+                  exit: ek.exit,
+                  location: [P[i][1], P[i][0]],
+                  bearing_before: i ? aci(P[i - 1], P[i]) : 0,
+                  bearing_after: ek.son != null ? ek.son : P[i + 1] ? aci(P[i], P[i + 1]) : 0
+                }
+              }));
+            return ygListe(P, C, [{ H: ygOku({ legs: [{ steps }] }) }], sec.bag).map(x => [Math.round(x.d), x.ik, x.e, x.yol, x.sus]);
+          },
+          [P, P.reduce((C, p, i) => (C.push(i ? C[i - 1] + mesafe(P[i - 1], p) : 0), C), []), A, sec]
+        ),
+      e = (x, y) => [39.5 + y / 111320, 34 + x / (111320 * Math.cos((39.5 * Math.PI) / 180))],
+      // sayılar ±15 m, gerisi birebir
+      es = (a, b) =>
+        typeof a === 'number'
+          ? Math.abs(a - b) <= 15
+          : Array.isArray(a)
+            ? a.length === b.length && a.every((x, i) => es(x, b[i]))
+            : a === b,
+      ayni = (a, b, ne) => dogrula(es(a, b), ne + ':\n' + JSON.stringify(a) + '\nolmalı:\n' + JSON.stringify(b));
+    // art arda iki dönüş, yol ayrımı, numarasız çıkış, ad değişimi
+    ayni(
+      await liste(
+        [e(0, 0), e(0, 1000), e(100, 1000), e(100, 2000), e(300, 2900), e(600, 3500), e(600, 4500)],
+        [
+          [0, 'depart', undefined],
+          [1, 'turn', 'right', { ad: 'Çarşı Caddesi' }],
+          [2, 'turn', 'left', { no: 'D 795;D785', ad: 'Ilıca Yolu' }],
+          [3, 'fork', 'slight right', { yer: 'D715: Kocapınar, Dereköy; Ilıca' }],
+          [4, 'off ramp', 'slight right'],
+          [5, 'new name', 'straight', { ad: 'Yeni Yol' }],
+          [6, 'arrive', undefined]
+        ]
+      ),
+      [
+        [0, 'yn-duz', 'Düz devam edin', '', true],
+        [1000, 'yn-sag', 'Sağa dönün', 'Çarşı Caddesi', false],
+        [1100, 'yn-sol', 'Sola dönün', 'D795 · Ilıca Yolu', false],
+        [2100, 'yn-ayrim-sag', 'Yol ayrımında sağda kalın', '', false],
+        [3022, 'yn-cikis-sag', 'Sağdaki çıkıştan çıkın', '', false],
+        [3693, 'yn-duz', 'Düz devam edin', 'Yeni Yol', true],
+        [4693, 'damali-bayrak', 'Varış noktası', '', false]
+      ],
+      'dönüş listesi'
+    );
+    // U dönüşü aynı yoldan geri gelir: ikinci geçişte ilk yönün dönüşü sayılmaz
+    ayni(
+      (
+        await liste(
+          [e(0, 0), e(0, 1000), e(0, 2000), e(0, 1000), e(500, 1000)],
+          [
+            [0, 'depart', undefined],
+            [2, 'continue', 'uturn'],
+            [3, 'turn', 'left', { ad: 'Dereköy Yolu' }],
+            [4, 'arrive', 'left']
+          ]
+        )
+      ).filter(x => !x[4]),
+      [
+        [2000, 'yn-u', 'U dönüşü yapın', '', false],
+        [3000, 'yn-sol', 'Sola dönün', 'Dereköy Yolu', false],
+        [3500, 'damali-bayrak', 'Varış noktası solda', '', false]
+      ],
+      'U dönüşü'
+    );
+    // göbekte çıkış sayısı bilinmiyorsa yönü söylenir; çıkış numarası sayı değilse de yazılır; yoldan uzak başlangıç
+    ayni(
+      (
+        await liste(
+          [e(0, 0), e(0, 1000), e(20, 1010), e(40, 1000), e(1000, 1000), e(2000, 1000)],
+          [
+            [0, 'depart', undefined, { ad: 'Kışla Yolu' }],
+            [1, 'rotary', 'right'],
+            [3, 'exit rotary', 'right', { ad: 'Kuyubaşı Caddesi' }],
+            [4, 'off ramp', 'right', { cikis: 'K7', son: 90 }],
+            [5, 'arrive', 'right']
+          ],
+          { bag: 90 }
+        )
+      ).filter(x => !x[4]),
+      [
+        [0, 'yn-sol', 'Yola çıkınca sola dönün', 'Kışla Yolu', false],
+        [1000, 'yn-gobek-sag', 'Göbekte sağa dönün', 'Kuyubaşı Caddesi', false],
+        [2005, 'yn-cikis-sag', 'K7 numaralı çıkıştan çıkın', '', false],
+        [3005, 'damali-bayrak', 'Varış noktası sağda', '', false]
+      ],
+      'göbek ve yoldan uzak başlangıç'
+    );
+    // sözlerin okunuşu
+    const soz = await t.page.evaluate(() => [380, 95, 720, 1200, 2400, 14300].map(u => konusmaMetni(ygMesafeSoz(u) + ' sonra sağa dönün')));
+    ayni(
+      soz,
+      [
+        'dört yüz metre sonra sağa dönün',
+        'yüz metre sonra sağa dönün',
+        'yedi yüz metre sonra sağa dönün',
+        'bir kilometre sonra sağa dönün',
+        'iki buçuk kilometre sonra sağa dönün',
+        'on dört kilometre sonra sağa dönün'
+      ],
+      'uzaklığın okunuşu'
+    );
+    hatasiz(t);
+  },
+  'yanıtlardan dönüş listesi'
+);
+
+await tarayici.close();
+console.log(process.exitCode ? 'BAŞARISIZ' : 'TAMAM: ' + sonuclar.join(', '));

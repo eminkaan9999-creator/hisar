@@ -4,6 +4,7 @@
 // (iki ayrı yaka) → çıkış → Ilıca Yolu → varış. Yanlış sapılacak yollar da vardır. Yanıtlar OSRM biçimindedir: dönüşlerin türü, yönü, yeri ve açıları
 // düğümlerden çıkarılır (gerçek servisin kuralları sadeleştirilmiş). Yer adları uydurmadır.
 import { mesafe } from '../dunya.mjs';
+import { ilerlet, yolNoktasi } from './cekirdek-yardimci.mjs';
 
 const D = [], // düğümler [enlem, boylam]
   K = []; // K[i]: çıkan kenarlar [{ b, m, s, yol }]
@@ -62,12 +63,12 @@ yolKur([halka[4], [39.73, 34.49]], { ad: 'Kuyubaşı Yolu', tur: 'yol', hiz: 50 
 // Ilıca Yolu, güneye; D400 onunla biter
 const ilica = yolKur(
     [
-      [39.735, 33.99],
-      [OTOYOL + 0.003, 33.99],
-      [OTOYOL - 0.003, 33.99],
-      [ANAYOL, 33.99],
-      [39.7, 33.99],
-      [39.69, 33.99]
+      [39.735, 34.24],
+      [OTOYOL + 0.003, 34.24],
+      [OTOYOL - 0.003, 34.24],
+      [ANAYOL, 34.24],
+      [39.7, 34.24],
+      [39.69, 34.24]
     ],
     {
       ad: 'Ilıca Yolu',
@@ -76,14 +77,21 @@ const ilica = yolKur(
     }
   ),
   ilicaYer = e => ilica.reduce((m, i) => (Math.abs(D[i][0] - e) < Math.abs(D[m][0] - e) ? i : m), ilica[0]),
-  anayol = yolKur([halka[6], [ANAYOL, 34.42], [ANAYOL, 34.3], ilicaYer(ANAYOL)], { ad: '', no: 'D 400', tur: 'yol', hiz: 80 }),
+  // bağlantı yolundan sonrası yavaştır: hızlı yol otoyoldur
+  anayol = yolKur([halka[6], [ANAYOL, 34.42]], { ad: '', no: 'D 400', tur: 'yol', hiz: 80 }),
+  anayolBati = yolKur([anayol[anayol.length - 1], [ANAYOL, 34.415], [ANAYOL, 34.3], ilicaYer(ANAYOL)], {
+    ad: '',
+    no: 'D 400',
+    tur: 'yol',
+    hiz: 45
+  }),
   // otoyol: batıya giden yaka kuzeyde, doğuya giden güneyde (35 m)
   bati = yolKur(
     [
       [OTOYOL + 0.00016, 34.45],
       [OTOYOL + 0.00016, 34.41],
-      [OTOYOL + 0.00016, 34.0],
-      [OTOYOL + 0.00016, 33.9]
+      [OTOYOL + 0.00016, 34.25],
+      [OTOYOL + 0.00016, 34.15]
     ],
     {
       ad: 'Karataş Otoyolu',
@@ -95,8 +103,8 @@ const ilica = yolKur(
   ),
   dogu = yolKur(
     [
-      [OTOYOL - 0.00016, 33.9],
-      [OTOYOL - 0.00016, 34.0],
+      [OTOYOL - 0.00016, 34.15],
+      [OTOYOL - 0.00016, 34.25],
       [OTOYOL - 0.00016, 34.41],
       [OTOYOL - 0.00016, 34.45]
     ],
@@ -117,10 +125,10 @@ yolKur([yakin(anayol, 34.42), [ANAYOL + 0.0006, 34.417], [OTOYOL - 0.0015, 34.41
   yer: 'Tepeören, Karataş'
 });
 // otoyoldan Ilıca Yolu'na çıkış (batıya giden)
-export const CIKIS_BOYLAM = 34.0;
+export const CIKIS_BOYLAM = 34.25;
 const ilicaKuzey = ilicaYer(OTOYOL + 0.003),
   ilicaGuney = ilicaYer(OTOYOL - 0.003);
-yolKur([yakin(bati, 34.0), [OTOYOL + 0.0008, 33.9965], [OTOYOL + 0.003, 33.9925], ilicaKuzey], {
+yolKur([yakin(bati, 34.25), [OTOYOL + 0.0008, 34.2465], [OTOYOL + 0.003, 34.2425], ilicaKuzey], {
   ad: '',
   tur: 'bag',
   hiz: 50,
@@ -129,14 +137,14 @@ yolKur([yakin(bati, 34.0), [OTOYOL + 0.0008, 33.9965], [OTOYOL + 0.003, 33.9925]
   yer: 'Tepeören'
 });
 // dönüş: Ilıca Yolu'ndan otoyolun doğu yakasına, oradan D400'e
-yolKur([ilicaGuney, [OTOYOL - 0.003, 33.9925], [OTOYOL - 0.0008, 33.9965], yakin(dogu, 34.0)], {
+yolKur([ilicaGuney, [OTOYOL - 0.003, 34.2425], [OTOYOL - 0.0008, 34.2465], yakin(dogu, 34.25)], {
   ad: '',
   tur: 'bag',
   hiz: 50,
   tek: 1,
   yer: 'Kocapınar'
 });
-yolKur([yakin(dogu, 34.4), [OTOYOL - 0.0015, 34.4055], [ANAYOL + 0.001, 34.4125], yakin(anayol, 34.415)], {
+yolKur([yakin(dogu, 34.4), [OTOYOL - 0.0015, 34.4055], [ANAYOL + 0.001, 34.4125], yakin(anayolBati, 34.415)], {
   ad: '',
   tur: 'bag',
   hiz: 50,
@@ -145,11 +153,11 @@ yolKur([yakin(dogu, 34.4), [OTOYOL - 0.0015, 34.4055], [ANAYOL + 0.001, 34.4125]
   yer: 'Kocapınar'
 });
 // Ilıca Yolu'ndan varışa sapan sokak
-export const VARIS = [39.7003, 33.98];
-const sokak = yolKur([ilicaYer(39.7), [39.7, 33.98], [39.7, 33.94]], { ad: 'Tepeören Sokağı', tur: 'yol', hiz: 40 });
+export const VARIS = [39.7003, 34.23];
+const sokak = yolKur([ilicaYer(39.7), [39.7, 34.23], [39.7, 34.19]], { ad: 'Tepeören Sokağı', tur: 'yol', hiz: 40 });
 // çıkışı kaçırana sonraki çıkış: Karataş Yolu'ndan aynı sokağa
-const karatas = yolKur([[OTOYOL + 0.004, 33.94], [39.71, 33.94], sokak[sokak.length - 1]], { ad: 'Karataş Yolu', tur: 'yol', hiz: 60 });
-yolKur([yakin(bati, 33.955), [OTOYOL + 0.0008, 33.952], [OTOYOL + 0.004, 33.945], karatas[0]], {
+const karatas = yolKur([[OTOYOL + 0.004, 34.19], [39.71, 34.19], sokak[sokak.length - 1]], { ad: 'Karataş Yolu', tur: 'yol', hiz: 60 });
+yolKur([yakin(bati, 34.205), [OTOYOL + 0.0008, 34.202], [OTOYOL + 0.004, 34.195], karatas[0]], {
   ad: '',
   tur: 'bag',
   hiz: 50,
@@ -393,4 +401,94 @@ export function yolServisi(istekler = []) {
       })
     };
   };
+}
+
+/** Uygulamadan önce sayfada çalışır: telefonun sesiyle okunan sözler window.__sozler'e yazılır */
+export function sozTut() {
+  window.__sozler = [];
+  // haritadaki dönüş oku tuvale çizilir: beyaz, 7 px çizginin kaç kez çizildiği sayılır (okCizildi)
+  window.__ok = 0;
+  const cek = CanvasRenderingContext2D.prototype.stroke;
+  CanvasRenderingContext2D.prototype.stroke = function (...a) {
+    if (this.lineWidth === 7 && this.strokeStyle === '#ffffff') window.__ok++;
+    return cek.apply(this, a);
+  };
+  const bos = () => {};
+  Object.defineProperty(window, 'speechSynthesis', {
+    configurable: true,
+    value: {
+      speak(u) {
+        if (u.text.trim()) window.__sozler.push(u.text);
+        setTimeout(() => {
+          if (u.onstart) u.onstart({});
+          setTimeout(() => u.onend && u.onend({}), 50);
+        }, 10);
+      },
+      cancel: bos,
+      resume: bos,
+      pause: bos,
+      addEventListener: bos,
+      removeEventListener: bos,
+      getVoices: () => [{ lang: 'tr-TR', name: 'Türkçe', default: true, localService: true }],
+      speaking: false,
+      pending: false,
+      paused: false
+    }
+  });
+}
+/** Sürücünün yolu: çıkış noktasından varış noktasına (ikisi de yoldan içeride olabilir) çizgi ve dönüşlerin metresi */
+export function surusYolu(p, q, hd = null) {
+  const y = yolu(p, q, hd),
+    L = [p, ...y.g, q].filter((x, i, H) => !i || mesafe(x, H[i - 1]) > 0.5),
+    U = [0];
+  for (let i = 1; i < L.length; i++) U.push(U[i - 1] + mesafe(L[i - 1], L[i]));
+  let d = mesafe(p, y.g[0]);
+  const A = y.A.map(a => {
+    const x = { tur: a.maneuver.type, yon: a.maneuver.modifier || '', ad: a.name, m: Math.round(d) };
+    d += a.distance;
+    return x;
+  });
+  return { L, D: U, top: U[U.length - 1], A };
+}
+/** Yolun sürüş hızı (m/sn): dönüşlere yavaşlayarak girilir; otoyolda 29, devlet yolunda 21, kentte 13 */
+export function surusHizi(c, m) {
+  const i = c.A.filter(a => a.m <= m).at(-1) || c.A[0],
+    taban = /Otoyol/.test(i.ad) ? 29 : i.tur === 'exit roundabout' && !i.ad ? 21 : 13,
+    once = c.A.filter(a => a.m > m && !/new name|merge/.test(a.tur))[0];
+  return once && once.m - m < 90 ? Math.min(taban, 9) : taban;
+}
+/** Bandın dönüş satırı ve o ana dek okunan sözler */
+export const bantOku = t =>
+  t.page.evaluate(() => {
+    const y = id => (document.getElementById(id) || {}).textContent || '',
+      ikon = s => (document.querySelector(s + ' use') || document.createElement('i')).getAttribute('href') || '';
+    return {
+      var: document.getElementById('yolBant').classList.contains('yonlu') && !document.getElementById('ybYon').hidden,
+      ok: ikon('#ybOk').replace('#i-', ''),
+      don: y('ybDon'),
+      tarif: y('ybTarif'),
+      yol: y('ybYol'),
+      sonra: document.getElementById('ybSonra').hidden ? '' : ikon('#ybSonra').replace('#i-', ''),
+      ad: y('ybAd'),
+      km: y('ybKm'),
+      sozler: window.__sozler || []
+    };
+  });
+/** c yolunda dan → a metreleri arasında sürer. Dönüşe uzakken konumlar seyrektir. her(m, bant): her konumdan sonra; true dönerse durur */
+export async function gez(t, c, { dan = 0, a = Infinity, hiz = m => surusHizi(c, m), seyrek = 18, her = null, saatEsle = null } = {}) {
+  let m = dan;
+  const son = Math.min(a, c.top);
+  for (;;) {
+    const n = yolNoktasi(c, m),
+      v = m >= c.top ? 0 : hiz(m);
+    await t.konumAyarla(n.ll[0], n.ll[1], { hiz: v, yon: n.yon, dogruluk: 6 });
+    await ilerlet(t, 400);
+    const b = await bantOku(t);
+    if ((her && (await her(m, b))) || m >= son) return m;
+    const uzak = Math.min(...c.A.filter(x => x.m > m).map(x => x.m - m), son - m),
+      sn = uzak > v * seyrek + 2300 ? seyrek : 4;
+    await ilerlet(t, sn * 1000 - 400);
+    if (saatEsle) await saatEsle(t);
+    m = Math.min(son, m + v * sn);
+  }
 }

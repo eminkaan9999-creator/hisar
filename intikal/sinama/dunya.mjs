@@ -220,7 +220,7 @@ let _telefonNo = 0;
  * @param {object}  [sec.baglam]         browser.newContext'e eklenecek seçenekler
  * @param {boolean} [sec.bagimsiz]       true: ana ekrana eklenmiş uygulama gibi açılır (navigator.standalone = true; iPhone'un ana ekran kipi)
  * @param {object}  [sec.dis]            bu telefona özel üçüncü taraf sahte ayarları (bkz. sahte-sunucu.mjs → bagla)
- * @param {object|'gercek'} [sec.isaret] haritadaki ışık, radar ve karakollar (isaretDosyasi biçiminde); varsayılan: hiçbiri (gerçek bir radar
+ * @param {object|'gercek'} [sec.isaret] haritadaki ışık, kamera ve karakollar (isaretDosyasi biçiminde); varsayılan: hiçbiri (gerçek bir radar
  *                                       sınamanın ortasında uyarı vermesin) · 'gercek': uygulamanın kendi dosyası
  */
 export async function telefonAc(browser, sunucu, sec = {}) {
@@ -1161,18 +1161,28 @@ export async function izlemeDurumu(telefon) {
 /**
  * Haritadaki işaretlerin dosyasını üretir (uygulama: 110 isrYukle, `harita-tr/isaret-….json.gz` ile aynı biçim).
  *   telefonAc(…, { isaret: { isik: [[39.9, 32.8]], radar: [[39.91, 32.81, 90]], karakol: [[39.92, 32.82, 'Sahte Karakolu']] } })
- * @param {{isik?: number[][], radar?: number[][], karakol?: any[][]}} [L]  radar: [enlem, boylam, sınır (0 = bilinmiyor)]
+ * @param {{isik?: number[][], radar?: number[][], kamera?: object[], koridor?: any[][], karakol?: any[][]}} [L]
+ *   radar: [enlem, boylam, sınır (0 = bilinmiyor)] · kamera: {ll, tur (110 ISR_KAM sırası), m: sınır ya da [otomobil, otobüs, kamyon, kamyonet,
+ *   minibüs], y: çektiği aracın gidiş yönü, ad, yol} · koridor: [başındaki kamera, sonundaki kamera, boyu (m)] (kameralar ayrıca yazılır)
  */
-export function isaretDosyasi({ isik = [], radar = [], karakol = [] } = {}) {
-  const k = {};
-  [isik, radar, karakol].forEach((L, i) =>
-    L.forEach(([e, b, ...ek]) => {
+export function isaretDosyasi({ isik = [], radar = [], kamera = [], koridor = [], karakol = [] } = {}) {
+  const k = {},
+    a = [''],
+    s = [],
+    ad = x => (x ? (a.includes(x) ? a.indexOf(x) : a.push(x) - 1) : 0),
+    e5 = x => Math.round(x * 1e5),
+    koy = (i, [e, b], ...ek) => {
       const ke = Math.floor(e * 10), kb = Math.floor(b * 10),
         H = (k[ke + '_' + kb] = k[ke + '_' + kb] || [[], [], []]);
-      H[i].push(Math.round((e - ke / 10) * 1e5), Math.round((b - kb / 10) * 1e5), ...(i ? [ek[0] || (i === 1 ? 0 : 'Karakol')] : []));
-    })
-  );
-  return zlib.gzipSync(Buffer.from(JSON.stringify({ v: 1, k })));
+      H[i].push(e5(e - ke / 10), e5(b - kb / 10), ...ek);
+    };
+  isik.forEach(x => koy(0, x));
+  radar.forEach(([e, b, m = 0]) => koy(1, [e, b], 0, m, -1, 0, 0));
+  const K = [...kamera, ...koridor.flatMap(([b, z]) => [{ tur: 1, ...b }, { tur: 2, ...z }])];
+  K.forEach(x => koy(1, x.ll, x.tur || 0, Array.isArray(x.m) ? -s.push(x.m) : x.m || 0, x.y == null ? -1 : x.y + 360 * (x.pay || 0), ad(x.ad), ad(x.yol)));
+  karakol.forEach(([e, b, x]) => koy(2, [e, b], x || 'Karakol'));
+  const h = koridor.map(([b, z, uz]) => [...b.ll, ...z.ll].map(e5).concat(uz));
+  return zlib.gzipSync(Buffer.from(JSON.stringify({ v: 2, a, s, h, k })));
 }
 
 /**

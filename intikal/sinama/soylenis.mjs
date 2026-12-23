@@ -136,7 +136,38 @@ const ORNEK = [
   ['bak https://ornek.org/a?b=1', 'bak bağlantı'],
   ['', ''],
   [null, ''],
-  ['…', '']
+  ['…', ''],
+  // sayıdan sonraki nokta: cümlenin sonu mu, sıra sayısı mı (v264)
+  ['Hız sınırı 90. Yol kaygan.', 'Hız sınırı doksan. Yol kaygan.'],
+  ['Saat 8. Yola çıkıyoruz.', 'Saat sekiz. Yola çıkıyoruz.'],
+  ['D-400. Konvoy durdu', 'de dört yüz. Konvoy durdu'],
+  ['Hız 80. Araç durdu.', 'Hız seksen. Araç durdu.'],
+  ['Hız 80. Sıradaki nokta Kocapınar.', 'Hız seksen. Sıradaki nokta Kocapınar.'],
+  ['Hız sınırı 80. Tünel girişine dikkat', 'Hız sınırı seksen. Tünel girişine dikkat'],
+  ['2. Araç arızalandı', 'ikinci Araç arızalandı'],
+  ['Konvoydaki 2. Araç arızalandı', 'Konvoydaki ikinci Araç arızalandı'],
+  ['3. araç geride kaldı', 'üçüncü araç geride kaldı'],
+  ['1, 2. Bölük hazır', 'bir, ikinci Bölük hazır'],
+  ['1. ve 2. Araç bekliyor', 'birinci ve ikinci Araç bekliyor'],
+  ['Uygulama Okulu 1. 2. Kademe', 'Uygulama Okulu birinci, ikinci Kademe'],
+  ['2. kontrol noktası', 'ikinci kontrol noktası'],
+  ['1. Organize Sanayi Bölgesi', 'birinci Organize Sanayi Bölgesi'],
+  // numaralı liste: baştaki sayı maddenin numarasıdır
+  ['1. YÇN geçildi.\n2. Mola verildi.\n3. Konvoy hareket etti.', 'bir: Yeçe ne geçildi. iki: Mola verildi. üç: Konvoy hareket etti.'],
+  // kısaltmaya benzeyen sözcükler
+  ['Aracı bul.', 'Aracı bul.'],
+  ['Aracı garaja sok. Kapıyı kapat.', 'Aracı garaja sok. Kapıyı kapat.'],
+  ['gül sok. no 5', 'gül Sokak no beş'],
+  ['Atatürk Bul. 12', 'Atatürk Bulvarı on iki'],
+  ['2 st sonra', 'iki saat sonra'],
+  ['45,5 MHz', 'kırk beş buçuk megahertz'],
+  ['Hz. Ali Camii', 'Hazreti Ali Camii'],
+  // büyük harfle yazılmış sözcükler
+  ['KAMP ALANI', 'Kamp Alanı'],
+  ['SEMT PAZARI', 'Semt Pazarı'],
+  ['FORD CARGO', 'Ford Cargo'],
+  ['TOGG', 'Togg'],
+  ['MORG', 'Morg']
 ];
 // yolun adı söz içinde (soyYolAdi)
 const YOL = [

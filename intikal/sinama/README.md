@@ -12,6 +12,7 @@ Arka ucu (Supabase uç işlevleri + PostgREST) ve üçüncü taraf servisleri **
 | `hiz.mjs` | Hız doğrulama: duran telefonda uydurma hız çıkmaz, kalkan araçta gösterge ilk 30-60 metrede açılır; tarayıcısız, ≈1 sn (`--ayrinti` ölçülen sayıları basar) |
 | `yol-verisi.mjs` | Bulunulan yolun tipi ve adının haritanın kendi verisinden okunması (hız sınırı), konumun doğru yola oturması (yaka, kavşak kolu); tarayıcısız, <1 sn |
 | `yol-agi.mjs` | Telefondaki yol ağı (515): uydurma kavşaklarda ve bilinen yollarda dönüş listeleri, rastgele yollar; tarayıcısız, ≈5 sn. `--liste [süzgeç]` listeleri basar |
+| `yol-tarifi.mjs` | "Yol tarifi" yürürken (510, 512): uydurma ağda saniye saniye sürüş; tesis, durak, yanlış yol, dönüşte açılan telefon; tarayıcısız, ≈2 sn (`--dok` söylenenleri basar) |
 | `cikti/` | Ekran görüntüleri (üretilir; depoya eklemeyin) |
 | `yayin-oncesi.mjs` | Yayın öncesi denetim: derleme, betik, sözleşme, söyleniş, ses dosyalarının adresi, site boyutu (GitHub Pages 1 GB), örnekler; `--tum` bütün akışlar, `--boyut` yalnız boyut |
 

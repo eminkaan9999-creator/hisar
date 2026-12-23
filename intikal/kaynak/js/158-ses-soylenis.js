@@ -30,8 +30,8 @@ const SOY = {
   // sesli harfi olduğu hâlde harf harf okunanlar (sesli harfi olmayan kısaltmalar zaten harf harf okunur; "AFAD", "TEM" sözcük gibi)
   harfHarf: new Set(['AÜB', 'ODTÜ', 'İETT', 'İTÜ', 'EAH', 'AB', 'ID', 'IP', 'USB']),
   // kısa kısaltma söylenemiyorsa ("MTA", "İBB", "AVM") harf harf okunur: sözcük bu iki ünsüzden başkasıyla başlamaz, bitmez
-  bas: /^(?:[AEIİOÖUÜÂÎÛ]|[^AEIİOÖUÜÂÎÛ][AEIİOÖUÜÂÎÛ]|[BDFGKPT]R|[BFGKPS]L|S[KMNPT])/,
-  son: /(?:[AEIİOÖUÜÂÎÛ].?|[LNRSŞ][ÇKPTJ]|[LR][FMSŞV]|NS|RN|RZ|[FHVY][KTH]|Y[LMNR]|KS|KT|PT|LL|MB)$/,
+  bas: /^(?:[AEIİOÖUÜÂÎÛ]|[^AEIİOÖUÜÂÎÛ][AEIİOÖUÜÂÎÛ]|[BDFGKPT]R|[BCFGKPS]L|S[KMNPT])/,
+  son: /(?:[AEIİOÖUÜÂÎÛ].?|[LNRSŞ][ÇKPTJ]|[LR][FMSŞV]|NS|RN|RZ|[FHVY][KTH]|Y[LMNR]|KS|KT|PT|LL|MB|[^AEIİOÖUÜÂÎÛ][AEIİOÖUÜÂÎÛ](?:M[PT]|[NRY]D|NZ|[NR]G|[LR][BH]|GG|T[TRH]))$/,
   kural: null
 };
 // Türkçe küçük harf
@@ -103,8 +103,16 @@ function soyBuyuk(w, ek) {
     return soyHarfEk(soyHarf(w), ek);
   return w.charAt(0) + soyKucuk(w.slice(1) + (ek || ''));
 }
+// "2. Araç" sıra sayısı mı, "Hız 80. Araç durdu" gibi cümlenin sonu mu? w: noktadan sonraki sözcük, sonra: onun ardı, once: sayının önü.
+// Küçük harfle cümle başlamaz; adda ("75. Yıl Caddesi") sonraki sözcük de büyüktür; cümle yalnız bir sayıdan ibaret olmaz
+function soySiraMi(w, sonra, once) {
+  if (/^\p{Ll}/u.test(w)) return !/^yol/.test(w) || /^\s+ayr/.test(sonra);
+  if (/^(?:Sıradaki|Yol[^u])/.test(w)) return false;
+  return /^\s*(?:$|[,(/–-]|\p{Lu})/u.test(sonra) || /(?:(?:^|[.!?:;,(])\s*|(?:^|\s)(?:ve|ile|veya|\p{L}+(?:ki|[ıiuü]n))\s+)$/u.test(once);
+}
 // Kurallar: [desen, karşılık, bayrak]; yazılış sırasıyla uygulanır, ilk okumada bir kez derlenir. Desenin önüne "sözcük başı"
 // koşulu yakalanan bir önekle eklenir (geriye bakan desen eski iPhone'larda yoktur; okuma orada sessizce düşerdi).
+// Karşılık, kendi yakaladıklarından sonra eşleşmenin yerini ve yazının tamamını da alır.
 function soyKurallar() {
   const SON = '(?![\\p{L}\\p{N}])',
     EK = "(?:'(\\p{L}+))?",
@@ -131,17 +139,18 @@ function soyKurallar() {
       ['tl|₺', 'lira']
     ],
     BIRIMLER = '(?:' + BIRIM.map(b => b[0]).join('|') + '|kilometre|metre|dakika|saat|araç|kişi)' + SON,
-    // "2. çıkış", "3. durağa", "75. Yıl Caddesi", "1254. Sok.": sayıdan sonraki nokta sıra sayısıdır (büyük harfle yazılmışı da)
-    SIRALI = (
-      '(?:çıkış|dura[kğ]|soka[kğ]|(?:sok|sk|cad|cd)' +
-      SON +
-      '|cadde|yol|küme|bulvar|bölü[kğ]|tabur|tugay|alay|tümen|kolordu|ordu|takım|manga|mevzi|kilometre|km|kat|sıra|nokta|ara[çc]|konvoy|grup|gün|' +
-      'saat|kez|kademe|kısım|bölge|şube|sayfa|madde|sefer|viyadük|tünel|köprü|yıl|etap|çıkmaz|geçi[tdş]|aralı[kğ]|ara' +
-      SON +
-      '|çevre|sanayi|san\\.|blok|kordon)'
-    )
-      .replace(/ı/g, '[ıI]')
-      .replace(/i/g, '[iİ]'),
+    // "2. çıkış", "3. durağa", "75. Yıl Caddesi", "1254. Sok.": bu sözlerin önündeki sayının noktası sıra sayısıdır (büyük harfle yazılmışı
+    // da). SIRA her yerde öyledir; SIRAYA yeni cümlenin başı da olabilir ("Hız sınırı 90. Yol kaygan."): soySiraMi bakar
+    buyuk = s => s.replace(/ı/g, '[ıI]').replace(/i/g, '[iİ]'),
+    SOKAK = '(?:soka[kğ]|(?:sok|sk|cad|cd)' + SON + '|cadde|bulvar)',
+    SIRA = buyuk('(?:' + SOKAK + '|bölü[kğ]|tabur|tugay|alay|tümen|kolordu|ordu|takım|manga)'),
+    SIRAYA = buyuk(
+      '(?:çıkış|dura[kğ]|yol|küme|mevzi|kilometre|km|kat|sıra|kontrol|nokta|ara[çc]|konvoy|kafile|ekip|gru[pb]|gün|hafta|saat|kez|defa|' +
+        'kademe|kısı?m|bölge|şube|sayfa|madde|sefer|viyadük|tünel|köprü|kavşa[kğ]|sapa[kğ]|dönüş|gişe|kapı|yıl(?!d|maz)|yüzyıl|dünya|sınıf|' +
+        'derece|etap|çıkmaz|geçi[td]|aralı[kğ]|(?:ara|el|kolu?)' +
+        SON +
+        '|çevre|organize|sanayi|san\\.|blok|kordon)'
+    ),
     duz = o => Object.entries(o);
   const L = [
     // adres, koordinat, MGRS, tarih-saat grubu (121600 ARA C 26), tarih, telefon numarası
@@ -203,14 +212,11 @@ function soyKurallar() {
       'Dr': 'Doktor ',
       '!Op(?=\\.\\s*Do?k?t?o?r)': 'Operatör ',
       '!Av': 'Avukat ',
-      'Hz': 'Hazreti ',
-      'St': 'Sen ',
       'Öğrt?|Öğt': 'Öğretmen ',
       '!Müh': 'Mühendis ',
       'Plt': 'Pilot ',
       '!Jan': 'Jandarma ',
       'Uzm|Uz(?=\\.\\s*Çvş)': 'Uzman ',
-      'Pls': 'Polis ',
       'Pyd': 'Piyade ',
       'Kdz': 'Karadeniz ',
       '!Eğt': 'Eğitim ',
@@ -221,6 +227,16 @@ function soyKurallar() {
       '!Yrd': 'Yardımcı ',
       '!Bl(?=\\.\\s*Kom)': 'Bölük '
     }).map(([k, v]) => ['(?:' + k.replace('!', '') + ')(?:\\.' + (k[0] === '!' ? '' : '|' + SON) + ')\\s*(?=\\p{L})', () => v, 'i']),
+    [
+      SAYI + '\\s?([kMG]?)hz' + SON,
+      (n, k) => soyOndalik(n) + ' ' + ({ k: 'kilo', m: 'mega', g: 'giga' }[k.toLowerCase()] || '') + 'hertz',
+      'i'
+    ],
+    ['(\\d+)\\s?st' + SON + '\\.?', n => soySayi(n) + ' saat'], // "2 st sonra"
+    ...duz({ '[Hh]z|HZ': 'Hazreti ', 'St|ST': 'Sen ', 'Pls|PLS': 'Polis ' }).map(([k, v]) => [
+      '(?:' + k + ')(?:\\.|' + SON + ')\\s*(?=\\p{L})',
+      () => v
+    ]),
     ...duz({
       'Tnk\\.\\s*': 'Tank ',
       'Dvl\\.\\s*Me\\.': 'Devlet Memuru',
@@ -260,9 +276,24 @@ function soyKurallar() {
     }).map(([k, v]) => ['(?:' + k + ')\\.(?=(\\p{L})?)', h => v + (h ? ' ' : ''), 'i']),
     ['Çvş' + SON, () => 'Çavuş', 'i'],
     ['Yzb' + SON, () => 'Yüzbaşı', 'i'],
-    ['(\\d+)\\/(\\d+)\\.\\s*(?=' + SIRALI + ')', (a, b) => soySayi(a) + ' bölü ' + soySira(b) + ' ', 'i'], // 25/1. Sokak
-    ['([a-zçğıöşü])\\s?-?\\s?(\\d+)\\.\\s*(?=' + SIRALI + ')', (h, n) => soyHarf(h) + ' ' + soySira(n) + ' ', 'i'], // C311. Sokak
-    ['(\\d+[.,:]\\s?)?(\\d+)\\s?\\.\\s*(?=' + SIRALI + ')', (o, n) => (o ? o + n + '. ' : soySira(n) + ' '), 'i'], // "14.20. Konvoy durdu" saattir
+    ['(\\d+)\\/(\\d+)\\.\\s*(?=' + SIRA + '|' + SIRAYA + ')', (a, b) => soySayi(a) + ' bölü ' + soySira(b) + ' ', 'i'], // 25/1. Sokak
+    ['([a-zçğıöşü])\\s?-?\\s?(\\d+)\\.\\s*(?=' + SOKAK + ')', (h, n) => soyHarf(h) + ' ' + soySira(n) + ' ', 'i'], // C311. Sokak
+    // "1. ve 2. Bölük", "3., 4. Takım", "Uygulama Okulu 1. 2. Kademe" (yazının başındaysa ilki maddenin numarasıdır)
+    [
+      '(\\d+)\\.(?=(?:(?:\\s*(,|ve|ile|veya)\\s*|\\s+)\\d+\\.)+\\s*(?:' + SIRA + '|' + SIRAYA + '))',
+      (n, bag, k) => (bag ? soySira(n) : k ? soySira(n) + ',' : n + '.'),
+      'i'
+    ],
+    ['(\\d+[.:])?(\\d+)\\s?\\.\\s*(?=' + SIRA + ')', (o, n) => (o ? o + n + '. ' : soySira(n) + ' '), 'i'], // "14.20. Takım durdu" saattir
+    [
+      '(\\d+[.:])?(\\d+)(\\s?\\.\\s*)(?=(' + SIRAYA + '\\p{L}*))',
+      (o, n, ara, w, k, t) => {
+        const b = t.indexOf(n + ara, k),
+          sira = !o && soySiraMi(w, t.slice(b + n.length + ara.length + w.length), t.slice(0, b));
+        return sira ? soySira(n) + ' ' : (o || '') + n + '. ';
+      },
+      'i'
+    ],
     // "II. Abdülhamit Caddesi", "V. Cadde", "Sanayi III"
     ['(X{0,3}(?:VI{1,3}|I[VX]|I{2,3}))\\.\\s*(?=\\p{L})', r => soySira(soyRomen(r)) + ' '],
     ['([IVX])\\.\\s*(?=(?:Cad|Sok|Bulvar|Bölge|Etap|Çevre))', r => soySira(soyRomen(r)) + ' '],
@@ -271,8 +302,8 @@ function soyKurallar() {
     // adres kısaltmaları, noktasız da
     ...duz({
       'Cad|Cd': 'Caddesi',
-      'Sok|Sk': 'Sokak',
-      'Bulv|Blv|Bul(?=\\.)': 'Bulvarı',
+      'Sk': 'Sokak',
+      'Bulv|Blv': 'Bulvarı',
       'Mah|Mh': 'Mahallesi',
       'Çk|Çkm': 'Çıkmazı',
       'Kvş': 'Kavşağı',
@@ -291,6 +322,10 @@ function soyKurallar() {
       'Md(?=\\.)': 'Müdürlüğü',
       'Ptt': 'pe te te'
     }).map(([k, v]) => ['(?:' + k + ')(?:\\.|' + SON + ')(?=(\\p{L})?)', h => v + (h ? ' ' : ''), 'i']),
+    // sözcük olanı da var: "garaja sok.", "aracı bul."
+    ['(?:Sok|SOK)(?:\\.|' + SON + ')(?=(\\p{L})?)', h => 'Sokak' + (h ? ' ' : '')],
+    ['sok\\.?(?=\\s*(?:\\d|[Nn]o' + SON + '))', () => 'Sokak '],
+    ['(?:Bul|BUL)\\.(?=(\\p{L})?)', h => 'Bulvarı' + (h ? ' ' : '')],
     ['No\\.\\s?lu' + SON, () => 'nolu', 'i'],
     // "M.T.A. Sokak", "T.C.", "O. S. B.", "A.v.m"
     [
@@ -337,8 +372,9 @@ function soyKurallar() {
 // "Burdur - Karamanlı Yolu" arada durmadan okunur
 const soyYolAdi = ad =>
   String(ad || '')
-    .replace(/(^|[\s,(])(\d{1,4})\.\s*(?=\p{L})/gu, (_, b, n) => b + soySira(n) + ' ')
-    .replace(/(\p{L})\s+[-–]\s+(?=\p{L})/gu, '$1 ');
+    .replace(/(^|[\s,(])(\d{1,5})\.\s*(?=\p{L})/gu, (_, b, n) => b + soySira(n) + ' ')
+    .replace(/(\p{L})\s+[-–]\s+(?=\p{L})/gu, '$1 ')
+    .replace(/([\p{L}\d])\s+sok(?:\.|(?![\p{L}\d]))/gu, '$1 Sok.');
 // Yazı → okunacak söz (yalnız harf, boşluk ve . , ! ? :)
 function konusmaMetni(t) {
   if (!SOY.kural) SOY.kural = soyKurallar();
@@ -352,6 +388,10 @@ function konusmaMetni(t) {
     .replace(/[’‘`´]/g, "'")
     .replace(/["“”„«»*_#|^]/g, ' ')
     .replace(/[\u00A0\u2007\u2009\u202F]/g, ' ')
+    // numaralı liste (bilgi notu): satır başındaki sayı maddenin numarasıdır, "4. Konvoy hareket etti" dördüncü konvoy değildir
+    .replace(/^[ \t]*1[.)][ \t]*[^\s\d][\s\S]*(?:\n|[.!?] )[ \t]*2[.)][ \t]*[^\s\d][\s\S]*$/m, l =>
+      l.replace(/(^|\n|[.!?] )[ \t]*(\d{1,2})[.)](?=[ \t]*[^\s\d])/g, '$1$2: ')
+    )
     .replace(/([^\s.!?:;,])[ \t]*\n+/g, '$1. ')
     .replace(/(\d)(?=[ıiuü]?nc[ıiuü])/g, "$1'") /* "2nci" */
     .replace(/(\p{Ll})(?=\d)/gu, '$1 ');

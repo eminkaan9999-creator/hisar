@@ -67,11 +67,30 @@ function hizDurum(siki, yonF) {
 function hizCapa(ll, acc) {
   return { ll: ll.slice(), acc: Math.max(5, acc), n: 1, sac: 0 };
 } /* durulan yer: konum ortalaması, ortalama belirsizlik, örnek sayısı, gözlenen en büyük oynama (m) */
-// Yeni takip, telefonun süren takibinin (G) bildiğiyle başlar (v263): durduğu yer, gidiyorsa hızı baştan öğrenilmez. "Yola çık"a basar basmaz
-// kalkan araçta gösterge geç açılıyor, giderken basılınca birkaç saniye 0 yazıyordu. G eskiyse ilk konumda kendiliğinden sıfırlanır (hizDogrula)
+// Telefon ms süredir aynı yerde, hız bildirmeden mi duruyor
+function hizOturdu(L, ms) {
+  const son = L[L.length - 1];
+  for (let i = L.length - 1; i >= 0; i--) {
+    if (L[i].v >= 0.4 || hav(L[i].ll, son.ll) > 4) return false;
+    if (son.t - L[i].t >= ms) return true;
+  }
+  return false;
+}
+/* Yeni takip, telefonun süren takibinin (G) bildiğiyle başlar (v263): durduğu yer, gidiyorsa hızı baştan öğrenilmez. "Yola çık"a basar basmaz
+   kalkan araçta gösterge geç açılıyor, giderken basılınca birkaç saniye 0 yazıyordu. G eskiyse ilk konumda kendiliğinden sıfırlanır (hizDogrula).
+   Araca az önce yürüyerek gelindiyse durulan yer orasıdır (v264): yürünen yol "oynama" sayılıyor, gösterge 80-180 m geç açılıyordu */
 function hizSurdur(G, siki, yonF) {
   const H = hizDurum(siki, yonF);
-  return G && G.L.length ? { ...G, L: [...G.L], cap: G.cap && { ...G.cap }, siki: H.siki, yonF: H.yonF } : H;
+  if (!G || !G.L.length) return H;
+  const oturdu = !G.git && hizOturdu(G.L, 4000),
+    son = G.L[G.L.length - 1];
+  return {
+    ...G,
+    L: G.L.map(r => (oturdu ? { ...r, sac: 0 } : r)),
+    cap: oturdu ? hizCapa(son.ll, son.acc) : G.cap && { ...G.cap },
+    siki: H.siki,
+    yonF: H.yonF
+  };
 }
 function hizIlerleme(L, i0, ll) {
   /* i0'dan şimdiye kadarki adımların kaçta kaçı net gidiş yönünde */
@@ -249,6 +268,11 @@ function hizDogrula(H, p) {
         C.n++;
         /* öğrenilen oynama bir konumda en çok SAC_ADIM m büyür: gerçekten giden ama konumu gürültülü araçta eşik araçla birlikte büyüyüp hızı hiç göstermemezlik etmesin */
         C.sac = Math.max(C.sac * 0.9995, Math.min(hav(C.ll, ll), C.sac + SAC_ADIM));
+        // başka yere yürünüp oturuldu (mola): durulan yer artık orasıdır; yoksa aradaki yol oynama sayılıyor, kalkışta gösterge geç açılıyordu
+        if (hav(C.ll, ll) > 15 && hizOturdu(L, 10000)) {
+          H.cap = hizCapa(ll, acc);
+          L.forEach(r => (r.sac = 0));
+        }
       }
     }
   }
@@ -393,7 +417,8 @@ const agAra = (sik, seyrek) => () => (Date.now() - AG.dokT > 120000 && !surenIs(
 /* ===== Konum: tek kaynak, dururken seyrek (v248) =====
    Konum donanımı, ekrandan sonra en çok şarj harcayan parçadır. İntikal, hız ihlali, GPS kipi, araç, canlı konum… hepsi tek bir telefon
    izlemesini (watchPosition) paylaşır. Telefon KN_DUR süredir yerinde duruyorsa izleme bırakılır ve KN_ARA'da bir kısa süre açılıp tek
-   taze konum alınır; yer değişince, hız görülünce ya da yeni bir iş konum isteyince sürekli izleme hemen geri gelir. Aralık, uygulamanın
+   taze konum alınır; yer değişince, hız görülünce ya da yeni bir iş konum isteyince sürekli izleme hemen geri gelir. Yolculuk sürüyorsa
+   duruşun ilk yarım saatinde aralık KN_YOL'dur (v264): kalkışta hız ve sıradaki dönüş 15 saniyeye dek gecikiyordu. Aralık, uygulamanın
    "konum kesildi" sınırlarının (30–40 sn) altındadır: duran araç da güncel görünür.
    Eski konum: iPhone, izleme açılınca önce son bildiği (dakikalar, saatler önceki) konumu verir. Dururken o konum sayılmaz, tazesi beklenir:
    yoksa kalkan araç haritada durduğu yerde kalır. Yaş, telefon saatinin sapmasına göre ölçülür (KNM.fark: görülen en küçük yaş).
@@ -401,6 +426,7 @@ const agAra = (sik, seyrek) => () => (Date.now() - AG.dokT > 120000 && !surenIs(
 const KNM = { L: new Map(), no: 0, w: null, capa: null, dinlen: false, zt: 0, bos: 0, fark: Infinity, kurT: 0, sap: 0, onceki: null },
   KN_DUR = 120000,
   KN_ARA = 15000,
+  KN_YOL = 5000,
   KN_SEC = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
 // Telefonun izlemesini (yeniden) kurar: kuran işe ve ötekilere hemen taze konum gelir
 function knKur() {
@@ -478,10 +504,11 @@ function knHata(e) {
   }
   [...KNM.L.values()].forEach(i => i.kotu(e));
 }
-// Dururken: KN_ARA sonra tek taze konum (ekrana dokununca beklemeden)
+// Dururken: biraz sonra tek taze konum (ekrana dokununca beklemeden)
 function knSonraki() {
+  const yolda = [...KNM.L.values()].some(i => !i.siki) && KNM.capa && Date.now() - KNM.capa.t < 1800000;
   clearTimeout(KNM.zt);
-  KNM.zt = setTimeout(knTek, KN_ARA);
+  KNM.zt = setTimeout(knTek, yolda ? KN_YOL : KN_ARA);
 }
 function knTek() {
   if (!KNM.dinlen || !KNM.L.size) return;
@@ -507,6 +534,7 @@ function konumIzle(tamam, hata, siki, yonF, H0) {
   const H = H0 || hizDurum(siki, yonF),
     no = ++KNM.no;
   KNM.L.set(no, {
+    siki,
     iyi: p => {
       /* konum gelince ya da "izin yok" (kod 1) dönünce haritadaki "Konum kapalı" uyarısı güncellenir (302) */
       try {

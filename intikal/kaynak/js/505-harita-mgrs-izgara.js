@@ -406,7 +406,7 @@ function izgaraCiz() {
       cizgi(L_, n % 100000 === 0);
       if (ar < 100000) {
         let en = null;
-        /* numara, çizginin ekranın sol kenarına yakın (yüzen düğmelerden uzak) yerine yazılır */
+        /* numara, çizginin ekranın sol kenarına yakın (ses düğmesinden uzak) yerine yazılır */
         const xR = 8;
         for (let i = 1; i < L_.length; i++) {
           if (!icinde(L_[i]) || !icinde(L_[i - 1])) continue;

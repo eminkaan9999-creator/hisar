@@ -13,7 +13,7 @@
 /* çizgisi olmayan telefonda da alttaki yazılar ekranın kenarına yapışmaz */
 :root{--cubuk:48px;--dort-y:calc(53px + max(0px,8px - var(--ga-alt)));--gezinme-y:calc(var(--dort-y) + 60px)}
 /* Kök sabittir (fixed): iPhone ana ekran uygulamasını durum çubuğu kadar kısa açıp sonra büyütünce (00) sabit öğeler tam ekrana, sayfaya bağlı
-   (absolute) olanlar kısa ekrana göre diziliyordu; yaprağın üst parçası 59 px yukarıda kalıyor, iki parçanın arasından harita görünüyor, ses
+   (absolute) olanlar kısa ekrana göre diziliyordu; alttaki iki parçadan üstteki 59 px yukarıda kalıyor, aralarından harita görünüyor, ses
    düğmesi sürüş bandının üstüne biniyordu (v253-v259, kullanıcının ekran görüntüsü). Ana ekranda her şey bu kökün içinde ve aynı kutuya göre durur */
 .ana-ekran{position:fixed;inset:0;display:block;height:auto;padding:0;overflow:hidden;background:var(--yuzey-2)}
 .ana-harita{position:absolute;inset:0;container:ana-harita/size}

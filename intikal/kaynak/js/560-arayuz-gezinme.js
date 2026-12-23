@@ -1,11 +1,10 @@
-// ===== Gezinme: alt yaprak, ana işler, arama ve "Tümü" =====
-/* Google Maps / Yandex düzeni (v248, ana ekran v257'de baştan kuruldu): harita bütün ekranı kaplar, üstü boştur. Altta tek yaprak: arama
-   satırı, güzergah ("Çıkış → Varış", #anaGuz) ve yanında ana düğme (Yola çık / Durdur), altında dört iş (Konvoy, Bilgi notu, Mesajlar,
-   Tümü). Yolda arama satırı kalkar, üstte sürüş bandı açılır (100 bantYaz), güzergahın yerini kalan süre alır. "Tümü" bütün özellikleri
-   alttan açılan tek yaprakta, gruplu simge ızgarasıyla gösterir: iç içe sayfa ve geri düğmesi yoktur; aşağı çekince kapanır. Yandan
-   açılan menü kaldırıldı, geri getirilmez.
-   Yapraktaki her satır (100-menu.html) gerçek düğmedir (#bX) ve işini sahibi alan bağlar. Bu dosyada: satır adları (MENU_AD), özellik
-   araması, satır görünürlüğü, yaprağın açılıp kapanması, hesap satırı, "Yola çık" ve "Konvoyu izle" işleri, alt düğmeler (#altNav),
+// ===== Gezinme: alttaki satırlar, ana işler, arama ve "Tümü" =====
+/* Yerleri sabittir (v264, css/31): üstte geri ve arama, yolda onun yerinde sürüş bandı (100 bantYaz); altta güzergah satırı ("Çıkış → Varış",
+   #anaGuz; yolda kalan süre) ve yanında ana düğme (Yola çık / Durdur), altında dört iş (Konvoy, Bilgi notu, Mesajlar, Tümü). "Tümü" bütün
+   özellikleri tek tam sayfada, gruplu simge ızgarasıyla gösterir: iç içe sayfa yoktur, yerinde açılır, yerinde kapanır. Yandan açılan menü
+   kaldırıldı, geri getirilmez.
+   Tümü'ndeki her satır (100-menu.html) gerçek düğmedir (#bX) ve işini sahibi alan bağlar. Bu dosyada: satır adları (MENU_AD), özellik
+   araması, satır görünürlüğü, sayfanın açılıp kapanması, hesap satırı, "Yola çık" ve "Konvoyu izle" işleri, alt düğmeler (#altNav),
    arama satırı. Satırın durum etiketi menuDurum('bX', …), sayı rozeti rozetYaz('bX', n) ile yazılır (005). Satırı gizlemek için
    sahibi hidden kullanır. Ana ekranda ya da başka bir pencerede zaten duran özellik (yer arama, konvoyu izleme, sesli komut, gece
    görüşü…) menu-ek sınıfını taşır (v256): ızgarada yer kaplamaz, yalnız aramada çıkar. */
@@ -332,7 +331,7 @@ function cekmeceAc() {
   document.querySelectorAll('.ov.open').forEach(ov => {
     if (!ov.hasAttribute('data-kalici')) pencereKapat(ov);
   });
-  // yaprak her açılışta baştan ve aramasız başlar
+  // her açılışta baştan ve aramasız başlar
   $('ckAra').value = '';
   $('menuGelismis').open = false;
   menuHesapYaz();
@@ -375,7 +374,7 @@ function cekmeceKapat() {
 }
 (() => {
   const C = $('cekmece');
-  // özelliğe dokunulunca yaprak önce kapanır (yakalama evresi), sonra sahibi kendi işini yapar
+  // özelliğe dokunulunca "Tümü" önce kapanır (yakalama evresi), sonra sahibi kendi işini yapar
   C.addEventListener(
     'click',
     e => {

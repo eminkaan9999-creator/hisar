@@ -7,7 +7,7 @@ $('indTrDet').onclick = () => trIndir(true);
 $('indDurdur').onclick = () => {
   IND.dur = true;
 };
-// ---- Harita türü: yüzen katman düğmesi dört seçenekli pencereyi açar (bkz. 030 katmanAc) ----
+// ---- Harita türü: çubuktaki katman düğmesi dört seçenekli pencereyi açar (bkz. 030 katmanAc) ----
 $('fKatman').onclick = katmanAc;
 // Takip durumunu menüye ve "Araca dön" düğmesine yazar
 function takipYaz() {

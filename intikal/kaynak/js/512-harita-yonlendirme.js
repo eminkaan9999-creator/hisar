@@ -236,8 +236,9 @@ function ygUcGeri(G, C, O, dur) {
 }
 /* Çizgideki dönüşler [{ d, t, y, ik, e, yol, yer, az, sus, no }]. az: yalnız dibinde söylenir; sus: yalnız yolun adı (söylenmez, yazılmaz).
    HL: havuzlar [{ H: gidiş sırasıyla dönüşler, a, b: çizginin hangi metreleri arasında }]; aynı dönüş iki havuzda olabilir. bag: çizginin
-   başına yoldan uzak bir yerden gelinecekse o yön (derece). dur: durulacak ara noktaların metreleri */
-function ygListe(G, C, HL, bag, dur = []) {
+   başına yoldan uzak bir yerden gelinecekse o yön (derece). dur: durulacak ara noktaların metreleri, kapi: yoldan içerideki duraktan (tesis)
+   yola çıkılan yerler; orada gelinen yola dönülse de ne yana dönüleceği söylenir */
+function ygListe(G, C, HL, bag, dur = [], kapi = []) {
   if (!G || G.length < 2) return [];
   const top = C[C.length - 1],
     A = HL.flatMap(x => ygYerlestir(G, C, x.H, x.a, x.b)).sort((a, b) => a.d - b.d),
@@ -258,7 +259,8 @@ function ygListe(G, C, HL, bag, dur = []) {
       const ilk = d <= C[1] + 1 && !cikis,
         o = O[O.length - 1];
       y = son == null ? 's' : d > 20 ? ygYonu(isaretli(son)) : ilk && bag != null ? ygYonu(((son - bag + 540) % 360) - 180) : 's';
-      if (!ilk) t = y === 'u' || (/^k?[rl]$/.test(y) && !(o && ((o.yol && o.yol === h[7]) || (!o.sus && d - o.d < 40)))) ? 'd' : 'i';
+      const ayni = o && ((o.yol && o.yol === h[7]) || (!o.sus && d - o.d < 40));
+      if (!ilk) t = kapi.some(m => Math.abs(m - d) < 5) && y !== 's' ? 'b' : y === 'u' || (/^k?[rl]$/.test(y) && !ayni) ? 'd' : 'i';
       else if (y === 's' && bag == null) t = 'i';
       ara = !ilk && y === 'u';
       cikis = 1;
@@ -511,7 +513,7 @@ function ygSes(g, D) {
     S.a = S.b = S.c = 1;
     return ygSoyle(soz('', gecen > 90000) + ardi);
   }
-  if (m.az) return;
+  if (m.az || m.t === 'b') return;
   if (u <= U[1] && u > dip + 60 && !S.b) {
     if (gecen < 20000) return;
     S.a = S.b = 1;

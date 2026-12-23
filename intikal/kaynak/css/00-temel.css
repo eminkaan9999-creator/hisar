@@ -69,7 +69,7 @@
   --ga-sol:env(safe-area-inset-left,0px); --ga-sag:env(safe-area-inset-right,0px);
   /* Hareket: yalnız transform ve opacity */
   --sure-1:120ms; --sure-2:200ms; --sure-3:320ms;
-  --egri:cubic-bezier(.32,.72,0,1); /* iPhone'un yaprak hareketi */
+  --egri:cubic-bezier(.32,.72,0,1);
   /* Katman sırası. Pencere: --z-pencere + --kat (betik verir) */
   --z-harita-ustu:900; --z-panel:910; --z-gezinme:920; --z-bant:930; --z-cekmece:940;
   --z-pencere:1000; --z-kritik:1800; --z-toast:1900; --z-acilis:2000;

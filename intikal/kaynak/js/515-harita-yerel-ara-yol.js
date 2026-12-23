@@ -669,7 +669,9 @@ function yaAStar(A, bas, son, ceza, hepsi) {
     p = tp[bul(x)];
     K.push({ e: x >> 1, a: p ? x & 1 : ilk.get(x), b: x & 1 ? 0 : 1 });
   }
-  return K.reverse().filter(p => p.a !== p.b);
+  // iki nokta aynı kavşağa düştüyse yol sıfır uzunluktadır, yok değildir: komşu iki durak bütün yolu "hesaplanamadı" yapıyordu
+  const Y = K.reverse().filter(p => p.a !== p.b);
+  return Y.length ? Y : [K[0]];
 }
 /* ---------------- dönüşler ---------------- */
 // İki açı arasındaki işaretli fark (sağ +, -180…180)

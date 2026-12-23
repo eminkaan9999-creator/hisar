@@ -141,16 +141,23 @@ function isrBuYaka(x, a, b, off) {
 }
 // Yol tarifi yürüyor mu (510). Gövdenin sınıfından okunur: bu işlevler açılışta, 510 daha okunmadan da çağrılabilir
 const isrTarif = () => document.body.classList.contains('ytYolda');
+// Bu telefon konvoya katılmış araçsa kendi yeri (512 ygBen: güzergahın yolunda değilse null); değilse undefined. Açılışta 480 daha okunmamıştır
+function isrArac() {
+  try {
+    if (watchId == null && AR.w != null) return ygBen();
+  } catch (_) {}
+}
 /* Gidilen yol { G: çizgi, C: metreler, a: aracın yeri, on: araç onun üstünde mi, im: imza }: yürüyen yol tarifininki (v262), yoksa intikalin
-   güzergahı */
+   güzergahı; konvoydaki araç onun üstünde kendi yerindedir (v264: önündeki konvoyun önündeki radarı görüyordu) */
 function isrYol() {
   const r = isrTarif() && YT.R[YT.sec];
   if (r && r.C) return { G: r.g, C: r.C, a: YT.yer, on: YT.yolda, im: ['yt', r.g[0], r.g.length, Math.round(r.d)].join('|') };
+  const ar = isrArac();
   return {
     G: (ROUTE || {}).src === 'düz' ? [] : R,
     C: CUM,
-    a: prog,
-    on: R.length > 1 && !offRoute && !CS.yanYol,
+    a: ar ? ar.p : prog,
+    on: R.length > 1 && (ar === undefined ? !offRoute && !CS.yanYol : !!ar),
     im: [yon, R.length, Math.round(CUM[CUM.length - 1] || 0), (ROUTE || {}).src].join('|')
   };
 }
@@ -417,18 +424,20 @@ setInterval(() => {
 // Araç gidilecek yolun üstünde mi (değilse yoldaki uzaklıklar yazılmaz)
 const isrYolda = () => isrYol().on;
 /* Aracın uz metre önündeki kamera ve bildirilenler, yakından uzağa: [{tur, x, m: kalan yol}]. ll, sp: konum ve hız (m/sn); güzergahta (yol
-   tarifinde) giderken onun boyunca, başka yolda oturulan yolun önü boyunca, yol verisi yoksa gidiş yönünde aranır */
+   tarifinde) giderken onun boyunca, başka yolda oturulan yolun önü boyunca, yol verisi yoksa gidiş yönünde aranır. Konvoy izlenirken
+   oturulan yol (026 YO) konvoyundur: konvoydaki araç ve yol tarifiyle giden izleyen kendi yönüne bakar */
 function isrOnde(ll, sp, uz) {
   const A = [],
     al = (tur, x, m) => m > 0 && m < uz && A.push({ tur, x, m }),
     sirala = () => A.sort((a, b) => a.m - b.m);
   const Y = isrYol();
-  if ((watchId != null || isrTarif()) && Y.on) {
+  if ((watchId != null || AR.w != null || isrTarif()) && Y.on) {
     ISR.kam.forEach(x => al('kam', x, x.d - Y.a));
     ISR.bild.forEach(x => x.d != null && al('bild', x, x.d - Y.a));
     return sirala();
   }
-  const yn = YO.o && YO.o.yon != null ? YO.o.yon : YO.yon;
+  const yo = watchId != null || GM.w != null ? YO : { yon: isrTarif() ? YT.yon : AR.hd },
+    yn = yo.o && yo.o.yon != null ? yo.o.yon : yo.yon;
   if (yn == null || !(sp > 3)) return A;
   const da = uz / 111320,
     db = da / Math.cos((ll[0] * Math.PI) / 180);
@@ -438,8 +447,8 @@ function isrOnde(ll, sp, uz) {
     const h = hav(ll, x.ll),
       f = Math.abs(aciFark(yn, aracYon(ll, x.ll)));
     if (h > uz || f > 75) return;
-    if (YO.o) {
-      on = on || yolOnu(YO.o, uz);
+    if (yo.o) {
+      on = on || yolOnu(yo.o, uz);
       const r = yolOnuBul(on, x.ll);
       if (r.off < 60) return (tur === 'kam' ? isrBuYaka(x, on.P[r.i], on.P[r.i + 1], r.off) : r.off < 35) ? al(tur, x, r.d) : 0;
       if (on.C[on.C.length - 1] > uz * 0.9) return; // önümüzdeki yol biliniyor, işaret onun üstünde değil
@@ -450,11 +459,12 @@ function isrOnde(ll, sp, uz) {
   ISR.bild.forEach(x => bak('bild', x));
   return sirala();
 }
-/* Yaklaşılan kamerayı, gişeyi ve bildirileni türüyle bir kez söyler (aynı yer 20 dk içinde yeniden söylenmez). Her konumda çağrılır (390
-   onFix, 280 gpsFix); ses: intikali yürüten, konvoyda araç olan ya da yol tarifiyle giden telefonda; yalnız haritaya bakanda yazı çıkar */
+/* Yaklaşılan kamerayı, gişeyi ve bildirileni türüyle bir kez söyler (aynı yer 20 dk içinde yeniden söylenmez). Her konumda, telefonun yerini
+   hangi izleme okuyorsa o çağırır (390 onFix; 280 gpsFix; konvoy izlenirken 510 ytIzle, 480 aracBasla); ses: intikali yürüten, konvoyda araç olan ya da yol tarifiyle giden telefonda; yalnız haritaya bakanda yazı çıkar */
 function isrUyar(ll, sp, ses) {
   ISR.on = null;
-  if ((!ISR.v && !ISR.bild.length) || (yolMola() && !isrTarif())) return void (ISR.k = ISR.kOnce = null);
+  // mola konvoyundur: ona yetişen araç yoldadır
+  if ((!ISR.v && !ISR.bild.length) || (yolMola() && !isrTarif() && AR.w == null)) return void (ISR.k = ISR.kOnce = null);
   isrGuzergah();
   isrKoridor(ll, sp, ses);
   const A = isrOnde(ll, sp, 2000).filter(y => y.tur !== 'kam' || ISR_KAM[y.x.tur][3]),

@@ -305,9 +305,10 @@ try {
         akt = watchId != null || (!kesik && CS.izle && typeof konvoyCanli === 'function' && konvoyCanli());
       sinifYaz(document.body, 'hareket', !!(akt && R.length));
       if (kesik && R.length && !(prog > 0 && CUM[CUM.length - 1] - prog < YAKIN)) bantYaz(-1, false);
-      // konvoydaki araçta gösterge kendi hızıdır (v261): sürücü öndeki konvoyun hızını kendi hızı sanıyordu
-      const ar = watchId == null && AR.w != null ? benimHareket() : null,
-        hz = ar ? ar.sp : speed || 0,
+      /* konvoydaki araçta (v261) ve konvoyu izlerken yol tarifiyle giden telefonda (v264) gösterge kendi hızıdır: sürücü öndeki konvoyun
+         hızını kendi hızı sanıyordu */
+      const ar = watchId != null ? null : AR.w != null ? benimHareket() : YT.nav ? { sp: 0, t: 0, ...YT.son } : null,
+        hz = ar ? ar.sp || 0 : speed || 0,
         v = Math.max(0, Math.round(hz * 3.6));
       // bir buçuk dakikadır duruyor (ışıkta beklemek değil): küçük panelde "Mola ver" çıkar
       CS.durB = watchId != null && v < 3 ? CS.durB || Date.now() : 0;

@@ -16,11 +16,11 @@ const KAYNAK = fs.readFileSync(
     if (!c) throw new Error('kaynakta yok: ' + r);
     return c[0];
   },
-  islev = ad => al(new RegExp('\\nfunction ' + ad + '\\([\\s\\S]*?\\n\\}\\n')),
+  islev = ad => al(new RegExp('\\nfunction ' + ad + '\\([\\s\\S]*?\\n\\}(?=\\s)')),
   H = new Function(
     al(/\nconst hav = [\s\S]*?\n\};\n/) +
       al(/\nconst SAC_ADIM = \d+;/) +
-      ['hizDurum', 'hizCapa', 'hizIlerleme', 'hizKalkis', 'hizDogrula'].map(islev).join('') +
+      ['hizDurum', 'hizCapa', 'hizOturdu', 'hizIlerleme', 'hizKalkis', 'hizDogrula'].map(islev).join('') +
       'return { hizDurum, hizDogrula };'
   )();
 
@@ -205,6 +205,125 @@ for (const [ad, o, olagan, siki] of [
         'm'
       );
     }
+
+/* ---------- uygulamanın kendi konum kaynağıyla (konumIzle: iki dakika duran telefonda seyrek konum) yolculuklar ---------- */
+/* Benzetilmiş saat ve GPS. yolculuk(adımlar, araç, k): adım ['dur', sn] | ['yuru', sn, yön] | ['bas'] ("Yola çık": haritanın takibinden
+   intikalinkine geçilir) | ['kalk']; kalkıştan sonra göstergenin açıldığı metre */
+const kaynakKur = new Function(
+  'navigator',
+  'document',
+  'setTimeout',
+  'clearTimeout',
+  'setInterval',
+  'Date',
+  'let watchId = null; const CS = {}, AR = { w: null }, CK = { w: null }, konumKapaliMi = () => false, konumKapaliYaz = () => {};' +
+    al(/\nconst hav = [\s\S]*?\n\};\n/) +
+    al(/\/\* ---- Hız doğrulama[\s\S]*?(?=\nconst rotaYonF = )/) +
+    'return { konumIzle, konumBirak, hizDurum, hizSurdur };'
+);
+function yolculuk(adimlar, o, k) {
+  tohum = k * 7919;
+  let an = 1766480400000,
+    no = 0,
+    x = 0,
+    y = 0,
+    v = 0,
+    gx = 0,
+    gy = 0,
+    hiz = 0,
+    G = null,
+    w = null;
+  const S = new Map(),
+    W = new Map(),
+    K = kaynakKur(
+      {
+        geolocation: {
+          watchPosition: iyi => (W.set(++no, { iyi, bas: an }), no),
+          clearWatch: n => W.delete(n)
+        }
+      },
+      { hidden: false, addEventListener() {}, body: { classList: { contains: () => false } } },
+      (f, ms) => (S.set(++no, { f, t: an + (ms || 0) }), no),
+      n => S.delete(n),
+      () => 0,
+      class extends Date {
+        static now() {
+          return an;
+        }
+      }
+    ),
+    al_ = p => (hiz = p.coords.speed);
+  if (adimlar.some(a => a[0] === 'bas')) w = K.konumIzle(al_, null, 1, null, (G = K.hizDurum(1)));
+  else w = K.konumIzle(al_, null, 0, () => 90);
+  // saniyede bir konum üretilir; izleme açıldıktan bir saniye sonra verilmeye başlar
+  const saniye = () => {
+    an += 1000;
+    for (const [n, z] of [...S])
+      if (z.t <= an) {
+        S.delete(n);
+        z.f();
+      }
+    gx = gx * 0.93 + gs() * 0.7;
+    gy = gy * 0.93 + gs() * 0.7;
+    const p = {
+      coords: {
+        latitude: 39 + (y + gy) / ENLEM,
+        longitude: 34 + (x + gx) / BOYLAM,
+        accuracy: 5 + rnd() * 4,
+        speed: Math.max(0, v + gs() * 0.2),
+        heading: null
+      },
+      timestamp: an
+    };
+    for (const [n, z] of [...W]) if (W.has(n) && an - z.bas >= 1000) z.iyi(p);
+  };
+  for (const [ne, sn, yon] of adimlar) {
+    if (ne === 'bas') {
+      const yeni = K.konumIzle(
+        al_,
+        null,
+        0,
+        () => 90,
+        K.hizSurdur(G, 0, () => 90)
+      );
+      K.konumBirak(w);
+      w = yeni;
+    }
+    for (let i = 0; i < (sn || 0); i++) {
+      v = ne === 'yuru' ? 1.3 : 0;
+      x += v * Math.cos(yon || 0);
+      y += v * Math.sin(yon || 0);
+      saniye();
+    }
+  }
+  const x0 = x;
+  v = 0;
+  for (let i = 0; i < 200; i++) {
+    v = Math.min(o.V, v + o.ivme);
+    x += v;
+    saniye();
+    if (hiz > 1) return x - x0;
+  }
+  return Infinity;
+}
+for (const [ad, adim, otomobil, kamyon] of [
+  // haritaya bakarken 3 dakika durmuş, araca iki dakika yürümüş (v263: 80-180 m)
+  ["araca yürüyüp binince 'Yola çık'", b => [['dur', 180], ['yuru', 120, b * 6.28], ['dur', 6 + b * 50], ['bas'], ['dur', 3 + b * 40], ['kalk']], 32, 40], // prettier-ignore
+  // yolda mola: telefon elde yürünüp dönülmüş (v263: 60-130 m)
+  ['molada yürüyüp dönünce', b => [['dur', 100], ['yuru', 45, b * 6.28], ['dur', 90], ['yuru', 45, b * 6.28 + Math.PI], ['dur', 15 + b * 40], ['kalk']], 32, 40], // prettier-ignore
+  // duran telefonda konum seyrek alınır (v263: 120-190 m)
+  ['on dakika durduktan sonra', b => [['dur', 600 + b * 30], ['kalk']], 60, 45]
+])
+  for (const [arac, o, sinir] of [
+    ['otomobil', { ivme: 1.8, V: 14 }, otomobil],
+    ['kamyon', { ivme: 0.8, V: 12 }, kamyon]
+  ]) {
+    const M = [];
+    for (let k = 1; k <= 25; k++) M.push(yolculuk(adim((k * 0.618) % 1), o, k));
+    M.sort((a, b) => a - b);
+    bak('kalkış, ' + arac + ', ' + ad, M[12], sinir, 'm');
+    bak('kalkış, ' + arac + ', ' + ad + ' (en geç onda bir)', M[22], sinir * 1.5, 'm');
+  }
 
 console.log((hata ? hata + ' ölçüm sınırın dışında' : 'hız doğrulama tamam') + ' · ' + n + ' ölçüm');
 process.exit(hata ? 1 : 0);

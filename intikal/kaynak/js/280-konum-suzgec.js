@@ -453,7 +453,7 @@ function gpsSeritDurum(m) {
 setInterval(gpsKontrol, 4000);
 document.addEventListener('visibilitychange', gpsKontrol);
 setTimeout(gpsKontrol, 1500);
-// Yüzen "ortala" düğmesi: intikal yokken kendi konumuna götürür (izin yoksa ister); intikalde "Araca dön" ile aynı işi yapar
+// Harita çubuğundaki "Konumum": intikal yokken kendi konumuna götürür (izin yoksa ister); intikalde "Araca dön" ile aynı işi yapar
 $('fOrtala').onclick = () => {
   if (watchId == null && !haritaKonvoyda()) {
     gmGez(false);

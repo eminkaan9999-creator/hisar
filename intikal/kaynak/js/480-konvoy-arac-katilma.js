@@ -231,10 +231,15 @@ async function aracBasla(ileti) {
         } catch (_) {}
         try {
           ygGun(); // bu aracın önündeki dönüş (512)
+          // önündeki radar (110): konvoy yoldayken haritanın konum izlemesi (280) kapalıdır; yol tarifi yürüyorsa uyarıyı o yapar (510)
+          if (watchId == null && GM.w == null && !YT.nav) isrUyar(AR.ll, AR.sp || 0, true);
         } catch (_) {}
         if (Date.now() - AR.son > (AR.sp > 1.5 ? 12000 : 25000)) aracGonder();
       },
-      () => {}
+      () => {},
+      0,
+      null,
+      hizSurdur(GM.H, 0)
     );
   } catch (_) {}
   ekranAcikTut();

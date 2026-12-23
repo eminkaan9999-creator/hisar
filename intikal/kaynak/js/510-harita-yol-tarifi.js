@@ -7,7 +7,9 @@
 // n: noktalar ({ad, ll} ya da {ben:1} = telefonun konumu) · R: bulunan yollar · sec: seçili yol · ly: yollar · lp: noktalar
 // durum: '' (sonuç) | eksik | hesap | konum | cevrimdisi | hata | yok · sira/ac: süren hesabın numarası ve iptali
 // oto: yol bulununca yönlendirme kendiliğinden başlar · takip: açılırken haritanın aracı izleyip izlemediği
-// yer: yoldaki yerimiz (m), bi: çizginin hangi parçasında, yolda: yolun üstünde miyiz · yon: gidiş yönü · hesapta: yoldan çıkıldı, yenisi hesaplanıyor · ses: söylenenler
+// yer: yoldaki yerimiz (m), bi: çizginin hangi parçasında, geri: art arda kaç konumdur geriye gidiyor, yolda: yolun üstünde miyiz
+// durT: ne zamandır duruyor · durak: varıldığı söylenen son durak (an: ne zaman, yk: ona en çok ne kadar
+// yaklaşıldı, durdu: orada duruldu, bekler: hâlâ orada, kalkti: oradan ne zaman kalkıldı) · wakeT: ekran kilidi en son ne zaman istendi · yon: gidiş yönü · hesapta: yoldan çıkıldı, yenisi hesaplanıyor · ses: söylenenler
 const YT = {
   n: [
     { ad: 'Konumunuz', ben: 1 },
@@ -32,9 +34,13 @@ const YT = {
   izT: 0,
   sonT: null,
   wake: null,
+  wakeT: 0,
   ben: null,
   bi: 0,
   yer: 0,
+  geri: 0,
+  durT: 0,
+  durak: null,
   yolda: false,
   yon: null,
   yonLL: null,
@@ -238,9 +244,7 @@ function ytDurakEkle(x) {
   if (nav) ytGecilenAt();
   YT.n.splice(YT.n.length - 1, 0, x.ben ? { ad: 'Konumunuz', ben: 1 } : { ad: yerAdKisa(x.ad) || 'Durak', ll: [+x.ll[0], +x.ll[1]] });
   ytUstCiz();
-  ytHesapla().then(ok => {
-    if (ok && nav && YT.nav) ytNavBasla(true);
-  });
+  ytHesapla().then(ok => nav && ytYeniYol(ok));
   toast('Durak eklendi: ' + (x.ben ? 'Konumunuz' : yerAdKisa(x.ad) || 'Durak'));
 }
 /* Giderken yeniden hesaptan önce: başlangıç bulunulan yerdir, geçilen duraklar düşer. v258'de giderken eklenen durak yolu geçilmiş durağa geri
@@ -249,7 +253,10 @@ function ytGecilenAt() {
   const s = YT.R[YT.sec];
   let gec = 0;
   (s ? s.st : []).forEach((st, i) => {
-    if (!st._durak || st._gec || s.K[i] > YT.yer + 30) return;
+    // durak, varış adımının kendi yeridir (K[i - 1]); yoldan uzaktaysa yolun ona en yakın yerine gelince uğranmış sayılır (515 bag)
+    if (!st._durak || st._gec) return;
+    const vardi = ytListe(s).some(x => x.dur === st._durak && x.soylendi);
+    if (!vardi && s.K[i - 1] - Math.min(st.bag || 0, 400) > YT.yer + 30) return;
     st._gec = 1;
     gec++;
   });
@@ -313,7 +320,8 @@ function ytYolNesne(rt) {
     return null;
   }
 }
-// Yolu hesaplar; yeni hesap başlayınca eskisi iptal olur, geç gelen eski yanıt yazılmaz. Yol bulunduysa true döner.
+// Yolu hesaplar; yeni hesap başlayınca eskisi iptal olur, geç gelen eski yanıt yazılmaz. Yol bulunduysa true, bulunamadıysa false, yerini yeni
+// bir hesap aldıysa null döner
 async function ytHesapla() {
   const no = ++YT.sira;
   try {
@@ -329,19 +337,21 @@ async function ytHesapla() {
     ytDurum('eksik');
     return false;
   }
-  const benVar = YT.n.some(x => x.ben);
+  /* giderken yalnız başlangıç tazelenir: "Konumunuz" yazan durak ve varış (gidip buraya dönülecek) yola çıkılan yerde kalır. v263'te yeniden
+     hesaplayınca varış aracın yerine geliyor, yolun ortasında "Varış noktasına ulaştınız" deniyordu */
+  const tazele = YT.n.filter((x, i) => x.ben && !(YT.nav && i && x.ll)),
+    benVar = tazele.length > 0;
   ytDurum('hesap', benVar ? 'Konumunuz alınıyor…' : '');
-  for (const x of YT.n)
-    if (x.ben) {
-      const b = await ytBenKonum();
-      if (no !== YT.sira) return false;
-      if (!b) {
-        ytDurum('konum');
-        return false;
-      }
-      if (b.eski) toast('Güncel konum alınamadı; son bilinen konum başlangıç alındı');
-      x.ll = b.ll;
+  for (const x of tazele) {
+    const b = await ytBenKonum();
+    if (no !== YT.sira) return null;
+    if (!b) {
+      ytDurum('konum');
+      return false;
     }
+    if (b.eski) toast('Güncel konum alınamadı; son bilinen konum başlangıç alındı');
+    x.ll = b.ll;
+  }
   if (benVar) {
     if (!YT.nav) ytPinCiz();
     ytDurum('hesap');
@@ -352,7 +362,7 @@ async function ytHesapla() {
   /* Güvenli modda, internet yokken ve servis yanıt vermeyince (v262) yol telefonda kendi yol ağımızla hesaplanır (515); telefonda da
      hesaplanabiliyorsa servis çok beklenmez */
   const servis = navigator.onLine !== false && (await yolServisVar());
-  if (no !== YT.sira) return false;
+  if (no !== YT.sira) return null;
   const ac = (YT.ac = new AbortController()),
     zt = setTimeout(() => ac.abort(), yolAgiIndi() ? (YT.nav ? 5000 : 8000) : 15000);
   let j = null;
@@ -381,7 +391,7 @@ async function ytHesapla() {
       ytDurum('hesap', 'Yol telefonda hesaplanıyor…');
       j = await yaYol(P, YT.nav ? { yon: P.map((_, i) => (i ? null : yon_)) } : { secenek: 1 });
     } catch (_) {}
-  if (no !== YT.sira) return false;
+  if (no !== YT.sira) return null;
   YT.ac = null;
   if (!j) {
     ytDurum(navigator.onLine === false ? 'cevrimdisi' : 'hata');
@@ -694,26 +704,53 @@ function ytAdimYerleri(s) {
   });
 }
 /* Yolun dönüşleri (512 ygListe: intikaldeki tarifin aynısı) ve durakları, gidiş sırasıyla. s.C: çizginin köşelerine dek yol (m), s.K: adımların
-   bittiği yerler, s.uz: istenen başlangıcın yola uzaklığı (otopark, tarla) */
+   bittiği yerler, s.uz: istenen başlangıcın yola uzaklığı (otopark, tarla), s.N: noktalar { ll, uz: yola uzaklığı }. Durağın yeri (d) varış
+   adımınınkidir; k: ondan sonra yola çıkılan yer (telefondaki yol durağa düz çizgiyle girip çıkar, 515 bag) */
 function ytListe(s) {
   if (s.L) return s.L;
   s.C = [0];
   for (let i = 1; i < s.g.length; i++) s.C.push(s.C[i - 1] + hav(s.g[i - 1], s.g[i]));
   s.K = ytAdimYerleri(s);
   const bas = YT.n[0] && YT.n[0].ll,
+    // noktanın yola uzaklığı: telefondaki yolda bag, servisinkinde istenen yerle yolda oturtulduğu yerin arası
+    uz = (x, st) => {
+      const l = ((st || {}).maneuver || {}).location;
+      return Math.max((st || {}).bag || 0, l && x && x.ll ? hav(x.ll, [+l[1], +l[0]]) : 0);
+    },
     dur = s.st
-      .map(
-        (st, i) =>
-          st._durak && { ...ygTarif('e', '', 0), e: st._durak + '. durak', d: s.K[i], t: 'e', y: '', dur: st._durak, bag: st.bag || 0 }
-      )
+      .map((st, i) => {
+        const n = st._durak,
+          x = YT.n[n];
+        return (
+          n && {
+            ...ygTarif('e', '', 0),
+            e: n + '. durak',
+            d: s.K[i - 1],
+            k: s.K[i],
+            t: 'e',
+            y: '',
+            dur: n,
+            ll: (x && x.ll) || s.g[0],
+            uz: uz(x, st),
+            bag: st.bag || 0
+          }
+        );
+      })
       .filter(Boolean);
+  s.N = s.st
+    .filter(st => (st.maneuver || {}).type === 'depart')
+    .map((st, i) => [YT.n[i], st])
+    .concat([[YT.n[YT.n.length - 1], s.st[s.st.length - 1]]])
+    .filter(([x]) => x && x.ll)
+    .map(([x, st]) => ({ ll: x.ll, uz: uz(x, st) }));
   s.uz = bas ? hav(bas, s.g[0]) : 0;
   s.L = ygListe(
     s.g,
     s.C,
     [{ H: s.H }],
     s.uz > 25 ? rotaAcisi(bas, s.g[0]) : null,
-    dur.map(x => x.d)
+    dur.map(x => x.k),
+    dur.filter(x => x.bag > 25).map(x => x.k)
   )
     .concat(dur.map(x => ({ ...x, no: 'durak' + x.dur })))
     .sort((a, b) => a.d - (a.dur ? 5 : 0) - b.d + (b.dur ? 5 : 0)); // durak kavşaktaysa önce durağa gelinir, sonra dönülür
@@ -726,11 +763,11 @@ function ytNavBasla(sessiz) {
   let a = 0;
   YT.adimSn = s.st.map(st => (a += +st.duration || 0));
   YT.ses = { S: {}, no: '', gec: null, bas: 1 };
-  YT.sapma = YT.bi = YT.yer = 0;
+  YT.sapma = YT.bi = YT.yer = YT.geri = YT.durT = YT.hesapta = 0;
+  YT.durak = null;
   if (!YT.nav) {
     YT.nav = true;
     YT.yon = YT.yonLL = null;
-    YT.hesapta = 0;
     ytCiz();
     gizle($('ytUst'), true);
     gizle($('ytAlt'), true);
@@ -741,14 +778,14 @@ function ytNavBasla(sessiz) {
     NV.dondur = false;
     NV.zElleT = 0;
     takipYaz();
-    ytUyanik();
+    YT.wakeT = 0;
     if (watchId == null) ytIzle();
     ytYokla();
     geriEkle('ytNav', () => ytNavDur());
   }
   if (!sessiz) soyle('Yol tarifi başladı. ' + sureY(s.s) + ', ' + kmYaz(s.d));
   const k = ytKonum();
-  ytNavGun(k ? k.ll : YT.n[0].ll, k ? k.sp : null);
+  ytNavGun(k ? k.ll : YT.n[0].ll, k ? k.sp : null, k ? k.acc : 0);
 }
 // Yönlendirmeyi durdurur; yol tarifi açıksa planlama görünümüne döner
 function ytNavDur() {
@@ -797,10 +834,10 @@ function ytBitir() {
 }
 // Yönlendirmenin konum kaynağı: intikal takibi, kendi izleme, ya da haritanın konum izlemesi (taze olanı)
 function ytKonum() {
-  if (watchId != null && lastFix) return { ll: lastFix, sp: speed };
+  if (watchId != null && lastFix) return { ll: lastFix, sp: speed, acc: CS.acc };
   if (YT.son && Date.now() - YT.son.t < 20000) return YT.son;
   try {
-    if (GM.ll && Date.now() - GM.t < 20000) return { ll: GM.ll, sp: GM.sp };
+    if (GM.ll && Date.now() - GM.t < 20000) return { ll: GM.ll, sp: GM.sp, acc: GM.dog };
   } catch (_) {}
   return null;
 }
@@ -810,10 +847,15 @@ function ytIzle() {
   try {
     YT.w = konumIzle(
       p => {
-        YT.son = { ll: [p.coords.latitude, p.coords.longitude], sp: p.coords.speed, t: Date.now() };
-        ytNavGun(YT.son.ll, YT.son.sp, p.coords.accuracy);
+        YT.son = { ll: [p.coords.latitude, p.coords.longitude], sp: p.coords.speed, acc: p.coords.accuracy, t: Date.now() };
+        ytNavGun(YT.son.ll, YT.son.sp, YT.son.acc);
+        // konvoyu izleyen telefonda haritanın konum izlemesi (280) kapalıdır: kamera uyarısını o yapamaz (110)
+        if (YT.nav && GM.w == null) isrUyar(YT.son.ll, YT.son.sp || 0, true);
       },
-      () => {}
+      () => {},
+      0,
+      null,
+      hizSurdur(GM.H, 0)
     );
   } catch (_) {}
 }
@@ -822,6 +864,7 @@ function ytYokla() {
   clearTimeout(YT.izT);
   if (!YT.nav) return;
   YT.izT = setTimeout(ytYokla, 2000);
+  ytUyanik(); // ekranı açık tutan intikal ya da araç paylaşımı bitmiş olabilir
   if (watchId != null) {
     if (YT.w != null) {
       try {
@@ -832,16 +875,19 @@ function ytYokla() {
     const t = lastFixT || lastFix;
     if (lastFix && t !== YT.sonT) {
       YT.sonT = t;
-      ytNavGun(lastFix, speed);
+      ytNavGun(lastFix, speed, CS.acc);
     }
   } else if (YT.w == null) ytIzle();
 }
-// Ekran açık kalsın (takibin kilidi yoksa kendi kilidi; sayfa yeniden görünür olunca yenilenir)
+// Ekran açık kalsın (takibin kilidi yoksa kendi kilidi; sayfa yeniden görünür olunca yenilenir). Alınamazsa yarım dakikada bir istenir
 async function ytUyanik() {
-  if (!YT.nav || document.hidden) return;
+  if (!YT.nav || document.hidden || !navigator.wakeLock || Date.now() - YT.wakeT < 30000) return;
+  if ((wake && wake.released === false) || (YT.wake && YT.wake.released === false)) return;
+  YT.wakeT = Date.now();
   try {
-    if ((wake && wake.released === false) || (YT.wake && YT.wake.released === false)) return;
-    YT.wake = await navigator.wakeLock.request('screen');
+    const w = await navigator.wakeLock.request('screen');
+    if (YT.nav) YT.wake = w;
+    else w.release(); // beklerken yönlendirme bitti
   } catch (_) {}
 }
 // Yönlendirmede telefonun yeri (takip yokken; takipte harita aracı zaten çizer)
@@ -881,13 +927,18 @@ function ytNavGun(ll, sp, acc) {
   if (!s) return;
   /* Yer, çizginin en yakın köşesi değil en yakın parçasıdır (v259): telefondaki yol ağında düz yolun köşeleri kilometrelerce aralıklıdır, köşeye
      bakılınca yolun üstündeyken 13 kez "Rotadan çıktınız" deniyor, dönüş 400 m erken söyleniyordu. Aynı yoldan dönen çizgide ileri giden yer
-     yeğlenir (geriye atlama puanı artırır) */
+     yeğlenir (geriye atlama puanı artırır). Üç konumdur geriye gidiliyorsa dönülüyordur: telefon durağa giderken kilitlenmiş, dönerken
+     açılmıştır; çizginin dönüş kolu aranır. Yavaş giden araç sıradaki durağı kolay kolay atlayamaz (ceza): tesisin içinde duraktan sonraki
+     yola daha yakın düşünce "1. durağa ulaştınız" denmiyor, sonraki dönüş söyleniyordu */
   const L_ = ytListe(s),
     g = s.g,
     C = s.C,
     top = C[C.length - 1],
     v = Math.max(0, sp || 0),
-    kx = Math.cos((ll[0] * Math.PI) / 180);
+    kx = Math.cos((ll[0] * Math.PI) / 180),
+    donuyor = YT.geri > 2,
+    durak = L_.find(x => x.dur && !x.soylendi && x.d > YT.yer - x.uz - 60),
+    ceza = durak && durak.d > YT.yer && v < 8 ? Math.min(150, durak.uz + 40) : 0;
   let bi = YT.bi,
     bd = 1e12,
     bp = 1e12,
@@ -902,7 +953,10 @@ function ytNavGun(ll, sp, acc) {
         t = u ? Math.max(0, Math.min(1, ((ll[1] - p[1]) * kx * dx + (ll[0] - p[0]) * dy) / u)) : 0,
         d = hav([p[0] + dy * t, p[1] + (q[1] - p[1]) * t], ll),
         k = C[i - 1] + t * (C[i] - C[i - 1]),
-        puan = d + Math.min(100, k < YT.yer ? (YT.yer - k) * 0.5 : (k - YT.yer) * 0.02);
+        puan =
+          d +
+          (donuyor && k < YT.yer + 200 ? 130 : Math.min(100, k < YT.yer ? (YT.yer - k) * 0.5 : (k - YT.yer) * 0.02)) +
+          (ceza && k > durak.d + 3 ? ceza : 0);
       if (puan < bp) {
         bp = puan;
         bd = d;
@@ -912,18 +966,24 @@ function ytNavGun(ll, sp, acc) {
     }
   };
   tara(YT.bi - 30, Math.min(g.length, YT.bi + 300));
-  if (bd > 150) tara(1, g.length);
+  if (bd > 150 || donuyor) tara(1, g.length);
+  YT.geri = v > 3 && kum < YT.yer - 5 ? YT.geri + 1 : 0;
+  YT.durT = sp != null && sp < 1.5 ? YT.durT || Date.now() : 0;
   YT.bi = bi;
   YT.yer = kum;
+  // tesise başka kapıdan girildi: çizgide oraya varılmadan durağın yanında yavaşlandı
+  if (durak && v < 3 && hav(ll, durak.ll) < 60 && Math.abs(kum - durak.d) < durak.uz + 400) ytDurakta(durak);
   if (!YT.yonLL) YT.yonLL = ll;
   else if (hav(YT.yonLL, ll) > 25) {
     YT.yon = rotaAcisi(YT.yonLL, ll);
     YT.yonLL = ll;
   }
-  // yola daha çıkılmadı (otoparktan geliniyor): yola uzaklık. Yoldan çıkış: 512 ygSapma ile aynı ölçü, dururken 120 m
+  /* uzak: yola daha çıkılmadı (otoparktan geliniyor), yola uzaklık. Yoldan çıkış (es) 512 ygSapma ile aynı ölçüdür, dururken 120 m. Başlangıcın,
+     durağın, varışın çevresinde (tesis içi, otopark) 45 m içeri girmek yoldan çıkmak değildir: v263 orada "Rotadan çıktınız" diyordu */
   const uzak = kum < 5 && bd > 25 && bd < s.uz + 60 ? bd : 0,
-    es = Math.max(45, 1.5 * (acc || 20)),
-    yolda = (YT.yolda = !uzak && !YT.hesapta && bd < es);
+    dar = Math.max(45, 1.5 * (acc || 20)),
+    es = s.N.reduce((e, x) => (hav(x.ll, ll) < 300 + x.uz ? Math.max(e, 120, x.uz + 60) : e), dar),
+    yolda = (YT.yolda = !uzak && !YT.hesapta && bd < dar);
   yolBilgiYaz(); // yoldaki kamera, gişe ve bildirilenler (110)
   ytBenCiz(yolda ? syYer(g, C, kum) : ll);
   // harita bunun peşinden gider (040 navKim)
@@ -931,25 +991,53 @@ function ytNavGun(ll, sp, acc) {
   YT.kim = watchId == null ? { v, t, ll, G: yolda ? g : null, C, p: kum, yon: YT.yon, im: YT.ben } : null;
   navUyandir();
   if (YT.hesapta) return;
-  if (!uzak && (bd > 120 || (bd > es && v > 3 && (acc || 0) <= 60))) {
+  if (!uzak && (bd > Math.max(120, es) || (bd > es && v > 3 && (acc || 0) <= 60))) {
     if (++YT.sapma >= 3 && Date.now() - YT.sonHesap > 20000) return ytYenidenHesapla();
   } else if (bd < es * 0.6) YT.sapma = 0;
   // telefondaki ağ, yoldan uzak varışa dek düz bir çizgi ekler (515 bag): o kısım yol sayılmaz
+  let o = ygSec(L_, kum, uzak) || { u: 0, m: L_[L_.length - 1], s: null, yol: '', once: 0 };
+  /* Durağa varan araç orada beklerken sıradaki dönüş yazılmaz, söylenmez; kalkınca söylenir ("1. durağa ulaştınız"ın hemen ardından "Sola dönün"
+     deniyor, tesisten çıkarken susuluyordu). Durmadan geçen araca (hızı düşmedi ya da uzaklaşıyor) tarif sürer */
+  const dr = YT.durak;
+  let bekler = false;
+  if (dr) {
+    const du = hav(ll, dr.ll),
+      an = Date.now();
+    dr.yk = Math.min(dr.yk || 1e9, du);
+    const yaninda = du < dr.uz + 60 && du < dr.yk + 40;
+    if (yaninda && v < 1) dr.durdu = 1;
+    bekler = yaninda && (v < (dr.durdu ? 1.5 : 8) || (!dr.durdu && an - dr.an < 4000));
+    if (dr.durdu && dr.bekler && !bekler && an - (dr.kalkti || 0) > 60000) {
+      dr.kalkti = an;
+      YT.ses = { S: {}, no: '', gec: null, bas: 1 };
+    }
+    dr.bekler = bekler;
+  }
+  if (o.m.soylendi && !bekler) {
+    const [z, s_] = L_.slice(L_.indexOf(o.m) + 1).filter(x => !x.sus);
+    if (z) o = { ...o, m: z, s: s_ || null, u: z.d - kum };
+  }
   const kalan = Math.max(0, top - ((s.st[s.st.length - 1] || {}).bag || 0) - kum),
-    o = ygSec(L_, kum, uzak) || { u: 0, m: L_[L_.length - 1], s: null, yol: '', once: 0 },
     m = o.m,
     son = m.t === 'e' && !m.dur,
     // yolu olmayan yerdeki durak ve varış: yolun ona en yakın yerine gelince varılmış sayılır (515 bag)
     varildi = m.t === 'e' && o.u <= Math.max(40, Math.min((son ? (s.st[s.st.length - 1] || {}).bag : m.bag) || 0, 400) + 25),
-    yakin = hav(ll, g[g.length - 1]) < 60; // başka yoldan gelindiyse; bölünmüş yolun karşı yakasından geçerken varılmış sayılmaz
-  if ((son && varildi) || (yakin && (kalan < 400 || (sp != null && sp < 1.5 && kum > 500)))) {
+    /* başka yoldan gelindiyse; bölünmüş yolun karşı yakasından geçerken varılmış sayılmaz. Durak daha öndeyken yol varışın yanından geçiyor
+       olabilir: ışıkta beklerken değil, orada bir dakika durunca varılmıştır */
+    yakin =
+      hav(ll, g[g.length - 1]) < 60 &&
+      (L_.some(x => x.dur && x.d > kum + 40)
+        ? kum > 500 && YT.durT && Date.now() - YT.durT > 60000
+        : kalan < 400 || (kum > 500 && YT.durT));
+  if ((son && varildi) || yakin) {
     soyle('Varış noktasına ulaştınız');
     toast('Varış noktasına ulaştınız');
     ytKapat(); // planlama görünümü "5 dk / 2.9 km · Başla" ile geri geliyordu
     return;
   }
   const g_ = (YG.g = { ...o, G: g, C, v, t: Date.now() });
-  ygYaz($('ytNavYon'), g_, varildi ? m.dur + '. durağa ulaştınız' : '');
+  if (varildi && !m.soylendi) ytDurakta(m);
+  ygYaz($('ytNavYon'), g_, varildi || bekler ? YT.durak.dur + '. durağa ulaştınız' : '');
   /* varış saati yolun kalan süresinden: o anki hızdan hesaplanınca üç dakikada 13.42 ile 17.17 arasında oynuyordu (v259) */
   let ai = s.K.findIndex(x => x > kum + 5);
   if (ai < 0) ai = s.st.length - 1;
@@ -963,12 +1051,15 @@ function ytNavGun(ll, sp, acc) {
   yaz($('ytNavVar'), hm(Date.now() + sn * 1000));
   try {
     ygOkCiz(g_);
-    if (!varildi) ygSes(g_, YT.ses);
-    else if (!m.soylendi) {
-      m.soylendi = 1;
-      soyle(m.dur + '. durağa ulaştınız');
-    }
+    if (!varildi && !bekler) ygSes(g_, YT.ses);
   } catch (_) {}
+}
+// Durağa varıldı (bir kez söylenir)
+function ytDurakta(m) {
+  m.soylendi = 1;
+  m.an = Date.now();
+  YT.durak = m;
+  soyle(m.dur + '. durağa ulaştınız');
 }
 // Yoldan çıkıldı: bulunulan yerden, gidilen yöne yeniden hesaplar; hesap sürerken eski yolun dönüşleri yazılmaz, söylenmez
 function ytYenidenHesapla() {
@@ -982,13 +1073,20 @@ function ytYenidenHesapla() {
   yaz($('ytNavMes'), '');
   ytGecilenAt();
   ytUstCiz();
-  ytHesapla().then(ok => {
-    YT.hesapta = 0;
-    if (ok && YT.nav) ytNavBasla(true);
-    else if (YT.nav) toast('Yol yeniden hesaplanamadı; eski yol izleniyor');
-  });
+  ytHesapla().then(ytYeniYol);
 }
-document.addEventListener('visibilitychange', ytUyanik);
+/* Giderken yapılan hesap bitti (ok: ytHesapla'nın sonucu): yeni yola geçilir, bulunamadıysa eski yol sürer. Yerini yeni bir hesap aldıysa
+   (yeniden hesaplanırken durak eklendi) sonuç ondan beklenir: "hesaplanamadı" deniyordu */
+function ytYeniYol(ok) {
+  if (!YT.nav || ok == null) return;
+  if (ok) return ytNavBasla(true);
+  YT.hesapta = 0;
+  toast('Yol yeniden hesaplanamadı; eski yol izleniyor');
+}
+document.addEventListener('visibilitychange', () => {
+  YT.wakeT = 0;
+  ytUyanik();
+});
 // Esc: pencere açık değilken planlama görünümünü kapatır (pencere açıksa önce o kapanır)
 document.addEventListener(
   'keydown',

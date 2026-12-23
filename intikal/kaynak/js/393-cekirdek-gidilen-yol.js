@@ -1511,10 +1511,11 @@ function syAyrilmis(I) {
 /* İz geldi: araç güzergahın dışındaysa (syBakis) ya da şimdi güzergahta, varışın dibinde olduğu hâlde başka yoldan gelmişse uyarlanır. Telefon
    yeni açıldıysa ilk konum kaba ya da yanlış olabilir: kesinleşene dek sonraki konumda yeniden bakılır, geçişler de bekler */
 function syDonusBak() {
-  if (SY.yuk || !lastFix || syGecmisVaris()) return;
+  if (SY.yuk || !lastFix) return;
   const I = syIz(),
     kesin = (CS.acc || 0) <= 100 && syTutarli(I);
   if (!kesin && syIzBekle()) return;
+  if (syGecmisVaris()) return; // park edilen yerde açılan telefonun yanlış ilk konumu "varıp gitti" sayılmaz
   SY.don = 0;
   SY.t = 0;
   syBakis();

@@ -149,6 +149,11 @@ const gizli = (t, g) =>
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (g ? 'hidden' : 'visible') });
     document.dispatchEvent(new Event('visibilitychange'));
   }, g);
+/** Kilitli iPhone gibi: sayfa hiç yaşamaz. Yoksa saati saatlerce geride kalan sayfa arada akşamki yayınını yineler. Açarken: clock.resume */
+const dondur = async t => {
+  await ilerlet(t, 1000);
+  await t.page.clock.pauseAt((await sayfaSaati(t)) + 1000);
+};
 const gunSaat = t =>
   new Date(t).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 /** Sahte saati verilen ana getirir (tek sıçrama; telefon o sırada uyuyor gibidir) */
@@ -1112,13 +1117,14 @@ await bolum(
         vardi = t0 + ((YER - KILIT) / 24) * 1000;
       await gizli(t, true);
       await t.konumHatasi(3);
+      await dondur(t);
       for (let m = KILIT; m < YER; m += 240) iz(m, 24, t0 + ((m - KILIT) / 24) * 1000);
       for (let dk = 0; dk < 5; dk++) iz(YER, 0, vardi + dk * 60000);
       const Z = await d.ac('komutan', { profil: KISILER.bolukKomutani, konum: null, saat: vardi + 20 * 60000, depo: { it_izle: null } });
       await Z.page.mouse.click(5, 5); // titreşim ancak dokunulmuş sayfada çalışır
       await Z.page.evaluate(() => {
-        window.__duy = 0;
-        navigator.vibrate = () => ++window.__duy;
+        window.__duy = [];
+        navigator.vibrate = () => window.__duy.push(document.getElementById('bnTxt').textContent);
       });
       const bak = async s => {
           if (s) await anaGit(Z, an(s));
@@ -1161,10 +1167,14 @@ await bolum(
         ne(yolda) + ' (gerçekte ' + gunSaat(varacak) + ')'
       );
       dogrula(/konaklama sona ermiştir\. Saat 08\.2\d/.test(yolda.not), 'yola çıkan konvoyun notu:\n' + yolda.not);
-      // sürücü telefonunu yolda açar: konaklamayı kendi izinden yazar; komutanda bir tane kalır, bittiği bir kez duyurulur
-      const duy0 = await Z.page.evaluate(() => window.__duy);
+      /* sürücü telefonunu yolda açar: izi okunana dek konaklamasız yayın yapar (komutanda görülen gece durur, duyurulmaz), okununca kaydını yazar;
+         komutanda bir tane kalır, bittiği bir kez duyurulur */
+      const duy0 = await Z.page.evaluate(() => window.__duy.length);
+      const duyuru = async () => (await Z.page.evaluate(() => window.__duy)).slice(duy0).filter(x => /konakla/.test(x)),
+        izsiz = d.sunucu.ariza({ tur: 'islev', ad: 'izci', kes: true, kez: 1e6 });
       let m = YER + 12000;
       await anaGit(t, kalkis + 600e3);
+      await t.page.clock.resume();
       await t.konumAyarla(...yolNoktasi(CK, m).ll, { hiz: 20 });
       await t.konumHatasi(null);
       await gizli(t, false);
@@ -1179,8 +1189,17 @@ await bolum(
           },
           { zamanAsimi: 45000, aciklama: 'sürücünün konaklama kaydı' }
         );
-      await sur(async () => (await mola(t)).some(e => e.kon && e.bit));
       let n = 0;
+      await sur(async () => ++n > 3);
+      const ara = await bak(),
+        erken = await duyuru();
+      dogrula(
+        !erken.length && !/^Kon/.test(ara.bant) && /konaklama sona ermiştir\. Saat 08\.2\d/.test(ara.not),
+        'sürücünün kaydı gelmeden: ' + JSON.stringify(erken) + ' ' + ne(ara) + '\n' + ara.not
+      );
+      izsiz.kaldir();
+      await sur(async () => (await mola(t)).some(e => e.kon && e.bit));
+      n = 0;
       await sur(async () => ++n > 3);
       const S = await mola(t),
         K = await mola(Z),
@@ -1190,8 +1209,8 @@ await bolum(
         'sürücüde ' + molaYaz(S) + ', komutanda ' + molaYaz(K)
       );
       dogrula((son.not.match(/konaklama sona ermiştir/g) || []).length === 1, 'komutanın notu:\n' + son.not);
-      const duy = (await Z.page.evaluate(() => window.__duy)) - duy0;
-      dogrula(duy <= 1, 'konaklamanın bittiği ' + duy + ' kez duyuruldu');
+      const duy = await duyuru();
+      dogrula(duy.length === 1, 'konaklamanın bittiği ' + duy.length + ' kez duyuruldu: ' + JSON.stringify(duy));
       console.log('   · ' + [aksam, gece, sabah, yolda].map(ne).join('\n   · '));
       hatasiz(Z);
       hatasiz(t);

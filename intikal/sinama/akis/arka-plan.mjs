@@ -1148,8 +1148,12 @@ async function main() {
         );
       try {
         const n0 = sunucu.bildirimler.length,
-          T = await D.yurutenAc(),
-          A = await D.izleyenAc('A', D.hesap('bolukKomutani'), true);
+          T = await D.yurutenAc();
+        // komutanın telefonu aynı yolu ağır sanıyor: kendi tahmini, yürütenin yazdığı varıştan sonraya düşer
+        sunucu.dis.yolHizi = 6;
+        const A = await D.izleyenAc('A', D.hesap('bolukKomutani'), true);
+        await ilerlet(A, 3000);
+        sunucu.dis.yolHizi = 16.7;
         await D.yolaCik();
         await D.git(DUR + 40);
         await panelAc(T);

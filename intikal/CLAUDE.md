@@ -452,11 +452,13 @@ gereken kurallar:
 - Notta ve görselde plakalar o an görünenler değil, bu intikale katılanlardır (060 `nbKatilan`, `it_kat_<yön>`).
 - Kişisel arka plan kimliğine bir kez konum geldiyse kurulumun ortak kimliği hiç okunmaz (230 `izciBenim`): iki kişinin yolu karışıyordu.
 - Bu telefonun hızı ve yeri `benimHareket()` ile sorulur (531): izleyen telefonda `speed` ve `lastFix` ana konvoyundur.
+- Harekât Merkezi'nde varış saati yalnız yolda konvoy varken yazılır (750); yokken "şimdi çıkılsa" saati varış sanılıyordu.
 
 **Bilgi notu** (060, 340, 360, 390, 404)
 - İzlenen intikalin maddelerini yürüten telefon yazar; izleyende madde eklenmez, düzeltilmez.
 - Elle düzeltilmiş maddenin saati değişirse yazıdaki saat de değişir. Elle yazılan olay tarihi ve düzeltilmiş metin yeni intikale taşınmaz.
 - Satır başındaki sayı ancak satırlar 1'den başlayıp artıyorsa sıra numarasıdır ("2. Takım", "14.20" silinmez).
+- İlk not numarasızdır (`tnAl` 0): uygulamayı yeni açan telefonda ilk not "Tamamlayıcı Not-3" oluyordu.
 
 **Mesaj, form, görev** (175, 190, 650, 670)
 - Uygulamanın kendi gönderdiği her haber (form, izin, başvuru, konum bildirimi) çekim yokken sıraya girer ve yazıldığı saatle gider (`haberGonder`,
@@ -488,7 +490,7 @@ Yeni kayıtlar: `it_konSaat`, `it_gzTaban`, `it_kat_<yön>`, `it_aracSon`, `it_a
 `it_hzAcik`, `it_msjSayfa`, `it_plTaslaklar` (birden çok yarım plan; en yenisi eskisi gibi `it_plTaslak`ta).
 
 Sınamalarda: sahte saatli telefonda zaman atlatılırken sahte sunucunun saati de ilerletilir (`konaklama.mjs` `saatEsle`); araç satırında hesap kodu
-(`c`) zorunludur.
+(`c`) zorunludur. Kilitli telefonun satırı sunucuda da eskitilir (`arka-plan.mjs` `geri`): yalnız saati geri olan telefonun yeni satırı düzeltilir.
 
 ## Araç simgeleri (v245)
 

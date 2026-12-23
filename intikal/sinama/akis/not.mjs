@@ -75,13 +75,14 @@ const R2_17 = s => (s == null ? s : s.replace('intikale devam edilmektedir.', 'i
 const R2_17_ALANLAR = { not: R2_17, paylasNot: R2_17, oto: R2_17, paylasOto: R2_17 };
 /**
  * v259'da bilerek değişenler, bütün senaryolarda: "İntikalin konusu" yazılmamış notun OLAY satırı boş kalmaz (rotanın adı yazar); biten molanın
- * sözünde "devam ettiğinde bilgi verilecektir" kalmaz, bitişinde yer "mevkiinde" diye yazılır.
+ * sözünde "devam ettiğinde bilgi verilecektir" kalmaz, bitişinde yer "mevkiinde" diye yazılır; numarası saklanmamış ilk not "Not-3" değil numarasızdır.
  */
 const V259 = s =>
   s == null
     ? s
     : s
         .replace(/OLAY([:;])\n\n/, 'OLAY$1\nÇınarlı – Güneşli İntikali\n')
+        .replace('\n(Tamamlayıcı Not-3)', '')
         .replace(' İntikal devam ettiğinde bilgi verilecektir.', '')
         .replace(/ (\S+) (\d+ dakika süren mola)/, ' $1 mevkiinde $2');
 /** Özet (v259): konaklama alanları eklendi; yürümeyen ve varmamış intikal şimdide değil son olayında biter (durdu: [kaç dk önce, ortalama hız]) */

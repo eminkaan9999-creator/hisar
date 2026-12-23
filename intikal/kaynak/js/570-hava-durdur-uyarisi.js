@@ -41,8 +41,9 @@ function sirenCal() {
     'square'
   );
 }
-// Ana ekrandaki uyarı şeridini yazar (yalnız değişince); tur: 2 durdur, 1 dikkat/ileride, 0 gizli
-function durSeritYaz(tur, baslik, metin) {
+// Uyarı şeridini yazar (yalnız değişince); tur: 2 durdur, 1 dikkat, 0 gizli. ileri: önümüzdeki yolun havası; ana ekranda (32) yalnız durdurma ve o
+// görünür, dikkat yapraktadır
+function durSeritYaz(tur, baslik, metin, ileri) {
   const ser = $('durSerit');
   if (!ser) return;
   htmlYaz(
@@ -50,6 +51,7 @@ function durSeritYaz(tur, baslik, metin) {
     tur
       ? '<button type="button" class="bildiri ' +
           (tur === 2 ? 'tehlike' : 'uyari') +
+          (ileri ? ' ileri' : '') +
           ' dur-serit" aria-haspopup="dialog">' +
           (tur === 2 ? '<span class="dur-serit-ik">' + ik('yasak') + '<i class="nokta tehlike canli"></i></span>' : ik('uyari')) +
           '<span class="dur-serit-m"><b>' +
@@ -77,9 +79,11 @@ function durKontrol() {
       const d = havaDegerlendir(p);
       if (d.sev === 2) ileri.push(p.ad + ': ' + d.D.join(', '));
     });
-    if (e.sev === 2) durSeritYaz(2, 'İNTİKALİ DURDURUN', e.D.join(', '));
-    else if (ileri.length) durSeritYaz(1, 'İleride elverişsiz hava', ileri[0]);
-    else if (e.sev === 1) durSeritYaz(1, 'DİKKAT – hızı düşürün', e.L.join(', '));
+    // yola çıkılmadıysa durdurulacak intikal, düşürülecek hız yoktur (v261)
+    const yolda = aktif || aracAktifMi();
+    if (e.sev === 2) durSeritYaz(2, yolda ? 'İNTİKALİ DURDURUN' : 'Hava elverişsiz', e.D.join(', '));
+    else if (ileri.length) durSeritYaz(1, 'İleride elverişsiz hava', ileri[0], 1);
+    else if (e.sev === 1) durSeritYaz(1, yolda ? 'DİKKAT – hızı düşürün' : 'Yolda dikkat', e.L.join(', '));
     else durSeritYaz(0);
     DUR.son = { e, ileri };
     // konaklarken (252) gece siren çalmaz, komutana "yanıt yok" gitmez: yalnız şerit; kalkışta yeniden değerlendirilir
@@ -124,7 +128,8 @@ function durGoster(e, ileri, elle) {
   const o = $('ovDur');
   if (!o) return;
   const h = HAVA.l[0],
-    m = h.meydan;
+    m = h.meydan,
+    yolda = watchId != null || CS.izle || aracAktifMi();
   htmlYaz(
     $('durNeden'),
     (e.sev === 2 ? e.D : e.L).map(x => '<li>' + esc(x) + '</li>').join('') || '<li>Şu an elverişsiz bir durum yok</li>'
@@ -132,9 +137,13 @@ function durGoster(e, ileri, elle) {
   yaz(
     $('durBaslik'),
     e.sev === 2
-      ? 'İNTİKALİ DURDURUN'
+      ? yolda
+        ? 'İNTİKALİ DURDURUN'
+        : 'HAVA ELVERİŞSİZ'
       : e.sev === 1
-        ? 'DİKKAT – HIZI DÜŞÜRÜN'
+        ? yolda
+          ? 'DİKKAT – HIZI DÜŞÜRÜN'
+          : 'YOLDA DİKKAT'
         : ileri.length
           ? 'İLERİDE ELVERİŞSİZ HAVA'
           : 'YOL VE HAVA DURUMU'
@@ -150,7 +159,9 @@ function durGoster(e, ileri, elle) {
   if (dIk.className !== ikSinif) dIk.className = ikSinif;
   const emir =
     e.sev === 2
-      ? 'Emniyetli bir yerde (akaryakıt istasyonu, dinlenme tesisi, geniş banket) <b>dur</b>, dörtlüleri yak, <b>komutana bildir</b>. Hava düzelene veya komutan devam emri verene kadar bekle.'
+      ? yolda
+        ? 'Emniyetli bir yerde (akaryakıt istasyonu, dinlenme tesisi, geniş banket) <b>dur</b>, dörtlüleri yak, <b>komutana bildir</b>. Hava düzelene veya komutan devam emri verene kadar bekle.'
+        : 'Hava düzelene veya komutan emir verene kadar <b>yola çıkma</b>.'
       : e.sev === 1
         ? 'Hızı düşür, takip mesafesini en az iki katına çıkar, ani fren ve sollamadan kaçın.'
         : '';

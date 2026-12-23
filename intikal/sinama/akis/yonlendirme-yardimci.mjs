@@ -474,8 +474,13 @@ export const bantOku = t =>
       sozler: window.__sozler || []
     };
   });
-/** c yolunda dan → a metreleri arasında sürer. Dönüşe uzakken konumlar seyrektir. her(m, bant): her konumdan sonra; true dönerse durur */
-export async function gez(t, c, { dan = 0, a = Infinity, hiz = m => surusHizi(c, m), seyrek = 18, her = null, saatEsle = null } = {}) {
+/** c yolunda dan → a metreleri arasında sürer. Dönüşe `yakin` metreden uzakken konumlar seyrektir (ilk uyarı hızlı yolda 2 km, kentte 250 m kala).
+ *  her(m, bant): her konumdan sonra; true dönerse durur */
+export async function gez(
+  t,
+  c,
+  { dan = 0, a = Infinity, hiz = m => surusHizi(c, m), seyrek = 18, yakin = 2300, her = null, saatEsle = null } = {}
+) {
   let m = dan;
   const son = Math.min(a, c.top);
   if (!m) {
@@ -492,7 +497,7 @@ export async function gez(t, c, { dan = 0, a = Infinity, hiz = m => surusHizi(c,
     const b = await bantOku(t);
     if ((her && (await her(m, b))) || m >= son) return m;
     const uzak = Math.min(...c.A.filter(x => x.m > m).map(x => x.m - m), son - m),
-      sn = uzak > v * seyrek + 2300 ? seyrek : 4;
+      sn = uzak > v * seyrek + yakin ? seyrek : 4;
     await ilerlet(t, sn * 1000 - 400);
     if (saatEsle) await saatEsle(t);
     m = Math.min(son, m + v * sn);

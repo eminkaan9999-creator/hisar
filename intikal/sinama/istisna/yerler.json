@@ -1,7 +1,8 @@
 {
  "kaldirilan": {
   "araYt": "v247: Ara penceresindeki \"Yol tarifi al\" düğmesi kalktı; yol tarifi yer kartındaki \"Yol tarifi\" düğmesinde ve \"Tümü\"ndedir",
-  "pfOzet": "v256: \"Haritadaki yer simgeleri\" penceresi sadeleşti; seçili tür sayısı listenin başında (23 / 23 tür), uzun açıklama kalktı"
+  "pfOzet": "v256: \"Haritadaki yer simgeleri\" penceresi sadeleşti; seçili tür sayısı listenin başında (23 / 23 tür), uzun açıklama kalktı",
+  "katSek": "v261: \"Yolda / Yakınımda\" sekmesi kalktı: intikalde pencere yalnız kendi yolumdaki yerleri, öbür zamanlarda yakındakileri gösterir (kullanıcı: güzergah dışındakiler beni ilgilendirmiyor)"
  },
  "degisen": {
   "araKapat": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",

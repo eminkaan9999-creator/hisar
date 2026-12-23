@@ -1670,7 +1670,8 @@ const ONR = {
   ),
   su: null
 };
-// Şu anki öneriler: geride kalan araç, yaklaşan nokta, uzun süre molasız, gün batımından sonra varış
+/* Şu anki öneriler: geride kalan araç, uzun süre molasız, gün batımından sonra varış. Yaklaşan nokta öneri değildir: adı ve uzaklığı sürüş
+   bandında yazar (100, 512); iki yerde birden yazıyor, konum kesilince eskisi kalıyordu */
 function onerHesap() {
   const L_ = [];
   if (!asIntikalVar()) return L_;
@@ -1695,26 +1696,6 @@ function onerHesap() {
         });
       }
     });
-  } catch (_) {}
-  try {
-    const n = onNokta();
-    if (n >= 0) {
-      const d = WPD[n] - prog;
-      if (d > 250 && d < 3000) {
-        const ad_ = kod(n) + ' ' + ad(n) + ' ' + asKm(d).replace(' kilometre', ' km').replace(' metre', ' m') + ' sonra';
-        L_.push({
-          k: 'yk' + n,
-          ik: 'bayrak',
-          ton: 'bilgi',
-          ad: ad_,
-          alt: 'Geçişe hazırlanın',
-          m: ad_ + ' · geçişe hazırlanın',
-          is: () => {
-            aracHaritadaGoster(noktaYeri(n));
-          }
-        });
-      }
-    }
   } catch (_) {}
   /* hava riski zaten 'YOLDA' satırında gösteriliyor: öneri olarak tekrarlanmaz */
   try {

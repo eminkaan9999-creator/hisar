@@ -570,7 +570,8 @@ const tarayici = await tarayiciAc({
 const telefonlar = [];
 let kod = 0;
 const baglam = { viewport: { width: GEN, height: YUK } };
-async function telefon(ad, sec) {
+// saat: telefonun saati (ms); verilmezse gerçek saat
+async function telefon(ad, { saat, ...sec }) {
   const T = await telefonAc(tarayici, sunucu, {
     url: dunya.url,
     ad,
@@ -582,6 +583,7 @@ async function telefon(ad, sec) {
   });
   telefonlar.push(T);
   await T.context.addInitScript(sahteSes, PAKET);
+  if (saat) await T.page.clock.install({ time: saat });
   await T.git('');
   await gozcuKur(T);
   return T;
@@ -1712,34 +1714,27 @@ try {
     dogrula(sunucu.istekBul({ telefon: 'B', ad: 'asistan' }).length === 0, 'hesapsız telefondan yapay zekâya istek gitmemeli');
   });
 
-  // ───── üçüncü telefon: sıradaki nokta 2,6 km ötede (öneri satırı 1,5–3 km arasında çıkar) ─────
-  await adim('C: öneri satırı görünür, kapatılınca bir daha çıkmaz', async () => {
-    const C = await telefon('C', { kurulum: kurulumUret({ noktalar: noktalar(2600), kanalli: false }) });
+  // ───── üçüncü telefon: 17 Aralık saat 16.30, güneş ≈17.20'de batar, varış ondan sonradır ─────
+  await adim('C: öneri satırı görünür, kapatılınca bir daha çıkmaz; sıradaki nokta öneri değildir', async () => {
+    const C = await telefon('C', {
+      kurulum: kurulumUret({ noktalar: noktalar(2600), kanalli: false }),
+      saat: Date.parse('2026-12-17T13:30:00Z')
+    });
     const r = C.page;
     await intikalBaslat(C);
     await r.evaluate(() => window.onerCiz()); /* uygulama bunu açılıştan 6 sn sonra ve 20 sn'de bir kendisi yapar */
     await r.waitForSelector('#asOneri:not([hidden]) [data-is=oneriYap]');
     const t = await r.textContent('#asOneri');
-    dogrula(/YKN-1 Akpınar 2,[5-7] km sonra/.test(t) && /Geçişe hazırlanın/.test(t), 'öneri metni: ' + t);
+    dogrula(/^Varış gün batımından sonra \(17\.\d\d\)Farları kontrol edin$/.test(t.trim()), 'öneri metni: ' + t);
     await dokunmaDenetle(C, ['#asOneri [data-is=oneriYap]', '#asOneri [data-is=oneriKapat]']);
     await r.evaluate(() => document.getElementById('asOneri').scrollIntoView({ block: 'center' }));
     await ekran(C, 'ana-ekran-oneri');
     await r.click('#asOneri [data-is=oneriKapat]');
-    /* sırada başka öneri varsa o çıkar: varış gün batımından sonraysa (öğleden sonra koşulan sınamada) "Varış gün batımından
-       sonra" gelir. Denetlenen, kapatılan önerinin bir daha görünmemesidir */
-    const gorunenOneri = () =>
-      r.evaluate(() => {
-        const e = document.getElementById('asOneri');
-        return e && !e.hidden ? e.textContent : '';
-      });
-    await r.waitForFunction(() => {
-      const e = document.getElementById('asOneri');
-      return !e || e.hidden || !/YKN-1 Akpınar/.test(e.textContent);
-    });
+    // sıradaki nokta 2,6 km ötededir: adı ve uzaklığı sürüş bandında yazar, öneri olarak yinelenmez
+    await r.waitForSelector('#asOneri', { state: 'hidden' });
     await r.evaluate(() => window.onerCiz());
-    const sonraki = await gorunenOneri();
-    dogrula(!/YKN-1 Akpınar/.test(sonraki), 'kapatılan öneri yeniden çıkmamalı: ' + sonraki);
-    dogrula(/yk1/.test(await r.evaluate(() => sessionStorage.getItem('it_onerG'))), 'kapatılan öneri oturum boyunca hatırlanmalı');
+    dogrula(await r.isHidden('#asOneri'), 'kapatılan öneri yeniden çıkmamalı: ' + (await r.textContent('#asOneri')));
+    dogrula(/"kr/.test(await r.evaluate(() => sessionStorage.getItem('it_onerG'))), 'kapatılan öneri oturum boyunca hatırlanmalı');
   });
 
   // ───── dördüncü telefon: hesaplı, yapay zekâ durumu henüz sorulmamış ─────

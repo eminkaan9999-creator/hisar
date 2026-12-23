@@ -21,6 +21,7 @@ import {
   hazirHesap,
   kurulumUret,
   intikalBaslat,
+  haritaAc,
   pencereKapat,
   satirCoz,
   yolParcasi,
@@ -90,6 +91,11 @@ async function kur(telefonlar, sec = {}) {
   }
   return { ...dunya, T };
 }
+// Ana ekranın kartında bütün güzergah uzaktan durur: harita açılır, telefonun bulunduğu yere yaklaşılır
+const yerime = async t => {
+  await haritaAc(t);
+  await t.page.click('#fOrtala');
+};
 const bildirimler = (t, kalip) => t.page.evaluate(k => [...new Set(window.__bil.filter(x => new RegExp(k).test(x)))], kalip.source);
 const isaretSay = t =>
   t.page.evaluate(() =>
@@ -143,6 +149,7 @@ await bolum(
     const d = await kur({ A: { konum: [41.044, 28.99] } }, { isaret: 'gercek', guvenliMod: true });
     const [A] = d.T,
       p = A.page;
+    await yerime(A);
     const n = await bekle(
       async () => {
         const s = await isaretSay(A);
@@ -472,6 +479,7 @@ await bolum(
       }
     });
     const [A, B] = d.T;
+    await yerime(A);
     await bekle(() => B.page.evaluate(() => window.yoldaBildir('Kaza var')), {
       zamanAsimi: 30000,
       aralik: 2000,

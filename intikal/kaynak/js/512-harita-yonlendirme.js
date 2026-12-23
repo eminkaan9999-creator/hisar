@@ -396,6 +396,8 @@ function ygSes(g) {
     YG.no = m.no;
     YG.gec = YG.bas || u > 5000 ? { t: Date.now(), bas: YG.bas } : null;
     YG.bas = 0;
+    // ilk uyarının sözü (yolun adıyla) şimdiden üretilir (160): zamanı gelince üretilseydi geç kalırdı
+    if (m.t !== 'e' && !m.az && u > (U[0] || U[1]) + 100) sesHazirla(soz(ygMesafeSoz(U[0] || U[1]), 1)).catch(() => {});
   }
   if (YG.gec && (YG.gec.bas || g.once > 150 || Date.now() - YG.gec.t > 15000)) {
     const bas = YG.gec.bas;

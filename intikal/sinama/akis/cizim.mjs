@@ -16,6 +16,7 @@ import {
   telefonAc,
   hazirHesap,
   intikalBaslat,
+  haritaAc,
   bekle,
   dogrula,
   istekOzeti,
@@ -224,7 +225,13 @@ try {
     once = dis();
     const atf = T => T.page.evaluate(() => document.querySelector('#map .leaflet-control-attribution').textContent);
     const kktc = { konum: [35.19, 33.36], depo: { ...cizimDepo('harita'), it_ycn: { k: 'sec', p: ORNEK_NOKTALAR[0].slice(4, 6) } } };
+    // ana ekranın kartında güzergah durur (Türkiye içi): yurt dışı haritası, harita açılıp kendi yerine gidince gelir
+    const yerime = async T => {
+      await haritaAc(T);
+      await T.page.click('#fOrtala');
+    };
     const D = await telefon('kktc', { ...kktc, dis: { vektor: 'bos' } });
+    await yerime(D);
     await bekle(async () => /OpenFreeMap/.test(await atf(D)) && dis() > once, {
       zamanAsimi: 20000,
       aciklama: 'yurt dışında dış harita açılmadı'
@@ -234,6 +241,7 @@ try {
     await D.kapat();
     once = dis();
     const E = await telefon('kktc-yok', { ...kktc, dis: { vektor: '504' } });
+    await yerime(E);
     await bekle(() => dis() > once, { zamanAsimi: 20000, aciklama: 'dış harita hiç denenmedi' });
     await bekle(async () => !/OpenFreeMap/.test(await atf(E)), {
       zamanAsimi: 20000,

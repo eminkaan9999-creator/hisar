@@ -9,6 +9,8 @@
 //              ayrılınca kalkar
 //   sarj       kararan ekranda büyük ok; dönüşe yaklaşınca harita kendiliğinden gelir, dönüşten sonra yine kararır
 //   ekran      küçük ekran, yatay, iPhone: satırlar kesilmez, düğmelerin üstüne binmez
+//   guvenli    güvenli mod, gerçek şehir yolları: dönüşler telefondaki yol ağından (515); kaçırılan dönüşten sonraki yol da telefonda
+//              hesaplanır, yol servisine istek gitmez
 //   birim      yol tarifi yanıtlarından dönüş listesi (U dönüşü, art arda dönüş, göbek, ayrım, kendi üstünden geçen yol)
 // Yol ağı uydurmadır (yonlendirme-yardimci.mjs). Koş: node sinama/akis/yonlendirme.mjs [--bolum=gidis,kacan]
 import { dunyaKur, tarayiciAc, hazirHesap, kurulumUret, intikalBaslat, panelAc, bekle, dogrula, mesafe, KISILER } from '../dunya.mjs';
@@ -20,8 +22,8 @@ const tarayici = await tarayiciAc();
 const sonuclar = [];
 
 /** Yeni dünya: yol servisi uydurma ağdan dönüşlü yanıt verir; istekler listeye yazılır */
-async function kur() {
-  const kurulum = kurulumUret({ noktalar: NOKTALAR }),
+async function kur({ noktalar = NOKTALAR, guvenliMod = false } = {}) {
+  const kurulum = kurulumUret({ noktalar }),
     dunya = await dunyaKur({ kurulum }),
     istek = [],
     hesaplar = {};
@@ -40,10 +42,10 @@ async function kur() {
       ad,
       kurulum,
       kurulumYolu: 'yerel',
-      konum: sec.konum || KISLA,
+      konum: sec.konum || [noktalar[0][4], noktalar[0][5]],
       hesap: hesaplar[p.soyadi],
       depo: { it_izle: 0, it_sesTur: 'telefon', it_ses: 1, ...(sec.depo || {}) },
-      guvenliMod: false,
+      guvenliMod,
       saat: sec.saat,
       onceBetik: sozTut,
       ...(sec.telefon || {})
@@ -531,6 +533,85 @@ await bolum(
     }
   },
   'dört ekranda satırlar tam'
+);
+
+// Gerçek bir şehrin caddeleri (adları uydurma iki nokta): 6,7 km'de dokuz dönüş, dördü göbek
+const SEHIR = [
+    ['YÇN', 'YBN', 'Çınarlı', '', 36.7867, 31.4431, 0],
+    ['YBN', 'YÇN', 'Güneşli', '', 36.767, 31.39, 0]
+  ],
+  // ikinci dönüş kaçırılınca gidilen yol: caddenin devamı, göbek, devlet yolu
+  SEHIR_KACAN = [
+    [36.79266, 31.41623], [36.79271, 31.41587], [36.79292, 31.41484], [36.79337, 31.41361], [36.79372, 31.41284], [36.79425, 31.41204],
+    [36.79446, 31.41192], [36.79465, 31.41144], [36.79483, 31.41125], [36.79595, 31.41003], [36.79714, 31.40829], [36.79801, 31.40707],
+    [36.79861, 31.40604], [36.80365, 31.39488]
+  ]; // prettier-ignore
+await bolum(
+  'guvenli',
+  async dunya => {
+    const d = await dunya({ noktalar: SEHIR, guvenliMod: true }),
+      t = await d.ac('surucu'),
+      // telefonun kendi hesapladığı yol, 5 m'de bir
+      L = await t.page.evaluate(() => {
+        const L = [],
+          ayni = (p, q) => p && Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) < 1e-9;
+        for (let m = 0, p; !ayni(L[L.length - 1], (p = pointAt(m))); m += 5) L.push(p);
+        return L;
+      }),
+      // [bandın yazısı, dönüşün yeri, sürüş hızı burada düşer]
+      OLMALI = [
+        ['yn-sol | Yolun sonunda sola dönün | Antalya Caddesi', 36.78705, 31.44114],
+        ['yn-sol | Sola dönün | ', 36.79266, 31.41623],
+        ['yn-gobek-sol | Göbekte 2. çıkıştan çıkın | Yavuz Sultan Selim Bulvarı', 36.78859, 31.4086],
+        ['yn-gobek-sag | Göbekte 1. çıkıştan çıkın | Kazım Karabekir Caddesi', 36.78245, 31.40722],
+        ['yn-gobek-sol | Göbekte 3. çıkıştan çıkın | Kazım Karabekir Caddesi', 36.77931, 31.39936],
+        ['yn-gobek | Göbekte 2. çıkıştan çıkın | Side Caddesi', 36.77688, 31.39759],
+        ['yn-hsag | Hafif sağa dönün | Side Caddesi', 36.77112, 31.39441],
+        ['yn-sol | Yolun sonunda sola dönün | Side Caddesi', 36.76873, 31.39016],
+        ['yn-ayrim-sag | Yol ayrımında sağda kalın | Side Caddesi', 36.7679, 31.38976]
+      ],
+      cizgi = (P, YER) => {
+        const U = [0];
+        for (let i = 1; i < P.length; i++) U.push(U[i - 1] + mesafe(P[i - 1], P[i]));
+        const yeri = ll => U[P.reduce((b, p, i) => (mesafe(p, ll) < mesafe(P[b], ll) ? i : b), 0)];
+        return { L: P, D: U, top: U[U.length - 1], A: YER.map(o => ({ tur: 'turn', ad: '', m: yeri(o.slice(1)) })) };
+      },
+      c = cizgi(L, OLMALI),
+      D = defter();
+    await intikalBaslat(t, { panelKucuk: true });
+    await gez(t, c, { yakin: 330, saatEsle: d.saatEsle, her: D.her });
+    bantDenetle(D, [...OLMALI.map((o, i) => [o[0], c.A[i].m]), ['damali-bayrak | Varış noktası solda | ', c.top]]);
+    // her dönüş, dibinde bir kez söylenir
+    for (const [i, soz] of [
+      [0, 'Yolun sonunda sola dönün'],
+      [1, 'Sola dönün'],
+      [2, 'Göbekte ikinci çıkıştan çıkın'],
+      [4, 'Göbekte üçüncü çıkıştan çıkın']
+    ]) {
+      // prettier-ignore
+      const n = D.S.filter(x => x.s === soz && x.m < c.A[i].m + 5 && x.m > c.A[i].m - 130).length;
+      dogrula(n === 1, '"' + soz + '" dönüşün dibinde ' + n + ' kez söylendi: ' + JSON.stringify(D.S));
+    }
+    hatasiz(t);
+
+    // ikinci dönüşü kaçırıp düz gidiyor
+    const k = await d.ac('kacan', { profil: KISILER.nisanci }),
+      i1 = c.D.findIndex(m => m >= c.A[1].m),
+      s = cizgi([...L.slice(0, i1), ...SEHIR_KACAN], [OLMALI[0], ['', 36.79425, 31.41204]]),
+      B = defter(),
+      sapak = c.A[1].m;
+    await intikalBaslat(k, { panelKucuk: true });
+    await gez(k, s, { yakin: 330, saatEsle: d.saatEsle, her: B.her, a: sapak + 2300 });
+    const ilk = B.B.find(b => b.m > sapak + 20 && !/^yn-sol \| Sola dönün \| $/.test(b.k));
+    dogrula(
+      ilk && ilk.m - sapak < 400,
+      'kaçırılan dönüşten sonra yeni tarif gelmeli: ' + B.B.map(b => Math.round(b.m - sapak) + ' m ' + b.k).join(' ; ')
+    );
+    dogrula(/U dönüşü yapın/.test(B.B.at(-1).k), 'devlet yoluna çıkınca geri dönüş yeri yazmalı: ' + B.B.map(b => b.k).join(' ; '));
+    dogrula(!d.istek.length, 'güvenli modda yol servisine istek gitti: ' + d.istek.length);
+    hatasiz(k);
+  },
+  'güvenli modda gerçek şehir yolunda: dönüşler telefonun kendi yol ağından, dışarı istek gitmez'
 );
 
 await bolum(

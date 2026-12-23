@@ -253,11 +253,16 @@ body.ev .panel-icerik {
   -webkit-mask-image: none;
   mask-image: none;
 }
-body.ev .panel-icerik > :not(.ana-yuva, .arcKart.gor) {
+body.ev .panel-icerik > :not(.ana-yuva, .arcKart.gor, #durSerit) {
   display: none;
 }
-body.ev .panel-icerik > .arcKart.gor {
+body.ev .panel-icerik > :is(.arcKart.gor, #durSerit) {
   margin: 12px 0 0;
+}
+/* hava (570): yola çıkmadan bilinmesi gereken (burada ya da ileride elverişsiz); "dikkat" harita açılınca yapraktadır */
+body.ev #durSerit:not(:has(.tehlike, .ileri)),
+body.ev #durSerit:has(.tehlike, .ileri):not([hidden]) ~ .ana-yuva {
+  display: none;
 }
 body.ev .panel-icerik > .ana-yuva > * {
   margin: 12px 0 0;

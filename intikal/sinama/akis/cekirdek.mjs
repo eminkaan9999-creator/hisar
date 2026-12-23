@@ -689,6 +689,7 @@ const BOLUMLER = {
       const yer = yolNoktasi(c, 5520);
       await A.konumAyarla(yer.ll[0], yer.ll[1], { hiz: 20, yon: yer.yon, dogruluk: 8 });
       await ilerlet(A, 1500);
+      await panelAc(A); // yaprak küçük başlar
       dogrula(await A.page.isVisible('#bNokta'), 'takipte "Geçildi" düğmesi görünmüyor');
       dogrula(/72/.test(await A.page.textContent('#kHiz')), 'takipte hız yazılmadı: ' + (await A.page.textContent('#kHiz')));
       await intikalDurdur(A);

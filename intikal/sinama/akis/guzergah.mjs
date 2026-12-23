@@ -1369,12 +1369,25 @@ async function dur(o) {
   };
   const p = D.page;
   try {
-    // intikal yokken yalnız şerit
+    // intikal yokken yalnız şerit: ana ekranda, "Yola çık"ın üstünde; durdurulacak intikal olmadığı için "durdurun" demez
     await p.waitForSelector('#durSerit:not([hidden]) .dur-serit', { timeout: 30000 });
     dogrula(
-      /İNTİKALİ DURDURUN · Yoğun sis – görüş 150 m/.test(await p.textContent('#durSerit')),
+      (await p.textContent('#durSerit')).trim() === 'Hava elverişsiz · Yoğun sis – görüş 150 m' &&
+        (await p.evaluate(() => {
+          const s = document.querySelector('.dur-serit').getBoundingClientRect(),
+            y = document.getElementById('anaYol').getBoundingClientRect();
+          return document.body.classList.contains('ev') && s.bottom < y.top && s.height > 40 && s.height < 70;
+        })),
       'şerit metni: ' + (await p.textContent('#durSerit'))
     );
+    await p.click('#durSerit .dur-serit');
+    await pencereBekle(D, 'ovDur');
+    dogrula(
+      (await p.textContent('#durBaslik')) === 'HAVA ELVERİŞSİZ' && /yola çıkma\.$/.test(await p.textContent('#durEmir')),
+      'yola çıkılmadan açılan ayrıntı: ' + (await p.textContent('#durBaslik')) + ' · ' + (await p.textContent('#durEmir'))
+    );
+    await p.click('#durTamam');
+    await kapaliBekle(D, 'ovDur');
     dogrula(!(await p.locator('#ovDur.open').count()), 'intikal yokken uyarı penceresi açılmamalı');
     await ekran(o, D, 'dur-serit');
 
@@ -1435,6 +1448,7 @@ async function dur(o) {
 
     // şeritten elle açılan ayrıntı sıradan pencere gibi kapanır
     await anaEkran(D);
+    await panelAc(D); // yolda şerit yaprağın içindedir
     await p.click('#durSerit .dur-serit');
     await pencereBekle(D, 'ovDur');
     dogrula(!(await p.getAttribute('#ovDur', 'data-kalici')) && (await p.$('#ovDur.kritik')), 'elle açılan ayrıntı kalıcı olmamalı');

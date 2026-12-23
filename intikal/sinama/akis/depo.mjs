@@ -13,6 +13,8 @@
 //              kullanılmayan yabancı parçalar silinip kendi haritamıza yer açılır)
 //   · yolagi   yol ağının dosyası değişince telefondaki eskisi bir kez silinir, yenisi kendiliğinden iner (haritası çoktan inmiş telefonda da)
 //              ve bağlantı yokken okunur; normal moddaki telefona da iner (v262)
+//   · kapali   site kapanınca (depo gizlenince GitHub bütün adreslere 404 verir) uygulama telefondan açılır; gelmeyen parça "yok" ya da "inmiş"
+//              sayılmaz, site açılınca kendiliğinden iner (v263)
 //   · kurulum  hizmet işçisinin güncellemesi hiçbir şeyi beklemez: dosyaları geç inen telefonda yeni işçi hemen denetimi alır, açılış onu
 //              beklemez; dosyalar arkada yenilenir, eksik kalan sonraki açılışta tamamlanır
 //   · bozuk    IndexedDB hiç açılamıyorsa parçalar eski düzendeki önbellekte saklanır, çevrimdışı harita yine açılır
@@ -165,10 +167,17 @@ async function ac({ tohum = [], depo = {}, guvenli = false, once, url = dunya.ur
   T.isci = T.context.serviceWorkers()[0] || (await T.context.waitForEvent('serviceworker'));
   return T;
 }
-/** Uygulamanın önüne vekil koyar: kanca(yol, gövde) gövdeyi değiştirebilir ya da geciktirebilir. Dönen: { url, kapat } */
-async function vekilKur(kanca) {
+/** Uygulamanın önüne vekil koyar: kanca(yol, gövde) gövdeyi değiştirebilir ya da geciktirebilir; kapali(yol) doğruysa site o adrese GitHub'ın
+ *  404 sayfasını verir. Dönen: { url, kapat } */
+async function vekilKur(kanca, kapali = () => false) {
   const asil = new URL(dunya.url),
     s = http.createServer((q, r) => {
+      if (kapali(q.url.split('?')[0])) {
+        q.resume();
+        r.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
+        r.end('<!DOCTYPE html>\n<html>\n<title>Site not found</title>\n<h1>404</h1>\n</html>\n');
+        return;
+      }
       const headers = { ...q.headers };
       for (const b of ['if-none-match', 'if-modified-since', 'accept-encoding']) delete headers[b]; // gövde sıkıştırılmadan ve hep gelsin
       const i = http.request({ host: asil.hostname, port: asil.port, path: q.url, method: q.method, headers }, y => {
@@ -212,6 +221,13 @@ const depoOku = (T, anah) =>
       }),
     anah
   );
+/** Türkiye geneli çoktan inmiş telefonun kaydı */
+const trInmis = () => {
+  const oz = JSON.parse(fs.readFileSync(path.join(TR, 'ozet.json'), 'utf8'));
+  return { s: String(oz.surum || oz.karo || 1), bitti: 1, t: 1 };
+};
+/** İndirme turu: uygulama bağlantı dönünce 4 sn sonra başlatır */
+const trTur = T => sayfa(T, () => haritaDuzen().then(() => dispatchEvent(new Event('online'))));
 /** Sayfadan bir parça ister (hizmet işçisi yanıtlar) */
 const iste = (T, u) =>
   sayfa(
@@ -727,10 +743,8 @@ const BOLUM = {
     const eski = { ad: 'hisar-tr-sabit', u: '^harita-tr/yol/ag.bin.gz', ic: 'eski ağ' },
       baska = { ad: 'hisar-tr-sabit', u: '^harita-tr/baska.gz', ic: 'başka dosya' },
       yeni = 'yol/' + fs.readdirSync(path.join(TR, 'yol')).find(a => a !== 'ag.bin.gz'),
-      oz = JSON.parse(fs.readFileSync(path.join(TR, 'ozet.json'), 'utf8')),
-      inmis = { s: String(oz.surum || oz.karo || 1), bitti: 1, t: 1 },
-      // indirme turu: uygulama bağlantı dönünce 4 sn sonra başlatır
-      tur = T => sayfa(T, () => haritaDuzen().then(() => dispatchEvent(new Event('online')))),
+      inmis = trInmis(),
+      tur = trTur,
       dosyalar = async T =>
         (await sayfa(T, async () => (await (await caches.open('hisar-tr-sabit')).keys()).map(r => new URL(r.url).pathname)))
           .map(a => a.split('/harita-tr/')[1])
@@ -805,6 +819,60 @@ const BOLUM = {
 
   /* v251: kurulum sayfanın ve 18 dosyanın inmesini, önbelleğin uyanmasını bekliyordu; o arada açılan uygulama da bekleyebiliyordu. İşçiye
      evaluate yapılmaz: tarayıcı o zaman işçiyi her açılışta baştan kurar */
+  async kapali() {
+    const D = { kapali: false, liste: false, n: 0 };
+    /* liste: site, paket listesi okunduktan sonra (indirme sürerken) kapandı */
+    const V = await vekilKur(
+      (yol, g) => g,
+      yol => D.kapali && !(D.liste && /\/(ozet\.json|liste\.txt)$/.test(yol)) && !!++D.n
+    );
+    const T = await ac({ url: V.url, guvenli: true, depo: { it_eskiSil224: 1, it_trSil242: 1, it_depoTam: 1, it_trInd: trInmis() } }),
+      durum = () => sayfa(T, () => document.getElementById('otoInd').textContent),
+      parca = `harita-tr/11/${x11}/${y11}.pbf`,
+      olmayan = 'harita-tr/14/9000/6200.pbf'; // Karadeniz'in ortası: pakette yok
+    // site açıkken olmayan parça boş gelir (harita denizde boş kalır, yeniden istenmez)
+    const d0 = await iste(T, V.url + olmayan);
+    yaz('kapalı site: site açıkken pakette olmayan parça boş verilir', d0.d === 200 && d0.y === '', JSON.stringify(d0).slice(0, 80));
+    D.kapali = true;
+    const bak = () => T.isci.evaluate(() => void (SITE.t = 0)); // site yeniden sorulsun (uygulamada en çok yarım dakika)
+    await bak();
+    const d1 = await iste(T, V.url + parca);
+    yaz('kapalı site: gelmeyen parça boş harita sanılmaz (hata döner)', d1.d === 504, JSON.stringify(d1).slice(0, 80));
+    await T.git('');
+    yaz(
+      'kapalı site: uygulama telefondaki kopyadan açılır',
+      await bekle(() => sayfa(T, () => !!window.__hazir), { zamanAsimi: 10000 }).catch(() => false)
+    );
+    // indirme sürerken kapanan site: hiçbir iş "inmiş" yazılmaz, telefonda yer kalmadı denmez
+    D.liste = true;
+    await trTur(T);
+    await bekle(async () => /yanıt vermiyor|yer kalmadı|hazır:/.test(await durum()), { zamanAsimi: 90000, aralik: 400 }).catch(() => {});
+    const d2 = { yazi: await durum(), rota: await T.depoOku('it_trRota'), yer: await T.depoOku('it_trYer') };
+    yaz(
+      'kapalı site: inmeyen harita inmiş sayılmaz, "yer kalmadı" denmez',
+      /yanıt vermiyor/.test(d2.yazi) && !d2.rota && !d2.yer,
+      JSON.stringify(d2)
+    );
+    // site açılınca: parça hemen gelir, kalan harita kendiliğinden iner
+    Object.assign(D, { kapali: false, liste: false });
+    const d3 = await iste(T, V.url + parca);
+    yaz('kapalı site: site açılınca parça hemen gelir', d3.d === 200 && d3.y.length > 100, d3.d + ' · ' + d3.y.length);
+    await T.git('');
+    await trTur(T);
+    const rota = await bekle(() => T.depoOku('it_trRota'), { zamanAsimi: 90000, aralik: 500 }).catch(() => null),
+      [x13, y13] = karo(13, NOKTA),
+      K = await depoOku(T);
+    yaz(
+      'kapalı site: site açılınca güzergahın haritası kendiliğinden iner',
+      !!rota && K.includes(`13/${x13}/${y13}`),
+      JSON.stringify({ rota, n: K.length })
+    );
+    console.log('           kapalıyken 404 alan istek: ' + D.n);
+    hatasiz(T, 'kapalı site');
+    await T.kapat();
+    V.kapat();
+  },
+
   async kurulum() {
     const D = { yeni: false, gecik: 0 },
       V = await vekilKur(async (yol, y) => {

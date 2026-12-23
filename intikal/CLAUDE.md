@@ -52,6 +52,14 @@ iPhone'da ≈200 önbellek, ≈30 bin parça açılışı yavaşlatıyordu; v248
 Yer verisinden (v261) her telefona, her aramada gereken dosyalar (≈1,6 MB), yolun iki yanındaki ve bulunulan yerdeki bölgeler (her biri ≈7 KB) iner.
 Kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar ve iPhone açılışını yavaşlatır.
 
+**Depo herkese açık (public) kalır.** Ücretsiz GitHub hesabında depo gizlenince site o anda kapanır: bütün adresler 404 verir, yeni telefon uygulamayı
+açamaz, güncelleme gitmez, ses dosyaları (`raw.githubusercontent.com`) inmez. 2026-12-23'te oldu. Belirtisi: `main`'e gönderince "pages build and
+deployment" işi hiç başlamaz. `gh api repos/eminkaan9999-creator/hisar --jq '[.visibility,.has_pages]'` → `["public",true]` olmalı. Bu ayarı yalnız
+kullanıcı değiştirir; gizli kalması istenirse ücretli hesap gerekir ve ses dosyaları telefonların okuyabildiği başka bir yere taşınır.
+Kapalı sitede kurulu telefonlar kendi kopyalarıyla açılır. Kendi sitemizin 404'ü, site de yanıt vermiyorsa "bu dosya yok" sayılmaz (v263, 001 `siteAcik`,
+`dosyaYok`; eşi `sw.js`'te): yoksa inmemiş harita parçası inmiş, yeri boş harita sanılıyordu. Kendi sitemizden dosya indiren yeni kod da 404'ü
+`dosyaYok` ile yorumlar. Sınama: `depo.mjs kapali`.
+
 ## Ana ekran, harita ekranı, arama ve "Tümü" (v248, ana ekran v261)
 
 Tek belge, iki diziliş vardır: telefonda süren bir iş yokken **ana ekran** (`body.ev`); yolda, izlerken, haritada bir şey gösterilirken ya da harita
@@ -892,7 +900,8 @@ işçisi orayı okumaz ve çevrimdışı harita boş kalır.
 
 `main`'e gönderdikten sonra GitHub'ın "pages build and deployment" işinin gönderilen işlemeyi kurduğunu doğrulayın:
 `gh api "repos/eminkaan9999-creator/hisar/actions/runs?per_page=20" --jq '[.workflow_runs[] | select(.name=="pages build and deployment")][0].head_sha'`
-gönderilen işlemeyle aynı olmalı (depodaki öbür uygulamaların işleri de listededir; ada göre süzün).
+gönderilen işlemeyle aynı olmalı (depodaki öbür uygulamaların işleri de listededir; ada göre süzün). İş birkaç dakikada hiç başlamadıysa önce deponun
+herkese açık olduğuna bakın ("Boyut ve trafik sınırı").
 
 GitHub ara sıra işi bir önceki işlemenin adıyla açar (v226 ve v255 gönderildiğinde oldu). İş `main`'in yeni içeriğini alsa bile (derleme
 günlüğünde alınan sha doğrudur) dağıtım eski işlemenin kimliğiyle (`pages_build_version`) yazılır; o kimlikle bir dağıtım zaten vardır, sayfa

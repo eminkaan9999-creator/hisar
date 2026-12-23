@@ -821,6 +821,19 @@ async function vkGetir(e, u) {
 // Yazı tipi, simge, arama dizini, yol ağı ve paket bilgisi hisar-tr-sabit önbelleğinde, parçalar depoda durur
 const TR = 'hisar-tr-',
   TRS = TR + 'sabit';
+/* Site açık mı (v263; sayfadaki eşi js/001 siteAcik). Site kapanınca (depo gizlenirse) GitHub bütün adreslere 404 verir: o zaman parçaya "yok"
+   denmez, hata dönülür: harita üst kademeyi gösterir, parçayı sonra yeniden ister. Yarım dakikada en çok bir kez bakılır */
+const SITE = { t: 0, acik: null };
+function siteAcik() {
+  if (!SITE.acik || Date.now() - SITE.t > 30000) {
+    SITE.t = Date.now();
+    SITE.acik = fetch(KAPSAM + 'version.json?t=' + SITE.t, { cache: 'no-store' }).then(
+      r => r.ok,
+      () => false
+    );
+  }
+  return SITE.acik;
+}
 async function trGetir(e, u) {
   const yol = u.slice((KAPSAM + 'harita-tr/').length).split('?')[0],
     eu = KAPSAM + 'harita-tr/' + yol;
@@ -850,10 +863,12 @@ async function trGetir(e, u) {
       parcaOku(anah, ad, eu),
       () => {
         // 15 sn'de gelmeyen parça için hata dönülür (harita sonra yeniden ister, 030); indirme sürer, geç gelen parça depoya yazılır (v256)
-        const ag = fetch(eu, { credentials: 'same-origin' }).then(res => {
-          // denizde, sınır dışında parça yok: boş parça (saklanmaz)
-          if (res.status === 404)
+        const ag = fetch(eu, { credentials: 'same-origin' }).then(async res => {
+          if (res.status === 404) {
+            if (!(await siteAcik())) throw 0;
+            // denizde, sınır dışında parça yok: boş parça (saklanmaz)
             return new Response(new Uint8Array(0), { status: 200, headers: { 'Content-Type': 'application/x-protobuf' } });
+          }
           ham = res;
           if (!res.ok) throw 0;
           const k = res.clone();

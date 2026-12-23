@@ -446,7 +446,7 @@ async function otoHavuz(urls, bas, kayit, toplu) {
       try {
         const r = await otoGetir(u);
         if (r.ok) sonuc = (await karoKoy(u, r)) ? 'tamam' : 'dolu';
-        else if (r.status === 404 || r.status === 204) sonuc = 'yok';
+        else if (await dosyaYok(u, r)) sonuc = 'yok';
         else if (r.status === 429 || r.status >= 500) sonuc = 'yavas';
       } catch (_) {}
       n0++;
@@ -663,8 +663,9 @@ const TRL = { s: '', L: null, var: null };
 // Paketteki parçaların listesi (bir oturumda bir kez okunur; sürüm değişince yeniden)
 async function trListe(surum) {
   if (TRL.s === surum && TRL.L) return TRL;
-  const t = await (await fetch(TR_TABAN + 'liste.txt', { cache: 'no-cache' })).text();
-  TRL.L = t
+  const r = await fetch(TR_TABAN + 'liste.txt', { cache: 'no-cache' });
+  if (!r.ok) throw new Error('durum ' + r.status); // hata sayfası liste sanılmasın: her şey inmiş sayılırdı
+  TRL.L = (await r.text())
     .split('\n')
     .map(x => x.trim())
     .filter(Boolean);

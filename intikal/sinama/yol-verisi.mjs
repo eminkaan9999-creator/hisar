@@ -12,7 +12,10 @@ import { yolParcasi } from './dunya.mjs';
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
   kaynak = f => fs.readFileSync(path.join(KOK, 'kaynak/js', f), 'utf8'),
   parca = (f, kalip) => kalip.exec(kaynak(f))[0],
-  KOD = kaynak('025-harita-yol-verisi.js') + parca('510-harita-yol-tarifi.js', /function yolNo\([\s\S]*?\n\}/); // yol numarası 510'da
+  KOD =
+    parca('001-cekirdek-guvenli-mod.js', /const SITE = [\s\S]*/) + // site açık mı (404 "yok" mu demek)
+    kaynak('025-harita-yol-verisi.js') +
+    parca('510-harita-yol-tarifi.js', /function yolNo\([\s\S]*?\n\}/); // yol numarası 510'da
 let hata = 0,
   n = 0;
 const esit = (ad, olan, beklenen) => {
@@ -21,10 +24,11 @@ const esit = (ad, olan, beklenen) => {
   hata++;
   console.error('✗ ' + ad + ': ' + JSON.stringify(olan) + ' ≠ ' + JSON.stringify(beklenen));
 };
-// uygulamanın işlevleri; parca(x, y): karenin verisi, null: sunucu yanıt vermiyor, undefined: karesi yok (404)
-const kur = parca => {
+// uygulamanın işlevleri; parca(x, y): karenin verisi, null: sunucu yanıt vermiyor, undefined: karesi yok (404); site: site açık mı
+const kur = (parca, site = true) => {
   const istek = [];
   const f = async u => {
+    if (u.startsWith('version.json')) return { ok: site };
     const [, x, y] = /13\/(\d+)\/(\d+)\.pbf$/.exec(u),
       b = parca(+x, +y);
     istek.push(x + '/' + y);
@@ -92,6 +96,14 @@ esit(
     [E, B]
   ),
   { i: -1, tip: '', ad: '' }
+);
+esit(
+  'site kapalıyken gelen 404 "burada yol yok" sayılmaz',
+  await oku(
+    kur(() => undefined, false),
+    [E, B]
+  ),
+  null
 );
 esit(
   'bozuk parça uygulamayı durdurmaz',

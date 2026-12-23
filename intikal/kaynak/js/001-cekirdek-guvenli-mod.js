@@ -10,3 +10,20 @@ const GUV = !!window.GUV;
    Stil dosyaları (harita/*_g.json) sahte bir kök kullanır; MapLibre istekleri 030 trIstek ile buraya çevrilir. */
 const TR_TABAN = new URL('harita-tr/', location.href).href,
   TR_SAHTE = 'https://hisar.yerel/tr/';
+/* Uygulamanın sitesi açık mı (v263). Site kapanınca (depo gizlenirse) GitHub bütün adreslere 404 verir: o yanıt "bu dosya yok" demek değildir;
+   inmemiş harita parçası inmiş sayılmasın. Yarım dakikada en çok bir kez bakılır; hizmet işçisinde de aynısı var (sw.js) */
+const SITE = { t: 0, acik: null };
+function siteAcik() {
+  if (!SITE.acik || Date.now() - SITE.t > 30000) {
+    SITE.t = Date.now();
+    SITE.acik = fetch('version.json?t=' + SITE.t, { cache: 'no-store' }).then(
+      r => r.ok,
+      () => false
+    );
+  }
+  return SITE.acik;
+}
+// Yanıt "böyle bir dosya yok" mu diyor: başka sunucuda 404 yeter, kendi sitemizde site de açık olmalı
+async function dosyaYok(u, r) {
+  return (r.status === 404 || r.status === 204) && (!u.startsWith(TR_TABAN) || (await siteAcik()));
+}

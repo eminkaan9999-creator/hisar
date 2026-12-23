@@ -143,9 +143,10 @@ async function yolVerisiAl(ll) {
     const ac = new AbortController(),
       z = setTimeout(() => ac.abort(), 10000);
     try {
-      const r = await fetch(TR_TABAN + '13/' + ad + '.pbf', { signal: ac.signal });
+      const u = TR_TABAN + '13/' + ad + '.pbf',
+        r = await fetch(u, { signal: ac.signal });
       if (r.ok) o.K = yvAyikla(new Uint8Array(await r.arrayBuffer()));
-      else if (r.status === 404) o.K = { yol: [], ad: [], alan: [] }; // deniz ya da ülke dışı
+      else if (await dosyaYok(u, r)) o.K = { yol: [], ad: [], alan: [] }; // deniz ya da ülke dışı
     } catch (_) {
     } finally {
       clearTimeout(z);

@@ -213,7 +213,7 @@ async function indCalistir(urls) {
           if (r.ok) {
             if (await karoKoy(u, r)) tamam++;
             else dolu = true;
-          } else if (r.status === 404) tamam++;
+          } else if (await dosyaYok(u, r)) tamam++;
           else hata++;
         } catch (e) {
           hata++;

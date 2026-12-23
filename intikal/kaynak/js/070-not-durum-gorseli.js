@@ -1,13 +1,17 @@
 // ---- Anlık durum görseli ----
 let gorselBlob = null;
 function durumYazi() {
-  const total = CUM[CUM.length - 1],
-    c = curIdx();
-  if (total - prog < YAKIN && prog > 0) return [kod(last()) + ' ' + ad(last()), 'Yürüyüş bitiş noktasına ulaşıldı'];
-  if (c >= 0) return [kod(c) + ' ' + ad(c), c === 0 ? 'Yürüyüş çıkış noktasında' : 'Noktaya ulaşıldı'];
+  const c = curIdx();
+  if (nbBitti()) return [kod(last()) + ' ' + ad(last()), 'Yürüyüş bitiş noktasına ulaşıldı'];
+  if (c >= 0)
+    return [kod(c) + ' ' + ad(c), c === 0 ? 'Yürüyüş çıkış noktasında' : noktaOnde(c) ? 'Noktasına yaklaşıldı' : 'Noktasına ulaşıldı'];
   const lp = [...gecilen].sort((a, b) => b - a)[0];
   if (lp == null) return ['Harekete hazır', ''];
   return [kod(lp) + ' ' + ad(lp), lp === 0 ? 'Hareket edildi' : 'Geçildi'];
+}
+// Nokta daha 300 metreden uzakta, önde mi: 1,5 km kala "ulaşıldı", "şimdi" yazıyordu (v259)
+function noktaOnde(k) {
+  return k > 0 && WPD[k] - prog > 300;
 }
 /* ---- Bilgi notu görseli (v244) ----
    Harita gerçek haritadır ve telefonda seçili harita türüyle çizilir: uydu (görüntü, yollar, yer adları) ya da çizim harita (yol
@@ -565,12 +569,14 @@ function gorselVeri() {
         return y;
       }
     },
-    bitT = bitti ? dene(() => nbSonOlay(EV), 0) : 0,
+    vr = EV.find(e => e.k === last() && e.t === 'var'),
+    bitT = bitti ? (vr ? vr.ts : dene(() => nbSonOlay(EV), 0)) : 0,
     an = new Date(bitT || Date.now()),
     molada = bitti ? null : dene(() => yolMola(), null),
     yola = prog > 0 || gecilen.size > 0,
-    // izlenen konvoydan konum gelmiyor: "şimdi" yerine son konumun saati yazılır; hız ve varış saati uydurulmaz
-    sonK = !bitti && yayinKesik() ? saatTarih(CS.taban.t) : '';
+    // izlenen konvoydan konum gelmiyor ya da takip durduruldu: "şimdi" yerine son konumun saati yazılır; hız ve varış saati uydurulmaz
+    sonT = bitti ? 0 : yayinKesik() ? CS.taban.t : durduT(),
+    sonK = sonT ? saatTarih(sonT) : '';
   let n = -1;
   for (let k = 1; k < ORD.length; k++)
     if (!gecilen.has(k)) {
@@ -603,7 +609,7 @@ function gorselVeri() {
         ? molada.kon && molada.kalk
           ? 'Kalkış ' + saatTarih(molada.kalk)
           : (molada.kon ? 'Başlangıç ' : 'Mola başlangıcı ') + saatTarih(molada.ts)
-        : bitti && bitT
+        : bitti && vr
           ? 'Saat ' + hm(bitT)
           : sonK && 'Son konum ' + sonK,
       yer: ll ? gorselYerYazi(ll) : '',
@@ -618,7 +624,7 @@ function gorselVeri() {
   if (bitti) {
     const o = dene(() => intikalOzet(), {});
     V.G = [
-      ['bayrak', 'Varış', bitT ? hm(bitT) : '–'],
+      ['bayrak', 'Varış', vr ? hm(vr.ts) : '–'], // varışı yazılmadıysa son geçişin saati "varış" diye yazılmaz (v259)
       o.surus ? ['sure', 'Yolda geçen süre', sureYaz(o.surus)] : ['sure', 'Toplam süre', o.sure > 60000 ? sureYaz(o.sure) : '–'],
       ['rota', 'Yol', km(top)],
       ['hiz', 'Ortalama hız', o.oh ? o.oh + ' km/sa' : '–']
@@ -661,12 +667,21 @@ function gorselVeri() {
       ad: ad(k),
       d: WPD[k],
       mola: mola(k),
-      saat: s === 'bur' ? sonK || 'şimdi' : s === 'gec' ? (z ? saatTarih(z, +an) : '') : yola && !sonK ? '~' + saatTarih(eta(k), +an) : '',
+      saat:
+        s === 'bur' && (sonK || !noktaOnde(k))
+          ? sonK || 'şimdi'
+          : s === 'gec'
+            ? z
+              ? saatTarih(z, +an)
+              : ''
+            : yola && !sonK
+              ? '~' + saatTarih(eta(k), +an)
+              : '',
       hava: s === 'gec' ? null : HV[k] || null
     };
   });
   V.hava = dene(() => {
-    if (!HAVA || !HAVA.l || !HAVA.l[0] || Date.now() - HAVA.t > HAVA_NOT_ESKI) return null;
+    if (!HAVA || !HAVA.l || !HAVA.l[0] || Math.abs((bitT || Date.now()) - HAVA.t) > HAVA_NOT_ESKI) return null; // biten intikalde varıştaki hava
     const h = HAVA.l[0];
     return {
       s: havaSimge(h, havaGeceMi(HAVA.ll, Date.now()), true),
@@ -683,9 +698,9 @@ function gorselVeri() {
     const D = (Array.isArray(N().arac) ? N().arac : [])
       .filter(a => a && (nbS(a.tip) || nbS(a.plaka)))
       .map(a => ({ tip: nbS(a.tip), plaka: nbS(a.plaka) }));
-    (AR.L || []).forEach(o => {
+    nbKatilan().forEach(o => {
       const p = nbS(o.plaka).replace(/\s/g, '').toUpperCase();
-      if (o.tur === 'kisi' || !p || D.some(x => x.plaka.replace(/\s/g, '').toUpperCase() === p)) return;
+      if (!p || D.some(x => x.plaka.replace(/\s/g, '').toUpperCase() === p)) return;
       D.push({ tip: nbS(o.tip), plaka: nbS(o.plaka) });
     });
     return D;

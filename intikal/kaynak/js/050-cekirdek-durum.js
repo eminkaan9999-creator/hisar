@@ -518,7 +518,7 @@ function ilerlemeYenidenKur() {
 /* Bir intikalin bütün oturum durumunu temizler (R2-20): ilerleme, iz, son konum, öğrenilen varış sapması,
    arşiv işareti ve bellekteki sayaçlar. yonler: ['G'], ['D'] ya da ikisi */
 function intikalSifirla(yonler) {
-  yonler.forEach(y => ['it_s_', 'it_iz_', 'it_son_', 'it_etl_'].forEach(a => store.del(a + y)));
+  yonler.forEach(y => ['it_s_', 'it_iz_', 'it_son_', 'it_etl_', 'it_kat_'].forEach(a => store.del(a + y)));
   store.del('it_arsiv');
   sySifirla(yonler);
   if (yonler.includes(yon)) {

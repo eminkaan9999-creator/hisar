@@ -179,7 +179,8 @@ function nbBitti() {
     return (
       gecilen.has(last()) ||
       EV.some(e => e.t === 'var' && e.k === last()) ||
-      (prog > 0 && tot - prog < YAKIN) ||
+      // varışı yazılmadan durdurulan; takip ya da canlı yayın sürüyorsa varış beklenir (son 1,5 km'de "tamamlandı" yazıyordu, v259)
+      (watchId == null && !konvoyCanli() && prog > 0 && tot - prog < yakinM()) ||
       (typeof arsivMi === 'function' && arsivMi())
     );
   } catch (_) {
@@ -222,6 +223,34 @@ function nbBeyan(V) {
   if (p.toplam != null) return 'Toplam: ' + p.toplam + ' personel';
   return 'Sb. ' + NB_KISA + '\nAsb. ' + NB_KISA + '\nUzm. Çvş. ' + NB_KISA + '\nSöz. Er ' + NB_KISA + '\nToplam: ' + NB_KISA;
 }
+/* Konvoya katılan araçlar: {plaka, tip, kom, tel, c: hesap, t0: ilk görüldüğü an}; canlı konumunu paylaşan kişi ve bağımsız görevdeki araç
+   girmez. Hareketten sonra intikalle birlikte saklanır (it_kat_<yön>): telefonu 6 saattir susan ya da varınca "Ayrıl" diyen araç nottan,
+   görselden ve karttan düşmesin (v259). Yeni intikalde silinir (050 intikalSifirla; izleyen telefon hareket saatinden anlar); yanlış plakayla
+   katılıp 15 dakika içinde düzeltenin ilk satırı kalmaz */
+function nbKatilan() {
+  const pv = (CFG && CFG.pv) || 0,
+    an = 'it_kat_' + yon,
+    s = store.get(an),
+    yolda = gecilen.has(0),
+    t0 = (EV.find(e => e.k === 0 && e.t === 'gec') || {}).ts || 0,
+    bu = s && s.i === gzIid() && Math.abs((s.t || 0) - t0) < 2 * 3600e3,
+    L_ = yolda && bu && Array.isArray(s.l) ? s.l : [],
+    eski = nbJ(L_);
+  if (arsivMi() && L_.length) return L_;
+  (AR.L || []).forEach(o => {
+    if (!o || o.tur === 'kisi' || o.tur === 'bagimsiz' || o.ayril || (!yolda && pv && o.t && o.t < pv - 60000)) return;
+    const a = { plaka: nbS(o.plaka), tip: nbS(o.tip), kom: nbS(o.kom), tel: nbS(o.tel), c: o.c, t0: Date.now() },
+      ayni = x => (a.plaka ? nbPk(x.plaka) === nbPk(a.plaka) : !x.plaka && x.kom === a.kom),
+      duzelten = x => a.plaka && x.c && x.c === a.c && a.t0 - x.t0 < 15 * 60000;
+    if (!a.plaka && !a.kom) return;
+    let i = L_.findIndex(ayni);
+    if (i < 0) i = L_.findIndex(duzelten);
+    if (i < 0) L_.push(a);
+    else L_[i] = Object.assign(a, { t0: L_[i].t0 });
+  });
+  if (yolda && nbJ(L_) !== eski) store.set(an, { i: gzIid(), t: t0, l: L_ });
+  return L_;
+}
 /* komutan listesi: [0] Konvoy Komutanı, [1…] Araç Komutanları (en az bir tane). Yazılanlar + konvoya katılan araçlar; yazılmayan yer boş kalır */
 function nbKomutanlar(V) {
   const A = Array.isArray(V && V.arac) ? V.arac : [],
@@ -233,10 +262,7 @@ function nbKomutanlar(V) {
   );
   if (V && !V.kayit)
     try {
-      const pv = (CFG && CFG.pv) || 0;
-      ((typeof AR !== 'undefined' && AR.L) || []).forEach(o => {
-        if (!o || o.tur === 'kisi' || o.tur === 'bagimsiz' || o.ayril) return;
-        if (pv && o.t && o.t < pv - 60000) return;
+      nbKatilan().forEach(o => {
         const p_ = nbPk(o.plaka),
           kom = nbS(o.kom);
         if (!p_ && !kom) return;
@@ -667,17 +693,18 @@ function noktaSaati(k) {
   const t = noktaAni(k);
   return t ? hm(t) : '';
 }
-// Bir noktanın bilinen saati (ms; 0: bilinmiyor): önce elle yazılmış maddelerde "KOD ... saat SS.DD", sonra olay kaydı; YÇN'nin kaydı
-// yoksa nota yazılan olay tarihi
+// Bir noktanın bilinen saati (ms; 0: bilinmiyor): olay kaydı. Yapıştırılan notta (y…) ya da kaydı olmayan noktada maddenin yazısındaki
+// "KOD ... saat SS.DD"; YÇN'nin kaydı yoksa nota yazılan olay tarihi. v258'de her maddenin yazısına bakılıyordu: "YKN-1 çıkışında saat
+// 08.07’de yakıt ikmali" yazınca rapordaki geçiş saati 08.03'ten 08.07'ye kayıyordu
 function noktaAni(k) {
-  const kd = kod(k);
+  const kd = kod(k),
+    e = EV.filter(x => x.k === k && x.t !== 'mx').sort((p, q) => p.ts - q.ts);
   for (const it of IT) {
-    if (it.key) continue;
+    if (it.key || (e.length && !/^y/.test(it.id))) continue;
     const re = new RegExp(kd.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&') + '(?![0-9])[^.]*?saat (\\d\\d)\\.(\\d\\d)');
     const m = re.exec(it.txt);
     if (m) return new Date(it.ts).setHours(+m[1], +m[2], 0, 0);
   }
-  const e = EV.filter(x => x.k === k && x.t !== 'mx').sort((p, q) => p.ts - q.ts);
   if (e.length) return e[k === 0 ? 0 : e.length - 1].ts;
   return k === 0 ? +(dtgCoz(yon === 'G' ? N().tG : N().tD) || 0) : 0;
 }
@@ -756,6 +783,8 @@ function maddeSatir(it, i, cokGun) {
 function mCiz() {
   maddeTazele();
   notTahminYaz();
+  // canlı izlenen intikalin maddelerini yürüten telefon yazar: burada yapılan ekleme ve düzeltme bir sonraki yayında siliniyordu (v259)
+  gizle($('notDuz'), konvoyCanli());
   const L = $('mList'),
     d = $('notDuz');
   if (!L || !d || !d.open || !pencereAcikMi('ovNot')) {
@@ -826,9 +855,13 @@ function kayitBekleyen() {
   MD.zK = 0;
   saveProg();
 }
-// Elle yazılmış metindeki "saat SS.DD’de" kalıbını yeni saate çevirir (büyük/küçük harf korunur)
+// Elle yazılmış metindeki "saat SS.DD’de" kalıbını yeni saate çevirir; kalan yazı, "yaklaşık" ve ek korunur ("saat 12.30 sularında",
+// "saat 12.30’dan itibaren")
 function saatDegisMetin(t, ts) {
-  return t.replace(/([Ss])aat (yaklaşık )?(\d\d\.\d\d|\.\.\.\.)’?[a-zçğıöşü]*/, (m, s) => s + 'aat ' + saatEk(ts));
+  return t.replace(/([Ss]aat )(yaklaşık )?(?:\d\d[.:]\d\d|\.\.\.\.)(['’][a-zçğıöşü]+)?/, (m, s, y, ek) => {
+    const e = (ek || '').slice(1);
+    return s + (y || '') + (/^[dt][ea]$/.test(e) ? saatEk(ts) : /^[dt][ea]n$/.test(e) ? saatEk(ts) + 'n' : hm(ts) + (ek || ''));
+  });
 }
 // Maddenin saatini düzeltir: gece yarısını aşan düzeltmede eski saate en yakın gün alınır (R2-16);
 // mola maddesinde mola olayı ve cümlesi de güncellenir, iki maddenin kimliği birlikte taşınır (R2-15)
@@ -839,17 +872,24 @@ function maddeSaatDegis(it, v) {
   d.setHours(h, m, 0, 0);
   if (d.getTime() - it.ts > 12 * 3600e3) d.setDate(d.getDate() - 1);
   else if (it.ts - d.getTime() > 12 * 3600e3) d.setDate(d.getDate() + 1);
-  const ts = d.getTime();
-  kayitBekleyen();
-  it.ts = ts;
   const e = it.key && EV.find(x => x.k + x.t === it.key),
     mo = !it.key && /^m([be])(\d+)$/.exec(it.id),
     me = mo && EV.find(x => x.t === 'mx' && x.ts === +mo[2]);
+  if (me) {
+    // molanın başı bitişinden önce kalır; konaklamada gün ona göre bulunur (9 saatlik konaklamada "en yakın gün" yanlış çıkabiliyordu)
+    const bas = mo[1] === 'b',
+      ters = () => (bas ? me.bit && d.getTime() >= me.bit : d.getTime() <= me.ts);
+    if (me.kon && ters()) d.setDate(d.getDate() + (bas ? -1 : 1));
+    if (ters()) return toast(bas ? 'Mola, bittiği saatten önce başlar' : 'Mola, başladığı saatten sonra biter');
+  }
+  const ts = d.getTime();
+  kayitBekleyen();
+  it.ts = ts;
   if (e) {
     e.ts = ts;
     e.el = 1; // izden düzeltilmez (393)
     delete e.yk;
-    if (!it.el) it.txt = evCumle(e);
+    it.txt = it.el ? saatDegisMetin(it.txt, ts) : evCumle(e); // elle düzeltilmiş yazının saati eski kalıyordu (v259)
   } else if (me) {
     const eski = me.ts;
     if (mo[1] === 'b') me.ts = ts;
@@ -921,7 +961,12 @@ function notTahminYaz() {
   const n = IT.filter(it => it.key && !it.el && (EV.find(x => x.k + x.t === it.key) || {}).yk).length;
   gizle($('notTahmin'), !n);
   if (n)
-    yaz($('notTahminYazi'), n + ' maddenin saati konumdan tahmin edildi. Doğru değilse “Maddeleri düzelt” bölümünden saatini düzeltin.');
+    yaz(
+      $('notTahminYazi'),
+      n +
+        ' maddenin saati konumdan tahmin edildi.' +
+        (konvoyCanli() ? '' : ' Doğru değilse “Maddeleri düzelt” bölümünden saatini düzeltin.')
+    );
 }
 $('mList').addEventListener('click', e => {
   const b = e.target.closest('[data-is]'),

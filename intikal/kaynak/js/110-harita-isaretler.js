@@ -89,6 +89,13 @@ function isrIsiklar(z) {
   }
   return L_;
 }
+/* Radar gidilen yakanın mı? a → b: yolun o parçası, gidiş yönünde; off: yola uzaklığı. Listedeki 722 radarın %95'i yolunun 10 m içindedir;
+   bölünmüş yolda karşı yakanın yolu ise solda, 10-27 m ötededir (telefondaki yol ağıyla ölçüldü). v258'e dek iki yanda 60 m içindeki her radar
+   söyleniyordu: karşı yakadaki de, yan yoldaki de */
+function isrBuYaka(ll, a, b, off) {
+  const sol = (b[1] - a[1]) * (ll[0] - a[0]) - (b[0] - a[0]) * (ll[1] - a[1]) > 0;
+  return off <= (sol ? 12 : 30);
+}
 /* Güzergahın üstündeki ışık, radar ve bildirilenleri güzergahtaki yerleriyle ayırır (güzergah, yönü ya da bildirilenler değişince). Aynı
    yoldan dönen güzergahta işaret gidişte de dönüşte de sayılır */
 function isrGuzergah() {
@@ -117,8 +124,8 @@ function isrGuzergah() {
         B.add(karoK(a, o));
       }
     }
-    // işaretin güzergahtaki yerleri: en çok esik metre uzağından her geçiş için bir yer
-    const yer = (ll, esik) => {
+    // işaretin güzergahtaki yerleri: en çok esik metre uzağından her geçiş için bir yer; yaka: yalnız gidilen yakadaysa
+    const yer = (ll, esik, yaka) => {
       const A = [],
         D = [];
       for (let a = -1; a < 2; a++)
@@ -130,15 +137,16 @@ function isrGuzergah() {
       for (let i = 0; i < A.length; i++) {
         let [b, s] = A[i];
         while (i + 1 < A.length && CUM[A[i + 1][0]] - CUM[s] < 500) s = Math.max(s, A[++i][1]);
-        const r = project(ll, b, s + 1);
-        if (r.off <= esik) D.push(r.d);
+        const r = project(ll, b, s + 1),
+          n = Math.min(idxAt(r.d), R.length - 2);
+        if (r.off <= esik && (!yaka || isrBuYaka(ll, R[n], R[n + 1], r.off))) D.push(r.d);
       }
       return D;
     };
     for (const z of B) for (const ll of isrIsiklar(z)) for (const d of yer(ll, 45)) ISR.isik.push({ ll, d });
-    for (const x of ISR.radarT) if (B.has(karoK(x.ll[0], x.ll[1]))) for (const d of yer(x.ll, 60)) ISR.radar.push({ ...x, d });
+    for (const x of ISR.radarT) if (B.has(karoK(x.ll[0], x.ll[1]))) for (const d of yer(x.ll, 30, true)) ISR.radar.push({ ...x, d });
     for (const b of ISR.bild) if (B.has(karoK(b.ll[0], b.ll[1]))) b.d = yer(b.ll, 80).find(d => d > prog - 200) ?? null;
-    // bir kavşağın ışıkları ve yolun iki yakasındaki radar tek sayılır
+    // bir kavşağın ışıkları ve yan yana yazılmış radar tek sayılır
     const tekle = (L_, aralik) =>
       L_.sort((a, b) => a.d - b.d || (b.m || 0) - (a.m || 0)).filter((x, i) => !i || x.d - L_[i - 1].d > aralik);
     ISR.isik = tekle(ISR.isik, 60);
@@ -318,7 +326,7 @@ function isrOnde(ll, sp, uz) {
     if (YO.o) {
       on = on || yolOnu(YO.o, uz);
       const r = yolOnuBul(on, x.ll);
-      if (r.off < 35) return al(tur, x, r.d);
+      if (r.off < 35) return tur !== 'radar' || isrBuYaka(x.ll, on.P[r.i], on.P[r.i + 1], r.off) ? al(tur, x, r.d) : 0;
       if (on.C[on.C.length - 1] > uz * 0.9) return; // önümüzdeki yol biliniyor, işaret onun üstünde değil
     }
     if (f < 30 && h * Math.sin((f * Math.PI) / 180) < 60) al(tur, x, h);

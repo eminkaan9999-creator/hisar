@@ -86,7 +86,7 @@ function sbNdenAl() {
    konaklarken ve yola çıkılmadan "devam edilmektedir" kalmaz (v259) */
 function notKapanis(t, st0) {
   const D = /intikale devam edilmektedir\./;
-  if (EV.some(e => e.t === 'var' && e.k === last())) return t.replace(D, 'intikal tamamlanmıştır.');
+  if (nbBitti()) return t.replace(D, 'intikal tamamlanmıştır.');
   const m = yolMola();
   if (m && !molaSahte(m, st0)) return t.replace(D, (m.kon ? 'konaklama' : m.oto ? 'duraklama' : 'mola') + ' devam etmektedir.');
   return st0 ? t : t.replace(/m([ıiuü])ş olup intikale devam edilmektedir\./, 'm$1şt$1r.');
@@ -138,7 +138,9 @@ function notMetniSb() {
     if (x.tip === 'hava') {
       ic = sbIc(x, G);
       ic = notKapanis(ic, st0);
-      const h = HAVA && Date.now() - HAVA.t < HAVA_NOT_ESKI && HAVA.l[0]; // saatler önceki hava güncelmiş gibi yazılmaz
+      // saatler önceki hava güncelmiş gibi yazılmaz; biten intikalde varıştaki hava aranır (akşam açılan notta o anın havası yazıyordu)
+      const bitT = nbBitti() ? nbSonOlay(EV) || Date.now() : Date.now(),
+        h = HAVA && Math.abs(bitT - HAVA.t) < HAVA_NOT_ESKI && HAVA.l[0];
       if (!h) {
         if (ic) ek(ic);
         return;

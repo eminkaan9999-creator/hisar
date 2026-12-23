@@ -735,7 +735,7 @@ function katSatir(p, i, sek) {
       ? kmYaz(ileri) +
         ' ileride' +
         (p.off > 60 ? ' · yoldan ' + kmYaz(p.off) : ' · yol kenarında') +
-        (ileri > 500 ? ' · varış\u00a0' + hm(Date.now() + (ileri / ortHiz()) * 1000) : '')
+        (ileri > 500 ? ' · varış\u00a0' + saatGun(yolaDevam() + (ileri / ortHiz()) * 1000).replace(' ', '\u00a0') : '')
       : kmYaz(p.uz) + ' uzakta';
   const ek = [p.marka && p.ad && p.marka !== p.ad ? p.marka : '', p.saat ? poiSaat(p.saat) : ''].filter(Boolean).join(' · ');
   return (

@@ -36,7 +36,8 @@ function benimKonum(sure, yeter) {
 }
 // Kaba konumun nedenini ve çözümünü anlatan pencere (GPS durumu ya da "Neden?" düğmesinden)
 function kabaKonumYardim() {
-  const d = GM.dog || 0,
+  // intikalde haritanın kendi konum izlemesi durur (GM eskir): satırda "±1,5 km" yazarken pencere "±8 m" diyordu (v259)
+  const d = Math.round((watchId != null && CS.kabaAcc) || GM.dog || 0),
     hata = d >= 1000 ? (d / 1000).toFixed(1) + ' km' : d + ' m',
     /* ayar adımları telefonun kendi ayar adlarıyla: iPhone'da "Kesin Konum" (Safari), Android'de "Tam konum" (tarayıcının izni) */
     kesin = KUR_IOS ? 'Kesin Konum' : 'Tam konum',

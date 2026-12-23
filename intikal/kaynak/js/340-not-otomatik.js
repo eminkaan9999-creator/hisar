@@ -130,7 +130,8 @@ Object.assign(NOT_DUGME, {
   nyOtoGorsel: () => sadeceGorsel(),
   nyOtoKonvoy: b =>
     dugmeKilit(b, async () => {
-      if (await msjGonder($('nyOtoMetin').value.slice(0, 2000), '')) toast('Konvoya gönderildi');
+      // uzun not bölünerek gider (365); v258'de 2000. harften sonrası gitmiyordu
+      toast(notGittiYazi(await notKonvoyaGonder($('nyOtoMetin').value, 'i')) || 'Gönderilemedi');
     })
 });
 $('nyOtoMetin').addEventListener('input', () => {
@@ -328,6 +329,8 @@ async function nbUzakOku() {
     return 0;
   }
 }
+// İki araç satırında ikisi de dolu ama farklı bir alan var mı: iki ayrı araçtır
+const nbCakisir = (a, b) => ['plaka', 'kom', 'tel'].some(k => nbS(a[k]) && nbS(b[k]) && nbPk(a[k]) !== nbPk(b[k]));
 // Üç yönlü birleştirme: yalnız bir tarafta değişen alan o taraftan; iki tarafta değişen alanda yerelde yazılan kazanır
 function nbBirlestir(t, y, u) {
   const nesne = x => !!x && typeof x === 'object' && !Array.isArray(x),
@@ -349,13 +352,18 @@ function nbBirlestir(t, y, u) {
     if (Array.isArray(y) && Array.isArray(u)) {
       const ta = b && Array.isArray(t),
         sinir = ta ? t.length : Math.min(y.length, u.length),
-        o = [];
+        o = [],
+        ek = [];
       for (let i = 0; i < sinir; i++) {
-        const v = bir(ta ? t[i] : undefined, y[i], u[i], ta);
+        // boş satıra iki telefon ayrı araç yazdı: alan alan karışmaz (birinin plakası, öbürünün komutanı), karşıdaki sona eklenir (v259)
+        const iki =
+          ta && nesne(t[i]) && nbBosMu(t[i]) && nesne(y[i]) && nesne(u[i]) && !nbBosMu(y[i]) && !nbBosMu(u[i]) && nbCakisir(y[i], u[i]);
+        const v = iki ? y[i] : bir(ta ? t[i] : undefined, y[i], u[i], ta);
+        if (iki) ek.push(u[i]);
         if (v !== undefined) o.push(v);
       }
       y.slice(sinir)
-        .concat(u.slice(sinir))
+        .concat(u.slice(sinir), ek)
         .forEach(v => {
           if (v !== undefined && !o.some(x => nbJ(x) === nbJ(v))) o.push(v);
         });

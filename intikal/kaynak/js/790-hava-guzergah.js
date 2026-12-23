@@ -145,7 +145,10 @@ function hzcCiz() {
     el,
     hzcSimge(s, 'hava-yol-ik') +
       '<span class="hava-yol-m kes">' +
-      (r ? esc(ad(s.k) + ' · ' + saatGun(s.ts)) : 'Yolda hava uygun · varışta ' + havaDerece(s.t)) +
+      // tablo 24 saatliktir: varış daha ötedeyse son bilinen noktanın adı yazar, "varışta" denmez
+      (r
+        ? esc(ad(s.k) + ' · ' + saatGun(s.ts))
+        : 'Yolda hava uygun · ' + (s.k === last() ? 'varışta ' : esc(ad(s.k)) + ' ') + havaDerece(s.t)) +
       '</span>' +
       (r ? '<span class="etiket uyari">' + esc(r.risk) + '</span>' : '') +
       ik('ileri', 'satir-ok')

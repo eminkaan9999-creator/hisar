@@ -1,5 +1,5 @@
 // ===== Elverişsiz hava/yol: İNTİKALİ DURDUR uyarısı (güvenlik uyarısı) =====
-// Metinler ve tetiklenme koşulları v220 ile aynıdır; değiştirmeyin. Görünüm: kendiliğinden açılan durdurma uyarısı
+// Metinler ve tetiklenme koşulları (havaDegerlendir) v220 ile aynıdır; değiştirmeyin. Görünüm: kendiliğinden açılan durdurma uyarısı
 // kritik penceredir (her pencerenin üstünde, kırmızı; perdeye dokunma/geri tuşu/Esc ile kapanmaz, "Anlaşıldı" ya da
 // "Durduk" ister). Şeritten elle açılan ayrıntı sıradan pencere gibi kapanır.
 // son: şeridin gösterdiği son değerlendirme ({e, ileri}); şeride dokununca bu ayrıntı açılır
@@ -67,7 +67,8 @@ function durSeritYaz(tur, baslik, metin) {
 function durKontrol() {
   try {
     if (!HAVA || !HAVA.l || !HAVA.l[0] || !R.length) return;
-    if (Date.now() - HAVA.t > 25 * 60000) return;
+    // bağlantı kesildi: eski havanın şeridi kalmaz (8 km sonra, bir saat önceki kar için "İNTİKALİ DURDURUN" yazıyordu, v259)
+    if (Date.now() - HAVA.t > 25 * 60000) return durSeritYaz(0);
     const aktif = watchId != null || CS.izle;
     const e = havaDegerlendir(HAVA.l[0]);
     // ileride (sıradaki kontrol noktaları) durdurma gerektiren hava
@@ -81,6 +82,12 @@ function durKontrol() {
     else if (e.sev === 1) durSeritYaz(1, 'DİKKAT – hızı düşürün', e.L.join(', '));
     else durSeritYaz(0);
     DUR.son = { e, ileri };
+    // konaklarken (252) gece siren çalmaz, komutana "yanıt yok" gitmez: yalnız şerit; kalkışta yeniden değerlendirilir
+    if (aktif && konakUykusu()) {
+      DUR.sev = DUR.yanitBek = 0;
+      DUR.anah = '';
+      return;
+    }
     if (!aktif) {
       DUR.sev = e.sev;
       return;
@@ -97,6 +104,7 @@ function durKontrol() {
     } else {
       if (DUR.sev === 2) {
         toast('Hava koşulları düzeldi');
+        if (pencereAcikMi('ovDur')) pencereKapat('ovDur'); // düzeldiği hâlde açık pencerede "İNTİKALİ DURDURUN" kalıyordu (v259)
         DUR.yanitBek = 0;
         durRapor('duzeldi');
         soyle('Dikkat. Hava koşulları düzeldi. Komutan onayıyla intikale devam edilebilir.');
@@ -155,7 +163,7 @@ function durGoster(e, ileri, elle) {
     'Kaynak: ' +
       (m && m.km <= 30 ? m.ad + ' ölçümü (' + m.km + ' km, ' + m.yas + ' dk önce) ve ' : '') +
       'Open-Meteo hava modeli, saat ' +
-      hm(HAVA.t) +
+      hm(HAVA.k || HAVA.t) +
       '. Yoldaki buz ölçülmez, tahmindir; son karar komutanındır.'
   );
   gizle($('durMola'), !(e.sev === 2 && aracAktifMi() && !(watchId != null && yolMola())));
@@ -203,16 +211,16 @@ $('durTamam').addEventListener('click', () => {
     durRapor('okundu');
   }
 });
-// "Durduk": araç durdu (intikal sürüyorsa mola başlar)
-$('durMola').addEventListener('click', () => {
+// "Durduk": araç durdu (intikal sürüyorsa mola başlar). Mola yazıldıktan sonra bildirilir: v258'de ikinci bir soru açılıyor, "Vazgeç" denince de
+// konvoya "mola başladı" gitmiş oluyordu
+$('durMola').addEventListener('click', async () => {
   pencereKapat('ovDur');
   DUR.ack = Date.now();
-  if (watchId != null) {
-    try {
-      yolMolaBaslat();
-    } catch (_) {}
-  }
   DUR.yanitBek = 0;
+  if (watchId != null && !yolMola())
+    try {
+      await onaysiz(yolMolaBaslat);
+    } catch (_) {}
   durRapor('durdu');
 });
 
@@ -254,7 +262,15 @@ function durRapor(tur, ek) {
     let t = '';
     if (tur === 'alindi') t = '⛔ DURDURMA UYARISI ALINDI – ' + pl + ' · saat ' + saat + ' · ' + (ek || '') + ' · ' + durYerYaz();
     else if (tur === 'durdu')
-      t = '✅ ' + pl + ': uyarı okundu, ARAÇ DURDU' + (watchId != null ? ' (mola başladı)' : '') + ' · saat ' + saat + ' · ' + durYerYaz();
+      t =
+        '✅ ' +
+        pl +
+        ': uyarı okundu, ARAÇ DURDU' +
+        (watchId != null && yolMola() ? ' (mola başladı)' : '') +
+        ' · saat ' +
+        saat +
+        ' · ' +
+        durYerYaz();
     else if (tur === 'okundu')
       t =
         '👁 ' +

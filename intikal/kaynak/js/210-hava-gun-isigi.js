@@ -19,7 +19,7 @@ function gunOlaylari(lat, lng, t) {
 }
 /* Takip sürerken varış karanlığa kalacak mı: şimdi gündüz, varış yerinde tahmini varış anında güneş ufkun altında. Gün ışığı
    satırı (bu dosya) ve asistanın "varış gün batımından sonra" önerisi (770) aynı koşulu kullanır.
-   Döner: null ya da { bat: varış yerinde bugünün gün batımı } */
+   Döner: null ya da { bat: varıştan önceki gün batımı, varış yerinde }: konaklayan ya da gece yarısından sonra varan konvoyda o günün */
 function varisKaranlik(ll, now) {
   try {
     const tot = CUM[CUM.length - 1] || 0;
@@ -27,7 +27,8 @@ function varisKaranlik(ll, now) {
     const e = eta(last()),
       son = R[R.length - 1];
     if (!(e > now && gunesAcisi(ll[0], ll[1], now) >= -0.833 && gunesAcisi(son[0], son[1], e) < -0.833)) return null;
-    return { bat: gunOlaylari(son[0], son[1], now).bat };
+    const b = gunOlaylari(son[0], son[1], e).bat;
+    return { bat: b && b <= e ? b : gunOlaylari(son[0], son[1], e - 864e5).bat };
   } catch (_) {
     return null;
   }

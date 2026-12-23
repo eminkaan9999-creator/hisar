@@ -323,7 +323,9 @@ function yaYolNesne(A, parcalar, P, ham) {
         maneuver: { type: md === 'straight' ? 'new name' : 'turn', modifier: md, location: [m[1], m[0]] }
       });
     });
-    st.push({ distance: 0, duration: 0, name: '', maneuver: { type: 'arrive', location: [son[1], son[0]] } });
+    // bag: noktanın yola uzaklığı (m); yönlendirme o yere gelince varıldı sayar (510)
+    const bag = !ham && geo.length > L0 + 2 ? Math.round(hav(geo[geo.length - 2], son)) : 0;
+    st.push({ distance: 0, duration: 0, name: '', bag, maneuver: { type: 'arrive', location: [son[1], son[0]] } });
     adimlar.push({ steps: st });
   });
   /* art arda aynı noktaları ayıkla */

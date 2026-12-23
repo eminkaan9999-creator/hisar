@@ -492,6 +492,7 @@ async function araclarOku() {
     // satırı bayatlamış kişi/aracın arka plan (Traccar) konumu daha yeniyse o kullanılır; 6 saat sınırı yenisinden (230)
     await izArkaIlk(H);
     AR.L = izArkaListe(H);
+    if (gecilen.has(0)) nbKatilan(); // not açılmasa da saklanır (060)
     AR.okundu = true;
     AR.hata = false;
     aracCiz();

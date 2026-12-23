@@ -330,6 +330,12 @@ function sesAc() {
   sesKilidiAc();
   sesMotorIsit();
 }
+// Yeni intikalde ve yön değişince nokta sözleri yeniden söylenir. Tekrar anahtarları 2-10 saat geçerlidir: aynı gün dönüşte hiçbir nokta
+// okunmuyordu (v259)
+function sesNoktaSil() {
+  for (const a in SES.son) if (/^(y5|y1|gec)\d/.test(a)) delete SES.son[a];
+  SES.hazirlik = '';
+}
 // Her konumda çağrılır (çekirdek): sıradaki kontrol noktasına 5 km ve 1 km kala bir kez sesli uyarır. Uyarının sesi 2 km önceden
 // hazırlanır (yaklaşırken "geçildi" sözü de)
 function sesKontrol() {

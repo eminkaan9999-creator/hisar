@@ -390,6 +390,8 @@ async function yaAra(q, kok) {
         }
       }
       if (!ok || !kendi) continue;
+      // "Mardin Nusaybin": ilin ya da ilçenin kendisi, adında iki söz de geçen itfaiyeden önce (v259)
+      if (turP[D.tur[i]] < 3 && W.includes(s)) u = 2.9;
       if (il) {
         const la = D.la[i] / 1e5,
           lo = D.lo[i] / 1e5;
@@ -419,7 +421,12 @@ async function yaAra(q, kok) {
     : [/(\p{L}{3,}?)(?:y[ae]|[dt][ae]n?|[ae])(?=\s|$)/gu, /(\p{L}{3,}?)(?:n[dt][ae]n?|n[ae])(?=\s|$)/gu]
         .map(r => soz.replace(r, '$1'))
         .filter((x, i, L_) => x !== soz && L_.indexOf(x) === i);
-  kisalar.forEach(x => tamAd(x, 0.5, i => /^y[01]$/.test(D.turler[D.tur[i]])));
+  const ham = String(q).toLocaleLowerCase('tr-TR');
+  kisalar.forEach(x => {
+    tamAd(x, 0.5, i => /^y[12]$/.test(D.turler[D.tur[i]])); // v259: ilçenin türü y2'dir, bu söz onlara hiç uymuyordu
+    // "Muşa": harfi harfine uyan il, sade yazıda aynı görünen mahalleden (Musa) önce
+    tamAd(x, -0.5, i => D.turler[D.tur[i]] === 'y1' && ham.startsWith(yaSonuc(D, i).ad.toLocaleLowerCase('tr-TR')));
+  });
   if (!S.length && !on.length && soz.length > 3) {
     for (const x of kisalar) {
       const L_ = await yaAra(x, true);

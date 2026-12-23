@@ -31,10 +31,10 @@ function sapmaYolVar() {
 }
 // Rota dışı şu an ölçülür mü: yol verisi var, intikal hareket etmiş (ana araç çıkış noktasını geçmiş; araç telefonunda
 // bu bilgi ana aracın yayınıyla gelir) ve bitmemiş. Hareketten önce garnizonda, varıştan sonra tesiste "ROTA DIŞI"
-// iletisi gitmez; araç listesi ve konvoy durumu da "rota dışında" demez
+// iletisi gitmez; araç listesi ve konvoy durumu da "rota dışında" demez. Varışa 1,5 km kala da ölçülmez: park yeri güzergahın üstünde değildir
 function sapmaOlculur() {
   try {
-    return sapmaYolVar() && gecilen.has(0) && !nbBitti();
+    return sapmaYolVar() && gecilen.has(0) && !nbBitti() && !(prog > 0 && CUM[CUM.length - 1] - prog < yakinM());
   } catch (_) {
     return false;
   }

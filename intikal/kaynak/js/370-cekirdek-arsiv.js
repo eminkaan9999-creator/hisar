@@ -38,7 +38,7 @@ function arsivUygula() {
     anaYolYaz();
     return;
   }
-  const yol = noktaAdi(PTS[0]) + ' → ' + noktaAdi(PTS[PTS.length - 1]);
+  const yol = noktaAdi(PTS[ORD[0]]) + ' → ' + noktaAdi(PTS[ORD[last()]]); // dönüşte ters
   try {
     const z = intikalOzet(),
       el = $('akOz'),
@@ -148,8 +148,8 @@ $('akYeni').onclick = () => {
 $('akPlan').onclick = () => plAc();
 $('akDonus').onclick = () => {
   arsivKaldir();
-  setYon('D');
-  toast('Dönüş rotası açıldı');
+  setYon(yon === 'G' ? 'D' : 'G'); // biten dönüşte gidiş açılır
+  toast((yon === 'G' ? 'Gidiş' : 'Dönüş') + ' rotası açıldı');
 };
 $('akRapor').onclick = () => {
   const b = $('bRapor');

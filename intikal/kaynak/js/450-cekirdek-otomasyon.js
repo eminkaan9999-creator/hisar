@@ -101,7 +101,7 @@ function akilliMola(ll, p) {
   if (now - AM.t < 15 * 60000 || syIzBekle()) return; /* 15 dk+ aynı yerde duran araç mola vermiş sayılır (telefon kilitliydiyse önce iz) */
   if (!noktaHedef()) return;
   if (EV.some(e => e.t === 'mx' && e.bit && now - e.bit < 3 * 60000)) return;
-  const e = { k: 0, t: 'mx', ts: AM.t, ll: AM.l.slice(), oto: 1 };
+  const e = { k: 0, t: 'mx', ts: AM.t, ll: AM.l.slice(), oto: 1, ilce: ilceAdi(AM.l, 25000) };
   if (konakNoktasi(molaYeriYaz(e, prog, noktaHedef().k))) e.kon = 1; // güzergahta "burada konaklanacak" işaretli nokta (252)
   EV.push(e);
   CS.sonMola = e;
@@ -112,7 +112,7 @@ function akilliMola(ll, p) {
   try {
     ilceBul(e);
   } catch (_) {}
-  bildirimGonder('Konvoy saat ' + saatEk(e.ts) + ' ' + yolMolaCumle(e) + (e.kon ? ' konaklamaya geçmiştir.' : ' duraklama yapmıştır.'), 4);
+  bildirimGonder('Konvoy saat ' + saatEk(e.ts) + ' ' + molaYerde(e) + (e.kon ? ' konaklamaya geçmiştir.' : ' duraklama yapmıştır.'), 4);
   if (e.kon) ekranAcikTut();
   notHazirGoster();
   render(false);

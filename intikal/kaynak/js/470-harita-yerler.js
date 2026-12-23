@@ -129,11 +129,20 @@ async function poiIste(k, ll) {
     clearTimeout(zt);
   }
 }
+// Çizginin imzası: güzergah ya da yönü değişince yerler yeni çizgiye göre yeniden sıralanır (v259)
+function poiImza() {
+  return [yon, R.length, Math.round(CUM[CUM.length - 1] || 0)].join('|');
+}
 // Güzergah boyunca karoları getirir (eksikleri sunucudan) ve güzergaha yakın yerleri ayıklar
 async function poiGetir() {
   await POI.ilk;
   if (!ROUTE || !ROUTE.G || ROUTE.G.length < 2 || ROUTE.src === 'düz' || POI.yuk) return;
   POI.yuk = true;
+  if (POI.imza !== poiImza()) {
+    POI.imza = poiImza();
+    POI.n = -1;
+    POI.L = [];
+  }
   try {
     const K = karoListe(),
       eksik = K.filter(k => !POI.v[k]);
@@ -338,7 +347,7 @@ function poiDetay(p) {
     const ileri = p.d - prog;
     g += Math.abs(ileri) > 50 ? gos(ileri > 0 ? 'İleride' : 'Geride', poiMesafe(Math.abs(ileri))) : gos('Güzergahta', 'Burada');
     g += gos('Yoldan', poiMesafe(p.off));
-    if (ileri > 500) g += gos('Varış', hm(Date.now() + (ileri / ortHiz()) * 1000));
+    if (ileri > 500) g += gos('Varış', saatGun(yolaDevam() + (ileri / ortHiz()) * 1000));
   } else {
     const bz = yerKonumum();
     if (bz) g += gos('Kuş uçuşu', poiMesafe(hav(bz, p.ll)));
@@ -580,5 +589,5 @@ try {
 } catch (_) {}
 setTimeout(poiGetir, 6000);
 setInterval(() => {
-  if (!document.hidden && ROUTE && ROUTE.G && (POI.n < 0 || POI.hazir < POI.top)) poiGetir();
+  if (!document.hidden && ROUTE && ROUTE.G && (POI.n < 0 || POI.hazir < POI.top || POI.imza !== poiImza())) poiGetir();
 }, 60000);

@@ -249,7 +249,7 @@ function ytUstCiz() {
       '</div>';
   });
   htmlYaz($('ytNok'), h);
-  $('ytEkle').disabled = N.length >= 25;
+  $('ytEkle').disabled = N.length >= 10;
 }
 // Üst katmana dokunuş: nokta seç, ara durağı kaldır, toplanmış durakları aç
 function ytUstTikla(e) {
@@ -293,13 +293,26 @@ function ytDurakEkle(x) {
     toast('En çok 8 ara durak eklenebilir');
     return;
   }
+  const nav = YT.nav;
+  if (nav) ytGecilenAt();
   YT.n.splice(YT.n.length - 1, 0, x.ben ? { ad: 'Konumunuz', ben: 1 } : { ad: yerAdKisa(x.ad) || 'Durak', ll: [+x.ll[0], +x.ll[1]] });
   ytUstCiz();
-  const nav = YT.nav;
   ytHesapla().then(ok => {
     if (ok && nav && YT.nav) ytNavBasla(true);
   });
   toast('Durak eklendi: ' + (x.ben ? 'Konumunuz' : yerAdKisa(x.ad) || 'Durak'));
+}
+/* Giderken yeniden hesaptan önce: başlangıç bulunulan yerdir, geçilen duraklar düşer. v258'de giderken eklenen durak yolu geçilmiş durağa geri
+   götürüyordu. Geçilen durağın işareti silinir: hesap yapılamazsa eski yol sürer, sonraki hesapta bir daha sayılmaz */
+function ytGecilenAt() {
+  const s = YT.R[YT.sec];
+  let gec = 0;
+  (s ? s.st : []).forEach((st, i) => {
+    if (!st._durak || YT.adimKum[i] > YT.yer + 30) return;
+    st._durak = 0;
+    gec++;
+  });
+  YT.n.splice(0, 1 + gec, { ad: 'Konumunuz', ben: 1 });
 }
 // Başlangıç ile varışı (duraklar dâhil bütün sırayı) ters çevirir
 function ytDegistir() {
@@ -311,9 +324,10 @@ function ytDegistir() {
 }
 // Telefonun konumu: taze konum, yoksa tek seferlik konum isteği, o da olmazsa son bilinen konum (eski: 1)
 async function ytBenKonum() {
-  const taze = 120000;
+  const taze = 120000,
+    ben = watchId != null && lastFix; // izleyen telefonda lastFix konvoyun yeridir: yol tarifi komutanı konvoyun yanından başlatıyordu (v259)
   if (YT.son && Date.now() - YT.son.t < taze) return { ll: YT.son.ll.slice() };
-  if (lastFix && Date.now() - (lastFixT || 0) < taze) return { ll: lastFix.slice() };
+  if (ben && Date.now() - (lastFixT || 0) < taze) return { ll: ben.slice() };
   try {
     if (GM.ll && Date.now() - GM.t < taze) return { ll: GM.ll.slice() };
   } catch (_) {}
@@ -323,7 +337,7 @@ async function ytBenKonum() {
     );
     return { ll: [p.coords.latitude, p.coords.longitude] };
   } catch (_) {}
-  let eski = lastFix;
+  let eski = ben;
   try {
     eski = eski || GM.ll;
   } catch (_) {}
@@ -688,6 +702,33 @@ function ytPaylas() {
 }
 
 // ---------------------------------------------------------------- sesli yönlendirme ----------------------------------------------------------------
+/* Adımların çizgide bittiği yerler (m): sonraki manevranın yeri. Adım uzunluklarının toplamı değildir: çizginin yola bağlanan uçları (515)
+   adımlarda yoktur; yoldan 583 m içeride başlayınca "370 metre sonra sağa dönün" 952 m kala söyleniyor, dönüş hiç söylenmiyordu (v259) */
+function ytAdimYerleri(s) {
+  const K = YT.kum,
+    top = K[K.length - 1];
+  let b = 0;
+  return s.st.map((st, i) => {
+    const l = ((s.st[i + 1] || {}).maneuver || {}).location;
+    if (!l) return top;
+    const m = [+l[1], +l[0]],
+      uz = +st.distance || 0,
+      en = K[b] + uz * 1.3 + 3000; // aynı yerden ikinci geçişe atlanmasın
+    let d = 1e12,
+      k = b;
+    for (let j = b; j < K.length && K[j] <= en; j++) {
+      const x = hav(s.g[j], m);
+      if (x < d) {
+        d = x;
+        k = j;
+        if (x < 3) break;
+      }
+    }
+    if (d > 60) for (k = b; k < K.length - 1 && K[k] < K[b] + uz;) k++;
+    b = k;
+    return K[k];
+  });
+}
 // Yönlendirmeyi başlatır (sessiz: yeniden hesaplamadan sonra "başladı" yeniden söylenmez)
 function ytNavBasla(sessiz) {
   const s = YT.R[YT.sec];
@@ -699,10 +740,12 @@ function ytNavBasla(sessiz) {
     YT.kum.push(c);
   }
   let a = 0;
-  YT.adimKum = s.st.map(st => (a += +st.distance || 0));
+  YT.adimKum = ytAdimYerleri(s);
+  YT.adimSn = s.st.map(st => (a += +st.duration || 0));
   YT.soylendi = {};
   YT.sapma = 0;
   YT.bi = 0;
+  YT.yer = 0;
   if (!YT.nav) {
     YT.nav = true;
     gizle($('ytUst'), true);
@@ -835,23 +878,39 @@ function ytNavGun(ll, sp) {
   if (!YT.nav || !ll) return;
   const s = YT.R[YT.sec];
   if (!s) return;
-  const g = s.g;
+  /* Yer, çizginin en yakın köşesi değil en yakın parçasıdır (v259): telefondaki yol ağında düz yolun köşeleri kilometrelerce aralıklıdır, köşeye
+     bakılınca yolun üstündeyken 13 kez "Rotadan çıktınız" deniyor, dönüş 400 m erken söyleniyordu. Aynı yoldan dönen çizgide ileri giden yer
+     yeğlenir (geriye atlama puanı artırır) */
+  const g = s.g,
+    kx = Math.cos((ll[0] * Math.PI) / 180);
   let bi = YT.bi,
-    bd = 1e12;
+    bd = 1e12,
+    bp = 1e12,
+    kum = YT.yer;
   const tara = (a, b) => {
-    for (let i = a; i < b; i++) {
-      const d = hav(g[i], ll);
-      if (d < bd) {
+    for (let i = Math.max(1, a); i < b; i++) {
+      const p = g[i - 1],
+        q = g[i],
+        dx = (q[1] - p[1]) * kx,
+        dy = q[0] - p[0],
+        u = dx * dx + dy * dy,
+        t = u ? Math.max(0, Math.min(1, ((ll[1] - p[1]) * kx * dx + (ll[0] - p[0]) * dy) / u)) : 0,
+        d = hav([p[0] + dy * t, p[1] + (q[1] - p[1]) * t], ll),
+        k = YT.kum[i - 1] + t * (YT.kum[i] - YT.kum[i - 1]),
+        puan = d + Math.min(100, k < YT.yer ? (YT.yer - k) * 0.5 : (k - YT.yer) * 0.02);
+      if (puan < bp) {
+        bp = puan;
         bd = d;
         bi = i;
+        kum = k;
       }
     }
   };
-  tara(Math.max(0, YT.bi - 30), Math.min(g.length, YT.bi + 300));
-  if (bd > 150) tara(0, g.length);
+  tara(YT.bi - 30, Math.min(g.length, YT.bi + 300));
+  if (bd > 150) tara(1, g.length);
   YT.bi = bi;
-  const kum = YT.kum[bi],
-    kalan = YT.kum[YT.kum.length - 1] - kum;
+  YT.yer = kum;
+  const kalan = YT.kum[YT.kum.length - 1] - kum;
   ytBenCiz(ll);
   if (watchId == null && follow)
     try {
@@ -863,8 +922,7 @@ function ytNavGun(ll, sp) {
       YT.sonHesap = Date.now();
       soyle('Rotadan çıktınız, yeniden hesaplanıyor');
       yaz($('ytNavTal'), 'Yol yeniden hesaplanıyor…');
-      const gec = s.st.filter((st, i) => st._durak && YT.adimKum[i] < kum + 30).length;
-      YT.n.splice(0, 1 + gec, { ad: 'Konumunuz', ben: 1 });
+      ytGecilenAt();
       ytUstCiz();
       ytHesapla().then(ok => {
         if (ok && YT.nav) ytNavBasla(true);
@@ -878,32 +936,42 @@ function ytNavGun(ll, sp) {
   const st = s.st[Math.min(ai + 1, s.st.length - 1)],
     m = ytMan(st),
     mes = Math.max(0, YT.adimKum[ai] - kum),
-    varisAdim = !!(st && st.maneuver && st.maneuver.type === 'arrive' && !st._durak);
+    varan = !!(st && st.maneuver && st.maneuver.type === 'arrive'),
+    // yolu olmayan yerdeki durak ve varış: yolun ona en yakın yerine gelince varılmış sayılır (515 bag)
+    varM = Math.max(40, Math.min((st && st.bag) || 0, 400) + 25),
+    uc = !varan ? '' : st._durak ? st._durak + '. durak' : 'varış noktası',
+    son = varan && !st._durak;
   htmlYaz($('ytNavIk'), ik(m.ik));
   yaz($('ytNavMes'), kmYaz(mes));
-  yaz($('ytNavTal'), m.e);
+  yaz($('ytNavTal'), uc && mes > varM ? uc[0].toLocaleUpperCase('tr') + uc.slice(1) : m.e);
   yaz($('ytNavYol'), m.yol);
   gizle($('ytNavYol'), !m.yol);
-  const hz = Math.max(8, sp || s.d / s.s);
-  yaz($('ytNavKalan'), kmYaz(kalan) + ' kaldı · varış ' + hm(Date.now() + (kalan / hz) * 1000));
+  /* varış saati yolun kalan süresinden: o anki hızdan hesaplanınca üç dakikada 13.42 ile 17.17 arasında oynuyordu (v259) */
+  const T = YT.adimSn,
+    top = T[T.length - 1],
+    bas = ai ? YT.adimKum[ai - 1] : 0,
+    pay = Math.min(1, mes / Math.max(1, YT.adimKum[ai] - bas)),
+    sn = top ? ((top - T[ai] + (T[ai] - (ai ? T[ai - 1] : 0)) * pay) * s.s) / top : kalan / Math.max(8, s.d / s.s || 0);
+  yaz($('ytNavKalan'), kmYaz(kalan) + ' kaldı · varış ' + hm(Date.now() + sn * 1000));
   const anah = String(ai);
   // dönüş sözü (yol adıyla) yaklaşırken önceden üretilir: zamanı gelince hemen söylenir (160 sesHazirla)
-  if (mes < 1500 && mes > 120 && !varisAdim && !YT.soylendi[anah + 'h']) {
+  if (mes < 1500 && mes > 120 && !varan && !YT.soylendi[anah + 'h']) {
     YT.soylendi[anah + 'h'] = 1;
     sesHazirla(m.e + (m.yol ? ', ' + m.yol : '')).catch(() => {});
   }
   if (mes < 600 && mes > 250 && !YT.soylendi[anah + 'u']) {
     YT.soylendi[anah + 'u'] = 1;
-    soyle(Math.round(mes / 10) * 10 + ' metre sonra ' + (varisAdim ? 'varış noktası' : m.e));
+    soyle(Math.round(mes / 10) * 10 + ' metre sonra ' + (uc || m.e));
   }
-  if (mes <= 120 && !varisAdim && !YT.soylendi[anah + 'y']) {
+  if (mes <= (varan ? varM : 120) && !son && !YT.soylendi[anah + 'y']) {
     YT.soylendi[anah + 'y'] = 1;
     soyle(m.e + (m.yol ? ', ' + m.yol : ''));
   }
-  if (kalan < 40) {
+  const yakin = hav(ll, g[g.length - 1]) < 60; // başka yoldan gelindiyse; bölünmüş yolun karşı yakasından geçerken varılmış sayılmaz
+  if ((son && mes < varM) || (yakin && (kalan < 400 || (sp != null && sp < 1.5)))) {
     soyle('Varış noktasına ulaştınız');
     toast('Varış noktasına ulaştınız');
-    ytNavDur();
+    ytKapat(); // planlama görünümü "5 dk / 2.9 km · Başla" ile geri geliyordu
   }
 }
 document.addEventListener('visibilitychange', ytUyanik);

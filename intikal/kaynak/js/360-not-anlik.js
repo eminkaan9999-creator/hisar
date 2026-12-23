@@ -29,10 +29,14 @@ function anlikMetin() {
   const ol = $('nyOlay').value.trim(),
     yr = $('nyYer').value.trim(),
     tr_ = $('nyTarih').value.trim() || dtgNot();
-  const mad = $('nyOzet')
+  let mad = $('nyOzet')
     .value.split('\n')
-    .map(x => x.trim().replace(/^\d+[\.\)]\s*/, ''))
+    .map(x => x.trim())
     .filter(Boolean);
+  // elle konan sıra numaraları atılır (yenisi yazılır): yalnız bütün satırlar 1, 2, 3… diye numaralıysa. "14.20 sularında…" ve
+  // "2. Takım aracında…" satırının başı sayı diye siliniyordu (v259)
+  if (mad.length > 1 && mad.every((x, i) => new RegExp('^' + (i + 1) + '[.)](?!\\d)').test(x)))
+    mad = mad.map(x => x.replace(/^\d+[.)]\s*/, ''));
   return anlikMetinYap(ol, yr, tr_, mad);
 }
 // Yazılanları taslağa kaydeder (pencere kapansa da uygulama yenilense de kaybolmaz); yol kaydından kendiliğinden yazılanlar taslağa girmez
@@ -133,7 +137,7 @@ Object.assign(NOT_DUGME, {
   nyPaylas: () => notMetinPaylas($('nyMetin').textContent),
   nyKonvoy: b =>
     dugmeKilit(b, async () => {
-      if (await msjGonder($('nyMetin').textContent.slice(0, 2000), '')) toast('Konvoya gönderildi');
+      toast(notGittiYazi(await notKonvoyaGonder($('nyMetin').textContent, 'o')) || 'Gönderilemedi');
     }),
   notOlayYeni: async () => {
     if (!(await onay('Not temizlensin mi?', 'Olay ve olay özeti boşaltılır; olay yeri korunur.', { evet: 'Temizle', tehlike: true })))

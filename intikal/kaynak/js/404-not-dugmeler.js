@@ -90,8 +90,21 @@ function notMetnindenEsitle(metin) {
   const st0 = EV.find(e => e.k === 0 && e.t === 'gec'),
     yeniIT = [],
     sil = new Set(SIL);
-  let son = (st0 && st0.ts) || dtgCoz(yon === 'G' ? N().tG : N().tD) || Date.now() - 12 * 3600e3,
+  let son = (st0 && st0.ts) || dtgCoz(yon === 'G' ? N().tG : N().tD) || 0,
     konak = false;
+  // 1. madde hareket saatini taşır ("… YÇN saat 08.00’de intikale başlanmıştır"): bu telefonda kaydı yoksa oradan yazılır, raporun kalkışı
+  // boş kalmaz (v259). Günü notun OLAY TARİHİ'nden, yoksa bugünden (saat henüz gelmediyse dünden)
+  const m1 = !st0 && M[0].n === 1 && /başlanmıştır|hareket edilmiştir/.test(M[0].t) && /saat\s+(\d\d)[.:](\d\d)/i.exec(M[0].t);
+  if (m1) {
+    const d = new Date(dtgCoz((/OLAY TARİHİ[;:]?\s*(\d{6}[^\n]*)/i.exec(metin) || [])[1]) || son || Date.now());
+    d.setHours(+m1[1], +m1[2], 0, 0);
+    if (d.getTime() > Date.now() + 60000) d.setDate(d.getDate() - 1);
+    son = d.getTime();
+    gecilen.add(0);
+    EV = EV.filter(e => !(e.k === 0 && e.t === 'gec'));
+    EV.push({ k: 0, t: 'gec', ts: son, el: 1 });
+  }
+  if (!son) son = Date.now() - 12 * 3600e3;
   M.filter(m => m.n >= 2).forEach((m, j) => {
     let ts = null;
     const a = maddeGunAyir(m.t); // "23 Aralık 2026 günü …": gün maddenin saatine geçer, yazısından çıkar (not yazılırken yeniden eklenir)
@@ -115,9 +128,10 @@ function notMetnindenEsitle(metin) {
       if (!new RegExp(kd.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&') + '(?![0-9])').test(m.t)) return;
       if (/geçilmiştir|giriş yapılmış/.test(m.t)) {
         for (let x = 0; x <= k; x++) gecilen.add(x);
-        EV = EV.filter(e => !(e.k === k && e.t === 'gec'));
-        EV.push({ k, t: 'gec', ts });
-        sil.add(k + 'gec');
+        const t = k === last() ? 'var' : 'gec'; // son nokta varıştır: rapor ve kart yalnız "var" olayına bakar
+        EV = EV.filter(e => !(e.k === k && (e.t === 'gec' || e.t === t)));
+        EV.push({ k, t, ts });
+        sil.add(k + t);
       }
       /* bu telefonda da yazılmış geçişin (ya da varışın) otomatik maddesi, düzeltilmiş hâli notta olduğu için yeniden eklenmez */
       if (/geçil|giriş|çıkış|varıl|ulaşıl/i.test(m.t))

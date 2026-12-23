@@ -624,6 +624,9 @@ function intikalYeniden() {
     nbDegisti();
   }
   intikalSifirla([yon]);
+  // biten notun elle düzeltilmiş metni ve "Tamamlayıcı Not" sırası yeni intikale taşınmaz (v259)
+  nbKutuSifirla();
+  store.set('it_tn2_' + yon, 0);
   saveProg();
   arsivUygula();
   RC.hat = '';
@@ -659,6 +662,11 @@ async function startStop(sec) {
   } catch (e) {}
   sesAc();
   if (watchId != null) {
+    // varışta park edip hemen durdurdu: 370 bunu "tamamlandı" sayar; varış saati de yazılır (devirde yazılmaz: intikal öbür telefonda sürer)
+    if (!CS.devir && !varisVar() && gecilen.has(0) && prog > 0 && CUM[CUM.length - 1] - prog < yakinM()) {
+      const v = syVaris();
+      logEv(last(), 'var', v.ts, v.yk);
+    }
     yayinSon();
     konumBirak(watchId);
     watchId = null;
@@ -763,7 +771,10 @@ async function startStop(sec) {
   takipYaz();
   ILK = true;
   Object.assign(SY, { t: 0, sonra: 0, hata: 0, yan: 0, uz: 0 });
-  if (!acilis && !gecilen.size) syBicimSil(); // yeni intikal (dönüş de): çizgi noktaların arasındaki olağan yola döner (393)
+  if (!acilis && !gecilen.size) {
+    syBicimSil(); // yeni intikal (dönüş de): çizgi noktaların arasındaki olağan yola döner (393)
+    sesNoktaSil(); // aynı gün ikinci intikalde noktalar yeniden söylenir (160)
+  }
   CS.sessizIlk = 0;
   CS.ilkAday = 0;
   CS.onceki = null;
@@ -857,7 +868,7 @@ async function manuel(k) {
     [...gecilen].forEach(x => {
       if (x >= k) gecilen.delete(x);
     });
-    EV = EV.filter(e => e.k < k);
+    EV = EV.filter(e => e.k < k || e.t === 'mx'); // molalar kalır: açık mola silinince süresi intikal bitene dek uzuyordu (v259)
     IT = IT.filter(i => !i.key || parseInt(i.key) < k);
     prog = Math.min(prog, WPD[k]);
     // geri alınan nokta hemen yeniden "geçildi" yazılmasın; takip güncel konuma sessizce yeniden oturur (R2-02)

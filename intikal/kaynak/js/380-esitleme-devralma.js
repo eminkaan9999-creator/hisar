@@ -251,6 +251,7 @@ async function yolMolaBaslat(sec) {
   }, 800);
   const e = { k: 0, t: 'mx', ts: now };
   if (lastFix) e.ll = lastFix.slice();
+  e.ilce = e.ll && ilceAdi(e.ll, 25000); // bildirimde ve notta aynı yer adı yazsın (bildirim nokta adını, not ilçeyi yazıyordu)
   if (kon) e.kon = 1;
   if (kon && sec.kalk) e.kalk = sec.kalk;
   molaYeriYaz(e, prog, noktaHedef().k);
@@ -264,7 +265,7 @@ async function yolMolaBaslat(sec) {
     'Konvoy saat ' +
       saatEk(now) +
       ' ' +
-      yolMolaCumle(e) +
+      molaYerde(e) +
       (kon ? ' konaklamaya geçmiştir.' + (e.kalk ? ' Kalkış ' + gunluSaat(e.kalk, now) + '.' : '') : ' mola vermiştir.'),
     4
   );
@@ -307,7 +308,7 @@ function molaBitCumle(e) {
   return (
     (e.kon
       ? molaYerde(e, 'ki') + ' konaklama'
-      : molaYerde(e) + (e.bit && e.ts ? ' ' + sureSoz(e.bit - e.ts) + ' süren' : '') + (e.oto ? ' duraklama' : ' mola')) +
+      : molaYerde(e) + (e.bit && e.ts ? ' ' + sureSoz(saatFark(e.ts, e.bit)) + ' süren' : '') + (e.oto ? ' duraklama' : ' mola')) +
     ' sona ermiştir. Saat ' +
     saatEk(e.bit) +
     ' intikale tekrar başlanmıştır.'

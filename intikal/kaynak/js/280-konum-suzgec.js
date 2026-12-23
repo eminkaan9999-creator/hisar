@@ -209,7 +209,7 @@ function gpsFix(p) {
     if (d > Math.max(8, acc))
       GM.yon = (Math.atan2((ll[1] - GM.ll[1]) * Math.cos((ll[0] * Math.PI) / 180), ll[0] - GM.ll[0]) * 180) / Math.PI;
   }
-  if (p.coords.heading >= 0 && sp > 1.5) GM.yon = p.coords.heading;
+  if (p.coords.heading != null && p.coords.heading >= 0 && sp > 1.5) GM.yon = p.coords.heading; // null >= 0 doğrudur: yön siliniyordu
   GM.ll = ll;
   GM.t = t;
   try {

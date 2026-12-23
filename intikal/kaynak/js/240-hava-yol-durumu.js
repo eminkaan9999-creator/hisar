@@ -92,12 +92,16 @@ function havaCumle(h) {
     ', görüş ' +
     gorusYaz(h.g) +
     ', yol durumu: ' +
-    yolDurumu(h).toLowerCase()
+    yolDurumu(h).toLocaleLowerCase('tr-TR')
   );
 }
-// Havası sorulan yerler: bulunulan yer + geçilmemiş ilk üç kontrol noktası
+// Havası sorulan yerler: bulunulan yer + geçilmemiş ilk üç kontrol noktası. Yürüyen ya da izlenen intikal yokken bulunulan yer telefonun
+// kendi yeridir; o bilinmiyorsa çıkış yerinin havası kendi adıyla yazılır (başka şehirdeki telefonda "Bulunulan yer" diyordu, v259)
 function havaYerleri() {
-  const here = aracYeri();
+  const surer = watchId != null || CS.izle,
+    ben = surer ? null : AR.w != null && AR.ll ? AR.ll : GM.ll && Date.now() - GM.t < 30 * 60000 ? GM.ll : null,
+    uzak = !surer && (ben ? !R.length || hav(ben, aracYeri()) > 5000 : prog <= 0 && !lastFix);
+  const here = uzak && ben ? ben : aracYeri();
   const cy = (() => {
     let b = 0,
       bd = 1e12;
@@ -110,7 +114,8 @@ function havaYerleri() {
     });
     return b;
   })();
-  const L = [{ ad: 'Bulunulan yer (' + ad(cy) + ' civarı)', ll: here }];
+  const yer = uzak ? ben && ilceAdi(ben, 25000) : ad(cy);
+  const L = [{ ad: uzak && !ben ? 'Çıkış yeri (' + ad(0) + ')' : 'Bulunulan yer' + (yer ? ' (' + yer + ' civarı)' : ''), ll: here }];
   let n = 0;
   for (let k = 0; k < WPD.length && n < 3; k++) {
     if (!gecilen.has(k) && WPD[k] > prog + YAKIN) {
@@ -143,7 +148,14 @@ async function havaGetir(zorla) {
       havaYaz();
       return;
     }
-    HAVA = { t: Date.now(), ll: yer[0].ll && yer[0].ll.slice(), l: yer.map(y => Object.assign({ ad: y.ad }, htrAnlik(j, y.ll))) };
+    // t: bilginin alındığı an (bağlantı yokken saklı tablonun; v258'de her okumada "şimdi" yazılıyor, saatler önceki kar tehlike uyarısını
+    // 15 dakikada bir yeniden açıyordu); k: modelin saati
+    HAVA = {
+      t: Date.now() - HTR.al < 30 * 60000 ? Date.now() : HTR.al,
+      k: j.t,
+      ll: yer[0].ll && yer[0].ll.slice(),
+      l: yer.map(y => Object.assign({ ad: y.ad }, htrAnlik(j, y.ll)))
+    };
     HVK.hata = false;
     havaCiz();
     try {
@@ -537,7 +549,7 @@ function havaAyrintiYaz() {
       esc(yd === 'Normal' ? 'normal' : yd.toLocaleLowerCase('tr-TR')) +
       '</div></div>' +
       '<p class="dipnot">' +
-      esc(kaynak + 'Open-Meteo hava modeli, kontrol ' + hm(HAVA.t) + '.') +
+      esc(kaynak + 'Open-Meteo hava modeli, saat ' + hm(HAVA.k || HAVA.t) + '.') +
       (eski ? ' <span class="ton-yazi uyari">Güncel değil; bağlantı gelince yenilenir.</span>' : '') +
       '</p><div><h3 class="bolum-bas">Yağış</h3><div class="bolumlu" role="group" aria-label="Yağış durumu">' +
       YAGIS_SEC.map(

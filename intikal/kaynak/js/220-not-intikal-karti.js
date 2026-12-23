@@ -63,7 +63,15 @@ async function intikalKartiCiz() {
   try {
     bitti = arsivMi() || EV.some(e => e.k === last() && e.t === 'var');
   } catch (_) {}
-  const pill = bitti ? '✓  İNTİKAL TAMAMLANDI' : '●  İNTİKAL DEVAM EDİYOR';
+  const pill = bitti
+    ? '✓  İNTİKAL TAMAMLANDI'
+    : !gecilen.size
+      ? '●  HAREKETE HAZIR'
+      : durduT()
+        ? '■  TAKİP DURDURULDU'
+        : konakUykusu()
+          ? '●  KONAKLAMADA'
+          : '●  İNTİKAL DEVAM EDİYOR';
   g.font = '800 30px ' + F;
   const pw = g.measureText(pill).width + 64;
   g.fillStyle = bitti ? 'rgba(70,181,128,.18)' : 'rgba(224,189,110,.14)';
@@ -230,7 +238,12 @@ async function intikalKartiCiz() {
   };
   let arac = 1;
   try {
-    arac = Math.max(1, konvoyAraclari().length);
+    // notla ve görselle aynı araçlar: katılıp sonradan ayrılan da sayılır (060 nbKatilan)
+    arac = Math.max(
+      1,
+      konvoyAraclari().length,
+      nbKomutanlar(nbV()).filter((a, i) => (i ? !nbBosMu(a) : a.plaka || a.kom || nbKatilan().length)).length
+    );
   } catch (_) {}
   const K = [
     [km.toLocaleString('tr-TR'), 'km', 'TOPLAM YOL'],

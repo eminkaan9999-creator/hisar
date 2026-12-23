@@ -330,15 +330,14 @@ function ytDegistir() {
   ytUstCiz();
   ytHesapla();
 }
-// Telefonun konumu: taze konum, yoksa tek seferlik konum isteği, o da olmazsa son bilinen konum (eski: 1)
+/* Telefonun konumu: taze konumların en yenisi (biten yönlendirmenin son konumu, haritanınkinden iki dakika geride kalabiliyordu), yoksa tek
+   seferlik konum isteği, o da olmazsa son bilinen konum (eski: 1) */
 async function ytBenKonum() {
-  const taze = 120000,
-    ben = watchId != null && lastFix; // izleyen telefonda lastFix konvoyun yeridir: yol tarifi komutanı konvoyun yanından başlatıyordu (v259)
-  if (YT.son && Date.now() - YT.son.t < taze) return { ll: YT.son.ll.slice() };
-  if (ben && Date.now() - (lastFixT || 0) < taze) return { ll: ben.slice() };
-  try {
-    if (GM.ll && Date.now() - GM.t < taze) return { ll: GM.ll.slice() };
-  } catch (_) {}
+  const ben = watchId != null && lastFix, // izleyen telefonda lastFix konvoyun yeridir: yol tarifi komutanı konvoyun yanından başlatıyordu (v259)
+    son = [YT.son && [YT.son.ll, YT.son.t], ben && [ben, lastFixT || 0], GM.ll && [GM.ll, GM.t]]
+      .filter(x => x && Date.now() - x[1] < 120000)
+      .sort((a, b) => b[1] - a[1])[0];
+  if (son) return { ll: son[0].slice() };
   try {
     const p = await new Promise((ok, no) =>
       navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 })

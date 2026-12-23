@@ -459,6 +459,50 @@ async function formBolumu(dunya, tarayici) {
   return { A, B, C, kayit: son.id };
 }
 
+/* Dünkü yarım formun fotoğrafı bugünkü denetime geçmez; ortak telefonda başkasının yarım formu, form boş açılıp kapatılınca silinmez (v259).
+   Fotoğraflı taslak açıkken çağrılır, sonunda aynı taslağı aynı adımda geri açar */
+async function dunkuFotoAdimi(B) {
+  const p = B.page,
+    secim = p.locator('#ovForm [data-is="sablon-sec"][data-no="f110"]'),
+    taslak = () => p.evaluate(() => (JSON.parse(localStorage.getItem('it_formTaslak') || '{}') || {}).f110 || null),
+    yazTaslak = T => p.evaluate(T => localStorage.setItem('it_formTaslak', JSON.stringify({ f110: T })), T),
+    // taslak depoya yazıldıktan sonra uygulama baştan açılır, form açılır
+    ac = async () => {
+      await yenile(B);
+      await listeAc(B);
+      await p.click('#ovKfL [data-is="yeni"]');
+      await p.waitForSelector('#ovForm.open .form-sayfa:not([hidden]), #ovForm.open [data-is="sablon-sec"]');
+      if (await secim.count()) await secim.click();
+      await p.waitForSelector('#ovForm .form-sayfa:not([hidden])');
+      await p.waitForTimeout(400);
+    },
+    foto = () => p.locator('#frFoto .form-foto-var').count();
+  await pencereKapat(B, 'ovForm');
+  const asil = await taslak();
+  dogrula(asil && (await foto()) === 1, 'fotoğraflı taslak bekleniyordu');
+  // dün yarım kalmış: bugün boş açılır; bir alan doldurulup uygulama kapanınca da dünkü fotoğraf gelmez
+  await yazTaslak({ ...asil, t: asil.t - 864e5 });
+  await ac();
+  dogrula((await foto()) === 0, 'dünkü fotoğraf bugünkü boş forma geldi');
+  await p.fill('#ovForm [data-a="km"]', '778');
+  await bekle(async () => ((await taslak()) || { a: {} }).a.km === '778', { zamanAsimi: 5000, aciklama: 'bugünkü taslak yazılmadı' });
+  await ac();
+  dogrula((await p.inputValue('#ovForm [data-a="km"]')) === '778', 'bugünkü yarım form geri gelmeli');
+  dogrula((await foto()) === 0, 'dünkü fotoğraf bugünkü forma geçti');
+  await pencereKapat(B, 'ovForm');
+  // önceki sürücünün yarım formu: bu hesapta görünmez, form açılıp kapatılınca da durur
+  await yazTaslak({ ...asil, hc: 'baska1' });
+  await ac();
+  dogrula((await p.inputValue('#ovForm [data-a="km"]')) === '', 'başka hesabın yarım formu açılmamalı');
+  await pencereKapat(B, 'ovForm');
+  await p.waitForTimeout(700);
+  const kalan = await taslak();
+  dogrula(kalan && kalan.hc === 'baska1' && kalan.a.km === asil.a.km, 'önceki sürücünün yarım formu silindi: ' + JSON.stringify(kalan));
+  await yazTaslak(asil);
+  await ac();
+  await adimBekle(B, 3);
+}
+
 // ── 2) Yarım kalan form: kapat → yeniden aç; sayfa yenilenince fotoğrafıyla geri gelir; "Baştan başla" siler ──
 async function taslakBolumu(dunya, tarayici, T) {
   const B = T.B || (await telefon(dunya, tarayici, 'B', KISILER.surucu));
@@ -510,6 +554,7 @@ async function taslakBolumu(dunya, tarayici, T) {
   if (await secim.count()) await secim.click();
   await adimBekle(B, 3);
   await B.page.waitForSelector('#frFoto .form-foto-var', { timeout: 10000 });
+  await dunkuFotoAdimi(B);
   await B.page.click('#ovForm [data-is="geri"]');
   await B.page.click('#ovForm [data-is="geri"]');
   await B.page.click('#ovForm [data-is="geri"]');
@@ -962,7 +1007,9 @@ try {
   if (OLAY.length) console.error('gezinme/çökme:', OLAY.join(' | '));
   for (const t of [...new Set(telefonlar)]) {
     try {
-      await t.page.screenshot({ path: path.join(EKRAN || path.join(path.dirname(new URL(import.meta.url).pathname), 'cikti'), 'gorev-HATA-' + t.ad + '.png') });
+      await t.page.screenshot({
+        path: path.join(EKRAN || path.join(path.dirname(new URL(import.meta.url).pathname), 'cikti'), 'gorev-HATA-' + t.ad + '.png')
+      });
       if (t.hatalar().length) console.error(t.ad + ' hataları:', t.hatalar());
     } catch (_) {}
   }

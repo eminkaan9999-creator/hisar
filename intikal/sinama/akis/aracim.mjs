@@ -6,6 +6,8 @@
 //   kalan   öbür aracın telefonu konvoya katıldıysa sorulmaz: kalan araç bu telefonundur
 //   eski    telefon eskiden başka araçta konvoya katılmış (it_arac): notun aracı esas alınır, sorulur
 //   tek     notta tek araç (ya da hiç araç) varsa sorulmaz
+//   katilan konvoya katılıp daha konum gönderemeden kapanan uygulama yeniden açılınca konvoyda kalır (önceki intikalden kalan kayda bakılmaz)
+//   ileri   saati ileri bir telefonda kurulan intikalde (kimliği gelecekte) konvoydaki araçlar listeden düşmez
 // Koş: node sinama/akis/aracim.mjs [--bolum=sor,kapat]
 import {
   dunyaKur,
@@ -21,7 +23,7 @@ import {
   pencereKapat,
   KISILER
 } from '../dunya.mjs';
-import { aracOlarakKatil, konvoyDurumuAc } from './konvoy-yardimci.mjs';
+import { aracOlarakKatil, konvoyDurumuAc, konvoydaAracBekle } from './konvoy-yardimci.mjs';
 
 const arg = ad => {
   const a = process.argv.find(x => x.startsWith('--' + ad + '='));
@@ -36,9 +38,9 @@ const TRANSIT = { plaka: '06 ABC 123', tip: 'Transit', kom: 'Tnk.Yzb. Kemal AYDI
 let gecen = 0;
 
 /** Notunda verilen araçlar yazılı kurulum; kurucunun telefonu çıkışta */
-async function kur(araclar) {
+async function kur(araclar, iid = 0) {
   const K = kurulumUret({
-      iletisim: { oto: 2, konu: '', per: { sb: '', asb: '', uzm: '', er: '', top: '' }, arac: araclar, nv: 1, iid: 0 }
+      iletisim: { oto: 2, konu: '', per: { sb: '', asb: '', uzm: '', er: '', top: '' }, arac: araclar, nv: 1, iid }
     }),
     d = await dunyaKur({ kurulum: K }),
     bas = [+K.cfg.p[0][4], +K.cfg.p[0][5]];
@@ -242,6 +244,48 @@ await bolum(
   'tek araçta ve araç yazılmamış notta sorulmaz'
 );
 
+await bolum(
+  'katilan',
+  async () => {
+    const d = await kur([TRANSIT]),
+      B = await d.ac('B', {
+        profil: KISILER.surucu,
+        konum: [39.7085, 34.459],
+        depo: {
+          it_arac: { plaka: '34 XYZ 456', tip: 'Binek', kom: '', tel: '', gorev: 'Sürücü', tur: 'konvoy', varis: '' },
+          it_rol: 'arac',
+          it_aracAktif: 1,
+          it_aracBas: Date.now() - 2 * 60000,
+          it_aracSon: Date.now() - 3 * 864e5
+        }
+      }),
+      yazdi = () => d.sunucu.istekSay({ telefon: 'B', ad: 'konum', islem: 'yaz', ek: /^v[0-9a-z]{6}$/ });
+    await anaEkran(B);
+    await bekle(async () => yazdi() > 0 || !(await B.depoOku('it_aracAktif')), { zamanAsimi: 25000, aciklama: 'araç satırı yazılmadı' });
+    dogrula(yazdi() > 0 && (await B.depoOku('it_aracAktif')), 'az önce katılan araç konvoydan düştü: ' + (await B.toast()));
+    hataYok(B);
+    await B.context.close();
+  },
+  'az önce katılan araç, uygulama kapanıp açılınca konvoyda kalır'
+);
+
+await bolum(
+  'ileri',
+  async () => {
+    const d = await kur([TRANSIT], Date.now() + 2 * 3600e3),
+      B = await d.ac('B', { profil: KISILER.surucu, konum: [39.7085, 34.459] });
+    await anaEkran(B);
+    await aracOlarakKatil(B, { plaka: '34 XYZ 456', tip: 'Binek' });
+    const A = await d.ac('A');
+    await anaEkran(A);
+    await konvoydaAracBekle(A, '34 XYZ 456');
+    hataYok(A, B);
+    await A.context.close();
+    await B.context.close();
+  },
+  'saati ileri telefonda kurulan intikalde araçlar listede durur'
+);
+
 await tarayici.close();
-console.log(process.exitCode ? '✗ aracım sınaması kaldı' : '✓ aracım sınaması geçti (' + gecen + '/' + (SECILEN.length || 5) + ')');
+console.log(process.exitCode ? '✗ aracım sınaması kaldı' : '✓ aracım sınaması geçti (' + gecen + '/' + (SECILEN.length || 7) + ')');
 process.exit(process.exitCode || 0);

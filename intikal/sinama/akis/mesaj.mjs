@@ -5,7 +5,7 @@
 // Senaryolar sabit beklemeye değil koşula bağlıdır; yalnız "olmamalı" denetimleri (yazılmamalı, kutu açılmamalı) kısa bir süre izler.
 //
 // Mikrofon: tarayıcı Chromium'un sahte ses aygıtıyla açılır (--use-fake-device-for-media-stream); kayıt gerçek MediaRecorder ile yapılır.
-// "zararli" ve "cok" senaryoları satırları sunucuya grup anahtarıyla kendileri yazar: grup anahtarı her üyede vardır, kötü niyetli
+// "zararli", "kesinti" ve "cok" senaryoları satırları sunucuya grup anahtarıyla kendileri yazar: grup anahtarı her üyede vardır, kötü niyetli
 // bir üyenin (ya da uzun bir geçmişin) yazabileceği satırlar böyle benzetilir. Öteki senaryolarda veriyi uygulamanın kendisi üretir.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -714,7 +714,10 @@ const SENARYOLAR = {
         aciklama: 'konum için telefon bildirimi gitmedi'
       });
       dogrula(/^📍 .+ konumunu gönderdi$/.test(bil.metin), 'bildirim metni: ' + bil.metin);
-      dogrula(JSON.stringify(bil.hedef) === JSON.stringify([A.hsp.c]), 'bildirim yalnız seçilen kişiye gitmeli: ' + JSON.stringify(bil.hedef));
+      dogrula(
+        JSON.stringify(bil.hedef) === JSON.stringify([A.hsp.c]),
+        'bildirim yalnız seçilen kişiye gitmeli: ' + JSON.stringify(bil.hedef)
+      );
       dogrula(yerYok(bil.metin + ' ' + bil.baslik), 'telefon bildiriminde yer olmamalı: ' + bil.metin);
       await bekle(async () => /AYDIN/i.test(await metin(B, '#bKonumBildir [data-durum]')), {
         aciklama: 'B: menüde "Konum bildirimi" seçilen kişiyi göstermeli'
@@ -736,7 +739,11 @@ const SENARYOLAR = {
       once = sunucu.istekSay(MSJ_YAZ(B));
       await B.konumAyarla(39.708, 34.4589); // paylaşımın konumu taze kalsın (2 dk'dan eski konum bildirilmez)
       await B.page.evaluate(
-        c => localStorage.setItem('it_kbSon', JSON.stringify({ hc: c, ad: 'Yozgat', la: 39.822, lo: 34.808, il: true, t: Date.now() - 4 * 60000 })),
+        c =>
+          localStorage.setItem(
+            'it_kbSon',
+            JSON.stringify({ hc: c, ad: 'Yozgat', la: 39.822, lo: 34.808, il: true, t: Date.now() - 4 * 60000 })
+          ),
         B.hsp.c
       );
       const k2 = await yazimBekle(B, once, 'yeni ilçe bildirimi yazılmadı');
@@ -773,10 +780,20 @@ const SENARYOLAR = {
       const k4 = await yazimBekle(A, once, '"Konumumu gönder" iletisi yazılmadı');
       const x4 = satirOku(o, k4.ek);
       dogrula(x4.to && x4.to.c === B.hsp.c && x4.oz && x4.txt === undefined, '"Konumumu gönder" özel ve şifreli olmalı');
-      await B.page.locator(MSEC.balonId(mid(k4))).waitFor({ state: 'attached', ...PW_UZUN }).catch(() => {});
+      await B.page
+        .locator(MSEC.balonId(mid(k4)))
+        .waitFor({ state: 'attached', ...PW_UZUN })
+        .catch(() => {});
       const konumBil = sunucu.bildirimler.filter(b => /konum/i.test(b.metin));
-      dogrula(konumBil.every(b => yerYok(b.metin + ' ' + b.baslik)), 'bildirimlerde yer olmamalı: ' + konumBil.map(b => b.metin).join(' | '));
-      o.not('konum iletileri: başladı, yeni ilçe, bitti ve "Konumumu gönder" özel ve şifreli; ' + konumBil.length + ' telefon bildiriminde yer yok');
+      dogrula(
+        konumBil.every(b => yerYok(b.metin + ' ' + b.baslik)),
+        'bildirimlerde yer olmamalı: ' + konumBil.map(b => b.metin).join(' | ')
+      );
+      o.not(
+        'konum iletileri: başladı, yeni ilçe, bitti ve "Konumumu gönder" özel ve şifreli; ' +
+          konumBil.length +
+          ' telefon bildiriminde yer yok'
+      );
     }
   },
 
@@ -1409,6 +1426,48 @@ const SENARYOLAR = {
       await B.page.waitForSelector('#msjSerit:not([hidden])', { state: 'attached' });
       dogrula(!(await B.page.locator('#msjSerit img, #msjSerit script').count()), 'şeritte enjekte öğe');
       dogrula((await B.page.evaluate(() => window.__xss)) === undefined, 'zararlı betik çalıştı (sonra)');
+    }
+  },
+
+  kesinti: {
+    aciklama: 'günlerce kapalı kalan telefon: ilk okuma yarıda kesilse de (uygulama kapandı) aradaki mesajların hepsi sonra gelir',
+    async kos(o) {
+      const B = await hesapli(o, 'B', B_P);
+      await kayitBekle(o, B);
+      const kim = { ad: gorunenAd(A_P), c: 'n4k8r2' },
+        koy = (adet, bas) => {
+          for (let i = 0; i < adet; i++) {
+            const id = kimlik10(),
+              t = bas + i * 60000;
+            satirKoy(o, 'c' + id, { id, t, rol: 'k', kim, txt: 'Emir ' + adet + '/' + (i + 1) }, t);
+          }
+        },
+        gelmeli = n =>
+          bekle(async () => (await depoSay(B)) >= n, {
+            zamanAsimi: 45000,
+            aralik: 400,
+            aciklama: 'telefondaki mesaj sayısı ' + n + ' olmalı'
+          }).catch(async e => {
+            throw new Error(e.message + ' (şimdi ' + (await depoSay(B)) + ')');
+          });
+      await mesajlarAc(B);
+      koy(70, Date.now() - 4 * 864e5);
+      await gelmeli(70);
+      // uygulama kapalıyken 200 mesaj birikir; açılışta okunurlarken (satırların ad listesi beklenirken) uygulama kapanır
+      await B.page.goto('about:blank');
+      koy(200, Date.now() - 864e5);
+      let bekleyen = 0;
+      const tut = () => {
+        bekleyen++; // yanıt verilmez
+      };
+      await B.page.route(/\/rest\/v1\/konum\?.*limit=1000/, tut);
+      await B.git('');
+      await bekle(() => bekleyen > 0, { zamanAsimi: 30000, aciklama: 'mesaj okuması ad listesine gelmedi' });
+      await B.page.goto('about:blank');
+      await B.page.unroute(/\/rest\/v1\/konum\?.*limit=1000/, tut);
+      await B.git('');
+      await gelmeli(270);
+      o.not('yarıda kesilen okumadan sonra telefonda ' + (await depoSay(B)) + ' mesaj');
     }
   },
 

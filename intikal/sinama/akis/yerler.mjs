@@ -152,6 +152,49 @@ function osrmAdimli(url) {
   };
 }
 
+/** Doğuya giden düz yol: her nokta yola oturtulur (yolun içerisindeki tesis yolda en yakın yere). BAS'ın enlemi yolun enlemidir. */
+const DOGU_M = 111320 * Math.cos((ORNEK_NOKTALAR[0][4] * Math.PI) / 180);
+const doguda = (m, iceri = 0) => [ORNEK_NOKTALAR[0][4] - iceri / 111320, ORNEK_NOKTALAR[0][5] + m / DOGU_M];
+function osrmDuz(url) {
+  const X = decodeURIComponent(/\/route\/v1\/[a-z]+\/([^/?]+)/.exec(url.pathname)[1])
+      .split(';')
+      .map(x => (+x.split(',')[0] - ORNEK_NOKTALAR[0][5]) * DOGU_M),
+    yer = m => doguda(m).reverse(),
+    tum = [yer(X[0])];
+  let top = 0;
+  const legs = X.slice(1).map((b, i) => {
+    const a = X[i],
+      d = Math.abs(b - a),
+      n = Math.max(1, Math.ceil(d / 100)),
+      g = Array.from({ length: n + 1 }, (_, k) => yer(a + ((b - a) * k) / n)),
+      adim = (tur, L, d) => ({
+        distance: d,
+        duration: d / 14,
+        name: 'Düz Yol',
+        ref: '',
+        mode: 'driving',
+        geometry: { type: 'LineString', coordinates: L },
+        maneuver: { type: tur, location: L[0], bearing_before: 90, bearing_after: 90 }
+      });
+    tum.push(...g.slice(1));
+    top += d;
+    return { distance: d, duration: d / 14, summary: 'Düz Yol', steps: [adim('depart', g, d), adim('arrive', [yer(b), yer(b)], 0)] };
+  });
+  const yol = {
+    geometry: { type: 'LineString', coordinates: tum },
+    legs,
+    distance: top,
+    duration: top / 14,
+    weight_name: 'routability',
+    weight: top
+  };
+  return {
+    durum: 200,
+    tur: 'application/json; charset=utf-8',
+    govde: JSON.stringify({ code: 'Ok', routes: [yol], waypoints: X.map(m => ({ name: 'Düz Yol', location: yer(m) })) })
+  };
+}
+
 // ── yardımcılar ──
 const OLAY = [];
 // Süren geçiş canlandırmaları (sonsuz olanlar hariç) bitene dek bekler
@@ -1010,7 +1053,79 @@ async function yolTarifiBolumu(dunya, A, B) {
       })
   );
   await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
+  await yolSonuBolumu(dunya, A);
   sunucu.dis.ayar.osrm = 'sahte';
+}
+
+/* Yol tarifi ancak varınca biter (v259): başlanan yere dönen yolda, daha dururken "Varış noktasına ulaştınız" deniyordu; yolun 150 m
+   içindeki durağa girilip yol yeniden hesaplanırken de aynı söz söylenip yolun kalanı siliniyordu */
+async function yolSonuBolumu(dunya, A) {
+  const { sunucu } = dunya,
+    p = A.page,
+    yoldaMi = () => p.evaluate(() => document.body.classList.contains('ytYolda') && !document.getElementById('ytNav').hidden),
+    kalan = () => metin(A, '#ytNavKalan'),
+    baslat = async (varis, durak) => {
+      await p.evaluate(v => ytAc({ ad: 'Deneme Varışı', ll: v }), varis);
+      await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
+      await p.evaluate(d => ytDurakEkle({ ad: 'Deneme Tesisi', ll: d }), durak);
+      await p.waitForFunction(() => document.querySelectorAll('#ytNok .yt-nokta').length === 3);
+      await bekle(() => osrmYol().split(';').length === 3, { aciklama: 'duraklı yol istenmedi' });
+      await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
+      await p.click('#ytOzet [data-is="basla"]');
+    },
+    osrmYol = () =>
+      (sunucu.istekBul({ telefon: 'A', tur: 'dis', ad: 'router.project-osrm.org' }).at(-1) || { yol: '' }).yol
+        .split('/')
+        .pop()
+        .split('?')[0];
+  let gec = 0;
+  sunucu.dis.ayar.osrm = async url => {
+    if (gec) await uyu(gec);
+    return osrmDuz(url);
+  };
+  // önceki denemede başka yerdeydi: uygulama telefonun yeni yerini görene dek beklenir (duran telefonda konuma 15 sn'de bir bakılır)
+  await bekle(
+    async () => {
+      await A.konumAyarla(...doguda(0), { hiz: 0 });
+      await p.evaluate(v => ytAc({ ad: 'Deneme Varışı', ll: v }), doguda(6000));
+      await uyu(900);
+      return Math.abs(+osrmYol().split(',')[0] - doguda(0)[1]) < 0.0003;
+    },
+    { zamanAsimi: 40000, aralik: 1500, aciklama: 'yol telefonun bulunduğu yerden başlamıyor' }
+  );
+  // 1) 3 km gidip başlanan yere dönen yol, araç dururken başlatılır
+  await baslat(doguda(15), doguda(3000));
+  await A.konumAyarla(...doguda(0), { hiz: 0 });
+  await uyu(1500);
+  dogrula(await yoldaMi(), 'başladığı yere dönen yol tarifi başlar başlamaz bitti');
+  dogrula(/^[56](,\d)? km kaldı/.test(await kalan()), 'dönüşlü yolun kalanı: ' + (await kalan()));
+  await p.evaluate(() => ytKapat());
+  await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
+  // 2) durak yolun 150 m içinde; yol servisi geç yanıt verir
+  await baslat(doguda(6000), doguda(600, 150));
+  dogrula(await yoldaMi(), 'yol tarifi başlamadı');
+  for (let m = 100; m <= 600; m += 50) {
+    await A.konumAyarla(...doguda(m), { hiz: 14, yon: 90 });
+    await uyu(200);
+  }
+  gec = 4000;
+  for (const i of [50, 100, 150]) {
+    await A.konumAyarla(...doguda(600, i), { hiz: 5, yon: 180 });
+    await uyu(400);
+  }
+  for (let i = 0; i < 6; i++) {
+    await A.konumAyarla(...doguda(600, 150), { hiz: 0 });
+    await uyu(500);
+    dogrula(await yoldaMi(), 'durağa girince yol tarifi bitti (' + (await A.toast()) + ')');
+  }
+  await bekle(() => osrmYol().split(';').length === 2, { zamanAsimi: 15000, aciklama: 'geçilen durak yeni yolda duruyor' });
+  await uyu(gec + 500);
+  gec = 0;
+  await A.konumAyarla(...doguda(650), { hiz: 10, yon: 90 });
+  await uyu(600);
+  dogrula((await yoldaMi()) && /^5(,\d)? km kaldı/.test(await kalan()), 'duraktan sonra yolun kalanı sürmeli: ' + (await kalan()));
+  await p.evaluate(() => ytKapat());
+  await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
 }
 
 // ── 5) mesafe ölçme ──

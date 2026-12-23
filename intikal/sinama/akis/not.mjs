@@ -772,6 +772,27 @@ async function akis(o) {
       an.endsWith('\n\nOLAY ÖZETİ:\n\n1. Faaliyet icra edilmiştir.\n\nArz ederim.'),
     'anlık not biçimi:\n' + an
   );
+  // elle yazılan sıra numarası bir kez yazılır; sayıyla başlayan söz ("2. Takım", "14.20 sularında") numara sayılmaz (v259)
+  const numara = await A.page.evaluate(() => {
+    const e = document.getElementById('nyOzet'),
+      ilk = e.value,
+      r = [
+        '1. Araç lastiği patlamıştır.\n2. Lastik değiştirilmiştir.',
+        '2. Takım aracı yolda kalmıştır.\n14.20 sularında çekilmiştir.',
+        'Birlik çıkmıştır.\n1. Araç öndedir.\n2. Araç arkadadır.'
+      ].map(m => {
+        e.value = m;
+        return anlikMetin().split('OLAY ÖZETİ:\n\n')[1].split('\n\nArz ederim.')[0].split('\n\n').join(' | ');
+      });
+    e.value = ilk;
+    return r;
+  });
+  dogrula(
+    numara[0] === '1. Araç lastiği patlamıştır. | 2. Lastik değiştirilmiştir.' &&
+      numara[1] === '1. 2. Takım aracı yolda kalmıştır. | 2. 14.20 sularında çekilmiştir.' &&
+      numara[2] === '1. Birlik çıkmıştır. | 2. 1. Araç öndedir. | 3. 2. Araç arkadadır.',
+    'maddelerin numaraları:\n' + numara.join('\n')
+  );
   const p3 = await paylasimYakala(A, () => A.page.click('#nyPaylas'));
   dogrula(p3 && p3.metin === an, 'paylaşılan anlık not');
   dogrula((await A.depoOku('it_nyYer')) === yer, 'olay yeri hatırlanmalı');

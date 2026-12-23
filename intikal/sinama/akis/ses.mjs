@@ -1164,19 +1164,48 @@ try {
         'yaklaşık kaç kilometre kaldı',
         'geriye kalan yol ne kadar',
         'varış noktası nerede',
-        'varışa kaç kilometre'
+        'varışa kaç kilometre',
+        'bitişe ne kadar kaldı',
+        'garnizona ne kadar kaldı',
+        'yolumuz kaç kilometre'
       ],
       varis: ['yaklaşık kaçta varırız', 'ne zaman varacağımızı söyler misin', 'nereye gidiyoruz'],
       sonraki: ['sıradaki nokta nerede', 'yaklaşan nokta hangisi', 'noktayı geçtik mi', 'noktayı geçmedik'],
       molaSoru: ['mola bitti mi', 'mola verelim mi', 'ne zaman yola çıkıyoruz', 'yola devam ediyor muyuz', 'mola yerine ne kadar kaldı'],
       molaVer: ['mola veriyoruz', 'mola ver'],
-      molaBit: ['mola bitti', 'yola devam ediyoruz'],
-      olmaz: ['molayı bitirme', 'mola vermeyelim', 'kaza yok', 'yol kapalı değil', 'konvoya mesaj gönderme', 'bilgi notunu gönderme'],
-      sonraya: ['ılgazı geçtikten sonra mola verelim'],
+      molaBit: [
+        'mola bitti',
+        'yola devam ediyoruz',
+        '2 saat mola verdik, hareket ediyoruz',
+        'saat 3’te mola verdik, yola devam ediyoruz',
+        'gece burada konakladık, yola devam ediyoruz'
+      ],
+      olmaz: [
+        'molayı bitirme',
+        'mola vermeyelim',
+        'kaza yok',
+        'yol kapalı değil',
+        'ambulansa gerek yok',
+        'kaza oldu bildirmeyin',
+        'burada konaklamıyoruz',
+        'gece burada kalmayacağız',
+        'konvoya mesaj gönderme',
+        'bilgi notunu gönderme'
+      ],
+      sonraya: ['ılgazı geçtikten sonra mola verelim', 'saat sekizde mola vereceğiz', 'yarın Ilgaz’da konaklayacağız'],
       konakla: ['burada konaklayacağız', 'geceyi burada geçireceğiz, sabah altıda çıkacağız'],
-      gecildi: ['Akpınarı geçtik'],
-      bildir: ['kaza var', 'radar var', 'jandarma kontrolü var', 'yol çalışması var', 'trafik çok yoğun'],
-      yolSoru: ['kaza var mı', 'yol kapalı mı', 'ileride radar var mı', 'polis kontrolü nerede', 'trafik nasıl'],
+      gecildi: ['Akpınarı geçtik', 'sıradaki noktayı geçtik', 'noktayı geçtik komutanım', 'üçüncü noktayı geçtik'],
+      bildir: ['kaza var', 'radar var', 'jandarma kontrolü var', 'yol çalışması var', 'trafik çok yoğun', 'yolda kaldık'],
+      yolSoru: [
+        'kaza var mı',
+        'yol kapalı mı',
+        'ileride radar var mı',
+        'polis kontrolü nerede',
+        'trafik nasıl',
+        'kapalı yolları gösterir misin'
+      ],
+      konvoyNerede: ['konvoya ne kadar kaldı'],
+      hiz: ['hızımız kaç kilometre'],
       yer: ['en yakın benzinlik', 'en yakın karakol nerede', 'yakında lokanta var mı', 'dinlenme tesisi nerede'],
       yolTarifi: ['beni Polatlıya götür', 'Çorumdan Yozgata yol tarifi', 'buradan Yozgat’a yol tarifi'],
       uzaklik: ['Ankara’ya kaç kilometre kaldı', 'Çorum Yozgat arası kaç kilometre', 'Kazan’a ne kadar yol var'],
@@ -1198,6 +1227,34 @@ try {
       })
     );
     dogrula(JSON.stringify(ek) === '["Polatlı","Ankara","Polis"]', 'sözdeki yer: ' + JSON.stringify(ek));
+    /* bildirimin konusu: olumsuz parça ("yaralı yok"), "ama önemli değil" ve ricalar ("çağırır mısın") haberi düşürmez. Bunların hepsine
+       "Tamam, bildirim göndermiyorum" deniyor, kaza haberi konvoya gitmiyordu (v259) */
+    const OLAY = {
+        'Kaza oldu, yaralı yok': 'Kaza var',
+        'kaza oldu ama ciddi değil': 'Kaza var',
+        'Önümüzde kazalı araç var': 'Kaza var',
+        'araç bozuldu ama önemli değil': 'Araç arızası',
+        'lastiğimiz patladı': 'Araç arızası',
+        'Ambulans lazım, çağırır mısın': 'Sağlık desteği gerekli',
+        'yaralı yok ama ambulans lazım': 'Sağlık desteği gerekli',
+        'yol çalışması var, yol kapalı değil': 'Yol çalışması',
+        'yol heyelan yüzünden kapalı': 'Yol kapalı',
+        'ileride polis var': 'Jandarma/polis kontrolü'
+      },
+      ters = await p.evaluate(
+        O =>
+          Object.entries(O).flatMap(([s, e]) => ((k => k.tip === 'bildir' && k.etiket === e)(asistanAnla(s)) ? [] : [[s, asistanAnla(s)]])),
+        OLAY
+      );
+    dogrula(!ters.length, 'olay bildirimi yanlış anlaşıldı: ' + JSON.stringify(ters));
+    // "geçtik"te hangi nokta: adı, numarası ya da sıradaki
+    const gec = await p.evaluate(() =>
+      ['sıradaki noktayı geçtik', 'üçüncü noktayı geçtik', 'YKN-3’ü geçtik', 'Akpınar’dan geçtik'].map(s => {
+        const k = asistanAnla(s);
+        return [k.tip, k.ad, k.no || 0].join(' ');
+      })
+    );
+    dogrula(gec.join('|') === 'gecildi  0|gecildi  3|gecildi  3|gecildi akpinar 0', 'geçilen nokta: ' + gec.join('|'));
   });
 
   await adim('yazılı komutlar: her v220 komut türünden bir örnek', async () => {

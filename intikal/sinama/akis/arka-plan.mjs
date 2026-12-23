@@ -11,8 +11,10 @@
 //            başlayınca öneri çıkmaz
 //   bosluk   uygulama arka plandayken gelen konumlar geri dönünce yol kaydına (yolKaydiEkle) zaman sırasıyla verilir (doğruluk,
 //            hız null); aynı nokta iki kez verilmez; kısa ayrılışta sunucu okunmaz; paylaşım kapalıyken (GPS kipi) de dolar
-//   intikal  takip telefonunun yayınında okuma anahtarı; yayın kesilince izleyen telefon kişinin kimliğinden gelen konumu,
-//            sonra kurulumun kimliğinden gelen daha yeni konumu gösterir (eski yol sürer)
+//   intikal  takip telefonunun yayınında okuma anahtarı; yayın kesilince izleyen telefon kişinin kimliğinden gelen konumu gösterir;
+//            kurulumun ortak kimliğinden sonradan gelen konum (başkasının telefonu olabilir) konvoyun yeri sayılmaz
+//   ortak    yürütenin Traccar'ı eski sürümde, kurulumun ortak kimliğiyle kurulmuş (kişisel kimliğine hiç konum gelmiyor): ortak kimliğin
+//            izi konvoyun son yeriyle örtüştüğü için izleyen telefon onu gösterir
 //
 //   node derle.mjs && node sinama/akis/arka-plan.mjs   [--kapi=<n>] [--ekran=<klasör>]
 // Çıkış kodu: 0 geçti · 1 en az bir denetim tutmadı ya da beklenmeyen hata.
@@ -555,6 +557,53 @@ async function main() {
       const d2 = await izlemeDurumu(Z);
       dogrula(saatDeseni(z1).test(d2.sonKonum || ''), 'başka telefonun arka plan konumu konvoyun yeri sayıldı: ' + d2.sonKonum);
       yaz('   · kurulumun ortak kimliğinden gelen konum konvoyun yeri sayılmadı: "' + d2.sonKonum + '"');
+    },
+
+    async ortak() {
+      const K3 = kurulumUret({ noktalar: KISA_NOKTALAR, birlik: 'Sınama Taburu' });
+      kurulumTanit(sunucu, K3);
+      const hT = hazirHesap(sunucu, K3, { profil: KISILER.kurucu, kurucu: true });
+      const T = await telefon('T3-takip', { kurulum: K3, hesap: hT, konum: c.L[0] });
+      await intikalBaslat(T);
+      await surus(T, c, { dan: 0, a: 500 });
+      await bekle(
+        async () => {
+          await ilerlet(T, 5000);
+          return (satirIcerik(sunucu, K3) || {}).ia;
+        },
+        { aciklama: 'yayında okuma anahtarı yok', zamanAsimi: 40000, aralik: 200 }
+      );
+      const Z = await telefon('Z3-izleyen', {
+        kurulum: K3,
+        kurulumYolu: 'link',
+        hesap: hazirHesap(sunucu, K3, { profil: KISILER.bolukKomutani })
+      });
+      await bekle(
+        async () => {
+          await ilerlet(Z, 6000);
+          const d = await izlemeDurumu(Z);
+          return d.izliyor && /Son konum: saat \d\d\.\d\d/.test(d.sonKonum || '');
+        },
+        { aciklama: 'izleyen telefon konvoyu göstermedi', zamanAsimi: 40000, aralik: 200 }
+      );
+      await T.kapat();
+      const yazIz = (m, zaman) => {
+        const l = yolNoktasi(c, m).ll;
+        sunucu.izciKonumYaz(kurulumKimligi(K3), { lat: l[0], lon: l[1], hiz: 15, zaman });
+      };
+      yazIz(700, (await sayfaSaati(Z)) - 5000);
+      await ilerlet(Z, 4 * DK);
+      const z = (await sayfaSaati(Z)) - 20000;
+      yazIz(2500, z);
+      const d = await bekle(
+        async () => {
+          await ilerlet(Z, 15000);
+          const x = await izlemeDurumu(Z);
+          return new RegExp('saat ' + hm(z).replace('.', '\\.')).test(x.sonKonum || '') ? x : null;
+        },
+        { aciklama: 'ortak kimlikle kurulu Traccar\'ın konumu izleyen telefonda görünmedi', zamanAsimi: 60000, aralik: 200 }
+      );
+      yaz('   · eski (ortak) kimlikle kurulu Traccar\'dan gelen konum gösterildi: "' + d.sonKonum + '"');
     }
   };
   // bölüm → önce geçmesi gereken bölüm (verilen bölümlerin gerektirdikleri de koşar)

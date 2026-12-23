@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { yolParcasi } from './dunya.mjs';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
-  KOD = fs.readFileSync(path.join(KOK, 'kaynak/js/025-harita-yol-verisi.js'), 'utf8');
+  kaynak = f => fs.readFileSync(path.join(KOK, 'kaynak/js', f), 'utf8'),
+  parca = (f, kalip) => kalip.exec(kaynak(f))[0],
+  KOD = kaynak('025-harita-yol-verisi.js') + parca('510-harita-yol-tarifi.js', /function yolNo\([\s\S]*?\n\}/); // yol numarası 510'da
 let hata = 0,
   n = 0;
 const esit = (ad, olan, beklenen) => {
@@ -54,6 +56,7 @@ const E = 39,
         { sinif: 'tertiary', ad: 'Okul Caddesi', hat: hat(200) },
         { sinif: 'trunk', hat: hat(-300) },
         { sinif: 'motorway', ad: 'Sahte Otoyol', hat: hat(-600) },
+        { sinif: 'trunk', no: 'D 999;E 99', hat: hat(-450) },
         { sinif: 'rail', hat: hat(400) }
       ],
       [
@@ -75,6 +78,7 @@ esit('cadde, yerleşim alanında', (await oku(Y, [E + m(203), B - 0.005])).i, 0)
 esit('cadde, yerleşim dışında', await oku(Y, [E + m(203), B + 0.005]), { i: 1, tip: 'tertiary', ad: 'Okul Caddesi' });
 esit('iki yönlü ana yol bölünmüş sayılmaz', (await oku(Y, [E - m(300), B])).i, 1);
 esit('otoyol', (await oku(Y, [E - m(590), B])).i, 3);
+esit('adı olmayan yol: numarası, tek yazılışla', (await oku(Y, [E - m(445), B])).ad, 'D999');
 esit('yakında araç yolu yok (demir yolu sayılmaz)', await oku(Y, [E + m(400), B]), { i: -1, tip: '', ad: '' });
 esit('aynı kare bir kez okunur', Y.istek.length, 1);
 const Y2 = kur(() => null);
@@ -108,8 +112,6 @@ if (fs.existsSync(P)) {
   esit('gerçek parça: Atatürk Bulvarı', (await oku(Z, [39.9208, 32.8541])).ad, 'Atatürk Bulvarı');
 }
 // ── konumu yola oturtma (026) ──
-const kaynak = f => fs.readFileSync(path.join(KOK, 'kaynak/js', f), 'utf8'),
-  parca = (f, kalip) => kalip.exec(kaynak(f))[0];
 const oturtKur = yollar => {
   const F = async u => {
     const [, x, y] = /13\/(\d+)\/(\d+)\.pbf$/.exec(u);

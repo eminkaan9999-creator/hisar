@@ -886,10 +886,10 @@ export async function hesapOlustur(telefon, { profil = KISILER.surucu, sifre = '
   await p.click(H.kayit);
   return hesapSonucu(telefon);
 }
-/** Onay bekleyen telefonda "Durumu yenile"ye basar; hesap onaylandıysa uygulamanın açılmasını bekler. */
+/** Onay bekleyen telefonda "Durumu yenile"ye basar (uygulama onayı o sırada kendisi de görüp pencereyi kapatabilir); hesap onaylandıysa uygulamanın açılmasını bekler. */
 export async function onayBekle(telefon, { zamanAsimi = 20000 } = {}) {
   const p = telefon.page;
-  if (await p.locator(H.pencere + '.open ' + H.durumKontrol).isVisible()) await p.click(H.durumKontrol);
+  if (await p.locator(H.pencere + '.open ' + H.durumKontrol).isVisible()) await p.click(H.durumKontrol, { timeout: 3000 }).catch(() => {});
   await p.waitForFunction(
     () => {
       let h = null;
@@ -1170,7 +1170,7 @@ export function isaretDosyasi({ isik = [], radar = [], karakol = [] } = {}) {
  * Harita parçası (MVT) üretir: sınamada yolun tipini, adını ve yerleşim alanını belirlemek için (uygulama: 025 yolVerisiAl).
  *   await tel.page.route('**\/harita-tr/13/**', r => { const [, x, y] = /13\/(\d+)\/(\d+)/.exec(r.request().url());
  *     r.fulfill({ body: yolParcasi(+x, +y, [{ sinif: 'trunk', tek: 1, ad: 'Sahte Yol', hat: [[39.9, 32.8], [39.95, 32.9]] }]) }); });
- * @param {{sinif: string, tek?: number, kol?: number, ad?: string, hat: number[][]}[]} yollar  hat: [[enlem, boylam], …]; tek: yalnız hattın yönünde gidilir, kol: kavşak kolu
+ * @param {{sinif: string, tek?: number, kol?: number, ad?: string, no?: string, hat: number[][]}[]} yollar  hat: [[enlem, boylam], …]; tek: yalnız hattın yönünde gidilir, kol: kavşak kolu, no: yol numarası
  * @param {number[][][]} [alanlar]  yerleşim alanları: [[enlem, boylam], …] (kapalı çokgen)
  */
 export function yolParcasi(x, y, yollar, alanlar = []) {
@@ -1224,7 +1224,7 @@ export function yolParcasi(x, y, yollar, alanlar = []) {
     katman('transportation', yollar.map(o => ({ e: { class: o.sinif, ...(o.tek ? { oneway: 1 } : {}), ...(o.kol ? { ramp: 1 } : {}) }, tur: 2, g: cizim(o.hat) }))),
     katman(
       'transportation_name',
-      yollar.filter(o => o.ad).map(o => ({ e: { class: o.sinif, name: o.ad }, tur: 2, g: cizim(o.hat) }))
+      yollar.filter(o => o.ad || o.no).map(o => ({ e: { class: o.sinif, ...(o.ad ? { name: o.ad } : {}), ...(o.no ? { ref: o.no } : {}) }, tur: 2, g: cizim(o.hat) }))
     )
   ]);
 }

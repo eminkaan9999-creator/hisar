@@ -427,7 +427,8 @@ function hxGuncelle() {
     if (R.length && !yayinKesik()) {
       kal = varisVar() ? 0 : Math.max(0, CUM[CUM.length - 1] - prog) / 1000;
       const e = eta(last());
-      if (e && isFinite(e) && kal > 0.3) va = e;
+      // yolda konvoy yokken "şimdi çıkılsa" saati varış diye yazılmaz (v259)
+      if (e && isFinite(e) && kal > 0.3 && (watchId != null || konvoyCanli())) va = e;
     }
   } catch (_) {}
   yaz($('hxK'), kal == null || !isFinite(kal) ? '–' : kal >= 100 ? String(Math.round(kal)) : ondalik(kal));

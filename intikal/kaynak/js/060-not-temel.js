@@ -580,10 +580,9 @@ function nbIlerlemeSifirla() {
     } catch (_) {}
   } catch (_) {}
 }
-// Tamamlayıcı not numarası (yön başına saklanır; gidişte, otomatik not değilse 3'ten başlar)
+// Tamamlayıcı not numarası (yön başına saklanır; 0: ilk not). v258'de uygulamayı yeni açan telefonda ilk not "Tamamlayıcı Not-3" oluyordu
 function tnAl() {
-  const v = store.get('it_tn2_' + yon);
-  return v == null ? (yon === 'G' && !nbOto(nbV()) ? 3 : 0) : v;
+  return +store.get('it_tn2_' + yon) || 0;
 }
 // Tamamlayıcı not numarasını değiştirir ve notu yeniden yazar
 function tnAyar(v) {

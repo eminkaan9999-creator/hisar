@@ -245,7 +245,11 @@ async function intikalKartiCiz() {
     [z.oh ? String(z.oh) : '–', z.oh ? 'km/sa' : '', 'ORT. HIZ'],
     [String(bitti ? WPD.length : gecilen.size), '/ ' + WPD.length, 'KONTROL NOKTASI'],
     [String(arac), '', 'ARAÇ'],
-    z.knN ? [(z.mlN || 0) + ' + ' + z.knN, '', 'MOLA + KONAKLAMA'] : [String(z.mlN || 0), '', 'MOLA']
+    z.knN && z.mlN
+      ? [z.mlN + ' + ' + z.knN, '', 'MOLA + KONAKLAMA']
+      : z.knN
+        ? [String(z.knN), '', 'KONAKLAMA']
+        : [String(z.mlN || 0), '', 'MOLA']
   ];
   const cw = 300,
     ch = 176,

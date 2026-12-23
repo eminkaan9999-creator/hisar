@@ -79,7 +79,7 @@ body:is(.takipte,.komutan,.tkAcik,.ytAcik,.yerAcik,.haritaSec) .ana-hava,body:no
 body.gpsMod:not(.hareket) .ana-hiz:not(.yuruyor){display:none}
 
 /* kısa bildirim ne haritadaki düğmeleri ne yaprağı örter: üstte, düğme kutusunun solunda çıkar (v257; önceden yaprağın üst satırına biniyordu) */
-body:not(.tkAcik,.ytAcik,.haritaSec,.yerAcik) .toast.altta{top:calc(max(var(--hh,0px),var(--ga-ust)) + 10px);right:auto;bottom:auto;max-width:min(400px,calc(100% - 80px));min-height:46px;margin-inline:0;animation-name:yukaridan;text-align:left}
+body:not(.tkAcik,.ytAcik,.haritaSec,.yerAcik) .toast.altta{top:calc(max(var(--hh,0px),var(--ga-ust)) + 6px);right:auto;bottom:auto;max-width:min(400px,calc(100% - 80px));min-height:46px;margin-inline:0;animation-name:yukaridan;text-align:left}
 
 /* yer kartı açıkken haritada yalnız iğne ve kart kalır (470 yerOdakla) */
 body.yerAcik :is(.ana-fab,.ana-alt-sol,.ses-kure){visibility:hidden}

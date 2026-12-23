@@ -137,7 +137,8 @@ const ORNEKLER = {
       dogrula((await Y.acikPencereler()).length === 0, 'paylaşımsız kurulumda hesap penceresi açılmamalı: ' + (await Y.acikPencereler()));
       await intikalBaslat(Y);
       await konumYurut(Y, { dan: bas, a: sonraki, hiz: 22, sure: 4000, kadar: async () => ((await Y.depoOku('it_sonFix')) || {}).sp > 0 });
-      dogrula(sunucu.istekSay({ telefon: 'Y', ad: 'konum' }) === 0 && sunucu.istekSay({ telefon: 'Y', tur: 'rest' }) === 0, 'paylaşımsız kurulum sunucuya konum yazmamalı/okumamalı');
+      // adsız açılış süresi (acilis_olcum, 985) konum değildir; yavaş makinede bu denetimden önce gidebilir
+      dogrula(sunucu.istekSay({ telefon: 'Y', ad: 'konum' }) === 0 && !sunucu.istekBul({ telefon: 'Y', tur: 'rest' }).some(x => x.ad !== 'acilis_olcum'), 'paylaşımsız kurulum sunucuya konum yazmamalı/okumamalı');
       yaz('   paylaşımsız kurulum: intikal yerelde yürüdü, sunucuya ' + sunucu.istekSay({ telefon: 'Y', tur: 'islev', ad: 'konum' }) + ' konum isteği gitti');
 
       // 2) paylaşımlı kurulum (yerel depoya konmuş) + hazır hesap

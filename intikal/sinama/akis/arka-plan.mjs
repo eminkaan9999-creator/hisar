@@ -268,6 +268,11 @@ async function main() {
       const zP = Date.now() - 4 * DK,
         llP = yolNoktasi(c, 1500).ll;
       S_.zP = zP;
+      // kilitli telefonun satırı sunucuya da 15 dk önce yazılmıştır (yalnız saati geri olan telefonun yeni satırı düzeltilir: 480 aracSaat)
+      const satirlar = sunucu.tablo.konum,
+        geri = s => ({ ...s, t: new Date(Date.parse(s.t) - 15 * DK).toISOString() });
+      for (const [k, s] of satirlar) if (k.endsWith('v' + hP.c)) satirlar.set(k, geri(s));
+      satirlar.set = (k, s) => Map.prototype.set.call(satirlar, k, k.endsWith('v' + hP.c) ? geri(s) : s);
       sunucu.izciKonumYaz(idP, { lat: llP[0], lon: llP[1], hiz: 1.4, dogruluk: 12, zaman: zP });
       const hK = hazirHesap(sunucu, K, { profil: KISILER.kurucu, kurucu: true });
       const W = await telefonAc(tarayici, sunucu, {
@@ -368,6 +373,7 @@ async function main() {
       dogrula(nP >= 1 && nP <= ust, 'komutan kişinin arka plan konumunu ' + nP + ' kez okudu (en çok ' + ust + ')');
       dogrula(nS === 0, 'satırı taze kişinin arka plan konumu okundu: ' + nS);
       S_.W = W;
+      delete satirlar.set;
       yaz('   · komutan telefonu ' + Math.round((Date.now() - t0) / 1000) + ' sn’de kişinin konumunu ' + nP + ' kez okudu');
     },
 

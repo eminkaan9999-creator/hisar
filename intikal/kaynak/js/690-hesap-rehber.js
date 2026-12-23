@@ -238,8 +238,10 @@ function rehberCiz() {
           )
         : hsBosDurum(
             'kullanicilar',
-            'Özel mesaj gönderilebilecek kişi henüz yok',
-            'Kişiler uygulamayı açtığında burada görünür; o zamana kadar Konvoy – herkes sohbetini kullanın.'
+            konumKipi ? 'Bildirim gönderilebilecek kişi henüz yok' : 'Özel mesaj gönderilebilecek kişi henüz yok',
+            konumKipi
+              ? 'Kişiler uygulamayı açtığında burada görünür.'
+              : 'Kişiler uygulamayı açtığında burada görünür; o zamana kadar Konvoy – herkes sohbetini kullanın.'
           );
   htmlYaz(el, h);
 }

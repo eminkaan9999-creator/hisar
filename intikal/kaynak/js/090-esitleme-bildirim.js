@@ -497,6 +497,8 @@ async function uzakIsle(txt, sunucuT, al) {
     CS.taban = { p: pp, t: kt_, sp: sp_, al: alT };
     if (o.ll) izYaz(); // geçilen yol: yola oturtulmuş yeriyle (100)
   }
+  // mola veren araç yürütülmez: "Konaklama" yazarken son hızı göstergede ve haritada sürüyordu (v260)
+  if (yolMola()) speed = CS.taban.sp = 0;
   const bit = bitisAn();
   if (bit) izKes(bit); // varıştan sonra gidilen yol intikalin değildir (380)
   const yeni = EV.filter(e => !once.has(olayAdi(e)) && (Array.isArray(o.it) || e.t === 'mx' ? true : itEkle(e)));

@@ -33,12 +33,14 @@
 //   olu      Traccar 16 dakikadır susmuş: "konum duraklatıldı" haberi bir kez gider; komutanda araç "duruyor" sanılmaz
 //   temiz    izleme yeni açılınca başkasının telefonunun ya da iki intikal arasında gidilen yol konvoyun geçilen yolu olmaz
 //   kisa     kilitli telefona iki saniye bakılır, uygulama yeniden yüklenir (konumlu, konumsuz): boş yere haber gitmez, araç geri sıçramaz
+//   tahmin   kilitlenince Traccar'ı da susan telefon bir buçuk dakika sonra açılır, konumu gelmeden mola verilir: hızıyla
+//            yürütülen araç kilitlendiği yere geri gitmez
 //   dur      "Durdur"a basılıp başka yere gidilir: araç komutanda durdurulduğu yerde kalır, "Konum yok" değil "Durduruldu" yazar
 //   uzun     üç saat kilitli yürütenin konvoyu başka telefonda "Yola çık"a basılınca yine sorulur; hareket ve geçiş saatleri onun arka plan
 //            izinden gerçek saatiyle yazılır; o telefon çeyrek saat sonra açılınca takibi bırakır
 //   saat     yürütenin saati 10 dk ileri, komutanın 10 dk geri: araç yerindedir, izleme kendiliğinden açılır
 //   oncu     takibi, 15 dk önce çıkmış öncü araç alır: yazılmış hareket saati onun izine göre değişmez
-//   yakin    yol, bitişin 280 m yanından geçip 8 km sonra oraya varır; yan geçişteki dört dakikalık duruş varış sayılmaz
+//   yakin    yol, bitişin 280 m yanından geçip 5 km sonra oraya varır; yan geçişteki dört dakikalık duruş varış sayılmaz
 //
 //   node derle.mjs && node sinama/akis/arka-plan.mjs   [--kapi=<n>] [--ekran=<klasör>]
 // Çıkış kodu: 0 geçti · 1 en az bir denetim tutmadı ya da beklenmeyen hata.
@@ -1440,6 +1442,49 @@ async function main() {
       }
     },
 
+    async tahmin() {
+      const D = kilitliYol(
+        19,
+        [
+          [20, 0],
+          [820, 12000]
+        ],
+        s => s > 80 // kilitlenince Traccar da susar
+      );
+      try {
+        const T = await D.yurutenAc(),
+          A = await D.izleyenAc('A', D.hesap('bolukKomutani'), true);
+        await D.yolaCik();
+        await D.git(80);
+        await D.kilitle();
+        await D.git(170, 10); // daha sonra tahmin, geçildiği bilinmeyen ilk noktanın 1,5 km önünde durur
+        const x0 = await D.ekran(A);
+        dogrula(x0.izliyor && !x0.kesik && x0.fark < 600, 'konumu kesilen araç son hızıyla yürümedi: ' + JSON.stringify(x0));
+        // uygulama yeniden açılır, konum gelmeden mola verilir: yayını kilitlendiği andaki ilerlemeyi taşır
+        await T.page.addInitScript(() => window.__sinamaKonum && window.__sinamaKonum.hataVer(2));
+        await D.yenidenYukle();
+        await ilerlet(T, 2000);
+        await panelAc(T);
+        await T.page.click('#bMolaVer');
+        await T.page.waitForSelector('#ovMola.open');
+        await T.page.click('#molaBasla');
+        await ilerlet(T, 2000);
+        await D.kilitle(); // konum hiç gelmeden yeniden kilitlenir
+        const x = await bekle(
+          async () => {
+            await D.git(D.s + 5);
+            const e = await D.ekran(A);
+            return e.mola && e;
+          },
+          { aciklama: 'mola komutanda görünmedi', zamanAsimi: 20000, aralik: 50 }
+        );
+        dogrula(!x.kesik && x.p >= x0.p, 'konumu gelmeden açılan telefon aracı geri götürdü: ' + x0.p + ' m → ' + JSON.stringify(x));
+        yaz('   · bir buçuk dakikadır konumsuz araç ' + x0.fark + ' m farkla yerinde; konumsuz telefonda verilen mola onu geri götürmedi');
+      } finally {
+        D.kapat();
+      }
+    },
+
     async dur() {
       const DUR = 370,
         D = kilitliYol(14, [
@@ -1460,6 +1505,10 @@ async function main() {
         dogrula(
           x.fark < 300 && Math.abs(x.p - 7000) < 400 && !/Varıldı/.test(x.bant + x.liste),
           'durdurulan intikalden sonra gidilen yol konvoyun yolu sayıldı: ' + JSON.stringify(x)
+        );
+        dogrula(
+          /^Durduruldu/.test(x.bant) && !/Konum yok/.test(x.bant + x.son) && !/~/.test(x.liste),
+          'durdurulan intikal arıza gibi görünüyor: ' + JSON.stringify(x)
         );
         yaz('   · araç 13 km ötede; komutanda durdurulduğu yerde: "' + x.bant + '"');
       } finally {
@@ -1564,12 +1613,16 @@ async function main() {
 
     async oncu() {
       const AL = 260,
-        D = kilitliYol(17, [
-          [20, 0],
-          [AL - 20, 3500],
-          [AL + 40, 3500],
-          [AL + 400, 10700]
-        ]);
+        D = kilitliYol(
+          17,
+          [
+            [20, 0],
+            [AL - 20, 3500],
+            [AL + 40, 3500],
+            [AL + 400, 10700]
+          ],
+          () => true // ilk yürütenin Traccar'ı yok: hareket saati yalnız onun yazdığıdır
+        );
       try {
         const T = await D.yurutenAc(),
           hB = D.hesap('bolukKomutani', { yetkili: true });
@@ -1597,8 +1650,8 @@ async function main() {
     },
 
     async yakin() {
-      const UC = [39.7, 34.36],
-        UC2 = [39.7025, 34.36],
+      const UC = [39.7, 34.38], // yan geçiş yolun yarısından sonradır; uçta bitişe kuş uçuşu 2,3 km kalır
+        UC2 = [39.7025, 34.38],
         BITIS = [39.7025, 34.4066],
         guneyde = q => q[0] < 39.70125,
         DUR = 420, // bitişin 280 m güneyinden geçerken 4 dakika durur
@@ -1608,7 +1661,7 @@ async function main() {
             [20, 0],
             [DUR, 7990],
             [DUR + 240, 7990],
-            [DUR + 240 + 414, 16270]
+            [DUR + 240 + 242, 12830]
           ],
           () => false,
           {
@@ -1616,7 +1669,7 @@ async function main() {
             bacak: (a, b) => (guneyde(a) === guneyde(b) ? [a, b] : guneyde(a) ? [a, UC, UC2, b] : [a, UC2, UC, b])
           }
         ),
-        VAR = DUR + 240 + 414;
+        VAR = DUR + 240 + 242;
       try {
         const T = await D.yurutenAc(),
           A = await D.izleyenAc('A', D.hesap('bolukKomutani'), true),
@@ -1624,7 +1677,7 @@ async function main() {
         await D.yolaCik();
         await D.git(60);
         await D.kilitle();
-        await D.git(DUR + 240 + 240, 15); // bitişe yolda 3,5 km var
+        await D.git(DUR + 240 + 125, 15); // yolun uzak ucunda; bitişe 2,3 km var
         const x = await D.ekran(A);
         dogrula(
           !/Varıldı/.test(x.bant) && x.fark < 900,

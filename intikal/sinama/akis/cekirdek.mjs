@@ -30,6 +30,7 @@ import {
   intikalDurdur,
   menuSayfaAc,
   anaEkran,
+  panelAc,
   pencereKapat,
   uygulamaSun
 } from '../dunya.mjs';
@@ -966,7 +967,7 @@ const BOLUMLER = {
       const c = cizgi(KISA_NOKTALAR);
       const A = await o.telefon('A-yayinci', { hesap: o.hesapA, konum: yolNoktasi(c, 2000).ll });
       await intikalBaslat(A);
-      await surus(A, c, { dan: 2000, a: 3000 });
+      await surus(A, c, { dan: 2000, a: 4000, kadar: m => m >= 2400 });
       const B = await o.telefon('B-komutan', { kurulumYolu: 'link', hesap: o.hesapS, depo: {} });
       await bekle(
         async () => {
@@ -979,8 +980,38 @@ const BOLUMLER = {
       const d = await izlemeDurumu(B);
       o.not('komutan ekranı: ' + d.sonKonum + ' · kalan ' + d.kalan + ' · hız ' + d.hiz);
       await cek(B, 'izleme', 'komutan');
-      // yayın kesildikten sonra 15 dk: "Son konum" eski diye işaretlenir
-      await intikalDurdur(A);
+      // sürerken mola verilir: komutanda son hızı sürmez, araç tahminle yürütülmez
+      const yavas = async () => (await ilerlet(B, 3000), !/^[1-9]\d/.test(await B.page.textContent('#nhV')));
+      await surus(A, c, { dan: 2400, a: 4000, adimSn: 4, kadar: async m => m >= 2800 && (m >= 3100 || !(await yavas())) });
+      dogrula(!(await yavas()), 'giden aracın hızı komutanda: ' + (await B.page.textContent('#nhV')));
+      const molaYeri = await A.page.evaluate(() => durumYuku(true).ll);
+      await panelAc(A);
+      await A.page.click('#bMolaVer');
+      await A.page.waitForSelector('#ovMola.open');
+      await A.page.click('#molaBasla');
+      await A.page.waitForSelector('#ovMola:not(.open)', { state: 'attached' });
+      await ilerlet(A, 2000);
+      await bekle(async () => (await ilerlet(B, 6000), B.page.evaluate(() => !!yolMola())), {
+        aciklama: 'mola komutanda görünmedi',
+        zamanAsimi: 30000
+      });
+      await ilerlet(B, 20000);
+      const mo = [
+        await B.page.textContent('#nhV'),
+        await B.page.evaluate(() => durumYuku(true).p),
+        await A.page.evaluate(() => durumYuku(true).p)
+      ];
+      dogrula(mo[0] === '0' && Math.abs(mo[1] - mo[2]) < 100, 'moladaki araç komutanda gidiyor: ' + JSON.stringify(mo));
+      // araç durur, sonra yola devam eder: mola kendiliğinden biter
+      await bekleyis(A, molaYeri, { dk: 1.5, adimSn: 15 });
+      await surus(A, c, { dan: 3100, a: 4000, adimSn: 2, kadar: m => m >= 3750 });
+      dogrula(!(await A.page.evaluate(() => !!yolMola())), 'yola devam eden aracın molası bitmedi');
+      await bekle(async () => (await ilerlet(B, 6000), !(await B.page.evaluate(() => !!yolMola()))), {
+        aciklama: 'molanın bitişi komutanda görünmedi',
+        zamanAsimi: 30000
+      });
+      // telefonun bağlantısı kesildikten sonra 15 dk: "Son konum" eski diye işaretlenir
+      await A.context.setOffline(true);
       await ilerlet(B, 16 * DK);
       await bekle(() => B.page.evaluate(() => document.getElementById('kmtSon').classList.contains('izle-eski')), {
         aciklama: 'eski konum işaretlenmedi'
@@ -1007,7 +1038,7 @@ const BOLUMLER = {
           !/şimdi|~|km\/sa/.test(k.foto),
         'konum kesilince ekranda yazanlar: ' + JSON.stringify(k)
       );
-      // son yayın YKN-1'in "noktadayız" bölgesindeydi (≈3 km, nokta 4 km): tahmin geçildi denmemiş noktayı aşmaz
+      // son yayın YKN-1'in "noktadayız" bölgesindeydi (≈3,75 km, nokta 4 km): tahmin geçildi denmemiş noktayı aşmaz
       const e = await B.page.evaluate(() => ({
         st1: st(1),
         sir: nextIdx(),
@@ -1019,6 +1050,14 @@ const BOLUMLER = {
         'izleyen telefonun tahmini geçilmemiş noktayı aştı: ' + JSON.stringify(e)
       );
       o.not('yayın kesilince tahmin, geçildi denmemiş YKN-1’i aşmadı: "' + e.alt + '", kalan ' + e.kalan + ' km');
+      // bağlantı gelir, "Durdur"a basılır: konum gelmemesi artık arıza değildir
+      await A.context.setOffline(false);
+      await intikalDurdur(A);
+      const bant = () => B.page.evaluate(() => document.getElementById('ybKm').textContent);
+      await bekle(async () => (await ilerlet(B, 6000), /^Durduruldu/.test(await bant())), {
+        aciklama: '"Durdur"dan sonra komutanda "Durduruldu" yazmadı',
+        zamanAsimi: 30000
+      });
     }
   },
 
@@ -1173,8 +1212,18 @@ const BOLUMLER = {
       );
       dogrula(/bu intikali yürütüyor/.test(await A5.page.textContent('#onP')), 'soru metni: ' + (await A5.page.textContent('#onP')));
       dogrula((await kayit(A5)).takip === 1 && (await kayit(A4)).takip === 1, 'soru yanıtlanmadan iki takip de sürmeli');
+      const E4 = (await kayit(A4)).s.e || [];
+      dogrula(
+        E4.some(e => e.k === 0 && e.t === 'gec'),
+        'önceki yürütenin hareketi yazılı olmalı: ' + JSON.stringify(E4)
+      );
       await A5.page.click('#onE');
       await devirBekle(A4, A5, 'çekimsiz başlayan telefon onaylanınca önceki bırakmadı');
+      const E5 = (await kayit(A5)).s.e || [];
+      dogrula(
+        E4.every(e => E5.some(x => x.k === e.k && x.t === e.t && x.ts === e.ts)),
+        'geç devralan telefonda önceki saatler kayboldu: ' + JSON.stringify([E4, E5])
+      );
       o.not('kanal okunamadan başlayan, saati geri telefon: çekim gelince sordu, onaylanınca devraldı, kendi takibini bırakmadı');
       await intikalDurdur(A5);
     }

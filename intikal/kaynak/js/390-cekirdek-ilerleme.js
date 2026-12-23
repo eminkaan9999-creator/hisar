@@ -897,7 +897,7 @@ async function ekranAcikTut() {
    gidiyordu. Uygulama az önce açıldıysa (konum daha gelmedi) ya da intikali kimin yürüttüğüne daha bakılmadıysa (080 yayinla) eski durum
    yayınlanmaz: araç komutanda geri sıçrıyor, süren konvoy sorulmadan devralınıyordu */
 function arkaPlanBildir() {
-  if (CS.basTOkunuyor || CS.devralBak || !lastFixT) return;
+  if (CS.basTOkunuyor || CS.devralBak || !lastFixT || fixGeri()) return;
   const arka = izciCalisiyor(),
     yuk = durumYuku(true, arka ? { ar: 1 } : { sp: 0 });
   sifrele(yuk)

@@ -259,6 +259,7 @@ body.hareket .ana-eta{display:flex;flex-direction:column;justify-content:center;
 :where(body.hareket) .ses-kure.sol{--ka:112px;--kust:calc(var(--hh,0px) + 12px)}
 /* yaprak açılıp haritada yer azalınca düğme kutusu, daha da azalınca hız çekilir (hız o zaman yapraktadır) */
 body.harita-dar :is(#fAra,#fKatman,#fBildir,.ana-pusula),body.hiz-dar .ana-hiz{display:none!important}
+body.harita-dar:is(.takipte,.komutan) .ana-fab:has(>#fOrtala.bagli){visibility:hidden} /* içi boş kutunun gölgesi ince bir çizgi olarak görünüyordu */
 :where(body.hiz-dar) .ses-kure.sol{--ka:16px}
 :where(body.harita-kisa) .ses-kure:not(.sol){--kust:calc(var(--hh,0px) + 12px);--kyan:70px}
 .ses-kure.tasi{transition:none;transform:translate(var(--kx,0px),var(--ky,0px)) scale(1.08)}
@@ -285,7 +286,7 @@ body.harita-dar :is(#fAra,#fKatman,#fBildir,.ana-pusula),body.hiz-dar .ana-hiz{d
 @keyframes ses-cizgi{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
 @keyframes ses-halka{from{opacity:.75;transform:none}to{opacity:0;transform:scale(1.42)}}
 @keyframes kure-don{to{transform:rotate(1turn)}}
-body:is(.ytAcik:not(.ytYolda),.tkAcik,.sarjda,.panel-buyuk) .ses-kure{display:none}
+body:is(.ytAcik:not(.ytYolda),.tkAcik,.sarjda,.panel-buyuk) .ses-kure,body.kure-dar .ses-kure:not(.dinliyor,.dusunuyor,.konusuyor){display:none}
 
 /* ── Yatay telefon: harita solda, yaprak sağ sütunda ── */
 @media (orientation:landscape) and (max-height:540px){

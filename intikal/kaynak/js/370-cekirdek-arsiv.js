@@ -300,6 +300,7 @@ try {
       sinifYaz(document.body, 'harita-dar', bos < 262);
       sinifYaz(document.body, 'hiz-dar', kalan < 116); // hız göstergesine de yer yok: hız yaprakta yazar (30)
       sinifYaz(document.body, 'harita-kisa', kalan < (fb ? fb.bottom - fb.top : 0) + 100); // ses düğmesi kutunun soluna geçer
+      sinifYaz(document.body, 'kure-dar', kalan < 82); // haber kartıyla yaprak arasında ona da yer yok: kartın altından ucu görünüyordu (31)
     } catch (_) {}
   };
   navOlc = ol;

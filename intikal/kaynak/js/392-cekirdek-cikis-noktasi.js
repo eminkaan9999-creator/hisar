@@ -234,8 +234,9 @@ async function devralGec() {
     const b = await cikisBaskaYurutuyor();
     if (b === undefined || watchId == null) return false;
     if (!b || (await (baskaIntikal(b.o) ? yeniKonvoyOnay(b) : devralOnay(b)))) {
-      CS.devralBak = 0;
       if (b && b.o.sb >= (CS.basT || 0)) store.set('it_basT', (CS.basT = b.o.sb + 1));
+      if (b && !baskaIntikal(b.o) && watchId != null) await devralKat(b.o);
+      CS.devralBak = 0;
       return watchId != null;
     }
     CS.devralBak = 0;
@@ -249,6 +250,23 @@ async function devralGec() {
   } finally {
     CIKIS.devSoru = 0;
   }
+}
+/* Geç devralınan takipte önceki yürütenin yayını (o) bu telefondakiyle birleşir: onun geçişleri, molaları ve not maddeleri alınır, bu telefonun
+   o arada yazdıkları eklenir; ikisinin de yazdığında onunki kalır (v260: hareket ve geçiş saatleri, komutanın gördüğü not siliniyordu) */
+async function devralKat(o) {
+  try {
+    if (o.y !== yon || !(await gzYayinUyar(o)) || watchId == null) return;
+    const E = Array.isArray(o.e) ? o.e : [],
+      M = Array.isArray(o.it) ? o.it : [];
+    EV = E.concat(EV.filter(e => !E.some(x => x.t === e.t && (e.t === 'mx' ? x.ts === e.ts : x.k === e.k))));
+    IT = M.concat(IT.filter(i => !M.some(x => x.id === i.id || (i.key && x.key === i.key))));
+    SIL = [...new Set([...SIL, ...(o.sil || [])])];
+    (o.g || []).forEach(k => gecilen.add(k));
+    maddeTazele();
+    saveProg();
+    render(false);
+    await izciDevral(o);
+  } catch (_) {}
 }
 // Yeni intikal (hızlı konvoy, plan) yoldaki konvoyunkinin yerine geçecekse sorulur. true: devam
 const yeniKonvoyOnay = b =>

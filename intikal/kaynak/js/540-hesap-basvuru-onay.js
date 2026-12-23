@@ -535,11 +535,16 @@ function sonFixGeriYukle() {
     const s_ = store.get('it_sonFix');
     if (s_ && s_.ll && !lastFix && Date.now() - s_.t < 5 * 60000) {
       lastFix = s_.ll;
-      lastFixT = s_.t;
+      lastFixT = CS.geriFix = s_.t;
       if (s_.sp != null) speed = Date.now() - s_.t < 15000 ? s_.sp : 0;
       render(false);
     }
   } catch (_) {}
+}
+/* Bilinen konum kayıttan geri yüklenen mi (uygulama yeni açıldı, daha konum gelmedi): yayında yeni konum gibi gitmez (080 durumYuku), yoksa
+   araç komutanda telefonun kilitlendiği yere geri götürülüyordu (v260: kilidi açıp konum gelmeden mola vermek) */
+function fixGeri() {
+  return !!lastFixT && lastFixT === CS.geriFix;
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible')

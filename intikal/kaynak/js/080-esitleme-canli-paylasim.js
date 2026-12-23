@@ -47,7 +47,8 @@ function cihazKimlik() {
 }
 /* Takip telefonunun yayın yükü (biçim v220 ile ortak: {y,p,g,e,it,sil,kk,va,ll,sp,t,sc,sad,sb}; yeni alanlar: cid, ia: hesabın
    arka plan konumu okuma anahtarı, 230).
-   kt: konumun alındığı an (t yayının anıdır; GPS'i kesilen telefonda eski konum "az önce" görünmesin, v259)
+   kt: konumun alındığı an (t yayının anıdır; GPS'i kesilen telefonda eski konum "az önce" görünmesin, v259). Uygulama yeni açıldıysa ve konum
+   daha gelmediyse 0, ll boş (540 fixGeri): izleyen telefon aracı bildiği yerde tutar
    ar: telefon kilitli, konumu arka plandan gidiyor (230): izleyen telefon yeri oradan okur
    iid: intikalin kimliği, gpv: güzergahının sürümü, gz: güzergahı ve notu (yalnız sunucudaki güzergah satırında yarınki plan dururken): başka
    intikalin geçişleri izleyenin yüklü güzergahına yazılmasın (150 gzYayinUyar).
@@ -74,10 +75,10 @@ function durumYuku(tam, ek) {
         return null;
       }
     })(),
-    ll: lastFix,
+    ll: fixGeri() ? null : lastFix,
     sp: lastFixT && Date.now() - lastFixT > 30000 ? 0 : speed,
     t: Date.now(),
-    kt: lastFixT || 0,
+    kt: fixGeri() ? 0 : lastFixT || 0,
     sc: k.c || '',
     sad: k.ad || '',
     sb: CS.basT || store.get('it_basT') || 0,

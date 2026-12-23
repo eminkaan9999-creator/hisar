@@ -115,7 +115,8 @@ böyle kurulmaz. v257'de ana ekran baştan tasarlandı (kullanıcı: "iç tasar�
   yüzen her şey bunlara göre durur. Gövdeye değil, yalnız kullanan öğelere yazılır (`OLCU_KIM`): değişkeni kullanan yeni öğe oraya eklenir.
   Yüzen düğmeler üst üste binmez: yaprak açılınca haritada yer kalmadıysa (`body.harita-dar`) kutuda yalnız "Konumuma git", üstteki
   bantlarla birlikte daha da daraldıysa (`hiz-dar`) hız göstergesi çekilir, hız yapraktan okunur; yolda üstteki kartlar büyüyüp kutunun
-  altında yer kalmayınca (`harita-kisa`) ses düğmesi kutunun soluna geçer. Üstte açılan her bant (uyarı, yeni sürüm, ölçme şeridi) boyunu
+  altında yer kalmayınca (`harita-kisa`) ses düğmesi kutunun soluna geçer, haber kartıyla yaprak arası ona da yetmiyorsa (`kure-dar`)
+  gizlenir. Üstte açılan her bant (uyarı, yeni sürüm, ölçme şeridi) boyunu
   `--bant-ust`a yazar (`js/440`; sonradan kurulan bant `bantIzle(öğe)` ile eklenir), düğme kutusu onun altından başlar.
   Yatayda bantlar (`.bant`, `.ana-uyari`) yalnız haritanın üstündedir; panel sağ sütundur (`--yan`).
 - **iPhone'da ekranın altı** (v253, `css/00`, `js/005` `EKRAN`): ana ekrana eklenen uygulamada iOS ilk açılışta sayfaya üst şerit kadar kısa
@@ -206,11 +207,13 @@ telefonu, başka telefonun süren intikalinde açılışta izleme kipine geçer 
   - Arka plan konumu çalışıyorsa (230 `izciCalisiyor`: son 15 dakikada konum geldi; ya da en çok bir gün önceki son konum, telefonun durduğu
     yerdedir) "duraklatıldı", "yeniden başladı" bildirimi gitmez, hız 0 yazılmaz; yayın `ar: 1` taşır (390 `arkaPlanBildir`, 080 `durumYuku`). Son
     konum `it_izci.k`de saklanır: uygulama az önce açıldıysa da bilinir. Kanala daha bakılmadıysa ya da konum gelmediyse (iki saniyelik bakış,
-    yeniden yükleme) hiç yayın gitmez: eski yerle giden yayın aracı komutanda geri sıçratıyordu.
+    yeniden yükleme) hiç yayın gitmez: eski yerle giden yayın aracı komutanda geri sıçratıyordu. Açılışta kayıttan geri yüklenen konum da yayında
+    yeni konum gibi gitmez (540 `fixGeri`: `ll` boş, `kt` 0; izleyen aracı bildiği yerde tutar).
   - İzleyen telefon `ar` görünce (`CS.uzakArka`) yeri beklemeden arka plandan okur (15 sn'de bir; `izciIzlenen`). Olay yazmaz, yalnız gösterir (380):
     hareket ve geçişler izdeki saatle (`izlenenGecis`), moladan kalkış (`izlenenMola`), varış (`izlenenVaris`); bilgi notuna da girer (`gorMadde`).
     Olayı ve bildirimi yürüten telefon, kilidi açılınca aynı saatle yazar (393 `syGecmisVaris`, `bitiseKoy`). Yer arka plandan geldikçe yedek
-    kaynağa bakılmaz, takip devralınmaz.
+    kaynağa bakılmaz, takip devralınmaz. Moladan kalkış iki konum üst üste görülünce sayılır, konumlar izde de aranır (çoktan yoldayken açılan
+    komutan telefonu dakikalarca "Konaklama" yazıyordu); mola sürerken araç yürütülmez, hızı 0'dır (090).
   - **Duran araç susmuş değildir**: araç durunca Traccar da uyur (sunucudaki kayıtta giderken en çok 3 dakikalık, dururken 8 saate varan ara).
     Son yerinde duran araçta "Konum yok" yazmaz, "konum gelmiyor" uyarısı çıkmaz (230 `uzakDurur`, `izUyur`; 480 `aracSustu`; en çok 6 saat).
     Traccar'ın son konumu başka yerdeyse kapanmıştır: duruyor sanılmaz.
@@ -219,15 +222,16 @@ telefonu, başka telefonun süren intikalinde açılışta izleme kipine geçer 
     Bitişin yanından geçen yol bitiş sayılmaz (393 `syBitiste`).
   - Yan yoldaki noktaya girip aynı yoldan dönen güzergahta ilerleme kavşağa dek durmaz (050 `projeArac`: aracın yolunun çizgideki ikinci kolu).
   - Takip başka telefona alınınca kilitliyken gidilen yol, önceki yürütenin arka plan izinden okunur (230 `izciDevral`): üç saat önce geçilen
-    noktalar devralma saatiyle yazılıyordu. Önceki yürüten 6 saat içinde açılırsa takibi bırakır (090 `devredilsinMi`).
+    noktalar devralma saatiyle yazılıyordu. Önceki yürüten 6 saat içinde açılırsa takibi bırakır (090 `devredilsinMi`). Çekimsiz başlayıp
+    sonradan devralan telefonda önceki yürütenin geçişleri, molaları ve maddeleri bu telefondakiyle birleşir (392 `devralKat`).
   - Yeni izleme temiz başlar (230 `izlemeTemiz`): önceki konvoyun izi, saatleri, kimliği kalmaz; konvoyun kimliği bilinmeden iz okunmaz (`CS.izleOk`).
     Takip ya da izleme kapanırken okunmakta olan yayın işlenmez (090 `uzakIsle`): yürüten varışı yazıyor, kendi eski yayını onu siliyordu.
   - Android'de kilitli sayfa bir süre yaşar ve eski konumla yayın gönderir: haritadaki yerden eski konum aracı geri götürmez, yayının yalnız
     olayları ve notu alınır (090 `arkaYeni`). Yürütenin yazdığı varış saati, araç durdukça bu telefonda kaydırılır (100 `uzakVaris`); planlanan ya
     da süren konaklama gecikme sayılmaz (`uzakGece`).
   - Eski, ortak kimlikle kurulu Traccar'ın izi, konvoyla en son aynı anda bilinen yere göre alınır ya da alınmaz (230 `izciBenim`).
-  - Sınama: `arka-plan.mjs` `kilit, gecbas, ortak, varis, duran, molada, ozel, yan, olu, temiz, kisa, dur, uzun, saat, oncu, yakin` (son dokuzu
-    `kilitliYol` düzeneğiyle), `konaklama.mjs gecikme`.
+  - Sınama: `arka-plan.mjs` `kilit, gecbas, ortak, varis, duran, molada, ozel, yan, olu, temiz, kisa, tahmin, dur, uzun, saat, oncu, yakin` (son
+    onu `kilitliYol` düzeneğiyle), `konaklama.mjs gecikme`.
 - Bilgi notu uygulama içinden konvoya mesaj olarak da gider (aynı metin bir kez); 2000 harften uzun not parçalara bölünür,
   komutanın telefonu birleştirir ve kişinin ayrıntısında "son bilgi notu" olarak gösterir.
 

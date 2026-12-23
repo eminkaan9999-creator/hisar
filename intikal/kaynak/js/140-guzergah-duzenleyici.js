@@ -79,6 +79,19 @@ function gzrSatirlar(L, on) {
     '</div>'
   );
 }
+/* "Konaklama" satırı (düzenleyici ve plan): aradaki noktalardan biri; sonraki varış saatlerine gece eklenir (252 konakliVaris).
+   L: [{ kod, ad, kon }]. İki noktalı güzergahta satır yoktur */
+function gzrKonakYaz(sel, L) {
+  const A = L.slice(1, -1);
+  gizle(sel.closest('.liste'), !A.length && sel.id !== 'dzKonak');
+  gizle(sel.closest('.satir'), !A.length);
+  htmlYaz(
+    sel,
+    '<option value="0">Yok</option>' +
+      A.map((x, i) => '<option value="' + (i + 1) + '">' + esc(x.kod + ' ' + (x.ad || '')) + '</option>').join('')
+  );
+  sel.value = String(1 + A.findIndex(x => x.kon));
+}
 // Listeye tutamaktan sürükleyerek sıralama bağlar: sürüklerken yalnız transform değişir, sayfa kaymaz (tutamakta touch-action:none);
 // pencere gövdesinin kenarına gelince liste kendiliğinden kayar; bırakınca tasi(eski, yeni) bir kez çağrılır. Ok tuşları da taşır.
 function gzrSiralama(kap, tasi) {
@@ -199,6 +212,10 @@ function dzListe() {
   $('dzListe').innerHTML = gzrSatirlar(
     P.map((p, i) => ({ kod: yon === 'G' ? p[0] : p[1], ad: p[2] || '', uc: i === 0 || i === N - 1, sil: i > 0 && i < N - 1 })),
     'dz'
+  );
+  gzrKonakYaz(
+    $('dzKonak'),
+    P.map(p => ({ kod: yon === 'G' ? p[0] : p[1], ad: p[2], kon: +p[6] === 2 }))
   );
   yaz($('dzSay'), N + ' durak');
 }
@@ -1152,6 +1169,11 @@ $('dzListe').addEventListener('input', e => {
     p = g && DZ.taslak && DZ.taslak[+g.dataset.i];
   if (!p) return;
   p[2] = g.value;
+  DZ.kirli = true;
+});
+$('dzKonak').addEventListener('change', e => {
+  if (!DZ.taslak) return;
+  DZ.taslak.forEach((p, i) => (p[6] = i && i === +e.target.value ? 2 : +p[6] === 2 ? 0 : p[6]));
   DZ.kirli = true;
 });
 $('dzListe').addEventListener('keydown', e => {

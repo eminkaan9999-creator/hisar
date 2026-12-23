@@ -639,6 +639,16 @@ function nextIdx() {
   for (let k = 0; k < WPD.length; k++) if (st(k) === 'sir') return k;
   return -1;
 }
+/* Önümüzdeki nokta (-1: yok): hizasından daha geçilmemiş ilk nokta. nextIdx noktanın 1,5 km çevresinde bir sonrakini verir (haritada nokta
+   "buradayız" görünür); bant, şarj ekranı, listeler ve asistan bunu kullanır: v258'de bant noktaya 1,5 km kala bir sonrakini yazıyor, son
+   1,5 km'de boş kalıyordu */
+function onNokta() {
+  if (varisVar()) return -1;
+  for (let k = 1; k < WPD.length; k++) if (st(k) !== 'gec' && (WPD[k] > prog || k === last())) return k;
+  return -1;
+}
+// Araç k noktasında mı (şimdi): çevresinde ve ona 300 m'den çok kalmamış (070 noktaOnde)
+const noktadaMi = k => st(k) === 'bur' && !noktaOnde(k);
 // Bulunulan (burada) ilk nokta
 function curIdx() {
   for (let k = 0; k < WPD.length; k++) if (st(k) === 'bur') return k;

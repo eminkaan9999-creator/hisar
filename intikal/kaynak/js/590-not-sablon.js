@@ -160,7 +160,7 @@ function notMetniSb() {
       return;
     }
     if (x.tip === 'olay') {
-      ek((bs ? bs + ';\n' : '') + (otoB ? nbOlay(V) : ic) + (tn >= 1 ? '\n(Tamamlayıcı Not-' + tn + ')' : ''));
+      ek((bs ? bs + ';\n' : '') + (otoB ? nbOlay(V) : ic || nbOlay(V)) + (tn >= 1 ? '\n(Tamamlayıcı Not-' + tn + ')' : ''));
       return;
     }
     if (otoB && x.id === 'by') {

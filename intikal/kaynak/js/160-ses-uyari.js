@@ -335,6 +335,7 @@ function sesAc() {
 function sesNoktaSil() {
   for (const a in SES.son) if (/^(y5|y1|gec)\d/.test(a)) delete SES.son[a];
   SES.hazirlik = '';
+  CS.yakinK = -1; // "… noktasına 2 km kaldı" da (100)
 }
 // Her konumda çağrılır (çekirdek): sıradaki kontrol noktasına 5 km ve 1 km kala bir kez sesli uyarır. Uyarının sesi 2 km önceden
 // hazırlanır (yaklaşırken "geçildi" sözü de)

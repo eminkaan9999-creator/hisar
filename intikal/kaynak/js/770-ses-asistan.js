@@ -202,15 +202,6 @@ const AS_SAYI = {
   altmis: 60,
   doksan: 90
 };
-// Rakamla ya da yazıyla söylenen sayıyı çözer ("on beş" → 15)
-function asSayi(t) {
-  t = String(t || '').replace(/\s+/g, '');
-  if (/^\d+$/.test(t)) return +t;
-  if (AS_SAYI[t] != null) return AS_SAYI[t];
-  for (const a of ['onbes', 'yirmi', 'otuz', 'kirk', 'elli', 'on'])
-    if (t.startsWith(a) && AS_SAYI[t.slice(a.length)] != null) return AS_SAYI[a] + AS_SAYI[t.slice(a.length)];
-  return null;
-}
 const AS_KONAK = /konakla|gecele(y|m)|gece\w* burada|burada (bu )?(gece\w*|sabahla\w*|yatac\w*|yatiyor\w*|uyuyac\w*)|sabaha kadar bura/;
 /* Sözdeki kalkış saati (ms; yoksa 0): "sabah altıda", "yarın sekiz buçukta", "kalkış 06:30", "akşam dokuzda". s: asSade metni. Süre ("iki
    saat sonra", "on dakika") kalkış saati değildir. En az 3 saat sonrası alınır; "iki gece" günü ileri atar */
@@ -1315,7 +1306,7 @@ function onerHesap() {
     });
   } catch (_) {}
   try {
-    const n = nextIdx();
+    const n = onNokta();
     if (n >= 0) {
       const d = WPD[n] - prog;
       if (d > 250 && d < 3000) {

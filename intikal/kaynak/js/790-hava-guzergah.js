@@ -3,6 +3,11 @@
 // ham: noktaların saatlik tahmini; L: varış saatine denk gelen tahmin ({k, ts, c, t, y, kar, g, risk}); yuk: alım sürüyor;
 // ns: güzergah her değiştiğinde artar (eski güzergah için gelen yanıt yok sayılır)
 const HZC = { t: 0, key: '', ham: null, L: null, yuk: false, ns: 0 };
+// Önümüzdeki noktaların havası, yalnız intikal sürerken ya da izlenirken: durdurulan intikalin ve geçmiş saatlerin uyarısı kalmaz (v259: saatler
+// önce durdurulan intikal için "yolda dikkat: saat 03.13 civarı" deniyordu)
+function hzcYol() {
+  return watchId != null || CS.izle ? (HZC.L || []).filter(x => !gecilen.has(x.k) && x.ts > Date.now() - 30 * 60000) : [];
+}
 // Noktadaki riskin adı (yoksa boş)
 function hzcRisk(x) {
   const c = x.c;
@@ -85,7 +90,9 @@ async function hzcGetir(zorla) {
     }
     hzcHesap();
   } catch (e) {
-    if (pencereAcikMi('ovHvz')) hzcListe();
+    // bağlantı yok: eldeki tahmin yeni varış saatlerine göre eşlenir
+    if (HZC.ham && HZC.key.split(':')[0] === yon) hzcHesap();
+    else if (pencereAcikMi('ovHvz')) hzcListe();
   }
 }
 // Her noktaya tahmini varış saatine en yakın saatin tahminini eşler
@@ -133,8 +140,8 @@ function hzcCiz() {
   havaIskelet();
   const el = $('hvYol');
   if (!el) return;
-  const L = HZC.L || [];
-  if (!L.length || !(watchId != null || CS.izle)) {
+  const L = hzcYol();
+  if (!L.length) {
     gizle(el, true);
     if (pencereAcikMi('ovHvz')) hzcListe();
     return;
@@ -160,7 +167,7 @@ function hzcCiz() {
 function hzcListe() {
   const el = $('hzT');
   if (!el) return;
-  const L = HZC.L || [],
+  const L = hzcYol(),
     izliyor = watchId != null || CS.izle;
   htmlYaz(
     el,

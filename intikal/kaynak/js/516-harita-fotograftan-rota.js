@@ -104,7 +104,7 @@ function frAdaylar(metin) {
         let t = p
           // \b Türkçe harfleri tanımaz: "Ilıca"nın başındaki "Il" kelime sanılıyordu (v259)
           .replace(/(^|\P{L})[A-ZÇĞİÖŞÜ]{1,4}[- ]?\d+[A-Z]?(?![\p{L}\d])/gu, '$1 ') /* YKN-1, KN3, D400 */
-          .replace(/\d+([.,:]\d+)*(\s*(km|kilometre|m|dk|sa|saat)(?!\p{L}))?/giu, ' ')
+          .replace(/(?:(^|\P{L})saat\s*)?\d+([.,:]\d+)*(\s*(km|kilometre|m|dk|sa|saat)(?!\p{L}))?/giu, '$1 ')
           .replace(/[^A-Za-zÇĞİÖŞÜçğıöşüÂâÎîÛû' ]/g, ' ')
           .replace(
             /(^|\P{L})(?:kavşağı|kavsagi|kavşak|kontrol|noktası|noktasi|mola|yeri|istikameti|istikamet|yolu|çıkışı|girişi|il|ilçe|köyü|koyu|merkezi|merkez|kışla|kislasi|kışlası|tabur|tugay|bölük)(?!\p{L})/giu,

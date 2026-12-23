@@ -46,7 +46,7 @@ function kdSatir(o) {
     }
   } catch (_) {}
   const bekler = o._dis || !gecilen.has(0) || o.tur === 'kisi' || o.tur === 'bagimsiz'; // hareketi bekleyen araç molada değildir
-  if (r.kopuk) r.d = ['kopuk', 'Sinyal yok'];
+  if (r.kopuk) r.d = ['kopuk', 'Konum yok'];
   else if (o._var) r.d = ['var', 'Varıldı'];
   else if (kdArizada(o)) r.d = ['ariza', 'Arıza'];
   else if (kon && (o.sp <= 1.5 || yas > 10 * 60000)) r.d = ['mola', 'Konaklama'];
@@ -85,14 +85,14 @@ function kdAna() {
 function kdAnaSatir(a) {
   const tot = CUM[CUM.length - 1],
     m = yolMola(),
-    r = { o: a, kopuk: !a.ben && Date.now() - a.t > 10 * 60000 && !konakUykusu() && !varisVar() };
-  if (r.kopuk) r.d = ['kopuk', 'Sinyal yok'];
+    r = { o: a, kopuk: !a.ben && yayinKesik() && !varisVar() }; // üstteki bantla aynı sınır ve söz (100)
+  if (r.kopuk) r.d = ['kopuk', 'Konum yok'];
   else if (varisVar() || (gecilen.has(0) && tot - prog < 300)) r.d = ['var', 'Varıldı'];
   else if (m) r.d = ['mola', m.kon ? 'Konaklama' : 'Mola'];
   else r.d = [a.sp > 1.5 ? 'yolda' : 'dur', a.sp > 1.5 ? 'Yolda' : 'Duruyor'];
   if (m && m.kon && r.d[0] === 'mola') r.not = konakYazi(m); // "Kalkış yarın 08.00"
   try {
-    const n = nextIdx();
+    const n = onNokta();
     if (n >= 0 && r.d[0] !== 'var') {
       const e = eta(n);
       r.sir = kod(n) + ' ' + ad(n) + ' · ' + km(Math.max(0, WPD[n] - prog)) + (e && isFinite(e) && !r.kopuk ? ' · ~' + saatGun(e) : '');

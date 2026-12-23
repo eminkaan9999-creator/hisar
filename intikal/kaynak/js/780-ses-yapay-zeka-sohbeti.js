@@ -56,7 +56,7 @@ function yzBaglam() {
   } catch (_) {}
   try {
     if (asIntikalVar()) {
-      const n = nextIdx();
+      const n = onNokta();
       b.intikal = { kalan_km: Math.round((WPD[WPD.length - 1] - prog) / 1000), tahmini_varis: saatGun(eta(ORD.length - 1)) };
       b.intikal.kalan_km = Math.round(kalanYol(WPD[last()]) / 1000); // ekrandaki kalan yol (güzergah dışındayken de)
       if (n >= 0) b.intikal.siradaki = { kalan_km: Math.round(asNoktayaKalan(n) / 1000), saat: saatGun(eta(n)) };
@@ -92,7 +92,7 @@ function yerelSohbet(ham) {
   let durum = '';
   try {
     if (asIntikalVar()) {
-      const n = nextIdx();
+      const n = onNokta();
       if (n >= 0) durum = ' Konvoy yolda; sıradaki nokta ' + ad(n) + ', ' + asKm(asNoktayaKalan(n)) + ' kaldı.';
     }
   } catch (_) {}
@@ -333,7 +333,7 @@ function asOnceSay(is, k, ham) {
 }
 // Sıradaki n noktasına kalan yol (m): ekrandaki bantla aynı (100 bantYol); güzergah dışındayken planın metresi yanlıştı (v259)
 function asNoktayaKalan(n) {
-  return n === nextIdx() && bantYol != null ? bantYol : Math.max(0, WPD[n] - prog);
+  return n === onNokta() && bantYol != null ? bantYol : Math.max(0, WPD[n] - prog);
 }
 // Güzergahta adı söylenen, geçilmemiş nokta (-1: yok)
 function asNoktaBul(ad_) {
@@ -388,7 +388,7 @@ async function asistanYap(k, ham) {
     case 'sonraki': {
       if (!asIntikalVar()) return asKonus(yok);
       const b = asYolBitti(),
-        n = nextIdx(),
+        n = onNokta(),
         g = k.gec && EV.filter(e => e.k > 0 && e.k < last() && e.t === 'gec' && gecilen.has(e.k)).sort((x, y) => y.k - x.k)[0];
       let t = !k.gec ? '' : g ? 'Son geçilen nokta ' + kod(g.k) + ' ' + ad(g.k) + ', ' + saatSoz(g.ts) + '. ' : 'Henüz nokta geçilmedi. ';
       if (b) return asKonus(t + b);
@@ -492,7 +492,8 @@ async function asistanYap(k, ham) {
         havaCumle(HAVA.l[0]) +
         eski +
         '.';
-      const r = (HZC.L || []).find(x => x.risk);
+      const yol = hzcYol(), // 790
+        r = yol.find(x => x.risk);
       if (r)
         t +=
           ' Yolda dikkat: ' +
@@ -504,8 +505,8 @@ async function asistanYap(k, ham) {
           ', ' +
           Math.round(r.t) +
           ' derece.';
-      else if (HZC.L && HZC.L.length) {
-        const s = HZC.L[HZC.L.length - 1];
+      else if (yol.length) {
+        const s = yol[yol.length - 1];
         t +=
           (s.k === last() ? ' Varışta ' : ' ') +
           ad(s.k) +
@@ -762,7 +763,7 @@ async function asistanYap(k, ham) {
       try {
         if (asIntikalVar() && asYolBitti()) t += ' ' + asYolBitti();
         else if (asIntikalVar()) {
-          const n = nextIdx();
+          const n = onNokta();
           if (n >= 0)
             t +=
               ' Sıradaki nokta ' + kod(n) + ' ' + ad(n) + ', ' + asKm(asNoktayaKalan(n)) + '. Tahmini varış ' + saatSoz(eta(last())) + '.';
@@ -912,7 +913,7 @@ async function asistanYap(k, ham) {
       try {
         if (biten) t += ' ' + biten;
         else if (konvoy) {
-          const n = nextIdx();
+          const n = onNokta();
           if (n >= 0) t += ' Sıradaki nokta ' + kod(n) + ' ' + ad(n) + ', ' + asKm(asNoktayaKalan(n)) + ' ileride.';
         }
       } catch (_) {}

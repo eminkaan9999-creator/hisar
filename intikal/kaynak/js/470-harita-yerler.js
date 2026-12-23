@@ -347,7 +347,7 @@ function poiDetay(p) {
     const ileri = p.d - prog;
     g += Math.abs(ileri) > 50 ? gos(ileri > 0 ? 'İleride' : 'Geride', poiMesafe(Math.abs(ileri))) : gos('Güzergahta', 'Burada');
     g += gos('Yoldan', poiMesafe(p.off));
-    if (ileri > 500) g += gos('Varış', saatGun(yolaDevam() + (ileri / ortHiz()) * 1000));
+    if (ileri > 500) g += gos('Varış', saatGun(yolaDevam() + (ileri / ortHiz(ileri)) * 1000));
   } else {
     const bz = yerKonumum();
     if (bz) g += gos('Kuş uçuşu', poiMesafe(hav(bz, p.ll)));

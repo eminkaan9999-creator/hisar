@@ -38,14 +38,16 @@ function cikisPay(k) {
     dog = k.dog || 0;
   return Math.max(e.k === 'ben' && !(e.dog <= CIKIS.kesin) && !(dog > e.dog * 0.6) ? 10 : CIKIS.yakin, dog);
 }
-/* Bulunulan yere göre çıkış kararı ({is, d: plandaki çıkışa uzaklık (m), geride: arkada kalan ara nokta sayısı}):
-   'kal' plandaki çıkış doğru · 'tasi' YÇN buraya · 'sor' uzak, önce sorulur · 'donus' varış noktasındayız, dönüş yönü */
+/* Bulunulan yere göre çıkış kararı ({is, d: plandaki çıkışa uzaklık (m), dn: varışa uzaklık, geride: arkada kalan ara nokta sayısı}):
+   'kal' plandaki çıkış doğru · 'tasi' YÇN buraya · 'sor' uzak, önce sorulur · 'donus' varış noktasındayız, dönüş yönü.
+   Çıkıştan bu telefonla ayrılıp varışa yaklaşmış araç dönüyor değildir, düğmeye geç basılmıştır (v259: varışa 2 km kala basınca varış
+   siliniyor, sormadan dönüş yönü açılıyordu) */
 function cikisKarar(k) {
   const n = last(),
     d = hav(k.ll, noktaYeri(0)),
     dn = hav(k.ll, noktaYeri(n));
   if (d <= cikisPay(k)) return { is: 'kal', d, geride: 0 };
-  if (dn < CIKIS.varis && dn * 3 < d) return { is: 'donus', d, geride: 0 };
+  if (dn < CIKIS.varis && dn * 3 < d && !(dn > 500 && cikistanAyrildi())) return { is: 'donus', d, dn, geride: 0 };
   // çıkıştan bu telefonla ayrılınmış: hangi yolda olursa olsun çıkış doğrudur, güzergah gidilen yola uyarlanır (393)
   if (cikistanAyrildi()) return { is: 'kal', d, geride: 0 };
   const r = projeSurekli(k.ll, 0);
@@ -146,10 +148,11 @@ async function cikisUygula(k, elle, oto) {
         ' uzakta. "Evet" derseniz YÇN bulunduğunuz yer olur' +
         (c.geride ? '; arkada kalan ' + c.geride + ' nokta güzergahtan çıkar' : '') +
         '.'
-      : c.is === 'donus' && oto
-        ? 'Varış noktasındasınız (' +
-          ad(last()) +
-          '). "Evet" derseniz ' +
+      : c.is === 'donus' && (oto || c.dn > 1000)
+        ? (c.dn > 500
+            ? 'Varış noktasına (' + ad(last()) + ') ' + kmYaz(c.dn) + ' uzaktasınız'
+            : 'Varış noktasındasınız (' + ad(last()) + ')') +
+          '. "Evet" derseniz ' +
           (yon === 'G' ? 'dönüş' : 'gidiş') +
           ' yönü açılır ve YÇN bulunduğunuz yer olur.'
         : '';
@@ -448,7 +451,7 @@ function cikisNotYaz() {
     yaz(
       $('notYcnYazi'),
       c.is === 'donus'
-        ? 'Varış noktasındasınız. Dönüş notu için YÇN burası olsun.'
+        ? 'Varış noktası' + (c.dn > 500 ? 'nın yanındasınız' : 'ndasınız') + '. Dönüş notu için YÇN burası olsun.'
         : 'YÇN haritada ' + kmYaz(c.d) + ' uzakta (' + ad(0) + '). Buradan çıkıyorsanız düzeltin.'
     );
 }

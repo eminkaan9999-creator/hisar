@@ -81,6 +81,23 @@ async function basTTazele() {
     CS.basTOkunuyor = 0;
   }
 }
+/* Açılışta kendiliğinden süren takip, ilk yayından önce kanaldaki son yayına bakar (en çok 5 sn; yayın onu bekler): uygulama kapalıyken
+   intikali başka telefon devraldıysa bu telefon o satırın üstüne kendi eski ilerlemesini yazıyordu (v259). Devralan yayının yaşına
+   bakılmaz: intikal onunladır */
+async function acilisOku() {
+  CS.basTOkunuyor = 1;
+  try {
+    const s = await Promise.race([sbSatirOku(), new Promise(r => setTimeout(r, 5000))]),
+      o = s ? await coz(s.veri) : null;
+    CS.basTOkunuyor = 0;
+    if (!o || typeof o.p !== 'number' || watchId == null) return;
+    if (baskaCihaz(o) && o.sb > CS.basT && !baskaIntikal(o)) await takibiDevret(o);
+    else await uzakIsle(s.veri, s.t);
+  } catch (_) {
+  } finally {
+    CS.basTOkunuyor = 0;
+  }
+}
 // Süren takibin başlangıç damgasını, kanaldaki başka cihazınkinden büyük yapar
 function basTDuzelt(o) {
   if (o.sb > (CS.sbGor || 0)) CS.sbGor = o.sb;
@@ -256,20 +273,34 @@ if ('serviceWorker' in navigator) {
     else if (e.data && e.data.bildirim) bildirimdenAc(e.data.bildirim);
   });
 }
+// Yayın başka bir cihazın mı (aynı hesabın iki cihazı cihaz kimliğiyle ayrılır, R3-06); gönderen ya da bu telefon bilinmiyorsa değil
+function baskaCihaz(o) {
+  const ben = (kimBilgi() || {}).c;
+  return !!(o && o.sc && ben) && (o.sc !== ben || (!!o.cid && o.cid !== cihazKimlik()));
+}
 /* Takip telefonu başka bir cihazın yayınını gördüğünde takibi bırakmalı mı (devralma). Kural v220 ile uyumlu: daha sonra
-   başlayan (sb büyük) kazanır; yeni sürümler aynı hesabın iki cihazını cihaz kimliğiyle (cid) ayırır (R3-06). */
+   başlayan (sb büyük) kazanır */
 function devredilsinMi(o) {
-  const ben = (kimBilgi() || {}).c,
-    b0 = CS.basT || store.get('it_basT') || 0;
-  if (!o || !o.sc || !ben) return false;
-  const baskaCihaz = o.sc !== ben || (!!o.cid && o.cid !== cihazKimlik());
+  const b0 = CS.basT || store.get('it_basT') || 0;
   /* damgalar eşitse (ikisi de aynı eski yayına göre düzeltilmiş) kimliği büyük olan cihaz sürdürür: ikisi birden yürütüp aynı satıra
      yazmasın (v248) */
-  if (!baskaCihaz || !(o.sb > b0 || (o.sb === b0 && o.cid > cihazKimlik()))) return false;
+  if (!baskaCihaz(o) || !(o.sb > b0 || (o.sb === b0 && o.cid > cihazKimlik()))) return false;
   /* tazelik: sunucu zamanı varsa ona, yoksa (eski yol) gönderenin saatine bakılır. Sunucu zamanı bu telefonun saatiyle,
      kendi satırından ölçülen farkla (CS.saatFark) karşılaştırılır: saati ileri olan telefon da devralmayı görür (R3-06) */
   const yas = o._st ? Date.now() + saatFarki() - o._st : Date.now() - o.t;
-  return yas < 10 * 60000;
+  return yas < 10 * 60000 || konvoyKonakta(o); // geceyi konaklamada geçiren yayın sabah eskidir, intikal yine onundur
+}
+// Takibi bırakır, devralan telefonu izler
+async function takibiDevret(o) {
+  CS.devir = 1;
+  try {
+    await startStop();
+  } finally {
+    CS.devir = 0;
+  }
+  toast('Konvoy takibi ' + (o.sad || 'başka bir telefon') + ' tarafından devralındı');
+  soyle('Konvoy takibi devredildi.');
+  if (!CS.izle) izlemeBaslat();
 }
 /* İzlenen konvoyun yeni olayları duyurulur (v259): son 10 dakikanınkiler sırayla hepsi (hareket ve mola dahil); daha eskilerin, bu oturumda
    aynı intikalin yayını zaten işlenmişse yalnız sonuncusu. Önceden bir yayındaki olayların yalnız sonuncusu söyleniyor, ilk olay (hareket)
@@ -309,16 +340,7 @@ async function uzakIsle(txt, sunucuT) {
       return basTDuzelt(o);
     }
     try {
-      if (devredilsinMi(o)) {
-        CS.devir = 1;
-        await startStop();
-        CS.devir = 0;
-        toast('Konvoy takibi ' + (o.sad || 'başka bir telefon') + ' tarafından devralındı');
-        soyle('Konvoy takibi devredildi.');
-        try {
-          if (!CS.izle && typeof izlemeBaslat === 'function') izlemeBaslat();
-        } catch (_) {}
-      }
+      if (devredilsinMi(o)) await takibiDevret(o);
     } catch (_) {}
     return;
   }
@@ -379,6 +401,12 @@ async function uzakIsle(txt, sunucuT) {
     const ek = EV.filter(e => !(o.e || []).some(x => x.k === e.k && x.t === e.t && (e.t !== 'mx' || x.ts === e.ts)));
     o.e = (o.e || []).concat(ek);
   }
+  /* aynı yönde yeni bir intikal (hareketi silinmiş ya da 10 dakikadan çok sonraya yazılmış): öncekinin geçilen yolu çizilmez (v259: gidiş,
+     dönüş ve ikinci gidişten sonra haritada kilometrelerce fazla çizgi kalıyordu) */
+  const hrk = L_ => (L_ || []).find(e => e.k === 0 && e.t === 'gec'),
+    h0 = hrk(EV),
+    h1 = hrk(o.e);
+  if (h0 && (!h1 || h1.ts - h0.ts > 600000)) izSifirla();
   prog = pp;
   gecilen = new Set(o.g);
   EV = o.e || [];

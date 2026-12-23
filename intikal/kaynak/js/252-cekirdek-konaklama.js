@@ -96,7 +96,7 @@ function konakYazi(m) {
   const g = Date.now() - m.kalk;
   return 'Kalkış ' + saatGun(m.kalk) + (g > 15 * 60000 ? ' · ' + sureYaz(g) + ' geçti' : '');
 }
-// [a, b] aralığına düşen konaklama süresi (ms): öğrenilen varış sapmasına girmez (450)
+// [a, b] aralığına düşen konaklama süresi (ms): araç izninin 36 saatine sayılmaz (670)
 function konakPayi(a, b) {
   return EV.reduce((t, e) => (e.t === 'mx' && e.kon ? t + Math.max(0, Math.min(b, e.bit || Date.now()) - Math.max(a, e.ts)) : t), 0);
 }
@@ -139,14 +139,35 @@ function konakYaz(e, kalk, haber) {
   render(false);
   noktaDugme();
 }
-/* Süren molayı bitirir: kayıt, not maddesi, yayın, konvoya haber. ts: hareket saati */
-function molaBitir(e, ts) {
+// Süren molanın kaydını kapatır (ts: hareket saati): olay, izin uzaklaşırken geçen bölümü, not maddesi
+function molaKapat(e, ts) {
   e.bit = Math.max(e.ts, Math.round(ts));
   AM.l = null;
   AM.hz = 0;
   AM.cikT = 0;
+  AM.gir = 0;
   molaIzKat();
-  maddeTazele(); // notun maddesi (060 molaMaddeleri)
+  maddeTazele(); // 060 molaMaddeleri
+}
+/* Varışı yazar. Açık mola varsa önce o kapanır: bitişe az kala verilen moladan sonra araç 500 m gitmeden varıyor, mola hiç bitmiyor,
+   süresi günlerce uzuyordu (v259). v: { ts, yk } */
+function varisYaz(v) {
+  const m = yolMola();
+  let ts = v.ts;
+  if (m) {
+    if (AM.cikT > ts) ts = AM.cikT;
+    molaKapat(m, AM.cikT || ts);
+  }
+  logEv(last(), 'var', ts, v.yk);
+  // bitişe varmadan yazıldı (5 dk duruş ya da son 1,5 km'de "Durdur"): sonra bitişe gidilirse saati düzelir (390 varisDuzelt, varisGeriAl)
+  const e = EV.find(x => x.t === 'var' && x.k === last());
+  if (!e || watchId == null || ROUTE.src !== 'yol' || bitisteMi()) return;
+  e.uz = 1;
+  saveProg();
+}
+/* Süren molayı bitirir: kayıt, yayın, konvoya haber. ts: hareket saati */
+function molaBitir(e, ts) {
+  molaKapat(e, ts);
   saveProg();
   setTimeout(() => yayinla(true), 300);
   bildirimGonder(
@@ -158,12 +179,13 @@ function molaBitir(e, ts) {
   );
   ekranAcikTut();
 }
-/* Araç mola yerinden ayrıldı mı (iki konum üst üste sorulur). Molada 500 m yeter. Konaklamada yemeğe, yakıta gidip dönmek ayrılış değildir:
+/* Araç mola yerinden ayrıldı mı (iki konum üst üste sorulur). Molada 500 m yeter; ağır giden araçta (kuyruk, kar, yol çalışması) 1 km: hız
+   15 km/sa'i bulmadıkça mola bitmiyor, ilerleme donuyordu (v259). Konaklamada yemeğe, yakıta gidip dönmek ayrılış değildir:
    güzergahta ileri gidilmesi ya da iyice uzaklaşılması beklenir; planlanan kalkışa çok varken sınır daha geniştir. Hareket saati yine de 150 m
    çevresinden son çıkılan andır, uzaklaşırken geçilen yol da ize eklenir (molaIzTut) */
 function molaAyrildi(e, uz, acc, sp, ll, t) {
+  if (!e.kon) return uz > Math.max(500, acc * 2) && (sp > 4 || (acc <= 100 && uz > 1000));
   if (!(sp > 4)) return false;
-  if (!e.kon) return uz > Math.max(500, acc * 2);
   const erken = konakKalkis(e) - t > 90 * 60000,
     r = projeSurekli(ll, prog),
     ileri = r.off < 1000 ? r.d - prog : 0;
@@ -181,8 +203,8 @@ function molaIzKat() {
     son = L_[L_.length - 1],
     r = son && TR.d != null ? projeSurekli(son, prog) : null;
   AM.yol = [];
-  // güzergahın üstünde, 3 km'den az gidildiyse aradaki yol zaten güzergahtan çizilir (100 izYaz)
-  if (!son || (r && r.off < 120 && r.d > TR.d && r.d - TR.d < 2500)) return;
+  // güzergahın üstünde, 3 km'den az gidildiyse aradaki yol zaten güzergahtan çizilir (100 izYaz); arada nokta varsa geçiş saati bu konumlardandır
+  if (!son || (r && r.off < 120 && r.d > TR.d && r.d - TR.d < 2500 && !WPD.some(d => d > TR.d && d <= r.d))) return;
   L_.forEach(p => izEkle(p, p[2], 0));
   TR.d = null;
   RC.cizgi = '';

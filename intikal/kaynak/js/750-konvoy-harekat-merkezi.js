@@ -237,7 +237,7 @@ function hxAcildi() {
 function hxDurakCiz() {
   let sira = -1;
   try {
-    sira = nextIdx();
+    sira = onNokta();
   } catch (_) {}
   const dk = R.length > 1 ? [R.length, CUM[CUM.length - 1], sira, [...gecilen], WPD.map((_, k) => ad(k))].join() : '-';
   if (dk === HM.dk) return;

@@ -145,7 +145,7 @@ async function havaGetir(zorla) {
     if (!j) {
       HVK.hata = !HAVA;
       havaT = Date.now() - 3 * 60000;
-      havaYaz();
+      havaCiz();
       return;
     }
     // t: bilginin alındığı an (bağlantı yokken saklı tablonun; v258'de her okumada "şimdi" yazılıyor, saatler önceki kar tehlike uyarısını
@@ -197,7 +197,7 @@ async function havaGetir(zorla) {
     if (no !== HVK.no) return;
     HVK.hata = !HAVA;
     havaT = Date.now() - 3 * 60000;
-    havaYaz();
+    havaCiz();
   }
   try {
     await metarEkle(yer[0].ll);
@@ -307,10 +307,9 @@ async function metarEkle(ll) {
   havaCiz();
   if (pencereAcikMi('ovNot')) notYaz();
 }
-// Hava değişti: durdurma uyarısını denetler ve kutuyu yazar
+// Hava değişti ya da yenisi alınamadı (eskiyen uyarı kalkar): durdurma uyarısını denetler ve kutuyu yazar
 function havaCiz() {
-  if (!HAVA) return;
-  setTimeout(durKontrol, 0);
+  if (HAVA) setTimeout(durKontrol, 0);
   havaYaz();
 }
 // Görsel ve sohbet metni için hava simgesi (v220 ile aynı; ekranda sprite simge kullanılır)

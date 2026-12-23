@@ -33,14 +33,17 @@ function gecGuvenli(k) {
 /* 2) Otomatik mola: güzergaha yakın, 15 dk+ aynı yerde → mola başlar; hareketle kendiliğinden biter. Hareket yazılmadan
    (çıkış noktasında bekleyiş) ve varıştan sonra mola algılanmaz (R2-06, R2-05). Kendiliğinden algılanan duruş nötr
    "duraklama" diye yazılır (R2-26) */
-// yol: mola yerinden uzaklaşırken geçilen konumlar (252 molaIzTut); sonL, sonT: molada gelen son konum
-const AM = { l: null, t: 0, hz: 0, cikT: 0, sonT: 0, sonL: null, yol: [] };
+// yol: mola yerinden uzaklaşırken geçilen konumlar (252 molaIzTut); sonL, sonT: molada gelen son konum; gir: "Mola ver"e basıldı, araç
+// daha durmadı (girT: durmaya başladığı an)
+const AM = { l: null, t: 0, hz: 0, cikT: 0, sonT: 0, sonL: null, yol: [], gir: 0, girT: 0 };
 // Mola yerinden ayrılışın izini boşaltır (yeni mola, yeni yön, yeni intikal); t: son konumun saati
 function molaIziSil(t) {
   AM.cikT = 0;
   AM.sonT = t || 0;
   AM.sonL = null;
   AM.yol = [];
+  AM.gir = 0;
+  AM.girT = 0;
 }
 /* Araç gidiyor mu: doğrulanmış hız ya da son iki konum arasında alınan yol (m/sn). Konumlar 20 sn'den seyrek gelince (şarj tasarrufu, zayıf
    sinyal) doğrulanmış hız hep 0'dır (000 hizDogrula): mola, araç kilometrelerce gitse de bitmiyordu (v259) */
@@ -49,18 +52,47 @@ function molaHizi(ll, t, sp, acc) {
     dt = (t - AM.sonT) / 1000;
   return d > Math.max(100, acc * 2) && dt >= 3 && dt < 600 ? Math.max(sp, Math.min(45, d / dt)) : sp;
 }
+/* "Mola ver"e araç daha durmadan basıldı mı (true: sürüyor, mola başlamadı sayılır). Mola yeri aracın durduğu yerdir: v258'de basılan yerden
+   500 m uzaklaşınca mola saniyeler içinde kendiliğinden bitiyor, tesiste geçen yarım saat ayrıca "duraklama" yazılıyordu. Bir dakika
+   durunca (kırmızı ışık değil) yeri yazılır; 10 dakikada ya da 5 km içinde durmadıysa beklenmez */
+function molaGiris(m, ll, t, sp, acc) {
+  if (!AM.gir) return false;
+  const h = molaHizi(ll, t, sp, acc),
+    uz = m.ll ? hav(m.ll, ll) : 0;
+  AM.girT = h < 1.5 ? AM.girT || t : 0;
+  const durdu = AM.girT && t - AM.girT >= 60000;
+  if (!durdu && t - m.ts < 600000 && uz < 5000) {
+    AM.sonT = t;
+    AM.sonL = ll.slice();
+    return true;
+  }
+  const cik = durdu ? 0 : syKalkti(m.ll || ll, m.ts);
+  molaIziSil(AM.sonT);
+  AM.cikT = cik;
+  if (!m.ll || (durdu && uz > 50)) {
+    m.ll = ll.slice();
+    delete m.yer;
+    molaYeriYaz(m, prog, (noktaHedef() || {}).k);
+    m.ilce = ilceAdi(ll, 25000);
+    maddeTazele();
+    ilceBul(m);
+  }
+  return false;
+}
 // Her konumda otomatik mola başlangıç/bitiş denetimi
 function akilliMola(ll, p) {
   const ym = yolMola();
-  // molada kapanıp açılan uygulama: ilk eşleşme (ILK) mola bitince yapılır; önce onu bekleseydi mola hiç bitmez, ilerleme donardı (v254)
-  if ((ILK && !ym) || !R.length || !gecilen.has(0) || varisVar()) return;
+  /* molada kapanıp açılan uygulama: ilk eşleşme (ILK) mola bitince yapılır; önce onu bekleseydi mola hiç bitmez, ilerleme donardı (v254).
+     Hareket daha yazılmadan verilen mola da araç kalkınca biter (v259: bitmiyor, bütün yol "Molada" geçiyordu) */
+  if ((!ym && (ILK || !gecilen.has(0))) || !R.length || varisVar()) return;
   const now = p.timestamp || Date.now(),
     acc = p.coords.accuracy || 50,
     sp = speed == null ? 0 : speed,
     tot = CUM[CUM.length - 1];
   if (ym) {
+    if (syIzBekle() || molaGiris(ym, ll, now, sp, acc)) return;
     const ref = ym.ll || AM.l;
-    if (!ref || syIzBekle()) return;
+    if (!ref) return;
     konakOto(); // geceyi aynı yerde geçirdi: mola değil konaklama (252)
     const uz = hav(ref, ll);
     /* bitiş saati: mola yerinden 150 m'den fazla uzaklaşılan an (R2-26). Uzun aradan sonraki ilk konumda (telefon kilitliydi, uygulama
@@ -99,6 +131,12 @@ function akilliMola(ll, p) {
     return;
   }
   if (now - AM.t < 15 * 60000 || syIzBekle()) return; /* 15 dk+ aynı yerde duran araç mola vermiş sayılır (telefon kilitliydiyse önce iz) */
+  // arka plan izi aracın bu arada başka yere gidip döndüğünü gösteriyorsa duruş, döndüğü andan sayılır
+  const gez = TR.l.filter(q => q[2] > AM.t && hav(q, AM.l) > 500).pop();
+  if (gez) {
+    AM.t = gez[2];
+    return;
+  }
   if (!noktaHedef()) return;
   if (EV.some(e => e.t === 'mx' && e.bit && now - e.bit < 3 * 60000)) return;
   const e = { k: 0, t: 'mx', ts: AM.t, ll: AM.l.slice(), oto: 1, ilce: ilceAdi(AM.l, 25000) };
@@ -134,10 +172,10 @@ function etlYukle() {
 function etlKaydet() {
   store.set('it_etl_' + yon, { p: ETL.p, h: ETL.h.slice(-10) });
 }
-// Son tahminlerin ortanca sapması (-%20 … +%25)
+// Son tahminlerin ortanca sapması (-%20 … +%25); üç noktadan azı bir şey öğretmez
 function etlSapma() {
   const H = ETL.h.slice(-6);
-  if (H.length < 2) return 0;
+  if (H.length < 3) return 0;
   const S = H.slice().sort((a, b) => a - b),
     med =
       S.length % 2
@@ -165,7 +203,8 @@ function etaPay(k) {
 }
 // Sıradaki nokta için 15 dk'dan uzak tahmini kaydeder (geçişte sapma ölçülsün)
 function etlIzle() {
-  if (watchId == null || !R.length || konaklama()) return;
+  // çıkışta ya da molada beklerken yazılan tahmin, bekleyişi yavaş gidiş diye öğretiyordu (v259)
+  if (watchId == null || !R.length || !gecilen.has(0) || yolMola()) return;
   etlYukle();
   let n = -1;
   for (let k = 1; k < ORD.length; k++)
@@ -193,8 +232,8 @@ function etlGecis(k, ts) {
     etlKaydet();
     return;
   }
-  // arada konaklandıysa o süre tahminin şaşması değildir (252)
-  ETL.h.push(Math.max(-0.5, Math.min(1.5, (ts - konakPayi(p.at, ts) - p.eta) / ufuk)));
+  // arada verilen mola ve konaklama tahminin şaşması değildir (ekrandaki varış da onları saymaz)
+  ETL.h.push(Math.max(-0.5, Math.min(1.5, (ts - molaSuresi(p.at, ts) - p.eta) / ufuk)));
   ETL.h = ETL.h.slice(-10);
   etlKaydet();
 }

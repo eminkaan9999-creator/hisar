@@ -13,8 +13,9 @@ function raporVeri() {
   // hareket saati kayıttandır; notta elle yazılan "olay tarihi" yalnız kayıt yoksa (v259: rapor, yazılan tarihe göre süre ve hız veriyordu)
   const t0 = (st && st.ts) || dtgCoz(G ? n.tG : n.tD);
   const vr = EV.find(e => e.k === last() && e.t === 'var');
-  // intikalin sonu: varış; varışı yazılmadan bitende son olay, durdurulanda son konum, sürende şimdi (açık kalan mola oraya dek sayılır)
-  const son_ = arsivMi() ? sonOlay() : durduT(),
+  /* intikalin sonu: varış; varışı yazılmadan bitende son olay, durdurulanda ve izlenen konvoydan konum gelmeyince son konum (v259: konum
+     kesikken ortalama hız dakika dakika düşüyordu), sürende şimdi (açık kalan mola oraya dek sayılır) */
+  const son_ = arsivMi() ? sonOlay() : durduT() || (yayinKesik() ? CS.taban.t : 0),
     bitis = (vr && vr.ts) || son_ || Date.now();
   const ml = EV.filter(e => e.t === 'mx' && !molaSahte(e, st)).map(e => ({
     yer: molaYerKisa(e),

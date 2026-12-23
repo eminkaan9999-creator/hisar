@@ -464,7 +464,7 @@ async function hesapGonder(islem, ad, girisAd, profil, yenidenAd, km) {
   // oturumu düşmüş telefonda başka biri giriyor: öncekinin okundu bilgisi, taslağı, paylaşımı yeni hesaba geçmez (v259)
   const h0 = store.get('it_hesap');
   if (h0 && h0.c && h0.c !== j.c) {
-    await paylasimBitir(true);
+    await paylasimBitir(true, 'Önceki hesabın paylaşımı kapatılıyor…');
     hesapYerelSil();
   }
   if (yeniAn) store.set('it_ecdh', yeniAn);
@@ -577,7 +577,7 @@ async function hsKurYokla(elle) {
 /* Bu telefondaki konum paylaşımını bitirir: intikal, konvoydaki araç, canlı konum (v259). Paylaşım hesabındır: hesap silinince intikal adsız
    yayına devam ediyor, zorunlu giriş penceresi "Durdur"u örttüğü için durdurulamıyordu. Son satırlar ("ayrıldı", son yayın, "bitti" iletisi)
    hesabın adı ve koduyla yazılmaya başlar. bekle: onlar ve yazılmış mesajlar gidene dek beklenir (en çok 5 sn; çekim yoksa beklenmez) */
-async function paylasimBitir(bekle) {
+async function paylasimBitir(bekle, yazi) {
   let is = null;
   try {
     if (AR.w != null) {
@@ -592,7 +592,7 @@ async function paylasimBitir(bekle) {
   } catch (_) {}
   const kalan = () => (MS.bekleyen || []).some(m => !m.hata);
   if (!bekle || navigator.onLine === false || !(is || KNB.p || kalan())) return;
-  toast('Çıkış yapılıyor…');
+  toast(yazi || 'Çıkış yapılıyor…');
   const son = Date.now() + 5000;
   await Promise.race([
     (async () => {

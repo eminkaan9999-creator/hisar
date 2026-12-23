@@ -218,7 +218,7 @@ async function noktaBas() {
   } else {
     logEv(h.k, 'gec', now);
     EV.filter(e => e.k === h.k && e.t === 'gec').forEach(e => (e.el = 1)); // elle yazıldı: izden düzeltilmez (393)
-    prog = Math.max(prog, WPD[h.k] + yakinM() + 1);
+    prog = Math.max(prog, WPD[h.k]); // 1,5 km ilerisi yazılıyordu: varışa az kala durulan noktada "Geçildi" intikali bitiriyordu (v259)
   }
   maddeTazele();
   saveProg();
@@ -256,7 +256,9 @@ async function yolMolaBaslat(sec) {
   if (kon && sec.kalk) e.kalk = sec.kalk;
   molaYeriYaz(e, prog, noktaHedef().k);
   CS.sonMola = e;
-  molaIziSil(now);
+  molaIziSil(lastFixT || now);
+  AM.gir = 1; // araç daha durmamış olabilir (450 molaGiris)
+  AM.sonL = lastFix ? lastFix.slice() : null;
   EV.push(e);
   IT.push({ id: 'mb' + now, ts: now, key: '', txt: molaBasCumle(e) });
   saveProg();

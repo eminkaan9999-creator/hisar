@@ -381,7 +381,8 @@ async function gzUygula(o, yayin) {
   } catch (_) {}
   /* aynı kimlik aynı intikaldir: durdurulmuş intikalde komutan varışı uzağa taşıyınca geçiş saatleri ve not silinmez (v259) */
   const yeni = farkli || (!oIid && uclar) || (!benIid && uclar);
-  if (yeni && !yayin && gzMesgul()) {
+  // ikisinin de kimliği yoksa (kurulumdan gelen güzergah) uçları yoldaki konvoyun telefonu değiştirmiştir: izleyen hemen alır
+  if (yeni && !yayin && gzMesgul() && (oIid || benIid || watchId != null || !CS.izle)) {
     gzBekleyenYaz(o);
     if (GZ.uyarilan !== (oIid || o.pv)) {
       GZ.uyarilan = oIid || o.pv;

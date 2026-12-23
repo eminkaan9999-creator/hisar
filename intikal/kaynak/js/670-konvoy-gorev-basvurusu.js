@@ -856,23 +856,22 @@ async function gorevGonder() {
     const onceki = store.get('it_gorev');
     if (onceki && onceki.durum === 'onayli' && nbPk(onceki.plaka) !== nbPk(g.plaka)) store.set('it_gorevOnceki', onceki);
     store.set('it_gorev', { id, durum: 'bekliyor', t: Date.now(), plaka: g.plaka });
-    const gitti = await msjGonderEk(
+    const gitti = await formIletisi(
       '🚛 GÖREVE ÇIKIŞ BAŞVURUSU – ' + g.plaka + ' (' + g.tip + ') · ' + g.varis + ' · çıkış ' + g.cikis + ' · hareket izni bekliyor',
-      null,
-      { kf: id }
-    ).catch(() => false);
-    if (!gitti) throw new Error('Başvuru kaydedildi ama komutana mesajı gitmedi. Yeniden gönderin.');
-    pushHedef(
-      '🚛 ' + g.plaka + ' göreve çıkış için hareket izni istiyor (' + g.varis + ')',
-      { yonetici: 1, birim: benimBirim() },
-      'HİSAR – Hareket izni'
+      id,
+      [
+        '🚛 ' + g.plaka + ' göreve çıkış için hareket izni istiyor (' + g.varis + ')',
+        { yonetici: 1, birim: benimBirim() },
+        'HİSAR – Hareket izni'
+      ]
     );
+    if (!gitti) throw new Error('Başvuru kaydedildi ama komutana mesajı gitmedi. Yeniden gönderin.');
     clearTimeout(GD.zs);
     store.del('it_gorevTaslak');
     formOnbYaz('gorev', null);
     Object.assign(GD, { foto: {}, fotoId: {}, ek: [], ekId: [], eski: {}, eskiEk: [], gid: '', adim: 0, notElle: false, kurulu: false });
     formDugmeBekle(dg, false);
-    toast('Başvuru gönderildi. Komutan izni bekleniyor.');
+    toast(gitti === 1 ? 'Başvuru gönderildi. Komutan izni bekleniyor.' : 'Başvuru kaydedildi; bağlantı gelince komutana haber gidecek.');
     if (typeof aracKart === 'function') aracKart();
     gorevSonuc(g);
   } catch (e) {

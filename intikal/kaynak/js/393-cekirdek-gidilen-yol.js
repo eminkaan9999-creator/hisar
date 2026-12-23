@@ -364,6 +364,8 @@ function syGecisSaati(k, I) {
     else if (!g || c.off < g.off) g = c;
   bak();
   if (!x || x.off >= 12000 || (x.i === I.length - 1 && x.t > 0.98 && x.off > 100)) return null;
+  // iz noktadan sonra başlıyor ("Yola çık"a yolda basıldı): nokta izin ilk konumunda geçilmiş değildir, saat hareketten tahmin edilir (390)
+  if (!I.yakin && x.i === 1 && x.t < 0.02 && x.off > 100) return null;
   const a = I[x.i - 1],
     b = I[x.i],
     u = hav(a, b),

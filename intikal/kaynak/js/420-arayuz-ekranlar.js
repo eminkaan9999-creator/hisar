@@ -159,6 +159,7 @@ function plCiz() {
     ik('hedef') +
     'Haritaya dokunarak ekle</button>' +
     '<div id="plNok" class="ub-3"></div>' +
+    '<div class="liste ub-3"><label class="satir"><span class="satir-govde"><span class="satir-ad">Konaklama</span><span class="satir-alt">Gece kalınacak yer</span></span><select class="girdi dar" id="plKonak"></select></label></div>' +
     '<div class="bolum-bas"><h3>Araçlar</h3><span class="dipnot" id="plArSay"></span></div>' +
     '<p class="dipnot">Bilgi notundaki <b>Konvoy Komutanı</b> ve <b>Araç Komutanı</b> bölümleri bu listeden yazılır: ilk araç konvoy komutanı, sonraki her araç için bir araç komutanı. Boş bıraktığınız yer notta boşluk olarak çıkar; notun üstündeki <b>Doldur</b> ile sonradan da yazabilirsiniz.</p>' +
     '<div id="plAr" class="yigin ub-3"></div>' +
@@ -213,6 +214,10 @@ function plNokCiz() {
         'pl'
       )
     : '<p class="dipnot">Henüz nokta yok. Başlangıçtan bitişe sırayla ekleyin.</p>';
+  gzrKonakYaz(
+    $('plKonak'),
+    L_.map((x, i) => ({ kod: plKod(i, L_.length), ad: x.ad, kon: x.m === 2 }))
+  );
 }
 // Araç kartlarını ve toplamı çizer
 function plArCiz() {
@@ -756,6 +761,14 @@ $('plIc').addEventListener('input', e => {
 $('plIc').addEventListener('change', e => {
   const t = e.target;
   if (t.tagName !== 'SELECT' || !PL.ak) return;
+  if (t.id === 'plKonak') {
+    PL.ak.n.forEach((x, i) => {
+      if (i && i === +t.value) x.m = 2;
+      else if (x.m === 2) delete x.m;
+    });
+    PL.kirli = true;
+    return;
+  }
   const a = PL.ak.a[+t.dataset.i];
   if (a) {
     a[t.dataset.f] = t.value;

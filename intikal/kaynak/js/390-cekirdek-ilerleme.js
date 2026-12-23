@@ -21,8 +21,9 @@ function hizaZamani(hedefP) {
   return null;
 }
 /* Varış koşulu (R2-11): canlı takipte bitişe 300 m'den yakın olmak, ya da bitiş çevresinde (yakinM) uç noktaya çok yakın
-   konum / 60 sn duruş gerekir. Yol verisi yoksa (düz/kısmi) bitiş parçası gerçek yolu göstermediği için eski geniş koşul kalır, ama
-   araç bitişe 3 km'den yakın olmalıdır (v248: 6,5 km kala varış yazılıyordu).
+   konum / 5 dk duruş (tesisin iğneden uzaktaki otoparkı) gerekir. v258'de 1 dakikaydı: bitişe 1,5 km kala kırmızı ışıkta beklemek ya da
+   mola vermek "varış" yazıp intikali kapatıyordu. Yol verisi yoksa (düz/kısmi) bitiş parçası gerçek yolu göstermediği için eski geniş
+   koşul kalır, ama araç bitişe 3 km'den yakın olmalıdır (v248: 6,5 km kala varış yazılıyordu).
    Hareket kaydı (YÇN geçildi) olmadan varış yazılmaz (R2-27). */
 function varisKosulu() {
   const tot = CUM[CUM.length - 1],
@@ -31,10 +32,28 @@ function varisKosulu() {
   if (watchId == null) return Math.abs(kal) < Y;
   if (!gecilen.has(0)) return false;
   if (ROUTE.src !== 'yol') return kal < Y && (!lastFix || hav(lastFix, R[R.length - 1]) < 3000);
-  if (kal < Math.min(300, Y)) return true;
-  if (kal >= Y) return false;
-  if (lastFix && hav(lastFix, R[R.length - 1]) < Math.max(200, 2 * (CS.acc || 50))) return true;
-  return !!(CS.durT && lastFixT - CS.durT > 60000);
+  if (bitisteMi()) return true;
+  if (kal >= Y || yolMola()) return false;
+  return !!CS.durT && lastFixT - CS.durT > 300000 && (!lastFix || hav(lastFix, R[R.length - 1]) < Y);
+}
+// Araç bitişin yanında mı (güzergahta son 300 m ya da uç noktaya çok yakın konum)
+function bitisteMi() {
+  const kal = CUM[CUM.length - 1] - prog,
+    Y = yakinM();
+  return kal < Math.min(300, Y) || (kal < Y && !!lastFix && hav(lastFix, R[R.length - 1]) < Math.max(200, 2 * (CS.acc || 50)));
+}
+/* Bitişe varmadan yazılmış varış (uz: 5 dk duruşla ya da son 1,5 km'de "Durdur"la) araç sonra bitişe sürdüyse varılan andır: şehir
+   girişindeki kuyrukta 5 dakika beklemek varışı erken yazmasın (v259) */
+function varisDuzelt() {
+  const e = EV.find(x => x.uz && x.t === 'var' && x.k === last());
+  if (!e || watchId == null || !bitisteMi()) return;
+  delete e.uz;
+  if (e.el || !(lastFixT > e.ts)) return;
+  e.ts = lastFixT;
+  CS.varisT = Date.now();
+  maddeTazele();
+  saveProg();
+  setTimeout(() => yayinla(true), 300);
 }
 // İlerlemeye göre geçiş ve varış olaylarını yazar
 function updateFromProg() {
@@ -60,9 +79,9 @@ function updateFromProg() {
         const g = (watchId != null && sySaat(j)) || v;
         logEv(j, 'gec', Math.min(g.ts, v.ts), g.yk);
       }
-    logEv(k, 'var', v.ts, v.yk);
+    varisYaz(v);
     if (watchId != null) CS.varisT = Date.now();
-  }
+  } else varisDuzelt();
   saveProg();
 }
 // Geride kalan noktanın geçiş saati: izden (393) ya da konum örneklerinden hizadan geçiş anı; bulunamazsa doğrusal tahmin (yk: tahmini saat)
@@ -299,7 +318,7 @@ function render(fit) {
   anaGuzYaz(); // alttaki güzergah satırı (560)
   noktaDugme();
   bildirimDugme();
-  gostergeYaz(n, bitti, total);
+  gostergeYaz(onNokta(), bitti, total);
   yolBilgiYaz();
 }
 /* Tarih-saat grubunu (DTG) zamana çevirir. İki yazım da okunur: "171600 C ARA 26" ve bilgi notunun canlı
@@ -452,7 +471,7 @@ function onFix(p) {
   const dt = kabulT ? Math.max(1, (lastFixT - kabulT) / 1000) : 3600;
   CS.sonFixT = lastFixT;
   const ileriMax = ILK ? 1e9 : Math.max(5000, dt * 45);
-  const molada = !!yolMola();
+  const molada = !!yolMola() && !AM.gir; // "Mola ver"e basılıp daha durulmadıysa ilerleme ve iz sürer (450 molaGiris)
   offRoute = !molada && r.off > tol;
   /* Araç güzergahın çizildiği yolda değil mi: öyleyse haritada güzergaha oturtulmaz, GPS konumunda görünür. offRoute'tan ayrıdır: onun
      eşiği kilometrelerdir (uyarı ve ilerleme). GPS oynamasına pay bırakılır; yola dönünce yarı eşikte biter */
@@ -491,9 +510,10 @@ function onFix(p) {
   } finally {
     CS.canliFix = null;
   }
-  if (!offRoute) {
+  // ilk eşleşme doğrulanmadan yazılmaz: geçilen noktaların saati "Yola çık"a basılan an oluyordu (v259)
+  if (!offRoute && !ILK) {
     CS.onceki = { p: prog, t: lastFixT || Date.now() };
-    store.set('it_son_' + yon, { p: CS.onceki.p, t: CS.onceki.t, iid: intikalKimlik() });
+    store.set('it_son_' + yon, { p: CS.onceki.p, t: CS.onceki.t, iid: intikalKimlik(), d: AM.l ? [AM.l[0], AM.l[1], AM.t] : undefined });
   }
   syBak(); // planlanandan başka yolda mı (393)
   isrUyar(ll, speed, true); // önündeki radar ve yolda bildirilenler (110)
@@ -553,7 +573,7 @@ function rotaAcisi(a, b) {
 function takipBitisDenetle() {
   if (!CS.varisT || watchId == null) return;
   const ge = Date.now() - CS.varisT;
-  if (!(ge > 10 * 60000 || (speed != null && speed < 1 && ge > 120000))) return;
+  if (!(ge > 10 * 60000 || (speed != null && speed < 1 && ge > 120000 && !EV.some(e => e.uz)))) return;
   // tahmini yazılmış saat varsa kapanmadan önce arka plan izine son bir kez bakılır (393 sySaatler)
   if (CS.varisIz !== CS.varisT && EV.some(e => e.yk)) {
     CS.varisIz = CS.varisT;
@@ -601,17 +621,41 @@ function takipSurdurulsunMu() {
   const son = Math.max(store.get('it_basT') || 0, (store.get('it_sonFix') || {}).t || 0, sonOlay());
   return Date.now() - son < 12 * 3600e3;
 }
-/* Son olayın anı. Konaklama (252) kalkışına dek sürer: geceyi yolda geçiren intikal "yarım kalmış" sayılmaz, sabah kendiliğinden sürer */
+/* Son olayın anı. Konaklama (252) kalkışına dek sürer: geceyi yolda geçiren intikal "yarım kalmış" sayılmaz, sabah kendiliğinden sürer.
+   Akşam yalnız mola yazılıp geceyi geçiren duruş da konaklamadır (252 konakOto onu ancak takip açılınca çevirir) */
 function sonOlay() {
-  const m = konaklama();
-  return Math.max(0, m ? Math.min(Date.now(), konakKalkis(m)) : 0, ...EV.map(e => Math.max(+e.ts || 0, +e.bit || 0)));
+  const m = yolMola(),
+    an = Date.now();
+  return Math.max(
+    0,
+    m && (m.kon || geceyiGecirdi(m.ts, an)) ? Math.min(an, konakKalkis(m)) : 0,
+    ...EV.map(e => Math.max(+e.ts || 0, +e.bit || 0))
+  );
 }
 /* Yarım kalmış eski intikal (v247): hareketi yazılmış, varmamış ve 6 saattir hiçbir izi olmayan intikalin son kaydı (ms); değilse 0.
-   "Yola çık" onu sessizce sürdürmez, sorar: yoksa dünkü çıkış (YÇN) bugünkü intikalde kalıyordu */
+   "Yola çık" onu sessizce sürdürmez, sorar: yoksa dünkü çıkış (YÇN) bugünkü intikalde kalıyordu. Telefon yeniden çıkıştaysa saat beklenmez
+   (v259: sabah yarıda dönülen intikal, 3 saat sonra yeniden çıkınca eski saatleriyle ve ilerlemesiyle sürüyordu) */
 function yarimEski() {
   if (!gecilen.size || varisVar()) return 0;
-  const son = Math.max(store.get('it_basT') || 0, (store.get('it_sonFix') || {}).t || 0, lastFixT || 0, CS.yayinT || 0, sonOlay());
-  return son && Date.now() - son > 6 * 3600e3 ? son : 0;
+  const son = Math.max(store.get('it_basT') || 0, (store.get('it_sonFix') || {}).t || 0, lastFixT || 0, CS.yayinT || 0, sonOlay()),
+    g = watchId == null && !konaklama() ? cikisAnlik(120000) : null,
+    basta = !!g && R.length > 1 && hav(g.ll, noktaYeri(0)) < yakinM() && hav(g.ll, pointAt(prog)) > 3000;
+  return son && (basta || Date.now() - son > 6 * 3600e3) ? son : 0;
+}
+/* Son 1,5 km'de yanlışlıkla ya da erken "Durdur"a basılmış, araç bitişe varmamıştı (uz): çeyrek saat içinde yeniden "Yola çık" denince aynı
+   intikal sürer. v258'de "Önceki intikal tamamlanmış" deniyor, sürdürmenin yolu olmuyordu. true: varış geri alındı */
+function varisGeriAl() {
+  const e = watchId == null && EV.find(x => x.uz && x.t === 'var' && x.k === last()),
+    g = e && Date.now() - e.ts < 900000 ? cikisAnlik(120000) : null;
+  if (!g || !R.length || hav(g.ll, R[R.length - 1]) < 300) return false;
+  EV = EV.filter(x => x !== e);
+  IT = IT.filter(i => i.key !== e.k + 'var');
+  gecilen.delete(e.k);
+  CS.varisT = 0;
+  store.del('it_arsiv');
+  arsivUygula();
+  saveProg();
+  return true;
 }
 // Aynı güzergahta yeni intikal: önceki ilerleme silinir, ekran ve not baştan kurulur
 function intikalYeniden() {
@@ -663,10 +707,7 @@ async function startStop(sec) {
   sesAc();
   if (watchId != null) {
     // varışta park edip hemen durdurdu: 370 bunu "tamamlandı" sayar; varış saati de yazılır (devirde yazılmaz: intikal öbür telefonda sürer)
-    if (!CS.devir && !varisVar() && gecilen.has(0) && prog > 0 && CUM[CUM.length - 1] - prog < yakinM()) {
-      const v = syVaris();
-      logEv(last(), 'var', v.ts, v.yk);
-    }
+    if (!CS.devir && !varisVar() && gecilen.has(0) && prog > 0 && CUM[CUM.length - 1] - prog < yakinM()) varisYaz(syVaris());
     yayinSon();
     konumBirak(watchId);
     watchId = null;
@@ -704,6 +745,7 @@ async function startStop(sec) {
     }
     if (watchId != null) return;
   }
+  if (!acilis) varisGeriAl();
   // biten intikalin üstüne aynı güzergahta yeni intikal: önceki ilerleme temizlenmeden başlatılırsa hiçbir şey işlemez (R2-08)
   if (!acilis && (varisVar() || arsivMi())) {
     if (
@@ -760,7 +802,7 @@ async function startStop(sec) {
   const eskiBasT = +store.get('it_basT') || 0;
   CS.basT = acilis && eskiBasT ? eskiBasT : Math.max(Date.now(), (CS.sbGor || 0) + 1);
   store.set('it_basT', CS.basT);
-  CS.basTOku = acilis ? null : basTTazele();
+  CS.basTOku = acilis ? acilisOku() : basTTazele();
   setTimeout(gpsDurum, 100);
   if (CS.es || CS.izle) izlemeDurdur();
   store.set('it_takip', 1);
@@ -771,11 +813,17 @@ async function startStop(sec) {
   takipYaz();
   ILK = true;
   Object.assign(SY, { t: 0, sonra: 0, hata: 0, yan: 0, uz: 0 });
+  // süren duruşun başlangıcı uygulama kapanıp açılınca yitmez: mola geç yazılıyor ya da hiç yazılmıyordu (v259; 450 AM.l)
+  const sonK = store.get('it_son_' + yon);
+  if (sonK && sonK.d && sonK.iid === intikalKimlik() && Date.now() - sonK.t < 12 * 3600e3) {
+    AM.l = [sonK.d[0], sonK.d[1]];
+    AM.t = sonK.d[2];
+  }
   if (!acilis && !gecilen.size) {
     syBicimSil(); // yeni intikal (dönüş de): çizgi noktaların arasındaki olağan yola döner (393)
     sesNoktaSil(); // aynı gün ikinci intikalde noktalar yeniden söylenir (160)
   }
-  CS.sessizIlk = 0;
+  CS.sessizIlk = acilis && gecilen.size ? 1 : 0; // her açılışta "İntikal takibi başladı" bildirimi gidiyordu (v259)
   CS.ilkAday = 0;
   CS.onceki = null;
   CS.sonKabulT = 0;
@@ -862,7 +910,6 @@ document.addEventListener('visibilitychange', () => {
 });
 // Haritadaki nokta işaretine dokunma: "geçildi" işaretini kaldırır ya da noktayı elle geçildi/varıldı yapar
 async function manuel(k) {
-  const Y = yakinM();
   if (gecilen.has(k)) {
     if (!(await onay(nm(k), '"Geçildi" işareti kaldırılsın mı?', { evet: 'Kaldır', tehlike: true }))) return;
     [...gecilen].forEach(x => {
@@ -893,7 +940,7 @@ async function manuel(k) {
         }
       prog = WPD[k];
       gecilen.add(k);
-      logEv(k, 'var');
+      varisYaz({ ts: Date.now() });
       if (watchId != null) CS.varisT = Date.now();
     } else {
       if (!(await onay(nm(k), 'Geçildi olarak işaretlensin mi? Saat şimdi olarak yazılır.', { evet: 'İşaretle' }))) return;
@@ -903,7 +950,7 @@ async function manuel(k) {
           logEv(x, 'gec');
         }
       if (CS.elleGeri) for (let x = 0; x <= k; x++) delete CS.elleGeri[x];
-      prog = Math.max(prog, WPD[k] + Y + 1);
+      prog = Math.max(prog, WPD[k]);
     }
   }
   saveProg();

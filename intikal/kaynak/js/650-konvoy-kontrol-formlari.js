@@ -1261,9 +1261,7 @@ async function formGonder() {
       ' · ' +
       (kotuL.length ? kotuL.length + ' madde arızalı/eksik' : 'tüm maddeler tamam') +
       ' · onay bekliyor';
-    if (!(await msjGonderEk(ozet, null, { kf: id }).catch(() => false)))
-      throw new Error('Form kaydedildi ama komutana mesajı gitmedi. Yeniden gönderin.');
-    pushHedef(
+    const gitti = await formIletisi(ozet, id, [
       '📋 ' +
         kim.ad.split(' ').slice(-2).join(' ') +
         ': ' +
@@ -1274,7 +1272,8 @@ async function formGonder() {
         (kotuL.length ? ' (' + kotuL.length + ' arıza)' : ''),
       { yonetici: 1, birim: benimBirim() },
       'HİSAR – Kontrol formu'
-    );
+    ]);
+    if (!gitti) throw new Error('Form kaydedildi ama komutana mesajı gitmedi. Yeniden gönderin.');
     store.set('it_sonForm', { id, t: k.t, kisa: f.kisa });
     formTaslakSil(f.id);
     formDugmeBekle(dg, false);
@@ -1283,7 +1282,10 @@ async function formGonder() {
       formBirak();
       pencereKapat('ovForm');
     }
-    toast((onde ? '' : f.kisa + ': ') + 'Form gönderildi, komutan onayı bekleniyor');
+    toast(
+      (onde ? '' : f.kisa + ': ') +
+        (gitti === 1 ? 'Form gönderildi, komutan onayı bekleniyor' : 'Form kaydedildi; bağlantı gelince komutana haber gidecek')
+    );
     if (pencereAcikMi('ovKfL')) formListeYenile();
     else if (onde && typeof msjAc === 'function') msjAc('');
   } catch (e) {
@@ -1674,14 +1676,16 @@ async function kfKarar(k, durum, not) {
         ' (' +
         ben.ad +
         ')';
-  const gitti = await msjGonderEk(m, null, { kf: k.id }).catch(() => false);
-  const bildi =
-    k.kim && k.kim.c
-      ? pushHedef(m, { kime: [k.kim.c] }, k.tur === 'gorev' ? 'HİSAR – Hareket izni' : 'HİSAR – Kontrol formu')
-      : Promise.resolve(false);
-  const haber = gitti ? '' : (await bildi) ? ' (mesaj gönderilemedi, bildirim gitti)' : ' (haber gitmedi: gönderene kendiniz bildirin)';
+  const gitti = await formIletisi(
+    m,
+    k.id,
+    k.kim && k.kim.c ? [m, { kime: [k.kim.c] }, k.tur === 'gorev' ? 'HİSAR – Hareket izni' : 'HİSAR – Kontrol formu'] : undefined
+  );
   pencereKapat('ovKfD');
-  toast((durum === 'onayli' ? (k.tur === 'gorev' ? 'Hareket izni verildi' : 'Form onaylandı') : 'Düzeltme istendi') + haber);
+  toast(
+    (durum === 'onayli' ? (k.tur === 'gorev' ? 'Hareket izni verildi' : 'Form onaylandı') : 'Düzeltme istendi') +
+      (gitti === 1 ? '' : '; haber bağlantı gelince gidecek')
+  );
   if (typeof msjCiz === 'function') msjCiz();
   if (pencereAcikMi('ovKfL')) formListeYenile();
   return true;

@@ -70,7 +70,7 @@ function msjEkle(a) {
   msjListeKur();
   msjEkranGuncelle();
 }
-// Gönderilen mesaj için içeriksiz bildirim (özel mesaj yalnız alıcıya; form iletileri bildirimi kendisi yapar)
+// Gönderilen mesaj için içeriksiz bildirim (özel mesaj yalnız alıcıya; form iletisinin bildirimi formIletisi'ndedir)
 function msjBildir(a, hedef) {
   if (a.kf) return;
   // konum iletisi (486): bildirimde yalnız gönderen ve "konumunu gönderdi"; yer, MGRS ve koordinat şifreli satırda kalır
@@ -164,6 +164,7 @@ function bekleyenMesaj(x) {
     m.ozel = 1;
   }
   if (x.yt) m.yt = x.yt;
+  if (x.kf) m.kf = x.kf;
   if (x.tur === 'foto') m.foto = x.rid;
   if (x.tur === 'ses') {
     m.ses = x.rid;
@@ -189,7 +190,7 @@ async function kuyrukYukle() {
   msjEkranGuncelle();
 }
 // Mesajlar ekranından yazılanı bekleyenlere ekler ve göndermeyi başlatır; eklendiyse kimliği, eklenemediyse false
-// x: {tur: 'metin'|'foto'|'ses', txt, kime, yt, durl, sn}
+// x: {tur: 'metin'|'foto'|'ses', txt, kime, yt, durl, sn, kf: iliştirilen form, pb: gidince çıkacak bildirim (pushHedef'in girdileri)}
 async function msjKuyruga(x) {
   const kim = kimSor();
   if (!kim) {
@@ -223,6 +224,7 @@ async function msjKuyruga(x) {
     kime: x.kime || ''
   };
   if (x.yt) o.yt = x.yt;
+  if (x.kf) Object.assign(o, { kf: x.kf, pb: x.pb });
   if (o.tur !== 'metin') {
     o.rid = yeniId();
     o.durl = x.durl;
@@ -258,6 +260,20 @@ async function kuyrukGitti(id, ms) {
     await new Promise(r => setTimeout(r, 200));
   }
 }
+/* Form ya da başvuru iletisi ve bildirimi (kf: formun kimliği; pb: bildirimin metni, alıcısı, başlığı). Hemen gitmezse bekleyenlerdedir, bağlantı
+   gelince gider (v259: onay haberi yolda kaybolunca "gönderene kendiniz bildirin" deniyordu). 1: gitti · 2: bekliyor · 0: olmadı */
+async function formIletisi(txt, kf, pb) {
+  let id;
+  try {
+    id = await msjKuyruga({ txt, kf, pb });
+  } catch (_) {
+    // telefonun deposu açılamadı
+    if (!(await msjGonderEk(txt, null, { kf }).catch(() => false))) return 0;
+    pushHedef(...pb);
+    return 1;
+  }
+  return !id ? 0 : (await kuyrukGitti(id, 8000)) ? 1 : 2;
+}
 // Bekleyenleri sırayla gönderir (aynı anda tek iş; bağlantı yoksa sıradakiyle durur, sonra yeniden denenir)
 function kuyrukIsle() {
   if (MS.kuyrukP) {
@@ -291,6 +307,7 @@ async function kuyrukGonder(x) {
     if (r.ok) {
       // bildirim satır yazılır yazılmaz gider (yerel kuyruk temizliğini beklemez)
       msjBildir(r.o, hedef);
+      if (x.pb) pushHedef(...x.pb);
       await kuyrukSil(x.id);
       MS.bekleyen = (MS.bekleyen || []).filter(m => m.id !== x.id);
       msjEkle(r.o);
@@ -332,6 +349,7 @@ async function kuyrukGonder(x) {
     else Object.assign(ek, { ses: x.rid, sn: x.sn });
   }
   if (x.yt) ek.yt = x.yt;
+  if (x.kf) ek.kf = x.kf;
   if (Date.now() - x.t > 2 * 60000) ek.yz = x.t; // bağlantı yokken yazılmıştı: "00.53’te yazıldı"
   const r = await msjYolla({ id: x.id, t: Date.now(), txt: x.txt || '', kime: x.kime, kim, ek: Object.keys(ek).length ? ek : null });
   return bitir(r, hedef);

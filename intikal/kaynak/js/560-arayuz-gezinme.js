@@ -477,6 +477,7 @@ function yolaCik() {
   try {
     menuKurallar(); // çekmece açıkken durum değişmiş olabilir (ör. takip başladı)
   } catch (_) {}
+  if (varisGeriAl()) return startStop({ elle: 1 }); // az önce bitişe varmadan durduruldu: aynı intikal sürer (390)
   const S = yolaCikSecenek();
   // biten intikalin ardından en olası iş geri dönmektir (v248; önceden yön yalnız "Tümü"nden değişiyordu)
   if (arsivMi() && PTS.length > 1)
@@ -784,10 +785,13 @@ function anaGuzYaz() {
         const top = CUM[CUM.length - 1],
           kal = kalanYol(top),
           uzak = cikisUzak();
+        const m = yolMola();
         if (CS.izle) alt = km(top);
         else if (varisVar()) alt = 'Varıldı';
+        else if (m)
+          alt = m.kon ? 'Konaklama · ' + konakYazi(m) : 'Molada · ' + saatGun(m.ts); // durdurulmuş: "Yola çık" sürdürür
         else if (uzak) alt = 'Çıkış ' + uzak;
-        else alt = (kal < top - 500 ? 'Kalan ' : '') + km(kal) + ' · ' + sureY(kal / ortHiz());
+        else alt = (kal < top - 500 ? 'Kalan ' : '') + km(kal) + ' · ' + sureY(kal / ortHiz(kal));
       }
     }
   } catch (_) {}

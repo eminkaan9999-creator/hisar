@@ -3,7 +3,7 @@
 function notIntikalVar() {
   try {
     if (!PTS || PTS.length < 2) return false;
-    if (watchId != null || konvoyCanli()) return true;
+    if (watchId != null || konvoyCanli() || konakUykusu()) return true;
     let son = 0;
     (EV || []).forEach(e => {
       if (e && /^(gec|var|mx|mb)$/.test(e.t)) son = Math.max(son, +e.ts || 0, +e.bit || 0);

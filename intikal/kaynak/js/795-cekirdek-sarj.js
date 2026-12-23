@@ -67,7 +67,7 @@ function sarjYaz() {
     const sp = AR.w != null ? AR.sp : CK.w != null ? CK.sp : 0;
     hiz = takip ? $('nhV').textContent : String(sp > 0.8 ? Math.round(sp * 3.6) : 0);
     yas = an - (takip ? lastFixT || an : (AR.w != null ? AR.ft : CK.t) || an);
-    n = takip ? nextIdx() : -1;
+    n = takip && !varisVar() ? onNokta() : -1;
   } catch (_) {}
   yaz($('sarjHiz'), hiz);
   let mola = null;

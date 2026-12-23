@@ -642,8 +642,8 @@ function gorselVeri() {
       : [
           plan
             ? ['saat', 'Planlı hareket', saatTarih(plan)]
-            : ['saat', 'Şimdi çıkılsa', saatTarih(Date.now() + (top / ortHiz()) * 1000) + ' varış'],
-          ['sure', 'Yol süresi', '~' + sureYaz((top / ortHiz()) * 1000)],
+            : ['saat', 'Şimdi çıkılsa', saatTarih(Date.now() + (top / ortHiz(top)) * 1000) + ' varış'],
+          ['sure', 'Yol süresi', '~' + sureYaz((top / ortHiz(top)) * 1000)],
           ['rota', 'Yol', km(top)],
           ['konum', 'Nokta', String(ORD.length)]
         ];
@@ -666,9 +666,9 @@ function gorselVeri() {
       kod: String(kod(k) || ''),
       ad: ad(k),
       d: WPD[k],
-      mola: mola(k),
+      mola: konakNoktasi(k) ? 2 : mola(k),
       saat:
-        s === 'bur' && (sonK || !noktaOnde(k))
+        s === 'bur' && !noktaOnde(k)
           ? sonK || 'şimdi'
           : s === 'gec'
             ? z
@@ -1064,7 +1064,7 @@ function gorselNoktalar(g, V, x, y, w) {
       Object.assign(o, { b: 22, en: 18 });
       aw = Math.max(tvYaz(g, p.ad.slice(0, iB), ax, cy - 3, o), tvYaz(g, p.ad.slice(iB + 1), ax, cy + 21, o));
     } else aw = tvYaz(g, p.ad, ax, cy + 10, o);
-    if (p.mola) tvCiz(g, 'i-kahve', ax + aw + 26, cy, 28, { renk: GR.mola, kal: 2.2 });
+    if (p.mola) tvCiz(g, p.mola === 2 ? 'i-ay' : 'i-kahve', ax + aw + 26, cy, 28, { renk: GR.mola, kal: 2.2 });
     if (p.hava && sag - ax - aw - (p.mola ? 44 : 0) > 118) {
       tvYaz(g, p.hava.t + '°', sag, cy + 10, { b: 26, k: 700, r: GR.yazi2, h: 'right' });
       tvHava(g, p.hava.s, sag - 76, cy - 1, 44);

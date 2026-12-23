@@ -27,7 +27,7 @@ const temizle = page => page.evaluate(() => { const l = window.__nativeLog; for 
   check(kok && /Akıllı saat/.test(kok) && /Kapalı/.test(kok), 'Ayarlar\'da "Akıllı saat · Kapalı" satırı var', kok);
   await page.click('#rtSaat'); await sleep(300);
   const sy = await H(() => ({ t: document.getElementById('pgTitle').textContent, on: document.getElementById('wOn').checked, dis: document.getElementById('wOn').disabled, test: !document.getElementById('wTest').disabled }));
-  check(sy.t === 'Akıllı Saat' && !sy.on && !sy.dis && sy.test, 'Akıllı Saat sayfası açıldı: "Saate gönder" kapalı ve seçilebilir, "Saati dene" açık', sy);
+  check(sy.t === 'Akıllı saat' && !sy.on && !sy.dis && sy.test, 'Akıllı Saat sayfası açıldı: "Saate gönder" kapalı ve seçilebilir, "Saati dene" açık', sy);
   await H(() => { window.__saatIzinYok = true; }); await page.click('#wOn'); await sleep(300);
   const red = await H(() => ({ S: window.__hisar.S.saat, on: document.getElementById('wOn').checked, izin: window.__nativeLog.filter(e => e[0] === 'saatIzin').length, toast: document.getElementById('toast').textContent }));
   check(red.izin === 1 && !red.S && !red.on && /izni verilmedi/.test(red.toast), 'Bildirim izni verilmezse açılmıyor ve nedenini söylüyor', red);

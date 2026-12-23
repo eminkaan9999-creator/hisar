@@ -24,6 +24,7 @@ import {
   menuSec,
   pencereKapat,
   dokunSurukle,
+  haritaAc,
   intikalBaslat,
   konumYurut,
   satirCoz,
@@ -629,6 +630,17 @@ try {
 
   await adim('yüzen küre: dokununca dinler, sürükleyince kenara oturur ve yeri hatırlanır, basılı tutunca konuşma', async () => {
     const yer = () => p.locator('#fAsist').boundingBox();
+    // ana ekranda kartın köşesinde sabittir (v261); yeri haritada seçilir
+    const e0 = await yer();
+    dogrula(e0.width >= 48 && e0.x > GEN / 2, 'küre ana ekranda sağda durmalı: ' + JSON.stringify(e0));
+    await dokunSurukle(A, [e0.x + 26, e0.y + 26], [90, Math.max(150, e0.y - 160)], { sure: 260 });
+    const e1 = await yer();
+    dogrula(
+      Math.abs(e1.x - e0.x) <= 1 && Math.abs(e1.y - e0.y) <= 1 && !(await depo(A, 'it_kure')),
+      'ana ekranda küre yerinde kalmalı: ' + JSON.stringify([e0, e1])
+    );
+    await p.evaluate(() => asKapat());
+    await haritaAc(A);
     const k0 = await yer();
     dogrula(k0.width >= 56 && k0.x > GEN / 2, 'küre başta sağda durmalı (v257): ' + JSON.stringify(k0));
     // dokun: asistan açılır ve dinler
@@ -650,6 +662,7 @@ try {
     dogrula(!(await p.evaluate(() => !!window.__ses.dinleyen)) && !(await p.$('#asPanel.open')), 'sürüklemek dinlemeyi başlatmamalı');
     await A.yenile();
     await gozcuKur(A);
+    await haritaAc(A);
     const k2 = await yer();
     dogrula(Math.abs(k2.x - k1.x) <= 2 && Math.abs(k2.y - k1.y) <= 3, 'yeniden açılınca yeri hatırlanmadı: ' + JSON.stringify([k1, k2]));
     await ekran(A, 'ses-kuresi-solda');

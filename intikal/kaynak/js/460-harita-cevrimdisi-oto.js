@@ -113,6 +113,23 @@ function otoCevre(zUst, yer) {
   } catch (_) {}
   return [...cev];
 }
+// Yer verisinin (516) bir yolun ya da yerin km çevresinde gereken dosyaları. Yol 2 km'de bir kutularla taranır
+async function otoYer(yol, km) {
+  const K = [];
+  let son = null;
+  for (const p of yol) {
+    const n = son ? Math.max(1, Math.ceil(hav(son, p) / 2000)) : 1;
+    for (let j = 1; j <= n; j++) {
+      const la = son ? son[0] + ((p[0] - son[0]) * j) / n : p[0],
+        lo = son ? son[1] + ((p[1] - son[1]) * j) / n : p[1],
+        y = km / 111,
+        x = y / Math.cos((la * Math.PI) / 180);
+      K.push([la - y, lo - x, la + y, lo + x]);
+    }
+    son = p;
+  }
+  return (await yvDosyalar(K)).map(x => TR_TABAN + x);
+}
 /* işlerin karo anahtarları: Türkiye listeleri boşta, dilim dilim hesaplanır ve bellekte tutulur */
 const OTO_ANAH = {};
 // Bir işin karo anahtarları ("z/x/y")
@@ -166,7 +183,7 @@ function otoIsler() {
 }
 /* ---- Harita parçalarının deposu (hizmet işçisiyle ortak: sw.js) ----
    Parçalar tek bir IndexedDB deposundadır: 'hisar-harita' → 'karo', değer ham bayt. Anahtar: kendi haritamız 'z/x/y', yükselti
-   'dem/z/x/y' (v248); yabancı parça (uydu, sokak, vektör; v250) '<bölge>|<parça>'. Önceden her bölge ayrı önbellekti; iPhone
+   'dem/z/x/y' (v248), yer verisi 'yer-2612/b/12' (v261, 516); yabancı parça (uydu, sokak, vektör; v250) '<bölge>|<parça>'. Önceden her bölge ayrı önbellekti; iPhone
    önbelleklerin hepsini okumadan hiçbirine yanıt vermediği için gezilen her yer açılışı yavaşlatıyordu. */
 let hdP = null;
 function hdAc() {
@@ -209,10 +226,11 @@ async function hdIs(kip, f, yeniden) {
     return hdIs(kip, f, true);
   }
 }
-// Parçanın depodaki anahtarı; depoda durmayan dosya için (yazı tipi, simge, paket bilgisi) ''. sw.js karoAnah, vParca aynısını üretir
+// Parçanın depodaki anahtarı; depoda durmayan dosya için (yazı tipi, simge, paket bilgisi) ''. sw.js karoAnah, vParca aynısını üretir (yer
+// verisi dışında: ona işçi karışmaz)
 function hdAnah(u) {
   if (u.startsWith(TR_TABAN)) {
-    const m = /^((?:dem\/)?\d+\/\d+\/\d+)\.(?:pbf|webp)$/.exec(u.slice(TR_TABAN.length).split('?')[0]);
+    const m = /^((?:dem\/)?\d+\/\d+\/\d+|yer-.+)\.(?:pbf|webp|gz)$/.exec(u.slice(TR_TABAN.length).split('?')[0]);
     return m ? m[1] : '';
   }
   // eski düzenin vektör önbelleğindeki sürümsüz adres (hisar-v1-z-x-y)
@@ -286,7 +304,9 @@ function karoParca(u) {
   if (u.startsWith(TR_TABAN)) {
     const t = hdAnah(u).split('/'),
       dem = t[0] === 'dem' ? t.shift() + '-' : '';
-    return t.length < 3 ? 'hisar-tr-sabit' : 'hisar-tr-' + dem + (+t[0] <= 8 ? t[0] : t[0] + '-' + (+t[1] >> 4) + '-' + (+t[2] >> 4));
+    return t.length < 3 || t[0].startsWith('yer-')
+      ? 'hisar-tr-sabit'
+      : 'hisar-tr-' + dem + (+t[0] <= 8 ? t[0] : t[0] + '-' + (+t[1] >> 4) + '-' + (+t[2] >> 4));
   }
   let z,
     x,
@@ -311,7 +331,7 @@ async function otoVar(u) {
   if (a)
     try {
       if (await hdVar(a)) return true;
-      if (store.get('it_depoTam')) return false;
+      if (store.get('it_depoTam') || a.startsWith('yer-')) return false;
     } catch (_) {} // depo açılamadı: parça önbellekte olabilir
   try {
     // sabit dosya; ya da taşınmamış eski önbellekteki, depo açılamayınca veya eski hizmet işçisinin yazdığı parça (olmayan önbellek boş açılmaz)
@@ -320,11 +340,11 @@ async function otoVar(u) {
     return false;
   }
 }
-// Parçayı telefona yazar (hizmet işçisi denetliyorsa yazma onundur). Yer kalmadıysa false döner
+// Parçayı telefona yazar (hizmet işçisi denetliyorsa yazma onundur; yer verisini hep sayfa yazar). Yer kalmadıysa false döner
 async function karoKoy(u, r) {
   try {
-    if (window.caches && !(navigator.serviceWorker && navigator.serviceWorker.controller)) {
-      const a = hdAnah(u);
+    const a = hdAnah(u);
+    if (window.caches && (a.startsWith('yer-') || !(navigator.serviceWorker && navigator.serviceWorker.controller))) {
       if (a) {
         const b = await r.arrayBuffer();
         await hdIs('readwrite', d => d.put(b, a));
@@ -743,6 +763,16 @@ function haritaDuzen() {
       }))
   );
 }
+/* Yer verisinin her aramada gereken dosyaları telefondadır: önceki verinin (klasör adı değişir) ve v260'a kadarki arama dizininin (3,4 MB)
+   kopyaları silinir */
+async function yerEskiSil() {
+  await hdIs('readwrite', d => {
+    d.delete(IDBKeyRange.bound('yer-', YVR.k, false, true));
+    return d.delete(IDBKeyRange.bound(YVR.k + '\uffff', 'yer-\uffff'));
+  });
+  if (await caches.has('hisar-tr-sabit')) await (await caches.open('hisar-tr-sabit')).delete(TR_TABAN + 'ara/dizin.json.gz');
+  store.set('it_trYer', YVR.k);
+}
 // Kendi haritamızın turu. yakin: yalnız güzergâh ve bulunduğum yer (Türkiye geneli sonraki çağrıya kalır)
 async function otoIndirG(yakin) {
   if (OTO.calisiyor || !navigator.onLine || document.hidden || !window.caches || Date.now() < OTO.bekT) return;
@@ -760,13 +790,15 @@ async function otoIndirG(yakin) {
        sürümde biten kayıt (12. kademeye kadar) bitmiş sayılır */
     if (K.s !== surum || (!K.bitti && K.o !== 3)) K = { s: surum, i: 0, o: 3 };
     /* güzergâh koridoru ve bulunduğum yer: 13. kademe dahil (yalnız pakette olanlar) */
-    const rs = surum + '|' + ((ROUTE && ROUTE.G) || []).length + '|' + yon,
+    const cs = surum + '|' + YVR.k, // harita ve yer verisinin sürümü
+      rs = cs + '|' + ((ROUTE && ROUTE.G) || []).length + '|' + yon,
       rk = store.get('it_trRota') || {},
       ck = store.get('it_trCevre'),
       ll = (typeof lastFix !== 'undefined' && lastFix) || (typeof GM !== 'undefined' && GM.ll) || null;
     const rotaGerek = rk.s !== rs,
-      cevreGerek = !!(ll && isFinite(ll[0]) && (!ck || ck.s !== surum || hav(ck.ll, ll) > 2000));
-    if ((K.bitti || yakin) && !rotaGerek && !cevreGerek) {
+      cevreGerek = !!(ll && isFinite(ll[0]) && (!ck || ck.s !== cs || hav(ck.ll, ll) > 2000)),
+      yerGerek = !yakin && store.get('it_trYer') !== YVR.k;
+    if ((K.bitti || yakin) && !rotaGerek && !cevreGerek && !yerGerek) {
       OTO.bitti = !!K.bitti;
       OTO.is = '';
       return;
@@ -777,18 +809,28 @@ async function otoIndirG(yakin) {
     } catch (_) {}
     const P = await trListe(surum),
       adr = L_ => L_.filter(k => P.var.has(k)).map(k => TR_TABAN + k + '.pbf');
-    const Ur = rotaGerek ? adr(otoRota()) : [],
+    /* yer verisi (516): yolun iki yanında 3 km, bulunduğum yerin çevresinde 15 km; ikisi de yokken yalnız her aramada gereken dosyalar (≈1,6 MB).
+       Listesi okunamazsa harita yine iner, iş bitmiş sayılmaz */
+    let yerTam = true;
+    const yer = (yol, km) =>
+      otoYer(yol, km).catch(() => {
+        yerTam = false;
+        return [];
+      });
+    const Ur = rotaGerek ? (await yer((ROUTE && (ROUTE[yon] || ROUTE.G)) || [], 3)).concat(adr(otoRota())) : [],
       /* bulunduğum yer: 13'e kadar paketten, 14 (binalar, kapı numaraları, mahalle adları) ayrıntı katmanından */
       Uc = cevreGerek
-        ? adr(otoCevre(13)).concat(
+        ? (await yer([ll], 15)).concat(
+            adr(otoCevre(13)),
             otoCevre(14)
               .filter(k => k.startsWith('14/'))
               .map(k => TR_TABAN + k + '.pbf')
           )
         : [],
+      Uy = yerGerek ? await yer([], 0) : [],
       Ut = K.bitti || yakin ? [] : (oz.ek || []).map(x => TR_TABAN + x).concat(trSira(P.L).map(k => TR_TABAN + k + '.pbf')),
       b0 = Math.min(K.i || 0, Ut.length);
-    OTO.n = Ur.length + Uc.length + Ut.length;
+    OTO.n = Ur.length + Uc.length + Uy.length + Ut.length;
     OTO.y = b0;
     let dur = false;
     // Bir işi indirir; bittiyse true (yer kalmadıysa OTO.dolu, sunucu hata veriyorsa ara verilir)
@@ -806,11 +848,12 @@ async function otoIndirG(yakin) {
       }
       if (r.cok) otoAra(true);
       dur = !tamam && (r.dur || r.cok || OTO.dolu);
-      return { r, tamam };
+      return { r, tamam: tamam && yerTam };
     };
     if (Ur.length && (await is(Ur, 'güzergah', 0, () => {}, false)).tamam) store.set('it_trRota', { s: rs, t: Date.now() });
     if (!dur && Uc.length && (await is(Uc, 'bulunduğunuz yer', 0, () => {}, false)).tamam)
-      store.set('it_trCevre', { s: surum, ll: ll.slice(0, 2), t: Date.now() });
+      store.set('it_trCevre', { s: cs, ll: ll.slice(0, 2), t: Date.now() });
+    if (!dur && Uy.length && (await is(Uy, 'yer listesi', 0, () => {}, false)).tamam) await yerEskiSil();
     if (!dur && Ut.length) {
       /* Türkiye geneli başlamadan yer denetlenir: 50 MB'den az kaldıysa başlamaz (R4-04) */
       if ((await otoBosYer()) < 50e6) OTO.dolu = true;
@@ -822,15 +865,6 @@ async function otoIndirG(yakin) {
         } else store.set('it_trInd', { s: surum, i: Math.max(b0, Math.min(r.ilkHata, r.i - 16)), o: 3 });
       }
     }
-    // arama dizini (≈3,4 MB) aranmadan önce telefonda olsun: bağlantı yokken de yer aranabilsin. Hizmet işçisi saklar
-    if (!yakin && !dur && !OTO.dolu && store.get('it_trAra') !== surum && navigator.serviceWorker && navigator.serviceWorker.controller)
-      try {
-        const r = await otoGetir(TR_TABAN + 'ara/dizin.json.gz');
-        if (r && r.ok) {
-          await r.arrayBuffer();
-          store.set('it_trAra', surum);
-        }
-      } catch (_) {}
     if (!dur && !OTO.dolu) {
       const T = store.get('it_trInd') || {};
       OTO.bitti = !!T.bitti && T.s === surum && (store.get('it_trRota') || {}).s === rs;

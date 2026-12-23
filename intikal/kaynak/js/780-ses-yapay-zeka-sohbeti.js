@@ -334,15 +334,19 @@ async function asYakinYerel(kat) {
     const p = S.L[0];
     if (!p) return asKonus('Kalan yolda kayıtlı ' + ad_ + ' yok. ' + (yakini || ''));
     const m = Math.abs(p.d - S.bas);
-    // hizasındaysak "0 metre ileride" denmez
+    // hizasındaysak "0 metre ileride" denmez; yoldan içerideyse "hemen yanınızda" da denmez
+    const yeri = [
+      m >= 30 ? asKm(m) + (p.d < S.bas ? ' geride' : ' ileride') : p.off > 300 ? '' : 'hemen yanınızda',
+      p.off > 300 ? 'yoldan ' + asKm(p.off) + ' içeride' : p.off < 15 ? '' : p.yan < 0 ? 'yolun solunda' : 'yolun sağında'
+    ];
     return asKonus(
       (acil ? 'Yolunuzdaki en yakın ' : 'Yolunuzdaki ilk ') +
         ad_ +
         ': ' +
         poiAd(p) +
         ', ' +
-        (m < 30 ? 'hemen yanınızda' : asKm(m) + (p.d < S.bas ? ' geride' : ' ileride')) +
-        (p.off > 300 ? ', yoldan ' + asKm(p.off) + ' içeride.' : p.off < 15 ? '.' : p.yan < 0 ? ', yolun solunda.' : ', yolun sağında.') +
+        yeri.filter(Boolean).join(', ') +
+        '.' +
         (yakini && y.uz < m / 2 ? ' ' + yakini : '')
     );
   }

@@ -21,17 +21,17 @@ const KAT = [
   ['tamir', 'Tamir', ['car_repair', 'tyres']],
   ['simsek', 'Şarj', ['charging_station']]
 ];
-// Yazılan sözün ("benzinlik", "hast…") hangi kategori olduğu: kategori adı → [arama dizinindeki türler (514), yerler tablosundaki tür (470)]
+// Yazılan sözün ("benzinlik", "hast…") hangi kategori olduğu: kategori adı → tür sözlüğündeki adı (514 YA_ES)
 const KAT_DIZIN = {
-  Benzinlik: [['akaryakıt'], 'fuel'],
-  Restoran: [['lokanta'], 'restaurant'],
-  Otel: [['otel'], 'hotel'],
-  Dinlenme: [['dinlenme'], 'services'],
-  Market: [['market'], 'supermarket'],
-  Hastane: [['hastane', 'sağlık'], 'hospital'],
-  Eczane: [['eczane'], 'pharmacy'],
-  Cami: [['cami'], 'place_of_worship'],
-  Polis: [['karakol'], 'police']
+  Benzinlik: 'akaryakıt',
+  Restoran: 'lokanta',
+  Otel: 'otel',
+  Dinlenme: 'dinlenme',
+  Market: 'market',
+  Hastane: 'hastane',
+  Eczane: 'eczane',
+  Cami: 'cami',
+  Polis: 'karakol'
 };
 // Kategorinin ekranda görünen adı
 const katAd = k => k[3] || k[1];
@@ -258,7 +258,7 @@ async function araUzak(q, no) {
   if (hata && !L_) return { hata };
   return { L: (L_ || []).filter(x => isFinite(x.ll[0]) && isFinite(x.ll[1])) };
 }
-// Yazarken: temizle düğmesi; arama telefondaki dizinde hemen (120 ms), internette 350 ms ara verince
+// Yazarken: temizle düğmesi; arama 120 ms ara verince başlar (internete ancak yazma durunca sorulur: araYap)
 function araGirdi() {
   const q = $('mAra').value;
   gizle($('araTemizle'), !q);
@@ -267,7 +267,7 @@ function araGirdi() {
     araYap('');
     return;
   }
-  ARA.zm = setTimeout(() => araYap(q.trim()), GUV ? 120 : 350);
+  ARA.zm = setTimeout(() => araYap(q.trim()), 120);
 }
 // Klavyenin "Ara" tuşu: beklemeden arar ve klavyeyi kapatır (sonuçlar görünsün)
 function araTus(e) {
@@ -303,22 +303,70 @@ async function araYap(q, hemen) {
     araCiz({ q, yerel, durum: q ? 'kisa' : 'bos' });
     return;
   }
-  /* v237: güvenli modda ve internet yokken kendi dizinimizde aranır (515); aranan kelime hiçbir yere gönderilmez */
-  if (GUV || navigator.onLine === false) {
-    if (!YA.dizin) araCiz({ q, yerel, durum: 'yukleniyor' });
-    let L_ = null;
-    try {
-      L_ = await yaAra(q);
-    } catch (_) {}
-    if (no !== ARA.sira) return;
-    araCiz({ q, yerel, uzak: L_ || [], durum: L_ ? '' : navigator.onLine === false ? 'cevrimdisi' : 'hata' });
-    return;
-  }
-  araCiz({ q, yerel, durum: 'yukleniyor' });
+  /* v261: iki modda da önce telefondaki yer verisinde aranır (514 yaAra, 516); yazılan hiçbir yere gönderilmez. Normal modda internette de
+     sorulur (kapı numaralı adresler için); gelenler alta eklenir, telefondaki sonuçları bekletmez */
+  const agYok = navigator.onLine === false,
+    ag = !GUV && !agYok,
+    eski = () => no !== ARA.sira;
+  let L_ = null, // telefondakiler; okunamadıysa boş liste ve hata
+    U = ag ? null : [], // internettekiler
+    hata = false,
+    gec = false,
+    cizildi = false;
+  const ciz = () => {
+    // yalnız benzeri bulunduysa internetteki de beklenir (en çok 1,5 sn)
+    if (eski() || !L_ || (L_.zayif && !U && !gec)) return;
+    cizildi = true;
+    const uzak = araKat(L_, U || []),
+      yok = !uzak.length && !yerel.length;
+    araCiz({
+      q,
+      yerel,
+      uzak,
+      zayif: !!L_.zayif && !yerel.length && !(U || []).length,
+      durum: !U ? 'yukleniyor' : agYok && (!GUV || L_.eksik || hata) ? 'cevrimdisi' : L_.eksik || (hata && (yok || GUV)) ? 'hata' : ''
+    });
+  };
+  // ilk sonuçtan önce eski liste durur; çeyrek saniyede gelmediyse "Aranıyor…" yazılır
+  setTimeout(() => cizildi || eski() || araCiz({ q, yerel, durum: 'yukleniyor' }), hemen ? 0 : 250);
+  setTimeout(() => {
+    gec = true;
+    if (!cizildi) ciz();
+  }, 1500);
+  yaAra(q, hemen, eski)
+    .catch(() => {
+      hata = true;
+      return [];
+    })
+    .then(x => {
+      L_ = x;
+      ciz();
+    });
+  if (!ag) return;
+  // yazma sürerken internete sorulmaz
+  if (!hemen) await new Promise(coz => setTimeout(coz, 280));
+  if (eski()) return;
   const y = await araUzak(q, no);
-  if (!y || no !== ARA.sira) return;
+  if (!y || eski()) return;
   ARA.ac = null;
-  araCiz({ q, yerel, uzak: y.L || [], durum: y.hata ? (navigator.onLine === false ? 'cevrimdisi' : 'hata') : '' });
+  if (y.hata) hata = true;
+  U = y.L || [];
+  ciz();
+}
+// Telefondaki sonuçlarla internettekiler tek listede: telefondakiler önce (yalnız benzerleri bulunduysa sonra), aynı yer bir kez
+function araKat(L_, U) {
+  const ad = x => araKucuk(x.ad).replace(/[^a-z0-9]+/g, ''),
+    yeni = [];
+  for (const u of U) {
+    const a = ad(u),
+      ayni = x => {
+        const b = ad(x),
+          m = hav(x.ll, u.ll);
+        return a === b ? m < 3000 : m < 300 && (a.includes(b) || b.includes(a));
+      };
+    if (!L_.some(ayni) && !yeni.some(ayni)) yeni.push(u);
+  }
+  return L_.zayif && yeni.length ? yeni.concat(L_.slice(0, 4)) : L_.concat(yeni.slice(0, 6));
 }
 // Bir sonuç satırı (ad ve alt satır dış kaynaktan gelir: esc)
 function araSatir(x, i) {
@@ -372,9 +420,7 @@ function araKategori(q) {
   const k = araKucuk(q).trim();
   if (k.length < 3) return '';
   const T = yaEsTur(k, true) || [];
-  const i = KAT.findIndex(
-    x => araKucuk(katAd(x)).startsWith(k) || araKucuk(x[1]).startsWith(k) || (KAT_DIZIN[x[1]] && T.includes(KAT_DIZIN[x[1]][0][0]))
-  );
+  const i = KAT.findIndex(x => araKucuk(katAd(x)).startsWith(k) || araKucuk(x[1]).startsWith(k) || T.includes(KAT_DIZIN[x[1]]));
   if (i < 0) return '';
   const x = KAT[i];
   return (
@@ -452,38 +498,37 @@ function araCiz(d) {
         ? araBos(
             'ara',
             'Yer arayın',
-            'İl, ilçe, köy, mahalle, mezra, tepe, akaryakıt, hastane, karakol… Arama telefonun içinde yapılır, hiçbir yere gönderilmez.'
+            'İl, ilçe, köy, mahalle, cadde, işletme, kurum, tepe… Arama telefonun içinde yapılır, hiçbir yere gönderilmez.'
           )
         : araBos('ara', 'Yer arayın', 'Kontrol noktası, il, ilçe, köy, adres ya da işletme adı yazın.');
   } else {
     const hepsi = d.yerel.concat(d.uzak || []),
       oz = araKategori(d.q) + araOzellik(d.q);
     h += oz;
+    // yazılan ilçede o marka yoksa ("bim susurluk") en yakındakiler gösterilir: istenen yer sanılmasın
+    if (d.zayif && hepsi.length) h += '<h3 class="bolum-bas">Tam uyan yer yok, en yakın benzerleri</h3>';
     if (hepsi.length) h += liste(hepsi);
     if (d.durum === 'kisa') {
       if (!hepsi.length) h += araBos('ara', 'Biraz daha yazın', 'Aramak için en az iki harf gerekir.');
     } else if (d.durum === 'yukleniyor') {
       h += hepsi.length
-        ? '<p class="ara-bekle dipnot"><span class="donen"></span>' + (GUV ? 'Aranıyor…' : 'İnternette aranıyor…') + '</p>'
+        ? '<p class="ara-bekle dipnot"><span class="donen"></span>' + (d.uzak ? 'İnternette de aranıyor…' : 'Aranıyor…') + '</p>'
         : araBos('', 'Aranıyor…', '');
       durum = 'Aranıyor';
     } else if (d.durum === 'cevrimdisi') {
       h += hepsi.length
         ? '<div class="bildiri uyari ub-3">' +
           ik('wifi-yok') +
-          '<div><b>Bağlantı yok.</b> Yalnız güzergahtaki noktalar ve konvoy araçları arandı.</div></div>'
-        : araBos(
-            'wifi-yok',
-            'Bağlantı yok',
-            'İnternet gelince yeniden arayın. Kontrol noktaları ve konvoy araçları bağlantısız da bulunur.',
-            yeniden
-          );
+          '<div><b>Bağlantı yok.</b> Yalnız telefonda kayıtlı yerler arandı.<div class="ub-2">' +
+          yeniden +
+          '</div></div></div>'
+        : araBos('wifi-yok', 'Bağlantı yok', 'Telefonda kayıtlı yerlerde bulunamadı. İnternet gelince yeniden arayın.', yeniden);
       durum = 'Bağlantı yok';
     } else if (d.durum === 'hata') {
       h += hepsi.length
         ? '<div class="bildiri tehlike ub-3">' +
           ik('hata') +
-          '<div><b>İnternet araması yapılamadı.</b><div class="ub-2">' +
+          '<div><b>Yerlerin bir kısmı okunamadı.</b><div class="ub-2">' +
           yeniden +
           '</div></div></div>'
         : araBos('hata', 'Arama yapılamadı', 'Bağlantıyı denetleyip yeniden deneyin.', yeniden);
@@ -548,8 +593,8 @@ function araTikla(e) {
 // Pencere açılınca: çipler (ilk açılışta), kutudaki yazıya göre liste; kurucu yol tarifini gizlediyse "Yol tarifi al" da yok
 function araAcildi() {
   katCipler($('mKat'), '');
-  // dizin yazmaya başlamadan hazır olsun (açılış kayması bitince)
-  if (GUV && !YA.dizin) setTimeout(() => yaDizin().catch(() => {}), 350);
+  // yer verisi yazmaya başlamadan hazır olsun (açılış kayması bitince)
+  setTimeout(yvHazirla, 350);
   const q = $('mAra').value.trim();
   gizle($('araTemizle'), !$('mAra').value);
   araYap(q, !q);

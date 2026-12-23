@@ -403,6 +403,12 @@ function ygSes(g) {
     const bas = YG.gec.bas;
     YG.gec = null;
     if (u > 5000) return ygSoyle((g.yol ? g.yol.split(' · ')[0] + ' üzerinde ' : '') + ygMesafeSoz(u) + ' devam edin');
+    if (bas && m.t === 'b' && !m.az) {
+      // yola nereden çıkılacağı araç daha yerindeyken söylenir; bir dakikadan sonra kalkarsa yolun başında bir kez daha
+      S.a = S.b = 1;
+      S.T = Date.now();
+      return ygSoyle(soz('', 1) + ardi);
+    }
     if (bas && u > U[1] * 1.1 && !m.az) {
       S.a = 1;
       return ygSoyle(soz(ygMesafeSoz(u), 1));
@@ -415,7 +421,7 @@ function ygSes(g) {
     return;
   }
   if (u <= dip) {
-    if (S.c) return;
+    if (S.c || (S.T && (v < 1.5 || Date.now() - S.T < 60000))) return;
     S.a = S.b = S.c = 1;
     return ygSoyle(soz('', !S.ad) + ardi);
   }

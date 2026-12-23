@@ -894,7 +894,7 @@ const BOLUMLER = {
       const doldu = await D.page.evaluate(() => {
         // önbellekler (yol, iz) önce boşaltılır: uygulamanın kendi boşaltacağı yer kalmasın
         Object.keys(localStorage)
-          .filter(k => /^it_(rb_|osm2_|r[0-9]_|iz_)/.test(k))
+          .filter(k => /^it_(rb_|rbM$|osm2_|r[0-9]_|iz_)/.test(k))
           .forEach(k => localStorage.removeItem(k));
         let n = 0,
           boy = 256 * 1024;

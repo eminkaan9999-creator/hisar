@@ -65,9 +65,11 @@ if (GUV) ALTLIK.uydu = ['i', 't', 'p'].map(k => 'https://tigavkeugtybmdtgzfhi.su
    · Normal modda Türkiye'nin dışına bakılırken çizim OpenFreeMap'ten gelir (030 vkDisBak). */
 const RETINA = (window.devicePixelRatio || 1) >= 1.5;
 /* kaynak yazısı tek satıra sığsın diye kısa (dar ekranda haritanın üst satırını aşmaz) */
-/* harita kendi sitemizden gelir (OpenStreetMap verisi, OpenMapTiles şeması); dış kaynağın adı yalnız o gösterilirken yazılır (030 vkDis) */
+/* harita kendi sitemizden gelir (OpenStreetMap verisi, OpenMapTiles şeması); aranan ve yolda gösterilen yerlerde Overture Maps'in verisi de vardır
+   (516). Dış kaynağın adı yalnız o gösterilirken yazılır (030 vkDis) */
 const VK_ATF =
-    '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıcıları · OpenMapTiles',
+    '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · OpenMapTiles · ' +
+    '<a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a>',
   VK_ATF_DIS = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>';
 /* CARTO: çizim harita açılamadığında (ve internet varken) gösterilen NET karo haritası (yüksek çözünürlüklü). İstemci anahtarıdır: karo adresinde açık gider.
    CARTO karoları servis çalışanı önbelleğine alınmaz ve çevrimdışı indirilmez; çevrimdışı yedek Esri karolarıdır. */

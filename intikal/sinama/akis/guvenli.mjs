@@ -298,7 +298,7 @@ try {
     const gor = e => !!e && getComputedStyle(e).display !== 'none' && !e.closest('[hidden]');
     return {
       uydu: [...document.querySelectorAll('[data-a="uydu"]')].filter(gor).length,
-      hava: gor(document.getElementById('hava')),
+      hava: ['hava', 'havaCip'].some(id => gor(document.getElementById(id))), // ana ekranda selamın yanında (v261)
       /* v238: yol tarifi güvenli modda telefonda hesaplanır: bYt görünür */
       ytGor: !document.getElementById('bYt').classList.contains('menu-gizli'),
       menu: ['bPoi'].filter(id => {
@@ -359,9 +359,9 @@ try {
   await A.ekranGoruntusu(path.join(CIKTI, '3-arama.png'));
   // v248: kelimeler adda, türde, ilçede, ilde aranır; yazım yanlışı, tür adı, koordinat ve MGRS
   const ara = async q => {
+    // boşaltılan kutu eski sonuçları siler: önceki aramanın listesi okunmaz
+    await A.page.fill('#mAra', '');
     await A.page.fill('#mAra', q);
-    // sonuç yazılana dek (dizin telefonda: ≈0,1 sn)
-    await A.page.waitForTimeout(250);
     await A.page.waitForFunction(() => /sonuç|bulunamadı/i.test(document.getElementById('araDurum').textContent), null, { timeout: 15000 });
     return sayfa(A, () =>
       [...document.querySelectorAll('#mAraSon .satir')].map(s => [
@@ -486,7 +486,7 @@ try {
     hd = await haritaDeposu(A);
   yaz(
     'çevrimdışı: ' + (KUCUK ? 'paketin tamamı' : 'güzergâh, ardından Türkiye paketi') + ' kendi sitesinden indi, tek depoda duruyor',
-    !!bitti && ob.includes('hisar-tr-sabit') && hd.length > 50 && hd.every(k => /^((dem\/)?\d+\/\d+\/\d+|_(goc|kul))$/.test(k)),
+    !!bitti && ob.includes('hisar-tr-sabit') && hd.length > 50 && hd.every(k => /^((dem\/)?\d+\/\d+\/\d+|yer-\d+\/.+|_(goc|kul))$/.test(k)),
     JSON.stringify({ bitti, parca: hd.length, ob: ob.filter(x => /^hisar-tr/.test(x)) })
   );
   yaz(
@@ -781,7 +781,11 @@ try {
     .waitForFunction(
       () => {
         for (const x of document.querySelectorAll('#asAkis .balon:not([data-eski]):not(.giden) .as-metin'))
-          if (/^(Yolunuzdaki en yakın hastane: .+ ileride|Kalan yolda kayıtlı hastane yok\. En yakın hastane: )/.test(x.textContent))
+          if (
+            /^(Yolunuzdaki en yakın hastane: .+(ileride|içeride|yanınızda)|Kalan yolda kayıtlı hastane yok\. En yakın hastane: )/.test(
+              x.textContent
+            )
+          )
             return x.textContent;
         return null;
       },

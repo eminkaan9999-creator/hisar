@@ -8,7 +8,8 @@
 //
 //   node sinama/akis/yerler.mjs                         → bütün bölümler
 //   node sinama/akis/yerler.mjs ara,yoltarifi           → yalnız verilen bölümler
-//        (dugmeler ara kategori suzgec yolumda yoltarifi olc bildir kurallar hiz)
+//        (dugmeler ara arama-genis kategori suzgec yolumda yoltarifi olc bildir kurallar hiz)
+//        arama-genis: insanların yazdığı gibi kırk arama, uydurma yer listesinde (sinama/arama-genis.mjs)
 //   --en=360x640                                        → telefon ekranı (varsayılan 390x844)
 //   --ekran=<klasör>                                    → her durumun ekran görüntüsü: <ekran>-<durum>-<genişlik>.png
 //   --kapi=8830                                         → uygulama sunucusunun kapısı (yerler alanına 8830–8839 ayrıldı)
@@ -38,13 +39,14 @@ import {
   yolParcasi
 } from '../dunya.mjs';
 import { yerDosyalari } from '../yer-dosyasi.mjs';
+import { aramaGenis } from '../arama-genis.mjs';
 
 const arg = process.argv.slice(2);
 const sec = (ad, varsay) => (arg.find(a => a.startsWith('--' + ad + '=')) || '').split('=')[1] || varsay;
 const [EN, BOY] = sec('en', '390x844').split('x').map(Number);
 const EKRAN = sec('ekran', ''),
   KAPI = +sec('kapi', '8830');
-const HEPSI = ['dugmeler', 'ara', 'kategori', 'suzgec', 'yolumda', 'yoltarifi', 'olc', 'bildir', 'kurallar', 'hiz'];
+const HEPSI = ['dugmeler', 'ara', 'arama-genis', 'kategori', 'suzgec', 'yolumda', 'yoltarifi', 'olc', 'bildir', 'kurallar', 'hiz'];
 const BOLUM = (arg.find(a => !a.startsWith('--')) || HEPSI.join(',')).split(',');
 if (EKRAN) fs.mkdirSync(EKRAN, { recursive: true });
 const yaz = m => console.log(m);
@@ -572,8 +574,7 @@ async function araBolumu(dunya, A) {
 
   // sonuca git: Ara kapanır, yer ayrıntısı açılır, son aramalara yazılır
   await p.fill('#mAra', 'Yeşil');
-  await p.waitForFunction(() => [...document.querySelectorAll('#mAraSon .satir')].some(b => /İlçe/.test(b.textContent)));
-  await p.locator('#mAraSon .satir', { hasText: 'İlçe' }).first().click();
+  await p.locator('#mAraSon .satir', { hasText: 'Yeşiltepe' }).filter({ hasText: 'İlçe' }).first().click();
   await p.waitForSelector('#ovPoi.open');
   dogrula(!(await p.$('#ovAra.open')), 'sonuç seçilince Ara penceresi kapanmalı');
   dogrula(/Yeşiltepe/.test(await metin(A, '#pdBas')), 'yer ayrıntısında ad yok');
@@ -949,8 +950,8 @@ async function ytKonumsuz(dunya, B) {
   await p.waitForFunction(() => /Konumunuz/.test(document.getElementById('mAraSon').textContent));
   await resim(B, 'yol-tarifi', 'varis-sec');
   await p.fill('#mAra', 'Yeşil');
-  await p.waitForFunction(() => [...document.querySelectorAll('#mAraSon .satir')].some(b => /İlçe/.test(b.textContent)));
-  await p.locator('#mAraSon .satir', { hasText: 'İlçe' }).first().click();
+  // telefondaki yerler önce gelir (Yeşilhisar); internetten gelen ilçe altlarına eklenir
+  await p.locator('#mAraSon .satir', { hasText: 'Yeşiltepe' }).filter({ hasText: 'İlçe' }).first().click();
   await p.waitForFunction(() => !document.querySelector('#ovAra.open'));
   await p.waitForFunction(() => /Konum kapalı/.test(document.getElementById('ytOzet').textContent), null, { timeout: 20000 });
   dogrula((await metin(B, '#araBaslik')) === 'Ara', 'seçim bitince Ara başlığı geri gelmeli');
@@ -1553,6 +1554,14 @@ try {
   };
   await bol('dugmeler', () => dugmelerBolumu(A), 'katman adları, ortala, dokunma alanları');
   await bol('ara', () => araBolumu(dunya, A), 'sonuç, sonuç yok, çevrimdışı, hata, eski yanıt, kaçış, klavye, sonuca git, son aramalar');
+  await bol(
+    'arama-genis',
+    async () => {
+      const r = await aramaGenis({ telefon, sunucu, resim });
+      yaz('  ' + r.n + ' arama, ortalama ' + r.ms + ' ms');
+    },
+    'marka, tür, ilçe, mahalle, sokak; yarım, ekli, kısaltılmış, yanlış yazılmış söz; bağlantısız; dışarı istek yok'
+  );
   await bol(
     'kategori',
     () => kategoriBolumu(dunya, A, B),

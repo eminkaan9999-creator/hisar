@@ -242,7 +242,8 @@ export async function telefonAc(browser, sunucu, sec = {}) {
     await context.route('**/harita-tr/isaret-*.json.gz', r => r.fulfill({ contentType: 'application/gzip', body: isaret }));
   }
   if (s.yer !== 'gercek') {
-    const D = typeof s.yer === 'function' ? null : yerDosyalari(s.yer);
+    // yerleşim adları: normal modda hiç yok, güvenli modda uygulamanın eski dizini (harita-tr/ara/dizin.json.gz)
+    const D = typeof s.yer === 'function' ? null : yerDosyalari(s.yer, s.guvenliMod ? null : []);
     await context.route('**/harita-tr/yer-*/**', r => {
       const ad = r.request().url().replace(/^.*\/harita-tr\/yer-[^/]+\/|\?.*$/g, ''),
         d = D ? D[ad] : s.yer(ad);

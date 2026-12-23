@@ -899,6 +899,8 @@ self.addEventListener('fetch', e => {
     e.respondWith(sayfaGetir(e, u));
     return;
   }
+  // yer verisi (harita-tr/yer-…): sayfa kendi okur, depoya kendi yazar (js/516 yvOku)
+  if (u.startsWith(KAPSAM + 'harita-tr/yer-')) return;
   if (u.startsWith(KAPSAM + 'harita-tr/')) {
     e.respondWith(trGetir(e, u));
     return;

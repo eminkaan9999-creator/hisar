@@ -486,7 +486,7 @@ function yerSatir(x, i, baz) {
         ? ['kamyon', 'bilgi']
         : x.tur === 'son'
           ? ['saat', '']
-          : ['konum', ''];
+          : [x.ik || 'konum', ''];
   const alt = String(x.alt || '').replace(/^ · /, '');
   return (
     '<button type="button" class="satir sikisik yrS" data-yr-i="' +
@@ -560,7 +560,9 @@ function yerTemizDugme(inp) {
   const d = inp._yr;
   if (d && d.temiz) gizle(d.temiz, !inp.value);
 }
-// Ağ araması: bekletmeden (hemen) ya da yazma durunca; geç gelen eski yanıt yok sayılır
+/* Yeri arar: bekletmeden (hemen) ya da yazma durunca; geç gelen eski yanıt yok sayılır. İki modda da önce telefonda (v261): kontrol noktaları,
+   konvoy araçları, son seçilen yerler ve yer verisi (514 yaAra). Güvenli modda (001) ve bağlantı yokken aranan yer dışarıya gönderilmez; normal
+   modda internetteki adresler alta eklenir */
 async function yerBul(inp, hemen) {
   const d = inp._yr,
     q = inp.value.trim();
@@ -576,49 +578,60 @@ async function yerBul(inp, hemen) {
   }
   if (q === d.son && !hemen) return;
   d.son = q;
-  const no = ++d.no;
-  /* Güvenli modda (001) ve bağlantı yokken aranan yer dışarıya gönderilmez: kontrol noktaları, konvoy araçları, son seçilen yerler ve
-     telefondaki yer dizini (515: il, ilçe, köy, mahalle, akaryakıt, hastane…) aranır */
-  if (GUV || navigator.onLine === false) {
-    const k = yerKucuk(q),
-      Y = yerYerel(q).concat(
-        (store.get('it_sonAra') || [])
-          .filter(x => x && x.ll && x.ad && yerKucuk(x.ad).includes(k))
-          .map(x => Object.assign({}, x, { tur: 'son' }))
-      );
-    if (!YA.dizin) yerCiz(d, Y, '', yerDurum('Aranıyor…', '', true));
-    let D = null;
-    try {
-      D = await yaAra(q);
-    } catch (_) {}
-    if (no !== d.no || inp.value.trim() !== q) return;
-    // son seçilen yer dizinde de çıkarsa bir kez yazılır
-    const H = Y.concat((D || []).filter(x => !Y.some(y => yerKucuk(y.ad) === yerKucuk(x.ad) && hav(y.ll, x.ll) < 500)));
-    if (H.length) yerCiz(d, H);
-    else if (D) yerCiz(d, [], '', yerDurum('Sonuç yok. Farklı yazmayı deneyin ya da yeri haritadan seçin.', 'ara'));
-    else {
-      d.son = '';
-      yerCiz(
-        d,
-        [],
-        '',
-        navigator.onLine === false
+  const no = ++d.no,
+    eski = () => no !== d.no || inp.value.trim() !== q,
+    agYok = navigator.onLine === false,
+    k = yerKucuk(q),
+    Y = yerYerel(q).concat(
+      (store.get('it_sonAra') || [])
+        .filter(x => x && x.ll && x.ad && yerKucuk(x.ad).includes(k))
+        .map(x => Object.assign({}, x, { tur: 'son' }))
+    );
+  let D = null, // telefondakiler
+    U = GUV || agYok ? [] : null, // internettekiler
+    hata = false;
+  const ciz = () => {
+    if (eski()) return;
+    // son seçilen yer aramada da çıkarsa bir kez yazılır
+    const H = Y.concat(araKat(D || [], U || []).filter(x => !Y.some(y => yerKucuk(y.ad) === yerKucuk(x.ad) && hav(y.ll, x.ll) < 500)));
+    if (H.length) return yerCiz(d, H);
+    if (!D || !U) return yerCiz(d, [], '', yerDurum('Aranıyor…', '', true));
+    if (hata) d.son = '';
+    yerCiz(
+      d,
+      [],
+      '',
+      !hata
+        ? yerDurum('Sonuç yok. Farklı yazmayı deneyin ya da yeri haritadan seçin.', 'ara')
+        : agYok
           ? yerDurum('Bağlantı yok: arama yapılamadı.', 'wifi-yok')
           : yerDurum('Arama yapılamadı. Bağlantıyı kontrol edip yeniden deneyin.', 'uyari')
-      );
-    }
-    return;
-  }
-  yerCiz(d, [], '', yerDurum('Aranıyor…', '', true));
-  const L_ = await yerAgdanAra(q);
-  if (no !== d.no || inp.value.trim() !== q) return;
-  if (L_ === null) {
-    d.son = '';
-    yerCiz(d, [], '', yerDurum('Arama yapılamadı. Bağlantıyı kontrol edip yeniden deneyin.', 'uyari'));
-    return;
-  }
-  if (!L_.length) yerCiz(d, [], '', yerDurum('Sonuç yok. Farklı yazmayı deneyin.', 'ara'));
-  else yerCiz(d, L_);
+    );
+  };
+  // ilk sonuçtan önce eski liste kısa bir süre durur
+  setTimeout(() => D || ciz(), hemen ? 0 : 250);
+  await Promise.all([
+    yaAra(q, hemen, eski)
+      .catch(() => {
+        hata = true;
+        return [];
+      })
+      .then(x => {
+        if (x.eksik && !x.length) hata = true;
+        D = x;
+        ciz();
+      }),
+    U ||
+      (async () => {
+        // yazma sürerken internete sorulmaz
+        if (!hemen) await new Promise(coz => setTimeout(coz, 280));
+        if (eski()) return;
+        const x = await yerAgdanAra(q);
+        if (!x) hata = true;
+        U = x || [];
+        ciz();
+      })()
+  ]);
 }
 // Sonuç kutusundaki dokunuşlar (tek dinleyici): sonuç seçimi
 function yerKutuTik(e) {
@@ -670,7 +683,7 @@ function yerAra(inp, kutu, sec) {
         yerOneri(inp);
         return;
       }
-      d.zm = setTimeout(() => yerBul(inp, false), 350);
+      d.zm = setTimeout(() => yerBul(inp, false), 120);
     });
     inp.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.isComposing) {

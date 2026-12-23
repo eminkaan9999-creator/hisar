@@ -1105,8 +1105,6 @@ function asGoreli(o) {
     return null;
   }
 }
-// Yer adını önce yerel kayıtlarda, sonra OpenStreetMap aramasında bulur; güvenli modda (001) ve bağlantı yokken aranan yer dışarıya
-// gönderilmez, telefondaki yer dizininde aranır (515)
 /* "Bora git", "Muşa ne kadar var": yön eki almış il ya da ilçe adı (eksiz hâli) ya da ''. Adı ekli yazılışa benzeyen köy ve mahalle (Bora, Musa)
    bundan sonra aranır: konuşurken gidilecek yer hep ekli söylenir (v259) */
 function asEkliIlce(q) {
@@ -1132,17 +1130,20 @@ async function asIkiYer(h) {
     B = A && (await asYerBul(m[2]));
   return B ? [A, B] : null;
 }
+/* Söylenen yer: güzergahın noktaları ve konvoy araçları, sonra telefondaki yer verisi (514 yaAra; v261'den beri iki modda da), normal modda
+   bulunamazsa internet. Güvenli modda (001) ve bağlantı yokken aranan yer dışarıya gönderilmez. Dönüş: {ad, ll} ya da null */
 async function asYerBul(q, ikinci) {
   const L_ = yerYerel(q);
   if (L_ && L_.length) return { ad: L_[0].ad, ll: L_[0].ll };
   const ilce = !ikinci && asEkliIlce(q);
   if (ilce) return asYerBul(ilce, true);
-  if (GUV || navigator.onLine === false)
-    try {
-      const D = await yaAra(q);
-      if (D.length) return { ad: D[0].ad, ll: D[0].ll };
-    } catch (_) {}
-  else
+  let D = [];
+  try {
+    D = await yaAra(q, true);
+  } catch (_) {}
+  // bir sözü tutmayan benzerleri, internette de bulunamazsa kabul edilir
+  if (D.length && !D.zayif) return { ad: D[0].ad, ll: D[0].ll };
+  if (!GUV && navigator.onLine !== false)
     try {
       const r = await fetch(
         'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&accept-language=tr&q=' + encodeURIComponent(q)
@@ -1150,6 +1151,7 @@ async function asYerBul(q, ikinci) {
       const j = await r.json();
       if (j && j[0]) return { ad: j[0].display_name.split(',')[0], ll: [+j[0].lat, +j[0].lon] };
     } catch (_) {}
+  if (D.length) return { ad: D[0].ad, ll: D[0].ll };
   if (!ikinci) {
     const q2 = String(q).replace(/(ya|ye|na|ne|a|e)$/i, '');
     if (q2 !== q && q2.length >= 3) return asYerBul(q2, true);

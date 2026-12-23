@@ -1,11 +1,9 @@
-/* ===== Telefondaki yer dizini: arama ve yakındaki yerler (v237, v248'de yeniden) =====
-   harita-tr/ara/dizin.json.gz (OpenStreetMap'ten Türkiye'nin şehir, ilçe, köy, mahalle, mezra, mevkii adları ve önemli yerleri:
-   akaryakıt, hastane, karakol, okul, cami, askerî alan, tepe, geçit…; ≈213 bin kayıt). Dosya herkes için aynıdır, bir kez iner ve
-   telefonda saklanır; aranan kelime hiçbir yere gönderilmez. Güvenli modda hep, normal modda internet yokken kullanılır.
-   Dosya ayrı bir işçide açılır ve yer kaplamayan dizilere çevrilir (önceden sayfada 213 bin nesne kuruluyordu: arama ilk açılışta
-   telefonu 1–2 sn kilitliyordu). Arama Google Maps gibidir: kelimelerin hepsi adda, türde, ilçede ya da ilde geçmeli ("opet
-   kızılcahamam", "devlet hastanesi ankara"); tür adıyla ("benzinlik", "en yakın eczane") en yakınlar; koordinat ve MGRS yazılabilir;
-   hiç sonuç yoksa yazım yanlışı sayılıp en çok iki harf farklı adlar aranır. */
+/* ===== Telefondaki yer dizini: yerleşimler ve arama (v237, v248'de yeniden; v261'den beri 516 ile birlikte) =====
+   harita-tr/yer-2612/yerlesim.gz: Türkiye'nin şehir, ilçe, köy, mahalle, mezra, mevki, geçit, tepe adları (OpenStreetMap; ≈95 bin kayıt, ilçesi
+   gerçek sınırından). İşletmeler, kurumlar, sokaklar 516'dadır. Ayrı bir işçide açılır ve yer kaplamayan dizilere çevrilir (önceden sayfada
+   213 bin nesne kuruluyordu: arama ilk açılışta telefonu 1–2 sn kilitliyordu). İki modda da aranan kelime hiçbir yere gönderilmez.
+   Arama (yaAra) Google Maps gibidir: ikisinde birden aranır, tek sırada verilir (516 yvAra). Yer verisi hiç okunamıyorsa yalnız bu dizinde
+   aranır (yaDizinAra); eski dosya (harita-tr/ara/dizin.json.gz, ≈213 bin kayıt) v260'a kadarki sürümler için sitede durur. */
 const YA = { dizin: null, dizinP: null, ag: null, agP: null };
 const YA_TUR = { y1: 'Şehir', y2: 'İlçe', y3: 'Köy', y4: 'Mahalle', y5: 'Mahalle', y6: 'Mezra', y7: 'Mevkii' };
 // Dizindeki türün simgesi; yazılmayanlar konum iğnesiyle çıkar
@@ -167,6 +165,82 @@ function yaGzAc(b) {
   }
   return o.buffer;
 }
+// Adlardan tek metin (satır satır), sadeleştirilmişi ve her adın yeri. İşçide de koşar: dışarıdan hiçbir ad kullanmaz
+function yaMetin(A) {
+  const n = A.length;
+  const ad = '\n' + A.join('\n') + '\n',
+    k = ad
+      .toLocaleLowerCase('tr')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/ı/g, 'i');
+  const bol = s => {
+    const o = new Int32Array(n + 1);
+    let p = 0;
+    for (let i = 0; i < n; i++) {
+      o[i] = p + 1;
+      p = s.indexOf('\n', p + 1);
+    }
+    o[n] = p + 1;
+    return o;
+  };
+  return { ad, adO: bol(ad), k, kO: bol(k) };
+}
+/* Yerleşim dosyasını (yerlesim.gz: şehir, ilçe, köy, mahalle, mezra, mevki, geçit, tepe adları; ≈95 bin kayıt, ilçesi gerçek sınırından)
+   aynı dizilere çevirir. Baş: kayıt sayısı ve beş parçanın boyu; parçalar: koşular (ilçe farkı, tür, sayı), enlem ve boylam farkları
+   (1e-4 derece), adlar, türler ve ilçeler ("ad|plaka"). yp: ilçelerin plakası. İşçide de koşar */
+function yaYerlesimAc(b) {
+  let p = 0;
+  const say = () => {
+      let v = 0,
+        k = 1,
+        x;
+      do {
+        x = b[p++];
+        v += (x & 127) * k;
+        k *= 128;
+      } while (x > 127);
+      return v;
+    },
+    n = say(),
+    boy = [say(), say(), say(), say(), say()],
+    la = new Int32Array(n),
+    lo = new Int32Array(n),
+    tur = new Uint8Array(n),
+    yk = new Uint16Array(n),
+    kod = new TextDecoder(),
+    bas = p,
+    ad = bas + boy[0] + boy[1] + boy[2],
+    B = kod.decode(b.subarray(ad + boy[3], ad + boy[3] + boy[4])).split('\n'),
+    turler = B[0].split(' '),
+    ykler = [''],
+    yp = [0];
+  for (const s of B.slice(1)) {
+    const [a, k] = s.split('|');
+    ykler.push(a);
+    yp.push(+k);
+  }
+  for (let i = 0, y = -1; i < n;) {
+    y += say();
+    const t = say();
+    for (let c = say(); c--; i++) {
+      yk[i] = y;
+      tur[i] = t;
+    }
+  }
+  for (const [D, k] of [
+    [la, boy[0]],
+    [lo, boy[0] + boy[1]]
+  ]) {
+    p = bas + k;
+    for (let i = 0, v = 0; i < n; i++) {
+      const x = say();
+      v += x & 1 ? -(x + 1) / 2 : x / 2;
+      D[i] = v * 10;
+    }
+  }
+  return Object.assign({ n, la, lo, tur, turler, yk, ykler, yp }, yaMetin(kod.decode(b.subarray(ad, ad + boy[3])).split('\n')));
+}
 /* Kayıtları [ad, tür, enlem×1e5, boylam×1e5, yakın ilçe] aramaya hazır dizilere çevirir: adlar ve sadeleştirilmiş adlar tek metin
    (satır satır), konumlar sayı dizisi, tür ve ilçe sıra numarası. Latin dışı harfli kayıtlar (sınırın öbür yanındaki Arapça, Gürcüce adlı
    yerler) alınmaz: Türkçe yazarak bulunamazlar, "Hastane" ve "Akaryakıt" listesine ve noktaların adına giriyorlardı.
@@ -200,25 +274,9 @@ function yaPaketle(K) {
     }
     yk[i] = y;
   }
-  const ad = '\n' + A.join('\n') + '\n',
-    k = ad
-      .toLocaleLowerCase('tr')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/ı/g, 'i');
-  const bol = s => {
-    const o = new Int32Array(n + 1);
-    let p = 0;
-    for (let i = 0; i < n; i++) {
-      o[i] = p + 1;
-      p = s.indexOf('\n', p + 1);
-    }
-    o[n] = p + 1;
-    return o;
-  };
-  return { n, la, lo, tur, turler, yk, ykler, ad, adO: bol(ad), k, kO: bol(k) };
+  return Object.assign({ n, la, lo, tur, turler, yk, ykler }, yaMetin(A));
 }
-// Sıkıştırılmış dosyayı işçide açar; işçi açılamazsa null
+// Dizin dosyasını (yerlesim.gz'nin açılmışı ya da sıkıştırılmış dizin.json) işçide dizilere çevirir; işçi açılamazsa null
 function yaIsci(b) {
   return new Promise(coz => {
     let w = null,
@@ -236,10 +294,8 @@ function yaIsci(b) {
       u = URL.createObjectURL(
         new Blob(
           [
-            yaPaketle.toString() +
-              ';' +
-              yaGzAc.toString() +
-              ';onmessage=async e=>{try{const j=await(typeof DecompressionStream==="undefined"?new Response(yaGzAc(e.data)):new Response(new Blob([e.data]).stream().pipeThrough(new DecompressionStream("gzip")))).json(),d=yaPaketle(j.k||[]);postMessage(d,[d.la.buffer,d.lo.buffer,d.tur.buffer,d.yk.buffer,d.adO.buffer,d.kO.buffer])}catch(_){postMessage(null)}}'
+            [yaMetin, yaPaketle, yaYerlesimAc, yaGzAc].join(';') +
+              ';onmessage=async e=>{try{const b=new Uint8Array(e.data),d=b[0]!==31||b[1]!==139?yaYerlesimAc(b):yaPaketle((await(typeof DecompressionStream==="undefined"?new Response(yaGzAc(b)):new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip")))).json()).k||[]);postMessage(d,[d.la.buffer,d.lo.buffer,d.tur.buffer,d.yk.buffer,d.adO.buffer,d.kO.buffer])}catch(_){postMessage(null)}}'
           ],
           { type: 'text/javascript' }
         )
@@ -253,11 +309,16 @@ function yaIsci(b) {
     }
   });
 }
-// Arama dizinini bir kez yükler (sayfa ömrü boyunca bellekte; dosya servis çalışanı önbelleğinde)
+/* Yerleşim dizinini bir kez yükler (sayfa ömrü boyunca bellekte): yer verisinin yerlesim.gz'si; okunamıyorsa (internet yok, daha inmemiş)
+   v260'a kadarki dizin (ara/dizin.json.gz) telefonda durabilir */
 function yaDizin() {
   if (YA.dizin) return Promise.resolve(YA.dizin);
   if (!YA.dizinP)
     YA.dizinP = (async () => {
+      try {
+        const b = await yvOku('yerlesim.gz');
+        return (YA.dizin = (await yaIsci(b.buffer)) || yaYerlesimAc(b));
+      } catch (_) {}
       const r = await fetch(TR_TABAN + 'ara/dizin.json.gz');
       if (!r.ok) throw new Error('durum ' + r.status);
       const d = await yaIsci(await r.arrayBuffer());
@@ -293,14 +354,16 @@ function yaEsTur(s, bas) {
   for (const [L_, T] of YA_ES) for (const x of L_.split(' ')) if (x === k || (bas && k.length > 2 && x.startsWith(k))) return T;
   return null;
 }
+// Kaydın dosyada yazılı ilçesi (yerlesim.gz): {ad, pk}; bilinmiyorsa null
+const yaIlce = (D, i) => (D.yk[i] ? { ad: D.ykler[D.yk[i]], pk: D.yp[D.yk[i]] } : null);
 // Sonuç satırı: ad, "Akaryakıt · Kızılcahamam, Ankara", simge
 function yaSonuc(D, i) {
   const r = yaKayit(D, i),
     ll = [r.la, r.lo],
-    y = ilceYakin(ll),
-    kendi = y && y.d < 4000 && araKucuk(y.ad) === araKucuk(r.ad);
+    y = D.yp && D.yk[i] ? yaIlce(D, i) : ilceYakin(ll),
+    kendi = y && !(y.d > 4000) && (r.tur === 'y1' || araKucuk(y.ad) === araKucuk(r.ad));
   let tur = YA_TUR[r.tur] || r.tur[0].toLocaleUpperCase('tr') + r.tur.slice(1),
-    yer = y ? (kendi ? (y.il ? '' : ilAdi(y.pk)) : ilceTam(ll)) : r.yk;
+    yer = y ? (kendi ? (y.il || r.tur === 'y1' ? '' : ilAdi(y.pk)) : D.yp ? y.ad + ', ' + ilAdi(y.pk) : ilceTam(ll)) : r.yk;
   if (r.tur === 'y2' && !kendi) tur = 'Kasaba';
   return {
     ll,
@@ -310,16 +373,142 @@ function yaSonuc(D, i) {
     ik: YA_SIMGE[r.tur] || 'konum'
   };
 }
-// Arar (yukarıdaki açıklama); en çok 12 sonuç: tam ad > baştan > kelime başı > içinde; eşitlikte büyük yerleşim ve bakılan yere yakın olan önce.
+/* Aramada "yakın" neresidir: haritada başka bir yere bakılıyorsa orası, yoksa bu telefonun yeri. Ana ekrandaki kartta ve uzaktan bakılan
+   haritada bütün güzergah durur, onun ortası aranan yer değildir */
+function yaMerkez() {
+  const b = yerKonumum();
+  return b && (document.body.classList.contains('ev') || !(map.getZoom() > 9) || map.getBounds().contains(b)) ? b : haritaMerkez() || b;
+}
+/* Arama (v261): yer verisi (516 yvAra) ile bu dizinin yerleşimleri, tepeleri, geçitleri tek sırada. Yer verisi okunamıyorsa (hiç inmemiş ve
+   internet yok) yalnız bu dizinde aranır. bitti: yazma bitti ("Ara" tuşu), son söz de tam sayılır; dur(): arama artık gereksiz mi (yazı değişti).
+   Dönüş: [{ll, ad, alt, tur, ik…}]; eksik: okunamayan dosya sayısı, zayif: yazılanların hepsini karşılayan yer yok, benzerleri var */
+async function yaAra(q, bitti, dur) {
+  const D = yaDizin().catch(() => null);
+  try {
+    return await yvAra(q, {
+      ll: yaMerkez(),
+      bitti,
+      dur,
+      cevre: async X => ((await D) ? yaCevre(X) : []),
+      ek: async X => ((await D) ? yaYerlesim(X) : [])
+    });
+  } catch (_) {
+    return yaDizinAra(q);
+  }
+}
+// Aramada bu dizinden alınan türler → önem ve türü bildiren sözler (öbür türler yer verisinde daha tamdır)
+const YA_YER = {
+  y1: [45, 'sehir il'],
+  y2: [34, 'ilce kasaba belde'],
+  y3: [12, 'koy koyu'],
+  y4: [12, 'mahalle mahallesi semt'],
+  y5: [10, 'mahalle mahallesi'],
+  y6: [5, 'mezra mezrasi'],
+  y7: [4, 'mevkii mevki'],
+  geçit: [4, 'gecit gecidi'],
+  askerî: [3, 'kisla kislasi'],
+  tepe: [1, 'tepe tepesi']
+};
+const YA_YERS = new Set('mahallesi mahalle mah mh koyu koy mevkii mevki semti beldesi kasabasi'.split(' '));
+/* Yer verisi aramasına (516) yerleşim noktaları: art arda 1–3 söz bir mahallenin, köyün adıysa ("eczane alsancak", "bim yeni mahalle") o
+   nokta çevresindeki yerler de uyar. Dönüş: [{bit: hangi sözler, ll, q, en: çevresi (metre), uz: uzaklık payı}] */
+function yaCevre(X) {
+  const D = YA.dizin,
+    { S, c, cos, Y } = X,
+    YER = D.turler.map(t => ({ y2: 4000, y3: 3000, y4: 2000, y5: 2000, y6: 2000, y7: 2000 })[t] || 0),
+    R_ = [];
+  for (let a = 0; a < S.length; a++)
+    for (let b = a + 1; b <= Math.min(S.length, a + 3); b++) {
+      const w = S.slice(a, b).map(s => s.w),
+        ad = w.join(' ');
+      if (ad.length < 3 || w.every(x => YA_YERS.has(x)) || (b - a === S.length && b - a === 1)) continue;
+      const A = new Set([ad]);
+      for (let k = ad.length - 1; k > 3 && k > ad.lastIndexOf(' ') + 3; k--) if (YV_EK.test(ad.slice(k))) A.add(ad.slice(0, k));
+      let bit = ((1 << b) - 1) ^ ((1 << a) - 1);
+      if (S[b] && YA_YERS.has(S[b].w)) bit |= 1 << b;
+      const L = [];
+      for (const x of A)
+        for (let p = D.k.indexOf('\n' + x); p >= 0; p = D.k.indexOf('\n' + x, p + 1)) {
+          const z = D.k.indexOf('\n', p + 1),
+            k = D.k.slice(p + 1 + x.length, z);
+          if (k && !(k[0] === ' ' && YA_YERS.has(k.slice(1).replace('.', '')))) continue;
+          const i = yaSira(D, p + 1),
+            en = YER[D.tur[i]];
+          const ll = [D.la[i] / 1e5, D.lo[i] / 1e5];
+          // ilçenin kendisi yazılmışsa sınırıyla aranır, merkezinin çevresiyle değil
+          if (en && !(D.turler[D.tur[i]] === 'y2' && Y.some(y => y.ic != null && yvUzak(y.ll, ll, cos) < 1e4)))
+            L.push({ bit, ll, q: 76, en });
+        }
+      // yazılan il ya da ilçedekiler, yoksa bakılan yere en yakın 24'ü
+      const kap = Y.filter(y => !(y.bit & bit) && y.q > 82);
+      for (const y of L) y.uz = yvUzPay(Math.min(yvUzak(c, y.ll, cos), ...kap.map(k => yvUzak(k.ll, y.ll, cos))));
+      R_.push(...L.sort((p, q) => p.uz - q.uz).slice(0, 24));
+    }
+  return R_;
+}
+// Bu dizinin sözlere uyan yerleşimleri, tepeleri: yvSec'in sıraladığı biçimde [{k: sonuç satırı, p: puan}] (puan 516 yvPuan ölçeğinde)
+function yaYerlesim(X) {
+  const D = YA.dizin,
+    { S, c, cos, hep } = X,
+    M = new Map(),
+    T = D.turler.map(t => YA_YER[t] || null),
+    TS = T.map(t => (t ? S.reduce((m, s, j) => (t[1].split(' ').some(w => yvUyum(s, w) >= 0.9) ? m | (1 << j) : m), 0) : 0));
+  S.forEach((s, j) => {
+    if (s.w.length < 2 || TS.some(m => m & (1 << j))) return;
+    for (const [x, a, son] of s.sec) {
+      // ek almış söz ("ankaraya") adda eksiz geçer
+      const K = [x];
+      for (let k = x.length - 1; k > 3; k--) if (YV_EK.test(x.slice(k))) K.push(x.slice(0, k));
+      for (const b of K)
+        for (const on of ['\n', ' '])
+          for (let p = D.k.indexOf(on + b); p >= 0; p = D.k.indexOf(on + b, p + 1)) {
+            let z = p + 1 + b.length;
+            while (D.k[z] !== ' ' && D.k[z] !== '\n') z++;
+            if ((b !== x && z > p + 1 + b.length) || yvUy(x, D.k.slice(p + 1, z).replace(/[^a-z0-9]/g, ''), son) * a < 0.5) continue;
+            const i = yaSira(D, p + 1);
+            if (T[D.tur[i]]) M.set(i, M.get(i) | (1 << j));
+          }
+    }
+  });
+  const R_ = [];
+  for (const [i, m] of M) {
+    const ll = [D.la[i] / 1e5, D.lo[i] / 1e5];
+    let k = m | TS[D.tur[i]],
+      y = null;
+    if (k !== hep) {
+      y = D.yp ? yaIlce(D, i) : ilceYakin(ll);
+      if (!y) continue;
+      const ic = yvSoz(y.ad);
+      S.forEach((s, j) => {
+        if (!(k & (1 << j)) && (s.ilq[y.pk] >= 60 || ic.some(w => yvUyum(s, w) >= 0.6))) k |= 1 << j;
+      });
+      if (k !== hep) continue;
+    }
+    const A = yvSoz(yaSade(D, i)),
+      Q = A.map(w => Math.max(...S.map(s => yvUyum(s, w)))),
+      hf = A.map(w => (YA_YERS.has(w) ? 0.2 : 1)),
+      kp = Q.reduce((a, q, j) => a + q * hf[j], 0) / hf.reduce((a, b) => a + b, 0);
+    let u = 0;
+    S.forEach((s, j) => (u += m & (1 << j) ? Math.max(...A.map(w => yvUyum(s, w))) : 0.8));
+    const uz = yvUzak(c, ll, cos),
+      // yer sözü o ilin, ilçenin adıysa uzaklık az sayılır
+      pay = y ? 2 + 0.35 * yvUzPay(uz) : yvUzPay(uz);
+    R_.push({ i, ll, p: (100 * u) / S.length + 22 * kp + (S.length < 2 || yvUyum(S[0], A[0]) ? 6 : 0) + T[D.tur[i]][0] - pay, uz });
+  }
+  return R_.sort((a, b) => b.p - a.p)
+    .slice(0, 24)
+    .map(r => ({ p: r.p, ll: r.ll, k: Object.assign(yaSonuc(D, r.i), { uz: Math.round(r.uz) }) }));
+}
+// Yalnız bu dizinde arar (yer verisi okunamadığında); en çok 12 sonuç: tam ad > baştan > kelime başı > içinde; eşitlikte büyük yerleşim ve bakılan yere yakın olan önce.
 // Ek almış söz ("Ankara'ya", "Nizip'teki", kesmesiz "ankaraya") ekinden ayrılır. kok: eki ayrılmış yeniden arama
-async function yaAra(q, kok) {
+async function yaDizinAra(q, kok) {
   const D = await yaDizin(),
     k = araKucuk(q)
       .replace(/['’`´]\p{L}{1,6}(?=\s|$)/gu, '')
       .replace(/[^\p{L}\p{N}.\-]+/gu, ' ')
       .trim();
   if (k.length < 2) return [];
-  const c = haritaMerkez() || [39, 35],
+  const c = yaMerkez() || [39, 35],
     cos = Math.cos((c[0] * Math.PI) / 180),
     uz = i => (D.la[i] / 1e5 - c[0]) ** 2 + ((D.lo[i] / 1e5 - c[1]) * cos) ** 2,
     turP = D.turler.map(t => (t[0] === 'y' ? +t[1] : 6)),
@@ -432,7 +621,7 @@ async function yaAra(q, kok) {
   });
   if (!S.length && !on.length && soz.length > 3) {
     for (const x of kisalar) {
-      const L_ = await yaAra(x, true);
+      const L_ = await yaDizinAra(x, true);
       if (L_.length) return L_;
     }
     return kok ? [] : yaBenzer(D, soz, uz).map(i => yaSonuc(D, i));
@@ -500,56 +689,6 @@ async function yaYakinYer(ll, km) {
     }
   }
   return enI < 0 ? '' : yerAdKisa(yaKayit(D, enI).ad);
-}
-/* Dizinden bir kategorinin yerleri (520 katAc): ref'e en yakın 60'ı ve güzergahın kalan kısmının çevresindekiler (≈3 km). turler:
-   dizindeki tür adları, tur: yerler tablosundaki tür. Dönüş: yerler tablosu biçiminde [{ll, ad, tur}] */
-async function yaTurListe(turler, tur, ref) {
-  const D = await yaDizin(),
-    tn = new Set(turler.map(t => D.turler.indexOf(t))),
-    c = ref || haritaMerkez() || [39, 35],
-    cos = Math.cos((c[0] * Math.PI) / 180),
-    T = [];
-  for (let i = 0; i < D.n; i++) if (tn.has(D.tur[i])) T.push([(D.la[i] / 1e5 - c[0]) ** 2 + ((D.lo[i] / 1e5 - c[1]) * cos) ** 2, i]);
-  T.sort((a, b) => a[0] - b[0]);
-  const S = new Set(T.slice(0, 60).map(x => x[1]));
-  try {
-    if (R.length > 1) {
-      // güzergahın geçtiği 0,04°'lik gözler ve komşuları
-      const G = new Set(),
-        i0 = Math.max(0, idxAt(prog));
-      for (let i = i0; i < R.length; i++) G.add(Math.floor(R[i][0] * 25) + '|' + Math.floor(R[i][1] * 25));
-      const var_ = (a, b) => {
-        for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) if (G.has(a + x + '|' + (b + y))) return true;
-        return false;
-      };
-      for (const [, i] of T) if (!S.has(i) && var_(Math.floor(D.la[i] / 4000), Math.floor(D.lo[i] / 4000))) S.add(i);
-    }
-  } catch (_) {}
-  return [...S].map(i => {
-    const r = yaKayit(D, i);
-    return { ll: [r.la, r.lo], ad: yerAdKisa(r.ad), tur };
-  });
-}
-// Dizinde bir noktaya en yakın, verilen türdeki yer ('hastane', 'akaryakıt', 'eczane'…): {ad, ll, uz (metre)}; yoksa null
-async function yaYakinTur(ll, tur) {
-  const D = await yaDizin(),
-    t = D.turler.indexOf(tur),
-    cos = Math.cos((ll[0] * Math.PI) / 180);
-  let en = -1,
-    enD = Infinity;
-  for (let i = 0; i < D.n; i++) {
-    if (D.tur[i] !== t) continue;
-    const dy = (D.la[i] / 1e5 - ll[0]) * 111320,
-      dx = (D.lo[i] / 1e5 - ll[1]) * 111320 * cos,
-      d = dx * dx + dy * dy;
-    if (d < enD) {
-      enD = d;
-      en = i;
-    }
-  }
-  if (en < 0) return null;
-  const r = yaKayit(D, en);
-  return { ad: yerAdKisa(r.ad), ll: [r.la, r.lo], uz: Math.sqrt(enD) };
 }
 /* Yazılan koordinat: ondalık ("39.92, 32.85", "39,92 32,85", "39,92077° K, 32,85411° D"), derece-dakika (39° 55.246' K 32° 51.247' D),
    derece-dakika-saniye (39°55′12″K 32°51′15″D), MGRS (dilimli

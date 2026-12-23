@@ -166,6 +166,7 @@ const an = s => Date.parse('2026-12-' + s + ':00+03:00');
 // "Mola ver" penceresinden mola ya da konaklama (kalkış: penceredeki varsayılan)
 async function molaPencere(t, tur) {
   await sarjdanCik(t);
+  await panelAc(t); // yaprak küçük başlar (v261)
   await t.page.click('#bMolaVer');
   await t.page.waitForSelector('#ovMola.open');
   await t.page.click('#molaTur [data-tur="' + tur + '"]');

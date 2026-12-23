@@ -491,8 +491,8 @@ function yaYerlesim(X) {
     let u = 0;
     S.forEach((s, j) => (u += m & (1 << j) ? Math.max(...A.map(w => yvUyum(s, w))) : 0.8));
     const uz = yvUzak(c, ll, cos),
-      // yer sözü o ilin, ilçenin adıysa uzaklık az sayılır
-      pay = y ? 2 + 0.35 * yvUzPay(uz) : yvUzPay(uz);
+      // yer sözü o ilin, ilçenin adıysa uzaklık az sayılır; tür yazıldıysa ("orduevi", "jandarma") o adı taşıyan mahalle, köy sona kalır
+      pay = (y ? 2 + 0.35 * yvUzPay(uz) : yvUzPay(uz)) + (X.turu && !(kp > 0.95 && /^y[12]$/.test(D.turler[D.tur[i]])) ? 35 : 0);
     R_.push({ i, ll, p: (100 * u) / S.length + 22 * kp + (S.length < 2 || yvUyum(S[0], A[0]) ? 6 : 0) + T[D.tur[i]][0] - pay, uz });
   }
   return R_.sort((a, b) => b.p - a.p)

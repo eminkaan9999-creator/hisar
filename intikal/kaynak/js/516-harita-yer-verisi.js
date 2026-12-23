@@ -634,7 +634,8 @@ function yvSorgu(q, bitti, J) {
   if (/ (?:sk|sok|sokak|sokagi|cd|cad|cadde|caddesi|blv|bulvar|bulvari|mah|mh|mahallesi) /.test(t))
     t = t.replace(/ (?:no|kat|daire|blok|d|k) \d+[a-z]?(?= )/g, '').replace(/ [0-8]\d{4}(?= )/g, '');
   const L = t.trim().split(/\s+/).filter(Boolean),
-    A = L.filter(w => !YV_ATIL.has(w)),
+    // markanın sözü atılmaz: "türkiye petrolleri"
+    A = L.filter((w, i) => !YV_ATIL.has(w) || (L[i + 1] && mb.has(w + L[i + 1]))),
     acik = !bitti && !/\s$/.test(q) && L[L.length - 1] === A[A.length - 1];
   let W = [];
   for (let i = 0, H = A.length ? A : L; i < H.length; i++) {
@@ -825,8 +826,10 @@ function yvSozEsle(J, s) {
   s.mq = Uint8Array.from(A.m, L => Math.max(0, ...L.map(w => y(yvUyum(s, w)))));
   const b = A.mb.get(s.w);
   if (b) s.mq[b] = 100;
-  // il ve ilçe adında önek ancak üç harften sonra sayılır
-  const yer = L => (s.son && s.w.length < 3 ? (L.length === 1 && L[0] === s.w ? 100 : 0) : Math.max(0, ...L.map(w => y(yvUyum(s, w)))));
+  /* il ve ilçe adında önek ancak üç harften sonra ve söz hâlâ yazılıyorsa sayılır; yazılanın sonuna harf eklenerek ilçe adı bulunmaz
+     ("şok" Söke değildir) */
+  const uy = w => Math.max(0, ...s.sec.map(([x, a, son]) => (w.length > x.length && (!son || b != null) ? 0 : y(yvUy(x, w, son) * a)))),
+    yer = L => (s.son && s.w.length < 3 ? (L.length === 1 && L[0] === s.w ? 100 : 0) : Math.max(0, ...L.map(uy)));
   s.ilq = Uint8Array.from(A.il, yer);
   s.icq = Uint8Array.from(A.d, L => (L[0] === 'merkez' ? 0 : yer(L)));
   s.iq = Uint8Array.from(J.d, (d, i) => Math.max(Math.round(s.icq[i] * 0.84), Math.round(s.ilq[d[1]] * 0.76)));
@@ -838,7 +841,8 @@ const yvUzak = (a, b, cos) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * cos) * 111
 
 /* Arama: q sözlerinin hepsi adda, markada, türde ya da yerde (il, ilçe, mahalle, köy) geçen yerler; en uyan önce.
    op.ll: bakılan yer (yakınlar önce), op.n: en çok sonuç (12), op.bitti: yazma bitti (son söz de tam), op.dur(): arama artık gereksiz mi
-   (yazı değişti), op.cevre(X): mahalle ve köy noktaları (514 dizininden): [{bit: hangi sözler, ll, q}…]
+   (yazı değişti), op.cevre(X): mahalle ve köy noktaları (514 dizininden): [{bit: hangi sözler, ll, q}…], op.ek(X): yerleşimler (514
+   yaYerlesim; X.turu: yalnız tür yazılmış)
    Dönüş: yvKayit kayıtları + {alt: "Akaryakıt · Kızılcahamam, Ankara", ik: simge, uz: metre, p: puan}; eksik: okunamayan dosya sayısı,
    zayif: sözlerin hepsini karşılayan yer yok, bir söz eksiğiyle bulunanlar */
 async function yvAra(q, op) {
@@ -865,6 +869,18 @@ async function yvAra(q, op) {
     if ((bek = yvNefes(X.z))) await bek;
   }
   X.hep = (1 << X.S.length) - 1;
+  // yazılan marka: "ziraat bankası" → bankanın şubeleri, müzesi değil
+  X.S.forEach((s, a) =>
+    [1, 2, 3].forEach(
+      n =>
+        (X.mar =
+          J.A.mb.get(
+            X.S.slice(a, a + n)
+              .map(s => s.w)
+              .join('')
+          ) || X.mar)
+    )
+  );
   // sözün ağırlığı: tür ve yer sözleri adın kendisinden hafiftir
   X.W = X.S.map(s => (s.tq.some(q => q > 70) ? 0.7 : s.iq.some(q => q > 70) ? 0.85 : 1));
   yvYerler(X);
@@ -872,6 +888,7 @@ async function yvAra(q, op) {
   if (op.cevre) X.Y = X.Y.concat(await op.cevre(X));
   X.yn = X.Y.reduce((a, y) => (y.q > 74 ? a | y.bit : a), 0);
   let R_ = await yvTurAra(X);
+  X.turu = !!R_;
   // "Akdeniz Üniversitesi" gibi, yer ve tür sözlerinden kurulu ad da olabilir
   if (R_ && X.S.length > 1) R_ = R_.concat(await yvBul(X, 4));
   if (!R_) {
@@ -948,8 +965,8 @@ function yvYerde(X, d, ll) {
     r = { bit: 0, uz: yvUzPay(yvUzak(c, ll, cos)) };
   for (const y of Y) {
     let u = 0;
-    if (y.ic != null ? y.ic !== d : y.il != null ? J.d[d][1] !== y.il : (u = yvUzak(y.ll, ll, cos)) > y.en) continue;
-    r.bit |= y.bit;
+    if (!(y.ic != null ? y.ic !== d : y.il != null ? J.d[d][1] !== y.il : (u = yvUzak(y.ll, ll, cos)) > y.en)) r.bit |= y.bit;
+    else if (!X.yan || y.q <= 74) continue;
     // adı yazılan il, ilçe uzakta da olsa istenen yerdir; aynı adlı mahallelerden yakındaki
     const p = 2 + (y.en ? 0.75 : 0.35) * y.uz + 0.8 * yvUzPay(u || yvUzak(y.ll, ll, cos));
     if (p < r.uz) r.uz = p;
@@ -983,6 +1000,7 @@ async function yvTurAra(X) {
     // birden çok yer yazılmışsa ("migros edremit balıkesir") hepsini karşılayan
     G = yy.length ? yy.slice(0, 4) : [null],
     R_ = [];
+  X.tek = 1;
   for (const y of G) {
     const ll = !y || yvUzak(c, y.ll, cos) < 3000 ? c : y.ll,
       hd = X.hep & ~tb,
@@ -990,6 +1008,7 @@ async function yvTurAra(X) {
     for (const [, K, i] of await yvEnYakin(ll, s, X.n + 4, y ? 6e4 : 1.5e5, sart, i => !y || yvBolgede(J, i, y, cos), X))
       R_.push(yvPuan(X, K, i));
   }
+  X.tek = 0;
   return R_.length ? R_ : null;
 }
 // Söz j'nin yer adı olarak (il, ilçe, yakındaki mahalle ya da köy) uyduğu bölgeler: s.EY
@@ -1026,8 +1045,8 @@ async function yvKanit(X, s, j) {
     bak = (i, w, a, son, cift) => I.set(i, (I.get(i) || []).concat([[w, a, son, cift]]));
   for (const [x, a, son, ilk, cift] of s.sec) {
     const i = yeri(x);
-    // bitişik yazılış için ayrıca parça indirilmez
-    if (ilk && i !== yeri(ilk)) continue;
+    // bitişik yazılış için ayrıca parça indirilmez (okunacak parçalardaysa bakılır)
+    if (ilk && i !== yeri(ilk) && !I.has(i)) continue;
     bak(i, x, a, son, cift);
     // söz birkaç parçaya yayılıyorsa ("kar…") en çok ikisi okunur
     if (x.length > 2 && J.k[i + 1] && J.k[i + 1].startsWith(x)) bak(i + 1, x, a, son, cift);
@@ -1074,7 +1093,9 @@ async function yvKanit(X, s, j) {
 async function yvBul(X, en, eksik) {
   const { J, U, S, W, c, cos, z } = X,
     top = W.reduce((a, b) => a + b, 0);
-  // bir söz eksik aranırken yazılan marka mutlaka tutmalıdır ("bim yeni mahalle": BİM olmayan bir yer değil, en yakın BİM)
+  /* bir söz eksik aranırken yazılan marka mutlaka tutmalıdır ("bim yeni mahalle": BİM olmayan bir yer değil, en yakın BİM); yazılan ilçede
+     yoksa o ilçeye en yakın olanlar da öndedir, adında ilçenin adı geçenler değil */
+  X.yan = eksik;
   X.zor = 0;
   if (eksik)
     S.forEach((s, j) => {
@@ -1084,7 +1105,9 @@ async function yvBul(X, en, eksik) {
   const R_ = yvTara(X, U, eksik);
   let bek = yvNefes(z);
   if (bek) await bek;
+  const ag = YVR.ag;
   await Promise.all(S.map((s, j) => (s.E ? null : yvKanit(X, s, j))));
+  X.ag += YVR.ag - ag; // söz dizininin parçaları sınıra sayılmaz: üç sözlü aramada bölgelere yer kalmıyordu
   z.t = performance.now();
   const A = [],
     B = [],
@@ -1112,7 +1135,7 @@ async function yvBul(X, en, eksik) {
       for (let j = 0; j < S.length; j++) {
         const s = S[j],
           b = s.EY[i],
-          a = b < 60 ? Math.max(s.E[i], g & (1 << j) ? s.ET[i] : 0) || b : b;
+          a = b < 60 ? (eksik && X.yn & (1 << j) ? 0 : Math.max(s.E[i], g & (1 << j) ? s.ET[i] : 0)) || b : b;
         if (a) m |= 1 << j;
         else yok += W[j];
         u += W[j] * a;
@@ -1125,7 +1148,8 @@ async function yvBul(X, en, eksik) {
       if (S[j].EC && !S[j].EC[i] && S[j].EY[i] < 60 && S[j + 1].EY[i] < 60) p -= 16 * (W[j] + W[j + 1]);
     let uz = yvUzPay(yvBolgeUz(J, i, c, cos));
     for (const y of X.Y)
-      if (yvBolgede(J, i, y, cos)) uz = Math.min(uz, 2 + (y.en ? 0.75 : 0.35) * y.uz + 0.8 * yvUzPay(yvBolgeUz(J, i, y.ll, cos)));
+      if (yvBolgede(J, i, y, cos) || (X.yan && y.q > 74))
+        uz = Math.min(uz, 2 + (y.en ? 0.75 : 0.35) * y.uz + 0.8 * yvUzPay(yvBolgeUz(J, i, y.ll, cos)));
     (yer & X.yn ? A : B).push([p / top + 22 - uz, i]);
   }
   /* A: yazılan ilçedeki, ildeki bölgeler; B: o söz yalnız bir yerin adında geçen bölgeler. İkisinden dönüşümlü okunur: "garanti alanya"
@@ -1149,8 +1173,10 @@ async function yvBul(X, en, eksik) {
   }
   for (let i = 0, k = X.el ? 8 : 4; i < L.length && i < en && !X.dur(); i += k, k = X.el ? 8 : 2) {
     const umut = Math.max(...L.slice(i).map(x => x[0]));
-    // iyi sonuç bulunduysa durur; siteden indirilen dosya sekizi bulduysa eldekiyle yetinir (hiç sonuç yoksa aramayı sürdürür)
-    if (R_.filter(r => r.p > umut - 8).length >= (i < 8 ? 6 : 1) || (R_.length && YVR.ag - X.ag >= 8)) break;
+    // iyi sonuç bulunduysa durur; siteden indirilen dosya sekizi bulduysa eldekiyle yetinir (hiç sonuç yoksa aramayı sürdürür). Bir söz eksik
+    // aranırken eldeki bölgeler o sözün geçtiği yerlerdir: en umutlu dördü yine okunur
+    const yeter = R_.filter(r => r.p > umut - 8).length >= (i < 8 ? 6 : 1) || (R_.length && YVR.ag - X.ag >= 8);
+    if (yeter && (i || !eksik)) break;
     for (const K of await Promise.all(L.slice(i, Math.min(en, i + k)).map(x => yvBolgeAra(X, x[1])))) {
       if (K) X.B.set(K.bol, K);
       await oku(K);
@@ -1212,6 +1238,16 @@ const YV_HAFIF = new Set('ve the mah mahallesi mahalle cd cad caddesi sk sok no 
 // Türün sıralamadaki payı: aynı adı taşıyan hastane, bölümünden ve derneğinden önce
 const YV_ONEM = {
   hbirim: -14,
+  kavsak: -12,
+  durak: -8,
+  atm: -6,
+  taksi: -6,
+  metro: -5,
+  otobusfirma: -5,
+  gise: -4,
+  otogar: 6,
+  havaalani: 6,
+  hastane: 3,
   sokak: -7,
   cad: -5,
   bulvar: -4,
@@ -1260,7 +1296,10 @@ function yvPuan(X, K, i) {
     kt = 0,
     enk = -1,
     sira = 0;
-  const Q = ad.map(() => 0);
+  const Q = ad.map(() => 0),
+    // önem, aranan markanın olmayan yere sayılmaz; yalnız tür yazıldıysa adın değil uzaklığın payı büyüktür
+    onem = K.onem && !(X.mar && K.mar[i] !== X.mar) ? K.onem[i] * (X.tek ? 0.06 : 0.12) : 0,
+    [adp, sirap] = X.tek ? [8, 0] : [22, 6];
   S.forEach((s, j) => {
     let q = 0,
       yq = -1;
@@ -1295,7 +1334,7 @@ function yvPuan(X, K, i) {
     i,
     ll,
     a,
-    p: (100 * u) / top + (kt ? (22 * kp) / kt : 11) + (6 * sira) / S.length + (K.onem ? K.onem[i] * 0.12 : 0) + J.A.onem[K.tur[i]] - yer.uz
+    p: (100 * u) / top + (kt ? (adp * kp) / kt : adp / 2) + (sirap * sira) / S.length + onem + J.A.onem[K.tur[i]] - yer.uz
   };
 }
 // Sonuç listesi: puan sırasıyla, aynı yer bir kez
@@ -1308,15 +1347,18 @@ function yvSec(X, R_) {
     const k = r.k || yvKayit(r.K, r.i),
       s = yvSoz(k.ad).join(' '),
       yol = !r.k && J.t[r.K.tur[r.i]][1] === 'sokak',
-      il = r.k ? '' : yvIlce(r.K, r.i);
+      il = r.k ? '' : yvIlce(r.K, r.i),
+      uz = yvUzak(c, k.ll, cos);
     if (L.some(x => x.s === s && (yvUzak(x.ll, k.ll, cos) < (yol ? 1500 : 250) || (yol && x.il === il)))) continue;
+    // yakında üçü bulunan şubenin çok uzaktakisi yazılmaz
+    if (uz > 1e5 && L.filter(x => x.s === s && x.uz < uz / 3).length > 2) continue;
     if (r.k) L.push(Object.assign(k, { p: Math.round(r.p * 10) / 10, s, il }));
     else
       L.push(
         Object.assign(k, {
           alt: k.et + (il ? ' · ' + il : ''),
           ik: yvSimge(r.K, r.i),
-          uz: Math.round(yvUzak(c, k.ll, cos)),
+          uz: Math.round(uz),
           p: Math.round(r.p * 10) / 10,
           s,
           il

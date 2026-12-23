@@ -25,6 +25,7 @@ import {
   pencereKapat,
   dokunSurukle,
   haritaAc,
+  panelAc,
   intikalBaslat,
   konumYurut,
   satirCoz,
@@ -1077,6 +1078,7 @@ try {
   });
 
   await adim('mola: düğme "Mola ver" penceresini açar; sesli komutla pencere de onay da çıkmaz (asOnaysiz)', async () => {
+    await panelAc(A); // yaprak yeni ana ekrandan çıkınca küçük başlar (v261)
     await p.waitForSelector('#bMolaVer:not([hidden])');
     const once = await p.evaluate(() => window.__onaySay);
     await p.click('#bMolaVer');

@@ -41,12 +41,15 @@ tanımlanmış olmalı), üst düzey `function` bildirimleri satır içi `onclic
 Yayınlanan site deponun bütün dosyalarıdır (yalnız `intikal/` değil). GitHub Pages'te site en çok 1 GB olabilir, aylık
 trafik ≈100 GB'tır; aşılırsa GitHub siteyi sunmayabilir: yeni telefonlar uygulamayı açamaz, güncelleme gelmez. 2026-12-19'da
 arazi verisi (`harita-tr/dem`, ≈69 MB) eklenince site ≈952 MB oldu, bunun ≈823 MB'ı `harita-tr/`: 950 MB çizgisinin
-üstündedir. 2026-12-19 v238 ile çevrimdışı arama dizini (`harita-tr/ara/dizin.json.gz`, ≈3,4 MB), yol ağı (`harita-tr/yol/ag.bin.gz`, ≈18,7 MB; telefonda gzip açılır) ve yazı okuma (`lib/ocr`, ≈12,5 MB) eklendi: site ≈990 MB. v253'te yalnız ışık, radar ve karakol listesi (`harita-tr/isaret-2612.json.gz`, ≈50 KB) eklendi. **Yeni veri eklenmez;** ilk iş büyük veriyi küçültmek ya da başka yere taşımaktır. Harita, arazi ya da başka
-büyük veri eklemeden önce ve sonra `node sinama/yayin-oncesi.mjs --boyut` çalıştırın. Denetim siteyi yayındaki `main` ile
+üstündedir. 2026-12-19 v238 ile çevrimdışı arama dizini (`harita-tr/ara/dizin.json.gz`, ≈3,4 MB), yol ağı (`harita-tr/yol/ag.bin.gz`, ≈18,7 MB; telefonda gzip açılır) ve yazı okuma (`lib/ocr`, ≈12,5 MB) eklendi: site ≈990 MB. v253'te
+yalnız ışık, radar ve karakol listesi (≈60 KB) eklendi. v261'de yer verisi (`harita-tr/yer-2612/`, 21,2 MB, 2.374 dosya) kondu; yeri, arazi parçaları
+aynı içerikle yeniden sıkıştırılarak (63,8 → 45,7 MB) ve daha küçük bir yol ağıyla (`yol/ag-2612.bin.gz`, 17,9 → 11,9 MB) açıldı: site büyümedi.
+**Yeni veri ancak en az kendisi kadar yer açılırsa eklenir;** ilk iş büyük veriyi küçültmek ya da başka yere taşımaktır. Harita, arazi ya da başka büyük veri eklemeden önce ve sonra `node sinama/yayin-oncesi.mjs --boyut` çalıştırın. Denetim siteyi yayındaki `main` ile
 (önce `git fetch`) karşılaştırır: 950 MB'yi aşan sitede siteyi büyüten sürüm geçmez; büyütmeyen sürüm (yalnız kod) geçer,
 sonda uyarı yazılır. Güvenli modda her telefon kurulumdan sonra kendiliğinden Türkiye genelini 10. kademeye kadar (≈49 MB),
 güzergâh koridorunu ve bulunduğu yeri ayrıntılı (13–14. kademe) indirir (v242; önceden bütün Türkiye 12. kademeye kadar, ≈240 MB:
 iPhone'da ≈200 önbellek, ≈30 bin parça açılışı yavaşlatıyordu; v248-v250'de parçalar tek depoya alındı; fazlası telefonlardan bir kez silinir, `haritaFazlaSil`).
+Yer verisinden (v261) her telefona, her aramada gereken dosyalar (≈1,6 MB), yolun iki yanındaki ve bulunulan yerdeki bölgeler (her biri ≈7 KB) iner.
 Kendiliğinden inen paketi büyütmek aylık trafiği telefon sayısıyla çarpar ve iPhone açılışını yavaşlatır.
 
 ## Ana ekran, harita ekranı, arama ve "Tümü" (v248, ana ekran v261)
@@ -68,6 +71,8 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   - "Yola çık"a basılınca harita bekletmeden aracın yoluna yaklaşır (`evYolaYaklas`; konvoya katılan araçta da): kartta bütün güzergah durduğu
     için araç kalkana dek uzaktan bakılıyordu.
   - Yapraktaki kartlar burada tek satırdır ve bir anda yalnız biri görünür (kilitliyken konum önerisi, asistanın önerisi, izleme linki, araç seçimi).
+    Yolu etkileyen hava uyarısı ana ekranda "Yola çık"ın üstünde yazar (`#durSerit`). Ses düğmesi ana ekranda sağ altta sabittir (54 px): kutuların,
+    "Yola çık"ın üstüne sürüklenemez; haritada sürüklenir.
   - Yatayda ana ekran yoktur: harita solda, yaprak sağda durur.
   - Sınama: `cati.mjs ana`. Sınamalarda `anaEkran` ana ekrana döner, `haritaAc` haritayı, `panelAc` haritayı ve yaprağı açar.
 - **Yaprak** (harita ekranında) iki parçadır, aynı renkte bitişik durur: `.panel` (tutamak, açılınca ayrıntılar) ve `#altNav`. Küçük
@@ -108,8 +113,8 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   ("Konum yok · Son konum 21.30 · 15 dk önce"). Komutan kartı, hız, kalan süre, varış ve "Yolda" havası gizlenir; yol çubuğunda ve bilgi notunun
   fotoğrafında "şimdi" yerine son konumun saati yazılır, sonraki saatler uydurulmaz. Uyarı şeridi (`.ana-uyari`: sessiz kalan öbür araçlar)
   bandın altından başlar, onu örtmez.
-- **Arama** (`js/520`, dizin `js/514`): yazılana uyan kategori, uygulama özelliği (`ozellikAra`) ve yerler tek listede. Telefondaki
-  dizin (213 bin yer) ayrı işçide açılır; kelimelerin hepsi adda, türde, ilçede ya da ilde geçmeli ("opet kızılcahamam", "devlet
+- **Arama** (`js/520`; yerler `js/514` `yaAra` ve `js/516`, aşağıda "Yer verisi ve arama"): yazılana uyan kategori, uygulama özelliği
+  (`ozellikAra`) ve yerler tek listede. Kelimelerin hepsi adda, markada, türde, ilçede ya da ilde geçmeli ("opet kızılcahamam", "devlet
   hastanesi ankara"), yazım yanlışı hoş görülür, koordinat ve MGRS (dilimsiz de) yazılabilir (`koordOku`). İl adı `js/484` `ilceTam`dan
   gelir. Seçilen yer haritada iğneyle gösterilir (`js/470` `yerOdakla`), kartın ana düğmesi "Buraya yola çık"tır. Sonuç satırları ve
   kategori çipleri tek renktir (v259). İl ve ilçe birlikte yazılınca ("balıkesir edremit") ilçenin kendisi en üsttedir (514 `uyum`, `tamAd`);
@@ -122,7 +127,7 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   yakın kenara oturur (`it_kure`). Lacivert zeminde altın halka ve altın simge, yuvarlak, 58 px'tir (v259; iki görünümde aynı): v253'te öbür
   harita düğmelerine benzetilince kullanıcı onu bulamadı ("yüzen widget ne oldu"). Dinlerken halka dışa açılır, düşünürken kenarında yay döner,
   konuşurken ses çizgileri oynar. Parıltılı küre geri getirilmez. İlk yeri sağ altta, yaprağın
-  hemen üstüdür (`.ilk`; hız solda durur); sürüklenen düğmenin yeri `--kp`, `--ka`, `--kyan`, `--kust` sayılarından çıkar (31), yaprak açılınca
+  hemen üstüdür (`.ilk`; hız solda durur; ana ekranda sabit, sürüklenmez, v261); sürüklenen düğmenin yeri `--kp`, `--ka`, `--kyan`, `--kust` sayılarından çıkar (31), yaprak açılınca
   üstüne çekilir, düğme kutusuna ve hız göstergesine binmez.
 - **Görünüm** (`js/125`, `css/01-acik-tema.css`): gündüz açık, gün batınca koyu; `it_tema` ile sabitlenir. Renk yalnız değişkenlerden
   gelir; ekrana sabit renk yazılmaz, yeni ekran iki görünümde de denenir. İlk çizimden önce `sablon.html` son görünümü uygular. Renkler: aşağıda
@@ -320,8 +325,51 @@ konvoyda ad sorulmaz. Güzergah üstündeki telefonda "Başka olay" da bu başl�
 Güvenli mod herkeste açıktır ve **uydu açıkken çizim harita yüklü değildir** (`VK.m` boş): `yerelYerAdi` o zaman hiç ad vermez. Yer
 adı isteyen kod bu yüzden `js/484` `yerAdiYerel` (ilçe merkezinin 4 km içinde ilçe, yoksa yüklü harita, yoksa arama dizini `js/514`
 `yaYakinYer`, yoksa en yakın ilçe) ya da eşzamanlı `ilceAdi` kullanır. Yer arayan her kutu ve sesli asistan (`asYerBul`; "en yakın hastane":
-`asYakinYerel`) güvenli modda telefondaki dizini kullanır (`yaAra`, `yaYakinTur`); "adres araması kapalı" denmez. Noktanın adı ekranda `noktaAdi`/`ad(k)` ile yazılır (`js/050`): telefonun koyduğu
+`asYakinYerel`) iki modda da önce telefondaki yer verisine bakar (`yaAra`); "adres araması kapalı" denmez. Noktanın adı ekranda `noktaAdi`/`ad(k)` ile yazılır (`js/050`): telefonun koyduğu
 genel ad ("Konum 39.6…", "Seçilen nokta", "Nokta 3") yerine en yakın ilçe görünür. Sınama: `guvenli.mjs` 11.
+
+## Yer verisi ve arama (v261)
+
+Kullanıcının sözü: "aradığım konumlar uygulamada çıkmıyor, Google Maps'te çıkıyor", "bu konumların hepsinin marka olarak isimleri de yazması lazım".
+Önceden 213 bin yerlik OpenStreetMap listesi vardı, akaryakıt sunucudan isteniyordu.
+
+- **Veri** `harita-tr/yer-2612/`: 1,6 milyon yer, 249 bin sokak (Overture Maps + OpenStreetMap, ikizleri birleştirilmiş). Marka ayrı alandır. Yapısı
+  `js/516`nın başında yazılıdır: ilçe ilçe bölgeler `b/N.gz`, söz dizini `k/N.gz`, tür dizini `tur.gz`, yol boyu önemli türler `ulke.gz`, yerleşim adları
+  `yerlesim.gz` (514), hepsinin başlığı `bas.gz`. Dosyalar birbirine sıra numarasıyla bağlıdır: **biri tek başına değişmez, yeni veri yeni klasör adı
+  alır** (`YVR.k`), eskisi siteden silinir; telefondaki eski dosyaları `yerEskiSil` (460) siler.
+- **Askerî yer (kışla, birlik, komutanlık) ve kişi adı bilerek yoktur**, yenilenirken de konmaz; orduevi, misafirhane, askerlik şubesi, askerî hastane,
+  jandarma ve polis karakolu vardır. İstasyonların %86'sının markası ya da işletme adı bilinir; bilinmeyen, yolun ya da yerleşimin adıyla yazılır
+  ("Akaryakıt · Dereköy yolu"), uydurma marka konmaz. `yon`: yalnız o yöne gidenin girebildiği tesis; `oto`: otoyol tesisi (1), belli değil (null).
+  Kaynak yazısı haritanın köşesindedir (020 `VK_ATF`; kullanım koşulu, kaldırılmaz).
+- **İşlevler** (516): `yvYol` güzergah boyunca, `yvYakin` en yakınlar, `yvAra` söz arama, `yvDosyalar` bir alanın dosyaları. İki modda da aynı, sunucuya istek
+  gitmez, aranan söz ve konum hiçbir yere gönderilmez. Kayıt: `{ll, ad, marka, tur, et, yon, oto, tel, saat}`.
+- **Okuma**: önce telefondaki depo (`hisar-harita`), yoksa site; depoya sayfa yazar, hizmet işçisi karışmaz (`sw.js` bu klasörü atlar). Kendiliğinden
+  yolun iki yanındaki 3 km ve bulunulan yerin çevresindeki 15 km iner (460 `otoYer`): bağlantı yokken arama oralarda ve ülke listesinde yapılır.
+  Söz dizini (4,2 MB) kendiliğinden inmez, aranan sözün parçası iner. Bir arama en çok sekiz bölge indirir (söz dizininin parçaları sayılmaz).
+- **Arama** (`yaAra` → `yvAra`): sözlerin sırası önemli değil. Son söz yarım olabilir; ek, kısaltma (`po`, `eah`, `cd`), bitişik yazılış, Türkçe harfsiz
+  yazılış ve yazım yanlışı tanınır. Yakındaki önce gelir (`yaMerkez`: telefonun yeri, harita başka yeri gösteriyorsa oranın ortası), adı tam tutan ünlü yer
+  uzakta da olsa üsttedir. Yazılan ilçede o markanın şubesi yoksa ilçeye en yakın şubeler gelir, adı benzeyen başka yerler değil. Marka sözü ilçe adı
+  sanılmaz ("şok" Söke değildir). Yalnız tür yazılınca ("orduevi", "market") o adı taşıyan köy, mahalle sona kalır. Bir sözü hiçbir yerde yoksa en
+  benzeyenler yazılır (`zayif`; başlık "Tam uyan yer yok, en yakın benzerleri").
+- Normal modda Photon ve Nominatim sonuçları telefondakilerin altına eklenir (520 `araUzak`); ilk satırları bekletmez.
+- Sınama: `yerler.mjs arama-genis` (kırktan çok arama, uydurma liste; yeni yazılış önce oraya eklenir). Sahte liste `telefonAc` `yer` seçeneği
+  (`sinama/yer-dosyasi.mjs`; varsayılan boş, `'gercek'` uygulamanın verisi).
+
+## Yolumdaki yerler (v261)
+
+Kullanıcının sözü: "güzergah dışı benzinlik beni ilgilendirmiyor, sadece yolumdakiler beni ilgilendirir".
+
+- **Yolum** (`js/470` `yolum`): yol tarifi açıksa o yol, değilse intikalin (gidilen yola uyarlanmış) güzergahı; noktalar arası düz çizgi (`ROUTE.src ===
+  'düz'`) yol değildir. Yol biliniyorsa haritadaki yer simgeleri, kategori pencereleri, yapraktaki satırlar ve sesli yardımcı yalnız yolun üstündekileri
+  verir: türe göre en çok `YOL_YAN` metre (akaryakıt ve lokanta 250 m, dinlenme tesisi 400 m, karakol 1 km, hastane 3 km). Karşı yakadaki (`yon`) ve
+  geçilmiş olan çıkmaz; otoyolda yan yoldaki istasyon yazılmaz, yalnız otoyoldan girilen tesisler sayılır (`oto`, `yolOtoMu`).
+- **Görünüş**: açılan yaprakta "Yolumda" (`#yolYer`: sıradaki akaryakıt, mola yeri, lokanta, hastane; markası, varış saati, kalan yol). Kategori penceresi
+  "Yolunuzda · 29 yer"; hiç yoksa "Yolunuzda yok" ve "Yakındakilere bak". Güzergah yokken "Yakınınızda". Pencere yol hesaplanmadan açıldıysa yol gelince
+  kendiliğinden yolunkine döner (`katTazele`). Telefonda olmayan bölge varsa liste "yalnız telefonda kayıtlı yerler" der (`.eksik`): eksik liste tam
+  sanılmaz.
+- **Sesli yardımcı**: "en yakın hastane" yolda yolumuzdakini sesle söyler (yol tarifi açılmaz: süren intikalin tarifi bozulmasın), boşta yol tarifini açar.
+  "Hastane" yalnız gerçek hastanedir (`hospital`), sağlık ocağı değil. Yolda uzaklık yol boyudur, yanına yoldan ne kadar içeride olduğu eklenir.
+- Sınama: `yerler.mjs kategori, suzgec, yolumda`.
 
 ## Telefonda yol hesabı (v248)
 
@@ -459,12 +507,13 @@ güzergahın kendi tarifidir. Kod `js/512`, kuralları dosyanın başında.
 - **Bilinmeyen söylenmez**: dönüşleri bilinmeyen bölümün ardındaki dönüş "sıradaki" diye yazılmaz (`ygBilinir`); molada, varışta, izlerken, yol yeniden
   hesaplanırken satır kalkar. Araç çizgiden 45 m'den fazla ayrılınca (`ygSapma`) buradan varışa istenen yolun (`KC`) dönüşlerine geçilir.
 - **Ses** (`ygSes`): hızlı yolda 2 km ve 800 m, kent dışında 1 km ve 400 m, kentte 250 m kala, bir de dönüşün dibinde; dönüş başına birer kez. Uzun düz
-  yolda "D400 üzerinde 45 kilometre devam edin". Dönüş yakınken ya da az önce tarif söylendiyse öbür uyarılar bekler (160 `sesKontrol`).
+  yolda "D400 üzerinde 45 kilometre devam edin". Yola nereden çıkılacağı araç daha yerindeyken söylenir; bir dakikadan sonra kalkarsa yolun başında bir
+  kez daha. Dönüş yakınken ya da az önce tarif söylendiyse öbür uyarılar bekler (160 `sesKontrol`).
 - **Konvoydaki aracın sürücüsü** de bu ekranla gider: hız göstergesi kendi hızıdır (370 `hudYaz`; önceden öndeki konvoyunkiydi), kartı küçük
   yaprakta yalnız sorunu yazar (izin yok, konum gitmiyor: `.arcKart .katilan`, 480). Bilgi notunun haber bandı (`#banner`) giderken 20
   saniyede kalkar (060 `bantSay`), dururken 2 dakikada.
 - iPhone kilitliyken uygulama çalışmaz: sesli tarif yalnız ekran açıkken vardır (şarj ekranı dahil).
-- Sınama: `yonlendirme.mjs` (`gidis, donus, kacan, saklanan, mola, izleyen, arac, sarj, ekran, birim`).
+- Sınama: `yonlendirme.mjs` (`gidis, donus, kacan, saklanan, mola, izleyen, arac, sarj, ekran, guvenli, birim`; `guvenli` telefondaki gerçek yol ağıyla).
 
 ## Işık, kamera, karakol ve yolda bildirilenler (v253, türler v261)
 
@@ -688,7 +737,7 @@ dosyada renkli hava simgeleri de vardır (`#h-…`, `js/240` `havaIk`).
   sonraki 15, sonra 45 dakikada gelir. Elle: Tümü → Şarj tasarrufu.
 - **Süs animasyonları** sonsuz dönmez (en çok 4 tekrar); yalnız alarm sürekli yanıp söner.
 - **Harita parçaları tek depoda** (v248 kendi haritamız, v250 hepsi; `sw.js` ve `js/460` aynı düzeni kullanır, biri değişirse öbürü de):
-  IndexedDB `hisar-harita` → `karo`, değer ham bayt. Anahtar: kendi haritamız `z/x/y`, `dem/z/x/y`; yabancı parça (uydu, sokak, vektör)
+  IndexedDB `hisar-harita` → `karo`, değer ham bayt. Anahtar: kendi haritamız `z/x/y`, `dem/z/x/y`, yer verisi `yer-2612/b/12` (yalnız sayfa okur, yazar); yabancı parça (uydu, sokak, vektör)
   `<bölge>|<parça>` (`hisar-k2-14-612-388|World_Imagery/14/3106/4901`, `hisar-v1-12-38-24|12/610/385`; bölge = eski düzendeki önbelleğin
   adı). `_kul` bölgelerin son kullanım günü (budama: `kBuda`, `vBuda`; `KARO_UST` uygulamanın elle indirttiği en büyük haritadan küçük
   olamaz), `_goc` = 2 eski önbellekler taşındı. Önceden her bölge ayrı

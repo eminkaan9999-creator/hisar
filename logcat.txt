@@ -1,0 +1,5 @@
+12-23 11:21:53.602   516   546 I ActivityManager: Start proc 4599:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i1 for  {com.hisar.tetik/org.chromium.content.app.SandboxedProcessService0:0}
+12-23 11:21:53.674  4541  4541 I HisarTetik: sayfa sürümü 51 (APK içi), APK içindeki 51
+12-23 11:21:54.011  4599  4599 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-23 11:22:10.793  4384  5123 I cr_CronetUrlRequestContext: destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@7910dd4
+12-23 11:23:05.193  4541  6185 I HisarTetik: sayfa güncellendi: 51 (önceki 51)

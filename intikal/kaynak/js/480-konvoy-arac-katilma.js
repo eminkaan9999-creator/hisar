@@ -219,7 +219,7 @@ async function aracBasla(ileti) {
   try {
     AR.w = konumIzle(
       p => {
-        if (!fixIyiMi(FS_AR, p)) return;
+        if (!fixIyiMi(FS_AR, p, FS_AR)) return;
         AR.ll = [p.coords.latitude, p.coords.longitude];
         AR.sp = p.coords.speed;
         AR.hd = p.coords.heading != null && !isNaN(p.coords.heading) && p.coords.speed > 0.7 ? Math.round(p.coords.heading) : null;

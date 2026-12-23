@@ -426,7 +426,8 @@ function onFix(p) {
       if (typeof dogrulukGoster === 'function') dogrulukGoster(l_, 0);
     }
   } catch (_) {}
-  if (!fixIyiMi(FS_ANA, p)) return;
+  const son = CS.oncekiFix || store.get('it_sonFix');
+  if (!fixIyiMi(FS_ANA, p, son && son.t > syBasT() ? son : null)) return;
   try {
     if (!store.get('it_konumIzin')) store.set('it_konumIzin', 1);
   } catch (_) {}

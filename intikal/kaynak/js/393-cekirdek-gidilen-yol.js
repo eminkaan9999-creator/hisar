@@ -1518,6 +1518,7 @@ function syDonusBak() {
   if (syGecmisVaris()) return; // park edilen yerde açılan telefonun yanlış ilk konumu "varıp gitti" sayılmaz
   SY.don = 0;
   SY.t = 0;
+  if (SY.bek) syKalkisBak(1); // güzergah ancak hareket yazılınca uyarlanır (syUygun)
   syBakis();
   if (kesin && !SY.yuk && Date.now() >= SY.sonra && syUygun()) {
     const t = syKollar(syRota(), lastFix, SYK.esik).length || hav(lastFix, R[R.length - 1]) <= 2000 ? syAyrilmis(I) : 0;
@@ -1538,7 +1539,7 @@ function syIzGeldi(ok, bas) {
     return;
   }
   try {
-    if (SY.bek) syKalkisBak(1);
+    if (SY.bek && syTutarli(syIz())) syKalkisBak(1);
     sySaatler();
     if (ok) konakIzden(); // geceyi yolda geçirdi, mola yazılmadı: konaklama izden yazılır (252)
     SY.don = 1;

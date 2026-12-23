@@ -104,7 +104,7 @@ async function canliBasla(sessiz) {
   try {
     CK.w = konumIzle(
       p => {
-        if (!fixIyiMi(FS_CK, p)) return;
+        if (!fixIyiMi(FS_CK, p, FS_CK)) return;
         CK.ll = [p.coords.latitude, p.coords.longitude];
         CK.sp = p.coords.speed > 0.7 ? p.coords.speed : 0;
         CK.acc = p.coords.accuracy;

@@ -6,6 +6,7 @@
 //   kilitli-donus  kilitliyken otoyola girilip eski yola dönülmüş: açılınca araç güzergahta görünür, gidilen yol yine işlenir
 //   kilitli-az     aynısı, eski yola döndükten hemen (1 km) sonra açılmış: yol iki kez sayılmaz
 //   kilitli-durus  "Yola çık"tan önce yakıta gidip gelinmiş, YKN'nin 310 m önünde 10 dk durulmuş, iz seyrek: saatler yine doğru
+//   yanlis-ilk  duran araçta kilitli telefon açılınca gelen ilk konum 9 km ötede: hareket, geçiş yazılmaz, bildirim gitmez
 //   kilitli-varis  bütün yol kilitli, uygulama park ettikten 45 dk sonra açılıyor: varış saati park edilen an, yol ve fark yine işlenir
 //   elle      elle düzeltilen saat, iz sonradan gelince değişmez; tahmini yazılmış öbür saatler düzelir
 //   eski-saat eski sürümün planlanan çizgideki ilerlemeden "kesin" yazdığı yanlış geçiş saatleri izden düzelir (yolda güncellenen telefon)
@@ -283,9 +284,9 @@ async function kilitliSurus(d, t, c, son, sec) {
   await t.konumHatasi(3); // kilitli telefonun kendi konumu gelmez
   await ilerlet(t, an(son) + park * 60000 - (await sayfaSaati(t)), 20 * 60000);
   await t.konumHatasi(null);
-  // açılınca gelen ilk konum yanlış yerdendir (Wi-Fi'den bulunan yer): 60 km geride, "65 m doğru"
+  // açılınca gelen ilk konum yanlış yerdendir: 60 km geride, "25 m doğru" (daha kabasını konum süzgeci bekletir: yanlis-ilk)
   const q = yolNoktasi(c, son - 60000);
-  await t.konumAyarla(q.ll[0], q.ll[1], { hiz: null, yon: null, dogruluk: 65 });
+  await t.konumAyarla(q.ll[0], q.ll[1], { hiz: null, yon: null, dogruluk: 25 });
   await gizli(t, false);
   await ilerlet(t, 3000);
   await uyu(500);
@@ -320,6 +321,71 @@ await bolum(
     hatasiz(t);
   },
   'telefon kilitliyken gidilen yolun saatleri ve güzergahı arka plan izinden'
+);
+
+await bolum(
+  'yanlis-ilk',
+  async kur => {
+    for (const [ne, dur, dogruluk] of [
+      ['çıkışta', 0, 65],
+      ['çıkışta, kesin görünen konum', 0, 20],
+      ['yolda', 27000, 65]
+    ]) {
+      const d = await kur(),
+        t = await d.ac(ne),
+        c = OTO_YOL,
+        q = yolNoktasi(c, dur).ll,
+        yanlis = yolNoktasi(c, dur + 9000).ll,
+        iz = ([lat, lon], hiz, zaman) => d.sunucu.izciKonumYaz(arkaKimlik(d, t), { lat, lon, hiz, dogruluk: 10, zaman });
+      await intikalBaslat(t);
+      if (dur)
+        await surus(t, c, {
+          dan: 0,
+          a: dur,
+          hiz: 30,
+          adimSn: 20,
+          kadar: async m => (await d.saatEsle(t), iz(yolNoktasi(c, m).ll, 30, await sayfaSaati(t)), false)
+        });
+      await bekleyis(t, q, { dk: 1 });
+      // uzun duruş kendiliğinden mola yazılır: hareket ve geçişlere bakılır
+      const gecisler = async () => JSON.stringify((await olaylar(t)).filter(e => e.t !== 'mx')),
+        once = await gecisler(),
+        n0 = d.sunucu.bildirimler.length,
+        t0 = await sayfaSaati(t);
+      for (let i = 0; i < 6; i++) iz(q, 0, t0 + i * 20000);
+      await gizli(t, true);
+      await t.konumHatasi(3);
+      await t.page.clock.fastForward(14 * 60000);
+      await d.saatEsle(t);
+      await t.konumHatasi(null);
+      await t.konumAyarla(yanlis[0], yanlis[1], { hiz: null, yon: null, dogruluk });
+      await gizli(t, false);
+      await ilerlet(t, 3000);
+      await uyu(500); // arka plan izi gelsin
+      for (let i = 0; i < 25; i++) {
+        await t.konumAyarla(q[0], q[1], { hiz: 0, yon: null });
+        await ilerlet(t, 3000);
+      }
+      const p = await t.page.evaluate(() => durumYuku(true).p);
+      dogrula(
+        (await gecisler()) === once && Math.abs(p - dur) < 500,
+        ne + ' duran araçta: ' + JSON.stringify(await olaylar(t)) + ', yol ' + p + ' m'
+      );
+      const yeni = d.sunucu.bildirimler
+        .slice(n0)
+        .map(b => b.metin)
+        .filter(x => !/mola|duraklama/.test(x));
+      dogrula(!yeni.length, ne + ' duran araçtan bildirim gitti: ' + JSON.stringify(yeni));
+      if (!dur) {
+        const kalkis = await sayfaSaati(t);
+        await surus(t, c, { dan: 0, a: 4000, hiz: 20, adimSn: 10 });
+        yakinSaat(await olay(t, 0), kalkis, 60, ne + ', gerçekten kalkınca hareket');
+      }
+      hatasiz(t);
+      await d.kapat();
+    }
+  },
+  'duran araçta açılan telefonun yanlış ilk konumu ne hareket ne geçiş yazdırır, bildirim göndermez'
 );
 
 // iki kavşak arasında otoyol, öncesi ve sonrası eski yol; eski yola dönülen yer (m)

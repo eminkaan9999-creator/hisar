@@ -387,7 +387,10 @@ yola taşı" düğmesi kalktı). Kod `js/393`, ayrıntısı dosyanın başında.
   dek ertelenir. Uygulama ancak park ettikten sonra açılsa da yol farkı ve varış saati doğrudur.
 - **Yanlış konum**: telefon açılınca gelen ilk konum bazen onlarca km ötededir (eski yer, Wi-Fi'den bulunan yer). İzden atılır (`syAyikla`:
   birinden öbürüne araçla gidilebilen konumların en uzun dizisi kalır); güzergah da konumsuz geçen bir dakikadan sonra 300 m yol alınmadan
-  değiştirilmez (`syTutarli`). Yoksa çizgi o yere gidip dönüyor, kalan yol onlarca km şaşıyordu.
+  değiştirilmez (`syTutarli`). Yoksa çizgi o yere gidip dönüyor, kalan yol onlarca km şaşıyordu. Bu ilk konum kaba (25 m'den kötü) ve bilinen
+  yerden uzaksa, kesin bir konum gelene dek en çok 12 sn hiç kullanılmaz (v260, 280 `fixIyiMi` `son`): çıkışta duran araca "hareket edildi" yazılıp
+  bildirim gidiyor, yolda duran araçta sıradaki nokta geçilmiş sayılıyordu. "Vardı, sonra başka yere gitti" kararı da (`syGecmisVaris`) ancak
+  konum güvenilir olunca verilir. Sınama: `gidilen-yol.mjs yanlis-ilk, kilitli-varis`.
 - **Mola** uygulama molada kapanıp açılsa da araç kalkınca biter (450 `akilliMola`). v253'e dek bitmiyordu: ilerleme duruyor, sonraki geçişler
   ve varış yazılmıyordu.
 - **Uyarlama** (`syBak` → `syUyarla` → `syUygula`): çizgiden 400 m'den uzakta 2 km ve 1 dk gidilince; güzergaha geri dönülüyorsa (yakıt,

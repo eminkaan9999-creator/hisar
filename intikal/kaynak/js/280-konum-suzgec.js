@@ -82,7 +82,10 @@ function gpsDurdur() {
 // ===== Konum süzgeci: iPhone arada baz istasyonundan kaba konum verince işaret zıplamasın =====
 // Konum kabul edilsin mi: birden çok kabalaşan, imkânsız hızla sıçrayan ya da km'lik sapmalı konum en çok 6 kez üst üste yok sayılır.
 // Geç gelen eski konum (zaman damgası geri) ve aynı konumun ikinci kez gelmesi reddedilir (R2-32); saat 1 dk'dan çok geri alındıysa süzgeç baştan kurulur.
-function fixIyiMi(st, p) {
+/* son: bilinen son konum { ll, t }. Telefon uzun süre kilitliyken konum gelmez; açılınca gelen ilk kaba konum (Wi-Fi'den bulunan yer) bazen
+   onlarca km yanlıştır. Bilinen yerden uzaktaysa kesin bir konum gelene dek, en çok 12 sn kullanılmaz (v260): çıkışta duran araca "hareket
+   edildi" yazılıp bildirim gidiyor, yolda duran araçta sıradaki nokta geçilmiş sayılıyordu */
+function fixIyiMi(st, p, son) {
   const ll = [p.coords.latitude, p.coords.longitude],
     t = p.timestamp || Date.now(),
     acc = p.coords.accuracy || 9999;
@@ -91,6 +94,11 @@ function fixIyiMi(st, p) {
     st.ll = null;
   } else if (st.ll && t === st.t && ll[0] === st.ll[0] && ll[1] === st.ll[1]) return false;
   if (!st.ll || t - st.t > 90000) {
+    if (son && son.ll && t - son.t > 180000 && acc > 25 && hav(son.ll, ll) > 1000 + acc) {
+      if (!(t - st.bekS < 150000)) st.bek = t; // telefon yeniden açıldı: bekleyiş baştan başlar
+      st.bekS = t;
+      if (t - st.bek < 12000) return false;
+    }
     st.ll = ll;
     st.t = t;
     st.dog = acc;

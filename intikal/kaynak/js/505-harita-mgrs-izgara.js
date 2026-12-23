@@ -138,7 +138,7 @@ function alanM2(P) {
   return Math.abs((s * R * R) / 2);
 }
 function alanYaz(m2) {
-  return m2 < 1e4 ? Math.round(m2) + ' m²' : m2 < 1e6 ? (m2 / 1e4).toFixed(1) + ' hektar' : (m2 / 1e6).toFixed(2) + ' km²';
+  return m2 < 1e4 ? Math.round(m2) + ' m²' : m2 < 1e6 ? ondalik(m2 / 1e4) + ' hektar' : ondalik(m2 / 1e6, 2) + ' km²';
 }
 /* ---- Nokta bilgisi penceresi (haritaya basılı tutunca) ---- */
 function noktaAc(ll) {

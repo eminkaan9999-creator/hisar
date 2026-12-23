@@ -80,7 +80,7 @@ function ykSure(t0, t1) {
 // Yol: "450 metre", "4,2 km", "12 km"
 function ykKm(m) {
   if (m < 1000) return Math.round(m / 10) * 10 + ' metre';
-  return m < 10000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(m / 1000) + ' km';
+  return m < 10000 ? ondalik(m / 1000) + ' km' : Math.round(m / 1000) + ' km';
 }
 // "A", "A ve B", "A, B ve C"
 function ykListe(L) {

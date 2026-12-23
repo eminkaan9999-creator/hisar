@@ -91,7 +91,7 @@ function ytMan(st) {
 }
 // Mesafe yazımı (başka alanlar da kullanır; biçim sözleşmedir): 380 m · 4.2 km · 37 km
 function kmYaz(m) {
-  return m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km';
+  return m < 995 ? Math.round(m / 10) * 10 + ' m' : ondalik(m / 1000, m < 9950 ? 1 : 0) + ' km';
 }
 // Süre yazımı: 45 dk · 2 sa 5 dk
 function sureY(s) {

@@ -354,7 +354,7 @@ function hzBildir(r) {
         ' km/s (sınır ' +
         r.lim +
         ') · ' +
-        (o.m / 1000).toFixed(1) +
+        ondalik(o.m / 1000) +
         ' km',
       { yonetici: 1 },
       'HİSAR – Hız ihlali kaydı'
@@ -491,7 +491,7 @@ function hzKanit(A) {
   );
   S.push(
     'Bağımsız kontrol (konumlar arası mesafe ÷ süre): ' +
-      (o.m / 1000).toFixed(2).replace('.', ',') +
+      ondalik(o.m / 1000, 2) +
       ' km yolu ' +
       hzSure(o.sn * 1000) +
       ' içinde aldı → ortalama ' +

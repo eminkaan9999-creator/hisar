@@ -4,7 +4,7 @@
 const OLC = { on: false, P: [], ly: L.layerGroup(), kart: null };
 // Ölçü yazımı: 850 m · 2.35 km · 41.2 km
 function olcMetin(m) {
-  return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(m < 10000 ? 2 : 1) + ' km';
+  return m < 1000 ? Math.round(m) + ' m' : ondalik(m / 1000, m < 10000 ? 2 : 1) + ' km';
 }
 // Ölçüm şeridini bir kez kurar (Geri al, Temizle, Bitir)
 function olcKart() {

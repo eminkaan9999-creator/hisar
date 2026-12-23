@@ -38,7 +38,7 @@ function benimKonum(sure, yeter) {
 function kabaKonumYardim() {
   // intikalde haritanın kendi konum izlemesi durur (GM eskir): satırda "±1,5 km" yazarken pencere "±8 m" diyordu (v259)
   const d = Math.round((watchId != null && CS.kabaAcc) || GM.dog || 0),
-    hata = d >= 1000 ? (d / 1000).toFixed(1) + ' km' : d + ' m',
+    hata = d >= 1000 ? ondalik(d / 1000) + ' km' : d + ' m',
     /* ayar adımları telefonun kendi ayar adlarıyla: iPhone'da "Kesin Konum" (Safari), Android'de "Tam konum" (tarayıcının izni) */
     kesin = KUR_IOS ? 'Kesin Konum' : 'Tam konum',
     ayar = KUR_IOS
@@ -97,7 +97,7 @@ function dogrulukGoster(ll, d) {
   // kısa süreli kaba konum (GPS kilitlenirken) uyarı göstermez; 40 sn sürerse ve kullanıcı kapatmadıysa gösterir
   if (kaba && Date.now() - GM.kabaT > 40000 && !sessionStorage.getItem('it_kabaKapat')) {
     if (!b) b = kabaBantKur();
-    yaz(b.querySelector('.hrt-kaba-yazi'), 'GPS zayıf · konum ±' + (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : d + ' m'));
+    yaz(b.querySelector('.hrt-kaba-yazi'), 'GPS zayıf · konum ±' + (d >= 1000 ? ondalik(d / 1000) + ' km' : d + ' m'));
     gizle(b, false);
   } else gizle(b, true);
 }

@@ -35,6 +35,8 @@ const ORNEK = [
   ['450 metre sonra Göbekte 2. çıkıştan çıkın', 'dört yüz elli metre sonra göbekte ikinci çıkıştan çıkın'],
   ['1.250 m', 'bin iki yüz elli metre'],
   ['4.2 km', 'dört virgül iki kilometre'],
+  ['4,2 km', 'dört virgül iki kilometre'],
+  ['2,0 km', 'iki kilometre'],
   ['2,5 km', 'iki buçuk kilometre'],
   ['0,5 km', 'yarım kilometre'],
   ['1,05 km', 'bir virgül sıfır beş kilometre'],

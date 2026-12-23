@@ -500,7 +500,9 @@ const rotaYonF = () => {
 let HZT = null; /* intikal takibinin hız doğrulama durumu */
 const IZH = {}; /* arka plan izleyicinin (seyrek kaynak) hız doğrulama durumu */
 
-const km = m => (m >= 10000 ? Math.round(m / 1000) + ' km' : (m / 1000).toFixed(1) + ' km');
+// Ekrandaki ondalıklı sayı virgülle yazılır: v258'e dek bant "1,2 km", yapraktaki aynı yol "1.2 km" yazıyordu
+const ondalik = (x, n = 1) => x.toFixed(n).replace('.', ',');
+const km = m => (m >= 9950 ? Math.round(m / 1000) : ondalik(m / 1000)) + ' km';
 const hm = t => {
   const d = new Date(t);
   return String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0');

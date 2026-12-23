@@ -411,7 +411,7 @@ function hxGuncelle() {
       if (e && isFinite(e) && kal > 0.3) va = e;
     }
   } catch (_) {}
-  yaz($('hxK'), kal == null || !isFinite(kal) ? '–' : kal >= 100 ? String(Math.round(kal)) : kal.toFixed(1).replace('.', ','));
+  yaz($('hxK'), kal == null || !isFinite(kal) ? '–' : kal >= 100 ? String(Math.round(kal)) : ondalik(kal));
   gizle($('hxK').nextElementSibling, kal == null || !isFinite(kal));
   yaz($('hxV'), kal != null && kal <= 0.3 ? 'Varıldı' : va ? saatGun(va) : '–');
   htmlYaz(

@@ -185,8 +185,8 @@ function hzcListe() {
               esc(
                 (WMO[x.c] || '–') +
                   ' · Yağış ' +
-                  (x.y > 0 ? x.y.toFixed(1).replace('.', ',') + ' mm' : 'yok') +
-                  (x.kar > 0 ? ' · Kar ' + x.kar.toFixed(1).replace('.', ',') + ' cm' : '') +
+                  (x.y > 0 ? ondalik(x.y) + ' mm' : 'yok') +
+                  (x.kar > 0 ? ' · Kar ' + ondalik(x.kar) + ' cm' : '') +
                   ' · Görüş ' +
                   gorusYaz(x.g)
               ) +

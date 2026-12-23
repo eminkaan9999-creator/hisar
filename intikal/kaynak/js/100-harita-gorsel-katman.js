@@ -5,7 +5,7 @@ function sayac(el, hedef, birim, ond) {
   const eski = parseFloat(el.dataset.v);
   el.dataset.v = hedef;
   if (!isFinite(eski) || Math.abs(eski - hedef) < 0.05 || document.hidden) {
-    el.textContent = hedef.toFixed(ond || 0) + birim;
+    el.textContent = ondalik(hedef, ond || 0) + birim;
     return;
   }
   const t0 = performance.now(),
@@ -13,7 +13,7 @@ function sayac(el, hedef, birim, ond) {
   const ad = () => {
     const r = Math.min(1, (performance.now() - t0) / sure),
       e = 1 - Math.pow(1 - r, 3);
-    el.textContent = (eski + (hedef - eski) * e).toFixed(ond || 0) + birim;
+    el.textContent = ondalik(eski + (hedef - eski) * e, ond || 0) + birim;
     if (r < 1 && el.dataset.v == hedef) requestAnimationFrame(ad);
   };
   requestAnimationFrame(ad);

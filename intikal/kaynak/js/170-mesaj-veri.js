@@ -111,8 +111,9 @@ function saatFarkYaz(sunucu, telefon) {
   CS.saatFark = sunucu - telefon;
   CS.saatFarkT = Date.now();
 }
+const saatFarkiVar = () => !!CS.saatFarkT && Math.abs(Date.now() - CS.saatFarkT) < 10 * 60000;
 function saatFarki() {
-  return CS.saatFarkT && Math.abs(Date.now() - CS.saatFarkT) < 10 * 60000 ? CS.saatFark : 0;
+  return saatFarkiVar() ? CS.saatFark : 0;
 }
 // Silme isteği (yazanın anahtarıyla); sunucu satırı sildiyse true
 async function satirSil(ek) {

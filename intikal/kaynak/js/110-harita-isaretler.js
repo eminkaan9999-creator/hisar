@@ -370,7 +370,7 @@ function yolBilgiYaz() {
   const el = $('yolBilgi');
   if (!el) return;
   isrGuzergah();
-  const mesafe = m => (m < 1000 ? Math.max(0, Math.round(m / 10) * 10) + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km');
+  const mesafe = m => (m < 1000 ? Math.max(0, Math.round(m / 10) * 10) + ' m' : ondalik(m / 1000, m < 9950 ? 1 : 0) + ' km');
   /* çip yazısı: dar sütuna sığmazsa "…" ile kısalır; gizli ön ek ekran okuyucuya neyin yazıldığını söyler */
   const yazi = (gizli, gorunen) =>
     '<span class="hrt-yazi">' + (gizli ? '<span class="gorunmez">' + gizli + '</span>' : '') + gorunen + '</span>';

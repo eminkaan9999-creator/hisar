@@ -200,7 +200,11 @@ function noktaAdi(p) {
 }
 const ad = k => noktaAdi(PTS[ORD[k]]);
 const bir = k => PTS[ORD[k]][3] || '';
-const mola = k => !!PTS[ORD[k]][6];
+// Molalı durak (6. öğe: 1 mola, 2 konaklama). Güzergahın ucuna sürüklenen konaklama noktası artık konaklama değildir
+const mola = k => {
+  const m = +(PTS[ORD[k]] || [])[6];
+  return !!m && (m !== 2 || (k > 0 && k < last()));
+};
 /* Noktanın haritadaki yeri: kullanıcının seçtiği yerin kendisi (v247; önceden güzergah çizgisine oturtulmuş yeri: kışla içindeki
    YÇN yolun üstünde görünüyordu). "Geçildi" denince öğrenilen yer (CFG.po, 380) varsa çizgideki o yer. */
 function noktaYeri(k) {

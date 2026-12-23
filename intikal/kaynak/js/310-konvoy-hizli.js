@@ -195,7 +195,7 @@ async function hzKonumAl() {
   if (no !== HZ.kNo) return;
   HZ.cikisAd = ad_;
   hzNrCiz();
-  if (k.dog >= 800) hizliUyari('uyari', 'Konum ±' + (k.dog / 1000).toFixed(1) + ' km sapmalı.', 'Kesin konumu açın', 'kaba');
+  if (k.dog >= 800) hizliUyari('uyari', 'Konum ±' + ondalik(k.dog / 1000) + ' km sapmalı.', 'Kesin konumu açın', 'kaba');
 }
 // Hızlı konvoy penceresini açar (süren intikal varsa önce durdurulması sorulur)
 // v: varış yeri önceden belliyse {ad, ll} (aranan yerin kartından)

@@ -85,7 +85,8 @@ function kdAna() {
 function kdAnaSatir(a) {
   const tot = CUM[CUM.length - 1],
     m = yolMola(),
-    r = { o: a, kopuk: !a.ben && yayinKesik() && !varisVar() }; // üstteki bantla aynı sınır ve söz (100)
+    // üstteki bantla aynı sınır ve söz (100); yürüten telefonun kendi GPS'i kesildiyse o da "Duruyor" değil "Konum yok" yazar
+    r = { o: a, kopuk: !varisVar() && (a.ben ? !m && Date.now() - a.t > 5 * 60000 : yayinKesik()) };
   if (r.kopuk) r.d = ['kopuk', 'Konum yok'];
   else if (varisVar() || (gecilen.has(0) && tot - prog < 300)) r.d = ['var', 'Varıldı'];
   else if (m) r.d = ['mola', m.kon ? 'Konaklama' : 'Mola'];

@@ -714,7 +714,9 @@ await bolum(
     const evet = async () => {
       const { d, P0, BEN, t } = await kurB('E');
       await t.page.waitForSelector('#ovOnay.open', { timeout: 20000 });
-      dogrula(/Varış noktasındasınız/.test(await t.page.textContent('#ovOnay')), 'soru: ' + (await t.page.textContent('#ovOnay')));
+      // 500 m'den uzakta "varış noktasındasınız" denmez, uzaklık yazılır (v259)
+      const s = await t.page.textContent('#ovOnay');
+      dogrula(/Varış noktasına \(Güneşli\) 1,2 km uzaktasınız\./.test(s), 'soru: ' + s);
       await t.page.click('#onE');
       await bekle(async () => (await sapma(t, BEN, -1)) < 5, { aciklama: '"Evet" YÇN\'yi buraya almadı' });
       dogrula((await t.depoOku('it_yon')) === 'D', 'dönüş yönü açılmadı');

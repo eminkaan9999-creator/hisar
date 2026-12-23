@@ -361,10 +361,12 @@ async function aracGonder(ayril) {
     hd: AR.hd == null ? null : AR.hd,
     t: yas > 60000 && !ayril ? AR.ft : an,
     dur0: AR.dur0 || 0,
+    yt: an,
     ayril: !!ayril,
     yk: ayril ? undefined : ykOzetGuvenli(),
     ia: await izciKisiAnahtar()
   });
+  if (ok) CS.vYt = an;
   // araç kartı konumun gerçekten gittiğini (son 1 dakikada) gösterir; çekim yoksa "gönderilemiyor" der
   if (ok) AR.gitT = Date.now();
   if (ok && !ayril && Date.now() - (store.get('it_aracSon') || 0) > 60000) store.set('it_aracSon', Date.now()); // aracSurdur
@@ -461,6 +463,18 @@ function aracKartTik(e) {
     toast('Bu telefon ana araç (intikali yürüten) olarak ayarlandı');
   }
 }
+/* Araç satırının saatlerini bu telefonun saatine çevirir (v259): sürücünün saati 11 dakika geriyse aracı öbür telefonlarda "11 dk konum yok"
+   görünüyor, yeni kurulan konvoyda önceki intikalden kalmış sayılıyordu. yt: satırın yazıldığı an, yazanın saatiyle; st: aynı an, sunucunun
+   saatiyle. yt yazmayan eski sürümde yalnız ileri olan saat düzelir. Bu telefonun kendi satırından da saat farkı ölçülür (170) */
+function aracSaat(o, st) {
+  if (o.yt && o.yt === CS.vYt) saatFarkYaz(st, o.yt);
+  if (!(st > 0) || !(+o.t > 0) || !saatFarkiVar()) return;
+  const an = st - saatFarki(),
+    fark = +o.yt > 0 ? o.yt - an : Math.max(0, o.t - an);
+  if (Math.abs(fark) < 60000) return; // ağ gecikmesi
+  o.t -= fark;
+  if (o.dur0) o.dur0 -= fark;
+}
 // konvoydaki diğer araçları oku ve haritada göster
 async function araclarOku() {
   if (AR.yuk) return;
@@ -486,7 +500,9 @@ async function araclarOku() {
     for (const x of Array.isArray(X) ? X : []) {
       try {
         const o = await coz(x.veri);
-        if (o && o.c && o.c !== benC && o.ll && !o.ayril) H.push(o);
+        if (!o || !o.c) continue;
+        aracSaat(o, Date.parse(x.t));
+        if (o.c !== benC && o.ll && !o.ayril) H.push(o);
       } catch (_) {}
     }
     // satırı bayatlamış kişi/aracın arka plan (Traccar) konumu daha yeniyse o kullanılır; 6 saat sınırı yenisinden (230)
@@ -734,7 +750,7 @@ function aracCiz() {
       if (r_.off < 20000) {
         o._d = r_.d;
         const f = r_.d - (ben == null ? prog : ben);
-        rel = Math.abs(f) < 150 ? 'yanında' : (Math.abs(f) / 1000).toFixed(1) + ' km ' + (f < 0 ? 'geride' : 'ileride');
+        rel = Math.abs(f) < 150 ? 'yanında' : ondalik(Math.abs(f) / 1000) + ' km ' + (f < 0 ? 'geride' : 'ileride');
       }
     } catch (_) {}
     o._rel = rel;

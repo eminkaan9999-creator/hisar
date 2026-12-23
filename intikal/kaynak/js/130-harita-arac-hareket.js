@@ -93,7 +93,7 @@ function gpsDurum() {
   const kaba = !!(CS.kabaT && Date.now() - CS.kabaT < 90000);
   let t, c;
   if (kaba && (yas == null || yas > 20)) {
-    t = 'Konum yaklaşık ±' + (CS.kabaAcc >= 1000 ? (CS.kabaAcc / 1000).toFixed(1) + ' km' : Math.round(CS.kabaAcc) + ' m') + ' · dokunun';
+    t = 'Konum yaklaşık ±' + (CS.kabaAcc >= 1000 ? ondalik(CS.kabaAcc / 1000) + ' km' : Math.round(CS.kabaAcc) + ' m') + ' · dokunun';
     c = 'k';
   } else if (yas == null) {
     t = 'GPS aranıyor…';

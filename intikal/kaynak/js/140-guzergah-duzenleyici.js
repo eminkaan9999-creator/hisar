@@ -469,7 +469,7 @@ function yerSatir(x, i, baz) {
   if (!gc && baz && x.ll)
     try {
       const d = hav(baz, x.ll) / 1000;
-      km_ = d < 1 ? Math.round(d * 1000) + ' m' : (d < 100 ? d.toFixed(1) : Math.round(d)) + ' km';
+      km_ = d < 1 ? Math.round(d * 1000) + ' m' : (d < 100 ? ondalik(d) : Math.round(d)) + ' km';
     } catch (_) {}
   const [sim, ton] = gc
     ? ['onay', 'olumlu']

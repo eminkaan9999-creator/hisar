@@ -335,7 +335,7 @@ try {
       hizHalka(eski ? 0 : v, hzSinir());
       const tot = CUM[CUM.length - 1],
         kal = kalanYol(tot);
-      yazi($('neKm'), kal >= 10000 ? Math.round(kal / 1000) + ' km' : (kal / 1000).toFixed(1) + ' km');
+      yazi($('neKm'), km(kal));
       const e = eta(last());
       if (e && isFinite(e)) {
         yazi($('neVar'), saatGun(e)); // "yarın 10.40"

@@ -489,7 +489,7 @@ async function asistanYap(k, ham) {
         eski = Date.now() - HAVA.t > HAVA_ESKI ? ', ' + saatSoz(HAVA.t) + ' bilgisi' : '';
       let t =
         (watchId == null && CS.izle ? 'Konvoyun bulunduğu yerde ' : cik ? cik[1] + ' çıkış yerinde ' : 'Bulunduğunuz yerde ') +
-        havaCumle(HAVA.l[0]) +
+        havaCumle(HAVA.l[0]).replace(/^./, h => h.toLocaleLowerCase('tr-TR')) +
         eski +
         '.';
       const yol = hzcYol(), // 790

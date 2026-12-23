@@ -1163,7 +1163,7 @@ try {
     const KOMUT = [
       ['ne kadar yol kaldı', /^Güneşli varış noktasına .* yol kaldı\. Tahmini varış saat \d\d\.\d\d\.$/],
       ['hızım kaç', /^Hızınız saatte \d+ kilometre\.$/],
-      ['hava nasıl', /^(Bulunduğunuz yerde .*|Hava bilgisi henüz alınamadı\.)$/],
+      ['hava nasıl', /^((Bulunduğunuz|\S+ çıkış) yerinde? .*|Hava bilgisi henüz alınamadı\.)$/], // konum yokken alınan hava çıkışındır (v259)
       ['ne önerirsin', /^(Önerim: .*|Şu an için bir önerim yok, her şey yolunda görünüyor\.)$/],
       ['bilgi notunu oku', /\S/],
       ['özet ver', /\S/],

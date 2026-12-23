@@ -450,7 +450,12 @@ async function hizliBolumu(dunya) {
   await p.fill(H.personel, '12');
   await ekran(A, 'hizli-dolu');
   await tasmaYok(A, '#ovHizli .sheet', 'hızlı konvoy penceresi');
-  // başlat: önceki güzergah plana saklanır, yeni güzergah yayılır, sayfa yenilenir, takip başlar
+  // başlat: önceki güzergah plana saklanır, yeni güzergah yayılır, sayfa yenilenir, takip başlar. İntikalin kimliği (kuruluş anı, 150 gzSurum)
+  // 15 dakika öncesidir: kd bölümündeki 11 dakikadır susan araç önceki intikalden kalmış sayılmasın
+  await p.evaluate(() => {
+    const simdi = Date.now;
+    Date.now = () => simdi.call(Date) - (/gzSurum/.test(new Error().stack) ? 15 * 60000 : 0);
+  });
   await A.yenilenmeBekle(() => p.click(H.basla));
   await p.waitForSelector(H.tamam + '.open', { timeout: 25000 });
   dogrula((await metin(A, H.tamamAlt)).includes(KONVOY_ADI), '"Konvoy başladı" penceresinde konvoy adı');
@@ -625,7 +630,7 @@ async function aracBolumu(dunya, tarayici) {
       d.includes('Kirpi') &&
       d.includes(KOM_B) &&
       d.includes(gorunenAd(KISILER.surucu)) &&
-      /Size göre\s*8\.0 km ileride/.test(d),
+      /Size göre\s*8,0 km ileride/.test(d),
     'araç ayrıntısı: ' + d.slice(0, 300)
   );
   dogrula((await A.page.getAttribute(R.detay + ' a[href^="tel:"]', 'href')) === 'tel:05321112233', 'telefon bağlantısı');
@@ -650,7 +655,7 @@ async function kdBolumu(dunya, tarayici) {
   const C = (T.C = await telefonKur(dunya, tarayici, 'C', KISILER.nisanci, { konum: yolda(300) }));
   await C.adresAc(T.davet);
   await aracOlarakKatil(C, { plaka: PLAKA_C, gorev: 'Araç komutanı', komutan: KOM_C });
-  // D'nin saati 11 dakika geride: yazdığı son konum ana araçta 11 dakika önce görünür; ilk satırdan sonra telefon kapanır (sessiz)
+  // D'nin saati 11 dakika geride: konumu yine de ana araçta "az önce" görünür (v259); sonra telefon kapanır, satırı 11 dakika eskitilir (sessiz)
   const D = await telefonKur(dunya, tarayici, 'D', KISILER.muhabere, { konum: yolda(600), saat: -11 * 60000 });
   await D.adresAc(T.davet);
   await aracOlarakKatil(D, { plaka: PLAKA_D, gorev: 'Sürücü' });
@@ -659,8 +664,20 @@ async function kdBolumu(dunya, tarayici) {
   await ekran(D, 'arac-kart-uzun');
   await tasmaYok(D, '#arcKart', 'araç kartı (uzun plaka)');
   dogrula(D.hatalar().length === 0, 'D sayfa hatası: ' + D.hatalar().join(' | '));
+  const ekD = 'v' + HESAP.get(KISILER.muhabere).c,
+    satD = () => coz(dunya, ekD);
+  dogrula(Math.abs(Date.now() - 11 * 60000 - satD().yt) < 60000, 'D satırını kendi (geri) saatiyle yazmalı: ' + JSON.stringify(satD()));
+  await A.page.waitForFunction(() => /4 araç/.test((document.getElementById('arcListeAna') || {}).textContent || ''), null, {
+    timeout: 40000
+  });
+  dogrula(
+    !/sorunlu/.test(await metin(A, KONVOY.arac.ozet)),
+    'saati geri olan araç sorunlu sayılmamalı: ' + (await metin(A, KONVOY.arac.ozet))
+  );
   await D.kapat();
   TELEFONLAR.splice(TELEFONLAR.indexOf(D), 1);
+  const eskiD = satD();
+  satirKoy(dunya, ekD, { ...eskiD, t: Date.now() - 11 * 60000, yt: Date.now() - 11 * 60000 }, Date.now() - 11 * 60000);
   T.Akonum = (await surus).konum;
   dogrula(mesafe(T.Akonum, CINARLI) > 900, 'A yürümeli: ' + mesafe(T.Akonum, CINARLI));
   // ana ekran: konvoy özeti (4 araç, 1 sorunlu), sessiz araç ve açılan aralık
@@ -674,7 +691,7 @@ async function kdBolumu(dunya, tarayici) {
   );
   const oz = await metin(A, KONVOY.arac.ozet);
   dogrula(/06 MHB 117 MUHABERE KOMUTA ARACI YEDEK 2\s*1\d dakikadır konum yok/.test(oz), 'sessiz araç satırı: ' + oz);
-  dogrula(/06 TNK 042 – Siz\s*Aradaki mesafe [67]\.\d km açıldı/.test(oz), 'aralık satırı: ' + oz);
+  dogrula(/06 TNK 042 – Siz\s*Aradaki mesafe [67],\d km açıldı/.test(oz), 'aralık satırı: ' + oz);
   // sessiz araç uyarısı (ana ekran şeridi; bir olay için bir kez)
   await A.page.waitForFunction(
     () => {
@@ -706,8 +723,8 @@ async function kdBolumu(dunya, tarayici) {
   const sB = await sat(PLAKA_B),
     sC = await sat(PLAKA_C),
     sD = await sat('06 MHB 117');
-  dogrula(/\d\.\d km ileride/.test(sB) && sB.includes(KOM_B), 'önde giden B: ' + sB);
-  dogrula(/0\.\d km geride/.test(sC) && sC.includes(KOM_C), 'geride kalan C: ' + sC);
+  dogrula(/\d,\d km ileride/.test(sB) && sB.includes(KOM_B), 'önde giden B: ' + sB);
+  dogrula(/0,\d km geride/.test(sC) && sC.includes(KOM_C), 'geride kalan C: ' + sC);
   dogrula(/Konum yok/.test(sD) && /Son konum: 1\d dk önce/.test(sD), 'sessiz D: ' + sD);
   dogrula(
     await A.page.locator('#kdIc [data-arac] .etiket.tehlike', { hasText: 'Konum yok' }).count(),
@@ -1029,14 +1046,14 @@ async function ihlalBolumu(dunya) {
 
 // ── Hız ihlallerini toplu silme (v256, kullanıcının isteği; yalnız komutan) ──
 // Telefonun yazdığı biçimde şifrelenmiş satırı sahte sunucuya koyar
-function satirKoy(dunya, ek, icerik) {
+function satirKoy(dunya, ek, icerik, an = Date.now()) {
   const iv = randomBytes(12),
     s = createCipheriv('aes-256-gcm', Buffer.from(dunya.kurulum.cfg.c.k, 'base64'), iv),
     kanal = dunya.kanal + ek;
   dunya.sunucu.tablo.konum.set(kanal, {
     kanal,
     veri: Buffer.concat([iv, s.update(JSON.stringify(icerik), 'utf8'), s.final(), s.getAuthTag()]).toString('base64'),
-    t: new Date().toISOString().replace('Z', '+00:00'),
+    t: new Date(an).toISOString().replace('Z', '+00:00'),
     sil_h: null
   });
 }

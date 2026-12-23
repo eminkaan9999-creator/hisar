@@ -530,20 +530,25 @@ async function main() {
       );
       dogrula(izciOkumalari(sunucu, Z, iaT).length > 0, 'izleyen telefon yayındaki okuma anahtarını okumadı');
       yaz('   · yayın kesilince izleyen telefon kişinin kimliğinden gelen konumu gösterdi: "' + d1.sonKonum + '"');
-      // eski yol: kurulumun kimliğiyle (önceki sürümlerin Traccar kurulumu) daha yeni konum gelince o gösterilir
+      /* kurulumun ortak kimliğiyle gelen daha yeni konum (önceki sürümlerin Traccar kurulumu): dünkü yürütücünün telefonu olabilir. Yürütenin
+         kendi kimliği biliniyorken gösterilmez (v259); kimliği bilinmeyen konvoyda gösterilir (cekirdek.mjs izci) */
       await ilerlet(Z, 2 * DK);
       const z2 = (await sayfaSaati(Z)) - 10000,
-        l2 = yolNoktasi(c, 3500).ll;
+        l2 = yolNoktasi(c, 3500).ll,
+        ortakOku = () => izciOkumalari(sunucu, Z, sha256hex(kurulumKimligi(K2))).length;
       sunucu.izciKonumYaz(kurulumKimligi(K2), { lat: l2[0], lon: l2[1], hiz: 20, zaman: z2 });
-      const d2 = await bekle(
+      const o0 = ortakOku();
+      await bekle(
         async () => {
           await ilerlet(Z, 15000);
-          const d = await izlemeDurumu(Z);
-          return saatDeseni(z2).test(d.sonKonum || '') ? d : null;
+          return ortakOku() >= o0 + 2;
         },
-        { aciklama: 'izleyen telefon kurulumun kimliğinden gelen daha yeni konumu göstermedi', zamanAsimi: 60000, aralik: 200 }
+        { aciklama: 'izleyen telefon kurulumun kimliğini okumadı', zamanAsimi: 60000, aralik: 200 }
       );
-      yaz('   · kurulumun kimliğinden gelen daha yeni konum gösterildi (eski yol): "' + d2.sonKonum + '"');
+      await ilerlet(Z, 2000);
+      const d2 = await izlemeDurumu(Z);
+      dogrula(saatDeseni(z1).test(d2.sonKonum || ''), 'başka telefonun arka plan konumu konvoyun yeri sayıldı: ' + d2.sonKonum);
+      yaz('   · kurulumun ortak kimliğinden gelen konum konvoyun yeri sayılmadı: "' + d2.sonKonum + '"');
     }
   };
   // bölüm → önce geçmesi gereken bölüm (verilen bölümlerin gerektirdikleri de koşar)

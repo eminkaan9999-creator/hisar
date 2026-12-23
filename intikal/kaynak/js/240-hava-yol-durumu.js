@@ -54,8 +54,8 @@ function yagisYaz(h, kucuk) {
   if (e) return kucuk ? e.toLocaleLowerCase('tr-TR') : e;
   if (h.desc && /Savrulan kar/.test(h.desc) && !(h.kar > 0)) return kucuk ? 'savrulan kar' : 'Savrulan kar';
   if (h.kar > 0 || [71, 73, 75, 77, 85, 86].includes(h.c))
-    return (kucuk ? 'kar' : 'Kar') + (h.kar > 0 && !h.olcum ? ' (' + h.kar.toFixed(1) + ' cm)' : '');
-  if (yagisVar(h)) return (kucuk ? 'yağmurlu' : 'Yağmurlu') + (h.y >= 0.1 && !h.olcum ? ' (' + h.y.toFixed(1) + ' mm)' : '');
+    return (kucuk ? 'kar' : 'Kar') + (h.kar > 0 && !h.olcum ? ' (' + ondalik(h.kar) + ' cm)' : '');
+  if (yagisVar(h)) return (kucuk ? 'yağmurlu' : 'Yağmurlu') + (h.y >= 0.1 && !h.olcum ? ' (' + ondalik(h.y) + ' mm)' : '');
   return kucuk ? 'yok' : 'Yok';
 }
 // Yol durumu: hava, sıcaklık ve görüşten çıkarılan zemin uyarıları ("Normal" ya da virgülle ayrılmış liste)
@@ -76,7 +76,7 @@ function yolDurumu(h) {
 }
 // Görüş mesafesinin metni
 const gorusYaz = g =>
-  g == null ? '–' : g >= 10000 ? '10 km üzeri' : g >= 1000 ? (g / 1000).toFixed(g < 3000 ? 1 : 0) + ' km' : Math.round(g) + ' m';
+  g == null ? '–' : g >= 10000 ? '10 km üzeri' : g >= 1000 ? ondalik(g / 1000, g < 3000 ? 1 : 0) + ' km' : Math.round(g) + ' m';
 // Sıcaklığın metni (değer yoksa çizgi)
 function havaDerece(t) {
   return t == null || !isFinite(t) ? '–' : Math.round(t) + '°C';
@@ -88,7 +88,7 @@ function havaCumle(h) {
     ', ' +
     Math.round(h.t) +
     '°C, ' +
-    (h.y > 0 ? 'yağış ' + h.y.toFixed(1) + ' mm' : 'yağış yok') +
+    (h.y > 0 ? 'yağış ' + ondalik(h.y) + ' mm' : 'yağış yok') +
     ', görüş ' +
     gorusYaz(h.g) +
     ', yol durumu: ' +

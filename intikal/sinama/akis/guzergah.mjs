@@ -153,6 +153,9 @@ async function cevrimdisi(t, acik) {
 async function takipBaslat(t) {
   await anaEkran(t);
   await t.page.click('#anaYol');
+  await takipBekle(t);
+}
+async function takipBekle(t) {
   await bekle(
     async () => {
       // yol ortasında başlayan sınamalar: "Buradan mı çıkıyorsunuz?" → plandaki çıkış kalır (v247); öbür sorular kabul edilir
@@ -1553,8 +1556,8 @@ async function takip(o) {
       ' km), uğranmamış durak geçildi sayılmadı'
   );
 
-  // R2-04: A takipteyken başka telefonda yeni intikal kurulur (başka uçlar, yeni intikal kimliği): A süren intikali bozmaz,
-  // takip durunca yeni güzergahı yükler
+  // R2-04: A takipteyken başka telefonda yeni intikal kurulur (başka uçlar, yeni intikal kimliği): A süren intikali bozmaz; durdurulan
+  // (yarım) intikalin güzergahı, saatleri ve notu da durur, yeni intikal "Yola çık"ta sorularak yüklenir (v259; önceden durunca siliyordu)
   const g0 = gSatir(o.sunucu, K);
   const pv = g0.pv + 1000;
   const yeniP = [
@@ -1565,16 +1568,37 @@ async function takip(o) {
   const yerelOnce = JSON.stringify(await depoP(A));
   ts = await toastSay(A);
   await donus(A);
-  await toastBekle(A, /^Başka telefonda yeni intikal kuruldu/, ts);
+  await toastBekle(A, /^Yeni intikal hazır: yoldaki intikal bitince yüklenecek\.$/, ts);
   dogrula(JSON.stringify(await depoP(A)) === yerelOnce, 'takip sürerken gelen başka intikal güzergahı değiştirmemeli');
   dogrula((((await A.depoOku('it_s_G')) || {}).p || 0) > 0, 'takip sürerken ilerleme silinmemeli');
-  // bekleyen güzergah takip durdurulurken (390) ya da sonraki okumada yüklenir: sayım durdurmadan önce alınır
-  ts = await toastSay(A);
   await takipDurdur(A);
+  const okuma = () => o.sunucu.istekler.filter(k => k.telefon === A.ad && k.ek === 'g' && k.islem === 'oku').length,
+    ok0 = okuma();
   await donus(A);
+  await bekle(() => okuma() > ok0, { zamanAsimi: 20000, aciklama: 'durunca güzergah okunmadı' });
+  await kare(A);
+  const durunca = await A.depoOku('it_s_G');
+  dogrula(
+    JSON.stringify(await depoP(A)) === yerelOnce && durunca.p > 0 && (durunca.g || []).includes(0),
+    'durdurulan intikal sorulmadan yenisiyle değişmemeli: ' + JSON.stringify([adlar(await depoP(A)), durunca])
+  );
+  ts = await toastSay(A);
+  await pA.click('#anaYol');
+  await pencereBekle(A, 'ovOnay');
+  const soru = (await pA.textContent('#ovOnay')).replace(/\s+/g, ' ');
+  dogrula(
+    /Yeni intikal hazır/.test(soru) && /yarım kalan bir intikal var: \S+ [–→] /.test(soru) && /Yarım kalanı sürdür/.test(soru),
+    'yarım kalan intikal sorulmalı: ' + soru
+  );
+  await pA.click('#onE');
   await toastBekle(A, /^Yeni intikal güzergahı yüklendi$/, ts);
-  dogrula(JSON.stringify(adlar(await depoP(A))) === '["Taşköprü","Ovacık"]', 'takip durunca yeni intikal yüklenmeli');
-  adim('takipte gelen intikal (R2-04): süren intikal korundu, takip durunca yeni güzergah yüklendi');
+  await takipBekle(A);
+  dogrula(
+    JSON.stringify(adlar(await depoP(A))) === '["Taşköprü","Ovacık"]',
+    'yeni intikal yüklenmeli: ' + JSON.stringify(adlar(await depoP(A)))
+  );
+  adim('takipte gelen intikal (R2-04): süren ve durdurulan intikal korundu; yeni intikal "Yola çık"ta sorularak yüklendi');
+  await takipDurdur(A);
   await o.kapat(A);
   await o.kapat(B);
 }

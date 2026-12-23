@@ -33,13 +33,17 @@ async function canliGonder(ayril) {
     sp: yas > 30000 ? 0 : CK.sp,
     acc: CK.acc,
     t: yas > 60000 && !ayril ? CK.t : an,
+    yt: an,
     ayril: !!ayril,
     cid: cihazKimlik(),
     bas: CK.basT,
     yk: ayril ? undefined : ykOzetGuvenli(),
     ia: await izciKisiAnahtar()
   });
-  if (ok) CK.gitT = Date.now();
+  if (ok) {
+    CK.gitT = Date.now();
+    CS.vYt = an;
+  }
   if (ayril && ok) store.del('it_canliBit');
   if (!ayril && ok && Date.now() - (store.get('it_canliSon') || 0) > 60000) store.set('it_canliSon', Date.now());
 }

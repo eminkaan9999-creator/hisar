@@ -113,7 +113,7 @@ Object.assign(NOT_DUGME, {
         toast('Konum alınamadı');
         return;
       }
-      if (k.dog >= 800) toast('Konum ±' + (k.dog / 1000).toFixed(1) + ' km sapmalı; Kesin Konum kapalı olabilir');
+      if (k.dog >= 800) toast('Konum ±' + ondalik(k.dog / 1000) + ' km sapmalı; Kesin Konum kapalı olabilir');
       const y = await yerAdiBul(k.ll);
       $('nyYer').value = (y.kisa + (y.uzun && y.uzun !== 'yer adı bulunamadı' ? ', ' + y.uzun.split(' · ')[0] : '')).toLocaleUpperCase(
         'tr'

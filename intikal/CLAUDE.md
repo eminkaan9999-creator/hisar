@@ -146,7 +146,8 @@ yüzeyler siyaha yakın yeşil, vurgu altındır; açık görünümde (`css/01`)
   desen `js/068` `tvKontur` ile çizilir.
 - iPhone açılış resimleri (`acilis/*.jpg`) ve `manifest.webmanifest` aynı renktedir; kimlik rengi değişirse onlar da yenilenir.
 - Harekât Merkezi haritasında plakalar ve nokta adları üst üste binmez (`js/750` `hxEtiketDuzen`; öncelik: seçili araç, ana araç, öbür araçlar,
-  sıradaki nokta, varış, çıkış; binen ad gizlenir, yakınlaşınca görünür, hepsi listede yazar). Araçlar daha okunmadıysa "araç yok" denmez.
+  sıradaki nokta, varış, çıkış; binen ad ve aracın resminin örttüğü nokta adı gizlenir, yakınlaşınca görünür, hepsi listede yazar). Araçlar daha
+  okunmadıysa "araç yok" denmez.
 - Sayılar Türkçe yazılır: ondalık virgülle (`js/000` `ondalik`, `km`; `js/510` `kmYaz`), saatler 24 saatlik; koordinatta nokta kalır.
 
 **Türkçe harita** (`js/022`): iki modda da harita uygulamanın kendi haritasıdır (`harita-tr/`; v256: normal modda dış haritadan alınan
@@ -470,7 +471,8 @@ gereken kurallar:
 - Notta ve görselde plakalar o an görünenler değil, bu intikale katılanlardır (060 `nbKatilan`, `it_kat_<yön>`).
 - Kişisel arka plan kimliğine bir kez konum geldiyse kurulumun ortak kimliği hiç okunmaz (230 `izciBenim`): iki kişinin yolu karışıyordu. Hiç
   gelmediyse (Traccar eski sürümde kuruldu) ortak iz, konvoyun son yeriyle örtüşüyorsa kullanılır; izleyen telefonda da.
-- Bu telefonun hızı ve yeri `benimHareket()` ile sorulur (531): izleyen telefonda `speed` ve `lastFix` ana konvoyundur.
+- Bu telefonun hızı ve yeri `benimHareket()` ile sorulur (531): izleyen telefonda `speed` ve `lastFix` ana konvoyundur. Yakındaki yerlerin ve haritada
+  seçilen noktanın uzaklığı da bu telefondan ölçülür (470 `yerKonumum`, 505 `noktaAc`).
 - Harekât Merkezi'nde varış saati yalnız yolda konvoy varken yazılır (750); yokken "şimdi çıkılsa" saati varış sanılıyordu.
 
 **Bilgi notu** (060, 340, 360, 390, 404)

@@ -806,6 +806,21 @@ async function hmBolumu(dunya, tarayici) {
     (await H.page.locator('#hxMap .arac-isaret').count()) === 2 && (await H.page.locator('#hxMap .isaret').count()) >= 2,
     'harita işaretleri'
   );
+  // aracın resmi bir nokta adının üstüne gelirse o ad gizlenir, araç çekilince geri gelir (v259)
+  const ortu = await H.page.evaluate(() => {
+    const ad = document.querySelector('#hxMap .isaret-ad:not(.hm-gizli)'),
+      m = document.querySelector('#hxMap .hm-arac').parentNode,
+      yer = m.style.transform,
+      a = ad.getBoundingClientRect(),
+      b = m.getBoundingClientRect(),
+      gizli = () => (hxEtiketDuzen(), ad.classList.contains('hm-gizli'));
+    const once = gizli();
+    m.style.transform = 'translate(' + (a.left + a.width / 2 - b.left) + 'px,' + (a.top + a.height / 2 - b.top) + 'px) ' + yer;
+    const ustunde = gizli();
+    m.style.transform = yer;
+    return [once, ustunde, gizli()].join();
+  });
+  dogrula(ortu === 'false,true,false', 'aracın örttüğü nokta adı gizlenmeli, araç çekilince görünmeli: ' + ortu);
   await ekran(H, 'hm-dolu');
   await tasmaYok(H, '#hxOv .sheet', 'harekât merkezi (uzun plaka)');
   await H.page.click('#hxListe .satir[data-no="1"]');

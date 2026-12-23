@@ -304,20 +304,27 @@ function hxDurumYaz(S) {
   gizle($('hxDurum'), !$('hxDurum').innerHTML);
 }
 // Haritadaki adlar üst üste binerse önemi düşük olan gizlenir: seçili araç, ana araç, öbür araçlar (v259: plakalar okunmuyordu), sıradaki
-// durak, varış, çıkış. Yakınlaşınca görünür; hepsi listede yazar
+// durak, varış, çıkış. Aracın resminin örttüğü nokta adı da gizlenir. Yakınlaşınca görünür; hepsi listede yazar
 function hxEtiketDuzen() {
   if (!HM.map) return;
-  const dolu = [],
+  const kap = HM.map.getContainer(),
+    dolu = [],
+    biner = (r, d) => r.left < d.right && r.right > d.left && r.top < d.bottom && r.bottom > d.top,
+    // dönük resmin kutusu resimden büyüktür: kenarından 4 px sayılmaz
+    arac = [...kap.querySelectorAll('.hm-arac.kusb>i>svg, .hm-arac:not(.kusb)>i')].map(e => {
+      const r = e.getBoundingClientRect();
+      return { left: r.left + 4, right: r.right - 4, top: r.top + 4, bottom: r.bottom - 4 };
+    }),
     onem = el => {
       if (el.dataset.onem) return 3 + +el.dataset.onem;
       const a = el.parentNode.classList;
       return a.contains('secili') ? 0 : a.contains('komuta') ? 1 : 2;
     };
-  [...HM.map.getContainer().querySelectorAll('.isaret-ad[data-onem], .hm-arac>.arac-plaka')]
+  [...kap.querySelectorAll('.isaret-ad[data-onem], .hm-arac>.arac-plaka')]
     .sort((a, b) => onem(a) - onem(b))
     .forEach(el => {
       const r = el.getBoundingClientRect(),
-        cak = dolu.some(d => r.left < d.right && r.right > d.left && r.top < d.bottom && r.bottom > d.top);
+        cak = dolu.some(d => biner(r, d)) || (!!el.dataset.onem && arac.some(a => biner(r, a)));
       sinifYaz(el, 'hm-gizli', cak);
       if (!cak) dolu.push(r);
     });

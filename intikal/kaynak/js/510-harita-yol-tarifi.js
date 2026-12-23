@@ -344,7 +344,9 @@ async function ytBenKonum() {
       navigator.geolocation.getCurrentPosition(ok, no, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 })
     );
     return { ll: [p.coords.latitude, p.coords.longitude] };
-  } catch (_) {}
+  } catch (e) {
+    if (e && e.code === 1) konumKapaliYaz(true); // izin kapalı: kartta "Konumu aç" (302)
+  }
   let eski = ben;
   try {
     eski = eski || GM.ll;
@@ -567,12 +569,15 @@ function ytOzet() {
     h = '<div class="bos-durum"><span class="donen"></span><span>' + (YT.durumMetin || 'Yol hesaplanıyor…') + '</span></div>';
     durum = 'Yol hesaplanıyor';
   } else if (d === 'konum') {
+    const kapali = konumKapaliMi();
     h =
       '<div class="bildiri uyari">' +
       ik('konum') +
-      '<div><b>Konumunuz alınamadı.</b> Konum iznini açın ya da başlangıç noktasını arayıp seçin.</div></div>' +
+      '<div><b>' +
+      (kapali ? 'Konum kapalı.</b> Açın' : 'Konumunuz alınamadı.</b> Açık alanda yeniden deneyin') +
+      ' ya da başlangıç noktasını arayıp seçin.</div></div>' +
       '<div class="eylemler ub-3">' +
-      yeniden +
+      (kapali ? '<button type="button" class="dugme ana" data-is="konumAc">' + ik('konum') + 'Konumu aç</button>' : yeniden) +
       '<button type="button" class="dugme" data-is="noktaSec" data-no="0">Başlangıç seç</button></div>';
     durum = 'Konum alınamadı';
   } else if (d === 'cevrimdisi') {
@@ -676,6 +681,7 @@ function ytOzetTikla(e) {
   if (!b) return;
   const is = b.dataset.is;
   if (is === 'yeniden') ytHesapla();
+  else if (is === 'konumAc') konumIzinYardim();
   else if (is === 'noktaSec') ytNoktaSec(+b.dataset.no);
   else if (is === 'alt') ytSec(+b.dataset.no);
   else if (is === 'basla') ytNavBasla();

@@ -269,9 +269,17 @@ async function dokunmaAlani(t, kok, ne) {
   }, kok);
   dogrula(!kucuk.length, ne + ': dokunma alanı küçük: ' + kucuk.join(', '));
 }
-// Kök öğe haritadaki düğmelerin ve göstergelerin üstüne binmiyor mu (yalnız görünenler)
+// Kök öğe haritadaki düğmelerin ve göstergelerin üstüne binmiyor mu (yalnız görünenler; düğmeler yeni açılan şeridin altına kayana dek beklenir)
 async function ustusteYok(t, kok, ne) {
-  const L = await t.page.evaluate(sec => {
+  const L = await ustusteOlan(t, kok);
+  if (L.length)
+    await bekle(async () => !(await ustusteOlan(t, kok)).length, {
+      zamanAsimi: 2000,
+      aciklama: ne + ' şunların üstüne biniyor: ' + L.join(', ')
+    });
+}
+const ustusteOlan = (t, kok) =>
+  t.page.evaluate(sec => {
     const k = document.querySelector(sec).getBoundingClientRect(),
       H = [];
     for (const el of document.querySelectorAll('#navFab > button, #gpsSerit, #navEta, #navHiz, #bOrtala, #mapw .leaflet-control-zoom')) {
@@ -283,8 +291,6 @@ async function ustusteYok(t, kok, ne) {
     }
     return H;
   }, kok);
-  dogrula(!L.length, ne + ' şunların üstüne biniyor: ' + L.join(', '));
-}
 // Sahte yer servisinin varsayılan yanıtı (Photon/Nominatim)
 const yerYanit = (sunucu, url) => ({ durum: 200, tur: 'application/json; charset=utf-8', govde: JSON.stringify(sunucu.dis._yer(url)) });
 // Sunucudaki konvoy mesajları (çözülmüş metinler)
@@ -806,10 +812,14 @@ async function ytKonumsuz(dunya, B) {
   await p.waitForFunction(() => [...document.querySelectorAll('#mAraSon .satir')].some(b => /İlçe/.test(b.textContent)));
   await p.locator('#mAraSon .satir', { hasText: 'İlçe' }).first().click();
   await p.waitForFunction(() => !document.querySelector('#ovAra.open'));
-  await p.waitForFunction(() => /Konumunuz alınamadı/.test(document.getElementById('ytOzet').textContent), null, { timeout: 20000 });
+  await p.waitForFunction(() => /Konum kapalı/.test(document.getElementById('ytOzet').textContent), null, { timeout: 20000 });
   dogrula((await metin(B, '#araBaslik')) === 'Ara', 'seçim bitince Ara başlığı geri gelmeli');
   await resim(B, 'yol-tarifi', 'konum-yok');
   await tasmaYok(B, '#ytAlt', 'yol tarifi (konum yok)');
+  // izin kapalıysa nasıl açılacağı bir dokunuştur (v259)
+  await p.click('#ytOzet [data-is="konumAc"]');
+  await p.waitForSelector('#ovKonumIzin.open');
+  await pencereKapat(B, 'ovKonumIzin');
   // başlangıcı aratarak seç: kontrol noktası
   await p.click('#ytOzet [data-is="noktaSec"]');
   await p.waitForSelector('#ovAra.open');
@@ -1017,7 +1027,7 @@ async function olcBolumu(dunya, A) {
   await p.mouse.click(x1, y1);
   await p.waitForFunction(() => /İkinci noktaya dokunun/.test(document.getElementById('olcT').textContent));
   await p.mouse.click(x2, y2);
-  await p.waitForFunction(() => /^[\d.]+ (m|km)2 nokta/.test(document.getElementById('olcT').textContent));
+  await p.waitForFunction(() => /^\d+(,\d)? (m|km)2 nokta/.test(document.getElementById('olcT').textContent));
   dogrula((await p.locator('.olc-etiket').count()) === 1, 'ara toplam etiketi yok');
   await resim(A, 'olc', 'iki-nokta');
   await tasmaYok(A, '#olcBant', 'ölçme kartı');

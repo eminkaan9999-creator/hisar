@@ -196,6 +196,12 @@ function hxAcildi() {
   hxSigdir();
   hxEtiketDuzen();
   hxAltlikKur();
+  // liste açılışta hemen okunur (düzenli okuma 15-45 sn'de birdir): uygulama açılır açılmaz girilince "araç yok" yazıyordu (v259)
+  araclarOku().then(() => {
+    if (!pencereAcikMi('hxOv')) return;
+    hxGuncelle();
+    if (!HM.elle && !HM.secili) hxSigdir();
+  });
   addEventListener('resize', hxBoyut);
   [60, 450].forEach(t =>
     setTimeout(() => {
@@ -247,8 +253,8 @@ function hxDurakCiz() {
   try {
     if (R.length > 1) {
       const rn = L.svg();
-      L.polyline(R, { className: 'hm-rota-golge', weight: 9, renderer: rn, interactive: false }).addTo(HM.dl);
-      HM.rota = L.polyline(R, { className: 'hm-rota', weight: 3, renderer: rn, interactive: false }).addTo(HM.dl);
+      L.polyline(R, { className: 'hm-rota-kenar', weight: 7, renderer: rn, interactive: false }).addTo(HM.dl);
+      HM.rota = L.polyline(R, { className: 'hm-rota', weight: 4, renderer: rn, interactive: false }).addTo(HM.dl);
       const orta = HM.rota.getBounds().getCenter().lng;
       for (let k = 0; k < WPD.length; k++) {
         const g = gecilen.has(k),
@@ -264,7 +270,7 @@ function hxDurakCiz() {
             ? '<span class="isaret-ad" data-onem="' +
               (k === sira ? 0 : son ? 1 : 2) +
               '"><em>' +
-              esc(son ? 'VARIŞ' : kod(k)) +
+              esc(kod(k)) +
               '</em>' +
               esc(ad(k)) +
               '</span>'
@@ -297,12 +303,18 @@ function hxDurumYaz(S) {
   );
   gizle($('hxDurum'), !$('hxDurum').innerHTML);
 }
-// Durak adları üst üste binerse önemi düşük olanı gizler (önce sıradaki durak, sonra varış, sonra çıkış)
+// Haritadaki adlar üst üste binerse önemi düşük olan gizlenir: seçili araç, ana araç, öbür araçlar (v259: plakalar okunmuyordu), sıradaki
+// durak, varış, çıkış. Yakınlaşınca görünür; hepsi listede yazar
 function hxEtiketDuzen() {
   if (!HM.map) return;
-  const dolu = [];
-  [...HM.map.getContainer().querySelectorAll('.isaret-ad[data-onem]')]
-    .sort((a, b) => a.dataset.onem - b.dataset.onem)
+  const dolu = [],
+    onem = el => {
+      if (el.dataset.onem) return 3 + +el.dataset.onem;
+      const a = el.parentNode.classList;
+      return a.contains('secili') ? 0 : a.contains('komuta') ? 1 : 2;
+    };
+  [...HM.map.getContainer().querySelectorAll('.isaret-ad[data-onem], .hm-arac>.arac-plaka')]
+    .sort((a, b) => onem(a) - onem(b))
     .forEach(el => {
       const r = el.getBoundingClientRect(),
         cak = dolu.some(d => r.left < d.right && r.right > d.left && r.top < d.bottom && r.bottom > d.top);
@@ -332,7 +344,7 @@ function hxKisa(t) {
 // Haritayı güzergaha (yoksa araçlara, o da yoksa Türkiye'ye) sığdırır
 function hxSigdir() {
   if (!HM.map) return;
-  if (HM.rota) return HM.map.fitBounds(HM.rota.getBounds(), { padding: [40, 40] });
+  if (HM.rota) return HM.map.fitBounds(HM.rota.getBounds(), { padding: [60, 44] }); // yandaki aracın plakası kesilmesin
   const P = HM.S.filter(r => r.o && r.o.ll).map(r => r.o.ll);
   if (P.length > 1) HM.map.fitBounds(P, { padding: [40, 40], maxZoom: 14 });
   else if (P.length) HM.map.setView(P[0], 13);
@@ -371,6 +383,12 @@ function hxTik(e) {
     hxSigdir();
     return hxGuncelle();
   }
+  if (b.dataset.is === 'yenile') {
+    AR.hata = false;
+    AR.okundu = false;
+    hxGuncelle();
+    return araclarOku().then(hxGuncelle);
+  }
   if (b.dataset.is !== 'git') return;
   const r = HM.S[+b.dataset.no];
   if (!r || !r.o.ll || !HM.map) return;
@@ -388,8 +406,9 @@ function hxGuncelle() {
   yaz($('hxTarih'), n.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }));
   hxDurakCiz();
   hxDurumYaz(S);
-  const nA = aracSay(S.map(r => r.o));
-  yaz($('hxA'), String(nA || S.length));
+  const nA = aracSay(S.map(r => r.o)),
+    okunmadi = !S.length && (AR.hata || !AR.okundu); // "araç yok" ancak liste okununca söylenir
+  yaz($('hxA'), okunmadi ? '–' : String(nA || S.length));
   yaz($('hxAa'), nA || !S.length ? 'Araç' : 'Kişi');
   let oh = null;
   try {
@@ -454,7 +473,9 @@ function hxGuncelle() {
             );
           }).join('') +
           '</div>'
-      : formBosHTML('kamyon', 'Konum gönderen araç yok', 'Araçlar konvoya katılıp konum gönderdikçe burada görünür.')
+      : okunmadi
+        ? kdBosHtml()
+        : formBosHTML('kamyon', 'Konum gönderen araç yok', 'Araçlar konvoya katılıp konum gönderdikçe burada görünür.')
   );
   if (HM.map && HM.map._loaded) {
     const gor = new Set();
@@ -504,6 +525,7 @@ function hxGuncelle() {
         HM.ly.removeLayer(m);
         HM.mk.delete(id);
       }
+    hxEtiketDuzen();
   }
   const O = hxOlaylar();
   htmlYaz(

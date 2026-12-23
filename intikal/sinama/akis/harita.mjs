@@ -684,7 +684,7 @@ try {
     await K.konumAyarla(P0[4] + 0.0005, P0[5], { dogruluk: 1200 });
     await bekle(() => q.evaluate(() => !!document.querySelector('#kabaBant:not([hidden])')), { aciklama: 'kaba konum şeridi çıkmadı' });
     const m = await q.evaluate(() => document.querySelector('#kabaBant .hrt-kaba-yazi').textContent);
-    dogrula(/GPS zayıf · konum ±1\.2 km/.test(m), 'şerit metni: ' + m);
+    dogrula(/GPS zayıf · konum ±1,2 km/.test(m), 'şerit metni: ' + m);
     await ekran(K, 'kaba', 'serit');
     await dokun(K, '#kbNe');
     await q.waitForSelector('#ovKaba.open');

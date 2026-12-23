@@ -97,8 +97,8 @@ button.form-foto:active{opacity:.75}
 .hm-arac .ik{fill:none;stroke-width:2.2}
 .hm-gl{position:absolute;inset:0}
 .hm-gl~#hxMap{background:none}
-.hm-rota{stroke:var(--vurgu-acik);stroke-opacity:.9}
-.hm-rota-golge{stroke:var(--vurgu);stroke-opacity:.18}
+.hm-rota{stroke:var(--yol)}
+.hm-rota-kenar{stroke:var(--yol-kenar)}
 .hm-ipucu{padding:var(--b1) 6px;border:0;border-radius:var(--kose-0);background:var(--perde);box-shadow:var(--golge-1);color:var(--yazi);font:700 var(--y12)/1.2 var(--yazi-ailesi)}
 .hm-ipucu::before{content:none}
 .hm-gizli{visibility:hidden}

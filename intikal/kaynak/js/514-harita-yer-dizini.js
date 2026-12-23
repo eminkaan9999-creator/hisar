@@ -8,23 +8,23 @@
    hiç sonuç yoksa yazım yanlışı sayılıp en çok iki harf farklı adlar aranır. */
 const YA = { dizin: null, dizinP: null, ag: null, agP: null };
 const YA_TUR = { y1: 'Şehir', y2: 'İlçe', y3: 'Köy', y4: 'Mahalle', y5: 'Mahalle', y6: 'Mezra', y7: 'Mevkii' };
-// Dizindeki türün simgesi ve rengi (css/00-temel --k-*); yazılmayanlar konum iğnesiyle çıkar
+// Dizindeki türün simgesi; yazılmayanlar konum iğnesiyle çıkar
 const YA_SIMGE = {
-  akaryakıt: ['yakit', '--k-yakit'],
-  hastane: ['hastane', '--k-hastane'],
-  sağlık: ['hastane', '--k-hastane'],
-  eczane: ['eczane', '--k-eczane'],
-  lokanta: ['lokanta', '--k-lokanta'],
-  market: ['market', '--k-market'],
-  otel: ['otel', '--k-otel'],
-  dinlenme: ['kahve', '--k-kahve'],
-  karakol: ['kalkan', '--k-kalkan'],
-  cami: ['cami', '--k-cami'],
-  otogar: ['otobus', '--k-otopark'],
-  belediye: ['bina', '--k-otopark'],
-  üniversite: ['bina', '--k-otopark'],
-  okul: ['bina', '--k-otopark'],
-  askerî: ['kalkan', '--k-cami']
+  akaryakıt: 'yakit',
+  hastane: 'hastane',
+  sağlık: 'hastane',
+  eczane: 'eczane',
+  lokanta: 'lokanta',
+  market: 'market',
+  otel: 'otel',
+  dinlenme: 'kahve',
+  karakol: 'kalkan',
+  cami: 'cami',
+  otogar: 'otobus',
+  belediye: 'bina',
+  üniversite: 'bina',
+  okul: 'bina',
+  askerî: 'kalkan'
 };
 // Yazıda tür bildiren sözler (sadeleştirilmiş) → dizindeki türler. Kategori çiplerini de bunlar bulur (520 araKategori)
 const YA_ES = [
@@ -298,8 +298,7 @@ function yaSonuc(D, i) {
   const r = yaKayit(D, i),
     ll = [r.la, r.lo],
     y = ilceYakin(ll),
-    kendi = y && y.d < 4000 && araKucuk(y.ad) === araKucuk(r.ad),
-    s = YA_SIMGE[r.tur] || ['konum'];
+    kendi = y && y.d < 4000 && araKucuk(y.ad) === araKucuk(r.ad);
   let tur = YA_TUR[r.tur] || r.tur[0].toLocaleUpperCase('tr') + r.tur.slice(1),
     yer = y ? (kendi ? (y.il ? '' : ilAdi(y.pk)) : ilceTam(ll)) : r.yk;
   if (r.tur === 'y2' && !kendi) tur = 'Kasaba';
@@ -308,8 +307,7 @@ function yaSonuc(D, i) {
     ad: yerAdKisa(r.ad),
     alt: yerAdKisa([tur, yer].filter(Boolean).join(' · ')),
     tur: 'yer',
-    ik: s[0],
-    renk: s[1] || ''
+    ik: YA_SIMGE[r.tur] || 'konum'
   };
 }
 // Arar (yukarıdaki açıklama); en çok 12 sonuç: tam ad > baştan > kelime başı > içinde; eşitlikte büyük yerleşim ve bakılan yere yakın olan önce.

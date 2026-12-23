@@ -106,7 +106,6 @@ body.haritaSec .bant{top:calc(var(--ga-ust) + 10px)}
 .ara-hesap:active{opacity:.7}
 body:is(.takipte,.komutan,.tkAcik,.ytAcik) .ara-cubuk{display:none}
 .ara-cipler{flex:none}
-.ara-cipler>.cip>.ik{color:var(--cip,var(--vurgu))}
 /* durum satırı yalnız başka yerde yazmayan bir şey varken görünür: güzergah dışı, konum zayıf (390 durumSatirYaz) */
 .panel-durum{min-height:40px}
 .panel-durum:not(.var),.panel-durum.yalin>:is(.dot,.panel-durum-yazi){display:none}

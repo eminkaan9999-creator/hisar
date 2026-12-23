@@ -410,6 +410,7 @@ async function hizliBolumu(dunya) {
   await p.click(H.haritaVaris);
   await p.waitForSelector(H.bant + '.bant.acik');
   dogrula(!(await p.locator(H.pencere + '.open').count()), 'haritadan seçerken pencere kapalı olmalı');
+  dogrula(!(await p.isVisible('#msjFab')), 'haritadan seçerken harita boş durmalı: yüzen mesaj düğmesi çıktı');
   dogrula(/varış noktası/.test(await metin(A, H.bant)), 'bant metni');
   await ekran(A, 'hizli-harita-bant');
   await geri(A);
@@ -1589,11 +1590,12 @@ async function planBolumu(dunya) {
   await ekran(A, 'plan-onay');
   await A.yenilenmeBekle(() => p.click('#onE'));
   await p.waitForSelector('#ovHizliOk.open', { timeout: 25000 });
-  dogrula(/Önceki güzergah/.test(await metin(A, '#hzOkAlt')), 'plan adı: ' + (await metin(A, '#hzOkAlt')));
+  // nereden nereye gidildiği yazar; plandan başlayan intikal "hızlı konvoy" diye duyurulmaz (v259)
+  dogrula(/^Çınarlı → Güneşli/.test(await metin(A, '#hzOkAlt')), 'başlayan güzergah: ' + (await metin(A, '#hzOkAlt')));
   await ekran(A, 'plan-tamam');
   const g = coz(dunya, 'g');
   dogrula(g && g.pts.length === 4 && g.pts[3][2] === 'Güneşli', 'plandan yayılan güzergah: ' + JSON.stringify(g && g.pts.map(x => x[2])));
-  await sunucu.bekle(() => ileti(dunya, /^⚡ HIZLI KONVOY başladı: Çınarlı → Güneşli$/), {
+  await sunucu.bekle(() => ileti(dunya, /^▶ İNTİKAL başladı: Çınarlı → Güneşli$/), {
     aciklama: 'plandan başlatma iletisi',
     zamanAsimi: 20000
   });

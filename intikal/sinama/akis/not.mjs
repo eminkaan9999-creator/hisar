@@ -843,14 +843,24 @@ async function akis(o) {
     'R2-29 tarih-saat grubu: ' + r229
   );
   adim('R2-06 sahte mola ayrımı ve R2-29 tarih-saat grubu doğrulandı');
+}
 
-  // o) rapora yalnız mola kaydı olan duruşlar yazılır (v252): GPS izindeki 40 dakikalık kayıtsız duruş raporda görünmez,
-  //    ortalama hız hesabında yine yolda geçen süreden düşülür
-  const dr = await A.page.evaluate(() => {
-    const once = raporVeri().durT,
-      q = pointAt(1000),
-      t = Date.now() - 30 * 3600e3;
-    izBirlestir([0, 10, 20, 30, 40].map(dk => [q[0] + dk * 1e-5, q[1], t + dk * 60000]));
+/** Rapora yalnız mola kaydı olan duruşlar yazılır (v252): GPS izindeki 40 dakikalık kayıtsız duruş raporda görünmez, ortalama hız hesabında
+ *  yolda geçen süreden düşülür. Yalnız intikalin içindeki duruş sayılır (v259) */
+async function raporDurus(o) {
+  const K = kurulumUret({ kanalli: false, noktalar: ORNEK_NOKTALAR }).cfg,
+    t = await o.telefon('durus', {
+      depo: { it_cfg: { ...K, n: kopya(BILGI) }, it_s_G: { p: 160000, g: [0, 1, 2, 3], e: kopya(OLAY_BITTI) } }
+    });
+  await durult(t);
+  const dr = await t.page.evaluate(DK => {
+    const duran = () => (v => araToplam(v.ara, v.t0, v.bitis))(raporVeri()),
+      once = duran(),
+      t0 = raporVeri().t0,
+      dur = (q, bas) => izBirlestir([0, 10, 20, 30, 40].map(dk => [q[0] + dk * 1e-5, q[1], bas + dk * DK]));
+    dur(pointAt(1000), t0 - 60 * DK); // hareketten önce
+    const oncesi = duran() - once;
+    dur(pointAt(120000), t0 + 110 * DK); // ikinci nokta ile varış arasında
     const yazi = [],
       P = CanvasRenderingContext2D.prototype,
       f = P.fillText;
@@ -863,16 +873,17 @@ async function akis(o) {
     } finally {
       P.fillText = f;
     }
-    return { yazi, mola: raporVeri().ml.length, fark: raporVeri().durT - once };
-  });
-  dogrula(dr.fark >= 39 * 60000, 'GPS duruşu ortalama hız hesabına girmeli: ' + dr.fark);
+    return { yazi, mola: raporVeri().ml.length, once, oncesi, fark: duran() - once, mt: sureYaz(intikalOzet().mt) };
+  }, DK);
+  dogrula(dr.once === 30 * DK && dr.oncesi === 0, 'yalnız intikalin içindeki duruş sayılmalı: ' + dr.once + ' ' + dr.oncesi);
+  dogrula(Math.abs(dr.fark - 40 * DK) < DK, 'GPS duruşu ortalama hız hesabına girmeli: ' + dr.fark);
   dogrula(
-    dr.yazi.includes('İNTİKAL RAPORU') &&
-      dr.yazi.includes(dr.mola + ' mola · toplam ' + (await A.page.evaluate(() => sureYaz(intikalOzet().mt)))),
+    dr.yazi.includes('İNTİKAL RAPORU') && dr.mola === 1 && dr.yazi.includes('1 mola · toplam ' + dr.mt),
     'rapor molaları yazmalı: ' + JSON.stringify(dr.yazi.slice(0, 20))
   );
   dogrula(!dr.yazi.some(x => /duruş/i.test(x)), 'mola kaydı olmayan duruş rapora yazılmamalı: ' + dr.yazi.filter(x => /duruş/i.test(x)));
-  adim('rapor: ' + dr.mola + ' mola yazıldı, mola kaydı olmayan 40 dakikalık duruş yazılmadı');
+  await o.kapat(t);
+  yaz('   · rapor: 1 mola yazıldı, mola kaydı olmayan 40 dakikalık duruş yazılmadı');
 }
 
 /** 40 maddelik not: açılış ve liste çizimi süresi, kaydırma */
@@ -1285,7 +1296,7 @@ async function maddeSaat(o) {
   const n1 = await not();
   dogrula(
     n1.includes('Saat 14.50’de Yeşiltepe mevkiinde yemek ve ihtiyaç molası verilmiştir.') &&
-      n1.includes('Yeşiltepe 30 dakika süren mola sona ermiştir. Saat 15.20’de intikale tekrar başlanmıştır.') &&
+      n1.includes('Yeşiltepe mevkiinde 30 dakika süren mola sona ermiştir. Saat 15.20’de intikale tekrar başlanmıştır.') &&
       !n1.includes('14.45'),
     'not, mola saatini ve süresini yeni saatle yazmalı:\n' + n1
   );
@@ -1531,6 +1542,7 @@ async function ekran(o) {
 const BOLUMLER = {
   bicim: { aciklama: 'v220 ile bayt bayt karşılaştırma (metinler ve çizimler)', kos: bicim },
   akis: { aciklama: 'uçtan uca akış: biçim → intikal → bant → not → düzeltme → paylaşım → eşitleme → anlık not → rapor → kart', kos: akis },
+  durus: { aciklama: 'raporda duruşlar: yalnız mola kaydı olan yazılır, kayıtsız duruş ortalama hıza girer', kos: raporDurus },
   arsiv: { aciklama: 'arşivlenmiş not: düzeltilebilir metin, taslaklar yeniden yüklemede kalır; son intikal özeti', kos: arsivNot },
   bos: { aciklama: 'boş not, bozuk biçim kaydı, kurulum kodu değiştirme', kos: bosNot },
   madde: {

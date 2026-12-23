@@ -812,6 +812,12 @@ async function asBenLL() {
   if (AR.w != null && AR.ll && watchId == null) return AR.ll;
   return ((await ytBenKonum()) || {}).ll || null;
 }
+// Konum yokken verilen cevap: izin kapalıysa nasıl açılacağı da ekrana gelir (302)
+function asKonumYok(on = '') {
+  if (!konumKapaliMi()) return asKonus(on + 'Konumunuz henüz alınamadı.');
+  konumIzinYok();
+  return asKonus(on + 'Telefonun konumu kapalı. Nasıl açılacağı ekranda yazıyor.');
+}
 // Konvoyun yeri: yürüten telefonda kendisi, izleyende gelen son konum (yoksa güzergahtaki yeri)
 function asKonvoyLL() {
   try {

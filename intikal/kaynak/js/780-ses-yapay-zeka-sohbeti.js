@@ -312,7 +312,7 @@ async function asYakinYerel(kat) {
   const ad_ = asKatAd(kat),
     ll = await asBenLL();
   if (!asTurGecerli()) return;
-  if (!ll) return asKonus('Konumunuz henüz alınamadı.');
+  if (!ll) return asKonumYok();
   asKonus('En yakın ' + ad_ + ' aranıyor…', 0, { ara: true });
   let y = null;
   try {
@@ -449,7 +449,7 @@ async function asistanYap(k, ham) {
     case 'gunes': {
       const ll = await asBenLL(),
         an = Date.now();
-      if (!ll) return asKonus('Konumunuz henüz alınamadı.');
+      if (!ll) return asKonumYok();
       const b = gunOlaylari(ll[0], ll[1], an),
         y = gunOlaylari(ll[0], ll[1], an + 864e5);
       return asKonus('Gün batımı ' + saatSoz(an < b.bat ? b.bat : y.bat) + ', gün doğumu ' + saatSoz(an < b.dog ? b.dog : y.dog) + '.');
@@ -854,7 +854,7 @@ async function asistanYap(k, ham) {
         else if (k.is === 'uzak') map.zoomOut(2);
         else {
           const ll = await asBenLL();
-          if (!ll) return asKonus('Konumunuz henüz alınamadı.');
+          if (!ll) return asKonumYok();
           navOrtala(ll, Math.max(map.getZoom(), 13));
         }
       } catch (_) {}
@@ -889,7 +889,7 @@ async function asistanYap(k, ham) {
       // konvoyun yeri konvoyun konumundandır: v258'de komutana kendi bulunduğu yer "konvoy şu an …" diye okunuyordu. Konvoy yoksa kendi yeri
       const konvoy = asIntikalVar(),
         ll = konvoy ? asKonvoyLL() : await asBenLL();
-      if (!ll) return asKonus(konvoy ? 'Konvoyun konumu henüz bilinmiyor.' : 'Konumunuz henüz alınamadı.');
+      if (!ll) return konvoy ? asKonus('Konvoyun konumu henüz bilinmiyor.') : asKonumYok();
       let yer = '';
       try {
         const y = await yerAdiBul(ll);
@@ -977,7 +977,7 @@ async function asistanYap(k, ham) {
       const y = await asYerBul(k.hedef);
       if (!y) return k.kal && asIntikalVar() ? asistanYap({ tip: 'kalan' }, ham) : asKonus(kapali + k.hedef + ' bulunamadı.');
       const b = await asBenLL();
-      if (!b) return asKonus(kapali + 'Konumunuz henüz alınamadı.');
+      if (!b) return asKonumYok(kapali);
       try {
         haritaGez();
         map.fitBounds([b, y.ll], { padding: [60, 60] });

@@ -437,9 +437,14 @@ try {
   yaz('asistan: uydu isteği → uydu açılır (v238: kendi sunucumuz aracılığıyla)', /Uydu haritası açıldı/.test(c), c);
   c = await soru('sokak haritasını aç', /Sokak haritası açıldı/);
   yaz('asistan: sokak haritasına dönüş', /Sokak haritası açıldı/.test(c), c);
-  /* A paylaşımsız kurulumla açılır, konumunu bilmez (5. bölüm); konumu bilen telefonda yakındaki yer 11. bölümde sınanır */
-  c = await soru('en yakın hastane', /Konumunuz henüz/);
-  yaz('asistan: konum bilinmiyorken yakındaki yer sorusu', /Konumunuz henüz/.test(c), c);
+  /* A paylaşımsız kurulumla açılır, konumunu bilmez (5. bölüm): soru gelince telefondan bir kez istenir (v259); izin kapalıysa söylenir ve
+     nasıl açılacağı gösterilir. Konumu bilen telefonda yakındaki yer 11. bölümde sınanır */
+  await A.konumHatasi(1);
+  c = await soru('en yakın hastane', /konumu kapalı/);
+  yaz('asistan: konum izni kapalıyken yakındaki yer sorusu', /konumu kapalı/.test(c), c);
+  yaz('asistan: konum izni kapalıyken nasıl açılacağı gösterilir', (await A.acikPencereler()).includes('ovKonumIzin'));
+  await A.konumHatasi(null);
+  await sayfa(A, () => pencereKapat('ovKonumIzin'));
   await sayfa(A, () => {
     try {
       asKapat();

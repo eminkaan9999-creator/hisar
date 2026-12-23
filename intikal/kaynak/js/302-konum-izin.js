@@ -15,10 +15,15 @@ function konumKapaliYaz(evet) {
   try {
     yaz($('gpsYer'), evet ? 'Konum kapalı · açmak için dokunun' : 'Konum alınıyor…');
   } catch (_) {}
-  if (!evet && pencereAcikMi('ovKonumIzin')) {
+  if (evet) return;
+  if (pencereAcikMi('ovKonumIzin')) {
     pencereKapat('ovKonumIzin');
     toast('Konum açıldı');
   }
+  try {
+    // konumu bekleyen yol tarifi kendiliğinden hesaplanır (510)
+    if (document.body.classList.contains('ytAcik') && YT.durum === 'konum') ytHesapla();
+  } catch (_) {}
 }
 // Kullanıcının başlattığı bir iş (intikal, canlı konum, "konumum") izin yüzünden durunca: uyarı ve adımlar bir kez açılır
 function konumIzinYok() {

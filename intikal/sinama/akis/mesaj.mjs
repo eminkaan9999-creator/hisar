@@ -1169,7 +1169,7 @@ const SENARYOLAR = {
       await B.page.click('#msjOnizle [data-is=kapat]');
       await olmamali(async () => !(await gizli(B, '#msjFab')), 1500, 'yol tarifinde yüzen düğme görünmemeli');
       await B.page.evaluate(() => document.body.classList.remove('ytAcik'));
-      // alt sekme çubuğunu gizleyen başka bir kip (bugün yok; sınamada benzetilir): düğme çıkar
+      // alt sekme çubuğunu gizleyen başka bir kip (sınamada benzetilir): düğme çıkar
       const sekmesiz = () =>
         B.page.evaluate(() => {
           document.getElementById('altNav').style.display = 'none';

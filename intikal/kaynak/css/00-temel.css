@@ -54,8 +54,6 @@
   --g-intikal:#2e9d5b; --g-konvoy:#1f8a80; --g-harita:#2f74d0; --g-konum:#c27a1d; --g-kisi:#4a63c9; --g-form:#8a6d2f; --g-rapor:#3a7ca5; --g-ayar:#5f6f86; --g-mor:#7b5cd6;
   /* Harita işaretleri: yoldaki tabelaların renkleri, iki görünümde de aynı (40 .isr) */
   --t-zemin:#fff; --t-etiket:rgba(255,255,255,.88); --t-yazi:#18222e; --t-kirmizi:#d8262f; --t-turuncu:#e07b10; --t-mavi:#1f5fbf;
-  /* Yakındaki yer çiplerinin simge renkleri (520 katCipler) */
-  --k-yakit:#e8710a; --k-lokanta:#d9561e; --k-otel:#8f5bd6; --k-otopark:#2f74d0; --k-kahve:#a86a2c; --k-market:#2f74d0; --k-hastane:#d8323a; --k-eczane:#1f9d55; --k-cami:#1f8a80; --k-kalkan:#3c64c8;
   /* Yazı ölçeği */
   --yazi-ailesi:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Segoe UI",sans-serif;
   --y12:12px; --y13:13px; --y15:15px; --y17:17px; --y20:20px; --y24:24px; --y32:32px; --y44:44px;

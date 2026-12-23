@@ -279,9 +279,11 @@ function konakIzden() {
 const MOLA = { kip: '', tur: 'mola' };
 function molaSor() {
   if (watchId == null) return;
-  const m = yolMola();
+  const m = yolMola(),
+    // güzergahta "burada konaklanacak" işaretli noktanın yanında pencere Konaklama seçili açılır
+    plan = lastFix && ORD.some((_, k) => konakNoktasi(k) && !konaklandi(k) && hav(lastFix, noktaYeri(k)) < 5000);
   MOLA.kip = !m ? 'yeni' : m.kon ? 'kalkis' : 'cevir';
-  MOLA.tur = m ? 'kon' : 'mola';
+  MOLA.tur = m || plan ? 'kon' : 'mola';
   const ov = pencereKur('ovMola', {
     tur: 'alt',
     sinif: 'mola-pen',

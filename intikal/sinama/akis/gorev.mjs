@@ -720,8 +720,19 @@ async function hmBolumu(dunya, tarayici) {
   await H.page.waitForSelector('#hxOv.open #hxMap .leaflet-tile-loaded', { timeout: 20000 });
   await H.page.waitForFunction(() => /\d\d:\d\d:\d\d/.test(document.getElementById('hxSaat').textContent));
   dogrula(await H.page.evaluate(() => document.body.classList.contains('hxAcik')), 'açıkken gövdede hxAcik olmalı');
-  dogrula(/Konum gönderen araç yok/.test(await H.page.innerText('#hxListe')), 'araçsız boş durum');
+  const liste = re => H.page.waitForFunction(r => new RegExp(r).test(document.getElementById('hxListe').innerText), re, { timeout: 15000 });
+  await liste('Konum gönderen araç yok');
+  dogrula((await H.page.textContent('#hxA')) === '0', 'araçsız sayı 0 olmalı');
   await ekran(H, 'hm-bos');
+  // liste okunamadıysa "araç yok" denmez, yeniden denenir (v259)
+  await pencereKapat(H, 'hxOv');
+  await H.context.setOffline(true);
+  await menuSec(H, MENU.harekatMerkezi);
+  await liste('Araç listesi alınamadı');
+  dogrula((await H.page.textContent('#hxA')) === '–', 'okunamayan listede sayı yazılmamalı: ' + (await H.page.textContent('#hxA')));
+  await H.context.setOffline(false);
+  await H.page.click('#hxListe [data-is="yenile"]');
+  await liste('Konum gönderen araç yok');
   await pencereKapat(H, 'hxOv');
   const s1 = await H.page.textContent('#hxSaat');
   await new Promise(r => setTimeout(r, 2200)); // kapalıyken saat ilerlememeli (güncelleme durdu mu)

@@ -99,11 +99,10 @@ async function bildirimdenAc(konu) {
 }
 
 // ---- yüzen mesaj düğmesi: alt sekme çubuğu görünmezken Mesajlar'a ulaşmak için; sürüklenir, yeri hatırlanır ----
-// Düğme kurulum varken, açık pencere yokken ve alt sekme çubuğu (#altNav) görünmezken çıkar. Yol tarifinde (body.ytAcik) çubuk
-// gizlidir ama düğme de gizli kalır: yol tarifi yaprağının üstüne biniyordu (orkestratör isteği). Bugünkü düzende çubuğu yalnız
-// yol tarifi gizlediği için düğme hiçbir kipte görünmez; çubuğu gizleyen başka bir kip olursa kendiliğinden çıkar (RAPOR.md).
+// Düğme kurulum varken, açık pencere yokken ve alt sekme çubuğu (#altNav) görünmezken çıkar. Yol tarifinde (body.ytAcik) ve haritadan yer
+// seçerken (body.haritaSec) çubuk gizlidir ama düğme de gizli kalır: yol tarifi yaprağının, seçilecek yerin üstüne biniyordu.
 function msjFabGorunur() {
-  if (!(CFG && CFG.c) || PENCERE.yigin.length || document.body.classList.contains('ytAcik')) return false;
+  if (!(CFG && CFG.c) || PENCERE.yigin.length || document.body.matches('.ytAcik,.haritaSec')) return false;
   const s = $('altNav');
   return !s || !s.getClientRects().length;
 }

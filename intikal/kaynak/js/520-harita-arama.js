@@ -67,17 +67,7 @@ function katCipler(el, kaynak) {
   el.innerHTML = KAT.map((k, i) => [k, i])
     .filter(([k]) => !GUV || KAT_DIZIN[k[1]])
     .sort((a, b) => sira(a[0]) - sira(b[0]))
-    .map(
-      ([k, i]) =>
-        '<button type="button" class="cip" data-is="kat" data-no="' +
-        i +
-        '" style="--cip:var(--k-' +
-        k[0] +
-        ',var(--vurgu))">' +
-        ik(k[0]) +
-        esc(katAd(k)) +
-        '</button>'
-    )
+    .map(([k, i]) => '<button type="button" class="cip" data-is="kat" data-no="' + i + '">' + ik(k[0]) + esc(katAd(k)) + '</button>')
     .join('');
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-is="kat"]');
@@ -343,7 +333,6 @@ function araSatir(x, i) {
     i +
     '"><span class="satir-ik' +
     ton +
-    (x.renk ? '" style="--ton:var(' + x.renk + ')' : '') +
     '">' +
     ik(ik_) +
     '</span><span class="satir-govde"><span class="satir-ad kes-2">' +
@@ -385,9 +374,7 @@ function araKategori(q) {
   return (
     '<div class="liste ara-ozellik"><button type="button" class="satir" data-is="kat" data-no="' +
     i +
-    '"><span class="satir-ik" style="--ton:var(--k-' +
-    x[0] +
-    ',var(--vurgu))">' +
+    '"><span class="satir-ik">' +
     ik(x[0]) +
     '</span><span class="satir-govde"><span class="satir-ad">' +
     esc(katAd(x)) +

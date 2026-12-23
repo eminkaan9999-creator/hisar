@@ -5,6 +5,7 @@
 //   gece     akşam konaklama, yemeğe gidip dönüş (bitmez), telefon gece boyu kilitli, sabah kalkış: saatler günüyle, not ve rapor doğru;
 //            komutanın telefonu haber alır, gece "Konum yok" demez, kalkış saati geçip yarım saat konum gelmezse der
 //   izden    molaya hiç basılmamış, uygulama kapalıyken gecelenmiş: konaklama arka plan izinden yazılır, gece sürüş sayılmaz
+//   planli   güzergahta "Konaklama" yeri seçilir: varış ertesi güne kayar, öbür telefonlara gider; oraya varıp duran konvoy konaklamaya geçer
 //   seyrek   20 saniyeden seyrek konum gelen telefonda da mola araç kalkınca biter
 // Sahte saatle çalışır (cekirdek-yardimci.mjs); yer adları uydurmadır. Koş: node sinama/akis/konaklama.mjs [--bolum=gece] [--ekran=klasör]
 import fs from 'node:fs';
@@ -15,6 +16,8 @@ import {
   hazirHesap,
   kurulumUret,
   intikalBaslat,
+  menuSec,
+  satirCoz,
   pencereKapat,
   sarjdanCik,
   bekle,
@@ -231,6 +234,54 @@ await bolum(
     hatasiz(t);
   },
   'Mola ve Konaklama seçimi, vazgeçme, molanın konaklamaya dönmesi, kalkış saati ve "Yola devam"'
+);
+
+await bolum(
+  'planli',
+  async kur => {
+    const d = await kur(),
+      t = await d.ac('planli', { saat: Date.parse('2026-12-22T14:00:00+03:00') }),
+      varis = () => t.page.evaluate(() => eta(3)),
+      konaklar = async () =>
+        ((satirCoz(d.kurulum, (await d.sunucu.satirlar(d.kanal, 'g')[0]).veri) || {}).pts || []).map(p => p[6] || 0).join('');
+    dogrula(/^22 Ara 1[67]/.test(gunSaat(await varis())), 'konaklamasız varış aynı gün: ' + gunSaat(await varis()));
+    await menuSec(t, 'bDuzenle');
+    await t.page.waitForSelector('#ovDz.open');
+    const sec = await t.page.evaluate(() => [...document.getElementById('dzKonak').options].map(o => o.textContent));
+    dogrula(sec.join('|') === 'Yok|YKN-1 Dereköy|YKN-2 Ilıca', 'yalnız ara noktalar seçilebilmeli: ' + sec.join('|'));
+    await t.page.selectOption('#dzKonak', { label: 'YKN-2 Ilıca' });
+    await t.page.click('#dzKaydet');
+    await t.page.waitForSelector('#ovDz:not(.open)', { state: 'attached' });
+    await bekle(async () => (await konaklar()) === '0020', { aciklama: 'konaklama yeri konvoya gitmedi: ' + (await konaklar()) });
+    // 120 km sonra gece kalınır, ertesi sabah 08.00'de kalkılır, 60 km daha gidilir
+    await bekle(async () => /^23 Ara 08:[345]/.test(gunSaat(await varis())), {
+      aciklama: 'varış ertesi sabaha kaymalı: ' + gunSaat(await varis())
+    });
+    const Z = await d.ac('izleyen', { profil: KISILER.bolukKomutani, konum: null, saat: await sayfaSaati(t) });
+    await bekle(async () => (await Z.page.evaluate(() => gunAdi(eta(3)))) === 'yarın', {
+      aciklama: 'öbür telefonda varış yarın olmalı: ' + gunSaat(await Z.page.evaluate(() => eta(3)))
+    });
+    await intikalBaslat(t);
+    await surus(t, C, { dan: 0, a: C.D[2], hiz: 24, adimSn: 60 });
+    const yer = yolNoktasi(C, C.D[2]).ll;
+    await bekleyis(t, yer, { dk: 3 });
+    await sarjdanCik(t);
+    // "Mola ver" burada Konaklama seçili açılır; basılmasa da duran konvoy konaklamaya geçer
+    await t.page.click('#bMolaVer');
+    await t.page.waitForSelector('#ovMola.open');
+    dogrula((await yazi(t, 'molaBasla')) === 'Konaklamayı başlat', 'pencere Konaklama seçili açılmalı: ' + (await yazi(t, 'molaBasla')));
+    await pencereKapat(t, 'ovMola');
+    await bekleyis(t, yer, { dk: 16, adimSn: 60 });
+    const L = await mola(t);
+    dogrula(L.length === 1 && L[0].kon === 1 && !L[0].kalk && !L[0].bit, 'planlanan yerde konaklama yazılmadı: ' + JSON.stringify(L));
+    dogrula(/^Konaklama \| Başlangıç /.test(await bant(t)), 'bant (kalkış saati uydurulmaz): ' + (await bant(t)));
+    // kalan 60 km'nin süresi artık (sahte) yol servisinden gelir: saat değil, gecenin bir kez sayıldığı denetlenir
+    dogrula(/^23 Ara 0[89]:/.test(gunSaat(await varis())), 'gece iki kez sayıldı: ' + gunSaat(await varis()));
+    dogrula(/Ilıca.*konaklama maksadıyla intikale ara verilmiştir\./.test(await notMetni(t)), 'not:\n' + (await notMetni(t)));
+    hatasiz(t);
+    hatasiz(Z);
+  },
+  'güzergahta seçilen konaklama yeri: varış ertesi gün, konvoya gider, oraya varınca kendiliğinden başlar'
 );
 
 await bolum(

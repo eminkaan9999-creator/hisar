@@ -144,7 +144,7 @@ function alanYaz(m2) {
 function noktaAc(ll) {
   const [la, lo] = ll,
     mg = mgrsDen(la, lo),
-    ben = (typeof GM !== 'undefined' && GM.ll && !GM.eski && GM.ll) || (typeof lastFix !== 'undefined' && lastFix) || null;
+    ben = (GM.ll && !GM.eski && GM.ll) || benimHareket().ll;
   const satir = (ad, d, kop) =>
     '<div class="nk-satir"><span class="nk-ad">' +
     ad +

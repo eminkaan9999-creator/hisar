@@ -36,7 +36,8 @@ import {
   dogrula,
   izlemeDurumu,
   intikalBaslat,
-  pencereKapat
+  pencereKapat,
+  mesafe
 } from '../dunya.mjs';
 import { KISA_NOKTALAR, cizgi, yolNoktasi, saatliTelefon, ilerlet, sayfaSaati, surus, toastBekle } from './cekirdek-yardimci.mjs';
 import { konvoyDurumuAc, metin } from './konvoy-yardimci.mjs';
@@ -576,6 +577,7 @@ async function main() {
       const Z = await telefon('Z3-izleyen', {
         kurulum: K3,
         kurulumYolu: 'link',
+        konum: [39.9, 32.8],
         hesap: hazirHesap(sunucu, K3, { profil: KISILER.bolukKomutani })
       });
       await bekle(
@@ -604,6 +606,11 @@ async function main() {
         { aciklama: 'ortak kimlikle kurulu Traccar\'ın konumu izleyen telefonda görünmedi', zamanAsimi: 60000, aralik: 200 }
       );
       yaz('   · eski (ortak) kimlikle kurulu Traccar\'dan gelen konum gösterildi: "' + d.sonKonum + '"');
+      // izleyen telefonun kendi konumu gelmiyorken yakındaki yerlerin uzaklığı konvoydan ölçülmez
+      await Z.konumHatasi(3);
+      await ilerlet(Z, 3 * DK);
+      const ben = await Z.page.evaluate(() => yerKonumum());
+      dogrula(!ben || mesafe(ben, yolNoktasi(c, 2500).ll) > 50000, 'izleyen telefon konvoyun yerini kendi yeri sayıyor: ' + ben);
     }
   };
   // bölüm → önce geçmesi gereken bölüm (verilen bölümlerin gerektirdikleri de koşar)

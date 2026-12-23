@@ -70,13 +70,10 @@ function yerKapiAcik(id) {
 function yerAdKisa(s) {
   return String(s == null ? '' : s).slice(0, 80);
 }
-// Telefonun bilinen konumu: GPS süzgecininki (2 dakikadan yeniyse), yoksa takibin son konumu; bilinmiyorsa null
+// Telefonun bilinen konumu: GPS süzgecininki (2 dakikadan yeniyse), yoksa kendi takibinin son konumu; bilinmiyorsa null. İzleyen telefonda lastFix
+// konvoyundur: kendi konumu gelmeyince uzaklıklar konvoydan ölçülüyordu (v259)
 function yerKonumum() {
-  try {
-    return (GM.ll && Date.now() - GM.t < 120000 && GM.ll) || lastFix || null;
-  } catch (_) {
-    return lastFix || null;
-  }
+  return (GM.ll && Date.now() - GM.t < 120000 && GM.ll) || benimHareket().ll;
 }
 // Karodaki ham kaydı yer nesnesine çevirir
 function poiNesne(n) {

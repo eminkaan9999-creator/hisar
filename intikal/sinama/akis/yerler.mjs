@@ -1101,20 +1101,20 @@ async function yolSonuBolumu(dunya, A) {
   dogrula(/^[56](,\d)? km kaldı/.test(await kalan()), 'dönüşlü yolun kalanı: ' + (await kalan()));
   await p.evaluate(() => ytKapat());
   await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
-  // 2) durak yolun 150 m içinde; yol servisi geç yanıt verir
+  // 2) durak yolun 150 m içinde, araç durağın hizasına 15 m kala yoldan çıkar; yol servisi geç yanıt verir
   await baslat(doguda(6000), doguda(600, 150));
   dogrula(await yoldaMi(), 'yol tarifi başlamadı');
-  for (let m = 100; m <= 600; m += 50) {
+  for (const m of [100, 200, 300, 400, 500, 585]) {
     await A.konumAyarla(...doguda(m), { hiz: 14, yon: 90 });
-    await uyu(200);
+    await uyu(300);
   }
   gec = 4000;
   for (const i of [50, 100, 150]) {
-    await A.konumAyarla(...doguda(600, i), { hiz: 5, yon: 180 });
+    await A.konumAyarla(...doguda(585, i), { hiz: 5, yon: 180 });
     await uyu(400);
   }
   for (let i = 0; i < 6; i++) {
-    await A.konumAyarla(...doguda(600, 150), { hiz: 0 });
+    await A.konumAyarla(...doguda(585, 150), { hiz: 0 });
     await uyu(500);
     dogrula(await yoldaMi(), 'durağa girince yol tarifi bitti (' + (await A.toast()) + ')');
   }

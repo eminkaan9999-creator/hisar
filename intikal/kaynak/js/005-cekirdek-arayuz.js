@@ -172,6 +172,7 @@ function geriPlanla(hemen) {
 function geriEkle(ad, kapat, alta) {
   const i = GERI.yigin.findIndex(g => g.ad === ad);
   if (i >= 0) GERI.yigin.splice(i, 1);
+  else katDegisti(true);
   GERI.yigin[alta ? 'unshift' : 'push']({ ad, kapat });
   geriPlanla(true);
 }
@@ -179,6 +180,7 @@ function geriSil(ad) {
   const i = GERI.yigin.findIndex(g => g.ad === ad);
   if (i < 0) return;
   GERI.yigin.splice(i, 1);
+  katDegisti(false);
   geriPlanla();
 }
 // Geçmiş eşitlemesi bitince çözülür (en çok ~1,2 sn). Sayfayı yeniden yüklemeden ya da başka adrese gitmeden önce beklenir:
@@ -228,6 +230,49 @@ window.addEventListener('popstate', () => {
   }
   geriPlanla();
 });
+
+/* ---- Açılan ekranın altında kalan parmak (v264) ----
+   Pencereler, "Tümü" ve harita bir anda yerinde açılıp kapanır: dokunuş bitmeden parmağın altına başka bir düğme gelebilir. Tarayıcı, parmak
+   kalkınca tıklamayı o an orada durana verir: ses düğmesi basılı tutulunca açılan pencerede "Yapay zekâ ile sohbet" kapanıyordu. Şu tıklamalar sayılmaz:
+   - basılıyken bir katman açıldı ya da kapandıysa o basışınki,
+   - katman açılalı 0,3 sn olmadan başlayan dokunuşunki (çift dokunuşun ikincisi: "Durdur"a iki kez dokunan, soruyu görmeden "Evet" demiş olmasın),
+   - katman kapanalı 0,3 sn olmadan aynı yere yinelenen dokunuşunki ("Vazgeç"in altından çıkan kutuya basılmış olmasın).
+   Katman = geri tuşuyla kapanan her şey (geriEkle, geriSil). Ana ekranla harita yer değiştirince (562) ve ana düğmenin işi değişince (560) de
+   katDegisti(false) denir. Klavye ve betik tıklaması etkilenmez. */
+const DOKUN = { kat: 0, bas: 0, yut: false, x: 0, y: 0, acT: -1e6, kapT: -1e6, kx: 0, ky: 0 };
+function katDegisti(acildi) {
+  DOKUN.kat++;
+  if (acildi) DOKUN.acT = performance.now();
+  else {
+    DOKUN.kapT = performance.now();
+    DOKUN.kx = DOKUN.x;
+    DOKUN.ky = DOKUN.y;
+  }
+}
+addEventListener(
+  'pointerdown',
+  e => {
+    const an = performance.now();
+    DOKUN.yut =
+      e.pointerType === 'touch' &&
+      (an - DOKUN.acT < 300 || (an - DOKUN.kapT < 300 && Math.hypot(e.clientX - DOKUN.kx, e.clientY - DOKUN.ky) < 40));
+    DOKUN.bas = DOKUN.kat;
+    DOKUN.x = e.clientX;
+    DOKUN.y = e.clientY;
+  },
+  { capture: true, passive: true }
+);
+['mousedown', 'click'].forEach(o =>
+  addEventListener(
+    o,
+    e => {
+      if (!e.isTrusted || !e.detail || (!DOKUN.yut && DOKUN.bas === DOKUN.kat)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    true
+  )
+);
 
 // ---- Pencereler ----
 const PENCERE = { yigin: [], kat: 0, sayac: 0 };

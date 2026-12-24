@@ -31,6 +31,7 @@ function evYaz() {
   const yola = !bosta && (d === 'durdur' || d === 'arac') && RC.ilk === 0;
   sinifYaz(document.body, 'ev', ev);
   sinifYaz(document.body, 'evh', evh);
+  katDegisti(false); // ekran değişti: süren dokunuş yeni gelen düğmeye geçmez (005)
   if (ev) {
     evSelamYaz();
     evIsYaz();

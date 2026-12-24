@@ -72,6 +72,11 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   yuvarlak köşesi, gölgesi, kenar boşluğu yoktur, komşusundan 1 px çizgiyle ayrılır. Açılan şey yerinde açılır, yerinde kapanır: kaymaz, büyüyerek
   gelmez, parmağı izlemez. Bir düğmenin yeri iş başlayınca ya da bitince değişmez; dokunuşun karşılığı yalnız renktir. Yeni kart, düğme, şerit,
   pencere de böyle kurulur.
+  - **Bir anda açılan ekran parmağın altında açılır** (005 `DOKUN`): katman (`geriEkle`, `geriSil`) açılırken ya da kapanırken basılı olan parmak, açıldıktan
+    sonraki 0,3 sn'deki dokunuş (çift dokunuşun ikincisi) ve kapanınca aynı yere yinelenen dokunuş sayılmaz. Ses düğmesini basılı tutunca açılan asistanda
+    parmak kalkarken "Yapay zekâ ile sohbet" kapanıyordu; "Durdur"a iki kez dokunan sorusunu görmeden yanıtlayabilirdi. Geri yığınına yazılan
+    her katman bunu kendiliğinden alır; katman olmadan yerini başka işe bırakan ekran ya da düğme `katDegisti(false)` çağırır (560 ana düğme, 562 ana ekran).
+    Sınama: `cati.mjs dokunus`, `ses.mjs`. Sınamada parmakla dokunuş `dokun(telefon, seçici)` iledir (dunya.mjs; insan gibi 0,35 sn bekler).
   - Sınama: `cati.mjs` `yuzen` (kenara değmeyen boyalı parça), `kayan` (kayan, büyüyen parça), `yerleri` ve `sabitDuzen` (parçaların yeri; boşta,
     yolda, izlerken aynı); bölümler `ana, panel, gostergeler, gorunum, iphone, menu, sekmeler, bildirim`. Kalan hareketler bilerek durur: basılan
     düğmenin rengi, bekleme halkası, alarmın yanıp sönmesi, açılış ekranı, ses düğmesi, mesajı yanıtlamak için çekmek, sıra değiştirmek için

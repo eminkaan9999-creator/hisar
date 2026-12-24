@@ -750,6 +750,12 @@ async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
   await cekmeceKapandi(p);
 }
 
+/** Parmakla dokunur. Yeni açılan ekranın ilk 0,3 saniyesindeki dokunuş sayılmaz (005 DOKUN): insan gibi biraz beklenir. */
+export async function dokun(telefon, secici) {
+  await telefon.page.waitForTimeout(350);
+  await (typeof secici === 'string' ? telefon.page.locator(secici) : secici).tap();
+}
+
 /**
  * Parmakla sürükleme (dokunma olayları; tarayıcı bunlardan pointerType 'touch' işaretçi olayları üretir).
  * `basili`: harekete başlamadan önce parmağın basılı kalacağı süre (uzun basma hareketinin kendisi; durum beklemesi değil).

@@ -768,7 +768,10 @@ function anaYolYaz() {
   anaGuzYaz();
   try {
     evYaz(); // ana ekran mı, harita mı (562)
-    if (degisti) hudYaz(); // hız ve kalan süre bantla birlikte gelir ve gider: bir saniye sonra yer değiştirmesinler (370)
+    if (degisti) {
+      hudYaz(); // hız ve kalan süre bantla birlikte gelir ve gider: bir saniye sonra yer değiştirmesinler (370)
+      katDegisti(false); // düğmenin işi değişti: "Durdur"a uzanan parmak "İzlemeyi bırak"a basmış olmaz (005)
+    }
   } catch (_) {}
 }
 /* Ana düğmenin yanındaki satır (v257): yola çıkmadan nereden nereye gidileceği, yolu ve süresi; güzergah yoksa ne yapılacağı; canlı konumda ve

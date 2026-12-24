@@ -686,6 +686,12 @@ try {
     await dinlemeBekle(A);
     await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await p.waitForFunction(() => !window.__ses.dinleyen, null, { timeout: 5000 });
+    // pencere parmağın altında açılır: parmak kalkınca oradaki "Yapay zekâ ile sohbet"e basılmış sayılmaz (005 DOKUN)
+    await p.waitForTimeout(150);
+    dogrula(
+      (await p.isChecked('#asYzAcik')) && (await depo(A, 'it_yzKapali')) == null,
+      'basılı tutup konuşmak pencerenin ayarını değiştirmemeli'
+    );
     await c.detach();
     await pencereKapat(A, 'asPanel').catch(() => {});
   });

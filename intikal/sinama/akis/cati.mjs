@@ -26,6 +26,7 @@ import {
   haritaAc,
   intikalBaslat,
   intikalDurdur,
+  dokun,
   dokunSurukle
 } from '../dunya.mjs';
 import { orta, sayfaOku, kanalYamasi, belgeMi } from './cati-yardimci.mjs';
@@ -527,7 +528,7 @@ try {
       aciklama: 'güzergah satırında çıkış, varış, yol ve süre yazmalı'
     });
     dogrula(!(await p.isVisible('#noktaList')) && !(await p.isVisible('#anaCip')), 'ana ekranda güzergahın ayrıntısı görünmemeli');
-    await p.locator('#anaGuz').tap();
+    await dokun(A, '#anaGuz');
     await p.waitForFunction(() => document.body.classList.contains('evh') && !document.body.classList.contains('panel-kucuk'));
     const noktalar = await p.evaluate(() =>
       [...document.querySelectorAll('#noktaList .nk')].map(
@@ -541,7 +542,7 @@ try {
     await p.click('#anaCip .cip >> nth=0');
     await p.waitForSelector('#ovKat.open');
     await pencereKapat(A, 'ovKat');
-    await p.locator('#tutamak').tap();
+    await dokun(A, '#tutamak');
     await p.waitForFunction(() => document.body.classList.contains('panel-kucuk'));
     await anaEkran(A);
     hataYok(A);
@@ -595,7 +596,7 @@ try {
     // katman ekranda görünür görünmez sayfa yenilenirse yenilenen sayfa tabana döner, uygulamadan çıkmaz
     // (önceden kayıt bir sonraki görevde yazılıyordu; yenilemeyle yarışınca geri sarma boş sayfaya düşüyordu)
     for (let i = 0; i < 3; i++) {
-      await p.locator(SECICI.altSekme('menu')).tap();
+      await dokun(A, SECICI.altSekme('menu'));
       await p.waitForSelector('#cekmece.acik');
       await A.yenile();
       await p.waitForFunction(() => !(history.state && history.state.hk));
@@ -648,6 +649,111 @@ try {
       await p.waitForSelector('#ovOnay.open');
       await p.click('#onE');
     });
+    hataYok(A);
+  });
+
+  /* Ekranlar bir anda yerinde açılıp kapanır (v264): süren ya da yinelenen dokunuş, parmağın altına yeni gelen düğmeye basmış sayılmaz (005
+     DOKUN). Ses düğmesi basılı tutulunca açılan pencerede "Yapay zekâ ile sohbet" kapanıyordu (o hâli: ses.mjs) */
+  await bolum('dokunus', async () => {
+    const p = A.page,
+      parmak = await A.context.newCDPSession(p),
+      bas = n => parmak.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...n, id: 1 }] }),
+      kalk = () => parmak.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
+      yeri = async s => {
+        const r = await p.locator(s).boundingBox();
+        return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
+      },
+      // aynı yere iki kez, art arda; aradaki süre hızlı bir çift dokunuşunki kadardır
+      cift = async s => {
+        const n = await yeri(s);
+        await p.waitForTimeout(350);
+        for (let i = 0; i < 2; i++) {
+          await bas(n);
+          await p.waitForTimeout(30);
+          await kalk();
+          await p.waitForTimeout(70);
+        }
+      },
+      acik = () =>
+        p.evaluate(() =>
+          [...document.querySelectorAll('.ov.open')]
+            .map(o => o.id)
+            .concat(document.getElementById('cekmece').classList.contains('acik') ? 'Tümü' : [])
+            .join()
+        ),
+      takipte = () => p.evaluate(() => document.body.classList.contains('takipte'));
+    await anaEkran(A);
+    await gecmisBekle(A, 0);
+    // açılan sayfanın o noktasındaki işe basılmaz
+    for (const [s, ne] of [
+      ['#anaMenu', 'Tümü'],
+      ['.ev-is[data-is=yakit]', 'ovKat'],
+      ['#anMesaj', 'ovMsj']
+    ]) {
+      await cift(s);
+      await bekle(async () => (await acik()) !== '', { aciklama: ne + ' açılmadı' });
+      dogrula((await acik()) === ne, s + ' iki kez dokununca yalnız ' + ne + ' açılmalı: ' + (await acik()));
+      if (ne === 'Tümü') await cekmeceKapat(A);
+      else await pencereKapat(A, ne);
+      await gecmisBekle(A, 0);
+    }
+    // kapanan sayfanın altından çıkan düğmeye (hesap) basılmaz
+    await cekmeceAc(A);
+    await cift('#mKapat');
+    dogrula((await acik()) === '', '✕ iki kez dokununca altındaki düğmeye basılmamalı: ' + (await acik()));
+    // "Yola çık"a iki kez dokunan, yerine gelen "Durdur"a basmış olmaz
+    await haritaAc(A);
+    await cift('#anaYol');
+    await bekle(takipte, { zamanAsimi: 8000, aciklama: 'yola çıkılmadı' });
+    await p.waitForTimeout(400);
+    dogrula((await acik()) === '', '"Yola çık"a iki kez dokununca soru açılmamalı: ' + (await acik()));
+    // basılıyken düğmenin işi değişirse (takip başka telefona geçti) o dokunuş yeni işi yapmaz
+    await bas(await yeri('#anaYol'));
+    await p.evaluate(() => {
+      document.getElementById('anaYol').dataset.durum = 'birak';
+      anaYolYaz();
+    });
+    await kalk();
+    await p.waitForTimeout(200);
+    dogrula((await acik()) === '' && (await takipte()), 'basılıyken işi değişen düğmeye basılmış sayılmamalı: ' + (await acik()));
+    // "Durdur"a iki kez dokunan, soruyu görmeden yanıtlamış olmaz
+    await cift('#anaYol');
+    await p.waitForSelector('#ovOnay.open');
+    await p.waitForTimeout(400);
+    dogrula((await acik()) === 'ovOnay' && (await takipte()), '"Durdur"a iki kez dokununca soru açık kalmalı, intikal sürmeli');
+    // soru görüldükten sonraki dokunuş geçerlidir
+    await dokun(A, '#onE');
+    await bekle(async () => !(await takipte()), { zamanAsimi: 5000, aciklama: 'yanıt verilince intikal durmalı' });
+    // basılıyken açılan pencere: parmak kalkınca oradaki düğmeye basılmış sayılmaz
+    await p.waitForTimeout(400);
+    await anaEkran(A);
+    const n = await yeri('#anaMenu');
+    await p.evaluate(() => {
+      window.__evet = null;
+      setTimeout(() => {
+        onay('Basılıyken açılan soru', '').then(e => (window.__evet = e));
+        const s = document.querySelector('#ovOnay .sheet');
+        s.style.cssText = 'position:fixed;inset:auto 0 0 0';
+        const b = document.getElementById('onE');
+        b.style.cssText = 'position:fixed;inset:auto 0 0 0;height:220px;z-index:9';
+      }, 200);
+    });
+    await bas(n);
+    await p.waitForSelector('#ovOnay.open');
+    await p.waitForTimeout(60);
+    const altta = await p.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('button').id, n);
+    await kalk();
+    await p.waitForTimeout(200);
+    dogrula(altta === 'onE' && (await acik()) === 'ovOnay', 'basılıyken açılan soru yanıtlanmamalı: ' + altta + ' · ' + (await acik()));
+    await p.evaluate(() => {
+      document.querySelector('#ovOnay .sheet').style.cssText = '';
+      document.getElementById('onE').style.cssText = '';
+    });
+    // fare ve klavye etkilenmez: bilgisayardaki tıklama hemen geçer
+    await p.click('#onH');
+    await kapanmasini(A, 'ovOnay');
+    dogrula((await p.evaluate(() => window.__evet)) === false, 'soru "Vazgeç"le kapanmalı');
+    await parmak.detach();
     hataYok(A);
   });
 
@@ -719,7 +825,7 @@ try {
       ['yakit', 'ovKat'],
       ['rapor', 'ovRapor']
     ]) {
-      await p.locator('.ev-is[data-is=' + is + ']').tap();
+      await dokun(A, '.ev-is[data-is=' + is + ']');
       await p.waitForSelector('#' + pencere + '.open');
       await pencereKapat(A, pencere);
       dogrula(await sinif('ev'), is + ' kapanınca ana ekranda olunmalı');
@@ -765,9 +871,9 @@ try {
     await p.goBack();
     await govde('ev');
     await gecmisBekle(A, 0);
-    await p.locator('#evAc').tap();
+    await dokun(A, '#evAc');
     await govde('evh');
-    await p.locator('#evDon').tap();
+    await dokun(A, '#evDon');
     await govde('ev');
     // haritada bir yer gösterilince ana ekran çekilir; yerin kartı kapanınca döner (geri tuşuna bir kez basmak yeter)
     for (const kapat of [() => p.click('#pdKapat'), () => p.goBack()]) {
@@ -790,16 +896,16 @@ try {
       localStorage.setItem('it_arsiv', JSON.stringify(arsivAnah()));
       arsivUygula();
     });
-    await p.locator('#anaGuz').tap();
+    await dokun(A, '#anaGuz');
     await govde('akGoster');
     await gecmisBekle(A, 1);
     await p.goBack();
     await govde('ev');
     dogrula(!(await sinif('akGoster')) && belgeMi(p.url(), url), 'geri tuşu özeti kapatıp ana ekrana dönmeli');
     // özetteki "Dönüşü aç" dönüş yolunu açar ve ana ekrana döndürür (v260'ta özet kalkıyor, ekran haritada kalıyordu)
-    await p.locator('#anaGuz').tap();
+    await dokun(A, '#anaGuz');
     await govde('akGoster');
-    await p.locator('#akDonus').tap();
+    await dokun(A, '#akDonus');
     await govde('ev');
     await gecmisBekle(A, 0);
     dogrula(!(await sinif('akGoster')) && !(await sinif('arsiv')) && (await cikis()) !== gidis, 'dönüş yolu açılmalı: ' + (await cikis()));
@@ -936,7 +1042,7 @@ try {
     dogrula((await A.depoOku('it_kucuk')) === 1, 'kapalı hâli kaydedilmedi');
     dogrula((await p.getAttribute('#tutamak', 'aria-expanded')) === 'false', 'düğme aria-expanded=false olmalı');
     await resim(A, 'ana', 'panel-kucuk');
-    await p.locator('#anaGuz').tap(); // kapalıyken güzergah satırına dokunmak açar (v257)
+    await dokun(A, '#anaGuz'); // kapalıyken güzergah satırına dokunmak açar (v257)
     await govdeDegil('panel-kucuk');
     dogrula((await A.depoOku('it_kucuk')) === 0, 'açık hâli kaydedilmedi');
     // son satır bütünüyle görünür: çubuğun altında kalmaz (v256)
@@ -964,9 +1070,9 @@ try {
     // çekişten sonraki 400 ms içindeki dokunuş bilerek yutulur (fareyle çekince bırakışta gelen tıklama geri açmasın); insan parmağını
     // kaldırıp yeniden dokunana dek bu süre geçer
     await p.waitForTimeout(450);
-    await p.locator('#tutamak').tap();
+    await dokun(A, '#tutamak');
     await govdeDegil('panel-kucuk');
-    await p.locator('#tutamak').tap();
+    await dokun(A, '#tutamak');
     await govde('panel-kucuk');
     // pencere ve "Tümü" de yerinde açılır
     for (const [ac, acik] of [
@@ -1038,7 +1144,7 @@ try {
         dogrula(y === yolda, ne + ' yerinden oynayan parça: ' + yolda + ' → ' + y);
       };
     dogrula(!/yok/.test(yolda), 'yolda çubukta görünmeyen parça: ' + yolda);
-    await p.locator('#tutamak').tap();
+    await dokun(A, '#tutamak');
     await p.waitForFunction(() => !document.body.classList.contains('panel-kucuk'));
     await ayni('yolda ayrıntılar açıkken');
     t = await tekrar();
@@ -1052,10 +1158,10 @@ try {
     await izliyor(false);
     dogrula((await zemin()) !== sade, 'harita kaydırılınca konum düğmesi dolmalı');
     await ayni('harita kaydırılınca');
-    await p.locator('#fOrtala').tap();
+    await dokun(A, '#fOrtala');
     await izliyor(true);
     await bekle(async () => (await zemin()) === sade, { zamanAsimi: 2000, aciklama: 'araca dönünce konum düğmesi sade olmalı' });
-    await p.locator('#tutamak').tap();
+    await dokun(A, '#tutamak');
     await p.waitForFunction(() => document.body.classList.contains('panel-kucuk'));
     // hız göstergesi basılı tutup sürüklenince de yerinde durur (önceden taşınabiliyordu)
     const m = await p.locator('#mapw').boundingBox();
@@ -1198,7 +1304,7 @@ try {
       R.sunucu = surum + 2;
       R.eski = surum + 1;
       await T.yenile();
-      await T.page.locator('#anaGuz').tap();
+      await dokun(T, '#anaGuz');
       birak();
       await T.page.waitForSelector('#ysHazir.acik', { timeout: 20000 });
       R.tut = null;
@@ -1213,7 +1319,7 @@ try {
       R.sunucu = surum + 3;
       R.eski = surum + 2;
       await T.yenile();
-      await T.page.locator('#anaGuz').tap();
+      await dokun(T, '#anaGuz');
       birak();
       await T.page.waitForSelector('#ysHazir.acik', { timeout: 20000 });
       R.tut = null;
@@ -1581,7 +1687,7 @@ try {
       await resim(A, 'iphone', ad.replace(' ', '-'));
     };
     const boy = async kucuk => {
-      if ((await p.evaluate(() => document.body.classList.contains('panel-kucuk'))) !== kucuk) await p.locator('#tutamak').tap();
+      if ((await p.evaluate(() => document.body.classList.contains('panel-kucuk'))) !== kucuk) await dokun(A, '#tutamak');
       await p.waitForFunction(k => document.body.classList.contains('panel-kucuk') === k, kucuk);
     };
     await bak('ana ekran');

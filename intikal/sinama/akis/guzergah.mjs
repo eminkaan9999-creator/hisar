@@ -523,6 +523,7 @@ async function duzen(o) {
   await ekran(o, A, 'duzen-haritadan-sec');
   const [hx, hy] = await haritaNoktasi(A);
   ts = await toastSay(A);
+  await p.waitForTimeout(350); // yeni açılan ekranın ilk 0,3 saniyesindeki dokunuş sayılmaz (005 DOKUN)
   await p.touchscreen.tap(hx, hy);
   await toastBekle(A, / eklendi \(YKN-\d\)$/, ts);
   await p.waitForFunction(() => /1 eklendi/.test(document.getElementById('plBantT').textContent));
@@ -1113,6 +1114,7 @@ async function plan(o) {
   await p.waitForFunction(() => /km/.test(document.getElementById('plBantT').textContent), null, { timeout: 20000 });
   await ekran(o, A, 'plan-haritadan-sec');
   const [hx, hy] = await haritaNoktasi(A);
+  await p.waitForTimeout(350); // yeni açılan ekranın ilk 0,3 saniyesindeki dokunuş sayılmaz (005 DOKUN)
   await p.touchscreen.tap(hx, hy);
   await p.waitForFunction(() => /^Eklendi: /.test(document.getElementById('plBantT').textContent), null, { timeout: 20000 });
   await p.click('#plBitir');

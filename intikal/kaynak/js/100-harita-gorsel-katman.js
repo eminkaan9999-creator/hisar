@@ -633,8 +633,13 @@ const yerTaze = () => !!CS.baskaYol && !!CS.taban && (tabanYas() < 5 * 60000 || 
    n: sıradaki nokta (-1: yok). "Geride kaldı" kalktı (v254): iki ayrı yolun uzunluğunu karşılaştırıyor, öndeki noktayı geride
    gösteriyordu; başka yola girilince güzergah o yola uyarlanır, geçilen noktanın saati kendiliğinden yazılır (393) */
 function bantYaz(n, bitti) {
-  const kopuk = !bitti && yayinKesik(),
-    m0 = !bitti && yolMola(),
+  const eski = gzGecmis(); // geçmişte kalan güzergahın (155) sıradaki noktası, molası, varışı yazılmaz
+  if (eski) {
+    n = -1;
+    bitti = false;
+  }
+  const kopuk = !bitti && yayinKesik() && (!eski || yerTaze()),
+    m0 = !bitti && !eski && yolMola(),
     m = m0 && !(m0.kon && kopuk) ? m0 : null; // kalkış saati geçti, konum da gelmiyor: "Konaklama" değil "Konum yok" yazar
   let buyuk = '–',
     ad_ = '',
@@ -667,9 +672,15 @@ function bantYaz(n, bitti) {
       const g = gunAdi(e);
       if (g) alt = g + ' ' + alt; // "yarın varış"
     }
+  } else if (!R.length || eski) {
+    // güzergah silinmiş ya da eskimiş (155), konvoya araç katıldı ya da izleme açıldı
+    buyuk = 'Güzergah yok';
+    ad_ = 'Kurulunca burada görünür';
+    simge = 'rota';
   }
   if (offRoute && !m && !bitti) simge = 'uyari';
   ygGun(); // sıradaki dönüş (512)
+  sinifYaz($('hat'), 'bos', !R.length || eski); // güzergah yokken yol çizgisi de yoktur, yeri durur (31)
   sinifYaz(document.body, 'molada', !!m);
   sinifYaz(document.body, 'yer-taze', kesik && yerTaze());
   if (kesik !== document.body.classList.contains('kesik')) {
@@ -781,7 +792,7 @@ function hatYaz(total) {
 function noktaListYaz() {
   const el = $('noktaList');
   if (!el || document.body.classList.contains('panel-kucuk')) return;
-  if (!R.length || ORD.length < 2) return htmlYaz(el, '');
+  if (!R.length || ORD.length < 2 || gzGizli()) return htmlYaz(el, '');
   const kesik = yayinKesik(),
     yolda = !CS.baskaYol && (prog > 0 || watchId != null || !!CS.izle),
     kalk = cikisKalkis(), // çıkışta konaklanıyor (252)
@@ -903,10 +914,7 @@ function ggUygula(sessiz) {
   menuDurum('bGG', m === 'oto' ? 'Otomatik' : m === 'acik' ? 'Açık' : 'Kapalı', m === 'acik' ? 'olumlu' : '');
   let gece = false;
   if (m === 'acik') gece = true;
-  else if (m === 'oto' && R.length) {
-    const ll = lastFix || pointAt(prog);
-    gece = gunesAcisi(ll[0], ll[1], Date.now()) < -3;
-  }
+  else if (m === 'oto') gece = gunGeceMi(); // güzergah yokken (155) de kararır (030)
   let acildi = false;
   if (gece !== document.body.classList.contains('gg')) {
     document.body.classList.toggle('gg', gece);

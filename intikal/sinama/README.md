@@ -41,7 +41,7 @@ son 15 istek ve sunucu özeti basılır. Son koşu (v220 kopyası, 2026-12-17): 
 ## Kendi kopyanı gösterme ve kapı (port)
 
 - Varsayılan: `dunya.mjs`'in bulunduğu klasörden yukarı doğru, içinde `intikal/index.html` olan ilk klasör (depo kökü) sunulur.
-- Başka kopya: `--kok=/yol/kopya/hisar` (içinde `intikal/index.html` olan klasör) ya da `HISAR_KOK=...`; kodda `dunyaKur({ uygulama: { kok } })`.
+- Başka kopya: `--kok=/yol/kopya/hisar` (içinde `intikal/index.html` olan klasör; yoksa sınama durur, başka kopya denenmez) ya da `HISAR_KOK=...`; kodda `dunyaKur({ uygulama: { kok } })`.
 - Zaten çalışan sunucu: `--url=http://127.0.0.1:8771/hisar/intikal/` ya da `HISAR_URL=...` (sunucu açılmaz, o adres kullanılır).
 - Kapı: her `dunyaKur()` uygulamayı süreç içinde `127.0.0.1`'de **işletim sisteminin verdiği boş kapıda** sunar (`http://127.0.0.1:<kapı>/hisar/intikal/`);
   koşut çalışan ajanlar çakışmaz, kapı seçmeniz gerekmez. Sabit kapı gerekirse `dunyaKur({ uygulama: { port: 8790 } })`.

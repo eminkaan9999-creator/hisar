@@ -556,8 +556,10 @@ function nbKutuSifirla() {
 /* güzergâh sürüm numarası ilk kez verilirken (ya da başka telefondan alınırken) "intikal tamamlandı" işareti de yeni numaraya taşınır */
 function nbPvAta(pv) {
   const e = String(CFG.pv || 0),
-    a = store.get('it_arsiv');
+    a = store.get('it_arsiv'),
+    silik = gzSilik();
   CFG.pv = pv;
+  if (silik) store.set('it_gzSil', gzSilAnah()); // silinmiş güzergah silinmiş kalır (155)
   if (typeof a === 'string' && a.indexOf(':' + e + ':') === 1) store.set('it_arsiv', a[0] + ':' + pv + a.slice(2 + e.length));
 }
 /* başka telefonda yeni bir intikal kuruldu: bu telefondaki önceki intikalin ilerlemesi ve maddeleri yeni nota karışmasın */

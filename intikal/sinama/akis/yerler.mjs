@@ -655,8 +655,10 @@ async function araBolumu(dunya, A) {
 
   // durak eklerken: internettekiler önce geldiyse telefondakiler altlarına eklenir (yer dosyaları geç iner)
   await A.yenile();
+  let dosyalar;
+  const gelsin = new Promise(r => (dosyalar = r));
   await A.context.route('**/harita-tr/yer-*/**', async r => {
-    await uyu(1200);
+    await gelsin; // internettekiler görünene dek
     await r.fallback();
   });
   internet('Çınarlı', 0, ['Çınarlı Uydurma Köyü', 'Çınarlı Uydurma Mahallesi']);
@@ -665,6 +667,9 @@ async function araBolumu(dunya, A) {
   await p.fill('#dzAra', 'Çınarlı');
   const internetten = await halleri('#dzSonuc .yrS');
   await p.press('#dzAra', 'Enter');
+  await p.waitForFunction(() => document.getElementById('dzSonuc').textContent.includes('Uydurma Mahallesi'));
+  await uyu(150);
+  dosyalar();
   await p.waitForFunction(() =>
     ['Uydurma Mahallesi', 'Çınarlı Devlet Hastanesi'].every(x => document.getElementById('dzSonuc').textContent.includes(x))
   );

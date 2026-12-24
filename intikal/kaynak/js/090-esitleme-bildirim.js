@@ -370,6 +370,7 @@ const arkaYeni = () => !!(CS.taban && CS.taban.en) && CS.taban.al > CS.yerAlT + 
 function uzakYer(o, st, kim) {
   if (!o.ll || !gzYayinSurer(o) || kim === CS.yerKim) return;
   CS.yerKim = kim;
+  if (arsivMi()) arsivKaldir(); // biten intikalden sonra başka bir intikal izleniyor
   const [kt, al] = uzakYas(o, st);
   CS.baskaYol = 1;
   if (arkaYeni()) return;
@@ -490,6 +491,7 @@ async function uzakIsle(txt, sunucuT, al) {
     SIL = o.sil || SIL;
     CS.itUzak = 1;
   }
+  if (CS.izle && !al) izleIzYaz(!kendiYayinimMi(o)); // ekrandaki ilerleme artık izlenen konvoyun (080)
   CS.uzakKK = o.kk != null ? { d: o.kk, va: o.va, p: pp, t: Date.now(), al: CS.satAlT } : null;
   offRoute = false;
   if (eski) {
@@ -525,8 +527,16 @@ async function uzakIsle(txt, sunucuT, al) {
   if (GM.w != null && !gpsAktifOlmali()) gpsDurdur(); // konvoy canlı: haritanın GPS kipi beklenmeden kapanır (280)
   $('gps').className = 'dot izle';
   // yanlışlıkla ya da eski sürümde "tamamlandı" görünen intikal sürüyorsa kart kalkar (370)
-  if (arsivMi() && !varisVar() && o.sp > 2 && !kt && Date.now() - alT < 3 * 60000 && CUM[CUM.length - 1] - o.p > yakinM() + 500)
+  const kart = arsivMi();
+  if (
+    kart &&
+    !varisVar() &&
+    (CS.arsivBak ? gzYayinSurer(o) : o.sp > 2 && !kt && Date.now() - alT < 3 * 60000 && CUM[CUM.length - 1] - o.p > yakinM() + 500)
+  )
     arsivKaldir();
+  // öbür yöne ya da başka güzergaha geçildi (biten intikalin kartı kalkar); ekrandan kalkmış güzergahla konvoy yola çıktı (155)
+  else if ((!kart && document.body.classList.contains('arsiv')) || (CS.eskiRota && !gzEskiMi())) arsivUygula();
+  CS.arsivBak = 0;
   render(false);
   izleGit();
   kmtYaz();
@@ -552,12 +562,11 @@ function izlemeBaslat(sessiz) {
     return;
   }
   if (watchId != null) startStop();
-  if (!CS.izle) izlemeTemiz(); // 230
-  izleIzYaz(0);
-  if (arsivMi()) {
-    store.del('it_arsiv'); // yeni intikal izleniyor: biten intikalin kartı kalkar
-    arsivUygula();
+  if (!CS.izle) {
+    izlemeTemiz(); // 230
+    if (!store.get('it_izleAc')) store.set('it_izleAc', Date.now()); // ne zamandır açık (560 konvoyOtoIzle)
   }
+  CS.arsivBak = arsivMi(); // biten intikalin kartı, konvoyun yeni yayını gelince kalkar (uzakIsle)
   document.body.classList.add('komutan');
   // ilk yayında harita konvoya gelir (uzakIsle)
   CS.izleIlk = 1;
@@ -577,6 +586,7 @@ function izlemeBaslat(sessiz) {
   // dinleme zaten kurulu (güvenli modda ntfy yok: izleme açıksa kurulu sayılır)
   if (CS.es || (CS.izle && ntfyKapali())) return;
   CS.izle = true;
+  gzSilDugme(); // izlerken güzergah silinmez (155)
   kmtYaz();
   $('panel').scrollTop = 0;
   if (!sessiz) toast('Komutan ekranı açık');

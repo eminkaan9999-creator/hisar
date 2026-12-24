@@ -980,13 +980,21 @@ function asAnla2(ham, s) {
   /* konvoy/biz neredeyiz */
   if (/(konvoy nerede|neredeyiz|neredeyim|biz nerede|hangi (il|ilce|sehir|koy|nokta|yol|mevki)\w*d[ae]y)/.test(s))
     return { tip: 'konvoyNerede' };
+  /* "güzergahı sil", "eski rotayı kaldır" (155); "rota" yol tarifi açıkken onundur (780) */
+  // "sil"in ardından fiil eki gelir: "Silifke'ye çevir", "silahlar emniyette" silme değildir
+  const SIL =
+    /(^| )(guzergah|rota|intikal)\w* (\w+ ){0,2}(sil(?=$| |e|s(?!il)|m(?!is)|i(n(?![dm])|p( |$)|ver|yor))|kaldir(?!im|di|in[dm])|temizle(?!di|n)|iptal)\w*( |$)/;
+  if (!soru && SIL.test(s) && !/(plan|mesaj|kayit|ihlal|durak|nokta|tarif|konaklama|mola|rapor|gorev|arac|hatirlat| not| saat)/.test(s))
+    return asOlumsuzMu(s, /(^| )(sil|kaldir|temizle|iptal)/) ? { tip: 'olmaz' } : { tip: 'guzSil', yt: /(^| )rota/.test(s) };
   /* yol tarifi / uzaklık */
-  if (/(navigasyon\w*|yol tarif\w*|rota\w*|tarif\w*) (kapat|iptal|bitir|durdur|sil)|navigasyondan cik/.test(s)) return { tip: 'ytBitir' };
+  if (/(navigasyon\w*|yol tarif\w*|rota\w*|tarif\w*) (kapat|iptal|bitir|durdur|sil(?!i))|navigasyondan cik/.test(s))
+    return { tip: 'ytBitir' };
   {
     let m =
       /^(.+?) (?:icin )?(yol tarif\w*|nasil gide\w*|nasil gid\w*|rota\w* (olustur|ciz|hesapla)\w*|git\b|gidelim|gotur\w*|gitmek isti\w*|navigasyon)/.exec(
         s
-      ) || /^(?:yol tarifi|navigasyon|rota) (.+?)(?: (?:icin|a|e))?$/.exec(s);
+      ) ||
+      /^(?:yol tarifi|navigasyon|rota) (?!(?:kaldir|sil(?:in|di|me)|temizle|iptal|ne |kac |nasil|degis))(.+?)(?: (?:icin|a|e))?$/.exec(s);
     if (
       m &&
       !/(hastane|benzin|akaryakit|eczane|en yakin)/.test(m[1]) &&

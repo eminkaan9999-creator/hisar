@@ -1274,7 +1274,20 @@ try {
         'konaklamayı kaldır',
         'konaklama planını sil',
         'konvoya mesaj gönderme',
-        'bilgi notunu gönderme'
+        'bilgi notunu gönderme',
+        'güzergahı silme',
+        'rotayı silmeyin'
+      ],
+      guzSil: [
+        'güzergahı sil',
+        'eski rotayı kaldır',
+        'bu güzergahı haritadan sil',
+        'eski güzergahları siler misin',
+        'eski intikalin güzergahını temizle',
+        'intikali iptal et',
+        'güzergahı silinsin',
+        'güzergahı silip yenisini kuralım',
+        'rotayı kaldırır mısın'
       ],
       sonraya: [
         'ılgazı geçtikten sonra mola verelim',
@@ -1321,7 +1334,19 @@ try {
       yolTarifi: ['beni Polatlıya götür', 'Çorumdan Yozgata yol tarifi', 'buradan Yozgat’a yol tarifi'],
       uzaklik: ['Ankara’ya kaç kilometre kaldı', 'Çorum Yozgat arası kaç kilometre', 'Kazan’a ne kadar yol var'],
       ytBitir: ['navigasyon kapat', 'yol tarifini kapat'],
-      bilinmiyor: ['trafikte kalacağız'],
+      bilinmiyor: [
+        'trafikte kalacağız',
+        'planı sil',
+        'güzergah silindi mi',
+        'eski güzergahlar silinmiyor',
+        'intikal raporunu sil',
+        'güzergahı Silifke’ye çevir',
+        'intikalde silahlar emniyette',
+        'intikal silsilesi',
+        'rotada silindir çalışıyor',
+        'rota kaldırıldı mı',
+        'güzergahı kaldırımdan geçirme'
+      ],
       brifing: ['ortalama hızımız kaç', 'kaç kilometre gittik', 'işler nasıl gidiyor'],
       hava: ['hava durumunu söyler misin', 'yol durumu nasıl'],
       yardim: ['asistan yardım et'],

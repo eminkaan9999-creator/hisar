@@ -110,7 +110,7 @@ async function cikisTasi(k, geride, P, adP, oto, sabit) {
       P.splice(g ? 1 : P.length - 1 - geride, geride);
       dzKodla(P);
     }
-    if (!(await dzKaydet(P, { sessiz: 1, sabit: sabit || (!!oto && d <= CIKIS.sormadan) }))) return false;
+    if (!(await dzKaydet(P, { sessiz: 1, sabit: sabit || (!!oto && d <= CIKIS.sormadan), oto }))) return false;
     store.set('it_ycn', Object.assign(kayit, { p: noktaYeri(0) }));
     if (!oto || !ayniYer) toast('YÇN bulunduğunuz yer yapıldı: ' + ad(0));
     if (pencereAcikMi('ovNot')) notAcHava();
@@ -435,6 +435,7 @@ async function cikisOto(not) {
   const an = Date.now();
   if (YCO.is || CIKIS.is || CIKIS.hazir || RC.ilk !== 0 || document.hidden) return;
   if (watchId != null || CS.izle || CS.es || AR.w != null || CK.w != null || an - YCO.arac < 300000) return;
+  if (CS.eskiRota && !not) return; // ana ekrandan kalkmış eski güzergahın çıkışı sorulmaz, taşınmaz (155)
   if (!not && (an < YCO.sonra || an - YCO.t < 6000 || an - YCO.bak < 5000)) return;
   YCO.bak = an;
   if (ycoMesgul() || !ycoIs(cikisAnlik(20000))) return;

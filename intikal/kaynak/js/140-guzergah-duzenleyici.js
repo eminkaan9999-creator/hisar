@@ -235,6 +235,7 @@ function dzBildiri(html, birak) {
 }
 // Düzenleyiciyi açar: kaydedilmemiş taslak aynı güzergaha dayanıyorsa geri getirilir (not: geri getirme bildirisinin yerine yazılacak HTML)
 function dzAc(not) {
+  if (PTS.length < 2) return plAc(); // güzergah silindi (155): yenisi Planlar'dan kurulur
   let bildiri = null;
   if (DZ.kirli && DZ.taslak && DZ.pv === CFG.pv) bildiri = 'geri';
   else {
@@ -256,6 +257,7 @@ function dzAc(not) {
   dzListe();
   if (Date.now() - GZ.okunduT > 10000) gzOku(); // başka telefonda değişmiş olabilir: liste yenilenir
   gizle($('dzBasB'), !cikisDegisir()); // hareketten sonra çıkış noktası değişmez (392)
+  gzSilDugme(); // 155
   if (DZ.ara) DZ.ara.temizle();
   menuDurum('dzSurB', DZ.surukle);
   pencereAc('ovDz');
@@ -894,13 +896,13 @@ async function dzGuncelKaydet(P, sec) {
 // bütün telefonlara gönderir. sec.uzak: başka telefondan gelen kaydın sürümü. sec.sessiz: gönderim beklenmez, bildirim yazılmaz (392).
 // sec.sabit: haritanın görünüşü değişmez. sec.yeni: başka telefonda kurulan yeni intikal. sec.prog: güzergah gidilen yola uyarlandı (393),
 // aracın yeni çizgideki yeri (m). sec.birles: başka telefonun değişikliğiyle birleştirildi (150); sec.birlesti: birleştirildiği yazılsın.
-// sec.n: güzergahla giden bilgiler (CFG.n) içinde değişecek alanlar (252). sec.yazi: "Güzergah güncellendi" yerine yazılacak bildirim.
+// sec.oto: değişikliği telefon kendiliğinden yaptı (392). sec.n: güzergahla giden bilgiler (CFG.n) içinde değişecek alanlar (252). sec.yazi: "Güzergah güncellendi" yerine yazılacak bildirim.
 // P: her nokta bugünkü listedeki sırasını _id olarak taşır.
 async function dzKaydet(P, sec) {
   sec = sec || {};
   P = P || DZ.taslak;
   if (!P || P.length < 2) return false;
-  if (!sec.uzak && sec.prog == null && !sec.birles) gzTabanYaz(); // gönderilemezse başka telefonun değişikliğiyle birleştirilir (150)
+  if (!sec.uzak && sec.prog == null && !sec.birles) gzTabanYaz(sec.oto); // gönderilemezse başka telefonun değişikliğiyle birleştirilir (150)
   // düzenleyicide kaydedilmemiş değişiklikler, güzergah başka yoldan değişince (başka telefon, YÇN'nin kendiliğinden taşınması, iğne
   // sürükleme) kaybolmaz: yeni listenin üstüne taşınır (v259)
   const taslak =
@@ -937,6 +939,8 @@ async function dzKaydet(P, sec) {
     if (ni >= 0 && !P[ni]._yeniKonum) po[ni] = CFG.po[pi];
   });
   const gece = !sec.uzak && P.some(p => +p[6] === 2 && +((p._id != null && PTS[p._id]) || [])[6] !== 2);
+  // elle değiştirilen güzergah eski değildir (155); öbür telefondan gelende yalnız ucu değiştiyse telefon taşımıştır (392)
+  const elle = sec.uzak ? !gzUcFarki(P, PTS) : sec.prog == null && !sec.oto;
   PTS = P.map(p => p.slice(0, 7));
   CFG.p = PTS;
   if (sec.n) Object.assign((CFG.n = CFG.n || {}), sec.n);
@@ -948,6 +952,8 @@ async function dzKaydet(P, sec) {
   // kendiliğinden değişiklik (393) hangi sürümün üstüne yapıldı: gönderilemezse, sunucuda ondan yeni bir kayıt varsa o geçerlidir (150)
   const oto = sec.prog == null || sec.uzak ? 0 : gzBekliyor() ? GZ.oto : +CFG.pv || 1;
   CFG.pv = sec.uzak || gzSurum();
+  store.del('it_gzSil'); // yeni güzergah (155)
+  if (elle || sec.el) store.set('it_gzEl', Math.max(elle ? CFG.pv : 0, sec.el || 0));
   gzOtoYaz(oto);
   store.set('it_cfg', CFG);
   saveProg();
@@ -1246,8 +1252,17 @@ async function dzBurayaDurak(ll) {
     toast('Güzergahı değiştirme yetkiniz yok');
     return;
   }
-  if (!(await onay('Buraya durak ekle', 'Bu konum güzergaha yeni kontrol noktası olarak eklensin mi?', { evet: 'Durak ekle' }))) return;
+  // güzergah yokken bu noktayla yeni plan açılır (155)
+  if (
+    PTS.length > 1 &&
+    !(await onay('Buraya durak ekle', 'Bu konum güzergaha yeni kontrol noktası olarak eklensin mi?', { evet: 'Durak ekle' }))
+  )
+    return;
   const ad = (await yerAdi(ll, 12, ['town', 'city', 'county', 'village'])) || 'Yeni nokta';
+  if (PTS.length < 2) {
+    plDuzen(plYeni());
+    return plNoktaEkle(ll, ad);
+  }
   const n = await gzrAdSor('Yeni durak', 'Durak güzergaha en uygun sıraya eklenir ve kaydedilir.', ad, 'Ekle ve kaydet');
   if (n === null) return;
   const P = dzKopya();

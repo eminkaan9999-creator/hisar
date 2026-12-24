@@ -550,7 +550,8 @@ function formOtoDeger(a) {
   }
   if (a.oto === 'guz') {
     try {
-      return ar.tur === 'bagimsiz' && ar.varis ? 'Birlik → ' + ar.varis : ad(0) + ' – ' + ad(last());
+      if (ar.tur === 'bagimsiz' && ar.varis) return 'Birlik → ' + ar.varis;
+      return PTS.length > 1 ? ad(0) + ' – ' + ad(last()) : ''; // güzergah yoksa (155) elle yazılır
     } catch (_) {
       return '';
     }

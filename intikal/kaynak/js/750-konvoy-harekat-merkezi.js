@@ -152,7 +152,7 @@ function hxAc() {
         '</div><div class="harita-kap hm-harita"><div class="harita" id="hxMap" role="region" aria-label="Konvoy haritası"></div>' +
         '<div class="harita-dip"><div class="serit uyari" id="hxRotaYok" hidden>' +
         ik('rota') +
-        'Güzergah yüklenmedi</div><div class="serit" id="hxDurum" hidden></div></div><div class="harita-kose"><button type="button" class="kose-dugme" data-is="sigdir" aria-label="Haritayı sığdır">' +
+        'Güzergah yok</div><div class="serit" id="hxDurum" hidden></div></div><div class="harita-kose"><button type="button" class="kose-dugme" data-is="sigdir" aria-label="Haritayı sığdır">' +
         ik('sigdir') +
         '</button></div></div>' +
         '<section class="hm-araclar" aria-labelledby="hxListeB"><h3 class="bolum-bas" id="hxListeB">Araçlar</h3><div id="hxListe"></div></section>' +
@@ -241,19 +241,20 @@ function hxAcildi() {
   } catch (_) {}
 }
 /* Güzergahı ve durakları çizer: açılınca, bir nokta geçilince, sıradaki değişince ya da güzergah değişince. v258'de yalnız açılışta
-   çiziliyordu: pencere açık dururken geçilen nokta haritada hâlâ sıradaki görünüyordu */
+   çiziliyordu: pencere açık dururken geçilen nokta haritada hâlâ sıradaki görünüyordu. Eski güzergah (155) burada da çizilmez */
 function hxDurakCiz() {
+  const var_ = R.length > 1 && !gzGecmis();
   let sira = -1;
   try {
     sira = onNokta();
   } catch (_) {}
-  const dk = R.length > 1 ? [R.length, CUM[CUM.length - 1], sira, [...gecilen], WPD.map((_, k) => ad(k))].join() : '-';
+  const dk = var_ ? [R.length, CUM[CUM.length - 1], sira, [...gecilen], WPD.map((_, k) => ad(k))].join() : '-';
   if (dk === HM.dk) return;
   HM.dk = dk;
   HM.rota = null;
   HM.dl.clearLayers();
   try {
-    if (R.length > 1) {
+    if (var_) {
       const rn = L.svg();
       L.polyline(R, { className: 'hm-rota-kenar', weight: 7, renderer: rn, interactive: false }).addTo(HM.dl);
       HM.rota = L.polyline(R, { className: 'hm-rota', weight: 4, renderer: rn, interactive: false }).addTo(HM.dl);
@@ -290,7 +291,7 @@ function hxDurakCiz() {
 // Haritanın köşesindeki durum: "Canlı" yalnız konum gelirken; kesilince son konumun saati, konaklamada kalkış saati; gösterecek bir şey yoksa
 // görünmez. v258'de hep "Canlı" yazıyordu
 function hxDurumYaz(S) {
-  const m = !varisVar() && !gorVaris() && yolMola(),
+  const m = !gzGecmis() && !varisVar() && !gorVaris() && yolMola(),
     kes = yayinKesik(),
     canli = S.some(r => !r.kopuk && r.d[0] !== 'var' && Date.now() - r.o.t < 5 * 60000);
   htmlYaz(
@@ -419,9 +420,10 @@ function hxGuncelle() {
     okunmadi = !S.length && (AR.hata || !AR.okundu); // "araç yok" ancak liste okununca söylenir
   yaz($('hxA'), okunmadi ? '–' : String(nA || S.length));
   yaz($('hxAa'), nA || !S.length ? 'Araç' : 'Kişi');
+  const gecmis = gzGecmis(); // geçmişte kalan intikalin (155) hızı, kalan yolu yazılmaz
   let oh = null;
   try {
-    oh = intikalOzet().oh || null;
+    oh = (!gecmis && intikalOzet().oh) || null;
   } catch (_) {}
   if (!oh) {
     const Y = S.filter(r => !r.kopuk && r.o.sp > 1.5);
@@ -433,7 +435,7 @@ function hxGuncelle() {
     va = null;
   try {
     // konum kesikken kalan yol ve varış saati uydurulmaz: 25 dakika susan konvoya geçmiş bir varış saati yazılıyordu (v259)
-    if (R.length && !yayinKesik()) {
+    if (R.length && !gecmis && !yayinKesik()) {
       kal = varisVar() || gorVaris() ? 0 : Math.max(0, CUM[CUM.length - 1] - prog) / 1000;
       const e = eta(last());
       // yolda konvoy yokken "şimdi çıkılsa" saati varış diye yazılmaz (v259)

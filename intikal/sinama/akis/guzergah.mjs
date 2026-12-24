@@ -23,6 +23,19 @@
 //   node sinama/akis/guzergah.mjs sure        yolun kendi hızı (v260): dağ yolunda varış geç, ana ekran ve plan aynı süreyi yazar; önceden saklanan
 //                                             yolun hızı bir kez sorulur; otoyolda da konvoy hızı, yola çıkınca varış öne gelmez
 //   node sinama/akis/guzergah.mjs otuz        30 duraklı güzergah: açılış süresi, uzun listede kendiliğinden kayan sürükleme, paylaşımsız kayıt
+//   node sinama/akis/guzergah.mjs sil         "Güzergahı sil" (v266): ana ekrandan, haritadan; öbür telefonlardan da kalkar, yeniden açılınca
+//                                             gelmez; çekim yokken; yoldaki intikalinki silinmez; kendiliğinden taşınan YÇN geri getirmez
+//   node sinama/akis/guzergah.mjs silsoru     silinirken başka telefondan yeni intikal gelirse o silinmez, yeniden sorulur
+//   node sinama/akis/guzergah.mjs eski        yarım kalan, başlatılmayan, konaklayan ve biten intikalin güzergahı ana ekranda ne zaman durur
+//   node sinama/akis/guzergah.mjs eskidiger   izlenen ya da başka telefonun bitirdiği intikalin güzergahı, dönüşü açılan güzergah ne zaman eskidir
+//   node sinama/akis/guzergah.mjs izlekal     izlemesi açık kalmış telefon: yolda konvoy yokken izleme biter, eski güzergah kalkar; sonraki
+//                                             konvoy kendiliğinden izlenir; konvoya katılıp ayrılan araç
+//   node sinama/akis/guzergah.mjs silyol      silme, telefonun başında biri iş yaparken gelir: "Yola çık", dönüş, haritadan durak seçme
+//   node sinama/akis/guzergah.mjs silplan     konvoy yoldayken sonraki intikalin planı silinir; yoldaki, izleyen, biten intikal bozulmaz
+//   node sinama/akis/guzergah.mjs silbos      güzergahı silinen telefonda "Tümü"ndeki her satır, düğmeler, sesli sorular, canlı konum ve
+//                                             konvoya katılmak hatasızdır
+//   node sinama/akis/guzergah.mjs plansil     planları silme: karttan, "Hepsini sil", çekim yokken, başkasınınki; silinen geri gelmez
+//   node sinama/akis/guzergah.mjs plankopya   kendiliğinden kaydedilen kopya güzergahla birlikte silinir, elle kaydedilen durur
 //   seçenekler: --v220=<içinde intikal/index.html olan v220 kökü> (ya da HISAR_V220)   --kok=<sınanan kök>
 //               --ekran=<ekran görüntüsü klasörü> (varsayılan sinama/akis/cikti/guzergah/ekran)   --gor (tarayıcıyı görünür aç)
 //
@@ -53,8 +66,10 @@ import {
   MENU,
   anaEkran,
   satirCoz,
-  mesafe
+  mesafe,
+  dokun
 } from '../dunya.mjs';
+import { aracOlarakKatil } from './konvoy-yardimci.mjs';
 
 const BURASI = path.dirname(fileURLToPath(import.meta.url));
 const arg = ad => {
@@ -90,13 +105,18 @@ function toastGozcu() {
 const toastSay = t => t.page.evaluate(() => (window.__toastlar || []).length);
 /** `sonra` sırasından sonra gelen, kalıba uyan bildirimi bekler; metni döndürür. */
 async function toastBekle(t, kalip, sonra = 0, zamanAsimi = 20000) {
-  return bekle(
-    async () => {
-      const L = await t.page.evaluate(() => window.__toastlar || []);
-      return L.slice(sonra).find(m => kalip.test(m)) || null;
-    },
-    { zamanAsimi, aciklama: t.ad + ': bildirim bekleniyor ' + kalip }
-  );
+  let L = [];
+  try {
+    return await bekle(
+      async () => {
+        L = (await t.page.evaluate(() => window.__toastlar || [])).slice(sonra);
+        return L.find(m => kalip.test(m)) || null;
+      },
+      { zamanAsimi }
+    );
+  } catch (_) {
+    throw new Error(t.ad + ': ' + kalip + ' bildirimi beklenirken gelenler: ' + JSON.stringify(L));
+  }
 }
 /** İki kare bekler (çizimin oturması için). */
 const kare = t => t.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -1005,7 +1025,7 @@ async function plan(o) {
   await duzenleyiciAc(A);
   await p.click('#dzPlanB');
   await pencereBekle(A, 'ovPlan');
-  await p.waitForFunction(() => /Henüz kayıtlı plan yok/.test(document.getElementById('plIc').textContent), null, { timeout: 20000 });
+  await p.waitForFunction(() => /Kayıtlı plan yok/.test(document.getElementById('plIc').textContent), null, { timeout: 20000 });
   dogrula(/Aktif güzergah · 4 nokta · Gidiş/.test(await p.textContent('#plIc')), 'aktif güzergah kartı görünmeli');
   await ekran(o, A, 'plan-liste-bos');
 
@@ -1023,7 +1043,7 @@ async function plan(o) {
   await p.click('[data-is="plYukle"]');
   await p.waitForFunction(() => /Planlar yükleniyor/.test(document.getElementById('plIc').textContent), null, { timeout: 5000 });
   await ekran(o, A, 'plan-liste-yukleniyor');
-  await p.waitForFunction(() => /Henüz kayıtlı plan yok/.test(document.getElementById('plIc').textContent), null, { timeout: 30000 });
+  await p.waitForFunction(() => /Kayıtlı plan yok/.test(document.getElementById('plIc').textContent), null, { timeout: 30000 });
   yavas.kaldir();
   adim('plan listesi: boş durum, okuma hatası ve yeniden deneme');
 
@@ -1501,9 +1521,18 @@ async function dur(o) {
     await ekran(o, D, 'dur-ileride');
     await p.click('#durTamam');
     await kapaliBekle(D, 'ovDur');
-    dis.ayar.hava = 'sahte';
     adim('ileride elverişsiz hava: şerit ve elle açılan pencere (kendiliğinden açılmadı)');
     await takipDurdur(D);
+
+    // güzergah silinince onun havasını anlatan şerit de kalkar (155, v266)
+    dogrula(await p.evaluate(() => !document.getElementById('durSerit').hidden), 'silmeden önce şerit durmalıydı');
+    await anadanSil(D);
+    await bekle(() => p.evaluate(() => document.getElementById('durSerit').hidden), {
+      zamanAsimi: 6000,
+      aciklama: 'güzergah silindi, hava şeridi kaldı'
+    });
+    dis.ayar.hava = 'sahte';
+    adim('güzergah silinince hava şeridi kalktı');
   } finally {
     o.sunucu.havaGozlem = eskiGozlem;
     dis.hava = { sicaklik: 12, kod: 2, yagis: 0, kar: 0, gorus: 24140, ruzgar: 9 };
@@ -2122,6 +2151,1463 @@ async function otuz(o) {
   await o.kapat(T);
 }
 
+// ─────────────────────────────────────────── 12) silme ve eski güzergah (v266) ───────────────────────────────────────────
+
+const SAAT = 3600e3,
+  GUN = 24 * SAAT;
+const CIKIS_YERI = [ORNEK_NOKTALAR[0][4], ORNEK_NOKTALAR[0][5]];
+/** Güzergah satırı: `yas` ms önce kurulmuş intikal. */
+const gKur = (o, K, yas, ek = {}) => {
+  const pv = Date.now() - yas;
+  gYaz(o.sunucu, K, satirSifrele(K, { pv, pts: ORNEK_NOKTALAR, n: { iid: pv, nv: pv, oto: 2, y: 'Merkez Kışla' }, ...ek }));
+  return pv;
+};
+/** Ana ekranın güzergah satırı, çöp kutusu, haritadaki güzergah ve ana düğmenin işi. */
+const anaHal = t =>
+  t.page.evaluate(() => {
+    const y = i => document.getElementById(i).textContent.replace(/\s+/g, ' ').trim();
+    return {
+      ust: y('agAd'),
+      alt: y('agAlt'),
+      cop: document.getElementById('gzAnaSil').offsetParent !== null,
+      ekran: ['ev', 'evh', 'arsiv', 'komutan'].filter(k => document.body.classList.contains(k)).join(),
+      harita: /YBN/.test(document.getElementById('map').textContent),
+      dugme: document.getElementById('anaYol').dataset.durum
+    };
+  });
+/** Satırda beklenen yazı çıkana dek bekler, ekranın hâlini döndürür. */
+async function anaBekle(t, ust, alt, zamanAsimi = 20000) {
+  let h = null;
+  try {
+    return await bekle(
+      async () => {
+        h = await anaHal(t);
+        return ust.test(h.ust) && (!alt || alt.test(h.alt)) ? h : null;
+      },
+      { zamanAsimi }
+    );
+  } catch (_) {
+    throw new Error(t.ad + ': ana ekranda ' + ust + (alt ? ' / ' + alt : '') + ' beklenirken: ' + JSON.stringify(h));
+  }
+}
+const YOK = /^Hazır güzergah yok$/,
+  AD = /^Çınarlı → Güneşli$/;
+/** Sonraki açılışlarda ana ekranın güzergah satırına yazılan adları sırayla toplar (window.__adlar). */
+const adlariIzle = t =>
+  t.context.addInitScript(() => {
+    window.__adlar = [];
+    new MutationObserver(() => {
+      const e = document.getElementById('agAd'),
+        m = e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
+      if (m && m !== window.__adlar[window.__adlar.length - 1]) window.__adlar.push(m);
+    }).observe(document, { childList: true, characterData: true, subtree: true });
+  });
+/** Vakti gelmemiş dönemsel okumaları ve gönderimleri şimdi yaptırır (000 agIsi). */
+const okumalar = t =>
+  t.page.evaluate(() => {
+    const asil = Date.now;
+    Date.now = () => asil() + 150000;
+    try {
+      agTik(true);
+    } finally {
+      Date.now = asil;
+    }
+  });
+/** Ana ekrandaki çöp kutusuyla siler; onay penceresinin yazısını döndürür. */
+async function anadanSil(t, evet = true) {
+  await dokun(t, '#gzAnaSil');
+  await pencereBekle(t, 'ovOnay');
+  const y = (await t.page.textContent('#ovOnay')).replace(/\s+/g, ' ');
+  await onayYanit(t, evet, /^Güzergah silinsin mi\?$/);
+  return y;
+}
+/** Boş plandan yeni plan kurar (yerler aranarak eklenir), kaydeder ve uygular; sayfa yenilenir. */
+async function yeniPlanUygula(t, ad, yerler) {
+  const p = t.page;
+  await menuSec(t, MENU.guzergah);
+  await pencereBekle(t, 'ovPlan'); // güzergah yokken "Güzergah ve planlar" Planlar'ı açar
+  await p.click('[data-is="plYeniB"]');
+  await p.waitForSelector('#plAd');
+  await p.fill('#plAd', ad);
+  for (const [i, y] of yerler.entries()) {
+    await p.fill('#plAra', y);
+    await p.press('#plAra', 'Enter');
+    await p.locator('#plSonuc .yrS', { hasText: y }).first().click();
+    await p.waitForFunction(n => document.querySelectorAll('#plNok .gzr-satir').length === n, i + 1);
+  }
+  const ts = await toastSay(t);
+  await p.click('[data-is="plKaydet"]');
+  await toastBekle(t, /^Plan kaydedildi/, ts);
+  await p.click('[data-is="plListe"]');
+  await t.yenilenmeBekle(async () => {
+    await p.locator('#plIc article.kart', { hasText: ad }).locator('[data-is="plUygulaB"]').click();
+    await onayYanit(t, true);
+  });
+}
+
+async function silme(o) {
+  const K = o.kurulumYeni(),
+    satir = () => gSatir(o.sunucu, K),
+    iid = gKur(o, K, 2 * GUN);
+  const [A, B, S] = [
+    await o.telefon('sil-A', K, { profil: KISILER.kurucu, kurucu: true, konum: CIKIS_YERI }),
+    await o.telefon('sil-B', K, { profil: KISILER.bolukKomutani, yetkili: true, konum: CIKIS_YERI }),
+    await o.telefon('sil-S', K, { profil: KISILER.nisanci, konum: CIKIS_YERI })
+  ];
+  for (const t of [A, B, S]) {
+    await bekle(async () => (((await t.depoOku('it_cfg')) || {}).n || {}).iid === iid, {
+      zamanAsimi: 20000,
+      aciklama: t.ad + ': satır okunmadı'
+    });
+    await anaBekle(t, AD, /km/);
+  }
+  dogrula((await anaHal(A)).cop && (await anaHal(B)).cop, 'güzergahın yanında çöp kutusu durmalı');
+  const yetki = await S.page.evaluate(() => {
+    const s = document.getElementById('bDuzenle');
+    return !s.hidden && !s.disabled && !s.classList.contains('menu-gizli');
+  });
+  dogrula((await anaHal(S)).cop === yetki, 'çöp kutusu düzenleme yetkisine uymalı: ' + yetki);
+  await ekran(o, A, 'sil-ana');
+
+  // Vazgeç hiçbir şeyi değiştirmez; onaylanınca bütün telefonlardan kalkar
+  const soru = await anadanSil(A, false);
+  dogrula(/Çınarlı → Güneşli Bütün telefonlardan kalkar\. Geri alınamaz\./.test(soru), 'onay penceresinin yazısı: ' + soru);
+  dogrula(AD.test((await anaHal(A)).ust) && !satir().sil, 'Vazgeç: güzergah durmalı');
+  let ts = await toastSay(A),
+    tb = await toastSay(B);
+  await anadanSil(A);
+  await toastBekle(A, /^Güzergah silindi · öbür telefonlardan da kalkıyor$/, ts);
+  const once = await anaBekle(A, YOK);
+  dogrula(
+    !once.cop && !once.harita && once.dugme === 'sec' && once.ekran === 'ev',
+    'silinen güzergahtan iz kalmamalı: ' + JSON.stringify(once)
+  );
+  const g = satir();
+  dogrula(
+    g.sil === 1 && g.pts.length === 4 && g.n.iid === iid && g.n.y === 'Merkez Kışla' && !g.n.arac.some(a => a.plaka || a.kom),
+    'satırda silindi yazmalı, noktalar biçim için durmalı: ' + JSON.stringify([g.sil, g.pts.length, g.n])
+  );
+  await ekran(o, A, 'sil-bos');
+  for (const t of [B, S]) {
+    await donus(t);
+    await anaBekle(t, YOK);
+  }
+  await toastBekle(B, /^Güzergah başka telefonda silindi$/, tb);
+  adim('ana ekrandaki çöp kutusu: Vazgeç, onay; üç telefondan da kalktı, satırda "sil" yazıyor');
+
+  // daha güncellenmemiş telefon silmeyi bilmez: açılınca YÇN'yi kendiliğinden taşıyıp güzergahı satıra yeniden yazar. Silme geçerli kalır
+  const bilmeyen = kopya(satir());
+  delete bilmeyen.sil;
+  bilmeyen.pts[0][4] += 0.004;
+  bilmeyen.pv = Date.now() + 1000;
+  gYaz(o.sunucu, K, satirSifrele(K, bilmeyen));
+  await donus(A);
+  await bekle(() => satir().sil === 1, { zamanAsimi: 20000, aciklama: 'eski sürümün taşıdığı YÇN silineni geri getirmemeli' });
+  dogrula(satir().pts[0][4] === bilmeyen.pts[0][4], 'satırda yeni YÇN durmalı: yoksa eski sürüm yeniden taşır');
+  for (const t of [B, S]) await donus(t);
+  await A.page.waitForTimeout(1500);
+  for (const t of [A, B, S]) dogrula(YOK.test((await anaHal(t)).ust), t.ad + ': silinen güzergah geri gelmemeli');
+  adim('güncellenmemiş telefonun kendiliğinden taşıdığı YÇN silineni geri getirmedi');
+
+  // uygulama yeniden açılınca aynı ekran, başka yazı görünüp kaybolmadan; güzergahsız telefonda ana işler hatasız açılır
+  const notu = JSON.stringify((await A.depoOku('it_cfg')).n);
+  await adlariIzle(A);
+  await A.git();
+  await anaBekle(A, YOK);
+  await A.page.waitForTimeout(6000); // 4. saniyede satır yeniden okunur
+  dogrula(
+    JSON.stringify(await anaHal(A)) === JSON.stringify(once),
+    'yeniden açılınca ekran değişmemeli: ' + JSON.stringify(await anaHal(A))
+  );
+  dogrula(JSON.stringify((await A.depoOku('it_cfg')).n) === notu, 'yeniden açılınca kayıt değişmemeli');
+  const yazilan = await A.page.evaluate(() => window.__adlar);
+  dogrula(yazilan.join('|') === once.ust, 'açılışta başka yazı görünmemeli: ' + yazilan.join(' | '));
+  for (const [is, pen] of [
+    ['#bNot', 'ovNot'],
+    ['#anaYol', 'ovYolaCik']
+  ]) {
+    await dokun(A, is);
+    await pencereBekle(A, pen);
+    await A.page.evaluate(i => pencereKapat(i), pen);
+    await kapaliBekle(A, pen);
+  }
+  adim('yeniden açılınca güzergah geri gelmedi; bilgi notu ve "Yola çık" güzergahsız açılıyor');
+
+  // öbür telefonda kurulan yeni plan yüklenir
+  await yeniPlanUygula(B, 'Köprü intikali', ['Taşköprü', 'Güneşli']);
+  dogrula(
+    await B.page.evaluate(() => getComputedStyle(document.getElementById('hat')).visibility === 'visible'),
+    'yeni güzergahın yol çizgisi görünmeli'
+  );
+  ts = await toastSay(A);
+  await donus(A);
+  await toastBekle(A, /^Yeni intikal güzergahı yüklendi$/, ts);
+  dogrula((await anaBekle(A, /^Taşköprü → Güneşli$/, /km/)).cop, 'yeni güzergahta çöp kutusu yine durmalı');
+  dogrula(!satir().sil && !(await A.depoOku('it_gzSil')), 'yeni planla silme işareti kalkmalı');
+  adim('silindikten sonra öbür telefonda kurulan plan yüklendi');
+
+  // çekim yokken, haritadaki yapraktan silinir; o sırada öbür telefonda yalnız YÇN'si kendiliğinden taşınmış: silme geçerlidir
+  await cevrimdisi(A, true);
+  await dokun(A, '#anaGuz');
+  await dokun(A, '#gzSilB');
+  ts = await toastSay(A);
+  await onayYanit(A, true, /^Güzergah silinsin mi\?$/);
+  await toastBekle(A, /^Güzergah silindi · bağlantı gelince öbür telefonlardan da kalkacak$/, ts);
+  dogrula((await anaBekle(A, YOK)).ekran === 'ev' && !satir().sil, 'çekim yokken silinince ana ekrana dönülmeli');
+  const ycn = kopya(satir());
+  ycn.pts[0][2] = 'Taşköprü Girişi';
+  ycn.pts[0][4] += 0.004;
+  gYaz(o.sunucu, K, satirSifrele(K, { ...ycn, pv: Date.now() + 2000 }));
+  await cevrimdisi(A, false);
+  await bekle(() => satir().sil === 1, { zamanAsimi: 20000, aciklama: 'çekim gelince silme gönderilmeli' });
+  dogrula(YOK.test((await anaHal(A)).ust), 'kendiliğinden taşınan YÇN silineni geri getirmemeli: ' + (await anaHal(A)).ust);
+  await donus(B);
+  await anaBekle(B, YOK);
+  adim('çekim yokken silindi, bağlantı gelince öbürlerinden de kalktı; kendiliğinden taşınan YÇN güzergahı geri getirmedi');
+
+  // silindikten sonra öbür telefonda elle değiştirilip kaydedilen güzergah geri gelir
+  const elle = kopya(satir());
+  delete elle.sil;
+  elle.pts.splice(1, 0, ['YKN-1', 'YKN-1', 'Akpınar', '', ORNEK_NOKTALAR[1][4], ORNEK_NOKTALAR[1][5], 0]);
+  gYaz(o.sunucu, K, satirSifrele(K, { ...elle, pv: Date.now() + 3000 }));
+  ts = await toastSay(A);
+  await donus(A);
+  await toastBekle(A, /^Silinen güzergah yeniden açıldı$/, ts);
+  await anaBekle(A, /→ Güneşli$/, /km/);
+  await donus(B);
+  await anaBekle(B, /→ Güneşli$/, /km/);
+  adim('silindikten sonra elle değiştirilen güzergah geri geldi');
+
+  // yoldaki intikalin güzergahı silinmez: yürüten telefon satıra güzergahını yeniden yazar
+  await takipBaslat(B);
+  const yolda = kopya(satir());
+  gYaz(o.sunucu, K, satirSifrele(K, { ...yolda, sil: 1, pv: Date.now() + 4000 }));
+  await donus(B);
+  await bekle(() => !satir().sil, { zamanAsimi: 20000, aciklama: 'yoldaki telefon güzergahını satıra yeniden yazmalı' });
+  dogrula(
+    satir().pts.length === yolda.pts.length && adlar(await depoP(B)).length === yolda.pts.length,
+    'yoldaki intikalin noktaları durmalı'
+  );
+  // izleyen telefonda silme yoktur
+  await donus(A);
+  await izliyorMu(A);
+  dogrula(
+    !(await A.page.evaluate(() => ['gzAnaSil', 'gzIs', 'dzSil', 'akSil'].some(i => !document.getElementById(i).hidden))),
+    'izlerken silme düğmesi olmamalı'
+  );
+  await takipDurdur(B);
+  adim('yoldaki intikalin güzergahı silinmedi; izleyen telefonda silme düğmesi yok');
+
+  // sesli komut (yazılarak): yarıda bırakılan intikal silinir; izleyen telefonda da kalkar
+  await anaEkran(B);
+  await dokun(B, '#fAsist');
+  await B.page.waitForSelector('#asPanel.open');
+  await B.page.fill('#asGirdi', 'eski güzergahı sil');
+  await B.page.press('#asGirdi', 'Enter');
+  await onayYanit(B, true, /^Güzergah silinsin mi\?$/);
+  await bekle(() => satir().sil === 1, { zamanAsimi: 20000, aciklama: 'sesli komutla silinmeli' });
+  await B.page.evaluate(() => pencereKapat('asPanel'));
+  await anaBekle(B, YOK);
+  await donus(A);
+  const izleyen = await anaBekle(A, YOK, null, 40000);
+  dogrula(!/komutan/.test(izleyen.ekran), 'silinen intikalin izlemesi kapanmalı: ' + JSON.stringify(izleyen));
+  // sunucuda duran son yayını (çıkmış, durdurulmuş) silineni geri getirmez, izlemeyi yeniden açmaz
+  const ana = o.sunucu.satir(K.kimlik.kanal, ''),
+    son = { ...satirCoz(K, ana.veri), son: 1, t: Date.now(), kt: Date.now(), e: [{ k: 0, t: 'gec', ts: Date.now() - 300000 }] };
+  o.sunucu.tablo.konum.set(K.kimlik.kanal, { ...ana, veri: satirSifrele(K, son), t: new Date().toISOString() });
+  for (const t of [A, B, S]) {
+    await donus(t);
+    await okumalar(t);
+  }
+  await A.page.waitForTimeout(3500);
+  for (const t of [A, B, S]) {
+    const h = await anaHal(t);
+    dogrula(YOK.test(h.ust) && h.ekran === 'ev' && !h.harita, t.ad + ': silinen intikal geri gelmemeli: ' + JSON.stringify(h));
+  }
+  adim('sesli komut: yarıda bırakılan intikal silindi, izleyen telefonda da kalktı');
+  for (const t of [A, B, S]) await o.kapat(t);
+}
+
+/** Silme onaylanınca satırda başka intikal çıkar. */
+async function silmeSorusu(o) {
+  // kurulumdan gelen (kimliksiz) güzergah silinirken satırda başka intikal çıkarsa o silinmez: yüklenir, yeniden sorulur
+  const K = o.kurulumYeni(),
+    C = await o.telefon('silsoru-C', K, { profil: KISILER.kurucu, kurucu: true, konum: CIKIS_YERI });
+  await anaBekle(C, AD, /km/);
+  dogrula(!(((await C.depoOku('it_cfg')) || {}).n || {}).iid, 'bu denemede güzergahın kimliği bilinmemeli');
+  await dokun(C, '#gzAnaSil');
+  await pencereBekle(C, 'ovOnay');
+  const uzak = ['Dereköy', 'Ilıca', 'Taşköprü'].map((ad, i) => ['', '', ad, '', 40.2 + i / 5, 35.2, 0]);
+  gKur(o, K, 0, { pts: [...ORNEK_NOKTALAR.slice(0, 3), ...uzak] });
+  const ts = await toastSay(C);
+  await onayYanit(C, true, /^Güzergah silinsin mi\?$/);
+  await toastBekle(C, /^Bu arada başka telefonda kurulan güzergah yüklendi\. Silmek için yeniden dokunun$/, ts);
+  await anaBekle(C, /^Çınarlı → Taşköprü$/, /km/);
+  dogrula(!gSatir(o.sunucu, K).sil, 'sorulmayan güzergah silinmemeli');
+  await anadanSil(C);
+  await anaBekle(C, YOK);
+  adim('silinirken gelen yeni intikal silinmedi, yeniden soruldu');
+
+  // başka telefonda elle yalnız çıkışı değiştirilen güzergah (satırda el) geri gelir
+  const elle = kopya(gSatir(o.sunucu, K)),
+    ts2 = await toastSay(C);
+  delete elle.sil;
+  elle.pts[0][4] += 0.004;
+  elle.el = elle.pv = Date.now() + 1000;
+  gYaz(o.sunucu, K, satirSifrele(K, elle));
+  await donus(C);
+  await toastBekle(C, /^Silinen güzergah yeniden açıldı$/, ts2);
+  await anaBekle(C, /^Çınarlı → Taşköprü$/, /km/);
+  adim('elle çıkışı değiştirilen güzergah geri geldi');
+
+  // çekim yokken silinen güzergahla o sırada başka telefonda yola çıkılmış: yoldaki intikal silinmez, silen telefonda geri gelir
+  const D = await o.telefon('silsoru-D', K, { profil: KISILER.bolukKomutani, yetkili: true, konum: CIKIS_YERI });
+  await anaBekle(D, /^Çınarlı → Taşköprü$/, /km/);
+  await cevrimdisi(C, true);
+  await anadanSil(C);
+  await anaBekle(C, YOK);
+  await takipBaslat(D);
+  await cevrimdisi(C, false);
+  await C.page.waitForTimeout(1500);
+  await donus(D);
+  await donus(C);
+  await bekle(async () => /Taşköprü/.test((await anaHal(C)).ust), {
+    zamanAsimi: 30000,
+    aciklama: 'yoldaki intikal silen telefonda da görünmeli'
+  });
+  await bekle(() => !gSatir(o.sunucu, K).sil, { zamanAsimi: 20000, aciklama: 'yoldaki intikalin satırı silinmiş kalmamalı' });
+  dogrula((await D.depoOku('it_takip')) === 1 && adlar(await depoP(D)).length === 6, 'yoldaki intikal bozulmamalı');
+  adim('yolda olan intikal, çekimsiz telefonda silinse de durdu');
+  for (const t of [C, D]) await o.kapat(t);
+}
+
+/** Yarım kalan (varış yok) ya da biten intikalin telefondaki kaydı; son iz `son` saat önce. */
+const yarimKayit = (son, ek = []) => {
+  const an = Date.now(),
+    bas = an - (son + 2) * SAAT;
+  return {
+    it_basT: bas,
+    it_sonFix: { ll: [39.68, 34.32], t: an - son * SAAT, sp: 0 },
+    it_s_G: { p: 12000, g: [0], e: [{ k: 0, t: 'gec', ts: bas }, ...ek], it: [], sil: [] }
+  };
+};
+const bitenKayit = son => {
+  const an = Date.now(),
+    e = [0, 1, 2, 3].map(k => ({ k, t: k === 3 ? 'var' : 'gec', ts: an - (son + 3 - k) * SAAT }));
+  return {
+    it_basT: e[0].ts,
+    it_sonFix: { ll: ORNEK_NOKTALAR[3].slice(4, 6), t: e[3].ts, sp: 0 },
+    it_s_G: { p: 1e9, g: [0, 1, 2, 3], e, it: [], sil: [] }
+  };
+};
+
+/** Bugün konvoya katılmış bir araç koyar (güzergahın üstünde duruyor), Harekât Merkezi'nde ve Konvoy durumunda yazanları okur. */
+async function merkezHal(o, t, K) {
+  const kanal = K.kimlik.kanal,
+    an = Date.now(),
+    [, , , , e0, b0] = ORNEK_NOKTALAR[1],
+    v = {
+      c: 'arac01',
+      ad: 'Uzm.Çvş.Murat Er',
+      plaka: '06 TNK 017',
+      tur: 'konvoy',
+      ll: [e0, b0],
+      sp: 0,
+      acc: 8,
+      t: an,
+      dur0: an - 6e5,
+      yt: an
+    };
+  o.sunucu.tablo.konum.set(kanal + 'v' + v.c, {
+    kanal: kanal + 'v' + v.c,
+    veri: satirSifrele(K, v),
+    t: new Date(an).toISOString(),
+    sil_h: null
+  });
+  await menuSec(t, MENU.harekatMerkezi);
+  await pencereBekle(t, 'hxOv');
+  await t.page.waitForFunction(() => document.querySelector('#hxListe .satir'), null, { timeout: 15000 });
+  const m = await t.page.evaluate(() => ({
+    cizgi: document.querySelectorAll('#hxMap .hm-rota').length,
+    nokta: document.querySelectorAll('#hxMap .isaret').length,
+    yok: !document.getElementById('hxRotaYok').hidden,
+    kalan: document.getElementById('hxK').textContent,
+    hiz: document.getElementById('hxH').textContent,
+    satir: document.getElementById('hxListe').innerText
+  }));
+  await t.page.evaluate(() => (pencereKapat('hxOv'), kdAc()));
+  await pencereBekle(t, 'ovKd');
+  await t.page.waitForSelector('#kdListe .kon-arac');
+  m.satir = (m.satir + ' · ' + (await t.page.innerText('#kdListe'))).replace(/\s+/g, ' ');
+  await t.page.evaluate(() => pencereKapat('ovKd'));
+  await kapaliBekle(t, 'ovKd');
+  return m;
+}
+
+async function eski(o) {
+  const ac = async (ad, yas, depo, sec = {}) => {
+    const K = o.kurulumYeni();
+    if (yas) gKur(o, K, yas);
+    const t = await o.telefon('eski-' + ad, K, { profil: KISILER.kurucu, kurucu: true, konum: CIKIS_YERI, depo, ...sec });
+    t.K = K;
+    return t;
+  };
+  const HAZIR = /^Yeni intikale hazır$/;
+  // yarım kalan intikal altı saat sonra ana ekrandan ve haritadan kalkar; satırına dokununca durur
+  const Y = await ac('yarim', 0, yarimKayit(7));
+  const h = await anaBekle(Y, HAZIR, /^Yarım kalan: Çınarlı → Güneşli$/);
+  dogrula(!h.harita && h.cop && h.dugme === 'sec', 'yarım kalan eski intikal haritada durmamalı: ' + JSON.stringify(h));
+  await ekran(o, Y, 'eski-ana');
+  // açılışta önce eski güzergahın adı yazıp sonra değişmez
+  await adlariIzle(Y);
+  await Y.git();
+  await anaBekle(Y, HAZIR);
+  await Y.page.waitForTimeout(2500);
+  const yazilan = await Y.page.evaluate(() => window.__adlar);
+  dogrula(yazilan.length && !yazilan.some(x => /Çınarlı/.test(x)), 'açılışta eski güzergah görünüp kaybolmamalı: ' + yazilan.join(' | '));
+  // arama ekranında da eski güzergahın noktaları listelenmez; adı yazılınca bulunur
+  await dokun(Y, '#araAc');
+  await pencereBekle(Y, 'ovAra');
+  dogrula(!/kontrol noktaları|Geçilen/.test(await Y.page.textContent('#ovAra')), 'aramada eski güzergahın noktaları durmamalı');
+  dogrula(!(await Y.page.evaluate(() => yolumVar())), 'akaryakıt ve mola yeri eski güzergahın üstünde aranmamalı');
+  dogrula((await Y.page.evaluate(() => havaYerleri().length)) === 1, 'hava eski güzergahın noktaları için alınmamalı');
+  await Y.page.evaluate(() => pencereKapat('ovAra'));
+  await kapaliBekle(Y, 'ovAra');
+  await dokun(Y, '#anaGuz');
+  await bekle(async () => (await anaHal(Y)).harita, { zamanAsimi: 8000, aciklama: 'satırına dokununca güzergah çizilmeli' });
+  dogrula(AD.test((await anaHal(Y)).ust) && (await Y.page.isVisible('#gzSilB')), 'açılan yaprakta güzergah ve silme düğmesi olmalı');
+  dogrula(await Y.page.evaluate(() => yolumVar()), 'haritada açılan güzergahın üstündekiler aranabilmeli');
+  await dokun(Y, '#evDon');
+  const g = await anaBekle(Y, HAZIR);
+  dogrula(!g.harita, 'ana ekrana dönünce çizgi yine kalkmalı');
+  // Harekât Merkezi de onu çizmez; bugün katılan aracın yeri eski intikale göre yazılmaz
+  const m = await merkezHal(o, Y, Y.K);
+  dogrula(m.cizgi === 0 && m.yok && m.kalan === '–' && m.hiz === '–', "Harekât Merkezi'nde eski güzergah durmamalı: " + JSON.stringify(m));
+  dogrula(
+    /06 TNK 017/.test(m.satir) && !/Sıradaki|YKN|YBN|ileride|geride|rota dışında/.test(m.satir),
+    'bugünkü aracın satırı eski intikale bakmamalı: ' + m.satir
+  );
+  await dokun(Y, '#anaYol');
+  await pencereBekle(Y, 'ovYolaCik');
+  const ilk = (await Y.page.locator('#ovYolaCik [data-satir]').first().textContent()).replace(/\s+/g, ' ');
+  dogrula(/Yarım kalan intikal/.test(ilk) && /Çınarlı → Güneşli/.test(ilk), '"Yola çık"ın ilk seçeneği yarım kalan intikal olmalı: ' + ilk);
+  await Y.page.click('#ovYolaCik [data-satir="eski"]');
+  await pencereBekle(Y, 'ovOnay');
+  dogrula(/yarım kalmış/.test(await Y.page.textContent('#ovOnay')), 'sürdürme sorusu: ' + (await Y.page.textContent('#ovOnay')));
+  await Y.page.click('#onH'); // öncekini sürdür
+  await takipBekle(Y);
+  dogrula(((await Y.depoOku('it_s_G')) || {}).p >= 12000, 'sürdürülen intikalin ilerlemesi durmalı');
+  await takipDurdur(Y);
+  await o.kapat(Y);
+  adim('yarım kalan intikal 6 saat sonra ana ekrandan kalktı; satırından görülüyor, "Yola çık"tan sürdürülüyor');
+
+  // daha eskimemiş, konaklayan ve bir haftadır başlatılmamış intikaller
+  const an = Date.now(),
+    kon = kalk => [{ k: 1, t: 'mx', ts: an - 14 * SAAT, kon: 1, kalk: an - kalk * SAAT, ll: [39.68, 34.32] }],
+    sonuc = [];
+  for (const [ad, yas, depo, ust, alt] of [
+    ['yeni', 0, yarimKayit(5), AD, null],
+    ['konak', 0, yarimKayit(14, kon(2)), AD, null],
+    ['konakEski', 0, yarimKayit(14, kon(7)), HAZIR, /^Yarım kalan: /],
+    ['hafta', 8 * GUN, undefined, HAZIR, /^Başlanmayan: Çınarlı → Güneşli$/],
+    ['dort', 4 * GUN, undefined, AD, /km/]
+  ]) {
+    const t = await ac(ad, yas, depo);
+    const x = await anaBekle(t, ust, alt);
+    dogrula(x.harita === (ust === AD), ad + ': haritadaki güzergah ana ekrana uymalı: ' + JSON.stringify(x));
+    sonuc.push(ad);
+    await o.kapat(t);
+  }
+  adim('eskimeyenler durdu, eskiyenler kalktı: ' + sonuc.join(', '));
+
+  // eski güzergah elle düzenlenip kaydedilince yeniden ana ekrana gelir, uygulama açılınca da durur
+  const E = await ac('elle', 8 * GUN);
+  await anaBekle(E, HAZIR, /^Başlanmayan: /);
+  await dokun(E, '#anaGuz');
+  await dokun(E, '#gzDuzB');
+  await pencereBekle(E, 'ovDz');
+  await E.page.fill('#dzListe .gzr-ad[data-i="1"]', 'Dereköy');
+  await E.page.click('#dzKaydet');
+  await kapaliBekle(E, 'ovDz');
+  await dokun(E, '#evDon');
+  await anaBekle(E, AD, /km/, 5000);
+  await E.git();
+  dogrula((await anaBekle(E, AD, /km/)).harita, 'elle düzenlenen güzergah haritada da durmalı');
+  await o.kapat(E);
+  adim('elle düzenlenen eski güzergah ana ekrana geri geldi');
+
+  // biten intikal: kartındaki düğme; bekleyen yeni intikal varsa silinince o yüklenir
+  const W = await ac('biten', 20 * 60000, bitenKayit(1));
+  await anaBekle(W, /^Çınarlı → Güneşli$/, /^Yeni intikal hazır$/, 30000);
+  dogrula(!(await anaHal(W)).cop, 'satırda yeni intikal yazarken çöp kutusu olmamalı');
+  await dokun(W, '#anaGuz');
+  await W.page.waitForSelector('#akSil', { state: 'visible' });
+  await dokun(W, '#akSil');
+  await pencereBekle(W, 'ovOnay');
+  const s = (await W.page.textContent('#ovOnay')).replace(/\s+/g, ' ');
+  dogrula(
+    /geçiş saatleri, bilgi notu ve intikal raporu da silinir\. Planlar'daki kopyası da silinir\./.test(s),
+    'biten intikalde soru: ' + s
+  );
+  let ts = await toastSay(W);
+  await W.page.click('#onE');
+  await toastBekle(W, /^Yeni intikal güzergahı yüklendi$/, ts);
+  const w = await anaBekle(W, AD, /km/);
+  dogrula(w.cop && !(await W.depoOku('it_gzYeni')) && !((await W.depoOku('it_s_G')) || {}).p, 'bekleyen intikal baştan başlamalı');
+  dogrula(!gSatir(o.sunucu, W.K).sil, 'bekleyen intikalin satırı silinmemeli');
+  await o.kapat(W);
+  adim('biten intikal kartından silindi, bekleyen yeni intikal yüklendi');
+}
+
+async function plansil(o) {
+  const K = o.kurulumYeni(),
+    noktalar = (n, d = 0) => ORNEK_NOKTALAR.slice(0, n).map(p => ({ ad: p[2], ll: [p[4] + d, p[5]], m: 0 })),
+    kurucuC = { ad: 'Tnk.Yzb. Kemal AYDIN', c: 'c1' };
+  let no = 0;
+  /** Planı sunucuya yazar (`oto` verilmezse v265 ve öncesinin kaydı). */
+  const planYaz = (ad, yas, ek = {}) => {
+    const id = 'sinama' + String(++no).padStart(4, '0'),
+      t = Date.now() - yas,
+      kanal = K.kimlik.kanal + 'p' + id;
+    o.sunucu.tablo.konum.set(kanal, {
+      kanal,
+      veri: satirSifrele(K, { id, ad, n: noktalar(2 + (no % 3), no / 50), a: [], t, s: 2, kim: kurucuC, ...ek }),
+      t: new Date(t).toISOString(),
+      sil_h: null
+    });
+    return id;
+  };
+  const adlari = () =>
+    o.sunucu
+      .satirlar(K.kimlik.kanal, 'p')
+      .map(s => satirCoz(K, s.veri).ad)
+      .sort()
+      .join(' | ');
+  const kartlar = t =>
+    t.page.evaluate(() =>
+      [...document.querySelectorAll('#plIc article.kart[data-id]')].map(k => k.querySelector('.kart-ad').firstChild.textContent.trim())
+    );
+  const kartBekle = (t, n) =>
+    t.page.waitForFunction(k => document.querySelectorAll('#plIc article.kart[data-id]').length === k, n, { timeout: 20000 });
+  const planlarAc = async t => {
+    await menuSec(t, MENU.guzergah);
+    if (!(await t.page.locator('#ovPlan.open').count())) await t.page.click('#dzPlanB');
+    await pencereBekle(t, 'ovPlan');
+  };
+  planYaz('Önceki güzergah (15.12.2026)', 9 * GUN);
+  planYaz('Çınarlı → Güneşli (21.12.2026)', 3 * GUN);
+  planYaz('Akpınar → Çınarlı (22.12.2026)', 2 * GUN, { oto: 1 });
+  planYaz('Çınarlı → Akpınar (20.11.2026)', 34 * GUN, { oto: 1 });
+  planYaz('Yarınki intikal', GUN);
+  planYaz('Çınarlı → Yeşiltepe (01.12.2026)', 23 * GUN, { oto: 0 }); // elle kaydedilmiş
+  planYaz('Bölük intikali', 40 * GUN);
+  const A = await o.telefon('plansil-A', K, { profil: KISILER.kurucu, kurucu: true, konum: CIKIS_YERI });
+  await planlarAc(A);
+  await kartBekle(A, 6);
+  const basliklar = await A.page.evaluate(() => [...document.querySelectorAll('#plIc .bolum-bas h3')].map(x => x.textContent));
+  dogrula(basliklar.join() === 'Kayıtlı planlar,Eski güzergahlar', 'liste ikiye ayrılmalı: ' + basliklar);
+  dogrula(
+    (await kartlar(A)).join(' | ') ===
+      'Yarınki intikal | Çınarlı → Yeşiltepe (01.12.2026) | Bölük intikali | Akpınar → Çınarlı (22.12.2026) | Çınarlı → Güneşli (21.12.2026) | Önceki güzergah (15.12.2026)',
+    'planların yeri: ' + (await kartlar(A)).join(' | ')
+  );
+  dogrula(!/(^|\D)0 (araç|personel)/.test(await A.page.textContent('#plIc')), 'olmayan araç ve personel yazılmamalı');
+  await bekle(() => !/20\.11\.2026/.test(adlari()), {
+    zamanAsimi: 10000,
+    aciklama: 'bir ayı geçen kendiliğinden kayıt sunucudan da kalkmalı'
+  });
+  await ekran(o, A, 'plansil-liste');
+  adim('liste: kayıtlı planlar ve eski güzergahlar ayrı; bir ayı geçen kendiliğinden kayıt kalktı');
+
+  let ts = await toastSay(A);
+  await A.page.click('[data-is="plEskiSil"]');
+  await onayYanit(A, true, /^3 eski güzergah silinsin mi\?$/);
+  await kartBekle(A, 3);
+  await toastBekle(A, /^3 güzergah silindi$/, ts);
+  dogrula(
+    adlari() === 'Bölük intikali | Yarınki intikal | Çınarlı → Yeşiltepe (01.12.2026)',
+    'yalnız eski güzergahlar silinmeli: ' + adlari()
+  );
+  adim('"Hepsini sil": üç eski güzergah sunucudan da silindi, elle kaydedilenler durdu');
+
+  // kartın çöp kutusu; çekim yokken de listeden hemen kalkar, bağlantı gelince sunucudan silinir
+  await cevrimdisi(A, true);
+  ts = await toastSay(A);
+  await A.page.locator('#plIc article.kart', { hasText: 'Bölük intikali' }).locator('[data-is="plSilK"]').click();
+  await onayYanit(A, true, /^Plan silinsin mi\?$/);
+  await kartBekle(A, 2);
+  await toastBekle(A, /^Plan silindi · bağlantı gelince öbür telefonlardan da kalkacak$/, ts);
+  dogrula(/Bölük intikali/.test(adlari()), 'çekim yokken sunucudaki kayıt durur');
+  await cevrimdisi(A, false);
+  await okumalar(A);
+  await bekle(() => !/Bölük intikali/.test(adlari()), { zamanAsimi: 15000, aciklama: 'bağlantı gelince sunucudan silinmeli' });
+  adim('çekim yokken silinen plan listeden hemen, bağlantı gelince sunucudan kalktı');
+
+  // başkasının planı: yalnız bu telefonun listesinden kalkar, öyle söylenir, yeniden okununca geri gelmez
+  const C = await o.telefon('plansil-C', K, { profil: KISILER.bolukKomutani, yetkili: true, konum: CIKIS_YERI });
+  await planlarAc(C);
+  await kartBekle(C, 2);
+  await C.page.locator('#plIc article.kart', { hasText: 'Yarınki intikal' }).locator('[data-is="plSilK"]').click();
+  await pencereBekle(C, 'ovOnay');
+  const soru = (await C.page.textContent('#ovOnay')).replace(/\s+/g, ' ');
+  dogrula(
+    /bu telefonun listesinden kalkar\. Bütün telefonlardan yalnız kaydeden \(Tnk\.Yzb\. Kemal AYDIN\) ya da kurucu silebilir\./.test(soru),
+    'başkasının planında soru: ' + soru
+  );
+  ts = await toastSay(C);
+  await C.page.click('#onE');
+  await toastBekle(C, /^Plan bu telefondan kaldırıldı; öbür telefonlardan yalnız kaydeden ya da kurucu silebilir$/, ts);
+  await C.page.evaluate(() => pencereKapat('ovPlan'));
+  await planlarAc(C);
+  await C.page.waitForTimeout(1500);
+  dogrula((await kartlar(C)).join() === 'Çınarlı → Yeşiltepe (01.12.2026)', 'kaldırılan plan geri gelmemeli: ' + (await kartlar(C)));
+  dogrula(/Yarınki intikal/.test(adlari()), 'başkasının planı sunucuda durmalı');
+  await o.kapat(C);
+  await o.kapat(A);
+  adim('başkasının planı yalnız bu telefonun listesinden kalktı');
+
+  // biten intikalin kendiliğinden konan kopyası: silinince geri konmaz; güzergah silinince kopyası da silinir
+  const Kb = o.kurulumYeni(),
+    planSay = () => o.sunucu.satirlar(Kb.kimlik.kanal, 'p').length,
+    D = await o.telefon('plansil-D', Kb, { profil: KISILER.kurucu, kurucu: true, konum: CIKIS_YERI, depo: bitenKayit(4), saat: true });
+  await D.page.clock.fastForward(25000); // açılıştan 20 sn sonra, sonra beş dakikada bir bakılır (370)
+  await bekle(() => planSay() === 1, { zamanAsimi: 30000, aciklama: "biten intikal Planlar'a kaydedilmeli" });
+  const kop = satirCoz(Kb, o.sunucu.satirlar(Kb.kimlik.kanal, 'p')[0].veri);
+  dogrula(
+    kop.oto === 1 && /^Çınarlı → Güneşli \(/.test(kop.ad),
+    'kendiliğinden konan kopya işaretli olmalı: ' + JSON.stringify([kop.ad, kop.oto])
+  );
+  await planlarAc(D);
+  await kartBekle(D, 1);
+  await D.page.click('[data-is="plSilK"]');
+  await onayYanit(D, true);
+  await bekle(() => planSay() === 0, { zamanAsimi: 10000, aciklama: 'kopya silinmeli' });
+  await D.page.evaluate(() => pencereKapat('ovPlan'));
+  for (let i = 0; i < 2; i++) {
+    await D.page.clock.fastForward(5 * 60000 + 1000);
+    await D.page.waitForTimeout(1500);
+  }
+  dogrula(planSay() === 0, 'silinen biten intikal yeniden kaydedilmemeli');
+  adim('silinen biten intikal beş dakikada bir yeniden kaydedilmedi');
+  await o.kapat(D);
+}
+
+/** Canlı satır: intikali bu denemede açılmayan bir telefon yürütmüş, son yayını `yas` ms önce (ek verilmezse bitişe varmış). */
+const anaYayin = (o, K, iid, yas, ek = {}) => {
+  const t = Date.now() - yas,
+    kanal = K.kimlik.kanal,
+    e = [0, 1, 2, 3].map(k => ({ k, t: k === 3 ? 'var' : 'gec', ts: t - (3 - k) * SAAT })),
+    o_ = { y: 'G', p: 1e6, g: [0, 1, 2, 3], e, ll: ORNEK_NOKTALAR[3].slice(4, 6), sp: 0, t, kt: t, sb: e[0].ts, cid: 'baska-telefon', iid };
+  o.sunucu.tablo.konum.set(kanal, { kanal, veri: satirSifrele(K, { ...o_, ...ek }), t: new Date(t).toISOString(), sil_h: null });
+};
+const iidBekle = (t, iid) =>
+  bekle(async () => (((await t.depoOku('it_cfg')) || {}).n || {}).iid === iid, {
+    zamanAsimi: 20000,
+    aciklama: t.ad + ': satır okunmadı'
+  });
+/** Kaydı telefonun deposuna koyup uygulamayı yeniden açar (satırdaki intikal önce okunur: kayıt onunkidir). */
+async function kayitla(t, iid, depo) {
+  await iidBekle(t, iid);
+  await t.context.addInitScript(d => {
+    if (!/^http/.test(location.protocol) || sessionStorage.getItem('sinamaKayit')) return;
+    sessionStorage.setItem('sinamaKayit', '1');
+    for (const [k, v] of Object.entries(d)) localStorage.setItem(k, JSON.stringify(v));
+  }, depo);
+  await t.git();
+}
+/** Telefonda yüklü güzergahın nokta sayısı (silinince 0). */
+const noktaSay = t => t.page.evaluate(() => +arsivAnah().split(':')[2]);
+/** Satırı "silindi" diye yeniden yazar (başka telefonda silinmiş gibi). */
+const satirSil = (o, K, ek = {}) => gYaz(o.sunucu, K, satirSifrele(K, { ...kopya(gSatir(o.sunucu, K)), sil: 1, pv: Date.now(), ...ek }));
+
+/** Bu telefonun yürütmediği ya da dönüşü açılan güzergah ne zaman eskidir. */
+async function eskiDiger(o) {
+  const HAZIR = /^Yeni intikale hazır$/,
+    SON = /^Son: Çınarlı → Güneşli$/,
+    er = { profil: KISILER.nisanci },
+    kurucu = { profil: KISILER.kurucu, kurucu: true };
+  // [ad, telefonun sahibi, güzergahın yaşı, telefondaki kayıt, son yayının yaşı ve içeriği, beklenen]
+  const L = [
+    ['izlenen', kurucu, 0, { ...yarimKayit(7), it_izleIz: 1 }, null, HAZIR, SON],
+    ['vardi', kurucu, 20 * SAAT, undefined, [13 * SAAT], HAZIR, SON],
+    ['vardiEr', er, 20 * SAAT, undefined, [13 * SAAT], HAZIR, SON],
+    [
+      'sustu',
+      er,
+      40 * SAAT,
+      undefined,
+      [25 * SAAT, { p: 90000, g: [0, 1], e: [{ k: 0, t: 'gec', ts: Date.now() - 27 * SAAT }] }],
+      HAZIR,
+      SON
+    ],
+    ['yeniVardi', er, 20 * SAAT, undefined, [3 * SAAT], AD, /km/],
+    [
+      'deneme',
+      kurucu,
+      20 * SAAT,
+      undefined,
+      [13 * SAAT, { son: 1, p: 800, g: [0], e: [{ k: 0, t: 'gec', ts: Date.now() - 13.1 * SAAT }] }],
+      AD,
+      /km/
+    ]
+  ];
+  const kos = async ([ad, kim, yas, depo, yayin, ust, alt]) => {
+    const K = o.kurulumYeni(),
+      iid = yas ? gKur(o, K, yas) : 0;
+    if (yayin) anaYayin(o, K, iid, ...yayin);
+    const t = await o.telefon('eskidiger-' + ad, K, { ...kim, konum: CIKIS_YERI, depo });
+    if (ust === AD) await t.page.waitForTimeout(8000); // canlı satır açılıştan 4-5 sn sonra okunur
+    const h = await anaBekle(t, ust, alt);
+    dogrula(h.harita === (ust === AD), ad + ': haritadaki güzergah ana ekrana uymalı: ' + JSON.stringify(h));
+    await o.kapat(t);
+  };
+  for (let i = 0; i < L.length; i += 3) await Promise.all(L.slice(i, i + 3).map(kos));
+  adim('izlenen ve başka telefonun bitirdiği intikal yarım gün sonra burada da eskidi; yeni biten ve kalkmadan durdurulan durdu');
+
+  // günler önce biten intikalin dönüşü açılınca güzergah eski sayılmaz, uygulama yeniden açılınca da durur
+  const K = o.kurulumYeni(),
+    DON = /^Güneşli → Çınarlı$/;
+  const iid = gKur(o, K, 9 * GUN),
+    D = await o.telefon('eskidiger-donus', K, { ...kurucu, konum: CIKIS_YERI });
+  await kayitla(D, iid, bitenKayit(8 * 24));
+  await anaBekle(D, HAZIR, SON);
+  await D.page.waitForSelector('body.arsiv', { state: 'attached', timeout: 25000 }); // 15 saniyede bir bakılır (370)
+  const m = await merkezHal(o, D, K);
+  dogrula(m.cizgi === 0 && m.yok && m.kalan === '–', "Harekât Merkezi'nde günler önce biten güzergah durmamalı: " + JSON.stringify(m));
+  dogrula(!/Sıradaki|YKN|YBN|ileride|geride/.test(m.satir), 'bugünkü aracın satırı biten intikale bakmamalı: ' + m.satir);
+  await dokun(D, '#anaGuz');
+  await dokun(D, '#akDonus');
+  await anaEkran(D);
+  await anaBekle(D, DON, /km/, 5000);
+  await D.git();
+  dogrula((await anaBekle(D, DON, /km/)).harita, 'açılan dönüş haritada da durmalı');
+  await o.kapat(D);
+  adim('sekiz gün önce biten intikalin dönüşü açıldı, ana ekranda durdu');
+}
+
+/** İzlemesi açık kalmış telefon: yolda konvoy yokken izleme biter, ana ekran gelir, eski güzergah kalkar; sonraki konvoy kendiliğinden izlenir. */
+async function izleKal(o) {
+  const HAZIR = /^Yeni intikale hazır$/,
+    YARIM = /^Yarım kalan: Çınarlı → Güneşli$/,
+    kurucu = { profil: KISILER.kurucu, kurucu: true, konum: CIKIS_YERI },
+    er = { profil: { ...KISILER.nisanci, adi: 'Orhan', soyadi: 'Tunç' }, konum: CIKIS_YERI },
+    izliyor = t => t.page.evaluate(() => document.body.classList.contains('komutan') && localStorage.getItem('it_izle') === '1'),
+    // ana ekranda eski güzergahın yalnız adı durur; izleme kapalıdır
+    evde = async (t, ust, alt) => {
+      const h = await bekle(
+        async () => {
+          const h = await anaHal(t);
+          return h.ekran.split(',')[0] === 'ev' && ust.test(h.ust) && alt.test(h.alt) ? h : null;
+        },
+        { zamanAsimi: 20000, aciklama: t.ad + ': ana ekran gelmedi' }
+      ).catch(async e => {
+        throw new Error(e.message + ' ' + JSON.stringify(await anaHal(t)));
+      });
+      dogrula(!h.harita && !(await izliyor(t)), t.ad + ': eski güzergah haritada, izleme açık durmamalı: ' + JSON.stringify(h));
+      return h;
+    },
+    // yoldaki konvoyun yayını (yarım saat önce çıktı)
+    yolda = (K, iid) => {
+      const an = Date.now();
+      anaYayin(o, K, iid, 2000, {
+        p: 21000,
+        g: [0],
+        e: [{ k: 0, t: 'gec', ts: an - SAAT / 2 }],
+        ll: [39.68, 34.32],
+        sp: 14,
+        sb: an - SAAT / 2
+      });
+    },
+    izleBekle = (t, neden) => bekle(() => izliyor(t), { zamanAsimi: 15000, aciklama: t.ad + ': ' + neden });
+
+  // araç olarak konvoya katılıp ayrılan telefon: katılınca da ayrılınca da eski güzergah geri gelmez
+  const katilan = async () => {
+      const K = o.kurulumYeni(),
+        t = await o.telefon('izlekal-arac', K, { ...kurucu, depo: yarimKayit(7) });
+      await anaBekle(t, HAZIR, YARIM);
+      await aracOlarakKatil(t, { plaka: '06 TNK 042' });
+      await anaBekle(t, /^Konvoydasınız$/);
+      for (let i = 0; i < 8; i++) {
+        dogrula(!(await anaHal(t)).harita, 'katılan aracın haritasında eski güzergah olmamalı');
+        await t.page.waitForTimeout(500);
+      }
+      dogrula((await t.page.textContent('#ybKm')) === 'Güzergah yok', 'bantta eski güzergahın noktası yazmamalı');
+      await anaEkran(t);
+      await dokun(t, '#anaYol');
+      await onayYanit(t, true, /^Konvoydan ayrılınsın mı\?$/);
+      dogrula((await evde(t, HAZIR, YARIM)).cop, 'ayrılınca güzergah silinebilmeli');
+      await adlariIzle(t);
+      await t.git();
+      await evde(t, HAZIR, YARIM);
+      await t.page.waitForTimeout(6000); // komutan telefonu canlı satıra açılıştan 4 sn sonra bakar
+      const A = await t.page.evaluate(() => window.__adlar);
+      dogrula(!A.some(x => /Çınarlı/.test(x)), 'yeniden açılışta eski güzergah görünmemeli: ' + A.join(' | '));
+      await evde(t, HAZIR, YARIM);
+      await o.kapat(t);
+    },
+    // izlemesi günlerdir açık kalmış telefon (v265'in kaydı): başlanmamış ve biten intikalle
+    kalan = async (ad, yas, kayit, alt) => {
+      const K = o.kurulumYeni(),
+        iid = gKur(o, K, yas),
+        t = await o.telefon('izlekal-' + ad, K, kurucu);
+      await adlariIzle(t);
+      await kayitla(t, iid, { ...kayit, it_izle: 1 });
+      dogrula((await evde(t, HAZIR, alt)).cop, ad + ': güzergah ana ekrandan silinebilmeli');
+      await t.page.waitForTimeout(6000);
+      const A = await t.page.evaluate(() => [window.__adlar, window.__toastlar]);
+      dogrula(!A.flat().some(x => /Çınarlı|tamamlandı/.test(x)), ad + ': açılışta eski güzergah görünmemeli: ' + JSON.stringify(A));
+      await evde(t, HAZIR, alt);
+      await anadanSil(t);
+      await anaBekle(t, YOK);
+      await bekle(() => gSatir(o.sunucu, K).sil === 1, { zamanAsimi: 10000, aciklama: ad + ': silindiği satıra yazılmalı' });
+      await o.kapat(t);
+    },
+    // izlemeyi er açmıştı: konvoy varınca biter, güzergahı başka telefonda silinir; sonraki konvoy yine izlenir, bırakılırsa izlenmez
+    izleyen = async () => {
+      const K = o.kurulumYeni(),
+        iid = gKur(o, K, 2 * SAAT);
+      yolda(K, iid);
+      const t = await o.telefon('izlekal-er', K, { ...er, saat: true });
+      await iidBekle(t, iid);
+      dogrula(!(await izliyor(t)), 'er telefonunda izleme kendiliğinden açılmaz');
+      await dokun(t, '#altNav [data-k="izle"]');
+      await izleBekle(t, '"Konvoy" izlemeyi açmalı');
+      await t.page.evaluate(() => pencereKapat('ovKd'));
+      await bekle(async () => (await ilerleme(t)) > 0, { zamanAsimi: 15000, aciklama: 'yayın işlenmeli' });
+      dogrula((await anaHal(t)).harita, 'izlenen konvoyun güzergahı haritada olmalı');
+      // konvoy vardı: az önce açılan izleme parmağın altından kaybolmaz, yarım saat sonra biter
+      anaYayin(o, K, iid, 0.7 * SAAT);
+      await donus(t);
+      await t.page.waitForTimeout(4000);
+      dogrula(await izliyor(t), 'yeni açılan izleme hemen kapanmamalı');
+      await t.page.clock.fastForward(SAAT / 2);
+      await bekle(async () => !(await izliyor(t)), { zamanAsimi: 15000, aciklama: 'izleme varıştan sonra bitmeli' });
+      satirSil(o, K);
+      await donus(t);
+      await okumalar(t);
+      await anaBekle(t, YOK);
+      // yeni intikal yola çıktı
+      let ts = await toastSay(t);
+      yolda(K, gKur(o, K, SAAT));
+      await donus(t);
+      await toastBekle(t, /^Yoldaki konvoy izleniyor$/, ts);
+      await izleBekle(t, 'sonraki konvoy kendiliğinden izlenmeli');
+      await bekle(async () => (await anaHal(t)).harita, { zamanAsimi: 15000, aciklama: 'yeni intikalin güzergahı gelmeli' });
+      await dokun(t, '#anaYol');
+      await bekle(async () => !(await izliyor(t)), { zamanAsimi: 8000, aciklama: '"İzlemeyi bırak" izlemeyi bitirmeli' });
+      yolda(K, gKur(o, K, SAAT / 4));
+      await donus(t);
+      await t.page.waitForTimeout(5000);
+      dogrula(!(await izliyor(t)), 'izlemeyi bırakan erin telefonu sonraki konvoyu kendiliğinden izlememeli');
+      await o.kapat(t);
+    },
+    // süren konvoydan ayrılan araç onu izlemeyi sürdürür; izleme linkiyle açılan telefonun izlemesi eski güzergahla da bitmez
+    suren = async () => {
+      const K = o.kurulumYeni(),
+        iid = gKur(o, K, 2 * SAAT);
+      yolda(K, iid);
+      const t = await o.telefon('izlekal-suren', K, er);
+      await iidBekle(t, iid);
+      await aracOlarakKatil(t, { plaka: '06 TNK 043' });
+      await bekle(async () => (await ilerleme(t)) > 0, { zamanAsimi: 15000, aciklama: 'yayın işlenmeli' });
+      yolda(K, iid);
+      await anaEkran(t);
+      await dokun(t, '#anaYol');
+      await onayYanit(t, true, /^Konvoydan ayrılınsın mı\?$/);
+      await t.page.waitForTimeout(3000);
+      dogrula((await izliyor(t)) && (await anaHal(t)).harita, 'yoldaki konvoydan ayrılan araç onu izlemeyi sürdürmeli');
+      await o.kapat(t);
+      const K2 = o.kurulumYeni(),
+        iid2 = gKur(o, K2, 8 * GUN),
+        L = await o.telefon('izlekal-link', K2, er);
+      await kayitla(L, iid2, { it_izle: 1, it_hedef: { c: 'arac01', t: Date.now() } });
+      await L.page.waitForTimeout(8000);
+      dogrula((await izliyor(L)) && !(await anaHal(L)).harita, 'izleme linkinin izlemesi durmalı, eski güzergah çizilmemeli');
+      satirSil(o, K2);
+      await donus(L);
+      await okumalar(L);
+      await bekle(async () => (await noktaSay(L)) === 0, {
+        zamanAsimi: 15000,
+        aciklama: 'silinen güzergah izleme linkli telefondan da kalkmalı'
+      });
+      await L.page.waitForTimeout(1500);
+      dogrula(
+        (await izliyor(L)) && (await L.page.textContent('#ybKm')) === 'Güzergah yok',
+        'güzergah silinince izleme linkinin izlemesi durmalı: ' + JSON.stringify(await anaHal(L))
+      );
+      await o.kapat(L);
+    };
+  await Promise.all([katilan(), izleyen(), suren()]);
+  adim('konvoya katılıp ayrılan telefonda eski güzergah geri gelmedi; izlenen konvoy varınca izleme bitti, sonrakinde yine açıldı');
+  await Promise.all([
+    kalan('baslanmayan', 8 * GUN, {}, /^Başlanmayan: Çınarlı → Güneşli$/),
+    kalan('biten', 30 * SAAT, bitenKayit(20), /^Son: Çınarlı → Güneşli$/),
+    kalan('yarim', 30 * SAAT, yarimKayit(9), /^(Son|Yarım kalan): Çınarlı → Güneşli$/)
+  ]);
+  adim('izlemesi açık kalmış telefon ana ekranla açıldı; eski güzergah görünmedi, ana ekrandan silindi');
+}
+
+/** Silme, telefonun başında biri iş yaparken gelir. */
+async function silYol(o) {
+  // güzergah başka telefonda silinmiş, bu telefonun haberi yok: "Yola çık" silineni başlatmaz, seçenekleri açar
+  {
+    const K = o.kurulumYeni(),
+      iid = gKur(o, K, 2 * SAAT),
+      B = await o.telefon('silyol-B', K, { profil: KISILER.bolukKomutani, yetkili: true, konum: CIKIS_YERI });
+    await iidBekle(B, iid);
+    await anaBekle(B, AD, /km/);
+    satirSil(o, K);
+    // satır bir dakikadan önce okunduysa "Yola çık" yeniden okur (150 gzTaze)
+    await B.page.evaluate(() => {
+      const asil = Date.now;
+      Date.now = () => asil() + 90000;
+    });
+    const ts = await toastSay(B);
+    await dokun(B, '#anaYol');
+    await toastBekle(B, /^Güzergah başka telefonda silindi$/, ts);
+    await pencereBekle(B, 'ovYolaCik');
+    await B.page.waitForTimeout(1500);
+    dogrula((await B.depoOku('it_takip')) !== 1 && !o.sunucu.satir(K.kimlik.kanal, ''), 'silinen güzergahla yola çıkılmamalı');
+    dogrula(gSatir(o.sunucu, K).sil === 1, 'satır silinmiş kalmalı');
+    await B.page.evaluate(() => pencereKapat('ovYolaCik'));
+    await anaBekle(B, YOK);
+    await o.kapat(B);
+    adim('"Yola çık"a basınca silindiği öğrenilen güzergah başlamadı, seçenekler açıldı');
+  }
+
+  // biten intikalin güzergahı başka telefonda silindi; yürüten telefon onunla yeniden yola çıkarsa ya da dönüşü başlatırsa güzergah durur
+  {
+    const K = o.kurulumYeni(),
+      iid = gKur(o, K, 5 * SAAT),
+      [C, A] = [
+        await o.telefon('silyol-C', K, { profil: KISILER.kurucu, kurucu: true, konum: CIKIS_YERI }),
+        await o.telefon('silyol-A', K, { profil: KISILER.bolukKomutani, yetkili: true, konum: CIKIS_YERI })
+      ];
+    await kayitla(C, iid, bitenKayit(1));
+    await iidBekle(A, iid);
+    await C.page.waitForSelector('body.arsiv', { state: 'attached', timeout: 25000 });
+    await anaBekle(A, AD, /km/);
+    await anadanSil(A);
+    await bekle(() => gSatir(o.sunucu, K).sil === 1, { zamanAsimi: 10000 });
+    await donus(C);
+    await okumalar(C);
+    await C.page.waitForTimeout(1500);
+    dogrula(
+      (await C.depoOku('it_s_G')).e.length === 4 && (await C.page.evaluate(() => arsivMi())),
+      'az önce biten intikalin kaydı durmalı'
+    );
+    await C.page.evaluate(() => document.getElementById('bStart').click()); // aynı yön yeniden
+    await takipBekle(C); // "Önceki intikal tamamlanmış" sorusu kabul edilir
+    await C.page.waitForTimeout(1500);
+    dogrula((await noktaSay(C)) === 4 && (await depoP(C)).length === 4, 'yola çıkılan güzergah kalkmamalı');
+    await okumalar(C);
+    await bekle(() => !gSatir(o.sunucu, K).sil, { zamanAsimi: 20000, aciklama: 'yola çıkan telefon güzergahı satıra yeniden yazmalı' });
+    await donus(A);
+    await bekle(async () => /Güneşli/.test((await anaHal(A)).ust), { zamanAsimi: 30000, aciklama: 'silen telefonda da görünmeli' });
+    for (const t of [C, A]) await o.kapat(t);
+    adim('az önce biten intikalin kaydı durdu; aynı güzergahla yeniden yola çıkılınca silinen geri geldi');
+  }
+
+  // biten intikalin "Dönüş"ü seçilmişken gelen silme de gidişin raporunu götürmez; üç saat dolunca kalkar
+  {
+    const K = o.kurulumYeni(),
+      iid = gKur(o, K, 5 * SAAT),
+      D = await o.telefon('silyol-D', K, {
+        profil: KISILER.kurucu,
+        kurucu: true,
+        konum: ORNEK_NOKTALAR[3].slice(4, 6),
+        saat: true
+      });
+    await kayitla(D, iid, bitenKayit(1));
+    await D.page.clock.fastForward(16000);
+    await D.page.waitForSelector('body.arsiv', { state: 'attached', timeout: 25000 });
+    await dokun(D, '#anaGuz');
+    await dokun(D, '#akDonus');
+    await anaEkran(D);
+    const DON = /^Güneşli → Çınarlı$/;
+    await anaBekle(D, DON, /km/);
+    satirSil(o, K);
+    await donus(D);
+    await okumalar(D);
+    await D.page.waitForTimeout(1500);
+    dogrula(
+      DON.test((await anaHal(D)).ust) && ((await D.depoOku('it_s_G')) || {}).e.length === 4,
+      'dönüş seçiliyken gidişin kaydı durmalı: ' + JSON.stringify(await anaHal(D))
+    );
+    await D.page.clock.fastForward(2.2 * SAAT);
+    await donus(D);
+    await okumalar(D);
+    await anaBekle(D, YOK);
+    dogrula(!(((await D.depoOku('it_s_G')) || {}).e || []).length, 'kayıt güzergahla birlikte kalkmalı');
+    await o.kapat(D);
+    adim('dönüşü açılmış intikalin gidiş kaydı üç saat durdu, sonra güzergahla birlikte kalktı');
+  }
+
+  // haritadan durak seçilirken gelen silme, seçim ve düzenleyici kapanınca uygulanır
+  {
+    const K = o.kurulumYeni(),
+      iid = gKur(o, K, 2 * SAAT),
+      E = await o.telefon('silyol-E', K, { profil: KISILER.kurucu, kurucu: true, konum: CIKIS_YERI });
+    await iidBekle(E, iid);
+    await duzenleyiciAc(E);
+    await E.page.click('#dzHaritaB');
+    await E.page.waitForSelector('#plBant.acik');
+    satirSil(o, K);
+    await donus(E);
+    await okumalar(E);
+    await E.page.waitForTimeout(1500);
+    dogrula((await noktaSay(E)) === 4 && (await E.page.isVisible('#plBitir')), 'seçim sürerken güzergah kalkmamalı');
+    const [x, y] = await haritaNoktasi(E);
+    await E.page.touchscreen.tap(x, y);
+    await E.page.waitForFunction(() => /1 eklendi/.test(document.getElementById('plBantT').textContent));
+    const ts = await toastSay(E);
+    await E.page.click('#plBitir');
+    await pencereBekle(E, 'ovDz');
+    dogrula((await E.page.$$('#dzListe .gzr-satir')).length === 5, 'eklenen durak listede olmalı');
+    await E.page.click('#mKapatDz');
+    await toastBekle(E, /^Güzergah başka telefonda silindi$/, ts);
+    dogrula(YOK.test((await anaHal(E)).ust), 'pencere kapanınca silme uygulanmalı: ' + (await anaHal(E)).ust);
+    await o.kapat(E);
+    adim('haritadan durak seçilirken gelen silme, düzenleyici kapanınca uygulandı');
+  }
+}
+
+/** Konvoy yoldayken sonraki intikalin planı silinir: yoldakine, izleyene ve biten intikale dokunulmaz. */
+async function silPlan(o) {
+  const K = o.kurulumYeni(),
+    satir = () => gSatir(o.sunucu, K),
+    [a, b] = [ORNEK_NOKTALAR[0], ORNEK_NOKTALAR[1]].map(p => [p[4], p[5]]),
+    f = 20000 / mesafe(a, b),
+    yer = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f],
+    bugun = gKur(o, K, 3 * SAAT);
+  const B = await o.telefon('silplan-B', K, { profil: KISILER.bolukKomutani, yetkili: true, konum: yer }),
+    D = await o.telefon('silplan-D', K, { profil: KISILER.nisanci, konum: CIKIS_YERI });
+  for (const t of [B, D]) await iidBekle(t, bugun);
+  await cevrimdisi(D, true); // plan yapılıp silinirken bu telefonun çekimi yok
+  await takipBaslat(B);
+  await B.konumAyarla(yer[0], yer[1], { hiz: 15 });
+  await bekle(async () => (await ilerleme(B)) > 15000, { zamanAsimi: 30000, aciklama: 'B ilerlemesi' });
+
+  // yarınki plan yapılır: satır onu ve yoldakinin kaydını taşır
+  const yoldaki = satir(),
+    yarin = Date.now(),
+    plan = {
+      pv: yarin,
+      pts: [...ORNEK_NOKTALAR.slice(0, 3), ['YBN', 'YÇN', 'Taşköprü', '', 40.6, 35.2, 0]],
+      n: { iid: yarin, nv: yarin, oto: 2 },
+      onc: { pv: yoldaki.pv, pts: yoldaki.pts, n: yoldaki.n }
+    };
+  gYaz(o.sunucu, K, satirSifrele(K, plan));
+  let ts = await toastSay(B);
+  await donus(B);
+  await toastBekle(B, /^Yeni intikal hazır: yoldaki intikal bitince yüklenecek\.$/, ts);
+  const C = await o.telefon('silplan-C', K, { profil: { ...KISILER.nisanci, adi: 'Orhan', soyadi: 'Tunç' }, konum: CIKIS_YERI });
+  await iidBekle(C, yarin);
+  await anaBekle(C, /^Çınarlı → Taşköprü$/, /km/);
+
+  // plan silinir: yürüten telefonda bekleyen plan kalkar, yoldaki intikal bozulmaz, satır "o plan silindi" diye kalır
+  satirSil(o, K);
+  await donus(B);
+  await bekle(async () => !(await B.depoOku('it_gzYeni')), { zamanAsimi: 20000, aciklama: 'silinen plan yürütende beklememeli' });
+  const durum = async baslik => {
+    const s = satir();
+    dogrula(
+      s.sil === 1 && s.n.iid === yarin && s.onc && s.onc.n.iid === bugun,
+      baslik + ': ' + JSON.stringify([s.sil, s.n.iid - yarin, s.onc && s.onc.n.iid - bugun])
+    );
+    dogrula(
+      (await B.depoOku('it_takip')) === 1 && adlar(await depoP(B))[3] === 'Güneşli' && (await ilerleme(B)) > 15000,
+      'yoldaki bozulmamalı'
+    );
+  };
+  await durum('satır planın silindiğini ve yoldakini birlikte taşımalı');
+  await donus(C);
+  await anaBekle(C, YOK);
+  adim('konvoy yoldayken silinen plan bekleyenden ve öbür telefondan kalktı, yoldaki intikal sürdü');
+
+  // yolda yapılan durak değişikliği satırda yoldakinin kaydına yazılır, silinen planı geri getirmez; çekimi yeni gelen telefon onu alır
+  await duzenleyiciAc(B);
+  await B.page.fill('#dzListe .gzr-ad[data-i="2"]', 'Yeşiltepe Doğu');
+  await B.page.click('#dzKaydet');
+  await onayYanit(B, true, /^İntikal sürüyor: güzergah değişsin mi\?$/);
+  await bekle(() => satir().onc.pts[2][2] === 'Yeşiltepe Doğu', { zamanAsimi: 20000, aciklama: 'yolda değişen durak satıra yazılmalı' });
+  await durum('durak değişince de satır silinmiş planınki kalmalı');
+  await cevrimdisi(D, false);
+  await donus(D);
+  await okumalar(D);
+  await bekle(async () => adlar(await depoP(D))[2] === 'Yeşiltepe Doğu', { zamanAsimi: 20000, aciklama: 'D yoldakinin son hâlini almalı' });
+  dogrula(/→ Güneşli$/.test((await anaHal(D)).ust), 'yoldaki intikali bilen telefonda güzergah durmalı: ' + (await anaHal(D)).ust);
+  for (const t of [C, B]) await donus(t);
+  await C.page.waitForTimeout(1500);
+  dogrula(
+    YOK.test((await anaHal(C)).ust),
+    'silinen plan geri gelmemeli: ' + JSON.stringify([await anaHal(C), satir().sil, satir().n.iid - yarin])
+  );
+  await durum('öbür telefonlar açılınca da');
+  adim('yolda değişen durak yoldakinin kaydına yazıldı; çekimi sonradan gelen telefon son hâlini aldı');
+
+  // komutan uygulamayı açar: silinen plan değil, yoldaki konvoy görünür
+  const A = await o.telefon('silplan-A', K, { profil: KISILER.kurucu, kurucu: true, konum: null });
+  await izliyorMu(A);
+  await bekle(async () => (await ilerleme(A)) > 15000 && adlar(await depoP(A))[2] === 'Yeşiltepe Doğu', {
+    zamanAsimi: 40000,
+    aciklama: 'komutan yoldaki intikali kendi güzergahıyla görmeli'
+  });
+  adim('komutan telefonu açılınca yoldaki konvoyu güzergahıyla gösterdi');
+
+  // yoldaki de durdurulup silinir: bütün telefonlardan kalkar, satırda ikisi de silinmiş yazar
+  await takipDurdur(B);
+  await anadanSil(B);
+  await anaBekle(B, YOK);
+  await bekle(() => satir().n.sid === bugun, { zamanAsimi: 20000, aciklama: 'satırda yoldaki intikalin de silindiği yazmalı' });
+  dogrula(satir().sil === 1 && satir().n.iid === yarin, 'satırın kimliği sonraki planınki kalmalı');
+  for (const t of [A, C, D]) {
+    await donus(t);
+    await okumalar(t);
+  }
+  for (const t of [A, C, D]) await anaBekle(t, YOK, null, 40000);
+  for (const t of [B, A, C, D]) {
+    await donus(t);
+    await okumalar(t);
+  }
+  await B.page.waitForTimeout(2500);
+  for (const t of [B, A, C, D]) dogrula(YOK.test((await anaHal(t)).ust), t.ad + ': silinen geri gelmemeli: ' + (await anaHal(t)).ust);
+  for (const t of [B, A, C, D]) await o.kapat(t);
+  adim('yoldaki intikal de silinince dört telefondan da kalktı');
+
+  // yarınki plan silinince dört saat önce biten intikalin kaydı ve Planlar'daki kopyası durur
+  const K2 = o.kurulumYeni(),
+    biten = gKur(o, K2, 9 * SAAT),
+    planSay = () => o.sunucu.satirlar(K2.kimlik.kanal, 'p').length,
+    E = await o.telefon('silplan-E', K2, { profil: KISILER.kurucu, kurucu: true, konum: CIKIS_YERI, saat: true });
+  await kayitla(E, biten, bitenKayit(4));
+  await E.page.clock.fastForward(25000);
+  await bekle(() => planSay() === 1, { zamanAsimi: 30000, aciklama: 'biten intikal kaydedilmeli' });
+  satirSil(o, K2, { pts: plan.pts, n: plan.n });
+  await donus(E);
+  await okumalar(E);
+  await E.page.waitForTimeout(1500);
+  const h = await anaHal(E);
+  dogrula(
+    h.ust === 'İntikal tamamlandı' && AD.test(h.alt) && ((await E.depoOku('it_s_G')) || {}).e.length === 4 && planSay() === 1,
+    'biten intikal durmalı: ' + JSON.stringify([h, planSay()])
+  );
+  dogrula(gSatir(o.sunucu, K2).sil === 1 && gSatir(o.sunucu, K2).n.iid === yarin, 'silinen plan geri yazılmamalı');
+  await o.kapat(E);
+  adim("biten intikalin kaydı ve Planlar'daki kopyası, sonraki plan silinince durdu");
+}
+
+/** Güzergahı silinen telefonda bütün menü, düğmeler ve sesli sorular hatasız çalışır; ekran, yeniden açılınca gelenle aynıdır. */
+async function silBos(o) {
+  const K = o.kurulumYeni(),
+    iid = gKur(o, K, 5 * SAAT),
+    an = Date.now(),
+    mola = { k: 1, t: 'mx', ts: an - 1.2 * SAAT, ll: [39.68, 34.32], yer: 'Akpınar', ilce: 'Akpınar' },
+    T = await o.telefon('silbos', K, {
+      profil: KISILER.kurucu,
+      kurucu: true,
+      konum: CIKIS_YERI
+    }),
+    p = T.page,
+    hata = nerede => dogrula(!T.hatalar().length, nerede + ': sayfa hatası: ' + T.hatalar().join(' | ').slice(0, 500));
+  await kayitla(T, iid, yarimKayit(1, [mola]));
+  await anaBekle(T, AD, /^Molada/);
+  await anadanSil(T);
+  await anaBekle(T, YOK);
+  hata('silme');
+  const hal = () =>
+      p.evaluate(() => [
+        document.body.className.split(/\s+/).sort().join(' '),
+        document.getElementById('durum').textContent,
+        ['ybKm', 'ybAd', 'ybSaat'].map(k => document.getElementById(k).textContent).join('|'),
+        getComputedStyle(document.getElementById('hat')).visibility
+      ]),
+    silince = await hal();
+  // konvoya araç katılınca ve izleme açılınca görünen bant: silinen güzergahın noktası kalmaz
+  dogrula(silince[2] === 'Güzergah yok|Kurulunca burada görünür|' && silince[3] === 'hidden', 'üst bant: ' + silince.slice(2));
+  /** Açılan her şeyi kapatır. */
+  const kapat = () =>
+    p.evaluate(async () => {
+      for (let i = 0; i < 8; i++) {
+        const u = [...document.querySelectorAll('.ov.open')].pop(),
+          C = document.getElementById('cekmece');
+        if (u && u.id === 'ovOnay') document.getElementById('onH').click();
+        else if (u) pencereKapat(u.id);
+        else if (C.classList.contains('acik')) document.getElementById('mKapat').click();
+        else break;
+        await new Promise(r => setTimeout(r, 60));
+      }
+      for (const k of ['ytKapat', 'tkKapat', 'plBitir', 'olcX']) {
+        const e = document.getElementById(k);
+        if (e && e.offsetParent) e.click();
+      }
+    });
+
+  // "Tümü"ndeki bütün satırlar (sayfayı yenileyenler dışında)
+  await dokun(T, '#anaMenu');
+  await p.waitForSelector('#cekmece.acik');
+  const satirlar = await p.evaluate(() =>
+    [...document.querySelectorAll('#cekmece .satir[id]')]
+      .filter(s => !s.hidden && !s.disabled && !s.classList.contains('menu-gizli'))
+      .map(s => s.id)
+      .filter(k => !['bGuncel', 'bGuvMod', 'bReset', 'bGG'].includes(k))
+  );
+  dogrula(satirlar.length > 25 && !satirlar.includes('bYonDegis'), 'menüdeki satırlar: ' + satirlar.join(' '));
+  const acilan = {};
+  for (const k of satirlar) {
+    await p.evaluate(i => document.getElementById(i).click(), k);
+    await p.waitForTimeout(180);
+    acilan[k] = await p.evaluate(() => [...document.querySelectorAll('.ov.open')].map(x => x.id).join());
+    hata('menü ' + k);
+    await kapat();
+  }
+  for (const [k, ov] of [
+    ['bDuzenle', 'ovPlan'],
+    ['bKonak', 'ovKonak'],
+    ['bRapor', 'ovRapor']
+  ])
+    dogrula(acilan[k].includes(ov), k + ' güzergahsız da ' + ov + ' açmalı: ' + acilan[k]);
+  adim('güzergahsız telefonda menüdeki ' + satirlar.length + ' satır hatasız açıldı');
+
+  // deneme kipi açılmaz, not ve ana düğmeler çalışır
+  await p.evaluate(() => {
+    const s = document.getElementById('simOn');
+    s.checked = true;
+    s.dispatchEvent(new Event('change'));
+  });
+  dogrula(!(await p.isChecked('#simOn')) && (await p.isDisabled('#sim')), 'güzergah yokken deneme kipi açılmamalı');
+  for (const s of ['#bNot', '#bStart', '#yD', '#yG', '#tutamak', '#navHiz', '#akDonus', '#akEski']) {
+    await p.evaluate(q => document.querySelector(q).click(), s);
+    await p.waitForTimeout(180);
+    hata(s);
+    await kapat();
+  }
+  dogrula((await noktaSay(T)) === 0, 'güzergah boş kalmalı');
+  // telefon yan çevrilip düzeltilir: önceki güzergahın şeridi yeniden ölçülmez
+  for (const [width, height] of [
+    [844, 390],
+    [390, 844]
+  ]) {
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(400);
+    hata('yan çevirme');
+  }
+
+  // sesli sorular (yazılarak): yanıtlar güzergah yokmuş gibidir
+  await p.evaluate(() => evHarita(0));
+  await dokun(T, '#fAsist');
+  await p.waitForSelector('#asPanel.open');
+  for (const [soz, yanit] of [
+    ['ne kadar kaldı', /Aktif bir intikal yok/],
+    ['varış ne zaman', /Aktif bir intikal yok/],
+    ['sıradaki nokta neresi', /Aktif bir intikal yok/],
+    ['neredeyiz', /civarındasınız/],
+    ['mola ver', /intikal takibinin açık olması gerekir/],
+    ['molayı bitir', /molada değilsiniz/],
+    ['hava nasıl', null],
+    ['gece nerede kalacağız', /Aktif bir intikal yok|planlanmış/],
+    ['konaklamayı kaldır', null],
+    ['bilgi notunu oku', null],
+    ['en yakın benzinlik', null],
+    ['hız sınırı kaç', null],
+    ['ileride radar var mı', null],
+    ['noktayı geçtik', null],
+    ['eski güzergahı sil', /Silinecek güzergah yok/]
+  ]) {
+    await p.fill('#asGirdi', soz);
+    await p.press('#asGirdi', 'Enter');
+    if (yanit)
+      await bekle(async () => yanit.test((await p.textContent('#asPanel')).replace(/\s+/g, ' ')), {
+        zamanAsimi: 6000,
+        aciklama: '"' + soz + '" yanıtı'
+      });
+    else await p.waitForTimeout(500);
+    hata('ses: ' + soz);
+    await p.evaluate(() =>
+      [...document.querySelectorAll('.ov.open')].forEach(x => {
+        if (x.id === 'ovOnay') document.getElementById('onH').click();
+        else if (x.id !== 'asPanel') pencereKapat(x.id);
+      })
+    );
+  }
+  await kapat();
+  await T.git();
+  await anaBekle(T, YOK);
+  await p.waitForTimeout(2500);
+  const acilinca = await hal();
+  dogrula(
+    JSON.stringify(acilinca) === JSON.stringify(silince),
+    'silince kalan ekran, yeniden açılınca gelenle aynı olmalı: ' + JSON.stringify([silince, acilinca])
+  );
+  adim('sesli sorular ve düğmeler güzergahsız yanıtlandı; ekran yeniden açılınca aynı');
+
+  // güzergahsız paylaşım: canlı konum, sonra konvoya katılan araç
+  await menuSec(T, MENU.canliKonum);
+  await anaBekle(T, /^Canlı konum açık$/);
+  hata('canlı konum');
+  await anaEkran(T);
+  await dokun(T, '#anaYol');
+  await onayYanit(T, true, /^Canlı konum durdurulsun mu\?$/);
+  await anaBekle(T, YOK);
+  await aracOlarakKatil(T, { plaka: '06 TNK 042' });
+  await anaBekle(T, /^Konvoydasınız$/);
+  const bant = (await p.innerText('#yolBant')).replace(/\s+/g, ' ').trim();
+  dogrula(bant === 'Güzergah yok Kurulunca burada görünür', 'konvoya katılan araçta üst bant: ' + bant);
+  hata('konvoydaki araç');
+  await dokun(T, '#anaYol');
+  await onayYanit(T, true, /^Konvoydan ayrılınsın mı\?$/);
+  await anaBekle(T, YOK);
+  await o.kapat(T);
+  adim('güzergahsız canlı konum açılıp kapandı, araç konvoya katılıp ayrıldı');
+
+  // gece: harita güzergah silinince de karanlık kalır (sunucunun saati de geceye alınır)
+  const gece = new Date().setUTCHours(20, 0, 0, 0), // 23.00
+    fark = gece - Date.now(),
+    saati = o.sunucu._an,
+    karanlik = t => t.page.waitForFunction(() => document.body.classList.contains('gg'), null, { timeout: 10000 });
+  o.sunucu._an = () => saati.call(o.sunucu) + fark;
+  try {
+    const G = await o.telefon('silbos-gece', o.kurulumYeni(), {
+      profil: KISILER.kurucu,
+      kurucu: true,
+      konum: CIKIS_YERI,
+      saat: gece
+    });
+    await karanlik(G);
+    await anadanSil(G);
+    await anaBekle(G, YOK);
+    await G.page.clock.fastForward(301000); // kural 5 dakikada bir çalışır
+    await G.page.waitForTimeout(500);
+    dogrula(await G.page.evaluate(() => document.body.classList.contains('gg')), 'gece haritası güzergah silinince parlamamalı');
+    await G.git();
+    await anaBekle(G, YOK);
+    await karanlik(G);
+    await o.kapat(G);
+  } finally {
+    o.sunucu._an = saati;
+  }
+  adim('gece haritası güzergahsız da karanlık');
+}
+
+/** Planlar'daki kendiliğinden kopya güzergahla birlikte silinir; elle kaydedilen durur. Hızlı konvoyun yerini aldığı eski güzergah kaydedilir. */
+async function planKopya(o) {
+  const kurucu = { profil: KISILER.kurucu, kurucu: true, konum: CIKIS_YERI },
+    planlar = K => o.sunucu.satirlar(K.kimlik.kanal, 'p').map(s => satirCoz(K, s.veri)),
+    planlarAc = async t => {
+      await menuSec(t, MENU.guzergah);
+      if (!(await t.page.locator('#ovPlan.open').count())) await t.page.click('#dzPlanB');
+      await pencereBekle(t, 'ovPlan');
+    };
+  // [ad, kopya elle değiştirildi mi, silme başka telefondan mı]
+  const kos = async ([ad, elle, uzaktan]) => {
+    const K = o.kurulumYeni(),
+      iid = gKur(o, K, 9 * SAAT),
+      T = await o.telefon('plankopya-' + ad, K, { ...kurucu, saat: true }),
+      p = T.page;
+    await kayitla(T, iid, bitenKayit(4));
+    await p.clock.fastForward(25000); // açılıştan 20 sn sonra kaydedilir (370)
+    await bekle(() => planlar(K).length === 1 && planlar(K)[0].oto === 1, { zamanAsimi: 30000, aciklama: ad + ': kopya kaydedilmeli' });
+    if (elle) {
+      await planlarAc(T);
+      await p.click('[data-is="plAcB"]');
+      await p.waitForSelector('#plAd');
+      await p.fill('#plAd', 'Haftalık ikmal');
+      const ts = await toastSay(T);
+      await p.click('[data-is="plKaydet"]');
+      await toastBekle(T, /^Plan kaydedildi/, ts);
+      await p.evaluate(() => pencereKapat('ovPlan'));
+      await kapaliBekle(T, 'ovPlan');
+    }
+    if (uzaktan) {
+      satirSil(o, K);
+      await donus(T);
+      await okumalar(T);
+    } else {
+      await dokun(T, '#anaGuz');
+      await p.waitForSelector('#akSil', { state: 'visible' });
+      await dokun(T, '#akSil');
+      await pencereBekle(T, 'ovOnay');
+      const soru = await p.textContent('#ovOnay');
+      dogrula(/Planlar'daki kopyası da silinir/.test(soru) === !elle, ad + ': soru: ' + soru.replace(/\s+/g, ' '));
+      await p.click('#onE');
+    }
+    await anaBekle(T, YOK);
+    if (!elle) await bekle(() => !planlar(K).length, { zamanAsimi: 10000, aciklama: ad + ': kopya güzergahla birlikte silinmeli' });
+    await p.waitForTimeout(1500);
+    dogrula(
+      planlar(K)
+        .map(x => x.ad)
+        .join() === (elle ? 'Haftalık ikmal' : ''),
+      ad + ': kalan planlar: ' + planlar(K).map(x => x.ad)
+    );
+    await o.kapat(T);
+  };
+  const L = [
+    ['burada', false, false],
+    ['uzakta', false, true],
+    ['buradaElle', true, false],
+    ['uzaktaElle', true, true]
+  ];
+  for (let i = 0; i < L.length; i += 2) await Promise.all(L.slice(i, i + 2).map(kos));
+  adim("güzergah silinince Planlar'daki kendiliğinden kopyası da silindi, adı değiştirilip kaydedilen plan durdu");
+
+  // saati iki saat ileri telefonun kaydettiği plan da bir kez kaldırılınca geri gelmez
+  {
+    const K = o.kurulumYeni(),
+      kanal = K.kimlik.kanal + 'psinamaileri',
+      t = Date.now() + 2 * SAAT,
+      n = ORNEK_NOKTALAR.slice(0, 3).map(x => ({ ad: x[2], ll: [x[4], x[5]], m: 0 })),
+      kim = { ad: 'Tnk.Yzb. Kemal AYDIN', c: 'c1' };
+    o.sunucu.tablo.konum.set(kanal, {
+      kanal,
+      veri: satirSifrele(K, { id: 'sinamaileri', ad: 'İkmal', n, a: [], t, s: 2, kim }),
+      t: new Date().toISOString(),
+      sil_h: 'baskasinin'
+    });
+    const C = await o.telefon('plankopya-C', K, { profil: KISILER.bolukKomutani, yetkili: true, konum: CIKIS_YERI }),
+      kart = say =>
+        C.page.waitForFunction(k => document.querySelectorAll('#plIc article.kart[data-id]').length === k, say, { timeout: 20000 });
+    await planlarAc(C);
+    await kart(1);
+    await C.page.click('[data-is="plSilK"]');
+    await onayYanit(C, true, /^Plan silinsin mi\?$/);
+    await kart(0);
+    await C.page.evaluate(() => pencereKapat('ovPlan'));
+    await planlarAc(C);
+    await C.page.waitForTimeout(1500);
+    await kart(0);
+    await o.kapat(C);
+    adim('saati ileri telefonun planı kaldırılınca geri gelmedi');
+  }
+
+  // bir haftadır başlatılmayan güzergahın yerine hızlı konvoy kurulunca eskisi Planlar'a girer
+  {
+    const K = o.kurulumYeni();
+    gKur(o, K, 8 * GUN);
+    const H = await o.telefon('plankopya-H', K, kurucu),
+      p = H.page;
+    await anaBekle(H, /^Yeni intikale hazır$/, /^Başlanmayan: Çınarlı → Güneşli$/);
+    await menuSec(H, 'bHizli');
+    await pencereBekle(H, 'ovHizli');
+    await p.fill('#hzNereye', 'Yeşiltepe');
+    await p.locator('#hzNereyeK button', { hasText: 'Yeşiltepe' }).first().click({ timeout: 15000 });
+    await p.waitForSelector('#hzVarSec:not([hidden])');
+    await H.yenilenmeBekle(() => p.click('#hzBasla'));
+    await p.waitForSelector('#ovHizliOk.open', { timeout: 25000 });
+    dogrula(
+      planlar(K)
+        .map(x => x.ad + '/' + x.oto)
+        .join()
+        .startsWith('Çınarlı → Güneşli') && planlar(K)[0].oto === 1,
+      'eski güzergah kaydedilmeli: ' + JSON.stringify(planlar(K).map(x => [x.ad, x.oto]))
+    );
+    await p.evaluate(() => pencereKapat('ovHizliOk'));
+    await takipDurdur(H);
+    await o.kapat(H);
+    adim("hızlı konvoyun yerini aldığı eski güzergah Planlar'a girdi");
+  }
+}
+
 // ─────────────────────────────────────────── çalıştırıcı ───────────────────────────────────────────
 
 const BOLUMLER = {
@@ -2137,7 +3623,17 @@ const BOLUMLER = {
   iki: { aciklama: 'bugünkü intikal yoldayken yarınki plan: izleme, değişiklik, çekim yokken plan ve yola çıkış (v259)', kos: iki },
   gunisik: { aciklama: 'gün ışığı: gündüz batım saati, varış karanlığa kalınca uyarı', kos: gunisik },
   sure: { aciklama: 'yolun kendi hızı: varış, ana ekran ve plan aynı; önceden saklanan yol (v260)', kos: sure },
-  otuz: { aciklama: '30 duraklı güzergah: hız ve uzun liste', kos: otuz }
+  otuz: { aciklama: '30 duraklı güzergah: hız ve uzun liste', kos: otuz },
+  sil: { aciklama: 'güzergahı silme: bütün telefonlar, yeniden açılış, çekimsiz, yolda (v266)', kos: silme },
+  eski: { aciklama: 'eski güzergah ana ekrandan kendiliğinden kalkar; biten intikali silme (v266)', kos: eski },
+  silsoru: { aciklama: 'silme onaylanınca satırda başka intikal çıkarsa o silinmez (v266)', kos: silmeSorusu },
+  eskidiger: { aciklama: 'eski güzergah: izlenen, başka telefonun bitirdiği, dönüşü açılan (v266)', kos: eskiDiger },
+  izlekal: { aciklama: 'izlemesi açık kalmış ya da konvoya katılıp ayrılan telefonda eski güzergah (v266)', kos: izleKal },
+  silyol: { aciklama: 'silme, yola çıkarken, dönüş seçiliyken, haritadan durak seçilirken gelir (v266)', kos: silYol },
+  silplan: { aciklama: 'konvoy yoldayken sonraki plan silinir: yoldaki ve biten intikal durur (v266)', kos: silPlan },
+  silbos: { aciklama: 'güzergahı silinen telefonda bütün menü, düğmeler ve sesli sorular (v266)', kos: silBos },
+  plansil: { aciklama: 'planları silme: eski güzergahlar, çekimsiz, başkasınınki, geri gelmeme (v266)', kos: plansil },
+  plankopya: { aciklama: "Planlar'daki kopya: güzergahla gider, elle kaydedilen durur; hızlı konvoy (v266)", kos: planKopya }
 };
 
 async function main() {
@@ -2145,7 +3641,7 @@ async function main() {
   const adlar_ = secilen.length ? secilen : Object.keys(BOLUMLER);
   for (const a of adlar_) if (!BOLUMLER[a]) throw new Error('bilinmeyen bölüm: ' + a + ' (' + Object.keys(BOLUMLER).join(' | ') + ')');
   fs.mkdirSync(CIKTI, { recursive: true });
-  for (const f of fs.readdirSync(CIKTI)) if (f.startsWith('HATA-')) fs.rmSync(path.join(CIKTI, f));
+  for (const f of fs.readdirSync(CIKTI)) if (f.startsWith('HATA-')) fs.rmSync(path.join(CIKTI, f), { force: true });
   const dunya = await dunyaKur({ uygulama: { kok: arg('kok') || undefined } });
   const tarayici = await tarayiciAc({ headless: !process.argv.includes('--gor') });
   const o = {

@@ -32,7 +32,7 @@ const KNB_ESIK = 2000,
   KNB_ARALIK = 3 * 60000;
 
 // ---- ileti biçimi ----
-// İletideki koordinat ("… konum 37.32514, 42.19020"; yolda bildir iletileri de bu biçimde): [enlem, boylam] ya da null
+// İletideki koordinat ("… konum 39.65000, 34.30000"; yolda bildir iletileri de bu biçimde): [enlem, boylam] ya da null
 function konumMesajLL(t) {
   const m = /konum (-?\d{1,2}\.\d{3,6}), (-?\d{1,3}\.\d{3,6})(?![\d.])/.exec(String(t || ''));
   if (!m) return null;

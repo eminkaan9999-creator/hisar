@@ -1115,9 +1115,12 @@ const BOLUMLER = {
       await B.yenile();
       await birakilmis('bırakıldıktan sonra uygulama yeniden açılınca');
       await B.page.evaluate(() => document.getElementById('bIzle').click());
-      await bekle(async () => (await ilerlet(B, 3000), (await kart()).arac === 1 && !(await B.depoOku('it_izleIz'))), {
-        aciklama: 'yeniden izleyince konvoyun yeri gelmedi',
+      let son = null;
+      await bekle(async () => (await ilerlet(B, 3000), (son = await kart()), son.arac === 1 && !/^10 km · /.test(son.alt)), {
+        aciklama: 'yeniden izleyince konvoyun yeri ve ilerlemesi gelmedi',
         zamanAsimi: 30000
+      }).catch(e => {
+        throw new Error(e.message + ' ' + JSON.stringify(son));
       });
       o.not('izleme bırakılınca ana satır bütün yolu yazdı, araç kalktı; yeniden izleyince geldi');
     }

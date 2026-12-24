@@ -418,8 +418,8 @@ async function nbGonder() {
     store.del('it_nbKirli');
   };
   try {
-    // sunucuda sonradan kurulan intikal bekliyor (150): süren intikalin notu onun üstüne yazılmaz, satırına eklenir
-    if (GZ.bekleyen) {
+    // satır sonradan kurulan intikalin (150): süren intikalin notu onun üstüne yazılmaz, satırına eklenir
+    if (gzUstte()) {
       const giden = nbKopya(CFG.n);
       return (await gzOncGonder()) === false ? nbYenidenDene() : bitti(giden);
     }

@@ -295,6 +295,7 @@ function gpsFix(p) {
   if (Date.now() - GM.adT > 60000) {
     GM.adT = Date.now();
     gpsYerYaz(ll).catch(() => {});
+    if (!HAVA && !R.length) havaGetir(false); // güzergah yokken hava, telefonun yeri belli olunca alınır (240)
   }
   cikisYer(ll, GM.dog); // YÇN bulunulan yer (392)
 }

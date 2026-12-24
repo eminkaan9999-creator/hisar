@@ -87,7 +87,8 @@ function arsivUygula() {
    Yeni intikal başlayınca, "Dönüş" ya da eski intikal açılınca ya da güzergah düzenlenirken yeniden çizilir. */
 function rotaKatmanUygula() {
   try {
-    let gizli = document.body.classList.contains('arsiv');
+    // eski güzergah da (155) satırına dokunulana dek çizilmez
+    let gizli = document.body.classList.contains('arsiv') || gzGizli();
     try {
       if (gizli && (pencereAcikMi('ovDz') || DZ.surukle || DZ.sec)) gizli = false;
     } catch (_) {}
@@ -136,8 +137,11 @@ setInterval(() => {
       store.set('it_arsiv', arsivAnah());
       store.del('it_son_' + yon);
       arsivUygula();
-      toast('İntikal tamamlandı, ana ekran temizlendi');
-    }
+      // günler önce biten intikal yeniden arşive giriyorsa (izleme açılıp kapandı) haber verilmez
+      if (Date.now() - sonOlay() < 12 * 3600e3) toast('İntikal tamamlandı, ana ekran temizlendi');
+    } else if (gzEskiMi() !== !!CS.eskiRota)
+      arsivUygula(); // güzergah eskidi (155)
+    else if (CS.izle) gzSilDugme(); // izlenen konvoy durdu: güzergah artık silinebilir (155)
   } catch (_) {}
 }, 15000);
 setTimeout(arsivUygula, 1200);
@@ -152,6 +156,7 @@ $('akPlan').onclick = () => plAc();
 $('akDonus').onclick = () => {
   arsivKaldir();
   setYon(yon === 'G' ? 'D' : 'G'); // biten dönüşte gidiş açılır
+  arsivUygula(); // günler önce biten intikalin yönü değişti: güzergah artık eski değildir (155)
   toast((yon === 'G' ? 'Gidiş' : 'Dönüş') + ' rotası açıldı');
 };
 $('akRapor').onclick = () => {
@@ -169,23 +174,28 @@ $('akEski').onclick = () => {
   toast('Son rota gösteriliyor; 1 dakika sonra ekran yine temizlenir');
   setTimeout(arsivUygula, 60000);
 };
-// ===== Biten intikalin rotası Planlar'a kendiliğinden kaydedilir: her intikal için bir kez, sessizce, yalnız güzergah (kişi ve araç bilgisi taşınmaz) =====
+/* ===== Biten intikalin rotası Planlar'a kendiliğinden kaydedilir: her intikal için bir kez, sessizce, yalnız güzergah (kişi ve araç bilgisi
+   taşınmaz). Yalnız intikali yürüten telefon kaydeder; silinen güzergah yeniden kaydedilmez, kayıt bir ay sonra kendiliğinden kalkar (410, v266) ===== */
 async function bitenRotaKaydet() {
   try {
     if (!arsivMi() || !hesapVar() || !PTS || PTS.length < 2 || navigator.onLine === false) return;
+    if (CS.izle || CS.izleIz || GZ.silBek) return;
     const anah = arsivAnah();
     if (!anah || store.get('it_bitenPlan') === anah || bitenRotaKaydet.yuk) return;
+    const p = plBugunden();
+    if (plSilinmis(p.n)) return;
     bitenRotaKaydet.yuk = 1;
     try {
       await plOku();
-      const p = plBugunden();
       p.a = [];
+      p.oto = 1;
       const bit = nbSonOlay(EV) || Date.now();
       p.ad = noktaAdi(PTS[0]) + ' → ' + noktaAdi(PTS[PTS.length - 1]) + ' (' + new Date(bit).toLocaleDateString('tr-TR') + ')';
-      // aynı plan: bütün noktaları aynı yerde (v259: uçları ve sayısı aynı, durakları başka plan da sayılıyordu)
-      const ayni = x => x.n && x.n.length === p.n.length && x.n.every((y, i) => hav(y.ll, p.n[i].ll) < 300);
-      if ((PL.L || []).some(ayni) || (await plKaydet(p))) {
+      const var_ = PL.L.find(x => plAyni(x.n, p.n));
+      if (arsivAnah() !== anah) return; // bu arada güzergah değişti ya da silindi
+      if (var_ || (await plKaydet(p))) {
         store.set('it_bitenPlan', anah);
+        store.set('it_bitenPlanId', var_ ? '' : p.id); // güzergah silinince bu kopya da silinir (155)
         arsivUygula();
       }
     } finally {
@@ -318,7 +328,8 @@ try {
       const kesik = yayinKesik() && !varisVar(),
         akt = watchId != null || (!kesik && CS.izle && typeof konvoyCanli === 'function' && konvoyCanli());
       sinifYaz(document.body, 'hareket', !!(akt && R.length));
-      if (kesik && R.length && !(prog > 0 && CUM[CUM.length - 1] - prog < YAKIN)) bantYaz(-1, false);
+      const yok = !R.length || gzGecmis(); // güzergah silinmiş ya da eskimiş (155)
+      if (yok ? CS.izle : kesik && !(prog > 0 && CUM[CUM.length - 1] - prog < YAKIN)) bantYaz(-1, false);
       /* konvoydaki araçta (v261) ve konvoyu izlerken yol tarifiyle giden telefonda (v264) gösterge kendi hızıdır: sürücü öndeki konvoyun
          hızını kendi hızı sanıyordu */
       const ar = watchId != null ? null : AR.w != null ? benimHareket() : YT.nav ? { sp: 0, t: 0, ...YT.son } : null,

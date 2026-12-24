@@ -1656,7 +1656,8 @@ async function planBolumu(dunya) {
     { sunucu } = dunya;
   if ((await A.depoOku('it_takip')) === 1) await intikalDurdur(A);
   await planlarAc(A);
-  const plan = p.locator(KONVOY.plan.satir, { hasText: 'Önceki güzergah' }).first();
+  // hızlı konvoyun yerini aldığı, daha yola çıkılmamış güzergah Planlar'da adıyla durur (310)
+  const plan = p.locator(KONVOY.plan.satir, { hasText: 'Çınarlı → Güneşli' }).first();
   await plan.locator(KONVOY.plan.baslat).click();
   await p.waitForSelector('#ovOnay.open');
   dogrula(/rotasıyla intikal başlatılsın mı\?/.test(await metin(A, '#ovOnay')), 'onay sorusu: ' + (await metin(A, '#ovOnay')));

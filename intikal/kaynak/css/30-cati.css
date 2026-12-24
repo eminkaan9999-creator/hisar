@@ -94,7 +94,9 @@ body.arsiv.akGoster .panel-arsiv{display:block}
 .panel-arsiv-eylem>.dugme{min-width:0;padding-inline:var(--b2);font-size:var(--y15)}
 .panel-arsiv-eylem>.dugme>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .panel-arsiv-eylem>.dugme.ana{grid-column:1/-1}
-.panel-arsiv.akKucuk :is(.panel-arsiv-alt,.panel-arsiv-oz),.panel-arsiv.akKucuk .panel-arsiv-eylem>.dugme:not(.ana){display:none}
+.panel-arsiv.akKucuk :is(.panel-arsiv-alt,.panel-arsiv-oz),.panel-arsiv.akKucuk .panel-arsiv-eylem>.dugme:not(.ana,#akSil){display:none}
+.panel-arsiv-eylem>#akSil{grid-column:1/-1}
+.panel-arsiv-eylem>.dugme[hidden]{display:none}
 .panel-msj{cursor:pointer}
 .panel-msj .kart-bas{margin-bottom:var(--b2)}
 .panel-msj-ad{display:flex;align-items:center;gap:var(--b2)}

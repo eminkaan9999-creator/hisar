@@ -71,6 +71,7 @@ const kurulumUygula = (c, iz, izle) => {
   }
   CFG = c;
   store.set('it_cfg', CFG);
+  ['it_gzSil', 'it_gzEl', 'it_yonT', 'it_gzBit'].forEach(k => store.del(k)); // kurulumla gelen güzergah silinmiş ya da eskimiş değildir (155)
   if (iz) store.set('it_kodham', iz);
   if (izle && store.get('it_izle') == null) store.set('it_izle', 1);
 };

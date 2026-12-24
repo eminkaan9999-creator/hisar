@@ -149,7 +149,8 @@ function araYerel(q) {
   const k = araKucuk(q),
     L_ = [];
   try {
-    PTS.forEach((p, i) => {
+    // biten ve eski güzergahın noktaları (155) ancak adları yazılınca çıkar
+    (k || rotaGorunur() ? PTS : []).forEach((p, i) => {
       const ad_ = String(p[2] || '');
       if (k && !araKucuk(ad_).includes(k)) return;
       const j = ORD.indexOf(i);
@@ -536,7 +537,7 @@ function araCiz(d) {
     const son = (store.get('it_sonAra') || []).filter(x => x && Array.isArray(x.ll)).slice(0, 6);
     if (son.length)
       h +=
-        '<h3 class="bolum-bas">Son aramalar</h3>' +
+        '<div class="bolum-bas"><h3>Son aramalar</h3><button type="button" class="dugme sessiz kucuk" data-is="son-sil">Temizle</button></div>' +
         liste(son.map(x => ({ ll: x.ll, ad: yerAdKisa(x.ad), alt: yerAdKisa(x.alt || ''), tur: 'son' })));
     const sir = d.yerel.filter(x => !x.gc),
       gc = d.yerel.filter(x => x.gc);
@@ -625,6 +626,11 @@ function araTikla(e) {
   if (is === 'yakin') {
     ARA.yakin = !ARA.yakin;
     araYap($('mAra').value.trim(), true);
+    return;
+  }
+  if (is === 'son-sil') {
+    store.del('it_sonAra');
+    araCiz(ARA.son || { q: '', yerel: araYerel(''), durum: 'bos' });
     return;
   }
   if (is === 'gc') {

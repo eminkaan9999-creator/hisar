@@ -946,7 +946,7 @@ function izlemeTemiz() {
 }
 // Komutan (uzaktan izleme) kipini kapatır
 function izlemeDurdur() {
-  if (CS.izle && prog > 0 && !varisVar()) izleIzYaz(1);
+  if (!(prog > 0)) izleIzYaz(0); // hiç ilerleme görülmedi (080)
   document.body.classList.remove('komutan');
   gizle($('kmt'), true);
   $('bMenu').before($('bIzle'));
@@ -958,6 +958,7 @@ function izlemeDurdur() {
   CS.baskaYol = 0;
   store.set('it_izle', 0);
   store.del('it_izleOto');
+  store.del('it_izleAc');
   izleDugmeYaz(false);
   if (watchId == null) $('gps').className = 'dot';
 }

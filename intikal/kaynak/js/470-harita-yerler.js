@@ -111,11 +111,12 @@ function yolMetre() {
   }
   return prog;
 }
-/* Önümüzde yolumuz var mı: güzergah çizilmiş ve bitmemiş. Noktalar arası düz çizgi yol değildir (yol daha alınmadı). Biten intikalde (arşiv) ve
-   planlanan güzergah bu telefondan uzaktaysa (yola çıkılmadı) yakındakiler gösterilir */
+/* Önümüzde yolumuz var mı: güzergah çizilmiş ve bitmemiş. Noktalar arası düz çizgi yol değildir (yol daha alınmadı). Biten intikalde (arşiv),
+   ekrandan kalkmış eski güzergahta (155) ve planlanan güzergah bu telefondan uzaktaysa (yola çıkılmadı) yakındakiler gösterilir */
 function yolumVar() {
   if (R.length < 2 || (ROUTE || {}).src === 'düz' || document.body.classList.contains('arsiv') || CUM[CUM.length - 1] - prog < 500)
     return false;
+  if (gzGizli()) return false;
   const b = watchId == null && !CS.izle && yerKonumum();
   return !b || project(b).off < 5000;
 }
@@ -474,7 +475,11 @@ function poiDurak() {
   if (!p) return;
   pencereKapat('ovPoi');
   if (document.body.classList.contains('ytAcik')) ytDurakEkle({ ad: poiAkAd(), ll: p.ll.slice() });
-  else {
+  else if (PTS.length < 2) {
+    // güzergah yok (155): bu durakla yeni plan
+    plDuzen(plYeni());
+    plNoktaEkle(p.ll.slice(), poiAkAd());
+  } else {
     dzAc();
     dzEkleTaslak(p.ll.slice(), poiAkAd());
   }

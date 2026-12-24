@@ -188,6 +188,8 @@ function asIsAdi(k) {
       return 'Saat';
     case 'ytBitir':
       return 'Yol tarifini kapat';
+    case 'guzSil':
+      return 'Güzergahı sil';
     case 'yardim':
       return 'Komutları say';
   }
@@ -602,6 +604,13 @@ async function asistanYap(k, ham) {
                 : 'Şu an molada değilsiniz.'
       );
     }
+    case 'guzSil':
+      if (k.yt && YT.acik) return asistanYap({ tip: 'ytBitir' }, ham);
+      if (PTS.length < 2) return asKonus('Silinecek güzergah yok.', 3);
+      if (watchId != null) return asKonus('Önce süren intikali durdurun.', 3);
+      if (gzIzlenir()) return asKonus('Konvoy yolda. Güzergah, intikal bitince silinebilir.', 3);
+      if (!menuSatirAcik('bDuzenle')) return asKonus('Güzergahı silme yetkiniz yok.', 3); // yolda konvoy varsa gzSil söyler
+      return (await gzSil()) ? asKonus('Güzergah silindi.', 3) : undefined; // sorusu ekrandadır
     case 'ytBitir':
       if (!YT.acik) return asKonus('Açık yol tarifi yok.', 3);
       ytKapat();

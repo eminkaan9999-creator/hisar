@@ -53,6 +53,7 @@
           <button type="button" class="dugme" id="akDonus"><svg class="ik" aria-hidden="true"><use href="#i-degistir"/></svg><span>Dönüşü aç</span></button>
           <button type="button" class="dugme" id="akRapor"><svg class="ik" aria-hidden="true"><use href="#i-rapor"/></svg><span>İntikal raporu</span></button>
           <button type="button" class="dugme" id="akEski"><svg class="ik" aria-hidden="true"><use href="#i-rota"/></svg><span>Son rotayı göster</span></button>
+          <button type="button" class="dugme sessiz tehlike" id="akSil" hidden><svg class="ik" aria-hidden="true"><use href="#i-cop"/></svg><span>Güzergahı sil</span></button>
         </div>
       </div>
       <div class="gostergeler panel-gost">
@@ -77,6 +78,7 @@
       <div id="yolYer" class="yol-yer" hidden></div>
       <div class="cipler ara-cipler" id="anaCip" role="group" aria-label="Yakındaki yerler"></div>
       <div id="noktaList" class="nk-liste" role="list" aria-label="Güzergah noktaları"></div>
+      <div class="nk-is" id="gzIs" hidden><button type="button" class="dugme kucuk" id="gzDuzB"><svg class="ik" aria-hidden="true"><use href="#i-kalem"/></svg><span>Düzenle</span></button><button type="button" class="dugme sessiz tehlike kucuk" id="gzSilB"><svg class="ik" aria-hidden="true"><use href="#i-cop"/></svg><span>Güzergahı sil</span></button></div>
       <div id="hizTab" class="hizTab" hidden></div>
       <div id="hava" class="hava">Hava durumu alınıyor…</div>
       <div id="gunIsik" class="gunIsik" hidden></div>
@@ -105,6 +107,7 @@
   <nav class="gezinme sekme ana-isler" id="altNav" aria-label="Ana işler">
     <div class="ana-sira">
       <button type="button" class="ana-guz" id="anaGuz"><b><span class="kes" id="agAd"></span><svg class="ik" aria-hidden="true"><use href="#i-ileri"/></svg></b><small class="kes" id="agAlt"></small></button>
+      <button type="button" class="dugme-ik ana-guz-sil" id="gzAnaSil" aria-label="Güzergahı sil" hidden><svg class="ik" aria-hidden="true"><use href="#i-cop"/></svg></button>
       <div class="ana-eta" id="navEta"><span class="ana-eta-sure"><b id="neSure">–</b></span><span class="ana-eta-alt"><b id="neKm">–</b><i>·</i><small>varış</small> <b id="neVar">--.--</b> <small id="nePay"></small></span></div>
       <button type="button" class="ana-is anB ana-yol" data-k="yol" id="anaYol"><svg class="ik ana-yol-ik" aria-hidden="true"><use href="#i-navigasyon"/></svg><svg class="ik ana-dur-ik" aria-hidden="true"><use href="#i-durdur"/></svg><span>Yola çık</span></button>
     </div>

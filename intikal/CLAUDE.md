@@ -164,7 +164,8 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   - **Güzergah satırı** (`#altNav`, `js/560` `anaGuzYaz`): solda `#anaGuz` "Çıkış → Varış", altında yol ve süre; canlı konumda, konvoydaki araçta ve
     biten intikalde onların adı; yolda aynı yerde kalan süre, yol ve varış (`#navEta`). Sağında `#anaYol` "Yola çık": bu telefonda süren işi durdurur
     (intikal, konvoydaki araç, canlı konum), yalnız konvoy izleniyorsa "İzlemeyi bırak"; hiçbiri yoksa güzergah hazırsa başlatır, değilse `yolaCik`
-    seçeneklerini açar. Altında **dört iş** (`.ana-dort`): Konvoy, Bilgi notu, Mesajlar, Tümü; her durumda yerindedir.
+    seçeneklerini açar. Altında **dört iş** (`.ana-dort`): Konvoy, Bilgi notu, Mesajlar, Tümü; her durumda yerindedir. Ana ekranda satırın sağında
+    güzergahı silen çöp kutusu durur (`#gzAnaSil`, v266; kurallar "Güzergahı silme"de); eski güzergahta "Yeni intikale hazır / Yarım kalan: …" yazar.
   - Haritanın üstünde yalnız ses düğmesi ve solda altta haritanın kaynak yazısı durur; yazı harita gidiş yönüne dönükken de ekranda kalır (v262:
     40 `.leaflet-control-container` haritanın boyundadır; küçükken yazı ekranın dışına dönüyordu).
   - **Haritadan yer seçilirken ve ölçerken** (`body.haritaSec`, 440 `haritaSecYaz`: varış, durak, plan noktası, ölçme) harita iki yönde de bütün ekrandır;
@@ -252,7 +253,8 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
 Gizli eski düğmeler (Gidiş/Dönüş `#yG/#yD`, `#gpsSerit`, `#bStart`, `#bIzle`, `#bMesaj`, `#msjSerit`, arşiv kartının seyrek düğmeleri)
 belgede durur (`30-cati.css`): betikler onlara bağlıdır, durum sınıfları (`#bStart.stop`, `#bIzle.on`) güncel kalır. Durum değişince
 sahipleri `anaYolYaz()` çağırır (390, 090, 370, 480, 330). `yolaCik` seçenekleri (`YOLA_CIK`): komutan hızlı konvoy, güzergah, araç
-ekle, araca katıl, izinli intikal; öbürleri araca katıl, izinli intikal; tek seçenek kalırsa iş doğrudan açılır. "Konvoy" Konvoy
+ekle, araca katıl, izinli intikal; öbürleri araca katıl, izinli intikal; tek seçenek kalırsa iş doğrudan açılır. Eski güzergah da bir seçenektir
+(v266 `eski`; yarım kalan intikalse ilk satır). "Konvoy" Konvoy
 durumunu açar; uzaktan izlemeyi yalnız başka bir telefon intikali şu an yürütüyorsa (ana satır son 30 dakikada başka cihazdan
 yazılmış) kendiliğinden başlatır; izleme açılınca harita ilk yayında konvoya gelir.
 
@@ -315,8 +317,17 @@ kilitliyse satır eskidir: yaşı, arka plan konumundan ölçülür (v260, 230 `
 izleme varıştan 30 dk sonra, 6 saat haber gelmeyince (aynı ölçüyle: yoksa kapanıp açılıyordu) ya da son yayın bu telefonunsa kapanır; hareket etmeden durdurulan deneme
 "yoldaki konvoy" sayılmaz, izlenmez (v260, `konvoyVazgecti`). Kullanıcı izlemeyi bırakırsa (402
 `bIzle`) `it_izleBirak` = o intikalin damgası: aynı intikal için yeniden açılmaz, yeni intikal yine açılır. Bırakılan konvoyun ilerlemesi ekranda
-kalmaz (v261, 080 `izleEski`, `it_izleIz`): ana satır bütün yolu yazar, haritada araç çizilmez; kaydı bilgi notu için durur. Sınamalarda komutan
-telefonu, başka telefonun süren intikalinde açılışta izleme kipine geçer (`kapilar.mjs` `oto-izle`).
+kalmaz (v261, 080 `izleEski`, `it_izleIz`: telefondaki ilerleme izlenen konvoyundur): ana satır bütün yolu yazar, haritada araç çizilmez; kaydı bilgi
+notu için durur. Sınamalarda komutan telefonu, başka telefonun süren intikalinde açılışta izleme kipine geçer (`kapilar.mjs` `oto-izle`).
+
+**İzlenecek konvoy kalmayınca izleme her telefonda biter** (v266, 560 `izlemeBit`): elle ("Konvoy", "Uzaktan izle"), araç olarak katılınca ya da izleme
+kurulumuyla açılan da, açıldıktan en az yarım saat sonra, yukarıdaki kurallarla; uygulama açılırken yüklü intikal bitmiş ya da eskiyse ekran çizilmeden
+(`izlemeSurdur`); konvoydan ayrılınca ve güzergah silinince hemen. Önceden günlerce açık kalıyordu: eski güzergah haritada duruyor, ana ekran gelmiyor,
+güzergah silinemiyordu. Telefon izlemekten vazgeçmiş sayılmaz (`it_izleHep`): sonraki konvoy yola çıkınca subay olmayanınki de kendiliğinden izler,
+"İzlemeyi bırak" bunu da kapatır. Konvoydaki araçta ve tek aracı izleyen telefonda (`it_hedef`) izleme kendiliğinden bitmez (`izlemeSurer`). İzlemenin
+açık olması yolda konvoy olduğunu göstermez: bunu soran kod `gzIzlenir()` (155) kullanır; izleme yeni açılmışken ilk yayın okunana dek (`CS.izleOk`)
+yolda olup olmadığı bilinmez, silme düğmesi o ana dek çıkmaz. Biten intikalin kartı izleme açılınca değil, yeni yayın gelince
+kalkar (090 `CS.arsivBak`): yoksa eski güzergah haritada görünüp kayboluyordu. Sınama: `guzergah.mjs izlekal`.
 
 ## Yol kaydı, arka plan konumu ve satır alanları (v239)
 
@@ -784,6 +795,37 @@ gereken kurallar:
   dolduran telefonunkiler siliniyordu. Sınama: `guzergah.mjs notkat`.
 - Geçiş kayıtları noktayla birlikte taşınır (`gzEsle`): ad değişince saat başka noktaya yazılmaz.
 
+**Güzergahı silme** (155, v266; kullanıcının sözü: "Eski güzergahlar silinmiyor"; sınama `guzergah.mjs sil silsoru eski eskidiger
+izlekal plansil plankopya silyol silplan silbos`)
+- "Güzergahı sil" (`gzSil`): ana ekrandaki çöp kutusu, haritadaki yaprak, düzenleyici, biten intikalin kartı, Planlar'daki etkin güzergah, sesli
+  komut. Yalnız güzergahı düzenleyebilene görünür (`gzSilinir`, `gzSilDugme`); her yerde bir kez sorulur, geçiş kaydı varsa onun da silineceği yazar.
+- Satır ve kurulum en az iki nokta ister: noktalar satırda ve `CFG.p`de durur, satıra `sil: 1` yazılır, `PTS` boşalır; bu telefonda `it_gzSil`
+  hangi güzergahın silindiğini tutar (sürüm, nokta sayısı, son noktanın adı). Silindikten sonraki ekran, uygulama yeniden açılınca gelenin
+  aynısıdır (`gzBosYaz`; `silbos` sınar). `PTS`nin boş olabileceği unutulmaz: `last()`, `R`, `WPD` kullanan yeni kod önce `PTS.length > 1`e bakar.
+  Güzergahtan bağımsız kural (gece karartması, kendi hızı) `R` boşken de çalışır.
+  Güzergah yokken deneme kipi açılmaz, "Yola çık" seçenekleri açar.
+- Yoldaki intikalinki silinmez: yürüten telefon satırdaki "silindi"nin yerine kendi güzergahını yazar. Biten intikali yürütmüş telefonda üç,
+  yarım kalanda altı saat sonra kalkar (raporu alınabilsin; "Dönüş" seçildiyse de); izleyende konvoy durunca hemen. "Yola çık"a basılmışken,
+  haritadan durak seçilirken ve bir pencere açıkken gelen silme bekler (`gzSilBekler`, `GZ.silBek`).
+- Konvoy yoldayken sonraki plan silinirse satırda o plan "silindi" diye durur (`GZ.silinen`), yoldakinin kaydı ona eklenir (`onc`): satıra yoldaki
+  yazılsaydı planı daha yüklü telefon onu geri gönderirdi. Ardından yoldaki de silinirse satırın kimliği planınkidir, silinen intikalinki
+  `n.sid`dedir.
+- Silineni ancak bilerek yapılan değişiklik geri getirir: başka telefonda elle kaydedilen güzergah (satırda `el`: elle son değiştirildiği sürüm) ya da
+  yeni intikal. Telefonun kendiliğinden yaptığı (YÇN'nin taşınması, 392; gidilen yol) geri getirmez: `gzTabanYaz(oto)`, `gzUcFarki`. Yeni
+  kendiliğinden değişiklik `oto` ile kaydedilir. v265 ve öncesi `el` yazmaz, "sil"i de görmez: açılınca YÇN'yi taşıyıp güzergahı satıra yeniden
+  yazar; konvoy yolda değilse v266 onu yine silinmiş olarak yazar (`gzUygula`, `bos`).
+- **Eski güzergah** (`gzEskiMi`): 6 saattir izi olmayan yarım kalan, bir haftadır başlatılmayan ve biten (12 saat) güzergah ana ekrandan ve haritadan
+  kendiliğinden kalkar ("Yarım kalan: …", "Başlanmayan: …", "Son: …"); silinmez, satırına dokununca haritada açılır (`CS.eskiGor`). Konaklayan
+  intikal kalkışından 6 saat sonraya dek eskimez; elle düzenlenince (`it_gzEl`) ve gidiş, dönüş seçilince (`it_yonT`) süre baştan sayılır.
+  Kalkmışken (`gzGizli`) arama, yoldaki yerler, hava ve konaklama ona bakmaz; Harekât Merkezi onu çizmez, konvoy durumu bugünkü araçların yerini
+  ona göre yazmaz (`gzGecmis`). İntikali izlememiş telefon da bitmiş olduğunu canlı satırdan öğrenir (`gzBittiBak`, `it_gzBit`): orada bir hafta
+  değil, son yayından 12 saat sonra kalkar.
+- **Planlar** (410, 420): her kartta çöp kutusu; kendiliğinden kaydedilenler (`oto: 1`: biten intikalin kopyası, hızlı konvoyun yerini aldığı
+  güzergah) "Eski güzergahlar" başlığında durur, "Hepsini sil" ile gider, bir ay sonra kendiliğinden silinir (`PL_OTO_GUN`). Elle kaydedilen
+  ya da sonradan elle değiştirilen plan kendiliğinden silinmez, güzergahla birlikte de gitmez (`plKopyaSil`). Silinen plan listeden hemen, satırı
+  bağlantı gelince kalkar (`it_plSil`, 90 gün); aynı güzergah kendiliğinden yeniden kaydedilmez (`plSilinmis`). Sunucu satırı yalnız kaydedene
+  ve kurucuya sildirir: başkasınınki yalnız bu telefonun listesinden kalkar.
+
 **Araçlar ve izleme** (080, 090, 480, 630)
 - Yayında `t` gönderme, `kt` konumun alındığı andır; yaş `kt`den ölçülür. GPS'i 5 dakikadır susan araçta "Duruyor" değil "Konum yok" yazar.
 - **Telefon saatleri yanlış olabilir**: sunucu saatiyle fark (170 `saatFarki`) ölçülür; araç satırı gönderenin saatini `yt` ile taşır, `aracSaat` bu telefonun
@@ -840,7 +882,8 @@ bilinen konumlarının en yenisinden başlar (`ytBenKonum`). Dönüşleri, sesi,
 
 Yeni kayıtlar: `it_konSaat`, `it_gzTaban`, `it_gzYeni`, `it_kat_<yön>`, `it_aracSon`, `it_aracBas`, `it_aracDonus`, `it_canliBit`, `it_canliSon`, `it_gorevOnceki`,
 `it_hzAcik`, `it_msjSayfa`, `it_plTaslaklar` (birden çok yarım plan; en yenisi eskisi gibi `it_plTaslak`ta); v260: `it_rbV`, `it_izci`de `k` ve `b`;
-v261: `it_rbM`, `it_yaka`, `it_izleIz`, `it_trYer`, `it_yolAg`, `it_yolSil261`.
+v261: `it_rbM`, `it_yaka`, `it_izleIz`, `it_trYer`, `it_yolAg`, `it_yolSil261`; v266: `it_gzSil`, `it_gzEl`, `it_gzBit`, `it_yonT`, `it_plSil`,
+`it_bitenPlanId`, `it_izleHep`, `it_izleAc`.
 
 Sınama: iki intikal ve bekleyen plan `guzergah.mjs iki`, yarıda kesilen mesaj okuması `mesaj.mjs kesinti`, yarım form `gorev.mjs taslak`, yol tarifinin
 sonu `yerler.mjs yoltarifi`, konvoydaki araç `aracim.mjs` (`katilan, ileri`), eski arka plan kimliği `arka-plan.mjs ortak`.
@@ -964,6 +1007,8 @@ gelişmiş ayar eklenmez.
 - Sunucu (Supabase edge işlevleri: uydu (v238; güvenli modda uydu karosu aracısı, GET k=i|t|p&z&x&y, Esri'ye yalnız karo numarası gider; kaynağı Supabase'de), konum, hava, havatr, kur, asistan, izci, hesap, osm, bildir; havatr = güvenli mod için Türkiye geneli
   hava tablosu, GET, istek konum taşımaz, tablo `hava_tablo` 90 dk'da bir yenilenir; kaynağı depoda değil, Supabase'de) istek/yanıt biçimleri:
   sahada aynı anda eski ve yeni sürüm çalışır.
+- Güzergah satırındaki `sil: 1` ve plan satırındaki `oto` v266'da geldi: eski sürümler görmez, güzergahı güncellenene dek gösterir; satır onlar
+  için geçerli kalsın diye noktalar yazılmaya devam eder.
 - Adres biçimleri: `#k=…` (kurulum), `#a=…` (izleme), `?v=…`.
 - Kurulum kodu ve gerçek birlik/güzergah bilgisi bu depoya konmaz.
 

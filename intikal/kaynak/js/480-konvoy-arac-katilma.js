@@ -322,6 +322,7 @@ function aracAyril(donus) {
   } catch (_) {}
   store.set('it_aracAktif', 0);
   store.set('it_ayrilBekle', 1);
+  if (CS.izle && !gzIzlenir()) izlemeBit(); // yolda konvoy yok: katılınca açılan izleme de biter (560)
   aracKart();
   kbBak(); // "Konum paylaşımı bitti" iletisi (486)
   return ayrilisGonder();
@@ -772,8 +773,8 @@ function aracCiz() {
       off = r_.off;
       if (r_.off < 20000) {
         o._d = r_.d;
-        const f = r_.d - (ben == null ? prog : ben);
-        rel = Math.abs(f) < 150 ? 'yanında' : ondalik(Math.abs(f) / 1000) + ' km ' + (f < 0 ? 'geride' : 'ileride');
+        const f = ben != null ? r_.d - ben : gzGecmis() ? null : r_.d - prog; // geçmişte kalan intikale uzaklık yazılmaz (155)
+        if (f != null) rel = Math.abs(f) < 150 ? 'yanında' : ondalik(Math.abs(f) / 1000) + ' km ' + (f < 0 ? 'geride' : 'ileride');
       }
     } catch (_) {}
     o._rel = rel;

@@ -518,7 +518,7 @@ function hesapAcildi() {
     aboneBagla(); // bildirimler hemen yeni hesaba
   } catch (_) {}
   try {
-    if (store.get('it_izle') && !CS.izle && watchId == null) izlemeBaslat(true);
+    if (store.get('it_izle') && !CS.izle && watchId == null) izlemeSurdur(); // 560
     aracSurdur();
   } catch (_) {}
   izleyenPlanla(60000);

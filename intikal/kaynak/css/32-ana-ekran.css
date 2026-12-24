@@ -259,11 +259,25 @@ body.ev #arcKatil {
 }
 /* güzergah ve "Yola çık" */
 body.ev .ana-sira {
+  position: relative;
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
   height: 142px;
   padding: 8px max(20px, var(--ga-sag)) 16px max(20px, var(--ga-sol));
+}
+/* güzergahın yanındaki çöp kutusu (155): satırın sağ ucunda durur, yazı altına girmez */
+body.ev .ana-guz-sil:not([hidden]) {
+  position: absolute;
+  top: 8px;
+  right: max(9px, calc(var(--ga-sag) - 11px));
+  z-index: 1;
+  display: grid;
+  height: 56px;
+  color: var(--yazi-3);
+}
+body.ev .ana-guz:has(+ .ana-guz-sil:not([hidden])) {
+  padding-right: 38px;
 }
 /* iki satırlık ad (çıkış, varış) ve altındaki yol, süre tam sığar */
 body.ev .ana-guz {

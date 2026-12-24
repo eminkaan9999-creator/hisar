@@ -62,8 +62,8 @@ const MENU_ARA = {
   bKonvoyIzle: 'uzaktan izle konvoy durumu araçlar liste nerede takip',
   bGorev: 'görev izin başvuru izinli intikal oluştur hareket izni yeni intikal',
   bHizli: 'izinsiz konvoy hızlı başlat yeni konvoy yeni intikal yola çık',
-  bDuzenle: 'güzergah ve planlar rota durak nokta değiştir yeni intikal',
-  bPlan: 'plan dönüş sonraki araçlar',
+  bDuzenle: 'güzergah ve planlar rota durak nokta değiştir yeni intikal sil kaldır temizle eski',
+  bPlan: 'plan dönüş sonraki araçlar sil kaldır temizle eski güzergah',
   bKonak: 'mola ver konaklama konakla gece kal gecele yat uyu otel misafirhane öğretmenevi pansiyon kalkış saati',
   bRapor: 'pdf rapor çıktı',
   bKart: 'paylaşım görseli kart fotoğraf',
@@ -488,11 +488,19 @@ function yolaCik() {
     ]);
   // sonradan kurulan intikal bekliyor (150): biten intikalin yerine o yüklenip başlar
   if (GZ.bekleyen) S.unshift(['bekleyen', 'rota', gzBekAd(), 'Yeni intikali başlat']);
+  // eski güzergah (155): yarım kalan intikal başta, öbürleri sonda
+  if (CS.eskiRota && PTS.length > 1)
+    S[gzYarimMi() ? 'unshift' : 'push']([
+      'eski',
+      'rota',
+      intikalUclar(ORD.map(i => PTS[i])).join(' → '),
+      gzYarimMi() ? 'Yarım kalan intikal' : gzGidildi() ? 'Son intikalin güzergahı' : 'Hazır güzergah'
+    ]);
   if (!S.length) {
     toast('Şu an başlatılacak bir iş yok');
     return;
   }
-  if (S.length === 1 && !['donus', 'bekleyen'].includes(S[0][0])) {
+  if (S.length === 1 && !['donus', 'bekleyen', 'eski'].includes(S[0][0])) {
     $(S[0][0]).click();
     return;
   }
@@ -511,7 +519,7 @@ function yolaCik() {
         startStop({ elle: 1, bu: 1 });
         return;
       }
-      if (b.dataset.satir === 'bekleyen') return startStop({ elle: 1 });
+      if (['bekleyen', 'eski'].includes(b.dataset.satir)) return startStop({ elle: 1 });
       const s = $(b.dataset.satir);
       if (s) s.click();
     });
@@ -562,14 +570,38 @@ async function konvoyuIzle() {
    başlangıç damgası). Yürüyen intikalin telefonu ekran açıkken en geç yarım dakikada bir yazar (080); süre, kısa süre arka
    plana alınan telefonu da kapsar. Daha uzun süredir kilitliyse arka plan konumuna bakılır (230 izciYas; v260: sürücü telefonu kilitleyip yola
    devam ettiyse sonradan açılan komutan telefonu konvoyu hiç göstermiyordu). Kendiliğinden açılan izleme, intikal varıp 30 dakika sessiz kalınca, 6 saat hiç yayın
-   gelmeyince (arka plan konumu gelen kilitli telefonda 12 saat, konaklamada daha uzun: 230 izciEnCok) ya da son yayın bu telefonunsa kendiliğinden kapanır; elle açılan izlemeye dokunulmaz. Kullanıcı izlemeyi kendisi bıraktıysa
+   gelmeyince (arka plan konumu gelen kilitli telefonda 12 saat, konaklamada daha uzun: 230 izciEnCok) ya da son yayın bu telefonunsa kendiliğinden kapanır; elle ya da konvoya katılınca açılan da öyle (v266, açıldıktan
+   en az yarım saat sonra; izlemeBit). Kullanıcı izlemeyi kendisi bıraktıysa
    (402 bIzle: it_izleBirak = o intikalin damgası) aynı intikal için yeniden açılmaz; yeni intikal (yeni damga) yine açılır.
    Pencere ya da menü açıkken izleme açılmaz (açık bilgi notu ya da form altından değişmesin): kapanınca yeniden bakılır.
    Okuma başarısızsa hiçbir şey değişmez. */
 const KONVOY_OTO_MS = 5 * 60000;
+/* İzlenecek konvoy kalmadı (v266): izleme biter, ana ekran gelir. Telefon izlemekten vazgeçmiş sayılmaz (it_izleHep): sonraki konvoy yola çıkınca
+   kendiliğinden yine izler, komutanınki gibi. Önceden elle ya da araç olarak katılınca açılan izleme günlerce açık kalıyordu: eski güzergah
+   haritada duruyor, ana ekran gelmiyor, güzergah silinemiyordu (155) */
+function izlemeBit() {
+  izlemeDurdur();
+  store.set('it_izleHep', 1);
+}
+const izlemekIster = () => menuKomutanMi() || !!store.get('it_izleHep');
+// Konvoya katılmış araçta ve izleme linkiyle tek aracı izleyen telefonda (290) izleme kendiliğinden bitmez
+const izlemeSurer = () => AR.w != null || !!store.get('it_aracAktif') || !!store.get('it_hedef');
+/* Açık bırakılmış izleme (açılışta 730, girişte 180). Yüklü intikal bitmiş ya da eskiyse önce yolda konvoy var mı bakılır: yoksa açılışta o
+   intikalin haritası değil ana ekran gelir */
+function izlemeSurdur() {
+  if (!LINKLE && !store.get('it_izleAc')) {
+    // v265'te açılmış: ne zamandır açık olduğu bilinmez, ilerlemenin izlenen konvoyun olduğu yazılmamıştır (080)
+    store.set('it_izleAc', 1);
+    if (prog > 0 && !store.get('it_aracAktif')) izleIzYaz(1);
+  }
+  const bitti = arsivMi() || varisVar() || (R.length > 1 && prog > 0 && CUM[CUM.length - 1] - prog < yakinM());
+  if (!(CFG && CFG.c) || !hesapVar() || izlemeSurer() || !(bitti || gzEskiMi())) return izlemeBaslat(true);
+  izlemeBit();
+  boyamaSonra(konvoyOtoIzle);
+}
 const konvoyOtoUygun = () => {
   try {
-    if (RC.ilk !== 0 || !menuKomutanMi() || !izlemeAcilabilir()) return false;
+    if (RC.ilk !== 0 || !izlemekIster() || !izlemeAcilabilir()) return false;
     return AR.w == null && CK.w == null;
   } catch (_) {
     return false;
@@ -597,20 +629,23 @@ function konvoyOtoErtelenen() {
 }
 async function konvoyOtoIzle() {
   if (konvoyOtoIzle.surer || document.hidden || !(CFG && CFG.c)) return;
-  const izliyor = () => !!(CS.izle || CS.es);
-  if (izliyor() ? !store.get('it_izleOto') : !konvoyOtoUygun() || konvoyOtoBekle()) return;
+  const izliyor = () => !!(CS.izle || CS.es),
+    // kendiliğinden açılmayan izleme açılışından yarım saat sonra bitebilir
+    biter = () => izliyor() && !izlemeSurer() && (!!store.get('it_izleOto') || Date.now() - (store.get('it_izleAc') || 0) > 30 * 60000);
+  if (izliyor() ? !biter() : !konvoyOtoUygun() || konvoyOtoBekle()) return;
   konvoyOtoIzle.surer = 1;
   try {
     const s = await sbSatirOku();
+    if (s === null && biter() && !konvoyCanli()) return izlemeBit(); // kanalda hiç yayın yok
     const o = s ? await coz(s.veri) : null;
     if (!o || typeof o.p !== 'number') return; // okunamadı ya da ana yayın değil (090 uzakIsle ile aynı)
+    if (!izliyor()) gzBittiYaz(o, s.t || 0); // izlenmeden biten intikalin güzergahı (155)
     let yas = Date.now() + saatFarki() - (s.t || 0);
     if (izliyor()) {
-      if (!store.get('it_izleOto')) return;
+      if (!biter()) return;
       // yürütenin telefonu kilitliyse yayının değil arka plan konumunun yaşı: açarken bakılanla aynı ölçü (230 izciYas)
       const sustu = yas > 6 * 3600e3 && !konvoyKonakta(o) && (await izciYas(o, yas)) > 6 * 3600e3;
-      if (!izliyor() || !store.get('it_izleOto')) return;
-      if (kendiYayinimMi(o) || sustu || (konvoyVarmis(o) && yas > 30 * 60000) || konvoyVazgecti(o)) izlemeDurdur();
+      if (biter() && (kendiYayinimMi(o) || sustu || (konvoyVarmis(o) && yas > 30 * 60000) || konvoyVazgecti(o))) izlemeBit();
       return;
     }
     const biten = kendiYayinimMi(o) || konvoyVarmis(o) || !!o.son || (!!o.sb && o.sb === store.get('it_izleBirak'));
@@ -621,6 +656,7 @@ async function konvoyOtoIzle() {
       return;
     }
     if (o.sb && o.sb === store.get('it_izleBirak')) return;
+    if (o.son && gzSilik()) return; // durdurulup güzergahı silinen intikal (155): izlenecek bir şey kalmadı
     // okuma sürerken takip başlamış, araç ya da canlı konum, pencere ya da menü açılmış olabilir
     if (!konvoyOtoUygun() || konvoyOtoBekle()) return;
     izlemeBaslat(true);
@@ -740,12 +776,16 @@ function anaYolDurum() {
   if (arac) return 'arac';
   if (canli) return 'canli';
   if (document.body.classList.contains('komutan')) return 'birak';
-  return rota && !arsiv ? 'basla' : 'sec';
+  return rota && !arsiv && !CS.eskiRota ? 'basla' : 'sec';
 }
 function anaYolYaz() {
   const b = $('anaYol');
   if (!b) return;
   let degisti = false;
+  try {
+    if (gzEskiYaz()) rotaKatmanUygula(); // 155
+    gzSilDugme();
+  } catch (_) {}
   try {
     const d = anaYolDurum(),
       dur = d === 'durdur' || d === 'arac' || d === 'canli';
@@ -797,6 +837,9 @@ function anaGuzYaz() {
       const b = gzBekAd();
       ust = b || (CS.arsivEski ? 'Yeni intikale hazır' : 'İntikal tamamlandı');
       alt = b ? 'Yeni intikal hazır' : (CS.arsivEski ? 'Son: ' : '') + yol;
+    } else if (gzGizli()) {
+      ust = 'Yeni intikale hazır';
+      alt = (gzYarimMi() ? 'Yarım kalan: ' : gzGidildi() ? 'Son: ' : 'Başlanmayan: ') + yol;
     } else if (yol) {
       ust = yol;
       if (!R.length) alt = 'Güzergah hazırlanıyor…';
@@ -823,10 +866,19 @@ function anaGuzYaz() {
   yaz($('agAlt'), alt);
   sinifYaz(b, 'uzun', ust.length > 19);
 }
-// Satıra dokunmak: biten intikalde kartını, güzergah yokken aramayı, öbür durumlarda yaprağı (ayrıntılar, noktalar) açar ya da kapatır
+// Satıra dokunmak: biten intikalde kartını, güzergah yokken aramayı, öbür durumlarda yaprağı (ayrıntılar, noktalar) açar ya da kapatır; eski
+// güzergah (155) haritada o zaman çizilir
 function anaGuzTikla() {
   if (arsivMi()) akGoster(!document.body.classList.contains('akGoster'));
-  else if (anaYolDurum() === 'sec') sekmeAra();
+  else if (CS.eskiRota && ['birak', 'sec'].includes(anaYolDurum())) {
+    const cizili = CS.eskiGor;
+    CS.eskiGor = 1;
+    rotaKatmanUygula();
+    anaGuzYaz();
+    if (ANAE.harita && !cizili) evSig();
+    else evHarita(1);
+    PANEL.degis();
+  } else if (anaYolDurum() === 'sec') sekmeAra();
   else {
     evHarita(1); // ana ekrandan: harita açılır, yaprağında noktalar ve ayrıntılar (562)
     PANEL.degis();

@@ -274,8 +274,16 @@ function hizliTik(e) {
     kabaKonumYardim();
   } else if (is === 'basla') hizliBasla();
 }
-// Konvoyu kurar: önceki güzergah Planlar'a saklanır, yeni plan herkese yayılır ve sayfa yenilenir (takip yenilemeden sonra
-// başlar, bkz. hizliSonra)
+/* Hızlı konvoy başlatılmamış bir planın yerine geçiyorsa plan Planlar'a saklanır. Biten, yarım kalan, önceki hızlı konvoydan kalan, Planlar'da
+   zaten duran ya da oradan silinmiş güzergah saklanmaz (v266: her hızlı konvoy listeye bir "Önceki güzergah" ekliyordu) */
+async function hizliEskiSakla() {
+  if (PTS.length < 2 || (CFG.n || {}).hz || gecilen.size || arsivMi()) return;
+  const p = plBugunden();
+  if (plSilinmis(p.n) || !(await plOku()) || PL.L.some(x => plAyni(x.n, p.n))) return;
+  p.oto = 1;
+  await plKaydet(p);
+}
+// Konvoyu kurar: yeni plan herkese yayılır ve sayfa yenilenir (takip yenilemeden sonra başlar, bkz. hizliSonra)
 async function hizliBasla() {
   if ($('hzBasla').disabled) return;
   if (watchId != null) {
@@ -314,18 +322,7 @@ async function hizliBasla() {
       n: [{ ad: HZ.cikisAd, ll: HZ.cikis }].concat(HZ.ara, [HZ.var]),
       a: [{ plaka: pl, tip: $('hzTip').value, kom: '', er: per || '' }]
     };
-    // eski güzergahı Planlar'a sakla
-    try {
-      const eski = ORD.map(i => PTS[i])
-        .filter(Boolean)
-        .map(p => ({ ad: String(p[2] || ''), ll: [+p[4], +p[5]] }));
-      if (eski.length >= 2) {
-        const ep = plYeni();
-        ep.ad = 'Önceki güzergah (' + new Date().toLocaleDateString('tr-TR') + ')';
-        ep.n = eski;
-        await plKaydet(ep);
-      }
-    } catch (_) {}
+    await Promise.race([hizliEskiSakla(), new Promise(r => setTimeout(r, 6000))]).catch(() => {});
     store.set('it_hizli', { t: Date.now(), ad: ad_, pl, var: HZ.var.ad, cikis: HZ.cikisAd });
     await plUygula(pl_, true);
   } catch (e) {

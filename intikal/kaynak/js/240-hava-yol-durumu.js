@@ -116,7 +116,8 @@ function havaYerleri() {
   })();
   const yer = uzak ? ben && ilceAdi(ben, 25000) : ad(cy);
   const L = [{ ad: uzak && !ben ? 'Çıkış yeri (' + ad(0) + ')' : 'Bulunulan yer' + (yer ? ' (' + yer + ' civarı)' : ''), ll: here }];
-  let n = 0;
+  // ekrandan kalkmış eski güzergahın (155) noktaları "ileride" değildir
+  let n = gzGizli() ? 3 : 0;
   for (let k = 0; k < WPD.length && n < 3; k++) {
     if (!gecilen.has(k) && WPD[k] > prog + YAKIN) {
       L.push({ ad: kod(k) + ' ' + ad(k), ll: [+PTS[ORD[k]][4], +PTS[ORD[k]][5]] });
@@ -125,11 +126,24 @@ function havaYerleri() {
   }
   return L;
 }
+// Havasına bakılacak yer yok: güzergah silinmiş (155), telefonun yeri de bilinmiyor
+function havaYersiz() {
+  if (R.length) return false;
+  try {
+    return !(GM.ll && Date.now() - GM.t < 30 * 60000);
+  } catch (_) {
+    return false; // açılışta GM (280) daha yok
+  }
+}
 // Havayı alır (en çok 4,5 dakikada bir; 8 km'den fazla yer değişince dakikada bir); zorla: beklemeden
 // Nota ve görsele bu kadar eski hava yazılmaz (ana ekran 15 dakikadan sonra "Güncel değil" der)
 const HAVA_NOT_ESKI = 3 * 3600e3;
 async function havaGetir(zorla) {
-  if (!R.length) return; /* güvenli modda (001) hava, konum göndermeden Türkiye geneli tablodan gelir (235) */
+  // güvenli modda (001) hava, konum göndermeden Türkiye geneli tablodan gelir (235)
+  if (havaYersiz()) {
+    havaYaz();
+    return;
+  }
   const yer = havaYerleri();
   const yd_ = HAVA && HAVA.ll && yer[0].ll ? hav(HAVA.ll, yer[0].ll) : 0;
   if (!zorla && Date.now() - havaT < 4.5 * 60000 && !(yd_ > 8000 && Date.now() - havaT > 60000)) return;
@@ -400,13 +414,18 @@ function havaYaz() {
     metin,
     is = '';
   if (!HAVA || !HAVA.l || !HAVA.l[0]) {
-    metin = HVK.hata ? 'Hava durumu alınamadı' : 'Hava durumu alınıyor…';
+    const bekler = !HVK.hata && havaYersiz(); // dönen halka durmaz: konum gelince alınır
+    metin = HVK.hata ? 'Hava durumu alınamadı' : bekler ? 'Hava durumu için konum bekleniyor' : 'Hava durumu alınıyor…';
     html = HVK.hata
       ? '<span class="satir-ik uyari">' +
         ik('bulut-yok') +
         '</span><span class="satir-govde"><span class="satir-ad">Hava durumu alınamadı</span><span class="satir-alt">Bağlantı gelince yeniden denenir. Şimdi denemek için dokunun.</span></span>' +
         ik('yenile', 'satir-ok')
-      : '<span class="satir-ik"><span class="donen"></span></span><span class="satir-govde"><span class="satir-ad">Hava durumu alınıyor…</span></span>';
+      : '<span class="satir-ik">' +
+        (bekler ? ik('bulut-yok') : '<span class="donen"></span>') +
+        '</span><span class="satir-govde"><span class="satir-ad">' +
+        metin +
+        '</span></span>';
     if (HVK.hata) is = 'havaYenile';
   } else {
     const h = HAVA.l[0],

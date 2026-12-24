@@ -60,11 +60,13 @@ const arg = ad => {
 };
 /**
  * Uygulamanın kök klasörünü bulur (içinde `intikal/index.html` olan klasör). Sıra: `--kok=` · HISAR_KOK · bu dosyadan yukarı doğru arama ·
- * komşu `v220/hisar` (dondurulmuş kopya).
+ * komşu `v220/hisar` (dondurulmuş kopya). Elle verilen klasörde uygulama yoksa başkası denenmez: sınama yanlış kopyada geçerdi.
  */
 export function uygulamaKoku(verilen) {
-  const adaylar = [verilen, arg('kok'), process.env.HISAR_KOK];
-  for (let d = BURASI, i = 0; i < 6; i++, d = path.dirname(d)) adaylar.push(d, path.join(d, 'hisar'), path.join(d, 'v220', 'hisar'));
+  const elle = verilen || arg('kok') || process.env.HISAR_KOK,
+    adaylar = [elle];
+  if (!elle)
+    for (let d = BURASI, i = 0; i < 6; i++, d = path.dirname(d)) adaylar.push(d, path.join(d, 'hisar'), path.join(d, 'v220', 'hisar'));
   for (const a of adaylar) if (a && fs.existsSync(path.join(a, 'intikal', 'index.html'))) return path.resolve(a);
   throw new Error('Uygulama kökü bulunamadı: --kok=<içinde intikal/index.html olan klasör> ya da HISAR_KOK verin');
 }

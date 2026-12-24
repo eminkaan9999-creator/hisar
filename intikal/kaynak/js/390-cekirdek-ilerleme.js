@@ -732,6 +732,12 @@ async function startStop(sec) {
     toast('Önce hesabınızla giriş yapın');
     return;
   }
+  // güzergah yok (155): önce nereye gidileceği seçilir
+  if (watchId == null && PTS.length < 2 && !GZ.bekleyen) {
+    store.set('it_takip', 0);
+    if (sec && sec.elle) yolaCik();
+    return;
+  }
   // açılışta (730 basla) yarım kalan takip: bitmiş ya da bayat intikalde kendiliğinden başlatma
   const acilis = RC.ilk === 1 && watchId == null;
   if (acilis && !takipSurdurulsunMu()) {
@@ -785,6 +791,7 @@ async function startStop(sec) {
     }
     if (watchId != null) return;
     if (!hangisi) return toast('Yeni intikalin güzergahı yüklenemedi. Yeniden "Yola çık"a basın.');
+    if (PTS.length < 2) return yolaCik(); // bu arada başka telefonda silinmiş (155)
   }
   if (!acilis) varisGeriAl();
   // biten intikalin üstüne aynı güzergahta yeni intikal: önceki ilerleme temizlenmeden başlatılırsa hiçbir şey işlemez (R2-08)
@@ -817,14 +824,11 @@ async function startStop(sec) {
     }
     if (watchId != null) return;
   }
-  if ($('simOn').checked) {
-    $('simOn').checked = false;
-    simToggle();
-  }
+  simKapat();
   // yoldaki konvoy sorulmadan başkasından alınmaz; YÇN bulunulan yerdir: hazır güzergahın çıkışı başka yerdeyse önce buraya alınır (392)
   if (!acilis) {
     if (CIKIS.hazir) return; // konum beklenirken ikinci dokunuş
-    CIKIS.hazir = 1;
+    CIKIS.hazir = 2; // başka telefondan gelen silme artık beklenir (155)
     try {
       const d = sec && sec.elle ? await devralSor() : 'yok';
       if (d === 'vazgec') return;
@@ -836,7 +840,7 @@ async function startStop(sec) {
     } finally {
       CIKIS.hazir = 0;
     }
-    if (watchId != null) return;
+    if (watchId != null || PTS.length < 2) return;
   }
   HZT = hizSurdur(GM.H, 0, rotaYonF);
   watchId = konumIzle(onFix, onErr, 0, rotaYonF, HZT);
@@ -1021,6 +1025,10 @@ async function manuel(k) {
 }
 // Deneme kipi (menüdeki kaydırıcıyla ilerlemeyi elle sürme) aç/kapa
 function simToggle() {
+  if ($('simOn').checked && PTS.length < 2) {
+    $('simOn').checked = false; // güzergah silindi (155): kaydırılacak yol yok
+    toast('Önce bir güzergah yükleyin');
+  }
   const on = $('simOn').checked;
   $('sim').disabled = !on;
   if (on) {
@@ -1031,6 +1039,11 @@ function simToggle() {
     $('sim').value = Math.round(prog / 100);
     toast('Deneme modu açık');
   }
+}
+function simKapat() {
+  if (!$('simOn').checked) return;
+  $('simOn').checked = false;
+  simToggle();
 }
 $('sim').addEventListener('input', e => {
   const v = +e.target.value * 100,

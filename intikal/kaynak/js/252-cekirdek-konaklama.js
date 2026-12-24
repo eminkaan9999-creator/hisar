@@ -593,7 +593,8 @@ function konakDurum() {
   return m ? (m.kalk ? saatGun(m.kalk) : 'Sürüyor') : k ? ad(k) : null;
 }
 // Bu telefonda güzergaha gece yazılabilir mi: güzergah var, bitmemiş, kullanıcı düzenleyebiliyor
-const konakPlanlanir = () => PTS.length > 1 && WPD.length > 1 && !varisVar() && !gorVaris() && !arsivMi() && !$('bDuzenle').hidden;
+const konakPlanlanir = () =>
+  PTS.length > 1 && WPD.length > 1 && !varisVar() && !gorVaris() && !arsivMi() && !gzGizli() && !$('bDuzenle').hidden;
 // x: asistanın söylenenden doldurduğu { yer: { ad, ll } | null, s: 'SS.DD' } (780 asKonakPlan)
 function konakPlanAc(x) {
   const olur = konakPlanlanir(),

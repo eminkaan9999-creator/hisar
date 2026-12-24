@@ -33,6 +33,11 @@ function evYaz() {
   sinifYaz(document.body, 'evh', evh);
   katDegisti(false); // ekran değişti: süren dokunuş yeni gelen düğmeye geçmez (005)
   if (ev) {
+    if (CS.eskiGor) {
+      CS.eskiGor = 0; // ana ekrana dönüldü: eski güzergahın çizgisi yine kalkar (155)
+      rotaKatmanUygula();
+      anaGuzYaz();
+    }
     evSelamYaz();
     evIsYaz();
     gmGez(false);
@@ -49,10 +54,10 @@ function evYolaYaklas() {
     if (ll) navOrtala(ll, Math.max(map.getZoom(), 15));
   } catch (_) {}
 }
-// Karttaki pencereye bütün güzergahı, güzergah yoksa telefonun yerini sığdırır
+// Karttaki pencereye bütün güzergahı; güzergah yoksa, bitmiş ya da eskiyse (haritada çizilmez, 370) telefonun yerini sığdırır
 function evSig() {
   try {
-    if (R.length > 1) render('hepsi');
+    if (R.length > 1 && (!RC.rotaGizli || !GM.ll)) render('hepsi');
     else if (GM.ll) navOrtala(GM.ll, Math.min(15, Math.max(13, map.getZoom())));
   } catch (_) {}
 }
@@ -64,12 +69,12 @@ function evSerit() {
   return boy && map.getSize().y - NP.ust - NP.alt - boy > 150 ? boy + 6 : 0;
 }
 function evSeritDegisti() {
-  if (!RC.ilk && document.body.classList.contains('ev') && R.length > 1) render('hepsi');
+  if (!RC.ilk && document.body.classList.contains('ev') && rotaGorunur()) render('hepsi');
 }
 // Kartta ya da karttan açılan haritada bütün güzergah duruyor: harita telefonun konumuna gitmez, yaprak açılınca güzergah yeniden sığar (280)
 function evRota() {
   const B = document.body.classList;
-  return R.length > 1 && (B.contains('ev') || (!!GM.rota && B.contains('evh')));
+  return rotaGorunur() && (B.contains('ev') || (!!GM.rota && B.contains('evh')));
 }
 /* Haritayı tam ekran açar ya da ana ekrana döner. Açılan harita güzergahın bütününü gösterir; kaydırınca olduğu yerde kalır, "Konumuma git"
    konumu izletir */

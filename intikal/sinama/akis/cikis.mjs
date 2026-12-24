@@ -379,7 +379,9 @@ await bolum(
       });
       await anaEkran(A);
       await gpsBekle(A);
+      // dünkü intikal ana ekrandan kalkmıştır (155): "Yola çık"ın ilk seçeneğidir (v266)
       await A.page.click('#anaYol');
+      await A.page.click('#ovYolaCik.open [data-satir="eski"]');
       await A.page.waitForSelector('#ovOnay.open');
       dogrula(/Önceki intikal yarım kalmış/.test(await A.page.textContent('#onT')), 'yarım kalan intikal sorulmadı');
       await A.page.click(yeni ? '#onE' : '#onH');

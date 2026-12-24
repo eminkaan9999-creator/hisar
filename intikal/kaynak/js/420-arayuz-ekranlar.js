@@ -21,24 +21,48 @@ async function plYukle() {
 }
 // Pencerenin görünümünü değiştirir: düzenleyici (true) ya da liste (false)
 function plGorunum(duzen) {
-  gizle($('plSabit'), duzen);
+  gizle($('plSabit'), duzen || PTS.length < 2); // güzergah silindiyse (155) geçilecek sayfa yok
   gizle($('plAlt'), !duzen);
   yaz($('plBaslik'), duzen ? (PL.L.some(x => x.id === PL.ak.id) ? 'Planı düzenle' : 'Yeni plan') : 'Planlar ve araçlar');
 }
-// Plan kartının alt satırı: nokta, araç, personel, kaydeden, tarih
+// Plan kartının alt satırı: nokta, araç, personel, kaydeden, tarih (olmayan yazılmaz)
 function plOzet(p) {
   const t = plToplam(p);
   return [
     p.n.length + ' nokta',
-    p.a.length + ' araç',
-    t.top + ' personel',
+    p.a.length ? p.a.length + ' araç' : '',
+    t.top ? t.top + ' personel' : '',
     p.kim && p.kim.ad ? p.kim.ad : '',
     p.t ? new Date(p.t).toLocaleDateString('tr-TR') : ''
   ]
     .filter(Boolean)
     .join(' · ');
 }
-// Liste görünümünü çizer: yeni plan, kaydedilmemiş taslak, aktif güzergah, kayıtlı planlar (yükleniyor / hata / boş durumlarıyla)
+// Planlar'ın listesi ekrandaysa yeniden çizilir
+const plListeTaze = () => !PL.ak && pencereAcikMi('ovPlan') && plListe();
+// Kart başındaki sil düğmesi
+const plSilIk = (is, ad) =>
+  '<button type="button" class="dugme-ik tehlike" data-is="' + is + '" aria-label="' + esc(ad) + ': sil">' + ik('cop') + '</button>';
+// Kayıtlı planın kartı
+const plKartYaz = p =>
+  '<article class="kart" data-id="' +
+  esc(p.id) +
+  '"><div class="kart-bas"><span class="satir-ik">' +
+  ik(p.hz ? 'kivilcim' : 'harita') +
+  '</span><h3 class="kart-ad">' +
+  esc(p.ad) +
+  '<small>' +
+  esc(plOzet(p)) +
+  '</small></h3>' +
+  plSilIk('plSilK', p.ad) +
+  '</div><div class="eylemler">' +
+  '<button type="button" class="dugme kucuk" data-is="plAcB">Düzenle</button>' +
+  '<button type="button" class="dugme kucuk" data-is="plUygulaB">Uygula</button>' +
+  '<button type="button" class="dugme olumlu kucuk" data-is="plBaslatB">' +
+  ik('oynat') +
+  'Başlat</button></div></article>';
+/* Liste görünümünü çizer: yeni plan, kaydedilmemiş taslak, aktif güzergah, kayıtlı planlar ve kendiliğinden kaydedilen eski güzergahlar
+   (yükleniyor / hata / boş durumlarıyla) */
 function plListe() {
   const h = ['<div class="eylemler"><button type="button" class="dugme ana" data-is="plYeniB">' + ik('arti') + 'Yeni plan</button></div>'];
   PL.taslaklar.forEach((p, i) =>
@@ -65,7 +89,9 @@ function plListe() {
         PTS.length +
         ' nokta · ' +
         (yon === 'G' ? 'Gidiş' : 'Dönüş') +
-        '</small></h3></div><div class="izgara-2">' +
+        '</small></h3>' +
+        (gzSilinir() ? plSilIk('plAkSil', 'Aktif güzergah') : '') +
+        '</div><div class="izgara-2">' +
         '<button type="button" class="dugme kucuk" data-is="plAkGor">' +
         ik('harita') +
         'Haritada gör</button><button type="button" class="dugme kucuk" data-is="plAkDz">' +
@@ -76,42 +102,30 @@ function plListe() {
         ik('kaydet') +
         'Plana kaydet</button></div></article>'
     );
-  h.push('<div class="bolum-bas"><h3>Kayıtlı planlar</h3><span class="dipnot">' + (PL.L.length || '') + '</span></div>');
+  const bit = PL.L.filter(plOtoMu),
+    kay = PL.L.filter(p => !plOtoMu(p));
+  if (kay.length || !bit.length || PL.durum === 'hata')
+    h.push('<div class="bolum-bas"><h3>Kayıtlı planlar</h3><span class="dipnot">' + (kay.length || '') + '</span></div>');
   if (PL.durum === 'hata')
     h.push(
       '<div class="bildiri uyari">' +
         ik('wifi-yok') +
         '<div>Planlar alınamadı. Bağlantıyı kontrol edin.</div><button type="button" class="dugme sessiz kucuk" data-is="plYukle">Yeniden dene</button></div>'
     );
-  if (PL.L.length)
+  if (kay.length) h.push('<div class="yigin dar' + (PL.durum === 'hata' ? ' ub-3' : '') + '">' + kay.map(plKartYaz).join('') + '</div>');
+  if (bit.length)
     h.push(
-      '<div class="yigin dar' +
-        (PL.durum === 'hata' ? ' ub-3' : '') +
-        '">' +
-        PL.L.map(
-          p =>
-            '<article class="kart" data-id="' +
-            esc(p.id) +
-            '"><div class="kart-bas"><span class="satir-ik">' +
-            ik(p.hz ? 'kivilcim' : 'harita') +
-            '</span><h3 class="kart-ad">' +
-            esc(p.ad) +
-            '<small>' +
-            esc(plOzet(p)) +
-            '</small></h3></div><div class="eylemler">' +
-            '<button type="button" class="dugme kucuk" data-is="plAcB">Düzenle</button>' +
-            '<button type="button" class="dugme kucuk" data-is="plUygulaB">Uygula</button>' +
-            '<button type="button" class="dugme olumlu kucuk" data-is="plBaslatB">' +
-            ik('oynat') +
-            'Başlat</button></div></article>'
-        ).join('') +
+      '<div class="bolum-bas"><h3>Eski güzergahlar</h3><button type="button" class="dugme sessiz tehlike kucuk" data-is="plEskiSil">Hepsini sil</button></div><div class="yigin dar">' +
+        bit.map(plKartYaz).join('') +
         '</div>'
     );
-  else if (PL.durum === 'yukleniyor')
+  if (!PL.L.length && PL.durum === 'yukleniyor')
     h.push('<div class="bos-durum"><span class="donen" aria-hidden="true"></span>Planlar yükleniyor…</div>');
-  else if (PL.durum !== 'hata')
+  else if (!PL.L.length && PL.durum !== 'hata')
     h.push(
-      '<div class="bos-durum">' + ik('klasor') + '<b>Henüz kayıtlı plan yok</b>Biten intikaller buraya kendiliğinden kaydedilir.</div>'
+      '<div class="bos-durum">' +
+        ik('klasor') +
+        '<b>Kayıtlı plan yok</b>Biten intikallerin güzergahı buraya kendiliğinden gelir, bir ay sonra silinir.</div>'
     );
   htmlYaz($('plIc'), h.join(''));
 }
@@ -449,7 +463,7 @@ async function plUygula(p, sessiz) {
   // yoldaki konvoyun güzergahı, geçişleri ve notu değişmez: plan, o intikal bitince yüklenir (150 gzMesgul)
   let b = sessiz ? null : await cikisBaskaYurutuyor();
   if (b === undefined && konvoyCanli() && !CS.baskaYol) b = { o: { iid: gzIid() } }; // çekim yok, ama yoldaki konvoy bu telefonda izleniyordu
-  const yolda = b && gzIid() === (+b.o.iid || 0) ? gzKendi() : null;
+  const yolda = b && !gzSilik() && gzIid() === (+b.o.iid || 0) ? gzKendi() : null;
   if (!sessiz) {
     if (
       !(await onay(
@@ -578,6 +592,7 @@ const PL_IS = {
     pencereKapat('ovPlan');
     dzAc();
   },
+  plAkSil: b => gzSil(b), // 155
   plAkTers: () => plDuzen(Object.assign(plTers(plBugunden()), { _taslak: 1 })),
   plAkKay: () => plDuzen(Object.assign(plBugunden(), { _taslak: 1 })),
   plAcB: b => {
@@ -592,6 +607,11 @@ const PL_IS = {
     const p = plKart(b);
     if (p) plBaslat(p);
   },
+  plSilK: b => {
+    const p = plKart(b);
+    if (p) plSil(p, plListeTaze);
+  },
+  plEskiSil: () => plEskiSil(plListeTaze),
   // plandaki ilk nokta (YÇN) bulunulan yer olur; aynı yerdeyse (300 m) var olan ilk nokta düzeltilir
   plBurada: async b => {
     const p = PL.ak;
@@ -658,14 +678,16 @@ const PL_IS = {
       return;
     plDuzen(Object.assign(plTers(PL.ak), { _taslak: 1 }));
   },
-  plSilB: async () => {
+  plSilB: () => {
     const p = PL.L.find(x => x.id === PL.ak.id);
-    if (!p || !(await plSil(p))) return;
-    PL.ak = null;
-    PL.kirli = false;
-    plTemizle();
-    plGorunum(false);
-    plListe();
+    if (p)
+      plSil(p, () => {
+        PL.ak = null;
+        PL.kirli = false;
+        plTemizle();
+        plGorunum(false);
+        plListe();
+      });
   },
   plListe: () => {
     if (PL.ak && PL.kirli) plTaslakSakla(PL.ak);
@@ -688,6 +710,7 @@ const PL_IS = {
     }
     p.ad = String(p.ad || '').trim() || p.n[0].ad + ' → ' + p.n[p.n.length - 1].ad;
     p.n.forEach(x => (x.ad = String(x.ad || '').trim()));
+    p.oto = 0; // elle kaydedildi: bir ay sonra kendiliğinden silinmez (410)
     if ($('plAd')) $('plAd').value = p.ad;
     b.disabled = true;
     b.classList.add('yukleniyor');

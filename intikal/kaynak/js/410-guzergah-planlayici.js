@@ -1,12 +1,16 @@
 // ===== Rota ve araç planlayıcı: veri (planlar sunucuda kanalın 'p<id>' satırlarında, şifreli) =====
 // Plan biçimi (v220 ile aynı): { id, ad, n: [{ ad, ll: [enlem, boylam] }], a: [{ plaka, tip, kom, tel, sb, asb, uzm, er, _not? }],
 //   t, s: 2, kim: { ad, c }, olay?, hz?, km? }
-// PL.L: kayıtlı planlar · ak: düzenlenen plan · ly: önizleme katmanı · ekle: haritaya dokunarak nokta ekleme kipi ·
+// (oto: 1 kendiliğinden kaydedildi: biten intikal, hızlı konvoyun yerine geçtiği güzergah; bir ay sonra kalkar, elle kaydedilince 0)
+// PL.L: kayıtlı planlar · dolu: satır sınırına gelindi, daha eskileri de olabilir · siliyor: süren silme · ak: düzenlenen plan · ly: önizleme katmanı · ekle: haritaya dokunarak nokta ekleme kipi ·
 // osrm/osrmZ: süren önizleme isteği ve bekletmesi · durum: '' | 'yukleniyor' | 'hata' (liste okuması) · kirli: düzenlenen planda
 // kaydedilmemiş değişiklik · taslaklar: kaydedilmemiş planlar (en yenisi önce) · taban: düzenlenen planın açıldığı andaki hâli · bantMetin, km:
 // üst bant yazısı ve önizleme süresi
 const PL = {
   L: [],
+  okundu: false, // liste bu açılışta en az bir kez okundu mu
+  dolu: false,
+  siliyor: null,
   ak: null,
   ly: null,
   ekle: false,
@@ -90,6 +94,8 @@ function plNokta(ad, lat, lng, ac, m) {
   if (m) x.m = m;
   return x;
 }
+// Güzergahın noktaları (PTS) plan biçiminde
+const plNoktalar = P => P.map(x => plNokta(x[2] || '', +x[4], +x[5], x[3], +x[6] || 0));
 // Planın noktaları güzergah biçiminde (PTS): [kod, kod, ad, açıklama, enlem, boylam, mola]
 function plPts(n) {
   return n.map(x => ['YKN', 'YKN', String(x.ad || '').slice(0, 160), String(x.ac || ''), +x.ll[0], +x.ll[1], +x.m || 0]);
@@ -184,17 +190,33 @@ async function plOku() {
     if (!r.ok) return false;
     const X = await r.json();
     if (!Array.isArray(X)) return false;
-    const L_ = [];
+    const L_ = [],
+      S = new Map(plSilL().map(x => [x.id, x])),
+      kalkan = []; // silinmiş ama satırı duran ve süresi dolan planlar
     for (const x of X) {
       try {
         const o = plTemiz(await coz(x.veri));
         if (!o) continue;
+        const s = S.get(o.id);
+        if (s && !(o.t > s.t) && !(s.oto && !plOtoMu(o))) {
+          if (s.b) kalkan.push(o.id);
+          continue;
+        }
+        if (s) plSilUnut(o.id); // silindikten sonra başka telefonda yeniden kaydedilmiş ya da elle kaydedilmiş
+        if (o.oto === 1 && Date.now() - o.t > PL_OTO_GUN * 864e5) {
+          if (plBenim(o)) kalkan.push(o.id);
+          continue;
+        }
         /* eski sürümün eski nottan kendiliğinden türettiği araç/komutan bilgileri planla birlikte gelmesin */
         if (!o.s && o.a[0] && o.a[0]._not) o.a = [];
         L_.push(o);
       } catch (_) {}
     }
     PL.L = L_.sort((a, b) => b.t - a.t);
+    PL.okundu = true;
+    PL.dolu = X.length >= 60;
+    plSilTazele(X.length >= 60 ? null : kalkan);
+    if (kalkan.length) plSilGonder(kalkan, true);
     return true;
   } catch (e) {
     return false;
@@ -228,44 +250,208 @@ async function plKaydet(p, taban) {
   }
   return ok;
 }
-// Planı onayla siler (kurucu her planı, diğerleri kendi kaydettiğini silebilir); true: silindi
-async function plSil(p) {
-  if (
-    !(await onay('Plan silinsin mi?', '"' + p.ad + '" planı bütün hesaplardan silinir. Bu geri alınamaz.', {
-      evet: 'Planı sil',
-      tehlike: true
-    }))
-  )
-    return false;
-  let ok = false,
-    hm = '';
-  if (kurucuMu()) {
-    ok = !!(await kurucuSil({ ek: PL_EK() + p.id }));
-  } else {
-    try {
-      const a = await silAnahtar('p' + p.id),
-        k = await pushKimlik();
-      const r = await fetch(SB + '/functions/v1/konum', {
+// ---- Silme (v266) ----
+/* Silinen planlar (it_plSil): { id, t: silindiği an, n: noktalarının yeri, b: 1 sunucudan daha silinemedi, oto: 1 yalnız hâlâ kendiliğinden
+   kaydedilmişse (155) }. Plan listeden hemen kalkar; çekim yoksa satırı bağlantı gelince silinir. Aynı noktalardan geçen güzergah Planlar'a
+   kendiliğinden yeniden kaydedilmez (370, 310): silinen biten intikal beş dakika sonra geri geliyordu. Kendiliğinden kaydedilen (oto: 1) bir ay
+   sonra kalkar */
+const PL_OTO_GUN = 30;
+function plSilL() {
+  const a = store.get('it_plSil');
+  return Array.isArray(a) ? a.filter(x => x && typeof x === 'object' && typeof x.id === 'string') : [];
+}
+const plSilYaz = L_ => (L_.length ? store.set('it_plSil', L_.slice(-100)) : store.del('it_plSil'));
+const plSilUnut = id => plSilYaz(plSilL().filter(x => x.id !== id));
+// Üç aydan eski kayıtlar ve sunucuda artık bulunmayan bekleyen silmeler. kalkan: satırı duranlar (bilinmiyorsa null)
+function plSilTazele(kalkan) {
+  const L_ = plSilL(),
+    y = L_.filter(x => Date.now() - x.t < 90 * 864e5).map(x => (x.b && kalkan && !kalkan.includes(x.id) ? { ...x, b: 0 } : x));
+  if (JSON.stringify(y) !== JSON.stringify(L_)) plSilYaz(y);
+}
+// Aynı plan: bütün noktaları aynı yerde, 300 m (v259: uçları ve sayısı aynı, durakları başka plan da sayılıyordu)
+const plAyni = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => hav(x.ll, b[i].ll) < 300);
+// Bu noktalardan geçen plan silinmiş mi
+const plSilinmis = n =>
+  plSilL().some(x =>
+    plAyni(
+      String(x.n || '')
+        .split(';')
+        .map(y => ({ ll: y.split(',').map(Number) })),
+      n
+    )
+  );
+// Bu hesap planı bütün telefonlardan silebilir mi (kurucu her planı, öbürleri kendi kaydettiğini)
+const plBenim = p => kurucuMu() || (!!p.kim && !!p.kim.c && p.kim.c === (store.get('it_hesap') || {}).c);
+/* Kendiliğinden kaydedilmiş güzergah mı. v266'dan öncekilerde işaret (oto) yoktur: adında kaydedildiği günü taşıyan, araçsız ve konusuz plan
+   öyledir */
+const plOtoMu = p =>
+  p.oto === 1 || (p.oto == null && !p.a.length && !p.olay && /^(Önceki güzergah|.+ → .+) \(\d{1,2}\.\d{1,2}\.\d{4}\)$/.test(String(p.ad)));
+/* Planın satırını sunucudan siler. 1: silindi · 0: sunucuya ulaşılamadı (kurucunun oturumu düşmüşse giriş penceresi de açılır) · -1: bu hesabın
+   izni yok (yalnız kaydeden telefon ve kurucu silebilir) */
+async function plSatirSil(id) {
+  const ek = PL_EK() + id;
+  if (kurucuMu()) return (await kurucuSil({ ek }, true)) ? 1 : 0;
+  try {
+    const anahtar = await silAnahtar('p' + id);
+    if (!anahtar) return -1; // silme anahtarı olmayan telefon planı kaydetmiş olamaz
+    const k = await pushKimlik(),
+      r = await msjIstek(SB + '/functions/v1/konum', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-        body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, sil: 1, ek: PL_EK() + p.id, anahtar: a })
-      });
-      const j = await r.json();
-      ok = !!j.silindi;
-      if (!ok && typeof j.hata === 'string') hm = j.hata.slice(0, 160);
-    } catch (_) {}
+        body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, sil: 1, ek, anahtar })
+      }),
+      j = await r.json();
+    return j.silindi ? 1 : r.status === 403 ? -1 : 0;
+  } catch (_) {
+    return 0;
   }
-  if (ok) {
-    PL.L = PL.L.filter(x => x.id !== p.id);
-    toast('Plan silindi');
-  } else toast(hm || 'Plan silinemedi. Bağlantıyı ya da yetkinizi kontrol edin');
-  return ok;
 }
+/* Planların satırlarını dördü birden siler, silinenlerin bekleme işaretini kaldırır; ilk ulaşılamayanda durur, kalanlar sonraki okumada denenir.
+   sessiz: kendiliğinden (oturumu düşen kurucuya giriş penceresi açılmaz). Dönüş: { ok, izin, kalan } sayıları */
+async function plSilGonder(K, sessiz) {
+  const s = { ok: 0, izin: 0, kalan: 0 };
+  if (sessiz && (PL.siliyor || (kurucuMu() && !store.get('it_oturum')))) return s;
+  while (PL.siliyor) await PL.siliyor;
+  const sira = K.slice();
+  const isci = async () => {
+    while (sira.length) {
+      const id = sira.shift(),
+        y = await plSatirSil(id);
+      if (!y) {
+        s.kalan += 1 + sira.length;
+        sira.length = 0;
+        return;
+      }
+      s[y > 0 ? 'ok' : 'izin']++;
+      plSilYaz(plSilL().map(x => (x.id === id ? { ...x, b: 0 } : x)));
+    }
+  };
+  PL.siliyor = Promise.all([isci(), isci(), isci(), isci()]);
+  try {
+    await PL.siliyor;
+  } catch (_) {
+  } finally {
+    PL.siliyor = null;
+  }
+  return s;
+}
+// Planları (id ve noktaları) listeden kaldırır, sunucudan da siler
+function plKaldir(P, sessiz) {
+  const an = Date.now(),
+    K = P.map(p => p.id);
+  plSilYaz(
+    plSilL()
+      .filter(x => !K.includes(x.id))
+      .concat(
+        P.map(p => ({
+          id: p.id,
+          t: Math.max(an, +p.t || 0), // kaydeden telefonun saati ileriyse silinen plan geri geliyordu
+          n: (p.n || []).map(x => (+x.ll[0]).toFixed(3) + ',' + (+x.ll[1]).toFixed(3)).join(';'),
+          b: 1,
+          ...(p.kesinDegil ? { oto: 1 } : {})
+        }))
+      )
+  );
+  PL.L = PL.L.filter(x => !K.includes(x.id));
+  // "Planlar'a kaydedildi" yazan biten intikalin planı silindi (370)
+  if (PTS.length > 1 && store.get('it_bitenPlan') === arsivAnah() && P.some(p => plAyni(p.n, plBugunden().n))) {
+    store.del('it_bitenPlan');
+    arsivUygula();
+  }
+  return plSilGonder(K, sessiz);
+}
+// Silme sonucunun bildirimi (n: silinen plan sayısı, s: plSilGonder'in dönüşü)
+function plSilSoz(n, s) {
+  const ne = n > 1 ? n + ' güzergah ' : 'Plan ';
+  toast(
+    s.kalan
+      ? ne +
+          'silindi · ' +
+          (kurucuMu() && !store.get('it_oturum') ? 'giriş yapınca' : 'bağlantı gelince') +
+          ' öbür telefonlardan da kalkacak'
+      : s.izin
+        ? (s.izin < n ? ne + 'silindi; ' + s.izin + ' tanesi' : ne + 'bu telefondan kaldırıldı;') +
+          ' öbür telefonlardan yalnız kaydeden ya da kurucu silebilir'
+        : ne + 'silindi'
+  );
+}
+/* Silinen güzergahın (P: noktaları) Planlar'a kendiliğinden konan kopyaları da silinir (155); elle kaydedilen, sonradan elle değiştirilen plan
+   kalır. benim: yalnız bu telefonun koyduğu (id: 370 it_bitenPlanId) */
+const plKopyalar = P => PL.L.filter(p => plOtoMu(p) && plAyni(p.n, plNoktalar(P)));
+const plKopyaId = () => (store.get('it_bitenPlan') === arsivAnah() && store.get('it_bitenPlanId')) || '';
+const plKopyaVar = P => !!plKopyalar(P).length || (!PL.okundu && (arsivMi() || !!plKopyaId()));
+async function plKopyaSil(P, id, benim) {
+  try {
+    store.del('it_bitenPlanId');
+    const okundu = await plOku(),
+      K = plKopyalar(P).filter(p => !benim || p.id === id);
+    // liste okunamadı (çekim yok): kopya bağlantı gelince, o zaman da kendiliğinden kaydedilmişse silinir
+    if (id && !okundu && !PL.L.some(p => p.id === id)) K.push({ id, n: plNoktalar(P), kesinDegil: 1 });
+    if (K.length) await plKaldir(K, true); // oturumu düşmüş kurucuya giriş penceresi açılmaz: satır sonra silinir
+  } catch (_) {}
+}
+/* Planı onayla siler; true: silindi. Kurucu her planı, öbürleri kendi kaydettiğini bütün telefonlardan siler; başkasınınki yalnız bu telefonun
+   listesinden kalkar. ciz: liste sunucu beklenmeden yeniden çizilir */
+async function plSil(p, ciz) {
+  if (
+    !(await onay(
+      'Plan silinsin mi?',
+      '"' +
+        p.ad +
+        '" planı ' +
+        (plBenim(p)
+          ? 'bütün telefonlardan silinir. Bu geri alınamaz.'
+          : 'bu telefonun listesinden kalkar. Bütün telefonlardan yalnız kaydeden' +
+            (p.kim && p.kim.ad ? ' (' + p.kim.ad + ')' : '') +
+            ' ya da kurucu silebilir.'),
+      { evet: 'Planı sil', tehlike: true }
+    ))
+  )
+    return false;
+  const is = plKaldir([p]);
+  ciz();
+  plSilSoz(1, await is);
+  return true;
+}
+// "Hepsini sil" (eski güzergahlar): sorar, siler. ciz: liste her adımda yeniden çizilir
+async function plEskiSil(ciz) {
+  const A = PL.L.filter(plOtoMu);
+  if (!A.length) return;
+  if (
+    !(await onay(
+      A.length === 1 ? 'Eski güzergah silinsin mi?' : A.length + ' eski güzergah silinsin mi?',
+      A.slice(0, 5)
+        .map(p => p.ad)
+        .join('\n') +
+        (A.length > 5 ? '\nve ' + (A.length - 5) + ' tane daha' : '') +
+        '\n' +
+        (A.every(plBenim)
+          ? 'Bütün telefonlardan silinir; geri alınamaz.'
+          : 'Başkasının kaydettikleri yalnız bu telefonun listesinden kalkar.'),
+      { evet: 'Hepsini sil', tehlike: true }
+    ))
+  )
+    return;
+  const T = { ok: 0, izin: 0, kalan: 0 };
+  // liste en yeni 60 satırı okur: daha eskileri de varsa okunup silinir
+  for (let tur = 0, P = A; P.length && tur < 10; tur++) {
+    const is = plKaldir(P);
+    ciz();
+    const s = await is;
+    Object.keys(T).forEach(k => (T[k] += s[k]));
+    if (s.kalan || !PL.dolu || !(await plOku())) break;
+    P = PL.L.filter(plOtoMu);
+  }
+  ciz();
+  plSilSoz(T.ok + T.izin + T.kalan, T);
+}
+// Çekim yokken silinen planlar bağlantı gelince (oturumu düşen kurucu yeniden girince) sunucudan da kalkar
+agIsi(() => (plSilL().some(x => x.b) && (!kurucuMu() || store.get('it_oturum')) ? 120000 : 0), plOku);
 // Bugünkü güzergahı ve (bu intikal için yazılmış) araç bilgilerini plana çevirir
 function plBugunden() {
   const p = plYeni();
   p.ad = noktaAdi(PTS[0]) + ' → ' + noktaAdi(PTS[PTS.length - 1]) + ' (' + new Date().toLocaleDateString('tr-TR') + ')';
-  p.n = PTS.map(x => plNokta(x[2] || '', +x[4], +x[5], x[3], +x[6] || 0));
+  p.n = plNoktalar(PTS);
   const V = N(),
     araclar = [];
   /* yalnız bu intikal için yazılmış araç / komutan bilgileri plana taşınır; önceki intikalden kalan yazılar taşınmaz */

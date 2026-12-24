@@ -1,10 +1,11 @@
 // ---- Canlı paylaşım (şifreli) ----
 let ILK = false;
 const CS = { bekle: 0, aralik: 0, taban: null, key: null, son: 0, es: null, izle: false, uzakT: 0, izleIz: store.get('it_izleIz') };
-/* Bırakılan izlemenin ilerlemesi (v261): konvoy gider, bu telefondaki kayıt yerinde durur. "Kalan 26 km" ve araç bırakılan yerde takılı
-   kalıyordu, uygulama yeniden açılınca da. O durumda ana satır bütün yolu yazar, haritada araç çizilmez; yeniden izlenince, bu telefon yola
-   çıkınca ya da ilerleme silinince kalkar */
-const izleEski = () => watchId == null && !CS.izle && !!CS.izleIz;
+/* Bu telefondaki ilerleme izlenen konvoyun mu (CS.izleIz; v261). İzleme bitince konvoy gider, kayıt yerinde durur: "Kalan 26 km" ve araç
+   bırakılan yerde takılı kalıyordu, uygulama yeniden açılınca da. O durumda ana satır bütün yolu yazar, haritada araç çizilmez. İşaret başka
+   telefonun yayını işlenince konur (090 uzakIsle), bu telefon yola çıkınca ya da ilerleme silinince kalkar (v266: konvoya katılıp ayrılan
+   telefonun kendi yarım kalan intikali izlenmiş sayılmaz; izlenip biten intikali de yürüten telefon kaydeder, 370) */
+const izleEski = () => watchId == null && !CS.izle && !!CS.izleIz && !varisVar();
 function izleIzYaz(v) {
   if (!!CS.izleIz === !!v) return;
   CS.izleIz = v;

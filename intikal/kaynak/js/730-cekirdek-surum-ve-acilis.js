@@ -164,13 +164,14 @@ async function basla() {
       aracKart();
     } catch (_) {}
   }, 1500);
-  PTS = kodDuzelt(CFG.p);
+  PTS = gzSilik() ? [] : kodDuzelt(CFG.p); // silinmiş güzergah (155)
   $('hBirlik').textContent = CFG.u || '';
   $('durum').textContent = 'Güzergah hazırlanıyor…';
   RC.ilk = 1;
   haritaBoyut();
   ROUTE = rotaHizli();
   setupYon();
+  if (PTS.length < 2) gzBosYaz();
   boyamaSonra(() => havaGetir(true));
   // güvenli modda yol telefonda hesaplanır (yol ağı ilk kezse ≈13 MB iner): açılışın kendi işleri bitsin
   if (GUV) setTimeout(rotaArkadaTamamla, 4000);
@@ -189,7 +190,7 @@ async function basla() {
   }, 3000);
   try {
     if (store.get('it_takip') === 1 && watchId == null) startStop();
-    else if (store.get('it_izle') === 1 || (LINKLE && store.get('it_izle') == null)) izlemeBaslat(true);
+    else if (store.get('it_izle') === 1 || (LINKLE && store.get('it_izle') == null)) izlemeSurdur(); // 560
   } finally {
     ilkDuzen();
     RC.ilk = 0;

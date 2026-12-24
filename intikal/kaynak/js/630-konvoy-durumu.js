@@ -43,14 +43,15 @@ function kdSatir(o) {
   const yas = Date.now() - o.t,
     kon = aracKonakta(o), // konvoy konaklıyor (252)
     r = { o, kopuk: aracSustu(o), durMs: o.sp <= 1.5 ? kdDurus(o) : 0 };
+  const gecmis = gzGecmis(); // geçmişte kalan intikal (155)
   let pr = null;
   try {
-    if (o.tur !== 'bagimsiz' && o.tur !== 'kisi' && R.length) {
+    if (o.tur !== 'bagimsiz' && o.tur !== 'kisi' && R.length && !gecmis) {
       const x = projeKonvoy(o.ll);
       if (x.off < 5000) pr = x;
     }
   } catch (_) {}
-  const bekler = o._dis || !gecilen.has(0) || o.tur === 'kisi' || o.tur === 'bagimsiz'; // hareketi bekleyen araç molada değildir
+  const bekler = o._dis || !gecilen.has(0) || gecmis || o.tur === 'kisi' || o.tur === 'bagimsiz'; // hareketi bekleyen araç molada değildir
   if (r.kopuk) r.d = ['kopuk', 'Konum yok'];
   else if (o._var) r.d = ['var', 'Varıldı'];
   else if (kdArizada(o)) r.d = ['ariza', 'Arıza'];

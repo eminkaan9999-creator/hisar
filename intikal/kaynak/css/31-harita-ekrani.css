@@ -73,6 +73,7 @@ body.kesik .yol-bant-govde>span{font-size:var(--y15)}
 .yol-bant.yonlu .yol-bant-saat>small{display:none}
 /* yol çizgisi: geçilen kısım dolu, noktalar halka, araç mavi nokta. Saatler yaprak açılınca listededir (#noktaList) */
 .yol-bant .ust-hat{height:26px;margin:4px -16px 0;padding:0;border:0;background:none}
+.yol-bant .ust-hat.bos{visibility:hidden}
 
 /* ── Haritanın üstünde: üst parçaya yapışık uyarı şeritleri, köşede kaynak yazısı ── */
 .ana-ust{position:absolute;z-index:var(--z-harita-ustu);top:max(var(--hh,0px),var(--bant-ust,0px));right:0;left:0;display:flex;flex-direction:column;pointer-events:none}
@@ -188,7 +189,7 @@ body:is(.takipte,.komutan,.tkAcik,.ytAcik) .ara-cubuk{display:none}
 .panel-icerik>.hava .satir:active,.panel .izle-canli:active{background:var(--yuzey-3)}
 /* küçükken yalnız o an gerekli düğmeler: noktaya yaklaşınca "Geçildi", molada "Mola bitti", yolda bir süre durunca "Mola ver",
    araç daha katılmadıysa ya da sorun varsa araç kartı (sınır, levhada zaten görünür) */
-body.panel-kucuk :is(.hizTab,.ara-cipler,.nk-liste,.gunIsik,.nokBtn:not(.yakin):not(.tkp-mola),.arcKart:not(.gor)){display:none}
+body.panel-kucuk :is(.hizTab,.ara-cipler,.nk-liste,.nk-is,.gunIsik,.nokBtn:not(.yakin):not(.tkp-mola),.arcKart:not(.gor)){display:none}
 /* konvoydaki aracın kartı küçükken yalnız sorunu yazar (izin yok, konum gitmiyor): sürücünün haritasını örtmesin (480) */
 body.panel-kucuk .arcKart .katilan{padding-top:10px;padding-bottom:10px}
 body.panel-kucuk .arcKart .katilan>:is(.dugme,.eylemler),body.panel-kucuk .arcKart .katilan.gider>.kart-bas{display:none}
@@ -207,6 +208,7 @@ body.panel-kucuk:not(.duruyor):not(.molada) .nokBtn:not(.yakin)+.molaVer,body.pa
 .ana-guz>small{max-width:100%;font-size:13.5px;line-height:1.3;color:var(--yazi-3)}
 .ana-guz>small:empty{display:none}
 .ana-guz:active{opacity:.6}
+.ana-guz-sil{display:none}
 /* uzun adlar iki satıra iner, kesilmez */
 .ana-guz.uzun>b{font-size:15px;line-height:1.2;letter-spacing:-.01em}
 .ana-guz.uzun>b>.kes{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;text-wrap:balance}
@@ -265,6 +267,12 @@ body.hareket .ana-eta{display:flex;flex-direction:column;justify-content:center;
 .nk>b{flex:none;font-weight:500;color:var(--yazi-3);font-variant-numeric:tabular-nums}
 /* gece kalınacak nokta: adın altında ikinci satır */
 .nk>i{flex:1 0 100%;font-size:var(--y13);font-style:normal;font-weight:400;line-height:18px;color:var(--yazi-3)}
+/* yola çıkmadan: güzergahı düzenle, sil (155) */
+.nk-is{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:none;gap:8px;padding:8px 0 4px}
+.nk-is[hidden]{display:none}
+/* Dar telefonda "Güzergahı sil" tek satıra sığsın diye simgesi kalkar (düzenleyicinin altında ve yaprakta) */
+#dzSil{white-space:nowrap}
+@media (max-width:350px){#dzSil>.ik{display:none}}
 .nk.g::before{background:var(--vurgu)}
 .nk.g::after{border-color:var(--vurgu);background:var(--vurgu)}
 .nk.s{color:var(--yazi);font-weight:600}

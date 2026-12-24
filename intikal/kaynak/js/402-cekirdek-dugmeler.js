@@ -9,6 +9,7 @@ $('bIzle').onclick = () => {
   if (CS.izle || CS.es) {
     store.set('it_izleBirak', CS.sbGor || 0);
     izlemeDurdur();
+    store.del('it_izleHep'); // kullanıcı izlemekten vazgeçti (560 izlemeBit)
   } else {
     store.del('it_izleOto');
     izlemeBaslat();
@@ -57,6 +58,7 @@ function setYon(y) {
   }
   yon = y;
   store.set('it_yon', y);
+  store.set('it_yonT', Date.now()); // günler önceki intikalin dönüşü "eski güzergah" sayılmaz (155)
   lastFix = null;
   lastFixT = null;
   offRoute = false;

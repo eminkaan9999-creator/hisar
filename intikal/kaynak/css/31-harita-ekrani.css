@@ -53,7 +53,9 @@ body.kesik .yol-bant-govde>span{font-size:var(--y15)}
 .yb-ok>.ik{width:54px;height:54px;stroke-width:2.7;color:#fff}
 .yb-tarif{display:flex;flex-direction:column;align-self:flex-start;flex:1 1 0;min-width:0}
 .yb-tarif>b{min-height:1.05em;font-size:32px;font-weight:720;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.yb-tarif>span{font-size:16px;font-size:min(18px,calc((100cqi - 66px)/(var(--n,1)*.55)));font-weight:600;line-height:22px}
+.yb-tarif>span{font-size:min(18px,calc((100vw - 100px)/(var(--n,1)*.55)));font-weight:600;line-height:22px}
+/* bandın kendi eni; bu birimi bilmeyen eski telefonda üstteki kural kalır (değişkenli kuralda yedek değer aynı satıra yazılamaz) */
+@supports (width:1cqi){.yb-tarif>span{font-size:min(18px,calc((100cqi - 66px)/(var(--n,1)*.55)))}}
 .yb-tarif>small{font-size:15px;line-height:1.35;color:rgba(255,253,246,.86)}
 .yb-sonra{position:absolute;top:2px;right:0;display:flex;align-items:center;gap:5px;height:30px;padding:0 7px 0 10px;border-radius:9px;background:rgba(0,0,0,.2);font-size:var(--y13);font-weight:600;color:rgba(255,253,246,.88)}
 .yb-sonra>.ik{width:23px;height:23px;stroke-width:2.4;color:#fff}

@@ -96,7 +96,9 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
     kendi verisi) alta eklenir (520 `araKat`; tam uyan yer yoksa benzerlerin altına "İnternette bulunanlar" başlığıyla): eskiden listenin başına
     giriyor, parmağın altındaki satır aşağı kaçıyordu. Sunucu, sıra istenmeyen okumada (`order` yoksa) satırları her seferinde başka sırada verir (yazılan
     satır tabloda yer değiştirir; sahte sunucu da böyledir): konvoy durumundaki araçlar birkaç saniyede bir yer değiştiriyordu. Böyle okunan liste
-    telefonda sıraya konur (480 `aracSira`: plakaya göre). Sınama: `yerler.mjs ara`, `konvoy.mjs kd`.
+    telefonda sıraya konur (480 `aracSira`: plakaya göre). Hesap başvuruları geliş sırasındadır, yenisi sona eklenir (540: en yeni başa girince başka
+    birinin "Onayla"sı parmağın altına geliyordu); hız ihlalleri toplu silinirken liste yenilenmez (490). Sınama: `yerler.mjs ara`,
+    `konvoy.mjs kd, toplu`, `hesap.mjs listeler`.
   - **Hiçbir şey lastik gibi esnemez** (v264): iPhone'da boş bir yer çekilince bütün ekran, sonuna gelinen liste esneyip geri geliyordu. Safari sayfanın
     `overscroll-behavior` kuralını `html`den okur, kural yalnız `body`deydi. Şimdi kökte ve kaydırılan her alandadır: `overflow: auto` yazılan kurala
     `overscroll-behavior: none`, yatay sıraya yalnız `overscroll-behavior-x: none` (öbürü listeyi parmakla kaydırtmaz); eksiğini `denet.mjs` yakalar. Yeni

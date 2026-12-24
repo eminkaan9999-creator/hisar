@@ -1089,6 +1089,32 @@ const SENARYOLAR = {
       });
       await ekran(K, 'izl-hesap-40-alt');
       await p.evaluate(() => (document.querySelector('#ovIzl .p-govde').scrollTop = 0));
+
+      /* pencere açıkken gelen yeni başvuru sıranın sonuna eklenir: ekrandaki kartlar yerinde kalır (v264; en yeni başa giriyor, kartlar aşağı
+         kayınca başka birinin "Onayla"sı parmağın altına geliyordu) */
+      const kartlarinYeri = () =>
+        p.$$eval('#hsListe .hsp-basvuru', K_ => K_.map(x => x.dataset.c + ' ' + Math.round(x.getBoundingClientRect().top)));
+      const ilkYer = await kartlarinYeri(),
+        gecen = hesapEkle(o.dunya, kisiUret(39), { onay: 'bekliyor' });
+      // dakikalık başvuru denetimi (000 agIsi) vakti gelmiş gibi başlatılır
+      await p.evaluate(() => {
+        const asil = Date.now;
+        Date.now = () => asil() + 150000;
+        try {
+          agTik(true);
+        } finally {
+          Date.now = asil;
+        }
+      });
+      await bekle(async () => (await kartlarinYeri()).length === 6, { aciklama: 'yeni başvuru açık listede görünmedi' });
+      const sonYer = await kartlarinYeri();
+      dogrula(
+        sonYer.slice(0, 5).join() === ilkYer.join() && sonYer[5].startsWith(gecen.c + ' '),
+        'yeni başvuru kartları yerinden oynattı: ' + ilkYer.join(' | ') + ' → ' + sonYer.join(' | ')
+      );
+      sunucu.tablo.hesap = sunucu.tablo.hesap.filter(h => h.c !== gecen.c);
+      await p.click(I.yenile);
+      await bekle(async () => (await kartlarinYeri()).length === 5, { aciklama: 'liste 5 başvuruya dönmedi' });
       await p.click(I.sekme('izl'));
       await izleyenEsitle(K);
       dogrula((await p.locator('#izlListe .satir').count()) === 40, '40 izleyen görünmeli');

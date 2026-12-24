@@ -1128,6 +1128,35 @@ async function topluBolumu(dunya, tarayici) {
   await A.page.click(H.isaret + '[data-id="' + L[3] + '"]');
   dogrula(!(await A.page.locator('#ovHzD.open').count()), 'seçim kipinde satır ayrıntıyı açmamalı');
   dogrula((await metin(A, H.topluSil)) === '11 kaydı sil', 'silme düğmesi: ' + (await metin(A, H.topluSil)));
+  // seçerken yeni kayıt gelirse satırlar yerinde kalır, yeni kayıt seçim bitince görünür (v264: başa giriyor, satırlar parmağın altında kayıyordu)
+  const yerleri = () =>
+      A.page.$$eval(H.isaret, S => S.map(x => x.dataset.id + ' ' + Math.round(x.getBoundingClientRect().top) + ' ' + x.ariaChecked).join()),
+    dakikalik = async () => {
+      // öbür okumalarla birlikte yürüyen dakikalık yenileme (000 agIsi): vakti gelmiş gibi başlatılır
+      await A.page.evaluate(() => {
+        const asil = Date.now;
+        Date.now = () => asil() + 150000;
+        try {
+          agTik(true);
+        } finally {
+          Date.now = asil;
+        }
+      });
+      await A.page.waitForTimeout(2500);
+    },
+    ilkYer = await yerleri(),
+    yeniId = Math.floor(Date.now() / 1000).toString(36) + '0zzz';
+  satirKoy(dunya, 'h' + yeniId, {
+    ...KAYITLAR[0],
+    id: yeniId,
+    bas: Date.now(),
+    son: Date.now() + 90000,
+    bit: Date.now() + 90000,
+    bitti: 1
+  });
+  await dakikalik();
+  dogrula(ilkYer && (await yerleri()) === ilkYer, 'toplu silerken satırlar yerinden oynadı: ' + ilkYer + ' → ' + (await yerleri()));
+  sunucu.tablo.konum.delete(dunya.kanal + 'h' + yeniId);
   // sorulur; vazgeçilirse hiçbir şey silinmez
   const n0 = silmeler().length;
   await A.page.click(H.topluSil);
@@ -1149,6 +1178,21 @@ async function topluBolumu(dunya, tarayici) {
   );
   dogrula((coz(dunya, 'hayar000000') || {}).lim === 85, 'sınır ayarı silinmemeli');
   dogrula(sunucu.satir(dunya.kanal, 'ctoplusil01'), 'mesajlar silinmemeli');
+  // seçim bitince açık liste yine kendiliğinden yenilenir
+  satirKoy(dunya, 'h' + yeniId, {
+    ...KAYITLAR[0],
+    id: yeniId,
+    bas: Date.now(),
+    son: Date.now() + 90000,
+    bit: Date.now() + 90000,
+    bitti: 1
+  });
+  await dakikalik();
+  dogrula(
+    (await A.page.locator(H.satir).count()) === 2,
+    'açık liste dakikada bir yenilenmeli: ' + (await A.page.locator(H.satir).count()) + ' kayıt'
+  );
+  sunucu.tablo.konum.delete(dunya.kanal + 'h' + yeniId);
   await pencereKapat(A, 'ovHz');
 
   // 2) çekim kesilirse silinenler düşer, kalanlar seçili kalır; yeniden basınca biter

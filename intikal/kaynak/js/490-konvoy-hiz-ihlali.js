@@ -1103,16 +1103,18 @@ setTimeout(async () => {
     }
   } catch (_) {}
 }, 6000);
-// Dakikada bir: yetki değiştiyse satır görünür/gizlenir; yetkiliyse kayıtlar yenilenir
-setInterval(async () => {
+/* Dakikada bir, öbür okumalarla birlikte (000 agIsi): yetki değiştiyse satır görünür/gizlenir; yetkiliyse kayıtlar yenilenir. Uygulama öne
+   gelince hemen okunur: pencere güncel listeyle açılır, yeni kayıt sonradan araya girmez. Toplu silerken okunmaz: seçilen satırlar yerinde
+   kalır (v264) */
+agIsi(agAra(60000, 120000), async () => {
   try {
-    if (!document.hidden && hzYetkili()) {
+    if (hzYetkili() && !HIK.sm) {
       await hzOku();
-      if (pencereAcikMi('ovHz')) hzListeCiz();
+      if (pencereAcikMi('ovHz') && !HIK.sm) hzListeCiz();
     }
     hzRozet();
   } catch (_) {}
-}, 60000);
+});
 // Hesaba giriş ya da hesaptan çıkış (hesap penceresi kapanınca / açılınca) menü satırını hemen düzeltir
 ['pencere:acildi', 'pencere:kapandi'].forEach(ad =>
   document.addEventListener(ad, e => {

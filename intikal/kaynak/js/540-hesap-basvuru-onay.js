@@ -321,12 +321,17 @@ async function hesapListesi() {
     );
     return null;
   }
-  const L = j.L.filter(x => x && typeof x.c === 'string' && /^[0-9a-z]{6,10}$/.test(x.c)).sort(
-    (a, b) =>
-      (a.onay === 'bekliyor' ? 0 : 1) - (b.onay === 'bekliyor' ? 0 : 1) ||
-      String((a.profil || {}).bl || '~').localeCompare(String((b.profil || {}).bl || '~'), 'tr') ||
-      (YON_GOREV[(b.profil || {}).gorev] || 0) - (YON_GOREV[(a.profil || {}).gorev] || 0)
-  );
+  /* Başvurular geliş sırasındadır: pencere açıkken gelen yeni başvuru alta eklenir, parmağın altındaki kart yerinde kalır (v264; sunucu en
+     yeniyi başa koyar, kartlar aşağı kayınca başka birinin "Onayla"sı parmağın altına geliyordu). Öbürleri birlik, görev, ad sırasında */
+  const bekler = x => (x.onay === 'bekliyor' ? 0 : 1),
+    L = j.L.filter(x => x && typeof x.c === 'string' && /^[0-9a-z]{6,10}$/.test(x.c)).sort(
+      (a, b) =>
+        bekler(a) - bekler(b) ||
+        (bekler(a) ? 0 : (Date.parse(a.olusturma) || 0) - (Date.parse(b.olusturma) || 0)) ||
+        String((a.profil || {}).bl || '~').localeCompare(String((b.profil || {}).bl || '~'), 'tr') ||
+        (YON_GOREV[(b.profil || {}).gorev] || 0) - (YON_GOREV[(a.profil || {}).gorev] || 0) ||
+        adDuzelt(a.ad).localeCompare(adDuzelt(b.ad), 'tr')
+    );
   HS_LISTE = L;
   const B = L.filter(x => x.onay === 'bekliyor'),
     O = L.filter(x => x.onay !== 'bekliyor' && x.onay !== 'red'),

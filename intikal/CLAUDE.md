@@ -98,7 +98,8 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   - **Yazı yazarken sayfa yerinden oynamaz** (v264, 005 `KLV`): alttaki bir alana dokununca iPhone bütün sayfayı yukarı iter, başlık ve ✕ ekrandan
     çıkardı. Sayfa yerine alınır, itildiği kadarı alanın durduğu listeye geçer, pencere klavyenin üstünde biter. Klavyenin boyu kökte `--klavye` (px) ve
     `.klavyede` olarak durur, bütün pencereler ondan kısalır: yeni pencereye ayrı klavye ölçümü yazılmaz (`#app`ten ölçülür; iPhone uygulamasında
-    `innerHeight` klavyeyle birlikte küçülebiliyor, fark 0 çıkıyordu). Sınama: `cati.mjs klavye`.
+    `innerHeight` klavyeyle birlikte küçülebiliyor, fark 0 çıkıyordu). Android'de Chrome'un görünen alanını `scrollTo` değil `#app`in `scrollIntoView`i geri
+    getirir. Sınama: `cati.mjs klavye, klavye-android`.
   - Sınama: `cati.mjs` `yuzen` (kenara değmeyen boyalı parça), `kayan` (kayan, büyüyen parça), `yerleri` ve `sabitDuzen` (parçaların yeri; boşta,
     yolda, izlerken aynı); bölümler `ana, panel, gostergeler, gorunum, iphone, menu, sekmeler, bildirim`. Kalan hareketler bilerek durur: basılan
     düğmenin rengi, bekleme halkası, alarmın yanıp sönmesi, açılış ekranı, ses düğmesi, mesajı yanıtlamak için çekmek, sıra değiştirmek için

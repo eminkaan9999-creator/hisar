@@ -1930,113 +1930,134 @@ try {
     }
   });
 
-  // ───────────── iPhone klavyesi ─────────────
-  /* Ana ekrana eklenen iPhone uygulamasında yazı yazmak (005 EKRAN, KLV). Benzetim: klavye açılınca görünen alan kısalır (kucuk: innerHeight de),
-     alan klavyenin altında kaldıysa telefon bütün sayfayı yukarı iter; klavye kapanınca ekran üst şerit kadar (59 px) kısa kalır, kökün boyu değişince
-     düzelir. inat: telefon sayfayı geri vermez. Dosyanın kalanında ekran 852, klavye 336 px */
-  await bolum('klavye', async () => {
+  // ───────────── ekran klavyesi ─────────────
+  /* Yazı yazmak (005 EKRAN, KLV). Benzetim: klavye açılınca görünen alan kısalır, alan klavyenin altında kaldıysa telefon bütün sayfayı yukarı iter.
+     Ana ekrana eklenen iPhone uygulamasında innerHeight de kısalabilir (kucuk); klavye kapanınca ekran üst şerit kadar (59 px) kısa kalır, kökün boyu
+     değişince düzelir. inat: telefon sayfayı geri vermez. Android'de Chrome görünen alanı scrollTo ile değil öğeyi göstererek geri verir (gerçek
+     motorda denendi). Ekran 852, klavye 336 px */
+  const klavyeli = async (ad, adi, android) => {
     const Y = await telefonAc(tarayici, sunucu, {
       url,
-      ad: 'Y',
+      ad,
       kurulum,
       kurulumYolu: 'yerel',
-      hesap: hazirHesap(sunucu, kurulum, { profil: { ...KISILER.muhabere, adi: 'Kemal' } }),
-      baglam: { viewport: { width: 393, height: 852 }, userAgent: IPHONE_UA },
-      bagimsiz: true,
+      hesap: hazirHesap(sunucu, kurulum, { profil: { ...KISILER.muhabere, adi } }),
+      baglam: { viewport: { width: 393, height: 852 }, ...(android ? {} : { userAgent: IPHONE_UA }) },
+      bagimsiz: !android,
       ac: false
     });
     const p = Y.page;
-    try {
-      await Y.context.addInitScript(() => {
-        const S = (window.__klv = { px: 0, itme: 0, eksik: 0, kucuk: true, inat: false, geri: 0, olcum: 0 }),
-          vv = window.visualViewport,
-          koy = (n, ad, get) => Object.defineProperty(n, ad, { configurable: true, get }),
-          haber = () => {
-            for (const n of [window, vv])
-              for (const ad of ['resize', 'scroll'])
-                if (n !== window || ad === 'scroll' || S.kucuk || !S.px) n.dispatchEvent(new Event(ad));
-          };
-        koy(screen, 'height', () => 852);
-        koy(window, 'innerHeight', () => 852 - S.eksik - (S.kucuk ? S.px : 0));
-        koy(window, 'scrollY', () => S.itme);
-        koy(vv, 'height', () => 852 - S.eksik - S.px);
-        koy(vv, 'offsetTop', () => S.itme);
-        window.scrollTo = () => {
+    await Y.context.addInitScript(android => {
+      const S = (window.__klv = { px: 0, itme: 0, eksik: 0, kucuk: !android, inat: false, geri: 0, olcum: 0 }),
+        vv = window.visualViewport,
+        koy = (n, ad, get) => Object.defineProperty(n, ad, { configurable: true, get }),
+        haber = () => {
+          for (const n of [window, vv])
+            for (const ad of ['resize', 'scroll']) if (n !== window || ad === 'scroll' || S.kucuk || !S.px) n.dispatchEvent(new Event(ad));
+        },
+        yerine = olur => {
           S.geri++;
-          if (S.inat || !S.itme) return;
+          if (!olur || S.inat || !S.itme) return;
           S.itme = 0;
           setTimeout(haber, 16);
         };
-        // klavye 250 ms'de açılır; sayfa onunla birlikte itilir
-        S.ac = px => {
-          const r = document.activeElement.getBoundingClientRect(),
-            it = Math.max(0, Math.min(px, Math.round(r.bottom + 24 - (852 - px))));
-          let k = 0;
-          S.px = px;
-          (function it_() {
-            S.itme = Math.round((it * ++k) / 8);
-            haber();
-            if (k < 8) setTimeout(it_, 30);
-          })();
-          return it;
-        };
-        S.kapat = () => {
-          S.px = 0;
-          S.eksik = 59;
+      koy(screen, 'height', () => 852);
+      koy(window, 'innerHeight', () => 852 - S.eksik - (S.kucuk ? S.px : 0));
+      koy(window, 'scrollY', () => (android ? 0 : S.itme));
+      koy(vv, 'height', () => 852 - S.eksik - S.px);
+      koy(vv, 'offsetTop', () => S.itme);
+      window.scrollTo = () => yerine(!android);
+      const goster = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (o) {
+        return android && this.id === 'app' ? yerine(true) : goster.call(this, o);
+      };
+      // klavye 250 ms'de açılır; sayfa onunla birlikte itilir
+      S.ac = px => {
+        const r = document.activeElement.getBoundingClientRect(),
+          it = Math.max(0, Math.min(px, Math.round(r.bottom + 24 - (852 - px))));
+        let k = 0;
+        S.px = px;
+        (function it_() {
+          S.itme = Math.round((it * ++k) / 8);
           haber();
+          if (k < 8) setTimeout(it_, 30);
+        })();
+        return it;
+      };
+      S.kapat = () => {
+        S.px = 0;
+        S.eksik = android ? 0 : 59;
+        haber();
+      };
+      new MutationObserver(L => {
+        const kok = document.documentElement;
+        if (kok.classList.contains('kisa-ekran') || !L.some(m => m.target === kok && /kisa-ekran/.test(m.oldValue || ''))) return;
+        S.olcum++;
+        if (!S.eksik) return;
+        S.eksik = 0;
+        haber();
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    }, android);
+    await Y.git('');
+    if (!android) await p.addStyleTag({ content: ':root{--ga-ust:59px;--ga-alt:34px}html:not(.kisa-ekran){height:100vh}' });
+    const durum = secici =>
+      p.evaluate(sec => {
+        const S = window.__klv,
+          ov = [...document.querySelectorAll('.ov.open')].pop(),
+          r = e => e.getBoundingClientRect(),
+          b = ov && r(ov.querySelector('.p-bas, .kon-bas, .sheet')),
+          a = sec && document.querySelector(sec);
+        return {
+          itme: S.itme,
+          eksik: S.eksik,
+          geri: S.geri,
+          olcum: S.olcum,
+          kisa: document.documentElement.classList.contains('kisa-ekran'),
+          klavye: document.documentElement.style.getPropertyValue('--klavye'),
+          bas: b && Math.round(b.top),
+          son: ov && Math.round(r(ov.querySelector('.sheet')).bottom),
+          alan: a && [Math.round(r(a).top), Math.round(r(a).bottom)],
+          odak: document.activeElement.id
         };
-        new MutationObserver(L => {
-          const kok = document.documentElement;
-          if (kok.classList.contains('kisa-ekran') || !L.some(m => m.target === kok && /kisa-ekran/.test(m.oldValue || ''))) return;
-          S.olcum++;
-          if (!S.eksik) return;
-          S.eksik = 0;
-          haber();
-        }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+      }, secici);
+    const bekleDurum = async (secici, uygun, ne) => {
+      let d;
+      await bekle(async () => uygun((d = await durum(secici))), { zamanAsimi: 4000, aralik: 60, aciklama: ne }).catch(() => {
+        throw new Error('klavye: ' + ne + ' ' + JSON.stringify(d));
       });
-      await Y.git('');
-      await p.addStyleTag({ content: ':root{--ga-ust:59px;--ga-alt:34px}html:not(.kisa-ekran){height:100vh}' });
-      const durum = secici =>
-        p.evaluate(sec => {
-          const S = window.__klv,
-            ov = [...document.querySelectorAll('.ov.open')].pop(),
-            r = e => e.getBoundingClientRect(),
-            b = ov && r(ov.querySelector('.p-bas, .kon-bas, .sheet')),
-            a = sec && document.querySelector(sec);
-          return {
-            itme: S.itme,
-            eksik: S.eksik,
-            geri: S.geri,
-            olcum: S.olcum,
-            kisa: document.documentElement.classList.contains('kisa-ekran'),
-            klavye: document.documentElement.style.getPropertyValue('--klavye'),
-            bas: b && Math.round(b.top),
-            son: ov && Math.round(r(ov.querySelector('.sheet')).bottom),
-            alan: a && [Math.round(r(a).top), Math.round(r(a).bottom)],
-            odak: document.activeElement.id
-          };
-        }, secici);
-      const bekleDurum = async (secici, uygun, ne) => {
-        let d;
-        await bekle(async () => uygun((d = await durum(secici))), { zamanAsimi: 4000, aralik: 60, aciklama: ne }).catch(() => {
-          throw new Error('klavye: ' + ne + ' ' + JSON.stringify(d));
-        });
-        return d;
-      };
-      const klavyeAc = () => p.evaluate(() => window.__klv.ac(336));
-      // klavye kapanır: ekran 59 px kısa kalır, uygulama telefona yeniden ölçtürür; her şey eski yerine döner
-      const klavyeKapat = async ne => {
-        await p.evaluate(() => {
-          document.activeElement.blur();
-          window.__klv.kapat();
-        });
-        await bekleDurum(
-          null,
-          d => !d.klavye && !d.itme && !d.eksik && !d.kisa && d.son === 852,
-          ne + ': klavye kapandı, ekran yerine dönmedi'
-        );
-      };
-
+      return d;
+    };
+    const klavyeAc = () => p.evaluate(() => window.__klv.ac(336));
+    // klavye kapanır; iPhone'da ekran 59 px kısa kalır, uygulama telefona yeniden ölçtürür. Her şey eski yerine döner
+    const klavyeKapat = async (ne, birak = true) => {
+      await p.evaluate(b => {
+        if (b) document.activeElement.blur();
+        window.__klv.kapat();
+      }, birak);
+      await bekleDurum(
+        null,
+        d => !d.klavye && !d.itme && !d.eksik && !d.kisa && d.son === 852,
+        ne + ': klavye kapandı, ekran yerine dönmedi'
+      );
+    };
+    // alan altta (mesaj yazma): telefon sayfayı iter, sayfa yerine döner; başlık görünür, yazma alanı klavyenin hemen üstündedir
+    const mesajYaz = async ne => {
+      await mesajSohbetAc(Y, '');
+      await dokun(Y, '#msjGir');
+      await p.waitForFunction(() => document.activeElement.id === 'msjGir');
+      dogrula((await klavyeAc()) > 200, 'deneme: alttaki alan için sayfa itilmeliydi');
+      const m = await bekleDurum(
+        '#msjGir',
+        d => d.klavye === '336px' && !d.itme && d.bas === 0 && d.son === 516,
+        ne + ', mesaj: sayfa yukarıda kaldı'
+      );
+      dogrula(m.alan[1] <= 516 && m.alan[1] > 516 - 24, ne + ', mesaj: yazma alanı klavyenin hemen üstünde olmalı ' + JSON.stringify(m));
+    };
+    return { Y, p, durum, bekleDurum, klavyeAc, klavyeKapat, mesajYaz };
+  };
+  await bolum('klavye', async () => {
+    const { Y, p, durum, bekleDurum, klavyeAc, klavyeKapat, mesajYaz } = await klavyeli('Y', 'Kemal', false);
+    try {
       for (const kucuk of [true, false]) {
         const ne = kucuk ? 'ekranı küçülten iPhone' : 'ekranı küçültmeyen iPhone';
         await p.evaluate(k => (window.__klv.kucuk = k), kucuk);
@@ -2059,17 +2080,8 @@ try {
         await klavyeKapat(ne + ', arama');
         await pencereKapat(Y, 'ovAra');
 
-        // b) alan altta (mesaj yazma): telefon sayfayı iter, sayfa yerine döner; başlık görünür, yazma alanı klavyenin hemen üstündedir
-        await mesajSohbetAc(Y, '');
-        await dokun(Y, '#msjGir');
-        await p.waitForFunction(() => document.activeElement.id === 'msjGir');
-        dogrula((await klavyeAc()) > 200, 'deneme: alttaki alan için sayfa itilmeliydi');
-        const m = await bekleDurum(
-          '#msjGir',
-          d => d.klavye === '336px' && !d.itme && d.bas === 0 && d.son === 516,
-          ne + ', mesaj: sayfa yukarıda kaldı'
-        );
-        dogrula(m.alan[1] <= 516 && m.alan[1] > 516 - 24, ne + ', mesaj: yazma alanı klavyenin hemen üstünde olmalı ' + JSON.stringify(m));
+        // b) alan altta
+        await mesajYaz(ne);
         if (kucuk) await resim(Y, 'klavye', 'mesaj');
         await klavyeKapat(ne + ', mesaj');
         await pencereKapat(Y, 'ovMsj');
@@ -2110,6 +2122,17 @@ try {
         window.__klv.kapat();
       });
       await bekleDurum(null, d => !d.klavye && !d.itme && !d.eksik, 'inat eden telefon: klavye kapanınca sayfa dönmeli');
+      hataYok(Y);
+    } finally {
+      await Y.kapat();
+    }
+  });
+  await bolum('klavye-android', async () => {
+    const { Y, klavyeKapat, mesajYaz } = await klavyeli('YA', 'Cemal', true);
+    try {
+      await mesajYaz('Android');
+      await resim(Y, 'klavye', 'android');
+      await klavyeKapat('Android, geri tuşuyla', false); // alan odakta kalır
       hataYok(Y);
     } finally {
       await Y.kapat();

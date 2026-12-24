@@ -16,6 +16,9 @@ function konumKapaliYaz(evet) {
     yaz($('gpsYer'), evet ? 'Konum kapalı · Açın' : 'Konum alınıyor…');
   } catch (_) {}
   evSeritDegisti();
+  try {
+    aracKart(); // araç kartı ve güzergah satırı "konum gidiyor" demesin (480, 560)
+  } catch (_) {}
   if (evet) return;
   if (pencereAcikMi('ovKonumIzin')) {
     pencereKapat('ovKonumIzin');

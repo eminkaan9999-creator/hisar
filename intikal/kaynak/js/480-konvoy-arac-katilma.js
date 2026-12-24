@@ -390,10 +390,11 @@ function aracIzin() {
   return ['tehlike', 'yasak', 'Hareket izni yok', 'İzinli intikal oluştur'];
 }
 // Bu telefon konvoya araç olarak konumunu gönderebiliyor mu
-const aracKonumVar = () => !!AR.ft && Date.now() - AR.ft < 60000;
+const aracKonumVar = () => !!AR.ft && Date.now() - AR.ft < 60000 && !konumKapaliMi();
 const aracGidiyor = () => aracKonumVar() && navigator.onLine !== false && Date.now() - AR.gitT < 60000;
 // Bunun kısa yazısı (araç kartı; plakayla: ana düğmenin yanındaki satır, 560 anaGuzYaz)
 function aracYazi(plaka) {
+  if (konumKapaliMi()) return plaka ? 'Konum kapalı' : 'konum kapalı, gönderilemiyor'; // izin alındığı an (302)
   if (!aracKonumVar()) return 'konum aranıyor…';
   if (!aracGidiyor()) return plaka ? 'Bağlantı yok' : 'bağlantı yok, konum gönderilemiyor';
   const p = plaka && (store.get('it_arac') || {}).plaka;
@@ -418,13 +419,14 @@ function aracKart() {
   }
   const [iTon, iIk, iMetin, iDugme] = aracIzin(),
     gonderiyor = aracGidiyor(),
+    bilinir = gonderiyor || konumKapaliMi(), // konumun kapalı olduğunu üstteki kırmızı şerit yazar
     izinSatiri = iMetin && '<p class="sira dipnot ton-yazi ' + iTon + '">' + ik(iIk, 'ik-16') + '<span>' + esc(iMetin) + '</span></p>';
-  sinifYaz(el, 'gor', !on || iTon !== 'olumlu' || !gonderiyor); // küçük panelde de görünür: katılma çağrısı ya da sorun
+  sinifYaz(el, 'gor', !on || iTon !== 'olumlu' || !bilinir); // küçük panelde de görünür: katılma çağrısı ya da sorun
   let h;
   if (on)
     h =
       '<section class="kart katilan ' +
-      (gonderiyor ? 'gider ' : '') +
+      (bilinir ? 'gider ' : '') +
       (iTon === 'olumlu' ? (gonderiyor ? 'olumlu' : 'uyari') : iTon) +
       '"><header class="kart-bas"><span class="satir-ik">' +
       ik(aracTipIk(a.tip)) +

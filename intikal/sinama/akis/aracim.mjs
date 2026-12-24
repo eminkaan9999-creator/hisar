@@ -263,10 +263,22 @@ await bolum(
     await anaEkran(B);
     await bekle(async () => yazdi() > 0 || !(await B.depoOku('it_aracAktif')), { zamanAsimi: 25000, aciklama: 'araç satırı yazılmadı' });
     dogrula(yazdi() > 0 && (await B.depoOku('it_aracAktif')), 'az önce katılan araç konvoydan düştü: ' + (await B.toast()));
+    // konum izni alınınca kart ve güzergah satırı o an "konum kapalı" der; bir dakika daha "konum gidiyor" yazıyordu
+    const yazi = () => B.page.evaluate(() => ['agAlt', 'arcKart', 'gpsSerit'].map(x => document.getElementById(x).textContent).join(' | '));
+    await bekle(async () => /^[^|]*konum gidiyor \|.* · konum gidiyor/.test(await yazi()), { aciklama: 'araç konumunu göndermiyor' });
+    await B.konumHatasi(1);
+    await bekle(async () => /Konum kapalı/.test((await yazi()).split(' | ')[2]), { aciklama: 'konum kapalı uyarısı çıkmadı' });
+    let y = await yazi();
+    dogrula(/^Konum kapalı \|.*konum kapalı, gönderilemiyor/.test(y) && !/konum gidiyor/.test(y), 'konum kapalıyken: ' + y);
+    await B.konumHatasi(null);
+    await bekle(async () => /konum gidiyor/.test((y = (await yazi()).split(' | ')[0])), {
+      zamanAsimi: 20000,
+      aciklama: 'konum açılınca yazı dönmedi: ' + y
+    });
     hataYok(B);
     await B.context.close();
   },
-  'az önce katılan araç, uygulama kapanıp açılınca konvoyda kalır'
+  'az önce katılan araç, uygulama kapanıp açılınca konvoyda kalır; konum izni alınınca "konum gidiyor" yazmaz'
 );
 
 await bolum(

@@ -162,6 +162,7 @@ function canliDurdur(baskasi) {
 }
 // Paylaşılan konumun durumu: alt yaprakta "Canlı konum açık"ın altında yazar (560 anaGuzYaz). "Gidiyor" yalnız gerçekten gidiyorken (v259)
 function canliYazi() {
+  if (konumKapaliMi()) return 'Konum kapalı';
   if (!CK.ll) return 'Konum alınıyor…';
   const an = Date.now(),
     yas = CK.t ? Math.round((an - CK.t) / 1000) : 0;

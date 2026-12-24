@@ -63,7 +63,7 @@ body.tkAcik .hrt-cubuk{display:none}
 .panel-durum>.gpsDur{flex:none;max-width:44%;min-height:28px;padding:var(--b1) var(--b2);border-radius:10px;background:var(--yuzey-3);font-size:var(--y13);font-weight:500;line-height:1.3;color:var(--yazi-2)}
 .panel-durum>.gpsDur.k{background:var(--kehribar-zemin);color:var(--kehribar)}
 .panel-durum>.gpsDur.y{background:var(--yesil-zemin);color:var(--yesil)}
-.panel-icerik>:empty{display:none}
+.panel-icerik>:empty,.panel-dip>:empty{display:none}
 .panel-eylem{flex:none}
 /* İki düğme yazılarının genişliğinden başlayıp kalan yeri eşit paylaşır (360 px'te ikisi de tek satıra sığar);
    sığmadığında yazı sözcük sınırında iki satıra iner, hiçbir genişlikte kesilmez */
@@ -111,7 +111,7 @@ body.komutan :is(.panel-basla,.molaVer,.nokBtn,.ara-cipler),body.komutan #yolBil
 /* biten intikal: yaprakta arama ve "İntikal tamamlandı" satırı durur (560 anaGuzYaz); dokununca satır, özeti ve düğmeleriyle karta açılır */
 body.arsiv.akGoster .ana-guz{display:none}
 body.arsiv.akGoster .ana-yol{flex:1 1 0;max-width:none}
-body.arsiv :is(.panel-durum,.panel-eylem),body.arsiv .panel-icerik>:not(.panel-arsiv,.ana-yuva,.ara-cipler,.hava){display:none}
+body.arsiv :is(.panel-durum,.panel-eylem),body.arsiv .panel-icerik>:not(.panel-arsiv,.ara-cipler,.hava),body.arsiv .panel-dip>:not(.ana-yuva){display:none}
 body.arsiv.akGoster .panel-icerik>:is(.ara-cipler,.hava){display:none}
 
 /* ───────────── Alt sekme çubuğu ───────────── */

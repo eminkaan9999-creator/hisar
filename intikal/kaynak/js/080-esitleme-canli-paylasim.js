@@ -116,6 +116,8 @@ function durumYuku(tam, ek) {
    kez yapılır. Sunucu "çok sık" (429) derse 5 dakika seyrek gönderilir (R2-31, R3-10). */
 async function yayinla(hemen) {
   if (!(CFG && CFG.c) || watchId == null) return;
+  const ara = Date.now() < CS.bekle ? Math.max(60000, CS.aralik || 60000) : speed > 1.5 ? 12000 : 25000;
+  if (hemen || Date.now() - CS.son >= ara) kanalEski();
   // elle başlatılan takipte ilk yayın, kanaldaki son yayın okunup başlangıç damgası düzeltilene dek bekler (090 basTTazele)
   if (CS.basTOkunuyor) {
     await CS.basTOku;
@@ -126,7 +128,6 @@ async function yayinla(hemen) {
     CS.yayinBekle = hemen ? 2 : CS.yayinBekle || 1;
     return;
   }
-  const ara = Date.now() < CS.bekle ? Math.max(60000, CS.aralik || 60000) : speed > 1.5 ? 12000 : 25000;
   if (!hemen && Date.now() - CS.son < ara) {
     // kısıtlamaya takılan son durum kaybolmasın: aralık dolunca bir kez daha yayınla (araç durunca telefon yeni konum göndermeyebilir)
     if (!CS.yayT)
@@ -159,10 +160,12 @@ async function yayinla(hemen) {
   }
 }
 /* Takip durdurulurken (390 startStop) son konum ve ilerleme bir kez daha gider: yayın aralığı dolmamış olabilir, izleyen telefon geride
-   kalmasın. Takibi başka telefon devraldıysa (CS.devir) gitmez: onun yayınının üstüne yazılmaz */
+   kalmasın. Takibi başka telefon devraldıysa (CS.devir) gitmez: onun yayınının üstüne yazılmaz. Telefon yeni uyandıysa kanal daha okunuyordur
+   (090 kanalEski): sonucu beklenir */
 function yayinSon() {
   try {
-    if (!(CFG && CFG.c) || watchId == null || CS.devir || CS.devralBak || CS.basTOkunuyor) return;
+    if (!(CFG && CFG.c) || watchId == null || CS.devir || CS.devralBak) return;
+    const oku = CS.basTOkunuyor && CS.basTOku;
     clearTimeout(CS.yayT);
     CS.yayT = 0;
     const yuk = durumYuku(true, { sp: 0, son: 1 }), // son: takip durduruldu (392) · hız 0: izleyen telefon konvoyu tahminle ilerletmesin (090)
@@ -172,6 +175,7 @@ function yayinSon() {
        telefon yürütüyor" diye sorardı (v248). Süren yayın varsa onun üstüne yazılsın diye bitmesi beklenir */
     (async () => {
       const b = await sifrele(yuk);
+      if (oku && (await oku) !== false) return;
       for (let i = 0; CS.yayinSuruyor && i < 40; i++) await new Promise(r => setTimeout(r, 250));
       // bu arada yeniden başlatıldıysa ya da başka kuruluma geçildiyse (hızlı konvoy: onun kanalı) yazılmaz
       if (watchId == null && CFG && CFG.c && CFG.c.k === k) await Promise.all([sbKonumGonder(b, true), ntfyGonder(b, yuk)]);

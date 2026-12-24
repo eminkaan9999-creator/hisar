@@ -960,7 +960,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     arkaPlanBildir();
     CS.gizli = Date.now();
-  } else if (CS.gizli) {
+    return;
+  }
+  kanalEski();
+  if (CS.gizli) {
     // yalnız "duraklatıldı" haberi gönderilmişse ve ara 1 dakikadan uzunsa eşi gönderilir
     if (CS.gizliBild && Date.now() - CS.gizli > 60000)
       bildirimGonder('Konum güncellemesi yeniden başladı (saat ' + hm(Date.now()) + ').', 3);

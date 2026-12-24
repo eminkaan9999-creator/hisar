@@ -414,11 +414,8 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   vertical-align: -0.25em;
 }
 
-/* ── Panel: yol bilgisi (kamera, gişe, ışık ve bildirilenler; dokunulmaz). Yazı kısalmaz: sığmayan çip alt satıra geçer ── */
-.hrt-yol {
-  flex-wrap: wrap;
-  overflow-x: visible;
-}
+/* ── Panel: yol bilgisi (kamera, gişe, ışık ve bildirilenler; dokunulmaz). Hep tek sıradır, yakındaki başta; yazı kısalmaz, sığmayan çip
+   yana kaydırılır: ikinci sıraya geçince küçük telefonda "Geçildi" ile "Mola ver"in üstünü kapatıyordu (v264) ── */
 .hrt-yol > .cip {
   max-width: 100%;
   padding: 0 var(--b2);

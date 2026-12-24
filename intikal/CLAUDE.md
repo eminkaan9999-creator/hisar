@@ -144,7 +144,12 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
     (`#tutamak`), güzergah satırı, kalan süre ve onları yukarı ya da aşağı çekmek açıp kapatır; son hâli `it_kucuk`tadır (0 açık). İçinde: yakındaki yer
     çipleri (`#anaCip`; yolda yolumdaki yerler `#yolYer`), güzergah noktaları (`js/100` `noktaListYaz`: geçilenin saati, sıradakilerin tahmini
     saati), hız sınırı, hava; satırlar kutusuzdur. Uyarı, öneri ve araç kartı da kutu değil, kenardan kenara şerittir (31 `--sol`, `--sag`; ana
-    ekranda da). Yolda ayrıca "Geçildi" ve "Mola ver" yan yana durur.
+    ekranda da). Yolda en üstte "Geçildi" ve "Mola ver" durur: hep yan yana, eş boyda; noktaya 2 km kalınca yalnız "Geçildi"nin rengi değişir.
+  - **Ayrıntılarda gelip giden satır listeye konmaz** (v264): hava uyarısı (`#durSerit`), öneri (`#anaYuvaPanel`) ve yaklaşan radar ile ışıklar
+    (`#yolBilgi`) listenin altında, çubuğun üstünde ayrı yerdedir (`.panel-dip`; kapalıyken düğmelerin üstünde). Listenin içindeyken her gelişte
+    satırlar 50-75 px kayıyor, noktaya yaklaşınca "Mola ver" bir satır aşağı düşüyordu. Yeni gelip giden satır da oraya konur. Yol bilgisi tek
+    sıradır, sığmayan çip yana kaydırılır; 700 px'ten kısa ekranda orada tek satır durur (önce yaklaşan radar, sonra hava, sonra öneri). Açık
+    ayrıntıların boyu yolda ve izlerken hep aynıdır (31 `--boy`). Sınama: `isaret.mjs ayrinti`.
   - **Harita çubuğu** (`#hrtCubuk`, `--cubuk` 48 px): solda hız (`#navHiz`: 20 px sayı, altında birimi, yanında 28 px sınır levhası; sınıra 5 km/sa kala
     turuncu, 3 km/sa aşınca kırmızı, 440 `hizRenk`; sayı sayarak değişmez), boşta onun yerinde "Harita türü"; sağda `#navFab`: pusula, yer arama, "Yolda
     bildir", "Konumuma git"; en sağda "Ayrıntı". Biri görünmeyince yalnız onun yeri boşalır, öbürleri kaymaz. Hız yolda değilken araç 10 km/sa'yı
@@ -739,7 +744,9 @@ gereken kurallar:
   (`varisGeriAl`). Varışı yazan her yol `varisYaz`dan geçer: açık mola önce kapanır.
 - Biten intikalin görünümü (arşiv) yalnız varış **yazılınca** açılır; son 1,5 km'de ya da öndeki aracın yeriyle bitmiş sayılmaz (370).
 - Yarım kalan intikal: 6 saattir izi yoksa ya da telefon yeniden çıkıştaysa sürdürmeden önce sorulur (`yarimEski`).
-- Açılışta süren takip, ilk yayından önce kanala bakar (`acilisOku`): intikali başkası devraldıysa bu telefon onun üstüne yazmaz.
+- Açılışta süren takip, ilk yayından önce kanala bakar (`acilisOku`): intikali başkası devraldıysa bu telefon onun üstüne yazmaz. Kilitli ya da
+  çekimsiz kalıp kanalı 3 dakikadır okuyamamış telefon da uyanınca, sıradaki yayından önce aynısını yapar (`kanalEski`, v264; sınama `arka-plan.mjs
+  uzun`): önce yayınlayıp devralanın satırını eziyor, o telefon da kilitliyse intikal ikisinde birden yürüyordu.
 - Rapor ve kart: konum kesikken ya da durdurulmuşken intikalin sonu şimdi değil son konumdur (`durduT`, `raporVeri`).
 
 **Mola** (380, 450, 252)

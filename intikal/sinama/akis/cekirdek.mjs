@@ -308,7 +308,7 @@ const BOLUMLER = {
         (s.s.it || []).some(i => /duraklama yapılmıştır/.test(i.txt)),
         'mola maddesi nötr "duraklama" değil: ' + JSON.stringify(s.s.it)
       );
-      await bekle(() => A.page.evaluate(() => /Moladasınız/.test(document.getElementById('bNokta').textContent)), {
+      await bekle(() => A.page.evaluate(() => /Mola bitti/.test(document.getElementById('bNokta').textContent)), {
         aciklama: 'mola düğmesi yok'
       });
       dogrula(await A.page.evaluate(() => document.getElementById('bNokta').classList.contains('tkp-mola')), 'mola düğmesi biçimi yok');

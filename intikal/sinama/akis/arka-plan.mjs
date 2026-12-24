@@ -1579,13 +1579,21 @@ async function main() {
         await D.kilitle();
         await D.git(ALIS + 900, 60);
         const l = D.yer(D.s);
+        // bağlantı yavaş: okuma geç gelir. Uyanan telefon önce okur, sonra yayınlar; devralanın satırının üstüne yazmaz (v264)
+        await T.page.route('**/rest/v1/konum?select=veri,t&kanal=eq.*', async r => {
+          await new Promise(z => setTimeout(z, 500));
+          await r.fallback();
+        });
+        const yazilan = () => sunucu.istekSay({ telefon: T.ad, ad: 'konum', islem: 'yaz', ek: '' }),
+          n0 = yazilan();
         await D.kilitAc(T);
         await T.konumAyarla(l[0], l[1], { hiz: 20, dogruluk: 8 });
-        await bekle(async () => (await ilerlet(T, 2000), (await T.depoOku('it_takip')) !== 1), {
+        await bekle(async () => (await T.page.waitForTimeout(300), await ilerlet(T, 1000), (await T.depoOku('it_takip')) !== 1), {
           aciklama: 'takibi alınan telefon bırakmadı',
           zamanAsimi: 20000,
           aralik: 200
         });
+        dogrula(yazilan() === n0, 'takibi alınan telefon, uyanınca devralanın satırının üstüne yazdı');
         dogrula((await B.depoOku('it_takip')) === 1, 'devralan telefonun takibi kapandı');
         yaz(
           '   · üç saat kilitli kalan yürütenin konvoyu sorularak alındı, geçiş saatleri ' +

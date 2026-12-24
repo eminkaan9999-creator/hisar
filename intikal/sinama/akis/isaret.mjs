@@ -2,6 +2,8 @@
 //   harita   güvenli modda, uygulamanın kendi dosyasıyla (harita-tr/isaret-….json.gz): büyük şehirde ışık, radar ve karakollar çizilir;
 //            dokununca kart; uzaklaşınca ışıklar kalkar; hiçbir sunucu isteği yok
 //   radar    güzergahtaki radar bir kez söylenir (uzaklık, sınır), panelde görünür; geçilince kalkar
+//   ayrinti  ayrıntılar açıkken yolda hiçbir satır yerinden oynamaz (v264): radar, öneri ve hız uyarısı gelir gider, noktaya yaklaşılır; kapalıyken
+//            düğmeler harita çubuğuna bitişiktir, radar onların üstündedir
 //   tur      her kameranın türü (v261): radar, hız koridoru, kırmızı ışık, gezici radar, HGS, gişe kendi adıyla yazılır ve söylenir; karşı yönün
 //            kamerası söylenmez; sınır aracın sınıfınadır; koridorda ortalama hız ölçülür
 //   yalniz   intikal kendi yolunda yürürken yalnız o yolun işaretleri çizilir; durdurulunca hepsi
@@ -22,6 +24,7 @@ import {
   kurulumUret,
   intikalBaslat,
   haritaAc,
+  panelAc,
   pencereKapat,
   satirCoz,
   yolParcasi,
@@ -234,6 +237,88 @@ await bolum(
     dogrula(!A.hatalar().length, 'hata: ' + A.hatalar());
   },
   'güzergahtaki radar bir kez söylendi, geçilince kalktı; karşı yakanınki söylenmedi'
+);
+
+await bolum(
+  'ayrinti',
+  async () => {
+    const yola = async isaret => {
+      const { T } = await kur({ A: { konum: yer(0), isaret } }, { saat: Date.now() });
+      await intikalBaslat(T[0]);
+      return T[0];
+    };
+    // 4,2 km'de radar, 6,5 km'de ışık (geçilince satır gider); hız sınırı 5,5 km'ye dek aşılır; 10 km'de noktaya 2 km kalır
+    const A = await yola({ radar: [[...yer(4200, EN, -9), 110]], isik: [yer(6500)] }),
+      G = { radar: new Set(), oneri: new Set(), yakin: new Set(), asim: new Set() }, // görülen hâller
+      Y = new Map(); // satırların yeri → ilk görüldüğü an
+    const olc = async an => {
+      const x = await A.page.evaluate(() => {
+        const q = s => document.querySelector(s),
+          kutu = s => {
+            const r = q(s).getBoundingClientRect();
+            return [r.left, r.top, r.width, r.height].map(Math.round).join(',');
+          },
+          gorunur = s => !!q(s) && q(s).getBoundingClientRect().height > 0;
+        return {
+          yer: ['#panel', '#bNokta', '#bMolaVer', '#anaCip', '#noktaList', '#hizTab', '#hrtCubuk'].map(s => s + ' ' + kutu(s)).join(' | '),
+          radar: gorunur('#yolBilgi .cip'),
+          oneri: gorunur('#izTeklif'),
+          yakin: q('#bNokta').classList.contains('yakin'),
+          asim: gorunur('#hizTab .hiz-asim')
+        };
+      });
+      for (const k in G) G[k].add(x[k]);
+      if (!Y.has(x.yer)) Y.set(x.yer, an);
+    };
+    await panelAc(A);
+    await A.page.waitForSelector('#izTeklif', { state: 'visible' });
+    const kadar = m => olc(m + ' m'); // her adımda ölçülür
+    await surus(A, ANA, { dan: 0, a: 100, hiz: 20, adimSn: 5 }); // hız satırı listenin sonuna ilk hareketle gelir
+    await surus(A, ANA, { dan: 200, a: 1500, hiz: 20, adimSn: 5, kadar });
+    await surus(A, ANA, { dan: 1655, a: 3000, hiz: 31, adimSn: 5, kadar });
+    // en küçük telefonda da radar ile ışık tek sırada durur, düğmelerin üstünü kapatmaz
+    const boy = A.page.viewportSize();
+    await A.page.setViewportSize({ width: 320, height: 568 });
+    await uyu(300);
+    const dar = await A.page.evaluate(() => ({
+      cip: [...document.querySelectorAll('#yolBilgi .cip')].map(c => Math.round(c.getBoundingClientRect().top)),
+      ortulen: ['bNokta', 'bMolaVer'].filter(i => {
+        const e = document.getElementById(i),
+          r = e.getBoundingClientRect();
+        return !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height * 0.75));
+      })
+    }));
+    dogrula(dar.cip.length === 2 && dar.cip[0] === dar.cip[1] && !dar.ortulen.length, '320 px ekranda ayrıntılar: ' + JSON.stringify(dar));
+    await A.page.setViewportSize(boy);
+    await uyu(300);
+    await surus(A, ANA, { dan: 3155, a: 5500, hiz: 31, adimSn: 5, kadar });
+    await surus(A, ANA, { dan: 5600, a: 10500, hiz: 20, adimSn: 5, kadar });
+    for (const k in G) dogrula(G[k].size === 2, 'deneme eksik, "' + k + '" hep aynı: ' + [...G[k]]);
+    dogrula(Y.size === 1, 'ayrıntılarda satırlar oynadı: ' + [...Y].map(([y, an]) => an + ' → ' + y).join('  ⇒  '));
+    // kapalıyken: noktaya yaklaşınca iki düğme çubuğa bitişik, yaklaşan radar üstlerinde; radar geçilince düğmeler yerinde
+    const B = await yola({ radar: [[...yer(11200, EN, -9), 110]] }),
+      kapali = () =>
+        B.page.evaluate(() => {
+          const [n, m, c, y] = ['bNokta', 'bMolaVer', 'hrtCubuk', 'yolBilgi'].map(i => document.getElementById(i).getBoundingClientRect());
+          return {
+            dugme: [n.left, n.top, n.width, m.left, m.top, m.width].map(Math.round),
+            aralik: Math.round(c.top - n.bottom),
+            radar: y.height ? Math.round(n.top - y.bottom) : null
+          };
+        });
+    await surus(B, ANA, { dan: 0, a: 10600, hiz: 27, adimSn: 10 });
+    const k1 = await kapali();
+    dogrula(
+      k1.aralik >= 8 && k1.aralik <= 14 && k1.dugme[1] === k1.dugme[4] && k1.dugme[2] === k1.dugme[5] && k1.dugme[2] > 100,
+      'kapalıyken düğmeler çubuğa bitişik, yan yana ve eşit değil: ' + JSON.stringify(k1)
+    );
+    dogrula(k1.radar != null && k1.radar >= 0, 'yaklaşan radar düğmelerin üstünde değil: ' + JSON.stringify(k1));
+    await surus(B, ANA, { dan: 10700, a: 11500, hiz: 20, adimSn: 5 });
+    const k2 = await kapali();
+    dogrula(k2.radar == null && String(k2.dugme) === String(k1.dugme), 'radar geçilince düğmeler oynadı: ' + JSON.stringify([k1, k2]));
+    dogrula(!A.hatalar().length && !B.hatalar().length, 'hata: ' + A.hatalar() + B.hatalar());
+  },
+  'radar, öneri, hız uyarısı ve yaklaşılan nokta ayrıntıların hiçbir satırını oynatmadı; kapalıyken düğmeler çubuğa bitişik kaldı'
 );
 
 /* Kameraların türü. Yol doğuya gider (90°), araç otobüs. Metreler: 2000 karşı yönün radarı (y: 270), 3000 kırmızı ışık kamerası, 5000-11000 hız

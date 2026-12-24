@@ -1526,10 +1526,10 @@ async function nokta(o) {
 
   // elle nokta: sıradaki noktayı "Geçildi" diye işaretle → hedef bir sonraki noktaya geçer (noktaHedef)
   await p.waitForSelector('#bNokta:not([hidden])', { timeout: 20000 });
-  dogrula(/YKN-1 Akpınar/.test(await p.textContent('#bNokta strong')), 'elle nokta düğmesi sıradaki noktayı göstermeli');
+  dogrula((await p.textContent('#bNokta')) === 'YKN-1 Geçildi', 'elle nokta düğmesi sıradaki noktayı göstermeli');
   await p.click('#bNokta');
   await onayYanit(N, true, /^YKN-1 Akpınar$/);
-  await p.waitForFunction(() => /YKN-2 Yeşiltepe/.test(document.querySelector('#bNokta strong').textContent), null, { timeout: 20000 });
+  await p.waitForFunction(() => document.getElementById('bNokta').textContent === 'YKN-2 Geçildi', null, { timeout: 20000 });
   dogrula(JSON.stringify(await depoP(N)) === JSON.stringify(once), 'güzergahtan uzakta duran araç noktaları yerinden oynattı');
   await ekran(o, N, 'nokta-elle');
   adim('elle nokta: YKN-1 geçildi işaretlendi, hedef YKN-2 oldu; noktalar yerinde');

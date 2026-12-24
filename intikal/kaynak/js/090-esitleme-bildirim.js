@@ -49,6 +49,7 @@ async function sbSatirOku() {
     });
     if (!r.ok) return undefined;
     const L_ = await r.json();
+    CS.satirT = Date.now();
     return L_ && L_[0] && L_[0].veri ? { veri: L_[0].veri, t: new Date(L_[0].t).getTime() || 0 } : null;
   } catch (e) {
     return undefined;
@@ -85,20 +86,31 @@ async function basTTazele() {
 }
 /* Açılışta kendiliğinden süren takip, ilk yayından önce kanaldaki son yayına bakar (en çok 5 sn; yayın onu bekler): uygulama kapalıyken
    intikali başka telefon devraldıysa bu telefon o satırın üstüne kendi eski ilerlemesini yazıyordu (v259). Devralan yayının yaşına
-   bakılmaz: intikal onunladır */
-async function acilisOku() {
+   bakılmaz: intikal onunladır. Dönüş: takip başka telefonda mı */
+async function acilisOku(sure = 5000) {
+  const b0 = CS.basT;
+  let baska = false;
   CS.basTOkunuyor = 1;
   try {
-    const s = await Promise.race([sbSatirOku(), new Promise(r => setTimeout(r, 5000))]),
+    const s = await Promise.race([sbSatirOku(), new Promise(r => setTimeout(r, sure))]),
       o = s ? await coz(s.veri) : null;
     CS.basTOkunuyor = 0;
-    if (!o || typeof o.p !== 'number' || watchId == null) return;
-    if (baskaCihaz(o) && o.sb > CS.basT && !baskaIntikal(o)) await takibiDevret(o);
+    if (!o || typeof o.p !== 'number') return false;
+    baska = baskaCihaz(o) && o.sb > b0 && !baskaIntikal(o);
+    if (watchId == null) return baska;
+    if (baska) await takibiDevret(o);
     else await uzakIsle(s.veri, s.t);
   } catch (_) {
   } finally {
     CS.basTOkunuyor = 0;
   }
+  return baska;
+}
+/* Kilitli ya da çekimsiz kalan telefon (kanalı 3 dakikadır okuyamadı) sıradaki yayından önce yine bakar: arada takibi başka telefon almış
+   olabilir. Uyanınca önce yayınlayan telefon devralanın satırını eziyor, o telefon da kilitliyse intikal ikisinde birden yürüyordu (v264) */
+function kanalEski() {
+  if (watchId == null || CS.basTOkunuyor || Date.now() - (CS.satirT || 0) < 3 * 60000) return;
+  CS.basTOku = CS.basTBak ? basTTazele() : acilisOku(10000);
 }
 // Süren takibin başlangıç damgasını, kanaldaki başka cihazınkinden büyük yapar
 function basTDuzelt(o) {

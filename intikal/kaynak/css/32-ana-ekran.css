@@ -214,7 +214,8 @@ body.ev .panel {
   --sol: 20px;
   --sag: 20px;
 }
-body.ev .panel-icerik > :not(.ana-yuva, .arcKart.gor, #durSerit) {
+body.ev .panel-icerik > :not(.arcKart.gor),
+body.ev .panel-dip > .yolBilgi {
   display: none;
 }
 /* hava (570): yola çıkmadan bilinmesi gereken (burada ya da ileride elverişsiz); "dikkat" harita açılınca yapraktadır */

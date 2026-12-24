@@ -274,24 +274,8 @@ async function odKontrol() {
   } catch (_) {}
 }
 setInterval(odKontrol, 15000);
-// Nokta düğmesinin içi: üst satır (yanında tahmini saat; dar ekranda saat değil yazı kısalır), nokta adı ve eylem. Noktaya yaklaşınca ve
-// molada bütünü görünür; öbür zamanlarda düğme kısadır ("YKN-1 Geçildi", 97): adı ve saati üstteki bantta ve nokta listesinde yazar.
-// Nokta adı <strong> içindedir (güzergâh sınaması "#bNokta strong" okur); ad_ dizi ise [kod, ad]
-function noktaIc(ust, ad_, ikon, eylem, saat) {
-  return (
-    '<span class="tkp-nokta"><small class="tkp-nokta-ust"><span class="kes">' +
-    esc(ust) +
-    '</span>' +
-    (saat ? '<span class="tkp-nokta-saat"> · ~' + esc(saat) + '</span>' : '') +
-    '</small><strong class="tkp-nokta-ad kes">' +
-    (Array.isArray(ad_) ? esc(ad_[0]) + '<span class="tkp-nokta-yer"> ' + esc(ad_[1]) + '</span>' : esc(ad_)) +
-    '</strong></span><span class="tkp-nokta-eylem">' +
-    ik(ikon) +
-    esc(eylem) +
-    '</span>'
-  );
-}
-// Paneldeki "geçildi / varıldı / mola bitti" ve "mola ver" düğmelerini günceller
+// Ayrıntılardaki "YKN-1 Geçildi / Varıldı / Mola bitti" ve "Mola ver" düğmelerini günceller. Yazıları kısadır, boyları değişmez (97): noktanın adı
+// ve saati, molanın yeri ve saati üstteki bantta ve nokta listesinde yazar
 function noktaDugme() {
   const b = $('bNokta'),
     mv = $('bMolaVer'),
@@ -311,15 +295,7 @@ function noktaDugme() {
     gizle(b, false);
     sinifYaz(b, 'tkp-mola', true);
     htmlYaz(mv, ik(ym.kon ? 'saat' : 'otel') + '<span>' + (ym.kon ? 'Kalkış saati' : 'Konakla') + '</span>');
-    htmlYaz(
-      b,
-      noktaIc(
-        ym.kon ? 'Konaklama · ' + konakYazi(ym) : 'Moladasınız',
-        ym.ilce || yolMolaYer(ym),
-        'oynat',
-        !ym.kon ? 'Mola bitti' : molaCikista(ym) ? 'Konaklama bitti' : 'Yola devam'
-      )
-    );
+    htmlYaz(b, ik('oynat') + '<span>' + (!ym.kon ? 'Mola bitti' : molaCikista(ym) ? 'Konaklama bitti' : 'Yola devam') + '</span>');
     return;
   }
   if (!h) {
@@ -331,13 +307,7 @@ function noktaDugme() {
   gizle(b, false);
   sinifYaz(b, 'tkp-mola', false);
   htmlYaz(mv, ik('kahve') + '<span>Mola ver</span>');
-  const son = h.k === last();
-  let saat = '';
-  try {
-    const e = eta(h.k);
-    if (e && isFinite(e)) saat = hm(e);
-  } catch (_) {}
-  htmlYaz(b, noktaIc('Sıradaki kontrol noktası', [kod(h.k), ad(h.k)], son ? 'bayrak' : 'onay', son ? 'Varıldı' : 'Geçildi', saat));
+  htmlYaz(b, '<span><b>' + esc(kod(h.k)) + '</b> ' + (h.k === last() ? 'Varıldı' : 'Geçildi') + '</span>');
 }
 // Nokta düğmesine basış: moladaysa mola biter; değilse sıradaki nokta geçildi (son noktada varıldı) olarak yazılır
 async function noktaBas() {

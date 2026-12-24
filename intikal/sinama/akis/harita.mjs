@@ -519,10 +519,12 @@ try {
     /* çipler ve satırlar: simge, aralık, taşma, kısalan yazı; görünenlerin üstünde başka öğe (panel düğmeleri) var mı */
     const olc = () =>
       p.evaluate(() => {
-        const ic = document.querySelector('.panel-icerik').getBoundingClientRect(),
+        const pn = document.getElementById('panel').getBoundingClientRect(),
+          ic = document.querySelector('.panel-icerik').getBoundingClientRect(),
           C = [...document.querySelectorAll('#yolBilgi .cip, #yolYer .satir')].map(c => {
             const r = c.getBoundingClientRect(),
-              gor = r.top >= ic.top - 1 && r.bottom <= ic.bottom + 1,
+              ust = c.closest('.panel-icerik') ? ic : pn, // yol bilgisi listenin altındaki sabit yerdedir (v264)
+              gor = r.top >= ust.top - 1 && r.bottom <= ust.bottom + 1,
               e = gor ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
             return {
               cip: c.classList.contains('cip'),

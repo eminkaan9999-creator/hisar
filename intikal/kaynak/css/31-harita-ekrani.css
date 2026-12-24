@@ -285,7 +285,7 @@ body.hareket .ana-eta{display:flex;flex-direction:column;justify-content:center;
 .menu-anahtar{display:flex;align-items:center;gap:var(--b3);min-height:56px;cursor:pointer}
 .menu-bos{padding-block:var(--b6)}
 .menu-bos-yazi:empty{display:none}
-.menu-cekmece>.cekmece-alt{padding:6px var(--kenar) calc(6px + var(--ga-alt))}
+.menu-cekmece>.cekmece-alt{padding:6px var(--kenar)}
 .menu-surum{text-align:center}
 
 /* ── Yüzen ses düğmesi ── (dokun: dinler; basılı tut: konuş, bırakınca gönderir; sürükle: istediğin kenara)

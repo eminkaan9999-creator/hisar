@@ -1705,6 +1705,16 @@ try {
       await p.waitForFunction(k => document.body.classList.contains('panel-kucuk') === k, kucuk);
     };
     await bak('ana ekran');
+    // "Tümü"nün altında ekranın alt payı bir kez bırakılır: iki kez sayılıyor, 34 px boş dururken son satır kesiliyordu
+    await cekmeceAc(A);
+    const dip = await p.evaluate(() => {
+      const e = document.querySelector('.cekmece-alt');
+      return innerHeight - e.getBoundingClientRect().bottom + parseFloat(getComputedStyle(e).paddingBottom);
+    });
+    await resim(A, 'iphone', 'tumu');
+    dogrula(dip >= 34 && dip < 45, '"Tümü"nün altında boş kalan: ' + dip + ' px');
+    await cekmeceKapat(A);
+    await gecmisBekle(A, 0);
     await haritaAc(A);
     await boy(true);
     await bak('boşta');

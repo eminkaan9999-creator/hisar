@@ -613,19 +613,37 @@ async function araBolumu(dunya, A) {
       return { durum: 200, tur: 'application/json', govde: JSON.stringify({ type: 'FeatureCollection', features }) };
     };
   };
-  const satirlari = kutu =>
-    p.$$eval(kutu, L => L.map(b => b.querySelector('.satir-ad').textContent + ' ' + Math.round(b.getBoundingClientRect().top)));
-  const yerinde = (once, sonra, ne) =>
-    dogrula(
-      once.length && sonra.length > once.length && sonra.slice(0, once.length).join() === once.join(),
-      ne + ': ' + once.join(' | ') + ' → ' + sonra.join(' | ')
-    );
+  /* Listenin her karede görülen hâllerini yazar; dönen işlev bitirip denetler: aranan söz (soz) göründükten sonra her hâl bir öncekinin
+     satırlarıyla, aynı yerlerde başlar */
+  const halleri = async kutu => {
+    await p.evaluate(k => {
+      const S = (window.__hal = []);
+      window.__halDur = false;
+      const bak = () => {
+        const L = [...document.querySelectorAll(k)].map(
+          b => b.querySelector('.satir-ad').textContent + ' ' + Math.round(b.getBoundingClientRect().top)
+        );
+        if (L.join() !== (S[S.length - 1] || []).join()) S.push(L);
+        if (!window.__halDur) requestAnimationFrame(bak);
+      };
+      bak();
+    }, kutu);
+    return async (soz, ne) => {
+      const T_ = await p.evaluate(() => ((window.__halDur = true), window.__hal.filter(L => L.length))),
+        i0 = T_.findIndex(L => L.some(x => x.includes(soz))),
+        H = i0 < 0 ? [] : T_.slice(i0);
+      dogrula(
+        H.length > 1 && H.every((L, i) => !i || L.slice(0, H[i - 1].length).join() === H[i - 1].join()),
+        ne + ': ' + H.map(L => L.join(' | ')).join(' → ')
+      );
+    };
+  };
   internet('qzv', 2600, ['Uydurma Köyü', 'Uydurma Mahallesi']);
   await p.fill('#mAra', 'Çınarlı qzv');
   await p.waitForFunction(() => /en yakın benzerleri/.test(document.getElementById('mAraSon').textContent));
-  const benzer = await satirlari('#mAraSon .satir');
+  const benzer = await halleri('#mAraSon .satir');
   await p.waitForFunction(() => /İnternette bulunanlar/.test(document.getElementById('mAraSon').textContent));
-  yerinde(benzer, await satirlari('#mAraSon .satir'), 'aramada geç gelen sonuç satırları oynattı');
+  await benzer('Çınarlı', 'aramada geç gelen sonuç satırları oynattı');
   await resim(A, 'ara', 'gec-gelen');
   // Esc pencereyi kapatır
   await p.keyboard.press('Escape');
@@ -634,18 +652,19 @@ async function araBolumu(dunya, A) {
   // durak eklerken: internettekiler önce geldiyse telefondakiler altlarına eklenir (yer dosyaları geç iner)
   await A.yenile();
   await A.context.route('**/harita-tr/yer-*/**', async r => {
-    await uyu(700);
+    await uyu(1200);
     await r.fallback();
   });
   internet('Çınarlı', 0, ['Çınarlı Uydurma Köyü', 'Çınarlı Uydurma Mahallesi']);
   await menuSec(A, 'bDuzenle');
   await p.waitForSelector('#ovDz.open');
   await p.fill('#dzAra', 'Çınarlı');
+  const internetten = await halleri('#dzSonuc .yrS');
   await p.press('#dzAra', 'Enter');
-  await p.waitForFunction(() => /Uydurma Mahallesi/.test(document.getElementById('dzSonuc').textContent));
-  const internetten = await satirlari('#dzSonuc .yrS');
-  await p.waitForFunction(() => /Çınarlı Devlet Hastanesi/.test(document.getElementById('dzSonuc').textContent));
-  yerinde(internetten, await satirlari('#dzSonuc .yrS'), 'durak eklerken geç gelen sonuç satırları oynattı');
+  await p.waitForFunction(() =>
+    ['Uydurma Mahallesi', 'Çınarlı Devlet Hastanesi'].every(x => document.getElementById('dzSonuc').textContent.includes(x))
+  );
+  await internetten('Çınarlı', 'durak eklerken geç gelen sonuç satırları oynattı');
   sunucu.dis.ayar.yer = 'sahte';
   await pencereKapat(A, 'ovDz');
 }

@@ -1917,6 +1917,11 @@ try {
       await p.waitForTimeout(350);
       await p.touchscreen.tap(8, y);
       await p.waitForFunction(() => window.__kn.tik === 1);
+      // üstündeki katman yeni kapandıysa aynı yere yinelenen dokunuş burada da sayılmaz (005 DOKUN)
+      await p.evaluate(() => katDegisti(false));
+      await p.touchscreen.tap(8, y);
+      await p.waitForTimeout(100);
+      dogrula((await p.evaluate(() => window.__kn.tik)) === 1, 'katman kapanınca kenara yinelenen dokunuş haritaya geçti');
       // pencerede kenardan geri dönüş telefonundur
       await anaEkran(T);
       await dokun(T, '#bNot');

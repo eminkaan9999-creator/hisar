@@ -34,7 +34,7 @@ function kenarTut(kap) {
   );
   kap.addEventListener('touchend', e => {
     const { clientX, clientY } = e.changedTouches[0];
-    if (d && Math.hypot(clientX - d.x, clientY - d.y) < 8 && e.timeStamp - d.t < 500)
+    if (d && dokunSayilir() && Math.hypot(clientX - d.x, clientY - d.y) < 8 && e.timeStamp - d.t < 500)
       d.hedef.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX, clientY }));
     d = null;
   });

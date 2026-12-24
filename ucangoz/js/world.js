@@ -157,6 +157,9 @@
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= farSh(vFP);');
   };
 
+  // yüzeylerin hava durumu: ıslaklık ve kar örtüsü (0..1); arazi, yapı ve bitki malzemeleri buradan okur
+  const YUZEY = (UG.YUZEY = { uIslak: { value: 0 }, uKar: { value: 0 } });
+
   // bitkilerin ortak değişkenleri: rüzgâr zamanı, bulut gölgesi
   const VEG = { uTime: { value: 0 }, tCl: { value: null }, cOff: { value: new THREE.Vector2() }, cStr: { value: 0 } };
   const CLOUD = 'smoothstep(0.50, 0.72, texture2D(tCl, ';
@@ -215,7 +218,16 @@
       this.pmrem.compileEquirectangularShader();
       this._sv = new THREE.Vector3(); this._sx = new THREE.Vector3(); this._sy = new THREE.Vector3(); this._sc = new THREE.Vector3();
       this._tmpC = new THREE.Color();
+      // oyunun dünyaya sorduğu bilgiler (gerçek harita bunları kendi yerine göre değiştirir)
+      this.half = HALF;       // harita görüntüsünün yarı kenarı (m)
+      this.sinir = 845;       // uçuş sınırı: merkezden uzaklık (m)
+      this.koy = VILLAGE;     // yol trafiğinin ve konvoyun yavaşladığı yer {x, z, r}
+      this.yol = ROAD;        // araçların gittiği yol: {pts: [[x, z], …] eşit aralıklı, seg: aralık (m), len: boy (m)}
     }
+    // noktadaki su yüzeyinin yüksekliği; su yoksa null
+    suY(x, z) { return this.heightAt(x, z) < WATER ? WATER : null; }
+    // kapı, bekleme noktası gibi nesnelerin yüksekliğinin ölçüldüğü yer: arazi ya da su yüzeyi
+    zemin(x, z) { return Math.max(this.heightAt(x, z), WATER); }
 
     /* ---------- arazi ---------- */
     heightAt(x, z) {
@@ -506,8 +518,10 @@
     setAtmosphere(name) {
       this.atmoName = ATMO[name] ? name : 'gunduz';
       this.atmo = ATMO[this.atmoName];
+      if (UG.havaUyarla) this.atmo = UG.havaUyarla(this.atmo, this) || this.atmo;   // hava.js: yağmur, sis, bulut ışığı ve gökyüzünü değiştirir
       this._apply();
     }
+    get yolBoyu() { return this.yol ? this.yol.len : 0; }
     setThermal(on) {
       this.thermal = !!on;
       this._apply();
@@ -722,6 +736,20 @@
         }
       }
       return best;
+    }
+
+    // çevrede (r metre) en yüksek nokta: arazi, yapı ve ağaç tepeleri
+    enYuksek(x, z, r) {
+      let h = Math.max(this.heightAt(x, z), this.heightAt(x + r, z), this.heightAt(x - r, z), this.heightAt(x, z + r), this.heightAt(x, z - r));
+      for (let ix = Math.floor((x - r) / 24); ix <= Math.floor((x + r) / 24); ix++) for (let iz = Math.floor((z - r) / 24); iz <= Math.floor((z + r) / 24); iz++) {
+        const a = this.grid.get(this._key(ix, iz));
+        if (a) for (let i = 0; i < a.length; i += 2) {
+          if (a[i] === 0) { const b = this.boxes[a[i + 1]]; if (x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1) h = Math.max(h, b.y1); }
+          else if (a[i] === 1) { const c = this.cyls[a[i + 1]]; if (Math.hypot(x - c.x, z - c.z) < r + c.r) h = Math.max(h, c.y1); }
+          else { const t = this.trees[a[i + 1]]; if (Math.hypot(x - t.x, z - t.z) < r + 1.5 * t.s) h = Math.max(h, t.y0 + 6.9 * t.s); }
+        }
+      }
+      return h;
     }
 
     // iki nokta arasında arazi görüşü kapatıyor mu?
@@ -1488,5 +1516,5 @@
   }
 
   UG.World = World;
-  UG.WORLD = { HALF, N, CELL, WATER, SP, ROAD, TRACKS, VILLAGE, VEG, FAR, roadD, trackD };
+  UG.WORLD = { HALF, N, CELL, WATER, SP, ROAD, TRACKS, VILLAGE, VEG, FAR, roadD, trackD, leaf, leafPatch, CLOUD };
 })();

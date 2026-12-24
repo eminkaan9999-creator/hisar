@@ -7,6 +7,7 @@
   const MODE_HELP = {
     kolay: 'Çubuğu bırakınca drone kendi durur, irtifayı kendi tutar. Başlamak için en rahatı.',
     spor: 'Daha hızlı ve daha yatık uçar, bırakınca süzülmeye devam eder. İrtifayı yine kendi tutar.',
+    denge: 'Çubuğu bırakınca drone düzelir ama gaz tamamen sende. Akroya geçmeden önceki adım.',
     akro: 'Hiçbir yardım yok: denge ve gaz tamamen sende. Takla atılabilir. Deneyimli pilotlar için.',
   };
 
@@ -26,6 +27,10 @@
       if (!UG.MISSIONS.find((m) => m.id === this.sel)) this.sel = 'e1';
       this.m = UG.MISSIONS.find((m) => m.id === this.sel);
       this.cat = this.m.cat;
+      this.secimler = [];       // görev kartındaki seçim düğmeleri (araç, hava, yardım)
+      this.pencereler = [];
+      this.sekmeler = {};       // listesini kendi çizen menü sekmeleri: {liste(el), kart(), basla()}
+      this.kartSecim({ id: 'secYardim', ad: 'Yardım', deger: () => UG.MODES[this.m.mod || this.s.mode].ad, tikla: () => this.openSettings(), gorunur: (m) => !m.mod });
       this._tabs();
       this._list();
       this._card();
@@ -48,7 +53,8 @@
           if (this.cat === c.id) return;
           this.cat = c.id;
           const first = UG.MISSIONS.find((m) => m.cat === c.id);
-          this.select(first.id);
+          if (this.sekmeler[c.id]) { this._list(); this._card(); if (this.sekmeler[c.id].ac) this.sekmeler[c.id].ac(); }
+          else this.select(first.id);
           this._tabs();
         });
         el.appendChild(b);
@@ -68,10 +74,17 @@
     _list() {
       const el = $('mList'), best = U.store.load().best || {};
       el.innerHTML = '';
-      let i = 0;
+      if (this.sekmeler[this.cat]) { this.sekmeler[this.cat].liste(el); return; }
+      let i = 0, bolum = '';
       for (const m of UG.MISSIONS) {
         if (m.cat !== this.cat) continue;
         i++;
+        if (m.bolum && m.bolum !== bolum) {                          // bölüm başlığı
+          bolum = m.bolum;
+          const h = document.createElement('li');
+          h.className = 'bolum'; h.textContent = bolum;
+          el.appendChild(h);
+        }
         const li = document.createElement('li'), b = document.createElement('button');
         b.className = 'row';
         b.setAttribute('aria-current', m.id === this.sel ? 'true' : 'false');
@@ -88,6 +101,8 @@
     }
 
     _card() {
+      this._secimCiz();
+      if (this.sekmeler[this.cat] && this.sekmeler[this.cat].kart() === true) return;     // sekme kartı kendi doldurdu
       const m = this.m, best = (U.store.load().best || {})[m.id], md = UG.MEDALS[m.id];
       $('cName').textContent = m.ad;
       $('cDesc').textContent = m.acik;
@@ -101,13 +116,96 @@
       if (best && !m.free) add('En iyi', U.fmtTime(best.t));
       if (md) out.push('<span><i class="dot altin"></i><b>' + U.fmtTime(md[0]).replace(/\.\d+$/, '') + '</b></span><span><i class="dot gumus"></i><b>' + U.fmtTime(md[1]).replace(/\.\d+$/, '') + '</b></span><span><i class="dot bronz"></i><b>' + U.fmtTime(md[2]).replace(/\.\d+$/, '') + '</b></span>');
       $('cStats').innerHTML = out.join('');
-      $('assistV').textContent = UG.MODES[this.s.mode].ad;
+    }
+
+    /* ---------- bölümlerin menüye eklendiği yerler ---------- */
+    // görev kartına seçim düğmesi: {id, ad, deger(): metin, tikla(), gorunur(görev): evet/hayır}
+    kartSecim(o) {
+      const b = document.createElement('button');
+      b.className = 'sec'; b.id = o.id;
+      b.innerHTML = '<small></small><b></b>';
+      b.firstChild.textContent = o.ad;
+      b.addEventListener('click', () => o.tikla());
+      $('cSec').appendChild(b);
+      o.el = b;
+      this.secimler.push(o);
+      if (this.sekmeler) this._secimCiz();
+      return o;
+    }
+    _secimCiz() {
+      let n = 0;
+      for (const o of this.secimler) {
+        const g = !o.gorunur || o.gorunur(this.m) !== false;
+        o.el.hidden = !g;
+        if (g) { n++; o.el.lastChild.textContent = o.deger(); }
+      }
+      $('cSec').hidden = !n;
+    }
+    // menünün altına düğme: {id, ad, simge (svg içi), tikla()}
+    altDugme(o) { return this._ekDugme(o, 'ghost', $('mFoot')); }
+    // duraklatma penceresine düğme: {id, ad, tikla()}
+    duraklatDugme(o) { $('pEk').hidden = false; return this._ekDugme(o, 'btn', $('pEk')); }
+    // sonuç penceresine düğme: {id, ad, tikla()}
+    sonucDugme(o) { $('rEk').hidden = false; return this._ekDugme(o, 'btn', $('rEk')); }
+    _ekDugme(o, sinif, yer) {
+      const b = document.createElement('button');
+      b.className = sinif; b.id = o.id;
+      if (o.simge) b.innerHTML = '<svg viewBox="0 0 24 24">' + o.simge + '</svg>';
+      b.appendChild(document.createTextNode(o.ad));
+      b.addEventListener('click', () => o.tikla());
+      yer.appendChild(b);
+      return b;
+    }
+    // Ayarlar penceresine seçenek çubuğu: {ad, anahtar, sec: [[değer, yazı], …], yardim, sonra()}; değer UG.settings'e yazılır ve saklanır
+    ayarSec(o) {
+      const d = document.createElement('div');
+      d.className = 'set';
+      d.innerHTML = '<span class="lb"></span><div class="seg"></div>' + (o.yardim ? '<small></small>' : '');
+      d.firstChild.textContent = o.ad;
+      if (o.yardim) d.lastChild.textContent = o.yardim;
+      const seg = d.children[1];
+      const boya = () => { for (const b of seg.children) b.setAttribute('aria-pressed', b._v === this.s[o.anahtar] ? 'true' : 'false'); };
+      for (const [v, ad] of o.sec) {
+        const b = document.createElement('button');
+        b._v = v; b.textContent = ad;
+        b.addEventListener('click', () => { this.s[o.anahtar] = v; boya(); this._save(); if (o.sonra) o.sonra(v); });
+        seg.appendChild(b);
+      }
+      boya();
+      $('setGrid').appendChild(d);
+      return { el: d, boya };
+    }
+    // açılır pencere: {id, baslik, genis, acilinca(), kapaninca()} → {kok, govde, ac(), kapat(), acik}
+    pencere(o) {
+      const s = document.createElement('section');
+      s.className = 'sheet'; s.id = o.id; s.hidden = true; s.setAttribute('aria-label', o.baslik);
+      s.innerHTML = '<div class="box' + (o.genis ? ' genis' : '') + '"><div class="box-head"><h2></h2><button class="x" aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="govde"></div></div>';
+      s.querySelector('h2').textContent = o.baslik;
+      const P = {
+        kok: s, govde: s.querySelector('.govde'), baslik: s.querySelector('h2'),
+        get acik() { return !s.hidden; },
+        ac: () => { s.hidden = false; s.firstChild.scrollTop = 0; if (o.acilinca) o.acilinca(); },
+        kapat: () => { if (s.hidden) return; s.hidden = true; if (o.kapaninca) o.kapaninca(); },
+      };
+      s.querySelector('.x').addEventListener('click', P.kapat);
+      s.addEventListener('pointerdown', (e) => { if (e.target === s) P.kapat(); });
+      $('settings').parentNode.insertBefore(s, $('confirm'));
+      this.pencereler.push(P);
+      return P;
+    }
+    // evet/hayır sorusu: {baslik, metin, evet (düğme yazısı), tamam()}
+    sor(o) {
+      $('cfTitle').textContent = o.baslik; $('cfText').textContent = o.metin; $('cfYes').textContent = o.evet || 'Evet';
+      this._onay = o.tamam;
+      $('confirm').hidden = false;
     }
 
     select(id) {
       const m = UG.MISSIONS.find((x) => x.id === id);
       if (!m) return;
-      this.sel = id; this.m = m; this.cat = m.cat;
+      this.sel = id; this.m = m;
+      if (!m.gecici) this.cat = m.cat;
+      if (m.gecici) { this._list(); this._card(); this.game.preview(m); return; }          // gerçek harita uçuşları: kendi sekmesi yönetir
       const st = U.store.load();
       st.sel = id; st.cat = m.cat;
       U.store.save();
@@ -126,7 +224,7 @@
     }
     _settings() {
       const str = (v) => v, num = (v) => +v;
-      this._seg('segMode', 'mode', str, () => { $('modeHelp').textContent = MODE_HELP[this.s.mode]; $('assistV').textContent = UG.MODES[this.s.mode].ad; });
+      this._seg('segMode', 'mode', str, () => { $('modeHelp').textContent = MODE_HELP[this.s.mode]; this._secimCiz(); });
       this._seg('segCam', 'cam', str, () => { if (this.game.state !== 'menu') { this.game.view = this.s.cam; this.game.camSnap = true; } });
       this._seg('segStick', 'stick', num, () => this._stickHelp());
       this._seg('segSound', 'sound', num);
@@ -157,7 +255,6 @@
       const on = (id, fn) => $(id).addEventListener('click', fn);
       on('btnStart', () => this.startFlight());
       on('btnSet', () => this.openSettings());
-      on('btnAssist', () => this.openSettings());
       on('btnHangar', () => this.openHangar());
       on('hgBack', () => this.closeHangar());
       for (const b of $('hgTabs').children) b.addEventListener('click', () => this._hangarFocus(b.dataset.f));
@@ -198,28 +295,25 @@
         const n = this.nextOf(this.m);
         if (n) { this.select(n.id); this._tabs(); g.sound.unlock(); g.start(n); } else this.toMenu();
       });
-      on('btnWipe', () => {
-        $('cfTitle').textContent = 'Kayıtlar silinsin mi?';
-        $('cfText').textContent = 'En iyi süreler, madalyalar ve tamamlanan dersler silinir. Ayarların kalır. Bu işlem geri alınamaz.';
-        $('confirm').hidden = false;
-      });
-      on('cfNo', () => { $('confirm').hidden = true; });
-      on('cfYes', () => {
-        const st = U.store.load();
-        st.best = {};
-        U.store.save();
-        $('confirm').hidden = true;
-        this._list(); this._card();
-      });
+      on('btnWipe', () => this.sor({
+        baslik: 'Kayıtlar silinsin mi?', evet: 'Sil',
+        metin: 'En iyi süreler, madalyalar ve tamamlanan dersler silinir. Ayarların kalır. Bu işlem geri alınamaz.',
+        tamam: () => { U.store.load().best = {}; U.store.save(); this._list(); this._card(); },
+      }));
+      on('cfNo', () => { $('confirm').hidden = true; this._onay = null; });
+      on('cfYes', () => { const f = this._onay; $('confirm').hidden = true; this._onay = null; if (f) f(); });
       // pencere dışına dokununca kapat
       $('settings').addEventListener('pointerdown', (e) => { if (e.target === $('settings')) this.closeSettings(); });
       g.input.onKey = (e) => {
         if (e.code === 'Escape' || e.code === 'KeyP') {
-          if (g.hangarOn) this.closeHangar();
+          const p = this.pencereler.filter((q) => q.acik).pop();
+          if (!$('confirm').hidden) $('cfNo').click();
+          else if (p) p.kapat();
+          else if (g.hangarOn) this.closeHangar();
           else if (!$('settings').hidden) this.closeSettings();
           else if (g.state === 'pause') this.resume();
           else this.pause();
-        } else if (e.code === 'Enter' && g.state === 'menu' && $('settings').hidden && !g.hangarOn) this.startFlight();
+        } else if (e.code === 'Enter' && g.state === 'menu' && $('settings').hidden && !g.hangarOn && !g.menuKamera && !this.pencereler.some((q) => q.acik)) this.startFlight();
         else if (e.code === 'KeyC' && g.state === 'fly') g.toggleView();
         else if (e.code === 'KeyR' && g.state === 'fly') g.manualReset();
         else if (e.code === 'KeyT' && g.state === 'fly' && !$('btnTherm').hidden) g.setThermal(!g.thermal);
@@ -281,12 +375,13 @@
     }
 
     nextOf(m) {
-      const i = UG.MISSIONS.indexOf(m);
-      const n = UG.MISSIONS[i + 1];
-      return n && !n.free ? n : null;
+      const n = m.gecici ? null : UG.MISSIONS[UG.MISSIONS.indexOf(m) + 1];
+      return n && !n.free && !n.gecici ? n : null;
     }
 
     startFlight() {
+      const sk = this.sekmeler[this.cat];
+      if (sk && sk.basla && sk.basla() === true) return;                                    // sekme uçuşu kendi başlatır (ör. harita daha kuruluyor)
       $('menu').hidden = true;
       this.game.sound.unlock();
       this.game.applySettings();
@@ -304,6 +399,7 @@
     toMenu() {
       $('pause').hidden = true; $('result').hidden = true; $('settings').hidden = true;
       $('menu').hidden = false;
+      for (const p of this.pencereler) p.kapat();
       this._list(); this._card();
       this.game.toMenu();
     }
@@ -336,6 +432,9 @@
       const n = this.nextOf(m);
       $('rNext').hidden = !n || !r.ok;
       $('rRetry').className = r.ok ? 'btn' : 'btn go';
+      $('rBilgi').textContent = '';
+      UG.cagir('sonuc', r, $('rBilgi'));                                                    // karne gibi bölümler sonuç penceresine satır ekler
+      $('rBilgi').hidden = !$('rBilgi').childNodes.length;
       $('result').hidden = false;
     }
   }

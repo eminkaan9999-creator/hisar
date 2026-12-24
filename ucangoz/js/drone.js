@@ -8,6 +8,8 @@
   const MODES = (UG.MODES = {
     kolay: { ad: 'Kolay', tilt: 31 * DEG, tau: 0.14, yaw: 118 * DEG, up: 7, down: 5, vmax: 16.5, vside: 11, vback: 9, tmax: 2.5, crash: 6.5, side: 5.5, carve: 0.72 },
     spor: { ad: 'Spor', tilt: 50 * DEG, tau: 0.1, yaw: 178 * DEG, up: 9, down: 7.5, tmax: 3.3, crash: 5.5, side: 4.2, carve: 0.3 },
+    // kendini düz tutar ama gaz pilotta: akroya geçmeden önceki adım
+    denge: { ad: 'Denge', tilt: 55 * DEG, tau: 0.09, yaw: 200 * DEG, tmax: 3.6, crash: 5.2, side: 4, carve: 0.15, gazli: true },
     akro: { ad: 'Akro', rate: 330 * DEG, yaw: 235 * DEG, tau: 0.055, tmax: 3.7, crash: 5, side: 3.6 },
   });
   const K1 = 0.22, K2 = 0.011; // hava direnci
@@ -30,9 +32,24 @@
       this.mode = 'kolay';
       this.radius = 0.3;
       this.agl = 0;
+      this.sabitKamera = null; // gövdeye sabit kameranın yukarı açısı (derece); null: askılı kamera
+      this.bakis = 0;          // sabit kameranın görüş açısı (derece); 0: varsayılan
+      this.arac = null;        // seçili aracın özellikleri (fizik.js); null: keşif dronu
+      this.hasarDurum = [1, 1, 1, 1];   // her motorun kalan verimi 0..1 (sıra: ön sol, ön sağ, arka sağ, arka sol)
+      // ölçümler (pilot ekranı ve karne okur): v toplam gerilim, vh hücre gerilimi, a akım (A), mah harcanan, w güç (W), soc kalan 0..1, gaz 0..1, rpm motor devri
+      this.tel = { v: 16.8, vh: 4.2, s: 4, a: 0, mah: 0, w: 0, soc: 1, gaz: 0, rpm: 0, kap: 5000 };
       this.model = UG.models.drone();
       this.spin = 0;
       scene.add(this.model);
+    }
+
+    // görünen modeli değiştir (M.drone ile aynı düzende bir grup)
+    modelSec(m) {
+      const p = this.model.parent;
+      m.visible = this.model.visible;
+      if (p) { p.remove(this.model); p.add(m); }
+      this.model = m;
+      this.sync(0);
     }
 
     reset(x, y, z, yaw, airborne) {
@@ -44,6 +61,7 @@
       this.quat.setFromEuler(_e);
       this.landed = !airborne;
       this.thrust = airborne ? 0.4 : 0;
+      this.hasarDurum[0] = this.hasarDurum[1] = this.hasarDurum[2] = this.hasarDurum[3] = 1;
       this.sync();
     }
 
@@ -120,6 +138,11 @@
         this.roll += (rc - this.roll) * ta;
         _e.set(this.pitch, this.yaw, this.roll, 'YXZ');
         this.quat.setFromEuler(_e);
+        if (m.gazli) {                                       // gaz pilotta: orta çubuk asılı kalacak kadar iter
+          T = inp.thr >= 0 ? G * (1 + inp.thr * (m.tmax - 1)) : G * (1 + inp.thr);
+          if (agl > 120) T = Math.min(T, G * 0.8);
+          T = Math.max(T, 0.03 * G);
+        } else {
         // irtifa: çubuk tırmanma hızı ister
         let vz = inp.thr >= 0 ? inp.thr * m.up : inp.thr * m.down;
         if (this.mode === 'kolay' && agl < 5 && vz < 0) vz = Math.max(vz, -Math.max(1.1, agl * 0.9)); // yumuşak iniş
@@ -127,6 +150,7 @@
         const az = U.clamp((vz - this.vel.y) * 5, -8.5, 11);
         _up.set(0, 1, 0).applyQuaternion(this.quat);
         T = U.clamp((G + az) / Math.max(_up.y, 0.5), 0.12 * G, m.tmax * G);
+        }
       }
 
       _up.set(0, 1, 0).applyQuaternion(this.quat);
@@ -142,6 +166,12 @@
       this.pos.z += this.vel.z * dt;
       const tn = U.clamp((T / G - 0.1) / (m.tmax - 0.1), 0, 1);
       this.thrust += (tn - this.thrust) * U.damp(0.06, dt);
+      // keşif dronunun ölçümleri: 0,9 kg, dört hücreli batarya
+      const e = this.tel, guc = 14 + 150 * Math.pow(T / G, 1.5) + 0.05 * sp * sp * sp * 0.4;
+      e.w = guc; e.a = guc / e.v; e.mah += (e.a * dt) / 3.6;
+      e.soc = Math.max(0, 1 - e.mah / e.kap);
+      e.vh = 3.3 + 0.9 * Math.pow(e.soc, 0.75) - e.a * 0.006; e.v = e.vh * e.s;
+      e.gaz = this.thrust; e.rpm = 3000 + this.thrust * 9000;
     }
 
     // görsel modeli fiziğe eşitle

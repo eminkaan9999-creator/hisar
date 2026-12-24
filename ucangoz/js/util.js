@@ -82,6 +82,24 @@
     return { d: best, t: bestT };
   };
 
+  // uzun işlerde ekrana nefes aldır: son moladan bu yana 12 ms geçtiyse bir sonraki kareye bırakır (await U.nefes())
+  let molaT = 0;
+  U.nefes = () => {
+    const t = performance.now();
+    if (t - molaT < 12) return Promise.resolve();
+    return new Promise((r) => setTimeout(() => { molaT = performance.now(); r(); }, 0));
+  };
+
+  // bölümlerin ayar varsayılanları: UG.ayarVarsayilan.anahtar = değer (dosya yüklenirken yazılır; saklanan ayar varsa o geçerlidir)
+  UG.ayarVarsayilan = {};
+  // bölümün kendi biçemini sayfaya ekler (her bölüm kendi dosyasında durur)
+  UG.css = (metin) => {
+    const s = document.createElement('style');
+    s.textContent = metin;
+    document.head.appendChild(s);
+    return s;
+  };
+
   U.fmtTime = (t) => {
     if (!isFinite(t)) return '–';
     const m = Math.floor(t / 60);

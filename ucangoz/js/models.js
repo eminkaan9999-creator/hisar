@@ -166,6 +166,9 @@
     return blurTexC;
   };
 
+  // başka model dosyaları da aynı araçlarla kurulsun (fpv.js)
+  M.yardim = { lin, std, shared, canvas, ctex, TR, mul, CYL, BOX, box, cyl, along, tube, sph, loft, beam, addLoft, propGeo, blurTex, FONT };
+
   M.drone = (opt) => {
     opt = opt || {};
     const S = opt.scale || 1;

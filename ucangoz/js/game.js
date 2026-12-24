@@ -8,6 +8,34 @@
   const ZERO = { thr: 0, yaw: 0, pitch: 0, roll: 0 };
   const DIRS = ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'];
 
+  /* ---------- eklenti düzeni: hava, pilot ekranı, uçuş okulu, kayıt gibi bölümler oyuna buradan bağlanır ----------
+     UG.ekle({ ad, … }) — her eklenti yalnız gerek duyduğu işlevleri yazar:
+     kur(game)             oyun ve menü hazır olunca, bir kez
+     yerSec(m)             görev önizlenmeden ve başlamadan önce: uçulacak dünya burada değiştirilir (game.sahaSec)
+     onizle(m)             menüde görev seçilince
+     hazirla(m)            uçuş başlarken, drone yerine konmadan önce (araç, hava seçimi burada uygulanır)
+     baslat(m)             uçuş başlayınca (her baştan başlamada)
+     menu() duraklat() surdur() bitti(sonuc)
+     sonuc(r, el)          sonuç penceresi açılırken; el boş bir kutudur, eklenti içine satır ekleyebilir
+     saha(w)               uçulan dünya değişince;  boyut(w, h) ekran boyu değişince
+     zaman(dt)             → sayı dönerse oyun o kadar ilerler (0: durur, 0,2: ağır çekim)
+     girdi(h, inp)         → nesne dönerse çubukların yerine geçer {thr, yaw, pitch, roll}
+     fizik(h, inp)         her fizik adımından sonra (120 Hz)
+     carpma(tur, hiz)      → true dönerse çarpışmayı eklenti üstlenir (oyun drone'u geri almaz)
+     hud(dt)               uçarken her karede, göstergelerden sonra;  kare(dt) menü dâhil her karede
+     cizildi(dt)           görüntü tuvale çizildikten hemen sonra (kayıt için)
+     Sırayla çağrılırlar; değer döndüren ilk eklentinin değeri geçerlidir. */
+  const EKLER = (UG.ekler = []);
+  UG.ekle = (e) => { EKLER.push(e); return e; };
+  const cagir = (UG.cagir = (ad, a, b) => {
+    for (let i = 0; i < EKLER.length; i++) {
+      const f = EKLER[i][ad];
+      if (!f) continue;
+      const r = f.call(EKLER[i], a, b);
+      if (r !== undefined) return r;
+    }
+  });
+
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _up = new THREE.Vector3();
   const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion();
 
@@ -135,7 +163,7 @@
       const cv = this.map, w = cv._w;
       if (!w) return;
       const c = cv.getContext('2d'), R = w / 2, d = G.drone, W = G.world, img = W.mapCanvas();
-      const range = G.mapRange, k = (R - 1) / range, mpp = (UG.LAND.half * 2) / img.width;
+      const range = G.mapRange, k = (R - 1) / range, mpp = (W.half * 2) / img.width;
       const cs = Math.cos(d.yaw), sn = Math.sin(d.yaw), dx = d.pos.x, dz = d.pos.z;
       c.setTransform(cv._d, 0, 0, cv._d, 0, 0);
       c.clearRect(0, 0, w, w);
@@ -144,7 +172,7 @@
       c.fillStyle = '#0b1315'; c.fillRect(0, 0, w, w);
       c.translate(R, R); c.rotate(d.yaw); c.scale(k * mpp, k * mpp);
       c.imageSmoothingEnabled = true;
-      c.drawImage(img, -(dx + UG.LAND.half) / mpp, -(dz + UG.LAND.half) / mpp);
+      c.drawImage(img, -(dx + W.half) / mpp, -(dz + W.half) / mpp);
       c.restore();
       c.save();
       c.beginPath(); c.arc(R, R, R - 1, 0, 6.2832); c.clip();
@@ -250,7 +278,8 @@
       this.onFinish = null; this.onPause = null;
       this.fov = 0; this.shake = 0; this.safeT = 0;
       this.W = 1; this.H = 1;
-      this.fx = { cam: 0.3, glitch: 0, cut: true };   // kamera görünümüne giden değerler
+      this.fx = { cam: 0.3, glitch: 0, cut: true, goruntu: 'hd', damla: 0, buz: 0 };   // kamera görünümüne giden değerler (damla, buz: mercekteki yağmur ve kırağı 0..1)
+      this.baglanti = 0; this.sinirK = 0;
       this.mapRange = 160; this.mapN = 0;
       this.rth = null; this.movers = [];
     }
@@ -264,6 +293,21 @@
       this.camera.updateProjectionMatrix();
       if (this.hangarOn) this._hangarFov();
       this.hud.resize();
+      cagir('boyut', w, h);
+    }
+    // uçulan dünyayı değiştir: drone, görev nesneleri ve gölge yeni sahneye taşınır
+    sahaSec(w) {
+      if (this.world === w) return;
+      const c = this.camera;
+      this.world = w; UG.world = w;
+      this.scene = w.scene;
+      w.scene.add(this.stage, this.shadow, this.drone.model);
+      this.stageOf = null;
+      c.near = w.yakin || 0.08; c.far = w.uzak || 3200;
+      c.updateProjectionMatrix();
+      this.fx.cut = true; this.mapN = 0;
+      if (this.onSaha) this.onSaha(w);
+      cagir('saha', w);
     }
     _viewOffset() {
       const c = this.camera;
@@ -283,7 +327,7 @@
       steps.forEach((s, i) => {
         const o = { t: s.t, step: s };
         if (s.t === 'gate') {
-          const ground = Math.max(w.heightAt(s.x, s.z), UG.LAND.water);
+          const ground = w.zemin(s.x, s.z);
           o.c = new THREE.Vector3(s.x, ground + s.alt, s.z);
           const hdg = UG.gateHdg(m, i, w);
           const h = hdg * DEG;
@@ -300,7 +344,7 @@
           o.obj.rotation.y = -h;
           this.gates.push(o);
         } else if (s.t === 'hover') {
-          const ground = Math.max(w.heightAt(s.x, s.z), UG.LAND.water);
+          const ground = w.zemin(s.x, s.z);
           o.c = new THREE.Vector3(s.x, ground + s.alt, s.z);
           o.r = s.r; o.hold = s.hold; o.acc = 0;
           o.obj = M.hoverZone(s.r, s.alt, Math.round(s.alt) + ' m');
@@ -316,7 +360,7 @@
           o.c = new THREE.Vector3(); o.vel = new THREE.Vector3();
           o.name = M.targetNames[s.kind] || 'Hedef';
           o.prog = 0; o.done = false; o.hold = s.hold || 5;
-          o.move = { s0: s.move.f * UG.WORLD.ROAD.len + (s.move.back || 0), back: s.move.back || 0, v0: s.move.v || 7, s: 0, v: 0 };
+          o.move = { s0: s.move.f * w.yolBoyu + (s.move.back || 0), back: s.move.back || 0, v0: s.move.v || 7, s: 0, v: 0 };
           o.move.s = o.move.s0;
           o.obj = new THREE.Group();
           o.body = new THREE.Group();
@@ -379,12 +423,12 @@
     // konvoy: yol boyunca üsse doğru ilerler, köyde yavaşlar, üs girişinde durur
     _moveTargets(dt) {
       if (!this.movers.length) return;
-      const w = this.world, run = dt > 0 && this.running && this.state !== 'menu', V = UG.WORLD.VILLAGE, ps = this._pose || (this._pose = {});
+      const w = this.world, run = dt > 0 && this.running && this.state !== 'menu', V = w.koy, ps = this._pose || (this._pose = {});
       for (const o of this.movers) {
         const mv = o.move;
         if (run) {
           let vt = mv.v0;
-          if (Math.hypot(o.c.x - V.x, o.c.z - V.z) < V.r + 18) vt = Math.min(vt, 5);
+          if (V && Math.hypot(o.c.x - V.x, o.c.z - V.z) < V.r + 18) vt = Math.min(vt, 5);
           vt = Math.min(vt, Math.max(0, (mv.s - 24 - mv.back) * 0.4));
           mv.v += U.clamp(vt - mv.v, -5 * dt, 2 * dt);
           mv.s -= mv.v * dt;
@@ -399,6 +443,7 @@
     }
 
     preview(m) {
+      cagir('yerSec', m);
       this.mission = m;
       this.state = 'menu';
       this.fx.cut = true; this.fx.glitch = 0;
@@ -415,11 +460,14 @@
       this._viewOffset();
       this.camera.fov = 62; this.fov = 62;
       this.camera.updateProjectionMatrix();
+      cagir('onizle', m);
     }
 
     start(m) {
+      cagir('yerSec', m);
       const w = this.world, d = this.drone, s = m.start;
       this.mission = m;
+      cagir('hazirla', m);
       if (this.stageOf !== m.id) this.buildStage(m);
       this.introT = 3.4;   // açılış çekimi: kamera önce drone'u yakından gösterir
       for (const o of this.objs) { if (o.t === 'tag') { o.prog = 0; o.done = false; o.mark.visible = false; } if (o.t === 'hover') o.acc = 0; if (o.move) { o.move.s = o.move.s0; o.move.v = 0; } }
@@ -427,7 +475,7 @@
       w.setTraffic(!m.konvoy);
       w.setAtmosphere(m.atmo);
       this.setThermal(false);
-      d.mode = this.settings.mode;
+      d.mode = this.modu();
       const yaw = -s.hdg * DEG;
       if (s.pad) {
         const p = w.pads[s.pad];
@@ -435,7 +483,7 @@
         this.cp = { x: p.x, y: p.y + M.REST, z: p.z, yaw, air: false };
         this.state = 'fly'; this.running = false; this.countT = 0;
       } else {
-        const y = Math.max(w.heightAt(s.x, s.z), UG.LAND.water) + s.alt;
+        const y = w.zemin(s.x, s.z) + s.alt;
         d.reset(s.x, y, s.z, yaw, true);
         this.cp = { x: s.x, y, z: s.z, yaw, air: true };
         this.state = 'count'; this.running = false; this.countT = 3.3; this.countN = 4;
@@ -478,7 +526,10 @@
       this._visuals();
       this._objText();
       this.hintT = s.pad ? 2.5 : 0; // kalkmazsa kısa bir hatırlatma göster
+      cagir('baslat', m);
     }
+    // uçuş yardımı: görev belirliyorsa onunki, yoksa ayardaki
+    modu() { const k = this.mission && this.mission.mod; return UG.MODES[k] ? k : this.settings.mode; }
 
     restart() { if (this.mission) this.start(this.mission); }
 
@@ -491,6 +542,7 @@
       this.setThermal(false);
       this.input.release();
       this.sound.motor(0, 0, false);
+      cagir('menu');
       if (this.mission) this.preview(this.mission);
     }
 
@@ -500,9 +552,10 @@
       this.state = 'pause';
       this.input.release();
       this.sound.motor(0, 0, false);
+      cagir('duraklat');
       return true;
     }
-    resume() { if (this.state === 'pause') { this.state = this.pausedFrom || 'fly'; this.acc = 0; } }
+    resume() { if (this.state === 'pause') { this.state = this.pausedFrom || 'fly'; this.acc = 0; cagir('surdur'); } }
 
     setThermal(on) {
       this.thermal = !!on;
@@ -527,7 +580,7 @@
       if (this.view !== 'fpv') { this.view = 'fpv'; this.camSnap = true; }
     }
     cycleMap() {
-      this.mapRange = this.mapRange === 160 ? 400 : this.mapRange === 400 ? 880 : 160;
+      this.mapRange = this.mapRange === 160 ? 400 : this.mapRange === 400 ? this.world.half : 160;
       this.mapN = 0;
     }
     // eve dönüş: yükselir, kalkış noktasına uçar, iner. Çubuğa dokununca durur.
@@ -545,7 +598,7 @@
     _rthEnd(msg) {
       if (!this.rth) return;
       this.rth = null;
-      this.drone.mode = this.settings.mode;
+      this.drone.mode = this.modu();
       this.hud.home.classList.remove('on');
       if (msg) this.hud.toast(msg, false, 1.8);
     }
@@ -553,12 +606,12 @@
       const d = this.drone, w = this.world, out = this.botOut, H = this.home;
       out.thr = out.yaw = out.pitch = out.roll = 0;
       const dx = H.x - d.pos.x, dz = H.z - d.pos.z, dist = Math.hypot(dx, dz);
-      const base = w.surfaceBelow(H.x, H.z, 999), water = base <= UG.LAND.water;          // ev suyun üstündeyse inmez, üstünde bekler
-      const here = w.surfaceBelow(d.pos.x, d.pos.z, 999), ahead = w.surfaceBelow(d.pos.x + d.vel.x * 2.5, d.pos.z + d.vel.z * 2.5, 999);
+      const base = w.surfaceBelow(H.x, H.z, 1e9), su = w.suY(H.x, H.z), water = su != null && base <= su;          // ev suyun üstündeyse inmez, üstünde bekler
+      const here = w.surfaceBelow(d.pos.x, d.pos.z, 1e9), ahead = w.surfaceBelow(d.pos.x + d.vel.x * 2.5, d.pos.z + d.vel.z * 2.5, 1e9);
       let ty, descend = false;
       if (dist > 9) ty = Math.max(H.y + 24, here + 20, ahead + 20);
       else {
-        ty = Math.max(base, UG.LAND.water) + 6;
+        ty = (su == null ? base : Math.max(base, su)) + 6;
         if (!water && dist < 1.3 && Math.hypot(d.vel.x, d.vel.z) < 1.6) descend = true;
       }
       const dy = ty - d.pos.y, err = U.wrapPi(Math.atan2(dx, -dz) + d.yaw);
@@ -590,7 +643,7 @@
       this.input.float = s.frame !== 0 ? false : s.float !== 0;
       this.input.rel = s.frame !== 0;
       this.sound.setVolume(s.sound);
-      if (this.state !== 'menu') { this.drone.mode = s.mode; }
+      if (this.state !== 'menu') { this.drone.mode = this.modu(); }
       document.getElementById('zlL').textContent = s.stick === 1 ? 'İleri · Dönüş' : 'İrtifa · Dönüş';
       document.getElementById('zlR').textContent = s.stick === 1 ? 'İrtifa · Yana' : 'İleri · Yana';
     }
@@ -638,32 +691,43 @@
     /* ---------- ana döngü ---------- */
     update(dt) {
       const st = this.state;
-if (st === 'menu') { this.fx.cam = 0.25; if (this.hangarOn) this._hangarCam(dt); else this._previewCam(dt); this.world.update(dt, this.camera); return; }
+      if (st === 'menu') {                                                              // menuKamera: atölye, harita gibi sayfaların kendi kamerası
+        this.fx.cam = 0.25;
+        if (this.menuKamera) this.menuKamera(dt); else if (this.hangarOn) this._hangarCam(dt); else this._previewCam(dt);
+        this.world.update(dt, this.camera);
+        cagir('kare', dt);
+        return;
+      }
       if (st === 'pause') return;
-      this.acc += dt;
+      const zt = cagir('zaman', dt), gt = typeof zt === 'number' ? zt : dt;              // gt: oyunun ilerleyeceği süre (ağır çekimde dt'den azdır)
+      this.acc += gt;
       let n = 0;
       while (this.acc >= STEP && n < 10) { this._physics(STEP); this.acc -= STEP; n++; }
       if (n === 10) this.acc = 0;
       const d = this.drone;
-      d.sync(dt);
-      this._moveTargets(dt);
+      d.sync(gt);
+      this._moveTargets(gt);
       this._camera(dt);
-      if (this.state === 'fly') this._objectives(dt);
+      if (this.state === 'fly') this._objectives(gt);
       this._flow(dt);
       this._hud(dt);
-      this.world.update(dt, this.camera);
+      cagir('hud', dt);
+      this.world.update(gt, this.camera);
       const active = this.state !== 'crash' && !(d.landed && this.env.lock);
-      this.sound.motor(d.thrust, d.speed(), active);
+      this.sound.motor(d.thrust, d.speed(), active, d);
+      cagir('kare', dt);
     }
 
     _physics(h) {
       const d = this.drone, w = this.world, p = d.pos, st = this.state;
       const lock = st !== 'fly';
-let inp = lock ? ZERO : this.bot ? this._bot() : this.input.read(h);
+      let inp = lock ? ZERO : this.bot ? this._bot() : this.input.read(h);
       if (!lock && this.rth && !this.bot) {
         if (Math.abs(inp.thr) + Math.abs(inp.yaw) + Math.abs(inp.pitch) + Math.abs(inp.roll) > 0.3) this._rthEnd('Eve dönüş durduruldu');
         else inp = this._rth();
       } else if (!lock && !this.bot && this.zoom > 1.05 && this.view === 'fpv') inp.yaw /= 0.5 + 0.5 * this.zoom;   // yakınlaştırınca dönüş incelir
+      const yeni = cagir('girdi', h, inp);
+      if (yeni) inp = yeni;
       this.inp = inp;
       this.env.agl = p.y - w.surfaceBelow(p.x, p.z, p.y);
       this.env.lock = lock;
@@ -685,6 +749,7 @@ let inp = lock ? ZERO : this.bot ? this._bot() : this.input.read(h);
           if (this.mission.battery && !d.landed) this.batLeft -= h;
         }
       }
+      cagir('fizik', h, inp);
     }
     // geri sayımda ve bitişte: olduğu yerde dengede dur
     _hold(h) {
@@ -704,7 +769,8 @@ let inp = lock ? ZERO : this.bot ? this._bot() : this.input.read(h);
     _collide(h, inp) {
       const d = this.drone, w = this.world, p = d.pos, v = d.vel, m = UG.MODES[d.mode];
       const safe = this.safeT > 0;
-      if (p.y < UG.LAND.water + 0.2 && w.heightAt(p.x, p.z) < UG.LAND.water) { if (!safe) return this._crash('su'); p.y = UG.LAND.water + 0.2; v.y = Math.max(v.y, 0); }
+      const su = w.suY(p.x, p.z);
+      if (su != null && p.y < su + 0.2) { if (!safe) return this._crash('su', v.length()); p.y = su + 0.2; v.y = Math.max(v.y, 0); }
       const terr = w.heightAt(p.x, p.z);
       const s = w.surfaceBelow(p.x, p.z, p.y);
       if (p.y - s < M.REST) {
@@ -717,7 +783,7 @@ let inp = lock ? ZERO : this.bot ? this._bot() : this.input.read(h);
         }
         const into = -(v.x * nx + v.y * ny + v.z * nz);
         _up.set(0, 1, 0).applyQuaternion(d.quat);
-        if (!safe && (into > m.crash || _up.y < 0.3)) return this._crash('yer');
+        if (!safe && (into > m.crash || _up.y < 0.3)) return this._crash('yer', into);
         p.y = s + M.REST;
         if (into > 0) { v.x += nx * into; v.y += ny * into; v.z += nz * into; }
         const vh = Math.hypot(v.x, v.z);
@@ -728,13 +794,13 @@ let inp = lock ? ZERO : this.bot ? this._bot() : this.input.read(h);
       const hit = w.hit(p.x, p.y, p.z, d.radius, this.hitOut);
       if (hit) {
         const into = -(v.x * hit.nx + v.y * hit.ny + v.z * hit.nz);
-        if (!safe && hit.ny < 0.7 && into > m.side) return this._crash(hit.kind);
+        if (!safe && hit.ny < 0.7 && into > m.side) return this._crash(hit.kind, into);
         p.x += hit.nx * hit.depth; p.y += hit.ny * hit.depth; p.z += hit.nz * hit.depth;
         if (into > 0) { const k = (hit.ny < 0.7 ? 1.35 : 1) * into; v.x += hit.nx * k; v.y += hit.ny * k; v.z += hit.nz * k; }
       }
       if (!safe) {
-        if (w.hitVehicle && w.hitVehicle(p.x, p.y, p.z, d.radius)) return this._crash('arac');
-        for (const o of this.movers) { const ex = p.x - o.c.x, ey = p.y - o.c.y, ez = p.z - o.c.z; if (ex * ex + ey * ey * 0.7 + ez * ez < 7.5) return this._crash('arac'); }
+        if (w.hitVehicle && w.hitVehicle(p.x, p.y, p.z, d.radius)) return this._crash('arac', v.length());
+        for (const o of this.movers) { const ex = p.x - o.c.x, ey = p.y - o.c.y, ez = p.z - o.c.z; if (ex * ex + ey * ey * 0.7 + ez * ez < 7.5) return this._crash('arac', v.length()); }
       }
       // kapılar
       const pv = this.prev, curO = this.seq[this.cur];
@@ -753,15 +819,16 @@ let inp = lock ? ZERO : this.bot ? this._bot() : this.input.read(h);
         if (inside) { if (d0 < 0 && g === curO) this._advance(); }
         else if (frame && !safe) {
           const vn = v.x * n.x + v.z * n.z;
-          if (Math.abs(vn) > m.side) return this._crash('kapi');
+          if (Math.abs(vn) > m.side) return this._crash('kapi', Math.abs(vn));
           p.copy(pv);
           v.x -= 1.5 * vn * n.x; v.z -= 1.5 * vn * n.z;
         }
       }
       // saha sınırı
       const r = Math.hypot(p.x, p.z);
-      this.signal = U.clamp((r - 770) / 70, 0, 1);
-      if (r > 845) { this.hud.toast('Sinyal koptu', true, 2); this._respawn(); }
+      this.sinirK = U.clamp((r - w.sinir + 75) / 70, 0, 1);
+      this.signal = Math.max(this.sinirK, this.baglanti || 0);                          // baglanti: görüntü bağlantısının zayıflığı (pilot ekranı yazar)
+      if (r > w.sinir) { this.hud.toast('Sinyal koptu', true, 2); this._respawn(); }
     }
 
     _landed() {
@@ -795,8 +862,9 @@ let inp = lock ? ZERO : this.bot ? this._bot() : this.input.read(h);
       if (!nx) this._finish(true);
     }
 
-    _crash(kind) {
+    _crash(kind, hiz) {
       if (this.state !== 'fly') return;
+      if (cagir('carpma', kind, hiz || 0) === true) return;
       this._rthEnd();
       this.state = 'crash';
       this.crashT = 0.95;
@@ -843,6 +911,7 @@ let inp = lock ? ZERO : this.bot ? this._bot() : this.input.read(h);
         this.sound.finish();
         this.hud.count('BİTTİ');
       } else this.sound.fail();
+      cagir('bitti', res);
       this.result = res;
     }
 
@@ -944,12 +1013,12 @@ if (dist > 170 * (0.55 + 0.45 * zk)) { tg.prog = Math.max(0, tg.prog - dt * (tg.
 
     /* ---------- kamera ---------- */
     _camera(dt) {
-      const d = this.drone, c = this.camera, fpv = this.view === 'fpv', akro = d.mode === 'akro';
+      const d = this.drone, c = this.camera, fpv = this.view === 'fpv', sk = d.sabitKamera, akro = d.mode === 'akro' || sk != null;   // sk: gövdeye sabit kameranın açısı (derece)
       if (this.camSnap) this.fx.cut = true;
       this.fx.cam = this.introT > 0 ? 0.3 : fpv ? 1 : 0.45;
       this.gimA += U.clamp(this.gimT - this.gimA, -110 * dt, 110 * dt);          // kamera başlığı hedef açıya yumuşakça döner
       this.zoom += (this.zoomT - this.zoom) * U.damp(0.12, dt);
-      d.model.userData.setGimbal((akro ? 18 : this.gimA) * DEG, akro ? 0 : d.pitch, akro ? 0 : d.roll);
+      d.model.userData.setGimbal((akro ? (sk == null ? 18 : sk) : this.gimA) * DEG, akro ? 0 : d.pitch, akro ? 0 : d.roll);
       if (this.introT > 0) {
         this.introT -= dt;
         if (this.input.held() || this.state === 'crash' || (!d.landed && this.state === 'fly')) this.introT = 0;
@@ -973,7 +1042,7 @@ if (dist > 170 * (0.55 + 0.45 * zk)) { tg.prog = Math.max(0, tg.prog - dt * (tg.
       const sy = Math.sin(d.yaw), cy = Math.cos(d.yaw);
       if (fpv) {
         if (akro) {
-          _e.set(18 * DEG, 0, 0, 'YXZ'); _q.setFromEuler(_e);
+          _e.set((sk == null ? 18 : sk) * DEG, 0, 0, 'YXZ'); _q.setFromEuler(_e);
           c.quaternion.copy(d.quat).multiply(_q);
         } else {
           _e.set(this.gimA * DEG + d.pitch * 0.03, d.yaw, d.roll * 0.05, 'YXZ');   // askılı kamera: ufuk düz kalır
@@ -1001,7 +1070,7 @@ if (dist > 170 * (0.55 + 0.45 * zk)) { tg.prog = Math.max(0, tg.prog - dt * (tg.
         c.quaternion.multiply(_q);
       }
       // hızla genişleyen görüş açısı
-      let f = (fpv ? (akro ? 78 : 68) : 50) + U.clamp(d.speed() / 22, 0, 1) * 7;
+      let f = (fpv ? (akro ? d.bakis || 78 : 68) : 50) + U.clamp(d.speed() / 22, 0, 1) * 7;
       if (fpv && !akro && this.zoom > 1.01) f = (2 * Math.atan(Math.tan((f * DEG) / 2) / this.zoom)) / DEG;   // yakınlaştırma
       if (c.aspect < 1) f = U.clamp((2 * Math.atan(Math.tan((f * DEG) / 2) * 0.9 / c.aspect)) / DEG, f, 104);
       if (Math.abs(f - this.fov) > 0.08) { this.fov = f; c.fov = f; c.updateProjectionMatrix(); }
@@ -1025,8 +1094,9 @@ if (dist > 170 * (0.55 + 0.45 * zk)) { tg.prog = Math.max(0, tg.prog - dt * (tg.
         this.pvU += dt * 0.11;
         const a = this.pvU;
         c.position.set(pv.x + Math.cos(a) * pv.r, pv.y + 38 + pv.r * 0.16, pv.z + Math.sin(a) * pv.r);
-        const g = w.heightAt(c.position.x, c.position.z);
-        if (c.position.y < g + 14) c.position.y = g + 14;
+        const g = w.gercek ? w.enYuksek(c.position.x, c.position.z, 14) : w.heightAt(c.position.x, c.position.z);
+        if (c.position.y < g + 14) { if (w.gercek) pv.yk = Math.max(pv.yk || 0, g + 14 - c.position.y); else c.position.y = g + 14; }
+        if (w.gercek) { pv.yy = (pv.yy || 0) + ((pv.yk || 0) - (pv.yy || 0)) * U.damp(1.2, dt); c.position.y = Math.max(c.position.y + pv.yy, g + 3); pv.yk = Math.max(0, (pv.yk || 0) - dt * 4); }   // yüksek binaların üstünden yumuşakça aşar
         c.up.set(0, 1, 0);
         c.lookAt(pv.x, pv.y + 6, pv.z);
       } else {
@@ -1256,7 +1326,7 @@ if (GIMBAL[gi] < 0 && Math.abs(bd - want) > 3) { slow = U.clamp((bd - want) / 20
         const hd = Math.hypot(tx - d.pos.x, tz - d.pos.z);
         const free = o.t === 'tag' || o.t === 'land';
         const pay = free ? 16 : 3;
-        if (hd > (free ? 28 : 34)) ty = Math.max(ty, w.surfaceBelow(d.pos.x, d.pos.z, 999) + pay, w.surfaceBelow(ax, az, 999) + pay);
+        if (hd > (free ? 28 : 34)) ty = Math.max(ty, w.surfaceBelow(d.pos.x, d.pos.z, 1e9) + pay, w.surfaceBelow(ax, az, 1e9) + pay);
         if (d.landed && !descend) ty = Math.max(ty, d.pos.y + 3);
       }
       const dx = tx - d.pos.x, dz = tz - d.pos.z, dy = ty - d.pos.y;

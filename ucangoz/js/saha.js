@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const UG = window.UG, U = UG.util, C = UG.WORLD, P = UG.World.prototype, M = UG.models;
-  const HALF = C.HALF, ROAD = C.ROAD, TRACKS = C.TRACKS, VILLAGE = C.VILLAGE;
+  const HALF = C.HALF, ROAD = C.ROAD, TRACKS = C.TRACKS;
   const LANE = 1.65;
   const _up = new THREE.Vector3(0, 1, 0), _n = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -109,8 +109,8 @@
 
   /* ---------- yol üstünde konum: s (m, üs ucundan), lane (m, +s yönüne göre sağ +) ---------- */
   P.roadPose = function (s, lane, out) {
-    const pts = ROAD.pts, n = pts.length;
-    const f = U.clamp(s / ROAD.seg, 0, n - 1.001), i = f | 0, u = f - i;
+    const Y = this.yol, pts = Y.pts, n = pts.length;
+    const f = U.clamp(s / Y.seg, 0, n - 1.001), i = f | 0, u = f - i;
     const a = pts[i], b = pts[i + 1], p0 = pts[Math.max(0, i - 1)], p3 = pts[Math.min(n - 1, i + 2)];
     let tx = (b[0] - p0[0]) * (1 - u) + (p3[0] - a[0]) * u, tz = (b[1] - p0[1]) * (1 - u) + (p3[1] - a[1]) * u;
     const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
@@ -130,7 +130,7 @@
 
   /* ---------- yol trafiği: köy yolunda gidip gelen sivil araçlar ---------- */
   P._traffic = function () {
-    const L = ROAD.len, rnd = U.rng(7007);
+    const L = this.yol.len, rnd = U.rng(7007);
     const defs = [['oto', 0xd9d9d4, 0.3, 1, 12.5], ['pikap', 0x5d7890, 0.52, -1, 11], ['oto', 0x8e2f28, 0.72, 1, 13.5], ['kamyon', 0, 0.9, -1, 9]];
     const T = (this.traffic = { on: true, L, s0: 14, cars: [], rnd, pose: {} });
     for (const d of defs) {
@@ -170,6 +170,7 @@
   P.updateTraffic = function (dt) {
     const T = this.traffic;
     if (!T || !T.on || dt <= 0) return;
+    const V = this.koy;
     for (const c of T.cars) {
       if (c.state === 'gone') {                                       // haritanın dışında: bir süre sonra geri gelir
         c.t -= dt;
@@ -180,7 +181,7 @@
       else if (c.state === 'turn') { c.t += dt / 3.4; if (c.t >= 1) { c.state = 'drive'; c.dir = 1; c.s = T.s0; c.v = 1.5; } }
       else {
         let vt = c.vmax;
-        if (Math.hypot(c.x - VILLAGE.x, c.z - VILLAGE.z) < VILLAGE.r + 18) vt = Math.min(vt, 6.5);     // köy içinde yavaş
+        if (V && Math.hypot(c.x - V.x, c.z - V.z) < V.r + 18) vt = Math.min(vt, 6.5);     // köy içinde yavaş
         for (const o of T.cars) {
           if (o === c || o.dir !== c.dir || o.state !== 'drive') continue;
           const gap = (o.s - c.s) * c.dir;

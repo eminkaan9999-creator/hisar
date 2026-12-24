@@ -147,7 +147,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--turq); outl
 #app.kumanda:not(.is-menu) #btnReset { left: calc(var(--gl) * -0.5 - 50px + var(--sl) * 0.3); bottom: max(14px, var(--sb)); }
 #app.kumanda:not(.is-menu) #btnCam { right: calc(var(--gr) * -0.5 - 58px + var(--sr) * 0.3); top: max(12px, var(--st)); }
 #app.kumanda:not(.is-menu) #btnGim { right: calc(var(--gr) * -0.5 + 2px + var(--sr) * 0.3); top: max(12px, var(--st)); }
-#app.kumanda:not(.is-menu) #btnTherm { right: calc(var(--gr) * -0.5 - 23px + var(--sr) * 0.3); bottom: max(14px, var(--sb)); }
+#app.kumanda:not(.is-menu) #btnTherm { right: calc(var(--gr) * -0.5 - 50px + var(--sr) * 0.3); bottom: max(14px, var(--sb)); }
+#app.kumanda:not(.is-menu) #btnKayit { right: calc(var(--gr) * -0.5 + 4px + var(--sr) * 0.3); bottom: max(14px, var(--sb)); }
+#app.kumanda:not(.is-menu) #btnKayit.kayitta { background: radial-gradient(circle at 36% 28%, #ff8a80, #d8362a 70%); color: #fff; }
 #app.kumanda:not(.is-menu) .spd { right: calc(50% + min(13vw, 118px)); }
 #app.kumanda:not(.is-menu) #tape { left: calc(50% + min(13vw, 118px)); }
 #app.kumanda:not(.is-menu) #compass { bottom: 10px; width: min(250px, 30vw); }
@@ -155,7 +157,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--turq); outl
 
 /* uçuş bilgisi satırı ve kumanda tekerleri */
 #map { position: absolute; left: max(12px, var(--sl)); top: calc(max(8px, var(--st)) + 56px); width: 88px; height: 88px; border-radius: 50%; pointer-events: auto; touch-action: none; box-shadow: 0 2px 10px rgba(0,0,0,.55); }
-#btnHome.side { top: calc(50% + 52px); }
+#btnHome.side, #btnKayit.side { top: calc(50% + 52px); }
+#btnKayit.kayitta { color: #fff; background: var(--red); border-color: var(--red); }
 #app.kumanda:not(.is-menu) #map { left: 10px; top: auto; bottom: 10px; width: clamp(76px, 22vh, 108px); height: clamp(76px, 22vh, 108px); }
 #app.kumanda:not(.is-menu) #btnHome { left: calc(var(--gl) * -0.5 + 4px + var(--sl) * 0.3); bottom: max(14px, var(--sb)); }
 #telem { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(12px, var(--sb)) + 40px); font-size: 12.5px; font-weight: 600; letter-spacing: .01em; white-space: nowrap; color: var(--ink); text-shadow: 0 1px 3px rgba(0,0,0,.85); font-variant-numeric: tabular-nums; opacity: .95; }
@@ -191,10 +194,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--turq); outl
 .brand svg { width: 46px; height: 46px; flex: none; }
 .brand p { margin: 0; font-family: var(--display); font-weight: 600; font-size: 15px; letter-spacing: .34em; color: var(--turq); line-height: 1; }
 .brand h1 { margin: 2px 0 0; font-family: var(--display); font-weight: 800; font-size: clamp(27px, 9.4vmin, 44px); line-height: .88; letter-spacing: .01em; white-space: nowrap; }
-.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border-bottom: 1px solid var(--line); }
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; border-bottom: 1px solid var(--line); }
 .tabs button { padding: 9px 2px 8px; font-family: var(--label); font-weight: 600; font-size: 14px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--turq); }
 .list { list-style: none; margin: 0; padding: 0 4px 0 0; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 4px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.bolum { padding: 10px 8px 2px; font-family: var(--label); font-weight: 600; font-size: 13px; color: var(--turq); }
+.bolum:first-child { padding-top: 0; }
 .row { width: 100%; display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; text-align: left; padding: 9px 10px 9px 8px; border-radius: 10px; border: 1px solid transparent; }
 .row .n { font-family: var(--display); font-weight: 700; font-size: 20px; color: var(--muted); text-align: center; line-height: 1; }
 .row .nm { display: block; font-weight: 600; font-size: 15.5px; line-height: 1.2; }
@@ -241,6 +246,13 @@ input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius:
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: var(--turq); border: 0; }
 input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line); }
 input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--turq); border: 0; }
+.box.genis { width: min(100%, 860px); }
+.govde { display: grid; gap: 14px; min-width: 0; }
+.secimler { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.sec { min-width: 0; padding: 6px 9px 7px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); text-align: left; }
+.sec small { display: block; font-size: 11.5px; line-height: 1.25; color: var(--muted); }
+.sec b { display: block; font-weight: 600; font-size: 14px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sec:active { background: var(--line); }
 .btns { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .btn { height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); font-weight: 600; font-size: 15px; padding: 0 10px; }
 .btn:active { background: var(--line); }
@@ -291,6 +303,7 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
   #app.kumanda:not(.is-menu) #btnCam { right: 14px; top: auto; bottom: -58px; }
   #app.kumanda:not(.is-menu) #btnPause { left: 14px; }
   #app.kumanda:not(.is-menu) #btnTherm { right: 70px; bottom: -58px; }
+  #app.kumanda:not(.is-menu) #btnKayit { right: 126px; bottom: -58px; }
   #app.kumanda:not(.is-menu) .wheel { top: auto; bottom: calc(var(--gb) * -0.58 - 46px); width: 27px; }
   #app.kumanda:not(.is-menu) #whG { left: calc(50% - 30px); }
   #app.kumanda:not(.is-menu) #whZ { right: auto; left: calc(50% + 3px); }
@@ -358,6 +371,7 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
     <button class="ib side l" id="btnReset" aria-label="Son geçilen kapıya dön"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button>
     <button class="ib side l" id="btnHome" aria-label="Eve dön: kalkış noktasına kendiliğinden uçar ve iner"><svg viewBox="0 0 24 24"><path d="M4 11.500l8-7 8 7"/><path d="M6.500 10v9h11v-9"/><path d="M10.500 19v-5h3v5"/></svg></button>
     <button class="ib side r" id="btnTherm" aria-label="Termal görüşü aç ya da kapat" hidden><svg viewBox="0 0 24 24"><path d="M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-1.6.7-2.6 1.4-3.5C10.5 6.700 11.500 5.500 12 3z"/><path d="M6 20h12"/></svg></button>
+    <button class="ib side r" id="btnKayit" aria-label="Uçuşu videoya kaydet" hidden><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3.500v9L15 13z"/></svg></button>
     <div id="count"></div>
     <div id="toast" role="status"></div>
     <div id="warn"></div>
@@ -378,9 +392,8 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
       </header>
       <nav class="tabs" id="tabs" role="tablist" aria-label="Görev türü"></nav>
       <ol class="list" id="mList"></ol>
-      <footer class="m-foot">
+      <footer class="m-foot" id="mFoot">
         <button class="ghost" id="btnSet"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Ayarlar</button>
-        <button class="ghost" id="btnAssist">Yardım: <b id="assistV">Kolay</b></button>
         <button class="ghost" id="btnHangar"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/><circle cx="5" cy="5" r="2.6"/><circle cx="19" cy="5" r="2.6"/><circle cx="5" cy="19" r="2.6"/><circle cx="19" cy="19" r="2.6"/></svg>Hangar</button>
       </footer>
     </div>
@@ -389,6 +402,7 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
         <h2 id="cName">Kalkış ve iniş</h2>
         <p id="cDesc"></p>
         <div class="stats" id="cStats"></div>
+        <div class="secimler" id="cSec" hidden></div>
         <button class="primary" id="btnStart"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>Uçuşa başla</button>
         <small class="rot">Telefonu yatay tutarsan ekran büyür.</small>
       </div>
@@ -411,10 +425,10 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
       <div class="box-head"><h2>Ayarlar</h2><button class="x" id="setClose" aria-label="Ayarları kapat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="set">
         <span class="lb">Uçuş yardımı</span>
-        <div class="seg" id="segMode"><button data-v="kolay">Kolay</button><button data-v="spor">Spor</button><button data-v="akro">Akro</button></div>
+        <div class="seg" id="segMode"><button data-v="kolay">Kolay</button><button data-v="spor">Spor</button><button data-v="denge">Denge</button><button data-v="akro">Akro</button></div>
         <small id="modeHelp"></small>
       </div>
-      <div class="grid2">
+      <div class="grid2" id="setGrid">
         <div class="set"><span class="lb">Görüş</span><div class="seg" id="segCam"><button data-v="fpv">Drone kamerası</button><button data-v="takip">Takip</button></div></div>
         <div class="set"><span class="lb">Kumanda düzeni</span><div class="seg" id="segStick"><button data-v="2">Mod 2</button><button data-v="1">Mod 1</button></div></div>
         <div class="set"><label for="rngSens">Dönüş hassasiyeti</label><input type="range" id="rngSens" min="60" max="140" step="5" value="100"></div>
@@ -434,6 +448,7 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
       <h2>Duraklatıldı</h2>
       <div class="btns"><button class="btn go" id="pResume">Devam et</button><button class="btn" id="pRestart">Baştan başla</button></div>
       <div class="btns"><button class="btn" id="pSet">Ayarlar</button><button class="btn" id="pMenu">Menüye dön</button></div>
+      <div class="btns" id="pEk" hidden></div>
     </div>
   </section>
 
@@ -442,7 +457,9 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
       <h2 id="rTitle">Parkur tamamlandı</h2>
       <div class="res-top"><div class="medal" id="rMedal">ALTIN</div><div><div class="res-time" id="rTime">0:00.00</div><div class="res-sub" id="rSub"></div></div></div>
       <div class="stats" id="rStats"></div>
+      <div id="rBilgi" hidden></div>
       <div class="btns"><button class="btn" id="rRetry">Tekrar uç</button><button class="btn go" id="rNext">Sıradaki görev</button><button class="btn" id="rMenu">Menü</button></div>
+      <div class="btns" id="rEk" hidden></div>
     </div>
   </section>
 
@@ -472,7 +489,8 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
     'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
     'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'
   ];
-  var files = ['util', 'tex', 'models', 'world', 'saha', 'drone', 'input', 'missions', 'audio', 'post', 'game', 'ui', 'main'];
+  var files = ['util', 'tex', 'models', 'world', 'saha', 'drone', 'input', 'missions', 'audio', 'post', 'game', 'ui', 'anlat',
+    'fizik', 'fpv', 'ikiz', 'hasar', 'atolye', 'hava', 'osd', 'kumanda', 'dersler', 'okul', 'kayit', 'karne', 'cografya', 'gercek', 'yapi', 'bitki', 'harita', 'tur', 'main'];
   function fail() {
     var p = document.getElementById('bootMsg');
     p.textContent = 'Oyun dosyaları yüklenemedi. Bağlantını kontrol edip sayfayı yenile.';

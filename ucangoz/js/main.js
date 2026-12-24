@@ -19,7 +19,7 @@
   function boot() {
     const app = $('app'), canvas = $('view');
     const st = U.store.load();
-    const settings = Object.assign({ mode: 'kolay', cam: 'fpv', stick: 2, sens: 100, sound: 1, gfx: 'orta', float: 1, frame: 1 }, st.settings || {});
+    const settings = Object.assign({ mode: 'kolay', cam: 'fpv', stick: 2, sens: 100, sound: 1, gfx: 'orta', float: 1, frame: 1 }, UG.ayarVarsayilan, st.settings || {});
     if (!UG.MODES[settings.mode]) settings.mode = 'kolay';
     if (!RATIO[settings.gfx]) settings.gfx = 'orta';
 
@@ -58,23 +58,33 @@
       const input = new UG.Input($('zoneL'), $('zoneR'));
       const sound = new UG.Sound();
       const game = new UG.Game({ renderer, scene, camera, world, drone, input, sound, app, settings });
-      UG.game = game; UG.world = world; UG.settings = settings; UG.renderer = renderer;
+      UG.game = game; UG.world = UG.anaDunya = world; UG.settings = settings; UG.renderer = renderer;
       game.applySettings();
       world.mapCanvas();
+      const sahneler = [scene];                                   // kurulan bütün dünyaların sahneleri
       const post = new UG.Post(renderer);
       UG.post = post;
       const syncPost = () => {
-        post.set(canPost && world.quality !== 'dusuk', world.quality === 'yuksek', [scene].concat(UG.models.sharedList));
+        const w = game.world;
+        post.set(canPost && w.quality !== 'dusuk', w.quality === 'yuksek', sahneler.concat(UG.models.sharedList));
         app.classList.toggle('post', post.on);
         game.post = post.on;
-        if (world.post !== post.on) world.setPost(post.on);
+        if (w.post !== post.on) w.setPost(post.on);
+      };
+      game.onSaha = (w) => {
+        if (sahneler.indexOf(w.scene) < 0) sahneler.push(w.scene);
+        for (let i = sahneler.length - 1; i > 0; i--) if (sahneler[i].userData.bitti) sahneler.splice(i, 1);   // boşaltılan haritalar
+        if (w.quality !== world.quality) w.setQuality(world.quality);
+        syncPost();
       };
       const present = (dt) => {
+        const w = game.world, fx = game.fx;
         if (post.on) {
-          post.render(scene, camera, dt, { atmo: world.atmo, thermal: world.thermal, cam: game.fx.cam, glitch: game.fx.glitch, cut: game.fx.cut });
-          game.fx.cut = false;
+          post.render(game.scene, camera, dt, { atmo: w.atmo, thermal: w.thermal, cam: fx.cam, glitch: fx.glitch, cut: fx.cut, fx });
+          fx.cut = false;
           if (!post.on) syncPost();
-        } else renderer.render(scene, camera);
+        } else renderer.render(game.scene, camera);
+        UG.cagir('cizildi', dt);
       };
       syncPost();
 
@@ -90,6 +100,7 @@
         ratio = Math.min(window.devicePixelRatio || 1, RATIO[settings.gfx]);
         renderer.setPixelRatio(ratio);
         world.setQuality(settings.gfx);
+        if (game.world !== world) game.world.setQuality(settings.gfx);
         syncPost();
         size();
       };
@@ -99,6 +110,21 @@
       if (window.ResizeObserver) { const ro = new ResizeObserver(size); ro.observe(app); ro.observe(canvas); }
 
       UG.ui = new UG.UI(game, settings);
+      UG.cagir('kur', game);
+
+      // uçarken ekran kararmasın (telefon destekliyorsa); menüde bırakılır
+      let uyanik = null, isteniyor = false;
+      const ekranAcik = (on) => {
+        if (!navigator.wakeLock) return;
+        if (on && !uyanik && !isteniyor) {
+          isteniyor = true;
+          navigator.wakeLock.request('screen').then((k) => { isteniyor = false; uyanik = k; k.addEventListener('release', () => { uyanik = null; }); }, () => { isteniyor = false; });
+        } else if (!on && uyanik) { uyanik.release().catch(() => {}); uyanik = null; }
+      };
+      UG.ekle({
+        ad: 'ekran',
+        baslat() { ekranAcik(true); }, surdur() { ekranAcik(true); }, menu() { ekranAcik(false); }, duraklat() { ekranAcik(false); },
+      });
 
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); $('boot').classList.remove('out'); fail('Görüntü bağlantısı koptu. Sayfayı yenile.'); });
       // çift dokunuşla yakınlaşmayı ve sayfa kaymasını engelle
@@ -119,7 +145,10 @@
         if (slow < 2) return;
         slow = 0;
         if (ratio > 1.05) { probe = { ratio, fps }; ratio = Math.max(1, ratio - 0.25); renderer.setPixelRatio(ratio); size(); }
-        else if (!near30(fps)) { const i = TIERS.indexOf(world.quality); if (i > 0) { world.setQuality(TIERS[i - 1]); syncPost(); } }
+        else if (!near30(fps)) {
+          const w = game.world, i = TIERS.indexOf(w.quality);
+          if (i > 0) { w.setQuality(TIERS[i - 1]); if (w !== world) world.setQuality(TIERS[i - 1]); syncPost(); }
+        }
       }
       function frame(now) {
         requestAnimationFrame(frame);

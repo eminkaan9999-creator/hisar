@@ -589,11 +589,15 @@ async function yerBul(inp, hemen) {
     );
   let D = null, // telefondakiler
     U = GUV || agYok ? [] : null, // internettekiler
+    E = [], // ekrana yazılanlar: yerleri değişmez (520 araKat)
+    gec = false,
     hata = false;
   const ciz = () => {
     if (eski()) return;
+    // telefonda yalnız benzeri varsa internetteki de beklenir (en çok 1,5 sn)
+    if (U || gec || !(D && D.zayif)) E = araKat(D || [], U, E);
     // son seçilen yer aramada da çıkarsa bir kez yazılır
-    const H = Y.concat(araKat(D || [], U || []).filter(x => !Y.some(y => yerKucuk(y.ad) === yerKucuk(x.ad) && hav(y.ll, x.ll) < 500)));
+    const H = Y.concat(E.filter(x => !Y.some(y => yerKucuk(y.ad) === yerKucuk(x.ad) && hav(y.ll, x.ll) < 500)));
     if (H.length) return yerCiz(d, H);
     if (!D || !U) return yerCiz(d, [], '', yerDurum('Aranıyor…', '', true));
     if (hata || agYok) d.son = '';
@@ -611,6 +615,10 @@ async function yerBul(inp, hemen) {
   };
   // ilk sonuçtan önce eski liste kısa bir süre durur
   setTimeout(() => D || ciz(), hemen ? 0 : 250);
+  setTimeout(() => {
+    gec = true;
+    if (D && D.zayif && !U) ciz();
+  }, 1500);
   await Promise.all([
     yaAra(q, hemen, eski)
       .catch(() => {

@@ -599,9 +599,55 @@ async function araBolumu(dunya, A) {
   await p.waitForSelector('#ovAra.open');
   await p.waitForFunction(() => /Son aramalar/.test(document.getElementById('mAraSon').textContent));
   await resim(A, 'ara', 'son-aramalar');
+  /* Geç gelen sonuç ekrandaki satırların yerini değiştirmez (v264; dokunulacak satır parmağın altından kaçmasın). Telefonda yalnız benzeri
+     varsa ve internet geç kalırsa benzerler yazılır, internettekiler altlarına kendi başlığıyla gelir */
+  const internet = (soz, ms, adlar) => {
+    sunucu.dis.ayar.yer = async url => {
+      if (!(url.searchParams.get('q') || '').includes(soz)) return yerYanit(sunucu, url);
+      await uyu(ms);
+      const features = adlar.map((name, i) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [34.1 + i / 10, 39.1] },
+        properties: { name, osm_value: 'village' }
+      }));
+      return { durum: 200, tur: 'application/json', govde: JSON.stringify({ type: 'FeatureCollection', features }) };
+    };
+  };
+  const satirlari = kutu =>
+    p.$$eval(kutu, L => L.map(b => b.querySelector('.satir-ad').textContent + ' ' + Math.round(b.getBoundingClientRect().top)));
+  const yerinde = (once, sonra, ne) =>
+    dogrula(
+      once.length && sonra.length > once.length && sonra.slice(0, once.length).join() === once.join(),
+      ne + ': ' + once.join(' | ') + ' → ' + sonra.join(' | ')
+    );
+  internet('qzv', 2600, ['Uydurma Köyü', 'Uydurma Mahallesi']);
+  await p.fill('#mAra', 'Çınarlı qzv');
+  await p.waitForFunction(() => /en yakın benzerleri/.test(document.getElementById('mAraSon').textContent));
+  const benzer = await satirlari('#mAraSon .satir');
+  await p.waitForFunction(() => /İnternette bulunanlar/.test(document.getElementById('mAraSon').textContent));
+  yerinde(benzer, await satirlari('#mAraSon .satir'), 'aramada geç gelen sonuç satırları oynattı');
+  await resim(A, 'ara', 'gec-gelen');
   // Esc pencereyi kapatır
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => !document.querySelector('#ovAra.open'));
+
+  // durak eklerken: internettekiler önce geldiyse telefondakiler altlarına eklenir (yer dosyaları geç iner)
+  await A.yenile();
+  await A.context.route('**/harita-tr/yer-*/**', async r => {
+    await uyu(700);
+    await r.fallback();
+  });
+  internet('Çınarlı', 0, ['Çınarlı Uydurma Köyü', 'Çınarlı Uydurma Mahallesi']);
+  await menuSec(A, 'bDuzenle');
+  await p.waitForSelector('#ovDz.open');
+  await p.fill('#dzAra', 'Çınarlı');
+  await p.press('#dzAra', 'Enter');
+  await p.waitForFunction(() => /Uydurma Mahallesi/.test(document.getElementById('dzSonuc').textContent));
+  const internetten = await satirlari('#dzSonuc .yrS');
+  await p.waitForFunction(() => /Çınarlı Devlet Hastanesi/.test(document.getElementById('dzSonuc').textContent));
+  yerinde(internetten, await satirlari('#dzSonuc .yrS'), 'durak eklerken geç gelen sonuç satırları oynattı');
+  sunucu.dis.ayar.yer = 'sahte';
+  await pencereKapat(A, 'ovDz');
 }
 
 // ── 2) kategori ──

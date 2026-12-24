@@ -92,6 +92,11 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
     bilgiler"de 336 px kaçıyordu). Listesi sonradan gelen, `.acilir` bölümü ya da uzun formu olan pencere `tam`dır; altta yalnız kısa ve boyu değişmeyen
     seçim durur. "Mola ver"de konaklamanın alanları molada da yerindedir, soluktur (252); asistanın (95) ve yol tarifi hazırlanırken alttaki parçanın
     (45 `.yt-alt`) boyu sabittir, içi kayar. Yatayda tam sayfanın başlığı ve alt çubuğu ekranın iki kenarına uzanır (20). Sınama: `cati.mjs boy`.
+  - **Listedeki satır yerinden oynamaz** (v264): ekrana yazılmış satırların arasına ve üstüne satır girmez. Aramada geç gelen (internet ya da telefonun
+    kendi verisi) alta eklenir (520 `araKat`; tam uyan yer yoksa benzerlerin altına "İnternette bulunanlar" başlığıyla): eskiden listenin başına
+    giriyor, parmağın altındaki satır aşağı kaçıyordu. Sunucu, sıra istenmeyen okumada (`order` yoksa) satırları her seferinde başka sırada verir (yazılan
+    satır tabloda yer değiştirir; sahte sunucu da böyledir): konvoy durumundaki araçlar birkaç saniyede bir yer değiştiriyordu. Böyle okunan liste
+    telefonda sıraya konur (480 `aracSira`: plakaya göre). Sınama: `yerler.mjs ara`, `konvoy.mjs kd`.
   - **Hiçbir şey lastik gibi esnemez** (v264): iPhone'da boş bir yer çekilince bütün ekran, sonuna gelinen liste esneyip geri geliyordu. Safari sayfanın
     `overscroll-behavior` kuralını `html`den okur, kural yalnız `body`deydi. Şimdi kökte ve kaydırılan her alandadır: `overflow: auto` yazılan kurala
     `overscroll-behavior: none`, yatay sıraya yalnız `overscroll-behavior-x: none` (öbürü listeyi parmakla kaydırtmaz); eksiğini `denet.mjs` yakalar. Yeni

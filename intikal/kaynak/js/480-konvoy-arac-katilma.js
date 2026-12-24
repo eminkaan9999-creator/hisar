@@ -487,6 +487,12 @@ function aracSaat(o, st) {
   o.t -= fark;
   if (o.dur0) o.dur0 -= fark;
 }
+/* Araçların sırası: plakaya göre, kişiler araçlardan sonra. Sunucu satırları her okumada başka sırada verir (yazılan satır tabloda yer değiştirir):
+   konvoy durumunda, araç seçiminde ve ayrıntılarda satırlar 9 saniyede bir parmağın altında yer değiştiriyordu (v264) */
+function aracSira(a, b) {
+  const ad = o => String(o.plaka || o.ad || '');
+  return (a.tur === 'kisi') - (b.tur === 'kisi') || ad(a).localeCompare(ad(b), 'tr', { numeric: true }) || (a.c < b.c ? -1 : 1);
+}
 // konvoydaki diğer araçları oku ve haritada göster
 async function araclarOku() {
   if (AR.yuk) return;
@@ -517,6 +523,7 @@ async function araclarOku() {
         if (o.c !== benC && o.ll && !o.ayril) H.push(o);
       } catch (_) {}
     }
+    H.sort(aracSira);
     // satırı bayatlamış kişi/aracın arka plan (Traccar) konumu daha yeniyse o kullanılır; 6 saat sınırı yenisinden (230)
     await izArkaIlk(H);
     AR.L = izArkaListe(H);

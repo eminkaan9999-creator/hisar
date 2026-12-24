@@ -559,6 +559,7 @@ export class SahteSunucu {
     const satir = { kanal: kanal + e, veri, t: zamanYaz(this._an()), sil_h: eski ? eski.sil_h : null };
     // silme anahtarı yalnız satır eklerinde saklanır; hız ihlali kaydına verilmez (sürücü kendi kaydını silemesin)
     if (typeof b.silh === 'string' && /^[0-9a-f]{64}$/.test(b.silh) && SATIR.test(e) && !/^(dn)?h/.test(e)) satir.sil_h = b.silh;
+    Object.defineProperty(satir, '_yazSira', { value: (this._yazSay = (this._yazSay || 0) + 1), enumerable: false });
     T.set(kanal + e, satir);
     return J({ tamam: 1 });
   }
@@ -1155,7 +1156,8 @@ export class SahteSunucu {
           }
           return 0;
         });
-      }
+        // sıra istenmediyse satırlar tablodaki yerine göre gelir ve her yazma satırın yerini değiştirir (Postgres; gerçek sunucuda da böyledir)
+      } else L.sort((x, y) => (x._yazSira || 0) - (y._yazSira || 0));
       const offset = Math.max(0, parseInt(q.get('offset') || '0', 10) || 0);
       const limit = q.has('limit') ? Math.max(0, parseInt(q.get('limit'), 10) || 0) : Infinity;
       L = L.slice(offset, offset + limit);

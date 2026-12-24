@@ -312,6 +312,7 @@ async function araYap(q, hemen) {
     eski = () => no !== ARA.sira;
   let L_ = null, // telefondakiler; okunamadıysa boş liste ve hata
     U = ag ? null : [], // internettekiler
+    E = [], // ekrana yazılanlar
     hata = false,
     gec = false,
     cizildi = false,
@@ -320,13 +321,18 @@ async function araYap(q, hemen) {
     // yalnız benzeri bulunduysa internetteki de beklenir (en çok 1,5 sn)
     if (eski() || !L_ || (L_.zayif && !U && !gec)) return;
     cizildi = true;
-    const uzak = araKat(L_, U || []),
+    // benzerler önce yazıldıysa yerlerinde durur, internettekiler altlarına kendi başlığıyla gelir
+    const alta = L_.zayif && U && E.length > 0;
+    E = araKat(L_, U, E);
+    const net = alta ? E.filter(x => U.includes(x)) : [],
+      uzak = net.length ? E.filter(x => !U.includes(x)) : E,
       yok = !uzak.length && !yerel.length;
     araCiz({
       q,
       yerel,
       uzak,
-      zayif: !!L_.zayif && !yerel.length && !(U || []).length,
+      net,
+      zayif: !!L_.zayif && !yerel.length && (net.length > 0 || !(U || []).length),
       yol: ARA.yakin ? 3 : Y ? 2 : 0,
       durum: !U ? 'yukleniyor' : agYok && (!GUV || L_.eksik || hata) ? 'cevrimdisi' : L_.eksik || (hata && (yok || GUV)) ? 'hata' : ''
     });
@@ -405,20 +411,21 @@ function araKatNo(k) {
   const T = yaEsTur(k) || [];
   return k ? KAT.findIndex(x => araKucuk(katAd(x)) === k || araKucuk(x[1]) === k || T.includes(KAT_DIZIN[x[1]])) : -1;
 }
-// Telefondaki sonuçlarla internettekiler tek listede: telefondakiler önce (yalnız benzerleri bulunduysa sonra), aynı yer bir kez
-function araKat(L_, U) {
-  const ad = x => araKucuk(x.ad).replace(/[^a-z0-9]+/g, ''),
-    yeni = [];
-  for (const u of U) {
-    const a = ad(u),
-      ayni = x => {
-        const b = ad(x),
-          m = hav(x.ll, u.ll);
-        return a === b ? m < 3000 : m < 300 && (a.includes(b) || b.includes(a));
-      };
-    if (!L_.some(ayni) && !yeni.some(ayni)) yeni.push(u);
-  }
-  return L_.zayif && yeni.length ? yeni.concat(L_.slice(0, 4)) : L_.concat(yeni.slice(0, 6));
+// Aynı yer mi: adları aynı ve 3 km içinde, ya da biri öbürünün adını içeriyor ve 300 m içinde
+function araAyni(x, y) {
+  const [a, b] = [x, y].map(k => araKucuk(k.ad).replace(/[^a-z0-9]+/g, '')),
+    m = hav(x.ll, y.ll);
+  return a === b ? m < 3000 : m < 300 && (a.includes(b) || b.includes(a));
+}
+/* Telefondaki sonuçlarla internettekiler (U: gelmediyse null) tek listede: telefondakiler önce (yalnız benzerleri bulunduysa sonra), aynı yer bir
+   kez. E ekrana yazılmış satırlardır: yerleri değişmez, sonradan gelenler altlarına eklenir (v264); geç gelen sonuç başa girince dokunulacak
+   satır parmağın altından kaçıyordu */
+function araKat(L_, U, E = []) {
+  const yeni = [],
+    net = x => !!U && U.includes(x);
+  for (const u of U || []) if (!L_.concat(yeni).some(x => araAyni(x, u))) yeni.push(u);
+  const T = !L_.zayif ? L_.concat(yeni.slice(0, 6)) : U && !yeni.length ? L_ : yeni.concat(L_.slice(0, 4));
+  return E.concat(T.filter(x => !E.some(e => e === x || (net(e) !== net(x) && araAyni(e, x)))));
 }
 // Bir sonuç satırı (ad ve alt satır dış kaynaktan gelir: esc)
 function araSatir(x, i) {
@@ -555,6 +562,7 @@ function araCiz(d) {
         : araBos('ara', 'Yer arayın', 'Kontrol noktası, il, ilçe, köy, adres ya da işletme adı yazın.');
   } else {
     const hepsi = d.yerel.concat(d.uzak || []),
+      net = d.net || [],
       // yolumuzdakiler listelendiyse aynı listeyi açan satır yinelenmez
       oz = (d.yol & 1 ? '' : araKategori(d.q)) + araOzellik(d.q);
     h += oz;
@@ -570,6 +578,7 @@ function araCiz(d) {
     // yazılan ilçede o marka yoksa ("bim susurluk") en yakındakiler gösterilir: istenen yer sanılmasın
     if (d.zayif && hepsi.length) h += '<h3 class="bolum-bas">Tam uyan yer yok, en yakın benzerleri</h3>';
     if (hepsi.length) h += liste(hepsi);
+    if (net.length) h += '<h3 class="bolum-bas">İnternette bulunanlar</h3>' + liste(net);
     if (d.durum === 'kisa') {
       if (!hepsi.length) h += araBos('ara', 'Biraz daha yazın', 'Aramak için en az iki harf gerekir.');
     } else if (d.durum === 'yukleniyor') {
@@ -599,7 +608,7 @@ function araCiz(d) {
       h += araBos('ara', 'Sonuç bulunamadı', '“' + esc(d.q.slice(0, 60)) + '” için sonuç yok. Farklı yazmayı deneyin.');
       durum = 'Sonuç bulunamadı';
     }
-    if (!durum && hepsi.length) durum = hepsi.length + ' sonuç';
+    if (!durum && hepsi.length) durum = hepsi.length + net.length + ' sonuç';
   }
   htmlYaz($('mAraSon'), h);
   yaz($('araDurum'), durum);

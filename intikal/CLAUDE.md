@@ -92,6 +92,9 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
     `overscroll-behavior: none`, yatay sıraya yalnız `overscroll-behavior-x: none` (öbürü listeyi parmakla kaydırtmaz); eksiğini `denet.mjs` yakalar. Yeni
     harita `bounceAtZoomLimits: false` ile kurulur. Çubuktaki, banttaki yazı da basılı tutunca seçilmez (31 `user-select`): telefonun seçim tutamaçları ve
     menüsü ekranın üstünde yüzüyordu; ayrıntılardaki ve pencerelerdeki yazı seçilir. Sınama: `cati.mjs iphone`.
+  - **Haritayı kenarından çekmek ekranı kaydırmaz** (v264, 020 `kenarTut`): iPhone, ekranın kenarından başlayan kaydırmayı "geri" ya da "ileri" sayar;
+    bütün ekran parmakla birlikte kayıyor, harita kapanıyordu. Yeni kurulan her haritanın kabı `kenarTut`a verilir; pencerelerde kenardan geri dönüş durur
+    (iPhone'un alışılmış hareketi). Sınama: `cati.mjs kenar`.
   - **Yazı yazarken sayfa yerinden oynamaz** (v264, 005 `KLV`): alttaki bir alana dokununca iPhone bütün sayfayı yukarı iter, başlık ve ✕ ekrandan
     çıkardı. Sayfa yerine alınır, itildiği kadarı alanın durduğu listeye geçer, pencere klavyenin üstünde biter. Klavyenin boyu kökte `--klavye` (px) ve
     `.klavyede` olarak durur, bütün pencereler ondan kısalır: yeni pencereye ayrı klavye ölçümü yazılmaz (`#app`ten ölçülür; iPhone uygulamasında

@@ -166,6 +166,7 @@ function hxAcildi() {
   document.body.classList.add('hxAcik');
   if (!HM.map) {
     HM.map = L.map('hxMap', { zoomControl: false, attributionControl: false, bounceAtZoomLimits: false, zoomSnap: 0.5 });
+    kenarTut(HM.map.getContainer());
     /* çizim harita kullanılamayan telefonda normal modda yazısız gri zemin (hazır yazı katmanı İngilizce) */
     if (!GUV && (!vkVarMi() || vkSorunlu()))
       L.tileLayer(

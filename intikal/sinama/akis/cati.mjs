@@ -1876,6 +1876,60 @@ try {
     hataYok(A);
   });
 
+  // ───────────── iPhone'da haritanın kenarı ─────────────
+  /* iPhone, ekranın kenarından başlayan kaydırmayı geri ya da ileri sayar, bütün ekranı parmakla birlikte kaydırır; dokunuş orada önlenir (020 kenarTut) */
+  await bolum('kenar', async () => {
+    const T = await telefonAc(tarayici, sunucu, {
+      url,
+      ad: 'KN',
+      kurulum,
+      kurulumYolu: 'yerel',
+      hesap: hazirHesap(sunucu, kurulum, { profil: { ...KISILER.muhabere, adi: 'Selim' } }),
+      baglam: { viewport: { width: 393, height: 852 }, userAgent: IPHONE_UA },
+      bagimsiz: true
+    });
+    const p = T.page;
+    try {
+      await haritaAc(T);
+      await p.evaluate(() => {
+        window.__kn = { onlenen: [], tik: 0 };
+        addEventListener('touchstart', e => window.__kn.onlenen.push(e.defaultPrevented), { passive: true });
+        document.getElementById('map').addEventListener('click', () => window.__kn.tik++);
+      });
+      const bati = () => p.evaluate(() => poiAlan().b.getWest());
+      const [, y] = await orta(T, '#mapw');
+      const cek = async (x1, x2, onlenir, ne) => {
+        const once = await bati();
+        await p.evaluate(() => (window.__kn.onlenen = []));
+        await dokunSurukle(T, [x1, y], [x2, y]);
+        dogrula(
+          JSON.stringify(await p.evaluate(() => window.__kn.onlenen)) === JSON.stringify([onlenir]),
+          ne + ': dokunuş ' + (onlenir ? 'önlenmeliydi' : 'önlenmemeliydi')
+        );
+        await bekle(async () => ((await bati()) - once) * (x1 - x2) > 0, { aciklama: ne + ': harita parmakla kaymadı' });
+        await kare(T);
+      };
+      await cek(4, 170, true, 'sol kenardan');
+      await cek(389, 210, true, 'sağ kenardan');
+      await cek(120, 260, false, 'ortadan');
+      // kenardaki dokunuş haritaya yine ulaşır
+      await p.evaluate(() => (window.__kn.tik = 0));
+      await p.waitForTimeout(350);
+      await p.touchscreen.tap(8, y);
+      await p.waitForFunction(() => window.__kn.tik === 1);
+      // pencerede kenardan geri dönüş telefonundur
+      await anaEkran(T);
+      await dokun(T, '#bNot');
+      await p.waitForSelector('#ovNot.open');
+      await p.evaluate(() => (window.__kn.onlenen = []));
+      await dokunSurukle(T, [4, y], [60, y]);
+      dogrula(!(await p.evaluate(() => window.__kn.onlenen.some(Boolean))), 'pencerede kenar dokunuşu önlenmemeli');
+      hataYok(T);
+    } finally {
+      await T.kapat();
+    }
+  });
+
   // ───────────── iPhone klavyesi ─────────────
   /* Ana ekrana eklenen iPhone uygulamasında yazı yazmak (005 EKRAN, KLV). Benzetim: klavye açılınca görünen alan kısalır (kucuk: innerHeight de),
      alan klavyenin altında kaldıysa telefon bütün sayfayı yukarı iter; klavye kapanınca ekran üst şerit kadar (59 px) kısa kalır, kökün boyu değişince

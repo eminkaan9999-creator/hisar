@@ -79,6 +79,9 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
     her katman bunu kendiliğinden alır; katman olmadan yerini başka işe bırakan ekran ya da düğme `katDegisti(false)` çağırır (560 ana düğme, 562 ana ekran).
     Tek tek pencerelere ayrı "hayalet dokunuş" koruması yazılmaz: ikisi üst üste gelince gerçek dokunuş yutulur (mesaj menüsünde oldu, 615).
     Sınama: `cati.mjs dokunus`, `ses.mjs`. Sınamada parmakla dokunuş `dokun(telefon, seçici)` iledir (dunya.mjs; insan gibi 0,35 sn bekler).
+  - **Sayfayı yenileyen ya da başka adrese giden iş önce `await geriBitti()` bekler** (005): kapanan pencerenin geri gidişi hemen ardından gelen yenilemeyi
+    iptal eder. Navigation API olmayan iPhone'da (iOS 26.2'den eski) "Normal moda geç"e basınca hiçbir şey olmuyordu (v264). `denet.mjs` yakalar; sınama:
+    `cati.mjs geri`.
   - **Sonradan oynayan parça da olmaz**: ekran ilk karede bütün satırlarıyla gelir; konum ya da sunucu yanıtı beklenen yazının yeri baştan ayrılır. Sürüş
     bandının ve yol tarifinin üst satırı hep aynı boydadır (31 `.yb-yon`, 76 px): uzun tarif ikinci satıra inmez, küçülür (512 `ygYaz` `--n`); sürücüde dönüş
     bilinmezken de bant kısalmaz (`.surucu`). Önceden tarif değiştikçe bant 60 px'e kadar uzayıp kısalıyor, altındaki her şey oynuyordu. "Yola çık"ta tarif ilk

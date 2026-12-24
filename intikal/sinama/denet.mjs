@@ -69,6 +69,14 @@ kod.split('\n').forEach((s, i) => {
   if (/\(\?<[!=]/.test(s)) hata.push(yer(i + 1) + "  geriye bakışlı düzenli ifade: iOS 16.4'ten eski iPhone'da uygulama açılmaz (önceki karakteri yakalayıp geri yazın)");
 });
 
+// ---- sayfayı yenileyen, başka adrese giden iş ----
+// Kapanan pencerenin geri gidişi (005 geriEsitle) hemen ardından gelen yenilemeyi iptal eder: Navigation API olmayan iPhone'da "Normal moda geç"
+// hiçbir şey yapmıyordu (v264)
+kod.split('\n').forEach((s, i, S) => {
+  if (/^\s*\/\//.test(s) || !/\blocation\.(?:reload|replace|assign)\(/.test(s)) return;
+  if (!S.slice(Math.max(0, i - 5), i).some(x => /\bawait geriBitti\(\)/.test(x))) hata.push(yer(i + 1) + '  sayfa yenilenmeden önce "await geriBitti()" beklenmeli (005)');
+});
+
 // ---- satır içi işleyicilerde çağrılan adlar ----
 // Blok içindeki function bildirimleri pencereye (window) çıkar; let/const çıkmaz. Satır içi onclick yalnız pencere adlarını görür.
 const ast = acorn.parse(kod, { ecmaVersion: 2022, sourceType: 'script' });

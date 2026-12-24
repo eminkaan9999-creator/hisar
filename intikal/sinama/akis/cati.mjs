@@ -613,6 +613,25 @@ try {
     await p.waitForSelector('#ovAra.open');
     await pencereKapat(A, 'ovAra');
     await p.waitForFunction(() => !(history.state && history.state.hk));
+    // Safari'nin gizli sekmesi: Navigation API eklenen kaydı görmez; kapanan pencerenin kaydı yine de geri sarılır, geçmişte birikmez (v264)
+    await p.evaluate(() => {
+      const ilk = { index: 0, url: location.href };
+      Object.defineProperty(window, 'navigation', {
+        configurable: true,
+        value: { currentEntry: ilk, entries: () => [ilk], addEventListener() {} }
+      });
+      window.__geriSay = 0;
+      window.addEventListener('popstate', () => window.__geriSay++);
+    });
+    for (let i = 1; i <= 2; i++) {
+      await p.evaluate(() => pencereAc('ovAra'));
+      await gecmisBekle(A, 1);
+      await pencereKapat(A, 'ovAra');
+      await bekle(() => p.evaluate(n => window.__geriSay === n, i), {
+        zamanAsimi: 4000,
+        aciklama: 'kapanan pencerenin kaydı geri sarılmalı'
+      });
+    }
     // katman ekranda görünür görünmez sayfa yenilenirse yenilenen sayfa tabana döner, uygulamadan çıkmaz
     // (önceden kayıt bir sonraki görevde yazılıyordu; yenilemeyle yarışınca geri sarma boş sayfaya düşüyordu)
     for (let i = 0; i < 3; i++) {
@@ -629,6 +648,36 @@ try {
     await p.waitForFunction(() => history.state && history.state.hk === 0);
     dogrula(belgeMi(p.url(), url), 'kayıt sabitlenirken uygulamadan çıkılmamalı: ' + p.url());
     hataYok(A);
+    // Navigation API olmayan telefon (iOS 26.2'den eski iPhone): onay kutusunun geri gidişi, ardından gelen yenilemeyi iptal ediyor, "Normal
+    // moda geç" hiçbir şey yapmıyordu (v264)
+    const E = await telefonAc(tarayici, sunucu, {
+      url,
+      ad: 'E',
+      kurulum,
+      kurulumYolu: 'yerel',
+      hesap: hazirHesap(sunucu, kurulum, { profil: { ...KISILER.muhabere, adi: 'Veli' } }),
+      guvenliMod: true,
+      ac: false
+    });
+    try {
+      await E.context.addInitScript(() => Object.defineProperty(window, 'navigation', { configurable: true, value: undefined }));
+      await E.git('');
+      for (const beklenen of ['0', '1']) {
+        await E.yenilenmeBekle(
+          async () => {
+            await menuSec(E, 'bGuvMod', { yol: 'cekmece' });
+            await E.page.waitForSelector('#ovOnay.open');
+            await E.page.click('#onE');
+          },
+          { zamanAsimi: 15000 }
+        );
+        dogrula((await E.page.evaluate(() => localStorage.getItem('it_guvMod'))) === beklenen, 'mod geçişi yazılmadı');
+        dogrula(belgeMi(E.page.url(), url), 'mod geçişi uygulamadan çıkarmamalı: ' + E.page.url());
+      }
+      hataYok(E);
+    } finally {
+      await E.kapat();
+    }
   });
 
   // ───────────── onay kutusu ve bildirim ─────────────

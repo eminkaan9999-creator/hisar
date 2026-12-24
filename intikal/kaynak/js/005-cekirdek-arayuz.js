@@ -105,11 +105,12 @@ function geriKayit() {
   }
 }
 // Geride bu belgenin adresini taşıyan kaç kayıt var (katman kayıtları aynı adresi taşır). Geri gidiş bunu aşmaz:
-// uygulamanın dışına (önceki sayfaya, boş sayfaya) gidilmez. Navigation API olmayan tarayıcıda sınır bilinmez.
+// uygulamanın dışına (önceki sayfaya, boş sayfaya) gidilmez. Navigation API olmayan ya da eklenen kaydı görmeyen (`kor`) tarayıcıda
+// sınır bilinmez.
 function geriPayi() {
   try {
     const su = window.navigation && navigation.currentEntry;
-    if (!su) return Infinity;
+    if (!su || GERI.kor) return Infinity;
     const g = navigation.entries();
     let k = 0;
     while (su.index - k > 0 && g[su.index - k - 1] && g[su.index - k - 1].url === su.url) k++;
@@ -125,8 +126,11 @@ function geriEsitle() {
   const hedef = GERI.yigin.length;
   try {
     while (GERI.derinlik < hedef) {
+      const su = window.navigation && navigation.currentEntry;
       history.pushState({ hk: GERI.derinlik + 1 }, '');
       GERI.derinlik++;
+      // Safari'nin gizli sekmesinde Navigation API eklenen kaydı görmez: ona uyulunca kapanan pencerenin kaydı geçmişte kalıyordu
+      if (su && navigation.currentEntry === su && geriKayit() === GERI.derinlik) GERI.kor = 1;
     }
     if (GERI.derinlik <= hedef) return;
     // sayfa yüklenirken geçmişte gezinmek yüklemeyi bölebilir: yükleme bitince

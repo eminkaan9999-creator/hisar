@@ -885,5 +885,6 @@ $('bGuvMod').onclick = async () => {
     /* Normal moddan dönülünce o arada inen yabancı harita önbellekleri yeniden bir kez silinir (460 otoIndirG) */
     if (!GUV) localStorage.removeItem('it_eskiSil224');
   } catch (_) {}
+  await geriBitti(); // onay kutusunun geri gidişi yenilemeyi iptal ediyordu (Navigation API olmayan iPhone'da geçiş olmuyordu, v264)
   location.reload();
 };

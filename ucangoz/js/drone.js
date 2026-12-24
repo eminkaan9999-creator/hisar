@@ -31,10 +31,12 @@
       this.landed = true;
       this.mode = 'kolay';
       this.radius = 0.3;
+      this.rest = UG.models.REST;   // yerdeyken gövde merkezinin zeminden yüksekliği (m)
       this.agl = 0;
       this.sabitKamera = null; // gövdeye sabit kameranın yukarı açısı (derece); null: askılı kamera
       this.bakis = 0;          // sabit kameranın görüş açısı (derece); 0: varsayılan
-      this.arac = null;        // seçili aracın özellikleri (fizik.js); null: keşif dronu
+      this.arac = null;        // seçili aracın özellikleri (fizik.js); null: keşif dronu, bu dosyadaki fizikle uçar
+      this.fiz = null;         // o aracın değişken durumu (motor hızları, batarya…)
       this.hasarDurum = [1, 1, 1, 1];   // her motorun kalan verimi 0..1 (sıra: ön sol, ön sağ, arka sağ, arka sol)
       // ölçümler (pilot ekranı ve karne okur): v toplam gerilim, vh hücre gerilimi, a akım (A), mah harcanan, w güç (W), soc kalan 0..1, gaz 0..1, rpm motor devri
       this.tel = { v: 16.8, vh: 4.2, s: 4, a: 0, mah: 0, w: 0, soc: 1, gaz: 0, rpm: 0, kap: 5000 };
@@ -62,6 +64,11 @@
       this.landed = !airborne;
       this.thrust = airborne ? 0.4 : 0;
       this.hasarDurum[0] = this.hasarDurum[1] = this.hasarDurum[2] = this.hasarDurum[3] = 1;
+      if (this.arac) {
+        const f = this.arac.f, w = airborne ? Math.sqrt((f.m * G) / 4 / f.kT) : 0;
+        this.fiz = UG.fizik.durum();
+        for (let i = 0; i < 4; i++) this.fiz.w[i] = w;
+      }
       this.sync();
     }
 
@@ -77,7 +84,9 @@
     /* inp: {thr, yaw, pitch, roll} her biri -1..1
        env: {agl, wind:Vector3|null, lock:boolean} */
     step(dt, inp, env) {
+      if (this.arac) { UG.fizik.step(this, dt, inp, env); return; }
       const m = MODES[this.mode] || MODES.kolay;
+      if (inp.gaz != null && (m.rate || m.gazli)) { const o = 1 / m.tmax; inp.thr = inp.gaz < o ? inp.gaz / o - 1 : (inp.gaz - o) / (1 - o); }   // gerçek kumandanın gaz çubuğu
       const agl = env.agl;
       this.agl = agl;
 
@@ -127,8 +136,14 @@
           const aMax = G * Math.tan(m.tilt);
           const af = U.clamp((wantF - vf) * 2.3, -aMax, aMax);
           const ar = U.clamp((wantR - vr) * 2.3, -aMax, aMax);
+          if (env.wind) {                                   // rüzgârda yerini korusun: hava direncine karşı baştan yatar
+            const wv = env.wind, k = K1 + K2 * Math.hypot(this.vel.x - wv.x, this.vel.z - wv.z);
+            pc = -Math.atan(U.clamp(af + k * (wv.x * sy + wv.z * cy), -aMax * 1.4, aMax * 1.4) / G);
+            rc = -Math.atan(U.clamp(ar - k * (wv.x * cy - wv.z * sy), -aMax * 1.4, aMax * 1.4) / G);
+          } else {
           pc = -Math.atan(af / G);
           rc = -Math.atan(ar / G);
+          }
         } else {
           pc = -inp.pitch * m.tilt;
           rc = -inp.roll * m.tilt;

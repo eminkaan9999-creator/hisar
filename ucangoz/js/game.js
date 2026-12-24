@@ -479,8 +479,8 @@
       const yaw = -s.hdg * DEG;
       if (s.pad) {
         const p = w.pads[s.pad];
-        d.reset(p.x, p.y + M.REST, p.z, yaw, false);
-        this.cp = { x: p.x, y: p.y + M.REST, z: p.z, yaw, air: false };
+        d.reset(p.x, p.y + d.rest, p.z, yaw, false);
+        this.cp = { x: p.x, y: p.y + d.rest, z: p.z, yaw, air: false };
         this.state = 'fly'; this.running = false; this.countT = 0;
       } else {
         const y = w.zemin(s.x, s.z) + s.alt;
@@ -773,7 +773,7 @@
       if (su != null && p.y < su + 0.2) { if (!safe) return this._crash('su', v.length()); p.y = su + 0.2; v.y = Math.max(v.y, 0); }
       const terr = w.heightAt(p.x, p.z);
       const s = w.surfaceBelow(p.x, p.z, p.y);
-      if (p.y - s < M.REST) {
+      if (p.y - s < d.rest) {
         let nx = 0, ny = 1, nz = 0;
         if (s === terr) {
           const e = 1.5;
@@ -784,7 +784,7 @@
         const into = -(v.x * nx + v.y * ny + v.z * nz);
         _up.set(0, 1, 0).applyQuaternion(d.quat);
         if (!safe && (into > m.crash || _up.y < 0.3)) return this._crash('yer', into);
-        p.y = s + M.REST;
+        p.y = s + d.rest;
         if (into > 0) { v.x += nx * into; v.y += ny * into; v.z += nz * into; }
         const vh = Math.hypot(v.x, v.z);
         if (inp.thr <= 0.05 && vh < 3.5 && ny > 0.86) { d.landed = true; v.set(0, 0, 0); this._landed(); return; }
@@ -1048,7 +1048,8 @@ if (dist > 170 * (0.55 + 0.45 * zk)) { tg.prog = Math.max(0, tg.prog - dt * (tg.
           _e.set(this.gimA * DEG + d.pitch * 0.03, d.yaw, d.roll * 0.05, 'YXZ');   // askılı kamera: ufuk düz kalır
           c.quaternion.setFromEuler(_e);
         }
-        _a.set(0, -0.03, -0.135).applyQuaternion(d.quat);
+        if (sk == null) _a.set(0, -0.03, -0.135); else _a.set(0, 0.018, -d.radius * 0.42);
+        _a.applyQuaternion(d.quat);
         c.position.copy(d.pos).add(_a);
         const s = this.world.heightAt(c.position.x, c.position.z);
         if (c.position.y < s + 0.12) c.position.y = s + 0.12;
@@ -1183,7 +1184,7 @@ if (dist > 170 * (0.55 + 0.45 * zk)) { tg.prog = Math.max(0, tg.prog - dt * (tg.
       h.set(h.tNow, 'time', U.fmtTime(this.time));
       h.set(h.spdV, 'spd', String(Math.round(d.speed() * 3.6)));
       h.set(h.telem, 'tl', (this.rth ? 'EVE DÖNÜŞ  ·  ' : '') + 'Ev ' + Math.round(Math.hypot(d.pos.x - this.home.x, d.pos.z - this.home.z)) + ' m  ·  Kamera ' + Math.round(this.gimA) + '°' + (this.zoom > 1.05 ? '  ·  ' + this.zoom.toFixed(1) + '×' : ''));
-      const agl = Math.max(0, this.env.agl - M.REST);
+      const agl = Math.max(0, this.env.agl - d.rest);
       let tgt = null;
       if (o && o.t !== 'tag') tgt = o.c.y - (d.pos.y - this.env.agl);
       h.drawTape(agl, tgt);

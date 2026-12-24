@@ -104,6 +104,16 @@
       window.addEventListener('blur', () => { this.keys = {}; this.release(); });
     }
     release() { this.L.release(); this.R.release(); }
+    // çubukları ekranda verilen değerlere getir (gösterim ve tekrar izleme için; uçuşa etki etmez). null: bırak
+    goster(o) {
+      if (!o) { this.release(); return; }
+      const t = this.mode1 ? [o.yaw, o.pitch, o.roll, o.thr] : [o.yaw, o.thr, o.roll, o.pitch];
+      [this.L, this.R].forEach((s, i) => {
+        if (s.id !== null) return;
+        const r = U.clamp((s.base.clientWidth || 120) * 0.42, 40, 64);
+        s.knob.style.transform = 'translate(calc(-50% + ' + (t[i * 2] * r).toFixed(1) + 'px), calc(-50% + ' + (-t[i * 2 + 1] * r).toFixed(1) + 'px))';
+      });
+    }
     touched() { return this.L.used || this.R.used; }
     held() { return this.L.id !== null || this.R.id !== null; }   // şu anda çubuklardan biri tutuluyor mu
 

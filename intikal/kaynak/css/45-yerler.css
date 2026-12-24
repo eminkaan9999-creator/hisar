@@ -717,10 +717,8 @@ body.ytYolda .hrt-gps {
 }
 .fr-ham pre {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-size: 0.75rem;
-  max-height: 30vh;
-  overflow: auto;
-  overscroll-behavior: none;
 }
 .yt-yan {
   flex-wrap: wrap;

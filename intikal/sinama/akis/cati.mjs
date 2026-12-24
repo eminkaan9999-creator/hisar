@@ -1956,6 +1956,7 @@ try {
               for (const ad of ['resize', 'scroll'])
                 if (n !== window || ad === 'scroll' || S.kucuk || !S.px) n.dispatchEvent(new Event(ad));
           };
+        koy(screen, 'height', () => 852);
         koy(window, 'innerHeight', () => 852 - S.eksik - (S.kucuk ? S.px : 0));
         koy(window, 'scrollY', () => S.itme);
         koy(vv, 'height', () => 852 - S.eksik - S.px);

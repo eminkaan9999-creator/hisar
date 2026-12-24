@@ -13,7 +13,7 @@ try{
   assert.deepEqual(eksik,[]);await c.close();}
  console.log('PASS mağaza sayfaları: 320, 390 px ve yatay');
  for(const a of apps){
-  let x=await open(IOS,390,844);await x.p.goto(base+`/yukle/${a.yol}/`);await x.p.getByRole('link',{name:'Yükle',exact:true}).click();await x.p.getByText('Ana Ekrana Ekle').waitFor({timeout:20000});assert.equal(new URL(x.p.url()).search,'');
+  let x=await open(IOS,390,844);await x.p.goto(base+`/yukle/${a.yol}/`);await x.p.getByRole('link',{name:'Yükle',exact:true}).click();await x.p.getByText('Ana Ekrana Ekle',{exact:true}).waitFor({timeout:20000});assert.equal(new URL(x.p.url()).search,'');
   if(shot)await x.p.screenshot({path:`${shot}/i_${a.yol}.png`});await x.p.getByText('Yüklemeden aç').click();assert.equal(await x.p.getByText('Yüklemeden aç').count(),0);
   assert.deepEqual(x.eksik,[],a.yol);assert.deepEqual(x.hata,[],a.yol);await x.c.close();
   x=await open(AND,390,844);await x.p.goto(base+`/${a.yol}/?yukle=1`,{waitUntil:'domcontentloaded'});await x.p.getByText('Yüklemeden aç').waitFor();

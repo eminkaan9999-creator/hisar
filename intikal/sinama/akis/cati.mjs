@@ -727,32 +727,46 @@ try {
     // basılıyken açılan pencere: parmak kalkınca oradaki düğmeye basılmış sayılmaz
     await p.waitForTimeout(400);
     await anaEkran(A);
-    const n = await yeri('#anaMenu');
-    await p.evaluate(() => {
-      window.__evet = null;
-      setTimeout(() => {
-        onay('Basılıyken açılan soru', '').then(e => (window.__evet = e));
-        const s = document.querySelector('#ovOnay .sheet');
-        s.style.cssText = 'position:fixed;inset:auto 0 0 0';
-        const b = document.getElementById('onE');
-        b.style.cssText = 'position:fixed;inset:auto 0 0 0;height:220px;z-index:9';
-      }, 200);
-    });
+    const n = await yeri('#anaMenu'),
+      // 0,2 sn sonra "Evet"i parmağın altına gelen bir soru açılır; telefon ondan sonra o kadar süre meşguldür
+      soruGelir = mesgul =>
+        p.evaluate(mesgul => {
+          window.__evet = null;
+          setTimeout(() => {
+            onay('Parmağın altında açılan soru', '').then(e => (window.__evet = e));
+            document.querySelector('#ovOnay .sheet').style.cssText = 'position:fixed;inset:auto 0 0 0';
+            document.getElementById('onE').style.cssText = 'position:fixed;inset:auto 0 0 0;height:220px;z-index:9';
+            for (const t = performance.now(); performance.now() - t < mesgul;);
+          }, 200);
+        }, mesgul),
+      yanitsiz = async ne => {
+        await p.waitForTimeout(200);
+        const altta = await p.evaluate(({ x, y }) => (document.elementFromPoint(x, y).closest('button') || {}).id, n);
+        dogrula(altta === 'onE' && (await acik()) === 'ovOnay', ne + ' soru yanıtlanmamalı: ' + altta + ' · ' + (await acik()));
+        await p.evaluate(() => {
+          document.querySelector('#ovOnay .sheet').style.cssText = '';
+          document.getElementById('onE').style.cssText = '';
+        });
+        // fare ve klavye etkilenmez: bilgisayardaki tıklama hemen geçer
+        await p.click('#onH');
+        await kapanmasini(A, 'ovOnay');
+        dogrula((await p.evaluate(() => window.__evet)) === false, ne + ' soru "Vazgeç"le kapanmalı');
+      };
+    await soruGelir(0);
     await bas(n);
     await p.waitForSelector('#ovOnay.open');
     await p.waitForTimeout(60);
-    const altta = await p.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('button').id, n);
     await kalk();
-    await p.waitForTimeout(200);
-    dogrula(altta === 'onE' && (await acik()) === 'ovOnay', 'basılıyken açılan soru yanıtlanmamalı: ' + altta + ' · ' + (await acik()));
-    await p.evaluate(() => {
-      document.querySelector('#ovOnay .sheet').style.cssText = '';
-      document.getElementById('onE').style.cssText = '';
-    });
-    // fare ve klavye etkilenmez: bilgisayardaki tıklama hemen geçer
-    await p.click('#onH');
-    await kapanmasini(A, 'ovOnay');
-    dogrula((await p.evaluate(() => window.__evet)) === false, 'soru "Vazgeç"le kapanmalı');
+    await yanitsiz('basılıyken açılan');
+    // yavaş telefon: soru açılırken yapılan dokunuş ancak yarım saniye sonra işlenir; soru görülmeden yapılmıştır, yanıt sayılmaz
+    await p.waitForTimeout(400);
+    await soruGelir(600);
+    await new Promise(coz => setTimeout(coz, 330));
+    const giden = [bas(n)]; // yanıtı beklenmez: telefon o an meşguldür
+    await new Promise(coz => setTimeout(coz, 60));
+    giden.push(kalk());
+    await Promise.all(giden);
+    await yanitsiz('telefon meşgulken açılan');
     await parmak.detach();
     hataYok(A);
   });

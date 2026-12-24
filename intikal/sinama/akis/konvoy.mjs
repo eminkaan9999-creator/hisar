@@ -578,7 +578,15 @@ async function aracBolumu(dunya, tarayici) {
   dogrula((await B.depoOku('it_rol')) === 'arac' && (await B.depoOku('it_arac')).plaka === PLAKA_B, 'araç bilgisi telefonda saklanmalı');
   await kartGoster(B);
   await ekran(B, 'arac-kart');
-  await tasmaYok(B, '#arcKart', 'araç kartı');
+  await tasmaYok(B, '#arcKart .katilan', 'araç kartı');
+  // kart kutu değil, ekranın iki kenarına değen şerittir (v264)
+  dogrula(
+    await B.page.evaluate(() => {
+      const r = document.querySelector('#arcKart .katilan').getBoundingClientRect();
+      return Math.abs(r.left) < 1 && Math.abs(r.right - innerWidth) < 1;
+    }),
+    'araç kartı kenardan kenara olmalı'
+  );
   // araç bilgisini düzenle: komutan ve telefon
   await B.page.click(R.duzenle);
   await B.page.waitForSelector(R.pencere + '.open');
@@ -666,7 +674,7 @@ async function kdBolumu(dunya, tarayici) {
   await D.page.waitForFunction(() => /konum gidiyor/.test(document.getElementById('arcKart').textContent), null, { timeout: 15000 });
   await kartGoster(D);
   await ekran(D, 'arac-kart-uzun');
-  await tasmaYok(D, '#arcKart', 'araç kartı (uzun plaka)');
+  await tasmaYok(D, '#arcKart .katilan', 'araç kartı (uzun plaka)');
   dogrula(D.hatalar().length === 0, 'D sayfa hatası: ' + D.hatalar().join(' | '));
   const ekD = 'v' + HESAP.get(KISILER.muhabere).c,
     satD = () => coz(dunya, ekD);

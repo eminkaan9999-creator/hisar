@@ -237,25 +237,35 @@ window.addEventListener('popstate', () => {
    - basılıyken bir katman açıldı ya da kapandıysa o basışınki,
    - katman açılalı 0,3 sn olmadan başlayan dokunuşunki (çift dokunuşun ikincisi: "Durdur"a iki kez dokunan, soruyu görmeden "Evet" demiş olmasın),
    - katman kapanalı 0,3 sn olmadan aynı yere yinelenen dokunuşunki ("Vazgeç"in altından çıkan kutuya basılmış olmasın).
+   Süre, değişen ekranın göründüğü andan sayılır; o ana dek yapılan dokunuş eski ekrana yapılmıştır, nerede olursa olsun sayılmaz. Dokunuşun saati
+   parmağın değdiği andır, işlendiği an değil: yavaş telefonda ekranın açılması yarım saniye sürebilir, o sıradaki dokunuş ancak sonra işlenir.
    Katman = geri tuşuyla kapanan her şey (geriEkle, geriSil). Ana ekranla harita yer değiştirince (562) ve ana düğmenin işi değişince (560) de
    katDegisti(false) denir. Klavye ve betik tıklaması etkilenmez. */
 const DOKUN = { kat: 0, bas: 0, yut: false, x: 0, y: 0, acT: -1e6, kapT: -1e6, kx: 0, ky: 0 };
 function katDegisti(acildi) {
+  const t = acildi ? 'acT' : 'kapT',
+    gorundu = () => {
+      if (DOKUN[t] === Infinity) DOKUN[t] = performance.now();
+    };
   DOKUN.kat++;
-  if (acildi) DOKUN.acT = performance.now();
-  else {
-    DOKUN.kapT = performance.now();
+  DOKUN[t] = Infinity;
+  if (!acildi) {
     DOKUN.kx = DOKUN.x;
     DOKUN.ky = DOKUN.y;
   }
+  requestAnimationFrame(() => setTimeout(gorundu));
+  setTimeout(gorundu, 600); // çizim gelmezse (arkadaki sayfa) dokunuşlar yutulup kalmasın
 }
 addEventListener(
   'pointerdown',
   e => {
-    const an = performance.now();
+    const simdi = performance.now(),
+      gec = simdi - e.timeStamp,
+      an = gec > 0 && gec < 1000 ? e.timeStamp : simdi, // dokunuşa başka saat yazan tarayıcıda işlendiği an
+      kap = an - DOKUN.kapT;
     DOKUN.yut =
       e.pointerType === 'touch' &&
-      (an - DOKUN.acT < 300 || (an - DOKUN.kapT < 300 && Math.hypot(e.clientX - DOKUN.kx, e.clientY - DOKUN.ky) < 40));
+      (an - DOKUN.acT < 300 || kap < 0 || (kap < 300 && Math.hypot(e.clientX - DOKUN.kx, e.clientY - DOKUN.ky) < 40));
     DOKUN.bas = DOKUN.kat;
     DOKUN.x = e.clientX;
     DOKUN.y = e.clientY;

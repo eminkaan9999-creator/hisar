@@ -394,7 +394,7 @@ const aracKonumVar = () => !!AR.ft && Date.now() - AR.ft < 60000 && !konumKapali
 const aracGidiyor = () => aracKonumVar() && navigator.onLine !== false && Date.now() - AR.gitT < 60000;
 // Bunun kısa yazısı (araç kartı; plakayla: ana düğmenin yanındaki satır, 560 anaGuzYaz)
 function aracYazi(plaka) {
-  if (konumKapaliMi()) return plaka ? 'Konum kapalı' : 'konum kapalı, gönderilemiyor'; // izin alındığı an (302)
+  if (konumKapaliMi()) return plaka ? 'Konum kapalı' : 'konum kapalı'; // izin alındığı an (302)
   if (!aracKonumVar()) return 'konum aranıyor…';
   if (!aracGidiyor()) return plaka ? 'Bağlantı yok' : 'bağlantı yok, konum gönderilemiyor';
   const p = plaka && (store.get('it_arac') || {}).plaka;

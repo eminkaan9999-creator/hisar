@@ -269,7 +269,7 @@ await bolum(
     await B.konumHatasi(1);
     await bekle(async () => /Konum kapalı/.test((await yazi()).split(' | ')[2]), { aciklama: 'konum kapalı uyarısı çıkmadı' });
     let y = await yazi();
-    dogrula(/^Konum kapalı \|.*konum kapalı, gönderilemiyor/.test(y) && !/konum gidiyor/.test(y), 'konum kapalıyken: ' + y);
+    dogrula(/^Konum kapalı \|.*Konvoydasınız · konum kapalı/.test(y) && !/konum gidiyor/.test(y), 'konum kapalıyken: ' + y);
     await B.konumHatasi(null);
     await bekle(async () => /konum gidiyor/.test((y = (await yazi()).split(' | ')[0])), {
       zamanAsimi: 20000,

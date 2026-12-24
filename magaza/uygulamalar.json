@@ -1,0 +1,7 @@
+[
+ {"yol":"poligon","ad":"HİSAR Arena","tur":"Oyun","ozet":"Poligon simülatörü","renk":"#b7a5ff","aciklama":"Piyade tüfekleri ve tabancalarla poligonda atış yap, puanını ve rütbeni yükselt. Serbest atış ve farklı oyun modları vardır.","gorsel":["poligon-1"]},
+ {"yol":"tank","ad":"Hisar TEAT","tur":"Eğitim","ozet":"Tank atış eğitim oyunu","renk":"#e0c17f","aciklama":"Komutan, nişancı, doldurucu ya da sürücü ol. Hedefi tanı, doğru komutu ver, ilk atımda vur. Üç boyutlu sürüş simülasyonu da vardır.","gorsel":["tank-1"]},
+ {"yol":"ucangoz","ad":"Hisar Uçan Göz","tur":"Oyun","ozet":"Drone uçuş ve keşif oyunu","renk":"#1fd3c6","aciklama":"Kalkış ve inişten başla, parkurlarda ustalaş, keşif görevlerini tamamla. Telefonu yatay tutarak oynanır.","gorsel":["ucangoz-1"],"yatay":true},
+ {"yol":"tetik","ad":"Hisar Tetik","tur":"Eğitim","ozet":"Atış ve tetik analizi","renk":"#a99bff","aciklama":"Tetik çekişini, nişan hattı kaymasını ve sık yapılan hataları gösterir. Sensörle ya da sensörsüz alıştırmalarla kullanılır.","gorsel":["tetik-1","tetik-2"]},
+ {"yol":"altin","ad":"Hisar Altın","tur":"Araç","ozet":"Canlı altın ve döviz fiyatları","renk":"#e9c04a","aciklama":"Gram altın, dolar ve euro fiyatlarını gösterir, hesaplama yapar. Fiyatlar kendiliğinden yenilenir. Yatırım tavsiyesi değildir.","gorsel":["altin-1"],"yatay":true}
+]

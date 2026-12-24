@@ -1,0 +1,34 @@
+# Uygulamalar değişince Hisar Uygulamalar mağazasını yeniden derler; Render "magaza" dalını yayınlar.
+name: Hisar Uygulamalar mağazası
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['magaza/**', 'altin/**', 'poligon/**', 'tank/**', 'tetik/**', 'ucangoz/**', 'shared/**', 'three.min.js', '.github/workflows/magaza.yml']
+permissions:
+  contents: write
+concurrency:
+  group: magaza
+jobs:
+  derle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Kaynağı al, derle ve yayın dalını yenile
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          URL="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git clone -q --depth 1 --filter=blob:none --no-checkout "$URL" kaynak
+          cd kaynak
+          git sparse-checkout set magaza altin poligon tank tetik ucangoz shared
+          git checkout -q "$GITHUB_SHA" 2>/dev/null || git checkout -q main
+          python3 magaza/derle.py "$RUNNER_TEMP/magaza"
+          cd "$RUNNER_TEMP/magaza"
+          git init -q -b magaza
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -qm "Mağaza: ${GITHUB_SHA::7}"
+          git push -qf "$URL" magaza

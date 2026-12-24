@@ -1179,6 +1179,121 @@ try {
     hataYok(A);
   });
 
+  /* Açılan pencere açıldığı yerde kalır (v264): listesi sonradan gelen ya da dokununca uzayan pencere tam sayfadır, alttan açılan pencerenin boyu
+     değişmez. Önceden akaryakıt listesi gelince pencere 106 px uzuyor, "Diğer bilgiler"e basınca düğme parmağın altından 336 px kaçıyordu */
+  await bolum('boy', async () => {
+    const p = A.page,
+      ust = s => p.evaluate(s => Math.round(document.querySelector(s).getBoundingClientRect().top), s),
+      // pencere açılırken ve içi gelirken çizilen her karede kapsayanı ve ✕'i aynı yerde
+      izle = async (id, ac, geldi) => {
+        const dur = await kareleriIzle(A, ['#' + id + ' .sheet', '#' + id + ' .p-kapat']);
+        await ac();
+        await p.waitForSelector('#' + id + '.open');
+        await geldi();
+        const K = (await dur()).filter(k => !/yok/.test(k));
+        dogrula(K.length === 1, id + ' açıldıktan sonra oynadı: ' + K.join(' → '));
+      },
+      // penceredeki bir şeye dokununca ne pencere ne dokunulan şey yer değiştirir
+      bas = async (id, s) => {
+        await p.locator(s).scrollIntoViewIfNeeded();
+        const once = [await ust('#' + id + ' .sheet'), await ust(s)];
+        await dokun(A, s);
+        await kare(A);
+        const sonra = [await ust('#' + id + ' .sheet'), await ust(s)];
+        dogrula(once.join() === sonra.join(), id + ': ' + s + ' dokununca oynadı (pencere, düğme): ' + once + ' → ' + sonra);
+      };
+    // ağ yavaşken: araçlar pencere açıldıktan sonra okunur
+    sunucu.gecikme = 500;
+    await A.yenile();
+    await anaEkran(A);
+    await izle(
+      'ovKd',
+      () => dokun(A, '#anaIzle'),
+      () => p.waitForFunction(() => document.getElementById('kdIc').firstChild && !document.querySelector('#kdIc .donen'))
+    );
+    sunucu.gecikme = 0;
+    await pencereKapat(A, 'ovKd');
+    await izle(
+      'ovKat',
+      () => dokun(A, '.ev-is[data-is=yakit]'),
+      () => p.waitForFunction(() => document.getElementById('katListe').firstChild && !document.querySelector('#katListe .donen'))
+    );
+    await pencereKapat(A, 'ovKat');
+    await menuSec(A, 'bAracKatil', { yol: 'cekmece' });
+    await bas('ovArac', '#arcDiger summary');
+    dogrula(await p.isVisible('#arcGorev'), '"Diğer bilgiler" açılmadı');
+    await pencereKapat(A, 'ovArac');
+    await menuSec(A, 'bIzci', { yol: 'cekmece' });
+    await bas('ovIzci', '#ovIzci summary');
+    await pencereKapat(A, 'ovIzci');
+    // asistan: sohbet uzadıkça pencere yukarı uzamaz, örnek sözler yerinde kalır
+    await p.evaluate(() => asPanelAc());
+    for (const no of [0, 1, 2]) {
+      await bas('asPanel', '#asCipler [data-no="' + no + '"]');
+      await bekle(() => p.evaluate(n => document.querySelectorAll('#asAkis .balon:not(.giden):not(.as-gecici)').length > n, no), {
+        aciklama: 'asistan ' + (no + 1) + '. sözü yanıtlamadı'
+      });
+    }
+    await resim(A, 'boy', 'asistan');
+    await pencereKapat(A, 'asPanel');
+    await haritaAc(A);
+    // yol tarifi hazırlanırken alttaki parça: yol hesaplanınca ve adımlar açılınca yukarı uzamaz
+    sunucu.gecikme = 500;
+    const dur = await kareleriIzle(A, ['#ytAlt', '#ytKapat2']);
+    await p.evaluate(ll => ytAc({ ad: 'Kuyubaşı', ll }), [39.62, 34.81]);
+    await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
+    sunucu.gecikme = 0;
+    const K = (await dur()).filter(k => !/yok/.test(k));
+    dogrula(K.length === 1, 'yol tarifinin alttaki parçası yol hesaplanınca oynadı: ' + K.join(' → '));
+    const adim = async () => [await ust('#ytAlt'), await ust('#ytAdim summary')].join();
+    await p.locator('#ytAdim summary').scrollIntoViewIfNeeded();
+    const once = await adim();
+    await dokun(A, '#ytAdim summary');
+    await p.waitForSelector('#ytAdimIc > *');
+    dogrula((await adim()) === once, 'adımlar açılınca oynadı (parça, düğme): ' + once + ' → ' + (await adim()));
+    await resim(A, 'boy', 'yol-tarifi');
+    await p.evaluate(() => ytKapat());
+    await intikalBaslat(A, { panelKucuk: true });
+    await p.evaluate(() => molaSor());
+    await p.waitForSelector('#ovMola.open');
+    await bas('ovMola', '#molaTur [data-tur=kon]');
+    await bas('ovMola', '#molaTur [data-tur=mola]');
+    await resim(A, 'boy', 'mola');
+    // soluk duran kalkış saatine dokunmak Konaklama'yı seçer
+    await dokun(A, '#molaSaat');
+    await p.waitForSelector('#molaTur [data-tur=kon][aria-checked=true]');
+    await pencereKapat(A, 'ovMola');
+    await intikalDurdur(A);
+    // açılır bölüm yalnız tam sayfada olur (bu ana dek kurulan bütün pencereler)
+    const acilir = await p.evaluate(() =>
+      [...document.querySelectorAll('.ov:not([data-tur=tam]) details')].map(
+        e => e.closest('.ov').id + ': ' + e.textContent.trim().slice(0, 30)
+      )
+    );
+    dogrula(!acilir.length, 'altta açılan pencerede açılır bölüm: ' + acilir.join(' · '));
+    // yatay telefonda sayfanın başlığı ve alt çubuğu iki kenara uzanır; yazısı çentiğin payında kalmaz
+    const pay = await p.addStyleTag({ content: ':root{--ga-sol:59px!important;--ga-sag:59px!important;--ga-alt:21px!important}' });
+    await p.setViewportSize({ width: 852, height: 393 });
+    await p.evaluate(() => document.getElementById('bRapor').click());
+    await p.waitForSelector('#ovRapor.open');
+    const kenar = await p.evaluate(() =>
+      ['.p-bas', '.p-alt', '.p-baslik', '.p-kapat'].map(s => {
+        const r = document.querySelector('#ovRapor ' + s).getBoundingClientRect();
+        return [r.left, innerWidth - r.right].map(Math.round);
+      })
+    );
+    dogrula(
+      kenar[0].join() === '0,0' && kenar[1].join() === '0,0' && kenar[2][0] >= 59 && kenar[3][1] >= 59,
+      'yatay sayfanın başlığı, alt çubuğu, yazısı ve ✕ (soldan, sağdan): ' + JSON.stringify(kenar)
+    );
+    await resim(A, 'boy', 'yatay');
+    await pencereKapat(A, 'ovRapor');
+    await p.setViewportSize({ width: 390, height: 844 });
+    await pay.evaluate(s => s.remove());
+    await anaEkran(A);
+    hataYok(A);
+  });
+
   await bolum('gostergeler', async () => {
     const p = A.page;
     await anaEkran(A);
@@ -1842,9 +1957,11 @@ try {
     dogrula(kok === 'none none none', 'sayfanın kökü esnememeli (00-temel.css): ' + kok);
     // basılı tutunca telefon çubuktaki yazıyı seçip üstüne kendi menüsünü açmaz (31)
     const secilen = await p.evaluate(() =>
-      ['#evAd', '#ybKm', '#ybTarif', '#navEta', '#navHiz', '#map', '#sarjE', '#ytNav', '.p-baslik'].filter(
-        x => document.querySelector(x) && getComputedStyle(document.querySelector(x)).userSelect !== 'none'
-      )
+      ['#evAd', '#ybKm', '#ybTarif', '#navEta', '#navHiz', '#map', '#sarjE', '#ytNav', '.p-baslik'].filter(x => {
+        const e = document.querySelector(x),
+          c = e && getComputedStyle(e);
+        return c && (c.webkitUserSelect || c.userSelect) !== 'none'; // WebKit yalnız ön ekli adını bilir
+      })
     );
     dogrula(!secilen.length, 'basılı tutunca yazısı seçilen: ' + secilen);
     await bak('ana ekran');

@@ -115,7 +115,7 @@ function kdAnahtar(o) {
 }
 // "Konvoy durumu" penceresini açar ("Konvoyu izle" kapısı, 560); liste açıkken her araç okunuşunda yenilenir
 function kdAc() {
-  const ov = formPencereKur({ id: 'ovKd', tur: 'alt', baslik: 'Konvoy durumu', dinle: { click: kdTik } });
+  const ov = formPencereKur({ id: 'ovKd', tur: 'tam', baslik: 'Konvoy durumu', dinle: { click: kdTik } });
   if (!$('kdIc')) ov.querySelector('.p-govde').innerHTML = '<div id="kdIc"></div>';
   kdCiz();
   pencereAc(ov);

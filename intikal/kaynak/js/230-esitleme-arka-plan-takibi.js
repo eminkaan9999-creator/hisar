@@ -532,12 +532,9 @@ function izciDurYaz() {
         : IZ.kurT
           ? 'Konum bekleniyor. Traccar açıkken biraz yürüyün ya da bir dakika bekleyin.'
           : 'Henüz konum gelmedi. Aşağıdaki dört adımı yapın.'
-      : (iyi ? 'Çalışıyor. ' : 'Bir süredir konum gelmiyor; Traccar’da izleme açık mı bakın. ') +
-          'Son konum saat ' +
-          hm(K.t) +
-          ' (' +
-          kdOnce(K.t) +
-          ')'
+      : iyi
+        ? 'Çalışıyor. Son konum ' + saatGun(K.t) + ' (' + kdOnce(K.t) + ')'
+        : 'Konum gelmiyor; Traccar’da izleme açık mı bakın. Son konum ' + saatGun(K.t)
   );
   const kutu = $('izDurum');
   sinifYaz(kutu, 'olumlu', iyi);

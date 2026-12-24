@@ -87,6 +87,11 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
     bilinmezken de bant kısalmaz (`.surucu`). Önceden tarif değiştikçe bant 60 px'e kadar uzayıp kısalıyor, altındaki her şey oynuyordu. "Yola çık"ta tarif ilk
     konumu beklemez (512 `ygBen`), paylaşım bitince öneri şeridi ekranla birlikte kalkar (560 `anaYolYaz`). Sınama: `cati.mjs gostergeler`
     (`kareleriIzle`: çizilen her karede parçaların yeri), `yonlendirme.mjs ekran`.
+  - **Açılan pencere açıldığı yerde kalır** (v264): alta yapışık pencerenin (`alt`, `orta`) boyu içeriği kadardır; listesi sonradan gelirse, içinde bir
+    bölüm açılırsa ya da yazısı bir satır uzarsa başlığı, ✕'i ve parmağın altındaki düğme yukarı kaçar (akaryakıt listesi gelince 106 px, "Diğer
+    bilgiler"de 336 px kaçıyordu). Listesi sonradan gelen, `.acilir` bölümü ya da uzun formu olan pencere `tam`dır; altta yalnız kısa ve boyu değişmeyen
+    seçim durur. "Mola ver"de konaklamanın alanları molada da yerindedir, soluktur (252); asistanın (95) ve yol tarifi hazırlanırken alttaki parçanın
+    (45 `.yt-alt`) boyu sabittir, içi kayar. Yatayda tam sayfanın başlığı ve alt çubuğu ekranın iki kenarına uzanır (20). Sınama: `cati.mjs boy`.
   - **Hiçbir şey lastik gibi esnemez** (v264): iPhone'da boş bir yer çekilince bütün ekran, sonuna gelinen liste esneyip geri geliyordu. Safari sayfanın
     `overscroll-behavior` kuralını `html`den okur, kural yalnız `body`deydi. Şimdi kökte ve kaydırılan her alandadır: `overflow: auto` yazılan kurala
     `overscroll-behavior: none`, yatay sıraya yalnız `overscroll-behavior-x: none` (öbürü listeyi parmakla kaydırtmaz); eksiğini `denet.mjs` yakalar. Yeni

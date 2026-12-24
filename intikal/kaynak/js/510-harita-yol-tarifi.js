@@ -500,17 +500,21 @@ function ytPinCiz() {
     );
   });
 }
-// Haritayı yola sığdırır; üst ve alt katmanın kapladığı yer boşluk sayılır
+// Haritayı yola sığdırır: yol, üst parça ile alttaki (yatay telefonda sağdaki) parçanın arasında görünen haritanın ortasında durur
 function ytSigdir(g) {
   try {
     const mr = map.getContainer().getBoundingClientRect(),
       u = $('ytUst').getBoundingClientRect(),
-      a = $('ytAlt').getBoundingClientRect();
-    let ust = Math.max(0, u.bottom - mr.top) + 24,
-      alt = Math.max(0, mr.bottom - a.top) + 24;
-    if (mr.height - ust - alt < 96) ust = alt = 24;
+      a = $('ytAlt').getBoundingClientRect(),
+      yan = a.top <= mr.top + 1; // yatay: sağ sütun
+    let ust = Math.max(0, u.bottom - mr.top),
+      alt = yan ? 0 : Math.max(0, mr.bottom - a.top);
+    const sag = yan ? Math.max(0, mr.right - a.left) : 0,
+      bos = mr.height - ust - alt,
+      pay = bos < 144 ? 10 : 24; // küçük telefonda görünen şerit dardır
+    if (bos < 56) ust = alt = 0;
     haritaDur();
-    map.fitBounds(L.latLngBounds(g), { paddingTopLeft: [24, ust], paddingBottomRight: [70, alt], maxZoom: 16 });
+    map.fitBounds(L.latLngBounds(g), { paddingTopLeft: [40, ust + pay], paddingBottomRight: [sag + 40, alt + pay], maxZoom: 16 });
   } catch (_) {}
 }
 // Seçenek yollardan birini seçer

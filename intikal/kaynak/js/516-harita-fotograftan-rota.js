@@ -47,7 +47,7 @@ function frBasla() {
 // Fotoğrafı küçültür (en uzun kenar 2000 px; okuma hızı) ve okur
 async function frIsle(dosya) {
   const ov = pencereKur('ovFoto', {
-    tur: 'alt',
+    tur: 'tam',
     sinif: 'foto-rota',
     baslik: 'Fotoğraftan güzergah',
     govde: '<div id="frGovde"></div>',

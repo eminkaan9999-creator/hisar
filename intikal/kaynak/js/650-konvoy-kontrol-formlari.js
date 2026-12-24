@@ -212,7 +212,7 @@ function formSablonAc() {
   }
   const ov = formPencereKur({
     id: 'ovFormSablon',
-    tur: 'alt',
+    tur: 'tam',
     baslik: 'Form şablonları',
     dinle: {
       click: formSablonTik,

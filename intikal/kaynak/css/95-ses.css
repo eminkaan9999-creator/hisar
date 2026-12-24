@@ -1,6 +1,15 @@
 /* ses alanının ekrana özel kuralları (önek ve kurallar: TASARIM.md) */
 
-/* ── HİSAR Asistan penceresi ── */
+/* ── HİSAR Asistan penceresi ── boyu hep aynıdır: söz geldikçe yukarı uzamaz, sohbet içinde kayar; örnek sözler de hep yazı alanının
+   üstündedir (v264) */
+#asPanel > .sheet {
+  height: min(100%, calc(460px + var(--ga-alt)));
+}
+#asPanel .cipler {
+  flex: none;
+  margin-inline: 0;
+  padding-block: var(--b2);
+}
 .as-govde {
   display: flex;
   flex-direction: column;

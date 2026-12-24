@@ -190,7 +190,8 @@ body.yolYerVar .ara-cipler > [data-yol] {
 }
 
 /* ───────────── Yol tarifi: alt katman (özet, seçenekler, eylemler) ───────────── */
-/* ekranın altına yapışıktır; alttaki parçaların (çubuk, güzergah satırı, dört iş) hepsini örter */
+/* ekranın altına yapışıktır; alttaki parçaların (çubuk, güzergah satırı, dört iş) hepsini örter. Boyu hep aynıdır: yol hesaplanınca, seçenekler
+   gelince ya da adımlar açılınca yukarı uzamaz, içi kayar (v264); üç seçenekte "Başla" kaydırmadan görünür */
 .yt-alt {
   position: fixed;
   z-index: var(--z-gezinme);
@@ -199,8 +200,8 @@ body.yolYerVar .ara-cipler > [data-yol] {
   left: 0;
   display: flex;
   flex-direction: column;
+  height: min(58%, calc(405px + var(--ga-alt)));
   min-height: calc(var(--gezinme-y) + var(--ga-alt) + var(--cubuk));
-  max-height: 58%;
   padding: 0 var(--ga-sag) var(--ga-alt) var(--ga-sol);
   border-top: 1px solid var(--cizgi);
   background: var(--panel-ort);
@@ -554,8 +555,8 @@ body.ytYolda .hrt-gps {
     top: 0;
     left: auto;
     width: var(--yan);
+    height: auto;
     min-height: 0;
-    max-height: none;
     padding-top: var(--ga-ust);
     padding-left: 0;
     border-top: 0;

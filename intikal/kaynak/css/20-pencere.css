@@ -45,6 +45,11 @@
 .ov[data-tur=tam]>.sheet{max-width:none;height:100%;padding-top:0}
 .ov[data-tur=tam] .p-bas{min-height:calc(var(--ustbaslik-y) + var(--ga-ust));padding-top:var(--ga-ust);border-bottom:0}
 .ov[data-tur=tam] .p-bas,.menu-cekmece>.cekmece-bas{--yazi:#fff;--yazi-2:#dfe7f4;--yazi-3:#b3c1d8;--vurgu:#ecd291;--vurgu-acik:#ecd291;--altin:#ecd291;--kehribar:#ffc07f;--kirmizi:#ffaaa5;--yesil:#86dfaa;--mavi:#a9cdf5;--yuzey-2:rgba(255,255,255,.1);--yuzey-3:rgba(255,255,255,.14);--yuzey-4:rgba(255,255,255,.2);--kutu:rgba(255,255,255,.12);--kutu-golge:none;--cizgi:rgba(255,255,255,.16);--cizgi-2:rgba(255,255,255,.28);background:var(--ust-zemin);color:#fff}
+/* yatay telefonda çentiğin payı başlığın ve alt çubuğun içinde kalır: rengi ve çizgisi ekranın iki kenarına uzanır, ortada duran bir kutu gibi görünmez */
+.ov[data-tur=tam] :is(.p-bas,.p-alt,.yazma){margin-right:calc(var(--ga-sag)*-1);margin-left:calc(var(--ga-sol)*-1)}
+.ov[data-tur=tam] .p-bas{padding-right:calc(6px + var(--ga-sag));padding-left:calc(var(--kenar) + var(--ga-sol))}
+.ov[data-tur=tam] .p-alt{padding-right:calc(var(--kenar) + var(--ga-sag));padding-left:calc(var(--kenar) + var(--ga-sol))}
+.ov[data-tur=tam] .yazma{padding-right:calc(var(--b2) + var(--ga-sag));padding-left:calc(var(--b2) + var(--ga-sol))}
 /* ── Tür: onay ve uyarı kutusu (altta, düğmeleri parmağın altında) ── */
 .ov[data-tur=orta] .p-bas{border-bottom:0;padding-top:12px;min-height:0}
 .ov[data-tur=orta] .p-govde{padding:var(--b1) var(--kenar) var(--b4);font-size:var(--y15);line-height:1.45;color:var(--yazi-2)}

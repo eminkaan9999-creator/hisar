@@ -501,6 +501,13 @@ function molaSor(kon, gece) {
       MOLA.tur = b.dataset.tur;
       molaCiz();
     });
+    // soluk duran kalkış alanına dokunmak Konaklama'yı seçer (hangi olayın geleceği telefona göre değişir)
+    for (const olay of ['focusin', 'click', 'change'])
+      $('molaKalkis').addEventListener(olay, () => {
+        if (MOLA.tur === 'kon') return;
+        MOLA.tur = 'kon';
+        molaCiz();
+      });
     $('molaBasla').onclick = molaBasla;
   }
   const t = new Date(m ? (gece > 1 ? konakOneri(m.ts) : konakKalkis(m)) : konakOneri(Date.now())),
@@ -534,8 +541,9 @@ function molaCiz() {
   $('molaTur')
     .querySelectorAll('[data-tur]')
     .forEach(b => b.setAttribute('aria-checked', String(b.dataset.tur === MOLA.tur)));
-  gizle($('molaKalkis'), !kon);
-  gizle($('molaPlan'), !kon || !konakPlanlanir());
+  // alanlar molada da yerindedir (pencere boy değiştirmesin), yalnız soluktur; dokununca Konaklama seçilir
+  sinifYaz($('molaIc'), 'mola-soluk', !kon);
+  gizle($('molaPlan'), !konakPlanlanir());
   yaz($('molaPlan').firstChild, MOLA.kip === 'kalkis' ? 'Sonraki gecenin yeri' : 'Gece başka bir yerde kalınacak');
   yaz(
     $('molaBasla'),

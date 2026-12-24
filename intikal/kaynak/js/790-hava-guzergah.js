@@ -215,7 +215,7 @@ function hzcListe() {
 }
 // Güzergahta hava penceresini açar (bir kez kurulur)
 function hzcAc() {
-  const ov = pencereKur('ovHvz', { tur: 'alt', baslik: 'Güzergahta hava' });
+  const ov = pencereKur('ovHvz', { tur: 'tam', baslik: 'Güzergahta hava' });
   if (!ov._hz) {
     ov._hz = 1;
     ov.querySelector('.p-govde').innerHTML = '<p class="dipnot" id="hzAlt"></p><div class="ub-3" id="hzT"></div>';

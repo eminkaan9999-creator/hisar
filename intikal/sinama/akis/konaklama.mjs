@@ -366,18 +366,21 @@ await bolum(
     await surus(t, C, { dan: 0, a: 9000, hiz: 25, adimSn: 15 });
     await bekleyis(t, yolNoktasi(C, 9000).ll, { dk: 2 });
     await sarjdanCik(t);
-    const onaySay = () => t.page.evaluate(() => document.querySelectorAll('#ovOnay.open').length);
+    const onaySay = () => t.page.evaluate(() => document.querySelectorAll('#ovOnay.open').length),
+      soluk = t => t.page.evaluate(() => +getComputedStyle(document.getElementById('molaKalkis')).opacity < 0.6);
     // kapatılan pencere bir şey yazmaz
     await t.page.click('#bMolaVer');
     await t.page.waitForSelector('#ovMola.open');
     dogrula((await yazi(t, 'molaBasla')) === 'Molayı başlat', 'pencere Mola seçili açılmalı: ' + (await yazi(t, 'molaBasla')));
-    dogrula(await t.page.isHidden('#molaKalkis'), 'molada kalkış saati sorulmamalı');
+    // molada kalkış saati sorulmaz: alanlar soluk durur (yerleri hep ayrılır, pencere boy değiştirmez: v264)
+    dogrula((await soluk(t)) && (await t.page.isVisible('#molaKalkis')), 'molada kalkış alanları yerinde ve soluk olmalı');
     await pencereKapat(t, 'ovMola');
     dogrula(!(await mola(t)).length, 'pencere kapatılınca mola yazıldı');
     // Konaklama seçilince kalkış çıkar: yarın 08.00
     await t.page.click('#bMolaVer');
     await t.page.waitForSelector('#ovMola.open');
     await t.page.click('#molaTur [data-tur="kon"]');
+    dogrula(!(await soluk(t)), 'Konaklama seçilince kalkış alanları soluk kalmamalı');
     const g = await t.page.evaluate(() => [
       document.getElementById('molaGun').selectedOptions[0].textContent,
       document.getElementById('molaSaat').value,

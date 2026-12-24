@@ -1190,12 +1190,7 @@ function asPanelKur() {
   $('asCipler').innerHTML = AS_IPUCU.map(
     (x, i) => '<button type="button" class="cip" data-is="ornek" data-no="' + i + '">' + esc(x) + '</button>'
   ).join('');
-  yaz(
-    $('asBosMetin'),
-    sr
-      ? 'Mikrofona dokunup konuşun ya da yazın. Örneğin: “Sıradaki nokta”, “Ne zaman varırız”.'
-      : 'Yazarak sorun ya da aşağıdaki örneklerden birine dokunun.'
-  );
+  yaz($('asBosMetin'), sr ? 'Mikrofona dokunup konuşun ya da yazın.' : 'Yazarak sorun ya da aşağıdaki örneklerden birine dokunun.');
   gizle($('asMik'), !sr);
   asBasKonusBagla($('asMik'));
   ov.addEventListener('click', e => {
@@ -1242,7 +1237,7 @@ function asPanelKur() {
   });
   ov.addEventListener('pencere:acildi', () => {
     asHatirlarCiz();
-    asAsagi();
+    if ($('asAkis').firstChild) asAsagi(); // sohbet yokken içerik baştan görünür
   });
   ov.addEventListener('pencere:kapandi', asKapandi);
 }

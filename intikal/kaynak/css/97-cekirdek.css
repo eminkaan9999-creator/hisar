@@ -177,7 +177,11 @@
   color: var(--yazi);
 }
 
-/* kilitliyken konum: adımların açıklaması ve biten adım */
+/* kilitliyken konum: son konumun yazısı (yanıt gelince ikinci satıra taşar; yeri baştan ayrılır), adımların açıklaması ve biten adım */
+#izDurum {
+  align-items: center;
+  min-height: calc(2.8em + 2 * var(--b3));
+}
 .iz-adim > li > span {
   display: block;
   font-size: var(--y13);
@@ -262,4 +266,9 @@
 }
 .mola-kalkis {
   margin-top: var(--b4);
+}
+/* "Mola" seçiliyken konaklamanın alanları yerinde, soluk durur: "Konaklama"ya basınca pencere uzayıp dokunulan kutu yukarı kaçmasın (v264) */
+.mola-soluk > .mola-kalkis,
+.mola-soluk > #molaPlan {
+  opacity: 0.4;
 }

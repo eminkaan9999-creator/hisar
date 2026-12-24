@@ -485,7 +485,11 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   min-width: 0;
 }
 
-/* ── Çevrimdışı harita penceresi ── */
+/* ── Çevrimdışı harita penceresi ── durum yazısı bir ile üç satır arasında değişir: altındakiler oynamasın */
+#otoKutu {
+  align-items: center;
+  min-height: calc(4.2em + 2 * var(--b3));
+}
 .cvd-cubuk {
   margin-top: var(--b2);
 }

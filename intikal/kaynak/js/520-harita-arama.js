@@ -610,7 +610,7 @@ function araCiz(d) {
     }
     if (!durum && hepsi.length) durum = hepsi.length + net.length + ' sonuç';
   }
-  htmlYaz($('mAraSon'), h);
+  listeYaz($('mAraSon'), h);
   yaz($('araDurum'), durum);
 }
 // Sonuç listesine dokunuş: seç, yeniden dene, geçilen noktaları aç/kapa

@@ -614,28 +614,32 @@ async function araBolumu(dunya, A) {
     };
   };
   /* Listenin her karede görülen hâllerini yazar; dönen işlev bitirip denetler: aranan söz (soz) göründükten sonra her hâl bir öncekinin
-     satırlarıyla, aynı yerlerde başlar */
+     satırlarıyla, aynı yerlerde başlar. Satırların düğümü de aynı kalır: iPhone, parmak basılıyken düğümü yenilenen satırı açmaz. */
   const halleri = async kutu => {
     await p.evaluate(k => {
       const S = (window.__hal = []);
       window.__halDur = false;
       const bak = () => {
-        const L = [...document.querySelectorAll(k)].map(
-          b => b.querySelector('.satir-ad').textContent + ' ' + Math.round(b.getBoundingClientRect().top)
-        );
-        if (L.join() !== (S[S.length - 1] || []).join()) S.push(L);
+        const B = [...document.querySelectorAll(k)],
+          L = B.map(b => b.querySelector('.satir-ad').textContent + ' ' + Math.round(b.getBoundingClientRect().top));
+        if (!S.length || L.join() !== S[S.length - 1].L.join()) S.push({ L, B });
         if (!window.__halDur) requestAnimationFrame(bak);
       };
       bak();
     }, kutu);
     return async (soz, ne) => {
-      const T_ = await p.evaluate(() => ((window.__halDur = true), window.__hal.filter(L => L.length))),
-        i0 = T_.findIndex(L => L.some(x => x.includes(soz))),
-        H = i0 < 0 ? [] : T_.slice(i0);
+      const { H, ayni } = await p.evaluate(w => {
+        window.__halDur = true;
+        const S = window.__hal,
+          i0 = S.findIndex(h => h.L.some(x => x.includes(w))),
+          H = i0 < 0 ? [] : S.slice(i0);
+        return { H: H.map(h => h.L), ayni: H.every((h, i) => !i || H[i - 1].B.every((b, j) => b === h.B[j])) };
+      }, soz);
       dogrula(
         H.length > 1 && H.every((L, i) => !i || L.slice(0, H[i - 1].length).join() === H[i - 1].join()),
         ne + ': ' + H.map(L => L.join(' | ')).join(' → ')
       );
+      dogrula(ayni, ne + ': satırlar yerinde ama düğümleri yenilendi');
     };
   };
   internet('qzv', 2600, ['Uydurma Köyü', 'Uydurma Mahallesi']);

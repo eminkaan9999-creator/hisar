@@ -449,6 +449,22 @@ try {
     await bekle(async () => !(await sayfaDurum(A)).ortala, { aciklama: '"Araca dön" sadeleşmedi' });
     d = await sayfaDurum(A);
     dogrula(d.takip === 'true', 'Araca dön takibi açmadı: ' + JSON.stringify(d));
+    /* Harita yakınlık değiştirirken değen parmak da onu tutar (v264): Leaflet yakınlaşma sürerken başlayan kaydırmayı yok sayıyor, sürücünün
+       parmağı boşa gidiyordu. Yakınlaşma burada yavaşlatılır ki parmak hep onun içinde değsin. */
+    await p.evaluate(() => {
+      const asil = window.setTimeout;
+      window.setTimeout = (f, ms, ...r) => asil(f, ms === 250 ? 2500 : ms, ...r);
+      window.__sureyiGeriVer = () => (window.setTimeout = asil);
+    });
+    const yavas = await p.addStyleTag({ content: '.leaflet-zoom-anim .leaflet-zoom-animated{transition-duration:2.5s!important}' });
+    await p.mouse.dblclick(...yol[0]);
+    await p.waitForSelector('#map .leaflet-zoom-anim', { state: 'attached' });
+    await dokunSurukle(A, yol[0], yol[1], { adim: 8, sure: 300 });
+    await bekle(async () => (await sayfaDurum(A)).ortala, { aciklama: 'harita yakınlaşırken başlayan kaydırma yok sayıldı' });
+    await yavas.evaluate(e => e.remove());
+    await p.evaluate(() => window.__sureyiGeriVer());
+    await dokun(A, '#fOrtala');
+    await bekle(async () => !(await sayfaDurum(A)).ortala, { aciklama: '"Araca dön" ikinci kez sadeleşmedi' });
     await A.konumAyarla(...boyunca(D1 + 600), { dogruluk: 6, hiz: 20, yon: YON });
     await uyu(2500);
     const arac = await kutu(A, '.hrt-arac');

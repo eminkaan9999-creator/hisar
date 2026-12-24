@@ -1,4 +1,9 @@
 // ---- Harita ----
+/* Parmak haritaya değdiği anda süren yakınlaşma (0,25 sn) biter (v264): Leaflet o sırada başlayan kaydırmayı da iki parmakla yakınlaştırmayı da
+   yok sayıyor, yolda kendiliğinden yakınlık değiştiren haritaya dokunan sürücünün parmağı boşa gidiyordu. Bütün haritalar için. */
+L.Map.addInitHook(function () {
+  this.getContainer().addEventListener('pointerdown', () => this._animatingZoom && this._onZoomTransitionEnd(), true);
+});
 const map = L.map('map', {
   zoomControl: false,
   preferCanvas: true,

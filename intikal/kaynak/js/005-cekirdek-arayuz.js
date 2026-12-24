@@ -44,6 +44,24 @@ function htmlYaz(el, html) {
   el.innerHTML = html;
   return true;
 }
+/* Sonradan satır eklenen listeyi yazar; değişmeyen satırların düğümü yerinde kalır. iPhone, parmak basılıyken düğümü yenilenen
+   satırın dokunuşunu saymaz: geç gelen sonuç, tam o anda basılan satırı yutmasın. */
+function listeYaz(el, html) {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  const esle = (eski, yeni) => {
+    const E = [...eski.childNodes],
+      Y = [...yeni.childNodes];
+    Y.forEach((y, i) => {
+      const e = E[i];
+      if (!e) eski.append(y);
+      else if (e.className === 'liste' && y.className === 'liste') esle(e, y);
+      else if (!e.isEqualNode(y)) e.replaceWith(y);
+    });
+    E.slice(Y.length).forEach(e => e.remove());
+  };
+  esle(el, t.content);
+}
 function gizle(el, gizli) {
   if (el && el.hidden !== !!gizli) el.hidden = !!gizli;
 }

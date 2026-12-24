@@ -527,7 +527,7 @@ function yerCiz(d, L, baslik, ust) {
   });
   kapa();
   d.L = L;
-  d.kutu.innerHTML = h.join('');
+  listeYaz(d.kutu, h.join(''));
 }
 // Durum satırı (aranıyor, bağlantı yok, sonuç yok…)
 function yerDurum(metin, sim, donen) {

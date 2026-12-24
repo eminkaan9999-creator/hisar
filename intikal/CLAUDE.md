@@ -90,7 +90,8 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   - **Hiçbir şey lastik gibi esnemez** (v264): iPhone'da boş bir yer çekilince bütün ekran, sonuna gelinen liste esneyip geri geliyordu. Safari sayfanın
     `overscroll-behavior` kuralını `html`den okur, kural yalnız `body`deydi. Şimdi kökte ve kaydırılan her alandadır: `overflow: auto` yazılan kurala
     `overscroll-behavior: none`, yatay sıraya yalnız `overscroll-behavior-x: none` (öbürü listeyi parmakla kaydırtmaz); eksiğini `denet.mjs` yakalar. Yeni
-    harita `bounceAtZoomLimits: false` ile kurulur. Sınama: `cati.mjs iphone`.
+    harita `bounceAtZoomLimits: false` ile kurulur. Çubuktaki, banttaki yazı da basılı tutunca seçilmez (31 `user-select`): telefonun seçim tutamaçları ve
+    menüsü ekranın üstünde yüzüyordu; ayrıntılardaki ve pencerelerdeki yazı seçilir. Sınama: `cati.mjs iphone`.
   - **Yazı yazarken sayfa yerinden oynamaz** (v264, 005 `KLV`): alttaki bir alana dokununca iPhone bütün sayfayı yukarı iter, başlık ve ✕ ekrandan
     çıkardı. Sayfa yerine alınır, itildiği kadarı alanın durduğu listeye geçer, pencere klavyenin üstünde biter. Klavyenin boyu kökte `--klavye` (px) ve
     `.klavyede` olarak durur, bütün pencereler ondan kısalır: yeni pencereye ayrı klavye ölçümü yazılmaz (`#app`ten ölçülür; iPhone uygulamasında

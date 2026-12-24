@@ -1840,6 +1840,13 @@ try {
       return [c.overscrollBehaviorX, c.overscrollBehaviorY, c.touchAction].join(' ');
     });
     dogrula(kok === 'none none none', 'sayfanın kökü esnememeli (00-temel.css): ' + kok);
+    // basılı tutunca telefon çubuktaki yazıyı seçip üstüne kendi menüsünü açmaz (31)
+    const secilen = await p.evaluate(() =>
+      ['#evAd', '#ybKm', '#ybTarif', '#navEta', '#navHiz', '#map', '#sarjE', '#ytNav', '.p-baslik'].filter(
+        x => document.querySelector(x) && getComputedStyle(document.querySelector(x)).userSelect !== 'none'
+      )
+    );
+    dogrula(!secilen.length, 'basılı tutunca yazısı seçilen: ' + secilen);
     await bak('ana ekran');
     await cek('ana ekran', ['#evBas', '#evAc', '.ana-dort']);
     // "Tümü"nün altında ekranın alt payı bir kez bırakılır: iki kez sayılıyor, 34 px boş dururken son satır kesiliyordu
@@ -1879,7 +1886,7 @@ try {
       ad: 'Y',
       kurulum,
       kurulumYolu: 'yerel',
-      hesap: hazirHesap(sunucu, kurulum, { profil: { ...KISILER.muhabere, adi: 'Veli' } }),
+      hesap: hazirHesap(sunucu, kurulum, { profil: { ...KISILER.muhabere, adi: 'Kemal' } }),
       baglam: { viewport: { width: 393, height: 852 }, userAgent: IPHONE_UA },
       bagimsiz: true,
       ac: false

@@ -16,6 +16,8 @@
    (absolute) olanlar kısa ekrana göre diziliyordu; alttaki iki parçadan üstteki 59 px yukarıda kalıyor, aralarından harita görünüyor, ses
    düğmesi sürüş bandının üstüne biniyordu (v253-v259, kullanıcının ekran görüntüsü). Ana ekranda her şey bu kökün içinde ve aynı kutuya göre durur */
 .ana-ekran{position:fixed;inset:0;display:block;height:auto;padding:0;overflow:hidden;background:var(--yuzey-2)}
+/* Basılı tutunca telefon çubuktaki, banttaki yazıyı seçip üstüne kendi menüsünü açmaz (v264); ayrıntılardaki ve pencerelerdeki yazı seçilebilir */
+.ust,.ana-harita,#hrtCubuk,#altNav,#ytNav,#ytSur,#sarjE,.p-baslik{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ana-harita{position:absolute;inset:0;container:ana-harita/size}
 
 /* ── Üst parça: boşta geri ve arama (32), yolda sürüş bandı ── */

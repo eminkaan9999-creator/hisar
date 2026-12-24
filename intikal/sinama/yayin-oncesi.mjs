@@ -109,9 +109,35 @@ function boyutDenetle() {
     kaydet('site boyutu', false, ozet + ' > ' + SINIR_MB + ' MB ve bu sürüm siteyi büyütüyor: GitHub Pages siteyi sunmayabilir; büyük veriyi küçültün ya da başka yere taşıyın');
 }
 
+/* Telefonlar yenisini yalnız sürüm numarası büyüyünce indirir (js/730): yayındaki main ile aynı numarayı taşıyan değişmiş sayfa
+   hiçbir telefona gitmez. Site kapalıyken main'e 264 numarasıyla birkaç kez gönderildi; site açılınca o 264 telefonlara gider. */
+function surumDenetle() {
+  const ana = yol => {
+    const r = spawnSync('git', ['show', 'origin/main:intikal/' + yol], { cwd: gitKok(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    return r.status === 0 ? r.stdout : null;
+  };
+  const bu = yol => fs.readFileSync(path.join(INTIKAL, yol), 'utf8'),
+    aS = ana('version.json'),
+    aP = ana('index.html');
+  if (aS == null || aP == null) return; // origin/main yok
+  const v0 = +JSON.parse(aS).v,
+    v1 = +JSON.parse(bu('version.json')).v,
+    ayni = aP === bu('index.html');
+  kaydet(
+    'sürüm numarası',
+    v1 > v0 || (v1 === v0 && ayni),
+    'main ' +
+      v0 +
+      ', bu ' +
+      v1 +
+      (v1 > v0 || ayni ? '' : ": sayfa değişmiş ama numara büyümemiş, telefonlar yenisini almaz; kaynak/surum.json'da v'yi artırın")
+  );
+}
+
 if (YALNIZ_BOYUT) boyutDenetle();
 else {
   kos('derleme denetimi (index.html kaynakla aynı)', process.execPath, ['derle.mjs', '--denetle']);
+  surumDenetle();
   kos('betik denetimi', process.execPath, ['sinama/denet.mjs']);
   kos('sözleşme denetimi', process.execPath, ['sinama/sozlesme.mjs']);
   kos('söyleniş sınaması', process.execPath, ['sinama/soylenis.mjs']);

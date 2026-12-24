@@ -60,6 +60,9 @@ Kapalı sitede kurulu telefonlar kendi kopyalarıyla açılır. Kendi sitemizin 
 `dosyaYok`; eşi `sw.js`'te): yoksa inmemiş harita parçası inmiş, yeri boş harita sanılıyordu. Kendi sitemizden dosya indiren yeni kod da 404'ü
 `dosyaYok` ile yorumlar. Sınama: `depo.mjs kapali`.
 
+**Site yeniden açılıyor (2026-12-24, kullanıcının isteği).** Açılınca `main`'de duran 264 telefonlara gider; ondan sonraki her değişiklik daha büyük bir
+numarayla (265 ve üstü) çıkar, yoksa telefonlar almaz. `yayin-oncesi.mjs` bunu "sürüm numarası" satırında denetler.
+
 ## Ana ekran, harita ekranı, arama ve "Tümü" (v248, ana ekran v261)
 
 Tek belge, iki diziliş vardır: telefonda süren bir iş yokken **ana ekran** (`body.ev`); yolda, izlerken, haritada bir şey gösterilirken ya da harita

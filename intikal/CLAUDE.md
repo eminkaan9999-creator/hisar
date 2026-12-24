@@ -61,7 +61,9 @@ Kapalı sitede kurulu telefonlar kendi kopyalarıyla açılır. Kendi sitemizin 
 `dosyaYok` ile yorumlar. Sınama: `depo.mjs kapali`.
 
 **Site 2026-12-24 09.35'te yeniden açıldı; depo yine herkese açık.** O an `main`'de duran 264 telefonlara gitti: ondan sonraki her değişiklik daha büyük bir
-numarayla (265 ve üstü) çıkar, yoksa telefonlar almaz. `yayin-oncesi.mjs` bunu "sürüm numarası" satırında denetler.
+numarayla (265 ve üstü) çıkar, yoksa telefonlar almaz. `yayin-oncesi.mjs` bunu "sürüm numarası" satırında denetler. Aşağıda v264 diye anılan işlerin
+`402ba250ae` ve sonrası (değişmeyen boydaki sürüş bandı, siyah ekran, lastik gibi esneme, klavye, ekranın kenarı, açılan pencerenin boyu, listelerin ve
+ayrıntıların yeri, yakınlaşırken dokunuş) telefonlara 265 ile gitti: 264 kalan bir telefonda bunlar yoktur.
 
 ## Ana ekran, harita ekranı, arama ve "Tümü" (v248, ana ekran v261)
 

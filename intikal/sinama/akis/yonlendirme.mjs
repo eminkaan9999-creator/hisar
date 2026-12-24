@@ -845,6 +845,49 @@ await bolum(
       L.some(([m, k]) => m > yer(c, 'end of road') + 300 && k),
       'dönüşler bitince ekran yine kararmalı: ' + JSON.stringify(L.slice(-14))
     );
+    // siyah ekranda da her şeyin yeri sabittir: bir satır gelip gidince ya da yazısı iki satır olunca öbürleri oynamaz; hız küçük yazar
+    const srj = await t.page.evaluate(() => {
+      const e = x => document.getElementById(x),
+        P = {
+          dönüş: 'sarjYon',
+          nokta: 'sarjSira',
+          radar: 'sarjKam',
+          not: 'sarjNot',
+          saat: 'sarjSaat',
+          varış: 'sarjVaris',
+          kalan: 'sarjKalan'
+        },
+        K = Object.entries({ ...P, hız: 'sarjHiz', düğme: 'sarjAc' }).map(([ad, id]) => [
+          ad,
+          e(id),
+          e(id).closest('#sarjSon > *') || e(id)
+        ]),
+        eski = K.map(([, , k]) => k.hidden),
+        yazi = ['sarjTarif', 'sarjKam', 'sarjNot'].map(x => [e(x), e(x).textContent]),
+        yer = () => K.map(([, x]) => (x.offsetParent || x.id === 'sarjAc' ? Math.round(x.getBoundingClientRect().top) : null)),
+        oynayan = new Set(),
+        bak = (ne, atla = []) => {
+          const y = yer();
+          K.forEach(([ad], i) => y[i] != null && !atla.includes(ad) && Math.abs(y[i] - tam[i]) > 1 && oynayan.add(ne + ' → ' + ad));
+        };
+      K.forEach(([, , k]) => (k.hidden = false));
+      yazi.forEach(([x]) => (x.textContent = 'Kısa'));
+      const tam = yer();
+      for (const [ad, , k] of K.slice(0, 8)) {
+        k.hidden = true;
+        bak(ad + ' yok');
+        k.hidden = false;
+      }
+      for (const [x] of yazi) {
+        x.textContent = 'Dönel kavşaktan üçüncü çıkıştan çıkıp bağlantı yoluna girin';
+        bak(x.id + ' uzun', ['radar', 'not', 'nokta']);
+        x.textContent = 'Kısa';
+      }
+      yazi.forEach(([x, y]) => (x.textContent = y));
+      K.forEach(([, , k], i) => (k.hidden = eski[i]));
+      return { oynayan: [...oynayan], boy: parseFloat(getComputedStyle(e('sarjHiz')).fontSize) };
+    });
+    dogrula(!srj.oynayan.length && srj.boy <= 32, 'siyah ekranda satırlar oynamamalı, hız küçük olmalı: ' + JSON.stringify(srj));
     // telefon 8 dakika kilitli kalıp açılınca kullanıcı ekrana bakıyordur: harita durur, 5 dakika sonra kararır
     const kilit = g =>
       t.page.evaluate(g => {

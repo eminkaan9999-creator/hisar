@@ -417,7 +417,7 @@ function ygSira() {
     C = CUM,
     p = b.p,
     uzak = 0; // yola daha çıkılmadıysa yola uzaklık
-  if (!b.ar && !rotaYolunda() && KC.geo && KC.geo.M && Date.now() - KC.t < 20 * 60000) {
+  if (!b.ar && lastFix && !rotaYolunda() && KC.geo && KC.geo.M && Date.now() - KC.t < 20 * 60000) {
     const k = kalanYerBul(lastFix);
     if (k.off < 80 || (KC.geo.bag > 25 && k.d < 5 && k.off < KC.geo.bag + 300)) {
       L_ = KC.geo.M;

@@ -840,7 +840,10 @@ dosyada renkli hava simgeleri de vardır (`#h-…`, `js/240` `havaIk`).
 - **Şarj tasarruf ekranı** (`js/795`, `html/015`, `css/98`): paylaşım sürerken 5 dakika dokunulmayan telefonda harita kapanır, siyah
   ekranda hız, sıradaki nokta, varış ve kalan kalır; dokununca harita döner. Konum gönderimi sürer. Bir dakika içinde kapatılırsa bir
   sonraki 15, sonra 45 dakikada gelir. Kilit açılınca harita görünür, bekleme baştan başlar (v261: kilitli geçen süre "dokunulmadı" sayılıyor, harita
-  2 saniyede kararıyordu). Elle: Tümü → Şarj tasarrufu.
+  2 saniyede kararıyordu). Elle: Tümü → Şarj tasarrufu. Satırların yeri burada da sabittir (v264; sürücünün yolda en çok gördüğü ekrandır): dönüş, radar,
+  hız gelip gidince, yazı iki satır olunca öbürleri oynamaz. Hız varışla kalan yolun arasında 30 px'tir (önceden 148 px'e varıyordu), sınırda turuncu,
+  üstünde kırmızı; "Haritaya dön" alt kenardadır. Aynı noktalar yanmasın diye yazılar bir saatte 8 piksellik bir çember çizer: gözle görülmez, dakikada
+  bir sıçramaz. Sınama: `yonlendirme.mjs sarj`.
 - **Süs animasyonu yoktur** (v264): kayma, büyüme, sayarak değişen sayı konmaz; yalnız alarm sürekli yanıp söner.
 - **Harita parçaları tek depoda** (v248 kendi haritamız, v250 hepsi; `sw.js` ve `js/460` aynı düzeni kullanır, biri değişirse öbürü de):
   IndexedDB `hisar-harita` → `karo`, değer ham bayt. Anahtar: kendi haritamız `z/x/y`, `dem/z/x/y`, yer verisi `yer-2612/b/12` (yalnız sayfa okur, yazar); yabancı parça (uydu, sokak, vektör)

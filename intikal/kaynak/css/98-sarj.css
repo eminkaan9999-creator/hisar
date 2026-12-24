@@ -3,11 +3,11 @@
   position: fixed;
   z-index: calc(var(--z-kritik) - 10);
   inset: 0;
-  display: grid;
-  place-items: center;
-  padding: calc(var(--ga-ust) + 16px) 24px calc(var(--ga-alt) + 16px);
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--ga-ust);
   background: #000;
-  color: #93978a;
+  color: #8e99ab;
   text-align: center;
   cursor: pointer;
 }
@@ -29,51 +29,49 @@ body.sarjda .toast.altta {
   padding-top: 10px;
   padding-bottom: calc(var(--ga-alt) + 10px);
 }
+/* Satırların yeri ve boyu sabittir: içindeki yazı gelip gidince öbürleri oynamaz */
 .srj-ic {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  flex: 1;
+  grid-template: 28px clamp(200px, 36vh, 252px) 44px 58px 36px / minmax(0, 1fr);
+  align-content: center;
   align-items: center;
-  gap: clamp(10px, 3vh, 26px);
+  row-gap: clamp(6px, 2vh, 18px);
   width: 100%;
-  max-width: 420px;
+  max-width: 460px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 0 24px;
 }
 .srj small {
   display: block;
   font-size: var(--y13);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  color: #686c5f;
+  color: #6f7b8f;
 }
 .srj-saat {
+  grid-row: 1;
   font-size: var(--y20);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.srj-hiz b {
-  display: block;
-  font-size: clamp(84px, 24vh, 148px);
-  font-weight: 700;
-  line-height: 0.95;
-  color: #e9e4d2;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-}
-/* sıradaki dönüş (512): hız küçülür */
+/* sıradaki dönüş (512); dönüş yokken aynı yerde sıradaki nokta */
 .srj-yon {
   display: flex;
   flex-direction: column;
+  grid-row: 2;
   align-items: center;
-  max-width: 100%;
+  align-self: start;
 }
 .srj-yon .ik {
-  width: clamp(76px, 15vh, 112px);
-  height: clamp(76px, 15vh, 112px);
+  width: clamp(72px, 14vh, 104px);
+  height: clamp(72px, 14vh, 104px);
   stroke-width: 2.5;
-  color: #e9e4d2;
+  color: #e8edf5;
 }
 .srj-yon b {
   margin-top: 2px;
-  font-size: clamp(40px, 8vh, 58px);
+  font-size: clamp(40px, 7vh, 56px);
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.02em;
@@ -84,27 +82,18 @@ body.sarjda .toast.altta {
   margin-top: 4px;
   font-size: var(--y20);
   font-weight: 600;
-  color: #d5d1bf;
+  line-height: 1.25;
+  color: #c9d2df;
 }
 .srj-yon small {
   max-width: 100%;
   margin-top: 2px;
   font-size: var(--y17);
   font-weight: 500;
-  letter-spacing: 0;
-  color: #93978a;
+  color: #8e99ab;
 }
-.srj-ic.yonlu .srj-hiz b {
-  font-size: clamp(48px, 10vh, 72px);
-}
-.srj-kam {
-  font-size: var(--y20);
-  font-weight: 600;
-  color: #d5d1bf;
-  font-variant-numeric: tabular-nums;
-}
-.srj-kam.tehlike {
-  color: #ef7d6b;
+.srj-sira {
+  grid-row: 2;
 }
 .srj-sira b {
   display: block;
@@ -116,26 +105,66 @@ body.sarjda .toast.altta {
   font-size: var(--y17);
   font-variant-numeric: tabular-nums;
 }
+.srj-kam {
+  grid-row: 3;
+  font-size: var(--y17);
+  font-weight: 600;
+  line-height: 1.25;
+  color: #c9d2df;
+  font-variant-numeric: tabular-nums;
+}
+.srj-kam.tehlike {
+  color: #ff8f8a;
+}
+/* varış, hız, kalan: yerleri biri görünmeyince de aynı; sayıların boyu ayrı, taban çizgileri bir (satırın boyunu b değil span verir) */
 .srj-son {
-  display: flex;
-  gap: 36px;
+  display: grid;
+  grid-row: 4;
+  grid-template: 56px / repeat(3, minmax(0, 1fr));
+}
+.srj-son span {
+  grid-row: 1;
+  grid-column: 1;
+  font-size: var(--y13);
+  line-height: 34px;
+  white-space: nowrap;
+}
+.srj-son small {
+  line-height: 22px;
+}
+.srj-son .srj-hiz {
+  grid-column: 2;
+}
+.srj-son .srj-hiz + span {
+  grid-column: 3;
 }
 .srj-son b {
   font-size: var(--y24);
   font-weight: 600;
-  color: #bab9a8;
+  line-height: 0;
+  color: #b4bfce;
   font-variant-numeric: tabular-nums;
 }
+.srj-son .srj-hiz b {
+  font-size: 30px;
+  color: #e8edf5;
+}
+.srj-son .srj-hiz.yakin b {
+  color: #ffa055;
+}
+.srj-son .srj-hiz.hizli b {
+  color: #ff8f8a;
+}
 .srj-not {
-  display: flex;
-  align-items: center;
-  gap: var(--b2);
+  grid-row: 5;
   font-size: var(--y13);
+  line-height: 18px;
 }
 .srj-nokta {
-  flex: none;
+  display: inline-block;
   width: 8px;
   height: 8px;
+  margin-right: 8px;
   border-radius: 50%;
   background: #2e9d5b;
 }
@@ -143,29 +172,47 @@ body.sarjda .toast.altta {
   background: #c9463f;
 }
 .srj-ac {
-  min-height: 48px;
-  padding: 0 var(--b6);
-  border: 1px solid #353c2e;
-  border-radius: var(--kose-tam);
-  color: #bab9a8;
+  flex: none;
+  min-height: calc(52px + var(--ga-alt));
+  padding: 0 24px var(--ga-alt);
+  border-top: 1px solid #1d2736;
+  color: #c9d2df;
   font-size: var(--y17);
   font-weight: 600;
 }
+/* yatayda: solda dönüş, sağda öbür satırlar */
 @media (max-height: 500px) {
   .srj-ic {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: center;
-    max-width: 720px;
+    grid-template: 28px 44px 58px 36px / minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
+    max-width: 760px;
   }
-  .srj-not,
+  .srj-ic > * {
+    grid-column: 2;
+  }
   .srj-saat {
-    grid-column: 1/-1;
-    justify-self: center;
+    grid-row: 1;
+  }
+  .srj-kam {
+    grid-row: 2;
+  }
+  .srj-son {
+    grid-row: 3;
+  }
+  .srj-not {
+    grid-row: 4;
+  }
+  .srj-yon,
+  .srj-sira {
+    grid-row: 1/-1;
+    grid-column: 1;
+    align-self: center;
+  }
+  .srj-ac {
+    min-height: calc(44px + var(--ga-alt));
   }
   body.sarjda .toast.altta {
-    bottom: 4px;
     min-height: 40px;
-    padding-block: var(--b1);
+    padding-top: var(--b1);
   }
 }

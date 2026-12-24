@@ -4,9 +4,10 @@
    ekranda siyah nokta ışık yakmaz, harita çizilmez; konum gitmeye devam eder. Herhangi bir yere dokununca harita döner.
    Kendiliğinden açılır (kullanıcıya ayar ve tembih bırakmaz). Bir dakika içinde kapatılırsa kullanıcı haritaya bakıyordur: bekleme uzar
    (5 dk → 15 → 45). Pencere, menü, yol tarifi ya da ölçüm açıkken açılmaz; üstüne bir pencere gelirse (mesaj, uyarı) kendisi çekilir.
-   Sıradaki dönüş (512) burada da büyük okla yazar; dönüşe yaklaşınca harita kendiliğinden gelir, dönüşten sonra ekran yine kararır (v261). */
+   Sıradaki dönüş (512) burada da büyük okla yazar; dönüşe yaklaşınca harita kendiliğinden gelir, dönüşten sonra ekran yine kararır (v261).
+   Her satırın yeri sabittir (v264): dönüş, radar uyarısı ya da hız gelip gidince öbürleri oynamaz; hız varışın ve kalan yolun arasında durur. */
 const SRJ_BEKLE = [5 * 60000, 15 * 60000, 45 * 60000];
-const SRJ = { acik: false, t: 0, bekle: SRJ_BEKLE[0], kay: 0, odak: null, don: 0, gor: 0 };
+const SRJ = { acik: false, t: 0, bekle: SRJ_BEKLE[0], odak: null, don: 0, gor: 0 };
 // Kilit açılınca kullanıcı ekrana bakıyordur: harita görünür, bekleme baştan başlar (kilitli geçen süre dokunulmadı sayılıyor, harita 2 sn'de
 // kararıyordu)
 document.addEventListener('visibilitychange', () => {
@@ -85,10 +86,13 @@ function sarjYaz() {
     mola = takip && yolMola();
     uyku = !!mola && konakUykusu();
   } catch (_) {}
-  gizle($('sarjHiz').parentNode, !!mola || !/\d/.test(hiz)); // molada ve hız bilinmezken boş yere büyük bir çizgi durmasın
+  const he = $('sarjHiz').parentNode,
+    sinir = $('navHiz').classList; // sınıra yaklaşınca turuncu, aşınca kırmızı (440 hizRenk)
+  gizle(he, !!mola || !/\d/.test(hiz)); // molada ve hız bilinmezken boş yere bir çizgi durmasın
+  sinifYaz(he, 'yakin', sinir.contains('yakin'));
+  sinifYaz(he, 'hizli', sinir.contains('hizli'));
   const g = mola ? null : YG.g;
   gizle($('sarjYon'), !g);
-  sinifYaz($('sarjIc'), 'yonlu', !!g);
   if (g) {
     simgeYaz($('sarjYon').querySelector('use'), g.m.ik);
     yaz($('sarjDon'), ygMesafe(g.u));
@@ -112,9 +116,12 @@ function sarjYaz() {
   if (ISR.k) yaz($('sarjKam'), isrKorYazi());
   else if (o) yaz($('sarjKam'), isrYazi(o, o.m));
   sinifYaz($('sarjKam'), 'tehlike', isrKorAsti());
-  gizle($('sarjSon'), !takip);
+  for (const i of ['sarjVaris', 'sarjKalan']) gizle($(i).parentNode, !takip);
   if (takip) {
-    yaz($('sarjVaris'), $('neVar').textContent);
+    // ertesi güne kalan varışta gün başlığa geçer ("Varış yarın", altında "00.40"): uzun yazı hızın üstüne biniyordu
+    const [, gun, saat] = /^(.*?)\s*(\S*)$/.exec($('neVar').textContent.trim());
+    yaz($('sarjVaris').previousElementSibling, 'Varış' + (gun && ' ' + gun));
+    yaz($('sarjVaris'), saat);
     yaz($('sarjKalan'), $('neKm').textContent);
   }
   // sunucuya gerçekten gidiyor mu: son başarılı gönderim (takip 090, araç 480, canlı konum 330) 90 sn'den eskiyse gitmiyor
@@ -137,12 +144,11 @@ function sarjYaz() {
             ? 'Konum sunucuya gönderilemiyor; kendiliğinden yeniden deneniyor'
             : 'Konumunuz gönderiliyor. Ekran şarj için karartıldı.'
   );
-  // aynı noktalar saatlerce yanmasın: yazılar dakikada bir birkaç piksel kayar
-  const d = Math.floor(an / 60000) % 8;
-  if (d !== SRJ.kay) {
-    SRJ.kay = d;
-    $('sarjIc').style.transform = 'translate(' + [0, 6, 10, 6, 0, -6, -10, -6][d] + 'px,' + [-10, -6, 0, 6, 10, 6, 0, -6][d] + 'px)';
-  }
+  // aynı noktalar saatlerce yanmasın: yazılar bir saatte 8 piksellik bir çember çizer. Dakikada en çok 1 piksel: gözle görülmez (v264'e dek
+  // dakikada bir 6 piksel sıçrıyordu)
+  const a = ((an % 3600000) / 3600000) * 2 * Math.PI,
+    yer = 'translate(' + Math.round(8 * Math.sin(a)) + 'px,' + Math.round(8 * Math.cos(a)) + 'px)';
+  if ($('sarjIc').style.transform !== yer) $('sarjIc').style.transform = yer;
 }
 setInterval(() => {
   if (document.hidden) return;

@@ -1442,7 +1442,16 @@ try {
   // ───────────── açılış bekçisi ─────────────
   await bolum('bekci', async () => {
     const { html, surum } = sayfaOku();
-    const hesapK = hazirHesap(sunucu, kurulum, { profil: KISILER.muhabere });
+    const hesapK = hazirHesap(sunucu, kurulum, { profil: KISILER.muhabere }),
+      yapisik = t =>
+        t.page.evaluate(() => {
+          const e = document.getElementById('bekci'),
+            r = e.getBoundingClientRect(),
+            s = getComputedStyle(e);
+          return (
+            [r.left, innerWidth - r.right, innerHeight - r.bottom].every(x => Math.abs(x) < 1) && s.borderRadius + s.boxShadow === '0pxnone'
+          );
+        });
     // 1) ana betik bozuk: 9. sn'de "Uygulama açılamadı"; onarım taze sayfayı indirip önbelleğe yazar ve yeniden açar
     let bozuk = true;
     const T = await telefonAc(tarayici, sunucu, { url, ad: 'K', kurulum, kurulumYolu: 'yerel', hesap: hesapK, ac: false });
@@ -1460,6 +1469,7 @@ try {
         timeout: 20000
       });
       dogrula(!(await T.page.evaluate(() => window.__hazir)), 'bozuk betikle uygulama hazır olmamalı');
+      dogrula(await yapisik(T), 'açılış uyarısı yüzmemeli: alt kenara boydan boya yapışıktır');
       await resim(T, 'bekci', 'hata');
       const once = T.hatalar().length; // bozuk betiğin sözdizimi hatası beklenendir
       bozuk = false;
@@ -1507,6 +1517,7 @@ try {
       await Y.page.waitForFunction(() => /Yükleniyor/.test((document.getElementById('bekci') || {}).textContent || ''), null, {
         timeout: 15000
       });
+      dogrula(await yapisik(Y), '"Yükleniyor" yazısı da alt kenara yapışık olmalı');
       await resim(Y, 'bekci', 'yavas');
       await Y.page.waitForFunction(() => window.__hazir === 1 && !document.getElementById('bekci'), null, { timeout: 25000 });
       hataYok(Y);

@@ -596,6 +596,9 @@ await bolum(
       ['sarjHiz', 'sarjNot'].map(i => (document.getElementById(i).offsetParent ? document.getElementById(i).textContent : '')).join('|')
     );
     dogrula(sarj === '|Ekran şarj için karartıldı.', 'konaklarken siyah ekran: ' + sarj);
+    // ertesi güne kalan varışta gün başlıktadır: uzun yazı yanındaki hızın üstüne binmez
+    const sarjVaris = await p.evaluate(() => document.getElementById('sarjVaris').parentNode.innerText.replace(/\s+/g, ' '));
+    dogrula(/^Varış yarın \d\d\.\d\d$/.test(sarjVaris), 'siyah ekranda ertesi günkü varış: ' + sarjVaris);
     hatasiz(t);
     hatasiz(Z);
   },

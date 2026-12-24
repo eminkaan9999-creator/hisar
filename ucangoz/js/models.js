@@ -571,33 +571,33 @@
 
   // spec: {kind:'kare'|'halka', w, h, t}  ; legH: açıklık merkezinin yerden yüksekliği ; index: tabela yazısı
   M.gate = (spec, legH, index) => {
-    const g = new THREE.Group();
+    const g = new THREE.Group(), kk = spec.w < 4 ? 0.3 : 1;                        // salondaki küçük kapılarda çerçeve, ayak ve tabela da küçülür
     const mat = M.hdr(new THREE.MeshBasicMaterial({ color: lin(M.COL.soon), transparent: true, opacity: 1, toneMapped: false }), 1.4);
-    const t = spec.kind === 'halka' ? 0.5 : spec.t || 0.5;
+    const t = spec.kind === 'halka' ? 0.5 * kk : spec.t || 0.5;
     const st = new U.Builder(1.5);
     let top, bottom, any = false;
     if (spec.kind === 'halka') {
-      const R = spec.w / 2 + 0.38;
-      const tg = new THREE.TorusGeometry(R, 0.38, 10, 44);
-      const uv = tg.attributes.uv, k = Math.max(2, Math.round((Math.PI * 2 * R) / 2));
+      const kr = 0.38 * kk, R = spec.w / 2 + kr;
+      const tg = new THREE.TorusGeometry(R, kr, 10, 44);
+      const uv = tg.attributes.uv, k = Math.max(2, Math.round((Math.PI * 2 * R) / (kk < 1 ? 0.7 : 2)));
       for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * k);
       const ring = new THREE.Mesh(tg, frameMat());
       ring.castShadow = true; ring.receiveShadow = true;
       g.add(ring);
-      g.add(new THREE.Mesh(new THREE.TorusGeometry(R - 0.37, 0.075, 6, 48), mat));
-      top = R + 0.38; bottom = -R - 0.38;
+      g.add(new THREE.Mesh(new THREE.TorusGeometry(R - 0.37 * kk, 0.075 * kk, 6, 48), mat));
+      top = R + kr; bottom = -R - kr;
       const L = legH + bottom;
-      if (L > 0.3) { st.cyl(0.13, 0.17, L, 10, 0, bottom - L / 2, 0, W8); st.box(1.7, 0.1, 1.7, 0, bottom - L + 0.05, 0, W8); any = true; }
+      if (L > 0.3 * kk) { st.cyl(0.13 * kk, 0.17 * kk, L, 10, 0, bottom - L / 2, 0, W8); st.box(1.7 * kk, 0.1 * kk, 1.7 * kk, 0, bottom - L + 0.05 * kk, 0, W8); any = true; }
     } else {
       const w = spec.w, h = spec.h;
-      const b = new U.Builder(2);
+      const b = new U.Builder(kk < 1 ? 0.7 : 2);
       b.box(w + 2 * t, t, t, 0, h / 2 + t / 2, 0, 0xffffff);
       b.box(w + 2 * t, t, t, 0, -h / 2 - t / 2, 0, 0xffffff);
       b.box(t, h, t, -w / 2 - t / 2, 0, 0, 0xffffff);
       b.box(t, h, t, w / 2 + t / 2, 0, 0, 0xffffff);
       g.add(b.mesh(frameMat()));
       // iç kenar boyunca ışık şeridi
-      const lb = new U.Builder(), e = 0.07, d = t + 0.05;
+      const lb = new U.Builder(), e = 0.07 * (kk < 1 ? 0.5 : 1), d = t + 0.05 * kk;
       lb.box(w, e, d, 0, h / 2 - e / 2, 0, 0xffffff); lb.box(w, e, d, 0, -h / 2 + e / 2, 0, 0xffffff);
       lb.box(e, h - 2 * e, d, -w / 2 + e / 2, 0, 0, 0xffffff); lb.box(e, h - 2 * e, d, w / 2 - e / 2, 0, 0, 0xffffff);
       const lg = lb.build();
@@ -605,18 +605,18 @@
       g.add(new THREE.Mesh(lg, mat));
       top = h / 2 + t; bottom = -h / 2 - t;
       const L = legH + bottom;
-      if (L > 0.3) {
-        for (const s of [-1, 1]) { st.cyl(0.1, 0.13, L, 10, s * (w / 2 + t / 2), bottom - L / 2, 0, W8); st.box(1.1, 0.1, 1.5, s * (w / 2 + t / 2), bottom - L + 0.05, 0, W8); }
+      if (L > 0.3 * kk) {
+        for (const s of [-1, 1]) { st.cyl(0.1 * kk, 0.13 * kk, L, 10, s * (w / 2 + t / 2), bottom - L / 2, 0, W8); st.box(1.1 * kk, 0.1 * kk, 1.5 * kk, s * (w / 2 + t / 2), bottom - L + 0.05 * kk, 0, W8); }
         if (L > 3.5) for (let y = bottom - 1.6; y > bottom - L + 1; y -= 4) st.box(w + t, 0.09, 0.09, 0, y, 0, W8);
       } else {
-        for (const s of [-1, 1]) st.box(t + 0.5, 0.14, 1.9, s * (w / 2 + t / 2), bottom + 0.05, 0, W8);
+        for (const s of [-1, 1]) st.box(t + 0.5 * kk, 0.14 * kk, 1.9 * kk, s * (w / 2 + t / 2), bottom + 0.05 * kk, 0, W8);
       }
       any = true;
     }
     // tabela
     let label = null;
     if (index != null) {
-      const txt = String(index), pw = txt.length > 2 ? 3.2 : 2.0, ph = 1.6, py = top + 0.35 + ph / 2;
+      const txt = String(index), pw = (txt.length > 2 ? 3.2 : 2.0) * kk, ph = 1.6 * kk, py = top + 0.35 * kk + ph / 2;
       const pg = new THREE.BufferGeometry(), x = pw / 2, y = ph / 2, z = 0.04;
       pg.setAttribute('position', new THREE.Float32BufferAttribute([-x, -y, z, x, -y, z, x, y, z, -x, y, z, x, -y, -z, -x, -y, -z, -x, y, -z, x, y, -z], 3));
       pg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2));
@@ -624,7 +624,7 @@
       label = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: plateTex(txt), color: 0xffffff }));
       label.position.y = py;
       g.add(label);
-      for (const s of [-1, 1]) st.box(0.07, 0.4, 0.07, s * pw * 0.3, top + 0.18, 0, W8);
+      for (const s of [-1, 1]) st.box(0.07 * kk, 0.4 * kk, 0.07 * kk, s * pw * 0.3, top + 0.18 * kk, 0, W8);
       any = true;
     }
     if (any) g.add(st.mesh(steelMat()));

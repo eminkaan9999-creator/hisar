@@ -490,7 +490,7 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
     'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'
   ];
   var files = ['util', 'tex', 'models', 'world', 'saha', 'drone', 'input', 'missions', 'audio', 'post', 'game', 'ui', 'anlat',
-    'fizik', 'fpv', 'ikiz', 'hasar', 'atolye', 'hava', 'osd', 'kumanda', 'dersler', 'okul', 'kayit', 'karne', 'cografya', 'gercek', 'yapi', 'bitki', 'harita', 'tur', 'main'];
+    'fizik', 'fpv', 'ikiz', 'hasar', 'atolye', 'hava', 'osd', 'kumanda', 'gozluk', 'dersler', 'okul', 'kayit', 'karne', 'cografya', 'gercek', 'yapi', 'bitki', 'harita', 'salon', 'tur', 'main'];
   function fail() {
     var p = document.getElementById('bootMsg');
     p.textContent = 'Oyun dosyaları yüklenemedi. Bağlantını kontrol edip sayfayı yenile.';
@@ -511,6 +511,12 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
   function next(i) {
     if (i >= files.length) return;
     load('js/' + files[i] + '.js?v=2', function () { next(i + 1); }, fail);
+  }
+  // dosyalar aynı anda iner, sırayla çalışır
+  for (var k = 0; k < files.length; k++) {
+    var l = document.createElement('link');
+    l.rel = 'preload'; l.as = 'script'; l.href = 'js/' + files[k] + '.js?v=2';
+    document.head.appendChild(l);
   }
   lib(0);
 })();

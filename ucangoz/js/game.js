@@ -337,7 +337,7 @@
           o.kind = s.kind || 'kare';
           const gw = s.w || 7, gh = s.h || 5.5;
           o.hw = gw / 2; o.hh = o.kind === 'halka' ? gw / 2 : gh / 2;
-          o.th = s.ince ? 0.25 : o.kind === 'halka' ? 0.76 : 0.5;
+          o.th = s.th || (s.ince ? 0.25 : o.kind === 'halka' ? 0.76 : 0.5);
           o.num = ++gi;
           o.obj = M.gate({ kind: o.kind, w: gw, h: gh, t: o.th }, s.alt, s.lbl || String(o.num));
           o.obj.position.copy(o.c);
@@ -417,6 +417,7 @@
         for (const o of this.objs) rad = Math.max(rad, Math.hypot(o.c.x - fx, o.c.z - fz) * 0.9 + 60);
         this.pv = { orbit: true, x: fx, z: fz, r: Math.min(rad, 330), y: w.heightAt(fx, fz) };
       }
+      if (w.kapali) { if (!m.steps.length) this.pv = Object.assign({}, w.onizleme); for (const o of this.gates) o.obj.userData.beam.scale.setScalar(0); }   // salon: kamera içeride kalır, ışık sütunu çatıyı delmesin
       this.pvU = 0;
     }
 
@@ -519,6 +520,7 @@
       h.count(''); h.warn(''); h.static(0);
       document.getElementById('btnTherm').hidden = !(m.cat === 'gorev' || m.free);
       document.getElementById('btnReset').hidden = false;
+      h.home.hidden = !!w.kapali;
       h.gimV.textContent = GIMBAL[this.gim] + '°';
       h.pads.classList.remove('used');
       this.input.L.used = this.input.R.used = false;
@@ -580,6 +582,7 @@
       if (this.view !== 'fpv') { this.view = 'fpv'; this.camSnap = true; }
     }
     cycleMap() {
+      if (this.world.kapali) return;
       this.mapRange = this.mapRange === 160 ? 400 : this.mapRange === 400 ? this.world.half : 160;
       this.mapN = 0;
     }
@@ -587,6 +590,7 @@
     toggleHome() {
       const d = this.drone, h = this.hud;
       if (this.state !== 'fly' || this.bot) return;
+      if (this.world.kapali) { h.toast('Kapalı salonda eve dönüş çalışmaz', false, 1.8); return; }
       if (this.rth) { this._rthEnd('Eve dönüş durduruldu'); return; }
       if (d.landed) { h.toast('Önce havalan', false, 1.6); return; }
       this.rth = { t: 0 };
@@ -851,7 +855,8 @@
         if ((this.mission.laps || 1) > 1 && nx && this.cur % lapLen === 0) { this.sound.lap(); this.hud.toast(this.cur / lapLen + 1 + '. tur', false, 1.6); }
         let yaw = -o.hdg * DEG;
         if (nx) yaw = Math.atan2(-(nx.c.x - o.c.x), -(nx.c.z - o.c.z));
-        this.cp = { x: o.c.x + o.n.x * 4, y: o.c.y, z: o.c.z + o.n.z * 4, yaw, air: true };
+        const ileri = Math.min(4, o.hw * 1.3);                                         // dar yerde geri alma noktası kapıya yakın durur
+        this.cp = { x: o.c.x + o.n.x * ileri, y: o.c.y, z: o.c.z + o.n.z * ileri, yaw, air: true };
       } else {
         if (o.t !== 'land') this.sound.tag();
         this.cp = { x: d.pos.x, y: d.pos.y, z: d.pos.z, yaw: d.yaw, air: !landed };
@@ -1094,18 +1099,19 @@ if (dist > 170 * (0.55 + 0.45 * zk)) { tg.prog = Math.max(0, tg.prog - dt * (tg.
       if (pv.orbit) {
         this.pvU += dt * 0.11;
         const a = this.pvU;
-        c.position.set(pv.x + Math.cos(a) * pv.r, pv.y + 38 + pv.r * 0.16, pv.z + Math.sin(a) * pv.r);
+        c.position.set(pv.x + Math.cos(a) * pv.r, pv.y + (pv.yuk || 38 + pv.r * 0.16), pv.z + Math.sin(a) * pv.r);
         const g = w.gercek ? w.enYuksek(c.position.x, c.position.z, 14) : w.heightAt(c.position.x, c.position.z);
-        if (c.position.y < g + 14) { if (w.gercek) pv.yk = Math.max(pv.yk || 0, g + 14 - c.position.y); else c.position.y = g + 14; }
+        if (!w.kapali && c.position.y < g + 14) { if (w.gercek) pv.yk = Math.max(pv.yk || 0, g + 14 - c.position.y); else c.position.y = g + 14; }
         if (w.gercek) { pv.yy = (pv.yy || 0) + ((pv.yk || 0) - (pv.yy || 0)) * U.damp(1.2, dt); c.position.y = Math.max(c.position.y + pv.yy, g + 3); pv.yk = Math.max(0, (pv.yk || 0) - dt * 4); }   // yüksek binaların üstünden yumuşakça aşar
         c.up.set(0, 1, 0);
-        c.lookAt(pv.x, pv.y + 6, pv.z);
+        c.lookAt(pv.x, pv.y + (pv.yuk ? 1 : 6), pv.z);
       } else {
-        this.pvU = (this.pvU + (dt * 15) / pv.len) % 1;
+        const ic = w.kapali;
+        this.pvU = (this.pvU + (dt * (ic ? 3.5 : 15)) / pv.len) % 1;
         pv.curve.getPointAt(this.pvU, _a);
-        pv.curve.getPointAt((this.pvU + 20 / pv.len) % 1, _b);
+        pv.curve.getPointAt((this.pvU + (ic ? 5 : 20) / pv.len) % 1, _b);
         const g = w.heightAt(_a.x, _a.z);
-        if (_a.y < g + 2.2) _a.y = g + 2.2;
+        if (_a.y < g + (ic ? 1 : 2.2)) _a.y = g + (ic ? 1 : 2.2);
         if (this.camSnap) this.camPos.copy(_b); else this.camPos.lerp(_b, U.damp(0.25, dt));
         this.camSnap = false;
         c.position.copy(_a);
@@ -1299,7 +1305,7 @@ if (dist > 170 * (0.55 + 0.45 * zk)) { tg.prog = Math.max(0, tg.prog - dt * (tg.
         ty = o.c.y;
       } else if (o.t === 'hover') { tx = o.c.x; ty = o.c.y; tz = o.c.z; }
       else if (o.t === 'land') {
-        tx = o.pad.x; tz = o.pad.z; ty = o.pad.y + 7;
+        tx = o.pad.x; tz = o.pad.z; ty = o.pad.y + (this.world.kapali ? 2 : 7);
         const hd = Math.hypot(tx - d.pos.x, tz - d.pos.z);
         if (hd < 1.3 && Math.hypot(d.vel.x, d.vel.z) < 1.6) descend = true;
         if (hd < 25) slow = 0.55;

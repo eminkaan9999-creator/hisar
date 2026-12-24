@@ -193,6 +193,7 @@
     const circles = [], segs = [];
     for (const k in world.pads) circles.push([world.pads[k].x, world.pads[k].z, 13]);
     for (const m of UG.MISSIONS) {
+      if (m.dunya) continue;                                 // başka yerde uçulan görev
       let prev = null;
       const s = m.start;
       if (s.x != null) prev = [s.x, s.z, s.alt];

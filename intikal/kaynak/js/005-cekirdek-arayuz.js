@@ -290,6 +290,36 @@ const dokunSayilir = () => !window.PointerEvent || (!DOKUN.yut && DOKUN.bas === 
   )
 );
 
+/* ---- Ekranın kenarı (v264) ----
+   iPhone, ekranın kenarından başlayan kaydırmayı "geri" ya da "ileri" sayar, bütün ekranı parmakla birlikte kaydırır: harita ya da sağ kenarda duran
+   ses düğmesi çekilince ekran oynuyor, açık harita kapanıyordu. Ana ekranda, haritada ve sürerken kenara değen parmak yalnız uygulamanındır;
+   pencerelerde kenardan geri dönüş durur. Önlenen dokunuşun tıklaması gelmez: kıpırdamadan kalkan parmağınki buradan verilir.
+   Kaydırılan alanı olan parçaya (ayrıntılar, pencere) verilmez: orada kaydırma başlayamaz */
+function kenarTut(kap) {
+  if (navigator.standalone == null) return; // yalnız iPhone ve iPad
+  let d = null;
+  kap.addEventListener(
+    'touchstart',
+    e => {
+      const { clientX: x, clientY: y } = e.touches[0];
+      d = null;
+      if (!e.cancelable || e.touches.length > 1 || (x > 28 && x < innerWidth - 28)) return;
+      e.preventDefault();
+      d = { x, y, t: e.timeStamp, h: e.target.closest('button') || e.target };
+    },
+    { passive: false }
+  );
+  kap.addEventListener('touchend', e => {
+    const { clientX, clientY } = e.changedTouches[0],
+      s = d;
+    d = null;
+    if (!s || s.h.disabled || !dokunSayilir() || Math.hypot(clientX - s.x, clientY - s.y) >= 8) return;
+    if (s.h.tagName !== 'BUTTON' && e.timeStamp - s.t > 500) return; // haritada basılı tutmak ayrı iştir
+    s.h.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX, clientY }));
+  });
+}
+['ustKap', 'mapw', 'hrtCubuk', 'altNav', 'fAsist', 'ytNav', 'ytSur', 'sarjE'].forEach(k => kenarTut($(k)));
+
 // ---- Pencereler ----
 const PENCERE = { yigin: [], kat: 0, sayac: 0 };
 function pencereBul(x) {

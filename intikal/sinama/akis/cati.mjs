@@ -1876,8 +1876,8 @@ try {
     hataYok(A);
   });
 
-  // ───────────── iPhone'da haritanın kenarı ─────────────
-  /* iPhone, ekranın kenarından başlayan kaydırmayı geri ya da ileri sayar, bütün ekranı parmakla birlikte kaydırır; dokunuş orada önlenir (020 kenarTut) */
+  // ───────────── iPhone'da ekranın kenarı ─────────────
+  /* iPhone, ekranın kenarından başlayan kaydırmayı geri ya da ileri sayar, bütün ekranı parmakla birlikte kaydırır; dokunuş orada önlenir (005 kenarTut) */
   await bolum('kenar', async () => {
     const T = await telefonAc(tarayici, sunucu, {
       url,
@@ -1890,45 +1890,70 @@ try {
     });
     const p = T.page;
     try {
-      await haritaAc(T);
       await p.evaluate(() => {
-        window.__kn = { onlenen: [], tik: 0 };
+        window.__kn = { onlenen: [], tik: [] };
         addEventListener('touchstart', e => window.__kn.onlenen.push(e.defaultPrevented), { passive: true });
-        document.getElementById('map').addEventListener('click', () => window.__kn.tik++);
+        addEventListener('click', e => window.__kn.tik.push((e.target.closest('button') || e.target).id || e.target.className), true);
       });
+      const sifirla = () => p.evaluate(() => void (window.__kn = { onlenen: [], tik: [] }));
+      const kn = () => p.evaluate(() => window.__kn);
+      const cek = async (x1, x2, y, onlenir, ne) => {
+        await p.waitForTimeout(350);
+        await sifirla();
+        await dokunSurukle(T, [x1, y], [x2, y]);
+        const k = await kn();
+        dogrula(k.onlenen.length === 1 && k.onlenen[0] === onlenir, ne + ': dokunuş ' + (onlenir ? 'önlenmeliydi' : 'önlenmemeliydi'));
+        dogrula(!onlenir || !k.tik.length, ne + ': çekiş tıklama sayıldı ' + k.tik);
+      };
+      const degdir = async (x, y) => {
+        await p.waitForTimeout(350);
+        await sifirla();
+        await p.touchscreen.tap(x, y);
+      };
+      const kutu = secici => p.locator(secici).boundingBox();
+
+      // ana ekran: kutunun kenarına dokunmak onu yine bir kez açar, kenardan çekmek hiçbir şey yapmaz
+      const ev = await kutu('#evAc');
+      await cek(389, 200, ev.y + ev.height / 2, true, 'ana ekranda sağ kenardan');
+      const k = await kutu('#anaMenu');
+      dogrula(k.x + k.width > 390, 'deneme: "Tümü" sağ kenarda olmalı ' + JSON.stringify(k));
+      await degdir(k.x + k.width - 6, k.y + k.height / 2);
+      await p.waitForSelector('#cekmece.acik');
+      dogrula((await kn()).tik.join() === 'anaMenu', 'kenardaki kutuya dokunmak bir kez sayılmalı ' + (await kn()).tik);
+      // pencerede kenardan geri dönüş telefonundur
+      await cek(4, 60, 500, false, 'pencerede');
+      await cekmeceKapat(T);
+
+      // harita: kenardan çekince harita parmakla kayar, kıpırdamayan dokunuş haritaya ulaşır
+      await haritaAc(T);
       const bati = () => p.evaluate(() => poiAlan().b.getWest());
       const [, y] = await orta(T, '#mapw');
-      const cek = async (x1, x2, onlenir, ne) => {
+      for (const [x1, x2, ne] of [
+        [4, 170, 'haritada sol kenardan'],
+        [389, 210, 'haritada sağ kenardan'],
+        [120, 260, 'haritada ortadan']
+      ]) {
         const once = await bati();
-        await p.evaluate(() => (window.__kn.onlenen = []));
-        await dokunSurukle(T, [x1, y], [x2, y]);
-        dogrula(
-          JSON.stringify(await p.evaluate(() => window.__kn.onlenen)) === JSON.stringify([onlenir]),
-          ne + ': dokunuş ' + (onlenir ? 'önlenmeliydi' : 'önlenmemeliydi')
-        );
+        await cek(x1, x2, y, x1 < 28 || x1 > 365, ne);
         await bekle(async () => ((await bati()) - once) * (x1 - x2) > 0, { aciklama: ne + ': harita parmakla kaymadı' });
-        await kare(T);
-      };
-      await cek(4, 170, true, 'sol kenardan');
-      await cek(389, 210, true, 'sağ kenardan');
-      await cek(120, 260, false, 'ortadan');
-      // kenardaki dokunuş haritaya yine ulaşır
-      await p.evaluate(() => (window.__kn.tik = 0));
-      await p.waitForTimeout(350);
-      await p.touchscreen.tap(8, y);
-      await p.waitForFunction(() => window.__kn.tik === 1);
+      }
+      await degdir(8, y);
+      await p.waitForFunction(() => window.__kn.tik.length === 1);
       // üstündeki katman yeni kapandıysa aynı yere yinelenen dokunuş burada da sayılmaz (005 DOKUN)
       await p.evaluate(() => katDegisti(false));
       await p.touchscreen.tap(8, y);
       await p.waitForTimeout(100);
-      dogrula((await p.evaluate(() => window.__kn.tik)) === 1, 'katman kapanınca kenara yinelenen dokunuş haritaya geçti');
-      // pencerede kenardan geri dönüş telefonundur
-      await anaEkran(T);
-      await dokun(T, '#bNot');
-      await p.waitForSelector('#ovNot.open');
-      await p.evaluate(() => (window.__kn.onlenen = []));
-      await dokunSurukle(T, [4, y], [60, y]);
-      dogrula(!(await p.evaluate(() => window.__kn.onlenen.some(Boolean))), 'pencerede kenar dokunuşu önlenmemeli');
+      dogrula((await kn()).tik.length === 1, 'katman kapanınca kenara yinelenen dokunuş haritaya geçti');
+
+      // ses düğmesi sağ kenarda durur: kenarından tutulunca da yalnız düğme gider, dokununca bir kez açılır
+      const s = await kutu('#fAsist');
+      await cek(s.x + s.width - 5, 120, s.y + s.height / 2, true, 'ses düğmesi');
+      await bekle(async () => (await kutu('#fAsist')).x < 100, { aciklama: 'ses düğmesi parmakla gitmedi' });
+      await p.waitForTimeout(400);
+      const s2 = await kutu('#fAsist');
+      await degdir(s2.x + 5, s2.y + s2.height / 2);
+      await p.waitForSelector('#asPanel.open');
+      dogrula((await kn()).tik.filter(x => x === 'fAsist').length === 1, 'ses düğmesine kenarından dokunmak bir kez sayılmalı');
       hataYok(T);
     } finally {
       await T.kapat();

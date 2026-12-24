@@ -15,31 +15,6 @@ try {
   $('mapw').classList.add('hrt-kap');
   $('gl').classList.add('hrt-gl');
 } catch (_) {}
-/* iPhone, ekranın kenarından başlayan kaydırmayı "geri" ya da "ileri" sayar: harita kenardan çekilince bütün ekran parmakla birlikte kayıyor, harita
-   kapanıyordu (v264). Haritanın kenarına değen parmak yalnız haritanındır; pencerelerde kenardan geri dönüş durur. Önlenen dokunuşun tıklaması
-   gelmez: kıpırdamadan kalkan parmağınki buradan verilir */
-function kenarTut(kap) {
-  if (navigator.standalone == null) return; // yalnız iPhone ve iPad
-  let d = null;
-  kap.addEventListener(
-    'touchstart',
-    e => {
-      const { clientX: x, clientY: y } = e.touches[0];
-      d = null;
-      if (!e.cancelable || e.touches.length > 1 || (x > 28 && x < innerWidth - 28)) return;
-      e.preventDefault();
-      d = { x, y, t: e.timeStamp, hedef: e.target };
-    },
-    { passive: false }
-  );
-  kap.addEventListener('touchend', e => {
-    const { clientX, clientY } = e.changedTouches[0];
-    if (d && dokunSayilir() && Math.hypot(clientX - d.x, clientY - d.y) < 8 && e.timeStamp - d.t < 500)
-      d.hedef.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX, clientY }));
-    d = null;
-  });
-}
-kenarTut(map.getContainer());
 let elle = 0;
 map.on('dragstart zoomstart', e => {
   if (e.originalEvent || e.type === 'dragstart') elle = Date.now();

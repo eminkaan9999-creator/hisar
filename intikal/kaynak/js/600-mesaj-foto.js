@@ -265,12 +265,12 @@ const fbBirak = () => {
 };
 $('fbGovde').addEventListener('pointerup', fbBirak);
 $('fbGovde').addEventListener('pointercancel', fbBirak);
-// yüklenmiş her ek fotoğrafa dokununca büyük görüntülenir (sohbet, form kartı, başvuru; uzun basış menüsünden sonra değil)
+// yüklenmiş her ek fotoğrafa dokununca büyük görüntülenir (sohbet, form kartı, başvuru)
 document.addEventListener(
   'click',
   e => {
     const im = e.target && e.target.closest ? e.target.closest('img[data-foto][src]') : null;
-    if (!im || im.id === 'fbImg' || Date.now() - (MS.uzunT || 0) < 800) return;
+    if (!im || im.id === 'fbImg') return;
     e.stopPropagation();
     e.preventDefault();
     fotoBak(im.getAttribute('src'), im.alt);

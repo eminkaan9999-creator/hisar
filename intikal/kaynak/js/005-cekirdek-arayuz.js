@@ -262,17 +262,19 @@ addEventListener(
   },
   { capture: true, passive: true }
 );
-['mousedown', 'click'].forEach(o =>
-  addEventListener(
-    o,
-    e => {
-      if (!e.isTrusted || !e.detail || (!DOKUN.yut && DOKUN.bas === DOKUN.kat)) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    },
-    true
-  )
-);
+// basışı bildirmeyen eski tarayıcıda hiçbir tıklama yutulmaz: hangisinin sayılmayacağı bilinemez
+if (window.PointerEvent)
+  ['mousedown', 'click'].forEach(o =>
+    addEventListener(
+      o,
+      e => {
+        if (!e.isTrusted || !e.detail || (!DOKUN.yut && DOKUN.bas === DOKUN.kat)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      },
+      true
+    )
+  );
 
 // ---- Pencereler ----
 const PENCERE = { yigin: [], kat: 0, sayac: 0 };

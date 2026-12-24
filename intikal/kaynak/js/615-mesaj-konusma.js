@@ -517,7 +517,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---- akıştaki dokunuşlar: uzun basış menü, sağa kaydırma yanıt, alıntıya dokunma mesaja gider ----
-const BS = { b: null, id: '', x0: 0, y0: 0, z: 0, kay: 0, mod: '', uzun: false };
+// (menüyü açan parmak kalkınca altına gelen satır seçilmez: 005 DOKUN)
+const BS = { b: null, id: '', x0: 0, y0: 0, z: 0, kay: 0, mod: '' };
 // Basılı balonun kaydırmasını bırakır (yeterince kaydırıldıysa yanıtlanır)
 function balonBirak() {
   clearTimeout(BS.z);
@@ -548,7 +549,6 @@ $('msjAkis').addEventListener('pointerdown', e => {
   BS.z = setTimeout(() => {
     if (BS.b !== b || BS.mod) return;
     BS.mod = 'uzun';
-    BS.uzun = true;
     MS.uzunT = Date.now();
     try {
       titret(15);
@@ -617,29 +617,6 @@ $('msjAkis').addEventListener('click', e => {
     if (m) msjMenu(m);
   }
 });
-// Uzun basış menüyü açtıktan sonra parmak kalkınca bazı tarayıcıların ürettiği dokunma, parmağın altına gelen menü satırını
-// (ya da oynat, fotoğraf, bağlantı) seçmesin: basış sürerken gelen dokunmalar ve bırakıştan hemen sonraki ilk dokunma yutulur
-const uzunBirak = () => {
-  if (!BS.uzun) return;
-  BS.uzun = false;
-  MS.uzunBirak = Date.now();
-};
-addEventListener('pointerup', uzunBirak, true);
-addEventListener('pointercancel', uzunBirak, true);
-addEventListener(
-  'click',
-  e => {
-    const t = e.target,
-      s = Date.now(),
-      hayalet = s - (MS.uzunBirak || 0) < 400;
-    if (hayalet) MS.uzunBirak = 0;
-    if (hayalet || (BS.uzun && s - (MS.uzunT || 0) < 3000) || (s - (MS.uzunT || 0) < 700 && t && t.closest && t.closest('#msjAkis'))) {
-      e.stopPropagation();
-      e.preventDefault();
-    }
-  },
-  true
-);
 $('msjAkis').addEventListener(
   'scroll',
   () => {

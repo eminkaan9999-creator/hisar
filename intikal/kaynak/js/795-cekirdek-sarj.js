@@ -147,7 +147,7 @@ function sarjYaz() {
   // aynı noktalar saatlerce yanmasın: yazılar bir saatte 8 piksellik bir çember çizer. Dakikada en çok 1 piksel: gözle görülmez (v264'e dek
   // dakikada bir 6 piksel sıçrıyordu)
   const a = ((an % 3600000) / 3600000) * 2 * Math.PI,
-    yer = 'translate(' + Math.round(8 * Math.sin(a)) + 'px,' + Math.round(8 * Math.cos(a)) + 'px)';
+    yer = 'translate(' + Math.round(8 * Math.sin(a)) + 'px, ' + Math.round(8 * Math.cos(a)) + 'px)'; // tarayıcının geri verdiği yazılışla aynı
   if ($('sarjIc').style.transform !== yer) $('sarjIc').style.transform = yer;
 }
 setInterval(() => {

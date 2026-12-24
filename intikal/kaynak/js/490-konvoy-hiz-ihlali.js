@@ -1039,7 +1039,7 @@ async function hzDetayTik(e) {
 // içine doğru açılır (sağ yarıdaki noktanın etiketi sola); birbirine çok yakın işaretlerde en yüksek hız ayrıca yazılmaz
 function hzHaritaKur(A, P) {
   try {
-    const m = L.map('hzHarita', { zoomControl: false, attributionControl: false });
+    const m = L.map('hzHarita', { zoomControl: false, attributionControl: false, bounceAtZoomLimits: false });
     HIK.mp = m;
     if (!GUV) L.tileLayer(KAYNAK[0].u, { maxZoom: 19 }).addTo(m); // güvenli modda dış karo yok: yalnız iz çizilir
     const lim = +A.lim,

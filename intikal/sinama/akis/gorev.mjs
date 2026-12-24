@@ -319,7 +319,7 @@ async function formBolumu(dunya, tarayici) {
   // ekran klavyesi (visualViewport 300 px kısalır): pencere klavyenin üstünde kalır, odaktaki alan ve İleri görünür
   await B.page.focus('#ovForm [data-a="km"]');
   await klavye(B, 300);
-  await B.page.waitForFunction(() => document.getElementById('ovForm').style.getPropertyValue('--klavye') === '300px');
+  await B.page.waitForFunction(() => document.documentElement.style.getPropertyValue('--klavye') === '300px');
   await sakin(B);
   const kv = await B.page.evaluate(() => {
     const ust = innerHeight - 300,
@@ -330,7 +330,10 @@ async function formBolumu(dunya, tarayici) {
   dogrula(kv.alan && kv.ileri, 'klavye açıkken odaktaki alan ve İleri görünmeli: ' + JSON.stringify(kv));
   await ekran(B, 'form-klavye');
   await klavye(B, 0);
-  await B.page.waitForFunction(() => !document.getElementById('ovForm').style.getPropertyValue('--klavye'));
+  await B.page.waitForFunction(() => {
+    document.activeElement.blur();
+    return !document.documentElement.style.getPropertyValue('--klavye');
+  });
   await ileri(B);
   await adimBekle(B, 1);
   // boş bölümde İleri: hata kutusu ve eksik maddeler

@@ -78,11 +78,15 @@
 /* ── Sıfırlama ── */
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0}
+/* Parmakla çekince sayfanın tamamı lastik gibi esnemez (v264). Safari bu kuralı gövdeden değil kökten okur: yalnız gövdede yazılıyken iPhone'da
+   ekranın neresinden çekilse bütün menüler parmakla birlikte oynuyordu. touch-action eski iPhone'lar içindir; kaydırılan alan (overflow) kaydırmayı
+   kendisi için yeniden açar. Kaydırılan her alanda da overscroll-behavior:none yazar: liste ucunda durur (denet.mjs bakar) */
+html,body{height:100%;margin:0;overscroll-behavior:none}
+html{touch-action:none}
 /* iPhone, ana ekrana eklenmiş uygulamayı durum çubuğu kadar kısa açabiliyor (WebKit 301994): ekranın altında boş şerit kalıyordu. 100vh
    orada tam ekrandır: kök o boyda olunca iOS görünen alanı da büyütür. Büyütmezse 005 .kisa-ekran koyar. Yerleşim köke bağlı değildir. */
 @media (display-mode:standalone),(display-mode:fullscreen){html:not(.kisa-ekran){height:100vh}}
-body{background:var(--zemin);color:var(--yazi);font:400 var(--y15)/1.4 var(--yazi-ailesi);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+body{background:var(--zemin);color:var(--yazi);font:400 var(--y15)/1.4 var(--yazi-ailesi);-webkit-font-smoothing:antialiased}
 h1,h2,h3,h4,p,ul,ol,dl,dd,figure{margin:0}
 h1,h2,h3,h4{font-size:inherit;font-weight:700;line-height:1.25}
 ul,ol{padding:0;list-style:none}

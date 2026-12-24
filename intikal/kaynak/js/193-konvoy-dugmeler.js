@@ -36,7 +36,6 @@ $('arcPl').addEventListener('keydown', e => {
     $('arcTipAra').focus();
   }
 });
-if (typeof formKlavyeIzle === 'function') formKlavyeIzle($('ovArac'));
 // ana ekrandaki araç kartı ve konvoy özeti
 $('arcKart').addEventListener('click', aracKartTik);
 $('arcListeAna').addEventListener('click', e => {

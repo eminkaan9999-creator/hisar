@@ -74,39 +74,6 @@ function formDugmeBekle(b, bekle) {
   if (bekle) b.setAttribute('aria-busy', 'true');
   else b.removeAttribute('aria-busy');
 }
-// Pencere açıkken ekran klavyesinin yüksekliğini --klavye olarak verir ve odaktaki alanı görünür tutar
-function formKlavyeIzle(ov) {
-  const vv = window.visualViewport;
-  if (!vv || ov._klavye) return;
-  ov._klavye = 1;
-  let kare = 0;
-  const olc = () => {
-    kare = 0;
-    const k = vv.scale > 1.01 ? 0 : Math.round(window.innerHeight - vv.height - vv.offsetTop);
-    const deger = k > 80 ? k + 'px' : '';
-    if (ov._kv !== deger) {
-      ov._kv = deger;
-      if (deger) ov.style.setProperty('--klavye', deger);
-      else ov.style.removeProperty('--klavye');
-    }
-    const a = document.activeElement;
-    if (deger && a && ov.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.scrollIntoView({ block: 'nearest' });
-  };
-  const planla = () => {
-    if (!kare) kare = requestAnimationFrame(olc);
-  };
-  ov.addEventListener('pencere:acildi', () => {
-    vv.addEventListener('resize', planla);
-    vv.addEventListener('scroll', planla);
-    planla();
-  });
-  ov.addEventListener('pencere:kapandi', () => {
-    vv.removeEventListener('resize', planla);
-    vv.removeEventListener('scroll', planla);
-    ov._kv = '';
-    ov.style.removeProperty('--klavye');
-  });
-}
 // Enter tuşu: aynı sayfadaki sonraki alana geçer; son alandaysa verilen işi (İleri) yapar
 function formSonrakiAlan(e, kap, sonra) {
   if (e.key !== 'Enter' || e.isComposing) return;
@@ -437,7 +404,6 @@ async function formAc(fid) {
       'beforeend',
       '<input type="file" accept="image/*" capture="environment" hidden data-dosya>'
     );
-    formKlavyeIzle(ov);
   }
   FD.istenen = typeof fid === 'string' ? fid : '';
   pencereAc(ov);

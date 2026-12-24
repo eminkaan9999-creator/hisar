@@ -238,7 +238,6 @@ function hizliKur() {
     hzCiz();
     hizliUyari('');
   });
-  if (typeof formKlavyeIzle === 'function') formKlavyeIzle($('ovHizli'));
 }
 // Arama kutusunu ve sonuçlarını temizler (ortak arama kutusunun kendi temizleyicisiyle; o yoksa elle)
 function hzAramaTemizle() {

@@ -87,6 +87,14 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
     bilinmezken de bant kısalmaz (`.surucu`). Önceden tarif değiştikçe bant 60 px'e kadar uzayıp kısalıyor, altındaki her şey oynuyordu. "Yola çık"ta tarif ilk
     konumu beklemez (512 `ygBen`), paylaşım bitince öneri şeridi ekranla birlikte kalkar (560 `anaYolYaz`). Sınama: `cati.mjs gostergeler`
     (`kareleriIzle`: çizilen her karede parçaların yeri), `yonlendirme.mjs ekran`.
+  - **Hiçbir şey lastik gibi esnemez** (v264): iPhone'da boş bir yer çekilince bütün ekran, sonuna gelinen liste esneyip geri geliyordu. Safari sayfanın
+    `overscroll-behavior` kuralını `html`den okur, kural yalnız `body`deydi. Şimdi kökte ve kaydırılan her alandadır: `overflow: auto` yazılan kurala
+    `overscroll-behavior: none`, yatay sıraya yalnız `overscroll-behavior-x: none` (öbürü listeyi parmakla kaydırtmaz); eksiğini `denet.mjs` yakalar. Yeni
+    harita `bounceAtZoomLimits: false` ile kurulur. Sınama: `cati.mjs iphone`.
+  - **Yazı yazarken sayfa yerinden oynamaz** (v264, 005 `KLV`): alttaki bir alana dokununca iPhone bütün sayfayı yukarı iter, başlık ve ✕ ekrandan
+    çıkardı. Sayfa yerine alınır, itildiği kadarı alanın durduğu listeye geçer, pencere klavyenin üstünde biter. Klavyenin boyu kökte `--klavye` (px) ve
+    `.klavyede` olarak durur, bütün pencereler ondan kısalır: yeni pencereye ayrı klavye ölçümü yazılmaz (`#app`ten ölçülür; iPhone uygulamasında
+    `innerHeight` klavyeyle birlikte küçülebiliyor, fark 0 çıkıyordu). Sınama: `cati.mjs klavye`.
   - Sınama: `cati.mjs` `yuzen` (kenara değmeyen boyalı parça), `kayan` (kayan, büyüyen parça), `yerleri` ve `sabitDuzen` (parçaların yeri; boşta,
     yolda, izlerken aynı); bölümler `ana, panel, gostergeler, gorunum, iphone, menu, sekmeler, bildirim`. Kalan hareketler bilerek durur: basılan
     düğmenin rengi, bekleme halkası, alarmın yanıp sönmesi, açılış ekranı, ses düğmesi, mesajı yanıtlamak için çekmek, sıra değiştirmek için
@@ -201,8 +209,12 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
     öğe konmaz; ekranın alt kenarı `innerHeight`tan değil `#app`ten okunur (370).
   - Benzetimi: `body{position:relative;height:calc(100% - 59px)!important}` + `--ga-ust:59px; --ga-alt:34px`. Sınama: `cati.mjs iphone`. Ana ekrana
     dokunan her değişiklik bununla da denenir; olağan tarayıcı boyu bu durumu göstermez.
+  - Yazı yazdıktan sonra da kısa kalabilir (v264, 005 `toparla`): iOS klavye kapanınca alanı geri vermeyebiliyor, alttaki her şey 59 px yukarıda, altı boş
+    kalıyordu; uzun yazınca kökü kendimiz kısaltıyorduk (`kisa-ekran`). Klavye açıkken karar verilmez; klavye kapanınca, telefon döndürülünce, uygulama öne
+    gelince ekran kısaysa kök bir an kısaltılıp uzatılır, iOS yeniden ölçer. Yalnız benzetimle denendi (`cati.mjs klavye`), gerçek iPhone'daki sonucu ölçüm yazar.
   - Açılış ölçümünün `bos` alanı (`js/985`, tarayıcıda −1): `[açılışta altta boş kalan, 2,5 sn sonra, harita çubuğuyla alttaki parçanın arası, kökün altı]` px.
-    Doğrusu `[59 ya da 0, 0, 0, 0]`.
+    Doğrusu `[59 ya da 0, 0, 0, 0]`. `yazi` alanı bir önceki yazıştandır (`it_yaziEkran`): `[klavye kapanınca eksik kalan, 2 sn sonra, sayfanın itildiği, yerine
+    alındıktan sonra kalan, [uygulamanın altı, görünen alan, innerHeight]]` px; ikinci ve dördüncü sayı 0 olmalıdır.
 - `.gezinme` zemini %99,4 opaktır (`--panel-ort`): tam opak olunca Chromium, örttüğü kadarını çizim haritanın üst kenarından siliyordu.
 
 Gizli eski düğmeler (Gidiş/Dönüş `#yG/#yD`, `#gpsSerit`, `#bStart`, `#bIzle`, `#bMesaj`, `#msjSerit`, arşiv kartının seyrek düğmeleri)

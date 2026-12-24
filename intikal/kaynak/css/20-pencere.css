@@ -7,6 +7,10 @@
 /* Sıra: --kat (betik verir) · klavye payı: --klavye */
 .ov{position:fixed;z-index:calc(var(--z-pencere) + var(--kat,0));inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-end;padding:var(--ga-ust) 0 var(--klavye,0px)}
 .ov.open{display:flex}
+/* klavye ekranın alt payını da örter: üstünde bir daha bırakılmaz. Klavyenin arkası (köşelerinden, açılıp kapanırken görünür) pencerenin rengindedir,
+   ana ekran görünmez */
+.klavyede .ov{--ga-alt:0px}
+.klavyede .ov.open::after{content:"";position:absolute;right:0;bottom:0;left:0;height:var(--klavye);background:var(--yuzey-1)}
 .ov::before{content:"";position:absolute;inset:0;background:var(--perde)}
 /* .ov sabit + inset:0 → %100 = görünen ekran (100dvh) */
 .sheet{position:relative;display:flex;flex-direction:column;width:100%;max-height:100%;padding:0 var(--ga-sag) var(--ga-alt) var(--ga-sol);border:0;border-radius:0;background:var(--yuzey-1);overflow:hidden}
@@ -29,7 +33,7 @@
 .p-kapat>.ik,#mKapat>.ik{width:24px;height:24px;stroke-width:2}
 /* .p-sabit: başlık altında kaymayan şerit */
 .p-sabit{display:flex;flex-direction:column;flex:none;gap:var(--b2);padding:var(--b3) var(--kenar) var(--b2)}
-.p-govde{flex:1 1 auto;min-height:0;padding:var(--b3) var(--kenar) var(--b5);overflow-y:auto;overscroll-behavior:contain}
+.p-govde{flex:1 1 auto;min-height:0;padding:var(--b3) var(--kenar) var(--b5);overflow-y:auto;overscroll-behavior:none}
 .p-govde.kenarsiz{padding:0}
 .p-govde.merkez{display:flex;flex-direction:column}
 .p-govde.merkez>:first-child{margin-top:auto}
@@ -52,12 +56,12 @@
 /* ── "Tümü" sayfası ve perdesi (.acik) ── */
 .perde{position:fixed;z-index:var(--z-cekmece);inset:0;background:var(--perde);opacity:0;pointer-events:none}
 .perde.acik{opacity:1;pointer-events:auto}
-.cekmece{position:fixed;z-index:calc(var(--z-cekmece) + 1);inset:0;display:flex;flex-direction:column;padding:0 0 var(--ga-alt);background:var(--yuzey-1);visibility:hidden;contain:layout paint}
+.cekmece{position:fixed;z-index:calc(var(--z-cekmece) + 1);inset:0;display:flex;flex-direction:column;padding:0 0 max(var(--ga-alt),var(--klavye,0px));background:var(--yuzey-1);visibility:hidden;contain:layout paint}
 .cekmece.acik{visibility:visible}
 /* kapalıyken uyur (560 cekmeceAc/cekmeceKapat): ≈280 öğesi açılışta ve her stil hesabında boşuna dizilmesin */
 .cekmece.uyku{display:none}
 .cekmece-bas{display:flex;align-items:center;flex:none;gap:var(--b2);min-height:var(--ustbaslik-y);padding:0 6px 0 var(--b2)}
-.cekmece-govde{flex:1 1 auto;min-height:0;padding:0 var(--b3) var(--b4);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.cekmece-govde{flex:1 1 auto;min-height:0;padding:0 var(--b3) var(--b4);overflow-y:auto;overscroll-behavior:none;touch-action:pan-y}
 /* pencere ve çekmece açılınca odak kutunun kendisine taşınır (ekran okuyucu için); kutunun çevresinde halka çıkmasın */
 .sheet:focus,.cekmece:focus{outline:none}
 .cekmece-alt{flex:none;padding:var(--b3) var(--kenar);border-top:1px solid var(--cizgi);font-size:var(--y12);color:var(--yazi-3)}

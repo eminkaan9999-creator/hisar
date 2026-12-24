@@ -77,6 +77,20 @@ kod.split('\n').forEach((s, i, S) => {
   if (!S.slice(Math.max(0, i - 5), i).some(x => /\bawait geriBitti\(\)/.test(x))) hata.push(yer(i + 1) + '  sayfa yenilenmeden önce "await geriBitti()" beklenmeli (005)');
 });
 
+// ---- kaydırılan alan esnemez ----
+// iPhone'da liste ucunda, sayfa her yerinde lastik gibi esneyip geri dönüyordu ("ekrandaki her şey yüzüyor", v264; 00-temel.css)
+let kokEsnemez = false;
+for (const f of fs.readdirSync(path.join(K, 'css')).filter(f => f.endsWith('.css')).sort()) {
+  const css = fs.readFileSync(path.join(K, 'css', f), 'utf8').replace(/\/\*[^]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
+  for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    const [, sec, ic] = m, var_ = r => new RegExp('(?:^|;)\\s*' + r).test(ic), n = css.slice(0, m.index + sec.length).split('\n').length;
+    if (/(?:^|,)\s*html\s*(?:,|$)/.test(sec) && var_('overscroll-behavior\\s*:\\s*none')) kokEsnemez = true;
+    const y = var_('overflow(?:-y)?\\s*:\\s*(?:auto|scroll)'), x = var_('overflow-x\\s*:\\s*(?:auto|scroll)');
+    if ((y || x) && !var_('overscroll-behavior' + (y ? '(?:-y)?' : '(?:-x)?') + '\\s*:\\s*none')) hata.push('kaynak/css/' + f + ':' + n + '  kaydırılan alan ucunda esner: overscroll-behavior' + (y ? '' : '-x') + ':none yazın (' + sec.trim().slice(0, 60) + ')');
+  }
+}
+if (!kokEsnemez) hata.push('kaynak/css  html kuralında overscroll-behavior:none yok: iPhone\'da bütün ekran parmakla birlikte esner (Safari gövdedekini okumaz)');
+
 // ---- satır içi işleyicilerde çağrılan adlar ----
 // Blok içindeki function bildirimleri pencereye (window) çıkar; let/const çıkmaz. Satır içi onclick yalnız pencere adlarını görür.
 const ast = acorn.parse(kod, { ecmaVersion: 2022, sourceType: 'script' });

@@ -120,7 +120,7 @@ body.yolYerVar .ara-cipler > [data-yol] {
   min-width: 0;
   max-height: calc(46vh - var(--ga-ust));
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
 }
 .yt-nokta {
   display: flex;
@@ -231,7 +231,7 @@ body.yolYerVar .ara-cipler > [data-yol] {
   min-height: 0;
   padding: var(--b1) var(--kenar) var(--b4);
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
 }
 .yt-sure {
   display: flex;
@@ -720,6 +720,7 @@ body.ytYolda .hrt-gps {
   font-size: 0.75rem;
   max-height: 30vh;
   overflow: auto;
+  overscroll-behavior: none;
 }
 .yt-yan {
   flex-wrap: wrap;

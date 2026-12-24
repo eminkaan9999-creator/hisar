@@ -30,6 +30,7 @@ import {
   dokunSurukle
 } from '../dunya.mjs';
 import { orta, sayfaOku, kanalYamasi, belgeMi } from './cati-yardimci.mjs';
+import { sohbetAc as mesajSohbetAc } from './mesaj-yardimci.mjs';
 
 // Belgenin açıldığı adres (uygulama ?v= damgasını açılışta adresten siler)
 const acilisAdresi = T => T.page.evaluate(() => performance.getEntriesByType('navigation')[0].name);
@@ -1814,7 +1815,33 @@ try {
       if ((await p.evaluate(() => document.body.classList.contains('panel-kucuk'))) !== kucuk) await dokun(A, '#tutamak');
       await p.waitForFunction(k => document.body.classList.contains('panel-kucuk') === k, kucuk);
     };
+    /* Parmakla çekince bütün ekran oynamaz (v264). Safari esnemeyi kökün kuralından okur, gövdedekini saymaz: iPhone'da neresinden çekilse menüler
+       parmakla birlikte kayıyordu. Eski iPhone'da ve kök ekrandan uzun kaldığında (açılışta üst şerit kadar) çekmeyi touch-action durdurur: sayfa
+       burada bilerek uzatılır */
+    const cek = async (ad, seciciler) => {
+      const uzat = await p.addStyleTag({ content: 'body::after{content:"";display:block;height:150vh}' });
+      dogrula(await p.evaluate(() => (scrollTo(0, 40), scrollY === 40 && (scrollTo(0, 0), true))), 'deneme: sayfa uzatılamadı');
+      await p.evaluate(() => {
+        window.__oynayan = 0;
+        window.__oynadi = () => (window.__oynayan = Math.max(window.__oynayan, Math.round(scrollY + visualViewport.offsetTop)));
+        addEventListener('scroll', window.__oynadi);
+      });
+      for (const s of seciciler) {
+        const [x, y] = await orta(A, s);
+        await dokunSurukle(A, [x, y], [x, Math.max(4, y - 110)]);
+        const k = await p.evaluate(() => window.__oynayan);
+        dogrula(!k, 'iPhone, ' + ad + ': ' + s + ' parmakla çekilince bütün ekran ' + k + ' px oynadı');
+      }
+      await p.evaluate(() => removeEventListener('scroll', window.__oynadi));
+      await uzat.evaluate(e => e.remove());
+    };
+    const kok = await p.evaluate(() => {
+      const c = getComputedStyle(document.documentElement);
+      return [c.overscrollBehaviorX, c.overscrollBehaviorY, c.touchAction].join(' ');
+    });
+    dogrula(kok === 'none none none', 'sayfanın kökü esnememeli (00-temel.css): ' + kok);
     await bak('ana ekran');
+    await cek('ana ekran', ['#evBas', '#evAc', '.ana-dort']);
     // "Tümü"nün altında ekranın alt payı bir kez bırakılır: iki kez sayılıyor, 34 px boş dururken son satır kesiliyordu
     await cekmeceAc(A);
     const dip = await p.evaluate(() => {
@@ -1828,6 +1855,7 @@ try {
     await haritaAc(A);
     await boy(true);
     await bak('boşta');
+    await cek('harita', ['#araCubuk', '.ana-dort']);
     await boy(false);
     await bak('boşta açık');
     await intikalBaslat(A, { panelKucuk: true });
@@ -1839,6 +1867,191 @@ try {
     await stil.evaluate(s => s.remove());
     await p.setViewportSize({ width: 390, height: 844 });
     hataYok(A);
+  });
+
+  // ───────────── iPhone klavyesi ─────────────
+  /* Ana ekrana eklenen iPhone uygulamasında yazı yazmak (005 EKRAN, KLV). Benzetim: klavye açılınca görünen alan kısalır (kucuk: innerHeight de),
+     alan klavyenin altında kaldıysa telefon bütün sayfayı yukarı iter; klavye kapanınca ekran üst şerit kadar (59 px) kısa kalır, kökün boyu değişince
+     düzelir. inat: telefon sayfayı geri vermez. Dosyanın kalanında ekran 852, klavye 336 px */
+  await bolum('klavye', async () => {
+    const Y = await telefonAc(tarayici, sunucu, {
+      url,
+      ad: 'Y',
+      kurulum,
+      kurulumYolu: 'yerel',
+      hesap: hazirHesap(sunucu, kurulum, { profil: { ...KISILER.muhabere, adi: 'Veli' } }),
+      baglam: { viewport: { width: 393, height: 852 }, userAgent: IPHONE_UA },
+      bagimsiz: true,
+      ac: false
+    });
+    const p = Y.page;
+    try {
+      await Y.context.addInitScript(() => {
+        const S = (window.__klv = { px: 0, itme: 0, eksik: 0, kucuk: true, inat: false, geri: 0, olcum: 0 }),
+          vv = window.visualViewport,
+          koy = (n, ad, get) => Object.defineProperty(n, ad, { configurable: true, get }),
+          haber = () => {
+            for (const n of [window, vv])
+              for (const ad of ['resize', 'scroll'])
+                if (n !== window || ad === 'scroll' || S.kucuk || !S.px) n.dispatchEvent(new Event(ad));
+          };
+        koy(window, 'innerHeight', () => 852 - S.eksik - (S.kucuk ? S.px : 0));
+        koy(window, 'scrollY', () => S.itme);
+        koy(vv, 'height', () => 852 - S.eksik - S.px);
+        koy(vv, 'offsetTop', () => S.itme);
+        window.scrollTo = () => {
+          S.geri++;
+          if (S.inat || !S.itme) return;
+          S.itme = 0;
+          setTimeout(haber, 16);
+        };
+        // klavye 250 ms'de açılır; sayfa onunla birlikte itilir
+        S.ac = px => {
+          const r = document.activeElement.getBoundingClientRect(),
+            it = Math.max(0, Math.min(px, Math.round(r.bottom + 24 - (852 - px))));
+          let k = 0;
+          S.px = px;
+          (function it_() {
+            S.itme = Math.round((it * ++k) / 8);
+            haber();
+            if (k < 8) setTimeout(it_, 30);
+          })();
+          return it;
+        };
+        S.kapat = () => {
+          S.px = 0;
+          S.eksik = 59;
+          haber();
+        };
+        new MutationObserver(L => {
+          const kok = document.documentElement;
+          if (kok.classList.contains('kisa-ekran') || !L.some(m => m.target === kok && /kisa-ekran/.test(m.oldValue || ''))) return;
+          S.olcum++;
+          if (!S.eksik) return;
+          S.eksik = 0;
+          haber();
+        }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+      });
+      await Y.git('');
+      await p.addStyleTag({ content: ':root{--ga-ust:59px;--ga-alt:34px}html:not(.kisa-ekran){height:100vh}' });
+      const durum = secici =>
+        p.evaluate(sec => {
+          const S = window.__klv,
+            ov = [...document.querySelectorAll('.ov.open')].pop(),
+            r = e => e.getBoundingClientRect(),
+            b = ov && r(ov.querySelector('.p-bas, .kon-bas, .sheet')),
+            a = sec && document.querySelector(sec);
+          return {
+            itme: S.itme,
+            eksik: S.eksik,
+            geri: S.geri,
+            olcum: S.olcum,
+            kisa: document.documentElement.classList.contains('kisa-ekran'),
+            klavye: document.documentElement.style.getPropertyValue('--klavye'),
+            bas: b && Math.round(b.top),
+            son: ov && Math.round(r(ov.querySelector('.sheet')).bottom),
+            alan: a && [Math.round(r(a).top), Math.round(r(a).bottom)],
+            odak: document.activeElement.id
+          };
+        }, secici);
+      const bekleDurum = async (secici, uygun, ne) => {
+        let d;
+        await bekle(async () => uygun((d = await durum(secici))), { zamanAsimi: 4000, aralik: 60, aciklama: ne }).catch(() => {
+          throw new Error('klavye: ' + ne + ' ' + JSON.stringify(d));
+        });
+        return d;
+      };
+      const klavyeAc = () => p.evaluate(() => window.__klv.ac(336));
+      // klavye kapanır: ekran 59 px kısa kalır, uygulama telefona yeniden ölçtürür; her şey eski yerine döner
+      const klavyeKapat = async ne => {
+        await p.evaluate(() => {
+          document.activeElement.blur();
+          window.__klv.kapat();
+        });
+        await bekleDurum(
+          null,
+          d => !d.klavye && !d.itme && !d.eksik && !d.kisa && d.son === 852,
+          ne + ': klavye kapandı, ekran yerine dönmedi'
+        );
+      };
+
+      for (const kucuk of [true, false]) {
+        const ne = kucuk ? 'ekranı küçülten iPhone' : 'ekranı küçültmeyen iPhone';
+        await p.evaluate(k => (window.__klv.kucuk = k), kucuk);
+
+        // a) alan üstte: sayfa itilmez, pencere klavyenin üstünde biter; 2,5 saniyeden uzun yazınca da ekran kısalmaz
+        await anaEkran(Y);
+        await dokun(Y, '#araAc');
+        await p.waitForSelector('#ovAra.open');
+        await p.waitForFunction(() => document.activeElement.id === 'mAra');
+        dogrula((await klavyeAc()) === 0, 'deneme: üstteki alan için sayfa itilmemeliydi');
+        await bekleDurum(
+          '#mAra',
+          d => d.klavye === '336px' && d.son === 516 && d.bas === 0,
+          ne + ', arama: pencere klavyenin üstünde bitmeli'
+        );
+        await p.waitForTimeout(2900);
+        const uzun = await durum('#mAra');
+        dogrula(!uzun.kisa && uzun.son === 516, ne + ', arama: uzun yazınca ekran kısaldı ' + JSON.stringify(uzun));
+        if (kucuk) await resim(Y, 'klavye', 'arama');
+        await klavyeKapat(ne + ', arama');
+        await pencereKapat(Y, 'ovAra');
+
+        // b) alan altta (mesaj yazma): telefon sayfayı iter, sayfa yerine döner; başlık görünür, yazma alanı klavyenin hemen üstündedir
+        await mesajSohbetAc(Y, '');
+        await dokun(Y, '#msjGir');
+        await p.waitForFunction(() => document.activeElement.id === 'msjGir');
+        dogrula((await klavyeAc()) > 200, 'deneme: alttaki alan için sayfa itilmeliydi');
+        const m = await bekleDurum(
+          '#msjGir',
+          d => d.klavye === '336px' && !d.itme && d.bas === 0 && d.son === 516,
+          ne + ', mesaj: sayfa yukarıda kaldı'
+        );
+        dogrula(m.alan[1] <= 516 && m.alan[1] > 516 - 24, ne + ', mesaj: yazma alanı klavyenin hemen üstünde olmalı ' + JSON.stringify(m));
+        if (kucuk) await resim(Y, 'klavye', 'mesaj');
+        await klavyeKapat(ne + ', mesaj');
+        await pencereKapat(Y, 'ovMsj');
+
+        // c) alan uzun listenin içinde (bilgi notu, olay özeti): sayfa dönünce yazılan yer ekranda aynı yerde kalır
+        await dokun(Y, '#bNot');
+        await p.waitForSelector('#ovNot.open');
+        await dokun(Y, '#notSkOlay');
+        await dokun(Y, '#nyOzet');
+        await p.waitForFunction(() => document.activeElement.id === 'nyOzet');
+        const once = await durum('#nyOzet'),
+          it = await klavyeAc();
+        dogrula(it > 40, 'deneme: listedeki alan için sayfa itilmeliydi ' + JSON.stringify(once));
+        const n = await bekleDurum('#nyOzet', d => d.klavye === '336px' && !d.itme && d.bas === 0, ne + ', not: sayfa yukarıda kaldı');
+        dogrula(
+          Math.abs(n.alan[0] - (once.alan[0] - it)) <= 2,
+          ne + ', not: yazılan yer ekranda oynadı ' + JSON.stringify([once.alan, it, n.alan])
+        );
+        if (kucuk) await resim(Y, 'klavye', 'not');
+        await klavyeKapat(ne + ', not');
+        await pencereKapat(Y, 'ovNot');
+      }
+
+      // d) sayfayı geri vermeyen telefon: en çok üç kez denenir, sayfa telefonun koyduğu yerde kalır, yazılan alan görünür; sonraki alanda denenmez
+      await p.evaluate(() => (window.__klv.inat = true));
+      await mesajSohbetAc(Y, '');
+      await dokun(Y, '#msjGir');
+      await p.evaluate(() => (window.__klv.geri = 0));
+      const itilen = await klavyeAc();
+      await bekleDurum('#msjGir', d => d.geri > 0, 'inat eden telefon: hiç denenmedi');
+      await p.waitForTimeout(1200);
+      const k1 = await durum('#msjGir');
+      dogrula(k1.geri <= 3 && k1.itme === itilen, 'inat eden telefon: ' + JSON.stringify(k1));
+      dogrula(k1.alan[1] - k1.itme <= 516 && k1.alan[0] - k1.itme > 0, 'inat eden telefonda yazılan alan görünmüyor ' + JSON.stringify(k1));
+      await p.evaluate(() => {
+        window.__klv.inat = false;
+        document.activeElement.blur();
+        window.__klv.kapat();
+      });
+      await bekleDurum(null, d => !d.klavye && !d.itme && !d.eksik, 'inat eden telefon: klavye kapanınca sayfa dönmeli');
+      hataYok(Y);
+    } finally {
+      await Y.kapat();
+    }
   });
 } finally {
   const engel = sunucu.istekBul(k => k.engellendi);

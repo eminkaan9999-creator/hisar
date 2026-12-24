@@ -434,29 +434,80 @@ document.addEventListener('keydown', e => {
   });
   document.addEventListener('touchcancel', () => (ov = null));
 })();
+// Yazı alanı mı: ekran klavyesi bunun için açılır
+const yaziAlani = a =>
+  !!a &&
+  (a.tagName === 'TEXTAREA' ||
+    (a.tagName === 'INPUT' && !/^(?:button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/.test(a.type)));
+const yaziyorMu = () => yaziAlani(document.activeElement);
 /* iPhone ana ekran uygulamasında kök 100vh'dir (00-temel.css): iOS görünen alanı buna büyütür ve alttaki boş şerit kalkar. Büyütmediyse
-   (sayfa kaydırılabilir kaldı) kök eski boyuna döner; uygulama öne gelince bir kez daha denenir. EKRAN: 985 ölçümü (px, 0 = tam ekran) */
-const EKRAN = { ilk: null, son: null };
+   (sayfa kaydırılabilir kaldı) kök eski boyuna döner; uygulama öne gelince, klavye kapanınca, telefon döndürülünce yeniden denenir (toparla).
+   v264: klavye açıkken karar verilmez. innerHeight orada klavyeyle birlikte küçülebiliyor; "büyütmedi" sanılıyor, 2,5 saniyeden uzun yazınca kök
+   kısalıyor ve öyle kalıyordu: alttaki her şey üst şerit kadar (59 px) yukarıda, altı boş, uygulama arkaya alınana dek. iOS'un kendisi de klavye
+   kapanınca alanı kısa bırakabiliyor: kök kısaltılıp geri uzatılınca yeniden ölçer (parçalar köke göre dizilmez, ekranda bir şey oynamaz).
+   EKRAN: 985 ölçümü (px, 0 = tam ekran); yazi: son yazıştan sonra eksik kalan (hemen, 2 sn sonra) ve klavyenin ölçüleri (KLV) */
+const EKRAN = { ilk: null, son: null, yazi: null };
 (() => {
-  if (!navigator.standalone && !matchMedia('(display-mode: standalone)').matches) return;
+  const ios = navigator.standalone === true;
+  if (!ios && !matchMedia('(display-mode: standalone)').matches) return;
   const kok = document.documentElement,
-    eksik = () => (innerHeight > innerWidth ? Math.round(screen.height - innerHeight) : 0);
-  let zt = 0;
+    eksik = () => (innerHeight > innerWidth ? Math.round(screen.height - innerHeight) : 0),
+    kisa = v => kok.classList.toggle('kisa-ekran', v);
+  let zBak = 0,
+    zTop = 0,
+    tur = 0,
+    yazdi = false,
+    ilk = 0;
   const bak = () => {
-    clearTimeout(zt);
-    zt = setTimeout(() => {
+    clearTimeout(zBak);
+    zBak = setTimeout(() => {
+      if (yaziyorMu()) return;
       EKRAN.son = eksik();
       if (kok.scrollHeight <= innerHeight + 2) return;
-      kok.classList.add('kisa-ekran');
+      kisa(true);
       scrollTo(0, 0);
     }, 2500);
   };
+  // üç bakış: 0,25 · 0,75 · 2 sn
+  const toparla = (i = 0) => {
+    if (!ios) return;
+    clearTimeout(zTop);
+    zTop = setTimeout(() => {
+      zTop = 0;
+      if (document.hidden || yaziyorMu()) return;
+      const e = eksik();
+      if (!i) ilk = e;
+      if (e > 2 && e < 120) {
+        kisa(true);
+        setTimeout(() => {
+          kisa(false);
+          bak();
+        }, 60);
+      }
+      if (i < 2) return toparla(i + 1);
+      if (yazdi) store.set('it_yaziEkran', [ilk, e, KLV.kayma, KLV.kalan, KLV.kutu]);
+      yazdi = false;
+    }, [250, 500, 1200][i]);
+  };
   EKRAN.ilk = eksik();
+  EKRAN.yazi = store.get('it_yaziEkran');
   bak();
-  addEventListener('resize', bak);
+  addEventListener('resize', () => {
+    bak();
+    if (!zTop && tur++ < 3) toparla(); // düzelmeyen telefonda sürüp gitmesin
+  });
+  document.addEventListener('focusout', e => {
+    if (!yaziAlani(e.target)) return;
+    yazdi = true;
+    tur = 0;
+    toparla();
+  });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden || !kok.classList.contains('kisa-ekran')) return;
-    kok.classList.remove('kisa-ekran');
+    if (document.hidden) return;
+    tur = 0;
+    toparla();
+    if (!kok.classList.contains('kisa-ekran')) return;
+    kisa(false);
     bak();
   });
 })();
@@ -470,25 +521,105 @@ function yaprakAra() {
     Math.round(screen.height - $('app').getBoundingClientRect().bottom)
   ];
 }
-// Ekran klavyesi: klavyenin görünür alanın altında kapladığı yükseklik kökte --klavye (px) olarak yazılır; pencereler alt
-// boşluğu buna göre bırakır (20-pencere.css). Yakınlaştırma klavye sayılmaz; 48 px'ten küçük farklar (adres çubuğu) yok sayılır.
+/* Ekran klavyesi: altta kapladığı yer kökte --klavye (px) olarak yazılır; pencereler o kadar kısalır, klavyenin üstünde biter (20-pencere.css).
+   Yakınlaştırma klavye sayılmaz.
+   v264: yer, uygulamanın kendi kutusundan ölçülür. Ana ekrana eklenen iPhone uygulamasında innerHeight klavyeyle birlikte küçülebiliyor: fark 0 çıkıyor,
+   pencere klavyenin arkasında kalıyordu. Yazılan alan görünsün diye telefon bütün sayfayı yukarı iter, başlık ve ✕ ekrandan çıkar: sayfa yerine alınır,
+   itildiği kadarı alanın içinde durduğu listeye geçer (yazılan yer ekranda aynı yerde kalır). Klavye kapanınca da sayfa yerine döner; parmakla
+   çekilemez (00-temel.css), onu geri getiren yalnız burasıdır. Üç denemede dönmeyen telefonda bir daha denenmez.
+   KLV ölçümü (px): kayma sayfanın itildiği, kalan yerine alındıktan sonra kalan, kutu uygulamanın altı, görünen alan ve innerHeight */
+const KLV = { boy: 0, kayma: 0, kalan: 0, kutu: null };
 (() => {
-  const vv = window.visualViewport;
+  const vv = window.visualViewport,
+    kok = document.documentElement;
   if (!vv) return;
   let kare = 0,
-    son = 0;
+    deneme = 0, // bu alanda kaç kez
+    olmuyor = false,
+    son = '',
+    sonT = 0, // sayfa o yere ne zaman geldi
+    geri = null; // itilme listeye aktarıldıysa onu geri alan iş
+  const yaz = k => {
+    if (k === KLV.boy) return false;
+    KLV.boy = k;
+    if (k) kok.style.setProperty('--klavye', k + 'px');
+    else kok.style.removeProperty('--klavye');
+    kok.classList.toggle('klavyede', k > 0);
+    return k > 0;
+  };
+  const aktar = (a, px) => {
+    let l = a.parentElement;
+    while (l && !(l.scrollHeight > l.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(l).overflowY))) l = l.parentElement;
+    const t = l && l.scrollTop;
+    if (l) l.scrollTop += px;
+    a.scrollIntoView({ block: 'nearest' });
+    return () => l && (l.scrollTop = t);
+  };
+  const yerine = () => {
+    scrollTo(0, 0);
+    // Chrome görünen alanı scrollTo ile geri getirmez
+    if (vv.offsetTop >= 1 && navigator.standalone == null) $('app').scrollIntoView({ block: 'start' });
+  };
   const olc = () => {
     kare = 0;
-    let k = vv.scale > 1.01 ? 0 : Math.round(innerHeight - vv.height - vv.offsetTop);
-    if (k < 48) k = 0;
-    if (k === son) return;
-    son = k;
-    if (k) document.documentElement.style.setProperty('--klavye', k + 'px');
-    else document.documentElement.style.removeProperty('--klavye');
+    if (vv.scale > 1.01) return yaz(0);
+    const a = document.activeElement,
+      kay = Math.round(Math.max(vv.offsetTop, scrollY));
+    if (!yaziAlani(a)) {
+      geri = null;
+      if (kay >= 1) yerine();
+      // eski iPhone'da seçim çarkı klavyenin yerinde açılır; 48 px'ten küçük fark adres çubuğudur
+      const k = a && a.tagName === 'SELECT' ? Math.round(innerHeight - vv.height - vv.offsetTop) : 0;
+      return yaz(k < 48 ? 0 : k);
+    }
+    const alt = Math.round($('app').getBoundingClientRect().bottom),
+      boy = Math.round(vv.height),
+      ortulen = kayma => (alt - boy - kayma < 8 ? 0 : alt - boy - kayma),
+      denendi = !!geri;
+    if (kay >= 1 && ortulen(0) && deneme < 3) {
+      // telefonun kendi kaydırması sürerken karışılmaz: 80 ms'dir aynı yerdeyse bitmiştir
+      const an = performance.now();
+      if (son !== kay + ' ' + boy) {
+        son = kay + ' ' + boy;
+        sonT = an;
+      }
+      if (an - sonT < 80) return void setTimeout(planla, 80);
+      deneme++;
+      if (!geri) {
+        KLV.kayma = kay;
+        yaz(ortulen(0));
+        geri = aktar(a, kay);
+      }
+      const r = a.getBoundingClientRect();
+      if (Math.min(r.bottom, boy) - Math.max(r.top, 0) >= Math.min(r.height, 40) - 1) {
+        yerine();
+        return void setTimeout(planla, 150);
+      }
+    }
+    if (geri && kay >= 1) {
+      geri();
+      olmuyor = denendi;
+    }
+    geri = null;
+    KLV.kalan = kay;
+    KLV.kutu = [alt, boy, innerHeight];
+    if (yaz(ortulen(Math.round(vv.offsetTop)))) a.scrollIntoView({ block: 'nearest' });
   };
   const planla = () => {
     if (!kare) kare = requestAnimationFrame(olc);
   };
   vv.addEventListener('resize', planla);
   vv.addEventListener('scroll', planla);
+  addEventListener('scroll', planla);
+  document.addEventListener('focusin', e => {
+    if (!yaziAlani(e.target)) return;
+    deneme = olmuyor ? 3 : 0;
+    son = '';
+    geri = null;
+    setTimeout(planla, 400);
+  });
+  document.addEventListener('focusout', () => {
+    planla();
+    setTimeout(planla, 400);
+  });
 })();

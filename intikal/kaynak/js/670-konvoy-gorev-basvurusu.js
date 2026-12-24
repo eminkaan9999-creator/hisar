@@ -211,7 +211,6 @@ async function gorevAc() {
       'beforeend',
       '<input type="file" accept="image/*" capture="environment" hidden data-dosya="tara"><input type="file" accept="image/*" multiple hidden data-dosya="ek">'
     );
-    formKlavyeIzle(ov);
   }
   const gv = store.get('it_gorev'),
     dzl = gv && gv.durum === 'duzeltme' ? gv : null;

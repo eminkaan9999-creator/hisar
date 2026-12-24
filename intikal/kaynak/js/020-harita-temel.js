@@ -5,6 +5,7 @@ const map = L.map('map', {
   zoomSnap: 0.5,
   inertia: true,
   tap: false,
+  bounceAtZoomLimits: false, // sınırda durur, geri sıçramaz
   minZoom: 2,
   maxZoom: 19
 }).setView([38.5, 36], 6);

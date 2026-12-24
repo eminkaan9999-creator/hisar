@@ -594,7 +594,7 @@
       if (this.rth) { this._rthEnd('Eve dönüş durduruldu'); return; }
       if (d.landed) { h.toast('Önce havalan', false, 1.6); return; }
       this.rth = { t: 0 };
-      if (d.mode === 'akro') d.mode = 'kolay';
+      d.mode = 'kolay';                                                                 // sporda iniş sert, dengede ve akroda gaz pilotta: dönüş hep kolay kipte yapılır
       h.home.classList.add('on');
       h.toast('Eve dönülüyor. Durdurmak için çubuğa dokun.', false, 3.2);
       this.sound.tick();
@@ -643,11 +643,12 @@
       const s = this.settings;
       this.input.mode1 = s.stick === 1;
       this.input.sens = s.sens / 100;
-      this.app.classList.toggle('kumanda', s.frame !== 0);                 // kumanda görünümü: çubuklar tutamaçlarda, yerinden oynamaz
-      this.input.float = s.frame !== 0 ? false : s.float !== 0;
-      this.input.rel = s.frame !== 0;
+      const cerceve = s.frame !== 0 && !this.input.tamEkran;               // elde gerçek kumanda varken çizili kumanda gösterilmez
+      this.app.classList.toggle('kumanda', cerceve);                       // kumanda görünümü: çubuklar tutamaçlarda, yerinden oynamaz
+      this.input.float = cerceve ? false : s.float !== 0;
+      this.input.rel = cerceve;
       this.sound.setVolume(s.sound);
-      if (this.state !== 'menu') { this.drone.mode = this.modu(); }
+      if (this.state !== 'menu') { this.drone.mode = this.rth ? 'kolay' : this.modu(); }
       document.getElementById('zlL').textContent = s.stick === 1 ? 'İleri · Dönüş' : 'İrtifa · Dönüş';
       document.getElementById('zlR').textContent = s.stick === 1 ? 'İrtifa · Yana' : 'İleri · Yana';
     }
@@ -1189,7 +1190,7 @@ if (dist > 170 * (0.55 + 0.45 * zk)) { tg.prog = Math.max(0, tg.prog - dt * (tg.
       const h = this.hud, d = this.drone, m = this.mission, o = this.seq[this.cur];
       h.set(h.tNow, 'time', U.fmtTime(this.time));
       h.set(h.spdV, 'spd', String(Math.round(d.speed() * 3.6)));
-      h.set(h.telem, 'tl', (this.rth ? 'EVE DÖNÜŞ  ·  ' : '') + 'Ev ' + Math.round(Math.hypot(d.pos.x - this.home.x, d.pos.z - this.home.z)) + ' m  ·  Kamera ' + Math.round(this.gimA) + '°' + (this.zoom > 1.05 ? '  ·  ' + this.zoom.toFixed(1) + '×' : ''));
+      h.set(h.telem, 'tl', (this.rth ? 'EVE DÖNÜŞ  ·  ' : '') + 'Ev ' + Math.round(Math.hypot(d.pos.x - this.home.x, d.pos.z - this.home.z)) + ' m' + (d.sabitKamera == null ? '  ·  Kamera ' + Math.round(this.gimA) + '°' : '') + (this.zoom > 1.05 ? '  ·  ' + this.zoom.toFixed(1) + '×' : ''));
       const agl = Math.max(0, this.env.agl - d.rest);
       let tgt = null;
       if (o && o.t !== 'tag') tgt = o.c.y - (d.pos.y - this.env.agl);
@@ -1260,6 +1261,7 @@ if (dist > 170 * (0.55 + 0.45 * zk)) { tg.prog = Math.max(0, tg.prog - dt * (tg.
       const behind = _a.z > -0.1;
       const dist = target.distanceTo(this.drone.pos);
       _b.copy(target).project(c);
+      if (UG.post && this.fx.mercek) UG.post.buk(_b);        // geniş açılı kamerada görüntü bükülür, işaret yerini bulsun
       let sx = (_b.x * 0.5 + 0.5) * W, sy = (-_b.y * 0.5 + 0.5) * H;
       const mx = 64, mt = 112, mb = 70;
       if (dist < 7 && !this.drone.landed) { if (!el.hidden) el.hidden = true; return; }
@@ -1281,7 +1283,7 @@ if (dist > 170 * (0.55 + 0.45 * zk)) { tg.prog = Math.max(0, tg.prog - dt * (tg.
         const rx = W / 2 - mx, ry = H / 2 - mb;
         const k = 1 / Math.max(Math.abs(Math.sin(ang)) / rx, Math.abs(Math.cos(ang)) / ry);
         sx = cx + Math.sin(ang) * k; sy = cyy - Math.cos(ang) * k;
-        if (sy < mt) sy = mt;
+        if (sy < mt) sy = mt; else if (this.isaretAlt) sy = Math.min(sy, H - this.isaretAlt);   // isaretAlt: pilot ekranı açıkken ok alttaki göstergelere karışmaz (osd.js)
         h.markI.style.transform = 'rotate(' + (ang / DEG).toFixed(0) + 'deg)';
         el.style.transform = 'translate(' + (sx - 20).toFixed(0) + 'px,' + (sy - 14).toFixed(0) + 'px)';
         el.style.width = '40px';

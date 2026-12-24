@@ -111,7 +111,7 @@
       const gates = m.steps.filter((s) => s.t === 'gate').length;
       if (gates) add('Kapı', gates);
       if ((m.laps || 1) > 1) add('Tur', m.laps);
-      add('Hava', UG.ATMO[m.atmo].ad);
+      add('Hava', UG.havaAd ? UG.havaAd(m) : UG.ATMO[m.atmo].ad);
       if (m.battery) add('Pil', U.fmtTime(m.battery).replace(/\.\d+$/, ''));
       if (best && !m.free) add('En iyi', U.fmtTime(best.t));
       if (md) out.push('<span><i class="dot altin"></i><b>' + U.fmtTime(md[0]).replace(/\.\d+$/, '') + '</b></span><span><i class="dot gumus"></i><b>' + U.fmtTime(md[1]).replace(/\.\d+$/, '') + '</b></span><span><i class="dot bronz"></i><b>' + U.fmtTime(md[2]).replace(/\.\d+$/, '') + '</b></span>');

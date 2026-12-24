@@ -56,6 +56,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   const font = /(^|\.)(googleapis|gstatic)\.com$/.test(url.hostname) && url.hostname.startsWith('fonts.');
   if (url.origin !== self.location.origin && !font) return;
+  if (url.pathname.includes('/intikal/harita-tr/')) return;   // harita karoları: önbelleğe alma, cihazda oyun kendisi saklar
   const root = new URL('./', self.location.href);
   const nav = event.request.mode === 'navigate' && [root.pathname, root.pathname + 'index.html'].includes(url.pathname);
   const version = url.pathname === root.pathname + 'version.json';

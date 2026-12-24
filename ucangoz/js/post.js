@@ -1,8 +1,14 @@
 /* HİSAR UÇAN GÖZ — kamera görüntüsü: sahne önce geniş aralıklı (HDR) ara belleğe çizilir; sonra ışık parlaması,
-   otomatik pozlama, film eğrisi, renk işleme, keskinlik, köşe kararması, sensör greni ve termal görünüm uygulanır. */
+   otomatik pozlama, film eğrisi, renk işleme, keskinlik, köşe kararması, sensör greni ve termal görünüm uygulanır.
+
+   game.fx alanları (hepsi kendiliğinden 0 ya da 'hd'; o zaman görüntü ve maliyet değişmez):
+     goruntu  'hd' | 'analog' (eski tip pilot ekranı) | 'gri' (siyah beyaz, geceyi gören kamera) | 'sayisal' (zayıflayınca donar, bloklanır)
+     glitch   0..1 sinyal bozulması
+     damla    0..1 mercekte yağmur, buz 0..1 kenarda kırağı, akis Vector3: merceğe göre hava akışı (kamera ekseninde, m/sn)
+     mercek   0..1 gövdeye sabit geniş açılı kamera: kenarlar bükülür, sarsıntı bulanıklaşır. Ekrana işaret koyanlar UG.post.buk(v) ile yerini düzeltir. */
 (function () {
   'use strict';
-  const UG = window.UG;
+  const UG = window.UG, U = UG.util;
   UG.POSTU = { value: 0 };   // parlayan malzemelerin (LED, lamba) kazancı: görüntü işleme açıkken 1
 
   const VS = 'varying vec2 vUv;\nvoid main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -74,6 +80,17 @@
     'uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tExp;',
     'uniform vec2 uPx; uniform float uExp; uniform float uBloom; uniform float uSharp; uniform float uGrain; uniform float uVig; uniform float uTime;',
     'uniform float uSat; uniform float uCon; uniform float uTherm; uniform float uGlitch; uniform float uCA; uniform vec3 uShadow; uniform vec3 uHigh;',
+    '#ifdef EK',
+    'uniform sampler2D tDamla; uniform sampler2D tGur; uniform vec4 uEk; uniform vec4 uSars;',                    // uEk: bükülme, damla, kırağı, en/boy; uSars: kare içindeki kayma (x, y), dönme, var mı
+    '#endif',
+    '#if defined(EK) || defined(SAYISAL)',
+    '#define PX px',
+    '#else',
+    '#define PX uPx',
+    '#endif',
+    '#ifdef ANALOG',
+    'uniform vec4 uYol;',                                                                                         // satır sayısı, renk, örnek aralığı, kum tanesi sayısı
+    '#endif',
     'varying vec2 vUv;',
     'float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }',
     'vec3 fit(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }',
@@ -82,23 +99,75 @@
     '  const mat3 B = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));',
     '  return clamp(B * fit(A * (c / 0.6)), 0.0, 1.0);',
     '}',
+    'vec3 ton(vec3 c) { c = aces(c); return mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }',
     'void main() {',
     '  vec2 uv = vUv;',
+    '#if defined(EK) || defined(SAYISAL)',
+    '  vec2 px = uPx;',
+    '#endif',
+    '#ifdef EK',
+    '  vec2 q = uv - 0.5, en = vec2(uEk.w, 1.0), dn = vec2(0.0); float da = 0.0, dk = 0.0, bz = 0.0, bk = 0.0;',
+    '  uv = 0.5 + q * (1.0 + uEk.x * dot(q * en, q * en)) / (1.0 + uEk.x * 0.25 * (uEk.w * uEk.w + 1.0));',       // varil: köşeler yerinde kalır
+    '  if (uEk.y > 0.0) { vec4 t = texture2D(tDamla, vUv); dn = (t.xy - 0.5 * t.a) * 2.0; dk = t.z; da = t.a; uv = mix(uv, vec2(0.5), 0.35 * da) - dn / en * 0.5; if (da > 0.0) uv = 1.0 - abs(1.0 - abs(uv)); }',   // damla küçük bir mercektir: arkasını ters gösterir
+    '  if (uEk.z > 0.0) {',
+    '    vec2 k = q * q * 4.0; k *= k;',
+    '    float g1 = texture2D(tGur, vUv * en * 1.3).r, g2 = texture2D(tGur, vUv * en * 5.3 + 0.4).r;',
+    '    bz = smoothstep(1.10 - 0.42 * uEk.z, 1.42 - 0.40 * uEk.z, sqrt(sqrt(k.x + k.y)) + (g1 - 0.5) * 0.8 + (g2 - 0.5) * 0.3);',
+    '    bk = 1.0 - smoothstep(0.0, 0.13, abs(g2 - 0.5)); uv += (vec2(g2, g1) - 0.5) * 0.06 * bz;',                // buz kristali damarları
+    '  }',
+    '  px *= 1.0 + 4.0 * max(da, bz);',
+    '#endif',
+    '#ifdef SAYISAL',
+    '  if (uGlitch > 0.02) {',                                         // sayısal hat: önce görüntü kabalaşır, sonra bloklar yerinden oynar
+    '    vec2 ka = uPx * (1.0 + floor(uGlitch * 7.0)); uv = (floor(uv / ka) + 0.5) * ka; px = max(px, ka * 0.3);',
+    '    float t = floor(uTime * 9.0); vec2 bs = floor(vec2(uPx.y / uPx.x, 1.0) * 20.0), blk = floor(uv * bs);',
+    '    float h1 = hash(blk + t * 7.0), h2 = hash(vec2(floor(blk.y * 0.5) + 3.0, t));',
+    '    if (h2 < uGlitch * uGlitch * 0.8) uv.x += (hash(vec2(h2 * 91.0, t)) - 0.5) * 0.22 * uGlitch;',
+    '    if (h1 < uGlitch * uGlitch * 0.7) { vec2 b2 = bs * 2.0; uv = (floor(uv * b2) + 0.5) / b2 + (vec2(hash(blk + 3.1), hash(blk + t)) - 0.5) * 0.14; }',
+    '  }',
+    '#elif defined(ANALOG)',
+    '  float g = uGlitch, st = floor(vUv.y * uYol.x), kr = floor(uTime * 25.0), bt = hash(vec2(floor(vUv.y * 7.0 + uTime * 2.3), floor(uTime * 5.0))), ban = step(1.0 - 0.6 * g * g, bt);',
+    '  uv.y = (floor(uv.y * uYol.x) + 0.5) / uYol.x;',                 // satır titremesi; sinyal düştükçe yana kayan bantlar
+    '  uv.x += (hash(vec2(st, kr)) - 0.5) * (0.0010 + 0.014 * g * g + 0.07 * ban * g) + ban * (hash(vec2(bt, 4.0)) - 0.5) * 0.28 * g;',
+    '#else',
     '  if (uGlitch > 0.001) {',                                        // zayıf sinyal: satır kayması ve bloklanma
     '    float t = floor(uTime * 14.0), row = floor(uv.y * 26.0);',
     '    if (hash(vec2(row, t)) < uGlitch * 0.55) uv.x += (hash(vec2(row * 3.7, t + 5.0)) - 0.5) * 0.12 * uGlitch;',
     '    vec2 blk = floor(uv * vec2(40.0, 22.0));',
     '    if (hash(blk + t) < uGlitch * 0.35) uv = (blk + 0.5) / vec2(40.0, 22.0);',
     '  }',
+    '#endif',
+    '#ifdef ANALOG',                                                   // yatayda düşük çözünürlük; renk daha da kaba ve sağa akar
+    '  vec2 ax = vec2(uYol.z, 0.0);',
+    '  vec3 n = (texture2D(tScene, uv - ax * 1.8).rgb + texture2D(tScene, uv + ax * 1.8).rgb) * 0.5, c = mix(texture2D(tScene, uv).rgb, n, 0.45);',
+    '  vec3 rk = (texture2D(tScene, uv - ax).rgb + texture2D(tScene, uv - ax * 4.0).rgb + texture2D(tScene, uv - ax * 7.0).rgb + texture2D(tScene, uv - ax * 10.0).rgb) * 0.25;',
+    '#else',
     '  vec3 c = texture2D(tScene, uv).rgb;',
-    '  vec3 n = (texture2D(tScene, uv + vec2(uPx.x, 0.0)).rgb + texture2D(tScene, uv - vec2(uPx.x, 0.0)).rgb + texture2D(tScene, uv + vec2(0.0, uPx.y)).rgb + texture2D(tScene, uv - vec2(0.0, uPx.y)).rgb) * 0.25;',
+    '  vec3 n = (texture2D(tScene, uv + vec2(PX.x, 0.0)).rgb + texture2D(tScene, uv - vec2(PX.x, 0.0)).rgb + texture2D(tScene, uv + vec2(0.0, PX.y)).rgb + texture2D(tScene, uv - vec2(0.0, PX.y)).rgb) * 0.25;',
+    '#endif',
+    '#ifdef EK',
+    '  if (uSars.w > 0.5) {',                                          // sarsıntı ve hızlı dönüş: kare süresince kayan görüntü
+    '    vec2 sv = uSars.xy + vec2(-q.y / en.x, q.x * en.x) * uSars.z; float jt = hash(gl_FragCoord.xy + fract(uTime * 3.7) * 61.0) - 0.5;',
+    '    for (int i = 0; i < 6; i++) c += texture2D(tScene, uv + sv * ((float(i) + 0.5 + jt) / 6.0 - 0.5)).rgb;',
+    '    c /= 7.0; n = mix(n, c, 0.85);',
+    '  }',
+    '#endif',
     '  float lc = dot(c, LUM), ln = dot(n, LUM);',
     '  vec3 sharp = c * clamp(1.0 + uSharp * (lc - ln) / max(lc + ln, 0.02) * 2.0, 0.6, 1.6);',
     '  c = mix(sharp, mix(c, n, 0.75), uTherm);',                      // termal sensör düşük çözünürlüklüdür: keskinleştirme yerine yumuşat
+    '#ifdef SAYISAL',
+    '  c = mix(c, n, min(1.0, uGlitch * 3.0));',
+    '#endif',
+    '#ifdef EK',
+    '  c = mix(c, n, max(da, bz) * 0.85);',
+    '#endif',
     '  vec2 d = uv - 0.5;',
     '#ifdef CA',
     '  vec2 o = d * dot(d, d) * uCA;',
     '  c.r = mix(c.r, texture2D(tScene, uv + o).r, 0.8); c.b = mix(c.b, texture2D(tScene, uv - o).b, 0.8);',
+    '#endif',
+    '#ifdef ANALOG',
+    '  vec2 vd = vUv - 0.5; rk = ton(clamp(rk, 0.0, 64.0) * (uExp * texture2D(tExp, vec2(0.5)).r) * (1.0 - uVig * 4.0 * dot(vd, vd) * dot(vd, vd))); rk -= dot(rk, LUM);',
     '#endif',
     '  c = clamp(c, 0.0, 64.0) * (uExp * texture2D(tExp, vec2(0.5)).r);',
     '  c += texture2D(tBloom, uv).rgb * uBloom;',
@@ -114,8 +183,91 @@
     '    l = smoothstep(0.03, 0.9, dot(c, LUM) + gr * 0.05);',
     '    c = mix(vec3(0.0, 0.065, 0.028), vec3(0.14, 0.93, 0.34), l);',
     '    c = mix(c, vec3(0.86, 1.0, 0.9), smoothstep(0.7, 1.0, l));',
+    '#ifdef ANALOG',
+    '    rk = c - dot(c, LUM);',
+    '#endif',
     '  } else c += gr * uGrain * (1.0 - 0.55 * l);',
+    '#ifdef ANALOG',
+    '  float y = dot(c, LUM) * 0.90 + 0.05, sn = hash(vec2(st, kr));',
+    '  float gu = hash(vec2(floor(vUv.x * uYol.w), st) + kr * vec2(31.0, 17.0)) - 0.5, ye = hash(vec2(floor(vUv.x * uYol.w * 0.11 + sn * 40.0), st + kr * 3.0));',
+    '  y += gu * (0.05 + 0.18 * g + 0.75 * g * g + 0.4 * ban * g);',                  // kumlanma; sinyal düşünce karlanma
+    '  y += step(1.0 - 0.17 * g * g * g - 0.012 * g - 0.16 * ban * g, ye) * (0.3 + 0.7 * gu);',
+    '  y *= 1.0 - 0.92 * smoothstep(0.4, 0.95, g) * smoothstep(0.55, 0.9, sin(vUv.y * 4.6 + uTime * 2.7) * 0.6 + sin(vUv.y * 11.0 - uTime * 4.1) * 0.4);',   // siyah bantlar
+    '  y *= 0.955 + 0.045 * cos(6.28318 * vUv.y * uYol.x);',
+    '  c = vec3(y) + rk * uYol.y * (1.0 - smoothstep(0.3, 0.8, g + (sn - 0.5) * 0.8 * min(g * 4.0, 1.0)));',
+    '#endif',
+    '#ifdef EK',
+    '  if (da > 0.0) c = c * (1.0 - 0.3 * dk) + pow(max(dot(dn, vec2(-0.5, 0.8)), 0.0), 4.0) * 0.5 * da * smoothstep(0.0, 0.5, l);',   // damlanın koyu kenarı ve parıltısı
+    '  if (bz > 0.0) c = mix(c, c * 0.42 + (vec3(0.40, 0.46, 0.52) + 0.16 * bk) * (0.12 + 0.88 * smoothstep(0.03, 0.45, l)), bz * (0.62 + 0.33 * bk));',
+    '#endif',
     '  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);',
+    '}',
+  ].join('\n');
+
+  /* ---------- mercekteki su: damlalar burada yaşar; görüntü işleme açıkken kırılma haritasına, kapalıyken tuvale çizilir ---------- */
+  const ND = 150;
+  class Damlalar {
+    constructor() {
+      this.a = new Float32Array(ND * 4);                              // x, y (ekran boyu 1, ortası 0; y yukarı), yarıçap, görünürlük
+      this.e = new Float32Array(ND * 4);                              // akış yönü (x, y), uzama, tohum
+      this.v = new Float32Array(ND * 4);                              // hız (x, y), kalan ömür, iz sayacı
+      this.n = 0; this.i = 0; this.b = 0;
+    }
+    koy(x, y, r, omur) {
+      const a = this.a;
+      let k = this.i;
+      for (let i = 0; i < 8; i++) { this.i = (this.i + 1) % ND; if (a[this.i * 4 + 2] <= 0) { k = this.i; break; } if (a[this.i * 4 + 2] < a[k * 4 + 2]) k = this.i; }
+      const j = k * 4;
+      a[j] = x; a[j + 1] = y; a[j + 2] = r; a[j + 3] = 0;
+      this.e[j] = 0; this.e[j + 1] = -1; this.e[j + 2] = 0; this.e[j + 3] = Math.random();
+      this.v[j] = this.v[j + 1] = this.v[j + 3] = 0; this.v[j + 2] = omur;
+    }
+    // miktar: yağış 0..1, ak: merceğe göre hava akışı (z: üstüne gelen), en: ekranın eni (boyu 1)
+    ilerle(dt, miktar, ak, en) {
+      const a = this.a, e = this.e, v = this.v, f = ak ? Math.min(40, Math.max(0, ak.z)) : 0, ax = ak ? ak.x * 0.05 : 0, ay = ak ? ak.y * 0.05 : 0;
+      this.b = Math.min(12, this.b + dt * miktar * (7 + f * 1.7));
+      while (this.b >= 1) { this.b--; const k = Math.random(); this.koy((Math.random() - 0.5) * en, Math.random() - 0.5, 0.006 + 0.036 * k * k * k, 4 + Math.random() * 6); }
+      let n = 0;
+      for (let j = 0; j < ND * 4; j += 4) {
+        let r = a[j + 2];
+        if (r <= 0) continue;
+        n++;
+        const x = a[j], y = a[j + 1], fx = x * f * 0.16 + ax, fy = y * f * 0.16 + ay - 0.55;           // ağırlık aşağı çeker, hava dışa doğru iter
+        const F = Math.sqrt(fx * fx + fy * fy) + 1e-6, hz = Math.max(0, F - 0.0125 / r) * r * 24, k = Math.min(1, dt * 7);   // küçük damla cama tutunur
+        const s = Math.sin(e[j + 3] * 40 + (x + y) * 34) * 0.4, ux = fx / F, uy = fy / F;               // yolu kıvrılır
+        v[j] += ((ux - uy * s) * hz - v[j]) * k; v[j + 1] += ((uy + ux * s) * hz - v[j + 1]) * k;
+        const V = Math.sqrt(v[j] * v[j] + v[j + 1] * v[j + 1]);
+        a[j] += v[j] * dt; a[j + 1] += v[j + 1] * dt;
+        if (V > 0.004) { e[j] = v[j] / V; e[j + 1] = v[j + 1] / V; }
+        e[j + 2] += (Math.min(2.2, V * 5) - e[j + 2]) * k;
+        v[j + 3] += V * dt;
+        if (v[j + 3] > 0.03 && r > 0.012) { v[j + 3] = 0; r *= 0.985; a[j + 2] = r; this.koy(x, y, r * (0.18 + 0.16 * Math.random()), 0.8 + Math.random() * 1.6); }   // arkasında iz bırakır
+        v[j + 2] -= dt * (1 + f * 0.05);
+        if (v[j + 2] <= 0 || Math.abs(x) > en * 0.5 + 0.06 || Math.abs(y) > 0.56) a[j + 2] = 0;
+        a[j + 3] += (Math.min(1, v[j + 2] * 1.5) - a[j + 3]) * Math.min(1, dt * 16);
+      }
+      this.n = n;
+    }
+    temizle() { this.a.fill(0); this.n = 0; this.b = 0; }
+  }
+  const VS_DAMLA = [
+    'attribute vec4 aD; attribute vec4 aE; uniform float uEn; varying vec4 vP; varying vec3 vD;',
+    'void main() {',
+    '  float L = 1.0 + aE.z; vec2 e = aE.xy, s = vec2(-e.y, e.x);',
+    '  vec2 p = aD.xy + (s * position.x + e * (position.y * L - aE.z)) * aD.z * 1.12;',
+    '  vP = vec4(position.x * 1.12, (position.y * L - aE.z) * 1.12, L, aD.w); vD = vec3(e, aE.w);',
+    '  gl_Position = aD.z > 0.0 ? vec4(p.x * 2.0 / uEn, p.y * 2.0, 0.0, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);',
+    '}',
+  ].join('\n');
+  const FS_DAMLA = [
+    'varying vec4 vP; varying vec3 vD;',
+    'void main() {',
+    '  float u = vP.z - 1.0, t = clamp(-vP.y, 0.0, 2.0 * u), w = 1.0 - 0.62 * t / (2.0 * u + 0.001);',              // başı yuvarlak, kuyruğu ince
+    '  vec2 q = vec2(vP.x, vP.y + t) / w; float an = atan(q.y, q.x), d = length(q) * (1.0 + 0.07 * sin(an * 3.0 + vD.z * 30.0) + 0.05 * sin(an * 5.0 + vD.z * 70.0));',
+    '  float al = smoothstep(1.0, 0.66, d) * vP.w;',
+    '  if (al < 0.01) discard;',
+    '  vec2 n = (vec2(-vD.y, vD.x) * q.x + vD.xy * q.y) * (0.45 + 0.55 * d * d);',
+    '  gl_FragColor = vec4(n * 0.5 + 0.5, smoothstep(0.55, 0.95, d), al);',
     '}',
   ].join('\n');
 
@@ -153,6 +305,48 @@
       this.mFinalHi = mat(FS_FINAL, fu(), { CA: 1 });
       this.exp = [null, null];
       this._size = new THREE.Vector2();
+      // ek görünümler ilk gerektiklerinde kurulur
+      this.cesit = {}; this.varil = 0; this.olcek = 1; this.donuk = 0; this.ara = 0; this.kt = 0;
+      this._q0 = new THREE.Quaternion(); this._q1 = new THREE.Quaternion(); this._c0 = new THREE.Color();
+      this.yeniSon = (ad) => {
+        const u = Object.assign(fu(), { tDamla: t(), tGur: t(), uEk: { value: new THREE.Vector4() }, uSars: { value: new THREE.Vector4() }, uYol: { value: new THREE.Vector4() } }), df = {};
+        for (const k of ad.split(' ')) if (k) df[k] = 1;
+        return mat(FS_FINAL, u, df);
+      };
+    }
+    // mercekteki damlaların kırılma haritası (tek ek geçiş, yarı çözünürlük)
+    _damla(dt, fx, w, h) {
+      if (!this.su) {
+        this.su = new Damlalar();
+        const g = new THREE.InstancedBufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+        g.setAttribute('aD', new THREE.InstancedBufferAttribute(this.su.a, 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aE', new THREE.InstancedBufferAttribute(this.su.e, 4).setUsage(THREE.DynamicDrawUsage));
+        const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VS_DAMLA, fragmentShader: FS_DAMLA, uniforms: { uEn: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+        m.frustumCulled = false; this.suM = m; this.suS = new THREE.Scene(); this.suS.add(m);
+      }
+      this.su.ilerle(dt, fx.damla || 0, fx.akis, w / h);
+      if (!this.su.n) return false;
+      const W = Math.max(2, w >> 1), H = Math.max(2, h >> 1), r = this.r, m = this.suM;
+      if (!this.dm || this.dm.width !== W || this.dm.height !== H) {
+        if (this.dm) this.dm.dispose();
+        this.dm = new THREE.WebGLRenderTarget(W, H, { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
+      }
+      m.geometry.attributes.aD.needsUpdate = m.geometry.attributes.aE.needsUpdate = true;
+      m.material.uniforms.uEn.value = w / h;
+      const al = r.getClearAlpha(); r.getClearColor(this._c0); r.setClearColor(0x000000, 0);
+      r.setRenderTarget(this.dm); r.render(this.suS, this.cam);
+      r.setClearColor(this._c0, al);
+      return true;
+    }
+    // bükülmüş görüntüde bir noktanın yeri (v.x, v.y: -1..1, düz izdüşüm); işaret koyanlar için
+    buk(v) {
+      if (!this.on || !this.varil) return v;
+      const k = this.varil, en = this.W / this.H, x = v.x * 0.5 * en, y = v.y * 0.5, a = Math.sqrt(x * x + y * y), s = a * this.olcek * (1 + k * 0.25 * (en * en + 1));
+      if (a < 1e-5) return v;
+      let r = s;
+      for (let i = 0; i < 5; i++) r -= (r + k * r * r * r - s) / (1 + 3 * k * r * r);
+      v.x *= r / a; v.y *= r / a;
+      return v;
     }
 
     _rt(w, h, nearest) {
@@ -247,9 +441,65 @@
         if (!this.scn && this.ok) this._alloc(w, h);                                                  // çok örneklemesiz ikinci deneme
         if (!this.ok || !this.scn) { this.ok = false; this.set(false); r.setRenderTarget(null); r.render(scene, camera); return; }   // bu cihazda olmuyor: düz çizime dön
       }
-      this.time += dt;
+      const fx = p.fx || {}, gor = fx.goruntu || 'hd', gl = p.glitch || 0, say = gor === 'sayisal', ana = gor === 'analog' || gor === 'gri';
+      // sayısal hat zayıflayınca kare takılır: son çizilen sahne kalır
+      if (say && gl > 0.3 && !p.cut && !this.cut) {
+        if (this.donuk > 0) this.donuk -= dt;
+        else if ((this.ara -= dt) <= 0) { this.donuk = 0.08 + Math.random() * 0.7 * gl; this.ara = this.donuk + 0.15 + Math.random() * 1.6 * (1.1 - gl); }
+      } else this.donuk = 0;
+      const don = this.donuk > 0;
+      if (!don) this.time += dt;
       const L = (p.atmo && p.atmo.look) || {}, th = p.thermal ? 1 : 0, cam = p.cam == null ? 1 : p.cam;
-      const exp = r.toneMappingExposure;
+      const gece = gor === 'gri' && p.atmo && p.atmo.night ? 2.2 : 1, exp = r.toneMappingExposure * gece;     // siyah beyaz gece kamerası az ışıkta da görür
+      const mk = fx.mercek || 0, pe = camera.projectionMatrix.elements, p0 = pe[0], p5 = pe[5];
+      this.varil = 0.17 * mk;
+      if (mk) {                                                       // geniş açı: ekranın üst ortası aynı kalsın diye biraz geniş çek
+        this.olcek = (1 + this.varil * 0.25) / (1 + this.varil * 0.25 * (w * w / h / h + 1));
+        pe[0] *= this.olcek; pe[5] *= this.olcek; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      }
+      if (!don) this._sahne(scene, camera, dt, p, w, h, L, th, exp);
+      // 6) son görüntü
+      const dm = (fx.damla > 0 || (this.su && this.su.n)) && !p.cut ? this._damla(dt, fx, w, h) : false;
+      if (p.cut && this.su) this.su.temizle();
+      let sx = 0, sy = 0, sz = 0;
+      if (mk) {                                                       // kameranın kare içinde ne kadar döndüğü
+        const q = this._q1.copy(this._q0).conjugate().multiply(camera.quaternion), k = dt > 0 && !p.cut && !don ? Math.min(1, 0.012 / dt) * mk * (q.w < 0 ? -2 : 2) : 0;
+        sx = -q.y * k * 0.5 * pe[0]; sy = q.x * k * 0.5 * pe[5]; sz = q.z * k;
+        const b = Math.sqrt(sx * sx + sy * sy); if (b > 0.09) { sx *= 0.09 / b; sy *= 0.09 / b; }
+        pe[0] = p0; pe[5] = p5; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      }
+      this._q0.copy(camera.quaternion);
+      const ek = mk > 0 || dm || fx.buz > 0.01;
+      let m = this.high ? this.mFinalHi : this.mFinal;
+      if (ek || say || ana) {
+        const ad = (this.high && !ana ? 'CA ' : '') + (ek ? 'EK ' : '') + (say ? 'SAYISAL' : ana ? 'ANALOG' : '');
+        m = this.cesit[ad] || (this.cesit[ad] = this.yeniSon(ad));
+        const v = m.uniforms, sat = h / Math.max(1, Math.round(h / 330));
+        if (ek) {
+          v.tDamla.value = this.dm ? this.dm.texture : null; v.tGur.value = UG.tex.map.noise;
+          v.uEk.value.set(this.varil, dm ? 1 : 0, fx.buz || 0, w / h);
+          v.uSars.value.set(sx, sy, U.clamp(sz, -0.12, 0.12), sx * sx + sy * sy + sz * sz * 0.2 > 2e-6 ? 1 : 0);
+        }
+        if (ana) v.uYol.value.set(sat, gor === 'gri' ? 0 : 1.02, 1 / Math.max(300, 620 * Math.min(1, w / h)), Math.min(w, 420 * Math.max(0.6, w / h / 1.6)));
+      }
+      const u = m.uniforms;
+      u.tScene.value = this.scn.texture; u.tBloom.value = this.up[0].texture; u.tExp.value = this.exp[0].texture;
+      u.uPx.value.set(1 / w, 1 / h); u.uExp.value = exp; u.uTime.value = this.time % 600;
+      u.uBloom.value = ((L.bloom == null ? 0.16 : L.bloom) * (th ? 1.6 : 1)) / 2.24;   // dört katmanın toplam ağırlığına böl
+      u.uSharp.value = (0.22 + 0.3 * cam) * (ana ? 2 : 1);
+      u.uGrain.value = (L.grain == null ? 0.02 : L.grain) * (0.45 + 0.55 * cam) * (gece > 1 ? 2.4 : 1);
+      u.uVig.value = 0.14 + 0.2 * cam;
+      u.uSat.value = th ? 0 : (L.sat == null ? 1.06 : L.sat);
+      u.uCon.value = th ? 0.3 : (L.con == null ? 0.16 : L.con);
+      u.uTherm.value = th; u.uGlitch.value = gl; u.uCA.value = 0.0035 + 0.0035 * cam;
+      const sh = L.sh || [1, 1, 1], hi = L.hi || [1, 1, 1];
+      if (th) { u.uShadow.value.set(1, 1, 1); u.uHigh.value.set(1, 1, 1); } else { u.uShadow.value.set(sh[0], sh[1], sh[2]); u.uHigh.value.set(hi[0], hi[1], hi[2]); }
+      this._pass(m, null);
+      if (this.fresh) { this.fresh = false; if (!this._check()) { this._drop(); if (!this.ok) this.set(false); } }
+    }
+    // sahne, ışık parlaması ve pozlama: ara belleklere çizilir
+    _sahne(scene, camera, dt, p, w, h, L, th, exp) {
+      const r = this.r;
       // 1) sahne
       r.setRenderTarget(this.scn);
       r.render(scene, camera);
@@ -281,22 +531,6 @@
         this._pass(this.mUp, this.up[i]);
         src = this.up[i];
       }
-      // 6) son görüntü
-      const m = this.high ? this.mFinalHi : this.mFinal;
-      u = m.uniforms;
-      u.tScene.value = this.scn.texture; u.tBloom.value = this.up[0].texture; u.tExp.value = this.exp[0].texture;
-      u.uPx.value.set(1 / w, 1 / h); u.uExp.value = exp; u.uTime.value = this.time % 600;
-      u.uBloom.value = ((L.bloom == null ? 0.16 : L.bloom) * (th ? 1.6 : 1)) / 2.24;   // dört katmanın toplam ağırlığına böl
-      u.uSharp.value = 0.22 + 0.3 * cam;
-      u.uGrain.value = (L.grain == null ? 0.02 : L.grain) * (0.45 + 0.55 * cam);
-      u.uVig.value = 0.14 + 0.2 * cam;
-      u.uSat.value = th ? 0 : (L.sat == null ? 1.06 : L.sat);
-      u.uCon.value = th ? 0.3 : (L.con == null ? 0.16 : L.con);
-      u.uTherm.value = th; u.uGlitch.value = p.glitch || 0; u.uCA.value = 0.0035 + 0.0035 * cam;
-      const sh = L.sh || [1, 1, 1], hi = L.hi || [1, 1, 1];
-      if (th) { u.uShadow.value.set(1, 1, 1); u.uHigh.value.set(1, 1, 1); } else { u.uShadow.value.set(sh[0], sh[1], sh[2]); u.uHigh.value.set(hi[0], hi[1], hi[2]); }
-      this._pass(m, null);
-      if (this.fresh) { this.fresh = false; if (!this._check()) { this._drop(); if (!this.ok) this.set(false); } }
     }
 
     // denetim: şu anki pozlama çarpanı ve uzun dönem parlaklık ortalaması
@@ -320,5 +554,6 @@
     } catch (e) { return false; }
   };
 
+  Post.Damlalar = Damlalar;
   UG.Post = Post;
 })();

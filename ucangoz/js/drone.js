@@ -147,6 +147,10 @@
         } else {
           pc = -inp.pitch * m.tilt;
           rc = -inp.roll * m.tilt;
+          if (env.wind && !m.gazli) {                       // spor: rüzgârın itişi kadar yatar, çubuk bunun üstüne biner
+            const wv = env.wind, k = (K1 + K2 * Math.hypot(this.vel.x - wv.x, this.vel.z - wv.z)) / G;
+            pc -= Math.atan(k * (wv.x * sy + wv.z * cy)); rc += Math.atan(k * (wv.x * cy - wv.z * sy));
+          }
         }
         const ta = U.damp(m.tau, dt);
         this.pitch += (pc - this.pitch) * ta;
@@ -184,8 +188,9 @@
       // keşif dronunun ölçümleri: 0,9 kg, dört hücreli batarya
       const e = this.tel, guc = 14 + 150 * Math.pow(T / G, 1.5) + 0.05 * sp * sp * sp * 0.4;
       e.w = guc; e.a = guc / e.v; e.mah += (e.a * dt) / 3.6;
-      e.soc = Math.max(0, 1 - e.mah / e.kap);
-      e.vh = 3.3 + 0.9 * Math.pow(e.soc, 0.75) - e.a * 0.006; e.v = e.vh * e.s;
+      const sg = this.soguk || 0;                            // hava.js: soğuk hava 0..1
+      e.soc = Math.max(0, 1 - e.mah / (e.kap * (1 - 0.35 * sg)));
+      e.vh = 3.3 + 0.9 * Math.pow(e.soc, 0.75) - e.a * 0.006 * (1 + 1.5 * sg); e.v = e.vh * e.s;
       e.gaz = this.thrust; e.rpm = 3000 + this.thrust * 9000;
     }
 

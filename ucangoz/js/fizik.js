@@ -10,58 +10,67 @@
 
   /* ---------- parçalar ---------- */
   // kv devir/dk/volt, R sargı + sürücü + kablo direnci (ohm), I0 boşta akım, Im sınır akım (A), kutle (kg), can: dönen çanın eylemsizliği (kg·m²)
+  // uygun: pervane çapı aralığı (inç), S: taşıdığı batarya hücre sayısı aralığı, oz: atölyede görünen kısa tanıtım
   const MOTOR = {
-    m1404: { ad: '1404 · 4600 KV', uygun: [2, 3], kv: 4600, R: 0.21, I0: 0.6, Im: 17, kutle: 0.0094, can: 0.30e-6 },
-    m1507: { ad: '1507 · 3800 KV', uygun: [2.5, 3.5], kv: 3800, R: 0.165, I0: 0.9, Im: 30, kutle: 0.0142, can: 0.62e-6 },
-    m2006: { ad: '2006 · 1700 KV', uygun: [4, 6], kv: 1700, R: 0.16, I0: 0.6, Im: 24, kutle: 0.0185, can: 1.4e-6 },
-    m2207y: { ad: '2207 · 2100 KV', uygun: [4.5, 6], kv: 2100, R: 0.112, I0: 1.6, Im: 60, kutle: 0.0312, can: 2.3e-6 },
-    m2207: { ad: '2207 · 1950 KV', uygun: [4.5, 6], kv: 1950, R: 0.112, I0: 1.4, Im: 56, kutle: 0.0335, can: 2.4e-6 },
-    m2806: { ad: '2806,5 · 1300 KV', uygun: [6, 8], kv: 1300, R: 0.105, I0: 1.2, Im: 50, kutle: 0.0478, can: 5.2e-6 },
-    m3115: { ad: '3115 · 900 KV', uygun: [8, 11], kv: 900, R: 0.075, I0: 1.8, Im: 76, kutle: 0.108, can: 2.0e-5 },
+    m1404: { ad: '1404 · 4600 KV', oz: 'Çok hafif', uygun: [2, 3], S: [3, 4], kv: 4600, R: 0.21, I0: 0.6, Im: 17, kutle: 0.0094, can: 0.30e-6 },
+    m1507: { ad: '1507 · 3800 KV', oz: 'Küçük ama güçlü', uygun: [2.5, 3.5], S: [3, 4], kv: 3800, R: 0.165, I0: 0.9, Im: 30, kutle: 0.0142, can: 0.62e-6 },
+    m2006: { ad: '2006 · 1700 KV', oz: 'Hafif, tutumlu', uygun: [4, 6], S: [4, 6], kv: 1700, R: 0.16, I0: 0.6, Im: 24, kutle: 0.0185, can: 1.4e-6 },
+    m2207: { ad: '2207 · 1950 KV', oz: 'Dengeli', uygun: [4.5, 6], S: [4, 6], kv: 1950, R: 0.112, I0: 1.4, Im: 56, kutle: 0.0335, can: 2.4e-6 },
+    m2207y: { ad: '2207 · 2100 KV', oz: 'Sert, çok akım çeker', uygun: [4.5, 6], S: [4, 6], kv: 2100, R: 0.112, I0: 1.6, Im: 60, kutle: 0.0312, can: 2.3e-6 },
+    m2806: { ad: '2806,5 · 1300 KV', oz: 'Uzun yola uygun', uygun: [6, 8], S: [6, 6], kv: 1300, R: 0.105, I0: 1.2, Im: 50, kutle: 0.0478, can: 5.2e-6 },
+    m2807: { ad: '2807 · 1500 KV', oz: 'Güçlü, çok akım çeker', uygun: [6, 8], S: [6, 6], kv: 1500, R: 0.088, I0: 1.6, Im: 62, kutle: 0.0525, can: 5.8e-6 },
+    m3110: { ad: '3110 · 780 KV', oz: 'Tutumlu', uygun: [8, 11], S: [6, 6], kv: 780, R: 0.098, I0: 1.2, Im: 48, kutle: 0.086, can: 1.6e-5 },
+    m3115: { ad: '3115 · 900 KV', oz: 'Ağır yük için', uygun: [8, 11], S: [6, 6], kv: 900, R: 0.075, I0: 1.8, Im: 76, kutle: 0.108, can: 2.0e-5 },
   };
   // cap ve hatve inç, kanat sayısı, kutle kg
   const PERVANE = {
-    p25: { ad: '2,5 × 2,5 · 3 kanat', cap: 2.5, hatve: 2.5, kanat: 3, kutle: 0.0011 },
-    p30: { ad: '3 × 3 · 3 kanat', cap: 3, hatve: 3, kanat: 3, kutle: 0.0015 },
-    p30y: { ad: '3 × 2,5 · 5 kanat', cap: 3, hatve: 2.5, kanat: 5, kutle: 0.0019 },
-    p51y: { ad: '5,1 × 4,9 · 3 kanat', cap: 5.1, hatve: 4.9, kanat: 3, kutle: 0.0044 },
-    p51: { ad: '5,1 × 4,3 · 3 kanat', cap: 5.1, hatve: 4.3, kanat: 3, kutle: 0.0043 },
-    p50s: { ad: '5 × 3 · 2 kanat', cap: 5, hatve: 3, kanat: 2, kutle: 0.0028 },
-    p70: { ad: '7 × 3,5 · 3 kanat', cap: 7, hatve: 3.5, kanat: 3, kutle: 0.0082 },
-    p70s: { ad: '7 × 4 · 2 kanat', cap: 7, hatve: 4, kanat: 2, kutle: 0.0068 },
-    p100: { ad: '10 × 5 · 3 kanat', cap: 10, hatve: 5, kanat: 3, kutle: 0.0195 },
-    p100s: { ad: '10 × 4,5 · 2 kanat', cap: 10, hatve: 4.5, kanat: 2, kutle: 0.0152 },
+    p25: { ad: '2,5 × 2,5 · 3 kanat', oz: 'Dengeli', cap: 2.5, hatve: 2.5, kanat: 3, kutle: 0.0011 },
+    p25y: { ad: '2,5 × 2 · 5 kanat', oz: 'Yumuşak, sıkı tutunur', cap: 2.5, hatve: 2, kanat: 5, kutle: 0.0014 },
+    p30: { ad: '3 × 3 · 3 kanat', oz: 'Dengeli', cap: 3, hatve: 3, kanat: 3, kutle: 0.0015 },
+    p30y: { ad: '3 × 2,5 · 5 kanat', oz: 'Yumuşak, sıkı tutunur', cap: 3, hatve: 2.5, kanat: 5, kutle: 0.0019 },
+    p50s: { ad: '5 × 3 · 2 kanat', oz: 'Hafif, en tutumlu', cap: 5, hatve: 3, kanat: 2, kutle: 0.0028 },
+    p51s: { ad: '5,1 × 3,6 · 3 kanat', oz: 'Yumuşak, tutumlu', cap: 5.1, hatve: 3.6, kanat: 3, kutle: 0.0041 },
+    p51: { ad: '5,1 × 4,3 · 3 kanat', oz: 'Dengeli', cap: 5.1, hatve: 4.3, kanat: 3, kutle: 0.0043 },
+    p51y: { ad: '5,1 × 4,9 · 3 kanat', oz: 'Yüksek hız', cap: 5.1, hatve: 4.9, kanat: 3, kutle: 0.0044 },
+    p70s: { ad: '7 × 4 · 2 kanat', oz: 'Tutumlu', cap: 7, hatve: 4, kanat: 2, kutle: 0.0068 },
+    p70: { ad: '7 × 3,5 · 3 kanat', oz: 'Dengeli', cap: 7, hatve: 3.5, kanat: 3, kutle: 0.0082 },
+    p70y: { ad: '7 × 5 · 3 kanat', oz: 'Yüksek hız', cap: 7, hatve: 5, kanat: 3, kutle: 0.0085 },
+    p100s: { ad: '10 × 4,5 · 2 kanat', oz: 'Tutumlu', cap: 10, hatve: 4.5, kanat: 2, kutle: 0.0152 },
+    p100: { ad: '10 × 5 · 3 kanat', oz: 'Güçlü kaldırır', cap: 10, hatve: 5, kanat: 3, kutle: 0.0195 },
   };
   // S seri hücre, mah kapasite, C sürekli verebildiği akım katı, R hücre başına iç direnç (ohm), tur: lipo | liion
   const BATARYA = {
-    b4s650: { ad: '4S 650 mAh', S: 4, mah: 650, C: 95, R: 0.0062, kutle: 0.076, tur: 'lipo' },
-    b4s850: { ad: '4S 850 mAh', S: 4, mah: 850, C: 95, R: 0.005, kutle: 0.098, tur: 'lipo' },
-    b4s1100: { ad: '4S 1100 mAh', S: 4, mah: 1100, C: 95, R: 0.0042, kutle: 0.126, tur: 'lipo' },
-    b6s1100: { ad: '6S 1100 mAh', S: 6, mah: 1100, C: 150, R: 0.0026, kutle: 0.186, tur: 'lipo' },
-    b6s1300: { ad: '6S 1300 mAh', S: 6, mah: 1300, C: 120, R: 0.0025, kutle: 0.214, tur: 'lipo' },
-    b6s1800: { ad: '6S 1800 mAh', S: 6, mah: 1800, C: 100, R: 0.0022, kutle: 0.284, tur: 'lipo' },
-    b6s3000i: { ad: '6S 3000 mAh lityum iyon', S: 6, mah: 3000, C: 14, R: 0.017, kutle: 0.298, tur: 'liion' },
-    b6s3300: { ad: '6S 3300 mAh', S: 6, mah: 3300, C: 60, R: 0.0021, kutle: 0.468, tur: 'lipo' },
-    b6s6000i: { ad: '6S 6000 mAh lityum iyon', S: 6, mah: 6000, C: 12, R: 0.0085, kutle: 0.590, tur: 'liion' },
-    b6s8000: { ad: '6S 8000 mAh', S: 6, mah: 8000, C: 35, R: 0.0013, kutle: 1.05, tur: 'lipo' },
+    b4s650: { ad: '4S 650 mAh', oz: 'En hafif', S: 4, mah: 650, C: 95, R: 0.0062, kutle: 0.076, tur: 'lipo' },
+    b4s850: { ad: '4S 850 mAh', oz: 'Hafif', S: 4, mah: 850, C: 95, R: 0.005, kutle: 0.098, tur: 'lipo' },
+    b4s1100: { ad: '4S 1100 mAh', oz: 'Dengeli', S: 4, mah: 1100, C: 95, R: 0.0042, kutle: 0.126, tur: 'lipo' },
+    b4s1500: { ad: '4S 1500 mAh', oz: 'Uzun süre', S: 4, mah: 1500, C: 85, R: 0.0036, kutle: 0.168, tur: 'lipo' },
+    b6s1100: { ad: '6S 1100 mAh', oz: 'Yarış için hafif', S: 6, mah: 1100, C: 150, R: 0.0026, kutle: 0.186, tur: 'lipo' },
+    b6s1300: { ad: '6S 1300 mAh', oz: 'Dengeli', S: 6, mah: 1300, C: 120, R: 0.0025, kutle: 0.214, tur: 'lipo' },
+    b6s1800: { ad: '6S 1800 mAh', oz: 'Uzun süre', S: 6, mah: 1800, C: 100, R: 0.0022, kutle: 0.284, tur: 'lipo' },
+    b6s3000i: { ad: '6S 3000 mAh lityum iyon', oz: 'En uzun süre, sert gaza gelmez', S: 6, mah: 3000, C: 14, R: 0.017, kutle: 0.298, tur: 'liion' },
+    b6s3300: { ad: '6S 3300 mAh', oz: 'Dengeli', S: 6, mah: 3300, C: 60, R: 0.0021, kutle: 0.468, tur: 'lipo' },
+    b6s6000i: { ad: '6S 6000 mAh lityum iyon', oz: 'En uzun süre, sert gaza gelmez', S: 6, mah: 6000, C: 12, R: 0.0085, kutle: 0.590, tur: 'liion' },
+    b6s5200: { ad: '6S 5200 mAh', oz: 'Hafif', S: 6, mah: 5200, C: 45, R: 0.0016, kutle: 0.71, tur: 'lipo' },
+    b6s8000: { ad: '6S 8000 mAh', oz: 'Uzun süre', S: 6, mah: 8000, C: 35, R: 0.0013, kutle: 1.05, tur: 'lipo' },
   };
   const YUK = {
-    yok: { ad: 'Yük yok', kutle: 0, alan: 0, tur: '' },
-    aksiyon: { ad: 'Aksiyon kamerası', kutle: 0.154, alan: 0.0021, tur: 'kamera' },
-    kucuk: { ad: 'Küçük kamera', kutle: 0.036, alan: 0.0007, tur: 'kamera' },
-    algilayici: { ad: 'Ölçüm algılayıcısı', kutle: 0.32, alan: 0.004, tur: 'sensor' },
-    kargo: { ad: 'Kargo kutusu', kutle: 0.8, alan: 0.012, tur: 'kargo' },
+    yok: { ad: 'Yük yok', oz: 'En hafif, en çevik', kutle: 0, alan: 0, tur: '' },
+    kucuk: { ad: 'Küçük kamera', oz: 'Hafif çekim', kutle: 0.036, alan: 0.0007, tur: 'kamera' },
+    aksiyon: { ad: 'Aksiyon kamerası', oz: 'Net çekim', kutle: 0.154, alan: 0.0021, tur: 'kamera' },
+    algilayici: { ad: 'Ölçüm algılayıcısı', oz: 'Arazi ölçümü', kutle: 0.32, alan: 0.004, tur: 'sensor' },
+    kargo: { ad: 'Kargo kutusu', oz: 'Taşıma', kutle: 0.8, alan: 0.012, tur: 'kargo' },
   };
   /* gövdeler: kol (gövde ortasından motora, m), en/boy oranı (motorların z / x aralığı), kutle (gövde + elektronik), alan [ön, üst] sürükleme alanı (m², katsayı dâhil),
-     hacim [en, yükseklik, boy] merkez bloğun ölçüsü, cap: sığan en büyük pervane, donus: akroda en çok dönüş hızı (derece/sn) */
+     hacim [en, yükseklik, boy] merkez bloğun ölçüsü, cap: sığan en büyük pervane, donus: akroda en çok dönüş hızı (derece/sn),
+     bat ve yuk: taşıyabildiği en ağır batarya ve yük (kg) */
   const GOVDE = {
-    x25: { ad: '2,5 inç çemberli', tip: 'cember', kol: 0.052, oran: 1, kutle: 0.074, alan: [0.0072, 0.0135], hacim: [0.035, 0.03, 0.08], cap: 2.6, donus: 560, rest: 0.036 },
-    x3: { ad: '3 inç çemberli', tip: 'cember', kol: 0.071, oran: 1, kutle: 0.128, alan: [0.0108, 0.0205], hacim: [0.04, 0.035, 0.1], cap: 3.1, donus: 520, rest: 0.042 },
-    y5: { ad: '5 inç yarış', tip: 'x', kol: 0.110, oran: 1, kutle: 0.121, alan: [0.0062, 0.0150], hacim: [0.036, 0.034, 0.13], cap: 5.2, donus: 800, rest: 0.040 },
-    a5: { ad: '5 inç akrobasi', tip: 'x', kol: 0.113, oran: 0.92, kutle: 0.196, alan: [0.0088, 0.0200], hacim: [0.042, 0.045, 0.15], cap: 5.2, donus: 700, rest: 0.045 },
-    g5: { ad: '5 inç hafif', tip: 'uzun', kol: 0.114, oran: 0.86, kutle: 0.128, alan: [0.0070, 0.0165], hacim: [0.036, 0.04, 0.15], cap: 5.2, donus: 480, rest: 0.042 },
-    u7: { ad: '7 inç uzun menzil', tip: 'uzun', kol: 0.158, oran: 0.86, kutle: 0.268, alan: [0.0125, 0.0300], hacim: [0.05, 0.05, 0.19], cap: 7.2, donus: 420, rest: 0.052 },
-    a10: { ad: '10 inç taşıyıcı', tip: 'agir', kol: 0.222, oran: 0.95, kutle: 0.640, alan: [0.0270, 0.0640], hacim: [0.075, 0.08, 0.26], cap: 10.3, donus: 260, rest: 0.118 },
+    x25: { ad: '2,5 inç çemberli', oz: 'Dar yerler', tip: 'cember', kol: 0.052, oran: 1, kutle: 0.074, alan: [0.0072, 0.0135], hacim: [0.035, 0.03, 0.08], cap: 2.6, donus: 560, rest: 0.036, bat: 0.11, yuk: 0.04 },
+    x3: { ad: '3 inç çemberli', oz: 'Yakın çekim', tip: 'cember', kol: 0.071, oran: 1, kutle: 0.128, alan: [0.0108, 0.0205], hacim: [0.04, 0.035, 0.1], cap: 3.1, donus: 520, rest: 0.042, bat: 0.17, yuk: 0.16 },
+    y5: { ad: '5 inç yarış', oz: 'Hafif, sivri', tip: 'x', kol: 0.110, oran: 1, kutle: 0.121, alan: [0.0062, 0.0150], hacim: [0.036, 0.034, 0.13], cap: 5.2, donus: 800, rest: 0.040, bat: 0.3, yuk: 0.16 },
+    a5: { ad: '5 inç akrobasi', oz: 'Sağlam', tip: 'x', kol: 0.113, oran: 0.92, kutle: 0.196, alan: [0.0088, 0.0200], hacim: [0.042, 0.045, 0.15], cap: 5.2, donus: 700, rest: 0.045, bat: 0.3, yuk: 0.35 },
+    g5: { ad: '5 inç hafif', oz: 'Tutumlu', tip: 'uzun', kol: 0.114, oran: 0.86, kutle: 0.128, alan: [0.0070, 0.0165], hacim: [0.036, 0.04, 0.15], cap: 5.2, donus: 480, rest: 0.042, bat: 0.3, yuk: 0.16 },
+    u7: { ad: '7 inç uzun menzil', oz: 'Uzağa gider', tip: 'uzun', kol: 0.158, oran: 0.86, kutle: 0.268, alan: [0.0125, 0.0300], hacim: [0.05, 0.05, 0.19], cap: 7.2, donus: 420, rest: 0.052, bat: 0.6, yuk: 0.35 },
+    a10: { ad: '10 inç taşıyıcı', oz: 'Yük taşır', tip: 'agir', kol: 0.222, oran: 0.95, kutle: 0.640, alan: [0.0270, 0.0640], hacim: [0.075, 0.08, 0.26], cap: 10.3, donus: 260, rest: 0.118, bat: 1.2, yuk: 1.2 },
   };
   UG.PARCALAR = { motor: MOTOR, pervane: PERVANE, batarya: BATARYA, yuk: YUK, govde: GOVDE };
 
@@ -137,31 +146,110 @@
   // gaz konumu ↔ itki oranı
   const gazdan = (g) => g * (0.25 + 0.75 * g), itkiden = (o) => (-0.25 + Math.sqrt(0.0625 + 3 * Math.max(0, o))) / 1.5;
 
+  /* ---------- ortak hesaplar: uçuş adımı, ölçüler, deney tezgâhı ve rüzgâr tüneli bunları kullanır ---------- */
+  const SURTUNME = 0.19;                                                              // pervane düzlemindeki doğrusal sürüklenme (1/sn, asılı devirde)
+  // Öteleme kaldırması: yandan gelen taze hava, pervanenin kendi indirdiği havayı seyreltir ve aynı devirde itki artar.
+  // T bir pervanenin itkisi (N), vyan pervane düzlemindeki hız; dönen değer kazanılan eksenel hızdır (m/sn)
+  const oteleme = (f, T, vyan, ro) => {
+    const a = Math.max(0.01, T) / (2 * ro * f.disk), y = vyan * vyan;                    // a: asılıyken indirilen havanın hızının karesi
+    return Math.sqrt(a) - Math.sqrt((Math.sqrt(y * y + 4 * a * a) - y) / 2);
+  };
+  // W güç çekilirken bataryanın oturduğu gerilim (batarya() ile aynı denge)
+  function yukte(f, W, soc) {
+    const V0 = bosGerilim(f.tur, soc) * f.S;
+    let V = V0;
+    for (let i = 0; i < 24; i++) V = yukAdim(f, V0, V, W);
+    return V;
+  }
+  const yukAdim = (f, V0, V, W) => { const a = W / Math.max(1, V); return V + (Math.max(V0 * 0.3, V0 - a * f.Rb * (1.3 + Math.max(0, a / f.Ib - 1))) - V) * 0.5; };
+
+  /* deney tezgâhı: araç bağlı, hava durgun. gaz 0..1 → itki (N), w (rad/sn), sargi ve akim (A), guc (W) motor başına;
+     topAkim, topGuc, gerilim bütün araç; isi: motorun bu gazda ulaşacağı sıcaklık (°C), tau: ısınma süresi (sn) */
+  function tezgah(k, gaz, soc) {
+    const f = k.f, V0 = bosGerilim(f.tur, soc) * f.S, o = Math.sqrt(gazdan(U.clamp(gaz, 0, 1)));
+    let V = V0, w = 0, P = 0;
+    for (let i = 0; i < 48; i++) { w = o * enCokW(f, V); P = w > 0 ? motorGuc(f, w, 1) : 0; V = yukAdim(f, V0, V, 4 * P + ELEKTRONIK); }
+    const itki = f.kT * w * w, sargi = w > 0 ? (f.kQ * w * w) / f.Kt + f.I0 : 0;
+    // ısı: sargı kaybı + demir kaybı; soğutma pervanenin üflediği havayla artar
+    const sog = Math.pow(k.motor.kutle, 2 / 3) * (2 + 1.8 * Math.sqrt(Math.sqrt(itki / (2 * RHO0 * f.disk))));
+    const kayip = sargi * sargi * f.R * 0.55 + (w > 0 ? f.I0 * f.Kt * w : 0);
+    return { itki, w, sargi, akim: P / V, guc: P, verim: P > 0 ? (itki * 1000) / G / P : 0, topAkim: (4 * P + ELEKTRONIK) / V, topGuc: 4 * P + ELEKTRONIK, gerilim: V, isi: 25 + kayip / sog, tau: (k.motor.kutle * 480) / sog };
+  }
+  // v hızındaki havada aci kadar yatmış gövdenin sürüklenmesi (N, rüzgâr yönünde); r: pervane devri / asılı devir
+  const surukle = (f, v, aci, r) => {
+    const c = Math.cos(aci), s = Math.abs(Math.sin(aci)), kd = 0.5 * RHO0 * v, kr = SURTUNME * f.m * r;
+    return v * (c * c * (kd * f.alan[0] + kr) + s * s * (kd * f.alan[1] + kr * 0.15));
+  };
+  /* v hızında (m/sn) düz ve sabit uçuş: step'teki kuvvetlerin dengesi.
+     aci (rad), itki (N toplam), sur (N), w, r (devir / asılı devir), guc (W), gerilim, akim, gaz 0..1, pay: kullanılmayan itki oranı (eksi: uçamaz) */
+  function duzUcus(k, v, soc) {
+    const f = k.f, ag = f.m * G, kd = 0.5 * RHO0 * v, wa = Math.sqrt(ag / 4 / f.kT);
+    let r = 1, th = 0, T = ag, w = wa, vb = 0, ot = 0;
+    for (let i = 0; i < 14; i++) {
+      const kr = SURTUNME * f.m * r;
+      th = Math.atan((v * (kd * f.alan[0] + kr)) / ag);
+      vb = v * Math.sin(th);
+      T = ag * Math.cos(th) + vb * (kd * f.alan[1] + kr * 0.15);
+      ot = oteleme(f, f.kT * w * w, v * Math.cos(th), RHO0);
+      const B = ((vb - ot) * TAU) / f.hatve;
+      w = (B + Math.sqrt(B * B + T / f.kT)) / 2;
+      r = w / wa;
+    }
+    const guc = 4 * motorGuc(f, w, U.clamp(1 - (0.6 * vb * TAU) / (w * f.hatve), 0.25, 1.2)) + ELEKTRONIK;
+    const V = yukte(f, guc, soc), wm = enCokW(f, V), en = 4 * f.kT * wm * wm * U.clamp(1 - ((vb - ot) * TAU) / (wm * f.hatve || 1), -0.15, 1.3);
+    return { aci: th, itki: T, sur: surukle(f, v, th, r), w, r, guc, gerilim: V, akim: guc / V, gaz: itkiden((w * w) / (wm * wm || 1)), pay: en > 0 ? 1 - T / en : -1 };
+  }
+  /* hız–güç eğrisi: v [], guc [] ve üç hız: uzun (en uzun havada kalış), uzak (en uzağa gidiş), tepe; sure dakika, yol km */
+  function egri(k) {
+    const f = k.f, Wh = (f.kap / 1000) * 0.8 * bosGerilim(f.tur, 0.55) * f.S, o = { v: [], guc: [], uzun: null, uzak: null, tepe: null };
+    let a = 0, b = 90;
+    if (duzUcus(k, 0, 0.9).pay <= 0) return o;
+    for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (duzUcus(k, m, 0.9).pay > 0) a = m; else b = m; }
+    for (let i = 0; i <= 60; i++) {
+      const v = (a * i) / 60, P = duzUcus(k, v, 0.55).guc, n = { v, guc: P, sure: (Wh / P) * 60, yol: (Wh / P) * v * 3.6 };
+      o.v.push(v); o.guc.push(P);
+      if (!o.uzun || n.sure > o.uzun.sure) o.uzun = n;
+      if (!o.uzak || n.yol > o.uzak.yol) o.uzak = n;
+      o.tepe = n;
+    }
+    return o;
+  }
+
+  /* parça uyumu: seçimin sırası gövde → motor → pervane → batarya → yük; sonraki parça öncekilere uymak zorundadır.
+     uymaz(): uymuyorsa nedeni, uyuyorsa boş metin */
+  const SIRA = ['g', 'm', 'p', 'b', 'y'], LISTE = { g: GOVDE, m: MOTOR, p: PERVANE, b: BATARYA, y: YUK };
+  function uymaz(s, tur, id) {
+    const g = GOVDE[s.g], mo = MOTOR[s.m], x = LISTE[tur][id], inc = Math.floor(g.cap * 2) / 2;
+    if (tur === 'm') return inc < x.uygun[0] ? 'Bu gövdeye büyük' : inc > x.uygun[1] ? 'Bu gövdeye küçük' : '';
+    if (tur === 'p') return x.cap > g.cap ? 'Bu gövdeye sığmaz' : x.cap < inc - 0.01 ? 'Bu gövdeye küçük' : '';
+    if (tur === 'b') return x.S > mo.S[1] ? 'Bu motoru yakar' : x.S < mo.S[0] ? 'Bu motora gerilimi az' : x.kutle > g.bat ? 'Bu gövdeye ağır' : '';
+    if (tur === 'y') return x.kutle > g.yuk ? 'Bu gövdeye ağır' : '';
+    return '';
+  }
+  // bir parça değişince ona uymayan sonraki parçaları en yakın uyanla değiştirir; değişenlerin türlerini döndürür
+  function uydur(s) {
+    const deg = [];
+    for (const t of SIRA) {
+      if (LISTE[t][s[t]] && !uymaz(s, t, s[t])) continue;
+      const hz = Object.keys(HAZIR).map((i) => HAZIR[i]).find((h) => h.g === s.g), uyan = Object.keys(LISTE[t]).filter((i) => !uymaz(s, t, i));
+      const eski = LISTE[t][s[t]], fark = (i) => (eski ? Math.abs(Math.log((LISTE[t][i].kutle + 0.001) / (eski.kutle + 0.001))) : 0);
+      s[t] = hz && uyan.indexOf(hz[t]) >= 0 ? hz[t] : uyan.sort((a, b) => fark(a) - fark(b))[0];
+      deg.push(t);
+    }
+    return deg;
+  }
+
   /* ölçüler (atölye gösterir): kutle, itki (toplam en çok, N), oran, asiliGaz, asiliA, sureAsili / sureKarma (dk), hiz (km/sa), akim (tam gaz, A), uyari [] */
   function olc(k) {
-    const f = k.f, Vd = bosGerilim(f.tur, 0.9) * f.S;
-    let V = Vd, w = 0, A = 0;
-    for (let i = 0; i < 24; i++) { w = enCokW(f, V); A = (4 * motorGuc(f, w, 1) + ELEKTRONIK) / Math.max(1, V); V += (Math.max(Vd * 0.45, Vd - A * f.Rb) - V) * 0.5; }
-    const itki = 4 * f.kT * w * w, ag = f.m * G, oran = itki / ag;
-    const wh = Math.sqrt(ag / 4 / f.kT), Ph = 4 * motorGuc(f, wh, 1) + ELEKTRONIK, Vh = bosGerilim(f.tur, 0.55) * f.S, Ah = Ph / Vh, kap = (f.kap / 1000) * 0.8;
-    // düz uçuşta en yüksek hız: itki, ağırlık ve sürüklenme dengesi
-    let hiz = 0;
-    for (let v = 4; v < 100; v += 0.5) {
-      let th = 0.4, T = ag;
-      for (let i = 0; i < 6; i++) { const S = f.alan[0] * Math.cos(th) + f.alan[1] * Math.sin(th), D = 0.5 * RHO0 * v * v * S + SURTUNME * f.m * v * Math.cos(th); T = Math.hypot(ag, D); th = Math.atan2(D, ag); }
-      const c = 1 - (v * Math.sin(th) * TAU) / (w * f.hatve);
-      if (T > itki * c) break;
-      hiz = v;
-    }
+    const f = k.f, t = tezgah(k, 1, 0.9), itki = 4 * t.itki, ag = f.m * G, oran = itki / ag, s = k.secim;
+    const Ah = duzUcus(k, 0, 0.55).akim, sure = Ah > 0 ? ((f.kap / 1000) * 0.8 * 60) / Ah : 0, e = egri(k);
     const uy = [];
-    if (oran < 1.8) uy.push('İtki az: bu ağırlıkla güvenli uçmaz.');
-    if (k.boy > GOVDE[k.secim.g].cap + 0.01) uy.push('Pervane bu gövdeye büyük.');
-    if (k.boy < k.motor.uygun[0] || k.boy > k.motor.uygun[1]) uy.push('Motor bu pervaneye uygun değil.');
-    if ((f.kQ * w * w) / f.Kt + f.I0 > f.Im * 0.985) uy.push('Tam gazda motor akım sınırında, ısınır.');
-    if (A > f.Ib * 1.45) uy.push('Batarya tam gazda bu akımı veremez, gerilim çöker.');
-    return { kutle: f.m, itki, oran, asiliGaz: itkiden(1 / oran), asiliA: Ah, sureAsili: (kap / Ah) * 60, sureKarma: (kap / Ah) * 60 * (oran > 6 ? 0.5 : 0.68), hiz: hiz * 3.6, akim: A, gerilim: V, guc: A * V, uyari: uy };
+    if (oran < 1.8) uy.push(oran < 1.05 ? 'Bu ağırlığı kaldıramaz.' : 'İtki az: bu ağırlıkla güvenli uçmaz.');
+    for (const p of ['p', 'm', 'b', 'y']) if (GOVDE[s.g] && LISTE[p][s[p]] && uymaz(s, p, s[p])) uy.push(LISTE[p][s[p]].ad + ': ' + uymaz(s, p, s[p]).toLocaleLowerCase('tr') + '.');
+    if (t.sargi > f.Im * 0.985) uy.push('Tam gazda motor akım sınırında, ısınır.');
+    if (t.topAkim > f.Ib * 1.45) uy.push('Batarya tam gazda bu akımı veremez, gerilim çöker.');
+    return { kutle: f.m, itki, oran, asiliGaz: oran > 1 ? itkiden(1 / oran) : 1, asiliA: Ah, sureAsili: oran > 1 ? sure : 0, sureKarma: oran > 1 ? sure * (oran > 6 ? 0.5 : 0.68) : 0, hiz: e.tepe ? e.tepe.v * 3.6 : 0, akim: t.topAkim, gerilim: t.gerilim, guc: t.topGuc, uyari: uy };
   }
-  const SURTUNME = 0.17;                                                              // pervane düzlemindeki doğrusal sürüklenme (1/sn, asılı devirde)
 
   /* ---------- uçuş adımı ---------- */
   const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _u = new THREE.Vector3();
@@ -182,10 +270,11 @@
     e.w = W;
     e.a += (W / Math.max(3, e.v) - e.a) * U.damp(0.02, h);
     e.mah += (e.a * h) / 3.6;
-    e.soc = Math.max(0, 1 - e.mah / f.kap);
-    S.pol += (e.a * f.Rb * 0.3 - S.pol) * U.damp(6, h);
+    const sg = d.soguk || 0, Rb = f.Rb * (1 + 1.5 * sg);                              // hava.js: soğuk hava 0..1; kapasite düşer, iç direnç artar
+    e.soc = Math.max(0, 1 - e.mah / (f.kap * (1 - 0.35 * sg)));
+    S.pol += (e.a * Rb * 0.3 - S.pol) * U.damp(6, h);
     const asim = Math.max(0, e.a / f.Ib - 1);                                         // verebileceğinden çok çekilirse gerilim çöker
-    let V = bosGerilim(f.tur, e.soc) * f.S - e.a * f.Rb * (1 + asim) - S.pol;
+    let V = bosGerilim(f.tur, e.soc) * f.S - e.a * Rb * (1 + asim) - S.pol;
     if (e.soc < 0.03) V *= 0.12 + 0.88 * (e.soc / 0.03);                                // son damlada gerilim çöker, motorlar durur
     e.v += (Math.max(1, V) - e.v) * U.damp(0.03, h);
     e.vh = e.v / f.S; e.s = f.S; e.kap = f.kap;
@@ -292,6 +381,7 @@
       const vyan = Math.hypot(_v.x, _v.z), va = _v.y;
       const vi = Math.sqrt(Math.max(0.01, ag / 4) / (2 * RHO0 * rk * f.disk));            // pervanenin aşağı ittiği havanın hızı
       const girdap = Math.max(0, 1 - Math.abs(-va / vi - 1.15) / 0.6) * Math.max(0, 1 - vyan / (1.3 * vi));   // kendi girdabına çökme
+      const ot = oteleme(f, taban, vyan, RHO0 * rk);
       const yerEtki = agl < f.D * 3 ? 1 + 0.16 * Math.exp((-2 * Math.max(0, agl - f.rest)) / f.D) : 1;
       let F = 0, qx = 0, qy = 0, qz = 0, wT = 0;
       W = ELEKTRONIK;
@@ -300,9 +390,9 @@
         // ivmelenme motorun gücüyle, yavaşlama pervanenin direnciyle sınırlı
         const up = (f.Kt * f.Im * 1.15 - kQ * w0 * w0) / f.J, dn = -(f.Kt * f.Im * 0.55 + kQ * w0 * w0) / f.J;
         const w = (S.w[i] = Math.max(0, w0 + U.clamp((hedef - w0) * (1 - Math.exp(-dt / f.tauM)) / dt, dn, Math.max(0, up)) * dt));
-        const ak = w > 20 ? va / ((w / TAU) * f.hatve) : 0;                              // ilerleme oranı: hızlandıkça itki düşer
-        const it = kT * w * w * U.clamp(1 - ak, -0.15, 1.3) * (1 - 0.2 * girdap) * yerEtki * H[i];
-        const tork = kQ * w * w * U.clamp(1 - 0.6 * ak, 0.25, 1.2) * (H[i] > 0.02 ? 1 : 0);
+        const ak = w > 20 ? TAU / (w * f.hatve) : 0;                                     // va·ak ilerleme oranı: hızlandıkça itki düşer
+        const it = kT * w * w * U.clamp(1 - (va - ot) * ak, -0.15, 1.3) * (1 - 0.2 * girdap) * yerEtki * H[i];
+        const tork = kQ * w * w * U.clamp(1 - 0.6 * va * ak, 0.25, 1.2) * (H[i] > 0.02 ? 1 : 0);
         Tm[i] = it;
         const on = i < 2 ? 1 : -1, sag = i === 1 || i === 2 ? 1 : -1;
         F += it; qx += on * f.b * it; qz += sag * f.a * it; qy -= YON[i] * tork;
@@ -339,9 +429,17 @@
   }
 
   /* ---------- seçim ---------- */
-  const modeller = {};                                                                // kurulan modeller saklanır
+  const modeller = {};                                                                // son uçulan araçların modelleri
+  function birak(kok) {                                                               // modelin kendine ait geometri, malzeme ve dokularını bellekten atar
+    if (kok.parent) kok.parent.remove(kok);
+    kok.traverse((o) => {
+      if (o.geometry && !o.isSprite && !o.geometry.userData.shared) o.geometry.dispose();
+      for (const m of [].concat(o.material || [])) if (!m.userData.shared) { for (const n of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap', 'aoMap']) if (m[n] && !m[n].__shared) m[n].dispose(); m.dispose(); }
+    });
+  }
   UG.ARACLAR = {
-    kesif: { id: 'kesif', ad: 'Keşif dronu', acik: 'Katlanır, askılı kameralı. Ufku düz tutar; termal görüş, yakınlaştırma ve eve dönüş ondadır.', boy: 8.5, kutle: 0.9, f: null },
+    kesif: { id: 'kesif', ad: 'Keşif dronu', acik: 'Katlanır, askılı kameralı. Ufku düz tutar; termal görüş, yakınlaştırma ve eve dönüş ondadır.', boy: 8.5, kutle: 0.9, f: null,
+      olcu: { kutle: 0.9, itki: 32.7, oran: 3.7, asiliGaz: 0.27, asiliA: 11.7, sureAsili: 22.5, sureKarma: 20.6, hiz: 87, akim: 74, gerilim: 14.6, guc: 1082, uyari: [] } },   // drone.js'teki hesabın verdiği değerler
   };
   for (const id in HAZIR) UG.ARACLAR[id] = kur(HAZIR[id], id);
 
@@ -351,8 +449,16 @@
     if (d.aracKimlik !== k.id || (f && d.arac !== k)) {
       const M = UG.models;
       let mo = modeller[k.id];
-      if (!mo || (f && mo.userData.kayit !== k)) { mo = modeller[k.id] = f && M.fpv ? M.fpv(k) : M.drone(); mo.userData.kayit = k; }
-      d.modelSec(mo);
+      if (!mo || (f && mo.userData.kayit !== k)) {
+        const eski = mo;
+        mo = f && M.fpv ? M.fpv(k) : M.drone();
+        mo.userData.kayit = k;
+        d.modelSec(mo);
+        if (eski) birak(eski);
+      } else d.modelSec(mo);
+      delete modeller[k.id]; modeller[k.id] = mo;                                       // en son kullanılan sona geçer
+      const ids = Object.keys(modeller).filter((i) => i !== 'kesif' && i !== k.id);
+      if (ids.length > 2) { birak(modeller[ids[0]]); delete modeller[ids[0]]; }
       d.aracKimlik = k.id;
       d.arac = f ? k : null;
       d.fiz = f ? durum() : null;
@@ -368,7 +474,7 @@
   // bu görevde uçulacak araç: görev belirliyorsa o; hedef arama askılı kamera ister; yoksa pilotun seçtiği
   const secili = (m) => (m && m.arac) || (m && m.steps.some((s) => s.t === 'tag') ? 'kesif' : UG.ARACLAR[UG.settings.arac] ? UG.settings.arac : 'kesif');
 
-  UG.fizik = { secili, kur, olc, step, sec, durum, bataryaYenile, bosGerilim, enCokW, motorGuc, itkiden, gazdan, HAZIR };
+  UG.fizik = { secili, kur, olc, step, sec, birak, durum, bataryaYenile, bosGerilim, enCokW, motorGuc, itkiden, gazdan, tezgah, duzUcus, surukle, egri, uymaz, uydur, HAZIR };
 
   UG.ayarVarsayilan.arac = 'kesif';
   UG.ekle({

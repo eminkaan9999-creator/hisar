@@ -155,19 +155,20 @@
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFP = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFP;\n' + FARGLSL)
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= farSh(vFP);');
+    if (UG.yuzey) UG.yuzey(sh, { wp: 'vFP', su: '0.62', kar: '(0.42 + 0.5 * smoothstep(0.03, 0.085, abs(abs(abs(vUv.x - 0.5) - 0.25) - 0.12)))' });
   };
 
   // yüzeylerin hava durumu: ıslaklık ve kar örtüsü (0..1); arazi, yapı ve bitki malzemeleri buradan okur
   const YUZEY = (UG.YUZEY = { uIslak: { value: 0 }, uKar: { value: 0 } });
 
   // bitkilerin ortak değişkenleri: rüzgâr zamanı, bulut gölgesi
-  const VEG = { uTime: { value: 0 }, tCl: { value: null }, cOff: { value: new THREE.Vector2() }, cStr: { value: 0 } };
+  const VEG = { uTime: { value: 0 }, tCl: { value: null }, cOff: { value: new THREE.Vector2() }, cStr: { value: 0 }, uRz: { value: new THREE.Vector3() } };   // uRz: rüzgârla yatma (x, z) ve titreme
   const CLOUD = 'smoothstep(0.50, 0.72, texture2D(tCl, ';
   // bitki malzemesi: levhanın iki yüzü de aynı ışığı alsın (arka yüz kararmasın); rüzgârda sallansın, bulut gölgesi düşsün
-  const leafPatch = (sh) => {
+  const leafPatch = (sh, o) => {
     for (const k in VEG) sh.uniforms[k] = VEG[k];
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform sampler2D tCl; uniform vec2 cOff; uniform float cStr; varying float vCl;')
+      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform sampler2D tCl; uniform vec2 cOff; uniform float cStr; uniform vec3 uRz; varying float vCl;')
       .replace('#include <begin_vertex>', [
         '#include <begin_vertex>',
         '#ifdef USE_INSTANCING',
@@ -177,6 +178,14 @@
         '#endif',
         'float sw = sin(uTime * 1.3 + vo.x * 0.23 + vo.z * 0.19) + 0.5 * sin(uTime * 2.9 + vo.x * 0.61);',
         'transformed.x += sw * 0.012 * position.y * position.y; transformed.z += sw * 0.008 * position.y * position.y;',
+        'if (uRz.z > 0.0) {',                                       // rüzgâr: esinti dalgası boyunca yatar, yapraklar titrer
+        '  float ey = 0.55 + 0.45 * sin(uTime * 1.9 - dot(vo.xz, uRz.xy) * 0.06 / (length(uRz.xy) + 0.001) + vo.x * 0.05);',
+        '  vec3 yat = vec3(uRz.x, 0.0, uRz.y) * ey;',
+        '#ifdef USE_INSTANCING',
+        '  yat = yat * mat3(instanceMatrix) / length(instanceMatrix[1].xyz);',
+        '#endif',
+        '  transformed += (yat + vec3(sin(uTime * 11.0 + position.x * 34.0 + vo.z), 0.6 * sin(uTime * 13.0 + position.z * 31.0), sin(uTime * 9.0 + position.y * 27.0 + vo.x)) * uRz.z * 0.02) * position.y * position.y;',
+        '}',
         'vCl = 1.0 - ' + CLOUD + 'vo.xz * 0.0011 + cOff).r) * cStr;',
       ].join('\n'));
     sh.fragmentShader = sh.fragmentShader
@@ -185,12 +194,16 @@
       .split('( gl_FrontFacing ) ? vLightFront : vLightBack').join('vLightFront')
       .split('( gl_FrontFacing ) ? vIndirectFront : vIndirectBack').join('vIndirectFront')
       .split('reflectedLight.indirectDiffuse += vIndirectFront;').join('reflectedLight.indirectDiffuse += vIndirectFront * 1.7;');   // gökyüzü yansıması almadıkları için ortam ışığını güçlendir
+    if (UG.yuzey) UG.yuzey(sh, o && o.cim ? o : { yaprak: true });
   };
   const leaf = (o) => {
     const m = new THREE.MeshLambertMaterial(Object.assign({ side: THREE.DoubleSide }, o));
     m.onBeforeCompile = leafPatch;
     return m;
   };
+
+  // ortak malzemelerin ıslaklık ve kar yaması (tek işlev: aynı gölgelendirici paylaşılır)
+  const yuzeyPatch = (sh) => { if (UG.yuzey) UG.yuzey(sh); };
 
   class World {
     constructor(scene, renderer, quality) {
@@ -419,6 +432,7 @@
             'tc *= 1.0 - smoothstep(0.50, 0.72, texture2D(tNoise, vWP.xz * 0.0011 + cOff).r) * cStr;',
             'diffuseColor.rgb *= tc * farSh(vWP);',
           ].join('\n'));
+        if (UG.yuzey) UG.yuzey(sh, { wp: 'vWP', wn: 'vWN', gur: 'tNoise', su: '(0.36 + 0.42 * sp.g + 0.1 * sp.r)', kar: '(0.80 - 0.12 * sp.g)' });
       };
       this.terrainMat = mat;
       this.terrain = new THREE.Mesh(geo, mat);
@@ -471,33 +485,36 @@
         map: { value: T.map.sky_gunduz }, bright: { value: 1 }, hazeCol: { value: new THREE.Color() }, haze: { value: 0.5 },
         moonDir: { value: new THREE.Vector3(0, 1, 0) }, moonCol: { value: new THREE.Color(0, 0, 0) }, sunGlow: { value: new THREE.Color(0, 0, 0) }, thermal: { value: 0 },
         tCl: { value: T.map.noise }, cTime: { value: 0 }, cCover: { value: 0 }, cLit: { value: new THREE.Color() }, cShade: { value: new THREE.Color() },
+        cOfs: { value: new THREE.Vector2() }, uAy: { value: 1 }, uHz: { value: 11 }, uBis: { value: 1 }, uSim: { value: new THREE.Vector4(0, 1, 0, 0) }, uYer: { value: new THREE.Vector4(0, 0, 0, 0) },   // rüzgârın bulutu sürüklemesi, doğu-batı çevirme, pusun inceliği, bulut ışığı (1 güneşten, 0 tepeden), şimşek, yansımadaki zemin
       };
       const mat = new THREE.ShaderMaterial({
         uniforms: this.skyU, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
         vertexShader: 'varying vec3 vDir;\nvoid main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
         fragmentShader: [
           'uniform sampler2D map; uniform float bright; uniform vec3 hazeCol; uniform float haze; uniform vec3 moonDir; uniform vec3 moonCol; uniform vec3 sunGlow; uniform float thermal;',
-          'uniform sampler2D tCl; uniform float cTime; uniform float cCover; uniform vec3 cLit; uniform vec3 cShade;',
+          'uniform sampler2D tCl; uniform float cTime; uniform float cCover; uniform vec3 cLit; uniform vec3 cShade; uniform vec2 cOfs; uniform float uAy; uniform float uHz; uniform float uBis; uniform vec4 uSim; uniform vec4 uYer;',
           'varying vec3 vDir;',
           'void main(){',
           '  vec3 d = normalize(vDir);',
-          '  vec2 uv = vec2(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5);',
+          '  vec2 uv = vec2(atan(d.z, d.x * uAy) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5);',
           '  vec3 c = pow(texture2D(map, uv).rgb, vec3(2.2)) * bright;',
           '  float s = max(dot(d, moonDir), 0.0);',
           '  c += moonCol * (smoothstep(0.99962, 0.99985, s) * 3.0 + pow(s, 260.0) * 0.10);',
           '  c += sunGlow * (pow(s, 1800.0) * 6.0 + pow(s, 140.0) * 0.55 + pow(s, 12.0) * 0.10);',
           '  if (cCover > 0.01 && d.y > 0.012) {',
           '    vec2 p = d.xz / (d.y + 0.11);',
-          '    vec2 wv = vec2(cTime * 0.0042, cTime * 0.0026);',
+          '    vec2 wv = vec2(cTime * 0.0042, cTime * 0.0026) + cOfs;',
           '    float n = 0.56 * texture2D(tCl, p * 0.055 + wv).r + 0.30 * texture2D(tCl, p * 0.16 + wv * 2.1 + 0.37).r + 0.14 * texture2D(tCl, p * 0.43 + wv * 3.3 + 0.11).r;',
           '    float cl = smoothstep(1.0 - cCover, 1.0 - cCover + 0.26, n) * smoothstep(0.012, 0.15, d.y);',
-          '    float nl = texture2D(tCl, (p + moonDir.xz * 0.9) * 0.055 + wv).r;',
+          '    float nl = texture2D(tCl, (p + moonDir.xz * 0.9 * uBis) * 0.055 + wv).r;',
           '    float lt = clamp((n - nl) * 3.2 + 0.62, 0.0, 1.0);',
           '    vec3 cc = mix(cShade, cLit, lt) * bright + sunGlow * pow(s, 10.0) * 0.5;',
           '    c = mix(c, cc, cl * 0.93);',
+          '    if (uSim.w > 0.0) c += vec3(0.72, 0.80, 1.0) * uSim.w * cl * (0.16 + 0.35 * lt) * (0.25 + 2.4 * pow(max(dot(d, uSim.xyz), 0.0), 9.0));',   // bulutun içinden aydınlanma
           '  }',
-          '  float hz = exp(-max(d.y, 0.0) * 11.0) * haze;',
+          '  float hz = exp(-max(d.y, 0.0) * uHz) * haze;',
           '  c = mix(c, hazeCol, clamp(hz, 0.0, 1.0));',
+          '  if (uYer.w > 0.5) c = mix(c, uYer.rgb, smoothstep(0.0, 0.1, -d.y));',
           '  if (thermal > 0.5) c = vec3(0.012 + 0.03 * (1.0 - abs(d.y)));',
           '  gl_FragColor = vec4(c, 1.0);',
           '  #include <tonemapping_fragment>',
@@ -532,9 +549,10 @@
       su.map.value = T.map[a.sky];
       su.thermal.value = t ? 1 : 0;
       su.moonDir.value.set(a.vis[0], a.vis[1], a.vis[2]).normalize();
-      this.scene.environment = this._env(this.atmoName);
+      if (!a.yansi) this.scene.environment = this._env(a.ortu || this.atmoName);
+      su.uAy.value = a.ay || 1; su.uHz.value = a.pus || 11; su.uBis.value = a.bis == null ? 1 : a.bis;
       if (t) { // termal kamera gün ışığına bakmaz: her şey düz gri, sıcak olan parlak
-        f.color.setHex(0x050505); f.density = 0.0009;
+        f.color.setHex(0x050505); f.density = a.isiSis || 0.0009;
         this.hemi.color.setHex(0xffffff); this.hemi.groundColor.setHex(0xb0b0b0); this.hemi.intensity = 1.15;
         this.sun.color.setHex(0xffffff); this.sun.intensity = 0.12;
         su.moonCol.value.setHex(0x000000); su.sunGlow.value.setHex(0x000000); su.cCover.value = 0;
@@ -562,7 +580,7 @@
         wu.deep.value.copy(U.col(t ? 0x050505 : a.waterDeep)); wu.shallow.value.copy(U.col(t ? 0x0a0a0a : a.waterShallow));
         wu.sunDir.value.set(a.vis[0], a.vis[1], a.vis[2]).normalize();
         wu.sunCol.value.copy(U.col(a.sun)).multiplyScalar(t ? 0 : a.spec);
-        wu.skyB.value = t ? 0.02 : a.skyB * (a.night ? 0.42 : 1);
+        wu.skyB.value = t ? 0.02 : (a.suGok || a.skyB) * (a.night ? 0.42 : 1); wu.uAy.value = a.ay || 1; wu.uGok.value.copy(U.col(a.suRenk || 0xffffff));
         wu.lightK.value = t ? 0.05 : a.night ? 0.1 : Math.min(1, a.sunI * 0.3 + a.hemiI * 0.4);
         wu.fogCol.value.copy(f.color); wu.fogDens.value = f.density;
       }
@@ -574,7 +592,8 @@
       if (!FAR.tFar.value) { FAR.tFar.value = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat); FAR.tFar.value.needsUpdate = true; this.farNone = FAR.tFar.value; }
       const far = !t && a.far && this._farMask ? a.far : 0;
       FAR.fStr.value = far;
-      FAR.tFar.value = far ? this._farMask(this.atmoName) : this.farNone;
+      FAR.tFar.value = far ? this._farMask(a.ortu || this.atmoName) : this.farNone;
+      if (a.yansi) this.scene.environment = a.yansi(this);                     // hava.js: o anki gökyüzünden çizilmiş yansıma
     }
     registerHot(mat) {
       if (this.hot.indexOf(mat) < 0) this.hot.push(mat);
@@ -596,27 +615,31 @@
         tN: { value: T.map.waterN }, sky: { value: T.map.sky_gunduz }, tShore: { value: this.shoreTex }, time: { value: 0 },
         deep: { value: new THREE.Color() }, shallow: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) },
         sunCol: { value: new THREE.Color() }, skyB: { value: 1 }, fogCol: { value: new THREE.Color() }, fogDens: { value: 0.0006 }, lightK: { value: 1 },
+        uAy: { value: 1 }, uGok: { value: new THREE.Color(1, 1, 1) }, uDalga: { value: 1 }, uYag: YUZEY.uYag || { value: 0 },
       };
       const mat = new THREE.ShaderMaterial({
         uniforms: this.waterU, transparent: true,
         vertexShader: 'varying vec3 vW;\nvoid main(){ vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
         fragmentShader: [
-          'uniform sampler2D tN; uniform sampler2D sky; uniform sampler2D tShore; uniform float time; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sunDir; uniform vec3 sunCol; uniform float skyB; uniform vec3 fogCol; uniform float fogDens; uniform float lightK;',
+          'uniform sampler2D tN; uniform sampler2D sky; uniform sampler2D tShore; uniform float time; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sunDir; uniform vec3 sunCol; uniform float skyB; uniform vec3 fogCol; uniform float fogDens; uniform float lightK; uniform float uAy; uniform vec3 uGok; uniform float uDalga; uniform float uYag;',
           'varying vec3 vW;',
+          UG.HALKA || 'vec2 yHalka(vec2 p, float t) { return vec2(0.0); }',
           'void main(){',
           '  float dep = texture2D(tShore, (vW.xz + ' + HALF.toFixed(1) + ') / ' + (HALF * 2).toFixed(1) + ').r * 8.0;',
           '  vec2 u = vW.xz;',
           '  float dist = length(cameraPosition - vW);',
           '  vec3 n1 = texture2D(tN, u * 0.045 + vec2(time * 0.018, time * 0.011)).xyz * 2.0 - 1.0;',
           '  vec3 n2 = texture2D(tN, u * 0.11 - vec2(time * 0.021, -time * 0.016)).xyz * 2.0 - 1.0;',
-          '  float calm = 0.30 / (1.0 + dist * 0.010);',
-          '  vec3 n = normalize(vec3((n1.x + n2.x) * calm, 1.0, (n1.y + n2.y) * calm));',
+          '  float calm = 0.30 / (1.0 + dist * 0.010) * uDalga;',
+          '  vec2 hk = vec2(0.0);',
+          '  if (uYag > 0.0 && dist < 34.0) hk = (yHalka(u * 1.7, time) + yHalka(u * 2.9 + 7.0, time * 1.13)) * uYag * 0.5 * (1.0 - smoothstep(9.0, 34.0, dist));',
+          '  vec3 n = normalize(vec3((n1.x + n2.x) * calm + hk.x, 1.0, (n1.y + n2.y) * calm + hk.y));',
           '  vec3 V = normalize(cameraPosition - vW);',
           '  float nv = max(dot(n, V), 0.0);',
           '  float fres = 0.03 + 0.97 * pow(1.0 - nv, 5.0);',
           '  vec3 R = reflect(-V, n); R.y = abs(R.y);',
-          '  vec2 suv = vec2(atan(R.z, R.x) * 0.15915494 + 0.5, asin(clamp(R.y, -1.0, 1.0)) * 0.31830989 + 0.5);',
-          '  vec3 refl = pow(texture2D(sky, suv).rgb, vec3(2.2)) * skyB;',
+          '  vec2 suv = vec2(atan(R.z, R.x * uAy) * 0.15915494 + 0.5, asin(clamp(R.y, -1.0, 1.0)) * 0.31830989 + 0.5);',
+          '  vec3 refl = pow(texture2D(sky, suv).rgb, vec3(2.2)) * skyB * uGok;',
           '  vec3 body = mix(shallow, deep, clamp(dep / 5.5, 0.0, 1.0));',
           '  vec3 c = mix(body, refl, fres);',
           '  c += sunCol * pow(max(dot(R, sunDir), 0.0), 420.0) * 5.0;',
@@ -776,7 +799,9 @@
     }
 
     _std(o) { // ortak fiziksel malzeme
-      return new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.85, metalness: 0, envMapIntensity: 0.7 }, o));
+      const m = new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.85, metalness: 0, envMapIntensity: 0.7 }, o));
+      m.onBeforeCompile = yuzeyPatch;
+      return m;
     }
     _static(m) { m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); return m; }
 
@@ -938,6 +963,7 @@
             'vec4 ov = texture2D(map, vUv);',
             'diffuseColor.rgb *= pow(mix(con, ov.rgb, ov.a), vec3(2.2)) * (1.0 - smoothstep(0.50, 0.72, texture2D(tNoise, vWP.xz * 0.0011 + cOff).r) * cStr) * farSh(vWP);',
           ].join('\n'));
+        if (UG.yuzey) UG.yuzey(sh, { wp: 'vWP', gur: 'tNoise', su: '0.66', kar: '0.86' });
       };
       const apron = new THREE.Mesh(new THREE.PlaneGeometry(176, 110), amat);
       apron.rotation.x = -Math.PI / 2;
@@ -1278,6 +1304,7 @@
       const pineMat = leaf({ map: M.pine, alphaTest: 0.4 });
       const crownMat = leaf({ map: M.crown, alphaTest: 0.4 });
       const barkMat = new THREE.MeshLambertMaterial({ map: M.dirt, color: U.col(0x6e5a44) });
+      barkMat.onBeforeCompile = yuzeyPatch;
       const pineDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: M.pine, alphaTest: 0.4 });
       const crownDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: M.crown, alphaTest: 0.4 });
       this.vegMats.push(pineMat, crownMat, barkMat);
@@ -1439,10 +1466,11 @@
       const fx = (v) => v.toFixed(1);
       mat.onBeforeCompile = (sh) => {
         for (const k in GU) sh.uniforms[k] = GU[k];
+        sh.uniforms.uKar = YUZEY.uKar;
         sh.vertexShader = sh.vertexShader
           .replace('#include <common>', [
             '#include <common>',
-            'attribute vec4 gOff; uniform sampler2D tH; uniform sampler2D tSplat; uniform vec3 gCam; uniform float gTime;',
+            'attribute vec4 gOff; uniform sampler2D tH; uniform sampler2D tSplat; uniform vec3 gCam; uniform float gTime; uniform float uKar;',
             'varying float vTone; varying float vFade;',
             'float gDec(vec2 ij){ vec4 t = texture2D(tH, (ij + 0.5) / ' + fx(N + 1) + '); return (t.r * 65280.0 + t.g * 255.0) / 65535.0 * 320.0 - 20.0; }',
             'float gHeight(vec2 xz){',
@@ -1465,14 +1493,16 @@
             'transformed.y *= (0.16 + gOff.w * 0.30) * gfade;',
             'float gsw = sin(gTime * 1.9 + gwp.x * 0.35 + gwp.y * 0.21) * 0.07 + sin(gTime * 3.3 + gwp.y * 0.6) * 0.03;',
             'transformed.xz += vec2(gsw, gsw * 0.6) * position.y;',
+            'if (uRz.z > 0.0) transformed.xz += (uRz.xy * 3.2 * (0.6 + 0.4 * sin(gTime * 2.6 - dot(gwp, uRz.xy) / (length(uRz.xy) + 0.001) * 0.42)) + vec2(sin(gTime * 14.0 + gOff.z * 40.0), cos(gTime * 12.0 + gOff.w * 40.0)) * uRz.z * 0.035) * position.y * (0.4 + gOff.w);',
+            'if (uKar > 0.0) { transformed *= smoothstep(uKar * 0.98 - 0.2, uKar * 0.98, gOff.z) * step(uv.x, 0.5); transformed.y -= 0.05 * uKar; }',      // karda çoğu gömülür
             'transformed += vec3(gwp.x, gh - 0.03, gwp.y);',
             'vTone = 0.78 + gOff.z * 0.42; vFade = gfade;',
             'vCl = 1.0 - smoothstep(0.50, 0.72, texture2D(tCl, gwp * 0.0011 + cOff).r) * cStr;',
           ].join('\n'));
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', '#include <common>\nuniform vec3 gTint; varying float vTone; varying float vFade;')
-          .replace('#include <map_fragment>', '#include <map_fragment>\nif (vFade < 0.03) discard;\ndiffuseColor.rgb *= gTint * vTone * (vUv.x > 0.5 ? 1.0 : 0.66 + 0.46 * vUv.y);');
-        leafPatch(sh);
+          .replace('#include <map_fragment>', '#include <map_fragment>\nif (vFade < 0.03) discard;\ndiffuseColor.rgb *= gTint * vTone * (vUv.x > 0.5 ? 1.0 : 0.66 + 0.46 * vUv.y);\nif (uKar > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.21, 0.12) * vTone, 0.85);');
+        leafPatch(sh, { yaprak: true, cim: true, kar: '(0.8 - 4.0 * vUv.y)' });
       };
       const m = new THREE.Mesh(geo, mat);
       m.frustumCulled = false;
@@ -1509,8 +1539,11 @@
         arr[i + 2] = Math.sin(x * 1.5 - t * 5.2) * 0.22 * (x / 6.6) + Math.sin(x * 0.7 - t * 2.8 + base[i + 1]) * 0.3 * (x / 6.6);
       }
       this.flag.geometry.attributes.position.needsUpdate = true;
-      this.sock.rotation.y = 0.5 + Math.sin(t * 0.6) * 0.18;
-      this.sock.rotation.x = Math.sin(t * 3.1) * 0.05 + 0.1;
+      const rz = this.ruzgar;                                                  // hava.js: {x, z: estiği yön, hiz: m/sn}; rüzgâr yoksa null
+      this.flag.rotation.y = rz ? Math.atan2(-rz.z, rz.x) + Math.sin(t * 2.3) * 0.06 : -0.5;
+      this.sock.rotation.order = rz ? 'YXZ' : 'XYZ';
+      this.sock.rotation.y = rz ? Math.atan2(rz.x, rz.z) + Math.sin(t * 1.7) * 0.07 : 0.5 + Math.sin(t * 0.6) * 0.18;
+      this.sock.rotation.x = rz ? U.lerp(1.4, 0.05, U.clamp(rz.hiz / 7.7, 0, 1)) + Math.sin(t * (3 + rz.hiz * 0.7)) * 0.05 : Math.sin(t * 3.1) * 0.05 + 0.1;
       this.beacon.visible = (t % 1.6) < 0.8;
     }
   }

@@ -10,6 +10,12 @@
   margin-inline: 0;
   padding-block: var(--b2);
 }
+/* yatay telefonda klavye açıkken pencereye 190 px kalır: yer sohbetindir */
+@media (max-height: 540px) {
+  .klavyede #asPanel .cipler {
+    display: none;
+  }
+}
 .as-govde {
   display: flex;
   flex-direction: column;

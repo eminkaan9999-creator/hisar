@@ -34,7 +34,7 @@ const kur = new Function(
     oge = { classList: { add() {}, remove() {} } }, $ = () => oge, document = { body: oge },
     kay = (tur, m) => S.log.push({ t: S.t / 1000, tur, m }),
     soyle = m => kay('ses', m), toast = m => kay('yazi', m), sesHazirla = async () => {}, soyYolAdi = a => String(a || ''),
-    bos = () => {}, yaz = bos, gizle = bos, takipYaz = bos, ytIzle = bos, ytYokla = bos, geriEkle = bos, navUyandir = bos, yolBilgiYaz = bos,
+    bos = () => {}, yaz = bos, gizle = bos, takipYaz = bos, ytIzle = bos, ytYokla = bos, geriEkle = bos, navUyandir = bos, navOlc = bos, yolBilgiYaz = bos,
     ytBenCiz = bos, ytUstCiz = bos, ytCiz = bos, ytPinCiz = bos, ygOkCiz = bos, ygOkSil = bos, ytDurum = bos, hm = bos,
     ygYaz = (kap, g, e) => (S.satir = e || g.m.e),
     ytKonum = () => YT.son,

@@ -221,6 +221,26 @@ const SABIT = ['#hrtCubuk', '#tutamak', '#altNav', '.ana-sira', '#anaIzle', '#bN
         }).join(' '),
       L
     );
+/* Çizilen her karede verilen parçaların yeri (art arda aynı olanlar bir kez yazılır): açılan ekranın hiçbir parçası sonradan oynamamalı. Yer, kare
+   çizildikten sonra okunur; döndürdüğü işlev izlemeyi bitirir ve görülen durumları verir */
+const kareleriIzle = async (T, L) => {
+  await T.page.evaluate(L => {
+    const I = (window.__kare = { K: [], acik: true }),
+      kanal = new MessageChannel();
+    kanal.port1.onmessage = () => {
+      if (!I.acik) return;
+      const s = L.map(s => {
+        const e = document.querySelector(s),
+          r = e && e.getBoundingClientRect();
+        return s + ' ' + (r && r.width ? [r.left, r.top, r.right, r.bottom].map(Math.round).join('/') : 'yok');
+      }).join(' ');
+      if (s !== I.K[I.K.length - 1]) I.K.push(s);
+      requestAnimationFrame(() => kanal.port2.postMessage(0));
+    };
+    kanal.port2.postMessage(0);
+  }, L);
+  return () => T.page.evaluate(() => ((window.__kare.acik = false), window.__kare.K));
+};
 const sabitDuzen = async (T, ne) => {
   await kare(T); // ölçülen yerler bir sonraki karede yazılır (370)
   const B = await binen(T),
@@ -1113,9 +1133,33 @@ try {
     const p = A.page;
     await anaEkran(A);
     await haritaAc(A);
-    const bosta = await yerleri(A, SABIT);
+    const bosta = await yerleri(A, SABIT),
+      gorulen = await kareleriIzle(A, [
+        '#yolBant',
+        '#ybYon',
+        '#ybDon',
+        '#ybKm',
+        '#ybAd',
+        '#ybSaat',
+        '#hat',
+        '#fBildir',
+        '#fOrtala',
+        '#navEta'
+      ]);
+    // takibin ilk konumu, telefonda olduğu gibi biraz sonra gelir
+    await p.evaluate(() => {
+      const g = navigator.geolocation,
+        izle = g.watchPosition.bind(g);
+      g.watchPosition = (iyi, ...r) => izle(k => setTimeout(iyi, 700, k), ...r);
+    });
     await intikalBaslat(A, { panelKucuk: true }); // hız göstergesi yalnız yolda görünür (v248)
     await p.waitForFunction(() => document.body.classList.contains('hareket'));
+    // "Yola çık": sürüş bandı ilk karede bütün satırlarıyla gelir, ilk konumla uzamaz (v264: tarif yarım saniye sonra geliyor, altındakiler kayıyordu)
+    await p.waitForTimeout(1500);
+    const K = await gorulen();
+    await p.evaluate(() => delete navigator.geolocation.watchPosition);
+    dogrula(K.length === 2, 'yola çıkınca parçalar sonradan oynuyor: ' + K.slice(1).join(' ⇒ '));
+    dogrula(!/yok/.test(K[1]), 'sürüş bandının tarifi ya da çubuğun düğmesi yok: ' + K[1]);
     await sabitDuzen(A, 'yolda');
     dogrula((await yerleri(A, SABIT)) === bosta, 'yola çıkınca yerinden oynayan parça: ' + bosta + ' → ' + (await yerleri(A, SABIT)));
     // hız: çubuğun solunda küçük bir sayı, yanında sınır levhası; çubuğun boyunu aşmaz, yerinden oynatılamaz
@@ -1201,7 +1245,13 @@ try {
     await ayni('yeniden açılınca');
     await p.evaluate(() => localStorage.removeItem('it_wPos'));
     await anaEkran(A);
+    // "Durdur": paylaşımla ilgili öneri şeridi ana ekranla birlikte kalkar (v264: üç saniye sonra kalkıyor, harita ve ses düğmesi kayıyordu)
+    await p.waitForSelector('#izTeklif');
+    const duran = await kareleriIzle(A, ['#evAc', '#izTeklif', '#anaGuz', '#anaYol', '#fAsist', '#anaIzle']);
     await intikalDurdur(A);
+    await p.waitForTimeout(3500);
+    const D = await duran();
+    dogrula(D.length === 2 && /#izTeklif yok/.test(D[1]), 'durdurunca parçalar sonradan oynuyor: ' + D.slice(1).join(' ⇒ '));
     hataYok(A);
   });
 

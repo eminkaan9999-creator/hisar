@@ -386,8 +386,11 @@ function ygSonu() {
 function ygBen() {
   if (watchId != null) {
     const m = yolMola();
-    // "Mola ver"e giderken basıldıysa durana dek tarif sürer (450 molaBeklenir): mola yerine de o yoldan gidiliyor
-    return lastFix && (!m || molaBeklenir(m, lastFixT)) && (!varisVar() || ygSonu()) ? { p: prog, v: speed || 0, t: lastFixT } : null;
+    /* "Mola ver"e giderken basıldıysa durana dek tarif sürer (450 molaBeklenir): mola yerine de o yoldan gidiliyor. Takibin ilk konumu gelmeden
+       haritanın bildiği yer yeter: bant "Yola çık"a basılınca tarifiyle gelir, sonradan yazısı değişmez (v264) */
+    return (lastFix || (ILK && GM.ll)) && (!m || molaBeklenir(m, lastFixT)) && (!varisVar() || ygSonu())
+      ? { p: prog, v: speed || 0, t: lastFixT }
+      : null;
   }
   const b = AR.w != null && benimHareket();
   if (!b || !b.taze) return null;
@@ -584,12 +587,14 @@ function simgeYaz(use, ad_) {
 // Sıradaki dönüşü satırına yazar (kap: .yb-yon; üst bantta ve yol tarifinde, 510). e: tarifin yerine geçen söz
 function ygYaz(kap, g, e) {
   const q = x => kap.querySelector(x),
+    is = q('.yb-tarif > span'),
     yol = ygYolu(g.m),
     // hemen ardından gelen dönüş: "Sonra ↰"
     s = g.s && g.u < 3000 && g.s.d - g.m.d < (g.v > 19 ? 600 : 300) ? g.s : null;
   simgeYaz(q('.yb-ok use'), g.m.ik);
   yaz(q('.yb-tarif > b'), ygMesafe(g.u));
-  yaz(q('.yb-tarif > span'), e || g.m.e);
+  yaz(is, e || g.m.e);
+  if (is._n !== is._yz) is.style.setProperty('--n', (is._n = is._yz).length); // tek satıra sığacak yazı boyu (31)
   yaz(q('.yb-tarif > small'), yol);
   gizle(q('.yb-tarif > small'), !yol);
   gizle(q('.yb-sonra'), !s);
@@ -599,6 +604,7 @@ function ygYaz(kap, g, e) {
 function ygGun() {
   // başka bir yere yol tarifi yürürken sıradaki dönüş onunkidir (YG.g'yi 510 ytNavGun yazar): intikalinki yazılmaz, söylenmez
   const g = YT.nav ? null : (YG.g = ygSira());
+  sinifYaz($('yolBant'), 'surucu', watchId != null || AR.w != null); // bantın boyu sürücüde hep aynı (31)
   sinifYaz($('yolBant'), 'yonlu', !!g);
   gizle($('ybYon'), !g);
   if (watchId == null && AR.w == null && !YG.bas) {

@@ -911,6 +911,51 @@ await bolum(
         dogrula(o.yon[0] >= o.bant[0] && o.yon[2] <= o.bant[2] + 1 && o.bant[2] <= o.en, 'satır bandın dışına taşıyor · ' + yer_);
         dogrula(o.fab[1] >= o.bant[3] - 1 || o.fab[0] >= o.bant[2] - 1, 'düğme kutusu bandın altında kalıyor · ' + yer_);
       }
+      // bandın boyu tarife göre değişmez (v264): kısa, uzun, yolu yazmayan, ardından dönüş gelen, dönüşü bilinmeyen; tarif tek satırda sığar
+      const B = await t.page.evaluate(() => {
+        const g = id => document.getElementById(id),
+          kap = g('ybYon'),
+          L = {},
+          boy = ad => {
+            const alt = id => Math.round(g(id).getBoundingClientRect().bottom),
+              r = e => e.getBoundingClientRect(),
+              s = kap.querySelector('.yb-sonra');
+            L[ad] = {
+              boy: [alt('yolBant'), kap.hidden ? '' : alt('ybYon'), kap.hidden ? '' : Math.round(r(g('ybTarif')).top)].join('/'),
+              kesik: !kap.hidden && (g('ybTarif').scrollWidth > g('ybTarif').clientWidth + 1 || g('ybTarif').clientHeight > 24),
+              biner: !kap.hidden && !s.hidden && r(s).bottom > r(g('ybTarif')).top
+            };
+          };
+        for (const [ad, m, s] of [
+          ['kısa', { ik: 'yn-sag', e: 'Sağa dönün', yol: 'Okul Caddesi', d: 0 }],
+          ['yolsuz', { ik: 'yn-gobek-sag', e: 'Göbekte 2. çıkıştan çıkın', yol: '', d: 0 }],
+          [
+            'uzun',
+            { ik: 'yn-hsag', e: 'Yolun sonunda hafif sağa dönün', yol: 'Okul Caddesi', yer: 'Dereköy', d: 0 },
+            { d: 90, ik: 'yn-sol' }
+          ],
+          [
+            'çıkış',
+            { ik: 'yn-cikis-sag', e: 'K141 numaralı çıkıştan çıkın', yol: 'Sahte Çevre Otoyolu', yer: 'Dereköy, Ilıca', d: 0 },
+            { d: 200, ik: 'yn-sag' }
+          ],
+          ['kalkış', { ik: 'yn-hsag', e: 'Yola çıkınca hafif sağa dönün', yol: 'D999', d: 0 }, { d: 90, ik: 'yn-sol' }]
+        ]) {
+          ygYaz(kap, { u: 350, v: 10, m, s });
+          boy(ad);
+        }
+        g('yolBant').classList.remove('yonlu');
+        kap.hidden = true;
+        boy('bilinmiyor');
+        g('yolBant').classList.add('yonlu');
+        kap.hidden = false;
+        return L;
+      });
+      const alt = x => x.boy.split('/')[0];
+      dogrula(
+        Object.values(B).every(x => alt(x) === alt(B['kısa']) && (x.boy === B['kısa'].boy || x === B.bilinmiyor) && !x.kesik && !x.biner),
+        ad + ': bandın boyu tarifle değişiyor ya da tarif sığmıyor · ' + JSON.stringify(B)
+      );
       hatasiz(t);
       await t.context.close();
     }

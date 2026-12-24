@@ -816,6 +816,7 @@ function ytNavBasla(sessiz) {
   if (!sessiz) soyle('Yol tarifi başladı. ' + sureY(s.s) + ', ' + kmYaz(s.d));
   const k = ytKonum();
   ytNavGun(k ? k.ll : YT.n[0].ll, k ? k.sp : null, k ? k.acc : 0);
+  navOlc(); // ses düğmesi ilk karede yerinde olsun (370)
 }
 // Yönlendirmeyi durdurur; yol tarifi açıksa planlama görünümüne döner
 function ytNavDur() {

@@ -767,10 +767,12 @@ function anaYolYaz() {
   } catch (_) {}
   anaGuzYaz();
   try {
+    if (degisti && !izciEtkin()) izciTeklifKapat(); // paylaşım bitti: öneri şeridi üç saniye sonra değil, ekranla birlikte kalkar (230)
     evYaz(); // ana ekran mı, harita mı (562)
     if (degisti) {
       hudYaz(); // hız ve kalan süre bantla birlikte gelir ve gider: bir saniye sonra yer değiştirmesinler (370)
       katDegisti(false); // düğmenin işi değişti: "Durdur"a uzanan parmak "İzlemeyi bırak"a basmış olmaz (005)
+      ygGun(); // bandın dönüş satırı ilk konumu beklemez (512)
     }
   } catch (_) {}
 }

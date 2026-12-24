@@ -176,8 +176,9 @@ function saveProg() {
       }
     })()
   });
-  /* dolu depo bir kez bildirilir. Aynı ya da daha kısa kayıt dolu depoya da yazılabildiği için (eskisinin yerine geçer)
-     uyarı ancak yazılamayan boyda bir kayıt yazılabilince (yer açıldı) yeniden kurulur; yoksa her büyüyen kayıtta yinelenirdi */
+  /* dolu depo bir kez, sonra en çok yarım saatte bir bildirilir (v264: depo bir boşalıp bir dolunca uyarı yineleniyordu). Aynı ya da
+     daha kısa kayıt dolu depoya da yazılabildiği için (eskisinin yerine geçer) uyarı ancak yazılamayan boyda bir kayıt yazılabilince
+     (yer açıldı) yeniden kurulur; yoksa her büyüyen kayıtta yinelenirdi */
   const boy = kayitYaz.boy;
   if (ok) {
     if (saveProg.dolu && boy >= saveProg.dolu) saveProg.dolu = 0;
@@ -185,6 +186,8 @@ function saveProg() {
   else {
     saveProg.dolu = boy;
     // yol ve iz önbellekleri kayitYaz'da zaten boşaltıldı; indirilmiş haritalar bu depoda değil (yer açmaz)
+    if (Date.now() - saveProg.doluT < 30 * 60000) return;
+    saveProg.doluT = Date.now();
     toast('Telefon depolaması dolu: ilerleme bu telefona kaydedilemiyor. Uygulamayı kapatmayın; yer açılınca kendiliğinden kaydedilir.');
   }
 }

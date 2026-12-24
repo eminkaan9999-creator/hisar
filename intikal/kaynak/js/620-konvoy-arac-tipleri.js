@@ -763,6 +763,6 @@ function aracHaritadaGoster(ll) {
     gizle($('bOrtala'), false);
     haritaGez();
     NV.dondur = true; // yoldaysak 25 sn dokunulmayınca harita kendi aracımıza döner (040)
-    map.setView(ll, Math.max(map.getZoom(), 14));
+    navOrtala(ll, Math.max(map.getZoom(), 14));
   } catch (_) {}
 }

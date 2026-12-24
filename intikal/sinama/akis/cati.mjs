@@ -215,7 +215,8 @@ const SABIT = ['#hrtCubuk', '#tutamak', '#altNav', '.ana-sira', '#anaIzle', '#bN
       L =>
         L.map(s => {
           const r = document.querySelector(s).getBoundingClientRect();
-          return s + ' ' + (r.width ? [r.right, r.top, r.bottom].map(Math.round).join('/') : 'yok');
+          // hız sola yapışıktır; sınır levhası, yol belli olunca sağına eklenir
+          return s + ' ' + (r.width ? [s === '#navHiz' ? r.left : r.right, r.top, r.bottom].map(Math.round).join('/') : 'yok');
         }).join(' '),
       L
     );

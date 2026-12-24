@@ -7,6 +7,7 @@ function haritaGez() {
   if (document.body.classList.contains('ev')) evHarita(2); // ana ekrandaysak harita tam ekran açılır (562)
   GM.elle = Date.now();
   gmGez(true);
+  haritaDur();
   // izlerken de: harita araçtan ayrılır, "Araca dön" çıkar (yoksa izleTakip onu hemen araca geri götürürdü)
   if (follow && haritaKonvoyda()) {
     follow = false;

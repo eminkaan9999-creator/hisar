@@ -67,60 +67,81 @@ açılınca **harita ekranı** (Google Maps / Yandex gibi). Kullanıcı yandan a
 geri getirilmez, yeni ekran da böyle kurulmaz. v248-v260'ta ana ekran haritanın kendisi ve altındaki yapraktı; üç kez beğenilmedi (v259 aynı düzeni
 yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir düzen kuruldu.
 
-- **Ana ekran** (`css/32-ana-ekran.css`, `js/562`): lacivert başlıkta selam (rütbeyle), ad, hava, hesap ve arama; altında tek kart (harita penceresi,
-  "Çıkış → Varış", yol ve süre, tam boy "Yola çık"); en altta sekiz renkli kutu: Konvoy, Bilgi notu, Mesajlar, kişinin işine göre dördü (562 `EV_IS`:
+- **Sabit düzen: ekranda yalnız ses düğmesi yüzer** (v264; kullanıcının sözü: "bu menüler ya da ekrandaki her şey yüzmeyecek, hareketler sabit, hız daha
+  kibar olsun, sadece ses yüzecek"; eski "animasyonlar olsun" isteğinin yerini aldı). Her yüzey ekranın kenarına yapışıktır ve boydan boya uzanır:
+  yuvarlak köşesi, gölgesi, kenar boşluğu yoktur, komşusundan 1 px çizgiyle ayrılır. Açılan şey yerinde açılır, yerinde kapanır: kaymaz, büyüyerek
+  gelmez, parmağı izlemez. Bir düğmenin yeri iş başlayınca ya da bitince değişmez; dokunuşun karşılığı yalnız renktir. Yeni kart, düğme, şerit,
+  pencere de böyle kurulur.
+  - Sınama: `cati.mjs` `yuzen` (kenara değmeyen boyalı parça), `kayan` (kayan, büyüyen parça), `yerleri` ve `sabitDuzen` (parçaların yeri; boşta,
+    yolda, izlerken aynı); bölümler `ana, panel, gostergeler, gorunum, iphone, menu, sekmeler, bildirim`. Kalan hareketler bilerek durur: basılan
+    düğmenin rengi, bekleme halkası, alarmın yanıp sönmesi, açılış ekranı, ses düğmesi, mesajı yanıtlamak için çekmek, sıra değiştirmek için
+    sürüklemek.
+- **Ana ekran** (`css/32-ana-ekran.css`, `js/562`): lacivert başlıkta selam (rütbeyle), ad, hava, hesap ve arama; altında haritanın penceresi, "Çıkış →
+  Varış", yol ve süre, tam boy "Yola çık"; en altta ince çizgili ızgarada sekiz renkli kutu: Konvoy, Bilgi notu, Mesajlar, kişinin işine göre dördü (562 `EV_IS`:
   Konaklama, Araca katıl, Akaryakıt, Yol tarifi, Rapor) ve Tümü. Kutu işi kendisi yapmaz, "Tümü"ndeki satırına dokunur: yetki ve durum kuralı tek
   yerdedir (560 `menuKurallar`).
-  - Karttaki harita ana haritanın penceresidir (`clip-path`; ikinci harita kurulmaz: bellek ve açılış süresi). Dokununca pencere büyür, harita tam ekran
-    açılır (`body.evh`, `evHarita(1)`); geri oku ve telefonun geri tuşu ana ekrana döner. Kartta hep bütün güzergah durur, harita telefonun konumuna
-    gitmez (`evRota`).
+  - Penceredeki harita ana haritanın kendisidir (`clip-path`; ikinci harita kurulmaz: bellek ve açılış süresi). Dokununca harita yerinde tam ekran
+    açılır (`body.evh`, `evHarita(1)`); geri oku ve telefonun geri tuşu ana ekrana döner. Pencerede hep bütün güzergah durur, harita telefonun
+    konumuna gitmez (`evRota`).
   - Durumu yalnız `evYaz` yazar; gövdedeki sınıflardan ve `anaYolDurum`dan (560) çıkar. Haritanın bütün ekranı istediği yeni bir durum `EV_OZEL`e
     eklenir. `haritaGez()` çağıran iş ana ekrandaysa haritayı kendiliğinden tam ekran açar; gösterilen yerin kartı kapanınca ana ekrana dönülür.
-  - "Yola çık"a basılınca harita bekletmeden aracın yoluna yaklaşır (`evYolaYaklas`; konvoya katılan araçta da): kartta bütün güzergah durduğu
+  - "Yola çık"a basılınca harita bekletmeden aracın yoluna yaklaşır (`evYolaYaklas`; konvoya katılan araçta da): pencerede bütün güzergah durduğu
     için araç kalkana dek uzaktan bakılıyordu.
-  - Yapraktaki kartlar burada tek satırdır ve bir anda yalnız biri görünür (kilitliyken konum önerisi, asistanın önerisi, izleme linki, araç seçimi).
+  - Ayrıntılardaki kartlar burada tek satırdır ve bir anda yalnız biri görünür (kilitliyken konum önerisi, asistanın önerisi, izleme linki, araç seçimi).
     Yolu etkileyen hava uyarısı ana ekranda "Yola çık"ın üstünde yazar (`#durSerit`). Ses düğmesi ana ekranda sağ altta sabittir (54 px): kutuların,
     "Yola çık"ın üstüne sürüklenemez; haritada sürüklenir.
   - Uzun ad kesilip anlamını yitirmez (v261): çıkış ve varış ayrı satıra iner, altındaki yol ve süre hep görünür (560 `anaGuzYaz`, 005 `yazIki`);
     selamda sığmayan rütbe gizlenir, adın sonu kesilir, soyadı bütün kalır.
-  - Yatayda ana ekran yoktur: harita solda, yaprak sağda durur.
-  - Sınama: `cati.mjs ana, uzun`. Sınamalarda `anaEkran` ana ekrana döner, `haritaAc` haritayı, `panelAc` haritayı ve yaprağı açar.
-- **Yaprak** (harita ekranında) iki parçadır, aynı renkte bitişik durur: `.panel` (tutamak, açılınca ayrıntılar) ve `#altNav`. Küçük
-  başlar (`js/120`, boyu `it_kucuk`ta durur); tutamağa, güzergah satırına dokununca ya da yukarı çekince açılır.
-  - Arama satırı (`#araCubuk`): `#araAc` "Nereye gidiyorsunuz?" ve hesap (`#araHesap`); boştayken üsttedir. `#araMik` görünmez: sesli komut yüzen
-    düğmededir.
-  - Güzergah satırı (`js/560` `anaGuzYaz`): solda `#anaGuz` "Çıkış → Varış", altında yol ve süre; canlı konumda, konvoydaki araçta ve biten
-    intikalde onların adı. Sağında `#anaYol` "Yola çık": bu telefonda süren işi durdurur (intikal, konvoydaki araç, canlı konum), yalnız konvoy
-    izleniyorsa "İzlemeyi bırak"; hiçbiri yoksa güzergah hazırsa başlatır, değilse `yolaCik` seçeneklerini açar.
-  - Dört iş (`.ana-dort`): Konvoy, Bilgi notu, Mesajlar, Tümü.
-  - Açılınca: yakındaki yer çipleri (`#anaCip`; yolda yolumdaki yerler `#yolYer`), güzergah noktaları (`js/100` `noktaListYaz`: geçilenin saati,
-    sıradakilerin tahmini saati), hız sınırı, hava. Yapraktaki satırlar kutusuzdur, ince çizgiyle ayrılır. Yolda ayrıca "Geçildi" ve "Mola ver" yan
-    yana durur.
-- **Haritanın üstünde** yalnız: sağ üstte tek kutuda harita düğmeleri (`#navFab`), sağ altta ses düğmesi, yolda sol altta hız (yolda değilken araç 10
-  km/sa'yı geçince, yol tarifi yürürken hep: 280 `gpsHizYaz`, 31 `.yuruyor`). Haritanın kaynak yazısı harita gidiş yönüne dönükken de ekranda kalır (v262:
-  40 `.leaflet-control-container` haritanın boyundadır; küçükken yazı ekranın dışına dönüyordu).
-- **Yolda** (`body.takipte`, `.komutan`): üstte sürüş bandı açılır (`js/100` `bantYaz`: sıradaki dönüş ve sıradaki nokta; altında ince
-  yol çizgisi), arama satırı kalkar, güzergahın yerini kalan süre, yol ve varış alır; düğme kutusuna "Yolda bildir" gelir.
+  - Yatayda ana ekran yoktur: harita solda; sağ sütunda ayrıntılar, harita çubuğu, güzergah satırı ve dört iş durur (`--yan`).
+  - Sınama: `cati.mjs ana, uzun`. Sınamalarda `anaEkran` ana ekrana döner, `haritaAc` haritayı, `panelAc` haritayı ve ayrıntıları açar.
+- **Harita ekranı** (`css/31`, v264): harita bütün ekranı kaplar; üstündeki parçaların yeri boşta, yolda ve izlerken aynıdır. Yukarıdan aşağı:
+  - **Üst parça** (`#ustKap`): boşta geri oku ve arama satırı (`#araCubuk`; `#araAc` "Nereye gidiyorsunuz?", hesap `#araHesap`), yolda sürüş bandı.
+    Telefonun saat ve pil satırının arkası da onun zeminidir: iPhone'da o yazı hep beyazdır, arkası koyu ya da renkli olmalıdır.
+  - **Ayrıntılar** (`#panel`, `js/120`): yalnız iki hâli vardır. Kapalıyken (`body.panel-kucuk`) yalnız o an gereken satır durur ("Geçildi", "Mola
+    bitti", yaklaşan radar), yoksa yer kaplamaz; açılınca harita çubuğunun üstünde açılır, çubuk ve altındakiler yerinden oynamaz. "Ayrıntı" düğmesi
+    (`#tutamak`), güzergah satırı, kalan süre ve onları yukarı ya da aşağı çekmek açıp kapatır; son hâli `it_kucuk`tadır (0 açık). İçinde: yakındaki yer
+    çipleri (`#anaCip`; yolda yolumdaki yerler `#yolYer`), güzergah noktaları (`js/100` `noktaListYaz`: geçilenin saati, sıradakilerin tahmini
+    saati), hız sınırı, hava; satırlar kutusuzdur. Uyarı, öneri ve araç kartı da kutu değil, kenardan kenara şerittir (31 `--sol`, `--sag`; ana
+    ekranda da). Yolda ayrıca "Geçildi" ve "Mola ver" yan yana durur.
+  - **Harita çubuğu** (`#hrtCubuk`, `--cubuk` 48 px): solda hız (`#navHiz`: 20 px sayı, altında birimi, yanında 28 px sınır levhası; sınıra 5 km/sa kala
+    turuncu, 3 km/sa aşınca kırmızı, 440 `hizRenk`; sayı sayarak değişmez), boşta onun yerinde "Harita türü"; sağda `#navFab`: pusula, yer arama, "Yolda
+    bildir", "Konumuma git"; en sağda "Ayrıntı". Biri görünmeyince yalnız onun yeri boşalır, öbürleri kaymaz. Hız yolda değilken araç 10 km/sa'yı
+    geçince, yol tarifi yürürken hep görünür (280 `gpsHizYaz`, 31 `.yuruyor`). Büyük yuvarlak hız göstergesi geri getirilmez.
+  - **Güzergah satırı** (`#altNav`, `js/560` `anaGuzYaz`): solda `#anaGuz` "Çıkış → Varış", altında yol ve süre; canlı konumda, konvoydaki araçta ve
+    biten intikalde onların adı; yolda aynı yerde kalan süre, yol ve varış (`#navEta`). Sağında `#anaYol` "Yola çık": bu telefonda süren işi durdurur
+    (intikal, konvoydaki araç, canlı konum), yalnız konvoy izleniyorsa "İzlemeyi bırak"; hiçbiri yoksa güzergah hazırsa başlatır, değilse `yolaCik`
+    seçeneklerini açar. Altında **dört iş** (`.ana-dort`): Konvoy, Bilgi notu, Mesajlar, Tümü; her durumda yerindedir.
+  - Haritanın üstünde yalnız ses düğmesi ve solda altta haritanın kaynak yazısı durur; yazı harita gidiş yönüne dönükken de ekranda kalır (v262:
+    40 `.leaflet-control-container` haritanın boyundadır; küçükken yazı ekranın dışına dönüyordu).
+  - **Haritadan yer seçilirken ve ölçerken** (`body.haritaSec`, 440 `haritaSecYaz`: varış, durak, plan noktası, ölçme) harita iki yönde de bütün ekrandır;
+    yönerge üstte tek satırlık şerittir: solda yazı, sağda düğmesi.
+  - **Yer kartı açıkken** (`body.yerAcik`, 470 `poiDetay`, `yerOdakla`) ayrıntılar ve ses düğmesi çekilir, gösterilen yer kartın üstünde kalan haritanın
+    ortasına gelir. Haritada bir yer gösteren her iş (arama, kategori, konum iletisi) `yerOdakla` kullanır: ekranın ortasına konan yer kartın arkasında
+    kalıyordu.
+- **Yolda** (`body.takipte`, `.komutan`): üstte arama satırının yerini sürüş bandı alır (`js/100` `bantYaz`: sıradaki dönüş ve sıradaki nokta; altında
+  ince yol çizgisi), güzergahın yerini kalan süre, yol ve varış; harita çubuğuna hız ve "Yolda bildir" gelir.
 - **Renk durumu söyler**: `--ana-dolgu` (dolu düğme, yazısı `--ana-yazi`) eylem; bandın rengi durum (`--bant-yol`, izlerken
   `--bant-izle`, molada `--bant-mola`, konum kesik `--bant-kesik`); kırmızı durdurma ve tehlike. Tek istisna alttaki kutulardır: her kutunun rengi
   (`--kr`, 32) hep aynıdır, işi yazısını okumadan buldurur. Bir ekranda tek dolu düğme durur.
 - **Durum satırı** (`js/130` `durumSatirYaz`) yalnız başka yerde yazmayan bir şey varken görünür: güzergah dışı, konum zayıf. "GPS iyi",
   "noktadayız" gibi her şey yolunda yazıları konmaz.
-- **"Tümü"** (`html/100-menu.html`, `#cekmece`): bütün özellikler alttan açılan tek yaprakta, gruplu simge ızgarası; sayfa ve geri
-  düğmesi yoktur. ✕, Esc, geri tuşu, perde ve aşağı çekmek (`js/260`) kapatır. v256'dan beri dört gruptur (Yola çıkış, Konvoy ve konum,
+- **"Tümü"** (`html/100-menu.html`, `#cekmece`): bütün özellikler tek tam sayfada, gruplu simge ızgarası; iç sayfa ve geri düğmesi yoktur. Yerinde
+  açılır; ✕, Esc ve telefonun geri tuşu kapatır (aşağı çekince kapanan yaprak v264'te kalktı). v256'dan beri dört gruptur (Yola çıkış, Konvoy ve konum,
   Belgeler, Hesap ve ayarlar; kullanıcının isteği: "kalabalık olmasın"). Haritada, alttaki düğmelerde ya da "Harita türü" ve "Ses"
-  pencerelerinde zaten duran özellik `.satir.menu-ek`tir: yaprakta görünmez, arayınca çıkar. Hesap satırı (`#ckHes`) yalnız yapılacak bir iş
+  pencerelerinde zaten duran özellik `.satir.menu-ek`tir: ızgarada görünmez, arayınca çıkar. Hesap satırı (`#ckHes`) yalnız yapılacak bir iş
   varken görünür (hesap zaten başlıktadır). Yeni özellik uygun gruba `.satir` olarak eklenir; ızgaraya ancak başka yerde yoksa konur.
   `.satir-alt`ta ne işe yaradığı yazılır (aramada görünür), `MENU_AD` (kısa ad, iki satırı geçmez) ve `MENU_ARA`ya (eş anlamlılar)
   yazılır. Role göre yer değiştiren yalnız Bilgi notu biçimidir (`MENU_KOMUTAN`). `#bKd` görünmez, kimliği durur.
-- **Pencereler sade kalır** (v256): bir ekranda bir iş, kısa ad, en çok bir satır açıklama. Çok seçenek açıklamalı kart listesi değil, simge
+- **Pencereler** iki türlüdür (v264; `data-tur`): `tam` bütün ekranı kaplayan, lacivert başlıklı sayfa; `alt` ve `orta` alt kenara yapışık, boydan boya
+  pencere. Tutamağı, yuvarlak köşesi, kayarak açılması yoktur. **Sade kalırlar** (v256): bir ekranda bir iş, kısa ad, en çok bir satır açıklama. Çok seçenek açıklamalı kart listesi değil, simge
   ızgarası (`.liste.simge-izgara`, "Yolda bildir") ya da satırın sağında küçük seçim kutusudur (`select.girdi.dar`, "Yönetim"); seyrek
   doldurulanlar kapalı `.acilir` içindedir (araca katılırken görev, komutan, telefon; bilgi notu biçiminin bölümleri). Aynı ayar tek yerde
   durur: harita araçları (yer simgeleri, MGRS ızgarası, ölçme, çevrimdışı harita) "Harita türü"nde, sesli uyarı ve hız "Ses"te, gece
-  karartması "Görünüm"de. Kısa bildirim yazısı (`toast`) açılan pencereyi (`toastUste`, 000), haritadaki düğmeleri ve yaprağı örtmez: üstte, düğme
-  kutusunun solunda çıkar (v257).
+  karartması "Görünüm"de. Kısa bildirim (`toast`, 000 `toastYer`) kart değil, boydan boya şerittir: haritada ve ana ekranda üst
+  parçanın hemen altında, tam sayfada onun başlığının altında (başlık ve ✕ görünür kalır), alttaki pencerede ekranın üst kenarında durur; pencere açılıp
+  kapanınca yeni yerine geçer, okunmuşsa kalkar (`toastTasi`).
   Olmayan şey yazılmaz ("radar yok", "ışık yok" kutusu gibi); aynı bilgi bir ekranda bir kez yazılır: yolda sıradaki nokta üstteki bantta, kalan
-  yol ve varış alttaki süre satırında, hız göstergededir, panelde tekrarlanmaz (hız, `hiz-dar`da gösterge gizlenince panele geçer).
+  yol ve varış alttaki süre satırında, hız harita çubuğundadır, ayrıntılarda tekrarlanmaz.
 - **Konum kesilince** (v256, `body.kesik`, `js/100` `bantYaz`): izlenen konvoydan 5 dakikadır konum gelmiyorsa bunu yalnız üstteki bant yazar
   ("Konum yok · Son konum 21.30 · 15 dk önce"). Komutan kartı, hız, kalan süre, varış ve "Yolda" havası gizlenir; yol çubuğunda ve bilgi notunun
   fotoğrafında "şimdi" yerine son konumun saati yazılır, sonraki saatler uydurulmaz. Uyarı şeridi (`.ana-uyari`: sessiz kalan öbür araçlar)
@@ -132,26 +153,30 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   kategori çipleri tek renktir (v259). İl ve ilçe birlikte yazılınca ("balıkesir edremit") ilçenin kendisi en üsttedir (514 `uyum`, `tamAd`);
   tür kodları 514 `YA_TUR`: `y1` şehir, `y2` ilçe, `y3` köy, `y4`/`y5` mahalle, `y6` mezra, `y7` mevki.
 - **Harita bakılan yerde kalır** (`js/280` `haritaGez`): kullanıcı haritayı kaydırınca ya da bir yer/araç gösterilince harita kendi
-  konumuna geri sıçramaz; "Konumuma git" (mavi: izliyor) takibi açar, araç giderken 25 sn dokunulmazsa kendiliğinden açılır. Yolda bu
-  düğme yalnız harita kaydırılınca (düğme kutusunun altında, dolu mavi) görünür; "Yola çık" takibi her zaman açar (v256). Haritayı başka yere götüren kod önce
-  `haritaGez()` çağırır.
+  konumuna geri sıçramaz; "Konumuma git" (mavi: izliyor) takibi açar, araç giderken 25 sn dokunulmazsa kendiliğinden açılır. Düğme
+  hep yerindedir, yolda harita kaydırılınca dolu mavi olur (280 `konumDugmeYaz`); "Yola çık" takibi her zaman açar (v256). Haritayı başka yere götüren
+  kod önce `haritaGez()` çağırır.
+- **Sürerken yakınlık** hıza göre üç kademedir (v264, 040 `navKademe`): kent içi, yol, hızlı yol. Çıkış ve iniş eşikleri ayrıdır (65 ve 100 km/sa'yı geçince
+  uzaklaşır, 40 ve 80'in altına inince yaklaşır), yeni kademe 10 sn sürmeden geçilmez, duran araçta değişmez: önceden trafikte hız oynadıkça harita
+  yakınlaşıp uzaklaşıyordu. Dönüşe yaklaşırken kavşak gösterilir (512 `ygYakinlik`; hızlı yolda 400 m, kentte 180 m kala). Sınama: `yonlendirme.mjs birim`.
 - **Yüzen ses düğmesi** (`#fAsist`, `js/765`, durumu `js/770` `asDurumYaz`): dokununca dinler, basılı tutunca konuşma, sürükleyince
   yakın kenara oturur (`it_kure`). Lacivert zeminde altın halka ve altın simge, yuvarlak, 58 px'tir (v259; iki görünümde aynı): v253'te öbür
   harita düğmelerine benzetilince kullanıcı onu bulamadı ("yüzen widget ne oldu"). Dinlerken halka dışa açılır, düşünürken kenarında yay döner,
-  konuşurken ses çizgileri oynar. Parıltılı küre geri getirilmez. İlk yeri sağ altta, yaprağın
-  hemen üstüdür (`.ilk`; hız solda durur; ana ekranda sabit, sürüklenmez, v261); sürüklenen düğmenin yeri `--kp`, `--ka`, `--kyan`, `--kust` sayılarından çıkar (31), yaprak açılınca
-  üstüne çekilir, düğme kutusuna ve hız göstergesine binmez.
+  konuşurken ses çizgileri oynar. Parıltılı küre geri getirilmez. İlk yeri sağ altta, alttaki
+  parçaların hemen üstüdür (`.ilk`; ana ekranda sabit, sürüklenmez, v261); sürüklenen düğmenin yeri `--kp`, `--ka`, `--kyan`, `--kust` sayılarından çıkar
+  (31), ayrıntılar açılınca üstüne çekilir. Kullanıcı yalnız onun yüzmesini istedi: gizlenmez, çubuğa konmaz.
 - **Görünüm** (`js/125`, `css/01-acik-tema.css`): gündüz açık, gün batınca koyu; `it_tema` ile sabitlenir. Renk yalnız değişkenlerden
   gelir; ekrana sabit renk yazılmaz, yeni ekran iki görünümde de denenir. İlk çizimden önce `sablon.html` son görünümü uygular. Renkler: aşağıda
   "Görsel kimlik".
-- **Ölçülen yerler** (`js/370`): `--hh` üst kabın alt kenarı, `--ph` yaprağın üst kenarından ekran altına, `--fb` düğme kutusunun alt kenarı;
-  yüzen her şey bunlara göre durur. Gövdeye değil, yalnız kullanan öğelere yazılır (`OLCU_KIM`): değişkeni kullanan yeni öğe oraya eklenir.
-  Yüzen düğmeler üst üste binmez: yaprak açılınca haritada yer kalmadıysa (`body.harita-dar`) kutuda yalnız "Konumuma git", üstteki
-  bantlarla birlikte daha da daraldıysa (`hiz-dar`) hız göstergesi çekilir, hız yapraktan okunur; yolda üstteki kartlar büyüyüp kutunun
-  altında yer kalmayınca (`harita-kisa`) ses düğmesi kutunun soluna geçer, haber kartıyla yaprak arası ona da yetmiyorsa (`kure-dar`)
-  gizlenir. Üstte açılan her bant (uyarı, yeni sürüm, ölçme şeridi) boyunu
-  `--bant-ust`a yazar (`js/440`; sonradan kurulan bant `bantIzle(öğe)` ile eklenir), düğme kutusu onun altından başlar.
-  Yatayda bantlar (`.bant`, `.ana-uyari`) yalnız haritanın üstündedir; panel sağ sütundur (`--yan`).
+- **Ölçülen yerler** (`js/370`): `--hh` üstteki parçanın alt kenarı (`#ustKap`, yol tarifinde `#ytUst`, `#ytNav`), `--ph` alttaki parçaların üst kenarından
+  ekranın altına (ayrıntılar, çubuk, `#altNav`; yol tarifinde `#ytAlt`, `#ytSur`, `#ytYol`; tekrar oynatmada `#tkPanel`; açık yer kartı `#poiKart`). Altta
+  açılan yeni parça bu listeye yazılır. Gövdeye değil, yalnız kullanan öğelere yazılır (`OLCU_KIM`): değişkeni kullanan yeni öğe oraya eklenir.
+  Haritaya yer sığdıran kod haritanın görünen kısmına göre sığdırır: `navSigdir` (sınırlar), `navOrtala` (tek yer), `navGorunur` (390); boyunu `NAVP`den alır.
+  `map.setView`, `map.fitBounds` doğrudan çağrılmaz: Leaflet, harita yakınlaşırken (sürüşte kendiliğinden de olur) verilen görünümü yok sayar, gösterilen yer
+  ekrana gelmiyordu (v264, 390 `haritaDur`; sınama `isaret.mjs yalniz`).
+  Üstte açılan her şerit (uyarı, yeni sürüm, ölçme) boyunu `--bant-ust`a yazar (`js/440`; sonradan kurulan şerit `bantIzle(öğe)` ile eklenir). Üstteki
+  parça ve şeritlerle alttakiler arasında ses düğmesine yer kalmadıysa (`body.kure-dar`) düğme gizlenir: şeridin altından ucu görünüyordu. Yatayda
+  şeritler yalnız haritanın üstündedir; sağ sütunun genişliği `--yan`dır.
 - **iPhone'da ekranın altı** (v253, v260; `css/00`, `css/31` `.ana-ekran`, `js/005` `EKRAN`): ana ekrana eklenen uygulamayı iOS her soğuk açılışta
   üst şerit kadar (59 px) kısa açar. Kök `100vh` yapılınca (v253) görünen alan (`innerHeight`) ve `position:fixed` öğeler tam boya çıkar, **sayfaya
   bağlı `position:absolute` öğelerin ölçü aldığı kutu kısa kalır**. v253-v259'da bu yüzden yaprağın iki parçası (`.panel` absolute, `#altNav`
@@ -161,7 +186,7 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
     öğe konmaz; ekranın alt kenarı `innerHeight`tan değil `#app`ten okunur (370).
   - Benzetimi: `body{position:relative;height:calc(100% - 59px)!important}` + `--ga-ust:59px; --ga-alt:34px`. Sınama: `cati.mjs iphone`. Ana ekrana
     dokunan her değişiklik bununla da denenir; olağan tarayıcı boyu bu durumu göstermez.
-  - Açılış ölçümünün `bos` alanı (`js/985`, tarayıcıda −1): `[açılışta altta boş kalan, 2,5 sn sonra, yaprağın iki parçasının arası, kökün altı]` px.
+  - Açılış ölçümünün `bos` alanı (`js/985`, tarayıcıda −1): `[açılışta altta boş kalan, 2,5 sn sonra, harita çubuğuyla alttaki parçanın arası, kökün altı]` px.
     Doğrusu `[59 ya da 0, 0, 0, 0]`.
 - `.gezinme` zemini %99,4 opaktır (`--panel-ort`): tam opak olunca Chromium, örttüğü kadarını çizim haritanın üst kenarından siliyordu.
 
@@ -178,9 +203,10 @@ Kullanıcının isteği: "premium bir görsele, temaya çevir". Kimlik Hisar 360
 fildişi v261'de yeni ana ekranla değişti; uygulamanın simgesi aynı kaldı). Koyu görünümde (`css/00`) yüzeyler siyaha yakın lacivert, vurgu altındır;
 açık görünümde (`css/01`) yüzeyler beyaz ve açık gri mavi, vurgu lacivert, altın yalnız ayrıntıdadır (hesap, ses düğmesi).
 
-- Derinlik süsle değil ton farkı ve üstten vuran ince ışıkla verilir: `--isik` (yüzeyin üst kenarı), `--kutu`/`--kutu-golge` (simge kutusu, ikincil
-  düğme), `--kuyu`/`--kuyu-golge` (arama kutusu, girdi), `--cizgi-isik` (yaprağın üst kenarı). Dolu düğme `--ana-dolgu`, `--ana-yazi`,
-  `--ana-golge`; tehlike `--tehlike-dolgu`. Köşeler `--kose-0…3`.
+- Yüzeyler düzdür (v264): derinlik gölgeyle, ışıkla değil ton farkı ve 1 px çizgiyle verilir. Üst parçaların ve tam sayfaların zemini `--ust-zemin`; simge
+  kutusu ve ikincil düğme `--kutu`/`--kutu-golge`, arama kutusu ve girdi `--kuyu`/`--kuyu-golge`; dolu düğme `--ana-dolgu`, `--ana-yazi`; tehlike
+  `--tehlike-dolgu`. Köşe yuvarlaması (`--kose-0…2`) yalnız düğme, girdi ve listelerdedir, ekranın kenarına değen yüzeyde yoktur. Eski `--isik`,
+  `--cizgi-isik`, `--ana-golge`, `--golge-yaprak`, `--cam` kalktı.
 - Haritada güzergah her yerde aynı renktedir: kalan yol `--yol`, kenarı `--yol-kenar`, geçilen `--yol-gec` (haritada daha ince: 040 `lyPasG`; ana harita, bilgi notu görseli, intikal
   kartı, rapor, Harekât Merkezi `.hm-rota`). Altın çizgi denendi: haritanın sarı otoyollarına karışıyor. Tabela renkleri (`--t-…`) değişmez.
 - Eş yükselti çizgileri (`--kontur`) sürüş bandının, açılış ekranının ve belgelerin (bilgi notu görseli, kart, rapor) ortak dokusudur; tuvalde aynı
@@ -374,12 +400,12 @@ Kullanıcının sözü: "aradığım konumlar uygulamada çıkmıyor, Google Map
 Kullanıcının sözü: "güzergah dışı benzinlik beni ilgilendirmiyor, sadece yolumdakiler beni ilgilendirir".
 
 - **Yolum** (`js/470` `yolum`): yol tarifi açıksa o yol, değilse intikalin (gidilen yola uyarlanmış) güzergahı; noktalar arası düz çizgi (`ROUTE.src ===
-  'düz'`) yol değildir. Yol biliniyorsa haritadaki yer simgeleri, kategori pencereleri, yapraktaki satırlar ve sesli yardımcı yalnız yolun üstündekileri
+  'düz'`) yol değildir. Yol biliniyorsa haritadaki yer simgeleri, kategori pencereleri, ayrıntılardaki satırlar ve sesli yardımcı yalnız yolun üstündekileri
   verir: türe göre en çok `YOL_YAN` metre (akaryakıt ve lokanta 250 m, dinlenme tesisi 400 m, karakol 1 km, hastane 3 km). Karşı yakadaki (`yon`) ve
   geçilmiş olan çıkmaz; otoyolda yan yoldaki istasyon yazılmaz, yalnız otoyoldan girilen tesisler sayılır (`oto`, `yolOtoMu`).
   Haritanın kendi akaryakıt, hastane, eczane ve karakol yazıları da o zaman çizilmez (yol dışındakiler oradan görünüyordu); giderken lokanta, dükkân,
   durak yazıları da kalkar (030 `vkAdlar`; 13. ve 14. kademenin katmanları ayrıdır: `poi…`, `poi…_ay`). Cami, okul gibi yön bulduranlar durur.
-- **Görünüş**: açılan yaprakta "Yolumda" (`#yolYer`: sıradaki akaryakıt, mola yeri, lokanta, hastane; markası, varış saati, kalan yol). Kategori penceresi
+- **Görünüş**: ayrıntılarda "Yolumda" (`#yolYer`: sıradaki akaryakıt, mola yeri, lokanta, hastane; markası, varış saati, kalan yol). Kategori penceresi
   "Yolunuzda · 29 yer"; hiç yoksa "Yolunuzda yok" ve "Yakındakilere bak". Güzergah yokken "Yakınınızda". Pencere yol hesaplanmadan açıldıysa yol gelince
   kendiliğinden yolunkine döner (`katTazele`). Telefonda olmayan bölge varsa liste "yalnız telefonda kayıtlı yerler" der (`.eksik`): eksik liste tam
   sanılmaz.
@@ -548,15 +574,28 @@ güzergahın kendi tarifidir; ikisi aynı işlevlerle yazar ve söyler. Kod `js/
   20 saniye içinde yinelenmez (v262). Tabela varsa numaralı yolun adı okunmaz ("D330, Yeşilova ve Fethiye yönü"); ekranda ikisi de yazar (`ygYolu`).
 - **"Yol tarifi"** (v262; önceden kendi kaba tarifi vardı, harita dönmüyor, radar söylenmiyordu): dönüş listesi `ytListe`, sıradaki dönüş `ygSec`, satır
   `ygYaz`, söz `ygSes(g, D)` (`D`: söylenenlerin kaydı; intikalde `YG`, yol tarifinde `YT.ses`). `YT.nav` sürerken sıradaki dönüş (`YG.g`) onunkidir.
-  Sürüş kamerası da ortaktır: intikal yokken 040 `navKim` yol tarifinin aracını (`YT.kim`) izler. Yaprağın yerinde `#ytSur` durur: yaklaşan radar, kalan
-  süre, yol, varış ve "Bitir". Yoldan çıkınca buradan, gidiş yönüyle yeniden hesaplanır; o sırada eski dönüş yazılmaz, söylenmez. Yoldan uzak varışa
-  eklenen düz çizgi (515 `bag`) kalan yola katılmaz.
-- **Konvoydaki aracın sürücüsü** de bu ekranla gider: hız göstergesi kendi hızıdır (370 `hudYaz`; önceden öndeki konvoyunkiydi), kartı küçük
-  yaprakta yalnız sorunu yazar (izin yok, konum gitmiyor: `.arcKart .katilan`, 480). Bilgi notunun haber bandı (`#banner`) giderken 20
+  Sürüş kamerası da ortaktır: intikal yokken 040 `navKim` yol tarifinin aracını (`YT.kim`) izler. Güzergah satırının yerinde `#ytSur` durur (kalan
+  süre, yol, varış ve "Bitir"; v264: harita çubuğu ve dört iş yerinde kalır), yaklaşan radar çubuğun üstünde `#ytYol`dadır. Yoldan çıkınca buradan, gidiş
+  yönüyle yeniden hesaplanır; o sırada eski dönüş yazılmaz, söylenmez. Yoldan uzak varışa eklenen düz çizgi (515 `bag`) kalan yola katılmaz.
+- **Durak, benzinlik, varış** (v264, 510 `ytNavGun`): bunlar yolun 50-150 m içindedir; v263'e dek oraya giren araca "Rotadan çıktınız" deniyor, yeni yol
+  geçilmiş durağa geri götürüyordu (gerçek yol ağında 60 örneğin 50'sinde).
+  - Başlangıca, durağa ve varışa 300 m kala yoldan çıkmış sayılmanın sınırı genişler (en az 120 m), başka yerde 45 m'dir; yola yeniden oturan araçta
+    ileri geri oynayan konum yeni hesap başlatmaz (`donuyor`).
+  - Durağa varılınca bir kez "1. durağa ulaştınız" denir; araç orada durdukça susulur, sıradaki dönüş yazılmaz (`YT.durak`, `bekler`). Kalkınca
+    "Yola çıkınca sola dönün. D999, …" denir (512'de yoldan içerideki duraktan çıkışın türü `b`dir).
+  - Yeniden hesaplanan yola gidilmiş durak konmaz (`ytGecilenAt`). Giderken yalnız başlangıç yenilenir. Yenisi başlatılan hesabın yanıtı kullanılmaz
+    (`ytHesapla` `null` döner).
+  - Ekran kilidi "Yol tarifi" sürdükçe tazelenir (`ytUyanik`): telefon yolda kararmaz.
+- **Konvoydaki aracın sürücüsü** de bu ekranla gider: hız göstergesi kendi hızıdır (370 `hudYaz`; önceden öndeki konvoyunkiydi), kartı, ayrıntılar
+  kapalıyken yalnız sorunu yazar (izin yok, konum gitmiyor: `.arcKart .katilan`, 480). Bilgi notunun haber bandı (`#banner`) giderken 20
   saniyede kalkar (060 `bantSay`), dururken 2 dakikada; dururken açılıp araç yola koyulduysa da 20 saniye sayılır (v262).
+- **Konvoyu izlerken yola çıkan komutan** (v264): izleme sürerken "Yol tarifi" yürütüyorsa hız göstergesi, hız sınırı ve radar uyarısı konvoyun değil bu
+  telefonundur (370 `hudYaz`, 110 `isrArac`).
 - iPhone kilitliyken uygulama çalışmaz: sesli tarif yalnız ekran açıkken vardır (şarj ekranı dahil).
 - Sınama: `yonlendirme.mjs` (`gidis, donus, kacan, saklanan, mola, tarif, kalkis, tarifkacan, baska, izleyen, arac, sarj, ekran, guvenli, servissiz, yaka, birim`; `guvenli`
-  telefondaki gerçek yol ağıyla, `servissiz` normal modda susan yol servisiyle, `tarif` ve `tarifkacan` "Yol tarifi" ekranıyla).
+  telefondaki gerçek yol ağıyla, `servissiz` normal modda susan yol servisiyle, `tarif` ve `tarifkacan` "Yol tarifi" ekranıyla). Kurallar tarayıcısız da
+  sınanır: `node sinama/yol-tarifi.mjs` (≈2 sn; uydurma yol ağında durak, benzinlik, varış, yanlış dönüş, geri dönüş; `--dok` söylenenleri sırayla
+  basar). 510 ya da 512'de tarifin kullandığı yeni işlev oradaki `LISTE`ye de yazılır.
 
 ## Işık, kamera, karakol ve yolda bildirilenler (v253, türler v261)
 
@@ -580,7 +619,9 @@ güzergahın kendi tarifidir; ikisi aynı işlevlerle yazar ve söyler. Kod `js/
 - **Yolda bildirilenler** konvoy mesajlarından okunur (`isrBildOku`; `ISR_BILD`: tür → görünme süresi, simge, ton, ad, söz) ve süresi
   dolunca kalkar. Yeni tür `js/270` `BD_TUR`a eklenince buraya da yazılır.
 - **Uyarı** (`isrUyar`): güzergahtayken güzergah boyunca, başka yolda önümüzdeki yol (026 `yolOnu`) boyunca; karşı yakadaki, yan yoldaki ve
-  geçilen radar söylenmez, aynı radar bir kez söylenir. Söz yaklaşırken önceden üretilir (`sesHazirla`).
+  geçilen radar söylenmez, aynı radar bir kez söylenir. Uyarı hep bu telefonun kendi yerine göredir (v264, `isrArac`): intikali yürüten (390), konvoya
+  katılan araç (480), yol tarifi (510) ve haritanın GPS'i (280) çağırır; katılan araçta ve konvoyu izleyip yola çıkan komutanda öndeki konvoyun yolu
+  esas alınıyor, kendi önündeki radar söylenmiyordu. Söz yaklaşırken önceden üretilir (`sesHazirla`).
 - **Hangi yakanın radarı** (v259, `isrBuYaka`): radar gidiş yönünün en çok 12 m solunda ya da 30 m sağındaysa bizimdir. 722 radarda ölçülen
   uzaklık: kendi yolu %50/75/90/95 = 1,5/4,3/7,1/9,3 m; bölünmüş yolun karşı yakası %10/25/50/75/90 = 10,4/13/16,4/21,5/26,9 m.
 - Listenin 0,1°'lik bölgeleri yolun tam sınırından geçebilir: güzergahın her noktası için 0,002° çevresindeki bölgelere de bakılır (`isrGuzergah`).
@@ -775,17 +816,20 @@ dosyada renkli hava simgeleri de vardır (`#h-…`, `js/240` `havaIk`).
   Aralıklar: mesaj ve araçlar 15 sn (telefon 2 dk elde değilse ve süren iş yoksa 45 sn; kendi konumunu gönderen telefonda araçlar 22 sn),
   ana satır izlerken 9 sn; yayın giderken 12 sn, dururken 25 sn.
 - **Tek konum kaynağı** (`js/000` `konumIzle`/`konumBirak`, `KNM`): bütün işler tek `watchPosition`'ı paylaşır; 2 dakika yerinde duran
-  telefonda izleme bırakılıp 15 sn'de bir konum istenir, hareket görülünce geri gelir. `watchPosition`/`clearWatch` doğrudan çağrılmaz.
+  telefonda izleme bırakılıp 15 sn'de bir (süren iş varken duruşun ilk yarım saatinde 5 sn'de bir, `KN_YOL`, v264: kalkışta hız ve sıradaki dönüş
+  gecikmesin) konum istenir, hareket görülünce geri gelir. `watchPosition`/`clearWatch` doğrudan çağrılmaz.
 - **Hız** her konumda doğrulanır (`js/000` `hizDogrula`): duran telefonda konum gezinse, telefon hız uydursa da gösterge 0'dır. Kalkışta ≈25-35 m
-  sonra açılır (`hizKalkis`, v263; önceden 80-240 m boyunca 0 yazıyordu); "Yola çık" haritanın bildiği duruşla başlar (`hizSurdur`). Kuralı
-  değiştirince `node sinama/hiz.mjs` (duran telefon, açılışta kayan konum, kalkış): kalkışı erken gösteren kural duranı bozmamalı.
+  sonra açılır (`hizKalkis`, v263; önceden 80-240 m boyunca 0 yazıyordu); "Yola çık" haritanın bildiği duruşla başlar (`hizSurdur`). Telefon
+  yer değiştirip oturduysa (araca yürüyen, molada gezip dönen sürücü) durduğu yer yeniden öğrenilir (`hizOturdu`, v264: gösterge kalkıştan sonra yüzlerce
+  metre 0 yazıyordu). Kuralı değiştirince `node sinama/hiz.mjs` (duran telefon, açılışta kayan konum, kalkış, baştan sona yolculuklar; 48 ölçüm):
+  kalkışı erken gösteren kural duranı bozmamalı.
 - **Örtülü harita çizilmez** (`js/040` `haritaOrtulu`): pencere, menü ya da şarj ekranı haritayı kapatınca kare döngüsü durur. Giderken
   çizim harita en çok 2 kat çözünürlükle çizilir (`vkCozunurluk`).
 - **Şarj tasarruf ekranı** (`js/795`, `html/015`, `css/98`): paylaşım sürerken 5 dakika dokunulmayan telefonda harita kapanır, siyah
   ekranda hız, sıradaki nokta, varış ve kalan kalır; dokununca harita döner. Konum gönderimi sürer. Bir dakika içinde kapatılırsa bir
   sonraki 15, sonra 45 dakikada gelir. Kilit açılınca harita görünür, bekleme baştan başlar (v261: kilitli geçen süre "dokunulmadı" sayılıyor, harita
   2 saniyede kararıyordu). Elle: Tümü → Şarj tasarrufu.
-- **Süs animasyonları** sonsuz dönmez (en çok 4 tekrar); yalnız alarm sürekli yanıp söner.
+- **Süs animasyonu yoktur** (v264): kayma, büyüme, sayarak değişen sayı konmaz; yalnız alarm sürekli yanıp söner.
 - **Harita parçaları tek depoda** (v248 kendi haritamız, v250 hepsi; `sw.js` ve `js/460` aynı düzeni kullanır, biri değişirse öbürü de):
   IndexedDB `hisar-harita` → `karo`, değer ham bayt. Anahtar: kendi haritamız `z/x/y`, `dem/z/x/y`, yer verisi `yer-2612/b/12` (yalnız sayfa okur, yazar); yabancı parça (uydu, sokak, vektör)
   `<bölge>|<parça>` (`hisar-k2-14-612-388|World_Imagery/14/3106/4901`, `hisar-v1-12-38-24|12/610/385`; bölge = eski düzendeki önbelleğin
@@ -807,7 +851,7 @@ dosyada renkli hava simgeleri de vardır (`#h-…`, `js/240` `havaIk`).
 - **Depo hatası** isteğin kendisinden okunur (`t.onerror = e => red(e.target.error)`): iPhone "yer kalmadı"yı orada bildirir, işlemin kendi
   hatası o an boştur. Yer yokken telefondaki kopya, yenisi yazılmadan silinmez.
 - **Açılış**: `basla` (`js/730`) boyunca harita bir kez, `ilkDuzen`de çizilir (`RC.ilk === 1`). Açılışta ölçüm (genişlik, yer) okuyan ve
-  gövdeye değişken/sınıf yazan işler art arda dizilmez: her okuma sayfayı yeniden dizdirir. Kapalı "Tümü" yaprağı uyur
+  gövdeye değişken/sınıf yazan işler art arda dizilmez: her okuma sayfayı yeniden dizdirir. Kapalı "Tümü" sayfası uyur
   (`.cekmece.uyku`, `js/560`). Telefon çizim haritayı bir kez çizdiyse WebGL denemesi yapılmaz (`it_cizim`).
 
 ## Sesli okuma: uygulamanın kendi sesi (v248)
@@ -822,7 +866,9 @@ gelişmiş ayar eklenmez.
 - **Söyleniş** `js/158` `konusmaMetni`: sayı, saat, plaka, rütbe, kısaltma söze çevrilir; iki ses de aynı metni okur, motorda metin
   düzeltmesi yoktur. Yeni kısaltma buraya eklenir, `sinama/soylenis.mjs`'e örneği yazılır. Kurallar ülkenin bütün yol ve yer adlarında (185 bin) tarandı
   (v262): unvanlar ("Şht. Uzm. Çvş."), noktasız kısaltmalar, Roma rakamı, sıra sayısı ("25/1. Sokak"), söylenemeyen kısaltmanın harf harf okunması. Yol ve yer adı
-  söz içine `soyYolAdi` ile konur: adda sayıdan sonraki nokta hep sıra sayısıdır.
+  söz içine `soyYolAdi` ile konur: adda sayıdan sonraki nokta hep sıra sayısıdır. Cümlede "2. Araç" sıra sayısı mı, "Hız 80. Yol
+  kaygan" gibi cümle sonu mu, çevresinden anlaşılır (`soySiraMi`, `SIRA`, `SIRAYA`; v264): "Hız sekseninci yol" deniyordu. Numaralı listede
+  ("1. … 2. …", bilgi notu) baştaki sayı maddenin numarasıdır, sıra sayısı okunmaz.
 - **Birimler** `js/160` `sozBol`: söz cümlelere, kalıp söz ek yerinden bölünür ("300 metre sonra | sağa dönün | ardından sola dönün").
   Sık geçen birimler (uzaklık, manevra, kamera ve hız uyarısı, sabit uyarılar) paketle **hazır ses** olarak iner: motor açılmadan, gecikmesiz
   çalınır; her biri birkaç kez üretilip konuşma tanımayla dinletildi, en anlaşılırı seçildi. Yönlendirme ve kamera sözleri v263'te eklendi (gerçek

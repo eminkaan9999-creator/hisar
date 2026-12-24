@@ -56,7 +56,7 @@ function hedefKartCiz() {
     try {
       follow = false;
       haritaGez(); // harita kendi konumumuza geri dönmesin
-      map.setView(o.ll, Math.max(map.getZoom(), 13));
+      navOrtala(o.ll, Math.max(map.getZoom(), 13));
     } catch (_) {}
   }
   const yas = o ? (Date.now() - o.t) / 60000 : 0,
@@ -77,9 +77,8 @@ function hedefKartCiz() {
       (o ? aracSVG(o.tur === 'kisi' ? 'kisi' : aracGorSinif(o.tip), 28) : ik('kamyon')) +
       '</span><span class="kart-ad kes">' +
       esc(o ? o.plaka || 'Araç' : 'İzlenen araç') +
-      (o && o.varis ? ' → ' + esc(o.varis) : '') +
       '<small class="kes">' +
-      esc(dur) +
+      esc(dur + (o && o.varis ? ' → ' + o.varis : '')) +
       '</small></span></button>' +
       '<button type="button" class="dugme-ik" data-is="msj" aria-label="Ekibe mesaj">' +
       ik('mesaj') +
@@ -105,7 +104,7 @@ function hedefKartTikla(e) {
     try {
       follow = false;
       haritaGez();
-      map.setView(o.ll, Math.max(map.getZoom(), 14));
+      navOrtala(o.ll, Math.max(map.getZoom(), 14));
     } catch (_) {}
   } else if (b.dataset.is === 'kapat') {
     store.del('it_hedef');

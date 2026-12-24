@@ -1167,7 +1167,7 @@ $('bDuzenle').addEventListener('click', () => dzAc());
 DZ.ara = yerAra($('dzAra'), $('dzSonuc'), (ll, ad) => {
   dzEkleTaslak(ll, ad);
   try {
-    map.setView(ll, Math.max(map.getZoom(), 9));
+    navOrtala(ll, Math.max(map.getZoom(), 9));
   } catch (_) {}
 });
 $('dzAraB').addEventListener('click', () => DZ.ara());

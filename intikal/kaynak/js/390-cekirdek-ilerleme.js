@@ -116,9 +116,15 @@ function sigPay(tl, br) {
   } catch (_) {}
   return { paddingTopLeft: tl, paddingBottomRight: br };
 }
+/* Süren yakınlaşmayı (0,25 sn) hemen bitirir (v264): Leaflet o sırada verilen yeni görünümü yok sayıyor, sürüşte harita yakınlık değiştirirken
+   gösterilen yer ekrana gelmiyordu. Haritayı başka yere götüren her işin başındadır (haritaGez, navSigdir, navOrtala, render, ytSigdir) */
+function haritaDur() {
+  if (map._animatingZoom) map._onZoomTransitionEnd();
+}
 // Bu yerlerin hepsini haritanın görünen kısmına sığdırır (B: L.latLngBounds, ek: fitBounds seçenekleri)
 function navSigdir(B, ek) {
   const NP = navPad();
+  haritaDur();
   map.fitBounds(B, Object.assign(sigPay([60, NP.ust + 40], [60, NP.alt + 40]), ek));
 }
 // Nokta haritanın görünen kısmının ortasındaki bölgede mi (kenarlara %20 pay)
@@ -138,6 +144,7 @@ function navGorunur(ll) {
 // kayarken yolun bütün parçaları isteniyor, varılan yerin haritası geç çiziliyordu
 function navOrtala(ll, z, hemen) {
   try {
+    haritaDur();
     const NP = navPad(),
       sz = map.getSize(),
       dy = sz.y / 2 - (NP.ust + (sz.y - NP.alt)) / 2;
@@ -291,6 +298,7 @@ function render(fit) {
         : sigPay([30, NP.ust + 20], [document.body.classList.contains('nav') ? 74 : 30, NP.alt + 20]);
     if (RC.ilk || kart) fo.animate = false;
     if (kart) fo.maxZoom = 14;
+    haritaDur();
     map.fitBounds(L.latLngBounds(R), fo);
   } else if (fit) {
     const n = nextIdx(),

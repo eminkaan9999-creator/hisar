@@ -426,10 +426,7 @@ function yerOdakla(ll) {
     haritaGez();
     evYaz(); // ana ekran çekilir; iğnenin yeri tam ekran haritaya göre hesaplanır (562)
     navOlc(); // alttaki parça artık karttır (370)
-    const z = Math.max(map.getZoom(), 14),
-      kap = map.getSize().y,
-      orta = (NAVP.ust + kap - NAVP.alt) / 2;
-    map.setView(map.unproject(map.project(ll, z).add([0, kap / 2 - orta]), z), z);
+    navOrtala(ll, Math.max(map.getZoom(), 14));
     if (!POI.igne)
       POI.igne = L.marker(ll, {
         interactive: false,

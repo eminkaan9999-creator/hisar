@@ -126,12 +126,20 @@ body.gpsMod:not(.hareket,.ytYolda) .ana-hiz.yuruyor~.ana-fab>#fKatman>span{displ
 .ana-levha[hidden]{display:none}
 
 /* ── Ayrıntılar: çubuğun üstünde. Küçükken yalnız o an gereken satır (Mola bitti, Geçildi, yaklaşan radar) görünür, yoksa yer kaplamaz ── */
-.panel{position:absolute;right:0;bottom:calc(var(--gezinme-y) + var(--ga-alt) + var(--cubuk) - 1px);left:0;gap:0;max-height:calc(100% - var(--gezinme-y) - var(--ga-alt) - var(--cubuk) - max(var(--hh,60px),var(--ga-ust)) - 120px);margin:0;padding:0 max(var(--kenar),var(--ga-sag)) 0 max(var(--kenar),var(--ga-sol));border:0;border-top:1px solid var(--cizgi);border-radius:0;background:var(--panel-ort)}
+.panel{--sol:max(var(--kenar),var(--ga-sol));--sag:max(var(--kenar),var(--ga-sag));position:absolute;right:0;bottom:calc(var(--gezinme-y) + var(--ga-alt) + var(--cubuk) - 1px);left:0;gap:0;max-height:calc(100% - var(--gezinme-y) - var(--ga-alt) - var(--cubuk) - max(var(--hh,60px),var(--ga-ust)) - 120px);margin:0;padding:0 var(--sag) 0 var(--sol);border:0;border-top:1px solid var(--cizgi);border-radius:0;background:var(--panel-ort)}
 body:is(.ytAcik,.tkAcik) .panel{display:none}
 /* aralık kutuların kendi payıdır ve üst üste binmez (blok düzeni): görünen kutu yoksa boyu sıfırdır */
-.panel-icerik{display:block;flex:0 1 auto;min-height:0;margin:0 calc(var(--kenar)*-1);padding:0 var(--kenar);overflow-y:auto;overscroll-behavior:contain}
+.panel-icerik{display:block;flex:0 1 auto;min-height:0;margin:0 calc(var(--sag)*-1) 0 calc(var(--sol)*-1);padding:0 var(--sag) 0 var(--sol);overflow-y:auto;overscroll-behavior:contain}
 .panel-icerik>*,.panel-icerik>.ana-yuva>*{margin-top:12px;margin-bottom:12px}
 .panel-icerik>.ana-yuva{display:block;margin-top:0;margin-bottom:0}
+/* uyarı, öneri ve araç kartı kutu değil, kenardan kenara şerittir: komşusundan ince çizgiyle ayrılır */
+.panel-icerik>:is(#durSerit,.arcKart),.panel-icerik>.ana-yuva>*{margin-top:0;margin-bottom:0}
+.panel-icerik :where(#durSerit,.arcKart,.ana-yuva)>:is(.kart,.bildiri,.liste){width:auto;min-width:calc(100% + var(--sol) + var(--sag));margin:0 calc(var(--sag)*-1) 0 calc(var(--sol)*-1);padding-right:var(--sag);padding-left:var(--sol);border:0;border-bottom:1px solid var(--cizgi);border-radius:0;box-shadow:0 -1px 0 var(--cizgi)}
+/* sondaki ✕ simgesi, satırların sağ kenarıyla aynı hizada biter (düğmesi simgeden 12 px geniştir) */
+.panel-icerik .izle-teklif{padding-right:calc(var(--sag) - 12px)}
+.panel-icerik .as-oneri{padding:0}
+.panel-icerik .as-oneri>.satir{padding-right:calc(var(--sag) - 12px);padding-left:var(--sol)}
+.panel-icerik>.hizTab>.hiz-asim{width:calc(100% + var(--sol) + var(--sag));margin:-6px calc(var(--sag)*-1) -6px calc(var(--sol)*-1);padding-right:var(--sag);padding-left:var(--sol);border-radius:0}
 /* arama satırı: tek arama yeri; sağında hesap */
 .ara-cubuk{display:flex;align-items:center;flex:none;height:46px;padding-right:2px;border-radius:12px;background:#fff}
 .ara-ac{display:flex;align-items:center;flex:1 1 auto;gap:11px;min-width:0;height:100%;padding:0 8px 0 14px;border-radius:12px;color:#5d6879;font-size:16.5px;letter-spacing:-.01em;text-align:left}
@@ -144,6 +152,7 @@ body:is(.ytAcik,.tkAcik) .panel{display:none}
 .ara-hesap:active{opacity:.7}
 body:is(.takipte,.komutan,.tkAcik,.ytAcik) .ara-cubuk{display:none}
 .ara-cipler{flex:none}
+.panel-icerik .cipler{margin-right:calc(var(--sag)*-1);margin-left:calc(var(--sol)*-1);padding-right:var(--sag);padding-left:var(--sol)}
 /* durum satırı yalnız başka yerde yazmayan bir şey varken görünür: güzergah dışı, konum zayıf (390 durumSatirYaz) */
 .panel-durum{min-height:46px}
 .panel-durum:not(.var),.panel-durum.yalin>:is(.dot,.panel-durum-yazi){display:none}
@@ -158,7 +167,7 @@ body:is(.takipte,.komutan,.tkAcik,.ytAcik) .ara-cubuk{display:none}
    araç daha katılmadıysa ya da sorun varsa araç kartı (sınır, levhada zaten görünür) */
 body.panel-kucuk :is(.hizTab,.ara-cipler,.nk-liste,.gunIsik,.nokBtn:not(.yakin):not(.tkp-mola),.arcKart:not(.gor)){display:none}
 /* konvoydaki aracın kartı küçükken yalnız sorunu yazar (izin yok, konum gitmiyor): sürücünün haritasını örtmesin (480) */
-body.panel-kucuk .arcKart .katilan{padding:10px 14px}
+body.panel-kucuk .arcKart .katilan{padding-top:10px;padding-bottom:10px}
 body.panel-kucuk .arcKart .katilan>:is(.dugme,.eylemler),body.panel-kucuk .arcKart .katilan.gider>.kart-bas{display:none}
 body.panel-kucuk .arcKart .katilan.gider>.dipnot{margin:0;font-size:var(--y15)}
 body.panel-kucuk:not(.duruyor):not(.molada) .molaVer,body.panel-kucuk .yolBilgi :is(.cip:not(:first-child),.dipnot){display:none}

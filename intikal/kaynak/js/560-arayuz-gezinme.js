@@ -687,7 +687,7 @@ const sekmeAra = () => {
 const sekmeHarita = acikti => {
   if (acikti) return;
   try {
-    if (lastFix) map.setView(lastFix, Math.max(map.getZoom(), 11));
+    if (lastFix) navOrtala(lastFix, Math.max(map.getZoom(), 11));
     else render('hepsi');
   } catch (_) {}
 };

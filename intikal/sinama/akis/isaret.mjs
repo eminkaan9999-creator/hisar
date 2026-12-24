@@ -403,14 +403,32 @@ await bolum(
           for (const t in g) g[t] = document.querySelectorAll('#map .isr-' + t).length;
           return [g.kam, g.polis, g.isik].join();
         }),
-      yakin = () => A.page.evaluate(() => yerOdakla([39.708, 34.512])); // harita oraya gider, 14. kademeye yakınlaşır
+      // harita araçtan ayrılıp oraya gider; yakınlığı hep 14'tür (sürüşte harita hıza göre daha yakın olabilir)
+      yakin = () =>
+        A.page.evaluate(() => {
+          yerOdakla([39.708, 34.512]);
+          navOrtala([39.708, 34.512], 14, true);
+        });
     await yakin();
     await ilerlet(A, 2000);
     dogrula((await say()) === '3,2,2', 'yola çıkmadan hepsi çizilmeli (kamera, karakol, ışık): ' + (await say()));
+    /* harita yakınlaşırken (0,25 sn; sürüşte hıza göre kendiliğinden de olur) gösterilen yer ekrana gelir: önceden yeni görünüm yok sayılıyor,
+       harita eski yerinde kalıyordu */
+    const orta = await A.page.evaluate(async () => {
+      navOrtala([39.708, 34.512], 12);
+      await new Promise(t => setTimeout(t, 80));
+      const surerken = !!document.querySelector('.leaflet-zoom-anim');
+      yerOdakla([39.75, 34.56]);
+      await new Promise(t => setTimeout(t, 1200));
+      const o = poiAlan().b.getCenter();
+      return { surerken, ll: [o.lat, o.lng] };
+    });
+    dogrula(orta.surerken, 'deneme yakınlaşma sürerken yapılmalı');
+    dogrula(mesafe(orta.ll, [39.75, 34.56]) < 1500, 'yakınlaşma sürerken gösterilen yer ekranda olmalı: ' + JSON.stringify(orta));
     await intikalBaslat(A);
     await surus(A, ANA, { dan: 0, a: 600, hiz: 20, adimSn: 5 });
     await yakin();
-    await ilerlet(A, 2000);
+    await ilerlet(A, 4000); // sürüş kamerası çekildikten sonra işaretler 1,5 sn'de yenilenir (110 isrCizSonra)
     dogrula((await say()) === '1,1,1', 'intikalde yalnız kendi yolundakiler çizilmeli: ' + (await say()));
     dogrula(!A.hatalar().length, 'hata: ' + A.hatalar());
   },

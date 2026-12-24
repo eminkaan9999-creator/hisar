@@ -509,6 +509,7 @@ function ytSigdir(g) {
     let ust = Math.max(0, u.bottom - mr.top) + 24,
       alt = Math.max(0, mr.bottom - a.top) + 24;
     if (mr.height - ust - alt < 96) ust = alt = 24;
+    haritaDur();
     map.fitBounds(L.latLngBounds(g), { paddingTopLeft: [24, ust], paddingBottomRight: [70, alt], maxZoom: 16 });
   } catch (_) {}
 }

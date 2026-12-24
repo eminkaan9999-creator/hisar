@@ -44,6 +44,7 @@ arazi verisi (`harita-tr/dem`, ≈69 MB) eklenince site ≈952 MB oldu, bunun �
 üstündedir. 2026-12-19 v238 ile çevrimdışı arama dizini (`harita-tr/ara/dizin.json.gz`, ≈3,4 MB), yol ağı (`harita-tr/yol/ag.bin.gz`, ≈18,7 MB; telefonda gzip açılır) ve yazı okuma (`lib/ocr`, ≈12,5 MB) eklendi: site ≈990 MB. v253'te
 yalnız ışık, radar ve karakol listesi (≈60 KB) eklendi. v261'de yer verisi (`harita-tr/yer-2612/`, 21,2 MB, 2.374 dosya) kondu; yeri, arazi parçaları
 aynı içerikle yeniden sıkıştırılarak (63,8 → 45,7 MB) ve daha küçük bir yol ağıyla (`yol/ag-2612.bin.gz`, 17,9 → 11,9 MB) açıldı: site büyümedi.
+2026-12-24'te kullanıcının isteğiyle `denge/` (10 MB) ve `celik-boru/` (17 MB) siteye eklendi: site 1.024 MB (0,95 GiB). Yayın boyut yüzünden durursa önce bu ikisi çıkarılır.
 **Yeni veri ancak en az kendisi kadar yer açılırsa eklenir;** ilk iş büyük veriyi küçültmek ya da başka yere taşımaktır. Harita, arazi ya da başka büyük veri eklemeden önce ve sonra `node sinama/yayin-oncesi.mjs --boyut` çalıştırın. Denetim siteyi yayındaki `main` ile
 (önce `git fetch`) karşılaştırır: 950 MB'yi aşan sitede siteyi büyüten sürüm geçmez; büyütmeyen sürüm (yalnız kod) geçer,
 sonda uyarı yazılır. Güvenli modda her telefon kurulumdan sonra kendiliğinden Türkiye genelini 10. kademeye kadar (≈49 MB),

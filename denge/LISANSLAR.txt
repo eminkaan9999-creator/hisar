@@ -1,0 +1,8 @@
+Uygulamanın içindeki başkalarına ait parçalar
+
+MediaPipe Tasks Vision 0.10.35 (vendor/mediapipe-0.10.35): Google LLC, Apache Lisansı 2.0. Değiştirilmedi; wasm dosyası yalnız sıkıştırıldı.
+Pose Landmarker Lite modeli (vendor/pose_landmarker_lite.task): Google LLC, Apache Lisansı 2.0. Değiştirilmedi.
+Apache Lisansı 2.0 metni: vendor/LICENSE-Apache-2.0.txt
+
+Sayim Yelek (yazi/yelek-400.woff2): Anton'un yalnız rakamları; "1" rakamı öbürleriyle aynı ene getirildi, yeniden adlandırıldı. Telif: The Anton Project Authors. SIL Open Font License 1.1, yazi/OFL-Anton.txt
+Sayim Dijital (yazi/dijital-400.woff2): ışıklı sayacın rakamları. Bu uygulama için çizildi, başka bir yazı tipinden alınmadı.

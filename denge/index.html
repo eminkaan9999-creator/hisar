@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="tr" data-bicim="site" data-ad="Denge">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; font-src 'self'; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Denge</title>
+<meta name="description" content="Şınav, mekik, barfiks ve koşuyu kamerayla sayan uygulama. Görüntü ve sonuçlar cihazdan çıkmaz.">
+<meta name="theme-color" content="#f2f2f7">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Denge">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="simge/192.png">
+<link rel="apple-touch-icon" href="simge/180.png">
+<link rel="stylesheet" href="sayfa.css">
+<script src="ortam.js"></script>
+<script defer src="oge.js"></script>
+<script defer src="cekirdek.js"></script>
+<script defer src="yerlesim.js"></script>
+<script defer src="izleyici.js"></script>
+<script defer src="havuz.js"></script>
+<script defer src="yelek.js"></script>
+<script defer src="kosu.js"></script>
+<script defer src="kosu-teknik.js"></script>
+<script defer src="baraj.js"></script>
+<script defer src="test.js"></script>
+<script defer src="cizim.js"></script>
+<script defer src="figur.js"></script>
+<script defer src="rehber.js"></script>
+<script defer src="kart.js"></script>
+<script defer src="grup-sayfa.js"></script>
+<script defer src="kosu-sayfa.js"></script>
+<script defer src="teknik-sayfa.js"></script>
+<script defer src="test-sayfa.js"></script>
+<script defer src="gecmis-sayfa.js"></script>
+<script type="module" src="sayfa.js"></script>
+</head>
+<body class="ks-govde">
+<svg data-ks-svg hidden>
+  <symbol id="ks-sinav" viewBox="0 0 40 40"><g class="p-uzak"><path d="M19.98 17.19A2.3 2.3 0 0 1 21.23 21.62L12.31 23.65A1.84 1.84 0 0 1 11.31 20.11zM11.33 20.17A1.78 1.78 0 0 1 12.29 23.6L3.41 25.74A1.44 1.44 0 0 1 2.63 22.97zM1.9 25.06A1.32 1.32 0 0 1 4.14 23.66L4.96 25.51A1.04 1.04 0 0 1 3.2 26.6zM29.45 15.55A1.67 1.67 0 0 1 32.16 17.5L28.58 22.2A1.5 1.5 0 0 1 26.15 20.46zM26.07 22.07A1.5 1.5 0 0 1 28.66 20.58L31.22 25.35A1.32 1.32 0 0 1 28.92 26.67z"/></g><path d="M19.99 17.22A2.3 2.3 0 0 1 21.24 21.65L12.27 23.69A1.84 1.84 0 0 1 11.28 20.15zM11.29 20.21A1.78 1.78 0 0 1 12.26 23.64L3.33 25.79A1.44 1.44 0 0 1 2.55 23.02zM1.82 25.11A1.32 1.32 0 0 1 4.06 23.71L4.88 25.57A1.04 1.04 0 0 1 3.13 26.67zM29.55 15.59A1.67 1.67 0 0 1 32.28 17.5L28.72 22.29A1.5 1.5 0 0 1 26.27 20.58zM26.19 22.18A1.5 1.5 0 0 1 28.79 20.69L31.35 25.5A1.32 1.32 0 0 1 29.06 26.82z"/><path d="M30.81 16.52L30.92 16.55L20.61 19.44L20.6 19.4z" stroke="currentColor" stroke-width="5.18" stroke-linejoin="round"/><circle cx="35.65" cy="15.36" r="2.85"/></symbol>
+  <symbol id="ks-mekik" viewBox="0 0 40 40"><g class="p-uzak"><path d="M19.4 29.73A2.49 2.49 0 0 1 15.83 26.26L23.63 18.92A1.99 1.99 0 0 1 26.49 21.69zM23.59 21.55A1.93 1.93 0 0 1 26.53 19.06L33.2 27.49A1.56 1.56 0 0 1 30.82 29.5zM31.82 29.92A1.43 1.43 0 0 1 32.2 27.08L35.89 27.82A1.18 1.18 0 0 1 35.58 30.17zM12.01 18.39A1.8 1.8 0 0 1 8.47 17.65L10.17 10.47A1.62 1.62 0 0 1 13.33 11.13zM10.81 9.49A1.62 1.62 0 0 1 12.7 12.11L8.1 15.2A1.43 1.43 0 0 1 6.42 12.88z"/></g><path d="M19.39 29.8A2.49 2.49 0 0 1 15.82 26.34L23.66 18.95A1.99 1.99 0 0 1 26.52 21.71zM23.62 21.58A1.93 1.93 0 0 1 26.56 19.08L33.26 27.56A1.56 1.56 0 0 1 30.89 29.57zM31.89 29.98A1.43 1.43 0 0 1 32.26 27.14L35.97 27.89A1.18 1.18 0 0 1 35.66 30.23zM11.93 18.41A1.8 1.8 0 0 1 8.4 17.68L10.09 10.42A1.62 1.62 0 0 1 13.26 11.08zM10.72 9.45A1.62 1.62 0 0 1 12.63 12.05L8.06 15.19A1.43 1.43 0 0 1 6.37 12.88z"/><path d="M10.24 18.02L10.16 18.05L17.61 28.07L17.61 27.99z" stroke="currentColor" stroke-width="5.6" stroke-linejoin="round"/><circle cx="6.2" cy="12.64" r="3.2"/></symbol>
+  <symbol id="ks-barfiks" viewBox="0 0 40 40"><path d="M20.3 21.04A1.96 1.96 0 0 1 24.22 21.22L23.45 29.31A1.57 1.57 0 0 1 20.32 29.16zM20.36 29.24A1.52 1.52 0 0 1 23.41 29.24L23.11 37.27A1.23 1.23 0 0 1 20.65 37.27zM24.48 12.62A1.42 1.42 0 0 1 22.3 10.8L25.9 6.72A1.28 1.28 0 0 1 27.85 8.35zM28.15 7.51A1.28 1.28 0 0 1 25.6 7.55L25.67 2.65A1.13 1.13 0 0 1 27.93 2.61zM15.78 21.22A1.96 1.96 0 0 1 19.7 21.04L19.68 29.16A1.57 1.57 0 0 1 16.55 29.31zM16.59 29.24A1.52 1.52 0 0 1 19.64 29.24L19.35 37.27A1.23 1.23 0 0 1 16.89 37.27zM17.7 10.8A1.42 1.42 0 0 1 15.52 12.62L12.15 8.35A1.28 1.28 0 0 1 14.1 6.72zM14.4 7.55A1.28 1.28 0 0 1 11.85 7.51L12.07 2.61A1.13 1.13 0 0 1 14.33 2.65zM31.71 1.61A0.83 0.83 0 0 1 31.71 3.27L8.29 3.27A0.83 0.83 0 0 1 8.29 1.61z"/><path d="M23.39 11.71L16.61 11.71L17.74 21.13L22.26 21.13z" stroke="currentColor" stroke-width="4.41" stroke-linejoin="round"/><circle cx="20" cy="6.62" r="2.47"/></symbol>
+  <symbol id="ks-kosu" viewBox="0 0 40 40"><g class="p-uzak"><path d="M19.17 19.35A2.13 2.13 0 0 1 23.36 20.18L21.29 28.4A1.71 1.71 0 0 1 17.94 27.74zM18.92 26.57A1.65 1.65 0 0 1 20.32 29.57L12.49 32.87A1.33 1.33 0 0 1 11.37 30.45zM9.49 30.83A1.17 1.17 0 0 1 11.84 30.73L11.86 35.08A1.01 1.01 0 0 1 9.83 35.16zM21.03 9.1A1.55 1.55 0 0 1 23.55 10.89L20.02 15.62A1.39 1.39 0 0 1 17.75 14.02zM18.08 15.96A1.39 1.39 0 0 1 19.68 13.69L23.76 16.76A1.23 1.23 0 0 1 22.35 18.76z"/></g><path d="M19.76 21.25A2.13 2.13 0 0 1 22.77 18.22L28.51 24.52A1.71 1.71 0 0 1 26.1 26.94zM25.67 25.46A1.65 1.65 0 0 1 28.94 26L27.24 34.34A1.33 1.33 0 0 1 24.61 33.91zM23.85 35.67A1.17 1.17 0 0 1 25.1 33.68L28.71 36.13A1.01 1.01 0 0 1 27.64 37.85zM20.86 10.42A1.55 1.55 0 0 1 23.74 9.28L25.78 14.86A1.39 1.39 0 0 1 23.2 15.88zM25 16.67A1.39 1.39 0 0 1 23.98 14.08L28.83 12.36A1.23 1.23 0 0 1 29.73 14.64z"/><path d="M22.29 9.99L22.3 9.85L21.26 19.73L21.26 19.76z" stroke="currentColor" stroke-width="4.8" stroke-linejoin="round"/><circle cx="23.27" cy="4.64" r="2.64"/></symbol>
+  <symbol id="ks-surat" viewBox="0 0 40 40"><g class="p-uzak"><path d="M21.63 18.95A2.29 2.29 0 0 1 26 20.31L22.85 28.85A1.83 1.83 0 0 1 19.36 27.76zM20.64 26.59A1.77 1.77 0 0 1 21.57 30.02L12.7 32.09A1.43 1.43 0 0 1 11.95 29.33zM9.9 29.39A1.26 1.26 0 0 1 12.4 29.71L11.63 34.31A1.09 1.09 0 0 1 9.47 34.03zM25.36 8.55A1.66 1.66 0 0 1 28.08 10.45L24.3 15.55A1.49 1.49 0 0 1 21.86 13.84zM22.23 15.92A1.49 1.49 0 0 1 23.93 13.47L28.33 16.75A1.32 1.32 0 0 1 26.82 18.91z"/></g><path d="M22.23 21.26A2.29 2.29 0 0 1 25.39 17.94L31.69 24.58A1.83 1.83 0 0 1 29.16 27.23zM28.65 26.04A1.77 1.77 0 0 1 32.19 25.77L32.54 34.9A1.43 1.43 0 0 1 29.69 35.12zM29.36 37.14A1.26 1.26 0 0 1 30.15 34.75L34.53 36.38A1.09 1.09 0 0 1 33.85 38.45zM25.2 9.96A1.66 1.66 0 0 1 28.29 8.75L30.46 14.75A1.49 1.49 0 0 1 27.69 15.84zM29.61 16.68A1.49 1.49 0 0 1 28.54 13.9L33.74 12.07A1.32 1.32 0 0 1 34.69 14.53z"/><path d="M26.72 9.5L26.75 9.35L23.81 19.6L23.81 19.63z" stroke="currentColor" stroke-width="5.15" stroke-linejoin="round"/><circle cx="28.58" cy="4.33" r="2.83"/><path d="M1.500 14h7M3.500 20h6M1.500 26h5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="ks-geri" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="ks-ileri" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="ks-kapat" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="ks-ayar" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></symbol>
+  <symbol id="ks-izle" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.500z"/></symbol>
+  <symbol id="ks-tahta" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></symbol>
+  <symbol id="ks-ara" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.500-4.500"/></symbol>
+  <symbol id="ks-yelek" viewBox="0 0 40 40"><path d="M13.2 6.5L16.5 6.5L17.8 9.7L20 11.1L22.2 9.7L23.5 6.5L26.8 6.5L27.5 10.6L29.2 13.5L32.5 15.1L32.5 33.5L7.5 33.5L7.5 15.1L10.8 13.5L12.5 10.6z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="ks-saat" viewBox="0 0 24 24"><path d="M4.200 9.200A8.300 8.300 0 1 1 3.700 12M3.600 5.200l.5 4.200 4.200-.5M12 7.500V12l3 1.900"/></symbol>
+  <symbol id="ks-belge" viewBox="0 0 24 24"><path d="M7 3.500h6.500L18 8v10.500a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM13 3.800V8.500h4.700M8.500 12.500h6M8.500 16h4"/></symbol>
+  <symbol id="ks-cevir" viewBox="0 0 24 24"><path d="M4.500 10A8 8 0 0 1 19 8M19.500 14A8 8 0 0 1 5 16M19.500 4v4.200h-4.200M4.500 20v-4.200h4.200"/></symbol>
+</svg>
+<main id="sayim" class="ks">
+<header class="ks-bas" data-ks-bas data-ana="1">
+  <a class="ks-geri" href="#" data-ks-geri hidden><svg class="ks-simge" aria-hidden="true"><use href="#ks-geri"/></svg><span data-ks-geri-ad></span></a>
+  <h1 tabindex="-1" data-ks-baslik>Denge</h1>
+  <button type="button" class="ks-ikon" data-ks-ayar-ac aria-label="Ayarlar" hidden><svg class="ks-simge" aria-hidden="true"><use href="#ks-ayar"/></svg></button>
+</header>
+<p class="ks-durum" data-ks-durum role="status">Açılıyor…</p>
+
+<div data-ks-icerik hidden>
+  <!-- Ana ekran -->
+  <section class="ks-ekran ks-ana-ekran" data-ks-ekran="ana" aria-label="Başlangıç">
+    <figure class="ks-vitrin">
+      <canvas data-ks-ornek aria-hidden="true"></canvas>
+      <figcaption>
+        <output class="ks-led" style="--hane:2" data-soner="88" data-ks-ornek-sayi aria-hidden="true">0</output>
+        <p class="ks-vitrin-not">Yarım tekrar sayılmaz. Baraj geçilince sayaç yeşile döner.</p>
+      </figcaption>
+    </figure>
+    <div class="ks-secenek">
+      <div data-ks-yarim hidden></div>
+      <button type="button" class="ks-buyuk-dugme ks-ana" data-ks-git="kur"><span class="ks-karo" aria-hidden="true"><svg class="ks-pikto"><use href="#ks-yelek"/></svg></span><span>Grup testi<small>Yelek numarasıyla, hep birlikte</small></span><svg class="ks-simge" aria-hidden="true"><use href="#ks-ileri"/></svg></button>
+      <div class="ks-grup">
+        <button type="button" class="ks-buyuk-dugme" data-ks-git="serbest"><span class="ks-karo" aria-hidden="true"><svg class="ks-pikto"><use href="#ks-sinav"/></svg></span><span>Serbest sayım<small>Numarasız, deneme için</small></span><svg class="ks-simge" aria-hidden="true"><use href="#ks-ileri"/></svg></button>
+        <button type="button" class="ks-buyuk-dugme" data-ks-git="teknik"><span class="ks-karo" aria-hidden="true"><svg class="ks-pikto"><use href="#ks-kosu"/></svg></span><span>Koşu tekniği<small>Adım, basış ve duruş</small></span><svg class="ks-simge" aria-hidden="true"><use href="#ks-ileri"/></svg></button>
+        <button type="button" class="ks-buyuk-dugme" data-ks-git="gecmis" data-ks-gecmis-ac hidden><span class="ks-karo" aria-hidden="true"><svg class="ks-simge"><use href="#ks-saat"/></svg></span><span>Geçmiş testler<small></small></span><svg class="ks-simge" aria-hidden="true"><use href="#ks-ileri"/></svg></button>
+        <button type="button" class="ks-buyuk-dugme" data-ks-kurulum><span class="ks-karo" aria-hidden="true"><svg class="ks-simge"><use href="#ks-belge"/></svg></span><span>Kurulum kartını yazdır<small>Kameranın yeri ve test günü, A4</small></span></button>
+      </div>
+      <button type="button" class="ks-metin" data-ks-cihaza-kur hidden>Uygulamayı bu cihaza kur</button>
+      <p class="ks-kucuk ks-not-kutu" data-ks-ekle-notu hidden></p>
+      <div class="ks-dip"><p class="ks-kucuk">Görüntü bu cihazda işlenir, kaydedilmez, hiçbir yere gönderilmez.</p><p class="ks-model" data-ks-model="bekliyor" role="status"></p></div>
+    </div>
+  </section>
+
+  <!-- Serbest sayım hazırlığı -->
+  <section class="ks-ekran ks-form" data-ks-ekran="serbest" data-ks-ayar hidden aria-label="Serbest sayım">
+    <fieldset class="ks-brans-sec">
+      <legend>Branş</legend>
+      <label><input type="radio" name="tur" value="sinav" checked><span><svg class="ks-pikto" aria-hidden="true"><use href="#ks-sinav"/></svg>Şınav</span></label>
+      <label><input type="radio" name="tur" value="mekik"><span><svg class="ks-pikto" aria-hidden="true"><use href="#ks-mekik"/></svg>Mekik</span></label>
+      <label><input type="radio" name="tur" value="barfiks"><span><svg class="ks-pikto" aria-hidden="true"><use href="#ks-barfiks"/></svg>Barfiks</span></label>
+      <label><input type="radio" name="tur" value="kosu"><span><svg class="ks-pikto" aria-hidden="true"><use href="#ks-kosu"/></svg>Koşu</span></label>
+    </fieldset>
+    <fieldset class="ks-secim" data-ks-yalniz="tekrar">
+      <legend>Süre</legend>
+      <label><input type="radio" name="sure" value="60"><span>1 dakika</span></label>
+      <label><input type="radio" name="sure" value="120" checked><span>2 dakika</span></label>
+    </fieldset>
+    <fieldset class="ks-secim" data-ks-yalniz="tekrar">
+      <legend>Kaç kişi sayılacak</legend>
+      <label><input type="radio" name="kisi" value="oto" checked><span>Kendisi bulsun</span></label>
+      <label><input type="radio" name="kisi" value="1"><span>Tek kişi</span></label>
+    </fieldset>
+    <p class="ks-kucuk" data-ks-kisi-not hidden></p>
+    <div class="ks-alanlar" data-ks-yalniz="kosu" hidden>
+      <label>Tur sayısı<input type="number" name="kosuTur" min="1" max="60" step="1" value="1" inputmode="numeric"></label>
+      <label>Koşan numaralar<input type="text" name="kosuListe" placeholder="1-20, 25" autocomplete="off"></label>
+    </div>
+    <div class="ks-yer-kart" data-ks-brans="sinav mekik barfiks"><div class="ks-yer" data-ks-yer></div><button type="button" class="ks-metin" data-ks-yer-dene disabled>Kameranın yerini dene</button></div>
+    <p class="ks-kucuk" data-ks-brans="kosu" hidden>Kamerayı bitişe, koşanları karşıdan görecek yere koyun.</p>
+    <div data-ks-kural-yer></div>
+    <p class="ks-model" data-ks-model-yazi role="status"></p>
+    <p class="ks-hata" data-ks-hata role="alert" hidden></p>
+    <div class="ks-alt-cubuk">
+      <button type="button" class="ks-ana" data-ks-ac data-ks-yalniz="tekrar" disabled>Kamerayı aç</button>
+      <button type="button" class="ks-ana" data-ks-kosu-ac data-ks-yalniz="kosu" hidden>Bitiş kamerasını aç</button>
+      <button type="button" data-ks-video-say data-ks-yalniz="tekrar" disabled>Videodan say</button>
+      <button type="button" data-ks-kosu-video data-ks-yalniz="kosu" hidden>Bitiş videosundan ölç</button>
+    </div>
+    <button type="button" class="ks-metin" data-ks-yelek-yazdir data-ks-yalniz="kosu" hidden>Yelek numaralarını yazdır (A4)</button>
+    <input type="file" accept="video/*" data-ks-video-sec hidden aria-label="Video seç">
+    <input type="file" accept="video/*" data-ks-kosu-dosya hidden aria-label="Bitiş videosu seç">
+  </section>
+
+  <!-- Grup testi: hazırlık, akış, sonuçlar (test-sayfa.js çizer), geçmiş ve barajlar (gecmis-sayfa.js çizer) -->
+  <section class="ks-ekran ks-form" data-ks-ekran="kur" hidden aria-label="Yeni test"></section>
+  <section class="ks-ekran" data-ks-ekran="test" hidden aria-label="Test"></section>
+  <section class="ks-ekran" data-ks-ekran="onay" hidden aria-label="Grup sonucu"></section>
+  <section class="ks-ekran" data-ks-ekran="dokum" hidden aria-label="Sonuçlar"></section>
+  <section class="ks-ekran" data-ks-ekran="gecmis" hidden aria-label="Geçmiş testler"></section>
+  <section class="ks-ekran" data-ks-ekran="kayitli" hidden aria-label="Kayıtlı test"></section>
+  <section class="ks-ekran ks-form" data-ks-ekran="baraj" hidden aria-label="Barajlar"></section>
+
+  <!-- Canlı sayım -->
+  <section class="ks-sahne" data-ks-ekran="sahne" data-ks-sahne data-ks-asama="kapali" hidden aria-labelledby="ksSahneBaslik">
+    <header class="ks-s-ust">
+      <h2 id="ksSahneBaslik"><span data-ks-birim>Şınav</span> <small data-ks-grup></small></h2>
+      <p class="ks-sure"><span class="ks-gizli" data-ks-sure-ad>Kalan süre</span><output class="ks-led" data-soner="8:88" data-ks-sure>2:00</output></p>
+      <progress class="ks-ilerleme" data-ks-ilerleme max="1" value="0" aria-label="İlerleme"></progress>
+    </header>
+    <div class="ks-s-alan">
+      <div class="ks-goruntu" data-ks-goruntu>
+        <video playsinline muted autoplay disablepictureinpicture aria-label="Kamera görüntüsü (yalnız bu cihazda)"></video>
+        <canvas aria-hidden="true"></canvas>
+        <div class="ks-geri-sayim" data-ks-geri-sayim aria-hidden="true" hidden><output></output></div>
+        <p class="ks-canli" data-ks-ipucu role="status" aria-live="polite"></p>
+      </div>
+      <div class="ks-pano">
+        <ul class="ks-durumlar" data-ks-durumlar>
+          <li data-ks-kisi data-durum="bekliyor">Kişi aranıyor…</li>
+          <li data-ks-kadraj data-durum="bekliyor" hidden></li>
+          <li data-ks-isik data-durum="bekliyor">Işık ölçülüyor…</li>
+          <li data-ks-hiz data-durum="bekliyor" hidden></li>
+        </ul>
+        <section class="ks-bakis-kart" data-ks-bakis aria-label="Kameranın yeri" hidden></section>
+        <ol class="ks-seritler" data-ks-seritler></ol>
+      </div>
+    </div>
+    <footer class="ks-eylem">
+      <button type="button" data-ks-kapat>Kapat</button>
+      <button type="button" data-ks-cevir aria-label="Kamerayı çevir"><svg class="ks-simge" aria-hidden="true"><use href="#ks-cevir"/></svg></button>
+      <button type="button" data-ks-azalt hidden></button>
+      <button type="button" class="ks-ana" data-ks-basla>Başla</button>
+      <button type="button" class="ks-ana ks-bitir" data-ks-bitir hidden>Bitir</button>
+    </footer>
+  </section>
+
+  <!-- Koşu -->
+  <section class="ks-sahne ks-kosu" data-ks-ekran="kosu" data-ks-kosu data-asama="kapali" hidden aria-labelledby="ksKosuBaslik">
+    <header class="ks-s-ust">
+      <h2 id="ksKosuBaslik"><span data-kosu-baslik>Koşu</span> <small data-kosu-ozet>Henüz geçiş yok.</small></h2>
+      <p class="ks-sure"><span class="ks-gizli">Geçen süre</span><output class="ks-led" data-soner="8:88,8" data-kosu-saat>0:00,0</output></p>
+    </header>
+    <div class="ks-s-alan">
+      <div class="ks-kosu-sol">
+        <div class="ks-goruntu" data-kosu-goruntu><video playsinline muted autoplay disablepictureinpicture aria-label="Bitiş çizgisi görüntüsü"></video><canvas aria-hidden="true"></canvas><p class="ks-canli" data-kosu-ipucu role="status" aria-live="polite"></p></div>
+        <div class="ks-kosu-cizgi">
+          <fieldset class="ks-secim ks-koyu"><legend>Bitiş kamerası</legend>
+            <label><input type="radio" name="cizgi" value="yatay" checked><span>Karşıdan</span></label>
+            <label><input type="radio" name="cizgi" value="dikey"><span>Yandan</span></label>
+          </fieldset>
+          <label class="ks-cizgi-yer">Bitiş çizgisinin yeri<input type="range" min="10" max="95" value="80" data-kosu-cizgi></label>
+        </div>
+      </div>
+      <div class="ks-kosu-sag">
+        <section class="ks-tuslar" data-kosu-tuslar hidden aria-label="Elle geçiş"><p class="ks-kucuk">Kamera kaçırırsa bitiren numaraya dokunun.</p><div data-kosu-tus-liste></div></section>
+        <p class="ks-kucuk" data-kosu-bos>Bitişi geçenler burada sıralanır.</p>
+        <section hidden><h3>Sonuç</h3><ol class="ks-kosu-sonuc" data-kosu-sonuc></ol><div class="ks-yan-yana"><button type="button" data-kosu-kopyala hidden>Sonuçları kopyala</button><button type="button" data-kosu-excel hidden>Excel dosyası indir</button></div></section>
+        <section hidden><h3>Geçişler</h3><p class="ks-kucuk">Numarayı düzeltebilir, yanlış geçişi silebilirsiniz.</p><ul class="ks-kosu-gecis" data-kosu-gecisler></ul></section>
+      </div>
+    </div>
+    <footer class="ks-eylem">
+      <button type="button" data-kosu-kapat>Kapat</button>
+      <button type="button" data-kosu-kamera hidden>Kamerayı yeniden aç</button>
+      <button type="button" data-kosu-bitir hidden>Koşuyu bitir</button>
+      <button type="button" class="ks-ana" data-kosu-basla>Koşuyu başlat</button>
+      <button type="button" class="ks-ana" data-kosu-gecti hidden>Geçti (elle ekle)</button>
+      <button type="button" class="ks-ana" data-kosu-onay hidden>Dereceleri onaya al</button>
+    </footer>
+  </section>
+
+  <!-- Koşu tekniği (teknik-sayfa.js çizer) -->
+  <section class="ks-ekran ks-form" data-ks-ekran="teknik" hidden aria-label="Koşu tekniği"></section>
+  <section class="ks-sahne ks-teknik" data-ks-ekran="teknik-sahne" data-asama="kapali" hidden aria-labelledby="ksTeknikBaslik">
+    <header class="ks-s-ust">
+      <h2 id="ksTeknikBaslik"><span>Koşu tekniği</span> <small data-teknik-durum></small></h2>
+      <p class="ks-sure"><span class="ks-gizli">Geçen süre</span><output data-teknik-sure></output></p>
+      <progress class="ks-ilerleme" data-teknik-ilerleme max="1" value="0" aria-label="İnceleme" hidden></progress>
+    </header>
+    <div class="ks-s-alan"><div class="ks-goruntu" data-teknik-goruntu><video playsinline muted disablepictureinpicture aria-label="Koşu görüntüsü (yalnız bu cihazda)"></video><canvas aria-hidden="true"></canvas><p class="ks-canli" data-teknik-ipucu role="status" aria-live="polite"></p></div></div>
+    <footer class="ks-eylem">
+      <button type="button" data-teknik-kapat>Kapat</button>
+      <button type="button" class="ks-ana" data-teknik-kaydet hidden>Kaydı başlat</button>
+      <button type="button" class="ks-ana ks-bitir" data-teknik-bitir hidden>Bitir ve incele</button>
+    </footer>
+  </section>
+  <section class="ks-ekran ks-t-sonuc" data-ks-ekran="teknik-sonuc" hidden aria-label="Koşu tekniği sonucu"></section>
+  <input type="file" accept="video/*" data-teknik-dosya hidden aria-label="Koşu videosu seç">
+
+  <!-- Serbest sayım sonucu -->
+  <section class="ks-ekran" data-ks-ekran="sonuc" data-ks-sonuc hidden aria-labelledby="ksSonucBaslik">
+    <h2 id="ksSonucBaslik" tabindex="-1">Sonuç</h2>
+    <p class="ks-kucuk" data-ks-sonuc-not></p>
+    <div class="ks-kartlar" data-ks-sonuc-kisiler></div>
+    <p class="ks-kucuk">Bu sonuç saklanmaz. Elle sayımı eklerseniz kameranın doğruluğu hesaplanır.</p>
+    <button type="button" class="ks-metin" data-ks-paylas hidden>Yanlış sayım için eklem kaydını dosya olarak al</button>
+    <p class="ks-kucuk" data-ks-paylas-durum role="status"></p>
+    <div class="ks-alt-cubuk">
+      <button type="button" class="ks-ana" data-ks-yeniden>Yeniden say</button>
+    </div>
+  </section>
+
+  <section class="ks-ekran ks-dogruluk-kart" data-ks-dogruluk hidden aria-labelledby="ksDogrulukBaslik">
+    <h2 id="ksDogrulukBaslik">Kameranın doğruluğu</h2>
+    <ul class="ks-dogruluk" data-ks-dogruluk-liste></ul>
+    <div class="ks-yan-yana">
+      <button type="button" data-ks-dogruluk-kopyala>Özeti kopyala</button>
+      <button type="button" data-ks-dogruluk-sil>Kayıtları sil</button>
+    </div>
+    <p class="ks-kucuk" data-ks-dogruluk-durum role="status"></p>
+  </section>
+
+  <!-- Skor tahtası (ayrı pencere) -->
+  <section class="ks-tahta" data-ks-ekran="tahta" data-ks-tahta hidden aria-label="Skor tahtası"></section>
+
+  <!-- Ayarlar -->
+  <dialog class="ks-pencere" data-ks-ayar-pencere aria-labelledby="ksAyarBaslik">
+    <form method="dialog">
+      <header><h2 id="ksAyarBaslik">Ayarlar</h2><button class="ks-ikon" value="kapat" aria-label="Kapat"><svg class="ks-simge" aria-hidden="true"><use href="#ks-kapat"/></svg></button></header>
+      <label class="ks-aygit">Kamera
+        <select data-ks-aygit><option value="">Kendiliğinden (ön / arka seçimi)</option></select>
+      </label>
+      <p class="ks-kucuk">USB kamera takılınca burada görünür. IP kameranın görüntüsünü OBS Studio gibi bir programla sanal kameraya aktarın, sonra buradan seçin.</p>
+      <fieldset class="ks-secim" data-ks-yon>
+        <legend>Telefon kamerası</legend>
+        <label><input type="radio" name="kamera" value="user" checked><span>Ön</span></label>
+        <label><input type="radio" name="kamera" value="environment"><span>Arka</span></label>
+      </fieldset>
+      <fieldset class="ks-anahtarlar">
+        <legend>Sayım sırasında</legend>
+        <label class="ks-anahtar"><input type="checkbox" name="konusma" checked><span>Sesli sayım ve hata uyarısı</span></label>
+        <label class="ks-anahtar"><input type="checkbox" name="oto" checked><span>Konum alınca kendiliğinden başla</span></label>
+        <label class="ks-anahtar"><input type="checkbox" name="iskelet" checked><span>İskeleti göster</span></label>
+        <label class="ks-anahtar"><input type="checkbox" name="ses"><span>Her tekrarda ses tonu</span></label>
+        <label class="ks-anahtar"><input type="checkbox" name="titresim"><span>Her tekrarda titreşim</span></label>
+      </fieldset>
+      <p class="ks-kucuk" data-ks-titresim-yok hidden>Bu tarayıcıda titreşim yok.</p>
+      <label class="ks-aygit">Görüntü işleme
+        <select data-ks-islem><option value="oto">Kendiliğinden (hızlı olanı seçer)</option><option value="CPU">İşlemci</option><option value="GPU">Ekran kartı</option></select>
+      </label>
+      <label class="ks-aygit">Görünüm
+        <select data-ks-tema><option value="oto">Cihaza göre</option><option value="light">Açık</option><option value="dark">Koyu</option></select>
+      </label>
+      <button type="button" data-ks-barajlar>Barajları gör ve değiştir</button>
+      <button type="button" class="ks-metin ks-silme" data-ks-hepsini-sil>Bu cihazdaki bütün kayıtları sil</button>
+      <button class="ks-ana ks-tam" value="kapat">Tamam</button>
+    </form>
+  </dialog>
+
+  <!-- Tekrar izleme -->
+  <dialog class="ks-pencere ks-izle" data-ks-izle aria-labelledby="ksIzleBaslik">
+    <form method="dialog">
+      <header><h2 id="ksIzleBaslik" data-ks-izle-baslik>Tekrar</h2><button class="ks-ikon" value="kapat" aria-label="Kapat"><svg class="ks-simge" aria-hidden="true"><use href="#ks-kapat"/></svg></button></header>
+      <canvas data-ks-izle-tuval aria-hidden="true"></canvas>
+      <p class="ks-izle-neden" data-ks-izle-neden></p>
+      <dl class="ks-olcut" data-ks-izle-olcut></dl>
+      <div class="ks-yan-yana"><button type="button" data-ks-izle-onceki>Önceki</button><button type="button" data-ks-izle-sonraki>Sonraki</button></div>
+      <button type="button" class="ks-ana ks-tam" data-ks-izle-karar hidden></button>
+    </form>
+  </dialog>
+
+  <!-- Kişi: elle değer, katılmadı, yaş grubu, yelek numarası -->
+  <dialog class="ks-pencere" data-ks-kisi-pencere aria-labelledby="ksKisiBaslik"></dialog>
+</div>
+<noscript><p>Bu uygulama için JavaScript gerekir.</p></noscript>
+</main>
+<div class="ks-baski" data-ks-baski aria-hidden="true"></div>
+</body>
+</html>

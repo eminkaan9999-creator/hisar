@@ -470,11 +470,9 @@ vUv = (goz(floor(asin(clamp(uIsik.y, 0.0, 1.0)) * 1.9098593 + 0.5), mod(floor((a
   }
   // parçayı adım adım inceler (her adım ≈ 1 ms); sonuç: yes (ağaç olasılığı), cim (yeşillik), tepe (hücre hücre ağaç yerleri [x, z, güç])
   function* uyduBak(Q, D, HB, Kp) {
-    if (!kat) { kat = Array.from({ length: 11 }, () => new Float32Array(N2 * N2)); kat.cv = UG.tex.canvas(N2, N2); kat.g = kat.cv.getContext('2d', { willReadFrequently: true }); }
+    if (!kat) kat = Array.from({ length: 11 }, () => new Float32Array(N2 * N2));
     const [l, E, C, V, L, l1, E3, s, sb] = kat, n = N2 * N2, hl = new Uint32Array(256), he = new Uint32Array(256), p = Q.p, adim = p.boy / N2;
-    kat.g.drawImage(p.uydu.value.image, 0, 0, N2, N2);
-    yield;
-    const d = kat.g.getImageData(0, 0, N2, N2).data;
+    const d = p.piksel;
     Kp.boya(p, d);
     for (let i = 0, q = 0; i < n; i++, q += 4) { const r = d[q], g = d[q + 1], b = d[q + 2], t = r + g + b + 30; l[i] = 0.3 * r + 0.59 * g + 0.11 * b; E[i] = (2 * g - r - b) / t; C[i] = (g - b) / t; hl[l[i] | 0]++; }
     yield;
@@ -506,7 +504,7 @@ vUv = (goz(floor(asin(clamp(uIsik.y, 0.0, 1.0)) * 1.9098593 + 0.5), mod(floor((a
       for (let b = Math.max(0, y - 2); b <= Math.min(N2 - 1, y + 2); b++) for (let a = Math.max(0, x - 2); a <= Math.min(N2 - 1, x + 2); a++) dolu[b * N2 + a] = 1;
       T[Math.floor((y / N2) * HB) * HB + Math.floor((x / N2) * HB)].push(p.x0 + (x + 0.5) * adim, p.z0 + (y + 0.5) * adim, yes[i] / 255);
     }
-    Q.yes = yes; Q.cim = cim; Q.tepe = T; Q.d = 2;
+    Q.yes = yes; Q.cim = cim; Q.tepe = T; Q.d = 2; p.piksel = null;
   }
 
   /* ---------- ağaçlar ---------- */
@@ -650,7 +648,7 @@ vUv = (goz(floor(asin(clamp(uIsik.y, 0.0, 1.0)) * 1.9098593 + 0.5), mod(floor((a
     const no = (x, z) => { const i = Math.floor((x - D.X0) / B), j = Math.floor((z - D.Z0) / B); return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : j * nx + i; };
     // hücreyi hemen iste (görev kurarken); uydusu incelenmemişse önce onu bitir
     const iste = (q) => { if (H[q] && !H[q].eski) return H[q]; const Q = PR[((((q / nx) | 0) / HB) | 0) * I.kx + (((q % nx) / HB) | 0)]; uyduYokla(Q); if (Q.d === 1) { const g = Q.is || uyduBak(Q, D, HB, Kp); if (is && is !== Q) { is.is = null; is = null; } while (!g.next().done); Q.is = null; if (is === Q) is = null; } yeni = true; return uret(q); };
-    const uyduYokla = (Q) => { if (Q.d === 0 && Q.p.uyduVar.value > 0 && Q.p.uydu.value && Q.p.uydu.value.image) { Q.d = 1; return true; } return false; };
+    const uyduYokla = (Q) => { if (Q.d === 0 && Q.p.uyduVar.value > 0 && Q.p.piksel) { Q.d = 1; return true; } return false; };
 
     /* kamera ilerledikçe eksik hücreleri üretir; ms: bu karede harcanabilecek süre */
     let is = null, imlec = 0, mI = -1, yeni = false, yokla = 0;

@@ -10,7 +10,7 @@
   let g = null, I = null, app = null;
 
   /* ================= tanıma ve saklama ================= */
-  const EYLEM = { geri: 'Geri al', ev: 'Eve dön', kamera: 'Kamera', yardim: 'Uçuş yardımı', ters: 'Ters çevir', kayit: 'Video kaydı', dur: 'Duraklat' };
+  const EYLEM = { geri: 'Geri al', ev: 'Eve dön', kamera: 'Kamera', yardim: 'Uçuş yardımı', ters: 'Doğrult', kayit: 'Video kaydı', dur: 'Duraklat' };
   const TUS_AD = ['A / ✕', 'B / ○', 'X / □', 'Y / △', 'Sol üst', 'Sağ üst', 'Sol tetik', 'Sağ tetik', 'Geri', 'Başlat', 'Sol çubuk', 'Sağ çubuk', 'Yukarı', 'Aşağı', 'Sol', 'Sağ'];
   const tam = (i, ters) => ({ i, a: ters ? 1 : -1, o: 0, u: ters ? -1 : 1 });
   function varsayilan(p) {
@@ -86,11 +86,11 @@
     if (!p) { ara(); return; }
     I._kolOku();
     tuslar(p);
-    const pen = P.acik;
+    const pen = P.acik, tur = UG.tur && UG.tur.acik;
     if (pen) tanitKare(p, dt);
-    const k = pen || (!UG.ui.pencereler.some((q) => q.acik) && (g.state === 'fly' || g.state === 'count' || g.state === 'crash')) ? null : katman();
+    const k = pen || tur || (!UG.ui.pencereler.some((q) => q.acik) && (g.state === 'fly' || g.state === 'count' || g.state === 'crash')) ? null : katman();
     if (k !== kat) { kat = k; notr = false; if (odak) odakla(null); }
-    if (k) gezin(p, k, dt); else if (g.state === 'fly') yonTus(p, dt);
+    if (k) gezin(p, k, dt); else if (g.state === 'fly' && !tur) yonTus(p, dt);
   }
   function tuslar(p) {
     const b = p.buttons, e = p.axes, E = I.kol.eks;
@@ -110,6 +110,10 @@
         for (const a in K.tus) if (K.tus[a].b === t.b && K.tus[a].e === t.e && K.tus[a].y === t.y) delete K.tus[a];
         K.tus[T.bekle] = t; T.bekle = ''; sakla(); tusYaz(); g.sound.tick();
       } else if (t.b === 1 && T.ad === 'son') P.kapat();
+      return;
+    }
+    if (UG.tur && UG.tur.acik) {                             // tanıtım: A durdurur ya da sürdürür, omuz düğmeleri sahne değiştirir, B ve Başlat çıkar
+      if (t.b === 0) UG.tur.oynat(); else if (t.b === 4) UG.tur.once(); else if (t.b === 5) UG.tur.sonra(); else if (t.b === 1 || t.b === 9) UG.tur.kapat();
       return;
     }
     const k = kat;

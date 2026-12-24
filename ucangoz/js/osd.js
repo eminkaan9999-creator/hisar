@@ -267,6 +267,8 @@
   const eski = { ux: 9, uy: 9, uz: 9, f: 0, b: NaN, hb: NaN, eb: NaN, ok: -1, pil: -1, pilR: -1, cub: -1, oz: 0, gr: 0 };
   // uçarken belirip kaybolan düğmeler: biri değişince yerleşim yenilenir
   const GOR = ['btnTherm', 'btnKayit', 'btnParasut', 'hasarG'], gorE = [];
+  // derste üstte adım şeridi ve görev kartı durur; kart açılıp kapandıkça yerleşim yenilenir
+  let dersKart = null, pusYok = false;
   const gorunen = () => { let n = 0; for (let i = 0; i < GOR.length; i++) { const e = gorE[i] || (gorE[i] = $(GOR[i])); if (e && !e.hidden) n |= 1 << i; } return n; };
 
   /* ---------- yerleşim: düğmeler, çubuklar ve harita nerede duruyorsa göstergeler onların dışında kalır ---------- */
@@ -285,18 +287,24 @@
     };
     const st = getComputedStyle($('hud')), ic = (y) => Math.max(10, parseFloat(st['padding' + y]) || 0) * K, m = { l: ic('Left'), r: ic('Right'), t: ic('Top'), b: ic('Bottom') };
     const bos = 9 * K, cx = Math.round(W / 2), cy = Math.round(H / 2), sat = 14 * S;
-    const cub = app.classList.contains('gercek-kol') ? [] : ['L', 'R'].map((y) => { const o = kutu(document.querySelector('#zone' + y + ' .stick')), z = kutu($('zl' + y)); if (o && z && z.b < o.t + bos) o.t = z.t; return o; }).filter(Boolean);
-    const yan = ['btnReset', 'btnHome', 'btnTherm', 'btnKayit', 'btnParasut', 'map'].map((i) => kutu($(i))).filter(Boolean);
+    const gz = app.classList.contains('gozluk');                                                                        // gözlük görünümünde düğme, çubuk ve harita çizilmez: yer ayrılmaz
+    const cub = gz || app.classList.contains('gercek-kol') ? [] : ['L', 'R'].map((y) => { const o = kutu(document.querySelector('#zone' + y + ' .stick')), z = kutu($('zl' + y)); if (o && z && z.b < o.t + bos) o.t = z.t; return o; }).filter(Boolean);
+    const yan = gz ? [] : ['btnReset', 'btnHome', 'btnTherm', 'btnKayit', 'btnParasut', 'map'].map((i) => kutu($(i))).filter(Boolean);
 
     // sağ üst: bağlantı, uçuş modu, süre
-    const kam = kutu($('btnCam')), sure = kutu($('tNow')), has = kutu($('hasarG'));
+    const ders = app.classList.contains('okul') ? kutu(document.querySelector('.ok-ust')) : null, atla = ders && kutu($('okAtla'));
+    if (ders && !dersKart && window.ResizeObserver) new ResizeObserver(() => { yer = true; }).observe((dersKart = document.querySelector('.ok-gorev')));
+    const kart = ders && kutu(document.querySelector('.ok-gorev'));
+    const kam = gz ? null : kutu($('btnCam')), sure = kutu($('tNow')), has = gz ? null : kutu($('hasarG'));
     let x = W - m.r, y = m.t + 3 * S;
     if (kam) { if (W > H) x = kam.l - bos; else y = kam.b + bos; }
+    for (const o of [atla, kart]) if (o && o.b > y && o.t < y + 60 * S && o.r + bos > x - 68 * S) { x = W - m.r; y = Math.max(y, o.b + bos, kam ? kam.b + bos : 0); }   // derste "Atla"nın ve görev kartının altına iner
     if (has && has.t < y + 60 * S && has.b > y && has.l < x) x = has.l - bos;                                              // hasar bölümünün pervane göstergesi
     Y.lq.x = x - 25 * S; R.cub.x = x - 19 * S; R.cub.y = Y.lq.y = y; Y.dbm.x = Y.mod.x = Y.sure.x = x;
     Y.dbm.y = y + sat; Y.mod.y = Y.dbm.y + 12 * S2 + 4 * S; Y.sure.y = Y.mod.y + sat;
-    // üst orta: pusula
-    R.pus.w = Math.round(Math.min(W * 0.34, 150 * S)); R.pus.x = cx - (R.pus.w >> 1); R.pus.y = Math.round((sure ? sure.b : m.t) + 5 * K);
+    // üst orta: pusula. Derste kartın altına iner; öğretmen uçururken gizlidir
+    pusYok = !!ders && app.classList.contains('okul-izle');
+    R.pus.w = Math.round(Math.min(W * 0.34, 150 * S)); R.pus.x = cx - (R.pus.w >> 1); R.pus.y = Math.round((kart ? kart.b : ders ? ders.b : sure ? sure.b : m.t) + 5 * K);
 
     // alt sıra: solda batarya, ortada ev, sağda akım
     const boy = 46 * S, gerek = 150 * S;
@@ -329,6 +337,7 @@
     for (const k in Y) Y[k].s = S;
     for (const k of ['dbm', 'gaz', 'dik', 'hedef', 'top', 'mah', 'sure']) Y[k].s = S2;
     UG.game.isaretAlt = Math.min(h / 2 - 60, (H - Y.uy.y) / K + 30);                                                       // ekran dışındaki hedefin oku uyarı satırının üstünde kalır
+    app.style.setProperty('--osd-alt', Math.round((H - Y.uy.y) / K + 6) + 'px');                                          // altyazı ve ders sözü alt göstergelerin üstünde durur
     yer = false; tam = true;
   }
 
@@ -384,6 +393,7 @@
   const YONLER = ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'];
   const ucgen = (x, y, k, renk) => { c.beginPath(); c.moveTo(x, y); c.lineTo(x - k, y - k * 1.2); c.lineTo(x + k, y - k * 1.2); c.closePath(); c.lineWidth = 2 * S; c.strokeStyle = 'rgba(4,8,10,0.9)'; c.stroke(); c.fillStyle = renk; c.fill(); };
   function pusula(b, hb, eb) {                               // b burun yönü, hb hedefin, eb evin yönü (derece; NaN: yok)
+    if (pusYok) return;
     if (!tam && Math.abs(b - eski.b) < 0.4 && (hb === eski.hb || Math.abs(hb - eski.hb) < 0.8) && Math.abs(eb - eski.eb) < 0.8) return;
     eski.b = b; eski.hb = hb; eski.eb = eb;
     const P = R.pus, x0 = P.x, w = P.w, ort = x0 + w / 2, dd = w / 120, y = P.y + 9 * S;
@@ -455,7 +465,9 @@
     if (msjT > 0) return de(msj, msjR);
     if (G.input.gazBekle) return de(G.input.gazBekle, 1);
     if (d.landed) return de('', 0);
-    if (Math.min(h[0], h[1], h[2], h[3]) < 0.55) return de('MOTOR ARIZASI', 2);
+    const K = UG.hasar;
+    if (K && (K.kip === 'yerde' || K.kip === 'cevir')) return de(K.ters ? 'TERS DURUYOR' : '', 1);
+    if (Math.min(h[0], h[1], h[2], h[3]) < 0.55) return de(K && K.motorDurdu ? 'MOTOR ARIZASI' : 'PERVANE HASARLI', 2);
     if ((vs < (li ? 3.0 : 3.3) && e.soc < 0.25) || e.soc < 0.07) return de('İNİŞ YAP', 2);                                                 // lityum iyon hücre daha düşük gerilime dayanır
     if ((vs < (li ? 3.2 : 3.5) && e.soc < 0.45) || e.soc < 0.15) return de('PİL AZ', 1);
     if (G.signal > 0.12 || (T && B.lq < 60)) return de('SİNYAL ZAYIF', 1);
@@ -559,6 +571,7 @@
     '#app.osd-acik .spd, #app.osd-acik #tape, #app.osd-acik #telem, #app.osd-acik #compass, #app.osd-acik #warn, #app.osd-acik #bat, #app.osd-acik #ret svg > :not(.lock) { display: none !important; }',
     '#app.osd-acik .timer { position: absolute; left: 50%; top: max(5px, var(--st)); transform: translateX(-50%); }',
     '#app.osd-acik #btnCam { margin-left: auto; }',
+    '#app.okul.osd-acik:not(.is-menu) #altyazi { bottom: calc(var(--gb) + var(--osd-alt, 90px)); } #app.okul.osd-acik:not(.is-menu) .ok-ipucu { bottom: var(--osd-alt, 90px); }',
     '#app.osd-acik:not(.is-menu) .objtext { top: calc(max(8px, var(--st)) + 82px); }',
     '#app.osd-acik:not(.kumanda) .zl { width: 160px; bottom: auto; top: calc(60% - clamp(100px, 34vmin, 150px) / 2 - 27px); }',   // çubuk yazısı çubuğun üstüne: altta pilot ekranı var
     '#app.osd-acik:not(.kumanda) #zlL { left: calc(clamp(84px, 30%, 150px) - 80px); } #app.osd-acik:not(.kumanda) #zlR { left: auto; right: calc(clamp(84px, 30%, 150px) - 80px); }',

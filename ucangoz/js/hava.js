@@ -29,6 +29,7 @@
     '}',
   ].join('\n');
   UG.yuzey = (sh, o) => {
+    if (sh.fragmentShader.indexOf('uniform float uKar;') >= 0) return;                   // sarılmış malzemede ikinci kez eklenmesin
     o = o || {};
     const std = sh.fragmentShader.indexOf('#define STANDARD') >= 0, gur = o.gur || 'tYz';
     sh.uniforms.uIslak = YZ.uIslak; sh.uniforms.uKar = YZ.uKar;
@@ -37,7 +38,7 @@
     if (std) {
       sh.uniforms.uYag = YZ.uYag; sh.uniforms.uZmn = YZ.uZmn; sh.uniforms.uSrk = YZ.uSrk;
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + bas + 'uniform float uYag;\nuniform float uZmn;\nuniform vec4 uSrk;\nfloat ySu = 0.0;\nfloat yIs = 0.0;\n' + UG.HALKA)
+        .replace('#include <common>', '#include <common>\n' + bas + 'uniform float uZmn;\nuniform vec4 uSrk;\nfloat ySu = 0.0;\nfloat yIs = 0.0;\n' + (sh.fragmentShader.indexOf('vec2 yHalka(') < 0 ? 'uniform float uYag;\n' + UG.HALKA : ''))   // su yüzü de çizen malzemede halkalar zaten var
         .replace('#include <normal_fragment_maps>', [
           '#include <normal_fragment_maps>',
           'if (uIslak + uKar > 0.0) {',
@@ -119,14 +120,15 @@
   /* ---------- hava türleri, saat, rüzgâr ---------- */
   /* Her tür bir taban ışığın (günün saati) üstüne uygulanır.
      ort: bulut örtüsü (0..1,3), kap: kapalılık (1: güneş hiç geçmez), gok/dip: bulutun aydınlık ve koyu yüzü, pus: ufuk ve sis rengi, sis: yoğunluk (görüş ≈ 1,73 / sis m),
-     yag, kar: yağış 0..1, islak, ortu: yerdeki ıslaklık ve kar, ruz: ortalama rüzgâr (m/sn, 10 m'de), isi: hava sıcaklığı farkı (°C), ku: ufuk pusunun inceliği */
+     yag, kar: yağış 0..1, islak, ortu: yerdeki ıslaklık ve kar, ruz: ortalama rüzgâr (m/sn, 10 m'de), isi: hava sıcaklığı farkı (°C), ku: ufuk pusunun inceliği,
+     gec: gece göğün ışığı (karsız kapalı gecede yer ışık yansıtmaz: açık geceye yakın görünsün diye daha çok aydınlatılır) */
   const TUR = {
     acik: { ad: 'Açık', ort: 0.14, kap: 0, sis: 0.00045, ruz: 2, isi: 2 },
     parcali: { ad: 'Parçalı bulutlu', ort: 0.6, kap: 0.12, sis: 0.0007, ruz: 3.5, isi: 0 },
     kapali: { ad: 'Kapalı', ort: 1.24, kap: 0.93, gok: 0xd2d8dd, dip: 0x97a1ab, pus: 0xb4bdc4, sis: 0.0011, ruz: 4, isi: -3, gun: 0.95, poz: 0.98 },
     sisli: { ad: 'Sisli', ort: 1.1, kap: 0.97, gok: 0xd6dbde, dip: 0xb9c1c6, pus: 0xc0c7cb, sis: 0.0078, ruz: 0.8, isi: -4, gun: 1, poz: 0.94, ku: 3.2 },
-    yagmurlu: { ad: 'Yağmurlu', ort: 1.3, kap: 0.98, gok: 0xaab4bc, dip: 0x6c7883, pus: 0x929da5, sis: 0.0025, yag: 0.62, islak: 1, ruz: 6, isi: -6, gun: 0.78, poz: 1.06, ku: 7 },
-    firtinali: { ad: 'Fırtınalı', ort: 1.3, kap: 1, gok: 0x87929b, dip: 0x3a444f, pus: 0x707c85, sis: 0.0034, yag: 1, islak: 1, ruz: 12, isi: -7, gun: 0.6, poz: 1.12, ku: 6, simsek: 1 },
+    yagmurlu: { ad: 'Yağmurlu', ort: 1.3, kap: 0.98, gok: 0xaab4bc, dip: 0x6c7883, pus: 0x929da5, sis: 0.0025, yag: 0.62, islak: 1, ruz: 6, isi: -6, gun: 0.78, poz: 1.06, ku: 7, gec: 14.5 },
+    firtinali: { ad: 'Fırtınalı', ort: 1.3, kap: 1, gok: 0x87929b, dip: 0x3a444f, pus: 0x707c85, sis: 0.0034, yag: 1, islak: 1, ruz: 12, isi: -7, gun: 0.6, poz: 1.12, ku: 6, simsek: 1, gec: 22 },
     karli: { ad: 'Karlı', ort: 1.26, kap: 0.96, gok: 0xe4e8eb, dip: 0xaab5c0, pus: 0xced6dc, sis: 0.0027, kar: 0.55, ortu: 0.86, ruz: 3, isi: -17, gun: 0.66, poz: 0.86, ku: 6 },
     tipi: { ad: 'Tipi', ort: 1.3, kap: 1, gok: 0xd3dadf, dip: 0xb4bfc8, pus: 0xc6cfd6, sis: 0.0152, kar: 1, ortu: 1, ruz: 12, isi: -22, gun: 0.62, poz: 0.88, ku: 1.3 },
     degisken: { ad: 'Değişken' },
@@ -168,11 +170,11 @@
     a.fog = pus; a.dens = t.sis * (gece ? 0.8 : 1); a.haze = 1; a.pus = t.ku || 9;
     a.skyB = 1; a.glare = 0; a.moon = 0; a.spec = 0; a.glow = Math.max(b.glow, 1);
     a.dir = [0.22, 0.95, 0.22]; a.bis = 0; a.sun = lit; a.sunI = gece ? 0.16 : 0.5 * t.gun; a.hemiS = lit; a.hemiG = t.ortu ? karis(dip, 0xc2cad2, gece ? 0.05 : 0.5) : tonla(0x5c6052, ton);
-    a.hemiI = (gece ? 3.4 : 0.92) * t.gun;
+    a.hemiI = (gece ? t.gec || (t.ortu ? 3.4 : 7.6) : 0.92) * t.gun;
     a.exp = t.poz * (gece ? 1.36 : ton.r < 0.7 ? 1.18 : ton.r < 0.9 ? 1.06 : 1);
     a.waterDeep = karis(b.waterDeep, dip, 0.35); a.waterShallow = karis(b.waterShallow, dip, 0.45);
     a.suGok = 1; a.suRenk = karis(lit, dip, 0.5); a.sky = 'sky_sis';
-    a.look = { bloom: t.ortu ? 0.17 : 0.14, thr: gece ? 1.6 : 2.4, sat: tur === 'sisli' ? 0.84 : t.ortu ? 0.88 : 0.9, con: t.sis > 0.006 ? 0.05 : t.yag ? 0.17 : 0.12, grain: gece ? 0.05 : 0.026, sh: [0.98, 1.0, 1.03], hi: [1, 1, 1] };
+    a.look = { bloom: t.ortu ? 0.17 : 0.14, thr: gece ? 1.6 : 2.4, sat: tur === 'sisli' ? 0.84 : t.ortu ? 0.88 : 0.9, con: t.sis > 0.006 || (gece && !t.ortu) ? 0.05 : t.yag ? 0.17 : 0.12, grain: gece ? 0.05 : 0.026, sh: [0.98, 1.0, 1.03], hi: [1, 1, 1] };
     a.isiSis = 0.0009 + t.sis * 0.16;                              // termal kamera sisi büyük ölçüde deler
     a.yansi = yansi; a.anahtar = ad + tur;
     return a;
@@ -671,15 +673,15 @@
     tipi: '<path d="M3 8h11a2.600 2.600 0 1 0-2.500-3.400M3 12h16a2.600 2.600 0 1 1-2.400 3.600M3 16h8"/><path d="M6 20h.01M11 20h.01M16 20h.01"/>',
     degisken: '<path d="M4 10a8 8 0 0 1 14-4l2 2M20 4v4h-4M20 14a8 8 0 0 1-14 4l-2-2M4 20v-4h4"/>',
   };
-  const SAATLER = [['gorev', 'Göreve göre'], ['sabah', 'Sabah'], ['ogle', 'Öğle'], ['aksam', 'Akşam'], ['gece', 'Gece']];
+  const SAATLER = [['gorev', 'Otomatik'], ['sabah', 'Sabah'], ['ogle', 'Öğle'], ['aksam', 'Akşam'], ['gece', 'Gece']];
   const RUZ = [['gorev', 'Havaya göre'], ['yok', 'Yok'], ['hafif', 'Hafif'], ['sert', 'Sert'], ['coksert', 'Çok sert']];
   let pen = null;
   const ozet = () => {
     const s = UG.settings.hava, p = [];
     if (TUR[s.tur]) p.push(TUR[s.tur].ad);
     for (const [l, k, ek] of [[SAATLER, s.saat, ''], [RUZ, p.length && ATMO[s.saat] ? 'gorev' : s.ruzgar, ' rüzgâr']]) for (const q of l) if (q[0] === k && k !== 'gorev') p.push(k === 'yok' ? 'rüzgârsız' : q[1].toLocaleLowerCase('tr') + ek);
-    const t = p.join(', ');
-    return t ? t[0].toLocaleUpperCase('tr') + t.slice(1) : 'Göreve göre';
+    const t = p[0];                                          // düğmede yalnız ilki: ötekiler kartta ve pencerede yazılı
+    return t ? t[0].toLocaleUpperCase('tr') + t.slice(1) : 'Otomatik';
   };
   // seçilen havanın kısa bilgisi: görüş, rüzgâr, sıcaklık
   const bilgi = () => {
@@ -703,7 +705,7 @@
       return kutu;
     };
     const satir = (ad, k) => { const d = document.createElement('div'); d.className = 'set'; if (ad) { const l = document.createElement('div'); l.className = 'lb'; l.textContent = ad; d.appendChild(l); } d.appendChild(k); P.govde.appendChild(d); return d; };
-    const T0 = [['gorev', 'Göreve göre', SIM.gorev]]; for (const k in TUR) T0.push([k, TUR[k].ad, SIM[k]]);
+    const T0 = [['gorev', 'Otomatik', SIM.gorev]]; for (const k in TUR) T0.push([k, TUR[k].ad, SIM[k]]);
     const kt = kur('tur', 'Hava', T0, 'hv'), ks = kur('saat', 'Saat', SAATLER, 'seg'), kr = kur('ruzgar', 'Rüzgâr', RUZ, 'seg');
     const not = document.createElement('small'); satir('', kt).appendChild(not); satir('Saat', ks).classList.add('yan'); satir('Rüzgâr', kr).classList.add('yan');
     const yaz = () => {

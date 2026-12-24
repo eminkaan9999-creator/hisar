@@ -100,8 +100,14 @@
       }
     }
 
+    // büyük düğmenin yazısı ve simgesi. Her kartta baştan yazılır; kendi yazısı olan sekme bunu kart() içinde verir
+    basYaz(metin, yol) {
+      const b = $('btnStart');
+      b.querySelector('path').setAttribute('d', yol || 'M7 4l13 8-13 8z');
+      b.lastChild.nodeValue = metin || 'Uçuşa başla';
+    }
     _card() {
-      this._secimCiz();
+      this._secimCiz(); this.basYaz();
       if (this.sekmeler[this.cat] && this.sekmeler[this.cat].kart() === true) return;     // sekme kartı kendi doldurdu
       const m = this.m, best = (U.store.load().best || {})[m.id], md = UG.MEDALS[m.id];
       $('cName').textContent = m.ad;

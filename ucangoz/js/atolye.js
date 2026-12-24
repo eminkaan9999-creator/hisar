@@ -913,7 +913,7 @@
     baslat() { soz = g.drone.arac && !U.store.load().sabitKamera ? 1.6 : 0; },
     // gövdeye sabit kameralı araçla ilk uçuşta tek cümle
     kare(dt) {
-      if (!soz || g.state !== 'fly' || g.drone.landed || (soz -= dt) > 0) return;
+      if (!soz || g.state !== 'fly' || g.drone.landed || g.view !== 'fpv' || (g.mission && g.mission.gecici) || (soz -= dt) > 0) return;   // derste ve tanıtımda söylenmez
       soz = 0; U.store.load().sabitKamera = 1; U.store.save();
       g.hud.toast('Kamera gövdeye sabit: araç yattıkça ufuk da eğilir.', false, 6);
     },

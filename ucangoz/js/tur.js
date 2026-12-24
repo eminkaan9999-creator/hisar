@@ -331,6 +331,8 @@
     yarim = -1;
   }
   const goster = () => { gorun = 3; E.kok.classList.add('gorun'); };
+  // boşluk tuşu ve oyun kolunun ana düğmesi: son sahnede uçuşa geçer, öncekilerde durdurur ya da sürdürür
+  function oynat() { if (E.bas.classList.contains('on') && !E.bas.lastChild.hidden) { kapat(); return; } goster(); duraklat(!dur); }
 
   // her karede: perde, sahnenin süresi, sözler
   function ilerle(dt) {
@@ -371,7 +373,7 @@
     if (T.acik || g.state !== 'menu') return;
     if (g.hangarOn) UG.ui.closeHangar();
     for (const p of UG.ui.pencereler) p.kapat();
-    S = { m: g.mission, kumanda: g.app.classList.contains('kumanda'), depo: JSON.stringify(U.store.load()), bas: null, yer: null, tam: false };
+    S = { m: g.mission, um: UG.ui.m, kumanda: g.app.classList.contains('kumanda'), depo: JSON.stringify(U.store.load()), bas: null, yer: null, tam: false };
     T.acik = true; no = -1; evre = 'kapan'; et = 0; hedef = 0; dur = false; t = 0;
     g.sound.unlock();
     try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { /* ses yoksa altyazı yeter */ }   // iPhone sesi ancak dokunuşta açar
@@ -397,7 +399,7 @@
     g.app.classList.remove('turda', 'tur-cubuk', 'tur-pilot', 'tur-osd');
     if ($('altyazi')) $('altyazi').style.width = '';
     g.app.classList.toggle('kumanda', s.kumanda);
-    g.mission = s.m;
+    g.mission = s.m; UG.ui.m = s.um;
     UG.ui.toMenu();
     T.acik = false;
     depoGeri(s.depo);
@@ -419,7 +421,7 @@
     if (!document.fullscreenEnabled || document.fullscreenElement || !k.requestFullscreen || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || /iPad|iPhone|Mac.*Safari(?!.*Chrom)/.test(navigator.userAgent)) return;
     k.requestFullscreen().then(() => { if (S) S.tam = true; else document.exitFullscreen(); }).catch(() => {});
   }
-  const T = (UG.tur = { acik: false, get sahne() { return no < 0 ? '' : L[no].id; }, get sure() { return t; }, get sahneler() { return SAHNE.filter((s) => !s.var || s.var()).map((s) => s.id); }, ac, kapat, git: (id) => gec(L.findIndex((s) => s.id === id)), duraklat });
+  const T = (UG.tur = { acik: false, get sahne() { return no < 0 ? '' : L[no].id; }, get sure() { return t; }, get sahneler() { return SAHNE.filter((s) => !s.var || s.var()).map((s) => s.id); }, ac, kapat, git: (id) => gec(L.findIndex((s) => s.id === id)), duraklat, oynat, once, sonra });
 
   function arayuz() {
     UG.css([
@@ -454,7 +456,7 @@
       e.stopPropagation();
       if (e.repeat) return;
       if (e.code === 'Escape') kapat();
-      else if (e.code === 'Space' || e.code === 'KeyP') { e.preventDefault(); goster(); duraklat(!dur); }
+      else if (e.code === 'Space' || e.code === 'KeyP') { e.preventDefault(); oynat(); }
       else if (e.code === 'ArrowRight') sonra();
       else if (e.code === 'ArrowLeft') once();
     }, true);

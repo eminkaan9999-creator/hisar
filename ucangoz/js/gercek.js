@@ -68,12 +68,6 @@
   // yazın yeşil kalan kıyı 1, kuru bozkır 0
   const iklim = (lat, lon) => Math.max(U.smoothstep(-0.35, 0.25, lat - 40.65 - 0.5 * (1 - U.smoothstep(34, 38, lon))),
     0.14 + 0.26 * U.smoothstep(29.8, 28, lon) + 0.26 * U.smoothstep(37.5, 36.9, lat) * U.smoothstep(37.4, 36.4, lon) + 0.14 * U.smoothstep(39, 41, lon) * U.smoothstep(38.2, 39, lat));
-  // doğrusal rengi ekranda görüneceği değere çevirir (ACES + sRGB, three r128 ile aynı)
-  const ekranRengi = (c, poz) => {
-    const k = poz / 0.6, r = c.r * k, g = c.g * k, b = c.b * k, f = (v) => { const a = v * (v + 0.0245786) - 0.000090537, d = v * (0.983729 * v + 0.432951) + 0.238081; return a / d; };
-    const x = f(0.59719 * r + 0.35458 * g + 0.04823 * b), y = f(0.076 * r + 0.90834 * g + 0.01566 * b), z = f(0.0284 * r + 0.13383 * g + 0.83777 * b);
-    return c.setRGB(U.clamp(1.60475 * x - 0.53108 * y - 0.07367 * z, 0, 1), U.clamp(-0.10208 * x + 1.10813 * y - 0.00605 * z, 0, 1), U.clamp(-0.00327 * x - 0.07276 * y + 1.07602 * z, 0, 1)).convertLinearToSRGB();
-  };
 
   /* ---------- gölgelendirici parçaları ---------- */
   const GUR = `
@@ -127,7 +121,7 @@ float karPay(vec2 p, float yuk, float egim) { return smoothstep(3150.0, 3650.0, 
   // sis: yakında öteki nesnelerle aynı (exp2), uzakta doyar ki dağlar açık havada silinmesin. uSis: (doyma, metre başına ek)
   const SIS = `
 float sisPay(float d, float k) { float t = d * k; return 1.0 - exp(-uSis.x * (1.0 - exp(-t * t / uSis.x)) - d * uSis.y); }`;
-  const SISLE = '#ifdef USE_FOG\n\tgl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, sisPay(fogDepth, fogDensity));\n#endif';
+  const SISLE = '#ifdef USE_FOG\n\t' + UG.SIS_RENK + '\tgl_FragColor.rgb = mix(gl_FragColor.rgb, sisRenk, sisPay(fogDepth, fogDensity));\n#endif';
 
   // güneş ışığı: arazinin kendi gölgesi (gunesPay) ve gölge haritasının yumuşak kenarı
   const ISIK = THREE.ShaderChunk.lights_fragment_begin
@@ -1092,6 +1086,7 @@ void main() {
         p.ort = this._ortRenk(A.k.canvas);
         A.t.drawImage(im, 0, 0);
         if (im.close) im.close();
+        p.piksel = A.t.getImageData(0, 0, 256, 256).data;                               // ağaç arayan bölüm okur ve işi bitince bırakır
         const t = this._doku(256), e = p.taban;
         this._koy(t, A.t.canvas, 0, 0, true);
         this._haritaKaro(p, A.t.canvas);
@@ -1288,7 +1283,6 @@ void main() {
       this.skyU.haze.value = Math.max(this.skyU.haze.value, a.night ? 0.5 : 0.62);
       this.skyU.pus.value = Math.min(a.pus || 11, U.lerp(11, 2.2, yo));
       if (W) W.fogDens.value = f.density;
-      if (!this.post) ekranRengi(f.color, this.renderer.toneMappingExposure);           // düz çizimde sis, ton eşlemeden sonra katılır: rengi önceden eşle
       for (const e of this.ekler) if (e.hava) e.hava(a, t);
     }
     // gece yol boyu lamba ışığı: araziye işlenen tek kanallı harita

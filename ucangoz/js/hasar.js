@@ -1,7 +1,7 @@
 /* HİSAR UÇAN GÖZ — çarpma, kırılan pervane, düşme, toparlanma ve paraşüt
    Ayar "hasar": 0 kapalı (çarpınca geri alınır), 1 hafif, 2 gerçek. Keşif dronunda yalnız 2 seçilirse geçerlidir.
    Hafif çarpmada araç seker, çarpan pervane çentilir. Sert çarpmada motorlar kesilir; araç katı cisim gibi düşer, yuvarlanır, durur.
-   Sonra "Ters çevir" (kaplumbağa), olduğu yerden kalkış ya da son güvenli noktaya dönüş. Uzun menzil ve taşıma araçlarında paraşüt vardır.
+   Sonra "Doğrult" (kaplumbağa), olduğu yerden kalkış ya da son güvenli noktaya dönüş. Uzun menzil ve taşıma araçlarında paraşüt vardır.
    Dışarıya: UG.hasar {ariza(i, verim), onar(), tersCevir(), parasutAc(), kip, ters, ucabilir()} */
 (function () {
   'use strict';
@@ -636,7 +636,7 @@
     const M = [[13, 13], [39, 13], [39, 39], [13, 39]];
     ek.g = yap('<div id="hasarG" role="img" aria-label="Pervane durumu" hidden><svg viewBox="0 0 52 52" fill="none" stroke-linecap="round"><path d="M13 13l26 26M39 13L13 39" stroke="rgba(233,245,243,.4)" stroke-width="2.4"/><path d="M22 27l4-6 4 6" stroke="#e9f5f3" stroke-width="2.2" stroke-linejoin="round"/>' + M.map((m) => '<circle cx="' + m[0] + '" cy="' + m[1] + '" r="9" stroke="rgba(233,245,243,.16)" stroke-width="3.4"/><circle class="h" cx="' + m[0] + '" cy="' + m[1] + '" r="9" stroke-width="3.4" transform="rotate(-90 ' + m[0] + ' ' + m[1] + ')"/>').join('') + '</svg></div>');
     ek.h = [...ek.g.querySelectorAll('.h')];
-    ek.k = yap('<div id="hasarK" hidden><button id="hsTers">Ters çevir<i></i></button><button id="hsGeri">Yeniden başla</button></div>');
+    ek.k = yap('<div id="hasarK" hidden><button id="hsTers">Doğrult<i></i></button><button id="hsGeri">Yeniden başla</button></div>');
     ek.t = ek.k.firstChild; ek.y = ek.k.lastChild; ek.s = ek.t.querySelector('i');
     ek.p = yap('<button class="ib side r" id="btnParasut" aria-label="Paraşütü aç" hidden><svg viewBox="0 0 24 24"><path d="M3.500 11a8.500 7.500 0 0 1 17 0z"/><path d="M3.500 11L12 19.500 20.500 11M9 11l3 8.500L15 11"/><path d="M10.500 21h3"/></svg></button>');
     ek.t.addEventListener('click', tersCevir);
@@ -688,6 +688,7 @@
   UG.hasar = {
     get kip() { return S.kip; },
     get ters() { return S.kip === 'yerde' && S.ters; },
+    get motorDurdu() { return ariza.some(Boolean); },                          // çarpmadan değil, arızadan duran motor var mı
     ucabilir: () => ucabilir(),
     // dışarıdan arıza: i. motorun kalan verimi (0: motor durur, pervane yerindedir)
     ariza(i, verim) { d.hasarDurum[i] = U.clamp(verim, 0, 1); ariza[i] = true; },

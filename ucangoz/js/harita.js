@@ -428,7 +428,7 @@
   let SEC = null;                                                                        // harita penceresinde gezilen yer
   let IN = null;                                                                         // arka plandaki uydu indirmesi {id, oran}
   let UST = null, KUTU = null, NOT = null, SON = null, araNo = 0, araZ = 0;              // arama kutusu ve son arama {L, not}
-  let ozgun = '', durum = null;
+  let durum = null;
   const el = {};                                                                         // pencere öğeleri
   const ucusMu = () => !!D && !gez;
   const kimlik = (y) => y.id || A.kimlik(y.lat, y.lon);
@@ -588,10 +588,8 @@
   }
   const alanYaz = (yari) => { const k = sayi((yari * 2) / 1000); return k + ' × ' + k + ' km'; };
   function kart() {
-    const b = $('btnStart');
     if (ucusMu()) {
       const m = GOREV.includes(UG.ui.m) ? UG.ui.m : GOREV[0], G = D.G, md = UG.MEDALS[m.id], en = (U.store.load().best || {})[m.id], sn = (t) => U.fmtTime(t).replace(/\.\d+$/, '');
-      b.innerHTML = ozgun;
       $('cName').textContent = m.ad; $('cDesc').textContent = m.acik;
       sayilar(m.free ? [['Rakım', metre(G.rakim)], ['Bina', sayi(G.yapilar.length)], ['Alan', alanYaz(G.yari)]]
         : m.bilgi.slice(0, en ? 1 : 2).concat(en ? [['En iyi', U.fmtTime(en.t)]] : [], md ? [['', sn(md[0]), 'altin'], ['', sn(md[1]), 'gumus'], ['', sn(md[2]), 'bronz']] : []));
@@ -600,7 +598,7 @@
     const c = cihazda(Y), ayni = c && c.yari === Y.yari;
     $('cName').textContent = Y.ad; $('cDesc').textContent = Y.alt || enboyYaz(Y);
     sayilar([].concat(Y.rakim != null ? [['Rakım', metre(Y.rakim)]] : [], ayni && c.bilgi ? [['Bina', sayi(c.bilgi.bina)]] : [], [['Alan', alanYaz(Y.yari)]], ayni ? [[indiYaz(c).replace(/^t/, 'T'), mb(c.mb)]] : [['İndirme', '≈ ' + mb(A.tahmin(Y.lat, Y.yari))]]));
-    b.innerHTML = ayni ? ozgun.replace(/<\/svg>.*$/, '</svg>Aç ve uç') : '<svg viewBox="0 0 24 24"><path d="M10.800 3h2.400v8.200l3-3 1.700 1.700-5.900 5.900-5.900-5.900 1.700-1.700 3 3zM5 18h14v2.400H5z"/></svg>Kur ve uç';
+    if (ayni) UG.ui.basYaz('Aç ve uç'); else UG.ui.basYaz('Kur ve uç', 'M10.800 3h2.400v8.200l3-3 1.700 1.700-5.900 5.900-5.900-5.900 1.700-1.700 3 3zM5 18h14v2.400H5z');
     return true;
   }
 
@@ -661,11 +659,10 @@
   function esitle() {
     if (!Y) return;                                                                      // menü daha kurulmadı
     const g = UG.game, ui = UG.ui, baska = g.hangarOn || g.menuKamera, menu = g.state === 'menu' && !baska, sekme = menu && ui.cat === 'harita', d = K ? 'kur' : SEC ? 'sec' : sekme && !ucusMu() ? 'fon' : '';
-    const gercek = !!g.world.gercek && !baska, imza = d + gercek + (menu && !sekme);
+    const gercek = !!g.world.gercek && !baska, imza = d + gercek;
     if (imza === durum) return;
     const app = $('app'), ac_ = !H.cv.hidden;
     durum = imza;
-    if (menu && !sekme) $('btnStart').innerHTML = ozgun;
     app.classList.toggle('h-secim', d === 'sec' || d === 'kur');
     app.classList.toggle('h-gercek', gercek);
     app.classList.toggle('h-fon', d === 'fon');
@@ -1111,7 +1108,6 @@
     ad: 'harita',
     kur() {
       const ui = UG.ui, st = (U.store.load().harita || {}).son;
-      ozgun = $('btnStart').innerHTML;
       ustKur(); pencereKur();
       H = new Harita2B(); H.tikla = secAc; H.degisti = secKaydi;
       Y = Object.assign({ yari: 1500 }, st && A.icerde(st.lat, st.lon) && st.ad ? st : HAZIR[0]);

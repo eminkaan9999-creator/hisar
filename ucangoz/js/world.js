@@ -3,6 +3,10 @@
   'use strict';
   const UG = window.UG, U = UG.util, T = UG.tex;
 
+  // sis rengi de gökyüzünün geçtiği ton ve renk işleminden geçer; yoksa düşük ayarda sisteki tepeler gökten koyu kalır
+  UG.SIS_RENK = 'vec3 sisRenk = fogColor;\n#ifdef TONE_MAPPING\n\tsisRenk = toneMapping( sisRenk );\n#endif\n\tsisRenk = linearToOutputTexel( vec4( sisRenk, 1.0 ) ).rgb;\n';
+  THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', UG.SIS_RENK + '\tgl_FragColor.rgb = mix( gl_FragColor.rgb, sisRenk, fogFactor );');
+
   const HALF = 880;          // dünyanın yarı kenarı (m)
   const N = 200;             // ızgara bölmesi
   const CELL = (HALF * 2) / N;

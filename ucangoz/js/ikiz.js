@@ -782,14 +782,23 @@
     E.mesgul = false; E.sec.disabled = E.alt[1].disabled = false; E.sec.textContent = 'Dosya seç'; E.alt[1].textContent = 'Başka dosya';
   }
   async function kaydet() {
-    const ui = UG.ui;
+    const ui = UG.ui, a = A;
+    if (E.mesgul || !a) return;
+    E.mesgul = true; E.uc.disabled = true; E.uc.textContent = 'Kaydediliyor…';
+    // önce saklanır, sonra uçulur: uçuş başlarken sayfa kapanırsa model kaybolmasın. Cihaz takılırsa en çok 4 sn beklenir.
+    let saklandi = null;
+    const kayit = sakla(a).then(() => { saklandi = true; }, () => { saklandi = false; });
+    await Promise.race([kayit, new Promise((t) => setTimeout(t, 4000))]);
+    E.mesgul = false; E.uc.disabled = false; E.uc.textContent = 'Kaydet ve uç';
+    if (A !== a) return;
     tak(A);
     UG.settings.arac = 'ikiz'; ui._save();
     P.kapat();
     // görev başka araç istiyorsa serbest uçuşa geçilir
     if (UG.fizik.secili(ui.m) !== 'ikiz') ui.select('s1'); else ui._secimCiz();
     ui.startFlight();
-    try { await sakla(A); } catch (e) { g.hud.toast('Bu tarayıcı modeli saklayamadı: yalnız bu açılışta uçar', true, 3); }
+    if (saklandi === null) await kayit;
+    if (!saklandi) g.hud.toast('Bu tarayıcı modeli saklayamadı: yalnız bu açılışta uçar', true, 3);
   }
   async function sil() {
     A = null; delete UG.ARACLAR.ikiz;
@@ -806,12 +815,15 @@
       g = game;
       pencereKur();
       // saklanan model açılışta geri yüklenir; seçiliyse önizleme yenilenir
-      if (U.store.load().ikiz) yukle().then((a) => {
-        if (!a || A) return;
+      const yok = () => { if (UG.settings.arac === 'ikiz' && !UG.ARACLAR.ikiz) { UG.settings.arac = 'kesif'; UG.ui._save(); UG.ui._secimCiz(); } };
+      if (!U.store.load().ikiz) setTimeout(yok, 0);
+      else yukle().then((a) => {
+        if (A) return;
+        if (!a) { yok(); return; }
         A = a; tak(A);
         if (UG.settings.arac === 'ikiz' && g.state === 'menu' && UG.ui.sel) UG.ui.select(UG.ui.sel);
         UG.ui._secimCiz();
-      }).catch(() => { if (UG.settings.arac === 'ikiz') { UG.settings.arac = 'kesif'; UG.ui._secimCiz(); } });
+      }).catch(yok);
     },
   });
 })();

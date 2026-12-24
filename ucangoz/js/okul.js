@@ -574,10 +574,11 @@
       '#app.okul:not(.okul-kapi) #mark.in, #app.okul-yolda #mark { display: none; }',       // okulun hedefi zaten ışıklı: işaret yalnız ekranın dışını gösterir
       '#app.okul-teker:not(.kumanda):not(.is-menu) .wheel { display: block; position: absolute; top: calc(max(8px, var(--st)) + 58px); width: 34px; height: 92px; border-radius: 9px; background: repeating-linear-gradient(180deg, #666c73 0 3px, #24272b 3px 7px); background-position: 0 var(--wy, 0px); box-shadow: inset 0 0 0 2px #0b0c0e, inset 11px 0 12px -6px rgba(0,0,0,.8), inset -11px 0 12px -6px rgba(0,0,0,.8); pointer-events: auto; touch-action: none; }',
       '#app.okul-teker:not(.kumanda) .wheel::after { content: attr(data-l); position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 4px; font: 600 10px var(--label); color: var(--ink); } #app.okul-teker:not(.kumanda) #whG { right: calc(max(12px, var(--sr)) + 52px); } #app.okul-teker:not(.kumanda) #whZ { right: max(12px, var(--sr)); }',
+      '#app.okul-izle:not(.is-menu) #warn { bottom: auto; top: calc(max(8px, var(--st)) + 88px); }',   // öğretmen uçururken uyarı altyazının değil, ölçü kartının yanında durur
       '@media (orientation: portrait) {',
       '  #app.okul:not(.kumanda) .ok-ust { left: max(10px, var(--sl)); right: max(10px, var(--sr)); top: calc(max(8px, var(--st)) + 50px); } #app.okul:not(.kumanda) .ok-orta { top: calc(max(8px, var(--st)) + 93px); }',
       '  #app.okul:not(.kumanda) .ok-ipucu, #app.okul:not(.kumanda) #altyazi { bottom: 33%; } #app.okul.kumanda .ok-ipucu { bottom: 146px; }',
-      '  #app.okul #tape { top: 45%; } #app.okul .spd { top: 34%; }',
+      '  #app.okul #tape { top: 45%; } #app.okul .spd { top: max(26%, 186px); } #app.okul-izle:not(.is-menu) #warn { top: calc(max(8px, var(--st)) + 138px); }',
       '}',
       // menü: ders listesi ve kart
       '.ok-bas { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; padding: 2px 8px 6px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; } .ok-bas b { color: var(--ink); font-weight: 600; } .ok-bas i { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; } .ok-bas u { display: block; height: 100%; background: var(--turq); }',
@@ -671,7 +672,7 @@
     $('cStats').innerHTML = out.map((s) => '<span>' + s + '</span>').join('');
     const T = [['İzle', d.a & 1 ? 'İzlendi' : 'Öğretmen uçar'], ['Dene', d.a & 2 ? 'Tamam' : 'Sen uçarsın'], ['Uygula', d.a & 4 ? yildizlar(d.y) : 'Yıldız kazan']];
     T.forEach((t, i) => { const b = E.sec.children[i]; b.className = d.a & (1 << i) ? 'ok' : ''; b.innerHTML = '<b>' + t[0] + '</b><small>' + t[1] + '</small>'; });
-    E.basYazi.nodeValue = d.a & 4 ? 'Yeniden uygula' : a === 0 ? 'Derse başla' : a === 1 ? 'Sıra sende: dene' : 'Uygulamaya geç';
+    ui.basYaz(d.a & 4 ? 'Yeniden uygula' : a === 0 ? 'Derse başla' : a === 1 ? 'Sıra sende: dene' : 'Uygulamaya geç');
     return true;
   }
   function menuKur() {
@@ -681,9 +682,8 @@
     E.sec = document.createElement('div'); E.sec.className = 'ok-sec'; E.sec.hidden = true;
     for (let i = 0; i < 3; i++) { const b = document.createElement('button'); b.addEventListener('click', () => basla(secili, i)); E.sec.appendChild(b); }
     $('btnStart').parentNode.insertBefore(E.sec, $('btnStart'));
-    E.basYazi = $('btnStart').lastChild;
-    const yaz = E.basYazi.nodeValue, kartCiz = ui._card;
-    ui._card = function () { const o = ui.cat === 'egitim'; if (E.sec.hidden === o) { E.sec.hidden = !o; if (!o) E.basYazi.nodeValue = yaz; } kartCiz.call(ui); };
+    const kartCiz = ui._card;
+    ui._card = function () { E.sec.hidden = ui.cat !== 'egitim'; kartCiz.call(ui); };
     ui.sekmeler.egitim = {
       liste, kart,
       ac() { sec(secili); },

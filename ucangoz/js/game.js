@@ -68,13 +68,16 @@
       this.objT = 0;
       this.objText.addEventListener('pointerdown', () => { this.objT = 0; this.objText.classList.add('off'); });
       this.resize();
+      // gizliyken ölçülemeyen gösterge (pilot ekranı açıkken şerit ve pusula) görününce kendi boyunu alır
+      if (window.ResizeObserver) { const o = new ResizeObserver(() => this.resize()); for (const cv of [this.tape, this.compass, this.map]) o.observe(cv); }
     }
     set(el, key, val) { if (this.cache[key] !== val) { this.cache[key] = val; el.textContent = val; } }
     resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       for (const cv of [this.tape, this.compass, this.map]) {
         const r = cv.getBoundingClientRect();
-        const w = Math.max(10, Math.round(r.width)), h = Math.max(10, Math.round(r.height));
+        const w = Math.round(r.width), h = Math.round(r.height);
+        if (w < 4 || h < 4 || (w === cv._w && h === cv._h && dpr === cv._d)) continue;   // gizli ya da boyu değişmedi
         cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
         cv._w = w; cv._h = h; cv._d = dpr;
       }

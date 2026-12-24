@@ -4,13 +4,35 @@ Yalnız uygulamalar.json'daki uygulamalar yayınlanır; depodaki diğer klasörl
 """
 from html import escape as e
 from pathlib import Path
-import hashlib, json, re, shutil, sys, urllib.request
+import hashlib, json, os, re, shutil, sys, time, urllib.request
 
 KOK = Path(__file__).resolve().parents[1]
 BASE = 'https://hisar-uygulamalar.onrender.com'
 ESKI = 'https://eminkaan9999-creator.github.io/hisar'
 GH = 'https://github.com/eminkaan9999-creator/hisar'
+API = 'https://api.github.com/repos/eminkaan9999-creator/hisar'
 ATLA = {'dev', 'src', 'test', 'docs', 'android', 'ios', 'apk', 'pc', 'sensor', 'README.md', 'build.py'}
+
+def indir(adres, **basliklar):
+    istek = urllib.request.Request(adres, headers=basliklar)
+    belirtec = os.environ.get('GITHUB_TOKEN')
+    if belirtec and adres.startswith(API): istek.add_unredirected_header('Authorization', 'Bearer ' + belirtec)  # yönlendirilen depolama adresine gönderilmez
+    with urllib.request.urlopen(istek, timeout=120) as r: return r.read()
+
+def surum_dosyasi(etiket, dosya, bekle=10):
+    """Kurulum dosyasını sürümden indirir. Depo gizliyken açık adres 404 verir; iş akışının belirteci varsa dosya API'den istenir.
+    Sürüm o sırada yenileniyorsa dosya kısa süre bulunmaz: birkaç kez denenir."""
+    for deneme in range(6):
+        try:
+            if not os.environ.get('GITHUB_TOKEN'): return indir(f'{GH}/releases/download/{etiket}/{dosya}')
+            surum = json.loads(indir(f'{API}/releases/tags/{etiket}', Accept='application/vnd.github+json'))
+            adres = [d['url'] for d in surum['assets'] if d['name'] == dosya and d['state'] == 'uploaded']
+            if not adres: raise OSError('dosya sürümde yok')
+            return indir(adres[0], Accept='application/octet-stream')
+        except OSError as hata:
+            if deneme == 5: raise SystemExit(f'{etiket}/{dosya} indirilemedi: {hata}')
+            time.sleep(bekle)
+
 cikti = Path(sys.argv[1]).resolve()
 assert cikti != KOK and KOK not in cikti.parents, 'çıktı depo dışında olmalı'
 shutil.rmtree(cikti, ignore_errors=True)
@@ -28,8 +50,7 @@ for ad in ('stil.css', 'yukle.js'):
 # GitHub'daki kurulum dosyaları mağazanın kendi adresinden verilir.
 for etiket, dosya in (('tetik-android', 'HisarTetik.apk'), ('tetik-pc', 'HISAR-Sensor-Guncelle.exe')):
     (cikti / 'indir').mkdir(exist_ok=True)
-    with urllib.request.urlopen(f'{GH}/releases/download/{etiket}/{dosya}', timeout=120) as r:
-        veri = r.read()
+    veri = surum_dosyasi(etiket, dosya)
     assert len(veri) > 10000, dosya
     (cikti / 'indir' / dosya).write_bytes(veri)
 

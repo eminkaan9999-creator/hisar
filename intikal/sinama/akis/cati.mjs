@@ -2122,6 +2122,14 @@ try {
         window.__klv.kapat();
       });
       await bekleDurum(null, d => !d.klavye && !d.itme && !d.eksik, 'inat eden telefon: klavye kapanınca sayfa dönmeli');
+      // ölçüm (985 yazi): klavye kapanınca 59 px eksik, 2 sn sonra tam; bu telefon itilen sayfayı geri vermedi
+      let olcum;
+      await bekle(async () => /^\[59,0,(\d+),\1,\[852,516,852\]\]$/.test((olcum = JSON.stringify(await Y.depoOku('it_yaziEkran')))), {
+        zamanAsimi: 5000,
+        aciklama: 'yazış ölçümü'
+      }).catch(() => {
+        throw new Error('klavye: yazış ölçümü ' + olcum);
+      });
       hataYok(Y);
     } finally {
       await Y.kapat();

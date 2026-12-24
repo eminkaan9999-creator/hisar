@@ -71,6 +71,12 @@ for u in uygulamalar:
         if yeni != t: p.write_text(yeni, encoding='utf-8')
     giris = hedef / 'index.html'
     html = giris.read_text(encoding='utf-8')
+    # Uygulama açılır açılmaz başka sayfaya geçiyorsa (tank) kurulum penceresi o sayfada gösterilir; ?yukle=1 de oraya taşınır.
+    gecis = re.search(r'location\.replace\("([\w./-]+\.html)"\)', html)
+    if gecis:
+        giris.write_text(html.replace(gecis.group(), f'location.replace("{gecis.group(1)}"+location.search)'), encoding='utf-8')
+        giris = hedef / gecis.group(1)
+        html = giris.read_text(encoding='utf-8')
     betik = f'<script src="/ortak/yukle.js?v={surum["yukle.js"]}" data-ad="{e(u["ad"])}" data-simge="/{y}/icon-192.png"></script>'
     html, n = re.subn(r'<head>', lambda m: m.group() + betik, html, count=1)
     assert n == 1, y

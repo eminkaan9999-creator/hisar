@@ -1,0 +1,55 @@
+/* guzergah alanı: güzergah düzenleyici, planlar, hava kutusu, gün ışığı, durdurma uyarısı · önek: gzr- plan- hava- dur- (TASARIM.md) */
+
+/* ── Sıralanabilir durak listesi: sürüklerken yalnız transform (--gzr-y), bırakınca liste bir kez yeniden çizilir ── */
+.gzr-satir{gap:var(--b2);padding-inline:var(--b2)}
+.gzr-suruk{-webkit-user-select:none;user-select:none}
+.gzr-suruk .gzr-satir{transform:translate3d(0,var(--gzr-y,0px),0);transition:transform var(--sure-2) var(--egri)}
+.gzr-suruk .gzr-tasinan{position:relative;z-index:1;background:var(--yuzey-3);box-shadow:var(--golge-3);transition:none}
+/* tutamak sayfayı kaydırmaz: dokunma doğrudan sürüklemeye gider */
+.gzr-tutamak{color:var(--yazi-3);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.gzr-uc,.gzr-bos{display:grid;place-items:center;flex:none;width:var(--dokun);height:var(--dokun);color:var(--vurgu-acik)}
+.gzr-uc>.ik{width:20px;height:20px}
+.gzr-ad-kap{flex:1 1 0;min-width:0}
+.gzr-kod{flex:none;margin-left:var(--b3);color:var(--yazi-3);font-size:var(--y12);font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+
+/* ── Yer arama sonuçları ── */
+/* durak işlemleri: iki sütun kısa düğme (açık kip vurgulu; Açık/Kapalı yazısı yazılmaz) */
+.gzr-eylem{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--b2)}
+.gzr-eylem>.dugme{justify-content:flex-start;min-height:var(--dokun);padding-inline:var(--b3) var(--b1);text-align:left}
+.gzr-eylem>.dugme>.etiket{display:none}
+.gzr-eylem>[aria-pressed=true]{border-color:var(--vurgu);background:var(--vurgu-zemin);color:var(--vurgu-acik)}
+.gzr-sonuc:not(:empty){margin-bottom:var(--b4)}
+/* dar ekranda uzun yer tutucu yazı üç noktayla kısalır */
+.gzr-ara>.girdi{text-overflow:ellipsis}
+.gzr-ara-durum{display:flex;align-items:center;gap:var(--b2);padding:var(--b2) var(--b1)}
+.gzr-ara-durum>.ik{flex:none;width:18px;height:18px}
+.gzr-ara-durum>.donen{width:18px;height:18px;border-width:2px}
+
+/* ── Planlar ── */
+.plan-sayilar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--b2)}
+/* plan önizlemesi haritada altın renkte: etkin güzergahın noktalarıyla karışmasın */
+.plan-isaret>i{border-color:var(--altin)}
+.plan-isaret .isaret-ad>em{color:var(--altin)}
+
+/* ── Ana ekran hava kutusu (#hava) ve gün ışığı (#gunIsik) ── */
+.satir-ik:has(>.hava-renk){background:none}
+.satir-ik>.hava-renk{width:42px;height:42px;margin:-3px}
+.hava-yol{gap:var(--b2);font-size:var(--y15)}
+.hava-yol-ik{flex:none;width:26px;height:26px;color:var(--yazi-2)}
+.hava-yol-m{flex:1 1 0}
+.hava-gun{display:flex;align-items:center;gap:var(--b2);padding:0 var(--b1);color:var(--yazi-2);font-size:var(--y15);line-height:1.35}
+.hava-gun>.ik{flex:none;width:20px;height:20px;color:var(--ton,var(--altin))}
+.hava-gun b{font-weight:600;color:var(--yazi)}
+.hava-gun b.ton-yazi{color:var(--ton)}
+.hava-saat{font-size:var(--y15);font-weight:600;color:var(--yazi)}
+
+/* ── Durdurma uyarısı: şerit ve pencere ── */
+.dur-serit{width:100%;align-items:center;text-align:left}
+.dur-serit-ik{position:relative;display:grid;flex:none;color:var(--ton)}
+.dur-serit-ik>.ik{width:20px;height:20px}
+.dur-serit-ik>.nokta{position:absolute;top:-3px;right:-3px;width:8px;height:8px}
+.dur-serit-m{flex:1 1 0;min-width:0}
+.dur-neden{display:flex;flex-direction:column;gap:var(--b2);width:100%;margin:0;padding:0;list-style:none;text-align:left}
+.dur-neden>li{padding:var(--b3) var(--b4);border-radius:var(--kose-1);background:var(--yuzey-3);color:var(--yazi);font-size:var(--y17);font-weight:700;line-height:1.35}
+.dur-emir,.dur-ileri{width:100%;text-align:left}
+.dur-kaynak{margin-top:var(--b2);text-align:center}

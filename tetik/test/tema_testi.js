@@ -1,9 +1,9 @@
-// Tema testi (T5, Hisar 360 görünümü): karanlık varsayılan; aydınlık ve "cihaza göre" seçimi; seçimin ilk çizimden önce
+// Tema testi (T5; sürüm 46'dan beri Yalın görünüm): karanlık varsayılan; aydınlık ve "cihaza göre" seçimi; seçimin ilk çizimden önce
 // uygulanması ve yeniden açılışta kalması; bütün ekranlarda ve ayar sayfalarında yazı/zemin kontrastı (normal yazı ≥ 4,5,
 // büyük yazı ≥ 3; devre dışı ögeler hariç, WCAG gibi); grafiklerin, izin ve paylaşım resminin temanın renkleriyle çizilmesi.
 // Sahte sensörle ve sürüm 28'de kaydedilmiş gerçek depoyla çalışır.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8826;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 const CAM = fs.readFileSync(path.join(__dirname, 'sahte_kamera.js'), 'utf8');
@@ -44,14 +44,14 @@ const denetim = () => {
 };
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
 
   section('İlk çizimde ortak HİSAR teması ve kayıtlı seçim');
   {
     const ilk = () => { new MutationObserver((ms, o) => { if (document.querySelector('.app')) { window.__ilkTema = document.documentElement.dataset.tema; o.disconnect(); } }).observe(document, { childList: true, subtree: true }); };
     for (const [secim, tema, zemin, cubuk] of [
-      [null, 'koyu', 'rgb(4, 7, 16)', '#090e1b'],
-      ['acik', 'acik', 'rgb(238, 241, 250)', '#f4f6fe']
+      [null, 'koyu', 'rgb(0, 0, 0)', '#000000'],
+      ['acik', 'acik', 'rgb(242, 242, 247)', '#f2f2f7']
     ]) {
       const storage = { ...V28.depo };
       if (secim) storage[TEMA_K] = secim;
@@ -63,7 +63,7 @@ const denetim = () => {
           embedded: fonts.some(f => f.status === 'loaded'), family: getComputedStyle(document.body).fontFamily };
       });
       check(state.tema === tema && state.ilk === tema, 'İlk çizimde beklenen tema: ' + tema, state);
-      check(state.zemin === zemin && state.cubuk === cubuk, 'Sayfa ve tarayıcı çubuğu HİSAR paletinde', state);
+      check(state.zemin === zemin && state.cubuk === cubuk, 'Sayfa ve tarayıcı çubuğu Yalın görünümün renginde (karanlık: siyah, aydınlık: açık gri)', state);
       check(state.embedded && state.family.startsWith('"Hisar Inter"'), 'Türkçe Inter paket içinden yükleniyor', state);
       check(errs.length === 0, 'Sayfa hatası yok', errs);
       await ctx.close();
@@ -81,7 +81,7 @@ const denetim = () => {
     check(JSON.stringify(seg) === JSON.stringify([['Aydınlık', 'true'], ['Karanlık', 'false'], ['Cihaza göre', 'false']]), 'Tema seçenekleri: Aydınlık (seçili), Karanlık, Cihaza göre', seg);
     await page.click('#sTema [data-v="koyu"]'); await sleep(300);
     const k = await page.evaluate(k => ({ t: document.documentElement.dataset.tema, kayit: localStorage.getItem(k), bg: getComputedStyle(document.body).backgroundColor, sayfa: !!document.getElementById('sTema'), basili: document.querySelector('#sTema [aria-pressed="true"]').dataset.v }), TEMA_K);
-    check(k.t === 'koyu' && k.kayit === 'koyu' && k.bg === 'rgb(4, 7, 16)', 'Karanlık seçilince hemen uygulanıyor ve kaydediliyor', k);
+    check(k.t === 'koyu' && k.kayit === 'koyu' && k.bg === 'rgb(0, 0, 0)', 'Karanlık seçilince hemen uygulanıyor ve kaydediliyor', k);
     check(k.sayfa && k.basili === 'koyu', 'Görünüm sayfası açık kalıyor, seçili düğme güncel', k);
     await page.reload(); await page.waitForFunction(() => !!window.__hisar); await page.evaluate(() => window.__hisar.hideSplash());
     check(await page.evaluate(() => document.documentElement.dataset.tema) === 'koyu', 'Yeniden açılışta karanlık kalıyor');
@@ -140,7 +140,7 @@ const denetim = () => {
       const iz = c && c.offsetParent ? hex(c.getContext('2d').getImageData(3, 3, 1, 1).data) : null;
       const rapor = await window.__hisar.buildReport();
       return { tema: document.documentElement.dataset.tema, eksen: l ? l.getAttribute('stroke').toLowerCase() : null, cubuk: r ? r.getAttribute('fill').toLowerCase() : null, iz,
-        rapor: hex(rapor.getContext('2d').getImageData(2, 2, 1, 1).data), line: v('line'), line2: v('line2'), trig: v('trig'), panel2: v('panel2'), bg: v('bg') };
+        rapor: hex(rapor.getContext('2d').getImageData(2, 2, 1, 1).data), line: v('line'), line2: v('line2'), trig: v('trig'), panel2: v('panel2'), panel: v('panel'), bg: v('bg') };
     });
     await page.evaluate(() => window.__hisar.setSub('grafik')); await sleep(250);
     const a = await oku();
@@ -149,13 +149,13 @@ const denetim = () => {
     await page.emulateMedia({ colorScheme: 'dark' }); await sleep(350);
     const b = await oku();
     check(b.tema === 'koyu' && b.eksen === b.line && b.cubuk === b.trig && b.line !== a.line, 'Tema değişince açık grafik kendiliğinden karanlık renklerle yeniden çizildi', b);
-    check(b.rapor === b.bg && b.bg === '#040710', 'Karanlık: paylaşım resmi karanlık zeminde', b);
+    check(b.rapor === b.bg && b.bg === '#000000', 'Karanlık: paylaşım resmi karanlık zeminde', b);
     await page.evaluate(() => window.__hisar.setSub('iz')); await sleep(300);
     const c = await oku();
-    check(c.iz === c.panel2, 'Karanlık: iz tuvalinin zemini tema renginde', c);
+    check(c.iz === c.panel, 'Karanlık: iz tuvalinin zemini tema renginde (sürüm 46: grubun rengi)', c);
     await page.emulateMedia({ colorScheme: 'light' }); await sleep(350);
     const d = await oku();
-    check(d.tema === 'acik' && d.iz === d.panel2 && d.iz !== c.iz, 'Tema değişince iz tuvali kendiliğinden aydınlık zeminle yeniden çizildi', d);
+    check(d.tema === 'acik' && d.iz === d.panel && d.iz !== c.iz, 'Tema değişince iz tuvali kendiliğinden aydınlık zeminle yeniden çizildi', d);
     check(errs.length === 0, 'Sayfa hatası yok', errs);
     await ctx.close();
   }

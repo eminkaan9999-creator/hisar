@@ -1,0 +1,14 @@
+<div class="ov" id="ovAra" data-tur="tam">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="araBaslik">
+    <header class="p-bas ara-bas">
+      <button type="button" class="p-geri" id="araKapat" data-kapat aria-label="Geri"><svg class="ik" aria-hidden="true"><use href="#i-geri"/></svg></button>
+      <h2 class="gorunmez" id="araBaslik">Ara</h2>
+      <div class="girdi-kap">
+        <input class="girdi" id="mAra" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Yer, adres ya da özellik ara" aria-label="Yer ara" aria-controls="mAraSon">
+        <button type="button" class="dugme-ik" id="araTemizle" aria-label="Aramayı temizle" hidden><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+      </div>
+    </header>
+    <div class="p-sabit"><div class="cipler" id="mKat" role="group" aria-label="Yakındaki yerler"></div></div>
+    <div class="p-govde" id="araIc"><p class="gorunmez" id="araDurum" role="status"></p><div id="mAraSon"></div></div>
+  </div>
+</div>

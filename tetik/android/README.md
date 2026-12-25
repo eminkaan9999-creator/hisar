@@ -21,6 +21,11 @@ internetle iner, APK'yı yeniden kurmak gerekmez.
 - `assets/www/bridge.js`: Sayfanın kullandığı Web Bluetooth arayüzünü `HisarNative` üzerinden `Ble.java`'ya
   bağlar; ekranı açık tutmayı (wakeLock) da yerel bayrakla yapar.
 - `ShareProvider.java`: Paylaşılan raporları diğer uygulamalara (WhatsApp, e-posta) salt okunur verir.
+- **Unit CamS3 (sürüm 46, kod 4600):** hedefin yanına konan Wi-Fi kamera görüntüyü kendi ağında açık HTTP ile verir
+  (`http://192.168.4.1`). Kameranın ağında internet olmadığı için Android uygulamaların trafiğini mobil veriye yollar;
+  sayfa `HisarNative.wifiBagla(true)` çağırınca `MainActivity.wifiSec` uygulamayı (yalnız bu uygulamayı) Wi-Fi ağına bağlar,
+  `false` ile bırakır. Açık HTTP yalnız kameranın adresine serbesttir (`res/xml/ag_guvenligi.xml`). Gerçek kamerayla
+  henüz denenmedi (bkz. `docs/V46_YALIN_KOMUT_CAMS3.md`).
 
 ## Derleme
 `bash tetik/android/build.sh` (Android SDK: build-tools ve platforms/android-35; JDK 17+).

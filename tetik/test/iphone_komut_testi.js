@@ -4,7 +4,7 @@
 // söylediğini, Android'de de yanıtsız yazma olmazsa yanıtlıya dönüldüğünü; sürüm 43: sensör yazılımı güncellemesinin
 // parçalarının da iPhone'da yanıtlı yazıldığını (takılan sırada güncelleme yarıda kalmaz) dener.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep, ROOT } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep, ROOT } = require('./ortak');
 const { execFileSync } = require('child_process');
 const PORT = 8833;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
@@ -40,7 +40,7 @@ async function ac(browser, ios, takili) {
 
 (async () => {
   execFileSync('python3', [path.join(ROOT, 'tetik', 'build.py'), '--apk']);
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
 
   section('iPhone: yanıtsız yazma sırası takılıyken komutlar yanıtlı yazmayla ulaşır');
   {

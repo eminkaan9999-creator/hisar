@@ -1,0 +1,114 @@
+<div class="acilis" id="acilis" aria-hidden="true">
+  <div class="acilis-amblem"><img class="acilis-tugay" src="a-tugay.webp" alt="" width="72" height="72" decoding="async"><span class="acilis-hisar"><img src="a-hisar.webp" alt="" width="132" height="132" decoding="async"></span></div>
+  <div class="acilis-yazi"><b class="acilis-ad">HİSAR</b><span class="acilis-alt">Yapay Zekâ Destekli İntikal Takip Sistemi</span></div>
+  <span class="acilis-gel">Geliştirici · Tnk.Tğm. Emin Kaan BOYACI</span>
+</div>
+<script>/* Açılış görseli: uygulama hazır olunca (window.__acKapat) hemen kalkar, süre beklemez.
+   Aynı oturumdaki sonraki açılışlarda ve güncellemeden sonra (?v=) hiç gösterilmez. Dokununca da kalkar. */
+(function () {
+  var a = document.getElementById('acilis'), gitti = 0, tekrar = false;
+  try { tekrar = !!sessionStorage.getItem('it_acOturum'); sessionStorage.setItem('it_acOturum', '1'); } catch (e) {}
+  function sil() { if (a && a.parentNode) a.parentNode.removeChild(a); a = null; }
+  function git() { if (!a || gitti) return; gitti = 1; a.className += ' git'; setTimeout(sil, 200); }
+  window.__acKapat = git;
+  var yeni = /[?&]v=/.test(location.search);
+  /* damga adreste kalmasın: ana ekrana bu adresle eklenen simge her açılışta "güncelleme" sayılıp ağı bekliyordu */
+  if (yeni) try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+  if (tekrar || yeni) { sil(); return; }
+  a.addEventListener('click', git);
+  /* son emniyet: uygulama hiç hazır olamazsa da görsel takılı kalmaz (bekçi 9. saniyede durumu ayrıca söyler) */
+  setTimeout(git, 12000);
+})();</script>
+<script>/* Açılış bekçisi: uygulama 9 sn içinde hazır olmazsa (window.__hazir) nedenini söyler.
+   Sayfa hâlâ iniyorsa "bağlantı zayıf" der ve bekler (en çok 45 sn); betik çalışıp bitemediyse onarma yollarını sunar.
+   Uygulama hazır olunca (window.__bekciKapat) kendiliğinden kalkar. Kendi biçemini taşır: sayfanın geri kalanı bozuk olsa da görünür.
+   Onarma önce taze sayfayı indirip doğrular; inmeden hiçbir şeyi silmez, komşu uygulamalara dokunmaz. */
+(function () {
+  var T0 = Date.now(), kutu = null, tur = '';
+  var CSS = '.acilis-bekci{position:fixed;z-index:calc(var(--z-acilis,2000) + 100);right:0;bottom:0;left:0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 16px) max(16px,env(safe-area-inset-left,0px));border-top:1px solid var(--cizgi-2,#32415a);background:var(--yuzey-1,#0f1625);color:var(--yazi,#f4f7fc);font:400 15px/1.45 -apple-system,BlinkMacSystemFont,Roboto,"Segoe UI",sans-serif}' +
+    '.acilis-bekci b{display:block;margin-bottom:4px;font-size:17px}.acilis-bekci p{margin:0;color:var(--yazi-2,#c5cfdf)}' +
+    '.acilis-bekci-eylem{display:flex;gap:8px;margin-top:12px}.acilis-bekci-eylem>button{flex:1 1 0;min-width:0;min-height:48px;padding:6px 12px;border:1px solid var(--cizgi-2,#32415a);border-radius:var(--kose-1,10px);background:var(--yuzey-4,#2b3a54);color:inherit;font-family:inherit;font-size:15px;font-weight:600;line-height:1.2;cursor:pointer}' +
+    '.acilis-bekci-eylem>button.ana{border-color:transparent;background:var(--ana,#d9b662);color:var(--ana-yazi,#1c1705)}.acilis-bekci-eylem>button:disabled{opacity:.6}';
+  function goster(yeni) {
+    if (tur === yeni) return;
+    tur = yeni;
+    if (!document.getElementById('acilisBekciStil')) {
+      var s = document.createElement('style');
+      s.id = 'acilisBekciStil';
+      s.textContent = CSS;
+      document.head.appendChild(s);
+    }
+    if (!kutu) {
+      kutu = document.createElement('div');
+      kutu.id = 'bekci';
+      kutu.className = 'acilis-bekci';
+      kutu.setAttribute('role', 'alert');
+      document.body.appendChild(kutu);
+    }
+    if (yeni === 'yavas') {
+      kutu.innerHTML = '<b>Yükleniyor</b><p>Bağlantı zayıf görünüyor. Uygulama inince kendiliğinden açılacak.</p>';
+      return;
+    }
+    kutu.innerHTML = '<b>Uygulama açılamadı</b><p>Önce yeniden yüklemeyi deneyin. Düzelmezse “Onar ve yeniden aç” uygulamanın son sürümünü indirip yeniden kurar; kayıtlarınız silinmez.</p>' +
+      '<div class="acilis-bekci-eylem"><button type="button" id="bkYenile">Yeniden yükle</button><button type="button" class="ana" id="bkTemiz">Onar ve yeniden aç</button></div>';
+    document.getElementById('bkYenile').addEventListener('click', function () { location.reload(); });
+    document.getElementById('bkTemiz').addEventListener('click', onar);
+  }
+  /* taze sayfayı indirir ve doğrular; doğru inmediyse hata verir (hiçbir şey silinmez) */
+  function tazeIndir(adres) {
+    return fetch(adres + '?onar=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw 0; return r.text(); })
+      .then(function (t) {
+        if (!/const SURUM=\d+;/.test(t) || t.lastIndexOf('</html>') < t.length - 200) throw 0;
+        return t;
+      });
+  }
+  function onar() {
+    var b = this, adres = new URL('index.html', location.href).href, say = 0;
+    try { say = +sessionStorage.getItem('it_onarSay') || 0; sessionStorage.setItem('it_onarSay', String(say + 1)); } catch (e) {}
+    b.disabled = true;
+    b.textContent = 'Onarılıyor…';
+    var sw = navigator.serviceWorker;
+    tazeIndir(adres)
+      .then(function (t) {
+        if (say < 2) {
+          /* birinci kademe: taze sayfa uygulamanın kendi önbelleğine yazılır, servis çalışanı güncellenir */
+          return (window.caches ? caches.open('hisar-app-v1').then(function (c) {
+            return c.put(adres, new Response(t, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+          }) : Promise.resolve()).then(function () {
+            return sw && sw.getRegistration ? sw.getRegistration().then(function (g) { return g && g.update(); }) : 0;
+          });
+        }
+        /* ikinci kademe (iki onarım sonuç vermediyse): yalnız bu uygulamanın kaydı ve kendi önbellekleri silinir */
+        try { localStorage.removeItem('it_push'); } catch (e) {}
+        return Promise.all([
+          sw && sw.getRegistration ? sw.getRegistration().then(function (g) { return g && g.unregister(); }) : 0,
+          window.caches ? caches.keys().then(function (k) {
+            return Promise.all(k.filter(function (n) { return n === 'hisar-app-v1' || n === 'hisar-veri-v1' || n.indexOf('hisar-v1-') === 0; })
+              .map(function (n) { return caches.delete(n); }));
+          }) : 0
+        ]);
+      })
+      .then(function () {
+        location.replace(location.pathname + '?v=' + Date.now() + location.hash);
+      }, function () {
+        b.disabled = false;
+        b.textContent = 'Bağlantı yok. Çekim gelince yeniden deneyin';
+      });
+  }
+  function bak() {
+    if (window.__hazir) return;
+    if (document.readyState === 'loading' && Date.now() - T0 < 45000) {
+      goster('yavas');
+      setTimeout(bak, 3000);
+      return;
+    }
+    goster('hata');
+  }
+  window.__bekciKapat = function () {
+    if (kutu && kutu.parentNode) kutu.parentNode.removeChild(kutu);
+    kutu = null;
+    tur = '';
+  };
+  setTimeout(bak, 9000);
+})();</script>

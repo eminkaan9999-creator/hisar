@@ -1,0 +1,74 @@
+<div class="ov" id="ovHizli" data-tur="tam">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="hzBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="hzBaslik">Hızlı konvoy</h2>
+      <button type="button" class="p-kapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-govde">
+      <div class="liste" id="hzRota" role="group" aria-label="Güzergah">
+        <div class="satir" id="hzNereden">
+          <span class="satir-ik" id="hzNrIk"><svg class="ik" aria-hidden="true"><use href="#i-konumum"/></svg></span>
+          <span class="satir-govde"><span class="satir-alt">Nereden</span><span class="satir-ad kes-2" id="hzNrAd">Bulunduğum yer</span><span class="satir-alt kon-satirlar" id="hzNrAlt">Konum alınıyor…</span></span>
+          <button type="button" class="dugme-ik" id="hzNrYenile" data-is="nr-yenile" aria-label="Konumu yenile"><svg class="ik" aria-hidden="true"><use href="#i-yenile"/></svg></button>
+        </div>
+        <div class="kon-icerik" id="hzAraList"></div>
+        <div class="satir" id="hzVarSec" hidden></div>
+      </div>
+      <div class="alan ub-4" id="hzAraAlan">
+        <label class="alan-ad" for="hzNereye" id="hzNereyeAd">Nereye</label>
+        <div class="girdi-kap ara-kap"><svg class="ik" aria-hidden="true"><use href="#i-ara"/></svg><input class="girdi" id="hzNereye" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Varış yeri: birlik, ilçe ya da adres"></div>
+        <div id="hzNereyeK"></div>
+      </div>
+      <div class="sira sarmali ub-3">
+        <button type="button" class="dugme kucuk" id="hzHarVar" data-is="harita-var"><svg class="ik" aria-hidden="true"><use href="#i-harita"/></svg>Varışı haritadan seç</button>
+        <button type="button" class="dugme kucuk" id="hzHarAra" data-is="harita-ara" hidden><svg class="ik" aria-hidden="true"><use href="#i-harita"/></svg>Haritadan seç</button>
+        <button type="button" class="dugme sessiz kucuk" id="hzAraEkle" data-is="ara-ekle" hidden><svg class="ik" aria-hidden="true"><use href="#i-arti"/></svg>Ara durak ekle</button>
+        <button type="button" class="dugme sessiz kucuk" id="hzAraVazgec" data-is="ara-vazgec" hidden>Vazgeç</button>
+      </div>
+      <div class="yigin ub-6">
+        <div class="alan">
+          <label class="alan-ad" for="hzTip">Araç tipi</label>
+          <select class="girdi" id="hzTip"></select>
+        </div>
+        <div class="izgara-2">
+          <div class="alan">
+            <label class="alan-ad" for="hzPl">Plaka <small>(isteğe bağlı)</small></label>
+            <input class="girdi" id="hzPl" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="next" placeholder="06 ABC 123">
+          </div>
+          <div class="alan">
+            <label class="alan-ad" for="hzPer">Personel</label>
+            <input class="girdi" id="hzPer" type="number" inputmode="numeric" min="0" enterkeyhint="done" placeholder="Sayı">
+          </div>
+        </div>
+      </div>
+      <p class="dipnot ub-4">Oluşan linki açan herkes konvoyu haritada canlı izler.</p>
+      <div class="ub-4" id="hzUy" aria-live="polite"></div>
+    </div>
+    <footer class="p-alt">
+      <button type="button" class="dugme olumlu tam" id="hzBasla" data-is="basla">Oluştur ve başlat</button>
+    </footer>
+  </div>
+</div>
+<div class="ov" id="ovHizliOk" data-tur="alt">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="hzOkBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="hzOkBaslik">Konvoy başladı</h2>
+      <button type="button" class="p-kapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-govde">
+      <div class="vitrin">
+        <span class="vitrin-ik olumlu"><svg class="ik" aria-hidden="true"><use href="#i-onay"/></svg></span>
+        <div class="yigin dar" id="hzOkAlt"></div>
+      </div>
+    </div>
+    <footer class="p-alt dikey">
+      <button type="button" class="dugme ana" id="hzPaylasIzle"><svg class="ik" aria-hidden="true"><use href="#i-paylas"/></svg>İzleme linkini paylaş</button>
+      <button type="button" class="dugme" id="hzPaylasArac"><svg class="ik" aria-hidden="true"><use href="#i-kullanici-arti"/></svg>Araçlar için katılma linki</button>
+      <button type="button" class="dugme sessiz" id="hzKapat2" data-kapat>Haritaya dön</button>
+    </footer>
+  </div>
+</div>
+<div class="bant" id="hzBant" role="status" aria-live="polite">
+  <span id="hzBantT"></span>
+  <div class="eylemler"><button type="button" class="dugme kucuk" id="hzBantX">Vazgeç</button></div>
+</div>

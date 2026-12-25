@@ -5,7 +5,7 @@
 // Birlik sonuçları ve personelin göremeyişi, dışa aktarılan yedekte jeton olmaması.
 'use strict';
 const http = require('http');
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8824, SB = 8825;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 const KOMUTAN = ['staff', 'tank', 'kisim', 'takim', 'boluk', 'tabur', 'tugay', 'tumen', 'ordu', 'kuvvet'];
@@ -77,7 +77,7 @@ async function oturum(page, drill, n) {
 const giris = (page, ad, sifre) => page.evaluate(async ([a, s]) => { try { const u = await window.__hisar.h360Giris(a, s); return { u }; } catch (e) { return { hata: e.message }; } }, [ad, sifre]);
 
 (async () => {
-  const srv = await serve(PORT); const { srv: sb, S } = await sahteH360(); const browser = await chromium.launch();
+  const srv = await serve(PORT); const { srv: sb, S } = await sahteH360(); const browser = await tarayici.launch();
 
   section('Giriş: Hisar 360 ile aynı ad dönüşümü, yanlış şifre, pasif hesap');
   {

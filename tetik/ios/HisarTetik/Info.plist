@@ -24,6 +24,13 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Hedefin yanına konan Wi-Fi kameradan (Unit CamS3) görüntü almak için yerel ağ kullanılır. Görüntü kaydedilmez, telefondan çıkmaz.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Lazer hedefte, hedefteki yeşil lazer noktasını görmek için kamera kullanılır. Görüntü kaydedilmez, telefondan çıkmaz.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>

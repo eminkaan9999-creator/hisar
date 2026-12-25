@@ -3,7 +3,7 @@
 // sensör ayarları komutları, otomatik bağlanma, küçük MTU, gecikmeli paket patlamaları,
 // 12 yönde atış → saat yönü ve teşhis, kanting, gerçek atışta sensör sınırı, oturum raporu.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8783;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 
@@ -22,7 +22,7 @@ async function newPage(browser, opts = {}) { return openApp(browser, Object.assi
 const statusText = page => page.evaluate(() => document.getElementById('srcStatus').textContent);
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
 
   section('Bağlanma');
   {
@@ -76,7 +76,7 @@ const statusText = page => page.evaluate(() => document.getElementById('srcStatu
     const banner = await page.evaluate(() => { const b = document.getElementById('linkBanner'); return b.hidden ? '' : b.textContent; });
     const chip = await page.evaluate(() => document.getElementById('sessConn').textContent);
     check(/koptu/.test(banner) && /kaybolmayacak/.test(banner), 'Oturum ekranında kopma uyarısı: "ölçümler kaybolmayacak"', banner);
-    check(/BAĞLANIYOR/.test(chip), 'Oturum başlığında "BAĞLANIYOR"', chip);
+    check(/Bağlanıyor/.test(chip), 'Oturum başlığında "Bağlanıyor"', chip);
     await sleep(1700);
     await fake(page, () => { window.__fake.inRange = true; });
     const back = await waitFor(page, () => window.__hisar.ble.st === 'bagli', 8000);

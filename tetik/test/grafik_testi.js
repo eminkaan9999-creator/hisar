@@ -2,11 +2,11 @@
 // seçili atışın özeti, tetik zamanlaması (son anda ani / baskı boyunca / önceden; izsiz ve hızlı alıştırmada), iz görünümü,
 // Analiz'de tetik hatalarının zamanı (bölümlü çubuk ve lejant), koyu temada renkler.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, sleep } = require('./ortak');
 const PORT = 8799;
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { page, errs } = await openApp(browser, { port: PORT });
   // örnek oturum: 6 atış; zamanlama: ani, yavaş, önceden, izsiz, ani, yavaş
   await page.evaluate(() => {

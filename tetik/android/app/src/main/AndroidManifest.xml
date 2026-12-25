@@ -4,6 +4,10 @@
     package="com.hisar.tetik">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Unit CamS3 (hedefin yanındaki Wi-Fi kamera): kameranın ağında internet yoktur; kamera kullanılırken uygulama o Wi-Fi
+         ağına bağlanır (MainActivity.wifiSec). Açık HTTP yalnız kameranın adresine serbest: res/xml/ag_guvenligi.xml -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Android 11 ve öncesi: Bluetooth taraması için konum izni -->
@@ -32,6 +36,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Tema"
         android:allowBackup="true"
+        android:networkSecurityConfig="@xml/ag_guvenligi"
         android:supportsRtl="false"
         android:enableOnBackInvokedCallback="true"
         android:hardwareAccelerated="true">

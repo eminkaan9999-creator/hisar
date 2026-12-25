@@ -1,0 +1,53 @@
+<div class="ov" id="ovArac" data-tur="tam">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="arcBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="arcBaslik">Bu telefon bir araçta</h2>
+      <button type="button" class="p-kapat" id="arcKapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-govde">
+      <p class="aciklama">Konvoyun haritasında bu plakayla görünürsünüz.</p>
+      <div id="arcListe" class="ub-3"></div>
+      <div class="yigin ub-4">
+        <div class="alan">
+          <label class="alan-ad" for="arcPl">Plaka</label>
+          <input class="girdi" id="arcPl" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="next" placeholder="Örnek: 06 ABC 123" aria-describedby="arcPlHata">
+          <p class="alan-hata" id="arcPlHata" role="alert" hidden></p>
+        </div>
+        <div class="alan">
+          <label class="alan-ad" for="arcTipAra">Araç tipi <small>(isteğe bağlı)</small></label>
+          <div class="girdi-kap"><svg class="ik" aria-hidden="true"><use href="#i-ara"/></svg><input class="girdi" id="arcTipAra" type="text" autocomplete="off" spellcheck="false" enterkeyhint="next" placeholder="Kirpi, Unimog, Leopard…" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="arcTipKutu"></div>
+          <div id="arcTipKutu" role="listbox" aria-label="Araç tipleri" hidden></div>
+        </div>
+        <details class="acilir" id="arcDiger">
+          <summary>Diğer bilgiler <small>görev, komutan, telefon</small></summary>
+          <div class="acilir-ic yigin">
+        <div class="alan">
+          <label class="alan-ad" for="arcGorev">Göreviniz</label>
+          <select class="girdi" id="arcGorev"><option>Araç komutanı</option><option>Sürücü</option><option>Yardımcı sürücü</option><option>Personel</option></select>
+        </div>
+        <div class="alan">
+          <label class="alan-ad" for="arcTur">Görev türü</label>
+          <select class="girdi" id="arcTur"><option value="konvoy">Konvoy intikali</option><option value="bagimsiz">Kışladan bağımsız görev</option></select>
+        </div>
+        <div class="alan" id="arcVarisAlan" hidden>
+          <label class="alan-ad" for="arcVaris">Varış yeri</label>
+          <input class="girdi" id="arcVaris" type="text" autocomplete="off" enterkeyhint="next" placeholder="Görevin gideceği yer">
+        </div>
+        <div class="alan">
+          <label class="alan-ad" for="arcKom">Araç komutanı</label>
+          <input class="girdi" id="arcKom" type="text" autocomplete="off" enterkeyhint="next" placeholder="Rütbe, ad SOYAD">
+        </div>
+        <div class="alan">
+          <label class="alan-ad" for="arcTel">Telefon <small>(isteğe bağlı)</small></label>
+          <input class="girdi" id="arcTel" type="tel" autocomplete="tel" enterkeyhint="done" placeholder="05xx xxx xx xx">
+        </div>
+          </div>
+        </details>
+      </div>
+    </div>
+    <footer class="p-alt">
+      <button type="button" class="dugme" data-kapat>Vazgeç</button>
+      <button type="button" class="dugme olumlu" id="arcKaydet">Konvoya katıl</button>
+    </footer>
+  </div>
+</div>

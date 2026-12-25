@@ -1,0 +1,92 @@
+<div class="ov" id="ovIndir" data-tur="tam">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="indBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="indBaslik">Çevrimdışı harita</h2>
+      <button type="button" class="p-kapat" id="indKapat" data-kapat aria-label="Kapat">
+        <svg class="ik" aria-hidden="true"><use href="#i-kapat" /></svg>
+      </button>
+    </header>
+    <div class="p-govde">
+      <div class="yigin">
+        <div class="bildiri bilgi" id="otoKutu" role="status">
+          <svg class="ik" aria-hidden="true"><use href="#i-bulut-indir" /></svg>
+          <div>
+            <p id="otoInd">Harita kendiliğinden iner: güzergah, bulunduğunuz yer ve Türkiye geneli</p>
+            <div
+              class="ilerleme cvd-cubuk"
+              id="otoCubuk"
+              role="progressbar"
+              aria-label="Otomatik indirme"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              hidden
+            >
+              <i></i>
+            </div>
+          </div>
+        </div>
+        <p class="aciklama" id="guvNot" data-guv>
+          <b>Güvenli mod:</b> harita kendi sitemizden iner, yer arama ve yol tarifi telefonun içinde yapılır. Güzergahınız ve yeriniz hiçbir
+          firmaya gitmez.
+        </p>
+        <div data-normal>
+          <h3 class="bolum-bas">İnecek harita türleri</h3>
+          <div class="cipler" id="indKat" role="group" aria-label="İnecek harita türleri">
+            <button type="button" class="cip" data-k="uydu" aria-pressed="false">
+              <svg class="ik" aria-hidden="true"><use href="#i-uydu" /></svg>Uydu
+            </button>
+            <button type="button" class="cip" data-k="harita" aria-pressed="false">
+              <svg class="ik" aria-hidden="true"><use href="#i-harita" /></svg>Yol haritası
+            </button>
+            <button type="button" class="cip" data-k="gece" aria-pressed="false">
+              <svg class="ik" aria-hidden="true"><use href="#i-ay" /></svg>Gece
+            </button>
+          </div>
+        </div>
+        <div data-normal>
+          <h3 class="bolum-bas">Beklemeden indir</h3>
+          <div class="liste">
+            <button type="button" class="satir" id="indRota">
+              <span class="satir-ik"
+                ><svg class="ik" aria-hidden="true"><use href="#i-rota" /></svg
+              ></span>
+              <span class="satir-govde"
+                ><span class="satir-ad">Güzergah boyunca</span
+                ><span class="satir-alt">Yolun çevresi, en ayrıntılı</span></span
+              >
+              <svg class="ik satir-ok" aria-hidden="true"><use href="#i-indir" /></svg>
+            </button>
+            <button type="button" class="satir" id="indTr">
+              <span class="satir-ik"
+                ><svg class="ik" aria-hidden="true"><use href="#i-harita" /></svg
+              ></span>
+              <span class="satir-govde"
+                ><span class="satir-ad">Tüm Türkiye: yollar</span><span class="satir-alt" id="indTrY">Boyut hesaplanıyor…</span></span
+              >
+              <svg class="ik satir-ok" aria-hidden="true"><use href="#i-indir" /></svg>
+            </button>
+            <button type="button" class="satir" id="indTrDet">
+              <span class="satir-ik"
+                ><svg class="ik" aria-hidden="true"><use href="#i-katmanlar" /></svg
+              ></span>
+              <span class="satir-govde"
+                ><span class="satir-ad">Tüm Türkiye: detaylı</span><span class="satir-alt" id="indTrD">Boyut hesaplanıyor…</span></span
+              >
+              <svg class="ik satir-ok" aria-hidden="true"><use href="#i-indir" /></svg>
+            </button>
+          </div>
+        </div>
+        <div class="yigin dar" id="indDur" data-normal hidden>
+          <div class="ilerleme" role="progressbar" aria-label="Harita indirmesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <i id="indBar"></i>
+          </div>
+          <p class="dipnot" id="indDurum" aria-live="polite"></p>
+          <button type="button" class="dugme tehlike tam" id="indDurdur">
+            <svg class="ik" aria-hidden="true"><use href="#i-durdur" /></svg><span>Durdur</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

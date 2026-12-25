@@ -25,6 +25,11 @@ tarayıcılarda Web Bluetooth'a izin vermediği için Bluetooth, Android uygulam
 - `Kopru/hisar-native.js`: Android'deki `window.HisarNative` arayüzünün aynısı; çağrılar yerel tarafa gider.
   Hemen ardından Android ile ortak `bridge.js` yüklenir, sayfa Web Bluetooth'u Android'deki gibi kullanır.
   iPhone'da `HisarNative.info()` içinde `platform: "ios"` vardır.
+- **Unit CamS3 (sürüm 46, kod 4600):** hedefin yanına konan Wi-Fi kamera görüntüyü kendi ağında açık HTTP ile verir
+  (`http://192.168.4.1`). `Info.plist`'te `NSAllowsLocalNetworking` ve `NSLocalNetworkUsageDescription` bunun içindir;
+  iPhone ilk bağlanışta "yerel ağdaki cihazlara erişim" iznini sorar. Safari'de ve ana ekrana eklenen sayfada bu yol yoktur
+  (Apple güvenli sayfadan yerel HTTP cihazına erişimi engeller): CamS3 iPhone'da yalnız bu uygulamayla kullanılır.
+  Gerçek kamerayla henüz denenmedi (bkz. `docs/V46_YALIN_KOMUT_CAMS3.md`).
 
 ## Güncellemeler
 - **Sayfa** (alıştırmalar, menüler): uygulamanın içinden güncellenir, yeni IPA gerekmez.

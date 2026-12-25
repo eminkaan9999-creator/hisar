@@ -1,0 +1,233 @@
+/* konvoy alanı: araç katılma ve araç kartı, konvoy durumu, hız ihlalleri, hızlı konvoy, tekrar oynat
+   Önekler: kon- arac- ihlal- oynat- · Yalnız tasarım değişkenleri; harita işaretinin kendisi (.arac-isaret) tasarım sistemindedir */
+
+/* ── Konvoy durumu: üstte sayılar, altta araç satırları (satırın gövdesi tek düğme, yanında "durum sor") ── */
+.kon-ozet > .gosterge {
+  align-items: center;
+  text-align: center;
+}
+.kon-arac {
+  gap: 0;
+  padding: 0;
+}
+.kon-arac-git {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  gap: var(--b3);
+  min-width: 0;
+  min-height: 56px;
+  padding: var(--b2) var(--b2) var(--b2) var(--b4);
+  text-align: left;
+}
+.kon-arac > .dugme-ik {
+  margin-right: var(--b1);
+}
+
+/* Konvoy durumu ve nokta bilgisinin alt düğmeleri: uzun ad sarmasın */
+:is(#ovKd, #ovNokta) .p-alt > .dugme {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+/* ── Hızlı konvoy: güzergâh listesi, çıkış ayrıntısı, bildirideki düğme ── */
+.kon-icerik {
+  display: contents;
+}
+.kon-satirlar {
+  white-space: pre-line;
+}
+.kon-bildiri-dugme {
+  display: flex;
+  margin: var(--b1) 0 calc(var(--b2) * -1) calc(var(--b3) * -1);
+}
+
+/* ── Araç tipleri: listede ve ayrıntıda renkli siluet ── */
+.arac-sil {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 36px;
+}
+.arac-sil > svg {
+  display: block;
+}
+.arac-sil.buyuk {
+  width: 96px;
+  height: 56px;
+}
+.arac-detay-ust {
+  gap: var(--b4);
+}
+/* Ayrıntının alt düğmeleri: "Bilgi notu" tam satır, altında "Durum sor" ve "Mesaj yaz" (üçü bir satırda dar ekranda sığmaz) */
+#ovAracD .p-alt {
+  flex-wrap: wrap;
+}
+#ovAracD .p-alt > [data-is='not'] {
+  flex-basis: 100%;
+}
+
+/* ── Haritadaki araç işareti: duran araçta tip simgesi, sınırı aşan hız ve toplu işaret rozetleri, yana açılma ── */
+.arac-isaret > i > .arac-tip-ik {
+  fill: none;
+  transform: none;
+}
+.arac-yay {
+  transform: translateX(var(--arac-kay, 0px));
+}
+.arac-hiz,
+.arac-grup {
+  position: absolute;
+  top: -26px;
+  font-family: var(--yazi-ailesi);
+  pointer-events: none;
+}
+.arac-hiz {
+  left: 8px;
+}
+.arac-grup {
+  right: 8px;
+}
+/* konum arka plandan (telefon kilitli, Traccar): dairenin solunda küçük kilit */
+.arac-arka {
+  position: absolute;
+  top: -9px;
+  right: 17px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--yuzey-1);
+  box-shadow: var(--golge-1);
+  color: var(--yazi-2);
+  pointer-events: none;
+}
+.arac-arka > .ik {
+  width: 12px;
+  height: 12px;
+}
+
+/* ── Hız ihlalleri: listedeki hız kutusu, ayrıntıdaki küçük harita ve renk açıklaması, hıza göre iz ── */
+.ihlal-hiz {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 56px;
+  height: 44px;
+  border-radius: var(--kose-1);
+  background: var(--ton-z, var(--yuzey-3));
+  color: var(--ton, var(--yazi));
+}
+.ihlal-hiz > b {
+  font-size: var(--y20);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ihlal-hiz > small {
+  font-size: var(--y12);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--yazi-3);
+}
+/* "Toplu sil" düğmesi; işaret kutusu seçim kipinde satırın başındadır */
+.ihlal-toplu {
+  --ton: var(--kirmizi);
+}
+.satir > .tik {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--cizgi-3);
+  border-radius: 50%;
+  background: var(--zemin);
+}
+.satir > .tik::after {
+  content: '';
+  width: 11px;
+  height: 6px;
+  margin-top: -3px;
+  border: solid var(--ana-yazi);
+  border-width: 0 0 2.5px 2.5px;
+  transform: rotate(-45deg) scale(0);
+}
+.satir[aria-checked='true'] > .tik {
+  border-color: var(--ana);
+  background: var(--ana);
+}
+.satir[aria-checked='true'] > .tik::after {
+  transform: rotate(-45deg);
+}
+.ihlal-harita {
+  width: 100%;
+  height: clamp(200px, 62vw, 340px);
+  overflow: hidden;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--kose-2);
+  background: var(--yuzey-3);
+}
+.hz-lim {
+  white-space: nowrap;
+}
+.ihlal-iz {
+  stroke: var(--ton);
+}
+/* ölçüm tablosu 360 px'te de yatay kaymadan sığar: başlıklar gerekirse iki satıra iner, hücre yan boşluğu dar */
+.ihlal-tablo th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+.ihlal-tablo :is(th, td) {
+  padding-inline: var(--b2);
+}
+
+/* ── Tekrar oynat: harita çubuğunun yerinde, alttaki parçaya yapışık panel; haritadaki rota / parıltı / geçilen iz ── */
+.oynat-panel {
+  position: fixed;
+  z-index: var(--z-panel);
+  right: 0;
+  bottom: calc(var(--gezinme-y) + var(--ga-alt));
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--b2);
+  padding: 10px max(16px, var(--ga-sag)) 12px max(16px, var(--ga-sol));
+  border-width: 1px 0 0;
+}
+/* yatayda sağ sütunda durur: haritanın ve sürüş bandının üstüne binmesin */
+@media (orientation: landscape) and (max-height: 540px) {
+  .oynat-panel {
+    --ga-sol: 0px;
+    top: 0;
+    left: auto;
+    width: var(--yan);
+    padding-top: calc(var(--ga-ust) + 12px);
+    border-width: 0 0 0 1px;
+  }
+}
+.oynat-rota {
+  stroke: var(--yazi-3);
+  stroke-width: 3;
+  stroke-opacity: 0.4;
+  stroke-dasharray: 4 6;
+}
+.oynat-parla {
+  stroke: var(--vurgu);
+  stroke-width: 10;
+  stroke-opacity: 0.25;
+}
+.oynat-iz {
+  stroke: var(--vurgu-acik);
+  stroke-width: 3.5;
+  stroke-opacity: 1;
+}
+/* tekrar oynatılırken canlı araç işaretleri (480) gizlenir: haritada yalnız oynatılan iz ve araç görünür */
+body.tkAcik .arac-yay {
+  visibility: hidden;
+}

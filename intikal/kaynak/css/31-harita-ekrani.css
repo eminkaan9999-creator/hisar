@@ -1,0 +1,407 @@
+/* ───────────── Harita ekranı (v264: sabit düzen) ─────────────
+   Kullanıcının isteği: "menüler, ekrandaki her şey yüzmeyecek; hareketler sabit, hız daha kibar olsun; yalnız ses yüzecek".
+   Harita bütün ekranı kaplar. Üstündeki her parça ekranın kenarına yapışıktır ve boydan boya uzanır: yuvarlak köşesi, gölgesi, kenar boşluğu
+   yoktur; komşusundan ince çizgiyle ayrılır. Yukarıdan aşağı:
+     .ust         boşta geri ve arama, yolda sürüş bandı (saat ve pil satırının arkası da onun zeminidir)
+     (harita)     üstünde yalnız ses düğmesi yüzer; uyarı şeritleri üst parçanın altına yapışık açılır
+     .panel       ayrıntılar: çubuktaki "Ayrıntı" açar; çubuğun üstünde açılır, çubuk yerinden oynamaz
+     .hrt-cubuk   harita çubuğu: solda hız (boşta "Harita türü"), sağda harita düğmeleri; her düğmenin yeri hep aynıdır
+     .gezinme     güzergah satırı (yolda kalan süre) ve ana düğme, altında dört iş
+   Alt parçaların boyu boşta da yolda da aynıdır. Açılan şey kaymaz, büyüyerek gelmez: yerinde açılır, yerinde kapanır.
+   Renk yalnız durumu söyler: ana renk eylem, sürüş bandının rengi durum (yolda, izlerken, molada, konum kesik), kırmızı durdurma ve tehlike.
+   Ölçülen yerler (370): --hh üst parçanın alt kenarı, --ph alttaki parçaların üst kenarından ekranın altına. */
+/* çizgisi olmayan telefonda da alttaki yazılar ekranın kenarına yapışmaz */
+:root{--cubuk:48px;--dort-y:calc(53px + max(0px,8px - var(--ga-alt)));--gezinme-y:calc(var(--dort-y) + 60px)}
+/* Kök sabittir (fixed): iPhone ana ekran uygulamasını durum çubuğu kadar kısa açıp sonra büyütünce (00) sabit öğeler tam ekrana, sayfaya bağlı
+   (absolute) olanlar kısa ekrana göre diziliyordu; alttaki iki parçadan üstteki 59 px yukarıda kalıyor, aralarından harita görünüyor, ses
+   düğmesi sürüş bandının üstüne biniyordu (v253-v259, kullanıcının ekran görüntüsü). Ana ekranda her şey bu kökün içinde ve aynı kutuya göre durur */
+.ana-ekran{position:fixed;inset:0;display:block;height:auto;padding:0;overflow:hidden;background:var(--yuzey-2)}
+/* Basılı tutunca telefon çubuktaki, banttaki yazıyı seçip üstüne kendi menüsünü açmaz (v264); ayrıntılardaki ve pencerelerdeki yazı seçilebilir */
+.ust,.ana-harita,#hrtCubuk,#altNav,#ytNav,#ytSur,#sarjE,.p-baslik{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ana-harita{position:absolute;inset:0;container:ana-harita/size}
+
+/* ── Üst parça: boşta geri ve arama (32), yolda sürüş bandı ── */
+.ust{position:absolute;z-index:calc(var(--z-panel) - 4);top:0;right:0;left:0;display:flex;flex-direction:column;align-items:stretch;min-height:0;padding:0;border:0;background:none;pointer-events:none}
+.ust>*{pointer-events:auto}
+/* üst parça yokken (yol tarifi, haritadan yer seçme) telefonun saat ve pil satırı haritanın üstünde okunsun */
+.ust::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:var(--ga-ust);background:var(--ust-zemin);pointer-events:none}
+.ust-eski{display:none!important}
+
+/* sürüş bandı: sıradaki noktaya kalan yol, adı, saati; altında yolun neresinde olunduğu */
+.yol-bant{position:relative;display:none;padding:calc(max(var(--ga-ust) - 2px,4px) + 8px) max(16px,var(--ga-sag)) 4px max(16px,var(--ga-sol));background:var(--bant,var(--bant-yol));color:#fffdf6;overflow:hidden}
+.yol-bant::before{content:"";position:absolute;inset:0;background:var(--kontur) center/cover no-repeat;opacity:.13;pointer-events:none}
+.yol-bant>*{position:relative}
+body:is(.takipte,.komutan) .yol-bant{display:block}
+body.komutan{--bant:var(--bant-izle);--bant-ic:#14605a}
+body.molada{--bant:var(--bant-mola);--bant-ic:#6f4812}
+body.kesik:not(.yer-taze){--bant:var(--bant-kesik);--bant-ic:#444a40}
+.yol-bant-ust{display:flex;align-items:center;gap:12px}
+.yol-bant-ik{display:grid;place-items:center;flex:none;width:36px;height:40px}
+.yol-bant-ik>.ik{width:34px;height:34px;stroke-width:1.8;color:#f0d794}
+.yol-bant-govde{display:flex;flex-direction:column;flex:1 1 0;gap:1px;min-width:0}
+.yol-bant-govde>b{font-size:28px;font-weight:700;line-height:1.08;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.yol-bant-govde>span{font-size:16px;font-weight:500;line-height:1.3;color:rgba(255,255,255,.95)}
+/* "Son konum 21.30 · 15 dk önce" 360 px'lik ekranda da sığar */
+body.kesik .yol-bant-govde>span{font-size:var(--y15)}
+.yol-bant-saat{display:flex;flex-direction:column;align-items:flex-end;flex:none;text-align:right}
+.yol-bant-saat>b{font-size:20px;font-weight:650;line-height:1.2;letter-spacing:-.015em;font-variant-numeric:tabular-nums}
+.yol-bant-saat>small{font-size:var(--y13);line-height:1.3;color:rgba(255,253,246,.8)}
+.yol-bant-saat>b:empty+small{display:none}
+/* sıradaki dönüş (512): büyük ok, uzaklık, yapılacak iş, yolun adı; sıradaki nokta altında tek satıra iner. Boyu hep aynıdır: üç satırın yeri
+   baştan ayrılır (yolun adı yoksa boş kalır), uzun iş ikinci satıra inmez, küçülür (--n: harf sayısı, 512 ygYaz). Yoksa söz değiştikçe
+   bant uzayıp kısalıyor, altındaki her şey oynuyordu (v264) */
+.yb-yon{position:relative;display:flex;align-items:center;gap:13px;height:76px;container-type:inline-size}
+.yb-ok{display:grid;place-items:center;flex:none;width:54px;height:60px;margin-left:-3px}
+.yb-ok>.ik{width:54px;height:54px;stroke-width:2.7;color:#fff}
+.yb-tarif{display:flex;flex-direction:column;align-self:flex-start;flex:1 1 0;min-width:0}
+.yb-tarif>b{min-height:1.05em;font-size:32px;font-weight:720;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.yb-tarif>span{font-size:min(18px,calc((100vw - 100px)/(var(--n,1)*.55)));font-weight:600;line-height:22px}
+/* bandın kendi eni; bu birimi bilmeyen eski telefonda üstteki kural kalır (değişkenli kuralda yedek değer aynı satıra yazılamaz) */
+@supports (width:1cqi){.yb-tarif>span{font-size:min(18px,calc((100cqi - 66px)/(var(--n,1)*.55)))}}
+.yb-tarif>small{font-size:15px;line-height:1.35;color:rgba(255,253,246,.86)}
+.yb-sonra{position:absolute;top:2px;right:0;display:flex;align-items:center;gap:5px;height:30px;padding:0 7px 0 10px;border-radius:9px;background:rgba(0,0,0,.2);font-size:var(--y13);font-weight:600;color:rgba(255,253,246,.88)}
+.yb-sonra>.ik{width:23px;height:23px;stroke-width:2.4;color:#fff}
+/* sürücünün bandı dönüş bilinmezken de (molada, yol yeniden hesaplanırken, varışta) aynı boydadır */
+.yol-bant.surucu:not(.yonlu) .yol-bant-ust{min-height:113px}
+.yol-bant.yonlu .yol-bant-ust{gap:7px;margin-top:9px;padding-top:7px;border-top:1px solid rgba(255,250,235,.17)}
+.yol-bant.yonlu .yol-bant-ik{width:18px;height:20px}
+.yol-bant.yonlu .yol-bant-ik>.ik{width:17px;height:17px}
+.yol-bant.yonlu .yol-bant-govde{flex-direction:row;align-items:baseline;gap:8px}
+.yol-bant.yonlu .yol-bant-govde>b{order:2;flex:none;font-size:15px;font-weight:650;line-height:1.3;letter-spacing:0}
+.yol-bant.yonlu .yol-bant-govde>span{font-size:15px}
+.yol-bant.yonlu .yol-bant-saat>b{font-size:15px;line-height:1.3;letter-spacing:0}
+.yol-bant.yonlu .yol-bant-saat>small{display:none}
+/* yol çizgisi: geçilen kısım dolu, noktalar halka, araç mavi nokta. Saatler yaprak açılınca listededir (#noktaList) */
+.yol-bant .ust-hat{height:26px;margin:4px -16px 0;padding:0;border:0;background:none}
+.yol-bant .ust-hat.bos{visibility:hidden}
+
+/* ── Haritanın üstünde: üst parçaya yapışık uyarı şeritleri, köşede kaynak yazısı ── */
+.ana-ust{position:absolute;z-index:var(--z-harita-ustu);top:max(var(--hh,0px),var(--bant-ust,0px));right:0;left:0;display:flex;flex-direction:column;pointer-events:none}
+.ana-ust>*{pointer-events:auto}
+.ana-gps,.ana-ortala,.ana-harita .leaflet-control-zoom{display:none!important}
+.ana-harita .leaflet-top.leaflet-left{top:auto;bottom:calc(var(--ph,0px) + 3px);left:max(8px,var(--ga-sol))}
+/* kısa bildirim, uyarı ve sürüm şeritleri: üst parçanın hemen altında, boydan boya; üst parça yoksa saat ve pil satırının zemini de onlarındır */
+.toast.altta,.bant,.ana-uyari,.ana-gecis{--sr:var(--hh,0px);top:var(--sr);right:0;bottom:auto;left:0;max-width:none;margin:0;padding-top:calc(10px + max(0px,var(--ga-ust) - var(--sr)));border-radius:0;box-shadow:none;border-bottom:1px solid var(--cizgi)}
+
+/* yer kartı açıkken haritada yalnız iğne ve kart kalır (470 yerOdakla); kart alttaki parçaların hepsini örter */
+body.yerAcik .ses-kure{visibility:hidden}
+body.yerAcik .panel{display:none}
+/* haritadan yer seçilirken (varış, durak, ölçme) harita bütün ekrandır; yönerge üstte durur (440 haritaSecYaz) */
+body.haritaSec :is(.panel,.gezinme,.hrt-cubuk,.yol-bant,.ses-kure){display:none!important}
+/* yönerge tek satırdır: solda yazı, sağda düğmesi */
+:is(#hzBant,#plBant).acik{display:flex;align-items:center;gap:var(--b3)}
+:is(#hzBant,#plBant)>span{flex:1 1 0;min-width:0}
+:is(#hzBant,#plBant)>.eylemler{flex:none;margin:0}
+:is(#hzBant,#plBant)>.eylemler>.dugme{flex:none;padding-inline:var(--b4)}
+
+/* ── Harita çubuğu: hep aynı yerde; düğmelerin sırası sağdan sabittir, biri görünmeyince soldakiler değil yalnız onun yeri boşalır ── */
+.hrt-cubuk{position:absolute;z-index:var(--z-panel);right:0;bottom:calc(var(--gezinme-y) + var(--ga-alt));left:0;display:flex;align-items:stretch;height:var(--cubuk);padding:0 var(--ga-sag) 0 var(--ga-sol);border-top:1px solid var(--cizgi);background:var(--panel-ort)}
+.ana-fab{display:flex;align-items:stretch;justify-content:flex-end;flex:1 1 0;min-width:0}
+.cubuk-dugme{display:flex;align-items:center;justify-content:center;flex:none;gap:7px;width:48px;color:var(--yazi-2);font-size:14px;font-weight:550;letter-spacing:-.005em;-webkit-tap-highlight-color:transparent}
+.cubuk-dugme[hidden]{display:none}
+.cubuk-dugme>.ik{width:22px;height:22px;stroke-width:1.75}
+.cubuk-dugme:active{background:var(--yuzey-3)}
+/* solda, yolda değilken: harita türü, yazısıyla */
+#fKatman{width:auto;margin-right:auto;padding:0 16px 0 14px}
+#fBildir>.ik{color:var(--kehribar)}
+/* harita konumu izlerken mavi, kaydırılınca dolu mavi (280 konumDugmeYaz): düğme hep yerindedir */
+#fOrtala.bagli{color:var(--mavi)}
+body:is(.takipte,.komutan,.ytYolda) #fOrtala:not(.bagli){background:var(--mavi-dolu);color:#fff}
+/* boşta: harita türü ve konumum. İzlerken bir de yer arama. Yolda: pusula, yer arama, yolda bildir */
+body:not(.takipte):not(.komutan) #fAra,body:not(.takipte) #fBildir,body:is(.takipte,.ytYolda) #fKatman{display:none}
+body.komutan #fKatman{width:48px;margin-right:0;padding:0}
+body.komutan #fKatman>span{display:none}
+/* yukarı, aşağı çekince de açılıp kapananlar (120): telefon çekişi kaydırma sanıp yarıda kesmesin */
+.cubuk-ac,.ana-guz,.ana-eta,.panel-durum{touch-action:none}
+/* ayrıntıları açan düğme: en sağda; açıkken ok aşağı bakar */
+.cubuk-ac{width:auto;gap:3px;padding:0 13px 0 12px;border-left:1px solid var(--cizgi);color:var(--yazi)}
+.cubuk-ac>.ik{width:20px;height:20px;stroke-width:2.1;color:var(--vurgu)}
+.cubuk-ac[aria-expanded="true"]>.ik{transform:rotate(180deg)}
+body:is(.takipte,.komutan) .cubuk-ac{width:48px;padding:0}
+body:is(.takipte,.komutan) .cubuk-ac>span,body:is(.ytAcik,.tkAcik) .cubuk-ac{display:none}
+/* hız: küçük sayı, altında birimi, yanında sınır levhası; hepsinin yeri sabittir. Sınıra yaklaşınca turuncu, aşınca kırmızı (440 hizRenk) */
+.ana-hiz{display:none;align-items:center;flex:none;gap:9px;padding:0 12px 0 14px}
+body.gpsMod .ana-hiz,body.hareket .ana-hiz{display:grid;grid-template:auto auto/38px auto;align-content:center;column-gap:9px;row-gap:0}
+/* yolda değilken yalnız araç hareket edince (280 gpsHizYaz), yol tarifi yürürken hep görünür */
+body.gpsMod:not(.hareket,.ytYolda) .ana-hiz:not(.yuruyor){display:none}
+body.gpsMod:not(.hareket,.ytYolda) .ana-hiz.yuruyor~.ana-fab>#fKatman{width:48px;margin-right:0;padding:0}
+body.gpsMod:not(.hareket,.ytYolda) .ana-hiz.yuruyor~.ana-fab>#fKatman>span{display:none}
+.ana-hiz>b{font-size:20px;font-weight:650;line-height:21px;letter-spacing:-.02em;text-align:center;color:var(--yazi);font-variant-numeric:tabular-nums}
+.ana-hiz>small{grid-area:2/1;font-size:10.5px;font-weight:500;line-height:12px;text-align:center;color:var(--yazi-3)}
+.ana-hiz.yakin>b{color:var(--kehribar)}
+.ana-hiz.hizli{background:var(--kirmizi-zemin)}
+.ana-hiz.hizli>:is(b,small){color:var(--kirmizi)}
+.ana-levha{grid-area:1/2/span 2;align-self:center;display:grid;place-items:center;width:28px;height:28px;border:3px solid var(--levha,#d8232a);border-radius:50%;background:#fff;font-size:11.5px;font-weight:700;font-style:normal;line-height:1;letter-spacing:-.02em;color:#111;font-variant-numeric:tabular-nums}
+.ana-levha[hidden]{display:none}
+
+/* ── Ayrıntılar: çubuğun üstünde. Küçükken yalnız o an gereken satır (Mola bitti, Geçildi, yaklaşan radar) görünür, yoksa yer kaplamaz ── */
+.panel{--sol:max(var(--kenar),var(--ga-sol));--sag:max(var(--kenar),var(--ga-sag));position:absolute;right:0;bottom:calc(var(--gezinme-y) + var(--ga-alt) + var(--cubuk) - 1px);left:0;gap:0;--boy:calc(100% - var(--gezinme-y) - var(--ga-alt) - var(--cubuk) - max(var(--hh,60px),var(--ga-ust)) - 120px);max-height:var(--boy);margin:0;padding:0 var(--sag) 0 var(--sol);border:0;border-top:1px solid var(--cizgi);border-radius:0;background:var(--panel-ort)}
+/* yolda ve izlerken açık ayrıntıların boyu hep aynıdır: içindeki satırlar artıp azalınca üst kenarı oynamaz */
+body:is(.takipte,.komutan):not(.panel-kucuk) .panel{height:var(--boy)}
+body:is(.ytAcik,.tkAcik) .panel{display:none}
+/* aralık kutuların kendi payıdır ve üst üste binmez (blok düzeni): görünen kutu yoksa boyu sıfırdır */
+.panel-icerik{display:block;flex:0 1 auto;min-height:0;margin:0 calc(var(--sag)*-1) 0 calc(var(--sol)*-1);padding:0 var(--sag) 0 var(--sol);overflow-y:auto;overscroll-behavior:none}
+.panel-icerik>*{margin-top:12px;margin-bottom:12px}
+/* gelip giden satırlar (hava uyarısı, öneri, yaklaşan radar) listenin içinde değil, altında, çubuğun üstünde hep aynı yerdedir: gelince liste
+   yerinden oynamaz. Kapalıyken düğmelerin üstünde durur: "Geçildi" ile "Mola ver" çubuğa bitişik kalır, parmağın altından kaymaz (v264) */
+.panel-dip{flex:none;margin:auto calc(var(--sag)*-1) 0 calc(var(--sol)*-1);padding:0 var(--sag) 0 var(--sol)}
+body.panel-kucuk .panel-dip{order:-1;margin-top:0}
+.panel-dip>.ana-yuva{display:block}
+.panel-dip>.yolBilgi{margin:0 calc(var(--sag)*-1) 0 calc(var(--sol)*-1);padding:6px var(--sag) 6px var(--sol);border-top:1px solid var(--cizgi)}
+body.panel-kucuk .panel-dip>.yolBilgi{border-top:0}
+/* kısa ekranda orada tek satır durur, listeye yer kalır: önce yaklaşan radar, sonra hava uyarısı, sonra öneri */
+@media (max-height:700px){
+  .panel-dip:has(>.radarli)>:not(.radarli),
+  .panel-dip:not(:has(>.radarli)):has(>#durSerit:not([hidden]))>:not(#durSerit),
+  .panel-dip:not(:has(>.radarli)):has(>.ana-yuva>:not([hidden]))>.yolBilgi{display:none}
+}
+/* uyarı, öneri ve araç kartı kutu değil, kenardan kenara şerittir: komşusundan ince çizgiyle ayrılır */
+.panel-icerik>.arcKart{margin-top:0;margin-bottom:0}
+.panel :where(#durSerit,.arcKart,.ana-yuva)>:is(.kart,.bildiri,.liste){width:auto;min-width:calc(100% + var(--sol) + var(--sag));margin:0 calc(var(--sag)*-1) 0 calc(var(--sol)*-1);padding-right:var(--sag);padding-left:var(--sol);border:0;border-bottom:1px solid var(--cizgi);border-radius:0;box-shadow:0 -1px 0 var(--cizgi)}
+/* sondaki ✕ simgesi, satırların sağ kenarıyla aynı hizada biter (düğmesi simgeden 12 px geniştir) */
+.panel .izle-teklif{padding-right:calc(var(--sag) - 12px)}
+.panel .as-oneri{padding:0}
+.panel .as-oneri>.satir{padding-right:calc(var(--sag) - 12px);padding-left:var(--sol)}
+/* sınır aşılınca zemin satırın payını da kaplar; satırın boyu değişmez */
+.panel-icerik>.hizTab>.hiz-asim{width:calc(100% + var(--sol) + var(--sag));margin:-6px calc(var(--sag)*-1) -6px calc(var(--sol)*-1);padding:calc(var(--b2) + 6px) var(--sag) calc(var(--b2) + 6px) var(--sol);border-radius:0}
+/* arama satırı: tek arama yeri; sağında hesap */
+.ara-cubuk{display:flex;align-items:center;flex:none;height:46px;padding-right:2px;border-radius:12px;background:#fff}
+.ara-ac{display:flex;align-items:center;flex:1 1 auto;gap:11px;min-width:0;height:100%;padding:0 8px 0 14px;border-radius:12px;color:#5d6879;font-size:16.5px;letter-spacing:-.01em;text-align:left}
+.ara-ac>.ik{width:20px;height:20px;stroke-width:2.1;color:#14294a}
+.ara-ac:active{opacity:.6}
+.ara-mik{display:none!important}
+.ara-hesap{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%}
+.ara-hesap>.avatar{width:36px;height:36px;background:var(--altin-dolgu);color:var(--altin-yazi);font-size:14px;font-weight:700}
+.ara-hesap>.avatar:empty::before{content:"?"}
+.ara-hesap:active{opacity:.7}
+body:is(.takipte,.komutan,.tkAcik,.ytAcik) .ara-cubuk{display:none}
+.ara-cipler{flex:none}
+:is(.panel-icerik,.panel-dip) .cipler{margin-right:calc(var(--sag)*-1);margin-left:calc(var(--sol)*-1);padding-right:var(--sag);padding-left:var(--sol)}
+/* durum satırı yalnız başka yerde yazmayan bir şey varken görünür: güzergah dışı, konum zayıf (390 durumSatirYaz) */
+.panel-durum{min-height:46px}
+.panel-durum:not(.var),.panel-durum.yalin>:is(.dot,.panel-durum-yazi){display:none}
+.panel-durum.yalin>.gpsDur{flex:1 1 auto;max-width:none;padding:8px 0;border-radius:0;background:none;font-size:var(--y15);text-align:center}
+/* satırlar kutusuzdur: hız sınırı ve hava ince çizgiyle ayrılır */
+.panel-icerik>:is(.hava,.hizTab){margin-top:0;margin-bottom:0;padding:6px 0;border-top:1px solid var(--cizgi)}
+.panel-icerik>.hava>.liste{border:0;border-radius:0;background:none;overflow:visible}
+.panel-icerik>.hava .satir,.panel .izle-canli{padding-inline:4px;border:0;border-radius:0;background:none}
+.panel .izle-canli{width:100%}
+.panel-icerik>.hava .satir:active,.panel .izle-canli:active{background:var(--yuzey-3)}
+/* küçükken yalnız o an gerekli düğmeler: noktaya yaklaşınca "Geçildi", molada "Mola bitti", yolda bir süre durunca "Mola ver",
+   araç daha katılmadıysa ya da sorun varsa araç kartı (sınır, levhada zaten görünür) */
+body.panel-kucuk :is(.hizTab,.ara-cipler,.nk-liste,.nk-is,.gunIsik,.nokBtn:not(.yakin):not(.tkp-mola),.arcKart:not(.gor)){display:none}
+/* konvoydaki aracın kartı küçükken yalnız sorunu yazar (izin yok, konum gitmiyor): sürücünün haritasını örtmesin (480) */
+body.panel-kucuk .arcKart .katilan{padding-top:10px;padding-bottom:10px}
+body.panel-kucuk .arcKart .katilan>:is(.dugme,.eylemler),body.panel-kucuk .arcKart .katilan.gider>.kart-bas{display:none}
+body.panel-kucuk .arcKart .katilan.gider>.dipnot{margin:0;font-size:var(--y15)}
+body.panel-kucuk:not(.duruyor):not(.molada) .nokBtn:not(.yakin)+.molaVer,body.panel-kucuk .yolBilgi :is(.cip:not(:first-child),.dipnot){display:none}
+
+/* ── Alt parça: güzergah satırı ve dört iş. Zemin tam opak değil: Chromium opak şeridin örttüğü kadarını çizim haritanın (WebGL) ters ucundan
+   siliyor, haritanın üstü boş kalıyordu ── */
+.gezinme{border:0;background:var(--panel-ort);box-shadow:none}
+.ana-isler{flex-direction:column;gap:0;padding:0 0 var(--ga-alt)}
+.ana-sira{display:flex;align-items:center;flex:none;gap:12px;min-width:0;height:60px;padding:0 max(var(--kenar),var(--ga-sag)) 0 max(var(--kenar),var(--ga-sol));border-top:1px solid var(--cizgi)}
+/* güzergah: nereden nereye; altında yol ve süre. Dokununca ayrıntılar açılır (560 anaGuzTikla) */
+.ana-guz{display:flex;flex-direction:column;justify-content:center;flex:1 1 0;gap:1px;min-width:0;min-height:50px;color:var(--yazi);text-align:left}
+.ana-guz>b{display:flex;align-items:center;max-width:100%;font-size:17px;font-weight:650;line-height:1.26;letter-spacing:-.016em}
+.ana-guz>b>.ik{width:16px;height:16px;margin-left:1px;stroke-width:2.2;color:var(--yazi-3)}
+.ana-guz>small{max-width:100%;font-size:13.5px;line-height:1.3;color:var(--yazi-3)}
+.ana-guz>small:empty{display:none}
+.ana-guz:active{opacity:.6}
+.ana-guz-sil{display:none}
+/* uzun adlar iki satıra iner, kesilmez */
+.ana-guz.uzun>b{font-size:15px;line-height:1.2;letter-spacing:-.01em}
+.ana-guz.uzun>b>.kes{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;text-wrap:balance}
+.ana-guz.uzun>b>.kes:has(>span){display:flex;flex-wrap:wrap;column-gap:.28em}
+.ana-guz.uzun>b>.kes>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ana-guz.uzun>small{font-size:12.5px;line-height:1.25}
+.ana-guz.uzun>b>.ik{display:none}
+/* dört iş: ince çizginin altında, eşit aralıklı; simgenin rengi işini söyler (32) */
+.ana-dort{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:none;gap:0;height:var(--dort-y);padding:0 var(--ga-sag) max(0px,8px - var(--ga-alt)) var(--ga-sol);border-top:1px solid var(--cizgi)}
+.ana-is{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;padding:0;border:0;background:none;color:var(--yazi-2);font-size:11.5px;font-weight:550;line-height:14px;text-align:center;-webkit-tap-highlight-color:transparent}
+.ana-is-ik{display:grid;place-items:center;height:26px}
+.ana-is-ik>.ik{width:25px;height:25px;stroke-width:1.75;color:var(--kn,var(--vurgu))}
+.ana-dort>.ana-is:active{background:var(--yuzey-3)}
+.ana-is.on{color:var(--vurgu-acik)}
+.ana-is>.sekme-nokta{top:7px;right:calc(50% - 17px);left:auto;background:var(--kirmizi-dolu);box-shadow:0 0 0 2px var(--yuzey-1)}
+.ana-is>.rozet{position:absolute;top:3px;right:calc(50% - 26px);box-shadow:0 0 0 2px var(--yuzey-1)}
+/* ana düğme: "Yola çık"; süren işte sakin kırmızı "Durdur", izlerken sade "İzlemeyi bırak" */
+.ana-yol{flex:none;flex-direction:row;justify-content:center;gap:8px;max-width:58%;height:44px;padding:0 18px 0 15px;border-radius:11px;background:var(--ana);color:var(--ana-yazi);font-size:16.5px;font-weight:650;line-height:1.15;letter-spacing:-.012em}
+.ana-yol>.ik{width:18px;height:18px;stroke-width:2}
+.ana-yol:active{opacity:.82}
+.ana-dur-ik,.ana-yol:is(.stop,.birak)>.ana-yol-ik{display:none}
+.ana-yol.stop{padding:0 18px;background:var(--kirmizi-zemin);color:var(--kirmizi)}
+.ana-yol.birak{padding:0 14px;background:var(--yuzey-3);color:var(--yazi);font-size:var(--y15);font-weight:600}
+/* yolda: solda kalan süre, yol ve varış; sağda Durdur */
+.ana-eta{display:none}
+body.hareket .ana-guz{display:none}
+body.hareket .ana-eta{display:flex;flex-direction:column;justify-content:center;flex:1 1 0;min-width:0}
+.ana-eta-sure>b{font-size:23px;font-weight:700;line-height:1.12;letter-spacing:-.026em;font-variant-numeric:tabular-nums}
+.ana-eta-alt{overflow:hidden;font-size:14.5px;line-height:1.3;color:var(--yazi-3);text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ana-eta-alt>b{font-weight:550;color:var(--yazi-2)}
+.ana-eta-alt>i{margin:0 .36em;font-style:normal}
+.ana-eta-alt>small{font-size:inherit}
+.ana-eta-alt>#nePay{display:none}
+@media (orientation:portrait) and (max-width:374px){
+  .ana-yol{padding:0 14px 0 12px;font-size:15.5px}
+  .ana-yol.stop{padding:0 15px}
+  .ana-guz>b{font-size:16px}
+  body:is(.takipte,.komutan) .cubuk-dugme,body.komutan #fKatman{width:43px}
+  .ana-hiz{padding:0 8px 0 10px}
+}
+@media (orientation:portrait) and (max-width:340px){
+  body:is(.takipte,.komutan) .cubuk-dugme,body.komutan #fKatman{width:39px}
+  body:is(.gpsMod,.hareket) .ana-hiz{grid-template-columns:34px auto;column-gap:5px}
+  .ana-hiz{padding:0 5px 0 7px}
+}
+
+/* ── Güzergah noktaları (yaprak açılınca; 100 noktaListYaz): geçilenin saati, sıradakilerin tahmini saati ── */
+.nk-liste{position:relative;flex:none;padding:4px 0}
+.nk{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;min-height:38px;padding:8px 2px 8px 30px;font-size:var(--y15);line-height:22px;color:var(--yazi-2)}
+.nk::before{content:"";position:absolute;top:0;bottom:0;left:9px;width:2px;background:var(--yuzey-4)}
+.nk:first-child::before{top:19px}
+.nk:last-child::before{bottom:calc(100% - 19px)}
+.nk::after{content:"";position:absolute;top:13px;left:4px;width:12px;height:12px;border:2.5px solid var(--yazi-soluk);border-radius:50%;background:var(--yuzey-1)}
+.nk>.kes{flex:1 1 0}
+.nk>.kes>small{margin-right:6px;font-size:var(--y13);color:var(--yazi-3)}
+.nk>b{flex:none;font-weight:500;color:var(--yazi-3);font-variant-numeric:tabular-nums}
+/* gece kalınacak nokta: adın altında ikinci satır */
+.nk>i{flex:1 0 100%;font-size:var(--y13);font-style:normal;font-weight:400;line-height:18px;color:var(--yazi-3)}
+/* yola çıkmadan: güzergahı düzenle, sil (155) */
+.nk-is{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:none;gap:8px;padding:8px 0 4px}
+.nk-is[hidden]{display:none}
+/* Dar telefonda "Güzergahı sil" tek satıra sığsın diye simgesi kalkar (düzenleyicinin altında ve yaprakta) */
+#dzSil{white-space:nowrap}
+@media (max-width:350px){#dzSil>.ik{display:none}}
+.nk.g::before{background:var(--vurgu)}
+.nk.g::after{border-color:var(--vurgu);background:var(--vurgu)}
+.nk.s{color:var(--yazi);font-weight:600}
+.nk.s::after{border-color:var(--vurgu)}
+.nk.s>b{font-weight:600;color:var(--vurgu-acik)}
+
+/* ── Bütün özellikler: tek sayfa, sade simge ızgarası. Başlığı (arama ve ✕) haritadaki üst parçanın yerinde durur ── */
+.menu-perde{display:none}
+.menu-cekmece>.cekmece-bas{gap:2px;min-height:0;padding:calc(max(var(--ga-ust),4px) + 6px) max(4px,var(--ga-sag)) 10px max(var(--b3),var(--ga-sol))}
+.menu-tutac{display:none}
+.menu-ara{--yazi:#121a28;--yazi-3:#5d6879;flex:1 1 auto;height:46px;border-color:transparent;border-radius:12px;background:#fff;color:#121a28}
+.menu-ara>.ik{color:#14294a}
+.menu-ara>.girdi{font-size:var(--y17)}
+.menu-govde{width:100%;max-width:720px;margin-inline:auto;padding:14px 12px 24px}
+.menu-gizli,.menu-elendi,.menu-cekmece:not(.ariyor) .menu-ek{display:none!important}
+.menu-hesap{width:100%;min-height:62px;margin-bottom:18px;border:0;border-radius:12px;background:var(--yuzey-3)}
+.menu-hesap>.avatar{background:var(--altin-dolgu);color:var(--altin-yazi)}
+.menu-hesap>.avatar:empty::before{content:"?"}
+.menu-cekmece.ariyor .menu-hesap{display:none}
+.menu-grup{margin-bottom:14px}
+.menu-grup>.bolum-bas{margin:0 0 6px;padding:0 8px}
+.menu-cekmece:not(.ariyor) .menu-grup>.liste{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border:0;border-radius:0;background:none;overflow:visible}
+.menu-cekmece:not(.ariyor) .menu-grup>.liste>.satir{position:relative;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0;min-height:88px;padding:6px 2px;border:0;border-radius:12px;background:none;text-align:center}
+.menu-cekmece:not(.ariyor) .menu-grup>.liste>.satir:active{background:var(--yuzey-3)}
+.menu-grup>.liste>.satir>.ik{flex:none;width:52px;height:48px;padding:11px 13px;border-radius:13px;background:var(--yuzey-3);color:var(--vurgu);stroke-width:1.65}
+.menu-cekmece:not(.ariyor) .menu-grup>.liste>.satir>.satir-govde{flex:none;width:100%}
+.menu-cekmece:not(.ariyor) .menu-grup .satir-ad{font-size:12.5px;font-weight:500;line-height:1.22;overflow-wrap:break-word}
+.menu-cekmece:not(.ariyor) .menu-grup>.liste .satir-alt{display:none}
+/* durum: adın altında küçük yazı; sayı simgenin köşesinde */
+.menu-cekmece:not(.ariyor) .menu-grup>.liste>.satir>.etiket{max-width:100%;min-height:0;margin-top:-5px;padding:0;border-radius:0;background:none;overflow:hidden;font-size:11.5px;font-weight:500;line-height:1.25;color:var(--yazi-3);text-overflow:ellipsis}
+.menu-cekmece:not(.ariyor) .menu-grup>.liste>.satir>.etiket.olumlu{color:var(--vurgu-acik)}
+.menu-cekmece:not(.ariyor) .menu-grup>.liste>.satir>.etiket.uyari{color:var(--kehribar)}
+.menu-cekmece:not(.ariyor) .menu-grup>.liste>.satir>.etiket.tehlike{color:var(--kirmizi)}
+.menu-cekmece:not(.ariyor) .menu-grup>.liste>.satir>.rozet{position:absolute;top:0;right:calc(50% - 34px);box-shadow:0 0 0 2px var(--yuzey-1)}
+/* aramada: ne işe yaradığıyla birlikte liste */
+.menu-cekmece.ariyor .menu-grup>.liste>.satir>.ik{width:40px;height:40px;padding:9px;border-radius:12px}
+.menu-gelismis{margin-top:12px}
+.menu-gelismis>summary{min-height:52px}
+.menu-gelismis .satir-ad{font-size:var(--y15);font-weight:550}
+.menu-gelismis .acilir-ic>.liste{margin:0 calc(-1 * var(--b3))}
+.menu-anahtar{display:flex;align-items:center;gap:var(--b3);min-height:56px;cursor:pointer}
+.menu-bos{padding-block:var(--b6)}
+.menu-bos-yazi:empty{display:none}
+.menu-cekmece>.cekmece-alt{padding:6px var(--kenar)}
+.menu-surum{text-align:center}
+
+/* ── Yüzen ses düğmesi ── (dokun: dinler; basılı tut: konuş, bırakınca gönderir; sürükle: istediğin kenara)
+   Uygulamanın kendi rengiyle dolu, beyaz harita düğmelerinden ayrı: ilk bakışta tanınır. v253'te onlarla aynı beyaz düğme olmuştu, kullanıcı
+   "yüzen widget ne oldu" diye sordu; v252'ye dek lacivert-altın bir küreydi. Dinlerken ve konuşurken simgenin yerine ses çizgileri gelir;
+   düşünürken kenarında yay döner. */
+/* Ekranda yüzen tek parça budur (v264). Yeri birkaç sayıdan çıkar, durumlar yalnız bu sayıları değiştirir: --kp düğmenin altındaki parçaların boyu,
+   --ka onlarla arası, --kyan ekranın kenarından uzaklık, --kust çıkabileceği en yukarı yer (üst parçanın altı). */
+.ses-kure{--kp:var(--ph,200px);--ka:16px;--kyan:max(12px,var(--ga-sag));--kust:calc(max(var(--hh,0px),var(--ga-ust)) + 12px);position:absolute;z-index:calc(var(--z-panel) - 2);top:min(max(var(--kust),var(--kure-y)),calc(100% - var(--kp) - var(--ka) - 58px));right:var(--kyan);display:grid;place-items:center;width:58px;height:58px;padding:0;border:2px solid transparent;border-radius:50%;background:radial-gradient(circle at 50% 22%,#2f5a94,#17305a 62%,#0e1f3d) padding-box,var(--altin-dolgu) border-box;box-shadow:0 7px 20px rgba(6,14,32,.42),0 1px 3px rgba(0,0,0,.3);color:#f2dca4;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .32s var(--egri),opacity var(--sure-2)}
+.ses-kure[hidden]{display:none}
+/* kullanıcı yerini değiştirmediyse: sağda, yaprağın hemen üstünde */
+.ses-kure.ilk{top:auto;bottom:calc(var(--kp) + var(--ka))}
+.ses-kure.sol{--kyan:max(12px,var(--ga-sol));right:auto;left:var(--kyan)}
+.ses-kure.tasi{transition:none;transform:translate(var(--kx,0px),var(--ky,0px)) scale(1.08)}
+.ses-kure:active{transform:scale(.94)}
+.ses-kure.tasi:active{transform:translate(var(--kx,0px),var(--ky,0px)) scale(1.08)}
+.ses-kure>*{grid-area:1/1;pointer-events:none}
+.ses-kure>.ik{width:27px;height:27px;stroke-width:1.9;transition:opacity var(--sure-2) linear}
+/* dinlerken dışa açılan halka */
+.ses-kure>.k1{position:absolute;inset:-2px;border-radius:50%;box-shadow:0 0 0 3px #dcb964;opacity:0}
+/* düşünürken kenarda dönen yay */
+.ses-kure>.k2{position:absolute;inset:-6px;border:3px solid transparent;border-top-color:#f0d794;border-right-color:#f0d794;border-radius:50%;opacity:0}
+/* ses çizgileri */
+.ses-kure>.k3{display:flex;align-items:center;gap:3px;height:24px;opacity:0}
+.ses-kure>.k3>i{width:3.5px;height:100%;border-radius:2px;background:currentColor;transform:scaleY(.35)}
+.ses-kure:is(.dinliyor,.konusuyor)>.ik{opacity:0}
+.ses-kure:is(.dinliyor,.konusuyor)>.k3{opacity:1}
+.ses-kure:is(.dinliyor,.konusuyor)>.k3>i{animation:ses-cizgi .9s ease-in-out infinite alternate}
+.ses-kure.konusuyor>.k3>i{animation-duration:.45s}
+.ses-kure>.k3>i:nth-child(2){animation-delay:-.55s!important}
+.ses-kure>.k3>i:nth-child(3){animation-delay:-.2s!important}
+.ses-kure>.k3>i:nth-child(4){animation-delay:-.75s!important}
+.ses-kure.dinliyor>.k1{animation:ses-halka 1.4s ease-out infinite}
+.ses-kure.dusunuyor>.k2{opacity:1;animation:kure-don .9s linear infinite}
+@keyframes ses-cizgi{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+@keyframes ses-halka{from{opacity:.75;transform:none}to{opacity:0;transform:scale(1.42)}}
+@keyframes kure-don{to{transform:rotate(1turn)}}
+/* yol tarifi hazırlanırken alttaki parça çubuğu örter (45 .yt-alt) */
+body:is(.ytAcik:not(.ytYolda),.tkAcik,.sarjda) .ses-kure,body.kure-dar .ses-kure:not(.dinliyor,.dusunuyor,.konusuyor){display:none}
+
+/* ── Yatay telefon: harita solda, öbür parçalar sağ sütunda ── */
+@media (orientation:landscape) and (max-height:540px){
+  :root{--yan:min(360px,42%);--cubuk:45px;--dort-y:calc(48px + max(0px,6px - var(--ga-alt)));--gezinme-y:calc(var(--dort-y) + 52px)}
+  .ana-harita,.ust,.toast.altta,.bant,.ana-uyari,.ana-gecis{right:var(--yan)}
+  /* haritadan yer seçerken sağ sütun yoktur, harita bütün ekrandır */
+  body.haritaSec{--yan:0px}
+  .yol-bant .ust-hat{display:none}
+  .yol-bant{padding-bottom:10px}
+  .hrt-cubuk,.gezinme{right:0;left:auto;width:var(--yan);border-left:1px solid var(--cizgi)}
+  .panel{right:0;left:auto;width:var(--yan);top:0;max-height:none;padding-top:var(--ga-ust);border-top:0;border-left:1px solid var(--cizgi)}
+  body:is(.takipte,.komutan):not(.panel-kucuk) .panel{height:auto}
+  /* sütun hep açıktır: açma düğmesi yoktur */
+  .cubuk-ac{display:none}
+  .ana-sira{height:52px;padding-left:14px}
+  .ana-is-ik{height:23px}
+  .ana-is-ik>.ik{width:22px;height:22px}
+  .ana-yol{padding:0 12px;font-size:15px}
+  .ana-yol>.ik{display:none}
+  .ana-eta-alt{font-size:13px;letter-spacing:-.01em}
+  .ses-kure:not(.sol){--kyan:calc(var(--yan) + 12px)}
+  /* güvenli yan pay yalnız ekran kenarındaki tarafta */
+  body:not(.haritaSec) :is(.ana-harita,.ust,.yt-ust,.yt-nav,.olc-bant,.toast.altta,.bant,.ana-uyari,.ana-gecis){--ga-sag:0px}
+  .panel,.gezinme,.hrt-cubuk,.yt-alt,#ovPoi>.sheet{--ga-sol:0px}
+  /* yer kartı sağ sütunda açılır: iğne ve çevresi solda görünür */
+  #ovPoi>.sheet{width:var(--yan);max-width:none;height:100%;max-height:none;margin:0 0 0 auto;border-radius:0}
+  .menu-cekmece:not(.ariyor) .menu-grup>.liste{grid-template-columns:repeat(8,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){.ses-kure>i,.ses-kure>.k3>i{animation:none!important}}
+
+/* ── Yer kartı: en büyük düğme yola çıkmak ── */
+.pd-alt{display:grid;grid-template-columns:1fr 1fr;border-top:0;padding-top:0}
+.pd-git{grid-column:1/-1;background:var(--ana);color:var(--ana-yazi)}
+.pd-git>.ik{color:inherit}
+.ara-ozellik{margin-bottom:var(--b3)}
+/* "Varış yarın 01.37" öbür ikisinden uzundur: sütunlar içindekine göre */
+#pdIc .gostergeler{grid-auto-columns:minmax(max-content,1fr)}
+/* yer kartı haritayı karartmaz: iğne ve çevresi görünür (Google Maps gibi) */
+#ovPoi::before{background:none}
+/* kart alttaki parçaların (çubuk, güzergah satırı, dört iş) hepsini örter: altından bir şerit görünmez */
+#ovPoi>.sheet{min-height:calc(var(--gezinme-y) + var(--ga-alt) + var(--cubuk))}
+.yer-igne>svg{display:block;width:40px;height:52px;margin:-52px 0 0 -20px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}
+
+/* ── Arama sayfası: geri oku ve kutu, haritadaki üst parçanın yerinde; kutu orada da burada da beyazdır ── */
+#ovAra .ara-bas{gap:2px;min-height:0;padding:calc(max(var(--ga-ust),4px) + 6px) max(14px,var(--ga-sag)) 10px max(12px,var(--ga-sol))}
+#ovAra .ara-bas>.girdi-kap{--yazi:#121a28;--yazi-2:#36435a;--yazi-3:#5d6879;flex:1 1 auto;min-height:46px;border-color:transparent;border-radius:12px;background:#fff;box-shadow:none;color:#5d6879}
+#ovAra .p-sabit{padding-top:var(--b2);padding-bottom:var(--b2)}
+#ovAra .p-govde{padding-top:0}
+.hava-renk{filter:drop-shadow(0 1px 1.5px rgba(50,70,100,.35))}

@@ -1,0 +1,132 @@
+<!-- Ses alanı: HİSAR Asistan penceresi (sohbet, komut, yapay zekâ) — içerik ilk açılışta betikle tamamlanır -->
+<div class="ov" id="asPanel" data-tur="alt">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="asBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="asBaslik">HİSAR Asistan</h2>
+      <div class="p-ek"><span class="etiket" id="asDurumEt" role="status" hidden></span></div>
+      <button type="button" class="p-kapat" data-kapat aria-label="Kapat">
+        <svg class="ik" aria-hidden="true"><use href="#i-kapat" /></svg>
+      </button>
+    </header>
+    <div class="p-govde as-govde" id="asGovde">
+      <div class="liste">
+        <label class="satir sikisik">
+          <span class="satir-ik bilgi"
+            ><svg class="ik" aria-hidden="true"><use href="#i-kivilcim" /></svg
+          ></span>
+          <span class="satir-govde"
+            ><span class="satir-ad">Yapay zekâ ile sohbet</span><span class="satir-alt">Ad, plaka, yer söylemeyin</span></span
+          >
+          <span class="anahtar"><input type="checkbox" role="switch" id="asYzAcik" checked /><i></i></span>
+        </label>
+      </div>
+      <div id="asHatirlar" hidden></div>
+      <div class="bos-durum" id="asBos">
+        <svg class="ik" aria-hidden="true"><use href="#i-mikrofon" /></svg><b>Ne yapmamı istersiniz?</b
+        ><span id="asBosMetin">Mikrofona dokunup konuşun ya da yazın.</span>
+      </div>
+      <div class="sohbet" id="asAkis" role="log" aria-live="polite"></div>
+      <div class="kart uyari as-kart" id="asSayac" hidden>
+        <div class="kart-bas">
+          <b class="as-sayac-sayi sayi" id="asSayacSayi" aria-hidden="true"></b>
+          <h3 class="kart-ad" id="asSayacMetin"></h3>
+        </div>
+        <button type="button" class="dugme buyuk tam" data-is="bekleIptal">İptal</button>
+      </div>
+      <div class="kart bilgi as-kart" id="asOnay" hidden>
+        <div class="kart-bas">
+          <span class="satir-ik bilgi"
+            ><svg class="ik" aria-hidden="true"><use href="#i-kivilcim" /></svg
+          ></span>
+          <h3 class="kart-ad"><span id="asOnayMetin"></span><small>Yapay zekânın önerdiği işlem. Yapayım mı?</small></h3>
+        </div>
+        <div class="eylemler">
+          <button type="button" class="dugme buyuk" data-is="onayHayir">Vazgeç</button
+          ><button type="button" class="dugme ana buyuk" data-is="onayEvet">Evet, yap</button>
+        </div>
+      </div>
+    </div>
+    <div class="cipler" id="asCipler"></div>
+    <form class="yazma" id="asYazma" autocomplete="off">
+      <button type="button" class="dugme-ik" id="asMik" aria-label="Konuş" aria-pressed="false">
+        <svg class="ik" aria-hidden="true"><use href="#i-mikrofon" /></svg>
+      </button>
+      <textarea
+        class="girdi as-girdi"
+        id="asGirdi"
+        rows="1"
+        maxlength="600"
+        enterkeyhint="send"
+        inputmode="text"
+        autocomplete="off"
+        autocapitalize="sentences"
+        placeholder="Sorun ya da komut yazın"
+        aria-label="Asistana yazın"
+      ></textarea>
+      <button type="submit" class="dugme-ik ana" id="asGonder" aria-label="Gönder">
+        <svg class="ik" aria-hidden="true"><use href="#i-gonder" /></svg>
+      </button>
+    </form>
+  </div>
+</div>
+<!-- Ses alanı: Ses seçimi penceresi (okuyan ses kartları, konuşma hızı, sesli uyarılar) — kartları betik çizer (660) -->
+<div class="ov" id="ovSesSec" data-tur="alt">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ssBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="ssBaslik">Ses</h2>
+      <button type="button" class="p-kapat" data-kapat aria-label="Kapat">
+        <svg class="ik" aria-hidden="true"><use href="#i-kapat" /></svg>
+      </button>
+    </header>
+    <div class="p-govde">
+      <div class="ses-kartlar" id="ssKartlar" role="radiogroup" aria-label="Okuyan ses">
+        <div class="ses-kart" data-tur="kadin">
+          <button type="button" class="ses-kart-sec" data-is="sesTur" role="radio" aria-checked="false">
+            <span class="satir-ik"
+              ><svg class="ik" aria-hidden="true"><use href="#i-kullanici" /></svg
+            ></span>
+            <span class="satir-govde"><span class="satir-ad">Kadın sesi</span><span class="satir-alt" data-durum></span></span>
+          </button>
+          <button type="button" class="dugme-ik buyuk dolgu" data-is="sesDinle" aria-label="Kadın sesini dinle"></button>
+        </div>
+        <div class="ses-kart" data-tur="erkek">
+          <button type="button" class="ses-kart-sec" data-is="sesTur" role="radio" aria-checked="false">
+            <span class="satir-ik"
+              ><svg class="ik" aria-hidden="true"><use href="#i-kullanici" /></svg
+            ></span>
+            <span class="satir-govde"><span class="satir-ad">Erkek sesi</span><span class="satir-alt" data-durum></span></span>
+          </button>
+          <button type="button" class="dugme-ik buyuk dolgu" data-is="sesDinle" aria-label="Erkek sesini dinle"></button>
+        </div>
+        <div class="ses-kart" data-tur="telefon">
+          <button type="button" class="ses-kart-sec" data-is="sesTur" role="radio" aria-checked="false">
+            <span class="satir-ik"
+              ><svg class="ik" aria-hidden="true"><use href="#i-cihaz" /></svg
+            ></span>
+            <span class="satir-govde"><span class="satir-ad">Telefonun sesi</span><span class="satir-alt" data-durum></span></span>
+          </button>
+          <button type="button" class="dugme-ik buyuk dolgu" data-is="sesDinle" aria-label="Telefonun sesini dinle"></button>
+        </div>
+      </div>
+      <h3 class="bolum-bas" id="ssHizBas">Konuşma hızı</h3>
+      <div class="bolumlu ses-hiz" id="ssHiz" role="radiogroup" aria-labelledby="ssHizBas">
+        <button type="button" role="radio" aria-checked="false" data-hiz="0.85">Yavaş</button
+        ><button type="button" role="radio" aria-checked="false" data-hiz="1">Normal</button
+        ><button type="button" role="radio" aria-checked="false" data-hiz="1.15">Hızlı</button>
+      </div>
+      <div class="liste ub-4">
+        <label class="satir">
+          <span class="satir-ik"
+            ><svg class="ik" aria-hidden="true"><use href="#i-hoparlor" /></svg
+          ></span>
+          <span class="satir-govde"
+            ><span class="satir-ad">Sesli uyarılar</span
+            ><span class="satir-alt">Yol tarifi, kontrol noktası ve hız uyarılarını okur</span></span
+          >
+          <span class="anahtar"><input type="checkbox" role="switch" id="ssAcik" /><i></i></span>
+        </label>
+      </div>
+      <p class="dipnot ses-kunye">Erkek ve kadın sesi: Pocket TTS Türkçe (WiteTech / Kyutai), CC-BY-4.0. Ses telefonun içinde üretilir.</p>
+    </div>
+  </div>
+</div>

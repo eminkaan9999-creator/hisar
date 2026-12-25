@@ -1,0 +1,455 @@
+/* ───────────── Ana ekran (v261, sabit düzen v264) ─────────────
+   Boşta (body.ev), yukarıdan aşağı dört bölüm, hepsi ekranın iki kenarına yapışık, aralarında boşluk yok: lacivert başlık (selam, hava, hesap,
+   arama), haritanın penceresi, güzergah ve "Yola çık", sekiz iş. Yolda, izlerken ve harita açılınca (body.evh) 31'deki harita ekranı.
+   Harita hep tam ekrandır, burada yalnız penceresi görünür (clip-path): açılınca harita yeniden kurulmaz ve ölçülmez. Pencerenin yeri ölçülür
+   (370): --hh başlığın alt kenarı, --ph alttaki bölümün üstü. Durumu yazan 562 evYaz. */
+.ev-bas,
+.ev-ac,
+.ev-don,
+.ev-is {
+  display: none;
+}
+
+/* ── İşlerin rengi: her ekranda aynıdır, işi yazısını okumadan buldurur (--kr ana ekrandaki kutu, --kn harita ekranındaki simge) ── */
+#anaIzle {
+  --kn: #4fc58c;
+  --kr: linear-gradient(160deg, #3aa673, #1d7a50);
+}
+#bNot {
+  --kn: #7fb0ff;
+  --kr: linear-gradient(160deg, #4a8cf0, #2560c4);
+}
+#anMesaj {
+  --kn: #5fd0c5;
+  --kr: linear-gradient(160deg, #35b8ab, #0f8279);
+}
+[data-is='konak'] {
+  --kr: linear-gradient(160deg, #7a72e0, #4b43b4);
+}
+[data-is='yakit'] {
+  --kr: linear-gradient(160deg, #f39a45, #d06b12);
+}
+[data-is='yt'] {
+  --kr: linear-gradient(160deg, #5ab1e8, #2581bd);
+}
+[data-is='rapor'] {
+  --kr: linear-gradient(160deg, #7b8aa3, #4f5d75);
+}
+[data-is='katil'] {
+  --kr: linear-gradient(160deg, #e0708c, #b03f5f);
+}
+
+:root[data-tema='acik'] #anaIzle {
+  --kn: #1d7a50;
+}
+:root[data-tema='acik'] #bNot {
+  --kn: #2560c4;
+}
+:root[data-tema='acik'] #anMesaj {
+  --kn: #0f7f76;
+}
+
+/* ── Boşta ── */
+body.ev {
+  --gezinme-y: 346px;
+}
+body.ev .ana-ekran {
+  background: var(--yuzey-1);
+}
+/* başlık (harita açıkken de aynı şerit; yalnız selam kalkar) */
+body:is(.ev, .evh) .ust {
+  background: var(--ust-zemin);
+}
+body:is(.ev, .evh) .ust::before {
+  display: none;
+}
+body:is(.ev, .evh) .ev-bas {
+  display: block;
+}
+body.ev .ust {
+  padding: calc(max(var(--ga-ust), 10px) + 6px) max(20px, var(--ga-sag)) 16px max(20px, var(--ga-sol));
+}
+.ev-selam {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  color: #fff;
+}
+.ev-kim {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ev-kim > small {
+  display: flex;
+  flex-wrap: wrap;
+  height: 1.25em;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.25;
+  white-space: pre;
+  color: rgba(255, 255, 255, 0.68);
+}
+.ev-kim > b {
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+}
+.ev-kim.uzun > b {
+  font-size: 19px;
+}
+@media (max-width: 350px) {
+  .ev-kim > b {
+    font-size: 19px;
+  }
+  .ev-kim.uzun > b {
+    font-size: 16px;
+  }
+}
+.ev-kim > b:has(> span) {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-content: flex-end;
+  height: 1.22em;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ev-kim > b > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* yer daralınca önce ad kısalır; üç harfi de sığmıyorsa alt satıra düşüp gizlenir: soyadı bütün kalır */
+.ev-kim > b > span:first-child {
+  flex: 1 1 3em;
+  max-width: max-content;
+  margin-right: 0.26em;
+}
+.ev-selam > .ana-hava {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 6px 0 4px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ev-selam > .ana-hava:active {
+  opacity: 0.7;
+}
+.ev-selam > .ana-hava > svg {
+  width: 28px;
+  height: 28px;
+}
+.ev-selam > .ara-hesap,
+.ev-selam > .ara-hesap > .avatar {
+  width: 44px;
+  height: 44px;
+}
+.ev-selam > .ara-hesap > .avatar {
+  font-size: 16px;
+}
+body.ev .ara-cubuk {
+  height: 50px;
+  margin-top: 14px;
+}
+body.ev .ara-ac {
+  padding-left: 16px;
+}
+/* haritanın penceresi: iki yanda ekranın kenarına dayanır */
+body.ev .ana-harita {
+  clip-path: inset(var(--hh, 212px) 0 var(--ph, 380px));
+}
+/* pencerenin her yeri düğmedir: harita tam ekran açılır; sağ üst köşesine yapışık simge ne işe yaradığını gösterir */
+body.ev .ev-ac {
+  position: absolute;
+  z-index: calc(var(--z-harita-ustu) - 1);
+  inset: var(--hh, 212px) 0 var(--ph, 380px);
+  display: block;
+  container: ev-ac / size;
+}
+.ev-ac > .ik {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 42px;
+  height: 42px;
+  padding: 11px;
+  background: var(--yuzey-1);
+  color: var(--yazi-2);
+  stroke-width: 2;
+}
+.ev-ac:active > .ik {
+  background: var(--yuzey-3);
+}
+/* kartlar haritayı alçaltınca simge ses düğmesinin altında kalmasın */
+@container ev-ac (max-height: 118px) {
+  .ev-ac > .ik {
+    display: none;
+  }
+}
+.ev-ac:focus-visible {
+  outline-offset: -4px;
+}
+/* uyarı şeridi (konum kapalı, konum kaba) pencerenin üstünü boydan boya kaplar */
+body.ev.konumKapali .ev-ac > .ik,
+body.ev .ana-harita:has(#kabaBant:not([hidden])) .ev-ac > .ik {
+  display: none;
+}
+body.ev :is(.hrt-cubuk, .panel-durum) {
+  display: none;
+}
+/* ayrıntılar: burada yalnız söyleyecek bir şeyi varken, güzergahın üstünde tek satır (konuma dair kart, davet edilen araç) */
+body.ev .panel {
+  bottom: calc(var(--gezinme-y) + var(--ga-alt) - 1px);
+  max-height: calc(100% - var(--gezinme-y) - var(--ga-alt) - var(--hh, 212px) - 84px);
+  --sol: 20px;
+  --sag: 20px;
+}
+body.ev .panel-icerik > :not(.arcKart.gor),
+body.ev .panel-dip > .yolBilgi {
+  display: none;
+}
+/* hava (570): yola çıkmadan bilinmesi gereken (burada ya da ileride elverişsiz); "dikkat" harita açılınca yapraktadır */
+body.ev #durSerit:not(:has(.tehlike, .ileri)),
+body.ev #durSerit:has(.tehlike, .ileri):not([hidden]) ~ .ana-yuva {
+  display: none;
+}
+/* birden çok kart varsa yalnız en önemlisi: haritaya yer kalsın (öbürü harita açılınca yapraktadır) */
+body.ev .ana-yuva:has(> #izTeklif) > :not(#izTeklif),
+body.ev .ana-yuva:has(> #asOneri:not([hidden])) > #canliSerit {
+  display: none;
+}
+/* kartlar burada tek satırdır: yazının tamamı harita açılınca yapraktadır */
+body.ev .izle-teklif {
+  padding-block: 6px;
+}
+body.ev .izle-teklif b {
+  font-size: 15px;
+  line-height: 1.22;
+}
+body.ev :is(.izle-teklif > .ik, .izle-teklif-alt, .arcKart .satir-ik, .arcKart .kart-ad > small, .arcKart .dipnot, #arcGorevB, #arcAna) {
+  display: none;
+}
+body.ev .arcKart > .kart {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 20px;
+}
+body.ev .arcKart .kart-bas {
+  flex: 1 1 0;
+  margin: 0;
+}
+body.ev .arcKart .eylemler {
+  display: contents;
+}
+body.ev #arcKatil {
+  padding-inline: 14px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+/* güzergah ve "Yola çık" */
+body.ev .ana-sira {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  height: 142px;
+  padding: 8px max(20px, var(--ga-sag)) 16px max(20px, var(--ga-sol));
+}
+/* güzergahın yanındaki çöp kutusu (155): satırın sağ ucunda durur, yazı altına girmez */
+body.ev .ana-guz-sil:not([hidden]) {
+  position: absolute;
+  top: 8px;
+  right: max(9px, calc(var(--ga-sag) - 11px));
+  z-index: 1;
+  display: grid;
+  height: 56px;
+  color: var(--yazi-3);
+}
+body.ev .ana-guz:has(+ .ana-guz-sil:not([hidden])) {
+  padding-right: 38px;
+}
+/* iki satırlık ad (çıkış, varış) ve altındaki yol, süre tam sığar */
+body.ev .ana-guz {
+  flex: none;
+  height: 56px;
+  min-height: 0;
+}
+body.ev .ana-guz > * {
+  flex: none;
+}
+body.ev .ana-guz > b {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+body.ev .ana-guz.uzun {
+  gap: 0;
+}
+body.ev .ana-guz.uzun > b {
+  font-size: 17px;
+  line-height: 1.18;
+}
+body.ev .ana-guz.uzun > small {
+  font-size: 14px;
+  line-height: 1.15;
+}
+body.ev .ana-guz.uzun > b > .ik {
+  display: block;
+}
+body.ev .ana-guz > small {
+  font-size: 15px;
+}
+body.ev .ana-yol {
+  width: 100%;
+  max-width: none;
+  height: 53px;
+  border-radius: 12px;
+  font-size: 18px;
+}
+/* sekiz iş: ince çizgilerle ayrılmış sabit gözler */
+body.ev .ana-dort {
+  grid-auto-rows: 1fr;
+  height: 204px;
+  gap: 1px;
+  padding: 0;
+  background: var(--cizgi);
+}
+body.ev .ana-dort > .ana-is {
+  display: flex;
+  gap: 6px;
+  background: var(--yuzey-1);
+  font-size: 12.5px;
+  color: var(--yazi-2);
+}
+body.ev .ana-dort > .ana-is[hidden] {
+  display: none;
+}
+body.ev .ana-dort > .ana-is:active {
+  background: var(--yuzey-3);
+}
+body.ev .ana-is > .ana-is-ik {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: var(--kr, linear-gradient(160deg, #2a4a7a, #14294a));
+}
+body.ev .ana-is > .ana-is-ik > .ik {
+  width: 26px;
+  height: 26px;
+  stroke-width: 1.8;
+  color: #fff;
+}
+body.ev .ana-is > .rozet {
+  top: 8px;
+  right: calc(50% - 32px);
+}
+body.ev .ana-is > .sekme-nokta {
+  top: 11px;
+  right: calc(50% - 29px);
+}
+/* ses düğmesi haritanın penceresinde, sağ altta durur: sürüklenmiş yeri burada sayılmaz */
+body.ev .ses-kure {
+  --ka: 14px;
+  --kyan: 14px;
+  top: auto;
+  right: var(--kyan);
+  bottom: calc(var(--kp) + var(--ka));
+  left: auto;
+  width: 54px;
+  height: 54px;
+}
+
+/* ── Harita açıkken (boşta): üst parçada geri ve arama, altta çubuk, güzergah ve dört iş ── */
+body.evh .ust {
+  padding: calc(max(var(--ga-ust), 4px) + 6px) max(var(--b3), var(--ga-sag)) 10px max(2px, var(--ga-sol));
+}
+body.evh .ev-selam {
+  display: none;
+}
+body.evh .ev-bas {
+  position: relative;
+  padding-left: 46px;
+}
+body.evh .ev-don {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  color: #fff;
+}
+body.evh .ev-don:active {
+  opacity: 0.6;
+}
+/* yatayda ana ekran yoktur: dönülecek yer de yoktur */
+@media (orientation: landscape) and (max-height: 540px) {
+  body.evh .ev-don {
+    display: none;
+  }
+  body.evh .ev-bas {
+    padding-left: 10px;
+  }
+}
+
+/* küçük ekran: gözler küçülür, haritaya en az 120 px kalır */
+@media (orientation: portrait) and (max-height: 760px) {
+  body.ev {
+    --gezinme-y: 302px;
+  }
+  body.ev .ust {
+    padding-top: calc(max(var(--ga-ust), 4px) + 4px);
+    padding-bottom: 12px;
+  }
+  body.ev .ev-selam {
+    min-height: 44px;
+  }
+  body.ev .ara-cubuk {
+    height: 46px;
+    margin-top: 8px;
+  }
+  body.ev .ana-sira {
+    height: 130px;
+    padding-top: 6px;
+    padding-bottom: 12px;
+    gap: 6px;
+  }
+  body.ev .ana-yol {
+    height: 50px;
+  }
+  body.ev .ana-dort {
+    height: 172px;
+  }
+  body.ev .ana-dort > .ana-is {
+    gap: 4px;
+    font-size: 12px;
+  }
+  body.ev .ana-is > .ana-is-ik {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+  body.ev .ana-is > .ana-is-ik > .ik {
+    width: 24px;
+    height: 24px;
+  }
+  body.ev .ana-is > .rozet {
+    top: 5px;
+  }
+  body.ev .ana-is > .sekme-nokta {
+    top: 8px;
+    right: calc(50% - 26px);
+  }
+}

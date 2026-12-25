@@ -4,37 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Hisar Tetik Sensör Yükleme</title>
-<meta name="theme-color" content="#0a0e0f">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="favicon-32.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <script type="module" src="https://unpkg.com/esp-web-tools@10.1.1/dist/web/install-button.js?module"></script>
 <style>
-:root{--bg:#0a0e0f;--panel:#11181a;--line:#22302f;--fg:#e4eeec;--muted:#8a9e9b;--accent:#22d3c5;--warn:#f2b33d;--bad:#ef4d55;--good:#3ddc84;
---display:"Chakra Petch","Arial Narrow",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;color-scheme:dark}
+/* Yalın görünüm (uygulamayla aynı): siyah zemin, kenarlıksız gruplar, mavi vurgu; yazı tipi paket içindeki Türkçe Inter. */
+@font-face{font-family:"Hisar Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url("src/fonts/inter-latin-tr.4.001.woff2") format("woff2")}
+:root{--bg:#000000;--panel:#1c1c1e;--panel2:#2c2c2e;--line:#38383a;--fg:#ffffff;--muted:#a6a6ad;--accent:#2997ff;--accent-bg:#0071e3;--warn:#ffd60a;--bad:#ff6961;--good:#30d158;
+--display:"Hisar Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--body:var(--display);--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color-scheme:dark}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15.5px;line-height:1.55}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.5}
 .wrap{max-width:720px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left))}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-h1{font-family:var(--display);letter-spacing:.12em;font-size:21px;margin:0}
-h2{font-family:var(--display);font-size:15px;letter-spacing:.1em;text-transform:uppercase;margin:0 0 10px}
+h1{font-family:var(--display);letter-spacing:-.02em;font-size:30px;font-weight:700;line-height:1.15;margin:0}
+h2{font-family:var(--display);font-size:17px;font-weight:600;margin:0 0 10px}
 a{color:var(--accent)}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:16px}
+.card{background:var(--panel);border-radius:12px;padding:16px;margin-top:16px}
 ol{margin:0;padding-left:22px}
 li{margin:7px 0}
 .install{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
-esp-web-install-button{--esp-tools-button-color:#22d3c5;--esp-tools-button-text-color:#04211f;--esp-tools-button-border-radius:10px}
+esp-web-install-button{--esp-tools-button-color:#0071e3;--esp-tools-button-text-color:#ffffff;--esp-tools-button-border-radius:12px}
 esp-web-install-button:not(:defined) [slot]{display:none}
-.btn{display:inline-block;font:inherit;font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:14px;color:#04211f;background:var(--accent);border:0;border-radius:10px;padding:13px 20px;cursor:pointer}
-.warn{border-left:3px solid var(--warn);padding:10px 12px;background:#141c1d;border-radius:6px}
+.btn{display:inline-block;font:inherit;font-weight:600;font-size:17px;color:#ffffff;background:var(--accent-bg);border:0;border-radius:12px;padding:13px 24px;min-height:50px;cursor:pointer}
+.warn{border-left:3px solid var(--warn);padding:10px 12px;background:var(--panel2);border-radius:10px}
 .bad{border-left-color:var(--bad)}
-.note{color:var(--muted);font-size:13.5px}
-code{font-family:var(--mono);font-size:13px;background:#162023;padding:1px 5px;border-radius:4px}
+.note{color:var(--muted);font-size:14px}
+code{font-family:var(--mono);font-size:14px;background:var(--panel2);padding:1px 5px;border-radius:5px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header><h1>HİSAR TETİK · SENSÖR YAZILIMI</h1><a href="./">← Uygulama</a></header>
+  <header><h1>Sensör yazılımı</h1><a href="./">Hisar Tetik'e dön</a></header>
   <p class="note">M5StickC Plus2'ye HİSAR sensör yazılımını yükler. Bunu <b>bir kez</b> bilgisayardan yapman yeterli; sonraki güncellemeler telefondan (Ayarlar › Sensör bağlantısı › Sensör yazılımı) Bluetooth ile yüklenir. Yazılım hareket sensörünü saniyede 1000 kez okur ve uygulamaya saniyede 200 ölçüm gönderir; bağlantı kısa süre koparsa ölçümleri saklar, kayıp olmaz. Sensörün mikrofonu da dinlenir: kuru tetikte tetiğin tık sesi atış algılamaya yardım eder.</p>
 
   <div class="card">

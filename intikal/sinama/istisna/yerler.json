@@ -1,0 +1,23 @@
+{
+ "kaldirilan": {
+  "araYt": "v247: Ara penceresindeki \"Yol tarifi al\" düğmesi kalktı; yol tarifi yer kartındaki \"Yol tarifi\" düğmesinde ve \"Tümü\"ndedir",
+  "pfOzet": "v256: \"Haritadaki yer simgeleri\" penceresi sadeleşti; seçili tür sayısı listenin başında (23 / 23 tür), uzun açıklama kalktı",
+  "katSek": "v261: \"Yolda / Yakınımda\" sekmesi kalktı: intikalde pencere yalnız kendi yolumdaki yerleri, öbür zamanlarda yakındakileri gösterir (kullanıcı: güzergah dışındakiler beni ilgilendirmiyor)"
+ },
+ "degisen": {
+  "araKapat": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
+  "araYt": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
+  "bdKapat": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
+  "katKapat": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
+  "mAra": "type=\"search\" eklendi (telefon klavyesinde \"Ara\" tuşu); öğe yine metin girdisi, betik sözleşmesi aynı (value, input olayı)",
+  "pdDurak": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
+  "pdKapat": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
+  "pdMola": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
+  "pfKapat": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
+  "pfKaydet": "Yerler süzgecindeki düğme pfUygula oldu (pfKaydet kimliği iki pencerede birden kullanılıyordu); pfKaydet kimliği hesap alanının profil penceresinde (140) kalır",
+  "ytKapat": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
+  "ytKapat2": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı",
+  "ytSw": "type=\"button\" eklendi (ORTAK.md §5: düğmeler <button type=\"button\">); öğe yine düğme, betik sözleşmesi aynı"
+ },
+ "betikDisi": []
+}

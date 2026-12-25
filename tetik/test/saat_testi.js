@@ -3,7 +3,7 @@
 // seri bitince özet (ortalama, iyi atış sayısı, en sık hata, Başla düğmesi), hızlı alıştırmada atış başına bildirim
 // gitmemesi, kapatınca bildirimlerin silinmesi ve hiçbir şey gitmemesi.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep, ROOT } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep, ROOT } = require('./ortak');
 const { execFileSync } = require('child_process');
 const PORT = 8816;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
@@ -16,7 +16,7 @@ const temizle = page => page.evaluate(() => { const l = window.__nativeLog; for 
 
 (async () => {
   execFileSync('python3', [path.join(ROOT, 'tetik', 'build.py'), '--apk']);
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { page, errs, ctx } = await openApp(browser, { port: PORT, url: PAGE_URL, init: [FAKE, NATIVE] });
   await page.route('https://eminkaan9999-creator.github.io/**', rt => rt.fulfill({ status: 404, body: '' }));
   const H = (fn, a) => page.evaluate(fn, a);
@@ -27,7 +27,7 @@ const temizle = page => page.evaluate(() => { const l = window.__nativeLog; for 
   check(kok && /Akıllı saat/.test(kok) && /Kapalı/.test(kok), 'Ayarlar\'da "Akıllı saat · Kapalı" satırı var', kok);
   await page.click('#rtSaat'); await sleep(300);
   const sy = await H(() => ({ t: document.getElementById('pgTitle').textContent, on: document.getElementById('wOn').checked, dis: document.getElementById('wOn').disabled, test: !document.getElementById('wTest').disabled }));
-  check(sy.t === 'Akıllı Saat' && !sy.on && !sy.dis && sy.test, 'Akıllı Saat sayfası açıldı: "Saate gönder" kapalı ve seçilebilir, "Saati dene" açık', sy);
+  check(sy.t === 'Akıllı saat' && !sy.on && !sy.dis && sy.test, 'Akıllı Saat sayfası açıldı: "Saate gönder" kapalı ve seçilebilir, "Saati dene" açık', sy);
   await H(() => { window.__saatIzinYok = true; }); await page.click('#wOn'); await sleep(300);
   const red = await H(() => ({ S: window.__hisar.S.saat, on: document.getElementById('wOn').checked, izin: window.__nativeLog.filter(e => e[0] === 'saatIzin').length, toast: document.getElementById('toast').textContent }));
   check(red.izin === 1 && !red.S && !red.on && /izni verilmedi/.test(red.toast), 'Bildirim izni verilmezse açılmıyor ve nedenini söylüyor', red);

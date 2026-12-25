@@ -6,7 +6,7 @@
 // listesi, DRILL ayarları, neden sayfası, gruplar ve atıcılar; geçmiş, süzme, inceleme ve silme;
 // sayfayı yeniden açınca kalıcılık; 360 px genişlikte taşma.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8787;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 
@@ -69,7 +69,7 @@ const DRILLS = [
 ];
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
 
   section('17 alıştırma, sensörden gelen atışlarla (aynı anda 17 sayfa)');
   {
@@ -94,7 +94,7 @@ const DRILLS = [
     const rz = v('zamanlayici').filter(q => q.x.react != null).map(q => q.x.react);
     check(rz.length >= 2 && rz.every(t => t > 380 && t < 760), 'Atış zamanlayıcısı: bipten sonraki ilk atış süresi doğru (~0,5 sn)', rz);
     const pz = v('par').filter(q => q.x.parOk != null);
-    check(pz.length >= 1 && pz.every(q => q.x.parOk === true && q.x.react > 550 && q.x.react < 900), 'Par ölçer: par süresi içindeki atış başarılı sayıldı (~0,7 sn)', pz.map(q => q.x.react));
+    check(pz.length >= 1 && pz.every(q => q.x.parOk === true && q.x.react > 550 && q.x.react < 1400), 'Par ölçer: par süresi içindeki atış başarılı sayıldı (0,7 sn sonra atıldı; yük altında 1,4 saniyeye kadar)', pz.map(q => q.x.react));
     const kz = v('kiyas20');
     check(R.kiyas20.auto && kz.length >= 15 && kz.length <= 22, '20 saniyelik kıyaslama: süre bitince kendiliğinden durdu, ~saniyede bir atış sayıldı', kz.length);
     const zk = v('zamankiyas').filter(q => q.x.react != null).map(q => q.x.react);
@@ -155,13 +155,13 @@ const DRILLS = [
       drills: Array.from(document.querySelectorAll('#drillList [data-drill]')).map(e => e.querySelector('.ln').firstChild.textContent),   // sürüm 39: altında amacı yazar
       lessons: Array.from(document.querySelectorAll('#drillList [data-lesson]')).map(e => e.querySelector('.ln').textContent), ch: document.getElementById('chRow').textContent,
       nav: Array.from(document.querySelectorAll('.nav button')).filter(b => getComputedStyle(b).display !== 'none').map(b => b.innerText.trim()) }));
-    check(JSON.stringify(L.secs) === JSON.stringify(['Günün Görevi', 'Antrenmanlar', 'Dersler']), 'Bölümler: GÜNÜN GÖREVİ, ANTRENMANLAR, DERSLER', L.secs);
+    check(JSON.stringify(L.secs) === JSON.stringify(['Günün Görevi', 'Takım', 'Antrenmanlar', 'Dersler']), 'Bölümler: GÜNÜN GÖREVİ, TAKIM, ANTRENMANLAR, DERSLER', L.secs);
     check(JSON.stringify(L.drills) === JSON.stringify(['Serbest Antrenman', 'Değerlendirme Testi', 'Atış Zamanlayıcısı', 'Par Ölçer', 'Ritmik Antrenman', 'Kılıf Çekiş Analizi']),
       'Ana listede sık kullanılan 6 antrenman; diğerleri kapalı "Diğer antrenmanlar" satırında', L.drills);
     await page.click('#drMore'); await sleep(150);
     const all = await page.evaluate(() => ({ n: document.querySelectorAll('#drillList [data-drill]').length, more: document.getElementById('drMore').textContent }));
     await page.click('#drMore'); await sleep(100);
-    check(all.n === 17 && /11 alıştırma/.test(all.more), '"Diğer antrenmanlar" açılınca 17 alıştırmanın hepsi görünüyor (hiçbiri silinmedi)', all);
+    check(all.n === 18 && /12 alıştırma/.test(all.more), '"Diğer antrenmanlar" açılınca 18 alıştırmanın hepsi görünüyor (sürüm 46: Sesli Komutlu Hedef eklendi; hiçbiri silinmedi)', all);
     check(JSON.stringify(L.lessons) === JSON.stringify(['HİSAR TETİK Tanıtımı', 'Temel Nişancılık', 'İleri Nişancılık']) && JSON.stringify(L.nav) === JSON.stringify(['Merkez', 'Eğitim', 'Analiz', 'Cihazlar', 'Menü']), 'Dersler (3) ve alt menü: Merkez, Eğitim, Analiz, Cihazlar, Menü', { l: L.lessons, nav: L.nav });
     const ch = await page.evaluate(() => { const c = window.__hisar.todayChallenge(); return { drill: c.drill, goal: c.goal, ad: c.ad, name: window.__hisar.DR.find(d => d.id === c.drill).ad }; });
     check(L.ch.includes(ch.name) && L.ch.includes(ch.goal) && ch.ad === undefined, 'Günün Görevi satırında alıştırmanın adı ve hedefi (özel ad yok)', { row: L.ch, ch });

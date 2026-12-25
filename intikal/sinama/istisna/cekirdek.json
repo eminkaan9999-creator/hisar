@@ -1,0 +1,8 @@
+{
+  "kaldirilan": {},
+  "degisen": {
+    "izKapat": "Arka plan takibi penceresi tasarım sistemine göre kuruldu: kapat düğmesi ortak .p-kapat[data-kapat] oldu ve type=\"button\" aldı. Betik artık bağlamıyor; pencere altyapısı kapatır (düğme, perde, geri tuşu, Esc).",
+    "izIdK": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
+    "izUrlK": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı."
+  }
+}

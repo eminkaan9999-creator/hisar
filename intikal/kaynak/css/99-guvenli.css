@@ -1,0 +1,7 @@
+/* ===== Güvenli mod (js/001): dış servis isteyen öğeler görünmez =====
+   Menü satırları burada değil 560'ta (menu-gizli) gizlenir: gruplar ve menü araması doğru sayar. */
+html.guv #ytDurakBol,
+html.guv [data-normal],
+html:not(.guv) [data-guv] {
+  display: none !important;
+}

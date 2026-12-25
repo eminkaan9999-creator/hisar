@@ -3,7 +3,7 @@
 // grup çapı (atışların yarısı) ve merkez kayması; Türkçe sayı ekleri (%24'ü, %30'unda, %100'ü); boş dönem;
 // uzun dönemde hafta hafta; dokununca değer göstergesi; sayfada hata ve "NaN/undefined" yok.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, sleep } = require('./ortak');
 const PORT = 8813;
 
 // Sayfada: verilen günlere bilinen atışlarla oturum ekler. spec: [{ago, n, sc, tr, ho, h, r, drill}]
@@ -31,7 +31,7 @@ const READ = () => ({
 });
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { ctx, page, errs } = await openApp(browser, { port: PORT });
   const H = (fn, a) => page.evaluate(fn, a);
   const show = async per => { await H(per => { const h = window.__hisar; h.showView('alistirma'); h.showView('gecmis'); const b = document.querySelector(`#perSeg [data-per="${per}"]`); if (b) b.click(); }, per); await sleep(250); return H(READ); };
@@ -86,6 +86,12 @@ const READ = () => ({
     check(G.n === 12 && new RegExp(`Atışlarının yarısı ${dia}° çaplı`).test(g.s) && /25 m'de .* cm/.test(g.s), `Grup çapı = 2 × ortanca uzaklık (${dia}°) ve 25 m'deki karşılığı`, g.s);
     check(/saat 7/.test(g.s), 'Grubun merkezi saat 7 yönünde kaymış: söyleniyor', g.s);
     check(/göre %\d+ daha (sıkı|geniş)|göre aynı/.test(g.s), 'Grup önceki 7 günle karşılaştırılıyor', g.s);
+    // sürüm 51: dairenin dolgusu atış noktalarını örtmemeli (dolgu rengi saydam olmayınca içerideki noktalar görünmüyordu)
+    const gor = await H(() => { const svg = document.querySelector('[data-an="group"] svg'); svg.scrollIntoView({ block: 'center' }); const dots = [...svg.querySelectorAll('circle[r="4"]')]; let ust = 0;
+      for (const d of dots) { const r = d.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (e && e.getAttribute('r') === '4') ust++; }
+      const dolgu = [...svg.querySelectorAll('circle')].findIndex(c => c.getAttribute('fill') && !/^(none|rgba?\(.*,\s*0\))$/.test(c.getAttribute('fill')) && +c.getAttribute('r') > 10), ilk = [...svg.querySelectorAll('circle')].findIndex(c => c.getAttribute('r') === '4');
+      return { n: dots.length, ust, dolgu, ilk }; });
+    check(gor.n === 12 && gor.ust >= gor.n - 1 && gor.dolgu >= 0 && gor.dolgu < gor.ilk, 'Atış noktaları dairenin dolgusunun üstünde: 12 noktanın hepsi görünüyor', gor);
     await H(SEED, [{ ago: 1, n: 3, sc: 80 }]);
     const few = await show(7); const g2 = few.cards.find(c => c.id === 'anGroup');
     check(/en az 5 atış/.test(g2.s) && /şu an 3/.test(g2.s), 'Az atışta grup çizilmiyor, kaç atış gerektiği söyleniyor', g2.s);

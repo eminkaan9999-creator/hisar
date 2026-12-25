@@ -1,0 +1,10 @@
+HİSAR İntikal – vektör harita bileşenleri
+
+maplibre-gl.js  : MapLibre GL JS 5.7.3 — 3-Clause BSD — https://github.com/maplibre/maplibre-gl-js
+gunduz.json,
+gece.json       : OpenFreeMap "Liberty" stilinden türetilmiştir (OSM Liberty / OSM Bright; kod BSD, tasarım CC-BY)
+                  https://github.com/hyperknot/openfreemap-styles
+Karolar, yazı tipleri (Noto Sans, SIL OFL) ve simgeler (Maki, CC0): OpenFreeMap — https://openfreemap.org
+Harita verisi   : © OpenStreetMap katkıda bulunanlar (ODbL); şema © OpenMapTiles (CC-BY)
+
+Haritada görünen atıf: OpenFreeMap © OpenMapTiles Data from OpenStreetMap

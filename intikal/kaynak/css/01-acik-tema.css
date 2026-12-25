@@ -1,0 +1,39 @@
+/* Açık görünüm (v248; renkleri v261): gündüz beyaz yüzeyler, gün batınca kendiliğinden koyu: <html data-tema="acik">
+   (125 temaUygula; Tümü → Ayarlar → Görünüm). Yalnız renk değişkenleri değişir; ölçü ve yerleşim ortaktır. */
+:root[data-tema="acik"]{
+  color-scheme:light;
+  --zemin:#eff2f7;
+  --yuzey-1:#ffffff;
+  --yuzey-2:#f8fafd;
+  --yuzey-3:#eef2f8;
+  --yuzey-4:#dbe2ed;
+  --bolum:#ffffff;
+  --anahtar-z:#b9c3d1;
+  --alinti:rgba(15,27,48,.06);
+  --cizgi:#e4e9f1;
+  --cizgi-2:#cfd8e5;
+  --cizgi-3:#77849a;
+  --yazi:#0f1b30;
+  --yazi-2:#36435a;
+  --yazi-3:#5a6679;
+  --yazi-soluk:#9aa6b7;
+  --koyu:#ffffff;
+  --vurgu:#1f4a85; --vurgu-acik:#173a6b; --vurgu-zemin:rgba(31,74,133,.1);
+  --ana:#1a3763; --ana-dolgu:#1a3763; --ana-yazi:#ffffff;
+  --anahtar-a:#1f4a85; --balon:#dfe9f8;
+  --altin:#7d580d;    --altin-zemin:rgba(196,150,52,.2);
+  --yesil:#157a45;    --yesil-zemin:rgba(21,122,69,.12);     --yesil-dolu:#1c8350;
+  --kehribar:#a84f05; --kehribar-zemin:rgba(214,116,24,.14);
+  --kirmizi:#b9262b;  --kirmizi-zemin:rgba(185,38,43,.1);    --kirmizi-dolu:#c93439;
+  --mavi:#1c5fb4;     --mavi-zemin:rgba(28,95,180,.11);
+  --perde:rgba(10,18,34,.5);
+  --bildirim:#1b2c49;
+  --panel-ort:rgba(255,255,255,.994);
+  --kutu:#f2f5fa; --kutu-golge:inset 0 0 0 1px #d9e1ed;
+  --kuyu:#f1f4f9; --kuyu-golge:inset 0 0 0 1px #dfe6f0;
+  --golge-1:0 1px 2px rgba(16,32,60,.18);
+  --golge-2:0 0 0 .5px rgba(16,32,60,.12),0 1px 2px rgba(16,32,60,.12),0 5px 16px rgba(16,32,60,.18);
+  --golge-3:0 12px 34px rgba(16,32,60,.28);
+}
+:root[data-tema="acik"] .ana-is>.rozet,:root[data-tema="acik"] .rozet{color:#fff}
+:root[data-tema="acik"] :is(.isaret-ad,.arac-plaka){background:rgba(255,255,255,.97);box-shadow:0 1px 4px rgba(16,32,60,.4);color:#0f1b30}

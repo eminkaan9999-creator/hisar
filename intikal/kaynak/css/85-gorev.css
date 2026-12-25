@@ -1,0 +1,115 @@
+/* gorev alanı: emniyet/kontrol formları, izinli intikal başvurusu, Form 110 çıktısı, harekât merkezi
+   Önekler: form- gorev- hm- · Yalnız tasarım değişkenleri (kâğıt çıktısı v220 ölçülerini kendi yerel değişkenleriyle korur) */
+
+/* ── Çok adımlı form: adım şeridi ve sayfalar ── */
+.form-ust{border-bottom:1px solid var(--cizgi)}
+.form-adim-yazi{font-size:var(--y13);font-weight:600;line-height:1.3;color:var(--yazi-2)}
+.form-adim-hata{margin-bottom:var(--b3)}
+.form-durum{margin-top:var(--b3);font-size:var(--y13);line-height:1.4;color:var(--yazi-3)}
+.form-durum:empty{display:none}
+.form-durum-hata{font-weight:600;color:var(--kirmizi)}
+
+/* ── Kontrol maddeleri ── */
+.form-maddeler{display:flex;flex-direction:column;gap:var(--b3)}
+.form-madde{display:flex;flex-direction:column;gap:var(--b2);padding:var(--b3);border:1px solid var(--cizgi);border-radius:var(--kose-2);background:var(--yuzey-2)}
+.form-kotu{border-color:var(--kirmizi);box-shadow:inset 3px 0 0 var(--kirmizi)}
+.form-eksik{border-color:var(--kirmizi)}
+.form-atla{opacity:.75}
+.form-madde-ad{display:flex;align-items:flex-start;gap:var(--b2);font-size:var(--y15);font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.form-madde-no{display:grid;place-items:center;flex:none;min-width:24px;height:24px;padding:0 var(--b1);border-radius:var(--kose-tam);background:var(--yuzey-4);color:var(--yazi-2);font-size:var(--y12);font-weight:700;font-variant-numeric:tabular-nums}
+.form-kotu .form-madde-no{background:var(--kirmizi-zemin);color:var(--kirmizi)}
+.form-hb{margin-top:calc(var(--b1)*-1)}
+
+/* ── Fotoğraf kutuları (form ve görev başvurusu) ── */
+.form-fotolar{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:var(--b2)}
+.form-foto{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--b1);width:100%;aspect-ratio:1;padding:var(--b1);border:1px dashed var(--cizgi-3);border-radius:var(--kose-1);background:var(--yuzey-2);color:var(--yazi-2);overflow:hidden;text-align:center;transition:opacity var(--sure-1)}
+button.form-foto:active{opacity:.75}
+.form-foto>.ik{width:28px;height:28px;stroke-width:1.75}
+.form-foto>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.form-foto-var{border-style:solid;border-color:var(--cizgi-2)}
+.form-foto-ad{position:relative;max-width:100%;font-size:var(--y12);font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.form-foto-var>.form-foto-ad{position:absolute;right:0;bottom:0;left:0;padding:3px var(--b1);background:var(--perde);color:var(--yazi)}
+.form-foto-kap{position:relative}
+.form-foto-sil{position:absolute;top:0;right:0}
+
+/* ── İmzalar ── */
+.form-imzalar{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--b4)}
+.form-imza{display:flex;flex-direction:column;align-items:flex-start;gap:var(--b2)}
+.form-imza-alan{width:100%;height:120px;border-radius:var(--kose-1);background:var(--yuzey-3);box-shadow:0 0 0 1px var(--cizgi-3);touch-action:none;cursor:crosshair}
+.form-imza-resim{width:100%;max-width:360px;aspect-ratio:3;border-radius:var(--kose-0);object-fit:contain}
+@media (min-width:560px){.form-imzalar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ── Ayrıntı: bilgi tablosu, not, galeri ── */
+.form-bilgi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;gap:var(--b3) var(--b4);padding:var(--b3) var(--b4);border:1px solid var(--cizgi);border-radius:var(--kose-2);background:var(--yuzey-2)}
+.form-bilgi:empty{display:none}
+.form-bilgi dt{font-size:var(--y12);font-weight:700;line-height:1.3;letter-spacing:.07em;text-transform:uppercase;color:var(--yazi-3)}
+.form-bilgi dd{font-size:var(--y15);font-weight:600;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.form-bilgi a{display:inline-block;margin:-10px 0;padding:10px 0;color:var(--vurgu-acik);text-decoration:underline}
+.form-bilgi-genis{grid-column:1/-1}
+.form-not-metin{padding:var(--b3) var(--b4);border:1px solid var(--cizgi);border-radius:var(--kose-2);background:var(--yuzey-2);font-size:var(--y15);line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.form-galeri{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:var(--b3)}
+.form-galeri figure{display:flex;flex-direction:column;gap:var(--b1);min-width:0}
+.form-galeri img{width:100%;aspect-ratio:4/3;border-radius:var(--kose-1);background:var(--yuzey-3);object-fit:cover;cursor:zoom-in}
+.form-galeri .form-imza-resim{aspect-ratio:3;object-fit:contain;cursor:default}
+.form-galeri figcaption{font-size:var(--y13);color:var(--yazi-3)}
+
+/* ── Mesajdaki form kartı ── */
+.form-kart{display:flex;flex-direction:column;gap:var(--b2);width:100%;min-width:0;padding:var(--b3);border:1px solid var(--cizgi-2);border-radius:var(--kose-2);background:var(--yuzey-2);color:var(--yazi);text-align:left;transition:opacity var(--sure-1)}
+.form-kart:active{opacity:.8}
+.form-kart-bas{display:flex;align-items:center;gap:var(--b3);min-width:0}
+.form-kart-ad{display:flex;flex-direction:column;flex:1 1 0;gap:2px;min-width:0}
+.form-kart-ad>b{font-size:var(--y15);font-weight:600;line-height:1.3}
+.form-kart-ad>small{font-size:var(--y13);line-height:1.35;color:var(--yazi-3)}
+.form-kart-ozet{min-width:0;font-size:var(--y13);line-height:1.35;color:var(--yazi-2)}
+.form-kart-fotolar{display:flex;gap:var(--b1)}
+.form-kart-fotolar>img{width:48px;height:48px;border-radius:var(--kose-0);background:var(--yuzey-3);object-fit:cover}
+.form-kart-ac{display:flex;align-items:center;justify-content:flex-end;gap:var(--b1);font-size:var(--y13);font-weight:600;color:var(--vurgu-acik)}
+.form-kart-ac>.ik{width:16px;height:16px}
+
+/* ── Görev başvurusu: araç tipi listesi ve bilgi notu ── */
+.gorev-tip-liste{max-height:min(48vh,340px);margin-top:var(--b1);overflow-y:auto;overscroll-behavior:none}
+.gorev-tip-ik{display:grid;place-items:center;flex:none;width:44px;height:32px;color:var(--yazi-2)}
+.gorev-tip-ik>svg{max-width:100%;max-height:100%}
+.gorev-not{min-height:240px;resize:vertical}
+
+/* ── Form 110 kâğıt çıktısı (#baski.kagit): ekranda tam sayfa, kâğıtta yalnız sayfalar; kenar boşluğu v220 gibi tarayıcının olağan 10 mm’si ── */
+/* Ölçüler v220 kâğıdıyla aynı kalsın diye yereldir (Arial 11 px, hücre 10,5 px) */
+.form-baski{--fb-yazi:11px;--fb-hucre:10.5px;--fb-baslik:13px;--fb-not:10px;position:fixed;z-index:calc(var(--z-kritik) - 10);inset:0;padding:0 0 30px;overflow:auto;overscroll-behavior:none}
+.form-baski:focus{outline:0}
+.form-baski-ust{position:sticky;z-index:1;top:0;display:flex;justify-content:flex-end;gap:var(--b2);padding:calc(var(--ga-ust) + var(--b2)) max(var(--b3),var(--ga-sag)) var(--b2) max(var(--b3),var(--ga-sol));border-bottom:1px solid var(--cizgi);background:var(--yuzey-3)}
+.form-baski-sayfa{padding:10px;font:var(--fb-yazi)/1.3 Arial,sans-serif;break-after:page}
+.form-baski-baslik{margin:4px 0 8px;font-size:var(--fb-baslik);line-height:1.3;text-align:center}
+.form-baski-tablo{width:100%;margin:4px 0}
+.form-baski-tablo td,.form-baski-tablo th{padding:3px 4px;border:1px solid var(--yazi);font-size:var(--fb-hucre);vertical-align:top}
+.form-baski-tablo .form-baski-isaret{width:34px;font-size:var(--fb-baslik);font-weight:900;text-align:center}
+.form-baski-uyari{margin:4px 0;font-weight:700;text-align:center}
+.form-baski-not{margin:4px 0;font-size:var(--fb-not)}
+.form-baski-imza{display:block;height:34px;max-width:none;margin-top:2px}
+.form-baski-ariza{height:40px}
+.form-baski-liste{margin:1em 0;padding-left:40px;list-style:decimal}
+@media print{.form-baski{position:static;padding:0;overflow:visible;page:form-baski}@page form-baski{margin:10mm}}
+
+/* ── Harekât merkezi ── */
+.hm-saat{padding-right:var(--b1);font-size:var(--y20);font-weight:700;color:var(--altin)}
+.hm-izgara{display:flex;flex-direction:column;gap:var(--b4)}
+.hm-sayilar{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+.hm-harita{flex:none;height:clamp(240px,42vh,440px);margin:0 calc(-1*var(--kenar));border:solid var(--cizgi);border-width:1px 0}
+.hm-arac .ik{fill:none;stroke-width:2.2}
+.hm-gl{position:absolute;inset:0}
+.hm-gl~#hxMap{background:none}
+.hm-rota{stroke:var(--yol)}
+.hm-rota-kenar{stroke:var(--yol-kenar)}
+.hm-ipucu{padding:var(--b1) 6px;border:0;border-radius:var(--kose-0);background:var(--perde);color:var(--yazi);font:700 var(--y12)/1.2 var(--yazi-ailesi)}
+.hm-ipucu::before{content:none}
+.hm-gizli{visibility:hidden}
+/* yatayda çıkan öneri: haritanın alt kenarında şerit (750) */
+.hm-oner{position:fixed;z-index:var(--z-bant);right:var(--yan,0px);bottom:0;left:0;display:flex;align-items:center;justify-content:center;gap:var(--b2);min-height:48px;padding:6px 16px calc(var(--ga-alt) + 6px);border:0;border-top:1px solid var(--cizgi);background:var(--yuzey-1);color:var(--yazi);font-size:var(--y15);font-weight:600}
+.hm-oner:active{background:var(--yuzey-3)}
+@media (min-width:600px){.hm-sayilar{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Yatay: solda harita sabit, sağda sayılar ve listeler kayar */
+@media (orientation:landscape) and (min-width:640px){
+  .hm-izgara{display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,2fr);grid-template-rows:auto auto 1fr;align-items:start;gap:var(--b3) var(--b4)}
+  .hm-harita{position:sticky;top:0;grid-row:1/span 3;grid-column:1;margin:0;border-width:1px;height:calc(100dvh - var(--ustbaslik-y) - var(--ga-ust) - var(--ga-alt) - var(--b3) - var(--b5))}
+  .hm-sayilar,.hm-araclar,.hm-olaylar{grid-column:2}
+  .hm-sayilar{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

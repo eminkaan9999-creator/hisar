@@ -4,53 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Hisar Tetik Aparat</title>
-<meta name="theme-color" content="#0a0e0f">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-:root{--bg:#0a0e0f;--panel:#11181a;--panel2:#162023;--line:#22302f;--fg:#e4eeec;--muted:#8a9e9b;--accent:#22d3c5;--warn:#f2b33d;--bad:#ef4d55;
---display:"Chakra Petch","Arial Narrow",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;color-scheme:dark}
+/* Yalın görünüm (uygulamayla aynı): siyah zemin, kenarlıksız gruplar, mavi vurgu; yazı tipi paket içindeki Türkçe Inter. */
+@font-face{font-family:"Hisar Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url("src/fonts/inter-latin-tr.4.001.woff2") format("woff2")}
+:root{--bg:#000000;--panel:#1c1c1e;--panel2:#2c2c2e;--line:#38383a;--fg:#ffffff;--muted:#a6a6ad;--accent:#2997ff;--accent-bg:#0071e3;--warn:#ffd60a;--bad:#ff6961;
+--display:"Hisar Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--body:var(--display);--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color-scheme:dark}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.45}
 .wrap{max-width:860px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-h1{font-family:var(--display);letter-spacing:.12em;font-size:22px;margin:0}
+h1{font-family:var(--display);letter-spacing:-.02em;font-size:30px;font-weight:700;line-height:1.15;margin:0}
 a{color:var(--accent)}
-.back{font-size:14px}
+.back{font-size:16px}
 .lead{color:var(--muted);margin:8px 0 0}
-.viewer{position:relative;margin-top:14px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#18292b,#0b1112 70%);touch-action:none}
+.viewer{position:relative;margin-top:14px;border-radius:12px;overflow:hidden;background:var(--panel);touch-action:none}
 .viewer canvas{display:block;width:100%;height:min(62vh,520px)}
-.hint{position:absolute;left:12px;bottom:10px;right:12px;font-size:12px;color:var(--muted);pointer-events:none}
+.hint{position:absolute;left:12px;bottom:10px;right:12px;font-size:14px;color:var(--muted);pointer-events:none}
 .seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.seg button{font:inherit;font-size:13px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 12px;cursor:pointer}
-.seg button[aria-pressed="true"]{color:var(--fg);border-color:var(--accent)}
+.seg button{font:inherit;font-size:15px;color:var(--fg);background:var(--panel);border:0;border-radius:999px;min-height:40px;padding:8px 14px;cursor:pointer}
+.seg button[aria-pressed="true"]{color:#ffffff;background:var(--accent-bg);font-weight:600}
 .seg button:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin-top:10px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--muted);margin-top:10px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 section{margin-top:24px}
-h2{font-family:var(--display);font-size:16px;letter-spacing:.1em;text-transform:uppercase;margin:0 0 10px}
+h2{font-family:var(--display);font-size:22px;font-weight:700;letter-spacing:-.012em;margin:0 0 10px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
-.card h3{margin:0;font-size:15px}
-.card p{margin:0;color:var(--muted);font-size:13.5px}
-.card .spec{font-family:var(--mono);font-size:12px;color:var(--muted)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:#04211f;background:var(--accent);border:0;border-radius:10px;padding:11px 14px;cursor:pointer;margin-top:auto}
+.card{background:var(--panel);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.card h3{margin:0;font-size:17px;font-weight:600}
+.card p{margin:0;color:var(--muted);font-size:14px}
+.card .spec{font-size:14px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:500;font-size:16px;text-decoration:none;color:var(--accent);background:var(--panel2);border:0;border-radius:12px;min-height:46px;padding:10px 14px;cursor:pointer;margin-top:auto}
 ol,ul{margin:0;padding-left:20px}
 li{margin:5px 0}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
+table{width:100%;border-collapse:collapse;font-size:15px}
 td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{color:var(--muted);font-weight:500;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+th{color:var(--muted);font-weight:400;font-size:14px}
 td.m{font-family:var(--mono);white-space:nowrap}
-.warn{border-left:3px solid var(--warn);padding:8px 12px;background:var(--panel);border-radius:6px;color:var(--fg);font-size:13.5px;margin:12px 0 0}
+.warn{border-left:3px solid var(--warn);padding:10px 12px;background:var(--panel);border-radius:10px;color:var(--fg);font-size:15px;margin:12px 0 0}
 .tw{overflow-x:auto}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>HİSAR TETİK · APARAT</h1>
-    <a class="back" href="./">← Uygulamaya dön</a>
+    <h1>Aparat</h1>
+    <a class="back" href="./">Hisar Tetik'e dön</a>
   </header>
   <p class="lead">M5StickC Plus2 sensörü için vidasız aparat sistemi. Sensör kızağına bir kez yapıştırılır; kızak, raydaki adaptöre (tabancada namlu altındaki fener/lazer rayı, tüfekte alt ya da üst ray) ya da şarjör altındaki plakaya "tık" diye geçer. Modeli parmağınla döndür, iki parmakla yakınlaştır.</p>
 

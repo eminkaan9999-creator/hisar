@@ -1,0 +1,167 @@
+/* HİSAR İntikal · tasarım sistemi · 00-temel · Kılavuz: TASARIM.md
+   Koyu tema; açık tema: 01-acik-tema.css · iOS Safari 15+ / Chrome 100+ */
+
+:root{
+  color-scheme:dark;
+  /* Kimlik (v261): lacivert, altın, porselen beyazı (Hisar 360 ailesi). Koyu görünümde yüzeyler siyaha yakın lacivert, vurgu altındır; açık
+     görünümde (01) yüzeyler beyaz ve açık gri mavi, vurgu lacivert, altın ayrıntıdadır. Yüzeyler düzdür (v264): gölge, ışık ve
+     degrade süsü yoktur, parçalar ince çizgi ve ton farkıyla ayrılır */
+  --zemin:#070b13; /* uygulama zemini, kuyu */
+  --yuzey-1:#0f1625; /* panel, pencere, çekmece */
+  --yuzey-2:#162032; /* kart, satır */
+  --yuzey-3:#1d293e; /* arama kutusu, simge kutusu, basılı satır */
+  --yuzey-4:#2b3a54; /* seçili bölüm, ray */
+  --bolum:#374a6a; /* bölümlü seçicide seçili parça */
+  --anahtar-z:#44526a; /* kapalı anahtar */
+  --alinti:rgba(0,0,0,.26); /* balondaki alıntı */
+  --cizgi:#202c41; /* ince ayırıcı */
+  --cizgi-2:#32415a; /* belirgin kenar */
+  --cizgi-3:#6f7e97; /* girdi kenarı (3:1) */
+  /* Yazı */
+  --yazi:#f4f7fc; /* birincil */
+  --yazi-2:#c5cfdf; /* ikincil */
+  --yazi-3:#96a3b8; /* etiket, yer tutucu */
+  --yazi-soluk:#5f6c82; /* yalnız devre dışı ve süs */
+  --koyu:#10151f; /* parlak dolgu üstü yazı */
+  /* Vurgu: tek renk. --vurgu simge ve seçim çizgisi, --vurgu-acik yazı; --ana, --ana-dolgu dolu düğme, --ana-yazi üstündeki yazı */
+  --vurgu:#d9b662; --vurgu-acik:#ecd291; --vurgu-zemin:rgba(217,182,98,.14);
+  --ana:#d9b662; --ana-dolgu:#d9b662; --ana-yazi:#1c1705;
+  /* Altın: komuta tonu ve iki görünümde de aynı kalan ayrıntılar (ses düğmesi, hesap, sürüş bandının dolan kısmı) */
+  --tehlike-dolgu:#c43a3a;
+  --anahtar-a:#b8923f; --balon:#1d3a63; --arac:#1f6a48;
+  --altin:#dcbb6c;    --altin-zemin:rgba(220,187,108,.16); --altin-dolgu:linear-gradient(160deg,#f5e0ab 0%,#dcb964 48%,#b98f39 100%); --altin-yazi:#1c1705;
+  /* Durum renkleri: metin tonu + zemin */
+  --yesil:#5fcd8b;    --yesil-zemin:rgba(95,205,139,.15);     --yesil-dolu:#22935a;
+  --kehribar:#ffa055; --kehribar-zemin:rgba(255,160,85,.15);
+  --kirmizi:#ff8f8a;  --kirmizi-zemin:rgba(255,143,138,.15); --kirmizi-dolu:#cf3b3b;
+  --yol:#3a86ff; --yol-kenar:#0d2c5e; --yol-gec:#46b580; /* haritadaki güzergah: kalan, kenarı, geçilen. Altın denendi: haritanın sarı otoyollarına karışıyor */
+  --mavi-dolu:#2471ea; /* kendi konumum: haritadaki nokta, "Konumuma git" */
+  --mavi:#8abaf0;     --mavi-zemin:rgba(138,186,240,.15);
+  --perde:rgba(3,6,13,.66);
+  --bildirim:#26354f; /* kısa bildirim (toast) zemini, yazısı beyaz */
+  --panel-ort:rgba(15,22,37,.994); /* --yuzey-1; çizim haritayı örten geniş şeritler bir tık saydamdır (31 .gezinme) */
+  --ust-zemin:linear-gradient(180deg,#1c3a68,#12264a); /* üst parçanın ve sayfa başlıklarının laciverti; iki görünümde aynı: telefonun saat ve pil yazısı hep beyazdır */
+  /* kutu: simge kutusu ve ikincil düğme; kuyu: arama ve girdi. Kenarları ince çizgidir */
+  --kutu:#1f2b41; --kutu-golge:inset 0 0 0 1px #2d3b57;
+  --kuyu:#0a101c; --kuyu-golge:inset 0 0 0 1px #253148;
+  /* Sürüş bandı: rengi yalnız durumu söyler (yolda, izlerken, molada, konum kesik); iki görünümde de aynı (31) */
+  --bant-yol:linear-gradient(160deg,#2a5085,#162d52 58%,#0e1d38); --bant-izle:linear-gradient(160deg,#1f7c74,#125650 58%,#0c3f3b); --bant-mola:linear-gradient(160deg,#94611f,#694411 58%,#50330b); --bant-kesik:linear-gradient(160deg,#5a6055,#3e443a 58%,#2f342c);
+  /* eş yükselti çizgileri: sürüş bandı, açılış ve belge başlıklarının dokusu */
+  --kontur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 170' preserveAspectRatio='xMidYMid slice'%3E%3Cpath d='M145 114Q160 110 168 111Q175 112 182 114Q190 117 195 121Q200 125 202 128Q204 130 206 135Q208 140 208 145Q208 150 207 152Q206 155 203 158Q200 160 195 161Q190 162 185 162Q180 161 172 159Q165 156 159 153Q153 150 145 145Q138 140 136 138Q133 135 132 132Q132 130 132 128Q133 125 135 122Q136 120 141 117L145 114M85 134Q95 135 97 137Q98 140 96 142Q94 145 92 146Q90 146 88 146Q85 146 82 145Q80 143 80 140Q80 138 82 136L85 134M365 70Q375 72 378 73Q380 75 382 78Q383 80 384 85Q384 90 382 94Q380 98 377 101Q373 105 369 108Q365 110 360 111Q355 111 352 111Q350 110 348 108Q345 106 343 103Q340 100 339 95Q338 90 338 88Q338 85 340 82Q341 80 344 78Q346 75 351 73Q355 71 360 71L365 70M140 100Q155 99 162 100Q170 101 178 102Q185 104 192 107Q200 110 205 114Q210 118 213 121Q216 125 219 130Q222 135 224 142Q227 150 226 155Q226 160 224 165Q221 170 218 172Q215 175 210 177Q205 178 195 178Q185 178 165 171Q146 165 138 164Q130 163 112 166Q95 170 88 170Q80 169 75 167Q70 165 67 163Q64 160 62 158Q60 155 58 150Q56 145 57 140Q57 135 58 131Q60 127 62 124Q65 121 69 118Q73 115 79 113Q85 111 112 105L140 100M164 190Q140 185 135 185Q130 185 115 187Q100 190 90 189Q80 188 75 187Q70 185 65 182Q60 178 55 172Q49 165 47 158Q45 150 45 142Q45 135 47 128Q50 120 52 116Q55 112 60 107Q65 102 72 98Q80 94 88 91Q95 89 105 88Q115 87 128 87Q140 88 162 92Q185 95 195 98Q205 101 212 105Q220 110 227 120Q234 130 237 138Q241 145 244 152Q247 160 247 168Q247 175 245 180Q242 185 240 188L238 190M345 64Q365 62 372 63Q380 64 385 67Q389 70 392 75Q395 80 396 85Q396 90 395 95Q394 100 392 102Q391 105 385 111Q380 116 375 120Q370 123 365 124Q360 125 358 125Q355 125 350 123Q345 121 340 116Q335 110 332 105Q330 100 327 92Q325 85 325 80Q326 75 328 72Q330 70 337 67L345 64M111 -20Q98 0 95 8Q92 15 91 20Q90 25 89 30Q89 35 90 40Q92 45 96 50Q99 55 110 62Q120 69 130 73Q140 78 155 81Q170 85 192 88Q215 91 220 93Q225 95 228 98Q230 101 238 115Q246 130 253 141Q260 151 268 159Q275 166 285 173Q295 179 302 180Q310 182 315 182Q320 182 325 181Q330 180 332 179Q335 178 340 175Q345 172 348 168Q350 165 351 162Q352 160 352 158Q352 155 350 150Q348 145 342 135Q335 126 325 108Q315 90 306 78Q297 65 297 62Q297 60 300 58Q303 55 309 54Q315 54 342 54Q370 55 379 58Q388 60 392 62Q396 65 400 70Q404 75 412 92L420 110M-20 8Q10 12 22 17Q35 22 45 29Q55 36 59 40Q63 45 64 48Q65 50 66 55Q66 60 65 65Q64 70 53 90Q43 110 40 118Q37 125 36 130Q35 135 35 145Q34 155 37 172L40 190M159 -20Q150 -14 145 -10Q140 -6 134 2Q128 10 125 15Q123 20 122 25Q121 30 122 38Q123 45 125 50Q128 55 130 58Q132 60 139 64Q145 69 155 72Q165 76 178 77Q190 79 200 78Q210 76 218 73Q226 70 231 65Q236 60 240 50Q244 40 245 35Q246 30 246 25Q246 20 244 12Q242 5 236 -2Q231 -10 225 -15L218 -20M293 -20Q286 -5 285 0Q284 5 285 10Q285 15 288 20Q292 25 298 29Q305 33 320 39Q335 44 342 46Q350 47 362 48Q375 50 382 52Q390 54 398 59Q405 64 412 72L420 80M-20 45Q0 48 8 52Q15 55 21 60Q28 65 29 68Q31 70 33 75Q35 80 35 88Q35 95 31 112Q27 130 24 150Q22 170 20 175Q19 180 15 185L11 190M255 80Q265 77 272 77Q280 78 288 81Q295 84 302 91Q310 97 316 106Q321 115 325 125Q328 135 328 140Q328 145 327 148Q326 150 324 152Q322 155 318 157Q315 159 308 160Q300 160 292 158Q285 156 278 152Q270 147 265 141Q260 136 255 128Q250 120 249 115Q247 110 246 105Q246 100 246 95Q247 90 248 87Q250 84 252 82L255 80M313 -20Q307 -5 307 0Q307 5 308 10Q310 15 315 20Q319 25 325 28Q330 32 338 35Q345 38 362 41Q380 44 388 47Q395 49 400 52Q405 55 412 61L420 68M-20 63Q-5 66 2 70Q10 74 14 80Q18 85 20 92Q21 100 21 110Q20 120 18 132Q16 145 13 154Q10 163 8 167Q5 171 2 173Q0 176 -5 178Q-10 181 -15 182L-20 183M180 -11Q195 -10 202 -7Q210 -4 213 -2Q215 0 219 5Q222 10 224 18Q226 25 226 30Q226 35 224 40Q223 45 220 50Q217 55 215 58Q212 60 206 64Q200 67 195 68Q190 70 185 70Q180 70 172 69Q165 67 157 64Q150 60 145 55Q140 50 139 48Q138 45 137 40Q136 35 138 28Q140 20 145 12Q150 5 157 0Q165 -6 172 -8L180 -11M270 90Q280 89 285 90Q290 92 295 95Q300 98 306 104Q311 110 314 118Q318 125 318 130Q318 135 318 138Q317 140 315 142Q314 145 309 147Q305 149 300 149Q295 150 288 147Q280 144 274 140Q269 135 265 130Q262 125 260 120Q258 115 257 110Q257 105 258 102Q258 100 260 98Q261 95 266 92L270 90M330 -20Q325 -10 324 -5Q323 0 324 5Q325 10 328 15Q332 20 335 22Q339 25 344 28Q350 31 372 37Q395 43 402 46Q409 50 414 54L420 58M-20 78Q-5 83 -1 86Q4 90 6 95Q9 100 10 108Q10 115 9 128Q7 140 3 148Q0 155 -5 160Q-10 164 -15 166L-20 168M175 4Q190 3 195 5Q200 7 204 11Q208 15 210 20Q211 25 211 30Q211 35 208 42Q205 49 200 53Q195 57 190 58Q185 60 180 60Q175 60 168 58Q161 55 158 52Q155 50 153 45Q150 40 150 35Q150 30 152 25Q154 20 160 14Q165 9 170 7L175 4M275 99Q280 98 285 99Q290 100 294 103Q298 105 301 109Q305 113 307 116Q308 120 309 125Q310 130 309 132Q308 135 304 138Q300 140 298 141Q295 141 290 139Q285 138 280 135Q275 131 273 128Q270 125 268 120Q266 115 266 112Q266 110 268 106Q270 103 272 101L275 99M346 -20Q340 -10 339 -5Q338 0 339 5Q340 10 343 13Q345 16 352 20Q359 25 379 31Q400 38 410 43L420 48M-20 93Q-10 98 -8 101Q-5 104 -4 107Q-3 110 -2 115Q-1 120 -2 125Q-3 130 -4 135Q-6 140 -8 143Q-10 146 -15 149L-20 152M180 20Q185 20 188 21Q190 22 192 26Q194 30 194 32Q194 35 193 38Q192 40 189 42Q186 45 183 46Q180 46 178 46Q175 46 172 44Q170 43 168 39Q166 35 168 30Q170 25 175 22L180 20M285 109Q290 111 292 112Q295 114 297 117Q298 120 299 122Q299 125 297 127Q295 130 292 130Q290 130 286 127Q282 125 280 122Q278 120 278 118Q278 115 279 113Q280 111 282 110L285 109M420 24Q412 10 408 5Q404 0 398 -5Q392 -10 386 -12Q382 -15 376 -16Q370 -17 367 -16Q363 -15 360 -12Q357 -10 355 -8Q354 -5 354 -2Q353 0 355 5Q357 10 360 12Q362 15 366 17Q370 20 388 25Q405 31 410 32Q415 32 418 32L420 31' fill='none' stroke='%23f3dda0' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  /* Harita işaretleri: yoldaki tabelaların renkleri, iki görünümde de aynı (40 .isr) */
+  --t-zemin:#fff; --t-etiket:rgba(255,255,255,.88); --t-yazi:#18222e; --t-kirmizi:#d8262f; --t-turuncu:#e07b10; --t-mavi:#1f5fbf;
+  /* Yazı ölçeği */
+  --yazi-ailesi:-apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Segoe UI",sans-serif;
+  --y12:12px; --y13:13px; --y15:15px; --y17:17px; --y20:20px; --y24:24px; --y32:32px; --y44:44px;
+  /* Boşluk: 4'ün katları */
+  --b1:4px; --b2:8px; --b3:12px; --b4:16px; --b5:20px; --b6:24px; --b8:32px;
+  --kenar:16px; /* sayfa ve pencere yan boşluğu */
+  /* Köşe */
+  --kose-0:9px; --kose-1:15px; --kose-2:20px; --kose-tam:999px;
+  /* Gölge: haritadaki işaretler ve ses düğmesi (haritanın her renginde seçilsinler) */
+  --golge-1:0 1px 2px rgba(0,0,0,.4);
+  --golge-2:0 1px 2px rgba(0,0,0,.36),0 4px 14px rgba(0,0,0,.38);
+  --golge-3:0 10px 30px rgba(0,0,0,.5);
+  /* Ölçüler */
+  --dokun:44px; --ustbaslik-y:56px; --gezinme-y:60px; --pencere-en:560px;
+  /* Güvenli alan */
+  --ga-ust:env(safe-area-inset-top,0px); --ga-alt:env(safe-area-inset-bottom,0px);
+  --ga-sol:env(safe-area-inset-left,0px); --ga-sag:env(safe-area-inset-right,0px);
+  /* Hareket: yalnız transform ve opacity */
+  --sure-1:120ms; --sure-2:200ms; --sure-3:320ms;
+  --egri:cubic-bezier(.32,.72,0,1);
+  /* Katman sırası. Pencere: --z-pencere + --kat (betik verir) */
+  --z-harita-ustu:900; --z-panel:910; --z-gezinme:920; --z-bant:930; --z-cekmece:940;
+  --z-pencere:1000; --z-kritik:1800; --z-toast:1900; --z-acilis:2000;
+}
+
+/* ── Sıfırlama ── */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+/* Parmakla çekince sayfanın tamamı lastik gibi esnemez (v264). Safari bu kuralı gövdeden değil kökten okur: yalnız gövdede yazılıyken iPhone'da
+   ekranın neresinden çekilse bütün menüler parmakla birlikte oynuyordu. touch-action eski iPhone'lar içindir; kaydırılan alan (overflow) kaydırmayı
+   kendisi için yeniden açar. Kaydırılan her alanda da overscroll-behavior:none yazar: liste ucunda durur (denet.mjs bakar) */
+html,body{height:100%;margin:0;overscroll-behavior:none}
+html{touch-action:none}
+/* iPhone, ana ekrana eklenmiş uygulamayı durum çubuğu kadar kısa açabiliyor (WebKit 301994): ekranın altında boş şerit kalıyordu. 100vh
+   orada tam ekrandır: kök o boyda olunca iOS görünen alanı da büyütür. Büyütmezse 005 .kisa-ekran koyar. Yerleşim köke bağlı değildir. */
+@media (display-mode:standalone),(display-mode:fullscreen){html:not(.kisa-ekran){height:100vh}}
+body{background:var(--zemin);color:var(--yazi);font:400 var(--y15)/1.4 var(--yazi-ailesi);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure{margin:0}
+h1,h2,h3,h4{font-size:inherit;font-weight:700;line-height:1.25}
+ul,ol{padding:0;list-style:none}
+a{color:inherit;text-decoration:none}
+img,svg,video,canvas{display:block}
+img,video{max-width:100%}
+table{border-collapse:collapse}
+button,input,select,textarea{margin:0;font:inherit;color:inherit;letter-spacing:inherit}
+button{padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--vurgu-acik);outline-offset:2px}
+
+/* ── Simge ── */
+.ik{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.ik-16{width:16px;height:16px;stroke-width:2.1}
+.ik-20{width:20px;height:20px}
+.ik-32{width:32px;height:32px;stroke-width:1.6}
+.ik.dolgulu{fill:currentColor}
+
+/* ── Ton sınıfları ── */
+.vurgu{--ton:var(--vurgu-acik);--ton-z:var(--vurgu-zemin)}
+.olumlu{--ton:var(--yesil);--ton-z:var(--yesil-zemin)}
+.uyari{--ton:var(--kehribar);--ton-z:var(--kehribar-zemin)}
+.tehlike{--ton:var(--kirmizi);--ton-z:var(--kirmizi-zemin)}
+.bilgi{--ton:var(--mavi);--ton-z:var(--mavi-zemin)}
+.komuta{--ton:var(--altin);--ton-z:var(--altin-zemin)}
+
+/* ── Yazı ── */
+.baslik-0{font-size:var(--y32);font-weight:700;line-height:1.1;letter-spacing:-.022em}
+.baslik-1{font-size:var(--y24);font-weight:700;line-height:1.2;letter-spacing:-.018em}
+.baslik-2{font-size:var(--y20);font-weight:650;line-height:1.25;letter-spacing:-.012em}
+.baslik-3{font-size:var(--y17);font-weight:600;line-height:1.3}
+.ustyazi{font-size:var(--y13);font-weight:600;line-height:1.3;color:var(--yazi-3)}
+.aciklama{font-size:var(--y15);line-height:1.45;color:var(--yazi-2)}
+.dipnot{font-size:var(--y13);line-height:1.4;color:var(--yazi-3)}
+.aciklama b,.dipnot b{font-weight:600;color:var(--yazi)}
+.metin-2{color:var(--yazi-2)}
+.metin-3{color:var(--yazi-3)}
+.ton-yazi{color:var(--ton,inherit)}
+.sayi{font-variant-numeric:tabular-nums}
+
+/* ── Yardımcılar ── */
+.gorunmez{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.kes{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kes-2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.yigin{display:flex;flex-direction:column;gap:var(--b3)}
+.yigin.dar{gap:var(--b2)}
+.yigin.ferah{gap:var(--b5)}
+.sira{display:flex;align-items:center;gap:var(--b2)}
+.sira.iki-uc{justify-content:space-between}
+.sira.sarmali{flex-wrap:wrap}
+.esnek{flex:1 1 0;min-width:0}
+.izgara-2,.izgara-3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--b3)}
+.izgara-3{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--b2)}
+.ub-0{margin-top:0}.ub-1{margin-top:var(--b1)}.ub-2{margin-top:var(--b2)}.ub-3{margin-top:var(--b3)}.ub-4{margin-top:var(--b4)}.ub-6{margin-top:var(--b6)}
+.ortali{text-align:center}
+
+/* ── Ortak hareket ── */
+@keyframes don{to{transform:rotate(360deg)}}
+@keyframes nabiz{from{transform:scale(1);opacity:.75}to{transform:scale(var(--nabiz,2.6));opacity:0}}
+@keyframes soluk{to{opacity:.4}}
+@keyframes belir{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+/* ── Kâğıt (.kagit: açık zeminli belge) ve yazdırma (.yazdirma: kâğıda çıkmaz) ── */
+.kagit{--zemin:#fff;--yuzey-1:#fff;--yuzey-2:#fff;--yuzey-3:#eef1f5;--yuzey-4:#e3e8ef;--cizgi:#d5dbe3;--cizgi-2:#c3ccd7;--cizgi-3:#7e8b9c;--yazi:#141a23;--yazi-2:#3c4756;--yazi-3:#5b6777;
+  --kirmizi:#b4232c;--yesil:#18794e;--kehribar:#9a4500;--mavi:#1f5fa3;--altin:#7f6029;--vurgu-acik:#0a6c65;
+  padding:var(--b6);background:#fff;color:var(--yazi);font-size:14px;line-height:1.5}
+@media print{
+  @page{margin:14mm}
+  :root{color-scheme:light}
+  html,body{height:auto;background:#fff}
+  body.baskiModu>:not(.kagit),.yazdirma{display:none!important}
+  .kagit{position:static;padding:0;overflow:visible}
+  .kagit tr,.kagit li{break-inside:avoid}
+}

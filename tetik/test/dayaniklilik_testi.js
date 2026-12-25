@@ -1,7 +1,7 @@
 // Dayanıklılık testi: uzun gerçek atış oturumu (250 atış, ~12 dk sanal saat, ham kayıt açık) — bütün atışlar algılanıyor mu,
 // yön doğru mu, işleme hızı sabit mi, oturum kaydedilip geri okunuyor mu, ekranlar açılıyor mu.
 'use strict';
-const { serve, check, section, finish, openApp, chromium } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici } = require('./ortak');
 const PORT = 8798;
 function pageSide(scn) {
   const H = window.__hisar, P = H.proc;
@@ -65,7 +65,7 @@ function pageSide(scn) {
   return { shots, N, tam, blok, kayit, yeniden, ham, ekran, toast: document.querySelector('#toast').hidden ? '' : document.querySelector('#toast').textContent };
 }
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { ctx, page, errs } = await openApp(browser, { port: PORT });
   const r = await page.evaluate(pageSide, { ad: 'dayaniklilik', yuz: 'asagi', kayma: [4, 3, 4] });
   section('Uzun gerçek atış oturumu: 250 atış (~12 dk), ham kayıt açık');

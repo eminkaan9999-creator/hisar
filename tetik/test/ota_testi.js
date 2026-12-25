@@ -2,7 +2,7 @@
 // Normal güncelleme, kaybolan parça (geri sarma), takılma (sensör ikinci kez uyarmaz → yoklama), kaybolan onaylar,
 // kaybolan son onay ve "tamam" yanıtı, CRC hatası, bozuk indirme, kopmada kendiliğinden yeniden deneme, hep kopma, vazgeçme.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep, ROOT } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep, ROOT } = require('./ortak');
 const PORT = 8784;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 const BIN = path.join(ROOT, 'tetik', 'firmware');
@@ -29,7 +29,7 @@ async function startOta(page) { await page.click('#otaGo'); await sleep(200); aw
 const BITTI = () => /Tamam\. Sensör yeni yazılımla/.test((document.getElementById('sbFw') || {}).textContent || '');
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
 
   section('Normal güncelleme (sürüm 2 → 3)');
   { const { ctx, page, errs } = await setup(browser);

@@ -1,0 +1,15 @@
+/* hesap alanının ekrana özel kuralları (önek ve kurallar: TASARIM.md) */
+/* durum satırı: form altındaki ilerleme / hata yazısı; boşken yer kaplamaz */
+.hsp-durum{font-size:var(--y15);font-weight:600;line-height:1.4;color:var(--ton,var(--yazi-2))}
+.hsp-durum:empty{display:none}
+/* sekme rozeti (karar bekleyen başvuru) yazıya yapışmasın */
+.hsp-sekmeler>button>.rozet{margin-inline-start:var(--b2)}
+/* yönetim: özellik satırı, sağında kimin göreceği */
+.yon-oge{padding-right:var(--b2);font-size:var(--y15)}
+.yon-boluk{padding:var(--b3)}
+/* rehber: satırın gövdesi ayrı düğme (sohbet aç), yanında yıldız */
+.rhb-satir{padding-block:0;padding-right:var(--b2)}
+.rhb-kisi{display:flex;align-items:center;align-self:stretch;flex:1 1 0;gap:var(--b3);min-width:0;padding-block:var(--b2);color:inherit;text-align:left}
+.rhb-satir:active,.rhb-grup>.satir:active{background:var(--yuzey-3)}
+.rhb-dolu{fill:currentColor}
+.rhb-grup+.rhb-grup{margin-top:var(--b2)}

@@ -6,7 +6,7 @@
 // nişan süresi (silahı kaldırmadan atışa) ve önceden başlayan hareket (kovalama) da ölçülür.
 // Rastgelelik sabit tohumlu: sonuç her çalıştırmada aynı.
 'use strict';
-const { serve, check, section, finish, openApp, chromium } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici } = require('./ortak');
 const PORT = 8789;
 
 // ---------------------------------------------------------------- sayfada çalışan simülatör
@@ -228,7 +228,7 @@ function evaluate(R) {
 }
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { page, errs } = await openApp(browser, { port: PORT });
   const R = await page.evaluate(pageSide);
   const E = evaluate(R);

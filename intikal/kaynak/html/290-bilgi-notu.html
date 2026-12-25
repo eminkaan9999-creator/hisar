@@ -1,0 +1,117 @@
+<div class="ov" id="ovNot" data-tur="tam">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="notBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="notBaslik">Bilgi notu</h2>
+      <button type="button" class="p-kapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-sabit">
+      <div class="sekmeler" role="tablist" aria-label="Not türü">
+        <button type="button" role="tab" class="on" aria-selected="true" aria-controls="notIntikal" id="notSkIntikal" data-sekme="intikal">İntikal notu</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="notOlay" id="notSkOlay" data-sekme="olay">Başka olay</button>
+      </div>
+    </div>
+    <div class="p-govde">
+      <div class="yigin ferah" id="notIntikal" role="tabpanel" aria-labelledby="notSkIntikal">
+        <div class="liste not-nb uyari" id="nbKart" hidden>
+          <button type="button" class="satir" id="nbBas" aria-expanded="false" aria-controls="nbIc">
+            <span class="satir-ik"><svg class="ik" aria-hidden="true"><use href="#i-kalem"/></svg></span>
+            <span class="satir-govde"><span class="satir-ad" id="nbOz"></span><span class="satir-alt">Personel sayısı, komutan, telefon, plaka</span></span>
+            <b class="not-nb-ok" id="nbOk">Doldur</b>
+          </button>
+          <div class="form not-nb-ic" id="nbIc" hidden></div>
+        </div>
+
+        <div class="yigin ferah not-canli">
+          <div class="bildiri uyari" id="notYcn" hidden><svg class="ik" aria-hidden="true"><use href="#i-konumum"/></svg><div><span id="notYcnYazi"></span><button type="button" class="dugme ana kucuk not-ycn-dugme" id="notYcnB">YÇN burası olsun</button></div></div>
+          <div class="bildiri uyari" id="notTahmin" hidden><svg class="ik" aria-hidden="true"><use href="#i-uyari"/></svg><div id="notTahminYazi"></div></div>
+          <div class="sira not-tn">
+            <div class="esnek"><span class="ustyazi">Not sırası</span><b class="not-tn-ad" id="tnYaz"></b></div>
+            <button type="button" class="dugme-ik dolgu" id="tnEksi" aria-label="Tamamlayıcı not numarasını azalt"><svg class="ik" aria-hidden="true"><use href="#i-eksi"/></svg></button>
+            <button type="button" class="dugme-ik dolgu" id="tnArti" aria-label="Tamamlayıcı not numarasını artır"><svg class="ik" aria-hidden="true"><use href="#i-arti"/></svg></button>
+          </div>
+          <div class="kagit not-on" id="notOn" aria-label="Gidecek bilgi notu"></div>
+          <img class="not-gorsel" id="notImg" alt="Anlık intikal durumu görseli" hidden>
+          <details class="acilir not-duz" id="notDuz">
+            <summary>Maddeleri düzelt</summary>
+            <div class="acilir-ic yigin">
+              <div class="liste" id="mList"></div>
+              <button type="button" class="dugme tam" id="mEkle"><svg class="ik" aria-hidden="true"><use href="#i-arti"/></svg>Madde ekle</button>
+              <div class="alan">
+                <label class="alan-ad" for="esTxt">Başka telefondan gönderilen not</label>
+                <textarea class="girdi" id="esTxt" rows="4" placeholder="Komutanım, … Arz ederim." autocomplete="off" spellcheck="false"></textarea>
+                <p class="alan-not">En son gönderilen bilgi notunu yapıştırın. Maddeler aynen alınır, yeni maddeler onun devamına eklenir.</p>
+              </div>
+              <button type="button" class="dugme" id="esBtn"><svg class="ik" aria-hidden="true"><use href="#i-degistir"/></svg>Bu notla eşitle</button>
+            </div>
+          </details>
+          <textarea id="notTxt" readonly hidden></textarea>
+        </div>
+
+        <div class="yigin ferah not-arsiv" id="notYeni">
+          <p class="aciklama">Rotaya göre hazırlandı: çıkış, geçilen kontrol noktaları ve saatleri, varış. Gerekirse metne dokunup düzeltin.</p>
+          <div class="alan">
+            <label class="alan-ad" for="nyOtoMetin">Bilgi notu</label>
+            <textarea class="girdi not-metin" id="nyOtoMetin" rows="14" spellcheck="false"></textarea>
+          </div>
+          <div class="eylemler">
+            <button type="button" class="dugme" id="nyOtoKopya"><svg class="ik" aria-hidden="true"><use href="#i-kopyala"/></svg>Kopyala</button>
+            <button type="button" class="dugme ana" id="nyOtoPaylas"><svg class="ik" aria-hidden="true"><use href="#i-paylas"/></svg>Paylaş</button>
+          </div>
+          <button type="button" class="dugme tam" id="nyOtoKonvoy"><svg class="ik" aria-hidden="true"><use href="#i-mesaj"/></svg>Konvoya mesaj olarak gönder</button>
+          <button type="button" class="dugme sessiz tam" id="nyRota"><svg class="ik" aria-hidden="true"><use href="#i-yenile"/></svg>Rotaya göre yeniden oluştur</button>
+          <div class="yigin" id="nyGorsel" hidden>
+            <span class="ustyazi">Görsel · yazıdan sonra aynı kişiye gönderin</span>
+            <img class="not-gorsel" id="nyOtoImg" alt="İntikal durumu görseli">
+            <button type="button" class="dugme tam" id="nyOtoGorsel"><svg class="ik" aria-hidden="true"><use href="#i-fotograf"/></svg>Görseli gönder</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="yigin ferah" id="notOlay" role="tabpanel" aria-labelledby="notSkOlay" hidden>
+        <div class="form">
+          <div class="alan">
+            <label class="alan-ad" for="nyOlay">Olay</label>
+            <input class="girdi" id="nyOlay" autocomplete="off" enterkeyhint="next" placeholder="ör. Nizamiye bölgesi boyama faaliyeti">
+          </div>
+          <div class="alan">
+            <label class="alan-ad" for="nyYer">Olay yeri</label>
+            <div class="girdi-kap">
+              <input class="girdi" id="nyYer" autocomplete="off" enterkeyhint="next">
+              <button type="button" class="dugme kucuk" id="nyBurada"><svg class="ik" aria-hidden="true"><use href="#i-konumum"/></svg>Bulunduğum yer</button>
+            </div>
+          </div>
+          <div class="alan">
+            <label class="alan-ad" for="nyTarih">Olay tarihi <small>(tarih-saat grubu)</small></label>
+            <div class="girdi-kap">
+              <input class="girdi" id="nyTarih" autocomplete="off" autocapitalize="characters" enterkeyhint="next">
+              <button type="button" class="dugme kucuk" id="nySimdi"><svg class="ik" aria-hidden="true"><use href="#i-saat"/></svg>Şimdi</button>
+            </div>
+          </div>
+          <div class="alan">
+            <label class="alan-ad" for="nyOzet">Olay özeti <small>(her satır bir madde)</small></label>
+            <textarea class="girdi" id="nyOzet" rows="5" placeholder="Faaliyet icra edilmiştir.&#10;Herhangi bir vukuat meydana gelmemiştir."></textarea>
+          </div>
+          <button type="button" class="dugme ana tam" id="nyOlustur"><svg class="ik" aria-hidden="true"><use href="#i-belge"/></svg>Notu oluştur</button>
+        </div>
+        <div class="yigin" id="nyCikti" hidden>
+          <span class="ustyazi">Hazırlanan not</span>
+          <pre class="kagit not-on" id="nyMetin"></pre>
+          <div class="eylemler">
+            <button type="button" class="dugme" id="nyKopya"><svg class="ik" aria-hidden="true"><use href="#i-kopyala"/></svg>Kopyala</button>
+            <button type="button" class="dugme ana" id="nyPaylas"><svg class="ik" aria-hidden="true"><use href="#i-paylas"/></svg>Paylaş</button>
+          </div>
+          <button type="button" class="dugme tam" id="nyKonvoy"><svg class="ik" aria-hidden="true"><use href="#i-mesaj"/></svg>Konvoya mesaj olarak gönder</button>
+          <button type="button" class="dugme sessiz tam" id="notOlayYeni"><svg class="ik" aria-hidden="true"><use href="#i-sifirla"/></svg>Yeni not için temizle</button>
+        </div>
+      </div>
+      <div id="notSek" hidden></div>
+    </div>
+    <footer class="p-alt dikey not-canli" id="notAlt">
+      <div class="eylemler">
+        <button type="button" class="dugme ana buyuk" id="nPaylas">Notu gönder</button>
+        <button type="button" class="dugme buyuk" id="notGorselGonder">Görseli gönder</button>
+      </div>
+      <p class="dipnot ortali" id="nAdim">Önce notu, sonra aynı kişiye görseli gönderin; satırlar bozulmaz.</p>
+    </footer>
+  </div>
+</div>

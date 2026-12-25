@@ -1,0 +1,138 @@
+<!-- Mesajlar: sohbet listesi (#msjListeV) ve konuşma (#msjKonusV) aynı tam ekran pencerede -->
+<div class="ov" id="ovMsj" data-tur="tam">
+  <div class="sheet" id="msjKok" role="dialog" aria-modal="true" aria-labelledby="msjListeBas">
+    <section class="msj-gorunum" id="msjListeV">
+      <header class="p-bas">
+        <h2 class="p-baslik" id="msjListeBas">Mesajlar</h2>
+        <div class="p-ek">
+          <button type="button" class="dugme-ik" id="msjYeniB" aria-label="Yeni sohbet"><svg class="ik" aria-hidden="true"><use href="#i-kalem"/></svg></button>
+        </div>
+        <button type="button" class="p-kapat" id="msjKapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+      </header>
+      <div class="p-sabit">
+        <div class="bildiri bilgi" id="msjGiris" hidden>
+          <svg class="ik" aria-hidden="true"><use href="#i-bilgi"/></svg>
+          <div><b>Hesabınızla giriş yapın.</b> Konvoya yazılanları okuyabilirsiniz; mesaj yazmak ve size özel mesajları görmek için giriş gerekir.
+            <div class="eylemler msj-giris-eylem"><button type="button" class="dugme kucuk ana" id="msjGirisB">Giriş yap</button></div>
+          </div>
+        </div>
+        <label class="girdi-kap ara-kap" id="msjAraK"><svg class="ik" aria-hidden="true"><use href="#i-ara"/></svg><input class="girdi" id="msjAra" type="search" placeholder="Kişi ya da mesaj ara" autocomplete="off" enterkeyhint="search" aria-label="Kişi ya da mesaj ara"></label>
+        <div class="cipler" id="msjSuz" role="group" aria-label="Sohbetleri süz">
+          <button type="button" class="cip" data-s="tum" aria-pressed="true">Tümü</button>
+          <button type="button" class="cip" data-s="konvoy" aria-pressed="false">Konvoy</button>
+          <button type="button" class="cip" data-s="bireysel" aria-pressed="false">Kişiler</button>
+          <button type="button" class="cip" data-s="okunmamis" aria-pressed="false">Okunmamış</button>
+        </div>
+      </div>
+      <div class="p-govde">
+        <div class="msj-liste" id="msjSohbetler"></div>
+        <button type="button" class="dugme sessiz tehlike kucuk msj-temiz" id="msjTemiz" hidden><svg class="ik" aria-hidden="true"><use href="#i-cop"/></svg><span id="msjTemizY">Bütün mesajları temizle</span></button>
+      </div>
+    </section>
+    <section class="msj-gorunum" id="msjKonusV" hidden>
+      <header class="p-bas">
+        <button type="button" class="p-geri" id="msjGeri" aria-label="Sohbetlere dön"><svg class="ik" aria-hidden="true"><use href="#i-geri"/></svg></button>
+        <span class="avatar kucuk" id="msjAv" aria-hidden="true"></span>
+        <h2 class="p-baslik" id="msjKonusBas"><b class="msj-bas-ad kes" id="msjBaslik"></b><small class="msj-bas-alt kes" id="msjAlt"></small></h2>
+        <div class="p-ek">
+          <button type="button" class="dugme-ik" id="msjKonumB" aria-label="Aracın konumu" hidden><svg class="ik" aria-hidden="true"><use href="#i-konum"/></svg></button>
+          <button type="button" class="dugme-ik" id="msjAraB" aria-label="Sohbette ara"><svg class="ik" aria-hidden="true"><use href="#i-ara"/></svg></button>
+        </div>
+        <button type="button" class="p-kapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+      </header>
+      <div class="p-sabit" id="msjKonusSabit" hidden>
+        <div class="girdi-kap ara-kap" id="thAra" hidden>
+          <svg class="ik" aria-hidden="true"><use href="#i-ara"/></svg>
+          <input class="girdi" id="thAraIn" type="search" placeholder="Sohbette ara" autocomplete="off" enterkeyhint="search" aria-label="Sohbette ara">
+          <span class="sayi dipnot msj-ara-say" id="thAraSay" aria-live="polite">0/0</span>
+          <button type="button" class="dugme-ik" id="thAraY" aria-label="Önceki eşleşme"><svg class="ik" aria-hidden="true"><use href="#i-yukari"/></svg></button>
+          <button type="button" class="dugme-ik" id="thAraA" aria-label="Sonraki eşleşme"><svg class="ik" aria-hidden="true"><use href="#i-asagi"/></svg></button>
+          <button type="button" class="dugme-ik" id="thAraX" aria-label="Aramayı kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+        </div>
+        <div class="msj-pin" id="msjPin" hidden></div>
+      </div>
+      <div class="msj-akis-kap">
+        <div class="p-govde sohbet msj-akis" id="msjAkis" role="log" aria-label="Mesajlar"></div>
+        <button type="button" class="msj-asagi" id="msjAsagi" hidden><svg class="ik" aria-hidden="true"><use href="#i-asagi"/></svg>Son mesajlara in<b class="rozet"></b></button>
+      </div>
+      <div class="msj-hizli" id="msjHizli">
+        <div class="cipler" role="group" aria-label="Hızlı yanıtlar">
+          <button type="button" class="cip msj-konum-cip" data-is="konum"><svg class="ik" aria-hidden="true"><use href="#i-konum"/></svg>Konumumu gönder</button>
+          <button type="button" class="cip" data-h="Anlaşıldı">Anlaşıldı</button>
+          <button type="button" class="cip" data-h="Tamam, devam ediyoruz">Devam ediyoruz</button>
+          <button type="button" class="cip" data-h="Mola veriyoruz">Mola veriyoruz</button>
+          <button type="button" class="cip" data-h="Göreve çıkıyoruz">Göreve çıkıyoruz</button>
+          <button type="button" class="cip" data-h="Vardık">Vardık</button>
+        </div>
+      </div>
+      <div class="msj-yanit" id="msjYt" hidden>
+        <svg class="ik" aria-hidden="true"><use href="#i-yanitla"/></svg>
+        <div class="msj-yanit-ic"><b id="msjYtAd"></b><span class="kes" id="msjYtOz"></span></div>
+        <button type="button" class="dugme-ik" id="msjYtX" aria-label="Yanıtı iptal et"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+      </div>
+      <form class="yazma" id="msjYaz">
+        <button type="button" class="dugme-ik" id="msjFotoB" aria-label="Fotoğraf gönder"><svg class="ik" aria-hidden="true"><use href="#i-kamera"/></svg></button>
+        <input type="file" id="msjFotoIn" accept="image/*" hidden>
+        <textarea class="girdi msj-gir" id="msjGir" rows="1" maxlength="2000" placeholder="Mesaj" aria-label="Mesaj" enterkeyhint="send"></textarea>
+        <button type="submit" class="dugme-ik ana" id="msjGonder" aria-label="Gönder" hidden><svg class="ik" aria-hidden="true"><use href="#i-gonder"/></svg></button>
+        <button type="button" class="dugme-ik ana" id="msjMik" aria-label="Sesli mesaj kaydet"><svg class="ik" aria-hidden="true"><use href="#i-mikrofon"/></svg></button>
+      </form>
+      <div class="yazma msj-kayit" id="sesKayit" hidden>
+        <button type="button" class="dugme-ik" id="skIptal" aria-label="Kaydı sil"><svg class="ik" aria-hidden="true"><use href="#i-cop"/></svg></button>
+        <span class="nokta tehlike canli" aria-hidden="true"></span>
+        <b class="sayi" id="skSure">0:00</b>
+        <span class="dalga" id="skDalga" aria-hidden="true"></span>
+        <small class="dipnot" id="skSinir"></small>
+        <button type="button" class="dugme-ik ana" id="skGonder" aria-label="Sesli mesajı gönder"><svg class="ik" aria-hidden="true"><use href="#i-gonder"/></svg></button>
+      </div>
+      <div class="yazma msj-girissiz" id="msjGirissiz" hidden>
+        <span class="dipnot esnek">Mesaj yazmak için hesabınızla giriş yapın.</span>
+        <button type="button" class="dugme kucuk ana" id="msjGirissizB">Giriş yap</button>
+      </div>
+      <select id="msjKime" hidden aria-hidden="true"><option value="">Konvoy – herkes</option></select>
+    </section>
+  </div>
+</div>
+<!-- Mesaj menüsü (balona uzun basınca) -->
+<div class="ov" id="msjMenu" data-tur="alt">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="msjMenuBas">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="msjMenuBas">Mesaj<small id="msjMenuAlt"></small></h2>
+      <button type="button" class="p-kapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-govde">
+      <p class="msj-menu-on kes-2" id="msjMenuOn"></p>
+      <div class="liste yalin" id="msjMenuL">
+        <button type="button" class="satir" data-is="yanitla"><span class="satir-ik"><svg class="ik" aria-hidden="true"><use href="#i-yanitla"/></svg></span><span class="satir-govde"><span class="satir-ad">Yanıtla</span></span></button>
+        <button type="button" class="satir" data-is="kopyala"><span class="satir-ik"><svg class="ik" aria-hidden="true"><use href="#i-kopyala"/></svg></span><span class="satir-govde"><span class="satir-ad">Metni kopyala</span></span></button>
+        <button type="button" class="satir" data-is="sabitle"><span class="satir-ik"><svg class="ik" aria-hidden="true"><use href="#i-sabitle"/></svg></span><span class="satir-govde"><span class="satir-ad" data-ad>Sabitle</span></span></button>
+        <button type="button" class="satir" data-is="bilgi"><span class="satir-ik"><svg class="ik" aria-hidden="true"><use href="#i-bilgi"/></svg></span><span class="satir-govde"><span class="satir-ad">Mesaj bilgisi</span></span></button>
+        <button type="button" class="satir" data-is="yeniden"><span class="satir-ik"><svg class="ik" aria-hidden="true"><use href="#i-yenile"/></svg></span><span class="satir-govde"><span class="satir-ad">Yeniden dene</span></span></button>
+        <button type="button" class="satir tehlike" data-is="sil"><span class="satir-ik"><svg class="ik" aria-hidden="true"><use href="#i-cop"/></svg></span><span class="satir-govde"><span class="satir-ad" data-ad>Herkesten sil</span></span></button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Mesaj bilgisi: kime ulaştı, kim okudu -->
+<div class="ov" id="ovMsjBilgi" data-tur="tam">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mbBas">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="mbBas">Mesaj bilgisi</h2>
+      <button type="button" class="p-kapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-govde" id="mbIc"></div>
+  </div>
+</div>
+<!-- Fotoğrafı büyük görüntüleme -->
+<div class="ov" id="fotoBak" data-tur="tam">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fbBaslik">
+    <header class="p-bas">
+      <h2 class="p-baslik" id="fbBaslik">Fotoğraf<small>İki kez dokunun: yakınlaştır · aşağı çekin: kapat</small></h2>
+      <div class="p-ek">
+        <button type="button" class="dugme-ik" id="fbKaydet" aria-label="Kaydet ya da paylaş"><svg class="ik" aria-hidden="true"><use href="#i-indir"/></svg></button>
+      </div>
+      <button type="button" class="p-kapat" data-kapat aria-label="Kapat"><svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg></button>
+    </header>
+    <div class="p-govde kenarsiz msj-fb-govde" id="fbGovde"><img class="msj-fb-img" id="fbImg" alt="Fotoğraf"></div>
+  </div>
+</div>

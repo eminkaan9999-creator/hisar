@@ -1,18 +1,18 @@
 // Menü testi (sürüm 39): Eğitim listesinde alıştırmaların amacı, hatana göre önerilen alıştırma (Eğitim ve Kontrol Merkezi),
 // Ayarlar listesinin okunurluğu (büyük harf yok, açıklama satırın altında ve kesilmeden), Gelişmiş ayarlarda tekrar yok.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, sleep } = require('./ortak');
 const PORT = 8803;
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
   const { page, errs } = await openApp(browser, { port: PORT });
   section('Eğitim listesi');
   await page.evaluate(() => window.__hisar.showView('alistirma')); await sleep(200);
   const e1 = await page.evaluate(() => ({ satir: Array.from(document.querySelectorAll('#drillList [data-drill]')).map(b => ({ ad: b.querySelector('.ln').firstChild.textContent, alt: (b.querySelector('.ln small') || {}).textContent || '' })),
     oneri: !!document.getElementById('oneriRow'), bol: Array.from(document.querySelectorAll('#drillList .sec')).map(e => e.firstChild.textContent.trim()) }));
   check(e1.satir.length >= 6 && e1.satir.every(r => r.alt.length > 3) && e1.satir.find(r => r.ad === 'Atış Zamanlayıcısı').alt === 'Hızlı ilk atış.', 'Her alıştırmanın altında amacı yazıyor (ör. Atış Zamanlayıcısı: Hızlı ilk atış.)', e1.satir.slice(0, 4));
-  check(!e1.oneri && JSON.stringify(e1.bol) === JSON.stringify(['Günün Görevi', 'Antrenmanlar', 'Dersler']), 'Kayıt yokken öneri bölümü yok', e1.bol);
+  check(!e1.oneri && JSON.stringify(e1.bol) === JSON.stringify(['Günün Görevi', 'Takım', 'Antrenmanlar', 'Dersler']), 'Kayıt yokken öneri bölümü yok', e1.bol);
   // son 30 günde en sık hata: Tetiğe ani basma (4 atış) → Ritmik Antrenman
   await page.evaluate(() => { const H = window.__hisar, ss = { id: 'sMenu', v: 2, tv: 2, drill: 'serbest', date: Date.now() - 2 * 864e5, dur: 60, src: 'sensor', mode: 'kuru', weapon: 'pistol', weaponName: '', hand: 'R', handMode: 'normal', diff: 'normal', notes: '', extra: {}, who: H.S.prof,
       shots: [['tokatlama'], ['tokatlama'], ['tokatlama'], ['tokatlama'], ['gezinme'], ['basparmak'], []].map((c, i) => ({ n: i + 1, at: i * 3000, sc: c.length ? 60 : 92, tr: 0.1, ho: 0.03, h: 7, ca: 0, po: 0, x: {}, c })) };

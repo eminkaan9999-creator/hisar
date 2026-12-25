@@ -1,0 +1,172 @@
+/* ses alanının ekrana özel kuralları (önek ve kurallar: TASARIM.md) */
+
+/* ── HİSAR Asistan penceresi ── boyu hep aynıdır: söz geldikçe yukarı uzamaz, sohbet içinde kayar; örnek sözler de hep yazı alanının
+   üstündedir (v264) */
+#asPanel > .sheet {
+  height: min(100%, calc(460px + var(--ga-alt)));
+}
+#asPanel .cipler {
+  flex: none;
+  margin-inline: 0;
+  padding-block: var(--b2);
+}
+/* yatay telefonda klavye açıkken pencereye 190 px kalır: yer sohbetindir */
+@media (max-height: 540px) {
+  .klavyede #asPanel .cipler {
+    display: none;
+  }
+}
+.as-govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--b3);
+}
+/* uzun sohbette bölümler büzülmesin (taşma gizli olan liste ve çipler yoksa sıfıra iner) */
+.as-govde > * {
+  flex: none;
+}
+.as-govde > .bos-durum {
+  padding: var(--b5) var(--b4);
+}
+.as-metin {
+  white-space: pre-line;
+}
+/* en son cevap sürücünün bir bakışta okuyacağı kadar büyük */
+.balon.as-son {
+  font-size: var(--y20);
+  line-height: 1.3;
+}
+.balon.as-gecici {
+  opacity: 0.7;
+}
+.as-donen {
+  width: var(--b4);
+  height: var(--b4);
+  margin-right: var(--b2);
+  border-width: 2px;
+  vertical-align: -2px;
+}
+.as-sayac-sayi {
+  flex: none;
+  min-width: var(--dokun);
+  font-size: var(--y44);
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  color: var(--ton, var(--yazi));
+}
+.as-kart > .eylemler {
+  margin-top: var(--b1);
+}
+/* iPhone'un yazı alanı içerik kadar büyür (desteklenmeyen tarayıcıda tek satırda kayar) */
+.as-girdi {
+  field-sizing: content;
+}
+
+/* Bas-konuş düğmeleri (harita üstündeki asistan düğmesi ve penceredeki mikrofon) */
+.as-bas {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+/* yalnız dinlerken: düğmenin çevresinde küçük nabız halkası */
+.as-bas.on::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--vurgu);
+  border-radius: var(--kose-tam);
+  pointer-events: none;
+  --nabiz: 1.3;
+  animation: nabiz 1.2s var(--egri) infinite;
+}
+
+/* dinlerken dolgulu ikon düğmesinde simge beyaz kalsın (bileşende 'on' rengi 'ana' rengini ezer) */
+.as-bas.on.ana {
+  color: var(--ana-yazi);
+}
+
+/* Panelin üstündeki öneri satırı */
+.as-oneri-is {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  gap: var(--b3);
+  min-width: 0;
+  min-height: var(--dokun);
+  color: inherit;
+  text-align: left;
+}
+.as-oneri .satir {
+  padding-right: var(--b1);
+}
+
+/* ── Ses seçimi penceresi ── */
+.ses-kartlar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--b2);
+}
+/* kart: soldaki geniş alan sesi seçer, sağdaki düğme dinletir */
+.ses-kart {
+  display: flex;
+  align-items: center;
+  gap: var(--b2);
+  padding-right: var(--b3);
+  border: 1px solid var(--cizgi-2);
+  border-radius: var(--kose-2);
+  background: var(--yuzey-2);
+}
+.ses-kart-sec {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  gap: var(--b3);
+  min-width: 0;
+  min-height: 76px;
+  padding: var(--b2) 0 var(--b2) var(--b4);
+  color: var(--yazi);
+  font-size: var(--y20);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+}
+.ses-kart .satir-ik {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.ses-kart .satir-ik > .ik {
+  width: 24px;
+  height: 24px;
+}
+.ses-kart .dugme-ik {
+  border-radius: 50%;
+}
+.ses-kart.secili {
+  border-color: var(--vurgu);
+  background: var(--vurgu-zemin);
+  box-shadow: inset 0 0 0 1px var(--vurgu);
+}
+.ses-kart.secili .satir-ik {
+  background: var(--ana-dolgu);
+  color: var(--ana-yazi);
+}
+.ses-kart.secili .satir-alt {
+  color: var(--yazi-2);
+}
+.ses-kart.yok .ses-kart-sec {
+  opacity: 0.5;
+}
+.ses-kart.caliyor .dugme-ik {
+  border-color: transparent;
+  background: var(--ana-dolgu);
+  color: var(--ana-yazi);
+}
+.ses-hiz > button {
+  min-height: var(--dokun);
+}
+.ses-kunye {
+  margin: var(--b4) var(--b1) 0;
+}

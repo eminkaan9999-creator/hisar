@@ -1,0 +1,205 @@
+/* cekirdek alanı CSS'i (önek: tkp- takip, izle- izleme, arsiv-, devral-) */
+
+/* Üst ilerleme hattı (cati'nin .ust-hat kabı; ray iki yandan 22 px içeride): durak, dolu kısım, araç */
+.tkp-durak,
+.tkp-arac {
+  left: calc(22px + (100% - 44px) * var(--x, 0));
+}
+.tkp-dolu {
+  width: 100%;
+  transform: scaleX(var(--oran, 0));
+  transform-origin: 0 50%;
+}
+
+/* Yolda iki iş yan yana: sıradaki nokta "Geçildi", "Mola ver"; molada "Mola bitti" ve "Konakla", konaklamada "Yola devam" ve "Kalkış
+   saati". Yerleri ve boyları hep aynıdır: noktaya yaklaşınca yalnız rengi değişir (v264: düğme büyüyor, "Mola ver" alt satıra kaçıyor,
+   parmağın altına "Geçildi" geliyordu). Ad, saat ve kalkış üstteki bantta ve hemen altındaki nokta listesinde yazar */
+/* aralık düğmelerindir: düğme yokken satır yer kaplamaz (31 .panel-icerik) */
+.panel-icerik > .yol-isler {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  gap: 0 8px;
+  margin: 0;
+}
+.yol-isler > .dugme {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 12px 0;
+  padding-inline: 12px;
+  font-size: var(--y15);
+}
+.nokBtn b {
+  font-weight: 700;
+}
+.nokBtn.tkp-mola {
+  background: var(--altin-zemin);
+  color: var(--altin);
+}
+/* Sıradaki noktaya 2 km kala (100: 'yakin'; aynı anda titreşim ve bildirim) */
+.nokBtn.yakin {
+  background: var(--altin-zemin);
+}
+
+/* Komutan (uzaktan izleme): konvoyun son konumu ve son not maddesi, sade iki satır */
+.izle-son {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 2px;
+  font-size: var(--y15);
+  font-weight: 500;
+  color: var(--yazi-2);
+}
+.izle-son::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: var(--yesil);
+}
+.izle-son.izle-eski {
+  color: var(--kehribar);
+}
+.izle-son.izle-eski::before {
+  background: var(--kehribar);
+}
+/* hep iki satırdır: uzun ya da yeni madde gelince altındaki liste oynamaz; bütünü bilgi notunda */
+.izle-madde {
+  display: -webkit-box;
+  min-height: 2.7em;
+  margin-top: var(--b1);
+  overflow: hidden;
+  font-size: var(--y13);
+  line-height: 1.35;
+  color: var(--yazi-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* İzleme linkiyle açılan telefonda harita üstündeki araç kartı */
+.izle-hedef {
+  padding: var(--b2) var(--b2) var(--b2) var(--b3);
+}
+.izle-hedef-ad {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  gap: var(--b2);
+  min-width: 0;
+  min-height: var(--dokun);
+  text-align: left;
+}
+.izle-hedef-ad:disabled {
+  cursor: default;
+}
+
+/* Arka plan takibi penceresi: kopyalanacak kimlik ve adres */
+.izle-kod {
+  margin-top: var(--b2);
+  padding-left: var(--b3);
+}
+.izle-kod > code {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: var(--y13);
+  color: var(--yazi);
+}
+
+/* kilitliyken konum: son konumun yazısı (yanıt gelince ikinci satıra taşar; yeri baştan ayrılır), adımların açıklaması ve biten adım */
+#izDurum {
+  align-items: center;
+  min-height: calc(2.8em + 2 * var(--b3));
+}
+.iz-adim > li > span {
+  display: block;
+  font-size: var(--y13);
+  color: var(--yazi-3);
+}
+.iz-adim > li > .dugme {
+  margin-top: var(--b2);
+}
+.adimlar > li.tamam::before {
+  content: '✓';
+  background: var(--yesil-dolu);
+  color: #fff;
+}
+/* Yapraktaki arka plan takibi önerisi: tek satırda yazısı, "Kur" ve kapatma (betikte adı "Sonra") */
+.izle-teklif {
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px 8px 14px;
+}
+.izle-teklif > div {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.izle-teklif b {
+  display: block;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.izle-teklif-alt {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--y13);
+  color: var(--yazi-2);
+}
+.izle-teklif > .dugme-ik {
+  margin-left: -8px;
+  color: var(--yazi-3);
+}
+/* dar telefonda yaprağın altında kesilmesin */
+@media (max-width: 350px) {
+  .izle-teklif > .ik,
+  .izle-teklif-alt {
+    display: none;
+  }
+}
+
+/* "Mola ver" penceresi (252): iki seçenek yan yana; konaklamada kalkış günü ve saati */
+.mola-turler,
+.mola-kalkis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--b3);
+}
+.mola-sec {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--cizgi-2);
+  border-radius: var(--kose-2);
+  background: var(--yuzey-2);
+  text-align: start;
+}
+.mola-sec > .satir-ik {
+  margin-bottom: 10px;
+}
+.mola-sec > b {
+  font-size: var(--y17);
+  font-weight: 650;
+}
+.mola-sec > small {
+  color: var(--yazi-3);
+  font-size: var(--y13);
+  line-height: 1.35;
+}
+.mola-sec[aria-checked='true'] {
+  border-color: var(--vurgu);
+  box-shadow: inset 0 0 0 1px var(--vurgu);
+  background: var(--vurgu-zemin);
+}
+.mola-kalkis {
+  margin-top: var(--b4);
+}
+/* "Mola" seçiliyken konaklamanın alanları yerinde, soluk durur: "Konaklama"ya basınca pencere uzayıp dokunulan kutu yukarı kaçmasın (v264) */
+.mola-soluk > .mola-kalkis,
+.mola-soluk > #molaPlan {
+  opacity: 0.4;
+}

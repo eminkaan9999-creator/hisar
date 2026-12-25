@@ -6,7 +6,7 @@
 // Ayarlar › Atış algılama: algılama testi, ses göstergesi, durum metinleri.
 // Ham kayıt: oturum boyunca kayıt, sonuç ekranından CSV, başlık bilgisi, satır sayısı, atış anları.
 'use strict';
-const { serve, check, section, finish, openApp, chromium, fs, path, sleep } = require('./ortak');
+const { serve, check, section, finish, openApp, tarayici, fs, path, sleep } = require('./ortak');
 const PORT = 8786;
 const FAKE = fs.readFileSync(path.join(__dirname, 'sahte_sensor.js'), 'utf8');
 
@@ -34,7 +34,7 @@ async function stop(page) { await page.evaluate(() => window.__hisar.stopRun(fal
 const WEAK = { spike: 0.3 };                             // eşik 0,5 g; 0,45 × eşik = 0,225 g < 0,32 g < 0,5 g
 
 (async () => {
-  const srv = await serve(PORT); const browser = await chromium.launch();
+  const srv = await serve(PORT); const browser = await tarayici.launch();
 
   section('Yardımcı kip (varsayılan): tık sesiyle gelen zayıf darbe atış sayılır');
   {

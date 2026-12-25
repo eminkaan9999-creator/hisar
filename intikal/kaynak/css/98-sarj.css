@@ -1,0 +1,218 @@
+/* Şarj tasarruf ekranı (795): OLED ekranda siyah nokta yanmaz; yazılar sönük ve az, altındaki uygulama çizilmez */
+.srj {
+  position: fixed;
+  z-index: calc(var(--z-kritik) - 10);
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--ga-ust);
+  background: #000;
+  color: #8e99ab;
+  text-align: center;
+  cursor: pointer;
+}
+body.sarjda > .uygulama {
+  visibility: hidden;
+}
+/* gelen mesajın önizlemesi siyah ekranın üstünde görünür (dokununca mesaj açılır, şarj ekranı kapanır) */
+body.sarjda > .msj-onizle {
+  z-index: var(--z-kritik);
+  top: auto;
+  bottom: 0;
+  padding-bottom: calc(var(--ga-alt) + 2px);
+}
+/* kısa bildirim de ekranın altında: hız sayısının üstüne binmesin */
+body.sarjda .toast.altta {
+  top: auto;
+  right: 0;
+  bottom: 0;
+  padding-top: 10px;
+  padding-bottom: calc(var(--ga-alt) + 10px);
+}
+/* Satırların yeri ve boyu sabittir: içindeki yazı gelip gidince öbürleri oynamaz */
+.srj-ic {
+  display: grid;
+  flex: 1;
+  grid-template: 28px clamp(200px, 36vh, 252px) 44px 58px 36px / minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  row-gap: clamp(6px, 2vh, 18px);
+  width: 100%;
+  max-width: 460px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+.srj small {
+  display: block;
+  font-size: var(--y13);
+  font-weight: 600;
+  color: #6f7b8f;
+}
+.srj-saat {
+  grid-row: 1;
+  font-size: var(--y20);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* sıradaki dönüş (512); dönüş yokken aynı yerde sıradaki nokta */
+.srj-yon {
+  display: flex;
+  flex-direction: column;
+  grid-row: 2;
+  align-items: center;
+  align-self: start;
+}
+.srj-yon .ik {
+  width: clamp(72px, 14vh, 104px);
+  height: clamp(72px, 14vh, 104px);
+  stroke-width: 2.5;
+  color: #e8edf5;
+}
+.srj-yon b {
+  margin-top: 2px;
+  font-size: clamp(40px, 7vh, 56px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: #dcbb6c;
+  font-variant-numeric: tabular-nums;
+}
+.srj-yon span {
+  margin-top: 4px;
+  font-size: var(--y20);
+  font-weight: 600;
+  line-height: 1.25;
+  color: #c9d2df;
+}
+.srj-yon small {
+  max-width: 100%;
+  margin-top: 2px;
+  font-size: var(--y17);
+  font-weight: 500;
+  color: #8e99ab;
+}
+.srj-sira {
+  grid-row: 2;
+}
+.srj-sira b {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--y24);
+  color: #dcbb6c;
+}
+.srj-sira span {
+  font-size: var(--y17);
+  font-variant-numeric: tabular-nums;
+}
+.srj-kam {
+  grid-row: 3;
+  font-size: var(--y17);
+  font-weight: 600;
+  line-height: 1.25;
+  color: #c9d2df;
+  font-variant-numeric: tabular-nums;
+}
+.srj-kam.tehlike {
+  color: #ff8f8a;
+}
+/* varış, hız, kalan: yerleri biri görünmeyince de aynı; sayıların boyu ayrı, taban çizgileri bir (satırın boyunu b değil span verir) */
+.srj-son {
+  display: grid;
+  grid-row: 4;
+  grid-template: 56px / repeat(3, minmax(0, 1fr));
+}
+.srj-son span {
+  grid-row: 1;
+  grid-column: 1;
+  font-size: var(--y13);
+  line-height: 34px;
+  white-space: nowrap;
+}
+.srj-son small {
+  line-height: 22px;
+}
+.srj-son .srj-hiz {
+  grid-column: 2;
+}
+.srj-son .srj-hiz + span {
+  grid-column: 3;
+}
+.srj-son b {
+  font-size: var(--y24);
+  font-weight: 600;
+  line-height: 0;
+  color: #b4bfce;
+  font-variant-numeric: tabular-nums;
+}
+.srj-son .srj-hiz b {
+  font-size: 30px;
+  color: #e8edf5;
+}
+.srj-son .srj-hiz.yakin b {
+  color: #ffa055;
+}
+.srj-son .srj-hiz.hizli b {
+  color: #ff8f8a;
+}
+.srj-not {
+  grid-row: 5;
+  font-size: var(--y13);
+  line-height: 18px;
+}
+.srj-nokta {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #2e9d5b;
+}
+.srj-nokta.kesik {
+  background: #c9463f;
+}
+.srj-ac {
+  flex: none;
+  min-height: calc(52px + var(--ga-alt));
+  padding: 0 24px var(--ga-alt);
+  border-top: 1px solid #1d2736;
+  color: #c9d2df;
+  font-size: var(--y17);
+  font-weight: 600;
+}
+/* yatayda: solda dönüş, sağda öbür satırlar */
+@media (max-height: 500px) {
+  .srj-ic {
+    grid-template: 28px 44px 58px 36px / minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
+    max-width: 760px;
+  }
+  .srj-ic > * {
+    grid-column: 2;
+  }
+  .srj-saat {
+    grid-row: 1;
+  }
+  .srj-kam {
+    grid-row: 2;
+  }
+  .srj-son {
+    grid-row: 3;
+  }
+  .srj-not {
+    grid-row: 4;
+  }
+  .srj-yon,
+  .srj-sira {
+    grid-row: 1/-1;
+    grid-column: 1;
+    align-self: center;
+  }
+  .srj-ac {
+    min-height: calc(44px + var(--ga-alt));
+  }
+  body.sarjda .toast.altta {
+    min-height: 40px;
+    padding-top: var(--b1);
+  }
+}

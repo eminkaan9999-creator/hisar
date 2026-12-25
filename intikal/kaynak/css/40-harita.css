@@ -1,0 +1,506 @@
+/* harita alanının ekrana özel kuralları (önek ve kurallar: TASARIM.md)
+   Önekler: hrt- (harita kabı, işaretler, katman seçici) · isaret- (kontrol noktası yazısının yeri) · cvd- (çevrimdışı harita penceresi).
+   Leaflet'in kendi sınıfları (.leaflet-…) burada koyu temaya uyarlanır; uygulamanın başka haritaları da aynı görünümü alır. */
+
+/* ── Haritanın kaynak yazısı ── */
+/* harita gidiş yönüne dönerken bu kap ters yöne çevrilir (040 donUygula): kutusu haritanınki olmazsa kaynak yazısı ekranın dışında kalıyordu (v262) */
+.hrt-harita .leaflet-control-container {
+  position: absolute;
+  z-index: 800;
+  inset: 0;
+  pointer-events: none;
+}
+.hrt-harita .leaflet-control-attribution {
+  max-width: calc(100vw - 72px);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  color: #2a3024;
+  font: 500 10px/16px var(--yazi-ailesi);
+  text-overflow: ellipsis;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 3px #fff,
+    0 0 4px #fff;
+  white-space: nowrap;
+}
+.hrt-harita .leaflet-control-attribution a {
+  color: inherit;
+  text-decoration: none;
+}
+/* uydu ve gece haritası (030 S.koyu) */
+.koyu > .hrt-harita .leaflet-control-attribution {
+  color: rgba(255, 255, 255, 0.88);
+  text-shadow:
+    0 0 2px rgba(0, 0, 0, 0.9),
+    0 1px 3px rgba(0, 0, 0, 0.8);
+}
+/* ── Leaflet ipucu (işaret yazısı görünümünde) ── */
+.leaflet-container .leaflet-tooltip {
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--kose-0);
+  background: var(--zemin);
+  box-shadow: var(--golge-1);
+  color: var(--yazi);
+  font: 700 var(--y12) / 1.25 var(--yazi-ailesi);
+}
+.leaflet-container .leaflet-tooltip-top::before {
+  border-top-color: var(--zemin);
+}
+.leaflet-container .leaflet-tooltip-bottom::before {
+  border-bottom-color: var(--zemin);
+}
+.leaflet-container .leaflet-tooltip-left::before {
+  border-left-color: var(--zemin);
+}
+.leaflet-container .leaflet-tooltip-right::before {
+  border-right-color: var(--zemin);
+}
+
+/* ── Gece görüşü: harita değişmez, yalnız kısılır (filter yok; karo katmanı ve çizim harita siyah zeminde saydamlaşır) ── */
+.hrt-harita .leaflet-tile-pane,
+.hrt-gl {
+  transition: opacity var(--sure-3) var(--egri);
+}
+body.gg .hrt-kap,
+body.gg .hrt-kap:not(.vk) > .hrt-harita {
+  background: #060806;
+}
+body.gg .hrt-harita .leaflet-tile-pane {
+  opacity: 0.72;
+}
+body.gg .hrt-gl {
+  opacity: 0.8;
+}
+
+/* ── Kontrol noktası yazısının yeri: çakışınca üste, alta ya da sola alınır; sığmazsa gizlenir ── */
+.isaret.isaret-ust > .isaret-ad {
+  top: -36px;
+  left: -10px;
+}
+.isaret.isaret-alt > .isaret-ad {
+  top: 14px;
+  left: -10px;
+}
+.isaret.isaret-ust.sol > .isaret-ad,
+.isaret.isaret-alt.sol > .isaret-ad {
+  right: -10px;
+  left: auto;
+}
+.isaret.isaret-gizli > .isaret-ad {
+  visibility: hidden;
+}
+.hrt-uzak .isaret:not(.imp) > .isaret-ad {
+  display: none;
+}
+/* İşarete dokunma ("geçildi" sorusu): 14 px'lik nokta görünmez bir halkayla parmak boyuna (--dokun) büyütülür (::before: ::after
+   sıradaki noktanın nabız halkasıdır); ad etiketi de v220'deki gibi dokunulabilir (ortak .isaret-ad dokunmayı geçirir) */
+.hrt-harita .isaret > i::before {
+  content: '';
+  position: absolute;
+  inset: calc((100% - var(--dokun)) / 2);
+  border-radius: 50%;
+}
+.hrt-harita .isaret-ad {
+  pointer-events: auto;
+}
+
+/* ── Konvoy aracı (bu telefonun izlediği otobüs): tasarım sisteminin araç işaretinin büyük, dolu çeşidi ── */
+.arac-isaret.hrt-arac > i {
+  top: -21px;
+  left: -21px;
+  width: 42px;
+  height: 42px;
+  border-width: 3px;
+  background: var(--arac);
+  color: #fff;
+}
+/* ok (.dn) gidiş yönüne döner: yönü çekirdek ve navigasyon döngüsü yazar; navigasyonda her kare yazıldığı için geçiş yok */
+.arac-isaret.hrt-arac > i > .ik {
+  width: 22px;
+  height: 22px;
+  transition: transform var(--sure-3) var(--egri);
+}
+.arac-isaret.hrt-arac.hrt-izle > i {
+  background: var(--mavi-dolu);
+}
+body.navG .arac-isaret.hrt-arac > i > .ik {
+  transition: none;
+}
+
+/* ── Aracın üstten görünüşü (v248; html/006): tipi belli araç daire yerine kendisi çizilir ve gidiş yönüne döner ── */
+.arac-ust {
+  display: block;
+  fill: #000;
+  stroke: none;
+}
+.arac-isaret.kusb > i {
+  top: -24px;
+  left: -13px;
+  width: 26px;
+  height: 47px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.arac-isaret.kusb > i > svg {
+  width: 26px;
+  height: 47px;
+  fill: #000;
+  stroke: none;
+  transform: rotate(var(--yon, 0deg));
+}
+.arac-isaret.kusb > .arac-plaka {
+  top: 27px;
+}
+.arac-isaret.kusb.secili > i::before {
+  content: '';
+  position: absolute;
+  inset: -3px -14px;
+  border: 3px solid var(--vurgu);
+  border-radius: 50%;
+}
+.arac-isaret.kusb.alarm > i::after {
+  inset: 0 -11px;
+}
+/* bu telefonun izlediği konvoy: açık bir halkanın içinde, daha büyük */
+.arac-isaret.hrt-arac.ustten > i {
+  top: -30px;
+  left: -30px;
+  width: 60px;
+  height: 60px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: rgba(31, 106, 72, 0.4);
+}
+.arac-isaret.hrt-arac.hrt-izle.ustten > i {
+  background: rgba(47, 116, 208, 0.28);
+}
+.arac-isaret.hrt-arac > .arac-ust {
+  position: absolute;
+  top: -27px;
+  left: -15px;
+  width: 30px;
+  height: 54px;
+  transition: transform var(--sure-3) var(--egri);
+}
+body.navG .arac-isaret.hrt-arac > .arac-ust {
+  transition: none;
+}
+
+/* ── Kendi konumum (intikal yokken GPS kipi) ── */
+.hrt-gps {
+  position: relative;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.hrt-gps > i {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--mavi-dolu);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+}
+.hrt-gps > b {
+  position: absolute;
+  top: -40px;
+  left: -14px;
+  display: none;
+  width: 28px;
+  height: 40px;
+  background: var(--mavi-dolu);
+  opacity: 0.35;
+  clip-path: polygon(50% 100%, 0 0, 100% 0);
+  transform: rotate(var(--yon, 0deg));
+  transform-origin: 50% 100%;
+}
+.hrt-gps.hrt-ustte {
+  visibility: hidden;
+}
+.hrt-gps.hrt-yonlu > b {
+  display: block;
+}
+.hrt-gps.hrt-eski > i {
+  background: var(--yazi-soluk);
+}
+
+/* ── Trafik ışığı, radar, karakol ve yolda bildirilenler (110) ──
+   Yoldaki tabelaların renkleri (--t-…); harita türü ve görünüm değişse de aynı kalır, beyaz kenar koyu haritada da seçilir. Dokunma alanı
+   ::before ile 44 px. .isr-uzak: yakınlık < 11, .isr-orta: ≥ 12,5, .isr-yakin: ≥ 14,5. Kamera türleri t0…t7: 110 ISR_KAM */
+.isr {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+.isr > * {
+  position: absolute;
+}
+.isr:not(.isr-isik)::before {
+  position: absolute;
+  inset: -22px;
+  border-radius: 50%;
+  content: '';
+}
+.isr-isik > svg {
+  top: -11px;
+  left: -5px;
+  width: 10px;
+  height: 22px;
+}
+.isr-yakin .isr-isik > svg {
+  top: -15px;
+  left: -6.75px;
+  width: 13.5px;
+  height: 30px;
+}
+.isr-polis > svg {
+  top: -15px;
+  left: -13.5px;
+  width: 27px;
+  height: 30px;
+}
+.isr > b {
+  display: grid;
+  top: -13px;
+  left: -13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.5px var(--t-zemin),
+    0 2px 5px 1px rgba(0, 0, 0, 0.35);
+  place-items: center;
+}
+.isr-yakin .isr > b {
+  top: -15px;
+  left: -15px;
+  width: 30px;
+  height: 30px;
+}
+.isr-kam > b {
+  border: 3.5px solid var(--t-kirmizi);
+  background: var(--t-zemin);
+  color: var(--t-yazi);
+  font: 700 11px/1 var(--yazi-ailesi);
+  letter-spacing: -0.4px;
+}
+.isr-yakin .isr-kam > b {
+  font-size: 13px;
+}
+.isr-kam > b > .ik {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.4;
+}
+/* koridorun sonu: sınırın bittiğini gösteren levha gibi eğik çizgili */
+.isr-kam > b.t2 {
+  border-color: var(--t-yazi);
+  background: linear-gradient(135deg, var(--t-zemin) 44%, var(--t-yazi) 44% 56%, var(--t-zemin) 56%);
+}
+.isr-kam > b.t4 {
+  border-color: var(--t-zemin);
+  background: var(--t-kirmizi);
+  color: var(--t-zemin);
+}
+/* HGS ve gişe: mavi bilgi levhası */
+.isr-kam > b:is(.t6, .t7) {
+  top: -11px;
+  left: -17px;
+  width: 34px;
+  height: 22px;
+  border: 1.5px solid var(--t-zemin);
+  border-radius: 6px;
+  background: var(--t-mavi);
+  color: var(--t-zemin);
+  letter-spacing: 0.2px;
+}
+.isr-kam > b.t7 {
+  left: -12px;
+  width: 24px;
+}
+.isr-yakin .isr-kam > b:is(.t6, .t7) {
+  top: -13px;
+  left: -20px;
+  width: 40px;
+  height: 26px;
+}
+.isr-yakin .isr-kam > b.t7 {
+  left: -14px;
+  width: 28px;
+}
+.isr-kam > i {
+  display: none;
+  top: 5px;
+  left: 6px;
+  width: 17px;
+  height: 15px;
+  border: 1.5px solid var(--t-zemin);
+  border-radius: 5px;
+  background: var(--t-yazi);
+  color: var(--t-zemin);
+  place-items: center;
+}
+.isr-yakin .isr-kam > i {
+  display: grid;
+}
+.isr-kam > i > .ik {
+  width: 10px;
+  height: 10px;
+  stroke-width: 2.8;
+}
+.isr-uzak .isr-kam > b {
+  font-size: 0;
+  transform: scale(0.55);
+}
+.isr-bild > b {
+  background: var(--t-turuncu);
+  color: var(--t-zemin);
+}
+.isr-bild > b.tehlike {
+  background: var(--t-kirmizi);
+}
+.isr-bild > b.bilgi {
+  background: var(--t-mavi);
+}
+.isr-bild > b > .ik {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2.2;
+}
+/* karakolun, kameranın ve yerin (45 .yer-isaret) adı, bildirimin yaşı: açık zeminli küçük etiket (koyu haritada da okunur) */
+.isr > span,
+.yer-isaret > span {
+  top: 18px;
+  left: 0;
+  display: none;
+  overflow: hidden;
+  width: max-content;
+  max-width: 124px;
+  padding: 1px 5px 2px;
+  border-radius: 6px;
+  background: var(--t-etiket);
+  color: var(--t-yazi);
+  font: 600 11px/1.2 var(--yazi-ailesi);
+  text-align: center;
+  transform: translateX(-50%);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.isr-yakin .isr-polis:not(.adsiz) > span,
+.isr-orta .isr-kam:not(.adsiz) > span:not(:empty),
+.isr-orta .yer-isaret:not(.adsiz) > span {
+  display: -webkit-box;
+}
+.leaflet-container:not(.isr-uzak) .isr-bild > span {
+  display: block;
+}
+
+/* ── Güzergah şeridindeki tahmini saatler ve hava (konum --x: 0–1) ── */
+.hrt-saat {
+  left: calc(22px + (100% - 44px) * var(--x, 0));
+}
+.hrt-saat > .ik {
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: 2px;
+  vertical-align: -0.25em;
+}
+
+/* ── Panel: yol bilgisi (kamera, gişe, ışık ve bildirilenler; dokunulmaz). Hep tek sıradır, yakındaki başta; yazı kısalmaz, sığmayan çip
+   yana kaydırılır: ikinci sıraya geçince küçük telefonda "Geçildi" ile "Mola ver"in üstünü kapatıyordu (v264) ── */
+.hrt-yol > .cip {
+  max-width: 100%;
+  padding: 0 var(--b2);
+  font-size: var(--y13);
+}
+.hrt-yol > span.cip {
+  cursor: default;
+}
+.hrt-yol > .cip.tehlike {
+  border-color: var(--ton);
+  background: var(--ton-z);
+  color: var(--ton);
+}
+.hrt-yazi {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Katman seçici penceresi: yan yana dört küçük harita resmi ── */
+.hrt-turler {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--b2);
+  margin-bottom: var(--b4);
+}
+.hrt-turler > .hrt-tur {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-align: center;
+}
+.hrt-tur > .satir-ad {
+  font-size: var(--y13);
+  font-weight: 600;
+  color: var(--yazi-2);
+}
+.hrt-resim {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 72 / 52;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--cizgi);
+}
+.hrt-tur.secili > .hrt-resim {
+  box-shadow:
+    0 0 0 2px var(--yuzey-1),
+    0 0 0 4.5px var(--vurgu);
+}
+.hrt-tur.secili > .satir-ad {
+  color: var(--vurgu-acik);
+}
+
+/* ── Zayıf GPS şeridi ── */
+.hrt-kaba-yazi {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* ── Çevrimdışı harita penceresi ── durum yazısı bir ile üç satır arasında değişir: altındakiler oynamasın */
+#otoKutu {
+  align-items: center;
+  min-height: calc(4.2em + 2 * var(--b3));
+}
+.cvd-cubuk {
+  margin-top: var(--b2);
+}
+
+/* Mesajdaki konum haritada (486): beyaz çerçeveli kırmızı nokta */
+.kb-isaret > i {
+  display: block;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--kirmizi-dolu);
+  box-shadow:
+    0 0 0 2px rgba(0, 0, 0, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+}

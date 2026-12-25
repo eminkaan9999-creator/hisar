@@ -1,0 +1,46 @@
+// İntikal Takip bildirim servis çalışanı
+self.addEventListener('install', e => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { metin: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.baslik || 'HİSAR İntikal Takip', {
+    body: d.metin || '',
+    icon: 'icon-192.png',
+    badge: 'icon-192.png',
+    tag: 'intikal-' + Date.now(),
+    data: { url: self.registration.scope }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of list) { if (c.url.startsWith(self.registration.scope)) return c.focus(); }
+    return self.clients.openWindow(e.notification.data.url);
+  })());
+});
+
+// ---- Çevrimdışı harita: karo ve kütüphane önbelleği ----
+const KARO_CACHE = 'hisar-karo-v1', APP_CACHE = 'hisar-app-v1';
+const karoMu = u => /server\.arcgisonline\.com|tile\.openstreetmap\.org/.test(u);
+const kutuphaneMu = u => /cdnjs\.cloudflare\.com\/ajax\/libs\/leaflet/.test(u);
+self.addEventListener('fetch', e => {
+  const r = e.request; if (r.method !== 'GET') return;
+  const u = r.url;
+  if (karoMu(u) || kutuphaneMu(u)) {
+    e.respondWith((async () => {
+      const c = await caches.open(KARO_CACHE);
+      const hit = await c.match(u); if (hit) return hit;
+      try { const res = await fetch(new Request(u, { mode: 'cors', credentials: 'omit' })); if (res.ok) c.put(u, res.clone()); return res; }
+      catch (_) { try { return await fetch(r); } catch (__) { return new Response('', { status: 504 }); } }
+    })());
+    return;
+  }
+  if (r.mode === 'navigate' && u.startsWith(self.registration.scope)) {
+    e.respondWith((async () => {
+      try { const res = await fetch(u, { cache: 'no-cache', credentials: 'same-origin' }); const c = await caches.open(APP_CACHE); c.put(self.registration.scope + 'index.html', res.clone()); return res; }
+      catch (_) { const c = await caches.open(APP_CACHE); return (await c.match(self.registration.scope + 'index.html')) || new Response('Bağlantı yok', { status: 503 }); }
+    })());
+  }
+});

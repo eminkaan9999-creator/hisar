@@ -4,12 +4,13 @@
  * izleme kart.js'te, çizimler cizim.js'te. Tek kişide ve telefonda modeller bu iş parçacığında, bilgisayarda grup sayılırken işçilerde (havuz.js) çalışır.
  *
  * Hesap, giriş ve sunucu yoktur. Kamera görüntüsü yalnız bu sayfada, bellekte işlenir; kaydedilmez, hiçbir yere gönderilmez. Poz modeli ve çalışma zamanı (MediaPipe 0.10.35, kullanım
- * ölçümü göndermeyen sürüm) uygulamanın kendi dosyalarıdır (vendor/). Sayfanın güvenlik kuralı başka hiçbir adrese istek yapılmasına izin vermez.
+ * ölçümü göndermeyen sürüm) uygulamanın kendi dosyalarıdır (vendor/). Sayfanın güvenlik kuralı başka hiçbir adrese istek yapılmasına izin vermez;
+ * sitede tek ayrık yer, seçilirse görüntüsü okunan yerel Wi-Fi kameradır (cams3.js).
  * Cihazda kalanlar (ortam.js, "sayim." anahtarları): tercihler, kamera/elle sayı karşılaştırması, süren test ve geçmiş testler (yelek numarası, yaş grubu, cinsiyet, sonuç). "Eklem kaydını
  * dosya olarak al" yalnız kullanıcı dokununca eklem koordinatlarını (görüntü değil) kullanıcının seçtiği yere verir.
  * Sesli yönlendirme yalnız cihazda kurulu (localService) Türkçe sesle yapılır; yoksa kısa ses tonu kullanılır.
  */
-const C = window.SayimCekirdek, Z = window.SayimCizim, K = window.SayimKart, Y = window.SayimYerlesim, { Havuz } = window.SayimHavuz, { Izleyici } = window.SayimIzleyici;
+const C = window.SayimCekirdek, Z = window.SayimCizim, K = window.SayimKart, Y = window.SayimYerlesim, { Havuz } = window.SayimHavuz, { Izleyici } = window.SayimIzleyici, W = window.SayimCams3;
 const { el, dakika, KAYIT_NOKTA } = K, O = window.SayimOrtam;
 const $ = (s, k = document) => k.querySelector(s);
 const kok = $('#sayim');
@@ -217,6 +218,7 @@ const cip = (e, durum, metin) => { if (e.dataset.durum !== durum || e.textConten
 
 function kameraHatasi(e) {
   const ad = e && e.name;
+  if (e?.kaynak === W.KIMLIK) return e.message;
   if (ad === 'NotAllowedError' || ad === 'SecurityError') return O.BICIM === 'cerceve' ? 'Kamera burada açılamadı. Sayfayı Safari ya da Chrome\'da açıp kameraya izin verin ya da telefonla video çekip videodan saydırın.' : 'Kamera izni verilmedi. Tarayıcı ya da telefon ayarlarından bu uygulama için kamera iznini açıp yeniden deneyin.';
   if (ad === 'NotFoundError' || ad === 'OverconstrainedError' || ad === 'DevicesNotFoundError') return 'Bu cihazda kullanılabilir kamera bulunamadı.';
   if (ad === 'NotReadableError' || ad === 'AbortError' || ad === 'TrackStartError') return 'Kamera açılamadı; başka bir uygulama kullanıyor olabilir. Onu kapatıp yeniden deneyin.';
@@ -233,21 +235,24 @@ async function aygitlariYaz() {
   try {
     const l = (await navigator.mediaDevices.enumerateDevices()).filter((a) => a.kind === 'videoinput' && a.deviceId);
     let eski = aygitS.value; if (!eski) eski = O.oku('ayar')?.aygit || '';
-    aygitS.replaceChildren(new Option('Kendiliğinden (ön / arka seçimi)', ''), ...l.map((a, i) => new Option(a.label || `Kamera ${i + 1}`, a.deviceId)));
-    aygitS.value = l.some((a) => a.deviceId === eski) ? eski : '';
+    aygitS.replaceChildren(new Option('Kendiliğinden (ön / arka seçimi)', ''), ...l.map((a, i) => new Option(a.label || `Kamera ${i + 1}`, a.deviceId)), ...(W.varMi ? [new Option(W.AD, W.KIMLIK)] : []));
+    aygitS.value = [...aygitS.options].some((o) => o.value === eski) ? eski : '';
   } catch { /* liste alınamadı; ön/arka seçimi geçerli */ }
   aygitGorunum();
 }
-const aygitGorunum = () => { $('[data-ks-yon]').hidden = !!aygitS.value; };
+const aygitGorunum = () => { $('[data-ks-yon]').hidden = !!aygitS.value; $('[data-ks-cams3]').hidden = aygitS.value !== W.KIMLIK; };
 /** Seçili kameranın kısıtı; genis: çok kişi ve koşu için yüksek çözünürlük. */
 const kameraKisit = (yon, genis = false) => ({ ...(aygitS.value ? { deviceId: { exact: aygitS.value } } : { facingMode: { ideal: yon } }),
   width: { ideal: genis ? (telefon() ? 1280 : 1920) : 640 }, height: { ideal: genis ? (telefon() ? 720 : 1080) : 480 }, frameRate: { ideal: 30 } });
+
+/** Seçili kameranın akışı: cihazın kamerası ya da Wi-Fi kamera. */
+const kameraAl = (kisit) => (aygitS.value === W.KIMLIK ? W.ac() : navigator.mediaDevices.getUserMedia({ audio: false, video: kisit }));
 
 async function kameraAc(yon, n) {
   if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
     throw Object.assign(new Error('Bu tarayıcı bu sayfada kamera erişimi vermiyor (güvenli bağlantı ya da tarayıcı desteği gerekir).'), { hazir: true });
   }
-  const yeni = await navigator.mediaDevices.getUserMedia({ audio: false, video: kameraKisit(yon, !yerlesik || kisiSayisi > 1) });
+  const yeni = await kameraAl(kameraKisit(yon, !yerlesik || kisiSayisi > 1));
   aygitlariYaz();
   if (!gecerli(n)) { durdur(yeni); throw IPTAL; }
   kameraKapat();
@@ -269,7 +274,7 @@ function kameraKapat() {
 /** Kablo çıktı ya da başka uygulama kamerayı aldı: sayılanlar kaybolmaz. */
 function kameraKoptu() {
   if (asama === 'sayim' || asama === 'geri-sayim') bitirSayim('Kamera bağlantısı kesildiği için sayım durdu.');
-  else if (asama === 'onizleme') { ayaraDon(); hataGoster('Kamera bağlantısı kesildi. Kabloyu denetleyip kamerayı yeniden açın.'); }
+  else if (asama === 'onizleme') { ayaraDon(); hataGoster('Kamera bağlantısı kesildi. ' + (aygitS.value === W.KIMLIK ? 'Wi-Fi bağlantısını' : 'Kabloyu') + ' denetleyip kamerayı yeniden açın.'); }
 }
 
 /** Sahneyi açar; canlı ve video aynı görünümü kullanır. */
@@ -1141,10 +1146,11 @@ function tahtaKur() {
   }
   if (typeof speechSynthesis === 'undefined') { const t = icerik.querySelector('input[name="konusma"]'); t.checked = false; t.disabled = true; } else { try { speechSynthesis.getVoices(); } catch { /* yok */ } }
   icerik.addEventListener('change', (e) => { if (e.target.closest('[data-ks-ayar], [data-ks-ayar-pencere]') && !e.target.closest('.ks-rehber')) { ayarKaydet(); bransGorunum(); aygitGorunum(); } });
+  if (W.varMi) { aygitS.add(new Option(W.AD, W.KIMLIK)); if (O.oku('ayar')?.aygit === W.KIMLIK) aygitS.value = W.KIMLIK; } // cihazın kamera listesi geç gelebilir; Wi-Fi kamera onu beklemez
   aygitlariYaz(); navigator.mediaDevices?.addEventListener?.('devicechange', aygitlariYaz);
   grup = window.SayimGrupKur({ video, tuval, goruntu, Z, resim: () => (los ? losResmi(1920, false) : video) });
   ornek = Z.ornek({ tuval: $('[data-ks-ornek]'), sayi: $('[data-ks-ornek-sayi]'), ciz: window.SayimRehber.ciz });
-  const ortak = { $, el, ortam: O, icerik, goster, git, ekran: () => ekran, hazirla, konus, ton, sesHazirla, hataGoster, tahtaYay, teknikAc: (id) => { teknik.sec(id); git('teknik'); } }, kameraIsi = { yeniIsaretleyici, kameraKisit, kameraHatasi, aygitlariYaz, yon: () => secili('kamera'), videoOlay: olay, gitAn };
+  const ortak = { $, el, ortam: O, icerik, goster, git, ekran: () => ekran, hazirla, konus, ton, sesHazirla, hataGoster, tahtaYay, teknikAc: (id) => { teknik.sec(id); git('teknik'); } }, kameraIsi = { yeniIsaretleyici, kameraKisit, kameraAl, kameraHatasi, aygitlariYaz, yon: () => secili('kamera'), videoOlay: olay, gitAn };
   kosu = window.SayimKosuKur({ ...ortak, ...kameraIsi, form: icerik });
   teknik = window.SayimTeknikKur({ ...ortak, ...kameraIsi, kisiler: () => test?.teknikKisileri() || [], karneye: (id, s, an) => !!test?.teknikYaz(id, s, an) });
   test = window.SayimTestKur({ ...ortak, sayimAc: ac, yerDene: (o) => ac(null, o), videoSay, kosu, enCokKisi, get gecmis() { return gecmis; } });

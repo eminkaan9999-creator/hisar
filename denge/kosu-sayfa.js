@@ -147,7 +147,7 @@
         await api.hazirla();
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('Bu tarayıcı kamera erişimi vermiyor.');
         const kisit = api.kameraKisit('environment', true);
-        a = await navigator.mediaDevices.getUserMedia({ audio: false, video: kisit }); api.aygitlariYaz();
+        a = await api.kameraAl(kisit); api.aygitlariYaz();
         m = await api.yeniIsaretleyici(EN_COK_KISI);
         if (n !== nesil || document.visibilityState === 'hidden') throw null;
         akis = a; model = m; video.srcObject = a; a.getVideoTracks()[0]?.addEventListener('ended', () => { if (akis === a) koptu('Kamera bağlantısı kesildi.'); });

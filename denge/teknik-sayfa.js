@@ -52,7 +52,7 @@
       hata(''); api.sesHazirla(); const n = yeniIs('aciliyor'); ipucu('Kamera açılıyor…'); let a = null;
       try {
         await api.hazirla(); if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('Bu tarayıcı kamera erişimi vermiyor.'), { hazir: true });
-        a = await navigator.mediaDevices.getUserMedia({ audio: false, video: api.kameraKisit(api.yon(), true) }); api.aygitlariYaz(); await modelAl();
+        a = await api.kameraAl(api.kameraKisit(api.yon(), true)); api.aygitlariYaz(); await modelAl();
         if (n !== nesil || document.visibilityState === 'hidden') throw null;
         akis = a; video.srcObject = a; a.getVideoTracks()[0]?.addEventListener('ended', () => { if (akis === a) kapat('Kamera bağlantısı kesildi.'); }); await video.play().catch(() => {});
         asamaYap('hazir'); onizle(n);

@@ -2,7 +2,7 @@
 <html lang="tr" data-bicim="site" data-ad="Denge">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; font-src 'self'; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: http://192.168.4.1; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; font-src 'self'; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Denge</title>
 <meta name="description" content="Şınav, mekik, barfiks ve koşuyu kamerayla sayan uygulama. Görüntü ve sonuçlar cihazdan çıkmaz.">
@@ -21,6 +21,7 @@
 <script defer src="yerlesim.js"></script>
 <script defer src="izleyici.js"></script>
 <script defer src="havuz.js"></script>
+<script defer src="cams3.js"></script>
 <script defer src="yelek.js"></script>
 <script defer src="kosu.js"></script>
 <script defer src="kosu-teknik.js"></script>
@@ -258,6 +259,7 @@
         <select data-ks-aygit><option value="">Kendiliğinden (ön / arka seçimi)</option></select>
       </label>
       <p class="ks-kucuk">USB kamera takılınca burada görünür. IP kameranın görüntüsünü OBS Studio gibi bir programla sanal kameraya aktarın, sonra buradan seçin.</p>
+      <p class="ks-kucuk" data-ks-cams3 hidden>Kamerayı USB ile besleyin, bu cihazı "UnitCamS3-WiFi" ağına bağlayın, sonra kamerayı açın. Tarayıcı yerel ağ izni sorarsa izin verin. Bu ağda internet yoktur; uygulama yine de çalışır.</p>
       <fieldset class="ks-secim" data-ks-yon>
         <legend>Telefon kamerası</legend>
         <label><input type="radio" name="kamera" value="user" checked><span>Ön</span></label>

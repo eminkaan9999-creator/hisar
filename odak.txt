@@ -1,0 +1,1 @@
+  mCurrentFocus=Window{6a238a7 u0 com.hisar.tetik/com.hisar.tetik.MainActivity}

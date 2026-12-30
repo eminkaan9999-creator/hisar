@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: hisar-uygulamalar
+    runtime: static
+    branch: magaza
+    buildCommand: python3 adres.py
+    staticPublishPath: .
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff

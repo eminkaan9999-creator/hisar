@@ -1,0 +1,20 @@
+{
+  "name": "HISAR TETIK Sensor",
+  "version": "9",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [
+        {
+          "path": "hisar-sensor-v9-boot.bin",
+          "offset": 4096
+        },
+        {
+          "path": "hisar-sensor-v9-ota.bin",
+          "offset": 57344
+        }
+      ]
+    }
+  ]
+}

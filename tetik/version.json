@@ -1,1 +1,1 @@
-{"v": 51, "not": "Baştan sona elden geçirildi: Analiz'deki atış grubu grafiğinde noktalar yeniden görünüyor, kayıtlı veri bozulsa da uygulama açılıyor, yazılar ve ekranlar sadeleştirildi."}
+{"v": 52, "not": "Kamerayla atış: sensör gerekmez. Lazer her yandığında kamera isabeti hedefe numarasıyla işaretler, puanlar, grup çapını ve grubun kaydığı yönü yazar; seri görsel olarak paylaşılır. Lazer sensörsüz de sıfırlanır."}

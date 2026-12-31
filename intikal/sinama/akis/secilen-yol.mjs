@@ -245,8 +245,11 @@ await bolum(
         },
         [enlem, kay]
       );
-      const el = await p.evaluate(([x, y]) => document.elementFromPoint(x, y).tagName, [x, y]);
-      dogrula(el === 'CANVAS', 'dokunulan yerde haritanın kendisi olmalı: ' + el);
+      const el = await p.evaluate(
+        ([x, y]) => (e => (e.tagName === 'CANVAS' ? '' : e.outerHTML.slice(0, 200)))(document.elementFromPoint(x, y)),
+        [x, y]
+      );
+      dogrula(!el, 'dokunulan yerde haritanın kendisi olmalı: ' + el);
       await p.waitForTimeout(400); // 005 DOKUN: yeni açılan ekrandaki ilk an
       await p.touchscreen.tap(x, y);
       await p

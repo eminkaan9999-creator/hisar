@@ -1312,8 +1312,107 @@ async function yolTarifiBolumu(dunya, A, B) {
       })
   );
   await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
+  await yolSurerBolumu(dunya, A);
   await yolSonuBolumu(dunya, A);
   sunucu.dis.ayar.osrm = 'sahte';
+}
+
+// Yol servisine sorulan son yolun noktaları ("boylam,enlem;…")
+const sonYol = sunucu =>
+  (sunucu.istekBul({ telefon: 'A', tur: 'dis', ad: 'router.project-osrm.org' }).at(-1) || { yol: '' }).yol.split('/').pop().split('?')[0];
+// Önceki denemede başka yerdeydi: uygulama telefonun yeni yerini görene dek beklenir (duran telefonda konuma 15 sn'de bir bakılır)
+const yeriGorsun = (dunya, A, yer, varis) =>
+  bekle(
+    async () => {
+      await A.konumAyarla(...yer, { hiz: 0 });
+      await A.page.evaluate(v => ytAc({ ad: 'Deneme Varışı', ll: v }), varis);
+      await uyu(900);
+      return Math.abs(+sonYol(dunya.sunucu).split(',')[0] - yer[1]) < 0.0003;
+    },
+    { zamanAsimi: 40000, aralik: 1500, aciklama: 'yol telefonun bulunduğu yerden başlamıyor' }
+  );
+
+/* Uygulama yönlendirme sürerken kapandı (v269, 511): açılınca ana ekran değil yönlendirme gelir; yol servisi kapalıyken de. Bildirime dokunulup
+   açıldıysa mesajlar üstte açılır, kapanınca yönlendirme durur. Bitirilen yol tarifi açılışta gelmez */
+async function yolSurerBolumu(dunya, A) {
+  const { sunucu } = dunya,
+    p = A.page,
+    say = () => sunucu.istekBul({ telefon: 'A', tur: 'dis', ad: 'router.project-osrm.org' }).length,
+    serit = () =>
+      p.evaluate(() => ({
+        yolda:
+          document.body.classList.contains('ytYolda') &&
+          !document.getElementById('ytNav').hidden &&
+          !document.getElementById('ytSur').hidden,
+        plan: !document.getElementById('ytUst').hidden || !document.getElementById('ytAlt').hidden,
+        is: document.getElementById('ytNavTal').textContent,
+        kalan: document.getElementById('ytNavKm').textContent,
+        sure: document.getElementById('ytNavSure').textContent
+      })),
+    Q = dirsek(BAS, F1, 160),
+    orta = [0, 1].map(i => Q[0][i] + (Q[1][i] - Q[0][i]) * 0.5);
+  sunucu.dis.ayar.osrm = osrmAdimli;
+  await yeriGorsun(dunya, A, BAS, F1);
+  await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
+  await p.click('#ytOzet [data-is="basla"]');
+  await konumYurut(A, { dan: Q[0], a: orta, hiz: 40, adim: 500 });
+  await uyu(600);
+  const once = await serit(),
+    n0 = say();
+  dogrula(once.yolda && once.is === 'Sağa dönün', 'yönlendirme başlamadı: ' + JSON.stringify(once));
+  sunucu.dis.ayar.osrm = 'kes';
+  await A.yenile();
+  await p.waitForFunction(() => document.getElementById('ytNavTal').textContent === 'Sağa dönün', null, { timeout: 15000 });
+  const sonra = await serit();
+  dogrula(
+    sonra.yolda && !sonra.plan && sonra.kalan === once.kalan && sonra.sure === once.sure,
+    'açılınca aynı yerden sürmeli: ' + JSON.stringify([once, sonra])
+  );
+  dogrula(say() === n0, 'yol yeniden istenmemeli');
+  await toastBekle(A, /Yol tarifi kaldığı yerden sürüyor/);
+  await ustusteYok(A, '#ytNav', 'yeniden açılan yönlendirme şeridi');
+  await ustusteYok(A, '#ytSur', 'yeniden açılan kalan yol şeridi');
+  await resim(A, 'yol-tarifi', 'yeniden-acildi');
+  // bildirimden: mesajlar üstte, altında yönlendirme sürer
+  await p.evaluate(() => history.replaceState(history.state, '', '#bildirim=mesaj'));
+  await A.yenile();
+  await p.waitForSelector('#ovMsj.open', { timeout: 15000 });
+  dogrula((await serit()).yolda, 'mesajların altında yönlendirme sürmeli');
+  await uyu(400);
+  await p.evaluate(
+    () =>
+      new Promise(r => {
+        addEventListener('popstate', () => setTimeout(r, 50), { once: true });
+        history.back();
+      })
+  );
+  await p.waitForFunction(() => !document.querySelector('.ov.open'));
+  dogrula((await serit()).yolda, 'geri tuşu yalnız mesajları kapatmalı');
+  // varınca biter, sonraki açılışta gelmez; "Bitir" de öyle
+  for (const [dan, a] of [
+    [orta, Q[1]],
+    [Q[1], Q[2]]
+  ])
+    await konumYurut(A, { dan, a, hiz: 40, adim: 500 });
+  await konumYurut(A, {
+    dan: Q[2],
+    a: Q[3],
+    hiz: 40,
+    adim: 500,
+    sure: 60000,
+    kadar: () => p.evaluate(() => document.getElementById('ytNav').hidden)
+  });
+  dogrula(!(await A.depoOku('it_yt')) && !(await A.depoOku('it_ytSon')), 'varınca kaydı silinmeli');
+  sunucu.dis.ayar.osrm = osrmAdimli;
+  await p.evaluate(v => ytAc({ ad: 'Deneme Varışı', ll: v }), BAS);
+  await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
+  await p.click('#ytOzet [data-is="basla"]');
+  await bekle(async () => !!(await A.depoOku('it_ytSon')), { aciklama: 'yönlendirme telefona yazılmadı' });
+  await p.click('#ytBitir');
+  await p.click('#ytKapat2');
+  await A.yenile();
+  await uyu(1500);
+  dogrula(!(await p.evaluate(() => document.body.classList.contains('ytAcik'))), 'bitirilen yol tarifi açılışta gelmemeli');
 }
 
 /* Yol tarifi ancak varınca biter (v259): başlanan yere dönen yolda, daha dururken "Varış noktasına ulaştınız" deniyordu; yolun 150 m
@@ -1321,6 +1420,7 @@ async function yolTarifiBolumu(dunya, A, B) {
 async function yolSonuBolumu(dunya, A) {
   const { sunucu } = dunya,
     p = A.page,
+    osrmYol = () => sonYol(sunucu),
     yoldaMi = () => p.evaluate(() => document.body.classList.contains('ytYolda') && !document.getElementById('ytNav').hidden),
     kalan = () => metin(A, '#ytNavKalan'),
     baslat = async (varis, durak) => {
@@ -1331,27 +1431,13 @@ async function yolSonuBolumu(dunya, A) {
       await bekle(() => osrmYol().split(';').length === 3, { aciklama: 'duraklı yol istenmedi' });
       await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
       await p.click('#ytOzet [data-is="basla"]');
-    },
-    osrmYol = () =>
-      (sunucu.istekBul({ telefon: 'A', tur: 'dis', ad: 'router.project-osrm.org' }).at(-1) || { yol: '' }).yol
-        .split('/')
-        .pop()
-        .split('?')[0];
+    };
   let gec = 0;
   sunucu.dis.ayar.osrm = async url => {
     if (gec) await uyu(gec);
     return osrmDuz(url);
   };
-  // önceki denemede başka yerdeydi: uygulama telefonun yeni yerini görene dek beklenir (duran telefonda konuma 15 sn'de bir bakılır)
-  await bekle(
-    async () => {
-      await A.konumAyarla(...doguda(0), { hiz: 0 });
-      await p.evaluate(v => ytAc({ ad: 'Deneme Varışı', ll: v }), doguda(6000));
-      await uyu(900);
-      return Math.abs(+osrmYol().split(',')[0] - doguda(0)[1]) < 0.0003;
-    },
-    { zamanAsimi: 40000, aralik: 1500, aciklama: 'yol telefonun bulunduğu yerden başlamıyor' }
-  );
+  await yeriGorsun(dunya, A, doguda(0), doguda(6000));
   // 1) 3 km gidip başlanan yere dönen yol, araç dururken başlatılır
   await baslat(doguda(15), doguda(3000));
   await A.konumAyarla(...doguda(0), { hiz: 0 });

@@ -3,7 +3,7 @@ const BA = { cur: null, hed: null, t0: 0, af: 0, zt: 0 };
 // Araç işaretini yeni konuma ~0,9 sn'de kaydırır (saniyede ~30 kare); ekran dışındaysa, sıçrama büyükse ya da kayma bir pikselden azsa doğrudan koyar
 function busGit(ll, ani) {
   if (!ll || !isFinite(ll[0])) return;
-  if (NV.acik) {
+  if (navBusta()) {
     BA.cur = ll.slice();
     BA.hed = ll.slice();
     return;

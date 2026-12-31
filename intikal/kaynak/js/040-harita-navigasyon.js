@@ -175,6 +175,9 @@ const navKim = () =>
   watchId == null && YT.nav && YT.kim
     ? YT.kim
     : { v: speed || 0, t: lastFixT || 0, ll: lastFix, G: rotaYolunda() ? R : null, C: CUM, p: prog, im: bus };
+/* İntikalin aracını harita mı taşıyor (döngü, aşağıda). Kendi yol tarifiyle giden komutanda harita onun peşindedir: izlediği konvoyun aracını
+   yine 130 busGit yürütür (v269; araç, yola çıkıldığı andaki yerinde kalıyordu) */
+const navBusta = () => NV.acik && NV.im === bus;
 // Navigasyon görünümü açılmalı mı: araç izleniyor, uygulama önde; intikal takibi ve güzergâh var ya da yol tarifi yürüyor
 function navKosul() {
   try {

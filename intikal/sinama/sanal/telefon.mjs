@@ -135,7 +135,8 @@ export function telefon({
   cevrim = () => true,
   dis = null,
   kok = 'http://yerel.invalid/intikal/',
-  izin = true
+  izin = true,
+  ua = ''
 } = {}) {
   const S = {
     Z: [],
@@ -306,11 +307,14 @@ export function telefon({
     createTextNode: () => oge(),
     createDocumentFragment: () => oge(),
     createRange: () => razi('range'),
-    addEventListener(a, f) {
-      (dinle[a] = dinle[a] || []).push(f);
+    addEventListener(a, f, s) {
+      (dinle[a] = dinle[a] || []).push(s && s.once ? x => f && [f, (f = null)][0](x) : f);
     },
     removeEventListener() {},
-    dispatchEvent: () => true,
+    dispatchEvent(x) {
+      (dinle[x.type] || []).forEach(f => f(x));
+      return true;
+    },
     execCommand: () => false,
     elementFromPoint: () => null,
     hasFocus: () => true
@@ -349,7 +353,7 @@ export function telefon({
     get onLine() {
       return cevrim();
     },
-    userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/140',
+    userAgent: ua || 'Mozilla/5.0 (Linux; Android 14) Chrome/140',
     platform: 'Linux',
     language: 'tr-TR',
     languages: ['tr-TR'],

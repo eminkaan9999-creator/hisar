@@ -32,6 +32,8 @@
 .yol-bant::before{content:"";position:absolute;inset:0;background:var(--kontur) center/cover no-repeat;opacity:.13;pointer-events:none}
 .yol-bant>*{position:relative}
 body:is(.takipte,.komutan) .yol-bant{display:block}
+/* yol tarifi hazırlanırken üst parça onundur (45 .yt-ust): daha uzun olan bandın alt satırı kesik kesik altından görünüyordu */
+body.ytAcik:not(.ytYolda) .yol-bant{display:none}
 body.komutan{--bant:var(--bant-izle);--bant-ic:#14605a}
 body.molada{--bant:var(--bant-mola);--bant-ic:#6f4812}
 body.kesik:not(.yer-taze){--bant:var(--bant-kesik);--bant-ic:#444a40}

@@ -248,6 +248,7 @@ await bolum(
       ['22T19:00', 'sabah altı buçukta çıkacağız', 'kalkis', '23T06:30'],
       ['22T19:00', 'yarın sekizde yola çıkacağız', 'kalkis', '23T08:00'],
       ['22T19:00', 'kalkış 06:30', 'kalkis', '23T06:30'],
+      ['22T19:00', 'kalkış saat on', 'kalkis', '23T10:00'], // v268'e kadar hata veriyor, asistan susuyordu
       ['22T19:00', 'akşam dokuzda çıkacağız', 'kalkis', '22T21:00'],
       ['23T01:30', 'sabah beşte hareket edeceğiz', 'kalkis', '23T05:00'],
       ['23T07:00', 'saat yedide yola çıkıyoruz', 'molaBit', ''],

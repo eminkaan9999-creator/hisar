@@ -59,10 +59,13 @@ export class Dunya {
     t.o = o;
     t.ad = o.ad;
     t.e('yazIki = () => {}'); // ölçer; burada ölçülecek ekran yok
-    // sorulara evet denir (window.__yanit başkasını seçer); sorular ve kısa bildirimler birikir
+    // sorulara evet denir (window.__yanit başkasını seçer); sorular, kısa bildirimler ve sesli sözler birikir
     t.e('onay = async (b) => { window.__sorular = (window.__sorular || []).concat(b); return window.__yanit ? window.__yanit(b) : true; }');
     t.e(
       '{ const t0 = toast; toast = (...a) => { (window.__toast = window.__toast || []).push(String(a[0])); try { return t0(...a); } catch (_) {} } }'
+    );
+    t.e(
+      '{ const s0 = soyle; soyle = (...a) => { (window.__soz = window.__soz || []).push(a[0]); try { return s0(...a); } catch (_) {} } }'
     );
     if (o.konum) t.konumVer(o.konum);
     this.T.push(t);

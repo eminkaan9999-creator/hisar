@@ -463,8 +463,11 @@ function ygMesafeSoz(u) {
 // Tarifin sözü; saati tutulur: öbür sözler (160 sesKontrol) ardından gelir
 function ygSoyle(t) {
   YG.sozT = Date.now();
-  return soyle(t);
+  soyle(t);
+  SES.dedi = ''; // "tekrar söyle" denince o anki uzaklığıyla söylenir (774)
 }
+// Söylenenlerin boş kaydı (ygSes D): ilk dönüş hemen söylenir
+const ygSesBas = () => ({ S: {}, no: '', gec: null, bas: 1 });
 /* Dönüşü zamanında söyler: hızlı yolda 2 km ve 800 m, kent dışında 1 km ve 400 m, kentte 250 m kala; bir de dönüşün dibinde (≈6 sn önce).
    Her uyarı dönüş başına bir kez; araç hızlanınca uyarının yeri öne gelir, 20 sn önce söylenen o zaman yinelenmez. Uzun düz yolda dönüşten sonra
    "D400 üzerinde 45 kilometre devam edin" denir. D: söylenenlerin kaydı { S, no, gec, bas } (intikal YG, yol tarifi 510 YT.ses). */
@@ -609,9 +612,7 @@ function ygGun() {
   gizle($('ybYon'), !g);
   if (watchId == null && AR.w == null && !YG.bas) {
     // takip durdu: sonraki "Yola çık"ta ilk dönüş yeniden söylenir
-    YG.bas = 1;
-    YG.S = {};
-    YG.no = '';
+    Object.assign(YG, ygSesBas());
     YG.dis = YG.disN = YG.son = 0;
   }
   // bitişin dibine gelindi

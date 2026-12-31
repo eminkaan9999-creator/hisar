@@ -302,9 +302,25 @@ function dzTaslakAt() {
   DZ.taslak = dzKopya();
   DZ.kirli = false;
   DZ.pv = CFG.pv;
+  dzSakla();
   dzBildiri(null);
   dzListe();
 }
+/* Kaydedilmemiş değişiklikler telefonda da durur (it_dzTaslak, v269): iPhone arkada duran uygulamayı kapatınca düzenleyicide yapılanlar
+   yitiyordu. Uygulama arkaya giderken yazılır, açılışta güzergah o günkü güzergahsa geri okunur (730 basla); düzenleyici açılınca söylenir */
+function dzSakla() {
+  if (!DZ.kirli || !DZ.taslak) return store.del('it_dzTaslak');
+  store.set('it_dzTaslak', { pv: DZ.pv, n: DZ.taslak.map(p => ({ p: p.slice(0, 7), i: p._id, y: p._yeniKonum })) });
+}
+function dzGeriOku() {
+  const K = store.get('it_dzTaslak');
+  if (!K || K.pv !== CFG.pv || PTS.length < 2 || !Array.isArray(K.n) || K.n.length < 2) return store.del('it_dzTaslak');
+  DZ.taslak = K.n.map(({ p, i, y }) => Object.assign(p, i == null ? {} : { _id: i }, y ? { _yeniKonum: y } : {}));
+  DZ.kirli = true;
+  DZ.pv = K.pv;
+}
+window.addEventListener('pagehide', dzSakla);
+document.addEventListener('visibilitychange', () => document.hidden && dzSakla());
 
 // ---- Yer arama (düzenleyici, plan, hızlı konvoy, yol tarifi ve menü araması ortak kullanır) ----
 const YER_TUR = {
@@ -989,6 +1005,7 @@ async function dzKaydet(P, sec) {
   DZ.taslak = taslak || (acik ? dzKopya() : null);
   DZ.kirli = !!taslak;
   DZ.pv = CFG.pv;
+  dzSakla();
   konakPlanYenile(); // 252
   if (acik) {
     dzListe();

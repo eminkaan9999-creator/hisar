@@ -623,9 +623,19 @@ await bolum(
     await t.page.evaluate(ll => ytAc({ ad: 'Kuyubaşı', ll }), [p[0] + (p[0] - q[0]) * 3, p[1] + (p[1] - q[1]) * 3]);
     await t.page.waitForSelector('#ytUst:not([hidden])');
     await ilerlet(t, 6000);
+    // hazırlık ekranının üst parçasının altından sürüş bandı görünmez (v269); yönlendirme başlayınca altında yeniden durur
+    const altta = () =>
+      t.page.evaluate(() => {
+        const alt = s => Math.max(0, ...[...document.querySelectorAll(s)].map(e => e.getBoundingClientRect().bottom));
+        return Math.round(alt('.yol-bant') - alt('#ytUst, #ytNav'));
+      });
+    const a0 = await altta();
+    dogrula(a0 <= 0, 'hazırlık ekranının altından sürüş bandı görünüyor: ' + a0 + ' px');
     await t.page.evaluate(() => ytNavBasla());
     await t.page.waitForSelector('#ytNav:not([hidden])');
     await ilerlet(t, 2000);
+    const a1 = await altta();
+    dogrula(a1 > 30, 'yönlendirmenin altında intikalin sıradaki noktası durmalı: ' + a1 + ' px');
     const n0 = (await bantOku(t)).sozler.length;
     await okCizildi(t);
     let ok = false,
@@ -716,9 +726,79 @@ await bolum(
       S.some(s => /sola dönün\. Kocapınar Caddesi$/.test(s)),
       'yol tarifi söylenmeli: ' + JSON.stringify(S)
     );
+    /* uygulaması kapandı: açılınca kendi yol tarifi sürer, konvoyu izlemesi de birkaç saniye sonra kendiliğinden açılır (560). Açılan izleme
+       haritayı konvoya götürüp kendi yolundan koparıyordu (v269) */
+    const yerim = () =>
+      k.page.evaluate(() => {
+        const e = document.querySelector('.yt-ben'),
+          x = e && e.getBoundingClientRect();
+        return x ? [Math.round(x.x + x.width / 2), Math.round(x.y + x.height / 2)] : null;
+      });
+    await k.page.evaluate(() => localStorage.removeItem('it_izle'));
+    await k.yenile();
+    const Y = [];
+    for (let i = 0; i < 24; i++) {
+      await ilerlet(k, 1000);
+      if (await k.page.evaluate(() => !document.getElementById('ytNav').hidden)) Y.push(await yerim());
+    }
+    dogrula(await k.page.evaluate(() => document.body.classList.contains('komutan')), 'izleme de açılmalı');
+    dogrula(
+      Y.length > 16 && Y.slice(2).every(x => x && x[0] > 60 && x[0] < 330 && x[1] > 200 && x[1] < 720),
+      'açılınca harita kendi yolunda kalmalı: ' + JSON.stringify(Y)
+    );
+    // konvoy ilerledikçe aracı onun haritasında da ilerler (v268'de yönlendirme başladığı andaki yerinde kalıyordu)
+    // (iki telefonun ve sunucunun saati birlikte yürür: geride kalırsa yayın eski sayılıp araç olduğundan ileride tahmin edilir)
+    const yetis = async (a, b) => {
+      const ms = (await sayfaSaati(b)) - (await sayfaSaati(a));
+      if (ms > 0) await ilerlet(a, ms);
+    };
+    await yetis(t, k);
+    await gez(t, c, { dan: 1500, a: 2300, saatEsle: d.saatEsle, her: () => yetis(k, t) });
+    const dur = yolNoktasi(c, 2300);
+    await t.konumAyarla(dur.ll[0], dur.ll[1], { hiz: 0, yon: dur.yon, dogruluk: 6 });
+    for (let i = 0; i < 4; i++) {
+      await ilerlet(t, 5000);
+      await d.saatEsle(t);
+      await yetis(k, t);
+    }
+    // ölçek: çıkış ile varış işaretlerinin arası (harita yakınlığını kendi değiştirir)
+    const oranBul = () =>
+      k.page.evaluate(() => {
+        const o = e => {
+            const x = e.getBoundingClientRect();
+            return [x.x + x.width / 2, x.y + x.height / 2];
+          },
+          u = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]),
+          N = [...document.querySelectorAll('#map .leaflet-marker-pane .mk')].map(o),
+          [ben, arac] = ['.yt-ben', '.leaflet-marker-pane .hrt-arac'].map(q => o(document.querySelector(q)));
+        return u(ben, arac) / Math.max(...N.flatMap(p => N.map(q => u(p, q))));
+      });
+    // harita yakınlaşırken ölçü bir an şaşar: birkaç saniye içinde yerini bulmalı
+    const uzak = mesafe(yolNoktasi(c, 640).ll, yolNoktasi(c, 2300).ll),
+      U = [];
+    for (let i = 0; i < 8 && !(Math.abs(U[U.length - 1] - uzak) < 250); i++) {
+      if (i) await ilerlet(k, 1500);
+      U.push(Math.round((await oranBul()) * mesafe(KISLA, VARIS)));
+    }
+    dogrula(
+      Math.abs(U[U.length - 1] - uzak) < 250,
+      'konvoyun aracı kendi yoluna giden komutanın haritasında da ilerlemeli (' + Math.round(uzak) + ' m): ' + U
+    );
+    // kendi yol tarifini kapatınca harita, sıradaki yayını beklemeden konvoya döner
+    await k.page.evaluate(() => ytKapat());
+    await ilerlet(k, 700);
+    const sapma = await k.page.evaluate(() => {
+      const o = e => {
+        const x = e.getBoundingClientRect();
+        return [x.x + x.width / 2, x.y + x.height / 2];
+      };
+      const [a, m] = [document.querySelector('.leaflet-marker-pane .hrt-arac'), document.getElementById('map')].map(o);
+      return [Math.round(a[0] - m[0]), Math.round(a[1] - m[1])];
+    });
+    dogrula(Math.abs(sapma[0]) < 90 && Math.abs(sapma[1]) < 200, 'kapanınca harita konvoya dönmeli, ortadan uzaklığı (px): ' + sapma);
     hatasiz(k);
   },
-  'izleyen telefonda yalnız sıradaki nokta; kendi yoluna çıkınca kendi hızı, kendi radarı'
+  'izleyen telefonda yalnız sıradaki nokta; kendi yoluna çıkınca kendi hızı, kendi radarı; uygulama kapanıp açılınca kendi yolunda kalır, tarif kapanınca konvoya döner'
 );
 
 await bolum(

@@ -386,9 +386,9 @@ function uzakYer(o, st, kim) {
   izleGit();
   kmtYaz();
 }
-// İzleme açılınca harita ilk yayında konvoya gelir
+// İzleme açılınca harita ilk yayında konvoya gelir (yol tarifi açıksa o kapanınca: kendi yolunda gidenin haritası konvoya kayıyordu, v269)
 function izleGit() {
-  if (!CS.izleIlk || document.hidden) return;
+  if (!CS.izleIlk || document.hidden || YT.acik) return;
   CS.izleIlk = 0;
   if (follow) navOrtala(lastFix || pointAt(prog), Math.max(map.getZoom(), 12));
 }
@@ -575,7 +575,8 @@ function izlemeBaslat(sessiz) {
   document.body.classList.add('komutan');
   // ilk yayında harita konvoya gelir (uzakIsle)
   CS.izleIlk = 1;
-  follow = true;
+  if (YT.acik) YT.takip = true;
+  else follow = true;
   elle = 0;
   takipYaz();
   gizle($('kmt'), false);

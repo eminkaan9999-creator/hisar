@@ -62,8 +62,8 @@ const guncelMesgul = () => {
     return false;
   }
 };
-// kapalı pencerenin arkasında kalan iş: kaydedilmemiş güzergah taslağı, süren elle harita indirmesi
-const yarimIs = () => (DZ.kirli && !!DZ.taslak) || (PL.kirli && !!PL.ak) || IND.calisiyor;
+// kapalı pencerenin arkasında kalan iş: süren elle harita indirmesi. Kaydedilmemiş güzergah ve plan yenilenince de durur (140 dzSakla, 420)
+const yarimIs = () => IND.calisiyor;
 const ysBant = () => $('ysHazir');
 // Hazır sürümü uygular ya da bandı gösterir
 const surumUygula = () => {
@@ -165,6 +165,7 @@ async function basla() {
     } catch (_) {}
   }, 1500);
   PTS = gzSilik() ? [] : kodDuzelt(CFG.p); // silinmiş güzergah (155)
+  dzGeriOku(); // düzenleyicide kaydedilmemiş değişiklikler (140)
   $('hBirlik').textContent = CFG.u || '';
   $('durum').textContent = 'Güzergah hazırlanıyor…';
   RC.ilk = 1;
@@ -189,13 +190,16 @@ async function basla() {
     } catch (_) {}
   }, 3000);
   try {
-    if (store.get('it_takip') === 1 && watchId == null) startStop();
-    else if (store.get('it_izle') === 1 || (LINKLE && store.get('it_izle') == null)) izlemeSurdur(); // 560
+    if (store.get('it_takip') === 1 && watchId == null) {
+      startStop();
+      if (watchId != null) surerYaz('Takip'); // 164
+    } else if (store.get('it_izle') === 1 || (LINKLE && store.get('it_izle') == null)) izlemeSurdur(); // 560
   } finally {
     ilkDuzen();
     RC.ilk = 0;
   }
   hizliSonra(); // az önce kurulan konvoy hemen yola çıkar (310)
+  ytSurdur(); // süren yol tarifi kaldığı yerden (511)
   setTimeout(konvoyOtoIzle, 4000); // komutan telefonu yoldaki konvoyu kendiliğinden izler (560)
 }
 /* Ana ekran ilk karede son hâliyle gelir: arşiv görünümü, gece haritası, son konum, hız/varış göstergesi, kartlar ve alt gezinme

@@ -27,6 +27,7 @@ function sesHizi() {
 // Sesli uyarı okur (uyarılar kapalıysa okumaz). anahtar + tekrarDk: aynı uyarı o süre içinde yinelenmez (varsayılan 30 dk)
 function soyle(t, anahtar, tekrarDk) {
   if (!SES.acik) return;
+  const ham = t;
   t = konusmaMetni(t);
   if (!t) return;
   if (anahtar) {
@@ -34,6 +35,7 @@ function soyle(t, anahtar, tekrarDk) {
     if (s && Date.now() - s < (tekrarDk || 30) * 60000) return;
     SES.son[anahtar] = Date.now();
   }
+  SES.dedi = ham; // "tekrar söyle" (774)
   sesSira(t, null, { ozel: /^msj/.test(anahtar || '') }); /* gelen mesajın sesi telefonda saklanmaz */
 }
 // Metni okuma sırasına koyar; bit: okuma bitince (kesilirse de) bir kez çağrılır.

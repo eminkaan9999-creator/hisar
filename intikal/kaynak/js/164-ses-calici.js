@@ -54,6 +54,18 @@ function sesKilidiAc(zorla) {
   } catch (_) {}
 }
 ['touchend', 'click', 'keydown'].forEach(o => document.addEventListener(o, () => sesKilidiAc(), { capture: true, passive: true }));
+/* Açılan uygulamada kendiliğinden süren takibin ve yol tarifinin (730, 511) sözleri iPhone'da ekrana dokunulana dek hiç duyulmaz: ikisinin
+   bildirimi bunu da söyler. İlk dokunuş telefonun kendi sesini de açar, sıradaki dönüş o zaman yeniden söylenir (v269) */
+function surerYaz(ne, t) {
+  if (!KUR_IOS || !SES.acik || SCAL.acildi) return t && toast(t);
+  toast(ne + ' sürüyor · ses için ekrana dokunun', 7000);
+  const ac = () => {
+    sesAc();
+    Object.assign(YG, ygSesBas());
+    YT.ses = ygSesBas();
+  };
+  document.addEventListener('touchend', ac, { capture: true, passive: true, once: true });
+}
 // Ses bağlamını çalışır duruma getirir (kilit, telefon görüşmesi ve arka plandan sonra da); getiremezse null
 async function sesBaglamCalistir() {
   clearTimeout(SCAL.uyku);

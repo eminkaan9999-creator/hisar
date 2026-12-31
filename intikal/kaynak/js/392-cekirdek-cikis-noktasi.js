@@ -218,15 +218,25 @@ const devralOnay = b =>
     { evet: 'Bu telefona al', tehlike: true }
   );
 async function devralSor() {
-  CS.devralBak = 0;
+  CS.devralBak = CS.alindi = 0;
   const b = await cikisBaskaYurutuyor();
   if (b === undefined) CS.devralBak = 1; // kanal okunamadı: ilk yayından önce bakılır (devralGec)
   if (!b) return 'yok';
-  if (baskaIntikal(b.o)) return (await yeniKonvoyOnay(b)) ? 'yok' : 'vazgec';
-  if (!(await devralOnay(b))) return 'vazgec';
+  if (!(await (baskaIntikal(b.o) ? yeniKonvoyOnay(b) : devralOnay(b)))) return 'vazgec';
+  CS.alindi = Date.now();
+  if (baskaIntikal(b.o)) return 'yok';
   await uzakIsle(b.s.veri, b.s.t, 1);
   await izciDevral(b.o);
   return 'al';
+}
+/* Onaylanan devir, bu telefon ilk konumunu alınca olur (CS.alindi: onaylandığı an; 080 yayinla bekler). Konum izni verilmezse yürütenin takibi
+   sürer: o hemen kapanıyor, konvoyu iki telefon da yürütmüyordu. Konum geç geldiyse o arada önceki yürütenin yazdıkları da alınır */
+async function devralTazele() {
+  const t = CS.alindi;
+  CS.alindi = 0;
+  if (Date.now() - t < 30000) return;
+  const b = await cikisBaskaYurutuyor();
+  if (b && !baskaIntikal(b.o)) await devralKat(b.o);
 }
 // Yoldaki konvoyun intikali bu telefondakinden başka mı (kimlikleri bilinen iki ayrı intikal, 150)
 const baskaIntikal = o => !!+o.iid && !!gzIid() && +o.iid !== gzIid();
@@ -242,7 +252,8 @@ async function devralGec() {
       if (b && b.o.sb >= (CS.basT || 0)) store.set('it_basT', (CS.basT = b.o.sb + 1));
       if (b && !baskaIntikal(b.o) && watchId != null) await devralKat(b.o);
       CS.devralBak = 0;
-      return watchId != null;
+      if (b && !CS.konumVar) CS.alindi = Date.now();
+      return watchId != null && !CS.alindi;
     }
     CS.devralBak = 0;
     if (watchId != null) {

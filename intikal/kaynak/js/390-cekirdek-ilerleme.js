@@ -246,7 +246,7 @@ function render(fit) {
           el = bus.getElement && bus.getElement();
         } catch (e) {}
         const v = el && el.querySelector && el.querySelector('.dn');
-        if (v && !NV.acik) v.style.transform = 'rotate(' + aci.toFixed(0) + 'deg)';
+        if (v && !navBusta()) v.style.transform = 'rotate(' + aci.toFixed(0) + 'deg)';
       }
     }
     // üst ilerleme hattı: dolu kısım --oran, araç simgesi --x
@@ -454,6 +454,7 @@ function onFix(p) {
   if (p.coords.accuracy > 1500) return; // km'lik sapmalı konumla ilerleme/geçildi işaretlenmesin
   lastFix = ll;
   lastFixT = p.timestamp || Date.now();
+  CS.konumVar = 1;
   yolKaydiEkle(ll, lastFixT, p.coords.accuracy, p.coords.speed);
   if (p.coords.speed != null && p.coords.speed >= 0) {
     speed = p.coords.speed;
@@ -844,6 +845,7 @@ async function startStop(sec) {
     if (watchId != null || PTS.length < 2) return;
   }
   HZT = hizSurdur(GM.H, 0, rotaYonF);
+  CS.konumVar = 0;
   watchId = konumIzle(onFix, onErr, 0, rotaYonF, HZT);
   /* başlangıç damgası, görülen en büyük damgadan büyük tutulur ve ilk yayından önce kanaldaki son yayına göre düzeltilir
      (090 basTTazele): saati geri olan ya da kanalı hiç izlememiş telefon da devralabilir (R3-06). Açılışta sürdürülen takip
@@ -925,7 +927,7 @@ async function ekranAcikTut() {
    gidiyordu. Uygulama az önce açıldıysa (konum daha gelmedi) ya da intikali kimin yürüttüğüne daha bakılmadıysa (080 yayinla) eski durum
    yayınlanmaz: araç komutanda geri sıçrıyor, süren konvoy sorulmadan devralınıyordu */
 function arkaPlanBildir() {
-  if (CS.basTOkunuyor || CS.devralBak || !lastFixT || fixGeri()) return;
+  if (CS.basTOkunuyor || CS.devralBak || CS.alindi || !lastFixT || fixGeri()) return;
   const arka = izciCalisiyor(),
     yuk = durumYuku(true, arka ? { ar: 1 } : { sp: 0 });
   sifrele(yuk)

@@ -482,6 +482,9 @@ function knGeldi(p) {
       an = Date.now(),
       c = KNM.capa;
     KNM.bos = 0;
+    // rakım (774); doğruluğu kötüyse alınmaz
+    if (p.coords.altitude != null && isFinite(p.coords.altitude) && !(p.coords.altitudeAccuracy > 80))
+      KNM.rk = { m: p.coords.altitude, t: an };
     if (knEski(p))
       KNM.capa = null; // eski konumla "yerinde duruyor" denmez
     else if (!c || p.coords.speed > 1.5 || hav(c.ll, ll) > Math.max(35, Math.min(acc, 120) * 1.3)) {
@@ -648,7 +651,7 @@ const dtg = t => {
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Kısa bildirim: metnin uzunluğuna göre 2,6–7 sn görünür; yenisi eskisinin yerini alır. Hep üstteki parçanın hemen altında boydan boya şerittir.
-function toast(t) {
+function toast(t, ms) {
   const e = $('toast');
   if (!e) return;
   toastYer(e);
@@ -661,7 +664,7 @@ function toast(t) {
       e.classList.remove('acik');
       e.textContent = '';
     },
-    Math.min(7000, Math.max(2600, String(t).length * 55))
+    ms || Math.min(7000, Math.max(2600, String(t).length * 55))
   );
 }
 // Kısa bildirimin yeri: haritada ve ana ekranda üst parçanın (.altta, 31), bütün ekranı kaplayan sayfada ve "Tümü"nde başlığın altıdır (başlığı ve
@@ -701,9 +704,13 @@ async function onaysiz(fn) {
 // Onay kutusu: onay('Soru', 'Açıklama', secenek) → Promise<boolean>. Üst üste gelen sorular sıraya girer ve tek tek sorulur;
 // kutu yalnız "Evet" ya da "Vazgeç" ile kapanır (geri tuşu, perde ve Esc kapatmaz: data-kalici).
 // secenek (isteğe bağlı): { evet: 'Sil', hayir: 'Vazgeç', tehlike: true } → geri alınamayan işlerde kırmızı, adı konmuş düğme
-const ONAY = { sira: [], acik: null, odak: null };
+// sor: sesle başlatılan iş sürerken soruyu asistan sorar (774 asSoruluIs); null dönerse kutu açılır
+const ONAY = { sira: [], acik: null, odak: null, sor: null };
 function onay(t, p, secenek) {
   if (onayAtla > 0) return Promise.resolve(true);
+  return (ONAY.sor && ONAY.sor(t, p || '', secenek || {})) || onayKutu(t, p, secenek);
+}
+function onayKutu(t, p, secenek) {
   return new Promise(res => {
     ONAY.sira.push({ t, p: p || '', s: secenek || {}, res });
     if (!ONAY.acik) onaySor();

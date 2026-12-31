@@ -768,7 +768,7 @@ $('altNav').addEventListener('click', e => {
    güzergah hazırsa intikali başlatır (eski "İntikali başlat" ile aynı iş), değilse "Yola çık" seçeneklerini açar (yolaCik).
    Durum değişince sahipleri çağırır: baslatDugmeYaz (390), izleDugmeYaz (090), arsivUygula (370), aracKart (480), canliSerit (330). */
 // İşlev bildirimi (const değil): sahipler açılışta 560'tan önce çağırabilir
-function anaYolDurum() {
+function anaYolDurum(bos) {
   // her okuma ayrı korunur: açılışta henüz tanımlanmamış bir ad (AR 480'de, CK 330'da) öbürlerini bozmasın
   const oku = f => {
     try {
@@ -784,8 +784,8 @@ function anaYolDurum() {
     arsiv = oku(() => arsivMi());
   if (takip) return 'durdur';
   if (arac) return 'arac';
-  if (canli) return 'canli';
-  if (document.body.classList.contains('komutan')) return 'birak';
+  if (canli && !bos) return 'canli';
+  if (document.body.classList.contains('komutan') && !bos) return 'birak';
   return rota && !arsiv && !CS.eskiRota ? 'basla' : 'sec';
 }
 function anaYolYaz() {

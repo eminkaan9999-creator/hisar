@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
-  JS = path.join(KOK, 'kaynak/js'),
+  JS = process.env.KAYNAK || path.join(KOK, 'kaynak/js'), // KAYNAK: başka sürümün kaynak/js klasörü (deneme eski kodda kalıyor mu)
   KAYNAK = fs
     .readdirSync(JS)
     .sort()

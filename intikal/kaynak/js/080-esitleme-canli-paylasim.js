@@ -117,7 +117,7 @@ function durumYuku(tam, ek) {
    hızla ilerletir); geçiş, mola, varış beklemez (hemen). Süren gönderim bitmeden yenisi başlamaz, arada gelen istek gönderim bitince bir
    kez yapılır. Sunucu "çok sık" (429) derse 5 dakika seyrek gönderilir (R2-31, R3-10). */
 async function yayinla(hemen) {
-  if (!(CFG && CFG.c) || watchId == null) return;
+  if (!(CFG && CFG.c) || watchId == null || (CS.alindi && !CS.konumVar)) return; // konvoy ilk konumla devralınır (392 devralSor)
   const ara = Date.now() < CS.bekle ? Math.max(60000, CS.aralik || 60000) : speed > 1.5 ? 12000 : 25000;
   if (hemen || Date.now() - CS.son >= ara) kanalEski();
   // elle başlatılan takipte ilk yayın, kanaldaki son yayın okunup başlangıç damgası düzeltilene dek bekler (090 basTTazele)
@@ -126,6 +126,7 @@ async function yayinla(hemen) {
     if (watchId == null) return;
   }
   if (CS.devralBak && !(await devralGec())) return; // başka telefon yürütüyorsa önce sorulur (392)
+  if (CS.alindi) await devralTazele();
   if (CS.yayinSuruyor) {
     CS.yayinBekle = hemen ? 2 : CS.yayinBekle || 1;
     return;
@@ -162,11 +163,11 @@ async function yayinla(hemen) {
   }
 }
 /* Takip durdurulurken (390 startStop) son konum ve ilerleme bir kez daha gider: yayın aralığı dolmamış olabilir, izleyen telefon geride
-   kalmasın. Takibi başka telefon devraldıysa (CS.devir) gitmez: onun yayınının üstüne yazılmaz. Telefon yeni uyandıysa kanal daha okunuyordur
+   kalmasın. Takibi başka telefon devraldıysa (CS.devir) ya da bu telefon daha konum almadıysa (CS.alindi) gitmez: onun yayınının üstüne yazılmaz. Telefon yeni uyandıysa kanal daha okunuyordur
    (090 kanalEski): sonucu beklenir */
 function yayinSon() {
   try {
-    if (!(CFG && CFG.c) || watchId == null || CS.devir || CS.devralBak) return;
+    if (!(CFG && CFG.c) || watchId == null || CS.devir || CS.devralBak || CS.alindi) return;
     const oku = CS.basTOkunuyor && CS.basTOku;
     clearTimeout(CS.yayT);
     CS.yayT = 0;

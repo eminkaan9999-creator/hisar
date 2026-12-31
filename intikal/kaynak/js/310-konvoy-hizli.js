@@ -395,6 +395,7 @@ async function hizliSonra() {
   if (!(h && !h.ok && Date.now() - h.t < 5 * 60000)) return;
   h.ok = 1;
   store.set('it_hizli', h);
+  ytUnut(); // yeni intikale çıkılıyor: sayfa yenilenmeden süren yol tarifi geri gelmez (511)
   try {
     if (yon !== 'G') setYon('G');
   } catch (_) {}

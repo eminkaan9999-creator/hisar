@@ -37,14 +37,67 @@ function asKatla(s) {
     .map(c => (M[c] != null ? M[c] : /[a-z0-9:]/.test(c) ? c : ' '))
     .join('');
 }
-// Katlanmış ve tek boşluklu metin
+// Katlanmış ve tek boşluklu metin. Kesme işaretinden sonraki "ne" soru değil ektir: "Devlet Hastanesi'ne yol tarifi"
 function asSade(s) {
-  return asKatla(s).replace(/\s+/g, ' ').trim();
+  return asKatla(String(s || '').replace(/(['’])ne(?!\p{L})/giu, '$1na'))
+    .replace(/\s+/g, ' ')
+    .trim();
 }
-/* metni komuta çevirir (saf işlev: sınanabilir) */
+// "göster", "söyle", "oku": cevap asistandan istenir
+const asGosterMi = s => /(^| )(soyle|goster|listele|oku)\w*( |$)/.test(s) && !/bildir|haber ver/.test(s);
+/* Yolda bildirilenler: söz bir olayı anlatıyorsa { tip: 'bildir', etiket }, olmadığını ya da geçtiğini anlatıyorsa { tip: 'olmaz' }, hiçbiri
+   değilse null. Konvoya mesaj (774 asHaberSozu) da buna sorar: "hasta var, komutana haber ver" düz mesaj değil sağlık bildirimidir */
+function asOlaySozu(s) {
+  const BT = [
+      [AS_YOLDA[10], 'Kaza var'],
+      [
+        /(ariza|bozul|motor\w* stop|hararet (yap|bas)|lasti[kg]\w* patla|patlak|cekici\w* (lazim|gerek|cagir|gonder|iste)|(arac|araba|motor)\w* calism(adi|iyor)|yolda kald(i|ik)\b)/,
+        'Araç arızası'
+      ],
+      [/(yol\w*( \w+){0,3} kapa(li|n(di|mis)|t(ti|mis|il))|kapali yol|kapanmis)/, 'Yol kapalı'],
+      [/(saglik|ambulans|yarali|doktor|sihhiye|hasta(m|miz|yim|yiz|land\w*)?\b|tibbi)/, 'Sağlık desteği gerekli'],
+      [
+        /(polis|jandarma|trafik ekibi)\w*( \w+)? (kontrol|cevirme|uygulama)|cevirme var|(polis|jandarma)\w* (var|gordu|duruyor|bekliyor|cevir|durdur)/,
+        'Jandarma/polis kontrolü'
+      ],
+      [/\b(radar|hiz kamera)\w*( \w+)? (var|gordu|bildir|haber)/, 'Radar var'],
+      [AS_YOLDA[11], 'Yol çalışması'],
+      [/(yogun|sikis\w*) trafik|trafik\w* (cok )?(yogun|sikis|var\b)/, 'Trafik yoğun']
+    ],
+    /* Olmayan ("yaralı yok", "yol kapalı değil", "ambulansa gerek yok") ve geçen ("arıza giderildi", "ambulans geldi") atılır, kalanında bir
+       olay varsa o bildirilir: "kaza oldu, yaralı yok" kazadır. "kaza bildirme" hiçbirini bildirmez; "ambulans çağırır mısın" soru değil
+       istektir */
+    kalan = s
+      .replace(
+        /\w+( (lazim|gerek\w*|ihtiyac\w*|falan|filan|riski|ihtimali|durumu|haberi))? (yok|degil\w*|olmadi|olmamis|yapmadi\w*)(?= |$)|\w+ gerekm\w*|\w*(bozul|arizalan|kapan|patla|yasan)m(adi|amis|iyor)\w*/g,
+        ' '
+      )
+      .replace(
+        /(kaza|ariza|hasta|yarali|cevirme|kontrol|trafik|calisma|lasti[kg])\w* (\w+ )?(gideril|duzel|onar|temizlen|coz[iu]l|kaldiril|kalkt|kalkm[iu]s|acil[dm]|gect|gecm[iu]s|bitt|bitm[iu]s|iyiles|iyi( |$)|degist|tamir ed|yapild)\w*|(ambulans|cekici|doktor|sihhiye|saglik( \w+)?) (\w+ )?(geldi|geliyor|ulast|vard[iu]|yolda)\w*/g,
+        ' '
+      ),
+    bildirme = /(^| )(bildir|haber ver|rapor et|ilet|gonder|cagir)(m[ae](y[iu]n\w*|y[ae][lcy]\w*|sin\w*|den)?|m[iu]yor\w*)( |$)/.test(s),
+    istek = s.replace(/(\w+[aeiu]r) m[iu]s[iu]n\w*/g, '$1');
+  if (
+    (/\sm[iu](y[iu]\w*|s[iu]n\w*|d[iu]r)?(\s|$)/.test(istek) && !/(bildir|haber ver|rapor)/.test(s)) ||
+    /(hastane|en yakin|nerede)/.test(s)
+  )
+    return null;
+  if (
+    !bildirme &&
+    !asGosterMi(s) &&
+    /(bildir|haber ver|rapor|ihbar|ilet|var(mis)?\b|ol(du|mus)|lazim|gerek|yasandi|acil|kapal|kapan|kapat|yogun|sikis|arizalan|arizali|bozul|patla|stop|calism[ai](di|yor)|kaldi|yap(ti|mis|il|iyor)|karis(ti|mis)|gecirdi|gordu|duruyor|bekliyor|cevir|durdur|cagir|gonder|iste|yaraliyi|hasta(yi|land)|komutan)/.test(
+      kalan
+    )
+  ) {
+    const b = BT.find(x => x[0].test(kalan));
+    if (b) return { tip: 'bildir', etiket: b[1] };
+  }
+  return (bildirme || kalan !== s) && BT.some(x => x[0].test(s)) ? { tip: 'olmaz', ne: 'bildir' } : null;
+}
 function asistanAnla(ham) {
   const n = asKatla(ham),
-    s = n.replace(/\s+/g, ' ').trim();
+    s = asSade(ham);
   if (!s) return { tip: 'bos' };
   if (
     /^(ne haber|naber|nbr|nasilsin|nasil gidiyor|merhaba|selam|selamun aleykum|gunaydin|iyi aksamlar|iyi geceler|tesekkur|sag ol|eyvallah|kimsin|sen kimsin|adin ne|saka yap|fikra|canim sikildi|sohbet edelim|konusalim)/.test(
@@ -53,7 +106,8 @@ function asistanAnla(ham) {
   )
     return { tip: 'sohbet' };
   {
-    const v2 = asCekirdek(ham, s) || asAnla2(ham, s);
+    // özelliğin adı ("planları aç", 772) önce: "gece görüşünü aç" havayı, "hız ihlallerini göster" hızı okuyordu
+    const v2 = asOzellik(ham, s, 0) || asYolSozu(ham, s) || asCekirdek(ham, s) || asAnla2(ham, s);
     if (v2) return v2;
   }
   const metinAl = i =>
@@ -62,61 +116,42 @@ function asistanAnla(ham) {
       .replace(/^[\s:,.-]+/, '')
       .trim();
   let m =
-    /(konvoya|gruba|herkese|araclara)\s+(mesaj\w*\s*(gonder\w*|at\w*|yaz\w*|ilet\w*)?|yaz\w*|ilet\w*|de\s+ki|soyle\w*|duyur\w*)\s*:?/.exec(
+    /(konvoya|gruba|ekibe|herkese|araclara|arkadaslara|suruculere|soforlere|personele)\s+(?:(?:sunu|bunu|bir|hemen|lutfen)\s+)*(mesaj\w*\s*(gonder\w*|at\w*|yaz\w*|ilet\w*)?|yaz\w*|ilet\w*|de\s+ki|soyle\w*|duyur\w*)\s*:?/.exec(
       n
     ) || /(^|\s)mesaj\w*\s*(gonder\w*|at\w*|yaz\w*|ilet\w*)?\s*:?/.exec(n);
   if (m) {
     if (/mesaj\w* (gonder|at|yaz|ilet|yolla)(m[ae]|m[iu]yor)\w*$/.test(s)) return { tip: 'olmaz', ne: 'mesaj' };
     // "mesaj gitti mi", "mesajım okundu mu": sorudur; v258'de "gitti mi" konvoya mesaj diye gidiyordu
     if (/(^| )mesaj\w* (gitti|ulasti|vardi|okundu|iletildi|geldi|gidiyor)\w* m[iu]/.test(s)) return { tip: 'bilinmiyor' };
+    // "mesajlara bak", "mesajı sil", "mesajım var": yazılacak söz değildir, Mesajlar açılır (v269; "sil" konvoya mesaj diye gidiyordu)
+    if (
+      !m[2] &&
+      !/(konvoya|gruba|ekibe|herkese|araclara|arkadaslara|suruculere|soforlere|personele) /.test(s) &&
+      (/(^| )mesajlar|^mesaj (var|yok|gelmis)$/.test(s) ||
+        (/(^| )mesaj(i|im\w*|a|da|dan)( |$)/.test(s) && metinAl(m.index + m[0].length).split(/\s+/).length < 3))
+    )
+      return { tip: 'ozellik', L: ['anMesaj'], ne: 'ac' };
     let x = metinAl(m.index + m[0].length);
     if (!x) {
-      const on = String(ham).slice(0, m.index).trim();
-      if (on.split(/\s+/).length >= 2) x = on;
+      const on = String(ham).slice(0, m.index).trim(),
+        o = asSade(on);
+      if (o && asVakit(o) === o.length) return { tip: 'sonraya', haber: 1 }; // "varınca mesaj at"
+      // "yola çıktık mesaj at": yazılacak sözdür; "komutana bir mesaj yaz", "Ahmet'e bir mesaj at"ta söz yoktur
+      const L = on
+        .split(/\s+/)
+        .filter(
+          w =>
+            !/['’](y|n)?[ae]$/.test(w) &&
+            !AS_DUR.test(asSade(w)) &&
+            !/^(konvoy|gru[pb]|eki[pb]|herkes|araclar|arkadaslar|suruculer|soforler|personel|komutan)/.test(asSade(w))
+        );
+      if (L.length >= 2) x = on;
     }
     return { tip: 'mesaj', metin: x };
   }
-  const BT = [
-    [AS_YOLDA[10], 'Kaza var'],
-    [
-      /(ariza|bozul|motor\w* stop|lasti[kg]\w* patla|patlak|cekici\w* (lazim|gerek|cagir|gonder|iste)|(arac|araba|motor)\w* calism(adi|iyor)|yolda kald(i|ik)\b)/,
-      'Araç arızası'
-    ],
-    [/(yol\w*( \w+){0,3} kapa(li|n(di|mis)|t(ti|mis|il))|kapali yol|kapanmis)/, 'Yol kapalı'],
-    [/(saglik|ambulans|yarali|doktor|sihhiye|hasta(m|miz|yim|yiz|land\w*)?\b|tibbi)/, 'Sağlık desteği gerekli'],
-    [
-      /(polis|jandarma|trafik ekibi)\w*( \w+)? (kontrol|cevirme|uygulama)|cevirme var|(polis|jandarma)\w* (var|gordu|duruyor|bekliyor|cevir|durdur)/,
-      'Jandarma/polis kontrolü'
-    ],
-    [/\b(radar|hiz kamera)\w*( \w+)? (var|gordu|bildir|haber)/, 'Radar var'],
-    [AS_YOLDA[11], 'Yol çalışması'],
-    [/(yogun|sikis\w*) trafik|trafik\w* (cok )?(yogun|sikis|var\b)/, 'Trafik yoğun']
-  ];
-  /* Olumsuz söylenen parça ("yaralı yok", "yol kapalı değil", "ambulansa gerek yok") atılır, kalanında bir olay varsa o bildirilir: "kaza oldu,
-     yaralı yok" kazadır. "kaza bildirme" hiçbirini bildirmez; "ambulans çağırır mısın" soru değil istektir */
-  const kalan = s.replace(
-      /\w+( (lazim|gerek\w*|ihtiyac\w*|falan|filan|riski|ihtimali|durumu|haberi))? (yok|degil\w*|olmadi|olmamis|yapmadi\w*)(?= |$)|\w+ gerekm\w*|\w*(bozul|arizalan|kapan|patla|yasan)m(adi|amis|iyor)\w*/g,
-      ' '
-    ),
-    bildirme = /(^| )(bildir|haber ver|rapor et|ilet|gonder|cagir)(m[ae](y[iu]n\w*|y[ae][lcy]\w*|sin\w*|den)?|m[iu]yor\w*)( |$)/.test(s),
-    istek = s.replace(/(\w+[aeiu]r) m[iu]s[iu]n\w*/g, '$1'),
-    goster = /(^| )(soyle|goster|listele|oku)\w*( |$)/.test(s) && !/bildir|haber ver/.test(s);
-  if (
-    (!/\sm[iu](y[iu]\w*|s[iu]n\w*|d[iu]r)?(\s|$)/.test(istek) || /(bildir|haber ver|rapor)/.test(s)) &&
-    !/(hastane|en yakin|nerede)/.test(s)
-  ) {
-    if (
-      !bildirme &&
-      !goster &&
-      /(bildir|haber ver|rapor|ihbar|ilet|var(mis)?\b|ol(du|mus)|lazim|gerek|yasandi|acil|kapal|kapan|kapat|yogun|sikis|arizalan|arizali|bozul|patla|stop|calism[ai](di|yor)|kaldi|yap(ti|mis|il|iyor)|karis(ti|mis)|gecirdi|gordu|duruyor|bekliyor|cevir|durdur|cagir|gonder|iste|yaraliyi|hasta(yi|land)|komutan)/.test(
-        kalan
-      )
-    ) {
-      const b = BT.find(x => x[0].test(kalan));
-      if (b) return { tip: 'bildir', etiket: b[1] };
-    }
-    if ((bildirme || kalan !== s) && BT.some(x => x[0].test(s))) return { tip: 'olmaz', ne: 'bildir' };
-  }
+  const goster = asGosterMi(s),
+    olay = asOlaySozu(s);
+  if (olay) return olay;
   // "ileride radar var mı", "kaza var mı", "yol kapalı mı": yolda bildirilenlerden söylenir (v259: havayı okuyordu)
   if (
     !/(bildir|haber ver|rapor|ilet)/.test(s) &&
@@ -186,6 +221,8 @@ function asistanAnla(ham) {
     if (asOlumsuzMu(s, bitis ? /(mola|konakla)/ : ver ? /mola/ : YOLA) || /mola\w* (yok|iptal|istemi\w*)/.test(s))
       return { tip: 'olmaz', ne: 'mola' };
     if (asSonraMi(s, bitis ? /bitti|bitir|sona|tamam|bit\b|son\b/ : ver ? /mola/ : YOLA)) return { tip: 'sonraya', mola: ver };
+    const ileri = !bitis && !ver && asIleriMi(s, YOLA);
+    if (ileri) return { tip: 'sonraya', mola: false, gecti: ileri > 1 || undefined };
     if (bitis || devam) return { tip: 'molaBit', yola: !bitis };
     if (ver) return { tip: 'molaVer', yer: asIsYeri(ham, s, MOLA) };
   }
@@ -201,7 +238,7 @@ function asistanAnla(ham) {
       [/(^| )(karakol|jandarma|emniyet mudurlu|polis (merkez|karakol|nokta))\w*/, 'Polis'],
       [/(^| )(lokanta|restoran|restorant|yemek y(e|iy))\w*/, 'Restoran'],
       [/(^| )(otel|pansiyon)\w*|\b(konaklayacak|kalacak|yatacak)( bir| uygun)* yer/, 'Otel'],
-      [/(^| )(dinlenme (tesis|yer)|mola yer|tesis)\w*/, 'Dinlenme'],
+      [/(^| )(dinlenme (tesis|yer)|mola yer|tesis|tuvalet|lavabo|wc)\w*/, 'Dinlenme'],
       [/(^| )(market|bakkal)\w*/, 'Market'],
       [/(^| )(cami|mescit)\w*/, 'Cami']
     ].find(x => x[0].test(s));
@@ -235,21 +272,53 @@ function asistanAnla(ham) {
   // "sis" ayrı sözcüktür: "asistan yardım et" havayı okuyordu (v259)
   if (/(\bhava|yagmur|yagis|kar\b|kar yag|\bsis(li|te|den|in|i|e)?\b|gorus|buzlan|yol durumu|sicaklik|derece|soguk)/.test(s))
     return { tip: 'hava' };
-  if (/(yardim|ne yapabilir|neler (soy|yap)|nasil kullan|komut)/.test(s)) return { tip: 'yardim' };
-  return { tip: 'bilinmiyor' };
+  if (/(yardim|ne yapabilir|neler (soy|yap)|nasil kullan|komut(lar\w*|u)?( |$))/.test(s)) return { tip: 'yardim' };
+  return asOzellik(ham, s, 1) || { tip: 'bilinmiyor' };
 }
-/* asistan penceresindeki örnek komut çipleri (dokununca çalışır; "…" ile bitenler yazma alanını doldurur) */
-const AS_IPUCU = [
-  'Sıradaki nokta',
-  'Ne zaman varırız',
-  'Özet ver',
-  'Kim geride kaldı',
-  'Son mesajları oku',
-  '10 dakika sonra hatırlat …',
-  'Bilgi notunu oku',
-  'Ne önerirsin',
-  'Kaza bildir'
-];
+/* Asistan penceresindeki örnek sözler: o an işe yarayanlar (yolda, yol tarifinde, izlerken, boşta). Dokununca çalışır; "…" ile bitenler yazma
+   alanını doldurur */
+const AS_IPUCU = {
+  yolda: [
+    'Nereden döneceğim',
+    'Ne zaman varırız',
+    'İleride radar var mı',
+    'En yakın benzinlik',
+    'Komutana durumu bildir',
+    'Mola ver',
+    'Kim geride kaldı',
+    'Son mesajları oku',
+    'Kaza bildir'
+  ],
+  tarif: [
+    'Nereden döneceğim',
+    'Ne zaman varırım',
+    'İleride radar var mı',
+    'En yakın benzinlik',
+    'Komutana durumu bildir',
+    'Konumumu gönder',
+    'Son mesajları oku',
+    'Yol tarifini bitir'
+  ],
+  izler: ['Konvoy nerede', 'Ne zaman varırlar', 'Kim geride kaldı', 'Özet ver', 'Son mesajları oku', 'Bilgi notunu oku', 'Raporu aç'],
+  bosta: [
+    'Özet ver',
+    'Hava nasıl',
+    'Son mesajları oku',
+    'En yakın benzinlik',
+    'Planları aç',
+    'Bilgi notunu oku',
+    'Raporu aç',
+    '10 dakika sonra hatırlat …'
+  ]
+};
+function asCipYaz() {
+  const L = AS_IPUCU[watchId != null || AR.w != null ? 'yolda' : YT.nav ? 'tarif' : CS.izle ? 'izler' : 'bosta'];
+  if (AS.ipucu === L) return;
+  AS.ipucu = L;
+  $('asCipler').innerHTML = L.map(
+    (x, i) => '<button type="button" class="cip" data-is="ornek" data-no="' + i + '">' + esc(x) + '</button>'
+  ).join('');
+}
 // İntikal açık mı (yayıncı ya da uzaktan izleyen)
 function asIntikalVar() {
   return R.length && WPD.length && (watchId != null || CS.izle);
@@ -289,6 +358,43 @@ const AS_SAYI = {
   doksan: 90
 };
 const AS_SIRA = ['birinci', 'ikinci', 'ucuncu', 'dorduncu', 'besinci', 'altinci', 'yedinci', 'sekizinci', 'dokuzuncu', 'onuncu'];
+/* İşin yapılacağı zaman, sözün başındaki (asSade metni): başka bir işe bağlı ("Ilgaz'a varınca", "mola verdiğimizde", "yola çıkmadan önce",
+   "gecikirsek"), süreyle ("on dakika sonra", "yarım saate"), günüyle ("yarın akşam", "gelecek hafta"), saatiyle ("sekiz buçukta", "18.30'da").
+   "bir de", "onda" saat, "Tunca", "Bursa" zaman değildir */
+const AS_RAKAM = '(?:' + Object.keys(AS_SAYI).join('|') + ')',
+  AS_GUN_ADI = '(?:pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar)',
+  AS_SAAT_SOZU =
+    '(?:saat )?(?:\\d{1,2}(?:[: ]\\d{2})?|(?:(?:on|yirmi) )?' +
+    AS_RAKAM +
+    '(?: (?:on|yirmi|otuz|kirk|elli)(?: ' +
+    AS_RAKAM +
+    ')?)?)(?: bucuk)?(?: ?(?:da|de|ta|te)| (?:gibi|civari\\w*|sulari\\w*))',
+  // "varınca", "hava açılırsa"; "hazırsak", "izin verirseniz" zaman değildir
+  AS_VAKIT_KOSUL =
+    '(?:\\w+ ){0,3}?(?:(?!boyunca)\\w{2,}[iu]nc[ae]|\\w+[dt][iu]g[iu][mn]?(?:[iu]z)?n?d[ae]|(?!bekle|gecik|kaybet|durma|oyalan)\\w{2,}m[ae]d[ae]n(?: once)?|\\w{2,}r \\w{2,}m[ae]z|\\w{3,}[ry]ken|\\w+[dt][iu]g[iu][mn](?:[iu]z)? (?:zaman|an|anda|gun|saatte)|\\w{2,}[dt][ae]n sonra|(?!(?:hazir|musait|ister|uygun|mumkun)s|verirsen)(?:\\w{2,}[aeiou]r|\\w{2,}m[ae]z|var|yok|degil|\\w+[dt][iu]y|\\w+[ae]c[ae]k)s[ae](?:[kmn]|n[iu]z|l[ae]r)?)',
+  AS_VAKIT_SURE =
+    '(?:\\d+|yarim|ceyrek|birkac|bir ?kac|(?:(?:on|yirmi|otuz|kirk|elli) )?' +
+    AS_RAKAM +
+    ')(?: bucuk)? (?:dakika|dk|saniye|saat|gun|hafta|ay)(?:y?[ae]|(?:y?[ae])? (?:sonra|icinde|kadar))',
+  AS_VAKIT_GELECEK = '(?:onumuzdeki|gelecek|obur|ertesi|diger) (?:gun|hafta|ay|sabah|aksam|gece|ogle|' + AS_GUN_ADI + ')\\w*',
+  AS_VAKIT_SAAT = '(?!bir ?d[ae] |bir ?d[ae]$|on ?d[ae] |on ?d[ae]$)' + AS_SAAT_SOZU,
+  AS_VAKIT =
+    '(?:' +
+    [
+      AS_VAKIT_KOSUL,
+      AS_VAKIT_SURE,
+      '(?:her )?(?:\\w+ )?(?:dakika|saat|gun|kilometre|km)(?:d[ae]|t[ae]) bir|her (?:\\w+ ){1,2}(?:basi|basinda)',
+      AS_VAKIT_GELECEK,
+      '(?:bu |yarin )?(?:aksam\\w*|sabah(?:a|leyin)?|ogle\\w*(?: sonra)?|ikindi\\w*|gece(?:ye|leyin)?)(?: (?:dogru|ustu|vakti|erken(?:den)?))?|yarin|haftaya|hafta sonu\\w*|birazdan|(?:az|biraz|daha) sonra|sonra|ileride',
+      // "Pazar'a", "Perşembe'ye" ilçedir
+      AS_GUN_ADI + '(?:y[ae]|s?[iu])?(?! (?:y|n)?[ae](?: |$))(?: gunu?)?',
+      AS_VAKIT_SAAT
+    ].join('|') +
+    ')',
+  AS_VAKIT_BAS = new RegExp('^(?:' + AS_VAKIT + '(?: |$))+'),
+  AS_VAKIT_ICI = new RegExp('(?:^| )' + AS_VAKIT + '(?= |$)');
+// Sözün başındaki zamanın uzunluğu (harf); zamanla başlamıyorsa 0
+const asVakit = s => (AS_VAKIT_BAS.exec(s) || [''])[0].length;
 const AS_KONAK =
     /konakl(a|iyor)|gecele(y|m)|gece\w* burada|aksam\w* burada (kal(m|ac|iyor)|yat)|burada (bu )?(gece\w*|sabahla\w*|yatac\w*|yatiyor\w*|uyuyac\w*)|sabaha kadar bura/,
   // "Ilgaz'da kalacağız", "geceyi Ilgaz'da geçiriyoruz": konaklama yalnız konvoyun kendisi içindir ("bir araç Ilgaz'da kalacak" değildir)
@@ -317,7 +423,8 @@ function asKalkis(s, an) {
     return 0;
   const K = s.split(' '),
     soy = w => w.replace(/(da|de|ta|te|ya|ye)$/, ''),
-    sayi = w => (/^\d+$/.test(w) ? +w : AS_SAYI[w] != null ? AS_SAYI[w] : AS_SAYI[soy(w)]),
+    // söz saatle biterse ("kalkış saat on") sonraki kelime yoktur: v259-v268'de burada hata veriyor, asistan hiç cevap vermiyordu
+    sayi = w => (!w ? undefined : /^\d+$/.test(w) ? +w : AS_SAYI[w] != null ? AS_SAYI[w] : AS_SAYI[soy(w)]),
     A = []; // sözdeki saatler { sa, dk, gun, p: kalkışa yakınlığı }
   for (let i = 0; i < K.length; i++) {
     const m = /^(\d{1,2}):(\d{2})$/.exec(K[i]);
@@ -509,7 +616,7 @@ function asHatirla(ham, an) {
   return { tip: 'hatirlat', dk: dk && Math.round(dk), abs: dk ? null : abs, metin };
 }
 /* özgün metinden (Türkçe harfli) parça al: katlanmış metindeki konumlar özgünle aynı uzunlukta */
-function asOzgun(ham, s, bas, son) {
+function asOzgun(ham, s, bas, son, oldugu) {
   const ow = String(ham)
       .split(/[^\p{L}\p{N}:]+/u)
       .filter(Boolean),
@@ -527,7 +634,10 @@ function asOzgun(ham, s, bas, son) {
     }
     c = b + 1;
   }
-  return wb < 0 ? '' : ow.slice(wb, we).join(' ');
+  if (wb < 0) return '';
+  if (!oldugu) return ow.slice(wb, we).join(' ');
+  const W = [...String(ham).matchAll(/[\p{L}\p{N}:]+/gu)];
+  return ham.slice(W[wb].index, W[we - 1].index + W[we - 1][0].length);
 }
 // Ad sonundaki yönelme ekini atar ("Ahmet'e" → "Ahmet")
 function asEkSil(t) {
@@ -608,20 +718,73 @@ function asOlumsuzMu(s, rx) {
   const i = s.search(rx);
   return (
     i >= 0 &&
-    AS_OLUMSUZ.test(s.slice(i).replace(/(konakla|dinlen|yurut|cevir|uygula)m[ae](yi|ya|ye|da|de|dan|den|nin|si\w*|miz\w*)?(?= |$)/g, ''))
+    AS_OLUMSUZ.test(
+      s
+        .slice(i)
+        .replace(/(konakla|dinlen|yurut|cevir|uygula)m[ae](yi|ya|ye|da|de|dan|den|nin|si\w*|miz\w*)?(?= |$)|(^| )aksama(?= |$)/g, '')
+    )
   );
 }
 const AS_GELECEK = /\w(ece[gk]|aca[gk]|elim|alim)/;
-// "on dakika sonra mola", "Ilgaz'ı geçince mola verelim", "yarın yola çıkıyoruz": iş şimdi yapılmaz
+// İşin hemen önünde söylenen saat ve süre: "sekizde", "18.30'da", "on dakikaya", "yarım saate"
+const AS_SAATTE = new RegExp(
+  '(?:^| )(?:' +
+    AS_VAKIT_SAAT +
+    '|(?:\\d+|yarim|ceyrek|bir ?kac|(?:(?:on|yirmi|otuz|kirk|elli) )?' +
+    AS_RAKAM +
+    ')(?: bucuk)? (?:dakika|dk|saat)y?[ae]) $'
+);
+// "on dakika sonra mola", "Ilgaz'ı geçince mola verelim", "yarın yola çıkıyoruz", "on dakikaya mola veriyoruz": iş şimdi yapılmaz
 function asSonraMi(s, rx) {
   const i = s.search(rx),
-    on = s.slice(0, i > 0 ? i : 0).replace(/ykn ?\d+/g, 'ykn'),
-    m = /(\w+) ?(?:da|de|ta|te) $/.exec(on); // "saat sekizde mola vereceğiz"
+    on = s.slice(0, i > 0 ? i : 0).replace(/ykn ?\d+/g, 'ykn');
   return (
     /(^| )(sonra|birazdan|yarin|icinde|ileride)( |$)|\w(ince|inca|unca|unce)( |$)/.test(on) ||
     /(dakika|dk|saat|km|kilometre|gun)\w* (sonra|icinde)$/.test(s) ||
-    (!!m && (AS_SAYI[m[1]] != null || /^(\d+|bucuk)$/.test(m[1])) && AS_GELECEK.test(s.slice(i)))
+    (!YOLA_.test(s.slice(i)) && AS_SAATTE.test(on) && !/[dt][iu](k|m|n[iu]z|l[ae]r)?( |$)/.test(s.slice(i)))
   );
+}
+/* Söz intikalin ne zaman başladığını, başlayacağını anlatıyorsa intikal şimdi başlamaz (v269). 1: ileride ("akşam yola çıkıyoruz", "8'de Ilgaz'a
+   hareket ediyoruz", "hava açılırsa yola çıkarız", "yola çıkacağız", "çıkmak üzereyiz"); 2: geçmişte ("dün yola çıktık"; "sabah yola çıktık"
+   sürmektedir). Günün adı işin hemen önündedir ("akşam yemeğini yedik, yola çıkıyoruz" şimdidir); saat, süre, koşul önünde herhangi bir yerdedir,
+   aralarında bitmiş bir iş yoksa ("saat üçte mola verdik, yola devam ediyoruz"). Söylenen saat son bir buçuk saat içindeyse şimdidir */
+const YOLA_ = /^(yola|harekete|intikale|devam|hareket|moladan)( |$)/,
+  AS_GUN_SOZU = new RegExp(
+    '(?:^| )(?:bugun|(?:bu )?(?:aksam\\w*|sabah(?:a|leyin)?|ogle\\w*|ikindi\\w*|gece(?:ye|leyin)?)(?: (?:ustu|vakti|erken(?:den)?))?|haftaya|hafta sonu\\w*|' +
+      '(?:\\w+ )?gunu?|' +
+      AS_GUN_ADI +
+      '(?:y[ae]|s?[iu])?|\\w+[iu]nd[ae])(?: (?:\\w+ )?\\w*[ae])?(?: dogru)? $'
+  ),
+  AS_ILERI = new RegExp(
+    '(?:^| )(?:' +
+      [AS_VAKIT_KOSUL, AS_VAKIT_SURE, AS_VAKIT_GELECEK, AS_VAKIT_SAAT, 'onda|birde|on da'].join('|') +
+      ')(?: (?!(?!yedi |kendi |simdi )\\w*[dt][iu][km]? )\\w+){0,4} $'
+  ),
+  AS_GECMIS = new RegExp(
+    '(?:^| )(?:dun|gecenlerde|(?:evvelsi|evvelki|onceki|gecen) (?:gun|hafta|ay|yil|gece|aksam|sabah|ogle|' +
+      AS_GUN_ADI +
+      ')\\w*|(?:\\d+|bir ?kac|' +
+      AS_RAKAM +
+      ') (?:gun|hafta|ay) once) '
+  );
+function asIleriMi(s, rx) {
+  const i = s.search(rx),
+    is = s.slice(i),
+    // "kahvaltı yapmadan", "yağmur yağarken" zaman değil, nasıl çıkıldığıdır
+    on = s
+      .slice(0, i > 0 ? i : 0)
+      .replace(/ykn ?\d+/g, 'ykn')
+      .replace(/(^| )\w+(m[ae]d[ae]n(?! once)|[ry]ken)(?= )/g, '');
+  if (i < 0) return 0;
+  if (/(cik|et)t[iu](k|m)?( |$)/.test(is)) return AS_GECMIS.test(on) && !/ devam /.test(is) ? 2 : 0;
+  if (/[ae]c[ae][gk]\w*( |$)|m[ae]k uzere/.test(is) || (/[ae]bilir/.test(is) && !/ devam/.test(is))) return 1;
+  const sonda = (/^(?:yola devam \S+|\S+ \S+) (.+)$/.exec(is) || [])[1]; // "yola çıkıyoruz sabah 8'de"
+  if (!AS_GUN_SOZU.test(on) && !AS_ILERI.test(on) && !(sonda && asVakit(sonda) === sonda.length)) return 0;
+  // "(sabah) yedide yola çıkıyoruz": saat yediyse şimdi
+  const an = Date.now(),
+    saat = /^(bu |bugun )?((sabah|aksam|gece|ogle\w*|ikindi) )?/.exec(on.trim())[0].length,
+    k = AS_SAATTE.test(on) && new RegExp('^' + AS_VAKIT_SAAT + '$').test(on.trim().slice(saat)) ? asKalkis('saat ' + s, an) : 0;
+  return k && k - an >= 22.5 * 3600e3 ? 0 : 1;
 }
 const AS_ZAMAN =
     /^(bu|o|ayni|ertesi|yarin|bugun|gece(yi|ye|si|leyin|lik|ligine)?|aksam(a|i|ki|leyin|ustu)?|sabah(a|i|leyin)?|ogle(n|yin|den)?|ikindi\w*|simdi|artik|hemen|saat\w*|sonra|once|dogru|gibi|civarinda|sularinda|bucuk\w*|mola\w*|olarak|biz|hep\w*|birlikte|beraber|konvoy\w*|komutanim|lutfen|insallah|yine|tekrar)$/,
@@ -773,12 +936,20 @@ function asKalinan(ham, s) {
     ? y
     : '';
 }
-const AS_DUR = /^(hemen|simdi|lutfen|bir|acil|acilen|bana|sen|bu|su|o)$/;
+const AS_DUR = /^(hemen|simdi|lutfen|bir|acil|acilen|bana|sen|bu|su|o|bunu|sunu|onu)$/;
+// Bilgi notunun sözü: "bilgi notunu gönder", kısaca "notu gönder" (v269); yol notu ve sesli not ayrıdır
+const AS_NOT =
+  /bilgi not|^(?!.*(yol|guzergah|sesli|ses|mesaj)\w* not)(.* )?not(u|unu|umu|umuzu) (\w+ ){0,2}(gonder|paylas|ilet|yolla|at|oku|dinle|hazirla|olustur|cikar|kopyala|yazdir)\w*( |$)/;
 /* Kişiye gidecek söz: "Ahmet'e yaz …", "Murat'a söyle ne zaman varırız". "varış saatini söyler misin", "sıradaki noktayı söyle bana" asistana
    sorudur (v258'de rehberde "varış saatini" aranıyordu): "söyle"den önce yönelme eki, sonra gerçek bir söz olmalı */
 function asKisiSozu(s) {
   const m = /^(.+?) (mesaj\w*(?: (?:gonder\w*|at\w*|yaz\w*|ilet\w*))?|yaz\w*|ilet\w*|de ki|soyle\w*) ?:? ?(.*)$/.exec(s);
-  if (!m || !m[3] || /(konvoy|grup|gruba|herkes|arac|komutan(a|im)? (bildir|haber))/.test(m[1])) return null;
+  if (
+    !m ||
+    !m[3] ||
+    /(konvoy|grup|gruba|ekibe|herkes|arac|arkadaslara|suruculere|soforlere|personele|komutan(a|im)? (bildir|haber))/.test(m[1])
+  )
+    return null;
   if (/^((bana|bize|lutfen|hemen|simdi|m[iu]s[iu]n\w*|bir|de|da|ya|abi|komutanim|hisar|asistan)( |$))+$/.test(m[3])) return null;
   return /^soyle/.test(m[2]) && !/[ae]$/.test(m[1]) ? null : m;
 }
@@ -843,12 +1014,16 @@ function asCekirdek(ham, s) {
   // sıradaki nokta ("sıradaki noktada mola vereceğiz" soru değildir)
   if (
     !mola &&
-    /(sirada\w*|sonraki|gelecek|yaklasan|onumuzdeki)\s*(kontrol\w*|nokta\w*|ykn\w*|durak\w*|yer\w*)|(^| )(kontrol nokta\w*|noktaya|ykn\w*)\s.*(ne kadar|kac |kal|var( |$))|^nokta\w*( (ne|kac|hangi|nerede|nerde)\w*|$)/.test(
+    /(sirada\w*|sonraki|gelecek|yaklasan|onumuzdeki)\s*(kontrol\w*|nokta\w*|ykn\w*|dura[kg]\w*|yer\w*)|(^| )(kontrol nokta\w*|noktaya|ykn\w*)\s.*(ne kadar|kac |kal|var( |$))|^nokta\w*( (ne|kac|hangi|nerede|nerde)\w*|$)/.test(
       s
     )
   )
     return { tip: 'sonraki' };
-  if (/(^| )nereye (gid|git|var)\w*/.test(s)) return { tip: 'varis' };
+  if (
+    /(^| )nereye (gid|git|var)\w*/.test(s) ||
+    /^((daha|toplam|yol\w*|intikal) )*(ne kadar|kac (saat|dakika|dk)) (daha )?(sur(er|ecek|uyor)|ceker|tutar)$/.test(s)
+  )
+    return { tip: 'varis' };
   // varış saati
   m =
     /(ne zaman|saat kac\w*|kacta|ne vakit|kac gibi)\s.*(var(ir|ac|is|dik|abil|iyor|ma)|ulas|orada)/.exec(s) ||
@@ -877,7 +1052,8 @@ function asCekirdek(ham, s) {
     if (no > 17) return { tip: 'yolSoru', no };
     const h = asYerSozu(ham, s, m.index);
     if (/^konvo/.test(asSade(h))) return { tip: 'konvoyNerede' };
-    return h ? { tip: 'uzaklik', hedef: h, kal: 1 } : { tip: 'kalan' };
+    // "kaç dakika kaldı": süre de söylensin
+    return h ? { tip: 'uzaklik', hedef: h, kal: 1 } : { tip: /^(saat|dakika|dk)$/.test(m[2]) ? 'varis' : 'kalan' };
   }
   return null;
 }
@@ -907,8 +1083,10 @@ function asAnla2(ham, s) {
   /* hatırlatıcı */
   if (/hatirlat/.test(s)) return asHatirla(ham, Date.now());
   /* bilgi notu */
-  if (/bilgi not/.test(s)) {
+  if (AS_NOT.test(s)) {
     if (/ (gonder|paylas|ilet|yolla|at|hazirla|yaz|oku)(m[ae]|m[iu]yor)\w*$/.test(s)) return { tip: 'olmaz', ne: 'mesaj' };
+    // "notu gönderdin mi" göndermez, notu açar
+    if (/ (gonder|paylas|ilet|yolla|at)(il)?([dt][iu]|mis)\w*( m[iu]\w*)?$/.test(s)) return { tip: soru ? 'notHazirla' : 'bilinmiyor' };
     if (/(oku|dinle|soyle)/.test(s)) return { tip: 'notOku' };
     if (/(gonder|paylas|ilet|yolla|at\b)/.test(s)) return { tip: 'notGonder' };
     return { tip: 'notHazirla' };
@@ -954,7 +1132,7 @@ function asAnla2(ham, s) {
             .join(' ')
         );
         const bas = s.length - m[3].length;
-        const metin = asOzgun(ham, s, bas, s.length).replace(/^[\s:]+/, '');
+        const metin = asOzgun(ham, s, bas, s.length, 1).replace(/^[\s:]+/, '');
         return { tip: 'kisiMesaj', hedef, metin };
       }
     }
@@ -980,7 +1158,9 @@ function asAnla2(ham, s) {
   if (/yakinlas|zoom|buyut|\byaklas(tir\w*)?\b/.test(s) && !/uzaklas/.test(s)) return { tip: 'harita', is: 'yak' };
   if (/(uzaklas|kucult)/.test(s)) return { tip: 'harita', is: 'uzak' };
   if (/(ortala|konumuma git|beni goster|neredeyim (goster|haritada)|haritada beni)/.test(s)) return { tip: 'harita', is: 'orta' };
-  if (/(gece mod|gece harita|karanlik (mod|harita))/.test(s)) return { tip: 'katman', a: 'gece' };
+  // "gece haritasını kapat": gündüz seçilen haritaya dönülür (v269; gece haritası açılıyordu)
+  if (/(gece mod|gece harita|karanlik (mod|harita))/.test(s))
+    return { tip: 'katman', a: /(^| )(kapat|cik|iptal|kaldir)\w*( |$)/.test(s) ? 'gunduz' : 'gece' };
   if (/(uydu|gunduz harita|gunduz mod)/.test(s)) return { tip: 'katman', a: 'uydu' };
   if (/(sokak harita|normal harita|duz harita|yol haritasi)/.test(s)) return { tip: 'katman', a: 'harita' };
   /* geride kalan */
@@ -996,11 +1176,19 @@ function asAnla2(ham, s) {
   if (!soru && SIL.test(s) && !/(plan|mesaj|kayit|ihlal|durak|nokta|tarif|konaklama|mola|rapor|gorev|arac|hatirlat| not| saat)/.test(s))
     return asOlumsuzMu(s, /(^| )(sil|kaldir|temizle|iptal)/) ? { tip: 'olmaz' } : { tip: 'guzSil', yt: /(^| )rota/.test(s) };
   /* yol tarifi / uzaklık */
-  if (/(navigasyon\w*|yol tarif\w*|rota\w*|tarif\w*) (kapat|iptal|bitir|durdur|sil(?!i))|navigasyondan cik/.test(s))
-    return { tip: 'ytBitir' };
+  if (
+    !soru &&
+    /(navigasyon|yol tarif|yonlendirme|rota|tarif)\w* (kapat|iptal|bitir|durdur|sonlandir|sil(?!i))|(navigasyon|tarif|yonlendirme)\w*d[ae]n cik/.test(
+      s
+    )
+  ) {
+    const IS = /(^| )(kapat|iptal|bitir|durdur|sonlandir|sil|cik)/;
+    if (asOlumsuzMu(s, IS)) return { tip: 'olmaz' };
+    return { tip: 'ytBitir', yon: /yonlendirme/.test(s), sonra: asSonraMi(s, IS) || undefined }; // intikalde "yönlendirmeyi kapat" sesli tarifi susturur (780)
+  }
   {
     let m =
-      /^(.+?) (?:icin )?(yol tarif\w*|nasil gide\w*|nasil gid\w*|rota\w* (olustur|ciz|hesapla)\w*|git\b|gidelim|gotur\w*|gitmek isti\w*|navigasyon)/.exec(
+      /^(.+?) (?:icin )?(yol tarif\w*|nasil gide\w*|nasil gid\w*|rota\w* (olustur|ciz|hesapla)\w*|git\b|gidelim|gotur\w*|gitmek isti\w*|yonlendir(?!m)\w*|navigasyon)/.exec(
         s
       ) ||
       /^(?:yol tarifi|navigasyon|rota) (?!(?:kaldir|sil(?:in|di|me)|temizle|iptal|ne |kac |nasil|degis))(.+?)(?: (?:icin|a|e))?$/.exec(s);
@@ -1039,7 +1227,9 @@ function asAnla2(ham, s) {
     if (
       m &&
       !/(hastane|benzin|akaryakit|eczane|en yakin|konvoy|kim\b|araclar)/.test(m[1]) &&
-      !/(^| )(karakol|jandarma|lokanta|restoran|otel|pansiyon|dinlenme|tesis|market|bakkal|cami|mescit|yemek)/.test(m[1]) &&
+      !/(^| )(karakol|jandarma|lokanta|restoran|otel|pansiyon|dinlenme|tesis|market|bakkal|cami|mescit|yemek|tuvalet|lavabo|wc)/.test(
+        m[1]
+      ) &&
       !Object.values(AS_YOLDA).some(r => r.test(s))
     )
       return { tip: 'aracNerede', hedef: asOzgun(ham, s, 0, m[1].length) };
@@ -1073,14 +1263,52 @@ function asBenzer(a, b) {
   });
   return p / A.length;
 }
-// Rehberde söylenen ada en çok benzeyen kişi ("komutan" → komutan rolündeki kişi)
+/* Rehberde söylenen komutanlar: görevi "… Komutanı" olanlar (`gr`; "Tank Komutanı" ve komutan yardımcısı ancak öyle söylenince). Makamı,
+   bölüğü ya da adı da söylendiyse uymalıdır: "1. bölük komutanı", "Murat komutan". Birden çoksa söyleyenin bölüğündeki; o da tek değilse hepsi */
+function asKomutanlar(hedef) {
+  const B = t =>
+      asSade(t)
+        .split(' ')
+        .map(w =>
+          AS_SIRA.includes(w)
+            ? String(AS_SIRA.indexOf(w) + 1)
+            : w.replace(/^(bolu|birli)[kg]\w*$/, '$1').replace(/^(tabur|takim|karargah|yardimci)\w+$/, '$1')
+        ),
+    H = B(hedef),
+    makam = (/^(tabur|bolu|takim|tank)$/.exec(H[H.findIndex(w => /^komutan/.test(w)) - 1]) || [''])[0],
+    Q = H.filter(
+      w => w !== makam && w.length > (/^\d/.test(w) ? 0 : 2) && !/^(komutan\w*|inci|nci|uncu|ncu|sayin|bizim|benim|kendi|sevgili)$/.test(w)
+    ),
+    // "1. bölük", "2. takım": kaçıncı olduğu o birliğin adında aranır
+    no = b => (new RegExp('(\\d+)( (inci|nci|uncu|ncu))? ' + b).exec(H.join(' ')) || [])[1],
+    blNo = no('bolu'),
+    tkNo = no('takim'),
+    ben = kimBilgi().c,
+    bl = asSade(rhbBenBl()),
+    L = Object.values(MS.kisi || {}).filter(k => {
+      const G = k && k.ad && k.c !== ben ? B(k.gr || '') : [];
+      if (!G.some(w => /^komutan/.test(w)) || (makam && !G.includes(makam))) return false;
+      if ((G.includes('tank') && makam !== 'tank') || (G.includes('yardimci') && !Q.includes('yardimci'))) return false;
+      if ((blNo && !B(k.bl || '').includes(blNo)) || (tkNo && !B(k.tk || '').includes(tkNo))) return false;
+      const T = G.concat(B(k.bl || ''), B(k.tk || ''), B(k.ad));
+      return Q.every(q => T.some(w => w === q || (q.length > 4 && w.startsWith(q))));
+    }),
+    bizim = L.filter(k => bl && asSade(k.bl || '') === bl);
+  return L.length > 1 && bizim.length === 1 ? bizim : L;
+}
+// Rehberde söylenen kişi: komutansa makamıyla (tek kişiyse), değilse adı en çok benzeyen
 function asKisiBul(hedef) {
   const K = MS.kisi || {};
   let en = null,
     es = 0;
-  if (/komutan/.test(asSade(hedef))) {
-    const x = Object.values(K).find(k => k && /komutan/i.test(asSade((k.rol || '') + ' ' + (k.gorev || ''))));
-    if (x) return x;
+  if (/(^| )komutan/.test(asSade(hedef))) {
+    const L = asKomutanlar(hedef);
+    if (L.length) return L.length === 1 ? L[0] : null;
+    // "Murat komutan": görevi komutanlık olmayan (yazılmamış) kişi adıyla bulunur
+    hedef = asSade(hedef)
+      .replace(/(^| )komutan\w*(?= |$)/, ' ')
+      .trim();
+    if (!hedef || /(^| )(tabur|bolu[kg]|takim|birli[kg]|karargah|konvoy|arac|tank)/.test(hedef)) return null;
   }
   Object.values(K).forEach(k => {
     if (!k || !k.ad) return;
@@ -1204,9 +1432,6 @@ function asPanelKur() {
     g = $('asGirdi'),
     govde = $('asGovde'),
     sr = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
-  $('asCipler').innerHTML = AS_IPUCU.map(
-    (x, i) => '<button type="button" class="cip" data-is="ornek" data-no="' + i + '">' + esc(x) + '</button>'
-  ).join('');
   yaz($('asBosMetin'), sr ? 'Mikrofona dokunup konuşun ya da yazın.' : 'Yazarak sorun ya da aşağıdaki örneklerden birine dokunun.');
   gizle($('asMik'), !sr);
   asBasKonusBagla($('asMik'));
@@ -1216,7 +1441,7 @@ function asPanelKur() {
     const is = b.dataset.is;
     if (is === 'ornek') asOrnek(+b.dataset.no);
     else if (is === 'bekleIptal') asBekleIptal();
-    else if (is === 'onayEvet') asOnayCevap(true);
+    else if (is === 'onayEvet') asOnayCevap(true, 1);
     else if (is === 'onayHayir') asOnayCevap(false);
     else if (is === 'hatirlatSil') asHatirlatSil(+b.dataset.no);
   });
@@ -1232,12 +1457,7 @@ function asPanelKur() {
     AS.dokundu = true;
     clearTimeout(AS.kapT);
     clearTimeout(AS.devT);
-    if (AS.dinle && AS.r) {
-      AS.r._iptal = true;
-      try {
-        AS.r.abort();
-      } catch (_) {}
-    }
+    asDinleBirak();
   });
   // kullanıcı kaydırıyorsa pencere kendiliğinden kapanmaz
   const ilgi = () => {
@@ -1263,6 +1483,7 @@ function asPanelAc() {
   asPanelKur();
   if (!pencereAcikMi('asPanel')) {
     AS.dokundu = false;
+    asCipYaz();
     pencereAc('asPanel');
   }
 }
@@ -1283,17 +1504,21 @@ function asOtoKapat() {
   if (g && (g.value.trim() || document.activeElement === g)) return;
   asKapat();
 }
+// Süren dinlemeyi bırakır (yazı yazıldı, düğmeye basıldı, pencere kapandı): duyulan söz işlenmez
+function asDinleBirak() {
+  if (!AS.dinle || !AS.r) return;
+  AS.r._iptal = true;
+  AS.r._sonra = null;
+  try {
+    AS.r.abort();
+  } catch (_) {}
+}
 // Pencere hangi yolla kapanırsa kapansın: dinleme, geri sayım ve onay sorusu durur; kullanıcı kapattıysa okuma da susar
 function asKapandi() {
   const kullanici = !AS.oto;
   clearTimeout(AS.kapT);
   clearTimeout(AS.devT);
-  if (AS.dinle && AS.r) {
-    AS.r._iptal = true;
-    try {
-      AS.r.abort();
-    } catch (_) {}
-  }
+  asDinleBirak();
   if (AS.bekle) {
     asBekleBitir();
     toast('Gönderim iptal edildi');
@@ -1410,6 +1635,10 @@ function asKonus(t, kapatSn, sec) {
   sec = sec || {};
   if (!asTurGecerli()) return Promise.resolve(false);
   t = String(t == null ? '' : t);
+  if (!sec.sessiz && !sec.ara) {
+    SES.dedi = sec.soz || t; // "tekrar söyle" (774)
+    if (AS.onay && !AS.onay.soz) AS.onay.soz = SES.dedi; // kart açılınca ilk okunan, sorunun kendisidir
+  }
   if (sec.penceresiz) asPanelKur();
   else asPanelAc();
   let b = AS.araBalon;
@@ -1434,7 +1663,7 @@ function asKonus(t, kapatSn, sec) {
   AS.konusuyor = true;
   asDurumYaz();
   return new Promise(coz => {
-    sesOku(t, () => {
+    sesOku(sec.soz || t, () => {
       if (no !== AS.konus) return coz(false);
       AS.konusuyor = false;
       asDurumYaz();
@@ -1470,7 +1699,7 @@ function asBildir(t, kapatSn) {
 }
 // Örnek çipine dokunuldu: komutu çalıştırır ("…" ile bitenler yazma alanını doldurur)
 function asOrnek(i) {
-  const x = AS_IPUCU[i];
+  const x = AS.ipucu[i];
   if (!x) return;
   if (/…$/.test(x)) {
     const g = $('asGirdi');
@@ -1488,12 +1717,7 @@ function asYaziGonder(e) {
   if (!t) return g.focus();
   if (AS.yzBekle) return toast('Önceki soru yanıtlanıyor, biraz bekleyin');
   g.value = '';
-  if (AS.dinle && AS.r) {
-    AS.r._iptal = true;
-    try {
-      AS.r.abort();
-    } catch (_) {}
-  }
+  asDinleBirak();
   asIsle(t, { sesli: false });
 }
 // Yan etkili sesli komut için geri sayım: süre dolunca işler, "İptal" ile vazgeçilir
@@ -1531,61 +1755,121 @@ function asBekleIptal() {
   asBekleBitir();
   asKonus('İptal edildi.', 2.5);
 }
-// Yapay zekânın önerdiği yan etkili işlemi kullanıcıya sorar (ekranda "Evet, yap" / "Vazgeç"; sesli turda evet/hayır da dinlenir)
-function asOnaySor(k, ham, aciklama) {
-  AS.onay = { k, ham, dinlendi: false };
+// Yan etkili işlemi kullanıcıya sorar (ekranda "Evet, yap" / "Vazgeç"; sesli turda evet/hayır da dinlenir). alt, evet: kullanıcının kendi
+// isteğinin alt satırı ve düğmeleri (772 intikali durdur); verilmezse öneri yapay zekânındır
+function asOnaySor(k, ham, aciklama, alt, evet, hayir) {
+  AS.onay = { k, ham, dinlendi: false, tip: k.tip, soru: aciklama, sec: [evet || 'Evet, yap', hayir || 'Vazgeç'], soz: '' };
+  const o = $('asOnay'),
+    e = o.querySelector('[data-is="onayEvet"]');
   yaz($('asOnayMetin'), aciklama);
+  yaz(o.querySelector('small'), alt || 'Yapay zekânın önerdiği işlem. Yapayım mı?');
+  yaz(e, evet || 'Evet, yap');
+  e.classList.toggle('tehlike', !!k.tehlike); // geri alınamayan iş kırmızıdır (000 onaySor)
+  e.classList.toggle('ana', !k.tehlike);
+  yaz(o.querySelector('[data-is="onayHayir"]'), hayir || 'Vazgeç');
+  gizle(o.querySelector('.satir-ik'), !!alt);
   gizle($('asOnay'), false);
   clearTimeout(AS.onayT);
-  AS.onayT = setTimeout(() => {
-    if (!AS.onay) return;
-    asOnayKapat();
-    asKonus('Onay gelmediği için işlem yapılmadı.', 4);
-  }, 30000);
+  AS.onayT = setTimeout(
+    () => {
+      if (!AS.onay) return;
+      asOnayKapat();
+      if (!hayir || hayir === 'Vazgeç') asKonus('Onay gelmediği için işlem yapılmadı.', 4);
+    },
+    30000 + String(alt || '').length * 70
+  ); // uzun açıklama okunurken süre dolmaz
   asAsagi();
 }
-// Onay kartını kapatır
-function asOnayKapat() {
+// Onay kartını kapatır. evet: kart uygulamanın sorusuysa (774 asSoruluIs) ona verilen cevap
+function asOnayKapat(evet) {
+  const o = AS.onay;
   clearTimeout(AS.onayT);
   AS.onay = null;
   gizle($('asOnay'), true);
+  if (o && o.k.cevap) o.k.cevap(evet);
 }
-// Onay cevabı: evet → işlem yapılır (geri sayımsız, ekrandaki onay sorusu atlanır); hayır → yapılmaz
-async function asOnayCevap(evet) {
+// Onay cevabı: evet → işlem yapılır (geri sayımsız, ekrandaki onay sorusu atlanır); hayır → yapılmaz. parmak: düğmeye dokunuldu
+async function asOnayCevap(evet, parmak) {
   const o = AS.onay;
   if (!o) return;
-  asOnayKapat();
-  if (AS.dinle && AS.r) {
-    AS.r._iptal = true;
-    try {
-      AS.r.abort();
-    } catch (_) {}
-  }
+  asOnayKapat(evet);
+  asDinleBirak();
   asTurBaslat();
+  const tur = AS.aktif;
   AS.devTip = '';
+  if (o.k.cevap && (evet || o.k.sec[1] !== 'Vazgeç')) return; // iş sürüyor, sonucunu başlatan söyler (774)
   if (!evet) return asKonus('Tamam, yapmıyorum.', 3);
   o.k.onayli = true;
+  o.k.parmak = !!parmak;
   AS.isBitti = false;
   try {
     await asistanYap(o.k, o.ham);
   } catch (_) {
-    asKonus('Bu işlem şu an yapılamadı.', 4);
+    if (tur === AS.aktif) asKonus('Bu işlem şu an yapılamadı.', 4);
   }
+  if (tur !== AS.aktif) return; // bu arada yeni söz başladı
   AS.isBitti = true;
   asSonra();
 }
-// Kısa sesli cevabı çözer: evet → true, hayır → false, başka → null
-function asEvetHayir(t) {
-  const s = asSade(t);
+/* Soruya verilen kısa cevaplar. "Evet"in yanında söylenen her söz tanınmalıdır (AS_EVET_YANI ya da sorunun kendi sözleri): "tamam ama sonra",
+   "evet, on dakika sonra" güzergahı bütün telefonlardan siliyor, intikali başlatıyordu */
+const AS_EVET =
+    /^((hadi|haydi|simdi|hemen|artik|lutfen|hisar|asistan|komutanim|ee?|ha|aa?|iyi|o zaman) )*(evet|tamam(dir)?|olur|olsun|onay\w*|yap\w*|gonder\w*|ilet\w*|basla\w*|tabii?|peki|elbette|aynen|kesinlikle|dogru\w*|uygun\w*)( |$)/,
+  AS_EVET_YANI =
+    /^(evet|hadi|haydi|tamam\w*|olur|olsun|tabii?|ki|peki|elbette|aynen|kesinlikle|dogru\w*|uygun\w*|simdi|hemen|artik|lutfen|hisar|asistan|komutanim|abim?|hocam|kardesim|ya|be|ee?|ha|aa?|iyi|guzel|o|zaman|onu|bunu|sunu|bu|hepsini|bence|zaten|biz|ben|sen|da|de|bir|gitsin|gidelim|gidiyoruz|bakalim|istiyor\w*|isterim|devam|hareket|yola|(cik|yap|ed|et|ver|gonder|ilet|onay|basla|kur|ac|sil|durdu|bitir|kaldir|degis|surdur|uygula|hazir)\w*)$/,
+  // "yapma", "göndermiyorum"; "yapmak istiyorum" hayır değildir
+  AS_HAYIR =
+    /(^| )(hayir|olmaz|yok|dur|durdur|sakin|bosver|vazgec\w*|iptal\w*|istemi\w*|istemem|degil|kalsin|dursun)( |$)|(^| )(yap|gonder|onayla|ilet|yaz|basla|baslat|durdur|bitir|ver|et|sil|ayril|al|cik|cikar|kaldir|degistir|kur|ac|kapat|uygula|surdur|temizle|gizle|isaretle|bosalt|birak|git|gir|gec)(m[ae](?!k)|m[iu]yo)\w*/,
+  AS_KOSUL =
+    /(^| )(ama|ancak|fakat|lakin|yalniz|yalnizca|sadece|once|sonra\w*|birazdan|biraz|az|daha|bekle\w*|dakika\w*|dk|saniye\w*|saat\w*|yarin|aksam\w*|henuz|belki|galiba|sanirim|herhalde|eger|\w+[iu]nc[ae]|\w+[aei]rs[ae]\w*)( |$)/,
+  // "birazdan", "bir dakika bekle", "sonra çıkarız": şimdi değil
+  AS_SIMDI_DEGIL = new RegExp(
+    '^(?=.*(?:^| )(?:bekle|sonra|birazdan|dakika|saniye|henuz|simdilik|yarin|aksam))(?:(?:dur|biraz\\w*|az|daha|bir|hele|lutfen|\\d+|yarim|' +
+      AS_RAKAM +
+      '|bekle\\w*|sonra\\w*|dakika\\w*|dk|saniye\\w*|henuz|simdilik|yarin|aksam\\w*|(?:cik|yap|basla|sil|gonder|bak|ed|gid)\\w*)(?: |$))+$'
+  );
+/* Cevabı çözer: evet → true, hayır → false; ne dendiği belli değilse ("tamam ama sonra", iki işten hangisi olduğunu söylemeyen "evet") 0: soru
+   yinelenir; cevap değilse null. k: sorulan iş { tip, soru, sec: düğmeleri }; durdurmak sorulduysa "durdur" evettir (772) */
+function asEvetHayir(t, k) {
+  let s = asSade(t).replace(/(^| )(sorun|problem|sikinti|sakinca\w*|mahsur\w*) (yok|degil|olmaz)(?= |$)/g, '$1olur');
+  const sec = ((k && k.sec) || []).map(x => asSade(x).split(' ')),
+    son = sec.length ? sec[0][sec[0].length - 1].slice(0, 5) : '', // düğmenin son sözü: "sil", "yeniden başlat"
+    durdur = /(^| )(durdur|bitir)(?= |$)/g,
+    var_ = w => new RegExp('(^| )' + (w.length < 5 ? w + '(y[iu]|s[iu]\\w*)?( |$)' : w.slice(0, 5))).test(s),
+    say = (L, r) => L.filter(w => w !== 'intikal' && var_(w)).length + r.test(s);
+  if (((k && k.tip === 'intikalDur') || /^(durdu|bitir)/.test(son)) && s.search(durdur) >= 0)
+    s = ('evet ' + s.replace(durdur, '').trim()).trim();
+  if (sec.length && !/^(vazgec|hayir)/.test(sec[1][0])) {
+    // iki işten biri ("Yeni intikal" ya da "Öncekini sürdür"): hangisi olduğu açıkça söylenmelidir; "yeniden sor", "yeni değil" cevap değildir
+    const e = say(sec[0], /(^| )(bastan|sifirdan)( |$)/),
+      h = say(sec[1], /(^| )(devam|eski\w*|onceki\w*|yarim\w*|kaldig\w*)( |$)/),
+      belirsiz =
+        AS_KOSUL.test(s) || /(^| )(degil|istem\w*|olmasin|hangi\w*|m[iu]|yeniden|tekrar)( |$)|\w{2}m[ae](y[ae]l[iu]m|y[iu]n)?( |$)/.test(s);
+    if (e !== h && !belirsiz) return e > h;
+    return e ||
+      h ||
+      AS_SIMDI_DEGIL.test(s) ||
+      /^(evet|hayir|tamam|olur|peki|yok|hangi\w*|hic\w*|ikisi\w*|bilmi\w*|fark\w*)( |$)|(^| )yeniden (basla|sor|soyle|oku)/.test(s)
+      ? 0
+      : null;
+  }
   // önce "hayır": "yapma", "gönderme", "onaylamıyorum" evet sözüyle başlar; v258'de "gönderme" deyince mesaj gidiyordu
-  if (
-    /(^| )(hayir|olmaz|yok|dur|durdur|sakin|bosver|vazgec\w*|iptal\w*|istemi\w*|istemem|degil)( |$)|(^| )(yap|gonder|onayla|ilet|yaz|basla|baslat|bitir|ver|et)(m[ae]|m[iu])\w*/.test(
-      s
-    )
-  )
-    return false;
+  if (AS_HAYIR.test(s)) return false;
   if (asSoruMu(s)) return null;
-  return /^(evet|tamam|olur|onay\w*|yap\w*|gonder\w*|ilet\w*|basla\w*|tabii|tabi|peki|elbette|aynen)( |$)/.test(s) || null;
+  const evet = AS_EVET.test(s),
+    W = s.split(' '),
+    icinde = (w, L) => L.includes(w) || (w.length > 2 && L.some(q => q.length > 2 && (w.startsWith(q.slice(0, 5)) || q.startsWith(w))));
+  if (!evet) {
+    // "birazdan"; "Hayır, molada" düğmesi olan soruda "molada"
+    if (AS_SIMDI_DEGIL.test(s) || (sec.length && sec[1].length > 1 && W.every(w => icinde(w, sec[1]) || /^(hala|daha)$/.test(w))))
+      return false;
+    if (!son || !new RegExp('(^| )' + son + '\\w*( |$)').test(s)) return null;
+  }
+  if (AS_KOSUL.test(s)) return 0;
+  const Q = asSade((k && k.soru) || '')
+    .split(' ')
+    .concat(...sec);
+  return W.every(w => AS_EVET_YANI.test(w) || icinde(w, Q)) ? true : evet ? 0 : null;
 }
 
 /* ===== Hatırlatmalar: it_hatirlat = [{ t: zaman (ms), metin }] (v220 biçimi). Uygulama açıkken zamanında okunur ve bildirilir. ===== */

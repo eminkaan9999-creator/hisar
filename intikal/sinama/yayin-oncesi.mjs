@@ -141,6 +141,7 @@ else {
   kos('betik denetimi', process.execPath, ['sinama/denet.mjs']);
   kos('sözleşme denetimi', process.execPath, ['sinama/sozlesme.mjs']);
   kos('söyleniş sınaması', process.execPath, ['sinama/soylenis.mjs']);
+  kos('söz sınaması', process.execPath, ['sinama/sozler.mjs']);
   kos('hız doğrulama sınaması', process.execPath, ['sinama/hiz.mjs']);
   kos('yol verisi sınaması', process.execPath, ['sinama/yol-verisi.mjs']);
   kos('yol ağı sınaması', process.execPath, ['sinama/yol-agi.mjs']);

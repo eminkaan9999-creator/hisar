@@ -34,7 +34,8 @@ tanımlanmış olmalı), üst düzey `function` bildirimleri satır içi `onclic
 4. `main` dalına girince telefonlar kendiliğinden güncellenir (`js/730`): uygulama öne gelince ve dakikada bir bakar, yeni sayfayı indirip
    doğrular. Kullanıcı daha dokunmadıysa, uygulama 30 sn arkada kaldıysa ya da telefon 2 dakikadır elde değilse ve süren iş yoksa (v250)
    sormadan geçer; aksi hâlde "Yeni sürüm hazır" bandı çıkar. Süren intikal bölünmez. Kullanıcıdan bir şey istenmez. Sayfa yenilenince
-   yitecek yeni bir iş (yalnız bellekte duran taslak, süren indirme) eklenirse `js/730` `yarimIs`e yazılır: orada yalnız bant çıkar.
+   yitecek yeni bir iş (süren indirme gibi) eklenirse `js/730` `yarimIs`e yazılır: orada yalnız bant çıkar. Yeni taslak yalnız bellekte tutulmaz,
+   yenilenince geri okunur (düzenleyici `dzSakla`, "Yol tarifi" `ytSakla`; v269).
 
 ## Boyut ve trafik sınırı (GitHub Pages)
 
@@ -604,6 +605,10 @@ yanıtta saatler önceki konumu verebilir (300 `benimKonum` 30 sn'den eskiyi alm
 - Yayının yaşı sunucu zamanındandır (`js/090` `alT`); GPS'i kesilen araç ve canlı konum, son konumun saatini ve hız 0 yazar (480, 330).
 - Takip durdurulunca `son: 1` yayını mutlaka gider (`js/080` `yayinSon`): gitmezse başka telefonda "başka telefon yürütüyor" sorulur.
   Kanal okunamadan başlayan takip, ilk yayından önce bakar ve sorar (`js/392` `devralGec`); `sbSatirOku` okuyamayınca `undefined` döner.
+- **Takip, devralan telefon ilk konumunu alınca devrolur** (v269, 392 `devralSor`; `CS.alindi`, `CS.konumVar`): o ana dek yürüten sürer, devralan hiç
+  yayın yapmaz (080 `yayinla`, 390 `arkaPlanBildir`). Önceden soruya "evet" denir denmez yürütenin takibi kapanıyordu: komutanın telefonunda konum kapalıysa
+  ya da izin verilmediyse konvoyu kimse yürütmüyordu. Konum geç gelirse o arada yürütenin yazdığı geçişler alınır (`devralTazele`). Sınama: `surus.mjs
+  --bolum=devral`.
 - Komutan telefonu biten intikalin görünümündeyken de yeni intikali (dönüşü) kendiliğinden izler; varmış intikal için izleme açılmaz.
   Biten intikalde "Yola çık"ın ilk seçeneği dönüştür.
 - Hızlı konvoy güzergahının notunda `hz: 1` vardır: araçları "izinsiz hareket" sayılmaz (670).
@@ -656,7 +661,7 @@ otoyoldan çiziliyor, ancak yolda düzeliyordu. Şimdi varış seçilince bir il
   aranır (410 `plEsler`), yoksa güzergah silinince kopyası kalıyordu. Gidilen yol seçilenin yarısından çoğuna uğramadıysa seçilen yol bırakılmıştır
   (`gy.B`: 1, `scBirakti`): sonraki intikaller noktaların arasındaki en hızlı yoldan gider.
 - Dönüş planı (`plTers`) taslağı ters çevirir (`scTers`). Plandan başlatılan intikal de o yoldan gider.
-- Sınama: `node sinama/surus.mjs` (tarayıcısız, ≈20 sn: konvoy yolu baştan sona gider, komutan ve katılan araç birlikte; 393 ya da 394 değişince ilk bu
+- Sınama: `node sinama/surus.mjs` (tarayıcısız, ≈1 dk: konvoy yolu baştan sona gider, komutan ve katılan araç birlikte; 393 ya da 394 değişince ilk bu
   koşulur, kaldığı yer çizilen yolun boyu ve enlemiyle yazar), `secilen-yol.mjs` (`sec, hava, donus, nokta, plan, eski, sapma, kal, konum, uyku, haritadan,
   geri, dar, yolsuz, gercek`; `gercek` telefondaki gerçek yol ağıyla), `konvoy.mjs hizli`.
 
@@ -749,6 +754,7 @@ güzergahın kendi tarifidir; ikisi aynı işlevlerle yazar ve söyler. Kod `js/
   20 saniye içinde yinelenmez (v262). Tabela varsa numaralı yolun adı okunmaz ("D330, Yeşilova ve Fethiye yönü"); ekranda ikisi de yazar (`ygYolu`).
 - **"Yol tarifi"** (v262; önceden kendi kaba tarifi vardı, harita dönmüyor, radar söylenmiyordu): dönüş listesi `ytListe`, sıradaki dönüş `ygSec`, satır
   `ygYaz`, söz `ygSes(g, D)` (`D`: söylenenlerin kaydı; intikalde `YG`, yol tarifinde `YT.ses`). `YT.nav` sürerken sıradaki dönüş (`YG.g`) onunkidir.
+  İntikal sürerken yürüyen yol tarifinin bandının altında intikalin sıradaki noktası durur; hazırlanırken sürüş bandı çizilmez (31, v269: kesik görünüyordu).
   Sürüş kamerası da ortaktır: intikal yokken 040 `navKim` yol tarifinin aracını (`YT.kim`) izler. Güzergah satırının yerinde `#ytSur` durur (kalan
   süre, yol, varış ve "Bitir"; v264: harita çubuğu ve dört iş yerinde kalır), yaklaşan radar çubuğun üstünde `#ytYol`dadır. Yoldan çıkınca buradan, gidiş
   yönüyle yeniden hesaplanır; o sırada eski dönüş yazılmaz, söylenmez. Yoldan uzak varışa eklenen düz çizgi (515 `bag`) kalan yola katılmaz.
@@ -761,16 +767,30 @@ güzergahın kendi tarifidir; ikisi aynı işlevlerle yazar ve söyler. Kod `js/
   - Yeniden hesaplanan yola gidilmiş durak konmaz (`ytGecilenAt`). Giderken yalnız başlangıç yenilenir. Yenisi başlatılan hesabın yanıtı kullanılmaz
     (`ytHesapla` `null` döner).
   - Ekran kilidi "Yol tarifi" sürdükçe tazelenir (`ytUyanik`): telefon yolda kararmaz.
+- **"Yol tarifi" kaldığı yerden sürer** (v269, `js/511`): iPhone arkada duran uygulamayı kapatıyor, dönünce yol tarifi yitiyor, varış yeniden
+  aranıyordu.
+  - Yönlendirme başlayınca ya da yeni yola geçince yolun tamamı `it_yt`ye (`ytSakla`; 300 km ≈ 60 KB), giderken yalnız yer, kalan süre ve varılan duraklar
+    `it_ytSon`a (`ytYerSakla`: yarım dakikada bir; durakta ve uygulama arkaya giderken hemen) yazılır. Bitirilince, varınca ve hızlı konvoyla
+    yola çıkınca ikisi de silinir (`ytUnut`).
+  - Açılışta (`ytSurdur`) aynı yol, yeniden hesaplanmadan, internetsiz sürer; söylenmiş sözler ve varılmış durak yinelenmez. Sürdürülmez: kalan sürenin
+    bir buçuk katı ve yarım saat geçtiyse; kalan süre dolmuş ve telefon varışa 500 m'den yakınsa. Açık pencerenin, menünün, haritayı kullanan işin
+    üstüne açılmaz, kapanması beklenir. Kayda yeni alan eklenirse eski kayıt okunmaya devam eder (`v: 1`).
+  - Yeniden açılan iPhone uygulaması ilk dokunuşa dek ses veremez: `surerYaz` (164) "… sürüyor · ses için ekrana dokunun" yazar, ilk dokunuşta ses açılır ve
+    sıradaki dönüş bir kez okunur. Süren intikal ve yol tarifi bunu ortak kullanır.
+  - Telefonun yeni konumu gelene dek dönüş yazılmaz, söylenmez: saklanan yer (540 `fixGeri`) kapanmadan öncekidir, uygulama kapalıyken geçilen dönüş "sağa
+    dönün" diye okunuyordu.
 - **Konvoydaki aracın sürücüsü** de bu ekranla gider: hız göstergesi kendi hızıdır (370 `hudYaz`; önceden öndeki konvoyunkiydi), kartı, ayrıntılar
   kapalıyken yalnız sorunu yazar (izin yok, konum gitmiyor: `.arcKart .katilan`, 480). Bilgi notunun haber bandı (`#banner`) giderken 20
   saniyede kalkar (060 `bantSay`), dururken 2 dakikada; dururken açılıp araç yola koyulduysa da 20 saniye sayılır (v262).
 - **Konvoyu izlerken yola çıkan komutan** (v264): izleme sürerken "Yol tarifi" yürütüyorsa hız göstergesi, hız sınırı ve radar uyarısı konvoyun değil bu
-  telefonundur (370 `hudYaz`, 110 `isrArac`).
+  telefonundur (370 `hudYaz`, 110 `isrArac`); kamera kendi aracını izler, izlenen konvoyun aracı haritada yürümeye devam eder (v269, `navBusta`: 040, 130,
+  390; önceden yol tarifi başlayınca donuyordu).
 - iPhone kilitliyken uygulama çalışmaz: sesli tarif yalnız ekran açıkken vardır (şarj ekranı dahil).
 - Sınama: `yonlendirme.mjs` (`gidis, donus, kacan, saklanan, mola, tarif, kalkis, tarifkacan, baska, izleyen, arac, sarj, ekran, guvenli, servissiz, yaka, birim`; `guvenli`
   telefondaki gerçek yol ağıyla, `servissiz` normal modda susan yol servisiyle, `tarif` ve `tarifkacan` "Yol tarifi" ekranıyla). Kurallar tarayıcısız da
-  sınanır: `node sinama/yol-tarifi.mjs` (≈2 sn; uydurma yol ağında durak, benzinlik, varış, yanlış dönüş, geri dönüş; `--dok` söylenenleri sırayla
-  basar). 510 ya da 512'de tarifin kullandığı yeni işlev oradaki `LISTE`ye de yazılır.
+  sınanır: `node sinama/yol-tarifi.mjs` (≈2 sn; uydurma yol ağında durak, benzinlik, varış, yanlış dönüş, geri dönüş, saklanıp geri okunan yol; `--dok`
+  söylenenleri sırayla basar). Kapanan uygulama `yerler.mjs yoltarifi` ve `surus.mjs` `tarif` bölümündedir. 510 ya da 512'de tarifin kullandığı
+  yeni işlev oradaki `LISTE`ye de yazılır.
 
 ## Işık, kamera, karakol ve yolda bildirilenler (v253, türler v261)
 
@@ -966,8 +986,9 @@ izlekal plansil plankopya silyol silplan silbos`)
   telefonun deposuna yazıldıktan sonra ilerler (190 `msjOkuIc`, 175 `depoSatirYaz`): okuma yarıda kesilirse aradaki mesajlar yeniden okunur.
 
 **Hesap ve paylaşım** (180, 330, 486)
-- Paylaşım hesabındır: çıkışta, hesap silinince ya da başka biri girince intikal, araç ve canlı konum biter (`paylasimBitir`); öncekinin taslağı ve
-  okundu bilgisi yeni hesaba geçmez. 12 saattir konum gitmeyen paylaşım açılışta kendiliğinden sürdürülmez.
+- Paylaşım hesabındır: çıkışta, hesap silinince ya da başka biri girince intikal, araç ve canlı konum biter (`paylasimBitir`); öncekinin taslağı,
+  okundu bilgisi, yürüyen yol tarifi ve kaydedilmemiş güzergah düzenlemesi yeni hesaba geçmez (`hesapYerelSil`: hesaba ait yeni kayıt oraya da
+  yazılır). 12 saattir konum gitmeyen paylaşım açılışta kendiliğinden sürdürülmez.
 - "Başladı" haberi takip gerçekten açılıp ilk konum gelince gider (310 `hizliHaber`).
 
 **Hız ve sürüş süresi** (490, 640)
@@ -983,19 +1004,68 @@ bilinen konumlarının en yenisinden başlar (`ytBenKonum`). Dönüşleri, sesi,
 **Sesli yardımcı** (770, 780)
 - Soru ("mola bitti mi"), olumsuz söz ("molayı bitirme", "kaza yok") ve sonraya bırakılan iş ("Ilgaz'ı geçtikten sonra…", "saat sekizde mola
   vereceğiz") hiçbir iş yaptırmaz (`asSoruMu`, `asOlumsuzMu`, `asSonraMi`). Yeni komut eklenince `ses.mjs` "sözlerin anlaşılması" listesine örnek yazılır.
+  Saat, gün, "evet/hayır", haber ve komutan sözleri `sinama/sozler.mjs`tedir (tarayıcısız, 3 sn, 530 söz): anlaşılmayan söz önce oraya yazılır.
 - Olumsuz parça cümlenin kalanını susturmaz: önce o çıkarılır, kalana bakılır ("kaza oldu, yaralı yok" kazayı bildirir; "ambulansa gerek yok" bildirmez).
 - Sorulan yer varış değilse o yerin uzaklığı söylenir; mola ya da konaklama için söylenen yer uzaktaysa iş şimdi başlamaz (`asIsYeri`, `asUzakYer`).
   `asBenLL` bu telefonun, `asKonvoyLL` konvoyun yeridir; konum yoksa `asKonumYok`.
 - "… geçtik" yalnız sıradaki noktayı yazar: başka bir yerin adı ya da başka bir noktanın sırası söylendiyse yazılmaz, sıradaki nokta söylenir (`gecildi`).
+- **Her özellik adıyla açılır** (v269, 772): "planları aç", "raporu yazdır", "hız ihlallerini göster", "gece görüşünü kapat", "canlı konum açık mı". Önceden
+  "mesajları aç" konvoya "aç" diye mesaj gönderiyor, "gece görüşünü aç" hava durumunu söylüyordu.
+  - Adlar "Tümü"nün satırlarından (`MENU_AD`) ve arama sözlerinden (`MENU_ARA`) gelir: yeni satır kendiliğinden sesle de açılır, `ses.mjs` onu da dener.
+    Halkın başka türlü söylediği ad `OZS_AD`ye, tek başına hiçbir şeyi seçmeyen söz ("harita", "araç") `OZS_GENEL`e yazılır. Ekler `ozsAyni`dedir.
+  - Hâl değiştiren satır (`OZS_DEGISEN`) yalnız fiille yapılır; adı tek başına ya da "nerede" ile söylenince "Tümü"nde gösterilir. Açılmayan özelliğin nedeni
+    söylenir (`ozsYok`). "Açıldı" ancak gerçekten açılınca denir (`ozsDokun`; pencere açmayan kip `OZS_KIP`e yazılır).
+  - Paylaşma ekranını ve bildirim iznini tarayıcı yalnız dokununca açar: sesle istenince düğmesi gösterilir (`OZS_DOKUNUS`).
+  - "Yola çık" beş saniyelik geri sayımla başlatır, "intikali durdur" sorulmadan durdurmaz (`asYolaCik`, `asIntikalDur`); izlenen konvoy ve canlı konum yola
+    çıkarken kendiliğinden kapanır.
+  - Onaylanmadan hiçbir şey değişmez: "İptal", soruya "hayır" ya da konum izninin olmaması izlenen konvoyu, canlı konumu, yönü ve biten intikalin görünümünü
+    olduğu gibi bırakır (önceden "dönüşü başlat" iptal edilince güzergah ters kalıyordu). "İntikal başladı" ancak ilk konum gelince denir (`asIlkKonum`,
+    en çok 3 sn; gelmediyse "konumunuz bekleniyor"). Yarım kalanı sürdürünce "kaldığı yerden sürüyor" denir. Varınca "dönüşü başlat" dönüşe çıkar.
+  - Ekranda hazırlanan iş söylenendir: "Yol tarifi" açıkken "yola çık" onu, hızlı konvoy ekranı açıkken "yola çık" da "intikali başlat" da o konvoyu başlatır
+    (yüklü eski güzergahın intikali başlıyordu). Yol tarifi yürürken "bitir", "yolculuğu bitir" onu bitirir, süren intikal kalır.
+  - "Ilgaz'a yola çık", "Ilgaz'a konvoy kur", "Ilgaz intikalini başlat" hızlı konvoy ekranını o varışla açar (`OZS_VARIS`; yüklü güzergahın varışıysa
+    intikal başlar). "Göreve", "kışlaya" yer adı değildir, hazır güzergahtır (`OZS_VARIS_DEGIL`).
+  - İleride yapılacak ve geçmişte kalan iş şimdi yapılmaz (770 `asIleriMi`; saat ve gün sözleri `AS_VAKIT…`): "akşam yola çıkıyoruz", "8'de yola çıkıyoruz",
+    "on dakikaya çıkıyoruz", "yakıt alınca hareket ediyoruz", "yola çıkacağız", "dün yola çıktık" intikali başlatmaz. Söylenen saat şimdiyse ya da en çok
+    bir buçuk saat önceyse şimdi sayılır ("saat sekizde yola çıktık").
+  - Sıra (770 `asistanAnla`): adıyla ve fiiliyle istenen özellik (`asOzellik` `gevsek` 0), yolda sorulanlar (774), eski komutlar, en sonda yarım söylenen ad
+    (`gevsek` 1). "konvoy nerede", "hava nasıl", "mola ver" eskisi gibidir. Yeni ad eklenince `ses.mjs`teki iki listeye (açılması ve açılmaması gereken
+    sözler) bakılır.
+- **Yolda sorulanlar** (v269, 774): "nereden döneceğim" (`asDonusSoz`: sıradaki dönüş, 512'nin sözleriyle; dönüş bilinmiyorsa uydurulmaz), "tekrar söyle"
+  (`SES.dedi`: son okunan söz; yol tarifi okunduysa o anki tarif), "yol ne kadar uzadı", "koordinatımı söyle", "rakım kaç".
+  - Yol tarifi açıkken "ne kadar kaldı", "ne zaman varırım", "sıradaki durak", "hızım kaç" ona göre cevaplanır, intikale göre değil (`asYtSoz`, `asYtYer`; kalan
+    süre 510 `ytKalanSn`, ekrandakiyle aynı). Yola çıkmadan sorulunca hazır güzergahın uzunluğu ve süresi söylenir (`asHazirSoz`).
+  - Sesle istenen yol tarifi (ve "en yakın hastane") hesaplanınca uzunluğu, süresi, varış saati okunur, "Yol tarifi başlasın mı?" diye sorulur (`asYtSor`): o
+    ekranda ses düğmesi yoktur, sürücü "Başla"ya dokunmak zorunda kalıyordu. Yazılınca sorulmaz.
+- **Örnek sözler o anki duruma göredir** (v269, 770 `AS_IPUCU`: yolda, yol tarifinde, izlerken, boşta). İlk üçü zararsız soru olmalıdır: dokununca hemen
+  söylenmiş sayılır.
+- **Mikrofona basış yitmez** (v269, 770 `asDinleBirak`): bırakılan dinleme kapanırken basılan düğme, o kapanınca yeniden dinletir (`_sonra`). Dinlemeyi bırakan
+  yeni kod `AS.r.abort()`ı kendisi çağırmaz, `asDinleBirak()` kullanır.
+- **Sesle haber** (v269, 774 `asHaberSozu`): "komutana yola çıktığımızı bildir", "herkese geldik yaz", "konvoya ne zaman varacağımızı yaz", "konumumu gönder".
+  Kime olduğu başta da sonda da söylenir ("vardığımızı komutana bildir"). Dolaylı söz doğrudan yazılır (`asDogrudan`: "çıktığımızı" → "çıktık"), durum
+  sorulduysa kalan yol ve varış saati gider (`asDurumMetni`). İleti üç, konum beş saniyelik geri sayımla gönderilir; çekim yoksa bekleyen mesajlara girer,
+  yazıldığı saatle gider (`asIletiGonder`): "gönderildi" ancak gidince denir.
+  - Olay, kime söylenirse söylensin konvoy bildirimidir (770 `asOlaySozu`: "hasta var, komutana haber ver", "komutana kaza olduğunu bildir"): konumla ve
+    saatle gider, bir kişiye yazılmış mesaj olup kalmaz. Zamanı sonraya bırakılan haber ("varınca komutana haber ver") şimdi gönderilmez, bu söylenir.
+  - "Komutan" önce konum bildirimi için seçilen kişidir (486), yoksa görevi komutan olanlar (770 `asKomutanlar`: önce kendi bölüğü); birden çoksa adı
+    sorulur. Söylenen adda birden çok kişi varsa rütbesi büyük olana gider, geri sayımda adı okunur.
+- **Uygulamanın sorusu asistanda sorulur** (v269, 774 `asSoruluIs`): sesle başlatılan iş onay isterse (000 `onay`) soru ekranın ortasında sessizce
+  beklemez; asistan okur, cevap sesle ya da dokunarak verilir (`ONAY.sor`). Önceden "yola çık" deyip yola bakan sürücü hiçbir şey duymuyordu. İki işten birini
+  seçtiren soruda "evet" cevap sayılmaz, soru yinelenir; asistan kapanırsa soru ekrana döner. "Evet"in yanında tanınmayan ya da koşul koyan söz varsa ("tamam
+  ama sonra") iş yapılmaz, soru yinelenir (`asEvetHayir`, `AS_EVET_YANI`); "hayır, planları aç" vazgeçer ve söyleneni yapar (780
+  `asHayirSonra`). `onay()` çağırabilecek bir işi sesle başlatan yeni kod işi
+  `asSoruluIs` ile çalıştırır.
 
 Yeni kayıtlar: `it_konSaat`, `it_gzTaban`, `it_gzYeni`, `it_kat_<yön>`, `it_aracSon`, `it_aracBas`, `it_aracDonus`, `it_canliBit`, `it_canliSon`, `it_gorevOnceki`,
 `it_hzAcik`, `it_msjSayfa`, `it_plTaslaklar` (birden çok yarım plan; en yenisi eskisi gibi `it_plTaslak`ta); v260: `it_rbV`, `it_izci`de `k` ve `b`;
 v261: `it_rbM`, `it_yaka`, `it_izleIz`, `it_trYer`, `it_yolAg`, `it_yolSil261`; v266: `it_gzSil`, `it_gzEl`, `it_gzBit`, `it_yonT`, `it_plSil`,
 `it_bitenPlanId`, `it_izleHep`, `it_izleAc`; v267: yeni anahtar yok, `it_hizli`de `k` (çıkışın yeri ve konumun sapması; 0:
-eski yerle çıkıldı); v268 (205): `it_gcBek`, `it_gecmis_<yön>`, `it_gcVar`.
+eski yerle çıkıldı); v268 (205): `it_gcBek`, `it_gecmis_<yön>`, `it_gcVar`; v269: `it_yt`, `it_ytSon` (511), `it_dzTaslak` (140: güzergah düzenlerken
+kaydedilmeyen değişiklikler; kaydedilince ya da vazgeçilince silinir).
 
 Sınama: iki intikal ve bekleyen plan `guzergah.mjs iki`, yarıda kesilen mesaj okuması `mesaj.mjs kesinti`, yarım form `gorev.mjs taslak`, yol tarifinin
-sonu `yerler.mjs yoltarifi`, konvoydaki araç `aracim.mjs` (`katilan, ileri`), eski arka plan kimliği `arka-plan.mjs ortak`.
+sonu `yerler.mjs yoltarifi`, yolda sorulan dönüş, sesle yürütülen yol tarifi ve vazgeçilen iş
+`surus.mjs --bolum=soru,sesle,vazgec`, konvoydaki araç `aracim.mjs` (`katilan, ileri`), eski arka plan kimliği `arka-plan.mjs ortak`.
 
 Sınamalarda: sahte saatli telefonda zaman atlatılırken sahte sunucunun saati de ilerletilir (`konaklama.mjs` `saatEsle`); araç satırında hesap kodu
 (`c`) zorunludur. Kilitli telefonun satırı sunucuda da eskitilir (`arka-plan.mjs` `geri`): yalnız saati geri olan telefonun yeni satırı düzeltilir.

@@ -507,6 +507,16 @@ async function yazGonder(T, metin) {
   await T.page.fill('#asGirdi', metin);
   await T.page.press('#asGirdi', 'Enter');
 }
+// asistan kapalıysa açar, yazar ve cevabı bekler
+async function yazGonderAc(T, metin, rx) {
+  if (!(await panelAcik(T))) {
+    await asistanAc(T);
+    await dinlemeBekle(T);
+  }
+  await T.page.click('#asGirdi');
+  await yazGonder(T, metin);
+  return cevap(T, rx);
+}
 const dinliyorMu = T => T.page.evaluate(() => !!window.__ses.dinleyen);
 const dinlemeBekle = T => T.page.waitForFunction(() => !!window.__ses.dinleyen && !document.getElementById('asDurumEt').hidden);
 /* asistanı açar ve dinletir: Menü → Sesli asistan (v242: haritadaki asistan düğmesi kalktı; satır aynı işi yapar,
@@ -1090,6 +1100,12 @@ try {
     dogrula((await p.textContent('#asDurumEt')).includes('Dinliyor'), 'durum etiketi Dinliyor olmalı');
     dogrula(await p.isVisible('#asBos'), 'ilk açılışta boş durum görünmeli');
     await ekran(A, 'asistan-dinliyor');
+    // yazı alanına dokunup hemen mikrofona basan: bırakılan dinleme daha kapanıyorken basılan düğme boşa gitmez (v269)
+    await p.evaluate(() => {
+      document.getElementById('asGirdi').dispatchEvent(new Event('focus'));
+      document.getElementById('asMik').click();
+    });
+    await dinlemeBekle(A);
     await p.click('#asGirdi');
     await p.waitForFunction(() => !window.__ses.dinleyen && document.getElementById('asDurumEt').hidden);
     dogrula((await animasyon(A)).ad === 'none', 'dinleme bitince nabız durmalı');
@@ -1229,7 +1245,8 @@ try {
     await p.waitForFunction(() => !document.getElementById('asPanel').classList.contains('open'), null, { timeout: 12000 });
   });
 
-  /* Söz → komut (v259): soru, olumsuz ve "sonra" bir iş yaptırmaz ("molayı bitirme" molayı bitiriyor, "yaklaşık kaçta varırız" haritayı
+  /* Saate bağlı sözler, sorulara verilen cevaplar, haber cümleleri ve komutan adları: sinama/sozler.mjs (tarayıcısız, uzun listeler)
+     Söz → komut (v259): soru, olumsuz ve "sonra" bir iş yaptırmaz ("molayı bitirme" molayı bitiriyor, "yaklaşık kaçta varırız" haritayı
      yakınlaştırıyordu); sorulan yer yolun sonu değilse onun uzaklığı söylenir */
   await adim('sözlerin anlaşılması: sorular, olumsuz sözler, yer adları', async () => {
     const ANLA = {
@@ -1243,8 +1260,16 @@ try {
         'garnizona ne kadar kaldı',
         'yolumuz kaç kilometre'
       ],
-      varis: ['yaklaşık kaçta varırız', 'ne zaman varacağımızı söyler misin', 'nereye gidiyoruz'],
-      sonraki: ['sıradaki nokta nerede', 'yaklaşan nokta hangisi', 'noktayı geçtik mi', 'noktayı geçmedik'],
+      varis: [
+        'yaklaşık kaçta varırız',
+        'ne zaman varacağımızı söyler misin',
+        'nereye gidiyoruz',
+        'geç mi kalacağız',
+        'gecikme var mı',
+        'kaç dakika kaldı',
+        'ne kadar sürer'
+      ],
+      sonraki: ['sıradaki nokta nerede', 'yaklaşan nokta hangisi', 'noktayı geçtik mi', 'noktayı geçmedik', 'sonraki durağa kaç kilometre'],
       molaSoru: [
         'mola bitti mi',
         'mola verelim mi',
@@ -1259,7 +1284,27 @@ try {
         'yola devam ediyoruz',
         '2 saat mola verdik, hareket ediyoruz',
         'saat 3’te mola verdik, yola devam ediyoruz',
-        'gece burada konakladık, yola devam ediyoruz'
+        'gece burada konakladık, yola devam ediyoruz',
+        'akşam yemeğini yedik, yola çıkıyoruz',
+        'hep birlikte yola çıkıyoruz',
+        'bu sabah yola çıktık'
+      ],
+      // ileride yapılacak iş şimdi yapılmaz: "akşam yola çıkıyoruz" intikali başlatmaz (v269)
+      sonraya: [
+        'akşam yola çıkıyoruz',
+        'pazartesi Ilgaz’a yola çıkıyoruz',
+        'ayın beşinde yola çıkıyoruz',
+        'yola çıkacağız',
+        'yola çıkmak üzereyiz',
+        'gece yola devam edeceğiz',
+        'birazdan hareket ediyoruz',
+        'dün yola çıktık',
+        'varınca komutana haber ver',
+        'ılgazı geçtikten sonra mola verelim',
+        'yarın saat sekizde mola vereceğiz',
+        'yarın Ilgaz’da konaklayacağız',
+        'Ilgaz’a varınca konaklayacağız',
+        'Ilgaz’da konaklama planla'
       ],
       olmaz: [
         'molayı bitirme',
@@ -1276,7 +1321,11 @@ try {
         'konvoya mesaj gönderme',
         'bilgi notunu gönderme',
         'güzergahı silme',
-        'rotayı silmeyin'
+        'rotayı silmeyin',
+        'yönlendirmeyi kapatma',
+        'navigasyonu iptal etme',
+        'komutana haber verme',
+        'yola çıkmayalım'
       ],
       guzSil: [
         'güzergahı sil',
@@ -1288,13 +1337,6 @@ try {
         'güzergahı silinsin',
         'güzergahı silip yenisini kuralım',
         'rotayı kaldırır mısın'
-      ],
-      sonraya: [
-        'ılgazı geçtikten sonra mola verelim',
-        'saat sekizde mola vereceğiz',
-        'yarın Ilgaz’da konaklayacağız',
-        'Ilgaz’a varınca konaklayacağız',
-        'Ilgaz’da konaklama planla'
       ],
       konakla: [
         'burada konaklayacağız',
@@ -1312,7 +1354,10 @@ try {
         'jandarma kontrolü var',
         'yol çalışması var',
         'trafik çok yoğun',
-        'yolda kaldık'
+        'yolda kaldık',
+        // kime söylenirse söylensin olay konvoya bildirilir, mesaj olup gitmez
+        'hasta var, komutana haber ver',
+        'komutana kaza olduğunu bildir'
       ],
       yolSoru: [
         'kaza var mı',
@@ -1331,9 +1376,18 @@ try {
       konvoyNerede: ['konvoya ne kadar kaldı'],
       hiz: ['hızımız kaç kilometre'],
       yer: ['en yakın benzinlik', 'en yakın karakol nerede', 'yakında lokanta var mı', 'dinlenme tesisi nerede'],
-      yolTarifi: ['beni Polatlıya götür', 'Çorumdan Yozgata yol tarifi', 'buradan Yozgat’a yol tarifi'],
+      yolTarifi: [
+        'beni Polatlıya götür',
+        'Çorumdan Yozgata yol tarifi',
+        'buradan Yozgat’a yol tarifi',
+        'Ilgaz’a yönlendir',
+        'Ilgaz’a konvoy kur',
+        'Ilgaz’a yola çıkıyoruz',
+        'Pazar’a hareket ediyoruz',
+        'Ilgaz intikalini başlat'
+      ],
       uzaklik: ['Ankara’ya kaç kilometre kaldı', 'Çorum Yozgat arası kaç kilometre', 'Kazan’a ne kadar yol var'],
-      ytBitir: ['navigasyon kapat', 'yol tarifini kapat'],
+      ytBitir: ['navigasyon kapat', 'yol tarifini kapat', 'yönlendirmeyi bitir', 'yol tarifinden çık'],
       bilinmiyor: [
         'trafikte kalacağız',
         'planı sil',
@@ -1345,8 +1399,46 @@ try {
         'intikal silsilesi',
         'rotada silindir çalışıyor',
         'rota kaldırıldı mı',
-        'güzergahı kaldırımdan geçirme'
+        'güzergahı kaldırımdan geçirme',
+        // günlük söz hiçbir ekranı açmaz (v269)
+        'arayı kapat',
+        'kapıyı aç',
+        'müziği kapat',
+        'u dönüşü yap',
+        'çıkışı göster',
+        'yeniden dene',
+        'konumumu gönderdim',
+        'notu gönderdim',
+        'komutanı ara',
+        'not al',
+        'uygulamayı kapat',
+        'intikal bitti mi',
+        'harita açılmıyor',
+        'devam et',
+        'aç',
+        'durdur'
       ],
+      // v269: özelliklerin adı aşağıda; yola çıkma, durdurma, izlemeyi bırakma
+      yolaCik: [
+        'yola çık',
+        'hadi yola çıkalım',
+        'intikali başlat',
+        'intikali başlatır mısın',
+        'konvoyu başlat',
+        'takibi başlat',
+        'harekete geç',
+        'dönüşü başlat',
+        'hazır intikali başlat',
+        'göreve yola çık',
+        'kışlaya hareket ediyoruz',
+        'yol tarifini başlat',
+        'yönlendirmeyi aç'
+      ],
+      intikalDur: ['intikali durdur', 'intikali bitirelim', 'takibi kapat', 'intikal bitti', 'konvoydan ayrıl'],
+      izleBirak: ['izlemeyi bırak', 'konvoyu izlemeyi durdur'],
+      mesajOku: ['mesajlara bak', 'mesajları göster', 'son mesajları oku'],
+      notHazirla: ['bilgi notu', 'bilgi notunu aç', 'notu gönderdin mi'],
+      konvoy: ['konvoy durumu', 'araçları göster', 'konvoyu aç', 'kimler konvoyda', 'kaç aracımız var'],
       gecmis: [
         'geçmiş intikaller',
         'geçmiş intikalleri göster',
@@ -1360,6 +1452,31 @@ try {
       brifing: ['ortalama hızımız kaç', 'kaç kilometre gittik', 'işler nasıl gidiyor'],
       hava: ['hava durumunu söyler misin', 'yol durumu nasıl'],
       yardim: ['asistan yardım et'],
+      // yolda sorulanlar (774)
+      donusSoru: [
+        'nereden döneceğim',
+        'sıradaki dönüş ne',
+        'sonraki dönüş ne zaman',
+        'kaçıncı çıkıştan çıkacağım',
+        'sıradaki çıkış nerede',
+        'sağa mı döneceğim',
+        'dönüşe ne kadar var',
+        'yolu tarif et',
+        'tarifi tekrar et'
+      ],
+      tekrar: ['tekrar söyle', 'bir daha söyler misin', 'ne dedin', 'duymadım', 'anlamadım tekrar et', 'efendim'],
+      yolFark: ['yol ne kadar uzadı', 'yolu uzattık mı', 'kaç kilometre fazla gittik'],
+      yerim: ['koordinatımı söyle', 'bulunduğum yerin koordinatı', 'rakım kaç', 'yükseklik kaç'],
+      konumGonder: [
+        'konumumu gönder',
+        'konum at',
+        'konumumu komutana gönder',
+        'Ahmet’e konumumu gönder',
+        'komutana nerede olduğumuzu bildir'
+      ],
+      mesaj: ['herkese geldik yaz', 'konvoya selam söyle', 'herkese duyur yola çıkıyoruz', 'konvoya durumu bildir'],
+      kisiMesaj: ['komutana geldik yaz', 'Ahmet’e yola çıktığımızı bildir', 'komutana ne zaman varacağımızı bildir', 'komutana bilgi ver'],
+      notGonder: ['notu gönder', 'bilgi notunu paylaş'],
       aracNerede: ['06 ABC 123 nerede']
     };
     const yanlis = await p.evaluate(
@@ -1368,12 +1485,105 @@ try {
     );
     dogrula(!yanlis.length, 'yanlış anlaşılan sözler: ' + JSON.stringify(yanlis));
     const ek = await p.evaluate(() =>
-      ['beni Polatlı’ya götür', 'Ankara’ya kaç kilometre kaldı', 'en yakın karakol nerede'].map(s => {
+      ['beni Polatlı’ya götür', 'Ankara’ya kaç kilometre kaldı', 'en yakın karakol nerede', 'Ilgaz’a doğru yola çıktık'].map(s => {
         const k = asistanAnla(s);
         return k.hedef || k.kat;
       })
     );
-    dogrula(JSON.stringify(ek) === '["Polatlı","Ankara","Polis"]', 'sözdeki yer: ' + JSON.stringify(ek));
+    dogrula(JSON.stringify(ek) === '["Polatlı","Ankara","Polis","Ilgaz"]', 'sözdeki yer: ' + JSON.stringify(ek));
+    /* Özellikler sesle açılır (772): "Tümü"ndeki her satır, adı ve ekleriyle söylenince kendisidir; yeni satır buraya kendiliğinden girer */
+    const satirlar = await p.evaluate(() => {
+      const ekli = w => {
+        // belirtme eki, son ünlüye uyar: "planlar" → "planları", "rapor" → "raporu", "Hesaplar" → "Hesapları"
+        const u = [...w.toLocaleLowerCase('tr')].reverse().find(c => 'aeıioöuü'.includes(c)),
+          i = { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' }[u];
+        return 'aeıioöuü'.includes(w.slice(-1)) ? w + 'n' + i : w + i;
+      };
+      return [...document.querySelectorAll('#ovMenu .satir')]
+        .filter(r => r.id && r.id !== 'ckHes')
+        .flatMap(r => {
+          const ad = r.querySelector('.satir-ad').textContent.trim(),
+            W = ad.replace(' / ', ' ').split(' '),
+            e = W.slice(0, -1)
+              .concat(ekli(W[W.length - 1]))
+              .join(' ');
+          return [ad + ' aç', e + ' aç', e + ' göster', e + ' açar mısın', ad + ' nerede', e + ' kapat'].map(s => [
+            r.id,
+            s,
+            asistanAnla(s)
+          ]);
+        });
+    });
+    // "ses aç" uyarıları açar, "yol tarifini kapat" yol tarifini bitirir; öbür adların kendi komutu vardı
+    const OZEL = { bSonInt: 'gecmis', bKd: 'konvoy', bAsistan: 'yardim' },
+      kotu = satirlar.filter(([id, s, k]) =>
+        id === 'bYt' && /kapat/.test(s)
+          ? k.tip !== 'ytBitir'
+          : OZEL[id] && !/kapat/.test(s)
+            ? k.tip !== OZEL[id]
+            : !(k.tip === 'ozellik' && (k.L[0] === id || (id === 'bSesSec' && k.L[0] === 'bSes')))
+      );
+    dogrula(satirlar.length > 240 && !kotu.length, 'adıyla bulunamayan satırlar: ' + satirlar.length + ' ' + JSON.stringify(kotu));
+    // sesle haber (774): dolaylı söz mesaja doğrudan yazılır; kime gideceği ve kalan yol sorulduğu da anlaşılır
+    const haber = await p.evaluate(() =>
+      [
+        ['komutana yola çıktığımızı bildir', 'komutana|Yola çıktık|'],
+        ['Ahmet’e molada olduğumuzu yaz', 'Ahmet|Moladayız|'],
+        ['komutana hazır olduğumu söyle', 'komutana|Hazırım|'],
+        ['herkese gecikeceğimizi bildir', '|Gecikeceğiz|'],
+        ['komutana haber ver geldik', 'komutana|Geldik|'],
+        ['konvoya ne zaman varacağımızı yaz', '||1'],
+        ['konvoya ne zaman varacağız de', '|Ne zaman varacağız|'],
+        ['konumumu Ahmet’e gönderebilir misin', 'Ahmet||'],
+        // kime olduğu sonda da söylenir
+        ['Ilgaz’a vardığımızı komutana bildir', 'komutana|Ilgaz’a vardık|'],
+        ['geldiğimizi konvoya bildir', '|Geldik|'],
+        ['durumu komutana bildir', 'komutana||1'],
+        ['Ahmet’e yola çıktığımızı söyle', 'Ahmet|Yola çıktık|'],
+        ['komutana akşam yola çıkacağız de', 'komutana|Akşam yola çıkacağız|']
+      ]
+        .map(([s, b]) => [s, b, (k => [k.hedef, k.metin, k.durum].map(x => x || '').join('|'))(asistanAnla(s))])
+        .filter(([, b, o]) => b !== o)
+    );
+    dogrula(!haber.length, 'sesle haber: ' + JSON.stringify(haber));
+    // başka adlar, ekler ve kendi penceresinde yapılan işler: söz → satır ve ne isteniyor
+    const OZELLIK = {
+        'bRapor ac': ['raporu aç', 'raporu yazdır', 'raporu pdf olarak kaydet', 'çizelgeyi göster', 'intikal çizelgesini açar mısın'],
+        'bRapor bul': ['raporu nasıl gönderirim', 'raporumu bulamıyorum'],
+        'bPlan ac': ['planları aç', 'kayıtlı planları göster', 'planlarımı göster'],
+        'bHz ac': ['hız ihlallerini göster', 'hız ihlallerini sil', 'hız aşımlarını aç'],
+        'bHizli ac': ['konvoy kur', 'yeni intikal oluşturalım', 'nasıl konvoy kurarım'],
+        'bGG ac': ['gece görüşünü aç'],
+        'bGG kapat': ['gece görüşünü kapat'],
+        'bGG soru': ['gece görüşü açık mı'],
+        'bGG bul': ['gece görüşü nasıl açılır'],
+        'bSes kapat': ['sesi kapat', 'sesli uyarıları kapat'],
+        'bSesSec ac': ['ses ayarlarını aç'],
+        'bCanli ac': ['konumumu paylaş', 'canlı konumu aç'],
+        'bFollow kapat': ['aracı takip etme', 'aracı takip etmeyi bırak'],
+        'bGorunum koyu': ['koyu temaya geç', 'görünümü koyu yap'],
+        'bGorunum acik': ['açık tema'],
+        'bGuvMod kapat': ['normal moda geç'],
+        'bYonDegis D': ['dönüşe geç', 'dönüş güzergahını aç'],
+        'bProfil ac': ['hesabımı aç', 'çıkış yap', 'şifremi değiştir'],
+        'bIzl ac': ['hesapları aç', 'izleyenleri göster'],
+        'bAyar ac': ['bilgi notu biçimini aç'],
+        'anMesaj ac': ['mesajları aç', 'mesajı sil', 'mesajım var'],
+        'harita ac': ['haritayı aç'],
+        'ev ac': ['ana ekrana dön'],
+        'tumu ac': ['menüyü aç', 'tüm özellikleri göster'],
+        'ayar bul': ['ayarlar nerede'],
+        'pencere kapat': ['kapat', 'pencereyi kapat', 'menüyü kapat'],
+        'konum ac': ['konumu aç']
+      },
+      sapan = await p.evaluate(
+        O =>
+          Object.entries(O).flatMap(([e, L]) =>
+            L.map(s => [s, e, asistanAnla(s)]).filter(([, b, k]) => (k.L || [k.tip])[0] + ' ' + k.ne !== b)
+          ),
+        OZELLIK
+      );
+    dogrula(!sapan.length, 'yanlış anlaşılan özellikler: ' + JSON.stringify(sapan));
     // mola ve konaklama yeri: araya giren zaman ve yerin türü ad değildir; "burada" ve şimdiki söz uzaktaki bir yer değildir
     const isYeri = await p.evaluate(() =>
       [
@@ -1483,8 +1693,16 @@ try {
     // pencere açan komutlar: asistan çekilir, açılan pencere görünür
     const pencereli = [
       ['konvoy durumu', 'ovKd'],
-      ['bilgi notunu hazırla', null]
+      ['bilgi notunu hazırla', null],
+      // özellikler adıyla (772); "mesajları aç" v268'de konvoya "aç" diye mesaj gönderiyordu
+      ['raporu aç', 'ovRapor'],
+      ['planları göster', 'ovPlan'],
+      ['hız ihlallerini aç', 'ovHz'],
+      ['harekât merkezini açar mısın', 'hxOv'],
+      ['güzergahı düzenle', 'ovDz'],
+      ['mesajları aç', 'ovMsj']
     ];
+    const mesajOnce = mesajIstekleri(sunucu, 'A').length;
     for (const [metin, id] of pencereli) {
       await yazGonder(A, metin);
       await p.waitForFunction(() => !document.getElementById('asPanel').classList.contains('open'));
@@ -1497,11 +1715,30 @@ try {
       await p.click('#asGirdi');
       await p.waitForFunction(() => !window.__ses.dinleyen);
     }
+    dogrula(mesajIstekleri(sunucu, 'A').length === mesajOnce, '"mesajları aç" mesaj göndermemeli');
     // yol tarifi: asistan kapanır, yol tarifi ekranı açılır
     await yazGonder(A, 'Taşköprü yol tarifi');
     await p.waitForFunction(() => !document.getElementById('asPanel').classList.contains('open'), null, { timeout: 10000 });
     yaz('  "Taşköprü yol tarifi" → açılan:', (await A.acikPencereler()).join(',') || '(pencere yok, harita)');
     for (const x of await A.acikPencereler()) await pencereKapat(A, x);
+    // sesle istenince uzunluğu ve süresi okunur, başlasın mı diye sorulur: "evet" yönlendirmeyi başlatır (v269, 774 asYtSor)
+    await sesliSoyle(A, 'Taşköprü yol tarifi');
+    const sr = await cevap(A, /^Taşköprü .+\. Varış .*saat \d\d\.\d\d\. Yol tarifi başlasın mı\?$/, { zamanAsimi: 20000 });
+    yaz('  sesle "Taşköprü yol tarifi" →', sr.metin);
+    await p.waitForSelector('#asOnay:not([hidden])');
+    await ekran(A, 'asistan-yol');
+    await dinlemeBekle(A);
+    await sesliSoyle(A, 'evet');
+    await p.waitForFunction(
+      () => document.body.classList.contains('ytYolda') && !document.getElementById('asPanel').classList.contains('open')
+    );
+    await okunduBekle(A, /^Yol tarifi başladı/);
+    await yazGonderAc(A, 'ne zaman varırım', /^Taşköprü varış noktasına .+ yol kaldı\. Tahmini varış/);
+    await yazGonder(A, 'bitir');
+    await cevap(A, /^Yol tarifi kapatıldı\.$/);
+    dogrula(await p.evaluate(() => !document.body.classList.contains('ytYolda')), '"bitir" yol tarifini bitirmeli');
+    dogrula((await depo(A, 'it_takip')) === 1, 'süren intikal bitmemeli');
+    if (await panelAcik(A)) await pencereKapat(A, 'asPanel');
     // bilgi notunu gönder: paylaşım penceresine gider
     await asistanAc(A);
     await dinlemeBekle(A);
@@ -1522,6 +1759,69 @@ try {
     await p.waitForSelector('#ovMsj.open');
     await toastBekle(A, /Mikrofon izni verilmedi|ses kaydını desteklemiyor/);
     for (const x of await A.acikPencereler()) await pencereKapat(A, x);
+  });
+
+  await adim('özellikler sesle: açma, kapatma, "açık mı", "nerede"; açılmayan işin nedeni', async () => {
+    if (!(await panelAcik(A))) await asistanAc(A);
+    await dinlemeBekle(A).catch(() => {});
+    await p.click('#asGirdi');
+    const gg = () => p.evaluate(() => document.body.classList.contains('gg')),
+      de = async (soz, rx) => {
+        await yazGonder(A, soz);
+        return cevap(A, rx);
+      };
+    await de('gece görüşünü aç', /^Gece görüşü açıldı\.$/);
+    dogrula(await gg(), 'gece görüşü açılmalı');
+    await de('gece görüşü açık mı', /^Gece görüşü açık\.$/);
+    await de('gece görüşünü kapat', /^Gece görüşü kapatıldı\.$/);
+    dogrula(!(await gg()), 'gece görüşü kapanmalı');
+    await de('koyu temaya geç', /^Koyu görünüm açıldı\.$/);
+    dogrula((await depo(A, 'it_tema')) === 'koyu', 'koyu görünüm seçilmeli');
+    await de('otomatik tema', /^Görünüm gün ışığına göre/);
+    dogrula((await depo(A, 'it_tema')) == null, 'görünüm kendiliğinden değişmeli');
+    await de('sesi kapat', /^Sesli uyarılar kapatıldı\.$/);
+    dogrula((await depo(A, 'it_ses')) === 0, 'ses kapanmalı');
+    await de('sesi aç', /^Sesli uyarılar açıldı\.$/);
+    dogrula((await depo(A, 'it_ses')) === 1, 'ses açılmalı');
+    await de('dönüşe geç', /^İntikal sürerken yön değişmez; önce intikali durdurun\.$/);
+    // paylaşma ekranını tarayıcı yalnız dokununca açar: sesle istenince düğmesi gösterilir ("evet" demek yetmez), dokununca açılır
+    await p.evaluate(kod => {
+      localStorage.setItem('it_kodham', JSON.stringify(kod));
+      Object.defineProperty(navigator, 'userActivation', { configurable: true, get: () => ({ isActive: false, hasBeenActive: true }) });
+    }, kurulum.kisa.kod);
+    const pay = (await A.paylasilanlar()).length;
+    for (const soz of ['davet linki gönder', 'evet']) {
+      await sesliSoyle(A, soz);
+      await cevap(A, /^Davet linki hazır\. Göndermek için Paylaş düğmesine dokunun\.$/);
+      await p.waitForSelector('#asOnay:not([hidden])');
+      dogrula((await A.paylasilanlar()).length === pay, 'dokunulmadan paylaşma ekranı açılamaz: ' + soz);
+      await dinlemeBekle(A);
+    }
+    await p.click('#asOnay [data-is=onayEvet]');
+    await bekle(async () => (await A.paylasilanlar()).length === pay + 1, { aciklama: 'Paylaş düğmesi davet linkini paylaşmadı' });
+    dogrula(/#a=\S+\.arac$/.test((await A.paylasilanlar()).pop().metin), 'paylaşılan, araç davet linki olmalı');
+    await p.evaluate(() => {
+      delete navigator.userActivation;
+      localStorage.removeItem('it_kodham');
+    });
+    // paylaşırken yeniden dinleyen asistan, biten işi "açıldı" diye söyleyip dinlemeyi kesmez
+    await asistanAc(A);
+    await dinlemeBekle(A);
+    await p.waitForTimeout(500);
+    dogrula((await dinliyorMu(A)) && !/açıldı/.test(await p.textContent('#asAkis .balon:last-child')), 'yeni dinleme kesilmemeli');
+    await p.click('#asGirdi');
+    // hâl değiştiren özelliğin yeri sorulunca yapılmaz, "Tümü"nde gösterilir; "kapat" açık olanı kapatır
+    await de('gece görüşü nerede', /^Gece görüşü burada\./);
+    dogrula(!(await gg()) && (await p.isVisible('#cekmece #bGG')), 'aranan özellik "Tümü"nde görünmeli');
+    await asistanAc(A);
+    await dinlemeBekle(A);
+    await p.click('#asGirdi');
+    await yazGonder(A, 'menüyü kapat');
+    await p.waitForFunction(() => !document.querySelector('#cekmece.acik, #asPanel.open'));
+    // sesle: asistan çekilir, harita bütün ekranı alır
+    await sesliSoyle(A, 'haritayı aç');
+    await cevap(A, /^Harita açıldı\.$/);
+    dogrula(!(await panelAcik(A)) && !(await p.evaluate(() => document.body.classList.contains('ev'))), 'harita bütün ekranda olmalı');
   });
 
   await adim('yazılı: kişiye mesaj (geri sayım + İptal), bildirim (gönderilir), geçildi (onaysız)', async () => {
@@ -1548,6 +1848,42 @@ try {
     await yazGonder(A, 'geçildi');
     await cevap(A, /^YKN-1 Akpınar geçildi olarak işaretlendi, saat \d\d\.\d\d\. Bilgi notuna eklendi\.$/);
     dogrula((await p.evaluate(() => window.__onaySay)) === onay, 'komutla geçişte onay kutusu açılmamalı');
+  });
+
+  /* Yolda sorulanlar ve haberler (v269, 774): cevap o andaki yoldan, haber doğrudan sözle; konum Mesajlar'daki "Konumumu gönder" iletisidir */
+  await adim('yolda: "nereden döneceğim", "tekrar söyle", koordinat; komutana ve konvoya sesle haber', async () => {
+    await yazGonder(A, 'saat kaç');
+    const saat = (await cevap(A, /^Saat \d\d\.\d\d\.$/)).metin;
+    await yazGonder(A, 'tekrar söyle');
+    dogrula((await cevap(A, /^Saat /)).metin === saat, '"tekrar söyle" son sözü yinelemeli');
+    await yazGonder(A, 'nereden döneceğim');
+    yaz('  "nereden döneceğim" →', (await cevap(A, /( sonra |dönüş|Dönüş|devam edin)/)).metin);
+    await yazGonder(A, 'koordinatımı söyle');
+    await cevap(A, /^Bulunduğunuz yer 36S [A-Z]{2} \d{5} \d{5}\.$/);
+    await yazGonder(A, 'yol ne kadar uzadı');
+    await cevap(A, /^(Hazırlanan yoldan gidiliyor, yol uzamadı\.|(Gidilen yol|Başka yoldan) .+ Toplam \d+ kilometre\.)$/);
+    await yazGonder(A, 'Murat’a ne zaman varacağımızı yaz');
+    await cevap(A, /kişisine gönderiyorum: Güneşli varış noktasına [\d,]+ km yol kaldı, tahmini varış .*saat \d\d\.\d\d\.$/);
+    await p.click('#asSayac button');
+    await cevap(A, /^İptal edildi\.$/);
+    let once = mesajIstekleri(sunucu, 'A').length;
+    await yazGonder(A, 'herkese yola çıktığımızı bildir');
+    await cevap(A, /^Konvoya gönderiyorum: Yola çıktık$/);
+    await mesajMetniBekle(sunucu, kurulum, kanal, 'A', once, 'Yola çıktık');
+    await cevap(A, /^Mesaj konvoya gönderildi\.$/, { zamanAsimi: 12000 });
+    once = mesajIstekleri(sunucu, 'A').length;
+    await yazGonder(A, 'konumumu gönder');
+    await p.waitForSelector('#asSayac:not([hidden])');
+    dogrula(/Konumunuz konvoya gönderilecek/.test(await p.textContent('#asSayac')), 'konum geri sayımı');
+    await mesajMetniBekle(sunucu, kurulum, kanal, 'A', once, 'MGRS 36S');
+    await cevap(A, /^Konumunuz konvoya gönderildi\.$/, { zamanAsimi: 12000 });
+    // çekim yokken verilen haber kaybolmaz: bağlantı gelince gider
+    once = mesajIstekleri(sunucu, 'A').length;
+    await A.context.setOffline(true);
+    await yazGonder(A, 'herkese geldik yaz');
+    await cevap(A, /^Bağlantı yok\. Mesaj bağlantı gelince konvoya gönderilecek\.$/, { zamanAsimi: 14000 });
+    await A.context.setOffline(false);
+    await mesajMetniBekle(sunucu, kurulum, kanal, 'A', once, 'Geldik');
   });
 
   await adim('yapay zekâ: cevap yapay zekâ balonunda; gönderilen bağlamda ad/yer yok', async () => {
@@ -1591,17 +1927,19 @@ try {
   await adim('yapay zekâ: yan etkili komut onay ister (Vazgeç → yapılmaz, Evet → yapılır)', async () => {
     sunucu.asistan.yanit = 'Peki, iletiyorum. KOMUT: konvoya mesaj: Toplanma yerine geçiyoruz';
     let once = mesajIstekleri(sunucu, 'A').length;
-    await yazGonder(A, 'arkadaşlara haber ver toplanma yerine geçiyoruz diye');
+    const soz = 'bizimkilere toplanma yerine geçtiğimizi anlat'; // telefonun kendisinin anlamadığı söz
+    await yazGonder(A, soz);
     await cevap(A, /^Peki, iletiyorum\.$/);
     await p.waitForSelector('#asOnay:not([hidden])');
     dogrula(/Konvoya mesaj gönder: “Toplanma yerine geçiyoruz”/.test(await p.textContent('#asOnay')), 'onay kartında işlem yazmalı');
     await dokunmaDenetle(A, ['#asOnay button']);
     await ekran(A, 'asistan-onay');
+    dogrula(/Yapay zekânın önerdiği işlem/.test(await p.textContent('#asOnay')), 'önerinin kimin olduğu yazmalı');
     await p.click('#asOnay [data-is=onayHayir]');
     await cevap(A, /^Tamam, yapmıyorum\.$/);
     dogrula(await p.isHidden('#asOnay'), 'onay kartı kapanmalı');
     dogrula(mesajIstekleri(sunucu, 'A').length === once, 'Vazgeç denince mesaj gitmemeli');
-    await yazGonder(A, 'arkadaşlara haber ver toplanma yerine geçiyoruz diye');
+    await yazGonder(A, soz);
     await p.waitForSelector('#asOnay:not([hidden])');
     await p.click('#asOnay [data-is=onayEvet]');
     await mesajMetniBekle(sunucu, kurulum, kanal, 'A', once, 'Toplanma yerine geçiyoruz');
@@ -1746,6 +2084,114 @@ try {
     );
     await ekran(A, 'asistan-uzun-sohbet');
     await pencereKapat(A, 'asPanel');
+  });
+
+  await adim('sesle durdurma ve yola çıkma: durdurmadan önce sorulur, yola çıkış geri sayımla', async () => {
+    const takip = () => depo(A, 'it_takip');
+    dogrula((await takip()) === 1, 'intikal sürüyor olmalı');
+    await sesliSoyle(A, 'intikali durdur');
+    await cevap(A, /^İntikal durdurulsun mu\?$/);
+    await p.waitForSelector('#asOnay:not([hidden])');
+    const kart = await p.textContent('#asOnay');
+    dogrula(/Konumunuz artık konvoya gönderilmez/.test(kart) && !/Yapay zek/.test(kart), 'soru kullanıcının kendi isteğidir: ' + kart);
+    await ekran(A, 'asistan-durdur');
+    await dinlemeBekle(A);
+    await sesliSoyle(A, 'durdurma');
+    await cevap(A, /^Tamam, yapmıyorum\.$/);
+    dogrula((await takip()) === 1, '"durdurma" denince intikal sürmeli');
+    await sesliSoyle(A, 'intikali durdur');
+    await cevap(A, /^İntikal durdurulsun mu\?$/);
+    await dinlemeBekle(A);
+    await sesliSoyle(A, 'durdur');
+    await cevap(A, /^İntikal durduruldu\.$/);
+    dogrula((await takip()) === 0, 'intikal durmalı');
+    await p.evaluate(() => intikalYeniden()); // önceki adımlarda varılmış olabilir: o zaman soru sorulur (sonraki adım)
+    await yazGonder(A, 'yola çık');
+    await p.waitForSelector('#asSayac:not([hidden])');
+    dogrula(/ – .+ intikali başlatılacak/.test(await p.textContent('#asSayac')), 'nereden nereye gidileceği yazmalı');
+    await yazGonder(A, 'dur');
+    await cevap(A, /^İptal edildi\.$/);
+    dogrula((await takip()) === 0, 'vazgeçilen intikal başlamamalı');
+    await yazGonder(A, 'yola çıkıyoruz');
+    await p.waitForSelector('#asSayac:not([hidden])');
+    await cevap(A, /^İntikal başladı\. İyi yolculuklar\.$/, { zamanAsimi: 12000 });
+    dogrula((await takip()) === 1 && !(await panelAcik(A)), 'intikal başlamalı, asistan çekilmeli');
+    await yazGonderAc(A, 'intikali başlat', /^İntikal zaten sürüyor\.$/);
+    await pencereKapat(A, 'asPanel');
+  });
+
+  /* Uygulamanın sorusu ("Önceki intikal tamamlanmış") ekranda sessizce beklemez: asistan okur, cevabı sesle alır (774 asSoruluIs) */
+  await adim('sesle yola çıkarken sorulan soru okunur, cevabı sesle verilir', async () => {
+    const takip = () => depo(A, 'it_takip'),
+      kutu = () => p.evaluate(() => document.getElementById('ovOnay').classList.contains('open'));
+    await asistanAc(A);
+    for (let i = 0; i < 4 && !(await p.evaluate(() => varisVar())); i++) {
+      await yazGonder(A, 'geçildi');
+      await cevap(A, /olarak işaretlendi/);
+    }
+    dogrula(await p.evaluate(() => varisVar()), 'bütün noktalar geçilmiş olmalı');
+    await yazGonder(A, 'intikali durdur');
+    await p.waitForSelector('#asOnay:not([hidden])');
+    await yazGonder(A, 'evet');
+    await cevap(A, /^İntikal durduruldu\.$/);
+    const n = await okunanSay(A);
+    await sesliSoyle(A, 'yola çık');
+    await cevap(A, /^Önceki intikal tamamlanmış$/);
+    dogrula(await p.$('#asSayac[hidden]'), 'soru varken ayrıca geri sayılmamalı');
+    const kart = await p.textContent('#asOnay');
+    dogrula(
+      /yeni intikal başlatılsın mı\?.*silinir\.\s*Vazgeç\s*Yeniden başlat\s*$/s.test(kart) && !(await kutu()),
+      'soru asistanda olmalı: ' + kart
+    );
+    await okunduBekle(A, /^Önceki intikal tamamlanmış\. Aynı güzergahta yeni intikal başlatılsın mı\?/, { sonra: n });
+    await ekran(A, 'asistan-soru');
+    await dinlemeBekle(A);
+    await sesliSoyle(A, 'efendim');
+    await cevap(A, /^Önceki intikal tamamlanmış\. Aynı güzergahta yeni intikal başlatılsın mı\?/);
+    await dinlemeBekle(A);
+    // koşullu "evet" evet değildir: soru yinelenir
+    await sesliSoyle(A, 'tamam ama sonra');
+    await cevap(A, /^Önceki intikal tamamlanmış\. Aynı güzergahta yeni intikal başlatılsın mı\?/);
+    dogrula((await takip()) === 0, '"tamam ama sonra" intikali başlatmamalı');
+    await dinlemeBekle(A);
+    await sesliSoyle(A, 'hayır');
+    await cevap(A, /^Tamam, yapmıyorum\.$/);
+    dogrula((await takip()) === 0 && !(await kutu()), 'hayır denince intikal başlamamalı');
+    await sesliSoyle(A, 'yola çık');
+    await cevap(A, /^Önceki intikal tamamlanmış$/);
+    await dinlemeBekle(A);
+    await sesliSoyle(A, 'yeniden başlat');
+    await cevap(A, /^İntikal başladı\. İyi yolculuklar\.$/, { zamanAsimi: 15000 });
+    dogrula((await takip()) === 1 && !(await panelAcik(A)) && !(await kutu()), 'evet denince intikal başlamalı');
+    // iki işten birini seçtiren soruda yalın "evet" cevap sayılmaz; "silme", "başlatma" hayırdır
+    const cevaplar = await p.evaluate(() => {
+      const iki = { sec: ['Yeni intikal', 'Öncekini sürdür'] },
+        sil = { sec: ['Güzergahı sil', 'Vazgeç'] },
+        bas = { sec: ['Yeniden başlat', 'Vazgeç'] };
+      return [
+        [iki, 'yeni intikal', true],
+        [iki, 'yenisini başlat', true],
+        [iki, 'öncekini sürdür', false],
+        [iki, 'eskisi devam etsin', false],
+        [iki, 'evet', 0],
+        [iki, 'hava nasıl', null],
+        [sil, 'evet sil', true],
+        [sil, 'güzergahı sil', true],
+        [sil, 'silme', false],
+        [sil, 'güzergahı göster', null],
+        [bas, 'başlat', true],
+        [bas, 'başlatma', false],
+        [bas, 'vazgeç', false]
+      ].map(([k, t, b]) => [t, b, asEvetHayir(t, k)]);
+    });
+    dogrula(!cevaplar.some(([, b, o]) => b !== o), 'soruya verilen cevaplar: ' + JSON.stringify(cevaplar.filter(([, b, o]) => b !== o)));
+  });
+
+  await adim('S: yetkisi olmayan telefonda özelliğin neden açılmadığı söylenir', async () => {
+    const S = await telefon('S', { kurulum, hesap: hesapM });
+    await yazGonderAc(S, 'hız ihlallerini aç', /^Hız ihlallerini yalnız komutanlar görebilir\.$/);
+    await yazGonderAc(S, 'yönetimi aç', /^Yönetim ekranı yalnız kurucuya açıktır\.$/);
+    await S.kapat();
   });
 
   // ───── ikinci telefon: kanalsız kurulum, hesap yok, sesli uyarılar kapalı başlar ─────

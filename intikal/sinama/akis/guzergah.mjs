@@ -508,6 +508,12 @@ async function duzen(o) {
   dogrula(/geri getirildi/.test(await p.textContent('#dzTaslak')), 'kaydedilmemiş taslak geri gelmeli');
   dogrula(JSON.stringify(await listeAdlari(A)) === JSON.stringify(L), 'geri gelen taslak aynı olmalı');
   await ekran(o, A, 'duzen-taslak');
+  // uygulama kapanıp açılınca da durur (v269: iPhone arkada duran uygulamayı kapatınca yitiyordu)
+  await A.yenile();
+  await duzenleyiciAc(A);
+  await p.waitForSelector('#dzTaslak:not([hidden])');
+  dogrula(/geri getirildi/.test(await p.textContent('#dzTaslak')), 'yeniden açılan uygulamada taslak geri gelmeli');
+  dogrula(JSON.stringify(await listeAdlari(A)) === JSON.stringify(L), 'yeniden açılan uygulamada taslak aynı olmalı');
 
   // kaydet: sunucuya şifreli {pv, pts, n} gider, yerel kayıt güncellenir
   ts = await toastSay(A);
@@ -555,6 +561,7 @@ async function duzen(o) {
   dogrula((await p.$$('#dzListe .gzr-satir')).length === 5, 'haritadan seçilen durak listede olmalı');
   await p.click('#dzTaslakAt');
   dogrula((await p.$$('#dzListe .gzr-satir')).length === 4 && (await p.isHidden('#dzTaslak')), 'Bırak taslağı atmalı');
+  dogrula(!(await A.depoOku('it_dzTaslak')), 'bırakılan taslak telefonda kalmamalı');
   await p.click('#mKapatDz');
   await kapaliBekle(A, 'ovDz');
   adim('haritadan seçme: bant, dokunuşla ekleme, Bitir, Bırak');
@@ -2441,7 +2448,11 @@ async function silme(o) {
   await B.page.waitForSelector('#asPanel.open');
   await B.page.fill('#asGirdi', 'eski güzergahı sil');
   await B.page.press('#asGirdi', 'Enter');
-  await onayYanit(B, true, /^Güzergah silinsin mi\?$/);
+  // soruyu asistan kendi penceresinde sorar (v269)
+  await B.page.waitForSelector('#asOnay:not([hidden])');
+  const silSoru = await B.page.textContent('#asOnay');
+  dogrula(/^\s*Güzergah silinsin mi\?.* → .*Geri alınamaz\..*Vazgeç\s*Güzergahı sil\s*$/s.test(silSoru), 'silme sorusu: ' + silSoru);
+  await dokun(B, '#asOnay [data-is=onayEvet]');
   await bekle(() => satir().sil === 1, { zamanAsimi: 20000, aciklama: 'sesli komutla silinmeli' });
   await B.page.evaluate(() => pencereKapat('asPanel'));
   await anaBekle(B, YOK);

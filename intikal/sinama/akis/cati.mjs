@@ -1583,21 +1583,17 @@ try {
       await intikalDurdur(T);
       await ileri(185000);
       await surumYazi(surum + 4);
-      // 7) kapalı pencerenin arkasında kaydedilmemiş güzergah taslağı var: kendiliğinden geçilmez (taslak yiterdi), yalnız bant çıkar; taslak
-      //    bırakılınca geçilir
+      // 7) kapalı pencerenin arkasında kaydedilmemiş güzergah taslağı var: yeni sürüm yine kendiliğinden açılır, taslak yitmez (v269, 140 dzSakla)
       R.sunucu = surum + 5;
       await menuSec(T, 'bDuzenle', { yol: 'cekmece' });
       await T.page.fill('#dzListe .gzr-ad[data-i="1"]', 'Yeni ad');
       await pencereKapat(T);
       await ileri(185000);
-      await T.page.waitForSelector('#ysHazir.acik', { timeout: 20000 });
-      dogrula((await T.page.textContent('#surumYazi')) === 'Sürüm ' + (surum + 4), 'kaydedilmemiş taslak varken sayfa yenilenmemeli');
+      await surumYazi(surum + 5);
       await menuSec(T, 'bDuzenle', { yol: 'cekmece' });
-      dogrula((await T.page.inputValue('#dzListe .gzr-ad[data-i="1"]')) === 'Yeni ad', 'taslak geri gelmeli');
+      dogrula((await T.page.inputValue('#dzListe .gzr-ad[data-i="1"]')) === 'Yeni ad', 'kaydedilmemiş taslak yeni sürümde de durmalı');
       await T.page.click('#dzTaslakAt');
       await pencereKapat(T);
-      await ileri(185000);
-      await surumYazi(surum + 5);
       hataYok(T);
     } finally {
       await T.kapat();

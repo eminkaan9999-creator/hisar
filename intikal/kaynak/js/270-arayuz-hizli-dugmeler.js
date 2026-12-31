@@ -106,6 +106,14 @@ function bdYer() {
     return null;
   }
 }
+// Bildirenin adı: konvoy aracının ya da katılan aracın plakası, değilse kişi
+function bdKim() {
+  try {
+    return (watchId != null || AR.w != null ? kendiPlaka() : adDuzelt((kimBilgi() || {}).ad)) || '';
+  } catch (_) {
+    return '';
+  }
+}
 // Giden metin: simge, TÜR – bildiren · saat, sıradaki noktaya uzaklık, konum (630 bu biçimi okur). bz: bildirenin yeri (yoksa yazılmaz)
 function bdMetin(x, bz) {
   let yer = '';
@@ -114,11 +122,8 @@ function bdMetin(x, bz) {
       n = r && r.off < 5000 ? WPD.findIndex(w => w > r.d + 200) : -1;
     if (n >= 0) yer = ' · ' + kod(n) + ' ' + ad(n) + ' noktasına ' + Math.max(0, Math.round((WPD[n] - r.d) / 1000)) + ' km kala';
   } catch (_) {}
-  const ll = bz ? ' · konum ' + (+bz[0]).toFixed(4) + ', ' + (+bz[1]).toFixed(4) : '';
-  let pl = '';
-  try {
-    pl = watchId != null || AR.w != null ? kendiPlaka() || '' : adDuzelt((kimBilgi() || {}).ad || '');
-  } catch (_) {} /* bildireni doğru yaz: konvoy aracı, katılan araç ya da kişi */
+  const ll = bz ? ' · konum ' + (+bz[0]).toFixed(4) + ', ' + (+bz[1]).toFixed(4) : '',
+    pl = bdKim();
   return x[0] + ' ' + x[1].toLocaleUpperCase('tr') + (pl ? ' – ' + pl : '') + ' · saat ' + hm(Date.now()) + yer + ll;
 }
 // Bildirimi gönderir; bağlantı yoksa ya da 20 sn'de sonuç gelmezse sıraya alır. Gittiyse true döner.

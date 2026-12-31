@@ -58,8 +58,9 @@ function haritaMerkez() {
 }
 // Çiplerin sırası: yolda en çok arananlar önde
 const KAT_SIRA = ['Benzinlik', 'Dinlenme', 'Hastane', 'Restoran', 'Eczane', 'Otel', 'Market', 'Polis', 'Cami'];
-// Kategori çiplerini kaba bir kez çizer; dokunuş kaptaki tek dinleyiciyle katAc'a gider
-function katCipler(el, kaynak) {
+// Kategori çiplerini kaba bir kez çizer; dokunuş kaptaki tek dinleyiciyle katAc'a gider. Durak seçilirken (araSec) çip kutuya yazılır: listeden
+// dokunulan yer durak olur
+function katCipler(el) {
   if (!el || el.dataset.kuruldu) return;
   el.dataset.kuruldu = '1';
   const sira = k => KAT_SIRA.indexOf(k[1]) + 1 || 99;
@@ -79,7 +80,12 @@ function katCipler(el, kaynak) {
     .join('');
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-is="kat"]');
-    if (b) katAc(+b.dataset.no, kaynak);
+    if (!b) return;
+    if (!ARA.secim) return katAc(+b.dataset.no);
+    const q = ($('mAra').value = katAd(KAT[b.dataset.no]));
+    gizle($('araTemizle'), false);
+    $('mAra').blur();
+    araYap(q, true);
   });
 }
 
@@ -376,12 +382,12 @@ const ARA_DAR = /^(jandarma|polis|doner|kebap|pide|corba|pansiyon)/;
 /* Yolda "benzinlik", "en yakın hastane", "çorbacı" ya da "opet" yazılınca yalnız yolumuzdakiler çıkar, gidiş sırasıyla (v261; kullanıcı:
    "güzergah dışı benzinlik beni ilgilendirmiyor, sadece yolumdakiler beni ilgilendirir"). Kutuda tür ya da marka adından başka söz yoksa: {L:
    satırlar}; yolumuz yoksa, yer adı ya da başka söz yazıldıysa ya da liste okunamadıysa null. Yolda o tür ya da marka yoksa liste boştur:
-   yakındakiler çıkar */
+   yakındakiler çıkar. Durak ararken de böyledir (v270) */
 async function araYolumda(q) {
-  if (ARA.secim || !yolumVar()) return null;
+  if (ARA.secim && !ARA.secim.yol) return null;
   const k = yaTurSoz(q),
     i = araKatNo(k),
-    y = yolum('g');
+    y = yolum();
   if (!y || k.length < 2) return null;
   const m = i < 0 ? await yvMarka(k) : '',
     dar = m || (i >= 0 && !ARA_DAR.test(k)) ? null : await yvTurSozu(k);
@@ -391,16 +397,16 @@ async function araYolumda(q) {
       L = T.filter(p => p.marka === m && p.d > y.a);
     // haritada simgesi olmayan türden de olabilir (kargo, giyim)
     if (!L.length) L = T = await yolYerleri(y, y.a, null, { marka: m });
-    S = { yol: 1, bas: y.a, L, eksik: T.eksik > 0 };
-  } else if (i >= 0 || dar) S = await katBul(i, 'g', 0, dar);
+    S = { yol: y, L, eksik: T.eksik > 0 };
+  } else if (i >= 0 || dar) S = await katBul(i, 0, dar);
   else return null;
   if (!S.yol || (!S.L.length && S.eksik)) return null;
   return {
     L: S.L.slice(0, 60).map(p => ({
       ll: p.ll,
       ad: poiAd(p),
-      alt: yolYerSoz(p, S.bas, 1),
-      yolUz: p.d < S.bas - 30 ? kmYaz(S.bas - p.d) + ' geride' : kmYaz(Math.max(0, p.d - S.bas)),
+      alt: yolYerSoz(p, S.yol),
+      yolUz: p.d < y.a - 30 ? kmYaz(y.a - p.d) + ' geride' : kmYaz(Math.max(0, p.d - y.a)),
       tur: 'yer',
       ik: (POI_TUR[p.tur] || POI_TUR.yer)[0],
       yer: p
@@ -650,7 +656,7 @@ function araTikla(e) {
     $('mAra').value = '';
     ARA.q = '';
     ARA.son = null;
-    katAc(+b.dataset.no, '');
+    katAc(+b.dataset.no);
     return;
   }
   if (is === 'ozellik') {
@@ -676,7 +682,7 @@ function araTikla(e) {
   pencereKapat('ovAra');
   if (x.harita) return hzHaritaSec(baslik, sec, () => araSec(baslik, sec, sec.vazgec)); // 350
   if (sec) {
-    sec(x.ben ? { ben: 1, ad: 'Konumunuz' } : { ad: x.ad, ll: x.ll.slice() });
+    sec(x.ben ? { ben: 1, ad: 'Konumunuz' } : { ad: x.ad, ll: x.ll.slice(), yer: x.yer });
     return;
   }
   // yer: yolumuzdaki yerin bütün kaydı (araYolumda); aramanın satırında telefon ve çalışma saati satırın kendisindedir (516)
@@ -685,7 +691,7 @@ function araTikla(e) {
 }
 // Pencere açılınca: çipler (ilk açılışta), kutudaki yazıya göre liste; kurucu yol tarifini gizlediyse "Yol tarifi al" da yok
 function araAcildi() {
-  katCipler($('mKat'), '');
+  katCipler($('mKat'));
   // yer verisi yazmaya başlamadan hazır olsun (açılış kayması bitince)
   setTimeout(yvHazirla, 350);
   const q = $('mAra').value.trim();
@@ -713,8 +719,8 @@ function araKapandi() {
     if (sec.vazgec) sec.vazgec();
   }
 }
-// Seçim kipi: Ara penceresi yol tarifinin, konaklamanın bir yerini seçmek için açılır (çipler gizli, "Konumunuz" ilk satır; sec.bensiz: o satır
-// yok, sec.harita: "Haritadan seç" de var)
+// Seçim kipi: Ara penceresi yol tarifinin, konaklamanın bir yerini seçmek için açılır ("Konumunuz" ilk satır; sec.bensiz: o satır yok, sec.harita:
+// "Haritadan seç" de var, sec.yol: durak seçiliyor, çipler durur ve önce yolun üstündekiler çıkar)
 function araSec(baslik, sec, vazgec) {
   if (pencereAcikMi('ovAra')) pencereKapat('ovAra');
   $('mAra').value = '';
@@ -724,7 +730,7 @@ function araSec(baslik, sec, vazgec) {
   ARA.secim = sec;
   yaz($('araBaslik'), baslik);
   $('mAra').placeholder = baslik;
-  gizle($('mKat'), true);
+  gizle($('mKat'), !sec.yol);
   pencereAc('ovAra');
   $('mAra').focus({ preventScroll: true }); // dokunuşun içinde: iPhone'da klavye açılsın
 }
@@ -732,51 +738,42 @@ function araSec(baslik, sec, vazgec) {
 // ---------------------------------------------------------------- kategori penceresi ----------------------------------------------------------------
 /* v261 (kullanıcı: "güzergah dışı benzinlik beni ilgilendirmiyor, sadece yolumdakiler"): önümüzde yol varsa liste yalnız o yolun üstündekilerdir,
    gidiş sırasıyla; sekme, seçenek yoktur. Yol yokken en yakındakiler. Yer listesi 516'dadır: bütün Türkiye, iki modda da, sunucusuz */
-// kaynak: '' | 'yt' (yol tarifine durak) · yakin: "Yakındakilere bak"a basıldı · yol: liste yolun üstündekiler mi · bas: yolda bulunduğumuz metre
-const KS = { i: 0, kaynak: '', yakin: 0, yol: 0, bas: 0, yuk: false, hata: false, eksik: false, L: [], no: 0 };
-// Güzergah (intikal rotası) var mı
-function katRotaVar() {
-  try {
-    return R.length > 1;
-  } catch (_) {
-    return false;
-  }
-}
-/* Kategorinin yerleri: { yol, bas, L, eksik }. Yolun üstündekiler gidiş sırasıyla; hastane ve karakolda az önce geçilenler de vardır, yakından
+// yakin: "Yakındakilere bak"a basıldı · yol: liste yolun üstündekilerse o yol (470 yolum)
+const KS = { i: 0, yakin: 0, yol: null, yuk: false, hata: false, eksik: false, L: [], no: 0 };
+/* Kategorinin yerleri: { yol, L, eksik }. Yolun üstündekiler gidiş sırasıyla; hastane ve karakolda az önce geçilenler de vardır, yakından
    uzağa: acil durumda geri dönmek daha kısa olabilir. eksik: bir kısmı telefonda yok ve inemedi. dar: kategorinin tamamı değil, yalnız bu
    türler (516 yvTurSozu) */
-async function katBul(i, kaynak, yakin, dar) {
+async function katBul(i, yakin, dar) {
   const T = dar ? dar.turler : KAT[i][2],
-    y = yakin ? null : yolum(kaynak || 'g');
+    y = yakin ? null : yolum();
   if (!y) {
     const ref = yerKonumum() || haritaMerkez(),
       Y = ref ? await yvYakin(ref, T, 30) : [];
-    return { yol: 0, bas: 0, L: Y, eksik: Y.eksik > 0 };
+    return { yol: null, L: Y, eksik: Y.eksik > 0 };
   }
   const acil = /hospital|police/.test(T[0]),
     L_ = await yolYerleri(y, acil ? y.a - 30000 : y.a, T, dar && { et: dar.et });
   if (acil) L_.sort((a, b) => Math.abs(a.d - y.a) - Math.abs(b.d - y.a));
-  return { yol: 1, bas: y.a, L: L_.slice(0, 150), eksik: L_.eksik > 0 }; // uzun yolda ilk 150'si
+  return { yol: y, L: L_.slice(0, 150), eksik: L_.eksik > 0 }; // uzun yolda ilk 150'si
 }
 /* Açık pencerede yakındakiler duruyorken güzergahın yolu belli olduysa (uygulama yeni açıldı, yol daha hesaplanıyordu) yerini yolumuzdakiler
    alır; "Yakındakilere bak" denmişse kalır (470 poiGetir) */
 function katTazele() {
-  if (pencereAcikMi('ovKat') && !KS.yol && !KS.yakin && yolum(KS.kaynak || 'g')) katAc(KS.i, KS.kaynak);
+  if (pencereAcikMi('ovKat') && !KS.yol && !KS.yakin && yolum()) katAc(KS.i);
 }
 // Kategori penceresini açar
-async function katAc(i, kaynak, yakin) {
+async function katAc(i, yakin) {
   if (!KAT[i]) return;
   const no = ++KS.no,
     yeni = KS.i !== i || !pencereAcikMi('ovKat'); // yeni tür ya da ilk açılış: liste başa alınır
-  Object.assign(KS, { i, kaynak: kaynak || '', yakin: yakin ? 1 : 0, hata: false, eksik: false, yuk: true, L: [] });
-  KS.yol = yakin || !yolum(KS.kaynak || 'g') ? 0 : 1;
+  Object.assign(KS, { i, yakin: yakin ? 1 : 0, hata: false, eksik: false, yuk: true, L: [], yol: yakin ? null : yolum() });
   if (pencereAcikMi('ovAra')) pencereKapat('ovAra');
   pencereAc('ovKat');
   if (yeni) yerBasaAl('ovKat');
   katCiz();
   let S = null;
   try {
-    S = await katBul(i, KS.kaynak, yakin);
+    S = await katBul(i, yakin);
   } catch (_) {}
   if (no !== KS.no) return;
   KS.yuk = false;
@@ -784,13 +781,12 @@ async function katAc(i, kaynak, yakin) {
   if (S) Object.assign(KS, S);
   katCiz();
 }
-// Yoldaki yerin hangi yanda ya da yoldan ne kadar içeride olduğu ve varış saati ("sağda · varış 14.20"); bas: bulunduğumuz metre
-function yolYerSoz(p, bas, varis) {
-  const m = p.d - bas;
+// y yolundaki yerin hangi yanda ya da yoldan ne kadar içeride olduğu ve varış saati ("sağda · varış 14.20")
+function yolYerSoz(p, y) {
   return [
     p.off > 300 ? 'yoldan ' + kmYaz(p.off) : p.off < 15 ? '' : p.yan < 0 ? 'solda' : 'sağda',
     // "varış" ile saatin arası bölünmez boşluk: dar ekranda saat tek başına alt satıra düşmesin
-    m > 500 && varis ? 'varış\u00a0' + saatGun(yolaDevam() + (m / ortHiz(m)) * 1000).replace(' ', '\u00a0') : ''
+    p.d - y.a > 500 ? 'varış\u00a0' + saatGun(y.varis(p.d)).replace(' ', '\u00a0') : ''
   ]
     .filter(Boolean)
     .join(' · ');
@@ -798,8 +794,8 @@ function yolYerSoz(p, bas, varis) {
 // Bir kategori satırı: adı; altında yoldaki yeri, yolun hangi yanında olduğu ve varış saati ya da uzaklığı
 function katSatir(p, i) {
   const t = POI_TUR[p.tur] || POI_TUR.yer,
-    m = p.d - KS.bas,
-    ust = KS.yol ? [yolUzak(m), yolYerSoz(p, KS.bas, !KS.kaynak)].filter(Boolean).join(' · ') : kmYaz(p.uz) + ' uzakta',
+    y = KS.yol,
+    ust = y ? [yolUzak(p.d - y.a), yolYerSoz(p, y)].filter(Boolean).join(' · ') : kmYaz(p.uz) + ' uzakta',
     ek = [p.et && p.et !== t[1] && p.et !== poiAd(p) ? p.et : '', p.saat ? poiSaat(p.saat) : ''].filter(Boolean).join(' · ');
   return (
     '<button type="button" class="satir" data-is="sec" data-no="' +
@@ -824,7 +820,7 @@ function katCiz() {
   const k = KAT[KS.i],
     L_ = KS.L,
     ad_ = esc(katTekil(k)),
-    alt = (KS.kaynak === 'yt' ? 'Yol tarifine durak · ' : '') + (KS.yol ? 'Yolunuzda' : 'Yakınınızda');
+    alt = KS.yol ? 'Yolunuzda' : 'Yakınınızda';
   htmlYaz(
     $('katBas'),
     esc(katAd(k)) + '<small>' + alt + (L_.length ? ' · ' + (L_.length === 150 ? 'ilk ' : '') + L_.length + ' yer' : '') + '</small>'
@@ -860,14 +856,13 @@ function katTikla(e) {
   const b = e.target.closest('[data-is]');
   if (!b) return;
   const is = b.dataset.is;
-  if (is === 'yeniden') katAc(KS.i, KS.kaynak, KS.yakin);
-  else if (is === 'yakin') katAc(KS.i, KS.kaynak, 1);
+  if (is === 'yeniden') katAc(KS.i, KS.yakin);
+  else if (is === 'yakin') katAc(KS.i, 1);
   else if (is === 'sec') {
     const p = KS.L[+b.dataset.no];
     if (!p) return;
     pencereKapat('ovKat');
-    // yol tarifinin yolundaki metre güzergahınki değildir: ayrıntı kendisi hesaplar
-    poiDetay(KS.kaynak ? Object.assign({}, p, { d: null, off: null }) : p);
+    poiDetay(p);
     yerOdakla(p.ll);
   }
 }

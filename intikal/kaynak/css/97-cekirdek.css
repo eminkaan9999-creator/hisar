@@ -198,8 +198,27 @@
 .mola-kalkis {
   margin-top: var(--b4);
 }
-/* "Mola" seçiliyken konaklamanın alanları yerinde, soluk durur: "Konaklama"ya basınca pencere uzayıp dokunulan kutu yukarı kaçmasın (v264) */
-.mola-soluk > .mola-kalkis,
-.mola-soluk > #molaPlan {
+/* Seçimin altı ortak yerdir (molada önümüzdeki yerler, konaklamada kalkış): "Konaklama"ya basınca pencere uzayıp dokunulan kutu yukarı
+   kaçmasın (v264). Önümüzde yer yoksa konaklamanın alanları molada soluk durur */
+.mola-alt {
+  display: grid;
+}
+.mola-alt > div {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.mola-alt > .mola-gizli {
+  visibility: hidden;
+}
+.mola-soluk .mola-kalkis,
+.mola-soluk #molaPlan {
   opacity: 0.4;
+}
+/* önümüzdeki yerler (455): konvoyun mola yeri buradan bildirilir */
+#molaIleri > .bolum-bas {
+  margin-top: var(--b4);
+  padding: 0;
+}
+#molaIleri .satir {
+  padding-inline: 0;
 }

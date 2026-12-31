@@ -45,7 +45,7 @@ const OZS_AD = {
   bYonT: 'sesli yön|yön tarifi sesi|yol tarifi sesi',
   bSesSec: 'ses ayarları|ses seçimi|ses seçenekleri|ses değiştir|okuyan ses|asistan sesi|sesi değiştir',
   bProfil: 'profil|hesabım|profil bilgilerim|kişisel bilgiler',
-  bIzl: 'hesaplar ve izleyenler|izleyenler|kim izliyor|kişiler|üyeler|kullanıcılar|hesap listesi',
+  bIzl: 'hesaplar ve izleyenler|izleyenler|kim izliyor|beni kim izliyor|bizi kim izliyor|kaç kişi izliyor|kimler izliyor|kişiler|üyeler|kullanıcılar|hesap listesi',
   bCanli: 'konum paylaş|konumumu paylaş|canlı konum paylaş|konum paylaşımı|canlı konum paylaşımı',
   bKonumBildir: 'konum bildirimleri|konum haber',
   bIzci: 'arka plan takibi|kilitliyken takip|arka planda konum|kilit ekranında konum',

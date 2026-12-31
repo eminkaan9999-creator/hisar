@@ -457,9 +457,23 @@ try {
       window.__sureyiGeriVer = () => (window.setTimeout = asil);
     });
     const yavas = await p.addStyleTag({ content: '.leaflet-zoom-anim .leaflet-zoom-animated{transition-duration:2.5s!important}' });
-    await p.mouse.dblclick(...yol[0]);
+    // boş yer, araç ekrandaki yerine oturunca yeniden seçilir: ilki bazen aracın üstüne düşüyor, dokununca araç penceresi açılıyordu
+    let k0 = null;
+    await bekle(
+      async () => {
+        const k = await kutu(A, '.hrt-arac'),
+          oturdu = !!k0 && !!k && Math.hypot(k.x - k0.x, k.y - k0.y) < 1;
+        k0 = k;
+        if (!oturdu) await uyu(150);
+        return oturdu;
+      },
+      { aciklama: 'araç işareti yerine oturmadı' }
+    );
+    const yol2 = await suruklemeYolu(A);
+    dogrula(yol2, 'haritada iki kez dokunulacak boş yer yok');
+    await p.mouse.dblclick(...yol2[0]);
     await p.waitForSelector('#map .leaflet-zoom-anim', { state: 'attached' });
-    await dokunSurukle(A, yol[0], yol[1], { adim: 8, sure: 300 });
+    await dokunSurukle(A, yol2[0], yol2[1], { adim: 8, sure: 300 });
     await bekle(async () => (await sayfaDurum(A)).ortala, { aciklama: 'harita yakınlaşırken başlayan kaydırma yok sayıldı' });
     await yavas.evaluate(e => e.remove());
     await p.evaluate(() => window.__sureyiGeriVer());

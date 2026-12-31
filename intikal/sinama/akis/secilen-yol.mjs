@@ -571,12 +571,16 @@ await bolum(
     await bekle(() => d.istek.length > n0, { zamanAsimi: 20000, aciklama: 'kesin konumla yol yeniden hesaplanmadı' });
     await hizliYollar(A);
     await kalan('konum kesinleşince');
-    // durak eklenince tek yol kalır; çıkarılınca seçilen yol yine seçilidir
+    // eski yoldaki köy durak eklenince de seçilen yol seçilidir; en çabuğu yanında, başka adla durur. Çıkarılınca da öyle
     await p.click(H.durakEkle);
     await yerSec(A, 'Karataş Köyü');
-    await p.waitForFunction(s => document.querySelectorAll(s).length === 1, H.yol, { timeout: 20000 });
+    await p.waitForFunction(s => /Kısmen otoyoldan \(O-99\)/.test(document.querySelector(s).textContent), H.ozet, { timeout: 20000 });
+    await kalan('durak eklenince');
+    const adlar = await p.$$eval(H.yol, L => L.map(e => e.querySelector('.satir-alt').textContent));
+    dogrula(adlar.length === 2 && adlar[0] !== adlar[1], 'duraklı yolda iki seçeneğin adı ayrı olmalı: ' + adlar.join(' ‖ '));
     await p.click(H.durakSil);
-    await p.waitForFunction(s => document.querySelectorAll(s).length === 2, H.yol, { timeout: 20000 });
+    await p.waitForFunction(s => !/Kısmen/.test(document.querySelector(s).textContent), H.ozet, { timeout: 20000 });
+    await hizliYollar(A);
     await kalan('durak çıkarılınca');
     // başka varışta önceki seçim aranmaz: çabuk yol seçilidir
     await p.click('#ytNok [data-is="sec"][data-no="1"]');
@@ -805,7 +809,7 @@ await bolum(
       if (durakli && (await p.locator('.yt-pin').count()) < 3) {
         await p.click(H.durakEkle);
         await yerSec(A, 'Karataş Köyü');
-        await p.waitForFunction(s => document.querySelectorAll(s).length === 1, H.yol, { timeout: 20000 });
+        await p.waitForFunction(s => /Kısmen otoyoldan/.test(document.querySelector(s).textContent), H.ozet, { timeout: 20000 });
       }
       await p.evaluate(pay => {
         const s =
@@ -864,8 +868,9 @@ await bolum(
         ne + 'satırların boyu ' + O.boy
       );
       dogrula(!O.kotu.length, ne + O.kotu.join('; '));
+      // duraklı iki yolun çoğu ortaktır: ikincinin süresine yer kalmayabilir (510 ytSureYeri)
       dogrula(
-        O.yol.length === (durakli ? 1 : 2) && O.yol.every(x => x.gorunur),
+        (O.yol.length === 2 || (durakli && O.yol.length === 1)) && O.yol.every(x => x.gorunur),
         ne + 'süreler görünen haritada olmalı: ' + JSON.stringify(O.yol)
       );
       dogrula(!O.yol.some(x => x.biner), ne + 'süre iğneye ya da öbür süreye binmemeli: ' + JSON.stringify(O.yol));

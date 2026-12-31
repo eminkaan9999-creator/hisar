@@ -31,6 +31,7 @@ let bantIzle = () => {}; // sonradan kurulan bandı da izletir
 // (31: body.haritaSec), yönerge üstte durur. Kipi açıp kapatanlar çağırır (350, 140, 500)
 function haritaSecYaz() {
   sinifYaz(document.body, 'haritaSec', !!(HZ.hm || DZ.sec || DZ.surukle || PL.ekle || OLC.on));
+  toastTasi(); // görünen kısa bildirim yönergenin altına iner
 }
 /* Hızın rengi: sınıra 5 km/sa kala turuncu, sınır 3 km/sa aşılınca kırmızı; yanındaki levha geçerli sınırdır (490 hzSinir). Sınır 0 ise (yalnız
    haritaya bakılıyor) levha ve renk yoktur */

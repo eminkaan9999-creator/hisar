@@ -105,10 +105,11 @@ function sarjYaz() {
     yaz($('sarjSiraAd'), mola.kon && mola.kalk ? konakYazi(mola) : sureSoz(an - mola.ts));
     yaz($('sarjSiraAlt'), '');
   } else if (n >= 0) {
-    const e = eta(n);
-    yaz($('sarjSira').firstElementChild, 'Sıradaki');
-    yaz($('sarjSiraAd'), (kod(n) + ' ' + ad(n)).trim());
-    yaz($('sarjSiraAlt'), km(Math.max(0, WPD[n] - prog)) + (e && isFinite(e) ? ' · ~' + saatGun(e) : ''));
+    const my = myOnce(n), // konvoyun mola yeri daha önce (455)
+      e = my ? my.varis() : eta(n);
+    yaz($('sarjSira').firstElementChild, my ? 'Mola yeri' : 'Sıradaki');
+    yaz($('sarjSiraAd'), my ? my.kisa : (kod(n) + ' ' + ad(n)).trim());
+    yaz($('sarjSiraAlt'), km(my ? myKalan(my) : Math.max(0, WPD[n] - prog)) + (e && isFinite(e) ? ' · ~' + saatGun(e) : ''));
   }
   // yaklaşılan kamera, gişe ve yolda bildirilen; hız koridorunda ortalama hız (110)
   const o = takip && !mola && !ISR.k ? ISR.on : null;

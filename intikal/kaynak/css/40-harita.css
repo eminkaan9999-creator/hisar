@@ -375,6 +375,16 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
   height: 17px;
   stroke-width: 2.2;
 }
+/* konvoyun mola yeri (455): adı her yakınlıkta yazar */
+.isr-mola > b {
+  background: var(--t-turuncu);
+  color: var(--t-zemin);
+}
+.isr-mola > b > .ik {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2.2;
+}
 /* karakolun, kameranın ve yerin (45 .yer-isaret) adı, bildirimin yaşı: açık zeminli küçük etiket (koyu haritada da okunur) */
 .isr > span,
 .yer-isaret > span {
@@ -401,6 +411,9 @@ body.navG .arac-isaret.hrt-arac > .arac-ust {
 }
 .leaflet-container:not(.isr-uzak) .isr-bild > span {
   display: block;
+}
+.isr-mola > span {
+  display: -webkit-box;
 }
 
 /* ── Güzergah şeridindeki tahmini saatler ve hava (konum --x: 0–1) ── */

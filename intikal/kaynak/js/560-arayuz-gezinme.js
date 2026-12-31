@@ -926,7 +926,7 @@ function gezinmeKur() {
   sekmeIsaretle();
   anaYolYaz();
   menuHesapYaz();
-  katCipler($('anaCip'), '');
+  katCipler($('anaCip'));
 }
 /* ===== Güvenli mod satırı (001): durum, açıklama ve geçiş. Mod sayfanın başındaki betikte okunduğu için geçişte uygulama yeniden açılır ===== */
 menuDurum('bGuvMod', GUV);

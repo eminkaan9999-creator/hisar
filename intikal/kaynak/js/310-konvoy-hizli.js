@@ -176,8 +176,10 @@ const hzArac = () => ({
 });
 // Plandaki araç satırı
 const hzPlanArac = () => (a => [{ plaka: a.pl, tip: a.tip, kom: '', er: a.per || '' }])(hzArac());
-/* Bulunan yolun (r: 510 ytYolNesne, rt: yol servisinin ya da telefondaki ağın yanıtı) konvoya göre süresi (s), otoyol metresi (oto) ve en çok
-   gidilen yolun numarası ya da adı (no) */
+/* Yolun ne kadarı otoyol: 2 yarıdan çoğu, 1 bir bölümü, 0 adına yazılmayacak kadar azı (400 km'nin 8'i çevre yolu), -1 yok (5 km'den az) */
+const hzOtoPay = (oto, d) => (oto < 5000 ? -1 : oto < d * 0.1 ? 0 : oto < d * 0.5 ? 1 : 2);
+/* Bulunan yolun (r: 510 ytYolNesne, rt: yol servisinin ya da telefondaki ağın yanıtı) konvoya göre süresi (s), otoyol metresi (oto), payı ve adına
+   yazılan, en çok gidilen yolun numarası ya da adı (no) */
 function hzYol(r, rt) {
   const U = {},
     oto = n => /^O-\d/.test(n);
@@ -188,20 +190,29 @@ function hzYol(r, rt) {
   const en = Object.keys(U).sort((a, b) => U[b] - U[a]);
   r.s = tarifSuresi(rt);
   r.oto = en.reduce((t, n) => t + (oto(n) ? U[n] : 0), 0);
-  r.no = en.find(n => oto(n) === r.oto >= 5000) || '';
+  r.pay = hzOtoPay(r.oto, r.d);
+  r.no = en.find(n => oto(n) === r.pay > 0) || '';
   return r;
 }
-// Yolları çabuktan yavaşa dizer, adlarını ("Otoyoldan (O-5)", "Otoyolsuz (D200)") ve üstlerindeki kontrol noktalarını (394 scNokta) yazar
+/* Yolları çabuktan yavaşa dizer, adlarını ("Otoyoldan (O-31)", "Kısmen otoyoldan (O-5)", "Otoyolsuz (D200)") ve üstlerindeki kontrol noktalarını
+   (394 scNokta) yazar */
 function hzYollar(Y, yanit) {
   const R_ = Y.map((r, i) => r && hzYol(r, yanit[i]))
       .filter(Boolean)
       .sort((a, b) => a.s - b.s),
-    otoVar = R_.some(r => r.oto >= 5000),
+    otoVar = R_.some(r => r.pay > 0),
     adlar = YT.n.map(x => x.ad).concat((HZ.bas && HZ.bas.ad) || []);
   HZ.kaba = !!HZ.bas && HZ.bas.dog >= 800;
   for (const r of R_) {
     const no = r.no && ' (' + r.no + ')';
-    r.ad = r.oto >= 5000 ? 'Otoyoldan' + no : otoVar ? 'Otoyolsuz' + no : r.no ? r.no + ' üzerinden' : 'Ara yollardan';
+    r.ad =
+      r.pay > 0
+        ? (r.pay > 1 ? 'Otoyoldan' : 'Kısmen otoyoldan') + no
+        : otoVar && r.pay < 0
+          ? 'Otoyolsuz' + no
+          : r.no
+            ? r.no + ' üzerinden'
+            : 'Ara yollardan';
     r.D = syDizin(r.g);
     r.N = scNokta(
       r.D,
@@ -215,14 +226,17 @@ function hzYollar(Y, yanit) {
 }
 /* Yol yeniden hesaplandı (konum kesinleşti, yol alındı, durak eklendi, varış yakına alındı): dokunularak seçilmiş yolun önümüzde kalan bölümünün
    yarısından çoğu yenilerden birinin üstündeyse o seçili gelir, yoksa en çabuğu. Dönen: R_'deki sırası */
-function hzSecili(R_) {
-  if (!HZ.sec) return 0;
-  const { G, C } = HZ.sec.D,
+function hzSecili(R_, D = HZ.sec && HZ.sec.D) {
+  if (!D) return 0;
+  const { G, C } = D,
     top = C[C.length - 1],
     b = syYakin(G, C, R_[0].g[0], 0, top),
     bas = b.off < 1000 ? b.s : 0,
     yer = Array.from({ length: 40 }, (_, i) => syYer(G, C, bas + ((top - bas) * (i + 0.5)) / 40)),
-    pay = R_.map(r => yer.filter(p => syYakin(r.D.G, r.D.C, p, 0, r.D.C[r.D.C.length - 1]).off < 150).length),
+    pay = R_.map(r => {
+      const e = (r.D = r.D || syDizin(r.g));
+      return yer.filter(p => syYakin(e.G, e.C, p, 0, e.C[e.C.length - 1]).off < 150).length;
+    }),
     en = pay.indexOf(Math.max(...pay));
   return pay[en] > 20 ? en : 0;
 }

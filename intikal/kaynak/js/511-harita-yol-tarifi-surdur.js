@@ -46,10 +46,15 @@ function ytYolOku(k) {
 }
 // Yönlendirme başladı ya da yeni yola geçildi: yolun tamamı yalnız burada yazılır
 function ytSakla() {
-  store.set('it_yt', { v: 1, n: YT.n.map(x => ({ ad: x.ad, ll: x.ll, ben: x.ben ? 1 : 0 })), y: ytYolYaz(YT.R[YT.sec]) });
+  store.set('it_yt', {
+    v: 1,
+    n: YT.n.map(x => ({ ad: x.ad, ll: x.ll, ben: x.ben ? 1 : 0 })),
+    y: ytYolYaz(YT.R[YT.sec]),
+    tu: YT.tut ? 1 : 0
+  });
   ytYerSakla(1);
 }
-/* Yoldaki yer (yer, bi), son konum ve yön, varılan duraklar (b), kalan süre (sn): yarım dakikada bir; durağa varınca ve uygulama arkaya
+/* Yoldaki yer (yer, bi), başladığı an (bas), son konum ve yön, varılan duraklar (b), kalan süre (sn): yarım dakikada bir; durağa varınca ve uygulama arkaya
    giderken hemen */
 function ytYerSakla(hemen) {
   const s = YT.R[YT.sec];
@@ -57,6 +62,7 @@ function ytYerSakla(hemen) {
   YT.yazT = Date.now();
   store.set('it_ytSon', {
     t: YT.yazT,
+    bas: YT.basT,
     ll: YT.yonLL,
     yon: YT.yon,
     yer: YT.yer,
@@ -92,7 +98,7 @@ async function ytSurdur() {
   if (mesgul()) return setTimeout(ytSurdur, 3000);
   ytUnut(); // açılamayan bir kayıt uygulamayı her açılışta bozmasın; açılınca yeniden yazılır (ytNavBasla)
   try {
-    ytAc({ n: K.n.map(x => (x.ben ? x : { ad: x.ad, ll: x.ll })), yol: ytYolOku(K.y), son: S });
+    ytAc({ n: K.n.map(x => (x.ben ? x : { ad: x.ad, ll: x.ll })), yol: ytYolOku(K.y), son: S, tut: K.tu });
     surerYaz('Yol tarifi', 'Yol tarifi kaldığı yerden sürüyor'); // 164
   } catch (_) {
     ytKapat();

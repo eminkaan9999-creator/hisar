@@ -126,6 +126,8 @@ function asIsAdi(k) {
       return 'Komutana ve konvoya “' + k.etiket + '” bildirimi gönder';
     case 'molaVer':
       return 'Mola başlat';
+    case 'ugra':
+      return (k.sil ? 'Mola yerini ya da durağı kaldır' : k.ne === 'durak' ? 'Durak ekle' : 'Mola yeri bul') + (k.yer ? ': ' + k.yer : '');
     case 'konakla':
       return 'Konaklama yaz' + (k.yer ? ': ' + k.yer : '') + (k.kalk ? ', kalkış ' + saatGun(k.kalk) : '');
     case 'kalkis':
@@ -352,21 +354,23 @@ async function asYakinYerel(kat, ham) {
     y = null;
   try {
     // yolda değilken sorulan hastane, karakol güzergahtaki değil en yakındakidir
-    S = await katBul(i, YT.nav ? 'yt' : '', acil && watchId == null && AR.w == null && !YT.nav);
+    S = await katBul(i, acil && watchId == null && AR.w == null && !YT.nav);
     // yolda kuş uçuşu en yakını da bilinsin: yolun üstündeki çok uzaktaysa o da söylenir
     y = !S.yol ? S.L[0] : !S.L.length || acil ? (await yvYakin(ll, KAT[i][2], 1))[0] : null;
   } catch (_) {
     if (asTurGecerli()) return asKonus('Yer listesi indirilemedi. Bağlantınızı kontrol edip yeniden sorun.');
   }
   if (!asTurGecerli()) return;
+  const sonYer = (S.yol && S.L[0]) || y;
+  if (sonYer) AS.sonYer = { ll: sonYer.ll, ad: poiAd(sonYer), t: Date.now() }; // "oraya uğrayalım" (776)
   const yakini = y && 'En yakın ' + ad_ + ': ' + poiAd(y) + ', kuş uçuşu ' + asKm(y.uz) + ' uzakta.';
   if (S.yol) {
     const p = S.L[0];
-    if (!p) return asKonus('Kalan yolda kayıtlı ' + ad_ + ' yok. ' + (yakini || ''));
-    const m = Math.abs(p.d - S.bas);
+    if (!p) return asKonus('Kalan yolda kayıtlı ' + ad_ + ' yok.' + (yakini ? ' ' + yakini : ''));
+    const m = Math.abs(p.d - S.yol.a);
     // hizasındaysak "0 metre ileride" denmez; yoldan içerideyse "hemen yanınızda" da denmez
     const yeri = [
-      m >= 30 ? asKm(m) + (p.d < S.bas ? ' geride' : ' ileride') : p.off > 300 ? '' : 'hemen yanınızda',
+      m >= 30 ? asKm(m) + (p.d < S.yol.a ? ' geride' : ' ileride') : p.off > 300 ? '' : 'hemen yanınızda',
       p.off > 300 ? 'yoldan ' + asKm(p.off) + ' içeride' : p.off < 15 ? '' : p.yan < 0 ? 'yolun solunda' : 'yolun sağında'
     ];
     return asKonus(
@@ -394,6 +398,7 @@ async function asYakinYerel(kat, ham) {
 function asOnceSay(is, k, ham) {
   asKonus(is + '. Vazgeçmek için İptal düğmesine dokunun.', 0);
   asBekleBaslat(is, 5, () => asistanYap(Object.assign({}, k, { onayli: true }), ham));
+  AS.bekle.is = k;
 }
 // Sıradaki n noktasına kalan yol (m): ekrandaki bantla aynı (100 bantYol); güzergah dışındayken planın metresi yanlıştı (v259)
 function asNoktayaKalan(n) {
@@ -497,9 +502,14 @@ function asMolaDurum(yer, kon) {
       return (g ? g + ' ' : '') + 'saat ' + saatEk(t);
     },
     m = yolMola(),
-    kendisi = watchId != null ? ' Araç hareket edince kendiliğinden biter.' : '';
+    my = !kon && myYer(), // konvoya bildirilen mola yeri (455)
+    kendisi = watchId != null ? ' Araç hareket edince kendiliğinden biter.' : '',
+    sonraki = m && my && my.m > 1000 ? 'Sonraki mola yeri ' + auMolaSoz(my) + '.' : '';
   if (m && m.kon) return 'Konaklama sürüyor, ' + saat(m.ts) + ' başladı.' + (m.kalk ? ' Kalkış ' + saatSoz(m.kalk) + '.' : '');
-  if (m) return 'Mola sürüyor: ' + saat(m.ts) + ' başladı, ' + sureSoz(Date.now() - m.ts) + ' oldu.' + kendisi;
+  if (m)
+    return [yer && sonraki, 'Mola sürüyor: ' + saat(m.ts) + ' başladı, ' + sureSoz(Date.now() - m.ts) + ' oldu.' + kendisi, !yer && sonraki]
+      .filter(Boolean)
+      .join(' ');
   const gece = konakPlani(),
     konak = gece
       ? 'Gece ' + ad(gece) + ' noktasında konaklanacak' + (konakPlanSaat() ? ', kalkış saat ' + CFG.n.ks : '') + '.'
@@ -507,12 +517,24 @@ function asMolaDurum(yer, kon) {
         ? 'Konaklama planlanmadı.'
         : '',
     kaldi = i => asKm(asNoktayaKalan(i)) + ' kaldı, tahmini varış ' + saatSoz(eta(i)) + '.';
-  if (!syHareket()) return (kon ? '' : 'Henüz hareket edilmedi. ') + konak;
+  const bildirilen = my ? 'Mola yeri ' + auMolaSoz(my) + '.' : '',
+    n = ORD.findIndex((_, i) => i > 0 && i < last() && mola(i) && !konakNoktasi(i) && !gecilen.has(i)),
+    siradaki =
+      my && !(n > 0 && WPD[n] < my.d)
+        ? ''
+        : n > 0
+          ? 'Sıradaki mola yeri ' + kod(n) + ' ' + ad(n) + '; ' + kaldi(n)
+          : yer && !konak
+            ? 'Güzergahta mola yeri işaretli değil.'
+            : '';
+  // "mola yeri nerede" yola çıkmadan da yeri sorar (v270: "henüz hareket edilmedi" deniyordu)
+  if (!syHareket() && !kon) return [bildirilen || (yer ? '' : 'Henüz hareket edilmedi.'), yer && siradaki, konak].filter(Boolean).join(' ');
+  if (!syHareket()) return konak;
   if (kon && gece) return konak + ' ' + kaldi(gece);
   const son = EV.filter(e => e.t === 'mx' && e.bit && !molaCikista(e)).sort((a, b) => b.bit - a.bit)[0],
-    n = ORD.findIndex((_, i) => i > 0 && i < last() && mola(i) && !konakNoktasi(i) && !gecilen.has(i)),
     L = [
-      n > 0 ? 'Sıradaki mola yeri ' + kod(n) + ' ' + ad(n) + '; ' + kaldi(n) : yer && !konak ? 'Güzergahta mola yeri işaretli değil.' : '',
+      bildirilen,
+      siradaki,
       konak,
       son ? 'Son ' + (son.kon ? 'konaklama ' : 'mola ') + saat(son.bit) + ' bitti.' : 'Henüz mola verilmedi.'
     ];
@@ -548,11 +570,14 @@ async function asistanYap(k, ham) {
     case 'kalan': {
       const yt = asYtSoz(k); // başka bir yere yol tarifi yürüyorsa önce onunki, ardından süren intikalinki
       if (!asIntikalVar()) return asKonus(yt || asHazirSoz());
-      const t = ad(last()) + ' varış noktasına ' + asKm(kalanYol(WPD[last()])) + ' yol kaldı. Tahmini varış ' + saatSoz(eta(last())) + '.';
-      return asKonus((yt && yt + ' ') + (asYolBitti() || t));
+      const t = ad(last()) + ' varış noktasına ' + asKm(kalanYol(WPD[last()])) + ' yol kaldı. Tahmini varış ' + saatSoz(eta(last())) + '.',
+        g = k.yari && !yt && !asYolBitti() ? intikalOzet().gid : 0; // "yolun yarısına geldik mi" (779)
+      return asKonus((yt && yt + ' ') + (g > 1000 ? 'Şu ana kadar ' + asKm(g) + ' gidildi. ' : '') + (asYolBitti() || t));
     }
     case 'varis': {
-      const yt = asYtSoz(k);
+      const yt = asYtSoz(k),
+        yolda = !yt && (!asIntikalVar() || asNoktaBul(k.hedef) < 0) && (await auYolda(k.hedef));
+      if (yolda) return asTurGecerli() ? asKonus(yolda) : null;
       if (!asIntikalVar() || (yt && k.hedef)) return asKonus(yt || asHazirSoz());
       if (yt) return asistanYap({ tip: 'kalan' }, ham);
       const b = asYolBitti();
@@ -594,22 +619,43 @@ async function asistanYap(k, ham) {
       );
     }
     case 'saat':
-      return asKonus('Saat ' + hm(Date.now()) + '.');
+      return asKonus(k.gun ? asTarihSoz() : 'Saat ' + hm(Date.now()) + '.');
+    case 'onumde':
+      return asOnumde(k);
+    case 'cikisSoru':
+      return asKonus(asCikisSoz());
+    case 'vazgec':
+      return asKonus('Tamam, göndermiyorum.', 3);
     case 'gunes': {
       const ll = await asBenLL(),
         an = Date.now();
       if (!ll) return asKonumYok();
       const b = gunOlaylari(ll[0], ll[1], an),
         y = gunOlaylari(ll[0], ll[1], an + 864e5);
-      return asKonus('Gün batımı ' + saatSoz(an < b.bat ? b.bat : y.bat) + ', gün doğumu ' + saatSoz(an < b.dog ? b.dog : y.dog) + '.');
+      const yt = k.varis && YT.nav && asYtYer(''),
+        v = yt ? yt.var : k.varis && asIntikalVar() && !asYolBitti() ? eta(last()) : 0;
+      return asKonus(
+        (v ? 'Tahmini varış ' + saatSoz(v) + '. ' : '') +
+          'Gün batımı ' +
+          saatSoz(an < b.bat ? b.bat : y.bat) +
+          ', gün doğumu ' +
+          saatSoz(an < b.dog ? b.dog : y.dog) +
+          '.'
+      );
     }
     /* soru, olumsuz ve ileriye dönük mola sözleri (v259): saat yazılmaz, durum söylenir */
     case 'molaSoru':
+      if (k.yer && YT.nav && !asIntikalVar()) return asKonus(asYtSoz({ hedef: 'sıradaki durak' }) || 'Yolunuzda durak yok.');
       return asKonus(
-        !asIntikalVar() && !konakPlani() && !(k.kon && WPD.length > 1) ? yok : varisVar() ? asYolBitti() : asMolaDurum(k.yer, k.kon)
+        !asIntikalVar() && !konakPlani() && !(k.kon || k.yer ? WPD.length > 1 : myYer())
+          ? yok
+          : varisVar()
+            ? asYolBitti()
+            : asMolaDurum(k.yer, k.kon)
       );
     case 'olmaz': {
       if (k.ne === 'koru') return asKonus('Tamam, değiştirmiyorum.', 3); // "konaklamayı iptal etmeyin"
+      if (k.ne === 'ses') return asKonus('Ses, telefonun yan düğmelerinden ayarlanır.', 4);
       const m = (k.ne === 'mola' || k.ne === 'konak') && asIntikalVar() && yolMola(),
         G = k.ne === 'konak' && konakPlanlanir() ? konakPlanlari() : [],
         n = k.yer ? asNoktaBul(k.yer) : k.burada && !konakYerinde(lastFix) ? 0 : konakPlani();
@@ -621,6 +667,7 @@ async function asistanYap(k, ham) {
         const ok = await konakPlanYaz(null, '', n);
         return asKonus(ok ? 'Konaklama planı kaldırıldı.' : 'Konaklama planı kaldırılamadı; güzergah az önce değişti.');
       }
+      if (k.ne === 'mola' && !m && auGuz() && myYer()) return asUgra({ tip: 'ugra', ne: 'mola', sil: 1 }, ham);
       if (G.length && k.yer)
         return asKonus('Gece ' + ad(G[0]) + ' noktasında konaklanacak; değiştirmedim. Kaldırmak için “konaklamayı kaldır” deyin.');
       return asKonus(
@@ -633,8 +680,12 @@ async function asistanYap(k, ham) {
         3
       );
     }
+    case 'ugra':
+      return asUgra(k, ham); // durak ve mola yeri (776)
     case 'sonraya': {
       if (k.haber) return asKonus('Şimdi göndermiyorum. Zamanı gelince yeniden söyleyin.', 4); // "varınca komutana haber ver"
+      // "yarım saat sonra mola verelim": yolda oraya denk gelen tesis önerilir
+      if (k.sonra && (auGuz() || YT.acik) && !yolMola()) return asUgra({ tip: 'ugra', ne: 'mola', sonra: k.sonra }, ham);
       const m = asIntikalVar() && yolMola(),
         p = k.kon && !(m && m.kon && !k.yer) && asKonakPlan(k, ham);
       if (p) return p;
@@ -718,6 +769,11 @@ async function asistanYap(k, ham) {
       return asKonus(t);
     }
     case 'molaVer': {
+      // mola sürerken söylenen yer sonraki molanındır
+      if (!k.onayli && (!yolMola() || k.ug)) {
+        const ug = auMolaNerede(k);
+        if (ug) return asUgra(Object.assign({ tip: 'ugra', ne: 'mola' }, ug), ham);
+      }
       if (watchId == null)
         return asKonus(CS.izle ? 'Molayı intikali yürüten telefon başlatır.' : 'Mola vermek için intikal takibinin açık olması gerekir.');
       if (yolMola()) return asKonus('Zaten moladasınız.');
@@ -793,7 +849,8 @@ async function asistanYap(k, ham) {
     case 'mesaj': {
       if (!hesapVar()) return asKonus('Mesaj için hesabınızla giriş yapın.');
       if (k.durum && !(k.metin = asDurumMetni())) return asKonus(yok);
-      if (!k.metin) return asKonus('Mesajı da söyleyin. Örneğin: konvoya mesaj, mola yerine geçiyoruz.');
+      if (!k.metin) return asMetinSor('mesaj', '');
+      if (!(k.metin = asMetinDoldur(k.metin))) return asKonus('Gönderilecek bilgi yok.');
       const gonder = () => asIletiGonder(k.metin, null, 'Mesaj');
       if (k.onayli) return gonder();
       asKonus('Konvoya gönderiyorum: ' + k.metin, 0);
@@ -1013,7 +1070,7 @@ async function asistanYap(k, ham) {
           (adDuzelt(m.kim && m.kim.ad) || 'Biri') +
           (m.to ? ' size' : '') +
           ': ' +
-          (m.txt ? String(m.txt).slice(0, 160) : m.ses ? 'sesli mesaj' : m.foto ? 'fotoğraf' : 'ek')
+          (m.txt ? konumMesajKisa(String(m.txt)).slice(0, 160) : m.ses ? 'sesli mesaj' : m.foto ? 'fotoğraf' : 'ek')
       ).join('. ');
       return asKonus('Son mesajlar. ' + t + '.');
     }
@@ -1022,7 +1079,8 @@ async function asistanYap(k, ham) {
       const h = await asRehberdeBul(k.hedef);
       if (!h) return asKisiYok(k.hedef, 'konvoya mesaj');
       if (k.durum && !(k.metin = asDurumMetni())) return asKonus(yok);
-      if (!k.metin) return asKonus(adDuzelt(h.ad) + ' için mesajı da söyleyin.');
+      if (!k.metin) return asMetinSor('kisiMesaj', k.hedef, h);
+      if (!(k.metin = asMetinDoldur(k.metin))) return asKonus('Gönderilecek bilgi yok.');
       const gonder = () => asIletiGonder(k.metin, h, 'Mesaj');
       if (k.onayli) return gonder();
       asKonus(adDuzelt(h.ad) + ' kişisine gönderiyorum: ' + k.metin, 0);
@@ -1067,6 +1125,10 @@ async function asistanYap(k, ham) {
       } catch (_) {}
       return asKonus(a === 'gece' ? 'Gece haritası açıldı.' : a === 'uydu' ? 'Uydu haritası açıldı.' : 'Sokak haritası açıldı.', 2.5);
     }
+    case 'ilce':
+      return asIlceSoz(k); // 779
+    case 'kapan': // "tamam", "sus"
+      return AS.sesli ? asKapat() : asKonus('Tamam.', 3);
     case 'geride': {
       const L_ = ((typeof AR !== 'undefined' && AR.L) || []).filter(o => o.tur !== 'bagimsiz' && o.tur !== 'kisi');
       if (!L_.length) return asKonus('Takip edilen araç yok.');
@@ -1122,7 +1184,15 @@ async function asistanYap(k, ham) {
     }
     case 'aracNerede': {
       const o = asAracBul(k.hedef);
-      if (!o) return asKonus(k.hedef + ' bulunamadı. Plakayı ya da araç komutanının adını söyleyin.');
+      const sira = !o && AS_ARAC_SIRA.exec(asSade(k.hedef));
+      if (!o)
+        return asKonus(
+          sira
+            ? !(AR.L || []).length
+              ? 'Takip edilen araç yok.'
+              : (sira[3] ? 'Arkada' : 'Önde') + ' takip edilen araç yok.'
+            : k.hedef + ' bulunamadı. Plakayı ya da araç komutanının adını söyleyin.'
+        );
       if (!o.ll) return asKonus((o.plaka || o.ad) + ' için konum yok.');
       aracHaritadaGoster(o.ll);
       const g = asGoreli(o),
@@ -1143,6 +1213,8 @@ async function asistanYap(k, ham) {
       else if (o.sp != null) t += ', hızı saatte ' + Math.round(o.sp * 3.6) + ' kilometre';
       return asKonus(t + '.');
     }
+    case 'yolSec':
+      return asYolSec(k, ham);
     case 'yolTarifi': {
       if (k.kon) {
         // "Ilgaz'a yola çık" (772): hazır ya da süren intikalin varışıysa o intikaldir; hızlı konvoy kuramayan hesapta yol tarifi açılır
@@ -1157,10 +1229,14 @@ async function asistanYap(k, ham) {
       }
       /* kurucu "Yol tarifi"ni bu hesaba kapattıysa (550) asistan da açmaz; yalnız uzaklığı söyler */
       if (!k.kon && !yerKapiAcik('bYt')) return asistanYap({ tip: 'uzaklik', hedef: k.hedef, ytKapali: true }, ham);
-      asKonus(k.hedef + ' aranıyor…', 0, { ara: true });
-      const iki = await asIkiYer(k.hedef),
-        y = iki ? iki[1] : await asYerBul(k.hedef);
+      // "oraya götür": az önce söylenen yer (776)
+      const son = /^ora(ya|si)?$/.test(asSade(k.hedef)) && auSonYer();
+      if (!son) asKonus(k.hedef + ' aranıyor…', 0, { ara: true });
+      const iki = !son && (await asIkiYer(k.hedef)),
+        y = son || (iki ? iki[1] : await asYerBul(k.hedef));
       if (!y) return asKonus(k.hedef + ' bulunamadı.');
+      const via = k.via && (await asYerBul(k.via)); // "Taşköprü üzerinden" (776)
+      if (k.via && !via) return asKonus(k.via + ' bulunamadı.');
       asKapat();
       if (k.kon) {
         if (!(await asSoruluIs(() => hizliAc({ ad: y.ad, ll: y.ll }))) || !YT.kon) return;
@@ -1168,9 +1244,15 @@ async function asistanYap(k, ham) {
         try {
           ytAc({ ad: y.ad, ll: y.ll, bas: iki && iki[0] });
         } catch (_) {}
+      if (via && YT.acik) ytDurakEkle(via);
       // sesle istenen, sesle de başlar (774); başka yerden başlayan yol tarifi yalnız gösterilir
       if (AS.sesli && YT.acik && !YT.nav && (k.kon || !iki))
-        return asYtSor(ham, asKonus(y.ad + ' için yol hesaplanıyor.', 6, { penceresiz: true }));
+        return asYtSor(ham, asKonus(y.ad + ' için yol hesaplanıyor.', 6, { penceresiz: true }), k.yolu);
+      if (k.yolu)
+        void asYtHazir().then(hazir => {
+          const yok = hazir && !YT.nav && ysSec(k.yolu);
+          if (yok) toast(yok);
+        });
       const b = iki ? iki[0].ll : await asBenLL();
       return asKonus(y.ad + ' için yol tarifi hesaplanıyor.' + (b ? ' Kuş uçuşu ' + asKm(hav(b, y.ll)) + '.' : ''), 6, {
         penceresiz: true
@@ -1193,6 +1275,8 @@ async function asistanYap(k, ham) {
             '.'
         );
       asKonus(k.hedef + ' aranıyor…', 0, { ara: true });
+      const yolda = await auYolda(k.hedef);
+      if (yolda) return asTurGecerli() ? asKonus(kapali + yolda) : null;
       const iki = await asIkiYer(k.hedef);
       if (iki) return asKonus(kapali + iki[0].ad + ' – ' + iki[1].ad + ' arası kuş uçuşu ' + asKm(hav(iki[0].ll, iki[1].ll)) + '.');
       const y = await asYerBul(k.hedef);
@@ -1248,11 +1332,16 @@ const AS_DEVAM = new Set([
   'saat',
   'notOku',
   'yardim',
+  'yolSec',
+  'onumde',
+  'ilce',
+  'cikisSoru',
+  'metin',
   'bilinmiyor'
 ]);
 // Sohbet kipi: sesli bilgi cevabından sonra en fazla iki kez daha dinler; sessizlikte pencere kapanır
 function asDevamPlanla() {
-  if (!AS_DEVAM.has(AS.devTip) || AS.bas || AS.tur >= 2 || document.hidden) return false;
+  if (!AS_DEVAM.has(AS.devTip) || AS.bas || (AS.tur >= 2 && AS.devTip !== 'metin') || document.hidden) return false;
   if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) return false;
   const g = $('asGirdi');
   if (g && (g.value.trim() || document.activeElement === g)) return false;
@@ -1401,6 +1490,9 @@ function asHayirSonra(t) {
     k = s !== t && asistanAnla(s);
   return k && !/^(bilinmiyor|olmaz|sonraya|tekrar|molaBit)$/.test(k.tip) ? s : '';
 }
+// Geri sayım sürerken: iş yanlış anlaşıldı
+const AS_YANLIS =
+  /(^| )(yanlis\w*( anla\w*| duy\w*| oldu)?|olmadi|(oyle|onu) de(medim|gil)|(soyle|haber ver)m[ae]\w*|kaldir|sil|silelim|geri al)$/;
 // Yazılan ya da söylenen cümleyi işler: önce bekleyen onay sorusunun cevabı, sonra komut, tanınmazsa yapay zekâ
 async function asIsle(metin, op) {
   op = op || {};
@@ -1410,7 +1502,16 @@ async function asIsle(metin, op) {
   if (!metin) return;
   asPanelAc();
   if (!op.yazildi) asBalon('ben', metin);
-  const yeni = (AS.bekle || AS.onay) && asHayirSonra(metin);
+  // "Opet'ten vazgeç", "Shell olsun", "Opet yerine Shell'e uğrayalım" (776), "otoyola girmeyelim" (778) sorunun cevabı değil, yeni istektir
+  const is = (AS.onay || AS.bekle) && asUgraSozu(metin, asSade(metin)),
+    yerSayimi = !!AS.bekle && (AS.bekle.is || {}).tip === 'ugra', // "Mola yeri Opet… bildirilecek"
+    istek =
+      is &&
+      (is.yeni ||
+        (AS.onay
+          ? is.tip === 'yolSec' || (is.sil && (is.yer || is.ne))
+          : yerSayimi && is.tip === 'ugra' && !is.sil && !is.bilgi && (is.yer || is.kat || is.ora))),
+    yeni = (AS.bekle || AS.onay) && (istek ? metin : asHayirSonra(metin));
   if (yeni) {
     metin = yeni;
     asBekleBitir();
@@ -1418,14 +1519,20 @@ async function asIsle(metin, op) {
   }
   // geri sayım sürerken yazılan "gönderme", "dur": İptal düğmesiyle aynı
   if (AS.bekle) {
-    const c = asEvetHayir(metin);
+    // "mola yerini kaldır", "Opet'e uğramayalım", "yanlış"
+    const sade = asSade(metin),
+      kaldirir = (AS.bekle.is || {}).sil && /(^| )(kaldir|sil|silelim)$/.test(sade), // sayım zaten kaldırmak için
+      c = kaldirir ? true : (yerSayimi && is && is.sil) || AS_YANLIS.test(sade) ? false : asEvetHayir(metin);
     if (c === false || c === 0) return asBekleIptal(); // "tamam ama sonra" da
     if (c) return; // "tamam": geri sayım sürer
   }
   if (AS.onay) {
-    const c = asEvetHayir(metin, AS.onay);
+    // "evet orada mola verelim": sorulan yer içindir (776)
+    const sade = asSade(metin),
+      x = is || (!asSoruMu(sade) && !asOlumsuzMu(sade, /mola/) && auMolaUg(metin, sade)) || {},
+      c = x.ora && AS.onay.tip === 'ugra' && !(x.soru || x.sil || x.oner || x.baska) ? true : asEvetHayir(metin, AS.onay);
     // "efendim", "tekrar söyle" ya da iki işten hangisi olduğu anlaşılmayan "evet": soru yeniden sorulur, cevabı beklenir (774)
-    if (c === 0 || (AY_TEKRAR.test(asSade(metin)) && SES.dedi)) {
+    if (c === 0 || (AY_TEKRAR.test(sade) && SES.dedi)) {
       asTurBaslat();
       AS.sesli = !!op.sesli;
       AS.onay.dinlendi = false;
@@ -1441,8 +1548,9 @@ async function asIsle(metin, op) {
   asTurBaslat();
   const tur = AS.aktif;
   AS.sesli = !!op.sesli;
-  let k = asistanAnla(metin);
-  if (k.tip === 'bilinmiyor' && op.alt)
+  const cevap = asMetinCevap(metin, op.sesli); // "Ne yazayım?" (779)
+  let k = cevap || asistanAnla(metin);
+  if (!cevap && k.tip === 'bilinmiyor' && op.alt)
     for (const a of op.alt) {
       const x = asistanAnla(a);
       if (x.tip !== 'bilinmiyor') {
@@ -1454,7 +1562,7 @@ async function asIsle(metin, op) {
   // yalın "bitir", "durdur": o an süren iş; intikalde sorulur
   if (k.tip === 'bilinmiyor' && /^((tamam|artik|hadi) )*(bitir|durdur|sonlandir)(elim|alim|ir|ur)?$/.test(asSade(metin)))
     k = YT.nav ? { tip: 'ytBitir' } : /^(durdur|arac|canli)$/.test(anaYolDurum()) ? { tip: 'intikalDur' } : k;
-  AS.devTip = k.tip;
+  AS.devTip = k.tip === 'ugra' && k.bilgi ? 'yer' : k.tip;
   AS.isBitti = false;
   try {
     await asistanYap(k, metin);

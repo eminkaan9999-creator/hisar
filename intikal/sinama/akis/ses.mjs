@@ -1144,7 +1144,35 @@ try {
     await p.waitForFunction(() => !document.getElementById('asPanel').classList.contains('open'), null, { timeout: 12000 });
   });
 
+  // araç son yerinden güneye sürer; dönen işlev çağrılınca durur. Uygulama hıza birkaç saniye gidince inanır (000 hizDogrula)
+  const suruyor = async () => {
+    const k = await p.evaluate(() => window.__sinamaKonum.konum);
+    let bitti = false;
+    const is = konumYurut(A, { dan: [k.enlem, k.boylam], a: guneyde(5350), hiz: 20, adim: 1000, sure: 60000, kadar: () => bitti });
+    await bekle(() => p.evaluate(() => benimHareket().sp === 20), { zamanAsimi: 25000, aciklama: 'araç hareketli görünmedi' });
+    return () => ((bitti = true), is);
+  };
+  const dur = async () => {
+    await p.evaluate(() => window.__sinamaKonum.ayarla({ ...window.__sinamaKonum.konum, hiz: 0 }));
+    await bekle(() => p.evaluate(() => benimHareket().sp < 1), { aciklama: 'araç durmadı' });
+  };
+  await adim('giderken "mola ver": mola başlamaz, ilerideki yer önerilir; "hayır" ile hiçbir şey yapılmaz (v270)', async () => {
+    const once = mesajIstekleri(sunucu, 'A').length,
+      birak = await suruyor();
+    await sesliSoyle(A, 'mola ver');
+    await cevap(A, /^Örnek Enerji, 2,\d kilometre ileride, varış saat \d\d\.\d\d\. Mola yeri olarak konvoya bildirilsin mi\?$/);
+    dogrula(!(await p.evaluate(() => !!window.yolMola())), 'giderken mola başlamamalı');
+    await birak();
+    await dokunmaDenetle(A, ['#asOnay button']);
+    await p.click('#asOnay [data-is=onayHayir]');
+    await cevap(A, /^Tamam, yapmıyorum\.$/);
+    dogrula(mesajIstekleri(sunucu, 'A').length === once, '"Vazgeç" denince bildirilmemeli');
+    if (await dinliyorMu(A)) await p.evaluate(() => window.__ses.sustur());
+    if (await panelAcik(A)) await pencereKapat(A, 'asPanel');
+  });
+
   await adim('mola: düğme "Mola ver" penceresini açar; sesli komutla pencere de onay da çıkmaz (asOnaysiz)', async () => {
+    await dur();
     await panelAc(A); // yaprak yeni ana ekrandan çıkınca küçük başlar (v261)
     await p.waitForSelector('#bMolaVer:not([hidden])');
     const once = await p.evaluate(() => window.__onaySay);
@@ -1414,7 +1442,6 @@ try {
         'uygulamayı kapat',
         'intikal bitti mi',
         'harita açılmıyor',
-        'devam et',
         'aç',
         'durdur'
       ],
@@ -1452,6 +1479,21 @@ try {
       brifing: ['ortalama hızımız kaç', 'kaç kilometre gittik', 'işler nasıl gidiyor'],
       hava: ['hava durumunu söyler misin', 'yol durumu nasıl'],
       yardim: ['asistan yardım et'],
+      // v270: yoldaki durak ve mola yeri (776), yolun seçimi (778), yolda sorular (779)
+      ugra: [
+        'Opet’e uğrayalım',
+        'nerede mola verelim',
+        'mola yeri Tepe Tesisleri olsun',
+        'mola yerini kaldır',
+        'Opet durağını sil',
+        'Shell’e ne kadar var',
+        'acıktık'
+      ],
+      yolSec: ['otoyola girmeyelim', 'en kısa yoldan gidelim', 'ikinci yolu seç', 'hangi yoldan gidelim'],
+      onumde: ['ileride ne var', 'önümüzde neler var'],
+      cikisSoru: ['kaçta çıktık', 'kaç saattir yoldayız'],
+      ilce: ['sıradaki ilçe hangisi', 'sonraki şehir ne', 'en yakın ilçe neresi'],
+      kapan: ['tamam', 'sus', 'devam et'],
       // yolda sorulanlar (774)
       donusSoru: [
         'nereden döneceğim',
@@ -1723,7 +1765,7 @@ try {
     for (const x of await A.acikPencereler()) await pencereKapat(A, x);
     // sesle istenince uzunluğu ve süresi okunur, başlasın mı diye sorulur: "evet" yönlendirmeyi başlatır (v269, 774 asYtSor)
     await sesliSoyle(A, 'Taşköprü yol tarifi');
-    const sr = await cevap(A, /^Taşköprü .+\. Varış .*saat \d\d\.\d\d\. Yol tarifi başlasın mı\?$/, { zamanAsimi: 20000 });
+    const sr = await cevap(A, /^Taşköprü,? .+\. Varış .*saat \d\d\.\d\d\. Yol tarifi başlasın mı\?$/, { zamanAsimi: 20000 });
     yaz('  sesle "Taşköprü yol tarifi" →', sr.metin);
     await p.waitForSelector('#asOnay:not([hidden])');
     await ekran(A, 'asistan-yol');

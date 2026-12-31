@@ -92,8 +92,10 @@ function rotaKatmanUygula() {
     try {
       if (gizli && (pencereAcikMi('ovDz') || DZ.surukle || DZ.sec)) gizli = false;
     } catch (_) {}
-    // hızlı konvoyun yolu seçilirken (510) yüklü güzergah da kalkar; aramada noktaları yine önerilir (520 rotaGorunur)
-    const kon = document.body.classList.contains('ytKon');
+    // yol tarifi ya da hızlı konvoyun yolu ekrandayken (510) yüklü güzergah da kalkar, iki çizgi karışmasın; süren ya da izlenen intikalin yolu
+    // kalır. Aramada noktaları yine önerilir (520 rotaGorunur)
+    const B = document.body.classList,
+      kon = B.contains('ytKon') || (B.contains('ytAcik') && watchId == null && AR.w == null && !CS.izle);
     if (gizli === RC.rotaGizli && kon === RC.rotaKon) return;
     RC.rotaGizli = gizli;
     RC.rotaKon = kon;

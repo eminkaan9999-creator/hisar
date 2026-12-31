@@ -392,7 +392,7 @@ function isrAdlar(z) {
       map.project(m.getLatLng(), z),
       m.getElement() && m.getElement().firstElementChild
     ]),
-    K = M.map(([p]) => [p.x - 14, p.y - 14, p.x + 14, p.y + 14]);
+    K = M.map(([p]) => [p.x - 14, p.y - 14, p.x + 14, p.y + 14]).concat(myKutu(z)); // mola yerinin adı hep görünür (455)
   M.forEach(([p, e], i) => {
     const s = e && e.matches(z < 14.5 ? '.isr-kam,.yer-isaret' : '.isr-kam,.isr-polis,.yer-isaret') && e.querySelector('span');
     if (!s || !s.textContent) return;
@@ -462,6 +462,7 @@ function isrOnde(ll, sp, uz) {
 /* Yaklaşılan kamerayı, gişeyi ve bildirileni türüyle bir kez söyler (aynı yer 20 dk içinde yeniden söylenmez). Her konumda, telefonun yerini
    hangi izleme okuyorsa o çağırır (390 onFix; 280 gpsFix; konvoy izlenirken 510 ytIzle, 480 aracBasla); ses: intikali yürüten, konvoyda araç olan ya da yol tarifiyle giden telefonda; yalnız haritaya bakanda yazı çıkar */
 function isrUyar(ll, sp, ses) {
+  myUyar(sp, ses); // konvoyun mola yeri (455)
   ISR.on = null;
   // mola konvoyundur: ona yetişen araç yoldadır
   if ((!ISR.v && !ISR.bild.length) || (yolMola() && !isrTarif() && AR.w == null)) return void (ISR.k = ISR.kOnce = null);

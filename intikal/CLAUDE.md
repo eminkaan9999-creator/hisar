@@ -97,7 +97,8 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   - **Açılan pencere açıldığı yerde kalır** (v264): alta yapışık pencerenin (`alt`, `orta`) boyu içeriği kadardır; listesi sonradan gelirse, içinde bir
     bölüm açılırsa ya da yazısı bir satır uzarsa başlığı, ✕'i ve parmağın altındaki düğme yukarı kaçar (akaryakıt listesi gelince 106 px, "Diğer
     bilgiler"de 336 px kaçıyordu). Listesi sonradan gelen, `.acilir` bölümü ya da uzun formu olan pencere `tam`dır; altta yalnız kısa ve boyu değişmeyen
-    seçim durur. "Mola ver"de konaklamanın alanları molada da yerindedir, soluktur (252); asistanın (95) ve yol tarifi hazırlanırken alttaki parçanın
+    seçim durur. "Mola ver"de kalkış alanları ile ilerideki yerler aynı yerde durur (252 `molaCiz`, `.mola-alt`): Mola'da yerler, Konaklama'da kalkış
+    görünür; yer yoksa kalkış molada da soluk durur. Asistanın (95) ve yol tarifi hazırlanırken alttaki parçanın
     (45 `.yt-alt`) boyu sabittir, içi kayar. Yatayda tam sayfanın başlığı ve alt çubuğu ekranın iki kenarına uzanır (20). Sınama: `cati.mjs boy`.
   - **Listedeki satır yerinden oynamaz** (v264): ekrana yazılmış satırların arasına ve üstüne satır girmez. Aramada geç gelen (internet ya da telefonun
     kendi verisi) alta eklenir (520 `araKat`; tam uyan yer yoksa benzerlerin altına "İnternette bulunanlar" başlığıyla): eskiden listenin başına
@@ -196,8 +197,8 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   doldurulanlar kapalı `.acilir` içindedir (araca katılırken görev, komutan, telefon; bilgi notu biçiminin bölümleri). Aynı ayar tek yerde
   durur: harita araçları (yer simgeleri, MGRS ızgarası, ölçme, çevrimdışı harita) "Harita türü"nde, sesli uyarı ve hız "Ses"te, gece
   karartması "Görünüm"de. Kısa bildirim (`toast`, 000 `toastYer`) kart değil, boydan boya şerittir: haritada ve ana ekranda üst
-  parçanın hemen altında, tam sayfada onun başlığının altında (başlık ve ✕ görünür kalır), alttaki pencerede ekranın üst kenarında durur; pencere açılıp
-  kapanınca yeni yerine geçer, okunmuşsa kalkar (`toastTasi`).
+  parçanın hemen altında, tam sayfada onun başlığının altında (başlık ve ✕ görünür kalır), alttaki pencerede ekranın üst kenarında, haritada yer
+  seçilirken ve ölçülürken yönergenin altında durur; pencere açılıp kapanınca yeni yerine geçer, okunmuşsa kalkar (`toastTasi`).
   Olmayan şey yazılmaz ("radar yok", "ışık yok" kutusu gibi); aynı bilgi bir ekranda bir kez yazılır: yolda sıradaki nokta üstteki bantta, kalan
   yol ve varış alttaki süre satırında, hız harita çubuğundadır, ayrıntılarda tekrarlanmaz.
 - **Konum kesilince** (v256, `body.kesik`, `js/100` `bantYaz`): izlenen konvoydan 5 dakikadır konum gelmiyorsa bunu yalnız üstteki bant yazar
@@ -538,7 +539,10 @@ Kullanıcının sözü: "güzergah dışı benzinlik beni ilgilendirmiyor, sadec
   (yola çıkmadan bulunduğu yerde arayan için; başka söz yazılınca yine yolumuzdakiler). Yer adı aranınca olağan aramadır.
 - **Sesli yardımcı**: "en yakın hastane" yolda yolumuzdakini sesle söyler (yol tarifi açılmaz: süren intikalin tarifi bozulmasın), boşta yol tarifini açar.
   "Hastane" yalnız gerçek hastanedir (`hospital`), sağlık ocağı değil. Yolda uzaklık yol boyudur, yanına yoldan ne kadar içeride olduğu eklenir.
-- Sınama: `yerler.mjs kategori, suzgec, yolumda`.
+- **Yol tarifi ekrandayken de böyledir** (v270): liste, arama ve yerin kartı ekrandaki yolun uzaklığını ve varış saatini yazar (`yolYerSoz`, `yoldakiYer`),
+  kartın dolu düğmesi "Durak ekle"dir. Önceden durak ararken yolun ters ucundaki yerler çıkıyor, uzaklık yüklü güzergaha göre yazıyordu. Yönlendirme
+  sürerken de aranır ve eklenir (`#fAra` yerindedir). Yeni durak söylendiği sıraya değil yoldaki sırasına girer (510 `ytDurakSira`; en çok 8 durak).
+- Sınama: `yerler.mjs kategori, suzgec, yolumda, yoltarifi`.
 
 ## Telefonda yol hesabı (v248)
 
@@ -548,7 +552,8 @@ varış ve rota dışı ölçümü yanlıştı), plan (420) ve gidilen yol (393)
 (v262; önceden güzergah düz çizgi kalıyor, tarif hiç çıkmıyordu). Bir kez susan servis 5 dakika yeniden beklenmez (050 `yolServisVar`, `RY.sus`). Ağ
 telefona inmemişse yol sorulduğu anda indirilmez.
 `yon: [yön|null, …]` (v254): noktanın gidiş yönü; yol o yöne giden yakadan başlar, bulunulan yolda geri dönülmez.
-`secenek` (v267): en çok iki yol daha; en hızlı yol otoyoldansa biri hep otoyolsuzdur (bir buçuk katından uzun sürmüyorsa). `ust`: bundan uzun süren
+`secenek` (v267): en çok iki yol daha; en hızlı yol otoyoldansa biri hep otoyolsuzdur (bir buçuk katından uzun sürmüyorsa). Seçeneğin ilk ve son 8 km'si
+kaçınmadan yeniden bulunur (v270 `uclar`): ortak çıkış caddesinden kaçmak için ara sokağa giriyordu. `ust`: bundan uzun süren
 (sn) yol aranmaz; yolu olmayan yer için bütün ağ gezilip saniyeler sürüyordu.
 Ağ açıkken ≈60 MB bellek tutar: hesap işçide yapılır, 90 sn boş kalan işçi kapanır; sayfada `yaAgKur` çağrılmaz. İşçide koşan işlevler
 (`yaAgKur` … `yaYolHesap`) kendilerinden başka yalnız `hav` ve `yonDer`'i kullanır; yenisi `YA_ISCI` listesine de yazılır. Yol sınıfı hızları
@@ -623,11 +628,13 @@ Kullanıcı uygulamanın Google Maps'e benzemesini istedi. Önceden hızlı konv
 otoyoldan çiziliyor, ancak yolda düzeliyordu. Şimdi varış seçilince bir ile üç yol süresi ve uzunluğuyla çıkar; seçilen yol bütün telefonlarda o kalır.
 
 - **Ekran** (`js/310`, `HZ`) "Yol tarifi"ninkidir (510 `YT.kon`, `body.ytKon`): hızlı konvoy için ayrı arama, harita ya da güzergah penceresi yazılmaz.
-  Üstte çıkış (bu telefonun yeri), duraklar, varış; altta yollar (`hzYolListe`: konvoyun hızıyla süre, uzunluk, varış saati, "Otoyoldan (O-5)" ya da
-  "Otoyolsuz (D200)", üstündeki ilçeler); en altta "Araç ve personel" (isteğe bağlı, `#ovHizli`), "Kaydet" (plan) ve "Yola çık". Yollar konvoyun
-  süresine göre dizilir, en çabuğu seçili gelir; yol yeniden hesaplanınca dokunularak seçilmiş yol seçili kalır (`hzSecili`). Haritadaki öbür yola da
+  Üstte çıkış (bu telefonun yeri), duraklar, varış; altta yollar (`hzYolListe`: konvoyun hızıyla süre, uzunluk, varış saati, "Otoyoldan (O-31)",
+  "Kısmen otoyoldan (O-5)" ya da "Otoyolsuz (D200)", üstündeki ilçeler; ad otoyolun payına göredir, `hzOtoPay`, v270: 194 ve 48 km'si otoyol
+  olan iki yolun adı aynıydı, 400 km'nin 8 km'si çevre yolu diye "Otoyoldan" yazıyordu); en altta "Araç ve personel" (isteğe bağlı, `#ovHizli`),
+  "Kaydet" (plan) ve "Yola çık". Yollar konvoyun süresine göre dizilir, en çabuğu seçili gelir; yol yeniden hesaplanınca dokunularak seçilmiş yol seçili kalır (`hzSecili`). Haritadaki öbür yola da
   dokunulur: parmak ince çizgiyi tutturamadığı için 18 px yanı da sayılır (510 `ytDokunulan`). Bu ekran açıkken yüklü güzergah haritada çizilmez (370
-  `rotaKatmanUygula`, `RC.rotaKon`). Harita bütün yollara sığdırılır (510 `ytSigdir`); süreleri haritada iğneye, birbirine ve haritanın üstündeki parçalara
+  `rotaKatmanUygula`, `RC.rotaKon`). Harita bütün yollara sığdırılır (510 `ytSigdir`; ölçü `#mapw`tendir: sürüş görünümünde dönük olan `#map`in kutusu ekrandan taşar, yer kartından açılan
+  yol tarifinin yolu ekranın dışında kalıyordu, v270); süreleri haritada iğneye, birbirine ve haritanın üstündeki parçalara
   binmeyen yerde yazar (`ytSureYeri`; öyle yer yoksa yazılmaz). Satırında aynı şey yazan iki yoldan hem geç hem uzun olanı seçenek değildir (`hzYollar`).
   Varış belli değilse arama kendiliğinden açılır. Yolun yanındaki ilçeler kendiliğinden kontrol noktasıdır (394
   `scNokta`: 150 km'de iki, 450 km'de yedi).
@@ -779,6 +786,18 @@ güzergahın kendi tarifidir; ikisi aynı işlevlerle yazar ve söyler. Kod `js/
     sıradaki dönüş bir kez okunur. Süren intikal ve yol tarifi bunu ortak kullanır.
   - Telefonun yeni konumu gelene dek dönüş yazılmaz, söylenmez: saklanan yer (540 `fixGeri`) kapanmadan öncekidir, uygulama kapalıyken geçilen dönüş "sağa
     dönün" diye okunuyordu.
+- **Seçilen yol durakla da kalır** (v270, `js/513`): eski yolu seçen sürücü 12 km ileriye durak ekleyince yolun gerisi otoyola dönüyor, durak çıkınca da
+  otoyol seçili kalıyordu. Seçim (`YT.tut`) hızlı konvoydaki gibi yerlerle anlatılır (394 `scHazirla`): yeni hesap o yerlerden geçirilerek istenir
+  (`ytTutYol`), arada geçilen yerler durak sayılmaz (`ytTutBirlestir`). Durak, sapma, tesise giriş ve kapanıp açılma seçimi bozmaz (`it_yt` `tu`).
+  - Bilerek başka yola geçen araç zorlanmaz: yalnız ilk bacak serbest kalır, ilk kavşaktan seçilen yola dönülür; o da geçilirse yeni yoldan gidilir.
+    Yol, geçilecek yer geride kaldı diye geri döndürülmez (`ytTutGeri`). Varış değişince seçim biter.
+  - Durağa girmek bilerek başka yola geçmek sayılmaz (`ytTutDurak`): köydeki lokantadan başka sokakla çıkan araca otoyol öneriliyordu.
+  - Durak seçilen yolun dışındaysa (otoyol seçili, durak eski yolda) yol, çıkışı geçip geri dönmesin diye durağın iki yanında sırayla 0, 10, 25 km
+    serbest bırakılır (`YTT.ek`); beklenen boydan (`ytTutBoy`) uzun olmayan ilk yol alınır: 112 yerine 161 km çıkıyordu.
+  - Hızlı konvoyda kendiliğinden seçili duran yol da durak eklenince kalır (`ytDurakEkle`): duraklı yolda servis yalnız kendi en çabuğunu verir. Duraklıyken
+    sesle istenen yol listede yoksa aranır (`ytTutBul`).
+  - Giderken eklenen durağın yolu bulunamazsa durak eklenmez, eski yol sürer (`ytDurakHesap`); "eklendi" ancak yol bulununca yazılır.
+- **Yol tarifi ekrandayken yüklü güzergah çizilmez** (v270, 370 `rotaKatmanUygula`): iki mavi çizgi karışıyordu. Süren ya da izlenen intikalinki kalır.
 - **Konvoydaki aracın sürücüsü** de bu ekranla gider: hız göstergesi kendi hızıdır (370 `hudYaz`; önceden öndeki konvoyunkiydi), kartı, ayrıntılar
   kapalıyken yalnız sorunu yazar (izin yok, konum gitmiyor: `.arcKart .katilan`, 480). Bilgi notunun haber bandı (`#banner`) giderken 20
   saniyede kalkar (060 `bantSay`), dururken 2 dakikada; dururken açılıp araç yola koyulduysa da 20 saniye sayılır (v262).
@@ -789,7 +808,7 @@ güzergahın kendi tarifidir; ikisi aynı işlevlerle yazar ve söyler. Kod `js/
 - Sınama: `yonlendirme.mjs` (`gidis, donus, kacan, saklanan, mola, tarif, kalkis, tarifkacan, baska, izleyen, arac, sarj, ekran, guvenli, servissiz, yaka, birim`; `guvenli`
   telefondaki gerçek yol ağıyla, `servissiz` normal modda susan yol servisiyle, `tarif` ve `tarifkacan` "Yol tarifi" ekranıyla). Kurallar tarayıcısız da
   sınanır: `node sinama/yol-tarifi.mjs` (≈2 sn; uydurma yol ağında durak, benzinlik, varış, yanlış dönüş, geri dönüş, saklanıp geri okunan yol; `--dok`
-  söylenenleri sırayla basar). Kapanan uygulama `yerler.mjs yoltarifi` ve `surus.mjs` `tarif` bölümündedir. 510 ya da 512'de tarifin kullandığı
+  söylenenleri sırayla basar). Kapanan uygulama `yerler.mjs yoltarifi` ve `surus.mjs` `tarif`, seçilen yol `yoltut`, `yolkal` bölümlerindedir. 510, 512 ya da 513'te tarifin kullandığı
   yeni işlev oradaki `LISTE`ye de yazılır.
 
 ## Işık, kamera, karakol ve yolda bildirilenler (v253, türler v261)
@@ -824,6 +843,26 @@ güzergahın kendi tarifidir; ikisi aynı işlevlerle yazar ve söyler. Kod `js/
   durumunu okuyordu.
 - Yakınlaştırmaya göre çizilir (radar 9, karakol 11,5, ışık 13,5; güzergahtakiler daha erken): harita ağırlaşmaz.
 - Sınama: `isaret.mjs`; `telefonAc` `isaret` seçeneği (varsayılan boş liste; `{isik, radar, karakol}` sahte; `'gercek'` uygulamanın dosyası).
+
+## Konvoyun mola yeri (v270)
+
+Yürüten ya da komutan ilerideki bir yeri konvoyun mola yeri diye bildirir; bütün telefonlarda aynı anda haritada iğnesi, sürüş bandında uzaklığı ve varış
+saati, nokta listesinde satırı çıkar, yaklaşınca okunur. Önceden "ileride Opet'te duracağız" ancak mesajla yazılıyor, herkes yeri kendi arıyordu. Kod `js/455`.
+
+- **Taşıyan konvoy mesajıdır**, sunucuda ya da güzergah satırında yeri yoktur: `☕ MOLA YERİ: <ad> – <bildiren> · saat 14.05[ · dönüş yolunda] · konum
+  39.12345, 33.12345`; kaldırılınca `☕ MOLA YERİ KALDIRILDI: …`. Bu biçim sözleşmedir: eski sürümler mesajı "Haritada göster" düğmesiyle gösterir. Bir
+  tane geçerlidir: yazıldığı saate göre en yenisi (`m.yz || m.t`). Bildirim yalnız "Mola yeri" der, yer adı kilit ekranına yazılmaz (`sw.js`).
+- **Nereden bildirilir**: "Mola ver" penceresinde "İleride mola verelim" (`myAdaylar`: sıradaki en çok üç tesis, istasyon, lokanta), haritadaki ya da
+  listedeki yerin kartında "Konvoya mola yeri bildir" (`#pdMolaYer`), sesle (776). Ayar, yeni ekran yoktur. Yol üstünde olmayan yer (3 km, `MY_YAN`)
+  mola yeri olmaz. Yetkisi olan: intikali yürüten, komutan, güzergahı değiştirebilen (`myYetki`). İki saat molasız gidilince çıkan öneri (770
+  `onerHesap`) önde tesis varsa bu pencereden seçtirir; mola yeri bildirilmişse çıkmaz.
+- Yeri belli mesajın (mola yeri, konum, yolda bildirim) koordinatı önizlemede, araçtaki komutan mesajı kutusunda ve sesli okumada yazmaz, okunmaz (486
+  `konumMesajKisa`); yalnız konuşmada durur. Konuşmada (615) ve kutuda (618 `#msjYerB`) "Haritada göster" çıkar; kutudaki "Anlaşıldı" yanıtı göndermez.
+- **Ne zaman kalkar** (`myYer`): elle, konvoy orayı geçince, orada mola bitince, varınca, dönüşe geçince, başka güzergah kurulunca, 18 saat sonra. Orada durunca `akilliMola`
+  15 değil 2 dakikada mola sayar (450). Mola kaydı yine molanın kendisinden yazılır: bildirilen yer rapora girmez.
+  Kaldırma yalnız kendi yerini kaldırır: çekimsiz yazılıp geç ulaşan "kaldırıldı", sonradan bildirilen yeni yeri kaldırmaz.
+- Araç katılan telefonda uzaklık o aracın kendi yerindendir (`myOnce`). Dar bantta markalı uzun adın kısası yazar (`kisa`).
+- Sınama: `yerler.mjs molayeri` (dokunarak, iki telefon), `surus.mjs --bolum=molayeri,molakalkar,ugra,ugrahayir` (tarayıcısız).
 
 ## Konaklamalı mola (v259, planlama v260)
 
@@ -1004,7 +1043,7 @@ bilinen konumlarının en yenisinden başlar (`ytBenKonum`). Dönüşleri, sesi,
 **Sesli yardımcı** (770, 780)
 - Soru ("mola bitti mi"), olumsuz söz ("molayı bitirme", "kaza yok") ve sonraya bırakılan iş ("Ilgaz'ı geçtikten sonra…", "saat sekizde mola
   vereceğiz") hiçbir iş yaptırmaz (`asSoruMu`, `asOlumsuzMu`, `asSonraMi`). Yeni komut eklenince `ses.mjs` "sözlerin anlaşılması" listesine örnek yazılır.
-  Saat, gün, "evet/hayır", haber ve komutan sözleri `sinama/sozler.mjs`tedir (tarayıcısız, 3 sn, 530 söz): anlaşılmayan söz önce oraya yazılır.
+  Saat, gün, "evet/hayır", haber ve komutan sözleri `sinama/sozler.mjs`tedir (tarayıcısız, 3 sn, 965 söz; `--bolum=vakit,cevap,haber,ugra,oneri,yol,kisa,komutan`): anlaşılmayan söz önce oraya yazılır.
 - Olumsuz parça cümlenin kalanını susturmaz: önce o çıkarılır, kalana bakılır ("kaza oldu, yaralı yok" kazayı bildirir; "ambulansa gerek yok" bildirmez).
 - Sorulan yer varış değilse o yerin uzaklığı söylenir; mola ya da konaklama için söylenen yer uzaktaysa iş şimdi başlamaz (`asIsYeri`, `asUzakYer`).
   `asBenLL` bu telefonun, `asKonvoyLL` konvoyun yeridir; konum yoksa `asKonumYok`.
@@ -1037,6 +1076,29 @@ bilinen konumlarının en yenisinden başlar (`ytBenKonum`). Dönüşleri, sesi,
     süre 510 `ytKalanSn`, ekrandakiyle aynı). Yola çıkmadan sorulunca hazır güzergahın uzunluğu ve süresi söylenir (`asHazirSoz`).
   - Sesle istenen yol tarifi (ve "en yakın hastane") hesaplanınca uzunluğu, süresi, varış saati okunur, "Yol tarifi başlasın mı?" diye sorulur (`asYtSor`): o
     ekranda ses düğmesi yoktur, sürücü "Başla"ya dokunmak zorunda kalıyordu. Yazılınca sorulmaz.
+- **Durak ve mola yeri sesle** (v270, 776 `asUgraSozu`, `asUgra`): "Opet'e uğrayalım", "nerede mola verelim", "yarım saat sonra yemek yiyelim", "Ilgaz'ı geçince
+  mola verelim", "mola yeri Tepe Tesisleri olsun", "başka yer öner", "acıktık", "Opet durağını sil", "mola yerini kaldır", "oraya kaçta varırız". Yer yalnız
+  önümüzdeki yolda aranır (`auBul`: marka, tür, tesisin kendi adı, güzergahın noktası, ilçe).
+  - Yol tarifi ekrandaysa yer onun durağıdır, intikal sürüyorsa konvoyun mola yeridir; hiçbiri yoksa en yakını söylenir. Yeri açıkça söylenen iş geri
+    sayımla, uygulamanın seçtiği yer "Bildirilsin mi?" sorusuyla yapılır. "Mola veriyoruz", "burada duralım" eskisi gibi molayı başlatır; araç
+    giderken ve ilerideki bir yer söylenince ("sonraki köyde mola verelim") mola başlamaz, yer önerilir.
+  - Bulunamayan adın yerine benzer tür konursa bu söylenir (`belki`, `baskasi`): "Güneş Restoran bulunamadı; en yakını …". Yalnız tür söylenerek
+    ("lokantaya uğramayalım") o türden olmayan durak ya da mola yeri kaldırılmaz.
+  - Sorulan yere başka ad vererek de cevap verilir: "hayır, Tepe Tesisleri", "yok, Çınar Lokantası'nda verelim". "Evet, orada mola verelim" onaydır.
+  - "… olsun" yalnız uygulama bir yer önerdikten sonraki beş dakikada yer adıdır (`auOlsun`, `AU.son`); öneri yokken de anlaşılan söz kendi işidir ("varış yeri
+    Ilgaz olsun", "eski yol olsun"). Yeni "olsun" sözü `sozler.mjs`in `ONERI` listesine de yazılır. "Burası" aracın durduğu yer, "orası" az önce söylenendir.
+  - Yolun üstündeki yerin uzaklığı sorulunca kuş uçuşu değil yoldan uzaklığı ve varış saati söylenir (`auYolda`: "Ilgaz'a ne kadar var").
+- **Yol sesle seçilir** (v270, 778 `ysSozu`): "otoyola girmeyelim", "en kısa yoldan", "ikinci yolu seç", "hangi yoldan gidelim", "Ilgaz'a eski yoldan
+  gidelim". Giderken yol seçilmez: hangi yola girilirse tarif kendiliğinden ona göre değişir, bu söylenir.
+- **"İleride ne var", "kaçta çıktık", "bugün günlerden ne"** (v270, 779): önümüzdeki ışık, kamera, bildirilen olay ve tesis uzaklık sırasıyla (aynı yerdeki
+  tesis ile istasyon birlikte: "22 kilometrede dinlenme tesisi ve Shell"). "Konvoya mesaj at"
+  deyip susana "Ne yazayım?" denir, sonraki söz mesajın kendisidir (`AS.metin`; pencere kapanınca ya da yarım dakikada düşer).
+- **Kısa gündelik sorular** (v270, 779 `asKisaSoru`): "çok mu kaldı", "hızım ne", "yarısını geçtik mi", "sıradaki ilçe hangisi", "arkadaki araç nerede",
+  "tamam", "sus". Hiçbir kural sözü anlamadıysa en son bakılır (`asistanAnla`nın son satırı): önceki kuralların sözünü almaz. Yeni kısa söz
+  `sozler.mjs`in `KISA` listesine yazılır; yapay zekâya gitmesi gereken sözler de oradadır ("biraz dinlenelim").
+- **Birinin yerine öteki** (v270, 776 `auYerine`): "Opet yerine Shell'e uğrayalım", "Opet'ten vazgeç, Shell olsun", "Ilgaz'a değil Taşköprü'ye gidelim":
+  istenen ikincisidir, ilki yol tarifinin durağıysa onun yerine konur (yenisi bulunamazsa eskisi kalır). "Varış yeri Taşköprü olsun" yeni yol tarifidir.
+  Soru ya da geri sayım ekrandayken söylenen yeni istek de "hayır" ya da "evet" sayılmaz (780 `asIsle`; "Shell olsun"daki "olsun" evet sanılıyordu).
 - **Örnek sözler o anki duruma göredir** (v269, 770 `AS_IPUCU`: yolda, yol tarifinde, izlerken, boşta). İlk üçü zararsız soru olmalıdır: dokununca hemen
   söylenmiş sayılır.
 - **Mikrofona basış yitmez** (v269, 770 `asDinleBirak`): bırakılan dinleme kapanırken basılan düğme, o kapanınca yeniden dinletir (`_sonra`). Dinlemeyi bırakan
@@ -1061,11 +1123,11 @@ Yeni kayıtlar: `it_konSaat`, `it_gzTaban`, `it_gzYeni`, `it_kat_<yön>`, `it_ar
 v261: `it_rbM`, `it_yaka`, `it_izleIz`, `it_trYer`, `it_yolAg`, `it_yolSil261`; v266: `it_gzSil`, `it_gzEl`, `it_gzBit`, `it_yonT`, `it_plSil`,
 `it_bitenPlanId`, `it_izleHep`, `it_izleAc`; v267: yeni anahtar yok, `it_hizli`de `k` (çıkışın yeri ve konumun sapması; 0:
 eski yerle çıkıldı); v268 (205): `it_gcBek`, `it_gecmis_<yön>`, `it_gcVar`; v269: `it_yt`, `it_ytSon` (511), `it_dzTaslak` (140: güzergah düzenlerken
-kaydedilmeyen değişiklikler; kaydedilince ya da vazgeçilince silinir).
+kaydedilmeyen değişiklikler; kaydedilince ya da vazgeçilince silinir); v270: yeni anahtar yok, `it_yt`de `tu` (yolu sürücü seçti) ve `bas` (başlama saati).
 
 Sınama: iki intikal ve bekleyen plan `guzergah.mjs iki`, yarıda kesilen mesaj okuması `mesaj.mjs kesinti`, yarım form `gorev.mjs taslak`, yol tarifinin
 sonu `yerler.mjs yoltarifi`, yolda sorulan dönüş, sesle yürütülen yol tarifi ve vazgeçilen iş
-`surus.mjs --bolum=soru,sesle,vazgec`, konvoydaki araç `aracim.mjs` (`katilan, ileri`), eski arka plan kimliği `arka-plan.mjs ortak`.
+`surus.mjs --bolum=soru,sesle,vazgec`, sesle durak, mola yeri, yol seçimi `--bolum=ugra,ugradurak,ugrahayir,yolsec,onumde`, konvoydaki araç `aracim.mjs` (`katilan, ileri`), eski arka plan kimliği `arka-plan.mjs ortak`.
 
 Sınamalarda: sahte saatli telefonda zaman atlatılırken sahte sunucunun saati de ilerletilir (`konaklama.mjs` `saatEsle`); araç satırında hesap kodu
 (`c`) zorunludur. Kilitli telefonun satırı sunucuda da eskitilir (`arka-plan.mjs` `geri`): yalnız saati geri olan telefonun yeni satırı düzeltilir.

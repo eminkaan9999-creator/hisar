@@ -620,7 +620,14 @@ await bolum(
     // dönüşün ilerisinde, dönülmeden gidilen yolun üstünde bir yer
     const p = yolNoktasi(c, donus).ll,
       q = yolNoktasi(c, donus - 300).ll;
-    await t.page.evaluate(ll => ytAc({ ad: 'Kuyubaşı', ll }), [p[0] + (p[0] - q[0]) * 3, p[1] + (p[1] - q[1]) * 3]);
+    // yerin kartından açılır: kart açıkken harita sürüş görünümünde (dönük) bekler
+    await t.page.evaluate(
+      ll => poiDetay({ ll, ad: 'Kuyubaşı', tur: 'Dinlenme', yol: null }),
+      [p[0] + (p[0] - q[0]) * 3, p[1] + (p[1] - q[1]) * 3]
+    );
+    await t.page.waitForSelector('#ovPoi.open');
+    await ilerlet(t, 1500);
+    await t.page.click('#pdYol');
     await t.page.waitForSelector('#ytUst:not([hidden])');
     await ilerlet(t, 6000);
     // hazırlık ekranının üst parçasının altından sürüş bandı görünmez (v269); yönlendirme başlayınca altında yeniden durur
@@ -631,6 +638,30 @@ await bolum(
       });
     const a0 = await altta();
     dogrula(a0 <= 0, 'hazırlık ekranının altından sürüş bandı görünüyor: ' + a0 + ' px');
+    // yol, üstteki ve alttaki parçanın arasında kalan haritaya sığar (v270; harita dönükken kendi kutusu ölçülünce yol yana, aşağıya kaçıyor,
+    // ayrıntılar açıkken ekranın dışında kalıyordu): kuzey yukarıyken yeniden sığdırınca yeri değişmez
+    // yolun yanıtı ve yakınlaşma (0,25 sn) gerçek saatle gelir: iğneler yerine oturana dek beklenir
+    const pinler = async () => {
+        for (let i = 0, son = ''; ; i++) {
+          const L = await t.page.evaluate(() =>
+              [...document.querySelectorAll('.yt-pin')].map(e => {
+                const r = e.getBoundingClientRect();
+                return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];
+              })
+            ),
+            y = JSON.stringify(L);
+          if ((L.length === 2 && y === son) || i > 40) return L;
+          son = y;
+          await t.page.waitForTimeout(200);
+        }
+      },
+      p0 = await pinler();
+    await t.page.evaluate(() => ytCiz(true));
+    const p1 = await pinler();
+    dogrula(
+      p0.length === 2 && p0.every((x, i) => Math.hypot(x[0] - p1[i][0], x[1] - p1[i][1]) < 3),
+      'sürerken açılan yol tarifi haritaya sığmadı: ' + JSON.stringify([p0, p1])
+    );
     await t.page.evaluate(() => ytNavBasla());
     await t.page.waitForSelector('#ytNav:not([hidden])');
     await ilerlet(t, 2000);

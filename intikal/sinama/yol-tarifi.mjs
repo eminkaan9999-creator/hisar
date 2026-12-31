@@ -20,7 +20,8 @@ const LISTE = [
   'cizgiCoz rotaAcisi sySira syYer syAciFark yolNo kmYaz sureY ondalik YG_TUR YG_YON ygYonu ygYerAdi YG_DON YG_OK ygKucuk ygYolu YG_PAY',
   'ygAci ygSap ygYolAdi ygOku ygCizgi ygTarif ygUyar ygYerlestir ygListe ygUcGeri ygSec ygMesafe ygMesafeSoz ygSoyle ygSesBas ygSes yaGerek yerAdKisa',
   'ytYolNesne ytAdimYerleri ytListe ytNavBasla ytNavGun ytGecilenAt ytYenidenHesapla ytYeniYol ytDurakta ytDurakEkle ytHesapla ytHesap ytBenKonum',
-  'ytKalan ytKalanSn ytSurYaz cizgiYaz ytYolYaz ytYolOku ytSakla ytYerSakla ytUnut'
+  'ytKalan ytKalanSn ytSurYaz cizgiYaz ytYolYaz ytYolOku ytSakla ytYerSakla ytUnut ytDurakSira syYakin syParca',
+  'YTT ytDurakHesap ytTutHesap ytTutDene ytTutBoy ytTutYol ytTutSira ytTutKonum ytTutKoy ytTutDurak'
 ]
   .join(' ')
   .split(' ');
@@ -253,6 +254,59 @@ for (const [once, sonra] of [
   T.S.agYok = true;
   await T.sur([[2000, 0], [2000, 400]], 14); // prettier-ignore
   esit('hesaplanamayınca yazılır, eski yol sürer', [T.sozler(/hesaplanamadı/).length > 0, T.YT.hesapta, T.YT.nav], [true, 0, true]);
+}
+
+/* Eklenen durak yol üstündeki sırasına girer (v270): önünden önce geçilen önce gelir. v269'a dek hep varıştan hemen önceye konuyor, yol ilerideki
+   duraktan geri dönüyordu */
+{
+  const sira = (T, N, ad) => esit(ad, T.S.hesap[T.S.hesap.length - 1].slice(1), N.map(yer)),
+    B = [1000, 80],
+    O = [6000, 90],
+    I = [9000, 60],
+    V = [12000, 0];
+  // yola çıkmadan
+  let T = await telefon(A).basla([[-6000, 0], O, V]);
+  T.YT.nav = false;
+  await T.durakEkle(B);
+  sira(T, [B, O, V], 'önce geçilecek durak öne girer');
+  await T.durakEkle(I);
+  sira(T, [B, O, I, V], 'sonra geçilecek durak arkaya girer');
+  // yol hesaplanamadıysa yolu en az uzatan yere
+  T.S.agYok = true;
+  await T.durakEkle([3000, 50]);
+  T.S.agYok = false;
+  await T.durakEkle([8000, 50]);
+  sira(T, [B, [3000, 50], O, [8000, 50], I, V], 'yol bilinmezken en az dolaştıran sıraya girer');
+  // giderken: uğranan durak düşer, kalanların arasına girer
+  T = await telefon(A).basla([[-6000, 0], [-1500, 90], V]);
+  await T.sur([[-6000, 0], [2000, 0]], 16); // prettier-ignore
+  await T.durakEkle(I);
+  await T.durakEkle([4900, 40]);
+  sira(T, [[4900, 40], I, V], 'giderken eklenen durak öne girer, geçilen durak geri gelmez');
+  // gidip dönülen yol: durak gidişte geçilen yere, uzak durak geride kaldıysa dönüşe girer
+  T = await telefon(A).basla([[-6000, 0], [9000, 0], 'ben']); // prettier-ignore
+  await T.durakEkle([4900, 40]);
+  sira(
+    T,
+    [
+      [4900, 40],
+      [9000, 0],
+      [-6000, 0]
+    ],
+    'aynı yerden iki kez geçen yolda ilk geçiş'
+  );
+  T = await telefon(A).basla([[-6000, 0], [9000, 0], 'ben']); // prettier-ignore
+  await T.sur([[-6000, 0], [9000, 0]], 18, { dur: 5 }); // prettier-ignore
+  await T.sur([[9000, 0], [7000, 0]], 18); // prettier-ignore
+  await T.durakEkle([4900, 40]);
+  sira(
+    T,
+    [
+      [4900, 40],
+      [-6000, 0]
+    ],
+    'dönüşte eklenen durak dönüş yoluna girer'
+  );
 }
 
 /* Uygulama yolda kapanıp açıldı (511): sıradaki iş bir kez söylenir, gerisi hiç kapanmamış gibidir; yol yeniden hesaplanmaz.

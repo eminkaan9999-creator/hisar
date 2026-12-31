@@ -1349,14 +1349,34 @@ function yaYolHesap(A, P, sec) {
         const R = U.map(u => bul(u, C));
         return R.every(Boolean) ? R : null;
       },
+      /* seçenek yol, ilk yolla ortak olan çıkış ve giriş caddesinden de kaçıp ara sokaklara giriyordu (v270): ilk ve son 8 km'si (en çok onda
+         biri) kaçınmadan yeniden bulunur */
+      uclar = (L, u) => {
+        const boy = M => M.map(p => yaBoy(A, p.e) * Math.abs(p.b - p.a)),
+          X = Math.min(8000, boy(L).reduce((t, m) => t + m, 0) / 10),
+          sira = M => {
+            let t = 0;
+            return boy(M).findIndex(m => (t += m) >= X);
+          },
+          yer = (p, o) => [{ e: p.e, o, d: 0, y: p.b > p.a ? 1 : -1 }],
+          i = sira(L),
+          B = i < 0 ? null : bul([u[0], yer(L[i], L[i].b)]),
+          M = B ? B.concat(L.slice(i + 1)) : L,
+          j = M.length - 1 - sira(M.slice().reverse()),
+          S = j < M.length ? bul([yer(M[j], M[j].a), u[1]]) : null;
+        return S ? M.slice(0, j).concat(S) : M;
+      },
       otoN = [ustunde(parcalar, oto)];
     for (let k = 0; k < 2; k++) {
-      const R = ara(ceza);
+      let R = ara(ceza);
       if (!R) break;
-      const y = yaYolNesne(A, R, P);
-      if (ustunde(R, ceza) < y.distance * 0.75 && y.duration < Y[0].duration * 1.25) {
-        Y.push(y);
-        otoN.push(ustunde(R, oto));
+      for (const r of [R.map((L, i) => uclar(L, U[i])), R]) {
+        const y = yaYolNesne(A, (R = r), P);
+        if (ustunde(R, ceza) < y.distance * 0.75 && y.duration < Y[0].duration * 1.25) {
+          Y.push(y);
+          otoN.push(ustunde(R, oto));
+          break;
+        }
       }
       R.flat().forEach(p => ceza.add(p.e));
     }

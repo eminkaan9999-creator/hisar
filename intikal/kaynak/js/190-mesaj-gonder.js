@@ -13,7 +13,9 @@ const MSJ_BILDIRIM = {
   foto: 'Yeni fotoğraf (Konvoy)',
   ozel: 'Size özel yeni mesaj',
   ozelSes: 'Size özel sesli mesaj',
-  ozelFoto: 'Size özel fotoğraf'
+  ozelFoto: 'Size özel fotoğraf',
+  mola: 'Yeni mesaj: konvoyun mola yeri belli oldu',
+  molaYok: 'Yeni mesaj: konvoyun mola yeri kaldırıldı'
 };
 
 // Gönderen bilgisi (satıra yazılan): ad, kod, cihaz, açık anahtar
@@ -78,6 +80,7 @@ function msjBildir(a, hedef) {
     pushHedef(konumBildirimMetni(a), hedef ? { kime: [hedef.c] } : null);
     return;
   }
+  if (myMi(a.txt) && !hedef) return void pushHedef(/^☕ MOLA YERİ K/.test(a.txt) ? MSJ_BILDIRIM.molaYok : MSJ_BILDIRIM.mola);
   const tur = a.ses ? 'Ses' : a.foto ? 'Foto' : '';
   if (hedef) pushHedef(MSJ_BILDIRIM['ozel' + tur] || MSJ_BILDIRIM.ozel, { kime: [hedef.c] });
   else pushHedef(a.ses ? MSJ_BILDIRIM.ses : a.foto ? MSJ_BILDIRIM.foto : MSJ_BILDIRIM.metin);

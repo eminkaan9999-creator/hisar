@@ -328,7 +328,7 @@ function asYtSoz(k) {
   return !y
     ? ''
     : YT.nav
-      ? y.ad +
+      ? myAdSoz(y.ad) +
         (y.durak ? ' durağına ' : ' varış noktasına ') +
         asKm(y.m) +
         ' yol kaldı. Tahmini varış ' +
@@ -336,7 +336,7 @@ function asYtSoz(k) {
         ', yaklaşık ' +
         sureSoz(y.sn * 1000) +
         ' sonra.'
-      : y.ad + ' ' + asKm(y.m) + ', yaklaşık ' + sureSoz(y.sn * 1000) + ' sürer. Şimdi çıkılırsa varış ' + saatSoz(y.var) + '.';
+      : myAdSoz(y.ad) + ' ' + asKm(y.m) + ', yaklaşık ' + sureSoz(y.sn * 1000) + ' sürer. Şimdi çıkılırsa varış ' + saatSoz(y.var) + '.';
 }
 // Süren intikal yokken "ne kadar sürer", "yol kaç kilometre": hazır güzergahın, ana ekranda da yazan uzunluğu ve süresi (560)
 function asHazirSoz() {
@@ -362,7 +362,7 @@ const asYtOlmadi = () =>
     : asKonus((YT.durum === 'cevrimdisi' ? 'İnternet yok, yol' : 'Yol') + ' hesaplanamadı.', 4, { penceresiz: true });
 /* Sesle istenen yol ekrana gelince uzunluğu ve süresi okunur, "başlasın mı" diye sorulur: sürücü düğmeye uzanmasın (yol seçilirken ses düğmesi de
    ekranda değildir). Bu arada ekrana dokunan yolunu kendi seçiyordur, ona sorulmaz. soz: okunmakta olan söz */
-async function asYtSor(ham, soz) {
+async function asYtSor(ham, soz, yolu) {
   const tur = AS.aktif,
     varis = YT.n[YT.n.length - 1];
   let dokundu = false;
@@ -373,13 +373,26 @@ async function asYtSor(ham, soz) {
   removeEventListener('pointerdown', bak, true);
   if (tur !== AS.aktif || !asTurGecerli() || dokundu || !YT.acik || YT.nav || YT.n[YT.n.length - 1] !== varis) return;
   if (!hazir) return asYtOlmadi();
-  const y = asYtYer(''),
+  const secilmedi = yolu ? ysSec(yolu) : '', // "Ilgaz'a otoyoldan gidelim" (778)
+    y = asYtYer(''),
     r = YT.R[YT.sec],
     soru = YT.kon ? 'Yola çıkılsın mı?' : 'Yol tarifi başlasın mı?',
-    // hangi yol olduğu (310 hzYollar): "otoyoldan", "otoyolsuz"
-    yolu = YT.kon && YT.R.length > 1 ? ', ' + r.ad.replace(/ \(.*/, '').toLocaleLowerCase('tr-TR') : '';
+    yolAdi = YT.R.length > 1 ? ysAd(r) : ''; // "otoyoldan", "otoyolsuz"
   asOnaySor({ tip: 'yolaCik', yt: 1 }, ham, soru, y.ad + ' · ' + kmYaz(y.m) + ' · ' + sureY(y.sn), YT.kon ? 'Yola çık' : 'Başla');
-  return asKonus(y.ad + yolu + ' ' + asKm(y.m) + ', ' + sureSoz(y.sn * 1000) + '. Varış ' + saatSoz(y.var) + '. ' + soru, 0);
+  return asKonus(
+    (secilmedi && secilmedi + ' ') +
+      myAdSoz(y.ad) +
+      (yolAdi && ', ' + yolAdi) +
+      ' ' +
+      asKm(y.m) +
+      ', ' +
+      sureSoz(y.sn * 1000) +
+      '. Varış ' +
+      saatSoz(y.var) +
+      '. ' +
+      soru,
+    0
+  );
 }
 // Ekrandaki yol tarifini ya da hızlı konvoyu, düğmesine basılmış gibi başlatır
 async function asYtBasla() {

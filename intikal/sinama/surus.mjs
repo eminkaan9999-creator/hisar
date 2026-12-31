@@ -20,6 +20,15 @@
 //   sesle     ekrandaki yol tarifi ve hızlı konvoy sesle başlar, sorulur, biter; hazır güzergahın intikali yerlerine başlamaz
 //   vazgec    sesle başlatılan iş iptal edilir ya da soruya "hayır" denirse her şey eskisi gibi kalır: yön, biten intikal, izlenen konvoy
 //   devral    konvoyu devralan telefonun konumu gelmeden yürütenin takibi kapanmaz; konum izni verilmezse o sürdürür
+//   molayeri  komutanın bildirdiği mola yeri (js/455) yürütende ve katılan araçta bantta, listede, seste; orada iki dakika durunca mola başlar
+//   molakalkar mola yeri ne zaman kalkar: elle, geçilince, kalkınca, varınca, dönüşte; çekim yokken bildirilen sırada bekler
+//   ugra      sesle mola yeri (js/776): "nerede mola verelim", "Opet'te mola verelim", "mola yerini kaldır"; yürütenden ve komutandan
+//   ugradurak yol tarifi ekrandayken aynı sözler durak ekler, çıkarır; giderken yeni varış saatini söyler
+//   yolsec    yolu sesle seçme (js/778): "otoyola girmeyelim", "en kısa yoldan", "Batı'ya eski yoldan gidelim"
+//   yoltut    seçilen yol (js/513): durak eklenince, çıkarılınca, tesise girince, uygulama kapanınca aynı yol; başka yola geçen araç zorlanmaz
+//   yolkal    seçilen yolun öbür hâlleri: hızlı konvoyda durak, yoldan içerideki durak, kapalıyken girilen tesis, duraklı yolda sözle seçim, susan servis
+//   ugrahayir yapılmaması gerekenler: soruya "bildirme", türüyle vazgeçme, "mola yerini göster", giderken yeri bulunamayan mola
+//   onumde    "ileride ne var", "kaçta çıktık"; iki adımlı mesaj: "konvoya mesaj at", "Ne yazayım?" (js/779)
 //
 // Koş: node sinama/surus.mjs [--bolum=cevre,durak]   (bölümler ayrı süreçlerde, yan yana; ≈35 sn)
 // Eski kodla: KAYNAK=<başka sürümün kaynak/js klasörü> node sinama/surus.mjs
@@ -70,6 +79,8 @@ const gecmis = t =>
   });
 const KOY = (boylam, ad) => ({ ad, ll: [ESKI_ENLEM, boylam] });
 const CABUK = { hiz: 27, adim: 20 }; // yolun kendisi sınanmıyorsa: seyrek konum, daha kısa sınama
+// Yolun m. metresinden n metre kuzeyde (batıya gidişte sağda) bir yer
+const yaninda = (m, n) => [yer(DUZ, m).ll[0] + n / 111320, yer(DUZ, m).ll[1]];
 const hatasiz = (...T) => T.forEach(t => dogrula(!t.S.hata.length, t.ad + ': ' + t.S.hata.slice(0, 2).join(' | ').slice(0, 500)));
 
 /** Asistanın dedikleri (window.__de: okunan söz) toplanır. Düzenekte onay() hep "evet"tir; burada uygulamanın kendi sorusu çıkar */
@@ -84,6 +95,42 @@ async function soyle(d, t, soz, sn = 3) {
   t.e('window.__de = []; void asIsle(' + JSON.stringify(soz) + ', { sesli: true })');
   await d.ilerlet(sn * 1000);
   return j(t, 'window.__de');
+}
+/* Yer listesi (js/516) bu düzenekte yoktur: DUZ yolun yanında uydurma yerler [metre, kaç metre kuzeyinde, ad, marka, tür]; yoldan 28 km
+   içeride Karaağaç */
+const YERLER = [
+  [12000, 80, 'Opet · Dereköy', 'Opet', 'fuel'],
+  [24000, 60, 'Shell · Karataş', 'Shell', 'fuel'],
+  [30000, -70, 'Örnek Dinlenme Tesisi', '', 'services'],
+  [38000, 90, 'Çınar Lokantası', '', 'restaurant'],
+  [45000, 60, 'Opet · Kuyubaşı', 'Opet', 'fuel'],
+  [62000, 70, 'Tepe Tesisleri', '', 'services']
+];
+function yerKur(t) {
+  const P = YERLER.map(([m, n, ad, marka, tur]) => ({ ll: yaninda(m, n), ad, marka, tur, yan: n > 0 ? 1 : -1 }));
+  t.e(`window.__yer = ${JSON.stringify(P)};
+    yvMarka = async q => (window.__yer.find(p => p.marka && asSade(p.marka) === asSade(q)) || {}).marka || '';
+    yvYol = async (G, C, a, b, T, op) => window.__yer
+      .map(p => Object.assign({}, p, yoldakiYer({ G, C, a }, p.ll)))
+      .filter(p => (!T || !T.length || T.includes(p.tur)) && p.d >= a && p.d <= b && p.off < 400 && (!(op && op.marka) || p.marka === op.marka))
+      .sort((x, y) => x.d - y.d);
+    asYerBul = async h => ({ karaagac: { ad: 'Karaağaç', ll: [39.95, 34.1] }, bati: { ad: 'Batı', ll: ${JSON.stringify(BATI)} } })[asSade(h)] || null;
+    void 0`);
+}
+// Asistanın ekranda bekleyen sorusunun düğmeleri; soru yoksa ''
+const asSoru = t => t.e('AS.onay ? AS.onay.sec.join("|") : AS.bekle ? "sayım" : ""');
+/** Sesle söyler, 25 m/sn giden aracın konumu her saniye gelir (m: o anki yeri; hiz 0: duruyor). Asistanın dedikleri "|" ile ayrı */
+async function giderkenSoyle(d, t, soz, yol, sn = 5, hiz = 25) {
+  t.e('window.__de = []; void asIsle(' + JSON.stringify(soz) + ', { sesli: true })');
+  for (let i = 0; i < sn; i++) {
+    yol.m += hiz;
+    t.konumVer(yer(DUZ, yol.m).ll, { sp: hiz, yon: 270 });
+    await d.ilerlet(1000);
+  }
+  return j(t, 'window.__de')
+    .map(x => x.trim())
+    .filter(x => !/(aranıyor…|hesaplanıyor\.)$/.test(x))
+    .join('|');
 }
 /** Telefon, sorulduktan ms sonra konum iznini reddeder */
 function konumReddi(t, ms) {
@@ -106,6 +153,16 @@ async function yolaCik(d, t) {
   for (let i = 0; i < 60 && t.e('watchId == null'); i++) await d.ilerlet(500);
   await p;
 }
+// Konvoyun mola yeri (455): bildirir, telefondaki hâlini "ad|km. si|kalan km|yanı" diye verir; bandın yazdığı
+async function molaYeri(d, t, ll, ad, kaldir) {
+  const g = t.e('myBildir(' + JSON.stringify({ ll, ad }) + ', ' + !!kaldir + ')');
+  await d.ilerlet(9000);
+  return g;
+}
+const molaYerim = t =>
+  t.e('(() => { const y = myYer(), k = m => Math.round(m / 1000); return y ? [y.ad, k(y.d), k(y.m), y.yan].join("|") : "yok" })()');
+const bantta = t => t.e('["ybKm", "ybAd", "ybAlt"].map(k => $(k).textContent).join(" / ")');
+
 /** Düzenleyicideki "Durak ekle" ve "Kaydet" */
 async function durakEkle(d, t, ll, ad) {
   const p = t.e(
@@ -600,7 +657,7 @@ const BOLUM = {
       await sor(x, /^Hareket edince “yola çık” deyin\.$/, '');
     await sor('dün yola çıktık', /^İntikali başlatmak için “yola çık” deyin\.$/, '');
     // sesle istenen yol tarifi: süresi okunur, başlasın mı diye sorulur
-    const SORU = /^Batı 1\d\d kilometre, 1 saat .+\. Varış saat \d\d\.\d\d\. Yol tarifi başlasın mı\?$/;
+    const SORU = /^Batı, otoyoldan 1\d\d kilometre, 1 saat .+\. Varış saat \d\d\.\d\d\. Yol tarifi başlasın mı\?$/;
     await sor("Batı'ya yol tarifi", SORU, 'tarif ekranı soru', 10);
     // koşullu "evet" evet değildir: soru yinelenir
     for (const x of ['tamam ama sonra', 'evet on dakika sonra']) await sor(x, SORU, 'tarif ekranı soru');
@@ -833,6 +890,841 @@ const BOLUM = {
       hatasiz(A, Z);
     }
     return 'devir ilk konumla olur: izin verilmezse yürüten sürdürür, konum geç gelirse aradaki geçişler de alınır';
+  },
+
+  async molayeri() {
+    const { d, A, Z } = await kur(),
+      AD = 'Opet · Dereköy';
+    await yolaCik(d, A);
+    await sur(d, A, DUZ, { a: 8000, hiz: 20, adim: 5 });
+    // konvoya katılan araç iki kilometre geriden gelir: uzaklıklar kendi yerine göredir
+    const B = d.ac('katılan', {
+        profil: KISILER.surucu,
+        konum: yer(DUZ, 6000).ll,
+        depo: { it_arac: { plaka: '000 777', tip: 'Transit', tur: 'konvoy' }, it_izle: 0 }
+      }),
+      her = m => {
+        const y = yer(DUZ, Math.max(0, m - 2000));
+        B.konumVer(y.ll, { sp: 20, yon: y.yon });
+      },
+      git = (dan, a, adim = 2) => sur(d, A, DUZ, { dan, a, hiz: 20, adim, her });
+    await d.ilerlet(6000);
+    await B.e('aracBasla()');
+    await git(8000, 9000);
+    // güzergahı düzenleme bölümü kapalı olan sürücü mola yeri de bildirmez; yürüten ve komutan bildirir
+    const yetki = [A, Z, B].map(
+      t => +t.e('(() => { const b = $("bDuzenle"), h = b.hidden; b.hidden = true; const y = myYetki(); b.hidden = h; return y; })()')
+    );
+    dogrula(Z.e('!!CS.izle') && String(yetki) === '1,1,0', 'mola yerini kim bildirir (yürüten, komutan, sürücü): ' + yetki);
+    A.e('window.__bil = []; { const o = bildirimGonder; bildirimGonder = (m, k) => { window.__bil.push(m); return o(m, k); }; }');
+    dogrula((await molaYeri(d, Z, yaninda(20000, 80), AD)) === 1, 'bildirim gitmeli: ' + yazilar(Z));
+    dogrula(
+      molaYerim(Z) === AD + '|20|11|sağda' && /^11 km \/ Opet · Dereköy \/ mola$/.test(bantta(Z)),
+      'bildiren komutanda hemen görünmeli: ' + molaYerim(Z) + ' · ' + bantta(Z)
+    );
+    await git(9000, 10000);
+    dogrula(
+      molaYerim(A) === AD + '|20|10|sağda' && molaYerim(B) === AD + '|20|12|sağda',
+      'yürüten ' + molaYerim(A) + ', katılan ' + molaYerim(B)
+    );
+    for (const [t, km] of [
+      [A, 10],
+      [B, 12]
+    ]) {
+      dogrula(bantta(t) === km + ' km / ' + AD + ' / mola', t.ad + ' bandı: ' + bantta(t));
+      t.e('document.body.classList.remove("panel-kucuk"); noktaListYaz()');
+      const L_ = t.e('$("noktaList").innerHTML.replace(/<[^>]*>/g, " ")').replace(/\s+/g, ' ');
+      dogrula(/Kocapınar.*Mola Opet · Dereköy ~\d\d\.\d\d.*Tepeören/.test(L_), t.ad + ' listesi: ' + L_);
+      const soz = j(t, 'window.__soz').filter(x => /mola yeri/i.test(x));
+      dogrula(soz.length === 1 && /^Konvoyun mola yeri, Opet, Dereköy\. 1[0-3] km ileride$/.test(soz[0]), t.ad + ' haberi: ' + soz);
+      t.e('window.__soz = []');
+    }
+    dogrula(
+      !j(Z, 'window.__soz || []').some(x => /mola yeri/i.test(x)),
+      'bildiren telefon kendi haberini okumaz: ' + j(Z, 'window.__soz || []')
+    );
+    // yaklaşırken üç söz, orada iki dakika durunca mola: "duraklama" değil, verilmiş moladır
+    const YAKIN = ['5 kilometre sonra mola yeri, Opet, Dereköy', '1 kilometre sonra mola yeri', 'Mola yeri az ileride, sağda'],
+      dedi = t => j(t, 'window.__soz').filter(x => /mola yeri/i.test(x));
+    await git(10000, 20000);
+    dogrula(String(dedi(A)) === String(YAKIN) && dedi(B).length === 1, 'yaklaşırken: ' + dedi(A) + ' · katılan: ' + dedi(B));
+    for (let m = 18000; m <= 20000; m += 40) {
+      A.konumVer(yaninda(20000, 80), { sp: 0 });
+      B.konumVer(yer(DUZ, m).ll, { sp: 20, yon: 270 });
+      await d.ilerlet(2000);
+    }
+    dogrula(String(dedi(B)) === String(YAKIN), 'katılan araç kendi yerine göre duyar: ' + dedi(B));
+    const dur = async sn => {
+      for (let i = 0; i < sn; i += 10) {
+        A.konumVer(yaninda(20000, 80), { sp: 0 });
+        B.konumVer(yaninda(20000, 60), { sp: 0 });
+        await d.ilerlet(10000);
+      }
+    };
+    await dur(60);
+    const mola = t => j(t, 'EV.filter(e => e.t === "mx").map(e => [e.oto || 0, e.bit ? 1 : 0])');
+    dogrula(JSON.stringify(mola(A)) === '[[0,0]]' && A.e('!!yolMola()'), 'iki dakika durunca mola başlamalı: ' + JSON.stringify(mola(A)));
+    dogrula(
+      j(A, 'window.__bil').some(x => /^Konvoy saat \d\d\.\d\d’\S+ .* mola vermiştir\.$/.test(x)),
+      '"duraklama" değil "mola" bildirilmeli: ' + j(A, 'window.__bil')
+    );
+    dogrula(/^Molada \//.test(bantta(A)) && /^Molada \//.test(bantta(Z)), 'bant molada: ' + bantta(A) + ' · ' + bantta(Z));
+    // kalkınca iş bitmiştir: iki telefonda da kalkar
+    await git(20000, 24000, 5);
+    for (const t of [A, Z, B])
+      dogrula(molaYerim(t) === 'yok' && !/ mola$/.test(bantta(t)), t.ad + ': moladan sonra ' + molaYerim(t) + ' · ' + bantta(t));
+    dogrula(JSON.stringify(mola(A)) === '[[0,1]]', 'mola kapanmalı: ' + JSON.stringify(mola(A)));
+    // son moladan iki buçuk saat sonra mola önerilir; önde tesis varsa oradan seçilir, mola yeri bildirilmişse önerilmez
+    A.e('{ const o = raporVeri; raporVeri = () => Object.assign({}, o(), { ml: [{ bit: Date.now() - 2.5 * 3600e3 }], t0: 0 }); }');
+    const oneri = (ne, beklenen) => {
+      const x = A.e('onerHesap().filter(x => /mola/.test(x.ad)).map(x => [x.ad, x.alt, x.m].join(" / ")).join(" | ")');
+      dogrula(x === beklenen, ne + ' öneri: ' + x + ', beklenen ' + beklenen);
+    };
+    oneri(
+      'yer listesi yokken',
+      '2 saattir mola verilmedi / Mola önerilir · başlatmak için dokunun / 2 saattir mola verilmedi · mola önerilir'
+    );
+    A.e(
+      'POI.K.set(guzYol().im, [{ tur: "services", ad: "Örnek Dinlenme Tesisi", ll: ' +
+        JSON.stringify(yaninda(36000, 80)) +
+        ', d: guzYol().a + 12000, off: 80 }])'
+    );
+    oneri(
+      'önde tesis varken',
+      '2 saattir mola verilmedi / Önünüzdeki tesislerden seçin / 2 saattir mola verilmedi · Örnek Dinlenme Tesisi 12 km ileride'
+    );
+    await molaYeri(d, A, yaninda(36000, 80), 'Örnek Dinlenme Tesisi');
+    oneri('mola yeri bildirilince', '');
+    hatasiz(A, Z, B);
+    return 'bildirilen mola yeri bütün telefonlarda bantta, listede ve seste; katılan araç kendi yerine göre; iki dakika durunca mola; öneri';
+  },
+
+  async molakalkar() {
+    // yola çıkmadan bildirilir; yürüten değiştirir; elle kaldırılır
+    let { d, A, Z } = await kur();
+    await molaYeri(d, Z, yaninda(30000, 50), 'Yeşiltepe Tesisi');
+    await d.ilerlet(60000);
+    dogrula(molaYerim(A) === 'Yeşiltepe Tesisi|30|30|sağda', 'yola çıkmadan bildirilen: ' + molaYerim(A));
+    await yolaCik(d, A);
+    await sur(d, A, DUZ, { a: 3000, ...CABUK });
+    dogrula(molaYerim(A) === 'Yeşiltepe Tesisi|30|27|sağda', 'yola çıkınca durmalı: ' + molaYerim(A));
+    await molaYeri(d, A, yaninda(40000, -60), 'Karataş Tesisi');
+    await d.ilerlet(20000);
+    for (const t of [A, Z])
+      dogrula(/^Karataş Tesisi\|40\|3[67]\|solda$/.test(molaYerim(t)), t.ad + ': son bildirilen geçerlidir: ' + molaYerim(t));
+    await molaYeri(d, Z, yaninda(40000, -60), 'Karataş Tesisi', 1);
+    await sur(d, A, DUZ, { dan: 3000, a: 5000, ...CABUK });
+    for (const t of [A, Z]) dogrula(molaYerim(t) === 'yok', t.ad + ': kaldırılınca ' + molaYerim(t));
+    dogrula(j(A, 'window.__soz').includes('Mola yeri kaldırıldı'), 'kaldırıldığı söylenmeli: ' + j(A, 'window.__soz').slice(-3));
+
+    // durmadan geçilen yer kalkar; uygulama kapanıp açılsa da sıradaki durur
+    await molaYeri(d, A, yaninda(12000, 60), 'Dereköy Tesisi');
+    await sur(d, A, DUZ, { dan: 5000, a: 12700, hiz: 25, adim: 5 });
+    dogrula(molaYerim(A) === 'yok' && / varış$/.test(bantta(A)), 'geçilen yer: ' + molaYerim(A) + ' · ' + bantta(A));
+    await molaYeri(d, A, yaninda(40000, 1200), 'Kuyubaşı');
+    A = await d.yenile(A);
+    await d.ilerlet(6000);
+    await sur(d, A, DUZ, { dan: 12700, a: 14000, hiz: 25, adim: 5 });
+    dogrula(molaYerim(A) === 'Kuyubaşı|40|26|sağda', 'yeniden açılan uygulamada: ' + molaYerim(A));
+
+    // çekim yokken bildirilen, sırada bekler: bu telefonda hemen, öbürlerinde bağlantı gelince; o arada yazılan daha yeniyse o geçerlidir
+    A.o.cevrim = false;
+    const gitti = molaYeri(d, A, yaninda(50000, 40), 'Birinci');
+    dogrula((await gitti) === 2 && molaYerim(A).startsWith('Birinci|50'), 'çekim yokken: ' + (await gitti) + ' ' + molaYerim(A));
+    dogrula(/bağlantı gelince konvoya bildirilecek$/.test(yazilar(A).pop()), '"bildirildi" denmemeli: ' + yazilar(A).pop());
+    for (let i = 0; i < 5; i++) {
+      A.konumVer(yer(DUZ, 14000).ll, { sp: 0 });
+      await d.ilerlet(40000);
+    }
+    await molaYeri(d, Z, yaninda(60000, 40), 'İkinci');
+    A.o.cevrim = true;
+    A.e('window.dispatchEvent(new Event("online"))');
+    await sur(d, A, DUZ, { dan: 14000, a: 18000, hiz: 25, adim: 10 });
+    for (const t of [A, Z]) dogrula(molaYerim(t).startsWith('İkinci|60'), t.ad + ': sonra yazılan geçerlidir: ' + molaYerim(t));
+    const okunan = (t, rx) => j(t, 'window.__soz || []').filter(x => rx.test(x));
+    dogrula(!okunan(Z, /Birinci/).length, 'geç gelen eski bildirim, konvoyun mola yeri diye okunmamalı: ' + okunan(Z, /Birinci/));
+
+    // çekim yokken eskisini kaldırmak, o arada bildirilen yenisini kaldırmaz; geç gelen kaldırma mola yeri gibi okunmaz
+    A.o.cevrim = false;
+    await d.ilerlet(30000);
+    await molaYeri(d, Z, yaninda(70000, 40), 'Üçüncü');
+    for (let i = 0; i < 4; i++) {
+      A.konumVer(yer(DUZ, 18000).ll, { sp: 0 });
+      await d.ilerlet(40000);
+    }
+    Z.e('window.__soz = []; 0');
+    await molaYeri(d, A, yaninda(60000, 40), 'İkinci', 1);
+    for (let i = 0; i < 4; i++) {
+      A.konumVer(yer(DUZ, 18000).ll, { sp: 0 });
+      await d.ilerlet(40000);
+    }
+    A.o.cevrim = true;
+    A.e('window.dispatchEvent(new Event("online"))');
+    await sur(d, A, DUZ, { dan: 18000, a: 22000, hiz: 25, adim: 10 });
+    for (const t of [A, Z])
+      dogrula(molaYerim(t).startsWith('Üçüncü|70'), t.ad + ': geç gelen kaldırma yenisini kaldırmaz: ' + molaYerim(t));
+    dogrula(!okunan(Z, /İkinci|kaldırıldı/).length, 'geç gelen kaldırma okunmamalı: ' + okunan(Z, /İkinci|kaldırıldı/));
+
+    // varınca kalkar; dönüşte gidişinki görünmez, dönüşte bildirilen dönüşündür
+    await sur(d, A, DUZ, { dan: 22000, ...CABUK });
+    for (let i = 0; i < 4; i++) {
+      A.konumVer(BATI, { sp: 0 });
+      await d.ilerlet(10000);
+    }
+    for (const t of [A, Z]) dogrula(t.e('varisVar()') && molaYerim(t) === 'yok', t.ad + ': varınca ' + molaYerim(t));
+    if (A.e('watchId != null')) A.e('startStop()');
+    await d.ilerlet(20000);
+    A.konumVer(BATI, { sp: 0 });
+    A.e("yonSec('D')");
+    await d.ilerlet(4000);
+    A.konumVer(BATI, { sp: 0 });
+    await yolaCik(d, A);
+    const D = cizgi([BATI, DOGU]);
+    await sur(d, A, D, { a: 3000, hiz: 25, adim: 10 });
+    for (const t of [A, Z]) dogrula(t.e('yon') === 'D' && molaYerim(t) === 'yok', t.ad + ' dönüşte: ' + t.e('yon') + ' ' + molaYerim(t));
+    await molaYeri(d, Z, yaninda(60000, 40), 'Taşköprü Tesisi');
+    await d.ilerlet(20000);
+    for (const t of [A, Z]) dogrula(/^Taşköprü Tesisi\|43\|40\|solda$/.test(molaYerim(t)), t.ad + ' dönüşünki: ' + molaYerim(t));
+    hatasiz(A, Z);
+    return 'elle, geçilince, varınca ve dönüşte kalkar; çekimsiz bildirilen bekler, sonra yazılan geçerlidir';
+  },
+
+  async ugra() {
+    // yola çıkmadan ve kalkışta "mola yeri nerede": güzergahta işaretli durak söylenir
+    for (const [noktalar, ne] of [
+      [
+        [UCLAR[0], [...ILICA.slice(0, 6), 1], UCLAR[1]],
+        /^Sıradaki mola yeri YKN-2 Ilıca; 4\d kilometre kaldı, tahmini varış saat \d\d\.\d\d\.$/
+      ],
+      [UCLAR, /^Güzergahta mola yeri işaretli değil\.$/]
+    ]) {
+      const { d, A } = await kur({ noktalar, komutan: 0 });
+      sesliKur(A);
+      for (const yolda of [0, 1]) {
+        if (yolda) await yolaCik(d, A);
+        A.konumVer(DOGU, { sp: 0 });
+        const de = (await soyle(d, A, 'mola yeri nerede', 4)).join('|');
+        dogrula(ne.test(de), (yolda ? 'kalkışta' : 'yola çıkmadan') + ' "mola yeri nerede": ' + de);
+      }
+    }
+    const { d, A, Z } = await kur(),
+      yol = { m: 20000 };
+    for (const t of [A, Z]) {
+      yerKur(t);
+      sesliKur(t);
+    }
+    await yolaCik(d, A);
+    await sur(d, A, DUZ, { a: 20000, ...CABUK });
+    // söz söylenir; dedikleri ne'ye uymalı, sonra ekrandaki soru s, iki telefondaki mola yeri y olmalı
+    const sor = async (t, soz, ne, s = '', y = null, sn) => {
+      const de =
+        t === A ? await giderkenSoyle(d, A, soz, yol, sn) : (await soyle(d, t, soz, sn || 4)).filter(x => !/aranıyor…$/.test(x)).join('|');
+      dogrula(ne.test(de), t.ad + ' "' + soz + '": ' + de);
+      dogrula(asSoru(t) === s, t.ad + ' "' + soz + '" sonrası soru: ' + asSoru(t) + ', beklenen ' + s);
+      if (y == null) return;
+      for (let i = 0; i < 20 && t !== A; i++) await d.ilerlet(1000);
+      await sur(d, A, DUZ, { dan: yol.m, a: (yol.m += 500), hiz: 25, adim: 1 });
+      for (const x of [A, Z])
+        dogrula(molaYerim(x).split('|')[0] === y, x.ad + ', "' + soz + '" sonrası mola yeri: ' + molaYerim(x) + ', beklenen ' + y);
+    };
+    const BILDIR = 'Bildir|Vazgeç';
+    // yeri uygulama önerir; beğenilmezse sıradaki tesis
+    await sor(
+      A,
+      'nerede mola verelim',
+      /^Örnek Dinlenme Tesisi, 10 kilometre ileride, varış saat \d\d\.\d\d\. Mola yeri olarak konvoya bildirilsin mi\?$/,
+      BILDIR
+    );
+    await sor(A, 'başka yer öner', /^Tepe Tesisleri, 42 kilometre ileride, .* bildirilsin mi\?$/, BILDIR);
+    // sorunun üstüne başka yer söylenirse o yer: "olsun" soruya evet sayılmaz
+    await sor(
+      A,
+      'Opet olsun',
+      /^Mola yeri Opet, Kuyubaşı, 2\d kilometre ileride\. Konvoya bildirilecek\. Vazgeçmek için/,
+      'sayım',
+      null,
+      2
+    );
+    await sor(A, 'Opet değil Shell olsun', /^Mola yeri Shell, Karataş, \d.* Konvoya bildirilecek\. Vazgeçmek için/, 'sayım', null, 2);
+    await sor(A, 'vazgeç', /^İptal edildi\.$/, '', 'yok');
+    // yeri söylenen mola: beş saniyelik geri sayım, iptal edilmezse bildirilir
+    await sor(
+      A,
+      "Opet'te mola verelim",
+      /^Mola yeri Opet, Kuyubaşı, 2[45] kilometre ileride\. Konvoya bildirilecek\. Vazgeçmek için/,
+      'sayım',
+      null,
+      2
+    );
+    await sor(A, 'iptal', /^İptal edildi\.$/, '', 'yok');
+    await sor(A, "Shell'e uğrayalım", /^Shell, Karataş, \d(,\d)? kilometre ileride, varış .*bildirilsin mi\?$/, BILDIR);
+    await sor(A, 'evet', /^Mola yeri konvoya bildirildi\.$/, '', 'Shell · Karataş');
+    for (const t of [A, Z])
+      await sor(t, 'mola yeri nerede', /^Mola yeri Shell, Karataş, \d.* ileride, sağda; varış saat \d\d\.\d\d\. Henüz mola verilmedi\.$/);
+    // bildirimin koordinatı okunmaz
+    await sor(Z, 'son mesajı oku', /^Son mesajlar\. (?!.*(konum|\d{2}\.\d{5})).*MOLA YERİ: Shell · Karataş – /);
+    // bildirilenin yerine başkası: sorulmaz, geri sayımla değişir
+    await sor(
+      A,
+      "Shell yerine Opet'e uğrayalım",
+      /^Mola yeri Opet, Kuyubaşı, .*bildirilecek\..*\|Mola yeri konvoya bildirildi\.$/,
+      '',
+      'Opet · Kuyubaşı',
+      9
+    );
+    // komutanın telefonundan
+    await sor(
+      Z,
+      'mola yeri Tepe Tesisleri olsun',
+      /^Mola yeri Tepe Tesisleri, \d\d kilometre ileride\. Konvoya bildirilecek\..*\|Mola yeri konvoya bildirildi\.$/,
+      '',
+      'Tepe Tesisleri',
+      9
+    );
+    // yol üstünde olmayan yer, varıştan sonraki saat, bilgi sorusu: mola yeri değişmez
+    await sor(A, "Karaağaç'ta mola verelim", /^Karaağaç yolunuzdan 28 kilometre uzakta; mola yeri yolun üstünde olmalı\.$/);
+    await sor(A, "8'de mola verelim", /^Ondan önce varılacak: varışa \d\d kilometre yol var\.$/);
+    await sor(A, "Çınar Lokantası'na ne kadar var", /^Çınar Lokantası, 1\d kilometre ileride, varış saat \d\d\.\d\d\.$/);
+    await sor(A, 'oraya kaçta varırız', /^Çınar Lokantası, 1\d kilometre ileride, varış/, '', 'Tepe Tesisleri');
+    await sor(A, "Keskin'de mola verelim", /^Keskin bulunamadı\.$/);
+    await sor(A, 'mola yerini kaldır', /^Mola yeri Tepe Tesisleri kaldırılacak\. .*\|Mola yeri kaldırıldı\.$/, '', 'yok', 9);
+    // önerilen yer "orası olsun" ile de alınır; "burası" aracın bulunduğu yerdir
+    await sor(A, 'nerede mola verelim', /^\S.* kilometre ileride, .* bildirilsin mi\?$/, BILDIR);
+    const oneri = A.e('AU.son.ad');
+    await sor(A, 'orası olsun', /^Mola yeri .* Konvoya bildirilecek\..*\|Mola yeri konvoya bildirildi\.$/, '', oneri, 9);
+    await sor(Z, 'mola yerini kaldır', new RegExp('^Mola yeri .* kaldırılacak\\..*\\|Mola yeri kaldırıldı\\.$'), '', 'yok', 9);
+    const burasi = yol.m;
+    await sor(
+      A,
+      'mola yeri burası olsun',
+      /^Mola yeri .*, hemen yanınızda\. Konvoya bildirilecek\..*\|Mola yeri konvoya bildirildi\.$/,
+      '',
+      null,
+      9
+    );
+    // komutanın telefonu mesajları 15 saniyede bir okur
+    for (let i = 0; i < 18; i++) {
+      A.konumVer(yer(DUZ, yol.m).ll, { sp: 0 });
+      await d.ilerlet(1000);
+    }
+    for (const t of [A, Z]) {
+      const m = t.e('(x => (x && !x.kal ? yoldakiYer(guzYol(), x.ll).d : -1))(MY.x)');
+      dogrula(Math.abs(m - burasi) < 400, t.ad + ' "mola yeri burası": ' + Math.round(m) + '. metre, araç ' + burasi + '. metredeydi');
+    }
+    hatasiz(A, Z);
+    return 'önerir, sorar, geri sayar; yürüten ve komutan sesle bildirir, değiştirir, kaldırır; yol üstünde olmayan yer alınmaz';
+  },
+
+  async ugradurak() {
+    const { d, A } = await kur({ komutan: 0 }),
+      yol = { m: 20000 },
+      dur = async n => {
+        for (let i = 0; i < n; i++) {
+          A.konumVer(yer(DUZ, yol.m).ll, { sp: 0 });
+          await d.ilerlet(1000);
+        }
+      },
+      noktalar = () => A.e('YT.n.slice(1, -1).map(x => x.ad).join(" > ")');
+    yerKur(A);
+    sesliKur(A);
+    await dur(1);
+    A.e('ytAc({ ad: "Taşköprü", ll: ' + JSON.stringify(yer(DUZ, 100000).ll) + ' })');
+    await dur(8);
+    A.e('ytSec(1)'); // eski yol
+    await dur(4);
+    let hiz = 0;
+    const sor = async (soz, ne, s, n, sn = 7) => {
+      const de = await giderkenSoyle(d, A, soz, yol, sn, hiz);
+      dogrula(ne.test(de), '"' + soz + '": ' + de);
+      dogrula(asSoru(A) === s, '"' + soz + '" sonrası soru: ' + asSoru(A) + ', beklenen ' + s);
+      dogrula(noktalar() === n, '"' + soz + '" sonrası duraklar: ' + noktalar() + ', beklenen ' + n);
+    };
+    // hazırlanırken: durak eklenir, başlasın mı diye sorulur; yoldan uzak yer önce sorulur, varış saati söylenmez
+    const EKLE = 'Durak ekle|Vazgeç',
+      BASLA = 'Başla|Vazgeç';
+    await sor(
+      "Opet'e uğrayalım",
+      /^Durak eklendi: Opet, Kuyubaşı\.\|Taşköprü 80 kilometre, .*Yol tarifi başlasın mı\?$/,
+      BASLA,
+      'Opet · Kuyubaşı'
+    );
+    await sor(
+      "Karaağaç'a uğrayalım",
+      /^Karaağaç, 13 kilometre ileride, yoldan 28 kilometre içeride\. Durak eklensin mi\?$/,
+      EKLE,
+      'Opet · Kuyubaşı'
+    );
+    await sor('evet', /^Durak eklendi: Karaağaç\.\|Taşköprü 9\d kilometre, /, BASLA, 'Karaağaç > Opet · Kuyubaşı');
+    await sor("Karaağaç'tan vazgeç", /^Karaağaç durağı çıkarıldı\.$/, '', 'Opet · Kuyubaşı');
+    // yolun ucunun çok ötesindeki yer "hemen yanınızda" değildir (yolun en yakın noktası bulunulan yer çıkıyordu)
+    A.e('{ const o = asYerBul; asYerBul = async h => (/ku[sş][cç]al/i.test(h) ? { ad: "Kuşçalı", ll: [39.7, 41.2] } : o(h)); }');
+    await sor("Kuşçalı'ya uğrayalım", /^Kuşçalı, yolunuzdan 5\d\d kilometre uzakta\. Durak eklensin mi\?$/, EKLE, 'Opet · Kuyubaşı');
+    await sor('hayır', /^Tamam, yapmıyorum\.$/, '', 'Opet · Kuyubaşı');
+    // giderken: "mola verelim" de duraktır (konvoy yok), yeni varış saati söylenir
+    A.e('ytNavBasla(2)');
+    hiz = 20;
+    await giderkenSoyle(d, A, 'saat kaç', yol, 8, hiz);
+    await sor(
+      'nerede mola verelim',
+      /^Örnek Dinlenme Tesisi, 9(,\d)? kilometre ileride, varış saat .*Durak eklensin mi\?$/,
+      EKLE,
+      'Opet · Kuyubaşı'
+    );
+    await sor(
+      'evet',
+      /^Durak eklendi: Örnek Dinlenme Tesisi\. Yeni varış saati \d\d\.\d\d\.$/,
+      '',
+      'Örnek Dinlenme Tesisi > Opet · Kuyubaşı'
+    );
+    await sor(
+      'mola yeri nerede',
+      /^Örnek Dinlenme Tesisi durağına [89](,\d)? kilometre yol kaldı\. /,
+      '',
+      'Örnek Dinlenme Tesisi > Opet · Kuyubaşı'
+    );
+    // durak başkasıyla değişir; yeni yer yolda yoksa eskisi kalır
+    await sor(
+      'Opet yerine Çınar Lokantası olsun',
+      /^Durak değişti: Çınar Lokantası\. Yeni varış saati \d\d\.\d\d\.$/,
+      '',
+      'Örnek Dinlenme Tesisi > Çınar Lokantası'
+    );
+    await sor("Çınar Lokantası'ndan vazgeç Aytemiz'e uğrayalım", /^Aytemiz bulunamadı\.$/, '', 'Örnek Dinlenme Tesisi > Çınar Lokantası');
+    await sor(
+      "Çınar Lokantası'ndan vazgeç Opet'e uğrayalım",
+      /^Durak değişti: Opet, Kuyubaşı\. Yeni varış saati \d\d\.\d\d\.$/,
+      '',
+      'Örnek Dinlenme Tesisi > Opet · Kuyubaşı'
+    );
+    // yalnız türü söylenince o türden durak çıkar; "mola yerini göster" durak eklemez
+    const IKISI = 'Örnek Dinlenme Tesisi > Opet · Kuyubaşı';
+    await sor('lokantaya uğramayalım', /^Tamam, uğranmayacak\.$/, '', IKISI);
+    await sor('mola yerini göster', /./, '', IKISI);
+    await sor('son durağı sil', /^Opet, Kuyubaşı durağı çıkarıldı\. Yeni varış saati /, '', 'Örnek Dinlenme Tesisi');
+    await sor("Opet'e uğrayalım", /^Durak eklendi: Opet, Kuyubaşı\. Yeni varış saati /, '', IKISI);
+    await sor('iki durağı da sil', /çıkarıldı\. Yeni varış saati /, '', '');
+    await sor("Örnek Dinlenme Tesisi'ne uğrayalım", /^Durak eklendi: Örnek Dinlenme Tesisi\. /, '', 'Örnek Dinlenme Tesisi');
+    await sor("Opet'e uğrayalım", /^Durak eklendi: Opet, Kuyubaşı\. /, '', IKISI);
+    await sor('Opet durağını sil', /^Opet, Kuyubaşı durağı çıkarıldı\. Yeni varış saati /, '', 'Örnek Dinlenme Tesisi');
+    await sor('durağı sil', /^Örnek Dinlenme Tesisi durağı çıkarıldı\. Yeni varış saati /, '', '');
+    await sor('durağı sil', /^Yolda durak yok\.$/, '', '');
+    dogrula(A.e('YT.nav && watchId == null'), 'yol tarifi sürmeli, intikal başlamamalı');
+    hatasiz(A);
+    return 'yol tarifinde aynı sözler durak ekler, çıkarır; giderken yeni varış saati söylenir';
+  },
+
+  async yolsec() {
+    const { d, A } = await kur({ komutan: 0 }),
+      yol = { m: 0 },
+      sor = async (soz, ne, s, n, sn = 6) => {
+        const de = await giderkenSoyle(d, A, soz, yol, sn, 0);
+        dogrula(ne.test(de), '"' + soz + '": ' + de);
+        dogrula(asSoru(A) === s, '"' + soz + '" sonrası soru: ' + asSoru(A) + ', beklenen ' + s);
+        if (n) dogrula(A.e('YT.sec + 1') === n, '"' + soz + '" sonrası seçili yol: ' + A.e('YT.sec + 1') + ', beklenen ' + n);
+      },
+      BASLA = 'Başla|Vazgeç',
+      ESKIDEN = /(^|\|)Batı, otoyolsuz 103 kilometre, .* Yol tarifi başlasın mı\?$/;
+    yerKur(A);
+    sesliKur(A);
+    A.konumVer(DOGU, { sp: 0 });
+    // yol yokken sorulmaz, yer istenir; yer ve yol birlikte de söylenir
+    await sor('otoyola girmeyelim', /^(Önce gidilecek yeri söyleyin|Hangi yola girilirse güzergah)/, '');
+    await sor("Batı'ya eski yoldan gidelim", ESKIDEN, BASLA, 2, 12);
+    await sor('hayır', /^Tamam, yapmıyorum\.$/, '', 2);
+    await sor(
+      'hangi yoldan gidelim',
+      /^Birinci yol otoyoldan, 115 kilometre, .*\. İkinci yol otoyolsuz, 103 kilometre, .*\. Seçili olan ikinci\.$/,
+      '',
+      2
+    );
+    await sor('otoyoldan gidelim', /^Batı, otoyoldan 115 kilometre, .* Yol tarifi başlasın mı\?$/, BASLA, 1);
+    // soru ekrandayken başka yol söylemek "hayır" değildir
+    await sor('en kısa yoldan gidelim', ESKIDEN, BASLA, 2);
+    await sor('diğer yol', /^Batı, otoyoldan/, BASLA, 1);
+    await sor('ikinci yolu seç', ESKIDEN, BASLA, 2);
+    await sor('üçüncü yolu seç', /yol/, '', 2);
+    await sor('otoyoldan ne kadar sürer', /^Otoyoldan, 115 kilometre, .*\. Varış saat \d\d\.\d\d\.$/, '', 2);
+    await sor('otoyola girmeyelim', ESKIDEN, BASLA, 2);
+    await sor('evet', /^$/, '', 0, 3);
+    dogrula(
+      A.e('YT.nav') && A.e('YT.R[YT.sec].g.every(p => Math.abs(p[0] - ' + ESKI_ENLEM + ') < 0.002)'),
+      'yol tarifi eski yoldan başlamalı'
+    );
+    await sor('otoyoldan gidelim', /^Hangi yola girilirse tarif kendiliğinden ona göre değişir\.$/, '', 0, 3);
+    hatasiz(A);
+    return 'yollar sayılır, adıyla, sırasıyla, uzunluğuyla seçilir; yer ve yol birlikte söylenir';
+  },
+
+  async yoltut() {
+    // en hızlı yol otoyoldur; sürücü eski yolu seçti. enlem: yolun verilen boylamlardaki yeri
+    const { d, A } = await kur({ komutan: 0 }),
+      B = [34.3, 34, 33.9, 33.6, 33.45];
+    let t = A,
+      m = 0;
+    const enlem = () =>
+        j(
+          t,
+          '(g => ' +
+            JSON.stringify(B) +
+            '.map(b => { for (let i = 1; i < g.length; i++) { const x = g[i - 1], y = g[i]; if ((x[1] - b) * (y[1] - b) <= 0 && x[1] !== y[1]) return +(x[0] + ((y[0] - x[0]) * (b - x[1])) / (y[1] - x[1])).toFixed(3); } return 0; }))(YT.R[YT.sec].g)'
+        ),
+      km = () => t.e('YT.R[YT.sec].d / 1000'),
+      eskiMi = (ne, uz, pay = 1) =>
+        dogrula(
+          enlem().every(e => !e || Math.abs(e - ESKI_ENLEM) < 0.002) && Math.abs(km() - uz) < pay,
+          ne + ': eski yol olmalı, ' + uz + ' km; çıkan ' + km().toFixed(1) + ' km ' + enlem()
+        ),
+      git = async (ll, sp, sn = 1) => {
+        t.konumVer(ll, { sp });
+        await d.ilerlet(sn * 1000);
+      },
+      dur = async n => {
+        for (let i = 0; i < n; i++) await git(yer(DUZ, m).ll, 0);
+      },
+      duz = async b => {
+        for (; m < b; m += 25) await git(yer(DUZ, m).ll, 25);
+      };
+    await dur(1);
+    t.e('ytAc({ ad: "Batı", ll: ' + JSON.stringify(BATI) + ' })');
+    await dur(8);
+    t.e('ytSec(1)');
+    await dur(4);
+    eskiMi('seçilince', ESKI_KM);
+    t.e('ytDurakEkle(' + JSON.stringify({ ad: 'Dereköy', ll: yaninda(12000, 40) }) + ')');
+    await dur(8);
+    eskiMi('otoyol kavşağından önce durak eklenince', ESKI_KM);
+    dogrula(t.e('YT.R[YT.sec].st.filter(x => x._durak).length') === 1, 'arada geçilen yerler durak sayılmamalı');
+    t.e('ytDurakCikar([1])');
+    await dur(8);
+    dogrula(t.e('YT.R.length') === 2, 'durak çıkınca iki yol da listelenmeli');
+    eskiMi('durak çıkarılınca', ESKI_KM);
+
+    // giderken durak; 300 m içerideki tesise girip çıkmak
+    t.e('ytNavBasla()');
+    await duz(5000);
+    t.e('ytDurakEkle(' + JSON.stringify({ ad: 'Dereköy', ll: yaninda(12000, 40) }) + ')');
+    await duz(5600);
+    eskiMi('giderken durak eklenince', ESKI_KM - 5);
+    await duz(15000);
+    for (let k = 1; k <= 30; k++) await git(yaninda((m += 17), k * 10), 10);
+    for (let k = 0; k < 30; k++) await git(yaninda(m, 300), 0, 3);
+    dogrula(
+      j(t, 'window.__soz').some(x => /Rotadan çıktınız/.test(x)),
+      'tesise girince yol yeniden hesaplanmalı'
+    );
+    eskiMi('tesise girince', ESKI_KM - 15.5);
+    // uygulama kapanıp açıldı, sonra yine saptı
+    t = await d.yenile(t);
+    for (let k = 29; k >= 0; k--) await git(yaninda((m += 17), k * 10), 10);
+    await duz(20000);
+    for (let k = 1; k <= 30; k++) await git(yaninda((m += 17), k * 10), 10);
+    await git(yaninda(m, 300), 0, 25);
+    dogrula(
+      j(t, 'window.__soz').some(x => /Rotadan çıktınız/.test(x)),
+      'açılan uygulamada tesise girince de'
+    );
+    eskiMi('kapanıp açılan uygulamada tesise girince', ESKI_KM - 20.5);
+    for (let k = 29; k >= 0; k--) await git(yaninda((m += 17), k * 10), 10);
+
+    // yanlışlıkla otoyola sapan: ilk çıkıştan eski yola döndürülür, geri getirilip aynı yerden geçirilmez
+    const SAPAK = cizgi([DOGU, [ESKI_ENLEM, 34.1]]).top,
+      O = cizgi([
+        [ESKI_ENLEM, 34.1],
+        [OTO_ENLEM, 34.1],
+        [OTO_ENLEM, 33.36]
+      ]);
+    await duz(SAPAK);
+    let k = 0;
+    const oto = async b => {
+      for (; k < b; k += 25) await git(yer(O, k).ll, 25);
+    };
+    await oto(3000);
+    dogrula(enlem()[4] === ESKI_ENLEM && km() < 90, 'otoyola sapınca eski yola dönmeli: ' + km().toFixed(1) + ' km ' + enlem());
+    // o çıkışı da geçti: başka yolu seçmiştir, otoyoldan sürer
+    await oto(45000);
+    dogrula(
+      enlem()
+        .slice(3)
+        .every(e => e === OTO_ENLEM),
+      'çıkışı geçince otoyoldan sürmeli: ' + km().toFixed(1) + ' km ' + enlem()
+    );
+    hatasiz(t);
+    return 'seçilen yol durak eklenince, çıkarılınca, tesise girince ve uygulama kapanınca aynıdır; bilerek başka yola geçen araç zorlanmaz';
+  },
+
+  async yolkal() {
+    // Batı'ya yol tarifi (ac: ytAc) ya da hızlı konvoy (hizliAc); sec: listeden seçilen yol. yol(): "103 eski" (otoyola hiç girmiyor)
+    const yeni = async (ac, sec) => {
+        const { d, A } = await kur({ komutan: 0 }),
+          w = {
+            d,
+            t: A,
+            m: 0,
+            git: async (ll, sp, sn = 1) => {
+              w.t.konumVer(ll, { sp });
+              await d.ilerlet(sn * 1000);
+            },
+            dur: async n => {
+              for (let i = 0; i < n; i++) await w.git(yer(DUZ, w.m).ll, 0);
+            },
+            duz: async b => {
+              for (; w.m < b; w.m += 25) await w.git(yer(DUZ, w.m).ll, 25);
+            },
+            cizgide: async (P, hiz) => {
+              const C = cizgi(P);
+              for (let m = 0; m <= C.top; m += hiz) await w.git(yer(C, m).ll, hiz);
+            },
+            yol: () =>
+              w.t.e(
+                '(r => Math.round(r.d / 1000) + (Math.max(...r.g.map(p => p[0])) < ' +
+                  (OTO_ENLEM - 0.01) +
+                  ' ? " eski" : " otoyol"))(YT.R[YT.sec])'
+              ),
+            sec: () => w.t.e('YT.n.map(x => x.ad).join(" > ")')
+          };
+        yerKur(A);
+        sesliKur(A);
+        await w.dur(1);
+        A.e('void ' + ac + '({ ad: "Batı", ll: ' + JSON.stringify(BATI) + ' }); 0');
+        await w.dur(10);
+        if (sec)
+          A.e('ytSec(YT.R.findIndex(r => (Math.max(...r.g.map(p => p[0])) < ' + (OTO_ENLEM - 0.01) + ') === ' + (sec === 'eski') + '))');
+        await w.dur(4);
+        return w;
+      },
+      durak = async (w, ll) => {
+        w.t.e('ytDurakEkle(' + JSON.stringify({ ad: 'Dereköy', ll }) + ')');
+        await w.dur(8);
+      },
+      olsun = (w, ne, beklenen) => {
+        dogrula(beklenen.test(w.yol()), ne + ': ' + w.yol() + ', beklenen ' + beklenen + ' · ' + w.sec());
+        hatasiz(w.t);
+      },
+      DEREKOY = [ESKI_ENLEM, 34.3];
+    // hızlı konvoy: ekranda seçili görünen yol durak eklenince de odur, kendiliğinden seçilmiş olsa da
+    for (const [sec, beklenen] of [
+      ['', /^103 eski$/],
+      ['eski', /^103 eski$/],
+      ['oto', /^112 otoyol$/] // durak eski yolda: ilk çıkışa dek o yoldan. Yol çıkışı geçip geri geliyor, 161 km oluyordu
+    ]) {
+      const w = await yeni('hizliAc', sec);
+      olsun(w, 'hızlı konvoyda ' + (sec || 'kendiliğinden') + ' seçilen', sec === 'oto' ? /otoyol$/ : /^103 eski$/);
+      await durak(w, DEREKOY);
+      olsun(w, 'hızlı konvoyda ' + (sec || 'kendiliğinden') + ' seçilen yola durak eklenince', beklenen);
+      dogrula(w.sec() === 'Konumunuz > Dereköy > Batı', 'durak listede: ' + w.sec());
+    }
+    // köy yolun ortasında: en çabuğunun yarısı otoyoldur, seçilen otoyol yanında durur; adları ayrıdır, sesle de öyle anlaşılır
+    const o = await yeni('hizliAc', 'oto'),
+      adlar = () => o.t.e('YT.R.map((r, i) => (i === YT.sec ? "*" : "") + r.ad + " " + Math.round(r.d / 1000)).join(" | ")'),
+      ikisi = async (soz, ne, beklenen) => {
+        const de = (await soyle(o.d, o.t, soz, 6)).join('|');
+        dogrula(ne.test(de), 'iki otoyollu yolda "' + soz + '": ' + de);
+        dogrula(adlar() === beklenen, 'iki otoyollu yolda "' + soz + '" sonrası: ' + adlar() + ', beklenen ' + beklenen);
+      },
+      OTODA = 'Kısmen otoyoldan (O-99) 112 | *Otoyoldan (O-99) 127';
+    await durak(o, [ESKI_ENLEM, 33.85]);
+    dogrula(adlar() === OTODA, 'köydeki duraktan sonra yollar: ' + adlar() + ', beklenen ' + OTODA);
+    await ikisi('hangi yollar var', /^Birinci yol kısmen otoyoldan, 112 kilometre, .*\. İkinci yol otoyoldan, 127 kilometre, /, OTODA);
+    await ikisi('birinci yolu seç', /^Batı, kısmen otoyoldan 112 kilometre, /, '*Kısmen otoyoldan (O-99) 112 | Otoyoldan (O-99) 127');
+    await ikisi('otoyoldan gidelim', /^Batı, otoyoldan 127 kilometre, /, OTODA);
+    hatasiz(o.t);
+    // duraklı yolda söylenen yol, duraksız uçlar arasındaki yollarda aranır
+    for (const ac of ['ytAc', 'hizliAc']) {
+      const w = await yeni(ac, 'oto');
+      await durak(w, DEREKOY);
+      const de = (await soyle(w.d, w.t, 'otoyola girmeyelim', 9)).filter(x => !/aranıyor…$/.test(x)).join('|');
+      dogrula(
+        /^Batı(, otoyolsuz)? 103 kilometre, .* (başlasın|çıkılsın) mı\?$/.test(de),
+        ac + ', duraklı yolda "otoyola girmeyelim": ' + de
+      );
+      olsun(w, ac + ', duraklı yolda sözle seçilince', /^103 eski$/);
+    }
+    // uygulama kapalıyken gidildi, yoldan 300 m içerideki tesiste açıldı
+    let w = await yeni('ytAc', 'eski');
+    w.t.e('ytNavBasla()');
+    await w.duz(15000);
+    w.t.e('ytYerSakla(1)');
+    w.d.kapat(w.t);
+    await w.d.ilerlet(400000);
+    w.m = 25000;
+    w.t = await w.d.yenile(w.t);
+    for (let i = 0; i < 40; i++) await w.git(yaninda(w.m, 300), 0);
+    olsun(w, 'kapalıyken girilen tesiste', /^7[78] eski$/);
+    // durak yoldan 3 km içerideki köyde, köy yolu ileride yine eski yola çıkar; duraktan sonra başka sokağa girildi
+    w = await yeni('ytAc', 'eski');
+    const KOYDE = [KOY_ENLEM, 34];
+    await durak(w, KOYDE);
+    olsun(w, 'köydeki durak eklenince', /^10\d eski$/);
+    w.t.e('ytNavBasla()');
+    await w.cizgide([DOGU, [ESKI_ENLEM, 34.1], [KOY_ENLEM, 34.1], KOYDE], 25);
+    for (let i = 0; i < 40; i++) await w.git(KOYDE, 0);
+    const SOKAK = [KOY_ENLEM + 0.006, 34];
+    await w.cizgide([KOYDE, SOKAK], 12);
+    for (let i = 0; i < 25; i++) await w.git(SOKAK, 0);
+    dogrula(
+      j(w.t, 'window.__soz').some(x => /Rotadan çıktınız/.test(x)),
+      'köyün sokağında yol yeniden hesaplanmalı'
+    );
+    olsun(w, 'köyün sokağında', /eski$/);
+    // giderken yol servisi sustu, yol dosyası da yok: eski yol sürer, durak eklenmediği söylenir
+    w = await yeni('ytAc', 'eski');
+    w.t.e('ytNavBasla(2)');
+    await w.duz(5000);
+    const yol = { m: w.m },
+      servis = w.d.osrm,
+      sor = async (soz, ne, sn = 9) => {
+        const de = await giderkenSoyle(w.d, w.t, soz, yol, sn, 20);
+        dogrula(ne.test(de), 'servis susmuşken "' + soz + '": ' + de);
+      };
+    w.d.osrm = () => 'kes';
+    await sor("Opet'e uğrayalım", /^Yol hesaplanamadı, durak eklenmedi\.$/, 25);
+    dogrula(w.sec() === 'Konumunuz > Batı' && w.t.e('YT.nav && !YT.durum'), 'eski yol sürmeli: ' + w.sec() + ' ' + w.t.e('YT.durum'));
+    dogrula(!yazilar(w.t).some(x => /Durak eklendi/.test(x)), 'ekranda "Durak eklendi" yazmamalı: ' + yazilar(w.t));
+    olsun(w, 'servis susunca', /^103 eski$/);
+    await sor('kaçta varırız', /^Batı varış noktasına 9\d kilometre yol kaldı\. Tahmini varış saat \d\d\.\d\d/);
+    await sor('durağı sil', /^Yolda durak yok\.$/);
+    w.d.osrm = servis;
+    return 'hızlı konvoyda, köydeki durakta, kapalıyken girilen tesiste, duraklı yolda sözle seçilince ve yol servisi susunca da aynı yol';
+  },
+
+  async ugrahayir() {
+    // planı yüklü, 28 km uzakta duran telefonda "en yakın benzinliğe git" konvoya mola yeri önermez
+    const u = await kur({ komutan: 0 });
+    yerKur(u.A);
+    sesliKur(u.A);
+    u.A.konumVer([39.95, 34.45], { sp: 0 });
+    await u.d.ilerlet(1500);
+    const uzak = (await soyle(u.d, u.A, 'en yakın benzinliğe git', 6)).join('|');
+    dogrula(
+      !/ileride|bildirilsin/.test(uzak) && !asSoru(u.A),
+      'uzaktaki telefonda "en yakın benzinliğe git": ' + uzak + ' · ' + asSoru(u.A)
+    );
+    const { d, A, Z } = await kur(),
+      yol = { m: 20000 };
+    for (const t of [A, Z]) {
+      yerKur(t);
+      sesliKur(t);
+      t.e(
+        'window.__yer.push(' +
+          JSON.stringify({ ll: yaninda(52000, 70), ad: 'Yayla Servis Alanı', marka: '', tur: 'services', yan: 1 }) +
+          '); void 0'
+      );
+    }
+    await yolaCik(d, A);
+    await sur(d, A, DUZ, { a: 20000, ...CABUK });
+    // söz söylenir; dedikleri, ekrandaki soru ve bildirilen mola yeri beklenen olmalı. Giderken mola hiçbir sözle başlamaz
+    const BILDIR = 'Bildir|Vazgeç',
+      sor = async (soz, ne, s = '', y = 'yok', sn = 5) => {
+        const de = await giderkenSoyle(d, A, soz, yol, sn);
+        dogrula(ne.test(de), '"' + soz + '": ' + de);
+        dogrula(asSoru(A) === s, '"' + soz + '" sonrası soru: ' + asSoru(A) + ', beklenen ' + s);
+        dogrula(molaYerim(A).split('|')[0] === y, '"' + soz + '" sonrası mola yeri: ' + molaYerim(A) + ', beklenen ' + y);
+        dogrula(!A.e('!!yolMola()'), '"' + soz + '": giderken mola başladı');
+      };
+    await sor('mola yerini göster', /^Güzergahta mola yeri işaretli değil\./);
+    for (const soz of ['bildirme', 'bildirilmesin', 'bildirmeyelim']) {
+      await sor('nerede mola verelim', /bildirilsin mi\?$/, BILDIR);
+      await sor(soz, /^Tamam, yapmıyorum\.$/);
+    }
+    // giderken söylenen yer aranır ya da önerilir; vazgeçme sözü molayı başlatmaz
+    await sor(
+      "Yayla Servis Alanı'nda mola verelim",
+      /^Mola yeri Yayla Servis Alanı, 3\d kilometre ileride\. Konvoya bildirilecek/,
+      'sayım',
+      'yok',
+      2
+    );
+    await sor('yanlış anladın', /^İptal edildi\.$/);
+    await sor('tır parkında mola verelim', /Mola yeri|bildirilsin mi/, 'sayım', 'yok', 2);
+    await sor('bildirme', /^İptal edildi\.$/);
+    for (const soz of ['mola vermekten vazgeçtik', 'mola vermeye gerek yok']) await sor(soz, /^Tamam, /);
+    for (const hiz of [25, 0]) {
+      const de = await giderkenSoyle(d, A, hiz ? 'sonraki köyde mola verelim' : 'sıradaki köyde mola verelim', yol, 5, hiz);
+      dogrula(
+        /bildirilsin mi\?$/.test(de) && !A.e('!!yolMola()'),
+        (hiz ? 'giderken' : 'dururken') + ' "sonraki köyde mola verelim": ' + de
+      );
+      await sor('hayır', /./, '', 'yok');
+    }
+    // "evet orada mola verelim" sorunun cevabıdır; başka türden vazgeçmek onu kaldırmaz, kendi türünden vazgeçmek kaldırır
+    await sor('nerede yemek yiyelim', /^Çınar Lokantası, .*bildirilsin mi\?$/, BILDIR);
+    await sor('evet orada mola verelim', /^Mola yeri konvoya bildirildi\.$/, '', 'Çınar Lokantası');
+    await sor('benzinliğe uğramayalım', /^Tamam, uğranmayacak\.$/, '', 'Çınar Lokantası');
+    await sor("Opet'te mola vermeyelim", /./, '', 'Çınar Lokantası');
+    await sor('mola yerini göster', /Çınar Lokantası/, '', 'Çınar Lokantası');
+    await sor("Çınar Lokantası'nda mola vermeyelim", /kaldırılacak.*\|Mola yeri kaldırıldı\.$/, '', 'yok', 9);
+    // önerinin ardından yalnız adı söylenen yer
+    await sor('nerede mola verelim', /bildirilsin mi\?$/, BILDIR);
+    await sor('hayır Tepe Tesisleri', /^(Mola yeri )?Tepe Tesisleri, /, asSoru(A), 'yok', 2);
+    await sor('iptal', /./);
+    // mola sürerken sıradaki mola yeri bildirilir, sorulur
+    for (let i = 0; i < 5; i++) {
+      A.konumVer(yer(DUZ, yol.m).ll, { sp: 0 });
+      await d.ilerlet(2000);
+    }
+    A.e('void yolMolaBaslat(); 0');
+    await d.ilerlet(3000);
+    dogrula(A.e('!!yolMola()'), 'mola başlamalı');
+    const dur = async (soz, ne, sn) => {
+      const de = await giderkenSoyle(d, A, soz, yol, sn, 0);
+      dogrula(ne.test(de), 'molada "' + soz + '": ' + de);
+    };
+    await dur("sonraki molayı Tepe Tesisleri'nde verelim", /^Mola yeri Tepe Tesisleri, .*\|Mola yeri konvoya bildirildi\.$/, 9);
+    await dur('mola yeri nerede', /Sonraki mola yeri Tepe Tesisleri/, 4);
+    hatasiz(A, Z);
+    return '"bildirme" hayırdır, başka tür kaldırılmaz, giderken mola başlamaz, molada sıradaki mola yeri konuşulur';
+  },
+
+  async onumde() {
+    const { d, A, Z } = await kur(),
+      yol = { m: 0 },
+      gelen = () => j(Z, '(MS.L || []).map(x => x.txt || "")');
+    yerKur(A);
+    sesliKur(A);
+    const sor = async (soz, ne, hiz = 25, sn = 5) => {
+      const de = await giderkenSoyle(d, A, soz, yol, sn, hiz);
+      dogrula(ne.test(de), '"' + soz + '": ' + de);
+    };
+    await sor('kaçta çıktık', /^İntikal henüz başlamadı\.$/, 0);
+    await yolaCik(d, A);
+    await sur(d, A, DUZ, { a: 20000, ...CABUK });
+    yol.m = 20000;
+    A.e(
+      '{ const a = isrYol().a, y = m => ({ ll: ' +
+        JSON.stringify(DOGU) +
+        ', d: a + m }); ISR.isik = [y(900), y(9000)]; ISR.kam = [{ ...y(4500), tur: 0, s: 90 }]; ISR.bild = []; } void 0'
+    );
+    await sor(
+      'ileride ne var',
+      /^Önünüzde \d+ metrede trafik ışığı; 4 kilometrede Shell; 4,\d kilometrede radar; 10 kilometrede Örnek Dinlenme Tesisi var\.$/
+    );
+    // tesisin içindeki istasyon ayrı bir yer gibi okunmaz; konvoyun mola yeri iki kez geçmez
+    const petrol = { ll: yaninda(30120, -60), ad: '', marka: 'Örnek Petrol', tur: 'fuel', yan: -1 };
+    A.e('window.__yer = window.__yer.filter(p => !/Shell/.test(p.ad)).concat(' + JSON.stringify(petrol) + '); void 0');
+    await sor('ileride ne var', /; (10|9,\d) kilometrede Örnek Dinlenme Tesisi ve Örnek Petrol var\.$/);
+    await molaYeri(d, A, yaninda(30000, -60), 'Örnek Dinlenme Tesisi');
+    yol.m = Math.max(yol.m, A.e('prog'));
+    await sor('ileride ne var', /; (10|9,\d) kilometrede mola yeri Örnek Dinlenme Tesisi ve Örnek Petrol var\.$/);
+    await molaYeri(d, A, yaninda(30000, -60), 'Örnek Dinlenme Tesisi', 1);
+    await sor('ileride ışık var mı', /^\d+ metre ileride trafik ışığı var\.$/);
+    await sor('kaç saattir yoldayız', /^Çıkış saat \d\d\.\d\d\. 1\d dakika geçti\.$/);
+    // iki adımlı mesaj: metin sorulur, sonraki söz metindir; vazgeçilebilir
+    await sor('konvoya mesaj at', /^Konvoya ne yazayım\?$/);
+    await sor('on dakika sonra mola verelim', /^Konvoya gönderiyorum: On dakika sonra mola verelim\|Mesaj konvoya gönderildi\.$/, 25, 9);
+    for (const soz of ['vazgeç', 'yok vazgeç', 'gönderme', 'neyse boş ver', 'bir şey yazma']) {
+      await sor('konvoya mesaj at', /^Konvoya ne yazayım\?$/);
+      await sor(soz, /^Tamam, göndermiyorum\.$/);
+    }
+    // soru cevapsız kaldı, pencere kapandı: sonraki söz mesaj değildir
+    await sor('konvoya mesaj at', /^Konvoya ne yazayım\?$/);
+    A.e('asKapat()');
+    await sor('mola yeri nerede', /^(?!Konvoya gönderiyorum)/, 25, 3);
+    await sor('konvoya hızımızı bildir', /^Konvoya gönderiyorum: Hızımız saatte 90 km\.\|Mesaj konvoya gönderildi\.$/, 25, 9);
+    await sur(d, A, DUZ, { dan: yol.m, a: yol.m + 1000, hiz: 25, adim: 5 });
+    const G = gelen().filter(x => /On dakika sonra|Hızımız/.test(x));
+    dogrula(G.length === 2, 'komutana ulaşan mesajlar: ' + JSON.stringify(gelen()));
+    hatasiz(A, Z);
+    return 'yolda ileride ne olduğu, çıkış saati, tek başına söylenen "mesaj at"';
   },
 
   async tarif() {

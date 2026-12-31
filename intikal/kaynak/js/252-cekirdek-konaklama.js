@@ -486,10 +486,11 @@ function molaSor(kon, gece) {
       '<div id="molaIc"><div class="mola-turler" id="molaTur" role="radiogroup" aria-label="Mola türü">' +
       sec('mola', 'kahve', 'Mola', 'Yemek ve ihtiyaç') +
       sec('kon', 'otel', 'Konaklama', 'Gece burada kalınacak') +
-      '</div><div class="mola-kalkis" id="molaKalkis"><div class="alan"><label class="alan-ad" for="molaGun">Kalkış günü</label>' +
+      '</div><div class="mola-alt"><div id="molaKon"><div class="mola-kalkis" id="molaKalkis"><div class="alan"><label class="alan-ad" for="molaGun">Kalkış günü</label>' +
       '<select class="girdi" id="molaGun"></select></div><div class="alan"><label class="alan-ad" for="molaSaat">Kalkış saati</label>' +
       '<input type="time" class="girdi" id="molaSaat"></div></div>' +
-      '<button type="button" class="dugme sessiz tam ub-3" id="molaPlan"><span>Gece başka bir yerde kalınacak</span></button></div>';
+      '<button type="button" class="dugme sessiz tam ub-3" id="molaPlan"><span>Gece başka bir yerde kalınacak</span></button></div>' +
+      '<div id="molaIleri" hidden><h3 class="bolum-bas">İleride mola verelim</h3><div class="liste yalin"></div></div></div></div>';
     pencereKur('ovMola', { alt: '<button type="button" class="dugme ana buyuk tam" id="molaBasla"></button>' });
     $('molaPlan').onclick = () => {
       pencereKapat('ovMola');
@@ -500,6 +501,14 @@ function molaSor(kon, gece) {
       if (!b) return;
       MOLA.tur = b.dataset.tur;
       molaCiz();
+    });
+    // yolumuzdaki sıradaki yerlerden biri konvoyun mola yeri olur (455)
+    $('molaIleri').addEventListener('click', e => {
+      const b = e.target.closest('[data-i]'),
+        p = b && MOLA.ileri[b.dataset.i];
+      if (!p) return;
+      pencereKapat('ovMola');
+      myBildir({ ll: p.ll, ad: poiAd(p) });
     });
     // soluk duran kalkış alanına dokunmak Konaklama'yı seçer (hangi olayın geleceği telefona göre değişir)
     for (const olay of ['focusin', 'click', 'change'])
@@ -532,6 +541,9 @@ function molaSor(kon, gece) {
   $('molaGun').value = gun(t);
   if (!$('molaGun').value) $('molaGun').selectedIndex = 0;
   $('molaSaat').value = saatInput(t.getTime());
+  MOLA.ileri = MOLA.kip === 'yeni' ? myAdaylar() : [];
+  gizle($('molaIleri'), !MOLA.ileri.length);
+  htmlYaz($('molaIleri').lastElementChild, MOLA.ileri.map(mySatir).join(''));
   molaCiz();
   pencereAc(ov);
 }
@@ -541,8 +553,12 @@ function molaCiz() {
   $('molaTur')
     .querySelectorAll('[data-tur]')
     .forEach(b => b.setAttribute('aria-checked', String(b.dataset.tur === MOLA.tur)));
-  // alanlar molada da yerindedir (pencere boy değiştirmesin), yalnız soluktur; dokununca Konaklama seçilir
-  sinifYaz($('molaIc'), 'mola-soluk', !kon);
+  // seçimin altı ortak yerdir, pencere boy değiştirmez: molada önümüzdeki yerler, konaklamada kalkış. Yer yoksa kalkış alanları molada da
+  // yerindedir, yalnız soluktur; dokununca Konaklama seçilir
+  const ileri = MOLA.ileri.length > 0;
+  sinifYaz($('molaIc'), 'mola-soluk', !kon && !ileri);
+  sinifYaz($('molaKon'), 'mola-gizli', !kon && ileri);
+  sinifYaz($('molaIleri'), 'mola-gizli', kon);
   gizle($('molaPlan'), !konakPlanlanir());
   yaz($('molaPlan').firstChild, MOLA.kip === 'kalkis' ? 'Sonraki gecenin yeri' : 'Gece başka bir yerde kalınacak');
   yaz(

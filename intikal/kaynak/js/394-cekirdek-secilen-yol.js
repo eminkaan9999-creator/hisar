@@ -460,8 +460,8 @@ async function scKur(D, P, E, iste, iste2) {
 
 // ---------------------------------------------------------------- uygulamada ----------------------------------------------------------------
 /* Seçilen yolun taslağını uygulamanın yol kaynağıyla kurar (scKur): telefondaki ağla, o yoksa yol servisiyle (o zaman dönüş ayrıca
-   denenmez). En çok ms sürer; süre dolunca ya da gecerli() bozulunca eldekiyle yetinilir */
-async function scHazirla(D, P, E, ms, gecerli) {
+   denenmez). En çok ms sürer; süre dolunca ya da gecerli() bozulunca eldekiyle yetinilir. tek: yalnız gidiş, dönüşü denenmez (513) */
+async function scHazirla(D, P, E, ms, gecerli, tek) {
   const bitis = Date.now() + ms,
     ag = await syAgVar(),
     iste = async Q => {
@@ -483,7 +483,7 @@ async function scHazirla(D, P, E, ms, gecerli) {
         return null;
       }
     };
-  return scKur(D, P, E, iste, ag && iste);
+  return scKur(D, P, E, iste, ag && !tek && iste);
 }
 // Taslak kurulurken alınan bacaklar saklanır: güzergah açılır açılmaz seçilen yoldan çizilir (050 bacakEldeki). P: [[enlem, boylam], …]
 function scBacakYaz(P, s, L_) {

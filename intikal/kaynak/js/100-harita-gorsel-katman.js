@@ -683,12 +683,18 @@ function bantYaz(n, bitti) {
     ad_ = 'Son konum ' + saatGun(CS.taban.t) + ' · ' + onceYaz(CS.taban.t);
     simge = yerTaze() ? 'konvoy' : takipDurdu() ? 'durdur' : 'uyari';
   } else if (n >= 0) {
-    const bekler = kalanBekler();
-    if (bantYol != null && !bekler) buyuk = bantYol < 950 ? Math.max(0, Math.round(bantYol / 50) * 50) + ' m' : km(bantYol);
-    ad_ = kod(n) + ' ' + ad(n);
-    const e = !bekler && eta(n);
+    const my = myOnce(n), // konvoyun mola yeri sıradaki noktadan önceyse o yazar (455)
+      bekler = kalanBekler(),
+      yol_ = my ? myKalan(my) : bantYol;
+    if (yol_ != null && !bekler) buyuk = yol_ < 950 ? Math.max(0, Math.round(yol_ / 50) * 50) + ' m' : km(yol_);
+    ad_ = my ? my.kisa : kod(n) + ' ' + ad(n);
+    const e = !bekler && (my ? my.varis() : eta(n));
+    if (my) {
+      alt = 'mola';
+      simge = 'kahve';
+    }
     if (e && isFinite(e)) {
-      CS.bantN = n;
+      CS.bantN = my ? null : n; // saati saniyede bir noktanınkiyle yenilenir (370)
       saat = '~' + hm(e);
       const g = gunAdi(e);
       if (g) alt = g + ' ' + alt; // "yarın varış"
@@ -701,6 +707,7 @@ function bantYaz(n, bitti) {
   }
   if (offRoute && !m && !bitti) simge = 'uyari';
   ygGun(); // sıradaki dönüş (512)
+  myCiz(); // mola yerinin iğnesi (455)
   sinifYaz($('hat'), 'bos', !R.length || eski); // güzergah yokken yol çizgisi de yoktur, yeri durur (31)
   sinifYaz(document.body, 'molada', !!m);
   sinifYaz(document.body, 'yer-taze', kesik && yerTaze());
@@ -824,10 +831,9 @@ function noktaListYaz() {
       plan.includes(k)
         ? (konakPlanSaat() && CFG.n.ks) || ''
         : (kon && kon.kalk && kon.ll && hav(kon.ll, noktaYeri(k)) < 30000 && konaklandi(k) && saatGun(kon.kalk)) || '',
-    sira = onNokta();
-  htmlYaz(
-    el,
-    ORD.map((pi, k) => {
+    sira = onNokta(),
+    my = myYer(), // konvoyun mola yeri (455): yoldaki sırasına
+    S = ORD.map((pi, k) => {
       const vardi = k === last() && !!gorVaris(), // izlerken görülen varış (380)
         bur = noktadaMi(k) && yolda && !vardi,
         gec = (gecilen.has(k) || vardi) && !bur;
@@ -852,8 +858,18 @@ function noktaListYaz() {
         (konakNoktasi(k) ? '<i>Konaklama' + (geceSaat(k) && ' · kalkış ' + esc(geceSaat(k))) + '</i>' : '') +
         '</div>'
       );
-    }).join('')
-  );
+    });
+  if (my)
+    S.splice(
+      WPD.findIndex((w, k) => w > my.d || k === last()),
+      0,
+      '<div class="nk m" role="listitem"><button type="button" class="kes"><small>Mola</small>' +
+        esc(my.kisa) +
+        '</button><b>' +
+        (!yolda ? km(my.d) : kesik || kalanBekler() || my.m < 0 ? '' : '~' + saatGun(my.varis())) +
+        '</b></div>'
+    );
+  htmlYaz(el, S.join(''));
 }
 let HAVAN = null;
 // Güzergâh noktalarının anlık havası (şeritte gösterilir; şerit havası gizliyken istenmez)

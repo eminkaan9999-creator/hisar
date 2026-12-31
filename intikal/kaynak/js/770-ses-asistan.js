@@ -107,7 +107,8 @@ function asistanAnla(ham) {
     return { tip: 'sohbet' };
   {
     // özelliğin adı ("planları aç", 772) önce: "gece görüşünü aç" havayı, "hız ihlallerini göster" hızı okuyordu
-    const v2 = asOzellik(ham, s, 0) || asYolSozu(ham, s) || asCekirdek(ham, s) || asAnla2(ham, s);
+    // durak ve mola yeri (776) ondan da önce: "durağı çıkar" güzergah düzenleyicisini açıyordu
+    const v2 = asUgraSozu(ham, s) || asOzellik(ham, s, 0) || asYolSozu(ham, s) || asCekirdek(ham, s) || asAnla2(ham, s);
     if (v2) return v2;
   }
   const metinAl = i =>
@@ -218,13 +219,28 @@ function asistanAnla(ham) {
     MOLA = /^mola$|mola\w*\s*(ver|basla|yap)\w*|molaya gec\w*/;
   if (!sorulan && (bitis || YOLA.test(s) || MOLA.test(s))) {
     const ver = !bitis && MOLA.test(s) && !(devam && /mola\w*\s*(ver|yap)[dt]i/.test(s));
-    if (asOlumsuzMu(s, bitis ? /(mola|konakla)/ : ver ? /mola/ : YOLA) || /mola\w* (yok|iptal|istemi\w*)/.test(s))
+    if (
+      asOlumsuzMu(s, bitis ? /(mola|konakla)/ : ver ? /mola/ : YOLA) ||
+      /mola\w* (\w+ )?(yok|iptal|istemi\w*|gerekm\w*|(gerek|luzum) (yok|kalmadi)|vazgec\w*)( |$)/.test(s)
+    )
       return { tip: 'olmaz', ne: 'mola' };
-    if (asSonraMi(s, bitis ? /bitti|bitir|sona|tamam|bit\b|son\b/ : ver ? /mola/ : YOLA)) return { tip: 'sonraya', mola: ver };
+    if (asSonraMi(s, bitis ? /bitti|bitir|sona|tamam|bit\b|son\b/ : ver ? /mola/ : YOLA))
+      return { tip: 'sonraya', mola: ver, sonra: ver ? auSonra(ham, s) : null };
     const ileri = !bitis && !ver && asIleriMi(s, YOLA);
     if (ileri) return { tip: 'sonraya', mola: false, gecti: ileri > 1 || undefined };
     if (bitis || devam) return { tip: 'molaBit', yola: !bitis };
-    if (ver) return { tip: 'molaVer', yer: asIsYeri(ham, s, MOLA) };
+    // ug: molanın verileceği yer (776): araç daha orada değilse konvoya mola yeri olarak bildirilir; "ilk benzinlikte" yerin adı değildir
+    if (ver) {
+      const simdi = /mola\w*( \w+)? (ver|yap)(il)?(iyor|[dt][iu]|mis)\w*|mola\w* (bas|gec)la?(iyor|[dt][iu]|tt?i|tiyor|mis)\w*/.test(s),
+        ug = simdi ? null : auMolaUg(ham, s);
+      return {
+        tip: 'molaVer',
+        yer: ug ? ug.yer || '' : asIsYeri(ham, s, MOLA),
+        ug,
+        tur: !simdi && !/(^| )(bura|sura)/.test(s) ? auMolaTuru(s) : null,
+        emir: /(^| )(ver|yap|baslat|basla)(in|iniz)?$/.test(s) ? 1 : undefined
+      };
+    }
   }
   if (/(hastane|acil servis|saglik ocagi|devlet hastanesi)/.test(s)) return { tip: 'yer', kat: 'Hastane' };
   if (/(benzin|akaryakit|yakit|mazot|motorin|dizel|petrol|istasyon|pompa)/.test(s)) return { tip: 'yer', kat: 'Benzinlik' };
@@ -273,7 +289,7 @@ function asistanAnla(ham) {
   if (/(\bhava|yagmur|yagis|kar\b|kar yag|\bsis(li|te|den|in|i|e)?\b|gorus|buzlan|yol durumu|sicaklik|derece|soguk)/.test(s))
     return { tip: 'hava' };
   if (/(yardim|ne yapabilir|neler (soy|yap)|nasil kullan|komut(lar\w*|u)?( |$))/.test(s)) return { tip: 'yardim' };
-  return asOzellik(ham, s, 1) || { tip: 'bilinmiyor' };
+  return asOzellik(ham, s, 1) || asKisaSoru(ham, s) || { tip: 'bilinmiyor' };
 }
 /* Asistan penceresindeki örnek sözler: o an işe yarayanlar (yolda, yol tarifinde, izlerken, boşta). Dokununca çalışır; "…" ile bitenler yazma
    alanını doldurur */
@@ -990,8 +1006,9 @@ function asCekirdek(ham, s) {
   const soru = asSoruMu(s);
   let m;
   if (/^(su an |simdi )?saat kac( oldu)?$/.test(s)) return { tip: 'saat' };
-  if (/hiz\w* (sinir|limit)\w*|azami hiz/.test(s)) return { tip: 'hizSinir' };
-  if (soru && /(^| )gun(es\w*)? (bat|dog)\w*|hava (ne zaman |kacta )?karar/.test(s)) return { tip: 'gunes' };
+  if (/hiz\w* (sinir|limit)\w*|azami hiz|(^| )kac(la)? (gidebil|gidilir|gitmeli|yapabil)/.test(s)) return { tip: 'hizSinir' };
+  if (soru && /(^| )gun(es\w*)? (bat|dog)\w*|hava (ne zaman |kacta )?karar/.test(s))
+    return Object.assign({ tip: 'gunes' }, /(^| )(var|yetis|ulas)\w*( |$)/.test(s) && { varis: 1 }); // "hava kararmadan varır mıyız"
   // geçilen nokta: "noktayı geçtik mi", "hangi noktayı geçtik", "noktayı geçmedik"
   if (
     /(^| )(nokta\w*|ykn\w*)/.test(s) &&
@@ -1050,10 +1067,14 @@ function asCekirdek(ham, s) {
     // "gişeye ne kadar kaldı", "radara kaç km var"
     const no = asYoldaNe(s);
     if (no > 17) return { tip: 'yolSoru', no };
-    const h = asYerSozu(ham, s, m.index);
+    const h = asYerSozu(ham, s, m.index),
+      ilce = asIlceSorusu(asSade(h)); // "sıradaki ilçeye ne kadar var" (779)
+    if (ilce) return ilce;
     if (/^konvo/.test(asSade(h))) return { tip: 'konvoyNerede' };
     // "kaç dakika kaldı": süre de söylensin
-    return h ? { tip: 'uzaklik', hedef: h, kal: 1 } : { tip: /^(saat|dakika|dk)$/.test(m[2]) ? 'varis' : 'kalan' };
+    return h && !/^var(ma|is)/.test(asSade(h)) // "varmamıza ne kadar var"
+      ? { tip: 'uzaklik', hedef: h, kal: 1 }
+      : { tip: /^(saat|dakika|dk)$/.test(m[2]) ? 'varis' : 'kalan' };
   }
   return null;
 }
@@ -1226,7 +1247,7 @@ function asAnla2(ham, s) {
     const m = /^(.+?) (nerede|nerde|ne tarafta|hangi noktada)/.exec(s);
     if (
       m &&
-      !/(hastane|benzin|akaryakit|eczane|en yakin|konvoy|kim\b|araclar)/.test(m[1]) &&
+      !/(hastane|benzin|akaryakit|yakit|mazot|eczane|en yakin|konvoy|kim\b|araclar)/.test(m[1]) &&
       !/(^| )(karakol|jandarma|lokanta|restoran|otel|pansiyon|dinlenme|tesis|market|bakkal|cami|mescit|yemek|tuvalet|lavabo|wc)/.test(
         m[1]
       ) &&
@@ -1321,8 +1342,17 @@ function asKisiBul(hedef) {
   return es >= 0.6 ? en : null;
 }
 // Konvoyda plakası, adı ya da komutanı söylenen araç
+// "arkadaki araç", "en öndeki": yoldaki sırasına göre
+const AS_ARAC_SIRA = /^(en )?((arka|son)|on|bas)(daki|deki|taki|[iu]m[iu]zdaki|[iu]m[iu]zdeki)( arac)?$/;
 function asAracBul(hedef) {
-  const L_ = (typeof AR !== 'undefined' && AR.L) || [];
+  const L_ = (typeof AR !== 'undefined' && AR.L) || [],
+    sira = AS_ARAC_SIRA.exec(asSade(hedef));
+  if (sira) {
+    const G = L_.map(o => ({ o, g: asGoreli(o) }))
+      .filter(x => x.g != null && (sira[3] ? x.g <= 0 : x.g > 0))
+      .sort((a, b) => Math.abs(a.g) - Math.abs(b.g));
+    return (G[sira[1] || /^(son|bas)$/.test(sira[2]) ? G.length - 1 : 0] || {}).o || null;
+  }
   let en = null,
     es = 0;
   const hs = asSade(hedef).replace(/\s+/g, '');
@@ -1524,6 +1554,7 @@ function asKapandi() {
     toast('Gönderim iptal edildi');
   }
   if (AS.onay) asOnayKapat();
+  AS.metin = null; // "Ne yazayım?" sorusu (779)
   if (kullanici) {
     AS.turNo++; /* bu turun geç gelen cevabı pencereyi yeniden açmaz */
     if (AS.yzAc) AS.yzAc.abort();
@@ -1817,9 +1848,9 @@ const AS_EVET =
     /^((hadi|haydi|simdi|hemen|artik|lutfen|hisar|asistan|komutanim|ee?|ha|aa?|iyi|o zaman) )*(evet|tamam(dir)?|olur|olsun|onay\w*|yap\w*|gonder\w*|ilet\w*|basla\w*|tabii?|peki|elbette|aynen|kesinlikle|dogru\w*|uygun\w*)( |$)/,
   AS_EVET_YANI =
     /^(evet|hadi|haydi|tamam\w*|olur|olsun|tabii?|ki|peki|elbette|aynen|kesinlikle|dogru\w*|uygun\w*|simdi|hemen|artik|lutfen|hisar|asistan|komutanim|abim?|hocam|kardesim|ya|be|ee?|ha|aa?|iyi|guzel|o|zaman|onu|bunu|sunu|bu|hepsini|bence|zaten|biz|ben|sen|da|de|bir|gitsin|gidelim|gidiyoruz|bakalim|istiyor\w*|isterim|devam|hareket|yola|(cik|yap|ed|et|ver|gonder|ilet|onay|basla|kur|ac|sil|durdu|bitir|kaldir|degis|surdur|uygula|hazir)\w*)$/,
-  // "yapma", "göndermiyorum"; "yapmak istiyorum" hayır değildir
+  // "yapma", "göndermiyorum", "bildirilmesin", "eklemeyelim"; "yapmak istiyorum" hayır değildir. Yeni düğmenin fiili buraya da yazılır
   AS_HAYIR =
-    /(^| )(hayir|olmaz|yok|dur|durdur|sakin|bosver|vazgec\w*|iptal\w*|istemi\w*|istemem|degil|kalsin|dursun)( |$)|(^| )(yap|gonder|onayla|ilet|yaz|basla|baslat|durdur|bitir|ver|et|sil|ayril|al|cik|cikar|kaldir|degistir|kur|ac|kapat|uygula|surdur|temizle|gizle|isaretle|bosalt|birak|git|gir|gec)(m[ae](?!k)|m[iu]yo)\w*/,
+    /(^| )(hayir|olmaz|yok|dur|durdur|sakin|bos ?ver\w*|vazgec\w*|iptal\w*|isteme\w*|istemi\w*|gerekm\w*|degil|kalsin|dursun)( |$)|(^| )(yap|gonder|onayla|ilet|yaz|basla|baslat|durdur|bitir|ver|et|sil|ayril|al|cik|cikar|kaldir|degistir|kur|ac|kapat|uygula|surdur|temizle|gizle|isaretle|bosalt|birak|git|gir|gec|bildir|duyur|ekle|sifirla|reddet|ugra|koy|sec|paylas|yukle)(m[ae](?!k)|m[iu]yo)\w*|\w{2}(m[iu]yor\w*|m[ae](s[iu]n(l[ae]r)?|y[ae]l[iu]m|y[iu]n([iu]z)?|y[ae]y[iu]m|y[ae]c[ae]\w*))( |$)|^((ya|aman|hadi) )*neyse$/,
   AS_KOSUL =
     /(^| )(ama|ancak|fakat|lakin|yalniz|yalnizca|sadece|once|sonra\w*|birazdan|biraz|az|daha|bekle\w*|dakika\w*|dk|saniye\w*|saat\w*|yarin|aksam\w*|henuz|belki|galiba|sanirim|herhalde|eger|\w+[iu]nc[ae]|\w+[aei]rs[ae]\w*)( |$)/,
   // "birazdan", "bir dakika bekle", "sonra çıkarız": şimdi değil
@@ -1844,7 +1875,8 @@ function asEvetHayir(t, k) {
     const e = say(sec[0], /(^| )(bastan|sifirdan)( |$)/),
       h = say(sec[1], /(^| )(devam|eski\w*|onceki\w*|yarim\w*|kaldig\w*)( |$)/),
       belirsiz =
-        AS_KOSUL.test(s) || /(^| )(degil|istem\w*|olmasin|hangi\w*|m[iu]|yeniden|tekrar)( |$)|\w{2}m[ae](y[ae]l[iu]m|y[iu]n)?( |$)/.test(s);
+        AS_KOSUL.test(s) ||
+        /(^| )(degil|istem\w*|olmasin|hangi\w*|m[iu]|yeniden|tekrar)( |$)|\w{2}m[ae](y[ae]l[iu]m|y[iu]n|s[iu]n)?( |$)/.test(s);
     if (e !== h && !belirsiz) return e > h;
     return e ||
       h ||
@@ -1997,7 +2029,8 @@ function onerHesap() {
   } catch (_) {}
   /* hava riski zaten 'YOLDA' satırında gösteriliyor: öneri olarak tekrarlanmaz */
   try {
-    if (watchId != null && !yolMola()) {
+    // mola yeri bildirilmişse (455) önerilecek bir şey yoktur
+    if (watchId != null && !yolMola() && !myYer()) {
       const v = raporVeri();
       let ref = v.t0 || 0;
       (v.ml || []).forEach(m => {
@@ -2009,14 +2042,15 @@ function onerHesap() {
       for (let i = 1; i < ts.length; i++) if (ts[i] - ts[i - 1] > 3 * 3600e3 && ts[i] > ref) ref = ts[i];
       const g = now - ref;
       if (ref && g >= 2 * 3600e3 && g < 14 * 3600e3) {
-        const sa = Math.floor(g / 3600e3);
+        const sa = Math.floor(g / 3600e3),
+          onde = myAdaylar()[0];
         L_.push({
           k: 'ml' + Math.floor(g / (2 * 3600e3)) + '_' + ref,
           ik: 'kahve',
           ton: 'uyari',
           ad: sa + ' saattir mola verilmedi',
-          alt: 'Mola önerilir · başlatmak için dokunun',
-          m: sa + ' saattir mola verilmedi · mola önerilir',
+          alt: onde ? 'Önünüzdeki tesislerden seçin' : 'Mola önerilir · başlatmak için dokunun',
+          m: sa + ' saattir mola verilmedi · ' + (onde ? poiAd(onde) + ' ' + kmYaz(onde.d - guzYol().a) + ' ileride' : 'mola önerilir'),
           is: molaSor
         });
       }

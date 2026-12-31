@@ -894,6 +894,24 @@ const SENARYOLAR = {
       const k6 = await yazimBekle(B, once);
       const y6 = satirOku(o, k6.ek);
       dogrula(y6.to && y6.to.c === A.hsp.c && y6.oz, 'özel mesajın "Tamam"ı özelden gitmeli');
+
+      // 5) yeri belli mesaj: koordinat yazılmaz, "Haritada göster" yeri açar ve yanıt göndermez (v270)
+      dogrula(await gizli(B, '#msjYerB'), 'yeri belli olmayan mesajda "Haritada göster" çıkmamalı');
+      await mesajGonder(A, '🚑 SAĞLIK DESTEĞİ GEREKLİ – Kemal AYDIN · saat 10.05 · konum 39.65000, 34.30000');
+      await pencereKapat(A, 'ovMsj');
+      await B.page.waitForSelector('#msjKutu.open', PW_UZUN);
+      dogrula(
+        (await metin(B, '#msjTxt')) === '🚑 SAĞLIK DESTEĞİ GEREKLİ – Kemal AYDIN · saat 10.05',
+        'kutuda koordinat yazmamalı: ' + (await metin(B, '#msjTxt'))
+      );
+      await ekran(B, 'kutu-komutan-yer');
+      once = sunucu.istekSay(MSJ_YAZ(B));
+      await B.page.click('#msjYerB');
+      await B.page.waitForSelector('#ovPoi.open', PW_UZUN);
+      dogrula(await gizli(B, '#msjKutu'), 'yer açılınca kutu kapanmalı');
+      dogrula(/SAĞLIK DESTEĞİ GEREKLİ/.test(await metin(B, '#ovPoi')), 'yerin kartında mesaj yazmalı: ' + (await metin(B, '#ovPoi')));
+      await olmamali(async () => sunucu.istekSay(MSJ_YAZ(B)) > once, 2500, '"Haritada göster" yanıt göndermemeli');
+      await pencereKapat(B, 'ovPoi');
       dogrula(k3 && k4, 'mesajlar gönderildi');
     }
   },

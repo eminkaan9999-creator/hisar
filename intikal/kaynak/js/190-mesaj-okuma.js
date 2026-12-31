@@ -312,6 +312,7 @@ function msjListeKur() {
   const B = (MS.bekleyen || []).filter(m => !idler.has(m.id) && m.kim && m.kim.c === benC);
   MS.L = B.length ? S.concat(B) : S.slice();
   isrBildOku(); // yolda bildirilenler haritada (110)
+  myOku(); // konvoyun mola yeri (455)
 }
 /* Sunucudan hangi satırlar okundu (it_msjSayfa; kanal ve hesap başına, v259): u: en yeni okunan (ms) · a: geriye doğru en son okunan (sunucunun
    zaman metni) · b: {ust, alt} aradaki okunmamış boşluk · son: 1 = başına dek okundu. Yalnız bu telefonu ilgilendiren satırlar saklandığı için

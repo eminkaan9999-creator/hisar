@@ -172,6 +172,7 @@ function msjAcil(m) {
     titret([300, 100, 300]);
   } catch (_) {}
   if (m.kf && /HAREKET İZNİ VERİLDİ|GÖREV BAŞVURUSUNDA DÜZELTME/.test(m.txt || '')) return;
+  if (myMi(m.txt)) return myGeldi(m); // konvoyun mola yeri (455): yeri ve uzaklığı okunur
   const ad_ = adDuzelt(m.kim && m.kim.ad),
     kom = !gonderenSuphe(m) && gonderenKomutan(m);
   soyle(
@@ -199,6 +200,7 @@ function kutuUygun(m) {
     !m.bekliyor &&
     !m.kf &&
     !bilgiNotuMu(m.txt) &&
+    !myMi(m.txt) && // mola yeri haritada ve bantta durur, onay istemez
     !(m.yt && m.txt === 'Anlaşıldı') && // kutunun kendi yanıtı emir değildir: yeniden kutu açmaz
     !msjBenim(m, kimBilgi().c) &&
     !gonderenSuphe(m) &&
@@ -219,8 +221,14 @@ function kutuGoster(m) {
     (gunFarki(m.t, Date.now()) ? listeZamani(m.t) + ' saat ' : 'Saat ') + hm(m.t) + (th ? ' · yalnız size' : ' · konvoya')
   );
   yaz($('msjKim'), msjKimAd(m, benC));
-  yaz($('msjTxt'), m.txt || (m.ses ? 'Sesli mesaj (' + sesSure(m.sn) + ')' : m.foto ? 'Fotoğraf gönderdi' : ''));
+  // yeri belli mesajda ("SAĞLIK DESTEĞİ GEREKLİ … · konum 39.70500, 34.46640") koordinat yazmaz, yeri haritada açan düğme çıkar
+  const yer = !!konumMesajLL(m.txt);
+  yaz(
+    $('msjTxt'),
+    yer ? konumMesajKisa(m.txt) : m.txt || (m.ses ? 'Sesli mesaj (' + sesSure(m.sn) + ')' : m.foto ? 'Fotoğraf gönderdi' : '')
+  );
   yaz($('msjYanitB'), m.txt ? 'Yanıt yaz' : 'Mesajı aç');
+  gizle($('msjYerB'), !yer);
   gizle($('msjOnizle'), true);
   pencereAc('msjKutu');
   try {
@@ -254,6 +262,15 @@ $('msjYanitB').addEventListener('click', () => {
   if (!m) return;
   msjAc(msjTh(m, kimBilgi().c) || '');
   if (m.txt && MSJ_ID.test(m.id)) yanitla(m);
+});
+$('msjYerB').addEventListener('click', () => {
+  const m = MS.kutuM;
+  pencereKapat('msjKutu');
+  MS.kutuM = null;
+  if (!m) return;
+  msjGorEkle([m.id]);
+  msjEkranGuncelle();
+  konumMesajGoster(m);
 });
 $('msjSonra').addEventListener('click', () => {
   pencereKapat('msjKutu');

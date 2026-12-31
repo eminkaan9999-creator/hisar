@@ -284,9 +284,9 @@ function izlSatir(o, cevrim) {
     (subayMi(o.ad) ? ' komuta' : '') +
     '" aria-hidden="true">' +
     esc(basHarf(ad)) +
-    '</span><span class="satir-govde"><span class="satir-ad kes">' +
+    '</span><span class="satir-govde"><span class="satir-ad kes-2">' +
     esc(ad) +
-    '</span><span class="satir-alt kes">' +
+    '</span><span class="satir-alt kes-2">' +
     (cevrim ? '<i class="nokta olumlu"></i> çevrimiçi' : esc(onceYaz(o.st))) +
     esc(
       [o.bl, cz]
@@ -410,9 +410,9 @@ function hsSatir(x) {
     ((x.subay !== undefined ? x.subay : subayMi(x.ad)) ? ' komuta' : '') +
     '" aria-hidden="true">' +
     esc(basHarf(ad)) +
-    '</span><span class="satir-govde"><span class="satir-ad kes">' +
+    '</span><span class="satir-govde"><span class="satir-ad kes-2">' +
     esc(ad) +
-    '</span><span class="satir-alt kes' +
+    '</span><span class="satir-alt kes-2' + // görevi sondadır; tek satıra sığmayınca kesiliyordu
     (x.profil ? '' : ' ton-yazi uyari') +
     '">' +
     esc(x.profil ? hsBirim(x) : 'Profil eksik') +

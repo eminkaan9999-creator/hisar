@@ -267,6 +267,22 @@ const DOSYA = path.join(KOK, 'harita-tr', new Function(al('YA_DOSYA') + '\nretur
   dogru('devlet ve il yolları 65.000–90.000 km', km[2] + km[3] > 65000 && km[2] + km[3] < 90000, km[2] + km[3]);
 }
 
+{
+  // seçenek yol: ilk yolla ortak olan çıkış ve giriş caddesinden kaçmak için ara sokağa girilmez (v270)
+  const A = uydurma([
+      { s: 4, ad: 'Birinci Cadde', p: [[-400, 0], [0, 0], [1500, 0]] }, // prettier-ignore
+      { ...okul, p: [[0, 0], [0, 60], [1500, 60], [1500, 0]] }, // prettier-ignore
+      { ...DEVLET, p: [[1500, 0], [10000, 0], [20000, 0], [30000, 0]] }, // prettier-ignore
+      { s: 2, ad: 'Eski Devlet Yolu', no: 'D998', p: [[1500, 0], [8000, 2500], [22000, 2500], [30000, 0]] }, // prettier-ignore
+      { s: 4, ad: 'Son Cadde', p: [[30000, 0], [31500, 0], [31900, 0]] }, // prettier-ignore
+      { ...okul, p: [[30000, 0], [30000, -60], [31500, -60], [31500, 0]] } // prettier-ignore
+    ]),
+    Y = F.yaYolHesap(A, [yer([-300, 0]), yer([31800, 0])], { secenek: 1 }).routes,
+    adlar = r => r.legs.flatMap(l => l.steps).reduce((L, q) => (q.name && L[L.length - 1] !== q.name ? L.concat(q.name) : L), []);
+  esit('ilk yol', adlar(Y[0]), ['Birinci Cadde', 'Sahte Devlet Yolu', 'Son Cadde']);
+  esit('seçenek yol', Y[1] && adlar(Y[1]), ['Birinci Cadde', 'Eski Devlet Yolu', 'Son Cadde']);
+}
+
 /* ---------- herkesin bildiği yollar ----------
    [ad, çıkış, varış, gidiş yönleri, dönüşlerin tamamı sırasıyla]. Eksik dönüş de fazla dönüş de hatadır */
 const YOLLAR = [

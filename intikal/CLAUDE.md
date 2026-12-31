@@ -451,6 +451,32 @@ yazıldıysa rapor (`js/200`). Adı da ona göre değişir (`raporAdYaz`); düğ
 - Sınama: `cizelge.mjs` (tuvale yazılanı okur; `kagit, saat, degisen, kalkmadan, yolda, komutan, arac, donus, yolsuz, uzun, gercek`), `not.mjs akis`,
   `konaklama.mjs gecikme`.
 
+## Geçmiş intikaller (v268)
+
+Biten ya da yolda bırakılan her intikal raporu, haritası ve bilgi notuyla telefonda kendiliğinden saklanır (`js/205`); "Tümü" → "Geçmiş intikaller"de
+(`#bSonInt`, `ovGecmis`) durur. Düğme, ayar, soru yoktur; kayıt yokken satırı da yoktur. Önceden rapor yalnız son intikalindi: yeni güzergah kurulunca,
+güzergah silinince ya da dönüşe çıkılınca öncekininki bir daha alınamıyordu.
+
+- **İlerlemeyi silen her iş hemen önce `gcBak(1)` çağırır**: güzergahı silme (155), yeni intikal (390), sıfırlama ve yön (402), plan (420), başka telefondan
+  gelen güzergah (150), izlenen konvoyun yeni intikali (090). Yeni bir iş eklenirse o da çağırır, yoksa o intikalin kaydı yiter. Bunun dışında biten ya
+  da durdurulan intikal 20 saniyede bir bakılıp ve uygulama arkaya geçerken yazılır. İki kilometreden kısa yol ve deneme kipi yazılmaz.
+- **Kayıt raporun verisidir** (200 `raporKaydi`: sade veri), yanında seyreltilmiş haritası (`H`, 070 `gorselYol`) ve notu durur, ≈10 KB; rapor açılınca o
+  günkü kâğıtla yeniden çizilir (`raporSayfa(K)`). Rapora eklenen yeni satırın değeri `raporKaydi`ye yazılır: `raporSayfa` ekrandaki intikale (`PTS`,
+  `EV`, `CFG`) bakmaz, eski kayıtta bulunmayan alanı yok sayar.
+- Aynı intikalin düzelen saati, doldurulan notu, sürdürülen yolu aynı kayda işlenir (`gcAyniMi`). Silinen kayıt yeniden yazılmaz; sonu bilinen intikal
+  izleme kapanıp açılınca "varışı görülmedi"ye dönmez.
+- **Sonun saati uydurulmaz**: varış ya da durdurulduğu an; haberi kesilmişken ilerlemesi silinen intikalde aracın, ilerlemenin vardığı yerde son
+  görüldüğü an (200 `sonYeriAni`). Silindiği an yazılıyordu: 24 dakikalık yol 2 saat 24 dakika görünüyordu. İzlenen konvoyun haberi kesildiyse "Yarım
+  kaldı" denmez, 6 saat sonra "Varışı görülmedi" yazılır.
+- Kayıt girilmiş hesabındır: aynı telefonda başka hesap görmez; reddedilen hesabınki telefondan silinir (540 `gcHesapSil`). Sunucuya gitmez. Depo:
+  IndexedDB `hisar-gecmis` (`kayit`: bütünü, `liste`: satırda yazanlar), hesap başına 400 intikal; depoya yazılana dek `it_gcBek`te de durur (plan
+  uygulanınca sayfa bir saniyede yenileniyor), depo açılamayan telefonda son beşi oradan gösterilir.
+- "Hepsinin dökümü" (`gcDokum`): bütün intikaller ay ay tek belgede, toplamlarıyla. Sesle: "geçmiş intikaller", "önceki intikalin raporunu aç" (770).
+- Rapordaki not sayfaları (`raporNotSayfalari`): az farkla sığmayan notun satır araları daralır, iki araçlı not tek sayfada kalır; uzun notta paragraf sayfa
+  sonunda bölünmez.
+- Sınama: `surus.mjs --bolum=gecmis,silmeden,gorulmeyen` (ne zaman, hangi saatle yazıldığı; tarayıcısız), `gecmis.mjs` (`kayit, yeni, sil, hesap, depo,
+  dokum, dar`: gerçek depo, pencere ve kâğıtlar), `not.mjs kirk` (not sayfaları). Kâğıtta yazanı okuyan ortak araçlar: `akis/belge-yardimci.mjs`.
+
 ## Yer adları ve bilgi notunun başlığı (v246)
 
 Notun başlığı (OLAY) nereden nereye olduğudur: `js/060` `intikalAdi`/`rotaAdi` → "Çıkış – Varış İntikali" (aynı yere dönen
@@ -879,7 +905,8 @@ gereken kurallar:
 **Güzergahı silme** (155, v266; kullanıcının sözü: "Eski güzergahlar silinmiyor"; sınama `guzergah.mjs sil silsoru eski eskidiger
 izlekal plansil plankopya silyol silplan silbos`)
 - "Güzergahı sil" (`gzSil`): ana ekrandaki çöp kutusu, haritadaki yaprak, düzenleyici, biten intikalin kartı, Planlar'daki etkin güzergah, sesli
-  komut. Yalnız güzergahı düzenleyebilene görünür (`gzSilinir`, `gzSilDugme`); her yerde bir kez sorulur, geçiş kaydı varsa onun da silineceği yazar.
+  komut. Yalnız güzergahı düzenleyebilene görünür (`gzSilinir`, `gzSilDugme`); her yerde bir kez sorulur, geçiş kaydı varsa onun da silineceği, raporu
+  Geçmiş intikaller'de duracaksa bu da yazar (205 `gcKalir`).
 - Satır ve kurulum en az iki nokta ister: noktalar satırda ve `CFG.p`de durur, satıra `sil: 1` yazılır, `PTS` boşalır; bu telefonda `it_gzSil`
   hangi güzergahın silindiğini tutar (sürüm, nokta sayısı, son noktanın adı). Silindikten sonraki ekran, uygulama yeniden açılınca gelenin
   aynısıdır (`gzBosYaz`; `silbos` sınar). `PTS`nin boş olabileceği unutulmaz: `last()`, `R`, `WPD` kullanan yeni kod önce `PTS.length > 1`e bakar.
@@ -965,7 +992,7 @@ Yeni kayıtlar: `it_konSaat`, `it_gzTaban`, `it_gzYeni`, `it_kat_<yön>`, `it_ar
 `it_hzAcik`, `it_msjSayfa`, `it_plTaslaklar` (birden çok yarım plan; en yenisi eskisi gibi `it_plTaslak`ta); v260: `it_rbV`, `it_izci`de `k` ve `b`;
 v261: `it_rbM`, `it_yaka`, `it_izleIz`, `it_trYer`, `it_yolAg`, `it_yolSil261`; v266: `it_gzSil`, `it_gzEl`, `it_gzBit`, `it_yonT`, `it_plSil`,
 `it_bitenPlanId`, `it_izleHep`, `it_izleAc`; v267: yeni anahtar yok, `it_hizli`de `k` (çıkışın yeri ve konumun sapması; 0:
-eski yerle çıkıldı).
+eski yerle çıkıldı); v268 (205): `it_gcBek`, `it_gecmis_<yön>`, `it_gcVar`.
 
 Sınama: iki intikal ve bekleyen plan `guzergah.mjs iki`, yarıda kesilen mesaj okuması `mesaj.mjs kesinti`, yarım form `gorev.mjs taslak`, yol tarifinin
 sonu `yerler.mjs yoltarifi`, konvoydaki araç `aracim.mjs` (`katilan, ileri`), eski arka plan kimliği `arka-plan.mjs ortak`.

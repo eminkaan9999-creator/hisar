@@ -6,7 +6,16 @@ function durduT() {
   const p = TR.l[TR.l.length - 1];
   return Math.max(nbSonOlay(EV), lastFixT || 0, (p && p[2]) || 0);
 }
-function raporVeri() {
+/* İlerlemesi silinen (205) süren intikalin bilinen son anı: aracın, ilerlemenin vardığı yerin çevresinde son görüldüğü an. Telefonu yolda kapanan
+   yürüten saatler sonra başka yerde yeniden yola çıkınca öncekinin süresi o âna dek uzuyordu (24 dakikalık yol 2 sa 24 dk) */
+function sonYeriAni() {
+  const ll = pointAt(prog);
+  return TR.l
+    .concat(lastFix ? [[lastFix[0], lastFix[1], lastFixT]] : [])
+    .reduce((t, p) => (p[2] > t && hav(p, ll) < 3000 ? p[2] : t), nbSonOlay(EV));
+}
+// siliniyor: ilerleme birazdan silinecek, süren intikal da bitmiş sayılır
+function raporVeri(siliniyor) {
   const n = N(),
     G = yon === 'G',
     st = hareketK();
@@ -15,7 +24,7 @@ function raporVeri() {
   const vr = varisAni();
   /* intikalin sonu: varış; varışı yazılmadan bitende son olay, durdurulanda ve izlenen konvoydan konum gelmeyince son konum (v259: konum
      kesikken ortalama hız dakika dakika düşüyordu), sürende şimdi (açık kalan mola oraya dek sayılır) */
-  const son_ = arsivMi() ? sonOlay() : durduT() || (yayinKesik() ? CS.taban.t : 0),
+  const son_ = arsivMi() ? sonOlay() : durduT() || (yayinKesik() ? CS.taban.t : siliniyor ? sonYeriAni() : 0),
     bitis = vr || son_ || Date.now();
   const ml = EV.filter(e => e.t === 'mx' && !molaSahte(e, st)).map(e => ({
     yer: molaYerKisa(e),
@@ -152,48 +161,81 @@ function raporBaslik(g, W, h, bas, alt, F) {
   g.fillText(bas, 60, h / 2 - 6);
   tvYaz(g, alt, 60, h / 2 + 40, { b: 25, k: 600, r: '#e0cf9f', w: W - 120, en: 18 });
 }
+/* Raporda yazan her şey sade veri olarak; sayfa yalnız bundan çizilir. Geçmiş intikallerin kaydı da budur (205), üstüne haritası (H) ve notu (not)
+   eklenir. an: raporun anı; durdu: yolda durdurulan takibin son konumunun anı; kesik: izlenen konvoydan konum gelmiyor */
+function raporKaydi(siliniyor) {
+  const v = raporVeri(siliniyor),
+    oz = intikalOzet(v),
+    durdu = durduT(),
+    yol = ROUTE.src === 'yol'; // yolu bilinmeyen güzergahın (noktalar arası düz çizgi) uzunluğu yazılmaz
+  return {
+    an: Date.now(),
+    u: (CFG && CFG.u) || '',
+    y: v.G ? 'G' : 'D',
+    uc: PTS.length ? intikalUclar(ORD.map(i => PTS[i])).join(' → ') : '',
+    t0: v.t0,
+    vr: v.vr,
+    bit: oz.bit,
+    bitti: !!v.vr || arsivMi(),
+    durdu,
+    kesik: !!durdu && !!CS.izle && !CS.uzakSon,
+    gid: oz.gid,
+    sure: oz.sure,
+    surus: oz.surus,
+    oh: oz.oh,
+    mlN: oz.mlN,
+    mt: oz.mt,
+    knN: oz.knN,
+    kt: oz.kt,
+    yol,
+    kal: yol || uzakKalanVar() || KC.d != null ? v.kal : null,
+    fark: syRapor(), // planlanandan başka yoldan gidildiyse iki yolun uzunluğu ve farkı (393)
+    N: v.noktalar.map((p, k) => ({ ...p, m: WPD[k] })),
+    M: v.ml
+  };
+}
 // Raporun özet sayfaları (kâğıdı: 201). alt: haritanın altlığı (201 belgeAltlik); dönen dizinin F'si o haritanın çerçevesidir
 function raporCiz(alt) {
-  const v = raporVeri(),
-    oz = intikalOzet(v),
-    bit = oz.bit,
-    durdu = durduT(),
-    yol = ROUTE.src === 'yol', // yolu bilinmeyen güzergahın (noktalar arası düz çizgi) uzunluğu yazılmaz
-    kal = yol || uzakKalanVar() || KC.d != null ? Math.round(v.kal / 1000) + ' km' : '–',
-    cok = v.t0 && gunFarki(bit, v.t0), // geceyi yolda geçiren intikalde bütün saatler tarihiyle
-    tarihli = t => saatTarih(t, cok ? 0 : Date.now()),
+  return raporSayfa(raporKaydi(), alt);
+}
+function raporSayfa(K, alt) {
+  const eski = !!K.H, // geçmiş intikal: saatler o günündür
+    cok = K.t0 && gunFarki(K.bit, K.t0), // geceyi yolda geçiren intikalde bütün saatler tarihiyle
+    tarihli = t => saatTarih(t, cok ? 0 : eski ? K.bit : K.an),
     b = belgeKur(
       'İNTİKAL RAPORU',
-      [(CFG && CFG.u) || '', v.G ? 'Gidiş' : 'Dönüş', v.t0 ? gunAraligi(v.t0, bit) : gunUzun(Date.now())].filter(Boolean).join(' · '),
-      PTS.length ? intikalUclar(ORD.map(i => PTS[i])).join(' → ') : ''
+      [K.u, K.y === 'G' ? 'Gidiş' : 'Dönüş', K.t0 ? gunAraligi(K.t0, K.bit) : gunUzun(K.an)].filter(Boolean).join(' · '),
+      K.uc
     ),
     { M } = BLG,
     { GEN, SON } = b;
   b.kutular([
-    ['Gidilen yol', oz.gid > 1000 ? Math.round(oz.gid / 1000) + ' km' : '–'],
-    ['Geçen süre', v.t0 ? sureYaz(oz.sure) : '–'],
-    ['Kalkış', v.t0 ? tarihli(v.t0) : '–'],
-    v.vr || arsivMi() ? ['Varış', v.vr ? tarihli(v.vr) : '–'] : ['Kalan yol', kal]
+    ['Gidilen yol', K.gid > 1000 ? Math.round(K.gid / 1000) + ' km' : '–'],
+    ['Geçen süre', K.t0 ? sureYaz(K.sure) : '–'],
+    ['Kalkış', K.t0 ? tarihli(K.t0) : '–'],
+    K.bitti ? ['Varış', K.vr ? tarihli(K.vr) : '–'] : ['Kalan yol', K.kal == null ? '–' : Math.round(K.kal / 1000) + ' km']
   ]);
   b.bilgi([
     [
       'Durum',
-      v.vr || arsivMi()
+      K.bitti
         ? ''
-        : !v.t0
+        : !K.t0
           ? 'Hareket edilmedi'
-          : durdu
-            ? (CS.izle && !CS.uzakSon ? 'Konum gelmiyor' : 'Takip durduruldu') + ' (son konum ' + tarihli(durdu) + ')'
-            : 'Devam ediyor (rapor saati ' + hm(Date.now()) + ')'
+          : eski
+            ? (K.izl ? 'Varışı görülmedi' : 'Yarım kaldı') + ' (son konum ' + tarihli(K.bit) + ')'
+            : K.durdu
+              ? (K.kesik ? 'Konum gelmiyor' : 'Takip durduruldu') + ' (son konum ' + tarihli(K.durdu) + ')'
+              : 'Devam ediyor (rapor saati ' + hm(K.an) + ')'
     ],
-    ['Yolda geçen süre', oz.surus ? sureYaz(oz.surus) : ''],
-    ['Mola', oz.mlN ? oz.mlN + ' mola · toplam ' + sureYaz(oz.mt) : 'Yok'],
-    ['Konaklama', oz.knN ? (oz.knN > 1 ? oz.knN + ' konaklama · toplam ' : oz.KL[0].yer + ' · ') + sureYaz(oz.kt) : ''],
-    ...syRapor(), // planlanandan başka yoldan gidildiyse iki yolun uzunluğu ve farkı (393)
-    ['Ortalama hız', oz.oh ? oz.oh + ' km/sa (molalar sayılmadan)' : '']
+    ['Yolda geçen süre', K.surus ? sureYaz(K.surus) : ''],
+    ['Mola', K.mlN ? K.mlN + ' mola · toplam ' + sureYaz(K.mt) : 'Yok'],
+    ['Konaklama', K.knN ? (K.knN > 1 ? K.knN + ' konaklama · toplam ' : K.M.find(m => m.kon).yer + ' · ') + sureYaz(K.kt) : ''],
+    ...K.fark,
+    ['Ortalama hız', K.oh ? K.oh + ' km/sa (molalar sayılmadan)' : '']
   ]);
-  if (!yol && PTS.length > 1) b.yolYok('Yol hesaplanamadı: noktaların uzaklığı yazılmadı.');
-  const n = v.noktalar.length;
+  if (!K.yol && K.N.length > 1) b.yolYok('Yol hesaplanamadı: noktaların uzaklığı yazılmadı.');
+  const n = K.N.length;
   b.tablo(
     [
       ['Nokta', 112],
@@ -201,19 +243,19 @@ function raporCiz(alt) {
       ['Toplam km', 220, 1],
       ['Geçiş', 248, 1]
     ],
-    v.noktalar.map((p, k) => ({
+    K.N.map(p => ({
       H: [
         [p.kod, { k: 800, r: p.gec ? '#1f7a4c' : BLG.soluk }],
         [p.ad, { k: 700 }],
-        [yol ? ondalik(Math.round(WPD[k] / 100) / 10) : ''],
+        [K.yol ? ondalik(Math.round(p.m / 100) / 10) : ''],
         [p.gec ? p.saat || '✓' : '—', { k: 800, r: p.gec ? '#1f7a4c' : BLG.soluk }]
       ]
     })),
     n > 24 ? 34 : n > 10 ? 40 : 46
   );
-  if (v.ml.length) {
+  if (K.M.length) {
     b.yer(156);
-    b.bolum(!oz.knN ? 'Molalar' : oz.mlN ? 'Molalar ve konaklama' : 'Konaklama');
+    b.bolum(!K.knN ? 'Molalar' : K.mlN ? 'Molalar ve konaklama' : 'Konaklama');
     b.tablo(
       [
         ['Sıra', 112],
@@ -221,22 +263,22 @@ function raporCiz(alt) {
         ['Saat', 300, 1],
         ['Süre', 168, 1]
       ],
-      v.ml.map((m, i) => ({
+      K.M.map((m, i) => ({
         H: [
           [i + 1 + '.'],
-          [m.yer + (m.kon && oz.mlN ? ' (konaklama)' : ''), { k: 700 }],
-          [saatTarih(m.bas, v.t0 || m.bas) + ' – ' + (m.bit ? saatTarih(m.bit, m.bas) : 'devam ediyor')],
+          [m.yer + (m.kon && K.mlN ? ' (konaklama)' : ''), { k: 700 }],
+          [saatTarih(m.bas, K.t0 || m.bas) + ' – ' + (m.bit ? saatTarih(m.bit, m.bas) : 'devam ediyor')],
           [m.bit ? sureYaz(saatFark(m.bas, m.bit)) : '', { k: 800 }]
         ]
       })),
       40
     );
   }
-  if (R.length) {
+  if (eski || R.length) {
     b.yer(330);
-    b.harita(M, b.Y, GEN, SON - b.Y, alt, 0, arsivMi());
+    b.harita(M, b.Y, GEN, SON - b.Y, alt, 0, eski || arsivMi(), eski && gcHarita(K));
   }
-  return b.bitir('Rapor saati ' + hm(Date.now()));
+  return b.bitir(eski ? 'Kayıt ' + saatTarih(K.an, 0) : 'Rapor saati ' + hm(K.an));
 }
 // PDF kütüphanesini yükler (yalnız rapor paylaşılırken; 10 sn içinde yüklenmezse görsellerle paylaşılır). Kütüphane uygulamanın
 // kendi sunucusunda durur (jsPDF 2.5.1, MIT; npm paketindeki dosyanın aynısı): dış sunucuya bağımlı değil, bir kez inince çevrimdışı da açılır
@@ -251,25 +293,26 @@ function jsPdfYukle() {
     document.head.appendChild(s_);
   });
 }
-// Raporun ek sayfaları: bilgi notunun son hâli (gönderilen biçimle aynı)
-function raporNotSayfalari() {
-  const W = 1240,
+// Raporun ek sayfaları: bilgi notunun son hâli (gönderilen biçimle aynı). K: geçmiş intikalin kaydı (205)
+function raporNotSayfalari(K) {
+  const an = K ? K.an : Date.now(),
+    W = 1240,
     H = 1754,
     F = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
   let metin;
   try {
-    metin = notMetni();
-  } catch (_) {
-    return [];
-  }
+    metin = K ? K.not : notMetni();
+  } catch (_) {}
+  if (!metin) return [];
   const olc = document.createElement('canvas').getContext('2d');
   olc.font = '500 25px ' + F;
-  const sat = [];
+  const PR = [[]]; // paragraflar: aralarında boş satır olan satır kümeleri
   metin.split('\n').forEach(p => {
     if (!p.trim()) {
-      sat.push('');
+      if (PR[PR.length - 1].length) PR.push([]);
       return;
     }
+    const sat = PR[PR.length - 1];
     let s_ = '';
     p.split(' ').forEach(w => {
       const d = s_ ? s_ + ' ' + w : w;
@@ -280,12 +323,33 @@ function raporNotSayfalari() {
     });
     sat.push(s_);
   });
-  const sayfalar = [],
-    satH = 36,
-    ust = 210,
+  if (!PR[PR.length - 1].length) PR.pop();
+  // Tek sayfaya az farkla sığmayan notun satır araları daralır (iki araçlı notun son beş satırı ikinci sayfaya düşüyordu); daha uzun notta
+  // paragraf sayfa sonunda bölünmez
+  const ust = 210,
     alt = H - 110,
-    kap = Math.floor((alt - ust) / satH);
-  for (let i = 0; i < sat.length; i += kap) {
+    boy = ([h, ara]) => PR.reduce((t, b) => t + b.length * h, -h) + (PR.length - 1) * ara,
+    ARA = [
+      [36, 36],
+      [36, 18],
+      [32, 16]
+    ],
+    [satH, ara] = ARA.find(x => boy(x) <= alt - ust) || ARA[1],
+    S_ = [[]];
+  let y = ust;
+  PR.forEach(b => {
+    if (y > ust && y + (b.length - 1) * satH > alt) y = alt + 1;
+    b.forEach(l => {
+      if (y > alt) {
+        S_.push([]);
+        y = ust;
+      }
+      S_[S_.length - 1].push([l, y]);
+      y += satH;
+    });
+    y += ara;
+  });
+  return S_.map((L_, i) => {
     const cv = document.createElement('canvas');
     cv.width = W;
     cv.height = H;
@@ -297,33 +361,32 @@ function raporNotSayfalari() {
       W,
       150,
       'BİLGİ NOTU (SON HÂLİ)',
-      'Rapor saati ' +
-        hm(Date.now()) +
+      (K ? 'Kayıt ' : 'Rapor saati ') +
+        hm(an) +
         ' · ' +
-        new Date().toLocaleDateString('tr-TR') +
-        (sat.length > kap ? ' · sayfa ' + (i / kap + 1) + '/' + Math.ceil(sat.length / kap) : ''),
+        new Date(an).toLocaleDateString('tr-TR') +
+        (S_.length > 1 ? ' · sayfa ' + (i + 1) + '/' + S_.length : ''),
       F
     );
     g.fillStyle = '#121c2e';
-    sat.slice(i, i + kap).forEach((l, j) => {
+    L_.forEach(([l, y]) => {
       const kalin =
         /^(Komutanım,|OLAY;|OLAY YERİ;|OLAY ÖZETİ;|Konvoy Beyanı;|Hava Durumu;|Konvoy Komutanı;|Araç Komutanı;|\d+'\S+ Araç Komutanı;|Arz ederim\.)/.test(
           l
         );
       g.font = (kalin ? '800 ' : '500 ') + '25px ' + F;
-      g.fillText(l, 70, ust + j * satH);
+      g.fillText(l, 70, y);
     });
     g.fillStyle = '#7d8899';
     g.font = '500 20px ' + F;
     g.fillText('HİSAR – Yapay Zekâ Destekli İntikal Takip Sistemi', 60, H - 50);
-    sayfalar.push(cv);
-  }
-  return sayfalar;
+    return cv;
+  });
 }
 // Rapor penceresinin durumu: sayfa görselleri, ekrandaki adresleri, paylaşılacak dosyalar; cizelge: yola çıkılmadı, çizelge hazırlanıyor (202);
-// imza: ekrandaki çizelgenin dayandığı güzergah ve not (202 cizelgeImza)
-const RAPOR = { no: 0, sayfa: [], url: [], dosyalar: null, bagli: false, cizelge: false, imza: '', z: 0 },
-  raporAdi = () => (RAPOR.cizelge ? 'İntikal çizelgesi' : 'İntikal raporu');
+// imza: ekrandaki çizelgenin dayandığı güzergah ve not (202 cizelgeImza); B: hazır belge { ad, dosya, ciz(altlık) } (205: geçmiş intikalin raporu, döküm)
+const RAPOR = { no: 0, sayfa: [], url: [], dosyalar: null, bagli: false, cizelge: false, imza: '', z: 0, B: null },
+  raporAdi = () => (RAPOR.B ? RAPOR.B.ad : RAPOR.cizelge ? 'İntikal çizelgesi' : 'İntikal raporu');
 // Önceki raporun ekrandaki adreslerini ve yazdırma alanını bırakır
 function raporBirak() {
   RAPOR.url.forEach(u => URL.revokeObjectURL(u));
@@ -337,9 +400,11 @@ function raporBirak() {
   if (o) o.remove();
   document.body.classList.remove('baskiModu');
 }
+// Dosya adındaki tarih: "22-12-2026"
+const tarihDosya = (t = Date.now()) => new Date(t).toLocaleDateString('tr-TR').replace(/\./g, '-');
 // Paylaşılacak dosyalar: PDF (A4; kütüphane yüklenebildiyse), yoksa her sayfa ayrı PNG
 async function raporDosyalar(S) {
-  const ad_ = (RAPOR.cizelge ? 'Intikal Cizelgesi ' : 'Intikal Raporu ') + new Date().toLocaleDateString('tr-TR').replace(/\./g, '-');
+  const ad_ = RAPOR.B ? RAPOR.B.dosya : (RAPOR.cizelge ? 'Intikal Cizelgesi ' : 'Intikal Raporu ') + tarihDosya();
   try {
     await jsPdfYukle();
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
@@ -408,14 +473,15 @@ async function raporHazirla(ilk) {
   let S, ciz;
   try {
     // yola çıkmadan: güzergahın son hâli. Konvoy bu arada yola çıktıysa çizelge değil rapor açılır
-    if (ilk && (RAPOR.cizelge || PTS.length < 2)) {
+    if (ilk && !RAPOR.B && (RAPOR.cizelge || PTS.length < 2)) {
       await cizelgeTaze();
       if (!surer()) return;
       RAPOR.cizelge = cizelgeMi();
       pencereKur('ovRapor', { baslik: raporAdi() });
     }
-    if (PTS.length < 2) throw new Error('güzergah yok');
-    if (RAPOR.cizelge) {
+    if (!RAPOR.B && PTS.length < 2) throw new Error('güzergah yok');
+    if (RAPOR.B) ciz = RAPOR.B.ciz;
+    else if (RAPOR.cizelge) {
       const v = await cizelgeSon(surer);
       if (!v) return;
       ciz = alt => cizelgeCiz(v, alt);
@@ -436,7 +502,7 @@ async function raporHazirla(ilk) {
       $('raporIc'),
       '<div class="bos-durum">' +
         ik('rapor') +
-        (PTS.length < 2
+        (PTS.length < 2 && !RAPOR.B
           ? '<b>Güzergah yok</b><span>Güzergah kurulunca yola çıkmadan önce intikal çizelgesi, yolda ve varınca intikal raporu burada hazırlanır.</span></div>'
           : '<b>Sayfa hazırlanamadı</b><span>Kapatıp yeniden açın.</span></div>')
     );
@@ -444,7 +510,7 @@ async function raporHazirla(ilk) {
   }
   await raporGoster(S, no);
   // rapor haritası inene dek değiştiyse (yeni satır haritayı küçülttü) altlık yeni boyuyla bir kez daha istenir
-  for (let i = 0; i < 2 && surer(); i++) {
+  for (let i = 0; i < 2 && S.F && surer(); i++) {
     const alt = await belgeAltlik(S.F);
     if (!alt || !surer()) break;
     let Y = null;
@@ -474,7 +540,7 @@ async function raporPaylas() {
   }
   if (navigator.canShare && navigator.canShare({ files: F })) {
     try {
-      await navigator.share({ files: F, title: RAPOR.cizelge ? 'İntikal Çizelgesi' : 'İntikal Raporu' });
+      await navigator.share({ files: F, title: RAPOR.B ? RAPOR.B.ad : RAPOR.cizelge ? 'İntikal Çizelgesi' : 'İntikal Raporu' });
     } catch (e) {}
     return;
   }
@@ -509,10 +575,12 @@ async function raporYazdir() {
   window.addEventListener('afterprint', bitir);
   window.print();
 }
-// İntikal raporu penceresi (yola çıkmadan önce intikal çizelgesi, 202): sayfa önizlemesi, Yazdır ve Paylaş; sayfalar pencere açılınca hazırlanır
-function raporAc() {
+// İntikal raporu penceresi (yola çıkmadan önce intikal çizelgesi, 202; B verilirse o belge): sayfa önizlemesi, Yazdır ve Paylaş; sayfalar pencere
+// açılınca hazırlanır
+function raporAc(B) {
   menuKapat();
-  RAPOR.cizelge = cizelgeMi();
+  RAPOR.B = B || null;
+  RAPOR.cizelge = !B && cizelgeMi();
   const ov = pencereKur('ovRapor', {
     baslik: raporAdi(),
     tur: 'tam',
@@ -542,4 +610,4 @@ function raporAc() {
   pencereAc(ov);
   setTimeout(raporHazirla, 60, 1);
 }
-$('bRapor').onclick = raporAc;
+$('bRapor').onclick = () => raporAc();

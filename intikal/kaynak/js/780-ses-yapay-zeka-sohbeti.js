@@ -190,6 +190,8 @@ function asIsAdi(k) {
       return 'Yol tarifini kapat';
     case 'guzSil':
       return 'Güzergahı sil';
+    case 'gecmis':
+      return 'Geçmiş intikaller';
     case 'yardim':
       return 'Komutları say';
   }
@@ -611,6 +613,15 @@ async function asistanYap(k, ham) {
       if (gzIzlenir()) return asKonus('Konvoy yolda. Güzergah, intikal bitince silinebilir.', 3);
       if (!menuSatirAcik('bDuzenle')) return asKonus('Güzergahı silme yetkiniz yok.', 3); // yolda konvoy varsa gzSil söyler
       return (await gzSil()) ? asKonus('Güzergah silindi.', 3) : undefined; // sorusu ekrandadır
+    case 'gecmis': {
+      gcBak(); // az önce biten intikal de sayılır (205)
+      await gcListe();
+      const n = gcGorunen().length;
+      if (!n) return asKonus('Bu telefonda biten intikal kaydı yok.', 3);
+      asKapat();
+      await gcAc();
+      return asKonus(n + ' intikal kayıtlı. Raporunu görmek istediğinize dokunun.', null, { penceresiz: true });
+    }
     case 'ytBitir':
       if (!YT.acik) return asKonus('Açık yol tarifi yok.', 3);
       ytKapat();

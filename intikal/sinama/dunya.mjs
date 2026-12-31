@@ -757,9 +757,12 @@ async function cekmecedenSec(telefon, id, { zorla = false } = {}) {
   await cekmeceKapandi(p);
 }
 
-/** Parmakla dokunur. Yeni açılan ekranın ilk 0,3 saniyesindeki dokunuş sayılmaz (005 DOKUN): insan gibi biraz beklenir. */
+/** Parmakla dokunur. Yeni açılan ekranın ilk 0,3 saniyesindeki dokunuş sayılmaz (005 DOKUN): insan gibi ekranın çizilmesi beklenir (yüklü makinede
+    gecikebilir; hiç çizilmezse uygulama 0,6 saniyeden sonra çizilmiş sayar), sonra 0,35 sn daha. */
 export async function dokun(telefon, secici) {
-  await telefon.page.waitForTimeout(350);
+  const p = telefon.page;
+  await Promise.race([p.evaluate(() => new Promise(r => requestAnimationFrame(() => setTimeout(r)))).catch(() => 0), p.waitForTimeout(700)]);
+  await p.waitForTimeout(350);
   await (typeof secici === 'string' ? telefon.page.locator(secici) : secici).tap();
 }
 

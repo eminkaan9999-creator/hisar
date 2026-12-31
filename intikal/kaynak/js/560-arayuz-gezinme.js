@@ -20,7 +20,7 @@ const MENU_AD = {
   bRapor: 'İntikal raporu',
   bKart: 'İntikal kartı',
   bTk: 'Tekrar oynat',
-  bSonInt: 'Son intikal',
+  bSonInt: 'Geçmiş intikaller',
   bKural: 'Emniyet kuralları',
   bKd: 'Konvoy durumu',
   bHm: 'Harekât Merkezi',
@@ -68,7 +68,7 @@ const MENU_ARA = {
   bRapor: 'pdf rapor raporu çıktı yazdır çizelge çizelgesi intikal çizelgesi yol kağıdı',
   bKart: 'paylaşım görseli kart fotoğraf',
   bTk: 'intikali tekrar oynat izle geçmiş',
-  bSonInt: 'arşiv özet bitti son intikal özeti',
+  bSonInt: 'arşiv son intikal eski önceki rapor kayıt döküm liste özet bitti',
   bKural: 'emniyet ve hız kuralları sınır yönerge',
   bKd: 'araçlar konvoy durumu liste',
   bHm: 'harekat merkezi komuta ekran',
@@ -166,9 +166,8 @@ const menuEskiDurum = s => {
 };
 // Satırların yerleşimi ve durum kuralları (menu-gizli): çekmece açılırken, kapılar da seçeneklerini sayarken uygular
 const menuKurallar = () => {
-  const B = document.body;
   menuYerlestir();
-  sinifYaz($('bSonInt'), 'menu-gizli', !B.classList.contains('arsiv'));
+  sinifYaz($('bSonInt'), 'menu-gizli', !gcVar()); // kaydı olmayan telefonda satır çıkmaz (205)
   let izliyor = false;
   try {
     izliyor = watchId != null;

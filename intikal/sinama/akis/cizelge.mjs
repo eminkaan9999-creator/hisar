@@ -34,16 +34,12 @@ import {
   KISILER
 } from '../dunya.mjs';
 import { saatliTelefon, ilerlet, surus, cizgi, kayit, KISA_NOKTALAR } from './cekirdek-yardimci.mjs';
+import { nokta, tuvalDinle, belgeAc, sayfalar, satir, altinda, kutuda, bilgide } from './belge-yardimci.mjs';
 
 const SECILEN = (process.argv.find(x => x.startsWith('--bolum=')) || '').slice(8).split(',').filter(Boolean);
 const tarayici = await tarayiciAc();
 const sonuclar = [];
 
-const nokta = (L, bicim = {}) =>
-  L.map(([ad, a, b, m = 0], i) => {
-    const s = L.length - 1;
-    return [i ? (i === s ? 'YBN' : 'YKN-' + i) : 'YÇN', i ? (i === s ? 'YÇN' : 'YKN-' + (s - i)) : 'YBN', ad, bicim[ad] || '', a, b, m];
-  });
 // 0 olağan, 1 mola, 2 gece kalınacak
 const YOL = nokta([
   ['Çınarlı', 39.7079, 34.4588],
@@ -87,54 +83,11 @@ async function kur({ noktalar = YOL, n = NOT(), osrm } = {}) {
         saat,
         ...sec
       });
-      // 1860 piksel geniş tuvaller belge sayfalarıdır (201 belgeKur); yazılan her söz yeri ve sağ ucuyla tutulur
-      await t.page.evaluate(() => {
-        const P = CanvasRenderingContext2D.prototype,
-          f = P.fillText;
-        window.__sayfa = [];
-        window.__baska = []; // sayfaya konan harita gibi başka tuvallere yazılanlar
-        P.fillText = function (s, x, y, ...a) {
-          const c = this.canvas;
-          if (c.width === 1860) {
-            if (!c.__y) {
-              c.__y = [];
-              window.__sayfa.push(c);
-            }
-            c.__y.push([String(s), Math.round(x), Math.round(y), Math.round(x + this.measureText(s).actualBoundingBoxRight)]);
-          } else window.__baska.push(String(s));
-          return f.call(this, s, x, y, ...a);
-        };
-      });
+      await tuvalDinle(t);
       return t;
     };
   return { ...d, kurulum, ac };
 }
-/** Belge penceresini açar (ana ekrandaki kutudan ya da "Tümü"nden), sayfalar ve dosya hazır olana dek bekler → önizlemedeki sayfaların yazıları */
-async function belgeAc(t, { kutu = true, saatli } = {}) {
-  await t.page.evaluate(() => {
-    window.__sayfa = [];
-    window.__baska = [];
-  });
-  if (kutu) {
-    await anaEkran(t);
-    await dokun(t, '.ev-is[data-is=rapor]');
-  } else await menuSec(t, 'bRapor', { yol: 'cekmece' });
-  await t.page.waitForSelector('#ovRapor.open');
-  await bekle(
-    async () => {
-      if (saatli) await ilerlet(t, 500);
-      return t.page.evaluate(() => !!document.querySelector('#raporPay:not([disabled])'));
-    },
-    { zamanAsimi: 60000, aralik: 150, aciklama: 'belge hazırlanmadı' }
-  );
-  return sayfalar(t);
-}
-const sayfalar = t =>
-  t.page.evaluate(() => {
-    // raporun arkasındaki bilgi notu sayfaları dar tuvaldedir
-    const n = [...document.querySelectorAll('#raporIc .rapor-sayfa img')].filter(im => im.naturalWidth === 1860).length;
-    return window.__sayfa.slice(-n).map(c => c.__y);
-  });
 const oku = t =>
   t.page.evaluate(() => ({
     baslik: ((document.querySelector('#ovRapor .p-baslik') || {}).textContent || '').trim(),
@@ -142,35 +95,6 @@ const oku = t =>
     kutu: document.querySelector('.ev-is[data-is="rapor"] > span').textContent,
     satir: document.querySelector('#bRapor .satir-ad').textContent
   }));
-/** Tablonun `kod` ile başlayan satırı: hücreler soldan sağa */
-const satir = (Y, kod) => {
-  const k = Y.find(p => p[0] === kod && p[1] === 74);
-  return k
-    ? Y.filter(p => p[2] === k[2])
-        .sort((a, b) => a[1] - b[1])
-        .map(p => p[0])
-    : null;
-};
-/** Satırın altındaki küçük yazılar ("Mola", "23 Ara") */
-const altinda = (Y, kod) => {
-  const k = Y.find(p => p[0] === kod && p[1] === 74);
-  return Y.filter(p => p[2] === k[2] + 25)
-    .sort((a, b) => a[1] - b[1])
-    .map(p => p[0]);
-};
-/** Kutudaki değer; boşsa null (elle yazılacak çizgi) */
-const kutuda = (Y, ad) => {
-  const k = Y.find(p => p[0] === ad && p[2] < 420),
-    d = k && Y.find(p => p[1] === k[1] && p[2] === k[2] + 42);
-  if (!k) throw new Error('"' + ad + '" kutusu yok: ' + Y.slice(0, 14).map(p => p[0]));
-  return d ? d[0] : null;
-};
-/** Bilgi satırı ("Personel" …) */
-const bilgide = (Y, ad) => {
-  const k = Y.find(p => p[0] === ad && p[1] === 60),
-    d = k && Y.find(p => p[1] === 270 && p[2] === k[2]);
-  return d ? d[0] : null;
-};
 const sayi = s => parseFloat(String(s).replace('.', '').replace(',', '.'));
 const dk = s => (/(\d+) sa/.exec(s) || [0, 0])[1] * 60 + +(/(\d+) dk/.exec(s) || [0, 0])[1];
 const saatDk = s => +s.slice(0, 2) * 60 + +s.slice(3);

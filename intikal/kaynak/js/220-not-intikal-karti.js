@@ -396,10 +396,5 @@ async function intikalKartiAc() {
   } catch (_) {}
 }
 $('bKart').onclick = intikalKartiAc;
-$('bSonInt').onclick = () => {
-  menuKapat();
-  document.querySelectorAll('.ov.open').forEach(x => pencereKapat(x));
-  akGoster(true);
-};
 $('akX').onclick = () => akGoster(false);
 $('akKart').onclick = intikalKartiAc;

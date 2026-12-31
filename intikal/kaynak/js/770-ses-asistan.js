@@ -801,6 +801,15 @@ function asYerSozu(ham, s, son) {
 /* Yolda en çok sorulanlar: kalan yol, varış, sıradaki nokta, mola, geçilen nokta (v259). Ek komutlardan önce bakılır: "yaklaşık kaçta
    varırız" haritayı yakınlaştırıyor, "geriye kalan yol ne kadar" geride kalan aracı arıyordu */
 function asCekirdek(ham, s) {
+  // "geçmiş intikaller", "önceki intikalin raporunu aç" (205): şimdiki intikalin sorusu ya da güzergahın silinmesi sanılmaz
+  if (
+    /(^| )(gecmis|onceki|biten) intikal|(^| )intikal\w* gecmis|(^| )(eski|son) intikal\w*( rapor\w*| not\w*)?( (ac|goster|getir|listele)\w*)?$/.test(
+      s
+    ) &&
+    !/hatirlat|mesaj|guzergah|rota|(^| )(yaz|ilet|soyle|duyur)( |$)/.test(s) &&
+    !asKisiSozu(s)
+  )
+    return { tip: 'gecmis' };
   if (
     /hatirlat|mesaj|bilgi not|brifing|ozet|yol tarif|navigasyon|hastane|eczane|benzin|akaryakit|yakit|mazot|istasyon|en yakin/.test(s) ||
     /(^| )(konvoya|gruba|herkese|araclara) (yaz|ilet|de ki|soyle|duyur)/.test(s) ||

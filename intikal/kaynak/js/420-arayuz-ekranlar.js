@@ -481,7 +481,11 @@ async function plUygula(p, sessiz) {
           : 'Güzergah ' +
               p.n.length +
               ' noktaya, araç ve personel bilgileri bu plana göre değişir; gidiş ve dönüş ilerlemesi sıfırlanır.' +
-              (gecilen.size ? ' Son intikalin raporunu önce Tümü → İntikal raporu ile kaydedin.' : ''),
+              (gecilen.size
+                ? gcKalir()
+                  ? ' Son intikalin raporu ve notu Geçmiş intikaller’de kalır.'
+                  : ' Son intikalin geçiş saatleri silinir.'
+                : ''),
         { evet: 'Uygula' }
       ))
     )
@@ -536,6 +540,7 @@ async function plUygula(p, sessiz) {
     const ok = await gzGonder(gzOncEkle(GZ.bekKayit, yolda));
     return toast('Plan hazır: ' + (ok ? '' : 'bağlantı gelince gönderilecek, ') + 'yoldaki intikal bitince telefonlara yüklenecek');
   }
+  gcBak(1); // önceki intikalin raporu Geçmiş intikaller'de kalır (205)
   store.del('it_arsiv');
   setTimeout(() => {
     try {

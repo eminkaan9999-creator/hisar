@@ -13,7 +13,7 @@ Arka ucu (Supabase uç işlevleri + PostgREST) ve üçüncü taraf servisleri **
 | `yol-verisi.mjs` | Bulunulan yolun tipi ve adının haritanın kendi verisinden okunması (hız sınırı), konumun doğru yola oturması (yaka, kavşak kolu); tarayıcısız, <1 sn |
 | `yol-agi.mjs` | Telefondaki yol ağı (515): uydurma kavşaklarda ve bilinen yollarda dönüş listeleri, rastgele yollar; tarayıcısız, ≈5 sn. `--liste [süzgeç]` listeleri basar |
 | `yol-tarifi.mjs` | "Yol tarifi" yürürken (510, 512): uydurma ağda saniye saniye sürüş; tesis, durak, yanlış yol, dönüşte açılan telefon; tarayıcısız, ≈2 sn (`--dok` söylenenleri basar) |
-| `surus.mjs` | Seçilen yol sürüşün içinde (393, 394): çevre yolu, yolda eklenen durak, otoyola geçen konvoy, dönüş, ikinci intikal; yürüten, komutan ve katılan araç birlikte; tarayıcısız, ≈20 sn (`--bolum=cevre,durak`) |
+| `surus.mjs` | Seçilen yol sürüşün içinde (393, 394): çevre yolu, yolda eklenen durak, otoyola geçen konvoy, dönüş, ikinci intikal, geçmiş intikallerin kaydı; yürüten, komutan ve katılan araç birlikte; tarayıcısız, ≈35 sn (`--bolum=cevre,durak`) |
 | `sanal/` | `surus.mjs`in düzeneği: `telefon.mjs` uygulamanın bütün betiğini ekransız çalıştırır (içeridekine `t.e('<js>')` ile bakılır), `dunya.mjs` sahte sunucu ve ortak saat. Saatlerce sürüş birkaç saniyede biter; görünüş burada sınanmaz |
 | `cikti/` | Ekran görüntüleri (üretilir; depoya eklemeyin) |
 | `yayin-oncesi.mjs` | Yayın öncesi denetim: derleme, betik, sözleşme, yukarıdaki tarayıcısız sınamalar, ses dosyalarının adresi, site boyutu (GitHub Pages 1 GB), örnekler; `--tum` bütün akışlar, `--boyut` yalnız boyut |

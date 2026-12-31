@@ -430,6 +430,7 @@ async function uzakIsle(txt, sunucuT, al) {
   const uyar = await gzYayinUyar(o);
   if (watchId != null || (!CS.izle && !al)) return;
   if (!uyar) return uzakYer(o, st, kim); // yüklü güzergah bu yayının intikalinin değil (150)
+  if (gcYeniMi(o)) gcBak(1); // ekrandaki öbür intikaldi: raporu ilerlemesi değişmeden saklanır (205)
   if (CS.baskaYol || o.y !== yon) CS.taban = null; // önceki yeri başka çizginin metresiyle ölçülmüştü
   CS.baskaYol = 0;
   CS.uzakKim = kim;

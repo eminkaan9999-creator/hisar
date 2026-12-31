@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Seçilen yol, sürüşün içinde (js/393, js/394): konvoy yolu baştan sona gider, komutan izler. Tarayıcısızdır (sanal/): bütün telefonlar bellekte, saat
-// sınamanın elindedir. Yol ağı uydurmadır (akis/gidilen-yol-yardimci.mjs): eski yol 39.70 enleminde, otoyol 39.755'te; seçilen, eski yoldur.
+// Seçilen yol (js/393, js/394) ve biten intikallerin kaydı (js/205), sürüşün içinde: konvoy yolu baştan sona gider, komutan izler. Tarayıcısızdır
+// (sanal/): bütün telefonlar bellekte, saat sınamanın elindedir. Yol ağı uydurmadır (akis/gidilen-yol-yardimci.mjs): eski yol 39.70 enleminde, otoyol 39.755'te; seçilen, eski yoldur.
 //
 //   cevre     kentin çevre yoluna sapan araç ilk bağlantıdan değil sonuncusundan dönüyor: kalan yol hep seçilen yoldur
 //   durak     yolda durak ekleyen (yürüten, komutan) ve geceyi planlayan: seçilen yol iki telefonda da durur
@@ -12,8 +12,11 @@
 //   ayni      aynı durağa iki kez uğranan güzergah
 //   yan       seçilen yolun yanındaki yerleşimde durulacaksa en yakın çıkıştan girilir, boşuna ileri gidilip dönülmez
 //   kopya     noktası kaymış biten güzergah silinince kendiliğinden kaydedilen planı da silinir
+//   gecmis    her intikal Geçmiş intikaller'e bir kez yazılır: yolda durdurulup sürdürülen aynı kayıttır; dönüş ve ertesi günkü sefer ayrıdır
+//   silmeden  ilerlemeyi silen her iş (güzergahı silmek, plan, yeni intikal, sıfırlama, başka telefonun güzergahı) önce kaydı yazar
+//   gorulmeyen konvoydan haber kesildi: komutanın telefonu yarım kaldı demez, 6 saat sonra "varışı görülmedi" yazar, varış öğrenilince düzeltir
 //
-// Koş: node sinama/surus.mjs [--bolum=cevre,durak]   (bölümler ayrı süreçlerde, yan yana; ≈25 sn)
+// Koş: node sinama/surus.mjs [--bolum=cevre,durak]   (bölümler ayrı süreçlerde, yan yana; ≈35 sn)
 // Eski kodla: KAYNAK=<başka sürümün kaynak/js klasörü> node sinama/surus.mjs
 import { spawn } from 'node:child_process';
 import os from 'node:os';
@@ -53,6 +56,15 @@ function cizilen(t, ne, enlem, km, B = [34.4, 34.2, 33.9, 33.6, 33.4], pay = 0.7
 const kalanKm = t => t.e('(CUM[CUM.length - 1] - prog) / 1000');
 const yazilar = t => j(t, 'window.__toast || []').filter(x => !/^Hız sınırı/.test(x));
 const BASKA = /başka yoldan gidiyor/;
+// Geçmiş intikallerdeki kayıtlar ("G yarım 30"; yolun tamamı "G bitti"); burada depo yoktur, kayıtlar it_gcBek'te durur (205)
+const gecmis = t =>
+  j(t, 'GC.bek').map(k => {
+    const km = k.gid / 1000;
+    if (k.bitti) dogrula(Math.abs(km - ESKI_KM) < 1, t.ad + ': biten intikalin yolu ' + km.toFixed(1) + ' km');
+    return k.y + (k.bitti ? ' bitti' : (k.izl ? ' görülmedi ' : ' yarım ') + Math.round(km));
+  });
+const KOY = (boylam, ad) => ({ ad, ll: [ESKI_ENLEM, boylam] });
+const CABUK = { hiz: 27, adim: 20 }; // yolun kendisi sınanmıyorsa: seyrek konum, daha kısa sınama
 const hatasiz = (...T) => T.forEach(t => dogrula(!t.S.hata.length, t.ad + ': ' + t.S.hata.slice(0, 2).join(' | ').slice(0, 500)));
 
 /** Yola çıkmamış dünya: yürüten çıkışta, komutanın telefonu açık */
@@ -319,6 +331,167 @@ const BOLUM = {
     dogrula(!planlar().length, 'güzergahla birlikte planı da silinmeli');
     hatasiz(A);
     return "güzergah silinince noktası kaymış kopyası da Planlar'dan silinir";
+  },
+
+  async gecmis() {
+    const { d, A, Z } = await kur({ noktalar: [UCLAR[0], ILICA, UCLAR[1]] });
+    await yolaCik(d, A);
+    const V = d.ac('konvoydaki araç', {
+      profil: KISILER.surucu,
+      konum: DOGU,
+      depo: { it_arac: { plaka: '06 DEF 456', tip: 'Transit', tur: 'konvoy' }, it_izle: 0 }
+    });
+    await d.ilerlet(6000);
+    await V.e('aracBasla()');
+    const T = [A, Z, V],
+      git = (dan, a) =>
+        sur(d, A, DUZ, {
+          dan,
+          a,
+          ...CABUK,
+          her: m => {
+            const y = yer(DUZ, m - 800);
+            V.konumVer(y.ll, { sp: CABUK.hiz, yon: y.yon });
+          }
+        });
+    await git(0, 30000);
+    T.forEach(t => dogrula(!gecmis(t).length, t.ad + ': yoldayken kayıt yazılmaz: ' + gecmis(t)));
+    await yolaCik(d, A); // aynı düğme durdurur
+    await d.ilerlet(40000);
+    T.forEach(t => dogrula(gecmis(t).join() === 'G yarım 30', t.ad + ': durdurulan intikal: ' + gecmis(t)));
+    await d.ilerlet(20 * 60000);
+    await yolaCik(d, A);
+    await git(30000, 60000);
+    T.forEach(t => {
+      dogrula(gecmis(t).join() === 'G yarım 30', t.ad + ': sürdürülen intikal ikinci kez yazılmaz: ' + gecmis(t));
+      dogrula(t.e('GC.L = GC.bek.map(gcSatir), gcGorunen().length') === 0, t.ad + ': yoldaki intikal listede "yarım kaldı" diye durmaz');
+    });
+    await git(60540, DUZ.top);
+    for (let i = 0; i < 40; i++) {
+      T.slice(0, 1).forEach(t => t.konumVer(BATI, { sp: 0 }));
+      V.konumVer(BATI, { sp: 0 });
+      await d.ilerlet(10000);
+    }
+    T.forEach(t => dogrula(gecmis(t).join() === 'G bitti', t.ad + ': biten intikal: ' + gecmis(t)));
+    // dönüş
+    await A.e("setYon('D')");
+    await d.ilerlet(3000);
+    await yolaCik(d, A);
+    await sur(d, A, cizgi([BATI, DOGU]), CABUK);
+    await d.ilerlet(6 * 60000);
+    [A, Z].forEach(t => dogrula(gecmis(t).join() === 'G bitti,D bitti', t.ad + ': dönüş ayrı kayıttır: ' + gecmis(t)));
+    // ertesi gün aynı güzergahla yeniden
+    for (let i = 0; i < 48; i++) {
+      d.saat.t += 20 * 60000; // telefonlar cepte
+      await d.ilerlet(1000);
+    }
+    A.e("setYon('G')");
+    await d.ilerlet(60000);
+    await yolaCik(d, A);
+    await sur(d, A, DUZ, CABUK);
+    await d.ilerlet(6 * 60000);
+    [A, Z].forEach(t => {
+      const L = j(t, 'GC.bek.map(k => k.t0)');
+      dogrula(
+        gecmis(t).join() === 'G bitti,D bitti,G bitti' && L[2] - L[0] > 14 * 3600e3,
+        t.ad + ': ertesi günkü sefer yeni kayıttır: ' + gecmis(t) + ' / ' + L
+      );
+    });
+    hatasiz(...T);
+    return 'gidiş, dönüş ve ertesi günkü sefer üç telefonda da birer kez saklanır';
+  },
+
+  async silmeden() {
+    const plan = { ad: 'Yeni', n: [KOY(34.3, 'Yeşiltepe'), KOY(33.8, 'Güneşli')], a: [] },
+      IS = {
+        'güzergahı silmek': t => t.e('gzSil()'),
+        'plan uygulamak': t => t.e('plUygula(' + JSON.stringify(plan) + ', true)'),
+        'yeni intikal': t => t.e('intikalYeniden()'),
+        sıfırlama: t => t.e("$('bReset').onclick()"),
+        'başka telefonun güzergahı': async (t, d) => {
+          const K = d.ac('öbür telefon', { depo: { it_izle: 0 } });
+          await d.ilerlet(8000);
+          const p = K.e('plUygula(' + JSON.stringify(plan) + ', true)');
+          await d.ilerlet(9000);
+          await p;
+          return t.e('gzBekleyenAl()');
+        }
+      };
+    for (const [ad, is] of Object.entries(IS)) {
+      const { d, A } = await kur({ komutan: 0 });
+      A.e('{ const g = gcBak; gcBak = s => s && g(s); }'); // 20 saniyelik bakış kapalı: yalnız silen işin kendi yazdığı
+      await yolaCik(d, A);
+      await sur(d, A, DUZ, CABUK);
+      await d.ilerlet(6 * 60000);
+      dogrula(A.e('varisVar()') && !gecmis(A).length, ad + ': deneme başlamadan kayıt var: ' + gecmis(A));
+      const p = is(A, d);
+      for (let i = 0; i < 20; i++) await d.ilerlet(1000);
+      await p;
+      dogrula(gecmis(A).join() === 'G bitti', ad + ' önce kaydı yazmalı: ' + gecmis(A));
+      dogrula(!A.e("((store.get('it_s_G') || {}).g || []).length"), ad + ': ilerleme silinmeliydi');
+      hatasiz(A);
+    }
+    return Object.keys(IS).length + ' işin her birinde biten intikalin raporu silinmeden önce saklandı';
+  },
+
+  async gorulmeyen() {
+    const { d, A, Z } = await kur(),
+      uyku = async (sa, D = d) => {
+        for (let i = 0; i < sa * 4; i++) {
+          D.saat.t += 15 * 60000;
+          await D.ilerlet(1000);
+        }
+      };
+    await yolaCik(d, A);
+    await sur(d, A, DUZ, { a: 40000, ...CABUK });
+    d.kapat(A); // telefonun şarjı bitti
+    await uyku(1);
+    dogrula(!gecmis(Z).length, 'bir saattir haber yok: konvoy yolda olabilir: ' + gecmis(Z));
+    await uyku(5.5);
+    dogrula(gecmis(Z).join() === 'G görülmedi 40', 'altı saat sonra: ' + gecmis(Z));
+    // yürüten telefon varışta açıldı
+    const B = await d.yenile(A);
+    B.konumVer(BATI, { sp: 0 });
+    for (let i = 0; i < 30; i++) {
+      B.konumVer(BATI, { sp: 0 });
+      await d.ilerlet(20000);
+    }
+    dogrula(gecmis(B).join() === 'G bitti', 'yürüten telefon açılınca: ' + gecmis(B));
+    Z.e('izlemeBaslat(true)');
+    await d.ilerlet(60000);
+    dogrula(gecmis(Z).join() === 'G bitti', 'varış öğrenilince aynı kayıt düzelir: ' + gecmis(Z));
+    hatasiz(B, Z);
+    // aynı güzergahla yeni intikal başlarsa öncekinin kaydı komutanda da kalır: haber kesildiyse "görülmedi", durdurulduysa "yarım"
+    for (const [son, beklenen] of [
+      ['haber kesildi', 'G görülmedi 40'],
+      ['durduruldu', 'G yarım 40']
+    ]) {
+      const { d, A, Z } = await kur();
+      await yolaCik(d, A);
+      await sur(d, A, DUZ, { a: 40000, ...CABUK });
+      if (son === 'durduruldu') {
+        await yolaCik(d, A);
+        await d.ilerlet(30000);
+      } else d.kapat(A);
+      await uyku(son === 'durduruldu' ? 9 : 2, d);
+      const B = await d.yenile(A);
+      B.konumVer(DOGU, { sp: 0 });
+      await d.ilerlet(8000);
+      if (son === 'durduruldu') {
+        B.e('intikalYeniden()');
+        await yolaCik(d, B);
+      } else await B.e("$('bReset').onclick()"); // iki saat önceki takip kendiliğinden sürdü; araç yine çıkışta, yürüten sıfırladı
+      await sur(d, B, DUZ, { a: 9000, ...CABUK });
+      dogrula(gecmis(Z).join() === beklenen, son + ', sonra yeni intikal: komutanda ' + gecmis(Z));
+      // süresi aracın son görüldüğü âna dektir, yeni intikalin çıkışına dek değil
+      for (const t of [Z, B]) {
+        const dk = t.e('(GC.bek[0].bit - GC.bek[0].t0) / 60000');
+        dogrula(dk > 21 && dk < 28, son + ' (' + t.ad + '): 40 km 24 dakikada gidildi, kayıtta ' + Math.round(dk) + ' dk');
+      }
+      dogrula(Math.abs(Z.e('prog') - 9000) < 1500, son + ': komutan yeni intikali görmeli: ' + Z.e('prog'));
+      hatasiz(B, Z);
+    }
+    return 'haber kesilen konvoyun kaydı "varışı görülmedi", varış öğrenilince düzelir; yeni intikal öncekinin kaydını bozmaz';
   }
 };
 

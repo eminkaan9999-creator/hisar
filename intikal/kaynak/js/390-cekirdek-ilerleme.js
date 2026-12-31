@@ -697,6 +697,7 @@ function varisGeriAl() {
 }
 // Aynı güzergahta yeni intikal: önceki ilerleme silinir, ekran ve not baştan kurulur
 function intikalYeniden() {
+  gcBak(1); // öncekinin raporu Geçmiş intikaller'de kalır (205)
   // nota önceki intikal için elle yazılan olay tarihi yenisine taşınmaz (v259)
   const tk = yon === 'G' ? 'tG' : 'tD';
   if (CFG && CFG.n && CFG.n[tk]) {

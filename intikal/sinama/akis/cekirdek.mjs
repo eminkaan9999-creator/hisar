@@ -391,8 +391,8 @@ const BOLUMLER = {
           planlar[0].ad +
           '" (4 nokta, araç bilgisi taşımadan); kart ancak o zaman "kaydedildi" dedi'
       );
-      // arşiv kartı (v220 gibi) Menü → "Son intikal" ile açılır
-      await menuSec(A, 'bSonInt');
+      // arşiv kartı ana ekrandaki güzergah satırına dokununca açılır ("Tümü"ndeki satır v268'de Geçmiş intikaller oldu)
+      await A.page.click('#anaGuz');
       await A.page.waitForSelector('#akDonus', { state: 'visible' });
       await cek(A, 'ana', 'arsiv-kart');
       o.not('varış → 2 dk duruşta takip kapandı, son durum yayınlandı, arşiv kartı çıktı, it_son silindi (R2-05, R2-13)');

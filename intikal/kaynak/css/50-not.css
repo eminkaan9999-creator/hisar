@@ -35,5 +35,10 @@ body.arsiv .not-canli,body:not(.arsiv) .not-arsiv{display:none}
   .rapor-baski>img{display:block;width:100%;height:auto;break-after:page}
   .rapor-baski>img:last-child{break-after:auto}
 }
+/* Geçmiş intikaller (205): satırın başındaki gün */
+.gc-gun{display:grid;place-content:center;flex:none;width:44px;height:44px;border-radius:12px;background:var(--kutu);box-shadow:var(--kutu-golge);line-height:1.1;text-align:center}
+.gc-gun>b{font-size:var(--y17);font-weight:700}
+.gc-gun>small{color:var(--yazi-3);font-size:11px;font-weight:600}
+#ovGecmis .satir-alt>span{white-space:nowrap}
 /* İntikal kartı */
 .kart-gorsel{display:block;width:100%;max-width:420px;height:auto;margin-inline:auto;border-radius:var(--kose-2)}

@@ -18,12 +18,17 @@ $('bIzle').onclick = () => {
 // "İlerlemeyi sıfırla": bu yönün ilerlemesi, izi, son konum kaydı, öğrenilen sapmalar ve arşiv işareti silinir (R2-08, R2-20)
 $('bReset').onclick = async () => {
   if (
-    !(await onay((yon === 'G' ? 'Gidiş' : 'Dönüş') + ' ilerlemesi sıfırlansın mı?', 'Geçilen noktalar ve bilgi notu maddeleri silinir.', {
-      evet: 'Sıfırla',
-      tehlike: true
-    }))
+    !(await onay(
+      (yon === 'G' ? 'Gidiş' : 'Dönüş') + ' ilerlemesi sıfırlansın mı?',
+      'Geçilen noktalar ve bilgi notu maddeleri silinir.' + (gcKalir() ? ' Raporu Geçmiş intikaller’de kalır.' : ''),
+      {
+        evet: 'Sıfırla',
+        tehlike: true
+      }
+    ))
   )
     return;
+  gcBak(1); // biten ya da durdurulan intikalin raporu saklanır (205)
   /* günler önceki intikalin ilerlemesi siliniyorsa aynı güzergâhta yeni bir intikal başlıyor demektir: notun bilgileri de boş şablona döner, eski maddeler geri gelmez */
   try {
     const son_ = nbSonOlay(EV),
@@ -56,6 +61,7 @@ function setYon(y) {
     toast('Takip sürerken yön değiştirilemez. Önce intikali durdurun.');
     return false;
   }
+  gcBak(); // az önce biten intikal (205)
   yon = y;
   store.set('it_yon', y);
   store.set('it_yonT', Date.now()); // günler önceki intikalin dönüşü "eski güzergah" sayılmaz (155)

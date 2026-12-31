@@ -1347,6 +1347,16 @@ try {
         'rota kaldırıldı mı',
         'güzergahı kaldırımdan geçirme'
       ],
+      gecmis: [
+        'geçmiş intikaller',
+        'geçmiş intikalleri göster',
+        'önceki intikalin raporunu aç',
+        'önceki intikal ne kadar sürdü',
+        'son intikal raporu',
+        'eski intikalleri listele',
+        'intikal geçmişini aç',
+        'geçmiş intikalleri sil'
+      ],
       brifing: ['ortalama hızımız kaç', 'kaç kilometre gittik', 'işler nasıl gidiyor'],
       hava: ['hava durumunu söyler misin', 'yol durumu nasıl'],
       yardim: ['asistan yardım et'],
@@ -1432,6 +1442,7 @@ try {
       ['uydu haritası', /^Uydu haritası açıldı\.$/],
       ['kim geride kaldı', /^(Takip edilen araç yok\.|Geride kalan araç yok, konvoy toplu ilerliyor\.|.*geride.*)$/],
       ['konvoy nerede', /\S/],
+      ['geçmiş intikaller', /^Bu telefonda biten intikal kaydı yok\.$/],
       ['Taşköprü ne kadar uzak', /^Taşköprü kuş uçuşu .* uzakta\./],
       ['06 ABC 123 nerede', /^06 ABC 123 bulunamadı\./],
       ['yardım', /^Şunları söyleyebilirsiniz:/],

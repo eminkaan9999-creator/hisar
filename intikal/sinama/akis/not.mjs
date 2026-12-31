@@ -182,6 +182,7 @@ const SENARYOLAR = [
   {
     ad: 'bos-not',
     aciklama: 'tamamen boş biçim (not metni boş)',
+    tuvalYok: /^raporNot/, // v268: boş notun sayfası rapora konmaz
     durdu: [12, 0],
     hava: false,
     fark: { paylasNot: v => (v === '' ? null : v) }, // v220 boş metni paylaşırdı; artık düğme kapalı, paylaşım olmaz
@@ -471,6 +472,12 @@ async function bicim(o) {
     ta.kart = await kartOzeti(A);
     tb.kart = await kartOzeti(B);
     const tuvalSonuc = [];
+    for (const k of Object.keys(ta).filter(k => sn.tuvalYok && sn.tuvalYok.test(k))) {
+      dogrula(!(k in tb), sn.ad + ' · ' + k + ': boş sayfa çizilmemeli');
+      delete ta[k];
+    }
+    // v268: az farkla sığmayan not tek sayfada kalır (200 raporNotSayfalari); satırların yitmediğine `kirk` bakar
+    for (const k of Object.keys(ta)) if (/^raporNot/.test(k) && !(k in tb) && tb.raporNot1) delete ta[k];
     dogrula(
       Object.keys(ta).join() === Object.keys(tb).join(),
       sn.ad + ': çizim sayısı farklı: ' + Object.keys(ta) + ' / ' + Object.keys(tb)
@@ -964,6 +971,62 @@ async function kirkMadde(o) {
     return { kayar: g.scrollHeight > g.clientHeight, ekleGorunur: e.bottom <= a.top && e.top >= 0 };
   });
   dogrula(kay.kayar && kay.ekleGorunur, '40 maddelik not kaydırılmalı, "Madde ekle" alt çubuğun üstünde görünmeli: ' + JSON.stringify(kay));
+  // raporun not sayfaları (200): paragraf sayfa sonunda bölünmez, satır yitmez; iki araçlı not tek sayfada kalır
+  const arac = k => k + ' Komutanı;\nAsb. Deneme ' + k.toUpperCase() + '\nTelefon: 0500 000 00 00\nAraç Plakası: 06 SNM 101',
+    madde = k => k + '. YKN-' + k + ' (Sınama Noktası) saat 08.' + (10 + k) + '’de geçilmiştir.',
+    ikili = [
+      'Komutanım,',
+      'OLAY;\nKocapınar – Tepeören İntikali',
+      'OLAY ÖZETİ;\n1. 26 personel olarak, 06 SNM 101 plakalı Transit, 06 SNM 102 plakalı Kamyonet ile YÇN (Kocapınar) saat 08.00’de intikale başlanmıştır.',
+      ...[2, 3, 4, 5, 6, 7].map(madde),
+      'Konvoy Beyanı;\nSb. 1\nAsb. 3\nUzm. Çvş. 4\nSöz. Er 18\nToplam: 26',
+      'Hava Durumu; Parçalı bulutlu, 12°C\nYağış: Yok\nGörüş Mesafesi: 10 km üzeri\nYol durumu: Normal',
+      'Gerekli intikal emniyet tedbirleri alınmış olup intikal tamamlanmıştır.',
+      arac('Konvoy'),
+      arac('Araç'),
+      'Arz ederim.'
+    ].join('\n\n');
+  const [uzunNot, uzunS, ikiliS] = await t.page.evaluate(ikili => {
+    const P = CanvasRenderingContext2D.prototype,
+      f = P.fillText,
+      oku = not => {
+        const S = [];
+        let son = null;
+        P.fillText = function (s, x, y, ...a) {
+          if (x === 70) {
+            if (son !== this.canvas) S.push([]);
+            son = this.canvas;
+            S[S.length - 1].push([s.trim(), y]);
+          }
+          return f.call(this, s, x, y, ...a);
+        };
+        raporNotSayfalari({ an: Date.now(), not });
+        P.fillText = f;
+        return S;
+      };
+    return [notMetni(), oku(notMetni()), oku(ikili)];
+  }, ikili);
+  for (const [ad, not, S] of [
+    ['uzun', uzunNot, uzunS],
+    ['iki araçlı', ikili, ikiliS]
+  ]) {
+    const yazilan = S.flat()
+      .map(l => l[0])
+      .join(' ');
+    dogrula(
+      yazilan === not.trim().split(/\s+/).join(' '),
+      ad + ' notun sayfalarında yazı eksik ya da fazla: ' + farkYeri(not.trim().split(/\s+/).join(' '), yazilan)
+    );
+    dogrula(
+      S.every(s => ('\n\n' + not).includes('\n\n' + s[0][0])),
+      ad + ' notta paragraf sayfa sonunda bölündü: ' + JSON.stringify(S.map(s => s[0][0]))
+    );
+    dogrula(
+      S.every(s => s.every(([, y], i) => y <= 1650 && (!i || y - s[i - 1][1] >= 32))),
+      ad + ' notun satırları sayfanın altına taştı ya da üst üste bindi'
+    );
+  }
+  dogrula(uzunS.length > 1 && ikiliS.length === 1, 'not sayfaları: uzun ' + uzunS.length + ' (> 1), iki araçlı ' + ikiliS.length + ' (1)');
   yaz(
     '   · 40 madde: not metni ' +
       sure[0] +
@@ -971,7 +1034,9 @@ async function kirkMadde(o) {
       sure[1] +
       ' ms · madde listesi ' +
       sure[2] +
-      ' ms; kayar, "Madde ekle" görünür'
+      ' ms; kayar, "Madde ekle" görünür; raporda ' +
+      uzunS.length +
+      ' sayfa, iki araçlı not tek sayfa'
   );
   await o.kapat(t);
 }
@@ -1027,9 +1092,9 @@ async function arsivNot(o) {
   yaz(
     '   · arşiv: biten intikal metni düzeltildi, yeniden yüklemede kaldı (anlık not taslağı da), paylaşıldı, rotaya göre yeniden oluşturuldu'
   );
-  // son intikal özeti (Menü → Son intikal özeti): açılır, intikal kartı menüden açılır, özet kapatılır
+  // son intikalin özeti (ana ekrandaki güzergah satırı): açılır, intikal kartı menüden açılır, özet kapatılır
   await pencereKapat(t, 'ovNot');
-  await menuSec(t, 'bSonInt');
+  await t.page.click('#anaGuz');
   await t.page.waitForFunction(() => document.body.classList.contains('akGoster'), null, { timeout: 15000 });
   // v242: özet kartında yalnız Dönüşü aç ve İntikal raporu kalır; intikal kartı menüde (Menü → İntikal → Biten intikaller → İntikal kartı)
   dogrula(!(await t.page.isVisible('#akKart')), 'sade özet kartında "kart" düğmesi görünmemeli');
@@ -1039,7 +1104,7 @@ async function arsivNot(o) {
   await pencereKapat(t, 'kartOv');
   await t.page.click('#akX');
   await t.page.waitForFunction(() => !document.body.classList.contains('akGoster'), null, { timeout: 15000 });
-  yaz('   · son intikal özeti: menüden açıldı, intikal kartı menüden açıldı, özet kapatıldı');
+  yaz('   · son intikalin özeti: ana ekrandan açıldı, intikal kartı menüden açıldı, özet kapatıldı');
   await o.kapat(t);
 }
 

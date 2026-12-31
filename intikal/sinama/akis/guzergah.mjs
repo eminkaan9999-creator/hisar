@@ -2683,7 +2683,7 @@ async function eski(o) {
   await pencereBekle(W, 'ovOnay');
   const s = (await W.page.textContent('#ovOnay')).replace(/\s+/g, ' ');
   dogrula(
-    /geçiş saatleri, bilgi notu ve intikal raporu da silinir\. Planlar'daki kopyası da silinir\./.test(s),
+    /kalkar\. Raporu ve bilgi notu Geçmiş intikaller’de kalır\. Planlar'daki kopyası da silinir\./.test(s),
     'biten intikalde soru: ' + s
   );
   let ts = await toastSay(W);
@@ -2692,8 +2692,15 @@ async function eski(o) {
   const w = await anaBekle(W, AD, /km/);
   dogrula(w.cop && !(await W.depoOku('it_gzYeni')) && !((await W.depoOku('it_s_G')) || {}).p, 'bekleyen intikal baştan başlamalı');
   dogrula(!gSatir(o.sunucu, W.K).sil, 'bekleyen intikalin satırı silinmemeli');
+  // sorudaki söz tutulur (v268): silinen intikal Geçmiş intikaller'de
+  await menuSec(W, 'bSonInt');
+  await W.page.waitForSelector('#ovGecmis.open [data-ac]', { state: 'visible' });
+  dogrula(
+    /Çınarlı → Güneşli/.test((await W.page.textContent('#ovGecmis')).replace(/\s+/g, ' ')),
+    "silinen intikal Geçmiş intikaller'de kalmalı"
+  );
   await o.kapat(W);
-  adim('biten intikal kartından silindi, bekleyen yeni intikal yüklendi');
+  adim('biten intikal kartından silindi, raporu Geçmiş intikaller’de kaldı, bekleyen yeni intikal yüklendi');
 }
 
 async function plansil(o) {

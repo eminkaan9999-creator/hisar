@@ -23,6 +23,7 @@ function gzSilik() {
 /* Güzergahı bu telefondan kaldırır; uygulama yeniden açılınca da aynı ekran gelir (730 basla). o: başka telefonda silinen satır (verilmezse bu
    telefonda siliniyor: yeni sürüm alır) */
 function gzBosalt(o) {
+  gcBak(1); // biten intikalin raporu Geçmiş intikaller'de kalır (205)
   const eski = plEsler(PTS);
   if (DZ.surukle) dzSurukleDegis(false);
   DZ.taslak = null;
@@ -193,7 +194,11 @@ async function gzSil(b) {
       intikalUclar(ORD.map(i => PTS[i])).join(' → ') +
         '\n' +
         (CFG.c ? 'Bütün telefonlardan kalkar' : 'Haritadan ve ana ekrandan kalkar') +
-        (kayit ? '; geçiş saatleri, bilgi notu ve intikal raporu da silinir.' : '.') +
+        (!kayit
+          ? '.'
+          : gcKalir()
+            ? '. Raporu ve bilgi notu Geçmiş intikaller’de kalır.'
+            : '; geçiş saatleri, bilgi notu ve intikal raporu da silinir.') +
         (kopya ? " Planlar'daki kopyası da silinir." : '') +
         ' Geri alınamaz.',
       { evet: 'Güzergahı sil', tehlike: true }

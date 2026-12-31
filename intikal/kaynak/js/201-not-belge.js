@@ -84,7 +84,7 @@ function belgeKur(baslik, alt, yol, ust = 170) {
       });
       b.Y += L.length ? 4 : -8;
     },
-    /* Tablo. K_ = [[başlık, genişlik, sağa yaslı mı]…]; satır = {H: [[yazı, tvYaz ayarları]…], alt: ikinci sütunun altındaki küçük yazı, sag: son sütunun
+    /* Tablo. K_ = [[başlık, genişlik, sağa yaslı mı]…]; satır = {H: [[yazı, tvYaz ayarları]…], alt: ikinci sütunun altındaki küçük yazı (ya da [yazı, ayarları]), sag: son sütunun
        altındaki}; rh: satır boyu. Satırlar sayfaya sığmazsa başlık yeni sayfada yinelenir */
     tablo(K_, SAT, rh) {
       const bas = () => {
@@ -116,7 +116,10 @@ function belgeKur(baslik, alt, yol, ust = 170) {
           b.yazi(t, sag ? x + w - 14 : x + 14, y, 22, 600, BLG.koyu, Object.assign({ h: sag && 'right', w: w - 24, en: 17 }, o));
           x += w;
         });
-        if (a) b.yazi(a, M + K_[0][1] + 14, y + 25, 18, 500, BLG.soluk, { w: GEN - K_[0][1] - 150 });
+        if (a) {
+          const [t, o] = [].concat(a);
+          b.yazi(t, M + K_[0][1] + 14, y + 25, 18, 500, BLG.soluk, { w: GEN - K_[0][1] - 150, ...o });
+        }
         if (z) b.yazi(z, M + GEN - 14, y + 25, 18, 600, BLG.soluk, { h: 'right' });
         b.Y += h;
         b.cizgi(M, b.Y, M + GEN, b.Y);
@@ -125,9 +128,10 @@ function belgeKur(baslik, alt, yol, ust = 170) {
     },
     /* Güzergahın gerçek haritası. alt: altlığı (belgeAltlik; yoksa düz zemin ve yer adları). plan: araçlar çizilmez, noktalar geçilmiş sayılmaz.
        bitti: öbür araçların bugünkü yeri biten intikalin haritasına girmez. Sayfaların F'si bu haritanın çerçevesidir: altlık onun için istenir,
-       haritanın boyu değişmedikçe onun çerçevesiyle kullanılır (araç bu arada yürüdüyse yol altlığın üstünde kayıyordu) */
-    harita(x, y, w, h, alt_, plan, bitti) {
-      const yeni = belgeCerceve(w, h, plan),
+       haritanın boyu değişmedikçe onun çerçevesiyle kullanılır (araç bu arada yürüdüyse yol altlığın üstünde kayıyordu). v: geçmiş intikalin
+       haritası (205 gcHarita); yoksa ekrandaki intikal */
+    harita(x, y, w, h, alt_, plan, bitti, v) {
+      const yeni = belgeCerceve(w, h, plan, v),
         es = !!alt_ && alt_.F.mw === yeni.mw && alt_.F.mh === yeni.mh,
         F = es ? alt_.F : yeni,
         cv = document.createElement('canvas');
@@ -158,7 +162,7 @@ function belgeKur(baslik, alt, yol, ust = 170) {
   b.sayfa();
   return b;
 }
-const belgeCerceve = (w, h, plan) => gorselCerceve(Math.round(w * BLG.K), Math.round(h * BLG.K), 2, plan);
+const belgeCerceve = (w, h, plan, v) => gorselCerceve(Math.round(w * BLG.K), Math.round(h * BLG.K), 2, plan, v);
 // Belgedeki haritanın altlığı ({cv, F}): kâğıtta hep gündüz haritası. Aynı anda tek çizim harita açılır (070 GH); 7 saniyede gelmezse beklenmez
 async function belgeAltlik(F) {
   const al = async () => {

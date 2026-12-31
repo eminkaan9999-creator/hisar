@@ -374,6 +374,24 @@ function cizgiCoz(s) {
   while (i < s.length) P.push([(a += al()) / 1e5, (o += al()) / 1e5]);
   return P;
 }
+// Çizginin sıkıştırılmış yazısı (cizgiCoz'un tersi)
+function cizgiYaz(P) {
+  let a = 0,
+    o = 0;
+  const s = v => {
+      let c = v < 0 ? ~(v * 2) : v * 2,
+        t = '';
+      for (; c >= 32; c >>= 5) t += String.fromCharCode((32 | (c & 31)) + 63);
+      return t + String.fromCharCode(c + 63);
+    },
+    e5 = x => Math.round(x * 1e5);
+  return P.map(p => {
+    const t = s(e5(p[0]) - a) + s(e5(p[1]) - o);
+    a = e5(p[0]);
+    o = e5(p[1]);
+    return t;
+  }).join('');
+}
 // Yerin, kalan yolun çizgisindeki karşılığı (026 yolOnuBul); çizgi yoksa off: Infinity
 const kalanYerBul = ll => (KC.geo ? yolOnuBul(KC.geo, ll) : { d: 0, off: Infinity, i: 0 });
 /* Kalan süreyi yol tarifi sunucusundan alır (3 dk'da bir; hata olursa geri çekilerek); kalan yol güzergahın kendisindendir. Araç

@@ -330,7 +330,10 @@ async function gzBekleyenAl() {
     !varisVar() &&
     !(await onay(
       'Yeni intikal hazır',
-      'Bu telefonda yarım kalan bir intikal var: ' + rotaAdi() + '. Yeni intikale geçerseniz onun geçiş saatleri ve notu silinir.',
+      'Bu telefonda yarım kalan bir intikal var: ' +
+        rotaAdi() +
+        '. Yeni intikale geçerseniz ' +
+        (gcKalir() ? 'onun raporu ve notu Geçmiş intikaller’de kalır.' : 'onun geçiş saatleri ve notu silinir.'),
       { evet: 'Yeni intikal', hayir: 'Yarım kalanı sürdür' }
     ))
   )
@@ -560,6 +563,7 @@ async function gzUygula(o, yayin) {
     konakPlanYenile();
     return 1;
   }
+  if (yeni) gcBak(1); // önceki intikalin raporu Geçmiş intikaller'de kalır (205)
   if (nVar) nAl(o.n);
   if (yeni) {
     nbIlerlemeSifirla();

@@ -52,6 +52,7 @@ async function hesapDurumKontrol(sessiz) {
     await paylasimBitir(true); // "bitti" iletisi ve son yayın hesap silinmeden gitsin (180)
     if (!hesapAyni(h0.c)) return;
     HS_RED = adDuzelt(h.ad);
+    gcHesapSil(h0.c);
     hesapYerelSil();
     return hesapAc();
   }
@@ -88,6 +89,7 @@ function hesapYokGeldi(h) {
   }
   if (t - HS_YOK.t < 30000 || watchId != null) return;
   HS_YOK = null;
+  gcHesapSil(h.c);
   hesapYerelSil();
   toast('Hesabınız sunucuda bulunamadı; yeniden giriş yapın ya da başvurun');
   hesapAc();

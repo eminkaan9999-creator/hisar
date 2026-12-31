@@ -70,16 +70,13 @@ function sureY(s) {
   const d = Math.max(1, Math.round(s / 60));
   return d < 60 ? d + ' dk' : Math.floor(d / 60) + ' sa' + (d % 60 ? ' ' + (d % 60) + ' dk' : '');
 }
-// Tasarım rengini okur (harita tuvale çizer: CSS değişkeni doğrudan kullanılamaz)
+// Tasarım rengini okur (harita tuvale çizer: CSS değişkeni doğrudan kullanılamaz). Saklanmaz: gün batınca görünümle birlikte değişir
 function ytRenk(ad, yedek) {
-  if (!YT.renk) YT.renk = {};
-  if (!YT.renk[ad])
-    try {
-      YT.renk[ad] = getComputedStyle(document.documentElement).getPropertyValue(ad).trim() || yedek;
-    } catch (_) {
-      YT.renk[ad] = yedek;
-    }
-  return YT.renk[ad];
+  try {
+    return getComputedStyle(document.documentElement).getPropertyValue(ad).trim() || yedek;
+  } catch (_) {
+    return yedek;
+  }
 }
 
 // ---------------------------------------------------------------- planlama ----------------------------------------------------------------
@@ -473,32 +470,38 @@ async function ytHesap(no, yeni, arkada) {
 addEventListener('online', () => {
   if (YT.acik && !YT.nav && YT.durum === 'cevrimdisi') ytHesapla(2);
 });
-// Seçenek yolların süresi haritada nerede yazar: [yer, sınıf]. Her yolunki, öbürlerinden en çok ayrıldığı yerdedir; yine de yakın düşen iki
-// yazının güneydeki noktanın altına iner, üçüncüsü yazılmaz (süreler listede de vardır). Önceden ikisi üst üste biniyordu
-function ytSureYeri(R) {
-  if (R.length < 2) return R.map(r => [r.g[Math.floor(r.g.length * 0.45)], '']);
-  const S = R.map(r => r.g.filter((_, k) => k % Math.ceil(r.g.length / 80) === 0)),
-    yakin = hav(R[0].g[0], R[0].g[R[0].g.length - 1]) / 5,
-    Y = S.map((g, i) => {
-      let en = -1,
-        yer = g[0];
-      g.forEach((p, k) => {
-        let u = Infinity;
-        S.forEach((h, j) => j !== i && h.forEach(q => (u = Math.min(u, hav(p, q)))));
-        if (Math.min(k, g.length - 1 - k) < g.length / 8) u /= 4; // uçlarda iğneler var
-        if (u > en) {
-          en = u;
-          yer = p;
+/* Yolların süresi haritada nerede yazar: [yer, sınıf]. Her yolunki, öbürlerinden ayrıldığı yerde, yolun üstünde ya da altındadır; iğneye, başka bir
+   yazıya ve haritanın üstündeki parçalara binmez (v267: durağın iğnesi süreyi, üst parça en üstteki yolun süresini örtüyordu). Boş yer yoksa
+   yazılmaz: süreler listede de vardır. F: ytSigdir */
+function ytSureYeri(R, F) {
+  const S = R.map(r => r.g.filter((_, k) => k % Math.ceil(r.g.length / 80) === 0).map(p => ({ p, q: map.project(p, F.z) }))),
+    dolu = YT.n
+      .filter(x => x.ll)
+      .map(x => map.project(x.ll, F.z))
+      .map(q => [q.x - 18, q.y - 18, q.x + 18, q.y + 18]),
+    Y = R.map(() => [null, '']);
+  R.map((_, i) => i)
+    .sort((a, b) => (b === YT.sec) - (a === YT.sec)) // önce seçilen yolunki yerleşir
+    .forEach(i => {
+      const en = 12 + 4.1 * sureY(R[i].s).length, // yazının yarı genişliği (px)
+        n = S[i].length - 1;
+      let iyi = 0,
+        kutu = null;
+      S[i].forEach(({ p, q }, k) => {
+        const uzak = Math.min(48, ...S.flatMap((H, j) => (j === i ? [] : H.map(o => q.distanceTo(o.q))))),
+          puan = uzak + 20 - 40 * Math.abs(k / n - 0.5); // ortaya yakın olan
+        for (const alta of [0, 1]) {
+          const y = q.y + (alta ? 6 : -32),
+            A = [q.x - en, y, q.x + en, y + 26];
+          if (puan - alta * 4 <= iyi || A[0] < F.K[0] || A[1] < F.K[1] || A[2] > F.K[2] || A[3] > F.K[3]) continue;
+          if (dolu.some(d => A[0] < d[2] && A[2] > d[0] && A[1] < d[3] && A[3] > d[1])) continue;
+          iyi = puan - alta * 4;
+          kutu = A;
+          Y[i] = [p, alta ? 'alta' : ''];
         }
       });
-      return [yer, ''];
+      if (kutu) dolu.push(kutu);
     });
-  Y.forEach((a, i) => {
-    const b = Y.slice(0, i).filter(x => x[0] && hav(x[0], a[0]) < yakin);
-    if (b.length > 1) a[0] = null;
-    else if (b.length && b[0][1] === 'alta') a[1] = '';
-    else if (b.length) (a[0][0] < b[0][0][0] ? a : b[0])[1] = 'alta';
-  });
   return Y;
 }
 // Yolları, süre balonlarını ve noktaları çizer (giderken yalnız gidilen yolu); istenirse haritayı üst ve alt katmanın arasına sığdırır
@@ -508,12 +511,14 @@ function ytCiz(sigdir) {
   poiGetir();
   const R_ = YT.R,
     s = R_[YT.sec];
-  const mavi = ytRenk('--mavi', '#8abaf0'),
-    zemin = ytRenk('--zemin', '#070b13'),
-    soluk = ytRenk('--yazi-3', '#9ca08d');
+  // hızlı konvoyda seçilen yol, yola çıkınca çizilecek güzergahın rengindedir; yol tarifininki yüklü güzergaha karışmasın diye ayrıdır
+  const mavi = YT.kon ? ytRenk('--yol', '#3a86ff') : ytRenk('--mavi', '#8abaf0'),
+    zemin = YT.kon ? ytRenk('--yol-kenar', '#0d2c5e') : ytRenk('--zemin', '#070b13');
   R_.forEach((rt, i) => {
     if (i === YT.sec || YT.nav) return;
-    YT.ly.addLayer(L.polyline(rt.g, { color: soluk, weight: 6, opacity: 0.8, interactive: false }));
+    // açık dolgu, koyu kenar: gündüz, gece ve uydu haritasında seçilir (koyu görünümde tek renk çizgi gündüz haritasında kayboluyordu)
+    YT.ly.addLayer(L.polyline(rt.g, { color: ytRenk('--yol-obur-k', '#42516b'), weight: 8, opacity: 0.9, interactive: false }));
+    YT.ly.addLayer(L.polyline(rt.g, { color: ytRenk('--yol-obur', '#9dadc8'), weight: 5, opacity: 1, interactive: false }));
     // parmak ince çizgiyi tutturamaz: görünmeyen geniş çizgi, yanına yapılan dokunuşu da alır
     const l = L.polyline(rt.g, { weight: 36, opacity: 0 });
     l.on('click', e => HZ.hm || ytSec(ytDokunulan([e.latlng.lat, e.latlng.lng])));
@@ -527,7 +532,7 @@ function ytCiz(sigdir) {
       YT.ly.addLayer(L.circleMarker(x.ll, { radius: 5, color: zemin, weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false }))
     );
   }
-  const yer = YT.nav ? [] : ytSureYeri(R_);
+  const yer = !s || YT.nav ? [] : ytSureYeri(R_, ytSigdir(sigdir));
   R_.forEach((rt, i) => {
     const [m, alta] = yer[i] || [];
     if (!m) return;
@@ -544,7 +549,6 @@ function ytCiz(sigdir) {
     YT.ly.addLayer(mk);
   });
   ytPinCiz();
-  if (s && sigdir) ytSigdir(s.g);
 }
 // Başlangıç, durak ve varış işaretleri
 function ytPinCiz() {
@@ -567,29 +571,39 @@ function ytPinCiz() {
     );
   });
 }
-// Haritayı yola sığdırır: yol, üst parça ile alttaki (yatay telefonda sağdaki) parçanın arasında görünen haritanın ortasında durur
-function ytSigdir(g) {
-  try {
-    const mr = map.getContainer().getBoundingClientRect(),
-      u = $('ytUst').getBoundingClientRect(),
-      a = $('ytAlt').getBoundingClientRect(),
-      yan = a.top <= mr.top + 1; // yatay: sağ sütun
-    let ust = Math.max(0, u.bottom - mr.top),
-      alt = yan ? 0 : Math.max(0, mr.bottom - a.top);
-    const sag = yan ? Math.max(0, mr.right - a.left) : 0,
-      bos = mr.height - ust - alt,
-      pay = bos < 144 ? 10 : 24; // küçük telefonda görünen şerit dardır
-    if (bos < 56) ust = alt = 0;
-    YT.yan = yan;
-    haritaDur();
-    map.fitBounds(L.latLngBounds(g), { paddingTopLeft: [40, ust + pay], paddingBottomRight: [sag + 40, alt + pay], maxZoom: 16 });
-  } catch (_) {}
+/* Haritayı yollara sığdırır (sigdir yoksa olduğu yerde kalır): hepsi, üst parça ile alttaki (yatay telefonda sağdaki) parçanın arasında görünen
+   haritanın ortasında durur, en üsttekinin süresine de yer kalır. Dönen: yakınlık (z) ve görünen haritanın o yakınlıktaki pikselleri (K: sol, üst,
+   sağ, alt) */
+function ytSigdir(sigdir) {
+  const m = map.getContainer().getBoundingClientRect(),
+    u = $('ytUst').getBoundingClientRect(),
+    a = $('ytAlt').getBoundingClientRect(),
+    yan = a.top <= m.top + 1; // yatay: sağ sütun
+  let ust = Math.max(0, u.bottom - m.top),
+    alt = yan ? 0 : Math.max(0, m.bottom - a.top),
+    z = map.getZoom(),
+    kose = map.getPixelBounds().min;
+  const sag = yan ? Math.max(0, m.right - a.left) : 0,
+    dar = m.height - ust - alt < 144; // küçük telefonda görünen şerit dardır
+  if (m.height - ust - alt < 56) ust = alt = 0;
+  if (sigdir)
+    try {
+      const B = L.latLngBounds(YT.R.flatMap(r => r.g)),
+        P = L.point(40, ust + (dar ? 10 : 38)),
+        Q = L.point(sag + 40, alt + (dar ? 10 : 24));
+      YT.yan = yan;
+      haritaDur();
+      map.fitBounds(B, { paddingTopLeft: P, paddingBottomRight: Q, maxZoom: 16 });
+      z = Math.min(16, map.getBoundsZoom(B, false, P.add(Q)));
+      kose = map.project(B.getSouthWest(), z).add(map.project(B.getNorthEast(), z)).add(Q).subtract(P).subtract(map.getSize()).divideBy(2);
+    } catch (_) {}
+  return { z, K: [kose.x, kose.y + ust, kose.x + m.width - sag, kose.y + m.height - alt] };
 }
 // Telefon döndürülünce görünen harita başka yerdedir, yollar ekranın dışında kalıyordu: yeniden sığdırılır
 map.on('resize', () => {
   const s = YT.R[YT.sec];
   if (!s || YT.nav || HZ.hm || !document.body.classList.contains('ytAcik')) return;
-  if ($('ytAlt').getBoundingClientRect().top <= map.getContainer().getBoundingClientRect().top + 1 !== YT.yan) ytSigdir(s.g);
+  if ($('ytAlt').getBoundingClientRect().top <= map.getContainer().getBoundingClientRect().top + 1 !== YT.yan) ytCiz(true);
 });
 /* Haritada dokunulan yolun sırası: parmağa en yakın yol. Yolların aynı yerden geçtiği kısımda ve ikisinin ortasında seçim değişmez */
 function ytDokunulan(ll) {

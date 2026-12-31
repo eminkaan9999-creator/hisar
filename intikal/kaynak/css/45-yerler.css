@@ -457,11 +457,12 @@ body.ytKon #ytSw {
   background: var(--mavi-dolu);
   color: #fff;
 }
+/* başlangıç, durak, varış: haritanın öbür işaretleri gibi iki görünümde de aynı (açık görünümde kenarları ve bayrağı siyahtı) */
 .yt-pin {
   position: absolute;
   display: grid;
   place-items: center;
-  border: 2px solid var(--yazi);
+  border: 2px solid var(--t-zemin);
   border-radius: 50%;
   box-shadow: var(--golge-1);
 }
@@ -471,15 +472,15 @@ body.ytKon #ytSw {
   width: 16px;
   height: 16px;
   border-width: 3px;
-  background: var(--mavi);
+  background: var(--mavi-dolu);
 }
 .yt-pin.ara {
   top: -12px;
   left: -12px;
   width: 24px;
   height: 24px;
-  background: var(--yuzey-1);
-  color: var(--yazi);
+  background: var(--yol-kenar);
+  color: var(--t-zemin);
   font-size: var(--y12);
   font-weight: 700;
 }
@@ -489,7 +490,7 @@ body.ytKon #ytSw {
   width: 30px;
   height: 30px;
   background: var(--kirmizi-dolu);
-  color: var(--yazi);
+  color: var(--t-zemin);
 }
 .yt-pin > .ik {
   width: 16px;

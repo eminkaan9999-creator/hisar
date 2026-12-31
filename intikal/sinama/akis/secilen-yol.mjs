@@ -13,9 +13,11 @@
 //             kontrol noktası konmaz; konumu daha gelmemiş telefonda basılan "Yola çık" da konvoyu kurar
 //   haritadan haritadan durak seçerken akaryakıt simgesine, süre yazısına dokunuş yeri seçer; kart açılmaz, seçilen yol değişmez
 //   geri      "Yola çık"tan sonra geri tuşu yarıda bırakmaz
-//   dar       dar ve yatay ekranda satırların boyu aynıdır, yazıları birbirinin ve onay iminin altına girmez; telefon döndürülünce yol yine görünür
+//   dar       dar ve yatay ekranda satırların boyu aynıdır, yazıları birbirinin ve onay iminin altına girmez; telefon döndürülünce yollar yine
+//             görünür. Haritadaki süreler bütünüyle görünür: iğneye, birbirine, üstteki ve alttaki parçaya binmez; duraklı yolda da
 //   yolsuz    bağlantı yokken, yol servisi susunca: yola yine çıkılır, bağlantı gelince yol kendiliğinden çizilir
-//   gercek    güvenli modda, telefondaki gerçek yol ağıyla (Balıkesir → Bursa): seçilen yol bacakları silinince de, komutanda da aynıdır
+//   gercek    güvenli modda, telefondaki gerçek yol ağıyla (Balıkesir → Bursa): seçilen yol bacakları silinince de, komutanda da aynıdır;
+//             duraklı yolda aynı adla ikinci seçenek çıkmaz
 // Yol ağı uydurmadır (gidilen-yol-yardimci.mjs): eski yol 39.70 enleminde, otoyol 39.755'te. Koş: node sinama/akis/secilen-yol.mjs
 // [--bolum=sec,donus]
 import {
@@ -785,15 +787,23 @@ await bolum(
       p = A.page;
     await hizliKonvoyAc(A, { varis: 'Tepeören' });
     await p.waitForSelector(H.yol + ' .etiket:not([hidden])', { timeout: 20000 });
-    // [en, boy, iPhone'un yandaki güvenli payı]
-    for (const [en, boy, pay] of [
+    // [en, boy, iPhone'un yandaki güvenli payı, durak var mı]
+    for (const [en, boy, pay, durakli] of [
       [393, 852, 0],
       [844, 390, 47],
       [667, 375, 0],
       [360, 640, 0],
-      [320, 568, 0]
+      [320, 568, 0],
+      [393, 852, 0, 1],
+      [844, 390, 47, 1],
+      [360, 640, 0, 1]
     ]) {
       await p.setViewportSize({ width: en, height: boy });
+      if (durakli && (await p.locator('.yt-pin').count()) < 3) {
+        await p.click(H.durakEkle);
+        await yerSec(A, 'Karataş Köyü');
+        await p.waitForFunction(s => document.querySelectorAll(s).length === 1, H.yol, { timeout: 20000 });
+      }
       await p.evaluate(pay => {
         const s =
           document.getElementById('payim') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'payim' }));
@@ -834,22 +844,28 @@ await bolum(
               a = document.getElementById('ytAlt').getBoundingClientRect(),
               m = document.getElementById('map').getBoundingClientRect(),
               yan = a.top <= m.top + 1,
-              B = [...document.querySelectorAll('.yt-balon')].map(e => e.getBoundingClientRect());
-            return B.map(b => ({
+              B = [...document.querySelectorAll('.yt-balon')].map(e => e.getBoundingClientRect()),
+              P = [...document.querySelectorAll('.yt-pin')].map(e => e.getBoundingClientRect());
+            return B.map((b, i) => ({
               x: Math.round(b.left + b.width / 2),
               y: Math.round(b.top + b.height / 2),
-              gorunur: b.top + b.height / 2 > u.bottom && (yan ? b.left + b.width / 2 < a.left : b.top + b.height / 2 < a.top)
+              gorunur: b.top >= u.bottom - 1 && b.left >= m.left && (yan ? b.right <= a.left + 1 : b.bottom <= a.top + 1),
+              biner: P.concat(B.slice(i + 1)).some(c => biner(b, c))
             }));
           })()
         };
       }, H.yol);
-      const ne = en + '×' + boy + ': ';
+      const ne = en + '×' + boy + (durakli ? ' (duraklı)' : '') + ': ';
       dogrula(
         O.boy.every(x => x === 60),
         ne + 'satırların boyu ' + O.boy
       );
       dogrula(!O.kotu.length, ne + O.kotu.join('; '));
-      dogrula(O.yol.length === 2 && O.yol.every(x => x.gorunur), ne + 'yollar görünen haritada olmalı: ' + JSON.stringify(O.yol));
+      dogrula(
+        O.yol.length === (durakli ? 1 : 2) && O.yol.every(x => x.gorunur),
+        ne + 'süreler görünen haritada olmalı: ' + JSON.stringify(O.yol)
+      );
+      dogrula(!O.yol.some(x => x.biner), ne + 'süre iğneye ya da öbür süreye binmemeli: ' + JSON.stringify(O.yol));
     }
     hatasiz(A);
   },
@@ -903,6 +919,13 @@ await bolum(
       L.length > 1 && L.some(x => /Otoyoldan \(O-5\)/.test(x)) && L.some(x => /Otoyolsuz/.test(x)),
       'gerçek ağda iki yol: ' + L.join(' ‖ ')
     );
+    // durak: satırında aynı şey yazan ikinci yol seçenek değildir
+    await A.page.evaluate(() => ytDurakEkle({ ad: 'Susurluk', ll: [39.9136, 28.1577] }));
+    await hizliYollar(A);
+    const D = await A.page.$$eval(H.yol, L => L.map(e => e.querySelector('.satir-alt').textContent));
+    dogrula(D.length > 1 && new Set(D).size === D.length, 'duraklı yolda her seçeneğin adı ayrı olmalı: ' + D.join(' ‖ '));
+    await A.page.click(H.durakSil);
+    await hizliYollar(A);
     await yolSec(A, 'Otoyolsuz');
     const kar = p => p.locator(H.yol + ' .etiket:visible').allTextContents();
     await A.page.waitForSelector(H.secili + ' .etiket:not([hidden])', { timeout: 20000 });

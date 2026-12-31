@@ -209,7 +209,9 @@ function hzYollar(Y, yanit) {
       adlar
     );
   }
-  return R_;
+  // satırında aynı şey yazan yollardan hem geç hem uzun olanı seçenek değildir (duraklı yolda üçüncüsü öyle çıkıyordu); dokunularak seçilen kalır
+  const sec = R_.length && R_[hzSecili(R_)];
+  return R_.filter((r, i) => r === sec || !R_.slice(0, i).some(x => hzYolAdi(x) === hzYolAdi(r) && x.d <= r.d));
 }
 /* Yol yeniden hesaplandı (konum kesinleşti, yol alındı, durak eklendi, varış yakına alındı): dokunularak seçilmiş yolun önümüzde kalan bölümünün
    yarısından çoğu yenilerden birinin üstündeyse o seçili gelir, yoksa en çabuğu. Dönen: R_'deki sırası */
@@ -253,6 +255,8 @@ function hzKabaIc() {
     '" data-is="kaba">Kesin konumu açın</button></div>'
   );
 }
+// "Otoyoldan (O-5) · Susurluk, Karacabey"
+const hzYolAdi = r => [r.ad].concat(r.N.map(n => n.ad).join(', ') || []).join(' · ');
 // Yolların listesi (510 ytOzet): süre ve uzunluk, varış saati, otoyoldan mı gittiği, üstündeki yerler ve hava riski
 function hzYolListe() {
   return (
@@ -273,7 +277,7 @@ function hzYolListe() {
         '</span><small><i>varış </i><span>' +
         hzVaris(r) +
         '</span></small></span><span class="yt-sec-alt"><span class="satir-alt kes">' +
-        esc([r.ad].concat(r.N.map(n => n.ad).join(', ') || []).join(' · ')) +
+        esc(hzYolAdi(r)) +
         '</span><span class="etiket uyari"' +
         (r.risk ? '' : ' hidden') +
         '>' +

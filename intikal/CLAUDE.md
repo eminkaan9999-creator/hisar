@@ -271,7 +271,9 @@ açık görünümde (`css/01`) yüzeyler beyaz ve açık gri mavi, vurgu laciver
   `--tehlike-dolgu`. Köşe yuvarlaması (`--kose-0…2`) yalnız düğme, girdi ve listelerdedir, ekranın kenarına değen yüzeyde yoktur. Eski `--isik`,
   `--cizgi-isik`, `--ana-golge`, `--golge-yaprak`, `--cam` kalktı.
 - Haritada güzergah her yerde aynı renktedir: kalan yol `--yol`, kenarı `--yol-kenar`, geçilen `--yol-gec` (haritada daha ince: 040 `lyPasG`; ana harita, bilgi notu görseli, intikal
-  kartı, rapor, Harekât Merkezi `.hm-rota`). Altın çizgi denendi: haritanın sarı otoyollarına karışıyor. Tabela renkleri (`--t-…`) değişmez.
+  kartı, rapor, Harekât Merkezi `.hm-rota`). Altın çizgi denendi: haritanın sarı otoyollarına karışıyor. Tabela renkleri (`--t-…`) değişmez. Yol
+  seçerken seçilen yol da `--yol`dur; öbürü açık dolgulu, koyu kenarlıdır (`--yol-obur`, `--yol-obur-k`; iki görünümde aynı): gündüz, gece ve uydu
+  haritasında seçilir. Haritaya çizilen işaretin ve çizginin rengi görünüme (açık, koyu) değil haritaya göre seçilir: harita ikisinde de aynı olabilir.
 - Eş yükselti çizgileri (`--kontur`) sürüş bandının, açılış ekranının ve belgelerin (bilgi notu görseli, kart, rapor) ortak dokusudur; tuvalde aynı
   desen `js/068` `tvKontur` ile çizilir.
 - iPhone açılış resimleri (`acilis/*.jpg`) ve `manifest.webmanifest` aynı renktedir; kimlik rengi değişirse onlar da yenilenir.
@@ -594,7 +596,9 @@ otoyoldan çiziliyor, ancak yolda düzeliyordu. Şimdi varış seçilince bir il
   "Otoyolsuz (D200)", üstündeki ilçeler); en altta "Araç ve personel" (isteğe bağlı, `#ovHizli`), "Kaydet" (plan) ve "Yola çık". Yollar konvoyun
   süresine göre dizilir, en çabuğu seçili gelir; yol yeniden hesaplanınca dokunularak seçilmiş yol seçili kalır (`hzSecili`). Haritadaki öbür yola da
   dokunulur: parmak ince çizgiyi tutturamadığı için 18 px yanı da sayılır (510 `ytDokunulan`). Bu ekran açıkken yüklü güzergah haritada çizilmez (370
-  `rotaKatmanUygula`, `RC.rotaKon`). Varış belli değilse arama kendiliğinden açılır. Yolun yanındaki ilçeler kendiliğinden kontrol noktasıdır (394
+  `rotaKatmanUygula`, `RC.rotaKon`). Harita bütün yollara sığdırılır (510 `ytSigdir`); süreleri haritada iğneye, birbirine ve haritanın üstündeki parçalara
+  binmeyen yerde yazar (`ytSureYeri`; öyle yer yoksa yazılmaz). Satırında aynı şey yazan iki yoldan hem geç hem uzun olanı seçenek değildir (`hzYollar`).
+  Varış belli değilse arama kendiliğinden açılır. Yolun yanındaki ilçeler kendiliğinden kontrol noktasıdır (394
   `scNokta`: 150 km'de iki, 450 km'de yedi).
   Şimdi çıkılırsa yoldan geçilecek saatte kar, buzlanma ya da sis bekleniyorsa o yolun satırında yazar (`hzHava`, 790 `yolRiski`: ülkenin hava
   tablosundan, istek konum taşımaz); sonradan gelir, satırın boyu değişmez. Yolda "Yolda" satırı da kontrol noktalarının arasına bakar (790 `hzcHesap`:

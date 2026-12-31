@@ -640,9 +640,20 @@ function hesapYerelSil() {
   Object.assign(KNB, { soruldu: false, tur: null, bekleyen: '', kon: 0, sonLL: null, sonT: 0, p: null });
   if (YT.acik) ytKapat(); // yol tarifi ve kaydedilmemiş güzergah değişikliği sonraki hesaba geçmez (510, 140)
   if (DZ.kirli) dzTaslakAt();
-  ['it_og', 'it_taslak', 'it_msjGiz', 'it_gorev', 'it_gorevOnceki', 'it_kbPay', 'it_aracDonus', 'it_yt', 'it_ytSon', 'it_dzTaslak'].forEach(
-    k => store.del(k)
-  );
+  [
+    'it_og',
+    'it_taslak',
+    'it_msjGiz',
+    'it_gorev',
+    'it_gorevOnceki',
+    'it_kbPay',
+    'it_aracDonus',
+    'it_yt',
+    'it_ytSon',
+    'it_dzTaslak',
+    'it_onc'
+  ].forEach(k => store.del(k));
+  GK.onc = []; // önceki yürütenlerin adı ve yeri (632)
   IZ.kurT = IZ.magT = 0;
   IZ.pen = null;
   store.set('it_hesap', null);

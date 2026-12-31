@@ -1,23 +1,25 @@
 // ===== Konvoy durumu: bütün araçlar tek listede (komutan, izleyen ve araç telefonları); sessiz kalan araç uyarısı =====
-// KD.dur: araçların duruş başlangıcı; KD.uy: verilmiş uyarılar (bir olay için bir kez); KD.S: listede gösterilen satırlar
-const KD = { dur: {}, uy: store.get('it_kdUy') || {}, S: [], kip: '' };
+// KD.dur: araçların duruş başlangıcı; KD.uy: verilmiş uyarılar (bir olay için bir kez); KD.uyA: şeritte duranı; KD.sira: sırada bekleyen
+// { anah, metin, t }; KD.S: listede gösterilen satırlar
+const KD = { dur: {}, uy: store.get('it_kdUy') || {}, uyA: '', sira: [], S: [], kip: '' };
 // "az önce", "12 dk önce", "1 sa 5 dk önce"
 function kdOnce(t) {
   const d = Math.max(0, Math.round((Date.now() - t) / 60000));
   return d < 1 ? 'az önce' : d < 60 ? d + ' dk önce' : Math.floor(d / 60) + ' sa ' + (d % 60) + ' dk önce';
 }
-// Aracın ne zamandır durduğunu izler (200 m içinde ve 1,5 m/sn altında kaldıkça duruş sürer); duruş süresi (ms)
+/* Aracın ne zamandır durduğunu izler (200 m içinde ve 1,5 m/sn altında kaldıkça duruş sürer); duruş süresi (ms). yt: yerinin değiştiği
+   son konumun anı */
 function kdDurTakip(o) {
   const d = KD.dur[o.c];
-  if (!d || o.sp > 1.5 || hav(d.ll, o.ll) > 200) KD.dur[o.c] = { ll: o.ll, t0: o.t };
+  if (!d || o.sp > 1.5 || hav(d.ll, o.ll) > 200) KD.dur[o.c] = { ll: o.ll, t0: o.t, yt: d ? o.kt || o.t : 0 };
   else if (o.t < d.t0) d.t0 = o.t;
   if (o.dur0 && o.dur0 <= o.t && o.sp <= 1.5 && o.dur0 < KD.dur[o.c].t0) KD.dur[o.c].t0 = o.dur0;
   return o.sp > 1.5 ? 0 : Math.max(0, o.t - KD.dur[o.c].t0);
 }
-// Aracın kaç ms'dir durduğu: son konumuna dek; telefonu uyuyorsa (230 izUyur) şimdiye dek
+// Aracın kaç ms'dir durduğu: son konumuna dek; telefonu uyuyorsa (632 gkUyur) şimdiye dek
 function kdDurus(o) {
   const d = KD.dur[o.c];
-  return d ? Math.max(0, (izUyur(o) ? Date.now() : o.t) - d.t0) : 0;
+  return d ? Math.max(0, (gkUyur(o) ? Date.now() : o.t) - d.t0) : 0;
 }
 // Aracın son 6 saatteki son durum iletisi arıza ya da kaza bildiriyorsa onun zamanı, yoksa 0
 function kdAriza(c) {
@@ -43,7 +45,8 @@ function kdSatir(o) {
   const yas = Date.now() - o.t,
     kon = aracKonakta(o), // konvoy konaklıyor (252)
     r = { o, kopuk: aracSustu(o), durMs: o.sp <= 1.5 ? kdDurus(o) : 0 };
-  const gecmis = gzGecmis(); // geçmişte kalan intikal (155)
+  const gecmis = gzGecmis(), // geçmişte kalan intikal (155)
+    geri = gkGeride(o); // yolda kaldığı bilinen araç, telefonu sonradan sussa da "Geride kaldı"dır (632)
   let pr = null;
   try {
     if (o.tur !== 'bagimsiz' && o.tur !== 'kisi' && R.length && !gecmis) {
@@ -52,13 +55,17 @@ function kdSatir(o) {
     }
   } catch (_) {}
   const bekler = o._dis || !gecilen.has(0) || gecmis || o.tur === 'kisi' || o.tur === 'bagimsiz'; // hareketi bekleyen araç molada değildir
-  if (r.kopuk) r.d = ['kopuk', 'Konum yok'];
+  if (r.kopuk && !geri) r.d = ['kopuk', 'Konum yok'];
   else if (o._var) r.d = ['var', 'Varıldı'];
   else if (kdArizada(o)) r.d = ['ariza', 'Arıza'];
   else if (kon && (o.sp <= 1.5 || yas > 10 * 60000)) r.d = ['mola', 'Konaklama'];
-  else if (r.durMs >= 3 * 60000) r.d = [bekler ? 'dur' : 'mola', (bekler ? 'Duruyor · ' : 'Mola · ') + sureYaz(r.durMs)];
+  else if (geri) {
+    r.d = ['geride', 'Geride kaldı'];
+    if (r.kopuk) r.not = 'Konum gelmiyor';
+    else if (r.durMs >= 60000) r.not = sureDir(r.durMs) + ' duruyor';
+  } else if (r.durMs >= 3 * 60000) r.d = [bekler ? 'dur' : 'mola', (bekler ? 'Duruyor · ' : 'Mola · ') + sureYaz(r.durMs)];
   else if (o.tur === 'kisi') r.d = [o.sp > 0.7 ? 'yolda' : 'dur', o.sp > 0.7 ? 'Yürüyor' : 'Duruyor'];
-  else r.d = [o.sp > 1.5 ? 'yolda' : 'dur', o.sp > 1.5 ? 'Yolda' : 'Duruyor'];
+  else r.d = o.sp > 1.5 || (o.kt || o.t) - (KD.dur[o.c] || {}).yt < 2000 ? ['yolda', 'Yolda'] : ['dur', 'Duruyor']; // konumu seyrek gelenin hızı 0 yazılır
   if (pr && r.d[0] !== 'var') {
     let k = -1;
     for (let i = 0; i < WPD.length; i++)
@@ -70,7 +77,12 @@ function kdSatir(o) {
       const kal = WPD[k] - pr.d,
         v = o.sp > 3 ? Math.max(o.sp, 11) : 16.7;
       r.sir =
-        kod(k) + ' ' + ad(k) + ' · ' + km(kal) + (r.kopuk || r.d[0] === 'mola' ? '' : ' · ~' + saatGun(Date.now() + (kal / v) * 1000));
+        kod(k) +
+        ' ' +
+        ad(k) +
+        ' · ' +
+        km(kal) +
+        (r.kopuk || r.d[0] === 'mola' || r.not ? '' : ' · ~' + saatGun(Date.now() + (kal / v) * 1000));
     }
   } else if (o.tur === 'bagimsiz' && o.varis) r.sir = '→ ' + o.varis;
   return r;
@@ -82,8 +94,19 @@ function kdAna() {
     const tot = CUM[CUM.length - 1];
     if (watchId != null)
       return { ana: 1, ben: 1, ll: lastFix || pointAt(prog), sp: benimHareket().sp, t: lastFixT || Date.now(), plaka: kendiPlaka() };
-    if (CS.izle && CS.taban && CS.taban.t)
-      return { ana: 1, ll: aracYeri(), sp: CS.taban.sp || 0, t: CS.taban.t, plaka: anaArac().plaka || 'Konvoy aracı', tot };
+    if (CS.izle && CS.taban && CS.taban.t) {
+      const s = gkYedek() && CS.anaT; // ana araç susmuş, konvoyun yeri öbür araçlardan (380): satırında kendi son yeri yazar
+      return {
+        ana: 1,
+        ll: s ? pointAt(s.p) : aracYeri(),
+        sp: s ? 0 : CS.taban.sp || 0,
+        t: s ? s.al || s.t : CS.taban.t,
+        plaka: anaArac().plaka || 'Konvoy aracı',
+        tot,
+        _sus: !!s,
+        _rel: gkYazi(gkBenGeri())
+      };
+    }
   } catch (_) {}
   return null;
 }
@@ -93,23 +116,36 @@ function kdAnaSatir(a) {
     m = yolMola(),
     // üstteki bantla aynı sınır ve söz (100); yürüten telefonun kendi GPS'i kesildiyse o da "Duruyor" değil "Konum yok" yazar
     vardi = varisVar() || !!gorVaris(), // izlerken görülen varış da (380)
-    r = { o: a, kopuk: !vardi && (a.ben ? !m && Date.now() - a.t > 5 * 60000 : yayinKesik()) };
-  if (r.kopuk) r.d = yerTaze() ? ['yolda', 'Yolda'] : takipDurdu() ? ['dur', 'Durduruldu'] : ['kopuk', 'Konum yok'];
+    geri = gkVar(GK_ANA, 'g'), // yolda kalan ana araç (632)
+    r = { o: a, kopuk: !vardi && (a.ben ? !m && Date.now() - a.t > 5 * 60000 : a._sus || yayinKesik()) };
+  if (r.kopuk && !geri) r.d = yerTaze() ? ['yolda', 'Yolda'] : takipDurdu() ? ['dur', 'Durduruldu'] : ['kopuk', 'Konum yok'];
   else if (vardi || (gecilen.has(0) && tot - prog < 300)) r.d = ['var', 'Varıldı'];
   else if (m) r.d = ['mola', m.kon ? 'Konaklama' : 'Mola'];
-  else r.d = [a.sp > 1.5 ? 'yolda' : 'dur', a.sp > 1.5 ? 'Yolda' : 'Duruyor'];
+  else if (geri) {
+    const s = gkAnaDurus(),
+      u = gkAnaAra();
+    r.d = ['geride', 'Geride kaldı'];
+    r.not = [r.kopuk ? 'Konum gelmiyor' : s >= 60000 ? sureDir(s) + ' duruyor' : '', u ? gkYazi(-u) : ''].filter(Boolean).join(' · ');
+  } else r.d = [a.sp > 1.5 ? 'yolda' : 'dur', a.sp > 1.5 ? 'Yolda' : 'Duruyor'];
   if (m && m.kon && r.d[0] === 'mola') r.not = konakYazi(m); // "Kalkış yarın 08.00"
   try {
     const n = onNokta();
-    if (n >= 0 && r.d[0] !== 'var') {
+    if (n >= 0 && r.d[0] !== 'var' && !a._sus) {
       const e = eta(n);
       r.sir = kod(n) + ' ' + ad(n) + ' · ' + km(Math.max(0, WPD[n] - prog)) + (e && isFinite(e) && !r.kopuk ? ' · ~' + saatGun(e) : '');
     }
   } catch (_) {}
   return r;
 }
+/* Listenin satırları: ana araç ve konvoydakiler (harekât merkezi de kullanır). Takibi yürüten telefon konvoya araç olarak da katılmışsa
+   aracı bir kez yazılır: biri "Geride kaldı", öbürü "Mola" yazan iki satırı oluyordu */
+function kdSatirlar() {
+  const a = kdAna(),
+    L_ = (AR.L || []).filter(o => !(a && o._ana === 1)).map(kdSatir);
+  return a ? [kdAnaSatir(a)].concat(L_) : L_;
+}
 // Durum kodunun tonu (simge kutusu ve etiket)
-const KD_TON = { kopuk: 'tehlike', ariza: 'tehlike', var: 'bilgi', mola: 'uyari', dur: '', yolda: 'olumlu' };
+const KD_TON = { kopuk: 'tehlike', ariza: 'tehlike', var: 'bilgi', mola: 'uyari', geride: 'uyari', dur: '', yolda: 'olumlu' };
 // Listedeki satırın kalıcı anahtarı (ana konvoy ya da aracın hesap kodu)
 function kdAnahtar(o) {
   return o.ana ? 'ana' : String(o.c || o.plaka || '');
@@ -215,10 +251,7 @@ function kdCiz() {
   const el = $('kdIc');
   if (!el) return;
   kdAltYaz();
-  const a = kdAna(),
-    S = [];
-  if (a) S.push(kdAnaSatir(a));
-  (AR.L || []).forEach(o => S.push(kdSatir(o)));
+  const S = kdSatirlar();
   KD.S = S;
   if (!S.length) {
     KD.kip = '';
@@ -234,8 +267,8 @@ function kdCiz() {
   const nA = aracSay(S.map(r => r.o)),
     A = nA ? S.filter(r => r.o.tur !== 'kisi') : S,
     say = k => (nA ? aracSay(A.filter(r => r.d[0] === k).map(r => r.o)) : A.filter(r => r.d[0] === k).length),
-    // sorunlu: sinyali kopan, arıza/kaza bildiren ya da rota dışındaki araç (ana ekrandaki özetle aynı sayı)
-    sorun = S.filter(r => r.d[0] === 'kopuk' || r.d[0] === 'ariza' || (r.o && r.o._dis)).length,
+    // sorunlu: sinyali kopan, arıza/kaza bildiren, geride kalan ya da rota dışındaki araç (ana ekrandaki özetle aynı sayı)
+    sorun = gkTek(S.filter(r => /^(kopuk|ariza|geride)$/.test(r.d[0]) || r.o._dis).map(r => r.o)).length,
     hucre = (n, ad, ton) =>
       '<div class="gosterge kucuk' +
       (ton ? ' ' + ton : '') +
@@ -322,8 +355,8 @@ async function durumSor(o) {
   const ok = await msjGonder(met, kime);
   toast(ok ? 'Durum soruldu: ' + (o.plaka || 'araç') + (kime ? ' (özel)' : '') : 'Gönderilemedi, bağlantıyı kontrol edin');
 }
-// Sakin uyarı: her olay için yalnız bir kez (sinyal kaybı, rota dışında uzun duruş). Ana ekranda şerit; uygulama arka
-// plandaysa ve izin varsa sistem bildirimi (bildirimde olayın simgesi korunur)
+// Sakin uyarı: her olay için yalnız bir kez (sinyal kaybı, rota dışında uzun duruş, geride kalan araç). Ana ekranda şerit, art arda
+// gelenler sırayla; uygulama arka plandaysa ve izin varsa sistem bildirimi (bildirimde olayın simgesi korunur)
 function kdUyar(anah, simge, metin) {
   if (KD.uy[anah]) return;
   KD.uy[anah] = Date.now();
@@ -339,22 +372,13 @@ function kdUyar(anah, simge, metin) {
     el.addEventListener('click', e => {
       const b = e.target.closest('[data-is]');
       if (!b) return;
-      gizle(el, true);
-      clearTimeout(KD.uyT);
+      if (b.dataset.is === 'goster') KD.sira = []; // hepsi listede yazar
+      kdUyIleri();
       if (b.dataset.is === 'goster') kdAc();
     });
   }
-  htmlYaz(
-    el,
-    '<span>' +
-      esc(metin) +
-      '</span><button type="button" data-is="goster">Göster</button><button type="button" data-is="kapat" aria-label="Uyarıyı kapat">' +
-      ik('kapat') +
-      '</button>'
-  );
-  gizle(el, false);
-  clearTimeout(KD.uyT);
-  KD.uyT = setTimeout(() => gizle(el, true), 60000);
+  KD.sira.push({ anah, metin, t: Date.now() });
+  if (!KD.uyA) kdUyIleri();
   try {
     titret(120);
   } catch (_) {}
@@ -365,21 +389,72 @@ function kdUyar(anah, simge, metin) {
       );
   } catch (_) {}
 }
-// Konvoy durumunu denetler: açık listeyi yeniler (araç telefonunda da); izleyen telefonda sessiz kalan ya da rota dışında
-// uzun duran araç için uyarı verir (araç telefonuna ve biten intikalde uyarı yok)
+/* Sıradaki haberi şeride yazar, yoksa şeridi kaldırır. Haber bir dakika durur, arkasında bekleyen varsa yirmi saniye; telefon kilitliyken
+   süresi işlemez, on dakikadan eskisi gösterilmez */
+function kdUyIleri() {
+  const x = KD.sira.shift(),
+    el = $('kdUy'),
+    eski = () => Date.now() - x.t > 10 * 60000;
+  let sn = 60;
+  clearInterval(KD.uyT);
+  if (x && eski()) return kdUyIleri();
+  KD.uyA = x ? x.anah : '';
+  if (x) {
+    htmlYaz(
+      el,
+      '<span>' +
+        esc(x.metin) +
+        '</span><button type="button" data-is="goster">Göster</button><button type="button" data-is="kapat" aria-label="Uyarıyı kapat">' +
+        ik('kapat') +
+        '</button>'
+    );
+    KD.uyT = setInterval(() => {
+      if (!document.hidden) sn -= 5;
+      if (sn <= (KD.sira.length ? 40 : 0) || eski()) kdUyIleri();
+    }, 5000);
+  }
+  gizle(el, !x);
+}
+// Konusu kalmayan haberi kaldırır (yetişen araç, 632)
+function kdUySil(anah) {
+  KD.sira = KD.sira.filter(x => x.anah !== anah);
+  if (KD.uyA === anah) kdUyIleri();
+}
+/* Konvoy durumunu denetler: açık listeyi yeniler (araç telefonunda da); izleyen telefonda sessiz kalan ya da rota dışında uzun duran araç
+   için uyarı verir (araç telefonuna ve biten intikalde uyarı yok). Susan araçlar tek haberdedir; aynı araçtaki öbür telefondan (ana
+   araçta yürütenden) konum geliyorsa araç susmuş değildir. İki saatten eski satır yalnız bu intikalde konvoyla birlikte görülmüş araçta
+   sayılır (gece kalınan yerde kalan). Kendi bağlantısı kesik olan ya da uykudan yeni uyanan telefonda satırların hepsi eskidir, önce
+   okur. Kayıt aracındır (gkKim), aynı suskunlukta bir kez söylenir: ana aracın takibi başka telefona geçince satırı değişir */
 function kdKontrol() {
   try {
     if (pencereAcikMi('ovKd')) kdCiz();
-    if (AR.w != null || arsivMi()) return;
-    (AR.L || []).forEach(o => {
-      const yas = Date.now() - o.t;
-      if (yas < 2 * 3600e3 && aracSustu(o))
-        kdUyar(o.c + ':k:' + o.t, '📡', (o.plaka || 'Araç') + ' – ' + sureDir(yas) + ' konum gelmiyor.');
+    if ((AR.w != null && watchId == null) || arsivMi()) return;
+    const an = Date.now(),
+      anah = o => gkAnah(o, 'k'),
+      L_ = gkTek((AR.L || []).concat(gkAnaSusan() || [])),
+      sus =
+        an - AR.okT < 90000
+          ? L_.filter(o => aracSustu(o) && !o._ana && !(KD.uy[anah(o)] > o.t) && (an - o.t < 2 * 3600e3 || gkVar(o, 'y')))
+          : [];
+    if (sus.length) {
+      const ne = sus.every(o => gkUyur(o) && EV.some(e => gkYerinde(e, o))) ? 'konvoy kalktığından beri konum gelmiyor.' : '',
+        o = sus[0];
+      sus.forEach(x => (KD.uy[anah(x)] = an));
+      delete KD.uy[anah(o)]; // şeridi açan yazar
+      kdUyar(
+        anah(o),
+        '📡',
+        sus.length > 1
+          ? sus.length + ' araçtan ' + (ne || 'konum gelmiyor.')
+          : (o.plaka || 'Araç') + ' – ' + (ne || sureDir(an - o.t) + ' konum gelmiyor.')
+      );
+    }
+    L_.forEach(o => {
       const d = KD.dur[o.c];
-      if (o._dis && d && o.sp <= 1.5 && kdDurus(o) >= 15 * 60000 && (yas < 10 * 60000 || izUyur(o)))
+      if (o._dis && d && o.sp <= 1.5 && kdDurus(o) >= 15 * 60000 && (an - o.t < 10 * 60000 || izUyur(o)))
         kdUyar(o.c + ':d:' + d.t0, '🛑', (o.plaka || 'Araç') + ' güzergah dışında ' + sureDir(kdDurus(o)) + ' duruyor.');
     });
-    // ana konvoyun sessiz kaldığını üstteki bant yazar ("Konum yok · Son konum …", 100): ayrıca şerit çıkmaz
+    // konvoydan hiç konum gelmiyorsa üstteki bant yazar ("Konum yok · Son konum …", 100): ayrıca şerit çıkmaz
   } catch (_) {}
 }
 setInterval(() => {

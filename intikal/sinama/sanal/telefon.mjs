@@ -136,7 +136,8 @@ export function telefon({
   dis = null,
   kok = 'http://yerel.invalid/intikal/',
   izin = true,
-  ua = ''
+  ua = '',
+  kayma = 0 // telefonun saati bu kadar ms ileri (eksi: geri) kurulmuş
 } = {}) {
   const S = {
     Z: [],
@@ -331,10 +332,10 @@ export function telefon({
   class SDate extends Date {
     constructor(...a) {
       if (a.length) super(...a);
-      else super(S.t);
+      else super(S.t + kayma);
     }
     static now() {
-      return S.t;
+      return S.t + kayma;
     }
   }
   const L = razi('L');
@@ -614,7 +615,10 @@ export function telefon({
   };
   /** Telefonun konumu */
   const konumVer = (ll, { sp = 0, acc = 8, yon = null } = {}) => {
-    konum.son = { coords: { latitude: ll[0], longitude: ll[1], accuracy: acc, speed: sp, heading: yon, altitude: null }, timestamp: S.t };
+    konum.son = {
+      coords: { latitude: ll[0], longitude: ll[1], accuracy: acc, speed: sp, heading: yon, altitude: null },
+      timestamp: S.t + kayma
+    };
     for (const f of [...konum.f.values()]) f(konum.son);
   };
   return {

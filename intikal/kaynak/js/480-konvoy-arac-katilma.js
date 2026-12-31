@@ -263,7 +263,8 @@ function aracVarisBak() {
   if (!varisVar() || (store.get('it_arac') || {}).tur === 'bagimsiz') return (AR.vardi = 0);
   const v = EV.find(e => e.k === last() && e.t === 'var');
   if (!v || v.ts < (store.get('it_aracBas') || 0)) return;
-  if (AR.ll && hav(AR.ll, noktaYeri(last())) < 3000) AR.vardi = 1;
+  // varışa az kala yolda kalan araç (632) varmış sayılmaz: yarım saat sonra listeden düşmesin
+  if (AR.ll && hav(AR.ll, noktaYeri(last())) < (gkVar(gkBenSatir(), 'g') ? 500 : 3000)) AR.vardi = 1;
   const gec = Date.now() - v.ts;
   if (gec < 30 * 60000 || (gec < 3 * 3600e3 && AR.ll && !AR.vardi)) return;
   aracAyril(true);
@@ -273,7 +274,7 @@ function aracVarisBak() {
    telefon onun 5 km içindeyse (it_aracDonus: intikal ve ayrılış anı, bir gün) */
 async function aracDonusBak() {
   const d = store.get('it_aracDonus');
-  if (!d || AR.w != null || watchId != null || CK.w != null || !aracRol() || !store.get('it_arac')) return;
+  if (!d || AR.w != null || watchId != null || CK.w != null || !(aracRol() || d.ana) || !store.get('it_arac')) return;
   const s = await sbSatirOku(),
     o = s ? await coz(s.veri) : null,
     b = GM.ll && Date.now() - GM.t < 2 * 60000 && GM.ll;
@@ -281,6 +282,7 @@ async function aracDonusBak() {
   if (Date.now() + saatFarki() - s.t > 10 * 60000 || !b || hav(b, o.ll) > 5000) return;
   if (!(o.e || []).some(e => e && e.t === 'gec' && e.k === 0 && e.ts > d.t) || AR.w != null || watchId != null) return;
   store.set('it_aracBas', Date.now());
+  if (d.ana) store.set('it_rol', 'arac');
   aracBasla('Konvoy yola çıktı; konumunuz konvoya gidiyor');
 }
 agIsi(() => {
@@ -288,6 +290,44 @@ agIsi(() => {
   if (d && Date.now() - d.t > 24 * 3600e3) store.del('it_aracDonus');
   return d && AR.w == null ? 60000 : 0;
 }, aracDonusBak);
+/* Yürüten telefonun takibi bırakmadan önceki aracı (kesin: bilinen aracı mı), yola çıkmış mı, yeri (bir dakikadan eskiyse yok) ve ne
+   zamandır durduğu (aracDevir) */
+const aracDevirOnce = () => ({
+  ...aracim(),
+  kesin: !!aracimBilinen(aracimAday()),
+  gitti: !!hareketK() && prog > yakinM(),
+  ll: Date.now() - lastFixT < 60000 ? lastFix : null,
+  dur0: Date.now() - gkAnaDurus()
+});
+/* Takip başka araca geçti (090 takibiDevret; o: yeni yürütenin yayını, a: aracDevirOnce): bu araç konvoyda görünmeyi sürdürür (v271).
+   Arızalanan ana aracın takibini öbür araç alınca, yolda kalan araç hiçbir telefonda görünmüyordu. Takibi alan aynı araçtaki başka
+   telefonsa katılmaz: başka araç olduğu plakasından ya da 1 km'den uzakta olmasından anlaşılır. Yola hiç çıkmamış telefon da katılmaz:
+   takibi karargahtan başlatmıştır, konvoyun aracı değildir. Aracı seçilmemiş telefon notun ilk aracında sanılır; o araçta başka telefon
+   varsa plakasız katılır, sürücünün adıyla görünür */
+function aracDevir(o, a) {
+  const p = nbPk(a.plaka),
+    e = store.get('it_arac') || {},
+    adsiz = !a.kesin && AR.L.some(x => x.tur !== 'kisi' && nbPk(x.plaka) === p),
+    baska =
+      (a.kesin && !!(o.av || {}).k && nbPk(o.av.p) !== p) ||
+      AR.L.some(x => x.c === o.sc && x.tur !== 'kisi' && nbPk(x.plaka) && nbPk(x.plaka) !== p) ||
+      (Array.isArray(o.ll) && !!a.ll && hav(o.ll, a.ll) > 1000);
+  if (!baska || !a.gitti || AR.w != null || watchId != null) return;
+  if (o.sc === kimBilgi().c || baskaIntikal(o) || (o.e || []).some(x => x.t === 'var')) return;
+  store.set('it_arac', {
+    ...(p && nbPk(e.plaka) === p ? e : { kom: adsiz ? '' : a.kom || '', tel: '', gorev: '' }),
+    plaka: adsiz ? '' : a.plaka,
+    tip: adsiz ? '' : a.tip,
+    tur: 'konvoy',
+    varis: '',
+    ana: gzIid() || 1 // bu intikalin yürüteniydi: ayrıca hareket izni istenmez (670)
+  });
+  store.set('it_rol', 'arac');
+  store.set('it_aracBas', Date.now());
+  if (a.ll) Object.assign(AR, { durLL: a.ll, dur0: a.dur0 }); // duruş süresi baştan sayılmasın
+  gkGoruldu(gkBenSatir());
+  aracBasla('Konvoy takibi ' + (o.sad || 'başka bir telefon') + ' tarafından devralındı; aracınız konvoyda görünmeyi sürdürüyor');
+}
 // Konvoydan ayrılır (sorulur)
 async function aracBirak() {
   if (
@@ -307,8 +347,10 @@ async function aracBirak() {
    telefonlar aracı listeden ancak bu satırla çıkarır (yoksa araç 10 dakika sonra "konum yok" diye sorunlu görünürdü). donus: varışta ayrıldı,
    konvoy dönüşe geçince yeniden katılır */
 function aracAyril(donus) {
-  if (donus) store.set('it_aracDonus', { iid: gzIid(), t: Date.now() });
+  const ana = (store.get('it_arac') || {}).ana;
+  if (donus) store.set('it_aracDonus', { iid: gzIid(), t: Date.now(), ana });
   else store.del('it_aracDonus');
+  if (ana) store.set('it_rol', ''); // yürütürken araç olmuştu (aracDevir): ana ekranı yine kendi ekranıdır
   try {
     konumBirak(AR.w);
   } catch (_) {}
@@ -369,6 +411,7 @@ async function aracGonder(ayril) {
     acc: AR.acc,
     hd: AR.hd == null ? null : AR.hd,
     t: yas > 60000 && !ayril ? AR.ft : an,
+    kt: AR.ft || 0, // konumun alındığı an (ana araç satırındaki gibi, 080): araçların arası onunla ölçülür (632)
     dur0: AR.dur0 || 0,
     yt: an,
     ayril: !!ayril,
@@ -398,6 +441,11 @@ function aracYazi(plaka) {
   if (konumKapaliMi()) return plaka ? 'Konum kapalı' : 'konum kapalı'; // izin alındığı an (302)
   if (!aracKonumVar()) return 'konum aranıyor…';
   if (!aracGidiyor()) return plaka ? 'Bağlantı yok' : 'bağlantı yok, konum gönderilemiyor';
+  const a = gkBenAra(); // konvoyla arası açıksa (632); ana araç yolda kaldıysa onun adıyla
+  if (Math.abs(a) > GK_GELDI)
+    return (
+      (a < 0 && gkVar(GK_ANA, 'g') ? gkAnaAd() : plaka ? 'Konvoy' : 'konvoy') + ' ' + kmYaz(Math.abs(a)) + (a > 0 ? ' ileride' : ' geride')
+    );
   const p = plaka && (store.get('it_arac') || {}).plaka;
   return (p ? p + ' · ' : '') + 'konum gidiyor';
 }
@@ -409,6 +457,8 @@ function aracKart() {
   const a = store.get('it_arac') || {},
     on = AR.w != null;
   if (!on && aracRol() && watchId != null) {
+    const k = aracimKatilan(aracimAday()); // takibi alan telefonun uygulaması yeniden açıldı: hangi araçta olduğu bilinsin (531)
+    if (k) aracimYaz(k);
     store.set('it_rol', '');
     store.set('it_aracAktif', 0);
   }
@@ -484,9 +534,12 @@ function aracSaat(o, st) {
   if (!(st > 0) || !(+o.t > 0) || !saatFarkiVar()) return;
   const an = st - saatFarki(),
     fark = +o.yt > 0 ? o.yt - an : Math.max(0, o.t - an);
-  if (Math.abs(fark) < 60000) return; // ağ gecikmesi
-  o.t -= fark;
-  if (o.dur0) o.dur0 -= fark;
+  // ağ gecikmesi; araçların arası bu anla ölçülür (632)
+  if (Math.abs(fark) < 60000) {
+    o._an = o.t - gkSaat(o.c, fark);
+    return;
+  }
+  for (const k of ['t', 'yt', 'kt', 'dur0']) if (o[k]) o[k] -= fark;
 }
 /* Araçların sırası: plakaya göre, kişiler araçlardan sonra. Sunucu satırları her okumada başka sırada verir (yazılan satır tabloda yer değiştirir):
    konvoy durumunda, araç seçiminde ve ayrıntılarda satırlar 9 saniyede bir parmağın altında yer değiştiriyordu (v264) */
@@ -515,21 +568,25 @@ async function araclarOku() {
     if (!r.ok) throw new Error('okunamadı');
     const X = await r.json(),
       H = [],
+      G = [],
       benC = kimBilgi().c;
     for (const x of Array.isArray(X) ? X : []) {
       try {
         const o = await coz(x.veri);
         if (!o || !o.c) continue;
         aracSaat(o, Date.parse(x.t));
+        G.push(o);
         if (o.c !== benC && o.ll && !o.ayril) H.push(o);
       } catch (_) {}
     }
+    H.push(...gkOnceki(G)); // sesi kesilen önceki yürüten (632)
     H.sort(aracSira);
     // satırı bayatlamış kişi/aracın arka plan (Traccar) konumu daha yeniyse o kullanılır; 6 saat sınırı yenisinden (230)
     await izArkaIlk(H);
     AR.L = izArkaListe(H);
     if (gecilen.has(0)) nbKatilan(); // not açılmasa da saklanır (060)
     AR.okundu = true;
+    AR.okT = Date.now();
     AR.hata = false;
     aracCiz();
     izArkaOku(H);
@@ -728,16 +785,17 @@ function aracVardi(o, d) {
 function konvoyUzunluk() {
   const V = [];
   AR.L.forEach(o => {
-    if (o.tur === 'kisi' || o.tur === 'bagimsiz' || o._kopuk || o._d == null) return;
-    V.push({ ad: o.plaka || 'Araç', d: o._d });
+    // giderken susan aracın yeri bilinmez (632): yanında giden araç için "aradaki mesafe 8 km açıldı" yazıyordu
+    if (o.tur === 'kisi' || o.tur === 'bagimsiz' || o._ana || o._kopuk || o._d == null || gkBilinmez(o)) return;
+    V.push({ ad: o.plaka || 'Araç', d: gkSimdi(o._d, o) });
   });
   // bu telefon ve ana araç da sayılır: komutanın telefonunda ana araç yoktu, konvoy 6,5 km yerine 1,1 km görünüyordu (v259)
   if (watchId != null) {
-    if (prog > 0) V.push({ ad: 'Siz', d: prog });
+    if (prog > 0) V.push({ ad: 'Siz', d: gkAnaMetre() });
   } else {
     const b = benimYolum();
-    if (b != null) V.push({ ad: 'Siz', d: b });
-    if (CS.izle && CS.taban && prog > 0 && !yayinKesik() && !varisVar()) V.push({ ad: anaArac().plaka || 'Ana araç', d: prog });
+    if (b != null) V.push({ ad: 'Siz', d: gkSimdi(b, gkBenSatir()) });
+    if (CS.izle && CS.taban && prog > 0 && !yayinKesik() && !varisVar()) V.push({ ad: anaArac().plaka || 'Ana araç', d: gkAnaMetre() });
   }
   if (V.length < 2) return null;
   V.sort((a, b) => a.d - b.d);
@@ -749,9 +807,10 @@ function konvoyUzunluk() {
   }
   return { uz, n: V.length, bas: V[V.length - 1].ad, son: V[0].ad, kop };
 }
-// Araçtan 10 dakikadır konum gelmiyor mu ("Konum yok"). Konaklayan (252), varan ve duran (230) aracın telefonu uyur: susmuş sayılmaz
+/* Araçtan 10 dakikadır konum gelmiyor mu ("Konum yok"). Konaklayan (252), varan, duran ve moladaki aracın telefonu uyur: susmuş sayılmaz;
+   konvoy oradan ayrıldıysa uyku sayılmaz (632). Geride kaldığı haber verilmiş aracın uyuyan telefonu ise yeni bir haber değildir */
 function aracSustu(o) {
-  return Date.now() - o.t > 10 * 60000 && !aracKonakta(o) && !o._var && !izUyur(o);
+  return Date.now() - o.t > 10 * 60000 && !aracKonakta(o) && !o._var && (!gkUyur(o) || (gkAyrildi(o) && !gkVar(o, 'g')));
 }
 // Araçların güzergaha göre durumunu hesaplar, haritadaki işaretleri ve ana ekrandaki konvoy özetini günceller
 function aracCiz() {
@@ -762,30 +821,43 @@ function aracCiz() {
   }
   const gor = new Set(),
     ben = benimYolum(); // uzaklık konvoydaki telefonda ondan, uzaktan izleyende ana araçtan ("Konvoya göre", 620) ölçülür (v259)
+  gkKayit(); // aynı anın yerleri karşılaştırılır (632)
   AR.L.forEach(o => {
     const yas = (Date.now() - o.t) / 60000,
       eski = yas > 5;
     let rel = '',
       off = 1e12;
     o._d = null;
+    o._uy = false;
     try {
+      kdDurTakip(o);
       const r_ = projeKonvoy(o.ll);
-      off = r_.off;
+      o._off = off = r_.off;
       if (r_.off < 20000) {
         o._d = r_.d;
-        const f = ben != null ? r_.d - ben : gzGecmis() ? null : r_.d - prog; // geçmişte kalan intikale uzaklık yazılmaz (155)
-        if (f != null) rel = Math.abs(f) < 150 ? 'yanında' : ondalik(Math.abs(f) / 1000) + ' km ' + (f < 0 ? 'geride' : 'ileride');
+        o._uy = gkUykuda(o);
+        const f = gkFark(r_.d, o, true);
+        // geçmişte kalan intikale uzaklık yazılmaz (155)
+        rel = gkYazi(
+          (ben == null && gzGecmis()) || gkBilinmez(o)
+            ? null
+            : f != null
+              ? f
+              : ben != null && watchId == null
+                ? gkBana(o, r_.d, ben)
+                : gkYeri(o, r_.d, gkAnaMetre())
+        );
       }
     } catch (_) {}
     o._rel = rel;
-    try {
-      kdDurTakip(o);
-    } catch (_) {}
+    o._off = off;
     // rota dışı: iletiyle aynı kural (yol verisi var, intikal hareket etmiş ve bitmemiş; 530 sapmaOlculur)
     const kon = aracKonakta(o); // konvoy konaklıyor (252)
     o._dis = o.tur !== 'bagimsiz' && o.tur !== 'kisi' && !!sapEsik() && off > sapEsik() && sapmaOlculur() && !kon;
     o._var = off < 5000 && aracVardi(o, o._d);
     o._kopuk = aracSustu(o);
+    o._ana = gkAnanin(o);
+    if (o._ana === 2 && o._kopuk) o._rel = ''; // ana araçtaki ikinci telefon susmuş: eski yeri aracın yeri değildir
     const key = o.c;
     gor.add(key);
     let M = AR.M[key];
@@ -816,10 +888,15 @@ function aracCiz() {
     }
   });
   aracYayil();
+  try {
+    gkBak(); // geride kalan ve yetişen araç (632): özet, ayrıntı ve liste onun sonucunu yazar
+  } catch (_) {}
   aracOzetCiz();
   aracDetayYenile();
   kdKontrol();
 }
+// Araç sorunlu mu (ana ekrandaki özetin ve konvoy durumundaki sayının ölçüsü): konumu gelmiyor, rota dışında, arıza bildirmiş, geride
+const aracSorunlu = o => o._kopuk || o._dis || kdArizada(o) || gkGeride(o);
 // Ana ekrandaki konvoy özeti: "Konvoy durumu" satırı (araç sayısı, uzunluk, sorunlu sayısı); altında yalnız sorunlu
 // araçlar ve açılan aralıklar (tamamı Konvoy durumu penceresinde)
 function aracOzetCiz() {
@@ -832,8 +909,10 @@ function aracOzetCiz() {
   }
   const ku = konvoyUzunluk(),
     n = aracSay([kdAna()].concat(AR.L)),
-    sorun = AR.L.filter(o => o._kopuk || o._dis || kdArizada(o)),
-    kop = ku ? ku.kop : [];
+    ag = gkAnaAra(), // yolda kalan ana araç
+    ana = ag ? [{ plaka: gkAnaAd(), _rel: gkYazi(-ag) }] : [],
+    sorun = ana.concat(gkTek(AR.L.filter(o => !o._ana && aracSorunlu(o)))),
+    kop = ku ? ku.kop.filter(k => !sorun.some(o => o.plaka && o.plaka === k.b)) : []; // geride kalan aracın kendi satırı vardır
   let h =
     '<div class="liste"><button type="button" class="satir sikisik" id="kdAcB" data-is="kd"><span class="satir-ik bilgi">' +
     ik('konvoy') +
@@ -845,14 +924,23 @@ function aracOzetCiz() {
     ik('ileri', 'satir-ok') +
     '</button>';
   sorun.slice(0, 3).forEach(o => {
-    const ar = !o._kopuk && kdArizada(o);
+    const ar = !o._kopuk && kdArizada(o),
+      ge = !o._kopuk && !ar && !o._dis;
     h +=
-      '<div class="satir sikisik"><span class="satir-ik tehlike">' +
-      ik(o._kopuk ? 'wifi-yok' : ar ? 'tamir' : 'rota') +
+      '<div class="satir sikisik"><span class="satir-ik ' +
+      (ge ? 'uyari' : 'tehlike') +
+      '">' +
+      ik(o._kopuk ? 'wifi-yok' : ar ? 'tamir' : ge ? 'kamyon' : 'rota') +
       '</span><span class="satir-govde"><span class="satir-ad kes">' +
       esc(o.plaka || 'Araç') +
       '</span><span class="satir-alt">' +
-      (o._kopuk ? sureDir(Date.now() - o.t) + ' konum yok' : ar ? 'Arıza ya da kaza bildirdi' : 'Rota dışında') +
+      (o._kopuk
+        ? (gkGeride(o) ? 'Geride kaldı · ' : '') + sureDir(Date.now() - o.t) + ' konum yok'
+        : ar
+          ? 'Arıza ya da kaza bildirdi'
+          : ge
+            ? 'Geride kaldı' + (o._rel ? ' · ' + o._rel : '')
+            : 'Rota dışında') +
       '</span></span></div>';
   });
   kop.slice(0, 2).forEach(k => {

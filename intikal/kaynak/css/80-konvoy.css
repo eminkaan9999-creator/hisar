@@ -24,10 +24,15 @@
   margin-right: var(--b1);
 }
 
-/* Konvoy durumu ve nokta bilgisinin alt düğmeleri: uzun ad sarmasın */
+/* Konvoy durumu ve nokta bilgisinin alt düğmeleri: uzun ad sarmasın; dar telefonda simge kalkar, yazı kenara değmez */
 :is(#ovKd, #ovNokta) .p-alt > .dugme {
   flex: 1 1 auto;
   white-space: nowrap;
+}
+@media (max-width: 350px) {
+  #ovKd .p-alt > .dugme > .ik {
+    display: none;
+  }
 }
 
 /* ── Araç tipleri: listede ve ayrıntıda renkli siluet ── */

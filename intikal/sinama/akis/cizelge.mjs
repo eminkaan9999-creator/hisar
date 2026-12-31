@@ -88,6 +88,8 @@ async function kur({ noktalar = YOL, n = NOT(), osrm } = {}) {
     };
   return { ...d, kurulum, ac };
 }
+/** Yazılan saat; gece yarısından sonra koşulursa bir önceki günün saatinin başında günü de yazar ("31 Ara 23.56") */
+const SAAT = /^(\d{1,2} \p{L}{3} )?\d\d\.\d\d$/u;
 const oku = t =>
   t.page.evaluate(() => ({
     baslik: ((document.querySelector('#ovRapor .p-baslik') || {}).textContent || '').trim(),
@@ -460,7 +462,7 @@ await bolum(
       e = await oku(K);
     dogrula(e.baslik === 'İntikal raporu' && e.kutu === 'Rapor', 'yoldaki konvoyun komutanına raporu açılmalı: ' + JSON.stringify(e));
     dogrula(
-      /^\d\d\.\d\d$/.test(kutuda(Y, 'Kalkış')) && /^\d\d\.\d\d$/.test(satir(Y, 'YKN-1')[3]),
+      SAAT.test(kutuda(Y, 'Kalkış')) && SAAT.test(satir(Y, 'YKN-1')[3]),
       'kalkış ve geçiş saati: ' + kutuda(Y, 'Kalkış') + ' / ' + satir(Y, 'YKN-1')
     );
     hatasiz(A);
@@ -645,7 +647,7 @@ await bolum(
         kutuda(Z, 'Kalan yol') === '–',
       'raporda kuş uçuşu uzaklık: ' + JSON.stringify(Q) + ' / ' + kutuda(Z, 'Kalan yol')
     );
-    dogrula(/^\d\d\.\d\d$/.test(Q[0][3]) && /^\d\d\.\d\d$/.test(Q[1][3]), 'geçiş saatleri yazmalı: ' + JSON.stringify(Q));
+    dogrula(SAAT.test(Q[0][3]) && SAAT.test(Q[1][3]), 'geçiş saatleri yazmalı: ' + JSON.stringify(Q));
     hatasiz(t2);
   },
   'yol hesaplanamadıysa çizelgede de raporda da kuş uçuşu uzaklık ve süre yazılmaz'

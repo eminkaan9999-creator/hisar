@@ -83,7 +83,9 @@ body.kesik .yol-bant-govde>span{font-size:var(--y15)}
 .ana-gps,.ana-ortala,.ana-harita .leaflet-control-zoom{display:none!important}
 .ana-harita .leaflet-top.leaflet-left{top:auto;bottom:calc(var(--ph,0px) + 3px);left:max(8px,var(--ga-sol))}
 /* kısa bildirim, uyarı ve sürüm şeritleri: üst parçanın hemen altında, boydan boya; üst parça yoksa saat ve pil satırının zemini de onlarındır */
-.toast.altta,.bant,.ana-uyari,.ana-gecis{--sr:var(--hh,0px);top:var(--sr);right:0;bottom:auto;left:0;max-width:none;margin:0;padding-top:calc(10px + max(0px,var(--ga-ust) - var(--sr)));border-radius:0;box-shadow:none;border-bottom:1px solid var(--cizgi)}
+.toast.altta,.bant,.ana-uyari,.ana-gecis{--sr:calc(var(--hh,0px) + var(--uy,0px));top:var(--sr);right:0;bottom:auto;left:0;max-width:none;margin:0;padding-top:calc(10px + max(0px,var(--ga-ust) - var(--sr)));border-radius:0;box-shadow:none;border-bottom:1px solid var(--cizgi)}
+/* alçak ekrana (iPhone SE) iki şerit sığmaz, alttaki satırları örterler: konvoy uyarısı kapanana dek bilgi notu önerisi bekler (v271) */
+@media (orientation:portrait) and (max-height:700px){body:has(#kdUy:not([hidden])) #banner{display:none}}
 
 /* yer kartı açıkken haritada yalnız iğne ve kart kalır (470 yerOdakla); kart alttaki parçaların hepsini örter */
 body.yerAcik .ses-kure{visibility:hidden}

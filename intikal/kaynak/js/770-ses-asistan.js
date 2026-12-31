@@ -1345,10 +1345,11 @@ function asKisiBul(hedef) {
 // "arkadaki araç", "en öndeki": yoldaki sırasına göre
 const AS_ARAC_SIRA = /^(en )?((arka|son)|on|bas)(daki|deki|taki|[iu]m[iu]zdaki|[iu]m[iu]zdeki)( arac)?$/;
 function asAracBul(hedef) {
-  const L_ = (typeof AR !== 'undefined' && AR.L) || [],
+  // konvoya katılmış telefonda ana araç da aranır: AR.L onu taşımaz
+  const L_ = (AR.L || []).concat((watchId == null && AR.w != null && kdAna()) || []),
     sira = AS_ARAC_SIRA.exec(asSade(hedef));
   if (sira) {
-    const G = L_.map(o => ({ o, g: asGoreli(o) }))
+    const G = L_.map(o => ({ o, g: asGoreli(o, true) }))
       .filter(x => x.g != null && (sira[3] ? x.g <= 0 : x.g > 0))
       .sort((a, b) => Math.abs(a.g) - Math.abs(b.g));
     return (G[sira[1] || /^(son|bas)$/.test(sira[2]) ? G.length - 1 : 0] || {}).o || null;
@@ -1369,13 +1370,17 @@ function asAracBul(hedef) {
   });
   return es >= 0.6 ? en : null;
 }
-// Aracın güzergahta bize göre konumu (metre; eksi = geride); güzergah dışıysa null
-function asGoreli(o) {
+/* Aracın güzergahta ana araca, ben: yürüten ya da konvoya katılmış bu telefona göre yeri (metre; eksi = geride); güzergah dışıysa null */
+function asGoreli(o, ben) {
   try {
     if (!R.length || !o.ll) return null;
-    const x = projeKonvoy(o.ll);
+    if (o.ana) return gkBenGeri();
+    if (gkBilinmez(o)) return null; // giderken susmuş (632)
+    const x = projeKonvoy(o.ll),
+      b = ben ? benimYolum() : null;
     if (x.off > 5000) return null;
-    return x.d - prog;
+    const f = gkFark(x.d, o, ben); // aynı andaki yerleri (632)
+    return f != null ? f : b != null && watchId == null ? gkBana(o, x.d, b) : gkYeri(o, x.d, gkAnaMetre());
   } catch (_) {
     return null;
   }
@@ -2007,24 +2012,26 @@ function onerHesap() {
   if (!asIntikalVar()) return L_;
   const now = Date.now();
   try {
-    (AR.L || []).forEach(o => {
+    const geri = (c, ad_, m, duruyor, ll) =>
+      L_.push({
+        k: 'gr' + c + '_' + Math.floor(m / 5000),
+        ik: 'kamyon',
+        ton: 'uyari',
+        ad: ad_,
+        alt: kmYaz(m) + ' geride' + (duruyor ? ' · duruyor' : '') + ' · haritada göster',
+        m: ad_ + ', ' + kmYaz(m) + ' geride',
+        is: () => aracHaritadaGoster(ll)
+      });
+    if (watchId == null && gkAnaAra() && KD.uyA !== gkAnah(GK_ANA, 'g')) {
+      const a = kdAna(); // yolda kalan ana araç
+      geri('ana', a.plaka, gkAnaAra(), a.sp <= 1.5, a.ll);
+    }
+    gkTek(AR.L || []).forEach(o => {
       if (o.tur === 'bagimsiz' || o.tur === 'kisi' || !o.t || now - o.t > 10 * 60000) return;
       const g = asGoreli(o);
-      if (g != null && g < -5000) {
-        const k = Math.round(-g / 1000),
-          ad_ = o.plaka || o.ad || 'Bir araç';
-        L_.push({
-          k: 'gr' + o.c + '_' + Math.floor(k / 5),
-          ik: 'kamyon',
-          ton: 'uyari',
-          ad: ad_ + ' ' + k + ' km geride',
-          alt: 'Haritada göster',
-          m: ad_ + ' ' + k + ' km geride',
-          is: () => {
-            aracHaritadaGoster(o.ll);
-          }
-        });
-      }
+      // konvoydan kopan araç (632) yetişene dek; haberi şeritte dururken iki kez yazılmaz
+      if (g != null && o._a > (gkGeride(o) ? GK_YAKIN : 5000) && ![gkAnah(o, 'g'), gkAnah(o, 'd')].includes(KD.uyA))
+        geri(o.c, o.plaka || o.ad || 'Bir araç', -g, o.sp <= 1.5, o.ll);
     });
   } catch (_) {}
   /* hava riski zaten 'YOLDA' satırında gösteriliyor: öneri olarak tekrarlanmaz */

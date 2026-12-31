@@ -668,7 +668,8 @@ export async function haritaAc(telefon) {
   const p = telefon.page;
   if (!(await p.evaluate(() => document.body.classList.contains('ev')))) return;
   await p.evaluate(() => document.getElementById('evAc').click());
-  await p.waitForFunction(() => document.body.classList.contains('evh'));
+  // komutanın telefonu tam o sırada yoldaki konvoyu izlemeye başlayabilir (560): o zaman harita zaten tam ekrandır, 'evh' yazılmaz
+  await p.waitForFunction(() => !document.body.classList.contains('ev'));
 }
 /**
  * Menüden bir öğe seçer. `id`: menü düğmesinin kimliği (MENU içindekilerden biri: 'bKd', 'bHizli' …).

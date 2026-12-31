@@ -199,8 +199,12 @@ async function cikisBaskaYurutuyor(oto) {
     const yas = Date.now() + saatFarki() - (s.t || 0),
       gecti = Array.isArray(o.g) && o.g.length;
     if (oto && gecti && (s.t || 0) > (CFG.pv || 0) && yas < 12 * 3600e3) return { o, s };
-    if (konvoyVarmis(o) || o.son) return null;
+    if (konvoyVarmis(o) || o.son) {
+      GK.yur = null; // takibi kendisi bitirdi: bu telefon alınca aracı yolda kalmış sayılmaz (632)
+      return null;
+    }
     const suru = yas < (gecti ? 180 : 30) * 60000 || konvoyKonakta(o) || (await izciYas(o, yas)) < 30 * 60000;
+    if (suru) GK.yur = gkYurSatiri(o, Date.now() - yas); // bu telefon alırsa onun aracının son yeri budur
     return suru ? { o, s } : null;
   } catch (_) {
     return null;

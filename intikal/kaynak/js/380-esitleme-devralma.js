@@ -203,6 +203,7 @@ function yedekKaynak() {
   A.sort((x, y) => x.d - y.d);
   const en = A[(A.length - 1) >> 1];
   if (!(en.o.sp > 3) || en.d <= prog + 200 || en.d - prog > sinir) return;
+  if (!CS.yedekT) CS.anaT = CS.taban; // ana aracın son bilinen yeri (odKontrol)
   CS.yedekT = an;
   prog = en.d;
   lastFix = en.o.ll;
@@ -244,11 +245,15 @@ async function odKontrol() {
     if (!OD.hizT || an - OD.hizT < 90000) return;
     if (!CS.yayinAlT || !gecilen.has(0) || varisVar() || gorVaris()) return;
     // yayının yaşı sunucu saatindendir: saati ileri olan telefon süren yayını eski sanıp takibi almasın, yeni yayın da 3 dk gelmemiş olmalı
-    // IZ.t: telefonu kilitli, arka plan konumu geliyor; araç duruyorsa o da uyur (230 uzakDurur)
-    if (an - Math.max(CS.yayinAlT, CS.yayinGelT || 0) < 3 * 60000 || izYas(IZ.t) < 3 * 60000 || uzakDurur()) return;
-    const r = projeSurekli(AR.ll, prog),
+    // IZ.t: telefonu kilitli, arka plan konumu geliyor; araç duruyorsa o da uyur (230 uzakDurur), konvoy oradan ayrılmadıysa (632)
+    if (an - Math.max(CS.yayinAlT, CS.yayinGelT || 0) < 3 * 60000 || izYas(IZ.t) < 3 * 60000 || (uzakDurur() && !gkAnaSustu())) return;
+    /* Yedek kaynak ekrandayken prog konvoydaki bir araçla ilerler: ana aracın kendi son yeri (090'ın tahmini gibi en çok beş dakika son
+       hızıyla) sayılır. İki araç katılmışken telefonu susan ana aracın takibini çoğu kez kimse devralmıyordu (v271) */
+    const y = CS.yedekT && CS.anaT,
+      son = y ? Math.min(prog, y.p + ((y.sp || 0) * Math.min(300000, an - (y.al || an))) / 1000) : prog,
+      r = projeSurekli(AR.ll, prog),
       m = yolMola();
-    if (r.off > 3000 || r.d < prog + 1500 || OD.soru) return;
+    if (r.off > 3000 || r.d < son + 1500 || OD.soru) return;
     if (m) {
       const bekleyen = o =>
         o.ll && o.tur !== 'kisi' && (an - o.t < 10 * 60000 || izUyur(o)) && !(o.sp > 1.5) && hav(o.ll, m.ll || pointAt(prog)) < 1500;

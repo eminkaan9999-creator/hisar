@@ -305,8 +305,9 @@ function devredilsinMi(o) {
   // telefonu kilitli, konumu arka plandan giden (ar) ya da geceyi konaklamada geçiren yayın eskidir, intikal yine onundur
   return yas < (o.ar ? 6 * 3600e3 : 10 * 60000) || konvoyKonakta(o);
 }
-// Takibi bırakır, devralan telefonu izler
+// Takibi bırakır, devralan telefonu izler; aracı konvoyda görünmeyi sürdürür (480 aracDevir)
 async function takibiDevret(o) {
+  const a = aracDevirOnce();
   CS.devir = 1;
   try {
     await startStop();
@@ -316,6 +317,7 @@ async function takibiDevret(o) {
   toast('Konvoy takibi ' + (o.sad || 'başka bir telefon') + ' tarafından devralındı');
   soyle('Konvoy takibi devredildi.');
   if (!CS.izle) izlemeBaslat();
+  aracDevir(o, a);
 }
 /* İzlenen konvoyun yeni olayları duyurulur (v259): son 10 dakikanınkiler sırayla hepsi (hareket ve mola dahil); daha eskilerin, bu oturumda
    aynı intikalin yayını zaten işlenmişse yalnız sonuncusu. Önceden bir yayındaki olayların yalnız sonuncusu söyleniyor, ilk olay (hareket)
@@ -437,6 +439,7 @@ async function uzakIsle(txt, sunucuT, al) {
   CS.uzakT = o.t; /* aynı satırı her okumada yeniden işleme: tahmini ilerleme geri sıçramasın */
   CS.uzakSc = o.sc || '';
   const [kt, alT] = uzakYas(o, st);
+  gkAnaSatir(o); // takip başka araca geçtiyse önceki yürüten konvoydan kaybolmasın (632)
   if (o.y !== yon) {
     yon = o.y;
     store.set('it_yon', yon);
@@ -516,8 +519,9 @@ async function uzakIsle(txt, sunucuT, al) {
     speed = sp_;
     gorYayin(o, 1);
     if (r_) rotaYeriYaz(r_, 20);
-    // al: yayının bu telefonda alındığı an (tahmini ilerleme gönderenin saatinden bağımsız yürür)
-    CS.taban = { p: pp, t: kt_, sp: sp_, al: alT };
+    // al: yayının alındığı an (tahmini ilerleme gönderenin saatinden bağımsız yürür); off: bu telefonun çizgisine uzaklığı, ll ve hiz:
+    // aracın konumu ve hızı (632)
+    CS.taban = { p: pp, t: kt_, sp: sp_, al: alT, off: r_ ? r_.off : 0, ll: o.ll, hiz: sp_ };
     if (o.ll) izYaz(); // geçilen yol: yola oturtulmuş yeriyle (100)
   }
   // mola veren araç yürütülmez: "Konaklama" yazarken son hızı göstergede ve haritada sürüyordu (v260)
@@ -683,8 +687,11 @@ function kmtYaz() {
     yaz(el, 'Konvoydan konum bekleniyor…');
     sinifYaz(el, 'izle-eski', false);
   }
-  const s = siraliIT().pop();
-  yaz($('kmtMadde'), s ? 'Son madde: ' + s.txt : '');
+  const s = siraliIT().pop(),
+    m = $('kmtMadde');
+  // ilk madde gelince altındaki liste bir kez iner: o anda dokunan parmak başka satıra basmış sayılmasın (005)
+  if (!s !== !m._yz && !document.body.classList.contains('panel-kucuk')) katDegisti(true);
+  yaz(m, s ? 'Son madde: ' + s.txt : '');
 }
 setInterval(() => {
   if (!document.hidden) kmtYaz();

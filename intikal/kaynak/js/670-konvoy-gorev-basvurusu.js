@@ -173,9 +173,11 @@ function gorevIzin() {
     ) || null
   );
 }
-// Hızlı konvoyda (420 hz) hareket izni beklenmez; kışladan bağımsız görevdeki araç bunun dışındadır
+// Hızlı konvoyda (420 hz) ve intikali yürütürken takibi başkasına geçen araçta (480 aracDevir) hareket izni beklenmez; kışladan bağımsız
+// görevdeki araç bunun dışındadır
 function izinGerekmez() {
-  return !!(CFG && CFG.n && CFG.n.hz) && (store.get('it_arac') || {}).tur !== 'bagimsiz';
+  const a = store.get('it_arac') || {};
+  return (!!(CFG && CFG.n && CFG.n.hz) || (!!a.ana && a.ana === (gzIid() || 1))) && a.tur !== 'bagimsiz';
 }
 // Başvuru penceresini açar; yarım kalan başvuru (bellekte ya da telefonda) ya da düzeltme istenen başvuru geri yüklenir
 async function gorevAc() {

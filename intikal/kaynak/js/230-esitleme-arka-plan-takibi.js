@@ -50,14 +50,16 @@ function izciKisiA() {
 }
 // Okuma anahtarının biçimi (sha256, 64 onaltılık): başka telefonun yazdığı alan denetlenmeden istek adresine girmez
 const izAnahtarMi = a => typeof a === 'string' && /^[0-9a-f]{64}$/.test(a);
-/* Anahtar başına son okuma ve son arka plan konumu: K[anahtar] = {okT, t, lat, lon, sp, acc, bos, hata, yuk}. Takip, izleyen
-   telefon, komutan listesi, pencere ve öneri aynı kaydı kullanır. yuk: komutan listesinin süren okuma sayısı; H: listenin son
-   okunan satırları (yeni arka plan konumu gelince liste bunlardan yeniden kurulur) */
+/* Anahtar başına son okuma ve son arka plan konumu: K[anahtar] = {okT, t, lat, lon, sp, acc, ayni, bos, hata, yuk}. Takip,
+   izleyen telefon, komutan listesi, pencere ve öneri aynı kaydı kullanır. ayni: bu konumun, okumalar aksamadan, ilk okunduğu an (632
+   gkUykuda). yuk: komutan listesinin süren okuma sayısı; H: listenin son okunan satırları (yeni arka plan konumu gelince liste bunlardan
+   yeniden kurulur) */
 const IA = { K: Object.create(null), yuk: 0, H: null };
 // Bir anahtarın arka plan konumunu okur (son: bu andan sonraki iz noktaları da gelir); yanıt ya da okunamadıysa null
 async function izciGetir(anahtar, son) {
   if (!izAnahtarMi(anahtar)) return null;
-  const K = IA.K[anahtar] || (IA.K[anahtar] = { okT: 0, t: 0 });
+  const K = IA.K[anahtar] || (IA.K[anahtar] = { okT: 0, t: 0 }),
+    once = K.okT;
   K.okT = Date.now();
   K.yuk = 1;
   const ac = new AbortController(),
@@ -74,13 +76,23 @@ async function izciGetir(anahtar, son) {
       lat = j ? +j.lat : NaN,
       lon = j ? +j.lon : NaN;
     if (t > 0 && isFinite(lat) && isFinite(lon)) {
-      if (t >= K.t) Object.assign(K, { t, lat, lon, sp: +j.hiz > 0 ? +j.hiz : 0, acc: +j.dogruluk > 0 ? +j.dogruluk : null });
+      const surer = t === K.t && K.ayni && K.okT - once < 3 * 60000;
+      if (t >= K.t)
+        Object.assign(K, {
+          t,
+          lat,
+          lon,
+          sp: +j.hiz > 0 ? +j.hiz : 0,
+          acc: +j.dogruluk > 0 ? +j.dogruluk : null,
+          ayni: surer ? K.ayni : K.okT
+        });
       K.bos = 0;
       if (IZ.kisi && anahtar === IZ.kisi.anahtar) izciGeldi(anahtar);
     } else if (!K.t) K.bos = 1;
     return j;
   } catch (_) {
     K.hata = 1;
+    K.ayni = 0;
     return null;
   } finally {
     clearTimeout(to);
@@ -379,9 +391,10 @@ function izciEnCok(o) {
   return m ? 12 * 3600e3 + Math.max(0, konakKalkis(m) - o.t) : (ORD.some((_, k) => konakNoktasi(k)) ? 24 : 12) * 3600e3;
 }
 // İzlenen konvoyun aracı duruyor mu: yeri arka plandan geldi ya da yürütenin telefonu kilitli, arka plan konumu da son yerinde kaldı (başka yerde
-// kaldıysa ya da iz boşsa Traccar kapanmıştır: aracın durduğu bilinmez; iz daha okunmadıysa durduğu varsayılır)
+// kaldıysa ya da iz boşsa Traccar kapanmıştır: aracın durduğu bilinmez; iz daha okunmadıysa durduğu varsayılır). Konvoy oradan ayrılmışsa
+// bilinmez (632 gkAnaSustu); molada durduğu sayılır, takip sorulur (380)
 function uzakDurur() {
-  return uzakYerinde() && izUyku(CS.taban.al || CS.taban.t, speed);
+  return uzakYerinde() && izUyku(CS.taban.al || CS.taban.t, speed) && !(gkAnaSustu() && !yolMola());
 }
 // Aynısı, ne kadar önce durduğuna bakılmadan
 function uzakYerinde() {
@@ -397,7 +410,8 @@ function izciIzlenen(ll, t, sp, acc) {
   if (bit && hav(ll, R[R.length - 1]) > Math.max(1500, yakinM())) return izKes(bit);
   const g = CS.baskaYol ? null : gorAyrildi(ll),
     top = CUM[CUM.length - 1];
-  let kabul = !CS.baskaYol;
+  let kabul = !CS.baskaYol,
+    off = 0;
   if (g) {
     ll = g.ll;
     t = g.t;
@@ -409,7 +423,8 @@ function izciIzlenen(ll, t, sp, acc) {
   if (!CS.baskaYol) {
     const p = g ? top : CS.taban ? CS.taban.p : prog,
       r = projeArac(ll, p);
-    CS.yanYol = r.off > 150;
+    off = r.off;
+    CS.yanYol = off > 150;
     // p'nin gerisi alınmaz: gidip aynı yoldan dönen güzergahta ilerleme dönüş boyunca geri gidiyordu
     kabul = !!g || (r.off < 3000 ? r.d > p - 500 : r.off < 40000 && r.d > prog);
     prog = g ? r.d : kabul ? Math.max(p, r.d) : p;
@@ -419,7 +434,7 @@ function izciIzlenen(ll, t, sp, acc) {
       izlenenVaris();
     }
   }
-  CS.taban = { p: prog, t, sp: kabul ? sp : 0, al: Math.min(Date.now(), t - saatFarki()), en: 60 };
+  CS.taban = { p: prog, t, sp: kabul ? sp : 0, al: Math.min(Date.now(), t - saatFarki()), en: 60, off, ll, hiz: sp };
   izlenenKonak();
   RC.cizgi = '';
   render(false);

@@ -1692,7 +1692,7 @@ try {
       ['son mesajları oku', /^(Son mesajlar\. .*|Yeni mesaj yok\.)$/],
       ['haritayı yakınlaştır', /^Yakınlaştırdım\.$/],
       ['uydu haritası', /^Uydu haritası açıldı\.$/],
-      ['kim geride kaldı', /^(Takip edilen araç yok\.|Geride kalan araç yok, konvoy toplu ilerliyor\.|.*geride.*)$/],
+      ['kim geride kaldı', /^(Takip edilen araç yok\.|Geride kalan araç yok(, konvoy toplu ilerliyor)?\.|.*geride.*)$/],
       ['konvoy nerede', /\S/],
       ['geçmiş intikaller', /^Bu telefonda biten intikal kaydı yok\.$/],
       ['Taşköprü ne kadar uzak', /^Taşköprü kuş uçuşu .* uzakta\./],

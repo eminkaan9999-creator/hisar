@@ -234,7 +234,10 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   `map.setView`, `map.fitBounds` doğrudan çağrılmaz: Leaflet, harita yakınlaşırken (sürüşte kendiliğinden de olur) verilen görünümü yok sayar, gösterilen yer
   ekrana gelmiyordu (v264, 390 `haritaDur`; sınama `isaret.mjs yalniz`). Aynı sırada başlayan kaydırmayı da yok sayar: parmak değdiği anda süren
   yakınlaşma biter (020, bütün haritalarda kendiliğinden; sınama `harita.mjs`).
-  Üstte açılan her şerit (uyarı, yeni sürüm, ölçme) boyunu `--bant-ust`a yazar (`js/440`; sonradan kurulan şerit `bantIzle(öğe)` ile eklenir). Üstteki
+  Üstte açılan her şerit (uyarı, yeni sürüm, ölçme) boyunu `--bant-ust`a yazar (`js/440`; sonradan kurulan şerit `bantIzle(öğe)` ile eklenir). Birden
+  çok şerit açıksa alt alta dururlar: önce açılan yerinde kalır, sonra açılan onun altına iner (`--uy`, v271; yeni şerit üst kenarını `--sr`den alır).
+  Önceden ikisi aynı yere açılıyor, biri öbürünün düğmelerini örtüyordu. Alçak ekranda (iPhone SE) ikisi sığmaz: konvoy uyarısı kapanana dek bilgi
+  notu önerisi bekler. Konvoy uyarısı siyah şarj ekranının (795) da üstündedir (css/98): sürücünün telefonu çoğu kez o ekrandadır. Üstteki
   parça ve şeritlerle alttakiler arasında ses düğmesine yer kalmadıysa (`body.kure-dar`) düğme gizlenir: şeridin altından ucu görünüyordu. Yatayda
   şeritler yalnız haritanın üstündedir; sağ sütunun genişliği `--yan`dır.
 - **iPhone'da ekranın altı** (v253, v260; `css/00`, `css/31` `.ana-ekran`, `js/005` `EKRAN`): ana ekrana eklenen uygulamayı iOS her soğuk açılışta
@@ -864,6 +867,73 @@ saati, nokta listesinde satırı çıkar, yaklaşınca okunur. Önceden "ileride
 - Araç katılan telefonda uzaklık o aracın kendi yerindendir (`myOnce`). Dar bantta markalı uzun adın kısası yazar (`kisa`).
 - Sınama: `yerler.mjs molayeri` (dokunarak, iki telefon), `surus.mjs --bolum=molayeri,molakalkar,ugra,ugrahayir` (tarayıcısız).
 
+## Kimse geride kalmasın (v271)
+
+Konvoydan kopan araç kendiliğinden haber verilir: yürütene sesle ve şeritte ("000 333 durdu, 4,2 km arkanızda"), izleyen komutana şeritte, uygulaması
+kapalı olana telefon bildirimiyle (yürüten gönderir, `bildirimGonder`; yer yazmaz), kopan aracın kendi telefonuna sesle ve şeritte ("Konvoydan 2,1 km
+geride kaldınız"); yetişince o da söylenir. Önceden uzaklık yalnız listede yazıyordu, bakan olmazsa geride kalan fark edilmiyordu. Kod `js/632`; şerit
+ve liste 630'undur (`#kdUy`, "Geride kaldı" etiketi). Ayarı yoktur.
+
+- **Konvoy bir zincirdir** (`gkAralar`): ana araçtan geriye, önündekiyle arası 2 km'yi geçmeyen araçlar. Yirmi araçlık konvoyun kuyruğu 5 km geride olsa
+  da geride kalmış değildir. Haber, konvoyla birlikteyken (arası 1 km'nin altına inmiş ya da kalkarken çıkışta) arası 2 km açılan ve kapanmayan araç için
+  verilir: giden arka arkaya iki okumada uzaksa, duran 75 saniye dolunca (kırmızı ışık değil). Yolda duranın arası, durduğundan beri ana aracın aldığı
+  yoldan kısa sayılmaz (`gkDurali`): önünden geçenler haberi geciktirmesin. Moladan ve çıkıştan sırayla kalkılır: orada yalnız öndekine bakılır.
+- **Her aracın konvoyda bir yeri vardır** (`gkAralar`, `b.z`, `b.q`): telefonu olan araçlar 1–2 km aralıkla gidiyorsa ortadaki arızalanınca arkasındakiler
+  ana araca 2 km'den uzak kalır, "3 araç geride kaldı" deniyordu. Yer, ana araca uzaklık bir dakika oynamayınca oturur; konvoydan kopukken ya da önünde
+  kopmuş araç varken büyümez (saatte 10 km yavaş giden araçla ardındakiler 6 km geride kalıyor, söylenmiyordu). Araç, eskiden de önünde olup daha giden
+  en yakın araçtan ölçülür; eksilenlerin payının iki katı (yol açılınca aralıklar büyür) ve kendi aralığının 1 km'yi geçeni çıkarılır. Yerinden gerileyen
+  araç kimsenin önündeki sayılmaz: onu geçenlerin yeri bozulmasın. Giden bir araca 1 km'den çok yaklaşıp kalınca (mola, yerleşim) yeri artık orasıdır.
+  Önünde giden araç da açılmışsa: kendisi de gerilediyse grup ayrılmıştır (yavaş aracın ardında sıkıştılar), hepsi söylenir; yerindeyse onu geçiyordur.
+  Konvoydan yavaş giden araç yetişmiş sayılmaz (`gkYavas`). Bu kural değişince `geride…` bölümlerinden başka, araç aralığı 0,8–1,8 km olan konvoyda ortadaki
+  arızalanıp, yavaşlayıp, susup, rotadan çıkıp ardından konvoy hızlanır, sıklaşır, mola verir, 3 km geri gidip yeniden döner, takip el
+  değiştirirken de denenir.
+- **Haber bir kezdir**, birden çok araç tek cümlededir ("2 araç çıkışta kaldı, en gerideki 2,4 km arkanızda"); geride kaldıktan sonra yolda duran bir kez
+  daha söylenir. Bilinmeyen bir titremede bile bir araç yirmi dakikada üçten çok haber olmaz (`gkCok`). Baştan ayrı giden, rota dışına çıkan (530) ve
+  susan (630) araç geride kalmış sayılmaz.
+- **Kayıtlar** `it_kdUy`de, adı `<plaka, yoksa hesap kodu>:<harf>`: `y` konvoyla birlikte görüldü, `g` geride kaldığı, `d` sonradan durduğu, `k` konum
+  gelmediği (630; aynı suskunlukta bir kez: takip el değiştirince ana aracın satırı da değişir) söylendi, `v`
+  vardı, `a` plakasındaki araçta değil. Yürütenin aracı `ana<yürütenin kodu>:g`, `*:y` bu telefon kalkışı gördü. Hareketten önceki kayıt geçersizdir.
+- **Araçların arası aynı an için ölçülür** (`gkAyni`): satır 12–40 sn geç gelir, 90 km/sa'de 1 km eder; hemen arkadaki araç "0,9 km geride" yazıyordu. Ana
+  aracın yeri saatiyle tutulur (`GK.ana`), aracın yeri kendi anındaki yerle karşılaştırılır. Konumun anı satırda `kt`dir (480; yazmayan eski sürüm de
+  okunur): tünelde satır eski konumla gelmeyi sürdürür. Saati şaşan telefonun farkı ölçülür (`gkSaat`). Karar son satırın anına göre verilir, aracın hâlâ
+  orada durduğu varsayılmaz.
+- **Yürütenin kendi aracı da kalabilir** (`gkAnaBak`): molada değilken duruyor, birlikte çıktıklarının çoğu 2 km'den çok uzaklaşmış.
+- **Yan yol**: ucunda nokta olan çıkmaz yol, köye girip aynı kavşağa dönen yol çizgide iki kez sayılır. Uzaklık `q - p` ile değil `gkAra(p, q)` ile
+  ölçülür: çizginin çıkıp aynı yere döndüğü bölüm (`gkDonusler`) arada kalıyorsa sayılmaz; oraya girmeden geçen konvoyda herkese "17 km geride" deniyordu.
+  Ana aracın yeri `prog` değil `gkYerim()`dir (ilerleme kavşakta bekler, geri gitmez).
+- **Konvoy geri dönerse** (yanlış sapak, kapalı yol; `gkTersBak`: ana araç ve araçların yarısı 500 m geri gelmiş) çizgide geriye giden öndedir. Yön her
+  araç için ayrıdır (`gkIsaret`): dönen araç konvoyla çevrilir, dönmeyen (önde bekleyen öncü) ancak konvoy 5 km geri gidince; geride kaldığı söylenmiş
+  araç, konvoy ona dönerken de yanından geçip gidince de geridedir. İki metreyi çıkarma: ana araca göre yer `gkYeri`, konvoydaki bu telefona göre `gkBana`.
+  Dönmeyen aracın kendi telefonunda konvoy arkadadır (`gkDonmedi`): "Konvoy geri döndü, 11 km arkanızda" ("geride kaldınız" denince sürücü hızlanıp
+  daha çok uzaklaşırdı).
+- **Takip el değiştirince** (380, 392) eski yürüten konvoya araç olarak kendisi katılır (480 `aracDevir`; aynı araçtaki ikinci telefon devraldıysa ve yola
+  hiç çıkmadıysa katılmaz). Telefonu susmuşsa takibi alan onu son yeriyle taşır (`GK.onc`, `it_onc`; ana satırda `oy`): listede kalır, on dakika sonra
+  "konum gelmiyor" haberi çıkar. Takibi kendi bitiren taşınmaz. Devralma ana aracın kendi son yerine göredir (`CS.anaT`): yedek kaynak ekrandayken
+  konvoyun yeri konvoydaki bir araçla ilerliyor, iki araç katılmışken çoğu kez kimse devralmıyordu.
+- **Haberde doğru plaka yazar**: konvoya araç olarak katılmış telefon, yürütürken de o araçtadır (531 `aracimKatilan`). Araç seçilmemişse notun ilk aracı
+  sanılır; ana satırda `av.k` kesin olup olmadığını söyler, değilse ve o plakayla başka araç katılmışsa "Ana araç" yazar (`gkAnaAd`).
+- **Aynı plakalı iki telefon** bir araçtır; araları 1 km'den çok ve bu 45 saniye sürüyorsa ayrı araçtadırlar (`gkAyir`: çıkışta unutulan, yanlış plaka
+  seçilen telefon). Hangisinin konumu yeniyse araç orada sayılıyor, herkese yarım dakikada bir "geride kaldı", "yetişti" gidiyordu.
+- **Konvoy topluca başka yola girince** çizgi telefonlarda 15–40 sn arayla uyarlanır (393): güzergahtan 400 metreden uzakta giden araç o sırada ölçülmez
+  (`gkYanda`), üç dakikadır öyleyse gerçekten yan yoldadır.
+- **Telefonu uyuyan araç** (230 `izUyur`) molada susmuş sayılmaz; konvoy oradan ayrılalı on dakika olduysa ve araçtan ses yoksa "konvoy kalktığından beri
+  konum gelmiyor" yazar (`gkAyrildi`, 480 `aracSustu`). Geride kaldığı söylenmiş aracın telefonu sonradan uyursa yeni haber çıkmaz, "Geride kaldı" kalır.
+- **Kilitli telefon** durunca arka plan takibi de susar. Aynı konum bir buçuk dakikadır okunuyorsa araç orada duruyordur (`gkUykuda`, satırda `_uy`): yolda
+  kalan araç böyle de haber verilir. Konvoyla birlikte durmuşsa sayılmaz (`IA.K[].bir`): telefonu molada kapanan araç konvoyla gidiyor olabilir, onun
+  için yalnız "konum gelmiyor" yazar. Giderken susanın uzaklığı üç dakika sonra yazılmaz (`gkBilinmez`).
+- **Ana aracın telefonu molada kapanırsa** (`GK.sus`, `gkAnaSustu`) araçların çoğu oradan 6 km uzaklaşınca orada durduğu varsayılmaz (230 `uzakDurur`),
+  takip öbür araca geçer (380 `odKontrol`). Takip el değiştirince iki dakika yeni haber verilmez (`GK.dev`): eski yürüten daha listeye girmemiştir.
+- **Konvoyun başı varınca** intikal biter (370 `arsivMi`), kuyruğu daha yoldadır: üç saat daha bakılır (`gkSurer`), varan araç "vardı" diye söylenir.
+- Konvoya katılan telefon, konvoyla arası 700 metreden çoksa konvoyun nerede olduğunu yazar ("Konvoy 3,4 km ileride", 480 `aracYazi`).
+- Sınama: `surus.mjs`in `geride…` bölümleri (tarayıcısız; başındaki listede), ekranda `konvoy.mjs arac,kd`. Bu dosyada bir kuralı değiştiren hepsini
+  koşar: kurallar birbirine bağlıdır. Yeni kural uzun konvoyda (yirmi araç), geri dönen konvoyda ve kilitli telefonlarla da denenir (`konvoyKur`: `git`
+  sürer, `arkada` arka plan takibi yazdırır, `kilitle` kilitler, `esit` kimin ne duyduğuna bakar) ve eski kodda kaldığı görülür (`KAYNAK=`).
+- **Yan yolun öbür yüzü** (390, 393): çıkmaz yolun ucundaki nokta, araç oraya gerçekten varınca geçilir (`izdenGecisSurekli` `ayrildi`; sapaktan 1,4 km önce
+  "geçildi" sayılıyor, dönüşü söylenmiyordu). Girilmeden geçilen yan yol güzergahtan kendiliğinden çıkar (`syAtla`, `SY.at`; telefon kilitliyken
+  `syAyrilmis`), ucunda planlı mola ya da konaklama varsa araç 10 km uzaklaşınca; atlanan yol nota ve rapora "kısa" diye yazılır. Kestirmeden yola dönen
+  ya da kilidi yan yolun ötesinde açılan telefonun ilerlemesi beklemeden düzelir (`ileriKol`). Kavşağa 300 m'den yakında beklenir: ilk konumu yüz
+  metre ileri kayan telefonda, girilecek yan yolun ucundaki nokta geçilmiş sayılıyordu.
+
 ## Konaklamalı mola (v259, planlama v260)
 
 Kullanıcının isteği. Kod `js/252` (kuralları dosyanın başında); pencere `#ovMola` ("Mola ver" → Mola ya da Konaklama, kalkış günü ve saati).
@@ -1123,7 +1193,9 @@ Yeni kayıtlar: `it_konSaat`, `it_gzTaban`, `it_gzYeni`, `it_kat_<yön>`, `it_ar
 v261: `it_rbM`, `it_yaka`, `it_izleIz`, `it_trYer`, `it_yolAg`, `it_yolSil261`; v266: `it_gzSil`, `it_gzEl`, `it_gzBit`, `it_yonT`, `it_plSil`,
 `it_bitenPlanId`, `it_izleHep`, `it_izleAc`; v267: yeni anahtar yok, `it_hizli`de `k` (çıkışın yeri ve konumun sapması; 0:
 eski yerle çıkıldı); v268 (205): `it_gcBek`, `it_gecmis_<yön>`, `it_gcVar`; v269: `it_yt`, `it_ytSon` (511), `it_dzTaslak` (140: güzergah düzenlerken
-kaydedilmeyen değişiklikler; kaydedilince ya da vazgeçilince silinir); v270: yeni anahtar yok, `it_yt`de `tu` (yolu sürücü seçti) ve `bas` (başlama saati).
+kaydedilmeyen değişiklikler; kaydedilince ya da vazgeçilince silinir); v270: yeni anahtar yok, `it_yt`de `tu` (yolu sürücü seçti) ve `bas` (başlama saati);
+v271: `it_onc` (takibi başka araca geçmiş, telefonu susmuş yürütenler, 632), `it_kdUy`de `<plaka ya da kod>:y|g|d|k|v|a`, `it_arac` ve `it_aracDonus`ta
+`ana` (takibi bırakıp katılmış yürüten), `it_aracim`de `an` (seçildiği an); araç satırında `kt` (konumun anı), ana satırda `oy` ve `av.k`.
 
 Sınama: iki intikal ve bekleyen plan `guzergah.mjs iki`, yarıda kesilen mesaj okuması `mesaj.mjs kesinti`, yarım form `gorev.mjs taslak`, yol tarifinin
 sonu `yerler.mjs yoltarifi`, yolda sorulan dönüş, sesle yürütülen yol tarifi ve vazgeçilen iş

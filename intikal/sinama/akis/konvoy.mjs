@@ -585,7 +585,10 @@ async function aracBolumu(dunya, tarayici) {
       v.ayril === false,
     'araç satırı: ' + JSON.stringify(v).slice(0, 260)
   );
-  await B.page.waitForFunction(() => /konum gidiyor/.test(document.getElementById('arcKart').textContent), null, { timeout: 15000 });
+  // konvoy daha çıkmadı: araç kartı onun nerede olduğunu yazmaz (v271'de yoldayken yazar, surus.mjs geride…)
+  await B.page.waitForFunction(() => /Konvoydasınız · konum gidiyor/.test(document.getElementById('arcKart').textContent), null, {
+    timeout: 15000
+  });
   dogrula((await B.depoOku('it_rol')) === 'arac' && (await B.depoOku('it_arac')).plaka === PLAKA_B, 'araç bilgisi telefonda saklanmalı');
   await kartGoster(B);
   await ekran(B, 'arac-kart');
@@ -682,7 +685,11 @@ async function kdBolumu(dunya, tarayici) {
   const D = await telefonKur(dunya, tarayici, 'D', KISILER.muhabere, { konum: yolda(600), saat: -11 * 60000 });
   await D.adresAc(T.davet);
   await aracOlarakKatil(D, { plaka: PLAKA_D, gorev: 'Sürücü' });
-  await D.page.waitForFunction(() => /konum gidiyor/.test(document.getElementById('arcKart').textContent), null, { timeout: 15000 });
+  await D.page.waitForFunction(
+    () => /· (konum gidiyor|konvoy \d+(,\d)? km (ileride|geride))/.test(document.getElementById('arcKart').textContent),
+    null,
+    { timeout: 15000 }
+  );
   await kartGoster(D);
   await ekran(D, 'arac-kart-uzun');
   await tasmaYok(D, '#arcKart .katilan', 'araç kartı (uzun plaka)');
@@ -730,11 +737,73 @@ async function kdBolumu(dunya, tarayici) {
     ['ustKap', 'kdUy'].map(k => document.getElementById(k).getBoundingClientRect()).map(r => [r.top, r.bottom])
   );
   dogrula(yer[1][0] >= yer[0][1], 'uyarı şeridi bandın üstüne bindi: ' + JSON.stringify(yer));
+  // iki şerit birlikte açıksa sonra açılan öncekinin altında durur; öncekini kapatınca yerine çıkar (v271'e dek üst üste biniyorlardı)
+  const iki = await A.page.evaluate(async () => {
+    const [u, b] = ['kdUy', 'banner'].map(k => document.getElementById(k)),
+      ac = (e, v) => (e === u ? (u.hidden = !v) : b.classList.toggle('acik', v)),
+      yaz = b.querySelector('p').textContent,
+      kare = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 50))),
+      R = [];
+    b.querySelector('p').textContent = 'Bilgi notu hazır';
+    for (const [ilk, son] of [
+      [u, b],
+      [b, u]
+    ]) {
+      ac(u, false);
+      ac(b, false);
+      await kare();
+      ac(ilk, true);
+      await kare();
+      const t0 = ilk.getBoundingClientRect().top;
+      ac(son, true);
+      await kare();
+      const [x, y] = [ilk, son].map(e => e.getBoundingClientRect());
+      ac(ilk, false);
+      await kare();
+      R.push([t0, x.top, x.bottom, y.top, son.getBoundingClientRect().top].map(Math.round));
+    }
+    ac(b, false);
+    ac(u, true);
+    b.querySelector('p').textContent = yaz;
+    await kare();
+    return R;
+  });
+  for (const [t0, ust, alt, oteki, sonra] of iki)
+    dogrula(t0 === ust && oteki >= alt && sonra === t0, 'iki şerit üst üste bindi: ' + JSON.stringify(iki));
+  // alçak ekranda ikisi birden sığmaz: konvoy uyarısı kapanınca bilgi notu önerisi yerine gelir
+  const genis = A.page.viewportSize();
+  await A.page.setViewportSize({ width: 320, height: 568 });
+  await A.page.evaluate(() => document.getElementById('banner').classList.add('acik'));
+  const seritler = () =>
+    A.page.evaluate(() =>
+      ['kdUy', 'banner']
+        .map(k => (document.getElementById(k).getBoundingClientRect().height ? k : ''))
+        .join(' ')
+        .trim()
+    );
+  dogrula((await seritler()) === 'kdUy', 'alçak ekranda uyarıyla birlikte: ' + (await seritler()));
+  await A.page.evaluate(() => (document.getElementById('kdUy').hidden = true));
+  dogrula((await seritler()) === 'banner', 'uyarı kapanınca bilgi notu önerisi gelmeli: ' + (await seritler()));
+  await A.page.evaluate(() => {
+    document.getElementById('kdUy').hidden = false;
+    document.getElementById('banner').classList.remove('acik');
+  });
+  await A.page.setViewportSize(genis);
   await panelGoster(A, KONVOY.arac.ozet);
   await ekran(A, 'ana-ozet-sorunlu');
   await tasmaYok(A, '#arcListeAna', 'konvoy özeti (uzun plaka)');
   // konvoy durumu penceresi (şeritteki "Göster" ile)
+  // siyah şarj ekranı (795) açıkken de görünür (v271'de şerit onun altında kalıyordu); dokununca liste açılır, şarj ekranı kapanır
+  const sarjda = await A.page.evaluate(async () => {
+    sarjAc();
+    await new Promise(r => setTimeout(r, 100));
+    const k = document.getElementById('kdUy').getBoundingClientRect(),
+      ust = document.elementFromPoint(k.left + k.width / 3, k.top + k.height / 2);
+    return [document.body.classList.contains('sarjda'), !!ust && !!ust.closest('#kdUy'), k.height > 30 && k.bottom <= innerHeight];
+  });
+  dogrula(sarjda.every(Boolean), 'şarj ekranında konvoy haberi görünmüyor: ' + sarjda);
   await A.page.click('#kdUy [data-is="goster"]');
+  await A.page.waitForFunction(() => !document.body.classList.contains('sarjda'));
   await A.page.waitForSelector('#ovKd.open');
   await A.page.waitForFunction(() => document.querySelectorAll('#kdIc [data-arac]').length === 4, null, { timeout: 20000 });
   const sat = k => metinL(A.page.locator(KONVOY.kd.satir, { hasText: k }).first());
@@ -908,9 +977,13 @@ async function ihlalBolumu(dunya) {
   await ekran(B, 'ihlal-cekimsiz');
   // çekim gelir: bekleyen kayıt kendiliğinden gider
   await cekim(B, true);
-  await B.page.waitForFunction(() => /Konvoydasınız · konum gidiyor/.test(document.getElementById('arcKart').textContent), null, {
-    timeout: 20000
-  });
+  await B.page.waitForFunction(
+    () => /Konvoydasınız · (konum gidiyor|konvoy \d+(,\d)? km (ileride|geride))/.test(document.getElementById('arcKart').textContent),
+    null,
+    {
+      timeout: 20000
+    }
+  );
   await sunucu.bekle(() => ihlaller(dunya).find(k => k.id === ilk.id && k.bitti), {
     aciklama: 'çekim gelince kayıt gönderilmedi',
     zamanAsimi: 45000
@@ -1423,7 +1496,11 @@ async function duzBolumu(dunya, tarayici) {
   const E = await telefonKur(dunya, tarayici, 'E', KISILER.bolukKomutani, { konum: bas, saat: 0, dis: { osrm: 'kes' } });
   await E.adresAc(T.davet);
   await aracOlarakKatil(E, { plaka: PLAKA_E, gorev: 'Araç komutanı' });
-  await E.page.waitForFunction(() => /konum gidiyor/.test(document.getElementById('arcKart').textContent), null, { timeout: 15000 });
+  await E.page.waitForFunction(
+    () => /· (konum gidiyor|konvoy \d+(,\d)? km (ileride|geride))/.test(document.getElementById('arcKart').textContent),
+    null,
+    { timeout: 15000 }
+  );
   // eşik ayarlanırken telefon yol verisi olmadığını söyler
   await menuSec(E, 'bDuzenle');
   await E.page.waitForSelector('#ovDz.open');

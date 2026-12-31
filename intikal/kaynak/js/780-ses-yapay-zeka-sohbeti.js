@@ -883,12 +883,11 @@ async function asistanYap(k, ham) {
       try {
         kdAc();
       } catch (_) {}
-      const kayip = L.filter(o => o.t && aracSustu(o)).length;
+      const n = aracSay([kdAna()].concat(L)), // ekrandaki gibi: iki telefonlu araç bir araçtır
+        kayip = gkTek(L).filter(o => o.t && !o._ana && aracSustu(o)).length;
       return asKonus(
-        'Konvoyda ' +
-          (L.length + (asIntikalVar() ? 1 : 0)) +
-          ' araç var.' +
-          (kayip ? ' ' + kayip + ' araçtan on dakikadır konum gelmiyor.' : ' Tüm araçlardan konum geliyor.') +
+        (n ? 'Konvoyda ' + n + ' araç var.' : L.length + ' kişi konumunu paylaşıyor.') +
+          (kayip ? ' ' + kayip + ' araçtan on dakikadır konum gelmiyor.' : L.some(gkBilinmez) ? '' : ' Tüm araçlardan konum geliyor.') +
           ' Ayrıntılar ekranda.',
         null,
         { penceresiz: true }
@@ -1028,9 +1027,9 @@ async function asistanYap(k, ham) {
         }
       } catch (_) {}
       try {
-        const L_ = AR.L || [],
-          kp = L_.filter(o => o.t && aracSustu(o)).length;
-        if (L_.length) t += ' Konvoyda ' + L_.length + ' araç izleniyor' + (kp ? ', ' + kp + ' araçtan konum gelmiyor.' : '.');
+        const n = aracSay([kdAna()].concat(AR.L)),
+          kp = gkTek(AR.L).filter(o => o.t && !o._ana && aracSustu(o)).length;
+        if (AR.L.length && n) t += ' Konvoyda ' + n + ' araç var' + (kp ? ', ' + kp + ' araçtan konum gelmiyor.' : '.');
       } catch (_) {}
       return asKonus(t);
     }
@@ -1130,21 +1129,43 @@ async function asistanYap(k, ham) {
     case 'kapan': // "tamam", "sus"
       return AS.sesli ? asKapat() : asKonus('Tamam.', 3);
     case 'geride': {
-      const L_ = ((typeof AR !== 'undefined' && AR.L) || []).filter(o => o.tur !== 'bagimsiz' && o.tur !== 'kisi');
-      if (!L_.length) return asKonus('Takip edilen araç yok.');
+      const L_ = gkTek(((typeof AR !== 'undefined' && AR.L) || []).filter(o => o.tur !== 'bagimsiz' && o.tur !== 'kisi')),
+        ben = gkBenAra(), // bu telefonun aracı (632)
+        ana = watchId == null ? gkAnaAra() : 0; // yolda kalan ana araç
+      if (!L_.length && !gkBenVar()) return asKonus('Takip edilen araç yok.');
       if (konakUykusu() && L_.every(aracKonakta)) return asKonus('Konvoy konaklamada.');
       const g = L_.map(o => ({ o, g: asGoreli(o), kp: o.t && aracSustu(o) }))
-        .filter(x => x.kp || (x.g != null && x.g < -2000))
-        .sort((a, b) => (a.g || 0) - (b.g || 0));
-      if (!g.length) return asKonus('Geride kalan araç yok, konvoy toplu ilerliyor.');
+          .filter(x => !x.o._ana && (x.kp || (x.g != null && (x.o._a > (gkGeride(x.o) ? GK_YAKIN : GK_UZAK) || gkKaldi(x.o, x.g)))))
+          .sort((a, b) => (a.g || 0) - (b.g || 0)),
+        donmedi = ben < -GK_UZAK && gkDonmedi(),
+        yok = !g.length && !(ben > GK_UZAK) && !donmedi && !ana,
+        sus = L_.filter(o => !o._ana && gkBilinmez(o)), // giderken susmuş: nerede olduğu bilinmiyor
+        toplu = !varisVar() && !yolMola() && !L_.some(o => !o._ana && Math.abs(asGoreli(o)) > 5000); // öndeki araç da uzaklaşmış olabilir
+      if (yok && !sus.length)
+        return asKonus(yayinKesik() ? asYolBitti() : 'Geride kalan araç yok' + (toplu ? ', konvoy toplu ilerliyor.' : '.'));
       try {
         const x = g[0];
-        if (x.o.ll) aracHaritadaGoster(x.o.ll);
+        if (x && x.o.ll) aracHaritadaGoster(x.o.ll);
       } catch (_) {}
       return asKonus(
-        g
-          .map(x => (x.o.plaka || x.o.ad || 'Bir araç') + (x.kp ? ' sinyal vermiyor' : ' ' + Math.round(-x.g / 1000) + ' kilometre geride'))
-          .join(', ') + '.'
+        (ben > GK_UZAK ? ['Siz konvoyun ' + Math.round(ben / 1000) + ' kilometre gerisindesiniz'] : [])
+          .concat(donmedi ? ['Konvoy geri döndü, ' + Math.round(-ben / 1000) + ' kilometre arkanızda'] : [])
+          .concat(ana ? [(anaArac().plaka || 'Ana araç') + ', ' + Math.round(ana / 1000) + ' kilometre geride'] : [])
+          .concat(
+            g.map(
+              x =>
+                (x.o.plaka || x.o.ad || 'Bir araç') +
+                (x.g < -500 && (!x.kp || gkGeride(x.o)) ? ', ' + Math.round(-x.g / 1000) + ' kilometre geride' + (x.kp ? ',' : '') : '') +
+                (x.kp ? ' sinyal vermiyor' : '')
+            )
+          )
+          .concat(yok ? ['Geride kalan araç görünmüyor'] : [])
+          .concat(
+            sus.length > 2
+              ? [sus.length + ' araçtan birkaç dakikadır konum gelmiyor']
+              : sus.map(o => (o.plaka || o.ad || 'Bir araç') + ', ' + sureDir(Date.now() - o.t) + ' konum vermiyor')
+          )
+          .join('; ') + '.'
       );
     }
     case 'konvoyNerede': {
@@ -1170,6 +1191,8 @@ async function asistanYap(k, ham) {
             ? 'haritada gösterilen konumda'
             : 'haritada gösterilen konumdasınız') +
         '.';
+      const uz = konvoy ? gkBenGeri() : null; // konvoya katılmış telefona göre (632)
+      if (Math.abs(uz) >= GK_GELDI) t += ' Sizden ' + asKm(Math.abs(uz)) + (uz > 0 ? ' ileride.' : ' geride.');
       try {
         if (biten) t += ' ' + biten;
         else if (konvoy) {
@@ -1195,21 +1218,24 @@ async function asistanYap(k, ham) {
         );
       if (!o.ll) return asKonus((o.plaka || o.ad) + ' için konum yok.');
       aracHaritadaGoster(o.ll);
-      const g = asGoreli(o),
+      const g = asGoreli(o, true),
         yas = o.t ? Date.now() - o.t : 0;
       let t = (o.plaka || o.ad) + ' ';
       t +=
         g == null
           ? 'haritada gösterildi'
-          : Math.abs(g) < 1000
-            ? 'konvoyla birlikte'
-            : g < 0
-              ? Math.round(-g / 1000) + ' kilometre geride'
-              : Math.round(g / 1000) + ' kilometre ileride';
+          : watchId != null || AR.w != null
+            ? Math.abs(g) < 150
+              ? 'yanınızda'
+              : asKm(Math.abs(g)) + (g < 0 ? ' arkanızda' : ' önünüzde')
+            : Math.abs(g) < 1000
+              ? 'konvoyla birlikte'
+              : Math.round(Math.abs(g) / 1000) + ' kilometre ' + (g < 0 ? 'geride' : 'ileride');
       if (yas > 10 * 60000 && aracKonakta(o)) t += ', konaklıyor';
-      else if (o.t && aracSustu(o)) t += ', ancak ' + sureDir(yas) + ' konum gelmiyor';
+      else if (o.t && (aracSustu(o) || gkBilinmez(o))) t += ', ancak ' + sureDir(yas) + ' konum gelmiyor';
       else if (o._var) t += ', varış noktasında';
-      else if (yas > 10 * 60000) t += ', duruyor';
+      else if (kdDurus(o) >= 60000) t += ', ' + sureDir(kdDurus(o)) + ' duruyor';
+      else if (yas > 10 * 60000 || o.sp < 0.7) t += ', duruyor';
       else if (o.sp != null) t += ', hızı saatte ' + Math.round(o.sp * 3.6) + ' kilometre';
       return asKonus(t + '.');
     }

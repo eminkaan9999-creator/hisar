@@ -14,12 +14,16 @@
 body.sarjda > .uygulama {
   visibility: hidden;
 }
-/* gelen mesajın önizlemesi siyah ekranın üstünde görünür (dokununca mesaj açılır, şarj ekranı kapanır) */
-body.sarjda > .msj-onizle {
+/* gelen mesajın önizlemesi ve konvoyun haberi (630) siyah ekranın üstündedir (dokununca mesaj ya da liste açılır, şarj ekranı kapanır) */
+body.sarjda > :is(.msj-onizle, .ana-uyari) {
   z-index: var(--z-kritik);
   top: auto;
   bottom: 0;
   padding-bottom: calc(var(--ga-alt) + 2px);
+}
+/* ikisi birden gelirse mesaj üsttedir: birkaç saniyede kalkar */
+body.sarjda > .ana-uyari {
+  z-index: calc(var(--z-kritik) - 5);
 }
 /* kısa bildirim de ekranın altında: hız sayısının üstüne binmesin */
 body.sarjda .toast.altta {

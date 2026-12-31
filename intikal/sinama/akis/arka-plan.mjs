@@ -337,10 +337,13 @@ async function main() {
             bant: y('ybKm') + ' ' + y('ybAd'),
             varis: y('neVar'),
             son: y('kmtSon'),
+            // izleme bitince kutunun kendisi kalkar (230), yazısı durur
+            madde: document.getElementById('kmt').offsetHeight ? [y('kmtMadde'), document.getElementById('kmtMadde').offsetHeight] : ['', 0],
             liste: [...document.querySelectorAll('#noktaList .nk')].map(x => x.innerText.replace(/\s+/g, ' ').trim()),
             not: window.notMetni()
           };
         });
+        dogrula(!x.madde[0] === !x.madde[1], 'son madde satırı boşken yer kaplamamalı, doluyken görünmeli: ' + x.madde);
         return { ...x, fark: x.ll ? Math.round(mesafe(x.ll, yer(s))) : null };
       },
       kapat: () => {
@@ -1118,7 +1121,7 @@ async function main() {
           { aciklama: 'Konvoy durumunda öbür araç yok' }
         );
         dogrula(/Mola · 3\d dk/.test(sV), 'duran öbür aracın satırı: ' + sV);
-        const uy = Object.keys((await A.depoOku('it_kdUy')) || {}).filter(k => k.startsWith(hV.c + ':'));
+        const uy = Object.keys((await A.depoOku('it_kdUy')) || {}).filter(k => [hV.c, '06ABC123'].includes(k.split(':')[0]) && /:[gdk]$/.test(k));
         dogrula(!uy.length, 'duran öbür araç için uyarı verildi: ' + uy);
         await pencereKapat(A, 'ovKd');
         yaz('   · "' + a.son + '"; öbür araç: ' + sV + '; sonradan açılan telefon: "' + b.bant + '"');

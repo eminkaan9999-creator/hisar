@@ -494,6 +494,8 @@ function onFix(p) {
   const dt = kabulT ? Math.max(1, (lastFixT - kabulT) / 1000) : 3600;
   CS.sonFixT = lastFixT;
   const ileriMax = ILK ? 1e9 : Math.max(5000, dt * 45);
+  // son kabul edilen yerden beri alınan yol (m); arada bir dakika konum gelmediyse bilinmez (393 syAtla)
+  CS.araYol = son && lastFixT - son.t < 60000 ? (CS.araYol || 0) + hav(son.ll, ll) : Infinity;
   const ym = yolMola(),
     molada = !!ym && !molaBeklenir(ym, lastFixT); // "Mola ver"e basılıp daha durulmadıysa ilerleme ve iz sürer (450 molaGiris)
   offRoute = !molada && r.off > tol;
@@ -504,10 +506,21 @@ function onFix(p) {
   rotaYeriYaz(r, p.coords.accuracy);
   yolaOtur(ll, { sp: speed, yon: p.coords.heading, acc: p.coords.accuracy, t: lastFixT, arac: 1 });
   // kaba konum (400 m'den kötü) ilerlemeyi ileri atmaz (R2-32)
-  if (!molada && (p.coords.accuracy || 0) <= 400 && r.off < 40000 && r.d > prog - 2000 && r.d - prog <= ileriMax) {
+  if (
+    !molada &&
+    (p.coords.accuracy || 0) <= 400 &&
+    r.off < 40000 &&
+    r.d > prog - 2000 &&
+    (r.d - prog <= ileriMax || ileriKol(r, ileriMax))
+  ) {
     if (!ILK || ilkEslesme(r)) {
-      if (!ILK) prog = Math.max(prog, r.d);
+      if (!ILK) {
+        syAtla(prog, r.d);
+        prog = Math.max(prog, r.d);
+      }
       CS.sonKabulT = lastFixT;
+      CS.araYol = 0;
+      CS.kol = null;
     }
   }
   if (!molada && !offRoute) {
@@ -550,6 +563,25 @@ function onFix(p) {
   yayinla(false);
   takipBitisDenetle();
 }
+/* Sıçrama bütçesini aşan yer (r: projeSurekli sonucu): araç kestirmeden geçip çizginin ilerisine çıkmış olabilir. O kolda çizginin yönünde
+   1,5 km düzenli gidince yeri kesindir. Bütçe saniyede 45 metre büyüyordu: 9 km'lik bir dolambacı atlayan araçta kalan yol ve varış on
+   dakika yerinde sayıyordu (v271). Tek şaşan konum ve gittiği yoldan geri dönen araç (aynı yoldan dönen güzergahta dönüş kolu) sayılmaz.
+   Telefon kilitliydiyse (bir dakikadan uzun süre konum gelmedi) girilmeyen yan yol bütçeden düşülür (632 gkAra): araç açılır açılmaz
+   yerindedir. Kavşağın dibinde beklenir: ilk konumu yüz metre ileri kayan telefonda, gireceği yan yol geçilmiş sayılıyordu */
+function ileriKol(r, ileriMax) {
+  const A = CS.kol,
+    u = A ? hav(A.ll, lastFix) : 0,
+    m = A ? r.d - A.d : 0;
+  if (CS.yanYol || (CS.acc || 0) > 100) CS.kol = null;
+  if (CS.yanYol || (CS.acc || 0) > 100) return false;
+  const onda = () => project(lastFix, 0, idxAt(prog) + 1).off > 150, // daha önce geçtiği yolda değil
+    dipte = () => gkDonusler().some(z => z.b > prog && Math.abs(r.d - z.b) < 300);
+  if (CS.araYol === Infinity && gkAra(prog, r.d) <= ileriMax && onda() && !dipte()) return true;
+  if (A && u < 300) return false;
+  const surer = !!A && m > 0.7 * u && m < 2 * u + 200;
+  CS.kol = { ll: lastFix, d: r.d, d0: surer ? A.d0 : r.d };
+  return surer && r.d - A.d0 > yakinM() && onda();
+}
 /* Şehir içinde kalan (çevre yolundan geçilen) nokta için yedek geçiş: güzergah metresi, gidiş yönü ve güvenli geçiş
    puanıyla karar verilir; duran araçta, yönü bilinmeyen konumda ve hareket yazılmadan karar yok (R2-01). Elle geri
    alınan nokta 10 dk boyunca kendiliğinden yeniden geçilmez (R2-02). */
@@ -575,9 +607,12 @@ function izdenGecisSurekli() {
     const i0 = idxAt(WPD[k]),
       i1 = idxAt(Math.min(CUM[CUM.length - 1], WPD[k] + 40000)) + 1;
     const r = project(lastFix, i0, i1),
-      ry = rotaYonu(r.d);
+      ry = rotaYonu(r.d),
+      // noktaya giden yol: araç hâlâ ona yakınsa nokta öndedir. Yan yolun ucundaki noktanın dönüş kolu sapakta başlar: nokta, sapağa 1,4 km
+      // kala "geçildi" sayılıyor, sapağın dönüşü de söylenmiyordu (v271)
+      ayrildi = () => project(lastFix, 0, i0 + 1).off > Math.max(Y, r.off);
     const sapma = ry == null ? 0 : Math.abs(((hd - ry + 540) % 360) - 180);
-    if (r.off < 1500 && r.d > WPD[k] + Y && sapma < 60 && gecGuvenli(k)) {
+    if (r.off < 1500 && r.d > WPD[k] + Y && sapma < 60 && ayrildi() && gecGuvenli(k)) {
       for (let x = 1; x <= k; x++)
         if (!gecilen.has(x)) {
           gecilen.add(x);
@@ -585,6 +620,7 @@ function izdenGecisSurekli() {
             ts = g && !g.yk ? g.ts : hizaZamani(WPD[x]);
           logEv(x, 'gec', ts || (g && g.ts) || lastFixT || Date.now(), ts ? 0 : 1);
         }
+      syAtla(prog, r.d);
       prog = Math.max(prog, r.d);
       saveProg();
     }

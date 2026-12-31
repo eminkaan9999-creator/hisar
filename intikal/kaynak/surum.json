@@ -1,4 +1,4 @@
 {
-  "v": 270,
-  "not": "Önünüzdeki bir tesisi tek dokunuşla konvoyun mola yeri yapın: “Mola ver”den seçin, bütün telefonların haritasına düşer. Sesle: “Opet'e uğrayalım”, “yemek yiyelim”, “otoyoldan gidelim”, “ileride ne var”. Durak eklerken yalnız yolunuzun üstündeki yerler çıkar, durak doğru sıraya girer. Seçtiğiniz yol değişmez."
+  "v": 271,
+  "not": "Konvoydan kopan araç kendiliğinden haber verilir: sürerken sesle, komutanın ekranında yazıyla, uygulama kapalıyken telefon bildirimiyle; yetişince o da söylenir. Araçların arası artık aynı an için ölçülür. Kontrol noktası bir yan yolun ucundaysa dönüşü de söylenir. Ana aracın telefonu molada kapanırsa takip kendiliğinden öbür araca geçer. Üstte açılan iki uyarı birbirini örtmez."
 }

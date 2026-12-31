@@ -643,8 +643,9 @@ function aracDetayCiz() {
       esc(kisi ? 'Yaya' : o.tip || 'Araç') +
       '</b>' +
       (sinifAd ? '<span class="dipnot">' + esc(sinifAd) + '</span>' : '') +
-      (o._dis || o._kopuk
+      (o._dis || o._kopuk || gkGeride(o)
         ? '<span class="sira sarmali">' +
+          (gkGeride(o) ? '<span class="etiket uyari">Geride kaldı</span>' : '') +
           (o._dis ? '<span class="etiket tehlike">Rota dışında</span>' : '') +
           (o._kopuk ? '<span class="etiket tehlike">' + sureYaz(Date.now() - o.t) + ' konum yok</span>' : '') +
           '</span>'

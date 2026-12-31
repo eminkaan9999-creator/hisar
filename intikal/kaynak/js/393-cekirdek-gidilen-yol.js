@@ -32,7 +32,8 @@ const SYK = { kare: 0.005, esik: 400, cizgi: 250, yol: 2000, sure: 60000, hat: 1
    bosT: konumsuz uzun aranın görüldüğü an (telefon kilitliydi), bek: geçişler izin okunmasını ve güzergahın uyarlanmasını bekliyor, don: iz
    geldi, araç başka yoldan gidip dönmüş mü diye bakılacak · hab: konvoya haberin denendiği an ve kimliği { t, n, id } · Ys/Yn: nottaki yol
    biçimi ve açılmışı, bic: biçimi yazılan çizgi, bicT: bundan önce yeniden denenmez, bicIs: hesaplanıyor · yaz: önceki intikalin yolu bu
-   telefonda bırakıldı, öbürlerine daha yazılmadı (syBicimSil) */
+   telefonda bırakıldı, öbürlerine daha yazılmadı (syBicimSil) · at: atlanan bölüm { t: başına gelindiği an, d: araç
+   buraya gelince güzergahtan çıkar, K: içindeki duraklar, R: ait olduğu çizgi } (syAtla), atl: böyle bölüm çıkarıldı */
 const SY = {
   yuk: 0,
   t: 0,
@@ -68,7 +69,9 @@ const SY = {
   bic: null,
   bicT: 0,
   bicIs: 0,
-  yaz: 0
+  yaz: 0,
+  at: null,
+  atl: 0
 };
 
 // ---- Çizgi hesapları (güzergahtan bağımsız: G nokta dizisi, C baştan uzaklıklar) ----
@@ -876,7 +879,9 @@ function syDurumSil() {
     don: 0,
     hab: null,
     bic: null,
-    bicT: 0
+    bicT: 0,
+    at: null,
+    atl: 0
   });
 }
 // Gidilen yol da bırakılır. true: gidilen yol vardı
@@ -1496,6 +1501,14 @@ function syBakis() {
   const D = syRota();
   if (syKollar(D, lastFix, SYK.esik).length) {
     SY.hata = 0;
+    const A = SY.at,
+      I = A && syIz();
+    if (A && A.R !== R) SY.at = null;
+    else if (A && prog >= A.d && syTutarli(I) && A.K.every(k => syBirakildi(k, I))) {
+      SY.at = null;
+      SY.atl = 1;
+      syUyarla(A.t, 1);
+    }
     return;
   }
   if (an < SY.sonra) return;
@@ -1519,8 +1532,20 @@ function syBakis() {
   if (bos > 600000 && an - Math.max(SY.iz, SY.izD) > 300000) return syIzOku();
   if (syTutarli(I)) syUyarla(I[i][2]);
 }
-/* Araç şimdi güzergahta ama izi (sonradan gelen arka plan izi) başka yoldan gidip döndüğünü gösteriyor mu: ayrıldığı an; değilse 0. Aynı yere
-   dönen kısa ayrılış (yakıt, tesis) ve tek tük sapmış konum (tünel) sayılmaz */
+/* İlerleme p metresinden d'ye geçti (390), araç arada yalnız CS.araYol metre aldı: çizginin aradaki bölümü gidilmedi (yan yolun ucundaki
+   noktaya girilmedi, dolanan yolun kestirmesinden geçildi). Hız tahmini bununla bozulmaz (100 ortHiz: varış 12 dakika erken yazılıyordu);
+   araç 1,5 km sonra da o kolda sürüyorsa bölüm güzergahtan çıkar (syBakis): kalan yol, gidilen yol ve haritadaki çizgi doğru olur. İçinde
+   planlı mola ya da konaklama varsa sapağı kaçıran sürücü geri dönebilir: araç oradan 10 km uzaklaşana dek çizgide kalır */
+function syAtla(p, d) {
+  if (!(d - p - CS.araYol >= SYK.yol)) return;
+  CS.hizIz = [];
+  SY.at = { t: CS.sonKabulT, d: d + Math.max(0, yakinM() - CS.araYol), K: syDuraklar(p, d), R };
+}
+// Güzergahın a–b metreleri arasındaki planlı mola ve konaklama yerleri
+const syDuraklar = (a, b) => WPD.map((w, k) => k).filter(k => k && k < last() && WPD[k] > a && WPD[k] < b && mola(k));
+/* Araç şimdi güzergahta ama izi (sonradan gelen arka plan izi) başka yoldan gidip döndüğünü ya da çizginin bir bölümüne girmediğini
+   (syAtla) gösteriyor mu: { t: ayrıldığı an, atl: bölüm atlandı, K: o bölümdeki planlı duraklar }; değilse null. Aynı yere dönen kısa
+   ayrılış (yakıt, tesis) ve tek tük sapmış konum (tünel) sayılmaz */
 function syAyrilmis(I) {
   const D = syRota(),
     ust = syBurada(I[I.length - 1]) + 1000;
@@ -1528,7 +1553,8 @@ function syAyrilmis(I) {
     m = 0, // ondan sonra alınan yol
     dis = 0, // bunun güzergahın dışında geçen bölümü
     q = null,
-    qd = false; // q güzergahın dışında
+    qd = false, // q güzergahın dışında
+    dur = null;
   for (const p of I) {
     const u = q ? hav(q, p) : 0;
     if (q && u < 300) continue;
@@ -1539,11 +1565,16 @@ function syAyrilmis(I) {
     qd = !K.length;
     if (qd) continue;
     const d = on ? K.reduce((a, b) => (Math.abs(b.d - on.d) < Math.abs(a.d - on.d) ? b : a)).d : K[0].d;
-    if (on && dis >= SYK.yol && (d - on.d >= SYK.yol || m >= SYK.onem)) return on.t;
+    if (on && dis >= SYK.yol && (d - on.d >= SYK.yol || m >= SYK.onem)) return { t: on.t };
+    // iki görülüşün arası o kadar sürede gidilemez
+    if (on && d - on.d - m >= SYK.yol && d - on.d > 0.045 * (p[2] - on.t)) {
+      dur = { t: on.t, atl: 1, d, K: syDuraklar(on.d, d) };
+      if (!dur.K.length) return dur;
+    }
     on = { d, t: p[2] };
     m = dis = 0;
   }
-  return 0;
+  return dur;
 }
 /* İz geldi: araç güzergahın dışındaysa (syBakis) ya da şimdi güzergahta, varışın dibinde olduğu hâlde başka yoldan gelmişse uyarlanır. Telefon
    yeni açıldıysa ilk konum kaba ya da yanlış olabilir: kesinleşene dek sonraki konumda yeniden bakılır, geçişler de bekler */
@@ -1558,8 +1589,13 @@ function syDonusBak() {
   if (SY.bek) syKalkisBak(1); // güzergah ancak hareket yazılınca uyarlanır (syUygun)
   syBakis();
   if (kesin && !SY.yuk && Date.now() >= SY.sonra && syUygun()) {
-    const t = syKollar(syRota(), lastFix, SYK.esik).length || hav(lastFix, R[R.length - 1]) <= 2000 ? syAyrilmis(I) : 0;
-    if (t) syUyarla(t, 1);
+    const a = syKollar(syRota(), lastFix, SYK.esik).length || hav(lastFix, R[R.length - 1]) <= 2000 ? syAyrilmis(I) : null;
+    if (a && a.K && a.K.length)
+      SY.at = { t: a.t, d: a.d, K: a.K, R }; // syAtla gibi: planlı duraktan uzaklaşınca (syBakis)
+    else if (a) {
+      if (a.atl) SY.atl = 1;
+      syUyarla(a.t, 1);
+    }
   }
   if (!SY.bek || SY.yuk) return;
   SY.bek = 0;
@@ -1590,7 +1626,8 @@ addEventListener('online', () => {
 
 // ---- Plan ile gidilen yolun farkı: not, rapor, konvoya haber ----
 /* Plan dışında gidilen yol 10 km'yi (uzunluk 5 km'den çok değiştiyse 5 km'yi) geçince fark nota ve rapora yazılır, konvoya bir kez haber
-   verilir (h; çekim yoksa gidene dek yeniden denenir). Tesise girip çıkmak, yanlış sapağa girip dönmek yazılmaz */
+   verilir (h; çekim yoksa gidene dek yeniden denenir). Planın bir bölümüne girilmediyse (syAtla) 5 km'lik fark yeter. Tesise girip çıkmak,
+   yanlış sapağa girip dönmek yazılmaz */
 function syOnem() {
   const B = syB();
   if (watchId == null || !ROUTE || ROUTE.src !== 'yol' || !CUM.length) return;
@@ -1608,7 +1645,7 @@ function syOnem() {
     if (!SY.dis || SY.dis.G !== R || SY.dis.p > prog + 1000) SY.dis = { G: R, p: 0, m: 0 };
     const x = SY.dis;
     for (; x.p + 500 <= prog; x.p += 500) if (!syKollar(SY.PD, pointAt(x.p + 250), SYK.esik).length) x.m += 500;
-    if (x.m >= SYK.onem || (x.m >= SYK.onem / 2 && Math.abs(g.y - g.m) >= SYK.onem / 2)) {
+    if (x.m >= SYK.onem || ((x.m >= SYK.onem / 2 || SY.atl) && Math.abs(g.y - g.m) >= SYK.onem / 2)) {
       g.k = 1;
       d = 1;
     }

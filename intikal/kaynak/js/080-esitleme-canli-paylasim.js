@@ -98,7 +98,8 @@ function durumYuku(tam, ek) {
     iid: gzIid(),
     gpv: +CFG.pv || 0,
     ia: izciKisiA(),
-    av: aracimYayin() // bu telefonun aracı: izleyenler aynı aracı görsün (531)
+    av: aracimYayin(), // bu telefonun aracı: izleyenler aynı aracı görsün (531)
+    oy: gkOnceYayin() // sesi kesilen önceki yürütenlerin son yeri (632)
   };
   const imza = JSON.stringify([IT, SIL]);
   if (tam || imza !== CS.itImza || Date.now() - (CS.itT || 0) > 60000) {

@@ -1,16 +1,26 @@
 // ===== Harita ekranının göstergeleri: üstte açılan şeridin boyu, haritadan yer seçme kipi, hızın rengi =====
 // Üst parçanın altında açılan şerit (.bant.acik: bilgi notu, planlar, hızlı konvoy, yeni sürüm; konvoy uyarı yuvası .ana-uyari; ölçme şeridi, 500)
 // haritanın üst kısmını örter: örtülen boy #mapw'ye --bant-ust olarak yazılır, haritanın üstündeki kartlar şeridin altından başlar.
-// Şerit açılıp kapanınca boyu 0 ↔ h olur: gözlemci yalnız bu değişimlerde çalışır.
+// Şerit açılıp kapanınca boyu 0 ↔ h olur: gözlemci yalnız bu değişimlerde çalışır. İki şerit birlikte açıksa sonra açılan öncekinin altında
+// durur (--uy, 31): aynı yere açılınca konvoy uyarısı bilgi notunun düğmelerini örtüyordu (v271).
 let bantIzle = () => {}; // sonradan kurulan bandı da izletir
 (() => {
   const mw = $('mapw'),
-    B = [...document.querySelectorAll('.bant,.ana-uyari')];
+    B = [...document.querySelectorAll('.bant,.ana-uyari')],
+    A = []; // açık şeritler, açılış sırasıyla
   if (!mw || !B.length || typeof ResizeObserver !== 'function') return;
   const olc = () => {
-    let alt = 0;
+    let alt = 0,
+      uy = 0;
     B.forEach(b => {
-      if (b.offsetHeight) alt = Math.max(alt, b.offsetTop + b.offsetHeight);
+      const i = A.indexOf(b);
+      if (i >= 0 && !b.offsetHeight) A.splice(i, 1);
+      if (i < 0 && b.offsetHeight) b._ust ? A.unshift(b) : A.push(b);
+    });
+    A.forEach(b => {
+      if (b._uy !== uy) b.style.setProperty('--uy', (b._uy = uy) + 'px');
+      uy += b.offsetHeight;
+      alt = Math.max(alt, b.offsetTop + b.offsetHeight);
     });
     const v = alt ? Math.max(0, Math.round(alt - mw.getBoundingClientRect().top)) + 'px' : '';
     if (mw.style.getPropertyValue('--bant-ust') === v) return;
@@ -22,6 +32,7 @@ let bantIzle = () => {}; // sonradan kurulan bandı da izletir
     const ro = new ResizeObserver(olc);
     B.forEach(b => ro.observe(b));
     bantIzle = b => {
+      b._ust = 1; // ölçme şeridi hep ekranın üst kenarındadır, öbürleri onun altına iner
       B.push(b);
       ro.observe(b);
     };

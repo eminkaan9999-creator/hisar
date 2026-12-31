@@ -69,22 +69,14 @@ function hxAltlikKaldir() {
   const k = document.querySelector('.hm-gl');
   if (k) k.remove();
 }
-const HM_TON = { yolda: 'olumlu', var: 'bilgi', mola: 'uyari', ariza: 'tehlike', kopuk: 'tehlike', dur: '' };
+const HM_TON = { yolda: 'olumlu', var: 'bilgi', mola: 'uyari', geride: 'uyari', ariza: 'tehlike', kopuk: 'tehlike', dur: '' };
 // Panodaki araç satırları (konvoy durumu alanının hesaplarıyla: ana araç + katılan araçlar)
 function hxAraclar() {
-  const S = [];
   try {
-    const a = kdAna();
-    if (a) S.push(kdAnaSatir(a));
-  } catch (_) {}
-  try {
-    (AR.L || []).forEach(o => {
-      try {
-        S.push(kdSatir(o));
-      } catch (_) {}
-    });
-  } catch (_) {}
-  return S;
+    return kdSatirlar();
+  } catch (_) {
+    return [];
+  }
 }
 // Olay akışı: hareket, geçilen noktalar, varış, molalar ve nota elle yazılanlar (en yeni 18 olay). Nota kendiliğinden yazılan madde aynı
 // olayı anlatır, ikinci kez yazılmaz

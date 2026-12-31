@@ -2,10 +2,10 @@
 /* Haritadaki, üst hattaki ve bilgi notu görselindeki araç, intikali yürüten telefonun içinde bulunduğu araçtır. v251'e dek hep notun ilk
    aracı (konvoy komutanının aracı) ya da telefonun eskiden katıldığı araç çiziliyordu: öbür araçta giden kullanıcı kendini yanlış araçta
    görüyordu.
-   Sıra (aracim): bu telefonda seçilen araç (it_aracim) → öbür araçların hepsinde telefon varsa kalan araç → komutanı bu hesabın sahibi olan
-   araç → ilk araç. Birden çok araç varken seçim yapılmadıysa yola çıkınca (süren intikalde uygulama açılınca) bir kez sorulur; haritada
-   aracın resmine ya da Konvoy durumunda kendi satırındaki kaleme dokununca her zaman değişir. Araç ana satırla da gider
-   (av: { p: plaka, t: tip }): izleyen telefonlar aynı aracı görür. */
+   Sıra (aracim): konvoya katıldığı araç → bu telefonda seçilen araç (it_aracim) → öbür araçların hepsinde telefon varsa kalan araç →
+   komutanı bu hesabın sahibi olan araç → ilk araç. Birden çok araç varken seçim yapılmadıysa yola çıkınca (süren intikalde uygulama
+   açılınca) bir kez sorulur; haritada aracın resmine ya da Konvoy durumunda kendi satırındaki kaleme dokununca her zaman değişir. Araç ana
+   satırla da gider (av: { p: plaka, t: tip }): izleyen telefonlar aynı aracı görür. */
 // Notta yazılı araçlar [{ i, plaka, tip, kom }]; boş satırlar atlanır
 function aracimNot() {
   return (Array.isArray(N().arac) ? N().arac : [])
@@ -33,6 +33,15 @@ function aracimSecili(A) {
   if (a) return Object.assign({}, a, { tip: a.tip || nbS(s.t) });
   return s.i === -1 && ayni ? { i: -1, plaka: '', tip: nbS(s.t), kom: '' } : null;
 }
+/* Konvoya araç olarak katılmış telefon, takibi yolda alınca da katıldığı araçtadır (v271): takibi alan 000 222 arızalanınca haber herkese
+   notun ilk aracının plakasıyla gidiyordu. Uygulaması yeniden açılan telefonda katılım kaydından bilinir (480 aracKart onu seçilen araç
+   yapar). Katıldıktan sonra başka araç seçildiyse (an) seçilen geçerlidir */
+function aracimKatilan(A) {
+  const e = ((AR.w != null || (aracRol() && store.get('it_aracAktif'))) && store.get('it_arac')) || {},
+    s = store.get('it_aracim') || {};
+  if (e.tur === 'kisi' || !nbPk(e.plaka) || s.an > (store.get('it_aracBas') || 0)) return null;
+  return A.find(a => nbPk(a.plaka) === nbPk(e.plaka)) || null;
+}
 // Adın kelimeleri; rütbe kısaltmaları (nokta ile biten) atılır
 const aracimAd = s =>
   adDuzelt(s)
@@ -57,14 +66,17 @@ function aracimKalan(A) {
     K = A.filter(a => !nbPk(a.plaka) || !D.includes(nbPk(a.plaka)));
   return K.length === 1 && A.length > 1 ? K[0] : null;
 }
-// Bu telefonun aracı { i, plaka, tip, kom }: hep bir değer döner (bilinmiyorsa alanları boş)
+// Bu telefonun bilinen aracı; bilinmiyorsa null. Notta tek araç varsa ve başka telefon onunla katılmamışsa odur
+function aracimBilinen(A) {
+  const ad_ = (kimBilgi() || {}).ad || '',
+    s = aracimKatilan(A) || aracimSecili(A) || aracimKalan(A) || A.find(a => a.kom && aracimAyniKisi(a.kom, ad_));
+  return s || (A.length === 1 && !(AR.L || []).some(o => o.tur !== 'kisi' && nbPk(o.plaka) === nbPk(A[0].plaka)) ? A[0] : null);
+}
+// Bu telefonun aracı { i, plaka, tip, kom }: hep bir değer döner (bilinmiyorsa notun ilk aracı, o da yoksa alanları boş)
 function aracim() {
   try {
-    const A = aracimAday(),
-      s = aracimSecili(A) || aracimKalan(A);
-    if (s) return s;
-    const ad_ = (kimBilgi() || {}).ad || '';
-    return A.find(a => a.kom && aracimAyniKisi(a.kom, ad_)) || aracimIlk(A);
+    const A = aracimAday();
+    return aracimBilinen(A) || aracimIlk(A);
   } catch (_) {
     return { i: 0, plaka: '', tip: '', kom: '' }; // açılışta not ve araç alanları henüz kurulmadı
   }
@@ -95,13 +107,14 @@ function anaArac() {
     return { plaka: '', tip: '' };
   }
 }
-// Ana satıra yazılan araç (080 durumYuku) ve satırdan okunması (090 uzakIsle)
+// Ana satıra yazılan araç (080 durumYuku) ve satırdan okunması (090 uzakIsle). k: bilinen araç; yoksa notun ilk aracı sanılıyordur
 function aracimYayin() {
   const a = aracim();
-  return a.plaka || a.tip ? { p: a.plaka.slice(0, 24), t: a.tip.slice(0, 60) } : undefined;
+  return a.plaka || a.tip ? { p: a.plaka.slice(0, 24), t: a.tip.slice(0, 60), k: aracimBilinen(aracimAday()) ? 1 : 0 } : undefined;
 }
 function anaAracOku(v) {
-  CS.anaArac = v && typeof v === 'object' && (v.p || v.t) ? { plaka: nbS(v.p).slice(0, 24), tip: nbS(v.t).slice(0, 60) } : null;
+  CS.anaArac =
+    v && typeof v === 'object' && (v.p || v.t) ? { plaka: nbS(v.p).slice(0, 24), tip: nbS(v.t).slice(0, 60), k: +v.k || 0 } : null;
 }
 
 // ---- "Hangi araçtasınız?" penceresi ----
@@ -133,7 +146,7 @@ function aracimCiz(tipNo) {
   if (!A.length) tipNo = -1;
   ov._tipNo = tipNo;
   const tipten = tipNo != null,
-    s = tipten ? null : aracimSecili(A) || aracim();
+    s = tipten ? null : aracim();
   yaz(ov.querySelector('.p-baslik'), tipten ? 'Aracınızın tipi' : 'Hangi araçtasınız?');
   htmlYaz(
     ov.querySelector('.p-govde'),
@@ -193,8 +206,9 @@ function aracimTik(e) {
   }
 }
 // Seçilen aracı saklar; harita, hat ve izleyen telefonlar hemen değişir
+const aracimYaz = a => store.set('it_aracim', { im: aracimImza(aracimAday()), i: a.i, p: nbPk(a.plaka), t: a.tip, an: Date.now() });
 function aracimSec(a) {
-  store.set('it_aracim', { im: aracimImza(aracimAday()), i: a.i, p: nbPk(a.plaka), t: a.tip });
+  aracimYaz(a);
   pencereKapat('ovAracim');
   render(false);
   try {
@@ -210,7 +224,7 @@ function aracimSor() {
   const dene = () => {
     if (watchId == null || varisVar() || store.get('it_aracimSor') === '*') return;
     const A = aracimAday();
-    if (A.length < 2 || aracimSecili(A) || aracimKalan(A) || store.get('it_aracimSor') === aracimImza(A)) return;
+    if (A.length < 2 || aracimKatilan(A) || aracimSecili(A) || aracimKalan(A) || store.get('it_aracimSor') === aracimImza(A)) return;
     if (PENCERE.yigin.length || document.hidden || document.body.classList.contains('sarjda')) {
       if (++n < 60) aracimSor.z = setTimeout(dene, 2000);
       return;

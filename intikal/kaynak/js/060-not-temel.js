@@ -242,7 +242,10 @@ function nbKatilan() {
     L_ = yolda && bu && Array.isArray(s.l) ? s.l : [],
     eski = nbJ(L_);
   if (arsivMi() && L_.length) return L_;
-  (AR.L || []).forEach(o => {
+  // bu telefon da araç olarak katıldıysa kendi aracı (480 kendi satırını listeye almaz); sıra bütün telefonlarda aynıdır
+  const ben = AR.w != null && store.get('it_arac'),
+    A = AR.L || [];
+  (ben ? [...A, { ...ben, c: kimBilgi().c, t: Date.now() }].sort(aracSira) : A).forEach(o => {
     if (!o || o.tur === 'kisi' || o.tur === 'bagimsiz' || o.ayril || (!yolda && pv && o.t && o.t < pv - 60000)) return;
     const a = { plaka: nbS(o.plaka), tip: nbS(o.tip), kom: nbS(o.kom), tel: nbS(o.tel), c: o.c, t0: Date.now() },
       ayni = x => (a.plaka ? nbPk(x.plaka) === nbPk(a.plaka) : !x.plaka && x.kom === a.kom),

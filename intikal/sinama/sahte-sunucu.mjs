@@ -930,12 +930,14 @@ export class SahteSunucu {
   _havatr(ist, kayit) {
     kayit.islem = 'oku';
     if (this.havaTabloHata) return J({ hata: 'open-meteo 503' }, 502, CORS_TEMEL);
-    const h = this.dis.hava, p = [], c = [], hs = [], h0 = Math.floor(Date.now() / 3600e3) * 3600;
-    for (let la = 36.25; la <= 42.0; la += 0.5) for (let lo = 26.25; lo <= 44.75; lo += 0.5) {
+    const p = [], c = [], hs = [], h0 = Math.floor(Date.now() / 3600e3) * 3600;
+    const nokta = (la, lo, h) => {
       p.push([la, lo]);
       c.push([h.kod, h.sicaklik, h.yagis, h.kar, h.gorus, h.ruzgar]);
       hs.push([Array(24).fill(h.kod), Array(24).fill(h.sicaklik), Array(24).fill(h.yagis), Array(24).fill(h.kar), Array(24).fill(h.gorus)]);
-    }
+    };
+    for (let la = 36.25; la <= 42.0; la += 0.5) for (let lo = 26.25; lo <= 44.75; lo += 0.5) nokta(la, lo, this.dis.hava);
+    for (const [la, lo, ek] of this.dis.havaNokta) nokta(la, lo, { ...this.dis.hava, ...ek });
     const m = [{ ist: 'XSHT', ad: 'Sahte Meydan', lat: 37.3, lon: 42.2, obs: Date.now() - 12 * 60000, sicaklik: 9, gorus_m: 10000, hadise: '' }];
     return J({ v: 1, t: Date.now(), adim: 0.5, p, c, h0, hs, m }, 200, CORS_TEMEL);
   }
@@ -1447,9 +1449,9 @@ export const ORNEK_YERLER = [
   { ad: 'Ovacık', il: 'Ovacık', ilce: 'Merkez', tur: 'city', ll: [37.9983, 34.8048] },
   { ad: 'Bozyaka', il: 'Ovacık', ilce: 'Bozyaka', tur: 'town', ll: [39.219, 35.3913] },
   { ad: 'Aktaş', il: 'Aktaş', ilce: 'Merkez', tur: 'city', ll: [38.8442, 37.7942] },
-  { ad: 'Yenipınar', il: 'Yenipınar', ilce: 'Merkez', tur: 'city', ll: [37.1899, 39.6949] },
-  { ad: 'Sarıkaya', il: 'Sarıkaya', ilce: 'Merkez', tur: 'city', ll: [37.2828, 41.1085] },
-  { ad: 'Dereköy', il: 'Dereköy', ilce: 'Merkez', tur: 'city', ll: [37.4449, 43.0361] },
+  { ad: 'Yenipınar', il: 'Yenipınar', ilce: 'Merkez', tur: 'city', ll: [38.6212, 36.1187] },
+  { ad: 'Sarıkaya', il: 'Sarıkaya', ilce: 'Merkez', tur: 'city', ll: [38.9034, 36.7421] },
+  { ad: 'Dereköy', il: 'Dereköy', ilce: 'Merkez', tur: 'city', ll: [39.1187, 36.9345] },
   { ad: 'Kıyıkent', il: 'Kıyıkent', ilce: 'Merkez', tur: 'city', ll: [41.1319, 31.29] }
 ];
 
@@ -1470,6 +1472,9 @@ export class DisDunya {
     this.ayar = { karo: 'izgara', vektor: '504', osrm: 'sahte', hava: 'sahte', yer: 'sahte', overpass: 'sahte', ntfy: 'sahte', kutuphane: 'kes', ...this._ilkAyar };
     /** Open-Meteo sahtesinin döndürdüğü hava: WMO kodu, °C, mm, cm, m, km/sa */
     this.hava = { sicaklik: 12, kod: 2, yagis: 0, kar: 0, gorus: 24140, ruzgar: 9 };
+    /** Havası ayrı yerler: [enlem, boylam, { kod: 73, sicaklik: -3 }]. Tabloya (havatr) kendi yeriyle girer (en yakın yerin havası geçerlidir),
+        Open-Meteo sahtesinde 10 km çevresinde geçerlidir */
+    this.havaNokta = [];
     this.yerler = ORNEK_YERLER.map(y => ({ ...y }));
     /** Overpass sahtesinin döndüreceği öğeler */
     this.overpassOgeleri = [];
@@ -1482,6 +1487,14 @@ export class DisDunya {
     return this;
   }
   /** uygulamanın `izci.hava.om` ve hava kartında beklediği kısa biçim */
+  yerHavasi(la, lo) {
+    let en = [10, {}];
+    for (const [a, b, ek] of this.havaNokta) {
+      const d = Math.hypot((a - la) * 111, (b - lo) * 86);
+      if (d < en[0]) en = [d, ek];
+    }
+    return { ...this.hava, ...en[1] };
+  }
   havaModel() {
     const h = this.hava;
     return { c: h.kod, t: h.sicaklik, y: h.yagis, kar: h.kar, g: h.gorus, r: h.ruzgar };
@@ -1594,9 +1607,8 @@ export class DisDunya {
   _openMeteo(url) {
     const q = url.searchParams;
     const lat = (q.get('latitude') || '').split(',').map(Number), lon = (q.get('longitude') || '').split(',').map(Number);
-    const h = this.hava;
-    const deger = ad =>
-      ({ temperature_2m: h.sicaklik, weather_code: h.kod, precipitation: h.yagis, rain: h.yagis && !h.kar ? h.yagis : 0, showers: 0, snowfall: h.kar, visibility: h.gorus, wind_speed_10m: h.ruzgar }[ad] ?? 0);
+    const deger = (ad, i) =>
+      (h => ({ temperature_2m: h.sicaklik, weather_code: h.kod, precipitation: h.yagis, rain: h.yagis && !h.kar ? h.yagis : 0, showers: 0, snowfall: h.kar, visibility: h.gorus, wind_speed_10m: h.ruzgar }))(this.yerHavasi(lat[i], lon[i]))[ad] ?? 0;
     const birim = ad => ({ temperature_2m: '°C', weather_code: 'wmo code', visibility: 'm', wind_speed_10m: 'km/h', snowfall: 'cm' }[ad] || 'mm');
     const unix = q.get('timeformat') === 'unixtime';
     const zaman = ms => (unix ? Math.floor(ms / 1000) : new Date(ms + 3 * 3600e3).toISOString().slice(0, 16));
@@ -1607,7 +1619,7 @@ export class DisDunya {
       const C = liste('current');
       if (C.length) {
         o.current_units = { time: unix ? 'unixtime' : 'iso8601', interval: 'seconds', ...Object.fromEntries(C.map(a => [a, birim(a)])) };
-        o.current = { time: zaman(Math.floor(simdi / 900e3) * 900e3), interval: 900, ...Object.fromEntries(C.map(a => [a, deger(a)])) };
+        o.current = { time: zaman(Math.floor(simdi / 900e3) * 900e3), interval: 900, ...Object.fromEntries(C.map(a => [a, deger(a, i)])) };
       }
       const M15 = liste('minutely_15');
       if (M15.length) {
@@ -1615,7 +1627,7 @@ export class DisDunya {
         const t0 = Math.floor(simdi / 900e3) * 900e3 - gecmis * 900e3;
         const T = Array.from({ length: gecmis + ileri }, (_, k) => t0 + k * 900e3);
         o.minutely_15_units = { time: unix ? 'unixtime' : 'iso8601', ...Object.fromEntries(M15.map(a => [a, birim(a)])) };
-        o.minutely_15 = { time: T.map(zaman), ...Object.fromEntries(M15.map(a => [a, T.map(() => deger(a))])) };
+        o.minutely_15 = { time: T.map(zaman), ...Object.fromEntries(M15.map(a => [a, T.map(() => deger(a, i))])) };
       }
       const H = liste('hourly');
       if (H.length) {
@@ -1623,7 +1635,7 @@ export class DisDunya {
         const t0 = Math.floor((simdi + 3 * 3600e3) / 864e5) * 864e5 - 3 * 3600e3; // İstanbul gece yarısı
         const T = Array.from({ length: gun * 24 }, (_, k) => t0 + k * 3600e3);
         o.hourly_units = { time: unix ? 'unixtime' : 'iso8601', ...Object.fromEntries(H.map(a => [a, birim(a)])) };
-        o.hourly = { time: T.map(zaman), ...Object.fromEntries(H.map(a => [a, T.map(() => deger(a))])) };
+        o.hourly = { time: T.map(zaman), ...Object.fromEntries(H.map(a => [a, T.map(() => deger(a, i))])) };
       }
       return o;
     };

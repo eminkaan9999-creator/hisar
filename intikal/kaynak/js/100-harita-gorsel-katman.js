@@ -461,6 +461,8 @@ function uzakGece() {
     b = Math.max(u.al, m ? konakKalkis(m) : 0);
   return ORD.reduce((s, _, k) => (konakNoktasi(k) && WPD[k] > u.p && !konaklandi(k, b + yolSuresi(u.p, WPD[k]) * 1000) ? k : s), 0);
 }
+// Kalan yol daha bilinmiyor: güzergahın yolu hesaplanıyor (050), yayıncıdan ya da canlı tariften gelen de yok
+const kalanBekler = () => rotaBekler() && !uzakKalanVar() && KC.d == null;
 // Kalan yol (m): uzaktan izlerken yayıncının bildirdiği, yoksa canlı yol tarifi, o da yoksa güzergâh
 function kalanYol(total) {
   if (uzakKalanVar()) return Math.max(0, CS.uzakKK.d - (prog - CS.uzakKK.p));
@@ -663,9 +665,10 @@ function bantYaz(n, bitti) {
     ad_ = 'Son konum ' + saatGun(CS.taban.t) + ' · ' + onceYaz(CS.taban.t);
     simge = yerTaze() ? 'konvoy' : takipDurdu() ? 'durdur' : 'uyari';
   } else if (n >= 0) {
-    if (bantYol != null) buyuk = bantYol < 950 ? Math.max(0, Math.round(bantYol / 50) * 50) + ' m' : km(bantYol);
+    const bekler = kalanBekler();
+    if (bantYol != null && !bekler) buyuk = bantYol < 950 ? Math.max(0, Math.round(bantYol / 50) * 50) + ' m' : km(bantYol);
     ad_ = kod(n) + ' ' + ad(n);
-    const e = eta(n);
+    const e = !bekler && eta(n);
     if (e && isFinite(e)) {
       CS.bantN = n;
       saat = '~' + hm(e);
@@ -813,6 +816,8 @@ function noktaListYaz() {
       let t = '';
       const an = gec ? noktaAni(k) : 0;
       if (gec) t = an ? saatGun(an) : '';
+      else if (kalanBekler() && !bur)
+        t = ''; // yolu hesaplanıyor
       else if (bur) t = kesik ? saatGun(CS.taban.t) : !k && kalk ? saatGun(kalk) : 'şimdi';
       else if (!yolda) t = k ? km(WPD[k]) : '';
       else if (!kesik) t = '~' + saatGun(eta(k));

@@ -43,11 +43,11 @@ function gorselAracLL() {
     return null;
   }
 }
-// Haritanın görünümü: bütün güzergâh ve araç, kenarlarda yazı payıyla. z: 256 piksellik karoya göre kesirli yakınlık
-function gorselCerceve(mw, mh) {
-  const P = GORSEL_P,
-    L_ = R.concat(ORD.map((_, k) => noktaYeri(k))),
-    a = gorselAracLL();
+// Haritanın görünümü: bütün güzergâh ve araç, kenarlarda yazı payıyla. z: 256 piksellik karoya göre kesirli yakınlık.
+// plan: çizelgenin haritası (202), araç girmez
+function gorselCerceve(mw, mh, P = GORSEL_P, plan) {
+  const L_ = R.concat(ORD.map((_, k) => noktaYeri(k))),
+    a = !plan && gorselAracLL();
   if (a) L_.push(a);
   let x0 = 1,
     x1 = 0,
@@ -63,7 +63,7 @@ function gorselCerceve(mw, mh) {
   const dx = Math.max(x1 - x0, 1e-7),
     dy = Math.max(y1 - y0, 1e-7),
     z = Math.log2(Math.min((mw / P - 150) / (256 * dx), (mh / P - 110) / (256 * dy)));
-  return { z: Math.max(3, Math.min(15, z)), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, P, mw, mh };
+  return { z: Math.max(3, Math.min(15, z)), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, P, mw, mh, plan };
 }
 // Bir yerin harita alanındaki yeri (alanın sol üstünden, görsel pikseli)
 function gorselYer(F, ll) {
@@ -309,11 +309,11 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
   };
   const arac = gorselAracLL() || here,
     [ux, uy] = pr(arac);
-  kutu.push({ x: ux - 50, y: uy - 50, w: 100, h: 100 });
+  if (!F.plan) kutu.push({ x: ux - 50, y: uy - 50, w: 100, h: 100 });
   const NK = ORD.map((pi, k) => {
     const [x, y] = pr(noktaYeri(k));
     kutu.push({ x: x - 17, y: y - 17, w: 34, h: 34 });
-    return { x, y, s: st(k) };
+    return { x, y, s: F.plan ? 'sir' : st(k) };
   });
   NK.forEach((p, k) => {
     const son = k === last();
@@ -383,7 +383,7 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
     }
   });
   // konvoydaki öbür araçlar (son 15 dakikada konumu gelenler): üstten görünüş, yer varsa plakası
-  gorselAraclar().forEach(o => {
+  (F.plan || F.bitti ? [] : gorselAraclar()).forEach(o => {
     const [x, y] = pr(o.ll);
     if (x < 30 || x > mw - 30 || y < 30 || y > mh - 60 || Math.hypot(x - ux, y - uy) < 60) return;
     gorselAracIsaret(g, x, y, 27, o.u, o.yon, o.ik, '#1f6fd6');
@@ -443,7 +443,7 @@ function gorselHaritaCiz(g, F, ox, oy, alt) {
       });
     } catch (_) {}
   // bu araç: üstten görünüş, gidiş yönüne dönük; biten intikalde varış noktasında
-  {
+  if (!F.plan) {
     const t = anaArac().tip;
     gorselAracIsaret(g, ux, uy, 44, aracUst(t), gorselYon(arac), aracTipIk(t), '#1f6fd6', true);
   }
@@ -514,7 +514,7 @@ function gorselAracIsaret(g, x, y, r, ust, yon, simge, renk, hale) {
 function gorselAraclar() {
   try {
     return (AR.L || [])
-      .filter(o => o && o.ll && o.tur !== 'kisi' && Date.now() - o.t < 15 * 60000)
+      .filter(o => o && o.ll && o.tur !== 'kisi' && o.tur !== 'bagimsiz' && Date.now() - o.t < 15 * 60000)
       .slice(0, 12)
       .map(o => {
         const M = AR.M[o.c];

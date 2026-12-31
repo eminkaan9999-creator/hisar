@@ -30,18 +30,6 @@
   white-space: nowrap;
 }
 
-/* ── Hızlı konvoy: güzergâh listesi, çıkış ayrıntısı, bildirideki düğme ── */
-.kon-icerik {
-  display: contents;
-}
-.kon-satirlar {
-  white-space: pre-line;
-}
-.kon-bildiri-dugme {
-  display: flex;
-  margin: var(--b1) 0 calc(var(--b2) * -1) calc(var(--b3) * -1);
-}
-
 /* ── Araç tipleri: listede ve ayrıntıda renkli siluet ── */
 .arac-sil {
   display: grid;

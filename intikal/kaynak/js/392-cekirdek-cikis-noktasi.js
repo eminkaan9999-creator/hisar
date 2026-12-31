@@ -47,15 +47,19 @@ function cikisKarar(k) {
     d = hav(k.ll, noktaYeri(0)),
     dn = hav(k.ll, noktaYeri(n));
   if (d <= cikisPay(k)) return { is: 'kal', d, geride: 0 };
-  if (dn < CIKIS.varis && dn * 3 < d && !(dn > 500 && cikistanAyrildi())) return { is: 'donus', d, dn, geride: 0 };
-  // çıkıştan bu telefonla ayrılınmış: hangi yolda olursa olsun çıkış doğrudur, güzergah gidilen yola uyarlanır (393)
-  if (cikistanAyrildi()) return { is: 'kal', d, geride: 0 };
-  const r = projeSurekli(k.ll, 0);
-  if (r.off < 500 && r.d > 500 && (k.sp > 4 || k.ham > 6)) return { is: 'kal', d, geride: 0 };
+  // hızlı konvoy, telefon yeni açıldığı için eski bir konumla kuruldu (310): araç basıldığından beri buraya gelmiş olamaz, basılan yer burasıdır
+  const eski = CS.cikisEski > 0 && d > ((Date.now() - CS.cikisEski) / 1000) * 45 + 300,
+    r = projeSurekli(k.ll, 0);
+  if (!eski) {
+    if (dn < CIKIS.varis && dn * 3 < d && !(dn > 500 && cikistanAyrildi())) return { is: 'donus', d, dn, geride: 0 };
+    // çıkıştan bu telefonla ayrılınmış: hangi yolda olursa olsun çıkış doğrudur, güzergah gidilen yola uyarlanır (393)
+    if (cikistanAyrildi()) return { is: 'kal', d, geride: 0 };
+    if (r.off < 500 && r.d > 500 && (k.sp > 4 || k.ham > 6)) return { is: 'kal', d, geride: 0 };
+  }
   // güzergahın üstündeyse arkada kalan ara noktalar güzergahtan çıkar (yol geri dönmesin)
   let geride = 0;
   if (r.off < 3000) while (geride + 1 < n && WPD[geride + 1] < r.d - 500) geride++;
-  return { is: d <= CIKIS.sormadan ? 'tasi' : 'sor', d, geride };
+  return { is: eski || d <= CIKIS.sormadan ? 'tasi' : 'sor', d, geride };
 }
 // ll, m'nin ([enlem, boylam, yarıçap]: bir adın ait olduğu yer) içinde mi; m yoksa bugünkü çıkışa göre (d) 1,5 km
 const yerIcinde = (m, ll, d) => (m ? hav(m, ll) <= m[2] : d < 1500);
@@ -112,6 +116,7 @@ async function cikisTasi(k, geride, P, adP, oto, sabit) {
     }
     if (!(await dzKaydet(P, { sessiz: 1, sabit: sabit || (!!oto && d <= CIKIS.sormadan), oto }))) return false;
     store.set('it_ycn', Object.assign(kayit, { p: noktaYeri(0) }));
+    CS.cikisEski = 0;
     if (!oto || !ayniYer) toast('YÇN bulunduğunuz yer yapıldı: ' + ad(0));
     if (pencereAcikMi('ovNot')) notAcHava();
     return true;
@@ -281,11 +286,13 @@ async function yeniKonvoySor() {
   return !b || yeniKonvoyOnay(b);
 }
 // "Yola çık"tan hemen önce: çıkış bulunulan yere alınır. Konum yoksa ya da çıkış ±60 m'den kaba bir konumla taşınacaksa en çok
-// 5 sn daha iyisi beklenir; iyi konum gelmezse plandaki çıkışla başlanır, ilk iyi konumda bakılır
-async function cikisHazirla() {
+// 5 sn daha iyisi beklenir; iyi konum gelmezse plandaki çıkışla başlanır, ilk iyi konumda bakılır. k: çıkışın az önce konduğu konum
+// { ll, dog } (310 hizliSonra): konum beklenmez · eski: çıkışı eski bir konumla kuran hızlı konvoyda düğmeye basıldığı an (cikisKarar)
+async function cikisHazirla(k, eski) {
   CS.cikisBak = CS.cikisDog = 0;
+  CS.cikisEski = eski || 0;
   if (!cikisDegisir() || konumKapaliMi()) return;
-  let k = cikisAnlik(20000);
+  k = k || cikisAnlik(20000);
   if (k && cikisKarar(k).is === 'kal') {
     if (k.dog > CIKIS.kesin) {
       CS.cikisBak = 1;
@@ -352,15 +359,14 @@ function ycnKayit() {
 }
 // Çıkış ll'ye kondu (140 dzKaydet, 420 plUygula). k verilmezse telefonun yerine göre: bulunulan yerdeyse (elle konan iğne yerinden
 // oynamaz) ya da adıyla seçilen yerin içindeyse (yerleşim 5 km, başka yer 1,5 km) 'ben', değilse 'sec'. eski: yeni seçilmedi, eski
-// plandan geldi
-function ycnKoy(ll, k, eski) {
+// plandan geldi. dog: çıkışı koyan konumun doğruluğu (m)
+function ycnKoy(ll, k, eski, dog) {
   const p = ll.map(Number),
     g = cikisAnlik(120000),
     d = g ? hav(p, g.ll) : Infinity,
     son = store.get('it_sonAra'),
     ara = Array.isArray(son) && son.find(x => x && Array.isArray(x.ll) && hav(x.ll, p) < 10),
     r = ilceAdi(p, 80) || (ara && YCN_YERLESIM.test(ara.alt || '')) ? CIKIS.sormadan : 1500;
-  let dog;
   if (!k) {
     if (((ara || r > 1500) && d <= r) || (eski && d <= CIKIS.sormadan)) k = 'ben';
     else if (eski) return store.del('it_ycn');
@@ -402,12 +408,12 @@ function cikisUzak() {
   const d = hav(k.ll, noktaYeri(0));
   return d > Math.max(1500, k.dog) ? kmYaz(d) + ' uzakta' : '';
 }
-// Kullanıcı başka bir işteyken (bilgi notu dışında bir pencere, menü, haritadan yer seçme, yol tarifi, tekrar oynatma) çıkış
+// Kullanıcı başka bir işteyken (bilgi notu ve çizelge dışında bir pencere, menü, haritadan yer seçme, yol tarifi, tekrar oynatma) çıkış
 // kendiliğinden taşınmaz
 function ycoMesgul() {
   const u = pencereUst(),
     B = document.body.classList;
-  if (u && u.id !== 'ovNot') return true;
+  if (u && u.id !== 'ovNot' && u.id !== 'ovRapor') return true;
   return (!u && $('cekmece').classList.contains('acik')) || B.contains('ytAcik') || B.contains('haritaSec') || TK.on || $('simOn').checked;
 }
 // k konumuna göre çıkışın kendiliğinden yapılacak işi (cikisKarar) ya da yoksa null
@@ -430,7 +436,7 @@ function ycoIs(k) {
   if (c.is === 'tasi' && (c.geride || (!kim && c.d >= 1500))) c.is = 'sor';
   return c;
 }
-// not: bilgi notu açıldı (yerinde durma süresi beklenmez)
+// not: bilgi notu ya da çizelge açıldı (yerinde durma süresi beklenmez)
 async function cikisOto(not) {
   const an = Date.now();
   if (YCO.is || CIKIS.is || CIKIS.hazir || RC.ilk !== 0 || document.hidden) return;

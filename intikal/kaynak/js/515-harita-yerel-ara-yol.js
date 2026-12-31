@@ -485,19 +485,20 @@ function yaDonusSn(f) {
   return 12 / (1 + Math.exp(f < 0 ? (13.975 * f) / 180 + 6.05 : (-12.09 * f) / 180 + 6.99));
 }
 /* İki yer arası en kısa SÜRELİ yol (A*, yönlü kenarlar üzerinde: dönüşlerin süresi ve yasakları sayılır; sezgisel: kuş uçuşu / en yüksek
-   hız). bas, son: yaKenarYakin adayları; ceza: pahalı sayılacak kenarlar (seçenek yol aranırken). Dönüş: kat edilen parçalar [{e, a, b}]
+   hız). bas, son: yaKenarYakin adayları; ceza: { has(kenar), k: kaç kat } pahalı sayılacak kenarlar (seçenek yol aranırken). Dönüş: kat edilen parçalar [{e, a, b}]
    (kenarın a oranından b oranına) ya da null. İki uçtan da uzakta yalnız önemli kenarlara bakılır (dosyadaki önem: kenar, uçları 4, 12, 40
-   km'den uzak en kısa yolların üstünde mi); hepsi: bu eleme olmadan */
-function yaAStar(A, bas, son, ceza, hepsi) {
+   km'den uzak en kısa yolların üstünde mi); hepsi: bu eleme olmadan. ust: bundan uzun süren (sn) yol aranmaz: yolu olmayan yer için bütün ağ
+   gezilip saniyelerce beklenmesin */
+function yaAStar(A, bas, son, ceza, hepsi, ust) {
   const { ke, kb, dn, der, adj, tur, yasak, ara } = A,
-    sure = e => (yaBoy(A, e) / tur[kb[e] & 127].h) * (ceza && ceza.has(e) ? 1.6 : 1),
+    sure = e => (yaBoy(A, e) / tur[kb[e] & 127].h) * (ceza && ceza.has(e) ? ceza.k || 1.6 : 1),
     yaya = d => d / 8, // yola kadar olan uzaklık arazi hızıyla sayılır
     enHiz = 100 / 3.6,
     ilk = new Map(),
     hedef = new Map(),
     // yönlü kenarın bittiği düğümden çıkış ve varışa kalan, adayın gidilebilen yönleri
     yonler = s => [s.e * 2, s.e * 2 + 1].filter(x => yaGecer(A, x) && !(s.y && s.y > 0 === !!(x & 1)));
-  let en = Infinity,
+  let en = ust || Infinity,
     enX = -1,
     enH = null,
     dogru = null;
@@ -1311,8 +1312,8 @@ function yaYolNesne(A, parcalar, P, ham) {
     legs
   };
 }
-/* Noktalar arası yol. sec.ham: yaYolNesne; sec.secenek: iki nokta arasında en çok iki seçenek yol daha (ilkinden en az dörtte biri başka
-   yoldan giden, en çok %40 uzun süren); sec.yon: noktaların gidiş yönleri (derece ya da null; o yönde yol yoksa yönsüz bakılır).
+/* Noktalar arası yol. sec.ham: yaYolNesne; sec.secenek: en çok iki seçenek yol daha (ilkinden en az dörtte biri başka yoldan giden, en çok %25
+   uzun süren; biri otoyolsuz); sec.yon: noktaların gidiş yönleri (derece ya da null; o yönde yol yoksa yönsüz bakılır).
    Yakınındaki yol ağa bağlı değilse (kapalı tesis, ada) biraz daha uzaktaki yollar denenir */
 function yaYolHesap(A, P, sec) {
   const aday = (i, pay) => {
@@ -1324,31 +1325,47 @@ function yaYolHesap(A, P, sec) {
   const bul = (u, ceza) => {
     // ada ile kara arasında yol yoktur: bütün ağ boşuna gezilmesin
     const [b, s] = u.map(B => B.filter(x => u.every(C => C.some(y => A.parca(x.e) === A.parca(y.e)))));
-    return b.length && s.length ? yaAStar(A, b, s, ceza) || yaAStar(A, b, s, ceza, 1) : null;
+    return b.length && s.length ? yaAStar(A, b, s, ceza, 0, sec && sec.ust) || yaAStar(A, b, s, ceza, 1, sec && sec.ust) : null;
   };
-  const parcalar = [];
-  let uc = null;
+  const parcalar = [],
+    U = [];
   for (let i = 0; i + 1 < P.length; i++) {
     let r = null;
     for (const pay of [80, 800, 4000]) {
-      uc = [aday(i, pay), aday(i + 1, pay)];
-      if (!uc[0].length || !uc[1].length) return { routes: [] };
-      if ((r = bul(uc))) break;
+      U[i] = [aday(i, pay), aday(i + 1, pay)];
+      if (!U[i][0].length || !U[i][1].length) return { routes: [] };
+      if ((r = bul(U[i]))) break;
     }
     if (!r) return { routes: [] };
     parcalar.push(r);
   }
   const Y = [yaYolNesne(A, parcalar, P, sec && sec.ham)];
-  if (sec && sec.secenek && P.length === 2) {
-    const ceza = new Set(parcalar[0].map(p => p.e)),
-      uz = p => yaBoy(A, p.e) * Math.abs(p.b - p.a);
+  if (sec && sec.secenek) {
+    const ceza = new Set(parcalar.flat().map(p => p.e)),
+      oto = { has: e => A.tur[A.kb[e] & 127].s === 1, k: 4 },
+      // yolun C'deki kenarlardan giden bölümü (m)
+      ustunde = (R, C) => R.flat().reduce((t, p) => t + (C.has(p.e) ? yaBoy(A, p.e) * Math.abs(p.b - p.a) : 0), 0),
+      ara = C => {
+        const R = U.map(u => bul(u, C));
+        return R.every(Boolean) ? R : null;
+      },
+      otoN = [ustunde(parcalar, oto)];
     for (let k = 0; k < 2; k++) {
-      const r = bul(uc, ceza);
-      if (!r) break;
-      const y = yaYolNesne(A, [r], P),
-        ayni = r.reduce((t, p) => t + (ceza.has(p.e) ? uz(p) : 0), 0);
-      if (ayni < y.distance * 0.75 && y.duration < Y[0].duration * 1.4) Y.push(y);
-      r.forEach(p => ceza.add(p.e));
+      const R = ara(ceza);
+      if (!R) break;
+      const y = yaYolNesne(A, R, P);
+      if (ustunde(R, ceza) < y.distance * 0.75 && y.duration < Y[0].duration * 1.25) {
+        Y.push(y);
+        otoN.push(ustunde(R, oto));
+      }
+      R.flat().forEach(p => ceza.add(p.e));
+    }
+    /* eski yol: otoyoldan giden en hızlı yolun yanında otoyolsuzu da hep vardır (Balıkesir'den Bursa'ya D200); bir buçuk katından uzun sürmüyorsa.
+       Üçüncü seçeneğin yerini alır */
+    if (otoN[0] > 15000 && Math.min(...otoN) > 5000) {
+      const R = ara(oto),
+        y = R && yaYolNesne(A, R, P);
+      if (y && ustunde(R, oto) < Math.min(otoN[0] / 5, Math.min(...otoN) / 2) && y.duration < Y[0].duration * 1.5) Y.splice(2, 1, y);
     }
   }
   return { routes: Y };

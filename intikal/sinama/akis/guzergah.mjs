@@ -67,7 +67,8 @@ import {
   anaEkran,
   satirCoz,
   mesafe,
-  dokun
+  dokun,
+  hizliKonvoyAc
 } from '../dunya.mjs';
 import { aracOlarakKatil } from './konvoy-yardimci.mjs';
 
@@ -1311,7 +1312,43 @@ async function hava(o) {
     /^Yolda hava uygun · varışta -?\d+°C$/.test((await p.textContent('#hvYol')).trim()),
     'yol havası satırı: ' + (await p.textContent('#hvYol'))
   );
-  // kar riski: 31 dakika sonra (tahmin 30 dakikada bir yenilenir) güzergahta kar
+  // yalnız iki noktanın arasındaki geçitte kar (tahmin 30 dakikada bir yenilenir): noktalarda hava uygunken de yazar
+  const N = (await H.depoOku('it_cfg')).p.map(x => [+x[4], +x[5]]),
+    gecit = await p.evaluate(N => {
+      const { C } = syRota();
+      let en = null;
+      for (let m = 20000; m < C[C.length - 1]; m += 20000) {
+        const ll = pointAt(m),
+          u = Math.min(...N.map(q => Math.hypot((q[0] - ll[0]) * 111, (q[1] - ll[1]) * 86)));
+        if (!en || u > en.u) en = { u, ll };
+      }
+      return en;
+    }, N);
+  dis.havaNokta = [...N.map(q => [...q, {}]), [...gecit.ll, { kod: 73, sicaklik: -3, kar: 1 }]];
+  await p.clock.fastForward('31:00');
+  await sarjdanCik(H); // 5 dakika dokunulmayınca siyah şarj ekranı açılır (v248)
+  await p.waitForFunction(() => /Kar riski/.test(document.getElementById('hvYol').textContent), null, { timeout: 20000 });
+  dogrula(
+    / civarı · (yarın )?\d\d\.\d\dKar riski$/.test((await p.textContent('#hvYol')).trim()),
+    'iki nokta arasındaki kar: ' + (await p.textContent('#hvYol'))
+  );
+  await ekran(o, H, 'hava-yolda-arada');
+  await p.click('#hvYol');
+  await pencereBekle(H, 'ovHvz');
+  await ekran(o, H, 'hava-guzergah-arada');
+  const ara = await p.$$eval('#hzT .liste .satir', L =>
+    L.map(e => e.querySelector('.satir-ad').textContent + (e.querySelector('.etiket') ? ' !' : ''))
+  );
+  dogrula(
+    ara.length === satirSay + 1 && ara.filter(x => / civarı !$/.test(x)).length === 1 && ara.filter(x => x.endsWith(' !')).length === 1,
+    'aradaki kar listede kendi satırında olmalı: ' + ara.join(' | ')
+  );
+  const sira = ara.findIndex(x => x.endsWith(' !'));
+  dogrula(sira > 0 && sira < ara.length - 1, 'aradaki satır iki noktanın arasında olmalı: ' + ara.join(' | '));
+  await p.click('#ovHvz [data-kapat]');
+  await kapaliBekle(H, 'ovHvz');
+  dis.havaNokta = [];
+  // kar riski: 31 dakika sonra bütün güzergahta kar
   dis.hava = { sicaklik: -2, kod: 73, yagis: 0.8, kar: 1.2, gorus: 800, ruzgar: 12 };
   await p.clock.fastForward('31:00');
   await sarjdanCik(H); // 5 dakika dokunulmayınca siyah şarj ekranı açılır (v248)
@@ -3587,12 +3624,8 @@ async function planKopya(o) {
     const H = await o.telefon('plankopya-H', K, kurucu),
       p = H.page;
     await anaBekle(H, /^Yeni intikale hazır$/, /^Başlanmayan: Çınarlı → Güneşli$/);
-    await menuSec(H, 'bHizli');
-    await pencereBekle(H, 'ovHizli');
-    await p.fill('#hzNereye', 'Yeşiltepe');
-    await p.locator('#hzNereyeK button', { hasText: 'Yeşiltepe' }).first().click({ timeout: 15000 });
-    await p.waitForSelector('#hzVarSec:not([hidden])');
-    await H.yenilenmeBekle(() => p.click('#hzBasla'));
+    await hizliKonvoyAc(H, { varis: 'Yeşiltepe' });
+    await H.yenilenmeBekle(() => p.click('#ytGit'));
     await p.waitForSelector('#ovHizliOk.open', { timeout: 25000 });
     dogrula(
       planlar(K)

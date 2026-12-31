@@ -268,7 +268,7 @@ try {
     await anaEkran(A);
     await yolaCikAc(A);
     await p.click('#ovYolaCik [data-satir="bHizli"]');
-    await p.waitForSelector('#ovHizli.open');
+    await p.waitForSelector('body.ytKon #ovAra.open'); // varış aranır (v267)
     await anaEkran(A);
 
     // Konvoyu izle, kimse intikal yürütmüyorken: Konvoy durumu açılır, Harekât Merkezi ve Hız ihlalleri düğmeleri var; izleme
@@ -608,7 +608,7 @@ try {
       [MENU.konvoyDurumu, '#ovKd', 'kimlik'],
       [MENU.izinliIntikal, '#ovGorev', 'kimlik'],
       [MENU.hizIhlalleri, '#ovHz', 'kimlik'],
-      [MENU.hizliKonvoy, '#ovHizli', 'cekmece'],
+      [MENU.hizliKonvoy, 'body.ytKon #ovAra', 'cekmece'],
       [MENU.guzergah, '#ovDz', 'cekmece'],
       [MENU.harekatMerkezi, '#hxOv', 'cekmece'],
       [MENU.hesaplar, '#ovIzl', 'cekmece'],

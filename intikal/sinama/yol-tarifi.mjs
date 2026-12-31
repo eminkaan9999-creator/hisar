@@ -19,7 +19,7 @@ const dogru = (ad, v, ek) => esit(ad + (v || ek == null ? '' : ' (' + ek + ')'),
 const LISTE = [
   'cizgiCoz rotaAcisi sySira syYer syAciFark yolNo kmYaz sureY ondalik YG_TUR YG_YON ygYonu ygYerAdi YG_DON YG_OK ygKucuk ygYolu YG_PAY',
   'ygAci ygSap ygYolAdi ygOku ygCizgi ygTarif ygUyar ygYerlestir ygListe ygUcGeri ygSec ygMesafe ygMesafeSoz ygSoyle ygSes yaGerek yerAdKisa',
-  'ytYolNesne ytAdimYerleri ytListe ytNavBasla ytNavGun ytGecilenAt ytYenidenHesapla ytYeniYol ytDurakta ytDurakEkle ytHesapla ytBenKonum'
+  'ytYolNesne ytAdimYerleri ytListe ytNavBasla ytNavGun ytGecilenAt ytYenidenHesapla ytYeniYol ytDurakta ytDurakEkle ytHesapla ytHesap ytBenKonum'
 ]
   .join(' ')
   .split(' ');
@@ -29,13 +29,13 @@ const kur = new Function(
   'A',
   `const { hav, yonDer } = F, Date = { now: () => S.t }, navigator = { onLine: true };
   let follow = false, watchId = null, lastFix = null, lastFixT = 0, speed = 0, wake = null;
-  const NV = {}, SES = { acik: true }, CS = {}, GM = {}, RY = {}, YG = { L: [], S: {}, g: null, sozT: 0 },
+  const NV = {}, SES = { acik: true }, CS = {}, GM = {}, RY = {}, HZ = {}, YG = { L: [], S: {}, g: null, sozT: 0 },
     YT = { n: [], R: [], sec: 0, acik: true, sira: 0, nav: false, w: 1, son: null, ses: null, sonHesap: 0, ly: { clearLayers() {} } },
     oge = { classList: { add() {}, remove() {} } }, $ = () => oge, document = { body: oge },
     kay = (tur, m) => S.log.push({ t: S.t / 1000, tur, m }),
     soyle = m => kay('ses', m), toast = m => kay('yazi', m), sesHazirla = async () => {}, soyYolAdi = a => String(a || ''),
     bos = () => {}, yaz = bos, gizle = bos, takipYaz = bos, ytIzle = bos, ytYokla = bos, geriEkle = bos, navUyandir = bos, navOlc = bos, yolBilgiYaz = bos,
-    ytBenCiz = bos, ytUstCiz = bos, ytCiz = bos, ytPinCiz = bos, ygOkCiz = bos, ygOkSil = bos, ytDurum = bos, hm = bos,
+    ytBenCiz = bos, ytUstCiz = bos, ytCiz = bos, ytPinCiz = bos, ygOkCiz = bos, ygOkSil = bos, ytDurum = bos, hm = bos, hzBirak = bos,
     ygYaz = (kap, g, e) => (S.satir = e || g.m.e),
     ytKonum = () => YT.son,
     ytKapat = () => ((YT.nav = YT.acik = false), (S.bitti = S.t / 1000)),

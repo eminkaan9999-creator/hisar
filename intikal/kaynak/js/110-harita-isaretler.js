@@ -357,7 +357,7 @@ function isrCiz() {
         keyboard: false,
         zIndexOffset: { isik: 100, polis: 200, kam: 300, bild: 350 }[tur]
       });
-      if (dokun) m.on('click', () => isrDetay(tur, x));
+      if (dokun) m.on('click', e => haritaSecimi(e.target) || isrDetay(tur, x));
       ISR.m.set(kk, m);
       ISR.ly.addLayer(m);
     }

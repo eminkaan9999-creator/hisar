@@ -432,16 +432,18 @@ function araKat(L_, U, E = []) {
 function araSatir(x, i) {
   const ik_ = x.ben
     ? 'konumum'
-    : x.tur === 'kn'
-      ? x.gc
-        ? 'onay-daire'
-        : 'bayrak'
-      : x.tur === 'arac'
-        ? 'kamyon'
-        : x.tur === 'son'
-          ? 'gecmis'
-          : x.ik || 'konum';
-  const ton = x.ben ? ' vurgu' : x.tur === 'kn' ? (x.gc ? ' olumlu' : ' vurgu') : x.tur === 'arac' ? ' bilgi' : '';
+    : x.harita
+      ? 'harita'
+      : x.tur === 'kn'
+        ? x.gc
+          ? 'onay-daire'
+          : 'bayrak'
+        : x.tur === 'arac'
+          ? 'kamyon'
+          : x.tur === 'son'
+            ? 'gecmis'
+            : x.ik || 'konum';
+  const ton = x.ben || x.harita ? ' vurgu' : x.tur === 'kn' ? (x.gc ? ' olumlu' : ' vurgu') : x.tur === 'arac' ? ' bilgi' : '';
   const bz = yerKonumum(),
     uz = x.yolUz || (bz && x.ll && !x.ben && !x.gc ? kmYaz(hav(bz, x.ll)) : '');
   return (
@@ -533,7 +535,13 @@ function araCiz(d) {
   let h = '',
     durum = '';
   if (d.durum === 'bos') {
-    if (ARA.secim) h += liste([{ ben: 1, ad: 'Konumunuz', alt: 'Telefonun bulunduğu yer' }]);
+    if (ARA.secim) {
+      const X = [
+        !ARA.secim.bensiz && { ben: 1, ad: 'Konumunuz', alt: 'Telefonun bulunduğu yer' },
+        ARA.secim.harita && { harita: 1, ad: 'Haritadan seç', alt: 'Haritada yere dokunun' }
+      ].filter(Boolean);
+      if (X.length) h += liste(X);
+    }
     const son = (store.get('it_sonAra') || []).filter(x => x && Array.isArray(x.ll)).slice(0, 6);
     if (son.length)
       h +=
@@ -657,14 +665,16 @@ function araTikla(e) {
   if (is !== 'sec') return;
   const x = ARA.L[+b.dataset.no];
   if (!x) return;
-  const sec = ARA.secim;
+  const sec = ARA.secim,
+    baslik = $('araBaslik').textContent;
   ARA.secim = null;
-  if (!x.ben) araSonEkle(x);
+  if (x.ll) araSonEkle(x);
   $('mAra').value = '';
   gizle($('araTemizle'), true);
   ARA.q = '';
   ARA.son = null;
   pencereKapat('ovAra');
+  if (x.harita) return hzHaritaSec(baslik, sec, () => araSec(baslik, sec, sec.vazgec)); // 350
   if (sec) {
     sec(x.ben ? { ben: 1, ad: 'Konumunuz' } : { ad: x.ad, ll: x.ll.slice() });
     return;
@@ -703,7 +713,8 @@ function araKapandi() {
     if (sec.vazgec) sec.vazgec();
   }
 }
-// Seçim kipi: Ara penceresi yol tarifinin bir noktasını seçmek için açılır (çipler ve alt düğme gizli, "Konumunuz" ilk satır)
+// Seçim kipi: Ara penceresi yol tarifinin, konaklamanın bir yerini seçmek için açılır (çipler gizli, "Konumunuz" ilk satır; sec.bensiz: o satır
+// yok, sec.harita: "Haritadan seç" de var)
 function araSec(baslik, sec, vazgec) {
   if (pencereAcikMi('ovAra')) pencereKapat('ovAra');
   $('mAra').value = '';

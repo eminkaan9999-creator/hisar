@@ -8,20 +8,21 @@
      (çizgiyi izlediği yerde çizginin kendisi, ayrıldığı yerde iz) + yeni yol. Kalanı arabanın yol göstericisindeki gibidir: buradan varışa
      doğrudan yol; plandaki ilçe merkezlerinden geçirilmez (otoyoldan giden araca eski yolun ilçeleri onlarca km fazla yazdırıyordu).
      Yalnız iki durumda plan yoludur: araç ilk planın yoluna dönmüşse (syAsilYer) ya da en kısa yol dururken planın yolunu seçen araç
-     (syPlanci: paralı yola girmeyen konvoy) çevre yoluna sapmışsa. Ara noktalar ASIL yerlerine en yakın yere konur (syYerlestir);
+     (syPlanci: paralı yola girmeyen konvoy) çevre yoluna sapmışsa. Yola çıkarken yol seçildiyse (394) araç başka bir yola gerçekten
+     çıkmadıkça kalanı seçilen yoldur. Ara noktalar ASIL yerlerine en yakın yere konur (syYerlestir);
      300 m içindeyse asıl yerine ve adına döner. Uçlar, nokta sayısı ve molalar değişmez.
    - Bilerek gidilen nokta (sySart: gece kalınacak yer, uzun çıkmaz sapağın ucu, başladığı yere dönen güzergahın durakları) yeni yolun da
      durağıdır; araç ondan 10 km uzaklaşınca bırakılır.
    - Kalan yol (100 kalanCanliGetir) güzergahın kalanıdır; tarif servisine yalnız süre ve güzergahın dışındayken yol sorulur, varışa
      (syKalanIste): arabanın gösterdiğiyle aynı çıkar. Önceden her YKN ara duraktı: eski yolun kent merkezlerine girip çıkan bir yol
      hesaplanıyor, onlarca km fazla yazıyordu.
-   Kayıtlar: CFG.n.gy = { P: yeni yola alınan noktalar, Y: yolun biçimi (v255), G|D: { m: planlanan yol, y: yeni güzergah (m), t: ayrılış
-   anı, k: 1 nota ve rapora yazılır } } nottaki öbür bilgilerle bütün telefonlara gider (eski sürümler bakmaz). P: '{"<yeni yer>": [asıl
-   enlem, boylam, ad, açıklama, yolun oradaki yönü (gidiş sırasıyla)]}'; tek yazıdır: notun birleştirmesi (340) eski ve yeni yerleri
-   karıştırmasın. Y: '{"<bacağın uçları>": [[enlem, boylam, yön], …]}': öbür telefonlar noktaların arasını kendileri hesaplar; yol servisinin
-   önerdiği yol aracın gittiği yol değilse (iki noktalı hızlı konvoy) arası bu yerlerden geçirilir (syBicimBak → 050 bacakGetir). Gidilen yolun
-   bacakları yalnız intikali yürüten telefondadır (it_gyB = { y: yön, K: bacak anahtarları, L: çizgileri, pl: plan yolunun çizgisi, m, t }):
-   plan yolunun önbelleği (it_rb_) bozulmaz; yeni intikal (intikalSifirla) taze yolla başlar. */
+   Kayıtlar: CFG.n.gy = { P: yeni yola alınan noktalar, Y: yolun biçimi (v255), S: yola çıkarken seçilen yol, B: 1 araç onu bıraktı (394),
+   G|D: { m: planlanan yol, y: yeni güzergah (m), t: ayrılış anı, k: 1 nota ve rapora yazılır } } nottaki öbür bilgilerle bütün telefonlara
+   gider. P: '{"<yeni yer>": [asıl enlem, boylam, ad, açıklama, yolun oradaki yönü (gidiş sırasıyla)]}'; tek yazıdır: notun birleştirmesi (340)
+   eski ve yeni yerleri karıştırmasın. Y: '{"<bacağın uçları>": [[enlem, boylam, yön], …]}': öbür telefonlar noktaların arasını kendileri
+   hesaplar; yol servisinin önerdiği yol aracın gittiği yol değilse (iki noktalı hızlı konvoy) arası bu yerlerden geçirilir (syBicimBak → 050
+   bacakGetir). Gidilen yolun bacakları yalnız intikali yürüten telefondadır (it_gyB = { y: yön, K: bacak anahtarları, L: çizgileri, pl: plan
+   yolunun çizgisi, m, t }): plan yolunun önbelleği (it_rb_) bozulmaz; yeni intikal (intikalSifirla) taze yolla başlar. */
 const SYK = { kare: 0.005, esik: 400, cizgi: 250, yol: 2000, sure: 60000, hat: 150, uzun: 25000, onem: 10000, kanit: 5000 };
 /* yuk: hesap sürüyor · t: son denetim · sonra: bundan önce uyarlanmaz · hata: art arda alınamayan yol · yan/uz: çıkışta görüldü/uzaklaştı ·
    D: güzergah çizgisinin dizini · PD: plan yolunun · B: it_gyB · via/viaR: kalan yolun ara durakları ve ait olduğu çizgi · son/tek: son
@@ -30,7 +31,8 @@ const SYK = { kare: 0.005, esik: 400, cizgi: 250, yol: 2000, sure: 60000, hat: 1
    açılmışı · AY: asıl noktaların yolu · DG: çıkıştan varışa en kısa yol · ek: plan yoluna döneceği varsayıldığında gidilmiş olan yol (m) ·
    bosT: konumsuz uzun aranın görüldüğü an (telefon kilitliydi), bek: geçişler izin okunmasını ve güzergahın uyarlanmasını bekliyor, don: iz
    geldi, araç başka yoldan gidip dönmüş mü diye bakılacak · hab: konvoya haberin denendiği an ve kimliği { t, n, id } · Ys/Yn: nottaki yol
-   biçimi ve açılmışı, bic: biçimi yazılan çizgi, bicT: bundan önce yeniden denenmez, bicIs: hesaplanıyor */
+   biçimi ve açılmışı, bic: biçimi yazılan çizgi, bicT: bundan önce yeniden denenmez, bicIs: hesaplanıyor · yaz: önceki intikalin yolu bu
+   telefonda bırakıldı, öbürlerine daha yazılmadı (syBicimSil) */
 const SY = {
   yuk: 0,
   t: 0,
@@ -65,7 +67,8 @@ const SY = {
   Yn: {},
   bic: null,
   bicT: 0,
-  bicIs: 0
+  bicIs: 0,
+  yaz: 0
 };
 
 // ---- Çizgi hesapları (güzergahtan bağımsız: G nokta dizisi, C baştan uzaklıklar) ----
@@ -790,8 +793,11 @@ function syYonu(ll) {
   const a = syTasinan(ll);
   return a && a[4] != null && isFinite(+a[4]) ? ((Math.round(+a[4]) % 360) + 360) % 360 : null;
 }
-// Nottaki yol biçimi (gy.Y); yoksa ''
-const syBicim = () => String((syKayit() || {}).Y || '');
+// Yürürlükteki yol biçimi: yola çıkarken seçilen yolunki (394), yoksa nottaki (gy.Y); o da yoksa ''
+const syBicim = () => {
+  const s = scBicim();
+  return s == null ? String((syKayit() || {}).Y || '') : s;
+};
 const syBacakNo = (a, b) => syNo(a) + ';' + syNo(b);
 // a → b bacağının (güzergahın nokta sırasıyla) geçirileceği yerler [[enlem, boylam, yön]] (başka telefondan gelen kayıt denetlenir); yoksa []
 function syAra(a, b) {
@@ -887,12 +893,15 @@ function sySifirla(yonler) {
   const g = syKayit(),
     B = syB();
   if (g && yonler.some(y => g[y])) {
-    yonler.concat('Y').forEach(y => delete g[y]);
+    yonler.forEach(y => delete g[y]);
+    scYaz(1); // gidilen yolun biçimi gider, seçilen yol (394) kalır
     if (!Object.keys(g).length) delete CFG.n.gy;
     store.set('it_cfg', CFG);
+    SY.yaz = 1; // öbür telefonlar da bıraksın: yeni intikal başlayınca gider (syBicimSil)
   }
   syDurumSil();
   if ((!B || yonler.includes(B.y)) && syBirak()) setTimeout(syTazeYol, 0);
+  else setTimeout(syBicimGeldi, 0);
 }
 // Gidilen yolun (GPS izi) yerine noktalar arasının taze yolu; alınamazsa eldeki çizgi kalır
 async function syTazeYol() {
@@ -1098,33 +1107,40 @@ function syPay(D, T) {
    değilse null. T: çizgiden ayrıldıktan sonraki iz; çoğu o yolda olmalıdır (otoyol eski yolun yer yer dibinden geçer). Yol, telefonda saklı
    bacaklardan kurulur (eksik bacaktan sonrası) */
 function syAsilYer(T) {
-  const A = PTS.map(p => syAsil(p).ll),
-    imza = A.map(syNo).join(';') + yon;
-  if (!SY.AY || SY.AY.imza !== imza) {
-    let G = [];
-    const n = A.length - 1;
-    for (let j = 0; j < n; j++) {
-      const i = yon === 'G' ? n - 1 - j : j, // varıştan geriye: ilk eksik bacakta kalır
-        k = bacakAnah(A[i], A[i + 1]),
-        g = (yon === 'D' && store.get(k + '<')) || store.get(k);
-      if (!Array.isArray(g) || g.length < 2) break;
-      G = yon === 'G' ? g.concat(G) : g.slice().reverse().concat(G);
-    }
-    SY.AY = { imza, D: G.length > 1 ? syDizin(G) : null };
-  }
-  const D = SY.AY.D;
+  const D = syAsilYol();
   if (!D || syPay(D, T) < 0.7) return null;
   const C = syBoy(T),
     y = syAci(T, C, C[C.length - 1]),
     K = syKollar(D, T[T.length - 1], SYK.cizgi).filter(k => syAciFark(k.y, y) < 50);
   return K.length ? { D, d: K.reduce((a, b) => (b.off < a.off ? b : a)).d } : null;
 }
+// Noktaların asıl yerlerinden (yol seçildiyse o yoldan, 394) geçen yolun dizini; bacakları telefonda yoksa null
+function syAsilYol() {
+  const A = PTS.map(p => syAsil(p).ll),
+    sec = (syKayit() || {}).S || '',
+    imza = A.map(syNo).join(';') + yon + sec;
+  if (!SY.AY || SY.AY.imza !== imza) {
+    let G = [];
+    const n = A.length - 1,
+      Y = scYerleri(A, sec, yon === 'D'); // yola çıkarken seçilen yol (394)
+    for (let j = 0; j < n; j++) {
+      const i = yon === 'G' ? n - 1 - j : j, // varıştan geriye: ilk eksik bacakta kalır
+        k = bacakAnah(A[i], A[i + 1]) + Y[i].map(v => '~' + syNo(v)).join(''),
+        g = (yon === 'D' && store.get(k + '<')) || store.get(k);
+      if (!Array.isArray(g) || g.length < 2) break;
+      G = yon === 'G' ? g.concat(G) : g.slice().reverse().concat(G);
+    }
+    SY.AY = { imza, D: G.length > 1 ? syDizin(G) : null };
+  }
+  return SY.AY.D;
+}
 // Çıkıştan varışa en kısa yol (dizin); bir kez istenir, alınamazsa null
 const syUclar = () => syNo(noktaYeri(0)) + ';' + syNo(noktaYeri(last()));
 async function syEnKisa() {
   const u = syUclar();
   if (!SY.DG || SY.DG.u !== u) {
-    const y = await syYolIste([noktaYeri(0), noktaYeri(last())], { agsiz: 1 });
+    // yol seçildiyse (394) servis susunca da bilinmelidir: seçilen yol bırakıldı sanılmasın
+    const y = await syYolIste([noktaYeri(0), noktaYeri(last())], { agsiz: (syKayit() || {}).S ? 0 : 1 });
     if (!y) return null;
     SY.DG = { u, g: y.g };
   }
@@ -1132,10 +1148,12 @@ async function syEnKisa() {
 }
 /* Araç en kısa yol dururken planın yolunu mu seçiyor: planın en kısa yoldan ayrı gittiği yerlerde, son 100 km'de en az 5 km planın yolundan
    gitmişse evet. Çevre yoluna sapınca plana dönecek sayılır; dönmediyse (SY.ek'ten sonra yeni kanıt yok) ya da en kısa yola çıktıysa hayır.
-   G: gidilen yol, T: çizgiden ayrıldıktan sonraki iz, D: güzergahın dizini */
-async function syPlanci(G, T, D) {
+   Yola çıkarken yol seçildiyse (sc, 394) kanıt aranmaz, en kısa yola çıkmamış olması yeter: yemek molasında ilçenin içinde dolaşan aracın yolu
+   ikinci bakışta en kısa yola kayıyordu. G: gidilen yol, T: çizgiden ayrıldıktan sonraki iz, D: güzergahın dizini */
+async function syPlanci(G, T, D, sc) {
   const K = await syEnKisa();
   if (!K || syPay(K, T) > 0.5) return false;
+  if (sc) return true;
   const B = syB(),
     pl = B && B.y === yon && Array.isArray(B.pl) && B.pl.length > 1 ? B.pl : null,
     P = pl ? (SY.PD && SY.PD.G === pl ? SY.PD : (SY.PD = syDizin(pl))) : D,
@@ -1273,8 +1291,12 @@ function syUygula(S, C, sNow, arac, tNow, tAyr, hz, m) {
   syPlanYaz(tAyr);
   const g = CFG.n.gy,
     B = SY.B,
-    y0 = g[yon].y;
+    y0 = g[yon].y,
+    b0 = g.B;
   g[yon].y = Math.round(C[C.length - 1]);
+  // seçilen yol bırakıldı mı: sonraki intikalin yolu ona göredir (394)
+  if (g.S && scBirakti(S, C)) g.B = 1;
+  else delete g.B;
   if (Object.keys(yer).length) {
     g.P = JSON.stringify(yer);
     if (g.P.length > 15000) {
@@ -1312,7 +1334,7 @@ function syUygula(S, C, sNow, arac, tNow, tAyr, hz, m) {
     hzcSifirla();
     KC.t = 0;
     KC.d = null;
-    if (Math.abs(g[yon].y - y0) >= 1000) syNotYaz();
+    if (Math.abs(g[yon].y - y0) >= 1000 || g.B !== b0) syNotYaz();
   }
   // takip yeni çizgide aracın bulunduğu yerden sürer
   const r = projeSurekli(arac, Math.min(sNow, CUM[CUM.length - 1]));
@@ -1368,9 +1390,16 @@ async function syUyarla(tAyr, donmus) {
     if (!gid || !gecerli()) return;
     const as = donmus ? { D, d: Math.max(gid.r, syBurada(ll)) } : syAsilYer(T),
       h = as ? null : await syDogrudan(ll, syGidis(), gid, D),
-      z = h && h.Z[0],
+      // yola çıkarken seçilen yol (394); önceki uyarlama güzergahı ondan ayırmış olabilir
+      sc = h && (syKayit() || {}).S ? syAsilYol() : null,
+      P = sc || D,
+      r0 = sc ? scAyrildi(gid.G, sc) : 0,
+      z = h && (sc ? syOrtak(h.A, h.AC, sc, r0, 1200) : h.Z)[0],
       // yeni yol planın yoluna kısa sürede dönüyor ve oradan sürüyor mu
-      don = !!z && z.a0 < SYK.uzun && (z.a1 - z.a0 >= SYK.kanit || z.a1 > h.top - 300) && (await syPlanci(gid.G, T, D));
+      doner = !!z && z.a0 < SYK.uzun && (z.a1 - z.a0 >= SYK.kanit || z.a1 > h.top - 300),
+      pl = (doner || !!sc) && (await syPlanci(gid.G, T, D, sc)),
+      don = doner && pl,
+      sec = sc && pl && !don ? await scDonus(ll, syGidis(), r0, sc) : null; // seçilen yola geri
     if (!gecerli()) return;
     if (as || h) {
       const S = gid.G.slice(),
@@ -1380,13 +1409,17 @@ async function syUyarla(tAyr, donmus) {
       else if (don) {
         SY.ek = sNow;
         syEkle(S, syDilim(h.A, h.AC, 0, z.a0));
-        syEkle(S, syDilim(D.G, D.C, z.r0, rTop));
+        syEkle(S, syDilim(P.G, P.C, z.r0, P.C[P.C.length - 1]));
+      } else if (sec) {
+        SY.ek = sNow;
+        syEkle(S, sec.g);
+        syEkle(S, syDilim(P.G, P.C, sec.r, P.C[P.C.length - 1]));
       } else syEkle(S, h.A);
       const C = syBoy(S);
       await guncel;
       if (!gecerli()) return;
       if (C[C.length - 1] < 2.5 * rTop + 50000) {
-        syUygula(S, C, sNow, ll, tNow, tAyr, as || don ? null : h.v, h && h.m);
+        syUygula(S, C, sNow, ll, tNow, tAyr, as || don || sec ? null : h.v, (sec || h || {}).m);
         tamam = 1;
       }
     }
@@ -1684,6 +1717,8 @@ async function syBicimBul() {
       }
       return b;
     }, 0);
+  V = V.concat(scKalan(D, ters)).sort((a, b) => a.r - b.r); // yola çıkarken seçilen yolun yerleri (394)
+  const enCok = V.length + 40;
   for (let t = 0; t < 4; t++) {
     const A = N.concat(V).sort((a, b) => a.r - b.r),
       y = await syYolIste([yer(0)].concat(A.map(a => a.ll)).concat([yer(n)]), { hv: A.map(a => a.y), agsiz: 1 });
@@ -1699,7 +1734,7 @@ async function syBicimBul() {
         .map(({ b }) => syDuzYer(D, b.r0, b.r1))
         .filter(r => N.concat(kal).every(v => Math.abs(v.r - r) > 3000))
         .map(ara);
-    if ((!ek.length && kal.length === V.length) || kal.length + ek.length > 40) break;
+    if ((!ek.length && kal.length === V.length) || kal.length + ek.length > enCok) break;
     V = kal.concat(ek);
   }
   const Y = {};
@@ -1711,6 +1746,7 @@ async function syBicimBul() {
       L_ = (Y[no] = Y[no] || []);
     L_[yon === 'G' ? 'push' : 'unshift']([...sy5(v.ll), Math.round(v.y + ters) % 360]);
   });
+  for (const no in Y) Y[no] = scSeyrelt(Y[no]);
   return Object.keys(Y).length ? JSON.stringify(Y) : '';
 }
 // İntikali yürüten telefon: çizgi gidilen yola uyarlandıkça biçimi bir kez bulunur, değiştiyse nota yazılır
@@ -1743,12 +1779,12 @@ function syBicimGeldi() {
   rotaArkadaTamamla();
   if (watchId == null && syBicim() && syYon()) syBildir('Araç başka yoldan gidiyor; güzergah o yola göre güncellendi');
 }
-// Önceki gidişin biçimi bırakılır
+/* Yeni intikal: önceki gidişin biçimi bırakılır; küçük bir sapmanın kaydırdığı noktalar yerine döner, seçilen yolun biçimi (394) bu yön için
+   yeniden yazılır */
 function syBicimSil() {
-  const g = syKayit();
-  if (!g || !g.Y) return;
-  delete g.Y;
-  if (!Object.keys(g).length) delete CFG.n.gy;
+  const yaz_ = SY.yaz;
+  SY.yaz = 0;
+  if (scGeriKoy() || (!scYaz(1) && !yaz_)) return;
   nbDegisti();
   syBicimGeldi();
 }

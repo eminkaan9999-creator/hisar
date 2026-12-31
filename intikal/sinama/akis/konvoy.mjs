@@ -1,8 +1,8 @@
 // konvoy alanı sınaması (sahte sunucu, birden çok telefon):
 //   hiznot   bilgi notu metni v220 ile bayt bayt aynı (sabit örnek kayıtlar + v220 işlevleri)
 //   durum    konvoy durumu ve hız ihlalleri pencerelerinin hata / yükleniyor / boş durumları; kayıt yokken tekrar oynatma
-//   hizli    hızlı konvoy: konum bekleniyor / alınamadı, haritadan seçim bandı (geri tuşu), varış ve ara durak, başlat,
-//            izleme ve araç davet linkleri
+//   hizli    hızlı konvoy: varış araması, haritadan seçim bandı (geri tuşu), konum bekleniyor / alınamadı / sonradan gelir, ara durak,
+//            araç satırı, başlat, izleme ve araç davet linkleri (yol seçimi: gidilen-yol.mjs yolsec)
 //   arac     ikinci telefon davet linkiyle araç olarak katılır (araç tipi seçici, hata), araç bilgisini düzenler; ana araçta
 //            konvoy özeti, harita işareti, araç ayrıntısı, durum sorma
 //   kd       konvoy durumu: 4 araç (biri geride, biri önde ve aralık açık, biri 11 dk'dır sessiz); uyarı şeridi; yalnız değişen
@@ -61,6 +61,9 @@ import {
   metin,
   metinL,
   planlarAc,
+  yerSec,
+  hizliYollar,
+  hizliArac,
   kareSay,
   tasmaYok,
   v220Cikar,
@@ -393,67 +396,75 @@ async function hizliBolumu(dunya) {
     H = KONVOY.hizli,
     { sunucu, kanal } = dunya;
   sunucu.dis.yerler.push({ ad: 'Akpınar', il: 'Karasu', ilce: 'Akpınar', tur: 'town', ll: AKPINAR });
+  // ekran varış aramasıyla açılır: çıkış hep bulunulan yerdir ("Konumunuz" satırı yok), yer haritadan da seçilir
   await menuSec(A, MENU.hizliKonvoy);
-  await p.waitForSelector(H.pencere + '.open');
-  // konum henüz yok: bekleniyor, 12 sn sonra alınamadı
-  await p.waitForFunction(() => /GPS konumu alınıyor/.test(document.getElementById('hzNrAlt').textContent));
-  await ekran(A, 'hizli-konum-bekliyor');
-  await p.waitForFunction(() => /Konum alınamadı/.test(document.getElementById('hzNrAlt').textContent), null, { timeout: 20000 });
-  await ekran(A, 'hizli-konum-yok');
-  // konum gelir; yenile ile çıkış yeri bulunur (güzergahın ilk noktası)
-  await A.konumAyarla(CINARLI[0], CINARLI[1]);
-  await p.click('#hzNrYenile');
-  await p.waitForFunction(() => document.getElementById('hzNrAd').textContent === 'Çınarlı', null, { timeout: 15000 });
-  dogrula(/Kontrol noktası/.test(await metin(A, '#hzNrAlt')), 'çıkış yeri ayrıntısı: ' + (await metin(A, '#hzNrAlt')));
+  await p.waitForSelector(H.ekran);
+  await p.waitForSelector('#ovAra.open');
+  dogrula((await metin(A, '#araBaslik')) === 'Varış noktası', 'arama varışı sormalı: ' + (await metin(A, '#araBaslik')));
+  await p.waitForFunction(() => /Haritadan seç/.test(document.getElementById('mAraSon').textContent));
+  dogrula(!/Konumunuz/.test(await metin(A, '#mAraSon')), 'varışa "Konumunuz" önerilmemeli');
+  await ekran(A, 'hizli-varis');
+  // vazgeçilince ekran durur; ana düğme varışı seçtirir, kaydedilecek bir şey yoktur
+  await geri(A);
+  await p.waitForSelector('#ovAra:not(.open)', { state: 'attached' });
+  dogrula((await metin(A, H.basla)) === 'Varış yerini seç', 'varış yokken ana düğme: ' + (await metin(A, H.basla)));
+  dogrula(await p.locator(H.kaydet).isDisabled(), 'varış yokken "Kaydet" kapalı olmalı');
   await ekran(A, 'hizli-bos');
-  // varışı haritadan seç: pencere kapanır, başlığın altında yönerge bandı (ortak .bant); Android geri tuşu pencereye döndürür
-  await p.click(H.haritaVaris);
-  await p.waitForSelector(H.bant + '.bant.acik');
-  dogrula(!(await p.locator(H.pencere + '.open').count()), 'haritadan seçerken pencere kapalı olmalı');
+  // varışı haritadan seç: harita boş durur, üstte yönerge bandı (ortak .bant); Android geri tuşu aramaya döndürür
+  const haritadan = async () => {
+    await p.locator('#mAraSon .satir', { hasText: 'Haritadan seç' }).click();
+    await p.waitForSelector(H.bant + '.bant.acik');
+  };
+  await p.click(H.basla);
+  await p.waitForSelector('#ovAra.open');
+  await haritadan();
   const kalan = await p.evaluate(() =>
-    ['panel', 'hrtCubuk', 'altNav', 'fAsist', 'yolBant'].filter(i => document.getElementById(i).getClientRects().length)
+    ['panel', 'hrtCubuk', 'altNav', 'fAsist', 'yolBant', 'ytUst', 'ytAlt'].filter(i => document.getElementById(i).getClientRects().length)
   );
   dogrula(!kalan.length, 'haritadan seçerken harita boş durmalı: ' + kalan.join(', '));
   dogrula(/varış noktası/.test(await metin(A, H.bant)), 'bant metni');
   await ekran(A, 'hizli-harita-bant');
   await geri(A);
-  await p.waitForSelector(H.pencere + '.open');
+  await p.waitForSelector('#ovAra.open');
   dogrula(await p.locator(H.bant).isHidden(), 'geri tuşundan sonra bant kapanmalı');
-  // haritaya dokunarak varış seçilir, sonra kaldırılır
-  await p.click(H.haritaVaris);
-  await p.waitForSelector(H.bant + '.acik');
+  // haritaya dokununca o yer varış olur. Konum henüz yok: bekleniyor, 12 sn sonra alınamadı
+  await haritadan();
   const k = await p.locator('#map').boundingBox();
   await p.mouse.click(k.x + k.width / 2, k.y + k.height * 0.6);
-  await p.waitForSelector(H.pencere + '.open', { timeout: 15000 });
-  await p.waitForSelector(H.varis + ':not([hidden])');
+  await p.waitForSelector(H.ekran, { timeout: 15000 });
   dogrula(await p.locator(H.bant).isHidden(), 'seçimden sonra bant kapanmalı');
-  await p.click(H.varis + ' [data-is="var-sil"]');
-  await p.waitForSelector(H.varis + '[hidden]', { state: 'attached' });
-  // varış seçmeden başlat → uyarı
-  await p.click(H.basla);
-  await p.waitForFunction(() => /Varış yerini seçin/.test(document.getElementById('hzUy').textContent));
-  await ekran(A, 'hizli-hata');
-  // varış: arama
-  await p.fill(H.nereye, 'Yeşiltepe');
-  await p.locator(H.sonuc, { hasText: 'Yeşiltepe' }).first().waitFor({ timeout: 15000 });
+  dogrula((await p.$$eval(H.noktalar, L => L.map(x => x.textContent)))[1], 'haritadan seçilen yerin adı yazmalı');
+  await p.waitForFunction(() => /Konumunuz alınıyor/.test(document.getElementById('ytOzet').textContent));
+  await ekran(A, 'hizli-konum-bekliyor');
+  await p.waitForFunction(() => /Konumunuz alınamadı/.test(document.getElementById('ytOzet').textContent), null, { timeout: 20000 });
+  await ekran(A, 'hizli-konum-yok');
+  // konum gelince yol kendiliğinden hesaplanır, çıkışın adı yazar (güzergahın ilk noktası)
+  await A.konumAyarla(CINARLI[0], CINARLI[1]);
+  await p.waitForSelector(H.yol, { timeout: 20000 });
+  await p.waitForFunction(s => document.querySelector(s).textContent === 'Konumunuz · Çınarlı', H.cikis, { timeout: 15000 });
+  // varış satırına dokununca yeniden aranır
+  await p.click('#ytNok [data-is="sec"][data-no="1"]');
+  await p.waitForSelector('#ovAra.open');
+  await p.fill('#mAra', 'Yeşiltepe');
+  await p.locator('#mAraSon [data-is="sec"]', { hasText: 'Yeşiltepe' }).first().waitFor({ timeout: 15000 });
   await ekran(A, 'hizli-arama');
-  await p.locator(H.sonuc, { hasText: 'Yeşiltepe' }).first().click();
-  await p.waitForFunction(() => {
-    const e = document.getElementById('hzVarSec');
-    return !e.hidden && /Yeşiltepe/.test(e.textContent);
-  });
-  dogrula(!(await p.textContent('#hzUy')).trim(), 'varış seçilince uyarı kalkmalı');
-  // ara durak
-  await p.click(H.araEkle);
-  await p.waitForFunction(() => document.getElementById('hzNereyeAd').textContent === 'Ara durak');
-  await p.fill(H.nereye, 'Akpınar');
-  await p.locator(H.sonuc, { hasText: 'Akpınar' }).first().click({ timeout: 15000 });
-  await p.waitForFunction(() => /Ara durak 1\s*Akpınar/.test(document.getElementById('hzAraList').innerText));
-  await p.selectOption(H.tip, 'Transit');
-  await p.fill(H.plaka, '06 abc 123');
-  await p.fill(H.personel, '12');
+  await yerSec(A, 'Yeşiltepe');
+  await p.waitForFunction(s => /Yeşiltepe/.test([...document.querySelectorAll(s)].pop().textContent), H.noktalar);
+  // ara durak; "✕" kaldırır
+  for (const son of [false, true]) {
+    await p.click(H.durakEkle);
+    await yerSec(A, 'Akpınar');
+    await p.waitForFunction(s => [...document.querySelectorAll(s)].map(x => x.textContent)[1] === 'Akpınar', H.noktalar);
+    if (son) break;
+    await p.click(H.durakSil);
+    await p.waitForFunction(s => document.querySelectorAll(s).length === 2, H.noktalar);
+  }
+  await hizliYollar(A);
+  await hizliArac(A, { tip: 'Transit', plaka: '06 abc 123', personel: '12' });
+  dogrula((await metin(A, '#ytAracAlt')) === 'Transit · 06 ABC 123 · 12 personel', 'araç satırı: ' + (await metin(A, '#ytAracAlt')));
   await ekran(A, 'hizli-dolu');
-  await tasmaYok(A, '#ovHizli .sheet', 'hızlı konvoy penceresi');
+  await tasmaYok(A, '#ytAlt', 'hızlı konvoyun alt parçası');
+  await tasmaYok(A, '#ytUst', 'hızlı konvoyun noktaları');
   // başlat: önceki güzergah plana saklanır, yeni güzergah yayılır, sayfa yenilenir, takip başlar. İntikalin kimliği (kuruluş anı, 150 gzSurum)
   // 15 dakika öncesidir: kd bölümündeki 11 dakikadır susan araç önceki intikalden kalmış sayılmasın
   await p.evaluate(() => {

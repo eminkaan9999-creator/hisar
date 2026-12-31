@@ -42,7 +42,6 @@ $('arcListeAna').addEventListener('click', e => {
   if (e.target.closest('[data-is="kd"]')) kdAc();
 });
 // hızlı konvoy
-$('ovHizli').addEventListener('click', hizliTik);
 $('hzPaylasIzle').addEventListener('click', hizliIzlemePaylas);
 $('hzPaylasArac').addEventListener('click', aracDavet);
 $('hzBantX').addEventListener('click', hzHaritaVazgec);

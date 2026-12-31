@@ -484,8 +484,12 @@ async function uzakIsle(txt, sunucuT, al) {
     IZ.son = 0; // yeni intikalin izi başından okunur (230)
   }
   if (!eski) prog = pp;
+  const bicim0 = syBicim();
   gecilen = new Set(o.g);
   EV = o.e || [];
+  /* aracın gittiği yolun kaydı ancak bu intikalin hareketi bilinince geçerlidir (393 syYon): kayıt hareketten önce okunduysa (uygulama yolda
+     açıldı, konvoya yolda katılındı) çizgi seçilen yolda kalıyor, arkadaki araca boşuna "rota dışı" deniyordu */
+  if (syBicim() !== bicim0) setTimeout(syBicimGeldi, 0);
   if (Array.isArray(o.it)) {
     IT = o.it;
     SIL = o.sil || SIL;

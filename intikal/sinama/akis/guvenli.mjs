@@ -33,7 +33,10 @@ import {
   menuSec,
   intikalDurdur,
   ORNEK_NOKTALAR,
-  uygulamaKoku
+  uygulamaKoku,
+  yerSec,
+  hizliYollar,
+  hizliArac
 } from '../dunya.mjs';
 
 const arg = ad => {
@@ -742,24 +745,24 @@ try {
       .sort((x, y) => x.d - y.d)[0].ad
   };
   await menuSec(Z, 'bHizli');
-  await z.waitForSelector('#ovHizli.open');
-  await z.waitForFunction(() => !/^(|Bulunduğum yer)$/.test(document.getElementById('hzNrAd').textContent), null, { timeout: 30000 });
-  const cikis = await sayfa(Z, () => document.getElementById('hzNrAd').textContent);
-  yaz('hızlı konvoy: çıkışın adı uydu açıkken de bulunur', !!hedef.cikis && cikis === hedef.cikis, JSON.stringify({ cikis, hedef }));
-  await z.fill('#hzNereye', hedef.varis);
-  const bulundu = await z
-    .locator('#hzNereyeK [data-yr-i]', { hasText: hedef.varis })
-    .first()
-    .click({ timeout: 30000 })
+  const bulundu = await yerSec(Z, hedef.varis)
     .then(() => true)
     .catch(() => false);
   yaz(
     'hızlı konvoy: varış yeri güvenli modda aranır ve bulunur',
     bulundu,
-    await sayfa(Z, () => document.getElementById('hzNereyeK').textContent)
+    await sayfa(Z, () => document.getElementById('mAraSon').textContent.slice(0, 200))
   );
-  await z.selectOption('#hzTip', 'Transit');
-  await Z.yenilenmeBekle(() => z.click('#hzBasla'));
+  const yollar = await hizliYollar(Z, 60000);
+  yaz('hızlı konvoy: yollar telefondaki yol ağıyla bulunur', yollar.length > 0 && /km/.test(yollar[0]), JSON.stringify(yollar));
+  const cikis = await sayfa(Z, () => document.querySelector('#ytNok .yt-alan').textContent);
+  yaz(
+    'hızlı konvoy: çıkışın adı uydu açıkken de bulunur',
+    !!hedef.cikis && cikis === 'Konumunuz · ' + hedef.cikis,
+    JSON.stringify({ cikis, hedef })
+  );
+  await hizliArac(Z, { tip: 'Transit' });
+  await Z.yenilenmeBekle(() => z.click('#ytGit'));
   await z.waitForSelector('#ovHizliOk.open', { timeout: 30000 });
   const n = (await Z.depoOku('it_cfg')).n;
   yaz(

@@ -233,6 +233,7 @@ body.yolYerVar .ara-cipler > [data-yol] {
   padding: var(--b1) var(--kenar) var(--b4);
   overflow-y: auto;
   overscroll-behavior: none;
+  container-type: inline-size;
 }
 .yt-sure {
   display: flex;
@@ -254,6 +255,133 @@ body.yolYerVar .ara-cipler > [data-yol] {
 }
 .yt-durak {
   margin-top: var(--b2);
+}
+/* hızlı konvoy (310): yol seçenekleri iki satırdır, seçilinin onay imi hep yerindedir; araç satırı, "Kaydet" ve "Yola çık" kaymaz */
+body.ytKon #ytSw {
+  visibility: hidden;
+}
+.yt-sec {
+  min-height: 60px;
+  padding: 7px var(--b3);
+}
+.yt-sec > .ik {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--vurgu);
+  visibility: hidden;
+}
+.yt-sec.secili > .ik {
+  visibility: visible;
+}
+.yt-sec-ust {
+  display: flex;
+  align-items: baseline;
+  gap: var(--b2);
+  font-size: var(--y15);
+  color: var(--yazi-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.yt-sec-ust > b {
+  font-size: var(--y17);
+  font-weight: 700;
+  color: var(--yazi);
+}
+.yt-sec-ust > small {
+  margin-left: auto;
+  font-size: inherit;
+}
+.yt-sec-ust i {
+  font-style: normal;
+}
+.yt-sec-alt {
+  display: flex;
+  align-items: center;
+  gap: var(--b2);
+}
+.yt-sec-alt > .satir-alt {
+  flex: 1 1 auto;
+}
+.yt-sec-alt > .etiket {
+  min-height: 18px;
+  padding: 0 6px;
+}
+/* dar yerde (yatay, küçük telefon) uzunluk alt satırın başına iner, daha darında "varış" sözü yazılmaz: saat onay iminin altına giriyordu */
+@container (max-width: 354px) {
+  .yt-sec > .satir-govde {
+    flex-flow: row wrap;
+    align-items: baseline;
+    column-gap: var(--b2);
+  }
+  .yt-sec-ust,
+  .yt-sec-alt {
+    display: contents;
+  }
+  .yt-sec-ust > small {
+    order: 1;
+  }
+  .yt-sec > .satir-govde::after {
+    content: '';
+    order: 2;
+    flex: 0 0 100%;
+  }
+  .yt-sec-ust > span {
+    order: 3;
+    margin-right: calc(var(--b1) * -1);
+    font-size: var(--y13);
+  }
+  .yt-sec-ust > span::after {
+    content: ' ·';
+  }
+  .yt-sec-alt > .satir-alt {
+    order: 4;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .yt-sec-alt > .etiket {
+    order: 5;
+  }
+}
+@container (max-width: 284px) {
+  .yt-sec-ust i {
+    display: none;
+  }
+}
+/* küçük iPhone yatayken on saatten uzun yol ve ertesi güne düşen varış yan yana sığmıyor, satır uzuyordu */
+@container (max-width: 250px) {
+  .yt-sec-ust > b {
+    font-size: var(--y15);
+  }
+  .yt-sec-ust > small {
+    font-size: var(--y13);
+  }
+}
+.yt-kaba .yt-bos {
+  visibility: hidden;
+}
+.yt-kaba {
+  margin-bottom: var(--b2);
+}
+.yt-kaba .dugme {
+  display: flex;
+  margin: var(--b1) 0 calc(var(--b2) * -1) calc(var(--b3) * -1);
+}
+.yt-dip {
+  flex: none;
+  width: 100%;
+  max-width: var(--pencere-en);
+  margin-inline: auto;
+  border-top: 1px solid var(--cizgi);
+}
+.yt-dip > .satir {
+  background: none;
+}
+.yt-dip > .eylemler {
+  padding: var(--b1) var(--kenar) var(--b3);
+}
+.yt-dip #ytGit {
+  flex-grow: 2;
 }
 
 /* ───────────── Yol tarifi yürürken: üstte sıradaki dönüş (satırı sürüş bandınınkidir, 31 .yb-yon; dokusu da). Altta güzergah satırının yerinde

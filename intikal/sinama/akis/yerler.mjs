@@ -1300,8 +1300,8 @@ async function yolTarifiBolumu(dunya, A, B) {
   await p.click('#ytSw');
   await p.waitForFunction(() => /Bağlantı yok/.test(document.getElementById('ytOzet').textContent));
   await resim(A, 'yol-tarifi', 'cevrimdisi');
+  // bağlantı gelince yol kendiliğinden hesaplanır (v267; önceden "Yeniden dene"ye basmak gerekiyordu)
   await A.context.setOffline(false);
-  await p.click('#ytOzet [data-is="yeniden"]');
   await p.waitForSelector('#ytOzet .yt-sure', { timeout: 20000 });
   // geri tuşu yol tarifini kapatır
   await p.evaluate(

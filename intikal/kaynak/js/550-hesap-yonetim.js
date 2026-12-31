@@ -1,5 +1,5 @@
 // ===== Yönetim (yalnız kurucu): kim neyi görür, birlik yapısı, onay yetkisi =====
-// Listede menüdeki adlar görünür (MENU_AD, 560); buradaki ad yalnız yedektir
+// Listede menüdeki adlar görünür (MENU_AD, 560); buradaki ad yalnız yedektir (duruma göre ad değiştiren rapor, 202, dışında)
 const YON_OGE = [
   ['bFit', 'Tüm güzergah'],
   ['bFollow', 'Aracı takip et'],
@@ -8,7 +8,7 @@ const YON_OGE = [
   ['bYt', 'Yol tarifi'],
   ['bPoi', 'Haritadaki yerler (süzgeç)'],
   ['bDuzenle', 'Güzergah ve araçlar'],
-  ['bRapor', 'İntikal raporu (PDF)'],
+  ['bRapor', 'İntikal raporu ve çizelgesi'],
   ['bAyar', 'Bilgi notu biçimi'],
   ['bSes', 'Sesli uyarı'],
   ['bIzl', 'Hesaplar ve izleyenler'],
@@ -86,7 +86,7 @@ function yonGorCiz() {
         '<label class="satir sikisik yon-oge" data-id="' +
         id +
         '"><span class="satir-govde"><span class="satir-ad">' +
-        esc(MENU_AD[id] || ad) +
+        esc((id !== 'bRapor' && MENU_AD[id]) || ad) +
         '</span>' +
         (id === 'bIzl' ? '<span class="satir-alt">Onay yetkilileri her durumda görür</span>' : '') +
         '</span><select class="girdi dar' +

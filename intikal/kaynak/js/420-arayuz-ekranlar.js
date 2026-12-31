@@ -370,12 +370,10 @@ function plHaritaBitir() {
   plOnizle();
 }
 // Haritaya dokunulan yeri plana ekler (ad: yakındaki yerleşim)
-async function plHaritadanEkle(ll) {
+async function plHaritadanEkle(ll, adi) {
   const p = PL.ak;
-  const ad = ((await yerAdi(ll, 12, ['town', 'city', 'county', 'village'])) || 'Nokta ' + (p.n.length + 1)).replace(
-    / (İlçesi|Merkez)$/,
-    ''
-  );
+  const ad =
+    adi || ((await yerAdi(ll, 12, ['town', 'city', 'county', 'village'])) || 'Nokta ' + (p.n.length + 1)).replace(/ (İlçesi|Merkez)$/, '');
   if (PL.ak !== p) return;
   plNoktaEkle(ll, ad);
   PL.bantMetin = 'Eklendi: ' + ad + ' · ' + p.n.length + ' nokta';
@@ -420,19 +418,29 @@ function plOnizle() {
     );
   } catch (_) {}
   if (p.n.length < 2) return;
-  const ks = p.n.map(x => (+x.ll[1]).toFixed(5) + ',' + (+x.ll[0]).toFixed(5)).join(';');
+  // yola çıkarken seçilen yol (394) kayıtlıysa önizleme de o yoldan geçer
+  const Q = scSira(
+      p.n.map(x => [+x.ll[0], +x.ll[1]]),
+      p.yol
+    ),
+    ks = Q.map(q => q[1].toFixed(5) + ',' + q[0].toFixed(5)).join(';');
   PL.osrm = ks;
   PL.osrmZ = setTimeout(async () => {
     try {
       // güvenli modda yol servisine istek gitmez (001): yol telefonda hesaplanır (515); servis yanıt vermeyince de öyle (v262)
       let j = null;
       if (await yolServisVar())
-        try {
-          j = await gzrGetir('https://router.project-osrm.org/route/v1/driving/' + ks + '?overview=simplified&geometries=geojson', 10000);
-        } catch (e) {
-          yolServisSustu(e);
-        }
-      if (yaGerek(j) && (GUV || (await syAgVar()))) j = await yaYol(p.n.map(x => x.ll));
+        for (const y of Q.length > p.n.length ? ['&bearings=' + Q.map(q => (q[2] == null ? '' : q[2] + ',45')).join(';'), ''] : [''])
+          try {
+            j = await gzrGetir(
+              'https://router.project-osrm.org/route/v1/driving/' + ks + '?overview=simplified&geometries=geojson' + y,
+              10000
+            );
+            break;
+          } catch (e) {
+            if (yolServisSustu(e)) break;
+          }
+      if (yaGerek(j) && (GUV || (await syAgVar()))) j = await yaYol(Q, { yon: Q.map(q => q[2]) });
       const rt = j && j.routes && j.routes[0];
       if (PL.osrm !== ks || !PL.ly || !rt || !rt.geometry || !Array.isArray(rt.geometry.coordinates)) return;
       const renk = getComputedStyle(document.documentElement).getPropertyValue('--altin').trim();
@@ -508,6 +516,14 @@ async function plUygula(p, sessiz) {
     );
   }
   if (p.hz) n.hz = 1; // hızlı konvoy izin beklemeden kurulur: araçları "izinsiz hareket" sayılmaz (670)
+  if (scOku(p.yol)) {
+    // yola çıkarken seçilen yol (394)
+    const Y = scDagit(
+      P.map(x => [x[4], x[5]]),
+      p.yol
+    );
+    n.gy = Y ? { S: p.yol, Y } : { S: p.yol };
+  }
   /* bu telefon o konvoyu izliyor: izleme bölünmez, plan burada da bekler (v259: yarınki plan yüklenince izlenen konvoy ekrandan kalkıyor,
      yürütenin telefonu kilitliyse geri gelmiyordu) */
   if (yolda && CS.izle) {
@@ -534,7 +550,8 @@ async function plUygula(p, sessiz) {
   n.iid = n.nv = CFG.pv;
   store.set('it_cfg', CFG);
   store.set('it_yon', 'G');
-  ycnKoy([P[0][4], P[0][5]], p.hz ? 'ben' : '', Date.now() - (p.t || Date.now()) > 12 * 3600e3); // hızlı konvoyun çıkışı bulunulan yerdir (392)
+  // hızlı konvoyun çıkışı bulunulan yerdir (392)
+  ycnKoy([P[0][4], P[0][5]], p.hz ? 'ben' : '', Date.now() - (p.t || Date.now()) > 12 * 3600e3, p.dog);
   NB.kirli = false;
   store.del('it_nbKirli');
   ['G', 'D'].forEach(y => {
@@ -545,8 +562,9 @@ async function plUygula(p, sessiz) {
   syBirak();
   /* gönderilemezse bekleyen olarak işaretli kalır: yenilenen uygulama bağlantı gelince yeniden gönderir */
   gzBekleYaz(CFG.pv);
+  if (sessiz) toast('Konvoy hazırlanıyor…');
   if (await gzGonder(gzOncEkle({ pv: CFG.pv, pts: P, n }, yolda))) gzBekleYaz(0);
-  toast(sessiz ? 'Konvoy hazırlanıyor…' : 'Plan uygulandı, uygulama yenileniyor…');
+  if (!sessiz) toast('Plan uygulandı, uygulama yenileniyor…');
   if (pencereAcikMi('ovPlan')) pencereKapat('ovPlan');
   setTimeout(() => yenile(), 900);
 }
@@ -830,5 +848,5 @@ $('ovPlan').addEventListener('pencere:kapandi', () => {
   plTemizle();
 });
 map.on('click', e => {
-  if (PL.ekle && PL.ak) plHaritadanEkle([e.latlng.lat, e.latlng.lng]);
+  if (PL.ekle && PL.ak) plHaritadanEkle([e.latlng.lat, e.latlng.lng], e.ad);
 });

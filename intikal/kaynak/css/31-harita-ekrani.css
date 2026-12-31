@@ -87,7 +87,7 @@ body.kesik .yol-bant-govde>span{font-size:var(--y15)}
 body.yerAcik .ses-kure{visibility:hidden}
 body.yerAcik .panel{display:none}
 /* haritadan yer seçilirken (varış, durak, ölçme) harita bütün ekrandır; yönerge üstte durur (440 haritaSecYaz) */
-body.haritaSec :is(.panel,.gezinme,.hrt-cubuk,.yol-bant,.ses-kure){display:none!important}
+body.haritaSec :is(.panel,.gezinme,.hrt-cubuk,.yol-bant,.ses-kure,.yt-ust,.yt-alt){display:none!important}
 /* yönerge tek satırdır: solda yazı, sağda düğmesi */
 :is(#hzBant,#plBant).acik{display:flex;align-items:center;gap:var(--b3)}
 :is(#hzBant,#plBant)>span{flex:1 1 0;min-width:0}

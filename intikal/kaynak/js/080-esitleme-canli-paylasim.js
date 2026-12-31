@@ -72,16 +72,17 @@ function durumYuku(tam, ek) {
     p: Math.round(prog),
     g: [...gecilen],
     e: EV,
+    // yolu daha hesaplanıyorsa (100) düz çizginin uzunluğu gitmez: izleyen kendi hesapladığını yazar
     kk: (() => {
       try {
-        return Math.round(kalanYol(CUM[CUM.length - 1]));
+        return kalanBekler() ? null : Math.round(kalanYol(CUM[CUM.length - 1]));
       } catch (_) {
         return null;
       }
     })(),
     va: (() => {
       try {
-        return Math.round(eta(last()));
+        return kalanBekler() ? null : Math.round(eta(last()));
       } catch (_) {
         return null;
       }

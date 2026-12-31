@@ -92,8 +92,12 @@ function rotaKatmanUygula() {
     try {
       if (gizli && (pencereAcikMi('ovDz') || DZ.surukle || DZ.sec)) gizli = false;
     } catch (_) {}
-    if (gizli === RC.rotaGizli) return;
+    // hızlı konvoyun yolu seçilirken (510) yüklü güzergah da kalkar; aramada noktaları yine önerilir (520 rotaGorunur)
+    const kon = document.body.classList.contains('ytKon');
+    if (gizli === RC.rotaGizli && kon === RC.rotaKon) return;
     RC.rotaGizli = gizli;
+    RC.rotaKon = kon;
+    gizli = gizli || kon;
     const kat = [lyGolge, lyCase, lyPasG, lyUcC, lyRem, lyPas, lyUc].concat(typeof pins !== 'undefined' ? pins : []);
     kat.forEach(l => {
       if (gizli) {
@@ -346,6 +350,7 @@ try {
       yazi($('nhV'), eski ? '–' : String(isFinite(v) ? (v < 3 ? 0 : v) : 0));
       yazi($('navHiz').querySelector('small'), ar || watchId != null ? 'km/sa' : 'konvoy');
       hizRenk(eski ? 0 : v, hzSinir());
+      if (kalanBekler()) return; // 100: yol hesaplanıyor
       const tot = CUM[CUM.length - 1],
         kal = kalanYol(tot);
       yazi($('neKm'), km(kal));

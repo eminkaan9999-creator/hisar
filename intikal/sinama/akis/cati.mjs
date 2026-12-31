@@ -900,7 +900,7 @@ try {
       'selam: ' + JSON.stringify(selam)
     );
     dogrula(
-      (await kutular(A)).join() === 'Konvoy,Bilgi notu,Mesajlar,Konaklama,Akaryakıt,Yol tarifi,Rapor,Tümü',
+      (await kutular(A)).join() === 'Konvoy,Bilgi notu,Mesajlar,Konaklama,Akaryakıt,Yol tarifi,Çizelge,Tümü',
       'ana ekranın kutuları: ' + (await kutular(A)).join()
     );
     // kutu kendi penceresini açar, kapanınca ana ekrana dönülür

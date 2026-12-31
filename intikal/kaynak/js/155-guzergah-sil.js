@@ -23,7 +23,7 @@ function gzSilik() {
 /* Güzergahı bu telefondan kaldırır; uygulama yeniden açılınca da aynı ekran gelir (730 basla). o: başka telefonda silinen satır (verilmezse bu
    telefonda siliniyor: yeni sürüm alır) */
 function gzBosalt(o) {
-  const eski = PTS;
+  const eski = plEsler(PTS);
   if (DZ.surukle) dzSurukleDegis(false);
   DZ.taslak = null;
   DZ.kirli = false;
@@ -223,7 +223,7 @@ async function gzSil(b) {
       toast('Bu arada başka telefonda kurulan güzergah yüklendi. Silmek için yeniden dokunun');
       return false;
     }
-    if (kopya) plKopyaSil(P, plKopyaId());
+    if (kopya) plKopyaSil(plEsler(P), plKopyaId());
     // sonradan kurulan intikal bekliyor: yalnız buradaki (biten) intikal silinir, o yüklenir
     if (GZ.bekKayit) {
       gzBosalt();

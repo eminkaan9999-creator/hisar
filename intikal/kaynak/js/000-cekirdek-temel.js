@@ -600,7 +600,11 @@ function saatGun(t, an) {
   return (g ? g + ' ' : '') + hm(t);
 }
 function saatTarih(t, an) {
-  return (gunFarki(t, an) ? new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) + ' ' : '') + hm(t);
+  return (gunFarki(t, an) ? gunKisa(t) + ' ' : '') + hm(t);
+}
+// "23 Ara"
+function gunKisa(t) {
+  return new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
 }
 // "23 Aralık 2026" (bilgi notu)
 function gunUzun(t) {

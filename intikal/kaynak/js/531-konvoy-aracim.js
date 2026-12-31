@@ -225,5 +225,5 @@ document.addEventListener('visibilitychange', () => {
 });
 // Kendi aracının resmine dokununca
 bus.on('click', () => {
-  if (watchId != null) aracimAc();
+  if (!haritaSecimi(bus) && watchId != null) aracimAc();
 });

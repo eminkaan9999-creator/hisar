@@ -173,8 +173,8 @@ async function basla() {
   setupYon();
   if (PTS.length < 2) gzBosYaz();
   boyamaSonra(() => havaGetir(true));
-  // güvenli modda yol telefonda hesaplanır (yol ağı ilk kezse ≈13 MB iner): açılışın kendi işleri bitsin
-  if (GUV) setTimeout(rotaArkadaTamamla, 4000);
+  // güvenli modda yol telefonda hesaplanır (yol ağı ilk kezse ≈13 MB iner): açılışın kendi işleri bitsin; yolu bilinmeyen güzergah çok beklemez
+  if (GUV) setTimeout(rotaArkadaTamamla, rotaBekler() ? 1200 : 4000);
   else boyamaSonra(rotaArkadaTamamla);
   setTimeout(async () => {
     try {
@@ -195,6 +195,7 @@ async function basla() {
     ilkDuzen();
     RC.ilk = 0;
   }
+  hizliSonra(); // az önce kurulan konvoy hemen yola çıkar (310)
   setTimeout(konvoyOtoIzle, 4000); // komutan telefonu yoldaki konvoyu kendiliğinden izler (560)
 }
 /* Ana ekran ilk karede son hâliyle gelir: arşiv görünümü, gece haritası, son konum, hız/varış göstergesi, kartlar ve alt gezinme

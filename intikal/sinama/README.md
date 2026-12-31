@@ -13,8 +13,10 @@ Arka ucu (Supabase uç işlevleri + PostgREST) ve üçüncü taraf servisleri **
 | `yol-verisi.mjs` | Bulunulan yolun tipi ve adının haritanın kendi verisinden okunması (hız sınırı), konumun doğru yola oturması (yaka, kavşak kolu); tarayıcısız, <1 sn |
 | `yol-agi.mjs` | Telefondaki yol ağı (515): uydurma kavşaklarda ve bilinen yollarda dönüş listeleri, rastgele yollar; tarayıcısız, ≈5 sn. `--liste [süzgeç]` listeleri basar |
 | `yol-tarifi.mjs` | "Yol tarifi" yürürken (510, 512): uydurma ağda saniye saniye sürüş; tesis, durak, yanlış yol, dönüşte açılan telefon; tarayıcısız, ≈2 sn (`--dok` söylenenleri basar) |
+| `surus.mjs` | Seçilen yol sürüşün içinde (393, 394): çevre yolu, yolda eklenen durak, otoyola geçen konvoy, dönüş, ikinci intikal; yürüten, komutan ve katılan araç birlikte; tarayıcısız, ≈20 sn (`--bolum=cevre,durak`) |
+| `sanal/` | `surus.mjs`in düzeneği: `telefon.mjs` uygulamanın bütün betiğini ekransız çalıştırır (içeridekine `t.e('<js>')` ile bakılır), `dunya.mjs` sahte sunucu ve ortak saat. Saatlerce sürüş birkaç saniyede biter; görünüş burada sınanmaz |
 | `cikti/` | Ekran görüntüleri (üretilir; depoya eklemeyin) |
-| `yayin-oncesi.mjs` | Yayın öncesi denetim: derleme, betik, sözleşme, söyleniş, ses dosyalarının adresi, site boyutu (GitHub Pages 1 GB), örnekler; `--tum` bütün akışlar, `--boyut` yalnız boyut |
+| `yayin-oncesi.mjs` | Yayın öncesi denetim: derleme, betik, sözleşme, yukarıdaki tarayıcısız sınamalar, ses dosyalarının adresi, site boyutu (GitHub Pages 1 GB), örnekler; `--tum` bütün akışlar, `--boyut` yalnız boyut |
 
 Bağımlılık: Node 22 + `playwright` (1.63 ile denendi; yerel `node_modules` yoksa `NODE_PATH`'teki kurulum kullanılır).
 Tarayıcı indirmeyin (`playwright install` yok): kurulu Chromium kullanılır.
@@ -121,6 +123,7 @@ Kurallar:
 | `intikalBaslat(telefon)` · `intikalDurdur(telefon)` · `izlemedenCik(telefon)` | "İntikali Başlat" / durdur / "uzaktan izle"den çık |
 | `konumYurut(telefon, { dan, a, hiz = 22, adim = 1000, sure = 20000, kadar })` → `{ konum, yol, kosul }` | konumu gerçek zamanlı yürütür (m/sn); `kadar` koşulu doğru olunca durur |
 | `hizliKonvoyKur(telefon, { varis, tip, plaka, personel, linkPaylas = true })` → `{ ad, izlemeLinki }` | Menü → Hızlı konvoy; varışı arar, başlatır, izleme linkini yakalar |
+| `hizliKonvoyAc(telefon, { varis, … })` → yol satırları · `hizliYollar(telefon)` · `hizliArac(telefon, { tip, plaka, personel })` · `yerSec(telefon, ad)` | hızlı konvoyun ekranı "Yola çık"a basmadan · bulunan yollar · araç satırı · açık arama penceresinden yer seçme |
 | `aracOlarakKatil(telefon, { plaka, tip, gorev, tur, varis, komutan, tel })` → istek kaydı (`ek: 'v<kod>'`) | araç formunu doldurur, kaydeder |
 | `konvoyDurumuAc(telefon)` · `konvoydaAracBekle(telefon, metin, { zamanAsimi })` → satır metni | "Konvoy durumu" penceresi · listede aracı bekler |
 | `izlemeDurumu(telefon)` → `{ izliyor, sonKonum, hiz, varisSaati, kalan, sure }` | harita üstü göstergeler |
@@ -155,7 +158,7 @@ Kurallar:
 - Hesap: `#ovHesap #hsAd #hsSifre #hsSifre2 #hsGiris #hsKayit #hsDur #hsBekle #hsBekleMetin #hsDurumB #hsKodVar #hsRutbe #hsSinif #hsAdi #hsSoyadi #hsBl #hsTk #hsGorev` · `#kur #kurKod #kurBtn` · `#ovIzl #hsListe #kimDegis`.
 - Mesaj: `#ovMsj #msjSohbetler #msjKonusV #msjAkis #msjGir #msjGonder #msjGeri #msjYeniB #ovYeniS #ysAra #ysL`.
 - Ana ekran: `#bStart #bIzle #hBirlik #toast` · izleme: `#kmtSon #nhV #neVar #neKm #neSure`.
-- Hızlı konvoy: `#ovHizli #hzTip #hzNrAd #hzNereye #hzNereyeK #hzPl #hzPer #hzBasla #ovHizliOk #hzPaylasIzle` · araç: `#arcKatil #ovArac #arcPl #arcTipAra #arcGorev #arcTur #arcVaris #arcKom #arcTel #arcKaydet #arcAyril #ovGorev` · konvoy durumu: `#ovKd #kdIc`.
+- Hızlı konvoy (v267, "Yol tarifi"nin ekranında): `body.ytKon #ytNok #ytEkle #ytOzet .yt-sec[data-no] #ytAracSec #ytKay #ytGit` · araç ve personel `#ovHizli #hzTip #hzPl #hzPer` · `#ovHizliOk #hzPaylasIzle` · araç: `#arcKatil #ovArac #arcPl #arcTipAra #arcGorev #arcTur #arcVaris #arcKom #arcTel #arcKaydet #arcAyril #ovGorev` · konvoy durumu: `#ovKd #kdIc`.
 - Yerel depo anahtarları: `it_cfg it_hesap it_oturum it_ecdh it_takip it_izle it_rol it_hizli it_gorev it_sonFix it_vkSorun`.
 
 **v220 görünümüne bağlı (sınıf adı, metin ya da düğüm sırasıyla bulunur; arayüz değişince uyarlanacak):**
@@ -171,7 +174,7 @@ Kurallar:
 | `sohbetAc`, `mesajGonder`, `mesajBekle` | sohbet satırları `#msjSohbetler .hmS[data-th]`, rehber satırları `#ysL .hmS[data-c]` (ikisi de **ad metniyle**); balonlar `#msjAkis .bal`, kendi balonu `.bal.ben` (**mesaj metniyle**); `#msjKonusV[hidden]` |
 | `sarjdanCik` | siyah şarj ekranı `#sarjE` (v248; paylaşım sürerken 5 dk dokunulmayınca, sahte saatle ileri sarınca da açılır): yardımcılar önce ona dokunur |
 | `intikalBaslat`, `intikalDurdur`, `izlemedenCik` | alttaki panelin ana düğmesi `#anaYol` (v242: "Yola çık" / "Durdur" (onay kutusu `#onE`) / "İzlemeyi bırak", sınıfları `.stop` `.birak`); durum için gizli `#bStart.stop` ve `#bIzle.on` sınıfları |
-| `hizliKonvoyKur` | arama sonuçları `#hzNereyeK .yrS` (**yer adıyla**); `#hzNrAd` metni "Bulunduğum yer"den farklı olunca çıkış yeri hazır; güzergah hazır işareti pencere metnindeki bayrak simgesi; uygulamanın sayfayı kendisinin yenilemesi |
+| `hizliKonvoyKur`, `hizliKonvoyAc` | varış arama penceresinden seçilir (`#ovAra`, `#mAra`, `#mAraSon [data-is=sec]` **yer adıyla**); yollar bulununca `.yt-sec` satırları (bulunamadıysa `.bildiri`); uygulamanın sayfayı kendisinin yenilemesi |
 | `aracOlarakKatil` | seçim değerleri `'Sürücü'`, `'konvoy'`; kayıttan sonra (hareket izni yoksa) `#ovGorev` penceresinin açılması |
 | `konvoydaAracBekle` | satırlar `#kdIc .kdS` (**plaka/ad metniyle**) |
 | `izlemeDurumu` | `body.komutan` sınıfı |

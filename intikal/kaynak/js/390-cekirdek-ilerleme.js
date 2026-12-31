@@ -219,7 +219,7 @@ function render(fit) {
     if (map.hasLayer(bus)) map.removeLayer(bus);
   } else if (prog > 0 || lastFix) {
     busGit(pos);
-    if (!map.hasLayer(bus) && !RC.rotaGizli) bus.addTo(map);
+    if (!map.hasLayer(bus) && !RC.rotaGizli && !RC.rotaKon) bus.addTo(map);
   }
   {
     const j = Math.min(R.length - 2, i + 3),
@@ -834,7 +834,7 @@ async function startStop(sec) {
       if (d === 'vazgec') return;
       if (d === 'yok') {
         if (sec && sec.elle) molaOnceSil(); // önceki denemeden kalan mola (252)
-        await cikisHazirla();
+        await cikisHazirla(sec && sec.k, sec && sec.eski);
       }
     } catch (_) {
     } finally {

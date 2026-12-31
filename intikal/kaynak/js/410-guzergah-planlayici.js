@@ -104,7 +104,7 @@ function plPts(n) {
    T sunucudaki. Bir tarafta değişen alan o taraftan; ikisinde de değişende bu telefondaki kazanır, ikisinin de ekledikleri kalır */
 function plBirlestir(B, M, T) {
   const o = Object.assign({}, T, M);
-  ['ad', 'olay'].forEach(k => {
+  ['ad', 'olay', 'yol'].forEach(k => {
     if (nbJ(M[k]) === nbJ(B[k])) o[k] = T[k];
   });
   if (nbJ(M.n) === nbJ(B.n)) o.n = T.n;
@@ -375,18 +375,20 @@ function plSilSoz(n, s) {
         : ne + 'silindi'
   );
 }
-/* Silinen güzergahın (P: noktaları) Planlar'a kendiliğinden konan kopyaları da silinir (155); elle kaydedilen, sonradan elle değiştirilen plan
-   kalır. benim: yalnız bu telefonun koyduğu (id: 370 it_bitenPlanId) */
-const plKopyalar = P => PL.L.filter(p => plOtoMu(p) && plAyni(p.n, plNoktalar(P)));
+/* Silinen güzergahın Planlar'a kendiliğinden konan kopyaları da silinir (155); elle kaydedilen, sonradan elle değiştirilen plan kalır. Kopya,
+   noktaların bugünkü yerleriyle ya da seçilen yoldaki yerleriyle (394 scAsil) durabilir. E: ikisi, güzergah silinmeden önce (plEsler); benim:
+   yalnız bu telefonun koyduğu (id: 370 it_bitenPlanId) */
+const plEsler = P => [plNoktalar(P), plNoktalar(scAsil(P))];
+const plKopyalar = E => PL.L.filter(p => plOtoMu(p) && E.some(n => plAyni(p.n, n)));
 const plKopyaId = () => (store.get('it_bitenPlan') === arsivAnah() && store.get('it_bitenPlanId')) || '';
-const plKopyaVar = P => !!plKopyalar(P).length || (!PL.okundu && (arsivMi() || !!plKopyaId()));
-async function plKopyaSil(P, id, benim) {
+const plKopyaVar = P => !!plKopyalar(plEsler(P)).length || (!PL.okundu && (arsivMi() || !!plKopyaId()));
+async function plKopyaSil(E, id, benim) {
   try {
     store.del('it_bitenPlanId');
     const okundu = await plOku(),
-      K = plKopyalar(P).filter(p => !benim || p.id === id);
+      K = plKopyalar(E).filter(p => !benim || p.id === id);
     // liste okunamadı (çekim yok): kopya bağlantı gelince, o zaman da kendiliğinden kaydedilmişse silinir
-    if (id && !okundu && !PL.L.some(p => p.id === id)) K.push({ id, n: plNoktalar(P), kesinDegil: 1 });
+    if (id && !okundu && !PL.L.some(p => p.id === id)) K.push({ id, n: E[1], kesinDegil: 1 });
     if (K.length) await plKaldir(K, true); // oturumu düşmüş kurucuya giriş penceresi açılmaz: satır sonra silinir
   } catch (_) {}
 }
@@ -451,7 +453,8 @@ agIsi(() => (plSilL().some(x => x.b) && (!kurucuMu() || store.get('it_oturum')) 
 function plBugunden() {
   const p = plYeni();
   p.ad = noktaAdi(PTS[0]) + ' → ' + noktaAdi(PTS[PTS.length - 1]) + ' (' + new Date().toLocaleDateString('tr-TR') + ')';
-  p.n = plNoktalar(PTS);
+  p.n = plNoktalar(scAsil(PTS)); // küçük bir sapmanın kaydırdığı nokta seçilen yoldaki yerinde (394)
+  if (scYol() || scKaydi()) p.yol = CFG.n.gy.S; // yola çıkarken seçilen yol
   const V = N(),
     araclar = [];
   /* yalnız bu intikal için yazılmış araç / komutan bilgileri plana taşınır; önceki intikalden kalan yazılar taşınmaz */
@@ -478,6 +481,7 @@ function plTers(p) {
   const q = JSON.parse(JSON.stringify(p));
   q.id = plYeni().id;
   q.n.reverse();
+  if (q.yol) q.yol = scTers(q.yol);
   delete q.km;
   q.ad = String(p.ad).includes('→')
     ? String(p.ad)

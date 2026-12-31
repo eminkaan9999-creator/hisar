@@ -591,8 +591,10 @@ async function gzUygula(o, yayin) {
     CS.cikisBak = 1;
     CS.cikisDog = 0;
   }
-  if (yolda) syBildir('Araç başka yoldan gidiyor; güzergah o yola göre güncellendi');
-  else if (!sessiz)
+  if (yolda) {
+    // noktalar yerlerine döndüyse (yeni intikal başladı: 394 scGeriKoy) söylenecek bir şey yoktur
+    if ((syKayit() || {}).P) syBildir('Araç başka yoldan gidiyor; güzergah o yola göre güncellendi');
+  } else if (!sessiz)
     toast(
       yayin && yeni
         ? 'Yoldaki konvoyun güzergahı yüklendi'

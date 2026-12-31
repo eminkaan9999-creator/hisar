@@ -38,6 +38,11 @@ $('ytNok').addEventListener('click', ytUstTikla);
 $('ytOzet').addEventListener('click', ytOzetTikla);
 $('ytOzet').addEventListener('toggle', ytAdimCiz, true);
 $('ytBitir').onclick = ytBitir;
+// hızlı konvoyda en alttakiler (310)
+$('ytAracSec').onclick = () => pencereAc('ovHizli');
+$('ovHizli').addEventListener('pencere:kapandi', hzAracYaz);
+$('ytKay').onclick = ytPlanaKaydet;
+$('ytGit').onclick = hizliBasla;
 
 // mesafe ölçme
 $('bOlc').onclick = olcBasla;

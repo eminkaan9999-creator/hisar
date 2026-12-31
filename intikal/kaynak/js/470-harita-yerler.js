@@ -319,7 +319,7 @@ function poiCiz() {
           zIndexOffset: 150,
           keyboard: false
         });
-        m.on('click', () => poiDetay(m._p));
+        m.on('click', e => haritaSecimi(e.target, poiAd(e.target._p)) || poiDetay(e.target._p));
         POI.m.set(kk, m);
         POI.ly.addLayer(m);
       }

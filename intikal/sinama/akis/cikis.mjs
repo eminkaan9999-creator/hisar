@@ -40,7 +40,9 @@ import {
   dogrula,
   mesafe,
   KISILER,
-  MENU
+  MENU,
+  yerSec,
+  hizliYollar
 } from '../dunya.mjs';
 
 const arg = ad => {
@@ -576,14 +578,13 @@ await bolum(
     await anaEkran(A);
     await A.konumAyarla(ESKI[0], ESKI[1], { dogruluk: 5, yas: 2 * 3600e3 });
     await p.evaluate(() => document.getElementById('bHizli').click());
-    await p.waitForSelector('#ovHizli.open');
+    await yerSec(A, 'Yeşiltepe');
     await uyu(1200);
-    dogrula(
-      /Konum alınıyor|GPS konumu/.test(await p.textContent('#hzNrAlt')),
-      'eski konum çıkış sayıldı: ' + (await p.textContent('#hzNrAlt'))
-    );
+    dogrula(/Konumunuz alınıyor/.test(await p.textContent('#ytOzet')), 'eski konum çıkış sayıldı: ' + (await p.textContent('#ytOzet')));
     await A.konumAyarla(BEN[0], BEN[1], { dogruluk: 12 });
-    await p.waitForFunction(ko => document.getElementById('hzNrAlt').title.includes(ko), BEN[0].toFixed(5), { timeout: 15000 });
+    await hizliYollar(A);
+    const istek = d.sunucu.istekBul({ telefon: 'A', tur: 'dis', ad: 'router.project-osrm.org' }).at(-1).yol;
+    dogrula(istek.includes(BEN[1].toFixed(5) + ',' + BEN[0].toFixed(5) + ';'), 'yol bulunulan yerden istenmeli: ' + istek);
     await A.context.close();
   },
   'saatler önceki konum hızlı konvoyda çıkış sayılmaz'

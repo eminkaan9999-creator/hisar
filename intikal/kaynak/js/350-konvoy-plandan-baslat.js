@@ -1,4 +1,4 @@
-// ===== Plandan intikal başlat (rotayı uygula + takibi başlat + paylaşım ekranı) ve hızlı konvoyda haritadan nokta seçimi =====
+// ===== Plandan intikal başlat (rotayı uygula + takibi başlat + paylaşım ekranı); yol tarifinde ve hızlı konvoyda haritadan yer seçme =====
 // Planın rotasıyla intikali başlatır (sorulur): güzergah herkes için bu plan olur, sayfa yenilenir, takip bu telefondan başlar
 async function plBaslat(p) {
   if (watchId != null) {
@@ -32,18 +32,25 @@ async function plBaslat(p) {
     toast('Başlatılamadı: ' + (e.message || e));
   }
 }
-// Hızlı konvoyda varışı ya da ara durağı haritadan seçme kipine geçer: pencere kapanır, başlığın altında yönerge bandı
-// çıkar; Vazgeç ya da Android geri tuşu pencereye döndürür
-function hzHaritaSec(tur) {
-  HZ.hm = tur;
-  pencereKapat('ovHizli');
-  yaz($('hzBantT'), tur === 'ara' ? 'Haritaya dokunun: ara durak' : 'Haritaya dokunun: varış noktası');
+/* Haritadan yer seçme (aramanın "Haritadan seç" satırı, 520): harita bütün ekrandır, üstte yönerge bandı durur. Dokunulan yer, adıyla
+   sec({ ad, ll }) olarak verilir; "Vazgeç" ve telefonun geri tuşu aramaya döndürür (vazgec) */
+function hzHaritaSec(baslik, sec, vazgec) {
+  HZ.hm = { sec, vazgec };
+  yaz($('hzBantT'), 'Haritaya dokunun: ' + baslik.toLocaleLowerCase('tr'));
   sinifYaz($('hzBant'), 'acik', true);
   haritaSecYaz();
   geriEkle('hzHarita', hzHaritaVazgec);
   try {
     if (map.getZoom() < 8) map.setZoom(8);
   } catch (_) {}
+}
+/* Haritada bir yer seçilirken (varış, durak, plan ve güzergah noktası, ölçme) simgeye, iğneye, araca ya da süre yazısına dokunuş da haritaya
+   dokunuştur: seçilen yer onun yeridir (m: işareti, ad: yerin kendi adı). Yoksa üstüne kartı ya da "Geçildi mi?" sorusu açılıyor, seçim yarıda
+   kalıyordu. true: dokunuş haritaya verildi */
+function haritaSecimi(m, ad) {
+  if (!(HZ.hm || DZ.sec || PL.ekle || OLC.on)) return false;
+  map.fire('click', { latlng: m.getLatLng(), ad });
+  return true;
 }
 // Haritadan seçim kipini bitirir: bant kapanır
 function hzHaritaBitir() {
@@ -52,31 +59,23 @@ function hzHaritaBitir() {
   sinifYaz($('hzBant'), 'acik', false);
   haritaSecYaz();
 }
-// Haritadan seçimden vazgeçer ve pencereye döner
 function hzHaritaVazgec() {
+  const v = HZ.hm && HZ.hm.vazgec;
   hzHaritaBitir();
-  pencereAc('ovHizli');
+  if (v) v();
 }
 map.on('click', async e => {
   if (!HZ.hm) return;
-  const tur = HZ.hm;
+  const { sec } = HZ.hm,
+    ll = [+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)];
   hzHaritaBitir();
-  const ll = [e.latlng.lat, e.latlng.lng];
-  toast('Yer adı bulunuyor…');
-  let ad = 'Seçilen nokta';
+  let ad = e.ad;
   try {
-    const y = await yerAdiBul(ll);
-    ad = y.kisa.startsWith('Konum ') ? 'Seçilen nokta' : y.kisa;
+    ad = ad || (await yerAdiYerel(ll, 15));
     // çıkışla aynı ilçedeyse köyün, mahallenin adı
-    if (HZ.cikisAd && araKucuk(ad) === araKucuk(HZ.cikisAd)) ad = (await yerAdiYerel(ll, 15, true)) || ad;
+    if (ad && HZ.bas && araKucuk(ad) === araKucuk(HZ.bas.ad)) ad = (await yerAdiYerel(ll, 15, true)) || ad;
   } catch (_) {}
-  const x = { ll, ad: String(ad).slice(0, 40) };
-  if (tur === 'ara') {
-    HZ.ara.push(x);
-    HZ.araMod = false;
-  } else HZ.var = x;
-  hzCiz();
-  pencereAc('ovHizli');
+  sec({ ll, ad: String(ad || 'Seçilen nokta').slice(0, 40) });
 });
 // "az önce", "12 dk önce", "3 sa önce", "2 gün önce", bir haftadan eskiyse tarih
 function onceYaz(t) {

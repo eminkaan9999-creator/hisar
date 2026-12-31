@@ -1,7 +1,20 @@
 {
   "kaldirilan": {
     "arcTip": "v220'de hiç gösterilmeyen (hidden) ve hiçbir betiğin okumadığı tek seçenekli 'Otobüs' kutusu; araç tipi #arcTipAra aramalı seçicisinden okunur. Ölü öğe kaldırıldı.",
-    "hzAd": "v246: hızlı konvoyda konvoy adı alanı kalktı; ad ve bilgi notunun başlığı her zaman nereden nereye olduğudur (intikalAdi, 060)"
+    "hzAd": "v246: hızlı konvoyda konvoy adı alanı kalktı; ad ve bilgi notunun başlığı her zaman nereden nereye olduğudur (intikalAdi, 060)",
+    "hzNereden": "v267: hızlı konvoyun penceresi yol tarifi ekranına taşındı (510 YT.kon); çıkış, ekranın üstündeki 'Konumunuz' satırıdır",
+    "hzNrAd": "v267: hızlı konvoyun penceresi yol tarifi ekranına taşındı (510 YT.kon); çıkışın adı 'Konumunuz · Dereköy' olarak üstteki satırda yazar",
+    "hzNrAlt": "v267: hızlı konvoyun penceresi yol tarifi ekranına taşındı (510 YT.kon); kaba konum uyarısı yolların üstünde yazar (.yt-kaba)",
+    "hzNrYenile": "v267: hızlı konvoyun penceresi yol tarifi ekranına taşındı (510 YT.kon); konum, 'Konumunuz' satırına dokununca yeniden alınır",
+    "hzNereye": "v267: hızlı konvoyun penceresi yol tarifi ekranına taşındı (510 YT.kon); varış ve duraklar arama sayfasından (#ovAra) seçilir",
+    "hzNereyeK": "v267: hızlı konvoyun penceresi yol tarifi ekranına taşındı (510 YT.kon); sonuçlar arama sayfasındadır (#mAraSon)",
+    "hzAraList": "v267: hızlı konvoyun penceresi yol tarifi ekranına taşındı (510 YT.kon); duraklar üstteki listededir (#ytNok)",
+    "hzVarSec": "v267: hızlı konvoyun penceresi yol tarifi ekranına taşındı (510 YT.kon); varış üstteki listededir (#ytNok)",
+    "hzHarVar": "v267: hızlı konvoyun penceresi yol tarifi ekranına taşındı (510 YT.kon); arama sayfasının 'Haritadan seç' satırı",
+    "hzHarAra": "v267: hızlı konvoyun penceresi yol tarifi ekranına taşındı (510 YT.kon); arama sayfasının 'Haritadan seç' satırı",
+    "hzAraEkle": "v267: hızlı konvoyun penceresi yol tarifi ekranına taşındı (510 YT.kon); durak '+' ile eklenir (#ytEkle)",
+    "hzUy": "v267: hızlı konvoyun penceresi yol tarifi ekranına taşındı (510 YT.kon); uyarı ve hatalar yolların yerinde yazar (#ytOzet)",
+    "hzBasla": "v267: hızlı konvoyun penceresi yol tarifi ekranına taşındı (510 YT.kon); başlatan düğme 'Yola çık' (#ytGit)"
   },
   "degisen": {
     "arcKapat": "type=\"button\" eklendi (ORTAK: her düğme <button type=\"button\">); pencerenin kapat düğmesi (.p-kapat, data-kapat), kimlik ve görevi aynı",
@@ -12,12 +25,7 @@
     "arcKom": "type=\"text\" açıkça yazıldı; kimlik ve görevi aynı",
     "hzAd": "type=\"text\" açıkça yazıldı; kimlik ve görevi aynı",
     "hzPl": "type=\"text\" açıkça yazıldı; kimlik ve görevi aynı",
-    "hzNereye": "type=\"search\": varış / ara durak arama kutusu (klavyede 'Ara' tuşu); kimlik ve görevi aynı",
-    "hzNrAd": "b → span.satir-ad: çıkış yerinin adı güzergâh listesinin satırında; metin ('Bulunduğum yer' → yer adı) aynı",
-    "hzNrAlt": "small → span.satir-alt: çıkışın ayrıntısı (koordinat, doğruluk) satırın alt yazısı; metin aynı",
-    "hzUy": "p → div: bildiri kutusu (.bildiri) taşır; uyarı ve hata iletileri burada",
     "hzOkAlt": "p → div: 'Konvoy başladı' penceresinde konvoy adı (başlık) ve açıklama",
-    "hzBasla": "type=\"button\" eklendi (ORTAK); 'Oluştur ve başlat', kimlik ve görevi aynı",
     "hzPaylasIzle": "type=\"button\" eklendi (ORTAK); kimlik ve görevi aynı",
     "hzPaylasArac": "type=\"button\" eklendi (ORTAK); kimlik ve görevi aynı",
     "hzKapat2": "type=\"button\" eklendi (ORTAK); 'Haritaya dön' (data-kapat), kimlik ve görevi aynı"

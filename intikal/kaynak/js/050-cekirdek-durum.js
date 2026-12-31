@@ -204,10 +204,10 @@ function noktaAdi(p) {
 }
 const ad = k => noktaAdi(PTS[ORD[k]]);
 const bir = k => PTS[ORD[k]][3] || '';
-// Molalı durak (6. öğe: 1 mola, 2 konaklama). Güzergahın ucuna sürüklenen konaklama noktası artık konaklama değildir
+// Molalı durak (6. öğe: 1 mola, 2 konaklama). Güzergahın ucuna sürüklenen ya da biten öbür yönden kalan gece (252) artık durak değildir
 const mola = k => {
   const m = +(PTS[ORD[k]] || [])[6];
-  return !!m && (m !== 2 || (k > 0 && k < last()));
+  return m === 2 ? konakNoktasi(k) : !!m;
 };
 /* Noktanın haritadaki yeri: kullanıcının seçtiği yerin kendisi (v247; önceden güzergah çizgisine oturtulmuş yeri: kışla içindeki
    YÇN yolun üstünde görünüyordu). "Geçildi" denince öğrenilen yer (CFG.po, 380) varsa çizgideki o yer. */
@@ -305,7 +305,14 @@ function bacakEldeki(a, b, i) {
   if (s) return { g: s, ok: 1, eks: 0 };
   let g = store.get(k);
   if (var_(g)) return { g, ok: 1, eks: bacakDonusler()[k] ? 0 : 1 };
-  g = yon === 'D' && store.get(k.slice(0, -1));
+  if (yon !== 'D') return null;
+  g = store.get(k.slice(0, -1));
+  if (!var_(g) && k.includes('~')) {
+    // seçilen yolda dönüşün yerleri gidişinkinden ayrı olabilir (394)
+    const kok = bacakAnah(a, b) + '~',
+      x = (store.get('it_rbListe') || []).find(x => x.startsWith(kok) && !x.endsWith('<'));
+    g = x && store.get(x);
+  }
   return var_(g) ? { g, ok: 1, eks: 1 } : null;
 }
 /* Yolu tam olan güzergahta eksik kalanlar (v261'den önce saklanan bacağın hızı ve dönüşleri, dönüş yönünün kendi yolu) arka planda tamamlanır.
@@ -338,19 +345,10 @@ async function bacakTamamla() {
     else rotaYenidenKur();
   }
 }
-// Bacağın karayolu geometrisini önbellekten ya da OSRM'den alır; alınamazsa eldeki, o da yoksa düz çizgi döner. Güvenli modda (001,
-// window.GUV) yol servisine istek gitmez: yol telefonda, kendi yol ağımızdan hesaplanır (515, v248). Normal modda servis yanıt vermeyince de
-// öyle (v262): düz çizgi kalıyor, tarif de çıkmıyordu. Yol gidiş sırasıyla istenir, güzergahın nokta sırasıyla saklanır; dönüşleri aynı
-// yanıttan gelir (512)
-async function bacakGetir(a, b, i, yeniden) {
-  const e0 = bacakEldeki(a, b, i);
-  if (e0 && !e0.eks && !yeniden) return e0;
-  const k = bacakYolAnah(a, b),
-    ters = yon === 'D',
-    V = syAra(a, b), // aracın gittiği yolun ara yerleri (393): başka telefondaki çizgi de o yoldan geçer
-    // bölünmüş yolda öbür yakaya oturan noktaya bacak ilk kavşaktan dönüp gelir: bilinen gidiş yönü de verilir
-    S = [[a[0], a[1], noktaYonu(a, i)], ...V, [b[0], b[1], noktaYonu(b, i + 1)]],
-    Q = (ters ? S.reverse() : S).map(p => [p[0], p[1], p[2] == null ? null : (p[2] + (ters ? 180 : 0)) % 360]);
+/* Q yerlerinden (gidiş sırasıyla [enlem, boylam, gidiş yönü | null]) geçen karayolu (OSRM'nin yol nesnesi); alınamazsa hata. Güvenli modda (001,
+   window.GUV) yol servisine istek gitmez: yol telefonda, kendi yol ağımızdan hesaplanır (515, v248). Normal modda servis yanıt vermeyince de
+   öyle (v262): düz çizgi kalıyor, tarif de çıkmıyordu */
+async function bacakIste(Q) {
   const servis = await yolServisVar(),
     ac = new AbortController(),
     to = setTimeout(() => ac.abort(), yolAgiIndi() ? 8000 : 12000);
@@ -373,7 +371,46 @@ async function bacakGetir(a, b, i, yeniden) {
       }
     if (yaGerek(j) && (!servis || (await syAgVar())))
       j = await yaYol(Q, { ham: 1, yon: Q.map((p, x) => (x && x < Q.length - 1 ? p[2] : null)) });
-    const y = j.routes[0],
+    return j.routes[0];
+  } finally {
+    clearTimeout(to);
+  }
+}
+// Bacağın yolunu (g: güzergahın nokta sırasıyla), hızlarını ve dönüşlerini saklar. k: bacakYolAnah
+function bacakSakla(k, g, H, M) {
+  try {
+    store.set(k, g);
+    // önbellek sınırı: etkin güzergahın bacakları hiç silinmez (31+ bacaklı güzergah da tam önbelleğe alınır)
+    const P = rotaNoktalari(),
+      aktif = new Set(P.slice(0, -1).flatMap((x, i) => [bacakAnah(x, P[i + 1]), bacakYolAnah(x, P[i + 1])])),
+      // aynı bacağın, aynı yönün önceki biçimleri (ara yerleri değişen yol) tutulmaz
+      donus = x => x.endsWith('<'),
+      eski = k.includes('~') ? k.slice(0, k.indexOf('~') + 1) : null,
+      Ls = (store.get('it_rbListe') || []).filter(
+        x => x !== k && !(eski && x.startsWith(eski) && donus(x) === donus(k) && (store.del(x), true))
+      );
+    Ls.push(k);
+    const sinir = Math.max(30, aktif.size + 10);
+    for (let i = 0; Ls.length > sinir && i < Ls.length;)
+      if (aktif.has(Ls[i])) i++;
+      else store.del(Ls.splice(i, 1)[0]);
+    store.set('it_rbListe', Ls);
+    bacakEkYaz(k, H, M);
+  } catch (_) {}
+}
+// Bacağın karayolu geometrisini önbellekten ya da bacakIste'den alır; alınamazsa eldeki, o da yoksa düz çizgi döner. Yol gidiş sırasıyla
+// istenir, güzergahın nokta sırasıyla saklanır; dönüşleri aynı yanıttan gelir (512)
+async function bacakGetir(a, b, i, yeniden) {
+  const e0 = bacakEldeki(a, b, i);
+  if (e0 && !e0.eks && !yeniden) return e0;
+  const k = bacakYolAnah(a, b),
+    ters = yon === 'D',
+    V = syAra(a, b), // seçilen ya da gidilen yolun ara yerleri (393, 394): başka telefondaki çizgi de o yoldan geçer
+    // bölünmüş yolda öbür yakaya oturan noktaya bacak ilk kavşaktan dönüp gelir: bilinen gidiş yönü de verilir
+    S = [[a[0], a[1], noktaYonu(a, i)], ...V, [b[0], b[1], noktaYonu(b, i + 1)]],
+    Q = (ters ? S.reverse() : S).map(p => [p[0], p[1], p[2] == null ? null : (p[2] + (ters ? 180 : 0)) % 360]);
+  try {
+    const y = await bacakIste(Q),
       g = ygCizgi(y),
       kus = Q.slice(1).reduce((o, p) => [o[0] + hav(o[1], p), p], [0, Q[0]])[0],
       H = yolHizlari(y);
@@ -382,27 +419,10 @@ async function bacakGetir(a, b, i, yeniden) {
       g.reverse();
       if (H) H.reverse();
     }
-    try {
-      store.set(k, g);
-      // önbellek sınırı: etkin güzergahın bacakları hiç silinmez (31+ bacaklı güzergah da tam önbelleğe alınır)
-      const P = rotaNoktalari(),
-        aktif = new Set(P.slice(0, -1).flatMap((x, i) => [bacakAnah(x, P[i + 1]), bacakYolAnah(x, P[i + 1])])),
-        // aynı bacağın önceki biçimleri (ara yerleri değişen yol) tutulmaz
-        eski = V.length ? bacakAnah(a, b) + '~' : null,
-        Ls = (store.get('it_rbListe') || []).filter(x => x !== k && !(eski && x.startsWith(eski) && (store.del(x), true)));
-      Ls.push(k);
-      const sinir = Math.max(30, aktif.size + 10);
-      for (let i = 0; Ls.length > sinir && i < Ls.length;)
-        if (aktif.has(Ls[i])) i++;
-        else store.del(Ls.splice(i, 1)[0]);
-      store.set('it_rbListe', Ls);
-      bacakEkYaz(k, H, ygOku(y));
-    } catch (_) {}
+    bacakSakla(k, g, H, ygOku(y));
     return { g, ok: 1, eks: 0, yeni: 1 };
   } catch (e) {
     return e0 || bacakYedek(a, b);
-  } finally {
-    clearTimeout(to);
   }
 }
 /* ---- Karşı yakaya düşen kontrol noktası (v261) ----
@@ -530,6 +550,15 @@ function yolServisSustu(e) {
   RY.sus = Date.now();
   return true;
 }
+/* Güzergahın yolu daha hesaplanıyor: noktalar düz çizgiyle bağlı, uzunluğu ve süresi yazılmaz (v267: ekranda önce 117 km yazıyor, birkaç saniye
+   sonra 150 km oluyordu). Hesap bitti ama yol alınamadıysa ya da 12 saniyedir gelmediyse (ROUTE.dene) eldeki yazılır */
+const rotaBekler = () => !!ROUTE && PTS.length > 1 && ROUTE.src !== 'yol' && !ROUTE.dene;
+function rotaDenendi(r) {
+  if (ROUTE !== r || !rotaBekler()) return;
+  r.dene = 1;
+  render(false);
+  anaYolYaz();
+}
 // Güzergahın yolu tam mı: bütün bacaklar yoldan geliyor ve aracın gittiği yolun son biçimine göre (393)
 const rotaTam = () => ROUTE.src === 'yol' && ROUTE.Y === syBicim();
 /* Güzergahın yeni hesaplanan yolu (r) eldekinin yerine konur, ilerleme yeni çizgiye taşınır (R2-23). Çizgi aynıysa yalnız hızları ve dönüşleri
@@ -564,6 +593,7 @@ function rotaDegis(r) {
     notYaz(); // açık bilgi notunun yolu ve görseli de yenilensin
     gorselHazirla();
   }
+  hzcGetir(false); // aradaki yolun havası (790)
 }
 // Eksik yol verisini arka planda tamamlar
 function rotaArkadaTamamla() {
@@ -588,8 +618,9 @@ function rotaArkadaTamamla() {
     .finally(() => {
       RY.yuk = 0;
       // hesap sürerken güzergah değiştiyse (YÇN bulunulan yere taşındı) yenisi beklemeden hesaplanır
-      if (imzaAl() !== imza) setTimeout(rotaArkadaTamamla, 200);
-      else rotaYenidenKur();
+      if (imzaAl() !== imza) return void setTimeout(rotaArkadaTamamla, 200);
+      rotaDenendi(ROUTE);
+      rotaYenidenKur();
     });
 }
 // Yol verisi eksikse bir sonraki denemeyi kurar (tek zamanlayıcı); yolda bacakların dönüşleri de eksik kalmasın
@@ -605,11 +636,13 @@ addEventListener('online', () => {
 });
 // hızlı: önbellekte olan bacaklar yol, olmayanlar düz – ağ beklenmez
 function rotaHizli() {
-  const P = rotaNoktalari();
-  return rotaBirlestir(
-    P,
-    P.slice(0, -1).map((a, i) => bacakEldeki(a, P[i + 1], i) || bacakYedek(a, P[i + 1]))
-  );
+  const P = rotaNoktalari(),
+    r = rotaBirlestir(
+      P,
+      P.slice(0, -1).map((a, i) => bacakEldeki(a, P[i + 1], i) || bacakYedek(a, P[i + 1]))
+    );
+  if (r.src !== 'yol') setTimeout(rotaDenendi, 12000, r);
+  return r;
 }
 // Bütün bacakları (önbellek ya da OSRM) sırayla alıp güzergahı kurar
 async function getRoute() {
@@ -821,7 +854,7 @@ function setupYon(sabit) {
   pins.forEach(m => map.removeLayer(m));
   pins = ORD.map((pi, k) => {
     const m = L.marker(noktaYeri(k), { icon: L.divIcon({ className: '', html: '', iconSize: [0, 0] }), zIndexOffset: 400 }).addTo(map);
-    m.on('click', () => manuel(k));
+    m.on('click', () => (DZ.sec ? toast(ad(k) + ' zaten güzergahta') : haritaSecimi(m, ad(k)) || manuel(k)));
     return m;
   });
   try {

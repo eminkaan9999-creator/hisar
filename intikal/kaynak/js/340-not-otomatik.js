@@ -273,6 +273,7 @@ function nbTazele() {
     nbOzet();
     if (NB.acik && !nbYaziyor()) nbForm();
     if (pencereAcikMi('ovNot')) notYaz();
+    cizelgeTazele(); // 202
   } catch (_) {}
 }
 // Not bilgisi bütünüyle değişti (yeni intikal, boşaltma, biçim kaydı): sunucudakinin yerine yazılmak üzere işaretler

@@ -649,6 +649,11 @@ export async function anaEkran(telefon) {
   await p.evaluate(CEKMECE_KAPAT);
   for (let i = 0; i < 6 && (await pencereKapat(telefon)); i++);
   await p.waitForFunction(() => !document.querySelector('.ov.open') && !document.querySelector('#cekmece.acik'));
+  // hızlı konvoyun ekranından (v267; "Yol tarifi"ninki açık kalır)
+  if (await p.evaluate(() => document.body.classList.contains('ytKon'))) {
+    await p.evaluate(() => document.getElementById('ytKapat').click());
+    await p.waitForFunction(() => !document.body.classList.contains('ytAcik'));
+  }
   // tam ekran açılmış haritadan (boştayken) ana ekrana (v261); yatayda ve biten intikalin görünümünde dönülecek ekran yoktur
   if (await p.evaluate(() => document.body.classList.contains('evh') && !document.body.classList.contains('akGoster') && !!document.getElementById('evDon').offsetParent)) {
     await p.evaluate(() => document.getElementById('evDon').click());
@@ -1176,13 +1181,13 @@ export async function konumYurut(telefon, { dan, a, hiz = 22, adim = 1000, sure 
 
 // ─────────────────────────────────────────── hızlı konvoy, araç, konvoy durumu ───────────────────────────────────────────
 
-const HZ = { pencere: '#ovHizli', ad: '#hzAd', neredenAd: '#hzNrAd', nereye: '#hzNereye', sonuc: '#hzNereyeK button', plaka: '#hzPl', personel: '#hzPer', basla: '#hzBasla', uyari: '#hzUy', tamam: '#ovHizliOk', tamamAlt: '#hzOkAlt', paylasIzle: '#hzPaylasIzle', paylasArac: '#hzPaylasArac', kapat: '#hzKapat2' };
+const HZ = { ekran: 'body.ytKon #ytAlt', yol: '#ytOzet .yt-sec', arac: '#ytAracSec', pencere: '#ovHizli', plaka: '#hzPl', personel: '#hzPer', basla: '#ytGit', tamam: '#ovHizliOk', tamamAlt: '#hzOkAlt', paylasIzle: '#hzPaylasIzle', paylasArac: '#hzPaylasArac', kapat: '#hzKapat2' };
 const ARC = { kart: '#arcKart', katil: '#arcKatil', pencere: '#ovArac', plaka: '#arcPl', tip: '#arcTipAra', gorev: '#arcGorev', tur: '#arcTur', varis: '#arcVaris', komutan: '#arcKom', tel: '#arcTel', kaydet: '#arcKaydet', ayril: '#arcAyril', link: '#arcLink', gorevPenceresi: '#ovGorev' };
 const KD = { pencere: '#ovKd', icerik: '#kdIc', satir: '#kdIc [data-arac]' };
 const IZL = { kart: '#kmt', sonKonum: '#kmtSon', hiz: '#nhV', varisKutusu: '#navEta', varisSaati: '#neVar', kalan: '#neKm', sure: '#neSure' };
 Object.assign(SECICI, { hizli: HZ, arac: ARC, konvoyDurumu: KD, izleme: IZL });
 // Konvoy adımlarının kendisi konvoy alanının yardımcısında (yeni işaretlemeye göre: kimlik ve data-* nitelikleriyle; aynı ad ve imza).
-export { KONVOY, planlarAc, hizliKonvoyKur, aracPenceresiAc, aracOlarakKatil, konvoyDurumuAc, konvoydaAracBekle } from './akis/konvoy-yardimci.mjs';
+export { KONVOY, planlarAc, yerSec, hizliKonvoyAc, hizliArac, hizliYollar, hizliKonvoyKur, aracPenceresiAc, aracOlarakKatil, konvoyDurumuAc, konvoydaAracBekle } from './akis/konvoy-yardimci.mjs';
 
 /**
  * Harita üstündeki göstergeler (izleyen telefonda konvoyun, yayıncı telefonda kendi aracının değerleri).

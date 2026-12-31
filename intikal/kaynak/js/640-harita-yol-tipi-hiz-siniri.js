@@ -456,11 +456,8 @@ function intikalYon() {
     toast('Kalan kontrol noktası yok');
     return;
   }
-  if (YT.nav) ytNavDur();
-  YT.n = [{ ad: 'Konumunuz', ben: 1 }].concat(L_.slice(0, 20));
-  YT.hepsi = false;
   YT.oto = 1;
-  ytAc();
+  ytAc({ n: [{ ad: 'Konumunuz', ben: 1 }].concat(L_.slice(0, 20)) });
 }
 // Sayfa kapanırken sürüş süresi kaydı yazılır (10 sn'lik sayaç her seferinde yazmaz)
 window.addEventListener('pagehide', () => {

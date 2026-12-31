@@ -637,7 +637,7 @@ async function asistanYap(k, ham) {
           ' Yolda dikkat: ' +
           saatSoz(r.ts) +
           ' civarı ' +
-          ad(r.k) +
+          (r.ara || ad(r.k)) +
           ' bölgesinde ' +
           r.risk.toLocaleLowerCase('tr-TR') +
           ', ' +

@@ -793,7 +793,7 @@ function aracCiz() {
       M = AR.M[key] = { c: key, son: o.ll, hd: null, o };
       const m = L.marker(o.ll, { icon: L.divIcon({ className: '', html: aracIsaretKur(M), iconSize: [0, 0] }), zIndexOffset: 900 });
       M.m = m;
-      m.on('click', () => aracTik(M));
+      m.on('click', () => haritaSecimi(m) || aracTik(M));
       AR.ly.addLayer(m);
     } else {
       if (!AR.ly.hasLayer(M.m)) AR.ly.addLayer(M.m);

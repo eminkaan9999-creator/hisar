@@ -18,6 +18,21 @@ export const ESKI_YOL = [
 ];
 export const ESKI_ENLEM = ESKI,
   OTO_ENLEM = OTO;
+/** Yolu seçilmiş (394 gy.S: eski yol) hızlı konvoyun notu: taslakta uçlar, her 10 km'de geçilecek yer ve verilen kontrol noktaları */
+export function secilmisNot(noktalar = []) {
+  const [bas, son] = [ESKI_YOL[0], ESKI_YOL[4]].map(p => [p[4], p[5]]),
+    yerler = [34.38, 34.26, 34.14, 34.02, 33.9, 33.78, 33.66, 33.54, 33.42].map(b => [ESKI, b, 270]),
+    ara = [...yerler, ...noktalar.map(p => [p[4], p[5]])].sort((a, b) => b[1] - a[1]);
+  return {
+    oto: 2,
+    nv: 1,
+    hz: 1,
+    konu: '',
+    per: { sb: '', asb: '', uzm: '', er: '', top: '' },
+    arac: [{ plaka: '06 ABC 123', tip: 'Transit', kom: '', tel: '' }],
+    gy: { S: JSON.stringify([bas, ...ara, son]) }
+  };
+}
 
 // ---- ağ ----
 const D = [], // düğümler [enlem, boylam]
@@ -46,10 +61,21 @@ const eski = yolKur([ESKI, 34.5], [ESKI, 33.3], 80 / 3.6),
   yakinDugum = (L, b) => L.reduce((m, i) => (Math.abs(D[i][1] - b) < Math.abs(D[m][1] - b) ? i : m), L[0]);
 yolKur(eski[0], oto[0], 80 / 3.6);
 yolKur(oto[oto.length - 1], eski[eski.length - 1], 80 / 3.6);
-for (const b of [34.1, 33.7]) yolKur(yakinDugum(eski, b), yakinDugum(oto, b), 80 / 3.6);
+const KAVSAK = [34.1, 33.7].map(b => yolKur(yakinDugum(eski, b), yakinDugum(oto, b), 80 / 3.6));
 /** Çıkmaz sapağın ucundaki yer (birlik, tesis): eski yoldan ≈8 km güneye giren, başka çıkışı olmayan yol */
 export const SAPAK_UCU = [39.63, 33.95];
 yolKur(yakinDugum(eski, SAPAK_UCU[1]), SAPAK_UCU, 60 / 3.6);
+/** İki kavşak yolunun ortasını birleştiren köy yolu (yavaştır, hiçbir yolun en çabuğu değildir): ne eski yol ne otoyol */
+export const KOY_ENLEM = 39.73;
+yolKur(...KAVSAK.map(L => L.reduce((m, i) => (Math.abs(D[i][0] - KOY_ENLEM) < Math.abs(D[m][0] - KOY_ENLEM) ? i : m))), 50 / 3.6);
+
+/** Eski yolun geçtiği kentin çevre yolu (yavaştır, yol servisi kendiliğinden seçmez): eski yola üç yerden bağlanır. Yalnız ekleyen sınamada vardır */
+export const CEVRE_ENLEM = 39.72;
+export function cevreYoluEkle() {
+  const B = [34.42, 34.32, 34.22],
+    L = yolKur([CEVRE_ENLEM, B[0]], [CEVRE_ENLEM, B[2]], 50 / 3.6);
+  for (const b of B) yolKur(yakinDugum(eski, b), yakinDugum(L, b), 50 / 3.6);
+}
 
 /** Yere en yakın yol parçası: { a, b: uç düğümler, o: a'dan orana göre yer, ll } */
 function oturt(ll) {
@@ -69,9 +95,10 @@ function oturt(ll) {
 }
 const sureAra = (a, b) => K[a].find(x => x[0] === b)[1];
 const aci = (p, q) => ((Math.atan2((q[1] - p[1]) * Math.cos((p[0] * Math.PI) / 180), q[0] - p[0]) * 180) / Math.PI + 360) % 360;
+const OTOYOL = new Set(oto);
 /** İki yer arasındaki en kısa süreli yol: { g: [[enlem, boylam], …], d: m, s: sn }. hd: aracın gidiş yönü (derece): yol o yöne başlar,
- * bulunduğu yolda geri dönülmez */
-export function agYolu(p, q, hd = null) {
+ * bulunduğu yolda geri dönülmez. otosuz: otoyola ancak başka yol yoksa girilir (yol servisinin ikinci seçeneği) */
+export function agYolu(p, q, hd = null, otosuz = false) {
   const A = oturt(p),
     B = oturt(q),
     ileri = hd == null ? 0 : Math.abs(((aci(D[A.a], D[A.b]) - hd + 540) % 360) - 180) < 90 ? 1 : -1; // 1: yalnız b ucuna, -1: yalnız a ucuna
@@ -97,8 +124,10 @@ export function agYolu(p, q, hd = null) {
     for (const x of acik) if (i < 0 || T[x] < T[i]) i = x;
     acik.delete(i);
     for (const [j, s] of K[i])
-      if (!(ileri && ((i === A.a && j === A.b) || (i === A.b && j === A.a))) && T[i] + s < T[j] - 1e-9) {
-        T[j] = T[i] + s;
+      if (!(ileri && ((i === A.a && j === A.b) || (i === A.b && j === A.a)))) {
+        const t = T[i] + s * (otosuz && OTOYOL.has(i) && OTOYOL.has(j) ? 5 : 1);
+        if (t >= T[j] - 1e-9) continue;
+        T[j] = t;
         once[j] = i;
         acik.add(j);
       }
@@ -106,14 +135,74 @@ export function agYolu(p, q, hd = null) {
   const ua = T[B.a] + B.o * s2,
     ub = T[B.b] + (1 - B.o) * s2;
   const L = [];
-  for (let i = ua <= ub ? B.a : B.b; i >= 0; i = once[i]) L.unshift(D[i]);
+  const N = [];
+  for (let i = ua <= ub ? B.a : B.b; i >= 0; i = once[i]) {
+    L.unshift(D[i]);
+    N.unshift(i);
+  }
   const g = [A.ll, ...L, B.ll].filter((x, i, H) => !i || mesafe(x, H[i - 1]) > 0.5);
   let d = 0;
   for (let i = 1; i < g.length; i++) d += mesafe(g[i - 1], g[i]);
-  return { g, d, s: Math.min(ua, ub) };
+  // gerçek süre (cezasız): iki uçtaki yarım parçalar ve aradakiler
+  const ucta = (X, i, h) => (i === X.a ? X.o : 1 - X.o) * h,
+    s = N.slice(1).reduce((t, i, x) => t + sureAra(N[x], i), ucta(A, N[0], s1) + ucta(B, N[N.length - 1], s2));
+  return { g, d, s };
 }
-/** Sahte yol servisi (dunya.sunucu.dis.ayar.osrm): /route/v1/<profil>/<boylam,enlem;…>; araYer: istekler buraya da yazılır */
-export function agOsrm(istekler) {
+/* Çizgiyi yol yol ayırıp yol servisinin adımlarına çevirir (otoyol O-99, eski yol D999, köy yolu 66-01, çevre yolu 66-02, gerisi adsız bağlantı yolu) */
+const HIZ = { 'O-99': 120 / 3.6, D999: 80 / 3.6, '66-01': 50 / 3.6, '66-02': 50 / 3.6, '': 80 / 3.6 },
+  AD = { 'O-99': 'Sahte Otoyolu', D999: 'Sahte Devlet Yolu', '66-01': 'Sahte Köy Yolu', '66-02': 'Sahte Çevre Yolu', '': '' },
+  NO = [
+    [OTO, 'O-99'],
+    [ESKI, 'D999'],
+    [KOY_ENLEM, '66-01'],
+    [CEVRE_ENLEM, '66-02']
+  ];
+function adimlar(g) {
+  const yolu = (a, b) => (NO.find(([e]) => Math.abs(a[0] - e) + Math.abs(b[0] - e) < 1e-4) || [0, ''])[1],
+    A = [];
+  for (let i = 1; i < g.length; i++) {
+    const no = yolu(g[i - 1], g[i]);
+    if (!A.length || A[A.length - 1].no !== no) A.push({ no, g: [g[i - 1]] });
+    A[A.length - 1].g.push(g[i]);
+  }
+  const yonu = (a, b) => Math.round(aci(a, b)) % 360,
+    nokta = p => [+p[1].toFixed(6), +p[0].toFixed(6)];
+  const L = A.map(({ no, g: P }, i) => {
+    const once = i ? yonu(A[i - 1].g[A[i - 1].g.length - 2], P[0]) : 0,
+      sonra = yonu(P[0], P[1]),
+      fark = ((sonra - once + 540) % 360) - 180,
+      d = P.slice(1).reduce((t, p, j) => t + mesafe(P[j], p), 0);
+    return {
+      distance: d,
+      duration: d / HIZ[no],
+      name: AD[no],
+      ref: no,
+      mode: 'driving',
+      geometry: { type: 'LineString', coordinates: P.map(nokta) },
+      maneuver: {
+        type: i ? 'turn' : 'depart',
+        ...(i ? { modifier: fark > 0 ? 'right' : 'left' } : {}),
+        location: nokta(P[0]),
+        bearing_before: once,
+        bearing_after: sonra
+      }
+    };
+  });
+  const son = g[g.length - 1];
+  L.push({
+    distance: 0,
+    duration: 0,
+    name: '',
+    ref: '',
+    mode: 'driving',
+    geometry: { type: 'LineString', coordinates: [nokta(son), nokta(son)] },
+    maneuver: { type: 'arrive', location: nokta(son), bearing_before: yonu(g[g.length - 2], son), bearing_after: 0 }
+  });
+  return L;
+}
+/** Sahte yol servisi (dunya.sunucu.dis.ayar.osrm): /route/v1/<profil>/<boylam,enlem;…>; istekler: istenen noktalar buraya da yazılır. adimli:
+ * yanıtta dönüşler, yol adları ve (iki nokta arasında `alternatives` istenince) otoyolsuz ikinci yol da vardır */
+export function agOsrm(istekler, adimli) {
   return url => {
     const N = decodeURIComponent(/\/route\/v1\/[a-z]+\/([^/?]+)/.exec(url.pathname)[1])
       .split(';')
@@ -122,31 +211,37 @@ export function agOsrm(istekler) {
     if (istekler) istekler.push(N);
     const yon = url.searchParams.get('bearings');
     if (yon != null && yon.split(';').length !== N.length) return { durum: 400, tur: 'application/json', govde: '{"code":"InvalidQuery"}' };
-    const cizgi = [],
-      legs = [],
-      H = (yon || '').split(';').map(x => (x ? +x.split(',')[0] : null));
-    let d = 0,
-      s = 0;
-    for (let i = 1; i < N.length; i++) {
-      const y = agYolu(N[i - 1], N[i], H[i - 1]);
-      cizgi.push(...(i > 1 ? y.g.slice(1) : y.g));
-      legs.push({ distance: y.d, duration: y.s, steps: [], summary: '' });
-      d += y.d;
-      s += y.s;
+    const H = (yon || '').split(';').map(x => (x ? +x.split(',')[0] : null));
+    const yolu = otosuz => {
+      const cizgi = [],
+        legs = [];
+      let d = 0,
+        s = 0;
+      for (let i = 1; i < N.length; i++) {
+        const y = agYolu(N[i - 1], N[i], H[i - 1], otosuz);
+        cizgi.push(...(i > 1 ? y.g.slice(1) : y.g));
+        legs.push({ distance: y.d, duration: y.s, steps: adimli ? adimlar(y.g) : [], summary: '' });
+        d += y.d;
+        s += y.s;
+      }
+      return {
+        distance: d,
+        duration: s,
+        geometry: { type: 'LineString', coordinates: cizgi.map(p => [+p[1].toFixed(6), +p[0].toFixed(6)]) },
+        legs
+      };
+    };
+    const routes = [yolu(false)];
+    if (adimli && N.length === 2 && url.searchParams.get('alternatives')) {
+      const y = yolu(true);
+      if (Math.abs(y.distance - routes[0].distance) > 500) routes.push(y);
     }
     return {
       durum: 200,
       tur: 'application/json',
       govde: JSON.stringify({
         code: 'Ok',
-        routes: [
-          {
-            distance: d,
-            duration: s,
-            geometry: { type: 'LineString', coordinates: cizgi.map(p => [+p[1].toFixed(6), +p[0].toFixed(6)]) },
-            legs
-          }
-        ],
+        routes,
         waypoints: N.map(p => ({ location: [p[1], p[0]], name: '' }))
       })
     };

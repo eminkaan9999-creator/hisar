@@ -247,13 +247,8 @@ function frCiz(ov, L_, metin) {
     const S = L_.filter(x => x.bulunan && x.sec).map(x => ({ ad: yerAdKisa(x.bulunan.ad), ll: x.bulunan.ll }));
     if (S.length < 2) return;
     pencereKapat(ov);
-    try {
-      if (YT.nav) ytNavDur();
-    } catch (_) {}
-    YT.n = S.length > 25 ? S.slice(0, 24).concat(S.slice(-1)) : S; // en çok 25 nokta; varış düşmez
-    YT.hepsi = false;
     YT.oto = 0;
-    ytAc();
+    ytAc({ n: S.length > 25 ? S.slice(0, 24).concat(S.slice(-1)) : S }); // en çok 25 nokta; varış düşmez
     toast(
       'Güzergah fotoğraftan kuruldu: ' +
         YT.n.length +

@@ -65,7 +65,7 @@ const MENU_ARA = {
   bDuzenle: 'güzergah ve planlar rota durak nokta değiştir yeni intikal sil kaldır temizle eski',
   bPlan: 'plan dönüş sonraki araçlar sil kaldır temizle eski güzergah',
   bKonak: 'mola ver konaklama konakla gece kal gecele yat uyu otel misafirhane öğretmenevi pansiyon kalkış saati',
-  bRapor: 'pdf rapor çıktı',
+  bRapor: 'pdf rapor raporu çıktı yazdır çizelge çizelgesi intikal çizelgesi yol kağıdı',
   bKart: 'paylaşım görseli kart fotoğraf',
   bTk: 'intikali tekrar oynat izle geçmiş',
   bSonInt: 'arşiv özet bitti son intikal özeti',
@@ -198,6 +198,7 @@ const menuKurallar = () => {
   /* hesap satırı yalnız yapılacak iş varken (giriş yok, onay bekliyor, ad uygun değil) durur: hesap arama çubuğundaki harftedir */
   sinifYaz($('ckHes'), 'menu-gizli', !!(h && h.c && h.onay !== 'bekliyor' && h.onay !== 'red' && h.kural !== false));
   menuDurum('bYonDegis', yon === 'D' ? 'Dönüş' : 'Gidiş');
+  raporAdYaz(); // yola çıkmadan önce çizelge, sonra rapor (202)
 };
 // Satır bu telefonda var mı (yetki ve durum; aramadan bağımsız)
 const menuSatirVar = s => !s.hidden && !s.classList.contains('menu-gizli');
@@ -618,7 +619,7 @@ const konvoyKonakta = o => {
 const konvoyVazgecti = o => !!o.son && !(Array.isArray(o.e) && o.e.some(e => e && e.k === 0 && e.t === 'gec'));
 const konvoyOtoBekle = () => {
   const C = $('cekmece');
-  if (!document.querySelector('.ov.open') && !(C && C.classList.contains('acik'))) return false;
+  if (konvoyOtoIzle.simdi || (!document.querySelector('.ov.open') && !(C && C.classList.contains('acik')))) return false;
   konvoyOtoIzle.ertele = 1;
   return true;
 };
@@ -666,6 +667,16 @@ async function konvoyOtoIzle() {
   } catch (_) {
   } finally {
     konvoyOtoIzle.surer = 0;
+  }
+}
+// Çizelge açılırken (202 cizelgeTaze) hemen bakılır: yoldaki konvoyun komutanına çizelge değil raporu açılsın. Süren bakış beklenir
+async function konvoyOtoSimdi() {
+  for (let i = 0; i < 20 && konvoyOtoIzle.surer; i++) await new Promise(r => setTimeout(r, 200));
+  konvoyOtoIzle.simdi = 1;
+  try {
+    await konvoyOtoIzle();
+  } finally {
+    konvoyOtoIzle.simdi = 0;
   }
 }
 setInterval(konvoyOtoIzle, 120000);
@@ -848,15 +859,18 @@ function anaGuzYaz() {
           kal = kalanYol(top),
           gece = konakPlanlari().length,
           uzak = cikisUzak();
-        const m = yolMola();
-        if (CS.izle) alt = km(top);
+        const m = yolMola(),
+          bekler = rotaBekler() && 'Yol hesaplanıyor…'; // 050
+        if (CS.izle) alt = bekler || km(top);
         else if (izleEski())
-          alt = km(top) + ' · ' + sureY(yolSuresi(0, top)); // bırakılan konvoyun ilerlemesi (080)
+          alt = bekler || km(top) + ' · ' + sureY(yolSuresi(0, top)); // bırakılan konvoyun ilerlemesi (080)
         else if (varisVar()) alt = 'Varıldı';
         // durdurulmuş: "Yola çık" sürdürür. Çıkışta verilip durdurulan mola sürmez (252 molaOnceSil), konaklamanın kalkışı beklenir
         else if (m && (!molaCikista(m) || konakUykusu())) alt = m.kon ? 'Konaklama · ' + konakYazi(m) : 'Molada · ' + saatGun(m.ts);
         else if (uzak) alt = 'Çıkış ' + uzak;
-        else alt = (kal < top - 500 ? 'Kalan ' : '') + km(kal) + ' · ' + sureY(kal / ortHiz(kal)) + (gece ? ' · ' + gece + ' gece' : '');
+        else
+          alt =
+            bekler || (kal < top - 500 ? 'Kalan ' : '') + km(kal) + ' · ' + sureY(kal / ortHiz(kal)) + (gece ? ' · ' + gece + ' gece' : '');
       }
     }
   } catch (_) {}
@@ -865,6 +879,10 @@ function anaGuzYaz() {
   yazIki($('agAd'), ok > 0 ? ust.slice(0, ok) : ust, ok > 0 ? ust.slice(ok) : '');
   yaz($('agAlt'), alt);
   sinifYaz(b, 'uzun', ust.length > 19);
+  try {
+    raporAdYaz(); // güzergah, yönü ya da durumu değişti: belgenin adı ("Çizelge" ya da "Rapor") ve açık çizelge (202)
+    cizelgeTazele();
+  } catch (_) {}
 }
 // Satıra dokunmak: biten intikalde kartını, güzergah yokken aramayı, öbür durumlarda yaprağı (ayrıntılar, noktalar) açar ya da kapatır; eski
 // güzergah (155) haritada o zaman çizilir

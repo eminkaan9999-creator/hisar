@@ -108,10 +108,11 @@ const OZET259 = (s, durdu) => {
  * Biçim senaryoları. depo(K, TOP): K = kurulum nesnesi (it_cfg), TOP = güzergâhın uzunluğu (m).
  * fark: v220 çıktısından beklenen çıktıyı üreten işlevler (yalnız bilerek değiştirilen yerler); tuvalFark: içeriği bilerek değişen çizimler.
  */
-// v244: durum görseli seçili harita türüyle (gerçek harita, bütün noktaların adları) yeniden tasarlandı; v220 çizimiyle karşılaştırılmaz
-const TUVAL_YENI = /^gorsel$/;
-// v259: raporun ve kartın renkleri ile başlığı yeni temada; içerikleri metin sınamalarındadır, burada yalnız boyutları karşılaştırılır
-const TUVAL_RENK = /^(rapor|raporNot\d+|kart)$/;
+// v244: durum görseli seçili harita türüyle (gerçek harita, bütün noktaların adları) yeniden tasarlandı; v267: rapor çizelgeyle aynı kâğıtta, birden çok
+// sayfa olabilir (cizelge.mjs). v220 çizimiyle karşılaştırılmaz
+const TUVAL_YENI = /^(gorsel|rapor)$/;
+// v259: rapordaki not sayfalarının ve kartın renkleri ile başlığı yeni temada; içerikleri metin sınamalarındadır, burada yalnız boyutları karşılaştırılır
+const TUVAL_RENK = /^(raporNot\d+|kart)$/;
 const SENARYOLAR = [
   {
     ad: 'yeni',
@@ -312,7 +313,7 @@ const TUVAL_OZET = async () => {
   };
   const T = (window.__tuval = {});
   T.gorsel = gorselCiz();
-  T.rapor = raporCiz();
+  T.rapor = [].concat(raporCiz())[0]; // v266'ya dek tek tuval
   raporNotSayfalari().forEach((c, i) => (T['raporNot' + (i + 1)] = c));
   const r = {};
   for (const k of Object.keys(T)) r[k] = await ozet(T[k]);
@@ -484,7 +485,7 @@ async function bicim(o) {
       pngYaz(dosya + '-v220.png', f.eski);
       if (f.yeni) pngYaz(dosya + '-yeni.png', f.yeni);
       if (TUVAL_YENI.test(k)) {
-        tuvalSonuc.push(k + ' yeniden tasarlandı (v244), karşılaştırılmaz');
+        tuvalSonuc.push(k + ' yeniden tasarlandı, karşılaştırılmaz');
         continue;
       }
       dogrula(!f.boyut, sn.ad + ' · ' + k + ': boyut farklı ' + f.boyut);

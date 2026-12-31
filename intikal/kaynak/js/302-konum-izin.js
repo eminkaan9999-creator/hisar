@@ -26,7 +26,7 @@ function konumKapaliYaz(evet) {
   }
   try {
     // konumu bekleyen yol tarifi kendiliğinden hesaplanır (510)
-    if (document.body.classList.contains('ytAcik') && YT.durum === 'konum') ytHesapla();
+    if (document.body.classList.contains('ytAcik') && YT.durum === 'konum') ytHesapla(2);
   } catch (_) {}
 }
 // Kullanıcının başlattığı bir iş (intikal, canlı konum, "konumum") izin yüzünden durunca: uyarı ve adımlar bir kez açılır

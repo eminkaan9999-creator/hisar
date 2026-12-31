@@ -913,6 +913,7 @@ async function dzKaydet(P, sec) {
           P
         )
       : null;
+  const yol0 = sec.uzak || sec.prog != null ? '' : scTaslak(); // yürürlükteki yol (394)
   // yolda elle ya da başka telefondan değişen güzergahta da planlanan yolun uzunluğu saklanır (393: rapordaki yol farkı)
   if (sec.prog == null && !sec.yeni && watchId != null && gecilen.has(0) && !varisVar() && ROUTE && ROUTE.src === 'yol') syPlanYaz();
   const eskiLL = R.length && prog > 0 ? pointAt(prog) : null,
@@ -944,7 +945,10 @@ async function dzKaydet(P, sec) {
   PTS = P.map(p => p.slice(0, 7));
   CFG.p = PTS;
   if (sec.n) Object.assign((CFG.n = CFG.n || {}), sec.n);
-  if (!sec.uzak) konakKayitTazele(gece); // 252
+  if (!sec.uzak) {
+    konakKayitTazele(gece); // 252
+    if (sec.prog == null) scYaz(0, yol0); // seçilen ya da gidilen yol yeni noktalara göre bölünür (394)
+  }
   try {
     nbTuret(CFG.n);
   } catch (_) {}
@@ -1132,10 +1136,10 @@ function dzHaritaBitir() {
   dzAc(DZ.secSay ? '<b>Haritadan ' + DZ.secSay + ' durak eklendi.</b> Sırasını ve adını denetleyip kaydedin.' : null);
 }
 // Haritaya dokunulan yeri taslağa ekler (ad: yakındaki yerleşim)
-async function dzHaritadanEkle(ll) {
+async function dzHaritadanEkle(ll, adi) {
   DZ.secSay++;
   gzrBantTazele();
-  const ad = (await yerAdi(ll, 12, ['town', 'city', 'county', 'village'])) || 'Yeni nokta';
+  const ad = adi || (await yerAdi(ll, 12, ['town', 'city', 'county', 'village'])) || 'Yeni nokta';
   dzEkleTaslak(ll, ad);
 }
 // İğne sürükleme kipini açar/kapatır (acik verilmezse tersine çevirir)
@@ -1271,5 +1275,5 @@ async function dzBurayaDurak(ll) {
   await dzGuncelKaydet(P);
 }
 map.on('click', e => {
-  if (DZ.sec && !PL.ekle) dzHaritadanEkle([e.latlng.lat, e.latlng.lng]);
+  if (DZ.sec && !PL.ekle) dzHaritadanEkle([e.latlng.lat, e.latlng.lng], e.ad);
 });

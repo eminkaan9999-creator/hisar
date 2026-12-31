@@ -175,7 +175,8 @@ function fotoGozle(kok) {
 }
 
 // ---- büyük görüntüleme: iki dokunuşla yakınlaştır, yakınken kaydır, aşağı çekip kapat, kaydet/paylaş ----
-const FB = { z: 1, px: 0, py: 0, son: 0, y0: null, x0: 0, dy: 0, sur: false, src: '' };
+const FB = { z: 1, px: 0, py: 0, son: 0, y0: null, x0: 0, dy: 0, sur: false, src: '' },
+  fbAd = tur => 'hisar-foto.' + (/png/.test(tur) ? 'png' : 'jpg'); // rapor sayfası PNG'dir (200)
 // Görüntüleyicinin konumunu CSS değişkenlerine yazar
 function fbUygula() {
   const im = $('fbImg');
@@ -184,7 +185,7 @@ function fbUygula() {
   im.style.setProperty('--py', FB.py + FB.dy + 'px');
 }
 // Fotoğrafı tam ekranda açar (kaynak yalnız resim veri adresi ya da bu sayfanın blob: adresi)
-function fotoBak(src, alt) {
+function fotoBak(src, alt, baslik) {
   const s = veriURL(src, 'image') || (typeof src === 'string' && src.startsWith('blob:' + location.origin + '/') ? src : null);
   if (!s) return;
   FB.src = s;
@@ -193,6 +194,7 @@ function fotoBak(src, alt) {
   const im = $('fbImg');
   im.alt = typeof alt === 'string' && alt ? alt : 'Fotoğraf';
   im.src = s;
+  $('fbBaslik').firstChild.data = baslik || 'Fotoğraf'; // rapor sayfası da burada büyür (200)
   fbUygula();
   pencereAc('fotoBak');
 }
@@ -200,12 +202,12 @@ function fotoBak(src, alt) {
 async function fbKaydet() {
   try {
     const bl = await (await fetch(FB.src)).blob(),
-      f = new File([bl], 'hisar-foto.jpg', { type: bl.type || 'image/jpeg' });
+      f = new File([bl], fbAd(bl.type), { type: bl.type || 'image/jpeg' });
     if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f] });
     else {
       const a = document.createElement('a');
       a.href = FB.src;
-      a.download = 'hisar-foto.jpg';
+      a.download = f.name;
       a.click();
     }
   } catch (_) {}
@@ -273,7 +275,7 @@ document.addEventListener(
     if (!im || im.id === 'fbImg') return;
     e.stopPropagation();
     e.preventDefault();
-    fotoBak(im.getAttribute('src'), im.alt);
+    fotoBak(im.getAttribute('src'), im.alt, im.dataset.baslik);
   },
   true
 );

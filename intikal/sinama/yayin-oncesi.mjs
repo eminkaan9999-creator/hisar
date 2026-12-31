@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Yayın öncesi denetim: main'e göndermeden önce çalıştırın; geçmezse göndermeyin (CLAUDE.md "Sürüm çıkarmak").
 //
-//   node sinama/yayin-oncesi.mjs           → derleme, betik, sözleşme ve söyleniş denetimi, site boyutu, beş uçtan uca örnek (≈2 dk)
+//   node sinama/yayin-oncesi.mjs           → derleme, betik, sözleşme denetimi, tarayıcısız sınamalar, site boyutu, beş uçtan uca örnek (≈2 dk)
 //   node sinama/yayin-oncesi.mjs --tum     → ayrıca sinama/akis/ altındaki bütün akış sınamaları (≈25 dk)
 //   node sinama/yayin-oncesi.mjs --boyut   → yalnız site boyutu (büyük veri, ör. harita eklemeden önce ve sonra)
 //
@@ -145,6 +145,7 @@ else {
   kos('yol verisi sınaması', process.execPath, ['sinama/yol-verisi.mjs']);
   kos('yol ağı sınaması', process.execPath, ['sinama/yol-agi.mjs']);
   kos('yol tarifi sınaması', process.execPath, ['sinama/yol-tarifi.mjs']);
+  kos('sürüş sınaması', process.execPath, ['sinama/surus.mjs']);
   // uygulamanın kendi sesi: dosyaların işlemesi yazılmamışsa ses hiç inmez, hep telefonun sesi okur (162 SES_TABAN)
   const taban = (/const SES_TABAN = '([^']+)'/.exec(fs.readFileSync(path.join(INTIKAL, 'kaynak/js/162-ses-depo.js'), 'utf8')) || [])[1];
   kaydet('ses dosyalarının adresi', /\/[0-9a-f]{40}\/ses-modeli\/$/.test(taban || ''), taban || 'SES_TABAN bulunamadı');

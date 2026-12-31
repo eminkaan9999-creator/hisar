@@ -8,23 +8,26 @@ import { menuSec, MENU, bekle, dogrula, panelAc, pencereKapat } from '../dunya.m
 
 /** Konvoy ekranlarının seçicileri (kimlik ve data-* nitelikleri). */
 export const KONVOY = {
+  // "Yol tarifi"nin ekranıdır (v267; body.ytKon): üstte çıkış, duraklar, varış; altta yollar, araç satırı, "Kaydet" ve "Yola çık"
   hizli: {
-    pencere: '#ovHizli',
-    neredenAd: '#hzNrAd',
-    neredenAlt: '#hzNrAlt',
-    nereye: '#hzNereye',
-    sonuc: '#hzNereyeK button',
-    varis: '#hzVarSec',
-    araList: '#hzAraList',
-    araEkle: '#hzAraEkle',
-    haritaVaris: '#hzHarVar',
+    ekran: 'body.ytKon #ytAlt',
+    ozet: '#ytOzet',
+    cikis: '#ytNok [data-is="sec"][data-no="0"]',
+    noktalar: '#ytNok .yt-alan',
+    durakEkle: '#ytEkle',
+    durakSil: '#ytNok [data-is="sil"]',
+    yol: '#ytOzet .yt-sec',
+    secili: '#ytOzet .yt-sec.secili',
     bant: '#hzBant',
     bantVazgec: '#hzBantX',
+    aracSatiri: '#ytAracSec',
+    aracPenceresi: '#ovHizli',
     tip: '#hzTip',
     plaka: '#hzPl',
     personel: '#hzPer',
-    basla: '#hzBasla',
-    uyari: '#hzUy',
+    kaydet: '#ytKay',
+    basla: '#ytGit',
+    kapatEkran: '#ytKapat',
     tamam: '#ovHizliOk',
     tamamAlt: '#hzOkAlt',
     paylasIzle: '#hzPaylasIzle',
@@ -91,6 +94,55 @@ export async function planlarAc(telefon) {
   await p.waitForSelector(P.pencere + '.open');
 }
 
+/** Açık duran arama penceresinde (yer seçme kipi) `ad`ı arar ve adında o geçen ilk satırı seçer. */
+export async function yerSec(telefon, ad) {
+  const p = telefon.page;
+  await p.waitForSelector('#ovAra.open');
+  await p.fill('#mAra', ad);
+  await p.locator('#mAraSon [data-is="sec"]', { hasText: ad }).filter({ hasNotText: 'Haritadan seç' }).first().click({ timeout: 20000 });
+  await p.waitForSelector('#ovAra:not(.open)', { state: 'attached' });
+}
+
+/** Hızlı konvoyun yolları bulundu (ya da neden bulunamadığı yazdı). @returns {Promise<string[]>} satırların yazısı */
+export async function hizliYollar(telefon, zamanAsimi = 30000) {
+  const H = KONVOY.hizli;
+  await telefon.page.waitForFunction(
+    ([yol, ozet]) => document.querySelector(yol) || document.querySelector(ozet + ' .bildiri'),
+    [H.yol, H.ozet],
+    { timeout: zamanAsimi }
+  );
+  return telefon.page.$$eval(H.yol, L => L.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
+}
+
+/** Hızlı konvoy ekranındaki araç satırını doldurur ("Araç ve personel" penceresi). */
+export async function hizliArac(telefon, { tip = '', plaka = '', personel = '' } = {}) {
+  const p = telefon.page,
+    H = KONVOY.hizli;
+  await p.click(H.aracSatiri);
+  await p.waitForSelector(H.aracPenceresi + '.open');
+  if (tip) await p.selectOption(H.tip, tip);
+  if (plaka) await p.fill(H.plaka, plaka);
+  if (personel !== '') await p.fill(H.personel, String(personel));
+  await p.click(H.aracPenceresi + ' .p-alt [data-kapat]');
+  await p.waitForSelector(H.aracPenceresi + ':not(.open)', { state: 'attached' });
+}
+
+/**
+ * Hızlı konvoy ekranını açar (Menü → Hızlı konvoy), varışı seçer, yolların bulunmasını bekler; "Yola çık"a basmaz.
+ * @returns {Promise<string[]>} yol satırlarının yazısı
+ */
+export async function hizliKonvoyAc(telefon, { varis = 'Yeşiltepe', tip = '', plaka = '', personel = '' } = {}) {
+  const p = telefon.page,
+    H = KONVOY.hizli;
+  await menuSec(telefon, MENU.hizliKonvoy);
+  await p.waitForSelector(H.ekran);
+  await yerSec(telefon, varis);
+  await p.waitForFunction(([sec, ad]) => [...document.querySelectorAll(sec)].pop().textContent.includes(ad), [H.noktalar, varis]);
+  const L = await hizliYollar(telefon);
+  if (tip || plaka || personel !== '') await hizliArac(telefon, { tip, plaka, personel });
+  return L;
+}
+
 /**
  * Hızlı konvoy kurar (Menü → Hızlı konvoy): bulunulan yerden `varis`a güzergah oluşturur, takibi başlatır.
  * Uygulama bu sırada sayfayı kendisi yeniler; adım, yenilemeden sonra açılan "Konvoy başladı" penceresine dek bekler.
@@ -99,26 +151,7 @@ export async function planlarAc(telefon) {
 export async function hizliKonvoyKur(telefon, { varis = 'Yeşiltepe', tip = '', plaka = '', personel = '', linkPaylas = true } = {}) {
   const p = telefon.page,
     H = KONVOY.hizli;
-  await menuSec(telefon, MENU.hizliKonvoy);
-  await p.waitForSelector(H.pencere + '.open');
-  // çıkış yeri: telefonun konumu alınır, adı bulunur
-  await p.waitForFunction(sec => {
-    const t = document.querySelector(sec).textContent;
-    return !!t && t !== 'Bulunduğum yer';
-  }, H.neredenAd);
-  await p.fill(H.nereye, varis);
-  await p.locator(H.sonuc, { hasText: varis }).first().click();
-  // varış satırı görünür (seçilen yer adıyla)
-  await p.waitForFunction(
-    ([sec, ad]) => {
-      const e = document.querySelector(sec);
-      return e && !e.hidden && e.textContent.includes(ad);
-    },
-    [H.varis, varis]
-  );
-  if (tip) await p.selectOption(H.tip, tip);
-  if (plaka) await p.fill(H.plaka, plaka);
-  if (personel !== '') await p.fill(H.personel, String(personel));
+  await hizliKonvoyAc(telefon, { varis, tip, plaka, personel });
   await telefon.yenilenmeBekle(() => p.click(H.basla));
   await p.waitForSelector(H.tamam + '.open', { timeout: 20000 });
   const sonuc = { ad: ((await telefon.depoOku('it_hizli')) || {}).ad || '', izlemeLinki: null };

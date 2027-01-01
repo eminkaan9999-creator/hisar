@@ -980,7 +980,7 @@ function arkaPlanBildir() {
   if (ntfyKapali()) return; // güvenli modda ntfy'ye istek gitmez (080)
   bildirimKanali()
     .then(t =>
-      fetch('https://ntfy.sh/' + t, {
+      fetch(disAdres('bildirim') + t, {
         method: 'POST',
         keepalive: true,
         body: metin,

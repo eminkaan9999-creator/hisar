@@ -354,9 +354,7 @@ async function bacakIste(Q) {
     to = setTimeout(() => ac.abort(), yolAgiIndi() ? 8000 : 12000);
   try {
     const u =
-      'https://router.project-osrm.org/route/v1/driving/' +
-      Q.map(p => p[1] + ',' + p[0]).join(';') +
-      '?overview=full&geometries=polyline&steps=true';
+      disAdres('yol') + 'route/v1/driving/' + Q.map(p => p[1] + ',' + p[0]).join(';') + '?overview=full&geometries=polyline&steps=true';
     let j = null;
     if (servis)
       try {

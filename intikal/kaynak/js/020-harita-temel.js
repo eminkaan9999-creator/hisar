@@ -40,19 +40,10 @@ try {
   map.dragging.enable();
   map.touchZoom.enable();
 } catch (e) {}
-const KAYNAK = [
-  {
-    u: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-    a: '© Esri',
-    k: (z, x, y) => 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/' + z + '/' + y + '/' + x
-  },
-  {
-    u: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    a: '© OpenStreetMap',
-    k: (z, x, y) => 'https://tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png'
-  }
-];
-const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+/* Hazır karo haritaları (sokak, gece) yalnız sınamadaki eski yolda vardır (001 disAdres); uygulamada harita kendi parçalarımızdan çizilir, uydu
+   görüntüsünü kendi sunucumuz getirir */
+const ESRI = disAdres('esri'),
+  KAYNAK = [{ u: ESRI + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}' }, { u: disAdres('osm') + '{z}/{x}/{y}.png' }];
 /* blankTile=false (v256): yakın görüntüsü olmayan yerde firma, üstünde "Map data not yet available" yazan gri parça yerine 404 verir; harita
    orada bir üst kademenin görüntüsünü gösterir */
 const ALTLIK = {
@@ -74,20 +65,17 @@ uyduAdresleri();
      beri iki modda da), uydunun görüntüsü ALTLIK.uydu'dan. Leaflet haritasının altında durur ve her karede ona eşlenir; güzergah, işaretler ve
      dokunma Leaflet'te kalır.
    · Karo (görüntü) haritası yalnız telefon çizemiyorsa (WebGL yok) ya da çizim kitaplığı inmemişse kullanılır. Çizilmiş harita çekim
-     zayıfladı diye bırakılmaz: eksik parça yeniden istenir, yerinde bir üst kademe, uyduda alttaki harita görünür (030, 022 vkUyduStil).
-   · Normal modda Türkiye'nin dışına bakılırken çizim OpenFreeMap'ten gelir (030 vkDisBak). */
+     zayıfladı diye bırakılmaz: eksik parça yeniden istenir, yerinde bir üst kademe, uyduda alttaki harita görünür (030, 022 vkUyduStil). */
 const RETINA = (window.devicePixelRatio || 1) >= 1.5;
 /* kaynak yazısı tek satıra sığsın diye kısa (dar ekranda haritanın üst satırını aşmaz) */
 /* harita kendi sitemizden gelir (OpenStreetMap verisi, OpenMapTiles şeması); aranan ve yolda gösterilen yerlerde Overture Maps'in verisi de vardır
-   (516). Dış kaynağın adı yalnız o gösterilirken yazılır (030 vkDis) */
+   (516) */
 const VK_ATF =
-    '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · OpenMapTiles · ' +
-    '<a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a>',
-  VK_ATF_DIS = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>';
-/* CARTO: çizim harita açılamadığında (ve internet varken) gösterilen NET karo haritası (yüksek çözünürlüklü). İstemci anahtarıdır: karo adresinde açık gider.
-   CARTO karoları servis çalışanı önbelleğine alınmaz ve çevrimdışı indirilmez; çevrimdışı yedek Esri karolarıdır. */
-const CARTO_ANAHTAR = 'cb1_5ro2_1_7e7aaa336f0ef6285a3c42c0';
-const cartoU = st => 'https://basemaps.cartocdn.com/' + st + '/{z}/{x}/{y}' + (RETINA ? '@2x' : '') + '.png?key=' + CARTO_ANAHTAR;
+  '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · OpenMapTiles · ' +
+  '<a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a>';
+/* CARTO: çizim harita açılamadığında gösterilen net karo haritası (yalnız sınamadaki eski yolda). Servis çalışanı önbelleğine alınmaz, çevrimdışı
+   indirilmez; çevrimdışı yedek Esri karolarıdır */
+const cartoU = st => disAdres('carto') + st + '/{z}/{x}/{y}' + (RETINA ? '@2x' : '') + '.png';
 /* zemin: karolar gelene dek haritanın arkasında görünen, o haritanın kendi renginde boş alan (tasarım rengi değil, harita verisidir) */
 const STIL = {
   haritaC: {

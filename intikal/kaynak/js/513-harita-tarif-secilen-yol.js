@@ -210,7 +210,8 @@ async function ytTutBul() {
   let j = null;
   if (servis)
     j = await gzrGetir(
-      'https://router.project-osrm.org/route/v1/driving/' +
+      disAdres('yol') +
+        'route/v1/driving/' +
         P.map(p => (+p[1]).toFixed(5) + ',' + (+p[0]).toFixed(5)).join(';') +
         '?overview=full&geometries=geojson&steps=true&alternatives=3',
       12000

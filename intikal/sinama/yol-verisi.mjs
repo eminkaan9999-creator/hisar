@@ -2,7 +2,7 @@
 // Bulunulan yolun tipi ve adı haritanın kendi verisinden doğru okunuyor mu (uygulama: kaynak/js/025); konum doğru yola oturuyor mu (026).
 // Tarayıcı açmaz, <1 sn.
 //   node sinama/yol-verisi.mjs
-// Haritanın kapsam listesi (024 TR_KAPSAM) harita-tr/liste.txt ile aynı mı, ülke sınırı (024 disYer) doğru mu, onlara da bakar.
+// Haritanın kapsam listesi (024 TR_KAPSAM) harita-tr/liste.txt ile aynı mı, ona da bakar.
 //   node sinama/yol-verisi.mjs --kapsam     harita paketi yenilenince: listenin yeni yazısını basar (024'e yapıştırılır)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -291,15 +291,11 @@ const sira = (n, f) => Array.from({ length: n }, (_, i) => f(i));
     process.exit(0);
   }
   const kod = fs.readFileSync(path.join(KOK, 'kaynak/js/024-harita-kapsam.js'), 'utf8'),
-    { TR_KAPSAM, trVar, disYer } = new Function(kod + '\nreturn { TR_KAPSAM, trVar, disYer };')();
+    { TR_KAPSAM, trVar } = new Function(kod + '\nreturn { TR_KAPSAM, trVar };')();
   esit('haritanın kapsam listesi paketle aynı (değilse: --kapsam)', TR_KAPSAM === yazi, true);
   const [x, y] = liste[0].split('/').slice(1).map(Number);
   esit('paketteki parça istenir', [trVar(13, x, y), trVar(14, 2 * x + 1, 2 * y), trVar(6, 37, 24)], [true, true, true]);
   esit('pakette olmayan parça istenmez', [trVar(13, 4600, 3100), trVar(14, 9200, 6200)], [false, false]);
-  const dis = [[35.19, 33.36], [36.2, 37.16], [36.34, 43.13], [40.18, 44.51], [42.69, 23.32], [52.5, 13.4]],
-    ic = [[39.93, 32.86], [41.01, 28.98], [37.25, 42.47], [36.72, 37.12], [41.68, 26.56], [41.4, 41.43], [36.08, 35.97], [38.4, 25.6]]; // prettier-ignore
-  esit('sınırın dışı (KKTC, Suriye, Irak, Ermenistan, uzak ülkeler)', dis.map(l => disYer(l)), dis.map(() => true)); // prettier-ignore
-  esit('sınırın içi, sınır illeri ve deniz', ic.map(l => disYer(l)), ic.map(() => false)); // prettier-ignore
 }
 if (hata) process.exit(1);
 console.log('yol verisi tamam · ' + n + ' denetim');

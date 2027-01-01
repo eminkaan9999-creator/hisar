@@ -500,7 +500,8 @@ async function ytHesap(no, yeni, arkada) {
         for (const yonlu of q[0][2] == null ? [0] : [1, 0]) {
           const Y = q.map((p, i) => (p[2] == null || (!i && !yonlu) ? '' : p[2] + (p[3] ? ',45' : ',60'))),
             r = await fetch(
-              'https://router.project-osrm.org/route/v1/driving/' +
+              disAdres('yol') +
+                'route/v1/driving/' +
                 q.map(p => (+p[1]).toFixed(5) + ',' + (+p[0]).toFixed(5)).join(';') +
                 '?overview=full&geometries=geojson&steps=true' +
                 (P.length === 2 && !YT.nav ? '&alternatives=3' : '') +

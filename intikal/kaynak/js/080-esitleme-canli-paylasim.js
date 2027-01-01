@@ -214,7 +214,7 @@ async function ntfyGonder(body, yuk, keep) {
   const ac = new AbortController(),
     to = setTimeout(() => ac.abort(), 10000);
   try {
-    const r = await fetch('https://ntfy.sh/' + CFG.c.t, { method: 'POST', body, keepalive: !!keep, signal: ac.signal });
+    const r = await fetch(disAdres('bildirim') + CFG.c.t, { method: 'POST', body, keepalive: !!keep, signal: ac.signal });
     if (r.status === 429) CS.ntfyBekle = Date.now() + 5 * 60000;
     return r.ok;
   } catch (_) {
@@ -246,7 +246,7 @@ async function bildirimGonder(metin, oncelik) {
   const t = ntfyKapali() ? null : await bildirimKanali();
   if (!t) return;
   try {
-    await fetch('https://ntfy.sh/' + t, {
+    await fetch(disAdres('bildirim') + t, {
       method: 'POST',
       body: metin,
       headers: {

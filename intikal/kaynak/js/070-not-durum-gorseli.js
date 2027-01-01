@@ -221,7 +221,7 @@ async function gorselVkAltlik(F, stil) {
     });
     let stilGeldi = false;
     m.on('style.load', () => (stilGeldi = true));
-    vkStilKur(m, stil, false, vkDisMi(orta));
+    vkStilKur(m, stil);
     await new Promise(coz => {
       const t = setTimeout(coz, 12000);
       const bitti = () => {

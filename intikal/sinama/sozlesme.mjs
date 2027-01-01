@@ -152,17 +152,17 @@ if (fs.existsSync(TABAN)) {
 for (const [id, d] of aranan) if (!sabit.has(id) && !uretilen.has(id) && !nesneKimlik.has(id) && !disarida.has(id)) hata.push('betik arıyor ama yok: #' + id + ' ← ' + [...d].slice(0, 4).join(', '));
 // adresler (v272): veri sunucusuna istek yalnız js/015'ten çıkar; yabancı adres listesi büyümez
 {
-  // sinama: dış dünyanın taklidiyle çalışan "normal mod" (telefonda kapalıdır, sablon.html GUV) · kaynak: haritanın kaynak yazısındaki link
+  // kaynak: haritanın kaynak yazısındaki link. Sınamadaki taklit servislerin adresleri uygulamada yazmaz (v276): dis-adresler.mjs
   const TANIDIK = {
     'hisar.yerel': 'telefondaki depo anahtarı', 'raw.githubusercontent.com': 'doğal ses dosyaları', 'www.openstreetmap.org': 'kaynak', 'overturemaps.org': 'kaynak',
-    'openfreemap.org': 'kaynak', 'openmaptiles.org': 'kaynak', 'www.esri.com': 'kaynak', 'tiles.openfreemap.org': 'depo anahtarı (sw.js)', 'server.arcgisonline.com': 'sinama', 'tile.openstreetmap.org': 'sinama', 'basemaps.cartocdn.com': 'sinama', 'nominatim.openstreetmap.org': 'sinama',
-    'photon.komoot.io': 'sinama', 'router.project-osrm.org': 'sinama', 'api.open-meteo.com': 'sinama', 'ntfy.sh': 'sinama', 'www.google.com': 'sinama', 'maps.google.com': 'sinama'
+    'openmaptiles.org': 'kaynak', 'www.esri.com': 'kaynak'
   };
   const SUNUCU = /functions\/v1|rest\/v1|https:\/\/[a-z0-9.-]*(?:supabase\.co|hisar2024\.com)/;
   const YER = ['js/015-cekirdek-sunucu.js', 'sablon.html', 'sw.js'];
   const sw = path.join(KOK, 'sw.js');
   const D = [...liste('js', '.js').map(f => ['js/' + f, oku('js', f)]), ...liste('html', '.html').map(f => ['html/' + f, oku('html', f)]), ['sablon.html', oku('sablon.html')]];
   if (fs.existsSync(sw)) D.push(['sw.js', fs.readFileSync(sw, 'utf8')]);
+  for (const f of ['gunduz_g.json', 'gece_g.json']) if (fs.existsSync(path.join(KOK, 'harita', f))) D.push(['harita/' + f, fs.readFileSync(path.join(KOK, 'harita', f), 'utf8')]);
   for (const [f, t] of D) {
     if (!YER.includes(f) && SUNUCU.test(t)) hata.push('veri sunucusunun adresi ' + f + ' içinde: istek js/015 snIste ile yapılır');
     for (const m of t.matchAll(/\b(?:https?|wss?):\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/g))

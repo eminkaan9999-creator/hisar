@@ -1237,22 +1237,45 @@ await bolum(
     await surus(t, C, { dan: 0, a: YER, hiz: 24, adimSn: 60 });
     const vardi = await sayfaSaati(t);
     // varınca telefon cebe konur; sabah kalkıştan 4 km sonra yolda açılır
-    await ilerlet(t, 30000);
+    await bekleyis(t, yolNoktasi(C, YER).ll, { dk: 1 });
+    await bekle(async () => mesafe(await t.page.evaluate(() => syIz().pop()), yolNoktasi(C, YER).ll) < 300, {
+      aciklama: 'varılan yer izde yok'
+    });
     await gizli(t, true);
     await t.konumHatasi(3);
     await dondur(t);
     await anaGit(t, kalkti + (4000 / 24) * 1000);
     await d.saatEsle(t);
+    // açılınca ilk iki konum üst üste gelir: kalkış saati onların arasındaki "hızdan" çıkarılmaz
+    await t.page.clock.resume();
+    await t.konumAyarla(...yolNoktasi(C, YER + 4000).ll, { hiz: 24 });
+    await t.konumHatasi(null);
+    await gizli(t, false);
+    await bekle(
+      async () => {
+        await t.konumAyarla(...yolNoktasi(C, YER + 4000).ll, { hiz: 24 });
+        await new Promise(r => setTimeout(r, 300));
+        return (await mola(t)).length;
+      },
+      { zamanAsimi: 15000, aciklama: 'gece, telefon açılınca yazılmadı' }
+    );
     await yoldaAc(d, t, C, YER + 4000, 24, async () => (await mola(t)).length, 'gece konaklama olarak yazılmadı');
     const L = await mola(t);
     dogrula(
-      L.length === 1 && L[0].kon === 1 && Math.abs(L[0].ts - vardi) < 5 * 60000 && Math.abs(L[0].bit - kalkti) < 5 * 60000,
+      L.length === 1 && L[0].kon === 1 && Math.abs(L[0].ts - vardi) < 5 * 60000 && Math.abs(L[0].bit - kalkti) < 2 * 60000,
       'konaklama ' + molaYaz(L) + ', gerçekte ' + gunSaat(vardi) + '–' + gunSaat(kalkti)
     );
     const n = await notMetni(t);
     dogrula(/konaklama maksadıyla intikale ara verilmiştir/.test(n) && /konaklama sona ermiştir/.test(n), 'not:\n' + n);
     const oh = await t.page.evaluate(() => intikalOzet().oh);
     dogrula(oh > 55 && oh < 100, 'ortalama hız geceyi sürüş saydı: ' + oh);
+    // kalkış kestiriminin hızı: üst üste gelen iki konumdan ve duran araçtan hız çıkmaz (10 m/sn sayılır), araları açıksa ölçülür
+    const v = await t.page.evaluate(() => {
+      const an = Date.now() - 3600e3,
+        p = (m, sn) => [39.7, 33.5 - m / 85600, an + sn * 1000];
+      return [syHiz(p(0, 0), p(0, 0.3)), syHiz(p(0, 0), p(600, 30)), syHiz(p(0, 0), p(10, 300)), syHiz(p(0, 0))].map(Math.round).join();
+    });
+    dogrula(v === '10,20,10,10', 'kalkış kestiriminin hızı: ' + v);
     hatasiz(t);
   },
   'telefon kilitliyken gecelenen yer, telefonun akşamki ve sabahki yerinden konaklama olarak yazılır'

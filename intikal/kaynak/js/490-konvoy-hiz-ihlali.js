@@ -534,9 +534,10 @@ function hzKanit(A) {
     );
   return S;
 }
-// Kayıttan bilgi notu metni (paylaşılan belge; eski sürümlerle birebir aynı dizgi)
+// Kayıttan bilgi notu metni (paylaşılan belge)
 function hzNot(A) {
-  const S = hzKanit(A);
+  const S = hzKanit(A),
+    iz = hzIzYazi(A);
   return (
     'Komutanım Müsaadenizle;\n\nOLAY: Hız sınırı aşımı – ' +
     A.plaka +
@@ -554,21 +555,18 @@ function hzNot(A) {
     (A.tel ? ' (' + A.tel + ')' : '') +
     ' · kaydı gönderen hesap: ' +
     (A.ad || '-') +
-    '\n' +
-    (S.length + 2) +
-    '. Konum izi: ' +
-    (GUV ? hzIzLink(A).split('/').join(' → ') : 'https://www.google.com/maps/dir/' + hzIzLink(A)) + // güvenli mod: yalnız koordinat
+    (iz ? '\n' + (S.length + 2) + '. Konum izi: ' + iz : '') + // yalnız koordinat: harita firmasına bağlantı verilmez
     '\n\nArz ederim.'
   );
 }
-// Konum izinin harita bağlantısı için en çok 9 noktalık yol (bilgi notu biçimi; değişmez)
-function hzIzLink(A) {
+// Konum izinin en çok 9 noktalık özeti
+function hzIzYazi(A) {
   const P = A.P || [];
   if (!P.length) return '';
   const k = Math.max(1, Math.ceil(P.length / 8)),
     S = P.filter((_, i) => i % k === 0);
   if (S[S.length - 1] !== P[P.length - 1]) S.push(P[P.length - 1]);
-  return S.map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join('/');
+  return S.map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(' → ');
 }
 // Başka telefondan gelen sayıyı HTML'e güvenle yazar: tam sayı değilse "–"
 function hzSayi(x) {

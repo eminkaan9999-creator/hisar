@@ -360,8 +360,16 @@ function syIz() {
   const b0 = k0 ? k0.ts - 60000 : t0;
   return L_.filter(p => p[2] >= b0);
 }
-// q'dan r'ye aracın hızı (m/sn; 5–30), bilinmiyorsa 10
-const syHiz = (q, r) => (q && r && r[2] > q[2] ? Math.max(5, Math.min(30, (hav(q, r) / (r[2] - q[2])) * 1000)) : 10);
+/* q'dan r'ye aracın hızı (m/sn; 5–30), bilinmiyorsa 10. Telefon yolda açılınca ilk konumlar üst üste gelir: aradan hız ölçülmez, telefonun o anki
+   hızı alınır (v276; 5 sanılıyor, 4 km geride kalan kalkış 10 dakika erken yazılıyordu) */
+function syHiz(q, r) {
+  if (!q) return 10;
+  const sn = r ? (r[2] - q[2]) / 1000 : 0,
+    m = sn > 0 ? hav(q, r) : 0;
+  let v = sn > 0 && (m >= 100 || sn >= 30) ? m / sn : 0;
+  if (!v && watchId != null && Math.abs(lastFixT - q[2]) < 60000) v = Math.max(speed || 0, CS.hamHiz || 0); // doğrulanmamış da olur: araç gidiyor
+  return v > 2 ? Math.max(5, Math.min(30, v)) : 10;
+}
 /* Çıkıştan hareket saati: aracın YÇN'nin 150 m çevresinden çıktığı an { ts, yk }. İz çıkıştan başlamıyorsa ("Yola çık"a yolda basıldı) yol
    kaydındaki (285) hareket saati; o da yoksa null */
 function syKalkisSaati(I) {
@@ -661,7 +669,8 @@ async function syYolIste(P, s) {
         [yaz_(s.he, 60)]
       ),
       u =
-        'https://router.project-osrm.org/route/v1/driving/' +
+        disAdres('yol') +
+        'route/v1/driving/' +
         P.map(p => (+p[1]).toFixed(6) + ',' + (+p[0]).toFixed(6)).join(';') +
         '?overview=' +
         (s.kisa ? 'false' : 'full&geometries=polyline&steps=true');

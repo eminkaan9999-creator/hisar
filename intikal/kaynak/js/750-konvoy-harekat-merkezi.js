@@ -47,7 +47,7 @@ async function hxAltlikKur() {
       hxAltlikKaldir();
       hxAltlikKur();
     });
-    vkStilKur(HM.gl, document.documentElement.dataset.tema === 'acik' ? 'gunduz' : 'gece', false, vkDisMi([c.lat, c.lng]));
+    vkStilKur(HM.gl, document.documentElement.dataset.tema === 'acik' ? 'gunduz' : 'gece');
     hxAltlikEs();
   } catch (_) {
     hxAltlikKaldir();

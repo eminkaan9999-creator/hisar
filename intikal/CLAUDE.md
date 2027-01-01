@@ -286,11 +286,9 @@ açık görünümde (`css/01`) yüzeyler beyaz ve açık gri mavi, vurgu laciver
   okunmadıysa "araç yok" denmez.
 - Sayılar Türkçe yazılır: ondalık virgülle (`js/000` `ondalik`, `km`; `js/510` `kmYaz`), saatler 24 saatlik; koordinatta nokta kalır.
 
-**Türkçe harita** (`js/022`): iki modda da harita uygulamanın kendi haritasıdır (`harita-tr/`; v256: normal modda dış haritadan alınan
-Türkiye'de İngilizce adlar, eksik parçada boş harita çıkabiliyordu). Kendi haritamız yalnız Türkiye'yi kapsar; komşu ülke, deniz ve yurt dışı
-şehir adları `YAD_HAM` listesinden Türkçe yazılır. Uydu görüntüsünün üstündeki yollar ve adlar da kendi haritamızdandır (`vkUyduStil`, gece
-stilinden: yakından yol çizgileri söner, gerçek yol görüntüde görünür); Esri'nin İngilizce yazı katmanı istenmez. Haritanın ortası Türkiye'nin
-dışına kayınca normal modda sokaklar OpenFreeMap'ten gelir (`vkDisBak`, 030; köşede kaynağı yazar), güvenli modda gelmez. Çizim harita
+**Türkçe harita** (`js/022`): harita uygulamanın kendi haritasıdır (`harita-tr/`). Yalnız Türkiye'yi kapsar; komşu ülke, deniz ve yurt dışı şehir
+adları `YAD_HAM` listesinden Türkçe yazılır, sokaklar sınırın dışında çizilmez (yurt dışı için kullanılan dış harita v276'da kalktı). Uydu görüntüsünün üstündeki yollar ve adlar da kendi haritamızdandır (`vkUyduStil`, gece
+stilinden: yakından yol çizgileri söner, gerçek yol görüntüde görünür); Esri'nin İngilizce yazı katmanı istenmez. Çizim harita
 açılamayan telefonda uydu karosu (`uyduK`) ve tuvale yazılan adlar (`yadKatman`) kullanılır. Harekât Merkezi haritasının altlığı da kendi
 haritamızdır (`js/750` `hxAltlikKur`).
 
@@ -311,11 +309,10 @@ haritamızdır (`js/750` `hxAltlikKur`).
 - *Yabancı "fotoğraf yok" karosu*: World_Imagery, o yakınlıkta görüntüsü olmayan yerde 200 ile İngilizce yazılı gri resim verir. İstek
   `?blankTile=false` ile gider, `sw.js` `gorYok` (z ≥ 15 ve 3000 bayttan küçük) onu 404 sayar ve saklamaz: üst kademenin görüntüsü büyütülür.
 
-Pakette olmayan parça ağdan istenmez: 13. kademenin listesi ve sınır `js/024`tedir (`trVar`, `disYer`). `harita-tr/13` değişirse
+Pakette olmayan parça ağdan istenmez: 13. kademenin listesi `js/024`tedir (`trVar`). `harita-tr/13` değişirse
 `node sinama/yol-verisi.mjs --kapsam` listeyi yeniden yazar; denetim uyuşmazlığı yakalar. "Yola çık" haritayı bütün güzergaha açıp geri
-uçurmaz (`cikisTasi` `sabit`). Güvenli modda da uydu görüntüsü depoya yazılır (`uyduAdres`, sw.js: normal modla aynı anahtar). Kendiliğinden
-inen harita iki modda aynıdır (`js/460` `otoIndirG`), normal modda bir de uydu; v255'e dek inen yabancı sokak parçaları bir kez silinir
-(`haritaYabanciSil`, `it_yabSil256`). Sınama: `cizim.mjs` (gerçek çizim; öbür akışlarda çizim harita kapalıdır: `dunya.mjs` `it_vkSorun`).
+uçurmaz (`cikisTasi` `sabit`). Kendi sunucumuzun getirdiği uydu görüntüsü de depoya yazılır (`uyduAdres`, sw.js). Kendi haritamız kendiliğinden iner
+(`js/460` `otoIndirG`); v255'e dek inen yabancı sokak parçaları bir kez silinir (`haritaYabanciSil`, `it_yabSil256`). Sınama: `cizim.mjs` (gerçek çizim; öbür akışlarda çizim harita kapalıdır: `dunya.mjs` `it_vkSorun`).
 
 **Komutan telefonu konvoyu kendiliğinden izler** (v244, `js/560` `konvoyOtoIzle`): kurucu, onay yetkilisi ya da subay/astsubay
 (`menuKomutanMi`) telefonu boştayken (kendi intikali, araç, canlı konum, izleme, biten intikal görünümü, açık pencere ya da menü
@@ -986,7 +983,8 @@ Kullanıcının isteği. Kod `js/252` (kuralları dosyanın başında); pencere 
   seçili açılır. Hiçbirine basılmasa da 4 saati geçen ve en az 2 saati 22.00–06.00 arasına düşen duruş konaklamadır (`geceyiGecirdi`): uygulama
   açıksa `konakOto` (aracın hâlâ orada olduğu taze ve yakın bir konumdan bilinmelidir; yoksa akşam verilen yarım saatlik mola, uygulama gece yolda
   açılınca konaklama oluyordu), telefon kilitliydiyse izden `konakIzden` (o geceye denk gelen kısa duruş kaydı geceye uzar; telefon sabah kaldığı
-  yerden 5 km'den uzakta açıldıysa nerede kalındığı bilinmez, yazılmaz). Kendiliğinden yazılanda konvoya bildirim gitmez.
+  yerden 5 km'den uzakta açıldıysa nerede kalındığı bilinmez, yazılmaz). Kendiliğinden yazılanda konvoya bildirim gitmez. Kalkış saati yolda gelen ilk
+  konumdan geri sayılır; hız, üst üste gelen iki konumdan değil telefonun o anki hızından alınır (393 `syHiz`, v276: 10 dakika erken yazılabiliyordu).
 - **Kalkış saati uydurulmaz**: girilmediyse (sesle "burada konaklayacağız" denince de) ekranda ve notta yazmaz, yalnız varış tahmini varsayılan
   saatten hesaplanır (`konakOneri`): son kullanılan sabah saati (`it_konSaat`, yalnız 04.00–12.59 saklanır; ilk seferinde 08.00), gece yarısından
   sonra varılıp o saate 3 saat kalmamışsa aynı sabah 08.00, geceyi yürüyüp sabah duran konvoyda akşam 20.00. Varış saatleri kalkıştan sayılır
@@ -1272,9 +1270,9 @@ dosyada renkli hava simgeleri de vardır (`#h-…`, `js/240` `havaIk`).
   bir sıçramaz. Sınama: `yonlendirme.mjs sarj`.
 - **Süs animasyonu yoktur** (v264): kayma, büyüme, sayarak değişen sayı konmaz; yalnız alarm sürekli yanıp söner.
 - **Harita parçaları tek depoda** (v248 kendi haritamız, v250 hepsi; `sw.js` ve `js/460` aynı düzeni kullanır, biri değişirse öbürü de):
-  IndexedDB `hisar-harita` → `karo`, değer ham bayt. Anahtar: kendi haritamız `z/x/y`, `dem/z/x/y`, yer verisi `yer-2612/b/12` (yalnız sayfa okur, yazar); yabancı parça (uydu, sokak, vektör)
-  `<bölge>|<parça>` (`hisar-k2-14-612-388|World_Imagery/14/3106/4901`, `hisar-v1-12-38-24|12/610/385`; bölge = eski düzendeki önbelleğin
-  adı). `_kul` bölgelerin son kullanım günü (budama: `kBuda`, `vBuda`; `KARO_UST` uygulamanın elle indirttiği en büyük haritadan küçük
+  IndexedDB `hisar-harita` → `karo`, değer ham bayt. Anahtar: kendi haritamız `z/x/y`, `dem/z/x/y`, yer verisi `yer-2612/b/12` (yalnız sayfa okur, yazar); görüntü parçası (uydu)
+  `<bölge>|<parça>` (`hisar-k2-14-612-388|World_Imagery/14/3106/4901`; bölge = eski düzendeki önbelleğin
+  adı). `_kul` bölgelerin son kullanım günü (budama: `kBuda`; `KARO_UST` uygulamanın elle indirttiği en büyük haritadan küçük
   olamaz), `_goc` = 2 eski önbellekler taşındı. Önceden her bölge ayrı
   önbellekti; iPhone, önbelleklerin hepsini okumadan hiçbirine yanıt vermiyor: 49 önbellekle 4 ms olan ilk yanıt 280 önbellekle 7-9 sn
   (2026-12-22'de gerçek telefonlarda ölçüldü). Eskiler boştayken taşınıp silinir (`haritaGoc`; bitince `it_depoTam`). **Yeni özellikte
@@ -1357,6 +1355,10 @@ gelişmiş ayar eklenmez.
   aracısı, ölçüm) istek yazılmaz. `sablon.html`in başındaki bekçi (tarayıcının CSP engeli ve `fetch` sarmalı) izinli adresten başkasını durdurur, sayar
   (`window.BEKCI`: `giden`, `engel`). Sunucu adresi yalnız `js/015`, `sw.js` ve `sablon.html`de durur (`sozlesme.mjs` bakar); yeni istek
   `snIste(ad, { govde })` ile yapılır, doğrudan `fetch` yazılmaz.
+- **Yabancı servisin adresi kodda da yazmaz** (v276): kodu inceleyen yalnız kendi sunucumuzu (taşınma bitene dek Supabase'i de) görür. Sınamadaki eski yollar ("normal mod",
+  `window.__GUV_KAPALI`) adresi `sinama/dis-adresler.mjs`ten alır (`js/001` `disAdres`; uygulamada hiçbir yere gitmeyen bir ad döner). `sozlesme.mjs` yalnız
+  haritanın kaynak bağlantılarına (OpenStreetMap, OpenMapTiles, Overture, Esri) izin verir, listeye yeni ad eklenmez. Gönderilen metinlere de harita
+  firmasının bağlantısı konmaz: hız ihlali notunun konum izi ve rota dışı uyarısı koordinat yazar (490 `hzIzYazi`, 530).
 - **Kendi sunucu** (`js/015`): `depo.hisar2024.com/intikal/api/`. Programı ve sınaması kapalı `hisar-uygulamalar` deposundadır (`depo-kilidi/ana`), buraya
   kopyalanmaz. Telefon kendiliğinden geçer (`snBak`: "hazir" → hesap durumu → kendi satırını yazıp geri okur → `it_sunucu` = 1) ve geri dönmez; sunucu
   hazır değilse eski düzen (Supabase) sürer. İstek kimliği `X-Hisar: <hesap kodu>.<oturum>` başlığıdır; onaysız hesap hiçbir satır okuyamaz.

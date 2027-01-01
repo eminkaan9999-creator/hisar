@@ -226,17 +226,14 @@ async function hdIs(kip, f, yeniden) {
     return hdIs(kip, f, true);
   }
 }
-// Parçanın depodaki anahtarı; depoda durmayan dosya için (yazı tipi, simge, paket bilgisi) ''. sw.js karoAnah, vParca aynısını üretir (yer
-// verisi dışında: ona işçi karışmaz)
+// Parçanın depodaki anahtarı; depoda durmayan dosya için (yazı tipi, simge, paket bilgisi) ''. sw.js karoAnah aynısını üretir (yer verisi
+// dışında: ona işçi karışmaz)
 function hdAnah(u) {
   if (u.startsWith(TR_TABAN)) {
     const m = /^((?:dem\/)?\d+\/\d+\/\d+|yer-.+)\.(?:pbf|webp|gz)$/.exec(u.slice(TR_TABAN.length).split('?')[0]);
     return m ? m[1] : '';
   }
-  // eski düzenin vektör önbelleğindeki sürümsüz adres (hisar-v1-z-x-y)
-  const v = /^https:\/\/tiles\.openfreemap\.org\/k\/((\d+)\/(\d+)\/(\d+))$/.exec(u);
-  if (v) return 'hisar-v1-' + (+v[2] <= 8 ? v[2] : v[2] + '-' + (+v[3] >> 4) + '-' + (+v[4] >> 4)) + '|' + v[1];
-  const m = /\/services\/(.+?)\/MapServer\/tile\/(\d+\/\d+\/\d+)/.exec(u) || /\/\/(tile\.openstreetmap\.org)\/(\d+\/\d+\/\d+)/.exec(u);
+  const m = /\/services\/(.+?)\/MapServer\/tile\/(\d+\/\d+\/\d+)/.exec(u) || /\/\/([^/]+)\/(\d+\/\d+\/\d+)\.png/.exec(u);
   return karoParca(u) + '|' + (m ? m[1] + '/' + m[2] : u);
 }
 // Depoda a ile b arasında anahtar var mı (b yoksa a'nın kendisi)
@@ -256,20 +253,22 @@ function swDepo() {
     }
   });
 }
-/* Eski düzenin önbellekleri (hisar-tr-z…, hisar-tr-dem-z…, hisar-k2-…, hisar-v1-z…, hisar-karo-v1) boştayken depoya taşınır ve silinir:
-   internetten yeniden inmez. Yarıda kalırsa sonraki turda kalan önbelleklerden sürer; hepsi bitince it_depoTam ve depoya '_goc' yazılır
+/* Eski düzenin önbellekleri (hisar-tr-z…, hisar-tr-dem-z…, hisar-k2-…, hisar-karo-v1) boştayken depoya taşınır ve silinir: internetten yeniden
+   inmez. Yurt dışı için kullanılan dış haritanınkiler (hisar-v1-…; v276'dan beri yok) taşınmadan silinir. Yarıda kalırsa sonraki turda kalan önbelleklerden sürer; hepsi bitince it_depoTam ve depoya '_goc' yazılır
    (işçi artık önbelleklere bakmaz). Bittikten sonra da kalan var mı bakılır: depo bir ara hiç açılamadıysa işçi parçaları yine
    önbelleğe yazmıştır (sw.js parcaYaz). Hizmet işçisi eskiyse (yeni sw.js daha inmedi) taşınmaz: o depoyu okumaz, çevrimdışı harita boş
    kalırdı. Yer kalmadıysa taşıma durur, harita eski önbelleklerden okunmayı sürdürür; yalnız güvenli modda yabancı parçalar (orada
    kullanılmaz) taşınmadan silinip kendi haritamıza yer açılır. */
 async function haritaGoc() {
   if (!window.caches || !window.indexedDB) return;
-  const L_ = (await caches.keys()).filter(ad => /^hisar-(tr-(dem-)?\d|k2-|v1-\d|karo-v1$)/.test(ad));
+  const L_ = (await caches.keys()).filter(ad => /^hisar-(tr-(dem-)?\d|k2-|v1-|karo-v1$)/.test(ad));
   if ((store.get('it_depoTam') && !L_.length) || (await swDepo()) < 2) return;
   // önce yabancılar: yer sıkışıksa kendi haritamıza yer açılır
   for (const ad of L_.sort((a, b) => a.startsWith('hisar-tr-') - b.startsWith('hisar-tr-'))) {
     const c = await caches.open(ad),
-      L = await c.keys();
+      dis = ad.startsWith('hisar-v1-'),
+      L = dis ? [] : await c.keys();
+    if (dis) await hdIs('readwrite', d => d.delete(IDBKeyRange.bound('hisar-v1-', 'hisar-v1-\uffff')));
     for (let i = 0; i < L.length; i += 24) {
       /* ekrandaki harita yüklenirken seyrekleşir, durmaz: yolda harita hep yeni parça ister, taşıma hiç bitmezdi */
       for (let k = 0; k < 5 && window.__kY && Date.now() - window.__kY < 8000; k++) await otoUyku(400);
@@ -723,7 +722,7 @@ async function haritaFazlaSil() {
   store.set('it_trSil242', { t: Date.now(), n });
 }
 /* v256: haritayı kendi çizen telefonda yabancı sokak haritası, yazı karoları ve Türkiye'nin dış vektör parçaları artık kullanılmaz; normal
-   moddaki telefonda 100 MB'ı aşabiliyordu. Bir kez silinir, uydu görüntüsü kalır (yurt dışına bakılırsa dış parça yeniden iner) */
+   moddaki telefonda 100 MB'ı aşabiliyordu. Bir kez silinir, uydu görüntüsü kalır */
 async function haritaYabanciSil() {
   if (store.get('it_yabSil256') || store.get('it_cizim') !== 1 || !cizimVar() || !store.get('it_depoTam')) return;
   const L = (await hdIs('readonly', d => d.getAllKeys(IDBKeyRange.bound('hisar-', 'hisar-\uffff')))).filter(

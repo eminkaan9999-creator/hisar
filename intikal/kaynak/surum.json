@@ -1,4 +1,4 @@
 {
-  "v": 275,
-  "not": "\"Yola çık\"a basmayı unutursanız uygulama yolda sorar; hareket saati ve geçtiğiniz noktalar gerçek saatiyle yazılır. Davet linkiyle gelen sürücünün araç seçme penceresi artık kaçmaz. Kapalı intikal: açıkken uygulama hiçbir yere bağlanmaz; harita, yol tarifi, bilgi notu ve rapor çalışmaya devam eder, yeriniz haritada görünür. Menüde Bilgi güvenliği: telefonun nereye bağlandığını sayıyla gösterir, telefondaki bilgileri siler. Traccar gerekmiyor: yolda ekran açık kalır, kendiliğinden kararır. Rapor ve bilgi notu görseli internetsizken de haritasıyla hemen hazırlanır."
+  "v": 276,
+  "not": "Dış harita, yol, arama ve hava servislerinin adresleri uygulamanın kodundan da çıkarıldı; zaten kullanılmıyorlardı. Telefon gece kilitli kaldıysa sabahki kalkış saati daha doğru yazılır. \"Yola çık\"a basmayı unutursanız uygulama yolda sorar; hareket saati ve geçtiğiniz noktalar gerçek saatiyle yazılır. Davet linkiyle gelen sürücünün araç seçme penceresi artık kaçmaz. Kapalı intikal: açıkken uygulama hiçbir yere bağlanmaz; harita, yol tarifi, bilgi notu ve rapor çalışmaya devam eder, yeriniz haritada görünür. Menüde Bilgi güvenliği: telefonun nereye bağlandığını sayıyla gösterir, telefondaki bilgileri siler. Traccar gerekmiyor: yolda ekran açık kalır, kendiliğinden kararır."
 }

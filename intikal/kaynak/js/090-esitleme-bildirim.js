@@ -203,7 +203,9 @@ async function bildirimAc(sessiz) {
       k = await pushKimlik();
     if (SN.kendi) await snBildAnahtar(); // gelen bildirimi açacak anahtar hizmet işçisine
     const r = SN.kendi
-      ? await snIste('bildir', { govde: { kanal: k.kanal, jeton: k.jeton, abone: 1, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth } })
+      ? await snIste('bildir', {
+          govde: { kanal: k.kanal, jeton: k.jeton, abone: 1, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }
+        })
       : await snEskiAbone({ kanal: k.kanal, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
     if (!SN.kendi && r.ok && store.get('it_pushEp') === j.endpoint && !bildirimAc.yeni) {
       // sunucu bu aboneliği silmiş (itme servisi "geçersiz" demiş): eskisi bırakılıp yenisi alınır, hesaba yeniden bağlanır
@@ -579,7 +581,7 @@ function izlemeBaslat(sessiz) {
   if (!sessiz) toast('Komutan ekranı açık');
   // ntfy'den anlık iletiler (güvenli modda yok: kanal 6 sn'de bir kendi sunucumuzdan okunur)
   if (ntfyKapali()) return;
-  fetch('https://ntfy.sh/' + (CFG && CFG.c).t + '/json?poll=1&since=12h')
+  fetch(disAdres('bildirim') + (CFG && CFG.c).t + '/json?poll=1&since=12h')
     .then(r => r.text())
     .then(async t => {
       const satir = t
@@ -601,7 +603,7 @@ function izlemeBaslat(sessiz) {
     })
     .catch(() => {});
   try {
-    CS.es = new EventSource('https://ntfy.sh/' + (CFG && CFG.c).t + '/sse');
+    CS.es = new EventSource(disAdres('bildirim') + (CFG && CFG.c).t + '/sse');
     CS.es.onmessage = ev => {
       try {
         const m = JSON.parse(ev.data);

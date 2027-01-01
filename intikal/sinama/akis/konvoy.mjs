@@ -141,6 +141,11 @@ const kutuDugme = () => {
 async function kutuIzle(t) {
   await t.page.addLocatorHandler(t.page.locator('#msjKutu.open'), () => kutuKapat(t));
 }
+// v220'nin notundaki harita firması bağlantısı v276'dan beri koordinatlardır; izi olmayan kayıtta madde yazılmaz
+const izKoordinat = not =>
+  not
+    .replace(/\n\d+\. Konum izi: https:\/\/www\.google\.com\/maps\/dir\/(?=\n)/, '')
+    .replace(/https:\/\/www\.google\.com\/maps\/dir\/(\S+)/, (_, y) => y.split('/').join(' → '));
 // Açılan pencerenin ilk anındaki dokunuş sayılmaz (js/005 DOKUN), arka arkaya gelen mesajda kutu yeniden açılır: kapanana dek basılır
 async function kutuKapat(t) {
   for (let i = 0; i < 20 && (await t.page.locator('#msjKutu.open').count()); i++) {
@@ -326,7 +331,7 @@ async function hiznotBolumu() {
     );
     // tek ayrık (v248): uyarı verilmeden açılan kayıtta (uy: []) "uyarı verildi" yazılmaz, sonraki maddeler bir eksilir
     // ikinci ayrık (v259): günlerdir ölçümü gelmeyen açık kayıt "sürüyor" sayılmaz (telefonun uygulaması kapanmıştır)
-    let bek = BEKLENEN[i].replace(' · DEVAM EDİYOR', '');
+    let bek = izKoordinat(BEKLENEN[i].replace(' · DEVAM EDİYOR', ''));
     if (Array.isArray(KAYITLAR[i].uy) && !KAYITLAR[i].uy.length) {
       const no = +/\n(\d+)\. Sürücüye sesli uyarı verildi\./.exec(bek)[1];
       bek = bek
@@ -1099,7 +1104,7 @@ async function ihlalBolumu(dunya) {
     },
     { aciklama: 'bilgi notu paylaşılmadı' }
   );
-  const beklenen = await v220Not(A, kayit);
+  const beklenen = izKoordinat(await v220Not(A, kayit));
   dogrula(
     Buffer.from(not, 'utf8').equals(Buffer.from(beklenen, 'utf8')),
     'paylaşılan bilgi notu v220 ile bayt bayt aynı değil: ' + fark(not, beklenen)
@@ -1441,7 +1446,7 @@ async function rotaBolumu(dunya) {
   const u = await sunucu.bekle(() => ileti(dunya, /^⚠️ ROTA DIŞI: 06 TNK 042 saat \d\d\.\d\d itibarıyla güzergahtan [67]\d0 m uzakta/), {
     aciklama: 'rota dışı iletisi gitmedi'
   });
-  dogrula(/Konum: https:\/\/maps\.google\.com\/\?q=\d+\.\d{5},\d+\.\d{5}$/.test(u.txt), 'rota dışı iletisi: ' + u.txt);
+  dogrula(/Konum: \d+\.\d{5},\d+\.\d{5}$/.test(u.txt) && !/http/.test(u.txt), 'rota dışı iletisi: ' + u.txt);
   // ana araç: özet ve konvoy durumunda "rota dışında"
   await A.page.waitForFunction(() => /Rota dışında/.test((document.getElementById('arcListeAna') || {}).textContent || ''), null, {
     timeout: 30000

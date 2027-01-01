@@ -238,7 +238,8 @@ async function araUzak(q, no) {
   try {
     const ac = (ARA.ac = new AbortController());
     const j = await araGetir(
-      'https://photon.komoot.io/api/?limit=8&bbox=25.5,35.7,45.0,42.3&q=' +
+      disAdres('ara') +
+        'api/?limit=8&bbox=25.5,35.7,45.0,42.3&q=' +
         encodeURIComponent(q) +
         (c ? '&lat=' + c[0].toFixed(3) + '&lon=' + c[1].toFixed(3) : ''),
       ac
@@ -252,8 +253,7 @@ async function araUzak(q, no) {
     try {
       const ac = (ARA.ac = new AbortController());
       const j = await araGetir(
-        'https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=8&countrycodes=tr&accept-language=tr&q=' +
-          encodeURIComponent(q),
+        disAdres('adres') + 'search?format=json&addressdetails=1&limit=8&countrycodes=tr&accept-language=tr&q=' + encodeURIComponent(q),
         ac
       );
       L_ = (Array.isArray(j) ? j : []).map(x => araNominatim(x, q));

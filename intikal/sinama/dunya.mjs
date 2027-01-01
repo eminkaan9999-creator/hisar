@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { SahteSunucu, sha256hex, istekOzeti } from './sahte-sunucu.mjs';
 import { yerDosyalari } from './yer-dosyasi.mjs';
+import { DIS_ADRES } from './dis-adresler.mjs';
 
 export { SahteSunucu, sha256hex, istekOzeti };
 
@@ -287,7 +288,11 @@ export async function telefonAc(browser, sunucu, sec = {}) {
   if (!s.vektorHarita) depo.it_vkSorun = Date.now() + 30 * 864e5; // çizim harita kapalı sayılır (030 vkSorunlu) → karo haritası
   // güvenli mod v272'den beri hep açıktır (uygulamada kapatılamaz). Eski akışlar yabancı hizmetlerin taklidiyle çalıştığından sayfanın
   // başındaki bekçi (sablon.html) sınamada bu işaretle kurulmaz. Yayındaki hâli sınamak için: guvenliMod: true
-  if (!s.guvenliMod) await context.addInitScript(() => (window.__GUV_KAPALI = true));
+  if (!s.guvenliMod)
+    await context.addInitScript(d => {
+      window.__GUV_KAPALI = true;
+      window.__DIS = d;
+    }, DIS_ADRES);
   // konum bildirimi (v242, 486): paylaşım başlayınca "Konumunuz kime bildirilsin?" bir kez sorulur; sınamalarda "kimseye" seçili
   // başlar (araya pencere girmesin). Soruyu ve bildirimi sınamak için: depo: { it_kbKime: null }
   if (!('it_kbKime' in depo)) depo.it_kbKime = { c: '' };

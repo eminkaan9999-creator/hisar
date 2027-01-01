@@ -860,7 +860,8 @@ async function havaNoktalar() {
   }
   try {
     const u =
-      'https://api.open-meteo.com/v1/forecast?latitude=' +
+      disAdres('hava') +
+      'v1/forecast?latitude=' +
       PTS.map(p => (+p[4]).toFixed(3)).join(',') +
       '&longitude=' +
       PTS.map(p => (+p[5]).toFixed(3)).join(',') +

@@ -22,8 +22,6 @@ const STATIK = [
   'lib/images/layers-2x.png',
   // vektör harita: çizim kütüphanesi ve stiller (adresteki sürüm değişince yenisi iner)
   'harita/maplibre-gl.js?v=573',
-  'harita/gunduz.json?v=7',
-  'harita/gece.json?v=7',
   'harita/gunduz_g.json?v=7',
   'harita/gece_g.json?v=7',
   // rapor PDF'i (js/200): internetsiz telefonda da ilk paylaşmada hazır olsun (v274)
@@ -161,7 +159,8 @@ async function temizle() {
       const u = k.url;
       if (u === ANAH || guncel.has(u) || u.indexOf('?') < 0) continue;
       const kisa = u.slice(KAPSAM.length);
-      if (yollar.has(kisa.split('?')[0]) && !html.includes(kisa)) await c.delete(k);
+      // dış haritanın stil dosyaları artık yok (v276)
+      if (/^harita\/(gunduz|gece)\.json/.test(kisa) || (yollar.has(kisa.split('?')[0]) && !html.includes(kisa))) await c.delete(k);
     }
   } catch (_) {}
 }
@@ -396,7 +395,7 @@ const statikMi = u =>
   (/\.(webp|png|jpe?g|svg|ico|webmanifest|woff2?)(\?|$)/.test(u) || u.startsWith(KAPSAM + 'lib/') || u.startsWith(KAPSAM + 'harita/')) &&
   !u.startsWith(KAPSAM + 'k/');
 // ---- Harita parçalarının deposu: IndexedDB 'hisar-harita' → 'karo', değer ham bayt (sayfayla ortak: 460) ----
-/* Anahtar: kendi haritamız 'z/x/y', yükselti 'dem/z/x/y' (v248); yabancı parça (uydu, sokak, vektör; v250) '<bölge>|<parça>', ör.
+/* Anahtar: kendi haritamız 'z/x/y', yükselti 'dem/z/x/y' (v248); görüntü parçası (uydu; v250) '<bölge>|<parça>', ör.
    'hisar-k2-14-612-388|World_Imagery/14/3106/4901'. Bölgenin adı, eski düzendeki önbelleğin adıdır: kullanım günü ve budama bölge
    bölgedir. '_goc' 2: eski önbelleklerin hepsi depoya taşındı (460 haritaGoc); o zamana dek yedek olarak okunurlar. '_kul': bölgelerin son
    kullanım günü.
@@ -504,7 +503,7 @@ const parcaYaz = (anah, ad, eu, b) =>
   });
 const hdAralik = ad => IDBKeyRange.bound(ad + '|', ad + '|' + SON);
 const hdSay = a => hdIs('readonly', d => d.count(a));
-// Depodaki yabancı bölgelerin adları (on: 'hisar-k2-', 'hisar-v1-'); imleç bir bölgeden sonrakine atlar
+// Depodaki görüntü bölgelerinin adları (on: 'hisar-k2-'); imleç bir bölgeden sonrakine atlar
 const hdBolge = on =>
   hdAc().then(
     d =>
@@ -594,8 +593,9 @@ async function eskidenYeniye(on) {
   return adlar.sort((a, b) => (KUL.get(a) || 0) - (KUL.get(b) || 0));
 }
 
-// ---- Yabancı karolar (uydu, sokak): bölge = yakınlık ve 8×8 karo bloğu ----
-const karoMu = u => /server\.arcgisonline\.com|tile\.openstreetmap\.org/.test(u);
+// ---- Görüntü parçaları (uydu): bölge = yakınlık ve 8×8 karo bloğu ----
+// Hazır karo haritasının adresi mi: yalnız sınamadaki eski yolda vardır (js/001 disAdres); uygulamada uyduyu kendi sunucumuz getirir
+const karoMu = u => /\/MapServer\/tile\/\d+\/\d+\/\d+/.test(u) || /^https:\/\/[^/]+\/\d+\/\d+\/\d+\.png$/.test(u);
 function parca(u) {
   let z,
     x,
@@ -614,9 +614,9 @@ function parca(u) {
   }
   return z <= 7 ? K2 + z : K2 + z + '-' + (x >> 3) + '-' + (y >> 3);
 }
-// Yabancı karonun depodaki anahtarı (sayfada 460 hdAnah aynısını üretir)
+// Görüntü parçasının depodaki anahtarı (sayfada 460 hdAnah aynısını üretir)
 function karoAnah(ad, u) {
-  const m = /\/services\/(.+?)\/MapServer\/tile\/(\d+\/\d+\/\d+)/.exec(u) || /\/\/(tile\.openstreetmap\.org)\/(\d+\/\d+\/\d+)/.exec(u);
+  const m = /\/services\/(.+?)\/MapServer\/tile\/(\d+\/\d+\/\d+)/.exec(u) || /\/\/([^/]+)\/(\d+\/\d+\/\d+)\.png/.exec(u);
   return ad + '|' + (m ? m[1] + '/' + m[2] : u);
 }
 self.addEventListener('message', e => {
@@ -700,17 +700,12 @@ const korsTamam = new Set();
    yeniden istenmez */
 const GOR_YOK = new Set(),
   gorYok = (anah, b) => b.byteLength < 3000 && /\|World_Imagery\/(1[5-9]|2\d)\//.test(anah);
-/* Güvenli modun uydu görüntüsü (kendi sunucumuz) telefonda aynı görüntünün öbür moddaki adıyla saklanır: internetsiz de görünür, sunucudan bir
-   kez iner (v256) */
+/* Kendi sunucumuzun getirdiği uydu görüntüsünün telefondaki adı: internetsiz de görünür, sunucudan bir kez iner (v256). Adres telefonun içindedir,
+   anahtar yalnız yolundan türer: eski sürümlerin indirdiği görüntü de geçerlidir */
 function uyduAdres(u) {
   const s = new URL(u).searchParams;
   return s.get('k') === 'i'
-    ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' +
-        s.get('z') +
-        '/' +
-        s.get('y') +
-        '/' +
-        s.get('x')
+    ? 'https://hisar.yerel/services/World_Imagery/MapServer/tile/' + s.get('z') + '/' + s.get('y') + '/' + s.get('x')
     : '';
 }
 // eu: parçanın telefondaki adresi (saklama anahtarı ondan türer)
@@ -775,100 +770,6 @@ async function karoGetir(e, u, eu) {
         return await fetch(e.request);
       } catch (__) {}
     return new Response('', { status: 504 });
-  }
-}
-
-// ---- Dış vektör harita (OpenFreeMap; v256'dan beri yalnız normal modda yurt dışına bakılırken, 030 vkDisBak): karolar depoda, yazı tipleri
-// ve simgeler önbellekte ----
-// Karo adresinde haftalık veri sürümü bulunur; depodaki anahtar sürümden bağımsızdır (z/x/y), böylece depo sürüm değişince boşa gitmez.
-const OFM = 'https://tiles.openfreemap.org/',
-  V1 = 'hisar-v1-',
-  V1S = V1 + 'sabit';
-let vBudamaT = 0;
-function vParca(u) {
-  const m = /\/planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(u);
-  if (!m) return null;
-  const z = +m[1],
-    x = +m[2],
-    y = +m[3],
-    k = z + '/' + x + '/' + y,
-    ad = z <= 8 ? V1 + z : V1 + z + '-' + (x >> 4) + '-' + (y >> 4);
-  return { ad, anah: ad + '|' + k, eu: OFM + 'k/' + k };
-}
-// en çok 300 bölge tutulur; fazlası en eski kullanılandan başlayarak silinir (bugün kullanılanlar kalır; R4-13)
-async function vBuda() {
-  if (Date.now() - vBudamaT < 10 * 60000) return;
-  vBudamaT = Date.now();
-  const adlar = await eskidenYeniye(V1);
-  let fazla = adlar.length - 300;
-  for (const a of adlar) {
-    if (fazla <= 0) break;
-    if (KUL.get(a) === gunNo()) continue;
-    await bolgeSil(a);
-    fazla--;
-  }
-  await kulYaz();
-}
-async function vYaz(e, p, res) {
-  await parcaYaz(p.anah, p.ad, p.eu, await res.arrayBuffer());
-  kullanildi(e, p.ad);
-  await vBuda();
-}
-async function vkGetir(e, u) {
-  const p = vParca(u);
-  let ham = null;
-  if (p)
-    try {
-      return await yaris(
-        parcaOku(p.anah, p.ad, p.eu).then(h => (h && kullanildi(e, p.ad), h)),
-        () => {
-          // çekim çok zayıfsa istek dakikalarca asılı kalmasın: 9 sn'de yanıt gelmezse hata dönülür (uygulama kendi haritamıza döner);
-          // indirme yine sürer ve geç gelen karo depoya yazılır (harcanan veri boşa gitmez)
-          const ag = fetch(e.request).then(res => {
-            ham = res;
-            if (!res.ok) throw 0;
-            e.waitUntil(vYaz(e, p, res.clone()).catch(() => {}));
-            return res;
-          });
-          e.waitUntil(ag.catch(() => {}));
-          return sureli(ag, 9000);
-        },
-        400
-      );
-    } catch (_) {
-      return ham || new Response('', { status: 504 });
-    }
-  if (!/\/planet\/?(\?|$)/.test(u)) return sabitGetir(e, e.request, u, V1S);
-  // karo adresi (TileJSON): telefondaki 3 günden tazeyse HEMEN o verilir (harita ağı beklemeden çizilir), yenisi arka planda alınır;
-  // daha eskiyse önce ağ (haftalık veri sürümü değişmiş olabilir), 2,5 sn'de gelmezse telefondaki (v223)
-  const c = caches.open(V1S),
-    kop = c.then(c => c.match(u)).catch(() => null),
-    ag = fetch(e.request).then(res => {
-      ham = res;
-      if (!res.ok) throw 0;
-      const k = res.clone();
-      e.waitUntil(
-        k
-          .text()
-          .then(async g =>
-            (await c).put(u, new Response(g, { headers: { 'Content-Type': 'application/json', 'x-hisar-t': String(Date.now()) } }))
-          )
-          .catch(() => {})
-      );
-      return res;
-    });
-  e.waitUntil(ag.catch(() => {}));
-  try {
-    return await ilkBasarili([
-      kop.then(h => (h && Date.now() - (+h.headers.get('x-hisar-t') || 0) < 3 * 864e5 ? h : Promise.reject(0))),
-      ag,
-      Promise.race([ag, bekle(2500)])
-        .catch(() => 0)
-        .then(() => kop)
-        .then(h => h || Promise.reject(0))
-    ]);
-  } catch (_) {
-    return ham || new Response('', { status: 504 });
   }
 }
 
@@ -961,11 +862,6 @@ function karsila(e) {
     if (eu) e.respondWith(karoGetir(e, u, eu));
     return !!eu;
   }
-  if (u.startsWith(OFM)) {
-    if (u.includes('yokla=')) return false; // bağlantı yoklaması önbelleğe girmez
-    e.respondWith(vkGetir(e, u));
-    return true;
-  }
   if (r.mode === 'navigate' && sayfaMi(u)) {
     e.respondWith(sayfaGetir(e, u));
     return true;
@@ -986,4 +882,4 @@ self.addEventListener('fetch', e => {
   // kapalı intikalde (ya da açık olup olmadığı daha okunmadıysa) karşılanmayan istek tarayıcıya bırakılmaz: yukarıdaki fetch'ten geçer
   if (!karsila(e) && KAPALI !== false) e.respondWith(self.fetch(e.request).catch(() => Response.error()));
 });
-// sürüm: 275
+// sürüm: 276

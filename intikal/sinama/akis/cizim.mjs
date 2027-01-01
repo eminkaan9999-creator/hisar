@@ -216,40 +216,33 @@ try {
     await V.kapat();
   });
 
-  await adim('normal modda yurt dışı (KKTC): dış çizim harita; Türkiye içinde dış kaynağa hiç istek yok', async () => {
-    const dis = () => sunucu.istekler.filter(k => /openfreemap/.test(k.ad || '')).length;
-    let once = dis();
-    const I = await telefon('ic', { depo: cizimDepo('harita') });
-    await uyu(5000);
-    dogrula(dis() === once, 'Türkiye içinde dış haritaya istek gitti: ' + (dis() - once));
-    await I.kapat();
-    once = dis();
-    const atf = T => T.page.evaluate(() => document.querySelector('#map .leaflet-control-attribution').textContent);
-    const kktc = { konum: [35.19, 33.36], depo: { ...cizimDepo('harita'), it_ycn: { k: 'sec', p: ORNEK_NOKTALAR[0].slice(4, 6) } } };
-    // ana ekranın kartında güzergah durur (Türkiye içi): yurt dışı haritası, harita açılıp kendi yerine gidince gelir
-    const yerime = async T => {
-      await haritaAc(T);
-      await T.page.click('#fOrtala');
-    };
-    const D = await telefon('kktc', { ...kktc, dis: { vektor: 'bos' } });
-    await yerime(D);
-    await bekle(async () => /OpenFreeMap/.test(await atf(D)) && dis() > once, {
-      zamanAsimi: 20000,
-      aciklama: 'yurt dışında dış harita açılmadı'
+  await adim('yurt dışında (KKTC) da harita bizimdir: kendi yeri ortada, dışarıya hiçbir harita isteği gitmez', async () => {
+    const dis = () => sunucu.istekler.filter(k => /openfreemap|cartocdn|^tile\./.test(k.ad || '')).length,
+      once = dis();
+    const D = await telefon('kktc', {
+      konum: [35.19, 33.36],
+      depo: { ...cizimDepo('uydu'), it_ycn: { k: 'sec', p: ORNEK_NOKTALAR[0].slice(4, 6) } }
     });
+    // ana ekranın kartında güzergah durur (Türkiye içi): harita açılıp kendi yerine gider
+    await haritaAc(D);
+    await D.page.click('#fOrtala');
+    // kendi yerinin işareti ekranın ortalarına gelir
+    await bekle(
+      () =>
+        D.page.evaluate(() => {
+          const b = document.querySelector('#map .hrt-gps > i');
+          const r = b && b.getBoundingClientRect();
+          return !!r && r.left > 60 && r.right < innerWidth - 60 && r.top > 120 && r.bottom < innerHeight - 120;
+        }),
+      { zamanAsimi: 15000, aciklama: 'harita kendi yerine gitmedi' }
+    );
+    await uyu(3000);
     cizimMi(await harita(D), 'yurt dışında');
+    const atf = await D.page.evaluate(() => document.querySelector('#map .leaflet-control-attribution').textContent);
+    dogrula(/OpenStreetMap/.test(atf), 'kaynak yazısı: ' + atf);
+    dogrula(dis() === once, 'dış haritaya istek gitti: ' + (dis() - once));
     await ekran(D, 'ana', 'yurt-disi');
     await D.kapat();
-    once = dis();
-    const E = await telefon('kktc-yok', { ...kktc, dis: { vektor: '504' } });
-    await yerime(E);
-    await bekle(() => dis() > once, { zamanAsimi: 20000, aciklama: 'dış harita hiç denenmedi' });
-    await bekle(async () => !/OpenFreeMap/.test(await atf(E)), {
-      zamanAsimi: 20000,
-      aciklama: 'dış harita yanıt vermeyince kendi haritamıza dönülmedi'
-    });
-    cizimMi(await harita(E), 'dış harita yanıt vermezken');
-    await E.kapat();
   });
 
   await adim('"Yola çık": harita bütün güzergaha uzaklaşmadan sürüş görünümüne geçer', async () => {

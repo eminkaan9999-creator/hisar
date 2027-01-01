@@ -72,7 +72,8 @@ async function hzcGetir(zorla) {
     for (let m = adim * Math.ceil((prog + 1) / adim); yol && m < top; m += adim) ara.push({ m, ll: pointAt(m) });
     const ll = s.map(k => [+PTS[ORD[k]][4], +PTS[ORD[k]][5]]).concat(ara.map(x => x.ll));
     const u =
-      'https://api.open-meteo.com/v1/forecast?latitude=' +
+      disAdres('hava') +
+      'v1/forecast?latitude=' +
       ll.map(x => x[0].toFixed(3)).join(',') +
       '&longitude=' +
       ll.map(x => x[1].toFixed(3)).join(',') +

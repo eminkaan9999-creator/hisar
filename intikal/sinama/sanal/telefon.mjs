@@ -8,6 +8,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { DIS_ADRES } from '../dis-adresler.mjs';
 
 // KAYNAK: başka bir sürümün kaynak/js klasörü (yeni denemenin eski kodda gerçekten kaldığını görmek için)
 const JS = process.env.KAYNAK || path.join(path.dirname(fileURLToPath(import.meta.url)), '../../kaynak/js');
@@ -587,6 +588,7 @@ export function telefon({
     L,
     maplibregl: undefined,
     GUV: guv,
+    __DIS: DIS_ADRES,
     isSecureContext: true,
     crossOriginIsolated: false,
     ontouchstart: null,

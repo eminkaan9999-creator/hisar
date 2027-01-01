@@ -4,7 +4,8 @@
    engelini (CSP) ve istek bekçisini sayfanın başındaki betik kurar (sablon.html). Hava ve yol durumu konum göndermeden Türkiye geneli tablodan
    gelir (235). Arama (514), yol tarifi (515) ve yer listesi (516) telefonda çalışır; harita kendi sitemizin Türkiye paketinden gelir (030
    vkStilU/trIstek, 460 otoIndirG, sw.js trGetir).
-   GUV false yalnız sınamadadır (window.__GUV_KAPALI): dış servislerin taklidiyle çalışan eski yollar oradan denenir.
+   GUV false yalnız sınamadadır (window.__GUV_KAPALI): dış servislerin taklidiyle çalışan eski yollar oradan denenir. O servislerin adresi
+   uygulamada yazmaz (v276), sınama verir (window.__DIS; sinama/dis-adresler.mjs). sozlesme.mjs yeni bir yabancı adresi yayına bırakmaz.
    KAPALI: kapalı intikal, hiçbir istek çıkmaz (016). */
 const GUV = !!window.GUV,
   KAPALI = !!window.KAPALI;
@@ -12,6 +13,8 @@ const GUV = !!window.GUV,
    Stil dosyaları (harita/*_g.json) sahte bir kök kullanır; MapLibre istekleri 030 trIstek ile buraya çevrilir. */
 const TR_TABAN = new URL('harita-tr/', location.href).href,
   TR_SAHTE = 'https://hisar.yerel/tr/';
+// Yalnız sınamada çalışan eski yolun adresi; uygulamada olmayan bir yer döner: yanlışlıkla çağrılsa da hiçbir yere gitmez
+const disAdres = ad => (!GUV && window.__DIS && window.__DIS[ad]) || 'https://hisar.yerel/yok/';
 /* Uygulamanın sitesi açık mı (v263). Site kapanınca (depo gizlenirse) GitHub bütün adreslere 404 verir: o yanıt "bu dosya yok" demek değildir;
    inmemiş harita parçası inmiş sayılmasın. Yarım dakikada en çok bir kez bakılır; hizmet işçisinde de aynısı var (sw.js) */
 const SITE = { t: 0, acik: null };

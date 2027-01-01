@@ -68,13 +68,9 @@ async function yerAdiBul(ll) {
     const c = new AbortController();
     setTimeout(() => c.abort(), 5000);
     const j = await (
-        await fetch(
-          'https://nominatim.openstreetmap.org/reverse?format=json&zoom=17&addressdetails=1&accept-language=tr&lat=' +
-            ll[0] +
-            '&lon=' +
-            ll[1],
-          { signal: c.signal }
-        )
+        await fetch(disAdres('adres') + 'reverse?format=json&zoom=17&addressdetails=1&accept-language=tr&lat=' + ll[0] + '&lon=' + ll[1], {
+          signal: c.signal
+        })
       ).json(),
       a = j.address || {};
     const yer = a.military || a.amenity || (a.building && j.name) || '',
@@ -87,7 +83,7 @@ async function yerAdiBul(ll) {
   try {
     const c = new AbortController();
     setTimeout(() => c.abort(), 5000);
-    const j = await (await fetch('https://photon.komoot.io/reverse?lang=tr&lat=' + ll[0] + '&lon=' + ll[1], { signal: c.signal })).json(),
+    const j = await (await fetch(disAdres('ara') + 'reverse?lang=tr&lat=' + ll[0] + '&lon=' + ll[1], { signal: c.signal })).json(),
       f = ((j.features || [])[0] || {}).properties || {};
     const P = tek([f.name, f.district || f.locality, f.city || f.county, f.state]);
     if (P.length) return { kisa: P[0], uzun: P.slice(1).join(', ') + (f.street ? ' · ' + f.street : ''), ko };

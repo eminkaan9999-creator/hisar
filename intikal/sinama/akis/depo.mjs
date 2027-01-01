@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // "harita deposu" alanı (v250): bütün harita parçaları tek IndexedDB deposunda (hisar-harita → karo) durur; telefon önbelleği geç yanıt
 // verse de bağlantı varken harita onu beklemez. Hepsi normal modda ve hizmet işçisi açıkken (güvenli mod: guvenli.mjs 8 ve 10).
-//   · tasima   eski sürümlerin bölge önbellekleri (uydu, sokak, vektör, kendi haritamız) kendiliğinden depoya taşınır, silinir; bağlantı
-//              yokken aynı baytlar hizmet işçisinden gelir; sayfa ile işçinin anahtarları birebir aynıdır
-//   · yeni     haritaya bakılırken inen parça depoya yazılır (yeni önbellek adı doğmaz); vektör sürümü değişse de çevrimdışı açılır
+//   · tasima   eski sürümlerin bölge önbellekleri (uydu, sokak, kendi haritamız) kendiliğinden depoya taşınır, silinir; bağlantı yokken aynı
+//              baytlar hizmet işçisinden gelir; sayfa ile işçinin anahtarları birebir aynıdır. Yurt dışı için kullanılan dış haritanın
+//              kalıntısı (v276'dan beri yok) önbellekten ve depodan silinir
+//   · yeni     haritaya bakılırken inen parça depoya yazılır (yeni önbellek adı doğmaz), bağlantı yokken oradan gelir
 //   · uykuda   önbellek sayfa açıldıktan sonra 7 sn yanıt vermezse (çok önbellekli iPhone'un hâli) harita ağdan hemen gelir; bağlantı da
 //              yoksa önbellek uyanınca telefondaki kopyadan çizilir
 //   · agir     ağın yanıtı yarıda takılırsa telefondaki kopya beklenmeden verilir; yeni sürüm yokken sayfa açılışta yeniden inmez, varsa ve
@@ -47,7 +48,7 @@ const yaz = (ad, ok, ek) => {
 };
 const sayfa = (T, f, a) => T.page.evaluate(f, a);
 /* sayısı artmayan önbellekler: uygulama, yazı tipi ve simgeler, veri yanıtları */
-const SABIT = /^hisar-(app-v1|tr-sabit|v1-sabit|veri-v1)$/;
+const SABIT = /^hisar-(app-v1|tr-sabit|veri-v1)$/;
 
 // ─────────────────────────────────────────── dünya ───────────────────────────────────────────
 const kurulum = kurulumUret({ noktalar: ORNEK_NOKTALAR, kanalli: false });
@@ -55,39 +56,6 @@ const dunya = await dunyaKur({ kurulum });
 const { sunucu } = dunya;
 kurulumTanit(sunucu, kurulum);
 const TR = path.join(uygulamaKoku(arg('kok')), 'intikal', 'harita-tr');
-/* vektör harita kaynağının sahtesi: parçalar kendi paketimizden (aynı şema), sürüm adı değiştirilebilir */
-let vSurum = 'sahte-1';
-const vektor = u => {
-  const p = u.pathname,
-    m = /^\/planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(p);
-  if (m) {
-    const f = path.join(TR, m[1], m[2], m[3] + '.pbf');
-    return fs.existsSync(f)
-      ? { durum: 200, tur: 'application/x-protobuf', govde: fs.readFileSync(f) }
-      : { durum: 204, tur: 'application/x-protobuf', govde: Buffer.alloc(0) };
-  }
-  if (/^\/fonts\//.test(p)) {
-    const f = path.join(TR, 'fonts', 'Noto Sans Regular', path.basename(p));
-    return { durum: 200, tur: 'application/x-protobuf', govde: fs.existsSync(f) ? fs.readFileSync(f) : Buffer.alloc(0) };
-  }
-  if (/\/sprites\//.test(p)) {
-    const d = path.join(TR, 'sprite'),
-      f = fs.existsSync(d) && fs.readdirSync(d).find(x => x.endsWith(/\.png$/.test(p) ? '@2x.png' : '@2x.json'));
-    return { durum: 200, tur: /\.png$/.test(p) ? 'image/png' : 'application/json', govde: f ? fs.readFileSync(path.join(d, f)) : '{}' };
-  }
-  return {
-    durum: 200,
-    tur: 'application/json',
-    govde: JSON.stringify({
-      tilejson: '3.0.0',
-      tiles: [u.origin + '/planet/' + vSurum + '/{z}/{x}/{y}.pbf'],
-      minzoom: 0,
-      maxzoom: 13,
-      bounds: [-180, -85.05113, 180, 85.05113],
-      vector_layers: []
-    })
-  };
-};
 /* ağa çıkan karo istekleri (hizmet işçisinin telefondan verdikleri buraya düşmez) */
 let ag = [];
 // gerçek görüntü parçası büyüklüğünde: 3000 bayttan küçük yakın parça "görüntü yok" karosu sayılır (sw.js gorYok)
@@ -131,12 +99,16 @@ const TOHUM = [
     `|World_Imagery/10/${y10}/${x10}`
   ],
   ['hisar-k2-7', 'https://tile.openstreetmap.org/7/76/48.png', '|tile.openstreetmap.org/7/76/48'],
-  ['hisar-v1-5', 'https://tiles.openfreemap.org/k/5/19/12', '|5/19/12'],
-  ['hisar-v1-12-' + (x12 >> 4) + '-' + (y12 >> 4), `https://tiles.openfreemap.org/k/12/${x12}/${y12}`, `|12/${x12}/${y12}`],
   ['hisar-karo-v1', ESRI + 'World_Street_Map/MapServer/tile/9/193/304', 'hisar-k2-9-38-24|World_Street_Map/9/193/304'],
   ['hisar-tr-12-' + (x12 >> 4) + '-' + (y12 >> 4), `^harita-tr/12/${x12}/${y12}.pbf`, `=12/${x12}/${y12}`],
   ['hisar-tr-dem-8', '^harita-tr/dem/8/152/97.webp', '=dem/8/152/97']
 ].map(([ad, u, a]) => ({ ad, u, anah: a[0] === '|' ? ad + a : a[0] === '=' ? a.slice(1) : a, ic: 'eski ' + ad + ' ' + u }));
+/* yurt dışı için kullanılan dış haritanın kalıntısı: taşınmaz, silinir */
+const DIS_ESKI = ['hisar-v1-5', 'hisar-v1-12-' + (x12 >> 4) + '-' + (y12 >> 4), 'hisar-v1-sabit'].map(ad => ({
+  ad,
+  u: 'https://dis.ornek/' + ad,
+  ic: 'eski ' + ad
+}));
 /** Telefon açar (normal mod, vektör harita, hizmet işçisi denetiminde); tohum: eski sürümün önbellekleri uygulamadan önce konur; once: her
  *  sayfada uygulamadan önce çalışan işlev; url: uygulamanın önüne konan vekil (vekilKur). */
 async function ac({ tohum = [], depo = {}, guvenli = false, once, url = dunya.url } = {}) {
@@ -146,7 +118,7 @@ async function ac({ tohum = [], depo = {}, guvenli = false, once, url = dunya.ur
     kurulumYolu: 'yerel',
     vektorHarita: true,
     serviceWorkers: 'allow',
-    dis: { vektor, karo: karoVer },
+    dis: { karo: karoVer },
     guvenliMod: guvenli,
     depo: { it_eskiSil224: null, ...depo },
     ac: false
@@ -280,7 +252,7 @@ const hatasiz = (T, ad) => {
 // ─────────────────────────────────────────── bölümler ───────────────────────────────────────────
 const BOLUM = {
   async tasima() {
-    const T = await ac({ tohum: TOHUM, depo: { it_yabSil256: 1 } }); // yabancı sokak haritasının silinmesi: yabanci bölümü
+    const T = await ac({ tohum: TOHUM.concat(DIS_ESKI), depo: { it_yabSil256: 1 } }); // yabancı sokak haritasının silinmesi: yabanci bölümü
     const bitti = await bekle(async () => +(await T.depoOku('it_depoTam')) > 0, { zamanAsimi: 60000, aralik: 500 }).catch(() => false);
     const ob = await onbellekler(T),
       hd = await depoOku(T),
@@ -297,19 +269,13 @@ const BOLUM = {
       ob.join(', ')
     );
     yaz('taşıma: depoya "bitti" işareti yazıldı', (await depoOku(T, '_goc')) === 2);
-    const adr = TOHUM.map(t => t.u.replace(/^\^/, dunya.url)).filter(u => !/openfreemap/.test(u)),
+    const adr = TOHUM.map(t => t.u.replace(/^\^/, dunya.url)),
       A = await sayfa(T, L => L.map(u => hdAnah(u)), adr),
       B = await T.isci.evaluate(
         L => L.map(u => (u.startsWith(KAPSAM) ? u.slice((KAPSAM + 'harita-tr/').length).replace(/\.\w+$/, '') : karoAnah(parca(u), u))),
         adr
-      ),
-      C = await T.isci.evaluate(u => vParca(u).anah, `https://tiles.openfreemap.org/planet/2026/12/${x12}/${y12}.pbf`),
-      D = await sayfa(T, u => hdAnah(u), `https://tiles.openfreemap.org/k/12/${x12}/${y12}`);
-    yaz(
-      'anahtar: sayfa ve hizmet işçisi aynı anahtarı üretir',
-      JSON.stringify(A) === JSON.stringify(B) && C === D,
-      JSON.stringify({ A, B, C, D })
-    );
+      );
+    yaz('anahtar: sayfa ve hizmet işçisi aynı anahtarı üretir', JSON.stringify(A) === JSON.stringify(B), JSON.stringify({ A, B }));
     /* otomatik indirme güzergâhı kademe kademe indirir (8–13): telefonda olan parça ağdan istenmez, güzergâhtaki komşusu istenir */
     const goruntu = (z, y, x) => ag.some(u => u.includes(`/World_Imagery/MapServer/tile/${z}/${y}/${x}`)),
       sira = await bekle(() => goruntu(11, y11, x11), { zamanAsimi: 40000, aralik: 200 }).catch(() => false);
@@ -321,20 +287,21 @@ const BOLUM = {
     await T.context.setOffline(true);
     const kotu = [];
     for (const t of TOHUM) {
-      const u =
-          t.u.replace('https://tiles.openfreemap.org/k/', 'https://tiles.openfreemap.org/planet/baska-surum/') +
-          (/openfreemap/.test(t.u) ? '.pbf' : ''),
-        r = await iste(T, u);
-      if (r.y !== t.ic) kotu.push(u + ' → ' + r.d + ' ' + r.y.slice(0, 60));
+      const r = await iste(T, t.u);
+      if (r.y !== t.ic) kotu.push(t.u + ' → ' + r.d + ' ' + r.y.slice(0, 60));
     }
     yaz('taşıma: bağlantı yokken parçalar depodan gelir', !kotu.length, kotu.join(' | '));
     await T.context.setOffline(false);
     // depo bir ara hiç açılamadıysa işçi parçayı eski düzendeki önbelleğe yazar (bozuk): taşıma bitmiş olsa da kalan taşınır
     const [k] = TOHUM;
+    // dış haritanın depoda kalmış parçası da önbelleğiyle birlikte gider
+    await T.isci.evaluate(() => hdIs('readwrite', d => d.put(new ArrayBuffer(8), 'hisar-v1-5|5/19/12')));
+    const dis0 = (await depoOku(T)).some(a => a.startsWith('hisar-v1-'));
     await sayfa(
       T,
       async ([ad, u, ic]) => {
         await (await caches.open(ad)).put(u, new Response(ic));
+        await (await caches.open('hisar-v1-sabit')).put('https://dis.ornek/stil', new Response('eski'));
         await haritaDuzen();
       },
       [k.ad.replace('k2-14', 'k2-15'), k.u.replace('/tile/14/', '/tile/15/'), 'sonradan kalan']
@@ -345,6 +312,7 @@ const BOLUM = {
       (await depoOku(T, kalanAnah)) === 'sonradan kalan' && (await onbellekler(T)).every(a => SABIT.test(a)),
       JSON.stringify({ kalanAnah, d: await depoOku(T, kalanAnah), ob: await onbellekler(T) })
     );
+    yaz('taşıma: dış haritanın kalıntısı depodan da silinir', dis0 && !(await depoOku(T)).some(a => a.startsWith('hisar-v1-')));
     hatasiz(T, 'taşıma');
     await T.kapat();
   },
@@ -357,22 +325,14 @@ const BOLUM = {
       r = await iste(T, u);
     await bekle(async () => (await depoOku(T)).includes(a), { zamanAsimi: 5000 }).catch(() => {});
     yaz('yeni parça: ağdan gelir, depoya yazılır', r.d === 200 && !once && (await depoOku(T)).includes(a), JSON.stringify({ r, once }));
-    const v = `https://tiles.openfreemap.org/planet/sahte-1/12/${x12}/${y12}.pbf`,
-      rv = await iste(T, v);
-    await bekle(async () => (await depoOku(T)).some(k => k.endsWith(`|12/${x12}/${y12}`)), { zamanAsimi: 5000 }).catch(() => {});
     yaz(
       'yeni parça: yeni önbellek adı doğmaz',
       (await onbellekler(T)).every(a => SABIT.test(a)),
       (await onbellekler(T)).join(', ')
     );
     await T.context.setOffline(true);
-    const r2 = await iste(T, u),
-      rv2 = await iste(T, v.replace('sahte-1', 'sahte-2'));
-    yaz(
-      'yeni parça: bağlantı yokken aynısı gelir (vektör sürümü değişmiş olsa da)',
-      r2.d === 200 && r2.y === r.y && rv2.d === 200 && rv2.y === rv.y && rv.y.length > 50,
-      JSON.stringify({ r2: r2.d, rv: [rv.d, rv.y.length], rv2: [rv2.d, rv2.y.length] })
-    );
+    const r2 = await iste(T, u);
+    yaz('yeni parça: bağlantı yokken aynısı gelir', r2.d === 200 && r2.y === r.y && r.y.length > 50, JSON.stringify([r2.d, r.y.length]));
     const yok = await iste(T, ESRI + 'World_Imagery/MapServer/tile/15/1/1');
     yaz('yeni parça: telefonda olmayan parça bağlantı yokken hata verir (asılı kalmaz)', yok.d === 504, JSON.stringify(yok));
     await T.context.setOffline(false);
@@ -384,7 +344,7 @@ const BOLUM = {
     await T.kapat();
   },
 
-  /* v256: haritayı kendi çizen telefonda yabancı sokak haritası ve dış vektör parçaları bir kez silinir; uydu görüntüsü ve kendi haritamız kalır */
+  /* v256: haritayı kendi çizen telefonda yabancı sokak haritası bir kez silinir; uydu görüntüsü ve kendi haritamız kalır */
   async yabanci() {
     const T = await ac({ tohum: TOHUM, depo: { it_cizim: 1 } });
     const bitti = await bekle(async () => +(await T.depoOku('it_yabSil256')) > 0, { zamanAsimi: 60000, aralik: 500 }).catch(() => false),
@@ -706,7 +666,7 @@ const BOLUM = {
     await T.context.setOffline(true);
     const kotu = [];
     for (const t of YABANCI) {
-      const r = await iste(T, t.u.replace('.org/k/', '.org/planet/baska-surum/') + (/openfreemap/.test(t.u) ? '.pbf' : ''));
+      const r = await iste(T, t.u);
       if (r.y !== t.ic) kotu.push(t.u + ' → ' + r.d);
     }
     yaz(
@@ -728,12 +688,12 @@ const BOLUM = {
     );
     await T.kapat();
     // güvenli mod: yabancı parça kullanılmaz; yer yoksa silinir, kendi haritamız durur
-    const G = await ac({ tohum: TOHUM, once: yerYok, guvenli: true, depo: { it_eskiSil224: 1, it_trSil242: 1 } });
+    const G = await ac({ tohum: TOHUM.concat(DIS_ESKI), once: yerYok, guvenli: true, depo: { it_eskiSil224: 1, it_trSil242: 1 } });
     await sayfa(G, () => haritaDuzen());
     const og = await onbellekler(G);
     yaz(
       'dolu telefon, güvenli mod: yabancı parçalar silinir, kendi haritamız durur',
-      !og.some(a => /^hisar-(k2-|v1-\d|karo-v1)/.test(a)) && TOHUM.filter(t => t.ad.startsWith('hisar-tr-')).every(t => og.includes(t.ad)),
+      !og.some(a => /^hisar-(k2-|v1-|karo-v1)/.test(a)) && TOHUM.filter(t => t.ad.startsWith('hisar-tr-')).every(t => og.includes(t.ad)),
       og.join(', ')
     );
     await G.kapat();

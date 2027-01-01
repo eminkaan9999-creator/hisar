@@ -1423,9 +1423,7 @@ async function asYerBul(q, ikinci) {
   if (D.length && !D.zayif) return { ad: D[0].ad, ll: D[0].ll };
   if (!GUV && navigator.onLine !== false)
     try {
-      const r = await fetch(
-        'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tr&accept-language=tr&q=' + encodeURIComponent(q)
-      );
+      const r = await fetch(disAdres('adres') + 'search?format=json&limit=1&countrycodes=tr&accept-language=tr&q=' + encodeURIComponent(q));
       const j = await r.json();
       if (j && j[0]) return { ad: j[0].display_name.split(',')[0], ll: [+j[0].lat, +j[0].lon] };
     } catch (_) {}
@@ -1611,11 +1609,7 @@ function asAsagi() {
 function asBalon(tur, metin, sec) {
   sec = sec || {};
   const akis = $('asAkis');
-  let h =
-    '<div class="balon' +
-    (tur === 'ben' || tur === 'gecici' ? ' giden' : '') +
-    (tur === 'gecici' ? ' as-gecici' : '') +
-    '">';
+  let h = '<div class="balon' + (tur === 'ben' || tur === 'gecici' ? ' giden' : '') + (tur === 'gecici' ? ' as-gecici' : '') + '">';
   if (tur === 'hata') h += '<b class="balon-kim uyari">' + esc(sec.baslik || 'Yapılamadı') + '</b>';
   h += '<span class="as-metin">' + esc(metin) + '</span>';
   akis.insertAdjacentHTML('beforeend', h + '</div>');

@@ -434,10 +434,7 @@ function plOnizle() {
       if (await yolServisVar())
         for (const y of Q.length > p.n.length ? ['&bearings=' + Q.map(q => (q[2] == null ? '' : q[2] + ',45')).join(';'), ''] : [''])
           try {
-            j = await gzrGetir(
-              'https://router.project-osrm.org/route/v1/driving/' + ks + '?overview=simplified&geometries=geojson' + y,
-              10000
-            );
+            j = await gzrGetir(disAdres('yol') + 'route/v1/driving/' + ks + '?overview=simplified&geometries=geojson' + y, 10000);
             break;
           } catch (e) {
             if (yolServisSustu(e)) break;

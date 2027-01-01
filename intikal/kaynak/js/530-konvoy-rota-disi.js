@@ -87,10 +87,9 @@ async function sapmaKontrol(ll, sp, kaynak) {
         clearTimeout(sure);
       } else
         try {
-          const q = await fetch(
-            'https://nominatim.openstreetmap.org/reverse?format=json&zoom=12&accept-language=tr&lat=' + ll[0] + '&lon=' + ll[1],
-            { signal: ac.signal }
-          );
+          const q = await fetch(disAdres('adres') + 'reverse?format=json&zoom=12&accept-language=tr&lat=' + ll[0] + '&lon=' + ll[1], {
+            signal: ac.signal
+          });
           const j = await q.json(),
             a = j.address || {};
           yer = [a.town || a.county || a.village, a.province || a.state].filter(Boolean).join(', ');
@@ -107,8 +106,7 @@ async function sapmaKontrol(ll, sp, kaynak) {
         kmYaz(r.off) +
         ' uzakta' +
         (yer ? ' (' + yer + ')' : '') +
-        '. Konum: ' +
-        (GUV ? '' : 'https://maps.google.com/?q=') + // güvenli modda harita firmasına bağlantı yok, yalnız koordinat
+        '. Konum: ' + // yalnız koordinat: harita firmasına bağlantı verilmez
         ll[0].toFixed(5) +
         ',' +
         ll[1].toFixed(5);

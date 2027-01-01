@@ -423,7 +423,7 @@ async function yerAdi(ll, zoom, alanlar) {
   if (GUV || navigator.onLine === false) return yerel();
   try {
     const j = await gzrGetir(
-      'https://nominatim.openstreetmap.org/reverse?format=json&zoom=' + zoom + '&accept-language=tr&lat=' + ll[0] + '&lon=' + ll[1],
+      disAdres('adres') + 'reverse?format=json&zoom=' + zoom + '&accept-language=tr&lat=' + ll[0] + '&lon=' + ll[1],
       8000
     );
     const a = (j && j.address) || {};
@@ -440,7 +440,8 @@ async function yerAgdanAra(q) {
   let hata = 0;
   try {
     const j = await gzrGetir(
-      'https://photon.komoot.io/api/?limit=8&bbox=25.5,35.7,45.0,42.3&q=' +
+      disAdres('ara') +
+        'api/?limit=8&bbox=25.5,35.7,45.0,42.3&q=' +
         encodeURIComponent(q) +
         (c ? '&lat=' + c.lat.toFixed(3) + '&lon=' + c.lng.toFixed(3) : '')
     );
@@ -458,8 +459,7 @@ async function yerAgdanAra(q) {
   }
   try {
     const j = await gzrGetir(
-      'https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=8&countrycodes=tr&accept-language=tr&q=' +
-        encodeURIComponent(q)
+      disAdres('adres') + 'search?format=json&addressdetails=1&limit=8&countrycodes=tr&accept-language=tr&q=' + encodeURIComponent(q)
     );
     return (Array.isArray(j) ? j : [])
       .map(x => {

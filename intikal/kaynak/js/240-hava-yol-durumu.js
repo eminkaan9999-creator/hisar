@@ -179,7 +179,8 @@ async function havaGetir(zorla) {
   }
   try {
     const u =
-      'https://api.open-meteo.com/v1/forecast?latitude=' +
+      disAdres('hava') +
+      'v1/forecast?latitude=' +
       yer.map(y => y.ll[0].toFixed(3)).join(',') +
       '&longitude=' +
       yer.map(y => y.ll[1].toFixed(3)).join(',') +

@@ -211,22 +211,15 @@ function ilAdiTek(s) {
     })
   );
 }
-// Yüklenen stil dosyasını kullanılacak hâline getirir (vkStilKur). dis: dış kaynağın stili (yurt dışı; 030 vkDisBak)
-function vkStilDuzelt(s, ad, dis) {
-  /* dış kaynakta Türkçe ya da Latin harfli adı olmayan yer (Arapça, Gürcüce) yazılmaz; stildeki birkaç katman Türkçe ad yoksa doğrudan
-     yerel yazıya düşüyordu. Kendi haritamızda o harflerin yazı dosyası zaten yoktur (030 trIstek) */
-  s = JSON.parse(
-    JSON.stringify(s)
-      .split('["get","name:tr"],["get","name"]')
-      .join('["get","name:tr"],["get","name:latin"],["get","name"]')
-      .split('["get","name:latin"],["get","name"]]')
-      .join(dis ? '["get","name:latin"]]' : '["get","name:latin"],["get","name"]]')
-  );
+// Yüklenen stil dosyasını kullanılacak hâline getirir (vkStilKur)
+function vkStilDuzelt(s, ad) {
+  // stildeki birkaç katman Türkçe ad yoksa doğrudan yerel yazıya (Arapça, Gürcüce) düşüyordu: önce Latin harfli adı
+  s = JSON.parse(JSON.stringify(s).split('["get","name:tr"],["get","name"]').join('["get","name:tr"],["get","name:latin"],["get","name"]'));
   ilAdiTek(s);
   // yol numarası levhaları yakından (z14 ve üstü) güzergah çizgisinin altında yarım kalıyordu: yalnız uzaktan
   s.layers = s.layers.filter(l => !/^highway-shield.*_ay$/.test(l.id));
   if (ad === 'uydu') s = vkUyduStil(s);
-  return dis ? s : yadEkle(s, ad !== 'gunduz');
+  return yadEkle(s, ad !== 'gunduz');
 }
 /* Çizim harita kullanılamayan telefonda uydunun Türkçe yazıları (tuval karoları). z: yakınlık. Yerleşen yazılar bütün harita için bir
    kez hesaplanır (üst üste binmez, karo kenarında kesilmez): önce ülkeler ve büyük şehirler, sonra iller, denizler, ilçeler */

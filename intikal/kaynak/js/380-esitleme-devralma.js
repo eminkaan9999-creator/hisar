@@ -413,10 +413,9 @@ async function ilceBul(e) {
     let a = {};
     if (!GUV && navigator.onLine !== false)
       try {
-        const r = await fetch(
-          'https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&accept-language=tr&lat=' + e.ll[0] + '&lon=' + e.ll[1],
-          { signal: ac.signal }
-        );
+        const r = await fetch(disAdres('adres') + 'reverse?format=json&zoom=10&accept-language=tr&lat=' + e.ll[0] + '&lon=' + e.ll[1], {
+          signal: ac.signal
+        });
         a = (await r.json()).address || {};
       } catch (_) {}
     const ad_ = a.town || a.city || a.county || a.municipality || a.village || ilceAdi(e.ll, 25000);

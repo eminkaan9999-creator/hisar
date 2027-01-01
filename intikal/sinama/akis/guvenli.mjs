@@ -655,7 +655,8 @@ try {
       JSON.stringify(k0)
     );
     // yola çıkmadan da kendi yeri haritadadır ve "Konumum" düğmesi işler (v274; v273'te konum hiç okunmuyordu)
-    await C.konumAyarla(P[0][0] + 0.02, P[0][1], { hiz: 0 });
+    // (çıkışın 45 m yanında: daha uzakta 6 saniye durulursa çıkış bulunulan yere taşınır, adı da oranın adı olur)
+    await C.konumAyarla(P[0][0] + 0.0004, P[0][1], { hiz: 0 });
     const yerim = () => sayfa(C, () => document.body.classList.contains('gpsMod') && !!document.querySelector('.hrt-gps:not(.hrt-eski)')),
       geldi = await bekle(yerim, { zamanAsimi: 15000 }).catch(() => false);
     await sayfa(C, () => evHarita(1)); // düğme haritadadır
@@ -666,11 +667,16 @@ try {
     await C.konumAyarla(P[0][0], P[0][1], { hiz: 0 });
     await p.waitForTimeout(1500);
     await intikalBaslat(C);
-    await konumYurut(C, { dan: P[0], a: P[1], hiz: 25, adim: 1000, sure: 9000 });
-    const yol = await sayfa(C, () => ({
-      hiz: +document.getElementById('nhV').textContent,
-      kalan: document.getElementById('neKm').textContent
-    }));
+    // giderken açılan uygulamada hız ilk 10 saniye doğrulanmamıştır (000 hizDogrula): görünene dek sürülür
+    let yol = null;
+    const gorundu = async () => {
+      yol = await sayfa(C, () => ({
+        hiz: +document.getElementById('nhV').textContent,
+        kalan: document.getElementById('neKm').textContent
+      }));
+      return yol.hiz > 60;
+    };
+    await konumYurut(C, { dan: P[0], a: P[1], hiz: 25, adim: 1000, sure: 20000, kadar: gorundu });
     yaz('kapalı intikal: takip telefonda sürer (hız, kalan yol)', yol.hiz > 60 && /km/.test(yol.kalan), JSON.stringify(yol));
     yaz('kapalı intikal: harita telefondan çizilir', (await renkSay(C)) > 40);
     await menuSec(C, 'bYerAra');

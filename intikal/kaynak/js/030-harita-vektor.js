@@ -1,5 +1,4 @@
 /* ---- Vektör harita motoru ---- */
-const VKS = 7; /* stil dosyalarının sürümü: gunduz.json / gece.json değişince artırılır */
 const VK = {
   m: null,
   p: null,
@@ -14,10 +13,7 @@ const VK = {
   kurT: 0 /* haritanın bu açılışta son kurulduğu an */,
   dene: 0,
   ara: null /* çizim harita gecikirken altta gösterilen geçici karo katmanı */,
-  araT: 0,
-  dis: false /* dış çizim harita (OpenFreeMap) gösteriliyor: normal modda Türkiye'nin dışına bakılırken */,
-  disT: 0,
-  disB: 0
+  araT: 0
 };
 const DON = {
   aci: 0,
@@ -68,15 +64,11 @@ function vkYukle() {
   });
   return VK.p;
 }
-/* Çizim haritanın stili (v256): iki modda da kendi haritamız (harita/*_g.json; parçalar harita-tr/). Önceden normal mod haritayı bir dış
-   kaynaktan (OpenFreeMap) alıyordu; o kaynak yavaşlayınca çizilmiş harita bırakılıp boş karo haritaya geçiliyor, ekran kapkara kalıyordu.
-   dis: normal modda Türkiye'nin dışına (KKTC, yurt dışı) bakılırken yine dış kaynak (vkDisBak): kendi haritamız yalnız Türkiye'yi kapsar */
-const vkStilU = (ad, dis) => {
-  const d = ad === 'uydu' ? 'gece' : ad; // uydunun yolları ve yazıları gece stilinden türetilir (022)
-  return dis ? 'harita/' + d + '.json?v=' + VKS : 'harita/' + d + '_g.json?v=7';
-};
+/* Çizim haritanın stili (v256): kendi haritamız (harita/*_g.json; parçalar harita-tr/). Yalnız Türkiye'yi kapsar; dışında ülke ve şehir adları,
+   uydu görüntüsü ve güzergah görünür */
+const vkStilU = ad => 'harita/' + (ad === 'uydu' ? 'gece' : ad) + '_g.json?v=7'; // uydunun yolları ve yazıları gece stilinden türetilir (022)
 // Haritaya stil kurar: dosya yüklenir, 022 vkStilDuzelt onu tamamlar (uydu görüntüsü, yurt dışındaki Türkçe adlar)
-const vkStilKur = (m, ad, fark, dis) => m.setStyle(vkStilU(ad, dis), { diff: !!fark, transformStyle: (_, s) => vkStilDuzelt(s, ad, dis) });
+const vkStilKur = (m, ad, fark) => m.setStyle(vkStilU(ad), { diff: !!fark, transformStyle: (_, s) => vkStilDuzelt(s, ad) });
 /* stildeki sahte kök (hisar.yerel) bu uygulamanın harita-tr/ klasörüne çevrilir (001 TR_TABAN) */
 /* Pakette yalnız Latin yazı aralıkları vardır. Sınırın öbür yanından Arapça, Gürcüce tek harf taşıyan parçada o aralığın yazı dosyası
    bulunamayınca MapLibre parçanın tamamını (yollarıyla) sessizce boş sayıyordu: sınır illeri ve bazı il merkezleri 10–12. kademede
@@ -139,7 +131,7 @@ function vkAc(ad) {
         if (VK.stil !== ad) {
           VK.stil = ad;
           VK.tamam = 0;
-          vkStilKur(VK.m, ad, true, VK.dis);
+          vkStilKur(VK.m, ad, true);
           VK.adK = '';
           VK.adD = 0;
           VK.adT = setTimeout(vkAdlar, 80);
@@ -307,43 +299,6 @@ setInterval(() => {
     }
   } catch (_) {}
 }, 2000);
-// Bu yer için dış çizim harita mı gerekli: normal modda, haritamızın kapsamadığı yabancı kara (024 disYer; açıkken sınıra dek sürer)
-const vkDisMi = (ll, acik) => !GUV && navigator.onLine !== false && Date.now() > VK.disT && disYer(ll, acik ? 0 : 3);
-/* Normal modda sınırın dışına yakından bakılıyorsa dış çizim haritaya geçilir, dönünce kendi haritamıza. Dış kaynak yanıt vermezse yine kendi
-   haritamız (ülke ve şehir adları, uydu görüntüsü, güzergah) gösterilir ve 5 dakika denenmez */
-function vkDisBak() {
-  try {
-    if (GUV || !VK.acik || !VK.m || VK.istek !== VK.stil) return;
-    const c = map.getCenter();
-    vkDis(map.getZoom() >= 8 && vkDisMi([c.lat, c.lng], VK.dis));
-  } catch (_) {}
-}
-// Dış harita açıkken adı haritanın köşesine yazılır (kullanım koşulu)
-function vkDisYaz(dis) {
-  if (dis !== VK.dis) map.attributionControl[dis ? 'addAttribution' : 'removeAttribution'](VK_ATF_DIS);
-  VK.dis = dis;
-}
-function vkDis(dis) {
-  if (dis === VK.dis) return;
-  vkDisYaz(dis);
-  VK.hataS = 0;
-  VK.suz = null;
-  VK.adK = '';
-  VK.adD = 0;
-  vkStilKur(VK.m, VK.stil, true, dis);
-  VK.adT = setTimeout(vkAdlar, 80);
-}
-function vkDisBirak() {
-  VK.disT = Date.now() + 300000;
-  vkDis(false);
-}
-map.on('moveend', () => {
-  if (GUV || VK.disB) return; // araç giderken harita durmadan kayar: saniyede bir bakılır
-  VK.disB = setTimeout(() => {
-    VK.disB = 0;
-    vkDisBak();
-  }, 900);
-});
 /* Karo haritasına düşüldüyse (ya da güvenli modda harita kurulamadıysa) çizim haritanın dosyaları arkada yeniden istenir: 20 sn, 40 sn … en çok
    10 dakikada bir; inince çizim harita kurulur */
 function vkYokla(yeniden) {
@@ -433,7 +388,6 @@ function vkOlustur(ad) {
   VK.stil = ad;
   VK.tamam = 0;
   VK.hazir = false;
-  vkDisYaz(false);
   VK.suz = null;
   VK.adK = '';
   m.on('error', e => {
@@ -441,9 +395,7 @@ function vkOlustur(ad) {
       const u = String((e && e.error && e.error.url) || '');
       if (e && e.tile) {
         vkEksik(m, e.tile);
-        if (VK.dis && e.sourceId === 'openmaptiles' && ++VK.hataS >= 3) vkDisBirak();
-      } else if (VK.dis && /\/planet(\?|$)/.test(u)) vkDisBirak();
-      else if (/harita\/\w+\.json/.test(u)) {
+      } else if (/harita\/\w+\.json/.test(u)) {
         VK.bozuk = true; // stil inmedi: harita hiç çizilemez
         vkVazgec();
       }
@@ -455,7 +407,6 @@ function vkOlustur(ad) {
       if (e.dataType === 'source' && e.tile && e.sourceId === 'openmaptiles') {
         if (!VK.tamam && !window.__haritaT) window.__haritaT = Date.now();
         VK.tamam++;
-        VK.hataS = 0;
       }
     } catch (_) {}
   });
@@ -476,7 +427,6 @@ function vkOlustur(ad) {
     vkEsle();
     VK.adK = '';
     vkAdlar();
-    vkDisBak();
   });
   vkBellek(m, () => VK.m === m && vkYeniden());
   vkStilKur(m, ad);
@@ -717,7 +667,7 @@ function netDene(ad) {
   if (GUV) return;
   try {
     const S = STIL[ad];
-    if (!CARTO_ANAHTAR || !S || !S.net || !STIL[S.net] || navigator.onLine === false || Date.now() - (HRT.netYokT || 0) < 600000) return;
+    if (!S || !S.net || !STIL[S.net] || navigator.onLine === false || Date.now() - (HRT.netYokT || 0) < 600000) return;
     const n = ++HRT.netNo;
     const ac = new AbortController(),
       t = setTimeout(() => ac.abort(), 3500);
@@ -741,7 +691,6 @@ function netDene(ad) {
 addEventListener('online', () => {
   try {
     VK.yokA = 0;
-    VK.disT = 0;
     HRT.netYokT = 0;
     // çizilmiş harita durur, yalnız eksikleri istenir
     if (VK.acik && VK.m && !VK.bozuk) return vkEksikIste(VK.m, true);
@@ -1008,7 +957,7 @@ function etiketAyikla() {
 map.on('zoomend moveend resize', etiketAyikla);
 L.control.zoom({ position: 'topright', zoomInTitle: 'Yakınlaştır', zoomOutTitle: 'Uzaklaştır' }).addTo(map);
 /* Haritanın kaynak yazısı köşede tek bir "i"dir, dokununca açılır (v272; OpenStreetMap'in küçük ekran kuralı buna izin verir). Yazının kendisi
-   Leaflet'in kutusunda durur (40): dış haritaya geçince adı da oraya eklenir (vkDisYaz) */
+   Leaflet'in kutusunda durur (40) */
 try {
   map.attributionControl.setPrefix(false);
   map.attributionControl.setPosition('topleft');
@@ -1031,7 +980,7 @@ const HRT_KAYNAK = [
 ];
 function kaynakAc() {
   const ov = pencereKur('ovKaynak', { tur: 'alt', baslik: 'Harita kaynakları' }),
-    L_ = HRT_KAYNAK.concat(VK.dis ? [['OpenFreeMap', 'Yurt dışının haritası', 'https://openfreemap.org']] : []);
+    L_ = HRT_KAYNAK;
   htmlYaz(
     ov.querySelector('.p-govde'),
     '<div class="yigin"><p class="aciklama">Harita, yollar ve yer adları açık veriden hazırlanıp uygulamanın içine kondu. Haritaya bakarken bu kurumlara istek gitmez.</p><div class="liste">' +

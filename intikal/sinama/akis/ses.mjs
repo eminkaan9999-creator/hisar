@@ -2190,6 +2190,9 @@ try {
       (await calanlar(E)).every(x => Math.abs(x.hz - 115) < 12) && (await seciliKart(E)) === 'kadin',
       '▶ o sesin örneğini okumalı, seçimi değiştirmemeli'
     );
+    // örnek ilk paket inince okunur, o sesin ikinci paketi arkasından iner
+    await bekle(() => istekler().length >= 2, { aciklama: 'sesin ikinci hazır paketi istenmedi: ' + istekler() });
+    await r.waitForTimeout(500);
     dogrula(istekler().length === 2 && istekler().every(x => /hazir-/.test(x)), 'veri tasarrufunda model inmemeli: ' + istekler());
     await E.kapat();
   });

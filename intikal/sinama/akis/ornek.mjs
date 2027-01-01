@@ -4,7 +4,9 @@
 //             rapor ve görsel "ÖRNEK" yazar; aynı örnekte ikinci kez yola çıkılır
 //   kayit     örnek boyunca veri sunucusuna istek çıkmaz, gerçek kayıtlar ve depolar aynı kalır, telefonun konumu okunmaz; "Bitir"le uygulama
 //             bıraktığı gibi açılır, örneğin depoları silinir
-//   guvence   silme, çıkış, kapalı intikal, güncelleme örnekte yapılmaz; konvoy ve mesaj işleri görünmez; süren intikalde açılmaz; kayıtları
+//   araclar   ana aracın arkasından dört örnek araç gider: listede, Harekât Merkezi'nde; sonuncusu yolda durur, ilerletme haberi için kesilir, sonra
+//             yetişir; nota ve rapora girmezler, varınca hepsi "Varıldı"dır (v279)
+//   guvence   silme, çıkış, kapalı intikal, güncelleme örnekte yapılmaz; davet, katılma ve mesaj işleri görünmez; süren intikalde açılmaz; kayıtları
 //             ayırmaya izin vermeyen telefonda açılmaz, neden söylenir
 //   mola      molada ve konaklamada araç durur, "İlerlet" kalkışa götürür; raporda ikisi de yazar
 //   konvoy    örneğin içinde hızlı konvoy kurulur: sayfa yeniden açılır, örnek sürer, araç seçilen yolda yürür; yol tarifinde de yürür
@@ -120,6 +122,42 @@ async function ilerlet(t) {
   });
   return Math.round(((await saat()) - a) / 60000);
 }
+/** Yavaş telefon: her karenin çizimi 250 ms sürer. "İlerlet" → [geçen uygulama saati (dk), bir adımın en uzun süresi (ms)] */
+async function yavasIlerlet(t) {
+  await t.page.evaluate(() => {
+    const st = window.setTimeout;
+    window.__adim = [];
+    window.__yavas = true;
+    window.setTimeout = (f, ms, ...a) =>
+      st(
+        f && f.name === 'ornekAdim'
+          ? () => {
+              const z = performance.now();
+              f();
+              window.__adim.push(performance.now() - z);
+            }
+          : f,
+        ms,
+        ...a
+      );
+    (function kare() {
+      if (!window.__yavas) {
+        window.setTimeout = st;
+        return;
+      }
+      for (const s = performance.now() + 250; performance.now() < s;);
+      requestAnimationFrame(kare);
+    })();
+  });
+  const dk = await ilerlet(t);
+  return [
+    dk,
+    await t.page.evaluate(() => {
+      window.__yavas = false;
+      return Math.round(Math.max(...window.__adim));
+    })
+  ];
+}
 /** Olayların kaydı (it_s_G): [nokta, tür, an] */
 const olaylar = async t => ((await t.depoOku('it_s_G')) || {}).e || [];
 /** Aynı adresin başka sayfası: gerçek kayıtları ve depoları oradan okur (örneğin sayfasında kopya durur) */
@@ -169,12 +207,19 @@ await bolum(
     });
     // noktalar
     const gecen = [];
+    let ara = 0; // ilerletme bir kez de yolda kalan aracın haberinden önce biter (399)
     for (let i = 0; i < 6 && !(await olaylar(t)).some(e => e.t === 'var'); i++) {
-      if (await t.page.isVisible('#ornIlerlet')) gecen.push(await ilerlet(t));
-      if (i < 3) {
+      if (await t.page.isVisible('#ornIlerlet')) {
+        const [dk, adim] = i === 2 ? await yavasIlerlet(t) : [await ilerlet(t)];
+        gecen.push(dk);
+        // çizime giden süre kadar yol gidilir: 50 ms'de kalırsa yavaş telefonda ilerletme bir dakikayı geçiyor
+        dogrula(i !== 2 || adim > 180, 'yavaş telefonda ilerletme karenin süresine uymalı: en uzun adım ' + adim + ' ms');
+      }
+      if (i < 4) {
         const [, n, br] = /([\d,]+) (k?m) (?:YKN-\d|YBN)/.exec(await yazi(t, '.yol-bant')) || [],
           m = n && +n.replace(',', '.') * (br === 'km' ? 1000 : 1);
-        dogrula(m > 600 && m < 1200, 'noktaya 1 km kala olağan hıza dönmeli: ' + i + ': ' + m + ' m');
+        if (m > 1200 && !ara) ara = 1;
+        else dogrula(m > 600 && m < 1200, 'noktaya 1 km kala olağan hıza dönmeli: ' + i + ': ' + m + ' m');
       }
       await t.page.waitForTimeout(1500);
     }
@@ -230,6 +275,98 @@ await bolum(
 );
 
 await bolum(
+  'araclar',
+  async kur => {
+    const d = await kur(),
+      t = await d.ac('araclar'),
+      satirlar = () => t.page.$$eval('#kdListe > [data-arac]', L => L.map(x => x.innerText.replace(/\s+/g, ' ').trim())),
+      liste = async () => {
+        await t.page.evaluate(() => kdAc());
+        await t.page.waitForSelector('#ovKd.open');
+        await t.page.waitForTimeout(400);
+        const L = await satirlar();
+        return L;
+      },
+      akis = () => t.page.evaluate(() => hxOlaylar().map(x => x.tx)),
+      dk = x => (([, s, d]) => s * 60 + +d)(/~\D*(\d\d)\.(\d\d)/.exec(x) || []),
+      seritteHaber = () => t.page.isVisible('#kdUy');
+    await ornekAc(t);
+    let L = await liste();
+    dogrula(
+      L.length === 4 && L.every((x, i) => x.startsWith('Örnek ' + (i + 2) + ' Duruyor')),
+      'yola çıkmadan dört araç: ' + L.join(' | ')
+    );
+    await pencereKapat(t);
+    await yolaCik(t);
+    await bekle(async () => (await hizi(t)) > 40, { zamanAsimi: 40000, aciklama: 'araç hızlanmadı' });
+    await bekle(async () => (await liste()).filter(x => / Yolda /.test(x)).length === 5, {
+      zamanAsimi: 20000,
+      aciklama: 'öbür araçlar yola çıkmadı'
+    });
+    await pencereKapat(t);
+    await ilerlet(t);
+    await t.page.waitForTimeout(5500); // olağan hızda satırlar beş saniyede bir okunur
+    L = await liste();
+    dogrula(
+      L.length === 5 && L.every(x => /Sıradaki: YKN-1 Akpınar/.test(x)) && L.slice(1).every(x => /yanında|0,\d km geride/.test(x)),
+      'hepsi arkasından, aynı noktaya gider: ' + L.join(' | ')
+    );
+    dogrula(
+      L.every((x, i) => !i || dk(x) >= dk(L[i - 1])),
+      'arkadaki öndekinden önce varmaz: ' + L.join(' | ')
+    );
+    // satıra dokununca: paylaşılacak izleme linki, durum sorusu, aracın notu örnekte yoktur
+    await t.page.evaluate(() => aracDetay('ornek3'));
+    await t.page.waitForSelector('#ovAracD.open');
+    dogrula(
+      !/Durum sor|linki|Mesaj|notu hazırla/.test(await yazi(t, '#ovAracD')) && !(await t.page.$('#kdListe [data-is="sor"]')),
+      'örnek araca iş gönderilmemeli: ' + (await yazi(t, '#ovAracD'))
+    );
+    await pencereKapat(t);
+    await pencereKapat(t, 'ovKd');
+    // sonuncusu durur: ilerletme haberden hemen önce olağan hıza döner
+    dogrula(!(await seritteHaber()), 'haber erken geldi');
+    await ilerlet(t);
+    await bekle(seritteHaber, { zamanAsimi: 30000, aciklama: 'geride kalan araç söylenmedi' });
+    const haber = await yazi(t, '#kdUy');
+    dogrula(/^Örnek 5 durdu, 2,\d km arkanızda\./.test(haber), 'haber: ' + haber);
+    await dokun(t, '#kdUy [data-is="goster"]');
+    await t.page.waitForSelector('#ovKd.open');
+    L = await satirlar();
+    dogrula(/^Örnek 5 Geride kaldı .* duruyor/.test(L[4]), 'listede: ' + L[4]);
+    await pencereKapat(t);
+    // Harekât Merkezi: şerit içinde durur, oradan da ilerletilir; yetişen araç akışa yazılır
+    await t.page.evaluate(() => hxAc());
+    await t.page.waitForSelector('#hxOv.open #ornBant');
+    dogrula(/^Örnek 5 durdu, konvoyun 2,\d km gerisinde$/.test((await akis())[0]), 'olay akışı: ' + (await akis()));
+    await ilerlet(t);
+    dogrula((await akis()).includes('Örnek 5 yetişti'), 'yetişen araç akışta yazmalı: ' + (await akis()));
+    await pencereKapat(t);
+    await t.page.waitForSelector('#toast + #ornBant');
+    dogrula(!(await seritteHaber()), 'yetişen aracın haberi şeritte kalmamalı');
+    dogrula(
+      !((await t.page.isVisible('#asOneri')) && /geride/.test(await yazi(t, '#asOneri'))),
+      'yetişen araç panelde geride yazmamalı: ' + (await yazi(t, '#asOneri'))
+    );
+    for (let i = 0; i < 4 && !(await olaylar(t)).some(e => e.t === 'var'); i++) {
+      if (await t.page.isVisible('#ornIlerlet')) await ilerlet(t);
+      await t.page.waitForTimeout(1500);
+    }
+    await bekle(async () => /bitti/.test(await serit(t)), { zamanAsimi: 40000, aciklama: 'varınca intikal kapanmadı' });
+    await bekle(async () => (await liste()).filter(x => /^Örnek \d Varıldı/.test(x)).length === 4, {
+      zamanAsimi: 20000,
+      aciklama: 'öbür araçlar varmadı'
+    });
+    await pencereKapat(t);
+    await tuvalDinle(t);
+    const rapor = (await belgeAc(t, { kutu: false }))[0].map(x => x[0]).join(' ');
+    dogrula(!/Örnek \d/.test(rapor + (await notu(t))), 'örnek araçlar nota ve rapora girmemeli');
+    hatasiz(t);
+  },
+  'dört örnek araç arkadan geldi; duranın haberi olağan hızda verildi, yetişti, akışa yazıldı; nota ve rapora girmedi'
+);
+
+await bolum(
   'kayit',
   async kur => {
     const d = await kur(),
@@ -272,22 +409,12 @@ await bolum(
     await ornekAc(t);
     await cekmeceAc(t);
     const G = await t.page.evaluate(() =>
-      [
-        'bKonvoyIzle',
-        'bGorev',
-        'bAracKatil',
-        'bKd',
-        'bHm',
-        'bForm',
-        'bIzl',
-        'bProfil',
-        'bKapali',
-        'bOrnek',
-        'bKonumBildir',
-        'bBildM'
-      ].filter(id => document.getElementById(id) && document.getElementById(id).getClientRects().length)
+      ['bGorev', 'bAracKatil', 'bForm', 'bIzl', 'bProfil', 'bKapali', 'bOrnek', 'bKonumBildir', 'bBildM'].filter(
+        id => document.getElementById(id) && document.getElementById(id).getClientRects().length
+      )
     );
     dogrula(!G.length, 'bağlantı isteyen işler örnekte görünmemeli: ' + G);
+    dogrula(await t.page.isVisible('#bHm'), 'Harekât Merkezi örnek konvoyu gösterir');
     await cekmeceKapat(t);
     await menuSec(t, 'bGuvenlik', { yol: 'cekmece' });
     dogrula(

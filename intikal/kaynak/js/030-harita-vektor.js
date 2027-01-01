@@ -901,7 +901,7 @@ function etiketAyikla() {
         });
       });
       if (K.length < 2 && !(K.length === 1 && K[0].el.className.match(/isaret-(ust|alt|gizli)|\bsol\b/))) return;
-      /* engeller: haritanın üstünde duran ses düğmesi ve konum şeridi, konvoy aracı */
+      /* engeller: haritanın üstünde duran ses düğmesi ve konum şeridi, konvoy aracı, öbür araçlar ve plakaları */
       const yer = [],
         engel = e => {
           if (!e || e.hidden) return;
@@ -909,7 +909,7 @@ function etiketAyikla() {
           if (r.width > 0 && r.height > 0) yer.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
         };
       ['gpsSerit', 'fAsist'].forEach(id => engel($(id)));
-      document.querySelectorAll('.leaflet-marker-pane .hrt-arac>i').forEach(engel);
+      document.querySelectorAll('.leaflet-marker-pane :is(.hrt-arac>i,.arac-isaret>i,.arac-plaka)').forEach(engel);
       // ana ekranda harita yalnız penceresinde görünür (562): adlar onun içinde kalır, açma simgesinin altına girmez
       const kart = document.body.classList.contains('ev') ? $('evAc').getBoundingClientRect() : null,
         kap = $('mapw').getBoundingClientRect(); // sütunlu düzende adlar yandaki sütunun altına girmez

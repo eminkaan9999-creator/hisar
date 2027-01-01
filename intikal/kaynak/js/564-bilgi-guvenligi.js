@@ -3,7 +3,9 @@
    ile tarayıcının kendi kaydı), neyin nerede durduğu söylenir. Ölçülmeyen ya da doğru olmayan hiçbir şey yazılmaz.
    Kapalı intikalin (016) ekranları da buradadır: ana ekranda ve yolda "Kapalı" kutusu, o süre çalışamayan satırların gizlenmesi. */
 
-// Kapalı intikalde çalışamayan satırlar: bağlantı ister (560 menuKurallar gizler)
+// Örnek sürüşte konvoyun örnek araçları (399) vardır: konvoy ekranları ve soruları açıktır
+const ornekYok = x => !ORNEK || !['bHm', 'bKonvoyIzle', 'bKd', 'konvoyNerede', 'aracNerede', 'geride'].includes(x);
+// Kapalı intikalde ve örnek sürüşte çalışamayan satırlar: bağlantı ister (560 menuKurallar gizler)
 const KAPALI_YOK = [
   'bGorev',
   'bAracKatil',
@@ -21,16 +23,18 @@ const KAPALI_YOK = [
   'bBildM',
   'bYolBildir',
   'bGuncel'
-];
+].filter(ornekYok);
 // Sesle istenince de yapılamayan işler (780 asistanYap) ve söylenen
-const KAPALI_IS = ['mesaj', 'kisiMesaj', 'sesliMesaj', 'mesajOku', 'bildir', 'konumGonder', 'konvoyNerede', 'aracNerede', 'geride'];
+const KAPALI_IS = ['mesaj', 'kisiMesaj', 'sesliMesaj', 'mesajOku', 'bildir', 'konumGonder', 'konvoyNerede', 'aracNerede', 'geride'].filter(
+  ornekYok
+);
 const KAPALI_SOZ = 'Kapalı intikal açık; uygulama hiçbir yere bağlanmıyor. Paylaşıma dönmek için “kapalı intikali kapat” deyin.';
 const ORNEK_SOZ = 'Örnek sürüş açık; başka telefonlara bir şey gitmez, gelmez. Bitirmek için üstteki “Bitir”e basın.';
-// Ana ekrandaki ve yoldaki kutular: "Konvoy" yerine "Kapalı" (örnek sürüşte yok), "Mesajlar" yerine "Rapor"; "Yolda bildir" düğmesi yok
+// Ana ekrandaki ve yoldaki kutular: "Konvoy" yerine "Kapalı" (örnek sürüşte Konvoy durur), "Mesajlar" yerine "Rapor"; "Yolda bildir" düğmesi yok
 function kapaliEkran() {
   document.querySelectorAll('.kp-is').forEach(b => gizle(b, !(KAPALI || (ORNEK && b.id === 'anaRapor'))));
   if (!PAYSIZ) return;
-  ['anaIzle', 'anMesaj', 'fBildir'].forEach(id => gizle($(id), true));
+  [ORNEK ? 'anaKapali' : 'anaIzle', 'anMesaj', 'fBildir'].forEach(id => gizle($(id), true));
   $('anaKapali').onclick = $('kapaliCip').onclick = guvenlikAc;
   $('anaRapor').onclick = () => $('bRapor').click();
 }

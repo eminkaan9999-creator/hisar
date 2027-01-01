@@ -201,7 +201,8 @@ function render(fit) {
   const pos = aracGor(); // çizili yolda ya da altındaki yolda (026)
   const eskiIz = izleEski(),
     ck = [i, Math.round(prog / 200), Math.floor(TR.l.length / 8), KC.t, rotaYolunda() ? 1 : 0, eskiIz ? 1 : 0].join('|');
-  if (ck !== RC.cizgi || fit) {
+  // örnek sürüş ilerletilirken çizgiler karede bir çizilir (398)
+  if ((ck !== RC.cizgi && !ORN.ara) || fit) {
     RC.cizgi = ck;
     const [pa, re] = eskiIz ? [[], R] : cizgiler(i, pos);
     RC.uc = TR.l.length;
@@ -768,7 +769,7 @@ function intikalYeniden() {
     nbTazele();
   } catch (_) {}
 }
-// Asistanın öneri satırını hemen tazeler (takip başlayınca/durunca 20 sn beklemesin)
+// Asistanın öneri satırını hemen tazeler (takip başlayınca, durunca, geride kalan araç yetişince 20 sn beklemesin)
 function oneriTazele() {
   try {
     if (typeof onerCiz === 'function') onerCiz();

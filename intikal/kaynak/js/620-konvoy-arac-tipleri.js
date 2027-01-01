@@ -162,7 +162,13 @@ const ARAC_TIPLER = [
 // Tip adından sınıf: listede varsa onun sınıfı, yoksa addaki ipucu (personel, otobüs, kamyon, binek); bilinmeyen tip `yok`
 // sayılır (verilmezse otobüs: hız sınırı sınıfı 640 benimSinif bunu kullanır). Simgeler aracGorSinif ile seçilir.
 function aracSinif(tip, yok = 'otobus') {
-  const t = String(tip || '').toLocaleLowerCase('tr');
+  tip = String(tip || '');
+  if (!TIP_SINIF.has(tip)) TIP_SINIF.set(tip, tipSinifi(tip));
+  return TIP_SINIF.get(tip) || yok;
+}
+const TIP_SINIF = new Map(); // her konumda birkaç kez sorulur: bulunan sınıf saklanır
+function tipSinifi(tip) {
+  const t = tip.toLocaleLowerCase('tr');
   const x = ARAC_TIPLER.find(a => a[1].toLocaleLowerCase('tr') === t);
   if (x) return x[0];
   if (/zırhlı personel/.test(t)) return 'zpt';
@@ -174,7 +180,7 @@ function aracSinif(tip, yok = 'otobus') {
   if (/arazi/.test(t)) return 'hafif';
   if (/kamyon|askeri/.test(t)) return 'kamyon';
   if (/binek|pikap/.test(t)) return 'binek';
-  return yok;
+  return '';
 }
 // Listede olmayan, elle yazılmış tip adından görünüş sınıfı (yalnız simge için; hız sınırı sınıfını değiştirmez). İlk uyan geçerlidir
 const TIP_IPUCU = [
@@ -695,7 +701,7 @@ function aracDetayCiz() {
           ik('ileri', 'satir-ok') +
           '</button>'
         : '') +
-      (o.c
+      (o.c && !PAYSIZ
         ? '<button type="button" class="satir sikisik" data-is="link"><span class="satir-ik">' +
           ik('paylas') +
           '</span><span class="satir-govde"><span class="satir-ad">İzleme linkini paylaş</span></span>' +
@@ -707,8 +713,8 @@ function aracDetayCiz() {
   /* "Bilgi notu hazırla": kişinin/aracın yol özetinden (satırdaki yk) ya da son konumundan not (365); tam satır, altında "Durum sor" ve
      "Mesaj yaz" */
   const alt =
-    (o.yk || o.ll ? '<button type="button" class="dugme" data-is="not">' + ik('belge') + 'Bilgi notu hazırla</button>' : '') +
-    (o.c
+    (!PAYSIZ && (o.yk || o.ll) ? '<button type="button" class="dugme" data-is="not">' + ik('belge') + 'Bilgi notu hazırla</button>' : '') +
+    (o.c && !PAYSIZ
       ? '<button type="button" class="dugme" data-is="sor">' +
         ik('soru') +
         'Durum sor</button><button type="button" class="dugme ana" data-is="mesaj">' +

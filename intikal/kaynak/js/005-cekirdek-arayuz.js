@@ -14,11 +14,23 @@
 // data-kalici: perdeye dokunma, aşağı çekme, geri tuşu ve Esc ile kapanmaz (yanıt bekleyen kutular).
 
 /* Sütunlu düzen: ayrıntılar hep açık bir sütundur, harita yanında durur. Yatay telefonda sütun sağdadır (31); büyük ekranda (GENIS: dizüstü,
-   televizyon, yatay tablet) telefondaki parçaların hepsi solda bir sütundadır (96). Ölçüler css'tekilerle aynıdır */
-const GENIS = matchMedia('screen and (min-width: 900px) and (min-height: 541px)'),
-  SUTUN = matchMedia('(orientation: landscape) and (max-height: 540px), screen and (min-width: 900px) and (min-height: 541px)');
-// Ekran ölçüsü değişince f çalışır. Yazdırırken sayfa kâğıdın ölçüsüne döner, düzen değişmiş sayılmaz
-const olcuDegisince = (q, f) => q.addEventListener('change', () => matchMedia('print').matches || f());
+   televizyon, yatay tablet) telefondaki parçaların hepsi solda bir sütundadır (96). Ölçüler css'tekilerle aynıdır. Yazdırırken sayfa
+   kâğıdın ölçüsüne döner: o sırada "matches" ekrandaki son değerdir, düzen değişmez */
+const KAGIT = matchMedia('print'),
+  ekranOlcusu = s => {
+    const q = matchMedia(s);
+    let son = q.matches;
+    return {
+      get matches() {
+        return KAGIT.matches ? son : (son = q.matches);
+      },
+      degisince: f => q.addEventListener('change', () => KAGIT.matches || f())
+    };
+  },
+  GENIS = ekranOlcusu('screen and (min-width: 900px) and (min-height: 541px)'),
+  SUTUN = ekranOlcusu('(orientation: landscape) and (max-height: 540px), screen and (min-width: 900px) and (min-height: 541px)');
+// Ekran ölçüsü değişince f çalışır
+const olcuDegisince = (q, f) => q.degisince(f);
 // Fare tekerleği yana kayan satırı (yer türleri, sekmeler) kaydırır; satırın sonunda sayfa kayar
 document.addEventListener(
   'wheel',

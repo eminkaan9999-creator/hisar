@@ -1427,7 +1427,7 @@ async function syUyarla(tAyr, donmus) {
   }
 }
 // Güzergah şu an uyarlanabilir mi: intikal bu telefonda yürüyor, yol verisi var, konum iyi, haritaya dokunup durak eklenmiyor, varışa 2 km'den
-// çok var (telefon yeni açıldıysa varışın dibinde de)
+// çok var (telefon yeni açıldıysa varışın dibinde de); örnek araç (398) çizginin üstünde yürür, onda uyarlanacak bir şey yoktur
 function syUygun() {
   return (
     watchId != null &&
@@ -1444,7 +1444,8 @@ function syUygun() {
     !pencereAcikMi('ovDz') &&
     !DZ.sec &&
     !DZ.surukle &&
-    (syAcilis() || hav(lastFix, R[R.length - 1]) > 2000)
+    (syAcilis() || hav(lastFix, R[R.length - 1]) > 2000) &&
+    !(ORNEK && ORS.G === R)
   );
 }
 /* İzin sonu güvenilir mi: konumsuz geçen bir dakikadan sonra 300 m yol alınması beklenir. Telefon açılınca gelen ilk konum bazen onlarca km

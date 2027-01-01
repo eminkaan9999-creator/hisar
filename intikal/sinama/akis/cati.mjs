@@ -2262,6 +2262,7 @@ try {
 
       // yazdırırken sayfa kâğıdın ölçüsüne döner: düzen değişmez
       await p.emulateMedia({ media: 'print' });
+      await p.evaluate(() => evYaz()); // zamanlayıcı o sırada da çalışabilir
       await kare(G);
       dogrula((await sinif('evh')) && !(await sinif('ev')), 'yazdırırken telefon düzenine geçmemeli');
       await p.emulateMedia({ media: 'screen' });

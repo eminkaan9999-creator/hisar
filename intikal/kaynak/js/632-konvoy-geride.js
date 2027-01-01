@@ -808,19 +808,20 @@ function gkSoyle(L_, kendi) {
   }
   if (L_.filter(x => gkCok(x.o)).length === L_.length) return store.set('it_kdUy', KD.uy);
   delete KD.uy[anah]; // şeridi açan yazar
-  kdUyar(anah, '🚛', soz(kmYaz(uz)) + '.');
+  kdUyar(anah, '🚛', soz(kmYaz(uz)) + '.', uzak(kmYaz(uz)));
   if (kendi || watchId != null) soyle(soz(asKm(uz < 9750 ? Math.round(uz / 500) * 500 : uz)), 'gk' + en.o.c, 1);
   /* yürüten gönderir (080): uygulaması kapalı olan komutan da duyar. Takibi yeni alan telefon, önceki yürüten görünürken çoktan yolda kalmış
      aracı yalnız kendi sürücüsüne söyler: herkese o bildirmiştir, ikincisi yeni bir arıza sanılıyordu */
   if (!(GK.once && L_.every(x => gkNeden(x.o) === 'durdu' && gkDur0(x.o) < GK.once - 6 * 60000))) bildirimGonder(uzak(kmYaz(uz)) + '.');
 }
-// Geride kalışın kaydı ve şeritteki haberi kalkar
+// Geride kalışın kaydı, şeritteki haberi ve paneldeki satırı kalkar
 function gkSil(o) {
   for (const ne of ['g', 'd']) {
     delete KD.uy[gkAnah(o, ne)];
     kdUySil(gkAnah(o, ne));
   }
   store.set('it_kdUy', KD.uy);
+  oneriTazele(); // paneldeki "… geride · duruyor" satırı da (770)
 }
 // Yetişeni haber verir (geride kaldığı söylenmişse)
 function gkYetisti(L_, kendi) {
@@ -828,6 +829,7 @@ function gkYetisti(L_, kendi) {
   if (!L_.length) return;
   const ad = (L_.length > 1 ? L_.length + ' araç' : L_[0].plaka || L_[0].ad || 'Araç') + (L_.every(o => o._var) ? ' vardı' : ' yetişti'),
     t = kendi ? 'Konvoya yetiştiniz' : ad;
+  kdOlay(ad, 'onay', 'olumlu');
   toast(t);
   if (kendi || watchId != null) soyle(t, 'gkY' + L_[0].c, 1);
   bildirimGonder(ad + '.');

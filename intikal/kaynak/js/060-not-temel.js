@@ -234,6 +234,7 @@ function nbBeyan(V) {
    görselden ve karttan düşmesin (v259). Yeni intikalde silinir (050 intikalSifirla; izleyen telefon hareket saatinden anlar); yanlış plakayla
    katılıp 15 dakika içinde düzeltenin ilk satırı kalmaz */
 function nbKatilan() {
+  if (ORNEK) return []; // örnek araçlar (399) nota ve rapora yazılmaz
   const pv = (CFG && CFG.pv) || 0,
     an = 'it_kat_' + yon,
     s = store.get(an),

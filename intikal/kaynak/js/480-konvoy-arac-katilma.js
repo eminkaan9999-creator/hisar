@@ -559,6 +559,7 @@ function aracSira(a, b) {
 }
 // konvoydaki diğer araçları oku ve haritada göster
 async function araclarOku() {
+  if (ORNEK) return araclarIsle(orkSatirlar()); // örnek sürüşte örnek araçlar (399)
   if (AR.yuk) return;
   if (!(CFG && CFG.c)) {
     AR.okundu = true;
@@ -574,32 +575,34 @@ async function araclarOku() {
     const r = await snIste('konum?select=veri,t&kanal=like.' + k.kanal + AR_EK() + '*');
     if (!r.ok) throw new Error('okunamadı');
     const X = await r.json(),
-      H = [],
-      G = [],
-      benC = kimBilgi().c;
+      G = [];
     for (const x of Array.isArray(X) ? X : []) {
       try {
         const o = await coz(x.veri);
         if (!o || !o.c) continue;
         aracSaat(o, Date.parse(x.t));
         G.push(o);
-        if (o.c !== benC && o.ll && !o.ayril) H.push(o);
       } catch (_) {}
     }
-    H.push(...gkOnceki(G)); // sesi kesilen önceki yürüten (632)
-    H.sort(aracSira);
-    AR.L = aracListe(H);
-    if (gecilen.has(0)) nbKatilan(); // not açılmasa da saklanır (060)
-    AR.okundu = true;
-    AR.okT = Date.now();
-    AR.hata = false;
-    aracCiz();
+    araclarIsle(G);
   } catch (_) {
     AR.hata = true;
     if (pencereAcikMi('ovKd')) kdCiz();
   } finally {
     AR.yuk = false;
   }
+}
+// Okunan araç satırları (G: bu telefonunki ve ayrılanlar da içinde) listeye, haritaya ve konvoy hesaplarına geçer
+function araclarIsle(G) {
+  const benC = kimBilgi().c,
+    H = G.filter(o => o.c !== benC && o.ll && !o.ayril).concat(gkOnceki(G)); // sesi kesilen önceki yürüten (632)
+  H.sort(aracSira);
+  AR.L = aracListe(H);
+  if (gecilen.has(0)) nbKatilan(); // not açılmasa da saklanır (060)
+  AR.okundu = true;
+  AR.okT = Date.now();
+  AR.hata = false;
+  aracCiz();
 }
 /* Listede kalan satırlar: son 6 saatin. Konvoy konaklarken (252) telefonlar uyur: araçlar planlanan kalkıştan 3 saat sonrasına dek durur ki
    sabah eksik araç fark edilsin. Bu intikal kurulmadan (iid; planı yoksa hareketinden 2 saat) önce yazılmış satır önceki intikalindir: sabah

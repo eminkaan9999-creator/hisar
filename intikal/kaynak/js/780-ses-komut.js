@@ -934,7 +934,11 @@ async function asistanYap(k, ham) {
       return asKonus(t);
     }
     case 'aracNerede': {
-      const o = asAracBul(k.hedef);
+      const no = asAracNo(k.hedef),
+        K = no ? asKonvoySirasi() : [];
+      if (no > K.length) return asKonus(K.length > 1 ? 'Konvoyda ' + K.length + ' araç var.' : 'Takip edilen araç yok.');
+      if (no && K[no - 1].ben) return asKonus('Önden ' + no + '. araç sizin aracınız.');
+      const o = no ? K[no - 1] : asAracBul(k.hedef);
       const sira = !o && AS_ARAC_SIRA.exec(asSade(k.hedef));
       if (!o)
         return asKonus(
@@ -948,10 +952,11 @@ async function asistanYap(k, ham) {
       aracHaritadaGoster(o.ll);
       const g = asGoreli(o, true),
         yas = o.t ? Date.now() - o.t : 0;
-      let t = (o.plaka || o.ad) + ' ';
-      t +=
+      let t =
         g == null
-          ? 'haritada gösterildi'
+          ? no === 1
+            ? 'konvoyun başında'
+            : 'haritada gösterildi'
           : watchId != null || AR.w != null
             ? Math.abs(g) < 150
               ? 'yanınızda'
@@ -966,7 +971,8 @@ async function asistanYap(k, ham) {
       else if (o.gd) t += ', son konumu ' + sureSoz(yas) + ' önce geldi';
       else if (yas > 10 * 60000 || o.sp < 0.7) t += ', duruyor';
       else if (o.sp != null) t += ', hızı saatte ' + Math.round(o.sp * 3.6) + ' kilometre';
-      return asKonus(t + '.');
+      // plakanın rakamları uzaklığınkiyle birlikte okunmasın: "000 222, 110 metre arkanızda"
+      return asKonus((no ? 'Önden ' + no + '. araç ' : '') + (o.plaka || o.ad) + (/^\d/.test(t) ? ', ' : ' ') + t + '.');
     }
     case 'yolSec':
       return asYolSec(k, ham);

@@ -8,7 +8,7 @@
 // harita: 0 ana ekran, 1 harita karttan açıldı, 2 haritada bir yer gösteriliyor (280 haritaGez) · is: son bakışta bir iş sürüyordu
 const ANAE = { harita: 0, ozel: false, is: false };
 // büyük ekranda sekiz iş kutusu ayrıntıları sıkıştırmadan sığar
-const evKutu = matchMedia('(min-height: 900px)');
+const evKutu = ekranOlcusu('(min-height: 900px)');
 // haritanın bütün ekranı istediği durumlar: yol tarifi, tekrar oynatma, haritadan yer seçme, yer kartı
 const EV_OZEL = ['ytAcik', 'tkAcik', 'haritaSec', 'yerAcik'];
 function evYaz() {
@@ -142,7 +142,7 @@ const EV_ID = {
     komutan: ['konak', 'yakit', 'yt', 'rapor', 'katil'],
     personel: ['katil', 'yakit', 'yt', 'konak', 'rapor'],
     kapali: ['konak', 'yakit', 'yt', 'kural'], // kapalı intikal (564): Rapor kutusu Mesajlar'ın yerinde
-    ornek: ['konak', 'yakit', 'yt', 'kural', 'hizli'] // örnek sürüş (398): Konvoy ve Mesajlar yok
+    ornek: ['konak', 'yakit', 'yt', 'kural'] // örnek sürüş (398): Rapor kutusu Mesajlar'ın yerinde
   };
 function evIsYaz() {
   try {
@@ -150,7 +150,7 @@ function evIsYaz() {
   } catch (_) {}
   const L = EV_IS[ORNEK ? 'ornek' : KAPALI ? 'kapali' : menuKomutanMi() ? 'komutan' : 'personel']
     .filter(k => !EV_ID[k] || menuSatirAcik(EV_ID[k]))
-    .slice(0, ORNEK ? 5 : 4);
+    .slice(0, 4);
   document.querySelectorAll('.ev-is').forEach(b => gizle(b, !L.includes(b.dataset.is)));
 }
 document.querySelectorAll('.ev-is').forEach(b => {

@@ -941,6 +941,8 @@ async function gecis(o) {
   await V.page.waitForFunction(() => document.querySelectorAll('#plNok .dzS').length === 3);
   await V.page.click('#plAracEkle');
   await V.page.waitForSelector('#plAr .plA[data-i="0"]');
+  // v220 imleci 50 ms sonra plaka kutusuna taşır: o sırada doldurulan başka kutunun yazısı plakaya gidiyordu
+  await V.page.waitForFunction(() => document.activeElement && document.activeElement.dataset.f === 'plaka');
   const va = '#plAr .plA[data-i="0"] ';
   await V.page.fill(va + '[data-f="plaka"]', '06 SNM 202');
   await V.page.selectOption(va + 'select[data-f="tip"]', 'Kamyon');

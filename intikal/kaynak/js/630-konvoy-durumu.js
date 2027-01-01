@@ -1,7 +1,7 @@
 // ===== Konvoy durumu: bütün araçlar tek listede (komutan, izleyen ve araç telefonları); sessiz kalan araç uyarısı =====
 // KD.dur: araçların duruş başlangıcı; KD.uy: verilmiş uyarılar (bir olay için bir kez); KD.uyA: şeritte duranı; KD.sira: sırada bekleyen
-// { anah, metin, t }; KD.S: listede gösterilen satırlar
-const KD = { dur: {}, uy: store.get('it_kdUy') || {}, uyA: '', sira: [], S: [], kip: '' };
+// { anah, metin, t }; KD.S: listede gösterilen satırlar; KD.ol: araçların haberleri [an, metin, simge, ton], Harekât Merkezi'nin olay akışında (750)
+const KD = { dur: {}, uy: store.get('it_kdUy') || {}, uyA: '', sira: [], S: [], kip: '', ol: [].concat(store.get('it_kdOl') || []) };
 // "az önce", "12 dk önce", "1 sa 5 dk önce"
 function kdOnce(t) {
   const d = Math.max(0, Math.round((Date.now() - t) / 60000));
@@ -42,6 +42,14 @@ function kdArizada(o) {
     d = KD.dur[o.c];
   return !!x && (Date.now() - x < 30 * 60000 || (!kdGider(o) && !!d && d.t0 <= x + 15 * 60000));
 }
+/* Güzergahın d metresindeki aracın k noktasına kaç ms'de varacağı: yolun kendi hızlarından, ana konvoyun sıradaki noktasına yazılan süreyle aynı
+   oranda. Önceden o anki hızından hesaplanıyordu: dönüşte yavaşlayana bir saat geç, arkadaki araca öndekinden erken varış yazılıyordu (v279) */
+function kdSure(d, k) {
+  const n = onNokta(),
+    kal = n > 0 ? yolSuresi(prog, WPD[n]) : 0,
+    oran = kal > 120 ? (eta(n) - Date.now()) / 1000 / kal : 0;
+  return yolSuresi(d, WPD[k]) * (oran > 0.5 && oran < 3 ? oran : 1) * 1000;
+}
 // Bir aracın satırı: durum [kod, metin], sıradaki nokta, duruş süresi, sinyal kopukluğu (harekât merkezi de kullanır)
 function kdSatir(o) {
   const yas = Date.now() - o.t,
@@ -72,20 +80,13 @@ function kdSatir(o) {
   if (pr && r.d[0] !== 'var') {
     let k = -1;
     for (let i = 0; i < WPD.length; i++)
-      if (WPD[i] > pr.d + YAKIN) {
+      if (WPD[i] > pr.d + 50) {
         k = i;
         break;
       }
     if (k >= 0) {
-      const kal = WPD[k] - pr.d,
-        v = o.sp > 3 ? Math.max(o.sp, 11) : 16.7;
-      r.sir =
-        kod(k) +
-        ' ' +
-        ad(k) +
-        ' · ' +
-        km(kal) +
-        (r.kopuk || r.d[0] === 'mola' || r.not ? '' : ' · ~' + saatGun(Date.now() + (kal / v) * 1000));
+      r.sir = kod(k) + ' ' + ad(k) + ' · ' + km(WPD[k] - pr.d);
+      if (!r.kopuk && r.d[0] !== 'mola' && !r.not) r.sir += ' · ~' + saatGun(Date.now() + kdSure(pr.d, k));
     }
   } else if (o.tur === 'bagimsiz' && o.varis) r.sir = '→ ' + o.varis;
   return r;
@@ -235,11 +236,13 @@ function kdSatirHtml(r) {
     '</span></span></button>' +
     (o.ben
       ? '<button type="button" class="dugme-ik" data-is="aracim" aria-label="Aracımı değiştir">' + ik('kalem') + '</button>'
-      : '<button type="button" class="dugme-ik" data-is="sor" aria-label="Durum sor: ' +
-        esc(o.plaka || 'Araç') +
-        '">' +
-        ik('soru') +
-        '</button>')
+      : PAYSIZ
+        ? ''
+        : '<button type="button" class="dugme-ik" data-is="sor" aria-label="Durum sor: ' +
+          esc(o.plaka || 'Araç') +
+          '">' +
+          ik('soru') +
+          '</button>')
   );
 }
 // Liste boşken: okunuyor, okunamadı ya da henüz araç yok
@@ -370,10 +373,18 @@ async function durumSor(o) {
   const ok = await msjGonder(met, kime);
   toast(ok ? 'Durum soruldu: ' + (o.plaka || 'araç') + (kime ? ' (özel)' : '') : 'Gönderilemedi, bağlantıyı kontrol edin');
 }
+const KD_OLAY = { '🚛': ['kamyon', 'uyari'], '📡': ['wifi-yok', 'tehlike'], '🛑': ['rota', 'tehlike'] };
+// Araç haberini olay akışına yazar (son 30'u, telefonda saklanır)
+function kdOlay(metin, simge, ton) {
+  KD.ol = KD.ol.slice(-29).concat([[Date.now(), metin.replace(/\.$/, ''), simge, ton]]);
+  store.set('it_kdOl', KD.ol);
+}
 // Sakin uyarı: her olay için yalnız bir kez (sinyal kaybı, rota dışında uzun duruş, geride kalan araç). Ana ekranda şerit, art arda
-// gelenler sırayla; uygulama arka plandaysa ve izin varsa sistem bildirimi (bildirimde olayın simgesi korunur)
-function kdUyar(anah, simge, metin) {
+// gelenler sırayla; uygulama arka plandaysa ve izin varsa sistem bildirimi (bildirimde olayın simgesi korunur). olay: olay akışındaki yazı,
+// şeritteki kişiye söylenmişse ("… 2 km arkanızda")
+function kdUyar(anah, simge, metin, olay) {
   if (KD.uy[anah]) return;
+  kdOlay(olay || metin, ...KD_OLAY[simge]);
   KD.uy[anah] = Date.now();
   const T0 = Date.now() - 24 * 3600e3;
   Object.keys(KD.uy).forEach(k => {

@@ -1341,7 +1341,28 @@ function asKisiBul(hedef) {
 }
 // Konvoyda plakası, adı ya da komutanı söylenen araç
 // "arkadaki araç", "en öndeki": yoldaki sırasına göre
+const AS_ARAC_NO = new RegExp('^(?:(\\d{1,2})|(' + AS_SIRA.join('|') + ')) arac$');
 const AS_ARAC_SIRA = /^(en )?((arka|son)|on|bas)(daki|deki|taki|[iu]m[iu]zdaki|[iu]m[iu]zdeki)( arac)?$/;
+// "3. araç", "üçüncü araç": konvoyun önden arkaya kaçıncı aracı; öyle bir söz değilse (ya da güzergah yoksa: sıra bilinmez) 0
+function asAracNo(hedef) {
+  const m = R.length && AS_ARAC_NO.exec(asSade(hedef));
+  return m ? +m[1] || AS_SIRA.indexOf(m[2]) + 1 : 0;
+}
+// Konvoyun araçları önden arkaya; bu telefonun aracı ben: 1. Sesi kesilen araç son bilinen yerinde sayılır
+function asKonvoySirasi() {
+  const a = kdAna(),
+    K = gkTek((AR.L || []).filter(o => o._ana !== 1 && o.tur !== 'kisi' && o.tur !== 'bagimsiz')),
+    b = benimYolum(),
+    yer = o => {
+      const g = o.ben || (o.ana && AR.w == null) ? 0 : asGoreli(o, true);
+      return g != null ? g : o.ll && R.length ? projeKonvoy(o.ll).d - (b == null ? prog : b) : -1e9;
+    };
+  if (a) K.push(a);
+  if (watchId == null && AR.w != null) K.push({ ben: 1 });
+  return K.map(o => ({ o, g: yer(o) }))
+    .sort((x, y) => y.g - x.g)
+    .map(x => x.o);
+}
 function asAracBul(hedef) {
   // konvoya katılmış telefonda ana araç da aranır: AR.L onu taşımaz
   const L_ = (AR.L || []).concat((watchId == null && AR.w != null && kdAna()) || []),

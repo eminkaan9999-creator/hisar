@@ -570,6 +570,19 @@ const BOLUM = {
     await w.git(160, { C: 27, D: 27 });
     await w.git(60, { C: 22, D: 22 });
     w.esit('ışıkta ve tünelde kalan araç');
+    /* öbür araçların sıradaki noktası ve varışı ana konvoyla aynı hesaptandır (v279): o anki hızdan hesaplanınca arkadaki hızlı araç öndekinden önce
+       varacak, dönüşte yavaşlayan bir saat geç kalacak yazılıyordu; noktaya 1,5 km kala da sonraki nokta yazılıyordu */
+    const ana = T.A.e('kdAnaSatir(kdAna()).sir'),
+      satir = (m, sp) =>
+        T.A.e("kdSatir({ c: 'x', plaka: 'x', tur: 'konvoy', sp: " + sp + ', t: Date.now(), kt: Date.now(), ll: pointAt(' + m + ') }).sir'),
+      saati = x => (([, s, d]) => s * 60 + +d)(/~\D*(\d\d)\.(\d\d)$/.exec(x) || []),
+      gec = x => ((saati(x) - saati(ana) + 2160) % 1440) - 720, // ana araçtan kaç dakika sonra
+      hizli = satir('prog - 3000', 33),
+      yavas = satir('prog - 600', 4),
+      yaklasan = satir('WPD[onNokta()] - 800', 15);
+    dogrula(gec(hizli) >= 1 && gec(hizli) <= 5, '3 km arkadaki hızlı araç ana araçtan sonra varır: ' + [ana, hizli]);
+    dogrula(gec(yavas) >= 0 && gec(yavas) <= 2, 'arkada yavaşlayan araç ana araçla varır: ' + [ana, yavas]);
+    dogrula(ana.split(' · ')[0] === yaklasan.split(' · ')[0], 'noktaya 800 m kala sıradaki nokta odur: ' + [ana, yaklasan]);
     w.sapma = 0;
     // duran telefon yarım dakikada bir yazar, satırları 22 saniyede bir okunur: haber, arası 2 km olduktan en geç 80 sn sonra gelir
     await w.git(180, { C: 0 });
@@ -593,12 +606,19 @@ const BOLUM = {
     dogrula(/^Konvoy (9,\d|1\d) km ileride$/.test(T.C.e('aracYazi(true)')), 'kopan araçta: ' + T.C.e('aracYazi(true)'));
     for (const [ad, soz, beklenen] of [
       ['A', 'kim geride kaldı', /^000 333, 1\d kilometre geride\.$/],
-      ['A', 'arkadaki araç nerede', /^000 222 \d\d0 metre arkanızda, hızı saatte 79 kilometre\.$/],
+      ['A', 'arkadaki araç nerede', /^000 222, \d\d0 metre arkanızda, hızı saatte 79 kilometre\.$/],
       ['Z', 'kim geride kaldı', /^000 333, 1\d kilometre geride\.$/],
       ['C', 'kim geride kaldı', /^Siz konvoyun 1\d kilometre gerisindesiniz\.$/],
       ['C', 'konvoy nerede', /^Konvoy şu an .* Sizden 1\d kilometre ileride\. Sıradaki nokta/],
-      ['C', 'öndeki araç nerede', /^000 444 (9,\d|1\d) kilometre önünüzde/],
-      ['B', 'öndeki araç nerede', /^06 ABC 123 \d\d0 metre önünüzde/]
+      ['C', 'öndeki araç nerede', /^000 444, (9,\d|1\d) kilometre önünüzde/],
+      ['B', 'öndeki araç nerede', /^06 ABC 123, \d\d0 metre önünüzde/],
+      // önden arkaya: A, B, D, geride kalan C
+      ['A', 'üçüncü araç nerede', /^Önden 3\. araç 000 444, .*metre arkanızda, hızı saatte 79 kilometre\.$/],
+      ['A', '1. araç nerede', /^Önden 1\. araç sizin aracınız\.$/],
+      ['A', 'beşinci araç nerede', /^Konvoyda 4 araç var\.$/],
+      ['Z', 'birinci araç nerede', /^Önden 1\. araç 06 ABC 123 konvoyun başında, (hızı saatte 79 kilometre|son konumu .* önce geldi)\.$/],
+      ['Z', '4. araç nerede', /^Önden 4\. araç 000 333, 1\d kilometre geride, .* duruyor\.$/],
+      ['C', 'dördüncü araç nerede', /^Önden 4\. araç sizin aracınız\.$/]
     ]) {
       const t = ad === 'Z' ? w.Z : T[ad];
       if (!t._sesli) sesliKur(t);
@@ -617,6 +637,13 @@ const BOLUM = {
       C: /^Konvoya yetiştiniz \| \(Konvoya yetiştiniz\)$/,
       bildirim: /^000 333 yetişti\.$/
     });
+    // ikisi de Harekât Merkezi'nin olay akışındadır, uygulama arada yeniden açılsa da (v279)
+    for (const t of [T.A, w.Z]) {
+      const o = j(t, 'hxOlaylar().map(x => x.tx)')
+        .filter(x => /000 333/.test(x))
+        .join(' | ');
+      dogrula(/^000 333 yetişti \| 000 333 durdu, konvoyun (3,[89]|4,\d|5,[0-5]) km gerisinde$/.test(o), t.ad + ' olay akışı: ' + o);
+    }
     await w.git(60, { A: 0, B: 0, C: 0, D: 0 });
     await T.A.e('yolMolaBaslat()');
     await w.git(300);

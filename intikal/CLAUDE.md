@@ -156,7 +156,8 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   - Pencereler ve "Tümü" sütunda açılır, harita kararmaz; haritaya tıklayınca kapanırlar. Rapor ve çizelge 900 px'tir; Harekât merkezi, fotoğraf, DUR
     emri ve giriş bütün ekrandır (giriş yapılmadan harita görünmez). Haritadan yer seçerken ve yol tarifi yürürken harita da bütün ekrandadır.
     Şeritler haritanın üst kenarındadır; bildirim açık pencerenin başlığının altında, onun eninde durur (000 `toastYer`, `--te`).
-  - Ölçü değişince yapılacak iş `olcuDegisince` (005) ile bağlanır: yazdırırken sayfa kâğıdın ölçüsüne döner, düzen değişmiş sayılmaz. Yana kayan satırı
+  - Ekran ölçüsü `ekranOlcusu` (005) ile sorulur, değişince yapılacak iş `olcuDegisince` ile bağlanır: yazdırırken sayfa kâğıdın ölçüsüne döner, o sırada
+    ekrandaki son ölçü geçerlidir (zamanlayıcıyla çalışan düzen işi telefon düzenine geçiyordu; v279). Yana kayan satırı
     (`.cipler`, `.sekmeler`) farenin tekerleği de kaydırır; yana kayan yeni satır bu sınıfları alır.
   - Yeni ekran, şerit ya da pencere 1366×650 ve 1440×950 pencerede de denenir. Sınama: `cati.mjs genis`.
 - **Harita ekranı** (`css/31`, v264): harita bütün ekranı kaplar; üstündeki parçaların yeri boşta, yolda ve izlerken aynıdır. Yukarıdan aşağı:
@@ -935,6 +936,10 @@ ve liste 630'undur (`#kdUy`, "Geride kaldı" etiketi). Ayarı yoktur.
 - **Haber bir kezdir**, birden çok araç tek cümlededir ("2 araç çıkışta kaldı, en gerideki 2,4 km arkanızda"); geride kaldıktan sonra yolda duran bir kez
   daha söylenir. Bilinmeyen bir titremede bile bir araç yirmi dakikada üçten çok haber olmaz (`gkCok`). Baştan ayrı giden, rota dışına çıkan (530) ve
   susan (630) araç geride kalmış sayılmaz.
+- **Haberler Harekât Merkezi'nin olay akışında da durur (v279):** `kdUyar` ve `gkYetisti` her haberi `KD.ol`a yazar (630 `kdOlay`; `it_kdOl`, son 30), akış
+  bu intikalin hareketinden sonrakileri gösterir. Şeritteki söz kişiye göreyse ("… arkanızda") dördüncü değişkenle herkese söylenen biçimi verilir.
+- **Öbür araçların varış saati ana konvoyla aynı hesaptandır (630 `kdSure`, v279):** yolun kendi hızlarından, ana konvoyun sıradaki noktasına yazılan süreyle
+  aynı oranda. O anki hızdan hesaplanınca 3 km arkadaki araç öndekinden yirmi dakika önce varacak yazılıyordu. Sıradaki nokta da aynı kuraldandır.
 - **Kayıtlar** `it_kdUy`de, adı `<plaka, yoksa hesap kodu>:<harf>`: `y` konvoyla birlikte görüldü, `g` geride kaldığı, `d` sonradan durduğu, `k` konum
   gelmediği (630; aynı suskunlukta bir kez: takip el değiştirince ana aracın satırı da değişir) söylendi, `v`
   vardı, `a` plakasındaki araçta değil. Yürütenin aracı `ana<yürütenin kodu>:g`, `*:y` bu telefon kalkışı gördü. Hareketten önceki kayıt geçersizdir.
@@ -1210,6 +1215,8 @@ bilinen konumlarının en yenisinden başlar (`ytBenKonum`). Dönüşleri, sesi,
 - **Kısa gündelik sorular** (v270, 779 `asKisaSoru`): "çok mu kaldı", "hızım ne", "yarısını geçtik mi", "sıradaki ilçe hangisi", "arkadaki araç nerede",
   "tamam", "sus". Hiçbir kural sözü anlamadıysa en son bakılır (`asistanAnla`nın son satırı): önceki kuralların sözünü almaz. Yeni kısa söz
   `sozler.mjs`in `KISA` listesine yazılır; anlaşılmaması gereken sözler de oradadır ("biraz dinlenelim").
+- **"Üçüncü araç nerede"** (v279, 770 `asKonvoySirasi`): konvoyun önden arkaya sırasıdır, soranın ve yürütenin aracı da sayılır; sesi kesilen araç son
+  bilinen yerinde durur. "Konvoy durumu" listesi ise plaka sırasındadır, satırlar yer değiştirmesin diye.
 - **Birinin yerine öteki** (v270, 776 `auYerine`): "Opet yerine Shell'e uğrayalım", "Opet'ten vazgeç, Shell olsun", "Ilgaz'a değil Taşköprü'ye gidelim":
   istenen ikincisidir, ilki yol tarifinin durağıysa onun yerine konur (yenisi bulunamazsa eskisi kalır). "Varış yeri Taşköprü olsun" yeni yol tarifidir.
   Soru ya da geri sayım ekrandayken söylenen yeni istek de "hayır" ya da "evet" sayılmaz (780 `asIsle`; "Shell olsun"daki "olsun" evet sanılıyordu).
@@ -1242,7 +1249,8 @@ v271: `it_onc` (takibi başka araca geçmiş, telefonu susmuş yürütenler, 632
 `ana` (takibi bırakıp katılmış yürüten), `it_aracim`de `an` (seçildiği an); araç satırında `kt` (konumun anı), ana satırda `oy` ve `av.k`;
 v272: `it_sunucu` (1: kendi sunucumuz), `it_uyduIz`, `it_bildAn`, `it_pushAn` (015), `it_kapali`, `it_kapaliArac` (016), `it_temizle`, `it_linkYok`, `it_cagri`
 (linkle gelen istek, giriş bitene dek), `it_ekranSoz`, `it_gizliHaber` ("konum gelmiyor" grup haberinin son anı); oturum deposunda `it_red`; v275: `it_onIz`,
-`it_ucHayir` (395); v278: yalnız oturum deposunda `it_ornek`, `it_ornekDepo`, `it_ornekBitti`, `it_ornekYok` (002). Artık yazılmayan: `it_yzKapali`, `it_acOlcum`, `it_guvMod`, `it_izci`, `it_izGiz`.
+`it_ucHayir` (395); v278: yalnız oturum deposunda `it_ornek`, `it_ornekDepo`, `it_ornekBitti`, `it_ornekYok` (002); v279: `it_kdOl` (araç
+haberleri: [an, yazı, simge, ton], 630). Artık yazılmayan: `it_yzKapali`, `it_acOlcum`, `it_guvMod`, `it_izci`, `it_izGiz`.
 
 Sınama: iki intikal ve bekleyen plan `guzergah.mjs iki`, yarıda kesilen mesaj okuması `mesaj.mjs kesinti`, yarım form `gorev.mjs taslak`, yol tarifinin
 sonu `yerler.mjs yoltarifi`, yolda sorulan dönüş, sesle yürütülen yol tarifi ve vazgeçilen iş
@@ -1443,14 +1451,23 @@ Kaydırıcılı "Deneme kipi"nin yerini aldı.
 - **Gerçek kayda dokunan iş** (bilgileri silme, hesaptan çıkma, kapalı intikal, güncelleme) başında `if (ornekteyse()) return;` der.
 - Süren intikalde açılmaz. Kayıtları ayıramayan tarayıcıda (`localStorage` değiştirilemiyorsa) örnek hiç kurulmaz, neden söylenir: gerçek kayıtlarla örnek
   gösterilmez. Güzergahı olmayan telefonda hazır bir yol (Bursa → Balıkesir) açılır.
-- **Aracı 398 yürütür:** güzergahın ya da süren yol tarifinin yolunda, sınırın biraz altında, virajda ve duracağı yere gelirken yavaşlar; konumu saniyede bir
-  uygulamaya verir. "İlerlet" saati ve aracı birlikte ileri alır (sıradaki noktaya 1 km kala durur; molada on beş dakika, konaklamada kalkışa dek); yerler
-  yoldaki aralıkla verildiği için geçiş saatleri, gidilen yol ve mola aynı hesapla bulunur. O sırada ses okunmaz.
+- **Aracı 398 yürütür:** güzergahın ya da süren yol tarifinin yolunda, yolun varış hesabındaki hızıyla (100 `yolSuresi`; en çok sınırın biraz altı), virajda ve
+  duracağı yere gelirken yavaşlar; konumu saniyede bir uygulamaya verir. Yalnız sınıra bakarak gidince ekrandaki varış saati gösterim boyunca yarım saat
+  oynuyordu (v279). Çizginin üstünde yürüdüğü için güzergah ona göre uyarlanmaz (393 `syUygun`).
+- **"İlerlet"** saati ve aracı birlikte ileri alır (sıradaki noktaya 1 km kala durur; molada on beş dakika, konaklamada kalkışa dek); yerler yoldaki aralıkla
+  verildiği için geçiş saatleri, gidilen yol ve mola aynı hesapla bulunur. O sırada ses okunmaz. Duracağı yer metre olarak saklanmaz, noktanın sırası olarak
+  saklanır: çizginin boyu yolda değişebilir. Bir karede, çizimin sürdüğü kadar yol gidilir (en az 50, en çok 300 ms) ve güzergah çizgileri karede bir
+  çizilir (`ORN.ara`, 390 `render`): sabit 50 ms iken zayıf telefonda bir basış bir dakikayı geçiyordu (v279).
+- **Konvoyun öbür araçları da örnektir (v279, `js/399`):** ana aracın geçtiği yoldan dört araç gelir ("Örnek 2 … Örnek 5"). Uygulama onları sunucudan gelen
+  satırlar gibi okur (480 `araclarOku` → `orkSatirlar`); "Konvoy durumu", Harekât Merkezi, harita, sesli yanıtlar ve geride kalma haberi olağan hesaptır.
+  Sonuncusu yolda bir kez durur, "İlerlet" haberinden hemen önce olağan hıza döner, sonra araç yetişir. Hızları sınırı aşmaz. Nota ve rapora girmezler
+  (060 `nbKatilan`); mesaj, durum sorma, davet ve izleme linki örnekte yoktur. Konvoy ekranı ya da sorusu eklenirse 564 `ornekYok` listesine yazılır.
+  Harekât Merkezi açıkken örneğin şeridi onun başlığının altına taşınır, oradan da ilerletilir.
 - **Örnek olduğu hep yazar:** üstteki şerit örnek boyunca durur, bilgi notu, rapor, çizelge ve görsel "ÖRNEK" diye başlar (590, 201, 220, 070): kimse
   örneği gerçek intikal sanmasın. Yeni bir belge ya da paylaşılan yazı eklenirse o da yazar.
 - Açık unutulan örnek kendiliğinden kapanır: arkada ya da (yola çıkılmamışken) dokunulmadan 10 dakika.
 - Saat örnekte ileri gidebilir: gerçek süre ölçen kod `performance.now()` kullanır, `Date.now()` uygulamanın saatidir.
-- Sınama: `ornek.mjs` (`yol, kayit, guvence, mola, konvoy, kapali, unutulan, bos`).
+- Sınama: `ornek.mjs` (`yol, araclar, kayit, guvence, mola, konvoy, kapali, unutulan, bos`).
 
 ## Sunucu kuralları (Supabase)
 

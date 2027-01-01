@@ -537,6 +537,8 @@ const UGRA = [
     ['aracNerede||arkadaki araç|', `arkadaki araçla aramız ne kadar / arkadaki araçla aramız kaç metre / aramız ne kadar`],
     ['aracNerede||en arkadaki araç|', `en arkadaki kim / en arkadaki araç hangisi`],
     ['aracNerede||en öndeki araç|', `en öndeki kim`],
+    ['aracNerede||üçüncü araç|', `üçüncü araç nerede / üçüncü araç hangi noktada`],
+    ['aracNerede||3 araç|', `3. araç nerede`],
     ['ilce|||', `sıradaki ilçe / sıradaki ilçe hangisi / ilerideki ilçe ne / sonraki ilçeye ne kadar var`],
     ['ilce||||il', `sıradaki şehir / sonraki il / sıradaki şehir neresi`],
     ['ilce||||yakin', `en yakın ilçe / en yakın ilçe neresi`],

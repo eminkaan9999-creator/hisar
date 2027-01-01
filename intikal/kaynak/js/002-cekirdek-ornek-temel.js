@@ -8,11 +8,11 @@
      bağlantı  veri sunucusuna istek çıkmaz (sablon.html, 015); kurulum paylaşımsız gibi davranır (PAYSIZ, 010).
    sessionStorage'daki it_ornek ile açılır ({ t: en son çalıştığı an, h: adresin eki }); "Bitir"le, uygulama kapanınca ya da unutulunca biter
    (398 ornekUnutuldu). Örneğin içinde uygulama yeniden açılırsa (hızlı konvoy kurulunca açılır) kopya it_ornekDepo'dan sürer. Harita ve ses dosyaları gerçek depolarında durur. */
-const ORN = { kay: 0, hizli: 0, son: null, W: new Map(), no: 0, bitti: 0, depo: null },
+const ORN = { kay: 0, hizli: 0, ara: 0, son: null, W: new Map(), no: 0, bitti: 0, depo: null },
   ORN_DEPO = ['hisar-mesaj', 'hisar-gecmis', 'hisar-bildirim'];
 // Örnek, yola çıkılmamış bir telefonda açılır: süren ya da biten intikalin izi kopyaya alınmaz (görünüm, ses, araç, hesap ve güzergah alınır)
 const ORN_IZ =
-  /^it_(s_|iz_|son_|etl_|kat_|tn2_|gecmis_|arsiv|takip|basT|sonFix|sonGM|aracAktif|aracBas|aracDonus|aracSon|izle|canli|yt$|ytSon|ycn|onIz|ucHayir|gizliHaber|gz|hz(Kuyruk|Acik|Bil|Gor)|gc|kapaliArac|surus|hizli|kdUy|not|nb|dz|pl|bitenPlan|hatirlat|red|temizle|cagri|onerG|taslak|msj|bdQ|kb)/;
+  /^it_(s_|iz_|son_|etl_|kat_|tn2_|gecmis_|arsiv|takip|basT|sonFix|sonGM|aracAktif|aracBas|aracDonus|aracSon|izle|canli|yt$|ytSon|ycn|onIz|ucHayir|gizliHaber|gz|hz(Kuyruk|Acik|Bil|Gor)|gc|kapaliArac|surus|hizli|kd(Uy|Ol)|not|nb|dz|pl|bitenPlan|hatirlat|red|temizle|cagri|onerG|taslak|msj|bdQ|kb)/;
 // Telefonda yüklü güzergah yoksa kullanılan yol (il ve ilçe merkezlerindeki herkese açık yerler)
 const ORN_YOL = [
   ['YÇN', 'YBN', 'Bursa', '', 40.19559, 29.05996, ''],
@@ -82,7 +82,6 @@ function ornekKur() {
   Object.defineProperty(window, 'localStorage', { value: D, configurable: true });
   if (window.localStorage !== D) throw new Error('kayıtlar ayrılamadı');
   ORN.depo = D;
-  document.documentElement.classList.add('ornek-surus');
   addEventListener('pagehide', () => {
     if (ORN.bitti) return;
     try {

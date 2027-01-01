@@ -77,8 +77,8 @@ function hxAraclar() {
     return [];
   }
 }
-// Olay akışı: hareket, geçilen noktalar, varış, molalar ve nota elle yazılanlar (en yeni 18 olay). Nota kendiliğinden yazılan madde aynı
-// olayı anlatır, ikinci kez yazılmaz
+// Olay akışı: hareket, geçilen noktalar, varış, molalar, geride kalan, yetişen ve konumu kesilen araçlar (630 kdOlay), nota elle yazılanlar (en
+// yeni 18 olay). Nota kendiliğinden yazılan madde aynı olayı anlatır, ikinci kez yazılmaz
 function hxOlaylar() {
   const O = [],
     var_ = new Set();
@@ -103,6 +103,8 @@ function hxOlaylar() {
           O.push({ ts: e.bit, ik: 'yon', ton: 'olumlu', tx: t + (molaCikista(e) ? ' bitti' : ' bitti, yola devam edildi'), c: 'm' });
       }
     });
+    const h = hareketK();
+    if (h) KD.ol.forEach(([ts, tx, ik, ton]) => ts > h.ts && O.push({ ts, ik, ton, tx, c: 'k' }));
   } catch (_) {}
   try {
     IT.slice(-40).forEach(it => {
@@ -155,6 +157,7 @@ function hxAc() {
 // Açılınca: harita (ilk kez) kurulur, güzergah çizilir, 3 sn'lik güncelleme başlar, ekran açık tutulur, tam ekrana geçilir
 function hxAcildi() {
   document.body.classList.add('hxAcik');
+  if (ORNEK) $('hxOv').querySelector('.p-bas').after($('ornBant')); // örnek sürüş pano izlenirken de ilerletilir (398)
   if (!HM.map) {
     HM.map = L.map('hxMap', { zoomControl: false, attributionControl: false, bounceAtZoomLimits: false, zoomSnap: 0.5 });
     kenarTut(HM.map.getContainer());
@@ -345,6 +348,7 @@ function hxSigdir() {
 // Kapanınca: güncelleme durur, tam ekrandan çıkılır, takip için gerekmiyorsa ekran kilidi bırakılır
 function hxKapat() {
   document.body.classList.remove('hxAcik');
+  if (ORNEK) $('toast').after($('ornBant'));
   hxAltlikKaldir();
   clearInterval(HM.iv);
   HM.iv = null;

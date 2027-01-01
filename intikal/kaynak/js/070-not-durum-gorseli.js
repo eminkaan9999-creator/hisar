@@ -187,7 +187,8 @@ async function gorselVkAltlik(F, stil) {
   const kap = document.createElement('div');
   kap.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + F.mw / F.P + 'px;height:' + F.mh / F.P + 'px;pointer-events:none';
   document.body.appendChild(kap);
-  let m = null;
+  let m = null,
+    kare = 0;
   try {
     m = new maplibregl.Map({
       container: kap,
@@ -234,6 +235,8 @@ async function gorselVkAltlik(F, stil) {
         coz();
       };
       m.once('idle', bitti);
+      // son gelen yanıt hataysa (arazi gölgesi telefonda yok) harita kendisi kare çizmez, "idle" hiç gelmezdi: rapor haritasız kalıyordu
+      kare = setInterval(() => m.loaded() && m.triggerRepaint(), 250);
     });
     // süre dolduğunda birkaç parçası eksik harita da kullanılır (boşsa aşağıdaki renk denetimi eler)
     if (!stilGeldi || (stil === 'uydu' && !goruntu)) return null;
@@ -255,6 +258,7 @@ async function gorselVkAltlik(F, stil) {
   } catch (_) {
     return null;
   } finally {
+    clearInterval(kare);
     try {
       if (m) m.remove();
     } catch (_) {}

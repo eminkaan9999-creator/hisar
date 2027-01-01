@@ -731,6 +731,21 @@ try {
         !kBas.bildir,
       JSON.stringify(kBas)
     );
+    // yeni yolun arazi gölgesi telefonda yoktur: rapor yine haritasıyla ve bekletmeden hazırlanır. En son "dosya yok" yanıtı gelince çizim harita
+    // kendisi kare çizmez (v272: "bitti" haberi hiç gelmiyor, rapor 7 sn bekleyip düz zeminle kalıyordu)
+    await sayfa(C, () => {
+      const asil = window.kapaliGetir,
+        yok = () => new Promise((_, hata) => setTimeout(() => hata(new TypeError('dosya telefonda yok')), 300));
+      window.kapaliGetir = u => (/\/harita-tr\/dem\//.test(u) ? yok() : asil(u));
+    });
+    const rapAn = Date.now();
+    await sayfa(C, () => document.getElementById('bRapor').click());
+    await p.waitForSelector('#raporPay:not([disabled])', { state: 'attached', timeout: 30000 });
+    const rapSure = Date.now() - rapAn;
+    await C.ekranGoruntusu(path.join(CIKTI, '7-kapali-rapor.png'));
+    yaz('kapalı intikal: rapor bekletmeden hazırlanır (telefonda olmayan arazi dosyaları bekletmez)', rapSure < 6000, rapSure + ' ms');
+    await sayfa(C, () => pencereKapat('ovRapor'));
+    await p.waitForTimeout(900);
     yaz('kapalı intikal: siteye tek istek gelmedi (tarayıcının sw.js bakışı dışında)', !siteye().length, siteye().slice(0, 5).join(' | '));
     yaz('kapalı intikal: veri sunucusuna tek istek gelmedi', !sunucuya().length, JSON.stringify(sunucuya().slice(0, 4)));
     yaz(

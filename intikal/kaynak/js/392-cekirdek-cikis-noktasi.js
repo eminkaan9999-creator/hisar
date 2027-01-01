@@ -412,6 +412,7 @@ function cikisYer(ll, dog) {
   clearTimeout(YCO.z);
   YCO.z = setTimeout(() => cikisOto().catch(() => {}), 6200);
   cikisOto().catch(() => {});
+  ucKonum(ll, dog); // "Yola çık"a basmadan yola çıkmış mı (395)
 }
 // Yola çıkmadan önce çıkış noktası bulunulan yerde değilse uzaklığı ("12 km uzakta"); yanındaysa ya da konum yoksa ''
 function cikisUzak() {
@@ -455,6 +456,7 @@ async function cikisOto(not) {
   if (YCO.is || CIKIS.is || CIKIS.hazir || RC.ilk !== 0 || document.hidden) return;
   if (watchId != null || CS.izle || CS.es || AR.w != null || CK.w != null || an - YCO.arac < 300000) return;
   if (CS.eskiRota && !not) return; // ana ekrandan kalkmış eski güzergahın çıkışı sorulmaz, taşınmaz (155)
+  if (UC.acik) return; // "Yola çıktınız mı?" soruluyor: yolda duran araç yeni çıkış değildir (395)
   if (!not && (an < YCO.sonra || an - YCO.t < 6000 || an - YCO.bak < 5000)) return;
   YCO.bak = an;
   if (ycoMesgul() || !ycoIs(cikisAnlik(20000))) return;

@@ -597,6 +597,21 @@ Nokta haritada, notta ve raporda kendi koordinatında çizilir (050 `noktaYeri`;
 çıkışın kendisinden başlar (`rotaBirlestir`). Konum isteyen yer telefonun eski (önbellek) konumunu kabul etmemelidir: iPhone ilk
 yanıtta saatler önceki konumu verebilir (300 `benimKonum` 30 sn'den eskiyi almaz). Sınama: `cikis.mjs`.
 
+## "Yola çık"a basmak unutulursa (v275)
+
+Araç yola çıkmış ama düğmeye basılmamışsa konum ve haber gitmiyor, sonradan basılınca geçilen noktaların saati tahmin oluyordu. `js/395` (`UC`):
+- **Ön iz** (`it_onIz`, [[enlem, boylam, an]]): ana düğme "Yola çık" derken, yüklü güzergah için gidilen yol 150 m'de bir yazılır. Yalnız telefonda
+  durur, 6 saatten eskisi atılır, yola çıkınca silinir. "Yola çık"a geç basılınca çıkıştan sonraki kısmı intikalin izine geçer (`onIzKat`, 390
+  `startStop`): hareketin ve geçilen noktaların saati gerçektir, araç başka yoldan geldiyse güzergah o yola uyar (393).
+- **Soru** (`#ucBant`, üstteki şerit): çıkıştan 1,5 km sonra (telefon çıkışta görülmediyse güzergah boyunca 2 km, planlanandan başka yoldan gidiliyorsa
+  varışa yaklaşılan 5 km) "Yola çıktınız mı?" diye sorulur, sesle de söylenir; yanıtsız kalırsa 10 dakika sonra bir kez daha. Molada "Durdur"a basıp
+  yeniden başlatmayı unutana "Yola devam mı?" sorulur. **İntikal kendiliğinden başlatılmaz**: aynı yoldan başka işe giden telefon komutanlara yanlış haber
+  gönderir, konumunu istemeden paylaşırdı. Konvoyu başka telefon yürütüyorsa sorulmaz (en çok dakikada bir bakılır; yanıt gelmiyorsa 5 dakika beklenir,
+  kapalı intikalde bakılmadan sorulur). Varışa son 1 km kala sorulmaz ("Yol tarifi" varışta bitince soruluyordu). "Hayır", aynı varış için 6 saat
+  boyunca sordurmaz (`it_ucHayir`).
+- Şerit açıkken ana düğme ve sesle "yola çık" da "Evet" demektir (390 `gec`): plandaki çıkış yerinden oynamaz. Şerit yokken YÇN kuralı yukarıdaki gibidir.
+- Sınama: `arka-plan.mjs` `unuttu, unuthayir, unutoteki, unutyol, unutkapali, unutdegil, unutmola`.
+
 ## Aracın yeri ve konvoy yayını (v248)
 
 - **Görüntü ile kayıt ayrıdır.** Kayıt, yayın, MGRS, yol özeti, hız ve saatler aracın bildirdiği yerdendir (`js/050` `aracYeri`).
@@ -1200,7 +1215,8 @@ kaydedilmeyen değişiklikler; kaydedilince ya da vazgeçilince silinir); v270: 
 v271: `it_onc` (takibi başka araca geçmiş, telefonu susmuş yürütenler, 632), `it_kdUy`de `<plaka ya da kod>:y|g|d|k|v|a`, `it_arac` ve `it_aracDonus`ta
 `ana` (takibi bırakıp katılmış yürüten), `it_aracim`de `an` (seçildiği an); araç satırında `kt` (konumun anı), ana satırda `oy` ve `av.k`;
 v272: `it_sunucu` (1: kendi sunucumuz), `it_uyduIz`, `it_bildAn`, `it_pushAn` (015), `it_kapali`, `it_kapaliArac` (016), `it_temizle`, `it_linkYok`, `it_cagri`
-(linkle gelen istek, giriş bitene dek), `it_ekranSoz`, `it_gizliHaber` ("konum gelmiyor" grup haberinin son anı); oturum deposunda `it_red`. Artık yazılmayan: `it_yzKapali`, `it_acOlcum`, `it_guvMod`, `it_izci`, `it_izGiz`.
+(linkle gelen istek, giriş bitene dek), `it_ekranSoz`, `it_gizliHaber` ("konum gelmiyor" grup haberinin son anı); oturum deposunda `it_red`; v275: `it_onIz`,
+`it_ucHayir` (395). Artık yazılmayan: `it_yzKapali`, `it_acOlcum`, `it_guvMod`, `it_izci`, `it_izGiz`.
 
 Sınama: iki intikal ve bekleyen plan `guzergah.mjs iki`, yarıda kesilen mesaj okuması `mesaj.mjs kesinti`, yarım form `gorev.mjs taslak`, yol tarifinin
 sonu `yerler.mjs yoltarifi`, yolda sorulan dönüş, sesle yürütülen yol tarifi ve vazgeçilen iş
@@ -1370,7 +1386,8 @@ gelişmiş ayar eklenmez.
   adımın sonucuna bakar: biri tamamlanmadıysa `it_temizle` durur, sonraki açılış yeniden dener.
 - **Davet ve izleme linki** (`js/290`, `js/010`): linkte anahtar yoktur (`#arac`, `#izle`, `#izle-<hesap kodu>`); açan kendi onaylı hesabıyla girer
   (`hesaplaGirer`). Paylaşılan yazıya plaka, güzergah ve varış yazılmaz. Eski linkler (`#k=`, `#a=`) açılmayı sürdürür. Ana kanalın dışındaki kurulumlar
-  eski sunucuda eski linki paylaşır. iPhone'da davet açılınca önce ana ekrana ekletilir (bildirim ve kalıcı kayıt yalnız orada vardır).
+  eski sunucuda eski linki paylaşır. iPhone'da davet açılınca önce ana ekrana ekletilir (bildirim ve kalıcı kayıt yalnız orada vardır). Davetle gelenin
+  araç penceresi, o an başka pencere açıksa (komutan mesajının kutusu) o kapanınca açılır (480 `aracDavetSor`, v275; sınama `hesap.mjs davet`).
 - **Paylaşılan yol tarifi** (510 `ytPaylas`): harita firmasının linki değil, koordinat ve MGRS yazılır; aramaya yapıştırılınca yer bulunur (514 `koordOku`).
 - **Ekran açık kalır** (`js/391`): konum ancak uygulama ekrandayken gider, bu yüzden takip, araç, canlı konum, yol tarifi ya da harekât merkezi sürerken
   ekran kapanmaz. Kilidin tek sahibi 391'dir: ekranı açık isteyen yeni iş kendi kilidini almaz, `ekaGerek`e eklenir, başlayınca ve bitince

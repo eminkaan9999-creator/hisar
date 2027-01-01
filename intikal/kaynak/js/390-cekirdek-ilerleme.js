@@ -402,13 +402,15 @@ function ilkEslesme(r) {
   CS.ilkAday = 0;
   ILK = false;
   let n = 0,
-    tahmini = 0;
+    tahmini = 0,
+    h = 0; // hareket saati şimdi yazıldı ("Yola çık"a geç basıldı): onun haberi ayrıca gitmez
   for (let k = 0; k < last(); k++) {
     if (!gecilen.has(k) && yeniP > WPD[k] + Y) {
       gecilen.add(k);
       const g = sySaat(k) || gecisZamani(k, yeniP, lastFixT || Date.now());
       const e = { k, t: 'gec', ts: g.ts };
       if (g.yk) e.yk = tahmini = 1;
+      else if (!k) h = e.ts;
       EV.push(e);
       if (k > 0 && itEkle(e)) n++;
     }
@@ -421,8 +423,10 @@ function ilkEslesme(r) {
   const an = Date.now(),
     kalkti = EV.some(e => e.t === 'mx' && e.bit && an - e.bit < (e.kon ? 3 * 3600e3 : 15 * 60000));
   if (!CS.sessizIlk && !kalkti && !varisVar()) {
-    const lp = [...gecilen].sort((x, y) => y - x)[0];
-    bildirimGonder('İntikal takibi başladı.' + (lp != null ? ' Son geçilen nokta: ' + kod(lp) + '.' : ''), 3);
+    const lp = [...gecilen].sort((x, y) => y - x)[0],
+      L_ = h ? [kod(0) + ' saat ' + saatEk(h) + ' hareket edildi'] : [];
+    if (lp > 0 || (lp === 0 && !h)) L_.push('son geçilen nokta: ' + kod(lp));
+    bildirimGonder('İntikal takibi başladı.' + (L_.length ? ' ' + ilkBuyuk(L_.join(', ')) + '.' : ''), 3);
   }
   CS.sessizIlk = 0;
   if (n) toast(n + ' nokta geçilmiş yazıldı; saatleri ' + (tahmini ? 'tahmini' : 'yol kaydından'));
@@ -827,6 +831,7 @@ async function startStop(sec) {
   if (sec && sec.elle) {
     if (CIKIS.hazir) return;
     CIKIS.hazir = 1;
+    const gec = UC.acik && UC.ne; // "Yola çıktınız mı?" açık (395): araç çoktan yola çıkmış
     ekranAcikTut(); // dokunuşun süresi geçmeden: aşağıdaki okumalar uzun sürebilir (391)
     try {
       await gzTaze();
@@ -837,6 +842,7 @@ async function startStop(sec) {
     if (watchId != null) return;
     if (!hangisi) return toast('Yeni intikalin güzergahı yüklenemedi. Yeniden "Yola çık"a basın.');
     if (PTS.length < 2) return yolaCik(); // bu arada başka telefonda silinmiş (155)
+    if (gec && hangisi === 'yok') Object.assign(sec, { gec: 1, yeni: gec.yeni });
   }
   if (!acilis) varisGeriAl();
   // biten intikalin üstüne aynı güzergahta yeni intikal: önceki ilerleme temizlenmeden başlatılırsa hiçbir şey işlemez (R2-08)
@@ -851,7 +857,9 @@ async function startStop(sec) {
       return;
     if (watchId != null) return;
     intikalYeniden();
-  } else if (!acilis && hangisi !== 'eski' && yarimEski()) {
+  } else if (sec && sec.yeni && gecilen.size)
+    intikalYeniden(); // yarım kalandan sonra çıkıştan yeniden ayrılınmış (395)
+  else if (!acilis && hangisi !== 'eski' && yarimEski()) {
     const t = new Date(yarimEski());
     if (
       await onay(
@@ -879,7 +887,9 @@ async function startStop(sec) {
       if (d === 'vazgec') return;
       if (d === 'yok') {
         if (sec && sec.elle) molaOnceSil(); // önceki denemeden kalan mola (252)
-        await cikisHazirla(sec && sec.k, sec && sec.eski);
+        if (sec && sec.gec)
+          CS.cikisBak = CS.cikisDog = CS.cikisEski = 0; // çoktan yola çıkılmış: plandaki çıkış doğrudur (395)
+        else await cikisHazirla(sec && sec.k, sec && sec.eski);
       }
     } catch (_) {
     } finally {
@@ -924,6 +934,7 @@ async function startStop(sec) {
     syBicimSil(); // yeni intikal (dönüş de): çizgi noktaların arasındaki olağan yola döner (393)
     sesNoktaSil(); // aynı gün ikinci intikalde noktalar yeniden söylenir (160)
   }
+  if (!acilis) onIzKat(CS.alindi); // basılmadan önce gidilen yol (395)
   CS.sessizIlk = acilis && gecilen.size ? 1 : 0; // her açılışta "İntikal takibi başladı" bildirimi gidiyordu (v259)
   CS.ilkAday = 0;
   CS.onceki = null;

@@ -13,7 +13,8 @@ const AR = {
   hata: false,
   M: {},
   sec: null,
-  planL: []
+  planL: [],
+  davetBekle: 0 // davetle gelenin araç penceresi, açık pencerenin kapanmasını bekliyor (aracDavetSor)
 };
 const AR_EK = () => MSJ_EK + 'v';
 // davet linkiyle (…#arac; v271'e kadar …#a=<kod>.arac) açılan telefon araç rolüne geçer
@@ -51,21 +52,22 @@ function konvoyAraclari() {
   return L_;
 }
 /* Davetle gelen telefonda araç penceresi kendiliğinden açılır: açılışta (aşağıda) ya da girişten sonra (180 hesapAcildi). Önce güzergahın son
-   hâli okunur (150): yeni kurulan intikalin araçları listede olsun. Başka pencere açıksa kart "Aracınızı seçin" diye bekler */
+   hâli okunur (150): yeni kurulan intikalin araçları listede olsun. Başka pencere açıksa (komutan mesajının kutusu, izin sorusu) o kapanınca
+   açılır; kart bu arada "Aracınızı seçin" der */
 async function aracDavetSor() {
-  const bos = () =>
-    watchId == null &&
-    aracRol() &&
-    hesapVar() &&
-    !store.get('it_aracAktif') &&
-    !store.get('it_arac') &&
-    !document.querySelector('.ov.open');
+  const bos = () => {
+    AR.davetBekle = 0;
+    if (watchId != null || !aracRol() || !hesapVar() || store.get('it_aracAktif') || store.get('it_arac')) return false;
+    AR.davetBekle = document.querySelector('.ov.open') ? 1 : 0;
+    return !AR.davetBekle;
+  };
   if (!bos()) return;
   try {
     await Promise.race([gzOku(), new Promise(r => setTimeout(r, 4000))]);
   } catch (_) {}
   if (bos()) aracSecAc();
 }
+document.addEventListener('pencere:kapandi', () => AR.davetBekle && setTimeout(aracDavetSor, 600));
 // "Bu telefon bir araçta" penceresini açar: plandaki araçlar listelenir, kayıtlı bilgiler doldurulur
 function aracSecAc() {
   if (!kimSor(false)) return;

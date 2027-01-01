@@ -34,7 +34,8 @@ import {
   basvuruOnayla,
   girisYap,
   cikisYap,
-  sohbetAc
+  sohbetAc,
+  pencereKapat
 } from '../dunya.mjs';
 import { VARSAYILAN_BIRLIK } from '../sahte-sunucu.mjs';
 
@@ -754,6 +755,23 @@ const SENARYOLAR = {
       dogrula((await A.depoOku('it_rol')) === 'arac' && !!(await A.depoOku('it_cfg')), 'davet telefonu araç rolüne almalı');
       await ekran(A, 'davet-arac');
       o.not('kurulumsuz telefon anahtarsız davetle açıldı; hesabıyla girince kurulum geldi, araç penceresi kendiliğinden açıldı');
+      // komutan mesajının kutusu araya girer: araç penceresi yitmez, kutu kapanınca açılır (v275)
+      const A2 = await o.telefon('A2', { ac: false });
+      await A2.git('#arac');
+      r = await girisYap(A2, { ad: kisi(KISILER.nisanci), sifre });
+      dogrula(r.durum === 'acildi', 'ikinci araç telefonunda giriş: ' + JSON.stringify(r));
+      await A2.page.evaluate(() => window.pencereAc('msjKutu'));
+      await A2.page.waitForTimeout(6500); // girişten 1,5 sn sonra, güzergah okununca (en çok 4 sn) açılacaktı
+      dogrula(!(await acikMi(A2, 'ovArac')) && (await acikMi(A2, 'msjKutu')), 'araç penceresi açık kutunun üstüne açılmamalı');
+      await A2.page.click('#msjSonra');
+      await A2.page.waitForSelector('#ovArac.open', { timeout: 8000 });
+      await pencereKapat(A2, 'ovArac');
+      await A2.page.evaluate(() => window.pencereAc('msjKutu'));
+      await A2.page.waitForTimeout(700);
+      await A2.page.click('#msjSonra');
+      await A2.page.waitForTimeout(2500);
+      dogrula(!(await acikMi(A2, 'ovArac')), 'kapatılan araç penceresi kendiliğinden yeniden açılmamalı');
+      o.not('araya giren mesaj kutusu kapanınca araç penceresi açıldı, kapatılınca bir daha açılmadı');
       // izleme adresi: girişten sonra izleme açılır, kişinin kartı gelir
       const B = await o.telefon('B', { ac: false });
       await B.git('#izle-arac01');

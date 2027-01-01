@@ -139,16 +139,15 @@ const kutuDugme = () => {
   (L.find(b => b.textContent.trim() === 'Sonra') || document.getElementById('msjTamam')).click();
 };
 async function kutuIzle(t) {
-  await t.page.addLocatorHandler(t.page.locator('#msjKutu.open'), async () => {
-    KUTU[t.ad] = (KUTU[t.ad] || 0) + 1;
-    await t.page.evaluate(kutuDugme);
-  });
+  await t.page.addLocatorHandler(t.page.locator('#msjKutu.open'), () => kutuKapat(t));
 }
+// Açılan pencerenin ilk anındaki dokunuş sayılmaz (js/005 DOKUN), arka arkaya gelen mesajda kutu yeniden açılır: kapanana dek basılır
 async function kutuKapat(t) {
-  if (!(await t.page.locator('#msjKutu.open').count())) return;
-  KUTU[t.ad] = (KUTU[t.ad] || 0) + 1;
-  await t.page.evaluate(kutuDugme);
-  await t.page.waitForFunction(() => !document.querySelector('#msjKutu.open'));
+  for (let i = 0; i < 20 && (await t.page.locator('#msjKutu.open').count()); i++) {
+    if (!i) KUTU[t.ad] = (KUTU[t.ad] || 0) + 1;
+    await t.page.evaluate(kutuDugme);
+    await new Promise(r => setTimeout(r, 250));
+  }
 }
 // Telefonda çıkan bildirimleri (toast) sırayla kaydeder: saat ileri sarılırken birkaç saniyelik bildirim kaçmasın
 const toastKaydet = t =>
@@ -1289,7 +1288,7 @@ async function topluBolumu(dunya, tarayici) {
   await ac(A, 13);
   await A.page.click(H.toplu);
   let gecen = 0;
-  await A.context.route(/\/functions\/v1\/konum$/, y => {
+  await A.context.route(/\/(?:functions\/v1|intikal\/api)\/konum$/, y => {
     if (/"sil":1/.test(y.request().postData() || '') && ++gecen > 5) return y.abort();
     return y.fallback();
   });
@@ -1299,7 +1298,7 @@ async function topluBolumu(dunya, tarayici) {
   await silVeBekle(A, /^5 kayıt silindi, kalanlar silinemedi\. Bağlantıyı kontrol edip yeniden deneyin\.$/);
   dogrula(ihlaller(dunya).length === 8, 'kesilince kalan kayıt: ' + ihlaller(dunya).length);
   dogrula((await A.page.locator(H.isaret + '[aria-checked="true"]').count()) === 8, 'kalanlar seçili kalmalı');
-  await A.context.unroute(/\/functions\/v1\/konum$/);
+  await A.context.unroute(/\/(?:functions\/v1|intikal\/api)\/konum$/);
   await A.page.click(H.topluSil);
   await A.page.waitForSelector('#ovOnay.open');
   await silVeBekle(A, /^8 kayıt silindi$/);

@@ -807,6 +807,7 @@ function anaYolYaz() {
     let bekler = 0; // "Yola çık"a basıldı: güzergahın son hâli (yazı) ya da YÇN için konum bekleniyor (150, 392; açılışta CIKIS henüz yok)
     try {
       bekler = CIKIS.bekler;
+      if (d !== 'basla') ucKapat(); // "Yola çıktınız mı?" (395)
     } catch (_) {}
     yaz(
       b.querySelector('span'),

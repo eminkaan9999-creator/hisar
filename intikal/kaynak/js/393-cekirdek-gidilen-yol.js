@@ -389,6 +389,7 @@ function syKalkisSaati(I) {
 // Yol kaydı (285) bu çıkıştan başlıyor ve "Yola çık"a dek durulmamışsa onun hareket saati { ts, yk: 0 }; değilse null
 function syKayittanKalkis() {
   if (watchId == null && CS.izle) return null; // kayıt bu telefonundur, izlenen konvoyun değil
+  if (watchId != null && UC.kalk) return UC.kalk.ts ? UC.kalk : null; // konvoy çıkışın yakınında toplanıp oradan kalkmış (395)
   const t = ykAyrildi(noktaYeri(0), 1500, syBasT());
   return t ? { ts: t, yk: 0 } : null;
 }

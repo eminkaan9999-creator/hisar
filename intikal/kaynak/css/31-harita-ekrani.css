@@ -235,6 +235,8 @@ body.panel-kucuk:not(.duruyor):not(.molada) .nokBtn:not(.yakin)+.molaVer,body.pa
 .ana-dur-ik,.ana-yol:is(.stop,.birak)>.ana-yol-ik{display:none}
 .ana-yol.stop{padding:0 18px;background:var(--kirmizi-zemin);color:var(--kirmizi)}
 .ana-yol.birak{padding:0 14px;background:var(--yuzey-3);color:var(--yazi);font-size:var(--y15);font-weight:600}
+/* "Yola çıktınız mı?" sorusu (395) açıkken ekrandaki tek dolu düğme onun "Evet, başlat"ıdır */
+body:has(#ucBant.acik) .ana-yol:not(.stop){background:var(--yuzey-3);color:var(--yazi)}
 /* yolda: solda kalan süre, yol ve varış; sağda Durdur */
 .ana-eta{display:none}
 body.hareket .ana-guz{display:none}

@@ -143,8 +143,22 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
     "Yola çık"ın üstüne sürüklenemez; haritada sürüklenir.
   - Uzun ad kesilip anlamını yitirmez (v261): çıkış ve varış ayrı satıra iner, altındaki yol ve süre hep görünür (560 `anaGuzYaz`, 005 `yazIki`);
     selamda sığmayan rütbe gizlenir, adın sonu kesilir, soyadı bütün kalır.
-  - Yatayda ana ekran yoktur: harita solda; sağ sütunda ayrıntılar, harita çubuğu, güzergah satırı ve dört iş durur (`--yan`).
+  - Yatay telefonda ana ekran yoktur: harita solda; sağ sütunda ayrıntılar, harita çubuğu, güzergah satırı ve dört iş durur (`--yan`).
+  - Güzergah ve sekiz iş bölümünün sınıfı `ev` değil `evk`dir (32): telefonun ana ekranında ikisi birlikte, yüksek büyük ekranda `evk` yalnız durur.
   - Sınama: `cati.mjs ana, uzun`. Sınamalarda `anaEkran` ana ekrana döner, `haritaAc` haritayı, `panelAc` haritayı ve ayrıntıları açar.
+- **Büyük ekran** (v277; `css/96-buyuk-ekran.css`, 005 `GENIS`): 900 px'ten geniş, 540 px'ten yüksek pencerede (dizüstü, televizyon, yatay tablet) telefondaki
+  parçaların hepsi, aynı sırayla, solda sabit bir sütundadır (`--sutun`, 380–440 px); kalan yerin tamamı haritadır. Önceden telefon düzeni ekrana
+  yayılıyor, izlerken haritaya 120 px kalıyordu. Kuralların tamamı tek dosyada, tek koşulun içindedir; telefonda hiçbiri işlemez.
+  - Yatay telefonla birlikte adı **sütunlu düzen**dir (005 `SUTUN`): ayrıntılar hep açıktır (120), güzergah satırına dokunmak bütün güzergahı gösterir
+    (562 `evTum`). Bir parça haritayı örtüyor mu, yanında mı duruyor: yöne ya da ene bakılmaz, yerinden ölçülür (370 `kutu`, 510 `ytYanda`).
+  - Boştayken harita bütün güzergahtadır (562 `evRota`); intikal, izleme, yol tarifi, tekrar oynatma bitince yine ona döner. Selam, hava ve hesap sütunun
+    başındadır; 900 px'ten yüksek pencerede telefonun ana ekranındaki büyük "Yola çık" ve sekiz iş de gelir (`body.evk`).
+  - Pencereler ve "Tümü" sütunda açılır, harita kararmaz; haritaya tıklayınca kapanırlar. Rapor ve çizelge 900 px'tir; Harekât merkezi, fotoğraf, DUR
+    emri ve giriş bütün ekrandır (giriş yapılmadan harita görünmez). Haritadan yer seçerken ve yol tarifi yürürken harita da bütün ekrandadır.
+    Şeritler haritanın üst kenarındadır; bildirim açık pencerenin başlığının altında, onun eninde durur (000 `toastYer`, `--te`).
+  - Ölçü değişince yapılacak iş `olcuDegisince` (005) ile bağlanır: yazdırırken sayfa kâğıdın ölçüsüne döner, düzen değişmiş sayılmaz. Yana kayan satırı
+    (`.cipler`, `.sekmeler`) farenin tekerleği de kaydırır; yana kayan yeni satır bu sınıfları alır.
+  - Yeni ekran, şerit ya da pencere 1366×650 ve 1440×950 pencerede de denenir. Sınama: `cati.mjs genis`.
 - **Harita ekranı** (`css/31`, v264): harita bütün ekranı kaplar; üstündeki parçaların yeri boşta, yolda ve izlerken aynıdır. Yukarıdan aşağı:
   - **Üst parça** (`#ustKap`): boşta geri oku ve arama satırı (`#araCubuk`; `#araAc` "Nereye gidiyorsunuz?", hesap `#araHesap`), yolda sürüş bandı.
     Telefonun saat ve pil satırının arkası da onun zeminidir: iPhone'da o yazı hep beyazdır, arkası koyu ya da renkli olmalıdır.
@@ -181,7 +195,8 @@ yalnız yeniden boyamıştı). v261'de Hisar 360'ın ana ekranına yakın bir d�
   ince yol çizgisi), güzergahın yerini kalan süre, yol ve varış; harita çubuğuna hız ve "Yolda bildir" gelir.
 - **Renk durumu söyler**: `--ana-dolgu` (dolu düğme, yazısı `--ana-yazi`) eylem; bandın rengi durum (`--bant-yol`, izlerken
   `--bant-izle`, molada `--bant-mola`, konum kesik `--bant-kesik`); kırmızı durdurma ve tehlike. Tek istisna alttaki kutulardır: her kutunun rengi
-  (`--kr`, 32) hep aynıdır, işi yazısını okumadan buldurur. Bir ekranda tek dolu düğme durur.
+  (`--kr`, 32) hep aynıdır, işi yazısını okumadan buldurur. Bir ekranda tek dolu düğme durur: bir şerit soru sorunca ("Yola çıktınız mı?") "Yola
+  çık" sakinleşir (31).
 - **Durum satırı** (`js/130` `durumSatirYaz`) yalnız başka yerde yazmayan bir şey varken görünür: güzergah dışı, konum zayıf. "GPS iyi",
   "noktadayız" gibi her şey yolunda yazıları konmaz.
 - **"Tümü"** (`html/100-menu.html`, `#cekmece`): bütün özellikler tek tam sayfada, gruplu simge ızgarası; iç sayfa ve geri düğmesi yoktur. Yerinde
@@ -394,6 +409,8 @@ kalkar (090 `CS.arsivBak`): yoksa eski güzergah haritada görünüp kayboluyord
   gönderdi` der: yer, MGRS ve koordinat bildirime ve sunucuya açık yazılmaz. Yer adı telefondaki ilçe listesinden bulunur, konum
   adres servisine gitmez. Kişi paylaşım ilk başladığında bir kez sorulur (rehberin seçim kipi `rehberAc('konum')`, komutanlar
   başta); seçim `it_kbKime` `{hc, c, ad}` (`c: ''` = kimseye), son bildirilen yer `it_kbSon`, süren paylaşım `it_kbPay`.
+  Kapalı intikalde (`js/016`) hiç çalışmaz (v277, `kbBak`): önceden "Konum kime bildirilsin?" kapalıyken de soruluyor, o intikalde uygulama kapanıp
+  açıldıysa kapalıyken durulan son yer, paylaşıma dönülünce seçili kişiye gidiyordu (sınaması: `akis/guvenli.mjs` `kapali`).
   Sınamalarda varsayılan "kimseye"dir (`dunya.mjs`); soruyu sınamak için `depo: { it_kbKime: null }`.
 - **Konum kapalı** (`js/302`): konum isteği "izin yok" (kod 1) dönünce ya da izin kaydı "reddedildi" deyince gövdeye
   `konumKapali` sınıfı konur; ana ekranda gizli `#gpsSerit` yalnız bu durumda kırmızı görünür, dokununca telefona göre (iPhone /
@@ -597,17 +614,28 @@ yanıtta saatler önceki konumu verebilir (300 `benimKonum` 30 sn'den eskiyi alm
 ## "Yola çık"a basmak unutulursa (v275)
 
 Araç yola çıkmış ama düğmeye basılmamışsa konum ve haber gitmiyor, sonradan basılınca geçilen noktaların saati tahmin oluyordu. `js/395` (`UC`):
-- **Ön iz** (`it_onIz`, [[enlem, boylam, an]]): ana düğme "Yola çık" derken, yüklü güzergah için gidilen yol 150 m'de bir yazılır. Yalnız telefonda
-  durur, 6 saatten eskisi atılır, yola çıkınca silinir. "Yola çık"a geç basılınca çıkıştan sonraki kısmı intikalin izine geçer (`onIzKat`, 390
-  `startStop`): hareketin ve geçilen noktaların saati gerçektir, araç başka yoldan geldiyse güzergah o yola uyar (393).
+- **Ön iz** (`it_onIz`, [[enlem, boylam, an, 1: telefon orada dururken kilitlendi]]): ana düğme "Yola çık" derken, yüklü güzergah için gidilen yol
+  150 m'de bir yazılır. Yalnız telefonda durur, 6 saatten eskisi atılır, yola çıkınca silinir. "Yola çık"a geç basılınca çıkıştan sonraki kısmı
+  intikalin izine geçer (`onIzKat`, 390 `startStop`): hareketin ve geçilen noktaların saati gerçektir, araç başka yoldan geldiyse güzergah o yola
+  uyar (393).
 - **Soru** (`#ucBant`, üstteki şerit): çıkıştan 1,5 km sonra (telefon çıkışta görülmediyse güzergah boyunca 2 km, planlanandan başka yoldan gidiliyorsa
   varışa yaklaşılan 5 km) "Yola çıktınız mı?" diye sorulur, sesle de söylenir; yanıtsız kalırsa 10 dakika sonra bir kez daha. Molada "Durdur"a basıp
   yeniden başlatmayı unutana "Yola devam mı?" sorulur. **İntikal kendiliğinden başlatılmaz**: aynı yoldan başka işe giden telefon komutanlara yanlış haber
   gönderir, konumunu istemeden paylaşırdı. Konvoyu başka telefon yürütüyorsa sorulmaz (en çok dakikada bir bakılır; yanıt gelmiyorsa 5 dakika beklenir,
   kapalı intikalde bakılmadan sorulur). Varışa son 1 km kala sorulmaz ("Yol tarifi" varışta bitince soruluyordu). "Hayır", aynı varış için 6 saat
-  boyunca sordurmaz (`it_ucHayir`).
+  boyunca sordurmaz (`it_ucHayir`: [varış, an, o günkü çıkış]); telefon o çıkışın 300 m yakınına dönerse kayıt silinir: sabahki keşifte "Hayır"
+  diyene asıl çıkışta yeniden sorulur. "Yol tarifi" yönlendirmesi sürerken de sorulur, şerit onun bandının altındadır (392 `ycoMesgul(tarif)`);
+  sesli soru yaklaşan dönüşün sözünün önüne geçmez (`ucSoz`).
+  Aracını daha seçmemiş davetli sürücüye ve giderken bilerek "Durdur"a basana sorulmaz (`UC.dur`: araç durdurulduktan sonra en az 3 dakika durmuş olmalı).
 - Şerit açıkken ana düğme ve sesle "yola çık" da "Evet" demektir (390 `gec`): plandaki çıkış yerinden oynamaz. Şerit yokken YÇN kuralı yukarıdaki gibidir.
-- Sınama: `arka-plan.mjs` `unuttu, unuthayir, unutoteki, unutyol, unutkapali, unutdegil, unutmola`.
+- **Toplanma yeri** (v277): çıkışın 5 km yakınında 10 dakikadan (1,5 km içinde 5) uzun duran konvoy orada toplanıyordur (`onIzDurus`), **hareket oradan
+  kalkılan andır**. Şerit kalkar, "Yola çık"a orada basılırsa YÇN de orası olur. Giderken basılırsa ya da bu hesap çıkışı değiştiremiyorsa çıkış
+  yerinde kalır, saat yine oradandır (`UC.kalk`, 393 `syKayittanKalkis`). Telefon orada kilitlenip yolda açıldıysa o yer ön izde işaretlidir
+  (`onIzKapan`) ve kalkış oradan hesaplanır ("~"). 5 km'den ötedeki duruş moladır, hareket saatini değiştirmez. v276'da nota, rapora ve haberlere garajdan
+  ayrılış saati yazılıyordu.
+- Hareketin haberi bir kez gider (`CS.kalkHaber`): dünkü intikalin son konumu duran telefonda ardından bir de "İntikal takibi başladı" gidiyordu.
+- Sınama: `arka-plan.mjs` `unuttu, unuthayir, unutoteki, unutyol, unutkapali, unutdegil, unutmola, unutac, unutdonus, unuttarif, unutdavetli, topla,
+  toplakilit`.
 
 ## Aracın yeri ve konvoy yayını (v248)
 

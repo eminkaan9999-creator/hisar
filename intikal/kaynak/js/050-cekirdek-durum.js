@@ -891,6 +891,9 @@ function setupYon(sabit) {
   RC.hat = '';
   if (!R.length) [lyCase, lyGolge, lyPasG, lyUcC, lyRem, lyPas, lyUc].forEach(l => l.setLatLngs(R)); // doluysa render zaten çizer
   if (RC.ilk !== 1 && !sabit) render('hepsi'); // açılışta ilkDuzen (730) panel son hâlini alınca bir kez çizer
+  try {
+    poiYolGeldi();
+  } catch (_) {}
 }
 /* Noktanın durumu: 'gec' geçildi, 'bur' konvoy burada, 'sir' ileride. Sonraki bir nokta geçilmişse öncekiler de
    geçilmiş sayılır (elle "geçildi" denince başlangıç noktası "sıradaki" görünmesin) */

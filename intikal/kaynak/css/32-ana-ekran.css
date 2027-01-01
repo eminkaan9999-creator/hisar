@@ -49,8 +49,8 @@
   --kn: #0f7f76;
 }
 
-/* ── Boşta ── */
-body.ev {
+/* ── Boşta ── Güzergah ve sekiz iş bölümünün sınıfı evk'dir: telefonun ana ekranında ev ile birlikte, yüksek büyük ekranda yalnız durur (96) */
+body.evk {
   --gezinme-y: 346px;
 }
 body.ev .ana-ekran {
@@ -265,7 +265,7 @@ body.ev #arcKatil {
   white-space: nowrap;
 }
 /* güzergah ve "Yola çık" */
-body.ev .ana-sira {
+body.evk .ana-sira {
   position: relative;
   flex-direction: column;
   align-items: stretch;
@@ -287,37 +287,37 @@ body.ev .ana-guz:has(+ .ana-guz-sil:not([hidden])) {
   padding-right: 38px;
 }
 /* iki satırlık ad (çıkış, varış) ve altındaki yol, süre tam sığar */
-body.ev .ana-guz {
+body.evk .ana-guz {
   flex: none;
   height: 56px;
   min-height: 0;
 }
-body.ev .ana-guz > * {
+body.evk .ana-guz > * {
   flex: none;
 }
-body.ev .ana-guz > b {
+body.evk .ana-guz > b {
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-body.ev .ana-guz.uzun {
+body.evk .ana-guz.uzun {
   gap: 0;
 }
-body.ev .ana-guz.uzun > b {
+body.evk .ana-guz.uzun > b {
   font-size: 17px;
   line-height: 1.18;
 }
-body.ev .ana-guz.uzun > small {
+body.evk .ana-guz.uzun > small {
   font-size: 14px;
   line-height: 1.15;
 }
-body.ev .ana-guz.uzun > b > .ik {
+body.evk .ana-guz.uzun > b > .ik {
   display: block;
 }
-body.ev .ana-guz > small {
+body.evk .ana-guz > small {
   font-size: 15px;
 }
-body.ev .ana-yol {
+body.evk .ana-yol {
   width: 100%;
   max-width: none;
   height: 53px;
@@ -325,43 +325,43 @@ body.ev .ana-yol {
   font-size: 18px;
 }
 /* sekiz iş: ince çizgilerle ayrılmış sabit gözler */
-body.ev .ana-dort {
+body.evk .ana-dort {
   grid-auto-rows: 1fr;
   height: 204px;
   gap: 1px;
   padding: 0;
   background: var(--cizgi);
 }
-body.ev .ana-dort > .ana-is {
+body.evk .ana-dort > .ana-is {
   display: flex;
   gap: 6px;
   background: var(--yuzey-1);
   font-size: 12.5px;
   color: var(--yazi-2);
 }
-body.ev .ana-dort > .ana-is[hidden] {
+body.evk .ana-dort > .ana-is[hidden] {
   display: none;
 }
-body.ev .ana-dort > .ana-is:active {
+body.evk .ana-dort > .ana-is:active {
   background: var(--yuzey-3);
 }
-body.ev .ana-is > .ana-is-ik {
+body.evk .ana-is > .ana-is-ik {
   width: 50px;
   height: 50px;
   border-radius: 14px;
   background: var(--kr, linear-gradient(160deg, #2a4a7a, #14294a));
 }
-body.ev .ana-is > .ana-is-ik > .ik {
+body.evk .ana-is > .ana-is-ik > .ik {
   width: 26px;
   height: 26px;
   stroke-width: 1.8;
   color: #fff;
 }
-body.ev .ana-is > .rozet {
+body.evk .ana-is > .rozet {
   top: 8px;
   right: calc(50% - 32px);
 }
-body.ev .ana-is > .sekme-nokta {
+body.evk .ana-is > .sekme-nokta {
   top: 11px;
   right: calc(50% - 29px);
 }
@@ -413,7 +413,7 @@ body.evh .ev-don:active {
 
 /* küçük ekran: gözler küçülür, haritaya en az 120 px kalır */
 @media (orientation: portrait) and (max-height: 760px) {
-  body.ev {
+  body.evk {
     --gezinme-y: 302px;
   }
   body.ev .ust {
@@ -427,35 +427,35 @@ body.evh .ev-don:active {
     height: 46px;
     margin-top: 8px;
   }
-  body.ev .ana-sira {
+  body.evk .ana-sira {
     height: 130px;
     padding-top: 6px;
     padding-bottom: 12px;
     gap: 6px;
   }
-  body.ev .ana-yol {
+  body.evk .ana-yol {
     height: 50px;
   }
-  body.ev .ana-dort {
+  body.evk .ana-dort {
     height: 172px;
   }
-  body.ev .ana-dort > .ana-is {
+  body.evk .ana-dort > .ana-is {
     gap: 4px;
     font-size: 12px;
   }
-  body.ev .ana-is > .ana-is-ik {
+  body.evk .ana-is > .ana-is-ik {
     width: 44px;
     height: 44px;
     border-radius: 12px;
   }
-  body.ev .ana-is > .ana-is-ik > .ik {
+  body.evk .ana-is > .ana-is-ik > .ik {
     width: 24px;
     height: 24px;
   }
-  body.ev .ana-is > .rozet {
+  body.evk .ana-is > .rozet {
     top: 5px;
   }
-  body.ev .ana-is > .sekme-nokta {
+  body.evk .ana-is > .sekme-nokta {
     top: 8px;
     right: calc(50% - 26px);
   }

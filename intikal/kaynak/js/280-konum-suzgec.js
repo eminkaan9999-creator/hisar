@@ -41,7 +41,7 @@ function konumDugmeYaz() {
     yolda = watchId != null || haritaKonvoyda(),
     ad = yolda ? 'Araca dön' : 'Konumuma git';
   // yol tarifi yürürken de harita aracın peşindedir (040 navKim)
-  sinifYaz(b, 'bagli', yolda || document.body.classList.contains('ytYolda') ? follow : !GM.gez && !!GM.ll);
+  sinifYaz(b, 'bagli', yolda || document.body.classList.contains('ytYolda') ? follow : !GM.gez && !!GM.ll && !evRota());
   if (b.getAttribute('aria-label') !== ad) b.setAttribute('aria-label', ad);
 }
 try {

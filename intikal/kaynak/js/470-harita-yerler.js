@@ -211,6 +211,16 @@ async function poiGetir() {
   yolYerYaz();
   katTazele();
 }
+/* Yol geldi ya da değişti (050 setupYon): yerleri onunla birlikte gelir. İzleyen telefonda araç dururken harita da durur, sıradaki bakış
+   (harita kayınca ya da dakikada bir) beklenirse istasyonlar bir dakika geç görünürdü. Art arda değişiklik bir kez işlenir */
+function poiYolGeldi() {
+  clearTimeout(POI.yt);
+  POI.yt = setTimeout(() => {
+    if (document.hidden) return;
+    poiCiz();
+    poiGetir();
+  }, 300);
+}
 /* Yaprakta "Yolumda" (yolda): sıradaki akaryakıt, mola yeri, yemek ve hastane; adı, uzaklığı ve oraya varış saati. Dokununca o türün
    yolumuzdaki bütün yerleri açılır (520 katAc) */
 const YOL_SATIR = [

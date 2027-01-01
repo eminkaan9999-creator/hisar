@@ -155,7 +155,7 @@ const yuzen = T =>
       en = innerWidth,
       yan = matchMedia('(orientation:landscape) and (max-height:540px)').matches
         ? document.getElementById('panel').getBoundingClientRect().left
-        : en,
+        : document.getElementById('mapw').getBoundingClientRect().left || en, // büyük ekranda sütunun kenarı (96)
       boyali = e => {
         const c = getComputedStyle(e);
         return (
@@ -2078,6 +2078,232 @@ try {
     }
     await p.setViewportSize({ width: 390, height: 844 });
     hataYok(A);
+  });
+  // ───────────── büyük ekran: dizüstü, televizyon, yatay tablet (v277) ─────────────
+  /* Telefon düzeni büyük ekrana yayılıyor, izlerken haritaya 120 px kalıyordu. Parçalar solda sabit bir sütundadır, kalan yerin tamamı haritadır
+     (css/96); boşta bütün güzergah görünür, iş bitince harita yine ona döner (562) */
+  await bolum('genis', async () => {
+    const G = await telefonAc(tarayici, sunucu, {
+      url,
+      ad: 'G',
+      kurulum,
+      kurulumYolu: 'yerel',
+      hesap: hesapA,
+      depo: { it_kucuk: null },
+      baglam: { viewport: { width: 1366, height: 650 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false }
+    });
+    const p = G.page,
+      sinif = k => p.evaluate(k => document.body.classList.contains(k), k),
+      butun = () => p.evaluate(() => evRota()), // harita bütün güzergahı gösteriyor
+      // parçalar yukarıdan aşağı sütunu, harita kalan yerin tamamını doldurur
+      duzen = async (ad, parca) => {
+        await kare(G);
+        await bekle(
+          async () => {
+            const L = await p.evaluate(parca => {
+              const r = s => document.querySelector(s).getBoundingClientRect(),
+                m = r('#mapw'),
+                P = parca.map(r),
+                L = [],
+                esit = (a, b) => Math.abs(a - b) < 1.6;
+              if (m.left < 379 || m.left > 441 || !esit(m.right, innerWidth) || !esit(m.top, 0) || !esit(m.bottom, innerHeight))
+                L.push('harita ' + [m.left, m.top, m.right, m.bottom].map(Math.round));
+              P.forEach((k, i) => {
+                if (
+                  !esit(k.left, 0) ||
+                  !esit(k.right, m.left) ||
+                  !esit(k.top, i ? P[i - 1].bottom : 0) ||
+                  (i === P.length - 1 && !esit(k.bottom, innerHeight))
+                )
+                  L.push(parca[i] + ' ' + [k.left, k.top, k.right, k.bottom].map(Math.round));
+              });
+              if (document.documentElement.scrollWidth > innerWidth) L.push('yatay taşma');
+              const s = document.querySelector('#fAsist');
+              if (s.offsetParent) {
+                const k = s.getBoundingClientRect();
+                if (k.left < m.left || k.right > m.right || k.bottom > m.bottom) L.push('ses düğmesi haritanın dışında');
+              }
+              return L;
+            }, parca);
+            return !L.length || ((duzen.son = L.join(' · ')), false);
+          },
+          { zamanAsimi: 4000, aciklama: 'büyük ekran, ' + ad + ': sütun ve harita yan yana durmalı' }
+        ).catch(e => {
+          throw new Error(e.message + ' — ' + duzen.son);
+        });
+      },
+      SUTUN = ['#ustKap', '#panel', '#hrtCubuk', '#altNav'],
+      // güzergahın iki ucunun adı haritanın içinde
+      uclar = ad =>
+        bekle(
+          () =>
+            p.evaluate(() => {
+              const m = document.querySelector('#mapw').getBoundingClientRect(),
+                L = [...document.querySelectorAll('.leaflet-marker-icon')].filter(e => /^Y[ÇB]N/.test(e.textContent.trim()));
+              return (
+                L.length > 1 &&
+                L.every(e => {
+                  const k = e.getBoundingClientRect();
+                  return k.left >= m.left && k.right <= m.right && k.top >= m.top && k.bottom <= m.bottom;
+                })
+              );
+            }),
+          { zamanAsimi: 8000, aciklama: ad + ': güzergahın iki ucu haritada görünmeli' }
+        ),
+      pencere = id =>
+        p.evaluate(id => {
+          const k = document.querySelector('#' + id + ' > .sheet').getBoundingClientRect();
+          return [k.left, k.top, k.right, k.bottom].map(Math.round);
+        }, id),
+      haritaya = () => p.mouse.click(900, 320);
+    try {
+      await p.waitForFunction(() => window.__hazir === 1);
+      await p.waitForFunction(() => document.body.classList.contains('evh') && /km · /.test(document.getElementById('agAlt').textContent));
+      // boşta: selam, hep açık ayrıntılar (telefonda kapalı açılır), bütün güzergah
+      dogrula(!(await sinif('ev')) && !(await sinif('evk')), 'alçak pencerede ana ekran ve büyük kutular olmamalı');
+      dogrula(
+        await p.evaluate(() => document.getElementById('evAd').textContent.trim() && document.getElementById('evSelam').offsetHeight > 0),
+        'sütunun başında selam ve ad olmalı'
+      );
+      dogrula((await p.locator('#panel .nk').count()) === kurulum.cfg.p.length, 'ayrıntılarda güzergahın noktaları yazmalı');
+      dogrula(!(await p.isVisible('#tutamak')), 'ayrıntılar hep açıktır: "Ayrıntı" düğmesi olmamalı');
+      await duzen('boşta', SUTUN);
+      await sabitDuzen(G, 'büyük ekran, boşta');
+      await uclar('açılış');
+      dogrula(await butun(), 'boşta bütün güzergah durmalı');
+      const sutun = await p.evaluate(() => Math.round(document.querySelector('#mapw').getBoundingClientRect().left));
+      await resim(G, 'genis', 'bosta');
+
+      // pencere sütunda açılır, harita görünür kalır; bildirim pencerenin başlığının altında, haritaya tıklayınca kapanır
+      await p.click('#bNot');
+      await p.waitForSelector('#ovNot.open');
+      dogrula((await pencere('ovNot')).join() === [0, 0, sutun, 650].join(), 'Bilgi notu sütunda açılmalı: ' + (await pencere('ovNot')));
+      const t = await p.evaluate(() => {
+        toast('Deneme');
+        const k = document.querySelector('.toast').getBoundingClientRect(),
+          b = document.querySelector('#ovNot .p-bas').getBoundingClientRect();
+        return [k.left, k.top - b.bottom, k.right].map(Math.round).join();
+      });
+      dogrula(t === [0, 0, sutun].join(), 'bildirim pencerenin eninde, başlığın altında olmalı: ' + t);
+      await resim(G, 'genis', 'not');
+      await haritaya();
+      await kapanmasini(G, 'ovNot');
+      await p.click('#anaMenu');
+      await p.waitForSelector('#cekmece.acik');
+      dogrula(
+        (await p.evaluate(() => Math.round(document.getElementById('cekmece').getBoundingClientRect().right))) === sutun,
+        '"Tümü" sütunda açılmalı'
+      );
+      await haritaya();
+      await p.waitForSelector('#cekmece:not(.acik)', { state: 'attached' });
+      dogrula(await butun(), 'pencereler kapanınca harita bütün güzergahta kalmalı');
+
+      // yer türleri tekerlekle yana kayar
+      const c = await p.evaluate(() => {
+        const k = [...document.querySelectorAll('#panel .cipler')].find(x => x.offsetParent && x.scrollWidth > x.clientWidth);
+        k.id = k.id || 'denemeCipler';
+        const r = k.getBoundingClientRect();
+        return { id: k.id, x: r.left + 40, y: r.top + r.height / 2 };
+      });
+      await p.mouse.move(c.x, c.y);
+      await p.mouse.wheel(0, 120);
+      await p.waitForFunction(id => document.getElementById(id).scrollLeft > 0, c.id);
+
+      // yol tarifi: duraklar ve özet sütunda, yolun iki ucu haritada; kapanınca yine bütün güzergah
+      await p.evaluate(() => ytAc({ ad: 'Karataş', ll: [39.9, 33.5] }));
+      await p.waitForSelector('#ytGit, #ytOzet .dugme');
+      await duzen('yol tarifi', ['#ytUst', '#ytAlt']);
+      await resim(G, 'genis', 'yoltarifi');
+      await p.evaluate(() => ytKapat());
+      await p.waitForFunction(() => document.body.classList.contains('evh'));
+      await uclar('yol tarifi kapanınca');
+
+      // haritayı kaydıran serbest gezer; güzergah satırı bütününü geri getirir, geri tuşuna görünmez bir adım eklemez
+      await p.mouse.move(900, 320);
+      await p.mouse.down();
+      await p.mouse.move(700, 420, { steps: 6 });
+      await p.mouse.up();
+      await bekle(async () => !(await butun()), { aciklama: 'kaydırınca harita serbest kalmalı' });
+      const hk = await p.evaluate(() => (history.state && history.state.hk) || 0);
+      await p.click('#anaGuz');
+      await bekle(butun, { aciklama: 'güzergah satırı bütün güzergahı göstermeli' });
+      await uclar('güzergah satırı');
+      dogrula((await p.evaluate(() => (history.state && history.state.hk) || 0)) === hk, 'güzergah satırı geri tuşuna katman eklememeli');
+
+      // yolda ve bitince
+      await intikalBaslat(G);
+      await p.waitForFunction(() => document.body.classList.contains('hareket'));
+      dogrula(!(await butun()), 'yolda harita araca yaklaşmalı');
+      await duzen('yolda', SUTUN);
+      await sabitDuzen(G, 'büyük ekran, yolda');
+      await resim(G, 'genis', 'yolda');
+      await intikalDurdur(G);
+      await bekle(butun, { aciklama: 'intikal durunca harita bütün güzergaha dönmeli' });
+      await duzen('durunca', SUTUN);
+
+      // haritadan yer seçerken harita bütün ekranda
+      await menuSec(G, 'bDuzenle');
+      await p.waitForSelector('#ovGuz.open, .ov.open');
+      await p.evaluate(() => [...document.querySelectorAll('.ov.open button')].find(b => /Haritadan seç/.test(b.textContent)).click());
+      await p.waitForFunction(
+        () => document.body.classList.contains('haritaSec') && document.querySelector('#mapw').getBoundingClientRect().left < 1
+      );
+      await p.evaluate(() =>
+        [...document.querySelectorAll('button')].find(b => b.offsetParent && /^Bitir$/.test(b.textContent.trim())).click()
+      );
+      await p.waitForFunction(() => !document.body.classList.contains('haritaSec'));
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(() => !document.querySelector('.ov.open'));
+
+      // yazdırırken sayfa kâğıdın ölçüsüne döner: düzen değişmez
+      await p.emulateMedia({ media: 'print' });
+      await kare(G);
+      dogrula((await sinif('evh')) && !(await sinif('ev')), 'yazdırırken telefon düzenine geçmemeli');
+      await p.emulateMedia({ media: 'screen' });
+
+      // yüksek pencere: telefonun ana ekranındaki büyük düğme ve sekiz iş
+      await p.setViewportSize({ width: 1440, height: 950 });
+      await p.waitForFunction(() => document.body.classList.contains('evk'));
+      await duzen('yüksek pencere', SUTUN);
+      await sabitDuzen(G, 'büyük ekran, yüksek pencere');
+      dogrula((await p.locator('.ana-dort > .ana-is:visible').count()) === 8, 'sekiz iş görünmeli');
+      await resim(G, 'genis', 'yuksek');
+
+      // pencere telefon boyuna inip büyüyünce her düzen kendi hâline döner
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.waitForFunction(
+        () => document.body.classList.contains('ev') && document.querySelector('#mapw').getBoundingClientRect().left < 1
+      );
+      await sabitDuzen(G, 'küçülen pencere');
+      await p.setViewportSize({ width: 1366, height: 650 });
+      await p.waitForFunction(() => document.body.classList.contains('evh') && !document.body.classList.contains('evk'));
+      await duzen('yeniden büyüyen pencere', SUTUN);
+      await uclar('yeniden büyüyen pencere');
+      hataYok(G);
+    } finally {
+      await G.kapat();
+    }
+    // giriş yapılmadan büyük ekranda da harita ve güzergah görünmez
+    const H = await telefonAc(tarayici, sunucu, {
+      url,
+      ad: 'H',
+      kurulum,
+      kurulumYolu: 'yerel',
+      baglam: { viewport: { width: 1366, height: 650 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false }
+    });
+    try {
+      await H.page.waitForSelector('#ovHesap.open');
+      const k = await H.page.evaluate(() => {
+        const r = document.querySelector('#ovHesap > .sheet').getBoundingClientRect(),
+          f = document.getElementById('hsAd').getBoundingClientRect();
+        return [r.left, r.right, r.height, f.width].map(Math.round);
+      });
+      dogrula(k[0] === 0 && k[1] === 1366 && k[2] === 650 && k[3] <= 400, 'giriş sayfası bütün ekranı kaplamalı, formu dar olmalı: ' + k);
+      await resim(H, 'genis', 'giris');
+      hataYok(H);
+    } finally {
+      await H.kapat();
+    }
   });
   // ───────────── iPhone'un kısa açtığı ekran ─────────────
   /* Ana ekrana eklenmiş uygulamada iOS sayfayı durum çubuğu kadar (59 px) kısa açıp sonra büyütüyor: sabit (fixed) öğeler tam ekrana, sayfaya

@@ -1097,7 +1097,7 @@ await bolum(
       await t.konumHatasi(3);
       await dondur(t);
       await ilerlet(Z, 20000);
-      m = await yeri();
+      m = await yeri(); // araç burada son hızıyla en çok bir iki dakika ileride görünür, öğlen gelen son yerindedir
       await anaGit(Z, kalkis + 210 * 60000);
       await d.saatEsle(Z);
       for (let i = 0; i < 4; i++) {
@@ -1106,7 +1106,7 @@ await bolum(
       }
       const o = await Z.page.evaluate(() => ['komutan', 'kesik'].map(s => document.body.classList.contains(s)));
       dogrula(
-        o[0] && o[1] && Math.abs((await yeri()) - m) < 500 && /^Konum yok \| Son konum 08\.1\d · 3 sa/.test(await bant(Z)),
+        o[0] && o[1] && Math.abs((await yeri()) - m) < 2500 && /^Konum yok \| Son konum 08\.1\d · 3 sa/.test(await bant(Z)),
         'öğleyin komutanda: ' + o + ', ' + (await yeri()) + ' / ' + m + ', ' + (await bant(Z))
       );
       hatasiz(t);

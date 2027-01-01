@@ -677,7 +677,13 @@ function ytPinCiz() {
     );
   });
 }
-/* Haritayı yollara sığdırır (sigdir yoksa olduğu yerde kalır): hepsi, üst parça ile alttaki (yatay telefonda sağdaki) parçanın arasında görünen
+// Alttaki parça haritanın altında değil yanında mı (sütunlu düzen: yatay telefonda sağda, büyük ekranda solda)
+function ytYanda() {
+  const m = $('mapw').getBoundingClientRect(),
+    a = $('ytAlt').getBoundingClientRect();
+  return a.top <= m.top + 1 || a.right <= m.left + 1;
+}
+/* Haritayı yollara sığdırır (sigdir yoksa olduğu yerde kalır): hepsi, üst parça ile alttaki (sütunlu düzende yandaki) parçanın arasında görünen
    haritanın ortasında durur, en üsttekinin süresine de yer kalır. Dönen: yakınlık (z) ve görünen haritanın o yakınlıktaki pikselleri (K: sol, üst,
    sağ, alt) */
 function ytSigdir(sigdir) {
@@ -685,12 +691,12 @@ function ytSigdir(sigdir) {
   const m = $('mapw').getBoundingClientRect(),
     u = $('ytUst').getBoundingClientRect(),
     a = $('ytAlt').getBoundingClientRect(),
-    yan = a.top <= m.top + 1; // yatay: sağ sütun
-  let ust = Math.max(0, u.bottom - m.top),
+    yan = ytYanda();
+  let ust = u.right > m.left + 1 ? Math.max(0, u.bottom - m.top) : 0,
     alt = yan ? 0 : Math.max(0, m.bottom - a.top),
     z = map.getZoom(),
     kose = map.getPixelBounds().min;
-  const sag = yan ? Math.max(0, m.right - a.left) : 0,
+  const sag = yan && a.left > m.left ? Math.max(0, m.right - a.left) : 0,
     dar = m.height - ust - alt < 144; // küçük telefonda görünen şerit dardır
   if (m.height - ust - alt < 56) ust = alt = 0;
   if (sigdir)
@@ -710,7 +716,7 @@ function ytSigdir(sigdir) {
 map.on('resize', () => {
   const s = YT.R[YT.sec];
   if (!s || YT.nav || HZ.hm || !document.body.classList.contains('ytAcik')) return;
-  if ($('ytAlt').getBoundingClientRect().top <= $('mapw').getBoundingClientRect().top + 1 !== YT.yan) ytCiz(true);
+  if (ytYanda() !== YT.yan) ytCiz(true);
 });
 /* Haritada dokunulan yolun sırası: parmağa en yakın yol. Yolların aynı yerden geçtiği kısımda ve ikisinin ortasında seçim değişmez */
 function ytDokunulan(ll) {

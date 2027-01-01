@@ -1,30 +1,31 @@
 // ---- Ayrıntılar: çubuktaki "Ayrıntı" düğmesi açar, kapatır ----
 // Harita ekranında (31) iki hâli vardır: kapalı (gövdede panel-kucuk: yalnız o an gereken satır) ve açık. Çubuğun üstünde yerinde açılır; çubuk,
 // düğme ve alttaki parçalar yerinden oynamaz, hiçbir şey kaymaz, parmağı izlemez (v264, kullanıcının isteği). Güzergah satırına (560) ve
-// yolda kalan süreye dokunmak ya da onları yukarı/aşağı çekmek de aynı işi görür. Son hâli hatırlanır (it_kucuk). Yatay telefonda ayrıntılar
-// sağ sütundur, hep açıktır.
+// yolda kalan süreye dokunmak ya da onları yukarı/aşağı çekmek de aynı işi görür. Son hâli hatırlanır (it_kucuk). Sütunlu düzende (yatay
+// telefon, büyük ekran: 005 SUTUN) ayrıntılar hep açıktır.
 const PANEL = { kucult: () => {}, degis: () => {} }; // kucult: yola çıkınca harita öne gelsin (390 startStop); degis: 560 anaGuzTikla
 (() => {
   const P = $('panel'),
     T = $('tutamak'),
-    D = P.querySelector('.panel-durum'),
-    yatay = matchMedia('(orientation: landscape) and (max-height: 540px)');
+    D = P.querySelector('.panel-durum');
   let acik = store.get('it_kucuk') === 0; // açılışta harita görünsün: kapalı (kullanıcı açık bıraktıysa öyle kalır)
   const yaz = () => {
-    sinifYaz(document.body, 'panel-kucuk', !acik && !yatay.matches);
+    sinifYaz(document.body, 'panel-kucuk', !acik && !SUTUN.matches);
     T.setAttribute('aria-expanded', String(acik));
     T.setAttribute('aria-label', acik ? 'Ayrıntıları kapat' : 'Ayrıntıları aç');
+  };
+  const icYaz = () => {
+    try {
+      noktaListYaz(); // kapalıyken yazılmaz (100, 470)
+      yolYerYaz();
+    } catch (_) {}
   };
   const kur = a => {
     if (a === acik) return;
     acik = a;
     yaz();
     store.set('it_kucuk', a ? 0 : 1);
-    if (a)
-      try {
-        noktaListYaz(); // kapalıyken yazılmaz (100, 470)
-        yolYerYaz();
-      } catch (_) {}
+    if (a) icYaz();
     else P.querySelector('.panel-icerik').scrollTop = 0;
   };
   PANEL.degis = () => kur(!acik);
@@ -34,7 +35,7 @@ const PANEL = { kucult: () => {}, degis: () => {} }; // kucult: yola çıkınca 
     yut = 0;
   [T, D, $('anaGuz'), $('navEta')].forEach(el => {
     el.addEventListener('pointerdown', e => {
-      iz = yatay.matches || document.body.classList.contains('ev') ? null : { id: e.pointerId, y: e.clientY };
+      iz = SUTUN.matches || document.body.classList.contains('ev') ? null : { id: e.pointerId, y: e.clientY };
     });
     el.addEventListener('pointerup', e => {
       const dy = iz && iz.id === e.pointerId ? e.clientY - iz.y : 0;
@@ -66,6 +67,9 @@ const PANEL = { kucult: () => {}, degis: () => {} }; // kucult: yola çıkınca 
   });
   yaz();
   try {
-    yatay.addEventListener('change', yaz);
+    olcuDegisince(SUTUN, () => {
+      yaz();
+      if (SUTUN.matches) icYaz();
+    });
   } catch (_) {}
 })();

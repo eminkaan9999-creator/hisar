@@ -42,6 +42,15 @@
 //   unutkapali   Kapalı intikalde de sorulur, saatler doğrudur; hiçbir yere istek gitmez
 //   unutdegil    çıkışta bekleyene, çıkışa gelene, başka yöne gidene sorulmaz; uygulama yolda açıldıysa 2 km sonra, saat uydurulmadan sorulur
 //   unutmola     molada "Durdur"a basılmış, araç yeniden başlatılmadan yola çıkmış: "Yola devam mı?"
+//   Aşağıdakiler v277'dendir (v276'nın bağımsız incelemesi):
+//   topla        garajdan 3 km ötede toplanılır, 25 dakika beklenir: soru kalkar, YÇN orası olur; hareket, kalkılan andır (garajdan ayrılış değil)
+//   toplakilit   telefon toplanma yerinde kilitlenir, "Yola çık"a kalktıktan sonra giderken basılır (iki dakika sonra; 10 km ötede telefon
+//                açılınca): hareket saati toplanma yerinden kalkılan andır
+//   unutac       molada "Durdur"dan sonra uygulama kapanıp kalkıştan az önce açılmış: "Yola devam mı?" yine sorulur; giderken bilerek durdurana
+//                sorulmaz
+//   unutdonus    "Hayır" denip çıkışa dönülmüş (keşif), bir saat sonra asıl çıkış: yeniden sorulur
+//   unuttarif    "Yola çık" yerine "Yol tarifi"yle gidene de sorulur; şerit yönlendirme bandının altındadır, "Evet" yönlendirmeyi kesmez
+//   unutdavetli  davetle gelip aracını daha seçmemiş sürücüye sorulmaz
 //   yakin    yol, bitişin 280 m yanından geçip 5 km sonra oraya varır; yan geçişteki dört dakikalık duruş varış sayılmaz
 //
 //   node derle.mjs && node sinama/akis/arka-plan.mjs [bölüm…]   [--kapi=<n>] [--ekran=<klasör>]
@@ -1203,7 +1212,11 @@ async function main() {
         ]);
       try {
         const n0 = sunucu.bildirimler.length,
-          T = await D.yurutenAc(0, { onceBetik: sozTut, depo: { it_sesTur: 'telefon', it_ses: 1 } }),
+          // it_sonFix: dünkü intikalin son konumu telefonda durur
+          T = await D.yurutenAc(0, {
+            onceBetik: sozTut,
+            depo: { it_sesTur: 'telefon', it_ses: 1, it_sonFix: { ll: [40.1, 34.9], t: D.an(0) - 20 * 3600e3, sp: 0 } }
+          }),
           cikis = () => T.page.evaluate(() => noktaYeri(0)),
           c0 = await cikis();
         await D.git(KALKIS + 65);
@@ -1217,6 +1230,11 @@ async function main() {
         );
         const S = await T.page.evaluate(() => window.__sozler.filter(x => /daha başlatılmadı/.test(x)));
         dogrula(S.length === 1, 'sesle bir kez sorulmalı: ' + JSON.stringify(S));
+        // soru açıkken ekranda tek dolu düğme durur: "Evet, başlat" ("Yola çık" sakinleşir, 31)
+        const [evet, yola] = await T.page.evaluate(() =>
+          ['ucEvet', 'anaYol'].map(i => getComputedStyle(document.getElementById(i)).backgroundColor)
+        );
+        dogrula(evet !== yola, '"Yola çıktınız mı?" sorulurken iki dolu düğme var: ' + evet);
         dogrula(!haberler(n0).length && !satirIcerik(sunucu, D.K), 'intikal başlatılmadan gönderildi: ' + JSON.stringify(haberler(n0)));
         await T.ekranGoruntusu(path.join(EKRAN, 'unuttu.png'));
         const G = KALKIS + D.yol.D[1] / 20; // YKN-1'den geçiş
@@ -1236,9 +1254,9 @@ async function main() {
         const YKN1 = x => x.includes('YKN-1 (Dereköy) saat ' + hm(e1.ts));
         for (let i = 0; i < 40 && !haberler(n0).some(YKN1); i++) await new Promise(r => setTimeout(r, 250));
         const B = haberler(n0),
-          h = B.filter(x => /hareket edildi/.test(x));
+          h = B.filter(x => x.includes('YÇN')); // hareketin haberi bir kez gider
         dogrula(
-          h.length === 1 && h[0].includes('YÇN saat ' + hm(e0.ts)) && B.filter(YKN1).length === 1,
+          h.length === 1 && h[0].includes('YÇN saat ' + hm(e0.ts)) && /hareket edildi/.test(h[0]) && B.filter(YKN1).length === 1,
           'hareket haberi: ' + JSON.stringify(B)
         );
         await D.git(KALKIS + 640, 10);
@@ -1290,7 +1308,15 @@ async function main() {
           'hareket ' + JSON.stringify(e0) + ', araç ' + hm(D.an(KALKIS)) + ' ayrıldı'
         );
         dogrula(Math.abs(e1.ts - D.an(G)) < 45000 && !e1.yk, 'YKN-1 ' + JSON.stringify(e1) + ', araç ' + hm(D.an(G)) + ' geçti');
-        yaz('   · "Hayır"dan sonra sorulmadı; 6 km sonra "Yola çık": hareket ' + hm(e0.ts) + ', YKN-1 ' + hm(e1.ts) + ' gerçek saatler');
+        const B = haberler(n0).filter(x => x.includes('YÇN'));
+        dogrula(B.length === 1 && B[0].includes('saat ' + hm(e0.ts)), 'hareketin haberi bir kez gitmeli: ' + JSON.stringify(haberler(n0)));
+        yaz(
+          '   · "Hayır"dan sonra sorulmadı; 6 km sonra "Yola çık": hareket ' +
+            hm(e0.ts) +
+            ', YKN-1 ' +
+            hm(e1.ts) +
+            ' gerçek saatler, tek haber'
+        );
       } finally {
         D.kapat();
       }
@@ -1440,13 +1466,13 @@ async function main() {
     },
 
     async unutmola() {
-      const DUR = 260, // 5. km
+      const DUR = 295, // 5,7. km: YKN-1'in 1,5 km ötesi, geçişi yazılmıştır
         KALK = DUR + 420,
         D = kilitliYol(27, [
           [10, 0],
-          [DUR, 5000],
-          [KALK, 5000],
-          [KALK + 450, 14000]
+          [DUR, 5700],
+          [KALK, 5700],
+          [KALK + 415, 14000]
         ]);
       try {
         const n0 = sunucu.bildirimler.length,
@@ -1461,7 +1487,7 @@ async function main() {
         await D.git(KALK + 110);
         const y = await serit(T);
         dogrula(y === 'Yola devam mı? İntikal durdurulmuş. Hayır Evet, sürdür', 'durdurulmuş intikalde soru: "' + y + '"');
-        const G = KALK + (D.yol.D[2] - 5000) / 20; // YKN-2
+        const G = KALK + (D.yol.D[2] - 5700) / 20; // YKN-2
         await D.git(G + 40);
         await dokun(T, '#ucEvet');
         const e2 = await D.olay(T, x => x.k === 2 && x.t === 'gec', 'YKN-2 geçişi yazılmadı');
@@ -1473,6 +1499,278 @@ async function main() {
           'intikal baştan başladı: ' + JSON.stringify([E, haberler(n0).slice(n1)])
         );
         yaz('   · molada durdurulup yeniden başlatılmayan intikal: "Yola devam mı?"; YKN-2 ' + hm(e2.ts) + ' gerçek saat');
+      } finally {
+        D.kapat();
+      }
+    },
+
+    async topla() {
+      const AYRIL = 60,
+        VAR = AYRIL + 150, // 3. km
+        KALK = VAR + 1500,
+        D = kilitliYol(28, [
+          [AYRIL, 0],
+          [VAR, 3000],
+          [KALK, 3000],
+          [KALK + 450, 12000]
+        ]);
+      try {
+        const n0 = sunucu.bildirimler.length,
+          T = await D.yurutenAc();
+        await D.git(VAR);
+        dogrula(await serit(T), 'toplanma yerine giderken soru gelmedi');
+        await D.git(VAR + 900, 15);
+        dogrula(!(await serit(T)), 'çeyrek saattir toplanma yerinde, soru duruyor: ' + (await serit(T)));
+        const cikis = await T.page.evaluate(() => noktaYeri(0));
+        dogrula(mesafe(cikis, D.yer(VAR)) < 100, 'YÇN toplanma yerine gelmedi: ' + Math.round(mesafe(cikis, D.yer(VAR))) + ' m uzakta');
+        await D.git(KALK - 10, 15);
+        await D.yolaCik();
+        const e0 = await D.olay(T, x => !x.k && x.t === 'gec', 'hareket yazılmadı'),
+          // sayfanın saati bu sırada da yürür: bilgisayar yavaşsa araç o kadar geç kalkmıştır
+          kay = Math.max(0, (await sayfaSaati(T)) - D.an(D.s));
+        dogrula(
+          Math.abs(e0.ts - D.an(KALK)) < 75000 + kay && !e0.yk,
+          'hareket ' + JSON.stringify(e0) + ', konvoy toplanma yerinden ' + hm(D.an(KALK)) + ' kalktı (garajdan ' + hm(D.an(AYRIL)) + ')'
+        );
+        await D.git(D.s + 20);
+        const B = haberler(n0).filter(x => x.includes('YÇN')),
+          not = await T.page.evaluate(() => window.notMetni());
+        dogrula(B.length === 1 && B[0].includes('YÇN saat ' + hm(e0.ts)), 'hareket haberi: ' + JSON.stringify(haberler(n0)));
+        dogrula(not.includes('çıkış noktasından saat ' + hm(e0.ts) + ' itibarıyla intikale başlanmıştır'), 'nottaki hareket: ' + not);
+        yaz(
+          '   · garajdan ' +
+            hm(D.an(AYRIL)) +
+            ', toplanma yerinden ' +
+            hm(D.an(KALK)) +
+            ': hareket ' +
+            hm(e0.ts) +
+            ', soru kendiliğinden kalktı'
+        );
+      } finally {
+        D.kapat();
+      }
+    },
+
+    async toplakilit() {
+      const AYRIL = 60,
+        VAR = AYRIL + 150,
+        KALK = VAR + 1800,
+        D = kilitliYol(29, [
+          [AYRIL, 0],
+          [VAR, 3000],
+          [KALK, 3000],
+          [KALK + 450, 12000]
+        ]);
+      try {
+        const n0 = sunucu.bildirimler.length,
+          T = await D.yurutenAc(0, { hesap: D.hesap('surucu') });
+        await D.git(VAR + 30, 10);
+        dogrula(await serit(T), 'toplanma yerine giderken soru gelmedi');
+        await D.kilitle();
+        await D.git(KALK + 40, 120);
+        await D.kilitAc();
+        await D.git(KALK + 160); // YKN-1 (4,3. km) geçildi
+        await D.yolaCik();
+        const e0 = await D.olay(T, x => !x.k && x.t === 'gec', 'hareket yazılmadı'),
+          G = KALK + (D.yol.D[1] - 3000) / 20,
+          e1 = await D.olay(T, x => x.k === 1 && x.t === 'gec', 'YKN-1 geçişi yazılmadı');
+        dogrula(
+          Math.abs(e0.ts - D.an(KALK)) < 75000,
+          'hareket ' +
+            JSON.stringify(e0) +
+            ' ' +
+            hm(e0.ts) +
+            ', konvoy toplanma yerinden ' +
+            hm(D.an(KALK)) +
+            ' kalktı (garajdan ' +
+            hm(D.an(AYRIL)) +
+            ')'
+        );
+        dogrula(Math.abs(e1.ts - D.an(G)) < 60000, 'YKN-1 ' + JSON.stringify(e1) + ', araç ' + hm(D.an(G)) + ' geçti');
+        dogrula(haberler(n0).filter(x => x.includes('YÇN')).length === 1, 'hareket haberi: ' + JSON.stringify(haberler(n0)));
+        yaz('   · telefon kilitli: toplanma yerinden ' + hm(D.an(KALK)) + ' kalkıldı, hareket ' + hm(e0.ts) + ', YKN-1 ' + hm(e1.ts));
+      } finally {
+        D.kapat();
+      }
+      // telefon toplanma yerinde kilitlenir, 10 km sonra açılır; noktalar 15 km arayla
+      const KALK2 = VAR + 3600,
+        AC = KALK2 + 500,
+        E = kilitliYol(
+          35,
+          [
+            [AYRIL, 0],
+            [VAR, 3000],
+            [KALK2, 3000],
+            [KALK2 + 2000, 43000]
+          ],
+          { noktalar: KISA_NOKTALAR.map((p, i) => [...p.slice(0, 4), 39.7, +(34.5 - (i * 15) / 85.6).toFixed(5)]) }
+        );
+      try {
+        const T = await E.yurutenAc();
+        await E.git(VAR + 30, 10);
+        await E.kilitle();
+        await E.git(AC, 600);
+        await E.kilitAc();
+        await E.git(AC + 40);
+        const y = await serit(T); // kilitlenmeden açılmış şerit: saati yeni konumla düzelir
+        dogrula(y.startsWith('Yola çıktınız mı?') && !y.includes(hm(E.an(AYRIL))), '13. kilometrede açılan telefonda soru: "' + y + '"');
+        await dokun(T, '#ucEvet');
+        const e0 = await E.olay(T, x => !x.k && x.t === 'gec', 'hareket yazılmadı');
+        dogrula(
+          Math.abs(e0.ts - E.an(KALK2)) < 180000 && e0.yk,
+          'hareket ' +
+            JSON.stringify(e0) +
+            ' ' +
+            hm(e0.ts) +
+            ', toplanma yerinden kalkış ' +
+            hm(E.an(KALK2)) +
+            ', garajdan ' +
+            hm(E.an(AYRIL))
+        );
+        yaz(
+          '   · toplanma yerinde kilitlenip 10 km ötede açılan telefon: kalkış ' + hm(E.an(KALK2)) + ', yazılan ' + hm(e0.ts) + ' (tahmini)'
+        );
+      } finally {
+        E.kapat();
+      }
+    },
+
+    async unutac() {
+      const DUR = 295, // 5,7. km: YKN-1'in 1,5 km ötesi, geçişi yazılmıştır
+        KALK = DUR + 600,
+        D = kilitliYol(30, [
+          [10, 0],
+          [DUR, 5700],
+          [KALK, 5700],
+          [KALK + 415, 14000]
+        ]);
+      try {
+        const T = await D.yurutenAc();
+        await D.yolaCik();
+        await D.olay(T, x => x.k === 1 && x.t === 'gec', 'YKN-1 geçişi yazılmadı');
+        await D.git(DUR + 20);
+        await intikalDurdur(T);
+        await D.git(DUR + 40);
+        await D.kilitle();
+        await D.git(KALK - 60, 60);
+        await D.yenidenYukle(); // telefon arkada kalan uygulamayı kapatmıştı
+        await D.git(KALK + 110);
+        const y = await serit(T);
+        dogrula(y === 'Yola devam mı? İntikal durdurulmuş. Hayır Evet, sürdür', 'kalkıştan az önce açılan uygulamada soru: "' + y + '"');
+      } finally {
+        D.kapat();
+      }
+      // giderken bilerek durdurulan intikal: araç hiç durmadan aynı yolda sürer
+      const E = kilitliYol(31, [
+        [200, 0],
+        [200 + 540, 10800]
+      ]);
+      try {
+        const T = await E.yurutenAc();
+        await E.git(190, 15);
+        await E.yolaCik();
+        await E.olay(T, x => !x.k && x.t === 'gec', 'hareket yazılmadı');
+        await E.git(400, 10);
+        await intikalDurdur(T);
+        for (const son = E.s + 200; E.s < son;) {
+          await E.git(E.s + 20, 10);
+          dogrula(!(await serit(T)), 'giderken bilerek durdurulan intikal soruldu (' + Math.round(E.metre(E.s)) + '. m)');
+        }
+        yaz('   · molada kapanıp açılan uygulamada "Yola devam mı?" soruldu; giderken bilerek durdurana sorulmadı');
+      } finally {
+        E.kapat();
+      }
+    },
+
+    async unutdonus() {
+      const KALK = 460 + 3600,
+        D = kilitliYol(32, [
+          [60, 0],
+          [260, 4000],
+          [460, 0],
+          [KALK, 0],
+          [KALK + 540, 10800]
+        ]);
+      try {
+        const T = await D.yurutenAc();
+        await D.git(200, 10);
+        dogrula(await serit(T), 'keşifte soru gelmedi');
+        await dokun(T, '#ucHayir');
+        await D.git(480, 10);
+        dogrula(!(await serit(T)), '"Hayır"dan sonra dönüşte soruldu');
+        await D.kilitle();
+        await D.git(KALK - 120, 600);
+        await D.kilitAc();
+        await D.git(KALK + 120, 10);
+        const y = await serit(T);
+        dogrula(
+          y.startsWith('Yola çıktınız mı?') && saatler(D.an(KALK)).some(h => y.includes('Hareket saati ' + h + ' yazılacak')),
+          'çıkışa dönüp bir saat sonra asıl çıkışta soru: "' + y + '"; araç ' + hm(D.an(KALK)) + ' ayrıldı'
+        );
+        yaz('   · keşifte "Hayır"; çıkışa dönüldükten sonra asıl çıkışta yeniden soruldu (' + hm(D.an(KALK)) + ')');
+      } finally {
+        D.kapat();
+      }
+    },
+
+    async unuttarif() {
+      const KALKIS = 60,
+        D = kilitliYol(33, [
+          [KALKIS, 0],
+          [KALKIS + 560, 11200]
+        ]);
+      try {
+        const T = await D.yurutenAc();
+        await D.git(20);
+        await T.page.evaluate(ll => ytAc({ ad: 'Tepeören', ll }), D.yer(KALKIS + 620));
+        await bekle(async () => (await ilerlet(T, 1000), T.page.evaluate(() => !!document.querySelector('#ytOzet .yt-sure'))), {
+          zamanAsimi: 20000,
+          aciklama: 'yol tarifi hesaplanmadı'
+        });
+        await T.page.evaluate(() => ytNavBasla());
+        await D.git(KALKIS + 120);
+        dogrula(await serit(T), '"Yol tarifi"yle gidene sorulmadı');
+        const [nav, uc] = await T.page.evaluate(() =>
+          ['ytNav', 'ucBant'].map(i => {
+            const r = document.getElementById(i).getBoundingClientRect();
+            return [r.top, r.bottom].map(Math.round);
+          })
+        );
+        dogrula(nav[1] > nav[0] && uc[0] >= nav[1] - 1, 'soru yönlendirme bandının altında değil: ' + JSON.stringify([nav, uc]));
+        await T.ekranGoruntusu(path.join(EKRAN, 'unuttarif.png'));
+        await dokun(T, '#ucEvet');
+        const e0 = await D.olay(T, x => !x.k && x.t === 'gec', 'hareket yazılmadı');
+        await D.git(D.s + 20);
+        dogrula(
+          Math.abs(e0.ts - D.an(KALKIS)) < 45000 && !e0.yk,
+          'hareket ' + JSON.stringify(e0) + ', araç ' + hm(D.an(KALKIS)) + ' ayrıldı'
+        );
+        dogrula(
+          await T.page.evaluate(() => document.body.classList.contains('ytYolda') && anaYolDurum() === 'durdur'),
+          '"Evet"ten sonra intikal ve yönlendirme birlikte sürmeli'
+        );
+        yaz('   · "Yol tarifi" sürerken soruldu; "Evet"ten sonra intikal başladı (hareket ' + hm(e0.ts) + '), yönlendirme sürdü');
+      } finally {
+        D.kapat();
+      }
+    },
+
+    async unutdavetli() {
+      const KALKIS = 60,
+        D = kilitliYol(34, [
+          [KALKIS, 0],
+          [KALKIS + 700, 14000]
+        ]);
+      try {
+        const T = await D.yurutenAc(0, { hesap: D.hesap('surucu'), depo: { it_rol: 'arac' } });
+        await D.git(30);
+        await T.page.evaluate(() => document.querySelectorAll('.ov.open').forEach(x => pencereKapat(x))); // "Aracınızı seçin" kapatıldı
+        while (D.s < KALKIS + 260) {
+          await D.git(D.s + 20, 10);
+          const y = await serit(T);
+          dogrula(!y, 'aracını seçmemiş davetli sürücüye soruldu: ' + y);
+        }
+        yaz('   · aracını seçmemiş davetli sürücüye sorulmadı');
       } finally {
         D.kapat();
       }

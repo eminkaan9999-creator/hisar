@@ -2,11 +2,13 @@
 /* Telefonda süren bir iş yokken (intikal, konvoydaki araç, izleme) ana ekran durur (body.ev; görünüşü css/32): selam, hava, hesap, arama,
    haritanın penceresi, güzergah ("Yola çık") ve sekiz iş. Pencere ana haritanın kendisidir: dokununca tam ekran açılır (body.evh), "geri" ana
    ekrana döner. Yola çıkınca, izlerken, yol tarifinde ve haritada yer gösterilirken ana ekran kendiliğinden çekilir, iş bitince döner.
-   Yatayda ana ekran yoktur: harita solda, yaprak sağda durur (31). Durumu tek yer (evYaz) yazar; gövdedeki sınıflardan ve anaYolDurum'dan (560)
-   çıkar: yeni bir ekran açan alan ayrıca bir şey çağırmaz. */
-// harita: 0 ana ekran, 1 harita karttan açıldı, 2 haritada bir yer gösteriliyor (280 haritaGez)
-const ANAE = { harita: 0, ozel: false };
-const evYatay = matchMedia('(orientation: landscape) and (max-height: 540px)');
+   Sütunlu düzende (005 SUTUN) ana ekran yoktur, harita hep açıktır: yatay telefonda solda (31), büyük ekranda sağda durur. Büyük ekranın
+   sütununda selam, yer varsa sekiz iş de (body.evk) vardır, harita boştayken bütün güzergahı gösterir (96).
+   Durumu tek yer (evYaz) yazar; gövdedeki sınıflardan ve anaYolDurum'dan (560) çıkar: yeni bir ekran açan alan ayrıca bir şey çağırmaz. */
+// harita: 0 ana ekran, 1 harita karttan açıldı, 2 haritada bir yer gösteriliyor (280 haritaGez) · is: son bakışta bir iş sürüyordu
+const ANAE = { harita: 0, ozel: false, is: false };
+// büyük ekranda sekiz iş kutusu ayrıntıları sıkıştırmadan sığar
+const evKutu = matchMedia('(min-height: 900px)');
 // haritanın bütün ekranı istediği durumlar: yol tarifi, tekrar oynatma, haritadan yer seçme, yer kartı
 const EV_OZEL = ['ytAcik', 'tkAcik', 'haritaSec', 'yerAcik'];
 function evYaz() {
@@ -24,9 +26,14 @@ function evYaz() {
     geriSil('evHarita');
   }
   ANAE.ozel = ozel;
-  const acik = ANAE.harita || evYatay.matches || B.contains('akGoster'),
+  const acik = ANAE.harita || SUTUN.matches || B.contains('akGoster'),
     ev = bosta && !ozel && !acik,
-    evh = bosta && !ozel && !ev;
+    evh = bosta && !ozel && !ev,
+    genis = evh && GENIS.matches,
+    // intikal, izleme, yol tarifi ya da tekrar oynatma bitti, küçük pencere büyüdü: harita bütün güzergahı gösterir
+    tum = genis && (ANAE.is || B.contains('ev'));
+  ANAE.is = !bosta || B.contains('ytAcik') || B.contains('tkAcik');
+  sinifYaz(document.body, 'evk', ev || (genis && evKutu.matches));
   if (ev === B.contains('ev') && evh === B.contains('evh')) return;
   const yola = !bosta && (d === 'durdur' || d === 'arac') && RC.ilk === 0;
   sinifYaz(document.body, 'ev', ev);
@@ -42,9 +49,13 @@ function evYaz() {
     evIsYaz();
     gmGez(false);
     PANEL.kucult();
+  } else if (genis) {
+    evSelamYaz();
+    evIsYaz();
   }
   navOlc();
   if (ev && RC.ilk === 0) evSig();
+  else if (tum && RC.ilk === 0) evTum();
   else if (yola) evYolaYaklas();
 }
 // Yola çıkıldı: haritada bütün güzergah duruyordu, aracın bulunduğu yola yaklaşır (sonrası sürüş görünümünündür, 040)
@@ -71,10 +82,18 @@ function evSerit() {
 function evSeritDegisti() {
   if (!RC.ilk && document.body.classList.contains('ev') && rotaGorunur()) render('hepsi');
 }
-// Kartta ya da karttan açılan haritada bütün güzergah duruyor: harita telefonun konumuna gitmez, yaprak açılınca güzergah yeniden sığar (280)
+/* Kartta ya da karttan açılan haritada bütün güzergah duruyor: harita telefonun konumuna gitmez, yaprak açılınca güzergah yeniden sığar (280).
+   Büyük ekranda harita, başka bir iş onu alana dek (280 gmGez) böyledir */
 function evRota() {
   const B = document.body.classList;
-  return rotaGorunur() && (B.contains('ev') || (!!GM.rota && B.contains('evh')));
+  return rotaGorunur() && (B.contains('ev') || (B.contains('evh') && (GENIS.matches ? GM.rota !== 0 : !!GM.rota)));
+}
+/* Sütunlu düzende haritaya bütün güzergahı sığdırır, harita orada durur; "Konumuma git" konumu izletir. Güzergah haritada yoksa telefonun yeri */
+function evTum() {
+  GM.elle = Date.now();
+  gmGez(rotaGorunur());
+  if (GM.gez) GM.rota = 1;
+  evSig();
 }
 /* Haritayı tam ekran açar ya da ana ekrana döner. Açılan harita güzergahın bütününü gösterir; kaydırınca olduğu yerde kalır, "Konumuma git"
    konumu izletir */
@@ -135,8 +154,15 @@ $('evAc').onclick = () => evHarita(1);
 $('evDon').onclick = () => (document.body.classList.contains('akGoster') ? akGoster(false) : evHarita(0));
 new MutationObserver(evYaz).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 try {
-  evYatay.addEventListener('change', evYaz);
+  olcuDegisince(SUTUN, evYaz);
+  olcuDegisince(evKutu, evYaz);
+  // pencere büyüdü: sütunun başlığı ve kutuları yazılır (yatay telefon düzeninde yazılmazlar)
+  olcuDegisince(GENIS, () => {
+    evSelamYaz();
+    evIsYaz();
+    evYaz();
+  });
 } catch (_) {}
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && document.body.classList.contains('ev')) evSelamYaz();
+  if (!document.hidden && (GENIS.matches || document.body.classList.contains('ev'))) evSelamYaz();
 });

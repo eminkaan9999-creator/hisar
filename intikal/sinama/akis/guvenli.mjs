@@ -678,6 +678,18 @@ try {
     };
     await konumYurut(C, { dan: P[0], a: P[1], hiz: 25, adim: 1000, sure: 20000, kadar: gorundu });
     yaz('kapalı intikal: takip telefonda sürer (hız, kalan yol)', yol.hiz > 60 && /km/.test(yol.kalan), JSON.stringify(yol));
+    /* Konum bildirimi kapalıyken işlemez (v277): kişi seçilmemişse "Konum kime bildirilsin?" diye sorulmuyor, seçilmişse "önce kuruluma katılın"
+       denmiyor; yer kaydı da tutulmaz: kalsaydı paylaşıma dönülünce kapalı intikalin yeri o kişiye gidiyordu */
+    await sayfa(C, () => {
+      localStorage.removeItem('it_kbKime');
+      kbBak();
+    });
+    await p.waitForTimeout(1600);
+    yaz(
+      'kapalı intikal: konumun kime bildirileceği sorulmaz, yer kaydı tutulmaz',
+      !(await sayfa(C, () => pencereAcikMi('ovYeniS') || !!localStorage.getItem('it_kbPay')))
+    );
+    await sayfa(C, () => localStorage.setItem('it_kbKime', JSON.stringify({ c: '' })));
     yaz('kapalı intikal: harita telefondan çizilir', (await renkSay(C)) > 40);
     await menuSec(C, 'bYerAra');
     await p.fill('#mAra', 'kızılcahamam');

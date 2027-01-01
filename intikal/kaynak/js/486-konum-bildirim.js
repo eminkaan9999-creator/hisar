@@ -324,8 +324,10 @@ function kbIlceBak(ll) {
   if (ilceSkor(ll, s) - ilceSkor(ll, y) < KNB_ESIK) return;
   kbGonder('konum', ll, y);
 }
-// Durum okuma: paylaşım başladı / sürüyor / bitti; konaklama; yeni ilçe. gizli: uygulama arkaya alınıyor, kayıt hemen yazılır
+/* Durum okuma: paylaşım başladı / sürüyor / bitti; konaklama; yeni ilçe. gizli: uygulama arkaya alınıyor, kayıt hemen yazılır. Kapalı intikalde
+   (016) konum paylaşılmaz: kişi sorulmaz, bildirim denenmez, kayıt tutulmaz; kapalıyken gidilen yer paylaşıma dönülünce de bildirilmez (v277) */
 function kbBak(gizli) {
+  if (KAPALI) return;
   try {
     const tur = kbTur(),
       s = kbKonumT(),

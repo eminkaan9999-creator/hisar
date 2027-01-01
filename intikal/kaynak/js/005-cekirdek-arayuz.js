@@ -13,6 +13,25 @@
 // kapanınca yapılacak temizlik o olaya bağlanır: ov.addEventListener('pencere:kapandi', …)
 // data-kalici: perdeye dokunma, aşağı çekme, geri tuşu ve Esc ile kapanmaz (yanıt bekleyen kutular).
 
+/* Sütunlu düzen: ayrıntılar hep açık bir sütundur, harita yanında durur. Yatay telefonda sütun sağdadır (31); büyük ekranda (GENIS: dizüstü,
+   televizyon, yatay tablet) telefondaki parçaların hepsi solda bir sütundadır (96). Ölçüler css'tekilerle aynıdır */
+const GENIS = matchMedia('screen and (min-width: 900px) and (min-height: 541px)'),
+  SUTUN = matchMedia('(orientation: landscape) and (max-height: 540px), screen and (min-width: 900px) and (min-height: 541px)');
+// Ekran ölçüsü değişince f çalışır. Yazdırırken sayfa kâğıdın ölçüsüne döner, düzen değişmiş sayılmaz
+const olcuDegisince = (q, f) => q.addEventListener('change', () => matchMedia('print').matches || f());
+// Fare tekerleği yana kayan satırı (yer türleri, sekmeler) kaydırır; satırın sonunda sayfa kayar
+document.addEventListener(
+  'wheel',
+  e => {
+    const s = !e.deltaX && !e.ctrlKey && e.target.closest && e.target.closest('.cipler,.sekmeler');
+    if (!s) return;
+    const x = s.scrollLeft;
+    s.scrollLeft += e.deltaY;
+    if (s.scrollLeft !== x) e.preventDefault();
+  },
+  { passive: false }
+);
+
 // İkon: ik('kapat') → <svg class="ik" aria-hidden="true"><use href="#i-kapat"/></svg>
 function ik(ad, sinif) {
   return '<svg class="ik' + (sinif ? ' ' + sinif : '') + '" aria-hidden="true"><use href="#i-' + ad + '"/></svg>';

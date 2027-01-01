@@ -656,18 +656,22 @@ function toast(t, ms) {
 // Kısa bildirimin yeri: haritada ve ana ekranda üst parçanın (.altta, 31), haritadan yer seçerken ve ölçerken yönergenin (440), bütün ekranı kaplayan
 // sayfada ve "Tümü"nde başlığın altıdır (başlığı, "Bitir"i ve ✕'i örtmez); alta yapışık küçük pencerede ekranın üst kenarı
 function toastYer(e) {
-  let p = null;
+  let p = null,
+    genis = false;
   try {
     p = pencereUst() || ($('cekmece').classList.contains('acik') ? $('cekmece') : null);
+    genis = GENIS.matches;
   } catch (_) {}
-  const yonerge = !p && document.body.classList.contains('haritaSec') && document.querySelector('.bant.acik,.olc-bant');
-  e.classList.toggle('altta', !p && !yonerge);
-  if (!p && !yonerge) return;
-  const b = yonerge || p.querySelector('.cekmece-bas,.p-bas'),
-    k = (yonerge || p.querySelector('.sheet') || p).getBoundingClientRect(),
-    dolu = yonerge || (b && k.top < 2);
+  const yonerge = !p && document.body.classList.contains('haritaSec') && document.querySelector('.bant.acik,.olc-bant'),
+    b = yonerge || (p && p.querySelector('.cekmece-bas,.p-bas')),
+    k = b && (yonerge || p.querySelector('.sheet') || p).getBoundingClientRect(),
+    dolu = b && (yonerge || k.top < 2),
+    altta = !dolu && (genis || (!p && !yonerge)); // büyük ekranda sütunun dibindeki pencere haritanın üstünü örtmez (96)
+  e.classList.toggle('altta', altta);
+  if (altta) return;
   e.style.setProperty('--tu', (dolu ? Math.round(b.getBoundingClientRect().bottom) : 0) + 'px');
   e.style.setProperty('--ts', (dolu ? Math.round(k.left) : 0) + 'px');
+  e.style.setProperty('--te', dolu ? Math.round(k.width) + 'px' : '100%'); // büyük ekranda pencerenin eni (96)
 }
 // Pencere ya da "Tümü" açılıp kapanınca (005, 560) görünen kısa bildirim yeni üst parçanın altına geçer; açılırken okunmuşu kalkar
 function toastTasi(acildi) {

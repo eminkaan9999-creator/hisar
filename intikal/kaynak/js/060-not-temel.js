@@ -77,6 +77,7 @@ function logEv(k, t, ts, yk) {
   setTimeout(() => yayinla(true), 300);
   const z = saatEk(e.ts);
   if (k === 0 && t === 'gec') {
+    CS.kalkHaber = 1;
     bildir(kod(0) + ' ' + ad(0) + ' – intikal başladı.');
     bildirimGonder('İntikal başladı. ' + kod(0) + ' saat ' + z + ' hareket edildi.');
     return;

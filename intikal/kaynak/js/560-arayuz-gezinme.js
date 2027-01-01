@@ -896,11 +896,15 @@ function anaGuzTikla() {
     CS.eskiGor = 1;
     rotaKatmanUygula();
     anaGuzYaz();
+    if (SUTUN.matches) return evTum();
     if (ANAE.harita && !cizili) evSig();
     else evHarita(1);
     PANEL.degis();
   } else if (anaYolDurum() === 'sec') sekmeAra();
-  else {
+  else if (SUTUN.matches) {
+    haritaGez(); // izlerken harita araçtan ayrılır, "Araca dön" geri getirir
+    evTum();
+  } else {
     evHarita(1); // ana ekrandan: harita açılır, yaprağında noktalar ve ayrıntılar (562)
     PANEL.degis();
   }

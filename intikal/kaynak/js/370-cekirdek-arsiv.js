@@ -215,19 +215,20 @@ setInterval(() => {
 }, 5 * 60000);
 
 // ===== Harita ekranı: haritanın görünen kısmını ölç, hız/varış göstergelerini güncelle =====
-/* Harita kutusunun (#mapw, v248'den beri tam ekran) üstünü ve altını örten parçaların boyu (px). Yatay düzende sağ sütunda duran parça haritayı
-   örtmez, sayılmaz.
+/* Harita kutusunun (#mapw, v248'den beri tam ekran) üstünü ve altını örten parçaların boyu (px). Sütunlu düzende (005 SUTUN) haritanın yanında
+   duran parça onu örtmez, sayılmaz.
    Ölçüm ayrıca iki CSS değişkeni yazar (olcuYaz; haritanın üstündeki her şey bunlara göre durur: 31, 32):
    --hh üstteki parçanın alt kenarı (#ustKap: boşta başlık ve arama, yolda sürüş bandı; yol tarifinde #ytUst, #ytNav), --ph alttaki parçaların (ayrıntılar, çubuk,
    güzergah satırı ve dört iş; yol tarifinde #ytAlt, #ytSur; tekrar oynatmada #tkPanel, 760; açık yer kartı #poiKart, 470) üst kenarından ekranın
-   altına (px, pencereye göre). */
+   altına (px, pencereye göre). Büyük ekranda bir de --su: sütunun üst parçasının alt kenarı (altındaki parça oradan başlar, 96). */
 const NAVP = { ust: 0, alt: 0, alan: '', t: 0 };
 /* Ölçülen değişkenler gövdeye değil, yalnız onları kullanan öğelere yazılır (küçük bir stil sayfasının kurallarıyla: sonradan eklenen öğe
    de alır). Gövdeye yazılınca her değişiklikte sayfanın tamamının (≈900 öğe) stili yeniden hesaplanıyordu: açılışta dört kez, sonra panel
    her boy değiştirdiğinde (v248). Değişkeni kullanan yeni CSS kuralının öğesi buraya eklenir. */
 const OLCU_KIM = {
   '--hh': '.ana-harita,.ana-ust,.bant,.ana-uyari,.ana-gecis,.panel,.ses-kure,.toast,.msj-onizle',
-  '--ph': '.ana-harita,.leaflet-top.leaflet-left,.ses-kure'
+  '--ph': '.ana-harita,.leaflet-top.leaflet-left,.ses-kure',
+  '--su': '.panel,.yt-alt,.oynat-panel'
 };
 const OLCU = (() => {
   const s = document.createElement('style'),
@@ -283,6 +284,7 @@ try {
         tepe = Math.max(0, ustAlt - m.top);
       olcuYaz('--hh', Math.round(ustAlt) + 'px');
       olcuYaz('--ph', Math.round(ih - altUst) + 'px');
+      if (GENIS.matches) olcuYaz('--su', Math.round(Math.max(0, ...U.filter(r => !kutu(r)).map(r => r.bottom))) + 'px');
       if (!m.height) return;
       let ust = tepe,
         alt = m.bottom - altUst;

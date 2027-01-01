@@ -1,0 +1,186 @@
+/* ───────────── Büyük ekran: dizüstü, masaüstü, televizyon, yatay tablet (v277) ─────────────
+   Telefon düzeni bu ekrana yayılmaz: izlerken haritaya 120 px kalıyor, satırlar ekranın bir ucundan öbürüne uzuyordu. Telefondaki parçalar aynı ölçüde ve aynı sırada solda
+   sabit bir sütunda durur (başlık ya da sürüş bandı, ayrıntılar, çubuk, güzergah, işler); kalan yerin tamamı haritadır. Ayrıntılar hep açıktır
+   (005 SUTUN, 120), harita boştayken bütün güzergahı gösterir (562 evRota). Pencereler ve "Tümü" sütunda açılır, harita görünür kalır; kâğıtlar
+   geniştir, Harekât merkezi, fotoğraf, DUR emri ve giriş bütün ekrandır. Uyarı şeritleri haritanın üst kenarındadır.
+   Yer varsa (900 px boy) telefonun ana ekranındaki büyük "Yola çık" ve sekiz iş kutusu da sütundadır (body.evk: 562, 32).
+   Bu dosyanın tamamı tek koşulun içindedir: telefonda hiçbir kuralı işlemez. --sutun sütunun eni; --su (370) üst parçasının alt kenarı. */
+@media screen and (min-width: 900px) and (min-height: 541px) {
+  :root {
+    --sutun: clamp(380px, 30vw, 440px);
+    scrollbar-color: var(--cizgi-2) transparent;
+  }
+  * {
+    scrollbar-width: thin;
+  }
+  /* harita sütunun sağında; haritadan yer seçerken ve yol tarifi yürürken bütün ekranda */
+  .ana-harita {
+    left: var(--sutun);
+  }
+  body:is(.haritaSec, .ytYolda) .ana-harita {
+    left: 0;
+  }
+  .ust,
+  .panel,
+  .hrt-cubuk,
+  .gezinme,
+  .yt-ust,
+  .yt-nav,
+  .yt-alt,
+  .yt-sur-yol,
+  .oynat-panel {
+    --ga-sag: 0px;
+    right: auto;
+    width: var(--sutun);
+  }
+  :is(.panel, .hrt-cubuk, .gezinme, .yt-alt, .yt-sur-yol, .oynat-panel) {
+    border-right: 1px solid var(--cizgi);
+  }
+
+  /* ── Ayrıntılar: üst parçayla çubuğun arasını doldurur ── */
+  .panel,
+  body:is(.takipte, .komutan):not(.panel-kucuk) .panel {
+    top: var(--su, 148px);
+    height: auto;
+    max-height: none;
+    border-top: 0;
+  }
+  .cubuk-ac {
+    display: none;
+  }
+
+  /* ── Boşta: telefonun ana ekranındaki başlık (selam, hava, hesap, arama) ── */
+  body.evh .ust {
+    padding: 16px 20px;
+  }
+  body.evh .ev-selam {
+    display: flex;
+  }
+  body.evh .ev-don {
+    display: none;
+  }
+  body.evh .ev-bas {
+    padding-left: 0;
+  }
+  body.evh .ara-cubuk {
+    height: 50px;
+    margin-top: 14px;
+  }
+
+  /* güzergahın çöp kutusu burada yoktur: "Güzergahı sil" hep açık duran ayrıntılarda yazar */
+  .ana-guz-sil {
+    display: none;
+  }
+
+  /* ── Yol tarifi, hızlı konvoy, tekrar oynatma ── */
+  .yt-alt {
+    top: var(--su, 118px);
+    height: auto;
+    min-height: 0;
+    border-top: 0;
+  }
+  .yt-sur {
+    top: auto;
+    height: 60px;
+  }
+  .oynat-panel {
+    top: var(--su, 0px);
+    border-top: 0;
+  }
+
+  /* ── Haritanın üstündekiler: şeritler haritanın üst kenarında, ses düğmesi sağ alt köşesinde ── */
+  .toast.altta,
+  .bant,
+  .ana-uyari,
+  .ana-gecis,
+  .msj-onizle {
+    --sr: var(--uy, 0px);
+    left: var(--sutun);
+  }
+  .msj-onizle {
+    top: 0;
+  }
+  .bant > .eylemler {
+    max-width: 400px;
+  }
+  body.haritaSec :is(.toast.altta, .bant, .ana-uyari, .ana-gecis, .msj-onizle) {
+    left: 0;
+  }
+  /* açık pencerenin başlığı altında: pencerenin eninde */
+  .toast:not(.altta) {
+    right: auto;
+    width: var(--te, 100%);
+  }
+  body.ytYolda .ana-ust {
+    top: var(--bant-ust, 0px);
+    left: var(--sutun);
+  }
+  .ses-kure {
+    --kp: 0px;
+  }
+  .ses-kure.sol {
+    left: calc(var(--sutun) + 12px);
+  }
+  .hm-oner {
+    right: 0;
+    left: var(--sutun);
+  }
+
+  /* ── Pencereler ── */
+  .ov {
+    align-items: flex-start;
+  }
+  .ov > .sheet,
+  .ov[data-tur='tam'] > .sheet {
+    max-width: var(--sutun);
+    border-right: 1px solid var(--cizgi);
+  }
+  /* sayfa sütunu kaplar: harita kararmaz; haritaya dokununca kapanır (005) */
+  .ov[data-tur='tam']:not(.kritik)::before {
+    background: none;
+  }
+  #ovRapor > .sheet,
+  #kartOv > .sheet {
+    max-width: min(100%, 900px);
+  }
+  #hxOv > .sheet,
+  #fotoBak > .sheet,
+  .ov.kritik > .sheet,
+  #ovHesap:has(#hsOturum[hidden]) > .sheet {
+    max-width: none;
+    border-right: 0;
+  }
+  .ov.kritik > .sheet > * {
+    width: 100%;
+    max-width: 720px;
+    margin-inline: auto;
+  }
+  /* giriş yapılmadan harita ve güzergah görünmez: giriş sayfası bütün ekrandır, formu ortadadır */
+  #ovHesap:has(#hsOturum[hidden]) > .sheet > :is(.p-sabit, .p-govde, .p-alt) {
+    padding-inline: calc(50% - 200px);
+  }
+  #ovPoi > .sheet {
+    height: 100%;
+    max-height: none;
+  }
+  .cekmece {
+    right: auto;
+    width: var(--sutun);
+    border-right: 1px solid var(--cizgi);
+  }
+  .menu-perde {
+    display: block;
+    background: none;
+  }
+
+  /* ── Fare: üzerine gelinen belli olur ── */
+  @media (hover: hover) {
+    :is(.dugme, .ana-yol, .ana-guz):hover {
+      opacity: 0.88;
+    }
+    :is(button, a, label):is(.satir, .karo, .cubuk-dugme, .ana-is):not(.ana-yol):hover,
+    .menu-cekmece:not(.ariyor) .menu-grup > .liste > .satir:hover {
+      background: var(--yuzey-3);
+    }
+  }
+}

@@ -426,7 +426,9 @@ function ilkEslesme(r) {
     const lp = [...gecilen].sort((x, y) => y - x)[0],
       L_ = h ? [kod(0) + ' saat ' + saatEk(h) + ' hareket edildi'] : [];
     if (lp > 0 || (lp === 0 && !h)) L_.push('son geçilen nokta: ' + kod(lp));
-    bildirimGonder('İntikal takibi başladı.' + (L_.length ? ' ' + ilkBuyuk(L_.join(', ')) + '.' : ''), 3);
+    // bu başlangıçta "İntikal başladı. YÇN saat …" az önce gitti (060 logEv): ardından "takip başladı, son nokta YÇN" ikinci kez haber olurdu
+    if (lp !== 0 || h || !CS.kalkHaber)
+      bildirimGonder('İntikal takibi başladı.' + (L_.length ? ' ' + ilkBuyuk(L_.join(', ')) + '.' : ''), 3);
   }
   CS.sessizIlk = 0;
   if (n) toast(n + ' nokta geçilmiş yazıldı; saatleri ' + (tahmini ? 'tahmini' : 'yol kaydından'));
@@ -832,17 +834,19 @@ async function startStop(sec) {
     if (CIKIS.hazir) return;
     CIKIS.hazir = 1;
     const gec = UC.acik && UC.ne; // "Yola çıktınız mı?" açık (395): araç çoktan yola çıkmış
+    let topluyor; // ama toplanma yerinde bekliyorsa hareket şimdidir
     ekranAcikTut(); // dokunuşun süresi geçmeden: aşağıdaki okumalar uzun sürebilir (391)
     try {
       await gzTaze();
       if (GZ.bekleyen && !sec.bu) hangisi = await gzBekleyenAl(); // sec.bu: yeni intikal beklerken bu intikalin dönüşü seçildi (560 yolaCik)
+      topluyor = !!gec && (await ucToplandi());
     } finally {
       CIKIS.hazir = 0;
     }
     if (watchId != null) return;
     if (!hangisi) return toast('Yeni intikalin güzergahı yüklenemedi. Yeniden "Yola çık"a basın.');
     if (PTS.length < 2) return yolaCik(); // bu arada başka telefonda silinmiş (155)
-    if (gec && hangisi === 'yok') Object.assign(sec, { gec: 1, yeni: gec.yeni });
+    if (gec && hangisi === 'yok') Object.assign(sec, { gec: !topluyor, yeni: gec.yeni });
   }
   if (!acilis) varisGeriAl();
   // biten intikalin üstüne aynı güzergahta yeni intikal: önceki ilerleme temizlenmeden başlatılırsa hiçbir şey işlemez (R2-08)
@@ -936,6 +940,7 @@ async function startStop(sec) {
   }
   if (!acilis) onIzKat(CS.alindi); // basılmadan önce gidilen yol (395)
   CS.sessizIlk = acilis && gecilen.size ? 1 : 0; // her açılışta "İntikal takibi başladı" bildirimi gidiyordu (v259)
+  CS.kalkHaber = 0;
   CS.ilkAday = 0;
   CS.onceki = null;
   CS.sonKabulT = 0;

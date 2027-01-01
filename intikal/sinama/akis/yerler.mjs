@@ -996,6 +996,21 @@ async function yolumdaBolumu(dunya, A) {
   await p.waitForFunction(() => document.querySelectorAll('.yer-isaret').length > 0, null, { timeout: 20000 });
   const S = await simgeler();
   dogrula(!S.some(x => /Karşı|Otoyol|Uzak/.test(x)) && S.some(x => /Örnek|Sahte/.test(x)), 'haritadaki simgeler: ' + S.join(', '));
+  // izleyen komutana yol geç gelse de yerler yolla birlikte çizilir: araç duruyor, harita kaymıyor, dakikalık bakış beklenmez
+  sunucu.dis.ayar.osrm = async url => {
+    await uyu(9000);
+    return { durum: 200, tur: 'application/json; charset=utf-8', govde: JSON.stringify(sunucu.dis._osrm(url)) };
+  };
+  const I = await telefon('I', {
+    hesap: hazirHesap(sunucu, kurulum, { profil: { ...KISILER.bolukKomutani, adi: 'Kenan' } }),
+    depo: { it_izle: 1 }
+  });
+  await I.page.waitForFunction(() => document.body.classList.contains('komutan') && sapmaYolVar(), null, { timeout: 60000 });
+  await I.page
+    .waitForFunction(() => document.querySelectorAll('.yer-isaret').length > 0, null, { timeout: 9000 })
+    .catch(() => dogrula(false, 'izleyen telefonda yol gelince yerler de gelmeli'));
+  sunucu.dis.ayar.osrm = 'sahte';
+  await I.page.close();
   // arama kutusunda tür ya da marka yazılınca da yalnız yolumuzdakiler çıkar; yolda yoksa yakındakiler, öyle olduğu yazılır
   await p.evaluate(() => document.getElementById('bYerAra').click());
   await p.waitForSelector('#ovAra.open');

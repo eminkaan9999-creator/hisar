@@ -29,8 +29,9 @@ function cikisAnlik(yas) {
     return null;
   }
 }
-// Bu telefon plandaki çıkıştan ayrılıp yol almış mı (yol kaydı 285: dönem orada başlamış, 3 km'den çok gidilmiş, arada durulmamış)
-const cikistanAyrildi = () => ykAyrildi(noktaYeri(0), 3000) > 0;
+// Bu telefon plandaki çıkıştan ayrılıp yol almış mı (yol kaydı 285: dönem orada başlamış, 3 km'den çok gidilmiş, arada durulmamış, yakındaki
+// toplanma yerinde beklenmemiş 395)
+const cikistanAyrildi = () => !onIzTopladi() && ykAyrildi(noktaYeri(0), 3000) > 0;
 // YÇN ile konum arasında hoş görülen fark (m). Kaba konumla konan çıkış, daha kesin konum gelince tam yerine oturur (iğne mavi noktanın
 // yanında kalmasın); kesin konumla ya da elle konan çıkış GPS oynadıkça yer değiştirmesin diye 50 m
 function cikisPay(k) {
@@ -423,12 +424,18 @@ function cikisUzak() {
   return d > Math.max(1500, k.dog) ? kmYaz(d) + ' uzakta' : '';
 }
 // Kullanıcı başka bir işteyken (bilgi notu ve çizelge dışında bir pencere, menü, haritadan yer seçme, yol tarifi, tekrar oynatma) çıkış
-// kendiliğinden taşınmaz
-function ycoMesgul() {
+// kendiliğinden taşınmaz. tarif: yol tarifi açık olsa da olur (395 sorusu, yönlendirme sürerken)
+function ycoMesgul(tarif) {
   const u = pencereUst(),
     B = document.body.classList;
   if (u && u.id !== 'ovNot' && u.id !== 'ovRapor') return true;
-  return (!u && $('cekmece').classList.contains('acik')) || B.contains('ytAcik') || B.contains('haritaSec') || TK.on || $('simOn').checked;
+  return (
+    (!u && $('cekmece').classList.contains('acik')) ||
+    (B.contains('ytAcik') && !tarif) ||
+    B.contains('haritaSec') ||
+    TK.on ||
+    $('simOn').checked
+  );
 }
 // k konumuna göre çıkışın kendiliğinden yapılacak işi (cikisKarar) ya da yoksa null
 function ycoIs(k) {

@@ -478,6 +478,15 @@ await bolum(
       C = yer(c, 'off ramp'),
       Y = yer(c, 'end of road'),
       T2 = yer(c, 'turn', 1);
+    // telefonda yüklü güzergahın yolunda, "Yola çık"a basılmadan gidiliyor: o da sorulur (395), ama yaklaşan dönüşün sözünün önüne geçmez
+    const soru = D.S.filter(x => /^İntikal daha başlatılmadı/.test(x.s)),
+      donus = D.S.filter(x => /^(Sağa|Sola|Göbekte|Sağdan|Ana yola|on iki numaralı|Yolun sonunda)/.test(x.s));
+    dogrula(soru.length >= 1 && soru.length <= 2, 'yola çıkıldığı bir iki kez sorulmalı: ' + JSON.stringify(soru));
+    dogrula(
+      soru.every(x => donus.every(y => y.m < x.m || y.m - x.m > 150)),
+      'soru, dönüşün sözünden hemen önce söylenmemeli: ' + JSON.stringify([soru, donus])
+    );
+    D.S = D.S.filter(x => !soru.includes(x));
     sozDenetle(D, [
       [/^Yol tarifi başladı\. .* dakika, yirmi yedi kilometre$/, null],
       [/^Yola çıkınca sola dönün\. Kocapınar Caddesi$/, yer(c, 'depart'), 0, 60],

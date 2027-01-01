@@ -911,7 +911,8 @@ function etiketAyikla() {
       ['gpsSerit', 'fAsist'].forEach(id => engel($(id)));
       document.querySelectorAll('.leaflet-marker-pane .hrt-arac>i').forEach(engel);
       // ana ekranda harita yalnız penceresinde görünür (562): adlar onun içinde kalır, açma simgesinin altına girmez
-      const kart = document.body.classList.contains('ev') ? $('evAc').getBoundingClientRect() : null;
+      const kart = document.body.classList.contains('ev') ? $('evAc').getBoundingClientRect() : null,
+        kap = $('mapw').getBoundingClientRect(); // sütunlu düzende adlar yandaki sütunun altına girmez
       if (kart) engel($('evAc').firstElementChild);
       /* hesap */
       const carp = (a, ben) =>
@@ -919,7 +920,7 @@ function etiketAyikla() {
           K.some(o => o !== ben && a.l < o.n.r + 1 && a.r > o.n.l - 1 && a.t < o.n.b + 1 && a.b > o.n.t - 1),
         ic = kart
           ? a => a.l >= kart.left + 4 && a.r <= kart.right - 4 && a.t >= kart.top + 2 && a.b <= kart.bottom - 2
-          : a => a.l >= 2 && a.r <= innerWidth - 2;
+          : a => a.l >= kap.left + 2 && a.r <= kap.right - 2;
       K.sort((a, b) => a.on - b.on || a.k - b.k).forEach(o => {
         const sag = { l: o.x + 14, r: o.x + 14 + o.w, t: o.y - 11, b: o.y - 11 + o.h },
           sol = { l: o.x - 14 - o.w, r: o.x - 14, t: sag.t, b: sag.b },

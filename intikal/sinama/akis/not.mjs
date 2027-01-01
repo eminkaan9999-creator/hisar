@@ -454,8 +454,6 @@ async function bicim(o) {
   const U = await uygulamaSun({ kok });
   o.kapanacak.push(U.kapat);
   yaz('   v220: ' + kok);
-  // yeni sürüm ölçümü konum göndermeden tablodan alır, saat sabitken tablonun yaşı hesaplanamaz: iki sürümde de yalnız hava modeli
-  o.dunya.sunucu.havaGozlem = { hata: 'sınama: yakında meydan ölçümü yok' };
   const K = kurulumUret({ kanalli: false, birlik: 'Sınama Taburu', noktalar: ORNEK_NOKTALAR }).cfg;
   // güzergâhın uzunluğu (biten intikalin ilerlemesi için): sahte yol tarifiyle hesaplanan, iki sürümde aynı
   const yokla = await o.sabitTelefon('yokla', o.dunya.url, { it_cfg: K });
@@ -1130,7 +1128,10 @@ async function ikiTelefon(o) {
   const dunyaKur2 = async (a, b) => {
     const K = kurulumUret({ noktalar: AKIS_NOKTALAR, iletisim: kopya(AKIS_BILGI) });
     kurulumTanit(o.dunya.sunucu, K);
-    const T = [await o.telefon(a, { depo: { it_cfg: kopya(K.cfg) } }), await o.telefon(b, { depo: { it_cfg: kopya(K.cfg) } })];
+    o.dunya.sunucu.anaKanalAyarla(K.kimlik.kanal); // sunucu tek kanala hizmet eder ve yalnız onaylı hesabı dinler
+    const ac = (ad, kisi) =>
+      o.telefon(ad, { depo: { it_cfg: kopya(K.cfg) }, hesap: hazirHesap(o.dunya.sunucu, K, { profil: { ...kisi, adi: ad } }) });
+    const T = [await ac(a, KISILER.surucu), await ac(b, KISILER.bolukKomutani)];
     const yazimlar = () =>
       o.dunya.sunucu
         .istekBul(k => k.kanal === K.kimlik.kanal && k.ek === 'g' && k.govde && k.govde.veri)
@@ -1187,7 +1188,7 @@ async function ikiTelefon(o) {
     const { T, yazimlar, sunucudaki } = await dunyaKur2('esA', 'esB');
     const [A, B] = T;
     // B'nin sunucuyla konuşması kesik (sayfa düzeyindeki yönlendirme ortak sahte sunucudan önce gelir)
-    const kesik = /\/(rest|functions)\/v1\/konum/;
+    const kesik = /\/intikal\/api\/konum/;
     const kes = r => r.abort('internetdisconnected');
     await B.page.route(kesik, kes);
     for (const t of T) await doldurAc(t);
@@ -1223,7 +1224,7 @@ async function ikiTelefon(o) {
       { T, yazimlar, sunucudaki } = await dunyaKur2('esC' + deneme, dAd);
     const [C, D] = T;
     // D'nin okuması hep "satır yok" döner (C'nin yazdığından önce okumuş gibi); yazması sunucuya gider
-    const okuma = /\/rest\/v1\/konum/;
+    const okuma = /\/intikal\/api\/konum\?/;
     const eski = r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
     await D.page.route(okuma, eski);
     for (const t of T) await doldurAc(t);

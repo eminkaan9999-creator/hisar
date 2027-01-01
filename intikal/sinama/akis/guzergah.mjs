@@ -8,10 +8,10 @@
 //   node sinama/akis/guzergah.mjs esitleme    iki telefon: eşitleme, açık düzenleyiciye gelen değişiklik, bozuk kayıtlar (R3b-09),
 //                                             çevrimdışı düzenleme ve bağlantı gelince gönderme, özel karakterli ad
 //   node sinama/akis/guzergah.mjs notkat      çekim dışında değişen güzergah, bu arada öbür telefonda doldurulan notu silmez (v260)
-//   node sinama/akis/guzergah.mjs gecis       sürüm geçişi: v220'nin yazdığı güzergah ve planı yeni sürüm okur, yeninin yazdığını v220 okur
+//   node sinama/akis/guzergah.mjs gecis       sürüm geçişi: önceki sürümün yazdığı güzergah ve planı yeni sürüm okur, yeninin yazdığını önceki okur
 //   node sinama/akis/guzergah.mjs plan        planlar: bugünkü güzergahtan plan, araç ve personel, arama, önizleme, kaydetme, dönüş planı,
 //                                             kaydedilmemiş plan, uygulama (yenilenme) ve silme
-//   node sinama/akis/guzergah.mjs hava        hava kutusu: hata, veri, eski veri, DOM'a gereksiz yazım yok, ayrıntı, elle yağış, v220 metni,
+//   node sinama/akis/guzergah.mjs hava        hava kutusu: hata, veri, eski veri, DOM'a gereksiz yazım yok, ayrıntı, elle yağış, önceki sürümün metni,
 //                                             gün ışığı, güzergahta hava (varış saatine göre; risk, hata, yeniden deneme)
 //   node sinama/akis/guzergah.mjs dur         durdurma uyarısı: kritik pencere (üstte, geri/Esc ile kapanmaz), mesajlar, şeritten ayrıntı,
 //                                             dikkat düzeyi, hava düzelince
@@ -36,7 +36,7 @@
 //                                             konvoya katılmak hatasızdır
 //   node sinama/akis/guzergah.mjs plansil     planları silme: karttan, "Hepsini sil", çekim yokken, başkasınınki; silinen geri gelmez
 //   node sinama/akis/guzergah.mjs plankopya   kendiliğinden kaydedilen kopya güzergahla birlikte silinir, elle kaydedilen durur
-//   seçenekler: --v220=<içinde intikal/index.html olan v220 kökü> (ya da HISAR_V220)   --kok=<sınanan kök>
+//   seçenekler: --onceki=<içinde intikal/index.html olan önceki sürüm kökü> (ya da HISAR_ONCEKI)   --kok=<sınanan kök>
 //               --ekran=<ekran görüntüsü klasörü> (varsayılan sinama/akis/cikti/guzergah/ekran)   --gor (tarayıcıyı görünür aç)
 //
 // Ekran görüntüleri her durumda iki boyutta alınır (390×844 ve 360×640, CSS pikseliyle): <ekran>-<durum>-<genişlik>.png.
@@ -164,14 +164,14 @@ function gYaz(sunucu, K, veri) {
  * Çevrimdışı benzetimi: tarayıcının çevrimdışı kipi (navigator.onLine, online/offline olayları) ve sunucuya giden isteklerin
  * kesilmesi (sahte sunucu istekleri yönlendirmeyle yanıtladığı için çevrimdışı kip tek başına onları durdurmaz).
  */
-const SB_ADRES = /^https:\/\/[a-z0-9-]+\.supabase\.co\//i;
-const SB_KES = r => r.abort('internetdisconnected');
+const SUNUCU = /^https:\/\/depo\.hisar2024\.com\//;
+const SUNUCU_KES = r => r.abort('internetdisconnected');
 async function cevrimdisi(t, acik) {
   if (acik) {
-    await t.context.route(SB_ADRES, SB_KES);
+    await t.context.route(SUNUCU, SUNUCU_KES);
     await t.context.setOffline(true);
   } else {
-    await t.context.unroute(SB_ADRES, SB_KES);
+    await t.context.unroute(SUNUCU, SUNUCU_KES);
     await t.context.setOffline(false);
   }
 }
@@ -788,13 +788,13 @@ async function esitleme(o) {
   await o.kapat(B);
 }
 
-// ─────────────────────────────────────────── 3) sürüm geçişi (v220 ↔ yeni) ───────────────────────────────────────────
+// ─────────────────────────────────────────── 3) sürüm geçişi (önceki sürüm ↔ yeni) ───────────────────────────────────────────
 
-function v220Koku() {
-  const adaylar = [arg('v220'), process.env.HISAR_V220];
-  for (let d = BURASI, i = 0; i < 8; i++, d = path.dirname(d)) adaylar.push(path.join(d, 'v220', 'hisar'));
-  for (const a of adaylar) if (a && fs.existsSync(path.join(a, 'intikal', 'index.html'))) return path.resolve(a);
-  return null;
+/* Önceki sürümün kopyası: güncellenmemiş telefonlar aynı konvoyda. Eski sunucu kapanınca (1 Ocak 2027) v220 ile karşılaştırma bitti: o
+   sürüm yalnız eski sunucuyu bilir */
+function oncekiKoku() {
+  const a = [arg('onceki'), process.env.HISAR_ONCEKI].find(x => x && fs.existsSync(path.join(x, 'intikal', 'index.html')));
+  return a ? path.resolve(a) : null;
 }
 
 /* Çekim dışındaki telefon güzergahı değiştirirken bilgi notu öbür telefonda dolduruluyor (v260): bağlanan telefon eski notunu yazmaz. Önce yalnız
@@ -872,17 +872,25 @@ async function notkat(o) {
 }
 
 async function gecis(o) {
-  const kok = v220Koku();
+  const kok = oncekiKoku();
   if (!kok) {
-    o.atlanan.push('gecis: v220 kopyası bulunamadı (--v220=<kök> ya da HISAR_V220 verin)');
-    yaz('   ATLANDI: v220 kopyası bulunamadı');
+    o.atlanan.push('gecis: önceki sürümün kopyası yok (--onceki=<kök>)');
+    yaz('   ATLANDI: önceki sürümün kopyası yok (--onceki=<kök>)');
     return;
   }
   const U = await uygulamaSun({ kok });
   o.kapanacak.push(U.kapat);
   const K = o.kurulumYeni();
   const Y = await o.telefon('gecis-yeni', K, { profil: KISILER.kurucu, kurucu: true });
-  // yeni sürüm güzergahı değiştirir
+  const V = await o.telefon('onceki-gecis', K, { profil: KISILER.muhabere, yetkili: true, url: U.url });
+  const surum = await V.page.evaluate(() => (document.documentElement.innerHTML.match(/const SURUM=(\d+);/) || [])[1]);
+  const ayni = async (t, P, ne) => {
+    await donus(t);
+    await bekle(async () => JSON.stringify(await depoP(t)) === JSON.stringify(P), { zamanAsimi: 25000, aciklama: ne });
+    await duzenleyiciAc(t);
+    dogrula(JSON.stringify(await listeAdlari(t)) === JSON.stringify(adlar(P)), ne + ' (düzenleyicide)');
+  };
+  // yeni sürüm güzergahı değiştirir, önceki sürüm okur
   await duzenleyiciAc(Y);
   await Y.page.fill('#dzAra', 'Bozyaka');
   await Y.page.press('#dzAra', 'Enter');
@@ -891,137 +899,86 @@ async function gecis(o) {
   await Y.page.click('#dzKaydet');
   await toastBekle(Y, /bütün telefonlara gönderildi/, ts);
   const PY = await depoP(Y);
+  await ayni(V, PY, 'önceki sürüm yeni sürümün güzergahını okumalı');
+  adim('yeni sürümün yazdığı güzergahı önceki sürüm (' + surum + ') okudu (' + PY.length + ' nokta; düzenleyicisinde aynı liste)');
 
-  // v220 telefonu yeninin yazdığını okur
-  const V = await o.telefon('v220-gecis', K, { profil: KISILER.muhabere, yetkili: true, url: U.url });
-  await bekle(async () => JSON.stringify(await depoP(V)) === JSON.stringify(PY), {
-    zamanAsimi: 25000,
-    aciklama: 'v220 yeni sürümün güzergahını okumadı'
-  });
-  const isaretSay = () => V.page.evaluate(() => document.querySelectorAll('.leaflet-marker-icon').length);
-  await bekle(async () => (await isaretSay()) >= 2, { zamanAsimi: 20000, aciklama: 'v220 haritası çizilmedi (' + PY.length + ' nokta)' });
-  // v220 düzenleyicisi de aynı listeyi gösterir (v220 arayüzü: .dzS satırları, .dzAd ad kutusu)
-  await V.page.evaluate(() => document.getElementById('bDuzenle').click());
-  await V.page.waitForSelector('#ovDz.open #dzListe .dzS');
-  dogrula(
-    JSON.stringify(await V.page.$$eval('#dzListe .dzS .dzAd', L => L.map(x => x.value))) === JSON.stringify(adlar(PY)),
-    'v220 düzenleyicisi yeni sürümün güzergahını göstermeli'
-  );
-  adim('yeni sürümün yazdığı güzergahı v220 okudu (' + PY.length + ' nokta; v220 düzenleyicisinde aynı liste)');
-
-  // v220 güzergahı kendi düzenleyicisiyle değiştirir (ad + silme + kaydet), yeni sürüm okur
-  await V.page.fill('#dzListe .dzS[data-i="1"] .dzAd', 'Akpınar (v220)');
-  await V.page.click('#dzListe .dzS[data-i="' + (PY.length - 2) + '"] .dzSil');
+  // önceki sürüm kendi düzenleyicisiyle değiştirir, yeni sürüm okur
+  await V.page.fill('#dzListe .gzr-ad[data-i="1"]', 'Akpınar Batı');
+  ts = await toastSay(V);
   await V.page.click('#dzKaydet');
-  await V.page.waitForFunction(() => !document.getElementById('ovDz').classList.contains('open'), null, { timeout: 20000 });
+  await toastBekle(V, /bütün telefonlara gönderildi/, ts);
   const PV = await depoP(V);
-  dogrula(PV.length === PY.length - 1 && PV[1][2] === 'Akpınar (v220)', 'v220 güzergahı kaydetmeli: ' + adlar(PV));
-  await o.sunucu.bekle(() => JSON.stringify(gSatir(o.sunucu, K).pts) === JSON.stringify(PV), { aciklama: 'v220 güzergahı göndermedi' });
-  ts = await toastSay(Y);
-  await donus(Y);
-  await toastBekle(Y, /yeni hâli yüklendi/, ts);
-  dogrula(JSON.stringify(await depoP(Y)) === JSON.stringify(PV), 'yeni sürüm v220nin güzergahını aynen almalı');
-  await duzenleyiciAc(Y);
-  dogrula(JSON.stringify(await listeAdlari(Y)) === JSON.stringify(adlar(PV)), 'düzenleyici v220nin güzergahını göstermeli');
+  dogrula(PV.length === PY.length && PV[1][2] === 'Akpınar Batı', 'önceki sürüm güzergahı kaydetmeli: ' + adlar(PV));
+  await ayni(Y, PV, 'yeni sürüm önceki sürümün güzergahını okumalı');
   await anaEkran(Y);
-  adim('v220nin kendi düzenleyicisiyle yazdığı güzergahı yeni sürüm okudu');
+  adim('önceki sürümün kendi düzenleyicisiyle yazdığı güzergahı yeni sürüm okudu');
 
-  // planlar: v220 kendi plan penceresiyle plan yazar → yeni sürüm listeler, açar, düzenleyip kaydeder → v220 açıp okur
-  await V.page.evaluate(() => plAc());
-  await V.page.waitForSelector('#ovPlan.open #plYeniB');
-  await V.page.click('#plYeniB');
+  // planlar: önceki sürüm yazar → yeni sürüm listeler, açar, değiştirip kaydeder → önceki sürüm açıp okur
+  const planAc = async t => {
+    await duzenleyiciAc(t);
+    await t.page.click('#dzPlanB');
+    await pencereBekle(t, 'ovPlan');
+  };
+  const planKart = async (t, id, ad, ozet) => {
+    await planAc(t);
+    const k = t.page.locator('#plIc article.kart[data-id="' + id + '"]');
+    await k.waitFor({ timeout: 20000 });
+    const m = await k.textContent();
+    dogrula(m.includes(ad) && m.includes(ozet), t.ad + ': plan listede özetiyle görünmeli: ' + m);
+    await k.locator('[data-is="plAcB"]').click();
+    await t.page.waitForSelector('#plAd');
+  };
+  const planKaydet = async t => {
+    const n = await toastSay(t);
+    await t.page.click('[data-is="plKaydet"]');
+    await toastBekle(t, /^Plan kaydedildi/, n);
+  };
+  const alan = (t, f) => t.page.inputValue('[data-f="' + f + '"][data-i="0"]');
+  await planAc(V);
+  await V.page.click('[data-is="plAkKay"]');
   await V.page.waitForSelector('#plAd');
   await V.page.fill('#plAd', 'Eski sürüm planı');
   await V.page.fill('#plOlay', 'Sınama intikali');
-  await V.page.evaluate(() => {
-    plNoktaEkle([39.7079, 34.4588], 'Çınarlı');
-    plNoktaEkle([39.6452, 34.1576], 'Akpınar');
-    plNoktaEkle([39.9004, 32.8322], 'Güneşli');
-  });
-  await V.page.waitForFunction(() => document.querySelectorAll('#plNok .dzS').length === 3);
   await V.page.click('#plAracEkle');
-  await V.page.waitForSelector('#plAr .plA[data-i="0"]');
-  // v220 imleci 50 ms sonra plaka kutusuna taşır: o sırada doldurulan başka kutunun yazısı plakaya gidiyordu
-  await V.page.waitForFunction(() => document.activeElement && document.activeElement.dataset.f === 'plaka');
-  const va = '#plAr .plA[data-i="0"] ';
-  await V.page.fill(va + '[data-f="plaka"]', '06 SNM 202');
-  await V.page.selectOption(va + 'select[data-f="tip"]', 'Kamyon');
-  await V.page.fill(va + '[data-f="kom"]', 'Çvş. Emre YILDIZ');
-  await V.page.fill(va + '[data-f="tel"]', '0500 000 00 03');
-  await V.page.fill(va + '[data-f="asb"]', '1');
-  await V.page.fill(va + '[data-f="er"]', '8');
-  const pSay0 = o.sunucu.satirlar(K.kimlik.kanal, 'p').length;
-  await V.page.click('#plKaydetB');
-  await o.sunucu.bekle(() => o.sunucu.satirlar(K.kimlik.kanal, 'p').length > pSay0, {
-    zamanAsimi: 20000,
-    aciklama: 'v220 planı kaydetmedi'
-  });
-  const vSatir = o.sunucu
+  await V.page.waitForSelector('.plan-arac[data-i="0"]');
+  await V.page.fill('[data-f="plaka"][data-i="0"]', '06 SNM 202');
+  await V.page.selectOption('select[data-f="tip"][data-i="0"]', 'Kamyon');
+  await V.page.fill('[data-f="kom"][data-i="0"]', 'Çvş. Emre YILDIZ');
+  await V.page.fill('[data-f="asb"][data-i="0"]', '1');
+  await V.page.fill('[data-f="er"][data-i="0"]', '8');
+  await planKaydet(V);
+  const satir = o.sunucu
     .satirlar(K.kimlik.kanal, 'p')
-    .map(x => ({ ek: x.ek, p: satirCoz(K, x.veri) }))
-    .find(x => x.p.ad === 'Eski sürüm planı');
-  dogrula(vSatir, 'v220 planı sunucuda olmalı');
-  const planId = vSatir.p.id;
-  await duzenleyiciAc(Y);
-  await Y.page.click('#dzPlanB');
-  await pencereBekle(Y, 'ovPlan');
-  const kart = Y.page.locator('#plIc article.kart[data-id="' + planId + '"]');
-  await kart.waitFor({ timeout: 20000 });
-  dogrula(
-    /Eski sürüm planı/.test(await kart.textContent()) && /3 nokta · 1 araç · 9 personel/.test(await kart.textContent()),
-    'v220 planı listede özetiyle görünmeli: ' + (await kart.textContent())
-  );
-  await kart.locator('[data-is="plAcB"]').click();
-  await Y.page.waitForSelector('#plAd');
-  dogrula(JSON.stringify(await listeAdlari(Y, '#plNok')) === '["Çınarlı","Akpınar","Güneşli"]', 'plan noktaları okunmalı');
-  dogrula(
-    (await Y.page.inputValue('[data-f="plaka"][data-i="0"]')) === '06 SNM 202' &&
-      (await Y.page.inputValue('select[data-f="tip"][data-i="0"]')) === 'Kamyon',
-    'araç bilgisi okunmalı'
-  );
-  dogrula(
-    (await Y.page.inputValue('[data-f="asb"][data-i="0"]')) === '1' && (await Y.page.inputValue('[data-f="er"][data-i="0"]')) === '8',
-    'personel sayıları okunmalı'
-  );
+    .map(x => satirCoz(K, x.veri))
+    .find(x => x.ad === 'Eski sürüm planı');
+  dogrula(satir, 'önceki sürümün planı sunucuda olmalı');
+  await planKart(Y, satir.id, 'Eski sürüm planı', PV.length + ' nokta · 1 araç · 9 personel');
+  dogrula(JSON.stringify(await listeAdlari(Y, '#plNok')) === JSON.stringify(adlar(PV)), 'plan noktaları okunmalı');
+  dogrula((await alan(Y, 'plaka')) === '06 SNM 202' && (await alan(Y, 'tip')) === 'Kamyon', 'araç bilgisi okunmalı');
+  dogrula((await alan(Y, 'asb')) === '1' && (await alan(Y, 'er')) === '8', 'personel sayıları okunmalı');
   dogrula((await Y.page.inputValue('#plOlay')) === 'Sınama intikali', 'intikalin konusu okunmalı');
   await Y.page.fill('#plAd', 'Yeni sürümde düzenlendi');
   await Y.page.fill('[data-f="er"][data-i="0"]', '10');
-  ts = await toastSay(Y);
-  await Y.page.click('[data-is="plKaydet"]');
-  await toastBekle(Y, /^Plan kaydedildi/, ts);
-  const yp = satirCoz(K, o.sunucu.satir(K.kimlik.kanal, 'p' + planId).veri);
+  await planKaydet(Y);
+  const yp = satirCoz(K, o.sunucu.satir(K.kimlik.kanal, 'p' + satir.id).veri);
   dogrula(
     yp.ad === 'Yeni sürümde düzenlendi' &&
       yp.a[0].er === '10' &&
       yp.a[0].asb === '1' &&
       yp.a[0].tip === 'Kamyon' &&
-      yp.n.length === 3 &&
+      yp.n.length === PV.length &&
       yp.s === 2 &&
       yp.olay === 'Sınama intikali' &&
-      yp.id === planId,
-    'yeni sürüm planı v220 biçiminde yazmalı (sayılar yazı olarak korunur): ' + JSON.stringify(yp)
+      yp.id === satir.id,
+    'yeni sürüm planı eski biçimde yazmalı (sayılar yazı olarak korunur): ' + JSON.stringify(yp)
   );
-  // v220 kendi penceresinde okur
-  await V.page.evaluate(() => plAc());
-  const vKart = V.page.locator('#plIc .plK[data-id="' + planId + '"]');
-  await vKart.waitFor({ timeout: 20000 });
-  await V.page.waitForFunction(
-    id => /Yeni sürümde düzenlendi/.test(document.querySelector('#plIc .plK[data-id="' + id + '"]').textContent),
-    planId,
-    { timeout: 20000 }
-  );
-  dogrula(/3 nokta · 1 araç · 11 personel/.test(await vKart.textContent()), 'v220 listesinde özet: ' + (await vKart.textContent()));
-  await vKart.locator('[data-x="ac"]').click();
-  await V.page.waitForSelector('#plAd');
+  await anaEkran(V);
+  await planKart(V, satir.id, 'Yeni sürümde düzenlendi', PV.length + ' nokta · 1 araç · 11 personel');
   dogrula(
-    (await V.page.inputValue('#plAd')) === 'Yeni sürümde düzenlendi' &&
-      (await V.page.inputValue(va + '[data-f="er"]')) === '10' &&
-      (await V.page.inputValue(va + 'select[data-f="tip"]')) === 'Kamyon' &&
-      (await V.page.inputValue('#plOlay')) === 'Sınama intikali',
-    'v220 yeni sürümün kaydettiği planı açabilmeli'
+    (await alan(V, 'er')) === '10' && (await alan(V, 'tip')) === 'Kamyon' && (await V.page.inputValue('#plOlay')) === 'Sınama intikali',
+    'önceki sürüm yeni sürümün kaydettiği planı açabilmeli'
   );
-  adim('plan: v220 yazdı → yeni listeledi, açtı, kaydetti → v220 açıp okudu (ad, araç, personel, konu korundu)');
-  // v220 telefonunun hataları yalnız bildirilir
+  adim('plan: önceki sürüm yazdı → yeni listeledi, açtı, kaydetti → önceki açıp okudu (ad, araç, personel, konu korundu)');
   await o.kapat(V);
   await o.kapat(Y);
 }
@@ -1247,20 +1204,23 @@ async function hava(o) {
   dogrula(dokunus === 0, 'aynı veriyle yeniden yazımda DOM değişmemeli (' + dokunus + ' değişiklik)');
   adim("aynı veriyle yeniden yazım DOM'a dokunmadı");
 
-  // v220 ile aynı metin (görsel/sohbet bunu kullanır): aynı yer, aynı sahte hava
-  const kok = v220Koku();
+  // önceki sürümle aynı metin (görsel/sohbet bunu kullanır): aynı yer, aynı sahte hava
+  const kok = oncekiKoku();
   if (kok) {
     const U = await uygulamaSun({ kok });
     o.kapanacak.push(U.kapat);
-    const V = await o.telefon('v220-hava', K, { profil: KISILER.muhabere, yetkili: true, url: U.url });
+    const V = await o.telefon('onceki-hava', K, { profil: KISILER.muhabere, yetkili: true, url: U.url });
     await V.page.waitForFunction(() => /Ölçüm: /.test(document.getElementById('hava').dataset.metin || ''), null, { timeout: 30000 });
     const sade = s => s.replace(/Kontrol \d\d\.\d\d/, 'Kontrol ss.dd').replace(/, \d+ dk önce/, ', N dk önce');
     const mv = await V.page.getAttribute('#hava', 'data-metin'),
       my = await p.getAttribute('#hava', 'data-metin');
-    dogrula(sade(mv) === sade(my), 'hava metni v220 ile aynı olmalı:\n v220: ' + JSON.stringify(mv) + '\n yeni: ' + JSON.stringify(my));
+    dogrula(
+      sade(mv) === sade(my),
+      'hava metni önceki sürümle aynı olmalı:\n önceki: ' + JSON.stringify(mv) + '\n yeni: ' + JSON.stringify(my)
+    );
     await o.kapat(V);
-    adim('hava metni v220 ile aynı: ' + JSON.stringify(my.split('\n')[0]));
-  } else o.atlanan.push('hava: v220 karşılaştırması atlandı (kopya yok)');
+    adim('hava metni önceki sürümle aynı: ' + JSON.stringify(my.split('\n')[0]));
+  } else o.atlanan.push('hava: önceki sürümle karşılaştırma atlandı (--onceki=<kök>)');
 
   // ayrıntı ve elle yağış (3 saat geçerli; bilgi notuna yazılır)
   await p.click('#hava .hava-ozet');
@@ -1423,10 +1383,8 @@ function mesajlar(sunucu, K) {
 async function dur(o) {
   const K = o.kurulumYeni();
   const dis = o.sunucu.dis;
-  const eskiGozlem = o.sunucu.havaGozlem,
-    eskiMeydan = o.sunucu.meydanlar;
-  o.sunucu.havaGozlem = { hata: 'sınama: yakında meydan ölçümü yok' }; // yalnız hava modeli: değerlendirme modelin görüşüyle yapılır
-  o.sunucu.meydanlar = [];
+  const eskiMeydan = o.sunucu.meydanlar;
+  o.sunucu.meydanlar = []; // yalnız hava modeli: değerlendirme modelin görüşüyle yapılır
   dis.hava = { sicaklik: 4, kod: 45, yagis: 0, kar: 0, gorus: 150, ruzgar: 10 };
   const D = await o.telefon('dur', K, { profil: KISILER.kurucu, kurucu: true, saat: true });
   // hava zamanlayıcısının bir sonraki turu: 5 dakika ileri (hava en çok 4,5 dakikada bir alınır)
@@ -1583,7 +1541,6 @@ async function dur(o) {
     dis.ayar.hava = 'sahte';
     adim('güzergah silinince hava şeridi kalktı');
   } finally {
-    o.sunucu.havaGozlem = eskiGozlem;
     o.sunucu.meydanlar = eskiMeydan;
     dis.hava = { sicaklik: 12, kod: 2, yagis: 0, kar: 0, gorus: 24140, ruzgar: 9 };
     dis.ayar.hava = 'sahte';
@@ -1941,7 +1898,7 @@ async function iki(o) {
   adim('güzergahı alınamayan konvoyun yeri gösterildi; biten intikal yarınki planın yerine geçmedi');
 
   // çekim yokken "Yola çık": bekleyen plan telefondaki kaydından yüklenir (uygulama arada kapanıp açılsa da)
-  await A.context.route(SB_ADRES, SB_KES);
+  await A.context.route(SUNUCU, SUNUCU_KES);
   await A.git();
   await anaEkran(A);
   ts = await toastSay(A);
@@ -1955,7 +1912,7 @@ async function iki(o) {
     JSON.stringify(adlar(await depoP(A)).slice(1)) === JSON.stringify(adlar(satirG.pts).slice(1)),
     'çekim yokken de yeni intikal başlamalı'
   );
-  await A.context.unroute(SB_ADRES, SB_KES);
+  await A.context.unroute(SUNUCU, SUNUCU_KES);
   await takipDurdur(A);
   await o.kapat(A);
   adim('çekim yokken "Yola çık": bekleyen plan telefondaki kaydından yüklendi');
@@ -3665,7 +3622,7 @@ const BOLUMLER = {
   duzen: { aciklama: 'düzenleyici: arama, ekleme, ad, silme, sıralama, kaydetme, taslak, haritadan seçme, onay', kos: duzen },
   esitleme: { aciklama: 'iki telefon: eşitleme, uzak değişiklik, bozuk kayıt, çevrimdışı, özel karakter', kos: esitleme },
   notkat: { aciklama: 'bir telefon çekim dışında güzergahı değiştirir, öbürü bilgi notunu doldurur (v260)', kos: notkat },
-  gecis: { aciklama: 'sürüm geçişi: v220 ↔ yeni (güzergah ve plan)', kos: gecis },
+  gecis: { aciklama: 'sürüm geçişi: önceki sürüm ↔ yeni (güzergah ve plan)', kos: gecis },
   plan: { aciklama: 'planlar: oluştur, kaydet, dönüş, taslak, haritadan, uygula, sil', kos: plan },
   hava: { aciklama: 'hava kutusu, ayrıntı, elle yağış, gün ışığı, güzergahta hava', kos: hava },
   dur: { aciklama: 'durdurma uyarısı: kritik pencere, mesajlar, şerit, dikkat', kos: dur },
@@ -3732,10 +3689,10 @@ async function main() {
       await t.git();
       return t;
     },
-    /** Telefonu kapatır; sınanan sürümün sayfa hataları toplanır (v220 hataları yalnız bildirilir). */
+    /** Telefonu kapatır; sınanan sürümün sayfa hataları toplanır (önceki sürümünkiler yalnız bildirilir). */
     async kapat(t) {
       const h = t.hatalar();
-      if (h.length) (t.ad.startsWith('v220') ? o.atlanan : o.hatalar).push(t.ad + ': ' + h.join(' | ').slice(0, 600));
+      if (h.length) (t.ad.startsWith('onceki') ? o.atlanan : o.hatalar).push(t.ad + ': ' + h.join(' | ').slice(0, 600));
       o.telefonlar = o.telefonlar.filter(x => x !== t);
       await t.kapat();
     }

@@ -28,13 +28,13 @@ async function hesapDurumKontrol(sessiz) {
   const h = store.get('it_hesap');
   if (!h || h.c !== h0.c) return; // çıkış yarışı: bu arada çıkış yapıldı ya da başka hesapla girildi
   if (!j || j.hata) {
-    if (SN.kendi && j && j.oturum === 0) snOturumDustu(); // oturumsuz hiçbir veri gelmez: şifre bir kez sorulur (015)
+    if (j && j.oturum === 0) snOturumDustu(); // oturumsuz hiçbir veri gelmez: şifre bir kez sorulur (015)
     if (!sessiz) toast((j && j.hata) || 'Durum alınamadı; bağlantıyı kontrol edin');
     return;
   }
   snDurum(j);
   HS_SON = Date.now();
-  if (j.yok) return hesapYokGeldi(h, !!j.sil && SN.kendi);
+  if (j.yok) return hesapYokGeldi(h, !!j.sil);
   HS_YOK = null;
   const onceVar = hesapVar(),
     once = h.onay;
@@ -76,8 +76,8 @@ async function hesapDurumKontrol(sessiz) {
     if (!sessiz) toast('Hesabınız onaylı');
   }
 }
-/* Sunucu hesabı tanımadı: yalnız 30 sn arayla ikinci kez söylenirse ve konum gönderilmiyorsa yereldeki hesap silinir. silindi: kendi sunucumuz
-   hesabın bir yetkilice silindiğini söylüyor; telefondaki bütün bilgiler hemen silinir */
+/* Sunucu hesabı tanımadı: yalnız 30 sn arayla ikinci kez söylenirse ve konum gönderilmiyorsa yereldeki hesap silinir. silindi: sunucu, hesabın
+   bir yetkilice silindiğini söylüyor; telefondaki bütün bilgiler hemen silinir */
 function hesapYokGeldi(h, silindi) {
   if (silindi) return paylasimBitir(true).then(() => hesapAyni(h.c) && telefonTemizle({ ad: adDuzelt(h.ad), ne: 'silindi' }));
   const t = Date.now();

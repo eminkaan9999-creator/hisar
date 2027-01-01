@@ -1,6 +1,4 @@
 // ---- Telefona bildirim (Web Push) ----
-// Eski sunucunun bildirim anahtarı; kendi sunucumuzda anahtar hesap durumuyla gelir (015 snDurum, it_bildAn)
-const VAPID = 'BAYxhdMQEqDvD3VHqWLTi9L5SfR93Dv_QKIGGV-vw2-S7yyNPqJ6Zo3vBZu44a_aeNDXyXhiWwBpWXqlK-hYibA';
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 /* Canlı durumu sunucudaki konum satırına yazar. 10 sn zaman aşımı; yanıt denetlenir (R3-10): 429'da yayın 5 dakika seyrekleşir.
    Başarıda true döner. */
@@ -187,11 +185,15 @@ async function bildirimAc(sessiz) {
     }
     const reg = await navigator.serviceWorker.ready;
     const ub = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), c => c.charCodeAt(0));
-    // abonelik bir sunucu anahtarına bağlıdır: sunucu değiştiyse eskisi bırakılır, yenisi alınır (015)
-    const an = SN.kendi ? store.get('it_bildAn') : VAPID;
-    if (!an) return; // anahtar hesap durumuyla gelir, gelince yeniden denenir (snDurum)
+    // abonelik sunucunun anahtarına bağlıdır; anahtar hesap durumuyla gelir, gelince yeniden denenir (015 snDurum)
+    const an = store.get('it_bildAn');
+    if (!an) {
+      if (!sessiz) toast('Bağlantı gelince bildirimler kendiliğinden açılır');
+      return;
+    }
     let sub = await reg.pushManager.getSubscription();
-    if (sub && (store.get('it_pushAn') || VAPID) !== an) {
+    // başka anahtarla kurulmuş abonelik (eski sunucudan kalan) bırakılır, yenisi alınır
+    if (sub && store.get('it_pushAn') !== an) {
       await sub.unsubscribe();
       sub = null;
     }
@@ -201,29 +203,16 @@ async function bildirimAc(sessiz) {
     }
     const j = sub.toJSON(),
       k = await pushKimlik();
-    if (SN.kendi) await snBildAnahtar(); // gelen bildirimi açacak anahtar hizmet işçisine
-    const r = SN.kendi
-      ? await snIste('bildir', {
-          govde: { kanal: k.kanal, jeton: k.jeton, abone: 1, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }
-        })
-      : await snEskiAbone({ kanal: k.kanal, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
-    if (!SN.kendi && r.ok && store.get('it_pushEp') === j.endpoint && !bildirimAc.yeni) {
-      // sunucu bu aboneliği silmiş (itme servisi "geçersiz" demiş): eskisi bırakılıp yenisi alınır, hesaba yeniden bağlanır
-      bildirimAc.yeni = 1;
-      store.del('it_aboneC');
-      store.del('it_pushEp');
-      await sub.unsubscribe();
-      return bildirimAc(sessiz);
-    }
-    bildirimAc.yeni = 0;
-    if (r.ok || r.status === 409) {
+    await snBildAnahtar(); // gelen bildirimi açacak anahtar hizmet işçisine
+    // sunucu aboneliği oturumun hesabına bağlar: kişiye özel bildirim o telefona gider
+    const r = await snIste('bildir', {
+      govde: { kanal: k.kanal, jeton: k.jeton, abone: 1, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }
+    });
+    if (r.ok) {
       store.set('it_push', (CFG && CFG.c).t);
       store.set('it_pushEp', j.endpoint);
       store.set('it_pushT', Date.now());
       if (!sessiz) toast('Bildirimler açık');
-      try {
-        aboneBagla();
-      } catch (_) {}
     } else if (!sessiz) toast('Bildirim kaydı yapılamadı, tekrar deneyin');
   } catch (e) {
     if (!sessiz) toast('Bildirim açılamadı: ' + (e.message || e));
@@ -407,7 +396,7 @@ async function uzakIsle(txt, sunucuT, al) {
     return;
   }
   if (!CS.izle && !al) return;
-  // aynı yayın iki kanaldan (Supabase + ntfy) gelebilir; sunucuya göre daha eski yayın işlenmez
+  // aynı yayın iki kanaldan (sunucu + ntfy) gelebilir; sunucuya göre daha eski yayın işlenmez
   const kim = (o.sc || '') + '|' + (o.cid || '') + '|' + o.t;
   if (kim === CS.uzakKim) return;
   if (st && CS.uzakST && st < CS.uzakST - 1000) return;

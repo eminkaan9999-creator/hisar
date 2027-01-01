@@ -329,11 +329,10 @@ async function hesapTuret(ad, km) {
 }
 // Kurulum kodu olmadan çalışan "kur" işlevine istek gönderir; ağ hatasında hata fırlatır
 async function hesapKurIstek(govde) {
-  const kendi = await snGirisKendi(),
-    r = await snIste('kur', { govde: kendi ? Object.assign({ kanal: VARS_KANAL }, govde) : govde, kendi, ms: 40000 });
+  const r = await snIste('kur', { govde: Object.assign({ kanal: VARS_KANAL }, govde), ms: 40000 });
   return r.json().catch(() => ({ hata: 'Sunucu yanıt vermedi; biraz sonra yeniden deneyin.' }));
 }
-/* Girişle gelen kurulum: kendi sunucumuzdan hesabın anahtarıyla sarılı gelir (015 snKurulumAc), eski sunucudan kısa kodla.
+/* Girişle gelen kurulum hesabın anahtarıyla sarılıdır (015 snKurulumAc); eski hesabın sarılı kopyası daha yazılmamışsa kısa kodla gelir.
    anahtar: şifreden türeyen, gizli anahtarı açan AES anahtarı (hesapTuret .sar) */
 async function hesapKurulumAl(j, anahtar) {
   if (!j.sar) return kisaLinkYukle(j.kod);
@@ -459,15 +458,9 @@ async function hesapGonder(islem, ad, girisAd, profil, yenidenAd, km) {
       hesapIslem('giris', null, km);
     };
   }
-  let kendi = await snGirisKendi(),
-    r = await snIste('hesap', { govde, kendi, ms: 40000 }),
+  const r = await snIste('hesap', { govde, ms: 40000 }),
     j = (await r.json().catch(() => 0)) || {};
-  if (kendi && !SN.kendi && r.status === 403 && j.hata === 'Yetkisiz') {
-    // kendi sunucumuz yalnız birliğin ana kurulumuna bakar: başka kurulumun hesabı eski sunucudadır
-    kendi = false;
-    r = await snIste('hesap', { govde, ms: 40000 });
-    j = (await r.json().catch(() => 0)) || {};
-  }
+  if (r.status === 403 && j.hata === 'Yetkisiz') return yabanciKurulum;
   if (j && j.yeniden && islem === 'giris' && j.yeniden !== yenidenAd) return () => hesapIslem('giris', j.yeniden, km);
   if (rutbesiz(j)) return () => hesapIslem('giris', rutbesiz(j), km);
   if (!r.ok || !j || !j.c)
@@ -501,7 +494,6 @@ async function hesapGonder(islem, ad, girisAd, profil, yenidenAd, km) {
   };
   store.set('it_hesap', hesap);
   if (j.oturum) store.set('it_oturum', j.oturum);
-  if (kendi) snGecildi(); // hesap artık kendi sunucumuzda (015)
   HS_RED = '';
   HS_YOK = null;
   KB = null;
@@ -514,6 +506,22 @@ async function hesapGonder(islem, ad, girisAd, profil, yenidenAd, km) {
   pencereKapat('ovHesap');
   toast((kayit ? 'Hesap oluşturuldu. ' : '') + 'Hoş geldiniz, ' + adDuzelt(hesap.ad));
   hesapAcildi();
+}
+/* Sunucu yalnız birliğin kurulumuna bakar; telefonda başka bir kurulum (eski bir link) kalmış, hesap onunla tanınmaz. Silinince giriş
+   ekranı kurulumsuz açılır, birliğin kurulumu hesapla gelir */
+async function yabanciKurulum() {
+  hsDurYaz('Bu telefondaki kurulum birliğinizin değil.', 'tehlike');
+  if (
+    await onay(
+      'Kurulum yenilensin mi?',
+      'Bu telefondaki kurulum, güzergahı ve notlarıyla silinir. Hesabınızla girince birliğinizinki gelir.',
+      {
+        evet: 'Yenile',
+        tehlike: true
+      }
+    )
+  )
+    telefonTemizle({ ne: 'kurulum' });
 }
 // Sunucunun giriş / başvuru hatasını gösterir; ilgili alanı işaretler
 function hsGirisHatasi(ileti) {
@@ -536,7 +544,7 @@ function hesapAcildi() {
     msjOku();
     if (pencereAcikMi('ovMsj')) kisiYenile();
     kbMenuYaz(); // konum bildiriminin kişisi hesabındır (486)
-    aboneBagla(); // bildirimler hemen yeni hesaba
+    bildirimSaglik(true); // bildirimler hemen yeni hesaba
   } catch (_) {}
   try {
     if (store.get('it_izle') && !CS.izle && watchId == null) izlemeSurdur(); // 560

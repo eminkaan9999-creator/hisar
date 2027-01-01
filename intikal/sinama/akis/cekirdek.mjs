@@ -1,11 +1,11 @@
 // sinama/akis/cekirdek.mjs — çekirdek alanının kalıcı sınaması (takip, ilerleme, otomasyon, arşiv, eşitleme, devralma,
-// canlı konum, bildirim, kilitlenen telefon, izleme linki, v220 uyumu, 6 saatlik hızlandırılmış intikal).
+// canlı konum, bildirim, kilitlenen telefon, izleme linki, önceki sürümle uyum, 6 saatlik hızlandırılmış intikal).
 //
 //   node sinama/akis/cekirdek.mjs                  bütün bölümler (≈10-11 dk)
 //   node sinama/akis/cekirdek.mjs ilerleme devralma  yalnız verilen bölümler (liste: --liste)
 //   --ekran=<klasör>    ekran görüntülerinin yeri (varsayılan sinama/cikti/cekirdek); ad: <ekran>-<durum>-<genişlik>.png
-//   --v220=<kök>        v220 kopyası (içinde intikal/index.html olan klasör); "surum" bölümü için (ya da HISAR_V220)
-//   --kapi=<n>          uygulama sunucusunun kapısı (verilmezse işletim sistemi boş bir kapı seçer); v220 sunucusu n+1
+//   --onceki=<kök>      önceki sürümün kopyası (içinde intikal/index.html olan klasör); "surum" bölümü için (ya da HISAR_ONCEKI)
+//   --kapi=<n>          uygulama sunucusunun kapısı (verilmezse işletim sistemi boş bir kapı seçer); önceki sürümünki n+1
 //
 // Konum sınamaları sahte saatle çalışır (bkz. cekirdek-yardimci.mjs): 17 dakikalık duruş ya da 6 saatlik intikal saniyeler sürer.
 // Doğrulamalar ekranla yetinmez: yerel depo (it_s_<yön>, it_takip, it_arsiv …) ve sahte sunucuya giden satırlar da denetlenir.
@@ -1260,7 +1260,7 @@ const BOLUMLER = {
       // çekim yokken (kanal okunamadan) başlayan, saati geri telefon: ilk yayınından önce sorar; ilk okumada kendi takibini bırakmaz
       await kanalda(A4);
       const A5 = await o.telefon('A5-cekimsiz', { hesap: o.hesapA, konum: yolNoktasi(c, 6500).ll, saat: Date.now() - 15 * DK }),
-        okuma = /\/rest\/v1\/konum\?select=veri,t&kanal=eq\.[0-9a-f]{24}$/,
+        okuma = /\/intikal\/api\/konum\?select=veri,t&kanal=eq\.[0-9a-f]{24}$/,
         kes = r => r.abort();
       await A5.page.route(okuma, kes);
       await intikalBaslat(A5);
@@ -1587,48 +1587,50 @@ const BOLUMLER = {
   },
 
   surum: {
-    aciklama: 'v220 ile iki yönlü uyum: yayın (v220 izler ↔ yeni izler) ve yerel kayıt (v220 kaydı yeni sürümde, yeni kayıt v220’de)',
+    aciklama:
+      'önceki sürümle iki yönlü uyum (güncellenmemiş telefonlar aynı konvoyda): yayın (önceki izler ↔ yeni izler) ve yerel kayıt (ikisi de öbüründe)',
     async kos(o) {
-      const kok = [arg('v220'), process.env.HISAR_V220, path.resolve(BURASI, '../../../../../../v220/hisar')].find(
-        a => a && fs.existsSync(path.join(a, 'intikal', 'index.html'))
-      );
+      const kok = [arg('onceki'), process.env.HISAR_ONCEKI].find(a => a && fs.existsSync(path.join(a, 'intikal', 'index.html')));
       if (!kok) {
-        o.atlanan.push('surum: v220 kopyası yok (--v220=<kök>)');
-        yaz('   ATLANDI: v220 kopyası yok (--v220=<kök>)');
+        o.atlanan.push('surum: önceki sürümün kopyası yok (--onceki=<kök>)');
+        yaz('   ATLANDI: önceki sürümün kopyası yok (--onceki=<kök>)');
         return;
       }
       const U = await uygulamaSun({ kok, port: KAPI ? KAPI + 1 : 0 });
       o.kapanacak.push(U.kapat);
       const c = cizgi(KISA_NOKTALAR);
-      // 1) yeni yayıncı → v220 izleyici
+      // 1) yeni yayıncı → önceki sürümün izleyicisi
       const A = await o.telefon('A-yeni-yayinci', { hesap: o.hesapA, konum: yolNoktasi(c, 3000).ll });
       await intikalBaslat(A);
-      const V = await o.telefon('V-v220-izleyen', { url: U.url, kurulumYolu: 'link', hesap: o.hesapS, depo: {}, v220: true });
+      const V = await o.telefon('V-onceki-izleyen', { url: U.url, kurulumYolu: 'link', hesap: o.hesapS, depo: {}, onceki: true });
       await surus(A, c, { dan: 3000, a: 6000 });
       await bekle(
         async () => {
           await ilerlet(V, 6000);
           return V.page.evaluate(() => st(1) === 'gec' && /Son konum: saat/.test(document.getElementById('kmtSon').textContent));
         },
-        { aciklama: 'v220 izleyici yeni yayıncıyı göstermedi', zamanAsimi: 45000 }
+        { aciklama: 'önceki sürüm yeni yayıncıyı göstermedi', zamanAsimi: 45000 }
       );
-      o.not('v220 izleyen telefon yeni sürümün yayınını gösterdi (son konum, geçilen nokta)');
-      // yeni sürümün yerel kaydı v220'de
+      o.not('önceki sürümlü izleyen telefon yeni sürümün yayınını gösterdi (son konum, geçilen nokta)');
+      // yeni sürümün yerel kaydı önceki sürümde. Yola çıkan telefon bulunduğu yeri YÇN yapar: kayıt o güzergahla birlikte taşınır
       const dokum = await o.depoDokumu(A);
       await intikalDurdur(A);
-      const Z = await o.telefon('Z-v220-kayit', {
+      const Z = await o.telefon('Z-onceki-kayit', {
         url: U.url,
-        kurulumYolu: 'yerel',
+        kurulum: { ...o.K, cfg: dokum.it_cfg },
         hesap: o.hesapA,
         depo: { ...dokum, it_takip: 0 },
         konum: yolNoktasi(c, 6000).ll,
-        v220: true
+        onceki: true
       });
       const z = await Z.page.evaluate(() => [st(0), st(1), JSON.parse(localStorage.getItem('it_s_G')).p]);
-      dogrula(z[0] === 'gec' && z[1] === 'gec' && z[2] >= 5500, 'yeni sürüm kaydı v220’de okunmadı: ' + z);
-      o.not('yeni sürümün yerel kaydı (it_s_G, it_son_G …) v220’de aynen okundu');
-      // 2) v220 yayıncı → yeni izleyici, v220 kaydı yeni sürümde
-      const W = await o.telefon('W-v220-yayinci', { url: U.url, hesap: o.hesapS, konum: yolNoktasi(c, 3000).ll, v220: true });
+      dogrula(
+        z[0] === 'gec' && z[1] === 'gec' && Math.abs(z[2] - dokum.it_s_G.p) < 300,
+        'yeni sürümün kaydı önceki sürümde okunmadı: ' + z
+      );
+      o.not('yeni sürümün yerel kaydı (it_s_G, it_son_G …) önceki sürümde aynen okundu');
+      // 2) önceki sürümün yayını → yeni izleyici, önceki sürümün kaydı yenisinde
+      const W = await o.telefon('W-onceki-yayinci', { url: U.url, hesap: o.hesapS, konum: yolNoktasi(c, 3000).ll, onceki: true });
       await intikalBaslat(W);
       const X = await o.telefon('X-yeni-izleyen', { kurulumYolu: 'link', hesap: o.hesapA, depo: {} });
       await surus(W, c, { dan: 3000, a: 6000 });
@@ -1637,15 +1639,20 @@ const BOLUMLER = {
           await ilerlet(X, 6000);
           return X.page.evaluate(() => st(1) === 'gec' && /Son konum: saat/.test(document.getElementById('kmtSon').textContent));
         },
-        { aciklama: 'yeni izleyici v220 yayıncıyı göstermedi', zamanAsimi: 45000 }
+        { aciklama: 'yeni izleyici önceki sürümün yayınını göstermedi', zamanAsimi: 45000 }
       );
-      o.not('yeni sürüm izleyen telefon v220 yayınını gösterdi');
+      o.not('yeni sürümlü izleyen telefon önceki sürümün yayınını gösterdi');
       const dokum2 = await o.depoDokumu(W);
       await intikalDurdur(W);
-      const Y = await o.telefon('Y-yeni-kayit', { hesap: o.hesapS, depo: { ...dokum2, it_takip: 0 }, konum: yolNoktasi(c, 6000).ll });
+      const Y = await o.telefon('Y-yeni-kayit', {
+        kurulum: { ...o.K, cfg: dokum2.it_cfg },
+        hesap: o.hesapS,
+        depo: { ...dokum2, it_takip: 0 },
+        konum: yolNoktasi(c, 6000).ll
+      });
       const y = await Y.page.evaluate(() => [st(0), st(1), JSON.parse(localStorage.getItem('it_s_G')).p]);
-      dogrula(y[0] === 'gec' && y[1] === 'gec' && y[2] >= 5500, 'v220 kaydı yeni sürümde okunmadı: ' + y);
-      o.not('v220’nin yerel kaydı yeni sürümde aynen okundu');
+      dogrula(y[0] === 'gec' && y[1] === 'gec' && Math.abs(y[2] - dokum2.it_s_G.p) < 300, 'önceki sürümün kaydı yenisinde okunmadı: ' + y);
+      o.not('önceki sürümün yerel kaydı yenisinde aynen okundu');
     }
   },
 
@@ -2142,7 +2149,7 @@ async function main() {
         depo: { ...((sec.kurulumYolu || 'yerel') === 'link' ? {} : { it_izle: 0 }), ...(sec.depo || {}) },
         ...(sec.once ? { onceBetik: sec.once } : {})
       });
-      t.v220 = !!sec.v220;
+      t.onceki = !!sec.onceki;
       o.telefonlar.push(t);
       return t;
     },
@@ -2183,7 +2190,7 @@ async function main() {
           bilinen = h.filter(x => BILINEN_HATA.test(x)),
           kalan = h.filter(x => !BILINEN_HATA.test(x));
         if (bilinen.length) o.atlanan.push(t.ad + ' (bilinen harita hatası, raporda istek): ' + bilinen[0].split('\n')[0].slice(0, 160));
-        if (kalan.length) (t.v220 ? o.atlanan : o.hatalar).push(t.ad + ': ' + kalan.join(' | ').slice(0, 500));
+        if (kalan.length) (t.onceki ? o.atlanan : o.hatalar).push(t.ad + ': ' + kalan.join(' | ').slice(0, 500));
         await t.kapat();
       }
       o.telefonlar = [];

@@ -20,12 +20,6 @@ const AR_EK = () => MSJ_EK + 'v';
 // davet linkiyle (…#arac; v271'e kadar …#a=<kod>.arac) açılan telefon araç rolüne geçer
 if (/(?:^|\.)arac$/.test(KISA || CAGRI)) store.set('it_rol', 'arac');
 const aracRol = () => store.get('it_rol') === 'arac';
-// Kurulumun kısa kodu (izleme ve davet linkleri bununla kurulur); kısa linkle kurulmamışsa null
-function kisaKod() {
-  const h = store.get('it_kodham') || KISA || '';
-  const m = /^([0-9a-f]{8}\.[A-Za-z0-9_-]{16,})/.exec(h);
-  return m ? m[1] : null;
-}
 // Konvoya araç olarak katılma linkini paylaşır (290)
 function aracDavet() {
   davetPaylas('konvoya araç olarak katılma', 'arac', 'aracınızın plakasını seçin');

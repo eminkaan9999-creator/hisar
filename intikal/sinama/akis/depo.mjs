@@ -395,11 +395,11 @@ const BOLUM = {
   async uyduSakla() {
     const T = await ac({ guvenli: true, depo: { it_depoTam: 1, it_eskiSil224: 1 } });
     let n = 0;
-    await T.context.route(/\/functions\/v1\/uydu\?/, r => {
+    await T.context.route(/\/intikal\/api\/uydu\?/, r => {
       n++;
       return r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: PNG });
     });
-    const u = 'https://tigavkeugtybmdtgzfhi.supabase.co/functions/v1/uydu?k=i&z=16&x=39300&y=24200',
+    const u = 'https://depo.hisar2024.com/intikal/api/uydu?k=i&z=16&x=39300&y=24200&a=99999999.sahte',
       a = 'hisar-k2-16-' + (39300 >> 3) + '-' + (24200 >> 3) + '|World_Imagery/16/24200/39300',
       r = await iste(T, u);
     await bekle(async () => (await depoOku(T)).includes(a), { zamanAsimi: 5000 }).catch(() => {});

@@ -45,11 +45,9 @@ function gvYer(h) {
   const bizim = /(^|\.)hisar2024\.com$/.test(h);
   if (h === location.host)
     return bizim
-      ? ['Sizin sunucunuz', SN.kendi ? 'Uygulama, harita dosyaları ve şifreli kayıtlar' : 'Uygulama ve harita dosyaları']
+      ? ['Sizin sunucunuz', 'Uygulama, harita dosyaları ve şifreli kayıtlar']
       : ['Uygulamanın sitesi', 'Uygulama ve harita dosyaları'];
-  if (bizim)
-    return ['Sizin sunucunuz', SN.kendi ? 'Şifreli konum, mesaj ve hesap kayıtları' : 'Kayıtlar oraya taşınacak; açıldı mı diye bakılır'];
-  if (SB.endsWith('//' + h)) return ['Eski veri sunucusu', 'Supabase firması; kendi sunucunuz açılınca kendiliğinden bırakılır'];
+  if (bizim) return ['Sizin sunucunuz', 'Şifreli konum, mesaj ve hesap kayıtları'];
   if (h === 'raw.githubusercontent.com') return ['Ses deposu', 'Uygulamanın doğal sesi, bir kez iner'];
   return [h, ''];
 }
@@ -99,19 +97,13 @@ function guvenlikYaz() {
             'Uygulama hiçbir yere bağlanmaz',
             'Konum, mesaj ve bildirim gitmez, gelmez. Harita, yol tarifi, bilgi notu ve rapor çalışmaya devam eder.'
           ],
-    sunucu = !pay
-      ? ''
-      : SN.kendi
-        ? gvSatir(
-            'kilit',
-            'Sunucu',
-            'Konum, mesaj ve hesaplar kendi sunucunuzda (hisar2024.com) durur. Sunucu konumun ve mesajın içini açamaz; ad, rütbe ve görevi okur.'
-          )
-        : gvSatir(
-            'kilit',
-            'Sunucu',
-            'Konum ve mesajlar şimdilik eski sunucuda (Supabase firması) şifreli; ad, rütbe ve görev açık durur. Kendi sunucunuz açılınca telefon kendiliğinden oraya geçer.'
-          );
+    sunucu = pay
+      ? gvSatir(
+          'kilit',
+          'Sunucu',
+          'Konum, mesaj ve hesaplar yalnız kendi sunucunuza (hisar2024.com) gider. Sunucu konumun ve mesajın içini açamaz; ad, rütbe ve görevi okur.'
+        )
+      : '';
   htmlYaz(
     pencereKur('ovGuvenlik').querySelector('.p-govde'),
     '<div class="yigin"><div class="kart' +
@@ -156,23 +148,19 @@ function guvenlikYaz() {
         eksik.length ? '' : 'Telefonda'
       ) +
       (pay
-        ? gvSatir(
-            'konum',
-            'Konum, mesaj, güzergah',
-            'Telefondan çıkmadan şifrelenir.' + (SN.kendi ? ' Yalnız konvoydakiler ve izleyen komutanlar açar.' : '')
-          )
+        ? gvSatir('konum', 'Konum, mesaj, güzergah', 'Telefondan çıkmadan şifrelenir. Yalnız konvoydakiler ve izleyen komutanlar açar.')
         : KAPALI
           ? gvSatir('konum', 'Konum ve güzergah', 'Yalnız bu telefonda durur.')
           : '') +
       sunucu +
-      (pay && hesaplaGirer()
+      (pay
         ? gvSatir(
             'baglanti',
             'Davet ve izleme linki',
             'İçinde anahtar yoktur: açan kendi hesabıyla girer, onaylı değilse hiçbir şey görmez.'
           )
         : '') +
-      (pay && SN.kendi ? gvSatir('zil', 'Bildirimler', 'Metni telefonda şifrelenir; taşıyan firma okuyamaz.') : '') +
+      (pay ? gvSatir('zil', 'Bildirimler', 'Metni telefonda şifrelenir; taşıyan firma okuyamaz.') : '') +
       gvSatir('belge', 'Bilgi notu ve rapor', 'Telefonda hazırlanır; kime gideceğini siz seçersiniz.') +
       gvSatir(
         'mikrofon',
@@ -282,13 +270,13 @@ async function telefonTemizle(red) {
   Storage.prototype.setItem = () => {}; // sayfa kapanırken yazılan ilerleme silineni geri getirmesin
   location.replace(location.pathname + '?v=' + Date.now() + '&s=' + SURUM);
 }
-/* Kurulum sunucudan geri gelir mi: kendi sunucumuzda hesabın yedeği yazılmışsa (015), eski sunucuda birliğin ana kanalıysa. Gelmezse kişi
-   bilerek siler: başka telefonu olmayan konvoyun kurulumu bir daha açılamaz */
+/* Kurulum hesapla geri gelir mi: yalnız birliğin kurulumu, hesabın yedeği sunucuya yazılmışsa (015). Gelmezse kişi bilerek siler: başka
+   telefonu olmayan konvoyun kurulumu bir daha açılamaz */
 async function kurulumDonerMi() {
   const c = (CFG && CFG.c) || window.KAPALI_C; // kapalı intikalde saklı duran bölüm (016)
   if (!c) return true;
-  if (SN.kendi) return KAPALI ? hesapVar() : snSarTamam();
-  return (await kanalTuret(c.k)).kanal === VARS_KANAL;
+  if ((await kanalTuret(c.k)).kanal !== VARS_KANAL) return false;
+  return KAPALI ? hesapVar() : snSarTamam();
 }
 // Kişinin isteğiyle silme (çıkış ya da "Bu telefondaki bilgileri sil"): süren paylaşım biter, telefon boşaltılır
 async function telefonBirak(yazi) {

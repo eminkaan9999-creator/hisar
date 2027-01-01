@@ -81,6 +81,7 @@ export async function uygulamaSun({ kok, port = 0, url } = {}) {
   if (hazirUrl) return { url: hazirUrl.replace(/\/?$/, '/'), kok: null, kapat: async () => {} };
   const K = uygulamaKoku(kok);
   const kayit = []; // siteye gelen her istek (adres): "bağlantı kurulmadı" denemesi bunu sayar
+  const U = { kok: K, kayit, belge: null }; // belge: sunulan index.html'i değiştiren işlev (hizmet işçisinin aldığı kopya da değişsin diye)
   const sunucu = http.createServer((req, res) => {
     kayit.push(req.url);
     let p;
@@ -106,6 +107,7 @@ export async function uygulamaSun({ kok, port = 0, url } = {}) {
         res.writeHead(404);
         return res.end('yok');
       }
+      if (U.belge && /[\\/]index\.html$/.test(f)) buf = Buffer.from(U.belge(buf.toString('utf8')));
       const tur = TUR[path.extname(f)] || 'application/octet-stream';
       const h = { 'Content-Type': tur, 'Cache-Control': 'no-cache' };
       if (/text|javascript|json/.test(tur) && /gzip/.test(req.headers['accept-encoding'] || '')) {
@@ -118,12 +120,10 @@ export async function uygulamaSun({ kok, port = 0, url } = {}) {
     });
   });
   await new Promise((coz, red) => sunucu.once('error', red).listen(port, '127.0.0.1', coz));
-  return {
+  return Object.assign(U, {
     url: 'http://127.0.0.1:' + sunucu.address().port + '/hisar/intikal/',
-    kok: K,
-    kayit,
     kapat: () => new Promise(coz => { sunucu.closeAllConnections && sunucu.closeAllConnections(); sunucu.close(() => coz()); })
-  };
+  });
 }
 
 // ─────────────────────────────────────────── kurulum (geliştirici aracının karşılığı) ───────────────────────────────────────────
@@ -183,15 +183,16 @@ export async function dunyaKur({ sunucu, kurulum, uygulama, ...sunucuSecenekleri
   const K = kurulum || kurulumUret();
   const U = await uygulamaSun(uygulama || {});
   kurulumTanit(S, K);
-  return { sunucu: S, kurulum: K, kanal: K.kimlik ? K.kimlik.kanal : null, url: U.url, kayit: U.kayit, kapat: U.kapat };
+  return { sunucu: S, kurulum: K, kanal: K.kimlik ? K.kimlik.kanal : null, url: U.url, site: U, kayit: U.kayit, kapat: U.kapat };
 }
-/* Arka plan konum izleyicisi uygulamadan çıktı (v271'den sonra): sunucudaki izci işlevine hiçbir telefon istek göndermez. Süreç biterken
-   tanıtılan her sahte sunucunun kaydına bakılır; eski sürümün (v220) telefonu sayılmaz */
+/* Veri yalnız kendi sunucumuza gider (v280): kapanan eskisine hiçbir telefon istek göndermez. Süreç biterken tanıtılan her sahte sunucunun
+   kaydına bakılır */
 const SUNUCULAR = new Set();
 process.on('exit', () => {
-  const L = [...SUNUCULAR].flatMap(S => S.istekBul(k => k.ad === 'izci' && !/v220/.test(k.telefon || '')));
+  // karşılaştırma için açılan eski sürümlerin telefonları (v220-…) sayılmaz
+  const L = [...SUNUCULAR].flatMap(S => S.istekBul({ tur: 'eski' })).filter(k => !/^v220/.test(k.telefon));
   if (!L.length) return;
-  console.error('BAŞARISIZ: sunucudaki "izci" işlevine ' + L.length + ' istek gitti:\n  ' + L.slice(0, 5).map(istekOzeti).join('\n  '));
+  console.error('BAŞARISIZ: eski sunucuya ' + L.length + ' istek gitti:\n  ' + L.slice(0, 5).map(istekOzeti).join('\n  '));
   process.exitCode = 1;
 });
 /** Kurulumu sahte sunucuya tanıtır: kısa link dosyası, ana kanal ve onaylı hesaba verilecek kurulum kodu. */
@@ -299,6 +300,8 @@ export async function telefonAc(browser, sunucu, sec = {}) {
   // "Hangi araçtasınız?" (v252, 531): notta birden çok araç varsa yola çıkınca bir kez sorulur; sınamalarda sorulmaz. Soruyu sınamak için:
   // depo: { it_aracimSor: null }
   if (!('it_aracimSor' in depo)) depo.it_aracimSor = '*';
+  // veri sunucusu (v280, 015): telefon kendi sunucumuzda başlar. Eski sunucudan gelen telefonu sınamak için: depo: { it_sunucu: null }
+  if (!('it_sunucu' in depo)) depo.it_sunucu = 1;
   // ayrıntılar (v248, 120) uygulamada kapalı başlar; sınamalarda açıktır (içindeki düğme ve bilgiler sınanır). Uygulamadaki başlangıcı
   // sınamak için: depo: { it_kucuk: null }
   if (!('it_kucuk' in depo)) depo.it_kucuk = 0;
@@ -536,8 +539,7 @@ export class Telefon {
   }
   /** Beklenmeyen hata var mı: sayfa hataları + (ağ kaynaklı olmayan) konsol hataları. */
   hatalar() {
-    // depo.hisar2024.com: kendi sunucumuzun programı yerine konana dek kilit "hazır mı" sorusunu geri çevirir (v272, 015)
-    const agGurultusu = /Failed to load resource|net::ERR_|ERR_FAILED|ERR_BLOCKED_BY_CLIENT|ERR_CONNECTION|Access to fetch at 'https:\/\/depo\.hisar2024\.com\//;
+    const agGurultusu = /Failed to load resource|net::ERR_|ERR_FAILED|ERR_BLOCKED_BY_CLIENT|ERR_CONNECTION/;
     return [...this.sayfaHatalari, ...this.konsolHatalari.filter(x => !agGurultusu.test(x))];
   }
   async kapat() {

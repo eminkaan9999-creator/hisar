@@ -192,7 +192,7 @@ const ORNEKLER = {
       // konvoy hareket eder: B'nin ekranındaki konvoy hızı ve kalan yol güncellenir (B sunucuyu 6 sn'de bir yoklar)
       const yuruyus = await konumYurut(A, { dan: bas, a: yer.ll, hiz: 22, sure: 45000, kadar: async () => { const d = await izlemeDurumu(B); return +d.hiz > 0 ? d : null; } });
       const d1 = dogrula(yuruyus.kosul, 'B konvoyun hareketini göremedi');
-      dogrula(d1.izliyor && Math.abs(+d1.hiz - 79) <= 2 && /^5[0-9] km$/.test(d1.kalan) && /^\d\d\.\d\d$/.test(d1.varisSaati), 'B göstergeleri: ' + JSON.stringify(d1));
+      dogrula(d1.izliyor && Math.abs(+d1.hiz - 79) <= 2 && /^5[0-9] km$/.test(d1.kalan) && /^(yarın )?\d\d\.\d\d$/.test(d1.varisSaati), 'B göstergeleri: ' + JSON.stringify(d1));
       dogrula(sunucu.istekSay({ telefon: 'B', ad: 'konum', islem: 'yaz', ek: '' }) === 0, 'izleyen telefon konvoy konumu yazmamalı');
       yaz('   B görüyor: ' + d1.sonKonum + ' · ' + d1.hiz + ' km/sa · kalan ' + d1.kalan + ' · varış ' + d1.varisSaati);
     }

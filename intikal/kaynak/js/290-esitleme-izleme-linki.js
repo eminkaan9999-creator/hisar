@@ -1,29 +1,21 @@
 // ===== İzleme linki: bir intikali/aracı canlı izle, oluşturan ekibe mesaj at =====
 /* Paylaşılan adreste birliğin anahtarı yoktur (v272): açan kendi hesabıyla girer, hesabı yoksa başvurur; onaylanmadan hiçbir şey görmez, hesabı
    kapatılınca göremez olur. Yazıda plaka, güzergah ve varış da yazmaz: yazı WhatsApp gibi yabancı bir uygulamadan geçer. v271'e kadar linkin
-   içinde anahtar vardı: link kimin eline geçse konvoyu görebilirdi, geri alınamazdı. Eski sunucuda ana kanalın dışında kalan birliğin kurulumu
-   hesapla gelmez: orada eski link sürer (açılışı 010 KISA). ek: 'arac' | 'izle' | 'izle-<hesap kodu>' */
-const hesaplaGirer = () => !!(CFG && CFG.c) && (SN.kendi || (!!CS.pk && CS.pk.kanal === VARS_KANAL));
-const davetOlur = () => hesaplaGirer() || !!kisaKod();
-async function davetPaylas(ne, ek, sonra) {
-  // kanal daha hesaplanmadıysa (uygulama yeni açıldı) beklenir: anahtarlı eski link paylaşılmasın
-  if (!SN.kendi && !CS.pk)
-    try {
-      await pushKimlik();
-    } catch (_) {}
-  const kendi = hesaplaGirer(),
-    k = kendi ? '' : kisaKod();
-  if (!kendi && !k) return toast('Bu telefonda paylaşılacak link yok; kurulumu kurucunun linkiyle açın');
+   içinde anahtar vardı: link kimin eline geçse konvoyu görebilirdi, geri alınamazdı (öyle linkler yine açılır: 010 KISA).
+   ek: 'arac' | 'izle' | 'izle-<hesap kodu>' */
+const davetOlur = () => !!(CFG && CFG.c);
+function davetPaylas(ne, ek, sonra) {
+  if (!davetOlur()) return toast('Konvoyu paylaşmak için hesabınızla giriş yapın');
   paylas(
     'HİSAR İntikal Takip – ' +
       ne +
-      '.\n' +
-      (kendi ? 'Adresi açın, hesabınızla girin (hesabınız yoksa başvurun); ' : 'Linki açın; ') +
+      '.\nAdresi açın, hesabınızla girin (hesabınız yoksa başvurun); ' +
       sonra +
       ':\n' +
       location.origin +
       location.pathname +
-      (kendi ? '#' + ek : '#a=' + k + (ek === 'izle' ? '' : '.' + ek))
+      '#' +
+      ek
   );
 }
 // Bir aracın (ya da canlı konum paylaşan kişinin) izleme linkini paylaşır

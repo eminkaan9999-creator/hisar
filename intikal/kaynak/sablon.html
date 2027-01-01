@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <script>/* ===== BAĞLANTI BEKÇİSİ (v224, v272) =====
    Uygulama yalnız kendi sitesiyle (uygulama dosyaları, harita-tr) ve kendi veri sunucusuyla konuşur; bir de doğal sesin dosyaları kendi
-   depomuzdan bir kez iner. Bunu tarayıcının kendi engeli (CSP) ve istek bekçisi sağlar; kapatılamaz. Eski veri sunucusuna yalnız kendi
-   sunucumuza geçilene dek izin verilir (js/015, it_sunucu).
+   depomuzdan bir kez iner. Bunu tarayıcının kendi engeli (CSP) ve istek bekçisi sağlar; kapatılamaz.
    KAPALI İNTİKAL (it_kapali, js/016): hiçbir yere istek çıkmaz, dosyalar telefondan okunur.
    ÖRNEK SÜRÜŞ (sessionStorage it_ornek, js/002; 10 dakikadır çalışmıyorsa bitmiştir): veri sunucularına istek çıkmaz, uygulamanın kendi
    dosyaları iner.
@@ -21,16 +20,15 @@ window.BEKCI={giden:{},engel:{},csp:false};
   if(window.KAPALI)kok.classList.add('kapali-intikal');
   if(!window.GUV&&!window.KAPALI&&!window.ORNEK)return;
   var API=window.ORNEK?'':'https://depo.hisar2024.com/intikal/api/',
-    ESKI=window.ORNEK||al('it_sunucu')==='1'?'':'https://tigavkeugtybmdtgzfhi.supabase.co/',
     SES='https://raw.githubusercontent.com/eminkaan9999-creator/hisar/',
-    izin=window.KAPALI?'':" 'self' "+API+' '+ESKI;
+    izin=window.KAPALI?'':" 'self' "+API;
   try{var csp=document.createElement('meta');csp.httpEquiv='Content-Security-Policy';
     csp.content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; child-src 'self' blob:; connect-src data: blob:"+izin+(window.KAPALI?'':' '+SES)+"; img-src 'self' data: blob:"+izin+"; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' data: blob:; frame-src 'self'; object-src 'none'; base-uri 'self'";
     document.head.appendChild(csp);BEKCI.csp=true}catch(_){}
   var adres=function(u){try{return new URL(u,location.href)}catch(_){return null}},
     say=function(d,x){var h=x?x.host||x.protocol:'?';d[h]=(d[h]||0)+1},
     izinli=function(x){if(!x)return false;if(x.protocol==='data:'||x.protocol==='blob:')return true;if(window.KAPALI||(window.ORNEK&&/\/intikal\/api\//.test(x.pathname)))return false;
-      return x.origin===location.origin||(!!API&&x.href.indexOf(API)===0)||(!!ESKI&&x.href.indexOf(ESKI)===0&&!/\/functions\/v1\/(hava|osm|asistan|izci)(\?|$)/.test(x.pathname))||(!!SES&&x.href.indexOf(SES)===0)},
+      return x.origin===location.origin||(!!API&&x.href.indexOf(API)===0)||(!!SES&&x.href.indexOf(SES)===0)},
     of=window.fetch&&window.fetch.bind(window);
   if(of)window.fetch=function(i,o){var x=adres(typeof i==='string'?i:(i&&i.url)||String(i));
     if(izinli(x)){if(/^http/.test(x.protocol))say(BEKCI.giden,x);return of(i,o)}
@@ -38,7 +36,7 @@ window.BEKCI={giden:{},engel:{},csp:false};
     say(BEKCI.engel,x);return Promise.reject(new TypeError(window.KAPALI?'Kapalı intikal: bağlantı kapalı':'Dış bağlantı kapalı'))};
   try{var sb=navigator.sendBeacon&&navigator.sendBeacon.bind(navigator);if(sb)navigator.sendBeacon=function(u,d){return izinli(adres(u))?sb(u,d):false}}catch(_){}
   document.addEventListener('securitypolicyviolation',function(e){say(BEKCI.engel,adres(e.blockedURI))});
-  if(!window.KAPALI){var b=ESKI||API;if(b&&b.indexOf(location.origin)!==0){var l=document.createElement('link');l.rel='preconnect';l.href=b;l.crossOrigin='';document.head.appendChild(l)}}
+  if(!window.KAPALI&&API&&API.indexOf(location.origin)!==0){var l=document.createElement('link');l.rel='preconnect';l.href=API;l.crossOrigin='';document.head.appendChild(l)}
 })();
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">

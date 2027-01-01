@@ -1,21 +1,18 @@
 // HİSAR İntikal – Playwright sınamaları için BELLEK İÇİ SAHTE SUNUCU
 //
-// Gerçek arka ucun (Supabase uç işlevleri + PostgREST) davranışını ağ olmadan taklit eder.
+// Kendi sunucumuzun (depo.hisar2024.com, hisar-uygulamalar deposunda karo.php) davranışını ağ olmadan taklit eder.
 // Bağımlılık yok: yalnız Node yerleşikleri. Playwright'a `bagla()` ile bağlanır; `isle()` ise
 // taşıyıcıdan bağımsızdır (tarayıcı olmadan da çağrılabilir: `await sunucu.isle({ yontem, url, govde })`).
 //
-// Taklit edilenler
-//   /functions/v1/konum   yaz · sil (yazanın silme anahtarıyla) · kurucu silmesi (tek satır / hepsi)
-//   /functions/v1/hesap   durum · birlik · profil · ayarKaydet · liste · karar · kayit · giris
-//   /functions/v1/kur     birlik · kayit · giris   (kurulum kodu olmadan başvuru / giriş)
-//   /functions/v1/bildir  abone eşleme · bildirim gönderme (bellekte biriktirilir: sunucu.bildirimler)
-//   /functions/v1/asistan durum · test · sohbet (varsayılan: yapay zekâ yok; açılırsa yankı)
-//   /functions/v1/hava    en yakın meydan gözlemi (sabit sahte veri)
-//   /functions/v1/osm     ışık/radar ve güzergah üstü yer karoları
-//   /functions/v1/izci    arka plan konumu: yaz · oku · kanala bağla
-//   /rest/v1/<tablo>      PostgREST: konum okuma (anon SELECT), push_abone ekleme (anon INSERT); diğerleri RLS ile kapalı
-//   depo.hisar2024.com/intikal/api/<iş>  kendi sunucumuz (v272): aynı tablolar, "X-Hisar" oturumuyla. Program yerine konmamış sayılır (her
-//                         istek 403, uygulama eski sunucuda kalır); sunucu.kendiAc() ya da KENDI=1 ile açılır (bkz. _kendi)
+// Taklit edilenler (depo.hisar2024.com/intikal/api/<iş>; "hesap" ve "kur" dışında her istek "X-Hisar" oturumu ister)
+//   konum   GET: satır okuma (kanal=eq.…|like.…, select, t=gt.…, order, limit) · POST: yaz · sil (yazanın silme anahtarıyla) ·
+//           kurucu silmesi (tek satır / hepsi)
+//   hesap   durum · birlik · profil · ayarKaydet · liste · karar · kayit · giris · sarKaydet
+//   kur     birlik · kayit · giris   (kurulum kodu olmadan başvuru / giriş)
+//   bildir  abone · bildirim gönderme (bellekte biriktirilir: sunucu.bildirimler)
+//   havatr  Türkiye'nin hava tablosu (istek konum taşımaz)
+// Eski sunucu (*.supabase.co) 1 Ocak 2027'de telefonlara kapandı: burada da her isteği 503 ile geri çevrilir ve kayda "eski" diye geçer;
+// uygulama oraya istek gönderirse koşu düşer (dunya.mjs).
 // Ayrıca üçüncü taraf servisler (karo, OSRM, Open-Meteo, Nominatim, Photon, Overpass, ntfy) için küçük sahteler;
 // isteğe bağlı ağ kitaplıkları (doğal ses, PDF) bilerek kesilir, tanınmayan her dış istek engellenir ve kayda geçer.
 //
@@ -30,20 +27,19 @@ import { deflateSync } from 'node:zlib';
 export const sha256hex = t => createHash('sha256').update(String(t), 'utf8').digest('hex');
 const ABC36 = '0123456789abcdefghijklmnopqrstuvwxyz';
 const rastgele = n => Array.from(randomBytes(n), b => ABC36[b % 36]).join('');
-const zamanYaz = ms => new Date(ms).toISOString().replace('Z', '+00:00'); // PostgREST'in timestamptz yazımı
+const zamanYaz = ms => new Date(ms).toISOString().replace('Z', '+00:00'); // satırların zaman yazımı
 const duzYazi = (v, n = 150) => String(v || '').trim().replace(/\s+/g, ' ').slice(0, n);
 const kopya = o => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const ON_DAKIKA = 10 * 60000;
 
 const CORS_TEMEL = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type'
+  'Access-Control-Allow-Headers': 'content-type, x-hisar'
 };
-const CORS_POST = { ...CORS_TEMEL, 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
-/** kendi sunucumuzun adı ve yanıt başlıkları (v272) */
-const KENDI_AD = 'depo.hisar2024.com';
-const CORS_KENDI = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, x-hisar', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
-const CORS_GET_POST = { ...CORS_TEMEL, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+const CORS_POST = { ...CORS_TEMEL, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+/** veri sunucusunun adı ve kapanan eskisi */
+const SUNUCU_AD = 'depo.hisar2024.com';
+const ESKI_AD = /\.supabase\.co$/i;
 /** JSON yanıt */
 const J = (o, durum = 200, cors = CORS_POST) => ({ durum, basliklar: { ...cors, 'Content-Type': 'application/json' }, govde: JSON.stringify(o), json: o });
 /** düz metin yanıt (gerçek işlevlerin "eksik" / "yetkisiz" / "ok" / "hata" yanıtları) */
@@ -124,8 +120,6 @@ export class SahteSunucu {
    * @param {boolean} [secenekler.otoAbone]        true: açılan her hesaba kendiliğinden bir bildirim abonesi bağlanır (başsız tarayıcıda Web Push
    *                                               aboneliği kurulamadığı için; `sunucu.bildirimler[].alicilar` böylece kimin bildirim alacağını gösterir).
    * @param {number}  [secenekler.gecikme]         her yanıta eklenen yapay gecikme (ms).
-   * @param {object}  [secenekler.asistan]         { var: false, yanit: (govde) => string }
-   * @param {object}  [secenekler.osm]             { gecikmeli: false, ornek: false }
    * @param {object}  [secenekler.dis]             üçüncü taraf sahtelerinin ayarları (bkz. DisDunya)
    */
   constructor(secenekler = {}) {
@@ -145,13 +139,7 @@ export class SahteSunucu {
       konum: new Map(), // anahtar: kanal+ek → { kanal, veri, t, sil_h }
       hesap: [], // { id, kanal, ad, ad_k, c, salt, hash, pub, gizli, hata, hata_t, olusturma, son_giris, kurucu, oturum[], onay, onay_t, onaylayan, yetkili, profil }
       push_abone: [], // { id, kanal, endpoint, p256dh, auth, olusturma, c }
-      ayar: new Map(), // kanal → { kanal, veri, t }
-      izci: new Map(), // anahtar → { anahtar, lat, lon, hiz, dogruluk, t, alindi, hava, hava_t, uyari, kanal }
-      izci_iz: [], // { id, anahtar, lat, lon, hiz, t }
-      izci_hava: [],
-      osm_karo: new Map(), // k → { k, veri, durum, deneme, t }
-      osm_poi: new Map(),
-      gizli: new Map()
+      ayar: new Map() // kanal → { kanal, veri, t }
     };
     /** gelen her isteğin özeti (bkz. istekBul) */
     this.istekler = [];
@@ -162,21 +150,16 @@ export class SahteSunucu {
     /** kısa kurulum linkleri: 8 haneli kimlik → şifreli kurulum metni (uygulamanın `k/<kimlik>.txt` isteğine verilir) */
     this.kisaLinkler = new Map();
     this.anaKanal = this.secenekler.anaKanal || null;
-    /** kendi sunucumuzun programı yerinde mi (v272). KENDI=1: bütün akışlar baştan onunla koşar */
-    this.kendi = this.secenekler.kendi != null ? !!this.secenekler.kendi : process.env.KENDI === '1';
+    /** true: birliğin kurulumu dışındaki kanallar geri çevrilir (gerçeği hep böyledir; ikinci bir kurulumla koşan akışlar için kapalı) */
+    this.kanalSiki = false;
     /** kanal → grup anahtarı: şifreli gelen bildirim metni sınamada okunabilsin (dunya.mjs kurulumTanit) */
     this.bildirimAnahtari = new Map();
     this.gecikme = this.secenekler.gecikme || 0;
-    this.asistan = { var: false, yanit: null, ...(this.secenekler.asistan || {}) };
-    this.osm = { gecikmeli: false, ornek: false, ...(this.secenekler.osm || {}) };
-    /** "hava" işlevinin döndüreceği gözlem; null: konuma göre sabit sahte gözlem üretilir; { yok: 1 }: yakında istasyon yok */
-    this.havaGozlem = null;
     /** hava tablosundaki (havatr) yakın meydanlar: [enlem, boylam]; bkz. meydanKoy */
     this.meydanlar = [];
-    this._sayac = { hesap: 0, abone: 0, iz: 0, istek: 0 };
+    this._sayac = { hesap: 0, abone: 0, istek: 0 };
     this._sonAn = 0;
     this._arizalar = [];
-    this._asistanSayac = new Map();
     this.dis.sifirla();
     this._haberVer();
     return this;
@@ -191,13 +174,6 @@ export class SahteSunucu {
   }
 
   // ───────────── sınama tarafı: kurulum ve tohumlama ─────────────
-
-  /** Sahibin "Onayla ve koy" düğmesine basması: kendi sunucumuzun programı yerine konur; telefonlar kendiliğinden geçer. */
-  kendiAc() {
-    this.kendi = true;
-    this._haberVer();
-    return this;
-  }
 
   /** "kur" işlevinin (kurulum kodu olmadan başvuru/giriş) kullanacağı kanal. */
   anaKanalAyarla(kanal) {
@@ -405,27 +381,20 @@ export class SahteSunucu {
     const govde = istek.govde == null ? '' : String(istek.govde);
     const kayit = { no: ++this._sayac.istek, zaman: bas, telefon: istek.telefon || null, tur: 'diger', ad: '', islem: '', kanal: null, ek: null, yontem, yol: url.pathname + url.search, durum: 0, ms: 0, govde: null, yanit: null };
     let y;
-    const fn = /^\/functions\/v1\/([a-z0-9_-]+)\/?$/i.exec(url.pathname);
-    const rs = /^\/rest\/v1\/([A-Za-z0-9_]*)\/?$/.exec(url.pathname);
-    const kn = url.hostname === KENDI_AD && /^\/intikal\/api\/([a-z]+)$/.exec(url.pathname);
-    if (kn) {
-      kayit.kendi = true;
-      kayit.tur = kn[1] === 'konum' && yontem === 'GET' ? 'rest' : 'islev';
-      kayit.ad = kn[1];
-    } else if (fn) {
-      kayit.tur = 'islev';
-      kayit.ad = fn[1];
-    } else if (rs) {
-      kayit.tur = 'rest';
-      kayit.ad = rs[1];
+    const is = (/^\/intikal\/api\/([a-z]+)$/.exec(url.pathname) || [])[1];
+    if (url.hostname !== SUNUCU_AD) {
+      kayit.tur = 'eski';
+      kayit.ad = url.pathname.split('/')[3] || url.pathname;
+    } else if (is) {
+      kayit.tur = is === 'konum' && yontem === 'GET' ? 'rest' : 'islev';
+      kayit.ad = is;
     }
     try {
-      if (kn) y = this._kendi(kn[1], { yontem, url, basliklar, govde }, kayit);
-      else if (fn) y = this._islev(fn[1], { yontem, url, basliklar, govde }, kayit);
-      else if (rs) y = this._rest(rs[1], { yontem, url, basliklar, govde }, kayit);
+      if (kayit.tur === 'eski') y = J({ hata: 'Uygulamanın yeni sürümü gerekiyor. Uygulamayı kapatıp yeniden açın.', gecici: 1 }, yontem === 'OPTIONS' ? 200 : 503);
+      else if (is) y = this._is(is, { yontem, url, basliklar, govde }, kayit);
       else {
-        this._uyar('taklit edilmeyen Supabase yolu: ' + yontem + ' ' + url.pathname);
-        y = { durum: 404, basliklar: { ...CORS_TEMEL, 'Content-Type': 'application/json' }, govde: JSON.stringify({ message: 'sahte sunucu: bu yol taklit edilmiyor', yol: url.pathname }) };
+        this._uyar('taklit edilmeyen sunucu yolu: ' + yontem + ' ' + url.pathname);
+        y = J({ hata: 'yok' }, 404);
       }
     } catch (e) {
       this._uyar('sahte sunucu iç hatası (' + url.pathname + '): ' + ((e && e.stack) || e));
@@ -454,48 +423,27 @@ export class SahteSunucu {
     this.uyarilar.push(metin);
   }
 
-  _islev(ad, ist, kayit) {
-    const cors = ad === 'osm' || ad === 'izci' ? CORS_GET_POST : ad === 'hava' || ad === 'havatr' ? CORS_TEMEL : CORS_POST;
-    if (ist.yontem === 'OPTIONS') return M('ok', 200, cors);
-    switch (ad) {
-      case 'konum': return this._govdeli(ist, kayit, b => this._konum(b, kayit), () => M('hata', 400));
-      case 'hesap': return this._govdeli(ist, kayit, b => this._hesap(b, kayit), () => J({ hata: 'Sunucu hatası' }, 500));
-      case 'kur': return this._govdeli(ist, kayit, b => this._kur(b, kayit), () => J({ hata: 'Sunucu hatası' }, 500));
-      case 'bildir': return this._govdeli(ist, kayit, b => this._bildir(b, kayit), () => M('hata', 500));
-      case 'asistan': return this._govdeli(ist, kayit, b => this._asistan(b, kayit), () => J({ hata: 'Sunucu hatası' }, 500));
-      case 'hava': return this._hava(ist, kayit);
-      case 'havatr': return this._havatr(ist, kayit);
-      case 'osm': return this._osm(ist, kayit);
-      case 'izci': return this._izci(ist, kayit);
-      default:
-        this._uyar('taklit edilmeyen uç işlev: ' + ad);
-        return { durum: 404, basliklar: { ...CORS_TEMEL, 'Content-Type': 'application/json' }, govde: JSON.stringify({ code: 'NOT_FOUND', message: 'Requested function was not found' }) };
-    }
-  }
-  // ───────────── kendi sunucumuz (v272) ─────────────
-
-  /* Gerçeği: hisar-uygulamalar deposunda karo.php (İntikal veri hizmeti). Satırlar ve hesaplar burada eskisiyle ortaktır; gerçekte geçiş
-     boyunca köprü taşır. Farkları: her okuma ve yazma onaylı hesabın oturumunu ister, "v"/"w" satırını yalnız sahibi yazar, reddedilen hesap o
-     anda kesilir, silinen hesaba "sil" denir, kurulum hesabın açık anahtarıyla sarılı durur ("sar") */
-  _kendi(ad, ist, kayit) {
-    if (ist.yontem === 'OPTIONS') return M('', 204, CORS_KENDI);
-    if (ad === 'hazir') return J({ hisar: 1, v: 1, hazir: true, eksik: [] }, 200, CORS_KENDI);
+  /* Gerçeğinde köprü, eski sunucuda kalmış hesabı telefonun ilk isteğinde alır; burada bütün hesaplar baştan vardır. Her okuma ve yazma onaylı
+     hesabın oturumunu ister, "v"/"w" satırını yalnız sahibi yazar, reddedilen hesap o anda kesilir, silinen hesaba "sil" denir, kurulum hesabın
+     açık anahtarıyla sarılı durur ("sar") */
+  _is(ad, ist, kayit) {
+    if (ist.yontem === 'OPTIONS') return M('', 204);
+    if (ad === 'hazir') return J({ hisar: 1, v: 1, hazir: true, eksik: [] });
     const [c, o] = String(ist.basliklar['x-hisar'] || '').split('.'),
       h = this.tablo.hesap.find(x => x.c === c) || null,
       oturum = !!(h && o && h.oturum.includes(sha256hex(o))),
-      // gerçeği yalnız birliğin ana kanalına bakar; ikinci bir kurulumla koşan akışlar için kendiliğinden sıkı değildir
-      siki = f => b => (this.kanalSiki && b.kanal && b.kanal !== this.anaKanal ? J({ hata: 'Yetkisiz' }, 403, CORS_KENDI) : f(b));
+      siki = f => b => (this.kanalSiki && b.kanal && b.kanal !== this.anaKanal ? J({ hata: 'Yetkisiz' }, 403) : f(b));
     if (ad === 'hesap') return this._govdeli(ist, kayit, siki(b => this._kendiHesap(b, kayit, h, oturum)), () => J({ hata: 'Sunucu hatası' }, 500));
     if (ad === 'kur') return this._govdeli(ist, kayit, siki(b => this._kendiKur(b, kayit)), () => J({ hata: 'Sunucu hatası' }, 500));
-    if (ad === 'uydu') return M('yok', 404, CORS_KENDI);
+    if (ad === 'uydu') return M('yok', 404);
     if (!['konum', 'bildir', 'havatr'].includes(ad)) {
-      this._uyar('kendi sunucumuzda olmayan iş: ' + ad);
-      return J({ hata: 'yok' }, 404, CORS_KENDI);
+      this._uyar('sunucuda olmayan iş: ' + ad);
+      return J({ hata: 'yok' }, 404);
     }
-    if (h && h.onay !== 'onayli') return J({ onay: h.onay }, 403, CORS_KENDI);
-    if (!oturum) return J({ oturum: 0 }, 401, CORS_KENDI);
+    if (h && h.onay !== 'onayli') return J({ onay: h.onay }, 403);
+    if (!oturum) return J({ oturum: 0 }, 401);
     if (ad === 'havatr') return this._havatr(ist, kayit);
-    if (ad === 'konum' && ist.yontem === 'GET') return this._rest('konum', ist, kayit);
+    if (ad === 'konum' && ist.yontem === 'GET') return this._satirOku(ist, kayit);
     return this._govdeli(ist, kayit, b => {
       if (ad === 'bildir') {
         if (b.abone && b.p256dh && !this._aboneler(b.kanal).some(a => a.endpoint === b.endpoint)) this.aboneEkle({ ...b, c });
@@ -544,7 +492,7 @@ export class SahteSunucu {
   _bildirimAc(b) {
     const k = this.bildirimAnahtari.get(b.kanal);
     if (typeof b.metin !== 'string' || !b.metin.startsWith('§1:')) {
-      this._uyar('kendi sunucumuza açık yazılı bildirim gitti: ' + String(b.metin).slice(0, 60));
+      this._uyar('sunucuya açık yazılı bildirim gitti: ' + String(b.metin).slice(0, 60));
       return {};
     }
     if (!k) return {};
@@ -667,7 +615,6 @@ export class SahteSunucu {
     const satir = { kanal: kanal + e, veri, t: zamanYaz(this._an()), sil_h: eski ? eski.sil_h : null };
     // silme anahtarı yalnız satır eklerinde saklanır; hız ihlali kaydına verilmez (sürücü kendi kaydını silemesin)
     if (typeof b.silh === 'string' && /^[0-9a-f]{64}$/.test(b.silh) && SATIR.test(e) && !/^(dn)?h/.test(e)) satir.sil_h = b.silh;
-    Object.defineProperty(satir, '_yazSira', { value: (this._yazSay = (this._yazSay || 0) + 1), enumerable: false });
     T.set(kanal + e, satir);
     return J({ tamam: 1 });
   }
@@ -992,53 +939,11 @@ export class SahteSunucu {
     return J({ gonderildi, hedef: hedef ? hedef.length : null });
   }
 
-  // ───────────── asistan ─────────────
-
-  _asistan(b, kayit) {
-    kayit.islem = typeof b.islem === 'string' && b.islem ? b.islem : 'sohbet';
-    const A = this.asistan;
-    if (b.islem === 'durum') return J({ var: !!A.var });
-    const uret = govde => {
-      const ham = typeof A.yanit === 'function' ? A.yanit(govde) : A.yanit != null ? String(A.yanit) : 'Yankı: ' + String(govde.mesaj || '').slice(0, 600);
-      return ham ? asistanAyikla(ham) : null;
-    };
-    if (b.islem === 'test' && A.var) {
-      const s = uret({ mesaj: 'ne haber' }) || { cevap: '', komut: '' };
-      return J({ ok: !!s.cevap, soru: 'ne haber', cevap: s.cevap.slice(0, 400), komut: s.komut, model: 'sahte', ayar: 0, sure: 0, denemeler: [] });
-    }
-    if (!A.var) return J({ yok: 1 });
-    const { kanal, jeton } = b;
-    if (typeof kanal !== 'string' || kanal.length < 24 || typeof jeton !== 'string' || !this._yetkili(kanal, jeton)) return J({ hata: 'Yetkisiz' }, 403);
-    const h = this._hesap1(kanal, String(b.c || ''));
-    if (!h || h.onay !== 'onayli' || !h.oturum.includes(sha256hex(String(b.oturum || '')))) return J({ hata: 'Oturum geçersiz' }, 401);
-    const anah = kanal + b.c, an = Date.now();
-    const L = (this._asistanSayac.get(anah) || []).filter(t => an - t < 3600e3);
-    if (L.length >= 120) return J({ hata: 'Çok fazla istek, biraz sonra tekrar deneyin' }, 429);
-    L.push(an);
-    this._asistanSayac.set(anah, L);
-    const s = uret(b);
-    if (!s) return J({ hata: 'Yapay zekâ cevap vermedi' }, 502);
-    return J(s);
-  }
-
-  // ───────────── hava (en yakın meydan gözlemi) ─────────────
-
-  _hava(ist, kayit) {
-    kayit.islem = 'oku';
-    const lat = Number(ist.url.searchParams.get('lat')), lon = Number(ist.url.searchParams.get('lon'));
-    // Number(null) === 0 olduğundan gerçek işlev eksik parametreyi 0,0 sayar; yalnız sayı olmayan değer 400 verir
-    if (!isFinite(lat) || !isFinite(lon)) return { durum: 400, basliklar: { ...CORS_TEMEL, 'Content-Type': 'text/plain;charset=UTF-8' }, govde: '{}' };
-    const g = typeof this.havaGozlem === 'function' ? this.havaGozlem(lat, lon) : this.havaGozlem;
-    if (g && g.hata) return J({ hata: String(g.hata) }, 502, CORS_TEMEL);
-    return J(g || sahteMetar(lat, lon), 200, CORS_TEMEL);
-  }
-
   // ───────────── havatr (güvenli mod: Türkiye geneli hava tablosu; istek konum taşımaz) ─────────────
 
-  /** Yakında bir meydan ölçümü: yeni sürüm tablodan, v220 "hava" işlevinden aynı değerleri alır (tabloda bulut bilgisi yoktur) */
+  /** Yakında bir meydan ölçümü (tabloda bulut bilgisi yoktur) */
   meydanKoy(lat, lon) {
     this.meydanlar.push([lat, lon]);
-    this.havaGozlem = { ist: 'XSHT', ad: 'Sahte Meydan', lat, lon, mesafe_km: 0, yas_dk: 12, sicaklik: 9, gorus_m: 10000, hadise: '' };
     return this;
   }
   _havatr(ist, kayit) {
@@ -1056,284 +961,40 @@ export class SahteSunucu {
     return J({ v: 1, t: Date.now(), adim: 0.5, p, c, h0, hs, m }, 200, CORS_TEMEL);
   }
 
-  // ───────────── osm (ışık/radar ve yer karoları) ─────────────
+  // ───────────── satır okuma ─────────────
 
-  /** Bir karoya veri yerleştirir. tur: 'karo' (ışık/radar: [lat, lon, 'i'|'r', hızSınırı]) ya da 'poi' ([lat, lon, tür, ad, marka, mutfak, saat, tel, 'cami'|'']). */
-  osmKaroYaz(tur, k, veri) {
-    this.tablo[tur === 'poi' ? 'osm_poi' : 'osm_karo'].set(k, { k, veri, durum: 'hazir', deneme: 0, t: zamanYaz(this._an()) });
-    return this;
-  }
-  /** Bekleyen karoları "işler" (gerçekte Overpass'tan doldurulur): tohumlanmış veri yoksa boş ya da örnek veriyle hazır yapar. */
-  osmIsle(tur) {
-    let n = 0;
-    for (const ad of tur ? [tur === 'poi' ? 'osm_poi' : 'osm_karo'] : ['osm_karo', 'osm_poi']) {
-      for (const s of this.tablo[ad].values()) {
-        if (s.durum !== 'bekliyor') continue;
-        s.veri = this.osm.ornek ? osmOrnek(ad === 'osm_poi', s.k) : [];
-        s.durum = 'hazir';
-        s.t = zamanYaz(this._an());
-        n++;
-      }
-    }
-    return n;
-  }
-  _osm(ist, kayit) {
-    const cors = CORS_GET_POST;
-    const p = ist.url.searchParams;
-    if (p.get('isle')) {
-      kayit.islem = 'isle';
-      const n = this.osmIsle(p.get('tur') === 'poi' ? 'poi' : 'karo');
-      if (!p.get('tur')) this.osmIsle('poi');
-      return J({ islenen: n, basarili: n }, 200, cors);
-    }
-    if (ist.yontem !== 'POST') return J({}, 400, cors);
-    let b;
-    try {
-      b = JSON.parse(ist.govde);
-      if (b == null) throw new TypeError('gövde boş');
-    } catch (e) {
-      return J({ hata: String(e) }, 500, cors);
-    }
-    kayit.govde = b;
-    const poi = b.tur === 'poi';
-    kayit.islem = poi ? 'poi' : 'karo';
-    const T = this.tablo[poi ? 'osm_poi' : 'osm_karo'];
-    const K = (Array.isArray(b.k) ? b.k : []).filter(k => typeof k === 'string' && /^-?\d{1,4}_-?\d{1,4}$/.test(k) && k !== '0_0').slice(0, 400);
-    if (!K.length) return J({ v: {}, bekleyen: 0 }, 200, cors);
-    for (const k of K) if (!T.has(k)) T.set(k, { k, veri: null, durum: 'bekliyor', deneme: 0, t: zamanYaz(this._an()) });
-    if (!this.osm.gecikmeli) this.osmIsle(poi ? 'poi' : 'karo'); // varsayılan: karolar ilk istekte hazır (sınama beklemesin)
-    const v = {};
-    let bekleyen = 0;
-    for (const k of new Set(K)) {
-      const s = T.get(k);
-      if (s.durum === 'hazir') v[k] = s.veri || [];
-      else bekleyen++;
-    }
-    if (bekleyen) setTimeout(() => this.osmIsle(poi ? 'poi' : 'karo'), 0); // gerçekte arka planda işlenir; sonraki istekte hazır olur
-    return J({ v, bekleyen }, 200, cors);
-  }
-
-  // ───────────── izci (arka plan konumu) ─────────────
-
-  /** Arka plan konum uygulamasının (Traccar Client) gönderdiği konumu yazar. `kimlik`: istemcinin gösterdiği cihaz kimliği ("hisar-…"). */
-  izciKonumYaz(kimlik, { lat, lon, hiz = null, dogruluk = null, zaman = Date.now(), hava } = {}) {
-    const anahtar = sha256hex(kimlik);
-    const eski = this.tablo.izci.get(anahtar) || {};
-    const t = zamanYaz(zaman);
-    const satir = { anahtar, lat, lon, hiz, dogruluk, t, alindi: zamanYaz(this._an()), hava: eski.hava || null, hava_t: eski.hava_t || null, uyari: eski.uyari || null, kanal: eski.kanal || null };
-    if (hava !== undefined) satir.hava = hava;
-    else if (!satir.hava) {
-      // gerçekte 5 dakikada bir ölçülür; burada ilk konumda sakin hava yazılır
-      satir.hava = { t: Date.now(), lat, lon, om: { ...this.dis.havaModel() }, met: null, met_t: 0, met_ll: null, tehlike: [], dur: [] };
-      satir.hava_t = zamanYaz(Date.now());
-    }
-    this.tablo.izci.set(anahtar, satir);
-    this.tablo.izci_iz.push({ id: ++this._sayac.iz, anahtar, lat, lon, hiz, t });
-    this._haberVer();
-    return satir;
-  }
-  /** Arka plan hava ölçümünü doğrudan yazar (gerçekte sunucu 5 dakikada bir ölçer ve tehlikeleri kendisi çıkarır). Örn. { tehlike: ['Kar yağışı'], dur: ['Yoğun kar yağışı'] } */
-  izciHavaAyarla(kimlik, { om, met = null, tehlike = [], dur = [] } = {}) {
-    const s = this.tablo.izci.get(sha256hex(kimlik));
-    if (!s) throw new Error('izciHavaAyarla: önce izciKonumYaz ile konum yazın');
-    s.hava = { t: Date.now(), lat: s.lat, lon: s.lon, om: om || { ...this.dis.havaModel() }, met, met_t: met ? Date.now() : 0, met_ll: met ? [s.lat, s.lon] : null, tehlike, dur };
-    s.hava_t = zamanYaz(Date.now());
-    s.uyari = (dur.length ? ['DUR'] : []).concat(tehlike.map(x => x.replace(/\s\d.*$/, ''))).sort().join('|');
-    this._haberVer();
-    return s;
-  }
-  _izci(ist, kayit) {
-    const cors = CORS_GET_POST;
-    const q = ist.url.searchParams;
-    const oku = q.get('oku');
-    if (oku) {
-      kayit.islem = 'oku';
-      if (oku.length < 40) return J({}, 400, cors);
-      const s = this.tablo.izci.get(oku);
-      let iz = [];
-      const son = Number(q.get('son'));
-      if (isFinite(son) && son > 0) {
-        const esik = zamanYaz(son);
-        iz = this.tablo.izci_iz
-          .filter(x => x.anahtar === oku && x.t > esik)
-          .sort((a, b) => (a.t < b.t ? -1 : 1))
-          .slice(0, 800)
-          .map(x => [x.lat, x.lon, new Date(x.t).getTime()]);
-      }
-      const veri = s ? { lat: s.lat, lon: s.lon, hiz: s.hiz, dogruluk: s.dogruluk, t: s.t, alindi: s.alindi, hava: s.hava } : {};
-      return J({ ...veri, iz }, 200, cors);
-    }
-    try {
-      let p = {}, jsonGeldi = false;
-      for (const [k, v] of q) p[k] = v;
-      if (ist.yontem === 'POST') {
-        const ct = ist.basliklar['content-type'] || '';
-        const metin = ist.govde;
-        if (ct.includes('json') || metin.trim().startsWith('{')) {
-          const b = JSON.parse(metin || '{}');
-          kayit.govde = b;
-          if (b.bagla) {
-            kayit.islem = 'bagla';
-            const { kanal, jeton } = b;
-            if (typeof kanal !== 'string' || typeof jeton !== 'string' || kanal.length < 24) return J({}, 400, cors);
-            kayit.kanal = kanal;
-            if (!this._yetkili(kanal, jeton)) return J({}, 403, cors);
-            const s = this.tablo.izci.get(sha256hex('hisar-' + jeton.slice(0, 24)));
-            if (s) s.kanal = kanal;
-            return J({ bagli: !!s }, 200, cors);
-          }
-          jsonGeldi = true;
-          const konum = Array.isArray(b.location) ? b.location[b.location.length - 1] : b.location || {};
-          const c = konum.coords || {};
-          p = { ...p, id: b.device_id || b.id || p.id, lat: c.latitude, lon: c.longitude, speed: c.speed, accuracy: c.accuracy, timestamp: konum.timestamp };
-        } else if (metin) {
-          for (const [k, v] of new URLSearchParams(metin)) p[k] = v;
-        }
-      }
-      kayit.islem = 'konum';
-      const kimlik = String(p.id || p.deviceid || '');
-      let lat = Number(p.lat), lon = Number(p.lon);
-      if ((!isFinite(lat) || !isFinite(lon)) && typeof p.location === 'string') [lat, lon] = p.location.split(',').map(Number);
-      if (kimlik.length < 16 || !isFinite(lat) || !isFinite(lon)) return M('eksik', 400, cors);
-      let hiz = Number(p.speed);
-      if (!isFinite(hiz) || hiz < 0) hiz = null;
-      if (hiz != null && !jsonGeldi) hiz = hiz * 0.514444; // OsmAnd protokolünde hız knot gelir
-      let zaman = Date.now();
-      if (p.timestamp != null && p.timestamp !== '') {
-        const n = Number(p.timestamp);
-        const d = isFinite(n) ? new Date(n > 1e12 ? n : n * 1000) : new Date(String(p.timestamp));
-        if (!isNaN(d.getTime())) zaman = d.getTime();
-      }
-      this.izciKonumYaz(kimlik, { lat, lon, hiz, dogruluk: Number(p.accuracy) || null, zaman });
-      return M('ok', 200, cors);
-    } catch (e) {
-      if (!(e instanceof SyntaxError) && !(e instanceof TypeError)) throw e;
-      return M('hata', 400, cors);
-    }
-  }
-
-  // ───────────── PostgREST ─────────────
-
-  _rest(tablo, ist, kayit) {
-    const bas = { ...CORS_TEMEL, 'Content-Type': 'application/json; charset=utf-8' };
-    const yanit = (durum, o, ek = {}) => ({ durum, basliklar: { ...bas, ...ek }, govde: o === undefined ? '' : JSON.stringify(o), json: o });
-    const hata = (durum, code, message, details = null, hint = null) => yanit(durum, { code, details, hint, message });
-    if (ist.yontem === 'OPTIONS') return { durum: 200, basliklar: { ...CORS_TEMEL, 'Access-Control-Allow-Methods': 'GET,HEAD,POST,PATCH,PUT,DELETE,OPTIONS' }, govde: '' };
-    const SEMA = {
-      konum: ['kanal', 'veri', 't', 'sil_h'],
-      push_abone: ['id', 'kanal', 'endpoint', 'p256dh', 'auth', 'olusturma', 'c'],
-      hesap: ['id', 'kanal', 'ad', 'ad_k', 'c', 'salt', 'hash', 'pub', 'gizli', 'hata', 'hata_t', 'olusturma', 'son_giris', 'kurucu', 'oturum', 'onay', 'onay_t', 'onaylayan', 'yetkili', 'profil'],
-      ayar: ['kanal', 'veri', 't'],
-      izci: ['anahtar', 'lat', 'lon', 'hiz', 'dogruluk', 't', 'alindi', 'hava', 'hava_t', 'uyari', 'kanal'],
-      izci_iz: ['id', 'anahtar', 'lat', 'lon', 'hiz', 't'],
-      izci_hava: ['id', 'anahtar', 'lat', 'lon', 'veri', 't'],
-      osm_karo: ['k', 'veri', 'durum', 'deneme', 't'],
-      osm_poi: ['k', 'veri', 'durum', 'deneme', 't'],
-      gizli: ['ad', 'deger', 't']
-    };
-    const sutunlar = SEMA[tablo];
-    if (!sutunlar) return hata(404, 'PGRST205', "Could not find the table 'public." + tablo + "' in the schema cache");
-    // satır düzeyi güvenlik: anon yalnız konum'u okuyabilir, yalnız push_abone'ye ekleyebilir
-    const okunur = tablo === 'konum', eklenir = tablo === 'push_abone';
-    const q = ist.url.searchParams;
-
-    if (ist.yontem === 'GET' || ist.yontem === 'HEAD') {
-      kayit.islem = 'oku';
-      const kf = q.get('kanal');
-      if (kf) {
-        const deger = kf.replace(/^(not\.)?[a-z]+\./, '');
-        kayit.kanal = deger.slice(0, 24);
-        kayit.ek = deger.slice(24);
-      }
-      let L = okunur ? [...this.tablo.konum.values()] : [];
-      for (const [sutun, ham] of q) {
-        if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(sutun)) continue;
-        if (!sutunlar.includes(sutun)) return hata(400, '42703', 'column ' + tablo + '.' + sutun + ' does not exist');
-        const f = restSuzgec(ham);
-        if (!f) {
-          this._uyar('PostgREST süzgeci taklit edilmiyor: ' + sutun + '=' + ham);
-          return hata(400, 'PGRST100', 'sahte sunucu: "' + ham + '" süzgeci taklit edilmiyor', 'desteklenenler: eq neq gt gte lt lte like ilike in is (ve not. öneki)');
-        }
-        L = L.filter(s => f(s[sutun]));
-      }
-      const order = q.get('order');
-      if (order) {
-        const anahtarlar = order.split(',').map(x => {
-          const [sutun, ...yon] = x.split('.');
-          return { sutun, azalan: yon.includes('desc') };
-        });
-        for (const a of anahtarlar) if (!sutunlar.includes(a.sutun)) return hata(400, '42703', 'column ' + tablo + '.' + a.sutun + ' does not exist');
-        L.sort((x, y) => {
-          for (const a of anahtarlar) {
-            const u = x[a.sutun], v = y[a.sutun];
-            if (u === v) continue;
-            const k = u == null ? 1 : v == null ? -1 : u < v ? -1 : 1;
-            return a.azalan ? -k : k;
-          }
-          return 0;
-        });
-        // sıra istenmediyse satırlar tablodaki yerine göre gelir ve her yazma satırın yerini değiştirir (Postgres; gerçek sunucuda da böyledir)
-      } else L.sort((x, y) => (x._yazSira || 0) - (y._yazSira || 0));
-      const offset = Math.max(0, parseInt(q.get('offset') || '0', 10) || 0);
-      const limit = q.has('limit') ? Math.max(0, parseInt(q.get('limit'), 10) || 0) : Infinity;
-      L = L.slice(offset, offset + limit);
-      const sec = (q.get('select') || '*').split(',').map(x => x.trim()).filter(Boolean);
-      const hepsi = sec.includes('*');
-      for (const s of sec) if (s !== '*' && !sutunlar.includes(s)) return hata(400, '42703', 'column ' + tablo + '.' + s + ' does not exist');
-      const cikti = L.map(s => (hepsi ? Object.fromEntries(sutunlar.map(k => [k, s[k] ?? null])) : Object.fromEntries(sec.map(k => [k, s[k] ?? null]))));
-      const aralik = cikti.length ? offset + '-' + (offset + cikti.length - 1) + '/*' : '*/*';
-      return ist.yontem === 'HEAD' ? { durum: 200, basliklar: { ...bas, 'Content-Range': aralik }, govde: '' } : yanit(200, cikti, { 'Content-Range': aralik });
-    }
-
-    if (ist.yontem === 'POST') {
-      kayit.islem = 'ekle';
-      if (!eklenir) return hata(401, '42501', 'new row violates row-level security policy for table "' + tablo + '"');
-      let b;
-      try {
-        b = JSON.parse(ist.govde);
-      } catch (_) {
-        return hata(400, 'PGRST102', 'Empty or invalid json');
-      }
-      kayit.govde = b;
-      const satirlar = Array.isArray(b) ? b : [b];
-      // ekleme + geri okuma (return=representation) SELECT ilkesi ister; anon'da yok
-      if (/return=representation/.test(ist.basliklar.prefer || '')) return hata(401, '42501', 'new row violates row-level security policy for table "' + tablo + '"');
-      const yeni = [];
-      for (const s of satirlar) {
-        if (!s || typeof s !== 'object') return hata(400, 'PGRST102', 'Empty or invalid json');
-        for (const k of Object.keys(s)) if (!sutunlar.includes(k)) return hata(400, 'PGRST204', "Could not find the '" + k + "' column of '" + tablo + "' in the schema cache");
-        for (const k of ['kanal', 'endpoint', 'p256dh', 'auth'])
-          if (s[k] == null) return hata(400, '23502', 'null value in column "' + k + '" of relation "push_abone" violates not-null constraint');
-        const kisit = ad => hata(400, '23514', 'new row for relation "push_abone" violates check constraint "' + ad + '"');
-        if (String(s.kanal).length < 24 || String(s.kanal).length > 64) return kisit('push_abone_kanal_check');
-        if (String(s.endpoint).length >= 1000) return kisit('push_abone_endpoint_check');
-        if (String(s.p256dh).length >= 200) return kisit('push_abone_p256dh_check');
-        if (String(s.auth).length >= 100) return kisit('push_abone_auth_check');
-        if ([...this.tablo.push_abone, ...yeni].some(a => a.endpoint === s.endpoint))
-          return hata(409, '23505', 'duplicate key value violates unique constraint "push_abone_endpoint_key"', 'Key (endpoint)=(' + s.endpoint + ') already exists.');
-        kayit.kanal = String(s.kanal);
-        yeni.push({ id: 0, kanal: String(s.kanal), endpoint: String(s.endpoint), p256dh: String(s.p256dh), auth: String(s.auth), olusturma: zamanYaz(this._an()), c: s.c == null ? null : String(s.c) });
-      }
-      for (const s of yeni) {
-        s.id = ++this._sayac.abone;
-        this.tablo.push_abone.push(s);
-      }
-      return { durum: 201, basliklar: { ...CORS_TEMEL }, govde: '' };
-    }
-
-    if (ist.yontem === 'PATCH' || ist.yontem === 'DELETE' || ist.yontem === 'PUT') {
-      // ilgili ilke yok: satırlar görünmez, hiçbir şey değişmez
-      kayit.islem = ist.yontem === 'DELETE' ? 'sil' : 'guncelle';
-      return { durum: 204, basliklar: { ...CORS_TEMEL }, govde: '' };
-    }
-    return hata(405, 'PGRST117', 'Unsupported HTTP method: ' + ist.yontem);
+  /** GET konum?kanal=eq.<kanal><ek>|like.<kanal><ön ek>*&select=…&t=gt.|lt.<zaman>&order=t.desc|t.asc&limit=…; sıra istenmezse satırlar eklerine
+      göre dizilir */
+  _satirOku(ist, kayit) {
+    const q = ist.url.searchParams,
+      hata = () => {
+        this._uyar('sunucunun tanımadığı okuma: ' + ist.url.search);
+        return J({ hata: 'Geçersiz sorgu' }, 400);
+      };
+    kayit.islem = 'oku';
+    const m = /^(eq|like)\.([0-9a-f]{24})([0-9a-z]{0,14})(\*?)$/.exec(q.get('kanal') || '');
+    if (!m || (m[1] === 'eq') !== (m[4] === '')) return hata();
+    kayit.kanal = m[2];
+    kayit.ek = m[3] + m[4];
+    const sec = (q.get('select') || 'kanal,veri,t').split(',');
+    if (sec.some(a => !['kanal', 'veri', 't'].includes(a))) return hata();
+    const z = q.has('t') ? /^(gt|lt)\.(.{10,40})$/.exec(q.get('t')) : null,
+      sinir = z ? new Date(z[2]).getTime() : 0;
+    if (q.has('t') && !(sinir > 0)) return hata();
+    const an = s => new Date(s.t).getTime(),
+      yon = { 't.desc': -1, 't.asc': 1 }[q.get('order')];
+    const L = [...this.tablo.konum.values()]
+      .filter(s => (m[4] ? s.kanal.startsWith(m[2] + m[3]) : s.kanal === m[2] + m[3]) && (!z || (z[1] === 'gt' ? an(s) > sinir : an(s) < sinir)))
+      .sort((a, b) => (yon ? yon * (an(a) - an(b)) : a.kanal < b.kanal ? -1 : 1))
+      .slice(0, Math.max(1, Math.min(1000, parseInt(q.get('limit') || '1000', 10) || 1)));
+    return J(L.map(s => Object.fromEntries(sec.map(a => [a, s[a]]))));
   }
 
   // ───────────── Playwright bağlantısı ─────────────
 
   /**
    * Sahte sunucuyu bir Playwright BrowserContext'ine bağlar (aynı sunucu birçok bağlama bağlanabilir: çok telefon).
-   *  · Supabase kökenine giden her istek bu sunucuya yönlenir.
+   *  · Veri sunucusuna (ve kapanan eskisine) giden her istek bu sunucuya yönlenir.
    *  · Üçüncü taraf servisler küçük sahtelerle yanıtlanır (karo, OSRM, Open-Meteo, Nominatim, Photon, Overpass, ntfy, vektör karo).
    *  · Uygulamanın kendi kökenine dokunulmaz; yalnız `k/<kimlik>.txt` kısa kurulum dosyaları ve (ana kanal ayarlıysa) belgedeki
    *    VARS_KANAL sabiti sınama dünyasına uyarlanır.
@@ -1342,13 +1003,12 @@ export class SahteSunucu {
    * @param {object} [secenekler]
    * @param {string}          [secenekler.ad]         kayıtlarda görünecek telefon adı
    * @param {string|string[]} [secenekler.uygulama]   uygulamanın adres(ler)i; verilmezse 127.0.0.1 / localhost uygulama sayılır
-   * @param {RegExp}          [secenekler.supabase]   Supabase kökeni kalıbı (varsayılan: herhangi bir *.supabase.co)
    * @param {boolean}         [secenekler.yama]       belgedeki VARS_KANAL sabitini ana kanala çevir (varsayılan: true)
    * @param {object}          [secenekler.dis]        bu bağlama özel üçüncü taraf ayarları: { karo, vektor, osrm, hava, yer, overpass, ntfy, kutuphane } → 'sahte' | 'kes' | işlev
    * @param {boolean}         [secenekler.karoKaydi]  karo isteklerini de tek tek kaydet (varsayılan: false, yalnız sayılır)
    */
   async bagla(context, secenekler = {}) {
-    const s = { ad: 'telefon' + ++this._baglantiNo, uygulama: null, supabase: /^https:\/\/[a-z0-9-]+\.supabase\.co$/i, yama: true, dis: {}, karoKaydi: false, ...secenekler };
+    const s = { ad: 'telefon' + ++this._baglantiNo, uygulama: null, yama: true, dis: {}, karoKaydi: false, ...secenekler };
     const uygKokler = [].concat(s.uygulama || []).map(u => new URL(u).origin);
     const yerelMi = url => (uygKokler.length ? uygKokler.includes(url.origin) : /^(127\.0\.0\.1|localhost|\[::1\])$/.test(url.hostname));
     const guvenli = async f => {
@@ -1390,9 +1050,7 @@ export class SahteSunucu {
         return guvenli(() => route.fallback());
       }
 
-      // kendi sunucumuzun programı daha yerine konmadı: depo kilidi sayfa dışındaki her isteği geri çevirir, başka siteye izin başlığı vermez
-      if (url.hostname === KENDI_AD && !this.kendi) return guvenli(() => route.fulfill({ status: 403, contentType: 'text/html; charset=utf-8', body: 'kapalı' }));
-      if (url.hostname === KENDI_AD || s.supabase.test(url.origin)) {
+      if (url.hostname === SUNUCU_AD || ESKI_AD.test(url.hostname)) {
         const y = await this.isle({ yontem: istek.method(), url, basliklar: istek.headers(), govde: istek.postData(), telefon: s.ad });
         if (y.kes) return guvenli(() => route.abort('connectionfailed'));
         return guvenli(() => route.fulfill({ status: y.durum, headers: y.basliklar, body: y.govde }));
@@ -1424,92 +1082,6 @@ export function istekOzeti(k) {
   const kn = k.kanal ? ' …' + String(k.kanal).slice(-4) : '';
   const ek = k.ek != null && k.ek !== '' ? ' ek=' + k.ek : '';
   return '#' + k.no + ' ' + (k.telefon || '-') + ' ' + k.tur + ':' + k.ad + (k.islem ? '/' + k.islem : '') + kn + ek + ' → ' + (k.engellendi ? 'engellendi' : k.kesildi ? 'kesildi' : k.durum);
-}
-
-// ─────────────────────────────────────────── işlev yardımcıları ───────────────────────────────────────────
-
-/** yapay zekâ cevabından "KOMUT: …" satırını ayırır; kalan metin seslendirilecek cevaptır */
-function asistanAyikla(ham) {
-  let komut = '';
-  let cevap = String(ham || '')
-    .replace(/(?:^|\s)KOMUT\s*:\s*([^\n]+)/gi, (_, x) => {
-      if (!komut) komut = String(x).replace(/[\[\]<>"*`]/g, '').trim().replace(/[.!]+$/, '');
-      return '';
-    })
-    .replace(/[*#_`]/g, '')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{2,}/g, '\n')
-    .trim();
-  if (!cevap) cevap = komut ? 'Hemen bakıyorum.' : 'İyiyim, teşekkürler.';
-  return { cevap, komut };
-}
-/** konuma göre sabit, zararsız bir meydan gözlemi (istasyon uydurmadır) */
-function sahteMetar(lat, lon) {
-  const d = new Date(), iki = n => String(n).padStart(2, '0');
-  return {
-    ist: 'XSHT', ad: 'Sahte Meydan', lat: +(lat + 0.05).toFixed(3), lon: +(lon + 0.05).toFixed(3), mesafe_km: 7, yas_dk: 12, sicaklik: 9, gorus_m: 10000, hadise: '', bulut: 'SCT',
-    ham: 'XSHT ' + iki(d.getUTCDate()) + iki(d.getUTCHours()) + '20Z 27008KT 9999 SCT040 09/03 Q1019 NOSIG'
-  };
-}
-/** örnek karo verisi: karonun ortasına bir trafik ışığı + bir radar ya da bir akaryakıt istasyonu + bir lokanta */
-function osmOrnek(poi, k) {
-  const [a, b] = k.split('_').map(Number);
-  const lat = a / 10 + 0.05, lon = b / 10 + 0.05;
-  if (poi)
-    return [
-      [+lat.toFixed(5), +lon.toFixed(5), 'fuel', 'Sahte Akaryakıt ' + k, 'Sahte Petrol', '', '24/7', '', ''],
-      [+(lat + 0.01).toFixed(5), +(lon + 0.01).toFixed(5), 'restaurant', 'Sahte Lokanta ' + k, '', 'turkish', 'Mo-Su 08:00-22:00', '', '']
-    ];
-  return [
-    [+lat.toFixed(6), +lon.toFixed(6), 'i', ''],
-    [+(lat + 0.02).toFixed(6), +(lon + 0.02).toFixed(6), 'r', '90']
-  ];
-}
-/** PostgREST süzgecini (ör. "eq.abc", "like.abc*", "in.(a,b)") satır değeri sınayan işleve çevirir; tanınmazsa null */
-function restSuzgec(ham) {
-  let degil = false;
-  let m = /^not\.(.*)$/s.exec(ham);
-  if (m) {
-    degil = true;
-    ham = m[1];
-  }
-  m = /^([a-z]+)\.(.*)$/s.exec(ham);
-  if (!m) return null;
-  const [, op, deger] = m;
-  const say = v => (v != null && v !== '' && isFinite(Number(v)) && isFinite(Number(deger)) ? [Number(v), Number(deger)] : [String(v), deger]);
-  let f;
-  switch (op) {
-    case 'eq': f = v => v != null && String(v) === deger; break;
-    case 'neq': f = v => v != null && String(v) !== deger; break;
-    case 'gt': f = v => { if (v == null) return false; const [a, b] = say(v); return a > b; }; break;
-    case 'gte': f = v => { if (v == null) return false; const [a, b] = say(v); return a >= b; }; break;
-    case 'lt': f = v => { if (v == null) return false; const [a, b] = say(v); return a < b; }; break;
-    case 'lte': f = v => { if (v == null) return false; const [a, b] = say(v); return a <= b; }; break;
-    case 'like':
-    case 'ilike': {
-      // PostgREST'te "*" → "%"; SQL LIKE'ta "%" her dizi, "_" tek karakter
-      const kalip = deger.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/[*%]/g, '.*').replace(/_/g, '.');
-      const re = new RegExp('^' + kalip + '$', op === 'ilike' ? 'is' : 's');
-      f = v => v != null && re.test(String(v));
-      break;
-    }
-    case 'in': {
-      const ic = /^\((.*)\)$/s.exec(deger);
-      if (!ic) return null;
-      const kume = new Set(ic[1].split(',').map(x => x.trim().replace(/^"(.*)"$/, '$1')));
-      f = v => v != null && kume.has(String(v));
-      break;
-    }
-    case 'is':
-      if (deger === 'null') f = v => v == null;
-      else if (deger === 'true') f = v => v === true;
-      else if (deger === 'false') f = v => v === false;
-      else return null;
-      break;
-    default:
-      return null;
-  }
-  return degil ? v => !f(v) : f;
 }
 
 // ─────────────────────────────────────────── üçüncü taraf sahteleri ───────────────────────────────────────────
@@ -1602,7 +1174,7 @@ export class DisDunya {
     this.sayac = {};
     return this;
   }
-  /** uygulamanın `izci.hava.om` ve hava kartında beklediği kısa biçim */
+  /** bir noktanın havası (havaNokta ile yakınında ayrı hava verilebilir) */
   yerHavasi(la, lo) {
     let en = [10, {}];
     for (const [a, b, ek] of this.havaNokta) {
@@ -1610,10 +1182,6 @@ export class DisDunya {
       if (d < en[0]) en = [d, ek];
     }
     return { ...this.hava, ...en[1] };
-  }
-  havaModel() {
-    const h = this.hava;
-    return { c: h.kod, t: h.sicaklik, y: h.yagis, kar: h.kar, g: h.gorus, r: h.ruzgar };
   }
 
   /**

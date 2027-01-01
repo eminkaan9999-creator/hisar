@@ -1,11 +1,11 @@
 # HİSAR İntikal – sınama düzeneği (sahte sunucu + çok telefonlu akışlar)
 
-Arka ucu (Supabase uç işlevleri + PostgREST) ve üçüncü taraf servisleri **bellek içinde** taklit eder; uygulama gerçek tarayıcıda
+Arka ucu (kendi sunucumuz, `depo.hisar2024.com/intikal/api/`) ve üçüncü taraf servisleri **bellek içinde** taklit eder; uygulama gerçek tarayıcıda
 (Playwright/Chromium, 390×844 telefon) ağ olmadan, gerçek veriyle açılır. Gerçek sunucuya tek istek gitmez.
 
 | Dosya | İçerik |
 |---|---|
-| `sahte-sunucu.mjs` | `SahteSunucu`: tablolar, 8 uç işlev, PostgREST, üçüncü taraf sahteleri (`sunucu.dis`), istek kaydı, `bagla(context)` |
+| `sahte-sunucu.mjs` | `SahteSunucu`: tablolar, sunucunun işleri, üçüncü taraf sahteleri (`sunucu.dis`), istek kaydı, `bagla(context)` |
 | `dunya.mjs` | `dunyaKur`, `telefonAc`, `Telefon` ve arayüzü süren akış yardımcıları (aşağıdaki liste) |
 | `ornek.sinama.mjs` | Beş uçtan uca örnek (a–e); kendi sınamanız için kalıp |
 | `soylenis.mjs` | Sesli okunan yazının söylenişi (sayı, saat, plaka, kısaltma) ve birimlere bölünmesi; tarayıcısız, <1 sn |
@@ -141,10 +141,11 @@ Kurallar:
 `konumAyarla(enlem, boylam, { dogruluk, hiz, yon })`, `konumHatasi(kod)` · `depoOku(anahtar)`, `hesap()`, `acikPencereler()`, `toast()` ·
 `paylasilanlar()`, `paylasilanLink()` (başsız tarayıcıda "Paylaş" yakalanır) · `ekranGoruntusu(dosya)`, `istekler(suzgec)`, `hatalar()`, `kapat()`.
 
-`SahteSunucu` (sınama yüzü): `istekler` (kayıt: `{ no, telefon, tur: 'islev'|'rest'|'dis', ad, islem, kanal, ek, yontem, yol, durum, govde, yanit, engellendi?, kesildi? }`),
+`SahteSunucu` (sınama yüzü): `istekler` (kayıt: `{ no, telefon, tur: 'islev'|'rest'|'dis'|'eski', ad, islem, kanal, ek, yontem, yol, durum, govde, yanit, engellendi?, kesildi? }`),
 `istekBul(suzgec | işlev)`, `istekSay`, `sonIstek`, `bekle(kosul, { zamanAsimi, aciklama })` · `satir(kanal, ek = '')`, `satirlar(kanal, onek)`, `hesaplar(kanal)`,
 `hesapBul(kanal, adVeyaKod)`, `tablo` · `hesapEkle`, `kurucuAta`, `onayAyarla`, `aboneEkle`, `ayar`/`ayarYaz` · `bildirimler`, `uyarilar`, `ozet()`, `sifirla()` ·
-`ariza({ tur, ad, islem, kez, durum, govde, kes, gecikme })` (hata/kesinti enjekte eder) · `izciKonumYaz`, `izciHavaAyarla`, `osmKaroYaz`, `havaGozlem`, `asistan`, `osm`.
+`ariza({ tur, ad, islem, kez, durum, govde, kes, gecikme })` (hata/kesinti enjekte eder) ·
+`meydanlar`/`meydanKoy` (hava tablosundaki ölçümler) · `kanalSiki = true` (gerçeği gibi yalnız birliğin kurulumuna bakar).
 Üçüncü taraflar `sunucu.dis`: `ayar.{karo,vektor,osrm,hava,yer,overpass,ntfy,kutuphane}` = `'sahte'|'kes'|işlev`, `hava`, `yerler`, `overpassOgeleri`, `ntfy` (konu → iletiler).
 
 ## Arayüz yeniden kurulurken: neye bağlı?
@@ -202,15 +203,13 @@ Başka alanların ekranları sizin kopyanızda henüz eski işaretlemededir; onl
 
 | Uç | İşlemler (istek kaydındaki `islem`) | Notlar |
 |---|---|---|
-| `functions/v1/konum` | `yaz`, `sil`, `kurucuSil`, `kurucuHepsiSil` | jeton denetimi (403 `yetkisiz`), ek kalıpları, boyut sınırı (413), yazanın silme anahtarı |
-| `functions/v1/hesap` | `durum`, `birlik`, `profil`, `ayarKaydet`, `liste`, `karar:onayli\|red\|sil\|yetkiVer\|yetkiAl`, `kayit`, `giris` | ad kuralları, onay ve yetki zinciri, oturumlar, yöneticiye bildirim |
-| `functions/v1/kur` | `birlik`, `kayit`, `giris` | kurulum kodu olmadan başvuru; onaylıya kısa kurulum kodu döner |
-| `functions/v1/bildir` | `abone`, `gonder` | gönderimler `sunucu.bildirimler`'de birikir (`hedef`, `haric`, `alicilar`) |
-| `functions/v1/asistan` | `durum`, `test`, `sohbet` | varsayılan `{ var: false }`; `sunucu.asistan.var = true` → "Yankı: …" ya da `sunucu.asistan.yanit` (metin ya da `govde => metin`) |
-| `functions/v1/hava` | `oku` | sabit sahte meydan gözlemi; `sunucu.havaGozlem` ile değişir |
-| `functions/v1/osm` | `karo`, `poi`, `isle` | varsayılan: boş karolar, ilk istekte hazır; `osm.ornek`, `osm.gecikmeli` |
-| `functions/v1/izci` | `oku`, `bagla`, `konum` | sahadaki eski sürümler için durur (`izciKonumYaz`, `izciHavaAyarla`); uygulama bu isteği göndermez, gönderirse koşu düşer |
-| `rest/v1/<tablo>` | `oku`, `ekle`, `guncelle`, `sil` | `select/order/limit/offset`, `eq neq gt gte lt lte like ilike in is not.`; yalnız `konum` okunur, `push_abone` eklenir (gerçekteki satır düzeyi güvenlik gibi) |
+| `GET konum` (`tur: 'rest'`) | `oku` | oturum ister (401 `{oturum: 0}`), onaysız hesaba 403; `kanal=eq.…\|like.…*`, `select=veri,t,kanal`, `t=gt.\|lt.`, `order=t.desc\|asc` (yoksa ek sırası), `limit` en çok 1000; başka sorgu 400 ve `uyarilar`'a düşer |
+| `POST konum` | `yaz`, `sil`, `kurucuSil`, `kurucuHepsiSil` | oturum ister; `v…`/`w…` satırını yalnız sahibi yazar; jeton denetimi (403 `yetkisiz`), ek kalıpları, boyut sınırı (413), yazanın silme anahtarı |
+| `hesap` | `durum`, `birlik`, `profil`, `ayarKaydet`, `sarKaydet`, `liste`, `karar:onayli\|red\|sil\|yetkiVer\|yetkiAl`, `kayit`, `giris` | ad kuralları, onay ve yetki zinciri, oturumlar, yöneticiye bildirim |
+| `kur` | `birlik`, `kayit`, `giris` | kurulum kodu olmadan başvuru; onaylıya hesabına sarılı kurulum (`sar`), sarılmamışsa kısa kurulum kodu döner |
+| `bildir` | `abone`, `gonder` | gönderimler `sunucu.bildirimler`'de birikir (`hedef`, `haric`, `alicilar`); şifreli gelen metin `bildirimAnahtari` ile açılır |
+| `havatr`, `uydu`, `hazir` | | hava tablosu (yakın meydan `sunucu.meydanlar`); uydu görüntüsü 404; `hazir` her zaman hazır |
+| eski sunucu (`tur: 'eski'`) | | 1 Ocak 2027'de kapandı: her isteğe 503; uygulama tek istek gönderirse koşu düşer (`dunya.mjs`) |
 | üçüncü taraf | karo (256×256 ızgara PNG; `'1x1'` seçilebilir), vektör karo (504), OSRM (düz çizgi), Open-Meteo (sabit hava), Nominatim/Photon (12 şehirlik sözlük), Overpass (boş), ntfy (saklar; `poll` verir) | ses modeli dosyaları (raw.githubusercontent.com) bilerek kesilir (`kesildi`); `dis.kutuphane` ile yanıt verilebilir; tanınmayan her sunucu engellenir (`engellendi`) |
 
 Uygulama kökeninde yalnız iki şeye dokunulur: `k/<kimlik>.txt` kısa link dosyası sahte kurulumla yanıtlanır ve belgedeki ana kanal sabiti sınama kanalına çevrilir (bellekte; dosyalar değişmez).
@@ -220,7 +219,8 @@ Uygulama kökeninde yalnız iki şeye dokunulur: `k/<kimlik>.txt` kısa link dos
 - Kurulum `it_cfg = { u: birlik, p: [[gidiş kodu, dönüş kodu, ad, açıklama, enlem, boylam, mola], …], c: { k, t }, n: { kk, ak, tel } }`; `c.k` = base64 32 bayt grup anahtarı, `c.t` = ntfy konusu. `c` yoksa kurulum paylaşımsızdır: sunucuya hiçbir şey yazılmaz.
 - `jeton = sha256hex(c.k + '|gonder')`, `kanal = sha256hex(jeton).slice(0, 24)`; sunucu `sha256(jeton)`'ın kanalla başladığını denetler.
 - İçerik uçtan uca şifreli: AES-256-GCM (anahtar `c.k`), satır = `base64(iv[12] + şifreli + etiket)`, düz metin JSON. Sunucu içeriği göremez.
-- Yazma: `POST functions/v1/konum { kanal, jeton, veri, ek, silh? }`. Okuma: `GET rest/v1/konum?select=veri,t&kanal=eq.<kanal><ek>` ya da `kanal=like.<kanal>c*&order=t.desc&limit=80`.
+- Her istekte `X-Hisar: <hesap kodu>.<oturum>` başlığı vardır (`hesap` ve `kur` dışında zorunlu).
+- Yazma: `POST konum { kanal, jeton, veri, ek, silh? }`. Okuma: `GET konum?select=veri,t&kanal=eq.<kanal><ek>` ya da `kanal=like.<kanal>c*&order=t.desc&limit=80`.
 - `ek` son ekleri (tablo anahtarı `kanal + ek`):
 
 | `ek` | Satır | İçerik (çözülmüş) |
@@ -235,7 +235,7 @@ Uygulama kökeninde yalnız iki şeye dokunulur: `k/<kimlik>.txt` kısa link dos
 | `dn` öneki | deneme kanalı | aynı ekler `dn` ile başlar |
 
 - Hesap: `doğrulama = PBKDF2-SHA256(şifre, 'hisar-auth|' + kanal + '|' + küçük harfli ad, 150000)`; sunucu bunu kendi tarafında bir kez daha (PBKDF2) özetleyip saklar. Kayıt → `onay: 'bekliyor'`; kurucu ya da zincirdeki yönetici `karar` verir; telefon `durum`'u yoklar.
-  Kurulumu olmayan telefon `kur` işlevine başvurur (ana kanal); onaylanınca kısa kurulum kodunu alır, kurulumu yükler, `hesap/giris` yapar.
+  Kurulumu olmayan telefon `kur` işlevine başvurur (ana kanal); onaylanınca `kur/giris` hesabına sarılı kurulumu verir (sarılmamışsa kısa kurulum kodunu), telefon açar ve `hesap/giris` yapar.
   Kurucu işareti ve `kur`'un vereceği kod gerçekte veritabanında elle ayarlanır → sınamada `sunucu.kurucuAta()` / `kurulumTanit()`.
 - Kısa link `#a=<8 onaltılık>.<base64url anahtar>`: uygulama `k/<kimlik>.txt` dosyasını indirip anahtarla çözer. Kodun sonuna `.arac` eklenirse araç daveti (`it_rol = 'arac'`), `.izle-<kod>` eklenirse belirli aracı izleme linki olur.
 - Canlılık: yayıncı aynı şifreli gövdeyi `ntfy.sh/<c.t>`'ye de gönderir; izleyen ayrıca sunucuyu 6 sn'de bir yoklar.
@@ -251,6 +251,6 @@ Uygulama kökeninde yalnız iki şeye dokunulur: `k/<kimlik>.txt` kısa link dos
 - **Web Push yok**: başsız tarayıcıda abonelik kurulamaz; `sunucu.bildirimler` her gönderim girişimini kaydeder. Alıcıları görmek için `sunucu.aboneEkle()` ya da `dunyaKur({ otoAbone: true })`.
 - **Paylaş penceresi**: `navigator.share` yakalanır (`telefon.paylasilanLink()`); gerçek paylaşım penceresi açılmaz.
 - **Hizmet işçisi kapalı** (`serviceWorkers: 'block'`): çevrimdışı önbellek/güncelleme akışları sınanmaz. Vektör harita kapalıdır (karo haritası; `vektorHarita: true` ile denenir).
-- **Sadeleştirmeler**: asistan yanıt üslubu ayıklanmaz (yankı); `osm` karoları ilk istekte hazırdır; `hava` sabittir. Gerçek ses modeli yüklenmez: öbür sınamalarda telefonun sesi okur, `akis/ses.mjs` küçük bir sahte paket ve motorla bütün yolu dener.
+- **Sadeleştirmeler**: bütün hesaplar baştan sunucudadır (gerçeğinde eski sunucuda kalmış hesabı program telefonun ilk isteğinde alır); uydu görüntüsü ve kota yoktur. Gerçek ses modeli yüklenmez: öbür sınamalarda telefonun sesi okur, `akis/ses.mjs` küçük bir sahte paket ve motorla bütün yolu dener.
 - Kısa link dosyası istekleri (`k/<kimlik>.txt`) istek kaydına yazılmaz. Doğrudan `menuSec` yolu, çekmecenin kendi ek gizleme kurallarını (ör. intikal sürerken "Araca katıl") uygulamaz.
 - Sahte sunucu gerçek kaynaklarla karşılaştırılarak yazılmış bağımsız bir uygulamadır; gerçek sunucu değişirse elle eşitlenmesi gerekir.

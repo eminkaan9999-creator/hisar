@@ -27,6 +27,7 @@ export class Dunya {
         it_kucuk: 0,
         it_vkSorun: this.saat.t + 30 * 864e5,
         it_konumIzin: 1,
+        it_sunucu: 1,
         it_cfg: JSON.parse(JSON.stringify(this.kurulum.cfg)),
         ...this.H[k.soyadi].depo,
         it_izle: profil ? null : 0,
@@ -46,7 +47,7 @@ export class Dunya {
       osrm: url => (o.osrm || this.osrm)(url),
       cevrim: () => o.cevrim,
       dis: async (url, i) => {
-        if (/supabase\.co$/.test(url.host)) {
+        if (/^depo\.hisar2024\.com$|\.supabase\.co$/.test(url.host)) {
           const h = {};
           for (const [k, v] of Object.entries((i && i.headers) || {})) h[k] = v;
           return this.sunucu.isle({ yontem: (i && i.method) || 'GET', url, basliklar: h, govde: i && i.body, telefon: o.ad });

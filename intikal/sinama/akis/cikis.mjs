@@ -201,7 +201,7 @@ await bolum(
       pts[0][2] = 'Başka Kışla';
       const pv = guzergahYaz(d, pts);
       const A = await d.ac('A', { konum: BEN }),
-        okuma = /\/rest\/v1\/konum\?select=veri&kanal=eq\.[0-9a-f]{24}g$/,
+        okuma = /\/intikal\/api\/konum\?select=veri&kanal=eq\.[0-9a-f]{24}g$/,
         kes = r => r.abort();
       if (gec) await A.page.route(okuma, kes);
       await bildirimler(A);

@@ -466,7 +466,7 @@ const SENARYOLAR = {
         const asil = window.fetch;
         let n = 0;
         window.fetch = function (u, ...a) {
-          if (/\/(?:rest\/v1|intikal\/api)\/konum\?select=kanal,veri,t&kanal=like\.[^&]*c\*/.test(String(u))) n++;
+          if (/\/intikal\/api\/konum\?select=kanal,veri,t&kanal=like\.[^&]*c\*/.test(String(u))) n++;
           return asil.call(this, u, ...a);
         };
         try {
@@ -507,14 +507,14 @@ const SENARYOLAR = {
         }
         return r.fallback();
       };
-      await A.page.route(/\/(?:rest\/v1|intikal\/api)\/konum(?:\?|$)/, yavaslat);
+      await A.page.route(/\/intikal\/api\/konum(?:\?|$)/, yavaslat);
       await menudenSec(A, 'bilgi');
       await A.page.waitForSelector('#ovMsjBilgi.open');
       if (await A.page.locator('#mbIc', { hasText: 'Okundu bilgisi alınıyor' }).count()) {
         dogrula(await A.page.locator('#mbIc .balon').count(), 'yüklenirken de mesaj görünmeli');
         await ekran(A, 'mesaj-bilgi-yukleniyor', BOYUTLAR, { toast: true });
       } else o.not('okundu bilgisi önbellekten geldi: yükleniyor durumu görülmedi');
-      await A.page.unroute(/\/(?:rest\/v1|intikal\/api)\/konum(?:\?|$)/, yavaslat);
+      await A.page.unroute(/\/intikal\/api\/konum(?:\?|$)/, yavaslat);
       await bekle(async () => /Okuyanlar · 1/.test(await metin(A, '#mbIc')), { aciklama: 'mesaj bilgisinde okuyan sayısı' });
       dogrula(/Murat DEMİR/.test(await metin(A, '#mbIc')), 'okuyanlar listesinde B');
       await ekran(A, 'mesaj-bilgi-grup');
@@ -1159,7 +1159,7 @@ const SENARYOLAR = {
         window.__sinamaOkumaKes = true;
         window.fetch = function (u, ...r) {
           const adres = String(u && u.url ? u.url : u);
-          if (window.__sinamaOkumaKes && /\/(?:rest\/v1|intikal\/api)\/konum\?select=kanal,veri,t&kanal=like\.[^&]*c\*/.test(adres))
+          if (window.__sinamaOkumaKes && /\/intikal\/api\/konum\?select=kanal,veri,t&kanal=like\.[^&]*c\*/.test(adres))
             return Promise.reject(new TypeError('sınama: bağlantı yok'));
           return asil.call(this, u, ...r);
         };
@@ -1301,7 +1301,7 @@ const SENARYOLAR = {
       // sunucu reddi → kalıcı hata → yeniden gönder. Ret sunucuya ulaşmadan verilir (sahte sunucunun arızası satırı önce yazar;
       // gerçekte reddedilen satır yazılmaz): sayfa düzeyindeki yakalama ilk mesaj yazımını 400 ile yanıtlar.
       let red = 1;
-      await A.page.route('**/functions/v1/konum', r => {
+      await A.page.route('**/intikal/api/konum', r => {
         const q = r.request();
         if (red > 0 && q.method() === 'POST' && /"ek":"c[0-9a-z]{10}"/.test(q.postData() || '')) {
           red--;
@@ -1479,14 +1479,41 @@ const SENARYOLAR = {
       const tut = () => {
         bekleyen++; // yanıt verilmez
       };
-      await B.page.route(/\/(?:rest\/v1|intikal\/api)\/konum\?.*limit=1000/, tut);
+      await B.page.route(/\/intikal\/api\/konum\?.*limit=1000/, tut);
       await B.git('');
       await bekle(() => bekleyen > 0, { zamanAsimi: 30000, aciklama: 'mesaj okuması ad listesine gelmedi' });
       await B.page.goto('about:blank');
-      await B.page.unroute(/\/(?:rest\/v1|intikal\/api)\/konum\?.*limit=1000/, tut);
+      await B.page.unroute(/\/intikal\/api\/konum\?.*limit=1000/, tut);
       await B.git('');
       await gelmeli(270);
       o.not('yarıda kesilen okumadan sonra telefonda ' + (await depoSay(B)) + ' mesaj');
+    }
+  },
+
+  ilkbirikme: {
+    aciklama: 'hiç mesaj yokken kurulan telefon günlerce kapalı kalır: biriken mesajların hepsi gelir (v280; yalnız son 80 geliyordu)',
+    async kos(o) {
+      const B = await hesapli(o, 'B', B_P);
+      await kayitBekle(o, B);
+      // sunucuda hiç mesaj yokken okudu: "başına dek okundu" diye kalır
+      await bekle(async () => ((await B.depoOku('it_msjSayfa')) || {}).son === 1, {
+        zamanAsimi: 20000,
+        aciklama: 'mesajsız konvoyda ilk okuma bitmedi'
+      });
+      await B.page.goto('about:blank');
+      const kim = { ad: gorunenAd(A_P), c: 'n4k8r2' };
+      for (let i = 0; i < 230; i++) {
+        const id = kimlik10(),
+          t = Date.now() - 2 * 864e5 + i * 60000;
+        satirKoy(o, 'c' + id, { id, t, rol: 'k', kim, txt: 'Emir ' + (i + 1) }, t);
+      }
+      await B.git('');
+      await bekle(async () => (await depoSay(B)) >= 230, { zamanAsimi: 30000, aciklama: 'biriken 230 mesajın hepsi gelmeli' }).catch(
+        async e => {
+          throw new Error(e.message + ' (şimdi ' + (await depoSay(B)) + ')');
+        }
+      );
+      o.not('hiç mesajı olmayan telefonda birikenlerin hepsi: ' + (await depoSay(B)));
     }
   },
 

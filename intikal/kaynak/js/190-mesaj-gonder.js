@@ -540,32 +540,6 @@ async function pinYaz(th, mid) {
   toast(mid ? 'Mesaj sabitlendi' : 'Sabitleme kaldırıldı');
 }
 
-// ---- bildirim aboneliği hesaba bağlanır (kişiye özel bildirim için) ----
-// Telefonun bildirim aboneliğini hesap koduna bağlar (değişmediyse istek gitmez)
-async function aboneBagla() {
-  try {
-    const h = store.get('it_hesap');
-    if (SN.kendi || !h || !h.c || !('serviceWorker' in navigator)) return; // kendi sunucumuzda abonelik kurulurken hesaba bağlanır (090)
-    const reg = await navigator.serviceWorker.getRegistration();
-    if (!reg || !reg.pushManager) return;
-    const sub = await reg.pushManager.getSubscription();
-    if (!sub) return;
-    const k = await pushKimlik();
-    if (!k) return;
-    const j = sub.toJSON();
-    if (store.get('it_aboneC') === h.c + '|' + j.endpoint.slice(-24)) return;
-    const r = await snIste('bildir', { govde: { kanal: k.kanal, jeton: k.jeton, abone: 1, endpoint: j.endpoint, c: h.c } });
-    const o = await r.json();
-    if (o.bagli) store.set('it_aboneC', h.c + '|' + j.endpoint.slice(-24));
-  } catch (_) {}
-}
-// abonelik açılıştan 7 sn sonra, sonra uygulama görünürken 10 dakikada bir tazelenir (sunucu sözleşmesi, v220 ile aynı)
-setTimeout(() => {
-  if (CFG && CFG.c) aboneBagla();
-}, 7000);
-setInterval(() => {
-  if (!document.hidden && CFG && CFG.c) aboneBagla();
-}, 10 * 60000);
 // açılışta bekleyen mesajlar listeye katılır (gönderim ilk başarılı okumadan sonra başlar)
 setTimeout(() => {
   if (CFG && CFG.c) kuyrukYukle();

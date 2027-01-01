@@ -122,7 +122,7 @@ function durumYuku(tam, ek) {
   }
   return Object.assign(o, ek || {});
 }
-/* Durumu canlı yayınlar (Supabase satırı + ntfy). Giderken 12 sn'de, dururken 25 sn'de birden sık gitmez (izleyen telefon aradaki yeri
+/* Durumu canlı yayınlar (sunucudaki satır + ntfy). Giderken 12 sn'de, dururken 25 sn'de birden sık gitmez (izleyen telefon aradaki yeri
    hızla ilerletir); geçiş, mola, varış beklemez (hemen). Süren gönderim bitmeden yenisi başlamaz, arada gelen istek gönderim bitince bir
    kez yapılır. Sunucu "çok sık" (429) derse 5 dakika seyrek gönderilir (R2-31, R3-10). */
 async function yayinla(hemen) {
@@ -200,7 +200,7 @@ function ntfyKapali() {
   return !!window.GUV;
 }
 /* Yayının ntfy kopyası (izleyenlere anlık ulaşır). ntfy 4 KB'tan uzun iletiyi ek dosyaya çevirdiği için uzun yük maddesiz
-   gönderilir (maddeler Supabase satırından okunur); 429'da 5 dakika ntfy'ye yazılmaz. */
+   gönderilir (maddeler sunucudaki satırdan okunur); 429'da 5 dakika ntfy'ye yazılmaz. */
 async function ntfyGonder(body, yuk, keep) {
   if (ntfyKapali() || Date.now() < (CS.ntfyBekle || 0) || !(CFG && CFG.c)) return false;
   if (body.length > 3900 && yuk && yuk.it) {

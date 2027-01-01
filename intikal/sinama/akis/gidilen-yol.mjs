@@ -647,9 +647,9 @@ await bolum(
     await ilerlet(t, 20000);
     dogrula((await t.depoOku('it_cfg')).pv === pv0, 'güzergahın sunucudaki kaydı alınmadı');
     // yalnız uygulamanın sunucusu; yol servisi yanıt veriyor
-    const SB_ADRES = /^https:\/\/[a-z0-9-]+\.supabase\.co\//i,
+    const SUNUCU = /^https:\/\/depo\.hisar2024\.com\//,
       kes = r => r.abort('connectionfailed');
-    await t.context.route(SB_ADRES, kes);
+    await t.context.route(SUNUCU, kes);
     await yolda(0, 32000);
     dogrula(await uyarlandi(t), 'yol servisi varken güzergah uyarlanmadı');
     dogrula((await noktalar(t)).slice(1, 4).every(otoyolda), 'noktalar otoyola gelmedi');
@@ -661,7 +661,7 @@ await bolum(
       pts: ESKI_YOL.slice(0, 4).concat([['YKN-4', 'YKN-1', 'Komutanın durağı', '', ESKI_ENLEM, 33.45, 0]], ESKI_YOL.slice(4)),
       n: K.cfg.n || null
     });
-    await t.context.unroute(SB_ADRES, kes);
+    await t.context.unroute(SUNUCU, kes);
     await yolda(32000, 47000);
     const P = await noktalar(t);
     dogrula(P.length === 6 && P[4][2] === 'Komutanın durağı', 'komutanın durağı kayboldu: ' + P.map(p => p[2]));

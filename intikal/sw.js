@@ -856,7 +856,7 @@ function karsila(e) {
     e.respondWith(karoGetir(e, u));
     return true;
   }
-  if (/\/(functions\/v1|intikal\/api)\/uydu\?/.test(u)) {
+  if (/\/intikal\/api\/uydu\?/.test(u)) {
     const eu = uyduAdres(u);
     KARO_UST = 12000;
     if (eu) e.respondWith(karoGetir(e, u, eu));
@@ -882,4 +882,4 @@ self.addEventListener('fetch', e => {
   // kapalı intikalde (ya da açık olup olmadığı daha okunmadıysa) karşılanmayan istek tarayıcıya bırakılmaz: yukarıdaki fetch'ten geçer
   if (!karsila(e) && KAPALI !== false) e.respondWith(self.fetch(e.request).catch(() => Response.error()));
 });
-// sürüm: 279
+// sürüm: 280

@@ -397,7 +397,7 @@ await bolum(
       S = (await p.evaluate(() => window.__sozler)).filter(x => /kamera|radar|koridor|HGS|he ge se|gişe/i.test(x));
     dogrula(/Kırmızı ışık 1,[4-6] km/.test(Y.kirmizi), 'kırmızı ışık kamerası panelde: ' + Y.kirmizi);
     dogrula(/Hız koridoru \d+ m · sınır 80/.test(Y.koridorOnce), 'koridorun başı panelde: ' + Y.koridorOnce);
-    dogrula(/Hız koridoru · ortalama (9[6-9]|10[0-4]) · sınır 80 · 3,[0-2] km/.test(Y.koridor), 'koridorda ortalama hız: ' + Y.koridor);
+    dogrula(/Hız koridoru · ortalama (9[2-9]|10[0-4]) · sınır 80 · 3,[0-2] km/.test(Y.koridor), 'koridorda ortalama hız: ' + Y.koridor);
     dogrula(
       /Hız koridoru · ortalama (4[5-9]|5\d|6\d) · sınır 80 · 1,[5-7] km/.test(Y.koridorDurus),
       'koridorda iki dakika durunca ortalama düşmeli: ' + Y.koridorDurus

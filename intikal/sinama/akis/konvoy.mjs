@@ -272,7 +272,7 @@ async function gorevAcilmaz(t) {
 const ARIZA = { v: '', h: '' };
 async function okumaArizasiKur(t) {
   await t.page.route(
-    u => /\/(?:rest\/v1|intikal\/api)\/konum\?select=veri,t&kanal=like\.[0-9a-f]{24}(?:dn)?[vh]\*/.test(u.href),
+    u => /\/intikal\/api\/konum\?select=veri,t&kanal=like\.[0-9a-f]{24}(?:dn)?[vh]\*/.test(u.href),
     async r => {
       const tur = /[0-9a-f]{24}(?:dn)?v\*/.test(r.request().url()) ? 'v' : 'h';
       if (ARIZA[tur] === 'hata')
@@ -1293,7 +1293,7 @@ async function topluBolumu(dunya, tarayici) {
   await ac(A, 13);
   await A.page.click(H.toplu);
   let gecen = 0;
-  await A.context.route(/\/(?:functions\/v1|intikal\/api)\/konum$/, y => {
+  await A.context.route(/\/intikal\/api\/konum$/, y => {
     if (/"sil":1/.test(y.request().postData() || '') && ++gecen > 5) return y.abort();
     return y.fallback();
   });
@@ -1303,7 +1303,7 @@ async function topluBolumu(dunya, tarayici) {
   await silVeBekle(A, /^5 kayıt silindi, kalanlar silinemedi\. Bağlantıyı kontrol edip yeniden deneyin\.$/);
   dogrula(ihlaller(dunya).length === 8, 'kesilince kalan kayıt: ' + ihlaller(dunya).length);
   dogrula((await A.page.locator(H.isaret + '[aria-checked="true"]').count()) === 8, 'kalanlar seçili kalmalı');
-  await A.context.unroute(/\/(?:functions\/v1|intikal\/api)\/konum$/);
+  await A.context.unroute(/\/intikal\/api\/konum$/);
   await A.page.click(H.topluSil);
   await A.page.waitForSelector('#ovOnay.open');
   await silVeBekle(A, /^8 kayıt silindi$/);
@@ -1359,9 +1359,15 @@ async function topluBolumu(dunya, tarayici) {
   const son = silmeler().at(-1),
     hd = hesapAl(dunya, KISILER.surucu),
     durum = await D.page.evaluate(
-      async ([adres, govde]) =>
-        (await fetch(adres, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(govde) })).status,
-      ['https://sinama.supabase.co/functions/v1/konum', { ...son.govde, ek: 'h' + id, c: hd.c, oturum: hd.oturum }]
+      async govde =>
+        (
+          await fetch('https://depo.hisar2024.com/intikal/api/konum', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Hisar': govde.c + '.' + govde.oturum },
+            body: JSON.stringify(govde)
+          })
+        ).status,
+      { ...son.govde, ek: 'h' + id, c: hd.c, oturum: hd.oturum }
     );
   dogrula(durum === 403 && ihlaller(dunya).length === 1, 'sunucu sürücünün silmesini geri çevirmeli: ' + durum);
   sunucu.secenekler.hizSil = false;

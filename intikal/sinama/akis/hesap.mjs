@@ -84,7 +84,7 @@ const toastBekle = (t, kalip, zamanAsimi = 10000) =>
 const istekYolda = (t, islem) =>
   t.page.waitForRequest(
     r =>
-      /\/functions\/v1\/hesap$/.test(r.url().split('?')[0]) &&
+      /\/intikal\/api\/hesap$/.test(r.url().split('?')[0]) &&
       r.method() === 'POST' &&
       (r.postData() || '').includes('"islem":"' + islem + '"'),
     { timeout: 20000 }
@@ -623,28 +623,92 @@ const SENARYOLAR = {
   },
 
   baskabirlik: {
-    aciklama: 'Kendi sunucumuz yalnız birliğin ana kurulumuna bakar: başka kurulumun hesabı eski sunucudadır, giriş oradan yapılır',
+    aciklama:
+      'Telefonda başka bir birliğin kurulumu kalmış: sunucu yalnız birliğin kurulumuna bakar; kişi onaylayınca silinir, birliğinki hesapla gelir',
     async kos(o) {
-      const { sunucu, kurulum } = o.dunya,
+      const { sunucu, kurulum, kanal } = o.dunya,
         k2 = kurulumUret({ birlik: 'Komşu Birlik' });
       kurulumTanit(sunucu, k2);
-      const kn = k2.kimlik.kanal;
-      dogrula(kn && kn !== sunucu.anaKanal && kn !== o.dunya.kanal, 'sınamanın ikinci kurulumu başka kanalda olmalı');
-      sunucu.hesapEkle({ kanal: kn, ad: 'Hakan Polat', giris: 'Hakan Polat', profil: KISILER.muhabere, dogrula: dogrulamaOzeti(kn, 'Hakan Polat', 'komsu1234') }); // prettier-ignore
-      sunucu.kendiAc();
+      dogrula(k2.kimlik.kanal !== kanal && kanal === sunucu.anaKanal, 'sınamanın ikinci kurulumu başka kanalda olmalı');
+      sunucu.hesapEkle({ kanal, ad: 'Hakan Polat', giris: 'Hakan Polat', profil: KISILER.muhabere, dogrula: dogrulamaOzeti(kanal, 'Hakan Polat', 'komsu1234') }); // prettier-ignore
       sunucu.kanalSiki = true;
-      const G = await o.telefon('G', { kurulum: k2 });
-      await G.page.waitForSelector(H.pencere + '.open', { timeout: 15000 });
-      let r = await girisYap(G, { ad: 'Hakan Polat', sifre: 'yanlis1234' });
-      dogrula(r.durum === 'hata' && /Şifre yanlış/.test(r.ileti), 'başka birlikte yanlış şifre: ' + JSON.stringify(r));
-      r = await girisYap(G, { ad: 'Hakan Polat', sifre: 'komsu1234' });
-      dogrula(r.durum === 'acildi', 'başka birliğin hesabıyla giriş açılmalı: ' + JSON.stringify(r));
-      dogrula((await G.depoOku('it_sunucu')) !== 1, 'başka birliğin telefonu eski sunucuda kalmalı');
+      const G = await o.telefon('G', { kurulum: k2 }),
+        p = G.page,
+        dene = async () => {
+          await p.fill(H.ad, 'Hakan Polat');
+          await p.fill(H.sifre, 'komsu1234');
+          await p.click(H.giris);
+          await p.waitForSelector(HSEC.onay.pencere + '.open');
+        };
+      await p.waitForSelector(H.pencere + '.open', { timeout: 15000 });
+      await dene();
+      dogrula(
+        /Kurulum yenilensin mi/.test(await metin(G, HSEC.onay.baslik)),
+        'başka kurulum sorusu: ' + (await metin(G, HSEC.onay.baslik))
+      );
+      await ekran(G, 'hesap-baska-kurulum');
+      await p.click(HSEC.onay.hayir);
+      await p.waitForSelector(HSEC.onay.pencere, { state: 'hidden' });
+      dogrula((await G.depoOku('it_cfg')).u === 'Komşu Birlik', 'vazgeçince kurulum durmalı');
+      await dene();
+      await p.click(HSEC.onay.evet);
+      await p.waitForFunction(() => !localStorage.getItem('it_cfg') && window.__hazir === 1, null, { timeout: 20000 });
+      const r = await girisYap(G, { ad: 'Hakan Polat', sifre: 'komsu1234' });
+      dogrula(r.durum === 'acildi', 'kurulum silinince hesapla girilmeli: ' + JSON.stringify(r));
+      await bekle(async () => ((await G.depoOku('it_cfg')) || {}).u === kurulum.cfg.u, { aciklama: 'birliğin kurulumu hesapla gelmedi' });
+    }
+  },
+
+  sunucu: {
+    aciklama:
+      'Veri yalnız kendi sunucumuza gider: eski sunucudan gelen telefon kendini tanıtır, oturumsuz telefon şifreyi bir kez sorar, kurulum yalnız tanınan kişiye sarılır',
+    async kos(o) {
+      const { sunucu, kurulum, kanal } = o.dunya,
+        istek = (t, s) => sunucu.istekBul({ telefon: t.ad, ...s });
+      // v279'dan kalan telefon: eski sunucuda, aboneliği oranın anahtarıyla kurulu
+      sunucu.ariza({ ad: 'konum', durum: 401, govde: { oturum: 0 } });
+      const Y = await o.telefon('Y', {
+        kurulum,
+        hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true }),
+        depo: {
+          it_sunucu: null,
+          it_push: kurulum.cfg.c.t,
+          it_pushEp: 'https://push.sahte.invalid/eski',
+          it_pushAn: 'eskinin anahtarı',
+          it_aboneC: 'eski'
+        }
+      });
+      await Y.page.waitForFunction(() => window.__hazir === 1);
+      await sunucu.bekle(() => istek(Y, { ad: 'konum', durum: 200 }).length > 1, {
+        aciklama: 'eski sunucudan gelen telefon satır okuyamadı'
+      });
+      const ilk = istek(Y, { ad: 'konum' })[0],
+        tanitma = istek(Y, { ad: 'hesap', islem: 'durum' }).find(k => k.no > ilk.no);
+      dogrula(ilk.durum === 401 && tanitma && tanitma.durum === 200, 'oturumu tanınmayan telefon kendini tanıtmalı');
+      dogrula(
+        istek(Y, { ad: 'konum', durum: 200 }).some(k => k.yol === ilk.yol && k.no > tanitma.no),
+        'tanınınca istek yinelenmeli: ' + ilk.yol
+      );
+      dogrula(!(await Y.page.locator(H.pencere + '.open').count()), 'hesabı tanınan telefondan şifre istenmemeli');
+      dogrula((await Y.depoOku('it_sunucu')) === 1, 'telefon kendi sunucumuzda işaretlenmeli');
+      for (const a of ['it_push', 'it_pushEp', 'it_pushAn', 'it_aboneC'])
+        dogrula((await Y.depoOku(a)) === null, 'eski sunucunun aboneliği silinmeli: ' + a);
+
+      // oturumu olmayan telefon (eski sürümde açılmış hesap): hiçbir satır istemez, şifreyi bir kez sorar
+      const hs = sunucu.hesapEkle({ kanal, ad: 'Hakan Polat', giris: 'Hakan Polat', profil: KISILER.muhabere, dogrula: dogrulamaOzeti(kanal, 'Hakan Polat', 'komsu1234') }); // prettier-ignore
+      const Z = await o.telefon('Z', {
+        kurulum,
+        depo: { it_hesap: { ad: hs.ad, c: hs.c, kurucu: false, yetkili: false, onay: 'onayli', kural: true, profil: hs.satir.profil } }
+      });
+      await Z.page.waitForSelector(H.pencere + '.open', { timeout: 15000 });
+      dogrula(!istek(Z, { ad: 'konum' }).length, 'oturumsuz telefon satır istememeli: ' + istek(Z, { ad: 'konum' }).map(istekOzeti));
+      await Z.page.fill(H.sifre, 'komsu1234');
+      await Z.page.click(H.giris);
+      await Z.page.waitForSelector(H.pencere, { state: 'hidden' });
+      await sunucu.bekle(() => istek(Z, { ad: 'konum', durum: 200 }).length > 0, { aciklama: 'girişten sonra satırlar okunmadı' });
 
       /* Yönetici telefonu kurulumu yalnız açık anahtarını konvoyun şifreli kayıtlarında kendisi duyurmuş kişiye sarar: sunucunun listesine uydurulan
          hesap grup anahtarını alamaz */
-      const Y = await o.telefon('Y', { kurulum, hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true }) });
-      await Y.page.waitForFunction(() => window.__hazir === 1);
       const pub = await Y.page.evaluate(async () => {
         const k = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']);
         return crypto.subtle.exportKey('jwk', k.publicKey);
@@ -954,7 +1018,7 @@ const SENARYOLAR = {
       let tutuldu,
         ileri = 0;
       const tutulma = new Promise(r => (tutuldu = r));
-      await p.route('**/functions/v1/konum', async route => {
+      await p.route('**/intikal/api/konum', async route => {
         if (!ileri && wEk.test(route.request().postData() || '')) {
           tutuldu(); // ilk izleyen kaydı yazımı 6 sn tutulur (yazım "sürüyor")
           await new Promise(r => setTimeout(r, 6000));
@@ -984,7 +1048,7 @@ const SENARYOLAR = {
         { zamanAsimi: 20000, aciklama: 'yazım sürerken yapılan profil kaydı izleyen kaydına yansımadı' }
       );
       dogrula(ileri > 0 && k2.zaman + k2.ms < ileri, 'sınama yarışı kuramadı: ikinci kayıt ilk yazım sürerken bitmeliydi');
-      await p.unroute('**/functions/v1/konum');
+      await p.unroute('**/intikal/api/konum');
       // tutulan yazım (hangi tetikten gelirse gelsin) eski profille sahte sunucuya ulaşmalı — sayfa yönlendirmesi isteği dışarı
       // kaçırmaz; ara durumlar atlanabilir ama en son yazım en güncel profil olmalı
       const sira = sunucu.istekler

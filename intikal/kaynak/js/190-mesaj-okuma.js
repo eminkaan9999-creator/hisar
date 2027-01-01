@@ -151,10 +151,12 @@ async function msjOkuIc() {
   if (X) {
     const dolu = X.length >= 80;
     // telefon uzun süre kapalı kaldıysa aradaki satırlar geriye doğru sayfalanır (yalnız boşluk varsa; bir okumada en çok 25 sayfa)
+    // (v280: telefon bir kez başına dek okuduysa, o gün sunucuda hiç mesaj olmasa da boşluk bellidir)
+    const bilinen = G.u > 0 || !!G.son;
     let kal = 25,
       en = msjSonSatir(X),
       hepsi = !dolu; // sunucudaki ilk satıra dek okundu
-    while (!hepsi && G.u && en.t > G.u && kal-- > 0) {
+    while (!hepsi && bilinen && en.t > G.u && kal-- > 0) {
       const Y = await msjSayfa(dk, en.ham);
       if (!Y) break;
       msjSatirlariAl(dk, Y, sunucu);
@@ -164,7 +166,7 @@ async function msjOkuIc() {
     if (hepsi) {
       G.son = 1;
       delete G.b;
-    } else if (G.u && en.t > G.u) G.b = { ust: en.ham, alt: (G.b && G.b.alt) || G.u }; // yetişilemedi: kalanı sonraki okumalarda
+    } else if (bilinen && en.t > G.u) G.b = { ust: en.ham, alt: (G.b && G.b.alt) || G.u }; // yetişilemedi: kalanı sonraki okumalarda
     while (G.b && en.t <= G.u && kal-- > 0) {
       const Y = await msjSayfa(dk, G.b.ust);
       if (!Y) break;

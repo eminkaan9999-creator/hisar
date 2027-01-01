@@ -1376,9 +1376,9 @@ gelişmiş ayar eklenmez.
 - Servis çalışanı önbellek adı `hisar-app-v1`; sayfa `…/intikal/index.html` anahtarıyla saklanır. `sw.js` içeriği
   bayt olarak değişmedikçe telefonlar yeni servis çalışanını kurmaz; son satırdaki sürüm bunun içindir.
 - `localStorage` anahtarları (`it_*`) ve içerik biçimleri: yeni sürüm eskisinin kaydını okuyabilmelidir.
-- Sunucu (Supabase edge işlevleri: uydu (v238; güvenli modda uydu karosu aracısı, GET k=i|t|p&z&x&y, Esri'ye yalnız karo numarası gider; kaynağı Supabase'de), konum, hava, havatr, kur, asistan, izci, hesap, osm, bildir; havatr = güvenli mod için Türkiye geneli
-  hava tablosu, GET, istek konum taşımaz, tablo `hava_tablo` 90 dk'da bir yenilenir; kaynağı depoda değil, Supabase'de) istek/yanıt biçimleri:
-  sahada aynı anda eski ve yeni sürüm çalışır.
+- Sunucunun (`depo.hisar2024.com/intikal/api/`: `hazir`, `hesap`, `kur`, `konum`, `bildir`, `havatr`, `uydu`) istek ve yanıt biçimleri: sahada aynı
+  anda eski ve yeni sürüm çalışır. `havatr` Türkiye geneli hava tablosudur, istek konum taşımaz; `uydu` görüntü parçasını (k=i|t|p, z, x, y) getirir,
+  görüntüyü sağlayana yalnız parça numarası gider.
 - Güzergah satırındaki `sil: 1` ve plan satırındaki `oto` v266'da geldi: eski sürümler görmez, güzergahı güncellenene dek gösterir; satır onlar
   için geçerli kalsın diye noktalar yazılmaya devam eder.
 - Seçilen yol (`gy.S`, planda `yol`) v267'de geldi: eski sürümler bakmaz, aynı yolu `gy.Y`den çizer; v254 ve öncesi en hızlı yolu çizer.
@@ -1391,17 +1391,23 @@ gelişmiş ayar eklenmez.
   aracısı, ölçüm) istek yazılmaz. `sablon.html`in başındaki bekçi (tarayıcının CSP engeli ve `fetch` sarmalı) izinli adresten başkasını durdurur, sayar
   (`window.BEKCI`: `giden`, `engel`). Sunucu adresi yalnız `js/015`, `sw.js` ve `sablon.html`de durur (`sozlesme.mjs` bakar); yeni istek
   `snIste(ad, { govde })` ile yapılır, doğrudan `fetch` yazılmaz.
-- **Yabancı servisin adresi kodda da yazmaz** (v276): kodu inceleyen yalnız kendi sunucumuzu (taşınma bitene dek Supabase'i de) görür. Sınamadaki eski yollar ("normal mod",
+- **Yabancı servisin adresi kodda da yazmaz** (v276): kodu inceleyen yalnız kendi sunucumuzu görür. Sınamadaki eski yollar ("normal mod",
   `window.__GUV_KAPALI`) adresi `sinama/dis-adresler.mjs`ten alır (`js/001` `disAdres`; uygulamada hiçbir yere gitmeyen bir ad döner). `sozlesme.mjs` yalnız
   haritanın kaynak bağlantılarına (OpenStreetMap, OpenMapTiles, Overture, Esri) izin verir, listeye yeni ad eklenmez. Gönderilen metinlere de harita
   firmasının bağlantısı konmaz: hız ihlali notunun konum izi ve rota dışı uyarısı koordinat yazar (490 `hzIzYazi`, 530).
 - **Kendi sunucu** (`js/015`): `depo.hisar2024.com/intikal/api/`. Programı ve sınaması kapalı `hisar-uygulamalar` deposundadır (`depo-kilidi/ana`), buraya
-  kopyalanmaz. Telefon kendiliğinden geçer (`snBak`: "hazir" → hesap durumu → kendi satırını yazıp geri okur → `it_sunucu` = 1) ve geri dönmez; sunucu
-  hazır değilse eski düzen (Supabase) sürer. İstek kimliği `X-Hisar: <hesap kodu>.<oturum>` başlığıdır; onaysız hesap hiçbir satır okuyamaz.
+  kopyalanmaz. v280'den beri tek veri sunucusudur. İstek kimliği `X-Hisar: <hesap kodu>.<oturum>` başlığıdır; onaysız hesap hiçbir satır okuyamaz.
+  Kimlik yoksa istek hiç gönderilmez; sunucu oturumu tanımazsa telefon kendini bir kez tanıtır (`snTanit`) ve isteği yineler, hesap tanınmıyorsa giriş
+  penceresi açılır (`snOturumDustu`).
+  - **Eski sunucu 1 Ocak 2027'de telefonlara kapandı** (kullanıcının isteği: "artık sadece kendi sunucuma gitsin"): hiçbir şey almaz, oraya istek
+    yazılmaz, adı kaynakta geçmez (`sozlesme.mjs` hata verir; sınamalarda oraya giden tek istek senaryoyu düşürür). `it_sunucu` ≠ 1 olan telefon eski
+    sürümden gelmiştir: eski sunucunun bildirim aboneliği silinir, yenisi kurulur; konum, mesaj ve geçmiş telefonda kalır. Hesabını eski sunucudan
+    bizimki ister (program oradan yalnız hesap sorar, oraya konum yazmaz); hesapların hepsi geçince bu da kendiliğinden biter.
   - Grup anahtarı (`CFG.c.k`) sunucuya gitmez: kurulum, hesabın açık anahtarıyla sarılı durur (`snSar`, `snKurulumAc`), yalnız hesabın şifresi açar.
     Başkasının hesabına, açık anahtarını konvoyun şifreli kayıtlarında kendisi duyurduysa sarılır (`snPubTamam`); sunucunun sözü yetmez.
-  - Kendi sunucu yalnız birliğin ana kurulumuna bakar; başka kurulumun hesabı eski sunucudan girer (180 `hesapGonder`).
-  - Bildirim metni telefonda şifrelenir (`snBildSifrele`), alan telefonda hizmet işçisi açar (`sw.js` `bildirimCoz`). Eski sunucuda metin açık gider.
+  - Sunucu yalnız birliğin ana kurulumuna bakar. Telefonda başka kurulum kalmışsa sunucu 403 "Yetkisiz" der; uygulama kurulumu yenilemeyi sorar,
+    kişi onaylayınca telefon temizlenir, birliğin kurulumu hesapla gelir (180 `yabanciKurulum`).
+  - Bildirim metni telefonda şifrelenir (`snBildSifrele`), alan telefonda hizmet işçisi açar (`sw.js` `bildirimCoz`).
 - **Kapalı intikal** (`js/016`, `it_kapali`; menüde `bKapali`): telefon hiçbir yere bağlanmaz. Engel sayfanın başında kurulur, bu yüzden açıp kapatınca
   uygulama yeniden açılır; süren intikal kaldığı yerden sürer. O süre `CFG.c` saklıdır (`KAPALI_C`), uygulama paylaşımsız kurulum gibi davranır: yeni özellik
   ayrıca bir şey yapmaz, bağlantı isteyen iş `kapaliUyar('…')` ile nedenini söyler. Kendi dosyaları telefondan okunur (`kapaliGetir`); harita çizimi
@@ -1423,8 +1429,7 @@ gelişmiş ayar eklenmez.
   Yeni `it_*` kaydı, `hisar-*` deposu ya da önbellek ekleyen, silinip silinmeyeceğini `yerelTemizle` ve `telefonDepoTemizle`de belirtir; ikincisi her
   adımın sonucuna bakar: biri tamamlanmadıysa `it_temizle` durur, sonraki açılış yeniden dener.
 - **Davet ve izleme linki** (`js/290`, `js/010`): linkte anahtar yoktur (`#arac`, `#izle`, `#izle-<hesap kodu>`); açan kendi onaylı hesabıyla girer
-  (`hesaplaGirer`). Paylaşılan yazıya plaka, güzergah ve varış yazılmaz. Eski linkler (`#k=`, `#a=`) açılmayı sürdürür. Ana kanalın dışındaki kurulumlar
-  eski sunucuda eski linki paylaşır. iPhone'da davet açılınca önce ana ekrana ekletilir (bildirim ve kalıcı kayıt yalnız orada vardır). Davetle gelenin
+  (`hesaplaGirer`). Paylaşılan yazıya plaka, güzergah ve varış yazılmaz. Eski linkler (`#k=`, `#a=`) açılmayı sürdürür. iPhone'da davet açılınca önce ana ekrana ekletilir (bildirim ve kalıcı kayıt yalnız orada vardır). Davetle gelenin
   araç penceresi, o an başka pencere açıksa (komutan mesajının kutusu) o kapanınca açılır (480 `aracDavetSor`, v275; sınama `hesap.mjs davet`).
 - **Paylaşılan yol tarifi** (510 `ytPaylas`): harita firmasının linki değil, koordinat ve MGRS yazılır; aramaya yapıştırılınca yer bulunur (514 `koordOku`).
 - **Ekran açık kalır** (`js/391`): konum ancak uygulama ekrandayken gider, bu yüzden takip, araç, canlı konum, yol tarifi ya da harekât merkezi sürerken
@@ -1433,8 +1438,8 @@ gelişmiş ayar eklenmez.
   ne yapılacağı yazar. Kilidin olmadığı ya da verilmediği telefonda sessiz kısa bir video oynar (`EKA_KOR`, `EKA.red`). Ekran 5 dakika dokunulmayınca
   kendini karartır (795). Sürücüye ilk üç yolculukta "Telefonu kilitlemeyin" denir (`ekranSozu`, `it_ekranSoz`); kimseye ayrıca tembih gerekmez.
 - Yapay zekâ sohbeti (`asistan` işlevi), açılış ölçümü (`acilis_olcum`) ve arka plan izleyicisi (Traccar) kaldırıldı; geri eklenmez.
-- Sınama: `guvenli.mjs` (`acik, kapali, isci, yer, uydu, sinir`), `cati.mjs --bolum=ekran-acik`, `hesap.mjs davet`, `gecmis.mjs --bolum=hesap`. `KENDI=1` ile her akış
-  kendi sunucunun davranışıyla koşar (`sahte-sunucu.mjs` `kendiAc`); hesap, mesaj, konvoy ve arka plan akışları iki düzende de koşulur.
+- Sınama: `guvenli.mjs` (`acik, kapali, isci, yer, uydu, sinir`), `cati.mjs --bolum=ekran-acik`, `hesap.mjs davet sunucu baskabirlik`, `gecmis.mjs --bolum=hesap`. Sahte
+  sunucu (`sahte-sunucu.mjs`) kendi sunucunun kurallarıyla yanıt verir: oturumsuz isteğe 401, onaysız hesaba 403, tanımadığı sorguya 400.
 
 ## Örnek sürüş (v278)
 
@@ -1469,27 +1474,21 @@ Kaydırıcılı "Deneme kipi"nin yerini aldı.
 - Saat örnekte ileri gidebilir: gerçek süre ölçen kod `performance.now()` kullanır, `Date.now()` uygulamanın saatidir.
 - Sınama: `ornek.mjs` (`yol, araclar, kayit, guvence, mola, konvoy, kapali, unutulan, bos`).
 
-## Sunucu kuralları (Supabase)
+## Sunucu kuralları
 
-Eski veri sunucusu: telefonlar kendi sunucumuza geçene dek açık kalır. Yeni işlev eklenmez.
+Sunucunun programı ve sınaması bu depoda değil, kapalı `hisar-uygulamalar` deposundadır; canlıya ancak sahibi hisar2024.com/yayin sayfasındaki düğmeye
+basınca konur. Sahada eski sürümler de çalıştığı için program uygulamadan önce değişir ve eski sürümün isteğini de anlar.
 
-Sunucu işlevlerinin kaynağı bu depoda değil, Supabase'tedir. Değiştirmeden önce yayındaki kaynağı okuyun ve
-`verify_jwt: false` ile yeniden yükleyin; kaynaktaki anahtarları bu depoya kopyalamayın.
-
-- **Bildirim aboneliği:** Uygulama `push_abone` tablosuna yalnız `kanal, endpoint, p256dh, auth` ekleyebilir (409 =
-  zaten kayıtlı, başarı sayılır); tabloyu okuyamaz, değiştiremez, silemez. Bildirim yalnız `bildir` işlevine
-  `{kanal, jeton, abone: 1, endpoint, c}` ile eşlenmiş (`dogrulandi`) aboneliklere gider. Bu eşleme (`aboneBagla`)
-  kaldırılırsa telefonlar bildirim almaz.
+- **Bildirim aboneliği:** `bildir` işine `{kanal, jeton, abone: 1, endpoint, p256dh, auth}` gönderilir (`bildirimAbone`); sunucu aboneliği oturumun
+  hesabına bağlar, hesabın son dört telefonunu tutar. Abone olmayan telefon bildirim almaz.
 - **Bildirime dokunma (v248):** sunucu yalnız başlık ve metin iletir; `sw.js` `bildirimKonu` konuyu onlardan çıkarır (mesaj, hesap, form),
   açık sayfaya `{bildirim: konu}` gönderir ya da kapalı uygulamayı `#bildirim=…` ile açar, ekranı `js/618` `bildirimdenAc` açar. Bildirim
   başlığını ya da metnini değiştirirken `bildirimKonu`'yu da değiştirin (sınama: `mesaj.mjs` `bildirim`).
 - **Rütbesiz giriş:** hesap rütbeyle açılmışsa ("Tnk.Tğm.Ad Soyad") ve `giris`te yazılan ad bulunamazsa sunucu, adı yazılan ad
   soyadla (önünde boşluk ya da nokta) biten tek hesap varsa `{yeniden: ad_k}` döner (aranan en az 5 harf); istemci aynı şifreyle o
-  adla bir kez yeniden dener (anahtarlar kayıttaki addan türer, `hesapTuret`). `hesap` işlevi bunu yapar; istemci (v243) `kur`
-  yanıtındaki `yeniden`i de işler; `kur` (2026-12-21'den beri) de aynı yanıtı (200, `{yeniden, hata}`) verir, kurulumsuz telefonda da
-  çalışır. Eski istemciler `kur`un bu yanıtında yalnız `hata` metnini gösterir. `hesap` ve `kur` subay rütbesi olarak `Asteğm.`'i de
-  tanır.
-- **Geçici hata:** `hesap` ve `kur`, veritabanı anlık yanıt vermezse 503 `{hata, gecici: 1}` döner. İstemci bunu
+  adla bir kez yeniden dener (anahtarlar kayıttaki addan türer, `hesapTuret`). `hesap` ve `kur` ikisi de böyle yapar, kurulumsuz telefonda da
+  çalışır. `hesap` ve `kur` subay rütbesi olarak `Asteğm.`'i de tanır.
+- **Geçici hata:** `hesap` ve `kur` o an yanıt veremezse 503 `{hata, gecici: 1}` döner. İstemci bunu
   oturumun kapanması ya da hesabın silinmesi saymamalı; oturum yalnız `oturum: 0` gelince silinir.
 - **Kurulum kodu:** `hesap` işlevinin `durum` yanıtındaki `ayar` kurulum kodunu içermez; kod yalnız `kur` işlevinin
   `giris` işleminde onaylı hesaba verilir.

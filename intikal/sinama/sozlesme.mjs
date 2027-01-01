@@ -157,16 +157,18 @@ for (const [id, d] of aranan) if (!sabit.has(id) && !uretilen.has(id) && !nesneK
     'hisar.yerel': 'telefondaki depo anahtarı', 'raw.githubusercontent.com': 'doğal ses dosyaları', 'www.openstreetmap.org': 'kaynak', 'overturemaps.org': 'kaynak',
     'openmaptiles.org': 'kaynak', 'www.esri.com': 'kaynak'
   };
-  const SUNUCU = /functions\/v1|rest\/v1|https:\/\/[a-z0-9.-]*(?:supabase\.co|hisar2024\.com)/;
+  const SUNUCU = /https:\/\/[a-z0-9.-]*hisar2024\.com/,
+    ESKI = /supabase|functions\/v1|rest\/v1/i; // 1 Ocak 2027'de kapanan eski sunucu (v280)
   const YER = ['js/015-cekirdek-sunucu.js', 'sablon.html', 'sw.js'];
   const sw = path.join(KOK, 'sw.js');
   const D = [...liste('js', '.js').map(f => ['js/' + f, oku('js', f)]), ...liste('html', '.html').map(f => ['html/' + f, oku('html', f)]), ['sablon.html', oku('sablon.html')]];
   if (fs.existsSync(sw)) D.push(['sw.js', fs.readFileSync(sw, 'utf8')]);
   for (const f of ['gunduz_g.json', 'gece_g.json']) if (fs.existsSync(path.join(KOK, 'harita', f))) D.push(['harita/' + f, fs.readFileSync(path.join(KOK, 'harita', f), 'utf8')]);
   for (const [f, t] of D) {
+    if (ESKI.test(t)) hata.push('kapanan eski sunucunun adı ' + f + ' içinde: veri yalnız kendi sunucumuza gider (js/015)');
     if (!YER.includes(f) && SUNUCU.test(t)) hata.push('veri sunucusunun adresi ' + f + ' içinde: istek js/015 snIste ile yapılır');
     for (const m of t.matchAll(/\b(?:https?|wss?):\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/g))
-      if (!TANIDIK[m[1]] && !/(?:^|\.)(?:supabase\.co|hisar2024\.com)$/.test(m[1]) && m[1] !== 'www.w3.org') hata.push('yeni yabancı adres: ' + m[1] + ' ← ' + f);
+      if (!TANIDIK[m[1]] && !/(?:^|\.)hisar2024\.com$/.test(m[1]) && m[1] !== 'www.w3.org') hata.push('yeni yabancı adres: ' + m[1] + ' ← ' + f);
   }
 }
 // sınıflar: CSS'te kuralı olmayanlar

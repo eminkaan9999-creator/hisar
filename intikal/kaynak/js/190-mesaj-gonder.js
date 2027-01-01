@@ -140,21 +140,7 @@ async function msjGonderEk(txt, kime, ek) {
 }
 // Bildirim gönderir (hedef: {kime:[kod]} | {yonetici:1} …); gönderen kendisi hariç. true: sunucu aldı
 async function pushHedef(metin, hedef, baslik) {
-  const k = await pushKimlik();
-  if (!k) return false;
-  try {
-    const r = await fetch(SB + '/functions/v1/bildir', {
-      method: 'POST',
-      keepalive: true,
-      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-      body: JSON.stringify(
-        Object.assign({ kanal: k.kanal, jeton: k.jeton, baslik: baslik || 'HİSAR İntikal Takip', metin, haric: kimBilgi().c }, hedef || {})
-      )
-    });
-    return r.ok;
-  } catch (_) {
-    return false;
-  }
+  return snBildir(metin, baslik, hedef);
 }
 
 // ---- gönderilmeyi bekleyenler (Mesajlar ekranından yazılanlar) ----
@@ -384,11 +370,7 @@ async function kurucuSil(govde, sessiz) {
     return null;
   }
   try {
-    const r = await msjIstek(SB + '/functions/v1/konum', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-      body: JSON.stringify(Object.assign({ kanal: k.kanal, jeton: k.jeton, sil: 1, kurucu: 1, c: h.c, oturum: o }, govde))
-    });
+    const r = await snIste('konum', { govde: Object.assign({ kanal: k.kanal, jeton: k.jeton, sil: 1, kurucu: 1, c: h.c, oturum: o }, govde) });
     const j = await r.json();
     if (j.oturum === 0) {
       store.set('it_oturum', null);
@@ -563,7 +545,7 @@ async function pinYaz(th, mid) {
 async function aboneBagla() {
   try {
     const h = store.get('it_hesap');
-    if (!h || !h.c || !('serviceWorker' in navigator)) return;
+    if (SN.kendi || !h || !h.c || !('serviceWorker' in navigator)) return; // kendi sunucumuzda abonelik kurulurken hesaba bağlanır (090)
     const reg = await navigator.serviceWorker.getRegistration();
     if (!reg || !reg.pushManager) return;
     const sub = await reg.pushManager.getSubscription();
@@ -572,11 +554,7 @@ async function aboneBagla() {
     if (!k) return;
     const j = sub.toJSON();
     if (store.get('it_aboneC') === h.c + '|' + j.endpoint.slice(-24)) return;
-    const r = await fetch(SB + '/functions/v1/bildir', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-      body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, abone: 1, endpoint: j.endpoint, c: h.c })
-    });
+    const r = await snIste('bildir', { govde: { kanal: k.kanal, jeton: k.jeton, abone: 1, endpoint: j.endpoint, c: h.c } });
     const o = await r.json();
     if (o.bagli) store.set('it_aboneC', h.c + '|' + j.endpoint.slice(-24));
   } catch (_) {}

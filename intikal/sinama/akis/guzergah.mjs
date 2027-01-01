@@ -1194,6 +1194,7 @@ async function plan(o) {
 async function hava(o) {
   const K = o.kurulumYeni();
   const dis = o.sunucu.dis;
+  o.sunucu.meydanKoy(39.72, 34.47); // ölçüm tablodan (havatr) gelir
   // hava servisi yokken açılış: kutu hatayı ve yeniden denemeyi gösterir
   dis.ayar.hava = 'kes';
   const H = await o.telefon('hava', K, { profil: KISILER.kurucu, kurucu: true, saat: true });
@@ -1420,8 +1421,10 @@ function mesajlar(sunucu, K) {
 async function dur(o) {
   const K = o.kurulumYeni();
   const dis = o.sunucu.dis;
-  const eskiGozlem = o.sunucu.havaGozlem;
+  const eskiGozlem = o.sunucu.havaGozlem,
+    eskiMeydan = o.sunucu.meydanlar;
   o.sunucu.havaGozlem = { hata: 'sınama: yakında meydan ölçümü yok' }; // yalnız hava modeli: değerlendirme modelin görüşüyle yapılır
+  o.sunucu.meydanlar = [];
   dis.hava = { sicaklik: 4, kod: 45, yagis: 0, kar: 0, gorus: 150, ruzgar: 10 };
   const D = await o.telefon('dur', K, { profil: KISILER.kurucu, kurucu: true, saat: true });
   // hava zamanlayıcısının bir sonraki turu: 5 dakika ileri (hava en çok 4,5 dakikada bir alınır)
@@ -1579,6 +1582,7 @@ async function dur(o) {
     adim('güzergah silinince hava şeridi kalktı');
   } finally {
     o.sunucu.havaGozlem = eskiGozlem;
+    o.sunucu.meydanlar = eskiMeydan;
     dis.hava = { sicaklik: 12, kod: 2, yagis: 0, kar: 0, gorus: 24140, ruzgar: 9 };
     dis.ayar.hava = 'sahte';
   }
@@ -3405,7 +3409,7 @@ async function silBos(o) {
     [...document.querySelectorAll('#cekmece .satir[id]')]
       .filter(s => !s.hidden && !s.disabled && !s.classList.contains('menu-gizli'))
       .map(s => s.id)
-      .filter(k => !['bGuncel', 'bGuvMod', 'bReset', 'bGG'].includes(k))
+      .filter(k => !['bGuncel', 'bKapali', 'bReset', 'bGG'].includes(k))
   );
   dogrula(satirlar.length > 25 && !satirlar.includes('bYonDegis'), 'menüdeki satırlar: ' + satirlar.join(' '));
   const acilan = {};

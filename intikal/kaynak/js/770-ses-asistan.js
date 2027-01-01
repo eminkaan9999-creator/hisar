@@ -18,14 +18,12 @@ const AS = {
   onayT: null,
   hatT: null,
   bekle: null /* geri sayım: { k, z, isle } */,
-  onay: null /* yapay zekânın önerdiği, onay bekleyen işlem: { k, ham, dinlendi } */,
+  onay: null /* evet/hayır bekleyen işlem: { k, ham, dinlendi } */,
   araBalon: null,
   sonBalon: null,
   gecici: null,
   dokundu: false,
   oto: false,
-  yzBekle: false,
-  yzAc: null,
   kur: false
 };
 // Türkçe harfleri sadeleştirir, harf/rakam dışını boşluğa çevirir (komut tanıma için)
@@ -1466,7 +1464,7 @@ function asPanelKur() {
   const ov = $('asPanel'),
     g = $('asGirdi'),
     govde = $('asGovde'),
-    sr = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    sr = !!konusmaTanima();
   yaz($('asBosMetin'), sr ? 'Mikrofona dokunup konuşun ya da yazın.' : 'Yazarak sorun ya da aşağıdaki örneklerden birine dokunun.');
   gizle($('asMik'), !sr);
   asBasKonusBagla($('asMik'));
@@ -1501,12 +1499,6 @@ function asPanelKur() {
   };
   govde.addEventListener('touchmove', ilgi, { passive: true });
   govde.addEventListener('wheel', ilgi, { passive: true });
-  $('asYzAcik').checked = !store.get('it_yzKapali');
-  $('asYzAcik').addEventListener('change', e => {
-    if (e.target.checked) store.del('it_yzKapali');
-    else store.set('it_yzKapali', 1);
-    toast(e.target.checked ? 'Yapay zekâ ile sohbet açıldı' : 'Yapay zekâ ile sohbet kapatıldı; yalnız komutlar çalışır');
-  });
   ov.addEventListener('pencere:acildi', () => {
     asHatirlarCiz();
     if ($('asAkis').firstChild) asAsagi(); // sohbet yokken içerik baştan görünür
@@ -1535,7 +1527,7 @@ function asKapat() {
 // Sesli tur bitince pencereyi kapatır: kullanıcı ilgileniyorsa ya da yanıt bekleniyorsa açık kalır
 function asOtoKapat() {
   const g = $('asGirdi');
-  if (AS.dinle || AS.bekle || AS.onay || AS.dokundu || AS.konusuyor || AS.yzBekle) return;
+  if (AS.dinle || AS.bekle || AS.onay || AS.dokundu || AS.konusuyor) return;
   if (g && (g.value.trim() || document.activeElement === g)) return;
   asKapat();
 }
@@ -1562,7 +1554,6 @@ function asKapandi() {
   AS.metin = null; // "Ne yazayım?" sorusu (779)
   if (kullanici) {
     AS.turNo++; /* bu turun geç gelen cevabı pencereyi yeniden açmaz */
-    if (AS.yzAc) AS.yzAc.abort();
     if (AS.konusuyor) {
       AS.konus++;
       AS.konusuyor = false;
@@ -1581,13 +1572,12 @@ function asTurBaslat() {
 function asTurGecerli() {
   return AS.aktif === AS.turNo;
 }
-// Başlıktaki durum etiketi ve mikrofon düğmeleri, asistanın o anki hâlinden: dinliyor > konuşuyor > düşünüyor > (gizli)
+// Başlıktaki durum etiketi ve mikrofon düğmeleri, asistanın o anki hâlinden: dinliyor > konuşuyor > (gizli)
 function asDurumYaz() {
-  const d = AS.dinle ? 'dinliyor' : AS.konusuyor ? 'konusuyor' : AS.yzBekle ? 'dusunuyor' : '',
+  const d = AS.dinle ? 'dinliyor' : AS.konusuyor ? 'konusuyor' : '',
     e = $('asDurumEt'),
     T = {
       dinliyor: ['vurgu', '<i class="nokta vurgu canli"></i>Dinliyor'],
-      dusunuyor: ['bilgi', '<i class="nokta bilgi"></i>Düşünüyor'],
       konusuyor: ['olumlu', ik('hoparlor') + 'Konuşuyor']
     },
     x = T[d];
@@ -1595,7 +1585,6 @@ function asDurumYaz() {
     gizle(e, !x);
     if (x) {
       sinifYaz(e, 'vurgu', d === 'dinliyor');
-      sinifYaz(e, 'bilgi', d === 'dusunuyor');
       sinifYaz(e, 'olumlu', d === 'konusuyor');
       htmlYaz(e, x[1]);
     }
@@ -1608,13 +1597,8 @@ function asDurumYaz() {
     m.setAttribute('aria-pressed', d === 'dinliyor' ? 'true' : 'false');
   }
   if (k) {
-    for (const x_ of ['dinliyor', 'dusunuyor', 'konusuyor']) sinifYaz(k, x_, d === x_);
+    for (const x_ of ['dinliyor', 'konusuyor']) sinifYaz(k, x_, d === x_);
     k.setAttribute('aria-pressed', d === 'dinliyor' ? 'true' : 'false');
-  }
-  const gn = $('asGonder');
-  if (gn) {
-    gn.disabled = AS.yzBekle;
-    gn.setAttribute('aria-busy', AS.yzBekle ? 'true' : 'false');
   }
 }
 // Sohbet akışını en alta kaydırır
@@ -1623,25 +1607,22 @@ function asAsagi() {
   if (g && pencereAcikMi('asPanel')) g.scrollTop = g.scrollHeight;
 }
 // Sohbete balon ekler; en fazla 40 balon tutulur (liste baştan çizilmez).
-// tur: 'ben' | 'yanit' | 'yz' (yapay zekâ cevabı) | 'hata' | 'bekle' (düşünüyor) | 'gecici' (dinlenen söz)
+// tur: 'ben' | 'yanit' | 'hata' | 'gecici' (dinlenen söz)
 function asBalon(tur, metin, sec) {
   sec = sec || {};
   const akis = $('asAkis');
   let h =
     '<div class="balon' +
     (tur === 'ben' || tur === 'gecici' ? ' giden' : '') +
-    (tur === 'gecici' || tur === 'bekle' ? ' as-gecici' : '') +
+    (tur === 'gecici' ? ' as-gecici' : '') +
     '">';
-  if (tur === 'yz') h += '<b class="balon-kim bilgi">Yapay zekâ</b>';
   if (tur === 'hata') h += '<b class="balon-kim uyari">' + esc(sec.baslik || 'Yapılamadı') + '</b>';
-  if (tur === 'bekle') h += '<span class="donen as-donen" aria-hidden="true"></span>';
   h += '<span class="as-metin">' + esc(metin) + '</span>';
-  if (tur === 'yz' && sec.komut) h += '<span class="balon-alt">' + ik('simsek') + esc('İşlem: ' + sec.komut) + '</span>';
   akis.insertAdjacentHTML('beforeend', h + '</div>');
   const b = akis.lastElementChild;
   while (akis.childElementCount > 40) akis.firstElementChild.remove();
   gizle($('asBos'), true);
-  if (tur !== 'ben' && tur !== 'gecici' && tur !== 'bekle') {
+  if (tur !== 'ben' && tur !== 'gecici') {
     if (AS.sonBalon && AS.sonBalon !== b) AS.sonBalon.classList.remove('as-son');
     b.classList.add('as-son');
     AS.sonBalon = b;
@@ -1665,7 +1646,7 @@ function asGeciciBitir(t) {
   b.classList.remove('as-gecici');
 }
 // Asistanın cevabı: balon olarak yazılır, sesle başlayan turda okunur. kapatSn: 0 → pencere kendiliğinden kapanmaz.
-// sec: { ara: "aranıyor…" ara balonu, tur: 'yz' | 'hata', baslik, komut, sessiz: okunmaz, penceresiz: pencereyi açmaz }.
+// sec: { ara: "aranıyor…" ara balonu, tur: 'hata', baslik, sessiz: okunmaz, penceresiz: pencereyi açmaz }.
 // Okuma bitince true, kesilirse false döner.
 function asKonus(t, kapatSn, sec) {
   sec = sec || {};
@@ -1751,7 +1732,6 @@ function asYaziGonder(e) {
   const g = $('asGirdi'),
     t = g.value.trim();
   if (!t) return g.focus();
-  if (AS.yzBekle) return toast('Önceki soru yanıtlanıyor, biraz bekleyin');
   g.value = '';
   asDinleBirak();
   asIsle(t, { sesli: false });
@@ -1791,19 +1771,18 @@ function asBekleIptal() {
   asBekleBitir();
   asKonus('İptal edildi.', 2.5);
 }
-// Yan etkili işlemi kullanıcıya sorar (ekranda "Evet, yap" / "Vazgeç"; sesli turda evet/hayır da dinlenir). alt, evet: kullanıcının kendi
-// isteğinin alt satırı ve düğmeleri (772 intikali durdur); verilmezse öneri yapay zekânındır
+// Yan etkili işlemi kullanıcıya sorar (ekranda "Evet, yap" / "Vazgeç"; sesli turda evet/hayır da dinlenir). alt: sorunun
+// alt satırı; evet, hayir: düğmelerin yazısı
 function asOnaySor(k, ham, aciklama, alt, evet, hayir) {
   AS.onay = { k, ham, dinlendi: false, tip: k.tip, soru: aciklama, sec: [evet || 'Evet, yap', hayir || 'Vazgeç'], soz: '' };
   const o = $('asOnay'),
     e = o.querySelector('[data-is="onayEvet"]');
   yaz($('asOnayMetin'), aciklama);
-  yaz(o.querySelector('small'), alt || 'Yapay zekânın önerdiği işlem. Yapayım mı?');
+  yaz(o.querySelector('small'), alt || '');
   yaz(e, evet || 'Evet, yap');
   e.classList.toggle('tehlike', !!k.tehlike); // geri alınamayan iş kırmızıdır (000 onaySor)
   e.classList.toggle('ana', !k.tehlike);
   yaz(o.querySelector('[data-is="onayHayir"]'), hayir || 'Vazgeç');
-  gizle(o.querySelector('.satir-ik'), !!alt);
   gizle($('asOnay'), false);
   clearTimeout(AS.onayT);
   AS.onayT = setTimeout(
@@ -2024,14 +2003,14 @@ function onerHesap() {
       });
     if (watchId == null && gkAnaAra() && KD.uyA !== gkAnah(GK_ANA, 'g')) {
       const a = kdAna(); // yolda kalan ana araç
-      geri('ana', a.plaka, gkAnaAra(), a.sp <= 1.5, a.ll);
+      geri('ana', a.plaka, gkAnaAra(), !kdGider(a), a.ll);
     }
     gkTek(AR.L || []).forEach(o => {
       if (o.tur === 'bagimsiz' || o.tur === 'kisi' || !o.t || now - o.t > 10 * 60000) return;
       const g = asGoreli(o);
       // konvoydan kopan araç (632) yetişene dek; haberi şeritte dururken iki kez yazılmaz
       if (g != null && o._a > (gkGeride(o) ? GK_YAKIN : 5000) && ![gkAnah(o, 'g'), gkAnah(o, 'd')].includes(KD.uyA))
-        geri(o.c, o.plaka || o.ad || 'Bir araç', -g, o.sp <= 1.5, o.ll);
+        geri(o.c, o.plaka || o.ad || 'Bir araç', -g, !kdGider(o), o.ll);
     });
   } catch (_) {}
   /* hava riski zaten 'YOLDA' satırında gösteriliyor: öneri olarak tekrarlanmaz */
@@ -2156,7 +2135,7 @@ function asBasKonusBagla(b) {
     e.stopPropagation();
     uzun = false;
     clearTimeout(bt);
-    if (AS.dinle || !(window.SpeechRecognition || window.webkitSpeechRecognition)) return;
+    if (AS.dinle || !konusmaTanima()) return;
     try {
       b.setPointerCapture(e.pointerId);
     } catch (_) {}
@@ -2191,7 +2170,7 @@ function asDugmeKur() {
   b.setAttribute('aria-pressed', 'false');
   kureKur(
     b,
-    () => AS.dinle || !(window.SpeechRecognition || window.webkitSpeechRecognition),
+    () => AS.dinle || !konusmaTanima(),
     bas => asistanBaslat(bas ? { bas: true } : undefined),
     () => {
       if (AS.dinle && AS.bas && AS.r)

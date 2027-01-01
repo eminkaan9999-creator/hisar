@@ -49,10 +49,13 @@ function gzBekleYaz(pv) {
     store.del('it_gzTaban');
   }
 }
+/* Güzergah öbür telefonlarla paylaşılıyor mu. Kapalı intikalde de öyledir (016): o sırada kurulan, düzenlenen ya da silinen güzergah çekimsiz
+   kalmış telefondaki gibi bekler, paylaşıma dönülünce gider */
+const gzPaylasim = () => !!(CFG && (CFG.c || window.KAPALI_C));
 // Değişiklikten hemen önce çağrılır (140 dzKaydet). Önceki değişiklik de gönderilemediyse taban onunkidir. oto: değişikliği kullanıcı değil
 // telefon yaptı (YÇN'nin kendiliğinden taşınması, 392)
 function gzTabanYaz(oto) {
-  if (!(CFG && CFG.c)) return;
+  if (!gzPaylasim()) return;
   if (!(gzBekliyor() && GZ.taban)) GZ.taban = { pv: +CFG.pv || 0, p: PTS.map(p => p.slice(0, 7)), oto: oto ? 1 : 0 };
   else if (oto || !GZ.taban.oto) return;
   else GZ.taban.oto = 0;
@@ -79,26 +82,19 @@ async function gzGonder(o) {
     if (!k) return false;
     const veri = await sifrele(o || gzOncEkle(gzSatirim(), GZ.onc));
     // 15 sn'de kesilir: zayıf çekimde "Oluştur ve başlat" dakikalarca bekliyordu; kayıt "bekliyor" kalır, sonra yeniden gönderilir
-    const r = await msjIstek(SB + '/functions/v1/konum', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-      body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, veri, ek: GZ_EK })
-    });
+    const r = await snIste('konum', { govde: { kanal: k.kanal, jeton: k.jeton, veri, ek: GZ_EK } });
     return !!(r && r.ok);
   } catch (e) {
     return false;
   }
 }
 // Bu telefonda yapılan değişikliği gönderir; gönderilemezse bekleyen olarak işaretlenir (bağlantı gelince yeniden denenir).
-// true: gönderildi · false: gönderilemedi · null: paylaşımsız kurulum (gönderilecek yer yok). oku: değişiklik kendiliğinden yapıldı,
-// kaydedilmeden önce sunucudaki son hâli okunmadı (gzSonHal)
+// true: gönderildi · false: gönderilemedi · null: paylaşım yok (paylaşımsız kurulumda gönderilecek yer yoktur, kapalı intikalde paylaşıma
+// dönülmesi beklenir). oku: değişiklik kendiliğinden yapıldı, kaydedilmeden önce sunucudaki son hâli okunmadı (gzSonHal)
 async function gzYay(oku) {
   const pv = CFG.pv;
-  if (!(CFG && CFG.c)) {
-    gzBekleYaz(0);
-    return null;
-  }
-  gzBekleYaz(pv);
+  gzBekleYaz(gzPaylasim() ? pv : 0);
+  if (!CFG.c) return null;
   GZ.yenidenT = Date.now();
   // önce sunucudaki son hâl okunur: başka telefonda da değişmişse iki değişiklik birleşir (gzCatisma, gzNotKat), öbürü ezilmez
   if (GZ.okuyor || (oku && Date.now() - GZ.okunduT > 5000)) {
@@ -303,7 +299,7 @@ const gzBekAd = () => (GZ.bekKayit ? intikalUclar(GZ.bekKayit.pts).join(' → ')
   const b = store.get('it_gzYeni');
   if (b && CFG && CFG.c && gzKayitGecerli(b) && gzIid(b.n || {}) > gzIid())
     Object.assign(GZ, { bekKayit: b, bekleyen: b.pv, bekIid: gzIid(b.n || {}) });
-  else if (b) store.del('it_gzYeni');
+  else if (b && !window.KAPALI_C) store.del('it_gzYeni'); // kapalı intikalde durur, paylaşıma dönülünce yeniden bakılır
 }
 /* Satırda bu telefondaki intikalin kendi kaydı (o) ya da daha eski bir plan duruyor. Bekleyen plan ondan yeniyse sunucuya konur (planı daha
    görmemiş bir telefon üstüne yazmıştır ya da plan çekim yokken yapılmıştır), intikalin kaydı onc'ta durur */
@@ -615,10 +611,7 @@ async function gzOkuYap() {
   try {
     const k = await pushKimlik();
     if (!k) return 0;
-    const r = await msjIstek(SB + '/rest/v1/konum?select=veri&kanal=eq.' + k.kanal + GZ_EK, {
-      headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
-      cache: 'no-store'
-    });
+    const r = await snIste('konum?select=veri&kanal=eq.' + k.kanal + GZ_EK);
     if (!r.ok) return 0;
     const L_ = await r.json();
     GZ.okunduT = Date.now();

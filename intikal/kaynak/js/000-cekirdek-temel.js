@@ -10,6 +10,8 @@ const store = {
   // depolama dolarsa (iPhone ~5 MB) yol/radar önbelleklerini silip bir kez daha dene; hesap ve kurulum kayıtları kaybolmasın
   // yazabildiyse true döner (depo doluysa önce önbellek kayıtları boşaltılıp bir kez daha denenir)
   set(k, v) {
+    // kapalı intikalde kurulumun paylaşım bölümü saklıdır (010, 016): kurulum yazılırken yerine konur
+    if (k === 'it_cfg' && v && !v.c && window.KAPALI_C) v = Object.assign({}, v, { c: window.KAPALI_C });
     const t = JSON.stringify(v);
     try {
       localStorage.setItem(k, t);
@@ -353,21 +355,6 @@ function hizTek(H, p) {
     }
   }
 }
-/* Seyrek konum kaynağı (arka plan izleyici: 15 sn – birkaç dk aralıklı): bildirilen hız, ancak bir önceki konuma göre gerçekten yol alındıysa kabul edilir */
-function hizSeyrek(S, ll, t, acc, ham) {
-  acc = acc > 0 ? acc : 30;
-  const o = S.o;
-  if (o && t === o.t) return S.v || 0;
-  if (o && t < o.t) return 0;
-  S.o = { ll: ll.slice(), t, acc };
-  let v = 0;
-  if (ham > 0.7 && o && t - o.t <= 10 * 60000) {
-    const dt = (t - o.t) / 1000,
-      D = hav(o.ll, ll);
-    if (D >= Math.max(40, 1.5 * (acc + o.acc)) && D / dt >= 0.4 * Math.min(ham, 60)) v = Math.min(ham, 90);
-  }
-  return (S.v = v);
-}
 /* ===== Ağ işleri birlikte (v248) =====
    Telefonun hücresel vericisi her istekten sonra ~10 sn uyanık kalır; ayrı ayrı zamanlanan yoklamalar (mesaj, araçlar, güzergah, ana
    satır…) onu hiç uyutmuyordu. Düzenli okumalar tek saatten yürür: birinin vakti gelince, süresinin dörtte üçünü doldurmuş ötekiler de o
@@ -575,7 +562,6 @@ const rotaYonF = () => {
   }
 };
 let HZT = null; /* intikal takibinin hız doğrulama durumu */
-const IZH = {}; /* arka plan izleyicinin (seyrek kaynak) hız doğrulama durumu */
 
 // Ekrandaki ondalıklı sayı virgülle yazılır: v258'e dek bant "1,2 km", yapraktaki aynı yol "1.2 km" yazıyordu
 const ondalik = (x, n = 1) => x.toFixed(n).replace('.', ',');

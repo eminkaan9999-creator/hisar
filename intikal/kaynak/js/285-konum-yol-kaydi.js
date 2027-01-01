@@ -12,12 +12,12 @@
    r: ad bir yol adıdır (yakında yerleşim bulunamadı). Ad bulunamazsa metinde MGRS yazılır. Hiçbir yere istek gitmez.
    Dönüş noktası: konumsuz geçen bir aradan (uygulama kapalı, ekran kilitli) hemen önceki hâl (d; dönemin ilk konumunda null: dönem
    geriye, daha eski konumlara uzayabilsin) ve o andan beri gelen konumlar (z: [t, enlem, boylam, doğruluk, hız]; 10 sn'de bire
-   seyreltilir). Arka plan izinden sonradan gelen eski konumlar z'ye zaman sırasıyla yerleştirilir ve kayıt d'den yeniden kurulur:
-   boşluk gerçek konumlarla dolar (boşluktan duraklama çıkarılmaz), boşluk boyunca düz çizgiyle sayılmış yol ikinci kez eklenmez. */
+   seyreltilir). Sonradan gelen eski konumlar z'ye zaman sırasıyla yerleştirilir ve kayıt d'den yeniden kurulur: boşluk gerçek
+   konumlarla dolar (boşluktan duraklama çıkarılmaz), boşluk boyunca düz çizgiyle sayılmış yol ikinci kez eklenmez. */
 const YK_ANAH = 'it_yolKaydi',
   YK_DONEM = 4 * 3600e3, // 4 saatten uzun duruş ya da konumsuzluktan sonra yeni dönem başlar
   YK_DURAK = 15 * 60000, // 15 dakika aynı yerde kalmak duraklama sayılır (intikaldeki kendiliğinden duraklama gibi)
-  YK_BOSLUK = 2 * 60000, // bu kadar konumsuz aradan sonra dönüş noktası tutulur (aradaki konumlar arka plan izinden sonra gelebilir)
+  YK_BOSLUK = 2 * 60000, // bu kadar konumsuz aradan sonra dönüş noktası tutulur (aradaki konumlar sonradan gelebilir)
   YK_TAMPON = 300, // dönüş noktasından beri en çok bu kadar konum tutulur (10 sn'de bir, ≈50 dk); aşılınca dönüş noktası bırakılır
   YK_GERI = 12 * 3600e3, // dönemin ilk konumundan en çok bu kadar eski konum döneme eklenir
   YK_ILERI = 10 * 60000; // saat farkı payı: bundan ileri zamanlı konum alınmaz; kayıt bundan ileride kalmışsa (saat geri alındı) baştan başlar
@@ -330,7 +330,7 @@ function ykKopya(Y) {
   );
 }
 /* Konumu yol kaydına alır (sabit giriş noktası). Gelenler: bu telefonun konum izleyicileri (GPS kipi 280, canlı konum 330, intikal
-   takibi 390, araç olarak katılma 480) ve arka plan izi (uygulama kapalıyken kaydedilmiş, dakikalarca eski olabilir).
+   takibi 390, araç olarak katılma 480).
    ll: [enlem, boylam]; t: konumun anı (ms; saniye verilirse çevrilir); acc: doğruluk (m) ya da null; sp: hız (m/sn) ya da null.
    Sıra karışık gelebilir: kayıttaki son konumdan eski konum, dönüş noktasından sonraysa zaman sırasına yerleştirilir ve kayıt yeniden
    kurulur (aynı anda gelen bir yığın için bir kez); dönüş noktasından önceyse ya da aynı konum zaten varsa yok sayılır. Hata fırlatmaz. */

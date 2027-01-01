@@ -745,7 +745,7 @@ try {
       await D.kapat();
     });
 
-    await adim('indirici dürüst: parçalar inmeyince "hazır" demez, sunucu yanıt vermiyor der', async () => {
+    await adim('indirici dürüst: parçalar inmeyince "hazır" demez, inemediğini söyler', async () => {
       const karo = async (url, istek) =>
         /image/.test((istek.basliklar && istek.basliklar.accept) || '') ? { durum: 200, tur: 'image/png', govde: PNG_1X1 } : null;
       const D = await telefon('D2', { dis: { karo } });
@@ -754,7 +754,7 @@ try {
       const t = await bekle(
         async () => {
           const x = await D.page.evaluate(() => document.getElementById('otoInd').textContent);
-          return /yanıt vermiyor/.test(x) && x;
+          return /şu an inemiyor/.test(x) && x;
         },
         { zamanAsimi: 60000, aciklama: 'inmeyen parçalarda geri çekilme metni çıkmadı' }
       );

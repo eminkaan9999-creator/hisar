@@ -5,11 +5,7 @@ async function hesapIstek(govde) {
   const k = await pushKimlik();
   if (!k) return null;
   try {
-    const r = await fetch(SB + '/functions/v1/hesap', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-      body: JSON.stringify(Object.assign({ kanal: k.kanal, jeton: k.jeton }, govde))
-    });
+    const r = await snIste('hesap', { govde: Object.assign({ kanal: k.kanal, jeton: k.jeton }, govde), ms: 40000 });
     const j = await r.json().catch(() => ({ hata: 'Sunucu yanıt vermedi; biraz sonra yeniden deneyin.' }));
     if (j && j.oturum === 0 && govde.oturum && store.get('it_oturum') === govde.oturum && hesapAyni(govde.c)) {
       // sunucu, onay yetkisi geri alınmış kişinin yönetici isteğini de böyle reddeder (403): oturumu geçerlidir, şifre sorulmaz
@@ -32,11 +28,13 @@ async function hesapDurumKontrol(sessiz) {
   const h = store.get('it_hesap');
   if (!h || h.c !== h0.c) return; // çıkış yarışı: bu arada çıkış yapıldı ya da başka hesapla girildi
   if (!j || j.hata) {
+    if (SN.kendi && j && j.oturum === 0) snOturumDustu(); // oturumsuz hiçbir veri gelmez: şifre bir kez sorulur (015)
     if (!sessiz) toast((j && j.hata) || 'Durum alınamadı; bağlantıyı kontrol edin');
     return;
   }
+  snDurum(j);
   HS_SON = Date.now();
-  if (j.yok) return hesapYokGeldi(h);
+  if (j.yok) return hesapYokGeldi(h, !!j.sil && SN.kendi);
   HS_YOK = null;
   const onceVar = hesapVar(),
     once = h.onay;
@@ -50,11 +48,9 @@ async function hesapDurumKontrol(sessiz) {
   if (j.ayar && typeof j.ayar === 'object') store.set('it_ayar', j.ayar);
   if (j.onay === 'red') {
     await paylasimBitir(true); // "bitti" iletisi ve son yayın hesap silinmeden gitsin (180)
-    if (!hesapAyni(h0.c)) return;
-    HS_RED = adDuzelt(h.ad);
-    gcHesapSil(h0.c);
-    hesapYerelSil();
-    return hesapAc();
+    // onayı kalkan hesabın telefonunda (kaybolan telefon) hiçbir bilgi kalmaz: güzergah, mesaj, not, geçmiş ve grubun anahtarı (564)
+    if (hesapAyni(h0.c)) await telefonTemizle({ ad: adDuzelt(h.ad), ne: once === 'onayli' ? 'kalkti' : 'red' });
+    return;
   }
   store.set('it_hesap', h);
   yetkiUygula();
@@ -80,8 +76,10 @@ async function hesapDurumKontrol(sessiz) {
     if (!sessiz) toast('Hesabınız onaylı');
   }
 }
-// Sunucu hesabı tanımadı: yalnız 30 sn arayla ikinci kez söylenirse ve konum gönderilmiyorsa yereldeki hesap silinir
-function hesapYokGeldi(h) {
+/* Sunucu hesabı tanımadı: yalnız 30 sn arayla ikinci kez söylenirse ve konum gönderilmiyorsa yereldeki hesap silinir. silindi: kendi sunucumuz
+   hesabın bir yetkilice silindiğini söylüyor; telefondaki bütün bilgiler hemen silinir */
+function hesapYokGeldi(h, silindi) {
+  if (silindi) return paylasimBitir(true).then(() => hesapAyni(h.c) && telefonTemizle({ ad: adDuzelt(h.ad), ne: 'silindi' }));
   const t = Date.now();
   if (!HS_YOK || HS_YOK.c !== h.c) {
     HS_YOK = { c: h.c, t };
@@ -128,6 +126,7 @@ async function kurucuBasvuruKontrol() {
   if (!h || !h.c || !(h.kurucu || h.yetkili) || !o || !(CFG && CFG.c)) return;
   const j = await hesapIstek({ islem: 'liste', c: h.c, oturum: o });
   if (!hesapAyni(h.c) || !j || !Array.isArray(j.L)) return;
+  snSarTamamla(j.L); // onaylanmış ama kurulumu sarılmamış hesaplar (015)
   const n = j.L.filter(x => x && x.onay === 'bekliyor' && hsYonetir(x)).length,
     degisti = n !== HS_BEKLEYEN;
   HS_BEKLEYEN = n;
@@ -505,7 +504,11 @@ async function hsKararVer(c, k, dugme) {
               ad + ' uygulamayı kullanamaz. Kararı sonra Reddedilenler listesinden değiştirebilirsiniz.',
               { evet: 'Reddet', tehlike: true }
             ]
-          : ['Onay kaldırılsın mı?', ad + ' uygulamayı kullanamaz ve açık oturumları kapanır.', { evet: 'Onayı kaldır', tehlike: true }],
+          : [
+              'Onay kaldırılsın mı?',
+              ad + ' uygulamayı kullanamaz. Telefonundaki güzergah, mesaj ve notlar ilk bağlantısında silinir.',
+              { evet: 'Onayı kaldır', tehlike: true }
+            ],
       sil: ['Hesap silinsin mi?', ad + ' hesabı kalıcı olarak silinir. Bu işlem geri alınamaz.', { evet: 'Hesabı sil', tehlike: true }]
     }[k];
   if (soru && !(await onay(soru[0], soru[1], soru[2]))) return;
@@ -514,7 +517,12 @@ async function hsKararVer(c, k, dugme) {
   hsDugmeBekle(dugme, true);
   let r;
   try {
-    r = await hesapIstek({ islem: 'karar', c: h.c, oturum: store.get('it_oturum') || '', hedef: c, karar: k });
+    r = await hesapIstek(
+      Object.assign(
+        { islem: 'karar', c: h.c, oturum: store.get('it_oturum') || '', hedef: c, karar: k },
+        k === 'onayli' ? await snSarOnay(x) : {}
+      )
+    );
   } finally {
     hsKararVer.surer = 0;
     hsDugmeBekle(dugme, false);

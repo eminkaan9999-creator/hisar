@@ -10,7 +10,6 @@ const HM = {
   mk: new Map(),
   iv: null,
   rota: null,
-  wk: false,
   S: [],
   secili: '',
   elle: false,
@@ -213,16 +212,7 @@ function hxAcildi() {
   HM.iv = setInterval(() => {
     if (!document.hidden) hxGuncelle();
   }, 3000);
-  try {
-    if (navigator.wakeLock && (!wake || wake.released))
-      navigator.wakeLock
-        .request('screen')
-        .then(w => {
-          wake = w;
-          HM.wk = true;
-        })
-        .catch(() => {});
-  } catch (_) {}
+  ekranAcikTut(); // pencere açık durdukça (391)
   try {
     const r = document.documentElement,
       tam = r.requestFullscreen || r.webkitRequestFullscreen;
@@ -280,8 +270,8 @@ function hxDurakCiz() {
   gizle($('hxRotaYok'), !!HM.rota);
   hxEtiketDuzen();
 }
-// Haritanın köşesindeki durum: "Canlı" yalnız konum gelirken; kesilince son konumun saati, konaklamada kalkış saati; gösterecek bir şey yoksa
-// görünmez. v258'de hep "Canlı" yazıyordu
+// Haritanın köşesindeki durum: "Canlı" yalnız konum gelirken; kesilince "Konum yok" (molada telefon kilitlidir: "Mola") ve son konumun
+// saati, konaklamada kalkış saati; gösterecek bir şey yoksa görünmez. v258'de hep "Canlı" yazıyordu
 function hxDurumYaz(S) {
   const m = !gzGecmis() && !varisVar() && !gorVaris() && yolMola(),
     kes = yayinKesik(),
@@ -290,8 +280,8 @@ function hxDurumYaz(S) {
     $('hxDurum'),
     m && m.kon && !kes
       ? ik('otel') + '<span>' + esc(konakYazi(m)) + '</span>'
-      : kes && !yerTaze()
-        ? (takipDurdu() ? 'Durduruldu' : '<i class="nokta tehlike"></i>Konum yok') + ' · son ' + saatGun(CS.taban.t)
+      : kes && !yerTaze() && !varisVar() && !gorVaris()
+        ? (takipDurdu() ? 'Durduruldu' : m && !m.kon ? 'Mola' : '<i class="nokta tehlike"></i>Konum yok') + ' · son ' + saatGun(CS.taban.t)
         : canli
           ? '<i class="nokta olumlu canli"></i>Canlı'
           : ''
@@ -366,14 +356,7 @@ function hxKapat() {
       if (s && s.catch) s.catch(() => {});
     }
   } catch (_) {}
-  const lazim = watchId != null || (typeof CK !== 'undefined' && CK.w != null) || (typeof AR !== 'undefined' && AR.w != null);
-  if (HM.wk && !lazim) {
-    try {
-      wake && wake.release();
-    } catch (_) {}
-    wake = null;
-  }
-  HM.wk = false;
+  ekranAcikTut(); // başka iş için gerekmiyorsa bırakır
 }
 // Panodaki dokunmalar: araç satırı haritayı o araca götürür, sığdır düğmesi bütün güzergahı gösterir
 function hxTik(e) {
@@ -446,7 +429,7 @@ function hxGuncelle() {
           S.map((r, i) => {
             const o = r.o,
               ton = HM_TON[r.d[0]] || '',
-              hz = r.kopuk ? '–' : o.sp > 0.7 ? Math.round(o.sp * 3.6) : 0,
+              hz = r.kopuk || o.gd ? '–' : o.sp > 0.7 ? Math.round(o.sp * 3.6) : 0,
               id = hxKimlik(o);
             return (
               '<button type="button" class="satir' +
@@ -462,11 +445,7 @@ function hxGuncelle() {
               '</span><span class="satir-govde"><span class="satir-ad kes">' +
               esc(o.plaka || 'Araç') +
               '</span><span class="satir-alt">' +
-              esc(
-                [r.not, r.sir, o.ben && Date.now() - o.t < 60000 ? 'şimdi' : o._ia ? 'arka plan, saat ' + saatGun(o.t) : kdOnce(o.t)]
-                  .filter(Boolean)
-                  .join(' · ')
-              ) +
+              birimBagla([r.not, r.sir, o.ben && Date.now() - o.t < 60000 ? 'şimdi' : kdOnce(o.t)].filter(Boolean).join(' · ')) +
               '</span></span><span class="satir-yan"><span class="sayi">' +
               hz +
               ' km/sa</span><span class="etiket' +
@@ -501,7 +480,7 @@ function hxGuncelle() {
         (u ? aracUstSvg(u) : ik(o.ana ? anaAracIk() : aracTipIk(o.tip, o.tur))) +
         '</i><b class="arac-plaka">' +
         esc(hxKisa(o.plaka || 'Araç')) +
-        (r.kopuk ? '' : ' · ' + (o.sp > 0.7 ? Math.round(o.sp * 3.6) : 0)) +
+        (r.kopuk || o.gd ? '' : ' · ' + (o.sp > 0.7 ? Math.round(o.sp * 3.6) : 0)) +
         '</b></div>';
       let m = HM.mk.get(id);
       const yo = (m && m._yo) || { hd: yon },

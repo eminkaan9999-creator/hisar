@@ -505,7 +505,7 @@ async function otoIndir() {
 // Yabancı karoların turu (uydu görüntüsü; çizemeyen telefonda hepsi): işleri sırayla yürütür, ilerlemeyi ve biten işleri kaydeder. yakin:
 // yalnız güzergâh ve bulunduğum yer
 async function otoIndirK(yakin) {
-  if (OTO.calisiyor || IND.calisiyor || !navigator.onLine || document.hidden) return;
+  if (KAPALI || OTO.calisiyor || IND.calisiyor || !navigator.onLine || document.hidden) return;
   if (!window.caches || Date.now() < OTO.bekT) return;
   OTO.calisiyor = true;
   OTO.durak = '';
@@ -757,7 +757,7 @@ function yolAgiIndi() {
    modda da iner (v262; önceden yalnız eskisi inmiş telefona): yol servisi yanıt vermeyince ve bağlantı yokken yol, tarif ondan hesaplanır.
    Hizmet işçisi saklar */
 async function yolAgiIndir() {
-  if (yolAgiIndi()) return;
+  if (KAPALI || yolAgiIndi()) return;
   if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return;
   try {
     if (!(await syAgVar())) {
@@ -809,7 +809,7 @@ async function yerEskiSil() {
 }
 // Kendi haritamızın turu. yakin: yalnız güzergâh ve bulunduğum yer (Türkiye geneli sonraki çağrıya kalır)
 async function otoIndirG(yakin) {
-  if (OTO.calisiyor || !navigator.onLine || document.hidden || !window.caches || Date.now() < OTO.bekT) return;
+  if (KAPALI || OTO.calisiyor || !navigator.onLine || document.hidden || !window.caches || Date.now() < OTO.bekT) return;
   OTO.calisiyor = true;
   OTO.durak = '';
   try {
@@ -950,8 +950,12 @@ function otoYaz() {
     metin = 'Harita kendiliğinden iniyor: %' + y + (OTO.is ? ' · ' + OTO.is : '');
     etiket = '%' + y;
     cubuk = true;
-  } else if (Date.now() < OTO.bekT) {
-    metin = 'Harita sunucusu şu an yanıt vermiyor; biraz sonra kendiliğinden yeniden denenecek.';
+  } else if (KAPALI)
+    metin = (store.get('it_trInd') || {}).bitti
+      ? 'Türkiye haritası bu telefonda. Kapalı intikalde yeni harita inmez.'
+      : 'Kapalı intikalde yeni harita inmez; telefona inmiş kadarı kullanılır.';
+  else if (Date.now() < OTO.bekT) {
+    metin = 'Harita şu an inemiyor; biraz sonra kendiliğinden yeniden denenecek.';
     ton = 'uyari';
     etiket = 'Bekliyor';
   } else metin = GUV ? 'Harita kendiliğinden iner' : 'Harita kendiliğinden iner: güzergah, bulunduğunuz yer ve Türkiye geneli';

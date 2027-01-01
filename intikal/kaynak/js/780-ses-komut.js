@@ -1,96 +1,16 @@
-/* ===== Asistan: komutların işlenmesi, dinleme ve yapay zekâ sohbeti =====
-   Önce yerel komut tanıma (asistanAnla) çalışır; yalnız tanınmayan sözler sunucudaki yapay zekâya gider.
-   Yapay zekânın cevabındaki yan etkili komutlar (mesaj, bildirim, mola, geçiş…) kullanıcı onaylamadan yapılmaz. */
-const YZ = { var: null, t: 0, gecmis: [] };
-/* yapay zekâdan gelince kullanıcıya sorulan (yan etkili) işlemler */
-const AS_YZ_ONAY = new Set([
-  'mesaj',
-  'kisiMesaj',
-  'bildir',
-  'molaVer',
-  'konakla',
-  'kalkis',
-  'molaBit',
-  'gecildi',
-  'notGonder',
-  'sesliMesaj',
-  'katman',
-  'hatirlatIptal',
-  'yolaCik',
-  'intikalDur',
-  'izleBirak',
-  'konumGonder'
-]);
-// Sunucuda yapay zekâ var mı (başarılı cevap bir saat saklanır; ağ ya da sunucu hatası saklanmaz)
-async function yzDurum(signal) {
-  if (YZ.var != null && Date.now() - YZ.t < 3600e3) return YZ.var;
-  const r = await fetch(SB + '/functions/v1/asistan', {
-    method: 'POST',
-    signal,
-    headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-    body: JSON.stringify({ islem: 'durum' })
-  });
-  /* geçici sunucu hatası "yapay zekâ yok" diye bir saat saklanmasın: hata olarak gösterilir */
-  if (!r.ok) throw { durum: r.status };
-  const j = await r.json();
-  YZ.var = !!(j && j.var);
-  YZ.t = Date.now();
-  return YZ.var;
+/* ===== Asistan: komutların işlenmesi ve dinleme =====
+   Söz telefonda çözülür (asistanAnla) ve hiçbir yere gönderilmez (v272'ye kadar tanınmayan söz bir yapay zekâ hizmetine soruluyordu).
+   Tanınmayan söze kısa sohbet cevabı ya da örnek verilir. */
+// Kullanıcıya hitap: rütbeliyse "Komutanım"
+function asHitap() {
+  const h = store.get('it_hesap') || {},
+    p = h.profil || {};
+  return /(Asteğm|Tğm|Ütğm|Yzb|Bnb|Yb|Alb|Tuğg|Tümg|Korg|Org|Astsb)/i.test((p.rutbe || '') + ' ' + (h.ad || '')) ? 'Komutanım' : '';
 }
-// Yapay zekânın kullanıcıya hitabı: rütbeliyse "Komutanım", değilse adı
-function yzHitap() {
-  try {
-    const h = store.get('it_hesap') || {},
-      p = h.profil || {};
-    const sub = /(Asteğm|Tğm|Ütğm|Yzb|Bnb|Yb|Alb|Tuğg|Tümg|Korg|Org|Astsb)/i.test((p.rutbe || '') + ' ' + (h.ad || ''));
-    // kişinin adı dış yapay zekâ hizmetine gönderilmez (panelde "ad söylemeyin" yazıyor); yalnız rütbeliye hitap
-    return sub ? 'Komutanım' : '';
-  } catch (_) {
-    return '';
-  }
-}
-// Yapay zekâya giden bağlam: yalnız adsız durum sayıları (isim, plaka, yer adı ve güzergah gönderilmez)
-function yzBaglam() {
-  const b = {
-    saat: new Date().toLocaleString('tr-TR', { weekday: 'long', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'long' }),
-    hitap: yzHitap()
-  };
-  try {
-    b.hiz_kmsa = Math.round(+($('nhV') && $('nhV').textContent) || 0);
-  } catch (_) {}
-  try {
-    if (asIntikalVar()) {
-      const n = onNokta();
-      b.intikal = { kalan_km: Math.round((WPD[WPD.length - 1] - prog) / 1000), tahmini_varis: saatGun(eta(ORD.length - 1)) };
-      b.intikal.kalan_km = Math.round(kalanYol(WPD[last()]) / 1000); // ekrandaki kalan yol (güzergah dışındayken de)
-      if (n >= 0) b.intikal.siradaki = { kalan_km: Math.round(asNoktayaKalan(n) / 1000), saat: saatGun(eta(n)) };
-      const ym = yolMola();
-      if (ym && ym.kon) b.intikal.konaklama = konakYazi(ym);
-      else if (ym) b.intikal.mola_dk = Math.round((Date.now() - ym.ts) / 60000);
-    } else b.intikal = 'aktif intikal yok';
-  } catch (_) {}
-  try {
-    const L_ = ((AR && AR.L) || []).filter(o => o.tur !== 'kisi');
-    if (L_.length)
-      b.konvoy = L_.slice(0, 40).map(o => ({
-        hiz: o.sp != null ? Math.round(o.sp * 3.6) : null,
-        son_dk: o.t ? Math.round((Date.now() - o.t) / 60000) : null
-      }));
-  } catch (_) {}
-  try {
-    const hv = $('hava');
-    if (hv && hv.textContent.trim())
-      b.hava = String(hv.dataset.metin || hv.textContent)
-        .split('\n')[0]
-        .trim()
-        .slice(0, 140);
-  } catch (_) {}
-  return b;
-}
-// Ağsız kısa sohbet cevapları (selam, teşekkür, şaka…); tanımazsa null
+// Kısa sohbet cevapları (selam, teşekkür, şaka…); tanımazsa null
 function yerelSohbet(ham) {
   const s = asKatla(ham),
-    h = yzHitap(),
+    h = asHitap(),
     saat = new Date().getHours(),
     sel = h ? h + ', ' : '';
   let durum = '';
@@ -114,207 +34,12 @@ function yerelSohbet(ham) {
     );
   return null;
 }
-// Komutun kullanıcıya gösterilen adı (yapay zekâ önerisinde ve onay kartında)
-function asIsAdi(k) {
-  const tirnak = t => '“' + String(t || '').slice(0, 160) + '”';
-  switch (k.tip) {
-    case 'mesaj':
-      return 'Konvoya mesaj gönder: ' + tirnak(k.metin);
-    case 'kisiMesaj':
-      return (k.hedef || 'Kişi') + ' kişisine mesaj gönder: ' + tirnak(k.metin);
-    case 'bildir':
-      return 'Komutana ve konvoya “' + k.etiket + '” bildirimi gönder';
-    case 'molaVer':
-      return 'Mola başlat';
-    case 'ugra':
-      return (k.sil ? 'Mola yerini ya da durağı kaldır' : k.ne === 'durak' ? 'Durak ekle' : 'Mola yeri bul') + (k.yer ? ': ' + k.yer : '');
-    case 'konakla':
-      return 'Konaklama yaz' + (k.yer ? ': ' + k.yer : '') + (k.kalk ? ', kalkış ' + saatGun(k.kalk) : '');
-    case 'kalkis':
-      return 'Kalkış saatini yaz: ' + saatGun(k.kalk);
-    case 'molaBit':
-      return (konaklama() ? 'Konaklamayı' : 'Molayı') + ' bitir, yola devam et';
-    case 'gecildi':
-      return 'Sıradaki kontrol noktasını geçildi işaretle';
-    case 'notGonder':
-      return 'Bilgi notunu paylaş';
-    case 'sesliMesaj':
-      return 'Sesli mesaj kaydını başlat';
-    case 'katman':
-      return 'Haritayı ' + (k.a === 'gece' ? 'gece' : k.a === 'uydu' ? 'uydu' : 'sokak') + ' görünümüne çevir';
-    case 'hatirlatIptal':
-      return 'Hatırlatmayı sil';
-    case 'sonraki':
-      return 'Sıradaki nokta';
-    case 'kalan':
-      return 'Kalan yol';
-    case 'varis':
-      return 'Varış saati';
-    case 'hiz':
-      return 'Hız';
-    case 'hava':
-      return 'Hava durumu';
-    case 'yolSoru':
-      return 'Yolda bildirilenler';
-    case 'yer':
-      return 'En yakın ' + asKatAd(k.kat || '');
-    case 'konvoy':
-      return 'Konvoy durumu';
-    case 'oneri':
-      return 'Öneri';
-    case 'hatirlat':
-      return 'Hatırlatma kur';
-    case 'notHazirla':
-      return 'Bilgi notunu aç';
-    case 'notOku':
-      return 'Bilgi notunu oku';
-    case 'brifing':
-      return 'Özet';
-    case 'mesajOku':
-      return 'Son mesajları oku';
-    case 'harita':
-      return k.is === 'yak' ? 'Haritayı yakınlaştır' : k.is === 'uzak' ? 'Haritayı uzaklaştır' : 'Haritayı konuma ortala';
-    case 'geride':
-      return 'Geride kalanlar';
-    case 'konvoyNerede':
-      return 'Konvoyun yeri';
-    case 'yolTarifi':
-      return k.hedef + ' için yol tarifi';
-    case 'uzaklik':
-      return k.hedef + ' uzaklığı';
-    case 'aracNerede':
-      return k.hedef + ' nerede';
-    case 'molaSoru':
-      return 'Mola durumu';
-    case 'hizSinir':
-      return 'Hız sınırı';
-    case 'gunes':
-      return 'Gün batımı ve doğumu';
-    case 'saat':
-      return 'Saat';
-    case 'ytBitir':
-      return 'Yol tarifini kapat';
-    case 'guzSil':
-      return 'Güzergahı sil';
-    case 'gecmis':
-      return 'Geçmiş intikaller';
-    case 'yardim':
-      return 'Komutları say';
-    case 'ozellik':
-      return ozsAd(k.L[0]) + (k.ne === 'kapat' ? ' · kapat' : ' · aç');
-    case 'yolaCik':
-      return k.yt ? 'Yol tarifini başlat' : 'İntikali başlat';
-    case 'intikalDur':
-      return 'İntikali durdur';
-    case 'izleBirak':
-      return 'Konvoyu izlemeyi bırak';
-    case 'donusSoru':
-      return 'Sıradaki dönüş';
-    case 'tekrar':
-      return 'Son sözü yinele';
-    case 'yolFark':
-      return 'Yol farkı';
-    case 'yerim':
-      return k.rakim ? 'Rakım' : 'Koordinat';
-    case 'konumGonder':
-      return 'Konumunuzu gönder' + (k.hedef ? ': ' + k.hedef : '');
-  }
-  return '';
-}
-// Yapay zekâ isteğinin hatasını kullanıcıya söylenecek cümleye çevirir: [başlık, açıklama]
-function yzHataMetni(e) {
-  const d = (e && e.durum) || 0;
-  if (e && e.zaman)
-    return ['Cevap gecikti', 'Yapay zekâ zamanında cevap vermedi. Biraz sonra yeniden sorun; komutları yine kullanabilirsiniz.'];
-  if (!d) return ['Bağlantı yok', 'Yapay zekâya ulaşılamadı. İnternet bağlantınızı kontrol edin; komutları yine kullanabilirsiniz.'];
-  if (d === 401) return ['Oturum doğrulanamadı', 'Yapay zekâ için oturumunuz doğrulanamadı. Hesabınıza yeniden giriş yapın.'];
-  if (d === 403) return ['Yetki yok', 'Bu kurulumda yapay zekâ kullanılamıyor. Komutları yine kullanabilirsiniz.'];
-  if (d === 429) return ['Çok sık soruldu', 'Kısa sürede çok soru soruldu. Birkaç dakika sonra yeniden deneyin.'];
-  return ['Cevap alınamadı', 'Yapay zekâ şu an cevap vermiyor. Komutları yine kullanabilirsiniz.'];
-}
-// Tanınmayan söz: yapay zekâya sorulur (kapalıysa, çevrimdışıysa ya da hesap yoksa yerel cevap verilir)
-async function asYZ(ham) {
-  const yerel = yerelSohbet(ham),
-    anlamadim = 'Bunu anlayamadım. Örneğin “sıradaki nokta”, “en yakın benzinlik” ya da “ne zaman varırız” diyebilirsiniz.';
-  if (store.get('it_yzKapali')) return asKonus(yerel || anlamadim + ' Yapay zekâ ile sohbet kapalı.', 8);
-  if (navigator.onLine === false)
-    return asKonus(
-      yerel || 'İnternet bağlantısı yok; soru yapay zekâya gönderilemedi. Komutları yine kullanabilirsiniz.',
-      6,
-      yerel ? null : { tur: 'hata', baslik: 'Bağlantı yok' }
-    );
-  if (!hesapVar() || !(CFG && CFG.c))
-    return asKonus(yerel || 'Yapay zekâ ile sohbet için hesabınızla giriş yapın. Komutları yine kullanabilirsiniz.', 8);
-  const ac = new AbortController(),
-    bb = asBalon('bekle', 'Düşünüyorum…');
-  let zaman = false,
-    j,
-    durum = 0;
-  const zt = setTimeout(() => {
-    zaman = true;
-    ac.abort();
-  }, 11000);
-  AS.yzAc = ac;
-  AS.yzBekle = true;
-  asDurumYaz();
-  try {
-    if (!(await yzDurum(ac.signal))) j = { yok: 1 };
-    else {
-      const k = await pushKimlik(),
-        h = store.get('it_hesap') || {};
-      const r = await fetch(SB + '/functions/v1/asistan', {
-        method: 'POST',
-        signal: ac.signal,
-        headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-        body: JSON.stringify({
-          kanal: k && k.kanal,
-          jeton: k && k.jeton,
-          c: h.c,
-          oturum: store.get('it_oturum'),
-          mesaj: ham,
-          gecmis: YZ.gecmis.slice(-8),
-          baglam: yzBaglam()
-        })
-      });
-      durum = r.status;
-      j = await r.json().catch(() => null);
-      if (!r.ok || !j) throw { durum: durum || 500 };
-    }
-  } catch (e) {
-    j = null;
-    durum = (e && e.durum) || 0;
-  } finally {
-    clearTimeout(zt);
-    if (AS.yzAc === ac) AS.yzAc = null;
-    AS.yzBekle = false;
-    bb.remove();
-    asDurumYaz();
-  }
-  if (!asTurGecerli()) return; /* kullanıcı pencereyi kapattı ya da yeni soru sordu */
-  if (j && j.yok) {
-    YZ.var = false;
-    YZ.t = Date.now();
-    return asKonus(yerel || anlamadim, 8);
-  }
-  if (!j || typeof j.cevap !== 'string' || !j.cevap.trim()) {
-    if (yerel) return asKonus(yerel, 6);
-    const [baslik, metin] = yzHataMetni({ durum, zaman });
-    return asKonus(metin, 6, { tur: 'hata', baslik });
-  }
-  const cevap = j.cevap.trim().slice(0, 1500),
-    komut = typeof j.komut === 'string' ? j.komut.trim().slice(0, 200) : '';
-  YZ.gecmis.push({ r: 'k', t: ham }, { r: 'a', t: cevap });
-  if (YZ.gecmis.length > 16) YZ.gecmis.splice(0, YZ.gecmis.length - 16);
-  const k2 = komut ? asistanAnla(komut) : null,
-    gecerli = !!k2 && !['bilinmiyor', 'sohbet', 'bos', 'olmaz', 'sonraya'].includes(k2.tip);
-  // yapay zekânın önerdiği iş bir hâli değiştiriyorsa ("canlı konumu aç") sorulur, ekran açıyorsa sorulmaz (772)
-  if (gecerli && (AS_YZ_ONAY.has(k2.tip) || (k2.tip === 'ozellik' && OZS_DEGISEN.includes(k2.L[0])))) {
-    asOnaySor(k2, komut, asIsAdi(k2));
-    return asKonus(cevap + (AS.sesli ? ' Onaylıyor musunuz?' : ''), 0, { tur: 'yz' });
-  }
-  const tamam = await asKonus(cevap, null, { tur: 'yz', komut: gecerli ? asIsAdi(k2) : '' });
-  if (gecerli && tamam && asTurGecerli()) return asistanYap(k2, komut);
-}
+// Tanınmayan söz: sohbetse kısa cevap, değilse örnek
+const asTanimadi = ham =>
+  asKonus(
+    yerelSohbet(ham) || 'Bunu anlayamadım. Örneğin “sıradaki nokta”, “en yakın benzinlik” ya da “ne zaman varırız” diyebilirsiniz.',
+    8
+  );
 // Rehberde kişiyi arar; bulamazsa rehberi bir kez yeniler (yeni katılan kişi için) ve yeniden arar
 async function asRehberdeBul(hedef) {
   let h = null,
@@ -544,6 +269,7 @@ function asMolaDurum(yer, kon) {
 // Tanınan komutu yapar ve sonucu söyler
 async function asistanYap(k, ham) {
   const yok = 'Aktif bir intikal yok.';
+  if (KAPALI && KAPALI_IS.includes(k.tip)) return asKonus(KAPALI_SOZ, 5);
   switch (k.tip) {
     /* yolda sorulanlar (774) */
     case 'donusSoru':
@@ -604,6 +330,8 @@ async function asistanYap(k, ham) {
       const kendi = watchId != null || AR.w != null || YT.nav || (!CS.izle && Date.now() - GM.t < 60000);
       if (!kendi && !CS.izle) return asKonus('Takip açık değil.');
       if (!kendi && asYolBitti()) return asKonus(asYolBitti());
+      if (!kendi && CS.taban && CS.taban.gd)
+        return asKonus('Konvoyun şimdiki hızı bilinmiyor; son konum ' + sureSoz(Date.now() - (CS.taban.al || CS.taban.t)) + ' önce geldi.');
       const v = parseInt(($('nhV') || {}).textContent) || parseInt(($('kHiz') || {}).textContent) || 0;
       return asKonus((kendi ? 'Hızınız' : 'Konvoyun hızı') + ' saatte ' + v + ' kilometre.');
     }
@@ -733,7 +461,7 @@ async function asistanYap(k, ham) {
       return ll ? asKonus(asYolCevap(k.no, ll)) : asKonumYok();
     }
     case 'hava': {
-      if (!HAVA || !HAVA.l || !HAVA.l[0]) return asKonus('Hava bilgisi henüz alınamadı.');
+      if (!HAVA || !HAVA.l || !HAVA.l[0]) return asKonus(KAPALI ? KAPALI_SOZ : 'Hava bilgisi henüz alınamadı.');
       /* yerin adı: izleyende konvoyun, konumu bilinmeyen telefonda çıkış noktasının havasıdır; saatler önceki bilgi saatiyle söylenir (v259) */
       const cik = /^Çıkış yeri \((.+)\)$/.exec(HAVA.l[0].ad || ''),
         eski = Date.now() - HAVA.t > HAVA_ESKI ? ', ' + saatSoz(HAVA.t) + ' bilgisi' : '';
@@ -789,7 +517,7 @@ async function asistanYap(k, ham) {
         return (
           (syHareket() && konakPlani() && asKonakPlan(k, ham, konakPlani())) ||
           // "saat sekizde yola çıkıyoruz": konaklama yoksa intikalin kendisidir
-          (/yola|hareket/.test(asSade(ham)) ? asistanYap({ tip: 'sonraya', mola: false }, ham) : asYZ(ham))
+          (/yola|hareket/.test(asSade(ham)) ? asistanYap({ tip: 'sonraya', mola: false }, ham) : asTanimadi(ham))
         );
     // falls through
     case 'konakla': {
@@ -1235,6 +963,7 @@ async function asistanYap(k, ham) {
       else if (o.t && (aracSustu(o) || gkBilinmez(o))) t += ', ancak ' + sureDir(yas) + ' konum gelmiyor';
       else if (o._var) t += ', varış noktasında';
       else if (kdDurus(o) >= 60000) t += ', ' + sureDir(kdDurus(o)) + ' duruyor';
+      else if (o.gd) t += ', son konumu ' + sureSoz(yas) + ' önce geldi';
       else if (yas > 10 * 60000 || o.sp < 0.7) t += ', duruyor';
       else if (o.sp != null) t += ', hızı saatte ' + Math.round(o.sp * 3.6) + ' kilometre';
       return asKonus(t + '.');
@@ -1332,7 +1061,7 @@ async function asistanYap(k, ham) {
           'en yakın hastane, bir yere yol tarifi, geçildi işaretle.'
       );
     default:
-      return asYZ(ham);
+      return asTanimadi(ham);
   }
 }
 /* sohbet kipi: bu tür cevaplardan sonra mikrofon yeniden açılır */
@@ -1368,7 +1097,7 @@ const AS_DEVAM = new Set([
 // Sohbet kipi: sesli bilgi cevabından sonra en fazla iki kez daha dinler; sessizlikte pencere kapanır
 function asDevamPlanla() {
   if (!AS_DEVAM.has(AS.devTip) || AS.bas || (AS.tur >= 2 && AS.devTip !== 'metin') || document.hidden) return false;
-  if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) return false;
+  if (!konusmaTanima()) return false;
   const g = $('asGirdi');
   if (g && (g.value.trim() || document.activeElement === g)) return false;
   let dn = 0;
@@ -1391,7 +1120,7 @@ function asSrYok() {
 // Mikrofonu açıp bir cümle dinler. op.bas: basılı tutarak konuşma · op.devam: sohbet kipinde ek dinleme · op.onay: evet/hayır
 function asistanBaslat(op) {
   op = op && op.type ? {} : op || {};
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const SR = konusmaTanima();
   if (!SR || asSrYok()) {
     asPanelAc();
     $('asGirdi').focus();
@@ -1519,7 +1248,7 @@ function asHayirSonra(t) {
 // Geri sayım sürerken: iş yanlış anlaşıldı
 const AS_YANLIS =
   /(^| )(yanlis\w*( anla\w*| duy\w*| oldu)?|olmadi|(oyle|onu) de(medim|gil)|(soyle|haber ver)m[ae]\w*|kaldir|sil|silelim|geri al)$/;
-// Yazılan ya da söylenen cümleyi işler: önce bekleyen onay sorusunun cevabı, sonra komut, tanınmazsa yapay zekâ
+// Yazılan ya da söylenen cümleyi işler: önce bekleyen onay sorusunun cevabı, sonra komut
 async function asIsle(metin, op) {
   op = op || {};
   metin = String(metin || '')
@@ -1570,7 +1299,6 @@ async function asIsle(metin, op) {
     }
     asOnayKapat();
   }
-  if (AS.yzAc) AS.yzAc.abort();
   asTurBaslat();
   const tur = AS.aktif;
   AS.sesli = !!op.sesli;

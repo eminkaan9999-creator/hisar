@@ -202,19 +202,12 @@ function kisiNotKim(o) {
   if (o.tur === 'kisi') return String(o.plaka || o.ad || 'Personel').slice(0, 60);
   return ((o.plaka ? o.plaka + ' plakalı araç' : 'Araç') + (o.kom ? ', ' + o.kom : '')).slice(0, 80);
 }
-/* Komutanın telefonunda izlenen kişinin (ya da aracın) bilgi notu: satırdaki yol özetinden, yoksa yalnız son konumdan. Kişinin
-   uygulaması arka plandayken (telefon kilitli) özet eskir: aradaki iz arka plan konumundan okunup eklenir (ykArkaUzat). Düzeltilebilir
+/* Komutanın telefonunda izlenen kişinin (ya da aracın) bilgi notu: satırdaki yol özetinden, yoksa yalnız son konumdan. Düzeltilebilir
    kutuda gösterilir; "Gönder" telefonun paylaşımıyla gönderir. Komutanın kendi "Başka olay" taslağına dokunulmaz. */
-async function kisiNotAc(o) {
-  let Y = ykAc(o && o.yk),
-    neden = Y ? 'Konum kaydından hazırlandı' : 'Yalnız son konumu biliniyor';
-  if (Y) {
-    const Y2 = await ykArkaUzat(Y, o);
-    if (Y2 !== Y) {
-      Y = Y2;
-      neden = 'Konum kaydından ve telefon kilitliyken gelen konumlardan hazırlandı';
-    }
-  } else Y = ykSonKonum(o);
+function kisiNotAc(o) {
+  const Y0 = ykAc(o && o.yk),
+    neden = Y0 ? 'Konum kaydından hazırlandı' : 'Yalnız son konumu biliniyor',
+    Y = Y0 ? ykSonEkle(Y0, o) : ykSonKonum(o);
   if (!Y) {
     toast('Konumu henüz gelmedi');
     return;
@@ -229,23 +222,12 @@ async function kisiNotAc(o) {
     anlikMetinYap(rota ? rota + ' (' + kim + ')' : k.olay, k.yer, dtgNot(), k.maddeler)
   );
 }
-/* Satırdaki konum özetten yeniyse (kişinin telefonu kilitliyken arka plan konumu gelmiş, 230) aradaki iz okunur ve özete eklenir.
-   İz okunamazsa yalnız satırdaki son konum eklenir. Yeni bir şey yoksa ya da bir sorun çıkarsa özet olduğu gibi döner. */
-async function ykArkaUzat(Y, o) {
+// Satırdaki konum özetten yeniyse özete eklenir. Yeni bir şey yoksa ya da bir sorun çıkarsa özet olduğu gibi döner
+function ykSonEkle(Y, o) {
   try {
     const t = +o.t || 0;
     if (!Array.isArray(o.ll) || !isFinite(o.ll[0]) || !isFinite(o.ll[1]) || !(t > Y.s.t + 60000)) return Y;
-    let P = [];
-    if (typeof izAnahtarMi === 'function' && izAnahtarMi(o.ia)) {
-      const j = await izciGetir(o.ia, Y.s.t);
-      if (j && Array.isArray(j.iz))
-        P = j.iz
-          .filter(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]) && +p[2] > Y.s.t)
-          .map(p => [+p[0], +p[1], +p[2]])
-          .sort((a, b) => a[2] - b[2]);
-    }
-    if (!P.length || P[P.length - 1][2] < t - 60000) P.push([+o.ll[0], +o.ll[1], t]);
-    return ykUzat(Y, P, +o.sp || 0);
+    return ykUzat(Y, [[+o.ll[0], +o.ll[1], t]], +o.sp || 0);
   } catch (_) {
     return Y;
   }

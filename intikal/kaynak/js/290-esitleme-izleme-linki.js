@@ -1,28 +1,49 @@
 // ===== İzleme linki: bir intikali/aracı canlı izle, oluşturan ekibe mesaj at =====
-// Bir aracın (ya da canlı konum paylaşan kişinin) izleme linkini paylaşır
-function izlemeLinkiPaylas(c, plaka, varis) {
-  const k = kisaKod();
-  if (!k) {
-    toast('İzleme linki için kurulumun kısa linkle yapılmış olması gerekir');
-    return;
-  }
-  const url = location.origin + location.pathname + '#a=' + k + '.izle-' + String(c || '').replace(/[^A-Za-z0-9_-]/g, '');
+/* Paylaşılan adreste birliğin anahtarı yoktur (v272): açan kendi hesabıyla girer, hesabı yoksa başvurur; onaylanmadan hiçbir şey görmez, hesabı
+   kapatılınca göremez olur. Yazıda plaka, güzergah ve varış da yazmaz: yazı WhatsApp gibi yabancı bir uygulamadan geçer. v271'e kadar linkin
+   içinde anahtar vardı: link kimin eline geçse konvoyu görebilirdi, geri alınamazdı. Eski sunucuda ana kanalın dışında kalan birliğin kurulumu
+   hesapla gelmez: orada eski link sürer (açılışı 010 KISA). ek: 'arac' | 'izle' | 'izle-<hesap kodu>' */
+const hesaplaGirer = () => !!(CFG && CFG.c) && (SN.kendi || (!!CS.pk && CS.pk.kanal === VARS_KANAL));
+const davetOlur = () => hesaplaGirer() || !!kisaKod();
+async function davetPaylas(ne, ek, sonra) {
+  // kanal daha hesaplanmadıysa (uygulama yeni açıldı) beklenir: anahtarlı eski link paylaşılmasın
+  if (!SN.kendi && !CS.pk)
+    try {
+      await pushKimlik();
+    } catch (_) {}
+  const kendi = hesaplaGirer(),
+    k = kendi ? '' : kisaKod();
+  if (!kendi && !k) return toast('Bu telefonda paylaşılacak link yok; kurulumu kurucunun linkiyle açın');
   paylas(
     'HİSAR İntikal Takip – ' +
-      (plaka ? plaka + ' ' : '') +
-      'canlı izleme' +
-      (varis ? ' (' + varis + ')' : '') +
-      '.\nLinki açın; aracı haritada canlı izleyin, ekibe uygulamadan mesaj atın:\n' +
-      url
+      ne +
+      '.\n' +
+      (kendi ? 'Adresi açın, hesabınızla girin (hesabınız yoksa başvurun); ' : 'Linki açın; ') +
+      sonra +
+      ':\n' +
+      location.origin +
+      location.pathname +
+      (kendi ? '#' + ek : '#a=' + k + (ek === 'izle' ? '' : '.' + ek))
+  );
+}
+// Bir aracın (ya da canlı konum paylaşan kişinin) izleme linkini paylaşır
+function izlemeLinkiPaylas(c) {
+  davetPaylas(
+    'canlı izleme',
+    'izle-' + String(c || '').replace(/[^A-Za-z0-9_-]/g, ''),
+    'aracı haritada canlı izleyin, ekibe uygulamadan mesaj atın'
   );
 }
 (() => {
-  const m = KISA && /\.izle-([A-Za-z0-9_-]+)$/.exec(KISA);
+  const e = KISA || CAGRI,
+    m = /(?:^|\.)izle-([A-Za-z0-9_-]+)$/.exec(e);
   if (m) {
     store.set('it_hedef', { c: m[1], t: Date.now() });
     if (store.get('it_rol') === 'arac' && !store.get('it_aracAktif')) store.set('it_rol', '');
-    store.set('it_izle', 1);
   }
+  if (!m && e !== 'izle') return;
+  store.set('it_izle', 1);
+  if (!store.get('it_izleAc')) store.set('it_izleAc', Date.now()); // 560 izlemeSurdur
 })();
 const HDF = { ilk: true, o: null, h: null };
 /* İzleme linkiyle açılan telefonda haritanın üstünde izlenen aracın kartı (#anaYuvaUst içinde .kart.hud): plaka, hız,
@@ -64,8 +85,10 @@ function hedefKartCiz() {
       ? 'Araç konumu bekleniyor…'
       : (o._kopuk
           ? sureYaz(Date.now() - o.t) + ' konum yok'
-          : (o.sp > 0.5 ? Math.round(o.sp * 3.6) + ' km/sa' : 'duruyor') +
-            (o._ia ? ' · arka plan, saat ' + hm(o.t) : yas >= 1 ? ' · ' + kdOnce(o.t) : ' · canlı')) + (o && o._rel ? ' · ' + o._rel : '');
+          : o.gd
+            ? 'yolda · son konum ' + kdOnce(o.t)
+            : (o.sp > 0.5 ? Math.round(o.sp * 3.6) + ' km/sa' : 'duruyor') + (yas >= 1 ? ' · ' + kdOnce(o.t) : ' · canlı')) +
+        (o && o._rel ? ' · ' + o._rel : '');
   sinifYaz(el, 'olumlu', !!o && !o._kopuk);
   sinifYaz(el, 'uyari', !!o && !!o._kopuk);
   htmlYaz(

@@ -64,6 +64,7 @@ function taslakYaz(th, v) {
 // ---- pencere ----
 // Mesajlar penceresini açar: kime verilmezse sohbet listesi, '' konvoy konuşması, '<kod>' kişiyle özel konuşma
 async function msjAc(kime) {
+  if (kapaliUyar('Mesajlar')) return;
   document.querySelectorAll('.ov.open').forEach(ov => {
     if (ov.id !== 'ovMsj' && (ov.id === 'msjKutu' || !ov.hasAttribute('data-kalici'))) pencereKapat(ov);
   });

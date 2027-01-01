@@ -1717,11 +1717,12 @@ const SENARYOLAR = {
           ['', 'Size özel sesli mesaj'],
           ['', '📍 Bir KİŞİ konumunu gönderdi'],
           ['HİSAR – Yeni hesap başvurusu', 'x'],
+          ['HİSAR İntikal Takip', 'Yeni hesap başvurusu: Ali Demir'], // kendi sunucumuzda başlık hep aynıdır
           ['HİSAR – Hareket izni', 'x'],
           ['HİSAR İntikal Takip', 'YKN-1 geçildi']
         ].map(x => bildirimKonu(...x))
       );
-      dogrula(konu.join('|') === 'mesaj|mesaj|mesaj|hesap|form|', 'bildirim konuları: ' + konu.join('|'));
+      dogrula(konu.join('|') === 'mesaj|mesaj|mesaj|hesap|hesap|form|', 'bildirim konuları: ' + konu.join('|'));
       await sohbetAc(B, '');
       await mesajGonder(B, 'Bildirimden açılacak ileti');
       const dokun = k =>

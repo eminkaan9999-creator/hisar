@@ -175,7 +175,7 @@ function sesTasarruf() {
 // Şu an indirilmeli mi: uygulama önde, bağlantı var, uygulamanın sesi seçili, veri tasarrufu kapalı. acele: kullanıcı istedi (dinle)
 function sesInsinMi(acele) {
   if (!sesOlur() || (!acele && (!SES.acik || sesTuru() === 'telefon'))) return false;
-  if (document.hidden || navigator.onLine === false) return false;
+  if (KAPALI || document.hidden || navigator.onLine === false) return false;
   return acele || !sesTasarruf();
 }
 // Eksik parçaları sırayla indirir. acele: kullanıcı Ses seçimi penceresinde bekliyor (veri tasarrufunda ya da telefonun sesi

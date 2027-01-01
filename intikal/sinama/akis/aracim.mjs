@@ -165,6 +165,7 @@ await bolum(
     dogrula(k && k.width > 10, 'araç haritada görünmeli');
     await A.page.touchscreen.tap(k.x + k.width / 2, k.y + k.height / 2);
     await A.page.waitForSelector(SORU);
+    dogrula(!(await A.page.evaluate(() => document.getElementById('mapw').scrollTop)), 'dokununca harita kaymamalı');
     await A.page.click('#ovAracim [data-is="baska"]');
     await A.page.waitForSelector('#ovAracim [data-tip="Kamyonet"]');
     await uyu(300);

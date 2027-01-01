@@ -1,8 +1,6 @@
-// ---- Telefona bildirim (Web Push, Supabase) ----
-const SB = 'https://tigavkeugtybmdtgzfhi.supabase.co',
-  SBK =
-    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRpZ2F2a2V1Z3R5Ym1kdGd6ZmhpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NjMyNDQsImV4cCI6MjExMjUzOTI0NH0.bDE9VPEc4rpB6wilunyTVLOVFpN2Jf-luCTssKTOZKk',
-  VAPID = 'BAYxhdMQEqDvD3VHqWLTi9L5SfR93Dv_QKIGGV-vw2-S7yyNPqJ6Zo3vBZu44a_aeNDXyXhiWwBpWXqlK-hYibA';
+// ---- Telefona bildirim (Web Push) ----
+// Eski sunucunun bildirim anahtarı; kendi sunucumuzda anahtar hesap durumuyla gelir (015 snDurum, it_bildAn)
+const VAPID = 'BAYxhdMQEqDvD3VHqWLTi9L5SfR93Dv_QKIGGV-vw2-S7yyNPqJ6Zo3vBZu44a_aeNDXyXhiWwBpWXqlK-hYibA';
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 /* Canlı durumu sunucudaki konum satırına yazar. 10 sn zaman aşımı; yanıt denetlenir (R3-10): 429'da yayın 5 dakika seyrekleşir.
    Başarıda true döner. */
@@ -12,13 +10,7 @@ async function sbKonumGonder(veri, keep) {
   try {
     const k = await pushKimlik();
     if (!k) return false;
-    const r = await fetch(SB + '/functions/v1/konum', {
-      method: 'POST',
-      keepalive: !!keep,
-      signal: ac.signal,
-      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-      body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, veri, ek: '' })
-    });
+    const r = await snIste('konum', { govde: { kanal: k.kanal, jeton: k.jeton, veri, ek: '' }, keepalive: !!keep, signal: ac.signal });
     if (r.status === 429) CS.bekle = Date.now() + 5 * 60000;
     if (!r.ok) {
       CS.sbHata = r.status;
@@ -42,11 +34,7 @@ async function sbSatirOku() {
   try {
     const k = await pushKimlik();
     if (!k) return null;
-    const r = await fetch(SB + '/rest/v1/konum?select=veri,t&kanal=eq.' + k.kanal + '', {
-      headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
-      cache: 'no-store',
-      signal: ac.signal
-    });
+    const r = await snIste('konum?select=veri,t&kanal=eq.' + k.kanal, { signal: ac.signal });
     if (!r.ok) return undefined;
     const L_ = await r.json();
     CS.satirT = Date.now();
@@ -62,7 +50,7 @@ async function sbKonumOku() {
   try {
     const s = await sbSatirOku();
     if (s) await uzakIsle(s.veri, s.t);
-    // kanalda hiç yayın yok: ortak arka plan kimliğinden gelen yer gösterilir, intikal sayılmaz (230 izciOkuIc)
+    // kanalda hiç yayın yok: izlenecek intikal yoktur (155 ve 202 ilk okumayı bekler)
     else if (s === null && CS.izle && !CS.izleOk) CS.izleOk = CS.baskaYol = 1;
   } catch (e) {}
 }
@@ -128,27 +116,22 @@ async function pushKimlik() {
   if (!(CFG && CFG.c)) return null;
   const a = CFG.c.k;
   if (CS.pk && CS.pkK === a) return CS.pk;
-  const jeton = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(a + '|gonder')));
-  const kanal = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(jeton))).slice(0, 24);
+  const k = await kanalTuret(a);
   CS.pkK = a;
-  return (CS.pk = { jeton, kanal });
+  return (CS.pk = k);
+}
+async function kanalTuret(a) {
+  const jeton = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(a + '|gonder'))),
+    kanal = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(jeton))).slice(0, 24);
+  return { jeton, kanal };
 }
 // Tarayıcı Web Push destekliyor mu
 function pushVar() {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
-// Gruba telefon bildirimi gönderir (sunucunun bildir işleviyle)
-async function pushGonder(metin, keep) {
-  const k = await pushKimlik();
-  if (!k) return;
-  try {
-    await fetch(SB + '/functions/v1/bildir', {
-      method: 'POST',
-      keepalive: !!keep,
-      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-      body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, baslik: 'HİSAR İntikal Takip', metin, haric: (kimBilgi() || {}).c })
-    });
-  } catch (e) {}
+// Gruba telefon bildirimi gönderir (015 snBildir)
+async function pushGonder(metin) {
+  await snBildir(metin);
 }
 /* Bildirimler (v217): ana ekranda düğme yok. İzin verilmişse abonelik kendiliğinden kurulur; izin hiç sorulmamışsa uygulamadaki
    ilk dokunuşta bir kez sorulur (telefon bu soruyu yalnız dokunuş anında gösterir). Durum Menü → Ayarlar → Bildirimler'de görünür. */
@@ -204,16 +187,25 @@ async function bildirimAc(sessiz) {
     }
     const reg = await navigator.serviceWorker.ready;
     const ub = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), c => c.charCodeAt(0));
+    // abonelik bir sunucu anahtarına bağlıdır: sunucu değiştiyse eskisi bırakılır, yenisi alınır (015)
+    const an = SN.kendi ? store.get('it_bildAn') : VAPID;
+    if (!an) return; // anahtar hesap durumuyla gelir, gelince yeniden denenir (snDurum)
     let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ub(VAPID) });
+    if (sub && (store.get('it_pushAn') || VAPID) !== an) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ub(an) });
+      store.set('it_pushAn', an);
+    }
     const j = sub.toJSON(),
       k = await pushKimlik();
-    const r = await fetch(SB + '/rest/v1/push_abone', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK, Prefer: 'return=minimal' },
-      body: JSON.stringify({ kanal: k.kanal, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth })
-    });
-    if (r.ok && store.get('it_pushEp') === j.endpoint && !bildirimAc.yeni) {
+    if (SN.kendi) await snBildAnahtar(); // gelen bildirimi açacak anahtar hizmet işçisine
+    const r = SN.kendi
+      ? await snIste('bildir', { govde: { kanal: k.kanal, jeton: k.jeton, abone: 1, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth } })
+      : await snEskiAbone({ kanal: k.kanal, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+    if (!SN.kendi && r.ok && store.get('it_pushEp') === j.endpoint && !bildirimAc.yeni) {
       // sunucu bu aboneliği silmiş (itme servisi "geçersiz" demiş): eskisi bırakılıp yenisi alınır, hesaba yeniden bağlanır
       bildirimAc.yeni = 1;
       store.del('it_aboneC');
@@ -302,7 +294,7 @@ function devredilsinMi(o) {
   /* tazelik: sunucu zamanı varsa ona, yoksa (eski yol) gönderenin saatine bakılır. Sunucu zamanı bu telefonun saatiyle,
      kendi satırından ölçülen farkla (CS.saatFark) karşılaştırılır: saati ileri olan telefon da devralmayı görür (R3-06) */
   const yas = o._st ? Date.now() + saatFarki() - o._st : Date.now() - o.t;
-  // telefonu kilitli, konumu arka plandan giden (ar) ya da geceyi konaklamada geçiren yayın eskidir, intikal yine onundur
+  // geceyi konaklamada geçiren yayın eskidir, intikal yine onundur; ar'ı v271'e dek telefonu kilitliyken arka plandan konum gönderen yazar
   return yas < (o.ar ? 6 * 3600e3 : 10 * 60000) || konvoyKonakta(o);
 }
 // Takibi bırakır, devralan telefonu izler; aracı konvoyda görünmeyi sürdürür (480 aracDevir)
@@ -340,8 +332,6 @@ function olayDuyur(Y, o) {
    telefonun saatiyle anı (kt 0: yürüten uygulamayı yeni açtı, konumu daha yok; bilinen yer durur).
    Dönüş: [kt: kesilen GPS'in son konum anı, yoksa 0; al: konumun bu telefonun saatiyle anı] */
 function uzakYas(o, st) {
-  CS.uzakIa = typeof o.ia === 'string' ? o.ia : ''; // yayıncının arka plan konumu okuma anahtarı (230 izciOku)
-  CS.uzakArka = !!o.ar; // yayıncının telefonu kilitlendi, konumu arka plandan geliyor (390 arkaPlanBildir)
   anaAracOku(o.av);
   if (st) CS.uzakST = Math.max(CS.uzakST || 0, st);
   const kt = +o.kt > 0 && o.t - o.kt > 2 * 60000 ? +o.kt : 0,
@@ -356,17 +346,9 @@ function uzakYas(o, st) {
   CS.satAlT = st ? Math.min(Date.now(), st - saatFarki()) : Date.now();
   CS.yerAlT = o.kt === 0 ? 0 : CS.satAlT - (+o.kt > 0 ? Math.max(0, o.t - o.kt) : 0);
   CS.yayinAlT = CS.satAlT - (kt ? o.t - kt : 0);
-  // izleme yeni açıldı ya da intikal yeni: konvoyun izi (yürütenin telefonu çoktan kilitliyse yeri de), sıradaki okuma beklenmeden alınır (230)
-  if (!CS.izleOk || CS.arkaSb !== o.sb) {
-    CS.izleOk = 1;
-    CS.arkaSb = o.sb;
-    izciSimdi(IZ.is ? 1500 : 100);
-  }
+  CS.izleOk = 1; // kanal okundu (155, 202)
   return [kt, CS.yayinAlT];
 }
-/* Konvoyun haritadaki yeri arka plandan (230 izciIzlenen) ve yayındaki konumdan yeni mi: kilitli telefonun sayfası yaşıyorsa (Android) yayını eski
-   konumla sürer; araç ona geri götürülmez (v260) */
-const arkaYeni = () => !!(CS.taban && CS.taban.en) && CS.taban.al > CS.yerAlT + 1000;
 /* Yüklü güzergah bu yayının intikalinin değil ve onunki daha alınamadı (150 gzYayinUyar): geçişleri, kalan yolu ve varışı yazılmaz ama konvoyun
    yeri yine gösterilir (v259: yarınki plan bu telefona inmişse, yürütenin telefonu da kilitliyse araç haritada hiç yoktu) */
 function uzakYer(o, st, kim) {
@@ -375,12 +357,11 @@ function uzakYer(o, st, kim) {
   if (arsivMi()) arsivKaldir(); // biten intikalden sonra başka bir intikal izleniyor
   const [kt, al] = uzakYas(o, st);
   CS.baskaYol = 1;
-  if (arkaYeni()) return;
   CS.yanYol = true; // çizginin değil altındaki yolun üstünde çizilir (026)
   CS.rotaD = null;
   lastFix = o.ll;
   lastFixT = kt || o.t;
-  speed = kt ? 0 : o.sp;
+  speed = o.gd ? null : kt ? 0 : o.sp;
   CS.taban = { p: prog, t: lastFixT, sp: 0, al };
   if (GM.w != null && !gpsAktifOlmali()) gpsDurdur();
   $('gps').className = 'dot izle';
@@ -447,10 +428,9 @@ async function uzakIsle(txt, sunucuT, al) {
     setupYon();
     setTimeout(rotaArkadaTamamla, 0);
   }
-  gorMolaYaz(0); // görülen kalkış, yürütenin yazdığının duyurusunu susturmasın (380)
   // yürüten uygulamayı yeni açtı, konumu daha yok: konvoyun bilinen (ya da iki yayın arasında tahminle yürüyen: lastFix yok) yeri durur
   const once = new Set(EV.map(olayAdi)),
-    eski = arkaYeni() || (!o.ll && !!CS.taban && CS.duyuruSb === o.sb);
+    eski = !o.ll && !!CS.taban && CS.duyuruSb === o.sb;
   let pp = o.p;
   if (!eski) {
     CS.yanYol = false;
@@ -473,6 +453,7 @@ async function uzakIsle(txt, sunucuT, al) {
       pp = prog;
       o.ll = lastFix;
       o.sp = speed;
+      o.gd = 0;
     }
     o.g = [...new Set([...(o.g || []), ...gecilen])];
     const ek = EV.filter(e => !(o.e || []).some(x => x.k === e.k && x.t === e.t && (e.t !== 'mx' || x.ts === e.ts)));
@@ -483,10 +464,7 @@ async function uzakIsle(txt, sunucuT, al) {
   const hrk = L_ => (L_ || []).find(e => e.k === 0 && e.t === 'gec'),
     h0 = hrk(EV),
     h1 = hrk(o.e);
-  if (h0 && (!h1 || h1.ts - h0.ts > 600000)) {
-    izSifirla();
-    IZ.son = 0; // yeni intikalin izi başından okunur (230)
-  }
+  if (h0 && (!h1 || h1.ts - h0.ts > 600000)) izSifirla();
   if (!eski) prog = pp;
   const bicim0 = syBicim();
   gecilen = new Set(o.g);
@@ -516,21 +494,19 @@ async function uzakIsle(txt, sunucuT, al) {
       const v = (pp - b0.p) / ((kt_ - b0.t) / 1000);
       if (v > 1 && v < 40) sp_ = v;
     }
-    speed = sp_;
+    speed = o.gd ? null : sp_; // giderken kesildi (080 hizAlani): hızı bilinmez, göstergeler "–" yazar
     gorYayin(o, 1);
     if (r_) rotaYeriYaz(r_, 20);
     // al: yayının alındığı an (tahmini ilerleme gönderenin saatinden bağımsız yürür); off: bu telefonun çizgisine uzaklığı, ll ve hiz:
     // aracın konumu ve hızı (632)
-    CS.taban = { p: pp, t: kt_, sp: sp_, al: alT, off: r_ ? r_.off : 0, ll: o.ll, hiz: sp_ };
+    CS.taban = { p: pp, t: kt_, sp: sp_, gd: o.gd ? 1 : 0, al: alT, off: r_ ? r_.off : 0, ll: o.ll, hiz: sp_ };
     if (o.ll) izYaz(); // geçilen yol: yola oturtulmuş yeriyle (100)
   }
   // mola veren araç yürütülmez: "Konaklama" yazarken son hızı göstergede ve haritada sürüyordu (v260)
-  if (yolMola()) speed = CS.taban.sp = 0;
+  if (yolMola()) speed = CS.taban.sp = CS.taban.gd = 0;
   const bit = bitisAn();
   if (bit) izKes(bit); // varıştan sonra gidilen yol intikalin değildir (380)
-  // görülen konaklama ve kalkış (380) duyurulmaz: yürüten yazınca bir kez duyurulur
-  const gor = e => e === CS.gorKon || (!!CS.gorMola && e === CS.gorMola.e),
-    yeni = EV.filter(e => !gor(e) && !once.has(olayAdi(e)) && (Array.isArray(o.it) || e.t === 'mx' ? true : itEkle(e)));
+  const yeni = EV.filter(e => !once.has(olayAdi(e)) && (Array.isArray(o.it) || e.t === 'mx' ? true : itEkle(e)));
   saveProg();
   olayDuyur(yeni, o);
   if (GM.w != null && !gpsAktifOlmali()) gpsDurdur(); // konvoy canlı: haritanın GPS kipi beklenmeden kapanır (280)
@@ -562,6 +538,7 @@ function izleDugmeYaz(acik) {
 }
 // Komutan (uzaktan izleme) kipini açar: kanal 6 sn'de bir okunur, ntfy'den anlık iletiler dinlenir
 function izlemeBaslat(sessiz) {
+  if (KAPALI) return sessiz ? undefined : kapaliUyar('Konvoyu izlemek');
   if (CFG && CFG.c && !hesapVar()) {
     if (!iosKurulum()) hesapAc(); // iPhone'un tarayıcısı: giriş ana ekrandaki uygulamada yapılır
     return;
@@ -572,7 +549,7 @@ function izlemeBaslat(sessiz) {
   }
   if (watchId != null) startStop();
   if (!CS.izle) {
-    izlemeTemiz(); // 230
+    izlemeTemiz(); // 231
     if (!store.get('it_izleAc')) store.set('it_izleAc', Date.now()); // ne zamandır açık (560 konvoyOtoIzle)
   }
   CS.arsivBak = arsivMi(); // biten intikalin kartı, konvoyun yeni yayını gelince kalkar (uzakIsle)
@@ -651,7 +628,7 @@ setInterval(() => {
   }
   if (lastFix && Date.now() - (lastFixT || 0) < 15000) return;
   const dt = (Date.now() - (b.al || b.t)) / 1000;
-  if (dt < 1 || dt > (b.en || 300)) return; // en: arka plan konumu (230) araç dururken de gelir; gelmiyorsa tahmin uzatılmaz
+  if (dt < 1 || dt > 300) return;
   const Y = yakinM(),
     n = WPD.findIndex((d, k) => k > 0 && st(k) !== 'gec'),
     tavan = n < 0 ? CUM[CUM.length - 1] : b.p > WPD[n] - Y ? WPD[n] - 50 : WPD[n] - Y - 50;
@@ -673,16 +650,15 @@ function kmtYaz() {
   if (b && b.t) {
     const dk = Math.round((Date.now() - (b.al || b.t)) / 60000),
       uyku = konakUykusu() || gorVaris(), // konaklayan ya da varmış konvoyun telefonları uyur: eski konum uyarı değildir (252, 380)
-      durdu = takipDurdu(), // yürüten takibi durdurdu (100)
-      durur = !uyku && !durdu && dk >= 5 && uzakDurur(); // araç duruyor, arka plan konumu da uyuyor (230)
+      durdu = takipDurdu(); // yürüten takibi durdurdu (100)
     yaz(
       el,
-      (durdu ? 'Takip durduruldu. ' : durur ? 'Araç duruyor. ' : '') +
+      (durdu ? 'Takip durduruldu. ' : '') +
         'Son konum: ' +
         (gunFarki(b.t) ? saatGun(b.t) : 'saat ' + hm(b.t)) +
         (dk < 1 ? ' (az önce)' : uyku ? '' : ' (' + sureYaz(dk * 60000) + ' önce)')
     );
-    sinifYaz(el, 'izle-eski', dk >= 15 && !uyku && !durur && !durdu);
+    sinifYaz(el, 'izle-eski', dk >= 15 && !uyku && !durdu);
   } else {
     yaz(el, 'Konvoydan konum bekleniyor…');
     sinifYaz(el, 'izle-eski', false);

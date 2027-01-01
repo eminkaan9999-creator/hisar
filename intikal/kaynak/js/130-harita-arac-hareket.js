@@ -74,7 +74,7 @@ setInterval(() => {
   if ((!lastFixT || Date.now() - lastFixT > 40000) && Date.now() - KNM.kurT > 40000) gpsYenidenBaslat();
   gpsDurum();
 }, 10000);
-// ekran kilidini 390 (ekranAcikTut) yeniden ister: burada da istenince kilitlerden biri sahipsiz kalıyor, iş bitince ekran kapanmıyordu
+// ekran kilidini 391 (ekranAcikTut) yeniden ister: burada da istenince kilitlerden biri sahipsiz kalıyor, iş bitince ekran kapanmıyordu
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && watchId != null) gpsYenidenBaslat();
 });

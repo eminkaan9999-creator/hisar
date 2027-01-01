@@ -652,7 +652,7 @@ function aracDetayCiz() {
         : '') +
       '</div></div>' +
       '<dl class="veri"><div><dt>Hız</dt><dd>' +
-      (o._kopuk ? '–' : o.sp > 0.7 ? Math.round(o.sp * 3.6) + ' km/sa' : 'Duruyor') +
+      (o._kopuk || o.gd ? '–' : o.sp > 0.7 ? Math.round(o.sp * 3.6) + ' km/sa' : 'Duruyor') +
       '</dd></div>' +
       (o._rel
         ? '<div><dt>' + (benimYolum() == null ? 'Konvoya göre' : 'Size göre') + '</dt><dd>' + esc(o._rel) + '</dd></div>'
@@ -661,7 +661,6 @@ function aracDetayCiz() {
           : '') +
       '<div><dt>Son konum</dt><dd>' +
       (yas < 1 ? 'Şimdi' : esc(kdOnce(o.t))) +
-      (o._ia ? ' (arka plan, saat ' + esc(hm(o.t)) + ')' : '') + // telefon kilitliyken gelen konum (230)
       '</dd></div></dl>' +
       '<div class="liste">' +
       (sonNot
@@ -739,7 +738,7 @@ function aracDetayTik(e) {
   if (is === 'goster') {
     pencereKapat('ovAracD');
     aracHaritadaGoster(o.ll);
-  } else if (is === 'link') izlemeLinkiPaylas(o.c, o.plaka, o.varis);
+  } else if (is === 'link') izlemeLinkiPaylas(o.c);
   else if (is === 'sor') durumSor(o);
   else if (is === 'not') dugmeKilit(b, () => kisiNotAc(o));
   else if (is === 'sonNot') kisiSonNotAc(o);

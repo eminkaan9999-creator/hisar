@@ -243,7 +243,7 @@ async function sesHazirla(t, duz) {
 function telefonSesi(tur) {
   let V;
   try {
-    V = speechSynthesis.getVoices().filter(x => /^tr/i.test(x.lang));
+    V = speechSynthesis.getVoices().filter(x => /^tr/i.test(x.lang) && x.localService !== false);
   } catch (_) {
     return null;
   }

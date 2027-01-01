@@ -7,14 +7,16 @@ function kdOnce(t) {
   const d = Math.max(0, Math.round((Date.now() - t) / 60000));
   return d < 1 ? 'az önce' : d < 60 ? d + ' dk önce' : Math.floor(d / 60) + ' sa ' + (d % 60) + ' dk önce';
 }
+// Araç gidiyor: hızından ya da konumu giderken kesildiğinden (080 hizAlani: hızı bilinmez, 0 yazılır)
+const kdGider = o => o.sp > 1.5 || !!o.gd;
 /* Aracın ne zamandır durduğunu izler (200 m içinde ve 1,5 m/sn altında kaldıkça duruş sürer); duruş süresi (ms). yt: yerinin değiştiği
    son konumun anı */
 function kdDurTakip(o) {
   const d = KD.dur[o.c];
-  if (!d || o.sp > 1.5 || hav(d.ll, o.ll) > 200) KD.dur[o.c] = { ll: o.ll, t0: o.t, yt: d ? o.kt || o.t : 0 };
+  if (!d || kdGider(o) || hav(d.ll, o.ll) > 200) KD.dur[o.c] = { ll: o.ll, t0: o.t, yt: d ? o.kt || o.t : 0 };
   else if (o.t < d.t0) d.t0 = o.t;
-  if (o.dur0 && o.dur0 <= o.t && o.sp <= 1.5 && o.dur0 < KD.dur[o.c].t0) KD.dur[o.c].t0 = o.dur0;
-  return o.sp > 1.5 ? 0 : Math.max(0, o.t - KD.dur[o.c].t0);
+  if (o.dur0 && o.dur0 <= o.t && !kdGider(o) && o.dur0 < KD.dur[o.c].t0) KD.dur[o.c].t0 = o.dur0;
+  return kdGider(o) ? 0 : Math.max(0, o.t - KD.dur[o.c].t0);
 }
 // Aracın kaç ms'dir durduğu: son konumuna dek; telefonu uyuyorsa (632 gkUyur) şimdiye dek
 function kdDurus(o) {
@@ -38,13 +40,13 @@ function kdAriza(c) {
 function kdArizada(o) {
   const x = kdAriza(o.c),
     d = KD.dur[o.c];
-  return !!x && (Date.now() - x < 30 * 60000 || (!(o.sp > 1.5) && !!d && d.t0 <= x + 15 * 60000));
+  return !!x && (Date.now() - x < 30 * 60000 || (!kdGider(o) && !!d && d.t0 <= x + 15 * 60000));
 }
 // Bir aracın satırı: durum [kod, metin], sıradaki nokta, duruş süresi, sinyal kopukluğu (harekât merkezi de kullanır)
 function kdSatir(o) {
   const yas = Date.now() - o.t,
     kon = aracKonakta(o), // konvoy konaklıyor (252)
-    r = { o, kopuk: aracSustu(o), durMs: o.sp <= 1.5 ? kdDurus(o) : 0 };
+    r = { o, kopuk: aracSustu(o), durMs: kdGider(o) ? 0 : kdDurus(o) };
   const gecmis = gzGecmis(), // geçmişte kalan intikal (155)
     geri = gkGeride(o); // yolda kaldığı bilinen araç, telefonu sonradan sussa da "Geride kaldı"dır (632)
   let pr = null;
@@ -58,14 +60,15 @@ function kdSatir(o) {
   if (r.kopuk && !geri) r.d = ['kopuk', 'Konum yok'];
   else if (o._var) r.d = ['var', 'Varıldı'];
   else if (kdArizada(o)) r.d = ['ariza', 'Arıza'];
-  else if (kon && (o.sp <= 1.5 || yas > 10 * 60000)) r.d = ['mola', 'Konaklama'];
+  else if (kon && (!kdGider(o) || yas > 10 * 60000)) r.d = ['mola', 'Konaklama'];
   else if (geri) {
     r.d = ['geride', 'Geride kaldı'];
     if (r.kopuk) r.not = 'Konum gelmiyor';
     else if (r.durMs >= 60000) r.not = sureDir(r.durMs) + ' duruyor';
   } else if (r.durMs >= 3 * 60000) r.d = [bekler ? 'dur' : 'mola', (bekler ? 'Duruyor · ' : 'Mola · ') + sureYaz(r.durMs)];
-  else if (o.tur === 'kisi') r.d = [o.sp > 0.7 ? 'yolda' : 'dur', o.sp > 0.7 ? 'Yürüyor' : 'Duruyor'];
-  else r.d = o.sp > 1.5 || (o.kt || o.t) - (KD.dur[o.c] || {}).yt < 2000 ? ['yolda', 'Yolda'] : ['dur', 'Duruyor']; // konumu seyrek gelenin hızı 0 yazılır
+  else if (o.tur === 'kisi') r.d = o.sp > 0.7 || o.gd ? ['yolda', 'Yürüyor'] : ['dur', 'Duruyor'];
+  // konumu seyrek gelenin hızı 0 yazılır
+  else r.d = kdGider(o) || (o.kt || o.t) - (KD.dur[o.c] || {}).yt < 2000 ? ['yolda', 'Yolda'] : ['dur', 'Duruyor'];
   if (pr && r.d[0] !== 'var') {
     let k = -1;
     for (let i = 0; i < WPD.length; i++)
@@ -93,13 +96,21 @@ function kdAna() {
     if (!R.length) return null;
     const tot = CUM[CUM.length - 1];
     if (watchId != null)
-      return { ana: 1, ben: 1, ll: lastFix || pointAt(prog), sp: benimHareket().sp, t: lastFixT || Date.now(), plaka: kendiPlaka() };
+      return {
+        ana: 1,
+        ben: 1,
+        ll: lastFix || pointAt(prog),
+        ...hizAlani(lastFixT, speed || 0),
+        t: lastFixT || Date.now(),
+        plaka: kendiPlaka()
+      };
     if (CS.izle && CS.taban && CS.taban.t) {
       const s = gkYedek() && CS.anaT; // ana araç susmuş, konvoyun yeri öbür araçlardan (380): satırında kendi son yeri yazar
       return {
         ana: 1,
         ll: s ? pointAt(s.p) : aracYeri(),
         sp: s ? 0 : CS.taban.sp || 0,
+        gd: !s && CS.taban.gd,
         t: s ? s.al || s.t : CS.taban.t,
         plaka: anaArac().plaka || 'Konvoy aracı',
         tot,
@@ -117,7 +128,9 @@ function kdAnaSatir(a) {
     // üstteki bantla aynı sınır ve söz (100); yürüten telefonun kendi GPS'i kesildiyse o da "Duruyor" değil "Konum yok" yazar
     vardi = varisVar() || !!gorVaris(), // izlerken görülen varış da (380)
     geri = gkVar(GK_ANA, 'g'), // yolda kalan ana araç (632)
-    r = { o: a, kopuk: !vardi && (a.ben ? !m && Date.now() - a.t > 5 * 60000 : a._sus || yayinKesik()) };
+    kesik = a.ben ? !m && Date.now() - a.t > 5 * 60000 : a._sus || yayinKesik(),
+    // mola verilince telefon kilitlenir: konum gelmese de, konvoy onsuz kalkana dek (_sus) "Mola" yazar
+    r = { o: a, kopuk: !vardi && kesik && !(m && !m.kon && !a._sus && !takipDurdu()) };
   if (r.kopuk && !geri) r.d = yerTaze() ? ['yolda', 'Yolda'] : takipDurdu() ? ['dur', 'Durduruldu'] : ['kopuk', 'Konum yok'];
   else if (vardi || (gecilen.has(0) && tot - prog < 300)) r.d = ['var', 'Varıldı'];
   else if (m) r.d = ['mola', m.kon ? 'Konaklama' : 'Mola'];
@@ -126,13 +139,13 @@ function kdAnaSatir(a) {
       u = gkAnaAra();
     r.d = ['geride', 'Geride kaldı'];
     r.not = [r.kopuk ? 'Konum gelmiyor' : s >= 60000 ? sureDir(s) + ' duruyor' : '', u ? gkYazi(-u) : ''].filter(Boolean).join(' · ');
-  } else r.d = [a.sp > 1.5 ? 'yolda' : 'dur', a.sp > 1.5 ? 'Yolda' : 'Duruyor'];
+  } else r.d = kdGider(a) ? ['yolda', 'Yolda'] : ['dur', 'Duruyor'];
   if (m && m.kon && r.d[0] === 'mola') r.not = konakYazi(m); // "Kalkış yarın 08.00"
   try {
     const n = onNokta();
     if (n >= 0 && r.d[0] !== 'var' && !a._sus) {
       const e = eta(n);
-      r.sir = kod(n) + ' ' + ad(n) + ' · ' + km(Math.max(0, WPD[n] - prog)) + (e && isFinite(e) && !r.kopuk ? ' · ~' + saatGun(e) : '');
+      r.sir = kod(n) + ' ' + ad(n) + ' · ' + km(asNoktayaKalan(n)) + (e && isFinite(e) && !kesik ? ' · ~' + saatGun(e) : '');
     }
   } catch (_) {}
   return r;
@@ -186,7 +199,8 @@ function kdAltYaz() {
 function birimBagla(s) {
   return esc(s)
     .replace(/(\d) (?=(?:km|m|dk|sn|sa)\b)/g, '$1&nbsp;')
-    .replace(/ (ileride|geride|önce)\b/g, '&nbsp;$1');
+    .replace(/ (ileride|geride|önce)\b/g, '&nbsp;$1')
+    .replace(/(km|m) · (?=~?\d\d\.\d\d)/g, '$1&nbsp;·&nbsp;'); // uzaklık ile saat ayrı satırlara düşmez
 }
 // Bir aracın satır içeriği (satırın kendisi değişmez; yalnız içi yeniden yazılır)
 function kdSatirHtml(r) {
@@ -214,7 +228,8 @@ function kdSatirHtml(r) {
     '<span class="satir-alt' +
     (r.kopuk ? ' ton-yazi tehlike' : '') +
     '">' +
-    (o._ia ? birimBagla(izArkaYazi(o)) : 'Son konum: ' + (o.ben && Date.now() - o.t < 60000 ? 'şimdi' : birimBagla(kdOnce(o.t)))) +
+    'Son konum: ' +
+    (o.ben && Date.now() - o.t < 60000 ? 'şimdi' : birimBagla(kdOnce(o.t))) +
     (o._rel ? ' · ' + birimBagla(o._rel) : '') +
     (o._dis ? ' · <span class="ton-yazi tehlike">rota dışında</span>' : '') +
     '</span></span></button>' +
@@ -242,7 +257,7 @@ function kdBosHtml() {
     '<div class="bos-durum">' +
     ik('konvoy') +
     '<b>Şu an konum gönderen araç yok</b><span>Araçlar davet linkiyle katılınca burada görünür.</span>' +
-    (kisaKod() ? '<button type="button" class="dugme" data-is="davet">' + ik('paylas') + 'Davet linki paylaş</button>' : '') +
+    (davetOlur() ? '<button type="button" class="dugme" data-is="davet">' + ik('paylas') + 'Davet linki paylaş</button>' : '') +
     '</div>'
   );
 }
@@ -437,7 +452,7 @@ function kdKontrol() {
           ? L_.filter(o => aracSustu(o) && !o._ana && !(KD.uy[anah(o)] > o.t) && (an - o.t < 2 * 3600e3 || gkVar(o, 'y')))
           : [];
     if (sus.length) {
-      const ne = sus.every(o => gkUyur(o) && EV.some(e => gkYerinde(e, o))) ? 'konvoy kalktığından beri konum gelmiyor.' : '',
+      const ne = sus.every(o => gkUyur(o)) ? 'konvoy kalktığından beri konum gelmiyor.' : '',
         o = sus[0];
       sus.forEach(x => (KD.uy[anah(x)] = an));
       delete KD.uy[anah(o)]; // şeridi açan yazar
@@ -451,7 +466,7 @@ function kdKontrol() {
     }
     L_.forEach(o => {
       const d = KD.dur[o.c];
-      if (o._dis && d && o.sp <= 1.5 && kdDurus(o) >= 15 * 60000 && (an - o.t < 10 * 60000 || izUyur(o)))
+      if (o._dis && d && o.sp <= 1.5 && kdDurus(o) >= 15 * 60000 && an - o.t < 10 * 60000)
         kdUyar(o.c + ':d:' + d.t0, '🛑', (o.plaka || 'Araç') + ' güzergah dışında ' + sureDir(kdDurus(o)) + ' duruyor.');
     });
     // konvoydan hiç konum gelmiyorsa üstteki bant yazar ("Konum yok · Son konum …", 100): ayrıca şerit çıkmaz

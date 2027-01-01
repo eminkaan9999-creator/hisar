@@ -157,26 +157,6 @@ function izSinirla() {
   if (TR.l.length > 6000) TR.l = TR.l.filter((x, j) => j % 2 === 0 || j > TR.l.length - 500);
   TR.ust = Math.max(3000, TR.l.length + 500);
 }
-// Başka kaynaktan (arka plan kaydı) gelen iz noktalarını kendi izine katar ve saklar; canlı konumların kapladığı süreye nokta girmez
-function izBirlestir(P) {
-  izYukle();
-  const T = TR.l.map(p => p[2] || 0),
-    dolu = t => {
-      let a = 0,
-        b = T.length;
-      while (a < b) {
-        const m = (a + b) >> 1;
-        if (T[m] <= t) a = m + 1;
-        else b = m;
-      }
-      return a > 0 && a < T.length && T[a] - T[a - 1] < 60000;
-    };
-  TR.l = izDuzenle(TR.l.concat(P.filter(p => !dolu(p[2])).map(p => izNokta(p, p[2], 0))));
-  izSinirla();
-  store.set('it_iz_' + yon, TR.l);
-  RC.cizgi = '';
-  izOturtSonra();
-}
 // İzin t'den sonrasını atar (varıştan sonra araçla başka yere gidildi, 380 ve 393)
 function izKes(t) {
   izYukle();
@@ -222,8 +202,8 @@ function izEkle(ll, t, yolda) {
   izSinirla();
 }
 /* Son konumu ize yazar: aracın haritada göründüğü yer (026) ve önceki konumla arasında geçilen yol köşeleri (güzergahın ya da altındaki
-   yolun). İki dakikadan uzun konumsuz aranın (telefon kilitliydi) köşeleri yazılmaz: hepsi kilidin açıldığı anın saatini alıyor, sonradan
-   gelen arka plan izinin ardına düşüp geçilen yolu ileri geri uzatıyordu (v260); çizgide arayı izDolu doldurur */
+   yolun). İki dakikadan uzun konumsuz aranın (telefon kilitliydi) köşeleri yazılmaz: hepsi kilidin açıldığı anın saatini alıyordu (v260);
+   çizgide arayı izDolu doldurur */
 function izYaz() {
   if (!lastFix) return;
   const t = lastFixT || Date.now(),
@@ -246,7 +226,7 @@ function izYaz() {
   TR.t = t;
   izOturtSonra();
 }
-/* İzin yakından bakılan kısmını yola oturtur: telefon kilitliyken kaydedilen ve izlenen konvoydan gelen noktalar ham GPS'tir ve seyrektir;
+/* İzin yakından bakılan kısmını yola oturtur: yol verisi daha yokken yazılan ve izlenen konvoydan gelen noktalar ham GPS'tir ve seyrektir;
    aralarına yolun kendi köşeleri eklenir */
 let izOtT = 0;
 function izOturtSonra() {
@@ -502,10 +482,9 @@ function eta(k) {
   // aradaki noktalar da: iki telefonun tahmini az farklıyken son YKN'nin saati varıştan sonraya düşüyordu (v260)
   return !konakPlani() && v > an && s > an ? an + ((t - an) * (v - an)) / (s - an) : t;
 }
-/* İzlerken yürütenin yazdığı varış; geçersizse 0. Telefonu kilitliyse konvoyun yeri arka plandan gelir (230), yazdığı saat ise kilitlendiği andan
-   kalır: arada geçen süre, alınan yolun olağan süresinden ne kadar uzunsa varış o kadar gecikir (v260: kilitli telefonla yarım saat durulsa da
-   varış aynı yazıyordu). Mola sürdükçe de kayar: donmuştu, kalan süre araç dururken azalıyordu. Gece gecikme değildir: konaklamada (akşam yemeğe
-   de gidilir) varış, girilen kalkış saati geçtikçe gecikir; önümüzde planlı gece varsa ertesi günün kalkışı bellidir, o yere dek değişmez */
+/* İzlerken yürütenin yazdığı varış; geçersizse 0. Mola sürdükçe kayar (v260): donmuştu, kalan süre araç dururken azalıyordu. Gece gecikme
+   değildir: konaklamada (akşam yemeğe de gidilir) varış, girilen kalkış saati geçtikçe gecikir; önümüzde planlı gece varsa ertesi günün
+   kalkışı bellidir, o yere dek değişmez */
 function uzakVaris() {
   const b = CS.taban,
     u = CS.uzakKK;
@@ -513,15 +492,8 @@ function uzakVaris() {
   const g = uzakGece();
   if (g) return prog < WPD[g] + yakinM() ? u.va : 0;
   const kon = konaklama();
-  if (kon) {
-    if (kon === CS.gorKon && u.va < konakKalkis(kon)) return 0; // izden görülen gece (380), yürütenin hesabında yoktu
-    return u.va + (kon.kalk ? Math.max(0, Date.now() - Math.max(u.al, kon.kalk)) : 0);
-  }
-  const durur = uzakDurur() || !!yolMola();
-  if (!b || (!durur && !(b.en && b.al > u.al))) return u.va;
-  const m = EV.find(e => e.t === 'mx' && e.kon && e.ts <= u.al && e.bit > u.al),
-    bas = m ? Math.max(u.al, konakKalkis(m)) : u.al;
-  return u.va + (durur ? Date.now() : b.al) - bas - yolSuresi(u.p, b.p) * 1000; // duran aracın Traccar'ı uyur: süre yine işler
+  if (kon) return u.va + (kon.kalk ? Math.max(0, Date.now() - Math.max(u.al, kon.kalk)) : 0);
+  return b && yolMola() ? u.va + Date.now() - u.al - yolSuresi(u.p, b.p) * 1000 : u.va;
 }
 // k noktasına kalan sürüş (ms), öğrenilen sapmayla düzeltilmiş (450); bekleme ve konaklama girmez
 function etaKalan(k) {
@@ -635,11 +607,11 @@ function gostergeYaz(n, bitti, total) {
   hatYaz(total);
   noktaListYaz();
 }
-// İzlenen konvoyun yayını 5 dakikadır gelmiyor mu. Konaklayan, varan ve duran konvoyun telefonları uyur: kesik sayılmaz (252, 380, 230).
+// İzlenen konvoyun yayını 5 dakikadır gelmiyor mu. Konaklayan ve varan konvoyun telefonları uyur: kesik sayılmaz (252, 380).
 // Güzergahı bu telefona inmemiş konvoyda (090 uzakYer) da kalan yol ve saatler uydurulmaz; yeri tazeyse (yerTaze) "Konum yok" yazılmaz
 function yayinKesik() {
   if (watchId != null || !CS.izle || !CS.taban) return false;
-  return !!CS.baskaYol || takipDurdu() || (tabanYas() > 5 * 60000 && !konakUykusu() && !gorVaris() && !uzakDurur());
+  return !!CS.baskaYol || takipDurdu() || (tabanYas() > 5 * 60000 && !konakUykusu() && !gorVaris());
 }
 /* İzlenen intikali yürüten "Durdur"a bastı (080 yayinSon): konum gelmemesi arıza değildir, "Konum yok" yerine "Durduruldu" yazar; kalan yol ve
    varış saati beklenmeden kalkar (v260). Varışı yazılan ya da konaklayan konvoyda değil */
@@ -648,7 +620,7 @@ function takipDurdu() {
 }
 // İzlenen konvoyun son konumunun yaşı, bu telefonun saatiyle (yürütenin saati yanlış olabilir)
 const tabanYas = () => Date.now() - (CS.taban.al || CS.taban.t);
-const yerTaze = () => !!CS.baskaYol && !!CS.taban && (tabanYas() < 5 * 60000 || uzakDurur());
+const yerTaze = () => !!CS.baskaYol && !!CS.taban && tabanYas() < 5 * 60000;
 /* Sürüş bandı (v248; yolda ve izlerken üstte): sıradaki noktaya kalan yol, adı ve tahmini saati; molada ve varışta durumu yazar.
    n: sıradaki nokta (-1: yok). "Geride kaldı" kalktı (v254): iki ayrı yolun uzunluğunu karşılaştırıyor, öndeki noktayı geride
    gösteriyordu; başka yola girilince güzergah o yola uyarlanır, geçilen noktanın saati kendiliğinden yazılır (393) */

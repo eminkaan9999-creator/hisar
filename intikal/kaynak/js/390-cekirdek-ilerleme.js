@@ -57,7 +57,7 @@ function varisDuzelt() {
 }
 // İlerlemeye göre geçiş ve varış olaylarını yazar
 function updateFromProg() {
-  if (watchId != null && syIzBekle()) return saveProg(); // telefon kilitliydi: saatler okunmakta olan izden yazılacak (393)
+  if (watchId != null && syIzBekle()) return saveProg(); // telefon kilitliydi: güzergah gidilen yola uyarlanıyor (393)
   const Y = yakinM();
   for (let k = 0; k < last(); k++) {
     if (gecilen.has(k)) continue;
@@ -65,7 +65,6 @@ function updateFromProg() {
       if (!gecGuvenli(k)) break;
       // saat, noktanın 1,5 km ötesinde değil noktanın hizasından geçilen an olarak yazılır (R2-12)
       const g = watchId != null ? noktaGecisSaati(k, lastFixT || Date.now()) : { ts: Date.now(), yk: 0 };
-      if (!k && g.yk && syIzGerek()) break;
       gecilen.add(k);
       logEv(k, 'gec', g.ts, g.yk);
     }
@@ -364,12 +363,17 @@ function oncekiKonum() {
   if (t0 && t0 < Date.now()) return { p: 0, t: t0 };
   return null;
 }
+/* Konumsuz geçen aranın (t0–t1) yolu ne zaman başladı: telefon çıkışta ya da molada kilitlendiyse kilitlenen değil hareket edilen, molanın
+   bittiği an. Arada geçilen noktanın saati t0'dan oranlanınca hareketten, molanın bitişinden önceye düşüyordu */
+const araBasi = (t0, t1) =>
+  [(hareketK() || {}).ts, ...EV.map(e => (e.t === 'mx' ? e.bit : 0))].reduce((m, t) => (t > m && t < t1 ? t : m), t0);
 /* Noktanın geçiş saatini önceki konumla şimdiki konum arasında doğrusal tahmin eder; yk: saat tahmini (3 dk'dan uzun aralık).
    Nokta son bilinen konumun gerisindeyse (orada geçilmiş ama yazılmamış: v220'nin atladığı ya da sonraki noktası elle geçilen
    nokta) geçiş o konumdan öncedir: "şimdi" yerine o konumun saati, tahmini olarak yazılır. Saat, sonraki bir noktanın yazılı
    geçiş saatini aşmaz (v220'de "şimdi" yazılıyor, bilgi notunda saat sırası bozuluyordu); hareket saati, çıkıştan uzakta verilmiş molayı da. */
 function gecisZamani(k, simdiP, simdiT) {
   const o = CS.onceki || oncekiKonum(),
+    t0 = o && araBasi(o.t, simdiT),
     hedef = WPD[k],
     sonra = e => (e.t === 'mx' ? !k && !molaCikista(e) : e.k > k && (e.t === 'gec' || e.t === 'var')),
     tavan = EV.reduce((m, e) => (sonra(e) && e.ts < m ? e.ts : m), simdiT);
@@ -378,7 +382,7 @@ function gecisZamani(k, simdiP, simdiT) {
   else if (simdiP <= o.p || hedef < o.p) g = { ts: Math.min(simdiT, o.t), yk: 1 };
   else
     g = {
-      ts: Math.round(o.t + (simdiT - o.t) * Math.min(1, Math.max(0, (hedef - o.p) / (simdiP - o.p)))),
+      ts: Math.round(t0 + (simdiT - t0) * Math.min(1, Math.max(0, (hedef - o.p) / (simdiP - o.p)))),
       yk: arasiKesin(simdiT - o.t, simdiP - o.p) ? 0 : 1
     };
   return g.ts > tavan ? { ts: tavan, yk: 1 } : g;
@@ -387,7 +391,7 @@ function gecisZamani(k, simdiP, simdiT) {
    iz yetmiyorsa tahmini yazılır.
    Bir noktayı geçirecek ilk eşleşme ikinci bir konumla doğrulanır (tek hatalı konum toplu geçiş yazdırmasın). */
 function ilkEslesme(r) {
-  if (syIzBekle()) return false; // arka plan izi okunuyor (393)
+  if (syIzBekle()) return false; // güzergah gidilen yola uyarlanıyor (393)
   const Y = yakinM(),
     yeniP = Math.max(prog, r.d);
   const gecer = WPD.some((d, k) => k < last() && !gecilen.has(k) && yeniP > d + Y);
@@ -451,6 +455,7 @@ function onFix(p) {
   } catch (_) {}
   const ll = [p.coords.latitude, p.coords.longitude];
   CS.acc = p.coords.accuracy;
+  CS.hamHiz = p.coords.hamHiz || 0; // telefonun bildirdiği hız, doğrulanmadan (000 hizDogrula)
   if (p.coords.accuracy > 1500) return; // km'lik sapmalı konumla ilerleme/geçildi işaretlenmesin
   lastFix = ll;
   lastFixT = p.timestamp || Date.now();
@@ -469,7 +474,7 @@ function onFix(p) {
       CS.refFix = { ll: ll.slice(), t: lastFixT };
     }
   }
-  syBosluk(lastFixT); // uzun süre konum gelmediyse arka plan izi okunur (393)
+  syBosluk(lastFixT); // uzun süre konum gelmediyse gidilen yola bakılır (393)
   CS.oncekiFix = { ll: ll.slice(), t: lastFixT };
   if (!CS.sonFixKayit || Date.now() - CS.sonFixKayit > 4000) {
     CS.sonFixKayit = Date.now();
@@ -489,8 +494,11 @@ function onFix(p) {
   let r = projeSurekli(ll, prog, from, to);
   if (r.off > 5000 && prog > 0) r = projeSurekli(ll, prog);
   const tol = ROUTE.src === 'düz' ? 40000 : ROUTE.src === 'kısmi' ? 20000 : 12000;
-  // sıçrama bütçesi son KABUL edilen ilerlemeden ölçülür: reddedilen konum açığı kapatmayı engellemesin (R2-02)
-  const kabulT = CS.sonKabulT || CS.sonFixT;
+  /* Sıçrama bütçesi son KABUL edilen ilerlemeden ölçülür: reddedilen konum açığı kapatmayı engellemesin (R2-02). Kilidi yeni açılan
+     telefonun ilk konumu yanlış olabilir: ondan sonraki ikisi aynı yeri gösteriyorsa bütçe kilitten önceki ilerlemeden ölçülür. Bitişte
+     park edilip açılan telefonda ilerleme o yanlış yerde kalıyor, varış yazılmıyordu */
+  const kabulT = (syAcilis() && Math.abs(r.d - CS.sonD) < 2000 && SY.kab) || CS.sonKabulT || CS.sonFixT;
+  CS.sonD = r.d;
   const dt = kabulT ? Math.max(1, (lastFixT - kabulT) / 1000) : 3600;
   CS.sonFixT = lastFixT;
   const ileriMax = ILK ? 1e9 : Math.max(5000, dt * 45);
@@ -519,7 +527,8 @@ function onFix(p) {
         prog = Math.max(prog, r.d);
       }
       CS.sonKabulT = lastFixT;
-      CS.araYol = 0;
+      // telefon kilitliyken yan yolun kavşağına gelinmişse oraya girilip çıkıldığı daha bilinmez: ileriKol'un hakkı kavşak geçilene dek sürer
+      if (CS.araYol !== Infinity || !gkDonusler().some(z => Math.abs(r.d - z.a) < 300)) CS.araYol = 0;
       CS.kol = null;
     }
   }
@@ -639,12 +648,8 @@ function takipBitisDenetle() {
   if (!CS.varisT || watchId == null) return;
   const ge = Date.now() - CS.varisT;
   if (!(ge > 10 * 60000 || (speed != null && speed < 1 && ge > 120000 && !EV.some(e => e.uz)))) return;
-  // tahmini yazılmış saat varsa kapanmadan önce arka plan izine son bir kez bakılır (393 sySaatler)
-  if (CS.varisIz !== CS.varisT && EV.some(e => e.yk)) {
-    CS.varisIz = CS.varisT;
-    syIzOku();
-  }
-  if (!SY.izIs || ge > 12 * 60000) takipBitir();
+  if (EV.some(e => e.yk)) sySaatler(); // tahmini yazılmış saatlere kapanmadan önce izden son bir kez bakılır (393)
+  takipBitir();
 }
 // Aracı bitişe koyar: t'den sonra gittiği yer intikalin değildir (varıştan sonra araçla başka yere gidildi, telefon kilitliydi)
 function bitiseKoy(t) {
@@ -788,6 +793,7 @@ async function startStop(sec) {
     sesUyut(1500);
   } catch (e) {}
   sesAc();
+  if (watchId == null) ekranVideosu(true); // dokunuş sırasında (391)
   if (watchId != null) {
     // varışta park edip hemen durdurdu: 370 bunu "tamamlandı" sayar; varış saati de yazılır (devirde yazılmaz: intikal öbür telefonda sürer)
     if (!CS.devir && !varisVar() && gecilen.has(0) && prog > 0 && CUM[CUM.length - 1] - prog < yakinM()) varisYaz(syVaris());
@@ -821,6 +827,7 @@ async function startStop(sec) {
   if (sec && sec.elle) {
     if (CIKIS.hazir) return;
     CIKIS.hazir = 1;
+    ekranAcikTut(); // dokunuşun süresi geçmeden: aşağıdaki okumalar uzun sürebilir (391)
     try {
       await gzTaze();
       if (GZ.bekleyen && !sec.bu) hangisi = await gzBekleyenAl(); // sec.bu: yeni intikal beklerken bu intikalin dönüşü seçildi (560 yolaCik)
@@ -894,13 +901,10 @@ async function startStop(sec) {
   if (CS.es || CS.izle) izlemeDurdur();
   izleIzYaz(0);
   if (!acilis) {
-    IZ.son = IZ.okT = 0; // izlenen konvoyun izinden kalmış olabilir
     // izlerken yalnız görüntüde geçilmiş sayılan nokta (380) olayıyla birlikte yeniden yazılır: takip devralınınca notta eksik kalıyordu (v260)
     gecilen = new Set([...gecilen].filter(k => EV.some(e => e.k === k && e.t !== 'mx')));
-    if (EV.includes(CS.gorKon)) maddeTazele(); // izden görülen konaklama artık bu telefonun kaydıdır
-    CS.gorKon = null;
   }
-  izciSimdi(1500); // geç basıldıysa çıkıştan buraya gelinen yol arka plan izinden (230 izciOncesi)
+  setTimeout(syIzOku, 1500); // uygulama kapalıyken geçen süre: saatler, yazılmamış konaklama (393)
   store.set('it_takip', 1);
   // harita önceden kaydırılmış olsa da yola çıkınca aracı izler (v255'e dek "Araca dön"e basılana kadar bakılan yerde kalıyordu)
   follow = true;
@@ -908,7 +912,7 @@ async function startStop(sec) {
   elle = 0;
   takipYaz();
   ILK = true;
-  Object.assign(SY, { t: 0, sonra: 0, hata: 0, yan: 0, uz: 0, kalT: 0 });
+  Object.assign(SY, { t: 0, sonra: 0, hata: 0, yan: 0, uz: 0 });
   // süren duruşun başlangıcı uygulama kapanıp açılınca yitmez: mola geç yazılıyor ya da hiç yazılmıyordu (v259; 450 AM.l)
   const sonK = store.get('it_son_' + yon);
   if (sonK && sonK.d && sonK.iid === intikalKimlik() && Date.now() - sonK.t < 12 * 3600e3) {
@@ -933,53 +937,34 @@ async function startStop(sec) {
   ekranAcikTut();
   oneriTazele();
   if (!acilis) PANEL.kucult();
+  if (!acilis) ekranSozu(); // 391
 }
-/* Ekranı açık tutar (tek sahip): takip, canlı konum ya da araç paylaşımı sürerken kilit istenir; hiçbiri yoksa
-   bırakılır. Sayfa öne gelince yeniden istenir (R2-21: iki dinleyici aynı anda istediğinde kilit sahipsiz kalıyordu) */
-async function ekranAcikTut() {
-  // konaklamada ekran açık tutulmaz: telefon geceyi şarj harcamadan geçirir (252)
-  const gerek =
-    (watchId != null && !konaklama()) || (typeof CK !== 'undefined' && CK.w != null) || (typeof AR !== 'undefined' && AR.w != null);
-  try {
-    if (!gerek) {
-      if (wake) {
-        const w = wake;
-        wake = null;
-        await w.release();
-      }
-      return;
-    }
-    if (document.visibilityState !== 'visible' || (wake && !wake.released) || ekranAcikTut.yuk || !navigator.wakeLock) return;
-    ekranAcikTut.yuk = 1;
-    wake = await navigator.wakeLock.request('screen');
-  } catch (_) {
-  } finally {
-    ekranAcikTut.yuk = 0;
-  }
-}
-/* Takip telefonu arka plana alınınca: son durum tam yükle (maddeler dahil), şifreli yayınlanır; konum duracaksa (hız 0 yazılır) intikal
-   sürerken izleyenlere en çok 10 dakikada bir haber verilir (molada verilmez). Arka plan konumu çalışıyorsa (230) konum kesilmez:
-   "duraklatıldı" denmez, hız olduğu gibi gider, izleyen telefon yeri hemen oradan okur (ar). v259'da her kilitlenişte konvoya yanlış bildirim
-   gidiyordu. Uygulama az önce açıldıysa (konum daha gelmedi) ya da intikali kimin yürüttüğüne daha bakılmadıysa (080 yayinla) eski durum
-   yayınlanmaz: araç komutanda geri sıçrıyor, süren konvoy sorulmadan devralınıyordu */
+/* Takip telefonu arka plana alınınca konum durur: son durum tam yükle (maddeler dahil), hız 0 (gidiyorsa gd: 080 hizAlani) yazılıp şifreli
+   yayınlanır; intikal sürerken izleyenlere en çok 10 dakikada bir haber verilir (molada verilmez). Uygulama az önce açıldıysa (konum
+   daha gelmedi) ya da intikali kimin yürüttüğüne daha bakılmadıysa (080 yayinla) eski durum yayınlanmaz: araç komutanda geri sıçrıyor,
+   süren konvoy sorulmadan devralınıyordu */
 function arkaPlanBildir() {
   if (CS.basTOkunuyor || CS.devralBak || CS.alindi || !lastFixT || fixGeri()) return;
-  const arka = izciCalisiyor(),
-    yuk = durumYuku(true, arka ? { ar: 1 } : { sp: 0 });
+  // yolda birkaç saniye bakılıp yeniden kilitlenen telefonda hız daha doğrulanmamıştır (0 görünür): bildirdiği hıza bakılır
+  const yuk = durumYuku(true, { sp: 0, gd: speed > 1.5 || CS.hamHiz > 4 ? 1 : undefined });
+  // sırada bekleyen yayın gitmez: sayfası kilitliyken de işleyen telefonda bunun üstüne kilitten önceki hızı yazardı
+  clearTimeout(CS.yayT);
+  CS.yayT = CS.yayinBekle = 0;
+  CS.son = Date.now();
   sifrele(yuk)
     .then(body => Promise.all([sbKonumGonder(body, true), ntfyGonder(body, yuk, true)]))
     .catch(() => {});
-  CS.gizliBild = 0;
-  // varıştan sonra, hareketten önce ve 10 dakikada birden sık bildirim yok (R2-22, R2-05)
-  if (arka || yolMola() || !gecilen.has(0) || varisVar() || Date.now() - (CS.gizliBildT || 0) < 10 * 60000) return;
-  CS.gizliBildT = Date.now();
+  // varıştan sonra, hareketten önce ve 10 dakikada birden sık bildirim yok (R2-22, R2-05). Anı saklanır: iPhone arkada kalan uygulamayı
+  // kapatır, telefona her bakıp kilitleyişte haber gidiyordu
+  if (yolMola() || !gecilen.has(0) || varisVar() || Math.abs(Date.now() - (store.get('it_gizliHaber') || 0)) < 10 * 60000) return;
+  store.set('it_gizliHaber', Date.now());
   CS.gizliBild = 1;
   const lp = [...gecilen].sort((x, y) => y - x)[0],
     metin =
-      'Konvoy telefonunda uygulama arka plana alındı; konum güncellemesi duraklatıldı (saat ' +
+      'Konvoy telefonunda uygulama arka plana alındı, konum gelmiyor (saat ' +
       hm(Date.now()) +
       (lp != null ? ', son geçilen nokta ' + kod(lp) : '') +
-      ').';
+      '). Konum yalnız ekran açıkken gider; sürücü uygulamayı açsın.';
   pushGonder(metin, true);
   if (ntfyKapali()) return; // güvenli modda ntfy'ye istek gitmez (080)
   bildirimKanali()
@@ -997,21 +982,56 @@ function arkaPlanBildir() {
     )
     .catch(() => {});
 }
+/* Telefonu kilitleyen sürücüye kendi telefonunda ne yapacağı yazılır (gruba giden haber gönderenin hesabına gelmez: 090 pushGonder).
+   Hareketten önce de yazılır: "Yola çık"a basıp telefonu kilitleyen, bütün yolu konumsuz gider. 10 dakikada bir sesli, arada sessizdir;
+   uygulama açılınca kalkar. Bildirim izni verilmediyse hiçbir şey olmaz */
+function ekranKapandi(kapandi) {
+  try {
+    if (!window.Notification || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
+    const silent = Date.now() - (CS.ekranBildT || 0) < 10 * 60000;
+    if (kapandi && !silent) CS.ekranBildT = Date.now();
+    navigator.serviceWorker.ready
+      .then(r =>
+        kapandi
+          ? r.showNotification('Konumunuz gitmiyor', {
+              body: 'Konum yalnız ekran açıkken gider. Uygulamayı açın; ekran kendiliğinden kararır, kapanmaz.',
+              icon: 'icon-192.png',
+              badge: 'icon-192.png',
+              tag: 'ekran',
+              silent
+            })
+          : r.getNotifications({ tag: 'ekran' }).then(L => L.forEach(n => n.close()))
+      )
+      .catch(() => {});
+  } catch (_) {}
+}
+// Önceki açılıştan kalan da: telefon uygulamayı arkada kapattıysa ya da sayfa yolda yenilendiyse bildirim duruyor, konum giderken "gitmiyor" diyordu
+if (!document.hidden) ekranKapandi(false);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') ekranAcikTut();
+  if (document.visibilityState === 'visible') {
+    ekranAcikTut();
+    ekranKapandi(false);
+  }
   if (watchId == null || !(CFG && CFG.c)) return;
   if (document.visibilityState === 'hidden') {
+    clearTimeout(CS.gizliBitT);
+    if (!yolMola() && !varisVar()) ekranKapandi(true);
     arkaPlanBildir();
     CS.gizli = Date.now();
     return;
   }
   kanalEski();
   if (CS.gizli) {
-    // yalnız "duraklatıldı" haberi gönderilmişse ve ara 1 dakikadan uzunsa eşi gönderilir
-    if (CS.gizliBild && Date.now() - CS.gizli > 60000)
-      bildirimGonder('Konum güncellemesi yeniden başladı (saat ' + hm(Date.now()) + ').', 3);
     CS.gizli = 0;
-    CS.gizliBild = 0;
+    /* yalnız "konum gelmiyor" haberi gönderilmişse ve üstünden 1 dakikadan çok geçtiyse eşi gönderilir; uygulama 20 saniye açık kalınca:
+       telefona birkaç saniye bakıp yeniden kilitleyenin konumu başlamış sayılmaz, eşi sonraki açılışı bekler */
+    if (Date.now() - (store.get('it_gizliHaber') || 0) < 60000) CS.gizliBild = 0;
+    const saat = hm(Date.now());
+    if (CS.gizliBild)
+      CS.gizliBitT = setTimeout(() => {
+        CS.gizliBild = 0;
+        if (watchId != null) bildirimGonder('Konum güncellemesi yeniden başladı (saat ' + saat + ').', 3);
+      }, 20000);
   }
 });
 // Haritadaki nokta işaretine dokunma: "geçildi" işaretini kaldırır ya da noktayı elle geçildi/varıldı yapar

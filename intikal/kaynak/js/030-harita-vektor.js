@@ -54,11 +54,11 @@ function vkVarMi() {
 function vkYukle() {
   if (VK.p) return VK.p;
   VK.p = new Promise((coz, red) => {
-    if (window.maplibregl) return coz();
+    if (window.maplibregl) return (kapaliHarita(), coz());
     const el = document.createElement('script');
     el.src = 'harita/maplibre-gl.js?v=573';
     el.async = true;
-    el.onload = () => (window.maplibregl ? coz() : red(new Error('ml')));
+    el.onload = () => (window.maplibregl ? (kapaliHarita(), coz()) : red(new Error('ml')));
     el.onerror = () => red(new Error('ml'));
     document.head.appendChild(el);
     setTimeout(() => red(new Error('ml-sure')), 25000);
@@ -86,7 +86,9 @@ const trIstek = u => {
   u = String(u);
   const m = u.startsWith(TR_SAHTE) && /\/tr\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(u),
     yok = m ? !trVar(+m[1], +m[2], +m[3]) : u.startsWith(TR_SAHTE + 'fonts/') && !TR_YAZI.test(u);
-  return { url: yok ? 'data:application/x-protobuf,' : u.split(TR_SAHTE).join(TR_TABAN) };
+  if (yok) return { url: 'data:application/x-protobuf,' };
+  const a = uyduGuncel(u.split(TR_SAHTE).join(TR_TABAN));
+  return { url: KAPALI && !/^(data|blob):/.test(a) ? kapaliAdres(new URL(a, location.href).href) : a };
 };
 /* Latin dışı harfli ad (sınırın öbür yanındaki yerleşimin Arapça, Gürcüce, Yunanca… yerel adı): yer adı olarak kullanılmaz; notun
    başlığına ve YÇN adına Arapça yazı giriyordu (v247) */
@@ -1005,7 +1007,47 @@ function etiketAyikla() {
 }
 map.on('zoomend moveend resize', etiketAyikla);
 L.control.zoom({ position: 'topright', zoomInTitle: 'Yakınlaştır', zoomOutTitle: 'Uzaklaştır' }).addTo(map);
+/* Haritanın kaynak yazısı köşede tek bir "i"dir, dokununca açılır (v272; OpenStreetMap'in küçük ekran kuralı buna izin verir). Yazının kendisi
+   Leaflet'in kutusunda durur (40): dış haritaya geçince adı da oraya eklenir (vkDisYaz) */
 try {
   map.attributionControl.setPrefix(false);
   map.attributionControl.setPosition('topleft');
+  const atf = map.attributionControl.getContainer();
+  atf.setAttribute('role', 'button');
+  atf.setAttribute('aria-label', 'Harita kaynakları');
+  atf.tabIndex = 0;
+  atf.addEventListener('click', e => {
+    e.preventDefault();
+    kaynakAc();
+  });
+  atf.addEventListener('keydown', e => e.key === 'Enter' && kaynakAc());
 } catch (_) {}
+// "Harita kaynakları": verinin nereden hazırlandığı (kullanım koşulu) ve haritanın dışarıya istek göndermediği
+const HRT_KAYNAK = [
+  ['OpenStreetMap', 'Yollar, yerleşim yerleri, sınırlar · © OpenStreetMap katkıcıları', 'https://www.openstreetmap.org/copyright'],
+  ['OpenMapTiles', 'Haritanın düzeni', 'https://openmaptiles.org/'],
+  ['Overture Maps', 'İşletme ve tesis adları', 'https://overturemaps.org'],
+  ['Esri', 'Uydu görüntüsü · Maxar, Earthstar Geographics', 'https://www.esri.com']
+];
+function kaynakAc() {
+  const ov = pencereKur('ovKaynak', { tur: 'alt', baslik: 'Harita kaynakları' }),
+    L_ = HRT_KAYNAK.concat(VK.dis ? [['OpenFreeMap', 'Yurt dışının haritası', 'https://openfreemap.org']] : []);
+  htmlYaz(
+    ov.querySelector('.p-govde'),
+    '<div class="yigin"><p class="aciklama">Harita, yollar ve yer adları açık veriden hazırlanıp uygulamanın içine kondu. Haritaya bakarken bu kurumlara istek gitmez.</p><div class="liste">' +
+      L_.map(
+        x =>
+          (KAPALI
+            ? '<div class="satir sikisik">'
+            : '<a class="satir sikisik" target="_blank" rel="noopener noreferrer" href="' + x[2] + '">') +
+          '<span class="satir-govde"><span class="satir-ad">' +
+          x[0] +
+          '</span><span class="satir-alt">' +
+          x[1] +
+          '</span></span>' +
+          (KAPALI ? '</div>' : ik('dis-baglanti', 'satir-ok') + '</a>')
+      ).join('') +
+      '</div></div>'
+  );
+  pencereAc(ov);
+}

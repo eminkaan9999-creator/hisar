@@ -4,7 +4,7 @@
 //           tarihidir; güzergah silinse, uygulama günler sonra yeniden açılsa da durur
 //   yeni    biten intikalin üstüne hemen yeni konvoy kurulursa (sayfa yenilenir) öncekinin kaydı yitmez; yoldaki intikal listede durmaz
 //   sil     tek kayıt ve hepsi, sorularak; silinen, telefonda duran intikal yeniden yazılmaz; kayıt kalmayınca "Tümü"ndeki satır kalkar
-//   hesap   kayıt hesabındır: başka hesap görmez, herkes kendininkini görür; reddedilen hesabınki telefondan silinir
+//   hesap   kayıt hesabındır: başka hesap görmez, herkes kendininkini görür; çıkışta ve onay kalkınca telefonda hiçbir bilgi kalmaz (v272)
 //   depo    depo açılamazsa kayıt yine durur; bağlantısı düşen depo yeniden açılır; geç uyanan depo pencereyi bekletmez; 400'den eskisi silinir
 //   dokum   "Hepsinin dökümü": ay ay, eskiden yeniye, her intikal bir kez; toplamlar tutar; uzun ad iki satıra iner, kâğıttan taşan yazı yoktur
 //   dar     küçük, büyük ve yatay ekranda satırlar: taşma yok, saat ve uzaklık ortasından bölünmez, düğmeler parmak boyundadır
@@ -378,8 +378,12 @@ await bolum(
     await depoBekle(t, 1, 30000); // bitmiş intikalle açılan telefon da kaydı kendisi yazar (20 sn'de bir bakar)
     await gecmisAc(t, 1);
     await pencereKapat(t, 'ovGecmis');
+    // oturumu düşmüş telefonda başka biri girer (çıkış yapılmadan): kayıtlar telefonda durur, herkes kendininkini görür
     const gec = async kisi => {
-      await cikisYap(t);
+      await t.page.evaluate(() => {
+        localStorage.removeItem('it_oturum');
+        hesapYenidenGiris();
+      });
       const r = await girisYap(t, { ad: ad(kisi), sifre: SIFRE });
       dogrula(r.durum === 'acildi', ad(kisi) + ' giremedi: ' + JSON.stringify(r));
       await pencereKapat(t);
@@ -397,16 +401,40 @@ await bolum(
     await gec(KISILER.kurucu);
     dogrula((await gecmisAc(t, 1))[0].ad === 'Kocapınar → Tepeören', 'ilk hesap yeniden girince kaydı yerinde olmalı');
     await pencereKapat(t, 'ovGecmis');
-    // hesabı reddedilen kullanıcının kayıtları telefonda kalmaz
-    const h = d.sunucu.hesaplar(d.kanal).find(x => x.kurucu);
-    Object.assign(h, { onay: 'red', kurucu: false });
-    await t.yenile();
-    await bekle(async () => (await t.hesap()) === null, { zamanAsimi: 30000, aciklama: 'reddedilen hesap telefondan silinmedi' });
-    await depoBekle(t, 1);
+    // çıkış: iki hesabın kaydı da, güzergah da, grubun anahtarı da telefondan silinir; ad ve şifreyle yeniden girilir (v272, 564)
+    const bosMu = async (x, ne) => {
+      await bekle(async () => (await depoda(x))[0] === 0, { aciklama: ne + ': geçmiş intikaller silinmedi' });
+      await bekle(() => x.page.evaluate(() => !localStorage.getItem('it_temizle')), { aciklama: ne + ': silme bitmedi' });
+      const L = await x.page.evaluate(() =>
+        Object.keys(localStorage).filter(k => /^it_(cfg|cfgOnceki|hesap|oturum|ecdh|s_|gc|kodham|sonFix|og)/.test(k))
+      );
+      dogrula(!L.length, ne + ': telefonda kalan kayıtlar: ' + L);
+      dogrula(await x.page.evaluate(() => !document.querySelector('#ovHesap').hidden), ne + ': giriş ekranı açık olmalı');
+    };
+    await cikisYap(t);
+    await bosMu(t, 'çıkış');
+    const r = await girisYap(t, { ad: ad(iki), sifre: SIFRE });
+    dogrula(r.durum === 'acildi', 'çıkıştan sonra ad ve şifreyle girilemedi: ' + JSON.stringify(r));
+    dogrula(!!(await t.depoOku('it_cfg')), 'girişle kurulum geri gelmeli');
+    // kaybolan telefon: komutan onayı kaldırınca telefon ilk bağlantısında boşalır, nedenini yazar; simgedeki eski bağlantı geri kurmaz
+    const k = await d.ac('kayıp', { kisi: KISILER.nisanci, depo: bitmis(d.kurulum) }),
+      link = '#a=' + d.kurulum.kisa.kod;
+    await depoBekle(k, 1, 30000);
+    await k.page.evaluate(i => localStorage.setItem('it_kodham', JSON.stringify(i)), d.kurulum.kisa.kod);
+    d.sunucu.onayAyarla(d.kanal, KISILER.nisanci.soyadi, 'red');
+    await k.yenile();
+    await k.page.waitForFunction(() => (document.getElementById('hsBaslik') || {}).textContent === 'Onay kaldırıldı', null, {
+      timeout: 30000
+    });
+    await bosMu(k, 'onay kalkınca');
     dogrula(
-      (await t.depoOku('it_gcVar')).length === 1 && !((await t.depoOku('it_gcBek')) || []).length,
-      'yalnız reddedilen hesabın kayıtları silinmeli: ' + JSON.stringify(await t.depoOku('it_gcVar'))
+      /bu telefondaki bilgiler silindi/.test(await k.page.textContent('#hsBekleMetin')),
+      'nedeni yazmalı: ' + (await k.page.textContent('#hsBekleMetin'))
     );
+    await k.git(link);
+    await k.page.waitForTimeout(1500);
+    dogrula(!(await k.depoOku('it_cfg')), 'simgede duran bağlantı silinen bilgileri geri getirdi');
+    hatasiz(k);
     hatasiz(t);
   },
   'kayıtlar hesabındır'

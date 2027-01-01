@@ -6,12 +6,10 @@
    kayda göre son m, a: konvoyla arası, d: güzergahtaki yeri, n: uzakta görülme sayısı (ikide haber verilir), bt: ana araca son kez 2 km'den
    yakın olduğu an, yk: ne zamandır konvoya yakın, yt: yetiştiği an, dd: haberi verildiği yer, yan: ne zamandır yan yolda, ya: yerinin anı }
    dev: takibin el değiştirdiği an; hb: araç başına son yirmi dakikadaki haberlerin anları; ay: aynı plakalı öbür telefondan ayrı görülen
-   telefonun ilk görüldüğü satır ve an (gkAyir); don: çizginin aynı yere döndüğü bölümler (gkAra); uy: telefonu kilitliyken duran ana aracın
-   yerinin anı ve ne zamandır aynı okunduğu (gkAnaUykuda); geri: ana aracın ilerlemesinden geride kalan gerçek yeri (gkGeriden); ters:
-   konvoy çizgide geri gidiyor; uc: araç başına gittiği yöndeki en uç yeri (d), döndüğü yer (u) ve yönü (gkYon); b.y: aracın yönü
-   (gkIsaret); b.bd: ana araç dururken yanında durduğu an; b.z: konvoydaki yeri { m: ana araca, g: önündekine
-   uzaklığı, o: önündeki, y: önündekilerin yerleri }, b.q: ana araca uzaklığının son durulduğu yer, b.qa: durulmaya başladığı an ve yer
-   (gkAralar) */
+   telefonun ilk görüldüğü satır ve an (gkAyir); don: çizginin aynı yere döndüğü bölümler (gkAra); geri: ana aracın ilerlemesinden geride
+   kalan gerçek yeri (gkGeriden); ters: konvoy çizgide geri gidiyor; uc: araç başına gittiği yöndeki en uç yeri (d), döndüğü yer (u) ve
+   yönü (gkYon); b.y: aracın yönü (gkIsaret); b.z: konvoydaki yeri { m: ana araca, g: önündekine uzaklığı, o: önündeki, y: önündekilerin
+   yerleri }, b.q: ana araca uzaklığının son durulduğu yer, b.qa: durulmaya başladığı an ve yer (gkAralar) */
 const GK = {
   ana: [],
   ben: [],
@@ -21,9 +19,6 @@ const GK = {
   hb: {},
   ay: {},
   don: {},
-  uy: null,
-  sus: 0,
-  susT: 0,
   geri: {},
   ters: false,
   uc: {},
@@ -71,17 +66,17 @@ function gkDevraldi() {
   store.set('it_onc', GK.onc);
 }
 /* Yürütenin aracı ana satırından (o), araç satırı biçiminde; yoldaki konvoyun değilse null. t: satırın bu telefonun saatiyle anı. dur0: ne
-   zamandır durduğu; hızı 0 ama konumu eskiyse durduğu bilinmez (gkDuruyor) */
+   zamandır durduğu; hızı 0 ama konumu eskiyse ya da giderken kesildiyse (gd) durduğu bilinmez (gkDuruyor) */
 function gkYurSatiri(o, t) {
   const a = o.av || {},
     e = GK.yur || {},
     E = Array.isArray(o.e) ? o.e : [];
   if (o.son || !o.sc || !Array.isArray(o.ll) || !(o.p > yakinM()) || E.some(x => x && x.t === 'var')) return null;
   if (!E.some(x => x && x.k === 0 && x.t === 'gec')) return null;
-  const durur = !(o.sp > 1.5) && o.kt > 0 && o.t - o.kt < 30000,
+  const durur = !kdGider(o) && o.kt > 0 && o.t - o.kt < 30000,
     dur0 = !durur ? t : e.c === o.sc && e.dur0 < e.t && hav(e.ll, o.ll) < 200 ? e.dur0 : t - 6000;
   return {
-    ...{ c: o.sc, iid: o.iid, ia: o.ia, k: a.k, ll: o.ll, sp: +o.sp || 0, tur: 'konvoy', t, kt: t, dur0 },
+    ...{ c: o.sc, iid: o.iid, k: a.k, ll: o.ll, sp: +o.sp || 0, gd: o.gd, tur: 'konvoy', t, kt: t, dur0 },
     ...{ plaka: nbS(a.p).slice(0, 24), tip: nbS(a.t).slice(0, 60), ad: nbS(o.sad).slice(0, 60) }
   };
 }
@@ -99,7 +94,7 @@ function gkAnaSatir(o) {
       const t = CS.satAlT - Math.max(0, o.t - x.t); // yürütenin saatinden bu telefonunkine
       return (
         bilinen.find(y => y.c === x.c && y.t > t - 60000) || {
-          ...{ c: x.c, sn: x.t, ia: x.ia, ll: x.ll, sp: +x.sp || 0, tur: 'konvoy', t, kt: t, dur0: t - Math.max(0, x.t - x.dur0 || 0) },
+          ...{ c: x.c, sn: x.t, ll: x.ll, sp: +x.sp || 0, gd: x.gd, tur: 'konvoy', t, kt: t, dur0: t - Math.max(0, x.t - x.dur0 || 0) },
           ...{ plaka: nbS(x.plaka).slice(0, 24), tip: nbS(x.tip).slice(0, 60), ad: nbS(x.ad).slice(0, 60) }
         }
       );
@@ -118,7 +113,7 @@ function gkOnceki(G) {
   return L_.filter(o => o.c !== (kimBilgi() || {}).c).map(o => ({ ...o }));
 }
 const gkOnceYayin = () =>
-  GK.onc.length ? GK.onc.map(({ c, ad, plaka, tip, ll, sp, t, dur0, ia }) => ({ c, ad, plaka, tip, ll, sp, t, dur0, ia })) : undefined;
+  GK.onc.length ? GK.onc.map(({ c, ad, plaka, tip, ll, sp, gd, t, dur0 }) => ({ c, ad, plaka, tip, ll, sp, gd, t, dur0 })) : undefined;
 // Yedek kaynak (380) ekranda: konvoyun görünen yeri susan ana aracın değil, konvoydaki bir aracındır
 const gkYedek = () => watchId == null && !!CS.yedekT && Date.now() - CS.yedekT < 3 * 60000;
 /* Susan ana araç, konvoyun yeri öbür araçlardan gelirken, araç satırı biçiminde (630 kdKontrol): bant ve harita konvoyu göstermeyi
@@ -308,11 +303,12 @@ function gkKayit() {
     x = CS.taban,
     kim = gkYuruten();
   if (!GK.yol || GK.yol[0] !== yon || Math.abs(GK.yol[1] - top) > 300 || GK.yol[2] !== kim) {
-    GK.ana.length = GK.ben.length = 0; // başka güzergahın metreleri ya da başka ana araç (takip başka telefona geçti, 380)
+    // takip başka telefona geçti (380). once: önceki yürütenin son göründüğü an
+    if (GK.yol && GK.yol[2] && GK.yol[2] !== kim) Object.assign(GK, { dev: Date.now(), once: (GK.ana[GK.ana.length - 1] || [0])[0] });
+    GK.ana.length = GK.ben.length = 0; // başka güzergahın metreleri ya da başka ana araç
     GK.b = {};
     GK.uc = {};
     GK.ters = false;
-    if (GK.yol && GK.yol[2] && GK.yol[2] !== kim) GK.dev = Date.now();
   }
   GK.yol = [yon, top, kim];
   if (watchId != null) {
@@ -324,16 +320,16 @@ function gkKayit() {
   /* Konvoy planlanandan başka yola girince (393) ana aracın çizgisi hemen, bu telefonunki 15–40 sn sonra uyarlanır: o arada giden ana
      aracın yeri bu çizginin metresiyle bilinmez, duran ana araç ise ayrıldığı yerdedir. Yan yana giden araçlara "geride kaldı", ardından
      "yetişti" deniyordu */
-  if (CS.izle && x && !gkYedek() && !(x.off > GK_YAN && x.sp > 1.5)) {
+  if (CS.izle && x && !gkYedek() && !(x.off > GK_YAN && kdGider(x))) {
     /* Yayındaki konum yayından ne kadar eski (090 yerAlT): uzun tüneldeki ana aracın yayını eski yeriyle gelmeyi sürdürür. Tünelin ağzında
-       duruyor sayılınca geride kalan araca "yetişti" deniyordu. Duran telefon yeni konumu seyrek alır: o, yayın gelirken de oradadır */
+       duruyor sayılınca geride kalan araca "yetişti" deniyordu. Duran telefon yeni konumu seyrek alır: o, yayın gelirken de oradadır.
+       Konumu giderken kesilenin (gd) hızı kayıttaki son hızıdır: durmuş sayılsa arkasından gelenler ona yaklaşıyor görünürdü */
     const eski = x.t === CS.yayinT && CS.yerAlT > 0 ? CS.satAlT - CS.yerAlT : 0,
-      t = x.al ? x.t - gkSaat(x.en ? 'arka' : 'ana', x.t - x.al) : x.t,
+      t = x.al ? x.t - gkSaat('ana', x.t - x.al) : x.t,
       s = x.off > GK_YAN && GK.ana[GK.ana.length - 1],
       g = s ? null : gkGeriden(x.ll, x.p),
-      sp = g == null ? x.sp : x.hiz;
+      sp = x.gd ? Math.max(2, (GK.ana[GK.ana.length - 1] || [0, 0, 0])[2]) : g == null ? x.sp : x.hiz;
     gkYaz(GK.ana, sp > 1.5 || eski > 30000 ? t - eski : t, s ? s[1] : g == null ? x.p : g, sp);
-    if (gkAnaUykuda(x)) gkYaz(GK.ana, Date.now(), GK.ana[GK.ana.length - 1][1], 0);
     gkTersBak(GK.ana[GK.ana.length - 1][1]);
   }
   const b = benimYolum();
@@ -352,41 +348,10 @@ const gkBenSatir = () => ({
 const gkBenVar = () => watchId == null && AR.w != null && (store.get('it_arac') || {}).tur !== 'bagimsiz';
 // Satırdaki yerin, bu telefonun saatiyle anı. Tüneldeki aracın satırı eski konumla gelmeyi sürdürür: konumun kendi anı (kt) sayılır, yoksa
 // araç konvoydan kopuyor görünürdü. Duran araç ise satır yazılırken de oradadır (t)
-const gkAn = o => (o._uy || o._ia ? gkSon(o) : ((!gkDuruyor(o) && o.kt) || o.t) + ((o._an || o.t) - o.t));
+const gkAn = o => ((!gkDuruyor(o) && o.kt) || o.t) + ((o._an || o.t) - o.t);
 /* Son satırına göre duruyor: durduktan (dur0) sonra da aynı yerden konumu gelmiş. Yalnız hıza bakılmaz: tüneldekinin, konumu seyrek gelenin
-   hızı da 0 yazılır (480). Durduğu kesin değilse yerinin anı konumun kendi anıdır. Arka plan takibi giderken yarım dakikada bir yazar: hızı
-   0 gelen satırı bir dakikadır yenilenmeyen araç da duruyordur (yolda kalan aracın uzaklığı on dakika donup kalıyordu) */
-const gkDuruyor = o => o.sp <= 1.5 && (o._ia ? Date.now() - gkDur0(o) > 60000 : (o.kt || o.t) - o.dur0 > 5000);
-/* Telefonu kilitli araç durunca arka plan takibi de uyur: satırı yenilenmez, araç oradadır (_uy). Sunucudaki uzun duruşların üçte birinde
-   telefon 75 saniye dolmadan susmuştu: "durdu" haberi hiç verilmiyor, 11. dakikada "konum gelmiyor" yazıyordu. Aynı konum bir buçuk
-   dakikadır okunuyorsa öyledir (çekimsiz yerden çıkan aracın biriken konumları yarım dakikada gelir). Ana araç da orada durduysa sayılmaz:
-   konvoyla birlikte kalkan aracın telefonu 1–2 km sonra uyanır (gkAyrildi), şarjı biten telefon hiç uyanmaz. Birlikte durdukları, yeni
-   konum gelene dek unutulmaz: ana aracın kaydı yarım saatte kayar, yeni açılan telefonda boştur (biten mola olaylarda kalır). Konvoyla
-   giden araç için "durdu, 56 kilometre arkanızda" deniyordu */
-function gkUykuda(o) {
-  const K = o._ia && IA.K[o.ia];
-  if (!K || !K.ayni || K.t !== o.t || !gkDuruyor(o)) return false;
-  const t0 = gkDur0(o);
-  if (
-    GK.ana.some(([t, m, sp]) => t > t0 - 60000 && sp <= 1.5 && Math.abs(gkAra(o._d, m)) < GK_UZAK) ||
-    EV.some(e => gkYerinde(e, o) && t0 < e.bit)
-  )
-    K.bir = K.t;
-  return K.bir !== K.t && K.okT - K.ayni >= 90000;
-}
-// İzlenen ana aracın telefonu kilitli, araç duruyor (230 uzakDurur) ve yeri bir buçuk dakikadır aynı okunuyor: hâlâ oradadır
-function gkAnaUykuda(x) {
-  const an = Date.now();
-  if (!uzakDurur() || an - IZ.okT > 90000) GK.uy = null;
-  else if (!GK.uy || GK.uy[0] !== x.t) GK.uy = [x.t, an];
-  return !!GK.uy && an - GK.uy[1] >= 90000;
-}
-/* Ana araç konvoyla birlikte dururken telefonu sustu, araçların çoğu oradan 6 km'den çok uzaklaştı: orada durduğu artık varsayılmaz (230
-   uzakDurur). Yeri öbür araçlardan alınır, takip onlardan birine geçer (380). Molada telefonu kapanan ana aracın konvoyu altı saat
-   "Duruyor" görünüyordu */
-const gkAnaSustu = () => !!GK.sus && GK.sus === ((CS.yedekT ? CS.anaT : CS.taban) || {}).t;
-// Satırın geçerli olduğu son an
-const gkSon = o => (o._uy ? Date.now() : o.t);
+   hızı da 0 yazılır (480). Durduğu kesin değilse yerinin anı konumun kendi anıdır */
+const gkDuruyor = o => o.sp <= 1.5 && !o.gd && (o.kt || o.t) - o.dur0 > 5000;
 /* Giderken susan aracın şimdi nerede olduğu bilinmez: üç dakika sonra uzaklığı yazılmaz ve söylenmez; on dakika sonra "Konum yok" ile son
    yerinin uzaklığı yazar (480 aracSustu) */
 const gkBilinmez = o => !o.ana && !gkDuruyor(o) && Date.now() - gkAn(o) > 3 * 60000 && !aracSustu(o);
@@ -410,7 +375,7 @@ function gkAyni(d, o, ben) {
    görülmeyen araç: yeni katılanın tek konumu gelmişken ana araç uzaklaştıkça arası donuyordu). Ana aracın o andaki yeri bilinmiyorsa
    (tünel) giden aracın arası son ölçülen kadardır */
 function gkFark(d, o, ben) {
-  if (gkDuruyor(o) || (o.sp <= 1.5 && KD.dur[o.c] && !KD.dur[o.c].yt)) return null;
+  if (gkDuruyor(o) || (!kdGider(o) && KD.dur[o.c] && !KD.dur[o.c].yt)) return null;
   const f = gkAyni(d, o, ben),
     b = GK.b[gkKim(o)];
   return f == null && b && b.m != null && Date.now() - b.an < 3 * 60000 && !(ben && watchId == null && AR.w != null) ? -b.m : f;
@@ -425,7 +390,7 @@ function gkAnaMetre() {
   const Y = AR.L.map(o => [o, (GK.b[gkKim(o)] || {}).ms, an - gkAn(o)])
     .filter(([o, m, yas]) => Math.abs(m) < GK_UZAK && yas < 2 * 60000 && o._d != null)
     .sort((a, b) => Math.abs(a[1]) - Math.abs(b[1]))[0];
-  if (!Y) return s[2] > 1.5 || gkAnaSustu() ? gkYerim() : s[1];
+  if (!Y) return s[2] > 1.5 ? gkYerim() : s[1];
   const y = gkIsaret(Y[0], Y[0]._d, s[1]);
   if (gkDuruyor(Y[0])) return y < 0 ? Math.min(s[1], Y[0]._d) : Math.max(s[1], Y[0]._d);
   return Y[0]._d + y * (Y[1] + (Y[0].sp * Y[2]) / 1000);
@@ -467,11 +432,10 @@ function gkYazi(f) {
 const gkKim = o => o._gk || (o._gk = (o.tur !== 'kisi' && o.c && !gkVar({ _gk: o.c }, 'a') && nbPk(o.plaka)) || o.c);
 // Araç başına bir satır: konumu en yeni olan telefonunki
 function gkTek(L_) {
-  const E = new Map(),
-    yeni = o => (o._uy ? o.t : gkAn(o));
+  const E = new Map();
   for (const o of L_) {
     const e = E.get(gkKim(o));
-    if (!e || yeni(o) > yeni(e)) E.set(gkKim(o), o);
+    if (!e || gkAn(o) > gkAn(e)) E.set(gkKim(o), o);
   }
   return [...E.values()];
 }
@@ -525,19 +489,17 @@ function gkDevir(o) {
   store.set('it_kdUy', KD.uy);
 }
 // Aracın durduğu an, gidiyorsa 0. Kendi yazdığı (dur0) öncedir: 630'unki duruştan önceki son okumanın anıdır, süreyi 20 sn uzun gösterir
-const gkDur0 = o => (o.sp > 1.5 ? 0 : o.dur0 || (KD.dur[o.c] || {}).t0 || 0);
+const gkDur0 = o => (kdGider(o) ? 0 : o.dur0 || (KD.dur[o.c] || {}).t0 || 0);
 // Son satırına göre `sure` ms'dir duruyor; kırmızı ışıkta bekleyen bu kadar durmaz
-const gkDurdu = (o, sure = 75000) => !!gkDur0(o) && gkSon(o) - gkDur0(o) >= sure;
+const gkDurdu = (o, sure = 75000) => !!gkDur0(o) && o.t - gkDur0(o) >= sure;
 // Araç bu molanın yerinde mi (yeri yazılmamış mola sayılır)
 const gkYerinde = (e, o) => e.t === 'mx' && (!e.ll || !o.ll || hav(e.ll, o.ll) < 1500);
-/* Aracın telefonu uyuyor: arka plan konumu da durduğu yerde kaldı (230 izUyur) ya da konvoyun mola yerinde kilitlendi. Molada herkes
-   telefonunu kilitler; on dakika sonra her biri için "konum gelmiyor" uyarısı çıkıyordu. Susan ana aracın satırı 'ana'dır (gkAnaSusan) */
-const gkUyur = o =>
-  o.c === 'ana' ? gkAnaSustu() : izUyur(o) || (!(o.sp > 1.5) && EV.some(e => gkYerinde(e, o) && o.t > e.ts - 10 * 60000 && !(o.t > e.bit)));
+/* Aracın telefonu uyuyor: konvoyun mola yerinde kilitlendi. Molada herkes telefonunu kilitler; on dakika sonra her biri için "konum
+   gelmiyor" uyarısı çıkıyordu. Susan ana aracın satırı 'ana'dır (gkAnaSusan): konvoy onsuz gidiyor, uyumuyordur */
+const gkUyur = o => o.c !== 'ana' && !kdGider(o) && EV.some(e => gkYerinde(e, o) && o.t > e.ts - 10 * 60000 && !(o.t > e.bit));
 /* Konvoy uyuyan araçtan ayrılalı on dakika oldu: araç da kalkmış olsaydı bu sürede duyulurdu. Duyulmadıysa orada kalmış ya da telefonu
    susmuştur: "konum gelmiyor" yazar (480 aracSustu). Yeni açılan telefon ana aracın on dakika önceki yerini bilmez: biten molaya bakar */
 function gkAyrildi(o) {
-  if (o.c === 'ana') return gkAnaSustu() && Date.now() - GK.susT > 5 * 60000; // takip çoğu kez o arada öbür araca geçer
   if (o._d == null || !(o._off < GK_UZAK)) return false;
   const t = Date.now() - 10 * 60000,
     m = gkAnaYer(t);
@@ -571,14 +533,12 @@ function gkAraclar() {
   if (ben) L_.push(ben);
   return L_.map(o => {
     gkDevir(o);
-    const b = gkB(o),
-      s = GK.ana[GK.ana.length - 1];
+    const b = gkB(o);
     b.yan = o._off > GK_YAN ? b.yan || Date.now() : 0;
     if (!b.yan && Date.now() - gkAn(o) < GK_ESKI) gkYon(gkKim(o), o._d);
     const y = gkVar(o, 'g') ? b.y : gkIsaret(o);
     if (b.y && b.y !== y) Object.assign(b, { a: null, m: b.m == null ? null : -b.m, ms: b.ms == null ? b.ms : -b.ms, n: 0, yk: 0 });
     b.y = y;
-    if (s && s[2] <= 1.5 && gkDuruyor(o) && Math.abs(gkAra(o._d, s[1])) < GK_UZAK) b.bd = Date.now();
     return [o, gkGeri(o)];
   });
 }
@@ -618,8 +578,11 @@ function gkAralar(L_) {
     an = Date.now(),
     n = GK.ters ? gkAnaMetre() : 0,
     s = GK.ana[GK.ana.length - 1],
-    bitti = gkVaris() || (s && s[2] <= 1.5), // ana araç vardı ya da duruyor: öndekiler onun yanında toplanır, duran aracın yeri kalmaz
     M = L_.map(([o, m]) => [o, m != null || o.c === 'ben' ? m : (GK.b[gkKim(o)] || {}).m]).filter(x => x[1] != null);
+  // ana araç vardı ya da durdu, z düzenindeki öndekiler onun yanında toplanıyor (ya da beş dakikadır duruluyor): duran aracın yeri kalmaz
+  const toplandi = z =>
+    gkVaris() ||
+    (s && s[2] <= 1.5 && (gkAnaDurus() > 5 * 60000 || M.some(([p, v]) => !gkVar(p, 'g') && Math.abs(v) < z.y[gkKim(p)] - 500)));
   for (const y of [false, true]) {
     const onde = [['ana', 0]], // konvoyda giden araçlar ve uzaklıkları, sıradaki aracın önündekiler
       yerli = [['ana', 0]]; // bunlardan yerinde olanlar ve yerleri
@@ -649,7 +612,7 @@ function gkAralar(L_) {
         b.ac = false;
         const yer = Math.min(u, b.q || 1e9),
           kaydi = u - yer > 500,
-          r = ardi && z && !(bitti && gkDuruyor(o)) && onde.filter(x => x[0] in z.y).pop(),
+          r = ardi && z && !(gkDuruyor(o) && toplandi(z)) && onde.filter(x => x[0] in z.y).pop(),
           ayri = kaydi && acilan.length && r && r[0] !== z.o,
           pay = r && !ayri ? 2 * (z.m - z.g - z.y[r[0]]) + z.p : 0,
           ara = pay > 0 ? Math.max(0, u - r[1] - pay) : 1e9,
@@ -733,19 +696,19 @@ function gkBak() {
   for (const [o, m] of L_) {
     const b = gkB(o),
       a = A[gkKim(o)];
-    if (m == null || gkSon(o) === b.t) continue;
+    if (m == null || o.t === b.t) continue;
     // hiçbir aracın gidemeyeceği kadar yer değiştirdi (aynı hesap iki telefonda katılmış): arasına yeni yerinden bakılır
     const ya = gkAn(o),
       sicradi = b.ya && Math.abs(gkAra(b.d, o._d)) > 1000 + 0.07 * Math.abs(ya - b.ya);
     b.ya = ya;
     if (sicradi) {
-      Object.assign(b, { t: gkSon(o), an, m, a, d: o._d, yk: 0, n: 0, z: null, q: 0, qa: null });
+      Object.assign(b, { t: o.t, an, m, a, d: o._d, yk: 0, n: 0, z: null, q: 0, qa: null });
       continue;
     }
     const kapaniyor = (b.a != null && a < b.a - 50) || o.sp > hiz + 2,
       gider = o.sp > 1.5 || Math.abs(gkAra(b.d, o._d)) > 100; // konumu seyrek gelen aracın hızı 0 yazılır (480)
-    Object.assign(b, { t: gkSon(o), an, m, a, d: o._d, yk: Math.abs(a) < GK_DONER ? b.yk || an : 0 });
-    if (o._uy || gkAn(o) <= kayitT) b.ms = m;
+    Object.assign(b, { t: o.t, an, m, a, d: o._d, yk: Math.abs(a) < GK_DONER ? b.yk || an : 0 });
+    if (gkAn(o) <= kayitT) b.ms = m;
     if (Math.abs(m) < GK_UZAK) b.bt = an;
     // haberi verildiğinden beri yerinde duran araç yetişmiş değildir: ana araç onun yanına dönmüştür; birlikte kalkınca söylenir
     const kaldi = gkVar(o, 'g') && gkDur0(o) > 0 && gkDur0(o) < KD.uy[gkAnah(o, 'g')];
@@ -800,15 +763,8 @@ function gkAnaBak(L_, arac) {
     if (!gkVaris() && (an - t > 60000 || hiz <= 1.5 || gkAnaGeri(L_) !== 0)) return;
     gkSil(o);
     if (!arac) gkYetisti([o], watchId != null);
-  } else if (s >= 75000 && !gkVaris() && !gkAnaSustu()) {
+  } else if (s >= 75000 && !gkVaris()) {
     const u = gkAnaGeri(L_, an - s - 60000);
-    // birlikte duruldu ve ana aracın telefonu uyuyor: konvoyla kalkmış olsa da birkaç kilometre sonra bilinir (gkAnaSustu)
-    if (GK.uy && L_.some(([o]) => (GK.b[gkKim(o)] || {}).bd > an - s)) {
-      const K = IA.K[CS.uzakIa];
-      if (K) K.bir = K.t; // takip el değiştirince de orada durduğu varsayılmaz (gkUykuda)
-      if (u > 3 * GK_UZAK && GK.sus !== GK.uy[0]) Object.assign(GK, { sus: GK.uy[0], susT: an });
-      return;
-    }
     if (yolMola() || !(u > GK_UZAK)) return;
     if (!arac) return gkSoyle([{ o, m: u, a: u }], watchId != null);
     KD.uy[gkAnah(o, 'g')] = an;
@@ -854,7 +810,9 @@ function gkSoyle(L_, kendi) {
   delete KD.uy[anah]; // şeridi açan yazar
   kdUyar(anah, '🚛', soz(kmYaz(uz)) + '.');
   if (kendi || watchId != null) soyle(soz(asKm(uz < 9750 ? Math.round(uz / 500) * 500 : uz)), 'gk' + en.o.c, 1);
-  bildirimGonder(uzak(kmYaz(uz)) + '.'); // yürüten gönderir (080): uygulaması kapalı olan komutan da duyar
+  /* yürüten gönderir (080): uygulaması kapalı olan komutan da duyar. Takibi yeni alan telefon, önceki yürüten görünürken çoktan yolda kalmış
+     aracı yalnız kendi sürücüsüne söyler: herkese o bildirmiştir, ikincisi yeni bir arıza sanılıyordu */
+  if (!(GK.once && L_.every(x => gkNeden(x.o) === 'durdu' && gkDur0(x.o) < GK.once - 6 * 60000))) bildirimGonder(uzak(kmYaz(uz)) + '.');
 }
 // Geride kalışın kaydı ve şeritteki haberi kalkar
 function gkSil(o) {

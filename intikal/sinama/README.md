@@ -152,7 +152,7 @@ Kurallar:
 **Kalıcı (kimlikle bulunur; bu kimlikler korunursa yardımcılar değişmeden çalışır):**
 
 - Açılış: `window.__hazir === 1` ve `#acilis` öğesinin kalkması.
-- Menü düğmeleri (`MENU`): `#bKonvoyIzle #bGorev #bHizli #bDuzenle #bKd #bHm #bHz #bCanli #bRapor #bAyar #bProfil #bIzl #bBildM #bYon #bAracDavet #bAracKatil #bIzci`.
+- Menü düğmeleri (`MENU`): `#bKonvoyIzle #bGorev #bHizli #bDuzenle #bKd #bHm #bHz #bCanli #bRapor #bAyar #bProfil #bIzl #bBildM #bYon #bAracDavet #bAracKatil`.
   `menuSec` düğmeyi kimliğiyle bulur; görünürse tıklar, değilse `click()` ile tetikler (çekmece/menü nasıl görünürse görünsün). Düğmenin `hidden` olması "bu kullanıcıya kapalı" sayılır.
   Hepsi "Tümü" yaprağındadır (v248, `#cekmece`): gruplu simge ızgarası (`.menu-grup[data-grup] .satir`), iç içe sayfa yoktur; `#bKd` görünmez.
   "Yola çık" seçimi `#ovYolaCik [data-satir]`, "Konvoyu izle" → `#ovKd` (sınaması: `akis/kapilar.mjs`).
@@ -209,7 +209,7 @@ Başka alanların ekranları sizin kopyanızda henüz eski işaretlemededir; onl
 | `functions/v1/asistan` | `durum`, `test`, `sohbet` | varsayılan `{ var: false }`; `sunucu.asistan.var = true` → "Yankı: …" ya da `sunucu.asistan.yanit` (metin ya da `govde => metin`) |
 | `functions/v1/hava` | `oku` | sabit sahte meydan gözlemi; `sunucu.havaGozlem` ile değişir |
 | `functions/v1/osm` | `karo`, `poi`, `isle` | varsayılan: boş karolar, ilk istekte hazır; `osm.ornek`, `osm.gecikmeli` |
-| `functions/v1/izci` | `oku`, `bagla`, `konum` | arka plan konumu; `izciKonumYaz`, `izciHavaAyarla` |
+| `functions/v1/izci` | `oku`, `bagla`, `konum` | sahadaki eski sürümler için durur (`izciKonumYaz`, `izciHavaAyarla`); uygulama bu isteği göndermez, gönderirse koşu düşer |
 | `rest/v1/<tablo>` | `oku`, `ekle`, `guncelle`, `sil` | `select/order/limit/offset`, `eq neq gt gte lt lte like ilike in is not.`; yalnız `konum` okunur, `push_abone` eklenir (gerçekteki satır düzeyi güvenlik gibi) |
 | üçüncü taraf | karo (256×256 ızgara PNG; `'1x1'` seçilebilir), vektör karo (504), OSRM (düz çizgi), Open-Meteo (sabit hava), Nominatim/Photon (12 şehirlik sözlük), Overpass (boş), ntfy (saklar; `poll` verir) | ses modeli dosyaları (raw.githubusercontent.com) bilerek kesilir (`kesildi`); `dis.kutuphane` ile yanıt verilebilir; tanınmayan her sunucu engellenir (`engellendi`) |
 
@@ -251,6 +251,6 @@ Uygulama kökeninde yalnız iki şeye dokunulur: `k/<kimlik>.txt` kısa link dos
 - **Web Push yok**: başsız tarayıcıda abonelik kurulamaz; `sunucu.bildirimler` her gönderim girişimini kaydeder. Alıcıları görmek için `sunucu.aboneEkle()` ya da `dunyaKur({ otoAbone: true })`.
 - **Paylaş penceresi**: `navigator.share` yakalanır (`telefon.paylasilanLink()`); gerçek paylaşım penceresi açılmaz.
 - **Hizmet işçisi kapalı** (`serviceWorkers: 'block'`): çevrimdışı önbellek/güncelleme akışları sınanmaz. Vektör harita kapalıdır (karo haritası; `vektorHarita: true` ile denenir).
-- **Sadeleştirmeler**: asistan yanıt üslubu ayıklanmaz (yankı); `izci` hava tehlikesini kendisi çıkarmaz (`izciHavaAyarla` ile verilir); `osm` karoları ilk istekte hazırdır; `hava` sabittir. Gerçek ses modeli yüklenmez: öbür sınamalarda telefonun sesi okur, `akis/ses.mjs` küçük bir sahte paket ve motorla bütün yolu dener.
+- **Sadeleştirmeler**: asistan yanıt üslubu ayıklanmaz (yankı); `osm` karoları ilk istekte hazırdır; `hava` sabittir. Gerçek ses modeli yüklenmez: öbür sınamalarda telefonun sesi okur, `akis/ses.mjs` küçük bir sahte paket ve motorla bütün yolu dener.
 - Kısa link dosyası istekleri (`k/<kimlik>.txt`) istek kaydına yazılmaz. Doğrudan `menuSec` yolu, çekmecenin kendi ek gizleme kurallarını (ör. intikal sürerken "Araca katıl") uygulamaz.
 - Sahte sunucu gerçek kaynaklarla karşılaştırılarak yazılmış bağımsız bir uygulamadır; gerçek sunucu değişirse elle eşitlenmesi gerekir.

@@ -47,7 +47,8 @@ const ORNEKLER = {
       await cikisYap(A);
       const yanlis = await girisYap(A, { ad: kurucu.girisAdi, sifre: 'yanlis-sifre' });
       dogrula(yanlis.durum === 'hata' && yanlis.ileti === 'Şifre yanlış', 'yanlış şifre iletisi: ' + JSON.stringify(yanlis));
-      dogrula(sunucu.sonIstek({ telefon: 'A', ad: 'hesap', islem: 'giris' }).durum === 401, 'yanlış şifre 401 dönmeli');
+      // çıkış telefonu boşaltır (v272): giriş kurulumsuz telefondan, kurulumu da getiren "kur" işleviyle yapılır
+      dogrula(sunucu.sonIstek({ telefon: 'A', ad: 'kur', islem: 'giris' }).durum === 401, 'yanlış şifre 401 dönmeli');
       const giris = await girisYap(A, { ad: kurucu.girisAdi, sifre: 'kale1234' });
       dogrula(giris.durum === 'acildi', 'giriş: ' + JSON.stringify(giris));
       const h = await A.hesap();
@@ -137,8 +138,7 @@ const ORNEKLER = {
       dogrula((await Y.acikPencereler()).length === 0, 'paylaşımsız kurulumda hesap penceresi açılmamalı: ' + (await Y.acikPencereler()));
       await intikalBaslat(Y);
       await konumYurut(Y, { dan: bas, a: sonraki, hiz: 22, sure: 4000, kadar: async () => ((await Y.depoOku('it_sonFix')) || {}).sp > 0 });
-      // adsız açılış süresi (acilis_olcum, 985) konum değildir; yavaş makinede bu denetimden önce gidebilir
-      dogrula(sunucu.istekSay({ telefon: 'Y', ad: 'konum' }) === 0 && !sunucu.istekBul({ telefon: 'Y', tur: 'rest' }).some(x => x.ad !== 'acilis_olcum'), 'paylaşımsız kurulum sunucuya konum yazmamalı/okumamalı');
+      dogrula(sunucu.istekSay({ telefon: 'Y', ad: 'konum' }) === 0 && !sunucu.istekBul({ telefon: 'Y', tur: 'rest' }).length, 'paylaşımsız kurulum sunucuya konum yazmamalı/okumamalı');
       yaz('   paylaşımsız kurulum: intikal yerelde yürüdü, sunucuya ' + sunucu.istekSay({ telefon: 'Y', tur: 'islev', ad: 'konum' }) + ' konum isteği gitti');
 
       // 2) paylaşımlı kurulum (yerel depoya konmuş) + hazır hesap
@@ -176,7 +176,7 @@ const ORNEKLER = {
       const A = await o.telefon('A', { kurulum, hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true }), konum: bas, depo: { it_izle: 0 } });
       const hk = await hizliKonvoyKur(A, { varis: 'Yeşiltepe', plaka: '06 ABC 123', personel: 12 });
       dogrula(/Çınarlı → Yeşiltepe/.test(hk.ad), 'konvoy adı: ' + hk.ad);
-      dogrula(hk.izlemeLinki.endsWith('#a=' + kurulum.kisa.kod), 'izleme linki kısa kurulum koduyla bitmeli: ' + hk.izlemeLinki);
+      dogrula(hk.izlemeLinki === o.dunya.url + '#izle', 'izleme linkinde anahtar olmamalı: ' + hk.izlemeLinki);
       // güzergah herkese yayıldı, takip başladı, "başladı" mesajı atıldı
       const g = satirCoz(kurulum, sunucu.satir(kanal, 'g').veri);
       dogrula(g.pts.length === 2 && g.pts[1][2] === 'Yeşiltepe' && mesafe([g.pts[1][4], g.pts[1][5]], yer.ll) < 50, 'yayınlanan güzergah: ' + JSON.stringify(g.pts));
@@ -185,7 +185,7 @@ const ORNEKLER = {
       dogrula(sunucu.satirlar(kanal, 'p').length === 1, 'önceki güzergah plan olarak saklanmalı');
 
       // B: paylaşılan linki açar (kendi hesabıyla)
-      const B = await o.telefon('B', { ac: false, hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.surucu }), konum: [40.05, 35.17] });
+      const B = await o.telefon('B', { ac: false, kurulum, kurulumYolu: 'yerel', hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.surucu }), konum: [40.05, 35.17] });
       await B.adresAc(hk.izlemeLinki);
       await B.page.waitForFunction(() => { try { const c = JSON.parse(localStorage.getItem('it_cfg')); return c.p[c.p.length - 1][2] === 'Yeşiltepe'; } catch (_) { return false; } }, null, { timeout: 20000 });
       await bekle(async () => /Son konum: saat/.test((await izlemeDurumu(B)).sonKonum || ''), { zamanAsimi: 20000, aciklama: 'B konvoyun konumunu göremedi' });
@@ -209,10 +209,10 @@ const ORNEKLER = {
       // adımların geri kalanı menü düğmesini kimliğiyle tetikler (menuSec varsayılanı), çekmecenin görünümüne bağlı değildir.
       await menuSec(A, MENU.aracDavet, { yol: 'cekmece' });
       const davet = await bekle(() => A.paylasilanLink(), { aciklama: 'davet linki paylaşılmadı' });
-      dogrula(davet.endsWith('#a=' + kurulum.kisa.kod + '.arac'), 'davet linki: ' + davet);
+      dogrula(davet === o.dunya.url + '#arac', 'davet linkinde anahtar olmamalı: ' + davet);
 
       const sofor = hazirHesap(sunucu, kurulum, { profil: KISILER.surucu });
-      const B = await o.telefon('B', { ac: false, hesap: sofor, konum: [39.69, 34.41] });
+      const B = await o.telefon('B', { ac: false, kurulum, kurulumYolu: 'yerel', hesap: sofor, konum: [39.69, 34.41] });
       await B.adresAc(davet);
       dogrula((await B.depoOku('it_rol')) === 'arac', 'davet linki telefonu araç rolüne almalı');
       const k = await aracOlarakKatil(B, { plaka: '06 tnk 042', gorev: 'Sürücü' });

@@ -1,9 +1,9 @@
 // ===== Gidilen yol (v254): güzergah, aracın gerçekten gittiği yola göre kendiliğinden şekillenir =====
 /* Kullanıcı kuralı: çıkış saati ve YKN geçişleri kendiliğinden yazılır; araç planlanandan başka yola girince güzergah o yol olur, YKN'ler
    o yola gelir, kalan yol ve varış o yoldan hesaplanır, aradaki yol farkı rapora ve nota yazılır. Bunun için düğme, soru eklenmez.
-   - Hareket (syKalkis): çıkıştan yakinM() kadar uzaklaşınca yazılır, hangi yoldan gidildiği önemli değildir. Saatler izden (TR.l; arka
-     plan izi dahil) okunur: araç noktanın hizasından ne zaman geçtiyse o (sySaat). Telefon kilitliydiyse geçişler, arka plan izi okunana
-     dek yazılmaz (syBosluk); daha da sonra gelen iz tahmini ve yanlış yazılmış saatleri düzeltir (sySaatler).
+   - Hareket (syKalkis): çıkıştan yakinM() kadar uzaklaşınca yazılır, hangi yoldan gidildiği önemli değildir. Saatler izden (TR.l)
+     okunur: araç noktanın hizasından ne zaman geçtiyse o (sySaat). Telefon uzun süre kilitliydiyse geçişler, güzergah gidilen yola
+     uyarlanana dek yazılmaz (syBosluk); tahmini ve yanlış yazılmış saatler izden düzeltilir (sySaatler).
    - Sapma (syBak): araç çizgiden 400 m'den uzakta 2 km yol aldıysa buradan varışa giden yol istenir (syUyarla). Yeni çizgi = gidilen yol
      (çizgiyi izlediği yerde çizginin kendisi, ayrıldığı yerde iz) + yeni yol. Kalanı arabanın yol göstericisindeki gibidir: buradan varışa
      doğrudan yol; plandaki ilçe merkezlerinden geçirilmez (otoyoldan giden araca eski yolun ilçeleri onlarca km fazla yazdırıyordu).
@@ -27,13 +27,14 @@ const SYK = { kare: 0.005, esik: 400, cizgi: 250, yol: 2000, sure: 60000, hat: 1
 /* yuk: hesap sürüyor · t: son denetim · sonra: bundan önce uyarlanmaz · hata: art arda alınamayan yol · yan/uz: çıkışta görüldü/uzaklaştı ·
    D: güzergah çizgisinin dizini · PD: plan yolunun · B: it_gyB · via/viaR: kalan yolun ara durakları ve ait olduğu çizgi · son/tek: son
    uyarlama ve art arda sayısı · sart: bilerek seçilmiş noktalara en yakın olunan uzaklık · dis: { G, p, m } plan dışında gidilen yol ·
-   iz: arka plan izinin son okunduğu an, izD: okumanın son denendiği an, izIs: okunuyor · Ps/Pn: yeni yola alınan noktaların kaydı ve
-   açılmışı · AY: asıl noktaların yolu · DG: çıkıştan varışa en kısa yol · ek: plan yoluna döneceği varsayıldığında gidilmiş olan yol (m) ·
-   bosT: konumsuz uzun aranın görüldüğü an (telefon kilitliydi), bek: geçişler izin okunmasını ve güzergahın uyarlanmasını bekliyor, don: iz
-   geldi, araç başka yoldan gidip dönmüş mü diye bakılacak · hab: konvoya haberin denendiği an ve kimliği { t, n, id } · Ys/Yn: nottaki yol
-   biçimi ve açılmışı, bic: biçimi yazılan çizgi, bicT: bundan önce yeniden denenmez, bicIs: hesaplanıyor · yaz: önceki intikalin yolu bu
-   telefonda bırakıldı, öbürlerine daha yazılmadı (syBicimSil) · at: atlanan bölüm { t: başına gelindiği an, d: araç
-   buraya gelince güzergahtan çıkar, K: içindeki duraklar, R: ait olduğu çizgi } (syAtla), atl: böyle bölüm çıkarıldı */
+   izD: ize son bakılan an, izIs: bakılacak (syIzOku) · Ps/Pn: yeni yola alınan noktaların kaydı ve açılmışı · AY: asıl noktaların yolu ·
+   DG: çıkıştan varışa en kısa yol · ek: plan yoluna döneceği varsayıldığında gidilmiş olan yol (m) · bosT: konumsuz uzun aranın görüldüğü
+   an (telefon kilitliydi), kab: aradan önce ilerlemenin en son işlendiği an (390 onFix), bek: geçişler güzergahın uyarlanmasını bekliyor,
+   don: araç başka yoldan gidip dönmüş mü diye bakılacak ·
+   hab: konvoya haberin denendiği an ve kimliği { t, n, id } · Ys/Yn: nottaki yol biçimi ve açılmışı, bic: biçimi yazılan çizgi, bicT:
+   bundan önce yeniden denenmez, bicIs: hesaplanıyor · yaz: önceki intikalin yolu bu telefonda bırakıldı, öbürlerine daha yazılmadı
+   (syBicimSil) · at: atlanan bölüm { t: başına gelindiği an, d: araç buraya gelince güzergahtan çıkar, K: içindeki duraklar, R: ait
+   olduğu çizgi } (syAtla), atl: böyle bölüm çıkarıldı */
 const SY = {
   yuk: 0,
   t: 0,
@@ -50,7 +51,6 @@ const SY = {
   tek: 0,
   sart: {},
   dis: null,
-  iz: 0,
   izD: 0,
   izIs: 0,
   bit: 0,
@@ -61,6 +61,7 @@ const SY = {
   DG: null,
   ek: 0,
   bosT: 0,
+  kab: 0,
   bek: 0,
   don: 0,
   hab: null,
@@ -306,21 +307,6 @@ function syGiderken(L_, t0) {
   }
   return null;
 }
-/* Çıkıştan "Yola çık"a (b) basılan yere dek gidilen yol izde eksik mi: arka plan izinden bir kez alınır (230 izciOncesi). Daha konum
-   yoksa null */
-function syOncesiGerek(b) {
-  // takip yolda devralındı: hareket saatini önceki yürüten yazdı, bu telefon belki öncü araçtaydı
-  if (EV.some(e => e.k === 0 && e.t === 'gec' && e.ts < b - 60000)) return false;
-  izYukle();
-  const p = TR.l.find(p => p[2] > b - 60000);
-  return p ? hav(p, noktaYeri(0)) >= Math.min(300, yakinM()) && !syGiderken(TR.l, b) : null;
-}
-// Arka plan izinin (P) "Yola çık"a (b) basılana dek bu intikale ait kısmı: çıkıştan ayrılıştan beri; önceki yolculuğun izi girmez
-function syOnceki(P, b) {
-  const L_ = syAyikla(izDuzenle(P)),
-    g = syGiderken(L_, b);
-  return g ? L_.slice(g.i).filter(p => p[2] <= b) : [];
-}
 /* Bu intikalin izi [enlem, boylam, zaman]: YÇN'den son ayrılıştan şimdiye. Daha önceki yolculuğun izi ve yanlış konumlar girmez.
    .yakin: iz çıkıştan başlıyor */
 function syIz() {
@@ -440,7 +426,8 @@ function syGecisSaati(k, I) {
       ts = sonra ? Math.max(a[2], b[2] - ((u - ara) / v) * 1000) : Math.min(b[2], a[2] + (ara / v) * 1000);
     return { ts: Math.round(ts), yk: sonra && x.off <= 3000 ? 0 : 1 };
   }
-  return { ts: Math.round(a[2] + (b[2] - a[2]) * x.t), yk: uzun || x.off > 3000 ? 1 : 0 };
+  const t0 = uzun ? araBasi(a[2], b[2]) : a[2];
+  return { ts: Math.round(t0 + (b[2] - t0) * x.t), yk: uzun || x.off > 3000 ? 1 : 0 };
 }
 // Noktanın saati izden; önceki ve sonraki noktaların yazılı saatleriyle çelişiyorsa ya da iz yetmiyorsa null
 function sySaat(k, I) {
@@ -586,7 +573,7 @@ function sySaatDuzelt(e, I) {
   if (f && +f.t < e.ts) f.t = e.ts;
   return true;
 }
-/* Saatler izden düzeltilir (arka plan izi sonradan geldi, noktalar gidilen yola alındı): tahmini yazılmış saatler (yk), geç yazılmış hareket
+/* Saatler izden düzeltilir (noktalar gidilen yola alındı, telefon kilitliydi): tahmini yazılmış saatler (yk), geç yazılmış hareket
    saati ve izin yalanladığı geçiş saatleri (v253'e dek geçiş, başka yoldan gidilirken de planlanan çizgideki ilerlemeden yazılıyordu:
    onlarca dakika şaşıyordu). Elle yazılan saat (el) değişmez; kesin yazılmış hareket saatini yalnız çıkıştan başlayan iz düzeltir */
 function sySaatler() {
@@ -605,24 +592,20 @@ function sySaatler() {
   render(false);
   yayinla(true);
 }
-/* Uzun süre konum gelmedi (telefon kilitliydi ya da uygulama kapalıydı; t: yeni konumun saati): arka plan izi hemen okunur. Geçişler ve
-   varış, iz okunup güzergah gidilen yola uyarlanana dek (syDonusBak; en çok 1 dk) yazılmaz: saatleri ve komutana giden bildirim baştan
-   doğru olsun. Arka plan konumu çalışıyorsa 3 dakikalık arada da öyledir (v260: bildirimde 09.34, notta 09.33 yazıyordu) */
+/* 10 dakikadan uzun süre konum gelmedi (telefon kilitliydi ya da uygulama kapalıydı; t: yeni konumun saati): gidilen yola hemen bakılır.
+   Geçişler ve varış, güzergah o yola uyarlanana dek (syDonusBak; en çok 1 dk) yazılmaz: saatleri ve komutana giden bildirim baştan doğru
+   olsun. Arada iz yoktur: saatler tahminidir (yk), yolu yol ağı tamamlar (syUyarla) */
 function syBosluk(t) {
   const o = CS.oncekiFix ? CS.oncekiFix.t : +(store.get('it_sonFix') || {}).t;
-  if (!o || t - o < (izciCalisiyor() ? 180000 : 600000) || varisVar()) return;
+  if (!o || t - o < 600000 || varisVar()) return;
   SY.bosT = Date.now();
+  SY.kab = CS.sonKabulT || CS.sonFixT || o;
   SY.bek = 1;
   syIzOku();
 }
 const syIzBekle = () => !!SY.bek && Date.now() - SY.bosT < (SY.yuk ? 60000 : 45000);
 // Telefon az önce açıldı: gidilen yol varışın dibinde de işlenir
 const syAcilis = () => !!SY.bosT && Date.now() - SY.bosT < 90000;
-function syIzOku() {
-  if (SY.izIs) return;
-  SY.izIs = 1;
-  izciOku().finally(() => (SY.izIs = 0));
-}
 /* Hareket: araç çıkışın yanındaydı, şimdi yakinM()'den uzakta (iki iyi konum). Önceden yalnız planlanan çizgide 1,5 km ilerleyince
    yazılıyordu: çizgi başka yöne gidiyorsa (araç otoyola çıkıyor) hareket saati geç yazılıyor, YKN geçişleri de onu bekliyordu */
 function syKalkis() {
@@ -630,7 +613,7 @@ function syKalkis() {
     if (!syIzBekle()) syKalkisBak();
   } catch (_) {}
 }
-// iz: arka plan izi yeni okundu (telefon kilitliydi): ikinci konum beklenmez
+// iz: izin tamamına bakılıyor (telefon kilitliydi): ikinci konum beklenmez
 function syKalkisBak(iz) {
   if (watchId == null || !lastFix || !R.length || gecilen.size || yolMola() || varisVar()) return;
   const acc = CS.canliFix ? CS.canliFix.acc : CS.acc || 999,
@@ -645,19 +628,8 @@ function syKalkisBak(iz) {
   if (!SY.uz) SY.uz = lastFixT;
   if ((!iz && lastFixT - SY.uz < 3000) || (!SY.yan && !syIz().yakin && !syKayittanKalkis())) return;
   const g = sySaat(0) || gecisZamani(0, prog, lastFixT);
-  if (g.yk && syIzGerek()) return;
   gecilen.add(0);
   logEv(0, 'gec', g.ts, g.yk);
-}
-/* Hareket saati kestirilecek (telefon çıkışta kilitlenip yolda açıldı), oysa arka plan konumu çalışıyor: önce iz okunur, en çok 30 sn
-   beklenir. Konvoya "saat 08.56’da hareket edildi" gidip notta 08.47 yazıyordu (v260) */
-function syIzGerek() {
-  const an = Date.now();
-  if (SY.iz && !izciCalisiyor()) return false; // SY.iz yoksa uygulama yeni açıldı: çalışıp çalışmadığı ilk okumada belli olur
-  SY.kalT = SY.kalT || an;
-  if (SY.iz > SY.kalT - 5000 || an - SY.kalT > 30000) return false;
-  if (!(an - SY.izD < 3000)) syIzOku(); // çekim yokken saniyede bir istenmez
-  return true;
 }
 
 // ---- Yol isteği ----
@@ -1382,7 +1354,7 @@ async function syUyarla(tAyr, donmus) {
     y0 = yon,
     I = syIz(),
     T = I.filter(p => p[2] >= tAyr),
-    // aracın şimdiki yeri izin sonudur: arka plan konumu telefonunkinden yeni olabilir
+    // aracın şimdiki yeri izin sonudur
     ll = I[I.length - 1].slice(0, 2),
     tNow = I[I.length - 1][2],
     gecerli = () => R === D.G && yon === y0 && syUygun(),
@@ -1528,8 +1500,8 @@ function syBakis() {
     while (j > i && hav(I[j], son) < 300) j--;
     if (syUzak(D.G, son) < syUzak(D.G, I[j]) - 50) return;
   }
-  // telefon kilitliydi: gidilen yol tahmin edilmez, önce arka plan izi okunur (syDonusBak buraya yeniden bakar)
-  if (bos > 600000 && an - Math.max(SY.iz, SY.izD) > 300000) return syIzOku();
+  // telefon kilitliydi: önce bitişe varıp başka yere mi gitti diye bakılır (syDonusBak; buraya da yeniden bakar)
+  if (bos > 600000 && an - SY.izD > 300000) return syIzOku();
   if (syTutarli(I)) syUyarla(I[i][2]);
 }
 /* İlerleme p metresinden d'ye geçti (390), araç arada yalnız CS.araYol metre aldı: çizginin aradaki bölümü gidilmedi (yan yolun ucundaki
@@ -1543,9 +1515,9 @@ function syAtla(p, d) {
 }
 // Güzergahın a–b metreleri arasındaki planlı mola ve konaklama yerleri
 const syDuraklar = (a, b) => WPD.map((w, k) => k).filter(k => k && k < last() && WPD[k] > a && WPD[k] < b && mola(k));
-/* Araç şimdi güzergahta ama izi (sonradan gelen arka plan izi) başka yoldan gidip döndüğünü ya da çizginin bir bölümüne girmediğini
-   (syAtla) gösteriyor mu: { t: ayrıldığı an, atl: bölüm atlandı, K: o bölümdeki planlı duraklar }; değilse null. Aynı yere dönen kısa
-   ayrılış (yakıt, tesis) ve tek tük sapmış konum (tünel) sayılmaz */
+/* Araç şimdi güzergahta ama izi başka yoldan gidip döndüğünü ya da çizginin bir bölümüne girmediğini (syAtla) gösteriyor mu: { t: ayrıldığı
+   an, atl: bölüm atlandı, K: o bölümdeki planlı duraklar }; değilse null. Aynı yere dönen kısa ayrılış (yakıt, tesis) ve tek tük sapmış
+   konum (tünel) sayılmaz */
 function syAyrilmis(I) {
   const D = syRota(),
     ust = syBurada(I[I.length - 1]) + 1000;
@@ -1576,8 +1548,8 @@ function syAyrilmis(I) {
   }
   return dur;
 }
-/* İz geldi: araç güzergahın dışındaysa (syBakis) ya da şimdi güzergahta, varışın dibinde olduğu hâlde başka yoldan gelmişse uyarlanır. Telefon
-   yeni açıldıysa ilk konum kaba ya da yanlış olabilir: kesinleşene dek sonraki konumda yeniden bakılır, geçişler de bekler */
+/* İze bakıldı: araç güzergahın dışındaysa (syBakis) ya da şimdi güzergahta, varışın dibinde olduğu hâlde başka yoldan gelmişse uyarlanır.
+   Telefon yeni açıldıysa ilk konum kaba ya da yanlış olabilir: kesinleşene dek sonraki konumda yeniden bakılır, geçişler de bekler */
 function syDonusBak() {
   if (SY.yuk || !lastFix) return;
   const I = syIz(),
@@ -1601,24 +1573,25 @@ function syDonusBak() {
   SY.bek = 0;
   updateFromProg();
 }
-// Arka plan izi okundu (230 izciOku; ok: 0 ise çekim yoktu; bas: okumanın başladığı an): saatler izden düzeltilir, güzergaha yeniden bakılır
-function syIzGeldi(ok, bas) {
-  const an = (SY.izD = Date.now());
-  if (ok) SY.iz = bas;
-  if (watchId == null) return;
-  if (SY.bek && bas < SY.bosT - 30000) return setTimeout(syIzOku, 0); // telefon kilitlenmeden başlamış okuma: aradaki izi bilmez
-  if (!ok && SY.bek && an - SY.bosT < 15000) {
-    setTimeout(syIzOku, 3000); // geçişler izi bekliyor: yeniden denenir
-    return;
-  }
-  try {
-    if (SY.bek && syTutarli(syIz())) syKalkisBak(1);
-    sySaatler();
-    if (ok) konakIzden(); // geceyi yolda geçirdi, mola yazılmadı: konaklama izden yazılır (252)
-    SY.don = 1;
-    syDonusBak();
-  } catch (_) {}
+// İzin tamamına bir sonraki turda bakılır: saatler ondan düzeltilir, yazılmamış konaklama yazılır, güzergaha yeniden bakılır
+function syIzOku() {
+  if (SY.izIs) return;
+  SY.izIs = 1;
+  setTimeout(() => {
+    SY.izIs = 0;
+    SY.izD = Date.now();
+    if (watchId == null) return;
+    try {
+      if (SY.bek && syTutarli(syIz())) syKalkisBak(1);
+      sySaatler();
+      konakIzden(); // geceyi yolda geçirdi, mola yazılmadı (252)
+      SY.don = 1;
+      syDonusBak();
+    } catch (_) {}
+  }, 0);
 }
+// Süren takipte 5 dakikada bir de bakılır: molada ya da kaba konumla bakılamayan sapma, tahmini yazılmış saatler
+agIsi(() => (watchId != null ? 5 * 60000 : 0), syIzOku);
 // Bağlantı gelince alınamayan yol yeniden istenir
 addEventListener('online', () => {
   if (SY.hata) SY.sonra = 0;

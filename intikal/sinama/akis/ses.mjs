@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // "ses" alanının uçtan uca sınaması: sesli uyarılar (aç/kapa, kontrol noktasına yaklaşınca okuma), uygulamanın kendi sesi (indirme,
 // erkek/kadın, saklanan söz, kesme, yedek), Ses seçimi penceresi, sesli asistan (yazılı ve sesli komutlar, geri sayım, hatırlatıcı,
-// onay sorusu) ve yapay zekâ sohbeti (sahte sunucuyla).
+// onay sorusu). Anlaşılmayan söz telefonda kalır: dışarıda bir yapay zekâya sorulmaz (v272).
 // Konuşma (speechSynthesis), konuşma tanıma (SpeechRecognition) ve ses bağlamı (AudioContext) sahtedir; çağrılar kaydedilir.
 // Gerçek ses modeli kullanılmaz: yerine birkaç satırlık sahte motor (SAHTE_MOTOR) konur, ama yol gerçektir – dosyalar SES_TABAN'dan
 // istenir, sha256 denetlenir, IndexedDB'ye yazılır, Blob ile modül işçisi olarak açılır, akarken çalınır.
@@ -565,7 +565,6 @@ async function dokunmaDenetle(T, seciciler) {
   }
 }
 const mesajIstekleri = (S, ad) => S.istekBul({ telefon: ad, ad: 'konum', islem: 'yaz', ek: /^c[0-9a-z]{10}$/ });
-const asistanIstekleri = (S, ad) => S.istekBul({ telefon: ad, ad: 'asistan', islem: 'sohbet' });
 async function mesajMetniBekle(S, kurulum, kanal, ad, once, parca) {
   const k = await S.bekle(() => mesajIstekleri(S, ad)[once], { aciklama: ad + ': mesaj sunucuya yazılmadı (' + parca + ')' });
   dogrula(k.durum === 200, 'mesaj yazma reddedildi: ' + istekOzeti(k));
@@ -621,7 +620,6 @@ try {
   await sunucu.bekle(() => sunucu.satir(kanal, 'w' + hesapM.c), { aciklama: 'ikinci kişinin izleyen kaydı yazılmadı' });
   await M.kapat();
   const hesap = hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true });
-  sunucu.asistan.var = true; /* sunucuda yapay zekâ var (uygulama bunu bir saat aklında tutar) */
   // yolun solunda bir istasyon, kenarında bir hastane; yoldan uzakta bir eczane (en yakın … soruları)
   const yer = [
     { ll: [guneyde(3000)[0], BOYLAM0 + 0.0005], tur: 'fuel', marka: 'Örnek Enerji' },
@@ -696,12 +694,9 @@ try {
     await dinlemeBekle(A);
     await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await p.waitForFunction(() => !window.__ses.dinleyen, null, { timeout: 5000 });
-    // pencere parmağın altında açılır: parmak kalkınca oradaki "Yapay zekâ ile sohbet"e basılmış sayılmaz (005 DOKUN)
+    // pencere parmağın altında açılır: parmak kalkınca oradaki örneğe basılmış sayılmaz (005 DOKUN)
     await p.waitForTimeout(150);
-    dogrula(
-      (await p.isChecked('#asYzAcik')) && (await depo(A, 'it_yzKapali')) == null,
-      'basılı tutup konuşmak pencerenin ayarını değiştirmemeli'
-    );
+    dogrula(!(await p.$('#asAkis .balon.giden')), 'basılı tutup konuşmak penceredeki örneği söylemiş sayılmamalı');
     await c.detach();
     await pencereKapat(A, 'asPanel').catch(() => {});
   });
@@ -1605,7 +1600,11 @@ try {
         'bFollow kapat': ['aracı takip etme', 'aracı takip etmeyi bırak'],
         'bGorunum koyu': ['koyu temaya geç', 'görünümü koyu yap'],
         'bGorunum acik': ['açık tema'],
-        'bGuvMod kapat': ['normal moda geç'],
+        'bKapali ac': ['kapalı intikali aç', 'kapalı intikale geç', 'gizli intikali aç'],
+        'bKapali kapat': ['kapalı intikali kapat'],
+        'bKapali soru': ['kapalı intikal açık mı'],
+        'bGuvenlik ac': ['bilgi güvenliğini aç', 'bilgi güvenliğini göster'],
+        'bGuvenlik bul': ['bilgi güvenliği nerede'],
         'bYonDegis D': ['dönüşe geç', 'dönüş güzergahını aç'],
         'bProfil ac': ['hesabımı aç', 'çıkış yap', 'şifremi değiştir'],
         'bIzl ac': ['hesapları aç', 'izleyenleri göster'],
@@ -1698,7 +1697,7 @@ try {
       ['Taşköprü ne kadar uzak', /^Taşköprü kuş uçuşu .* uzakta\./],
       ['06 ABC 123 nerede', /^06 ABC 123 bulunamadı\./],
       ['yardım', /^Şunları söyleyebilirsiniz:/],
-      ['merhaba', /^Yankı: merhaba$/] /* sohbet sözleri, varsa yapay zekâya gider */,
+      ['merhaba', /iyiyim, teşekkür ederim/],
       ['sıradaki nokta', /^Sıradaki nokta YKN-1 Akpınar\./],
       // yoldayken yolun üstündeki söylenir, pencere açılmaz (v261)
       ['en yakın benzinlik', /^Yolunuzdaki ilk benzinlik: Örnek Enerji, .+ ileride, yolun solunda\.$/],
@@ -1841,7 +1840,7 @@ try {
     }
     await p.click('#asOnay [data-is=onayEvet]');
     await bekle(async () => (await A.paylasilanlar()).length === pay + 1, { aciklama: 'Paylaş düğmesi davet linkini paylaşmadı' });
-    dogrula(/#a=\S+\.arac$/.test((await A.paylasilanlar()).pop().metin), 'paylaşılan, araç davet linki olmalı');
+    dogrula(/\/#arac$/.test((await A.paylasilanlar()).pop().metin), 'paylaşılan, anahtarsız araç davet linki olmalı');
     await p.evaluate(() => {
       delete navigator.userActivation;
       localStorage.removeItem('it_kodham');
@@ -1928,176 +1927,17 @@ try {
     await mesajMetniBekle(sunucu, kurulum, kanal, 'A', once, 'Geldik');
   });
 
-  await adim('yapay zekâ: cevap yapay zekâ balonunda; gönderilen bağlamda ad/yer yok', async () => {
-    sunucu.asistan.yanit = null;
-    const n = asistanIstekleri(sunucu, 'A').length;
+  await adim('anlaşılmayan söz telefonda kalır: hiçbir yere gönderilmez, yazıldığı gibi görünür (v272)', async () => {
+    const once = sunucu.istekler.length;
     await yazGonder(A, 'Türkiye’nin başkenti neresi');
-    const c = await cevap(A, /^Yankı: Türkiye’nin başkenti neresi$/);
-    dogrula(c.kim === 'Yapay zekâ', 'yapay zekâ cevabı ayrı etiketli olmalı: ' + JSON.stringify(c));
-    const k = asistanIstekleri(sunucu, 'A')[n];
-    dogrula(k && k.durum === 200, 'yapay zekâ isteği gitmeli');
-    const g = k.govde;
-    dogrula(
-      g.mesaj === 'Türkiye’nin başkenti neresi' && Array.isArray(g.gecmis) && g.kanal && g.jeton && g.c && g.oturum,
-      'istek gövdesi: ' + JSON.stringify(g).slice(0, 300)
-    );
-    const bk = JSON.stringify(g.baglam);
-    dogrula(
-      !GUZERGAH_ADLARI.some(x => bk.includes(x)) && !/Aydın|AYDIN|plaka/i.test(bk),
-      'bağlamda yer adı, soyadı ya da plaka olmamalı: ' + bk
-    );
-    await ekran(A, 'asistan-yapay-zeka');
-  });
-
-  await adim('yapay zekâ: cevaptaki HTML yazı olarak görünür, çalışmaz', async () => {
-    sunucu.asistan.yanit = '<b>kalın</b> <img src=x onerror="window.xss=1"> düz metin'; /* sunucu _ * # ` işaretlerini siler */
-    await yazGonder(A, 'bana bir şey göster');
-    const c = await cevap(A, /^<b>kalın<\/b> <img src=x onerror="window\.xss=1"> düz metin$/);
-    dogrula(!c.html.includes('<img') && !c.html.includes('<b>'), 'HTML işlenmemeli: ' + c.html);
-    dogrula(!(await p.$('#asAkis .balon img, #asAkis .balon .as-metin b')), 'balonda img/b öğesi olmamalı');
-    dogrula(!(await p.evaluate(() => window.xss)), 'onerror çalışmamalı');
-  });
-
-  await adim('yapay zekâ: yalnız bilgi veren komut görünür biçimde çalışır', async () => {
-    sunucu.asistan.yanit = 'Hemen bakıyorum. KOMUT: sıradaki nokta';
-    await yazGonder(A, 'şimdi nereye doğru gidiyoruz acaba');
-    const c = await cevap(A, /^Hemen bakıyorum\.$/);
-    dogrula(c.kim === 'Yapay zekâ' && /İşlem: Sıradaki nokta/.test(c.alt), 'işlem notu görünmeli: ' + JSON.stringify(c));
-    await cevap(A, /^Sıradaki nokta \S+ \S+\. .* kaldı, tahmini varış (yarın )?saat \d\d\.\d\d\.$/); /* önerilen işlem ardından yapılır */
-  });
-
-  await adim('yapay zekâ: yan etkili komut onay ister (Vazgeç → yapılmaz, Evet → yapılır)', async () => {
-    sunucu.asistan.yanit = 'Peki, iletiyorum. KOMUT: konvoya mesaj: Toplanma yerine geçiyoruz';
-    let once = mesajIstekleri(sunucu, 'A').length;
-    const soz = 'bizimkilere toplanma yerine geçtiğimizi anlat'; // telefonun kendisinin anlamadığı söz
-    await yazGonder(A, soz);
-    await cevap(A, /^Peki, iletiyorum\.$/);
-    await p.waitForSelector('#asOnay:not([hidden])');
-    dogrula(/Konvoya mesaj gönder: “Toplanma yerine geçiyoruz”/.test(await p.textContent('#asOnay')), 'onay kartında işlem yazmalı');
-    await dokunmaDenetle(A, ['#asOnay button']);
-    await ekran(A, 'asistan-onay');
-    dogrula(/Yapay zekânın önerdiği işlem/.test(await p.textContent('#asOnay')), 'önerinin kimin olduğu yazmalı');
-    await p.click('#asOnay [data-is=onayHayir]');
-    await cevap(A, /^Tamam, yapmıyorum\.$/);
-    dogrula(await p.isHidden('#asOnay'), 'onay kartı kapanmalı');
-    dogrula(mesajIstekleri(sunucu, 'A').length === once, 'Vazgeç denince mesaj gitmemeli');
-    await yazGonder(A, soz);
-    await p.waitForSelector('#asOnay:not([hidden])');
-    await p.click('#asOnay [data-is=onayEvet]');
-    await mesajMetniBekle(sunucu, kurulum, kanal, 'A', once, 'Toplanma yerine geçiyoruz');
-    await cevap(A, /^Mesaj konvoya gönderildi\.$/);
-    // sesli: onay sorusu okunur, "evet" dinlenir; mola uygulamanın onay kutusu açılmadan başlar
-    sunucu.asistan.yanit = 'Mola veriyorum. KOMUT: mola ver';
-    once = await p.evaluate(() => window.__onaySay);
-    const n = await okunanSay(A);
-    await mikrofonAc(A);
-    await sesliSoyle(A, 'biraz dinlenelim');
-    await okunduBekle(A, /^Mola veriyorum\. Onaylıyor musunuz\?$/, { sonra: n });
-    await p.waitForSelector('#asOnay:not([hidden])');
-    await dinlemeBekle(A);
-    await sesliSoyle(A, 'evet');
-    await cevap(A, /^Mola başlatıldı, saat/);
-    dogrula(await p.evaluate(() => !!window.yolMola()), 'onaylanan mola başlamalı');
-    dogrula((await p.evaluate(() => window.__onaySay)) === once, 'onaylanan işlemde ikinci onay kutusu açılmamalı');
-    if (await dinliyorMu(A)) await p.evaluate(() => window.__ses.sustur());
-    await p.waitForFunction(() => !document.getElementById('asPanel').classList.contains('open') || !window.__ses.dinleyen);
-    if (!(await panelAcik(A))) {
-      await asistanAc(A);
-      await dinlemeBekle(A);
-    }
-    await p.click('#asGirdi');
-    await yazGonder(A, 'mola bitti');
-    await cevap(A, /^Mola sona erdi/);
-  });
-
-  await adim('yapay zekâ: yavaş cevap (düşünüyor), gecikme, sunucu hataları, bağlantı yok', async () => {
-    sunucu.asistan.yanit = null;
-    sunucu.ariza({ tur: 'islev', ad: 'asistan', islem: 'sohbet', gecikme: 2500 });
-    await yazGonder(A, 'uzun bir soru soruyorum');
-    await p.waitForFunction(
-      () => document.getElementById('asGonder').disabled && /Düşünüyor/.test(document.getElementById('asDurumEt').textContent)
-    );
-    await p.waitForSelector('#asAkis .balon.as-gecici .donen');
-    await ekran(A, 'asistan-dusunuyor');
-    await p.fill('#asGirdi', 'ikinci soru');
-    await p.press('#asGirdi', 'Enter');
-    await toastBekle(A, /Önceki soru yanıtlanıyor/);
-    await cevap(A, /^Yankı: uzun bir soru soruyorum$/);
-    dogrula(!(await p.$('#asAkis .balon.as-gecici')), 'bekleme balonu kalkmalı');
-    dogrula(!(await p.isDisabled('#asGonder')), 'gönder düğmesi yeniden açılmalı');
-    await p.fill('#asGirdi', '');
-    const HATA = [
-      [{ durum: 500 }, /^Cevap alınamadı$/],
-      [{ durum: 429, govde: { hata: 'Çok fazla istek' } }, /^Çok sık soruldu$/],
-      [{ durum: 401, govde: { hata: 'Oturum geçersiz' } }, /^Oturum doğrulanamadı$/],
-      [{ durum: 403, govde: { hata: 'Yetkisiz' } }, /^Yetki yok$/],
-      [{ kes: true }, /^Bağlantı yok$/]
-    ];
-    for (const [a, rx] of HATA) {
-      sunucu.ariza({ tur: 'islev', ad: 'asistan', islem: 'sohbet', ...a });
-      await yazGonder(A, 'hata sınaması ' + (a.durum || 'kes'));
-      await p.waitForFunction(
-        ([k, b]) =>
-          [...document.querySelectorAll('#asAkis .balon:not([data-eski]) .balon-kim')].some(x => new RegExp(k, b).test(x.textContent)),
-        [rx.source, rx.flags]
-      );
-      if (a.durum === 500) await ekran(A, 'asistan-hata');
-    }
-    // gecikme: 11 sn içinde cevap gelmezse vazgeçilir
-    sunucu.ariza({ tur: 'islev', ad: 'asistan', islem: 'sohbet', gecikme: 12500 });
-    const say = sunucu.istekler.length;
-    await yazGonder(A, 'çok yavaş bir soru');
-    await p.waitForFunction(
-      () => [...document.querySelectorAll('#asAkis .balon:not([data-eski]) .balon-kim')].some(x => /Cevap gecikti/.test(x.textContent)),
-      null,
-      { timeout: 16000 }
-    );
-    await sunucu.bekle(() => sunucu.istekler.slice(say).some(k => k.ad === 'asistan' && k.ariza), {
-      zamanAsimi: 8000,
-      aciklama: 'geciken istek bitmedi'
-    });
-    // bağlantı yok
-    await A.context.setOffline(true);
-    const n = asistanIstekleri(sunucu, 'A').length;
-    await yazGonder(A, 'internet yokken soru');
-    await cevap(A, /^İnternet bağlantısı yok; soru yapay zekâya gönderilemedi\./);
-    dogrula(asistanIstekleri(sunucu, 'A').length === n, 'çevrimdışıyken istek gitmemeli');
-    await yazGonder(A, 'merhaba');
-    await cevap(A, /iyiyim, teşekkür ederim/); /* çevrimdışı: kısa sohbet cevabı telefonda üretilir */
-    await ekran(A, 'asistan-cevrimdisi');
-    await A.context.setOffline(false);
-  });
-
-  await adim('yapay zekâ: kapatma anahtarı, pencere kapanınca geç cevap gösterilmez, sunucuda yapay zekâ yok', async () => {
-    await p.click('#asPanel .as-govde .anahtar');
-    await bekle(async () => (await depo(A, 'it_yzKapali')) === 1, { aciklama: 'kapatma kaydedilmedi' });
-    await toastBekle(A, /Yapay zekâ ile sohbet kapatıldı/);
-    let n = asistanIstekleri(sunucu, 'A').length;
-    await yazGonder(A, 'bugün maç var mı');
-    await cevap(A, /Yapay zekâ ile sohbet kapalı\.$/);
-    dogrula(asistanIstekleri(sunucu, 'A').length === n, 'kapalıyken istek gitmemeli');
-    await ekran(A, 'asistan-yz-kapali');
-    await p.click('#asPanel .as-govde .anahtar');
-    await bekle(async () => (await depo(A, 'it_yzKapali')) == null, { aciklama: 'açma kaydedilmedi' });
-    // geç gelen cevap: kullanıcı pencereyi kapattıysa yeniden açılmaz, okunmaz
-    sunucu.ariza({ tur: 'islev', ad: 'asistan', islem: 'sohbet', gecikme: 1500 });
-    n = asistanIstekleri(sunucu, 'A').length;
-    await yazGonder(A, 'geç cevaplanacak soru');
-    await p.waitForSelector('#asAkis .balon.as-gecici');
-    await pencereKapat(A, 'asPanel');
-    await sunucu.bekle(() => asistanIstekleri(sunucu, 'A').length > n, { aciklama: 'geç istek bitmedi' }).catch(() => {});
-    await bekle(() => false, { zamanAsimi: 1600 }).catch(() => {});
-    dogrula(!(await panelAcik(A)), 'kapatılan pencere geç cevapla yeniden açılmamalı');
-    dogrula(!(await p.$('#asAkis .balon:has-text("Yankı: geç cevaplanacak soru")')), 'geç cevap yazılmamalı');
-    // sunucuda yapay zekâ yoksa: hata değil, yerel cevap (uygulama bunu bir saat aklında tutar; bu yüzden en sonda)
-    sunucu.asistan.var = false;
-    await asistanAc(A);
-    await dinlemeBekle(A);
-    await p.click('#asGirdi');
-    await yazGonder(A, 'bugün maç var mı');
     await cevap(A, /^Bunu anlayamadım\./);
-    await yazGonder(A, 'merhaba');
-    await cevap(A, /iyiyim, teşekkür ederim/);
+    await ekran(A, 'asistan-anlamadi');
+    await yazGonder(A, '<b>kalın</b> <img src=x onerror="window.xss=1"> gösterir misin');
+    await cevap(A, /^Bunu anlayamadım\./);
+    dogrula(!(await p.$('#asAkis .balon img, #asAkis .balon .as-metin b')), 'yazılan söz sayfada işlenmemeli');
+    dogrula(!(await p.evaluate(() => window.xss)), 'yazılan sözdeki betik çalışmamalı');
+    const giden = sunucu.istekler.slice(once).filter(k => k.ad === 'asistan' || /başkent|kalın/.test(JSON.stringify(k.govde || '')));
+    dogrula(!giden.length, 'söz telefondan çıkmamalı: ' + giden.map(istekOzeti).join(' | '));
     await pencereKapat(A, 'asPanel');
   });
 
@@ -2293,15 +2133,12 @@ try {
     dogrula(r.kosul && /^Akpınar kontrol noktasına bir kilometre kaldı$/.test(r.kosul.t), '1 km uyarısı okunmadı');
   });
 
-  await adim('B: hesap yokken mesaj ve yapay zekâ cevapları yönlendirir, istek gitmez', async () => {
+  await adim('B: hesap yokken mesaj sözü girişe yönlendirir', async () => {
     await asistanAc(B);
     await dinlemeBekle(B);
     await q.click('#asGirdi');
     await yazGonder(B, 'konvoya mesaj geliyoruz');
     await cevap(B, /^Mesaj için hesabınızla giriş yapın\.$/);
-    await yazGonder(B, 'Türkiye’nin başkenti neresi');
-    await cevap(B, /hesabınızla giriş yapın/);
-    dogrula(sunucu.istekBul({ telefon: 'B', ad: 'asistan' }).length === 0, 'hesapsız telefondan yapay zekâya istek gitmemeli');
   });
 
   // ───── üçüncü telefon: 17 Aralık saat 16.30, güneş ≈17.20'de batar, varış ondan sonradır ─────
@@ -2327,7 +2164,7 @@ try {
     dogrula(/"kr/.test(await r.evaluate(() => sessionStorage.getItem('it_onerG'))), 'kapatılan öneri oturum boyunca hatırlanmalı');
   });
 
-  // ───── dördüncü telefon: hesaplı, yapay zekâ durumu henüz sorulmamış ─────
+  // ───── dördüncü telefon: veri tasarrufu açık ─────
   await adim('E: veri tasarrufunda ses dosyaları kendiliğinden inmez; ▶ yalnız hazır sözleri indirir, inince okur', async () => {
     const E = await telefon('E', { kurulum, hesap: hesapM });
     const r = E.page,
@@ -2352,23 +2189,6 @@ try {
     );
     dogrula(istekler().length === 2 && istekler().every(x => /hazir-/.test(x)), 'veri tasarrufunda model inmemeli: ' + istekler());
     await E.kapat();
-  });
-
-  await adim('D: yapay zekâ durum sorgusu sunucu hatası verirse hata gösterilir, "yapay zekâ yok" diye saklanmaz', async () => {
-    sunucu.asistan.var = true;
-    const D = await telefon('D', { kurulum, hesap: hesapM });
-    const d = D.page;
-    await asistanAc(D);
-    await dinlemeBekle(D);
-    await d.click('#asGirdi');
-    sunucu.ariza({ tur: 'islev', ad: 'asistan', islem: 'durum', durum: 503, govde: { hata: 'Geçici hata' } });
-    await yazGonder(D, 'Türkiye’nin başkenti neresi');
-    await d.waitForFunction(() =>
-      [...document.querySelectorAll('#asAkis .balon:not([data-eski]) .balon-kim')].some(x => x.textContent === 'Cevap alınamadı')
-    );
-    await yazGonder(D, 'Türkiye’nin başkenti neresi');
-    await cevap(D, /^Yankı: Türkiye’nin başkenti neresi$/);
-    dogrula(sunucu.istekBul({ telefon: 'D', ad: 'asistan', islem: 'durum' }).length === 2, 'durum ikinci soruda yeniden sorulmalı');
   });
 
   // ───── son denetimler ─────

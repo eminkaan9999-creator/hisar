@@ -44,15 +44,8 @@ function msjOku() {
 // Sunucudan bir sayfa mesaj satırı (en yeniden geriye 80 satır; alt verilirse o zamandan eskiler); bağlantı yoksa null
 async function msjSayfa(dk, alt) {
   try {
-    const r = await msjIstek(
-      SB +
-        '/rest/v1/konum?select=kanal,veri,t&kanal=like.' +
-        dk +
-        'c*' +
-        (alt ? '&t=lt.' + encodeURIComponent(alt) : '') +
-        '&order=t.desc&limit=80',
-      { headers: { apikey: SBK, Authorization: 'Bearer ' + SBK }, cache: 'no-store' },
-      15000
+    const r = await snIste(
+      'konum?select=kanal,veri,t&kanal=like.' + dk + 'c*' + (alt ? '&t=lt.' + encodeURIComponent(alt) : '') + '&order=t.desc&limit=80'
     );
     if (!r.ok) return null;
     const j = await r.json();
@@ -64,10 +57,7 @@ async function msjSayfa(dk, alt) {
 // Sunucudaki mesaj satırlarının yalnız adları (en yeni 1000; ≈40 KB): {ad: Set, alt: bu zamandan yenisi eksiksiz}; okunamazsa null
 async function msjAdlar(dk) {
   try {
-    const r = await msjIstek(SB + '/rest/v1/konum?select=kanal,t&kanal=like.' + dk + 'c*&order=t.desc&limit=1000', {
-      headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
-      cache: 'no-store'
-    });
+    const r = await snIste('konum?select=kanal,t&kanal=like.' + dk + 'c*&order=t.desc&limit=1000');
     const J = r.ok ? await r.json() : null;
     if (!Array.isArray(J)) return null;
     return {

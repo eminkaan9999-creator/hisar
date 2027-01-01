@@ -312,12 +312,11 @@ await bolum(
       KAR = { kod: 73, sicaklik: -3, kar: 1.5, gorus: 4000 };
     // eski yolun ortasında kar yağıyor, 6 km kuzeyindeki otoyolda hava açık
     d.sunucu.dis.havaNokta.push([ESKI_ENLEM, 33.9, KAR], [OTO_ENLEM, 33.9, {}]);
-    // tablo, yollar ekrana yazıldıktan sonra gelsin
+    // tablo (uygulama açılırken istenir), yollar ekrana yazıldıktan sonra gelsin
     let birak;
-    const bekleyen = new Promise(r => (birak = r)),
-      A = await d.ac('yuruten'),
+    d.sunucu.ariza({ ad: 'havatr', kez: 9, bekle: new Promise(r => (birak = r)) });
+    const A = await d.ac('yuruten'),
       p = A.page;
-    await A.context.route('**/functions/v1/havatr*', async r => (await bekleyen, r.fallback()));
     await hizliKonvoyAc(A, { varis: 'Tepeören' });
     const yerler = () =>
         p.evaluate(

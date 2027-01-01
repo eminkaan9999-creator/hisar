@@ -2,13 +2,15 @@
 //   oto       plan eski yolda, araç otoyoldan gidiyor: hareket ve geçiş saatleri kendiliğinden, YKN'ler otoyola gelir, kalan yol yol
 //             servisininki, fark notta ve raporda, konvoya bir haber, "ROTA DIŞI" iletisi yok
 //   donus     aynı güzergahın dönüşü
-//   kilit     telefon yolda kilitli: iz yalnız arka plan konumlarından gelir; açılınca saatler ve güzergah doğru
-//   kilitli-donus  kilitliyken otoyola girilip eski yola dönülmüş: açılınca araç güzergahta görünür, gidilen yol yine işlenir
-//   kilitli-az     aynısı, eski yola döndükten hemen (1 km) sonra açılmış: yol iki kez sayılmaz
-//   kilitli-durus  "Yola çık"tan önce yakıta gidip gelinmiş, YKN'nin 310 m önünde 10 dk durulmuş, iz seyrek: saatler yine doğru
+//   kilit     telefon yolda kilitli (konum yalnız uygulama ekrandayken gelir): açılınca güzergah yine gidilen yoldur; arada geçilenlerin
+//             saati tahminidir (yk)
+//   kilitli-donus  kilitliyken otoyola girilip eski yola dönülmüş, eski yolda uzakta ya da dönüşten hemen (1 km) sonra açılmış: telefon
+//             bunu bilemez; noktalar yerinde kalır, yol iki kez sayılmaz, kalan yol doğrudur
+//   durus     "Yola çık"tan önce uygulama açıkken yakıta gidip gelinmiş, YKN'nin 310 m önünde 10 dk durulmuş: saatler doğru
 //   yanlis-ilk  duran araçta kilitli telefon açılınca gelen ilk konum 9 km ötede: hareket, geçiş yazılmaz, bildirim gitmez
-//   kilitli-varis  bütün yol kilitli, uygulama park ettikten 45 dk sonra açılıyor: varış saati park edilen an, yol ve fark yine işlenir
-//   elle      elle düzeltilen saat, iz sonradan gelince değişmez; tahmini yazılmış öbür saatler düzelir
+//   kilitli-varis  bütün yol kilitli, uygulama park ettikten 45 dk sonra açılıyor: varış, açıldığı anın saatiyle, tahmini yazılır; hangi
+//             yoldan gelindiği bilinmez, noktalar yerinde kalır
+//   elle      elle düzeltilen saat, kilitliyken geçilen yola yeniden bakılınca da sürerken de değişmez
 //   eski-saat eski sürümün planlanan çizgideki ilerlemeden "kesin" yazdığı yanlış geçiş saatleri izden düzelir (yolda güncellenen telefon)
 //   cekimsiz  sunucuya ulaşılamazken: konvoya haber çekim gelince bir kez gider, komutanın bu arada eklediği durak ezilmez
 //   yakit     yoldan 1,5 km içerideki tesise girip dönmek: güzergaha, nota dokunulmaz
@@ -143,8 +145,6 @@ const gizli = (t, g) =>
     document.dispatchEvent(new Event('visibilitychange'));
   }, g);
 // karo hatasında Leaflet haritasız kalan karoyu işler (cekirdek.mjs BILINEN_HATA): başarısızlık sayılmaz
-/** Kişinin arka plan konumu (Traccar) kimliği */
-const arkaKimlik = (d, t) => 'hisar-' + d.kurulum.kimlik.jeton.slice(0, 24) + '-' + t.hesapKodu;
 const hatasiz = t => {
   const h = t.hatalar().filter(x => !/reading '_fadeAnimated'/.test(x));
   dogrula(!h.length, t.ad + ' sayfa hatası: ' + h.join(' | ').slice(0, 400));
@@ -257,51 +257,60 @@ await bolum(
   'dönüş yönünde de noktalar otoyola gelir, saatler yazılır'
 );
 
-/** Telefon cepte kilitliyken yolculuk: "Yola çık"tan 10 dk sonra hareket edilir, konumu yalnız arka plan uygulaması gönderir (her `adim`
- * metrede); `son` metrede telefon açılır ve son geçiş (sec.gecis) yazılana dek sürülür. sec.izsiz: arka plan uygulaması yok · sec.once:
- * "Yola çık"tan önce gidip gelinen yer · sec.durus: { m, dk } yolda duruş · sec.park: `son` metrede park edilir, telefon bu kadar dakika
- * sonra açılır. Dönen: { t0: hareket anı, an(m): m metresinden geçilen an } */
-async function kilitliSurus(d, t, c, son, sec) {
-  const { izsiz, once, durus, park = 0, adim = 180 } = sec,
-    hiz = 30,
-    izYaz = (q, h, zaman) => d.sunucu.izciKonumYaz(arkaKimlik(d, t), { lat: q[0], lon: q[1], hiz: h, dogruluk: 10, zaman });
-  if (once) {
-    const g = surusCizgisi([c.L[0], once, c.L[0]]),
-      b = (await sayfaSaati(t)) - 25 * 60000;
-    for (let m = 0; m <= g.top; m += adim) izYaz(yolNoktasi(g, m).ll, 15, b + (m / 15) * 1000);
-  }
+/** Telefon cepte kilitliyken yolculuk: "Yola çık"tan 10 dk sonra hareket edilir, kilitliyken konum gelmez; `son` metrede telefon açılır ve
+ * son geçiş (gecis) yazılana dek sürülür. park: `son` metrede park edilir, telefon bu kadar dakika sonra açılır · planda: araç planlanan
+ * yolda görünür, güzergah değişmez. Dönen: { t0: hareket anı, an(m): m metresinden geçilen an, acilis: telefonun açıldığı an } */
+async function kilitliSurus(d, t, c, son, { gecis, park = 0, planda = false }) {
+  const hiz = 30;
   await intikalBaslat(t);
   await ilerlet(t, 20000);
   await gizli(t, true);
   const t0 = (await sayfaSaati(t)) + 10 * 60000,
-    an = m => t0 + (m / hiz) * 1000 + (durus && m > durus.m ? durus.dk * 60000 : 0);
-  if (!izsiz) {
-    for (let dk = 0; dk < 10; dk++) izYaz(c.L[0], 0, t0 - (10 - dk) * 60000);
-    const M = durus ? [durus.m] : [];
-    for (let m = 0; m < son; m += adim) M.push(m);
-    for (const m of M.concat(son).sort((a, b) => a - b)) izYaz(yolNoktasi(c, m).ll, m === son && park ? 0 : hiz, an(m));
-  }
-  await t.konumHatasi(3); // kilitli telefonun kendi konumu gelmez
+    an = m => t0 + (m / hiz) * 1000;
+  await t.konumHatasi(3); // kilitli telefona konum gelmez
   await ilerlet(t, an(son) + park * 60000 - (await sayfaSaati(t)), 20 * 60000);
   await t.konumHatasi(null);
   // açılınca gelen ilk konum yanlış yerdendir: 60 km geride, "25 m doğru" (daha kabasını konum süzgeci bekletir: yanlis-ilk)
-  const q = yolNoktasi(c, son - 60000);
+  const q = yolNoktasi(c, son - 60000),
+    acilis = await sayfaSaati(t);
   await t.konumAyarla(q.ll[0], q.ll[1], { hiz: null, yon: null, dogruluk: 25 });
   await gizli(t, false);
   await ilerlet(t, 3000);
   await uyu(500);
   await bekle(
     async () => {
-      await ilerlet(t, 3000);
+      // bitişe 350 m kala duran araçta varış 5 dakika sonra yazılır (390 varisKosulu): kararlar verilince uzun adımla ilerlenir
+      await ilerlet(t, park && (await sayfaSaati(t)) - acilis > 90000 ? 15000 : 3000);
       const x = yolNoktasi(c, park ? son : son + hiz * (((await sayfaSaati(t)) - an(son)) / 1000));
       await t.konumAyarla(x.ll[0], x.ll[1], { hiz: park ? 0 : hiz, yon: park ? null : x.yon });
-      return (await uyarlandi(t)) && (park ? await olay(t, 4, 'var') : await olay(t, sec.gecis));
+      return (planda || (await uyarlandi(t))) && (park ? await olay(t, 4, 'var') : await olay(t, gecis));
     },
     { zamanAsimi: 40000, aciklama: 'kilitliyken gidilen yol işlenmedi' }
   );
-  const boy = await t.page.evaluate(() => syYon().y);
-  dogrula(Math.abs(boy - c.top) < 2500, 'yeni güzergah ' + Math.round(boy / 1000) + ' km yazıldı, gerçekte ' + Math.round(c.top / 1000));
-  return { t0, an };
+  if (!planda) {
+    const boy = await t.page.evaluate(() => syYon().y);
+    dogrula(Math.abs(boy - c.top) < 2500, 'yeni güzergah ' + Math.round(boy / 1000) + ' km yazıldı, gerçekte ' + Math.round(c.top / 1000));
+  }
+  return { t0, an, acilis };
+}
+/** Kilitliyken geçilenlerin saati tahmini diye işaretli, sırayla, telefonun kilitlendiği (t0 - 10 dk) ve açıldığı an arasında */
+async function tahminiSaatler(t, K, { t0, acilis }) {
+  let son = t0 - 11 * 60000;
+  for (const k of K) {
+    const e = await olay(t, k);
+    dogrula(
+      e && e.yk && e.ts >= son && e.ts <= acilis + 60000,
+      (k ? 'YKN-' + k : 'hareket') + ' saati tahmini ve sırasında değil: ' + JSON.stringify(await olaylar(t))
+    );
+    son = e.ts;
+  }
+}
+/** Gösterilen kalan yol, aracın c üstündeki yerinden varışa kalan mı (`kadar` metre: c'nin sonu) */
+async function kalanDogru(t, c, an, son, fark = 2.5) {
+  const kalan = async () => (c.top - son - 30 * (((await sayfaSaati(t)) - an(son)) / 1000)) / 1000;
+  await bekle(async () => Math.abs((await kalanKm(t)) - (await kalan())) < fark, {
+    aciklama: 'kalan yol ' + (await kalanKm(t)) + ' km gösteriliyor, gerçekte ' + (await kalan()).toFixed(1) + ' km'
+  });
 }
 
 await bolum(
@@ -310,17 +319,16 @@ await bolum(
     const d = await kur(),
       t = await d.ac('kilit'),
       c = OTO_YOL,
-      { t0, an } = await kilitliSurus(d, t, c, 70000, { gecis: 2 }),
+      s = await kilitliSurus(d, t, c, 70000, { gecis: 2 }),
       P = await noktalar(t);
     for (let i = 1; i < 4; i++) dogrula(otoyolda(P[i]), P[i][2] + ' otoyola gelmedi: ' + yer(P[i]));
-    yakinSaat(await olay(t, 0), t0, 60, 'hareket');
-    for (const k of [1, 2]) yakinSaat(await olay(t, k), an(cizgideYer(c, yer(P[k])).m), 45, 'YKN-' + k);
-    dogrula(!(await olaylar(t)).some(e => e.yk), 'saatler tahmini yazılmış: ' + JSON.stringify(await olaylar(t)));
+    await tahminiSaatler(t, [0, 1, 2], s);
+    await kalanDogru(t, c, s.an, 70000);
     dogrula(!iletiler(d, /ROTA DIŞI/).length, '"ROTA DIŞI" iletisi gitti');
     dogrula(/planlanan güzergah dışındaki yoldan/.test(await notMetni(t)), 'notta yol farkı yok');
     hatasiz(t);
   },
-  'telefon kilitliyken gidilen yolun saatleri ve güzergahı arka plan izinden'
+  'telefon kilitliyken otoyola çıkılmış: açılınca güzergah gidilen yol, arada geçilenlerin saati tahmini'
 );
 
 await bolum(
@@ -335,24 +343,14 @@ await bolum(
         t = await d.ac(ne),
         c = OTO_YOL,
         q = yolNoktasi(c, dur).ll,
-        yanlis = yolNoktasi(c, dur + 9000).ll,
-        iz = ([lat, lon], hiz, zaman) => d.sunucu.izciKonumYaz(arkaKimlik(d, t), { lat, lon, hiz, dogruluk: 10, zaman });
+        yanlis = yolNoktasi(c, dur + 9000).ll;
       await intikalBaslat(t);
-      if (dur)
-        await surus(t, c, {
-          dan: 0,
-          a: dur,
-          hiz: 30,
-          adimSn: 20,
-          kadar: async m => (await d.saatEsle(t), iz(yolNoktasi(c, m).ll, 30, await sayfaSaati(t)), false)
-        });
+      if (dur) await surus(t, c, { dan: 0, a: dur, hiz: 30, adimSn: 20, kadar: async () => (await d.saatEsle(t), false) });
       await bekleyis(t, q, { dk: 1 });
       // uzun duruş kendiliğinden mola yazılır: hareket ve geçişlere bakılır
       const gecisler = async () => JSON.stringify((await olaylar(t)).filter(e => e.t !== 'mx')),
         once = await gecisler(),
-        n0 = d.sunucu.bildirimler.length,
-        t0 = await sayfaSaati(t);
-      for (let i = 0; i < 6; i++) iz(q, 0, t0 + i * 20000);
+        n0 = d.sunucu.bildirimler.length;
       await gizli(t, true);
       await t.konumHatasi(3);
       await t.page.clock.fastForward(14 * 60000);
@@ -361,7 +359,6 @@ await bolum(
       await t.konumAyarla(yanlis[0], yanlis[1], { hiz: null, yon: null, dogruluk });
       await gizli(t, false);
       await ilerlet(t, 3000);
-      await uyu(500); // arka plan izi gelsin
       for (let i = 0; i < 25; i++) {
         await t.konumAyarla(q[0], q[1], { hiz: 0, yon: null });
         await ilerlet(t, 3000);
@@ -374,7 +371,7 @@ await bolum(
       const yeni = d.sunucu.bildirimler
         .slice(n0)
         .map(b => b.metin)
-        .filter(x => !/mola|duraklama/.test(x));
+        .filter(x => !/mola|duraklama|konum gelmiyor|Konum güncellemesi yeniden başladı/.test(x)); // kilidin kendi haberleri
       dogrula(!yeni.length, ne + ' duran araçtan bildirim gitti: ' + JSON.stringify(yeni));
       if (!dur) {
         const kalkis = await sayfaSaati(t);
@@ -412,51 +409,59 @@ await bolum(
 // iki kavşak arasında otoyol, öncesi ve sonrası eski yol; eski yola dönülen yer (m)
 const ARA_OTO = surusCizgisi([DOGU, [ESKI_ENLEM, 34.1], [OTO_ENLEM, 34.1], [OTO_ENLEM, 33.7], [ESKI_ENLEM, 33.7], BATI]),
   ARA_DONUS = ARA_OTO.D[4];
-for (const [ad, son, gecilen, ozet] of [
-  ['kilitli-donus', 95000, [1, 2, 3], 'telefon kilitliyken otoyola girip eski yola dönülmüş: açılınca güzergah gidilen yoldur'],
-  ['kilitli-az', ARA_DONUS + 1000, [1, 2], 'eski yola döndükten hemen sonra açılınca da güzergah gidilen yoldur, yol iki kez sayılmaz']
-])
-  await bolum(
-    ad,
-    async kur => {
+await bolum(
+  'kilitli-donus',
+  async kur => {
+    for (const [ne, son, gecilen] of [
+      ['uzakta açıldı', 95000, [1, 2, 3]],
+      ['dönüşten hemen sonra açıldı', ARA_DONUS + 1000, [1, 2]]
+    ]) {
       const d = await kur(),
-        t = await d.ac(ad),
+        t = await d.ac(ne),
         c = ARA_OTO,
-        { t0, an } = await kilitliSurus(d, t, c, son, { gecis: gecilen[gecilen.length - 1] }),
-        P = await noktalar(t);
-      dogrula(
-        [0, 1, 3, 4].every(i => eskide(P[i], i)),
-        'eski yolda geçilen noktalar yerinden oynadı: ' + P.map(yer).join(' | ')
-      );
-      dogrula(otoyolda(P[2]), 'YKN-2 otoyola gelmedi: ' + yer(P[2]));
-      yakinSaat(await olay(t, 0), t0, 60, 'hareket');
-      for (const k of gecilen) yakinSaat(await olay(t, k), an(cizgideYer(c, yer(P[k])).m), 45, 'YKN-' + k);
-      dogrula(!(await olaylar(t)).some(e => e.yk), 'saatler tahmini yazılmış: ' + JSON.stringify(await olaylar(t)));
+        s = await kilitliSurus(d, t, c, son, { gecis: gecilen[gecilen.length - 1], planda: true });
+      await tahminiSaatler(t, [0, ...gecilen], s);
+      await kalanDogru(t, c, s.an, son);
+      // beş dakika daha sürülür: gidilen yola yeniden bakılınca da değişmez
+      const m = son + 30 * (((await sayfaSaati(t)) - s.an(son)) / 1000);
+      await surus(t, c, { dan: m, a: Math.min(m + 9000, c.top - 3000), hiz: 30, adimSn: 15 });
+      const P = await noktalar(t),
+        boy = await t.page.evaluate(() => raporVeri().top / 1000);
+      for (let i = 0; i < P.length; i++) dogrula(eskide(P[i], i), ne + ', ' + P[i][2] + ' yerinden oynadı: ' + yer(P[i]));
+      dogrula(Math.abs(boy - ESKI_BOY) < 1.5, ne + ', güzergah ' + boy.toFixed(1) + ' km oldu, plan ' + ESKI_BOY + ' km');
+      dogrula(!(await uyarlandi(t)) && !(await rapor(t)).length, ne + ', bilinmeyen yol fark diye yazıldı: ' + (await rapor(t)));
+      dogrula(!iletiler(d, /GÜZERGAH DEĞİŞTİ|ROTA DIŞI/).length, ne + ', konvoya gereksiz ileti gitti');
       hatasiz(t);
-    },
-    ozet
-  );
+      await d.kapat();
+    }
+  },
+  'telefon kilitliyken otoyola girip eski yola dönülmüş: noktalar yerinde, yol iki kez sayılmaz, saatler tahmini'
+);
 
 await bolum(
-  'kilitli-durus',
+  'durus',
   async kur => {
     const d = await kur(),
-      t = await d.ac('kilitli-durus'),
+      t = await d.ac('durus'),
       c = OTO_YOL,
-      m1 = cizgideYer(c, [OTO_ENLEM, ESKI_YOL[1][5]]).m,
-      { t0, an } = await kilitliSurus(d, t, c, 70000, {
-        gecis: 2,
-        adim: 1500,
-        once: [ESKI_ENLEM, 34.46],
-        durus: { m: m1 - 310, dk: 10 }
-      }),
+      m1 = cizgideYer(c, [OTO_ENLEM, ESKI_YOL[1][5]]).m - 310,
+      g = surusCizgisi([DOGU, [ESKI_ENLEM, 34.46], DOGU]);
+    // yakıta gidip gelinir (uygulama açık, takip daha başlamadı): hareket saati bu değildir
+    await surus(t, g, { dan: 0, a: g.top, hiz: 15, adimSn: 10 });
+    await bekleyis(t, DOGU, { dk: 1 });
+    await intikalBaslat(t);
+    await bekleyis(t, DOGU, { dk: 9 });
+    const r1 = await surus(t, c, { dan: 0, a: m1, hiz: 30, adimSn: 15 });
+    await bekleyis(t, yolNoktasi(c, m1).ll, { dk: 10 });
+    const r2 = await surus(t, c, { dan: m1, a: 70000, hiz: 30, adimSn: 15 }),
       P = await noktalar(t);
     dogrula(otoyolda(P[1]) && otoyolda(P[2]), 'noktalar otoyola gelmedi: ' + P.map(yer).join(' | '));
-    yakinSaat(await olay(t, 0), t0, 60, 'hareket');
-    for (const k of [1, 2]) yakinSaat(await olay(t, k), an(cizgideYer(c, yer(P[k])).m), 60, 'YKN-' + k);
+    yakinSaat(await olay(t, 0), r1.iz[0].t, 60, 'hareket');
+    for (const k of [1, 2]) yakinSaat(await olay(t, k), hizaAni(c, r2.iz, yer(P[k])), 60, 'YKN-' + k);
+    dogrula(!(await olaylar(t)).some(e => e.yk), 'saatler tahmini yazılmış: ' + JSON.stringify(await olaylar(t)));
     hatasiz(t);
   },
-  'önce yakıta gidip gelen, noktanın az önünde duran, izi seyrek araçta da saatler doğru'
+  'önce yakıta gidip gelen, noktanın az önünde duran araçta da saatler doğru'
 );
 
 await bolum(
@@ -466,16 +471,15 @@ await bolum(
       t = await d.ac('kilitli-varis'),
       c = OTO_YOL,
       son = c.top - 350,
-      { t0, an } = await kilitliSurus(d, t, c, son, { park: 45 }),
+      s = await kilitliSurus(d, t, c, son, { park: 45, planda: true }),
       P = await noktalar(t);
-    for (let i = 1; i < 4; i++) dogrula(otoyolda(P[i]), P[i][2] + ' otoyola gelmedi: ' + yer(P[i]));
-    yakinSaat(await olay(t, 0), t0, 60, 'hareket');
-    for (const k of [1, 2, 3]) yakinSaat(await olay(t, k), an(cizgideYer(c, yer(P[k])).m), 45, 'YKN-' + k);
-    yakinSaat(await olay(t, 4, 'var'), an(son), 60, 'varış');
-    dogrula(!(await olaylar(t)).some(e => e.yk), 'saatler tahmini yazılmış: ' + JSON.stringify(await olaylar(t)));
-    const rp = await rapor(t);
-    dogrula(rp.length === 2 && new RegExp('^Yeni güzergah: ' + Math.round(c.top / 1000) + ' km').test(rp[1]), 'rapor: ' + rp);
-    dogrula(/planlanan güzergah dışındaki yoldan/.test(await notMetni(t)), 'notta yol farkı yok');
+    for (let i = 0; i < P.length; i++) dogrula(eskide(P[i], i), P[i][2] + ' yerinden oynadı: ' + yer(P[i]));
+    await tahminiSaatler(t, [0, 1, 2, 3], s);
+    // park edildiği an bilinmez: uygulamanın açıldığı an, tahmini
+    const varis = await olay(t, 4, 'var');
+    yakinSaat(varis, s.acilis, 60, 'varış');
+    dogrula(varis.yk, 'bilinmeyen varış saati kesin yazılmış: ' + JSON.stringify(varis));
+    dogrula(!(await uyarlandi(t)) && !(await rapor(t)).length, 'bilinmeyen yol fark diye yazıldı: ' + (await rapor(t)));
     dogrula(!iletiler(d, /GÜZERGAH DEĞİŞTİ|ROTA DIŞI/).length, 'varmış araçtan konvoya güzergah haberi gitti');
     // takip kendiliğinden kapanır, saatler kalır
     await bekle(
@@ -487,10 +491,10 @@ await bolum(
       },
       { zamanAsimi: 30000, aciklama: 'varıştan sonra takip kapanmadı' }
     );
-    yakinSaat(await olay(t, 4, 'var'), an(son), 60, 'takip kapanınca varış');
+    dogrula((await olay(t, 4, 'var')).ts === varis.ts, 'takip kapanınca varış saati değişti: ' + hm((await olay(t, 4, 'var')).ts));
     hatasiz(t);
   },
-  'uygulama park ettikten 45 dk sonra açılınca: varış saati park edilen an, gidilen yol ve fark yine yazılır'
+  'uygulama park ettikten 45 dk sonra açılınca: geçişler sırasıyla, varış açıldığı anın saatiyle, hepsi tahmini yazılır'
 );
 
 await bolum(
@@ -499,56 +503,29 @@ await bolum(
     const d = await kur(),
       t = await d.ac('elle'),
       c = OTO_YOL,
-      { t0, an } = await kilitliSurus(d, t, c, 70000, { gecis: 2, izsiz: 1 }),
+      { an } = await kilitliSurus(d, t, c, 70000, { gecis: 2 }),
       e1 = await olay(t, 1);
-    dogrula(e1 && e1.yk, 'iz yokken YKN-1 saati tahmini olmalı: ' + JSON.stringify(await olaylar(t)));
+    dogrula(e1 && e1.yk, 'kilitliyken geçilen YKN-1’in saati tahmini olmalı: ' + JSON.stringify(await olaylar(t)));
     // kullanıcı YKN-1'in saatini düzeltir (gerçek geçişten 3 dk sonrasını yazar)
     const hedef = an(cizgideYer(c, yer((await noktalar(t))[1])).m) + 3 * 60000,
       saat = new Date(hedef).toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' });
     await t.page.evaluate(([ts, v]) => maddeSaatDegis({ id: 'a1gec', key: '1gec', ts }, v), [e1.ts, saat]);
     const elle = (await olay(t, 1)).ts;
     dogrula(Math.abs(elle - hedef) < 60000, 'elle düzeltme yazılmadı: ' + hm(elle) + ', yazılan ' + saat);
-    // arka plan uygulamasının izi sonradan gelir
-    for (let m = 0; m <= 70000; m += 180) {
-      const q = yolNoktasi(c, m).ll;
-      d.sunucu.izciKonumYaz(arkaKimlik(d, t), { lat: q[0], lon: q[1], hiz: 30, dogruluk: 10, zaman: an(m) });
-    }
-    // hiç konumu olmayan kişinin izi en çok 3 dakikada bir sorulur (230 izciSira)
-    await ilerlet(t, 200000);
-    const q = yolNoktasi(c, 70000 + (30 * ((await sayfaSaati(t)) - an(70000))) / 1000);
-    await t.konumAyarla(q.ll[0], q.ll[1], { hiz: 30, yon: q.yon });
+    // altı dakika daha sürülür: gidilen yola 5 dakikada bir yeniden bakılır (393)
+    const m = 70000 + 30 * (((await sayfaSaati(t)) - an(70000)) / 1000);
+    await surus(t, c, { dan: m, a: m + 11000, hiz: 30, adimSn: 15 });
     await t.page.evaluate(() => syIzOku());
-    await uyu(1500);
-    dogrula(!(await olaylar(t)).some(e => e.yk), 'tahmini saatler izden düzelmedi: ' + JSON.stringify(await olaylar(t)));
-    const P = await noktalar(t);
-    yakinSaat(await olay(t, 0), t0, 60, 'hareket');
-    yakinSaat(await olay(t, 2), an(cizgideYer(c, yer(P[2])).m), 45, 'YKN-2');
-    dogrula((await olay(t, 1)).ts === elle, 'elle yazılan saat izden değiştirildi: ' + hm((await olay(t, 1)).ts) + ', yazılan ' + hm(elle));
-    hatasiz(t);
-  },
-  'iz sonradan gelince tahmini saatler düzelir, elle yazılan saat değişmez'
-);
-
-await bolum(
-  'kilitli-izsiz',
-  async kur => {
-    const d = await kur(),
-      t = await d.ac('kilitli-izsiz'),
-      c = OTO_YOL,
-      { an } = await kilitliSurus(d, t, c, 70000, { gecis: 2, izsiz: 1 }),
-      P = await noktalar(t);
-    for (let i = 1; i < 4; i++) dogrula(otoyolda(P[i]), P[i][2] + ' otoyola gelmedi: ' + yer(P[i]));
+    await ilerlet(t, 3000);
+    const E = await olaylar(t);
+    dogrula((await olay(t, 1)).ts === elle, 'elle yazılan saat değiştirildi: ' + hm((await olay(t, 1)).ts) + ', yazılan ' + hm(elle));
     dogrula(
-      (await olaylar(t)).filter(e => e.yk).length > 1,
-      'bilinmeyen saatler tahmini diye işaretlenmemiş: ' + JSON.stringify(await olaylar(t))
+      (await olay(t, 0)).ts < elle && (await olay(t, 2)).ts > elle && (await olay(t, 2)).yk,
+      'öbür saatler elle yazılanla sırasında değil: ' + JSON.stringify(E)
     );
-    const gercek = (c.top - 70000 - 30 * (((await sayfaSaati(t)) - an(70000)) / 1000)) / 1000;
-    await bekle(async () => Math.abs((await kalanKm(t)) - gercek) < 2.5, {
-      aciklama: 'kalan yol ' + (await kalanKm(t)) + ' km gösteriliyor, gerçekte ' + gercek.toFixed(1) + ' km'
-    });
     hatasiz(t);
   },
-  'telefon kilitliydi, arka plan izi de yok: güzergah yine gidilen yola geçer, saatler tahmini yazılır'
+  'elle yazılan saat, kilitliyken geçilen yola yeniden bakılınca da değişmez'
 );
 
 await bolum(
@@ -1034,17 +1011,13 @@ await bolum(
     dogrula(m1.bit, 'molada açılan uygulamada mola bitmedi: ilerleme durdu');
     dogrula(Math.abs(m1.bit - kalkis) < 60000, 'mola bitişi ' + hm(m1.bit) + ', gerçekte ' + hm(kalkis));
     yakinSaat(await olay(t, 2), hizaAni(c, r.iz, yer(ESKI_YOL[2])), 45, 'moladan sonra YKN-2');
-    // ikinci molada telefon cebe konur (kilitli): kalkışı ve geçişi yalnız arka plan izi gösterir
+    // ikinci molada telefon cebe konur (kilitli), araç öyle kalkar: kalkışın ve arada geçilen noktanın saati tahmindir
     await bekleyis(t, yolNoktasi(c, 60000).ll, { dk: 18, adimSn: 60 });
     dogrula((await molalar()).length === 2, 'ikinci duraklama yazılmadı');
     await gizli(t, true);
     const t0 = (await sayfaSaati(t)) + 10 * 60000,
       an = m => t0 + ((m - 60000) / hiz) * 1000,
       son = 84000;
-    for (let m = 60000; m <= son; m += 150) {
-      const q = yolNoktasi(c, m).ll;
-      d.sunucu.izciKonumYaz(arkaKimlik(d, t), { lat: q[0], lon: q[1], hiz, dogruluk: 10, zaman: an(m) });
-    }
     await t.konumHatasi(3);
     await ilerlet(t, an(son) - (await sayfaSaati(t)), 20 * 60000);
     await t.konumHatasi(null);
@@ -1060,9 +1033,11 @@ await bolum(
       },
       { zamanAsimi: 40000, aciklama: 'kilitliyken biten moladan sonra YKN-3 yazılmadı' }
     );
-    const m2 = (await molalar())[1];
-    dogrula(m2.bit && Math.abs(m2.bit - t0) < 60000, 'ikinci molanın bitişi ' + (m2.bit ? hm(m2.bit) : 'yok') + ', gerçekte ' + hm(t0));
-    yakinSaat(await olay(t, 3), an(cizgideYer(c, yer(ESKI_YOL[3])).m), 45, 'YKN-3');
+    const m2 = (await molalar())[1],
+      e3 = await olay(t, 3);
+    dogrula(m2.bit && Math.abs(m2.bit - t0) < 3 * 60000, 'ikinci molanın bitişi ' + (m2.bit ? hm(m2.bit) : 'yok') + ', gerçekte ' + hm(t0));
+    yakinSaat(e3, an(cizgideYer(c, yer(ESKI_YOL[3])).m), 180, 'YKN-3');
+    dogrula(e3.yk && e3.ts > m2.bit, 'kilitliyken geçilen YKN-3’ün saati: ' + JSON.stringify([m2, e3]));
     dogrula(!(await uyarlandi(t)), 'plan yolundan giden araçta güzergah değişti');
     hatasiz(t);
   },

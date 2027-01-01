@@ -1,8 +1,15 @@
 {
-  "kaldirilan": {},
-  "degisen": {
-    "izKapat": "Arka plan takibi penceresi tasarım sistemine göre kuruldu: kapat düğmesi ortak .p-kapat[data-kapat] oldu ve type=\"button\" aldı. Betik artık bağlamıyor; pencere altyapısı kapatır (düğme, perde, geri tuşu, Esc).",
-    "izIdK": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı.",
-    "izUrlK": "type=\"button\" eklendi (TASARIM: her düğme type=button). Düğme hiçbir formun içinde değil; davranış aynı."
-  }
+  "kaldirilan": {
+    "bIzci": "Traccar'a dayanan arka plan takibi kaldırıldı: konum yalnız uygulamadan, şifreli gider. \"Kilitliyken konum\" menü satırı; aynı sözleri arayan \"Şarj tasarrufu\"nu bulur.",
+    "ovIzci": "Traccar'a dayanan arka plan takibi kaldırıldı: konum yalnız uygulamadan, şifreli gider. Kurulum penceresi.",
+    "izKapat": "Kaldırılan \"Kilitliyken konum\" penceresinin parçası (ovIzci). Pencerenin kapat düğmesi.",
+    "izOto": "Kaldırılan \"Kilitliyken konum\" penceresinin parçası (ovIzci). \"Traccar'ı ayarla\" bağlantısı.",
+    "izId": "Kaldırılan \"Kilitliyken konum\" penceresinin parçası (ovIzci). Kopyalanacak kimlik.",
+    "izIdK": "Kaldırılan \"Kilitliyken konum\" penceresinin parçası (ovIzci). Kimliği kopyalayan düğme.",
+    "izUrl": "Kaldırılan \"Kilitliyken konum\" penceresinin parçası (ovIzci). Kopyalanacak adres.",
+    "izUrlK": "Kaldırılan \"Kilitliyken konum\" penceresinin parçası (ovIzci). Adresi kopyalayan düğme.",
+    "izciDur": "Kaldırılan \"Kilitliyken konum\" penceresinin parçası (ovIzci). Son arka plan konumunun yazısı.",
+    "izHava": "Kaldırılan \"Kilitliyken konum\" penceresinin parçası (ovIzci). Sunucunun hava bildirimini anlatan dipnot."
+  },
+  "degisen": {}
 }

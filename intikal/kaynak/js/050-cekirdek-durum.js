@@ -717,7 +717,7 @@ function projeSurekli(ll, ref, from, to, geri = 2000) {
   return sec;
 }
 /* Aracın, ilerlemesine (p) göre yeri. Yan yoldaki noktaya girip aynı yoldan dönen güzergahta iki kol üst üstedir; projeSurekli p'ye yakın olanı,
-   dönüşün başında da gidiş kolunu seçer: arka plandan izlenen araç komutanın ekranında kavşağa dek yerinde sayıyordu (v260). Dönülecek yere
+   dönüşün başında da gidiş kolunu seçer: konumu seyrek gelen araç komutanın ekranında kavşağa dek yerinde sayıyordu (v260). Dönülecek yere
    (yakinM kadar) varılmış ve 150 m'den çok geri gelinmişse araç dönüş kolundadır */
 function projeArac(ll, p) {
   const r = projeSurekli(ll, p);

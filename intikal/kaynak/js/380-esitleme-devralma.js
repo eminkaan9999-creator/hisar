@@ -1,9 +1,8 @@
 // ===== Devralma ve elle işlemler: yedek kaynak, otomatik devralma, "geçildi / varıldı / mola bitti" düğmesi, yolda mola =====
-/* İzlerken görülenler (v260). Yürütenin telefonu kilitliyken hareketi, geçişleri, molanın bittiğini ve varışı o yazamaz; komutanın telefonu
-   bunları arka plandan gelen yerden (230) ve izden okuyup yalnız kendi ekranında ve notunda gösterir. Olay yazılmaz, yayınlanmaz: yürüten
-   telefon açılınca onun yazdığı geçerlidir. v259'da o telefon açılana dek komutanda araç yolun yarısındayken not "henüz intikale
-   başlanmamıştır" diyor, moladan kalkan konvoy "Molada", varan konvoy "0 m · ~10.08 varış" görünüyordu.
-   CS.gorAn { sıra: { ts, yk } }: geçişler (0: hareket) · CS.gorMola { ts, bit }: biten mola · CS.gorKon: konaklama · CS.gorVar: varış anı */
+/* İzlerken görülenler (v260). Yürütenin yayını kesikken geçişleri ve varışı o yazamaz; komutanın telefonu konvoyun yerini öbür araçlardan
+   (yedekKaynak) ilerletirken bunları izden okuyup yalnız kendi ekranında ve notunda gösterir. Olay yazılmaz, yayınlanmaz: yürüten telefon
+   açılınca onun yazdığı geçerlidir.
+   CS.gorAn { sıra: { ts, yk } }: geçişler (0: hareket) · CS.gorVar: varış anı */
 /* Yürütenden yayın geldi (o; olayları EV'dedir; taze: içindeki konum da yeni). Görülenler bir intikalindir; güzergah değişince noktaların
    sırası değişebilir: saatler izden yeniden okunur. Yürüten bir olayı yazdıysa onunki geçerlidir. Telefonunu yeni açmışsa önce izini okur
    (393 syIzBekle): o zamana dek görülen geçişler durur, araç bitişten uzaktaysa görülen varış ancak bir buçuk dakika sonra kalkar */
@@ -11,14 +10,12 @@ function gorYayin(o, taze) {
   const kim = [o.sb, o.y, gzIid()].join('|');
   if (kim !== CS.gorKim) {
     CS.gorKim = kim;
-    CS.gorMola = CS.gorAn = CS.gorKon = null;
-    CS.gorAy = CS.gorVar = 0;
+    CS.gorAn = null;
+    CS.gorVar = 0;
   }
   if (CS.gorPv !== CFG.pv) CS.gorAn = null;
   CS.gorPv = CFG.pv;
   CS.gorBakT = 0;
-  gorKonYaz(o, taze);
-  gorMolaYaz();
   const A = CS.gorAn || {},
     kal = CUM[CUM.length - 1] - prog;
   for (const k in A)
@@ -52,93 +49,11 @@ function izlenenGecis() {
     if (!k) I = null; // iz artık bu hareketten başlar
   }
 }
-/* Moladan kalkış: koşul yürüten telefondakiyle aynıdır (252 molaAyrildi, iki konum üst üste), saat izdendir. Konvoyun yeri (prog) daha
-   ilerletilmeden çağrılır; konaklamada ileri gidilen yol mola yerinden ölçülür. İki konum izde de aranır: araç çoktan yoldayken açılan
-   uygulama, ilk okumada hız daha bilinmediği için 5 dakika "Konaklama" yazıyordu */
-function izlenenMola(ll, t, sp, acc) {
-  const m = yolMola(),
-    yer = m && (m.ll || lastFix);
-  if (!yer) return (CS.gorAy = 0);
-  const p0 = projeSurekli(yer, prog).d,
-    ayrildi = (q, z, s, a) => molaAyrildi(m, hav(yer, q), a, s, q, z, p0),
-    once = CS.gorAy;
-  CS.gorAy = ayrildi(ll, t, sp, acc || 30) ? once || t : 0;
-  let n = 0;
-  const izde = TR.l.some((p, i) => {
-    const o = TR.l[i - 1];
-    if (!o || o[2] <= m.ts) return false;
-    n = ayrildi(p, p[2], hav(o, p) / Math.max(1, (p[2] - o[2]) / 1000), 50) ? n + 1 : 0;
-    return n > 1;
-  });
-  if (!izde && !(once && CS.gorAy && t > once)) return;
-  CS.gorAy = 0;
-  CS.gorMola = { ts: m.ts, bit: Math.max(m.ts + 60000, syKalkti(yer, m.ts) || t) };
-  gorMolaYaz();
-}
-// Görülen kalkış, yayından gelen mola kaydına yazılır (yaz: 0 ise kaldırılır: yürütenin kendi kaydı gelince olay yine duyurulsun)
-function gorMolaYaz(yaz = 1) {
-  const g = CS.gorMola,
-    e = g && EV.find(x => x.t === 'mx' && x.ts === g.ts);
-  if (!e || watchId != null) return;
-  if (!yaz) {
-    if (e.bit === g.bit) delete e.bit;
-  } else if (!e.bit) {
-    e.bit = g.bit;
-    g.e = e; // kalkışı bu telefon gördü (090: duyurulmaz)
-  }
-}
-/* Konaklama: akşam yolda kilitlenen telefon onu da yazamaz. Araç planlanan gecenin yerinde 15 dakikadır (yürüten telefondaki koşul: 450
-   akilliMola) ya da bir yerde geceyi geçirecek kadar (252 geceyiGecirdi) duruyorsa konaklıyordur: komutanda gece yarısından sonra "Konum yok"
-   yazıyor, sabah varış bir gün sonraya atlıyordu. Kaydı EV'de olağan konaklama gibi durur (bant, varış, not); kalkış izlenenMola'dan görülür */
-function izlenenKonak() {
-  if (!uzakYerinde() || !IZ.okT || CS.baskaYol || CS.uzakSon || yolMola() || varisVar() || gorVaris()) return;
-  const an = Date.now(),
-    h = hareketK();
-  if (!h || !lastFix || !R.length || hav(lastFix, R[R.length - 1]) < 3000) return;
-  izYukle();
-  let t = lastFixT;
-  for (let i = TR.l.length - 1; i >= 0 && hav(TR.l[i], lastFix) < 500; i--) t = Math.min(t, TR.l[i][2]);
-  for (const m of EV) if (m.t === 'mx' && m.bit > t) t = m.bit; // yürütenin orada bitirdiği mola ayrı durur
-  if (t < h.ts || an - t < 15 * 60000 || an - t > 24 * 3600e3) return;
-  const e = { k: 0, t: 'mx', ts: t, ll: lastFix.slice(), oto: 1, kon: 1, ilce: molaAdi(lastFix) },
-    k = molaYeriYaz(e, projeArac(lastFix, prog).d);
-  if (konakNoktasi(k) && !konaklandi(k, t)) {
-    if (konakPlanSaat()) e.kalk = konakOneri(t);
-  } else if (!geceyiGecirdi(t, an)) return;
-  EV.push((CS.gorKon = e));
-  render(false);
-  kmtYaz();
-}
-setInterval(izlenenKonak, 60000);
-/* Görülen konaklama, yeni yayının olaylarına yeniden konur; yürütenin o geceye ait kendi kaydı gelince ya da takip durdurulunca kalkar. Telefonunu
-   yolda açan yürüten kaydını birazdan yazar: o zamana dek araç oradan ayrılmış görünür */
-function gorKonYaz(o, taze) {
-  const g = CS.gorKon,
-    an = Date.now(),
-    b = CS.gorMola && g && CS.gorMola.ts === g.ts ? CS.gorMola.bit : 0;
-  if (!g) return;
-  EV = EV.filter(e => e !== g); // yedek kaynaktan gelen yayına bu telefonun olayları eklenir (090)
-  if (o.son || EV.some(e => e.t === 'mx' && (e.bit || an) > g.ts && e.ts < (b || an))) return (CS.gorKon = null);
-  if (taze && !b && o.ll && hav(o.ll, g.ll) > 2000)
-    CS.gorMola = { ts: g.ts, bit: Math.max(g.ts + 60000, syKalkti(g.ll, g.ts) || lastFixT) };
-  EV.push(g);
-}
 // Varış: koşul yürüten telefondakiyle aynıdır (390 varisKosulu), saat izdendir
 function izlenenVaris() {
   if (!gecilen.has(0) || CUM[CUM.length - 1] - prog >= yakinM()) return;
   const g = syVarisSaati();
   if (bitisteMi() || (g && !yolMola() && lastFixT - g.ts > 300000)) CS.gorVar = g ? g.ts : CS.gorVar || lastFixT;
-}
-/* Vardıktan sonra araçla başka yere gidildiyse (sürücü evine; telefonu hâlâ kilitli) o yol intikalin değildir: izlenmez, çizilmez, araç bitişte
-   kalır. Bu telefon sonradan açıldıysa varış izdedir (393). ll: aracın şimdiki yeri. Dönüş: { ll: bitiş, t: oradaki son an }, yoksa null */
-function gorAyrildi(ll) {
-  const son = R[R.length - 1];
-  if (!son || varisVar() || hav(ll, son) < Math.max(1500, yakinM())) return null;
-  const g = gorVaris() ? { ts: CS.gorVar, cik: lastFixT } : syIzdeVaris();
-  if (!g) return null;
-  CS.gorVar = g.ts;
-  izKes(g.cik);
-  return { ll: son.slice(), t: g.cik };
 }
 /* Varışı yazılmış intikalin bittiği an: aracın varıştan sonra bitişte görüldüğü son an. Sonrası intikalin değildir (sürücü araçla evine,
    alışverişe gider): komutanda izlenmez, çizilmez; yürütenin izine ve son yayınına girmez (v260). Varış yazılmadıysa 0 */
@@ -164,19 +79,11 @@ function gorVaris() {
 function gorMadde() {
   if (watchId != null || !CS.izle || CS.baskaYol) return [];
   const E = Object.entries(CS.gorAn || {}).map(([k, g]) => ({ k: +k, t: 'gec', ts: g.ts })),
-    v = gorVaris(),
-    g = CS.gorMola,
-    m = g && EV.find(x => x.t === 'mx' && x.ts === g.ts),
-    b = m && 'me' + m.ts,
-    n = EV.includes(CS.gorKon) && CS.gorKon;
+    v = gorVaris();
   if (v) E.push({ k: last(), t: 'var', ts: v });
-  const L_ = E.filter(
+  return E.filter(
     e => e.k > 0 && !SIL.includes(e.k + e.t) && !IT.some(i => i.key === e.k + e.t) && !EV.some(x => x.k === e.k && x.t === e.t)
   ).map(e => ({ id: 'a' + e.k + e.t + e.ts, ts: e.ts, txt: evCumle(e), key: e.k + e.t }));
-  if (n) L_.push({ id: 'mb' + n.ts, ts: n.ts, key: '', txt: molaBasCumle(n) });
-  if (b && m.bit && !m.notta && molaNotta(m, hareketK()) && !SIL.includes(b) && !IT.some(i => i.id === b))
-    L_.push({ id: b, ts: m.bit, key: '', txt: molaBitCumle(m) });
-  return L_;
 }
 /* Yedek kaynak (R2-30): izlenen yayın 3 dakikadır gelmiyorsa ya da yayıncının konumu donmuşsa (GPS'i kesik, 090 anaDonuk), konvoya araç
    olarak katılmış telefonların konumu görüntüyü sürdürür. Adaylar: güzergaha 3 km içinde, son 2 dakikada konum vermiş konvoy araçları (duranlar
@@ -189,7 +96,6 @@ function yedekKaynak() {
   const an = Date.now();
   if (!gecilen.has(0) || varisVar() || yolMola()) return;
   if (CS.yayinAlT && an - CS.yayinAlT < 3 * 60000 && !CS.anaDonuk) return;
-  if (izYas(IZ.t) < 3 * 60000 || uzakDurur()) return; // ana aracın yeri arka plan konumundan geliyor ya da araç duruyor (230)
   const b = CS.taban || {},
     sinir = 15000 + 35 * Math.max(0, (an - (b.al || an)) / 1000);
   const A = [];
@@ -245,8 +151,7 @@ async function odKontrol() {
     if (!OD.hizT || an - OD.hizT < 90000) return;
     if (!CS.yayinAlT || !gecilen.has(0) || varisVar() || gorVaris()) return;
     // yayının yaşı sunucu saatindendir: saati ileri olan telefon süren yayını eski sanıp takibi almasın, yeni yayın da 3 dk gelmemiş olmalı
-    // IZ.t: telefonu kilitli, arka plan konumu geliyor; araç duruyorsa o da uyur (230 uzakDurur), konvoy oradan ayrılmadıysa (632)
-    if (an - Math.max(CS.yayinAlT, CS.yayinGelT || 0) < 3 * 60000 || izYas(IZ.t) < 3 * 60000 || (uzakDurur() && !gkAnaSustu())) return;
+    if (an - Math.max(CS.yayinAlT, CS.yayinGelT || 0) < 3 * 60000) return;
     /* Yedek kaynak ekrandayken prog konvoydaki bir araçla ilerler: ana aracın kendi son yeri (090'ın tahmini gibi en çok beş dakika son
        hızıyla) sayılır. İki araç katılmışken telefonu susan ana aracın takibini çoğu kez kimse devralmıyordu (v271) */
     const y = CS.yedekT && CS.anaT,
@@ -256,7 +161,7 @@ async function odKontrol() {
     if (r.off > 3000 || r.d < son + 1500 || OD.soru) return;
     if (m) {
       const bekleyen = o =>
-        o.ll && o.tur !== 'kisi' && (an - o.t < 10 * 60000 || izUyur(o)) && !(o.sp > 1.5) && hav(o.ll, m.ll || pointAt(prog)) < 1500;
+        o.ll && o.tur !== 'kisi' && (an - o.t < 10 * 60000 || gkUyur(o)) && !kdGider(o) && hav(o.ll, m.ll || pointAt(prog)) < 1500;
       if (konakUykusu() || OD.mola === m.ts || AR.L.some(bekleyen)) return;
       OD.mola = m.ts;
       OD.soru = 1;

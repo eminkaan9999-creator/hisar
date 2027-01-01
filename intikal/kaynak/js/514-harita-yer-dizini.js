@@ -718,6 +718,8 @@ function koordOku(q) {
       return { ll, ad: mgrs ? mg : on, alt: [mgrs ? on : mg, ilceTam(ll, 60000)].filter(Boolean).join(' · ') };
     };
   if (s.length < 5) return null;
+  const pay = /Konum: (-?\d{1,2}\.\d{5}), (-?\d{1,3}\.\d{5})(?!\d)/.exec(s); // uygulamadan paylaşılan yol tarifi yazısı (510 ytPaylas)
+  if (pay) return tamam(+pay[1], +pay[2]);
   // Google bağlantısında yerin kendisi (!3d…!4d…), haritanın ortasından (@…) önce gelir
   let m =
     /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/.exec(s) ||

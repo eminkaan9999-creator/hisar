@@ -1,6 +1,6 @@
 // ===== Konvoya araç olarak katılma (tek link), ana ekrandaki araç kartı ve konvoy özeti, haritadaki araç işaretleri =====
 // AR.L: konvoydaki öbür araçların son satırları (v<hesap kodu>); _d (güzergahta konum), _rel (bana göre), _dis (rota dışı),
-// _kopuk (10 dk konum yok), _ia (konum, zaman ve hız arka plan konumundan: 230 izArkaKat) alanlarını başka alanlar da okur.
+// _kopuk (10 dk konum yok) alanlarını başka alanlar da okur.
 const AR = {
   w: null,
   son: 0,
@@ -16,8 +16,8 @@ const AR = {
   planL: []
 };
 const AR_EK = () => MSJ_EK + 'v';
-// davet linkiyle (…#a=<kod>.arac) açılan telefon araç rolüne geçer
-if (KISA && /\.arac$/.test(KISA)) store.set('it_rol', 'arac');
+// davet linkiyle (…#arac; v271'e kadar …#a=<kod>.arac) açılan telefon araç rolüne geçer
+if (/(?:^|\.)arac$/.test(KISA || CAGRI)) store.set('it_rol', 'arac');
 const aracRol = () => store.get('it_rol') === 'arac';
 // Kurulumun kısa kodu (izleme ve davet linkleri bununla kurulur); kısa linkle kurulmamışsa null
 function kisaKod() {
@@ -25,18 +25,9 @@ function kisaKod() {
   const m = /^([0-9a-f]{8}\.[A-Za-z0-9_-]{16,})/.exec(h);
   return m ? m[1] : null;
 }
-// Konvoya araç olarak katılma linkini paylaşır
+// Konvoya araç olarak katılma linkini paylaşır (290)
 function aracDavet() {
-  const k = kisaKod();
-  if (!k) {
-    toast('Davet linki yalnız kısa linkle kurulan telefonda üretilir; kurulumu kurucunun kısa linkiyle açın');
-    return;
-  }
-  const url = location.origin + location.pathname + '#a=' + k + '.arac';
-  paylas(
-    'HİSAR İntikal Takip – konvoya araç olarak katılma linki.\nLinki açın, ana ekrana ekleyin, hesabınızla girip aracınızın plakasını seçin:\n' +
-      url
-  );
+  davetPaylas('konvoya araç olarak katılma', 'arac', 'aracınızın plakasını seçin');
 }
 // Planın araçları (plaka, komutan, telefon, tip): bilgi notundaki araç listesi; eski biçimli notta (v214 öncesi) konvoy ve
 // artçı komutanı metnindeki "Plaka:" satırları
@@ -58,6 +49,22 @@ function konvoyAraclari() {
         L_.push({ plaka: pl, kom: b.split('\n')[0].trim(), tel: ((/Telefon:\s*(.+)/.exec(b) || [])[1] || '').trim(), tip: '' });
     });
   return L_;
+}
+/* Davetle gelen telefonda araç penceresi kendiliğinden açılır: açılışta (aşağıda) ya da girişten sonra (180 hesapAcildi). Önce güzergahın son
+   hâli okunur (150): yeni kurulan intikalin araçları listede olsun. Başka pencere açıksa kart "Aracınızı seçin" diye bekler */
+async function aracDavetSor() {
+  const bos = () =>
+    watchId == null &&
+    aracRol() &&
+    hesapVar() &&
+    !store.get('it_aracAktif') &&
+    !store.get('it_arac') &&
+    !document.querySelector('.ov.open');
+  if (!bos()) return;
+  try {
+    await Promise.race([gzOku(), new Promise(r => setTimeout(r, 4000))]);
+  } catch (_) {}
+  if (bos()) aracSecAc();
 }
 // "Bu telefon bir araçta" penceresini açar: plandaki araçlar listelenir, kayıtlı bilgiler doldurulur
 function aracSecAc() {
@@ -169,8 +176,14 @@ function aracKaydet() {
     store.set('it_aracBas', Date.now());
     aracBasla();
   }
-  setTimeout(() => {
-    if (!izinGerekmez() && !gorevIzin() && !(store.get('it_gorev') || {}).durum) gorevAc();
+  setTimeout(async () => {
+    const sor = () => !izinGerekmez() && !gorevIzin() && !(store.get('it_gorev') || {}).durum;
+    // hızlı konvoyun güzergahı bu telefona daha inmediyse izin isteniyor sanılmasın: önce son hâli okunur (150)
+    if (sor() && Date.now() - GZ.okunduT > 20000)
+      try {
+        await Promise.race([gzOku(), new Promise(r => setTimeout(r, 4000))]);
+      } catch (_) {}
+    if (sor()) gorevAc();
   }, 900);
 }
 /* Uygulama yeniden açılınca ya da hesaba girilince araç konvoydaki yerine döner. Dönülmez: intikal araç katıldıktan sonra varmışsa ya da son
@@ -249,6 +262,7 @@ async function aracBasla(ileti) {
   if (!CS.izle) izlemeBaslat(true);
   aracKart();
   toast(ileti || 'Konvoya araç olarak katıldınız');
+  ekranSozu(); // 391
 }
 setInterval(() => {
   try {
@@ -356,12 +370,7 @@ function aracAyril(donus) {
   } catch (_) {}
   AR.w = null;
   AR.vardi = 0;
-  try {
-    if (watchId == null && !(typeof CK !== 'undefined' && CK.w != null) && wake && !wake.released) {
-      wake.release();
-      wake = null;
-    }
-  } catch (_) {}
+  ekranAcikTut();
   store.set('it_aracAktif', 0);
   store.set('it_ayrilBekle', 1);
   if (CS.izle && !gzIzlenir()) izlemeBit(); // yolda konvoy yok: katılınca açılan izleme de biter (560)
@@ -407,7 +416,7 @@ async function aracGonder(ayril) {
     kom: a.kom || '',
     tel: a.tel || '',
     ll: AR.ll || null,
-    sp: yas > 30000 ? 0 : AR.sp,
+    ...hizAlani(AR.ft, AR.sp),
     acc: AR.acc,
     hd: AR.hd == null ? null : AR.hd,
     t: yas > 60000 && !ayril ? AR.ft : an,
@@ -415,8 +424,7 @@ async function aracGonder(ayril) {
     dur0: AR.dur0 || 0,
     yt: an,
     ayril: !!ayril,
-    yk: ayril ? undefined : ykOzetGuvenli(),
-    ia: await izciKisiAnahtar()
+    yk: ayril ? undefined : ykOzetGuvenli()
   });
   if (ok) CS.vYt = an;
   // araç kartı konumun gerçekten gittiğini (son 1 dakikada) gösterir; çekim yoksa "gönderilemiyor" der
@@ -517,7 +525,7 @@ function aracKartTik(e) {
   else if (is === 'gorev') gorevAc();
   else if (is === 'link') {
     const a_ = store.get('it_arac') || {};
-    izlemeLinkiPaylas(kimBilgi().c, a_.plaka, a_.varis);
+    izlemeLinkiPaylas(kimBilgi().c);
   } else if (is === 'ana') {
     // ileti rolü (benimRol, 190) her çağrıda it_rol'den okunur; ayrıca yenilenecek bir şey yok
     store.set('it_rol', '');
@@ -561,10 +569,7 @@ async function araclarOku() {
       AR.okundu = true;
       return;
     }
-    const r = await fetch(SB + '/rest/v1/konum?select=veri,t&kanal=like.' + k.kanal + AR_EK() + '*', {
-      headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
-      cache: 'no-store'
-    });
+    const r = await snIste('konum?select=veri,t&kanal=like.' + k.kanal + AR_EK() + '*');
     if (!r.ok) throw new Error('okunamadı');
     const X = await r.json(),
       H = [],
@@ -581,21 +586,30 @@ async function araclarOku() {
     }
     H.push(...gkOnceki(G)); // sesi kesilen önceki yürüten (632)
     H.sort(aracSira);
-    // satırı bayatlamış kişi/aracın arka plan (Traccar) konumu daha yeniyse o kullanılır; 6 saat sınırı yenisinden (230)
-    await izArkaIlk(H);
-    AR.L = izArkaListe(H);
+    AR.L = aracListe(H);
     if (gecilen.has(0)) nbKatilan(); // not açılmasa da saklanır (060)
     AR.okundu = true;
     AR.okT = Date.now();
     AR.hata = false;
     aracCiz();
-    izArkaOku(H);
   } catch (_) {
     AR.hata = true;
     if (pencereAcikMi('ovKd')) kdCiz();
   } finally {
     AR.yuk = false;
   }
+}
+/* Listede kalan satırlar: son 6 saatin. Konvoy konaklarken (252) telefonlar uyur: araçlar planlanan kalkıştan 3 saat sonrasına dek durur ki
+   sabah eksik araç fark edilsin. Bu intikal kurulmadan (iid; planı yoksa hareketinden 2 saat) önce yazılmış satır önceki intikalindir: sabah
+   gelen araçlar öğleden sonraki konvoyda "konum yok" diye görünüyordu (v259) */
+function aracListe(H) {
+  const alt = Date.now() - 6 * 3600e3,
+    k = konakSon(3 * 3600e3),
+    s = k ? Math.min(alt, k.ts - 3600e3) : alt,
+    c = hareketK(),
+    // saati ileri bir telefonda kurulmuş intikalin kimliği gelecektedir: araçların hepsi listeden düşmesin
+    ilk = gzIid() && gzIid() < Date.now() ? gzIid() - 60000 : c ? c.ts - 2 * 3600e3 : 0;
+  return (H || []).filter(o => o.t > s && (o.t > ilk || o.tur === 'kisi' || o.tur === 'bagimsiz'));
 }
 // İki nokta arasındaki yön (derece, kuzeyden saat yönünde)
 function aracYon(a, b) {
@@ -635,26 +649,22 @@ function aracIsaretKur(M) {
   el.innerHTML =
     '<i>' +
     ik('yon') +
-    '</i><b class="arac-plaka"></b><span class="rozet arac-hiz" hidden></span><span class="rozet vurgu arac-grup" hidden></span>' +
-    '<span class="arac-arka" hidden>' +
-    ik('kilit') +
-    '</span>';
+    '</i><b class="arac-plaka"></b><span class="rozet arac-hiz" hidden></span><span class="rozet vurgu arac-grup" hidden></span>';
   M.el = el;
   M.svg = el.querySelector('svg');
   M.use = el.querySelector('use');
   M.plaka = el.querySelector('.arac-plaka');
   M.hizEl = el.querySelector('.arac-hiz');
   M.grupEl = el.querySelector('.arac-grup');
-  M.arkaEl = el.querySelector('.arac-arka');
   return el;
 }
 // İşareti aracın son durumuna getirir: üstten görünüşü (tipi belliyse), yoksa yön oku (yürürken) ya da tip simgesi, soluk (bayat), alarm (rota dışı / kopuk),
-// seçili, sınırı aşan hız rozeti, kilit (konum arka plandan: telefon kilitli). Yalnız değişen öznitelik yazılır.
+// seçili, sınırı aşan hız rozeti. Yalnız değişen öznitelik yazılır.
 function aracIsaretYaz(M) {
   const o = M.o,
     el = M.el;
   if (!o || !el) return;
-  const eski = (Date.now() - o.t) / 60000 > 5 && !izUyur(o),
+  const eski = (Date.now() - o.t) / 60000 > 5,
     yuru = M.hareket && M.hd != null,
     u = o.tur === 'kisi' ? '' : aracUst(o.tip), // tipi belli araç üstten görünüşüyle, son yönüne dönük
     simge = u ? 'u-' + u : 'i-' + (yuru ? 'yon' : aracTipIk(o.tip, o.tur));
@@ -679,13 +689,6 @@ function aracIsaretYaz(M) {
     hizli = typeof HIK !== 'undefined' && !eski && kmh > HIK.lim + 3;
   yaz(M.hizEl, hizli ? kmh : '');
   gizle(M.hizEl, !hizli);
-  const arka = o._ia ? 'Son konum (arka plan): saat ' + hm(o.t) : '';
-  gizle(M.arkaEl, !arka);
-  if (M.arka !== arka) {
-    M.arka = arka;
-    if (arka) el.title = arka;
-    else el.removeAttribute('title');
-  }
 }
 // Üst üste binen işaretler: yakın yakınlaştırmada yana açılır, uzakta tek işarette toplanır ("+N"; dokununca yaklaşır)
 function aracYayil() {
@@ -779,7 +782,7 @@ function aracSay(L_) {
 function aracVardi(o, d) {
   if (!R.length || o.tur === 'bagimsiz' || o.tur === 'kisi' || !gecilen.has(0)) return false;
   const kal = CUM[CUM.length - 1] - d;
-  return kal < 300 || (kal < yakinM() && (!(o.sp > 1.5) || Date.now() - o.t > 10 * 60000));
+  return kal < 300 || (kal < yakinM() && (!kdGider(o) || Date.now() - o.t > 10 * 60000));
 }
 // Konvoyun güzergah üstündeki uzunluğu ve 5 km'den çok açılan aralıklar (yaya, bağımsız görev ve kopuk araçlar sayılmaz)
 function konvoyUzunluk() {
@@ -807,7 +810,7 @@ function konvoyUzunluk() {
   }
   return { uz, n: V.length, bas: V[V.length - 1].ad, son: V[0].ad, kop };
 }
-/* Araçtan 10 dakikadır konum gelmiyor mu ("Konum yok"). Konaklayan (252), varan, duran ve moladaki aracın telefonu uyur: susmuş sayılmaz;
+/* Araçtan 10 dakikadır konum gelmiyor mu ("Konum yok"). Konaklayan (252), varan ve moladaki aracın telefonu uyur: susmuş sayılmaz;
    konvoy oradan ayrıldıysa uyku sayılmaz (632). Geride kaldığı haber verilmiş aracın uyuyan telefonu ise yeni bir haber değildir */
 function aracSustu(o) {
   return Date.now() - o.t > 10 * 60000 && !aracKonakta(o) && !o._var && (!gkUyur(o) || (gkAyrildi(o) && !gkVar(o, 'g')));
@@ -828,14 +831,12 @@ function aracCiz() {
     let rel = '',
       off = 1e12;
     o._d = null;
-    o._uy = false;
     try {
       kdDurTakip(o);
       const r_ = projeKonvoy(o.ll);
       o._off = off = r_.off;
       if (r_.off < 20000) {
         o._d = r_.d;
-        o._uy = gkUykuda(o);
         const f = gkFark(r_.d, o, true);
         // geçmişte kalan intikale uzaklık yazılmaz (155)
         rel = gkYazi(
@@ -977,6 +978,6 @@ setTimeout(() => {
   aracKart();
   if (watchId != null) return;
   if (aracRol() && store.get('it_aracAktif')) aracSurdur();
-  else if (aracRol() && store.get('it_hesap') && !store.get('it_arac') && !pencereAcikMi('ovArac')) aracSecAc();
+  else aracDavetSor();
 }, 4000);
 setTimeout(aracKart, 9000);

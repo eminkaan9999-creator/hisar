@@ -227,29 +227,14 @@ function havaSayi(v) {
 async function metarEkle(ll) {
   if (!ll || !HAVA || !HAVA.l[0]) return;
   if (!MET.m || Date.now() - MET.t > 30 * 60000 || (MET.ll && hav(MET.ll, ll) > 60000)) {
-    if (GUV) {
-      /* güvenli mod: en yakın meydan, konum göndermeden Türkiye geneli tablodan (235) */
-      const j = await havaTablo(),
-        y = j && htrMeydan(j, ll);
-      if (y) {
-        MET.m = y;
-        MET.t = Date.now();
-        MET.ll = ll.slice();
-      }
-    } else
-      try {
-        const r = await fetch(SB + '/functions/v1/hava?lat=' + ll[0].toFixed(3) + '&lon=' + ll[1].toFixed(3), {
-          headers: { apikey: SBK, Authorization: 'Bearer ' + SBK }
-        });
-        if (r.ok) {
-          const j = await r.json();
-          if (j && j.ist) {
-            MET.m = j;
-            MET.t = Date.now();
-            MET.ll = ll.slice();
-          }
-        }
-      } catch (_) {}
+    // en yakın meydan, konum göndermeden Türkiye geneli tablodan (235)
+    const j = await havaTablo(),
+      y = j && htrMeydan(j, ll);
+    if (y) {
+      MET.m = y;
+      MET.t = Date.now();
+      MET.ll = ll.slice();
+    }
   }
   const m = MET.m;
   if (!m || !m.ist) return;
@@ -625,4 +610,8 @@ setInterval(() => {
   gunIsikGuncel();
   hzcGetir(false);
 }, 60000);
+// Yolda ya da izlerken uygulama öne gelince hava hemen yenilenir
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && (watchId != null || CS.izle)) setTimeout(() => havaGetir(Date.now() - havaT > 2 * 60000), 3000);
+});
 havaYaz();

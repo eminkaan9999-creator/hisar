@@ -1,11 +1,13 @@
-/* ===== Güvenli mod (v224/v225): varsayılan açık =====
-   Sayfanın başındaki betik (sablon.html) window.GUV'u it_guvMod'dan okur, <html>'e "guv" sınıfını koyar, tarayıcı engelini (CSP) ve
-   istek bekçisini kurar. Açıkken uygulama yalnız kendi sitesiyle (harita-tr dahil), kendi sunucusuyla (şifreli veri) ve doğal sesin
-   dosyalarının indiği depomuzla (raw.githubusercontent.com, 162; bir kez, okunan söz gönderilmez) konuşur: harita firmalarına,
-   hava/adres/yol servislerine ve bildirim aracısına (ntfy) istek gitmez. Hava ve yol durumu konum göndermeden Türkiye geneli tablodan gelir
-   (235). Arama (514), yol tarifi (515) ve yer listesi (516) telefonda çalışır; harita kendi sitemizin Türkiye paketinden gelir (030
-   vkStilU/trIstek, 460 otoIndirG, sw.js trGetir). Menü → Ayarlar → Güvenli mod ile her telefonda ayrı açılıp kapatılır (560). */
-const GUV = !!window.GUV;
+/* ===== Güvenli mod (v224, v272'den beri hep açık) =====
+   Uygulama yalnız kendi sitesiyle (harita-tr dahil), kendi veri sunucusuyla (şifreli veri, js/015) ve doğal sesin dosyalarının indiği kendi
+   depomuzla (162; bir kez, okunan söz gönderilmez) konuşur. Harita firmalarına, hava, adres ve yol servislerine istek gitmez: tarayıcının
+   engelini (CSP) ve istek bekçisini sayfanın başındaki betik kurar (sablon.html). Hava ve yol durumu konum göndermeden Türkiye geneli tablodan
+   gelir (235). Arama (514), yol tarifi (515) ve yer listesi (516) telefonda çalışır; harita kendi sitemizin Türkiye paketinden gelir (030
+   vkStilU/trIstek, 460 otoIndirG, sw.js trGetir).
+   GUV false yalnız sınamadadır (window.__GUV_KAPALI): dış servislerin taklidiyle çalışan eski yollar oradan denenir.
+   KAPALI: kapalı intikal, hiçbir istek çıkmaz (016). */
+const GUV = !!window.GUV,
+  KAPALI = !!window.KAPALI;
 /* güvenli modda Türkiye haritasının kökü: parçalar, yazı tipleri ve simgeler bu uygulamanın kendi sitesinden (harita-tr/) gelir.
    Stil dosyaları (harita/*_g.json) sahte bir kök kullanır; MapLibre istekleri 030 trIstek ile buraya çevrilir. */
 const TR_TABAN = new URL('harita-tr/', location.href).href,

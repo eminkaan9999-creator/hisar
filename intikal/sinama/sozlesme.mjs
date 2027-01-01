@@ -14,6 +14,8 @@
 //     ya da betiğin ürettiği bir şablonda (id="x") var mı?
 //  3. Gövdede aynı kimlik iki kez geçiyor mu?
 //  4. Gövdede ya da şablonlarda kullanılan ama hiçbir CSS kuralı olmayan sınıflar (uyarı; --dok ile tam liste).
+//  5. Veri sunucusunun adresi yalnız js/015, sw.js ve sablon.html'de mi; kaynağa yeni bir yabancı adres girdi mi (v272: konum, mesaj ve
+//     hesap kendi sunucumuzdan başka yere gitmez)?
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -148,6 +150,25 @@ if (fs.existsSync(TABAN)) {
   for (const id of Object.keys(kaldirilan)) if (aranan.has(id) && !sabit.has(id) && !uretilen.has(id)) hata.push('kaldırıldı denmiş ama betik hâlâ arıyor: #' + id + ' ← ' + [...aranan.get(id)].join(', '));
 } else uyari.push('taban dosyası yok (sinama/sozlesme-taban.json): --kaydet ile oluşturun');
 for (const [id, d] of aranan) if (!sabit.has(id) && !uretilen.has(id) && !nesneKimlik.has(id) && !disarida.has(id)) hata.push('betik arıyor ama yok: #' + id + ' ← ' + [...d].slice(0, 4).join(', '));
+// adresler (v272): veri sunucusuna istek yalnız js/015'ten çıkar; yabancı adres listesi büyümez
+{
+  // sinama: dış dünyanın taklidiyle çalışan "normal mod" (telefonda kapalıdır, sablon.html GUV) · kaynak: haritanın kaynak yazısındaki link
+  const TANIDIK = {
+    'hisar.yerel': 'telefondaki depo anahtarı', 'raw.githubusercontent.com': 'doğal ses dosyaları', 'www.openstreetmap.org': 'kaynak', 'overturemaps.org': 'kaynak',
+    'openfreemap.org': 'kaynak', 'openmaptiles.org': 'kaynak', 'www.esri.com': 'kaynak', 'tiles.openfreemap.org': 'depo anahtarı (sw.js)', 'server.arcgisonline.com': 'sinama', 'tile.openstreetmap.org': 'sinama', 'basemaps.cartocdn.com': 'sinama', 'nominatim.openstreetmap.org': 'sinama',
+    'photon.komoot.io': 'sinama', 'router.project-osrm.org': 'sinama', 'api.open-meteo.com': 'sinama', 'ntfy.sh': 'sinama', 'www.google.com': 'sinama', 'maps.google.com': 'sinama'
+  };
+  const SUNUCU = /functions\/v1|rest\/v1|https:\/\/[a-z0-9.-]*(?:supabase\.co|hisar2024\.com)/;
+  const YER = ['js/015-cekirdek-sunucu.js', 'sablon.html', 'sw.js'];
+  const sw = path.join(KOK, 'sw.js');
+  const D = [...liste('js', '.js').map(f => ['js/' + f, oku('js', f)]), ...liste('html', '.html').map(f => ['html/' + f, oku('html', f)]), ['sablon.html', oku('sablon.html')]];
+  if (fs.existsSync(sw)) D.push(['sw.js', fs.readFileSync(sw, 'utf8')]);
+  for (const [f, t] of D) {
+    if (!YER.includes(f) && SUNUCU.test(t)) hata.push('veri sunucusunun adresi ' + f + ' içinde: istek js/015 snIste ile yapılır');
+    for (const m of t.matchAll(/\b(?:https?|wss?):\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/g))
+      if (!TANIDIK[m[1]] && !/(?:^|\.)(?:supabase\.co|hisar2024\.com)$/.test(m[1]) && m[1] !== 'www.w3.org') hata.push('yeni yabancı adres: ' + m[1] + ' ← ' + f);
+  }
+}
 // sınıflar: CSS'te kuralı olmayanlar
 const KUTUPHANE = /^(leaflet-|maplibregl-|mapboxgl-)/;
 const kuralsiz = [];

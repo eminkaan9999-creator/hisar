@@ -11,7 +11,16 @@ try {
     if (/^it_r[0-9]_/.test(k)) localStorage.removeItem(k);
   });
 } catch (_) {}
+// Silinmesi istenen telefon yarıda kapandıysa silme burada tamamlanır: hiçbir kayıt okunmadan (564)
+if (store.get('it_temizle') === 1) {
+  yerelTemizle();
+  store.set('it_temizle', 2); // kalan: haritanın ayrıntısı, geçmiş, mesaj depoları (564 sonunda)
+}
 let CFG = store.get('it_cfg');
+if (KAPALI && CFG && CFG.c) {
+  window.KAPALI_C = CFG.c; // kapalı intikal (016): paylaşım bölümü saklı durur, uygulama paylaşımsız kurulum gibi çalışır
+  delete CFG.c;
+}
 const telDuzelt = c => {
   if (c && c.n && typeof c.n === 'object')
     ['kk', 'ak', 'tel'].forEach(k => {
@@ -83,14 +92,18 @@ const kurRet = () => {
   const r = store.get('it_kodRet');
   return Array.isArray(r) ? r : [];
 };
+/* Bilgileri silinmiş telefonda kurulumun bağlantısı uygulamanın simgesinde durabilir (iPhone'da ana ekrana adresiyle eklenir): o bağlantı
+   silinenleri kendiliğinden geri getirmez. Bağlantının kendisi değil yalnız özeti saklanır (564); isteyen giriş yapar ya da kodu yapıştırır */
+const izOzet = t => [...String(t)].reduce((h, c) => ((h * 33) ^ c.charCodeAt(0)) >>> 0, 5381);
+const linkSilindi = iz => (store.get('it_linkYok') || []).includes(izOzet(iz));
 // KUR.bekleyen: onay bekleyen farklı kurulum { c, iz, izle } · KUR.adres: telefonda kurulum varken gelen, henüz bakılmamış kısa bağlantı
-// KUR.hazir: pencere iPhone'un "ana ekrana ekleyin" anlatımını gösteriyor · KUR.suruyor: yapıştırılan bağlantı indiriliyor
-const KUR = { bekleyen: null, adres: null, hazir: false, suruyor: false };
+// KUR.hazir, KUR.ekle: pencere iPhone'un "ana ekrana ekleyin" anlatımını gösteriyor (linkle kurulmuş · kurulumsuz ilk açılış) · KUR.suruyor: yapıştırılan bağlantı indiriliyor
+const KUR = { bekleyen: null, adres: null, hazir: false, ekle: false, suruyor: false };
 let LINKLE = false;
 if (location.hash.startsWith('#k=')) {
   const ham = location.hash.slice(3),
     iz = ham.slice(-80);
-  if (!kurRet().includes(iz))
+  if (!kurRet().includes(iz) && !linkSilindi(iz))
     try {
       const c = kurulumOku(ham);
       if (store.get('it_kodham') === iz || !CFG || kurulumKimlik(CFG) === kurulumKimlik(c)) {
@@ -116,7 +129,7 @@ const KISA = (() => {
     setTimeout(() => toast('Kurulum linki okunamadı'), 300);
     return null;
   }
-  if (kurRet().includes(k)) return null;
+  if (kurRet().includes(k) || linkSilindi(k)) return null;
   if (CFG && store.get('it_kodham') !== k) {
     KUR.adres = k;
     return null;
@@ -203,6 +216,15 @@ const BAGIMSIZ = navigator.standalone || matchMedia('(display-mode: standalone)'
 const KUR_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 // iPhone'da Safari'den kurulum bağlantısıyla açıldı: kurulum ana ekrandaki uygulamaya adresle taşınır (Safari'nin deposu geçmez)
 const iosKurulum = () => LINKLE && !BAGIMSIZ && KUR_IOS;
+/* CAGRI: uygulamadan paylaşılan adresin eki ('arac' | 'izle' | 'izle-<hesap kodu>', 290 davetAdresi). Bu adreste birliğin anahtarı yoktur:
+   açan kendi hesabıyla girer, hesabı yoksa başvurur. iPhone'da ana ekrana eklenen simge adresi her açılışta getirir: ek yalnız ilkinde işlenir */
+const CAGRI = (() => {
+  const e = (/^#(arac|izle(?:-[A-Za-z0-9_-]+)?)$/.exec(location.hash) || [])[1] || '';
+  if (!e || !BAGIMSIZ) return e;
+  if (store.get('it_cagri')) return '';
+  store.set('it_cagri', 1);
+  return e;
+})();
 // "Önce ana ekrana ekleyin" notu yalnız iPhone'un tarayıcısında anlamlı
 $('a2hs').hidden = BAGIMSIZ || !KUR_IOS;
 const kurulumHazirGoster = () => {
@@ -213,8 +235,29 @@ const kurulumHazirGoster = () => {
   KUR.hazir = true;
   pencereAc(ov);
 };
+// iPhone'un tarayıcısında ilk açılış: önce ana ekrana eklenir, giriş oradan yapılır (Safari'deki giriş simgeye geçmez). Kapatan burada girer
+const kurulumEkleGoster = () => {
+  const ov = $('kur');
+  if (hesapVar() || CFG || pencereAcikMi('kur')) return;
+  ov.querySelector('.kur-form').hidden = true;
+  ov.querySelector('.kur-ekle').hidden = false;
+  $('kurBtn').textContent = 'Tarayıcıda devam et';
+  sinifYaz($('kurBtn'), 'ana', false); // asıl iş ekranda değil, telefonun Paylaş düğmesindedir
+  KUR.ekle = true;
+  pencereAc(ov);
+};
+// Kurulum kodunu yapıştırma formu ("Kurulum kodum var", 192)
+function kurFormAc() {
+  const ov = $('kur');
+  KUR.ekle = false;
+  ov.querySelector('.kur-form').hidden = false;
+  ov.querySelector('.kur-ekle').hidden = true;
+  $('kurBtn').textContent = 'Kur';
+  sinifYaz($('kurBtn'), 'ana', true);
+  pencereAc(ov);
+}
 $('kurBtn').addEventListener('click', async () => {
-  if (KUR.hazir) {
+  if (KUR.hazir || KUR.ekle) {
     pencereKapat('kur');
     return;
   }

@@ -2,7 +2,7 @@
 //   harita   güvenli modda, uygulamanın kendi dosyasıyla (harita-tr/isaret-….json.gz): büyük şehirde ışık, radar ve karakollar çizilir;
 //            dokununca kart; uzaklaşınca ışıklar kalkar; hiçbir sunucu isteği yok
 //   radar    güzergahtaki radar bir kez söylenir (uzaklık, sınır), panelde görünür; geçilince kalkar
-//   ayrinti  ayrıntılar açıkken yolda hiçbir satır yerinden oynamaz (v264): radar, öneri ve hız uyarısı gelir gider, noktaya yaklaşılır; kapalıyken
+//   ayrinti  ayrıntılar açıkken yolda hiçbir satır yerinden oynamaz (v264): radar ve hız uyarısı gelir gider, noktaya yaklaşılır; kapalıyken
 //            düğmeler harita çubuğuna bitişiktir, radar onların üstündedir
 //   tur      her kameranın türü (v261): radar, hız koridoru, kırmızı ışık, gezici radar, HGS, gişe kendi adıyla yazılır ve söylenir; karşı yönün
 //            kamerası söylenmez; sınır aracın sınıfınadır; koridorda ortalama hız ölçülür
@@ -249,7 +249,7 @@ await bolum(
     };
     // 4,2 km'de radar, 6,5 km'de ışık (geçilince satır gider); hız sınırı 5,5 km'ye dek aşılır; 10 km'de noktaya 2 km kalır
     const A = await yola({ radar: [[...yer(4200, EN, -9), 110]], isik: [yer(6500)] }),
-      G = { radar: new Set(), oneri: new Set(), yakin: new Set(), asim: new Set() }, // görülen hâller
+      G = { radar: new Set(), yakin: new Set(), asim: new Set() }, // görülen hâller
       Y = new Map(); // satırların yeri → ilk görüldüğü an
     const olc = async an => {
       const x = await A.page.evaluate(() => {
@@ -262,7 +262,6 @@ await bolum(
         return {
           yer: ['#panel', '#bNokta', '#bMolaVer', '#anaCip', '#noktaList', '#hizTab', '#hrtCubuk'].map(s => s + ' ' + kutu(s)).join(' | '),
           radar: gorunur('#yolBilgi .cip'),
-          oneri: gorunur('#izTeklif'),
           yakin: q('#bNokta').classList.contains('yakin'),
           asim: gorunur('#hizTab .hiz-asim')
         };
@@ -271,7 +270,6 @@ await bolum(
       if (!Y.has(x.yer)) Y.set(x.yer, an);
     };
     await panelAc(A);
-    await A.page.waitForSelector('#izTeklif', { state: 'visible' });
     const kadar = m => olc(m + ' m'); // her adımda ölçülür
     await surus(A, ANA, { dan: 0, a: 100, hiz: 20, adimSn: 5 }); // hız satırı listenin sonuna ilk hareketle gelir
     await surus(A, ANA, { dan: 200, a: 1500, hiz: 20, adimSn: 5, kadar });
@@ -318,7 +316,7 @@ await bolum(
     dogrula(k2.radar == null && String(k2.dugme) === String(k1.dugme), 'radar geçilince düğmeler oynadı: ' + JSON.stringify([k1, k2]));
     dogrula(!A.hatalar().length && !B.hatalar().length, 'hata: ' + A.hatalar() + B.hatalar());
   },
-  'radar, öneri, hız uyarısı ve yaklaşılan nokta ayrıntıların hiçbir satırını oynatmadı; kapalıyken düğmeler çubuğa bitişik kaldı'
+  'radar, hız uyarısı ve yaklaşılan nokta ayrıntıların hiçbir satırını oynatmadı; kapalıyken düğmeler çubuğa bitişik kaldı'
 );
 
 /* Kameraların türü. Yol doğuya gider (90°), araç otobüs. Metreler: 2000 karşı yönün radarı (y: 270), 3000 kırmızı ışık kamerası, 5000-11000 hız

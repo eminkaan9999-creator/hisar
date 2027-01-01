@@ -9,7 +9,7 @@ function hsTikla(e) {
     case 'hsGoster':
       return hsSifreGoster($('hsSifre').type === 'password');
     case 'hsKodVar':
-      return pencereAc('kur');
+      return kurFormAc();
     case 'hsDurumB':
       return KB && !CFG ? hsKurYokla(true) : hesapDurumKontrol(false);
     case 'hsCikB':
@@ -68,8 +68,30 @@ function yonTikla(e) {
   }
 }
 
+/* Açılışta hesap denetimi: hesapsız telefonda hesap penceresi BİR KEZ açılır; oturumu düşmüş hesapta bir kez yeniden giriş
+   istenir. Açık pencere ya da menü varken açılmaz (hesapAc öbür pencereleri kapatır): kapanınca yeniden bakılır. Kullanıcı hesap
+   penceresini kapatırsa yeniden açılmaz; menüdeki hesap satırından açılır (mesaj alanı İstek 5) */
+function hesapIlk() {
+  clearTimeout(CS.hesapIlkT);
+  if (!(CFG && CFG.c) || iosKurulum()) return;
+  const h = store.get('it_hesap'),
+    hesapsiz = !h || !h.c;
+  if (hesapsiz ? CS.hesapSoruldu : store.get('it_oturum') || CS.oturumSoruldu) return;
+  const ck = $('cekmece');
+  if (document.querySelector('.ov.open') || (ck && ck.classList.contains('acik'))) {
+    CS.hesapIlkT = setTimeout(hesapIlk, 4000);
+    return;
+  }
+  if (hesapsiz) {
+    CS.hesapSoruldu = 1;
+    hesapAc();
+  } else hesapYenidenGiris('Güvenlik güncellemesi: şifrenizi bir kez girip Giriş yap’a basın.');
+}
+setTimeout(hesapIlk, 1500);
+document.addEventListener('pencere:kapandi', () => setTimeout(hesapIlk, 400));
+
 setTimeout(() => {
-  // eski bağlantılar (230, 191) etkisizleşir: bu düğmeler artık yalnız buradan bağlanır
+  // eski bağlantılar etkisizleşir: bu düğmeler artık yalnız buradan bağlanır
   ['hsGiris', 'hsKayit', 'hsKapat', 'izlKapat', 'pfKaydet', 'hsGoster', 'kimDegis', 'yonKapat'].forEach(id => {
     if ($(id)) $(id).onclick = null;
   });

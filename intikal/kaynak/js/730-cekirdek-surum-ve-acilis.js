@@ -10,7 +10,19 @@ $('surumYazi').textContent = 'Sürüm ' + SURUM;
 // "Yeni sürüm hazır" bandı çıkar. Kullanıcı bir işin ortasındaysa (açık pencere, yazı, menü) ya da araç hızla ilerliyorsa beklenir;
 // yenilenince yitecek bir iş varsa (yarimIs) kendiliğinden geçilmez, yalnız bant çıkar.
 // İndirme başarısızsa 15 sn → 5 dk artan aralıkla yeniden denenir.
-const GUNCEL = { yeni: 0, hazir: 0, sonra: 0, suruyor: null, deneme: 0, denemeT: 0, sonBakis: 0, gizT: 0, gorT: Date.now(), dokunus: 0 };
+const GUNCEL = {
+  yeni: 0,
+  hazir: 0,
+  sonra: 0,
+  suruyor: null,
+  deneme: 0,
+  denemeT: 0,
+  sonBakis: 0,
+  gizT: 0,
+  gorT: Date.now(),
+  dokunus: 0,
+  isci: null
+};
 const guncelSayfa = () => new URL('index.html', location.href).href;
 // Sunucudaki sürüm (bağlantı yoksa 0)
 const surumSor = () =>
@@ -37,7 +49,7 @@ const sayfaIndir = y => {
       GUNCEL.deneme = 0;
       try {
         if (navigator.serviceWorker)
-          navigator.serviceWorker.getRegistration().then(
+          GUNCEL.isci = navigator.serviceWorker.getRegistration().then(
             g => g && g.update(),
             () => {}
           );
@@ -92,19 +104,64 @@ function surumBak() {
   GUNCEL.sonBakis = Date.now();
   surumSor().then(y => {
     if (y > SURUM) yeniSurumHazir(y);
+    else if (surumGeriMi(y)) surumGeri(y);
   });
+}
+/* Sahibi kendi sunucusunda "Önceki sürüme dön" derse sitedeki sürüm telefondakinden eskidir, telefon da ona döner (v272: yeni sürümü almış
+   telefon önceden onda kalıyordu). Yalnız kendi sunucumuzda: GitHub'ın dağıtım ağı yayından sonra bir süre eski dosyayı verebiliyor */
+const surumGeriMi = y => y > 0 && y < SURUM && location.host === new URL(SN_KOK).host;
+function surumGeri(y) {
+  if (document.hidden || guncelMesgul() || yarimIs() || Date.now() - AG.dokT < 5000) return;
+  sayfaIndir(y).then(
+    () => yenile(0, y),
+    () => {}
+  );
+}
+/* Yeni hizmet işçisi eskisinin yerini alsın (en çok ms kadar beklenir). Sayfa, eski işçinin durdurulduğu 20 milisaniyede yenilenirse Chrome yenisini
+   beklemede bırakıyor; uygulamanın bir sonraki açılışı o işçiye geçerken donuyor, telefon kapatıp açana dek boş ekranda kalıyordu (v272: uygulamasız,
+   yirmi satırlık örnekte de aynı). "gec" iletisi bekleyen işçiyi geçirir; işçi başına bir kez işe yarar */
+async function isciGec(ms) {
+  const son = Date.now() + ms;
+  let s = null,
+    t = 0;
+  try {
+    const g = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+    while (g && (g.installing || g.waiting) && Date.now() < son) {
+      if (g.waiting !== s) {
+        s = g.waiting;
+        t = Date.now() + 120; // çoğu kendiliğinden geçer
+      } else if (s && t && Date.now() > t) {
+        t = 0;
+        s.postMessage({ tur: 'gec' });
+      }
+      await new Promise(r => setTimeout(r, 50));
+    }
+  } catch (_) {}
+}
+/* Önceki açılışta ya da yenilenirken beklemede kalan işçi ile tarayıcının sonradan bulduğu (açılıştan 4 sn sonra da oluyor) uygulama açıkken
+   geçer; bir sonraki açılış onu beklemez */
+async function isciBak() {
+  isciGec(4000);
+  try {
+    const g = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+    if (g) g.addEventListener('updatefound', () => isciGec(10000));
+  } catch (_) {}
 }
 // Uygulamayı yeniden açar (?v= ile; adresteki kurulum bağlantısı korunur). Daha yeni sürüm biliniyor ama henüz inmediyse önce
 // o indirilip önbelleğe yazılır (en çok 6 sn): eski servis çalışanı altında da yeni sürüm ilk açılışta gelir (R4-07).
-async function yenile(v) {
+async function yenile(v, geri) {
   if (GUNCEL.yeni > SURUM && GUNCEL.hazir < GUNCEL.yeni)
     try {
       await Promise.race([sayfaIndir(GUNCEL.yeni), new Promise(r => setTimeout(r, 6000))]);
     } catch (_) {}
+  if (GUNCEL.isci) await Promise.race([GUNCEL.isci.then(() => isciGec(2500)).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
   await geriBitti();
   /* s=: önbelleğe yazılmış sürüm; servis çalışanı (v241+) bunu görünce ağı beklemeden önbellekteki yeni sayfayı açar */
-  const s = Math.max(GUNCEL.hazir || 0, SURUM);
-  location.replace(location.pathname + '?v=' + (v || Date.now()) + '&s=' + s + (/^#[ka]=/.test(location.hash) ? location.hash : ''));
+  const s = geri || Math.max(GUNCEL.hazir || 0, SURUM);
+  const ac = () =>
+    location.replace(location.pathname + '?v=' + (v || Date.now()) + '&s=' + s + (/^#[ka]=/.test(location.hash) ? location.hash : ''));
+  ac();
+  setTimeout(ac, 10000); // bu sayfa hâlâ duruyorsa açılış takılmıştır: ikinci istek hemen açılır
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -137,6 +194,12 @@ $('bGuncel').addEventListener('click', async () => {
   const y = await surumSor();
   if (!y) {
     toast('Sunucuya ulaşılamadı; güncelleme denetlenemedi');
+    return;
+  }
+  if (surumGeriMi(y)) {
+    toast('Önceki sürüme (' + y + ') dönülüyor…');
+    await sayfaIndir(y).catch(() => {});
+    yenile(0, y);
     return;
   }
   if (!(y > SURUM)) {
@@ -296,6 +359,7 @@ function acilisBitir() {
       hesapAc();
       const kk = $('hsKodVar');
       if (kk) kk.hidden = false;
+      if (KUR_IOS && !BAGIMSIZ) setTimeout(kurulumEkleGoster, 500);
     }
   } catch (e) {
     // hata konsolda görünsün, açılışın kalanı yine de sürsün
@@ -309,4 +373,5 @@ function acilisBitir() {
   if (KUR.bekleyen) setTimeout(kurulumSor, 300);
   else if (CFG && iosKurulum()) setTimeout(kurulumHazirGoster, 400);
   setTimeout(surumBak, 2500);
+  setTimeout(isciBak, 1500);
 })();

@@ -339,6 +339,7 @@ export function telefon({
     }
   }
   const L = razi('L');
+  if (!kap.has('it_ekranSoz')) kap.set('it_ekranSoz', '3'); // yola çıkınca yazan "Telefonu kilitlemeyin" (391) sürüşlerin sözlerine karışmasın
   const localStorage = {
     getItem: k => (kap.has(k) ? kap.get(k) : null),
     setItem: (k, v) => void kap.set(k, String(v)),

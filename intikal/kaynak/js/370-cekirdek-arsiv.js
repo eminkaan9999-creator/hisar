@@ -348,7 +348,7 @@ try {
       /* takipte konum kesilince son hız ekranda kalmaz: giderken 10 sn, dururken 30 sn konum gelmezse "–" (GPS kipindeki
          kural, 280 gpsHizEski); yeni konumla hız geri gelir */
       const hzT = ar ? ar.t : watchId != null ? lastFixT : Date.now(),
-        eski = !hzT || Date.now() - hzT > (hz > 0 ? 10000 : 30000);
+        eski = (!ar && speed == null) || !hzT || Date.now() - hzT > (hz > 0 ? 10000 : 30000);
       yazi($('nhV'), eski ? '–' : String(isFinite(v) ? (v < 3 ? 0 : v) : 0));
       yazi($('navHiz').querySelector('small'), ar || watchId != null ? 'km/sa' : 'konvoy');
       hizRenk(eski ? 0 : v, hzSinir());

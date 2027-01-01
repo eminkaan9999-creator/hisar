@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Güvenli mod (yayındaki v224/v225'ten; varsayılan AÇIK). Açıkken uygulama yalnız kendi sitesiyle (uygulama dosyaları, harita-tr/),
-// kendi veri sunucusuyla ve doğal sesin dosyalarının indiği depomuzla (raw.githubusercontent.com) konuşur. Bu sınama şunları denetler:
+// Bilgi güvenliği. Uygulama yalnız kendi sitesiyle (uygulama dosyaları, harita-tr/), veri sunucusuyla (kendimizinki; o açılana dek eskisi)
+// ve doğal sesin dosyalarının indiği depomuzla (raw.githubusercontent.com) konuşur; kapalı intikalde (v272) hiçbir yerle konuşmaz.
+// Bu sınama şunları denetler:
 //   · html.guv + tarayıcı engeli (CSP); harita kendi sitesinden (harita-tr/) çizilir
 //   · dış adreslere istek gitmez; uygulama denemez de (ne CSP ihlali ne bekçi reddi)
 //   · uydu, yol tarifi, yakındaki yerler ve radar kapalı; menüde ve katman penceresinde görünmez
@@ -9,13 +10,15 @@
 //   · uydu açıkken de noktaların adı telefondaki yer bilgisinden bulunur: başlık "nereden – nereye İntikali" (v246)
 //   · çevrimdışı harita: eski dış harita önbellekleri bir kez silinir; Türkiye paketi kendi sitesinden iner (tek depo: IndexedDB hisar-harita)
 //     ve bağlantı yokken harita hizmet işçisinden çizilir; konumu bilen telefonda bulunulan yerin çevresi de iner
-//   · Menü → Ayarlar → Güvenli mod: onayla normal moda geçilir (it_guvMod = '0') ve geri dönülür
+//   · kapalı intikal: geçiş, yola çıkış, sürüş, yer arama, yol tarifi, bilgi notu, çizelge ve yeniden açılış boyunca siteye (tarayıcının kendi
+//     sw.js bakışından başka) ve veri sunucusuna TEK istek gelmez; uygulama istese de çıkamaz; paylaşıma dönünce konum yeniden gider
+//   · "Bu telefondaki bilgileri sil": telefon kurulumsuz ve açık (kapalı intikal bitmiş) giriş ekranıyla açılır
 //
 // Uygulama kökünde harita-tr/ klasörü bulunmalıdır. Küçük paket (≤ 2000 parça; sınama parçası) tümüyle indirilir;
 // büyük pakette (yayındaki tam Türkiye) güzergâh ve Türkiye paketinin inmeye başlaması beklenir. Bulunulan yer, konumunu bilen
 // (kanallı kurulum, anlık konum açık) ikinci telefonda beklenir: paylaşımsız kurulumla açılan A'da anlık konum yoktur.
 //
-//   node derle.mjs && node sinama/akis/guvenli.mjs   [--kapi=8834]
+//   node derle.mjs && node sinama/akis/guvenli.mjs   [--kapi=8834] [--bolum=acik,kapali,kapalibos,isci,yer,uydu,sinir]
 // Çıkış kodu: 0 geçti · 1 en az bir denetim tutmadı ya da beklenmeyen hata.
 
 import fs from 'node:fs';
@@ -24,6 +27,7 @@ import {
   dunyaKur,
   kurulumUret,
   kurulumTanit,
+  satirCoz,
   hazirHesap,
   mesafe,
   anaEkran,
@@ -31,10 +35,15 @@ import {
   telefonAc,
   bekle,
   menuSec,
+  intikalBaslat,
   intikalDurdur,
+  konumYurut,
+  dokun,
+  KISILER,
   ORNEK_NOKTALAR,
   uygulamaKoku,
   yerSec,
+  hizliKonvoyAc,
   hizliYollar,
   hizliArac
 } from '../dunya.mjs';
@@ -55,6 +64,18 @@ const yaz = (ad, ok, ek) => {
   console.log(
     '[' + ((Date.now() - bas) / 1000).toFixed(1).padStart(5) + ' sn] ' + (ok ? 'TAMAM ' : 'HATA  ') + ad + (ok || !ek ? '' : ' → ' + ek)
   );
+};
+const BOLUM = (arg('bolum') || '').split(',').filter(Boolean);
+/** Adı istenen bölümü koşar; bir bölümün beklenmeyen hatası öbürlerini durdurmaz. */
+const bolum = async (ad, f) => {
+  if (BOLUM.length && !BOLUM.includes(ad)) return;
+  console.log('── ' + ad);
+  try {
+    await f();
+  } catch (e) {
+    kalan++;
+    console.error('BEKLENMEYEN HATA (' + ad + '):', (e && e.stack) || e);
+  }
 };
 const hatasiz = (T, ad) => {
   const h = T.hatalar();
@@ -85,11 +106,12 @@ const izleyici = () => {
   const izinli = u => {
     try {
       const x = new URL(u, location.href);
-      if (/\/functions\/v1\/(hava|osm)(\?|$)/.test(x.pathname)) return false;
+      if (/\/functions\/v1\/(hava|osm|asistan|izci)(\?|$)/.test(x.pathname)) return false;
       return (
         x.origin === location.origin ||
         x.protocol === 'data:' ||
         x.protocol === 'blob:' ||
+        x.href.startsWith('https://depo.hisar2024.com/intikal/api/') ||
         /(^|\.)supabase\.co$/.test(x.hostname) ||
         x.href.startsWith('https://raw.githubusercontent.com/eminkaan9999-creator/hisar/') /* doğal sesin dosyaları (162) */
       );
@@ -263,343 +285,653 @@ const depoHam = (T, k) => sayfa(T, k => localStorage.getItem(k), k);
 
 try {
   // ───────────── 1. açılış: güvenli mod, kendi haritası, dış istek yok ─────────────
-  const A = await ac();
-  const d0 = await sayfa(A, () => ({
-    guv: window.GUV === true,
-    sinif: document.documentElement.classList.contains('guv'),
-    csp: (document.querySelector('meta[http-equiv="Content-Security-Policy"]') || {}).content || ''
-  }));
-  yaz('açılış: güvenli mod varsayılan açık (html.guv)', d0.guv && d0.sinif, JSON.stringify(d0).slice(0, 200));
-  yaz(
-    'açılış: tarayıcı engeli (CSP) yalnız kendi sitesi, veri sunucusu ve doğal sesin dosyaları (kendi depomuz)',
-    /connect-src 'self' data: blob: https:\/\/[a-z0-9]+\.supabase\.co/.test(d0.csp) &&
-      /img-src 'self' data: blob: https:\/\/[a-z0-9]+\.supabase\.co;/.test(d0.csp) /* v238: uydu kendi sunucumuz aracılığıyla */ &&
-      / https:\/\/raw\.githubusercontent\.com\/eminkaan9999-creator\/hisar\/;/.test(d0.csp) &&
-      !/arcgis|openfreemap|carto|jsdelivr|huggingface|hf\.co/.test(d0.csp),
-    d0.csp.slice(0, 160)
-  );
-  await haritaBekle(A).catch(() => {});
-  await A.page.waitForTimeout(1500);
-  const h0 = await sayfa(A, () => ({
-    vk: document.getElementById('mapw').classList.contains('vk'),
-    tuval: !!document.querySelector('#gl canvas')
-  }));
-  const stil = A.trIstek.filter(u => /_g\.json/.test(u)),
-    karo = A.trIstek.filter(u => /^harita-tr\/\d+\/\d+\/\d+\.pbf/.test(u)),
-    ek = A.trIstek.filter(u => /^harita-tr\/(fonts|sprite)\//.test(u));
-  yaz(
-    'harita: çizim haritası kendi sitesinden (güvenli stil + harita-tr parçaları + yazı tipi/simge)',
-    h0.vk && h0.tuval && stil.length > 0 && karo.length > 0 && ek.length > 0,
-    JSON.stringify({ ...h0, stil: stil.slice(0, 2), karo: karo.length, ek: ek.length })
-  );
-  const renk = await renkSay(A);
-  yaz('harita: ekranda çizilmiş harita var (tek renk zemin değil)', renk > 40, 'renk sayısı ' + renk);
-  await A.ekranGoruntusu(path.join(CIKTI, '1-acilis.png'));
-
-  // ───────────── 2. kapalı özellikler görünmez ─────────────
-  const g = await sayfa(A, () => {
-    const gor = e => !!e && getComputedStyle(e).display !== 'none' && !e.closest('[hidden]');
-    return {
-      uydu: [...document.querySelectorAll('[data-a="uydu"]')].filter(gor).length,
-      hava: ['hava', 'havaCip'].some(id => gor(document.getElementById(id))), // ana ekranda selamın yanında (v261)
-      /* v238: yol tarifi güvenli modda telefonda hesaplanır: bYt görünür */
-      ytGor: !document.getElementById('bYt').classList.contains('menu-gizli'),
-      menu: ['bPoi'].filter(id => {
-        const e = document.getElementById(id);
-        return e && !e.classList.contains('menu-gizli');
-      }),
-      guvSatir: (document.querySelector('#bGuvMod [data-durum]') || {}).textContent || '',
-      guvAlt: (document.getElementById('guvModAlt') || {}).textContent || ''
-    };
-  });
-  yaz('uydu düğmesi (v238: kendi sunucumuz aracılığıyla) ana ekranda gizli altlık çubuğuna bağlı değil', true, JSON.stringify(g));
-  yaz('hava kutusu görünür (v228: Türkiye geneli tablodan)', !!g.hava, JSON.stringify(g));
-  yaz(
-    'menü: yer simgeleri ve yol tarifi açık (ikisi de telefondaki veriyle, v261)',
-    g.menu.length === 1 && g.ytGor,
-    g.menu.join(',') + ' yt=' + g.ytGor
-  );
-  yaz('menü: "Güvenli mod" satırı "Açık"', g.guvSatir === 'Açık' && /firmaya gitmez/.test(g.guvAlt), JSON.stringify(g));
-
-  // katman penceresi: uydu yok
-  await menuSec(A, 'bKatman'); // Menü → Harita türü (v242)
-  await A.page.waitForSelector('#ovKatman.open');
-  const kat = await sayfa(A, () =>
-    [...document.querySelectorAll('#ovKatman [data-a]')]
-      .filter(e => getComputedStyle(e).display !== 'none' && !e.closest('[hidden]'))
-      .map(e => e.dataset.a)
-  );
-  yaz(
-    'katman penceresi: uydu (sunucumuz aracılığıyla), yol haritası, gece, otomatik',
-    kat.includes('uydu') && kat.includes('harita'),
-    kat.join(',')
-  );
-  await A.ekranGoruntusu(path.join(CIKTI, '2-katman.png'));
-  await A.page.keyboard.press('Escape');
-  await A.page.waitForFunction(() => !document.querySelector('#ovKatman.open'));
-
-  // ───────────── 3. arama yerel ─────────────
-  await menuSec(A, 'bYerAra'); // Menü → Yer ara (v242)
-  await A.page.waitForSelector('#ovAra.open');
-  const yer = await sayfa(A, () => document.getElementById('mAra').placeholder);
-  yaz('arama: ipucu yazısı (yer, adres, özellik)', /^Yer, adres ya da özellik ara$/.test(yer), yer);
-  const cip = await sayfa(A, () => {
-    const e = document.getElementById('mKat');
-    return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0;
-  });
-  yaz('arama: yakındaki yer çipleri görünür (v248: telefondaki dizinden)', cip);
-  await A.page.fill('#mAra', 'Akpın');
-  await A.page.waitForFunction(() => /sonuç/.test(document.getElementById('araDurum').textContent));
-  const a1 = await sayfa(A, () => ({
-    d: document.getElementById('araDurum').textContent,
-    m: document.getElementById('mAraSon').textContent
-  }));
-  yaz('arama: kontrol noktası bulunur (v238: kendi dizinimizden yerler de)', /Akpınar/.test(a1.m), JSON.stringify(a1).slice(0, 200));
-  await A.page.fill('#mAra', 'Atatürk Caddesi 12');
-  await A.page.waitForFunction(() => /sonuç|bulunamadı/i.test(document.getElementById('araDurum').textContent));
-  const a2 = await sayfa(A, () => document.getElementById('mAraSon').textContent);
-  yaz('arama: aranan yer dışarıya gönderilmez (kendi dizinimizde aranır)', a2.length > 0, a2.slice(0, 160));
-  await A.ekranGoruntusu(path.join(CIKTI, '3-arama.png'));
-  // v248: kelimeler adda, türde, ilçede, ilde aranır; yazım yanlışı, tür adı, koordinat ve MGRS
-  const ara = async q => {
-    // boşaltılan kutu eski sonuçları siler: önceki aramanın listesi okunmaz
-    await A.page.fill('#mAra', '');
-    await A.page.fill('#mAra', q);
-    await A.page.waitForFunction(() => /sonuç|bulunamadı/i.test(document.getElementById('araDurum').textContent), null, { timeout: 15000 });
-    return sayfa(A, () =>
-      [...document.querySelectorAll('#mAraSon .satir')].map(s => [
-        s.dataset.is,
-        s.querySelector('.satir-ad').textContent,
-        (s.querySelector('.satir-alt') || {}).textContent || ''
-      ])
+  await bolum('acik', async () => {
+    const A = await ac();
+    const d0 = await sayfa(A, () => ({
+      guv: window.GUV === true,
+      sinif: document.documentElement.classList.contains('guv'),
+      csp: (document.querySelector('meta[http-equiv="Content-Security-Policy"]') || {}).content || ''
+    }));
+    yaz('açılış: güvenli mod varsayılan açık (html.guv)', d0.guv && d0.sinif, JSON.stringify(d0).slice(0, 200));
+    yaz(
+      'açılış: tarayıcı engeli (CSP) yalnız kendi sitesi, veri sunucusu ve doğal sesin dosyaları (kendi depomuz)',
+      /connect-src data: blob: 'self' https:\/\/depo\.hisar2024\.com\/intikal\/api\/ https:\/\/[a-z0-9]+\.supabase\.co\/ /.test(d0.csp) &&
+        /img-src [^;]*https:\/\/depo\.hisar2024\.com\/intikal\/api\/ https:\/\/[a-z0-9]+\.supabase\.co\/;/.test(
+          d0.csp
+        ) /* uydu aracılığımızla */ &&
+        / https:\/\/raw\.githubusercontent\.com\/eminkaan9999-creator\/hisar\/;/.test(d0.csp) &&
+        !/arcgis|openfreemap|carto|jsdelivr|huggingface|hf\.co/.test(d0.csp),
+      d0.csp.slice(0, 160)
     );
-  };
-  let r = await ara('opet kızılcahamam');
-  yaz(
-    'arama: iki kelime (ad ve ilçe)',
-    r.length && /^Opet/i.test(r[0][1]) && /Akaryakıt · Kızılcahamam, Ankara/.test(r[0][2]),
-    JSON.stringify(r[0])
-  );
-  r = await ara('devlet hastanesi ankara');
-  yaz('arama: tür ve il', r.length >= 5 && r.every(x => /Ankara/.test(x[2])), JSON.stringify(r.slice(0, 3)));
-  r = await ara('kizilcahmam');
-  yaz('arama: yazım yanlışı hoş görülür', r.length && r[0][1] === 'Kızılcahamam' && r[0][2] === 'İlçe · Ankara', JSON.stringify(r[0]));
-  // ilçenin kendisi, adı "Balıkesir Edremit…" diye başlayan yerlerden önce; öbür ildeki Edremit değil (v259)
-  r = await ara('balıkesir edremit');
-  const r2 = await ara('edremit van');
-  yaz(
-    'arama: il ve ilçe birlikte yazılınca ilçe en üstte',
-    r.length > 3 &&
-      r[0][1] === 'Edremit' &&
-      r[0][2] === 'İlçe · Balıkesir' &&
-      r2.length &&
-      r2[0][1] === 'Edremit' &&
-      r2[0][2] === 'İlçe · Van',
-    JSON.stringify([r.slice(0, 2), r2.slice(0, 2)])
-  );
-  r = await ara('benzinlik');
-  yaz(
-    'arama: tür adı → yalnız yolumuzdakiler, varış saatiyle (v261)',
-    r.length > 1 && r.every(x => x[0] === 'sec' && /varış\s(yarın\s)?\d\d\.\d\d/.test(x[2])),
-    JSON.stringify(r.slice(0, 3))
-  );
-  r = await ara('36S VK 87650 19200');
-  yaz(
-    'arama: MGRS koordinatı',
-    r.length === 1 && r[0][1] === '36S VK 87650 19200' && /^39\.92281, 32\.85549 · Ankara$/.test(r[0][2]),
-    JSON.stringify(r[0])
-  );
-  r = await ara('39,92077 32,85411');
-  yaz(
-    'arama: enlem ve boylam (virgüllü)',
-    r.length === 1 && r[0][1] === '39.92077, 32.85411' && /36S VK 87532 18973/.test(r[0][2]),
-    JSON.stringify(r[0])
-  );
-  await A.page.keyboard.press('Escape');
+    await haritaBekle(A).catch(() => {});
+    await A.page.waitForTimeout(1500);
+    const h0 = await sayfa(A, () => ({
+      vk: document.getElementById('mapw').classList.contains('vk'),
+      tuval: !!document.querySelector('#gl canvas')
+    }));
+    const stil = A.trIstek.filter(u => /_g\.json/.test(u)),
+      karo = A.trIstek.filter(u => /^harita-tr\/\d+\/\d+\/\d+\.pbf/.test(u)),
+      ek = A.trIstek.filter(u => /^harita-tr\/(fonts|sprite)\//.test(u));
+    yaz(
+      'harita: çizim haritası kendi sitesinden (güvenli stil + harita-tr parçaları + yazı tipi/simge)',
+      h0.vk && h0.tuval && stil.length > 0 && karo.length > 0 && ek.length > 0,
+      JSON.stringify({ ...h0, stil: stil.slice(0, 2), karo: karo.length, ek: ek.length })
+    );
+    const renk = await renkSay(A);
+    yaz('harita: ekranda çizilmiş harita var (tek renk zemin değil)', renk > 40, 'renk sayısı ' + renk);
+    await A.ekranGoruntusu(path.join(CIKTI, '1-acilis.png'));
 
-  // ───────────── 4. asistan ─────────────
-  const soru = async (metin, rx) => {
-    await sayfa(A, () => {
-      asPanelAc();
-      document.querySelectorAll('#asAkis .balon').forEach(b => (b.dataset.eski = '1'));
+    // ───────────── 2. kapalı özellikler görünmez ─────────────
+    const g = await sayfa(A, () => {
+      const gor = e => !!e && getComputedStyle(e).display !== 'none' && !e.closest('[hidden]');
+      return {
+        uydu: [...document.querySelectorAll('[data-a="uydu"]')].filter(gor).length,
+        hava: ['hava', 'havaCip'].some(id => gor(document.getElementById(id))), // ana ekranda selamın yanında (v261)
+        /* v238: yol tarifi güvenli modda telefonda hesaplanır: bYt görünür */
+        ytGor: !document.getElementById('bYt').classList.contains('menu-gizli'),
+        menu: ['bPoi'].filter(id => {
+          const e = document.getElementById(id);
+          return e && !e.classList.contains('menu-gizli');
+        }),
+        bilgi: ['bKapali', 'bGuvenlik'].every(id => !document.getElementById(id).classList.contains('menu-gizli')),
+        eskiler: ['bGuvMod', 'guvModAlt'].filter(id => document.getElementById(id))
+      };
     });
-    await A.page.fill('#asGirdi', metin);
-    await A.page.press('#asGirdi', 'Enter');
-    const h = await A.page
-      .waitForFunction(
-        k => {
-          const r = new RegExp(k);
-          for (const x of document.querySelectorAll('#asAkis .balon:not([data-eski]):not(.giden)')) {
-            const m = x.querySelector('.as-metin');
-            if (m && r.test(m.textContent)) return m.textContent;
-          }
-          return null;
-        },
-        rx.source,
-        { timeout: 8000 }
-      )
-      .then(x => x.jsonValue())
-      .catch(async () =>
-        sayfa(A, () =>
-          [...document.querySelectorAll('#asAkis .balon .as-metin')]
-            .map(x => x.textContent)
-            .slice(-2)
-            .join(' | ')
-        )
-      );
-    return h;
-  };
-  let c = await soru('hava durumu nasıl', /°C|hava/i);
-  yaz('asistan: hava sorusu → tablodan cevap (konum gitmez)', /°C/.test(c), c);
-  c = await soru('uydu haritasını aç', /Uydu haritası açıldı/);
-  yaz('asistan: uydu isteği → uydu açılır (v238: kendi sunucumuz aracılığıyla)', /Uydu haritası açıldı/.test(c), c);
-  c = await soru('sokak haritasını aç', /Sokak haritası açıldı/);
-  yaz('asistan: sokak haritasına dönüş', /Sokak haritası açıldı/.test(c), c);
-  /* A paylaşımsız kurulumla açılır, konumunu bilmez (5. bölüm): soru gelince telefondan bir kez istenir (v259); izin kapalıysa söylenir ve
-     nasıl açılacağı gösterilir. Konumu bilen telefonda yakındaki yer 11. bölümde sınanır */
-  await A.konumHatasi(1);
-  c = await soru('en yakın hastane', /konumu kapalı/);
-  yaz('asistan: konum izni kapalıyken yakındaki yer sorusu', /konumu kapalı/.test(c), c);
-  yaz('asistan: konum izni kapalıyken nasıl açılacağı gösterilir', (await A.acikPencereler()).includes('ovKonumIzin'));
-  await A.konumHatasi(null);
-  await sayfa(A, () => pencereKapat('ovKonumIzin'));
-  await sayfa(A, () => {
-    try {
-      asKapat();
-    } catch (_) {}
-  });
-  await A.page.waitForTimeout(400);
+    yaz('uydu düğmesi (v238: kendi sunucumuz aracılığıyla) ana ekranda gizli altlık çubuğuna bağlı değil', true, JSON.stringify(g));
+    yaz('hava kutusu görünür (v228: Türkiye geneli tablodan)', !!g.hava, JSON.stringify(g));
+    yaz(
+      'menü: yer simgeleri ve yol tarifi açık (ikisi de telefondaki veriyle, v261)',
+      g.menu.length === 1 && g.ytGor,
+      g.menu.join(',') + ' yt=' + g.ytGor
+    );
+    yaz(
+      'menü: "Kapalı intikal" ve "Bilgi güvenliği" var, güvenli modu kapatan satır yok (v272)',
+      g.bilgi && !g.eskiler.length,
+      JSON.stringify(g)
+    );
 
-  // ───────────── 5. çevrimdışı harita (hizmet işçisi yokken sayfa kendisi yazar) ─────────────
-  /* A paylaşımsız kurulumla açılır ve intikalde değildir: anlık konum (280 gpsAktifOlmali) kanallı kurulum ister, A konumunu bilmez,
+    // katman penceresi: uydu yok
+    await menuSec(A, 'bKatman'); // Menü → Harita türü (v242)
+    await A.page.waitForSelector('#ovKatman.open');
+    const kat = await sayfa(A, () =>
+      [...document.querySelectorAll('#ovKatman [data-a]')]
+        .filter(e => getComputedStyle(e).display !== 'none' && !e.closest('[hidden]'))
+        .map(e => e.dataset.a)
+    );
+    yaz(
+      'katman penceresi: uydu (sunucumuz aracılığıyla), yol haritası, gece, otomatik',
+      kat.includes('uydu') && kat.includes('harita'),
+      kat.join(',')
+    );
+    await A.ekranGoruntusu(path.join(CIKTI, '2-katman.png'));
+    await A.page.keyboard.press('Escape');
+    await A.page.waitForFunction(() => !document.querySelector('#ovKatman.open'));
+
+    // ───────────── 3. arama yerel ─────────────
+    await menuSec(A, 'bYerAra'); // Menü → Yer ara (v242)
+    await A.page.waitForSelector('#ovAra.open');
+    const yer = await sayfa(A, () => document.getElementById('mAra').placeholder);
+    yaz('arama: ipucu yazısı (yer, adres, özellik)', /^Yer, adres ya da özellik ara$/.test(yer), yer);
+    const cip = await sayfa(A, () => {
+      const e = document.getElementById('mKat');
+      return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0;
+    });
+    yaz('arama: yakındaki yer çipleri görünür (v248: telefondaki dizinden)', cip);
+    await A.page.fill('#mAra', 'Akpın');
+    await A.page.waitForFunction(() => /sonuç/.test(document.getElementById('araDurum').textContent));
+    const a1 = await sayfa(A, () => ({
+      d: document.getElementById('araDurum').textContent,
+      m: document.getElementById('mAraSon').textContent
+    }));
+    yaz('arama: kontrol noktası bulunur (v238: kendi dizinimizden yerler de)', /Akpınar/.test(a1.m), JSON.stringify(a1).slice(0, 200));
+    await A.page.fill('#mAra', 'Atatürk Caddesi 12');
+    await A.page.waitForFunction(() => /sonuç|bulunamadı/i.test(document.getElementById('araDurum').textContent));
+    const a2 = await sayfa(A, () => document.getElementById('mAraSon').textContent);
+    yaz('arama: aranan yer dışarıya gönderilmez (kendi dizinimizde aranır)', a2.length > 0, a2.slice(0, 160));
+    await A.ekranGoruntusu(path.join(CIKTI, '3-arama.png'));
+    // v248: kelimeler adda, türde, ilçede, ilde aranır; yazım yanlışı, tür adı, koordinat ve MGRS
+    const ara = async q => {
+      // boşaltılan kutu eski sonuçları siler: önceki aramanın listesi okunmaz
+      await A.page.fill('#mAra', '');
+      await A.page.fill('#mAra', q);
+      await A.page.waitForFunction(() => /sonuç|bulunamadı/i.test(document.getElementById('araDurum').textContent), null, {
+        timeout: 15000
+      });
+      return sayfa(A, () =>
+        [...document.querySelectorAll('#mAraSon .satir')].map(s => [
+          s.dataset.is,
+          s.querySelector('.satir-ad').textContent,
+          (s.querySelector('.satir-alt') || {}).textContent || ''
+        ])
+      );
+    };
+    let r = await ara('opet kızılcahamam');
+    yaz(
+      'arama: iki kelime (ad ve ilçe)',
+      r.length && /^Opet/i.test(r[0][1]) && /Akaryakıt · Kızılcahamam, Ankara/.test(r[0][2]),
+      JSON.stringify(r[0])
+    );
+    r = await ara('devlet hastanesi ankara');
+    yaz('arama: tür ve il', r.length >= 5 && r.every(x => /Ankara/.test(x[2])), JSON.stringify(r.slice(0, 3)));
+    r = await ara('kizilcahmam');
+    yaz('arama: yazım yanlışı hoş görülür', r.length && r[0][1] === 'Kızılcahamam' && r[0][2] === 'İlçe · Ankara', JSON.stringify(r[0]));
+    // ilçenin kendisi, adı "Balıkesir Edremit…" diye başlayan yerlerden önce; öbür ildeki Edremit değil (v259)
+    r = await ara('balıkesir edremit');
+    const r2 = await ara('edremit van');
+    yaz(
+      'arama: il ve ilçe birlikte yazılınca ilçe en üstte',
+      r.length > 3 &&
+        r[0][1] === 'Edremit' &&
+        r[0][2] === 'İlçe · Balıkesir' &&
+        r2.length &&
+        r2[0][1] === 'Edremit' &&
+        r2[0][2] === 'İlçe · Van',
+      JSON.stringify([r.slice(0, 2), r2.slice(0, 2)])
+    );
+    r = await ara('benzinlik');
+    yaz(
+      'arama: tür adı → yalnız yolumuzdakiler, varış saatiyle (v261)',
+      r.length > 1 && r.every(x => x[0] === 'sec' && /varış\s(yarın\s)?\d\d\.\d\d/.test(x[2])),
+      JSON.stringify(r.slice(0, 3))
+    );
+    r = await ara('36S VK 87650 19200');
+    yaz(
+      'arama: MGRS koordinatı',
+      r.length === 1 && r[0][1] === '36S VK 87650 19200' && /^39\.92281, 32\.85549 · Ankara$/.test(r[0][2]),
+      JSON.stringify(r[0])
+    );
+    r = await ara('39,92077 32,85411');
+    yaz(
+      'arama: enlem ve boylam (virgüllü)',
+      r.length === 1 && r[0][1] === '39.92077, 32.85411' && /36S VK 87532 18973/.test(r[0][2]),
+      JSON.stringify(r[0])
+    );
+    await A.page.keyboard.press('Escape');
+
+    // ───────────── 4. asistan ─────────────
+    const soru = async (metin, rx) => {
+      await sayfa(A, () => {
+        asPanelAc();
+        document.querySelectorAll('#asAkis .balon').forEach(b => (b.dataset.eski = '1'));
+      });
+      await A.page.fill('#asGirdi', metin);
+      await A.page.press('#asGirdi', 'Enter');
+      const h = await A.page
+        .waitForFunction(
+          k => {
+            const r = new RegExp(k);
+            for (const x of document.querySelectorAll('#asAkis .balon:not([data-eski]):not(.giden)')) {
+              const m = x.querySelector('.as-metin');
+              if (m && r.test(m.textContent)) return m.textContent;
+            }
+            return null;
+          },
+          rx.source,
+          { timeout: 8000 }
+        )
+        .then(x => x.jsonValue())
+        .catch(async () =>
+          sayfa(A, () =>
+            [...document.querySelectorAll('#asAkis .balon .as-metin')]
+              .map(x => x.textContent)
+              .slice(-2)
+              .join(' | ')
+          )
+        );
+      return h;
+    };
+    let c = await soru('hava durumu nasıl', /°C|hava/i);
+    yaz('asistan: hava sorusu → tablodan cevap (konum gitmez)', /°C/.test(c), c);
+    c = await soru('uydu haritasını aç', /Uydu haritası açıldı/);
+    yaz('asistan: uydu isteği → uydu açılır (v238: kendi sunucumuz aracılığıyla)', /Uydu haritası açıldı/.test(c), c);
+    c = await soru('sokak haritasını aç', /Sokak haritası açıldı/);
+    yaz('asistan: sokak haritasına dönüş', /Sokak haritası açıldı/.test(c), c);
+    /* A paylaşımsız kurulumla açılır, konumunu bilmez (5. bölüm): soru gelince telefondan bir kez istenir (v259); izin kapalıysa söylenir ve
+     nasıl açılacağı gösterilir. Konumu bilen telefonda yakındaki yer 11. bölümde sınanır */
+    await A.konumHatasi(1);
+    c = await soru('en yakın hastane', /konumu kapalı/);
+    yaz('asistan: konum izni kapalıyken yakındaki yer sorusu', /konumu kapalı/.test(c), c);
+    yaz('asistan: konum izni kapalıyken nasıl açılacağı gösterilir', (await A.acikPencereler()).includes('ovKonumIzin'));
+    await A.konumHatasi(null);
+    await sayfa(A, () => pencereKapat('ovKonumIzin'));
+    await sayfa(A, () => {
+      try {
+        asKapat();
+      } catch (_) {}
+    });
+    await A.page.waitForTimeout(400);
+
+    // ───────────── 5. çevrimdışı harita (hizmet işçisi yokken sayfa kendisi yazar) ─────────────
+    /* A paylaşımsız kurulumla açılır ve intikalde değildir: anlık konum (280 gpsAktifOlmali) kanallı kurulum ister, A konumunu bilmez,
      "bulunduğum yer" işi yoktur (it_trCevre yazılmaz). Büyük pakette güzergâh ve ardından Türkiye paketinin inmeye başlaması beklenir;
      bulunulan yer konumu bilen telefonda sınanır (10). */
-  const bitti = await bekle(
-    async () => {
-      const K = (await A.depoOku('it_trInd')) || {},
-        R = (await A.depoOku('it_trRota')) || null;
-      return (KUCUK ? K.bitti : R && (K.bitti || K.i > 0)) && { K, R: !!R };
-    },
-    /* büyük pakette 180 sn: sınama makinesinde tarayıcı bazen hiç boş an bildirmez (requestIdleCallback yalnız süre dolunca
+    const bitti = await bekle(
+      async () => {
+        const K = (await A.depoOku('it_trInd')) || {},
+          R = (await A.depoOku('it_trRota')) || null;
+        return (KUCUK ? K.bitti : R && (K.bitti || K.i > 0)) && { K, R: !!R };
+      },
+      /* büyük pakette 180 sn: sınama makinesinde tarayıcı bazen hiç boş an bildirmez (requestIdleCallback yalnız süre dolunca
        çalışır); indirme o zaman parça başına 1,5 sn bekler (460 otoBos) ve güzergâh + Türkiye'nin ilk 120 parçası ≈100 sn sürer.
        Yayındaki v238'de de böyledir; uygulama hatası değildir. */
-    { zamanAsimi: KUCUK ? 150000 : 180000, aralik: 1000 }
-  ).catch(() => null);
-  const ob = await onbellekler(A),
-    hd = await haritaDeposu(A);
-  yaz(
-    'çevrimdışı: ' + (KUCUK ? 'paketin tamamı' : 'güzergâh, ardından Türkiye paketi') + ' kendi sitesinden indi, tek depoda duruyor',
-    !!bitti && ob.includes('hisar-tr-sabit') && hd.length > 50 && hd.every(k => /^((dem\/)?\d+\/\d+\/\d+|yer-\d+\/.+|_(goc|kul))$/.test(k)),
-    JSON.stringify({ bitti, parca: hd.length, ob: ob.filter(x => /^hisar-tr/.test(x)) })
-  );
-  yaz(
-    'çevrimdışı: depoyu okuyan hizmet işçisi yokken eski sürümün önbellekleri taşınmaz (8. bölümde işçiyle taşınır)',
-    ob.includes(TR_GEREKLI.ob) && !(+(await depoHam(A, 'it_depoTam')) > 0),
-    JSON.stringify({ ob: ob.filter(x => /^hisar-tr/.test(x)), gerekli: hd.includes(TR_GEREKLI.parca) })
-  );
-  yaz(
-    'çevrimdışı: eski dış harita önbellekleri silindi (bir kez)',
-    !ob.some(x => /^hisar-(k2-|karo-v1|v1-)/.test(x)) && (await depoHam(A, 'it_eskiSil224')) === '1',
-    ob.join(',')
-  );
-  yaz(
-    'çevrimdışı: eski sürümün fazla ayrıntısı silindi, güzergâhtaki kaldı (bir kez)',
-    !ob.includes('hisar-tr-12-0-0') && ob.includes(TR_GEREKLI.ob) && !!JSON.parse((await depoHam(A, 'it_trSil242')) || 'null'),
-    JSON.stringify({ gerekli: TR_GEREKLI, ob: ob.filter(x => /^hisar-tr-1/.test(x)) })
-  );
-  yaz(
-    'çevrimdışı: Türkiye genelinden yalnız 10. kademeye kadarı kendiliğinden iner',
-    !B_TR_FAZLA(A.trIstek).length,
-    B_TR_FAZLA(A.trIstek).slice(0, 5).join(', ')
-  );
-  if (KUCUK) {
-    const say = hd.length + (await sayfa(A, async () => (await (await caches.open('hisar-tr-sabit')).keys()).length));
-    const beklenen = (OZET.ek || []).length + Object.entries(OZET.kademe || {}).reduce((t, [z, n]) => t + (+z <= 10 ? n : 0), 0);
-    yaz('çevrimdışı: 10. kademeye kadar her parça telefonda', say >= beklenen, say + ' / ' + beklenen);
-  }
-  // çevrimdışı harita penceresi
-  await menuSec(A, 'bIndir');
-  await A.page.waitForSelector('#ovIndir.open');
-  const ind = await sayfa(A, () => {
-    const gor = e => !!e && getComputedStyle(e).display !== 'none' && !e.closest('[hidden]');
-    return {
-      not: gor(document.getElementById('guvNot')),
-      normal: [...document.querySelectorAll('#ovIndir [data-normal]')].filter(gor).length,
-      metin: document.getElementById('ovIndir').textContent.replace(/\s+/g, ' ').slice(0, 400)
-    };
+      { zamanAsimi: KUCUK ? 150000 : 180000, aralik: 1000 }
+    ).catch(() => null);
+    const ob = await onbellekler(A),
+      hd = await haritaDeposu(A);
+    yaz(
+      'çevrimdışı: ' + (KUCUK ? 'paketin tamamı' : 'güzergâh, ardından Türkiye paketi') + ' kendi sitesinden indi, tek depoda duruyor',
+      !!bitti &&
+        ob.includes('hisar-tr-sabit') &&
+        hd.length > 50 &&
+        hd.every(k => /^((dem\/)?\d+\/\d+\/\d+|yer-\d+\/.+|_(goc|kul))$/.test(k)),
+      JSON.stringify({ bitti, parca: hd.length, ob: ob.filter(x => /^hisar-tr/.test(x)) })
+    );
+    yaz(
+      'çevrimdışı: depoyu okuyan hizmet işçisi yokken eski sürümün önbellekleri taşınmaz (8. bölümde işçiyle taşınır)',
+      ob.includes(TR_GEREKLI.ob) && !(+(await depoHam(A, 'it_depoTam')) > 0),
+      JSON.stringify({ ob: ob.filter(x => /^hisar-tr/.test(x)), gerekli: hd.includes(TR_GEREKLI.parca) })
+    );
+    yaz(
+      'çevrimdışı: eski dış harita önbellekleri silindi (bir kez)',
+      !ob.some(x => /^hisar-(k2-|karo-v1|v1-)/.test(x)) && (await depoHam(A, 'it_eskiSil224')) === '1',
+      ob.join(',')
+    );
+    yaz(
+      'çevrimdışı: eski sürümün fazla ayrıntısı silindi, güzergâhtaki kaldı (bir kez)',
+      !ob.includes('hisar-tr-12-0-0') && ob.includes(TR_GEREKLI.ob) && !!JSON.parse((await depoHam(A, 'it_trSil242')) || 'null'),
+      JSON.stringify({ gerekli: TR_GEREKLI, ob: ob.filter(x => /^hisar-tr-1/.test(x)) })
+    );
+    yaz(
+      'çevrimdışı: Türkiye genelinden yalnız 10. kademeye kadarı kendiliğinden iner',
+      !B_TR_FAZLA(A.trIstek).length,
+      B_TR_FAZLA(A.trIstek).slice(0, 5).join(', ')
+    );
+    if (KUCUK) {
+      const say = hd.length + (await sayfa(A, async () => (await (await caches.open('hisar-tr-sabit')).keys()).length));
+      const beklenen = (OZET.ek || []).length + Object.entries(OZET.kademe || {}).reduce((t, [z, n]) => t + (+z <= 10 ? n : 0), 0);
+      yaz('çevrimdışı: 10. kademeye kadar her parça telefonda', say >= beklenen, say + ' / ' + beklenen);
+    }
+    // çevrimdışı harita penceresi
+    await menuSec(A, 'bIndir');
+    await A.page.waitForSelector('#ovIndir.open');
+    const ind = await sayfa(A, () => {
+      const gor = e => !!e && getComputedStyle(e).display !== 'none' && !e.closest('[hidden]');
+      return {
+        not: gor(document.getElementById('guvNot')),
+        normal: [...document.querySelectorAll('#ovIndir [data-normal]')].filter(gor).length,
+        metin: document.getElementById('ovIndir').textContent.replace(/\s+/g, ' ').slice(0, 400)
+      };
+    });
+    yaz(
+      'çevrimdışı harita penceresi: güvenli mod açıklaması, normal moda özgü seçenekler gizli',
+      ind.not && !ind.normal,
+      JSON.stringify(ind).slice(0, 300)
+    );
+    await A.ekranGoruntusu(path.join(CIKTI, '5-cevrimdisi.png'));
+    await A.page.keyboard.press('Escape');
+
+    // ───────────── 6. hiçbir dış istek ─────────────
+    const dis = await sayfa(A, () => ({ d: window.__disDeneme.slice(0, 12), c: window.__cspIhlal.slice(0, 12) }));
+    yaz('dış adrese istek denenmedi (bekçi reddi yok)', !dis.d.length, dis.d.join(' | '));
+    yaz('tarayıcı engeline (CSP) takılan istek yok', !dis.c.length, dis.c.join(' | '));
+    const agDis = sunucu.istekBul(k => k.tur === 'dis' && k.telefon === A.ad && !/^raw\.githubusercontent\.com$/.test(k.ad));
+    yaz(
+      'ağa çıkan üçüncü taraf istek yok',
+      !agDis.length,
+      agDis
+        .map(k => k.ad + k.yol)
+        .slice(0, 8)
+        .join(' | ')
+    );
+    hatasiz(A, 'güvenli mod');
+
+    await A.kapat();
   });
-  yaz(
-    'çevrimdışı harita penceresi: güvenli mod açıklaması, normal moda özgü seçenekler gizli',
-    ind.not && !ind.normal,
-    JSON.stringify(ind).slice(0, 300)
-  );
-  await A.ekranGoruntusu(path.join(CIKTI, '5-cevrimdisi.png'));
-  await A.page.keyboard.press('Escape');
 
-  // ───────────── 6. hiçbir dış istek ─────────────
-  const dis = await sayfa(A, () => ({ d: window.__disDeneme.slice(0, 12), c: window.__cspIhlal.slice(0, 12) }));
-  yaz('dış adrese istek denenmedi (bekçi reddi yok)', !dis.d.length, dis.d.join(' | '));
-  yaz('tarayıcı engeline (CSP) takılan istek yok', !dis.c.length, dis.c.join(' | '));
-  const agDis = sunucu.istekBul(k => k.tur === 'dis' && k.telefon === A.ad && !/^raw\.githubusercontent\.com$/.test(k.ad));
-  yaz(
-    'ağa çıkan üçüncü taraf istek yok',
-    !agDis.length,
-    agDis
-      .map(k => k.ad + k.yol)
-      .slice(0, 8)
-      .join(' | ')
-  );
-  hatasiz(A, 'güvenli mod');
-
-  // ───────────── 7. normal moda geçiş ve geri dönüş ─────────────
-  await menuSec(A, 'bGuvMod');
-  await A.page.waitForSelector('#onE');
-  const onay1 = await sayfa(A, () => ({
-    b: document.getElementById('onE').textContent.trim(),
-    t: document.querySelector('.ov.open') ? document.querySelector('.ov.open').textContent.replace(/\s+/g, ' ') : ''
-  }));
-  yaz(
-    'geçiş: onay sorulur ("Normal moda geç", firmalara gidenler yazılı)',
-    /Normal moda geç/.test(onay1.b) && /yabancı firmalar/.test(onay1.t),
-    JSON.stringify(onay1).slice(0, 240)
-  );
-  await A.ekranGoruntusu(path.join(CIKTI, '7-onay.png'));
-  await A.yenilenmeBekle(() => A.page.click('#onE'));
-  const n1 = await sayfa(A, () => ({
-    guv: window.GUV,
-    sinif: document.documentElement.classList.contains('guv'),
-    csp: !!document.querySelector('meta[http-equiv="Content-Security-Policy"]'),
-    ham: localStorage.getItem('it_guvMod'),
-    uydu: [...document.querySelectorAll('#ovKatman [data-a="uydu"], #altlik [data-a="uydu"]')].some(
-      e => getComputedStyle(e).display !== 'none'
-    ),
-    menu: ['bYt', 'bPoi'].every(id => !document.getElementById(id).classList.contains('menu-gizli')),
-    satir: (document.querySelector('#bGuvMod [data-durum]') || {}).textContent || ''
-  }));
-  yaz(
-    'normal mod: güvenli mod kapalı, CSP yok, uydu ve kapalı satırlar geri geldi',
-    n1.guv === false && !n1.sinif && !n1.csp && n1.ham === '0' && n1.uydu && n1.menu && n1.satir === 'Kapalı',
-    JSON.stringify(n1)
-  );
-  await menuSec(A, 'bGuvMod');
-  await A.page.waitForSelector('#onE');
-  const onay2 = await sayfa(A, () => document.getElementById('onE').textContent.trim());
-  await A.yenilenmeBekle(() => A.page.click('#onE'));
-  const n2 = await sayfa(A, () => ({
-    guv: window.GUV,
-    sinif: document.documentElement.classList.contains('guv'),
-    ham: localStorage.getItem('it_guvMod'),
-    sil: localStorage.getItem('it_eskiSil224')
-  }));
-  yaz(
-    'güvenli moda dönüş: onaylı; eski önbellek temizliği yeniden kurulur',
-    /Güvenli moda geç/.test(onay2) && n2.guv === true && n2.sinif && n2.ham === '1' && n2.sil === null,
-    JSON.stringify({ onay2, ...n2 })
-  );
-  await A.kapat();
+  // ───────────── 7. kapalı intikal: bir intikal boyunca hiçbir yere tek istek çıkmaz (v272) ─────────────
+  await bolum('kapali', async () => {
+    const KK = kurulumUret({ noktalar: ORNEK_NOKTALAR }),
+      P = ORNEK_NOKTALAR.map(n => n.slice(4, 6));
+    kurulumTanit(sunucu, KK);
+    const C = await ac({ sw: true, kur: KK, hesap: hazirHesap(sunucu, KK, { profil: KISILER.uzman }) }),
+      p = C.page,
+      hazir = () =>
+        sayfa(C, () =>
+          kapaliHazir()
+            .filter(x => !x[1])
+            .map(x => x[0])
+        ),
+      yazi = sec => sayfa(C, s => (document.querySelector(s) || {}).textContent || '', sec),
+      gecis = async (sec, kapali) => {
+        await dokun(C, sec);
+        await p.waitForSelector('#onE', { state: 'visible' });
+        const soru = await yazi('#ovOnay');
+        await dokun(C, '#onE');
+        // kurulumu sunucuda yedekli olmayan telefon silinirken bir kez daha sorulur (564 kurulumDonerMi)
+        if (/\[data-is="sil"\]/.test(sec) && !process.env.KENDI) {
+          await p.waitForFunction(() => /Yine de silinsin mi/.test(document.getElementById('ovOnay').textContent), null, { timeout: 5000 });
+          await dokun(C, '#onE');
+        }
+        await p.waitForFunction(
+          k => document.documentElement.classList.contains('kapali-intikal') === k && window.__hazir === 1 && !document.body.dataset.eski,
+          kapali,
+          { timeout: 30000 }
+        );
+        return soru;
+      };
+    await bekle(async () => !(await hazir()).length, { zamanAsimi: 150000, aralik: 1000 }).catch(() => {});
+    yaz(
+      'kapalı intikal: harita, yol ağı ve güzergahın ayrıntısı kendiliğinden telefona indi',
+      !(await hazir()).length,
+      String(await hazir())
+    );
+    await menuSec(C, 'bGuvenlik');
+    const once = await yazi('#ovGuvenlik');
+    yaz(
+      'bilgi güvenliği: bağlanılan yerler sayılarıyla yazar',
+      /Uygulamanın sitesi.*\d+ istek/.test(once) &&
+        /(Eski veri sunucusu|Sizin sunucunuz).*\d+ istek/.test(once) &&
+        !/Engellenen/.test(once),
+      once.slice(0, 500)
+    );
+    await C.ekranGoruntusu(path.join(CIKTI, '7-bilgi-guvenligi.png'));
+    await sayfa(C, () => (document.body.dataset.eski = 1)); // geçişte sayfa yeniden açılır: eski sayfa sayılmaz
+    const soru = await gecis('#ovGuvenlik [data-is="kapali"]', true);
+    yaz('kapalı intikal: geçiş sorusu ne olacağını yazar', /hiçbir yere bağlanmaz/.test(soru) && /göremez/.test(soru), soru.slice(0, 300));
+    const s0 = dunya.kayit.length,
+      v0 = sunucu.istekler.length,
+      siteye = () => dunya.kayit.slice(s0).filter(u => !/\/sw\.js(\?|$)/.test(u)),
+      sunucuya = () => sunucu.istekler.slice(v0).filter(k => k.telefon === C.ad);
+    const k0 = await sayfa(C, () => ({
+      csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]').content,
+      cip: getComputedStyle(document.getElementById('kapaliCip')).display !== 'none',
+      gizli: ['bKonvoyIzle', 'bGorev', 'bAracKatil', 'bKd', 'bForm'].every(id =>
+        document.getElementById(id).classList.contains('menu-gizli')
+      )
+    }));
+    yaz(
+      'kapalı intikal: tarayıcının engeli hiçbir adrese izin vermez; bağlantı isteyen işler menüde yok',
+      /connect-src data: blob:;/.test(k0.csp) && /img-src 'self' data: blob:;/.test(k0.csp) && !/https:/.test(k0.csp) && k0.cip && k0.gizli,
+      JSON.stringify(k0)
+    );
+    await intikalBaslat(C);
+    await konumYurut(C, { dan: P[0], a: P[1], hiz: 25, adim: 1000, sure: 9000 });
+    const yol = await sayfa(C, () => ({
+      hiz: +document.getElementById('nhV').textContent,
+      kalan: document.getElementById('neKm').textContent
+    }));
+    yaz('kapalı intikal: takip telefonda sürer (hız, kalan yol)', yol.hiz > 60 && /km/.test(yol.kalan), JSON.stringify(yol));
+    yaz('kapalı intikal: harita telefondan çizilir', (await renkSay(C)) > 40);
+    await menuSec(C, 'bYerAra');
+    await p.fill('#mAra', 'kızılcahamam');
+    await bekle(async () => /Kızılcahamam/.test(await yazi('#mAraSon')), { zamanAsimi: 15000 }).catch(() => {});
+    yaz(
+      'kapalı intikal: yer arama telefonda çalışır',
+      /Kızılcahamam/.test(await yazi('#mAraSon')),
+      (await yazi('#araDurum')) + ' · ' + (await yazi('#mAraSon')).slice(0, 160)
+    );
+    await p.keyboard.press('Escape');
+    await sayfa(C, ll => ytAc({ ad: 'Hedef', ll }), P[2]);
+    const tarif = await bekle(async () => /\d km/.test(await yazi('#ytOzet')) && (await yazi('#ytOzet')), { zamanAsimi: 30000 }).catch(
+      () => ''
+    );
+    yaz('kapalı intikal: yol tarifi telefonda hesaplanır', !!tarif, await yazi('#ytAlt'));
+    // paylaşılan tarifte harita firmasının linki yoktur; yazı HİSAR'da aramaya yapıştırılınca aynı yer bulunur
+    await p.click('#ytOzet [data-is="paylas"]');
+    const tarifYazi = await bekle(async () => (await C.paylasilanlar()).pop(), { aciklama: 'yol tarifi paylaşılmadı' }),
+      yerYazi = P[2].slice(0, 2).map(x => x.toFixed(5));
+    await sayfa(C, () => ytKapat());
+    await menuSec(C, 'bYerAra');
+    await p.fill('#mAra', tarifYazi.metin.replace(/\n/g, ' '));
+    await bekle(async () => (await yazi('#mAraSon')).includes(yerYazi.join(', ')), { zamanAsimi: 8000 }).catch(() => {});
+    yaz(
+      'yol tarifi paylaşımı: yer ve MGRS yazar, link yazmaz; yapıştırılınca yer bulunur',
+      /^Hedef – yol tarifi\nKonum: \d\d\.\d{5}, \d\d\.\d{5}\nMGRS: 3\dS /.test(tarifYazi.metin) &&
+        !/https?:|google/i.test(tarifYazi.metin) &&
+        (await yazi('#mAraSon')).includes(yerYazi.join(', ')),
+      JSON.stringify(tarifYazi) + ' · ' + (await yazi('#mAraSon')).slice(0, 160)
+    );
+    await p.keyboard.press('Escape');
+    await sayfa(C, () => document.getElementById('bNot').click());
+    await p.waitForSelector('#ovNot.open');
+    const not = await sayfa(C, () => notMetni());
+    yaz('kapalı intikal: bilgi notu yazılır', /Çınarlı – Güneşli İntikali/.test(not), not.slice(0, 300));
+    await sayfa(C, () => ozsPencereler());
+    await p.waitForTimeout(900);
+    await sayfa(C, () => (document.body.dataset.eski = 1));
+    await p.reload({ waitUntil: 'load' });
+    await p.waitForFunction(() => window.__hazir === 1 && !document.body.dataset.eski, null, { timeout: 30000 });
+    await p.waitForTimeout(3000);
+    yaz('kapalı intikal: uygulama kapanıp açılınca takip sürer', (await depoHam(C, 'it_takip')) === '1', await depoHam(C, 'it_takip'));
+    yaz('kapalı intikal: durdurma sorusu konvoydan söz etmez', (await sayfa(C, () => durdurSozu())) === 'Bu telefondaki takip durur.');
+    // hızlı konvoy kapalıyken de kurulur: paylaşacak kimse yoktur, link penceresi ve "mesaj için…" yazısı çıkmaz
+    await intikalDurdur(C);
+    await p.addInitScript(() =>
+      addEventListener('DOMContentLoaded', () => {
+        const e = document.getElementById('toast');
+        window.__yazilar = [];
+        new MutationObserver(() => __yazilar.push(e.textContent)).observe(e, { childList: true, characterData: true, subtree: true });
+      })
+    );
+    const kYol = await hizliKonvoyAc(C, { varis: 'Kızılcahamam' });
+    await C.yenilenmeBekle(() => p.click('#ytGit'));
+    await p.waitForFunction(() => window.__yazilar && __yazilar.some(x => /başladı/.test(x)), null, { timeout: 30000 }).catch(() => {});
+    await p.waitForTimeout(2500);
+    const kBas = await sayfa(C, () => ({
+      yazi: __yazilar.filter(Boolean),
+      pencere: pencereAcikMi('ovHizliOk'),
+      bildir: !document.getElementById('fBildir').hidden
+    }));
+    yaz(
+      'kapalı intikal: hızlı konvoy kurulur, başladığı yazar; paylaşılacak link, gitmeyecek mesaj çıkmaz',
+      kYol.length > 0 &&
+        kBas.yazi.some(x => /^Konvoy başladı: .+ → Kızılcahamam$/.test(x)) &&
+        !kBas.yazi.some(x => /kuruluma|giriş yapın|bağlantı/i.test(x)) &&
+        !kBas.pencere &&
+        !kBas.bildir,
+      JSON.stringify(kBas)
+    );
+    yaz('kapalı intikal: siteye tek istek gelmedi (tarayıcının sw.js bakışı dışında)', !siteye().length, siteye().slice(0, 5).join(' | '));
+    yaz('kapalı intikal: veri sunucusuna tek istek gelmedi', !sunucuya().length, JSON.stringify(sunucuya().slice(0, 4)));
+    yaz(
+      'kapalı intikal: uygulama bağlanmayı denemedi de',
+      !Object.keys(await sayfa(C, () => BEKCI.engel)).length,
+      JSON.stringify(await sayfa(C, () => BEKCI.engel))
+    );
+    hatasiz(C, 'kapalı intikal'); // aşağıdaki denemelerin engellenmesi tarayıcı konsoluna yazılır: ondan önce bakılır
+    // uygulama istese de çıkamaz: yedi ayrı yoldan denenir
+    const kacis = await sayfa(C, async () => {
+      const site = location.origin + location.pathname,
+        dis = 'https://ornek.invalid/',
+        dene = f =>
+          Promise.race([
+            Promise.resolve()
+              .then(f)
+              .then(
+                () => 'ÇIKTI',
+                () => 'kesildi'
+              ),
+            new Promise(r => setTimeout(() => r('kesildi'), 2500))
+          ]);
+      return Promise.all([
+        dene(() => fetch(dis + 'a')),
+        dene(() => fetch(site + 'version.json?k=' + Date.now(), { cache: 'no-store' })),
+        dene(
+          () =>
+            new Promise((ok, red) => {
+              const x = new XMLHttpRequest();
+              x.onload = ok;
+              x.onerror = red;
+              x.open('GET', site + 'version.json?x=' + Date.now());
+              x.send();
+            })
+        ),
+        dene(() => new Promise((ok, red) => Object.assign(new Image(), { onload: ok, onerror: red, src: dis + 'b.png' }))),
+        dene(() => (navigator.sendBeacon(dis + 'c', 'x') ? 1 : Promise.reject())),
+        dene(
+          () =>
+            new Promise((ok, red) => {
+              const w = new WebSocket('wss://ornek.invalid/d');
+              w.onopen = ok;
+              w.onerror = red;
+            })
+        ),
+        dene(
+          () =>
+            new Promise((ok, red) => {
+              const w = new Worker(
+                URL.createObjectURL(new Blob(["fetch('" + site + "version.json?w=1').then(()=>postMessage(1),()=>postMessage(0))"]))
+              );
+              w.onmessage = e => (e.data ? ok() : red());
+            })
+        )
+      ]);
+    });
+    yaz(
+      'kapalı intikal: istense de bağlantı kurulamaz (yedi ayrı yol)',
+      kacis.every(x => x === 'kesildi') && !siteye().length && !sunucuya().length,
+      kacis.join(',') + ' ' + siteye().slice(0, 3)
+    );
+    await sayfa(C, () => guvenlikAc());
+    const kGuv = await yazi('#ovGuvenlik');
+    yaz(
+      'kapalı intikal: bilgi güvenliği ekranı engeli kimin kestiğini yazar',
+      /Uygulamanın her bağlantısını tarayıcının kendi engeli keser/.test(kGuv),
+      kGuv.slice(0, 400)
+    );
+    await C.ekranGoruntusu(path.join(CIKTI, '7-kapali.png'));
+    // paylaşıma dönünce konum yeniden gider
+    await sayfa(C, () => (document.body.dataset.eski = 1));
+    const an = Date.now();
+    await gecis('#ovGuvenlik [data-is="kapali"]', false);
+    const gitti = await bekle(() => sunucuya().some(k => k.ad === 'konum' && k.yontem === 'POST' && k.zaman > an), {
+      zamanAsimi: 40000
+    }).catch(() => false);
+    yaz('paylaşıma dönünce konum yeniden gider', !!gitti);
+    const gzSon = () => {
+        const k = sunucuya()
+          .filter(k => k.ek === 'g' && k.govde && k.govde.veri && k.zaman > an)
+          .pop();
+        return k ? satirCoz(KK, k.govde.veri).pts.pop()[2] : '';
+      },
+      gz = await bekle(gzSon, { zamanAsimi: 40000 }).catch(() => '');
+    yaz('paylaşıma dönünce kapalıyken kurulan güzergah öbür telefonlara da gider', /Kızılcahamam/.test(gz), gz);
+    yaz('paylaşımda durdurma sorusu konvoyu anar', (await sayfa(C, () => durdurSozu())) === 'Konumunuz artık konvoya gönderilmez.');
+    /* Hizmet işçisinin "kapalı" kaydı geride kalmış (depo o an yanıt vermemişti): uygulama açılınca düzelir, telefon sessizce kapalı kalmaz */
+    const isciKaydi = deger =>
+      sayfa(
+        C,
+        async d => {
+          const db = await new Promise((ok, red) =>
+              Object.assign(indexedDB.open('hisar-bildirim'), { onsuccess: e => ok(e.target.result), onerror: red })
+            ),
+            ad = db.objectStoreNames[0],
+            q = await new Promise((ok, red) => {
+              const tx = db.transaction(ad, d === undefined ? 'readonly' : 'readwrite'),
+                r = d === undefined ? tx.objectStore(ad).get('kapali') : tx.objectStore(ad).put(d, 'kapali');
+              tx.oncomplete = () => ok(r.result);
+              tx.onerror = red;
+            });
+          db.close();
+          return q || 0;
+        },
+        deger
+      );
+    await isciKaydi(1);
+    await sayfa(C, () => (document.body.dataset.eski = 1));
+    await p.reload({ waitUntil: 'load' });
+    await p.waitForFunction(() => window.__hazir === 1 && !document.body.dataset.eski, null, { timeout: 30000 });
+    yaz(
+      'geride kalan "kapalı" kaydı açılışta silinir',
+      (await bekle(async () => !(await isciKaydi()), { zamanAsimi: 8000 }).catch(() => false)) === true
+    );
+    // yarım kalmış form fotoğrafı: aşağıdaki silmede gitmeli
+    await sayfa(C, async () => (await caches.open('hisar-taslak-v1')).put('taslak/deneme', new Response('x')));
+    // telefonu boşaltma: kapalıyken de; giriş ekranı açık (bağlanabilen) uygulamada gelir
+    await menuSec(C, 'bGuvenlik');
+    await sayfa(C, () => (document.body.dataset.eski = 1));
+    await gecis('#ovGuvenlik [data-is="kapali"]', true);
+    await sayfa(C, () => {
+      guvenlikAc();
+      document.body.dataset.eski = 1;
+    });
+    await gecis('#ovGuvenlik [data-is="sil"]', false);
+    await p.waitForFunction(() => !document.getElementById('ovHesap').hidden && !localStorage.getItem('it_temizle'), null, {
+      timeout: 20000
+    });
+    const kalanlar = await sayfa(C, () =>
+        Object.keys(localStorage).filter(k => /^it_(cfg|hesap|oturum|ecdh|s_|kapali|takip|sonFix)/.test(k))
+      ),
+      yakin = (await haritaDeposu(C)).filter(k => /^(dem\/)?1[1-9]\//.test(k));
+    yaz(
+      'bu telefondaki bilgileri sil: kurulum, hesap, güzergah ve yakın harita silindi',
+      !kalanlar.length && !yakin.length,
+      kalanlar + ' ' + yakin.length
+    );
+    yaz(
+      'bu telefondaki bilgileri sil: yarım kalan formların fotoğrafları da silindi',
+      !(await sayfa(C, () => caches.has('hisar-taslak-v1')))
+    );
+    // telefonun deposu yanıt vermezse silme tamamlanmış sayılmaz, yeniden denenir
+    const asili = await sayfa(C, async () => {
+      const eski = caches.delete.bind(caches),
+        bekle = async (ms, f) => {
+          for (const z = Date.now(); Date.now() - z < ms && !f();) await new Promise(r => setTimeout(r, 100));
+          return f();
+        };
+      localStorage.setItem('it_temizle', '1');
+      caches.delete = () => new Promise(() => {});
+      temizleSur(20);
+      await new Promise(r => setTimeout(r, 5000));
+      const kaldi = localStorage.getItem('it_temizle') === '1';
+      caches.delete = eski;
+      temizleSur(20);
+      return [kaldi, await bekle(6000, () => !localStorage.getItem('it_temizle'))];
+    });
+    yaz('silme: depo yanıt vermeyince tamamlanmış sayılmaz, yanıt verince tamamlanır', asili[0] && asili[1], JSON.stringify(asili));
+    await C.kapat();
+  });
 
   // ───────────── 8. hizmet işçisiyle: paket (büyük pakette güzergâh) iner, bağlantı yokken harita kendi deposundan çizilir ─────────────
-  {
+  // Yol verisi inmeden kapalıya geçen telefon: eksik olanı söyler; "sunucu yanıt vermedi", "yeniden dene", "kendiliğinden iner" demez
+  await bolum('kapalibos', async () => {
+    const C = await ac({ depo: { it_kapali: 1 } });
+    await C.page.waitForFunction(() => document.documentElement.classList.contains('kapali-intikal') && window.__hazir === 1, null, {
+      timeout: 20000
+    });
+    await sayfa(C, () => ytAc({ ad: 'Çınarlı', ll: [39.6, 34.3] }));
+    const tarif = await C.page
+      .waitForFunction(
+        () => !/hesaplanıyor/.test(document.getElementById('ytOzet').textContent) && document.getElementById('ytOzet').textContent,
+        null,
+        {
+          timeout: 30000
+        }
+      )
+      .then(h => h.jsonValue());
+    yaz(
+      'kapalı intikal, yol verisi yok: ne eksikse o yazar',
+      /Yol verisi bu telefona inmemiş/.test(tarif) && !/sunucu|Yeniden dene|internet gerekir/.test(tarif),
+      tarif.slice(0, 300)
+    );
+    await sayfa(C, () => ytKapat());
+    await C.page.waitForTimeout(900);
+    await menuSec(C, 'bIndir');
+    const indir = await C.page
+      .waitForFunction(
+        () => /Kapalı intikalde/.test(document.getElementById('otoInd').textContent) && document.getElementById('ovIndir').innerText,
+        null,
+        {
+          timeout: 8000
+        }
+      )
+      .then(h => h.jsonValue());
+    yaz('kapalı intikal, çevrimdışı harita: "kendiliğinden iner" demez', !/kendiliğinden iner|firmaya/.test(indir), indir.slice(0, 300));
+    yaz('kapalı intikal, yol verisi yok: hiçbir istek yok', !C.trIstek.length, C.trIstek.slice(0, 5).join(' '));
+    hatasiz(C, 'kapalibos');
+    await C.kapat();
+  });
+  await bolum('isci', async () => {
     const B = await ac({ sw: true });
     await B.page
       .waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 })
@@ -638,230 +970,222 @@ try {
     await B.context.setOffline(false);
     hatasiz(B, 'hizmet işçisi');
     await B.kapat();
-  }
-
-  // ───────────── 9. normal modda açılan telefon (öteki sınamaların varsayılanı) ─────────────
-  const N = await telefonAc(tarayici, sunucu, { url: dunya.url });
-  const n3 = await sayfa(N, () => ({
-    guv: window.GUV,
-    sinif: document.documentElement.classList.contains('guv'),
-    alt: document.getElementById('guvModAlt').textContent
-  }));
-  yaz(
-    'normal mod tohumu (it_guvMod = 0): güvenli mod kapalı açılır',
-    n3.guv === false && !n3.sinif && /uydu/i.test(n3.alt),
-    JSON.stringify(n3)
-  );
-  await N.kapat();
+  });
 
   // ───────────── 10. bulunulan yer: konumu bilen telefonda (kanallı kurulum → anlık konum açık) çevresi de iner ─────────────
   /* telefon güzergâhın ilk noktasında (telefonAc varsayılanı); çevresi 13. kademeye kadar paketten, 14. kademe ayrıntı katmanından iner.
      Orada bir ayrıntı parçası yoktur: hizmet işçisi onu boş parça olarak verir ve saklamaz (sw.js trGetir); iş yine biter */
-  const K2 = kurulumUret({ noktalar: ORNEK_NOKTALAR });
-  kurulumTanit(sunucu, K2);
-  const Y = await ac({ sw: true, kur: K2, hesap: hazirHesap(sunucu, K2, { kurucu: true }) });
-  await Y.page
-    .waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 })
-    .catch(() => {});
-  const yerde = async () => {
-    const c = await Y.depoOku('it_trCevre');
-    return !!c && mesafe(c.ll, ORNEK_NOKTALAR[0].slice(4, 6)) < 100 && c;
-  };
-  const etiket = () => sayfa(Y, () => ((document.querySelector('#bIndir [data-durum]') || {}).textContent || '').trim());
-  const cevre = await bekle(yerde, { zamanAsimi: 60000, aralik: 1000 }).catch(() => null);
-  yaz(
-    'çevrimdışı: konumu bilen telefonda bulunulan yer (14. kademe ayrıntı dahil) kendi sitesinden indi',
-    !!cevre && (await sayfa(Y, () => !!navigator.serviceWorker.controller)),
-    JSON.stringify({ cevre, ayrinti: Y.trIstek.filter(u => /^harita-tr\/14\//.test(u)).length })
-  );
-  /* ikinci tur, başka yerden dönülmüş gibi (son "bulunduğum yer" 5 km ötede): bağlantı kesilince indirme durur, gelince yeniden başlar.
+  await bolum('yer', async () => {
+    const K2 = kurulumUret({ noktalar: ORNEK_NOKTALAR });
+    kurulumTanit(sunucu, K2);
+    const Y = await ac({ sw: true, kur: K2, hesap: hazirHesap(sunucu, K2, { kurucu: true }) });
+    await Y.page
+      .waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 30000 })
+      .catch(() => {});
+    const yerde = async () => {
+      const c = await Y.depoOku('it_trCevre');
+      return !!c && mesafe(c.ll, ORNEK_NOKTALAR[0].slice(4, 6)) < 100 && c;
+    };
+    const etiket = () => sayfa(Y, () => ((document.querySelector('#bIndir [data-durum]') || {}).textContent || '').trim());
+    const cevre = await bekle(yerde, { zamanAsimi: 60000, aralik: 1000 }).catch(() => null);
+    yaz(
+      'çevrimdışı: konumu bilen telefonda bulunulan yer (14. kademe ayrıntı dahil) kendi sitesinden indi',
+      !!cevre && (await sayfa(Y, () => !!navigator.serviceWorker.controller)),
+      JSON.stringify({ cevre, ayrinti: Y.trIstek.filter(u => /^harita-tr\/14\//.test(u)).length })
+    );
+    /* ikinci tur, başka yerden dönülmüş gibi (son "bulunduğum yer" 5 km ötede): bağlantı kesilince indirme durur, gelince yeniden başlar.
      Çevrenin parçaları telefonda; yalnız olmayan ayrıntı parçası yeniden istenir. Bu, "yer kalmadı" sayılmamalı (v234-v235'te sayılıyordu) */
-  await Y.context.setOffline(true);
-  await bekle(async () => !/^%/.test(await etiket()), { zamanAsimi: 30000, aralik: 500 }).catch(() => {});
-  await sayfa(Y, () => {
-    const c = JSON.parse(localStorage.getItem('it_trCevre'));
-    c.ll = [c.ll[0] + 0.05, c.ll[1]];
-    localStorage.setItem('it_trCevre', JSON.stringify(c));
+    await Y.context.setOffline(true);
+    await bekle(async () => !/^%/.test(await etiket()), { zamanAsimi: 30000, aralik: 500 }).catch(() => {});
+    await sayfa(Y, () => {
+      const c = JSON.parse(localStorage.getItem('it_trCevre'));
+      c.ll = [c.ll[0] + 0.05, c.ll[1]];
+      localStorage.setItem('it_trCevre', JSON.stringify(c));
+    });
+    await Y.context.setOffline(false);
+    const ikinci = await bekle(yerde, { zamanAsimi: 30000, aralik: 1000 }).catch(() => null);
+    const et2 = await etiket();
+    yaz(
+      'çevrimdışı: dönülen yerde bulunulan yer yeniden biter ("yer kalmadı" denmez)',
+      !!ikinci && et2 !== 'Yer yok',
+      JSON.stringify({ ikinci, et2 })
+    );
+    hatasiz(Y, 'bulunulan yer');
+    await Y.kapat();
   });
-  await Y.context.setOffline(false);
-  const ikinci = await bekle(yerde, { zamanAsimi: 30000, aralik: 1000 }).catch(() => null);
-  const et2 = await etiket();
-  yaz(
-    'çevrimdışı: dönülen yerde bulunulan yer yeniden biter ("yer kalmadı" denmez)',
-    !!ikinci && et2 !== 'Yer yok',
-    JSON.stringify({ ikinci, et2 })
-  );
-  hatasiz(Y, 'bulunulan yer');
-  await Y.kapat();
 
   // ───────────── 11. uydu açıkken (çizim harita yüklü değilken) yer adları: arama, hızlı konvoy, notun başlığı (v246) ─────────────
   /* v245'e kadar güvenli modda hızlı konvoy, güzergah düzenleyici ve plan aramasında hiçbir yer bulunmuyordu; uydu açıkken çıkışın adı
      "Konum 39.6…", haritadan seçilen varışınki "Seçilen nokta" kalıyor, bilgi notunun başlığı da öyle yazılıyordu. Beklenen adlar
      uygulamanın kendi ilçe listesinden alınır (484). */
-  const K3 = kurulumUret({ noktalar: ORNEK_NOKTALAR });
-  // eski sürümün kaydı: iki ucun adı telefonun koyduğu genel ad
-  const P3 = K3.cfg.p;
-  P3[0][2] = 'Konum ' + (+P3[0][4]).toFixed(5) + ', ' + (+P3[0][5]).toFixed(5);
-  P3[P3.length - 1][2] = 'Seçilen nokta';
-  kurulumTanit(sunucu, K3);
-  const Z = await telefonAc(tarayici, sunucu, {
-    url: dunya.url,
-    kurulum: K3,
-    kurulumYolu: 'yerel',
-    hesap: hazirHesap(sunucu, K3, { kurucu: true }),
-    guvenliMod: true,
-    yer: 'gercek',
-    konum: [39.64, 34.47],
-    ac: false
-  });
-  await Z.context.addInitScript(izleyici);
-  await Z.git('');
-  const z = Z.page;
-  const eski = await sayfa(
-    Z,
-    ([a, b]) => ({ ilk: ilceAdi(a), son: ilceAdi(b), baslik: rotaAdi(), serit: document.getElementById('hatDur').textContent }),
-    [P3[0].slice(4, 6), P3[P3.length - 1].slice(4, 6)]
-  );
-  yaz(
-    'yer adı: eski kayıttaki koordinat ve "Seçilen nokta" yerine en yakın ilçe (başlık, üst hat)',
-    !!eski.ilk &&
-      !!eski.son &&
-      eski.baslik === (eski.ilk === eski.son ? eski.baslik : eski.ilk + ' – ' + eski.son + ' İntikali') &&
-      !/Konum|Seçilen/.test(eski.baslik + eski.serit) &&
-      eski.serit.includes(eski.ilk),
-    JSON.stringify(eski)
-  );
-  // varış: 50 km'den uzak en yakın il merkezi
-  const iller = await sayfa(Z, () =>
-    ilceListe()
-      .filter(x => x.il)
-      .map(x => ({ ad: x.ad, ll: [x.la, x.lo] }))
-  );
-  const hedef = {
-    cikis: await sayfa(Z, () => ilceAdi([39.64, 34.47], 4000)),
-    varis: iller
-      .map(x => ({ ad: x.ad, d: mesafe([39.64, 34.47], x.ll) }))
-      .filter(x => x.d > 50000)
-      .sort((x, y) => x.d - y.d)[0].ad
-  };
-  await menuSec(Z, 'bHizli');
-  const bulundu = await yerSec(Z, hedef.varis)
-    .then(() => true)
-    .catch(() => false);
-  yaz(
-    'hızlı konvoy: varış yeri güvenli modda aranır ve bulunur',
-    bulundu,
-    await sayfa(Z, () => document.getElementById('mAraSon').textContent.slice(0, 200))
-  );
-  const yollar = await hizliYollar(Z, 60000);
-  yaz('hızlı konvoy: yollar telefondaki yol ağıyla bulunur', yollar.length > 0 && /km/.test(yollar[0]), JSON.stringify(yollar));
-  const cikis = await sayfa(Z, () => document.querySelector('#ytNok .yt-alan').textContent);
-  yaz(
-    'hızlı konvoy: çıkışın adı uydu açıkken de bulunur',
-    !!hedef.cikis && cikis === 'Konumunuz · ' + hedef.cikis,
-    JSON.stringify({ cikis, hedef })
-  );
-  await hizliArac(Z, { tip: 'Transit' });
-  await Z.yenilenmeBekle(() => z.click('#ytGit'));
-  await z.waitForSelector('#ovHizliOk.open', { timeout: 30000 });
-  const n = (await Z.depoOku('it_cfg')).n;
-  yaz(
-    'bilgi notunun başlığı nereden nereye',
-    n.oG === hedef.cikis + ' – ' + hedef.varis + ' İntikali' && n.oD === hedef.varis + ' – ' + hedef.cikis + ' İntikali',
-    JSON.stringify([n.oG, n.oD])
-  );
-  yaz('hızlı konvoyda seçilen araç tipi nota geçer', n.arac.length === 1 && n.arac[0].tip === 'Transit', JSON.stringify(n.arac));
-  /* yakındaki yer telefondaki listeden bulunur, konum hiçbir yere gitmez (v261): yoldayken yolun üstündeki söylenir, haritanın önü kapanmaz;
+  await bolum('uydu', async () => {
+    const K3 = kurulumUret({ noktalar: ORNEK_NOKTALAR });
+    // eski sürümün kaydı: iki ucun adı telefonun koyduğu genel ad
+    const P3 = K3.cfg.p;
+    P3[0][2] = 'Konum ' + (+P3[0][4]).toFixed(5) + ', ' + (+P3[0][5]).toFixed(5);
+    P3[P3.length - 1][2] = 'Seçilen nokta';
+    kurulumTanit(sunucu, K3);
+    const Z = await telefonAc(tarayici, sunucu, {
+      url: dunya.url,
+      kurulum: K3,
+      kurulumYolu: 'yerel',
+      hesap: hazirHesap(sunucu, K3, { kurucu: true }),
+      guvenliMod: true,
+      yer: 'gercek',
+      konum: [39.64, 34.47],
+      ac: false
+    });
+    await Z.context.addInitScript(izleyici);
+    await Z.git('');
+    const z = Z.page;
+    const eski = await sayfa(
+      Z,
+      ([a, b]) => ({ ilk: ilceAdi(a), son: ilceAdi(b), baslik: rotaAdi(), serit: document.getElementById('hatDur').textContent }),
+      [P3[0].slice(4, 6), P3[P3.length - 1].slice(4, 6)]
+    );
+    yaz(
+      'yer adı: eski kayıttaki koordinat ve "Seçilen nokta" yerine en yakın ilçe (başlık, üst hat)',
+      !!eski.ilk &&
+        !!eski.son &&
+        eski.baslik === (eski.ilk === eski.son ? eski.baslik : eski.ilk + ' – ' + eski.son + ' İntikali') &&
+        !/Konum|Seçilen/.test(eski.baslik + eski.serit) &&
+        eski.serit.includes(eski.ilk),
+      JSON.stringify(eski)
+    );
+    // varış: 50 km'den uzak en yakın il merkezi
+    const iller = await sayfa(Z, () =>
+      ilceListe()
+        .filter(x => x.il)
+        .map(x => ({ ad: x.ad, ll: [x.la, x.lo] }))
+    );
+    const hedef = {
+      cikis: await sayfa(Z, () => ilceAdi([39.64, 34.47], 4000)),
+      varis: iller
+        .map(x => ({ ad: x.ad, d: mesafe([39.64, 34.47], x.ll) }))
+        .filter(x => x.d > 50000)
+        .sort((x, y) => x.d - y.d)[0].ad
+    };
+    await menuSec(Z, 'bHizli');
+    const bulundu = await yerSec(Z, hedef.varis)
+      .then(() => true)
+      .catch(() => false);
+    yaz(
+      'hızlı konvoy: varış yeri güvenli modda aranır ve bulunur',
+      bulundu,
+      await sayfa(Z, () => document.getElementById('mAraSon').textContent.slice(0, 200))
+    );
+    const yollar = await hizliYollar(Z, 60000);
+    yaz('hızlı konvoy: yollar telefondaki yol ağıyla bulunur', yollar.length > 0 && /km/.test(yollar[0]), JSON.stringify(yollar));
+    const cikis = await sayfa(Z, () => document.querySelector('#ytNok .yt-alan').textContent);
+    yaz(
+      'hızlı konvoy: çıkışın adı uydu açıkken de bulunur',
+      !!hedef.cikis && cikis === 'Konumunuz · ' + hedef.cikis,
+      JSON.stringify({ cikis, hedef })
+    );
+    await hizliArac(Z, { tip: 'Transit' });
+    await Z.yenilenmeBekle(() => z.click('#ytGit'));
+    await z.waitForSelector('#ovHizliOk.open', { timeout: 30000 });
+    const n = (await Z.depoOku('it_cfg')).n;
+    yaz(
+      'bilgi notunun başlığı nereden nereye',
+      n.oG === hedef.cikis + ' – ' + hedef.varis + ' İntikali' && n.oD === hedef.varis + ' – ' + hedef.cikis + ' İntikali',
+      JSON.stringify([n.oG, n.oD])
+    );
+    yaz('hızlı konvoyda seçilen araç tipi nota geçer', n.arac.length === 1 && n.arac[0].tip === 'Transit', JSON.stringify(n.arac));
+    /* yakındaki yer telefondaki listeden bulunur, konum hiçbir yere gitmez (v261): yoldayken yolun üstündeki söylenir, haritanın önü kapanmaz;
      yolda değilken oraya yol tarifi açılır */
-  await anaEkran(Z);
-  await sayfa(Z, () => {
-    asPanelAc();
-    document.querySelectorAll('#asAkis .balon').forEach(b => (b.dataset.eski = '1'));
-  });
-  await z.fill('#asGirdi', 'en yakın hastane');
-  await z.press('#asGirdi', 'Enter');
-  const yolda = await z
-    .waitForFunction(
-      () => {
-        for (const x of document.querySelectorAll('#asAkis .balon:not([data-eski]):not(.giden) .as-metin'))
-          if (
-            /^(Yolunuzdaki en yakın hastane: .+(ileride|içeride|yanınızda)|Kalan yolda kayıtlı hastane yok\. En yakın hastane: )/.test(
-              x.textContent
+    await anaEkran(Z);
+    await sayfa(Z, () => {
+      asPanelAc();
+      document.querySelectorAll('#asAkis .balon').forEach(b => (b.dataset.eski = '1'));
+    });
+    await z.fill('#asGirdi', 'en yakın hastane');
+    await z.press('#asGirdi', 'Enter');
+    const yolda = await z
+      .waitForFunction(
+        () => {
+          for (const x of document.querySelectorAll('#asAkis .balon:not([data-eski]):not(.giden) .as-metin'))
+            if (
+              /^(Yolunuzdaki en yakın hastane: .+(ileride|içeride|yanınızda)|Kalan yolda kayıtlı hastane yok\. En yakın hastane: )/.test(
+                x.textContent
+              )
             )
-          )
-            return x.textContent;
-        return null;
-      },
-      null,
-      { timeout: 30000 }
-    )
-    .then(
-      x => x.jsonValue(),
-      () => ''
+              return x.textContent;
+          return null;
+        },
+        null,
+        { timeout: 30000 }
+      )
+      .then(
+        x => x.jsonValue(),
+        () => ''
+      );
+    yaz(
+      'asistan: yoldayken en yakın hastane yolun üstündekidir, yol tarifi açılmaz',
+      !!yolda && !(await sayfa(Z, () => document.body.classList.contains('ytAcik'))),
+      yolda || (await sayfa(Z, () => document.getElementById('asAkis').textContent.slice(-300)))
     );
-  yaz(
-    'asistan: yoldayken en yakın hastane yolun üstündekidir, yol tarifi açılmaz',
-    !!yolda && !(await sayfa(Z, () => document.body.classList.contains('ytAcik'))),
-    yolda || (await sayfa(Z, () => document.getElementById('asAkis').textContent.slice(-300)))
-  );
-  await sayfa(Z, () => asKapat());
-  await intikalDurdur(Z);
-  await anaEkran(Z);
-  await sayfa(Z, () => asPanelAc());
-  await z.fill('#asGirdi', 'en yakın hastane');
-  await z.press('#asGirdi', 'Enter');
-  const yt = await z
-    .waitForFunction(
-      () => document.body.classList.contains('ytAcik') && /hastane|sağlık|tıp/i.test(document.getElementById('ytUst').textContent),
-      null,
-      {
-        timeout: 30000
-      }
-    )
-    .then(
-      () => true,
-      () => false
+    await sayfa(Z, () => asKapat());
+    await intikalDurdur(Z);
+    await anaEkran(Z);
+    await sayfa(Z, () => asPanelAc());
+    await z.fill('#asGirdi', 'en yakın hastane');
+    await z.press('#asGirdi', 'Enter');
+    const yt = await z
+      .waitForFunction(
+        () => document.body.classList.contains('ytAcik') && /hastane|sağlık|tıp/i.test(document.getElementById('ytUst').textContent),
+        null,
+        {
+          timeout: 30000
+        }
+      )
+      .then(
+        () => true,
+        () => false
+      );
+    yaz(
+      'asistan: en yakın hastane güvenli modda telefondaki dizinden bulunur, yol tarifi açılır',
+      yt,
+      await sayfa(Z, () => document.getElementById('ytUst').textContent.slice(0, 200))
     );
-  yaz(
-    'asistan: en yakın hastane güvenli modda telefondaki dizinden bulunur, yol tarifi açılır',
-    yt,
-    await sayfa(Z, () => document.getElementById('ytUst').textContent.slice(0, 200))
-  );
-  await Z.ekranGoruntusu(path.join(CIKTI, '11-en-yakin-hastane.png'));
-  hatasiz(Z, 'yer adları');
-  await Z.kapat();
+    await Z.ekranGoruntusu(path.join(CIKTI, '11-en-yakin-hastane.png'));
+    hatasiz(Z, 'yer adları');
+    await Z.kapat();
+  });
 
   // ───────────── 12. sınır illerinde harita boş kalmaz (v247) ─────────────
   // Parçada sınırın öbür yanından tek bir Arapça ad varsa yazı dosyası bulunamıyor, MapLibre parçanın tamamını (yollarıyla) boş sayıyordu
-  const SINIR = kurulumUret({
-    kanalli: false,
-    noktalar: [
-      ['YÇN', 'YBN', 'Sınır batı', '', 36.977, 38.274, 0],
-      ['YBN', 'YÇN', 'Sınır doğu', '', 36.977, 38.574, 0]
-    ]
+  await bolum('sinir', async () => {
+    const SINIR = kurulumUret({
+      kanalli: false,
+      noktalar: [
+        ['YÇN', 'YBN', 'Sınır batı', '', 36.977, 38.274, 0],
+        ['YBN', 'YÇN', 'Sınır doğu', '', 36.977, 38.574, 0]
+      ]
+    });
+    const SN = await telefonAc(tarayici, dunya.sunucu, {
+      url: dunya.url,
+      ad: 'sinir',
+      kurulum: SINIR,
+      kurulumYolu: 'yerel',
+      guvenliMod: true,
+      vektorHarita: true,
+      konum: null,
+      depo: { it_izle: 0, it_altlik: 'harita', it_vkGeri: 1 }
+    });
+    const yazi404 = [];
+    SN.page.on('response', r => r.status() === 404 && /harita-tr\/fonts\//.test(r.url()) && yazi404.push(r.url()));
+    await haritaBekle(SN).catch(() => {});
+    await sayfa(SN, () => document.getElementById('bFit').click());
+    const sari = await bekle(async () => ((await renkSay(SN, true)) > 3000 ? 1 : 0), { zamanAsimi: 20000, aralik: 700 }).then(
+      () => true,
+      () => false
+    );
+    yaz('sınır ilinde harita yollarıyla çizilir', sari, 'ana yol pikseli ' + (await renkSay(SN, true)));
+    yaz('pakette olmayan yazı aralığı istenmez', !yazi404.length, yazi404.slice(0, 3).join(' | '));
+    await SN.ekranGoruntusu(path.join(CIKTI, '12-sinir.png'));
+    await SN.kapat();
   });
-  const SN = await telefonAc(tarayici, dunya.sunucu, {
-    url: dunya.url,
-    ad: 'sinir',
-    kurulum: SINIR,
-    kurulumYolu: 'yerel',
-    guvenliMod: true,
-    vektorHarita: true,
-    konum: null,
-    depo: { it_izle: 0, it_altlik: 'harita', it_vkGeri: 1 }
-  });
-  const yazi404 = [];
-  SN.page.on('response', r => r.status() === 404 && /harita-tr\/fonts\//.test(r.url()) && yazi404.push(r.url()));
-  await haritaBekle(SN).catch(() => {});
-  await sayfa(SN, () => document.getElementById('bFit').click());
-  const sari = await bekle(async () => ((await renkSay(SN, true)) > 3000 ? 1 : 0), { zamanAsimi: 20000, aralik: 700 }).then(
-    () => true,
-    () => false
-  );
-  yaz('sınır ilinde harita yollarıyla çizilir', sari, 'ana yol pikseli ' + (await renkSay(SN, true)));
-  yaz('pakette olmayan yazı aralığı istenmez', !yazi404.length, yazi404.slice(0, 3).join(' | '));
-  await SN.ekranGoruntusu(path.join(CIKTI, '12-sinir.png'));
-  await SN.kapat();
 } catch (e) {
   kalan++;
   console.error('BEKLENMEYEN HATA:', (e && e.stack) || e);

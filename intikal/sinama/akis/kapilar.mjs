@@ -66,10 +66,10 @@ const PERSONEL_SECENEK = [
 // Yapraktaki dört grup ve kurucunun gördüğü özellikler, sırasıyla (Bildirimler yalnız bildirim açık değilken görünür: sınama telefonunda
 // izin yok)
 const GRUPLAR = [
-  ['yol', 'Yola çıkış', ['bHizli', 'bDuzenle', 'bKonak', 'bYonDegis', 'bGorev', 'bAracKatil', 'bYt', 'bYolBildir']],
-  ['konvoy', 'Konvoy ve konum', ['bHm', 'bHz', 'bAracDavet', 'bCanli', 'bKonumBildir', 'bIzci', 'bKatman', 'bFit']],
+  ['yol', 'Yola çıkış', ['bHizli', 'bDuzenle', 'bKonak', 'bKapali', 'bYonDegis', 'bGorev', 'bAracKatil', 'bYt', 'bYolBildir']],
+  ['konvoy', 'Konvoy ve konum', ['bHm', 'bHz', 'bAracDavet', 'bCanli', 'bKonumBildir', 'bKatman', 'bFit']],
   ['belge', 'Belgeler', ['bForm', 'bKural', 'bRapor', 'bTk']],
-  ['ayar', 'Hesap ve ayarlar', ['bIzl', 'bYon', 'bSesSec', 'bGorunum', 'bGuvMod', 'bSarj', 'bAyar', 'bBildM']]
+  ['ayar', 'Hesap ve ayarlar', ['bIzl', 'bYon', 'bSesSec', 'bGorunum', 'bGuvenlik', 'bSarj', 'bAyar', 'bBildM']]
 ];
 // Haritada, alttaki düğmelerde ya da "Harita türü" ve "Ses" pencerelerinde zaten duranlar: yaprakta yalnız arayınca çıkar
 const YALNIZ_ARAMADA = ['bYonT', 'bYerAra', 'bAsistan', 'bKonvoyIzle', 'bPoi', 'bOlc', 'bFollow', 'bIndir', 'bKart', 'bSes', 'bGG'];

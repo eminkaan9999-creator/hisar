@@ -2,20 +2,41 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<script>/* ===== GÜVENLİ MOD (v224/v225): varsayılan açık; Menü → Ayarlar → Güvenli mod ile her telefonda kapatılabilir (it_guvMod) =====
-   Açıkken uygulama yalnız kendi sitesiyle (uygulama dosyaları, harita-tr), kendi veri sunucusuyla (şifreli veri) konuşur; bir de doğal sesin
-   dosyaları kendi depomuzdan (raw.githubusercontent.com) bir kez iner, okunan söz telefondan çıkmaz.
-   Harita firmalarına, hava durumu/adres/yol servislerine ve bildirim aracılarına istek gitmez: tarayıcı engeli (CSP) + istek bekçisi.
-   Sınama/gömme için window.__GUV_KAPALI önceden verilirse kapalı açılır. Ayrıntı: js/001-cekirdek-guvenli-mod.js */
-window.GUV=!window.__GUV_KAPALI&&(function(){try{return localStorage.getItem('it_guvMod')!=='0'}catch(_){return true}})();
-if(window.GUV){document.documentElement.classList.add('guv');
+<script>/* ===== BAĞLANTI BEKÇİSİ (v224, v272) =====
+   Uygulama yalnız kendi sitesiyle (uygulama dosyaları, harita-tr) ve kendi veri sunucusuyla konuşur; bir de doğal sesin dosyaları kendi
+   depomuzdan bir kez iner. Bunu tarayıcının kendi engeli (CSP) ve istek bekçisi sağlar; kapatılamaz. Eski veri sunucusuna yalnız kendi
+   sunucumuza geçilene dek izin verilir (js/015, it_sunucu).
+   KAPALI İNTİKAL (it_kapali, js/016): hiçbir yere istek çıkmaz, dosyalar telefondan okunur.
+   BEKCI: bu açılışta nereye kaç istek gitti, kaç deneme engellendi ("Bilgi güvenliği" ekranı gösterir).
+   Yalnız sınama için: window.__GUV_KAPALI önceden verilirse dış dünyanın taklidine izin verilir */
+window.GUV=!window.__GUV_KAPALI;
+window.BEKCI={giden:{},engel:{},csp:false};
+(function(){
+  var al=function(a){try{return localStorage.getItem(a)}catch(_){return null}},kok=document.documentElement;
+  window.KAPALI=al('it_kapali')==='1';
+  if(window.GUV)kok.classList.add('guv');
+  if(window.KAPALI)kok.classList.add('kapali-intikal');
+  if(!window.GUV&&!window.KAPALI)return;
+  var API='https://depo.hisar2024.com/intikal/api/',
+    ESKI=al('it_sunucu')==='1'?'':'https://tigavkeugtybmdtgzfhi.supabase.co/',
+    SES='https://raw.githubusercontent.com/eminkaan9999-creator/hisar/',
+    izin=window.KAPALI?'':" 'self' "+API+' '+ESKI;
   try{var csp=document.createElement('meta');csp.httpEquiv='Content-Security-Policy';
-    csp.content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' data: blob: https://tigavkeugtybmdtgzfhi.supabase.co wss://tigavkeugtybmdtgzfhi.supabase.co https://raw.githubusercontent.com/eminkaan9999-creator/hisar/; img-src 'self' data: blob: https://tigavkeugtybmdtgzfhi.supabase.co; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' data: blob:; frame-src 'self'; object-src 'none'; base-uri 'self'";
-    document.head.appendChild(csp)}catch(_){}
-  (function(){var izinli=function(u){try{var x=new URL(u,location.href);if(/\/functions\/v1\/(hava|osm)(\?|$)/.test(x.pathname))return false;
-      return x.origin===location.origin||x.protocol==='data:'||x.protocol==='blob:'||/(^|\.)supabase\.co$/.test(x.hostname)||x.href.indexOf('https://raw.githubusercontent.com/eminkaan9999-creator/hisar/')===0}catch(_){return false}};
-    var of=window.fetch&&window.fetch.bind(window);if(of)window.fetch=function(i,o){var u=typeof i==='string'?i:(i&&i.url)||String(i);if(!izinli(u))return Promise.reject(new TypeError('Güvenli mod: dış bağlantı kapalı'));return of(i,o)};
-    try{var sb=navigator.sendBeacon&&navigator.sendBeacon.bind(navigator);if(sb)navigator.sendBeacon=function(u,d){return izinli(u)?sb(u,d):false}}catch(_){}})()}
+    csp.content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; child-src 'self' blob:; connect-src data: blob:"+izin+(window.KAPALI?'':' '+SES)+"; img-src 'self' data: blob:"+izin+"; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' data: blob:; frame-src 'self'; object-src 'none'; base-uri 'self'";
+    document.head.appendChild(csp);BEKCI.csp=true}catch(_){}
+  var adres=function(u){try{return new URL(u,location.href)}catch(_){return null}},
+    say=function(d,x){var h=x?x.host||x.protocol:'?';d[h]=(d[h]||0)+1},
+    izinli=function(x){if(!x)return false;if(x.protocol==='data:'||x.protocol==='blob:')return true;if(window.KAPALI)return false;
+      return x.origin===location.origin||x.href.indexOf(API)===0||(!!ESKI&&x.href.indexOf(ESKI)===0&&!/\/functions\/v1\/(hava|osm|asistan|izci)(\?|$)/.test(x.pathname))||(!!SES&&x.href.indexOf(SES)===0)},
+    of=window.fetch&&window.fetch.bind(window);
+  if(of)window.fetch=function(i,o){var x=adres(typeof i==='string'?i:(i&&i.url)||String(i));
+    if(izinli(x)){if(/^http/.test(x.protocol))say(BEKCI.giden,x);return of(i,o)}
+    if(window.KAPALI&&x&&x.origin===location.origin&&window.kapaliGetir)return window.kapaliGetir(x.href);
+    say(BEKCI.engel,x);return Promise.reject(new TypeError(window.KAPALI?'Kapalı intikal: bağlantı kapalı':'Dış bağlantı kapalı'))};
+  try{var sb=navigator.sendBeacon&&navigator.sendBeacon.bind(navigator);if(sb)navigator.sendBeacon=function(u,d){return izinli(adres(u))?sb(u,d):false}}catch(_){}
+  document.addEventListener('securitypolicyviolation',function(e){say(BEKCI.engel,adres(e.blockedURI))});
+  if(!window.KAPALI){var b=ESKI||API;if(b.indexOf(location.origin)!==0){var l=document.createElement('link');l.rel='preconnect';l.href=b;l.crossOrigin='';document.head.appendChild(l)}}
+})();
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,14 +44,13 @@ if(window.GUV){document.documentElement.classList.add('guv');
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Hisar İntikal">
 <meta name="theme-color" content="#14294a">
-<link rel="preconnect" href="https://tigavkeugtybmdtgzfhi.supabase.co" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
 <script>/* görünüm (125): son kullanılan açık/koyu renkler ilk çizimden önce */try{document.documentElement.dataset.tema=JSON.parse(localStorage.getItem('it_temaSon')||'null')||((new Date().getHours()+17)%24<11?'acik':'koyu')}catch(_){document.documentElement.dataset.tema='koyu'}</script>
 <script>/* harita (030): bu telefon haritayı çiziyorsa çizim kitaplığı sayfanın kalanı okunurken iner, betiğin sonunu beklemez (v250). Normal modda
    harita kaynaklarına bağlantı da önceden kurulur; güvenli modda dış adrese bağlanılmaz */
 try{if(localStorage.getItem('it_cizim')==='1'){var hz=function(r,u,a){var e=document.createElement('link');e.rel=r;if(a)e.as=a;else e.crossOrigin='';e.href=u;document.head.appendChild(e)};
   hz('preload','harita/maplibre-gl.js?v=573','script');if(!window.GUV)hz('preconnect','https://server.arcgisonline.com')}}catch(_){}</script>
-<script>if(/^#[ka]=/.test(location.hash)){var m=document.querySelector('link[rel=manifest]');if(m)m.remove()}</script>
+<script>if(/^#[ka]=/.test(location.hash)||(location.hash==='#arac'&&/iPhone|iPad|iPod/.test(navigator.userAgent))){var m=document.querySelector('link[rel=manifest]');if(m)m.remove()}</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <!-- iPhone: simgeye dokununca siyah ekran yerine açılış görseli (yalnız cihazın kendi boyutu indirilir) -->
 <link rel="apple-touch-startup-image" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="acilis/1320x2868.jpg">

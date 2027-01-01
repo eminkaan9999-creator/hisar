@@ -48,15 +48,7 @@ async function satirGonder(ek, obj, ekstra) {
     } catch (e) {
       return { ok: false, hata: e && e.name === 'RangeError' ? 'buyuk' : 'sifre' };
     }
-    const r = await msjIstek(
-      SB + '/functions/v1/konum',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-        body: JSON.stringify(Object.assign({ kanal: k.kanal, jeton: k.jeton, veri, ek: MSJ_EK + ek }, ekstra || {}))
-      },
-      25000
-    );
+    const r = await snIste('konum', { govde: Object.assign({ kanal: k.kanal, jeton: k.jeton, veri, ek: MSJ_EK + ek }, ekstra || {}), ms: 25000 });
     if (r.ok) return { ok: true, durum: r.status };
     let j = null;
     try {
@@ -88,10 +80,7 @@ async function satirOkuT(ek) {
   try {
     const k = await pushKimlik();
     if (!k) return null;
-    const r = await msjIstek(SB + '/rest/v1/konum?select=veri,t&kanal=eq.' + encodeURIComponent(k.kanal + MSJ_EK + ek), {
-        headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
-        cache: 'no-store'
-      }),
+    const r = await snIste('konum?select=veri,t&kanal=eq.' + encodeURIComponent(k.kanal + MSJ_EK + ek)),
       L_ = r.ok ? await r.json() : null;
     if (!Array.isArray(L_)) return null;
     let o = null;
@@ -122,11 +111,7 @@ async function satirSil(ek) {
       id = ek.slice(1),
       a = MSJ_ID.test(id) ? await silAnahtar(id) : null;
     if (!k || !a) return false;
-    const r = await msjIstek(SB + '/functions/v1/konum', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-      body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, sil: 1, ek: MSJ_EK + ek, anahtar: a })
-    });
+    const r = await snIste('konum', { govde: { kanal: k.kanal, jeton: k.jeton, sil: 1, ek: MSJ_EK + ek, anahtar: a } });
     const j = await r.json();
     return !!(j && j.silindi);
   } catch (_) {

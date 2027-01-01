@@ -43,14 +43,14 @@ const MENU_AD = {
   bIzl: 'Hesaplar',
   bCanli: 'Canlı konum',
   bKonumBildir: 'Konum bildirimi',
-  bIzci: 'Kilitliyken konum',
   bBildM: 'Bildirimler',
   bYon: 'Yönetim',
   bSarj: 'Şarj tasarrufu',
   bGorunum: 'Görünüm',
-  bGuvMod: 'Güvenli mod',
+  bGuvenlik: 'Bilgi güvenliği',
   bAyar: 'Bilgi notu biçimi',
   bGuncel: 'Uygulamayı güncelle',
+  bKapali: 'Kapalı intikal',
   bYonDegis: 'Gidiş / Dönüş',
   bYolBildir: 'Yolda bildir',
   bAsistan: 'Sesli asistan',
@@ -91,14 +91,14 @@ const MENU_ARA = {
   bIzl: 'hesap hesaplar ve izleyenler oturum çıkış kişiler',
   bCanli: 'canlı konum paylaş yaya araç',
   bKonumBildir: 'konum bildirimi kime bildirilsin komutan ilçe yer konumum nerede haber ver',
-  bIzci: 'arka plan takibi konumu izci takip traccar kilit ekran kapalı',
   bBildM: 'bildirim uyarı',
   bYon: 'yönetici yetki onay',
-  bSarj: 'şarj pil batarya tasarruf ekranı karartma siyah ekran',
+  bSarj: 'şarj pil batarya tasarruf ekranı karartma siyah ekran arka plan takibi kilitliyken konum kilit ekran kapalı',
   bGorunum: 'görünüm tema açık koyu gündüz gece renk beyaz siyah',
-  bGuvMod: 'güvenli mod normal mod gizlilik konum firma uydu hava adres arama yol tarifi harita kaynağı',
+  bGuvenlik: 'bilgi güvenliği gizlilik güvenli mod normal mod şifre sunucu konum firma harita kaynağı bağlantı sil temizle',
   bAyar: 'bilgi notu biçim şablon ayar ayarları kişiler kurulum',
   bGuncel: 'güncelleme sürüm yenile',
+  bKapali: 'kapalı intikal gizli yayınsız paylaşımsız konum gönderme uçak modu çevrimdışı internetsiz güvenlik',
   bYonDegis: 'gidiş dönüş yön değiştir geri',
   bYolBildir: 'bildir olay kaza tehlike uyarı yol durumu',
   bAsistan: 'asistan sesli komut mikrofon konuş soru',
@@ -196,6 +196,7 @@ const menuKurallar = () => {
   sinifYaz($('bFit'), 'menu-gizli', !rota);
   /* hesap satırı yalnız yapılacak iş varken (giriş yok, onay bekliyor, ad uygun değil) durur: hesap arama çubuğundaki harftedir */
   sinifYaz($('ckHes'), 'menu-gizli', !!(h && h.c && h.onay !== 'bekliyor' && h.onay !== 'red' && h.kural !== false));
+  if (KAPALI) KAPALI_YOK.concat('ckHes').forEach(id => sinifYaz($(id), 'menu-gizli', true)); // bağlantı isteyen işler (564)
   menuDurum('bYonDegis', yon === 'D' ? 'Dönüş' : 'Gidiş');
   raporAdYaz(); // yola çıkmadan önce çizelge, sonra rapor (202)
 };
@@ -257,7 +258,7 @@ function ozellikAra(q) {
   } catch (_) {}
   const uyar = t => kelime.every(k => (' ' + t).includes(' ' + k)),
     ad = o => menuKatla(o.ad).startsWith(kelime.join(' '));
-  return OZELLIK_EK.filter(o => uyar(menuKatla(o.ara)))
+  return OZELLIK_EK.filter(o => uyar(menuKatla(o.ara)) && !(KAPALI && o.id === 'anMesaj'))
     .concat(
       [...$('ovMenu').querySelectorAll('.menu-grup .satir')]
         .filter(s => s.id && menuSatirVar(s) && menuUyar(s, kelime) && uyar(s._ara))
@@ -314,6 +315,7 @@ const menuHesapYaz = () => {
 };
 // Hesap satırına dokunma: onaylı hesapta profil, değilse hesap girişi/durumu
 const menuHesapAc = () => {
+  if (kapaliUyar('Hesap')) return;
   const h = store.get('it_hesap');
   if (h && h.c && h.onay !== 'bekliyor' && h.onay !== 'red' && h.kural !== false && typeof profilAc === 'function') profilAc(false);
   else if (typeof hesapAc === 'function') hesapAc();
@@ -547,10 +549,14 @@ function yolaCik() {
 }
 /* "Konvoyu izle": Konvoy durumu hemen açılır. Uzaktan izleme (ana ekrandaki "Uzaktan izle" ile aynı yol) yalnız başka bir telefon
    intikali şu an yürütüyorsa kendiliğinden açılır: kanalın ana satırı son KONVOY_CANLI_MS içinde başka bir cihazdan yazılmış
-   olmalı (o telefon kilitliyse arka plan konumu da yeter, 230 izciYas). Kimse yürütmüyorsa izleme açılmaz; sonradan intikali kendisi başlatacak telefonda "İntikali başlat" gizlenmez. Takip
+   olmalı. Kimse yürütmüyorsa izleme açılmaz; sonradan intikali kendisi başlatacak telefonda "İntikali başlat" gizlenmez. Takip
    hiç durdurulmaz, hesap penceresi açılmaz. Biten intikalin görünümü engel değildir (v248: dönüş yolu izlenemiyordu), ama varmış
    intikal için izleme açılmaz: biten intikalin kartı yerinde kalır. */
 const KONVOY_CANLI_MS = 30 * 60000;
+/* Yola çıkmış, durdurulmamış konvoydan bu kadar süre haber gelmese de sürüyor sayılır: telefonu kilitli giden sürücünün konumu gelmez. Yarım saatte
+   bitmiş sayılınca telefonunu sonradan açan komutan ana ekranda hazır güzergahı ve "Yola çık"ı görüyordu (v272; 392 ile aynı süre) */
+const KONVOY_SESSIZ_MS = 3 * 3600e3;
+const konvoySiniri = o => (Array.isArray(o.g) && o.g.length ? KONVOY_SESSIZ_MS : KONVOY_CANLI_MS);
 const izlemeAcilabilir = () => watchId == null && !CS.izle && !CS.es && !!(CFG && CFG.c) && hesapVar();
 async function konvoyuIzle() {
   kdAc();
@@ -559,19 +565,19 @@ async function konvoyuIzle() {
     const s = await sbSatirOku();
     const o = s ? await coz(s.veri) : null;
     if (!o || kendiYayinimMi(o) || konvoyVarmis(o)) return;
-    if ((await izciYas(o, Date.now() + saatFarki() - (s.t || 0))) > KONVOY_CANLI_MS) return;
+    if (Date.now() + saatFarki() - (s.t || 0) > konvoySiniri(o) && !konvoyKonakta(o)) return;
     // okuma sürerken takip başlamış ya da izleme açılmış olabilir
     if (izlemeAcilabilir()) izlemeBaslat(true);
   } catch (_) {}
 }
 /* Komutan telefonu yoldaki konvoyu kendiliğinden izler (v244). Kurucu, onay yetkilisi ya da subay/astsubay (menuKomutanMi)
-   telefonu boştayken (kendi intikali, araç paylaşımı, canlı konumu ve izlemesi yokken) kanalın ana satırını okur: açılış bitince (730 basla), uygulama öne gelince ve açıkken 2 dakikada bir. Satır son KONVOY_OTO_MS içinde
+   telefonu boştayken (kendi intikali, araç paylaşımı, canlı konumu ve izlemesi yokken) kanalın ana satırını okur: açılış bitince
+   (730 basla), uygulama öne gelince ve açıkken 2 dakikada bir. Satır son konvoySiniri içinde (takip durdurulduysa KONVOY_OTO_MS)
    başka bir cihazdan yazılmışsa ve intikal varmamışsa izleme sessizce açılır ("Konvoyu izle"nin yolu, it_izleOto = intikalin
-   başlangıç damgası). Yürüyen intikalin telefonu ekran açıkken en geç yarım dakikada bir yazar (080); süre, kısa süre arka
-   plana alınan telefonu da kapsar. Daha uzun süredir kilitliyse arka plan konumuna bakılır (230 izciYas; v260: sürücü telefonu kilitleyip yola
-   devam ettiyse sonradan açılan komutan telefonu konvoyu hiç göstermiyordu). Kendiliğinden açılan izleme, intikal varıp 30 dakika sessiz kalınca, 6 saat hiç yayın
-   gelmeyince (arka plan konumu gelen kilitli telefonda 12 saat, konaklamada daha uzun: 230 izciEnCok) ya da son yayın bu telefonunsa kendiliğinden kapanır; elle ya da konvoya katılınca açılan da öyle (v266, açıldıktan
-   en az yarım saat sonra; izlemeBit). Kullanıcı izlemeyi kendisi bıraktıysa
+   başlangıç damgası). Yürüyen intikalin telefonu ekran açıkken en geç yarım dakikada bir yazar (080); süre, telefonunu kilitleyip
+   yola devam eden sürücüyü de kapsar (v260). Kendiliğinden açılan izleme, intikal varıp 30 dakika sessiz kalınca, 6 saat hiç yayın
+   gelmeyince (konaklamada daha uzun: konvoyKonakta) ya da son yayın bu telefonunsa kendiliğinden kapanır; elle ya da konvoya
+   katılınca açılan da öyle (v266, açıldıktan en az yarım saat sonra; izlemeBit). Kullanıcı izlemeyi kendisi bıraktıysa
    (402 bIzle: it_izleBirak = o intikalin damgası) aynı intikal için yeniden açılmaz; yeni intikal (yeni damga) yine açılır.
    Pencere ya da menü açıkken izleme açılmaz (açık bilgi notu ya da form altından değişmesin): kapanınca yeniden bakılır.
    Okuma başarısızsa hiçbir şey değişmez. */
@@ -640,17 +646,15 @@ async function konvoyOtoIzle() {
     const o = s ? await coz(s.veri) : null;
     if (!o || typeof o.p !== 'number') return; // okunamadı ya da ana yayın değil (090 uzakIsle ile aynı)
     if (!izliyor()) gzBittiYaz(o, s.t || 0); // izlenmeden biten intikalin güzergahı (155)
-    let yas = Date.now() + saatFarki() - (s.t || 0);
+    const yas = Date.now() + saatFarki() - (s.t || 0);
     if (izliyor()) {
       if (!biter()) return;
-      // yürütenin telefonu kilitliyse yayının değil arka plan konumunun yaşı: açarken bakılanla aynı ölçü (230 izciYas)
-      const sustu = yas > 6 * 3600e3 && !konvoyKonakta(o) && (await izciYas(o, yas)) > 6 * 3600e3;
-      if (biter() && (kendiYayinimMi(o) || sustu || (konvoyVarmis(o) && yas > 30 * 60000) || konvoyVazgecti(o))) izlemeBit();
+      const sustu = yas > 6 * 3600e3 && !konvoyKonakta(o);
+      if (kendiYayinimMi(o) || sustu || (konvoyVarmis(o) && yas > 30 * 60000) || konvoyVazgecti(o)) izlemeBit();
       return;
     }
-    const biten = kendiYayinimMi(o) || konvoyVarmis(o) || !!o.son || (!!o.sb && o.sb === store.get('it_izleBirak'));
-    if (!biten && yas > KONVOY_OTO_MS && (await izciYas(o, yas)) < KONVOY_CANLI_MS) yas = 0;
-    if (kendiYayinimMi(o) || (yas > KONVOY_OTO_MS && !konvoyKonakta(o)) || konvoyVarmis(o) || konvoyVazgecti(o)) {
+    const sinir = o.son ? KONVOY_OTO_MS : konvoySiniri(o);
+    if (kendiYayinimMi(o) || (yas > sinir && !konvoyKonakta(o)) || konvoyVarmis(o) || konvoyVazgecti(o)) {
       // telefonun saati daha ölçülmediyse (170 saatFarki) yaş yanlış olabilir: birazdan bir kez daha bakılır
       if (!CS.saatFarkT && !konvoyOtoIzle.tekrar && yas > KONVOY_OTO_MS) konvoyOtoIzle.tekrar = setTimeout(konvoyOtoIzle, 6000);
       return;
@@ -817,7 +821,6 @@ function anaYolYaz() {
   } catch (_) {}
   anaGuzYaz();
   try {
-    if (degisti && !izciEtkin()) izciTeklifKapat(); // paylaşım bitti: öneri şeridi üç saniye sonra değil, ekranla birlikte kalkar (230)
     evYaz(); // ana ekran mı, harita mı (562)
     if (degisti) {
       hudYaz(); // hız ve kalan süre bantla birlikte gelir ve gider: bir saniye sonra yer değiştirmesinler (370)
@@ -901,11 +904,15 @@ function anaGuzTikla() {
     PANEL.degis();
   }
 }
+// Durdurunca ne olur: paylaşımsız kurulumda ve kapalı intikalde zaten bir yere konum gitmez
+function durdurSozu() {
+  return CFG && CFG.c ? 'Konumunuz artık konvoya gönderilmez.' : 'Bu telefondaki takip durur.';
+}
 async function anaYolTikla() {
   const d = anaYolDurum();
   if (d === 'durdur') {
     if (
-      !(await onay('İntikal durdurulsun mu?', 'Konumunuz artık konvoya gönderilmez. Yeniden başlatmak için "Yola çık"a basın.', {
+      !(await onay('İntikal durdurulsun mu?', durdurSozu() + ' Yeniden başlatmak için "Yola çık"a basın.', {
         evet: 'Durdur',
         tehlike: true
       }))
@@ -928,32 +935,3 @@ function gezinmeKur() {
   menuHesapYaz();
   katCipler($('anaCip'));
 }
-/* ===== Güvenli mod satırı (001): durum, açıklama ve geçiş. Mod sayfanın başındaki betikte okunduğu için geçişte uygulama yeniden açılır ===== */
-menuDurum('bGuvMod', GUV);
-yaz(
-  $('guvModAlt'),
-  GUV
-    ? 'Konum hiçbir firmaya gitmez; harita, arama ve yol tarifi kendi verimizle'
-    : 'Harita, uydu, arama ve yol tarifi doğrudan firmalardan'
-);
-$('bGuvMod').onclick = async () => {
-  const ok = GUV
-    ? await onay(
-        'Normal moda geçilsin mi?',
-        'Normal modda harita ve uydu doğrudan firmalardan gelir; adres araması, yol tarifi ve yakındaki yerler internet servisleriyle yapılır, hava tam bulunduğunuz yere göre gelir. Bunun için bakılan bölge ve konum bilgisi bu servislere (yabancı firmalar) gider. Uygulama yeniden açılır.',
-        { evet: 'Normal moda geç' }
-      )
-    : await onay(
-        'Güvenli moda geçilsin mi?',
-        'Güvenli modda harita uygulamanın kendi sitesinden gelir; konum hiçbir firmaya gitmez. Yer arama ve yol tarifi telefonun içinde yapılır, hava ve yol durumu Türkiye geneli tablodan, uydu görüntüsü kendi sunucumuz aracılığıyla gelir. Uygulama yeniden açılır.',
-        { evet: 'Güvenli moda geç' }
-      );
-  if (!ok) return;
-  try {
-    localStorage.setItem('it_guvMod', GUV ? '0' : '1');
-    /* Normal moddan dönülünce o arada inen yabancı harita önbellekleri yeniden bir kez silinir (460 otoIndirG) */
-    if (!GUV) localStorage.removeItem('it_eskiSil224');
-  } catch (_) {}
-  await geriBitti(); // onay kutusunun geri gidişi yenilemeyi iptal ediyordu (Navigation API olmayan iPhone'da geçiş olmuyordu, v264)
-  location.reload();
-};

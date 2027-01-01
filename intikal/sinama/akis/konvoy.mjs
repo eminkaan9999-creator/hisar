@@ -197,6 +197,7 @@ const TELEFONLAR = [];
 async function telefonKur(dunya, tarayici, ad, profil, ek = {}) {
   const s = { url: dunya.url, ad, hesap: hesapAl(dunya, profil, ek), baglam: { viewport: { width: EN, height: BOY } }, ac: false };
   if (ek.kurulum) s.kurulum = dunya.kurulum;
+  if (ek.yerel) Object.assign(s, { kurulum: dunya.kurulum, kurulumYolu: 'yerel' }); // kurulu telefon: davet adresi (anahtarsız) onda açılır
   if (ek.konum !== undefined) s.konum = ek.konum;
   if (ek.depo) s.depo = ek.depo;
   if (ek.dis) s.dis = ek.dis;
@@ -357,10 +358,10 @@ async function durumBolumu(dunya) {
   await A.page.waitForSelector('#kdIc [data-is="davet"]', { timeout: 15000 });
   dogrula(/Şu an konum gönderen araç yok/.test(await metin(A, '#kdIc')), 'konvoy durumu boş durumu');
   await ekran(A, 'kd-bos');
-  // boş durumdaki davet düğmesi kısa kurulum linkiyle araç davet linkini paylaşır
+  // boş durumdaki davet düğmesi araç davet linkini paylaşır; linkte birliğin anahtarı yoktur (v272)
   await A.page.click('#kdIc [data-is="davet"]');
   const davet = await bekle(() => A.paylasilanLink(), { aciklama: 'boş konvoy durumundan davet linki paylaşılmadı' });
-  dogrula(davet.endsWith('#a=' + dunya.kurulum.kisa.kod + '.arac'), 'davet linki: ' + davet);
+  dogrula(davet === dunya.url + '#arac', 'davet linki: ' + davet);
   ARIZA.v = '';
   await pencereKapat(A, 'ovKd');
   // hız ihlalleri (kurucu)
@@ -497,11 +498,11 @@ async function hizliBolumu(dunya) {
   T.davet = await bekle(
     async () => {
       const L = await A.paylasilanlar();
-      return L.length > once && (/https?:\/\/\S+#a=\S+\.arac(?=\s|$)/.exec(L[L.length - 1].metin) || [])[0];
+      return L.length > once && (/https?:\/\/\S+#arac(?=\s|$)/.exec(L[L.length - 1].metin) || [])[0];
     },
     { aciklama: 'araç davet linki' }
   );
-  dogrula(T.davet.endsWith('#a=' + dunya.kurulum.kisa.kod + '.arac'), 'araç davet linki: ' + T.davet);
+  dogrula(T.davet === dunya.url + '#arac', 'araç davet linki: ' + T.davet);
   await p.click(H.paylasIzle);
   const iz = await bekle(
     async () => {
@@ -510,7 +511,8 @@ async function hizliBolumu(dunya) {
     },
     { aciklama: 'izleme linki' }
   );
-  dogrula(iz.includes(KONVOY_ADI) && iz.trim().endsWith('#a=' + dunya.kurulum.kisa.kod), 'izleme linki metni: ' + iz);
+  // yazı yabancı bir uygulamadan geçer: içinde anahtar, güzergah ve plaka yoktur
+  dogrula(iz.endsWith(':\n' + dunya.url + '#izle') && !/Çınarlı|Yeşiltepe|06 ABC/.test(iz), 'izleme linki metni: ' + iz);
   await p.click(H.kapat);
   await p.waitForFunction(() => !document.getElementById('ovHizliOk').classList.contains('open'));
 }
@@ -521,7 +523,7 @@ async function aracBolumu(dunya, tarayici) {
     { sunucu, kanal } = dunya,
     R = KONVOY.arac;
   T.Bkonum = yolda(8000);
-  const B = (T.B = await telefonKur(dunya, tarayici, 'B', KISILER.surucu, { konum: T.Bkonum, saat: 0 }));
+  const B = (T.B = await telefonKur(dunya, tarayici, 'B', KISILER.surucu, { yerel: true, konum: T.Bkonum, saat: 0 }));
   const sofor = hesapAl(dunya, KISILER.surucu);
   await B.adresAc(T.davet);
   dogrula((await B.depoOku('it_rol')) === 'arac', 'davet linki telefonu araç rolüne almalı');
@@ -573,6 +575,7 @@ async function aracBolumu(dunya, tarayici) {
   await B.page.click(R.kaydet);
   await sunucu.bekle(() => sunucu.istekSay(suz) > n0, { aciklama: 'araç satırı yazılmadı' });
   await gorevAcilmaz(B);
+  await panelAc(B); // yola çıkınca harita görünsün diye ayrıntılar kapanır; kartın düğmeleri oradadır
   await B.page.waitForSelector(R.ayril);
   const v = coz(dunya, 'v' + sofor.c);
   dogrula(
@@ -678,11 +681,11 @@ async function kdBolumu(dunya, tarayici) {
   const surus = konumYurut(A, { dan: CINARLI, a: AKPINAR, hiz: 22, adim: 1000, sure: 45000 });
   // sınama bu arada başarısız olursa telefon kapanır; arka plandaki sürüşün hatası ayrıca yakalanmamış hata olmasın
   surus.catch(() => {});
-  const C = (T.C = await telefonKur(dunya, tarayici, 'C', KISILER.nisanci, { konum: yolda(300) }));
+  const C = (T.C = await telefonKur(dunya, tarayici, 'C', KISILER.nisanci, { yerel: true, konum: yolda(300) }));
   await C.adresAc(T.davet);
   await aracOlarakKatil(C, { plaka: PLAKA_C, gorev: 'Araç komutanı', komutan: KOM_C });
   // D'nin saati 11 dakika geride: konumu yine de ana araçta "az önce" görünür (v259); sonra telefon kapanır, satırı 11 dakika eskitilir (sessiz)
-  const D = await telefonKur(dunya, tarayici, 'D', KISILER.muhabere, { konum: yolda(600), saat: -11 * 60000 });
+  const D = await telefonKur(dunya, tarayici, 'D', KISILER.muhabere, { yerel: true, konum: yolda(600), saat: -11 * 60000 });
   await D.adresAc(T.davet);
   await aracOlarakKatil(D, { plaka: PLAKA_D, gorev: 'Sürücü' });
   await D.page.waitForFunction(
@@ -852,7 +855,8 @@ async function kdBolumu(dunya, tarayici) {
     }).observe(L, { childList: true, subtree: true, characterData: true, attributes: true });
   });
   const okuma0 = sunucu.istekSay({ telefon: 'A', ad: 'konum', islem: 'oku', ek: 'v*' });
-  await konumYurut(C, { dan: yolda(300), a: AKPINAR, hiz: 12, adim: 1000, sure: 12000 });
+  // araç satırı yürürken 12 sn'de bir yazılır: yürüyüş bundan uzun sürer, makine yoğunken de en az bir yazım yürüyüşe denk gelir
+  await konumYurut(C, { dan: yolda(300), a: AKPINAR, hiz: 12, adim: 1000, sure: 25000 });
   await sunucu.bekle(() => sunucu.istekSay({ telefon: 'A', ad: 'konum', islem: 'oku', ek: 'v*' }) >= okuma0 + 2, {
     aciklama: 'A araçları yeniden okumadı',
     zamanAsimi: 30000
@@ -878,7 +882,7 @@ async function kdBolumu(dunya, tarayici) {
   });
   dogrula(r.ayni && r.liste === 0, 'yenilemede satırlar yeniden kurulmamalı: ' + JSON.stringify(r));
   dogrula(r.degisen.length >= 1 && r.degismeyenDokunulan.length === 0, 'yalnız içeriği değişen satıra yazılmalı: ' + JSON.stringify(r));
-  T.Ckonum = yolda(450);
+  T.Ckonum = yolda(600);
   await pencereKapat(A, 'ovKd');
 }
 
@@ -1493,7 +1497,7 @@ async function rotaBolumu(dunya) {
 async function duzBolumu(dunya, tarayici) {
   const B = T.B,
     bas = yolda(5000);
-  const E = await telefonKur(dunya, tarayici, 'E', KISILER.bolukKomutani, { konum: bas, saat: 0, dis: { osrm: 'kes' } });
+  const E = await telefonKur(dunya, tarayici, 'E', KISILER.bolukKomutani, { yerel: true, konum: bas, saat: 0, dis: { osrm: 'kes' } });
   await E.adresAc(T.davet);
   await aracOlarakKatil(E, { plaka: PLAKA_E, gorev: 'Araç komutanı' });
   await E.page.waitForFunction(

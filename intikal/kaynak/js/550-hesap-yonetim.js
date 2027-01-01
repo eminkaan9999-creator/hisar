@@ -14,7 +14,6 @@ const YON_OGE = [
   ['bIzl', 'Hesaplar ve izleyenler'],
   ['bAracDavet', 'Araç ekle (davet linki)'],
   ['bAracKatil', 'Bu telefon bir araçta'],
-  ['bIzci', 'Arka plan takibi'],
   ['bGuncel', 'Güncelle']
 ];
 const YON_DUZEY = [

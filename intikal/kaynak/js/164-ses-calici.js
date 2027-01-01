@@ -6,10 +6,11 @@ const SCAL = { ac: null, acildi: false, bozuk: false, uyku: 0, rtf: +store.get('
 const SES_HZ = 24000;
 
 // iPhone'un sessiz tuşu: konuşurken "oynatma" oturumu (sessizdeyken de duyulur), bitince geri verilir. Asistan dinlerken
-// değiştirilmez: oynatma oturumu mikrofonu kapatır
+// değiştirilmez: oynatma oturumu mikrofonu kapatır. Ekranı açık tutan video oynarken "ortam" oturumu: çalan müziği kesmez (391)
 function sesOturumu(acik) {
   try {
-    if (navigator.audioSession) navigator.audioSession.type = acik && !AS.dinle ? 'playback' : 'auto';
+    if (navigator.audioSession)
+      navigator.audioSession.type = AS.dinle ? 'auto' : acik ? 'playback' : EKA_KOR || EKA.red ? 'ambient' : 'auto';
   } catch (_) {}
 }
 function sesBaglami() {

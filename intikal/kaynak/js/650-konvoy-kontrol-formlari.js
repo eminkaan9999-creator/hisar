@@ -117,10 +117,7 @@ async function formlarOku(zorla) {
     try {
       const k = await pushKimlik();
       if (!k) return FR.L;
-      const r = await fetch(SB + '/rest/v1/konum?select=veri,t&kanal=like.' + k.kanal + MSJ_EK + 'f*', {
-        headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
-        cache: 'no-store'
-      });
+      const r = await snIste('konum?select=veri,t&kanal=like.' + k.kanal + MSJ_EK + 'f*');
       const X = r.ok ? await r.json() : null;
       if (!Array.isArray(X)) throw new Error('liste');
       const L_ = [];

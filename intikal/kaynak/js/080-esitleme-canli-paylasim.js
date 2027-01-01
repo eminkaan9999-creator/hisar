@@ -56,11 +56,21 @@ function cihazKimlik() {
   }
   return c;
 }
-/* Takip telefonunun yayın yükü (biçim v220 ile ortak: {y,p,g,e,it,sil,kk,va,ll,sp,t,sc,sad,sb}; yeni alanlar: cid, ia: hesabın
-   arka plan konumu okuma anahtarı, 230).
+/* Takip yeni başladı ya da telefonun kilidi yeni açıldı: hız daha doğrulanmamıştır (000 hizDogrula 10-20 saniyelik iz ister), 0 görünür. Telefonun
+   bildirdiği hız varsa araç gidiyordur: komutana "Duruyor · 0 km/sa" yazılmaz */
+const hizSinanir = () => {
+  const L = (HZT && HZT.L) || [];
+  return !(speed > 0) && CS.hamHiz > 4 && (!L.length || L[L.length - 1].t - L[0].t < 15000);
+};
+/* Satırların hız alanları (ana satır, araç 480, canlı konum 330). 30 saniyeden eski konumun hızı bilinmez, 0 yazılır; araç o sırada
+   gidiyorsa (tünel, kilitlenen telefon) gd eklenir: bu 0 duruş değildir, okuyan "Duruyor" yazmaz (630 kdGider). Eski sürümler alanı
+   görmezden gelir. Uygulama ekranda değilken konum kesilmiştir, 5 saniye beklenir: arkadan yeni satır gitmeyebilir.
+   t: konumun anı, sp: o andaki hız, en: gidiyor sayılacağı hız (m/sn) */
+const hizAlani = (t, sp, en = 1.5) =>
+  t && Date.now() - t > (document.hidden ? 5000 : 30000) ? { sp: 0, gd: sp > en ? 1 : undefined } : { sp };
+/* Takip telefonunun yayın yükü (biçim v220 ile ortak: {y,p,g,e,it,sil,kk,va,ll,sp,t,sc,sad,sb}; yeni alan: cid).
    kt: konumun alındığı an (t yayının anıdır; GPS'i kesilen telefonda eski konum "az önce" görünmesin, v259). Uygulama yeni açıldıysa ve konum
    daha gelmediyse 0, ll boş (540 fixGeri): izleyen telefon aracı bildiği yerde tutar
-   ar: telefon kilitli, konumu arka plandan gidiyor (230): izleyen telefon yeri oradan okur
    iid: intikalin kimliği, gpv: güzergahının sürümü, gz: güzergahı ve notu (yalnız sunucudaki güzergah satırında yarınki plan dururken): başka
    intikalin geçişleri izleyenin yüklü güzergahına yazılmasın (150 gzYayinUyar).
    Not maddeleri (it/sil) uzun intikalde büyür: yalnız değiştiğinde, dakikada bir ya da tam yük istenince eklenir (R2-31).
@@ -88,7 +98,8 @@ function durumYuku(tam, ek) {
       }
     })(),
     ll: fixGeri() ? null : lastFix,
-    sp: lastFixT && Date.now() - lastFixT > 30000 ? 0 : speed,
+    ...hizAlani(lastFixT, speed),
+    ...(hizSinanir() ? { gd: 1 } : 0),
     t: Date.now(),
     kt: fixGeri() ? 0 : lastFixT || 0,
     sc: k.c || '',
@@ -97,7 +108,6 @@ function durumYuku(tam, ek) {
     cid: cihazKimlik(),
     iid: gzIid(),
     gpv: +CFG.pv || 0,
-    ia: izciKisiA(),
     av: aracimYayin(), // bu telefonun aracı: izleyenler aynı aracı görsün (531)
     oy: gkOnceYayin() // sesi kesilen önceki yürütenlerin son yeri (632)
   };
@@ -110,8 +120,6 @@ function durumYuku(tam, ek) {
     const gz = gzYayina();
     if (gz && JSON.stringify([o, gz]).length < 36000) o.gz = gz; // satır sınırı 60.000 harf (şifrelenince 4/3'ü olur)
   }
-  // Android'de kilitlenen sayfa bir süre daha yaşar: bekleyen yayın eski konumla gider (090 uzakIsle)
-  if (document.hidden && izciCalisiyor()) o.ar = 1;
   return Object.assign(o, ek || {});
 }
 /* Durumu canlı yayınlar (Supabase satırı + ntfy). Giderken 12 sn'de, dururken 25 sn'de birden sık gitmez (izleyen telefon aradaki yeri

@@ -163,7 +163,6 @@ body.panel-kucuk .panel-dip>.yolBilgi{border-top:0}
 .panel-icerik>.arcKart{margin-top:0;margin-bottom:0}
 .panel :where(#durSerit,.arcKart,.ana-yuva)>:is(.kart,.bildiri,.liste){width:auto;min-width:calc(100% + var(--sol) + var(--sag));margin:0 calc(var(--sag)*-1) 0 calc(var(--sol)*-1);padding-right:var(--sag);padding-left:var(--sol);border:0;border-bottom:1px solid var(--cizgi);border-radius:0;box-shadow:0 -1px 0 var(--cizgi)}
 /* sondaki ✕ simgesi, satırların sağ kenarıyla aynı hizada biter (düğmesi simgeden 12 px geniştir) */
-.panel .izle-teklif{padding-right:calc(var(--sag) - 12px)}
 .panel .as-oneri{padding:0}
 .panel .as-oneri>.satir{padding-right:calc(var(--sag) - 12px);padding-left:var(--sol)}
 /* sınır aşılınca zemin satırın payını da kaplar; satırın boyu değişmez */
@@ -357,12 +356,10 @@ body.hareket .ana-eta{display:flex;flex-direction:column;justify-content:center;
 .ses-kure>.k3>i:nth-child(3){animation-delay:-.2s!important}
 .ses-kure>.k3>i:nth-child(4){animation-delay:-.75s!important}
 .ses-kure.dinliyor>.k1{animation:ses-halka 1.4s ease-out infinite}
-.ses-kure.dusunuyor>.k2{opacity:1;animation:kure-don .9s linear infinite}
 @keyframes ses-cizgi{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
 @keyframes ses-halka{from{opacity:.75;transform:none}to{opacity:0;transform:scale(1.42)}}
-@keyframes kure-don{to{transform:rotate(1turn)}}
 /* yol tarifi hazırlanırken alttaki parça çubuğu örter (45 .yt-alt) */
-body:is(.ytAcik:not(.ytYolda),.tkAcik,.sarjda) .ses-kure,body.kure-dar .ses-kure:not(.dinliyor,.dusunuyor,.konusuyor){display:none}
+body:is(.ytAcik:not(.ytYolda),.tkAcik,.sarjda) .ses-kure,body.kure-dar .ses-kure:not(.dinliyor,.konusuyor){display:none}
 
 /* ── Yatay telefon: harita solda, öbür parçalar sağ sütunda ── */
 @media (orientation:landscape) and (max-height:540px){

@@ -69,7 +69,7 @@ function sinifYaz(el, ad, var_) {
   if (el && el.classList.contains(ad) !== !!var_) el.classList.toggle(ad, !!var_);
 }
 // Menü satırının (ya da herhangi bir düğmenin) durum etiketi: menuDurum('bSes', true) → "Açık" (yeşil), false → "Kapalı",
-// menuDurum('bIzci', '3 kişi') → serbest kısa metin, menuDurum('bX', 'Zayıf', 'uyari') → tonlu metin, null/'' → etiket gizlenir.
+// menuDurum('bGorunum', 'Koyu') → serbest kısa metin, menuDurum('bX', 'Zayıf', 'uyari') → tonlu metin, null/'' → etiket gizlenir.
 // Düğmenin adını değiştirmez; durum, satırın içindeki <span class="etiket" data-durum> öğesine yazılır (yoksa sona eklenir)
 // ve aç/kapa durumları aria-pressed ile de bildirilir. Ton: olumlu | uyari | tehlike | bilgi | komuta | vurgu.
 function menuDurum(id, durum, ton) {
@@ -255,7 +255,7 @@ window.addEventListener('popstate', () => {
 
 /* ---- Açılan ekranın altında kalan parmak (v264) ----
    Pencereler, "Tümü" ve harita bir anda yerinde açılıp kapanır: dokunuş bitmeden parmağın altına başka bir düğme gelebilir. Tarayıcı, parmak
-   kalkınca tıklamayı o an orada durana verir: ses düğmesi basılı tutulunca açılan pencerede "Yapay zekâ ile sohbet" kapanıyordu. Şu tıklamalar sayılmaz:
+   kalkınca tıklamayı o an orada durana verir: ses düğmesi basılı tutulunca açılan pencerede bir anahtar değişiyordu. Şu tıklamalar sayılmaz:
    - basılıyken bir katman açıldı ya da kapandıysa o basışınki,
    - katman açılalı 0,3 sn olmadan başlayan dokunuşunki (çift dokunuşun ikincisi: "Durdur"a iki kez dokunan, soruyu görmeden "Evet" demiş olmasın),
    - katman kapanalı 0,3 sn olmadan aynı yere yinelenen dokunuşunki ("Vazgeç"in altından çıkan kutuya basılmış olmasın).
@@ -493,7 +493,7 @@ const yaziyorMu = () => yaziAlani(document.activeElement);
    v264: klavye açıkken karar verilmez. innerHeight orada klavyeyle birlikte küçülebiliyor; "büyütmedi" sanılıyor, 2,5 saniyeden uzun yazınca kök
    kısalıyor ve öyle kalıyordu: alttaki her şey üst şerit kadar (59 px) yukarıda, altı boş, uygulama arkaya alınana dek. iOS'un kendisi de klavye
    kapanınca alanı kısa bırakabiliyor: kök kısaltılıp geri uzatılınca yeniden ölçer (parçalar köke göre dizilmez, ekranda bir şey oynamaz).
-   EKRAN: 985 ölçümü (px, 0 = tam ekran); yazi: son yazıştan sonra eksik kalan (hemen, 2 sn sonra) ve klavyenin ölçüleri (KLV) */
+   EKRAN: ölçüler (px, 0 = tam ekran); yazi: son yazıştan sonra eksik kalan (hemen, 2 sn sonra) ve klavyenin ölçüleri (KLV) */
 const EKRAN = { ilk: null, son: null, yazi: null };
 (() => {
   const ios = navigator.standalone === true;
@@ -559,7 +559,7 @@ const EKRAN = { ilk: null, son: null, yazi: null };
     bak();
   });
 })();
-// Harita çubuğu ile (ana ekranda ayrıntı satırıyla) alttaki parçanın arası ve kökün altında kalan yer (px; 985 ölçümü): ikisi de 0 olmalı (31
+// Harita çubuğu ile (ana ekranda ayrıntı satırıyla) alttaki parçanın arası ve kökün altında kalan yer (px): ikisi de 0 olmalı (31
 // .ana-ekran)
 function yaprakAra() {
   const c = $('hrtCubuk').offsetParent ? $('hrtCubuk') : $('panel').offsetParent && $('panel'),

@@ -79,7 +79,9 @@ export async function uygulamaSun({ kok, port = 0, url } = {}) {
   const hazirUrl = url || arg('url') || process.env.HISAR_URL;
   if (hazirUrl) return { url: hazirUrl.replace(/\/?$/, '/'), kok: null, kapat: async () => {} };
   const K = uygulamaKoku(kok);
+  const kayit = []; // siteye gelen her istek (adres): "bağlantı kurulmadı" denemesi bunu sayar
   const sunucu = http.createServer((req, res) => {
+    kayit.push(req.url);
     let p;
     try {
       p = decodeURIComponent(req.url.split('?')[0]);
@@ -118,6 +120,7 @@ export async function uygulamaSun({ kok, port = 0, url } = {}) {
   return {
     url: 'http://127.0.0.1:' + sunucu.address().port + '/hisar/intikal/',
     kok: K,
+    kayit,
     kapat: () => new Promise(coz => { sunucu.closeAllConnections && sunucu.closeAllConnections(); sunucu.close(() => coz()); })
   };
 }
@@ -172,21 +175,32 @@ export function satirCoz(kurulum, veri) {
 
 /**
  * Hazır dünya: sahte sunucu + uygulama sunucusu + bir kurulum (ana kanal, kısa link ve "kur" işlevinin vereceği kod ayarlanmış).
- * @returns {Promise<{ sunucu: SahteSunucu, kurulum: object, kanal: string, url: string, kapat: () => Promise<void> }>}
+ * @returns {Promise<{ sunucu: SahteSunucu, kurulum: object, kanal: string, url: string, kayit: string[], kapat: () => Promise<void> }>} kayit: siteye gelen istekler
  */
 export async function dunyaKur({ sunucu, kurulum, uygulama, ...sunucuSecenekleri } = {}) {
   const S = sunucu || new SahteSunucu(sunucuSecenekleri);
   const K = kurulum || kurulumUret();
   const U = await uygulamaSun(uygulama || {});
   kurulumTanit(S, K);
-  return { sunucu: S, kurulum: K, kanal: K.kimlik ? K.kimlik.kanal : null, url: U.url, kapat: U.kapat };
+  return { sunucu: S, kurulum: K, kanal: K.kimlik ? K.kimlik.kanal : null, url: U.url, kayit: U.kayit, kapat: U.kapat };
 }
+/* Arka plan konum izleyicisi uygulamadan çıktı (v271'den sonra): sunucudaki izci işlevine hiçbir telefon istek göndermez. Süreç biterken
+   tanıtılan her sahte sunucunun kaydına bakılır; eski sürümün (v220) telefonu sayılmaz */
+const SUNUCULAR = new Set();
+process.on('exit', () => {
+  const L = [...SUNUCULAR].flatMap(S => S.istekBul(k => k.ad === 'izci' && !/v220/.test(k.telefon || '')));
+  if (!L.length) return;
+  console.error('BAŞARISIZ: sunucudaki "izci" işlevine ' + L.length + ' istek gitti:\n  ' + L.slice(0, 5).map(istekOzeti).join('\n  '));
+  process.exitCode = 1;
+});
 /** Kurulumu sahte sunucuya tanıtır: kısa link dosyası, ana kanal ve onaylı hesaba verilecek kurulum kodu. */
 export function kurulumTanit(sunucu, kurulum) {
+  SUNUCULAR.add(sunucu);
   sunucu.kisaLinkEkle(kurulum.kisa.id, kurulum.kisa.dosya);
   if (kurulum.kimlik) {
     if (!sunucu.anaKanal) sunucu.anaKanalAyarla(kurulum.kimlik.kanal);
     sunucu.kurulumKoduAyarla(kurulum.kimlik.kanal, kurulum.kisa.kod);
+    sunucu.bildirimAnahtari.set(kurulum.kimlik.kanal, kurulum.cfg.c.k);
   }
   return sunucu;
 }
@@ -217,7 +231,7 @@ let _telefonNo = 0;
  *                                       (Chromium her konum değişiminde dinleyicilere önce "konum alınamadı" hatası yollar; bkz. README)
  * @param {'block'|'allow'} [sec.serviceWorkers]
  * @param {boolean} [sec.vektorHarita]   true: vektör harita (MapLibre) denensin; varsayılan false → karo haritası (hafif ve belirlenimci)
- * @param {boolean} [sec.guvenliMod]    true: güvenli mod açık (yayındaki varsayılan; harita-tr/, dış istek yok); varsayılan false → normal mod (it_guvMod = '0')
+ * @param {boolean} [sec.guvenliMod]    true: güvenli mod açık (yayındaki varsayılan; harita-tr/, dış istek yok); varsayılan false → normal mod (window.__GUV_KAPALI)
  * @param {'kabul'|'ret'|Function} [sec.diyalog]  yerel confirm()/alert() pencerelerine yanıt (varsayılan: kabul)
  * @param {boolean} [sec.ac]             sayfayı hemen aç ve uygulamanın hazır olmasını bekle (varsayılan: true)
  * @param {object}  [sec.baglam]         browser.newContext'e eklenecek seçenekler
@@ -271,8 +285,9 @@ export async function telefonAc(browser, sunucu, sec = {}) {
   // yerel depo tohumu: yalnız İLK belge yüklemesinde yazılır (uygulamanın kendi yenilemelerinde yeniden yazılmaz)
   const depo = { ...(s.depo || {}) };
   if (!s.vektorHarita) depo.it_vkSorun = Date.now() + 30 * 864e5; // çizim harita kapalı sayılır (030 vkSorunlu) → karo haritası
-  // güvenli mod (v224'ten beri varsayılan açık) sınamalarda kapalıdır: uygulamanın kendi ayarı ('0' = normal mod). Güvenli mod sınaması: guvenliMod: true
-  if (!s.guvenliMod && !('it_guvMod' in depo)) depo.it_guvMod = 0;
+  // güvenli mod v272'den beri hep açıktır (uygulamada kapatılamaz). Eski akışlar yabancı hizmetlerin taklidiyle çalıştığından sayfanın
+  // başındaki bekçi (sablon.html) sınamada bu işaretle kurulmaz. Yayındaki hâli sınamak için: guvenliMod: true
+  if (!s.guvenliMod) await context.addInitScript(() => (window.__GUV_KAPALI = true));
   // konum bildirimi (v242, 486): paylaşım başlayınca "Konumunuz kime bildirilsin?" bir kez sorulur; sınamalarda "kimseye" seçili
   // başlar (araya pencere girmesin). Soruyu ve bildirimi sınamak için: depo: { it_kbKime: null }
   if (!('it_kbKime' in depo)) depo.it_kbKime = { c: '' };
@@ -484,7 +499,7 @@ export class Telefon {
   async paylasilanLink() {
     const L = await this.paylasilanlar();
     for (let i = L.length - 1; i >= 0; i--) {
-      const m = /https?:\/\/\S+#a=\S+/.exec(L[i].metin + ' ' + L[i].url);
+      const m = /https?:\/\/\S+#(?:a=\S+|arac|izle\S*)/.exec(L[i].metin + ' ' + L[i].url);
       if (m) return m[0];
     }
     return null;
@@ -516,7 +531,8 @@ export class Telefon {
   }
   /** Beklenmeyen hata var mı: sayfa hataları + (ağ kaynaklı olmayan) konsol hataları. */
   hatalar() {
-    const agGurultusu = /Failed to load resource|net::ERR_|ERR_FAILED|ERR_BLOCKED_BY_CLIENT|ERR_CONNECTION/;
+    // depo.hisar2024.com: kendi sunucumuzun programı yerine konana dek kilit "hazır mı" sorusunu geri çevirir (v272, 015)
+    const agGurultusu = /Failed to load resource|net::ERR_|ERR_FAILED|ERR_BLOCKED_BY_CLIENT|ERR_CONNECTION|Access to fetch at 'https:\/\/depo\.hisar2024\.com\//;
     return [...this.sayfaHatalari, ...this.konsolHatalari.filter(x => !agGurultusu.test(x))];
   }
   async kapat() {
@@ -581,7 +597,7 @@ export const MENU = {
   konvoyuIzle: 'bKonvoyIzle', yonDegis: 'bYonDegis', yoldaBildir: 'bYolBildir', asistan: 'bAsistan', yerAra: 'bYerAra', haritaTuru: 'bKatman',
   izinliIntikal: 'bGorev', hizliKonvoy: 'bHizli', guzergah: 'bDuzenle', konvoyDurumu: 'bKd', harekatMerkezi: 'bHm', hizIhlalleri: 'bHz', canliKonum: 'bCanli',
   rapor: 'bRapor', bilgiNotu: 'bAyar', profil: 'bProfil', hesaplar: 'bIzl', bildirimler: 'bBildM', yonetim: 'bYon', aracDavet: 'bAracDavet', aracKatil: 'bAracKatil',
-  arkaPlanKonumu: 'bIzci', konumBildirimi: 'bKonumBildir'
+  konumBildirimi: 'bKonumBildir'
 };
 
 /** Örnek personel (uydurma adlar). Ad denetimi "test", "deneme" gibi sözcükleri reddeder; gerçekçi ad kullanın. */

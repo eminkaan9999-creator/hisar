@@ -2,8 +2,8 @@
    Önekler: hrt- (harita kabı, işaretler, katman seçici) · isaret- (kontrol noktası yazısının yeri) · cvd- (çevrimdışı harita penceresi).
    Leaflet'in kendi sınıfları (.leaflet-…) burada koyu temaya uyarlanır; uygulamanın başka haritaları da aynı görünümü alır. */
 
-/* ── Haritanın kaynak yazısı ── */
-/* harita gidiş yönüne dönerken bu kap ters yöne çevrilir (040 donUygula): kutusu haritanınki olmazsa kaynak yazısı ekranın dışında kalıyordu (v262) */
+/* ── Haritanın kaynak yazısı: köşede "i" (030 kaynakAc) ── */
+/* harita gidiş yönüne dönerken bu kap ters yöne çevrilir (040 donUygula): kutusu haritanınki olmazsa ekranın dışında kalıyordu (v262) */
 .hrt-harita .leaflet-control-container {
   position: absolute;
   z-index: 800;
@@ -11,30 +11,38 @@
   pointer-events: none;
 }
 .hrt-harita .leaflet-control-attribution {
-  max-width: calc(100vw - 72px);
+  position: relative;
+  width: 18px;
+  height: 18px;
   margin: 0;
   padding: 0;
-  overflow: hidden;
-  background: none;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.72);
   color: #2a3024;
-  font: 500 10px/16px var(--yazi-ailesi);
-  text-overflow: ellipsis;
-  text-shadow:
-    0 0 2px #fff,
-    0 0 3px #fff,
-    0 0 4px #fff;
-  white-space: nowrap;
+  font-size: 0;
+  cursor: pointer;
 }
-.hrt-harita .leaflet-control-attribution a {
-  color: inherit;
-  text-decoration: none;
+.hrt-harita .leaflet-control-attribution > * {
+  display: none;
+}
+.hrt-harita .leaflet-control-attribution::before {
+  position: absolute;
+  inset: 0;
+  font: 700 11px/15px var(--yazi-ailesi);
+  text-align: center;
+  content: 'i';
+}
+/* dokunma alanı */
+.hrt-harita .leaflet-control-attribution::after {
+  position: absolute;
+  inset: -14px;
+  content: '';
 }
 /* uydu ve gece haritası (030 S.koyu) */
 .koyu > .hrt-harita .leaflet-control-attribution {
-  color: rgba(255, 255, 255, 0.88);
-  text-shadow:
-    0 0 2px rgba(0, 0, 0, 0.9),
-    0 1px 3px rgba(0, 0, 0, 0.8);
+  background: rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.9);
 }
 /* ── Leaflet ipucu (işaret yazısı görünümünde) ── */
 .leaflet-container .leaflet-tooltip {

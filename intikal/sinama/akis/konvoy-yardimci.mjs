@@ -220,9 +220,10 @@ export async function aracOlarakKatil(
   });
   dogrula(k.durum === 200, telefon.ad + ': araç satırı reddedildi: ' + JSON.stringify(k.yanit));
   // hareket izni yoksa uygulama görev formunu açar; hızlı konvoyda izin beklenmez, form da açılmaz (v259, 670 izinGerekmez)
-  if (!basvuru && !(await p.evaluate(() => typeof izinGerekmez === 'function' && izinGerekmez()))) {
-    await p.waitForSelector(A.gorevPenceresi + '.open');
-    await pencereKapat(telefon, A.gorevPenceresi.slice(1));
+  if (!basvuru) {
+    // güzergah bu sırada inebilir: ya form açılır ya da iznin beklenmediği anlaşılır
+    await p.waitForFunction(s => izinGerekmez() || !!document.querySelector(s), A.gorevPenceresi + '.open');
+    if (await p.locator(A.gorevPenceresi + '.open').count()) await pencereKapat(telefon, A.gorevPenceresi.slice(1));
   }
   await panelAc(telefon); // kartın düğmeleri küçük yaprakta görünmez
   await p.waitForSelector(A.ayril); // araç kartı "konvoydasınız" durumuna geçti

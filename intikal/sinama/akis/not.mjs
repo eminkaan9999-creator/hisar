@@ -454,6 +454,8 @@ async function bicim(o) {
   const U = await uygulamaSun({ kok });
   o.kapanacak.push(U.kapat);
   yaz('   v220: ' + kok);
+  // yeni sürüm ölçümü konum göndermeden tablodan alır, saat sabitken tablonun yaşı hesaplanamaz: iki sürümde de yalnız hava modeli
+  o.dunya.sunucu.havaGozlem = { hata: 'sınama: yakında meydan ölçümü yok' };
   const K = kurulumUret({ kanalli: false, birlik: 'Sınama Taburu', noktalar: ORNEK_NOKTALAR }).cfg;
   // güzergâhın uzunluğu (biten intikalin ilerlemesi için): sahte yol tarifiyle hesaplanan, iki sürümde aynı
   const yokla = await o.sabitTelefon('yokla', o.dunya.url, { it_cfg: K });
@@ -891,10 +893,11 @@ async function raporDurus(o) {
     const duran = () => (v => araToplam(v.ara, v.t0, v.bitis))(raporVeri()),
       once = duran(),
       t0 = raporVeri().t0,
-      dur = (q, bas) => izBirlestir([0, 10, 20, 30, 40].map(dk => [q[0] + dk * 1e-5, q[1], bas + dk * DK]));
-    dur(pointAt(1000), t0 - 60 * DK); // hareketten önce
+      // ize 150 m'de bir nokta yazılır: duruşun iki ucundaki noktaların arası 200 m, kırk dakika
+      dur = (m, bas) => [0, 40].forEach(dk => izEkle(pointAt(m + dk * 5), bas + dk * DK));
+    dur(1000, t0 - 60 * DK); // hareketten önce
     const oncesi = duran() - once;
-    dur(pointAt(120000), t0 + 110 * DK); // ikinci nokta ile varış arasında
+    dur(120000, t0 + 110 * DK); // ikinci nokta ile varış arasında
     const yazi = [],
       P = CanvasRenderingContext2D.prototype,
       f = P.fillText;

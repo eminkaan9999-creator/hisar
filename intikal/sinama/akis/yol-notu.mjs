@@ -7,7 +7,7 @@
 //
 // Bölümler:
 //   birim    yol kaydının kuralları, sayfadaki işlevlerle (yolKaydiEkle): duraklama, yürüyen kişi, aynı konum, 4 saatlik ara ve uzun
-//            duruşta yeni dönem, sınırlar, sırası karışık gelen (arka plan izinden sonradan gelen) konumların birleştirilmesi,
+//            duruşta yeni dönem, sınırlar, sırası karışık gelen konumların birleştirilmesi,
 //            not cümleleri; hesabı olmayan telefonda not uygulama içinden gitmez
 //   kisi     canlı konum paylaşan kişi: kendi telefonunda "Başka olay" yol kaydından dolu açılır, oluşturulan not uygulama içinden
 //            bir kez gider; komutanın telefonunda kişinin ayrıntısında gönderdiği son not ve kişi için hazırlanan not
@@ -320,24 +320,22 @@ const BOLUMLER = {
         '30 duraklama: kayıtta son 20, özette son 5 ve toplam 30; özet ' + JSON.stringify(oz).length + ' bayt, kayıt ' + boy + ' karakter'
       );
 
-      // 6) sırası karışık konumlar: 08.20–08.40 arası (uygulama kapalı) arka plan izinden sonra gelir
+      // 6) sırası karışık konumlar: 08.20–08.40 arası en son gelir
       const IZ1 = IZ.filter(p => p[2] < SAAT('08:20:00')),
         IZ2 = IZ.filter(p => p[2] >= SAAT('08:20:00') && p[2] < SAAT('08:40:00')),
         IZ3 = IZ.filter(p => p[2] >= SAAT('08:40:00'));
       await kayitSil(t);
       await ver(t, IZ1.concat(IZ3));
       const once = await kayitHam(t);
-      dogrula(once.d.length === 0, 'arka plan konumları gelmeden duraklama görünmez (boşlukta): ' + JSON.stringify(once.d));
+      dogrula(once.d.length === 0, 'aradaki konumlar gelmeden duraklama görünmez (boşlukta): ' + JSON.stringify(once.d));
       await ver(t, IZ2.slice().reverse());
       const B1 = await kayitHam(t);
       dogrula(ozetle(B1) === ozetle(A), 'sonradan gelen konumlarla kayıt sırayla gelmiş gibi olmalı:\n' + ozetle(B1) + '\n' + ozetle(A));
       const zBoy = B1.k && B1.k.z.length;
       await ver(t, IZ2);
       const B2 = await kayitHam(t);
-      dogrula(ozetle(B2) === ozetle(A) && B2.k && B2.k.z.length === zBoy, 'aynı arka plan konumları ikinci kez sayılmamalı');
-      o.not(
-        'uygulama kapalıyken (08.20–08.40) kaydedilen konumlar sonradan gelince duraklama ve yol sırayla gelmiş gibi; ikinci kez gelince değişmedi'
-      );
+      dogrula(ozetle(B2) === ozetle(A) && B2.k && B2.k.z.length === zBoy, 'aynı konumlar ikinci kez sayılmamalı');
+      o.not('08.20–08.40 arasının konumları sonradan gelince duraklama ve yol sırayla gelmiş gibi; ikinci kez gelince değişmedi');
 
       // dönemin ilk konumundan eski konumlar: dönem geriye uzar (08.40'tan sonrası önce, öncesi tersten)
       await kayitSil(t);
@@ -362,7 +360,7 @@ const BOLUMLER = {
       const R1 = await kayitHam(t);
       dogrula(
         R1.d.length === 1 && R1.d[0].t === SAAT('14:20:00'),
-        'boşluk (14.20–14.40) arka plan konumları gelmeden aynı yere dönüldüğü için duraklama sanılır: ' + JSON.stringify(R1.d)
+        'boşluk (14.20–14.40) dolmadan, aynı yere dönüldüğü için duraklama sanılır: ' + JSON.stringify(R1.d)
       );
       await ver(t, DON.slice(321, 400));
       const R2 = await kayitHam(t);
@@ -371,7 +369,7 @@ const BOLUMLER = {
         'boşluk dolunca duraklama kalkmalı, kayıt sırayla gelmiş gibi:\n' + ozetle(R2) + '\n' + ozetle(R)
       );
       dogrula(Math.abs(R2.m - R1.m - 16000) < 50, 'boşluktaki 16 km bir kez eklenmeli: ' + Math.round(R1.m) + ' → ' + Math.round(R2.m));
-      o.not('boşlukta 16 km gidip aynı yere dönen araç: arka plan konumları gelince sahte duraklama kalktı, 16 km bir kez eklendi');
+      o.not('boşlukta 16 km gidip aynı yere dönen araç: aradaki konumlar gelince sahte duraklama kalktı, 16 km bir kez eklendi');
 
       // giriş denetimi: saniye cinsinden an, bozuk konum, kaba doğruluk, ileri zaman
       await kayitSil(t);

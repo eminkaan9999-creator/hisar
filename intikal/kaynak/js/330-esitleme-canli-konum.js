@@ -30,15 +30,14 @@ async function canliGonder(ayril) {
     kom: k.ad || '',
     tel: '',
     ll: CK.ll || null,
-    sp: yas > 30000 ? 0 : CK.sp,
+    ...hizAlani(CK.t, CK.sp, 0.7),
     acc: CK.acc,
     t: yas > 60000 && !ayril ? CK.t : an,
     yt: an,
     ayril: !!ayril,
     cid: cihazKimlik(),
     bas: CK.basT,
-    yk: ayril ? undefined : ykOzetGuvenli(),
-    ia: await izciKisiAnahtar()
+    yk: ayril ? undefined : ykOzetGuvenli()
   });
   if (ok) {
     CK.gitT = Date.now();
@@ -132,6 +131,7 @@ async function canliBasla(sessiz) {
   store.del('it_canliBit');
   store.set('it_canli', 1);
   ekranAcikTut();
+  ekranSozu(); // 391
   canliSerit();
   if (!sessiz) toast('Canlı konumunuz paylaşılıyor');
 }
@@ -191,12 +191,9 @@ function canliSerit() {
   el.innerHTML =
     '<span class="satir-ik">' +
     ik('baglanti') +
-    '</span><span class="satir-govde"><span class="satir-ad">İzleme linkini gönder</span><span class="satir-alt">Linki açan sizi haritada görür</span></span>' +
+    '</span><span class="satir-govde"><span class="satir-ad">İzleme linkini gönder</span><span class="satir-alt">Hesabı onaylı olan sizi haritada görür</span></span>' +
     ik('ileri', 'satir-ok');
-  el.onclick = () => {
-    const k = kimBilgi();
-    izlemeLinkiPaylas(k.c, adKisa(k.ad), '');
-  };
+  el.onclick = () => izlemeLinkiPaylas(kimBilgi().c);
   ($('anaYuvaPanel') || document.body).prepend(el);
 }
 $('bCanli').onclick = () => {

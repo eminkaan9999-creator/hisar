@@ -193,7 +193,9 @@ async function gzSil(b) {
       'Güzergah silinsin mi?',
       intikalUclar(ORD.map(i => PTS[i])).join(' → ') +
         '\n' +
-        (CFG.c ? 'Bütün telefonlardan kalkar' : 'Haritadan ve ana ekrandan kalkar') +
+        (CFG.c
+          ? 'Bütün telefonlardan kalkar'
+          : 'Haritadan ve ana ekrandan' + (gzPaylasim() ? ', paylaşıma dönünce öbür telefonlardan da' : '') + ' kalkar') +
         (!kayit
           ? '.'
           : gcKalir()

@@ -39,13 +39,10 @@ const yer = l => { let s = esleme[0]; for (const e of esleme) { if (e[0] <= l) s
 // window.X = … ile tanımlanan adlar da geneldir (ön tarama)
 const pencereAd = [...kod.matchAll(/\b(?:window|self|globalThis)\.([A-Za-z_$][\w$]*)\s*=(?!=)/g)].map(m => m[1]);
 // ---- ESLint ----
-const eslint = new ESLint({
+const denetci = genel => new ESLint({
   overrideConfigFile: true,
   overrideConfig: [{
-    languageOptions: {
-      ecmaVersion: 2022, sourceType: 'script',
-      globals: { ...globals.browser, L: 'readonly', maplibregl: 'readonly', ...Object.fromEntries([...pencereAd, ...(istisna.tanimsiz || [])].map(a => [a, 'writable'])) }
-    },
+    languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: genel },
     linterOptions: { reportUnusedDisableDirectives: 'off' },
     rules: {
       'no-undef': 'error', 'no-const-assign': 'error', 'no-dupe-keys': 'error', 'no-dupe-args': 'error', 'no-unreachable': 'error',
@@ -58,9 +55,23 @@ const eslint = new ESLint({
     }
   }]
 });
-const [sonuc] = await eslint.lintText(kod, { filePath: 'birlesik.js' });
+const sayfaAd = { ...globals.browser, L: 'readonly', maplibregl: 'readonly', ...Object.fromEntries([...pencereAd, ...(istisna.tanimsiz || [])].map(a => [a, 'writable'])) };
+const [sonuc] = await denetci(sayfaAd).lintText(kod, { filePath: 'birlesik.js' });
 const hata = [], uyari = [];
-for (const m of sonuc.messages) (m.severity === 2 ? hata : uyari).push(yer(m.line) + '  ' + m.message.replace(/\.$/, '') + ' [' + (m.ruleId || 'sözdizimi') + ']');
+const yazi = m => '  ' + m.message.replace(/\.$/, '') + ' [' + (m.ruleId || 'sözdizimi') + ']';
+for (const m of sonuc.messages) (m.severity === 2 ? hata : uyari).push(yer(m.line) + yazi(m));
+
+// ---- parçaların dışındaki betikler: işçi (sw.js) ve sayfanın başı ----
+// Buradaki tanımsız ad yalnız o satıra gelindiğinde patlar: v272 yazılırken işçide kalan bir artık, önbelleği geç uyanan iPhone'da uygulamayı
+// hiç açtırmıyordu
+const sablon = fs.readFileSync(path.join(K, 'sablon.html'), 'utf8'),
+  basAd = Object.fromEntries([...sablon.matchAll(/\bwindow\.([A-Za-z_$][\w$]*)\s*=(?!=)/g)].map(m => [m[1], 'writable'])),
+  ayri = [{ ad: 'sw.js', kod: fs.readFileSync(path.join(KOK, 'sw.js'), 'utf8'), ilk: 1, genel: globals.serviceworker }];
+for (const m of sablon.matchAll(/<script>([^]*?)<\/script>/g))
+  ayri.push({ ad: 'kaynak/sablon.html', kod: m[1], ilk: sablon.slice(0, m.index).split('\n').length, genel: { ...sayfaAd, ...basAd } });
+for (const a of ayri)
+  for (const m of (await denetci(a.genel).lintText(a.kod, { filePath: 'ayri.js' }))[0].messages)
+    (m.severity === 2 ? hata : uyari).push(a.ad + ':' + (a.ilk + m.line - 1) + yazi(m));
 
 // ---- eski iPhone ----
 // Geriye bakışlı düzenli ifadeyi Safari 16.4'ten önce (iOS 15'te kalan iPhone 6s, 7, ilk SE) okuyamaz: betik tek parça olduğu için

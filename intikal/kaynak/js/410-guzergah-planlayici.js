@@ -183,10 +183,7 @@ async function plOku() {
   try {
     const k = await pushKimlik();
     if (!k) return null;
-    const r = await fetch(SB + '/rest/v1/konum?select=veri,t&kanal=like.' + k.kanal + PL_EK() + '*&order=t.desc&limit=60', {
-      headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
-      cache: 'no-store'
-    });
+    const r = await snIste('konum?select=veri,t&kanal=like.' + k.kanal + PL_EK() + '*&order=t.desc&limit=60');
     if (!r.ok) return false;
     const X = await r.json();
     if (!Array.isArray(X)) return false;
@@ -295,11 +292,7 @@ async function plSatirSil(id) {
     const anahtar = await silAnahtar('p' + id);
     if (!anahtar) return -1; // silme anahtarı olmayan telefon planı kaydetmiş olamaz
     const k = await pushKimlik(),
-      r = await msjIstek(SB + '/functions/v1/konum', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-        body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, sil: 1, ek, anahtar })
-      }),
+      r = await snIste('konum', { govde: { kanal: k.kanal, jeton: k.jeton, sil: 1, ek, anahtar } }),
       j = await r.json();
     return j.silindi ? 1 : r.status === 403 ? -1 : 0;
   } catch (_) {

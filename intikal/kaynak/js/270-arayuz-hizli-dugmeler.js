@@ -39,6 +39,7 @@ function ortala() {
 }
 // Yolda bildir penceresini açar (seçim sıfırlanır; hesap yoksa giriş çağrısı görünür)
 function bildirAc() {
+  if (kapaliUyar('Yolda bildir')) return;
   BD.sec = -1;
   BD.oturum++;
   bdSecimCiz();

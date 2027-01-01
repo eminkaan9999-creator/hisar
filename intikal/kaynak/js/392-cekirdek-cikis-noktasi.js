@@ -184,10 +184,10 @@ async function cikisUygula(k, elle, oto) {
   }
   return cikisDegisir() && (!oto || watchId == null) ? cikisTasi(k, c.geride, null, adP, oto, !elle && !oto) : false;
 }
-// Bu intikali başka bir telefon mu yürütüyor (varmamış, durdurulmamış; son 30 dakikada, hareketi yazılmışsa son 3 saatte yayını var; telefonu
-// kilitliyse arka plandan konumu geliyor (230 izciYas); konaklıyorsa planlanan kalkıştan 3 saat sonrasına dek):
-// {o: yayını, s: sunucu satırı}, yoksa null; çekim yoksa ya da kanal 4 sn'de okunamadıysa undefined. oto: güzergahın bu hâliyle yola
-// çıkılıp son 12 saatte bitirilmiş intikal de sayılır (notundaki YÇN kendiliğinden değişmesin)
+// Bu intikali başka bir telefon mu yürütüyor (varmamış, durdurulmamış; son 30 dakikada, hareketi yazılmışsa son 3 saatte yayını var;
+// konaklıyorsa planlanan kalkıştan 3 saat sonrasına dek): {o: yayını, s: sunucu satırı}, yoksa null; çekim yoksa ya da kanal 4 sn'de
+// okunamadıysa undefined. oto: güzergahın bu hâliyle yola çıkılıp son 12 saatte bitirilmiş intikal de sayılır (notundaki YÇN
+// kendiliğinden değişmesin)
 async function cikisBaskaYurutuyor(oto) {
   try {
     if (!(CFG && CFG.c)) return null;
@@ -203,7 +203,7 @@ async function cikisBaskaYurutuyor(oto) {
       GK.yur = null; // takibi kendisi bitirdi: bu telefon alınca aracı yolda kalmış sayılmaz (632)
       return null;
     }
-    const suru = yas < (gecti ? 180 : 30) * 60000 || konvoyKonakta(o) || (await izciYas(o, yas)) < 30 * 60000;
+    const suru = yas < (gecti ? 180 : 30) * 60000 || konvoyKonakta(o);
     if (suru) GK.yur = gkYurSatiri(o, Date.now() - yas); // bu telefon alırsa onun aracının son yeri budur
     return suru ? { o, s } : null;
   } catch (_) {
@@ -230,7 +230,6 @@ async function devralSor() {
   CS.alindi = Date.now();
   if (baskaIntikal(b.o)) return 'yok';
   await uzakIsle(b.s.veri, b.s.t, 1);
-  await izciDevral(b.o);
   return 'al';
 }
 /* Onaylanan devir, bu telefon ilk konumunu alınca olur (CS.alindi: onaylandığı an; 080 yayinla bekler). Konum izni verilmezse yürütenin takibi
@@ -285,7 +284,6 @@ async function devralKat(o) {
     maddeTazele();
     saveProg();
     render(false);
-    await izciDevral(o);
   } catch (_) {}
 }
 // Yeni intikal (hızlı konvoy, plan) yoldaki konvoyunkinin yerine geçecekse sorulur. true: devam

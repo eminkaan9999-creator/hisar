@@ -17,6 +17,7 @@
 //              sayılmaz, site açılınca kendiliğinden iner (v263)
 //   · kurulum  hizmet işçisinin güncellemesi hiçbir şeyi beklemez: dosyaları geç inen telefonda yeni işçi hemen denetimi alır, açılış onu
 //              beklemez; dosyalar arkada yenilenir, eksik kalan sonraki açılışta tamamlanır
+//   · gecis    yeni sürüme geçerken beklemede kalan hizmet işçisi uygulama açıkken geçer, sonraki açılış ona takılmaz (v272)
 //   · bozuk    IndexedDB hiç açılamıyorsa parçalar eski düzendeki önbellekte saklanır, çevrimdışı harita yine açılır
 //
 //   node derle.mjs && node sinama/akis/depo.mjs [--yalniz=tasima,uykuda]   (≈2 dk)
@@ -846,11 +847,11 @@ const BOLUM = {
     // indirme sürerken kapanan site: hiçbir iş "inmiş" yazılmaz, telefonda yer kalmadı denmez
     D.liste = true;
     await trTur(T);
-    await bekle(async () => /yanıt vermiyor|yer kalmadı|hazır:/.test(await durum()), { zamanAsimi: 90000, aralik: 400 }).catch(() => {});
+    await bekle(async () => /inemiyor|yer kalmadı|hazır:/.test(await durum()), { zamanAsimi: 90000, aralik: 400 }).catch(() => {});
     const d2 = { yazi: await durum(), rota: await T.depoOku('it_trRota'), yer: await T.depoOku('it_trYer') };
     yaz(
       'kapalı site: inmeyen harita inmiş sayılmaz, "yer kalmadı" denmez',
-      /yanıt vermiyor/.test(d2.yazi) && !d2.rota && !d2.yer,
+      /şu an inemiyor/.test(d2.yazi) && !d2.rota && !d2.yer,
       JSON.stringify(d2)
     );
     // site açılınca: parça hemen gelir, kalan harita kendiliğinden iner
@@ -923,6 +924,77 @@ const BOLUM = {
     );
     await T.context.setOffline(false);
     hatasiz(T, 'kurulum');
+    await T.kapat();
+    V.kapat();
+  },
+
+  /* v272: sayfa, eski işçinin durdurulduğu 20 milisaniyede yenilenirse Chrome yeni işçiyi beklemede bırakıyor; uygulamanın bir sonraki açılışı
+     o işçiye geçerken donuyordu (telefonda boş ekran, kapatıp açınca geliyordu). O an burada denk getirilmez: kurulurken "geç" demeyen işçi
+     verilir, hep beklemede kalır. Bekleyen işçiyi uygulama açıkken geçirmeli, kendi yenilemesinden önce de onu beklemeli (730 isciGec) */
+  async gecis() {
+    const surum = Number(
+      /const SURUM=(\d+);/.exec(fs.readFileSync(path.join(uygulamaKoku(arg('kok')), 'intikal', 'index.html'), 'utf8'))[1]
+    );
+    const D = { n: 0, v: surum },
+      V = await vekilKur((yol, y) => {
+        if (/\/version\.json$/.test(yol)) return Buffer.from(JSON.stringify({ v: D.v }));
+        if (/\/(index\.html)?$/.test(yol))
+          return Buffer.from(y.toString().replace('const SURUM=' + surum + ';', 'const SURUM=' + D.v + ';'));
+        if (!/\/sw\.js$/.test(yol) || !D.n) return y;
+        const t = y.toString(),
+          i = t.indexOf("addEventListener('install'"),
+          j = t.indexOf('self.skipWaiting();', i);
+        if (i < 0 || j < 0) throw new Error('sw.js: kurulumdaki skipWaiting bulunamadı');
+        return Buffer.from(
+          t.slice(0, j) +
+            t.slice(j + 'self.skipWaiting();'.length) +
+            `\nself.addEventListener('message', e => e.data === 'kacinci' && e.ports[0].postMessage(${D.n}));`
+        );
+      });
+    const T = await ac({
+      url: V.url,
+      guvenli: true,
+      depo: { it_eskiSil224: 1, it_trSil242: 1, it_depoTam: 1, it_trInd: trInmis() },
+      // sayfa giderken yeni işçi denetimi almış mıydı
+      once: () => {
+        if (!navigator.serviceWorker) return;
+        let n = 0;
+        navigator.serviceWorker.addEventListener('controllerchange', () => n++);
+        addEventListener('pagehide', () => sessionStorage.setItem('__gecti', n));
+      }
+    });
+    // sayfayı denetleyen işçinin sırası (0: ilk kurulan)
+    const kacinci = () =>
+      sayfa(
+        T,
+        () =>
+          new Promise(coz => {
+            const k = new MessageChannel();
+            k.port1.onmessage = e => coz(e.data);
+            navigator.serviceWorker.controller.postMessage('kacinci', [k.port2]);
+            setTimeout(() => coz(0), 700);
+          })
+      );
+    // işçi açılışın kendi bakışından sonra belirir (tarayıcı siteye ara ara kendisi de bakar); sayfa bir daha yenilenmez
+    await T.page.waitForTimeout(6000);
+    D.n = 1;
+    await sayfa(T, async () => (await navigator.serviceWorker.getRegistration()).update());
+    const n1 = await bekle(async () => (await kacinci()) === 1, { zamanAsimi: 9000 }).catch(() => false);
+    yaz('geçiş: beklemede kalan işçi uygulama açıkken geçer', n1);
+    D.n = 2;
+    D.v = surum + 1;
+    await T.git('');
+    const v = await bekle(
+      () =>
+        sayfa(T, () => window.__hazir === 1 && document.getElementById('surumYazi').textContent.replace(/\D+/, '')).then(
+          x => +x === D.v && x
+        ),
+      { zamanAsimi: 25000, aralik: 200 }
+    ).catch(() => 0);
+    const gecti = await sayfa(T, () => sessionStorage.getItem('__gecti')),
+      n2 = await kacinci();
+    yaz('geçiş: uygulama yeni sürüme, işçisi değiştikten sonra yenilenir', v && +gecti > 0 && n2 === 2, JSON.stringify({ v, gecti, n2 }));
+    hatasiz(T, 'geçiş');
     await T.kapat();
     V.kapat();
   },

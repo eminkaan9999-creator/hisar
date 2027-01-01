@@ -392,8 +392,8 @@ setInterval(() => {
   if (molaOnceSil(1)) render(false);
 }, 60000);
 /* Mola hiç yazılmamış ama geceyi bir yerde geçirmiş (varınca telefon cebe konmuş, uygulama kapanmış): konaklama izden yazılır. Yoksa gece
-   sürüş sayılıyor; ortalama hız, sürüş süresi ve sonraki saatler yanlış çıkıyordu. Uzun aradan sonra arka plan izi okununca bakılır (393
-   syIzGeldi). İki konumun arası 5 km'den uzaksa nerede kalındığı bilinmez, bir şey yazılmaz. O geceye denk gelen kısa duruş kaydı (akşam
+   sürüş sayılıyor; ortalama hız, sürüş süresi ve sonraki saatler yanlış çıkıyordu. Uygulama açılınca, sonra 5 dakikada bir bakılır (393
+   syIzOku). İki konumun arası 5 km'den uzaksa nerede kalındığı bilinmez, bir şey yazılmaz. O geceye denk gelen kısa duruş kaydı (akşam
    yazılan mola) aynı yerdeyse geceye uzar; başka yerdeyse (lokanta) konaklama ondan dönünce başlar */
 function konakIzden() {
   if (watchId == null || !R.length || !gecilen.has(0) || varisVar()) return;

@@ -100,65 +100,23 @@
   cursor: default;
 }
 
-/* Arka plan takibi penceresi: kopyalanacak kimlik ve adres */
-.izle-kod {
-  margin-top: var(--b2);
-  padding-left: var(--b3);
-}
-.izle-kod > code {
-  flex: 1 1 0;
-  min-width: 0;
-  font-size: var(--y13);
-  color: var(--yazi);
-}
-
-/* kilitliyken konum: son konumun yazısı (yanıt gelince ikinci satıra taşar; yeri baştan ayrılır), adımların açıklaması ve biten adım */
-#izDurum {
-  align-items: center;
-  min-height: calc(2.8em + 2 * var(--b3));
-}
-.iz-adim > li > span {
-  display: block;
-  font-size: var(--y13);
-  color: var(--yazi-3);
-}
-.iz-adim > li > .dugme {
-  margin-top: var(--b2);
-}
-.adimlar > li.tamam::before {
-  content: '✓';
-  background: var(--yesil-dolu);
-  color: #fff;
-}
-/* Yapraktaki arka plan takibi önerisi: tek satırda yazısı, "Kur" ve kapatma (betikte adı "Sonra") */
-.izle-teklif {
+/* Traccar'ın silineceğini söyleyen kart (232); dar telefonda simge yazıya yer açar */
+.eski-takip {
   align-items: center;
   gap: 10px;
-  padding: 8px 4px 8px 14px;
+  padding-block: 8px;
 }
-.izle-teklif > div {
-  flex: 1 1 0;
-  min-width: 0;
-}
-.izle-teklif b {
+.eski-takip b {
   display: block;
   line-height: 1.25;
-  text-wrap: balance;
 }
-.izle-teklif-alt {
-  display: block;
-  margin-top: 1px;
+.eski-takip p {
+  margin: 1px 0 0;
   font-size: var(--y13);
   color: var(--yazi-2);
 }
-.izle-teklif > .dugme-ik {
-  margin-left: -8px;
-  color: var(--yazi-3);
-}
-/* dar telefonda yaprağın altında kesilmesin */
 @media (max-width: 350px) {
-  .izle-teklif > .ik,
-  .izle-teklif-alt {
+  .eski-takip > .ik {
     display: none;
   }
 }

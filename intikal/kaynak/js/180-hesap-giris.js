@@ -4,6 +4,12 @@
 let HS_MOD = 'giris'; // hesap penceresinde seçili sekme: giris | kayit
 let HS_ISLEM = false; // giriş / başvuru isteği sürüyor
 let HS_RED = ''; // bu oturumda reddedildiği öğrenilen başvurunun adı (ret görünümü)
+let HS_RED_NE = 'red'; // red: başvuru reddedildi · kalkti: onay kaldırıldı · silindi: hesap silindi (telefondaki bilgiler de silinmiştir, 564)
+const HS_RED_SOZ = {
+  red: ['Başvuru reddedildi', 'Başvurunuz reddedildi', ' adına yapılan başvuru reddedildi.'],
+  kalkti: ['Onay kaldırıldı', 'Hesabınızın onayı kaldırıldı', ' hesabının onayı kaldırıldı; bu telefondaki bilgiler silindi.'],
+  silindi: ['Hesap silindi', 'Hesabınız silindi', ' hesabı silindi; bu telefondaki bilgiler de silindi.']
+};
 let HS_YOK = null; // sunucunun "hesap yok" yanıtının ilk görüldüğü an: { c, t }
 let HS_SON = 0; // son durum denetiminin zamanı
 let HS_BEK_T0 = 0; // onay beklemenin bu oturumda ilk görüldüğü an
@@ -38,6 +44,7 @@ function hesapGirisAdi(h) {
 
 // Hesap penceresini açar; hangi görünümün çizileceğine hesabın durumu karar verir
 function hesapAc() {
+  if (kapaliUyar('Hesap')) return;
   pencereKapat('ovMenu');
   if (!hesapVar())
     document.querySelectorAll('.ov.open').forEach(x => {
@@ -121,7 +128,7 @@ function hesapDurumGoster() {
           kb: 'Onay bekleniyor',
           bekliyor: 'Onay bekleniyor',
           kural: 'Hesap adı uygun değil',
-          red: 'Başvuru reddedildi',
+          red: HS_RED_SOZ[HS_RED_NE][0],
           oturum: 'Hesabım'
         }[gor]
   );
@@ -133,7 +140,7 @@ function hesapDurumGoster() {
     birim = p ? esc((p.bl || '') + (p.tk ? ' / ' + p.tk : '') + (p.gorev ? ' · ' + p.gorev : '')) : '';
   $('hsBekleIk').className = 'vitrin-ik ' + ton;
   htmlYaz($('hsBekleIk'), ik(ikon));
-  yaz($('hsBekleBaslik'), { kural: 'Hesap adı uygun değil', red: 'Başvurunuz reddedildi' }[gor] || 'Onay bekleniyor');
+  yaz($('hsBekleBaslik'), { kural: 'Hesap adı uygun değil', red: HS_RED_SOZ[HS_RED_NE][1] }[gor] || 'Onay bekleniyor');
   htmlYaz(
     $('hsBekleMetin'),
     gor === 'kural'
@@ -143,7 +150,9 @@ function hesapDurumGoster() {
       : gor === 'red'
         ? '<b>' +
           esc(HS_RED) +
-          '</b> adına yapılan başvuru reddedildi. Bir yanlışlık olduğunu düşünüyorsanız birliğinizin komutanıyla görüşün.'
+          '</b>' +
+          HS_RED_SOZ[HS_RED_NE][2] +
+          ' Bir yanlışlık olduğunu düşünüyorsanız birliğinizin komutanıyla görüşün.'
         : gor === 'kb'
           ? '<b>Başvurunuz alındı:</b> ' +
             esc(KB.ad) +
@@ -320,12 +329,20 @@ async function hesapTuret(ad, km) {
 }
 // Kurulum kodu olmadan çalışan "kur" işlevine istek gönderir; ağ hatasında hata fırlatır
 async function hesapKurIstek(govde) {
-  const r = await fetch(SB + '/functions/v1/kur', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-    body: JSON.stringify(govde)
-  });
+  const kendi = await snGirisKendi(),
+    r = await snIste('kur', { govde: kendi ? Object.assign({ kanal: VARS_KANAL }, govde) : govde, kendi, ms: 40000 });
   return r.json().catch(() => ({ hata: 'Sunucu yanıt vermedi; biraz sonra yeniden deneyin.' }));
+}
+/* Girişle gelen kurulum: kendi sunucumuzdan hesabın anahtarıyla sarılı gelir (015 snKurulumAc), eski sunucudan kısa kodla.
+   anahtar: şifreden türeyen, gizli anahtarı açan AES anahtarı (hesapTuret .sar) */
+async function hesapKurulumAl(j, anahtar) {
+  if (!j.sar) return kisaLinkYukle(j.kod);
+  try {
+    kurulumUygula(await snKurulumAc(j, anahtar), null, true);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 // Sunucudan gelen kurulum yüklendi: kurulum penceresi kapanır, uygulama başlar
 function hesapKurulumBasla() {
@@ -431,9 +448,9 @@ async function hesapGonder(islem, ad, girisAd, profil, yenidenAd, km) {
       hsKurPlanla();
       return;
     }
-    if (!j2.kod) return hsGirisHatasi(j2.hata || 'İşlem yapılamadı.');
+    if (!j2.kod && !j2.sar) return hsGirisHatasi(j2.hata || 'İşlem yapılamadı.');
     hsDurYaz('Kurulum yükleniyor…');
-    if (!(await kisaLinkYukle(j2.kod))) return hsDurYaz('Kurulum yüklenemedi. İnternetinizi kontrol edip yeniden deneyin.', 'tehlike');
+    if (!(await hesapKurulumAl(j2, sar))) return hsDurYaz('Kurulum yüklenemedi. İnternetinizi kontrol edip yeniden deneyin.', 'tehlike');
     hesapKurulumBasla();
     KB = null;
     return () => {
@@ -442,12 +459,15 @@ async function hesapGonder(islem, ad, girisAd, profil, yenidenAd, km) {
       hesapIslem('giris', null, km);
     };
   }
-  const r = await fetch(SB + '/functions/v1/hesap', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-    body: JSON.stringify(govde)
-  });
-  const j = await r.json().catch(() => ({}));
+  let kendi = await snGirisKendi(),
+    r = await snIste('hesap', { govde, kendi, ms: 40000 }),
+    j = (await r.json().catch(() => 0)) || {};
+  if (kendi && !SN.kendi && r.status === 403 && j.hata === 'Yetkisiz') {
+    // kendi sunucumuz yalnız birliğin ana kurulumuna bakar: başka kurulumun hesabı eski sunucudadır
+    kendi = false;
+    r = await snIste('hesap', { govde, ms: 40000 });
+    j = (await r.json().catch(() => 0)) || {};
+  }
   if (j && j.yeniden && islem === 'giris' && j.yeniden !== yenidenAd) return () => hesapIslem('giris', j.yeniden, km);
   if (rutbesiz(j)) return () => hesapIslem('giris', rutbesiz(j), km);
   if (!r.ok || !j || !j.c)
@@ -481,6 +501,7 @@ async function hesapGonder(islem, ad, girisAd, profil, yenidenAd, km) {
   };
   store.set('it_hesap', hesap);
   if (j.oturum) store.set('it_oturum', j.oturum);
+  if (kendi) snGecildi(); // hesap artık kendi sunucumuzda (015)
   HS_RED = '';
   HS_YOK = null;
   KB = null;
@@ -523,8 +544,8 @@ function hesapAcildi() {
   } catch (_) {}
   izleyenPlanla(60000);
   basvuruPlanla(4000);
-  izciKisiKimlik().then(izciMenu, () => {}); // "Kilitliyken konum" durumu bu hesabındır (230)
   setTimeout(profilEksikKontrol, 800);
+  setTimeout(aracDavetSor, 1500); // 480
 }
 
 // Kurulumsuz başvurunun denetim aralığı: ilk 2 dk 15 sn, 10 dakikaya dek 1 dk, sonra 5 dk
@@ -553,9 +574,9 @@ async function hsKurYokla(elle) {
   if (KB !== kb) return; // bu arada vazgeçildi
   const saat = hm(Date.now());
   if (!j) yaz($('hsBekleSon'), 'Bağlantı kurulamadı (' + saat + '); kendiliğinden yeniden denenecek.');
-  else if (j.kod) {
+  else if (j.kod || j.sar) {
     yaz($('hsBekleSon'), 'Başvurunuz onaylandı; kurulum yükleniyor…');
-    if (await kisaLinkYukle(j.kod)) {
+    if (await hesapKurulumAl(j, j.sar && (await hesapTuret(kb.ad, kb.km)).sar)) {
       KB = null;
       hesapKurulumBasla();
       hsModAyarla('giris');
@@ -564,11 +585,13 @@ async function hsKurYokla(elle) {
     }
     yaz($('hsBekleSon'), 'Kurulum yüklenemedi (' + saat + '); kendiliğinden yeniden denenecek.');
   } else if (j.bekliyor) {
-    yaz($('hsBekleSon'), 'Son denetim ' + saat + ' · henüz onaylanmadı. Durum kendiliğinden yenilenir.');
-    if (elle) toast('Başvurunuz henüz onaylanmadı');
+    const s = j.sarYok ? 'onaylandı, kurulum bir komutanın telefonundan gelecek' : 'henüz onaylanmadı';
+    yaz($('hsBekleSon'), 'Son denetim ' + saat + ' · ' + s + '. Durum kendiliğinden yenilenir.');
+    if (elle) toast('Başvurunuz ' + s);
   } else if (/reddedil/i.test(j.hata || '')) {
     KB = null;
     HS_RED = kb.ad;
+    HS_RED_NE = 'red';
     return hesapDurumGoster();
   } else yaz($('hsBekleSon'), (j.hata || 'Durum alınamadı') + ' (' + saat + ')');
   hsKurPlanla();
@@ -606,7 +629,8 @@ async function paylasimBitir(bekle, yazi) {
   ]);
   KNB.p = null;
 }
-// Hesaptan çıkar: onay alır, süren paylaşımı bitirir, yereldeki hesap kayıtlarını siler ve hesap penceresini açar
+/* Hesaptan çıkar: onay alır, süren paylaşımı bitirir, telefondaki bütün bilgileri siler (564); uygulama giriş ekranıyla açılır. v271'e dek yalnız
+   hesap kayıtları siliniyordu: güzergah, mesajlar, notlar ve grubun anahtarı çıkış yapılmış telefonda duruyordu */
 async function hesapCikis() {
   const h = store.get('it_hesap');
   if (!h || !h.c) return hesapAc();
@@ -620,18 +644,12 @@ async function hesapCikis() {
           : '';
   const evet = await onay(
     'Hesaptan çıkılsın mı?',
-    suren + adDuzelt(h.ad) + ' hesabından çıkılacak. Yeniden girmek için ad soyadınız ve şifreniz gerekir.',
-    { evet: 'Çıkış yap', tehlike: !!suren }
+    suren +
+      adDuzelt(h.ad) +
+      ' hesabından çıkılacak. Güzergah, mesajlar, bilgi notları ve geçmiş intikaller bu telefondan silinir. Yeniden girmek için ad soyadınız ve şifreniz gerekir.',
+    { evet: 'Çıkış yap', tehlike: true }
   );
-  if (!evet || !hesapAyni(h.c)) return;
-  await paylasimBitir(true);
-  if (!hesapAyni(h.c)) return;
-  hesapYerelSil();
-  pencereKapat('ovIzl');
-  pencereKapat('ovProfil');
-  $('hsAd').value = '';
-  hsModAyarla('giris');
-  hesapAc();
+  if (evet && hesapAyni(h.c)) await telefonBirak('Çıkış yapılıyor…');
 }
 // Yereldeki hesap, oturum ve anahtar kayıtlarını ve bellekteki sohbet anahtarlarını siler
 function hesapYerelSil() {
@@ -654,8 +672,6 @@ function hesapYerelSil() {
     'it_onc'
   ].forEach(k => store.del(k));
   GK.onc = []; // önceki yürütenlerin adı ve yeri (632)
-  IZ.kurT = IZ.magT = 0;
-  IZ.pen = null;
   store.set('it_hesap', null);
   store.set('it_ecdh', null);
   store.set('it_oturum', null);
@@ -778,10 +794,7 @@ async function izleyenlerHam() {
   try {
     const k = await pushKimlik();
     if (!k) return [];
-    const r = await fetch(SB + '/rest/v1/konum?select=veri,t&kanal=like.' + k.kanal + MSJ_EK + 'w*', {
-      headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
-      cache: 'no-store'
-    });
+    const r = await snIste('konum?select=veri,t&kanal=like.' + k.kanal + MSJ_EK + 'w*');
     const L_ = await r.json();
     if (!Array.isArray(L_)) throw 0;
     const out = [];

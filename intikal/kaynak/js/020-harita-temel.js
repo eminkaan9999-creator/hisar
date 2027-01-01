@@ -4,6 +4,13 @@
 L.Map.addInitHook(function () {
   this.getContainer().addEventListener('pointerdown', () => this._animatingZoom && this._onZoomTransitionEnd(), true);
 });
+/* Dokunulan haritaya Leaflet odağı verir, tarayıcı da odaklanan kutuyu göstermek için kabını kaydırırdı: gidiş yönüne dönük haritanın kutusu
+   ekrandan taştığından ilk dokunuşta bütün harita 40-50 piksel yukarı kayıp öyle kalıyor, dokunulan araç parmağın altından kaçıyordu (v272) */
+L.Map.Keyboard.prototype._onMouseDown = function () {
+  if (!this._focused) this._map.getContainer().focus({ preventScroll: true });
+};
+// preventScroll'u bilmeyen eski iPhone ve başka bir odaklanma için: harita kutusu hiç kaydırılmaz
+$('mapw').addEventListener('scroll', e => (e.currentTarget.scrollTop = e.currentTarget.scrollLeft = 0));
 const map = L.map('map', {
   zoomControl: false,
   preferCanvas: true,
@@ -59,9 +66,9 @@ const ALTLIK = {
     ESRI + 'Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
   ]
 };
-/* v237: güvenli modda uydu görüntüsü kendi sunucumuz aracılığıyla (Supabase "uydu" işlevi parçayı Esri'den kendi adına getirir;
-   Esri'ye telefonun adresi, kimliği ya da konumu gitmez, yalnız parça numarası gider) */
-if (GUV) ALTLIK.uydu = ['i', 't', 'p'].map(k => 'https://tigavkeugtybmdtgzfhi.supabase.co/functions/v1/uydu?k=' + k + '&z={z}&x={x}&y={y}');
+/* v237: uydu görüntüsü kendi sunucumuz aracılığıyla gelir (015 uyduAdresleri): sunucu parçayı kendi adına getirir; harita firmasına telefonun
+   adresi, kimliği ya da konumu gitmez, yalnız parça numarası gider */
+uyduAdresleri();
 /* ===== Harita =====
    · Yol, gece ve uydu haritası ÇİZİMLE oluşur (MapLibre GL): yollar ve Türkçe yazılar uygulamanın kendi haritasından (harita-tr/; v256'dan
      beri iki modda da), uydunun görüntüsü ALTLIK.uydu'dan. Leaflet haritasının altında durur ve her karede ona eşlenir; güzergah, işaretler ve

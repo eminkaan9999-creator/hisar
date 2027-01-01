@@ -1,5 +1,5 @@
 // sinama/akis/cekirdek.mjs — çekirdek alanının kalıcı sınaması (takip, ilerleme, otomasyon, arşiv, eşitleme, devralma,
-// canlı konum, bildirim, arka plan takibi, izleme linki, v220 uyumu, 6 saatlik hızlandırılmış intikal).
+// canlı konum, bildirim, kilitlenen telefon, izleme linki, v220 uyumu, 6 saatlik hızlandırılmış intikal).
 //
 //   node sinama/akis/cekirdek.mjs                  bütün bölümler (≈10-11 dk)
 //   node sinama/akis/cekirdek.mjs ilerleme devralma  yalnız verilen bölümler (liste: --liste)
@@ -1399,10 +1399,29 @@ const BOLUMLER = {
 
   arkaplan: {
     aciklama:
-      'takip telefonu arka plana alınınca izleyenlere haber: hareketten önce yok, 10 dk’da en çok bir; "yeniden başladı" yalnız eşi gittiyse (R2-22)',
+      'takip telefonu arka plana alınınca izleyenlere haber: hareketten önce yok, 10 dk’da en çok bir; "yeniden başladı" yalnız eşi gittiyse (R2-22); sürücüye kendi telefonunda bildirim',
     async kos(o) {
       const c = cizgi(KISA_NOKTALAR);
-      const A = await o.telefon('A-arkaplan', { hesap: o.hesapA, konum: c.L[0] });
+      const A = await o.telefon('A-arkaplan', {
+        hesap: o.hesapA,
+        konum: c.L[0],
+        depo: { it_push: o.K.cfg.c.t },
+        // bildirim izni açık; telefonun kendi ekranındaki bildirimler (servis çalışanı) __yerel'de durur
+        once: () => {
+          const L = (window.__yerel = []);
+          Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
+          Object.defineProperty(navigator.serviceWorker, 'ready', {
+            configurable: true,
+            get: async () => ({
+              pushManager: { getSubscription: async () => null, subscribe: () => Promise.reject(new Error('yok')) },
+              showNotification: async (baslik, s) => {
+                L.push({ baslik, ...s, close: () => L.splice(0, L.length, ...L.filter(x => x.tag !== s.tag)) });
+              },
+              getNotifications: async ({ tag }) => L.filter(x => x.tag === tag)
+            })
+          });
+        }
+      });
       // ekran kilidi / başka uygulamaya geçiş: belge gizli görünür ve görünürlük olayı gelir
       const gizli = g =>
         A.page.evaluate(g => {
@@ -1412,152 +1431,70 @@ const BOLUMLER = {
         }, g);
       const n0 = o.sunucu.bildirimler.length,
         say = re => o.sunucu.bildirimler.slice(n0).filter(b => re.test(b.metin || '')).length,
-        DUR = /arka plana alındı/,
+        DUR = /arka plana alındı, konum gelmiyor \(saat \d\d\.\d\d(, son geçilen nokta YÇN)?\)\. .*sürücü uygulamayı açsın\.$/,
         YEN = /yeniden başladı/;
-      const tur = async sn => {
+      // sürücünün kendi telefonunda her kilitlemede ne yapacağı yazar (10 dakikada bir sesli), uygulama açılınca bildirim kalkar
+      const yerel = () => A.page.evaluate(() => window.__yerel.map(x => (x.silent ? 'sessiz ' : 'sesli ') + x.baslik + ': ' + x.body));
+      const tur = async (sn, ses, acik = 25) => {
         await gizli(true);
         await ilerlet(A, sn * 1000);
+        const L = await yerel();
+        dogrula(
+          L.length === 1 && L[0].startsWith(ses + ' Konumunuz gitmiyor: Konum yalnız ekran açıkken gider. Uygulamayı açın'),
+          'kilitliyken telefonun kendi bildirimi (bir tane, ' + ses + ' olmalı): ' + JSON.stringify(L)
+        );
         await gizli(false);
-        await ilerlet(A, 1000);
+        await ilerlet(A, acik * 1000);
         await new Promise(r => setTimeout(r, 1500)); // bildirim isteği sunucuya ulaşsın
+        dogrula(!(await yerel()).length, 'uygulama açılınca telefonun kendi bildirimi kalkmadı');
       };
       await intikalBaslat(A);
-      await tur(61);
-      dogrula(say(DUR) === 0 && say(YEN) === 0, 'hareketten önce arka plan bildirimi gitti');
+      await tur(61, 'sesli');
+      dogrula(say(DUR) === 0 && say(YEN) === 0, 'hareketten önce gruba arka plan bildirimi gitti');
+      await ilerlet(A, 10 * DK);
       await surus(A, c, { dan: 0, a: 1900 }); // çıkıştan 1,5 km uzaklaşınca "hareket etti" sayılır
-      await tur(61);
+      await tur(61, 'sesli', 5);
+      dogrula(
+        say(DUR) === 1 && say(YEN) === 0,
+        'beş saniye bakılan telefonun konumu "yeniden başladı" sayıldı: ' + say(DUR) + '/' + say(YEN)
+      );
+      await tur(61, 'sessiz');
       dogrula(say(DUR) === 1 && say(YEN) === 1, 'ilk arka plan turunda bildirim sayısı ' + say(DUR) + '/' + say(YEN) + ' (1/1 olmalı)');
-      await tur(61);
+      await tur(61, 'sessiz');
       dogrula(say(DUR) === 1 && say(YEN) === 1, '10 dk içinde ikinci tur da bildirdi: ' + say(DUR) + '/' + say(YEN));
       await ilerlet(A, 9 * DK);
-      await tur(5);
+      await tur(5, 'sesli');
       dogrula(
         say(DUR) === 2 && say(YEN) === 1,
         '10 dk sonra kısa tur: ' + say(DUR) + '/' + say(YEN) + ' (2/1 olmalı: 1 dk’dan kısa arada "yeniden başladı" yok)'
       );
       o.not(
-        'arka plana alınma: hareketten önce bildirim yok; ilk turda "duraklatıldı" + "yeniden başladı"; 10 dk içindeki tur sessiz; 10 dk sonra yeniden, 1 dk’dan kısa arada eşsiz (R2-22)'
+        'arka plana alınma: gruba hareketten önce bildirim yok; ilk turda "konum gelmiyor", 20 sn açık kalınca "yeniden başladı"; 10 dk içindeki tur sessiz; 10 dk sonra yeniden, 1 dk’dan kısa arada eşsiz (R2-22); sürücünün telefonunda her seferinde ne yapacağı yazdı'
       );
       await intikalDurdur(A);
     }
   },
 
-  izci: {
-    aciklama:
-      'arka plan takibi penceresi (Traccar kimliği, adres, mağaza bağlantısı) · izleyen telefonda arka plan konumu · GPS susunca takipte arka plan konumu (R3-17) ve hız "–"',
+  hizyok: {
+    aciklama: 'takip telefonunun konumu giderken kesilince hız göstergesi son hızı göstermez, "–" yazar; konum gelince sayıya döner',
     async kos(o) {
-      const I = await o.telefon('I-izci', { hesap: o.hesapA });
-      await menuSec(I, MENU.arkaPlanKonumu);
-      await I.page.waitForSelector('#ovIzci.open');
-      // hesaplı telefonda pencere hesabın kendi kimliğini gösterir (kurulumun kimliği + hesap kodu); hava bildirimi notu gizli
-      const kimlik = 'hisar-' + o.K.kimlik.jeton.slice(0, 24) + '-' + o.hesapA.c;
-      await bekle(() => I.page.evaluate(k => document.getElementById('izId').textContent === k, kimlik), {
-        aciklama: 'izci kimliği yazılmadı'
-      });
-      const p = await I.page.evaluate(() => ({
-        url: document.getElementById('izUrl').textContent,
-        oto: document.getElementById('izOto').getAttribute('href'),
-        ios: document.getElementById('izMagIos').hidden,
-        and: document.getElementById('izMagAnd').hidden,
-        hava: document.getElementById('izHava').hidden
-      }));
-      dogrula(
-        /\/functions\/v1\/izci$/.test(p.url) &&
-          /^org\.traccar\.client:\/\/config\?url=/.test(p.oto) &&
-          p.oto.includes('&id=' + encodeURIComponent(kimlik) + '&') &&
-          p.ios &&
-          !p.and &&
-          p.hava,
-        'izci penceresi: ' + JSON.stringify(p)
-      );
-      await cek(I, 'izci', 'pencere');
-      await I.page.click('#ovIzci [data-kapat]');
-      await I.page.waitForSelector('#ovIzci:not(.open)', { state: 'attached' });
-      o.not('arka plan takibi penceresi: hesabın kendi kimliği, adres, Traccar bağlantısı; Android’de Google Play bağlantısı');
-
-      /* izleyen telefon kendi kanalında: önceki bölümlerin canlı yayını (başka telefonun saatiyle, ileride olabilir) "yayın yok"
-         koşulunu bozmasın */
-      const K7 = kurulumUret({ noktalar: KISA_NOKTALAR, birlik: 'Sınama Taburu' });
-      kurulumTanit(o.sunucu, K7);
-      const Z = await o.telefon('Z-izleyen', {
-        kurulum: K7,
-        kurulumYolu: 'link',
-        hesap: hazirHesap(o.sunucu, K7, { profil: KISILER.surucu }),
-        depo: {}
-      });
-      const zt = (await sayfaSaati(Z)) - 30000,
-        n = yolNoktasi(cizgi(KISA_NOKTALAR), 7000).ll;
-      o.sunucu.izciKonumYaz('hisar-' + K7.kimlik.jeton.slice(0, 24), { lat: n[0], lon: n[1], hiz: 18, zaman: zt });
-      await bekle(
-        async () => {
-          await ilerlet(Z, 15000);
-          const d = await izlemeDurumu(Z);
-          return new RegExp('saat ' + hm(zt).replace('.', '\\.')).test(d.sonKonum || '') ? d : null;
-        },
-        { aciklama: 'izleyen telefon arka plan konumunu göstermedi', zamanAsimi: 40000 }
-      );
-      // yola çıkan yok: yalnız aracın yeri gösterilir, geçiş ve geçilen yol yazılmaz (v260)
-      const bos = await Z.page.evaluate(() => {
-        const { p, g } = durumYuku(true);
-        return { p, g, iz: JSON.parse(localStorage.getItem('it_iz_G') || '[]').length };
-      });
-      dogrula(bos.p < 100 && !bos.g.length && !bos.iz, 'yayın yokken gelen konum intikal sayıldı: ' + JSON.stringify(bos));
-      o.not('yayın yokken izleyen telefon arka plan (Traccar) konumunu gösterdi; intikal saymadı');
-
-      /* takip telefonu (kendi kanalı): kendi GPS'i susunca arka plan konumu takibe girer; saati ileride konum girmez (R3-17).
-         (Kendi son konumundan eski arka plan konumu zaten alınmaz.) GPS'in susması konum zaman aşımıyla benzetilir: sahte konum,
-         GPS bekçisi izlemeyi yeniden kurunca son konumu yeni saatle yinelediği için başka türlü kendi konumu hep taze görünür. */
       const K6 = kurulumUret({ noktalar: KISA_NOKTALAR, birlik: 'Sınama Taburu' });
       kurulumTanit(o.sunucu, K6);
       const c = cizgi(KISA_NOKTALAR),
-        hs = hazirHesap(o.sunucu, K6, { profil: KISILER.kurucu, kurucu: true }),
-        ortak6 = 'hisar-' + K6.kimlik.jeton.slice(0, 24),
-        k6 = ortak6 + '-' + hs.c; // hesabın kendi kimliği
-      const T = await o.telefon('T-izci-takip', { kurulum: K6, hesap: hs, konum: c.L[0] });
+        T = await o.telefon('T-hizyok', {
+          kurulum: K6,
+          hesap: hazirHesap(o.sunucu, K6, { profil: KISILER.kurucu, kurucu: true }),
+          konum: c.L[0]
+        }),
+        hizYazi = () => T.page.evaluate(() => document.getElementById('nhV').textContent);
       await intikalBaslat(T);
-      await surus(T, c, { dan: 0, a: 2000 });
+      await surus(T, c, { dan: 0, a: 3000, adimSn: 4, kadar: async m => m >= 2500 }); // giderken kesilsin (sürüşün sonu hızı 0 bildirir)
+      await ilerlet(T, 1000);
+      dogrula(+(await hizYazi()) > 60, 'giderken hız göstergesi: ' + (await hizYazi()));
+      // konumun susması zaman aşımıyla benzetilir: sahte konum, bekçi izlemeyi yeniden kurunca son yeri yeni saatle yineler
       await T.konumHatasi(3);
-      const izYaz = async (m, dk, kimlik = k6) => {
-        const ll = yolNoktasi(c, m).ll;
-        o.sunucu.izciKonumYaz(kimlik, { lat: ll[0], lon: ll[1], hiz: 20, zaman: (await sayfaSaati(T)) + dk * DK });
-      };
-      // bir arka plan okuması daha tamamlanana dek saati ilerletir (okuma aralığı: kendi konumu tazeyken 5 dk, 30 sn'dir yoksa 15 sn)
-      const okumaSay = () => o.sunucu.istekSay({ telefon: T.ad, ad: 'izci', islem: 'oku' });
-      const izciOkundu = async () => {
-        const n0 = okumaSay();
-        await bekle(
-          async () => {
-            await ilerlet(T, 15000);
-            return okumaSay() > n0;
-          },
-          { aciklama: 'takip telefonu arka plan konumunu okumadı', zamanAsimi: 60000 }
-        );
-        await new Promise(r => setTimeout(r, 500));
-        await ilerlet(T, 1000);
-      };
-      // saati 30 dk ileride konum: iki okumada da (en çok 5 dk + 15 sn sonra) hâlâ 25 dk'dan çok ileride
-      await izYaz(4000, 30);
-      await izciOkundu();
-      await izciOkundu();
-      dogrula((await kayit(T)).s.p < 2500, 'saati ileride arka plan konumu takibe girdi: p ' + (await kayit(T)).s.p);
-      /* kurulumun ortak kimliği başka bir telefonda da kurulu olabilir (dünkü yürütücü): bu telefonun gittiği yerlerle örtüşmeyen konum
-         takibe girmez (v259, 230 izciBenim) */
-      await izYaz(4000, -0.1, ortak6);
-      await izciOkundu();
-      await izciOkundu();
-      dogrula((await kayit(T)).s.p < 2500, 'başka telefonun arka plan konumu takibe girdi: p ' + (await kayit(T)).s.p);
-      // konum 30 sn'den uzun kesik: hız göstergesi son hızı göstermez, "–" yazar (370 hudYaz; GPS kipindeki kural)
-      const hizYazi = () => T.page.evaluate(() => document.getElementById('nhV').textContent);
+      for (let i = 0; i < 4; i++) await ilerlet(T, 10000);
       dogrula((await hizYazi()) === '–', 'konum kesikken hız göstergesi "–" değil: ' + (await hizYazi()));
-      await izYaz(4000, -0.1);
-      await bekle(
-        async () => {
-          await izciOkundu();
-          return (await kayit(T)).s.p > 3500;
-        },
-        { aciklama: 'taze arka plan konumu takibe girmedi', zamanAsimi: 60000 }
-      );
-      o.not('takip telefonunun GPS’i susunca taze arka plan konumu takibe girdi; saati 30 dk ileride konum girmedi (R3-17)');
       await T.konumHatasi(null);
       await bekle(
         async () => {
@@ -1575,13 +1512,13 @@ const BOLUMLER = {
     aciklama:
       'kurulumlu ama hesapsız telefon: açılışta pencere açıksa hesap sorulmaz, pencere kapanınca bir kez sorulur; kapatılınca yeniden sorulmaz, sonra açılan pencere kapanmaz (mesaj raporu İstek 5)',
     async kos(o) {
-      const acik = (t, id) => t.page.evaluate(i => document.getElementById(i).classList.contains('open'), id);
+      const acik = (t, id) => t.page.evaluate(i => !!document.querySelector('#' + i + '.open'), id);
       const acikPencereler = t => t.page.evaluate(() => [...document.querySelectorAll('.ov.open')].map(e => e.id).join(',') || 'yok');
-      // açılışta bir pencere açık (ör. kurulum penceresi): arka plan takibi penceresi belge okunurken açık işaretlenir
+      // açılışta bir pencere açık (ör. kurulum penceresi): yakındaki yerlerin penceresi belge okunurken açık işaretlenir
       const H = await o.telefon('H-hesapsiz', {
         once: () => {
           const ac = () => {
-            const e = document.getElementById('ovIzci');
+            const e = document.getElementById('ovKat');
             if (e) e.classList.add('open');
             return !!e;
           };
@@ -1591,10 +1528,10 @@ const BOLUMLER = {
       });
       await ilerlet(H, 12000);
       dogrula(
-        (await acik(H, 'ovIzci')) && !(await acik(H, 'ovHesap')),
+        (await acik(H, 'ovKat')) && !(await acik(H, 'ovHesap')),
         'açık pencere varken hesap penceresi açıldı ya da o pencereyi kapattı; açık: ' + (await acikPencereler(H))
       );
-      await pencereKapat(H, 'ovIzci');
+      await pencereKapat(H, 'ovKat');
       await bekle(
         async () => {
           await ilerlet(H, 500);
@@ -1605,11 +1542,11 @@ const BOLUMLER = {
       await pencereKapat(H, 'ovHesap');
       await ilerlet(H, 20000);
       dogrula(!(await acik(H, 'ovHesap')), 'kapatılan hesap penceresi yeniden açıldı; açık: ' + (await acikPencereler(H)));
-      await menuSec(H, MENU.arkaPlanKonumu);
-      await bekle(() => acik(H, 'ovIzci'), { aciklama: 'arka plan takibi penceresi açılmadı', zamanAsimi: 10000 });
+      await menuSec(H, MENU.haritaTuru);
+      await bekle(() => acik(H, 'ovKatman'), { aciklama: 'harita türü penceresi açılmadı', zamanAsimi: 10000 });
       await ilerlet(H, 20000);
       dogrula(
-        (await acik(H, 'ovIzci')) && !(await acik(H, 'ovHesap')),
+        (await acik(H, 'ovKatman')) && !(await acik(H, 'ovHesap')),
         'hesap sorusu sonradan açılan pencereyi kapattı; açık: ' + (await acikPencereler(H))
       );
       o.not(

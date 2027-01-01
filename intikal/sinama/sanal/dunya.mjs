@@ -22,7 +22,6 @@ export class Dunya {
       ad,
       cevrim: true,
       depo: {
-        it_guvMod: 0,
         it_kbKime: { c: '' },
         it_aracimSor: '*',
         it_kucuk: 0,

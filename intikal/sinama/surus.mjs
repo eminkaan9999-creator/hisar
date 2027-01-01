@@ -32,7 +32,7 @@
 //   geride    konvoydan kopan araç (js/632) yürütene, komutana ve kendi sürücüsüne bir kez söylenir, yetişince de; araları doğru yazar
 //   geridecikis konvoy kalkınca çıkışta kalanlar tek haberde söylenir
 //   gerideayri baştan ayrı giden, susan, saati şaşan telefonun aracı geride kaldı sayılmaz
-//   gerideuyku molada telefonu kilitlenen, konvoy kalkınca ses vermeyen araç
+//   gerideuyku molada telefonu kilitlenen, konvoy kalkınca ses vermeyen araç; çıkışta susan araç
 //   geridemola sırayla kalkan konvoy, mola yerinde kilitlenen telefonlar, moladan önce arızalanan araç
 //   geridevaris konvoyun başı vardıktan sonra yolda kalan araç, varan araçlar
 //   geridedonus dönüşte, ertesi gün aynı planla ve aynı yoldan dönen güzergahta
@@ -49,8 +49,10 @@
 //   gerideters konvoy topluca geri döner (kapalı yol, yanlış sapak); ana araç ya da öndeki araç yolda kalana döner
 //   gerideoncu konvoy dinlenme yeri için az geri gelir: önde bekleyen öncü, yolda kalmış araç; sonra gerçekten döner
 //   gerideal  konvoy yolda kalan aracı almaya topluca geri döner; geri dönen uzun konvoyda öndeki araç arızalanır
-//   geridekilitli kilitli telefonlar: yolda kalan araç, molada kapanan telefon
+//   geridekilitli kilitli telefonlar: yolda kalan araç, hep birlikte duruş, kalkınca açılmayan telefon
 //   gerideanamola ana aracın telefonu molada kapanır
+//   kesilen   konumu giderken kesilen araç (kilit, tünel) "Duruyor" sayılmaz, hızı yazılmaz; eski sürümün satırları (ia, ar)
+//   sessiz    yürütenin telefonu uzun süre kilitli: uygulamasını sonradan açan komutan da konvoyu izler; kilit açılınca "Duruyor" yazmaz; varınca "Konum yok" yazmaz
 //   geridesapak ucunda kontrol noktası olan yan yola girilir; kavşağın dibinde açılan telefon
 //   geridesapakgec aynı yan yola (mola yeri de olsa) girilmeden geçilir
 //   geridekestirme yol servisinin bilmediği kestirmeden geçen konvoy
@@ -202,12 +204,10 @@ async function durakEkle(d, t, ll, ad) {
 
 /* Yürüten (A), komutan (Z) ve konvoya katılan araçlar (B, C, D, uzun konvoyda E…). m: gittikleri yoldaki metreleri; git(sn, { araç: hız })
    hepsini birlikte yürütür (verilmeyen hız değişmez); yol: gidilen yol, yolu: kendi yolundan giden aracınki, dur: gelenin durduğu metre
-   (mola yeri); konumsuz: konumu gelmeyenler, seyrek: 45 saniyede bir gelenler; uyut(harfler), uyandir(harfler): telefonu kilitlenen;
-   arkada(harfler, { gec, uyan }): arka plan takibi (Traccar) kurulu olanlar; giderken 20 saniyede bir yazar, araç durunca gec saniye sonra
-   bir kez hız 0 yazıp uyur, kalkınca uyan metre sonra yeniden yazar (Infinity: şarjı bitmiş, yazmaz); kilitle(harfler): bunların telefonu
-   kilitlenir, yerleri artık oradan gelir; sapma:
-   araçların yazılan uzaklığının gerçeğinden en büyük farkı; haber(t): kopan araçlar için söylenenler (yalnız ekrana yazılan parantezli) ve
-   şeritte duranlar; esit(ne, B): beklenen haberler, yazılmayanda hiç olmamalı; satir(t, k): aracın Konvoy durumu'ndaki satırı */
+   (mola yeri); konumsuz: konumu gelmeyenler, seyrek: 45 saniyede bir gelenler; uyut(harfler), uyandir(harfler): telefonu susan;
+   kilitle(harfler), kilitAc(harfler): ekranı kapanan (kapanırken son satırını yazar, sonra susar), yeniden açılan; sapma: araçların yazılan
+   uzaklığının gerçeğinden en büyük farkı; haber(t): kopan araçlar için söylenenler (yalnız ekrana yazılan parantezli) ve şeritte duranlar;
+   esit(ne, B): beklenen haberler, yazılmayanda hiç olmamalı; satir(t, k): aracın Konvoy durumu'ndaki satırı */
 const PLAKA = { B: '000 222', C: '000 333', D: '000 444' },
   KISI = { B: KISILER.surucu, C: KISILER.nisanci, D: KISILER.muhabere };
 for (const h of 'EFGHIJKLM') {
@@ -215,6 +215,8 @@ for (const h of 'EFGHIJKLM') {
   KISI[h] = { ...KISILER.surucu, adi: 'Sürücü', soyadi: 'Harf' + h };
 }
 const KOPAN = /geride kal|çıkışta kal|mola yerinde kal|durdu,|yetişti| vardı[.)]?$|konum gelmiyor|Konvoy geri döndü/;
+// Yürüten telefonunu kilitleyince gruba giden haber
+const KILITLENDI = /^Konvoy telefonunda uygulama arka plana alındı, konum gelmiyor \([^)]+\)\. [^|]+$/;
 // Aynı yolun ilk 25,7 km'si: varış, dönüş ve ertesi gün denemeleri yüz kilometre sürmesin
 const KISA_SON = [ESKI_ENLEM, 34.2],
   KISA = {
@@ -228,7 +230,6 @@ async function konvoyKur({ yol = DUZ, ...sec } = {}) {
     v = {},
     H = {},
     S = {}, // bir önceki adımda şeritte duran
-    iz = {},
     o = { d, A, Z, T, yol, yolu: {}, dur: 0, m: { A: 0 }, sapma: 0, konumsuz: '', seyrek: '' },
     rel = (t, k) => t.e(`(AR.L.find(o => o.plaka === '${PLAKA[k]}') || {})._rel || ''`),
     metre = x => (x === 'yanında' ? 0 : parseFloat(x.replace(',', '.')) * (/geride$/.test(x) ? 1000 : -1000)),
@@ -247,29 +248,18 @@ async function konvoyKur({ yol = DUZ, ...sec } = {}) {
       o.konumsuz = o.konumsuz.replace(k, '');
     }
   };
-  o.arkada = async (K, sec = {}) => {
-    for (const k of K) iz[k] = { id: (await T[k].e('izciKisiKimlik()')).id, son: 0, dur: 0, gec: 20, uyan: 1500, ...sec };
-  };
+  const ekran = (k, acik) =>
+    telefon(k).e(
+      `document.hidden = ${!acik}; document.visibilityState = '${acik ? 'visible' : 'hidden'}'; document.dispatchEvent({ type: 'visibilitychange' })`
+    );
   o.kilitle = async K => {
-    for (const k of K) T[k].e("document.hidden = true; document.visibilityState = 'hidden'; watchId != null && arkaPlanBildir()");
+    for (const k of K) ekran(k, false);
     await d.ilerlet(1500);
     o.uyut(K);
   };
-  const izYaz = k => {
-    const x = iz[k],
-      t = d.saat.t;
-    if (v[k] > 0) {
-      if (x.dur && o.m[k] - x.m < x.uyan) return;
-      x.dur = 0;
-      if (t - x.son < 20000) return;
-    } else {
-      if (!x.dur) Object.assign(x, { dur: t, m: o.m[k], yazdi: false });
-      if (x.yazdi || t - x.dur < x.gec * 1000) return;
-      x.yazdi = true;
-    }
-    x.son = t;
-    const [lat, lon] = yer(o.yolu[k] || o.yol, o.m[k]).ll;
-    d.sunucu.izciKonumYaz(x.id, { lat, lon, hiz: v[k] || 0, dogruluk: 10, zaman: t });
+  o.kilitAc = K => {
+    o.uyandir(K);
+    for (const k of K) ekran(k, true);
   };
   o.satir = (t, k) =>
     j(t, `(x => [x.d[1], x.not, x.o._rel])(kdSatir(AR.L.find(o => o.plaka === '${PLAKA[k]}')))`).filter(Boolean).join(' · ');
@@ -295,7 +285,6 @@ async function konvoyKur({ yol = DUZ, ...sec } = {}) {
         if (!o.konumsuz.includes(k) && !(o.seyrek.includes(k) && i % 45)) T[k].konumVer(y.ll, { sp: o.m[k] > m ? v[k] : 0, yon: y.yon });
       }
       await d.ilerlet(adim * 1000, 1);
-      Object.keys(iz).forEach(izYaz);
       for (const [ad, t] of herkes()) {
         const x = seritte(t);
         if (x && x !== S[ad]) (H[ad] = H[ad] || []).push(x);
@@ -334,16 +323,14 @@ async function konvoyKur({ yol = DUZ, ...sec } = {}) {
   await yolaCik(d, A);
   return o;
 }
-// Arka plan takibi (Traccar) olan dört araçlık konvoy, sn saniyedir yolda; uyku: { araçlar: arkada'nın seçenekleri }
+// Dört araçlık konvoy, sn saniyedir yolda
 const DORT = ['A', 'B', 'C', 'D'],
   dordu = hz => Object.fromEntries(DORT.map(k => [k, hz]));
-async function takipliKonvoy(sn, uyku) {
+async function dortlu(sn) {
   const w = await konvoyKur();
   for (const k of ['B', 'C', 'D']) await w.katil(k, 0);
-  await w.arkada('ABCD');
   for (const k of DORT) await w.git(15, { [k]: 22 });
   await w.git(sn);
-  for (const k in uyku) await w.arkada(k, uyku[k]);
   return w;
 }
 /* Kontrol noktası çıkmaz bir yan yolun ucunda (kavşaktan 7,8 km içeride): güzergah oraya girip aynı yoldan döner. GIRIS: kavşak, ICERI: yan
@@ -558,7 +545,7 @@ const BOLUM = {
       ['eski sürümle duran', null, 60, true],
       ['eski sürümle tünele giren', null, 0, false],
       ['giden', 2, 0, false, { sp: 20 }],
-      ['konumu arka plandan gelen', 2, 60, false, { _ia: 1 }]
+      ['konumu giderken kesilen', 2, 60, false, { gd: 1 }]
     ]) {
       const o = { sp: 0, t: an, yt: an, dur0: an - dur0 * 1000, ...(kt == null ? {} : { kt: an - kt * 1000 }), ...ek };
       dogrula(
@@ -784,8 +771,7 @@ const BOLUM = {
     void w.T.B.e('startStop({ elle: 1 })');
     await w.git(400);
     w.esit('takibi B aldı', {
-      B: /^000 333 durdu, 2[5-9] kilometre arkanızda \| şerit: 000 333 durdu, 2[5-9](,\d)? km arkanızda\.$/,
-      bildirim: /^000 333 durdu, konvoyun 2[5-9](,\d)? km gerisinde\.$/
+      B: /^000 333 durdu, 2[5-9] kilometre arkanızda \| şerit: 000 333 durdu, 2[5-9](,\d)? km arkanızda\.$/
     });
     hatasiz(w.Z, ...Object.values(w.T));
 
@@ -989,12 +975,9 @@ const BOLUM = {
   },
 
   async gerideuyku() {
-    const uyur = w => [w.T.A, w.Z].forEach(t => t.e("izUyur = o => o.plaka === '000 333' && !(o.sp > 1.5)"));
     let w = await konvoyKur();
     const { T } = w;
     for (const k of ['B', 'C']) await w.katil(k, 0);
-    // duran aracın telefonu uyuyor, son yeri arka plan takibinden de bellidir (230)
-    uyur(w);
     await w.git(300, { A: 22, B: 22, C: 22 });
     await w.git(60, { A: 0, B: 0, C: 0 });
     await T.A.e('yolMolaBaslat()');
@@ -1014,20 +997,20 @@ const BOLUM = {
     });
     hatasiz(w.Z, T.A, T.B);
 
-    // çıkışta uyuyup kalan (mola kaydı yoktur): konvoy ondan ayrılalı on dakika olunca yazar
+    // çıkışta susup kalan (mola kaydı yoktur): on dakika ses gelmeyince yazar, konvoy uzaklaştıkça yinelenmez
     w = await konvoyKur();
     for (const k of ['B', 'C']) await w.katil(k, 0);
-    uyur(w);
     await w.git(60);
     w.T.C.o.cevrim = false;
-    await w.git(420);
-    await w.git(600, { A: 22, B: 22 });
-    w.esit('çıkışta uyuyan telefon, konvoy kalkalı on dakika');
-    await w.git(240);
-    const sus = /^şerit: 000 333 – (konvoy kalktığından beri|[12]\d dakikadır) konum gelmiyor\.$/;
-    w.esit('çıkışta uyuyan telefon, konvoy kalkalı on dört dakika', { A: sus, Z: sus });
+    await w.git(480);
+    w.esit('çıkışta susan telefon, sekiz dakika');
+    await w.git(240, { A: 22, B: 22 });
+    const sus = /^şerit: 000 333 – 10 dakikadır konum gelmiyor\.$/;
+    w.esit('çıkışta susan telefon, on iki dakika', { A: sus, Z: sus });
+    await w.git(1200);
+    w.esit('konvoy uzaklaştı, araç susmayı sürdürüyor');
     hatasiz(w.Z, w.T.A, w.T.B);
-    return 'molada ve çıkışta telefonu uyuyan araç susmuş sayılmaz; konvoy ayrılalı on dakika olduysa ve araçtan ses yoksa haber verilir';
+    return 'molada telefonu uyuyan araç susmuş sayılmaz, konvoy ayrılalı on dakika olduysa haber verilir; çıkışta susan bir kez söylenir';
   },
 
   async geridevaris() {
@@ -1448,7 +1431,33 @@ const BOLUM = {
     await T.A.e('aracAyril()');
     dogrula(!T.A.e('aracRol()') && T.A.e('AR.w == null'), 'ayrılınca rol kalkmalı');
     hatasiz(w.Z, ...Object.values(T));
-    return 'arızalanan ana aracın takibini öbür araç alınca yetişti denmez; yolda kalan araç görünmeyi sürdürür, yetişince haber verilir';
+
+    // yolda kaldığı çoktan bildirilmiş araç takibi alana bir kez söylenir, herkese ikinci kez bildirilmez (v272)
+    const y = await konvoyKur();
+    for (const k of ['B', 'C']) await y.katil(k, 0);
+    await y.git(300, { A: 22, B: 22, C: 22 });
+    await y.git(240, { C: 0 });
+    y.esit('C arızalandı', durduHaberi('C', '[2-4](,\\d)?', '[2-4](,\\d)?'));
+    await y.git(300);
+    void y.T.B.e('startStop({ elle: 1 })');
+    await y.git(300);
+    y.esit('takip el değiştirince', { B: durduHaberi('C', '1\\d(,\\d)?').A });
+    hatasiz(y.Z, ...Object.values(y.T));
+
+    // yürütenin telefonu susmuşken arızalanan aracı kimse bildirmemiştir: takip kendiliğinden B'ye geçince herkese bir kez bildirilir
+    const s = await konvoyKur();
+    for (const k of ['B', 'C']) await s.katil(k, 0);
+    await s.git(300, { A: 22, B: 22, C: 22 });
+    s.uyut('A');
+    await s.git(60);
+    await s.git(900, { C: 0 });
+    dogrula(s.T.B.e('watchId != null'), 'susan A yerine takibi B almalı');
+    const sus = s.d.sunucu.bildirimler.map(b => b.metin).filter(x => /durdu/.test(x));
+    dogrula(
+      sus.length === 1 && /^000 333 durdu, konvoyun \d+(,\d)? km gerisinde\.$/.test(sus[0]),
+      'susan yürütenden sonra: ' + JSON.stringify(sus)
+    );
+    return 'arızalanan ana aracın takibini öbür araç alınca yetişti denmez; yolda kalan araç görünmeyi sürdürür, yetişince haber verilir; çoktan bildirilmiş arıza herkese ikinci kez gitmez';
   },
 
   async gerideplaka() {
@@ -1577,34 +1586,25 @@ const BOLUM = {
   },
 
   async geridesusan() {
-    const arkaKonum = async (w, k) => {
-      const { id } = await w.T[k].e('izciKisiKimlik()');
-      return hiz => {
-        const [lat, lon] = yer(w.yol, w.m[k]).ll;
-        w.d.sunucu.izciKonumYaz(id, { lat, lon, hiz, dogruluk: 10, zaman: w.d.saat.t });
-      };
-    };
-    // C arızalanır, sürücüsü iki dakika sonra telefonunu kilitler; arka plan takibi (Traccar) son yerini bilir
+    // C arızalanır, sürücüsü iki dakika sonra telefonunu kilitler: durduğu söylenmiştir, konum gelmediği de on dakika sonra bir kez söylenir
     let w = await konvoyKur();
     for (const k of ['B', 'C']) await w.katil(k, 0);
-    let yaz = await arkaKonum(w, 'C');
-    for (let i = 0; i < 6; i++) {
-      await w.git(60, { A: 22, B: 22, C: 22 });
-      yaz(22);
-    }
+    await w.git(360, { A: 22, B: 22, C: 22 });
     await w.git(120, { C: 0 });
-    yaz(0);
-    w.uyut('C');
-    await w.git(900);
+    await w.kilitle('C');
+    const listede = (ne, re) => {
+      for (const t of [w.T.A, w.Z]) dogrula(re.test(w.satir(t, 'C')), ne + ', ' + t.ad + ' listesinde C: ' + w.satir(t, 'C'));
+    };
+    await w.git(420);
     w.esit('arızalanan aracın telefonu kilitlendi', durduHaberi('C', '[23](,\\d)?', '[23](,\\d)?'));
-    for (const t of [w.T.A, w.Z])
-      dogrula(
-        /^Geride kaldı · 1[67] dakikadır duruyor · 2\d,\d km geride$/.test(w.satir(t, 'C')),
-        t.ad + ' listesinde C: ' + w.satir(t, 'C')
-      );
+    listede('yedi dakika sonra', /^Geride kaldı · [12] dakikadır duruyor · 1[0-2],\d km geride$/); // son konumuna dek
+    await w.git(480);
+    const susC = /^şerit: 000 333 – 10 dakikadır konum gelmiyor\.$/;
+    w.esit('arızalanan araçtan on dakikadır ses yok', { A: susC, Z: susC });
+    listede('on beş dakika sonra', /^Geride kaldı · Konum gelmiyor · 2\d,\d km geride$/);
     sesliKur(w.Z);
     const soz = (await soyle(w.d, w.Z, 'Kim geride kaldı')).join(' ');
-    dogrula(/^000 333, 2\d kilometre geride\.$/.test(soz), 'sesli yanıt: ' + soz);
+    dogrula(/^000 333, 2\d kilometre geride, sinyal vermiyor\.$/.test(soz), 'sesli yanıt: ' + soz);
     hatasiz(w.Z, w.T.A, w.T.B);
 
     // ana araç durur, sürücüsü otuz saniye sonra telefonunu kilitler: takip öbür araca geçer, kalan araç listeden düşmez
@@ -1868,72 +1868,212 @@ const BOLUM = {
     return 'konvoy yolda kalan aracı almaya dönerken araç geride kalmayı sürdürür, birlikte kalkınca yetişir; dönüşte arızalanan öndeki araç hemen söylenir';
   },
   async geridekilitli() {
-    // yolda telefonu kilitli C arızalanır, arka plan takibi durduğunu beş dakika sonra yazar: o arada eski uzaklığı yazılmaz
-    let w = await takipliKonvoy(240, { BCD: { gec: 300 } });
-    await w.kilitle('BCD');
+    // yolda telefonunu kilitleyen C arızalanır: durduğu bilinmez, eski uzaklığı da yazılmaz
+    let w = await dortlu(240);
+    await w.kilitle('C');
     await w.git(200);
-    await w.git(260, { C: 0 });
-    w.esit('arka plan takibi daha yazmadı');
+    await w.git(200, { C: 0 });
+    w.esit('telefonu kilitli araç arızalandı');
     for (const t of [w.T.A, w.Z]) dogrula(w.satir(t, 'C') === 'Yolda', t.ad + ' listesinde susan C: ' + w.satir(t, 'C'));
     dogrula(w.T.A.e('konvoyUzunluk().uz') < 2000, 'konvoyun uzunluğu: ' + w.T.A.e('konvoyUzunluk().uz'));
     sesliKur(w.Z);
     const soz = (await soyle(w.d, w.Z, 'Kim geride kaldı')).join(' ');
-    dogrula(/^Geride kalan araç görünmüyor; 000 333, [345] dakikadır konum vermiyor\.$/.test(soz), 'sesli yanıt: ' + soz);
-    await w.git(230);
-    const { A, Z, bildirim } = durduHaberi('C', '(?:[7-9]|1\\d)(,\\d)?');
-    w.esit('arka plan takibi durduğunu yazdı', { A, Z, bildirim });
-    hatasiz(w.Z, w.T.A);
+    dogrula(/^Geride kalan araç görünmüyor; 000 333, [67] dakikadır konum vermiyor\.$/.test(soz), 'sesli yanıt: ' + soz);
+    await w.git(300);
+    const sus = /^şerit: 000 333 – 10 dakikadır konum gelmiyor\.$/;
+    w.esit('kilitli telefondan on dakikadır ses yok', { A: sus, Z: sus });
+    for (const t of [w.T.A, w.Z])
+      dogrula(/^Konum yok · 1\d,\d km geride$/.test(w.satir(t, 'C')), t.ad + ' listesinde susan C: ' + w.satir(t, 'C'));
+    // sürücü uygulamayı açar: durduğu bir buçuk dakikada anlaşılır, söylenir
+    w.kilitAc('C');
+    await w.git(150);
+    w.esit('kilitli telefon açıldı', durduHaberi('C', '1\\d(,\\d)?', '1\\d(,\\d)?'));
+    hatasiz(w.Z, ...Object.values(w.T));
 
-    // hep birlikte 15 dakika dururlar; kalkınca telefonlar 1,5 km sonra uyanır, D'ninki (şarjı bitmiş) hiç uyanmaz: D konvoyla gidiyordur
-    w = await takipliKonvoy(300, { D: { uyan: Infinity } });
+    /* Hep birlikte dururlar, telefonlar kilitlidir ("Mola ver"e basılmamıştır): on dakika sonra tek haber. Kalkınca D'ninki açılmaz: D için ne
+       "durdu" denir ne haber yinelenir */
+    w = await dortlu(300);
+    await w.git(150, dordu(0));
     await w.kilitle('BCD');
-    await w.git(120);
-    await w.git(900, dordu(0));
+    await w.git(900);
+    const uc = /^şerit: 3 araçtan konum gelmiyor\.$/;
+    w.esit('birlikte duran konvoyda kilitli telefonlar', { A: uc, Z: uc });
+    w.kilitAc('BC');
     for (const k of DORT) await w.git(15, { [k]: 22 });
     await w.git(60);
-    w.esit('moladan birlikte kalktılar');
+    w.esit('birlikte kalktılar');
     w.Z = await w.d.yenile(w.Z);
-    await w.git(420);
+    await w.git(660);
     w.esit('komutan uygulamayı yeniden açtı');
-    await w.git(240);
-    const uyanmaz = /^şerit: 000 444 – konvoy kalktığından beri konum gelmiyor\.$/;
-    w.esit('telefonu uyanmayan araç', { A: uyanmaz, Z: uyanmaz });
     await w.git(2100); // ana aracın kaydı yarım saatte kayar
-    w.esit('kırk dakika sonra');
-    hatasiz(w.Z, w.T.A);
+    w.esit('kırk beş dakika sonra');
+    dogrula(/^Konum yok · \d\d,\d km geride$/.test(w.satir(w.Z, 'D')), 'komutanın listesinde açılmayan D: ' + w.satir(w.Z, 'D'));
+    hatasiz(w.Z, w.T.A, w.T.B, w.T.C);
 
-    return 'yolda telefonu kilitliyken duran araç takibi yazınca söylenir; molada telefonu kapanan araç konvoyla gidiyor sayılır';
+    return 'yolda telefonu kilitliyken duran araç "durdu" sayılmaz, on dakika susunca ve telefonu açılınca söylenir; birlikte duruşta tek haber';
   },
   async gerideanamola() {
     // ana aracın telefonu molada kapanır: takip giden araçlardan birine geçer, ana araç için "durdu" denmez, "konum gelmiyor" bir kez denir
     const ana = t =>
       j(t, "(x => [x.d[1], x.not, x.o._rel])(kdSatir(AR.L.find(o => o.plaka === '06 ABC 123')))").filter(Boolean).join(' · ');
     for (const [hal, sure] of [
-      ['yolda kilitlenmişti', 2400], // yerini arka plan takibi yazıyordu
+      ['yolda kilitlenmişti', 2400],
       ['durunca kilitlendi', 2400],
       ['mola verildi', 840] // "Mola ver"e basılmıştır: mola kaydı açık kalır
     ]) {
-      const w = await takipliKonvoy(420, { A: { uyan: Infinity } });
+      const w = await dortlu(420);
       if (/^yolda/.test(hal)) await w.kilitle('A');
       await w.git(60, dordu(0));
       if (/^mola/.test(hal)) await w.T.A.e('yolMolaBaslat()');
       if (!/^yolda/.test(hal)) await w.kilitle('A');
       await w.git(sure);
+      // duran konvoyda susan yalnız yürütendir: konum gelmediği üstteki bantta yazar, şerit çıkmaz
+      w.esit(hal + ', konvoy duruyor', /^mola/.test(hal) ? {} : { bildirim: KILITLENDI });
+      const bas = () => w.Z.e('kdAnaSatir(kdAna()).d[1]');
+      dogrula(bas() === (/^mola/.test(hal) ? 'Mola' : 'Konum yok'), hal + ': dururken komutanın listesinde konvoyun başı: ' + bas());
       for (const k of DORT) await w.git(15, { [k]: 22 });
-      await w.git(420);
+      await w.git(180);
       const alan = ['B', 'C', 'D'].find(k => w.T[k].e('watchId != null'));
       dogrula(alan, hal + ': takibi giden araçlardan biri almalı');
-      // takip, konvoy oradan 6 km uzaklaşınca geçer; ana araçtan konum gelmediği sonra söylenir
-      w.esit(hal + ', ana aracın telefonu kapandı');
-      const bas = w.Z.e('kdAnaSatir(kdAna()).d[1]');
-      dogrula(bas === 'Yolda', hal + ': komutanın listesinde konvoyun başı: ' + bas);
-      await w.git(660);
-      const sessiz = /^şerit: 06 ABC 123 – (\d\d dakikadır|konvoy kalktığından beri) konum gelmiyor\.$/;
+      dogrula(bas() === 'Yolda', hal + ': komutanın listesinde konvoyun başı: ' + bas());
+      await w.git(900);
+      const sessiz = /^şerit: 06 ABC 123 – (4\d dakikadır|konvoy kalktığından beri) konum gelmiyor\.$/;
       w.esit(hal + ', ana araçtan konum gelmiyor', { [alan]: sessiz, Z: sessiz });
       dogrula(/^Konum yok · 2\d,\d km geride$/.test(ana(w.Z)), hal + ': listede ana araç: ' + ana(w.Z));
       hatasiz(w.Z, w.T.B, w.T.C, w.T.D);
     }
     return 'ana aracın telefonu molada kapanınca takip giden araçlardan birine geçer; konum gelmediği bir kez söylenir';
+  },
+  async kesilen() {
+    // ana araç bir dakikayı aşan tünelde: durmuş sayılmaz, hızı yazılmaz; çıkınca ikisi de geri gelir
+    let w = await dortlu(300);
+    const bas = () => j(w.Z, '(x => [x.d[1], $("nhV").textContent])(kdAnaSatir(kdAna()))').join(' · '),
+      esit = (ne, beklenen) => dogrula(bas() === beklenen, ne + ', komutanda: "' + bas() + '", beklenen "' + beklenen + '"');
+    esit('giderken', 'Yolda · 79');
+    w.konumsuz = 'A';
+    await w.git(60);
+    for (let i = 0; i < 4; i++) {
+      esit('ana araç tünelde', 'Yolda · –');
+      await w.git(10);
+    }
+    w.konumsuz = '';
+    await w.git(60);
+    esit('tünelden çıkınca', 'Yolda · 79');
+
+    // konvoydaki araç tünelde: iki listede de yoldadır, uzaklığı kayıttan bilinir
+    w.konumsuz = 'C';
+    await w.git(60);
+    for (let i = 0; i < 4; i++) {
+      await w.git(15);
+      for (const t of [w.T.A, w.Z])
+        dogrula(/^Yolda · 0,\d km geride$/.test(w.satir(t, 'C')), t.ad + ' listesinde tüneldeki C: ' + w.satir(t, 'C'));
+    }
+    w.konumsuz = '';
+    await w.git(60);
+    w.esit('tünelden geçen konvoy');
+
+    // yürüten telefonunu giderken kilitler: konvoyun durduğu değil, son konumun ne zaman geldiği söylenir
+    sesliKur(w.Z);
+    await w.kilitle('A');
+    await w.git(120);
+    esit('yürütenin telefonu kilitliyken', 'Yolda · –');
+    dogrula(
+      /^Son konum: saat \d\d\.\d\d \(2 dk önce\)$/.test(w.Z.e('$("kmtSon").textContent')),
+      'bant: ' + w.Z.e('$("kmtSon").textContent')
+    );
+    const soz = (await soyle(w.d, w.Z, 'Konvoyun hızı kaç')).join(' ');
+    dogrula(/^Konvoyun şimdiki hızı bilinmiyor; son konum 2 dakika önce geldi\.$/.test(soz), 'sesli yanıt: ' + soz);
+    w.kilitAc('A');
+    await w.git(60);
+    esit('kilit açılınca', 'Yolda · 79');
+    dogrula(w.T.A.e('watchId != null'), 'takip kısa süre kilitli kalan telefonda kalmalı');
+    w.esit('iki dakika kilitli kalan yürüten', { bildirim: KILITLENDI });
+    hatasiz(w.Z, ...Object.values(w.T));
+
+    /* v271'e dek telefonlar satırlarına arka plan izleyicisinin alanlarını da yazardı (ia, ar): yerleri satırlarından okunur, takip yine öbür araca
+       geçer, telefonunu açan eski yürüten bırakır */
+    w = await dortlu(0);
+    for (const t of Object.values(w.T))
+      t.e("{ const s0 = sifrele; sifrele = (o, ...a) => s0(o && o.ll ? { ...o, ia: 'a'.repeat(64), ar: 1 } : o, ...a); }");
+    await w.git(300);
+    esit('eski sürümün yürüteni', 'Yolda · 79');
+    dogrula(w.Z.e('AR.L.length') === 3 && w.sapma < 200, 'eski sürümün araçları: ' + w.Z.e('AR.L.length') + ', fark ' + w.sapma);
+    await w.kilitle('A');
+    await w.git(420);
+    dogrula(
+      ['B', 'C', 'D'].some(k => w.T[k].e('watchId != null')),
+      'yedi dakika kilitli kalan yürütenin takibini biri almalı'
+    );
+    w.kilitAc('A');
+    await w.git(60);
+    dogrula(w.T.A.e('watchId == null && AR.w != null'), 'telefonunu açan eski yürüten takibi bırakıp konvoyda araç kalmalı');
+    w.esit('eski sürümün satırları', { bildirim: KILITLENDI });
+    hatasiz(w.Z, ...Object.values(w.T));
+    return 'giderken konumu kesilen araç "Duruyor" yazmaz, hızı uydurulmaz; eski sürümün satırları okunur';
+  },
+  async sessiz() {
+    const NK = { noktalar: [...ESKI_YOL], n: { ...secilmisNot(ESKI_YOL.slice(1, -1)) } },
+      ana = t => j(t, '(x => [x.d[1], x.sir || ""])(kdAnaSatir(kdAna()))'),
+      bant = t => t.e('$("kSonraki").textContent').replace(/\s+/g, ' ').trim();
+    /* Yürütenin telefonu 45 dakikadır kilitli (konum gelmiyor). Uygulamasını şimdi açan komutan konvoyu izler, son konumun saatini görür; ana ekranda
+       hazır güzergah ve "Yola çık" kalıyordu (v272) */
+    let w = await konvoyKur(NK);
+    await w.git(900, { A: 22 });
+    await w.kilitle('A');
+    await w.git(45 * 60, {}, 10);
+    const X = (w.T.X = w.d.ac('X', { ...w.Z.o.sec, profil: KISILER.bolukKomutani, konum: null, depo: {} }));
+    w.m.X = 0;
+    w.konumsuz += 'X';
+    await w.git(40);
+    dogrula(X.e('!!CS.izle && yayinKesik()'), 'sonradan açan komutan konvoyu izlemeli, yayının kesildiği belli olmalı');
+    dogrula(
+      /^Son konum: saat \d\d\.\d\d \((45|46) dk önce\)$/.test(X.e('$("kmtSon").textContent')),
+      'son konum: ' + X.e('$("kmtSon").textContent')
+    );
+    dogrula(!/Yola çık/.test(X.e('$("anaYol").textContent')), 'ana düğme: ' + X.e('$("anaYol").textContent'));
+
+    // telefonunu açınca hızı doğrulanana dek (10-20 sn) komutanda "Duruyor" yazmaz
+    w.kilitAc('A');
+    const G = new Set();
+    for (let i = 0; i < 60; i++) {
+      await w.git(1, {}, 1);
+      G.add(ana(w.Z)[0]);
+    }
+    dogrula(!G.has('Duruyor') && ana(w.Z)[0] === 'Yolda', 'kilit açılınca komutanda yazanlar: ' + [...G].join(', '));
+    await w.git(120);
+    dogrula(!X.e('yayinKesik()') && ana(X)[0] === 'Yolda', 'konum gelince iki komutanda da yolda yazmalı');
+    hatasiz(w.T.A, w.Z, X);
+
+    // kilitliyken 18 km geri dönüldü: üst bantta ve "Konvoy durumu"nda sıradaki noktaya aynı uzaklık yazar (30 ve 14 km yazıyordu)
+    w = await konvoyKur(NK);
+    await w.git(1500, { A: 22 });
+    await w.kilitle('A');
+    w.yolu.A = cizgi([yer(DUZ, 33000).ll, yer(DUZ, 15000).ll, yer(DUZ, 90000).ll]);
+    w.m.A = 0;
+    await w.git(700, { A: 22 }, 10);
+    w.kilitAc('A');
+    await w.git(30, {}, 1);
+    for (const t of [w.T.A, w.Z]) {
+      const s = ana(t)[1].replace(/\s+/g, ' ');
+      dogrula(bant(t) && s.includes('· ' + bant(t) + ' ·'), t.ad + ': bantta "' + bant(t) + '", Konvoy durumunda "' + s + '"');
+    }
+    hatasiz(w.T.A, w.Z);
+
+    // varıştan sonra telefon susar: harekât merkezinde kırmızı "Konum yok" yazmaz
+    w = await konvoyKur(NK);
+    w.m.A = 97000;
+    w.T.A.konumVer(yer(w.yol, 97000).ll, { sp: 22 });
+    await w.git(900, { A: 22 });
+    for (let i = 0; i < 40 && ana(w.Z)[0] !== 'Varıldı'; i++) await w.git(30);
+    dogrula(ana(w.Z)[0] === 'Varıldı', 'varış: ' + ana(w.Z)[0]);
+    await w.git(15 * 60, {}, 10);
+    w.Z.e('hxDurumYaz(kdSatirlar())');
+    dogrula(
+      w.Z.e('yayinKesik()') && !/Konum yok/.test(w.Z.e('$("hxDurum").innerHTML')),
+      'varıştan sonra harekât merkezi: ' + w.Z.e('$("hxDurum").innerHTML')
+    );
+    hatasiz(w.T.A, w.Z);
+    return 'telefonu kilitli giden konvoyu sonradan açan komutan da izler; kilit açılınca, dönünce ve varınca ekranlar birbirini tutar';
   },
   async geridesapak() {
     // konvoy girer: sapak söylenir, nokta varılınca geçilmiş sayılır; içeride ve dönüşte kimse geride kalmaz
@@ -1999,23 +2139,25 @@ const BOLUM = {
     w.esit('yan yoldan sonra arızalanan', durduHaberi('F', '[45](,\\d)?', '[2-5](,\\d)?'));
     hatasiz(w.Z, ...Object.values(w.T));
 
-    // mola yeri yan yolun ucunda planlanmışsa, araç 10 km uzaklaşana dek vazgeçilmiş sayılmaz; yürütenin telefonu kilitliyken de böyledir
+    /* mola yeri yan yolun ucunda planlanmışsa, araç 10 km uzaklaşana dek vazgeçilmiş sayılmaz; yürütenin telefonu sapağı geçerken kilitliyse
+       de böyledir (üç dakikayı aşsa takip öbür araca geçerdi) */
     w = await kurSapak('BC', 1);
-    await w.arkada('ABC');
     await gider(w, GIRIS - 1500);
     await w.kilitle('A');
-    await gider(w, GIRIS + 6000);
-    dogrula(boy(w.Z) > ESKI_KM + 14, 'planlı mola yeri 6 km sonra çizgiden kalktı');
-    w.uyandir('A');
+    await gider(w, GIRIS + 1200);
+    dogrula(boy(w.Z) > ESKI_KM + 14, 'sapak kilitliyken geçilince planlı mola yeri çizgiden kalktı');
+    w.kilitAc('A');
     for (let i = 0; i < 8; i++) {
       await w.git(10);
       for (const t of [w.T.A, w.Z])
-        dogrula(/ · (yanında|0,\d km geride)( |$)/.test(w.satir(t, 'B')), t.ad + ': telefon açılınca B ' + w.satir(t, 'B'));
+        dogrula(/^Yolda( · (yanında|0,\d km geride)|$)/.test(w.satir(t, 'B')), t.ad + ': telefon açılınca B ' + w.satir(t, 'B'));
     }
-    for (const t of [w.T.A, w.Z]) dogrula(boy(t) > ESKI_KM + 14, t.ad + ': telefon açılınca planlı mola yeri çizgiden kalktı');
+    await gider(w, GIRIS + 6000);
+    dogrula(w.T.A.e('watchId != null'), 'takip kısa süre kilitli kalan telefonda kalmalı');
+    for (const t of [w.T.A, w.Z]) dogrula(boy(t) > ESKI_KM + 14, t.ad + ': planlı mola yeri 6 km sonra çizgiden kalktı');
     await gider(w, GIRIS + 20000);
     for (const t of [w.T.A, w.Z]) dogrula(Math.abs(boy(t) - ESKI_KM) < 1, t.ad + ': gidilmeyen mola yeri çizgide kaldı, ' + boy(t) + ' km');
-    w.esit('mola yerine uğramadan geçen konvoy');
+    w.esit('mola yerine uğramadan geçen konvoy', { bildirim: KILITLENDI });
     hatasiz(w.Z, ...Object.values(w.T));
     return 'yan yola girmeden geçen konvoyda kimse geride kalmış sayılmaz, yan yol çizgiden kalkar; planlı mola yeri 10 km sonra';
   },
@@ -2067,20 +2209,25 @@ const BOLUM = {
     await w.git(10, { D: 22 });
     const cikis = cizgi([DOGU, [ESKI_ENLEM, ORTA - EN]]).top, // kestirme burada eski yola bağlanır
       metre = x => (x === 'yanında' ? 0 : parseFloat(x.replace(',', '.')) * (/geride$/.test(x) ? 1000 : -1000));
-    let en = [0, ''];
+    /* Öndeki araç eski yola bağlanmış, arkadaki daha kestirmedeyken (≈1 dk) komutanın telefonunda ikisinin çizgisi ayrıdır: fark, gidilen yola
+       hangi anda bakıldığına (393 agIsi) göre 0,7–1 km arasında oynar. Sürüşün geri kalanında 300 m dolayındadır */
+    const en = { yolda: [0, ''], baglanirken: [0, ''] };
     while (w.m.A < cikis + 12000) {
       await w.git(20);
       if (w.m.A < 16000) continue;
       for (const k of ['B', 'C', 'D']) {
         const x = w.Z.e(`(AR.L.find(o => o.plaka === '${PLAKA[k]}') || {})._rel || ''`),
-          f = x ? Math.abs(metre(x) - (w.m.A - w.m[k])) : 0;
-        if (f > en[0]) en = [f, k + ' ' + x + ', doğrusu ' + Math.round(w.m.A - w.m[k]) + ' m (A ' + Math.round(w.m.A) + '. metrede)'];
+          f = x ? Math.abs(metre(x) - (w.m.A - w.m[k])) : 0,
+          ne = w.m.A > cikis && w.m[k] < cikis + 300 ? 'baglanirken' : 'yolda';
+        if (f > en[ne][0])
+          en[ne] = [f, k + ' ' + x + ', doğrusu ' + Math.round(w.m.A - w.m[k]) + ' m (A ' + Math.round(w.m.A) + '. metrede)'];
       }
       // bağlandıktan iki kilometre sonra kalan yol doğrudur
       const fark = kalanKm(w.T.A) - (w.yol.top - w.m.A) / 1000;
       dogrula(w.m.A < cikis + 2500 || Math.abs(fark) < 0.6, Math.round(w.m.A) + '. metrede kalan yol ' + fark.toFixed(1) + ' km yanlış');
     }
-    dogrula(en[0] < 700, 'komutanın listesinde ' + en[1]);
+    dogrula(en.yolda[0] < 500, 'komutanın listesinde ' + en.yolda[1]);
+    dogrula(en.baglanirken[0] < 1100, 'kestirmenin sonunda komutanın listesinde ' + en.baglanirken[1]);
     w.esit('kestirmeden geçen konvoy');
     hatasiz(w.Z, ...Object.values(w.T));
     return 'yol servisinin bilmediği kestirmeden geçen konvoyda uzaklıklar doğrudur; bağlanınca kalan yol hemen düzelir';

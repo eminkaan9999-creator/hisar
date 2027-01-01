@@ -550,7 +550,7 @@ function gorevTik(e) {
     gizle(b, true);
     gorevHata('gtNot', '');
     gorevSakla();
-  } else if (is === 'link' && GD.sonuc) izlemeLinkiPaylas(kimBilgi().c, GD.sonuc.plaka, GD.sonuc.varis);
+  } else if (is === 'link' && GD.sonuc) izlemeLinkiPaylas(kimBilgi().c);
 }
 // Metin girişleri: araç tipi araması, bilgi notunun kendiliğinden güncellenmesi, hata silme, taslak
 function gorevGirdi(e) {
@@ -893,7 +893,7 @@ function gorevSonuc(g) {
       ik('onay') +
       '</span><h2 class="baslik-1">Başvuru gönderildi</h2><p class="aciklama">' +
       esc(g.plaka + ' · ' + g.varis) +
-      '<br>Komuta zincirinin hareket izni bekleniyor; izin gelince haber verilir.</p><p class="dipnot">İzleme linkini paylaşırsanız linki açan herkes aracınızı canlı izler ve ekibinize mesaj atabilir.</p></div>',
+      '<br>Komuta zincirinin hareket izni bekleniyor; izin gelince haber verilir.</p><p class="dipnot">İzleme linkini paylaşırsanız hesabı onaylı olanlar aracınızı canlı izler ve ekibinize mesaj atabilir.</p></div>',
     alt:
       '<button type="button" class="dugme" data-kapat>Kapat</button><button type="button" class="dugme ana" data-is="link">' +
       ik('paylas') +

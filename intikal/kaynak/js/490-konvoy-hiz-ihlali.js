@@ -63,11 +63,7 @@ async function hzSilSor() {
     o = store.get('it_oturum');
   if (!k || !h || !o) return;
   try {
-    const r = await msjIstek(SB + '/functions/v1/konum', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SBK, Authorization: 'Bearer ' + SBK },
-      body: JSON.stringify({ kanal: k.kanal, jeton: k.jeton, sil: 1, kurucu: 1, c: h.c, oturum: o, hizYetki: 1 })
-    });
+    const r = await snIste('konum', { govde: { kanal: k.kanal, jeton: k.jeton, sil: 1, kurucu: 1, c: h.c, oturum: o, hizYetki: 1 } });
     HIK.silIzin = !!(await r.json()).hizSil;
   } catch (_) {}
 }
@@ -239,7 +235,7 @@ function hzAc(t0, now, lim) {
     k = kimBilgi(),
     pl = nbPk(kendiPlaka());
   // aynı araçta konvoya katılmış telefon varsa kaydı o tutar: aynı ihlal iki kayıt, dört bildirim oluyordu (v259)
-  if (tk && pl && AR.L.some(o => nbPk(o.plaka) === pl && o.tur !== 'kisi' && !o._ia && Date.now() - o.t < 60000)) return;
+  if (tk && pl && AR.L.some(o => nbPk(o.plaka) === pl && o.tur !== 'kisi' && Date.now() - o.t < 60000)) return;
   let yer = '';
   try {
     yer = durYerYaz();
@@ -439,15 +435,13 @@ async function hzOkuYap(tam) {
     const k = await pushKimlik();
     if (!k) return HIK.L;
     const tamOku = tam || !HIK.sonT || Date.now() - HIK.tamT > 10 * 60000;
-    const r = await fetch(
-      SB +
-        '/rest/v1/konum?select=veri,t&kanal=like.' +
+    const r = await snIste(
+      'konum?select=veri,t&kanal=like.' +
         k.kanal +
         MSJ_EK +
         'h*' +
         (tamOku ? '' : '&t=gt.' + encodeURIComponent(HIK.sonT)) +
-        '&order=t.desc&limit=100',
-      { headers: { apikey: SBK, Authorization: 'Bearer ' + SBK }, cache: 'no-store' }
+        '&order=t.desc&limit=100'
     );
     if (!r.ok) throw new Error('okunamadı');
     const X = await r.json(),

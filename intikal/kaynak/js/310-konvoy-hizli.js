@@ -427,33 +427,23 @@ function hizliHaber(h, n = 0) {
     return;
   }
   setTimeout(async () => {
-    const yol = intikalUclar(PTS).join(' → ');
+    const yol = intikalUclar(PTS).join(' → '),
+      hz = (CFG.n || {}).hz;
+    // paylaşım yoksa (kapalı intikal) duyurulacak, izleyecek kimse yoktur: link penceresi açılmaz
+    if (!CFG.c) return toast((hz ? 'Konvoy' : 'İntikal') + ' başladı: ' + yol);
     try {
-      await msjGonder(((CFG.n || {}).hz ? '⚡ HIZLI KONVOY başladı: ' : '▶ İNTİKAL başladı: ') + yol + (h.pl ? ' · ' + h.pl : ''), '');
+      await msjGonder((hz ? '⚡ HIZLI KONVOY başladı: ' : '▶ İNTİKAL başladı: ') + yol + (h.pl ? ' · ' + h.pl : ''), '');
     } catch (_) {}
     htmlYaz(
       $('hzOkAlt'),
       '<h3 class="baslik-2 kes-2">' +
         esc(yol) +
-        '</h3><p class="aciklama">Takip bu telefondan başladı. Linki paylaşın: açan herkes konvoyu canlı izler ve mesaj atar.</p>'
+        '</h3><p class="aciklama">Takip bu telefondan başladı. Linki paylaşın: hesabı onaylı olan herkes konvoyu canlı izler ve mesaj atar.</p>'
     );
     pencereAc('ovHizliOk');
   }, 1500);
 }
-// İzleme linkini paylaşır (açan konvoyu canlı izler ve mesaj atar)
+// İzleme linkini paylaşır (290)
 function hizliIzlemePaylas() {
-  const k = kisaKod();
-  if (!k) {
-    toast('İzleme linki yalnız kısa linkle kurulan telefonda üretilir; kurulumu kurucunun kısa linkiyle açın');
-    return;
-  }
-  paylas(
-    'HİSAR – ' +
-      (intikalUclar(PTS).join(' → ') || 'Konvoy') + // çıkış, bulunulan yere alınmış olabilir (392)
-      ' canlı izleme.\nLinki açın; konvoyu haritada canlı izleyin, uygulamadan mesaj atın:\n' +
-      location.origin +
-      location.pathname +
-      '#a=' +
-      k
-  );
+  davetPaylas('konvoyu canlı izleme', 'izle', 'konvoyu haritada canlı izleyin, uygulamadan mesaj atın');
 }

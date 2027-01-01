@@ -48,12 +48,14 @@ const OZS_AD = {
   bIzl: 'hesaplar ve izleyenler|izleyenler|kim izliyor|beni kim izliyor|bizi kim izliyor|kaç kişi izliyor|kimler izliyor|kişiler|üyeler|kullanıcılar|hesap listesi',
   bCanli: 'konum paylaş|konumumu paylaş|canlı konum paylaş|konum paylaşımı|canlı konum paylaşımı',
   bKonumBildir: 'konum bildirimleri|konum haber',
-  bIzci: 'arka plan takibi|kilitliyken takip|arka planda konum|kilit ekranında konum',
   bBildM: 'telefon bildirimleri|bildirim izni|bildirim ayarları',
   bYon: 'yetkiler|yönetim paneli|yönetici paneli|yetki ayarları',
-  bSarj: 'şarj ekranı|şarj tasarruf ekranı|siyah ekran|ekranı karart|pil tasarrufu|batarya tasarrufu',
+  bSarj:
+    'şarj ekranı|şarj tasarruf ekranı|siyah ekran|ekranı karart|pil tasarrufu|batarya tasarrufu|' +
+    'arka plan takibi|kilitliyken takip|arka planda konum|kilit ekranında konum',
   bGorunum: 'tema|renkler|uygulama teması',
-  bGuvMod: 'güvenli kip',
+  bKapali: 'kapalı mod|gizli intikal|yayınsız intikal|konum göndermeden intikal|kapalı intikale geç|kapalı intikali aç',
+  bGuvenlik: 'güvenlik|güvenli mod|gizlilik|uygulama güvenliği|veri güvenliği|konumum nereye gidiyor|telefon nereye bağlanıyor',
   bAyar: 'not biçimi|bilgi notu şablonu|bilgi notu ayarları|not ayarları',
   bGuncel: 'güncelle|güncelleme|yeni sürüm|sürüm güncelle|güncelleme var mı|yeni sürüm var mı|güncellemeleri denetle',
   bYolBildir: 'bildirim gönder|olay bildir|yol durumu bildir',
@@ -66,7 +68,7 @@ const OZS_GENEL =
     .split(' ')
     .map(asSade);
 // Dokununca açılan bir ekran değil, bir hâl değişir: yalnız açıkça "aç" ya da "kapat" denirse yapılır
-const OZS_DEGISEN = ['bGG', 'bSes', 'bYonT', 'bFollow', 'bGuvMod', 'bSarj', 'bCanli', 'bSurukle', 'bYonDegis', 'bGuncel'];
+const OZS_DEGISEN = ['bGG', 'bSes', 'bYonT', 'bFollow', 'bKapali', 'bSarj', 'bCanli', 'bSurukle', 'bYonDegis', 'bGuncel'];
 const OZS_DOLGU =
   /^(bana|bize|benim|bizim|lutfen|hemen|simdi|bir|bi|bu|su|o|bunu|sunu|onu|ya|de|da|ki|ve|ile|icin|abi|komutanim|hadi|haydi|artik|tamam|peki|yeniden|uygulamada|ekranda|cabuk|hizlica|olarak|m[iu]s[iu]n\w*|m[iu]y[iu][mz]|istiyorum|isterim|n?[iu]n?|y[iu]|n?[ae]|y[ae]|d[ae]n)$/;
 // "… ekranını", "… sayfasına", "… listesini": adın parçası değilse atılır
@@ -295,7 +297,7 @@ function asOzellik(ham, s, gevsek) {
       d = y && (y[1] === 'donus' ? 'D' : 'G');
     if (y) return y[2].startsWith('basla') ? { tip: 'yolaCik', yon: d } : { tip: 'ozellik', L: ['bYonDegis'], ne: d };
     if (OZS_YON_DEGIS.test(s)) return { tip: 'ozellik', L: ['bYonDegis'], ne: 'ac' };
-    if (/(^| )normal mod\w*( |$)/.test(s) && !/harita/.test(s)) return { tip: 'ozellik', L: ['bGuvMod'], ne: 'kapat' };
+    if (/(^| )paylas[i]?m\w* (geri )?(don|gec|ac)\w*$/.test(s) && KAPALI) return { tip: 'ozellik', L: ['bKapali'], ne: 'kapat' };
     const tema = ozsTema(s);
     if (tema) return { tip: 'ozellik', L: ['bGorunum'], ne: tema };
   }
@@ -447,7 +449,7 @@ function ozsAd(id) {
    düğme gösterilir: kartın başlığı, altındaki satır, düğme, okunan söz */
 const OZS_DOKUNUS = {
   bAracDavet: () =>
-    kisaKod() && [
+    davetOlur() && [
       'Araç davet linki',
       'Kime gönderileceğini siz seçersiniz.',
       'Paylaş',
@@ -507,6 +509,7 @@ function ozsGrup(ad) {
 // Özellik bu telefonda neden açılmıyor
 function ozsYok(id) {
   const rota = PTS.length > 1;
+  if (KAPALI && KAPALI_YOK.includes(id)) return KAPALI_SOZ;
   if (id === 'bBildM' && bildirimDurum() === 'acik') return 'Bildirimler zaten açık.';
   if (id === 'bHz') return 'Hız ihlallerini yalnız komutanlar görebilir.';
   if (id === 'bYon') return 'Yönetim ekranı yalnız kurucuya açıktır.';
@@ -525,7 +528,7 @@ async function asOzellikYap(k, ham) {
     ekranda = { penceresiz: true };
   if (!id) return asKonus(ozsYok(k.L[0]), 4);
   const adi = ozsAd(id);
-  if (id === 'pencere' || (ne === 'kapat' && !OZS_DEGISEN.includes(id) && !['konum', 'bBildM', 'bIzci', 'bKonumBildir'].includes(id))) {
+  if (id === 'pencere' || (ne === 'kapat' && !OZS_DEGISEN.includes(id) && !['konum', 'bBildM', 'bKonumBildir'].includes(id))) {
     const n = ozsPencereler();
     if (id === 'harita') evHarita(0);
     asKapat();
@@ -581,8 +584,9 @@ async function asOzellikYap(k, ham) {
     if (!!A[0]() !== v) return; // açılamadı (hesap): nedenini işin kendisi ekranda söyledi
     return asKonus(adi + (v ? ' açıldı.' : ' kapatıldı.'), 3, { sessiz: id === 'bSes' && v });
   }
-  if (id === 'bGuvMod' && ne !== 'bul') {
-    if (ne === 'soru' || GUV === (ne === 'ac')) return asKonus(GUV ? 'Güvenli mod açık.' : 'Güvenli mod kapalı.', 3);
+  if (id === 'bKapali' && ne !== 'bul') {
+    if (ne === 'soru' || KAPALI === (ne === 'ac'))
+      return asKonus(KAPALI ? 'Kapalı intikal açık. Uygulama hiçbir yere bağlanmıyor.' : 'Kapalı intikal açık değil.', 3);
     asKapat();
     $(id).click();
     return asKonus('Geçmek için ekrandaki soruyu onaylayın.', 4, ekranda);
@@ -714,7 +718,7 @@ async function asIntikalDur(k, ham) {
   if (d === 'canli') return asOzellikYap({ L: ['bCanli'], ne: 'kapat' });
   if (d !== 'durdur') return YT.nav ? asistanYap({ tip: 'ytBitir' }, ham) : asKonus('Süren bir intikal yok.', 3);
   if (!k.onayli) {
-    asOnaySor(k, ham, 'İntikali durdur', 'Konumunuz artık konvoya gönderilmez.', 'Durdur');
+    asOnaySor(k, ham, 'İntikali durdur', durdurSozu(), 'Durdur');
     return asKonus('İntikal durdurulsun mu?', 0);
   }
   startStop();

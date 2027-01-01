@@ -249,7 +249,6 @@ const YETKI_OGELER = [
   'bIzl',
   'bAracDavet',
   'bAracKatil',
-  'bIzci',
   'bGuncel',
   'bYon',
   'bProfil'
@@ -622,6 +621,39 @@ const SENARYOLAR = {
     }
   },
 
+  baskabirlik: {
+    aciklama: 'Kendi sunucumuz yalnız birliğin ana kurulumuna bakar: başka kurulumun hesabı eski sunucudadır, giriş oradan yapılır',
+    async kos(o) {
+      const { sunucu, kurulum } = o.dunya,
+        k2 = kurulumUret({ birlik: 'Komşu Birlik' });
+      kurulumTanit(sunucu, k2);
+      const kn = k2.kimlik.kanal;
+      dogrula(kn && kn !== sunucu.anaKanal && kn !== o.dunya.kanal, 'sınamanın ikinci kurulumu başka kanalda olmalı');
+      sunucu.hesapEkle({ kanal: kn, ad: 'Hakan Polat', giris: 'Hakan Polat', profil: KISILER.muhabere, dogrula: dogrulamaOzeti(kn, 'Hakan Polat', 'komsu1234') }); // prettier-ignore
+      sunucu.kendiAc();
+      sunucu.kanalSiki = true;
+      const G = await o.telefon('G', { kurulum: k2 });
+      await G.page.waitForSelector(H.pencere + '.open', { timeout: 15000 });
+      let r = await girisYap(G, { ad: 'Hakan Polat', sifre: 'yanlis1234' });
+      dogrula(r.durum === 'hata' && /Şifre yanlış/.test(r.ileti), 'başka birlikte yanlış şifre: ' + JSON.stringify(r));
+      r = await girisYap(G, { ad: 'Hakan Polat', sifre: 'komsu1234' });
+      dogrula(r.durum === 'acildi', 'başka birliğin hesabıyla giriş açılmalı: ' + JSON.stringify(r));
+      dogrula((await G.depoOku('it_sunucu')) !== 1, 'başka birliğin telefonu eski sunucuda kalmalı');
+
+      /* Yönetici telefonu kurulumu yalnız açık anahtarını konvoyun şifreli kayıtlarında kendisi duyurmuş kişiye sarar: sunucunun listesine uydurulan
+         hesap grup anahtarını alamaz */
+      const Y = await o.telefon('Y', { kurulum, hesap: hazirHesap(sunucu, kurulum, { profil: KISILER.kurucu, kurucu: true }) });
+      await Y.page.waitForFunction(() => window.__hazir === 1);
+      const pub = await Y.page.evaluate(async () => {
+        const k = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']);
+        return crypto.subtle.exportKey('jwk', k.publicKey);
+      });
+      const sar = (c, p) => Y.page.evaluate(([c, p]) => snPubTamam({ c, pub: p }), [c, p]);
+      dogrula((await sar('uydrma', pub)) === false, 'kayıtlarda görülmeyen hesaba kurulum sarılmamalı');
+      dogrula((await sar('uydrma', null)) === false, 'anahtarsız hesaba kurulum sarılmamalı');
+    }
+  },
+
   rutbesiz: {
     aciklama:
       'Rütbeyle açılmış hesaba ("Tnk.Tğm.Ad Soyad") yalnız ad soyadla giriş: kurulumsuz telefonda ("kur": yeniden + kod) ve kurulumlu telefonda ("hesap")',
@@ -645,7 +677,11 @@ const SENARYOLAR = {
       dogrula(gh && gh.c === hs.c && !!(await R.depoOku('it_cfg')), 'girişten sonra kurulum ve yerel hesap: ' + JSON.stringify(gh));
       const kurG = sunucu.istekBul(k => k.telefon === 'R' && k.ad === 'kur' && k.islem === 'giris');
       dogrula(
-        kurG.length === 2 && kurG[0].yanit && kurG[0].yanit.yeniden === kayitAd.toLocaleLowerCase('tr') && kurG[1].yanit && !!kurG[1].yanit.kod,
+        kurG.length === 2 &&
+          kurG[0].yanit &&
+          kurG[0].yanit.yeniden === kayitAd.toLocaleLowerCase('tr') &&
+          kurG[1].yanit &&
+          !!kurG[1].yanit.kod,
         '"kur": önce kayıttaki ad, sonra kurulum kodu dönmeli: ' + JSON.stringify(kurG.map(k => [k.durum, k.yanit]))
       );
       // kurulumlu telefon: "hesap" işlevi de aynı adı verir; boşluk ve büyük/küçük harf fark etmez
@@ -656,7 +692,9 @@ const SENARYOLAR = {
       r = await girisYap(S, { ad: 'selim   KAYA', sifre });
       dogrula(r.durum === 'acildi', 'kurulumlu telefonda rütbesiz giriş açılmalı: ' + JSON.stringify(r));
       dogrula(((await S.hesap()) || {}).c === hs.c, 'kurulumlu telefonda yanlış hesap');
-      o.not('rütbeyle açılmış hesaba yalnız ad soyadla girildi: kurulumsuz telefonda "kur" kayıttaki adı verdi, kurulumlu telefonda "hesap"');
+      o.not(
+        'rütbeyle açılmış hesaba yalnız ad soyadla girildi: kurulumsuz telefonda "kur" kayıttaki adı verdi, kurulumlu telefonda "hesap"'
+      );
       // tersi (v247): hesap rütbesiz adla açılmış, ad uygulamanın gösterdiği gibi rütbesiyle yazılıyor
       const duz = 'Kerem Yurt';
       const hd = sunucu.hesapEkle({
@@ -669,15 +707,93 @@ const SENARYOLAR = {
       const U = await o.telefon('U', {});
       await U.page.waitForSelector(H.pencere + '.open', { timeout: 15000 });
       r = await girisYap(U, { ad: 'Uzm.Çvş. Kerem YURT', sifre });
-      dogrula(r.durum === 'acildi' && ((await U.hesap()) || {}).c === hd.c, 'kurulumsuz telefonda rütbesiyle yazılan ad: ' + JSON.stringify(r));
+      dogrula(
+        r.durum === 'acildi' && ((await U.hesap()) || {}).c === hd.c,
+        'kurulumsuz telefonda rütbesiyle yazılan ad: ' + JSON.stringify(r)
+      );
       const V = await o.telefon('V', { kurulum });
       await V.page.waitForSelector(H.pencere + '.open', { timeout: 15000 });
       r = await girisYap(V, { ad: 'Uzm. Çvş. Kerem Yurt', sifre: 'yanlis1234' });
       dogrula(r.durum === 'hata' && /Şifre yanlış/.test(r.ileti), 'rütbeli adla yanlış şifre: ' + JSON.stringify(r));
       r = await girisYap(V, { ad: 'Uzm. Çvş. Kerem Yurt', sifre });
-      dogrula(r.durum === 'acildi' && ((await V.hesap()) || {}).c === hd.c, 'kurulumlu telefonda rütbesiyle yazılan ad: ' + JSON.stringify(r));
+      dogrula(
+        r.durum === 'acildi' && ((await V.hesap()) || {}).c === hd.c,
+        'kurulumlu telefonda rütbesiyle yazılan ad: ' + JSON.stringify(r)
+      );
       r = null;
       o.not('rütbesiz açılmış hesaba ad rütbesiyle yazılarak girildi (kurulumsuz ve kurulumlu telefon)');
+    }
+  },
+
+  davet: {
+    aciklama: 'Anahtarsız davet ve izleme adresi (v272): kurulumsuz telefon hesabıyla girer; iPhone önce ana ekrana eklemeyi anlatır',
+    async kos(o) {
+      const { sunucu, kanal } = o.dunya,
+        sifre = 'gecit1234',
+        kisi = (profil, ek = {}) => {
+          const ad = girisAdi({ ...profil, ...ek });
+          sunucu.hesapEkle({
+            kanal,
+            ad: gorunenAd({ ...profil, ...ek }),
+            giris: ad,
+            profil: { ...profil, ...ek },
+            dogrula: dogrulamaOzeti(kanal, ad, sifre)
+          });
+          return ad;
+        },
+        sofor = kisi(KISILER.surucu),
+        bakan = kisi(KISILER.bolukKomutani, { soyadi: 'Kaya' }),
+        ios =
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+      // yeni telefon, araç daveti: giriş penceresi, ardından araç seçimi
+      const A = await o.telefon('A', { ac: false });
+      await A.git('#arac');
+      let r = await girisYap(A, { ad: sofor, sifre });
+      dogrula(r.durum === 'acildi', 'davetle açılan yeni telefonda giriş: ' + JSON.stringify(r));
+      await A.page.waitForSelector('#ovArac.open', { timeout: 20000 });
+      dogrula((await A.depoOku('it_rol')) === 'arac' && !!(await A.depoOku('it_cfg')), 'davet telefonu araç rolüne almalı');
+      await ekran(A, 'davet-arac');
+      o.not('kurulumsuz telefon anahtarsız davetle açıldı; hesabıyla girince kurulum geldi, araç penceresi kendiliğinden açıldı');
+      // izleme adresi: girişten sonra izleme açılır, kişinin kartı gelir
+      const B = await o.telefon('B', { ac: false });
+      await B.git('#izle-arac01');
+      dogrula(!(await B.depoOku('it_cfg')), 'adres tek başına kurulum getirmemeli');
+      r = await girisYap(B, { ad: bakan, sifre });
+      dogrula(r.durum === 'acildi', 'izleme adresiyle açılan telefonda giriş: ' + JSON.stringify(r));
+      await B.page.waitForSelector('#hedefKart', { timeout: 20000 });
+      dogrula((await B.depoOku('it_izle')) === 1 && (await B.depoOku('it_hedef')).c === 'arac01', 'izleme açılmalı');
+      // tanınmayan ek hiçbir şey yapmaz
+      const C = await o.telefon('C', { ac: false });
+      await C.git('#izle-<b>x</b>');
+      dogrula((await C.depoOku('it_hedef')) === null && (await C.depoOku('it_izle')) === null, 'bozuk ek işlenmemeli');
+      // iPhone'un tarayıcısı: önce ana ekrana ekleme anlatılır; kapatan orada girer ya da kurulum kodunu yapıştırır
+      const T = await o.telefon('T', { ac: false, baglam: { userAgent: ios } }),
+        t = T.page;
+      await T.git('#arac');
+      await t.waitForSelector('#kur.open');
+      dogrula(
+        (await t.isVisible('.kur-ekle')) && !(await t.isVisible('.kur-form')) && !(await t.isVisible('.kur-hazir')),
+        'önce ana ekrana ekleme anlatılmalı'
+      );
+      dogrula((await t.locator('link[rel=manifest]').count()) === 0, 'iPhone simgesi davet adresini taşımalı (tanım dosyası kalkar)');
+      await ekran(T, 'davet-iphone');
+      await t.click('#kurBtn');
+      await t.waitForSelector('#kur:not(.open)', { state: 'attached' });
+      await t.click(H.kodVar);
+      await t.waitForSelector('#kur.open');
+      dogrula(
+        (await t.isVisible('.kur-form')) && !(await t.isVisible('.kur-ekle')) && (await t.textContent('#kurBtn')) === 'Kur',
+        '"Kurulum kodum var" formu açmalı'
+      );
+      // ana ekrandaki simge: anlatım yok; adresin eki yalnız ilk açılışta işlenir
+      const S = await o.telefon('S', { ac: false, bagimsiz: true, baglam: { userAgent: ios } });
+      await S.git('#arac');
+      dogrula((await S.depoOku('it_rol')) === 'arac', 'simge ilk açılışta araç rolüne almalı');
+      await S.page.evaluate(() => localStorage.setItem('it_rol', '""'));
+      await S.git('#arac');
+      await S.page.waitForTimeout(900);
+      dogrula((await S.depoOku('it_rol')) === '' && !(await acikMi(S, 'kur')), 'simge rolü her açılışta yeniden yazmamalı');
+      o.not('iPhone: tarayıcıda anlatım, simgede doğrudan giriş; ek bir kez işlendi');
     }
   },
 
@@ -904,15 +1020,12 @@ const SENARYOLAR = {
       dogrula(!(await p.evaluate(() => document.getElementById('bYon').hidden)), 'kurucuda Yönetim görünmeli');
       await menuSec(K, MENU.yonetim);
       await p.waitForSelector(Y.pencere + '.open');
-      dogrula((await p.locator('#yonListe .yon-oge').count()) === 15, 'görünürlük listesinde 15 öğe olmalı');
+      dogrula((await p.locator('#yonListe .yon-oge').count()) === 14, 'görünürlük listesinde 14 öğe olmalı');
       await ekran(K, 'yon-gor');
       await p.selectOption(Y.oge('bRapor') + ' select', 'kurucu');
       await p.selectOption(Y.oge('bAyar') + ' select', 'yetkili');
       await p.selectOption(Y.oge('bIzl') + ' select', 'kurucu');
-      dogrula(
-        await p.locator(Y.oge('bRapor') + ' select').evaluate(e => e.classList.contains('on')),
-        'değiştirilen satır vurgulanmalı'
-      );
+      dogrula(await p.locator(Y.oge('bRapor') + ' select').evaluate(e => e.classList.contains('on')), 'değiştirilen satır vurgulanmalı');
       await p.click(Y.kaydet);
       const k = await sunucu.bekle(() => sunucu.sonIstek({ telefon: 'K', islem: 'ayarKaydet' }), { aciklama: 'ayar kaydı gitmedi' });
       dogrula(

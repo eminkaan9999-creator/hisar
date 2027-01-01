@@ -141,12 +141,6 @@ function akilliMola(ll, p) {
   const my = myBurada(AM.l, 400); // konvoyun bildirilen mola yeri (455): iki dakika durmak yeter
   if (once || now - AM.t < (my ? 2 : 15) * 60000 || syIzBekle())
     return; /* 15 dk+ aynı yerde duran araç mola vermiş sayılır (telefon kilitliydiyse önce iz) */
-  // arka plan izi aracın bu arada başka yere gidip döndüğünü gösteriyorsa duruş, döndüğü andan sayılır
-  const gez = TR.l.filter(q => q[2] > AM.t && hav(q, AM.l) > 500).pop();
-  if (gez) {
-    AM.t = gez[2];
-    return;
-  }
   if (!noktaHedef()) return;
   if (EV.some(e => e.t === 'mx' && e.bit && now - e.bit < 3 * 60000)) return;
   const e = { k: 0, t: 'mx', ts: AM.t, ll: AM.l.slice(), ilce: molaAdi(AM.l) };

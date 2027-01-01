@@ -28,6 +28,33 @@ const STATIK = [
   'harita/gece_g.json?v=7'
 ];
 const bekle = ms => new Promise(z => setTimeout(z, ms));
+// Uygulamanın bu işçiye bıraktığı kayıt (js/015 snBildDepo): 'k' bildirimleri açan anahtar, 'kapali' kapalı intikal açık
+const isciKaydi = ad =>
+  new Promise((tamam, hata) => {
+    const r = indexedDB.open('hisar-bildirim', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('a');
+    r.onerror = () => hata(r.error);
+    r.onsuccess = () => {
+      const db = r.result,
+        i = db.transaction('a', 'readonly').objectStore('a').get(ad);
+      i.onsuccess = () => (db.close(), tamam(i.result));
+      i.onerror = () => (db.close(), hata(i.error));
+    };
+  });
+/* Kapalı intikal (js/016): işçi de hiçbir yere bağlanmaz; dosyalar yalnız telefondan verilir. İşçinin bütün istekleri bu fetch'ten geçer.
+   Uyanınca kaydı okur (hisar-bildirim deposu, 'kapali'); kayıt okunana dek istek en çok 1,5 sn bekler */
+let KAPALI = null;
+const kapaliP = isciKaydi('kapali')
+    .catch(() => null)
+    .then(v => {
+      if (KAPALI === null) KAPALI = !!v;
+    }),
+  agIste = self.fetch.bind(self);
+self.fetch = async (...a) => {
+  if (KAPALI === null) await Promise.race([kapaliP, bekle(1500)]);
+  if (KAPALI) throw new TypeError('Kapalı intikal');
+  return agIste(...a);
+};
 // ilk başarılı sonucu verir; hepsi başarısızsa reddeder
 const ilkBasarili = ps =>
   new Promise((coz, red) => {
@@ -194,20 +221,35 @@ self.addEventListener('activate', e => {
 const bildirimKonu = (baslik, metin) =>
   /^(Yeni (sesli )?(mesaj|fotoğraf)|Size özel )|konumunu gönderdi$/.test(metin)
     ? 'mesaj'
-    : /hesap başvurusu/i.test(baslik)
+    : /hesap başvurusu/i.test(baslik + ' ' + metin)
       ? 'hesap'
       : /Hareket izni|Kontrol formu/.test(baslik)
         ? 'form'
         : '';
+/* Bildirimin metni şifrelidir (015 snBildSifrele, "§1:"): sunucu ve bildirimi taşıyan aracı okuyamaz. Anahtarı uygulama bu telefonun deposuna
+   koyar (hisar-bildirim); yoksa ya da açılamazsa yalnız "yeni bildirim" yazar */
+async function bildirimCoz(d) {
+  if (typeof d.metin !== 'string' || !d.metin.startsWith('§1:')) return d;
+  try {
+    const b = Uint8Array.from(atob(d.metin.slice(3)), x => x.charCodeAt(0)),
+      a = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, await isciKaydi('k'), b.slice(12)),
+      [baslik, metin] = JSON.parse(new TextDecoder().decode(a));
+    return Object.assign({}, d, { baslik: String(baslik || ''), metin: String(metin || '') });
+  } catch (_) {
+    return Object.assign({}, d, { metin: 'Yeni bildirim. Görmek için dokunun.' });
+  }
+}
 // Bildirim (R4-11): yükte etiket varsa aynı konudaki bildirim öncekinin yerine geçer (ses/titreşim korunur), yoksa her bildirim
 // ayrı kalır (v220 gibi); yükte kapsam içi adres varsa tıklayınca o ekran açılır
-self.addEventListener('push', e => {
+self.addEventListener('push', e => e.waitUntil(bildirimGoster(e.data)));
+async function bildirimGoster(veri) {
   let d = {};
   try {
-    d = e.data ? e.data.json() : {};
+    d = (veri && veri.json()) || {};
   } catch (_) {
-    d = { metin: e.data ? e.data.text() : '' };
+    d = { metin: veri ? veri.text() : '' };
   }
+  d = await bildirimCoz(d);
   let url = KAPSAM;
   try {
     if (typeof d.url === 'string' && d.url) {
@@ -217,21 +259,19 @@ self.addEventListener('push', e => {
   } catch (_) {}
   const etiket = typeof d.etiket === 'string' && d.etiket ? 'hisar-' + d.etiket.slice(0, 60) : '',
     konu = bildirimKonu(String(d.baslik || ''), String(d.metin || ''));
-  e.waitUntil(
-    self.registration.showNotification(
-      d.baslik || 'HİSAR İntikal Takip',
-      Object.assign(
-        {
-          body: d.metin || '',
-          icon: 'icon-192.png',
-          badge: 'icon-192.png',
-          data: { url, konu }
-        },
-        etiket ? { tag: etiket, renotify: true } : { tag: 'intikal-' + Date.now() }
-      )
+  return self.registration.showNotification(
+    d.baslik || 'HİSAR İntikal Takip',
+    Object.assign(
+      {
+        body: d.metin || '',
+        icon: 'icon-192.png',
+        badge: 'icon-192.png',
+        data: { url, konu }
+      },
+      etiket ? { tag: etiket, renotify: true } : { tag: 'intikal-' + Date.now() }
     )
   );
-});
+}
 // Bildirime dokunma: açık uygulama penceresi öne alınır ve ilgili ekranı açar (618 bildirimdenAc); pencere yoksa adres açılır
 self.addEventListener('notificationclick', e => {
   e.notification.close();
@@ -267,20 +307,15 @@ const sayfaMi = u => {
     yol = s < 0 ? u : u.slice(0, s);
   return yol === KAPSAM || yol === ANAH;
 };
-/* son sayfa açılışı: sayfa nereden geldi (kay: onb önbellek, ag ağ, yok) ve önbellek kaç ms'de yanıt verdi (onb; -1: henüz vermedi).
-   Açılış ölçümü (985) sorar; kişisel bilgi içermez */
-let SON_ACILIS = null;
 async function sayfaGetir(e, u) {
   // Açılış hiçbir zaman tek bir yavaş kaynağa bağlı kalmaz (v227): önbellek 400 ms'de yanıt vermezse ağ da yarışa girer, hangisi önce
   // geçerli sayfayı verirse o açılır. Önbellek geç de olsa yanıt verirse ağ beklenmez.
-  const t0 = Date.now(),
-    olc = (SON_ACILIS = { kay: '', onb: -1 }),
-    isaret = (k, x) => (olc.kay || (olc.kay = k), x);
+  let uyandi = false;
   const onb = caches
     .open(APP_CACHE)
     .then(c => c.match(ANAH))
     .catch(() => null)
-    .then(h => ((olc.onb = Date.now() - t0), onbUyandi(h)));
+    .then(h => ((uyandi = true), onbUyandi(h)));
   /* ana ekrana ?v= adresiyle eklenmiş simge her açılışta aynı eski damgayı getirir: 10 dakikadan eskiyse olağan açılıştır, ağ beklenmez */
   const vm = /[?&]v=(\d{13})\b/.exec(u),
     guncelle = /[?&]v=/.test(u) && !(vm && Date.now() - vm[1] > 600000);
@@ -302,7 +337,7 @@ async function sayfaGetir(e, u) {
   if (guncelle && istenen) {
     try {
       const h = await Promise.race([onb, bekle(1500).then(() => null)]);
-      if (h && (await sayfaSurumu(h)) >= istenen) return isaret('onb', h);
+      if (h && (await sayfaSurumu(h)) >= istenen) return h;
     } catch (_) {}
   }
   if (guncelle) {
@@ -310,12 +345,11 @@ async function sayfaGetir(e, u) {
     agBaslat().catch(() => {});
     try {
       const x = await Promise.race([ag, bekle(3000).then(() => Promise.reject(0))]);
-      if (x) return isaret('ag', x);
+      if (x) return x;
     } catch (_) {}
   }
   const ilk = await Promise.race([onb, bekle(400).then(() => 'gec')]);
   if (ilk && ilk !== 'gec') {
-    isaret('onb');
     /* v241: arka planda yalnız küçük sürüm dosyasına bakılır; sayfa (≈480 KB) ancak yeni sürüm varsa iner – açılışta yavaş hatta
        harita parçalarıyla yarışmasın (yeniVar) */
     if (!guncelle)
@@ -335,20 +369,19 @@ async function sayfaGetir(e, u) {
       );
     return ilk;
   }
-  if (ilk === 'gec') onbUykuda = olc.onb < 0;
+  if (ilk === 'gec') onbUykuda = !uyandi;
   agBaslat().catch(() => {});
   try {
     const kazanan = await Promise.race([
-      ilkBasarili([onb.then(h => (h ? isaret('onb', h) : Promise.reject(0))), ag.then(r => isaret('ag', r))]),
+      ilkBasarili([onb.then(h => (h ? h : Promise.reject(0))), ag.then(r => r)]),
       bekle(15000).then(() => Promise.reject(0))
     ]);
     if (kazanan) return kazanan;
   } catch (_) {}
   try {
     const son = await onb;
-    if (son) return isaret('onb', son);
+    if (son) return son;
   } catch (__) {}
-  isaret('yok');
   return new Response(
     '<meta charset=utf-8><meta name=viewport content="width=device-width"><body style="background:#080e1a;color:#e6eefb;font:16px system-ui;padding:28px"><p>Bağlantı yok. Biraz sonra tekrar deneyin.</p><p><a style="color:#8fd3ff" href="./?v=' +
       Date.now() +
@@ -366,7 +399,7 @@ const statikMi = u =>
    bölgedir. '_goc' 2: eski önbelleklerin hepsi depoya taşındı (460 haritaGoc); o zamana dek yedek olarak okunurlar. '_kul': bölgelerin son
    kullanım günü.
    Önceden her bölge ayrı önbellekti ve telefon gezdikçe çoğalıyordu; iPhone önbelleklerin hepsini okumadan hiçbirine yanıt vermiyor:
-   49 önbellekle 4 ms olan ilk yanıt 280 önbellekle 7-9 sn oldu (acilis_olcum onbMs). Yeni önbellek adı üretilmez. */
+   49 önbellekle 4 ms olan ilk yanıt 280 önbellekle 7-9 sn oldu (sahada ölçüldü). Yeni önbellek adı üretilmez. */
 const SON = '\uffff';
 let hdP = null;
 const hdAc = () =>
@@ -585,10 +618,14 @@ function karoAnah(ad, u) {
   return ad + '|' + (m ? m[1] + '/' + m[2] : u);
 }
 self.addEventListener('message', e => {
-  if (e.data && e.data.tur === 'acilisSor' && e.ports && e.ports[0]) {
-    try {
-      e.ports[0].postMessage(SON_ACILIS);
-    } catch (_) {}
+  // kapalı intikal açıldı ya da kapandı (js/016 kapaliIsci)
+  if (e.data && e.data.tur === 'kapali') {
+    KAPALI = !!e.data.v;
+    return;
+  }
+  // beklemede kalan yeni işçi: sayfa "geç" der (js/730 isciGec)
+  if (e.data && e.data.tur === 'gec') {
+    self.skipWaiting();
     return;
   }
   // sayfa, eski harita önbelleklerini depoya taşımadan önce sorar (460 haritaGoc): bu işçi depoyu okur (1: yalnız kendi haritamızı, v248;
@@ -675,6 +712,20 @@ function uyduAdres(u) {
     : '';
 }
 // eu: parçanın telefondaki adresi (saklama anahtarı ondan türer)
+/* Uydu parçasını kendi sunucumuz getirir (js/015): paylaşımlı sunucunun aynı anda yürüttüğü iş sayılıdır. Bir telefon en çok 6 parçayı birden
+   ister; harita, bilgi notunun görseli ve çevrimdışı indirme hep buradan geçtiği için gerisi sırada bekler */
+const UYDU_SIRA = { n: 0, L: [] };
+async function uyduSirada(is) {
+  if (UYDU_SIRA.n >= 6) await new Promise(r => UYDU_SIRA.L.push(r));
+  else UYDU_SIRA.n++;
+  try {
+    return await is();
+  } finally {
+    const r = UYDU_SIRA.L.shift();
+    if (r) r();
+    else UYDU_SIRA.n--;
+  }
+}
 async function karoGetir(e, u, eu) {
   eu = eu || u.split('?')[0];
   const ad = parca(eu),
@@ -688,7 +739,8 @@ async function karoGetir(e, u, eu) {
       () => {
         // çekim çok zayıfsa istek dakikalarca asılı kalmasın: 20 sn'de gelmezse hata dönülür (harita sonra yeniden ister, 030); indirme yine
         // sürer ve geç gelen parça depoya yazılır
-        const ag = fetch(new Request(u, { mode: 'cors', credentials: 'omit' })).then(async res => {
+        const iste = async () => {
+          const res = await fetch(new Request(u, { mode: 'cors', credentials: 'omit' }));
           korsTamam.add(sunucu);
           if (!res.ok) {
             ham = res;
@@ -703,7 +755,8 @@ async function karoGetir(e, u, eu) {
           }
           e.waitUntil(karoYaz(e, ad, anah, eu, b).catch(() => {}));
           return hdYanit(b);
-        });
+        };
+        const ag = /\/intikal\/api\/uydu\?/.test(u) ? uyduSirada(iste) : iste();
         e.waitUntil(ag.catch(() => {}));
         return sureli(ag, 20000);
       },
@@ -890,39 +943,45 @@ async function trGetir(e, u) {
   }
 }
 
-self.addEventListener('fetch', e => {
+// Uygulamanın isteğini karşılar. true dönmezse istek tarayıcıya kalır
+function karsila(e) {
   const r = e.request;
-  if (r.method !== 'GET') return;
+  if (r.method !== 'GET') return false;
   const u = r.url;
   if (karoMu(u)) {
     KARO_UST = 45000;
     e.respondWith(karoGetir(e, u));
-    return;
+    return true;
   }
-  if (u.includes('/functions/v1/uydu?')) {
+  if (/\/(functions\/v1|intikal\/api)\/uydu\?/.test(u)) {
     const eu = uyduAdres(u);
     KARO_UST = 12000;
     if (eu) e.respondWith(karoGetir(e, u, eu));
-    return;
+    return !!eu;
   }
   if (u.startsWith(OFM)) {
-    if (u.includes('yokla=')) return; // bağlantı yoklaması önbelleğe girmez
+    if (u.includes('yokla=')) return false; // bağlantı yoklaması önbelleğe girmez
     e.respondWith(vkGetir(e, u));
-    return;
+    return true;
   }
   if (r.mode === 'navigate' && sayfaMi(u)) {
     e.respondWith(sayfaGetir(e, u));
-    return;
+    return true;
   }
   // yer verisi (harita-tr/yer-…): sayfa kendi okur, depoya kendi yazar (js/516 yvOku)
-  if (u.startsWith(KAPSAM + 'harita-tr/yer-')) return;
+  if (u.startsWith(KAPSAM + 'harita-tr/yer-')) return false;
   if (u.startsWith(KAPSAM + 'harita-tr/')) {
     e.respondWith(trGetir(e, u));
-    return;
+    return true;
   }
   if (u.startsWith(KAPSAM) && statikMi(u)) {
     e.respondWith(sabitGetir(e, r, u, APP_CACHE));
-    return;
+    return true;
   }
+  return false;
+}
+self.addEventListener('fetch', e => {
+  // kapalı intikalde (ya da açık olup olmadığı daha okunmadıysa) karşılanmayan istek tarayıcıya bırakılmaz: yukarıdaki fetch'ten geçer
+  if (!karsila(e) && KAPALI !== false) e.respondWith(self.fetch(e.request).catch(() => Response.error()));
 });
-// sürüm: 271
+// sürüm: 272

@@ -649,8 +649,8 @@ try {
     await p.waitForFunction(() => history.state && history.state.hk === 0);
     dogrula(belgeMi(p.url(), url), 'kayıt sabitlenirken uygulamadan çıkılmamalı: ' + p.url());
     hataYok(A);
-    // Navigation API olmayan telefon (iOS 26.2'den eski iPhone): onay kutusunun geri gidişi, ardından gelen yenilemeyi iptal ediyor, "Normal
-    // moda geç" hiçbir şey yapmıyordu (v264)
+    // Navigation API olmayan telefon (iOS 26.2'den eski iPhone): onay kutusunun geri gidişi, ardından gelen yenilemeyi iptal ediyor, "Kapalıya
+    // geç" (o gün "Normal moda geç") hiçbir şey yapmıyordu (v264)
     const E = await telefonAc(tarayici, sunucu, {
       url,
       ad: 'E',
@@ -663,21 +663,208 @@ try {
     try {
       await E.context.addInitScript(() => Object.defineProperty(window, 'navigation', { configurable: true, value: undefined }));
       await E.git('');
-      for (const beklenen of ['0', '1']) {
+      for (const beklenen of ['1', '0']) {
         await E.yenilenmeBekle(
           async () => {
-            await menuSec(E, 'bGuvMod', { yol: 'cekmece' });
+            await menuSec(E, 'bKapali', { yol: 'cekmece' });
             await E.page.waitForSelector('#ovOnay.open');
             await E.page.click('#onE');
           },
           { zamanAsimi: 15000 }
         );
-        dogrula((await E.page.evaluate(() => localStorage.getItem('it_guvMod'))) === beklenen, 'mod geçişi yazılmadı');
-        dogrula(belgeMi(E.page.url(), url), 'mod geçişi uygulamadan çıkarmamalı: ' + E.page.url());
+        dogrula((await E.page.evaluate(() => localStorage.getItem('it_kapali'))) === beklenen, 'kapalı intikale geçiş yazılmadı');
+        dogrula(belgeMi(E.page.url(), url), 'kapalı intikale geçiş uygulamadan çıkarmamalı: ' + E.page.url());
       }
       hataYok(E);
     } finally {
       await E.kapat();
+    }
+  });
+
+  // ───────────── ekran açık kalır (v272) ─────────────
+  /* Konum yalnız ekran açıkken gider. Telefonun kendisi düşürdüğü kilit yeniden istenir; takip bitince bırakılır. iOS 18.4'ten eski iPhone'da
+     ana ekrandan açılan uygulamada kilit işe yaramaz: "Yola çık"a basılırken başlayan küçük video ekranı açık tutar (391) */
+  await bolum('ekran-acik', async () => {
+    const taklit = ver => {
+      const K = (window.__kilit = { L: [], play: 0, pause: 0, jest: 0, oturum: [], izin: ver !== 'jest' });
+      let oynar = false;
+      class Kilit extends EventTarget {
+        released = false;
+        async release() {
+          this.released = true;
+          this.dispatchEvent(new Event('release'));
+        }
+      }
+      Object.defineProperty(navigator, 'wakeLock', {
+        configurable: true,
+        value: {
+          request: async () => {
+            if (!ver) throw new DOMException('pil tasarrufu', 'NotAllowedError');
+            // WebKit: bu sayfada daha önce alınmadıysa ancak dokunuştan sonraki birkaç saniyede verilir
+            K.izin = K.izin || navigator.userActivation.isActive;
+            console.log('KİLİT ' + (K.izin ? 'verildi' : 'verilmedi'));
+            if (!K.izin) throw new DOMException('Permission was denied', 'NotAllowedError');
+            K.L.push(new Kilit());
+            return K.L[K.L.length - 1];
+          }
+        }
+      });
+      Object.defineProperty(navigator, 'audioSession', { configurable: true, value: { set type(t) { K.oturum.push(t); } } }); // prettier-ignore
+      Object.defineProperty(HTMLMediaElement.prototype, 'paused', { configurable: true, get: () => !oynar });
+      HTMLMediaElement.prototype.play = function () {
+        K.play++;
+        K.jest += navigator.userActivation.isActive ? 1 : 0;
+        K.v = [this.src.slice(0, 22), this.loop, this.muted, this.hasAttribute('playsinline')].join(' ');
+        // sesli video da dokunulmadan başlamaz
+        if (ver === 'jest' && !navigator.userActivation.isActive) return Promise.reject(new DOMException('izin yok', 'NotAllowedError'));
+        oynar = true;
+        return Promise.resolve();
+      };
+      HTMLMediaElement.prototype.pause = () => {
+        K.pause++;
+        oynar = false;
+      };
+    };
+    const ua = s => IPHONE_UA.replace('17_5', s),
+      hesap = hazirHesap(sunucu, kurulum, { profil: { ...KISILER.uzman, adi: 'Selim' } });
+    // [ad, tarayıcı kimliği, ana ekrandan açıldı, kilit verilir, video beklenir]
+    const L = [
+      ['Android', null, true, true, false],
+      ['iOS 18.4', ua('18_4'), true, true, false],
+      ['Safari sekmesi, iOS 17.5', ua('17_5'), false, true, false],
+      ['iOS 16.7', ua('16_7'), true, true, true],
+      ['pil tasarrufundaki Android', null, true, false, true]
+    ];
+    for (const [ad, kim, bagimsiz, ver, video] of L) {
+      const T = await telefonAc(tarayici, sunucu, {
+        url,
+        ad: 'K',
+        kurulum,
+        kurulumYolu: 'yerel',
+        hesap,
+        bagimsiz,
+        baglam: kim ? { userAgent: kim } : {},
+        ac: false
+      });
+      try {
+        await T.context.addInitScript(taklit, ver);
+        await T.git('');
+        const oku = () =>
+          T.page.evaluate(() => {
+            const K = window.__kilit;
+            return { ...K, L: K.L.map(x => x.released) };
+          });
+        await intikalBaslat(T);
+        let d = await oku();
+        if (ver) dogrula(d.L.length === 1 && !d.L[0], ad + ': yola çıkınca ekran kilidi istenmeli: ' + JSON.stringify(d));
+        dogrula(!!d.play === video, ad + ': video ' + (video ? 'oynamalı: ' : 'oynamamalı: ') + JSON.stringify(d));
+        if (video) {
+          dogrula(
+            d.v === 'data:video/mp4;base64, false false true',
+            ad + ': yinelenmeyen, sesi kısılmamış, satır içi video olmalı: ' + d.v
+          );
+          dogrula(d.oturum[d.oturum.length - 1] === 'ambient', ad + ': çalan müzik kesilmemeli: ' + d.oturum);
+          if (ver) dogrula(d.jest === d.play, ad + ': video dokunuş sırasında başlamalı: ' + d.jest + '/' + d.play);
+        }
+        if (ver) {
+          await T.page.evaluate(() => void window.__kilit.L[0].release()); // telefon kilidi kendisi düşürdü
+          await T.page.waitForFunction(() => window.__kilit.L.length === 2, null, { timeout: 5000 });
+        }
+        if (!kim && ver) {
+          // sürücüye ne yapacağı bir kez yazılır
+          await T.page.waitForFunction(() =>
+            /^Telefonu kilitlemeyin: ekran kendiliğinden kararır/.test(document.getElementById('toast').textContent)
+          );
+          dogrula((await T.depoOku('it_ekranSoz')) === 1, 'söz sayılmalı');
+        }
+        await intikalDurdur(T);
+        await T.page.waitForTimeout(1500);
+        d = await oku();
+        dogrula(d.L.every(Boolean), ad + ': takip bitince kilit bırakılmalı: ' + JSON.stringify(d.L));
+        if (ver) dogrula(d.L.length === 2, ad + ': takip bitince yeni kilit istenmemeli: ' + d.L.length);
+        if (video) dogrula(d.pause > 0, ad + ': takip bitince video durmalı');
+        hataYok(T);
+      } finally {
+        await T.kapat();
+      }
+    }
+
+    /* Yolda yeniden açılan uygulama (telefon arkada kapatmış ya da sayfa yenilenmiş): takip kendiliğinden sürer, iPhone ise kilidi dokunulmadan vermez.
+       Ne yapacağı yazar, ilk dokunuşta kilit alınır, yerine oynayan video durur; önceki açılıştan kalan "Konumunuz gitmiyor" bildirimi kalkar.
+       evaluate de dokunuş sayıldığından sayfa yeniden açıldıktan sonra yalnız konsola bakılır */
+    {
+      const T = await telefonAc(tarayici, sunucu, { url, ad: 'K', kurulum, kurulumYolu: 'yerel', hesap, bagimsiz: true, baglam: { userAgent: ua('18_6') }, ac: false }); // prettier-ignore
+      try {
+        await T.context.addInitScript(taklit, 'jest');
+        await T.context.addInitScript(() => {
+          const oku = () => JSON.parse(localStorage.getItem('sinama_bild') || '[]'),
+            yaz = L => localStorage.setItem('sinama_bild', JSON.stringify(L)),
+            kayit = {
+              showNotification: async (baslik, s) => yaz(oku().concat([[baslik, s.tag]])),
+              getNotifications: async ({ tag }) => oku().filter(x => x[1] === tag).map(() => ({ close: () => yaz(oku().filter(x => x[1] !== tag)) })), // prettier-ignore
+              pushManager: { getSubscription: async () => null, subscribe: async () => Promise.reject(new Error('yok')) }
+            };
+          Object.defineProperty(window, 'Notification', { configurable: true, value: class { static permission = 'granted'; static requestPermission = async () => 'granted'; } }); // prettier-ignore
+          Object.defineProperty(navigator.serviceWorker, 'ready', { configurable: true, get: async () => kayit });
+          addEventListener('DOMContentLoaded', () => {
+            const e = document.getElementById('toast');
+            new MutationObserver(() => console.log('YAZI ' + e.textContent)).observe(e, {
+              childList: true,
+              characterData: true,
+              subtree: true
+            });
+          });
+        });
+        await T.git('');
+        await intikalBaslat(T);
+        await T.page.waitForTimeout(500);
+        await T.page.evaluate(() => localStorage.setItem('sinama_bild', JSON.stringify([['Konumunuz gitmiyor', 'ekran']])));
+        const L2 = [];
+        T.page.on('console', m => /^(KİLİT|YAZI) /.test(m.text()) && L2.push(m.text()));
+        await T.page.waitForTimeout(6000); // son evaluate'in dokunuş sayıldığı süre geçsin
+        L2.length = 0;
+        await T.page.goto(url).catch(() => {});
+        await T.page.waitForTimeout(18500);
+        dogrula(
+          L2.includes('KİLİT verilmedi') && !L2.includes('KİLİT verildi'),
+          'dokunulmadan kilit alınmamalı (sınamanın kendisi): ' + L2.join(' | ')
+        );
+        dogrula(L2.includes('YAZI Ekran açık kalsın diye ekrana bir kez dokunun'), 'ne yapacağı yazmalı: ' + L2.join(' | '));
+        L2.length = 0;
+        await T.page.touchscreen.tap(195, 300);
+        await T.page.waitForTimeout(1500);
+        dogrula(L2.includes('KİLİT verildi'), 'ilk dokunuşta kilit alınmalı: ' + L2.join(' | '));
+        const d = await T.page.evaluate(() => ({ L: __kilit.L.map(x => x.released), play: __kilit.play, pause: __kilit.pause, bild: localStorage.getItem('sinama_bild') })); // prettier-ignore
+        dogrula(d.L.length === 1 && !d.L[0], 'tek kilit açık durmalı: ' + JSON.stringify(d));
+        dogrula(d.play > 0 && d.pause > 0, 'kilit verilmeyince oynayan video, kilit alınınca durmalı: ' + JSON.stringify(d));
+        dogrula(d.bild === '[]', 'önceki açılıştan kalan "Konumunuz gitmiyor" bildirimi kalkmalı: ' + d.bild);
+        await intikalDurdur(T);
+        hataYok(T);
+      } finally {
+        await T.kapat();
+      }
+    }
+
+    // harekât merkezi açık durdukça ekran kapanmaz: başka uygulamaya geçip dönünce düşen kilit yeniden istenir, kapatınca bırakılır
+    {
+      const T = await telefonAc(tarayici, sunucu, { url, ad: 'H', kurulum, kurulumYolu: 'yerel', hesap: hazirHesap(sunucu, kurulum, { kurucu: true, profil: { ...KISILER.kurucu, adi: 'Veli' } }), ac: false }); // prettier-ignore
+      try {
+        await T.context.addInitScript(taklit, true);
+        await T.git('');
+        const kilitler = () => T.page.evaluate(() => window.__kilit.L.map(x => x.released)),
+          bekleK = x => T.page.waitForFunction(x => JSON.stringify(window.__kilit.L.map(k => k.released)) === x, JSON.stringify(x), { timeout: 6000 }); // prettier-ignore
+        dogrula(!(await kilitler()).length, 'boştaki telefon ekranı açık tutmamalı');
+        await menuSec(T, 'bHm');
+        await T.page.waitForSelector('#hxOv.open');
+        await bekleK([false]);
+        await T.page.evaluate(() => void window.__kilit.L[0].release());
+        await bekleK([true, false]);
+        await T.page.evaluate(() => pencereKapat('hxOv'));
+        await bekleK([true, true]);
+        hataYok(T);
+      } finally {
+        await T.kapat();
+      }
     }
   });
 
@@ -1223,9 +1410,6 @@ try {
     await bas('ovArac', '#arcDiger summary');
     dogrula(await p.isVisible('#arcGorev'), '"Diğer bilgiler" açılmadı');
     await pencereKapat(A, 'ovArac');
-    await menuSec(A, 'bIzci', { yol: 'cekmece' });
-    await bas('ovIzci', '#ovIzci summary');
-    await pencereKapat(A, 'ovIzci');
     // asistan: sohbet uzadıkça pencere yukarı uzamaz, örnek sözler yerinde kalır
     await p.evaluate(() => asPanelAc());
     for (const no of [0, 1, 2]) {
@@ -1410,13 +1594,12 @@ try {
     await ayni('yeniden açılınca');
     await p.evaluate(() => localStorage.removeItem('it_wPos'));
     await anaEkran(A);
-    // "Durdur": paylaşımla ilgili öneri şeridi ana ekranla birlikte kalkar (v264: üç saniye sonra kalkıyor, harita ve ses düğmesi kayıyordu)
-    await p.waitForSelector('#izTeklif');
-    const duran = await kareleriIzle(A, ['#evAc', '#izTeklif', '#anaGuz', '#anaYol', '#fAsist', '#anaIzle']);
+    // "Durdur": ekran bir kez değişir, parçalar sonradan yer değiştirmez (v264)
+    const duran = await kareleriIzle(A, ['#evAc', '#anaGuz', '#anaYol', '#fAsist', '#anaIzle']);
     await intikalDurdur(A);
     await p.waitForTimeout(3500);
     const D = await duran();
-    dogrula(D.length === 2 && /#izTeklif yok/.test(D[1]), 'durdurunca parçalar sonradan oynuyor: ' + D.slice(1).join(' ⇒ '));
+    dogrula(D.length === 2, 'durdurunca parçalar sonradan oynuyor: ' + D.slice(1).join(' ⇒ '));
     hataYok(A);
   });
 

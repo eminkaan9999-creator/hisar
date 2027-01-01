@@ -317,10 +317,7 @@ async function nbUzakOku() {
   try {
     const k = await pushKimlik();
     if (!k) return 0;
-    const r = await fetch(SB + '/rest/v1/konum?select=veri&kanal=eq.' + k.kanal + GZ_EK, {
-      headers: { apikey: SBK, Authorization: 'Bearer ' + SBK },
-      cache: 'no-store'
-    });
+    const r = await snIste('konum?select=veri&kanal=eq.' + k.kanal + GZ_EK);
     if (!r.ok) return 0;
     const L = await r.json();
     if (!L || !L[0]) return null;

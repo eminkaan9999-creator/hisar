@@ -10,7 +10,7 @@
 // oto: yol bulununca yönlendirme kendiliğinden başlar · takip: açılırken haritanın aracı izleyip izlemediği
 // yer: yoldaki yerimiz (m), bi: çizginin hangi parçasında, geri: art arda kaç konumdur geriye gidiyor, yolda: yolun üstünde miyiz
 // durT: ne zamandır duruyor · durak: varıldığı söylenen son durak (an: ne zaman, yk: ona en çok ne kadar
-// yaklaşıldı, durdu: orada duruldu, bekler: hâlâ orada, kalkti: oradan ne zaman kalkıldı) · wakeT: ekran kilidi en son ne zaman istendi · yon: gidiş yönü · hesapta: yoldan çıkıldı, yenisi hesaplanıyor · ses: söylenenler
+// yaklaşıldı, durdu: orada duruldu, bekler: hâlâ orada, kalkti: oradan ne zaman kalkıldı) · yon: gidiş yönü · hesapta: yoldan çıkıldı, yenisi hesaplanıyor · ses: söylenenler
 // sn: kalan süre · yazT: yoldaki yer telefona en son ne zaman yazıldı (511: uygulama kapansa da yönlendirme sürer) · tut: seçilen yol (513) · basT: yönlendirmenin
 // başladığı an
 const ytBos = () => [
@@ -38,8 +38,6 @@ const YT = {
   son: null,
   izT: 0,
   sonT: null,
-  wake: null,
-  wakeT: 0,
   ben: null,
   bi: 0,
   yer: 0,
@@ -779,6 +777,15 @@ function ytOzet() {
       (YT.kon ? '' : '<button type="button" class="dugme" data-is="noktaSec" data-no="0">Başlangıç seç</button>') +
       '</div>';
     durum = 'Konum alınamadı';
+  } else if (KAPALI && (d === 'cevrimdisi' || d === 'hata')) {
+    // kapalı intikalde yol yalnız telefondaki yol verisinden hesaplanır; inmemişse yeniden denemek işe yaramaz
+    h =
+      '<div class="bildiri uyari">' +
+      ik('kilit') +
+      '<div><b>Yol verisi bu telefona inmemiş.</b> Paylaşıma dönüp uygulamayı internette birkaç dakika açık tutun; sonra kapalı intikalde de yol çizilir.' +
+      (YT.kon ? ' Böyle de yola çıkabilirsiniz.' : '') +
+      '</div></div>';
+    durum = 'Yol verisi yok';
   } else if (d === 'cevrimdisi') {
     h =
       '<div class="bildiri uyari">' +
@@ -795,7 +802,7 @@ function ytOzet() {
     h =
       '<div class="bildiri tehlike">' +
       ik('hata') +
-      '<div><b>Yol hesaplanamadı.</b> Yol tarifi sunucusu yanıt vermedi.' +
+      '<div><b>Yol hesaplanamadı.</b> Yol verisi inmedi; bağlantı iyiyken yeniden deneyin.' +
       (YT.kon ? ' Yola çıkabilirsiniz; yol sonra çizilir.' : '') +
       '<div class="ub-3">' +
       yeniden +
@@ -963,18 +970,21 @@ async function ytPlanaKaydet() {
   toast('Plan olarak düzenleyip kaydedebilirsiniz');
 }
 // Yol tarifini bağlantı olarak paylaşır (Google Haritalar adresi)
+/* Yol tarifinin paylaşılan yazısı: harita firmasına bağlantı yoktur (v272), yer koordinatla yazar. Yazının tamamı aramaya yapıştırılınca
+   yer bulunur (514 koordOku) */
 function ytPaylas() {
   const son = YT.n[YT.n.length - 1],
-    ara = YT.n.slice(1, -1).filter(x => x.ll);
+    ara = YT.n.slice(1, -1).filter(x => x.ll),
+    yer = ll => (+ll[0]).toFixed(5) + ', ' + (+ll[1]).toFixed(5);
   if (!son || !son.ll) return;
   paylas(
     (yerAdKisa(son.ad) || 'Varış') +
-      ' – yol tarifi:\nhttps://www.google.com/maps/dir/?api=1&destination=' +
-      son.ll[0] +
-      ',' +
-      son.ll[1] +
-      (ara.length ? '&waypoints=' + ara.map(x => x.ll[0] + ',' + x.ll[1]).join('%7C') : '') +
-      '&travelmode=driving'
+      ' – yol tarifi\nKonum: ' +
+      yer(son.ll) +
+      '\nMGRS: ' +
+      ykMgrs(son.ll) +
+      ara.map((x, i) => '\nDurak ' + (i + 1) + ': ' + (yerAdKisa(x.ad) || '') + ' (' + yer(x.ll) + ')').join('') +
+      '\nBu yazıyı HİSAR’da aramaya yapıştırın.'
   );
 }
 
@@ -1083,7 +1093,7 @@ function ytNavBasla(sessiz, S) {
     NV.dondur = false;
     NV.zElleT = 0;
     takipYaz();
-    YT.wakeT = 0;
+    ekranAcikTut();
     if (watchId == null) ytIzle();
     ytYokla();
     geriEkle('ytNav', () => ytNavDur());
@@ -1123,12 +1133,7 @@ function ytNavDur() {
     YT.w = null;
   }
   YT.son = null;
-  if (YT.wake) {
-    try {
-      YT.wake.release();
-    } catch (_) {}
-    YT.wake = null;
-  }
+  ekranAcikTut(); // ekranı yol tarifi açık tutuyordu (391)
   if (YT.ben) {
     try {
       map.removeLayer(YT.ben);
@@ -1185,7 +1190,6 @@ function ytYokla() {
   clearTimeout(YT.izT);
   if (!YT.nav) return;
   YT.izT = setTimeout(ytYokla, 2000);
-  ytUyanik(); // ekranı açık tutan intikal ya da araç paylaşımı bitmiş olabilir
   if (watchId != null) {
     if (YT.w != null) {
       try {
@@ -1199,17 +1203,6 @@ function ytYokla() {
       ytNavGun(lastFix, speed, CS.acc);
     }
   } else if (YT.w == null) ytIzle();
-}
-// Ekran açık kalsın (takibin kilidi yoksa kendi kilidi; sayfa yeniden görünür olunca yenilenir). Alınamazsa yarım dakikada bir istenir
-async function ytUyanik() {
-  if (!YT.nav || document.hidden || !navigator.wakeLock || Date.now() - YT.wakeT < 30000) return;
-  if ((wake && wake.released === false) || (YT.wake && YT.wake.released === false)) return;
-  YT.wakeT = Date.now();
-  try {
-    const w = await navigator.wakeLock.request('screen');
-    if (YT.nav) YT.wake = w;
-    else w.release(); // beklerken yönlendirme bitti
-  } catch (_) {}
 }
 // Yönlendirmede telefonun yeri (takip yokken; takipte harita aracı zaten çizer)
 function ytBenCiz(ll) {
@@ -1419,10 +1412,6 @@ function ytYeniYol(ok, olmadi) {
   YT.durum = ''; // izlenen yolun süresi ve varış saati geçerlidir
   toast(olmadi ? 'Yol hesaplanamadı; ' + olmadi : 'Yol yeniden hesaplanamadı; eski yol izleniyor');
 }
-document.addEventListener('visibilitychange', () => {
-  YT.wakeT = 0;
-  ytUyanik();
-});
 // Esc: pencere açık değilken planlama görünümünü kapatır (pencere açıksa önce o kapanır)
 document.addEventListener(
   'keydown',

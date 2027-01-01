@@ -109,7 +109,7 @@ function sarjYaz() {
       e = my ? my.varis() : eta(n);
     yaz($('sarjSira').firstElementChild, my ? 'Mola yeri' : 'Sıradaki');
     yaz($('sarjSiraAd'), my ? my.kisa : (kod(n) + ' ' + ad(n)).trim());
-    yaz($('sarjSiraAlt'), km(my ? myKalan(my) : Math.max(0, WPD[n] - prog)) + (e && isFinite(e) ? ' · ~' + saatGun(e) : ''));
+    yaz($('sarjSiraAlt'), km(my ? myKalan(my) : asNoktayaKalan(n)) + (e && isFinite(e) ? ' · ~' + saatGun(e) : ''));
   }
   // yaklaşılan kamera, gişe ve yolda bildirilen; hız koridorunda ortalama hız (110)
   const o = takip && !mola && !ISR.k ? ISR.on : null;
@@ -130,20 +130,23 @@ function sarjYaz() {
   try {
     git = takip ? CS.sbSon || 0 : AR.w != null ? AR.gitT || 0 : CK.gitT || 0;
   } catch (_) {}
-  const gitmez = !!(CFG && CFG.c) && an - Math.max(git, SRJ.t - 30000) > 90000,
-    kesik = !uyku && (yas > 60000 || gitmez || navigator.onLine === false);
+  const pay = !!(CFG && CFG.c), // paylaşımsız kurulumda ve kapalı intikalde (016) konum bir yere gitmez: bağlantının önemi yoktur
+    gitmez = pay && an - Math.max(git, SRJ.t - 30000) > 90000,
+    kesik = !uyku && (yas > 60000 || gitmez || (pay && navigator.onLine === false));
   sinifYaz($('sarjNokta'), 'kesik', kesik);
   yaz(
     $('sarjNot'),
     uyku
       ? 'Ekran şarj için karartıldı.'
-      : navigator.onLine === false
+      : pay && navigator.onLine === false
         ? 'Bağlantı yok; konum bağlantı gelince gidecek'
         : yas > 60000
           ? 'GPS sinyali yok · ' + Math.round(yas / 60000) + ' dk'
           : gitmez
             ? 'Konum sunucuya gönderilemiyor; kendiliğinden yeniden deneniyor'
-            : 'Konumunuz gönderiliyor. Ekran şarj için karartıldı.'
+            : pay
+              ? 'Konumunuz gönderiliyor. Telefonu kilitlemeyin.'
+              : 'Ekran şarj için karartıldı. Telefonu kilitlemeyin.'
   );
   // aynı noktalar saatlerce yanmasın: yazılar bir saatte 8 piksellik bir çember çizer. Dakikada en çok 1 piksel: gözle görülmez (v264'e dek
   // dakikada bir 6 piksel sıçrıyordu)

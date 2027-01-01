@@ -1167,7 +1167,12 @@ function karoYukle(src) {
       delete tileCache[src];
       res(null);
     };
-    im.src = src;
+    if (KAPALI)
+      uyduParca(src).then(b => {
+        if (b) im.src = URL.createObjectURL(new Blob([b]));
+        else im.onerror();
+      });
+    else im.src = src;
     setTimeout(() => {
       if (!im.complete) delete tileCache[src]; // geç gelen parça sonraki görselde kullanılsın
       res(null);

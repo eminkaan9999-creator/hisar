@@ -104,6 +104,7 @@ function hesapDurumGoster() {
     form = gor === 'form',
     bekle = !form && gor !== 'oturum';
   ov.toggleAttribute('data-kalici', zorunlu);
+  sinifYaz(ov, 'kapakli', form); // üstte konvoy resmi (css/70)
   gizle($('hsKapat'), zorunlu);
   gizle($('hsSekKap'), !form);
   gizle($('hsForm'), !form);

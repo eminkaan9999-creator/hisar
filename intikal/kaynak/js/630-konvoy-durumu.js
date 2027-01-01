@@ -211,12 +211,10 @@ function kdSatirHtml(r) {
     hiz = !r.kopuk && o.sp > 0.7 ? Math.round(o.sp * 3.6) + ' km/sa' : '',
     kim = o.ana ? (o.ben ? 'Ana konvoy · siz' : 'Ana konvoy') : o.kom || o.ad || '';
   return (
-    '<button type="button" class="kon-arac-git" data-is="goster"><span class="satir-ik' +
-    (ton ? ' ' + ton : '') +
-    '">' +
-    ik(simge) +
+    '<button type="button" class="kon-arac-git" data-is="goster">' +
+    aracBas(o.ana ? anaArac().tip : o.tip, o.tur, simge, ton) +
     // plaka sığmazsa durum etiketi alt satıra iner; uzun ad (ör. 40 harf) iki satıra sarar, ancak daha uzunsa kısalır
-    '</span><span class="satir-govde"><span class="satir-ad sira sarmali"><span class="kes-2">' +
+    '<span class="satir-govde"><span class="satir-ad sira sarmali"><span class="kes-2">' +
     esc(o.plaka || 'Araç') +
     '</span><span class="etiket' +
     (ton ? ' ' + ton : '') +
@@ -258,7 +256,7 @@ function kdBosHtml() {
   if (!AR.okundu) return '<div class="bos-durum" role="status"><span class="donen"></span><span>Araçlar yükleniyor…</span></div>';
   return (
     '<div class="bos-durum">' +
-    ik('konvoy') +
+    aracBos() +
     '<b>Şu an konum gönderen araç yok</b><span>Araçlar davet linkiyle katılınca burada görünür.</span>' +
     (davetOlur() ? '<button type="button" class="dugme" data-is="davet">' + ik('paylas') + 'Davet linki paylaş</button>' : '') +
     '</div>'

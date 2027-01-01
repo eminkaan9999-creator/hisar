@@ -88,9 +88,9 @@ function hedefKartCiz() {
     '<div class="kart-bas">' +
       '<button type="button" class="izle-hedef-ad" data-is="detay"' +
       (o ? '' : ' disabled') +
-      '><span class="satir-ik">' +
-      (o ? aracSVG(o.tur === 'kisi' ? 'kisi' : aracGorSinif(o.tip), 28) : ik('kamyon')) +
-      '</span><span class="kart-ad kes">' +
+      '>' +
+      (o ? aracBas(o.tip, o.tur, aracTipIk(o.tip, o.tur)) : '<span class="satir-ik">' + ik('kamyon') + '</span>') +
+      '<span class="kart-ad kes">' +
       esc(o ? o.plaka || 'Araç' : 'İzlenen araç') +
       '<small class="kes">' +
       esc(dur + (o && o.varis ? ' → ' + o.varis : '')) +

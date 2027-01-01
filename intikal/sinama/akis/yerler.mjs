@@ -9,7 +9,7 @@
 //
 //   node sinama/akis/yerler.mjs                         → bütün bölümler
 //   node sinama/akis/yerler.mjs ara,yoltarifi           → yalnız verilen bölümler
-//        (dugmeler ara arama-genis kategori suzgec yolumda yoltarifi olc bildir kurallar hiz molayeri)
+//        (dugmeler ara arama-genis kategori suzgec yolumda yoltarifi olc bildir kurallar hiz molayeri foto)
 //        arama-genis: insanların yazdığı gibi kırk arama, uydurma yer listesinde (sinama/arama-genis.mjs)
 //   --en=360x640                                        → telefon ekranı (varsayılan 390x844)
 //   --ekran=<klasör>                                    → her durumun ekran görüntüsü: <ekran>-<durum>-<genişlik>.png
@@ -59,7 +59,8 @@ const HEPSI = [
   'bildir',
   'kurallar',
   'hiz',
-  'molayeri'
+  'molayeri',
+  'foto'
 ];
 const BOLUM = (arg.find(a => !a.startsWith('--')) || HEPSI.join(',')).split(',');
 if (EKRAN) fs.mkdirSync(EKRAN, { recursive: true });
@@ -1967,6 +1968,48 @@ async function molaYeriBolumu(dunya) {
   await intikalDurdur(S);
 }
 
+/** Fotoğraftan güzergah (516): yazı telefonda okunur. Okuyucunun dosyaları kendi sitemizden, yalnız ilk kullanımda ve sıkıştırılmış iner */
+async function fotoBolumu(dunya) {
+  const T = await telefon('F', {
+      hesap: hazirHesap(sunucu, kurulum, { profil: { ...KISILER.surucu, adi: 'Rıza' } }),
+      guvenliMod: true,
+      yer: 'gercek',
+      konum: [BAS_E, BAS_B]
+    }),
+    p = T.page,
+    ocr = () => dunya.site.kayit.filter(x => /\/lib\/ocr\//.test(x)).map(x => x.split('/').pop());
+  const n0 = ocr().length;
+  const resim = await p.evaluate(() => {
+    const c = document.createElement('canvas'),
+      x = c.getContext('2d');
+    Object.assign(c, { width: 1200, height: 800 });
+    x.fillStyle = '#fff';
+    x.fillRect(0, 0, 1200, 800);
+    x.fillStyle = '#111';
+    x.font = '64px Arial';
+    ['1. Kastamonu', '2. Ilgaz 08.30', 'YKN-2 Tosya'].forEach((s, i) => x.fillText(s, 90, 150 + i * 150));
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await menuSec(T, 'bYt');
+  await p.waitForSelector('#ovAra.open');
+  await p.evaluate(() => history.back()); // konum bilinince varış araması kendiliğinden açılır
+  await p.waitForFunction(() => !document.querySelector('#ovAra.open'));
+  const [sec] = await Promise.all([p.waitForEvent('filechooser', { timeout: 10000 }), p.click('#ytFoto')]);
+  await sec.setFiles({ name: 'rota.png', mimeType: 'image/png', buffer: Buffer.from(resim, 'base64') });
+  await p.waitForFunction(() => document.querySelector('#frGovde .fr-liste, #frGovde .bos-durum'), null, { timeout: 60000 });
+  const y = await p.evaluate(() => [...document.querySelectorAll('#frGovde .fr-satir')].map(x => x.innerText.replace(/\s*\n\s*/g, ' | ')));
+  dogrula(
+    y.length === 3 && /^Kastamonu/.test(y[0]) && /^Ilgaz/.test(y[1]) && /^Tosya/.test(y[2]),
+    'fotoğraftaki üç yer sırayla bulunmalı: ' + JSON.stringify(y)
+  );
+  const inen = ocr().slice(n0);
+  dogrula(
+    inen.includes('tur.traineddata.gz') && new Set(inen).size === inen.length,
+    'okuyucunun dosyaları birer kez, dil verisi sıkıştırılmış inmeli: ' + inen.join()
+  );
+  yaz('  ' + y.length + ' yer okundu · inen: ' + inen.join(', '));
+}
+
 const dunya = await dunyaKur({ uygulama: { port: KAPI } });
 const { sunucu, kurulum } = dunya;
 yerAriza = BOLUM.includes('kategori') ? 'bolge' : '';
@@ -2060,6 +2103,7 @@ try {
     () => molaYeriBolumu(dunya),
     '"Mola ver"den ve yerin kartından bildirilir, iki telefonda görünür, komutan kaldırır'
   );
+  await bol('foto', () => fotoBolumu(dunya), 'fotoğraftaki yer adları telefonda okunur, sırasıyla bulunur');
   for (const t of telefonlar) dogrula(t.hatalar().length === 0, t.ad + ' sayfa hatası: ' + t.hatalar().join(' | '));
   dogrula(sunucu.uyarilar.length === 0, 'sunucu uyarısı: ' + sunucu.uyarilar.join(' | '));
   dogrula(

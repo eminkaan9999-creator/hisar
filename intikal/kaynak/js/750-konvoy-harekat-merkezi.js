@@ -442,11 +442,9 @@ function hxGuncelle() {
               i +
               '"' +
               (o.ll ? '' : ' disabled') +
-              '><span class="satir-ik' +
-              (o.ana ? ' komuta' : ton ? ' ' + ton : '') +
-              '">' +
-              ik(o.ana ? anaAracIk() : aracTipIk(o.tip, o.tur)) +
-              '</span><span class="satir-govde"><span class="satir-ad kes">' +
+              '>' +
+              aracBas(o.ana ? anaArac().tip : o.tip, o.tur, o.ana ? anaAracIk() : aracTipIk(o.tip, o.tur), o.ana ? 'komuta' : ton) +
+              '<span class="satir-govde"><span class="satir-ad kes">' +
               esc(o.plaka || 'Araç') +
               '</span><span class="satir-alt">' +
               birimBagla([r.not, r.sir, o.ben && Date.now() - o.t < 60000 ? 'şimdi' : kdOnce(o.t)].filter(Boolean).join(' · ')) +
@@ -462,7 +460,9 @@ function hxGuncelle() {
           '</div>'
       : okunmadi
         ? kdBosHtml()
-        : formBosHTML('kamyon', 'Konum gönderen araç yok', 'Araçlar konvoya katılıp konum gönderdikçe burada görünür.')
+        : '<div class="bos-durum">' +
+          aracBos() +
+          '<b>Konum gönderen araç yok</b><span>Araçlar konvoya katılıp konum gönderdikçe burada görünür.</span></div>'
   );
   if (HM.map && HM.map._loaded) {
     const gor = new Set();

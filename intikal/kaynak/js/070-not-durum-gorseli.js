@@ -1256,6 +1256,8 @@ async function gorselHazirla() {
       gorselGoster(b);
     }
   };
+  await aracResimBekle();
+  if (no !== gorselHazirla.no) return;
   if (GH.anah === anah && GH.cv) {
     await Promise.race([yukselti, new Promise(r => setTimeout(r, 5000))]);
     return bas({ cv: GH.cv, F: GH.F, adsiz: GH.adsiz });

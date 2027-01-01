@@ -469,30 +469,49 @@ function aracIk(sinif) {
     }[sinif] || 'kamyon'
   );
 }
-/* Aracın üstten görünüşü (v248; html/006 #u-…, burun yukarı): haritada gidiş yönüne dönen işaret ve paylaşılan görsel. Tip yazılmamış ya da
-   bilinmiyorsa '' döner: işaret eski ok/simge kalır */
+/* Aracın resminin adı (v281; 622): üstten görünüş (html/006 #u-…, burun yukarı; v248) haritada gidiş yönüne dönen işarettir ve paylaşılan
+   görselde çizilir, çapraz görünüş listelerdedir. Tip yazılmamış ya da bilinmiyorsa '' döner: işaret eski ok/simge kalır */
 const ARAC_UST = {
-  panelvan: 'panelvan',
-  otobus: 'otobus',
-  kamyon: 'kamyon',
-  topceker: 'kamyon',
-  unimog: 'kamyon',
-  tanker: 'kamyon',
-  cekici: 'kamyon',
-  kurtarici: 'kamyon',
-  kamyonet: 'kamyonet',
-  pikap: 'pikap',
-  hafif: 'arazi',
-  binek: 'araba',
-  ambulans: 'ambulans',
-  tank: 'tank',
-  zpt: 'tank',
-  topcu: 'tank',
-  ttza: 'zirhli'
-};
+    panelvan: 'panelvan',
+    otobus: 'otobus',
+    kamyon: 'kamyon',
+    topceker: 'kamyon',
+    unimog: 'unimog',
+    tanker: 'tanker',
+    cekici: 'cekici',
+    kurtarici: 'kurtarici',
+    kamyonet: 'kamyonet',
+    pikap: 'pikap',
+    hafif: 'arazi',
+    binek: 'araba',
+    ambulans: 'ambulans',
+    tank: 'tank',
+    zpt: 'zpt',
+    topcu: 'topcu',
+    ttza: 'zirhli'
+  },
+  // sınıfının resmi uymayan tipler: minibüs, kamyonun çektiği ya da taşıdığı top, paletli hava savunma ve kurtarıcı
+  ARAC_UST_TIP = [
+    [/minib/, 'minibus'],
+    [/çekili|boran|sakarya|kasırga|tiger/, 'kamyon'],
+    [/korkut|hisar-|atılgan|m-?88|bpz|avlb/, 'zpt'],
+    [/zıpkın/, 'arazi'],
+    [/tankeri/, 'tanker']
+  ];
+function aracResAd(sinif, tip) {
+  if (/^(otobus|topcu|kurtarici|ttza)$/.test(sinif)) {
+    const t = String(tip || '').toLocaleLowerCase('tr'),
+      x = ARAC_UST_TIP.find(a => a[0].test(t));
+    if (x) return x[1];
+  }
+  return ARAC_UST[sinif] || '';
+}
 function aracUst(tip) {
   try {
-    return ARAC_UST[aracGorSinif(tip)] || '';
+    let ad = ARES.ad.get(tip);
+    if (ad === undefined) ARES.ad.set(tip, (ad = aracResAd(aracGorSinif(tip), tip)));
+    if (ad) aracResimAl(ad); // resmi gerekince iner
+    return ad;
   } catch (_) {
     return ''; // açılışta tip listesi henüz kurulmadı
   }
@@ -504,13 +523,13 @@ const aracUstSvg = (u, ek) =>
 function aracTipIk(tip, tur) {
   return tur === 'kisi' ? 'yaya' : aracIk(aracGorSinif(tip));
 }
-// Araç tipi listesinin bir satırı (tip adı, sınıfı ve silueti)
+// Araç tipi listesinin bir satırı (tip adı, sınıfı ve resmi)
 function tipSatir(tip, sinif, alt) {
   return (
     '<button type="button" class="satir sikisik" role="option" data-tip="' +
     esc(tip) +
     '"><span class="arac-sil">' +
-    aracSVG(sinif, 40) +
+    aracGorsel(sinif, tip, 60) +
     '</span><span class="satir-govde"><span class="satir-ad kes">' +
     esc(tip) +
     '</span><span class="satir-alt kes">' +
@@ -644,7 +663,7 @@ function aracDetayCiz() {
     ov.querySelector('.p-govde'),
     '<div class="yigin">' +
       '<div class="sira arac-detay-ust"><span class="arac-sil buyuk">' +
-      aracSVG(sn, 92) +
+      aracGorsel(sn, o.tip, 132) +
       '</span><div class="yigin dar esnek"><b class="kes-2">' +
       esc(kisi ? 'Yaya' : o.tip || 'Araç') +
       '</b>' +

@@ -35,20 +35,40 @@
   }
 }
 
-/* ── Araç tipleri: listede ve ayrıntıda renkli siluet ── */
+/* ── Aracın resmi (v281; 622): listede ve araç kartında çapraz görünüş, inmediyse siluet ── */
 .arac-sil {
   display: grid;
   place-items: center;
   flex: none;
-  width: 48px;
-  height: 36px;
+  width: 60px;
+  height: 40px;
 }
-.arac-sil > svg {
+.arac-sil > svg,
+.arac-res {
   display: block;
 }
 .arac-sil.buyuk {
-  width: 96px;
-  height: 56px;
+  width: 132px;
+  height: 88px;
+}
+/* resimli ve simgeli satırlar bir arada: yazıları aynı hizadan başlar */
+.liste:has(.arac-sil) .satir-ik {
+  margin-inline: 11px;
+}
+/* boş konvoy ekranında üç araç (622 aracBos): ortadaki önde durur */
+.bos-arac {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+.bos-arac > * {
+  margin: 0 -9px;
+}
+.bos-arac > :nth-child(2) {
+  position: relative;
+  z-index: 1;
+  transform: translateY(8px) scale(1.12);
 }
 .arac-detay-ust {
   gap: var(--b4);

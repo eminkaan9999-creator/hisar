@@ -46,6 +46,8 @@ arazi verisi (`harita-tr/dem`, ≈69 MB) eklenince site ≈952 MB oldu, bunun �
 yalnız ışık, radar ve karakol listesi (≈60 KB) eklendi. v261'de yer verisi (`harita-tr/yer-2612/`, 21,2 MB, 2.374 dosya) kondu; yeri, arazi parçaları
 aynı içerikle yeniden sıkıştırılarak (63,8 → 45,7 MB) ve daha küçük bir yol ağıyla (`yol/ag-2612.bin.gz`, 17,9 → 11,9 MB) açıldı: site büyümedi.
 2026-12-24'te kullanıcının isteğiyle `denge/` (10 MB) ve `celik-boru/` (17 MB) siteye eklendi: site 1.024 MB (0,95 GiB). Yayın boyut yüzünden durursa önce bu ikisi çıkarılır.
+v281'de araç resimleri ve giriş kapağı (`gorsel/`, 345 KB) kondu; yeri yazı okumanın dil verisi sıkıştırılarak açıldı (`lib/ocr/tur.traineddata.gz`, 4,55 →
+2,02 MB; okuyucu kendisi açar, sınama `yerler.mjs foto`): site küçüldü.
 **Yeni veri ancak en az kendisi kadar yer açılırsa eklenir;** ilk iş büyük veriyi küçültmek ya da başka yere taşımaktır. Harita, arazi ya da başka büyük veri eklemeden önce ve sonra `node sinama/yayin-oncesi.mjs --boyut` çalıştırın. Denetim siteyi yayındaki `main` ile
 (önce `git fetch`) karşılaştırır: 950 MB'yi aşan sitede siteyi büyüten sürüm geçmez; büyütmeyen sürüm (yalnız kod) geçer,
 sonda uyarı yazılır. Güvenli modda her telefon kurulumdan sonra kendiliğinden Türkiye genelini 10. kademeye kadar (≈49 MB),
@@ -297,6 +299,8 @@ açık görünümde (`css/01`) yüzeyler beyaz ve açık gri mavi, vurgu laciver
 - Eş yükselti çizgileri (`--kontur`) sürüş bandının, açılış ekranının ve belgelerin (bilgi notu görseli, kart, rapor) ortak dokusudur; tuvalde aynı
   desen `js/068` `tvKontur` ile çizilir.
 - iPhone açılış resimleri (`acilis/*.jpg`) ve `manifest.webmanifest` aynı renktedir; kimlik rengi değişirse onlar da yenilenir.
+- Giriş ve başvuru ekranının başında alacakaranlıkta yolda giden konvoy durur (v281, `gorsel/kapak-1.webp`, `css/70` `.kapakli`; araçlar
+  `kaynak/arac-model/sahne.py`). Ekran alçaksa ya da klavye açıksa çizilmez: form her telefonda tam görünür. Yenisi yeni numarayla konur, `sw.js` `KAPAK` da değişir.
 - Harekât Merkezi haritasında plakalar ve nokta adları üst üste binmez (`js/750` `hxEtiketDuzen`; öncelik: seçili araç, ana araç, öbür araçlar,
   sıradaki nokta, varış, çıkış; binen ad ve aracın resminin örttüğü nokta adı gizlenir, yakınlaşınca görünür, hepsi listede yazar). Araçlar daha
   okunmadıysa "araç yok" denmez.
@@ -1280,6 +1284,22 @@ Sınamalarda sorulmaz (`dunya.mjs`); sınamak için `depo: { it_aracimSor: null 
 çizer (`html/006-arac-ust.html` `#u-…`, 40×72, burun yukarı; sınıf → çizim: `js/620` `ARAC_UST`/`aracUst`). Çizimi olmayan ya da
 bilinmeyen tip çizgi simgeyle kalır. Elle yazılan tip adı `TIP_IPUCU` ile tanınır (yalnız simge; hız sınıfını değiştirmez). Aynı
 dosyada renkli hava simgeleri de vardır (`#h-…`, `js/240` `havaIk`).
+
+**Araç resimleri (v281, `js/622`, `gorsel/arac-1/`):** kullanıcının isteği görselliğin artması, hazır ve serbest lisanslı görsel varsa konmasıydı.
+Lisansı uyan hazır modeller birkaç araçtı ve tanınan yabancı araçlardı; 17 araç aynı görünüşte bu uygulama için modellendi
+(`kaynak/arac-model/`; biçimleme yardımcıları `mk.py` açık kaynaktan, lisansı içinde). Her aracın iki resmi vardır, hepsi uygulamanın kendi dosyasıdır:
+
+- `u-<ad>.webp` üstten, 40×72 (üç kat): `html/006`'daki çizim yerinde durur, resim inince simgenin içine konur; `<use href="#u-…">` kullanan her yer
+  kendiliğinden resme geçer. Yalnız ekranda gereken iner. Tuval SVG'nin içindeki resmi çizmediğinden `068` `tvCiz` resmin kendisini alır; not görseli ve
+  kart çizilmeden önce `aracResimBekle` beklenir (en çok 1,5 sn).
+- `y-<ad>.webp` çapraz, 3×2: listeler ve araç kartı (`aracGorsel`, `aracBas`). İnmezse yerine 620'deki siluet gelir, bir dakika sonra yeniden denenir.
+  Resmi olmayan sınıfta (yaya, iş makinesi, bilinmeyen tip) siluet kalır. Konum gönderen araç yokken konvoy ekranlarında üç araç durur (`aracBos`).
+- Ana ekranda, yola çıkmadan, güzergahın solunda binilecek araç durur (`#anaArac`, `anaAracYaz`); dokununca "Hangi araçtasınız?" açılır. Yalnız tipi
+  bilinen ve resmi olan araçta; uzun adlarda küçülür, 350 pikselden dar ekranda ve yolda görünmez.
+- Hizmet işçisi 34 resmi kurulumdan sonra arkada, yalnız eksikse indirir (`sw.js` `RESIM`); `gorsel/` altındaki listede olmayan dosyayı siler.
+- Resim değişince yeni numaralı klasöre konur (`arac-2`), `ARES.V` ile `sw.js` `RESIM` birlikte değişir; eskisi depodan silinir. Yeni araç: `modeller.py` ya
+  da `askeri.py` (model), `paketle.py` `BOY`, `620` (sınıf → ad), `html/006` (inene dek görünen çizim), `sw.js` `RESIM`. Nasıl üretildiği `uret.py`'nin başındadır.
+- Sınama: `aracim.mjs resim` (inen, inmeyen, yeniden denenen), `depo.mjs kurulum` (hepsi bağlantı yokken de gelir).
 
 ## Şarj ve hız (v248)
 

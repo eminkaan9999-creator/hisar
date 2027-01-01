@@ -2,6 +2,9 @@
 /* durum satırı: form altındaki ilerleme / hata yazısı; boşken yer kaplamaz */
 .hsp-durum{font-size:var(--y15);font-weight:600;line-height:1.4;color:var(--ton,var(--yazi-2))}
 .hsp-durum:empty{display:none}
+/* giriş sayfasının kapağı (v281): akşam yolda konvoy (kaynak/arac-model). Başlık gökyüzünde durur; klavye açılınca ve kısa ekranda kapak kalkar */
+@media (min-height:660px){:root:not(.klavyede) #ovHesap.kapakli>.sheet>.p-bas{align-items:flex-start;min-height:calc(var(--ga-ust) + min(28vh,236px));padding-top:calc(var(--ga-ust) + 10px);background:linear-gradient(#14294ae0,#14294a00 55%),url(gorsel/kapak-1.webp) 94% 70%/cover no-repeat #1b2b4a}}
+@media (min-height:660px) and (min-width:700px){:root:not(.klavyede) #ovHesap.kapakli>.sheet>.p-bas{min-height:min(40vh,420px)}}
 /* sekme rozeti (karar bekleyen başvuru) yazıya yapışmasın */
 .hsp-sekmeler>button>.rozet{margin-inline-start:var(--b2)}
 /* yönetim: özellik satırı, sağında kimin göreceği */

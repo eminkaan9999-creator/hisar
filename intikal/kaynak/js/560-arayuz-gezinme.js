@@ -833,7 +833,8 @@ function anaGuzYaz() {
   const b = $('anaGuz');
   if (!b) return;
   let ust = 'Hazır güzergah yok',
-    alt = 'Varış yerini arayın';
+    alt = 'Varış yerini arayın',
+    hazir = false;
   try {
     const d = $('anaYol').dataset.durum,
       yol = PTS && ORD.length > 1 ? intikalUclar(ORD.map(i => PTS[i])).join(' → ') : '';
@@ -852,6 +853,7 @@ function anaGuzYaz() {
       alt = (gzYarimMi() ? 'Yarım kalan: ' : gzGidildi() ? 'Son: ' : 'Başlanmayan: ') + yol;
     } else if (yol) {
       ust = yol;
+      hazir = d === 'basla';
       if (!R.length) alt = 'Güzergah hazırlanıyor…';
       else {
         const top = CUM[CUM.length - 1],
@@ -878,6 +880,9 @@ function anaGuzYaz() {
   yazIki($('agAd'), ok > 0 ? ust.slice(0, ok) : ust, ok > 0 ? ust.slice(ok) : '');
   yaz($('agAlt'), alt);
   sinifYaz(b, 'uzun', ust.length > 19);
+  try {
+    anaAracYaz(hazir); // 622
+  } catch (_) {}
   try {
     raporAdYaz(); // güzergah, yönü ya da durumu değişti: belgenin adı ("Çizelge" ya da "Rapor") ve açık çizelge (202)
     cizelgeTazele();

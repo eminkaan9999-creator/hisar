@@ -118,7 +118,7 @@ function anaAracOku(v) {
 }
 
 // ---- "Hangi araçtasınız?" penceresi ----
-const aracimSil = tip => '<span class="arac-sil">' + aracSVG(aracGorSinif(tip), 44) + '</span>';
+const aracimSil = tip => '<span class="arac-sil">' + aracGorsel(aracGorSinif(tip), tip, 60) + '</span>';
 function aracimSatir(a, secili) {
   const alt = [a.plaka ? a.tip : '', a.kom].filter(Boolean).join(' · ');
   return (

@@ -77,9 +77,9 @@ function aracSecAc() {
             (a, i) =>
               '<button type="button" class="satir sikisik" role="option" data-is="arac-sec" data-no="' +
               i +
-              '" aria-selected="false"><span class="satir-ik">' +
-              ik(aracTipIk(a.tip)) +
-              '</span><span class="satir-govde"><span class="satir-ad kes">' +
+              '" aria-selected="false">' +
+              aracBas(a.tip, '', aracTipIk(a.tip)) +
+              '<span class="satir-govde"><span class="satir-ad kes">' +
               esc(a.plaka) +
               '</span>' +
               (a.kom ? '<span class="satir-alt kes">' + esc(a.kom) + '</span>' : '') +
@@ -483,9 +483,9 @@ function aracKart() {
       '<section class="kart katilan ' +
       (bilinir ? 'gider ' : '') +
       (iTon === 'olumlu' ? (gonderiyor ? 'olumlu' : 'uyari') : iTon) +
-      '"><header class="kart-bas"><span class="satir-ik">' +
-      ik(aracTipIk(a.tip)) +
-      '</span><h3 class="kart-ad"><span class="kes-2">' +
+      '"><header class="kart-bas">' +
+      aracBas(a.tip, '', aracTipIk(a.tip)) +
+      '<h3 class="kart-ad"><span class="kes-2">' +
       esc(a.plaka || 'Araç') +
       '</span><small>Konvoydasınız · ' +
       aracYazi() +

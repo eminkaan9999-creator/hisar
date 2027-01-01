@@ -17,7 +17,7 @@
 //   · kapali   site kapanınca (depo gizlenince GitHub bütün adreslere 404 verir) uygulama telefondan açılır; gelmeyen parça "yok" ya da "inmiş"
 //              sayılmaz, site açılınca kendiliğinden iner (v263)
 //   · kurulum  hizmet işçisinin güncellemesi hiçbir şeyi beklemez: dosyaları geç inen telefonda yeni işçi hemen denetimi alır, açılış onu
-//              beklemez; dosyalar arkada yenilenir, eksik kalan sonraki açılışta tamamlanır
+//              beklemez; dosyalar arkada yenilenir, eksik kalan sonraki açılışta tamamlanır; araç resimleri bağlantı yokken de gelir (v281)
 //   · gecis    yeni sürüme geçerken beklemede kalan hizmet işçisi uygulama açıkken geçer, sonraki açılış ona takılmaz (v272)
 //   · bozuk    IndexedDB hiç açılamıyorsa parçalar eski düzendeki önbellekte saklanır, çevrimdışı harita yine açılır
 //
@@ -852,6 +852,24 @@ const BOLUM = {
           },
           ad
         );
+    // araç resimleri (v281): önceki klasörünki silinir, giriş kapağı kalır
+    const resimler = fs
+        .readdirSync(path.join(uygulamaKoku(arg('kok')), 'intikal', 'gorsel/arac-1'))
+        .map(a => 'gorsel/arac-1/' + a)
+        .sort(),
+      depodaki = () =>
+        sayfa(T, async () => {
+          const kok = new URL('.', location.href).href;
+          return (await (await caches.open('hisar-app-v1')).keys())
+            .map(k => k.url.slice(kok.length))
+            .filter(u => /^(gorsel|lib\/ocr)\//.test(u))
+            .sort();
+        });
+    await sayfa(T, async () => {
+      const c = await caches.open('hisar-app-v1');
+      for (const u of ['gorsel/arac-0/u-tank.webp', 'gorsel/kapak-1.webp', 'lib/ocr/tur.traineddata'])
+        await c.put(new URL(u, location.href).href, new Response('eski'));
+    });
     Object.assign(D, { yeni: true, gecik: 5000 });
     const ms = await sayfa(
       T,
@@ -869,6 +887,13 @@ const BOLUM = {
       await bekle(async () => (await oku('a-tabur.webp')) === 'yeni görsel', { zamanAsimi: 30000, aralik: 400 }).catch(() => false),
       String(await oku('a-tabur.webp'))
     );
+    const beklenen = resimler.concat('gorsel/kapak-1.webp').sort().join();
+    yaz(
+      'kurulum: bütün araç resimleri arkada iner, önceki klasörünki ve yazı okumanın eski verisi silinir, giriş kapağı kalır',
+      resimler.length === 34 &&
+        (await bekle(async () => (await depodaki()).join() === beklenen, { zamanAsimi: 30000, aralik: 400 }).catch(() => false)),
+      resimler.length + ' resim · ' + (await depodaki()).length + ' kayıt'
+    );
     D.gecik = 0;
     await sayfa(T, async () => (await caches.open('hisar-app-v1')).delete(new URL('lib/images/layers-2x.png', location.href).href)); // açılışta kullanılmayan dosya
     await T.git('');
@@ -882,6 +907,17 @@ const BOLUM = {
       'kurulum: güncellemeden sonra bağlantı yokken açılır',
       await bekle(() => sayfa(T, () => !!window.__hazir), { zamanAsimi: 10000 }).catch(() => false)
     );
+    const en = await sayfa(
+      T,
+      () =>
+        new Promise(coz => {
+          const i = new Image();
+          i.onload = () => coz(i.naturalWidth);
+          i.onerror = () => coz(0);
+          i.src = 'gorsel/arac-1/y-tank.webp';
+        })
+    );
+    yaz('kurulum: bağlantı yokken araç resmi telefondan gelir', en === 324, en + ' px');
     await T.context.setOffline(false);
     hatasiz(T, 'kurulum');
     await T.kapat();

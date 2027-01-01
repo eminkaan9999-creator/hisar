@@ -8,6 +8,8 @@
 //   tek     notta tek araç (ya da hiç araç) varsa sorulmaz
 //   katilan konvoya katılıp daha konum gönderemeden kapanan uygulama yeniden açılınca konvoyda kalır (önceki intikalden kalan kayda bakılmaz)
 //   ileri   saati ileri bir telefonda kurulan intikalde (kimliği gelecekte) konvoydaki araçlar listeden düşmez
+//   resim   araçların resimleri (v281, js/622): haritada üstten, listelerde çapraz görünüş, uygulamanın kendi dosyasından; bir kez iner.
+//           İnmezse haritada çizim, listede siluet durur; hata çıkmaz, sonra yeniden denenir
 // Koş: node sinama/akis/aracim.mjs [--bolum=sor,kapat]
 import {
   dunyaKur,
@@ -16,6 +18,7 @@ import {
   hazirHesap,
   kurulumUret,
   anaEkran,
+  dokun,
   intikalBaslat,
   satirCoz,
   bekle,
@@ -299,6 +302,101 @@ await bolum(
   'saati ileri telefonda kurulan intikalde araçlar listede durur'
 );
 
+await bolum(
+  'resim',
+  async () => {
+    const KIRPI = { plaka: '06 KRP 118', tip: 'Kirpi', kom: 'Tnk.Asb. Veli ÖRNEK', tel: '' },
+      d = await kur([TRANSIT, KIRPI, { ...BINEK, tip: 'Forklift' }]),
+      say = ad => d.site.kayit.filter(u => u.includes('/gorsel/') && u.includes(ad)).length,
+      // simgesinin içinde resim var mı, listedeki resimler ve siluetler
+      sembol = (t, ad) =>
+        t.page.evaluate(a => (document.querySelector('#u-' + a + ' image') || { getAttribute: () => '' }).getAttribute('href'), ad),
+      liste = t =>
+        t.page.evaluate(() =>
+          [...document.querySelectorAll('#ovAracim [data-is="sec"]')].map(x => {
+            const r = x.querySelector('.arac-sil > img');
+            return r
+              ? r.complete
+                ? r.naturalWidth + '×' + r.naturalHeight
+                : 'iniyor'
+              : x.querySelector('.arac-sil > svg')
+                ? 'siluet'
+                : 'yok';
+          })
+        );
+    const A = await d.ac('A', { depo: { it_aracimSor: '*' } });
+    await anaEkran(A);
+    // ana ekranda güzergahın solunda binilecek araç durur; dokununca değişir, yola çıkınca kalkar
+    const evde = () =>
+      A.page.evaluate(() => {
+        const b = document.getElementById('anaArac'),
+          r = b.querySelector('img');
+        return b.offsetWidth ? (r ? r.dataset.ad + (r.complete && r.naturalWidth ? '' : ' iniyor') : 'siluet') : '';
+      });
+    await bekle(async () => (await evde()) === 'panelvan', { aciklama: 'ana ekranda binilecek aracın resmi' });
+    await resim(A, 'aracim-ana');
+    await dokun(A, '#anaArac');
+    await A.page.waitForSelector('#ovAracim.open');
+    await A.page.click('#ovAracim [data-no="1"]');
+    await bekle(async () => (await evde()) === 'zirhli', { aciklama: 'seçilen aracın resmi ana ekrana gelmeli' });
+    await dokun(A, '#anaArac');
+    await A.page.waitForSelector('#ovAracim.open');
+    await A.page.click('#ovAracim [data-no="0"]');
+    await bekle(async () => (await evde()) === 'panelvan', { aciklama: 'ilk araca dönüş' });
+    await intikalBaslat(A);
+    dogrula((await evde()) === '', 'yolda ana ekranın araç resmi kalkmalı');
+    await A.konumAyarla(d.bas[0] - 0.001, d.bas[1] - 0.002, { hiz: 12, dogruluk: 6 });
+    await cizimBekle(A, 'u-panelvan', 'kendi aracı haritada ve hatta görünmeli');
+    await bekle(async () => (await sembol(A, 'panelvan')) === 'gorsel/arac-1/u-panelvan.webp', {
+      aciklama: 'haritadaki araç resme geçmeli'
+    });
+    dogrula(
+      !say('-tank') && !say('-araba'),
+      'kullanılmayan araçların resmi istenmemeli: ' + d.site.kayit.filter(u => u.includes('/gorsel/'))
+    );
+    await A.page.evaluate(() => aracimAc());
+    await bekle(async () => (await liste(A)).join() === '324×216,324×216,siluet', { aciklama: 'listede araçların resmi' }).catch(
+      async e => {
+        throw new Error(e.message + ' → ' + (await liste(A)));
+      }
+    );
+    await resim(A, 'aracim-resim');
+    await pencereKapat(A, 'ovAracim');
+    // paylaşılan görselden önce planın öbür araçlarının üstten resmi de iner
+    await A.page.evaluate(() => aracResimBekle());
+    dogrula((await sembol(A, 'zirhli')) === 'gorsel/arac-1/u-zirhli.webp', 'planın zırhlı aracının resmi görsel için inmeli');
+    dogrula(say('u-panelvan') === 1, 'resim bir kez istenmeli: ' + say('u-panelvan'));
+    // resimlerin inmediği telefon
+    let kapali = true;
+    const B = await d.ac('B', { profil: KISILER.bolukKomutani, depo: { it_aracimSor: '*' }, ac: false });
+    await B.page.route('**/gorsel/**', r => (kapali ? r.fulfill({ status: 404, body: 'yok' }) : r.fallback()));
+    await B.git('');
+    await anaEkran(B);
+    await B.page.evaluate(() => aracimAc());
+    await bekle(async () => (await liste(B)).join() === 'siluet,siluet,siluet', { aciklama: 'resim inmeyince siluet' }).catch(async e => {
+      throw new Error(e.message + ' → ' + (await liste(B)));
+    });
+    await B.page.evaluate(() => aracResimBekle());
+    dogrula(!(await sembol(B, 'panelvan')), 'resim inmeyince haritada çizim durmalı');
+    await pencereKapat(B, 'ovAracim');
+    // bir dakika sonra, yeniden gerekince denenir
+    kapali = false;
+    await B.page.evaluate(() => {
+      const s = Date.now;
+      Date.now = () => s() + 61000;
+    });
+    await B.page.evaluate(() => (aracimAc(), aracResimBekle()));
+    await bekle(async () => (await liste(B)).join() === '324×216,324×216,siluet' && !!(await sembol(B, 'panelvan')), {
+      aciklama: 'bağlantı düzelince resimler gelmeli'
+    });
+    hataYok(A);
+    dogrula(!B.hatalar().filter(h => !/404|Failed to load/.test(h)).length, 'B sayfa hatası: ' + B.hatalar().join(' | '));
+    await A.context.close();
+    await B.context.close();
+  },
+  'haritada ve listelerde araçların resmi; inmezse çizim ve siluet, sonra yeniden denenir'
+);
+
 await tarayici.close();
-console.log(process.exitCode ? '✗ aracım sınaması kaldı' : '✓ aracım sınaması geçti (' + gecen + '/' + (SECILEN.length || 7) + ')');
+console.log(process.exitCode ? '✗ aracım sınaması kaldı' : '✓ aracım sınaması geçti (' + gecen + '/' + (SECILEN.length || 8) + ')');
 process.exit(process.exitCode || 0);

@@ -277,6 +277,42 @@ body.evk .ana-sira {
   height: 142px;
   padding: 8px max(20px, var(--ga-sag)) 16px max(20px, var(--ga-sol));
 }
+/* binilecek araç (622): güzergahın solunda durur, yazı yanından başlar; dar ekranda yer adlara kalır */
+.ana-arac {
+  display: none;
+}
+@media (min-width: 350px) {
+  body.evk .ana-arac:not([hidden]) {
+    position: absolute;
+    top: 8px;
+    left: max(14px, calc(var(--ga-sol) - 6px));
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 88px;
+    height: 56px;
+  }
+  body.evk .ana-arac:not([hidden]) + .ana-guz {
+    padding-left: 92px;
+  }
+  /* uzun adlarda resim küçülür, yer adlara kalır */
+  body.evk .ana-arac:has(+ .uzun) {
+    width: 68px;
+  }
+  body.evk .ana-arac:has(+ .uzun) > .arac-res {
+    width: 66px;
+    height: 44px;
+  }
+  body.evk .ana-arac:not([hidden]) + .ana-guz.uzun {
+    padding-left: 70px;
+  }
+  body.evk .ana-arac:not([hidden]) + .ana-guz.uzun > b {
+    font-size: 16px;
+  }
+  body.evk .ana-arac:active {
+    opacity: 0.6;
+  }
+}
 /* güzergahın yanındaki çöp kutusu (155): satırın sağ ucunda durur, yazı altına girmez */
 body.ev .ana-guz-sil:not([hidden]) {
   position: absolute;

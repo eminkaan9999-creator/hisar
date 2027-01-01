@@ -488,8 +488,13 @@ await bolum(
     const s1 = await serit(t);
     // gecenin sonu, araç konakladığı yerden ayrılınca yazılır
     await ilerlet(t);
-    const K1 = await geceler();
-    dogrula(K1.length === 1 && K1[0].bit - K1[0].ts > 6 * 3600e3 && /^Saat 08\./.test(s1), 'planlı gece: ' + s1 + ' ' + JSON.stringify(K1));
+    const K1 = await geceler(),
+      g = K1[0] || {};
+    // kalkış, varıştan en az bir saat sonraki ilk 08.00'dir: gecenin süresi sınamanın koştuğu saate göre değişir
+    dogrula(
+      K1.length === 1 && g.kalk - g.ts >= 3600e3 && g.bit >= g.kalk && g.bit - g.kalk < 30 * 60000 && /^Saat 08\./.test(s1),
+      'planlı gece: ' + s1 + ' ' + JSON.stringify(K1)
+    );
     // yolda karar verilen gece
     await mola(true);
     await ilerlet(t);

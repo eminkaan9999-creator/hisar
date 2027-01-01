@@ -27,6 +27,25 @@ const STATIK = [
   // rapor PDF'i (js/200): internetsiz telefonda da ilk paylaşmada hazır olsun (v274)
   'lib/jspdf-2.5.1.umd.min.js'
 ];
+// Araçların resimleri (js/622). Yenilenen resim yeni klasöre konur: telefonda duran bir daha istenmez (v281)
+const KAPAK = 'gorsel/kapak-1.webp'; // giriş sayfasının kapağı (css/70): görüldüğünde iner, saklanır
+const RESIM = [
+  'panelvan',
+  'minibus',
+  'ambulans',
+  'otobus',
+  'kamyonet',
+  'pikap',
+  'arazi',
+  'araba',
+  'kamyon',
+  'tanker',
+  'cekici',
+  'unimog',
+  'kurtarici'
+]
+  .concat('zirhli', 'zpt', 'tank', 'topcu')
+  .reduce((l, a) => l.concat('gorsel/arac-1/u-' + a + '.webp', 'gorsel/arac-1/y-' + a + '.webp'), []);
 const bekle = ms => new Promise(z => setTimeout(z, ms));
 // Uygulamanın bu işçiye bıraktığı kayıt (js/015 snBildDepo): 'k' bildirimleri açan anahtar, 'kapali' kapalı intikal açık
 const isciKaydi = ad =>
@@ -156,27 +175,31 @@ async function temizle() {
     const guncel = new Set(STATIK.map(x => KAPSAM + x)),
       yollar = new Set(STATIK.map(x => x.split('?')[0]));
     for (const k of await c.keys()) {
-      const u = k.url;
+      const u = k.url,
+        kisa = u.slice(KAPSAM.length);
+      // eski klasörün resimleri; yazı okumanın sıkıştırılmamış eski dil verisi (v281, 4,5 MB)
+      if ((kisa.startsWith('gorsel/') && kisa !== KAPAK && !RESIM.includes(kisa)) || kisa === 'lib/ocr/tur.traineddata') await c.delete(k);
       if (u === ANAH || guncel.has(u) || u.indexOf('?') < 0) continue;
-      const kisa = u.slice(KAPSAM.length);
       // dış haritanın stil dosyaları artık yok (v276)
       if (/^harita\/(gunduz|gece)\.json/.test(kisa) || (yollar.has(kisa.split('?')[0]) && !html.includes(kisa))) await c.delete(k);
     }
   } catch (_) {}
 }
 
-// Uygulamanın dosyalarını (görseller, çizim kitaplığı, stiller) önbelleğe alır; yalnız olmayanları ya da hepsini
+// Uygulamanın dosyalarını (görseller, çizim kitaplığı, stiller) önbelleğe alır; yalnız olmayanları ya da hepsini (resimlerin yalnız olmayanını)
 async function statikAl(hepsi) {
   const c = await caches.open(APP_CACHE),
-    olan = new Set(hepsi ? [] : (await c.keys()).map(k => k.url));
+    olan = new Set((await c.keys()).map(k => k.url));
   await Promise.all(
-    STATIK.filter(x => !olan.has(KAPSAM + x)).map(x =>
-      fetch(KAPSAM + x, { cache: 'no-cache' })
-        .then(r => {
-          if (r.ok) return c.put(KAPSAM + x, r);
-        })
-        .catch(() => {})
-    )
+    STATIK.filter(x => hepsi || !olan.has(KAPSAM + x))
+      .concat(RESIM.filter(x => !olan.has(KAPSAM + x)))
+      .map(x =>
+        fetch(KAPSAM + x, { cache: 'no-cache' })
+          .then(r => {
+            if (r.ok) return c.put(KAPSAM + x, r);
+          })
+          .catch(() => {})
+      )
   );
 }
 // Yayındaki sürüm önbellektekinden yeni mi. Telefondaki sürüm önbellekten okunur: sayfaya verilmiş yanıtın gövdesi bir daha okunamaz
@@ -882,4 +905,4 @@ self.addEventListener('fetch', e => {
   // kapalı intikalde (ya da açık olup olmadığı daha okunmadıysa) karşılanmayan istek tarayıcıya bırakılmaz: yukarıdaki fetch'ten geçer
   if (!karsila(e) && KAPALI !== false) e.respondWith(self.fetch(e.request).catch(() => Response.error()));
 });
-// sürüm: 280
+// sürüm: 281

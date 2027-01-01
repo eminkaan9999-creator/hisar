@@ -145,24 +145,24 @@ body.navG .arac-isaret.hrt-arac > i > .ik {
   stroke: none;
 }
 .arac-isaret.kusb > i {
-  top: -24px;
-  left: -13px;
-  width: 26px;
-  height: 47px;
+  top: -27px;
+  left: -15px;
+  width: 30px;
+  height: 54px;
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
 }
 .arac-isaret.kusb > i > svg {
-  width: 26px;
-  height: 47px;
+  width: 30px;
+  height: 54px;
   fill: #000;
   stroke: none;
   transform: rotate(var(--yon, 0deg));
 }
 .arac-isaret.kusb > .arac-plaka {
-  top: 27px;
+  top: 29px;
 }
 .arac-isaret.kusb.secili > i::before {
   content: '';
@@ -176,10 +176,10 @@ body.navG .arac-isaret.hrt-arac > i > .ik {
 }
 /* bu telefonun izlediği konvoy: açık bir halkanın içinde, daha büyük */
 .arac-isaret.hrt-arac.ustten > i {
-  top: -30px;
-  left: -30px;
-  width: 60px;
-  height: 60px;
+  top: -35px;
+  left: -35px;
+  width: 70px;
+  height: 70px;
   border: 2px solid rgba(255, 255, 255, 0.9);
   border-radius: 50%;
   background: rgba(31, 106, 72, 0.4);
@@ -189,10 +189,10 @@ body.navG .arac-isaret.hrt-arac > i > .ik {
 }
 .arac-isaret.hrt-arac > .arac-ust {
   position: absolute;
-  top: -27px;
-  left: -15px;
-  width: 30px;
-  height: 54px;
+  top: -36px;
+  left: -20px;
+  width: 40px;
+  height: 72px;
   transition: transform var(--sure-3) var(--egri);
 }
 body.navG .arac-isaret.hrt-arac > .arac-ust {

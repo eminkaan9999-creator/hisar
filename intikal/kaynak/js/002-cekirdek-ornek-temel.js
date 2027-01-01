@@ -41,6 +41,9 @@ function ornekKopya(D, L) {
     D.it_yon = '"G"';
   }
   c.i = {};
+  // notta araç yoksa örnek araç otobüstür (js/531; tipi bilinmeyen aracın hız sınıfı da budur): haritada, listelerde resmiyle görünsün
+  if (!D.it_arac && !D.it_aracim && !((c.n && c.n.arac) || []).some(a => a && (a.plaka || a.tip || a.kom)))
+    D.it_aracim = JSON.stringify({ i: -1, p: '', t: 'Otobüs', im: '', an: 1 });
   if (c.n) c.n.tG = c.n.tD = '';
   if (c.sb) c.sb.tG = c.sb.tD = '';
   D.it_cfg = JSON.stringify(c);

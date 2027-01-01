@@ -23,8 +23,7 @@ function frOkuyucu() {
       FRT.w = await Tesseract.createWorker('tur', 1, {
         workerPath: tam('worker.min.js'),
         corePath: tam(''),
-        langPath: tam(''),
-        gzip: false,
+        langPath: tam(''), // tur.traineddata.gz: çalışan kendisi açar
         workerBlobURL: false
       });
       return FRT.w;

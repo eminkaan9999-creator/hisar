@@ -6,6 +6,8 @@ function tvSimge(id) {
   if (TV.S[id]) return TV.S[id];
   const s = document.getElementById(id);
   if (!s) return null;
+  const es = s.firstElementChild;
+  if (es && es.tagName.toLowerCase() === 'use') return (TV.S[id] = tvSimge(es.getAttribute('href').slice(1))); // başka simgeyi gösterir (html/006 u-unimog…)
   const vb = (s.getAttribute('viewBox') || '0 0 24 24').split(/[\s,]+/).map(Number),
     ns = 'http://www.w3.org/2000/svg',
     svg = document.createElementNS(ns, 'svg'),
@@ -79,9 +81,19 @@ function tvGecis(g, url, bb) {
 /* Simgeyi çizer: orta noktası (x, y), boy (yükseklik). o: {renk: çizgi simgenin rengi, kal: çizgi kalınlığı (simge ölçüsünde), don: dönüş
    (derece, saat yönünde), golge: gölge rengi}. Simge yoksa false */
 function tvCiz(g, id, x, y, boy, o) {
+  o = o || {};
+  const res = /^u-/.test(id) && ARES.u[id.slice(2)]; // aracın inmiş resmi (622)
+  if (res && res.r) {
+    const en = (boy * 40) / 72;
+    g.save();
+    g.translate(x, y);
+    if (o.don) g.rotate((o.don * Math.PI) / 180);
+    g.drawImage(res.r, -en / 2, -boy / 2, en, boy);
+    g.restore();
+    return true;
+  }
   const s = tvSimge(id);
   if (!s) return false;
-  o = o || {};
   const [vx, vy, vw, vh] = s.vb,
     k = boy / vh,
     ust = !id.startsWith('i-'); // kendi renkleri olan simge (araç, hava)

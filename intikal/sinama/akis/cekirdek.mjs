@@ -1065,12 +1065,13 @@ const BOLUMLER = {
         // bilgi notunun fotoğrafı da eski konuma "şimdi" demez
         foto: (V => [V.durumEk, ...V.G.map(g => g[2]), ...V.N.map(n => n.saat)].join(' | '))(gorselVeri())
       }));
+      // gece yarısı araya girdiyse saatin önünde günü de yazar: ekranda "dün 23.52", belgede "1 Oca 23.52" (000 saatGun)
       dogrula(
-        /^Konum yok \| Son konum \d\d\.\d\d · 1\d dk önce$/.test(k.bant) &&
+        /^Konum yok \| Son konum (dün )?\d\d\.\d\d · 1\d dk önce$/.test(k.bant) &&
           !/şimdi|~/.test(k.cubuk) &&
           !k.gorunen.length &&
           k.kirpik < 1 &&
-          /^Son konum \d\d\.\d\d \| – \| – \| /.test(k.foto) &&
+          /^Son konum (\d+ \p{Lu}\p{Ll}+ )?\d\d\.\d\d \| – \| – \| /u.test(k.foto) &&
           !/şimdi|~|km\/sa/.test(k.foto),
         'konum kesilince ekranda yazanlar: ' + JSON.stringify(k)
       );

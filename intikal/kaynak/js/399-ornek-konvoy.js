@@ -14,7 +14,7 @@ const ORK = {
   durD: 0,
   haber: 0
 };
-const ORK_TIP = ['Otobüs', 'Kamyon', 'Transit', 'Kamyonet'],
+const ORK_TIP = ['Kirpi', 'Kamyon', 'Ambulans', 'Kamyonet'],
   ORK_ARA = 14; // dururken iki araç arası (m)
 // Gidilen yolun x. metresindeki yer ve yön: [enlem, boylam, uyulan hız, yön]
 function orkYer(x) {

@@ -100,7 +100,7 @@ function yeniSurumHazir(y) {
   });
 }
 function surumBak() {
-  if (document.hidden || Date.now() - GUNCEL.sonBakis < 30000) return;
+  if (ORNEK || document.hidden || Date.now() - GUNCEL.sonBakis < 30000) return; // örnek sürüş (398) güncellemeyle bölünmez
   GUNCEL.sonBakis = Date.now();
   surumSor().then(y => {
     if (y > SURUM) yeniSurumHazir(y);
@@ -190,6 +190,7 @@ $('ysHazir').addEventListener('click', e => {
 });
 // Menü → Uygulamayı güncelle: yeni sürüm varsa indirip açar; yoksa güncel olduğunu söyler
 $('bGuncel').addEventListener('click', async () => {
+  if (ornekteyse()) return;
   toast('Güncelleme denetleniyor…');
   const y = await surumSor();
   if (!y) {

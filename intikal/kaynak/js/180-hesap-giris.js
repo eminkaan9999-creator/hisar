@@ -632,6 +632,7 @@ async function paylasimBitir(bekle, yazi) {
 /* Hesaptan çıkar: onay alır, süren paylaşımı bitirir, telefondaki bütün bilgileri siler (564); uygulama giriş ekranıyla açılır. v271'e dek yalnız
    hesap kayıtları siliniyordu: güzergah, mesajlar, notlar ve grubun anahtarı çıkış yapılmış telefonda duruyordu */
 async function hesapCikis() {
+  if (ornekteyse()) return;
   const h = store.get('it_hesap');
   if (!h || !h.c) return hesapAc();
   const suren =

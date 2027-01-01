@@ -7,6 +7,8 @@
    depomuzdan bir kez iner. Bunu tarayıcının kendi engeli (CSP) ve istek bekçisi sağlar; kapatılamaz. Eski veri sunucusuna yalnız kendi
    sunucumuza geçilene dek izin verilir (js/015, it_sunucu).
    KAPALI İNTİKAL (it_kapali, js/016): hiçbir yere istek çıkmaz, dosyalar telefondan okunur.
+   ÖRNEK SÜRÜŞ (sessionStorage it_ornek, js/002; 10 dakikadır çalışmıyorsa bitmiştir): veri sunucularına istek çıkmaz, uygulamanın kendi
+   dosyaları iner.
    BEKCI: bu açılışta nereye kaç istek gitti, kaç deneme engellendi ("Bilgi güvenliği" ekranı gösterir).
    Yalnız sınama için: window.__GUV_KAPALI önceden verilirse dış dünyanın taklidine izin verilir */
 window.GUV=!window.__GUV_KAPALI;
@@ -14,11 +16,12 @@ window.BEKCI={giden:{},engel:{},csp:false};
 (function(){
   var al=function(a){try{return localStorage.getItem(a)}catch(_){return null}},kok=document.documentElement;
   window.KAPALI=al('it_kapali')==='1';
+  try{var orn=JSON.parse(sessionStorage.getItem('it_ornek')||'null');window.ORNEK=orn&&Math.abs(Date.now()-orn.t)<6e5?orn:null;if(orn&&!window.ORNEK)sessionStorage.removeItem('it_ornek')}catch(_){window.ORNEK=null}
   if(window.GUV)kok.classList.add('guv');
   if(window.KAPALI)kok.classList.add('kapali-intikal');
-  if(!window.GUV&&!window.KAPALI)return;
-  var API='https://depo.hisar2024.com/intikal/api/',
-    ESKI=al('it_sunucu')==='1'?'':'https://tigavkeugtybmdtgzfhi.supabase.co/',
+  if(!window.GUV&&!window.KAPALI&&!window.ORNEK)return;
+  var API=window.ORNEK?'':'https://depo.hisar2024.com/intikal/api/',
+    ESKI=window.ORNEK||al('it_sunucu')==='1'?'':'https://tigavkeugtybmdtgzfhi.supabase.co/',
     SES='https://raw.githubusercontent.com/eminkaan9999-creator/hisar/',
     izin=window.KAPALI?'':" 'self' "+API+' '+ESKI;
   try{var csp=document.createElement('meta');csp.httpEquiv='Content-Security-Policy';
@@ -26,8 +29,8 @@ window.BEKCI={giden:{},engel:{},csp:false};
     document.head.appendChild(csp);BEKCI.csp=true}catch(_){}
   var adres=function(u){try{return new URL(u,location.href)}catch(_){return null}},
     say=function(d,x){var h=x?x.host||x.protocol:'?';d[h]=(d[h]||0)+1},
-    izinli=function(x){if(!x)return false;if(x.protocol==='data:'||x.protocol==='blob:')return true;if(window.KAPALI)return false;
-      return x.origin===location.origin||x.href.indexOf(API)===0||(!!ESKI&&x.href.indexOf(ESKI)===0&&!/\/functions\/v1\/(hava|osm|asistan|izci)(\?|$)/.test(x.pathname))||(!!SES&&x.href.indexOf(SES)===0)},
+    izinli=function(x){if(!x)return false;if(x.protocol==='data:'||x.protocol==='blob:')return true;if(window.KAPALI||(window.ORNEK&&/\/intikal\/api\//.test(x.pathname)))return false;
+      return x.origin===location.origin||(!!API&&x.href.indexOf(API)===0)||(!!ESKI&&x.href.indexOf(ESKI)===0&&!/\/functions\/v1\/(hava|osm|asistan|izci)(\?|$)/.test(x.pathname))||(!!SES&&x.href.indexOf(SES)===0)},
     of=window.fetch&&window.fetch.bind(window);
   if(of)window.fetch=function(i,o){var x=adres(typeof i==='string'?i:(i&&i.url)||String(i));
     if(izinli(x)){if(/^http/.test(x.protocol))say(BEKCI.giden,x);return of(i,o)}
@@ -35,7 +38,7 @@ window.BEKCI={giden:{},engel:{},csp:false};
     say(BEKCI.engel,x);return Promise.reject(new TypeError(window.KAPALI?'Kapalı intikal: bağlantı kapalı':'Dış bağlantı kapalı'))};
   try{var sb=navigator.sendBeacon&&navigator.sendBeacon.bind(navigator);if(sb)navigator.sendBeacon=function(u,d){return izinli(adres(u))?sb(u,d):false}}catch(_){}
   document.addEventListener('securitypolicyviolation',function(e){say(BEKCI.engel,adres(e.blockedURI))});
-  if(!window.KAPALI){var b=ESKI||API;if(b.indexOf(location.origin)!==0){var l=document.createElement('link');l.rel='preconnect';l.href=b;l.crossOrigin='';document.head.appendChild(l)}}
+  if(!window.KAPALI){var b=ESKI||API;if(b&&b.indexOf(location.origin)!==0){var l=document.createElement('link');l.rel='preconnect';l.href=b;l.crossOrigin='';document.head.appendChild(l)}}
 })();
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">

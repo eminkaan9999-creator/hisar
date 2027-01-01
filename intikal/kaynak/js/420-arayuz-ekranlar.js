@@ -106,8 +106,14 @@ function plListe() {
     kay = PL.L.filter(p => !plOtoMu(p));
   if (kay.length || !bit.length || PL.durum === 'hata')
     h.push('<div class="bolum-bas"><h3>Kayıtlı planlar</h3><span class="dipnot">' + (kay.length || '') + '</span></div>');
-  if (PL.durum === 'hata' && KAPALI)
-    h.push('<div class="bildiri">' + ik('kilit') + '<div>Kapalı intikalde kayıtlı planlar görünmez.</div></div>');
+  if (PL.durum === 'hata' && PAYSIZ)
+    h.push(
+      '<div class="bildiri">' +
+        ik('kilit') +
+        '<div>' +
+        (ORNEK ? 'Örnek sürüşte' : 'Kapalı intikalde') +
+        ' kayıtlı planlar görünmez.</div></div>'
+    );
   else if (PL.durum === 'hata')
     h.push(
       '<div class="bildiri uyari">' +
@@ -734,9 +740,9 @@ const PL_IS = {
     p.n.forEach(x => (x.ad = String(x.ad || '').trim()));
     p.oto = 0; // elle kaydedildi: bir ay sonra kendiliğinden silinmez (410)
     if ($('plAd')) $('plAd').value = p.ad;
-    if (KAPALI) {
+    if (PAYSIZ) {
       plTaslakSakla(p);
-      toast('Kapalı intikal açık: plan bu telefonda taslak olarak durur');
+      toast(ORNEK ? 'Örnek sürüş açık: plan kaydedilmez' : 'Kapalı intikal açık: plan bu telefonda taslak olarak durur');
       return;
     }
     b.disabled = true;

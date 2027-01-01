@@ -30,7 +30,6 @@ function gzBosalt(o) {
   DZ.kirli = false;
   if (pencereAcikMi('ovDz')) pencereKapat('ovDz');
   if (CS.izle && !izlemeSurer()) izlemeBit(); // konvoya katılmış araç ve tek aracı izleyen telefon izlemeyi sürdürür (560)
-  simKapat();
   const iid = o ? gzIid(o.n || {}) : gzIid(),
     ust = o || !GZ.silinen ? 0 : gzIid(GZ.silinen.n || {}), // bundan sonra kurulan intikal de silinmişti
     sid = o ? +(o.n || {}).sid || 0 : ust > iid ? iid || 1 : 0,

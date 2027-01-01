@@ -50,7 +50,7 @@ const ucHayirMi = () => {
   return Array.isArray(h) && h[0] === ucVaris() && Date.now() - h[1] < UC_SURE;
 };
 // Bu telefonda süren iş yok, yüklü güzergaha "Yola çık" denebilir. Davetle gelip aracını daha seçmemiş sürücü konvoyu yürüten değildir
-const ucUygun = () => RC.ilk === 0 && !aracRol() && anaYolDurum() === 'basla' && WPD.length > 1 && !varisVar() && !$('simOn').checked;
+const ucUygun = () => RC.ilk === 0 && !aracRol() && anaYolDurum() === 'basla' && WPD.length > 1 && !varisVar() && !ORNEK;
 
 // ---- Ön iz ----
 function onIz() {
@@ -253,7 +253,7 @@ async function ucBak(ll, dog) {
   // başka telefon yürütüyor mu (en çok dakikada bir); yanıt alınamıyorsa 5 dakika beklenir
   if (an - UC.sor >= 60000) {
     UC.sor = an;
-    const b = KAPALI ? null : await cikisBaskaYurutuyor(true);
+    const b = PAYSIZ ? null : await cikisBaskaYurutuyor(true);
     UC.baska = b ? 1 : 0;
     UC.bos = b === undefined ? UC.bos || an : 0;
     if (b) return ucKapat();

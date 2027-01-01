@@ -23,6 +23,9 @@
   --kn: #5fd0c5;
   --kr: linear-gradient(160deg, #35b8ab, #0f8279);
 }
+[data-is='hizli'] {
+  --kr: linear-gradient(160deg, #3aa673, #1d7a50);
+}
 [data-is='konak'] {
   --kr: linear-gradient(160deg, #7a72e0, #4b43b4);
 }
@@ -32,7 +35,8 @@
 [data-is='yt'] {
   --kr: linear-gradient(160deg, #5ab1e8, #2581bd);
 }
-[data-is='rapor'] {
+[data-is='rapor'],
+#anaRapor {
   --kr: linear-gradient(160deg, #7b8aa3, #4f5d75);
 }
 [data-is='katil'] {

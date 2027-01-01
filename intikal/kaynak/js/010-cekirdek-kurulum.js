@@ -17,8 +17,8 @@ if (store.get('it_temizle') === 1) {
   store.set('it_temizle', 2); // kalan: haritanın ayrıntısı, geçmiş, mesaj depoları (564 sonunda)
 }
 let CFG = store.get('it_cfg');
-if (KAPALI && CFG && CFG.c) {
-  window.KAPALI_C = CFG.c; // kapalı intikal (016): paylaşım bölümü saklı durur, uygulama paylaşımsız kurulum gibi çalışır
+if (PAYSIZ && CFG && CFG.c) {
+  window.KAPALI_C = CFG.c; // kapalı intikal (016), örnek sürüş (002): paylaşım bölümü saklı durur, uygulama paylaşımsız kurulum gibi çalışır
   delete CFG.c;
 }
 const telDuzelt = c => {

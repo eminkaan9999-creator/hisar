@@ -409,7 +409,9 @@ const agAra = (sik, seyrek) => () => (Date.now() - AG.dokT > 120000 && !surenIs(
    "konum kesildi" sınırlarının (30–40 sn) altındadır: duran araç da güncel görünür.
    Eski konum: iPhone, izleme açılınca önce son bildiği (dakikalar, saatler önceki) konumu verir. Dururken o konum sayılmaz, tazesi beklenir:
    yoksa kalkan araç haritada durduğu yerde kalır. Yaş, telefon saatinin sapmasına göre ölçülür (KNM.fark: görülen en küçük yaş).
-   KNM.kurT: izlemenin son kurulduğu an (130 bekçisi, konumu daha gelmemiş izlemeyi erken yeniden kurmaz: GPS baştan başlar). */
+   KNM.kurT: izlemenin son kurulduğu an (130 bekçisi, konumu daha gelmemiş izlemeyi erken yeniden kurmaz: GPS baştan başlar).
+   Örnek sürüşte (398) izleme hiç bırakılmaz: saat hızla ileri alınırken uygulama sıradaki konumu beklemede kalıyor, moladan kalkan aracı
+   görmüyordu. */
 const KNM = { L: new Map(), no: 0, w: null, capa: null, dinlen: false, zt: 0, bos: 0, fark: Infinity, kurT: 0, sap: 0, onceki: null },
   KN_DUR = 120000,
   KN_ARA = 15000,
@@ -477,7 +479,7 @@ function knGeldi(p) {
     else if (!c || p.coords.speed > 1.5 || hav(c.ll, ll) > Math.max(35, Math.min(acc, 120) * 1.3)) {
       KNM.capa = { ll, t: an };
       if (KNM.dinlen) knKur();
-    } else if (!KNM.dinlen && KNM.w != null && an - c.t > KN_DUR) {
+    } else if (!ORNEK && !KNM.dinlen && KNM.w != null && an - c.t > KN_DUR) {
       KNM.dinlen = true;
       knBirak();
     }

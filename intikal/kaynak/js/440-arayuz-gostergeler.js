@@ -22,6 +22,7 @@ let bantIzle = () => {}; // sonradan kurulan bandı da izletir
       uy += b.offsetHeight;
       alt = Math.max(alt, b.offsetTop + b.offsetHeight);
     });
+    if (ORNEK) $('toast').style.setProperty('--uy', $('ornBant').offsetHeight + 'px'); // örnek sürüşün şeridi hep durur, kısa bildirim altına iner
     const v = alt ? Math.max(0, Math.round(alt - mw.getBoundingClientRect().top)) + 'px' : '';
     if (mw.style.getPropertyValue('--bant-ust') === v) return;
     if (v) mw.style.setProperty('--bant-ust', v);

@@ -540,7 +540,7 @@ function izleDugmeYaz(acik) {
 }
 // Komutan (uzaktan izleme) kipini açar: kanal 6 sn'de bir okunur, ntfy'den anlık iletiler dinlenir
 function izlemeBaslat(sessiz) {
-  if (KAPALI) return sessiz ? undefined : kapaliUyar('Konvoyu izlemek');
+  if (PAYSIZ) return sessiz ? undefined : kapaliUyar('Konvoyu izlemek');
   if (CFG && CFG.c && !hesapVar()) {
     if (!iosKurulum()) hesapAc(); // iPhone'un tarayıcısı: giriş ana ekrandaki uygulamada yapılır
     return;

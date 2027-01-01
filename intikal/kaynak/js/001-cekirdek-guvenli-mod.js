@@ -6,9 +6,12 @@
    vkStilU/trIstek, 460 otoIndirG, sw.js trGetir).
    GUV false yalnız sınamadadır (window.__GUV_KAPALI): dış servislerin taklidiyle çalışan eski yollar oradan denenir. O servislerin adresi
    uygulamada yazmaz (v276), sınama verir (window.__DIS; sinama/dis-adresler.mjs). sozlesme.mjs yeni bir yabancı adresi yayına bırakmaz.
-   KAPALI: kapalı intikal, hiçbir istek çıkmaz (016). */
+   KAPALI: kapalı intikal, hiçbir istek çıkmaz (016). ORNEK: örnek sürüş (002). PAYSIZ: ikisinden biri; veri sunucusuna istek çıkmaz, kurulum
+   paylaşımsız gibi davranır (010). Dosya indirmeyi ilgilendiren yerde KAPALI'ya, paylaşımı ilgilendiren yerde PAYSIZ'a bakılır */
 const GUV = !!window.GUV,
-  KAPALI = !!window.KAPALI;
+  KAPALI = !!window.KAPALI,
+  ORNEK = window.ORNEK || null,
+  PAYSIZ = KAPALI || !!ORNEK;
 /* güvenli modda Türkiye haritasının kökü: parçalar, yazı tipleri ve simgeler bu uygulamanın kendi sitesinden (harita-tr/) gelir.
    Stil dosyaları (harita/*_g.json) sahte bir kök kullanır; MapLibre istekleri 030 trIstek ile buraya çevrilir. */
 const TR_TABAN = new URL('harita-tr/', location.href).href,

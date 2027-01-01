@@ -871,7 +871,6 @@ function setupYon(sabit) {
   } catch (e) {}
   $('yG').classList.toggle('on', yon === 'G');
   $('yD').classList.toggle('on', yon === 'D');
-  $('sim').max = Math.round(CUM[CUM.length - 1] / 100);
   const bacak = WPD.slice(1)
     .map((d, i) => kod(i) + '→' + kod(i + 1) + ' ' + km(d - WPD[i]))
     .join(' · ');

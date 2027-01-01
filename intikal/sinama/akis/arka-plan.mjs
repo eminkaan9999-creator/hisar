@@ -1238,10 +1238,11 @@ async function main() {
         dogrula(!haberler(n0).length && !satirIcerik(sunucu, D.K), 'intikal başlatılmadan gönderildi: ' + JSON.stringify(haberler(n0)));
         await T.ekranGoruntusu(path.join(EKRAN, 'unuttu.png'));
         const G = KALKIS + D.yol.D[1] / 20; // YKN-1'den geçiş
-        await D.git(G + 60);
+        await D.git(G + 30); // 600 m: YKN-1'in geçildiği 1,5 km sonra yazılır, kendi haberiyle gider
         await dokun(T, '#ucEvet');
-        const e0 = await D.olay(T, x => !x.k && x.t === 'gec', 'hareket yazılmadı'),
-          e1 = await D.olay(T, x => x.k === 1 && x.t === 'gec', 'YKN-1 geçişi yazılmadı');
+        const e0 = await D.olay(T, x => !x.k && x.t === 'gec', 'hareket yazılmadı');
+        await D.git(D.s + 50);
+        const e1 = await D.olay(T, x => x.k === 1 && x.t === 'gec', 'YKN-1 geçişi yazılmadı');
         await D.git(D.s + 20);
         dogrula(
           Math.abs(e0.ts - D.an(KALKIS)) < 45000 && !e0.yk,
@@ -1529,7 +1530,7 @@ async function main() {
           // sayfanın saati bu sırada da yürür: bilgisayar yavaşsa araç o kadar geç kalkmıştır
           kay = Math.max(0, (await sayfaSaati(T)) - D.an(D.s));
         dogrula(
-          Math.abs(e0.ts - D.an(KALK)) < 75000 + kay && !e0.yk,
+          Math.abs(e0.ts - D.an(KALK)) < 20000 + kay && !e0.yk,
           'hareket ' + JSON.stringify(e0) + ', konvoy toplanma yerinden ' + hm(D.an(KALK)) + ' kalktı (garajdan ' + hm(D.an(AYRIL)) + ')'
         );
         await D.git(D.s + 20);

@@ -54,6 +54,7 @@ const OZS_AD = {
     'şarj ekranı|şarj tasarruf ekranı|siyah ekran|ekranı karart|pil tasarrufu|batarya tasarrufu|' +
     'arka plan takibi|kilitliyken takip|arka planda konum|kilit ekranında konum',
   bGorunum: 'tema|renkler|uygulama teması',
+  bOrnek: 'örnek intikal|örnek sürüşe geç|gösterim kipi|gösterim sürüşü|tanıtım sürüşü|deneme sürüşü|prova sürüşü|simülasyon',
   bKapali: 'kapalı mod|gizli intikal|yayınsız intikal|konum göndermeden intikal|kapalı intikale geç|kapalı intikali aç',
   bGuvenlik: 'güvenlik|güvenli mod|gizlilik|uygulama güvenliği|veri güvenliği|konumum nereye gidiyor|telefon nereye bağlanıyor',
   bAyar: 'not biçimi|bilgi notu şablonu|bilgi notu ayarları|not ayarları',
@@ -68,7 +69,7 @@ const OZS_GENEL =
     .split(' ')
     .map(asSade);
 // Dokununca açılan bir ekran değil, bir hâl değişir: yalnız açıkça "aç" ya da "kapat" denirse yapılır
-const OZS_DEGISEN = ['bGG', 'bSes', 'bYonT', 'bFollow', 'bKapali', 'bSarj', 'bCanli', 'bSurukle', 'bYonDegis', 'bGuncel'];
+const OZS_DEGISEN = ['bGG', 'bSes', 'bYonT', 'bFollow', 'bKapali', 'bSarj', 'bCanli', 'bSurukle', 'bYonDegis', 'bGuncel', 'bOrnek'];
 const OZS_DOLGU =
   /^(bana|bize|benim|bizim|lutfen|hemen|simdi|bir|bi|bu|su|o|bunu|sunu|onu|ya|de|da|ki|ve|ile|icin|abi|komutanim|hadi|haydi|artik|tamam|peki|yeniden|uygulamada|ekranda|cabuk|hizlica|olarak|m[iu]s[iu]n\w*|m[iu]y[iu][mz]|istiyorum|isterim|n?[iu]n?|y[iu]|n?[ae]|y[ae]|d[ae]n)$/;
 // "… ekranını", "… sayfasına", "… listesini": adın parçası değilse atılır
@@ -509,7 +510,7 @@ function ozsGrup(ad) {
 // Özellik bu telefonda neden açılmıyor
 function ozsYok(id) {
   const rota = PTS.length > 1;
-  if (KAPALI && KAPALI_YOK.includes(id)) return KAPALI_SOZ;
+  if (PAYSIZ && KAPALI_YOK.includes(id)) return ORNEK ? ORNEK_SOZ : KAPALI_SOZ;
   if (id === 'bBildM' && bildirimDurum() === 'acik') return 'Bildirimler zaten açık.';
   if (id === 'bHz') return 'Hız ihlallerini yalnız komutanlar görebilir.';
   if (id === 'bYon') return 'Yönetim ekranı yalnız kurucuya açıktır.';
@@ -585,11 +586,19 @@ async function asOzellikYap(k, ham) {
     return asKonus(adi + (v ? ' açıldı.' : ' kapatıldı.'), 3, { sessiz: id === 'bSes' && v });
   }
   if (id === 'bKapali' && ne !== 'bul') {
+    if (ORNEK) return asKonus(ORNEK_SOZ, 4);
     if (ne === 'soru' || KAPALI === (ne === 'ac'))
       return asKonus(KAPALI ? 'Kapalı intikal açık. Uygulama hiçbir yere bağlanmıyor.' : 'Kapalı intikal açık değil.', 3);
     asKapat();
     $(id).click();
     return asKonus('Geçmek için ekrandaki soruyu onaylayın.', 4, ekranda);
+  }
+  if (id === 'bOrnek' && ne !== 'bul') {
+    if (ne === 'soru' || !!ORNEK === (ne === 'ac')) return asKonus(ORNEK ? 'Örnek sürüş açık.' : 'Örnek sürüş açık değil.', 3);
+    asKapat();
+    if (ORNEK) return ornekBit();
+    $(id).click();
+    return asKonus('Başlatmak için ekrandaki soruyu onaylayın.', 4, ekranda);
   }
   if (id === 'bSarj' && ne !== 'bul' && !sarjUygun())
     return asKonus('Şarj tasarruf ekranı, intikal ya da konum paylaşımı sürerken açılır.', 4);

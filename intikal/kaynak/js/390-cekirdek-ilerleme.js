@@ -881,7 +881,6 @@ async function startStop(sec) {
     }
     if (watchId != null) return;
   }
-  simKapat();
   // yoldaki konvoy sorulmadan başkasından alınmaz; YÇN bulunulan yerdir: hazır güzergahın çıkışı başka yerdeyse önce buraya alınır (392)
   if (!acilis) {
     if (CIKIS.hazir) return; // konum beklenirken ikinci dokunuş
@@ -901,6 +900,7 @@ async function startStop(sec) {
     }
     if (watchId != null || PTS.length < 2) return;
   }
+  if (ORNEK) ornekCikis(); // 398
   HZT = hizSurdur(GM.H, 0, rotaYonF);
   CS.konumVar = 0;
   watchId = konumIzle(onFix, onErr, 0, rotaYonF, HZT);
@@ -1002,6 +1002,7 @@ function arkaPlanBildir() {
    Hareketten önce de yazılır: "Yola çık"a basıp telefonu kilitleyen, bütün yolu konumsuz gider. 10 dakikada bir sesli, arada sessizdir;
    uygulama açılınca kalkar. Bildirim izni verilmediyse hiçbir şey olmaz */
 function ekranKapandi(kapandi) {
+  if (ORNEK) return;
   try {
     if (!window.Notification || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
     const silent = Date.now() - (CS.ekranBildT || 0) < 10 * 60000;
@@ -1098,39 +1099,3 @@ async function manuel(k) {
   saveProg();
   render(false);
 }
-// Deneme kipi (menüdeki kaydırıcıyla ilerlemeyi elle sürme) aç/kapa
-function simToggle() {
-  if ($('simOn').checked && PTS.length < 2) {
-    $('simOn').checked = false; // güzergah silindi (155): kaydırılacak yol yok
-    toast('Önce bir güzergah yükleyin');
-  }
-  const on = $('simOn').checked;
-  $('sim').disabled = !on;
-  if (on) {
-    if (watchId != null) startStop();
-    lastFix = null;
-    lastFixT = null;
-    offRoute = false;
-    $('sim').value = Math.round(prog / 100);
-    toast('Deneme modu açık');
-  }
-}
-function simKapat() {
-  if (!$('simOn').checked) return;
-  $('simOn').checked = false;
-  simToggle();
-}
-$('sim').addEventListener('input', e => {
-  const v = +e.target.value * 100,
-    Y = yakinM();
-  if (v < prog) {
-    gecilen = new Set([...gecilen].filter(k => WPD[k] + Y < v));
-    EV = EV.filter(x => (x.t === 'gec' ? gecilen.has(x.k) : WPD[x.k] - Y <= v));
-    IT = IT.filter(i => !i.key || EV.some(e => e.k + e.t === i.key));
-  }
-  prog = v;
-  speed = null;
-  updateFromProg();
-  render(false);
-});
-$('simOn').addEventListener('change', simToggle);

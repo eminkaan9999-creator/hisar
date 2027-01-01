@@ -62,7 +62,8 @@ function raporAdYaz() {
   const c = cizelgeMi();
   MENU_AD.bRapor = c ? 'İntikal çizelgesi' : 'İntikal raporu';
   yaz($('bRapor').querySelector('.satir-ad'), MENU_AD.bRapor);
-  yaz(document.querySelector('.ev-is[data-is="rapor"] > span'), c ? 'Çizelge' : 'Rapor');
+  // anaRapor: kapalı intikalde ve örnek sürüşte aynı kutu (564)
+  document.querySelectorAll('.ev-is[data-is="rapor"] > span, #anaRapor > span').forEach(e => yaz(e, c ? 'Çizelge' : 'Rapor'));
 }
 // Planlanan çıkış: çıkışta konaklanıyorsa girilen kalkış (252), yoksa notta elle yazılan olay tarihi. Bilinmiyorsa ya da geçtiyse 0
 function cizelgeCikis() {

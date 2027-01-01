@@ -69,7 +69,7 @@ const GRUPLAR = [
   ['yol', 'Yola çıkış', ['bHizli', 'bDuzenle', 'bKonak', 'bKapali', 'bYonDegis', 'bGorev', 'bAracKatil', 'bYt', 'bYolBildir']],
   ['konvoy', 'Konvoy ve konum', ['bHm', 'bHz', 'bAracDavet', 'bCanli', 'bKonumBildir', 'bKatman', 'bFit']],
   ['belge', 'Belgeler', ['bForm', 'bKural', 'bRapor', 'bTk']],
-  ['ayar', 'Hesap ve ayarlar', ['bIzl', 'bYon', 'bSesSec', 'bGorunum', 'bGuvenlik', 'bSarj', 'bAyar', 'bBildM']]
+  ['ayar', 'Hesap ve ayarlar', ['bIzl', 'bYon', 'bSesSec', 'bGorunum', 'bGuvenlik', 'bOrnek', 'bSarj', 'bAyar', 'bBildM']]
 ];
 // Haritada, alttaki düğmelerde ya da "Harita türü" ve "Ses" pencerelerinde zaten duranlar: yaprakta yalnız arayınca çıkar
 const YALNIZ_ARAMADA = ['bYonT', 'bYerAra', 'bAsistan', 'bKonvoyIzle', 'bPoi', 'bOlc', 'bFollow', 'bIndir', 'bKart', 'bSes', 'bGG'];

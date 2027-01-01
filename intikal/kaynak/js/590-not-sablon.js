@@ -179,7 +179,7 @@ function notMetniSb() {
     ek(bs ? bs + ';\n' + ic : ic);
   });
   if ((sb.kapanis || '').trim()) ek(sb.kapanis.trim());
-  return s;
+  return ORNEK ? 'ÖRNEK SÜRÜŞ (gerçek intikal değildir)\n\n' + s : s; // 398
 }
 // --- düzenleyici (Tümü → Bilgi notu biçimi) ---
 // SB_ACIK: açık duran bölümler (öbürleri tek satır: başlık ve yazının başı)

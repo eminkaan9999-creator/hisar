@@ -62,7 +62,7 @@ function konvoyCanli() {
 // GPS kipi (intikal yokken kendi konumunu izleme) açık olmalı mı. Kapalı intikalde kurulumun paylaşım bölümü saklıdır (016): yola çıkmadan
 // kendi yeri haritada görünmüyor, "Konumum" düğmesi işlemiyordu (v274)
 function gpsAktifOlmali() {
-  return document.visibilityState === 'visible' && watchId == null && !konvoyCanli() && (KAPALI || !!(CFG && CFG.c));
+  return document.visibilityState === 'visible' && watchId == null && !konvoyCanli() && (PAYSIZ || !!(CFG && CFG.c));
 }
 // GPS kipini kapatır: izleme, işaret ve gövde sınıfı kaldırılır
 function gpsDurdur() {

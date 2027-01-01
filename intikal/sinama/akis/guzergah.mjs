@@ -3428,13 +3428,7 @@ async function silBos(o) {
     dogrula(acilan[k].includes(ov), k + ' güzergahsız da ' + ov + ' açmalı: ' + acilan[k]);
   adim('güzergahsız telefonda menüdeki ' + satirlar.length + ' satır hatasız açıldı');
 
-  // deneme kipi açılmaz, not ve ana düğmeler çalışır
-  await p.evaluate(() => {
-    const s = document.getElementById('simOn');
-    s.checked = true;
-    s.dispatchEvent(new Event('change'));
-  });
-  dogrula(!(await p.isChecked('#simOn')) && (await p.isDisabled('#sim')), 'güzergah yokken deneme kipi açılmamalı');
+  // not ve ana düğmeler çalışır
   for (const s of ['#bNot', '#bStart', '#yD', '#yG', '#tutamak', '#navHiz', '#akDonus', '#akEski']) {
     await p.evaluate(q => document.querySelector(q).click(), s);
     await p.waitForTimeout(180);

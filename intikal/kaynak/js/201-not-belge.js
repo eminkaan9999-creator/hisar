@@ -17,6 +17,7 @@ const BLG = {
 // İşi biten tuvallerin belleği hemen bırakılır: A4 sayfası 20 MB'tır, iPhone bütün tuvallere sınırlı yer verir, dolunca sayfa boş çıkar
 const tuvalBirak = L => L.forEach(c => c && (c.width = c.height = 0));
 function belgeKur(baslik, alt, yol, ust = 170) {
+  if (ORNEK) baslik = 'ÖRNEK ' + baslik; // 398
   const { W, H, M, K } = BLG,
     GEN = W - 2 * M,
     SON = H - 76,

@@ -93,7 +93,13 @@ body.yerAcik .panel{display:none}
 /* haritadan yer seçilirken (varış, durak, ölçme) harita bütün ekrandır; yönerge üstte durur (440 haritaSecYaz) */
 body.haritaSec :is(.panel,.gezinme,.hrt-cubuk,.yol-bant,.ses-kure,.yt-ust,.yt-alt){display:none!important}
 /* yönerge tek satırdır: solda yazı, sağda düğmesi */
-:is(#hzBant,#plBant).acik{display:flex;align-items:center;gap:var(--b3)}
+:is(#hzBant,#plBant,#ornBant).acik{display:flex;align-items:center;gap:var(--b3)}
+/* örnek sürüş (398): bir satır yazı, yanında iki küçük düğme; örnek bitene dek durur */
+.ornek-bant.acik{gap:var(--b2);padding-bottom:6px;padding-top:calc(6px + max(0px,var(--ga-ust) - var(--sr)))}
+.ornek-yazi{display:flex;flex-direction:column;flex:1 1 0;min-width:0;line-height:1.25}
+.ornek-yazi>small{font-size:var(--y13);color:var(--yazi-2)}
+/* örnekte Konvoy ve Mesajlar yoktur: yolda üç iş kalır */
+html.ornek-surus body:not(.evk) .ana-dort{grid-template-columns:repeat(3,minmax(0,1fr))}
 :is(#hzBant,#plBant)>span{flex:1 1 0;min-width:0}
 :is(#hzBant,#plBant)>.eylemler{flex:none;margin:0}
 :is(#hzBant,#plBant)>.eylemler>.dugme{flex:none;padding-inline:var(--b4)}

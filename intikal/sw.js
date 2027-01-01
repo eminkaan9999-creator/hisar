@@ -882,4 +882,4 @@ self.addEventListener('fetch', e => {
   // kapalı intikalde (ya da açık olup olmadığı daha okunmadıysa) karşılanmayan istek tarayıcıya bırakılmaz: yukarıdaki fetch'ten geçer
   if (!karsila(e) && KAPALI !== false) e.respondWith(self.fetch(e.request).catch(() => Response.error()));
 });
-// sürüm: 277
+// sürüm: 278

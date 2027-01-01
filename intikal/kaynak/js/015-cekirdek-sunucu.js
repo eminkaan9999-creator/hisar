@@ -25,7 +25,7 @@ function snKimlik() {
    ad: 'konum?select=…' satır okur · 'havatr' hava tablosu · 'konum', 'hesap', 'kur', 'bildir' (sec.govde ile) işlem yapar
    sec: { govde, ms: en çok bekleme, signal, keepalive, kendi: hangi sunucu (verilmezse telefonun geçtiği) } */
 async function snIste(ad, sec) {
-  if (KAPALI) throw new TypeError('Kapalı intikal'); // 016
+  if (PAYSIZ) throw new TypeError(KAPALI ? 'Kapalı intikal' : 'Örnek sürüş'); // 016, 002
   const s = sec || {},
     kendi = s.kendi == null ? SN.kendi : !!s.kendi,
     kimlikli = kendi && ad !== 'kur',
@@ -109,7 +109,7 @@ function snOturumDustu() {
 // ---- geçiş ----
 // Kendi sunucumuz hazır mı, hazırsa geçilir. İntikalde ve izlerken dakikada bir, öbür zamanlarda beş dakikada bir bakılır
 function snBak(simdi) {
-  if (KAPALI || SN.kendi || SN.gec || document.hidden || navigator.onLine === false || !(CFG && CFG.c) || !hesapVar()) return;
+  if (PAYSIZ || SN.kendi || SN.gec || document.hidden || navigator.onLine === false || !(CFG && CFG.c) || !hesapVar()) return;
   if (!simdi && Date.now() - SN.bakT < (surenIs() ? 60000 : 5 * 60000)) return;
   SN.bakT = Date.now();
   SN.gec = snGec()

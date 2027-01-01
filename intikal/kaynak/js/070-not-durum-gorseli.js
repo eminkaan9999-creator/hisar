@@ -796,7 +796,7 @@ function gorselBaslik(g, V, W, M) {
   g.fillRect(0, 0, W, H);
   tvKontur(g, 0, 0, W, H, '#f3dda0', 0.13);
   tvTurkiye(g, W - M - 350, 12, 350, V.top ? R : null);
-  tvYaz(g, 'HİSAR', M, 66, { b: 42, k: 800, r: GR.altin, a: 7 });
+  tvYaz(g, ORNEK ? 'ÖRNEK SÜRÜŞ' : 'HİSAR', M, 66, { b: 42, k: 800, r: GR.altin, a: 7 }); // 398
   tvYaz(g, (CFG && CFG.u) || 'İntikal durumu', M, 106, { b: 27, k: 700, r: GR.yazi2, w: 580, en: 22 });
   S.forEach((t, i) => tvYaz(g, t, M, 194 + i * 64, { b, k: 800, w: W - 2 * M, en: 34 }));
   const yn = yon === 'G' ? '→ GİDİŞ' : '← DÖNÜŞ';

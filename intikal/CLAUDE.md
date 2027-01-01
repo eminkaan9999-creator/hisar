@@ -482,7 +482,7 @@ güzergah silinince ya da dönüşe çıkılınca öncekininki bir daha alınam�
 
 - **İlerlemeyi silen her iş hemen önce `gcBak(1)` çağırır**: güzergahı silme (155), yeni intikal (390), sıfırlama ve yön (402), plan (420), başka telefondan
   gelen güzergah (150), izlenen konvoyun yeni intikali (090). Yeni bir iş eklenirse o da çağırır, yoksa o intikalin kaydı yiter. Bunun dışında biten ya
-  da durdurulan intikal 20 saniyede bir bakılıp ve uygulama arkaya geçerken yazılır. İki kilometreden kısa yol ve deneme kipi yazılmaz.
+  da durdurulan intikal 20 saniyede bir bakılıp ve uygulama arkaya geçerken yazılır. İki kilometreden kısa yol yazılmaz.
 - **Kayıt raporun verisidir** (200 `raporKaydi`: sade veri), yanında seyreltilmiş haritası (`H`, 070 `gorselYol`) ve notu durur, ≈10 KB; rapor açılınca o
   günkü kâğıtla yeniden çizilir (`raporSayfa(K)`). Rapora eklenen yeni satırın değeri `raporKaydi`ye yazılır: `raporSayfa` ekrandaki intikale (`PTS`,
   `EV`, `CFG`) bakmaz, eski kayıtta bulunmayan alanı yok sayar.
@@ -1086,7 +1086,7 @@ izlekal plansil plankopya silyol silplan silbos`)
   hangi güzergahın silindiğini tutar (sürüm, nokta sayısı, son noktanın adı). Silindikten sonraki ekran, uygulama yeniden açılınca gelenin
   aynısıdır (`gzBosYaz`; `silbos` sınar). `PTS`nin boş olabileceği unutulmaz: `last()`, `R`, `WPD` kullanan yeni kod önce `PTS.length > 1`e bakar.
   Güzergahtan bağımsız kural (gece karartması, kendi hızı) `R` boşken de çalışır.
-  Güzergah yokken deneme kipi açılmaz, "Yola çık" seçenekleri açar.
+  Güzergah yokken "Yola çık" seçenekleri açar.
 - Yoldaki intikalinki silinmez: yürüten telefon satırdaki "silindi"nin yerine kendi güzergahını yazar. Biten intikali yürütmüş telefonda üç,
   yarım kalanda altı saat sonra kalkar (raporu alınabilsin; "Dönüş" seçildiyse de); izleyende konvoy durunca hemen. "Yola çık"a basılmışken,
   haritadan durak seçilirken ve bir pencere açıkken gelen silme bekler (`gzSilBekler`, `GZ.silBek`).
@@ -1242,7 +1242,7 @@ v271: `it_onc` (takibi başka araca geçmiş, telefonu susmuş yürütenler, 632
 `ana` (takibi bırakıp katılmış yürüten), `it_aracim`de `an` (seçildiği an); araç satırında `kt` (konumun anı), ana satırda `oy` ve `av.k`;
 v272: `it_sunucu` (1: kendi sunucumuz), `it_uyduIz`, `it_bildAn`, `it_pushAn` (015), `it_kapali`, `it_kapaliArac` (016), `it_temizle`, `it_linkYok`, `it_cagri`
 (linkle gelen istek, giriş bitene dek), `it_ekranSoz`, `it_gizliHaber` ("konum gelmiyor" grup haberinin son anı); oturum deposunda `it_red`; v275: `it_onIz`,
-`it_ucHayir` (395). Artık yazılmayan: `it_yzKapali`, `it_acOlcum`, `it_guvMod`, `it_izci`, `it_izGiz`.
+`it_ucHayir` (395); v278: yalnız oturum deposunda `it_ornek`, `it_ornekDepo`, `it_ornekBitti`, `it_ornekYok` (002). Artık yazılmayan: `it_yzKapali`, `it_acOlcum`, `it_guvMod`, `it_izci`, `it_izGiz`.
 
 Sınama: iki intikal ve bekleyen plan `guzergah.mjs iki`, yarıda kesilen mesaj okuması `mesaj.mjs kesinti`, yarım form `gorev.mjs taslak`, yol tarifinin
 sonu `yerler.mjs yoltarifi`, yolda sorulan dönüş, sesle yürütülen yol tarifi ve vazgeçilen iş
@@ -1427,6 +1427,30 @@ gelişmiş ayar eklenmez.
 - Yapay zekâ sohbeti (`asistan` işlevi), açılış ölçümü (`acilis_olcum`) ve arka plan izleyicisi (Traccar) kaldırıldı; geri eklenmez.
 - Sınama: `guvenli.mjs` (`acik, kapali, isci, yer, uydu, sinir`), `cati.mjs --bolum=ekran-acik`, `hesap.mjs davet`, `gecmis.mjs --bolum=hesap`. `KENDI=1` ile her akış
   kendi sunucunun davranışıyla koşar (`sahte-sunucu.mjs` `kendiAc`); hesap, mesaj, konvoy ve arka plan akışları iki düzende de koşulur.
+
+## Örnek sürüş (v278)
+
+"Tümü"ndeki **Örnek sürüş** (`bOrnek`; `js/002`, `398`) gösterim ve eğitim içindir: masa başında, araç yola çıkmadan uygulama yoldaymış gibi çalışır.
+Kaydırıcılı "Deneme kipi"nin yerini aldı.
+
+- **Uygulama aynı uygulamadır, yalnız altındakiler örnektir** (`002`, betiğin en başı): kayıtlar (`localStorage`) bellekteki kopya, `hisar-mesaj`,
+  `hisar-gecmis`, `hisar-bildirim` depoları `…-ornek`, saat ileri alınabilen bir saat, konum örnek araçtır. Ekranlar, hesaplar ve sesler için ayrı kod
+  yazılmaz; yeni özellik örnekte kendiliğinden çalışır. Açılışta gerçek kayıtlar okunduktan sonra hiçbirine yazılmaz; "Bitir" sayfayı yeniden açar, uygulama
+  bıraktığı gibidir.
+- **Hiçbir şey dışarı gitmez:** veri sunucusunun adresi örnekte boştur, istek `snIste`de durur (`PAYSIZ` = kapalı intikal ya da örnek sürüş; `CFG.c` kapalı
+  intikaldeki gibi saklıdır). Paylaşım isteyen yeni iş `KAPALI` değil `PAYSIZ` sorar, kullanıcıya `kapaliUyar('…')` der. Bekçi yine de bir istek
+  görürse keser. Ses ve harita dosyaları uygulamanın kendi sitesinden gelir.
+- **Gerçek kayda dokunan iş** (bilgileri silme, hesaptan çıkma, kapalı intikal, güncelleme) başında `if (ornekteyse()) return;` der.
+- Süren intikalde açılmaz. Kayıtları ayıramayan tarayıcıda (`localStorage` değiştirilemiyorsa) örnek hiç kurulmaz, neden söylenir: gerçek kayıtlarla örnek
+  gösterilmez. Güzergahı olmayan telefonda hazır bir yol (Bursa → Balıkesir) açılır.
+- **Aracı 398 yürütür:** güzergahın ya da süren yol tarifinin yolunda, sınırın biraz altında, virajda ve duracağı yere gelirken yavaşlar; konumu saniyede bir
+  uygulamaya verir. "İlerlet" saati ve aracı birlikte ileri alır (sıradaki noktaya 1 km kala durur; molada on beş dakika, konaklamada kalkışa dek); yerler
+  yoldaki aralıkla verildiği için geçiş saatleri, gidilen yol ve mola aynı hesapla bulunur. O sırada ses okunmaz.
+- **Örnek olduğu hep yazar:** üstteki şerit örnek boyunca durur, bilgi notu, rapor, çizelge ve görsel "ÖRNEK" diye başlar (590, 201, 220, 070): kimse
+  örneği gerçek intikal sanmasın. Yeni bir belge ya da paylaşılan yazı eklenirse o da yazar.
+- Açık unutulan örnek kendiliğinden kapanır: arkada ya da (yola çıkılmamışken) dokunulmadan 10 dakika.
+- Saat örnekte ileri gidebilir: gerçek süre ölçen kod `performance.now()` kullanır, `Date.now()` uygulamanın saatidir.
+- Sınama: `ornek.mjs` (`yol, kayit, guvence, mola, konvoy, kapali, unutulan, bos`).
 
 ## Sunucu kuralları (Supabase)
 

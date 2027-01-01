@@ -504,7 +504,7 @@ async function otoIndir() {
 // Yabancı karoların turu (uydu görüntüsü; çizemeyen telefonda hepsi): işleri sırayla yürütür, ilerlemeyi ve biten işleri kaydeder. yakin:
 // yalnız güzergâh ve bulunduğum yer
 async function otoIndirK(yakin) {
-  if (KAPALI || OTO.calisiyor || IND.calisiyor || !navigator.onLine || document.hidden) return;
+  if (PAYSIZ || OTO.calisiyor || IND.calisiyor || !navigator.onLine || document.hidden) return;
   if (!window.caches || Date.now() < OTO.bekT) return;
   OTO.calisiyor = true;
   OTO.durak = '';
@@ -808,7 +808,7 @@ async function yerEskiSil() {
 }
 // Kendi haritamızın turu. yakin: yalnız güzergâh ve bulunduğum yer (Türkiye geneli sonraki çağrıya kalır)
 async function otoIndirG(yakin) {
-  if (KAPALI || OTO.calisiyor || !navigator.onLine || document.hidden || !window.caches || Date.now() < OTO.bekT) return;
+  if (PAYSIZ || OTO.calisiyor || !navigator.onLine || document.hidden || !window.caches || Date.now() < OTO.bekT) return;
   OTO.calisiyor = true;
   OTO.durak = '';
   try {

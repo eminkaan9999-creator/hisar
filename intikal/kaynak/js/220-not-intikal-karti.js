@@ -55,7 +55,7 @@ async function intikalKartiCiz() {
   tg.addColorStop(1, '#dcb964');
   g.fillStyle = tg;
   g.font = '800 92px ' + F;
-  g.fillText('HİSAR İNTİKAL', W / 2, 400);
+  g.fillText(ORNEK ? 'ÖRNEK SÜRÜŞ' : 'HİSAR İNTİKAL', W / 2, 400);
   g.fillStyle = '#c5cfdf';
   g.font = '700 27px ' + F;
   g.fillText('Y A P A Y   Z E K Â   D E S T E K L İ   İ N T İ K A L   T A K İ P', W / 2, 452);

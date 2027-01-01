@@ -51,6 +51,7 @@ const MENU_AD = {
   bAyar: 'Bilgi notu biçimi',
   bGuncel: 'Uygulamayı güncelle',
   bKapali: 'Kapalı intikal',
+  bOrnek: 'Örnek sürüş',
   bYonDegis: 'Gidiş / Dönüş',
   bYolBildir: 'Yolda bildir',
   bAsistan: 'Sesli asistan',
@@ -98,6 +99,7 @@ const MENU_ARA = {
   bGuvenlik: 'bilgi güvenliği gizlilik güvenli mod normal mod şifre sunucu konum firma harita kaynağı bağlantı sil temizle',
   bAyar: 'bilgi notu biçim şablon ayar ayarları kişiler kurulum',
   bGuncel: 'güncelleme sürüm yenile',
+  bOrnek: 'örnek sürüş gösterim tanıtım eğitim deneme prova simülasyon masa başı',
   bKapali: 'kapalı intikal gizli yayınsız paylaşımsız konum gönderme uçak modu çevrimdışı internetsiz güvenlik',
   bYonDegis: 'gidiş dönüş yön değiştir geri',
   bYolBildir: 'bildir olay kaza tehlike uyarı yol durumu',
@@ -105,7 +107,7 @@ const MENU_ARA = {
   bYerAra: 'ara arama yer bul adres köy mahalle kontrol noktası',
   bKatman: 'katman uydu gece yol haritası altlık harita türü'
 };
-const MENU_GELISMIS_ARA = 'gelişmiş deneme kipi simülasyon kaydırıcı ilerlemeyi sıfırla';
+const MENU_GELISMIS_ARA = 'gelişmiş ilerlemeyi sıfırla';
 /* Role göre yer değiştiren yalnız "Bilgi notu biçimi"dir: kurucu, onay yetkilisi ya da subay/astsubay (700 subayMi) olmayanlarda
    (sürücü, personel, hesapsız) Ayarlar sayfasında Gelişmiş'e iner. Kurucunun Yönetim'deki "kim neyi görsün" ayarı (550, hidden)
    bundan bağımsız sürer. */
@@ -196,7 +198,8 @@ const menuKurallar = () => {
   sinifYaz($('bFit'), 'menu-gizli', !rota);
   /* hesap satırı yalnız yapılacak iş varken (giriş yok, onay bekliyor, ad uygun değil) durur: hesap arama çubuğundaki harftedir */
   sinifYaz($('ckHes'), 'menu-gizli', !!(h && h.c && h.onay !== 'bekliyor' && h.onay !== 'red' && h.kural !== false));
-  if (KAPALI) KAPALI_YOK.concat('ckHes').forEach(id => sinifYaz($(id), 'menu-gizli', true)); // bağlantı isteyen işler (564)
+  if (PAYSIZ) KAPALI_YOK.concat('ckHes').forEach(id => sinifYaz($(id), 'menu-gizli', true)); // bağlantı isteyen işler (564)
+  if (ORNEK) ['bKapali', 'bOrnek'].forEach(id => sinifYaz($(id), 'menu-gizli', true));
   menuDurum('bYonDegis', yon === 'D' ? 'Dönüş' : 'Gidiş');
   raporAdYaz(); // yola çıkmadan önce çizelge, sonra rapor (202)
 };
@@ -219,7 +222,7 @@ const menuDuzen = () => {
     sinifYaz(g, 'menu-gizli', !n);
     bulunan += n;
   });
-  // Gelişmiş: kendi satırları (güncelle, gösterge yerleri, radar; komutan olmayanda bilgi notu biçimi) ile deneme kipi ve ilerlemeyi sıfırlama
+  // Gelişmiş: kendi satırları (güncelle, gösterge yerleri, radar; komutan olmayanda bilgi notu biçimi) ile ilerlemeyi sıfırlama
   const gel = $('menuGelismis'),
     gelSatir = [...gel.querySelectorAll('.satir')].some(s => menuSatirVar(s) && !s.classList.contains('menu-elendi')),
     gelUyar = kelime.every(k => menuKatla(MENU_GELISMIS_ARA).includes(k));
@@ -258,7 +261,7 @@ function ozellikAra(q) {
   } catch (_) {}
   const uyar = t => kelime.every(k => (' ' + t).includes(' ' + k)),
     ad = o => menuKatla(o.ad).startsWith(kelime.join(' '));
-  return OZELLIK_EK.filter(o => uyar(menuKatla(o.ara)) && !(KAPALI && o.id === 'anMesaj'))
+  return OZELLIK_EK.filter(o => uyar(menuKatla(o.ara)) && !(PAYSIZ && o.id === 'anMesaj'))
     .concat(
       [...$('ovMenu').querySelectorAll('.menu-grup .satir')]
         .filter(s => s.id && menuSatirVar(s) && menuUyar(s, kelime) && uyar(s._ara))
@@ -320,11 +323,6 @@ const menuHesapAc = () => {
   if (h && h.c && h.onay !== 'bekliyor' && h.onay !== 'red' && h.kural !== false && typeof profilAc === 'function') profilAc(false);
   else if (typeof hesapAc === 'function') hesapAc();
 };
-const simOran = () => {
-  const s = $('sim'),
-    ara = +s.max - +s.min;
-  s.style.setProperty('--oran', String(ara > 0 ? (+s.value - +s.min) / ara : 0));
-};
 
 function cekmeceAc() {
   const C = $('cekmece');
@@ -338,7 +336,6 @@ function cekmeceAc() {
   $('menuGelismis').open = false;
   menuHesapYaz();
   menuDuzen();
-  simOran();
   MENU.odak = document.activeElement;
   C.classList.remove('uyku');
   C.classList.add('acik');
@@ -416,7 +413,6 @@ function cekmeceKapat() {
     },
     true
   );
-  $('sim').addEventListener('input', simOran);
   // Bu satırların işini bağlayan başka yer yok (R5 C2.1, C2.2): pencereleri sahiplerinindir, çatı yalnız açar.
   // Sahibi kendi bağlamak isterse onclick atar (bu atamanın yerini alır).
   $('bKural').onclick = () => {

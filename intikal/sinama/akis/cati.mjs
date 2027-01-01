@@ -429,7 +429,12 @@ try {
     );
     await p.fill('#ckAra', 'simulasyon');
     await p.waitForFunction(
-      () => document.getElementById('menuGelismis').open && document.getElementById('simOn').getClientRects().length > 0
+      () =>
+        document.getElementById('bOrnek').getClientRects().length > 0 && document.getElementById('bRapor').classList.contains('menu-elendi')
+    );
+    await p.fill('#ckAra', 'ilerlemeyi sifirla');
+    await p.waitForFunction(
+      () => document.getElementById('menuGelismis').open && document.getElementById('bReset').getClientRects().length > 0
     );
     await p.fill('#ckAra', 'qzxv');
     await p.waitForFunction(() => {

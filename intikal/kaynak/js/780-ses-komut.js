@@ -269,7 +269,7 @@ function asMolaDurum(yer, kon) {
 // Tanınan komutu yapar ve sonucu söyler
 async function asistanYap(k, ham) {
   const yok = 'Aktif bir intikal yok.';
-  if (KAPALI && KAPALI_IS.includes(k.tip)) return asKonus(KAPALI_SOZ, 5);
+  if (PAYSIZ && KAPALI_IS.includes(k.tip)) return asKonus(ORNEK ? ORNEK_SOZ : KAPALI_SOZ, 5);
   switch (k.tip) {
     /* yolda sorulanlar (774) */
     case 'donusSoru':
@@ -461,7 +461,7 @@ async function asistanYap(k, ham) {
       return ll ? asKonus(asYolCevap(k.no, ll)) : asKonumYok();
     }
     case 'hava': {
-      if (!HAVA || !HAVA.l || !HAVA.l[0]) return asKonus(KAPALI ? KAPALI_SOZ : 'Hava bilgisi henüz alınamadı.');
+      if (!HAVA || !HAVA.l || !HAVA.l[0]) return asKonus(ORNEK ? ORNEK_SOZ : KAPALI ? KAPALI_SOZ : 'Hava bilgisi henüz alınamadı.');
       /* yerin adı: izleyende konvoyun, konumu bilinmeyen telefonda çıkış noktasının havasıdır; saatler önceki bilgi saatiyle söylenir (v259) */
       const cik = /^Çıkış yeri \((.+)\)$/.exec(HAVA.l[0].ad || ''),
         eski = Date.now() - HAVA.t > HAVA_ESKI ? ', ' + saatSoz(HAVA.t) + ' bilgisi' : '';

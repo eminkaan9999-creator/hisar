@@ -13,7 +13,16 @@ const CIKIS = { yakin: 50, sormadan: 5000, varis: 3000, kaba: 200, kesin: 20, is
 // Güzergahın çıkışı bu telefondan hâlâ değiştirilebilir mi
 function cikisDegisir() {
   try {
-    return PTS.length > 1 && WPD.length > 1 && !gecilen.size && !varisVar() && !arsivMi() && prog < yakinM() && menuSatirAcik('bDuzenle');
+    return (
+      !ORNEK &&
+      PTS.length > 1 &&
+      WPD.length > 1 &&
+      !gecilen.size &&
+      !varisVar() &&
+      !arsivMi() &&
+      prog < yakinM() &&
+      menuSatirAcik('bDuzenle')
+    );
   } catch (_) {
     return false;
   }
@@ -429,13 +438,7 @@ function ycoMesgul(tarif) {
   const u = pencereUst(),
     B = document.body.classList;
   if (u && u.id !== 'ovNot' && u.id !== 'ovRapor') return true;
-  return (
-    (!u && $('cekmece').classList.contains('acik')) ||
-    (B.contains('ytAcik') && !tarif) ||
-    B.contains('haritaSec') ||
-    TK.on ||
-    $('simOn').checked
-  );
+  return (!u && $('cekmece').classList.contains('acik')) || (B.contains('ytAcik') && !tarif) || B.contains('haritaSec') || TK.on;
 }
 // k konumuna göre çıkışın kendiliğinden yapılacak işi (cikisKarar) ya da yoksa null
 function ycoIs(k) {

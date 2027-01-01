@@ -323,10 +323,11 @@ function syIz() {
   if (k0 && !k0.yk) {
     for (let i = L_.length - 1; i >= 0 && i0 < 0; i--) if (L_[i][2] <= k0.ts + 60000 && hav(L_[i], bas) < Y) i0 = i;
   } else if (L_.length) {
-    // hareket saati bilinmiyor. j: "Yola çık"a basıldığında bulunulan yer
+    /* hareket saati bilinmiyor. j: "Yola çık"a basıldığında bulunulan yer: basıştan sonra bir dakika içindeki ilk konum, yoksa önceki (v277'ye dek
+       o dakikanın son konumuydu: basıp hemen kalkan aracın hareket saati bir dakikaya yakın geç yazılıyordu) */
     let j = 0;
     const ilerle = () => {
-      while (j + 1 < L_.length && L_[j + 1][2] <= t0 + 60000) j++;
+      while (j + 1 < L_.length && L_[j][2] < t0 && L_[j + 1][2] <= t0 + 60000) j++;
     };
     ilerle();
     // orada mola ya da konaklama verildiyse hareket, onun bittiği andan sonradır: akşam arabayla yemeğe gidip dönmek hareket değildir (v260)

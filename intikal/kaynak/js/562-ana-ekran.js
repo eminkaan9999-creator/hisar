@@ -128,19 +128,29 @@ function evSelamYaz() {
 /* Alttaki kutular: ilk üçü (Konvoy, Bilgi notu, Mesajlar) ve sonuncusu (Tümü) hep aynıdır; aradaki dördü kişinin işine göre sırayla, bu telefonda
    açık olanlardan dolar (komutan geceyi ve raporu, sürücü katılacağı aracı arar). Kutu işi kendisi yapmaz, "Tümü"ndeki satırına dokunur: yetki
    ve durum kuralı tek yerdedir (560 menuKurallar) */
-const EV_ID = { konak: 'bKonak', katil: 'bAracKatil', yakit: '', yt: 'bYt', rapor: 'bRapor', kural: 'bKural', form: 'bForm' },
+const EV_ID = {
+    konak: 'bKonak',
+    katil: 'bAracKatil',
+    yakit: '',
+    yt: 'bYt',
+    rapor: 'bRapor',
+    kural: 'bKural',
+    hizli: 'bHizli',
+    form: 'bForm'
+  },
   EV_IS = {
     komutan: ['konak', 'yakit', 'yt', 'rapor', 'katil'],
     personel: ['katil', 'yakit', 'yt', 'konak', 'rapor'],
-    kapali: ['konak', 'yakit', 'yt', 'kural'] // kapalı intikal (564): Rapor kutusu Mesajlar'ın yerinde
+    kapali: ['konak', 'yakit', 'yt', 'kural'], // kapalı intikal (564): Rapor kutusu Mesajlar'ın yerinde
+    ornek: ['konak', 'yakit', 'yt', 'kural', 'hizli'] // örnek sürüş (398): Konvoy ve Mesajlar yok
   };
 function evIsYaz() {
   try {
     menuKurallar();
   } catch (_) {}
-  const L = EV_IS[KAPALI ? 'kapali' : menuKomutanMi() ? 'komutan' : 'personel']
+  const L = EV_IS[ORNEK ? 'ornek' : KAPALI ? 'kapali' : menuKomutanMi() ? 'komutan' : 'personel']
     .filter(k => !EV_ID[k] || menuSatirAcik(EV_ID[k]))
-    .slice(0, 4);
+    .slice(0, ORNEK ? 5 : 4);
   document.querySelectorAll('.ev-is').forEach(b => gizle(b, !L.includes(b.dataset.is)));
 }
 document.querySelectorAll('.ev-is').forEach(b => {

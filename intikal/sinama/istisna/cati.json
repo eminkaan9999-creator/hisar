@@ -1,5 +1,7 @@
 {
  "kaldirilan": {
+  "simOn": "v278: kaydırıcılı \"Deneme kipi\" kalktı; yerine \"Örnek sürüş\" geldi (bOrnek, js/002, 398): araç güzergahta kendiliğinden yürür, gerçek kayıtlara dokunulmaz",
+  "sim": "v278: \"Deneme kipi\"nin kaydırıcısı",
   "bYolaTasi": "v254: başka yola girilince güzergah gidilen yola kendiliğinden uyarlanır, noktalar o yola gelir (393); elle taşıma düğmesi gereksizdi",
   "bYolaCik": "v246: menü kutulu; \"Yola çık\" seçenekleri Yeni intikal ve Konvoy sayfalarında satır olarak durur. yolaCik() işlevi ana düğme için aynen duruyor",
   "yolaCikAlt": "v246: kalkan \"Yola çık\" kapısının alt yazısı",

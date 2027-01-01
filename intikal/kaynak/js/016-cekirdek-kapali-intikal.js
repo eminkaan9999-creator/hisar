@@ -62,6 +62,7 @@ function kapaliHazir() {
 }
 // ac: kapalıya geç / paylaşıma dön. neden: kapalıyken istenen ve bağlantı gerektiren iş (soruda söylenir)
 async function kapaliDegis(ac, neden) {
+  if (ornekteyse()) return;
   if (kapaliDegis.surer || !!ac === KAPALI) return;
   kapaliDegis.surer = true;
   try {
@@ -119,9 +120,10 @@ async function kapaliIsci(ac) {
   } catch (_) {}
 }
 kapaliIsci(KAPALI);
-// Kapalıyken yapılamayan iş istendi: nedeni ve çıkışı tek pencerede. true: kapalı intikal açık
+// Kapalıyken yapılamayan iş istendi: nedeni ve çıkışı tek pencerede. true: kapalı intikal ya da örnek sürüş açık
 function kapaliUyar(is) {
-  if (!KAPALI) return false;
-  kapaliDegis(false, is);
+  if (!PAYSIZ) return false;
+  if (ORNEK) toast('Örnek sürüşte kapalı: ' + is);
+  else kapaliDegis(false, is);
   return true;
 }

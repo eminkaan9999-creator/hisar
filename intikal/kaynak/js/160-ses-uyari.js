@@ -26,7 +26,7 @@ function sesHizi() {
 
 // Sesli uyarı okur (uyarılar kapalıysa okumaz). anahtar + tekrarDk: aynı uyarı o süre içinde yinelenmez (varsayılan 30 dk)
 function soyle(t, anahtar, tekrarDk) {
-  if (!SES.acik) return;
+  if (!SES.acik || ORN.hizli) return; // örnek sürüş ilerletilirken (398) söz yığılmaz
   const ham = t;
   t = konusmaMetni(t);
   if (!t) return;

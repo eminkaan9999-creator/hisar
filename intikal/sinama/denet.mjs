@@ -85,6 +85,7 @@ kod.split('\n').forEach((s, i) => {
 // hiçbir şey yapmıyordu (v264)
 kod.split('\n').forEach((s, i, S) => {
   if (/^\s*\/\//.test(s) || !/\blocation\.(?:reload|replace|assign)\(/.test(s)) return;
+  if (/\/js\/002-/.test(yer(i + 1))) return; // sayfa kurulurken çalışır, daha katman yoktur
   if (!S.slice(Math.max(0, i - 5), i).some(x => /\bawait geriBitti\(\)/.test(x))) hata.push(yer(i + 1) + '  sayfa yenilenmeden önce "await geriBitti()" beklenmeli (005)');
 });
 

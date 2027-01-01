@@ -72,7 +72,7 @@ const gcSirada = is => (GC.is = GC.is.then(is).catch(() => {}));
    tamamlamış olabilir: yarım kaldı denmez, 6 saat sonra "varışı görülmedi" diye yazılır (izl). İlerlemesi silinen intikal (siliniyor) her durumda
    yazılır: konvoy yeni intikale başlamış ya da kullanıcı yolda sıfırlamıştır */
 function gcHal(siliniyor) {
-  if (PTS.length < 2 || R.length < 2 || $('simOn').checked || !hareketK()) return null;
+  if (PTS.length < 2 || R.length < 2 || !hareketK()) return null;
   const bitti = !!varisAni() || arsivMi(),
     durdu = bitti || siliniyor ? 1 : durduT(),
     izl = !bitti && !!(CS.izle || CS.izleIz) && !CS.uzakSon;

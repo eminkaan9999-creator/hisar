@@ -25,10 +25,11 @@ const KAPALI_YOK = [
 // Sesle istenince de yapılamayan işler (780 asistanYap) ve söylenen
 const KAPALI_IS = ['mesaj', 'kisiMesaj', 'sesliMesaj', 'mesajOku', 'bildir', 'konumGonder', 'konvoyNerede', 'aracNerede', 'geride'];
 const KAPALI_SOZ = 'Kapalı intikal açık; uygulama hiçbir yere bağlanmıyor. Paylaşıma dönmek için “kapalı intikali kapat” deyin.';
-// Ana ekrandaki ve yoldaki kutular: "Konvoy" yerine "Kapalı", "Mesajlar" yerine "Rapor"; "Yolda bildir" düğmesi yok
+const ORNEK_SOZ = 'Örnek sürüş açık; başka telefonlara bir şey gitmez, gelmez. Bitirmek için üstteki “Bitir”e basın.';
+// Ana ekrandaki ve yoldaki kutular: "Konvoy" yerine "Kapalı" (örnek sürüşte yok), "Mesajlar" yerine "Rapor"; "Yolda bildir" düğmesi yok
 function kapaliEkran() {
-  document.querySelectorAll('.kp-is').forEach(b => gizle(b, !KAPALI));
-  if (!KAPALI) return;
+  document.querySelectorAll('.kp-is').forEach(b => gizle(b, !(KAPALI || (ORNEK && b.id === 'anaRapor'))));
+  if (!PAYSIZ) return;
   ['anaIzle', 'anMesaj', 'fBildir'].forEach(id => gizle($(id), true));
   $('anaKapali').onclick = $('kapaliCip').onclick = guvenlikAc;
   $('anaRapor').onclick = () => $('bRapor').click();
@@ -77,17 +78,23 @@ function guvenlikYaz() {
       .filter(x => !x[1])
       .map(x => x[0]),
     engel = Object.values(window.BEKCI.engel).reduce((a, b) => a + b, 0),
-    durum = KAPALI
+    durum = ORNEK
       ? [
-          'Kapalı intikal açık',
-          'Uygulama hiçbir yere bağlanmıyor',
-          'Harita, yol tarifi, yer arama, bilgi notu ve rapor telefonun içinde çalışır.'
+          'Örnek sürüş açık',
+          'Başka telefonlara bir şey gitmez, gelmez',
+          'Konum örnektir, telefonunki okunmaz. Gerçek kayıtlara dokunulmaz; bitince uygulama bıraktığınız gibi açılır.'
         ]
-      : [
-          'Kapalı intikal',
-          'Uygulama hiçbir yere bağlanmaz',
-          'Konum, mesaj ve bildirim gitmez, gelmez. Harita, yol tarifi, bilgi notu ve rapor çalışmaya devam eder.'
-        ],
+      : KAPALI
+        ? [
+            'Kapalı intikal açık',
+            'Uygulama hiçbir yere bağlanmıyor',
+            'Harita, yol tarifi, yer arama, bilgi notu ve rapor telefonun içinde çalışır.'
+          ]
+        : [
+            'Kapalı intikal',
+            'Uygulama hiçbir yere bağlanmaz',
+            'Konum, mesaj ve bildirim gitmez, gelmez. Harita, yol tarifi, bilgi notu ve rapor çalışmaya devam eder.'
+          ],
     sunucu = !pay
       ? ''
       : SN.kendi
@@ -115,9 +122,13 @@ function guvenlikYaz() {
       durum[1] +
       '</small></h3></div><p class="aciklama">' +
       durum[2] +
-      '</p><button type="button" class="dugme ana tam" data-is="kapali">' +
-      (KAPALI ? 'Paylaşıma dön' : 'Kapalı intikale geç') +
-      '</button></div></div>' +
+      '</p>' +
+      (ORNEK
+        ? ''
+        : '<button type="button" class="dugme ana tam" data-is="kapali">' +
+          (KAPALI ? 'Paylaşıma dön' : 'Kapalı intikale geç') +
+          '</button>') +
+      '</div></div>' +
       '<section><h3 class="bolum-bas">Bu açılışta bağlanılan yerler</h3><div class="yigin dar"><div class="liste">' +
       (B.length
         ? B.map(([h, n]) => {
@@ -170,11 +181,14 @@ function guvenlikYaz() {
       (KAPALI
         ? '<section><h3 class="bolum-bas">Uçak modu</h3><p class="aciklama">Telefonun kendi bağlantılarını da kesmek için uçak modunu açın. Yeriniz uydulardan alınır; harita ve yol tarifi çalışmaya devam eder. Uçak modu kapalıyken tarayıcı, uygulamanın yeni sürümü var mı diye kendisi bakabilir; bu istekte konum ya da bilgi yoktur.</p></section>'
         : '') +
-      '<section><h3 class="bolum-bas">Telefon el değiştirirse</h3><div class="yigin dar"><p class="aciklama">' +
-      (pay
-        ? 'Kaybolan telefonun hesabından onayı kaldırın: o telefondaki bilgiler ilk bağlantısında silinir.'
-        : 'Telefonu başkasına vermeden önce içindeki bilgileri silin.') +
-      '</p><button type="button" class="dugme sessiz tehlike tam" data-is="sil">Bu telefondaki bilgileri sil</button></div></section></div>'
+      (ORNEK
+        ? ''
+        : '<section><h3 class="bolum-bas">Telefon el değiştirirse</h3><div class="yigin dar"><p class="aciklama">' +
+          (pay
+            ? 'Kaybolan telefonun hesabından onayı kaldırın: o telefondaki bilgiler ilk bağlantısında silinir.'
+            : 'Telefonu başkasına vermeden önce içindeki bilgileri silin.') +
+          '</p><button type="button" class="dugme sessiz tehlike tam" data-is="sil">Bu telefondaki bilgileri sil</button></div></section>') +
+      '</div>'
   );
 }
 function guvenlikAc() {
@@ -248,7 +262,7 @@ async function telefonDepoTemizle() {
 /* Telefonu boşaltır; uygulama kurulumsuz açılır. it_temizle: silme yarıda kalırsa (uygulama kapandı) sonraki açılış tamamlar (010, aşağıda).
    red { ad, ne }: giriş ekranı nedenini yazar (180 HS_RED_SOZ); yoksa kişi kendisi sildi ya da çıkış yaptı */
 async function telefonTemizle(red) {
-  if (telefonTemizle.surer) return;
+  if (telefonTemizle.surer || ornekteyse()) return; // örnekte gerçek depolara dokunulmaz
   telefonTemizle.surer = true;
   document.body.classList.add('siliniyor');
   const iz = store.get('it_kodham'),
@@ -288,6 +302,7 @@ async function telefonBirak(yazi) {
   await telefonTemizle();
 }
 async function telefonSil() {
+  if (ornekteyse()) return;
   const evet = await onay(
     'Bu telefondaki bilgiler silinsin mi?',
     'Güzergah, mesajlar, bilgi notları, geçmiş intikaller ve hesap bu telefondan silinir. Hesabınız durur; adınız ve şifrenizle yeniden girebilirsiniz.',

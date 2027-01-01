@@ -1353,6 +1353,8 @@ gelişmiş ayar eklenmez.
   ayrıca bir şey yapmaz, bağlantı isteyen iş `kapaliUyar('…')` ile nedenini söyler. Kendi dosyaları telefondan okunur (`kapaliGetir`); harita çizimi
   `kapali://` ile sayfadan ister. Mikrofon açılmaz (sözü telefonun firması yazıya çevirir): `konusmaTanima()` kullanılır, `webkitSpeechRecognition` değil.
   Tarayıcı açılışta yalnız `sw.js`in yeni olup olmadığına bakabilir; bu istek veri taşımaz.
+  - Kapalıyken `CFG && CFG.c` yanlıştır: "paylaşım var mı" demektir, "kurulum var mı" değil. Bağlantı istemeyen iş ona bakmaz ya da `KAPALI ||` der (v273'e
+    dek kapalı intikalde yola çıkmadan konum okunmuyordu: haritada kendi yeri yoktu, 280 `gpsAktifOlmali`).
   - Hizmet işçisinin "kapalı" kaydı her açılışta sayfadakine eşitlenir (`kapaliIsci`): biri açık, biri kapalı kalırsa telefon sessizce susar.
   - Kapalıyken değişen güzergah bekler (150 `gzPaylasim`), paylaşıma dönünce öbür telefonlara gider. Konvoydan, paylaşımdan söz eden cümle kapalıyken
     çıkmaz: durdurma sorusu `durdurSozu()`ndadır.

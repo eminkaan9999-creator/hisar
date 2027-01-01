@@ -25,7 +25,9 @@ const STATIK = [
   'harita/gunduz.json?v=7',
   'harita/gece.json?v=7',
   'harita/gunduz_g.json?v=7',
-  'harita/gece_g.json?v=7'
+  'harita/gece_g.json?v=7',
+  // rapor PDF'i (js/200): internetsiz telefonda da ilk paylaşmada hazır olsun (v274)
+  'lib/jspdf-2.5.1.umd.min.js'
 ];
 const bekle = ms => new Promise(z => setTimeout(z, ms));
 // Uygulamanın bu işçiye bıraktığı kayıt (js/015 snBildDepo): 'k' bildirimleri açan anahtar, 'kapali' kapalı intikal açık
@@ -984,4 +986,4 @@ self.addEventListener('fetch', e => {
   // kapalı intikalde (ya da açık olup olmadığı daha okunmadıysa) karşılanmayan istek tarayıcıya bırakılmaz: yukarıdaki fetch'ten geçer
   if (!karsila(e) && KAPALI !== false) e.respondWith(self.fetch(e.request).catch(() => Response.error()));
 });
-// sürüm: 273
+// sürüm: 274

@@ -654,6 +654,17 @@ try {
       /connect-src data: blob:;/.test(k0.csp) && /img-src 'self' data: blob:;/.test(k0.csp) && !/https:/.test(k0.csp) && k0.cip && k0.gizli,
       JSON.stringify(k0)
     );
+    // yola çıkmadan da kendi yeri haritadadır ve "Konumum" düğmesi işler (v274; v273'te konum hiç okunmuyordu)
+    await C.konumAyarla(P[0][0] + 0.02, P[0][1], { hiz: 0 });
+    const yerim = () => sayfa(C, () => document.body.classList.contains('gpsMod') && !!document.querySelector('.hrt-gps:not(.hrt-eski)')),
+      geldi = await bekle(yerim, { zamanAsimi: 15000 }).catch(() => false);
+    await sayfa(C, () => evHarita(1)); // düğme haritadadır
+    await dokun(C, '#fOrtala');
+    await p.waitForTimeout(1500);
+    yaz('kapalı intikal: yola çıkmadan kendi yeri haritada, "Konumum" düğmesi işler', geldi === true && (await yerim()), String(geldi));
+    await anaEkran(C);
+    await C.konumAyarla(P[0][0], P[0][1], { hiz: 0 });
+    await p.waitForTimeout(1500);
     await intikalBaslat(C);
     await konumYurut(C, { dan: P[0], a: P[1], hiz: 25, adim: 1000, sure: 9000 });
     const yol = await sayfa(C, () => ({
@@ -744,6 +755,15 @@ try {
     const rapSure = Date.now() - rapAn;
     await C.ekranGoruntusu(path.join(CIKTI, '7-kapali-rapor.png'));
     yaz('kapalı intikal: rapor bekletmeden hazırlanır (telefonda olmayan arazi dosyaları bekletmez)', rapSure < 6000, rapSure + ' ms');
+    // rapor internetteyken hiç açılmamış olsa da PDF gider: PDF kitaplığı uygulamayla birlikte iner (sw.js STATIK, v274)
+    const pay0 = (await C.paylasilanlar()).length;
+    await dokun(C, '#raporPay');
+    const rapor = await bekle(async () => (await C.paylasilanlar())[pay0], { zamanAsimi: 15000 }).catch(() => null);
+    yaz(
+      'kapalı intikal: rapor PDF olarak paylaşılır',
+      !!rapor && rapor.dosyalar.length === 1 && /application\/pdf/.test(rapor.dosyalar[0]),
+      JSON.stringify(rapor && rapor.dosyalar)
+    );
     await sayfa(C, () => pencereKapat('ovRapor'));
     await p.waitForTimeout(900);
     yaz('kapalı intikal: siteye tek istek gelmedi (tarayıcının sw.js bakışı dışında)', !siteye().length, siteye().slice(0, 5).join(' | '));

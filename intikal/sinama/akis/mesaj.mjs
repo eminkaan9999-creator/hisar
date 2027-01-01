@@ -466,7 +466,7 @@ const SENARYOLAR = {
         const asil = window.fetch;
         let n = 0;
         window.fetch = function (u, ...a) {
-          if (/\/rest\/v1\/konum\?select=kanal,veri,t&kanal=like\.[^&]*c\*/.test(String(u))) n++;
+          if (/\/(?:rest\/v1|intikal\/api)\/konum\?select=kanal,veri,t&kanal=like\.[^&]*c\*/.test(String(u))) n++;
           return asil.call(this, u, ...a);
         };
         try {
@@ -507,14 +507,14 @@ const SENARYOLAR = {
         }
         return r.fallback();
       };
-      await A.page.route('**/rest/v1/konum*', yavaslat);
+      await A.page.route(/\/(?:rest\/v1|intikal\/api)\/konum(?:\?|$)/, yavaslat);
       await menudenSec(A, 'bilgi');
       await A.page.waitForSelector('#ovMsjBilgi.open');
       if (await A.page.locator('#mbIc', { hasText: 'Okundu bilgisi alınıyor' }).count()) {
         dogrula(await A.page.locator('#mbIc .balon').count(), 'yüklenirken de mesaj görünmeli');
         await ekran(A, 'mesaj-bilgi-yukleniyor', BOYUTLAR, { toast: true });
       } else o.not('okundu bilgisi önbellekten geldi: yükleniyor durumu görülmedi');
-      await A.page.unroute('**/rest/v1/konum*', yavaslat);
+      await A.page.unroute(/\/(?:rest\/v1|intikal\/api)\/konum(?:\?|$)/, yavaslat);
       await bekle(async () => /Okuyanlar · 1/.test(await metin(A, '#mbIc')), { aciklama: 'mesaj bilgisinde okuyan sayısı' });
       dogrula(/Murat DEMİR/.test(await metin(A, '#mbIc')), 'okuyanlar listesinde B');
       await ekran(A, 'mesaj-bilgi-grup');
@@ -1159,7 +1159,7 @@ const SENARYOLAR = {
         window.__sinamaOkumaKes = true;
         window.fetch = function (u, ...r) {
           const adres = String(u && u.url ? u.url : u);
-          if (window.__sinamaOkumaKes && /\/rest\/v1\/konum\?select=kanal,veri,t&kanal=like\.[^&]*c\*/.test(adres))
+          if (window.__sinamaOkumaKes && /\/(?:rest\/v1|intikal\/api)\/konum\?select=kanal,veri,t&kanal=like\.[^&]*c\*/.test(adres))
             return Promise.reject(new TypeError('sınama: bağlantı yok'));
           return asil.call(this, u, ...r);
         };
@@ -1479,11 +1479,11 @@ const SENARYOLAR = {
       const tut = () => {
         bekleyen++; // yanıt verilmez
       };
-      await B.page.route(/\/rest\/v1\/konum\?.*limit=1000/, tut);
+      await B.page.route(/\/(?:rest\/v1|intikal\/api)\/konum\?.*limit=1000/, tut);
       await B.git('');
       await bekle(() => bekleyen > 0, { zamanAsimi: 30000, aciklama: 'mesaj okuması ad listesine gelmedi' });
       await B.page.goto('about:blank');
-      await B.page.unroute(/\/rest\/v1\/konum\?.*limit=1000/, tut);
+      await B.page.unroute(/\/(?:rest\/v1|intikal\/api)\/konum\?.*limit=1000/, tut);
       await B.git('');
       await gelmeli(270);
       o.not('yarıda kesilen okumadan sonra telefonda ' + (await depoSay(B)) + ' mesaj');

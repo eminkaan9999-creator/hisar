@@ -1044,7 +1044,7 @@ async function main() {
         await D.git(ALIS + 900, 60);
         const l = D.yer(D.s);
         // bağlantı yavaş: okuma geç gelir. Uyanan telefon önce okur, sonra yayınlar; devralanın satırının üstüne yazmaz (v264)
-        await T.page.route('**/rest/v1/konum?select=veri,t&kanal=eq.*', async r => {
+        await T.page.route(/\/(?:rest\/v1|intikal\/api)\/konum\?select=veri,t&kanal=eq\./, async r => {
           await new Promise(z => setTimeout(z, 500));
           await r.fallback();
         });

@@ -268,7 +268,7 @@ async function gorevAcilmaz(t) {
 const ARIZA = { v: '', h: '' };
 async function okumaArizasiKur(t) {
   await t.page.route(
-    u => /\/rest\/v1\/konum\?select=veri,t&kanal=like\.[0-9a-f]{24}(?:dn)?[vh]\*/.test(u.href),
+    u => /\/(?:rest\/v1|intikal\/api)\/konum\?select=veri,t&kanal=like\.[0-9a-f]{24}(?:dn)?[vh]\*/.test(u.href),
     async r => {
       const tur = /[0-9a-f]{24}(?:dn)?v\*/.test(r.request().url()) ? 'v' : 'h';
       if (ARIZA[tur] === 'hata')
